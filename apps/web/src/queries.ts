@@ -155,6 +155,7 @@ export const qk = {
   /** 앱 이력 (12/27, 서버 appHistory.ts) */
   appHistory: ['app-history'] as const,
   appHistoryOne: (id: string) => ['app-history', id] as const,
+  appActivity: (kind?: string) => ['app-history', 'activity', kind ?? ''] as const,
   entrust: ['entrust'] as const,
   appDocsSearch: (q: string) => ['app-docs', 'search', q] as const,
   appDocsTree: ['app-docs', 'tree'] as const,

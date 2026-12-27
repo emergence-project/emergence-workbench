@@ -1,4 +1,4 @@
-import { BRIEF_COUNT, docHunks, ideaApproved, isReport, REPORT_PARTS, specFrontMatter, specSection, unfenced } from '@rw/core'
+import { ASK_LINE, BRIEF_COUNT, docHunks, ideaApproved, isReport, REPORT_PARTS, specFrontMatter, specSection, unfenced } from '@rw/core'
 
 /** 앱 문서의 글 한 장을 화면에 맞게 나눈다 (명세 133). 파일의 글은 바꾸지 않고, 보이는 자리만 정한다 */
 
@@ -200,7 +200,7 @@ export function addQuestion(text: string, rest = ''): { text: string; at: number
   return { text: `${head}\n  - 배경: \n  - 선택:  — \n  - 선택:  — `, at: head.length }
 }
 
-/** 새 양식의 「승인할 내용」이 적힌 줄 수와 한도. 물음 아래의 배경 · 선택 · 답은 세지 않는다 (core의 briefGaps와 같은 셈: 시험 docs.test.ts). 옛 양식이면 null */
+/** 새 양식의 「승인할 내용」이 적힌 줄 수와 한도. 물음 아래의 줄은 세지 않는다 (core의 briefGaps와 같은 셈: 시험 docs.test.ts). 옛 양식이면 null */
 export const BRIEF_LIMIT = 20
 export function briefLines(body: string): number | null {
   const seen = unfenced(body)
@@ -208,7 +208,7 @@ export function briefLines(body: string): number | null {
   const shown = seen.join('\n').replace(/`[^`\n]*`/g, (x) => x.replace(/<!--/g, '')).replace(/<!--[\s\S]*?(?:-->|$)/g, '')
   return REPORT_PARTS.slice(0, BRIEF_COUNT).reduce((k, name) => {
     const v = specSection(shown, name) ?? ''
-    return k + (/[\p{L}\p{N}]/u.test(v) ? v.split('\n').filter((l) => l.trim() && (name !== '정할 것' || !/^\s+(?:[-*][ \t]+)?(?:배경|선택|답):/.test(l))).length : 0)
+    return k + (/[\p{L}\p{N}]/u.test(v) ? v.split('\n').filter((l) => l.trim() && (name !== '정할 것' || !ASK_LINE.test(l))).length : 0)
   }, 0)
 }
 

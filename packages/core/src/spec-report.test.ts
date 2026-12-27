@@ -36,6 +36,8 @@ describe('새 양식의 칸', () => {
     const lines = (n: number) => Array.from({ length: n }, (_, i) => `- 줄 ${i}`).join('\n')
     // 목표 1 · 배경 2 · 정할 것 1 · 위험 1 · 확인할 것 1
     expect([14, 15].map((n) => read(doc({ 변경: lines(n) })).gaps)).toEqual([[], ['long']])
+    const ask = (n: number) => [`- Q${n}. 물음?`, '  - 배경: 까닭', '  - 고르기: 여럿', ...['가', '나'].flatMap((x) => [`  - 선택: ${x} — 설명`, '    - 장점: 하나', '    - 단점: 둘', '    - 영향: 셋'])].join('\n')
+    expect(read(doc({ '정할 것': [1, 2, 3].map(ask).join('\n') })).gaps).toEqual([])
   })
 })
 

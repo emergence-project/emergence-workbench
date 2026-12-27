@@ -153,7 +153,7 @@ function clashes(works) {
  * 개발 현황 하나를 만든다. 넣는 것은 dev-status.d.mts의 DevStatusInput.
  * specs = main의 명세 · 목표와 믿는 초안을 readSpecDoc으로 읽은 것이라, 상태마다의 수가 명세 목록과 같다.
  */
-export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chats = null, version = null, repo = null, at, mainAt = null, prsAt = null, prsError = null, work }) {
+export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chats = null, version = null, repo = null, at, mainAt = null, prsAt = null, prsError = null, work, workWhy }) {
   const doc = (s) => ({ kind: 'doc', path: s.spec.file, ...(s.from && { from: s.from }) }), chatOf = (branch) => chats?.find((c) => c.branch === branch)
   const trusted = prs.filter((p) => p.trusted), others = prs.length - trusted.length
   const local = new Map((work?.list ?? []).filter((x) => x.pr !== null).map((x) => [x.pr, x]))
@@ -198,8 +198,10 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   /** 승인한 명세를 PR 없이 이미 만드는 일이 있으면 그 줄에 알린다 */
   const begun = (s) => { const xs = going.filter((x) => x.builds.some((p) => sameSpec(p, s.spec.file))); return xs.length > 0 && w(`PR 없이 하는 중: ${xs.map((x) => x.name.ko).join(', ')}`, `in progress without a PR: ${xs.map((x) => x.name.en).join(', ')}`) }
 
-  const workNote = work === null ? w('작업 폴더와 브랜치를 읽지 못했습니다.', 'The work folders and branches could not be read.')
-    : join([w('이 컴퓨터의 작업 폴더와 GitHub에 올린 브랜치에서 찾았습니다.', 'Found in the work folders of this computer and the branches on GitHub.'),
+  const workNote = work === null ? workLost(workWhy)
+    : join([
+      work?.asOf && join([w(`${stamp(work.asOf)}에 모은 것입니다.`, `Collected at ${stamp(work.asOf)}.`), workNow(workWhy)], ' '),
+w('이 컴퓨터의 작업 폴더와 GitHub에 올린 브랜치에서 찾았습니다.', 'Found in the work folders of this computer and the branches on GitHub.'),
       work?.missed && w(`작업 폴더 ${work.missed}개는 읽지 못했습니다.`, `${work.missed} folders could not be read.`),
       prsAt === null && w('열린 PR을 받지 못해 PR이 있는 일도 섞여 있습니다.', 'Open PRs were not received, so some of these may have one.')], ' ')
 
@@ -215,7 +217,8 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   const hits = new Map(), hit = (file, how, xs) => { const h = hits.get(file) ?? { pair: new Set(), main: new Set(), maybe: new Set() }; for (const x of xs) h[how].add(x); hits.set(file, h) }
   for (const l of work?.list ?? []) { const x = byKey.get(l.key); if (x) for (const f of l.main ?? []) hit(f, 'main', [x]) }
   for (const c of work?.pairs ?? []) { const a = byKey.get(c.a), b = byKey.get(c.b); if (a && b) for (const f of c.files) hit(f, 'pair', [a, b]) }
-  for (const c of clashes(works)) { const xs = c.works.filter((x) => c.works.some((y) => y !== x && !known(x, y))); if (xs.length > 1) hit(c.file, 'maybe', xs) }
+  // 모으지 못했으면(null) 합쳐 보지 못한 줄을 쏟지 않고 「모름」이라고 한다
+  if (work !== null) for (const c of clashes(works)) { const xs = c.works.filter((x) => c.works.some((y) => y !== x && !known(x, y))); if (xs.length > 1) hit(c.file, 'maybe', xs) }
   /** 나중에 시작한 쪽이 맞춘다. 시작한 때를 모르는 일이 있으면 적지 않는다 */
   const late = (xs) => { const x = xs.length && xs.every((v) => v.started) ? xs.reduce((a, b) => (b.started > a.started ? b : a)) : null; return x && w(`맞출 쪽: ${x.name.ko}`, `to adapt: ${x.name.en}`) }
   const names = (xs) => join(xs.map((x) => x.name)), listed = (xs) => join(xs.map((x) => x.name), ', ')
@@ -232,7 +235,7 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   const todos = openTodos(todo, specs.map((s) => s.spec))
   const waitsFor = (x) => [...x.waits.map((v) => w(v, v)), ...x.questions.filter((q) => !q.answer).map((q) => w(`「정할 것」의 답: ${q.text}`, `the answer to: ${q.text}`))]
   const source = (s) => w(`${s.spec.kind === 'goal' ? '목표' : '명세'} · ${s.spec.short ?? cut(s.spec.title, 40)}`, `${s.spec.kind === 'goal' ? 'goal' : 'spec'} · ${s.spec.short ?? cut(s.spec.title, 40)}`)
-  const ask = (id, q, from, to) => ({ id, title: q.text, background: q.background, options: q.options, source: from, to })
+  const ask = (id, q, from, to) => ({ id, title: q.text, background: q.background, options: q.options, ...(q.multi && { multi: true }), source: from, to })
   const questions = [
     // 일이 멈춘 물음이 먼저: 대화가 남긴 것, 진행 중인 명세의 것, 할 일의 것, 나머지. 승인한 명세의 「내가 읽을 것」 물음(번호 없음)은 승인할 때 답한 것이다
     ...specs.flatMap((s) => specAsks(s.spec).map(({ id, q }) => ({ first: s.spec.state === '진행 중', q: ask(id, q, source(s), doc(s)) }))),
@@ -266,7 +269,7 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
           ...(others ? [{ title: `다른 계정이 연 PR ${others}개`, area: [], sub: w('제목은 여기에 적지 않습니다. GitHub에서 봅니다', 'titles are not shown here; see GitHub'), to: repo && { kind: 'pr', url: `${repo}/pulls` } }] : []),
         ], { count: loose.filter((p) => !stalled(p)).length + others }),
         { ...group('work', w('PR 없는 일', 'Work without a PR'), going.map(workRow), { note: workNote }), ...(!going.length && (work === null || work?.missed) && { unknown: true }) },
-        group('clash', w('겹치는 파일', 'Overlapping files'), clash, { note: w('그대로 합치면 부딪힙니다. 나중에 시작한 쪽이 맞춥니다.', 'These conflict when merged as they are. The work that started later adapts.') }),
+        { ...group('clash', w('겹치는 파일', 'Overlapping files'), clash, { note: work === null ? workNote : w('그대로 합치면 부딪힙니다. 나중에 시작한 쪽이 맞춥니다.', 'These conflict when merged as they are. The work that started later adapts.') }), ...(work === null && { unknown: true }) },
       ]),
       section('turn', w('사용자 차례', "User's turn"), w('사용자가 답하기 전에는 이 일을 시작하지 않습니다.', 'Do not start these before the user answers.'), [
         group('approve', w('승인할 글', 'To approve'), approve.map((s) => ({ title: s.spec.title, area: area(s), sub: join([s.spec.kind === 'goal' ? w('목표', 'goal') : w('명세', 'spec'), s.from && from(s), s.spec.changedSections.length > 0 && w('승인한 뒤 바뀜', 'changed after approval')]), to: doc(s) }))),
@@ -295,6 +298,22 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   function shape(x) { return { id: x.id, number: x.number, title: x.title, body: x.body, waits: waitsFor(x) } }
 }
 
+/** 앞서 모은 것을 보일 때, 지금 것은 어떤지 */
+function workNow(why) {
+  if (why === 'collecting') return w('지금 것은 모으는 중입니다.', 'The current state is still being collected.')
+  if (why === 'stopped') return w('지금 것은 시간 안에 다 견주지 못했습니다.', 'The current state could not all be compared in time.')
+  return w('지금 것은 읽지 못했습니다.', 'The current state could not be read.')
+}
+/** 하는 일이 「모름」인 까닭 (12/27). collecting = 앱이 아직 모으는 중, stopped = 앱이 모으다 한도를 넘김, cut = 앱 없이 모으다 때가 지남, 없으면 읽기 실패 */
+function workLost(why) {
+  if (why === 'stopped') return w('앱이 작업 폴더와 브랜치를 시간 안에 다 견주지 못했습니다. 1분 뒤 다시 물으면 견준 데서 이어서 모읍니다.', 'The app could not compare all the work folders and branches in time. Ask again after a minute and it goes on from where it stopped.')
+  if (why === 'collecting') return w('앱이 작업 폴더와 브랜치를 아직 모으는 중입니다. 잠시 뒤 다시 봅니다.', 'The app is still collecting the work folders and branches. Look again shortly.')
+  if (why === 'cut') return w('작업 폴더와 브랜치를 시간 안에 다 견주지 못했습니다. 덜 본 결과에는 이미 합친 일이 섞여 있어 보이지 않습니다. 앱을 켜 두면 앱이 끝까지 모읍니다.', 'The work folders and branches could not all be compared in time. The partial result is not shown because it mixes in work that is already merged. With the app running, the app collects all of it.')
+  return w('작업 폴더와 브랜치를 읽지 못했습니다.', 'The work folders and branches could not be read.')
+}
+/** 그래서 견주지 못한 것까지 적은 글 */
+export const workUncompared = (why) => join([workLost(why), w('PR 없는 일과는 견주지 못했습니다.', 'Work without a PR was not compared.')], ' ')
+
 // ---------- 명세를 맡기 전에 ----------
 /**
  * 맡으려는 명세의 「건드릴 영역」과 하는 일의 파일을 견준다 (명세 135). 알리기만 하고 막지 않는다.
@@ -317,6 +336,56 @@ export function specOverlapText(spec, { mine, rows }) {
     `## 건드릴 영역과 겹치는 하는 일 (${rows.length})`,
     ...(!spec.paths.length ? ['이 명세의 「건드릴 영역」에 파일이 적혀 있지 않아 견주지 못했습니다.']
       : rows.length ? ['겹치지 않는 조각부터 하거나, 앞의 일이 합쳐진 뒤에 합니다.', ...rows.map((x) => `- ${x.name.ko}: ${x.files.join(', ')}`)] : ['없음']),
+  ].join('\n')
+}
+
+// ---------- 파일을 고치기 전에 ----------
+/** 저장소 경로를 git이 적는 꼴로. 맨 위 폴더(`.` · `./` · `/`)는 '', 저장소 밖(`/a` · `../a`)이나 `*`가 든 것은 null */
+function repoPath(p) {
+  const out = []
+  if ((p.startsWith('/') && /[^/.]/.test(p)) || p.includes('*')) return null
+  for (const x of p.split('/')) if (x === '..') { if (!out.pop()) return null } else if (x && x !== '.') out.push(x)
+  return out.join('/')
+}
+/**
+ * 이 파일들을 고치는 다른 일 (12/27): 열린 PR, 작업 폴더의 커밋하지 않은 고침, 올린 브랜치. 알리기만 하고 막지 않는다.
+ * 사흘 넘게 멈춘 일과 다른 계정의 PR은 수만 센다. 폴더를 주면 그 아래의 파일과, 맨 위 폴더(`.` · `/`)를 주면 모든 파일과 견준다
+ */
+export function fileWorks(files, { prs, work = null, workWhy, chats = null, at, prsAt = null, prsError = null, not }) {
+  const asked = files.map((p) => ({ p, at: repoPath(p) })), paths = asked.flatMap((x) => x.at ?? []), bad = asked.filter((x) => x.at === null).map((x) => x.p)
+  const hit = (list) => list.filter((f) => paths.some((p) => p === '' || f === p || f.startsWith(`${p}/`)))
+  const extra = new Map((work?.list ?? []).filter((x) => x.pr !== null).map((x) => [x.pr, x])), chatOf = (branch) => chats?.find((c) => c.branch === branch)
+  // 에이전트가 사용자에게 그대로 옮길 수 있는 대화 링크다
+  const link = (c) => `[${cut(c.title, 40).replace(/[\\[\]]/g, '\\$&')}](#/agent/${c.id})`
+  const named = (name, chat) => (chat ? join([name, w(`대화 ${link(chat)}`, `chat ${link(chat)}`)]) : name)
+  const mine = prs.filter((p) => p.trusted && p.branch !== not)
+  const all = [
+    ...mine.map((p) => {
+      const x = extra.get(p.number), chat = chatOf(p.branch), last = x?.folders.length && x.updated && x.updated > p.updatedAt ? x.updated : p.updatedAt
+      return { name: named(same(`PR #${p.number} ${cut(p.title, 40)}`), chat), files: hit([...new Set([...p.files, ...(x?.folders.length ? x.files : [])])]), idle: !chat?.live && Date.parse(at) - Date.parse(last) >= STALLED_DAYS * 86_400_000 }
+    }),
+    ...looseWorks({ work, specs: [], chats, at }).filter((x) => x.branch === null || x.branch !== not).map((x) => ({ name: named(x.name, x.chat), files: hit(x.files), idle: x.idle })),
+  ].filter((x) => x.files.length)
+  const lost = mine.filter((p) => p.filesMissing).length
+  const gaps = [
+    ...(bad.length ? [w(`저장소 안의 경로가 아니라서 견주지 못했습니다: ${bad.join(', ')}`, `Not compared, because these are not paths in the repository: ${bad.join(', ')}`)] : []),
+    ...(prsAt === null ? [w('열린 PR을 받지 못해 견주지 못했습니다.', 'Open PRs were not received, so they were not compared.')] : prsError ? [w(`열린 PR은 ${stamp(prsAt)}에 받은 것입니다.`, `The open PRs are from ${stamp(prsAt)}.`)] : []),
+    ...(lost ? [w(`열린 PR ${lost}개는 바뀐 파일을 받지 못했습니다.`, `The changed files of ${lost} open PRs were not received.`)] : []),
+    ...(work === null ? [workUncompared(workWhy)] : []),
+    ...(work?.asOf ? [join([w(`PR 없는 일은 ${stamp(work.asOf)}에 모은 것입니다.`, `Work without a PR was collected at ${stamp(work.asOf)}.`), workNow(workWhy)], ' ')] : []),
+    ...(work?.missed ? [w(`작업 폴더 ${work.missed}개는 읽지 못했습니다.`, `${work.missed} folders could not be read.`)] : []),
+  ]
+  return { rows: all.filter((x) => !x.idle).map(({ name, files: f }) => ({ name, files: f })), idle: all.filter((x) => x.idle).length, others: prs.filter((p) => !p.trusted && hit(p.files).length).length, gaps }
+}
+/** 그 결과를 에이전트에게 주는 글. max = 줄 수 */
+export function fileWorksText(files, { rows, idle, others, gaps }, max = Infinity) {
+  return [
+    `## 이 파일을 고치는 다른 일 (${rows.length})`, `찾은 파일: ${files.map((p) => (repoPath(p) === '' ? '저장소 전체' : p)).join(', ')}`,
+    ...(rows.length ? rows.slice(0, max).map((x) => `- ${x.name.ko}: ${x.files.length > 1 ? few(x.files).ko : x.files[0]}`) : ['없음']),
+    ...(rows.length > max ? [`외 ${rows.length - max}개`] : []),
+    ...(idle ? [`사흘 넘게 멈춘 일 ${idle}개도 이 파일을 고쳤습니다.`] : []),
+    ...(others ? [`다른 계정이 연 PR ${others}개도 이 파일을 고칩니다.`] : []),
+    ...gaps.map((g) => g.ko),
   ].join('\n')
 }
 

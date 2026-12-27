@@ -23,7 +23,9 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
   let asked: { merged: number; checks: number; merge: number }
   const running = (): AppChecks => ({ pr: 234, checks: [{ name: 'check', state: 'IN_PROGRESS' }], done: false, ok: false })
   const green = (): AppChecks => ({ pr: 234, checks: [{ name: 'check', state: 'SUCCESS' }], done: true, ok: true })
-  const runner: AgentRunner = async function* (): AsyncIterable<RunEvent> { yield { type: 'result', ok: true } as RunEvent }
+  /** 맡음을 늘려 달라고 넘긴 키 (1분마다) · 정하면 대화가 이것을 기다리며 일한다 */
+  let kept: string[][], work: Promise<void> | undefined
+  const runner: AgentRunner = async function* (): AsyncIterable<RunEvent> { await work; yield { type: 'result', ok: true } as RunEvent }
   const idle = () => vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
   /** 서버처럼 1분에 한 번씩 n분을 보낸다: CI 줄(tickCi)과 피드백 돌보기. 그동안 이 돌보기가 합침을 확인한 수 */
   const minutes = async (n: number): Promise<number> => {
@@ -46,11 +48,25 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
       async risk() { return risk },
       async merge() { asked.merge++; return { number: 234, sha: 'abc1234def' } },
     }
-    chats = new CentralChats({ dir: path.join(tmp, 'chats'), runner, limit: 2, project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {}, app, feedback: { dir: path.join(tmp, 'feedback') }, settings: () => settings })
-    id = chats.handOff(NEW).id
+    chats = new CentralChats({ dir: path.join(tmp, 'chats'), runner, limit: 2, project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {}, app, feedback: { dir: path.join(tmp, 'feedback'), claims: { taken: () => false, claim: async () => true, keep: async (keys) => { kept.push(keys); return keys.length } } }, settings: () => settings })
+    kept = []; work = undefined
+    id =chats.handOff(NEW).id
     await idle()
   })
   afterEach(() => { chats.stopAll(); vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) })
+
+  it('일하는 대화의 피드백만 맡음을 늘린다 (12/27)', async () => {
+    await minutes(1)
+    expect(kept).toEqual([[]])
+    let done = () => {}
+    work = new Promise((r) => { done = () => r() })
+    chats.send(id, { text: '이어서' })
+    await minutes(1)
+    expect(kept[1]).toEqual([NEW])
+    done(); await idle()
+    await minutes(1)
+    expect(kept[2]).toEqual([])
+  })
 
   it('검사가 도는 동안은 1분마다, 끝나면 그 차례에 한 번 본 뒤 10분마다 확인한다', async () => {
     await submit()

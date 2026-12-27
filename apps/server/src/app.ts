@@ -24,6 +24,7 @@ import { registerApiIndex } from './routes/apiIndex.js'
 import { registerResearches } from './routes/researches.js'
 import { registerSettings } from './routes/settings.js'
 import { registerSettingsNow } from './routes/settingsNow.js'
+import { AppActivity, setAppActivity } from './appActivity.js'
 import { AppHistory, noteError, setAppHistory } from './appHistory.js'
 import { registerAppHistory } from './routes/appHistory.js'
 import { registerAppFolders } from './routes/appFolders.js'
@@ -255,7 +256,9 @@ export const READ_ONLY_REQUESTS = new Set([
 
 export function buildApp(opts: AppOptions): FastifyInstance & { registry: Registry } {
   const registry = new Registry(opts.configDir)
-  setAppHistory(new AppHistory(opts.configDir, opts.appRepo?.running ?? opts.bundled?.commit))
+  const version = opts.appRepo?.running ?? opts.bundled?.commit
+  setAppHistory(new AppHistory(opts.configDir, version))
+  setAppActivity(new AppActivity(opts.configDir, version))
   // 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태를 현황 · 검사 · 개요가 읽게 한다
   setPluginStates(registry.plugins, opts.plugins ?? SERVER_PLUGINS)
   setUserLatexFilesDir(opts.configDir)

@@ -11,6 +11,7 @@ import { LIVE, lastTouched, type Stored } from './agentChats.js'
 import type { AgentChatsDeps } from './agentChatsBase.js'
 import { SharedChats } from './agentShare.js'
 import { endFeedbackWait, listAllFeedback, type FeedbackListItem } from './feedback.js'
+import { claimSince } from './feedbackClaims.js'
 import { keysOf } from './feedbackGroups.js'
 import { askMark, mergeAskText, waitOf, type WaitPr, type WaitPrs } from './feedbackWaits.js'
 import { t } from './i18n.js'
@@ -66,7 +67,7 @@ export abstract class FeedbackWaitChats extends SharedChats {
     fb.written?.()
     // 맡았던 대화가 이 컴퓨터에 없으면 여느 에이전트 차례처럼 저절로 맡기기(pickFeedback)가 잇는다
     const e = mine.length ? listAllFeedback(fb.dir).find((x) => x.key === key) : undefined
-    if (!e || fb.claims?.taken(key, lastTouched(e))) return true
+    if (!e || fb.claims?.taken(key, claimSince(e))) return true
     // 저절로 맡기기가 같은 글을 다시 집지 않게 표시한다 (picked)
     try { this.handOff(key); this.picked.set(key, mark(e)) } catch { /* 맡기기를 껐다: 에이전트 차례로 남는다 */ }
     return true
