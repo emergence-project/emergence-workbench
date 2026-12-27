@@ -8,8 +8,8 @@ import type { FeedbackItem } from '../api'
 import type { Button as ButtonPart } from '../parts/Button'
 import type { TurnItem } from './turns'
 
-const seen = vi.hoisted(() => ({ items: [] as unknown[], clicks: {} as Record<string, () => unknown>, review: vi.fn(async (_key: string, _verdict: string) => ({})) }))
-vi.mock('./turns', async (orig) => ({ ...(await orig<typeof import('./turns')>()), useTurns: () => ({ items: seen.items, count: 0, loading: false, projects: [], failed: [] }) }))
+const seen = vi.hoisted(() => ({ items: [] as TurnItem[], clicks: {} as Record<string, () => unknown>, review: vi.fn(async (_key: string, _verdict: string) => ({})) }))
+vi.mock('./turns', async (orig) => ({ ...(await orig<typeof import('./turns')>()), useTurns: () => ({ items: seen.items, count: 0, loading: false, projects: [], failed: { research: [], feedback: [] } }) satisfies ReturnType<typeof import('./turns')['useTurns']> }))
 vi.mock('../api', async (orig) => {
   const real = await orig<typeof import('../api')>()
   return { ...real, api: { ...real.api, reviewFeedback: seen.review } }
