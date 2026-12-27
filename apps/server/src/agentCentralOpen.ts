@@ -12,7 +12,7 @@ import type { OpenForBody } from './centralHelp.js'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
 import { listAllFeedback } from './feedback.js'
 import { keysOf } from './feedbackGroups.js'
-import { isLiveClaim, readClaims } from './feedbackClaims.js'
+import { claimSince, isLiveClaim, readClaims } from './feedbackClaims.js'
 import { CentralBaseChats } from './agentCentralBase.js'
 import { appRoom, APP_LIVE_MIN, FRESH_MS, memLine, queueLine, readMemory, roomRule, type Mem, type Room } from './appMemory.js'
 import { t } from './i18n.js'
@@ -174,7 +174,7 @@ export abstract class CentralOpenChats extends CentralBaseChats {
     if (!keys.length) throw new WorkbenchError(400, t('피드백 처리에는 feedback(피드백 키)이 필요합니다', 'role feedback needs feedback (a key)'))
     const fb = this.deps.feedback, claims = fb?.claims
     for (const e of fb && claims ? listAllFeedback(fb.dir).filter((x) => keys.includes(x.key)) : []) {
-      const since = lastTouched(e)
+      const since = claimSince(e)
       if (claims?.taken(e.key, since) || !(await claims?.claim(e.key, since).catch(() => false))) throw new WorkbenchError(409, t(`다른 컴퓨터나 클라우드 루틴이 이 피드백(${e.key})을 맡았습니다`, `Another computer or the cloud routine has claimed this feedback (${e.key})`))
     }
     const kid = this.handOff(keys[0]!, c.id)
@@ -193,11 +193,11 @@ export abstract class CentralOpenChats extends CentralBaseChats {
   feedbackTurns(): CentralFeedback {
     const fb = this.deps.feedback
     if (!fb) return { items: [] }
-    const claims = readClaims(fb.dir) // by = 이번 차례에 맡은 이름: 앱 밖 에이전트가 자기 맡음을 알아보게 (12/1)
+    const claims = readClaims(fb.dir) // by = 지금 맡고 있는 이름: 앱 밖 에이전트가 자기 맡음을 알아보게 (12/1)
     const rows = listAllFeedback(fb.dir).filter((e) => agentTurns(e).length).map((e) => {
-      const since = lastTouched(e), claim = claims[e.key], by = isLiveClaim(claim, since) ? claim.machine : undefined
+      const since = lastTouched(e), claim = claims[e.key], by = isLiveClaim(claim, claimSince(e)) ? claim.machine : undefined
       const chat = [...this.chats.values()].find((c) => keysOf(c).includes(e.key) && handedAt(c) >= since)
-      return { e, row: { key: e.key, ...(e.kind && { kind: e.kind }), target: e.target, text: e.text.replace(/\s+/g, ' ').trim().slice(0, 300), reasons: agentTurnReasons(e), taken: !!fb.claims?.taken(e.key, since), ...(by && { by }), ...(chat && { chat: chat.id }) } }
+      return { e, row: { key: e.key, ...(e.kind && { kind: e.kind }), target: e.target, text: e.text.replace(/\s+/g, ' ').trim().slice(0, 300), reasons: agentTurnReasons(e), taken: !!fb.claims?.taken(e.key, claimSince(e)), ...(by && { by }), ...(chat && { chat: chat.id }) } }
     })
     // 묶음 번호(group)는 12/2부터 적지 않는다: 피드백 하나에 대화 하나
     return { items: rows.map((r) => r.row) }

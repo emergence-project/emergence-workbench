@@ -18,7 +18,7 @@ import { MOCKUP_FILE, dropMockups } from './feedbackMockups.js'
 import { handOffPlan, keysOf } from './feedbackGroups.js'
 import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
-import { claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
+import { claimSince, claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
 import { checkWait } from './feedbackWaits.js'
 import { currentPr, keepPr, resultNumber } from './feedbackResultPr.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
@@ -176,6 +176,8 @@ export class FeedbackChats extends FeedbackWaitChats {
         this.touch(c)
       } catch { this.ghAsked.delete(c.id) /* gh · git 오류는 다음 차례에 다시 본다 */ }
     }
+    // 일하는 대화의 맡음을 늘린다: 세 시간 넘게 걸려도 다른 컴퓨터가 같은 항목을 맡지 않게 (12/27)
+    await fb.claims?.keep?.(this.liveFeedback().keys).catch(() => 0)
     await this.tickWaits()
     await this.pickFeedback()
   }
@@ -241,12 +243,13 @@ export class FeedbackChats extends FeedbackWaitChats {
     const waiting = listAllFeedback(fb.dir)
       // 글 시각은 분 단위라 맡은 분과 같은 분에 남긴 코멘트도 새 것으로 본다 (같은 글로 두 번 맡지 않게 picked)
       .filter((e) => agentTurns(e).length && this.picked.get(e.key) !== mark(e) && !chats.some((c) => keysOf(c).includes(e.key) && (LIVE.has(c.state) || Math.floor(handedAt(c) / 60_000) * 60_000 > lastTouched(e))))
-      .filter((e) => !fb.claims?.taken(e.key, lastTouched(e)))
+      // 돕는 맥에 맡길 때는 이 서버의 대화가 맡은 항목도 뺀다: 자리가 나면 그 대화가 이어 받고, 다른 항목은 넘긴다 (12/27)
+      .filter((e) => !fb.claims?.taken(e.key, claimSince(e)) && !(helper && fb.claims?.taken(e.key, claimSince(e), helper)))
       .sort((a, b) => lastTouched(b) - lastTouched(a))
     const first = waiting[0]
     if (!first) return false
     // 다른 컴퓨터도 저절로 맡기기를 켰으면 먼저 적어 올린 쪽만 맡는다
-    if (fb.claims && !(await fb.claims.claim(first.key, lastTouched(first), helper).catch(() => false))) return false
+    if (fb.claims && !(await fb.claims.claim(first.key, claimSince(first), helper).catch(() => false))) return false
     this.picked.set(first.key, mark(first))
     if (helper) { fb.helpers?.assign(helper, [first.key]); return true }
     try { this.handOff(first.key) } catch { /* 다른 대화가 막 시작했으면 다음 차례에 */ }
@@ -459,17 +462,17 @@ export class FeedbackChats extends FeedbackWaitChats {
     const since = lastTouched(e)
     const chat = [...this.chats.values()].find((c) => keysOf(c).includes(key) && handedAt(c) >= since)
     if (chat) throw new WorkbenchError(409, t(`이 컴퓨터의 대화(「${chat.title}」)가 이 피드백을 맡았습니다`, `A conversation on this computer ("${chat.title}") handles this feedback`))
-    const other = claimedElsewhere(dir, key, me, since)
+    const other = claimedElsewhere(dir, key, me, claimSince(e))
     if (other) throw new WorkbenchError(409, t(`다른 곳(${other})이 이 피드백을 맡았습니다`, `${other} has taken this feedback`))
-    return { e, since }
+    return { e, since: claimSince(e) }
   }
 
-  /** 피드백 화면의 「에이전트에게 맡기기」 앞에: 이번 차례에 다른 이름(다른 컴퓨터 · 앱 밖 에이전트)이 맡은 항목이면 그 이름 */
+  /** 피드백 화면의 「에이전트에게 맡기기」 앞에: 다른 이름(다른 컴퓨터 · 앱 밖 에이전트)이 맡은 항목이면 그 이름 */
   heldElsewhere(keys: string[], machine: string): { key: string; by: string } | null {
     const fb = this.deps.feedback
     if (!fb) return null
     for (const e of listAllFeedback(fb.dir).filter((x) => keys.includes(x.key))) {
-      const by = claimedElsewhere(fb.dir, e.key, machine, lastTouched(e))
+      const by = claimedElsewhere(fb.dir, e.key, machine, claimSince(e))
       if (by) return { key: e.key, by }
     }
     return null
