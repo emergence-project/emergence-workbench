@@ -30,6 +30,8 @@ const Kid = z.object({ kid: z.object({ id: z.string(), title: z.string(), state:
 /** chat_open의 답 뒤에 붙는 알림 (12/27): 겹치는 일이 있을 때와, 찾지 못했지만 다 보지도 못했을 때의 머리말이 다르다 */
 export const nearText = ({ near, unseen }: { near?: string | undefined; unseen?: string | undefined }): string => (near ? `\n\n[Not blocked, for your information: other work on the same files. Tell the sub-conversation if it matters]\n${near}`
   : unseen ? `\n\n[Not blocked, for your information: no other work on the same files was found, but the check was not complete]\n${unseen}` : '')
+/** chat_open의 답 뒤에 붙는 합친 PR (12/27): 막지 않았고, 새 대화도 같은 목록을 받는다 */
+export const mergedPrText = (merged?: string): string => (merged ? `\n\n[Not blocked, for your information: pull requests merged in the last 3 days changed the same files. The sub-conversation gets this list and reads those changes first. Tell the user which ones; do not ask]\n${merged}` : '')
 
 /** 이 대화가 무엇인지(opts)에 따라 도구를 더한다. post · call은 mcp.ts가 앱 서버로 보낸다 */
 export function registerChatTools(server: McpServer, o: {
@@ -284,7 +286,7 @@ export function registerChatTools(server: McpServer, o: {
     })
     server.registerTool('chat_open', {
       title: 'Open sub-conversation',
-      description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory and CPU are free, otherwise held and opened by the app when there is room; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation or a pull request merged in the last 3 days changed them (ask the user, then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. Other work on those files (stopped without a pull request, or outside the app) does not block: the answer names it. It starts working right away.',
+      description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory and CPU are free, otherwise held and opened by the app when there is room; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation changes them (chat_send to it, or ask the user and only then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. Pull requests merged in the last 3 days that changed them do not block: the answer and the first message name them, so do not ask the user about those. Other work on those files (stopped without a pull request, or outside the app) does not block: the answer names it. It starts working right away.',
       inputSchema: {
         role: z.enum(['app', 'project', 'feedback']), request: z.string().optional().describe(REQUEST),
         title: z.string().max(60).describe(`The title the user sees in the conversation list: ${TITLE_RULE}`),
@@ -293,15 +295,15 @@ export function registerChatTools(server: McpServer, o: {
         urgent: z.boolean().optional().describe('role app only, and only when the app itself is broken or stuck (an app bug, the app not responding): opens at once whatever the memory and queue, one at a time'),
         app: z.string().optional().describe('role app only: fix another app whose repository is on this computer (an id from chat_list apps, e.g. qcad). Leave out for this app'),
         files: z.array(z.string()).max(40).optional().describe('role app only: repository paths you expect it to change (e.g. apps/web/src/CentralChat.tsx), for the overlap check and its About sections'),
-        overlapOk: z.boolean().optional().describe('role app only: open even though the overlap check listed other work, after the user said so'),
+        overlapOk: z.boolean().optional().describe('role app only: open even though the app refused because an open conversation changes the same files. Only after the user said so'),
         work: z.string().max(20).optional().describe('Id of the item in your work list (work_note, e.g. w3) this hands over: the app links the conversation to it and shows its real state there'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, async (a) => {
       const r = await post('/api/agent-central/open', a)
       if (!r.ok) return r.error
-      const b = z.object({ kid: z.object({ id: z.string(), title: z.string(), state: z.string(), pr: z.object({ number: z.number() }).optional() }).optional(), held: z.number().optional(), near: z.string().optional(), unseen: z.string().optional() }).parse(r.body)
-      return text(`${b.kid ? `Opened: ${kidLine(b.kid)}` : `Held (#${b.held ?? 0}): ${APP_HELD}`}${nearText(b)}`)
+      const b = z.object({ kid: z.object({ id: z.string(), title: z.string(), state: z.string(), pr: z.object({ number: z.number() }).optional() }).optional(), held: z.number().optional(), merged: z.string().optional(), near: z.string().optional(), unseen: z.string().optional() }).parse(r.body)
+      return text(`${b.kid ? `Opened: ${kidLine(b.kid)}` : `Held (#${b.held ?? 0}): ${APP_HELD}`}${mergedPrText(b.merged)}${nearText(b)}`)
     })
     server.registerTool('chat_send', {
       title: 'Send to a conversation',
