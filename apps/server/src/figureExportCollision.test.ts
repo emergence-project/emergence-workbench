@@ -91,4 +91,31 @@ describe('내보낸 그림 경로 충돌', () => {
     expect(entries.get('README.txt')!.toString()).toContain('- Inside: linked.png\n- Inside: linked\n')
     expect(entries.get('README.txt')!.toString()).not.toContain('- Inside: mine.png')
   })
+
+  it.each(['one', 'many'] as const)('%s: 코드와 숨긴 메모 안의 그림 문법은 묶음에도 README에도 넣지 않는다', (kind) => {
+    const dir = path.join(repo, `workbench/notes/export-code-${kind}`)
+    write(path.join(dir, 'note.md'), [
+      '![](used.png)', '', '글 속 ![](inline.png) 그림', '', '- ![[listed.png]]', '',
+      '```md', '![x](../code-out.png)', '![](code-in.png)', '![[../code-out.png]]', '```', '',
+      '글 속 코드 `![x](../span-out.png)`', '', '<!-- ![x](../memo-out.png) -->', '', '![](../real-out.png)', '',
+    ].join('\n'))
+    write(path.join(dir, 'note.yaml'), 'name: Code\n')
+    for (const f of ['used', 'inline', 'listed', 'code-in']) write(path.join(dir, `${f}.png`), LOCAL)
+    for (const f of ['code-out', 'span-out', 'memo-out', 'real-out']) write(path.join(dir, `../${f}.png`), LOCAL)
+    const keys = [pathKeyOf(path.relative(repo, path.join(dir, 'note.md')))]
+    if (kind === 'many') {
+      const second = path.join(repo, 'workbench/notes/export-code-other/note.md')
+      write(second, 'Other note\n')
+      write(path.join(path.dirname(second), 'note.yaml'), 'name: Other\n')
+      keys.push(pathKeyOf(path.relative(repo, second)))
+    }
+    const latex = { template: app.registry.template('article'), figures: figureEmbedResolver(app.registry, 'sample-research') }
+    const entries = zipEntries(exportNotes(app.registry.get('sample-research'), keys, latex).zip)
+    const prefix = kind === 'many' ? 'notes/code/' : ''
+    for (const f of ['used', 'inline', 'listed']) expect(entries.get(`${prefix}${f}.png`)).toEqual(LOCAL)
+    expect(entries.has(`${prefix}code-in.png`)).toBe(false)
+    const readme = entries.get('README.txt')!.toString()
+    expect(readme).toContain('- Code: ../real-out.png\n')
+    expect(readme).not.toMatch(/code-out|span-out|memo-out/)
+  })
 })
