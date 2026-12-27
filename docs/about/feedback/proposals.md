@@ -34,7 +34,8 @@ code:
   - 12/25 전의 판정은 옛 기준 번호로 적혀 있어, 앱이 지금 번호로 바꿔 보여 줍니다.
   - 판정마다 근거를 번호 목록으로 보고서의 「검수」 칸에 남기고, 올림은 한 번에 다섯 건까지입니다.
   - 대화 종류 「피드백 검수」의 권한은 읽기만이고, 계정 · 모델 · 노력은 대화 기본 설정의 기본값을 따릅니다(12/26).
-  - 비용과 실패: 하루 3번까지, 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 여는 검수는 앞 검수 1시간 뒤부터, 검수가 오류로 끝나면 1시간 쉽니다. 다른 컴퓨터를 서버로 쓰면 이 컴퓨터는 저절로 열지 않습니다.
+  - 비용과 실패: 앱이 저절로 여는 검수는 하루 3번까지입니다. 이 횟수는 설정 › 에이전트 › 권한과 자동화 범위의 「에이전트 제안 검수」에서 끔 · 1 · 2 · 3 · 5 · 10번 가운데 고릅니다(12/27). 서버를 정했으면 서버만 저절로 열고, 서버의 값을 씁니다. 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 여는 검수는 앞 검수 1시간 뒤부터, 검수가 오류로 끝나면 1시간 쉽니다. 다른 컴퓨터를 서버로 쓰면 이 컴퓨터는 저절로 열지 않습니다.
+  - 「지금 검수」에는 횟수 제한이 없습니다(12/27). 도는 검수가 있거나 검수할 보고가 없을 때만 열지 않습니다. 이렇게 연 검수는 대화 기록에 표시해 저절로 여는 횟수에 세지 않습니다. 표시가 없는 12/27 전의 검수는 저절로 연 것으로 셉니다. 저절로 여는 것을 끄면 머리줄에 「다음 검수」 대신 「자동 검수 끔」이 보입니다.
 - **사용자:** 피드백 화면의 「에이전트 제안」 갈래에서 검수가 올린 보고를 보고서로 읽습니다. 「승인 · 피드백으로」로 받으면 피드백 원문에 그 유형의 항목 하나가 생기고 남긴 이는 「에이전트」입니다. 그 뒤는 여느 피드백과 같습니다.
   - 받을 때 앱은 GitHub의 새 답을 먼저 받아 옵니다. 다른 컴퓨터에서 이미 받은 보고면 새 피드백을 만들지 않고 처음 만든 피드백을 잇습니다. 새 답을 이 컴퓨터에 합치지 못했으면 이미 받은 보고라고 알립니다. GitHub에 닿지 못하면 이 컴퓨터의 기록만 보고 받습니다(12/27).
   - 「거절」할 수 있습니다. 검수가 거른 것은 한 줄 요약(합침은 합친 곳, 거름은 기준과 첫 까닭)과 함께 보이고 「복원」으로 올립니다(사용자가 거절한 것은 복원하지 않습니다). 까닭 전체는 보고서의 「검수」 칸에 있습니다.
@@ -79,6 +80,10 @@ code:
   - 까닭: 수 한도는 쓸모와 상관없이 제안을 막는다. 거르는 일은 검수가 한다.
   - 다시 볼 때: 검수가 거르는 보고가 올리는 보고보다 훨씬 많아지거나, 검수할 보고가 밀릴 때.
   - 출처: 사용자 결정 12/25
+- **「지금 검수」의 횟수 제한을 없애고, 앱이 저절로 여는 검수만 하루 3번으로 둔다. 그 횟수는 설정에서 바꾼다. 사용자 결정 「추천대로 하자」, 「검수 횟수도 설정에서 변경할 수 있게해줘」.** (2026-12-27)
+  - 까닭: 사용자가 직접 누른 것은 막을 까닭이 없다. 자동 검수의 제한은 토큰이 계속 쓰이는 것을 막는다. 버린 안은 둘이다. 「지금 검수」까지 함께 하루 3번으로 세면(전의 동작) 손으로 연 검수가 자동 검수의 몫을 쓰고, 세 번 뒤에는 눌러도 열리지 않는다. 자동 검수에 「제한 없음」을 두면 토큰을 막는 제한이 없어진다.
+  - 다시 볼 때: 「지금 검수」로 쓰는 토큰이 부담이 되거나, 하루 10번으로도 보고가 밀릴 때.
+  - 출처: 사용자 결정 12/27
 
 <!-- en -->
 - **Reports:** conversations the app opens, and agents outside the app that use the app MCP, send a `feedback_report` when something in the app gets in their way and it meets the proposal criteria, then continue their work. The areas are bug, token waste, work environment, design and tool or feature needed (design includes values outside the design tokens, light/dark gaps, conflicts with the design document, overlap and clipping). The type is fix, suggestion or question, as in user feedback.
@@ -96,7 +101,8 @@ code:
   - Verdicts from before 12/25 were written with the old criterion numbers; the app shows them as the current numbers.
   - Each verdict leaves its reasons as a numbered list in the report's Screening row, and at most five are raised per screening.
   - The conversation kind "Feedback screening" is read only, and its account, model and effort follow Conversation defaults (12/26).
-  - Cost and failure: at most three a day; never two at once; one opened by the waiting count only an hour after the previous; an hour's pause after one ends in an error. When another computer is the server, this one does not open it by itself.
+  - Cost and failure: the app opens at most three a day by itself. Agent proposal screening in Settings › Agents › Permissions and automation sets this number: off, 1, 2, 3, 5 or 10 (12/27). When a server is set, only the server opens them by itself, with the server's value; never two at once; one opened by the waiting count only an hour after the previous; an hour's pause after one ends in an error. When another computer is the server, this one does not open it by itself.
+  - "Screen now" has no daily limit (12/27). It does not open only while a screening runs or when no report waits. A screening opened this way is marked in the conversation record and does not count toward the ones the app opens by itself. Screenings from before 12/27 have no mark and count as opened by the app. When automatic screening is off, the header shows "Automatic screening off" instead of "Next screening".
 - **The user:** reads the reports the screening raised in the "Agent proposals" branch of the Feedback screen. "Accept · to feedback" adds one item of that type to the feedback file, left by "Agent"; from there it is ordinary feedback.
   - On accepting, the app first gets the new answers from GitHub. If another computer already accepted the report, it makes no new feedback and links the first one. If the new answers could not be merged on this computer, it says the report is already accepted. If GitHub cannot be reached, it accepts from this computer's records alone (12/27).
   - The user can reject a report. Reports the screening dropped show with a one-line summary (where it was merged, or the criterion and first reason of a drop), and "Restore" raises them (a report the user rejected is not restored). The full reasons are in the Screening row of the report.
@@ -141,3 +147,7 @@ code:
   - Why: a limit on the number stops proposals whether they are useful or not. Filtering is the job of the screening.
   - Revisit when: the screening drops far more reports than it raises, or reports pile up waiting for screening.
   - Source: user decision 12/25
+- **Remove the daily limit from "Screen now" and keep three a day only for the screenings the app opens by itself; that number can be changed in Settings. The user's decision: go with the recommendation, and make the number of screenings changeable in Settings.** (2026-12-27)
+  - Why: there is no reason to stop what the user pressed. The limit on automatic screenings keeps tokens from being spent on and on. Two options were rejected. Counting "Screen now" in the same three a day (the earlier behavior) let screenings opened by hand use up the automatic ones, and after three the button did not open one. A "no limit" choice for automatic screening would remove the limit on tokens.
+  - Revisit when: the tokens spent through "Screen now" become a burden, or reports pile up even at ten a day.
+  - Source: user decision 12/27

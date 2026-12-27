@@ -1,13 +1,11 @@
 // 에이전트 제안의 검수 (12/2 사용자 결정 「불필요한 기능을 slop으로 제시하지 않도록 모아서 단체로 점검하는 검수자」).
 // 보고한 대화가 아닌 검수 대화(대화 종류 「피드백 검수」, 기본 읽기만 · Opus)를 앱이 연다: 하루 한 번 22:00, 또는 검수 전 보고가 8건이면.
-// 기다리는 보고가 없으면 열지 않는다. 비용 · 실패: 하루 3번까지, 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 연 검수는 앞 검수 1시간 뒤부터,
-// 검수가 오류로 끝났으면 1시간 쉰다. 다른 컴퓨터가 서버면 저절로 열지 않는다(「지금 검수」는 된다)
+// 기다리는 보고가 없으면 열지 않는다. 비용 · 실패: 저절로 여는 검수는 설정에서 고른 횟수까지(처음 하루 3번, 0 = 열지 않음), 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 연 검수는 앞 검수 1시간 뒤부터,
+// 검수가 오류로 끝났으면 1시간 쉰다. 다른 컴퓨터가 서버면 저절로 열지 않는다. 「지금 검수」는 도는 검수가 없고 검수할 보고가 있으면 늘 연다 (12/27)
 import { localDate } from '@rw/core'
 import { PROPOSAL_CRITERIA, RAISE_MAX, SCREEN_AT, SCREEN_WAITING, toScreen, unscreened, levelOf } from '@rw/core/plugins/proposals'
 import { SCREEN_BATCH, type Report } from '@rw/core/contract/proposals'
 
-/** 하루에 여는 검수 대화 수 (「지금 검수」 포함) */
-export const SCREENS_PER_DAY = 3
 /** 대기 수로 다시 열기 · 오류 뒤 쉬는 때 */
 export const SCREEN_GAP_MS = 60 * 60_000
 /** 이만큼 보류한 보고는 저절로 여는 검수의 까닭이 되지 않는다 */
@@ -17,19 +15,20 @@ export const HOLD_MAX = 2
 export const userWrote = (items: readonly { kind: string; at: string; relayed?: boolean | undefined }[], since: number): boolean =>
   items.some((it) => it.kind === 'user' && !it.relayed && Date.parse(it.at) > since)
 
-export interface ScreenRun { id: string; state: string; created: string; live: boolean }
+/** byUser = 「지금 검수」로 열었다. 표시를 남기기 전(12/27)의 검수에는 없어 저절로 연 것으로 센다 */
+export interface ScreenRun { id: string; state: string; created: string; live: boolean; byUser?: boolean }
 
-/** 지금 검수 대화를 열지와 그 까닭. manual = 「지금 검수」 */
-export function screenDue(o: { reports: Report[]; runs: ScreenRun[]; now: Date; manual?: boolean; elsewhere?: boolean }): { open: boolean; why: string } {
+/** 지금 검수 대화를 열지와 그 까닭. manual = 「지금 검수」, perDay = 하루에 저절로 여는 횟수 (설정 screens, 「지금 검수」로 연 것은 세지 않는다) */
+export function screenDue(o: { reports: Report[]; runs: ScreenRun[]; now: Date; perDay: number; manual?: boolean; elsewhere?: boolean }): { open: boolean; why: string } {
   const { reports, runs, now } = o
   if (runs.some((r) => r.live)) return { open: false, why: 'running' }
   // 두 번 보류한 보고는 저절로 다시 열지 않는다 (같은 보고로 매일 검수가 열리지 않게). 「지금 검수」와 다른 보고의 검수에서는 다시 본다
   const pending = toScreen(reports).filter((r) => o.manual || (r.holds ?? 0) < HOLD_MAX)
   if (!pending.length) return { open: false, why: 'empty' }
-  const today = localDate(now)
-  const todays = runs.filter((r) => localDate(new Date(r.created)) === today)
-  if (todays.length >= SCREENS_PER_DAY) return { open: false, why: 'limit' }
   if (o.manual) return { open: true, why: 'manual' }
+  const today = localDate(now)
+  const todays = runs.filter((r) => !r.byUser && localDate(new Date(r.created)) === today)
+  if (todays.length >= o.perDay) return { open: false, why: 'limit' }
   if (o.elsewhere) return { open: false, why: 'elsewhere' }
   const last = runs.map((r) => Date.parse(r.created)).filter((n) => !Number.isNaN(n)).sort((a, b) => b - a)[0]
   const lastRun = runs.find((r) => Date.parse(r.created) === last)
