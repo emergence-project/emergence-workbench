@@ -114,7 +114,7 @@ function main() {
     if (ask) { asks.delete(m.id); ask(m); return }
     if (strayMcp(m)) {
       // 대화를 연 답을 이미 넘긴 뒤면 연결부는 이 글만 앱에 전한다: 앱이 까닭을 가르는 글(MCP_LEFT)을 함께 적는다
-      console.error(`${UNBOXED}${MCP_LEFT}. Codex started "${String(rec(m.params).name).slice(0, 60)}" outside the isolation, so the shim stopped`)
+      console.error(`${UNBOXED}${MCP_LEFT}. Codex started "${String(rec(m.params).name).replace(/[^\w.-]/g, '_').slice(0, 60)}" outside the isolation, so the shim stopped`)
       for (const id of opening) unboxed(id, MCP_LEFT)
       codex.kill(); process.exitCode = 1; return
     }

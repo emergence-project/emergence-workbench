@@ -301,7 +301,7 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
       const codex = path.join(tmp, 'late.mjs')
       fs.writeFileSync(codex, `#!${process.execPath}
 import readline from 'node:readline'
-readline.createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l); if (m.method === 'config/read') return console.log(JSON.stringify({ id: m.id, result: { config: {} } })); console.log(JSON.stringify({ id: m.id, result: { activePermissionProfile: { id: m.params.permissions } } })); console.log(JSON.stringify({ method: 'mcpServer/startupStatus/updated', params: { name: 'other', status: 'starting' } })) })
+readline.createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l); if (m.method === 'config/read') return console.log(JSON.stringify({ id: m.id, result: { config: {} } })); console.log(JSON.stringify({ id: m.id, result: { activePermissionProfile: { id: m.params.permissions } } })); console.log(JSON.stringify({ method: 'mcpServer/startupStatus/updated', params: { name: 'other\\nlogin required', status: 'starting' } })) })
 `, { mode: 0o755 })
       const p = spawn(new URL('../codexbox/codex', import.meta.url).pathname, ['app-server'], { env: { ...process.env, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin: codex, name: 'n', args: [] }) }, stdio: ['pipe', 'pipe', 'pipe'] })
       let out = '', err = ''
@@ -311,7 +311,7 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
       expect(await end).toBe(1)
       expect(JSON.parse(out)).toMatchObject({ id: 1, result: { activePermissionProfile: { id: 'n' } } })
       expect(unboxedWhy(err)).toBe('mcp')
-      expect(err).toContain('"other"')
+      expect(err).toContain('"other_login_required"') // 이름의 줄바꿈 · 띄어쓰기는 앱이 오류의 까닭을 가르는 글에 섞이지 않는다
     })
   })
 
