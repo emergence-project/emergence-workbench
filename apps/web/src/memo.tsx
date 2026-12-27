@@ -80,6 +80,13 @@ export function MemoText({ text }: { text: string }) {
   return <TextPathsContext.Provider value={paths}><div className="memo-text">{blocks.map((b, i) => <MemoBlockView key={i} b={b} />)}</div></TextPathsContext.Provider>
 }
 
+/** 메모 본문의 한 줄만: 굵게 · 코드 · 수식 · 링크를 그리고, 줄 앞의 목록 · 제목 기호는 글자 그대로 둔다. 감싸는 칸에 memo-text를 붙인다 (기록 카드의 첫 줄 제목, 12/27 피드백 09:15) */
+export function MemoLine({ text }: { text: string }) {
+  const parts = useMemo(() => parseInline(text), [text])
+  const paths = useMemo(() => textPaths(text), [text])
+  return <TextPathsContext.Provider value={paths}><InlineText parts={parts} /></TextPathsContext.Provider>
+}
+
 /** 메모 입력칸. 빠른 메모 창과 메모 탭이 함께 쓴다 */
 /** 빠른 메모를 Esc · 바깥 누르기로 닫아도 적던 글이 남게: 붙는 곳마다 하나, 저장하면 지운다 (화면을 새로 열면 없어진다) */
 const quickDrafts = draftMap<string>()
