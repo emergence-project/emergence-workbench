@@ -6,6 +6,7 @@ import type { AgentSettings as Settings, AgentSettingsBody } from '@rw/core/cont
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { agentChatsApi, api } from './api'
+import { agentSettingsQuery } from './agentSettingsQuery'
 import { AgentPrefs, locked } from './AgentPrefs'
 import { PermSteps } from './AgentPermSteps'
 import { AgentLimits } from './AgentLimits'
@@ -48,7 +49,7 @@ export function AgentPermissionsPage({ onSaved }: { onSaved(message: string): vo
  * 자동 검토(11/9), 앱 피드백. 맥의 Claude는 한 번에 하나씩 하고, 노트 고침은 수정 검토로 간다.
  */
 function AgentAuto() {
-  const q = useQuery({ queryKey: qk.agentSettings, queryFn: api.agentSettings, staleTime: 5 * 60_000 })
+  const q = useQuery(agentSettingsQuery)
   const s = q.data
   const client = useQueryClient()
   const [err, setErr] = useState<string | null>(null)
