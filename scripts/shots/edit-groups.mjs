@@ -66,6 +66,17 @@ try {
   await changed.locator('[data-ui="앞뒤 문단"]').first().waitFor()
   await changed.locator('[data-ui="앞뒤 문단 버튼"]').click()
   await changed.locator('[data-ui="앞뒤 문단"]').first().waitFor({ state: 'detached' })
+  // 노트의 ⋯ 「원문」: 바뀐 문단이 Markdown 원문으로 보이고, 다시 누르면 그린 글로 돌아온다
+  await page.locator(`${wide} > .rvn-head [data-ui="더 보기 메뉴"]`).click()
+  await page.locator('[data-ui="원문 보기"]').click()
+  await rows.first().getByText('$H_{ab}$').waitFor()
+  assert(await rows.first().locator('.rv-ins').count() > 0, 'the source view paints the added text')
+  await page.screenshot({ path: `${out}/wide-source.png` })
+  // 체크 항목은 눌러도 메뉴가 열려 있다
+  await page.locator('[data-ui="원문 보기"]').click()
+  await rows.first().getByText('$H_{ab}$').waitFor({ state: 'detached' })
+  await page.keyboard.press('Escape')
+  await page.locator('[data-ui="원문 보기"]').waitFor({ state: 'detached' })
   // 두 번 누르면 그 문단이 제자리에서 편집기가 되고, Esc는 아무것도 바꾸지 않는다
   await changed.locator('.rv-ins').first().dblclick()
   await rows.locator('[data-ui="본문에서 수정"] .cm-content').waitFor()
