@@ -16,8 +16,8 @@ import { t } from './i18n.js'
 import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
 
-/** 서버만 아는 것 (화면에 보내지 않는다). head · seen = PR의 마지막 커밋과 그것을 처음 본 때, told = 결과로 알린 커밋 */
-export interface CloudRun { branch: string; session?: string; head?: string; seen?: string; told?: string }
+/** 서버만 아는 것 (화면에 보내지 않는다). head · seen = PR의 마지막 커밋과 그것을 처음 본 때, told = 결과로 알린 커밋, open = 그 커밋을 CI가 끝나기 전에 알렸다: 끝나면 결과를 한 번 더 알린다 */
+export interface CloudRun { branch: string; session?: string; head?: string; seen?: string; told?: string; open?: true }
 
 /** 처음 세 시간은 1분마다, 그 뒤에는 10분마다 PR을 본다 */
 const BUSY_MS = 3 * 60 * 60_000
@@ -245,13 +245,17 @@ export class CloudChats extends RoomChats {
         c.ciSince ??= seen
         if (pr.failed.length) c.ciFailed = pr.failed.map((x) => ({ name: x })); else delete c.ciFailed
       }
-      const settled = pr.ci === 'passed' || pr.ci === 'failed' || at - Date.parse(seen) > CI_WAIT_MS
+      const ended = pr.ci === 'passed' || pr.ci === 'failed', settled = ended || at - Date.parse(seen) > CI_WAIT_MS
+      const ci = pr.ci === 'passed' ? t('CI가 모두 통과했습니다.', 'All checks passed.') : pr.ci === 'failed' ? t(`CI가 실패했습니다: ${pr.failed.join(' · ')}`, `Checks failed: ${pr.failed.join(', ')}`) : t('CI는 아직 끝나지 않았습니다.', 'The checks are not done yet.')
       // 알린 뒤에 새 커밋이 왔으면 클라우드가 아직 고치는 중이다: CI가 끝나면 다시 알린다
       if (run.told !== pr.head) cloud.state = settled ? 'ready' : 'working'
-      if (run.told !== pr.head && settled) {
+      if (run.told === pr.head && run.open && ended) {
+        delete run.open
+        c.items.push({ kind: 'text', at: now(), text: `PR ${link}: ${ci}` })
+      } else if (run.told !== pr.head && settled) {
         const again = run.told !== undefined
         run.told = pr.head
-        const ci = pr.ci === 'passed' ? t('CI가 모두 통과했습니다.', 'All checks passed.') : pr.ci === 'failed' ? t(`CI가 실패했습니다: ${pr.failed.join(' · ')}`, `Checks failed: ${pr.failed.join(', ')}`) : t('CI는 아직 끝나지 않았습니다.', 'The checks are not done yet.')
+        if (ended) delete run.open; else run.open = true
         c.items.push({ kind: 'text', at: now(), text: `${again ? t(`${name}가 PR ${link}에 새 커밋을 올렸습니다.`, `${name} pushed new commits to pull request ${link}.`) : t(`${name}가 PR ${link}를 열었습니다.`, `${name} opened pull request ${link}.`)} ${ci}${!again && pr.body.trim() ? `\n\n## ${t('PR 설명', 'Description')}\n${clip(pr.body.trim(), MAX_TEXT - 500)}` : ''}` })
       }
     }

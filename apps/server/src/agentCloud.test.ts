@@ -141,6 +141,55 @@ describe('클라우드에 맡긴 대화', () => {
     expect(sent).toEqual([])
   })
 
+  it.each([
+    ['feedback', 'k1'], ['parent', 'central'], ['record', 'r1'], ['asked', { kind: 'meaning' }], ['screen', true], ['taken', true], ['entrust', { spec: '.agents/specs/1-x.md', unit: 'PR 1', run: '2026-12-27T00:00:00Z' }],
+  ])('앱이나 중앙이 연 줄 선 대화는 옮기지 않는다: %s', async (field, value) => {
+    const { chats, link } = make({ limit: 1 })
+    await link.connect('claude', CONNECT)
+    chats.create({ rid: APP_RID, text: '[hold] 첫째' }, { typed: true })
+    const { id } = chats.create({ rid: APP_RID, text: '둘째 일' }, { typed: true }), c = chats['chats'].get(id)!
+    Object.assign(c, { [field]: value })
+    await expect(chats.cloudCard(id, { answer: 'start', kind: 'claude' })).rejects.toThrow('이 대화는 클라우드로 옮길 수 없습니다')
+    expect(c.state).toBe('queued')
+    expect(sent).toEqual([])
+    // 그 칸만 없으면 옮긴다: 막은 것이 그 칸이다
+    Reflect.deleteProperty(c, field)
+    await chats.cloudCard(id, { answer: 'start', kind: 'claude' })
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+  })
+
+  it.each([['passed', [], 'CI가 모두 통과했습니다.'], ['failed', ['test'], 'CI가 실패했습니다: test']] as const)('오래 걸려 CI가 끝나기 전에 알린 커밋은 끝난 결과를 한 번만 더 알린다: %s', async (ci, failed, said) => {
+    const { chats, id } = await start(), t0 = Date.now(), lines = () => texts(chats.get(id).items)
+    pr = PR({ ci: 'pending' })
+    await chats.tickCloud(t0)
+    for (const m of [31, 32]) await chats.tickCloud(t0 + m * MIN)
+    expect(chats.get(id).cloud?.state).toBe('ready')
+    expect(lines().filter((x) => x.includes('CI는 아직 끝나지 않았습니다'))).toHaveLength(1)
+    // 앱을 다시 켜도 이어 본다
+    const { chats: again } = make(), after = () => texts(again.get(id).items)
+    pr = PR({ ci, failed: [...failed] })
+    for (const m of [40, 41]) await again.tickCloud(t0 + m * MIN)
+    expect(after()).toHaveLength(2)
+    expect(after()[1]).toBe(`PR [#7](https://github.com/o/r/pull/7): ${said}`)
+    expect(again['chats'].get(id)).toMatchObject({ ci, cloud: { state: 'ready' } })
+    // 그 뒤의 새 커밋은 전처럼 알린다
+    pr = PR({ head: 'h2' })
+    for (const m of [50, 51]) await again.tickCloud(t0 + m * MIN)
+    expect(after()).toHaveLength(3)
+    expect(after()[2]).toContain('새 커밋을 올렸습니다')
+  })
+
+  it('open 칸이 없는 저장된 기록은 그대로 읽고, 이미 알린 커밋을 다시 알리지 않는다', async () => {
+    const { chats, id } = await start(), t0 = Date.now()
+    pr = PR()
+    await chats.tickCloud(t0)
+    const file = path.join(dir, 'chats', `${id}.json`)
+    await vi.waitFor(() => expect(JSON.parse(fs.readFileSync(file, 'utf8')).cloudRun).toEqual({ branch: `claude/cloud-${id}`, session: 'session_1', head: 'h1', seen: new Date(t0).toISOString(), told: 'h1' }))
+    const { chats: again } = make()
+    await again.tickCloud(t0 + MIN)
+    expect(texts(again.get(id).items)).toHaveLength(1)
+  })
+
   it('CI가 끝난 PR을 한 번만 알리고, 새 커밋이 오면 다시 알린다', async () => {
     const { chats, id } = await start(), t0 = Date.now()
     await chats.tickCloud(t0)
