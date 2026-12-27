@@ -146,9 +146,15 @@ describe('맡은 에이전트 (C38)', () => {
     const side = draw(<AgentSide />)
     expect(side).toContain('data-ui="앱 밖 묶음"')
     expect(side).toMatch(/멈춤/)
-    expect(draw(<ChatLine c={chat({ spec: S(1) })} on={false} actions onOpen={() => undefined} />)).toContain('명세 1 ›')
+    // 줄 오른쪽의 링크와, 버튼 안에서 그 폭만큼 자리를 비우는 보이지 않는 같은 글 (12/27 피드백: 이름이 길면 겹쳤다)
+    const both = (html: string, name: string) => {
+      const words = `<span class="ac-link-name">${name}</span> ›`
+      expect(html).toContain(`<span class="ac-line-room" aria-hidden="true">${words}</span>`)
+      expect(html).toMatch(new RegExp(`class="[^"]*ac-line-link[^"]*"[^>]*>${words}`))
+    }
+    both(draw(<ChatLine c={chat({ spec: S(1) })} on={false} actions onOpen={() => undefined} />), '명세 1')
     const pr = { number: 5, url: 'https://github.com/a/b/pull/5' }
-    expect(draw(<ChatLine c={chat({ pr })} on={false} actions onOpen={() => undefined} />)).toContain('PR #5 ›')
+    both(draw(<ChatLine c={chat({ pr })} on={false} actions onOpen={() => undefined} />), 'PR #5')
     expect(draw(<ChatLine c={chat({ spec: S(1), pr })} on={false} onOpen={() => undefined} />)).toContain('명세 1 · ')
   })
 })
