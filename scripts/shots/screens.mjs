@@ -105,12 +105,12 @@ export const DEFAULT_SCREENS = [
   // 지식 첫 화면 (라이브러리 L1, 10/6): 최근 노트 · 점검 · 통계 · 라이브러리 정보, "개념노트 만들기" 메뉴. 지도는 지식 안의 페이지(사이드바 "지도" 줄)
   ['knowledge', '#/library', '통계 줄'],
   ['knowledge-list', '#/library/list', '지식 목록 줄'],
-  ['knowledge-list-filtered', '#/library/list?subject=Mathematics', '분류 정보'],
+  ['knowledge-list-filtered', '#/library/list?subject=Mathematics', '분류 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   // 지식 목록의 카드 보기 (12/5 목록 페이지 부품): 최근 노트와 같은 문서 카드, 머리줄 오른쪽 「정렬」 상자. 보기가 기억되므로 표를 찍은 뒤에 둔다
   ['knowledge-list-cards', '#/library/list', '지식 카드', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],
   // 지식 지도 (11/28 점 그래프): 전체 지도 · 초점 보기(오른쪽 미리 보기)
   ['knowledge-map', '#/library/map', '지식 지도 그림'],
-  ['knowledge-map-focus', '#/library/map/planargraph', '지식 지도 미리 보기 내용'],
+  ['knowledge-map-focus', '#/library/map/planargraph', '지식 지도 미리 보기 내용', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   ['knowledge-make', '#/library', '개념노트 만들기 메뉴', '개념노트 만들기'],
   // 라이브러리 첫 화면의 격자 위젯 (12/6): 넓은 창(1600, 본문이 4칸)에서 배치 고치기를 켠 모습과 「+ 위젯」 목록, 실제로 끌고 키보드로 고쳐 본다(shots.mjs)
   ['knowledge-layout', '#/library', '위젯 고치기 줄', '배치 고치기'],
@@ -427,7 +427,7 @@ export const DEFAULT_SCREENS = [
   ['agent-guide-rules', '#/docs/guides/rules', '지침 묶음'],
   ['agent-guide-rule', '#/docs/doc/.agents%2Frules%2Fworking.md', '지침의 결정'],
   ['agent-guide-forms', '#/docs/guides/forms', '지침 묶음'],
-  ['agent-guide-form', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '잠금 스위치'],
+  ['agent-guide-form', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '잠금 스위치', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   ['agent-guide-about', '#/about/agents/agent-guides', '결정'],
   ['agent-guide-locks', '#/docs/guides/locks', '보호 경로 더하기', '[data-ui="보호 경로 고치기"]'],
   ['agent-guide-old-settings', '#/settings/agents/guides', '환경 app'],
@@ -444,7 +444,7 @@ export const DEFAULT_SCREENS = [
   // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건
   ['docs-spec-no', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
   ['docs-spec-reopen', '#/docs/doc/.agents%2Fspecs%2Farchive%2F9-first-list.md', '다시 열 조건', '[data-ui="다시 열기"]'],
-  ['docs-path-menu', '#/docs/doc/AGENTS.md', '파일 줄 메뉴 항목', '[data-ui="파일"] [data-ui="파일 줄 메뉴"]'],
+  ['docs-path-menu', '#/docs/doc/AGENTS.md', '파일 줄 메뉴 항목', ['[data-ui="오른쪽 레일"] button[data-mode="info"]', '[data-ui="파일"] [data-ui="파일 줄 메뉴"]']],
   // 승인한 명세의 진행과 판단 (명세 133 PR 7): 정할 것 · 진행 · 에이전트가 정한 것, 다르게 정하기
   ['docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],
   // 진행 줄의 「앱 개발 대화로 묻기」는 오른쪽 에이전트 칸에서 열린다 (12/27 피드백). 하단 시트에는 「에이전트 패널」이 없다
