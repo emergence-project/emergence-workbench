@@ -25,7 +25,9 @@ code:
   - 새 기능 · 화면 · 설정 제안도 받습니다. 실제로 겪은 불편(재현 차례 · 도구 기록)을 근거로 붙이면 되고, 근거 없는 제안을 거르는 일은 검수(제안 기준 ②)만 합니다.
 - **중앙 대화도 보고합니다**(12/2): 여러 하위 대화에 걸쳐 되풀이되는 문제를 보고만 하고 처리는 검수 대화에 맡깁니다. 급하거나 지금 결정이 필요한 것은 전처럼 중앙이 사용자에게 바로 말합니다.
 - **「불편했던 점」**(12/2): 중앙이 연 하위 대화의 차례 끝 보고(결론 · 변경 · 위치 · 미확인 · 남은 일)에 「불편했던 점」 한 줄이 더해졌습니다. 일을 마칠 때 되돌아보게 하려는 것으로, 앱의 문제를 적었으면 `feedback_report`로도 보냅니다(이미 있는 보고면 보내지 않습니다).
-- **검수 결과 읽기**(12/2): 보고한 대화와 다음 대화는 `feedback_report_results`로 지난 보고의 상태(대기 · 보류 · 올림 · 받음 · 거름), 검수 판정과 까닭 · 기준 번호, 사용자의 받기 · 거절 · 되살림 · 의견을 새것부터 읽습니다. 보내기 전에 읽어 같은 문제를 거듭 보내지 않고, 어떤 보고가 쓸모 있었는지 배웁니다.
+- **검수 결과 읽기**(12/2): 보고한 대화와 다음 대화는 `feedback_report_results`로 지난 보고의 상태(대기 · 보류 · 올림 · 받음 · 거름), 검수 판정과 까닭 · 기준 번호, 사용자의 받기 · 거절 · 되살림 · 의견을 읽습니다. 보내기 전에 읽어 같은 문제를 거듭 보내지 않고, 어떤 보고가 쓸모 있었는지 배웁니다.
+  - 찾는 말(`query`)은 보고 전체에서 찾습니다. 한 말만 맞아도 보이고, 많이 맞은 보고부터 나옵니다. 찾는 말이 없으면 새것부터입니다(12/27).
+  - 목록에는 번호 · 무엇 · 상태 · 판정 · 기준 번호 · 합친 곳만 있습니다. 근거와 검수 까닭, 사용자의 의견은 보고 번호(`id`)를 줄 때 그 보고 것만 줍니다(12/27).
 - **양식:** 분야 · 유형 · 무엇(한 문장) · 근거(재현 차례 · 측정값 · 그림 · 도구 기록 중 하나 이상, 번호 목록) · 중요도(높음 · 중간 · 낮음) · 긴급(지금 · 이번 주 · 언젠가)이 필수이고, 영향 · 제안 · 관련 파일 · 부위는 있으면 적습니다. 빠지면 앱이 거절합니다. 보고한 대화 · 에이전트 · 시각과 그 대화의 모델(12/2, 앱 안 대화만)은 앱이 적습니다. 글은 짧은 평서문, 한 문장 한 사실, 화면의 이름으로 씁니다(ASD-STE100 원칙).
 - **그림 · 시안:** 앱 고치기 대화는 작업 폴더 `mockups/`의 그림 · 시안(`pnpm shots` 그림을 옮겨 둔 것도)을 보고에 붙이고, 보고서에서 크게 봅니다.
 - **검수:** 보고한 대화가 아닌 「피드백 검수」 대화가 모아서 봅니다. 앱이 하루 한 번 22:00, 또는 검수 전 보고가 8건이면 엽니다. 기다리는 보고가 없으면 열지 않습니다.
@@ -35,6 +37,10 @@ code:
   - 판정마다 근거를 번호 목록으로 보고서의 「검수」 칸에 남기고, 올림은 한 번에 다섯 건까지입니다.
   - 대화 종류 「피드백 검수」의 권한은 읽기만이고, 계정 · 모델 · 노력은 대화 기본 설정의 기본값을 따릅니다(12/26).
   - 비용과 실패: 앱이 저절로 여는 검수는 하루 3번까지입니다. 이 횟수는 설정 › 에이전트 › 권한과 자동화 범위의 「에이전트 제안 검수」에서 끔 · 1 · 2 · 3 · 5 · 10번 가운데 고릅니다(12/27). 서버를 정했으면 서버만 저절로 열고, 서버의 값을 씁니다. 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 여는 검수는 앞 검수 1시간 뒤부터, 검수가 오류로 끝나면 1시간 쉽니다. 다른 컴퓨터를 서버로 쓰면 이 컴퓨터는 저절로 열지 않습니다.
+  - 저절로 여는 검수는 한 컴퓨터만 엽니다(12/27). 서버를 정하지 않아도 같습니다. 열기 전에 개인 저장소의 `feedback/handoff.yaml`에 맡는다고 적어 올리고, 10분 뒤 다음 차례에 이 컴퓨터가 맡고 있으면 엽니다. 그래서 22:00 검수는 20분쯤 늦게 열릴 수 있습니다.
+    - 검수가 오류로 끝나면 바로 풀고, 컴퓨터가 꺼지면 3시간 안에 풀려 다른 컴퓨터가 이어받습니다. 개인 저장소에 닿지 않는 동안에는 저절로 열지 않습니다. 개인 저장소가 없으면 맡지 않고 바로 엽니다.
+    - 하루 횟수와 쉬는 시간에는 다른 컴퓨터의 검수도 셉니다. 판정 기록으로 알므로, 판정을 하나도 남기지 못한 검수는 다른 컴퓨터에서 세지 못합니다.
+    - 「지금 검수」는 다른 컴퓨터가 맡았어도 바로 엽니다.
   - 「지금 검수」에는 횟수 제한이 없습니다(12/27). 도는 검수가 있거나 검수할 보고가 없을 때만 열지 않습니다. 이렇게 연 검수는 대화 기록에 표시해 저절로 여는 횟수에 세지 않습니다. 표시가 없는 12/27 전의 검수는 저절로 연 것으로 셉니다. 저절로 여는 것을 끄면 머리줄에 「다음 검수」 대신 「자동 검수 끔」이 보입니다.
 - **사용자:** 피드백 화면의 「에이전트 제안」 갈래에서 검수가 올린 보고를 보고서로 읽습니다. 「승인 · 피드백으로」로 받으면 피드백 원문에 그 유형의 항목 하나가 생기고 남긴 이는 「에이전트」입니다. 그 뒤는 여느 피드백과 같습니다.
   - 받을 때 앱은 GitHub의 새 답을 먼저 받아 옵니다. 다른 컴퓨터에서 이미 받은 보고면 새 피드백을 만들지 않고 처음 만든 피드백을 잇습니다. 새 답을 이 컴퓨터에 합치지 못했으면 이미 받은 보고라고 알립니다. GitHub에 닿지 못하면 이 컴퓨터의 기록만 보고 받습니다(12/27).
@@ -92,7 +98,9 @@ code:
   - Proposals for a new feature, screen or setting are taken too, with the problem actually met as evidence (steps or a tool record). Only the screening drops proposals without such evidence (proposal criterion ②).
 - **Central reports too** (12/2): it reports problems that repeat across sub-conversations and leaves the handling to the screening. Anything urgent or needing the user's decision now Central still tells the user directly.
 - **"What got in the way"** (12/2): the turn-end report of a sub-conversation Central opened (what changed, where, decision, what is left) has one more line, what got in its way. It makes the agent look back when it finishes; an app problem written there is also sent with `feedback_report` (not when it is already reported).
-- **Reading the results** (12/2): the reporting conversation and later ones read past reports with `feedback_report_results`, newest first: state (waiting, held, raised, accepted, dropped), the screening verdict with reasons and criterion, and the user's accept, reject, restore and notes. They read it before sending, so the same problem is not sent twice, and they learn which reports were useful.
+- **Reading the results** (12/2): the reporting conversation and later ones read past reports with `feedback_report_results`: state (waiting, held, raised, accepted, dropped), the screening verdict with reasons and criterion, and the user's accept, reject, restore and notes. They read it before sending, so the same problem is not sent twice, and they learn which reports were useful.
+  - `query` searches all reports. One matching word is enough, and reports that match more words come first. Without it the newest come first (12/27).
+  - The list has only the id, the problem, the state, the verdict, the criterion number and the merge target. The evidence, the screening reasons and the user's notes come for one report, when its `id` is given (12/27).
 - **Form:** area, type, what (one sentence), evidence (one or more of steps to reproduce, a measured value, a picture, a tool record; a numbered list), importance (high, medium, low) and urgency (now, this week, some time) are required; impact, proposal, related files and screen part are optional. The app refuses a report with a missing field. The app adds the conversation, agent and time, and the conversation's model (12/2, conversations inside the app only). Text uses short plain sentences, one fact each, with the names on the screen (ASD-STE100).
 - **Pictures and mockups:** an app-fix conversation attaches pictures or mockups from `mockups/` of its work folder (a `pnpm shots` picture copied there too), and the user sees them large in the report.
 - **Screening:** a "Feedback screening" conversation, not the one that reported, looks at them together. The app opens it once a day at 22:00, or when 8 unscreened reports wait, and not when nothing waits.
@@ -102,6 +110,10 @@ code:
   - Each verdict leaves its reasons as a numbered list in the report's Screening row, and at most five are raised per screening.
   - The conversation kind "Feedback screening" is read only, and its account, model and effort follow Conversation defaults (12/26).
   - Cost and failure: the app opens at most three a day by itself. Agent proposal screening in Settings › Agents › Permissions and automation sets this number: off, 1, 2, 3, 5 or 10 (12/27). When a server is set, only the server opens them by itself, with the server's value; never two at once; one opened by the waiting count only an hour after the previous; an hour's pause after one ends in an error. When another computer is the server, this one does not open it by itself.
+  - Only one computer opens the automatic screening (12/27), also when no server is set. Before opening, it writes a claim to `feedback/handoff.yaml` in the personal repository and pushes it. It opens in the next round 10 minutes later if it still holds the claim, so the 22:00 screening can open about 20 minutes late.
+    - A screening that ends in an error releases the claim at once. When the computer goes off, the claim ends within three hours. Then another computer takes over. While the personal repository cannot be reached, no screening opens by itself. Without a personal repository, it opens at once without a claim.
+    - The daily number and the pauses count screenings of other computers too. They are known from the recorded verdicts, so another computer cannot count a screening that left no verdict.
+    - "Screen now" opens at once even when another computer holds the claim.
   - "Screen now" has no daily limit (12/27). It does not open only while a screening runs or when no report waits. A screening opened this way is marked in the conversation record and does not count toward the ones the app opens by itself. Screenings from before 12/27 have no mark and count as opened by the app. When automatic screening is off, the header shows "Automatic screening off" instead of "Next screening".
 - **The user:** reads the reports the screening raised in the "Agent proposals" branch of the Feedback screen. "Accept · to feedback" adds one item of that type to the feedback file, left by "Agent"; from there it is ordinary feedback.
   - On accepting, the app first gets the new answers from GitHub. If another computer already accepted the report, it makes no new feedback and links the first one. If the new answers could not be merged on this computer, it says the report is already accepted. If GitHub cannot be reached, it accepts from this computer's records alone (12/27).

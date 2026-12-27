@@ -9,6 +9,7 @@ import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { Icon } from './icons'
 import { go } from './router'
 import { t } from './i18n'
+import { LinkChip } from './parts/LinkChip'
 import { Tag } from './parts/Tag'
 import { Button, IconButton } from './parts/Button'
 import { Banner } from './parts/Banner'
@@ -86,7 +87,7 @@ export function PaperNoteMd({ id, info, onChanged, onSaved }: { id: string; info
         <div className="lib-meta" data-ui="쓰는 곳">
           <span className="muted">{t('사용처', 'Used in')}</span>
           {uses.length === 0 && <span className="muted">{t('아직 없음', 'None yet')}</span>}
-          {uses.map((u, i) => <button key={i} className="dep-chip" onClick={() => go(u.file ? { page: 'part', rid: u.rid, file: u.file } : { page: 'map', rid: u.rid })}>{u.project}{u.noteTitle ? ` · ${u.noteTitle}` : ''}</button>)}
+          {uses.map((u, i) => <LinkChip key={i} kind={u.file ? 'manuscript' : 'screen'} onClick={() => go(u.file ? { page: 'part', rid: u.rid, file: u.file } : { page: 'map', rid: u.rid })}>{u.project}{u.noteTitle ? ` · ${u.noteTitle}` : ''}</LinkChip>)}
         </div>
         <div className="scroll">
           {!loaded && !error && <p className="muted page-body">{t('읽는 중…', 'Loading…')}</p>}

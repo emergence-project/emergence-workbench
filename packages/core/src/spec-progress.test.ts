@@ -1,7 +1,7 @@
 // 승인한 명세의 진행과 판단 (명세 133 C16 · C50)
 import { describe, expect, it } from 'vitest'
-import { approvalMarks, linkSpecPrs, nameStatus, prUnits, specLines, specPrs, type SpecPr } from './spec-doc.mjs'
-import { asksWhole, branchAsks, branchOnly, changeJudgment, joinJudged, judgedIn, judgedLines, lostJudgments, prDid, progressNow, readJudged, sameChanges, specJudgments, specProgress, writtenUnits } from './spec-progress.mjs'
+import { approvalMarks, specLines, specPrs, type SpecPr } from './spec-doc.mjs'
+import { asksWhole, branchAsks, branchOnly, changeJudgment, joinJudged, judgedIn, judgedLines, linkSpecPrs, lostJudgments, nameStatus, prDid, progressNow, prUnits, readJudged, sameChanges, specJudgments, specProgress, writtenUnits } from './spec-progress.mjs'
 
 const file = '.agents/specs/200-sample.md', other = '.agents/specs/12-x.md'
 const doc = (o: { ask?: string; judge?: string } = {}) => `---

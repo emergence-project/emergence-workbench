@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
+import { withMockupPlace } from './mockupPlace.js'
 
 describe('시안 (/api/agent-mockups)', () => {
   let tmp: string
@@ -41,6 +42,14 @@ describe('시안 (/api/agent-mockups)', () => {
     const html = await get('/api/agent-mockups/2026-11-19-abc/a.html')
     expect(html.headers['content-type']).toContain('text/html')
     expect(html.headers['content-security-policy']).toContain('sandbox')
+    expect(html.body).toBe('<p>hi</p>')
+  })
+  it('크게 보기가 여는 html(?place=1)에만 스크롤한 자리를 알리는 줄을 doctype 뒤에 넣고, 그림은 그대로 준다', async () => {
+    const html = await get('/api/agent-mockups/2026-11-19-abc/a.html?place=1')
+    expect(html.body).toMatch(/^<script>[\s\S]+rwPlace[\s\S]+<\/script><p>hi<\/p>$/)
+    expect(html.headers['content-security-policy']).toContain('sandbox')
+    expect(withMockupPlace('<!doctype html><p>a</p>')).toMatch(/^<!doctype html><script>/)
+    expect((await get('/api/agent-mockups/2026-11-19-abc/a.png?place=1')).body).toBe('PNG')
   })
   it('작업 폴더 밖 · 다른 종류 · 숨은 파일은 막는다', async () => {
     expect((await get('/api/agent-mockups/2026-11-19-abc/out.png')).statusCode).toBe(403)

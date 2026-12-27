@@ -37,6 +37,7 @@ code:
 - 논문: 라이브러리의 논문(`references.bib`)을 bib 키 · 제목 · 저자 · 연도 · arXiv 번호 · DOI로 찾아 「논문」 묶음에 보입니다. 줄에는 제목, 저자, 연도, arXiv 번호가 적힙니다.
   - 논문을 누르면 논문 라이브러리의 그 논문이 열립니다. 문헌노트가 있는 논문도 한 줄이고, 문헌노트는 그 논문의 정보 칸에서 엽니다.
   - `references.bib`에 없고 문헌노트만 있으면 줄에 「문헌노트」가 적히고, 누르면 그 노트가 열립니다.
+  - 수식이 든 제목은 수식 기호 없이 적어도 찾습니다(RuCl3으로 RuCl$_3$).
   - 다섯 편까지 보이고, 더 맞은 것은 수만 알립니다.
   - `references.bib`를 읽지 못하면 문헌노트에서만 찾고 그 까닭을 보입니다. 다른 묶음은 그대로 찾습니다. 라이브러리가 없으면 아무것도 알리지 않습니다.
 - 작업물 라이브러리와 작업 보고서는 아직 찾지 않습니다.
@@ -83,6 +84,7 @@ code:
 - Papers: the library's papers (`references.bib`) are found by bib key, title, author, year, arXiv number and DOI, and shown under "Papers". A row shows the title, authors, year and arXiv number.
   - A click on a paper opens that paper in the paper library. A paper with a literature note is still one row, and its literature note opens from the paper's info panel.
   - When only a literature note exists and `references.bib` does not have the paper, the row reads "Literature note" and a click opens that note.
+  - A title with math is found without the math signs too (RuCl3 finds RuCl$_3$).
   - Up to five papers show; when more match, only the count shows.
   - When `references.bib` cannot be read, search looks only in literature notes and shows the reason. The other groups are searched as usual. Without a library, nothing is reported.
 - The output library and task reports are not searched yet.

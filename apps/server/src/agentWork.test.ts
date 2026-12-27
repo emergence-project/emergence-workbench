@@ -114,7 +114,7 @@ describe('작업 설명', () => {
     expect(reply.indexOf('w3')).toBeLessThan(reply.indexOf('w1'))
     // 도구는 차례를 받지 않는다
     expect(WorkNoteBody.safeParse({ order: ['w1'] }).success).toBe(false)
-    expect(Object.keys(WORK_INPUT)).toEqual(['items', 'skip', 'unchanged'])
+    expect(Object.keys(WORK_INPUT)).toEqual(['items', 'skip', 'unchanged', 'asks'])
   })
 
   it('원본은 하나: 명세 · 작업 노트 · 피드백 · PR이 있으면 요약과 링크만 둔다', () => {

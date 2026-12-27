@@ -38,7 +38,8 @@ code:
 - 정보의 「개념노트」 절은 분류 · 다른 이름 · 공부(Study에서 옮긴 노트)입니다. 사용자는 연필을 켜고 분류를 고릅니다.
 - 정보 패널은 「정보」 · 「링크」 · 「인용한 논문」 세 보기입니다(프로젝트의 Markdown 노트와 같습니다). 「링크」 보기는 거는 링크 · 받는 링크 · 노트 없는 링크 · 사용처입니다. 앞의 셋은 앱이 색인에서 계산하므로 비면 숨습니다. 사용처는 연필을 켜면 비어 있어도 보이고, 노트를 프로젝트에 연결합니다. 「인용한 논문」 보기는 본문의 출처를 모읍니다. 문헌노트가 있으면 「문헌노트」 단추가 나옵니다. 프로젝트 탭에서 열었거나 그 문헌노트를 쓰는 프로젝트가 있으면 노트가 바로 열리고, 없으면 논문 라이브러리의 그 논문이 열려 거기서 노트를 엽니다.
 - 머리줄의 ⋯ 메뉴는 파일 다시 읽기 · 수정 잠그기 · Finder에서 보기 · 삭제입니다. 이 넷은 프로젝트 노트와 같은 항목이고, 같은 코드로 합니다. 프로젝트 노트에는 컴파일 항목(컴파일 서식 고르기 · PDF 보기 · 내보내기)이 더 있습니다.
-- 출처는 `[@키]`로 적습니다. 본문에는 [1]처럼 보이고 본문 아래 출처 목록으로 이어집니다.
+- 다른 개념노트로 가는 `[[링크]]`는 읽기 화면과 바로 보기에서 초록 칩으로 보입니다(12/27). 「링크」 보기의 노트도 같은 칩이고, 아직 없는 노트는 바탕 없이 옅은 테두리입니다.
+- 출처는 `[@키]`로 적습니다. 본문에는 파랑 글자 [1]로 보이고, 누르면 「인용한 논문」 보기에서 그 논문을 고릅니다.
 ### 목적
 - 개념노트를 읽는 곳과 고치는 곳이 다르면, 읽다가 본 틀린 곳을 바로 고치지 못합니다.
 ### 의도
@@ -64,6 +65,10 @@ code:
   - 출처: #370
 - **개념노트 정보를 문서 정보 하나의 양식으로 맞춘다: 분류 · 다른 이름은 접지 않고 목록 절은 접으며, 분류도 연필 뒤에 둔다.** (2026-11-30)
   - 출처: #836
+- **노트 본문의 개념노트 링크는 에이전트 답과 같은 초록 칩으로, 논문 번호 [1]은 밑줄 없는 파랑 글자로 보인다.** (2026-12-27)
+  - 까닭: 같은 개념노트 링크가 화면마다 네 모양이었다. 논문 번호까지 칩으로 하면 인용이 많은 문단에 칩이 쌓인다. 「노트를 링크를 두고, [1,2] 같은 인용은 파랑색 링크 텍스트가 낫지 않아?」
+  - 다시 볼 때: 논문 번호가 웹 링크와 헷갈린다는 말이 나올 때.
+  - 출처: 피드백 12/27 00:19 (시안에서 안 C를 진행)
 
 <!-- en -->
 - The reading view is the default. "Edit" opens a live editor. There are three views: Source, Source | Preview, and Live.
@@ -73,7 +78,8 @@ code:
 - The "Concept note" section in Info is the subject, aliases and study (notes moved from Study). Turn on the pencil to choose the subject.
 - The Info panel has three views: "Info", "Links" and "Cited papers" (the same as Markdown notes in a project). The "Links" view is links out, links in, links without a note and "Used in". The app computes the first three from the index, so they hide when empty. "Used in" shows with the pencil on even when empty, and links the note to a project. The "Cited papers" view gathers the sources in the body. When a literature note exists, a "Literature note" button shows. If the note was opened in a project tab, or a project uses that literature note, the note opens at once; otherwise the paper opens in the paper library, and the user opens the note from there.
 - The ⋯ menu in the header row is Reload file, Lock editing, Show in Finder and Delete. These four are the same items as project notes, done by the same code. Project notes also have the compile items (choose compile template, view PDF, export).
-- Sources are written as `[@key]`. They show in the body like [1] and lead to the source list below the body.
+- A `[[link]]` to another concept note shows as a green chip in the reading view and in Live (12/27). Notes in the "Links" view use the same chip, and a note not written yet is a faint outline without a fill.
+- Sources are written as `[@key]`. They show in the body as blue text [1], and a click selects that paper in the "Cited papers" view.
 ### Purpose
 - When the user reads a concept note in one place and edits it in another, the user cannot fix an error at once when the user sees it.
 ### Intent
@@ -99,3 +105,7 @@ code:
   - Source: #370
 - **Concept note Info uses the one document form: subject and aliases do not fold, the list sections fold, and the subject also sits behind the pencil.** (2026-11-30)
   - Source: #836
+- **A concept note link in a note body is the same green chip as in agent replies, and a paper number [1] is blue text without an underline.** (2026-12-27)
+  - Why: the same concept note link had four looks on different screens. Paper numbers as chips would pile up in paragraphs with many citations. "Keep the notes as links; wouldn't blue link text be better for citations like [1,2]?"
+  - Revisit when: someone confuses paper numbers with web links.
+  - Source: feedback 12/27 00:19 (option C of the mockups approved)

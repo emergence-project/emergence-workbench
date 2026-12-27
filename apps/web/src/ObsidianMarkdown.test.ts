@@ -19,6 +19,24 @@ describe('증명 접기', () => {
   })
 })
 
+describe('개념노트 링크는 초록 링크 칩 (12/27 칩 규칙)', () => {
+  const seen = (html: string) => html.replace(/<[^>]*>/g, '').trim()
+  it('에이전트 답과 같은 칩이고 누르면 갈 곳을 지닌다', () => {
+    const h = renderObsidian('앞 [[Planar Graph#Euler|평면 그래프]] 뒤')
+    expect(h).toContain('class="ob-link app-link link-chip lc-research" role="link" tabindex="0" title="Planar Graph#Euler"')
+    expect(h).toMatch(/<span class="ico link-mark" aria-hidden="true"><svg/)
+  })
+  it('고른 글이 원문과 글자 그대로 같다: 숨은 글자를 넣지 않는다', () => {
+    expect(seen(renderObsidian('[[Planar Graph]]'))).toBe('Planar Graph')
+    expect(seen(renderObsidian('[[a|A < B]]'))).toBe('A &lt; B')
+  })
+  it('이름이 수식으로 시작해도 수식이 깨지지 않는다', () => {
+    const h = renderObsidian('[[a|$K_5$ 그래프]]')
+    expect(h).toMatch(/class="link-head"><span class="ico link-mark"[^]*class="katex/)
+    expect(h).not.toContain('\u0001')
+  })
+})
+
 describe('보통 그림 ![설명](경로)', () => {
   const image = (src: string) => (src.startsWith('..') ? undefined : `/raw/${src}`)
   const caption = '평균 $|\\Delta_{\\alpha}|$ **값** \\label{fig:a_b}'
