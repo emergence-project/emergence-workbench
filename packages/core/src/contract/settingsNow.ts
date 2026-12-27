@@ -1,5 +1,5 @@
 /**
- * 지금 켜진 설정의 값 (GET /settings/now, 중앙 대화의 MCP app_version settings: true, 12/27 「설정 읽기 도구 만들어」).
+ * 지금 켜진 설정의 값 (GET /settings/now, 중앙 대화의 MCP settings_read, 12/27 「설정 읽기 도구 만들어」).
  * 읽기만 한다. 계정 · 메일 · 열쇠 · 서버 주소는 칸 자체가 없다 (.strict()). 읽지 못한 묶음은 비우지 않고 unread에 까닭을 적는다.
  */
 import { z } from 'zod'

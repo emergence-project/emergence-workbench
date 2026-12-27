@@ -1,18 +1,21 @@
-// 중앙 대화의 app_version settings: true (12/27): 지금 켜진 설정을 짧은 영어 몇 줄로. 읽지 못한 값은 「not read」와 까닭을 적는다
-import { z } from 'zod'
+// 중앙 대화의 settings_read (12/27): 지금 켜진 설정을 짧은 영어 몇 줄로. 읽지 못한 값은 「not read」와 까닭을 적는다
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { SettingsNow } from '@rw/core/contract/settingsNow'
 import type { Text } from './mcp.js'
 import { ago, maskSecrets } from './mcpCentralRead.js'
 
-/** app_version의 설명과 칸에 중앙만 더 받는 것 */
-export const SETTINGS_HELP = ' With settings: true it answers the settings that are on now instead: the server computer and whether it is reached, each device (on or off, app version, feedback help running / slots), app feedback handling, merging, turn limit, cloud handling and proposal screening, conversations at once with the running and queued counts, auto-compact, when questions and instructions are answered, and isolation. Read only; no accounts, keys or addresses.'
-export const SETTINGS_INPUT = { settings: z.boolean().optional().describe('true = the settings that are on now instead of the version') }
-
-export async function readSettings(get: (url: string) => Promise<{ ok: true; body: unknown } | { ok: false; error: Text }>): Promise<Text> {
-  const r = await get('/api/settings/now')
-  if (!r.ok) return r.error
-  const s = SettingsNow.safeParse(r.body)
-  return { content: [{ type: 'text', text: s.success ? settingsText(s.data) : 'The app server answered in a shape this entrance does not know (the entrance and the running app are different versions).' }] }
+/** 중앙에만 붙인다: 다른 대화에는 기기 이름과 설정을 주지 않는다 */
+export function registerSettingsRead(server: McpServer, get: (url: string) => Promise<{ ok: true; body: unknown } | { ok: false; error: Text }>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
+  server.registerTool('settings_read', {
+    title: 'Read current settings',
+    description: 'The settings that are on now: the server computer and whether it is reached, each device (on or off, app version, feedback help running / slots), app feedback handling, merging, turn limit, cloud handling and proposal screening, conversations at once with the running and queued counts, auto-compact, when questions and instructions are answered, and isolation. Read only; no accounts, keys or addresses. For the running app version use app_version.',
+    annotations: ro,
+  }, async () => {
+    const r = await get('/api/settings/now')
+    if (!r.ok) return r.error
+    const s = SettingsNow.safeParse(r.body)
+    return { content: [{ type: 'text', text: s.success ? settingsText(s.data) : 'The app server answered in a shape this entrance does not know (the entrance and the running app are different versions).' }] }
+  })
 }
 
 const PICK = { off: 'off', manual: 'only when the user presses', instant: 'automatic' } as const

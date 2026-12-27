@@ -1,4 +1,4 @@
-// 중앙의 설정 읽기 (12/27, app_version settings: true · GET /api/settings/now): 읽기만 하고, 계정 · 열쇠 · 주소는 나오지 않고, 읽지 못한 값은 그렇다고 적는다
+// 중앙의 설정 읽기 (12/27, settings_read · GET /api/settings/now): 읽기만 하고, 계정 · 열쇠 · 주소는 나오지 않고, 읽지 못한 값은 그렇다고 적는다
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -143,15 +143,13 @@ describe('지금 켜진 설정 읽기', () => {
     expect(out.length).toBeLessThan(1500)
   })
 
-  it('중앙에만 settings 칸이 있고, 중앙이 부르면 설정을 답한다', async () => {
+  it('settings_read는 중앙에만 있고, 중앙이 부르면 설정을 답한다', async () => {
     const { app } = start(machineName())
-    const schema = async (c: Client) => (await c.listTools()).tools.find((t) => t.name === 'app_version')!
+    const names = async (c: Client) => (await c.listTools()).tools.map((t) => t.name)
     const central = await client(app, true)
-    expect(Object.keys((await schema(central)).inputSchema.properties ?? {})).toEqual(['settings'])
-    expect(textOf(await central.callTool({ name: 'app_version', arguments: { settings: true } }))).toContain('Server computer: Studio (this computer)')
+    expect(await names(central)).toContain('settings_read')
+    expect(textOf(await central.callTool({ name: 'settings_read', arguments: {} }))).toContain('Server computer: Studio (this computer)')
     expect(textOf(await central.callTool({ name: 'app_version', arguments: {} }))).not.toContain('Server computer')
-    const other = await client(app, false)
-    expect(Object.keys((await schema(other)).inputSchema.properties ?? {})).toEqual([])
-    expect(textOf(await other.callTool({ name: 'app_version', arguments: { settings: true } }))).not.toContain('Server computer')
+    expect(await names(await client(app, false))).not.toContain('settings_read')
   })
 })

@@ -1,4 +1,4 @@
-// 지금 켜진 설정의 값을 읽기만 한다 (12/27 「설정 읽기 도구 만들어」, 중앙 대화의 MCP app_version settings: true).
+// 지금 켜진 설정의 값을 읽기만 한다 (12/27 「설정 읽기 도구 만들어」, 중앙 대화의 MCP settings_read).
 // 값은 화면이 쓰는 계산에서 얻는다: 기기 = 기기 관리(devices.ts), 피드백 = 서버의 값(serverRelay.ts), 동시 실행 = 줄 세우기(agentChatsView.ts), 격리 = agentIsolation.ts.
 // 설정 화면의 GET /api/settings/agents는 서버와 맞춘 맥에서 서버 값을 이 맥 설정에 적으므로 부르지 않는다.
 // 주소가 /api/agent-central 아래가 아닌 까닭: 그 아래는 서버로 넘어가(chatPlace.ts) 서버에 닿지 않을 때 아무것도 읽지 못한다
