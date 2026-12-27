@@ -123,7 +123,7 @@ export const DEFAULT_SCREENS = [
   // 아직 없는 개념노트 (11/30 결정 2 B): 예제 Discharging method가 링크한 [[Planar map coloring]]. 제목 · 「아직 없는 노트」 · 가리키는 곳 · 만들기 · 비슷한 노트 (다크는 --theme dark로)
   ['knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 개념노트 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 개념노트만의 절(다크), 연필을 켜 확인 고르기 · 잠그기가 열린 모습. 앞 화면(knowledge-edit)의 편집기가 남지 않게 다른 주소 뒤에
-  ['dark-knowledge-note', '#/library/t/planargraph', '노트 정보'],
+  ['dark-knowledge-note', '#/library/t/planargraph', '노트 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   ['knowledge-info-edit', '#/library/t/planargraph', '고치기 잠금', '+정보 고치기'],
   // 개념노트의 내 문단에 대한 제안 (12/1 「개념노트 초안 검토」 시안 ③): 오른쪽 「수정 검토」 칸을 열면 본문에 뺀 글 · 넣은 글과 「제안 n」 태그가 보이고(12/27),
   // 태그를 누르면 칸의 그 제안으로 간다. 지식의 수정 검토에 모인 카드, 첫 화면 점검의 수정 검토 줄 (다크는 --theme dark로).
@@ -388,6 +388,7 @@ export const DEFAULT_SCREENS = [
   ['agent-side-dest', '#/settings', '보낼 곳 항목', ['[data-ui="오른쪽 레일"] button[data-mode="agent"]', '보낼 곳']],
   // 모든 화면의 같은 레일 (12/27): 고른 것이 없는 화면의 정보(그 화면의 설명)와 대화를 연 화면의 에이전트 칸
   ['screen-info', '#/settings', '화면 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
+  ['home-info', '#/', '화면 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   ['agent-chat-side', '#/agent/{done}', '에이전트 사이드바', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   // 자기 오른쪽 사이드바가 있는 지식 첫 화면: 사이드바 맨 위 「정보 | 에이전트」에서 에이전트
   ['knowledge-agent', '#/library', '에이전트 사이드바', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],

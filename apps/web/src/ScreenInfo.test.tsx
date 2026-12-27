@@ -13,4 +13,5 @@ it('모든 화면의 링크가 있는 소개 절을 가리킨다', () => {
 it('이름 · 종류 · 요약과 소개 링크를 보인다', () => {
   const html = renderToStaticMarkup(<ScreenInfo page="settings" name="설정" />)
   for (const s of ['설정', '앱 화면', SCREENS.settings[0], '#/about/layout/settings']) expect(html).toContain(s)
+  expect(html.match(/<h3/g)).toHaveLength(1) // 시안대로 「기본정보」 한 절
 })

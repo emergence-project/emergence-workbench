@@ -1,6 +1,6 @@
 // 문서가 없는 화면의 정보 칸 (12/27 사용자 승인 시안 right-rail-v3 「에이전트 아래 정보도 공통으로」): 이 화면이 무엇인지와 소개로 가는 링크.
 // 문서의 정보 칸과 같은 「기본정보」 부품(DocInfo.tsx)을 쓴다
-import { BasicInfo, InfoFacts } from './DocInfo'
+import { BasicInfo } from './DocInfo'
 import { t } from './i18n'
 import { TextButton } from './parts/Button'
 import { RAIL_INFO } from './railButtons'
@@ -74,8 +74,8 @@ export function ScreenInfo({ page, name }: { page: Route['page']; name?: string 
   const [summary, about] = SCREENS[page]
   return (
     <div className="note-info" data-ui="화면 정보">
-      <BasicInfo name={name} kind={t('앱 화면', 'App screen')} summary={summary} />
-      <InfoFacts label={t('설명', 'More')} ui="화면 설명" rows={[['소개', t('소개', 'About'), <TextButton key="about" href={`#/about/${about}`}>{t('소개에서 보기 ›', 'Read in About ›')}</TextButton>]]} />
+      <BasicInfo name={name} kind={t('앱 화면', 'App screen')} summary={summary}
+        more={[['소개', t('소개', 'About'), <TextButton key="about" className="solo" href={`#/about/${about}`}>{t('소개에서 보기 ›', 'Read in About ›')}</TextButton>]]} />
     </div>
   )
 }
