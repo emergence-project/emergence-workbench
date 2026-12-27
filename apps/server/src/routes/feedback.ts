@@ -17,6 +17,7 @@ import { readFeedbackCloud, writeFeedbackCloud } from '../feedbackCloud.js'
 import { CLAIM_TTL_MS, isLiveClaim, lastTouched, readClaims, releaseClaims } from '../feedbackClaims.js'
 import { exportFeedback, importFeedback, senderId } from '../feedbackBundle.js'
 import { MOCKUP_FILE, mockupType } from '../feedbackMockups.js'
+import { withMockupPlace } from '../mockupPlace.js'
 import { reportEditNote } from '../feedbackSpec.js'
 import { approvableLines, feedbackBucket, handledRef } from '@rw/core'
 import { chatWorks, talkingNow } from '../feedbackTalking.js'
@@ -209,10 +210,12 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     return r
   })
   /** 피드백의 그림 (feedback/pictures/ 안의 파일만): 남길 때의 화면, 처리 전후 그림, 처리 · 답에 붙인 시안(그림 · html. html은 /api/ 응답 머리의 sandbox로 연다) */
-  app.get<{ Querystring: { path?: string } }>('/api/feedback/picture', async (req, reply) => {
+  app.get<{ Querystring: { path?: string; place?: string } }>('/api/feedback/picture', async (req, reply) => {
     const rel = req.query.path ?? ''
     if (!opts.feedbackDir || !new RegExp(`^pictures/${MOCKUP_FILE}$`, 'u').test(rel)) throw new WorkbenchError(404, t('그림이 없음', 'No picture'))
     const file = assertRealInside(path.join(opts.feedbackDir, 'pictures'), path.join(opts.feedbackDir, rel), t('그림이 없음', 'No picture'))
+    // 크게 보기가 여는 html: 스크롤한 자리를 앱에 알린다 (mockupPlace.ts)
+    if (req.query.place && rel.endsWith('.html')) return reply.type(mockupType(rel)).send(withMockupPlace(fs.readFileSync(file, 'utf8')))
     return reply.type(mockupType(rel)).send(fs.readFileSync(file))
   })
   /** 코멘트: 처리를 바꾸지 않고 묻거나 덧붙인다. reviews.yaml comments에 적고 피드백처럼 올린다 */

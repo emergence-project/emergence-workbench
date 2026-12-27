@@ -102,8 +102,23 @@ export function reportBlock(id: string, when: { date: string; time: string }, b:
   return lines.filter(Boolean).join('\n')
 }
 
-/** 검수 판정 항목 글. before = 다시 판정이면 그 전 판정 */
-export function screenBlock(when: { date: string; time: string }, nonce: string, chat: string, s: ScreenItem, before?: ScreenVerdict): string {
+/**
+ * 판정을 남긴 검수 대화들: 그 대화의 첫 판정 시각과, 사용자가 「지금 검수」로 열었는지 (12/27). 판정 파일은 컴퓨터끼리 함께 쓰므로 다른 컴퓨터의 검수도 보인다.
+ * 표시가 없는 판정은 앱이 저절로 연 검수의 것으로 본다
+ */
+export function screeningsOf(screens: Entry[]): { chat: string; at: string; byUser: boolean }[] {
+  const out = new Map<string, { chat: string; at: string; byUser: boolean }>()
+  for (const e of screens) {
+    const chat = e.fields.get('검수 대화')
+    if (!chat || !pick(SCREEN_VERDICTS, e.action)) continue
+    const had = out.get(chat)
+    out.set(chat, { chat, at: had && had.at < at(e) ? had.at : at(e), byUser: !!had?.byUser || e.fields.get('연 이') === '사용자' })
+  }
+  return [...out.values()]
+}
+
+/** 검수 판정 항목 글. before = 다시 판정이면 그 전 판정, byUser = 「지금 검수」로 연 검수 */
+export function screenBlock(when: { date: string; time: string }, nonce: string, chat: string, s: ScreenItem, before?: ScreenVerdict, byUser?: boolean): string {
   return [
     `## ${when.date} ${when.time} · ${s.verdict} · ${s.id} · ${nonce}`,
     '- 까닭:',
@@ -115,6 +130,7 @@ export function screenBlock(when: { date: string; time: string }, nonce: string,
     s.urgency && `- 긴급: ${s.urgency}`,
     before && `- 다시 판정: ${before}`,
     `- 검수 대화: ${oneLine(chat, 80)}`,
+    byUser && '- 연 이: 사용자',
   ].filter(Boolean).join('\n')
 }
 

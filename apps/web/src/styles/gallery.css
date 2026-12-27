@@ -95,6 +95,8 @@
 .gallery-own-file { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .pc-marks { position: absolute; inset: 0; pointer-events: none; }
 .pc-marks.on { pointer-events: auto; cursor: crosshair; touch-action: none; }
+/* 스크롤해 벗어난 표시는 가린다 (가장자리의 ①은 남긴다) */
+.pc-marks.scrolls { clip-path: inset(-12px); }
 .pc-mark { position: absolute; pointer-events: none; }
 .pc-mark.area { border: 2px dashed var(--accent-plum); border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent-plum) 8%, transparent); }
 .pc-mark.text { background: color-mix(in srgb, var(--accent-plum) 18%, transparent); }

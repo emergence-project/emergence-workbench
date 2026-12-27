@@ -289,6 +289,8 @@ export const DEFAULT_SCREENS = [
   // 노트 본문에서 글을 끌어 고른 메뉴 (12/26): 4색 · 대화에 첨부 · 기록 (shots.mjs가 본문 한 줄을 끌어 고른다). 이어서 두 단추가 여는 칸
   ['note-select', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '기록 남기기'],
   ['note-select-attach', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '고른 글 첨부 칸'],
+  // 기록 칸에서 @를 친 목록 (12/27): 에이전트 | 글에 넣을 링크
+  ['note-select-at', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '붙이기 메뉴'],
   ['note-select-record', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '부를 에이전트'],
   // 프로젝트의 대화에서 고른 글의 「기록」 칸 (12/26): 색 동그라미가 없다 (shots.mjs가 마지막 답을 끌어 고른다)
   ['chat-select-record', '#/agent/{done}', '고른 글 기록 칸'],
@@ -783,6 +785,8 @@ export const DEFAULT_SCREENS = [
   ['verification-empty', '#/r/{rid}/verification', '블록 없음', '[data-ui="종류 고르기"]=definition'],
   // 기록의 딸린 답을 펼친 모습 (12/23): 「ㄴ」자 선이 첫 답부터 마지막 답까지 이어진다. 펼친 것은 기억되므로 맨 끝
   ['records-thread', '#/r/{rid}/records', '사용자 글', ['[data-ui="기록 탭"][data-ui-item="all"]', '[data-ui="작은 기록 카드"][data-ui-item="c-20261014-1010"] [data-ui="기록 펼치기"]']],
+  // 펼친 메모의 첫 줄 제목 (12/27 피드백 09:15): 제목 속의 수식과 링크를 그린다
+  ['records-title', '#/r/{rid}/records', '[class~="record-todo-title"] .katex', ['[data-ui="기록 탭"][data-ui-item="all"]', '[data-ui="작은 기록 카드"][data-ui-item="c-20261012-0900"] [data-ui="기록 펼치기"]']],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패

@@ -92,7 +92,9 @@ export function revertSmall(io: TargetIo, target: EditTarget, before: string, af
   const st = readTarget(io, target)
   const [a, b] = [before, after].map((x) => splitBlocks(splitFrontmatter(x).body)) as [string[], string[]]
   let text: string | null = st.text
-  for (const h of diffBlocks(a, b)) text = text !== null && h.base && h.current ? takeInto(text, { before: h.current, after: h.base, section: sectionAt(b.slice(0, h.c0).join('')) }) : null
+  // 문단 전체가 고친 글 그대로일 때만 되돌린다: 「끝.」은 「끝..」에도 들어 있어, 글자만 찾으면 다른 글을 바꾼다
+  const whole = new Set(splitBlocks(splitFrontmatter(st.text).body).map((x) => x.trim()))
+  for (const h of diffBlocks(a, b)) text = text !== null && h.base && whole.has(h.current) ?takeInto(text, { before: h.current, after: h.base, section: sectionAt(b.slice(0, h.c0).join('')) }) : null
   if (text === null || text === st.text) throw new WorkbenchError(409, t('그 뒤에 이 문단이 바뀌어 되돌리지 못했습니다. 본문에서 고쳐 주세요', 'Not reverted: this paragraph changed after the fix. Edit it in the note'))
   return writeTarget(io, target, text, st.hash)
 }
