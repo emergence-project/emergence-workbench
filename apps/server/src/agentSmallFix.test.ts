@@ -29,6 +29,26 @@ describe('작은 고침 가르기', () => {
     // 함께 보낸 작은 고침은 그대로 바로 쓴다
     expect(splitSmall(TEXT, [e('degre ', 'degree '), add(31)], new Set(), new Set())).toMatchObject({ text: TEXT.replace('degre ', 'degree '), rest: [{ hold: true }] })
   })
+  it('한 번에 보낸 작은 고침은 문단마다 합쳐서 재고, 넘으면 그 문단의 것을 모두 제안으로 보낸다', () => {
+    const last = 'The last paragraph has nine words in it now.', body = `The degre is 3.\n\n${last}\n`
+    // 하나씩은 26 · 17 · 12자지만 합치면 53자다
+    const three = [e('The last paragraph', 'Our main theorem'), e('has nine words', 'fails for all'), e('in it now', 'n above two')]
+    const r = splitSmall(body, three, new Set(), new Set([last]))
+    expect(r).toMatchObject({ text: body, fixes: [] })
+    expect(r.rest).toEqual(three.map((x) => ({ ...x, hold: true })))
+    // 다른 문단의 작은 고침은 바로 쓴다
+    const two = splitSmall(body, [three[0]!, e('degre ', 'degree '), ...three.slice(1)], new Set(), new Set([last]))
+    expect(two).toMatchObject({ text: body.replace('degre ', 'degree '), fixes: [{ before: 'The degre is 3.', after: 'The degree is 3.' }] })
+    expect(two.fixes).toHaveLength(1)
+    expect(two.rest.map((x) => x.hold)).toEqual([true, true, true])
+    // 합쳐서 30자까지는 바로 쓰고, 31자부터 제안이다
+    const add = (n: number) => [e('The last', `The last${'x'.repeat(15)}`), e('it now', `it now${'y'.repeat(n)}`)]
+    expect(splitSmall(body, add(15), new Set(), new Set())).toMatchObject({ fixes: [{ before: last, reason: '오타 · 오타' }], rest: [] })
+    expect(splitSmall(body, add(16), new Set(), new Set())).toMatchObject({ text: body, fixes: [], rest: [{ hold: true }, { hold: true }] })
+    // 혼자 한도를 넘은 고침 뒤의 글에 기댄 고침도 함께 제안이 된다
+    const long = 'z'.repeat(40)
+    expect(splitSmall(body, [e('nine', long), e(`${long} words`, `${long} word`)], new Set(), new Set())).toMatchObject({ text: body, fixes: [], rest: [{ hold: true }, { hold: true }] })
+  })
   it('머리말은 바로 고치지 않고, 검토를 기다리는 에이전트 문단과 작다고 하지 않은 고침은 보통 길로 간다', () => {
     expect(splitSmall('---\nstatus: draft\n---\n\nA.\n', [e('draft', 'solved')], new Set(), new Set())).toMatchObject({ fixes: [], rest: [{ hold: true }] })
     const r = splitSmall(TEXT, [e('last', 'final'), e('So', 'Then', false)], new Set(['The last paragraph.']), new Set())
@@ -58,7 +78,7 @@ describe('내 문단의 작은 고침', () => {
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main', remote]); execFileSync('git', ['clone', '-q', remote, mac], { stdio: 'ignore' })
     g(mac, 'config', 'user.name', 'Researcher'); g(mac, 'config', 'user.email', 'me@example.com')
     fs.mkdirSync(path.join(mac, 'workbench'), { recursive: true }); fs.writeFileSync(path.join(mac, 'workbench/research.yaml'), 'title: T\n')
-    for (const n of ['a', 'b', 'c', 'd', 'many', 'bare', 'long', 'reasons']) put(n, TEXT)
+    for (const n of ['a', 'b', 'c', 'd', 'many', 'bare', 'long', 'sum', 'reasons']) put(n, TEXT)
     put('solved', TEXT); put('locked', TEXT)
     put('twice', '# N\n\n## A\n\nWe are done..\n\n## B\n\nWe are done.\n')
     put('mixed', '# N\n\nWe are done..\n\nThe end.\n')
@@ -145,6 +165,13 @@ describe('내 문단의 작은 고침', () => {
     expect((await write('long', [{ ...small, old: 'is at most 3', new: 'is at least 4 whenever the graph is connected' }])).json()).toMatchObject({ suggested: 1, changes: 0 })
     expect(text('long')).toBe(TEXT)
     expect(await mineIn('long')).toHaveLength(1)
+  })
+
+  it('나눠 보낸 작은 고침이 한 문단에서 합쳐서 30자를 넘으면 파일을 두고 제안 하나로 남는다', async () => {
+    const parts = [{ ...small, old: 'is at most', new: 'can be more than' }, { ...small, old: '3.', new: '3 for all graphs.' }]
+    expect((await write('sum', parts)).json()).toMatchObject({ suggested: 1, changes: 0 })
+    expect(text('sum')).toBe(TEXT)
+    expect(await mineIn('sum')).toMatchObject([{ before: 'The degre is at most 3.', after: 'The degre can be more than 3 for all graphs.' }])
   })
 
   it('커밋할 수 없으면 수정 검토에 이유와 함께 올리고, 그 문단은 여전히 내 문단이다', async () => {
