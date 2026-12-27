@@ -83,7 +83,7 @@ function OpenNote({ text = '', options, ...p }: NoteProps & { text?: string; opt
         return (
           <section key={g.id} className="rvp-group" data-ui="제안 묶음">
             {many && <GroupHead g={g} open={open} applied={all} chat={chat} busy={list.busy} onToggle={() => list.toggle(g)} onAll={(take) => void list.decideAll(g, take)} />}
-            {open && g.items.map((x, i) => <PageItem key={x.id} x={x} above={g.items[i - 1]} at={x.at ?? g.bundles[0]?.b.at} scope={scope} on={x.id === focus} applied={!!x.edit && !(many && all)} busy={list.busy}
+            {open && g.items.map((x, i) => <PageItem key={x.id} x={x} above={g.items[i - 1]} at={x.at ?? g.bundles[0]?.b.at} by={g.chat ? g.items.find((y) => y.by)?.by : undefined} scope={scope} on={x.id === focus} applied={!!x.edit && !(many && all)} busy={list.busy}
               chat={many || !chat ? undefined : { rid: chat.rid, id: chat.id }} spot={spots.get(x.id)} draw={raw ? rawDraw : draw} raw={raw || !md} text={text} options={options} asset={asset}
               onPick={() => list.pick(x)} onDecide={(take, written) => list.decide(x, take, written)} onSent={() => void acts.refresh()} itemRef={list.refOf(x.id)} />)}
           </section>
@@ -109,8 +109,9 @@ function NoteHead({ note, topic, open, onToggle, menu = [] }: NoteProps & { menu
 }
 
 /** 제안 하나: 절 이름(누르면 노트의 그 자리로) · 앞뒤 문단 펼치기 · 바뀐 문단. 오른쪽 칸은 ReviewItemRow가 맡는다 */
-function PageItem({ x, above, at, spot, draw, raw, text, options, asset, ...row }: {
-  x: ReviewItem; above?: ReviewItem; at?: string; spot?: Spot; draw: Draw; raw: boolean; text: string; options: RenderOptions; asset(name: string): string
+function PageItem({ x, above, at, by, spot, draw, raw, text, options, asset, ...row }: {
+  /** by: 같은 차례의 다른 제안에 적힌 에이전트 */
+  x: ReviewItem; above?: ReviewItem; at?: string; by?: string; spot?: Spot; draw: Draw; raw: boolean; text: string; options: RenderOptions; asset(name: string): string
 } & Pick<Parameters<typeof ReviewItemRow>[0], 'scope' | 'on' | 'applied' | 'busy' | 'chat' | 'onPick' | 'onDecide' | 'onSent' | 'itemRef'>) {
   const { rv, h } = hunkAt(x), edit = useHunkDraft(rv, h, 'edit')
   const [around, setAround] = useState(false)
@@ -122,7 +123,7 @@ function PageItem({ x, above, at, spot, draw, raw, text, options, asset, ...row 
   const [prev, next] = !wide ? [] : raw ? [h.prev, h.next].map((s) => (s ? draw(s).firstElementChild : null)) : [spot?.prev, spot?.next]
   const tip = !can ? t('앞뒤에 펼칠 문단이 없습니다', 'No paragraph to show around this one') : wide ? t('앞뒤 문단 접기', 'Hide the paragraphs around') : t('앞뒤 문단 펼치기', 'Show the paragraphs around')
   const place = t('노트에서 이 자리로', 'Go to this spot in the note'), section = x.section?.split(' › ').pop() ?? t('제목 앞', 'Before the first heading')
-  const agents = x.edit?.rv.agents
+  const agents = x.edit?.rv.agents, agent = by ?? (agents?.length === 1 ? agents[0] : undefined)
   const page: PageRow = {
     head: <>
       <TextButton inherit data-ui="노트에서 이 자리로" title={x.section ? `${x.section}\n${place}` : place} aria-label={`${place} — ${section}`} onClick={() => showSuggestionSpot(x.id, x.target, x.edit ? x.after : x.before)}>{info ? t('정보', 'Info') : section}</TextButton>
@@ -135,7 +136,7 @@ function PageItem({ x, above, at, spot, draw, raw, text, options, asset, ...row 
       {wide && next && <Paragraph el={next} />}
     </>,
     sameReason: !!x.reason && !!above && above.reason === x.reason && above.by === x.by && !x.s?.talk,
-    ...(agents?.length === 1 && { by: agents[0] }), ...(at && { at }),
+    ...(agent && { by: agent }), ...(at && { at }),
   }
   return <ReviewItemRow {...row} x={x} page={page} draw={draw} inBody={inPlace} bodyShown={false} />
 }

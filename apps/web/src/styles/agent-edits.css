@@ -33,6 +33,7 @@
 .rvn-around[aria-disabled="true"]:hover { color: var(--text-2); background: none; }
 .rvn-edit { padding-left: var(--sp-3); cursor: text; } /* 고치는 문단을 알리는 왼쪽 줄의 자리 */
 @container (max-width: 860px) { .rvn-item { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); } }
+@container (max-width: 480px) { .rvn-item .rvp-top > .kcard-thread-head { font-size: var(--fs-xs); } }
 
 /* 확인된 노트를 고치려던 요청: 맨 아래 접은 한 줄 */
 .ae-asks { color: var(--text-2); }
