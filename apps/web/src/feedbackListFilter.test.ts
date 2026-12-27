@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FeedbackItem } from './api'
-import { byTurn, filterFeedback, firstPick, hiddenAgentTurn, inTurn, oneTurn, sortFeedback, turnRank, typeKey, type SortCol } from './feedbackListFilter'
+import { byTurn, filterFeedback, firstPick, hiddenAgentTurn, inTurn, oneTurn, shownPicks, sortFeedback, turnRank, typeKey, type SortCol } from './feedbackListFilter'
 
 const NOW = new Date('2026-10-31T12:00').getTime()
 const entry = (key: string, time: string, overrides: Partial<FeedbackItem> = {}): FeedbackItem => ({
@@ -15,7 +15,7 @@ describe('피드백 한 목록 (12/2 차례 칩 · 유형 깔때기 · 열 정�
   const all = [asked, fixed, waiting, done]
 
   it('차례: 결정 필요 → 확인만 → 에이전트 차례 → 끝남', () => {
-    expect(all.map((e) => turnRank(e, NOW))).toEqual([0, 1, 2, 3])
+    expect(all.map((e) => turnRank(e, NOW))).toEqual([0, 1, 2, 4])
     expect(byTurn([done, waiting, fixed, asked], true, NOW).map((e) => e.key)).toEqual(['물음', '반영', '대기', '끝'])
   })
   it('같은 차례 안에서는 시각 순서를 따른다', () => {
@@ -40,6 +40,25 @@ describe('피드백 한 목록 (12/2 차례 칩 · 유형 깔때기 · 열 정�
     expect(hiddenAgentTurn([...all, fresh], 'mine', NOW)).toEqual({ n: 2, latest: fresh })
     expect(hiddenAgentTurn(all, 'all', NOW)).toBeNull()
     expect(hiddenAgentTurn([asked, done], 'mine', NOW)).toBeNull()
+  })
+  it('다른 PR을 기다리는 항목은 에이전트 차례가 아니라 「기다림」이고, 「모두」에서는 에이전트 차례 뒤에 선다 (12/27)', () => {
+    const onPr = entry('PR 기다림', '11:45', { status: { state: '확인 필요', note: '확인 필요', handled_at: '2026-10-31T11:50', waits_pr: 12 } })
+    const list = [...all, onPr]
+    const keys = (pick: Parameters<typeof inTurn>[1]) => filterFeedback(list, pick, new Set(), NOW).map((e) => e.key)
+    expect(keys('agent')).toEqual(['대기'])
+    expect(keys('wait')).toEqual(['PR 기다림'])
+    expect(keys('done')).toEqual(['끝'])
+    expect(byTurn(filterFeedback(list, 'all', new Set(), NOW), true, NOW).map((e) => e.key)).toEqual(['물음', '반영', '대기', 'PR 기다림'])
+    expect(hiddenAgentTurn(list, 'mine', NOW)).toEqual({ n: 1, latest: waiting })
+    const told = { ...onPr, comments: [{ at: '2026-10-31T11:55', note: '기다리지 말고 해 줘' }] }
+    expect(inTurn(told, 'agent', NOW)).toBe(true)
+    expect(inTurn(told, 'wait', NOW)).toBe(false)
+  })
+  it('차례 메뉴의 「기다림」 줄은 기다리는 항목이 있거나 그 줄을 고른 때만 보인다 (12/27)', () => {
+    const counts = { all: 3, mine: 2, agent: 1, wait: 0, done: 1 }
+    expect(shownPicks(counts, 'all')).toEqual(['all', 'mine', 'agent', 'done'])
+    expect(shownPicks(counts, 'wait')).toContain('wait')
+    expect(shownPicks({ ...counts, wait: 1 }, 'all')).toEqual(['all', 'mine', 'agent', 'wait', 'done'])
   })
   it('시각 ↓는 차례가 하나뿐인 목록에서만 맞다', () => {
     expect(oneTurn(filterFeedback(all, 'agent', new Set(), NOW), NOW)).toBe(true)

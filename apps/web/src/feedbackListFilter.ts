@@ -4,26 +4,32 @@ import { userTurn } from '@rw/core'
 
 /**
  * 피드백 화면의 한 목록 (11/30 사용자 결정 「사용자에게 요청하는 상태와 피드백의 상태를 구분」 → 12/2 「이대로 만들기」):
- * 머리줄의 차례 칩(모두 · 내 차례 · 에이전트 차례 · 끝남)이 하나를 고르고, 깔때기는 유형(수정 · 질문 · 제안) 체크다.
- * 정렬하지 않았으면 차례(내 차례 → 에이전트 차례 → 끝남), 그 안에서 최근 것부터. 표 머리를 누르면 그 열로 정렬한다.
+ * 머리줄의 차례 칩(모두 · 내 차례 · 에이전트 차례 · 기다림 · 끝남)이 하나를 고르고, 깔때기는 유형(수정 · 질문 · 제안) 체크다.
+ * 정렬하지 않았으면 차례(내 차례 → 에이전트 차례 → 기다림 → 끝남), 그 안에서 최근 것부터. 표 머리를 누르면 그 열로 정렬한다.
  */
 
-/** 차례: 0 결정 필요 · 1 확인만 · 2 에이전트 차례 · 3 끝남 */
-export type TurnRank = 0 | 1 | 2 | 3
+/** 차례: 0 결정 필요 · 1 확인만 · 2 에이전트 차례 · 3 기다림(다른 PR을 기다려 누구의 차례도 아님, 12/27) · 4 끝남 */
+export type TurnRank = 0 | 1 | 2 | 3 | 4
 export function turnRank(e: FeedbackItem, now = Date.now()): TurnRank {
   const turn = userTurn(e, now)
   if (turn === 'answer') return 0
   if (turn === 'confirm') return 1
-  return feedbackBucket(e, now) === '완료' ? 3 : 2
+  const bucket = feedbackBucket(e, now)
+  return bucket === '완료' ? 4 : bucket === '기다림' ? 3 : 2
 }
 export const isMyTurn = (e: FeedbackItem, now = Date.now()) => turnRank(e, now) <= 1
 
-/** 차례 칩의 값: 모두(끝남 빼고) · 내 차례 · 에이전트 차례 · 끝남 */
-export type TurnPick = 'all' | 'mine' | 'agent' | 'done'
+/** 차례 칩의 값: 모두(끝남 빼고) · 내 차례 · 에이전트 차례 · 기다림 · 끝남. 메뉴에 이 순서로 보인다 */
+export const TURN_PICKS = ['all', 'mine', 'agent', 'wait', 'done'] as const
+export type TurnPick = typeof TURN_PICKS[number]
 export function inTurn(e: FeedbackItem, pick: TurnPick, now = Date.now()): boolean {
   const r = turnRank(e, now)
-  return pick === 'all' ? r < 3 : pick === 'mine' ? r <= 1 : pick === 'agent' ? r === 2 : r === 3
+  if (pick === 'all') return r < 4
+  if (pick === 'mine') return r <= 1
+  return r === { agent: 2, wait: 3, done: 4 }[pick]
 }
+/** 차례 메뉴에 보일 줄: 「기다림」은 기다리는 항목이 있거나 지금 고른 때만 */
+export const shownPicks = (counts: Record<TurnPick, number>, pick: TurnPick): TurnPick[] => TURN_PICKS.filter((p) => p !== 'wait' || counts.wait > 0 || pick === 'wait')
 /** 처음 고른 차례: 내 차례가 있으면 내 차례, 없으면 모두 (시안처럼 답할 것부터 보인다) */
 export const firstPick = (list: readonly FeedbackItem[], now = Date.now()): TurnPick => (list.some((e) => isMyTurn(e, now)) ? 'mine' : 'all')
 
