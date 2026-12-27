@@ -14,7 +14,7 @@ import { ComposeBox } from '../parts/Conversation'
 import { Tag } from '../parts/Tag'
 import { qk } from '../queries'
 import { go, href } from '../router'
-import { SpecAsk } from './Ask'
+import { SpecAsks } from './AskBoard'
 import { Sec, sourceName } from './docParts'
 import type { DocsModel } from './model'
 import { linkedPath } from './text'
@@ -46,13 +46,13 @@ const STATE: Record<ProgressNow['state'], { dot: string; name: string }> = {
 }
 
 export interface CourseProps { opts: RenderOptions; model: DocsModel; path: string; spec: SpecDoc; course: AppDocCourse; held: SpecClaim[]; repo: string | undefined; file: CourseFile; onCompare(c: Compare): void }
-export const chatOf =(held: readonly SpecClaim[]) => held.flatMap(({ holder: h }) => (h.kind === 'chat' && !h.machine ? [h.id] : []))[0]
+const chatOf = (held: readonly SpecClaim[]) => held.flatMap(({ holder: h }) => (h.kind === 'chat' && !h.machine ? [h.id] : []))[0]
 
 /** 답할 「정할 것」: 늘 제목 바로 아래 */
-export function CourseAsks({ model, path, spec, course, held, opts }: CourseProps) {
+export function CourseAsks({ model, path, spec, course, opts }: CourseProps) {
   const asks = courseAsks(spec, course)
   return asks.length > 0 && <Sec ui="명세의 정할 것" name={<>{t('정할 것', 'To decide')} <span className="rail-count">{asks.length}</span></>}>
-    <ul className="info-list ag-plain ad-lines">{asks.map(({ id, q, from }) => <SpecAsk key={id} model={model} path={path} id={id} q={q} from={from} chat={chatOf(held)} opts={opts} />)}</ul>
+    <SpecAsks model={model} path={path} asks={asks} opts={opts} />
   </Sec>
 }
 

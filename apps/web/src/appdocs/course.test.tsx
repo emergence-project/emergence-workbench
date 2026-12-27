@@ -13,7 +13,7 @@ import { DocsPage } from './DocsPage'
 import { conditionItem, DocView } from './DocView'
 import { docsModel } from './model'
 import { CALM, PLAIN } from './sample.fixture'
-import { answerPlace } from './Ask'
+import { answerPlace } from './AskBoard'
 import { conditionTitle } from './SpecParts'
 import { docTurns } from './turns'
 
@@ -169,7 +169,7 @@ describe('정할 것 (C16)', () => {
     expect(turns(listOf(both, [BRANCH]))).toEqual([`ask:${FILE}#Q9`])
     expect(turns(listOf(text(), [{ ...BRANCH, questions: [{ ...Q, answer: '2026-12-24 · 가' }] }]))).toEqual([])
     const html = view(listOf(text(), [BRANCH]))
-    expect(html.match(/data-ui="명세의 물음"/g)).toHaveLength(1)
+    expect(html.match(/data-ui="물음 줄"/g)).toHaveLength(1)
     expect(html.indexOf('data-ui="명세의 정할 것"')).toBeLessThan(html.indexOf('data-ui="진행"'))
     expect(view(listOf())).not.toContain('data-ui="명세의 정할 것"')
   })
@@ -180,18 +180,18 @@ describe('정할 것 (C16)', () => {
     const of = (o: Partial<AppDocs> = {}) => { const html = view({ ...list, docs: [{ ...list.docs[0]!, course: null }], ...o }, [], body); return html.slice(html.indexOf('data-ui-item="정할 것"'), html.indexOf('data-ui-item="위험"')) }
     const html = of()
     expect(html).toContain('<span class="rail-count">1</span>')
-    expect(html.match(/data-ui="명세의 물음"/g)).toHaveLength(1)
-    expect(html.match(/data-ui="선택지 줄"/g)).toHaveLength(2)
-    expect(html).toContain('data-ui="다르게 답하기"')
+    expect(html.match(/data-ui="물음 줄"/g)).toHaveLength(1)
+    expect(html.match(/data-ui="선택지 고르기"/g)).toHaveLength(2)
+    expect(html).toContain('data-ui="직접 쓰기"')
     expect(html.match(/무엇으로 할까\?</g)).toHaveLength(1); expect(html.match(/아직 모른다/g)).toHaveLength(1)
     for (const kept of ['먼저 읽을 말', '언제 할까', '내일', '끝말']) expect(html).toContain(kept)
     // 읽기만 하는 앱에서는 물음과 선택지를 읽기만 한다
     const read = of({ editable: false })
-    expect(read).toContain('무엇으로 할까'); expect(read).not.toContain('선택지 줄'); expect(read).not.toContain('다르게 답하기')
+    expect(read).toContain('무엇으로 할까'); expect(read).not.toContain('<input'); expect(read).not.toContain('data-ui="결정 저장"')
   })
   it('승인한 명세의 물음도 다른 화면으로 가지 않고 그 자리에서 답한다', () => {
     const html = view(listOf(text({ ask: '- Q1. 무엇으로 할까?' })))
-    expect(html).toContain('data-ui="다르게 답하기"'); expect(html).not.toContain('#/docs/ask/')
+    expect(html).toContain('data-ui="답 쓰기"'); expect(html).not.toContain('#/docs/ask/')
   })
   it('답은 물음이 적힌 브랜치의 글로 간다', () => {
     expect(answerPlace({ id: branchAskId(FILE, 'chat:c1', 'Q9'), from: 'chat:c1', to: { kind: 'doc', path: FILE } })).toEqual({ path: FILE, from: 'chat:c1', id: 'Q9' })
