@@ -16,7 +16,10 @@ import { go } from './router'
 /** 대화 줄에서 끌어 고른 글 (뷰포트 좌표 x · y는 메뉴 자리) */
 interface Picked { x: number; y: number; text: string; mine: boolean; /** 에이전트의 답이면 그 답의 시각 (주장의 출처) */ at?: string }
 
-/** 대화 줄들(list) 안에서 고른 글: 한 줄(li) 안이고 버튼 · 입력칸이 아닐 때만 */
+/**
+ * 대화 줄들(list) 안에서 고른 글: 한 줄(li) 안이고 버튼 · 입력칸이 아닐 때만.
+ * 크게 보기 창(PictureGallery)은 대화 줄 안에 그려진다: 그 창의 글과 창 옆 대화의 글은 뒤에 있는 이 대화의 것이 아니다
+ */
 function readPick(list: HTMLElement): Picked | null {
   const s = window.getSelection()
   if (!s || s.isCollapsed || s.rangeCount === 0) return null
@@ -24,7 +27,7 @@ function readPick(list: HTMLElement): Picked | null {
   const at = (n: Node) => (n instanceof Element ? n : n.parentElement)
   const start = at(range.startContainer)
   const item = start?.closest('li')
-  if (!item || !list.contains(item) || start?.closest('button, input, textarea, [contenteditable="true"]')) return null
+  if (!item || start?.closest('.ac-items, .gallery') !== list || start.closest('button, input, textarea, [contenteditable="true"]')) return null
   const text = s.toString().trim()
   if (!text) return null
   const last = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0).at(-1) ?? range.getBoundingClientRect()
