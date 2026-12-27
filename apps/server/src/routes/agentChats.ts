@@ -118,18 +118,19 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const pull = ctx.opts.feedbackSync
   const claims = fbDir && ctx.opts.feedbackPublish && pull ? (() => {
     const deps = { dir: fbDir, machine: machineName(), pull, publish: () => publishFeedback(fbDir) }
+    const unsent = new Set<string>()
     return {
-      taken: (key: string, since: number) => claimedElsewhere(fbDir, key, deps.machine, since) !== null,
+      taken: (key: string, since: number, machine?: string) => claimedElsewhere(fbDir, key, machine ?? deps.machine, since) !== null,
       // machine을 주지 않으면 이 컴퓨터의 앱 대화가 맡는다. 돕는 맥 · 앱 밖 에이전트의 맡음은 답을 적으면 끝난다 (feedbackClaims.ts)
       claim: (key: string, since: number, machine?: string) => claimFeedback({ ...deps, machine: machine ?? deps.machine }, key, since, !machine),
-      keep: (keys: string[]) => keepClaims(deps, keys),
+      keep: (keys: string[]) => keepClaims(deps, keys, unsent),
       pull,
     }
   })() : fbDir ? {
     // 개인 저장소가 없어도 앱 밖 에이전트(MCP feedback_read take · pnpm agent:feedback --me)가 이 폴더의 handoff.yaml에 적은 맡음은 본다 (12/1 검토).
     // 이 컴퓨터의 맡기는 전처럼 적지 않는다 (올릴 곳이 없다)
     local: true as const,
-    taken: (key: string, since: number) => claimedElsewhere(fbDir, key, machineName(), since) !== null,
+    taken: (key: string, since: number, machine?: string) => claimedElsewhere(fbDir, key, machine ?? machineName(), since) !== null,
     claim: async (key: string, since: number, machine?: string) => claimedElsewhere(fbDir, key, machine ?? machineName(), since) === null,
   } : undefined
   // 에이전트 제안을 검수하는 대화(12/2, plugins/proposals)에는 검수 도구를 더한다

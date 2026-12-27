@@ -206,9 +206,9 @@ export interface AgentChatsDeps extends OtherRunners {
   apps?: Record<string, AppWork>
   /**
    * 앱 피드백 폴더 (맡기기 · 처리 기록). written = 처리 기록을 적은 뒤 (저절로 올리기).
-   * claims = 저절로 맡기기를 한 컴퓨터만 (feedbackClaims.ts): taken은 다른 컴퓨터가 맡고 있는지, claim은 이 컴퓨터(machine을 주면 그 돕는 맥)가 맡기 (since = claimSince), keep은 이 컴퓨터가 맡은 키를 늘리기. elsewhere = 저절로 맡는 것은 서버(다른 컴퓨터)라 이 컴퓨터는 맡지 않음 (serverRelay.ts). helpers = 피드백 돕기 (11/23 안 A, deviceServer.ts의 DeviceHub): 서버의 자리가 찼을 때 넘치는 항목을 맡길 돕는 맥. free = 자리가 남은 맥 이름, assign = 그 맥의 다음 알림 답에 실어 보낸다
+   * claims = 저절로 맡기기를 한 컴퓨터만 (feedbackClaims.ts): taken은 이 컴퓨터(machine을 주면 그 돕는 맥)가 아닌 곳이 맡고 있는지, claim은 이 컴퓨터(machine을 주면 그 돕는 맥)가 맡기 (since = claimSince), keep은 이 컴퓨터가 맡은 키를 늘리기. elsewhere = 저절로 맡는 것은 서버(다른 컴퓨터)라 이 컴퓨터는 맡지 않음 (serverRelay.ts). helpers = 피드백 돕기 (11/23 안 A, deviceServer.ts의 DeviceHub): 서버의 자리가 찼을 때 넘치는 항목을 맡길 돕는 맥. free = 자리가 남은 맥 이름, assign = 그 맥의 다음 알림 답에 실어 보낸다
    */
-  feedback?: { dir: string; written?: () => void; claims?: { local?: true; taken(key: string, since: number): boolean; claim(key: string, since: number, machine?: string): Promise<boolean>; keep?(keys: string[]): Promise<number>; pull?(): Promise<{ ok: boolean }> }; elsewhere?: () => boolean; helpers?: { free(): string | undefined; assign(name: string, keys: string[]): void; unstarted?(): string[] } }
+  feedback?: { dir: string; written?: () => void; claims?: { local?: true; taken(key: string, since: number, machine?: string): boolean; claim(key: string, since: number, machine?: string): Promise<boolean>; keep?(keys: string[]): Promise<number>; pull?(): Promise<{ ok: boolean }> }; elsewhere?: () => boolean; helpers?: { free(): string | undefined; assign(name: string, keys: string[]): void; unstarted?(): string[] } }
   /** 대화 종류가 받는 지침 (12/4 D1, agentGuide.ts): 대화를 열 때 프롬프트에 넣는다. repo = 프로젝트 대화의 저장소, agent = Codex는 저장소의 글을 스스로 읽는다 */
   guide?: (o: { kind: GuideKind; repo?: string; agent?: ChatRow['agent'] }) => string
   /** 에이전트가 사용자에게 쓸 말 (설정 › 대화 언어, agentLang) */

@@ -175,17 +175,22 @@ describe('피드백 맡기기는 한 컴퓨터만', () => {
 
   it('일하는 동안 맡음이 늘어, 세 시간이 지나도 다른 컴퓨터가 맡지 않는다', async () => {
     const { a, b } = await twoClones('claim3', { 'feedback/2026-10-22.md': HEAD })
-    const A = deps(a, 'MacBook'), B = deps(b, 'Macmini'), now = Date.now()
+    const A = deps(a, 'MacBook'), B = deps(b, 'Macmini'), now = Date.now(), unsent = new Set<string>()
     writeClaim(A.dir, 'k', 'MacBook', new Date(now - 0.4 * CLAIM_TTL_MS), true)
-    expect(await keepClaims(A, ['k'], now)).toBe(0) // 아직 반이 지나지 않았다
+    expect(await keepClaims(A, ['k'], unsent, now)).toBe(0) // 아직 반이 지나지 않았다
     writeClaim(A.dir, 'k', 'MacBook', new Date(now - 0.9 * CLAIM_TTL_MS), true)
-    const at = readClaims(A.dir).k!.at
-    expect(await keepClaims({ ...A, publish: async () => { throw new Error('offline') } }, ['k'], now)).toBe(0)
-    expect(readClaims(A.dir).k).toMatchObject({ at, chat: true }) // 올리지 못하면 다음 차례에 다시
-    expect(await keepClaims(A, ['k'], now)).toBe(1)
+    await A.publish()
+    // 커밋까지 하고 올리지 못했다: 고친 채 남은 파일이 없어 받기가 막히지 않고, 다음 차례에 다시 올린다
+    const offline = async () => { git(a, 'commit', '-qam', 'claim'); throw new Error('offline') }
+    await expect(keepClaims({ ...A, publish: offline }, ['k'], unsent, now)).rejects.toThrow('offline')
+    expect(git(a, 'status', '--porcelain')).toBe('')
+    expect(await claimFeedback(B, 'z', 0)).toBe(true) // 그 사이 GitHub의 handoff.yaml이 바뀐다
+    expect(await A.pull()).toEqual({ ok: true })
+    expect(await keepClaims(A, ['k'], unsent, now)).toBe(1)
+    expect(unsent.size).toBe(0)
     expect(await claimFeedback(B, 'k', 0)).toBe(false)
     expect(readClaims(B.dir).k).toMatchObject({ machine: 'MacBook', at: new Date(now).toISOString(), chat: true })
-    expect(await keepClaims(B, ['k'], now + CLAIM_TTL_MS)).toBe(0) // 다른 컴퓨터의 맡음은 늘리지 않는다
+    expect(await keepClaims(B, ['k'], new Set(), now + CLAIM_TTL_MS)).toBe(0) // 다른 컴퓨터의 맡음은 늘리지 않는다
   })
 
   it('잠든 사이 다른 컴퓨터가 맡은 것은 되찾지 않는다', async () => {
@@ -194,7 +199,7 @@ describe('피드백 맡기기는 한 컴퓨터만', () => {
     writeClaim(A.dir, 'k', 'MacBook', new Date(Date.now() - CLAIM_TTL_MS - 1000), true)
     await A.publish()
     expect(await claimFeedback(B, 'k', 0, true)).toBe(true) // 멈춘 컴퓨터의 맡음은 세 시간 뒤 풀린다
-    expect(await keepClaims(A, ['k'])).toBe(0)
+    expect(await keepClaims(A, ['k'], new Set())).toBe(0)
     expect(readClaims(A.dir).k?.machine).toBe('Macmini')
   })
 
