@@ -467,8 +467,17 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 @media (hover: none) { .ac-line-wrap .ac-line .label { padding-right: 48px; } }
 .ac-line .label.hide { visibility: hidden; }
 /* 줄이 맡은 명세나 PR (명세 133): 상태 · 시각 줄의 오른쪽 끝. 위 줄 오른쪽은 연필 자리다 */
-.ac-line-link { position: absolute; right: var(--sp-2); top: calc(var(--sp-1) + 22px); font-size: var(--fs-2xs); }
-.has-link .ac-line-meta { padding-right: 72px; }
+.ac-line-link { position: absolute; right: var(--sp-2); top: calc(var(--sp-1) + 22px); }
+/* 링크의 자리: 폭을 수로 정하지 않고, 보이지 않는 같은 글(.ac-line-room)이 링크만큼 비운다 (specLink.tsx LineMeta). 둘의 글자 크기는 같아야 한다 */
+.ac-line-meta.with-link { display: flex; gap: var(--sp-2); }
+/* 좁으면 시각이 먼저 줄고, 그다음 상태가 말줄임된다. 고친 줄 수는 줄지 않는다 */
+.ac-line-words { display: flex; align-items: baseline; flex: 1; min-width: 0; overflow: hidden; white-space: pre; }
+.ac-line-words > * { flex: none; }
+.ac-line-words > :is(.ac-line-state, .ac-line-time) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ac-line-words > .ac-line-time { flex: 1 1 0; }
+.ac-line-room { flex: none; height: 0; visibility: hidden; font-size: var(--fs-xs); font-weight: var(--fw-medium); }
+/* 이름은 「PR #1234」가 다 보이는 폭까지만: 상태와 고친 줄 수가 먼저 보이게. 전체 이름은 툴팁에 있다 */
+:is(.ac-line-link, .ac-line-room) .ac-link-name { display: inline-block; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .ac-title-link { flex: none; }
 .ac-line-edit { position: absolute; top: 2px; left: calc(var(--sp-2) + 10px + var(--sp-2)); right: var(--sp-1); width: auto; font-size: var(--fs-sm); font-weight: var(--fw-normal); }
 

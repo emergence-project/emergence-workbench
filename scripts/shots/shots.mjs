@@ -1071,6 +1071,15 @@ try {
       const repo = { state: 'ok', branch: 'main', upstream: 'origin/main', remote: { name: 'origin', shown: 'github.com/example/library', web: null }, last: null, dirty: 0, untracked: 0, ahead: 12, behind: 7, fetchedAt: Date.now() }
       await page.route(/\/api\/library\/repo$/, (route) => route.fulfill({ json: { repo, diverged: true } }))
     }
+    if (name === 'agent-line-link' && appchat) {
+      await page.goto('about:blank')
+      await page.route(/\/api\/agent-chats(\?|$)/, async (route) => {
+        if (route.request().method() !== 'GET') return route.fallback()
+        const res = await route.fetch(), body = await res.json()
+        // 하나는 이름이 긴 글, 나머지는 PR 번호
+        await route.fulfill({ response: res, json: { ...body, chats: body.chats.map((c) => (c.id === appchat ? { ...c, asks: true, spec: 'docs/note-review-trial.md', added: 116, removed: 49 } : { ...c, spec: undefined, pr: { number: 1913, url: 'https://github.com/example/example/pull/1913' }, added: 282, removed: 50 })) } })
+      })
+    }
     if (name === 'agent-unseen') { await page.goto(base); await page.evaluate(() => localStorage.removeItem('rw-agent-seen')); await page.goto('about:blank') }
     if (name === 'agent-recent') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
     if (name.startsWith('agent-archive') && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
@@ -1204,6 +1213,13 @@ try {
     // 고르는 중(agent-pick-several · agent-archive-pick)에는 연 줄 표시 대신 고른 줄이 보이기를 기다린다
     if (name === 'agent-pick-several' || name === 'agent-archive-pick') await page.locator('[data-ui="대화 줄"].picked').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 고른 대화 줄 없음`))
     else if (hash.startsWith('#/agent/') && name !== 'agent-central-other') await page.locator('[data-ui="대화 줄"].on, [data-ui="중앙 대화 줄"].on, [data-ui="작업물 받은편지함 줄"].on, [data-ui="대화 목록 줄"].on, [data-ui="저장소"].on').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 왼쪽 목록에 연 대화 줄 없음`))
+    // 줄의 글과 오른쪽 링크가 겹치지 않는지 잰다 (12/27 피드백)
+    if (name === 'agent-line-link') {
+      const over = await page.locator('.ac-line-link').filter({ visible: true }).evaluateAll((links) => links.filter((a) => { const words = a.parentElement?.querySelector('.ac-line-words'); return !words || words.getBoundingClientRect().right > a.getBoundingClientRect().left }).map((a) => a.textContent))
+      if (over.length) problems.push(`${name}: 줄의 글과 링크가 겹침 (${over.join(', ')})`)
+      const cut = await page.locator('.ac-line-words .ac-delta').filter({ visible: true }).evaluateAll((all) => all.filter((d) => d.getBoundingClientRect().right > (d.closest('.ac-line-words')?.getBoundingClientRect().right ?? 0) + 0.5).length)
+      if (cut) problems.push(`${name}: 고친 줄 수가 잘림 (${cut}줄)`)
+    }
     // 대화는 줄 아래에 열려 첫 화면 밖이라, 그 바뀐 곳부터 보이게 내린다
     // 상태별 모양 (12/5): 밝게 판의 머리부터
     if (name === 'about-parts-states') await page.locator('[data-ui="상태별 모양"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 상태별 모양까지 내리지 못함`))
