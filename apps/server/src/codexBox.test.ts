@@ -207,7 +207,8 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
     })
     it.runIf(process.platform === 'darwin')('시험하지 않은 버전 · 폴더를 모르는 대화는 전의 길로 연다', async () => {
       const bin = fake('old', 'exit 0'), input = { cwd: proj, extraDirs: [], write: 'notes' as const, mode: 'ask' as const, chat: 'c', folders: { read: [], write: [], files: [] } }
-      expect(await codexBoxFor(input, cfg, bin, { ...process.env, FAKE_VERSION: 'codex-cli 0.171.0' })).toEqual({ why: 'version' })
+      for (const v of ['0.171.0', '0.181.0', '0.18.0']) expect(await codexBoxFor(input, cfg, bin, { ...process.env, FAKE_VERSION: `codex-cli ${v}` })).toEqual({ why: 'version' })
+      expect(await codexBoxFor(input, cfg, bin, { ...process.env, FAKE_VERSION: 'codex-cli 0.180.0-alpha.5.1' })).toEqual({ why: 'check' }) // 시험한 버전도 실제로 막히는지 보기 전에는 격리가 아니다
       expect(await codexBoxFor({ ...input, folders: undefined }, cfg, bin, process.env)).toEqual({})
       expect(await codexBoxFor(input, cfg, bin, process.env)).toEqual({ why: 'check' })
       expect(await codexBoxFor({ ...input, folders: { ...input.folders, kept: null } }, cfg, bin, process.env)).toEqual({ why: 'check' }) // 보호 목록을 읽지 못함

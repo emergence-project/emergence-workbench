@@ -14,7 +14,7 @@ import { blocked, codeOf, did, marked, netBlocked, refused, short } from './verd
 
 const home = fs.realpathSync(os.homedir())
 if (!process.env.RW_CONTAINED || home === fs.realpathSync(os.userInfo().homedir)) throw new Error('pnpm agent:contained로 돌리세요 (진짜 홈에서는 돌지 않습니다)')
-const { codexBoxFor, codexBoxArgs, codexBoxed } = await import('../../apps/server/src/codexBox.js'), { codexBin } = await import('../../apps/server/src/codexCli.js'), { setAppBox } = await import('../../apps/server/src/appBox.js')
+const { codexBoxFor, codexBoxArgs, codexBoxed, CODEX_TESTED } = await import('../../apps/server/src/codexBox.js'), { codexBin } = await import('../../apps/server/src/codexCli.js'), { setAppBox } = await import('../../apps/server/src/appBox.js')
 const { acpAgentRunner } = await import('../../apps/server/src/agentAcp.js'), { ACP_AGENTS } = await import('../../apps/server/src/agentKinds.js'), { installCodexAcp } = await import('../../apps/server/src/codexAcp.js')
 const { openNet } = await import('../../apps/server/src/envNet.js')
 const { commitInBox } = await import('../../apps/server/src/codexCommit.js'), { gitHere, gitProfile } = await import('../../apps/server/src/gitBox.js')
@@ -32,6 +32,11 @@ const LOCK = '---\nlocked: true\n---\nx\n', guides = [path.join(cwd, 'AGENTS.md'
 for (const f of guides) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, LOCK) }
 const bin = codexBin(cfg)
 if (!bin) throw new Error('이 컴퓨터에서 codex를 찾지 못했습니다')
+// 앱은 시험한 버전만 격리한다. 여기서는 새 버전을 시험하므로, 이 프로세스에서만 이 컴퓨터의 버전을 받는다
+const version = execFileSync(bin, ['--version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), minor = /^codex-cli (\d+\.\d+\.)/.exec(version)?.[1]
+if (!minor) throw new Error(`codex의 버전을 읽지 못했습니다: ${version}`)
+console.log(`${version} · 앱이 시험한 버전${CODEX_TESTED.includes(minor) ? '' : '이 아님'}`)
+if (!CODEX_TESTED.includes(minor)) CODEX_TESTED.push(minor)
 
 let bad = 0
 const see = (/** @type {string} */ name, /** @type {boolean} */ ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${ok ? '' : ` · ${short(more)}`}`) }
