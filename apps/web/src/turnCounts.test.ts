@@ -42,10 +42,12 @@ describe('프로젝트의 내 차례 수: 한 가지는 한 줄에서만 센다 
     expect([p.tasks, p.memo]).toEqual([3, 3])
     expect(p.tasks + p.memo).toBe(p.records)
   })
-  it('수정 검토는 제안으로 센다: 아직 넣지 않은 것과 이미 들어간 고침을 더한다 (노트의 수가 아니다)', () => {
-    const list = { reviews: [{ key: 'a', changes: 3 }], attempts: [], suggestions: [{ key: 'a' }, { key: 'b' }, { key: 'b' }] } as unknown as Parameters<typeof editReviewCount>[0]
-    expect(editReviewCount(list)).toBe(6)
+  it('수정 검토는 노트로 센다: 바뀐 곳과 제안이 한 노트에 여럿이어도 하나다 (제안의 수가 아니다)', () => {
+    const list = { reviews: [{ key: 'a', changes: 3 }], attempts: [{ key: 'b' }], suggestions: [{ key: 'a' }, { key: 'b' }, { key: 'b' }] } as unknown as Parameters<typeof editReviewCount>[0]
+    expect(editReviewCount(list)).toBe(2)
     expect(editReviewCount(undefined)).toBe(0)
+    const five = { reviews: [61, 43, 35, 33, 9].map((changes) => ({ key: `n${changes}`, changes })), attempts: [], suggestions: [] } as unknown as Parameters<typeof editReviewCount>[0]
+    expect(editReviewCount(five)).toBe(5)
   })
   it('홈 위젯의 줄: 노트마다 하나로 모아 무엇이 몇인지 적는다', () => {
     const list = { reviews: [{ key: 'a', title: 'A', changes: 3 }], attempts: [{ key: 'c', title: 'C' }, { key: 'd', title: 'D', summary: '부호 고침' }], suggestions: [{ key: 'a', title: 'A' }, { key: 'b', title: 'B' }, { key: 'b', title: 'B' }] } as unknown as Parameters<typeof editNotes>[0]
