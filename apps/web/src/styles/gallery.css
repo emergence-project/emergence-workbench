@@ -10,7 +10,7 @@
 .gallery-view { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .gallery-view > .pill-bar { margin: 0 auto var(--sp-2); }
 /* 폰에서 확대 단추가 빠지면 남는 것이 없는 막대는 두지 않는다 */
-@media (max-width: 600px) { .gallery-view > .pill-bar:not(:has(.pill-comment)) { display: none; } }
+@media (max-width: 600px) { .gallery-view .pill-bar:has(> .pill-zoom:only-child) { display: none; } }
 .gallery-scroll { display: flex; min-width: 0; max-width: 100%; max-height: 100%; }
 .gallery-scroll:has(> .wide) { width: 100%; }
 .gallery-scroll.gallery-zoomed { width: 100%; height: var(--gallery-in); overflow: auto; }
@@ -89,6 +89,15 @@
 .gallery-own { align-self: stretch; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .gallery-own.paged { padding: 0 calc(var(--sp-6) + var(--sp-4)); }
 .gallery-view:has(.gallery-own) { flex: 1; }
+.gallery-own > .pill-bar { margin: 0 auto var(--sp-2); }
+/* 코드 · 글 파일과 수정 칸은 제 바탕색이 있다: 칸 둘레의 여백을 없애고 막대 자리까지 같은 바탕으로, 창 가장자리까지 채운다 (12/27 피드백 "창이 딱 안맞아") */
+.gallery-view:has(.gallery-own :is(.code-view, .text-edit)) { background: var(--code-bg); }
+/* 옆 칸이 없는 창(정보 칸의 「크게 보기」)도 같은 틀: 창 높이를 채우고 위 줄 아래에 선. 글 길이를 따라 줄면 「수정」을 켤 때 창이 움직인다 */
+.gallery-box:not(.with-foot):has(.gallery-own) { height: var(--gallery-h); padding: 0; gap: 0; overflow: hidden; }
+.gallery-box:not(.with-foot):has(.gallery-own) > .gallery-head { padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); }
+.gallery-box:not(.with-foot) > .gallery-view:has(.gallery-own) { padding: var(--sp-2) var(--sp-3) var(--sp-3); }
+.gallery-box > .gallery-view.gallery-view:has(.gallery-own :is(.code-view, .text-edit)) { padding: var(--sp-2) 0 0; }
+.gallery-own .text-edit.in-tab { border-top: 0; }
 .gallery-own .ob-media img { max-height: none; border: 0; border-radius: 0; background: var(--paper); }
 /* 대화가 아래로 가면 줄 높이가 본문을 따르므로 본문의 높이를 정한다 */
 @media (max-width: 720px) { .gallery-own { height: min(var(--gallery-in), 48vh); } .gallery-own.paged { padding: 0; } }
