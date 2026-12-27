@@ -16,6 +16,7 @@ import { MemoText } from '../../memo'
 import { MoreMenu, type MoreItem } from '../../parts/MoreMenu'
 import { groupMockups, MockupThumbs, mockupUrl } from '../../FeedbackMockups'
 import { PictureGallery, type GalleryPicture } from '../../PictureGallery'
+import { KIND_NAME, LEVEL_NAME, TYPE_NAME } from '../../reportNames'
 import { go } from '../../router'
 import { PROPOSALS_KEY, proposalsApi, type Report, type Reports } from './api'
 import { Tag } from '../../parts/Tag'
@@ -28,10 +29,6 @@ const PICK_NAME: Record<ReportState, string> = { 올림: t('올림', 'Raised'), 
 const STATE_NAME: Record<ReportState, string> = { 올림: t('올림', 'Raised'), 대기: t('대기', 'Waiting'), 받음: t('받음', 'Accepted'), 거름: t('거름', 'Dropped') }
 const VERDICT_NAME: Record<ScreenVerdict, string> = { 올림: t('올림', 'Raised'), 합침: t('합침', 'Merged'), 거름: t('거름', 'Dropped'), 보류: t('보류', 'Held') }
 const ANSWER_NAME: Record<ReportAnswer, string> = { 받음: t('받음', 'Accepted'), 거절: t('거절', 'Rejected'), 되살림: t('되살림', 'Restored'), 의견: t('의견', 'Note') }
-/** 보고 칸의 값은 파일에 한국어로 남고, 영어 화면에서는 이름만 바꾼다 */
-const KIND_NAME: Record<ReportKind, string> = { 버그: t('버그', 'Bug'), '토큰 낭비': t('토큰 낭비', 'Token waste'), '작업 환경': t('작업 환경', 'Work setup'), 디자인: t('디자인', 'Design'), '도구 · 기능 필요': t('도구 · 기능 필요', 'Tool or feature') }
-const TYPE_NAME: Record<ReportType, string> = { 수정: t('수정', 'Fix'), 제안: t('제안', 'Proposal'), 질문: t('질문', 'Question') }
-const LEVEL_NAME: Record<ReportLevel, string> = { 높음: t('높음', 'High'), 중간: t('중간', 'Medium'), 낮음: t('낮음', 'Low') }
 const URGENCY_NAME: Record<ReportUrgency, string> = { 지금: t('지금', 'Now'), '이번 주': t('이번 주', 'This week'), 언젠가: t('언젠가', 'Someday') }
 const EVIDENCE_NAME: Record<EvidenceKind, string> = { 재현: t('재현', 'Repro'), 측정: t('측정', 'Measure'), 그림: t('그림', 'Picture'), '도구 기록': t('도구 기록', 'Tool log') }
 /** 피드백 표의 시각과 같은 꼴 (올해면 월-일 시:분, feedbackFormat.ts feedbackWhen) */

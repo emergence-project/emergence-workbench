@@ -596,6 +596,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-acct .acct-limit { flex: none; font-size: var(--fs-xs); }
 .ac-acct .acct-limit-num { min-width: 2.6em; text-align: right; }
 @media (max-width: 600px) { .ac-acct .acct-meter { display: none; } }
+/* 받기 카드의 줄 (12/27, AgentAcceptCard.tsx): 계정 줄의 틀. 네모와 글을 누르면 고르고, 오른쪽 링크는 보고를 연다 */
+.ac-accept-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); cursor: pointer; }
 .ac-well .ac-told ~ * { margin-top: var(--sp-1); }
 .ac-well .ac-told ~ .ac-ask-more { display: block; }
 /* 흐름 속 그 자리: 한 줄 */

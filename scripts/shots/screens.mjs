@@ -277,6 +277,9 @@ export const DEFAULT_SCREENS = [
   ['agent-account-card-extra', '#/agent/{done}', '바꿀 계정'],
   ['agent-account-card-pick', '#/agent/{done}', '바꿀 계정'],
   ['agent-account-card-done', '#/agent/{done}', '돈 드는 계정 카드'],
+  // 검수 대화의 받기 카드 (12/27): 묻는 카드 · 답한 뒤의 줄
+  ['agent-accept-card', '#/agent/{done}', '받을 보고'],
+  ['agent-accept-card-done', '#/agent/{done}', '받기 카드'],
   // 새 대화의 프로젝트 고르기 (11/8 14:16 제안): 입력란 아래 알약 버튼의 메뉴(찾기 · 여럿 고르는 프로젝트 목록 · 고칠 곳 안내, 11/19)
   ['agent-new', '#/agent', '대화 프로젝트 고르기 항목', ['대화 프로젝트 고르기']],
   // 권한 메뉴 (11/26): Claude의 모드 메뉴와 같은 순서 (자동 · 묻기 · 편집 자동 · 계획, 그다음 읽기 전용. 이름은 12/1 「단계 하나를 고르게」로 바꿈)
