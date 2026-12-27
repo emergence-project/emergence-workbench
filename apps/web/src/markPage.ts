@@ -9,11 +9,14 @@ export type Area = Omit<PicMark, 'n'>
 /** 보이는 창이 쪽 전체에서 차지하는 자리(0–1)와 쪽 전체의 px 크기 */
 export interface PageView extends Area { size: { w: number; h: number } }
 
+/** 모르는 값의 한 칸 (없으면 undefined) */
+const field = (o: unknown, k: string): unknown => (typeof o === 'object' && o !== null ? Reflect.get(o, k) : undefined)
+
 /** 틀이 보낸 말에서 자리를 읽는다. 모양이 틀리면 없음 */
 export function pageView(data: unknown): PageView | undefined {
-  const p = (data as { rwPlace?: Record<string, unknown> } | null)?.rwPlace
-  if (!p) return undefined
-  const [x, y, vw, vh, w, h] = [p.x, p.y, p.vw, p.vh, p.w, p.h].map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN)) as [number, number, number, number, number, number]
+  const p = field(data, 'rwPlace')
+  const num = (k: string) => { const v = field(p, k); return typeof v === 'number' && Number.isFinite(v) ? v : NaN }
+  const x = num('x'), y = num('y'), vw = num('vw'), vh = num('vh'), w = num('w'), h = num('h')
   if (!(vw > 0 && vh > 0 && w > 0 && h > 0) || Number.isNaN(x + y)) return undefined
   return { x: x / w, y: y / h, w: vw / w, h: vh / h, size: { w: Math.round(w), h: Math.round(h) } }
 }
@@ -27,7 +30,8 @@ export function toPage(m: Area, v: PageView): Area {
 /** 쪽 전체의 자리 → 지금 보이는 창 안의 자리 (스크롤해 벗어났으면 0–1 밖) */
 export const toView = (m: Area, v: PageView): Area => ({ x: (m.x - v.x) / v.w, y: (m.y - v.y) / v.h, w: m.w / v.w, h: m.h / v.h })
 
-const WAIT = 500
+/** 답을 기다리는 한도(ms): 보통은 바로 온다. 느린 컴퓨터에서 헛되이 포기하지 않게 넉넉히 둔다 */
+const WAIT = 1500
 let asks = 0
 
 /** 표시한 자리(보이는 창 안)를 틀에 물어 쪽 전체의 자리 · 크기 · 그 안의 글로 바꾼다. 답이 없으면(스크립트가 없는 쪽으로 옮겨 감) 없음 */
@@ -37,9 +41,9 @@ function ask(frame: HTMLIFrameElement, m: Area): Promise<{ view: PageView; mark:
     const end = (r?: { view: PageView; mark: Area; size: PicSize }) => { clearTimeout(timer); window.removeEventListener('message', hear); done(r) }
     const hear = (e: MessageEvent<unknown>) => {
       if (e.source !== frame.contentWindow) return
-      const d = e.data as { id?: unknown; text?: unknown } | null, view = pageView(d)
-      if (!view || d?.id !== id) return
-      end({ view, mark: toPage(m, view), size: { ...view.size, page: true, ...(typeof d.text === 'string' && d.text && { text: d.text.replace(/\s+/g, ' ').slice(0, 400) }) } })
+      const view = pageView(e.data), text = field(e.data, 'text')
+      if (!view || field(e.data, 'id') !== id) return
+      end({ view, mark: toPage(m, view), size: { ...view.size, page: true, ...(typeof text === 'string' && text && { text: text.replace(/\s+/g, ' ').slice(0, 400) }) } })
     }
     const timer = setTimeout(() => end(), WAIT)
     window.addEventListener('message', hear)

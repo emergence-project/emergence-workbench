@@ -570,8 +570,13 @@ try {
     await page.locator('[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]').first().click()
     await page.locator('[data-ui="피드백 시안"] .ac-mockup-pic').first().click()
     const inside = page.frameLocator('[data-ui="시안 html"] iframe')
-    await inside.locator('#low').evaluate(() => scrollTo(0, 2200))
-    const low = await inside.locator('#low').boundingBox()
+    // 틀은 줄여 그린다. Chrome이 틀을 다른 프로세스에 두면 boundingBox가 그 축척을 빼먹을 수 있어, 화면의 자리는 틀의 크기로 셈한다
+    const scrollTo = async (top) => {
+      await eventually(() => inside.locator('#low').evaluate((_, y) => { window.scrollTo(0, y); return document.readyState === 'complete' && scrollY === y }, top), `The mockup did not scroll to ${top}`)
+      const f = await page.locator('[data-ui="시안 html"] iframe').boundingBox(), k = f.width / 1440
+      return { x: f.x + 100 * k, y: f.y + (2400 - top) * k, width: 600 * k, height: 40 * k }
+    }
+    const low = await scrollTo(2200)
     await page.locator('[data-ui="그림 크게 보기"] [data-ui="댓글"]').click()
     await page.mouse.move(low.x - 5, low.y - 5)
     await page.mouse.down()
@@ -583,8 +588,7 @@ try {
     assert(Math.abs(drawn.y - (low.y - 5)) < 3, `The mark is not where it was drawn: ${drawn.y} vs ${low.y - 5}`)
     await page.screenshot({ path: `${out}/mockup-mark-follows-scroll.png` })
     await page.locator('[data-ui="댓글 모으기"]').click()
-    await inside.locator('#low').evaluate(() => scrollTo(0, 2100))
-    const moved = await inside.locator('#low').boundingBox()
+    const moved = await scrollTo(2100)
     await eventually(async () => Math.abs((await mark.boundingBox()).y - (moved.y - 5)) < 3, 'The mark did not follow the scrolled page')
     await page.locator('button[data-ui="시안 논의"]').click()
     await eventually(() => sent.length > 0, 'Sending the discussion did not write')
