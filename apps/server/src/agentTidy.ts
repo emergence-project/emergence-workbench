@@ -11,6 +11,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { agentAsks } from '@rw/core'
 import { CENTRAL_RID, type CentralMemo, type ChatItem } from '@rw/core/contract/agentChats'
+import { toldAsks } from './agentWork.js'
 import { keepCorrupt, writeAtomic } from './fsutil.js'
 
 /** 끝난 대화를 보관할 때까지 (일) */
@@ -18,7 +19,7 @@ export const TIDY_DAYS = 7
 /** 한 번 정리할 때 쓰는 요약 수 (작은 모델이라도 한꺼번에 많이 부르지 않게) */
 export const TIDY_SUMMARIES = 5
 
-interface Tidyable { id: string; rid: string; state: string; updated: string; archived?: boolean; pr?: unknown; merged?: string; items: ChatItem[]; packed?: number; prWait?: string }
+interface Tidyable { id: string; rid: string; state: string; updated: string; archived?: boolean; pr?: unknown; merged?: string; items: ChatItem[]; packed?: number; prWait?: string; work?: unknown }
 
 export const packFile = (dir: string, id: string) => path.join(dir, `${id}.items.json.gz`)
 
@@ -26,8 +27,8 @@ export const packFile = (dir: string, id: string) => path.join(dir, `${id}.items
 export function due(c: Tidyable, now = Date.now()): boolean {
   if (c.archived || c.rid === CENTRAL_RID || !['idle', 'stopped', 'error'].includes(c.state)) return false
   if (c.pr && !c.merged) return false
-  // 에이전트가 묻고 끝낸 대화는 사용자가 답할 때까지 둔다 (11/24)
-  if (agentAsks(c.items, c.prWait)) return false
+  // 에이전트가 묻고 끝냈거나 답을 기다린다고 적은 대화는 사용자가 답할 때까지 둔다 (11/24, 12/27. agentShare.ts의 보관 거절과 같은 판정)
+  if (agentAsks(c.items, c.prWait) || toldAsks(c)) return false
   return now - Date.parse(c.updated) >= TIDY_DAYS * 86_400_000
 }
 
