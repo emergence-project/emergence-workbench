@@ -30,6 +30,7 @@ summary: "앱을 고치는 대화를 앱 화면에서 클라우드에 맡기고,
 - 클라우드는 고른 계정의 한도를 쓴다. 자리는 늘지만 한도는 늘지 않는다.
 - 앱은 클라우드의 일을 멈추지 못하고, 클라우드가 스스로 합치는 것을 미리 막지 못한다. 합쳐졌으면 알린다.
 - 고위험 파일 `apps/server/src/appPasswordGuard.ts`를 고친다(연결과 끊기에 앱 비밀번호를 묻는다).
+- 고위험 파일 `apps/server/src/appTake.ts`를 고친다(C9). 클라우드의 결과만이 아니라 이어받은 브랜치 모두에 적용된다.
 
 ## 6. 확인할 것
 
@@ -54,6 +55,7 @@ PR 하나(#1863).
 - C6. 합치기는 이 컴퓨터의 에이전트가 확인한 뒤 지금의 관문으로만 한다 (시험)
 - C7. 연결한 토큰은 화면으로 돌려주지 않는다 (시험)
 - C8. 실제 대화 하나가 클라우드에서 PR로 돌아온다 (사용자 확인)
+- C9. 이어받은 브랜치는 이 컴퓨터에서 확인했거나 올린 커밋만 합친다 (시험)
 
 ## 9. 하지 않을 것
 
@@ -64,10 +66,11 @@ PR 하나(#1863).
 
 ## 10. 건드릴 영역
 
-- 고위험: `apps/server/src/appPasswordGuard.ts` · `apps/server/src/agentFeedbackTick.ts`(주석 한 줄)
+- 고위험: `apps/server/src/appPasswordGuard.ts` · `apps/server/src/agentFeedbackTick.ts` · `apps/server/src/appTake.ts` · `apps/server/src/appTake.test.ts` · `apps/server/src/appWorktreeRewind.ts`
+- `agentFeedbackTick.ts`는 주석 한 줄만 고친다. `appTake.ts`와 `appWorktreeRewind.ts`에는 막는 확인만 더한다(C9).
 - 서버의 대화 코드: `agentChatsBase.ts` · `agentChatsStored.ts` · `agentDebate.ts` · `agentShare.ts` · `routes/agentChats.ts` · `routes/chatPlace.ts`
 - 화면: 새 대화 · 대화 끝의 카드 · 대화 목록 · 「이 대화」 칸 · 자동으로 하는 일의 설정
-- 소개: 앱에서 맡기는 대화 · 동시에 도는 대화와 대기 · 자동 처리 · 에이전트 계정
+- 소개: 앱에서 맡기는 대화 · 동시에 도는 대화와 대기 · 자동 처리 · 자동으로 하는 일과 알림 · 에이전트 계정 · 에이전트가 앱을 고치는 길
 - 잠긴 글은 고치지 않는다. 스킬 `rw-feedback`과 소개 `agents/central-rules.md`에 옛 스위치의 설명이 남는다.
 
 ## 11. 참고

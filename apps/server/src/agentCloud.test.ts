@@ -127,6 +127,20 @@ describe('클라우드에 맡긴 대화', () => {
     expect(chats.get(b).items.some((i) => i.kind === 'user' && i.queued)).toBe(false)
   })
 
+  it('브랜치나 PR이 있는 줄 선 대화는 옮기지 않는다', async () => {
+    const { chats, link } = make({ limit: 1 })
+    await link.connect('claude', CONNECT)
+    chats.create({ rid: APP_RID, text: '[hold] 첫째' }, { typed: true })
+    for (const had of [{ branch: 'claude/app-1' }, { pr: { number: 3, url: 'https://github.com/o/r/pull/3' } }]) {
+      const { id } = chats.create({ rid: APP_RID, text: '둘째 일' }, { typed: true })
+      Object.assign(chats['chats'].get(id)!, had)
+      await expect(chats.cloudCard(id, { answer: 'start', kind: 'claude' })).rejects.toMatchObject({ status: 409 })
+      expect(chats.get(id)).toMatchObject({ state: 'queued', ...had })
+      expect(chats.get(id).cloud).toBeUndefined()
+    }
+    expect(sent).toEqual([])
+  })
+
   it('CI가 끝난 PR을 한 번만 알리고, 새 커밋이 오면 다시 알린다', async () => {
     const { chats, id } = await start(), t0 = Date.now()
     await chats.tickCloud(t0)
@@ -202,6 +216,12 @@ describe('클라우드에 맡긴 대화', () => {
     pr = PR({ state: 'MERGED', sha: 'abc1234' })
     await chats.tickCloud()
     expect(chats.get(id)).toMatchObject({ merged: 'abc1234', cloud: { state: 'merged' } })
+    // 이어 말하면 합쳐진 일을 다시 시키지 않고 새 말만 시킨다
+    chats.send(id, { text: '글자도 키워 줘' })
+    await vi.waitFor(() => expect(prompts).toHaveLength(1))
+    expect(prompts[0]!.prompt).toContain('merged into main')
+    expect(prompts[0]!.prompt).toContain('글자도 키워 줘')
+    expect(prompts[0]!.prompt).not.toContain('from the start')
     const other = chats.create({ rid: APP_RID, text: '둘째', cloud: 'claude' }, { typed: true }).id
     await vi.waitFor(() => expect(chats.get(other).cloud?.state).toBe('working'))
     pr = PR({ state: 'CLOSED' })

@@ -181,8 +181,16 @@ export const cloudPrs = (gh: RepoGh, root: string) => async (branch: string): Pr
 /** 열쇠로 보이는 글 */
 const SECRETS = /\b(?:sk-[\w-]{16,}|gh[opsur]_\w{20,}|github_pat_\w{20,}|xox[abprs]-[\w-]{10,}|AKIA[0-9A-Z]{16}|AIza[\w-]{30,})|-----BEGIN [A-Z ]*PRIVATE KEY-----/
 const MAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/i
-const HOME = /(?:\/Users\/|\/home\/|\b[A-Z]:\\Users\\)[^\s/\\]+/
+const HOME = /(?:\/Users\/|\/home\/|\/Volumes\/|(?<![\w~])~\/|\b[A-Z]:\\Users\\)[^\s/\\]+/
 const HOST = /\b[\w-]+\.ts\.net\b/i
+
+/** 글에 그 이름이 있나. 한 글자 이름은 보지 않고, 라틴 두 글자는 낱말일 때만 본다(「ab」가 「table」에 걸리지 않게). 맥의 폴더 이름은 자모가 풀려 있을 수 있어 NFC로 맞춘다 */
+const flat = (s: string): string => s.normalize('NFC').toLowerCase()
+function named(low: string, name: string): boolean {
+  const n = flat(name.trim())
+  if ([...n].length < 2) return false
+  return /^[a-z0-9]{2}$/.test(n) ? new RegExp(`(?<![a-z0-9])${n}(?![a-z0-9])`).test(low) : low.includes(n)
+}
 
 /** 클라우드로 보내면 안 되는 것이 글에 있으면 그 이름. names = 등록한 연구 프로젝트의 id와 이름 */
 export function privateIn(text: string, names: readonly string[]): string | undefined {
@@ -190,6 +198,6 @@ export function privateIn(text: string, names: readonly string[]): string | unde
   if (SECRETS.test(text)) return t('열쇠나 토큰', 'a key or token')
   if (HOME.test(text)) return t('이 컴퓨터의 폴더 경로', 'a folder path of this computer')
   if (HOST.test(text)) return t('컴퓨터의 주소', 'the address of a computer')
-  const low = text.toLowerCase()
-  return names.some((n) => n.trim().length >= 3 && low.includes(n.trim().toLowerCase())) ? t('연구 프로젝트의 이름', 'the name of a research project') : undefined
+  const low = flat(text)
+  return names.some((n) => named(low, n)) ? t('연구 프로젝트의 이름', 'the name of a research project') : undefined
 }

@@ -95,11 +95,11 @@ code:
   - 다 고치면 앱이 커밋해 올리고 PR을 엽니다. 대화마다 자기 브랜치와 PR이라 다른 PR이 열려 있어도 올리고, main과 부딪히면 앱이 그 대화에 main을 받아 풀라고 알립니다. 앱 고치기 대화는 다른 앱 고치기 대화가 고쳤고 PR이 아직 합쳐지지 않은 파일을 고치지 않습니다(합칠 때 부딪혀서).
   - git · gh로 올리기 · PR · 합치기와 실사용 앱 서비스는 에이전트가 직접 하지 않습니다. GitHub CI가 한 번 더 돌고, 에이전트는 그 결과를 받아 다시 고칩니다. 마지막 커밋의 검사가 모두 초록이면 에이전트가 `app_merge`로 자기 PR을 squash로 합칩니다(11/19, 피드백 대화는 빼고). CI가 초록이 아니거나 main과 부딪히면 앱이 거절합니다.
   - 앱 수정 대화는 연구 프로젝트를 읽기만 합니다. 「기계 검증」의 「검사 설정」에서 수정 권한을 켠 프로젝트만, 그 검증 코드를 고칩니다. 이 컴퓨터의 `other-apps.yaml`에 다른 앱을 적어 두면 「<그 앱 이름>: 앱 수정」도 있어, 같은 길로 그 앱을 고칩니다(11/20).
-- **클라우드에서 하기**(12/27 사용자 승인): 앱을 고치는 새 대화는 「대화 도는 곳」에서 클라우드를 골라 맡길 수 있습니다. 줄 선 대화는 「기다리는 중」 카드의 「클라우드에서 하기」로 옮깁니다. 클라우드의 대화는 이 컴퓨터의 동시 실행 수에 들지 않습니다.
+- **클라우드에서 하기**(12/27 사용자 시안 승인, 까닭은 [동시에 도는 대화와 대기](#/about/agents/run-queue)의 결정): 앱을 고치는 새 대화는 「대화 도는 곳」에서 클라우드를 골라 맡길 수 있습니다. 줄 선 대화는 「기다리는 중」 카드의 「클라우드에서 하기」로 옮깁니다. 클라우드의 대화는 이 컴퓨터의 동시 실행 수에 들지 않습니다.
   - 지금은 Claude만 맡깁니다. Codex는 시험한 뒤에 켜고, Antigravity는 맡길 길을 찾지 못했습니다. 처음 한 번 claude.ai에서 정기 작업을 만들고, 그 API 트리거의 주소와 토큰을 연결 창에 넣습니다. 정기 작업을 만든 계정 하나의 한도를 씁니다.
   - 보내는 것은 사용자가 쓴 글과 정해 둔 지시뿐입니다. 이메일 · 열쇠 · 폴더 경로 · 연구 프로젝트의 이름이 든 글과 첨부가 있으면 보내지 않고 까닭을 적습니다. 줄 선 대화는 사용자가 직접 연 것만 옮깁니다.
   - 앱은 GitHub에서 그 대화의 브랜치를 보고, PR의 검사가 끝나면 결과를 대화에 적고 알립니다. 중간 과정은 「클라우드에서 보기」로 봅니다. 「결과 받지 않기」를 눌러도 클라우드의 일은 계속되므로, 멈추려면 클라우드에서 멈춥니다.
-  - 「확인하고 합치기」를 누르면 이 컴퓨터의 에이전트가 그 브랜치를 받아 바뀐 코드를 확인하고, 다른 앱 수정 대화와 같은 관문으로 합칩니다.
+  - 「확인하고 합치기」를 누르면 이 컴퓨터의 에이전트가 그 브랜치를 받아 바뀐 코드를 확인하고, 다른 앱 수정 대화와 같은 관문으로 합칩니다. 앱은 이 컴퓨터에서 확인했거나 올린 커밋만 합칩니다.
   - 보냈다는 답을 받지 못하면 두 번 맡기지 않으려고 다시 보내지 않습니다.
 ### 목적
 - 연구 일과 앱 고치기를 앱 밖의 터미널로 옮기지 않고, 그 프로젝트 옆에서 에이전트에게 맡기고 결과를 받습니다.
@@ -127,6 +127,8 @@ code:
   - 출처: #235
 - **에이전트 대화를 Claude Code처럼 열어 두고, 멈추기와 되돌리기를 둔다.** (2026-10-22)
   - 출처: #246
+- **직접 연 대화에서 남길 것은 「기록으로 남기기」로 초안을 만들고 사용자가 저장한다.** (2026-10-29)
+  - 출처: #307
 - **어느 화면에서나 오른쪽 사이드바로 중앙 · 에이전트와 대화한다.** (2026-11-16)
   - 출처: #446
 - **새 대화에서 고칠 프로젝트를 여럿 고르고, 그 밖은 읽기만 하며, 범위 밖 일은 중앙에 중재를 요청한다.** (2026-11-19)
@@ -143,10 +145,6 @@ code:
   - 까닭: 요청한 대화는 일을 누가 맡았는지, 끝났는지 알 수 없었다. 깨우면 결과마다 차례를 하나 더 쓴다.
   - 다시 볼 때: 요청한 대화가 결과를 바로 이어받지 못해 사용자가 손으로 깨우는 일이 잦을 때.
   - 출처: 사용자 피드백 12/18 23:22와 12/23 진행
-- **앱을 고치는 대화를 앱 화면에서 클라우드에 맡기고, 결과는 PR로 받아 이 컴퓨터에서 확인하고 합친다.** (2026-12-27)
-  - 까닭: 대화가 많으면 이 컴퓨터의 자리가 모자란다. 버린 안: 피드백을 앱이 저절로 클라우드에 넘기기(사용자 「앱 피드백 시험 말고, 앱 수정을 claude cloude에서 할 수 있으면 되.」).
-  - 다시 볼 때: Codex나 Antigravity에 프로그램으로 맡기는 길이 확인되거나, 클라우드의 대화를 읽고 멈추는 공식 길이 생길 때.
-  - 출처: #1863, 사용자 시안 승인 12/27
 <!-- en -->
 - The user opens one conversation per task in one project. Claude Code on the Mac (or another agent the user picks) works in that project's repository. Inside a project, the Agent pane of the right sidebar holds the current project's conversations, and questions and instructions in Records also open conversations. A conversation attached to a record goes to the archive when they complete that record.
 - **From any page** (11/16): on pages outside a project (home, feedback, about, settings) the right sidebar also opens agents. The user continues Central and recent conversations from every project in place, and what they type there goes to Central.
@@ -187,11 +185,11 @@ code:
   - When done, the app commits, pushes and opens a pull request. Each conversation has its own branch and pull request, so it pushes even while other pull requests are open; on a conflict with main the app tells that conversation to pull main and resolve it. An app fix does not edit a file that another app fix changed and whose pull request is not merged yet (they would collide).
   - The agent never pushes, opens or merges pull requests with git or gh, and never touches the live app service. GitHub CI runs once more and the agent fixes what it reports. When every check on the last commit is green, the agent merges its own pull request by squash with `app_merge` (11/19; not feedback conversations). The app refuses when CI is not green or there is a conflict with main.
   - An app fix only reads research projects. When another app is listed in this computer's `other-apps.yaml`, "<that app>: app fix" is also there and fixes that app the same way (11/20).
-- **Run in the cloud** (12/27, approved by the user): a new conversation that fixes the app can go to a cloud picked under "Where the chat runs". A queued conversation moves with "Run in the cloud" on its "Waiting" card. Conversations in the cloud do not count toward the conversations at once on this computer.
+- **Run in the cloud** (12/27, mockup approved by the user; the reason is in the decisions of [Conversations running at once and the queue](#/about/agents/run-queue)): a new conversation that fixes the app can go to a cloud picked under "Where the chat runs". A queued conversation moves with "Run in the cloud" on its "Waiting" card. Conversations in the cloud do not count toward the conversations at once on this computer.
   - Only Claude takes work now. Codex is turned on after it is tested, and no way to hand work to Antigravity was found. Once, the user makes a routine on claude.ai and enters the address and token of its API trigger in the connection dialog. It uses the limit of the one account that made the routine.
   - Only the text the user wrote and fixed instructions are sent. Text with an email address, a key, a folder path or a research project name, and any attachment, is not sent, and the reason shows. Only a queued conversation the user opened directly can move.
   - The app watches the conversation's branch on GitHub. When the checks of its pull request end, the result is written in the conversation with a notification. "Open in the cloud" shows the steps. "Do not take the result" does not stop the work in the cloud: stop it there.
-  - "Check and merge" lets an agent on this computer take that branch, check the changed code and merge it through the same gate as other app fixes.
+  - "Check and merge" lets an agent on this computer take that branch, check the changed code and merge it through the same gate as other app fixes. The app merges only a commit that was checked on or pushed from this computer.
   - When no answer comes back after sending, it is not sent again, so that it does not run twice.
 ### Purpose
 - Hand research work and app fixes to an agent next to the project, and get the results, without moving to a terminal outside the app.
@@ -219,6 +217,8 @@ code:
   - Source: #235
 - **Agent conversations stay open as in Claude Code, with Stop and Rewind.** (2026-10-22)
   - Source: #246
+- **What is worth keeping from a conversation the user opened becomes a draft with "Leave as a record", and the user saves it.** (2026-10-29)
+  - Source: #307
 - **The user talks to Central and agents from any page through the right sidebar.** (2026-11-16)
   - Source: #446
 - **A new conversation picks several projects to edit, only reads elsewhere, and asks Central to mediate work outside its scope.** (2026-11-19)
@@ -235,7 +235,3 @@ code:
   - Why: that conversation could not tell who took the work or whether it was finished. Waking it would spend one more turn per result.
   - Revisit when: the user often has to wake that conversation by hand so it goes on with the result.
   - Source: the user's feedback 12/18 23:22 and 12/23 go-ahead
-- **A conversation that fixes the app goes to a cloud from the app screen, and its result comes back as a pull request that is checked and merged on this computer.** (2026-12-27)
-  - Why: with many conversations this computer runs out of room. Rejected: the app hands feedback to the cloud by itself (the user wants app fixes in the cloud, not a feedback trial).
-  - Revisit when: a way for a program to hand work to Codex or Antigravity is confirmed, or an official way to read and stop cloud conversations appears.
-  - Source: #1863, the user's mockup approval 12/27

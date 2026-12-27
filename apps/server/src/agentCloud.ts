@@ -115,7 +115,7 @@ export class CloudChats extends RoomChats {
   /** 줄 선 대화를 클라우드로. 사용자가 직접 열었고 아직 한 번도 돌지 않은 것만: 앱이나 중앙이 연 대화의 지시에는 보내면 안 되는 글이 들 수 있다 */
   private moveToCloud(c: Stored, kind: CloudKind): Chat {
     const users = c.items.filter((it) => it.kind === 'user')
-    if (c.state !== 'queued' || c.rid !== APP_RID || c.scope.app || c.sessionId || c.worktree || c.feedback || c.parent || c.record || c.asked || c.screen || c.taken || c.entrust || c.cloud) throw new WorkbenchError(409, t('이 대화는 클라우드로 옮길 수 없습니다', 'This conversation cannot move to the cloud'))
+    if (c.state !== 'queued' || c.rid !== APP_RID || c.scope.app || c.sessionId || c.worktree || c.feedback || c.parent || c.record || c.asked || c.screen || c.taken || c.entrust || c.branch || c.pr || c.cloud) throw new WorkbenchError(409, t('이 대화는 클라우드로 옮길 수 없습니다', 'This conversation cannot move to the cloud'))
     this.mustSend(kind, this.taskOf(c), users.some((it) => !!it.attach?.length || !!it.images))
     const at = this.queue.findIndex((q) => q.id === c.id)
     if (at >= 0) this.queue.splice(at, 1)
@@ -159,10 +159,13 @@ export class CloudChats extends RoomChats {
   override send(id: string, m: SendBody, prompt?: string): Chat {
     const c = this.must(id)
     if (this.away(c) || this.bringing.has(id)) return this.sayAway(c, m)
-    // 클라우드에서 하지 못한 일을 이 컴퓨터에서 처음 시작한다: 에이전트는 앞의 글을 본 적이 없다
+    // 클라우드에 맡겼던 대화가 이 컴퓨터에서 처음 돈다: 에이전트는 앞의 글을 본 적이 없다. 이미 합쳐진 일은 다시 하지 않는다
     if (c.cloud && c.cloudRun && !c.sessionId && !c.worktree && prompt === undefined) {
       const before = this.taskOf(c), files = { files: true }
-      return super.send(id, m, [`The user first gave this work to a cloud agent, but the app does not use its result (${c.cloud.state}). Do it here from the start. What the user wrote before:`, before, '', 'The message now:', promptOf(m.text, m.attach, files)].join('\n'))
+      const why = c.cloud.state === 'merged'
+        ? `A cloud agent already did the earlier work in this conversation, and its pull request${c.pr ? ` #${c.pr.number}` : ''} is merged into main. Do not do that work again: do only what the message now asks. What the user wrote before, for context:`
+        : `The user first gave this work to a cloud agent, but the app does not use its result (${c.cloud.state}). Do it here from the start. What the user wrote before:`
+      return super.send(id, m, [why, before, '', 'The message now:', promptOf(m.text, m.attach, files)].join('\n'))
     }
     return super.send(id, m, prompt)
   }

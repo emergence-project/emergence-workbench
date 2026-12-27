@@ -43,7 +43,7 @@ code:
   - 서버에 닿지 않으면 그렇다고 보이고 값을 바꿀 수 없으며, 그 컴퓨터가 대신 맡지 않습니다.
   - 서버가 아닌 맥에서 「피드백 돕기」를 켜 두면, 서버의 자리가 찼을 때 서버가 넘치는 항목을 그 컴퓨터에 맡깁니다(한 번에 1–3개, 서버 한 곳이 정함, 11/23). 그 컴퓨터가 3분 넘게 꺼지면 서버가 맡음을 풀고 다시 맡깁니다.
   - 서버를 정하지 않았으면 맥마다 제 값으로 맡고, 여러 맥에서 켜 두면 먼저 맡은 컴퓨터만 맡습니다(맡은 컴퓨터를 개인 저장소에 적어 올립니다).
-- 피드백은 맥의 대화만 맡습니다. claude.ai의 정기 작업에 맡기던 「클라우드에서 처리」 스위치는 없앴습니다(12/27 사용자 결정). 예전에 켜 둔 `feedback/cloud.yaml`은 지우지 않으므로, claude.ai의 옛 정기 작업은 사용자가 지워야 멈춥니다.
+- 피드백은 맥의 대화만 맡습니다. claude.ai의 정기 작업에 맡기던 「클라우드에서 처리」 스위치는 없앴습니다(12/27 사용자 결정, 아래 11/5 · 11/20의 클라우드 결정을 대신함. 까닭은 [자동으로 하는 일과 알림](#/about/settings/automatic-work)의 결정). 예전에 켜 둔 `feedback/cloud.yaml`은 지우지 않으므로, claude.ai의 옛 정기 작업은 사용자가 지워야 멈춥니다.
 - 대화가 처리를 시작하면 그 항목을 맡았다고 `feedback/handoff.yaml`에 적어 올리고, 다른 곳은 그 항목을 건너뜁니다. 맡은 항목에는 누가 언제 맡았는지와 저절로 풀리는 때가 보입니다. 맡은 쪽이 끝내지 못하고 사라져도 세 시간 뒤 풀리고, 기다리지 않으려면 바로 풉니다(11/9).
   - 한 컴퓨터가 맡은 항목은 다른 컴퓨터의 에이전트가 맡지 않습니다(12/27 사용자 결정 「한 컴퓨터가 맡으면 다른 컴퓨터의 에이전트는 맡으면 안되」).
   - 두 곳이 거의 동시에 적으면 먼저 올린 쪽이 맡습니다. 대화가 일하는 동안에는 맡음이 저절로 늘어나, 세 시간이 넘게 걸려도 다른 곳이 맡지 않습니다(12/27).
@@ -67,12 +67,16 @@ code:
 ### 결정
 - **피드백 화면에서 앱 고치기 대화에 맡긴다.** (2026-10-22)
   - 출처: #237
+- **클라우드 피드백 처리를 앱에서 켜고 끈다.** (2026-11-05)
+  - 출처: #371
 - **맡음은 세 시간 뒤 저절로 풀리고, 누가 맡았는지와 바로 푸는 것을 보인다.** (2026-11-09)
   - 출처: #398
 - **피드백 화면에서 바로 맡기기를 켜고 끈다.** (2026-11-19)
   - 출처: #480
 - **대화에서 말한 판정을 화면에서 고른 것처럼 적는다.** (2026-11-20)
   - 출처: #494
+- **클라우드 처리가 켜져 있어도 맥의 자동 처리가 돌고, 클라우드가 맡은 항목만 건너뛴다.** (2026-11-20)
+  - 출처: #529
 - **자동 처리를 켜면 쌓인 대기 피드백을 바로, 자리가 남는 만큼 한 번에 맡긴다.** (2026-11-20)
   - 출처: #550
 - **서버를 정하면 피드백 맡기기 · 자동 처리 설정을 서버 한 곳에서 한다.** (2026-11-21)
@@ -81,10 +85,6 @@ code:
   - 출처: #643
 - **피드백 하나에 대화 하나로 맡기고, 답을 기다리는 피드백 대화는 「쉼」으로 자리를 비운다.** (2026-12-02)
   - 출처: #956
-- **클라우드 정기 작업에 피드백을 맡기는 스위치를 없앤다(11/5 · 11/20 결정을 대신함).** (2026-12-27)
-  - 까닭: 그 정기 작업은 개인 저장소를 읽어, 비공개 내용을 클라우드에 보내지 않는다는 원칙에 맞지 않는다.
-  - 다시 볼 때: 맥이 모두 꺼진 동안에도 피드백을 처리해야 할 때.
-  - 출처: #1863, 사용자 「정기작업 스위치는 없애고, 내가 클라우드 정기작업도 없앨게.」
 
 <!-- en -->
 - On a Mac with the app repository, an item on the agent's turn is handed to an agent. Handing it off opens an app-fix conversation for that feedback, which fixes and tests it in a separate work folder and opens a pull request.
@@ -104,7 +104,7 @@ code:
   - If the server cannot be reached, that shows, the value cannot be changed, and that computer does not take the feedback instead.
   - If a Mac that is not the server turns on "Help with feedback", the server hands it the items that overflow its own slots (1–3 at a time, decided by the server alone, 11/23). If that computer is off for more than 3 minutes, the server releases its claims and hands them out again.
   - Without a server, each Mac uses its own value, and with it on in several Macs only the computer that claims an item first takes it (the claiming computer is written to the personal repository).
-- Only conversations on the Macs take feedback. The "Handle in the cloud" switch, which gave it to a scheduled task on claude.ai, is gone (12/27 user decision). A `feedback/cloud.yaml` left on from before is not deleted, so the old scheduled task stops only when the user deletes it on claude.ai.
+- Only conversations on the Macs take feedback. The "Handle in the cloud" switch, which gave it to a scheduled task on claude.ai, is gone (12/27 user decision, which replaces the 11/5 and 11/20 cloud decisions below; the reason is in the decisions of [Automatic work and notifications](#/about/settings/automatic-work)). A `feedback/cloud.yaml` left on from before is not deleted, so the old scheduled task stops only when the user deletes it on claude.ai.
 - When a conversation starts handling, it writes to `feedback/handoff.yaml` that it took the item and pushes it, and others skip that item. A taken item shows who took it, when, and when the claim lapses. If the taker vanishes before finishing, the claim lapses after three hours; to not wait, the user releases it at once (11/9).
   - An item one computer has claimed is not taken by an agent on another computer (12/27 user decision: "once one computer takes it, agents on other computers must not").
   - When two places write a claim at almost the same time, the one that pushed first has it. While a conversation works, its claim is extended on its own, so no other place takes the item even when the work goes past three hours (12/27).
@@ -128,12 +128,16 @@ code:
 ### Decisions
 - **Hand feedback to an app-fix conversation from the Feedback screen.** (2026-10-22)
   - Source: #237
+- **Turn cloud feedback handling on and off in the app.** (2026-11-05)
+  - Source: #371
 - **A claim lapses after three hours, and the screen shows who took it and lets the user release it at once.** (2026-11-09)
   - Source: #398
 - **Turn right-away hand-off on and off from the Feedback screen.** (2026-11-19)
   - Source: #480
 - **A verdict the user says in the conversation is recorded as if chosen on the screen.** (2026-11-20)
   - Source: #494
+- **With cloud handling on, auto handling on the Macs keeps running and skips only items the cloud claimed.** (2026-11-20)
+  - Source: #529
 - **Turning auto handling on hands off waiting feedback right away, as many as free slots allow.** (2026-11-20)
   - Source: #550
 - **With a server set, feedback hand-off and auto handling are set in one place, the server.** (2026-11-21)
@@ -142,7 +146,3 @@ code:
   - Source: #643
 - **One conversation per feedback item, and a feedback conversation waiting for the user's answer frees its slot as "resting".** (2026-12-02)
   - Source: #956
-- **Remove the switch that gives feedback to a cloud scheduled task (replaces the 11/5 and 11/20 decisions).** (2026-12-27)
-  - Why: that task reads the personal repository, which breaks the principle that private content does not go to the cloud.
-  - Revisit when: feedback has to be handled while every Mac is off.
-  - Source: #1863, the user's decision 12/27

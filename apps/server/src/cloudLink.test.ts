@@ -107,6 +107,15 @@ describe('보내면 안 되는 글', () => {
   it('이메일 · 열쇠 · 폴더 경로 · 컴퓨터 주소 · 연구 프로젝트 이름을 찾는다', () => {
     const names = ['sample-project', 'ab']
     for (const x of ['name@example.com 으로', `키는 ghp_${'a'.repeat(30)}`, '/Users/name/x 를 봐', 'studio.example.ts.net 에서', 'Sample-Project의 노트']) expect(privateIn(x, names)).toBeTruthy()
-    expect(privateIn('노트 화면의 머리줄이 잘립니다. ab @모두', names)).toBeUndefined()
+    expect(privateIn('노트 화면의 머리줄이 잘립니다. @모두', names)).toBeUndefined()
+  })
+  it('두 글자 이름도 찾는다. 라틴 두 글자는 낱말일 때만, 한 글자는 보지 않는다', () => {
+    const names = ['AB', '스핀', '격', 'x', ' ']
+    for (const x of ['ab의 노트', '(AB) 화면', 'ab-1 폴더', '새스핀 노트', '스핀'.normalize('NFD')]) expect(privateIn(x, names), x).toBeTruthy()
+    for (const x of ['table의 머리줄', 'lab 화면', 'ab1 단추', '격자와 x축']) expect(privateIn(x, names), x).toBeUndefined()
+  })
+  it('홈과 외장 디스크의 경로를 찾는다', () => {
+    for (const x of ['~/work/a.md 를 봐', '(~/work)', '경로는 `~/.config/x`', '/Volumes/Disk/data']) expect(privateIn(x, []), x).toBeTruthy()
+    for (const x of ['3~/4쪽', '10~20분', '~ 표시', 'docs/about/agents/x.md', '/Volumes 라는 말']) expect(privateIn(x, []), x).toBeUndefined()
   })
 })

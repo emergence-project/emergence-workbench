@@ -67,6 +67,10 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
 - **자동으로 하는 일을 권한과 자동화 범위 쪽의 카드 하나로 모으고, 한 차례 한도가 피드백 처리 대화에만 먹는다는 것을 화면 글에도 적는다.** (2026-12-01)
 - **소리는 대화가 사용자를 기다릴 때만 내고, 스위치는 처음에 끈다.** 모든 알림에 소리를 내면 대화가 여럿일 때 시끄럽다. (2026-12-23)
 - **앱 창을 보지 않을 때의 소리는 OS 기본 알림음에 맡긴다.** 다른 앱의 알림과 소리가 같고 컴퓨터의 알림 설정을 따른다. (2026-12-23)
+- **클라우드 정기 작업에 피드백을 맡기는 스위치를 없앤다([자동 처리](#/about/feedback/auto-handling)의 11/5 · 11/20 결정을 대신함).** (2026-12-27)
+  - 까닭: 그 정기 작업은 개인 저장소를 읽어, 비공개 내용을 클라우드에 보내지 않는다는 원칙에 맞지 않는다.
+  - 다시 볼 때: 맥이 모두 꺼진 동안에도 피드백을 처리해야 할 때.
+  - 출처: #1863, 사용자 「정기작업 스위치는 없애고, 내가 클라우드 정기작업도 없앨게.」
 
 <!-- en -->
 - **Automatic work** is one card with Questions, Instructions, Automatic review and, on a Mac with the app repository, an App feedback group (before 12/1, a page of its own). Each row has one line of description (11/29), and the detailed behavior is in this section. Automatic review is described in [Permissions and automation](#/about/settings/agent-permissions).
@@ -121,3 +125,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
 - **Automatic work becomes one card on the Permissions and automation page, and the screen says that the time limit per turn applies only to feedback conversations.** (2026-12-01)
 - **The sound plays only when a conversation waits for the user, and its switch starts off.** A sound for every notification is noisy with several conversations. (2026-12-23)
 - **When the user is not looking at the app window, the sound is the OS default notification sound.** It matches other apps' notifications and follows the computer's notification settings. (2026-12-23)
+- **Remove the switch that gives feedback to a cloud scheduled task (replaces the 11/5 and 11/20 decisions of [auto handling](#/about/feedback/auto-handling)).** (2026-12-27)
+  - Why: that task reads the personal repository, which breaks the principle that private content does not go to the cloud.
+  - Revisit when: feedback has to be handled while every Mac is off.
+  - Source: #1863, the user's decision 12/27
