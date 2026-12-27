@@ -9,6 +9,7 @@ import { errorTitle } from './appHistory.js'
 import { errText } from './ghRest.js'
 import { t } from './i18n.js'
 import { maskSecrets } from './mcpCentralRead.js'
+import { WorkbenchError } from './workbench.js'
 
 /** 알리기 전에 조용히 다시 해 보는 횟수 */
 const RETRIES = 2
@@ -31,28 +32,36 @@ function first(c: StuckChat, why: string): boolean {
 }
 
 export class MergeStuck {
-  /** 잇달아 난 오류의 수 (대화 → 수) */
-  private misses = new Map<string, number>()
+  /** 잇달아 난 오류의 수 (대화 → 확인하다 · 합치다 난 수). 따로 센다: 확인이 두 번 실패한 뒤 처음 실패한 합치기를 셋째로 세지 않게 */
+  private misses = new Map<string, { check: number; merge: number }>()
 
   /** 이번 차례는 오류 없이 지났다 */
   ok(id: string): void { this.misses.delete(id) }
 
-  /** 합치다(또는 합치기 앞에서 확인하다) 오류가 났다. 지금 알릴 것이면 대화에 적을 글과 까닭 */
-  failed(c: StuckChat, e: unknown): { text: string; why: string } | undefined {
-    const n = (this.misses.get(c.id) ?? 0) + 1
+  /**
+   * 오류가 났다. 지금 알릴 것이면 대화에 적을 글과 까닭. at은 agentFeedbackTick.ts mergeError.
+   * refused = 앱의 관문이 거절했다 (고위험 · 승인을 취소한 명세 · 초안 등): 직접 합치라고 하지 않는다
+   */
+  failed(c: StuckChat, at: 'check' | 'merge', e: unknown): { text: string; why: string; refused: boolean } | undefined {
+    const n = this.misses.get(c.id) ?? { check: 0, merge: 0 }
+    n[at]++
     this.misses.set(c.id, n)
-    if (n <= RETRIES) return undefined
-    const why = whyOf(e)
-    if (!first(c, why)) return undefined
-    return { why, text: t(
-      `CI는 통과했지만 PR #${c.pr?.number}을 합치지 못했습니다. 까닭: ${why}\n1분마다 다시 해 보고, 되면 여기에 알립니다. 계속 안 되면 GitHub에서 직접 합쳐도 됩니다.`,
-      `CI passed, but PR #${c.pr?.number} could not be merged. Reason: ${why}\nThe app tries again every minute and tells you here when it works. If it keeps failing, you can merge it on GitHub.`) }
+    if (n[at] <= RETRIES) return undefined
+    const why = whyOf(e), refused = e instanceof WorkbenchError
+    if (!first(c, at === 'check' ? `check ${why}` : why)) return undefined
+    if (at === 'check') return { why, refused, text: t(
+      `PR #${c.pr?.number}의 상태를 확인하지 못해, 합칠 수 있는지 아직 모릅니다. 까닭: ${why}\n1분마다 다시 확인합니다.`,
+      `The state of PR #${c.pr?.number} could not be checked, so the app does not know yet whether it can be merged. Reason: ${why}\nThe app checks again every minute.`) }
+    const byHand = refused ? '' : t(' 계속 안 되면 GitHub에서 직접 합쳐도 됩니다.', ' If it keeps failing, you can merge it on GitHub.')
+    return { why, refused, text: t(
+      `CI는 통과했지만 PR #${c.pr?.number}을 합치지 못했습니다. 까닭: ${why}\n1분마다 다시 해 보고, 되면 여기에 알립니다.`,
+      `CI passed, but PR #${c.pr?.number} could not be merged. Reason: ${why}\nThe app tries again every minute and tells you here when it works.`) + byHand }
   }
 
-  /** 깊은 검토 동안 보류한 PR이라 합치지 않았다. 처음이면 대화에 적을 글 */
+  /** 깊은 검토 동안 보류한 PR이라 합치지 않았다. 처음이면 대화에 적을 글. 고위험인지 보기 전이라 합친다고 약속하지 않는다 */
   held(c: StuckChat, why: string): string | undefined {
     return first(c, `held ${why}`) ? t(
-      `CI는 통과했지만 중앙 대화가 PR #${c.pr?.number}을 보류해 아직 합치지 않았습니다 (${why}). 보류가 풀리면 앱이 합칩니다.`,
-      `CI passed, but the central conversation holds PR #${c.pr?.number}, so it is not merged yet (${why}). The app merges it when the hold is released.`) : undefined
+      `CI는 통과했지만 중앙 대화가 PR #${c.pr?.number}을 보류해 아직 합치지 않았습니다 (${why}). 보류가 풀리면 합칠 수 있는지 다시 봅니다. 고위험 PR은 그 뒤에도 사용자가 허락해야 합칩니다.`,
+      `CI passed, but the central conversation holds PR #${c.pr?.number}, so it is not merged yet (${why}). When the hold is released, the app checks again whether it can be merged. A high-risk pull request still needs the user's approval then.`) : undefined
   }
 }

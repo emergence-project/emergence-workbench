@@ -9,7 +9,9 @@ import type { AgentRunner, RunEvent } from './agentChats.js'
 import * as history from './appHistory.js'
 import type { ErrorInput } from './appHistory.js'
 import { sampleAppWork,type AppChecks, type AppWork } from './appWorktree.js'
+import { setFeedbackReview, writeFeedbackAnswer } from './feedback.js'
 import type { MergeRisk } from './highRisk.js'
+import { WorkbenchError } from './workbench.js'
 
 const FIX = path.resolve(import.meta.dirname, '../../../fixtures/sandbox-feedback')
 const NEW = '2026-10-04 13:05 노트 화면 › 본문'
@@ -23,6 +25,7 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
   let down: boolean, handMerged: boolean
   /** 합치기가 던지는 오류 */
   let refused: Error | undefined
+  let checksDown = false
   const said = (word: string) => chats.get(id).items.flatMap((i) => (i.kind === 'text' && i.text.includes(word) ? [i.text] : []))
   /** gh가 던지는 모양: message에는 명령 줄, stderr에는 GitHub의 말 */
   const ghError = (stderr: string) => Object.assign(new Error(`Command failed: gh pr merge 234 --squash\n${stderr}`), { stderr })
@@ -47,11 +50,11 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
     tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-fbgap-'))
     fs.cpSync(FIX, path.join(tmp, 'feedback'), { recursive: true })
     settings = { ...DEFAULT_AGENT_SETTINGS, feedback: 'manual', merge: 'never' }
-    ci = running(); risk = undefined; down = false; handMerged = false; refused = undefined; asked = { merged: 0, checks: 0, merge: 0 }
+    ci = running(); risk = undefined; down = false; handMerged = false; refused = undefined; checksDown = false; asked = { merged: 0, checks: 0, merge: 0 }
     const app: AppWork = {
       ...sampleAppWork(path.join(tmp, 'wt')),
       async prMerged() { asked.merged++; if (down) throw new Error('gh down'); return handMerged ? { number: 234, sha: 'byhand' } : undefined },
-      async checks() { asked.checks++; return ci },
+      async checks() { asked.checks++; if (checksDown) throw new Error('checks down'); return ci },
       async risk() { return risk },
       async merge() { asked.merge++; if (refused) throw refused; return { number: 234, sha: 'abc1234def' } },
     }
@@ -157,6 +160,7 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
     expect(lines[0]).toContain('PR #234')
     expect(lines[0]).toContain('GraphQL: Pull Request is not mergeable')
     expect(lines[0]).not.toContain('Command failed')
+    expect(lines[0]).toContain('GitHub에서 직접 합쳐도 됩니다')
     expect(errors).toMatchObject([{ kind: 'job', title: expect.stringContaining('Pull Request is not mergeable'), chat: id }])
     await vi.waitFor(() => expect(chats.get(central).items.filter((i) => i.kind === 'user' && i.auto && i.text.includes('PR을 합치지 못함'))).toHaveLength(1))
     // 다른 까닭은 따로 한 번
@@ -203,6 +207,99 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
     hold = undefined
     await minutes(1)
     expect(asked.merge).toBe(1)
+  })
+
+  // 12/27 독립 검토: 앱이 저절로 합치지 않는 PR에 「합치지 못했습니다 · 직접 합쳐도 됩니다」가 가면 검토와 승인을 건너뛰라는 말이 된다
+  type Inner = { held(id: string): string | undefined; mergeFailed(...a: unknown[]): void }
+  const inner = () => chats as unknown as Inner
+  const RISKY: MergeRisk = { number: 234, head: '1'.repeat(40), files: ['apps/server/src/gitBox.ts'] }
+  /** prMerged와 checks가 저마다 네 번 잇달아 실패한다 */
+  const failBoth = async () => {
+    down = true; await minutes(4); down = false
+    checksDown = true; await minutes(4); checksDown = false
+  }
+  const noMergeAdvice = (failed: { mock: { calls: unknown[] } }) => {
+    expect(said('합치지 못했습니다')).toEqual([])
+    expect(said('직접 합쳐도')).toEqual([])
+    expect(failed.mock.calls).toEqual([])
+    expect(asked.merge).toBe(0)
+  }
+
+  it.each(['본 뒤', '보기 전'])('고위험 PR: 고위험인 것을 %s에 확인이 잇달아 실패해도 합치라고 하지 않고 중앙도 깨우지 않는다', async (when) => {
+    const failed = vi.spyOn(inner(), 'mergeFailed')
+    settings = { ...settings, merge: 'green' }; risk = RISKY
+    await submit()
+    ci = green()
+    if (when === '본 뒤') await minutes(1)
+    else await chats.tickCi() // 검사가 통과한 것만 안다
+    expect(said('저절로 합치지 않았습니다')).toHaveLength(when === '본 뒤' ? 1 : 0)
+    // 본 뒤에는 10분마다 확인한다: 다음 확인까지 보낸다
+    down = true; await minutes(14); down = false
+    checksDown = true; await minutes(14); checksDown = false
+    noMergeAdvice(failed)
+    expect(said('합칠 수 있는지 아직 모릅니다')).toHaveLength(2) // 까닭(prMerged · checks)마다 한 번
+  })
+
+  it('보류한 PR: 확인이 잇달아 실패해도 알리지 않는다', async () => {
+    const failed = vi.spyOn(inner(), 'mergeFailed')
+    vi.spyOn(inner(), 'held').mockReturnValue('깊은 검토 중')
+    settings = { ...settings, merge: 'green' }
+    await submit()
+    ci = green()
+    await minutes(11)
+    await failBoth()
+    await minutes(11)
+    noMergeAdvice(failed)
+    expect(said('아직 모릅니다')).toEqual([])
+  })
+
+  it('승인한 처리가 다른 PR을 결과로 적은 PR: 확인이 잇달아 실패해도 알리지 않는다', async () => {
+    const failed = vi.spyOn(inner(), 'mergeFailed')
+    const fb = path.join(tmp, 'feedback')
+    settings = { ...settings, merge: 'approved' }
+    await submit()
+    writeFeedbackAnswer(fb, NEW, { state: '반영', note: '수정 완료 (#200)', commit: '#200' })
+    setFeedbackReview(fb, NEW, '승인', undefined, new Date(Date.now() + 120_000))
+    ci = green()
+    await minutes(1)
+    expect(said('을 결과로 적어')).toHaveLength(1)
+    down = true; await minutes(14); down = false
+    checksDown = true; await minutes(14); checksDown = false
+    noMergeAdvice(failed)
+    expect(said('아직 모릅니다')).toEqual([])
+  })
+
+  it('보류한 고위험 PR에는 보류가 풀리면 합친다고 약속하지 않는다', async () => {
+    let hold: string | undefined = '깊은 검토 중'
+    vi.spyOn(inner(), 'held').mockImplementation(() => hold)
+    settings = { ...settings, merge: 'green' }; risk = RISKY
+    await submit()
+    ci = green()
+    await minutes(1)
+    expect(said('보류해')).toHaveLength(1)
+    expect(said('앱이 합칩니다')).toEqual([])
+    expect(said('보류해')[0]).toContain('고위험 PR은 그 뒤에도 사용자가 허락해야 합칩니다')
+    hold = undefined
+    await minutes(1)
+    expect(asked.merge).toBe(0)
+    expect(said('저절로 합치지 않았습니다')).toHaveLength(1)
+  })
+
+  it('확인이 두 번 실패한 뒤 처음 실패한 합치기는 셋째로 세지 않고, 앱의 관문이 거절한 합치기에는 직접 합치라고 하지 않는다', async () => {
+    const failed = vi.spyOn(inner(), 'mergeFailed')
+    settings = { ...settings, merge: 'green' }
+    refused = new WorkbenchError(409, '사용자가 승인을 취소한 명세의 PR이라 합치지 않습니다')
+    await submit()
+    ci = green()
+    await chats.tickCi()
+    down = true; await minutes(2); down = false
+    await minutes(2)
+    expect(asked.merge).toBe(2)
+    expect(said('합치지 못했습니다')).toEqual([])
+    await minutes(1)
+    expect(said('합치지 못했습니다')).toHaveLength(1)
+    expect(said('직접 합쳐도')).toEqual([])
+    expect(failed.mock.calls).toMatchObject([[{ id }, '사용자가 승인을 취소한 명세의 PR이라 합치지 않습니다', true]])
   })
 
   it('사용자가 GitHub에서 직접 합친 PR은 10분 안에 합친 것으로 적는다', async () => {

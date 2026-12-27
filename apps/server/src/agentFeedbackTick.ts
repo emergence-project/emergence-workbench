@@ -55,17 +55,18 @@ export class FeedbackChats extends FeedbackWaitChats {
   protected riskHeld(_c: Stored, _risk: MergeRisk): void { /* 중앙 대화가 없는 앱 */ }
 
   /** 저절로 합치기가 잇달아 실패했다 (중앙이 있으면 깨운다, agentCentral.ts) */
-  protected mergeFailed(_c: Stored, _why: string): void { /* 중앙 대화가 없는 앱 */ }
+  protected mergeFailed(_c: Stored, _why: string, _refused: boolean): void { /* 중앙 대화가 없는 앱 */ }
 
   /** 합치지 못한 까닭을 PR마다 한 번 알린다 (12/27, mergeStuck.ts): 전에는 오류와 보류를 말없이 넘겼다 */
   private stuck = new MergeStuck()
   private stuckLine(c: Stored, text: string): void { this.must(c.id).items.push({ kind: 'text', at: now(), text }); this.touch(c) }
-  private mergeError(c: Stored, e: unknown): void {
-    const r = this.stuck.failed(c, e)
+  /** at: merge = 저절로 합쳐도 되는 PR로 가려진 뒤의 오류. check = 그 앞의 확인에서 난 오류라 고위험인지 아직 모른다: 합치라는 말도, 중앙 깨우기도 하지 않는다 */
+  private mergeError(c: Stored, at: 'check' | 'merge', e: unknown): void {
+    const r = this.stuck.failed(c, at, e)
     if (!r) return
     this.stuckLine(c, r.text)
     noteError({ kind: 'job', title: `피드백 PR 합치기: ${r.why}`, text: e instanceof Error ? e.stack ?? e.message : r.why, chat: c.id })
-    this.mergeFailed(c, r.why)
+    if (at === 'merge') this.mergeFailed(c, r.why, r.refused)
   }
 
   /** 바뀐 파일 목록을 잇달아 읽지 못한 횟수 (대화 → 수, 읽히면 지운다) */
@@ -140,8 +141,10 @@ export class FeedbackChats extends FeedbackWaitChats {
       // 옛 묶음 대화(11/19 ~ 12/2)는 모든 항목을 승인해야 승인으로 본다
       const es = keysOf(c).map((k) => items.get(k))
       const approved = es.length > 0 && es.every((e) => !!e?.review && e.review.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
-      // 이 차례에 검사가 통과한 것을 보았나 (합치기 앞의 확인에서 난 오류도 합치지 못한 까닭이다)
-      let green = c.ci === 'passed', failed = false
+      // 승인한 처리가 다른 PR만 결과로 적었으면(그 뒤에 연 PR 등) 이 PR의 승인이 아니다. 여러 항목 가운데 하나라도 이 PR을 적었으면 승인이다 (12/27 독립 검토)
+      const results = es.map((e) => e?.status?.commit), other = results.includes(`#${c.pr?.number}`) ? undefined : results.find(Boolean)
+      // passed = 검사가 통과했다 (지난 차례에 본 것도), ours = 보류 · 고위험 · 다른 결과 · 설정을 모두 지나 앱이 저절로 합치려는 PR
+      let passed = c.ci === 'passed', ours = false, failed = false
       try {
         // 앱 고치기 대화는 저절로 합치지 않으므로, 사용자가 합쳤는지 본다.
         // 피드백 대화의 PR도 사용자가 손으로 합칠 수 있다(설정이 「합치지 않음」 · 「승인 뒤」일 때, 11/26): 전에는 보지 않아 그 대화가 끝내 합쳐지지 않은 것으로 남았다
@@ -177,9 +180,7 @@ export class FeedbackChats extends FeedbackWaitChats {
           this.send(c.id, { text: t(`CI가 실패했습니다 (${c.ciRetries}/2). 아래 기록을 읽고 고친 뒤 다시 올려 주세요.\n\n${ck.log ?? ''}`.trim(), `CI failed (${c.ciRetries}/2). Read the log below, fix it and submit again.\n\n${ck.log ?? ''}`.trim()), app: true })
           continue
         }
-        green = true
-        // 승인한 처리가 다른 PR만 결과로 적었으면(그 뒤에 연 PR 등) 이 PR의 승인이 아니다. 여러 항목 가운데 하나라도 이 PR을 적었으면 승인이다 (12/27 독립 검토)
-        const results = es.map((e) => e?.status?.commit), other = results.includes(`#${c.pr.number}`) ? undefined : results.find(Boolean)
+        passed = true
         if (s.merge === 'never' || (s.merge === 'approved' && !approved)) continue
         const hold = this.held(c.id)
         if (hold) { const text = this.stuck.held(c, hold); if (text) this.stuckLine(c, text); continue }
@@ -189,6 +190,7 @@ export class FeedbackChats extends FeedbackWaitChats {
         const risk = await app.risk?.(c.worktree, c.branch)
         if (risk) { if (unreadOnly(risk)) this.ghAsked.delete(c.id); this.riskWaits(c, risk); continue }
         this.riskMiss.delete(c.id)
+        ours = true
         if (app.conflicted && (await app.conflicted(c.worktree, c.branch))) { this.conflictNote(c, ck.checks); continue }
         const m = await app.merge(c.worktree, c.branch)
         prLanded(c, m.sha)
@@ -198,8 +200,11 @@ export class FeedbackChats extends FeedbackWaitChats {
       } catch (e) {
         failed = true
         this.ghAsked.delete(c.id) // gh · git 오류는 다음 차례에 다시 본다
-        // 합칠 때가 된 PR이면 까닭을 알린다. 설정이나 승인을 기다리는 PR · 아직 검사가 도는 PR의 오류는 합치기를 막은 것이 아니다
-        if (green && !live && c.feedback && c.pr && !c.merged && (s.merge === 'green' || (s.merge === 'approved' && approved))) this.mergeError(c, e)
+        // 합치려다 난 오류는 합치지 못한 까닭으로, 그 앞의 확인에서 난 오류는 확인하지 못했다고만 알린다 (12/27 독립 검토: 전에는 고위험 · 보류한 PR에도 직접 합치라는 글이 갔다).
+        // 설정 · 승인 · 보류 · 다른 결과로 어차피 합치지 않는 PR과 아직 검사가 도는 PR의 오류는 합치기를 막은 것이 아니다
+        const waits = s.merge === 'never' || (s.merge === 'approved' && (!approved || !!other)) || !!this.held(c.id)
+        if (ours) this.mergeError(c, 'merge', e)
+        else if (passed && !live && !waits && c.feedback && c.pr && !c.merged) this.mergeError(c, 'check', e)
       } finally { if (!failed) this.stuck.ok(c.id) }
     }
     // 일하는 대화의 맡음을 늘린다: 세 시간 넘게 걸려도 다른 컴퓨터가 같은 항목을 맡지 않게 (12/27)
