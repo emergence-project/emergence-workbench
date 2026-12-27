@@ -2,6 +2,7 @@ import { recordMarkLook, type PaintedRecord } from './recordHelpers'
 import type { RecordSelection } from './RecordContext'
 import { findRecordRange, renderedRangeFromSource, selectionAnchor, sourceRangeFromRendered } from './recordAnchors'
 import { scrollParent } from './pageToc'
+import { selectsTextOf, texOf } from './selectedText'
 import { t } from './i18n'
 
 /** A text-node span, or a whole rendered formula (node = the .katex element) that stands for its TeX source. */
@@ -30,10 +31,9 @@ function visibleText(root: HTMLElement): { text: string; points: (TextPoint | nu
     // 작업물 · 파일 칩은 이름을 보이지만 원문은 경로다: 고른 글을 원문에서 찾게 경로로 읽는다 (12/22 · 12/23)
     const path = node.matches('.ob-output, .ob-file') ? node.dataset.source : undefined
     if (path) { for (const char of path) append(char, { node, from: 0, to: node.childNodes.length }); return }
-    const tex = node.matches('.katex') ? node.querySelector('.katex-mathml annotation')?.textContent : null
+    const tex = node.matches('.katex') ? texOf(node) : null
     if (tex) {
-      const mark = node.closest('.katex-display') ? '$$' : '$'
-      for (const char of mark + tex + mark) append(char, { node, from: 0, to: node.childNodes.length })
+      for (const char of tex) append(char, { node, from: 0, to: node.childNodes.length })
       return
     }
     if (node.tagName === 'BR') { append(' ', null); return }
@@ -44,16 +44,6 @@ function visibleText(root: HTMLElement): { text: string; points: (TextPoint | nu
   }
   root.childNodes.forEach(walk)
   return { text: chars.join(''), points }
-}
-
-/** The part of `range` inside `node` has text. A triple click ends at the start of the next block, which it does not select. */
-function selectsTextOf(range: Range, node: Element): boolean {
-  if (!range.intersectsNode(node)) return false
-  const part = document.createRange()
-  part.selectNodeContents(node)
-  if (part.comparePoint(range.startContainer, range.startOffset) === 0) part.setStart(range.startContainer, range.startOffset)
-  if (part.comparePoint(range.endContainer, range.endOffset) === 0) part.setEnd(range.endContainer, range.endOffset)
-  return !!part.toString().trim()
 }
 
 /**
