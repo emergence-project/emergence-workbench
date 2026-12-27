@@ -10,6 +10,7 @@ import { Button, TextButton } from './parts/Button'
 import { Dialog } from './parts/Dialog'
 import { qk } from './queries'
 import { HintBox, SetupRow as Row } from './parts/SetupRow'
+import { passwordDialogs, type Shown, type Slot } from './passwordDialogs'
 
 const useAppPassword = () => useQuery({ queryKey: qk.appPassword, queryFn: passwordApi.get })
 
@@ -18,10 +19,10 @@ const useAppPassword = () => useQuery({ queryKey: qk.appPassword, queryFn: passw
 /** 비밀번호를 묻는 확인 창: 확인 창만 있던 일과 창이 없던 일에 쓴다. kept = 틀렸을 때 덧붙일 말 (「계정은 그대로입니다.」) */
 export interface AskPassword extends Omit<AskConfirm, 'no'> { kept: string; run(password: string): Promise<unknown> }
 type Mode = 'set' | 'change' | 'forgot'
-type Shown = { ask?: AskPassword & { done(ok: boolean): void }; mode?: { mode: Mode; done(ok: boolean): void } }
-let show: ((s: Shown) => void) | null = null
+/** 창의 차례와 끝은 passwordDialogs.ts가 맡는다. AppPasswordHost가 있을 때만 있다 */
+let dialogs: ReturnType<typeof passwordDialogs<AskPassword, Mode>> | null = null
 
-const open = (mode: Mode): Promise<boolean> => new Promise((done) => { if (show) show({ mode: { mode, done } }); else done(false) })
+const open = async (mode: Mode): Promise<boolean> => dialogs ? dialogs.mode(mode) : false
 
 /** 비밀번호를 정해 두었는가. 아직이면 정하는 창을 먼저 띄우고, 정하면 true */
 export async function passwordReady(): Promise<boolean> {
@@ -32,7 +33,7 @@ export async function passwordReady(): Promise<boolean> {
 /** 비밀번호를 넣고 그 일 하나를 한다. 끝났으면 true, 취소하면 false. 비밀번호가 틀리거나 일이 실패하면 창에 까닭을 보이고 남는다 */
 export async function askPassword(o: AskPassword): Promise<boolean> {
   if (!await passwordReady()) return false
-  return new Promise((done) => { if (show) show({ ask: { ...o, done } }); else done(false) })
+  return dialogs ? dialogs.ask(o) : false
 }
 
 // ---------- 창에 넣는 칸 ----------
@@ -103,31 +104,33 @@ export function PasswordField({ input, label, autoFocus, onEnter }: { input: Pas
 
 // ---------- 창 ----------
 
+/** 창 하나가 받는 것. 처리 중(busy)에는 cancel이 아무 일도 하지 않는다 (passwordDialogs.ts): 취소 단추도 막는다 */
+interface Turn { busy: boolean; setBusy(b: boolean): void; cancel(): void; done(): void }
+
 /** App에 한 번 둔다 */
 export function AppPasswordHost() {
-  const [s, setS] = useState<Shown>({})
-  useEffect(() => { show = (n) => setS((old) => ({ ...old, ...n })); return () => { show = null } }, [])
-  const endAsk = (ok: boolean) => { setS((old) => ({ ...old, ask: undefined })); s.ask?.done(ok) }
-  const endMode = (ok: boolean) => { setS((old) => ({ ...old, mode: undefined })); s.mode?.done(ok) }
-  useCloseOnNavigate(!!s.ask, () => endAsk(false))
-  useCloseOnNavigate(!!s.mode, () => endMode(false))
+  const [s, setS] = useState<Shown<AskPassword, Mode>>({})
+  useEffect(() => { dialogs = passwordDialogs(setS); return () => { dialogs?.leave(); dialogs = null } }, [])
+  useCloseOnNavigate(!!s.ask || !!s.mode, () => dialogs?.leave())
+  const turn = (slot: Slot): Turn => ({
+    busy: !!s[slot]?.busy, setBusy: (b) => dialogs?.busy(slot, b), cancel: () => dialogs?.cancel(slot), done: () => dialogs?.end(slot, true),
+  })
   return (<>
-    {s.ask && <AskPasswordDialog o={s.ask} done={endAsk} />}
-    {s.mode && <ModeDialog first={s.mode.mode} done={endMode} />}
+    {s.ask && <AskPasswordDialog key={`ask-${s.ask.id}`} o={s.ask.what} {...turn('ask')} />}
+    {s.mode && <ModeDialog key={`mode-${s.mode.id}`} first={s.mode.what} {...turn('mode')} />}
   </>)
 }
 
-function AskPasswordDialog({ o, done }: { o: AskPassword; done(ok: boolean): void }) {
+function AskPasswordDialog({ o, busy, setBusy, cancel, done }: { o: AskPassword } & Turn) {
   const input = usePasswordInput(o.kept)
-  const [busy, setBusy] = useState(false)
   const go = async () => {
     setBusy(true)
     try { await o.run(input.value) } catch (e) { input.failed(e); setBusy(false); return }
-    done(true)
+    done()
   }
   return (
-    <Dialog title={o.title} ui="앱 비밀번호 확인" onClose={() => done(false)} footer={<>
-      <Button onClick={() => done(false)}>{t('취소', 'Cancel')}</Button>
+    <Dialog title={o.title} ui="앱 비밀번호 확인" onClose={cancel} footer={<>
+      <Button disabled={busy} onClick={cancel}>{t('취소', 'Cancel')}</Button>
       <Button primary={!o.danger} danger={o.danger} disabled={busy || !input.ready} onClick={() => void go()}>{o.ok}</Button>
     </>}>
       <Told o={o} />
@@ -144,18 +147,19 @@ function Told({ o }: { o: Pick<AskConfirm, 'items' | 'lead' | 'hint'> }) {
   </>)
 }
 
-function ModeDialog({ first, done }: { first: Mode; done(ok: boolean): void }) {
+function ModeDialog({ first, ...turn }: { first: Mode } & Turn) {
+  const { cancel, done } = turn
   const [mode, setMode] = useState(first)
   const client = useQueryClient()
   const v = useAppPassword().data
   const put = (n: AppPasswordView) => { client.setQueryData(qk.appPassword, n) }
-  const cancel = () => done(false)
   if (!v) return null
-  if (mode === 'change') return <NewPassword change onClose={cancel} onDone={(n) => { put(n); done(true) }} />
+  if (mode === 'change') return <NewPassword change {...turn} onDone={(n) => { put(n); done() }} />
   if (!v.here) return <Elsewhere onClose={cancel} />
-  if (mode === 'forgot') return <Forgot onClose={cancel} onDone={(n) => { put(n); void client.invalidateQueries(); setMode('set') }} />
-  return <NewPassword onClose={cancel} onDone={(n) => { put(n); done(true) }} />
+  if (mode === 'forgot') return <Forgot {...turn} onDone={(n) => { put(n); void client.invalidateQueries(); setMode('set') }} />
+  return <NewPassword {...turn} onDone={(n) => { put(n); done() }} />
 }
+type Step = Omit<Turn, 'done'> & { onDone(v: AppPasswordView): void }
 
 /** 폰 · 다른 컴퓨터의 화면: 정하는 일은 앱이 도는 컴퓨터에서만 */
 function Elsewhere({ onClose }: { onClose(): void }) {
@@ -167,12 +171,11 @@ function Elsewhere({ onClose }: { onClose(): void }) {
 }
 
 /** 처음 정하기 · 바꾸기 */
-function NewPassword({ change, onClose, onDone }: { change?: boolean; onClose(): void; onDone(v: AppPasswordView): void }) {
+function NewPassword({ change, busy, setBusy, cancel, onDone }: { change?: boolean } & Step) {
   const old = usePasswordInput(t('비밀번호는 바꾸지 않았습니다.', 'The password was not changed.'))
   const [a, setA] = useState('')
   const [b, setB] = useState('')
   const [err, setErr] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
   const differ = b.length >= a.length && !!b && a !== b
   const ok = !busy && [...a].length >= PASSWORD_MIN && a === b && (!change || old.ready)
   const go = async () => {
@@ -189,8 +192,8 @@ function NewPassword({ change, onClose, onDone }: { change?: boolean; onClose():
     </label>
   )
   return (
-    <Dialog title={change ? t('앱 비밀번호 바꾸기', 'Change the app password') : t('앱 비밀번호 정하기', 'Set the app password')} onClose={onClose} footer={<>
-      <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+    <Dialog title={change ? t('앱 비밀번호 바꾸기', 'Change the app password') : t('앱 비밀번호 정하기', 'Set the app password')} onClose={cancel} footer={<>
+      <Button disabled={busy} onClick={cancel}>{t('취소', 'Cancel')}</Button>
       <Button primary disabled={!ok} onClick={() => void go()}>{change ? t('비밀번호 바꾸기', 'Change password') : t('비밀번호 정하기', 'Set password')}</Button>
     </>}>
       {change ? <PasswordField input={old} label={t('지금 비밀번호', 'Current password')} autoFocus />
@@ -223,17 +226,17 @@ export function nextLines(items: readonly SavedLogin[]): string[] {
   ]
 }
 
-function Forgot({ onClose, onDone }: { onClose(): void; onDone(v: AppPasswordView): void }) {
+function Forgot({ busy, setBusy, cancel, onDone }: Step) {
   const saved = useQuery({ queryKey: qk.savedLogins, queryFn: passwordApi.saved, staleTime: 0, gcTime: 0 })
   const [err, setErr] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
   const go = async () => {
     setBusy(true)
-    try { onDone(await passwordApi.forget()) } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setBusy(false); void saved.refetch() }
+    // 지운 뒤에는 같은 창이 정하기로 이어지므로, 되든 안 되든 처리 중을 푼다
+    try { onDone(await passwordApi.forget()) } catch (e) { setErr(e instanceof Error ? e.message : String(e)); void saved.refetch() } finally { setBusy(false) }
   }
   return (
-    <Dialog title={t('로그인과 키를 지우고 비밀번호를 새로 정할까요?', 'Remove the sign-ins and keys, and set a new password?')} ui="앱 비밀번호 잊었을 때" onClose={onClose} footer={<>
-      <Button autoFocus onClick={onClose}>{t('취소', 'Cancel')}</Button>
+    <Dialog title={t('로그인과 키를 지우고 비밀번호를 새로 정할까요?', 'Remove the sign-ins and keys, and set a new password?')} ui="앱 비밀번호 잊었을 때" onClose={cancel} footer={<>
+      <Button autoFocus disabled={busy} onClick={cancel}>{t('취소', 'Cancel')}</Button>
       <Button danger disabled={busy || !saved.data} onClick={() => void go()}>{t('지우고 새로 정하기', 'Remove and set a new one')}</Button>
     </>}>
       <Told o={{

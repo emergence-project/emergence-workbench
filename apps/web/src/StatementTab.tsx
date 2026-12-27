@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { type NoteRow, type ResearchApi, type ResearchSummary, type WorkbenchEvent } from './api'
 import { Editor, type EditorHandle } from './Editor'
 import { statusLabel, statusOf } from './format'
-import { Icon } from './icons'
 import { ProofMark, StatusDot } from './parts/StatusDot'
 import { isGiven, KIND_LABEL, kindTagClass, PROOF_TEXT, proofState, proofsOf, shortLabel, usedBy } from './notes'
 import { NoteHead, NoteToolbar } from './NoteToolbar'
@@ -13,6 +12,7 @@ import { onOutside, reread, useAutosave } from './autosave'
 import { DraftOffer } from './DraftOffer'
 import { t } from './i18n'
 import { EmptyBox } from './parts/Empty'
+import { LinkChip } from './parts/LinkChip'
 import { Button } from './parts/Button'
 import { Banner } from './parts/Banner'
 
@@ -72,7 +72,7 @@ export function StatementTab({ rid, sid, rapi, summary, notes, bus, onChanged }:
   const users = usedBy(ctx, s.id)
   const proofs = proofsOf(ctx, s)
   const chip = (x: (typeof uses)[number]) => (
-    <button key={x.id} className="dep-chip" onClick={() => go({ page: 'statement', rid, sid: x.id })} title={x.title}>{shortLabel(x)}</button>
+    <LinkChip key={x.id} onClick={() => go({ page: 'statement', rid, sid: x.id })} title={x.title}>{shortLabel(x)}</LinkChip>
   )
 
   return (
@@ -104,9 +104,9 @@ export function StatementTab({ rid, sid, rapi, summary, notes, bus, onChanged }:
             {!isGiven(s) && <>
               <dt>{t('증명 작업', 'Proof work')}</dt>
               <dd>{proofs.length ? proofs.map((b) => (
-                <button key={b.id} className="dep-chip" onClick={() => go({ page: 'part', rid, file: b.file })}>
-                  <StatusDot s={statusOf(b.status)} /> <span className="ico" aria-hidden>{Icon.block}</span> {b.title} · {statusLabel(statusOf(b.status))}
-                </button>
+                <LinkChip key={b.id} onClick={() => go({ page: 'part', rid, file: b.file })}>
+                  {b.title} · <StatusDot s={statusOf(b.status)} /> {statusLabel(statusOf(b.status))}
+                </LinkChip>
               )) : <span className="muted">{t('없음', 'None')}</span>}</dd>
             </>}
             <dt>{t('기대는 것', 'Depends on')}</dt><dd>{uses.length ? uses.map(chip) : <span className="muted">{t('없음', 'None')}</span>}</dd>

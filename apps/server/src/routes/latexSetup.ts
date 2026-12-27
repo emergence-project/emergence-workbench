@@ -1,5 +1,5 @@
 // LaTeX 서식 모음과 저자·소속 (설정 › LaTeX 서식, 네트워킹 화면)
-import { buildExportMainTex, buildSettingTex, LATEX_PACKAGES, type LatexTemplate } from '@rw/core'
+import { authorsOverLimit, buildExportMainTex, buildSettingTex, LATEX_PACKAGES, type LatexTemplate } from '@rw/core'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/latex'
 import { parseBody, replies } from '../contract.js'
@@ -43,7 +43,10 @@ export function registerLatexSetup(app: FastifyInstance, ctx: RouteContext): voi
     return view()
   })
   app.put('/api/authors', replies(C.LatexSetupView), async (req): Promise<C.LatexSetupView> => {
-    registry.setAuthors(parseBody(C.SaveAuthorsBody, req.body).authors)
+    const { authors } = parseBody(C.SaveAuthorsBody, req.body)
+    const over = authorsOverLimit(authors)
+    if (over) throw new WorkbenchError(400, over)
+    registry.setAuthors(authors)
     return view()
   })
   /**

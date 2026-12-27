@@ -1,7 +1,7 @@
 // 보는 것(그림 · 표 · 글)에 단 댓글의 자료 (명세 122): 고른 곳의 위치 글, 에이전트에게 보내는 말, 이 브라우저에 남겨 둔 것.
 // 위치 글은 에이전트가 읽으므로 영어다. 그리고 고르는 화면은 OutputBody.tsx · MarkLayer.tsx, 댓글 칸은 ViewComments.tsx
 import type { Attach } from './api'
-import { circled, markText, type PicMark, type PicSize } from './pictureMarks'
+import { circled, markText, type MarkOn, type PicMark } from './pictureMarks'
 import { obj, store } from './store'
 
 /** 표에서 고른 칸들 (양 끝 포함). 줄 0 = 머리 행. at = 정렬하거나 거른 표에서 고른 줄들의 파일 줄 번호 (이때 r0 · r1은 쓰지 않는다) */
@@ -22,7 +22,7 @@ const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max)}�
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 /** 그림의 점 · 영역 */
-export const markSpot = (m: Omit<PicMark, 'n'>, size?: PicSize): Spot => ({ where: markText({ ...m, n: 0 }, size), mark: m })
+export const markSpot = (m: Omit<PicMark, 'n'>, size?: MarkOn): Spot => ({ where: markText({ ...m, n: 0 }, size), mark: m })
 
 /** 표에서 고른 칸의 위치 글: 줄 번호는 머리 행을 뺀 차례. 머리 행부터 고르면 열 전체 */
 export function cellsWhere(rows: readonly string[][], { r0, r1, c0, c1 }: CellRange, order?: readonly number[]): string {

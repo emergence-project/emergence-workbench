@@ -13,7 +13,7 @@ const LOG_TAIL = 3000
 
 /**
  * 깨울 까닭 하나. quiet = 그것만으로는 깨우지 않고 다음 깨우기 · 사용자의 말에 함께 실린다 (12/1 피드백 「중앙 대화」):
- * 차례 중간에 뜬 사용자만 답하는 카드(계획 승인 · 크리티컬 허락)는 중앙이 할 일이 없고, 사용자는 작업 현황의 내 차례에서 본다
+ * 차례 중간에 뜬 사용자만 답하는 카드(계획 승인 · 질문 · 크리티컬 허락)는 중앙이 할 일이 없고, 사용자는 작업 현황의 내 차례에서 본다
  * unseen = 깊은 검토의 검토자가 전부 보지 못한 파일들의 이름, unread = 판정을 읽지 못한 답의 앞부분, dropped = 찾기가 심각이라 했는데 확인이 그대로 남기지 않은 줄들
  */
 export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 'review' | 'risk' | 'move'; log?: string; text?: string; quiet?: boolean; unseen?: string; unread?: string; dropped?: string }

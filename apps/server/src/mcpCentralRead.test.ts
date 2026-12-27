@@ -18,7 +18,7 @@ import { app, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
 
-const READS = ['chat_read', 'repos_status', 'gh_read']
+const READS = ['chat_read', 'repos_status', 'gh_read', 'settings_read']
 const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
 const textOf = (r: Awaited<ReturnType<Client['callTool']>>) => (r.content as { type: string; text: string }[])[0]!.text
 

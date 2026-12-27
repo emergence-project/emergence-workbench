@@ -2,7 +2,7 @@ import { centralConfirmation, isCentralAsk, partlyDone, waitingFor } from '@rw/c
 import type { FeedbackItem } from './api'
 import { resultOf } from './feedbackAnswerKind'
 import { stateOf, userTurn } from './feedbackBuckets'
-import { turnRank, typeKey } from './feedbackListFilter'
+import { inTurn, typeKey } from './feedbackListFilter'
 import { t } from './i18n'
 
 /**
@@ -46,7 +46,7 @@ export function rowState(e: FeedbackItem, chat?: ChatNow, now = Date.now()): Row
   }
   const waits = waitingFor(e)
   if (waits) return { state: '기다림', mine: false, waits }
-  if (turnRank(e, now) === 3) return { state: '끝남', mine: false, ...(e.review?.verdict === '중단' && { stopped: true }) }
+  if (inTurn(e, 'done', now)) return { state: '끝남', mine: false, ...(e.review?.verdict === '중단' && { stopped: true }) }
   if (chat?.running) return { state: '만드는 중', mine: false, ...(chat.pr && { extra: `PR #${chat.pr}` }) }
   return { state: '에이전트 차례', mine: false }
 }

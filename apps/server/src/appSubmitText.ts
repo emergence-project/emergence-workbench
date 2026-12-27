@@ -4,8 +4,11 @@
  */
 import { AppSubmitted, type AppSynced } from '@rw/core/contract/agentChats'
 
+/** 커밋하지 않은 고침은 이만큼만 이름을 적는다 */
+const NAMES = 10
+
 /** app_sync의 답 가운데 main을 병합한 결과 (12/26) */
-export function mergedText({ state, files, links = [] }: AppSynced['merge']): string {
+export function mergedText({ state, files, links = [], edited = [] }: AppSynced['merge']): string {
   const list = files.join(', ')
   switch (state) {
     case 'merged': return 'main is merged into your branch and committed.'
@@ -16,7 +19,9 @@ export function mergedText({ state, files, links = [] }: AppSynced['merge']): st
       : 'Nothing was merged now, because an earlier merge is still open. No file is marked as unresolved: check that no conflict markers (<<<<<<<) are left in the files, then run git add -A and git commit --no-edit, and call app_sync again.'
     case 'dirty': return files.length
       ? `main was NOT merged, because it would overwrite or delete work in your folder that is not committed (git may ignore it, or it is in mockups/): ${list}. Look at each one. If git tracks it (git ls-files names it), commit it. If git ignores it or it is a new file, move it out of the way. Then call app_sync again.`
-      : 'main was NOT merged, because the folder has uncommitted changes. Commit them (git add -A, git commit), then call app_sync again.'
+      : edited.length
+        ? `main was NOT merged, because the folder has uncommitted changes: ${edited.slice(0, NAMES).join(', ')}${edited.length > NAMES ? ` and ${edited.length - NAMES} more (git status lists them)` : ''}. Commit them (git add -A, git commit), then call app_sync again.`
+        : 'main was NOT merged, because the folder has uncommitted changes or the branch changed during the merge. Run git status, commit what it lists, then call app_sync again.'
     case 'guarded': return ['main was NOT merged and nothing in your folder changed.',
       ...(files.length ? [`These protected files differ from main after the merge, and the app writes them only as they are in main: ${list}.`] : []),
       ...(links.length ? [`These protected paths are, or were, a symbolic link or a submodule, which the app does not write: ${links.join(', ')}.`] : []),

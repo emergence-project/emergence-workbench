@@ -91,10 +91,10 @@ const envLongShot = (en) => {
   return view
 }
 
-/** 작업 현황의 「작업 목록」 예제 (명세 127 PR 2): 진행 중 하나(지금까지 한 말을 모두 이음)와 시작 전 여럿 (첫 하나만 보이고 나머지는 「나머지 n개 ›」에 접힌다, 12/25). central = 중앙이 직접 하는 일 */
+/** 작업 현황의 「작업 목록」 예제 (명세 127 PR 2): 진행 중 하나(지금까지 한 말을 모두 이음)와 시작 전 여럿 (첫 하나만 보이고 나머지는 「나머지 n개 ›」에 접힌다, 12/25). central = 중앙이 맡긴 대화의 id: 하나를 맡은 작업(「대화 열기 ›」)과 둘을 맡은 작업(접힌 상자, 12/27) */
 const sampleWork = (en, central) => ({ items: central ? [
-  { title: en ? 'Split the request and hand it over' : '요청을 나눠 맡기기', stage: 'doing', brief: en ? 'Hand the picture fix and the note tidy-up to two conversations' : '그림 고치기와 노트 다듬기를 두 대화에 맡긴다',
-    now: en ? 'Both conversations wait for your answer' : '두 대화가 사용자의 답을 기다리는 중', from: ['new'] },
+  { title: en ? 'Fix the pictures in feedback' : '피드백 그림 고치기', stage: 'doing', brief: en ? 'Pictures do not show in feedback' : '피드백에서 그림이 안 보인다', from: ['new'], chats: [central.app] },
+  { title: en ? 'Tidy section 2 of the Kempe note' : '켐페 노트 2절 다듬기', stage: 'doing', brief: en ? 'Tidy the wording and check equation (3)' : '문장을 다듬고 식 (3)이 맞는지 확인한다', chats: [central.plan, central.debate].filter(Boolean) },
   { title: en ? 'Report when both finish' : '둘 다 끝나면 알리기', stage: 'todo', brief: en ? 'Three lines on what changed and where' : '무엇을 어디에 바꿨는지 세 줄로 알린다' },
   { title: en ? 'Check the debate verdict' : '토론 판정 확인하기', stage: 'todo' },
   { title: en ? 'Close the finished conversations' : '끝난 대화 정리하기', stage: 'todo' },
@@ -184,7 +184,7 @@ try {
   }
   watchErrors(page)
   const seedWork = async (url, name) => {
-    const r = await fetch(`${base}${url}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify(sampleWork(options.lang === 'en', url.includes('agent-central'))) })
+    const r = await fetch(`${base}${url}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify(sampleWork(options.lang === 'en', url.includes('agent-central') && { app: kidapp, plan: kidplan, debate })) })
     if (!r.ok) problems.push(`${name}: 작업 목록을 적지 못함 (${r.status})`)
   }
   let chat = ''
@@ -284,7 +284,7 @@ try {
       try { await seedVerification(base, researches[0].path) } catch (e) { problems.push(`${name}: 예제 블록과 작업을 넣지 못함 (${e.message})`) }
     }
     // 받아 둔 글의 목록이 앞 화면의 것(관리자 앱)으로 남지 않게 새로 연다
-    if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-(.*-(done|stuck|merged|unsure)|entrust-.*|status-text)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
+    if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-(.*-(done|stuck|merged|unsure)|entrust-.*|status-text|ask-talk|specs)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
     // 앞 그림에서 고른 글 · 열린 칸이 남지 않게 새로 연다 (고른 글 위를 다시 끌면 글 옮기기가 된다)
@@ -987,6 +987,11 @@ try {
       // tikz 그림은 처음 깐 TinyTeX처럼 못 그린다 (서버의 422 답과 같은 꼴)
       await page.route(/\/api\/figures\/file\?id=[^&]*\.tikz/, (route) => route.fulfill({ status: 422, json: { error: options.lang === 'en' ? "Could not draw the tikz figure: ! LaTeX Error: File `standalone.cls' not found." : "tikz 그림을 그리지 못했습니다: ! LaTeX Error: File `standalone.cls' not found." } }))
     }
+    if (name === 'papers-abstract') {
+      // 고른 논문의 초록 (명세 153): 예제 번호는 arXiv에 없어 답을 지어낸다
+      const abstract = Array(5).fill(options.lang === 'en' ? 'We study list colorings of planar graphs with $k \\ge 5$ colors and show how Kempe chains change them.' : '이 예제 글은 색 $k \\ge 5$개로 칠한 평면 그래프의 목록 색칠을 다루고, 켐프 사슬이 그 색칠을 어떻게 바꾸는지 보인다.').join(' ')
+      await page.route(/\/api\/papers\/peek\?/, (route) => route.fulfill({ json: { authors: [], abstract, offline: false } }))
+    }
     if (name === 'repos' || name === 'agent-repo') {
       // 긴 브랜치 이름 (12/23 피드백): 예제는 git 저장소가 아니라, 긴 브랜치에 있는 저장소의 답을 넣는다. 저장소 이름이 글자 단위로 꺾이면 안 된다
       await page.goto('about:blank')
@@ -1142,6 +1147,15 @@ try {
     })().catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
     // 전체 검색의 「논문」 묶음 (12/26): 예제 라이브러리의 저자 이름
     if (name === 'search-papers') await page.locator('.sr-input input').fill('doe').then(() => page.locator('.sr-head', { hasText: /논문|Papers/ }).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 논문 묶음이 뜨지 않음`))
+    // 사람 수정 창 (12/27): 200자를 넘는 한 줄 메모는 저장하지 않고 까닭을 보인다
+    if (name === 'person-edit-limit') await (async () => {
+      const dialog = page.locator('.person-dialog')
+      await dialog.locator('label.td-f', { hasText: /한 줄 메모|One-line memo/ }).locator('input').fill('Graph theory. '.repeat(20), { timeout: 10_000 })
+      await dialog.getByRole('button', { name: /^(저장|Save)/ }).click({ timeout: 10_000 })
+      const why = dialog.locator('.td-err', { hasText: '200' })
+      await why.waitFor({ timeout: 10_000 })
+      await why.scrollIntoViewIfNeeded()
+    })().catch(() => problems.push(`${name}: 한도를 넘은 까닭이 보이지 않음`))
     // 논문 첫 화면의 찾기에 붙여 넣은 DOI 주소 (12/27): 전역 검색처럼 라이브러리의 그 논문이 나온다
     if (name === 'papers-find-doi') await (async () => {
       await page.locator('[data-ui="논문 찾기"] input').fill('https://doi.org/10.0000/example.2004.001', { timeout: 10_000 })
@@ -1150,7 +1164,9 @@ try {
     })().catch(() => problems.push(`${name}: DOI로 라이브러리의 논문을 찾지 못함`))
     // 고른 글의 칸 (12/26): 첨부는 받을 대화와 클립, 기록은 @codex를 끝까지 치면 알약
     if (name === 'note-select-attach') await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('이 가정이 꼭 필요한지 봐 줘')).catch(() => problems.push(`${name}: 첨부 칸을 열지 못함`))
-    if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))
+    if (name === 'note-select-at') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.mouse.move(0, 0)).then(() => page.keyboard.type('@')).then(() => page.locator('[data-ui="붙이기 메뉴"] [role="group"]').nth(1).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: @ 목록의 두 묶음이 뜨지 않음`))
+    // 앞 화면이 적던 @가 남아 있으니 지우고 적는다
+    if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.locator('[data-ui="고른 글 기록 칸"] textarea').fill('')).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))
     if (name === 'chat-select-record' || name === 'agent-mockup-select') await (async () => {
       const answer = page.locator(`${name === 'agent-mockup-select' ? '[data-ui="그림 대화"] ' : ''}[data-ui="에이전트 답"] p`).filter({ visible: true }).last()
       await answer.waitFor({ timeout: 10_000 })

@@ -27,6 +27,20 @@
    "reason": "States the bound",
    "by": "claude",
    "at": "2026-12-01T09:05:00.000Z"
+  },
+  {
+   "id": "sample-3",
+   "key": "concept:graph-coloring",
+   "target": {
+    "kind": "concept",
+    "id": "graph-coloring"
+   },
+   "title": "Graph coloring",
+   "before": "planar => 5 colors enough. take out a low-degree v, color the rest, Kempe swap, put v back",
+   "after": "planar => 5 colors enough. take out a low-degree v, color the rest, Kempe swap, put v back\n\nFour colors are also enough, but the known proofs check many cases by computer.",
+   "reason": "Adds the four color theorem",
+   "by": "codex",
+   "at": "2026-12-01T09:10:00.000Z"
   }
  ]
 }

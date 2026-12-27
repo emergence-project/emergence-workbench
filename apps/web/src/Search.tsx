@@ -19,6 +19,7 @@ import { hitText, hitWord, namedBy, openConceptHit, openTextHit } from './openTe
 import { kindLabel, recordTitleLabel } from './recordLabels'
 import { Empty } from './parts/Empty'
 import { TextButton } from './parts/Button'
+import { PickChip } from './parts/PickChip'
 import { restoreFocus } from './parts/dialogFocus'
 
 /** 결과 한 줄. 누르면 to로 가거나 run을 한다 (기록은 그 자리를 열고 그 기록을 보인다) */
@@ -262,10 +263,10 @@ export function SearchOverlay({ rid, onClose }: { rid: string | null; onClose():
               role="combobox" aria-expanded aria-controls="sr-list" aria-activedescendant={flat[sel] ? `sr-${sel}` : undefined}
               onChange={(e) => { setQ(e.target.value); setActive(0); setRecordLimit(RECORDS_FIRST) }} onKeyDown={key} />
           </label>
-          {/* 필터 칩 (.memo-chip · 켜면 .on): 보관으로 옮긴 기록도 찾는다. 끈 채로 보관에서 맞은 것이 있으면 툴팁이 수를 알린다 */}
-          <button type="button" className={`memo-chip sr-archive tip-end${withArchive ? ' on' : ''}`} aria-pressed={withArchive} data-ui="보관 포함"
+          {/* 고르기 알약: 보관으로 옮긴 기록도 찾는다. 끈 채로 보관에서 맞은 것이 있으면 툴팁이 수를 알린다 */}
+          <PickChip className="sr-archive tip-end" on={withArchive} data-ui="보관 포함"
             data-tip={!withArchive && archivedMatches > 0 ? t(`보관한 기록에서 ${archivedMatches}개가 더 맞습니다`, `${archivedMatches} more match in archived records`) : t('보관으로 옮긴 기록도 찾기', 'Also search archived records')}
-            onClick={() => { setWithArchive(!withArchive); setActive(0); inputRef.current?.focus() }}>{t('보관 포함', 'Include archived')}</button>
+            onClick={() => { setWithArchive(!withArchive); setActive(0); inputRef.current?.focus() }}>{t('보관 포함', 'Include archived')}</PickChip>
         </div>
         <div className="sr-list" id="sr-list" role="listbox" ref={listRef}>
           {catalog === null ? <Empty className="sr-empty">{t('불러오는 중…', 'Loading…')}</Empty>

@@ -258,8 +258,8 @@ export class CentralChats extends TalkChats {
     const mine = c.parent === central.id
     if ((!mine && !c.feedback) || c.archived) return
     const a = waitingCard(c) // 시안 카드가 열려 있으면 차례가 끝나도 「시안 기다림」으로 깨우고 보고를 부탁하지 않는다
-    // 계획 승인 · 크리티컬 허락은 사용자만 답해 중앙이 할 일이 없다 (12/1 피드백): 깨우지 않고 다음 깨우기에 함께 싣는다
-    if (a) this.note(c.id, { kind: 'ask', ...(!a.mockup && !a.questions && (a.plan !== undefined || criticalOf(a, c)) && { quiet: true }) }, `ask:${a.id}`)
+    // 계획 승인 · 질문(12/27 피드백) · 크리티컬 허락은 사용자만 답해 중앙이 할 일이 없다 (12/1 피드백): 깨우지 않고 다음 깨우기에 함께 싣는다
+    if (a) this.note(c.id, { kind: 'ask', ...(!a.mockup && (a.questions || a.plan !== undefined || criticalOf(a, c)) && { quiet: true }) }, `ask:${a.id}`)
     else if (ended && mine) this.kidEnded(c)
   }
 
