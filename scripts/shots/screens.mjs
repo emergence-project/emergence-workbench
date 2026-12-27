@@ -441,6 +441,8 @@ export const DEFAULT_SCREENS = [
   ['docs-path-menu', '#/docs/doc/AGENTS.md', '파일 줄 메뉴 항목', '[data-ui="파일"] [data-ui="파일 줄 메뉴"]'],
   // 승인한 명세의 진행과 판단 (명세 133 PR 7): 정할 것 · 진행 · 에이전트가 정한 것, 다르게 정하기
   ['docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],
+  // 진행 줄의 「앱 개발 대화로 묻기」는 오른쪽 에이전트 칸에서 열린다 (12/27 피드백). 하단 시트에는 「에이전트 패널」이 없다
+  ['docs-spec-unit-ask', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트 패널', ['[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]', '[data-ui="앱 개발 대화로 묻기"]']],
   // 글 옆의 「에이전트 대화」 (명세 133 PR 4): 맡은 앱 안 대화, 맡은 이가 없으면 이 글을 붙인 새 대화, 앱 밖이 맡은 멈춘 명세
   ['docs-spec-chat', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   ['docs-spec-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '새 대화', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
