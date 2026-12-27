@@ -144,7 +144,7 @@ export function AskBoard({ model, file, title, asks, opened, opts, onSaved }: { 
     })}</ul>
     {talk.sheet}
     {can && asks.length > 0 && <div className="ad-board-bar" data-ui="결정 저장 줄">
-      <span className="now-text"><span className="ad-line-title">{t(`${asks.length}개 가운데 ${picked.length}개 고름`, `${picked.length} of ${asks.length} chosen`)}</span>
+      <span className="now-text"><span className="ad-line-title">{asks.length === 1 ? (picked.length ? t('고름', 'Chosen') : t('고르기 전', 'Not chosen')) : picked.length === asks.length ? t(`${asks.length}개 모두 고름`, `All ${asks.length} chosen`) : t(`${asks.length}개 가운데 ${picked.length}개 고름`, `${picked.length} of ${asks.length} chosen`)}</span>
         <span className="ad-line-sub">{t('저장하면 공개 저장소의 글에 적힙니다. 개인적인 내용은 적지 않습니다.', 'Saving writes to a public repository. Do not write anything private.')}</span></span>
       <Button sm primary data-ui="결정 저장" disabled={busy || !picked.length} onClick={() => void save()}>{picked.length > 1 ? t(`결정 ${picked.length}개 저장`, `Save ${picked.length} decisions`) : t('결정 저장', 'Save decision')}</Button>
     </div>}
