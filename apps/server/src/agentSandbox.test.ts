@@ -77,6 +77,8 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
     expect(closed(mine('inside', (c) => fake(path.join(c, 'fake'), c, g)))).toContain(g)
     expect(closed(mine('stolen', () => path.join(g, 'worktrees/theirs')))).toEqual(expect.arrayContaining([g, path.join(g, 'worktrees/theirs')]))
     expect(closed(mine('missing', () => path.join(g, 'worktrees/none')))).toContain(g)
+    const bare = path.join(root, 'bare.git'); git(root, 'clone', '-q', '--bare', other, bare)
+    expect(closed(mine('missing-bare', () => path.join(bare, 'worktrees/none')))).toContain(bare)
     const body = (dir: string, cwd: string) => { const w = fake(path.join(dir, 'worktrees/x'), cwd, '../..'); fs.symlinkSync(path.join(g, 'objects'), path.join(dir, 'objects')); return w }
     closed(mine('body-in', (c) => body(path.join(c, 'body'), c)))
     closed(mine('body-out', (c) => body(path.join(root, 'body'), c)))
@@ -102,6 +104,20 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
     expect(s.denyWrite).not.toContain(g)
     git(sub, 'worktree', 'add', '-q', '-b', 'w', wt)
     expect(sandboxFor(base({ cwd: wt }))!.filesystem.allowWrite).toEqual([path.join(g, 'worktrees/sub-wt'), ...['objects', 'refs', 'logs'].map((d) => path.join(g, d))])
+  })
+
+  it('worktrees라는 이름이 들어도 보통 저장소 · 하위 저장소면 제 git 폴더를 통째로 막지 않는다', () => {
+    const root = path.join(tmp, 'named'), repo = path.join(root, 'worktrees'), lib = path.join(root, 'lib'), top = path.join(root, 'top'), id = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid']
+    for (const d of [repo, lib, top]) { fs.mkdirSync(d, { recursive: true }); git(d, 'init', '-q'); git(d, ...id, 'commit', '-q', '--allow-empty', '-m', 'a') }
+    git(top, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'worktrees/x')
+    for (const [cwd, g] of [[repo, path.join(repo, '.git')], [path.join(top, 'worktrees/x'), path.join(top, '.git/modules/worktrees/x')]] as const) {
+      expect(gitDirsOf(cwd)).toEqual({ gitDir: g, commonDir: g })
+      const f = sandboxFor(base({ cwd }))!.filesystem
+      expect(f.allowWrite).toEqual([])
+      expect(f.denyWrite).toEqual(expect.arrayContaining([path.join(g, 'hooks'), path.join(g, 'config')]))
+      // 제 git 폴더나 그것을 품은 폴더, 커밋이 쓰는 곳이 막히지 않는다
+      for (const p of [g, ...['objects', 'refs', 'logs', 'index', 'HEAD'].map((n) => path.join(g, n))]) expect(f.denyWrite.filter((d) => p === d || p.startsWith(`${d}/`)), p).toEqual([])
+    }
   })
 
   it('훅 폴더는 git 이 푼 값으로 (core.hooksPath · 뒤에 적은 값 · 주석), husky 의 .husky/_ 는 그 위 폴더까지', async () => {

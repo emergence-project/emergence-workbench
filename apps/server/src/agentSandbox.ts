@@ -230,7 +230,8 @@ export function sandboxFor(input: SandboxInput): SandboxPlan | undefined {
   const written = gitDirsOf(cwd), tree = worktreeDirs(cwd, written), worktree = !!tree
   const { gitDir, commonDir } = tree ?? written
   // worktree라고 적혔는데 본체가 되가리키지 않으면 그 폴더들을 통째로 막는다: 라이브러리(CLI)도 .git 파일을 보고 본체를 열 수 있다. 작업 폴더를 품은 폴더는 뺀다 (작업 폴더까지 막힌다)
-  const inTrees = !!gitDir && path.basename(path.dirname(gitDir)) === 'worktrees'
+  // 그 자체가 저장소면(HEAD · objects · refs를 갖춤) 이름이 worktrees 아래여도 worktree의 칸이 아니다: worktree의 칸은 objects를 갖지 않는다
+  const inTrees = !!gitDir && path.basename(path.dirname(gitDir)) === 'worktrees' && !['HEAD', 'objects', 'refs'].every((n) => fs.existsSync(path.join(gitDir, n)))
   const strange = !worktree && gitDir && commonDir && (gitDir !== commonDir || inTrees)
     ? [gitDir, commonDir, ...(inTrees ? [path.dirname(path.dirname(gitDir))] : [])].flatMap((d) => [d, real(d)]).filter((d) => !isUnder(cwd, d)) : []
   // worktree: 커밋은 제 git 폴더와 본체의 objects · refs · logs 에 쓴다 (본체의 index · HEAD · 다른 worktree 는 열지 않는다)
