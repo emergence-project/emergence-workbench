@@ -44,12 +44,12 @@ describe('결과 PR 고르기 (resultNumber)', () => {
     expect(() => resultNumber(both, { state: '확인 필요', revised: [{ at: '2026-12-26T10:00', commit: '#10' }] }, '수정 완료')).toThrow(/#10 · #20/)
   })
 
-  it('마지막에 적힌 번호가 지금 PR이면 옛 PR이 있어도 묻지 않는다', () => {
-    expect(resultNumber(both, { ...wrote('#20'), revised: [{ at: '2026-12-26T10:00', commit: '#10' }] }, '수정 완료')).toBe(20)
+  it('둘 이상이면 마지막에 적힌 번호가 지금 PR이어도 묻는다', () => {
+    expect(() => resultNumber(both, wrote('#20'), '수정 완료')).toThrow(/\(#10 · #20\)/)
   })
 
-  it('앞 PR의 기억이 없는 옛 대화도, 적혀 있던 번호와 지금 PR이 다르면 묻는다', () => {
-    expect(() => resultNumber({ pr: pr(20) }, wrote('#10'), '수정 완료')).toThrow(/#10 · #20/)
+  it('PR이 하나여도 적혀 있던 번호가 다르면 묻고, 둘 다 알린다', () => {
+    expect(() => resultNumber({ pr: pr(20) }, wrote('#10'), '수정 완료')).toThrow(/\(#10 · #20\)/)
     expect(resultNumber({ pr: pr(20) }, wrote('#10'), '수정 완료 (#10)')).toBe(10)
   })
 
@@ -61,7 +61,8 @@ describe('결과 PR 고르기 (resultNumber)', () => {
     keepPr(c, 3); c.pr = pr(3)
     expect(c).toEqual({ pr: pr(3), lastMerged: { pr: pr(2), sha: '' }, olderMerged: [{ pr: pr(1), sha: 'a' }] })
     expect(currentPr(c)).toEqual({ number: 3 })
-    expect(() => resultNumber(c, undefined, '수정 완료')).toThrow(/#3 · #2 · #1/)
+    // 거절 글은 받아 줄 번호를 모두 알린다: 가장 앞 PR이 적혀 있어도 가운데 것을 빠뜨리지 않는다
+    for (const status of [undefined, wrote('#1'), wrote('#3')]) expect(() => resultNumber(c, status, '수정 완료')).toThrow(/\(#1 · #2 · #3\)/)
     for (const n of [1, 2, 3]) expect(resultNumber(c, undefined, `수정 완료 (#${n})`)).toBe(n)
   })
 })
@@ -149,8 +150,8 @@ describe('피드백 대화가 PR을 둘 이상 연 뒤의 처리 기록', () => 
     expect(merged).toEqual([20])
     expect(chats.get(id)).toMatchObject({ merged: 'bbb' })
 
-    // 합쳐진 뒤 번호 없는 답과 ✓도 #20이다 (#10으로 되돌아가지 않는다)
-    await say('수정 완료')
+    // 합쳐진 뒤에도 번호 없는 답은 묻고, ✓는 적힌 #20의 것이다 (#10으로 되돌아가지 않는다)
+    await expect(say('수정 완료')).rejects.toThrow(/#10 · #20/)
     expect(status().commit).toBe('#20')
     asked.length = 0
     await chats.feedbackAnswer(id, { done_when: [{ ...done[0]!, app: true }] })

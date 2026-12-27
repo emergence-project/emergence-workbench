@@ -27,24 +27,23 @@ export function currentPr(c: PrState): { number: number; merged?: string } | und
 
 /**
  * 「반영」이 결과로 적을 PR 번호. 이 대화의 PR이 없으면 undefined.
- * 답의 첫 줄이 밝힌 번호를 쓴다(「(#20)」 · 「#20」, 이 대화의 PR이거나 이 항목에 적혀 있던 번호만). 밝히지 않았으면 후보가 하나일 때만 그것이다.
- * 후보가 둘이면 짐작하지 않고 던진다 (12/27 독립 검토): 지금 PR로 짐작하면 상관없는 PR이, 적혀 있던 번호로 짐작하면 다시 고치기 전의 옛 PR이 적힌다
+ * 적을 수 있는 번호는 이 대화의 PR과 이 항목에 마지막으로 적힌 번호다. 답의 첫 줄이 그 가운데 하나를 밝히면(「(#20)」 · 「#20」) 그것이고, 밝히지 않았으면 하나뿐일 때만 그것이다.
+ * 둘 이상이면 짐작하지 않고 모두 알리며 던진다 (12/27 독립 검토): 지금 PR로 짐작하면 상관없는 PR이, 적혀 있던 번호로 짐작하면 다시 고치기 전의 옛 PR이 적힌다
  */
 export function resultNumber(c: PrState, status: FeedbackListItem['status'], note = ''): number | undefined {
   const now = currentPr(c)?.number
   if (now === undefined) return undefined
-  const own = [...new Set([now, ...[...(c.olderMerged ?? []), ...(c.lastMerged ? [c.lastMerged] : [])].map((m) => m.pr.number).reverse()])]
   // 이 항목에 마지막으로 적힌 번호. 「확인 필요」 판은 번호가 없어 앞 판도 본다
   const last = [status?.commit, ...(status?.revised ?? []).map((r) => r.commit).reverse()].map((x) => Number(/^#(\d+)$/.exec(x ?? '')?.[1])).find(Boolean)
-  const line = note.split('\n')[0]!, known = new Set(last ? [...own, last] : own)
+  const past = [...(c.olderMerged ?? []), ...(c.lastMerged ? [c.lastMerged] : [])].map((m) => m.pr.number)
+  const known = [...new Set([now, ...past, ...(last ? [last] : [])])].sort((a, b) => a - b)
+  if (known.length === 1) return known[0]
   // 괄호 안의 번호가 앞선다: 「#10에 이어 수정 완료 (#20)」
   for (const form of [/\(#(\d+)\)/g, /#(\d+)/g]) {
-    const said = new Set([...line.matchAll(form)].map((m) => Number(m[1])).filter((n) => known.has(n)))
+    const said = new Set([...note.split('\n')[0]!.matchAll(form)].map((m) => Number(m[1])).filter((n) => known.includes(n)))
     if (said.size === 1) return [...said][0]
   }
-  const maybe = last ? [...new Set([last, now])] : own
-  if (maybe.length === 1) return maybe[0]
-  const list = maybe.map((n) => `#${n}`).join(' · ')
+  const list = known.map((n) => `#${n}`).join(' · ')
   throw new WorkbenchError(409, t(
     `어느 PR이 이 피드백을 고쳤는지 알 수 없어 아무것도 적지 않았습니다 (${list}). 답의 첫 줄에 고친 PR의 번호를 「수정 완료 (#번호)」로 밝혀 다시 보내세요. 이 피드백과 상관없는 PR의 번호는 적지 마세요`,
     `Which pull request fixed this feedback is not clear, so nothing was recorded (${list}). Name the one that fixed it in the first line of note, 「수정 완료 (#number)」, and send again. Do not name a pull request that has nothing to do with this feedback`))
