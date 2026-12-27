@@ -26,6 +26,7 @@ import type { FileDiff } from './appWorktree.js'
 import { highRiskFiles, type Cleared, type MergeRisk } from './highRisk.js'
 import type { AgentRunner } from './agentRun.js'
 import { t } from './i18n.js'
+import { prLanded } from './protectedList.js'
 import { makersOf, noteMaker, noteSub, withReviewer } from './reviewerModel.js'
 import { clearedBySpec, codeBlock, codeParts, DIFF_MAX, findingsOf, shownCode, specBlock, unseenBlock, verdictAsk, type CodePart, type HeadDiff, type MergeFacts, type ReviewMark } from './specMerge.js'
 import { WorkbenchError } from './workbench.js'
@@ -238,7 +239,7 @@ export class ReviewChats extends FeedbackChats {
     }
     // 고위험 PR은 사용자가 허락한 끝 커밋(riskOk, agentChatsRun.ts)일 때만 합쳐진다: 관문은 merge 안에 있다 (highRisk.ts mergeGuard)
     const m = await w.merge(c.worktree, c.branch, { ...(c.riskOk !== undefined && { riskOk: c.riskOk }) })
-    c.merged = m.sha || 'merged'
+    prLanded(c, m.sha)
     const { noCard } = c
     delete c.riskOk; delete c.noCard; this.marks.delete(c.id)
     // 합쳤어도 도는 앱은 다시 시작한 뒤에야 바뀐다 (11/29): 다른 앱을 고친 대화에는 그 말을 붙이지 않는다

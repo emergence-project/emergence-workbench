@@ -34,6 +34,7 @@ import { GO_FRESH_MS } from './agentLimits.js'
 import { moveAccount } from './claudeAccounts.js'
 import { t } from './i18n.js'
 import { keyOfAccount, type AccountKey, type NextKind } from './nextAccounts.js'
+import { endProtected } from './protectedList.js'
 import { passMakers } from './reviewerModel.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -175,7 +176,7 @@ export abstract class HandChats extends NextChats {
     delete from.folder
     if (folder && folder !== to.id) to.folder = folder; else delete to.folder
     passMakers(from, to)
-    for (const c of [from, to]) { delete c.riskOk; delete c.noCard } // 사용자의 허락은 그 대화의 그 카드에만
+    for (const c of [from, to]) { delete c.riskOk; delete c.noCard; endProtected(c) } // 사용자의 허락은 그 대화의 그 카드에만
     to.changed = [...new Set([...to.changed, ...from.changed])]
     const alarm = from.jobs?.find((j) => j.alarm && j.state === 'running')
     if (alarm) { from.jobs = from.jobs!.filter((j) => j !== alarm); to.jobs = putAlarm(to.jobs, alarm) }
