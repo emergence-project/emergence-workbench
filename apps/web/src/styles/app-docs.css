@@ -94,6 +94,8 @@
 .ad-given { margin: 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 앱 이력의 표: 좁으면 표만 옆으로 스크롤한다 */
 .ad-history { overflow-x: auto; }
+.ad-history-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.ad-history-kinds { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .ad-next { margin: var(--sp-5) 0 0; }
 @media (max-width: 760px) { .ad-home { grid-template-columns: minmax(0, 1fr); } }
 

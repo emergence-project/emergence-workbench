@@ -21,15 +21,15 @@ export function PillColor({ color, tip, on, disabled, onClick }: { color: string
   return <button type="button" className="pill-color" style={{ background: color }} aria-pressed={on} aria-label={tip} title={tip} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick} />
 }
 
-export function PillBar({ comment, zoom, more, moreTip, className, ui = '알약 막대', tools, children }: {
-  comment?: PillComment; zoom?: PillZoom; more?: MoreItem[]; moreTip?: string; className?: string; ui?: string
+export function PillBar({ comment, zoom, more, moreTip, flat, className, ui = '알약 막대', tools, children }: {
+  comment?: PillComment; zoom?: PillZoom; more?: MoreItem[]; moreTip?: string; /** 머리줄 한 줄 안에 들 때(PDF): 테두리 없이 머리줄의 아이콘 버튼과 같은 모양 */ flat?: boolean; className?: string; ui?: string
   /** 셋째 자리: 그곳에만 있는 것 (작업물의 보기/편집, 문헌의 하이라이트 · 코멘트) */
   children?: ReactNode
   /** 셋째 자리에 이어지는 고치는 도구: .pill-group들. 좁으면 이 자리만 옆으로 구른다 */
   tools?: ReactNode
 }) {
   return (
-    <div className={cx('pill-bar', className)} role="toolbar" data-ui={ui} aria-label={t('보기 도구', 'View tools')}>
+    <div className={cx('pill-bar', flat && 'flat', className)} role="toolbar" data-ui={ui} aria-label={t('보기 도구', 'View tools')}>
       {comment && <div className="pill-group">
         <button type="button" className={cx('pill-btn', 'pill-comment', comment.on && 'on')} data-ui="댓글" aria-pressed={comment.on} data-tip={comment.tip}
           onMouseDown={(e) => e.preventDefault() /* 이미 고른 글이 풀리지 않게 */} onClick={(e) => comment.onToggle(e.currentTarget)}>

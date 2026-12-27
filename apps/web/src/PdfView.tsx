@@ -439,7 +439,7 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
           </span>
           <IconButton data-ui="다음 쪽" title={t('다음 쪽', 'Next page')} aria-label={t('다음 쪽', 'Next page')} disabled={current >= pages.length} onClick={() => goPage(current + 1)}>{Icon.forward}</IconButton>
         </div>
-        <PillBar comment={pages.length ? ask?.pill : undefined} zoom={{ label: `${Math.round(scale * 100)}%`, canOut: zoom > ZOOM_MIN, canIn: zoom < ZOOM_MAX, onStep: zoomStep, onFit: () => setZoom(1) }} more={more}>
+        <PillBar flat comment={pages.length ? ask?.pill : undefined} zoom={{ label: `${Math.round(scale * 100)}%`, canOut: zoom > ZOOM_MIN, canIn: zoom < ZOOM_MAX, onStep: zoomStep, onFit: () => setZoom(1) }} more={more}>
           {tools?.({ page: current, sel, clearSel })}
         </PillBar>
         <div className="pdf-tools-act">
