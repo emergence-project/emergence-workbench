@@ -169,11 +169,13 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
   if (screen.includes('-check-unsure')) { const p = '.agents/specs/11-empty-states.md'; files[p] = files[p].replace(/- 확인: 2026-12-20 · 맞음/, () => `- 확인: 2026-12-24 · 확인 못 함 · ${en ? 'It needs a look at the screens on a real phone' : '실제 휴대폰에서 화면을 눈으로 봐야 함'} · 앱이 연 확인 대화\n  - 해 보기 (초안): ${en ? 'Open an empty list on the phone. The next step fits in the screen' : '휴대폰에서 빈 목록을 열면 다음에 할 일이 화면 안에 다 보인다'} · 화면 \`#/library\``) }
   // 12는 앱에서 승인한 명세다. 이름에 -approve-again이 들면 대화의 말로만 승인해 「앱에서 승인」이 남았다 (명세 146)
   if (!screen.includes('-approve-again')) { const p = '.agents/specs/12-split-list.md'; files[p] = files[p].replace('**승인.** 2026-12-12, 사용자', '**승인.** 2026-12-12 앱에서 「승인」 단추를 누름 · 글 `abcdef123456`.') }
+  // 이름에 -draft-link가 들면 10은 main에 없고 열린 PR에만 있는 초안이다
+  const draft = screen.includes('-draft-link') ? '.agents/specs/10-one-counter.md' : null
   const at = url.pathname.replace(/^\/api\/app-docs\/?/, '')
   if (at === 'tree') return admin ? { json: { commit: 'a'.repeat(40), files: [...paths, ...others].sort() } } : { status: 404, json: { error: 'none' } }
   if (at === 'reach') return { json: { agents: 5, files: 7, names: ['.agents/rules/development.md', '.agents/rules/management.md', '.agents/specs/README.md', 'CLAUDE.md', 'docs/about/agents/agent-guides.md', 'docs/about/settings/app-docs.md', 'README.md'] } }
   if (at === 'file') {
-    const p = url.searchParams.get('path'), text = files[p] ?? (others.includes(p) ? '{\n  "sample": true\n}\n' : null)
+    const p = url.searchParams.get('path'), text = p === draft && !url.searchParams.get('from') ? null : files[p] ?? (others.includes(p) ? '{\n  "sample": true\n}\n' : null)
     if (text === null) return { status: 404, json: { error: en ? 'No such doc' : '글을 찾지 못했습니다' } }
     return { json: { path: p, from: url.searchParams.get('from'), text, hash: sha(text), approved: null, size: text.length, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), fullPath: `/sample/app/${p}` } }
   }
@@ -203,8 +205,8 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
   })
   if (!admin) return { json: { source: 'bundle', admin, commit: null, fetchedAt: null, locks: null, docs: [], drafts: [], todo: { mine: [], asks: [] }, prs: { at: null, error: null }, editable: false, writes: [], checks: [] } }
   return { json: {
-    source: 'main', admin, commit: 'a'.repeat(40), fetchedAt: AT, locks: LOCKS, docs,
-    drafts: [{ path: '.agents/specs/13-outside.md', title: en ? 'A change from another account' : '다른 계정이 연 고침', trusted: false, updated: AT, spec: null, risk: [], sources: [{ id: 'pr:42', kind: 'pr', name: 'sample/outside', pr: 42, url: 'https://github.com/example/example/pull/42' }] }],
+    source: 'main', admin, commit: 'a'.repeat(40), fetchedAt: AT, locks: LOCKS, docs: docs.filter((d) => d.path !== draft),
+    drafts: [...docs.filter((d) => d.path === draft).map((d) => ({ path: d.path, title: d.spec?.title ?? d.path, trusted: true, updated: AT, spec: d.spec, risk: d.risk, sources: [{ id: 'pr:47', kind: 'pr', name: 'sample/one-counter', pr: 47, url: 'https://github.com/example/example/pull/47' }] })), { path: '.agents/specs/13-outside.md', title: en ? 'A change from another account' : '다른 계정이 연 고침', trusted: false, updated: AT, spec: null, risk: [], sources: [{ id: 'pr:42', kind: 'pr', name: 'sample/outside', pr: 42, url: 'https://github.com/example/example/pull/42' }] }],
     todo: { mine: todos.mine.map(({ id, title }) => ({ id, title })), asks: todoAsks(todos).map(({ id, title, todo }) => ({ id, title, todo })) },
     prs: { at: AT, error: /** @type {string | null} */ (null) },
     editable: true, ...writesOf(screen, files, en),
