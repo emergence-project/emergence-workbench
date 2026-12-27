@@ -395,6 +395,7 @@ export const DEFAULT_SCREENS = [
   ['docs-status-text', '#/docs/status', '받는 글 원문', '[data-ui="에이전트가 받는 글"] button'],
   // 앱 이력 (12/27): 앱이 적은 오류의 표와 줄을 눌러 본 글. 답은 app-docs.mjs historyReply
   ['docs-history', '#/docs/history', '앱 오류의 글', '[data-ui="앱 오류 줄"]'],
+  ['docs-history-activity', '#/docs/history', '앱 활동 이력', '[data-ui="앱 이력 고르기"] button:nth-child(2)'],
   ['docs-todo', '#/docs/todo/21', '할 일 글'],
   ['docs-ask', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지'],
   // 선택지 줄을 누르면 펴지기만 한다: 물어보기와 답하기는 그 안의 단추 (피드백 2026-12-27 14:08)

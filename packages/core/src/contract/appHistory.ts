@@ -26,7 +26,19 @@ export const ErrorsQuery = z.object({ q: z.string().max(200).optional(), id: z.s
 /** device = 적은 컴퓨터, text = 에이전트가 받는 글 */
 export const ErrorsReply = z.object({ device: z.string(), rows: z.array(ErrorRow), text: z.string() }).strict()
 
-export type ErrorKind = z.infer<typeof ErrorKind>
+/** 활동: 깃(앱 저장소의 main에 합쳐진 PR) · 실행(앱이 일을 맡겨 연 대화) · 설정(바뀐 칸) · 앱(앱이 스스로 한 일) */
+export const ACTIVITY_KINDS = ['git', 'run', 'setting', 'app'] as const
+export const ActivityKind = z.enum(ACTIVITY_KINDS)
+export const ActivityRow = z.object({ at: z.string(), kind: ActivityKind, text: z.string(), pr: z.number().int().optional(), url: z.string().optional(), chat: z.string().optional() }).strict()
+export const ActivityQuery = z.object({ kind: ActivityKind.optional(), q: z.string().max(200).optional() })
+/** rows는 새것부터 정한 수까지, total은 모두의 수 */
+export const ActivityReply = z.object({ device: z.string(), rows: z.array(ActivityRow), total: z.number().int(), text: z.string() }).strict()
+
+export type ActivityKind = z.infer<typeof ActivityKind>
+export type ActivityRow = z.infer<typeof ActivityRow>
+export type ActivityQuery = z.infer<typeof ActivityQuery>
+export type ActivityReply = z.infer<typeof ActivityReply>
+export type ErrorKind =z.infer<typeof ErrorKind>
 export type ErrorState = z.infer<typeof ErrorState>
 export type ErrorRow = z.infer<typeof ErrorRow>
 export type ErrorsQuery = z.infer<typeof ErrorsQuery>

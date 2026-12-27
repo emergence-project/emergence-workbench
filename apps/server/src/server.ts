@@ -6,6 +6,7 @@ import path from 'node:path'
 import { isOutside } from './fsutil.js'
 import { fileURLToPath } from 'node:url'
 import { buildApp } from './app.js'
+import { appActivity } from './appActivity.js'
 import { noteError } from './appHistory.js'
 import { sampleAgentRunner } from './agentSample.js'
 import { sampleAppWork } from './appWorktree.js'
@@ -331,6 +332,7 @@ if (process.env.RW_STATIC === '1') {
 
 // 이 컴퓨터 안에서만 접속을 받는다.
 await app.listen({ host: '127.0.0.1', port })
+appActivity()?.started()
 const quit = (why: string): void => {
   console.log(why)
   // 닫히지 않는 요청이 있어도 끝낸다. launchd는 종료 신호 5초쯤 뒤에 강제로 끄므로 그보다 먼저

@@ -21,7 +21,8 @@ const KEEP_LAST = 5
 const OLD_MS = 90 * 86_400_000
 /** 이만큼 쌓이면 줄인다. 줄인 뒤에도 크면 그 두 배가 되었을 때 다시 */
 const COMPACT_AT = 1024 * 1024
-export const MAX_BYTES = 20 * 1024 * 1024
+/** 활동(appActivity.ts)의 2MB와 합쳐 20MB */
+export const MAX_BYTES = 18 * 1024 * 1024
 
 /** 한 번 난 오류 */
 interface Hit { at: string; id: string; kind: ErrorKind; title: string; app?: string; chat?: string; text?: string }

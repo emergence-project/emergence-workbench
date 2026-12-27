@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
 import { installedPlugins } from '../plugins/index.js'
 import { groupRoomOn, LIBRARY_RID } from '@rw/core'
+import { appActivity } from '../appActivity.js'
 import { projectContextBrief } from '../projectContext.js'
 import { useProjectContext } from '../agentPrompts.js'
 import fs from 'node:fs'
@@ -258,7 +259,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 올린 PR의 CI 상태 (「이 대화」 기본정보의 CI 줄, 12/23): 도는 동안만 1분마다
   if (appWork) repeat(app, { name: 'CI 상태 보기', first: 60_000, every: 60_000, run: () => chats.tickCi() })
   // 끝난 대화(PR을 합쳤거나 보관한 것)의 작업 폴더 치우기 (11/25): 10분마다. 잃을 것이 있는 폴더는 두고, 시안은 남긴다
-  if (appWork) repeat(app, { name: '작업 폴더 치우기', first: 2 * 60_000, every: 10 * 60_000, run: () => chats.tidyWorktrees() })
+  if (appWork) repeat(app, { name: '작업 폴더 치우기', first: 2 * 60_000, every: 10 * 60_000, run: async () => { const n = await chats.tidyWorktrees(); if (n) appActivity()?.did({ what: 'tidy', n }) } })
   if (appWork && ctx.opts.feedbackDir) ctx.feedbackSaved = () => void chats.pickFeedback().catch(() => undefined)
   // 피드백 돕기 (11/23 안 A). 서버: 늦은 돕는 맥이 맡은 항목의 맡음을 풀고 다시 맡긴다 (1분마다)
   if (appWork && fbDir) repeat(app, {
