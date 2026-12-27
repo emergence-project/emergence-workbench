@@ -27,6 +27,7 @@ import { texPackagesShot, texShot } from './tex.mjs'
 import { showOlder } from './chat-older.mjs'
 import { showStopped } from './chat-stopped.mjs'
 import { showCloud } from './cloud-chat.mjs'
+import { emptyTurnLists } from './turns-empty.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
 const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion-pane', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
@@ -1678,6 +1679,7 @@ try {
       if (name.startsWith('phone-env-')) { await phone.unroute(/\/api\/settings\/env-folders$/); await phone.goto('about:blank'); await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.startsWith('phone-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', true) })) }
       if (name === 'phone-env-tools') await phone.route(/\/api\/mcp-servers$/, (route) => route.fulfill({ json: envToolsShot() }))
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
+      const refill = name.endsWith('-turns-empty') ? await emptyTurnLists(phone) : null
       const at = name.startsWith('phone-app-link-') ? await seedAppLink(phone, name, { base, lang: options.lang, root }) : base
       await phone.goto(at + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
       await phone.waitForLoadState('networkidle')
@@ -1693,7 +1695,9 @@ try {
       if (await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) problems.push(`${name}: 화면이 옆으로 넘친다`)
       // 열쇠 없이 연 쪽은 앱의 틀이 아니라 긴 글이라 아래로 내려도 된다
       if (name !== 'phone-app-link-page' && await phone.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)) problems.push(`${name}: 화면이 아래로 넘친다`)
+      if (refill) await phone.locator('.ph-empty').waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 빈 목록의 글이 없음`))
       await phone.screenshot({ path: path.join(out, `${name}.png`) })
+      if (refill) await refill()
       if (name === 'phone-agent-handed' || name.startsWith('phone-app-link-')) { await phone.unrouteAll({ behavior: 'ignoreErrors' }); await phone.goto('about:blank') }
       console.log(`찍음 ${name}`)
     }
