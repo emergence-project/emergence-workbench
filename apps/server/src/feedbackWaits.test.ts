@@ -85,7 +85,7 @@ describe('다른 PR을 기다리는 피드백', () => {
     const id = chats.handOff(NEW).id
     await idle(id)
     const stored = () => (chats as unknown as { chats: Map<string, Stored> }).chats.get(id)!
-    stored().items.push({ kind: 'text', at: new Date().toISOString(), text: '#234가 합쳐지면 알려 주세요.' })
+    stored().items.push({ kind: 'text', at: new Date().toISOString(), text: '#234가 합쳐지면 화면에서 확인해 주세요.' })
     expect(rowOf(stored()).asks).toBe(true)
     await chats.feedbackAnswer(id, wait)
     expect(rowOf(stored()).asks).toBeUndefined()
@@ -95,6 +95,18 @@ describe('다른 PR을 기다리는 피드백', () => {
     expect(rowOf(stored()).asks).toBeUndefined()
     await chats.feedbackAnswer(id, { state: '확인 필요', note: '확인 필요\n어느 안으로 할지 정한다.', ask: '어느 안으로 할까요?' })
     expect(rowOf(stored()).asks).toBe(true)
+  })
+
+  it('여러 항목을 맡은 대화는 한 항목이 다른 PR을 기다려도 기다림 표시를 적지 않아, 글의 끝말로 「사용자 대기」가 된다 (12/27)', async () => {
+    const id = chats.handOff(NEW).id
+    await idle(id)
+    const c = (chats as unknown as { chats: Map<string, Stored> }).chats.get(id)!
+    c.bundle = [NEW, '2026-10-04 10:15 사이드바 › 목차']
+    c.items.push({ kind: 'text', at: new Date().toISOString(), text: '화면에서 확인해 주세요.' })
+    await chats.feedbackAnswer(id, { key: NEW, ...wait })
+    expect(item().status!.waits_pr).toBe(234)
+    expect(c.prWait).toBeUndefined()
+    expect(rowOf(c).asks).toBe(true)
   })
 
   it('일부는 다른 대화의 PR이 고쳤고 나머지는 또 다른 PR을 기다리면 둘 다 적고, 하나라도 맞지 않으면 아무것도 적지 않는다', async () => {
