@@ -33,6 +33,7 @@ export { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './central
 import { digestOf, kidReport, kidSig } from './agentCentralDigest.js'
 import { RECHECK_MS } from './agentCi.js'
 import { lastCrash } from './agentCrash.js'
+import { noteCrash } from './appHistory.js'
 import { clip } from './agentPolicy.js'
 import { unseenNames } from './specMerge.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
@@ -241,9 +242,11 @@ export class CentralChats extends TalkChats {
     w.prev.set(c.id, c.state)
     if (c.reportLater && !this.closing) this.reports().changed(c) // 앱이 닫히는 중이면 파일에 남긴다 (resumeRestarted)
     if (was === undefined || was === c.state) return
+    const ended = LIVE.has(was) && !LIVE.has(c.state)
+    const crash = ended && c.state === 'error' && !c.archived ? lastCrash(c.items) : undefined
+    if (crash) noteCrash(crash.text, c.id) // 앱 이력에는 중앙이 없어도, 중앙 자신의 것도 적는다
     const central = this.central()
     if (!central) return
-    const ended = LIVE.has(was) && !LIVE.has(c.state)
     if (c.id === central.id) {
       if (ended && c.state === 'idle') this.requestsRead(c) // 실패 · 멈춤은 읽었다고 하지 않는다
       if (ended && loudWakes(w)) this.wakeLater()
@@ -251,7 +254,6 @@ export class CentralChats extends TalkChats {
     }
     if (c.rid === APP_RID && ended && central.held?.length) queueMicrotask(() => void this.openHeld())
     // 비정상 종료 (11/20): 하위 대화가 아니어도 알린다. 사용자가 멈춘 것은 stopped라 오지 않는다
-    const crash = ended && c.state === 'error' && !c.archived ? lastCrash(c.items) : undefined
     if (crash) this.note(c.id, { kind: 'crash' }, `crash:${c.id}:${crash.at}`)
     // 피드백 대화는 사용자가 보지 않아 허락 카드에 답할 이가 없다 (11/23 "앞으로 허락 묻지 말고 너가 해"): 허락 기다림만 중앙에 알린다
     const mine = c.parent === central.id
