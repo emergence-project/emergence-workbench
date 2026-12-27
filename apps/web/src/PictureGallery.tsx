@@ -4,6 +4,8 @@ import { Icon } from './icons'
 import { FigureUrlPreview } from './FigurePreview'
 import { t } from './i18n'
 import { store } from './store'
+import { cx } from './parts/cx'
+import { HeadBarAt, useHeadBar } from './parts/HeadBar'
 import { PillBar, type PillComment } from './parts/PillBar'
 import { Segmented } from './parts/Segmented'
 import { stepZoom, ZOOM_MAX, ZOOM_MIN } from './viewZoom'
@@ -39,7 +41,7 @@ export const foldedAtStart = () => store.get(FOLD_KEY, false, (v) => v === true 
 /** foot: 지금 그림 오른쪽에 둘 것 (피드백 전후 그림 · 시안의 대화와 답 칸, FeedbackViewer.tsx · 대화 시안의 지시 칸, Mockups.tsx).
  * 11/23 피드백 "논의는 오른쪽에 그림은 왼쪽": 아래에 두면 큰 그림이 글칸을 덮었다.
  * fold가 있으면 위 줄 단추로 그 칸을 접어 그림을 넓게 본다 (11/23 피드백 "대화영역을 접을 수도"): 접으면 오른쪽 끝에 말풍선과 글 수만 남고, 접은 상태는 기억한다 */
-/** 그림 위에는 알약 막대가 있다 (명세 122): 확대/축소는 늘, 「댓글」(comment)은 받는 곳이 있을 때만.
+/** 위 줄 안에 알약 막대가 있다 (명세 122, 12/28부터 그림 위에서 위 줄로: parts/HeadBar.tsx): 확대/축소는 늘, 「댓글」(comment)은 받는 곳이 있을 때만.
  * 오른쪽 칸(foot)이 있으면 위 줄도 둘로 나뉜다 (12/23): 그림 쪽(이름 · tools)과 대화 쪽(「대화」 · 접기 · 닫기). 위 줄 아래와 두 칸 사이에 경계선이 있다.
  * layer: 그림 위에 겹칠 것 (댓글의 자리, PictureChat). tools: 위 줄 닫기 앞에 둘 단추 (대화 속 파일의 「파일 탭에서 열기」).
  * own: 그림이 아닌 본문 (작업물 · 파일, ChatItemBody.tsx). 막대까지 스스로 그리고 스스로 스크롤한다. 저장하지 않은 수정은 AutosaveContext에 알려, 닫거나 넘길 때 묻는다 */
@@ -77,6 +79,7 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
   }, [n, onClose]) // eslint-disable-line react-hooks/exhaustive-deps
   const p = pictures[at]
   const zoom = useMediaZoom(p?.html ?? p?.src ?? '')
+  const head = useHeadBar()
   useEffect(() => { if (p) onShow?.(p) }, [p?.src]) // eslint-disable-line react-hooks/exhaustive-deps -- 넘길 때만
   if (!p) return null
   const mine = own?.(p)
@@ -86,14 +89,15 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
   return (
     <div className="overlay gallery" onMouseDown={(e) => { if (e.target === e.currentTarget) close() }}>
       <div className={`gallery-box${foot ? ' with-foot' : ''}${foot && folded ? ' folded' : ''}`} role="dialog" aria-modal="true" aria-label={p.alt} data-ui="그림 크게 보기">
-        <div className="gallery-head">
+        <div className={cx('gallery-head', head.className)}>
           {pictures.some((x) => x.tab)
             ? (
               <Segmented small className="gallery-tabs" role="tablist" data-ui="크게 보기 고르기" aria-label={t('볼 그림', 'Picture to view')}>
                 {pictures.map((x, k) => <button key={x.src} type="button" role="tab" aria-selected={k === at} className={k === at ? 'on' : ''} title={x.alt} onClick={() => leaveEdits(edits, () => setAt(k))}>{x.tab ?? x.label}</button>)}
               </Segmented>
             )
-            : <span className="gallery-label">{p.label}{n > 1 && <span className="muted"> {at + 1}/{n}</span>}</span>}
+            : <span className="gallery-label" data-fit="name" title={p.label}><span className="gallery-name">{p.label}</span>{n > 1 && <span className="muted">{at + 1}/{n}</span>}</span>}
+          {head.slot(!mine && <PillBar flat comment={comment} zoom={zoom.pill} />)}
           {tools?.(p)}
           {p.figure && onOpenFigure && <TextButton type="button" className="gallery-open" data-ui="작업물 화면에서 열기" onClick={() => onOpenFigure(p.figure!)}>{t('작업물 화면에서 열기', 'Open in Outputs')}</TextButton>}
           {!foot && closeButton}
@@ -106,10 +110,9 @@ export function PictureGallery({ pictures, start, onClose, onOpenFigure, foot, f
           </div>
         )}
         <div className="gallery-view">
-        {!mine && <PillBar comment={comment} zoom={zoom.pill} />}
         <div className="gallery-body">
           {n > 1 && <IconButton type="button" className="gallery-nav prev" data-tip={t('이전 (←)', 'Previous (←)')} aria-label={t('이전 그림', 'Previous picture')} onClick={() => step(-1)}>{Icon.back}</IconButton>}
-          {mine ? <div className={`gallery-own${n > 1 ? ' paged' : ''}`} data-ui="크게 보기 본문"><AutosaveContext.Provider value={edits}>{mine}</AutosaveContext.Provider></div> : <div ref={zoom.scroll} className={`gallery-scroll${zoom.style ? ' gallery-zoomed' : ''}`}>
+          {mine ? <div className={`gallery-own${n > 1 ? ' paged' : ''}`} data-ui="크게 보기 본문"><AutosaveContext.Provider value={edits}><HeadBarAt value={head.at}>{mine}</HeadBarAt></AutosaveContext.Provider></div> : <div ref={zoom.scroll} className={`gallery-scroll${zoom.style ? ' gallery-zoomed' : ''}`}>
             <div ref={zoom.media} className={`gallery-media${p.html || p.pdf || p.fit ? ' wide' : ''}`} style={zoom.style}>{media(p, zoom.z)}{layer?.(p)}</div>
           </div>}
           {n > 1 && <IconButton type="button" className="gallery-nav next" data-tip={t('다음 (→)', 'Next (→)')} aria-label={t('다음 그림', 'Next picture')} onClick={() => step(1)}>{Icon.forward}</IconButton>}
