@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 권한과 자동화 범위 쪽의 카드 하나입니다. 기록의 질문과 지시에 이 컴퓨터의 Claude가 언제 답할지(직접 부탁 · 바로 · 하루 한 번)를 따로 고르고, 앱 저장소가 있는 맥에서는 앱 피드백을 언제 맡기고 합칠지와 한 차례 한도, 클라우드에서 처리를 고릅니다. 알림은 설정 › 알림 쪽에 따로 있고(12/25), 이 브라우저에만 저장됩니다.
   en: One card on the Permissions and automation page. The user picks separately when Claude on this computer answers questions and instructions from records (when asked, right away, once a day), and on a Mac with the app repository when feedback is handed off and merged, the time limit per turn and Handle in the cloud. Notifications have their own Settings › Notifications page (12/25) and are saved only in this browser.
-code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/web/src/osNotify.ts, apps/web/src/FeedbackAgentLine.tsx, apps/web/src/feedbackNotify.ts, apps/web/src/chatSound.ts, apps/web/src/AgentChats.tsx, apps/server/src/instructions.ts, apps/server/src/feedbackCloud.ts, apps/server/src/routes/settings.ts]
+code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/web/src/osNotify.ts, apps/web/src/FeedbackAgentLine.tsx, apps/web/src/feedbackNotify.ts, apps/web/src/chatSound.ts, apps/web/src/AgentChats.tsx, apps/server/src/instructions.ts, apps/server/src/oneComputer.ts, apps/server/src/feedbackCloud.ts, apps/server/src/routes/settings.ts]
 ---
 <!-- ko -->
 - **자동으로 하는 일**은 카드 하나에 질문 처리 · 지시 처리 · 자동 검토와, 앱 저장소가 있는 맥이면 앱 피드백 묶음입니다(12/1 전에는 따로 된 쪽). 줄마다 설명은 한 줄이고(11/29), 자세한 동작은 이 절에 둡니다. 자동 검토는 [권한과 자동화 범위](#/about/settings/agent-permissions)에 있습니다.
@@ -20,6 +20,9 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
   - **질문 처리**: 질문은 파일을 읽기만 합니다. 바로면 남기거나 이어 쓰는 즉시 답하고, 직접 부탁이면 다음에 일하는 에이전트가 집어 갑니다. 어느 쪽이든 기록의 반짝이(에이전트에게 보내기)로 지금 보낼 수 있습니다.
   - **지시 처리**는 예전에 기록에 남긴 지시와 에이전트가 이어 쓴 지시에 씁니다. 새 지시는 에이전트 탭 입력란에서 바로 보냅니다. 노트를 고치면 수정 검토에서 승인하고, 한 번에 하나씩 합니다.
   - 하루 한 번은 고른 시각에 모든 프로젝트에서 모아 하며, 그때 맥과 앱이 켜져 있어야 합니다.
+    - 하루 한 번을 고른 컴퓨터가 둘 이상이어도 기록 하나에는 한 컴퓨터만 답합니다(12/27). 먼저 개인 저장소에 기록마다 맡는다고 적고, 1분쯤 뒤에도 그 컴퓨터가 맡고 있을 때만 답합니다. 서버로 정한 컴퓨터가 있어도 같습니다: 이 설정은 컴퓨터마다 따로라, 서버만 답하게 하면 서버에서 하루 한 번을 고르지 않았을 때 아무도 답하지 않습니다.
+    - 다른 컴퓨터가 맡은 기록은 그날 다시 보지 않습니다. 맡은 컴퓨터가 답하지 못해 「대기」로 남으면 다음 날 다시 모읍니다. 맡음은 3시간 뒤 풀립니다.
+    - 개인 저장소에 닿지 않으면 한 시간 동안 다시 해 보고, 그래도 안 되면 다음 날 합니다. 개인 저장소가 없으면 맡지 않고 바로 답합니다.
 - 앱 저장소가 있는 맥에는 같은 카드에 **앱 피드백** 묶음이 더 있습니다.
   - 언제 맡길지: 끔 · 누를 때 · 자동. 누를 때면 피드백 화면의 「에이전트에게 맡기기」로만 맡깁니다. 자동이면 새 차례가 생길 때 · 코멘트를 저장할 때, 메모리와 CPU에 여유가 있는 만큼 에이전트 차례인 것을 가장 최근에 손댄 것부터 동시에 맡기고, 앞서 맡은 대화가 있으면 그 대화에 잇습니다. 피드백 머리줄의 「자동 처리」 스위치도 이 값을 바꿉니다.
   - 언제 합칠지: CI 초록이면 · 승인한 뒤 · 늘 내가.
@@ -57,6 +60,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
 - 피드백의 질문 · 제안은 답만 하고 코드는 고치지 않습니다.
 - 한 차례 한도는 피드백 처리 대화에만 먹습니다.
 - 이 컴퓨터의 자동 처리는 클라우드가 먼저 맡은 항목을 건너뜁니다.
+- 하루 한 번 모아 답할 때 기록 하나에는 한 컴퓨터만 답합니다.
 - 알림 값은 이 브라우저에만 저장됩니다.
 ### 결정
 - **기록의 질문 · 지시에 이 컴퓨터의 Claude가 답할 때를 직접 부탁 · 바로 · 하루 한 번으로 따로 고른다.** (2026-10-29)
@@ -71,6 +75,9 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
   - **Questions**: questions only read files. With Right away it answers as soon as the user leaves or continues one; with When asked the next agent at work picks them up. Either way the user can send one now with the sparkle (Send to agent) on the record.
   - **Instructions** covers instructions left in records earlier and ones an agent continued. New instructions go straight from the Agent tab input box. Note changes wait for the user's approval in Edit review, and one runs at a time.
   - Once a day collects them from every project at the chosen time, and the Mac and the app must be running then.
+    - Even when two or more computers are set to Once a day, only one computer answers each record (12/27). It first writes in the personal repository that it takes the record, and answers only if it still holds it about a minute later. This is the same when a server computer is set: this setting is separate on each computer, so if only the server answered, nobody would answer when the server is not set to Once a day.
+    - A computer does not look again that day at a record another computer took. If that computer could not answer and the record is still waiting, it is collected again the next day. A take lapses after 3 hours.
+    - When the personal repository cannot be reached, the app keeps trying for an hour, then leaves it for the next day. Without a personal repository it answers right away, taking nothing.
 - On a Mac with the app repository the same card also has an **App feedback** group.
   - When to hand off: Off, When I press, Automatic. When I press hands off only through Hand to agent on the Feedback screen. Automatic hands off agent's-turn items when a new turn appears or a comment is saved, as many at once as free memory and CPU allow, the most recently touched first, continuing an earlier conversation if there is one. The Auto handling switch on the Feedback header row changes this value too.
   - When to merge: When CI is green, After I approve, Always me.
@@ -108,6 +115,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
 - Feedback questions and suggestions are only answered, without code changes.
 - The time limit per turn applies only to feedback conversations.
 - Automatic handling on this computer skips items the cloud claimed first.
+- When records are answered once a day, only one computer answers each record.
 - Notification values are saved only in this browser.
 ### Decisions
 - **When Claude on this computer answers questions and instructions from records is picked separately: when asked, right away, or once a day.** (2026-10-29)

@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
 import { keptMockups } from '../appWorktreeTidy.js'
 import { contentTypeOf } from '../materials.js'
+import { withMockupPlace } from '../mockupPlace.js'
 import { WorkbenchError, assertRealInside } from '../workbench.js'
 import { replies } from '../contract.js'
 import { isInside } from '../fsutil.js'
@@ -40,7 +41,7 @@ export function registerAgentMockups(app: FastifyInstance, base: string): void {
     }
     return { files: [...files].sort() }
   })
-  app.get<{ Params: { dir: string; file: string } }>('/api/agent-mockups/:dir/:file', async (req, reply) => {
+  app.get<{ Params: { dir: string; file: string }; Querystring: { place?: string } }>('/api/agent-mockups/:dir/:file', async (req, reply) => {
     const dirs = dirsOf(req.params.dir)
     const name = req.params.file
     const missing = t('시안 폴더에 없는 파일', 'File not in the mockups folder')
@@ -48,6 +49,8 @@ export function registerAgentMockups(app: FastifyInstance, base: string): void {
     const dir = dirs.find((x) => fs.existsSync(path.join(x, name))) ?? dirs[0]!
     const file = assertRealInside(dir, path.join(dir, name), missing)
     const type = path.extname(file).toLowerCase() === '.css' ? 'text/css; charset=utf-8' : contentTypeOf(file)
+    // 크게 보기가 여는 html: 스크롤한 자리를 앱에 알린다 (mockupPlace.ts)
+    if (req.query.place && type.startsWith('text/html')) return reply.type(type).header('cache-control', 'no-store').send(withMockupPlace(await fs.promises.readFile(file, 'utf8')))
     // html은 출처 없는 sandbox, svg는 스크립트 없이 열린다 (app.ts가 모든 /api/ 파일 응답에 붙이는 fileResponseHeaders)
     return reply.type(type).header('cache-control', 'no-store').send(fs.createReadStream(file))
   })
