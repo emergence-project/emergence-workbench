@@ -59,7 +59,7 @@ describe('고위험 영역 목록', () => {
   })
 
   it('사용자의 확인을 적고 명세를 완료로 만드는 코드와 그 시험도 관문의 파일이다 (명세 133 PR 2c)', () => {
-    for (const f of ['apps/server/src/appDocsMarks.ts', 'apps/server/src/appDocsMarks.test.ts', 'apps/server/src/appDocsDone.ts', 'apps/server/src/appDocsDone.test.ts', 'packages/core/src/doc-check.ts', 'packages/core/src/spec-doc.mjs', 'packages/core/src/spec-doc.d.mts']) expect(riskAreaOf(f)?.key, f).toBe('gate')
+    for (const f of ['apps/server/src/appDocsMarks.ts', 'apps/server/src/appDocsMarks.test.ts', 'apps/server/src/appDocsDone.ts', 'apps/server/src/appDocsDone.test.ts', 'packages/core/src/doc-check.ts', 'packages/core/src/spec-doc.mjs', 'packages/core/src/spec-doc.d.mts', 'packages/core/src/spec-lines.mjs']) expect(riskAreaOf(f)?.key, f).toBe('gate')
   })
 
   it('다르게 정한 판단이 사용자의 말인지 가리는 코드도 관문의 파일이다 (명세 133 PR 7)', () => {

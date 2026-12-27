@@ -81,8 +81,25 @@ describe('Markdown 연구노트', () => {
     expect((await get('../../outputs/2026-12-22-plot/link.png')).statusCode).toBe(404)
     expect((await get('../../outputs/2026-12-22-plot/output.yaml')).statusCode).toBe(400)
     expect((await get('../../outputs/2026-12-22-plot/.versions/1/old.png')).statusCode).toBe(400)
-    expect((await get('../../outputs/../../secret.png')).statusCode).toBe(400)
-    expect((await get('../../../secret.png')).statusCode).toBe(400)
+    await a.close()
+  })
+
+  it('노트 폴더 밖이어도 저장소 안의 그림(../../../docs/figures/…)은 내준다. 저장소 밖 · 숨은 폴더 · 그림이 아닌 것은 거절', async () => {
+    const { a, proj, R } = await setup('md-note-repo')
+    const w = (file: string) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, 'picture') }
+    w(path.join(proj, 'docs/figures/fig3.png'))
+    w(path.join(proj, 'docs/plan.md'))
+    w(path.join(proj, '.git/hidden.png'))
+    w(path.join(tmp, 'md-note-outside.png'))
+    fs.symlinkSync(path.join(tmp, 'md-note-outside.png'), path.join(proj, 'docs/figures/out.png'))
+    fs.symlinkSync(path.join(proj, '.git/hidden.png'), path.join(proj, 'docs/figures/git.png'))
+    fs.symlinkSync(path.join(proj, 'docs/plan.md'), path.join(proj, 'docs/figures/text.png'))
+    const get = async (name: string) => (await a.inject({ method: 'GET', url: `${R}/manuscript/asset?file=${encodeURIComponent('workbench/notes/ground/note.md')}&name=${encodeURIComponent(name)}` })).statusCode
+    expect(await get('../../../docs/figures/fig3.png')).toBe(200)
+    // 아직 오지 않은 파일은 없다고 답한다: 화면이 「그림 파일이 아직 없음」으로 적는다
+    expect(await get('../../../docs/figures/none.png')).toBe(404)
+    for (const link of ['out', 'git', 'text']) expect(await get(`../../../docs/figures/${link}.png`), link).toBe(404)
+    for (const name of ['../../../docs/plan.md', '../../../.git/hidden.png', '../../../../md-note-outside.png', path.join(tmp, 'md-note-outside.png')]) expect(await get(name), name).toBe(400)
     await a.close()
   })
 
