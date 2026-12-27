@@ -433,6 +433,9 @@ describe('승인·반려', () => {
     expect(bucket()).toBe('확인 필요')
     expect((await put({})).statusCode).toBe(200)
     expect(bucket()).toBe('완료')
+    // 오래된 화면에서 통과한 것만 승인해도 닫힌 항목이 다시 열리지 않는다
+    expect((await put({ part: true })).statusCode).toBe(400)
+    expect(bucket()).toBe('완료')
     await fb.close()
   })
 

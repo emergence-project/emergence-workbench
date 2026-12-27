@@ -55,6 +55,10 @@ describe('피드백 상태 이름 (12/2 시안 2절: 내가 할 일)', () => {
     const said = (at: string) => ({ ...fixed([], false), review: { verdict: '승인' as const, at, approved: ['ㄱ'] } })
     expect(passedFirst(said('2026-10-31T11:30'))).toEqual([])
     expect(passedFirst(said('2026-10-31T10:30'))).toEqual(['ㄱ'])
+    // 처리와 같은 분의 승인은 합치기가 세지 않으므로 다시 누를 수 있다
+    expect(passedFirst(said(AT))).toEqual(['ㄱ'])
+    // 전체를 승인해 닫은 항목에는 없다
+    expect(passedFirst({ ...fixed([], false), review: { verdict: '승인', at: '2026-10-31T11:30' } })).toEqual([])
   })
   it('수 · ✓ · 단계 줄 「앱에 반영」이 한 규칙 (12/25 피드백 13:44 「일부 반영 9/10인데 체크가 하나도 없어」)', () => {
     const done = [...Array.from({ length: 9 }, (_, i) => ({ text: `조건 ${i}`, pr: true as const })), { text: '남은 조건' }]

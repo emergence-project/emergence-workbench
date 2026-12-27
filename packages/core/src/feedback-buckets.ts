@@ -147,12 +147,13 @@ export function lineApproved(e: Pick<FeedbackItem, 'review'>, text: string): boo
 /**
  * 항목을 닫지 않고 지금 승인할 수 있는 조건: 통과했고 아직 승인하지 않은 줄. 일부 반영이거나 「내가 확인」 조건이 남았을 때만, 아니면 빈 목록.
  * 「내가 확인」만 남은 항목은 고침이 앱에 없으면 볼 수 없으므로, PR을 먼저 합치는 길이 된다 (12/28).
- * 그때는 이 처리 뒤에 한 승인만 센다: 다시 처리해 새 PR이 생기면 지난 승인으로는 합쳐지지 않는다
+ * 그때는 이 처리 뒤에 한 승인만 센다: 합치기(agentFeedbackTick.ts)가 처리보다 뒤인 승인만 보아, 지난 승인이나 같은 분의 승인으로는 합쳐지지 않는다.
+ * 전체를 승인해 닫은 항목에는 없다: 오래된 화면에서 눌러 다시 열리지 않게
  */
 export function approvableLines(e: Pick<FeedbackItem, 'status' | 'review'>): string[] {
   const part = !!partlyDone(e)
-  if (!part && !userChecks(e).length) return []
-  const now = e.review && !(e.status!.handled_at && e.status!.handled_at > e.review.at) ? e.review.approved : undefined
+  if (!part && (!userChecks(e).length || (e.review?.verdict === '승인' && !e.review.approved))) return []
+  const now = e.review && (!e.status!.handled_at || e.review.at > e.status!.handled_at) ? e.review.approved : undefined
   return e.status!.done_when!.filter((d) => !['none', 'user'].includes(doneLineMark(d)) && !(part ? lineApproved(e, d.text) : now?.includes(d.text))).map((d) => d.text)
 }
 /**
