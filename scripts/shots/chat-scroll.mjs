@@ -49,7 +49,7 @@ async function caseOf(name, run) {
 const settle = (page) => page.waitForTimeout(400)
 const open = async (page) => { await page.goto(chatUrl); await page.locator(`${LIST} > li`).nth(70).waitFor({ state: 'attached' }); await settle(page) }
 /** 맨 아래에서 떨어진 거리와, 칸 맨 위에 걸친 답 */
-const where = (page) => page.locator(LIST).evaluate((el) => {
+const where = (page, list = page.locator(LIST)) => list.evaluate((el) => {
   const top = el.getBoundingClientRect().top
   const line = [...el.querySelectorAll(':scope > li[data-at]')].filter((l) => l.getBoundingClientRect().top <= top).pop()
   return { left: Math.round(el.scrollHeight - el.scrollTop - el.clientHeight), line: line?.textContent.slice(0, 5), off: line && Math.round(line.getBoundingClientRect().top - top) }
@@ -173,7 +173,42 @@ await caseOf('chat-latest-fits-text-side', async (page) => {
   await latestFits(page, 'tab', '.ac-tab')
 })
 
-await caseOf('chat-shown-after-hidden', async (page) => {
+// 피드백의 시안 크게 보기 창 옆 대화 (12/27 「시안 크게 보기 창도 한거야..?」): 그 항목을 맡은 대화를 이 대화로 바꿔 끼운다
+await caseOf('chat-viewer-reopens-where-read', async (page) => {
+  const key = (await (await api.get('/api/feedback/all')).json()).entries.find((x) => x.key.startsWith('2026-10-04 14:30')).key
+  await page.route((u) => u.pathname === '/api/agent-chats', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const res = await route.fetch(), body = await res.json()
+    return route.fulfill({ response: res, json: { ...body, app: true, chats: body.chats.map((c) => (c.id === id ? { ...c, state: 'idle', feedback: key } : { ...c, feedback: undefined, bundle: undefined })) } })
+  })
+  await page.route((u) => u.pathname === '/api/settings/agents', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const res = await route.fetch()
+    return route.fulfill({ response: res, json: { ...await res.json(), feedback: 'instant' } })
+  })
+  await page.goto(new URL(`#/feedback/${encodeURIComponent(key)}`, base).href)
+  const viewer = page.locator('[data-ui="그림 크게 보기"]'), list = viewer.locator(LIST)
+  const show = async () => { await page.locator('[data-ui="피드백 시안"] .ac-mockup-pic').first().click(); await list.locator(':scope > li').nth(70).waitFor({ state: 'attached' }); await settle(page) }
+  const spot = () => where(page, list)
+  // 창은 열 때 옆에 둘 대화를 정한다: 보고서 아래에 그 대화가 뜬 뒤에 연다
+  await page.locator(`.fbp-own ${LIST}`).waitFor({ state: 'attached' })
+  await show()
+  assert((await spot()).left < 2, 'The conversation beside the enlarged mockup did not open at the end')
+  await list.hover()
+  await page.mouse.wheel(0, -5000)
+  await settle(page)
+  const read = await spot()
+  assert(read.left > 1000, 'The wheel did not scroll the conversation beside the mockup')
+  await page.keyboard.press('ArrowRight')
+  await settle(page)
+  assert.deepEqual(await spot(), read, 'Turning to the next mockup moved the conversation')
+  await page.keyboard.press('Escape')
+  await viewer.waitFor({ state: 'detached' })
+  await show()
+  assert.deepEqual(await spot(), read, 'The conversation beside the mockup did not reopen where it was read')
+})
+
+await caseOf('chat-shown-after-hidden',async (page) => {
   await page.addInitScript(() => addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.id = 'hide'; s.textContent = '.ac-chat { display: none !important }'; document.head.append(s) }))
   await open(page)
   await page.evaluate(() => document.getElementById('hide')?.remove())

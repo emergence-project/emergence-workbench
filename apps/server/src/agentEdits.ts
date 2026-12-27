@@ -16,7 +16,7 @@ import { t } from './i18n.js'
 import { listNotes, type NoteRow } from './noteList.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 import { canonicalNoteFile, claimLinks, CONCEPT_TEMPLATE, noteRecordTarget, refKey, sameNoteFile } from '@rw/core'
-import { holdHumanEdits, type Suggestion } from './agentSuggest.js'
+import { addsOnly, holdHumanEdits, replaces, type Suggestion } from './agentSuggest.js'
 import { assertUnlocked } from './docs.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 import { validateSubjects } from './subjects.js'
@@ -145,7 +145,7 @@ export interface WriteRequest {
   mine?: Set<string> | null
 }
 
-export interface WriteResult { ok: true; hash: string; changes: number; suggested?: number }
+export interface WriteResult { ok: true; hash: string; changes: number; suggested?: number; replaced?: number }
 
 export function applyEdits(text: string, edits: WriteRequest['edits']): string {
   let out = text
@@ -217,6 +217,8 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
   let next = (plan ? `${infoText(plan.write)}\n\n` : head) + nextBody
   // 제안은 쓰기가 성공한 뒤에 적는다 (keepSuggestions): 쓰기가 409 · 400 · 423으로 실패한 요청의 제안이 사용자 카드로 남지 않게
   const suggest: ((d: StoreData) => void)[] = []
+  /** 갈음한 새 문단의 제안 수: 에이전트에게 알려, 둘 다 필요하면 합쳐 다시 보내게 한다 */
+  let replaced = 0
   if (plan?.held.length) suggest.push((d) => {
     // 칸마다 제안 하나. 같은 칸에 다시 온 제안은 앞의 것을 갈음하되 id는 그대로 둔다
     const at = infoText(plan.write)
@@ -244,23 +246,28 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
     }
     suggest.push((d) => {
       // 같은 문단에 다시 온 제안은 앞의 것을 갈음하되 id는 그대로 둔다 (12/1: 의견을 받은 대화가 같은 도구로 다시 써도 같은 카드가 새 글로 바뀐다)
-      const same = (x: Suggestion) => x.key === key && hold.held.some((h) => h.before === x.before)
-      const was = (d.suggestions ?? []).filter(same)
-      d.suggestions = [...(d.suggestions ?? []).filter((x) => !same(x)),
-        ...hold.held.map((h, k) => { const reason = reasonOf(h); return { id: was.find((x) => x.before === h.before)?.id ?? `${Date.now().toString(36)}-${k}`, key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
+      // 새 문단만 넣는 제안은 다른 대화의 제안과 서로 갈음하지 않는다 (12/27 사용자 결정, replaces)
+      const same = (x: Suggestion) => x.key === key && hold.held.some((h) => replaces({ ...h, chat: req.chat }, x))
+      const was = (d.suggestions ?? []).filter(same), kept = (d.suggestions ?? []).filter((x) => !same(x))
+      replaced = was.filter((x) => addsOnly(x) && !hold.held.some((h) => h.before === x.before && h.after === x.after)).length
+      // 같은 순간에 온 두 대화의 제안이 같은 id를 받지 않게 한다: 승인 · 거절은 id로 한다
+      const stamp = Date.now().toString(36), used = new Set(kept.map((x) => x.id))
+      const newId = (k: number) => { let id = `${stamp}-${k}`; for (let n = 1; used.has(id); n++) id = `${stamp}-${k}-${n}`; return id }
+      d.suggestions = [...kept,
+        ...hold.held.map((h, k) => { const reason = reasonOf(h); return { id: was.find((x) => x.before === h.before)?.id ?? newId(k), key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
     })
   }
   const heldCount = (hold?.held.length ?? 0) + (plan?.held.length ?? 0)
-  const suggested = heldCount ? { suggested: heldCount } : {}
+  const suggested = () => ({ ...(heldCount && { suggested: heldCount }), ...(replaced && { replaced }) })
   const keepSuggestions = () => { if (suggest.length) store.update((d) => { for (const add of suggest) add(d) }) }
-  if (next === st.text) { keepSuggestions(); return { ok: true, hash: st.hash, changes: before ? diffBlocks(splitBlocks(before.base), splitBlocks(st.text)).length : 0, ...suggested } }
+  if (next === st.text) { keepSuggestions(); return { ok: true, hash: st.hash, changes: before ? diffBlocks(splitBlocks(before.base), splitBlocks(st.text)).length : 0, ...suggested() } }
   const hash = writeTarget(io, req.target, next, st.hash)
   keepSuggestions()
   const reasons = req.edits.filter((e) => typeof e.reason === 'string' && e.reason.trim() && e.new.trim())
     .map((e) => ({ text: e.new.trim(), reason: e.reason!.replace(/\s+/g, ' ').trim().slice(0, 300), ...(req.agent && { by: req.agent }), at: now }))
   if (plan && infoReason && infoText(plan.write) !== head.trim()) reasons.push({ text: infoText(plan.write), reason: infoReason, ...(req.agent && { by: req.agent }), at: now })
   const changes = keepForReview(store, { key, target: req.target, title: st.title, before: st.text, after: next, now, agent: req.agent, summary: req.summary, reasons, source: { chat: req.chat, turn: req.turn } })
-  return { ok: true, hash, changes, ...suggested }
+  return { ok: true, hash, changes, ...suggested() }
 }
 
 /** 작다고 했지만 한 문단이나 글자 한도를 넘은 고침이 건드린 문단과 새로 넣은 문단. 자리를 가릴 수 없으면 null: 이 쓰기를 모두 제안으로 */

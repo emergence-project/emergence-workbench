@@ -46,6 +46,7 @@ figure: NoteToolbarFigure
   - 긴 이름은 앞부분과 확장자만 남기고 …으로 줄입니다. 한 노트에 이름이 같은 파일이 둘이면 위 폴더를 붙입니다. 옮기거나 지운 파일은 옆에 「옮김」 · 「지움」이 붙습니다.
   - 7자 이상의 커밋 번호는 파랑 밑줄과 ↗로 보이고, 누르면 GitHub의 그 커밋을 엽니다. GitHub에 올린 커밋만 링크가 됩니다.
   - 저장소에 없는 경로와 커밋, 폴더 없이 이름만 적은 파일, 폴더 경로, 명령 속 경로, 코드 블록은 적은 그대로 보입니다. 노트 파일의 글은 바뀌지 않고, 수정하는 화면에는 칩이 없습니다.
+- Markdown 노트의 `[[개념노트]]`는 읽기 화면과 바로 보기에서 에이전트 답과 같은 초록 칩으로 보입니다(12/27). 논문 번호 [1]은 밑줄 없는 파랑 글자이고, 가리키면 밑줄이 생깁니다.
 - 그림 문단에 작업물 그림을 적으면(`![설명](../../outputs/<작업물>/<파일>)`) 노트에 그 그림이 보입니다. 앞 판과 다른 폴더의 파일은 보이지 않습니다. 이름에 빈칸이나 괄호가 있으면 경로를 `<…>`로 감쌉니다. 감싼 그림에는 그림 번호가 붙지 않고, 컴파일한 PDF에는 아직 들어가지 않습니다.
 - ▶은 노트를 컴파일하고 PDF를 옆 패널에 엽니다.
 - 앱은 저장 중, 충돌, 실패와 그 해결 버튼을 숨기지 않습니다. PDF가 노트보다 오래되었으면 「PDF는 이전 결과」를 보입니다.
@@ -103,6 +104,7 @@ figure: NoteToolbarFigure
   - A long name is shortened with … and keeps its start and its extension. When two files in one note have the same name, the parent folder is added. A moved or deleted file has "Moved" or "Deleted" beside it.
   - A commit number of 7 or more characters shows as a blue underlined link with ↗ and opens that commit on GitHub. Only commits that are on GitHub become links.
   - Paths and commits that are not in the repository, file names without a folder, folder paths, paths inside commands and code blocks show exactly as written. The text in the note file does not change, and the editing view has no chips.
+- `[[concept note]]` in a Markdown note shows as the same green chip as in agent replies, in the reading view and in Live (12/27). A paper number [1] is blue text without an underline, and hovering underlines it.
 - A figure paragraph that names an output picture (`![caption](../../outputs/<output>/<file>)`) shows that picture in the note. Older versions and files in other folders are not shown. When the file name has a space or parentheses, wrap the path in `<…>`. A wrapped picture gets no figure number and is not in the compiled PDF yet.
 - ▶ compiles the note and opens the PDF in the side panel.
 - The app does not hide Saving, Conflict, Failed and their resolve buttons. If the PDF is older than the note, it shows "PDF is an earlier result".

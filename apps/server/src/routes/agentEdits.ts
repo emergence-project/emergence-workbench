@@ -8,7 +8,7 @@ import { conceptFileNameOf, conceptFileOf, conceptIdOfFile, conceptRecordTarget,
 import { agentWrite, AgentEditStore, decide, decideBundle, keepCreatedConcept, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
 import { commitAgentWrite, commitFixRevert, commitTakenSuggestion, repoTopOf } from '../agentCommit.js'
 import { reviewFixes, revertSmall, writeSmall, type SmallFix } from '../agentSmallFix.js'
-import { fileHistory, fileVersions } from '../fileHistory.js'
+import { fileVersions, noteHistory } from '../fileHistory.js'
 import { git } from '../git.js'
 import { repoRelative } from '../repoFiles.js'
 import { collectWrites, type FileWrite } from '../writeLog.js'
@@ -492,7 +492,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const file = repoRelative(root, b.path), id = rid === LIBRARY_RID ? conceptIdOfFile(file) : null
     if (rid === LIBRARY_RID && !id) throw new WorkbenchError(400, t('개념노트가 아닙니다', 'Not a concept note'))
     const target: EditTarget = id ? { kind: 'concept', id } : { kind: 'note', rid, file }
-    const c = (await fileHistory(root, file)).commits.find((x) => x.hash === b.commit || x.short === b.commit)
+    const c = (await noteHistory(root, file)).commits.find((x) => x.hash === b.commit || x.short === b.commit)
     if (!c?.fix) throw new WorkbenchError(404, t('작은 고침의 기록이 아닙니다', 'That commit is not a small fix'))
     // 되돌린 글에 고친 글이 다시 들어 있으면(「끝..」 → 「끝.」) 두 번째 되돌리기가 글을 또 바꾼다
     if (c.fix.reverted) throw new WorkbenchError(409, t('이미 되돌린 고침입니다', 'This fix is already reverted'))

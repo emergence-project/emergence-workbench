@@ -6,6 +6,7 @@ import { useMemo, useRef } from 'react'
 import { useRecordPaint } from './recordPaint'
 import { useFigureZoom } from './figureZoom'
 import { t } from './i18n'
+import { conceptLinkHtml, linkChipClass } from './linkMark'
 import { findOutputMentions, outputChipHtml } from './outputMention'
 
 /**
@@ -111,7 +112,7 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
   })
   text = text.replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_, target: string, alias?: string) => {
     const name = (alias ?? target).trim().replace(/#.*$/, (h) => (alias ? '' : ` › ${h.slice(1)}`))
-    return hold(`<span class="ob-link" role="link" tabindex="0" title="${esc(target.trim())}">${esc(name)}</span>`, name)
+    return hold(conceptLinkHtml(name, `class="ob-link app-link ${linkChipClass('concept')}" role="link" tabindex="0" title="${esc(target.trim())}"`), name)
   })
   if (opts.output) for (const m of findOutputMentions(text, opts.output).reverse()) {
     text = text.slice(0, m.from) + hold(outputChipHtml(m, m.label && md.renderInline(m.label)), m.label ?? m.name) + text.slice(m.to)

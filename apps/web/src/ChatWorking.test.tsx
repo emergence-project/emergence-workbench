@@ -9,7 +9,9 @@ const step = (tool: string, summary: string, done?: boolean): ChatItem => ({ kin
 describe('「작업 중」 줄', () => {
   it('도는 도구와 하는 일을 보인다', () => {
     expect(workingNow({ items: [step('Bash', 'pnpm test', false)] })).toBe('명령 · pnpm test')
-    expect(workingNow({ items: [step('Read', 'note.md')] })).toBe('읽기 · note.md')
+    expect(workingNow({ items: [step('Read', 'note.md')] })).toBe('파일 읽기 · note.md')
+    expect(workingNow({ items: [step('repos_status', '', false)] })).toBe('저장소 상태 보기')
+    expect(workingNow({ items: [step('mcp__openpaper__get_jsx', '', false)] })).toBe('mcp__openpaper__get_jsx')
     expect(workingNow({ items: [step('Task', '옛 기록 찾기', false)] })).toBe('하위 에이전트 · 옛 기록 찾기')
   })
   it('함께 부른 도구 가운데 아직 도는 것을 보인다', () => {

@@ -41,14 +41,25 @@ describe('메모에서 @로 부르기', () => {
   })
   afterAll(async () => { await a.close() })
 
-  it('부른 글인지: 이름이 있으면 그 에이전트, 이름 없는 @ · @모두는 기본, 그 밖은 아님', () => {
+  // 이름 없는 @ · @모두는 화면에 알약이 없으니 서버도 부른 것으로 읽지 않는다 (12/27)
+  const BARE = ['10 @ 5 K에서 잰 값', '@ 이 줄 뜻?', '@: 이 줄 뜻?', '@모두 봐 줘', '@all 봐 줘', '끝에 @']
+
+  it('부른 글인지: 이름이 있으면 그 에이전트, 이름 없는 @ · @모두와 그 밖은 아님', () => {
     expect(calledAgent('@claude: 이게 뭐야?')).toBe('claude-code')
     expect(calledAgent('먼저 읽고 @Gemini 확인해 줘')).toBe('gemini')
-    expect(calledAgent('@ 이 줄 뜻?')).toBe('default')
-    expect(calledAgent('@: 이 줄 뜻?')).toBe('default')
-    expect(calledAgent('@모두 봐 줘')).toBe('default')
-    expect(calledAgent('a@b.com 으로 보낼 것')).toBeNull()
-    expect(calledAgent('@someone 에게 물어보기')).toBeNull()
+    expect(calledAgent('10 @ 5 K에서 잰 값이 맞아? @codex')).toBe('codex')
+    for (const text of [...BARE, 'a@b.com 으로 보낼 것', '@someone 에게 물어보기']) expect(calledAgent(text), text).toBeNull()
+  })
+
+  it('이름 없는 @나 @모두가 든 메모는 메모로 남고, 이어 써도 대화가 열리지 않는다', async () => {
+    const left = []
+    for (const text of BARE) left.push(await add(text))
+    expect(left.map((e) => e.kind)).toEqual(BARE.map(() => '메모'))
+    const asked = await add('10 @ 5 K에서 잰 값이 맞아?', '질문')
+    expect((await a.inject({ method: 'POST', url: `${R}/${asked.id}/reply`, payload: { text: '단위도 봐 줘' } })).statusCode).toBe(200)
+    await new Promise((r) => setTimeout(r, 150))
+    const open = (await chats()).map((c) => c.record?.id)
+    for (const e of [...left, asked]) expect(open).not.toContain(e.id)
   })
 
   it('@claude를 적은 메모는 질문이 되고 읽기만 하는 대화가 답한다', async () => {

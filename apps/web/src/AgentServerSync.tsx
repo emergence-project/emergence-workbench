@@ -2,7 +2,7 @@
 // 대화는 서버에서 돌아 서버의 시작 권한 · 자동 허용 · 하는 일(12/1부터 화면은 자동 검토의 검토자) · 자동 검토를 쓴다. 이 맥 값이 서버와 다르면 한 번 묻고(서버 값으로 맞추기 · 이 맥 값을 서버에 · 따로 두기),
 // 맞춘 뒤에는 화면이 서버 값을 보이고 고치면 서버에 적힌다. 따로 두어도 「서버와 맞춤」 스위치로 언제든 맞춘다.
 // 묻는 줄과 스위치는 대화 기본 설정 › 계정 · 모델 · 노력 맨 위의 서버 띠에, 권한과 자동화 범위에는 누구의 값인지 한 줄만 (12/1 시안 「에이전트 설정 탭 넷」)
-import { AGENT_PREF_KINDS, KIND_ROWS, type AgentPrefKind } from '@rw/core'
+import { AGENT_PREF_KINDS, CHAT_ENVS, KIND_ROWS, type AgentPrefKind } from '@rw/core'
 import type { AgentSettings, AgentSettingsBody } from '@rw/core/contract/settings'
 import type { ReactNode } from 'react'
 import { agentName } from './AgentPick'
@@ -14,9 +14,11 @@ import { Button, TextButton } from './parts/Button'
 type Theirs = NonNullable<NonNullable<AgentSettings['place']>['theirs']>
 
 /** 이 맥 값과 서버 값이 다른 칸의 이름 (자동 검토 · 에이전트 이름 · 대화 기본 설정) */
-export function differences(s: Pick<AgentSettings, 'per' | 'review' | 'kinds' | 'start'>, theirs: Theirs): string[] {
+export function differences(s: Pick<AgentSettings, 'per' | 'review' | 'kinds' | 'start' | 'free'>, theirs: Theirs): string[] {
   const same = (k: AgentPrefKind) => JSON.stringify(s.per[k]) === JSON.stringify(theirs.per[k])
-  const kinds = !!theirs.kinds && (JSON.stringify(s.kinds) !== JSON.stringify(theirs.kinds) || s.start !== theirs.start)
+  // 「묻지 않게 바꾸기」를 누른 환경(free)도 견준다: 이것만 달라도 새 대화의 시작 권한이 다르다
+  const sameFree = CHAT_ENVS.every((e) => !!s.free?.includes(e) === !!theirs.free?.includes(e))
+  const kinds = !!theirs.kinds && (JSON.stringify(s.kinds) !== JSON.stringify(theirs.kinds) || s.start !== theirs.start || !sameFree)
   return [...(s.review !== theirs.review ? [t('자동 검토', 'Automatic review')] : []), ...AGENT_PREF_KINDS.filter((k) => theirs.per[k] && !same(k)).map((k) => agentName(k)), ...(kinds ? [t('대화 기본 설정', 'Conversation defaults')] : [])]
 }
 
@@ -25,6 +27,8 @@ export const pushBody = (s: AgentSettings): AgentSettingsBody => ({
   sync: 'on', review: s.review,
   // 새 설치의 시작 권한 표식도 이 맥과 같게 (없으면 null로 지운다)
   start: s.start ?? null,
+  // 「묻지 않게 바꾸기」를 누른 환경: 누르지 않은 환경도 false로 보내 서버의 표시를 지운다 (빠지면 서버가 지금 값을 둔다)
+  free: Object.fromEntries(CHAT_ENVS.map((e) => [e, !!s.free?.includes(e)])),
   // 새 대화의 값: 이 맥에 없는 칸은 null로 보내 서버에서도 지운다 (서버가 이 맥 값과 같아지게)
   kinds: Object.fromEntries(KIND_ROWS.map((r) => [r, { trust: s.kinds[r].trust ?? null, model: s.kinds[r].model ?? null, effort: s.kinds[r].effort ?? null }])),
   per: Object.fromEntries(AGENT_PREF_KINDS.map((k) => [k, { trust: s.per[k].trust, role: s.per[k].role, auto: s.per[k].auto ?? null }])),

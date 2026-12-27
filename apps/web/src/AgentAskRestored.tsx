@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ChatItem } from './api'
 import { plural, t } from './i18n'
-import { TagButton } from './parts/Tag'
+import { Tag, TagButton } from './parts/Tag'
 import { TextButton } from './parts/Button'
 
 type Ask = Extract<ChatItem, { kind: 'ask' }>
@@ -35,8 +35,8 @@ export function RestoredLine({ it }: { it: Ask }) {
     <div className="ac-restored-wrap">
       <div className={`ac-restored${open ? ' open' : ''}`} data-ui="다시 켠 뒤 카드 시각">
         <span className="muted">{t(`${hm(it.at)} 물음 · ${hm(it.restored.at)} 다시 켜짐`, `Asked ${hm(it.at)} · restarted ${hm(it.restored.at)}`)}</span>
-        {!s ? <span className="ac-since-tag wait">{t('변경사항 세는 중…', 'Checking changes…')}</span>
-          : ok ? <span className="ac-since-tag ok" data-ui="이상 없음 태그"><span className="g solved" aria-hidden />{t('이상 없음', 'No changes')}</span>
+        {!s ? <Tag line dim className="ac-since-tag">{t('변경사항 세는 중…', 'Checking changes…')}</Tag>
+          : ok ? <Tag className="ac-since-tag" data-ui="이상 없음 태그"><span className="g solved" aria-hidden />{t('이상 없음', 'No changes')}</Tag>
             : (
               <TagButton caution type="button" className={`ac-since-warn${open ? ' open' : ''}`} data-ui="바뀐 것 태그" aria-expanded={open} onClick={() => setOpen(!open)}>
                 {s.error ? t('⚠ 변경사항 모름', '⚠ Changes unknown') : s.many ? t('⚠ 변경사항 많음', '⚠ Many changes') : t(`⚠ 변경사항 ${changeCount(s)}`, `⚠ ${changeCount(s)} changed`)} <span aria-hidden>{open ? '▴' : '▾'}</span>
