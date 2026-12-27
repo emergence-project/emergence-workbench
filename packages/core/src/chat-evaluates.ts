@@ -86,8 +86,8 @@ function testSafe(w: Word[]): boolean {
 
 /**
  * 조각 seg 가 printf · test · [ 이면 인자를 식으로 계산하지 않는다고 아는가. 다른 명령이면 늘 그렇다. harmless = 파일로 쓰지 않는 돌려보내기.
- * 돌려보내기는 어디에나 끼어 낱말의 차례를 바꾼다(printf < f '%d' … · < cat printf …). 그래서 낱말에서 완전히 빼고 명령을 찾고,
- * 입력 돌려보내기가 있는 printf · test · [ 는 받지 않는다
+ * 돌려보내기는 어디에나 끼어 낱말의 차례를 바꾼다. 그래서 낱말에서 완전히 빼고 명령을 찾고, 입력 돌려보내기가 있는 printf · test · [ 는 받지 않는다.
+ * 이것만으로는 다 막지 못한다: 파일 이름이 아닌 입력 돌려보내기와 명령 이름 앞에 다른 낱말이 있는 줄은 부르는 쪽(stateOnlyCommand)이 막는다
  */
 export function builtinSafe(seg: string, harmless: RegExp): boolean {
   let text = seg

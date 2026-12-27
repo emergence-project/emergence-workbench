@@ -157,6 +157,17 @@ describe('셸 내장 명령이 따옴표 안의 글을 식으로 계산하는 �
       verdicts([`printf '%s\\n' 'a${s}b'`, `[ "$x" = "a${s}b" ]`, `echo a${s}b`], 'ok')
     }
   })
+  it('builtinSafe 가 보지 않는 두 가지는 stateOnlyCommand 가 막는다: 파일 이름이 아닌 입력 돌려보내기 · 명령 이름 앞의 낱말 (12/27 독립 검토)', () => {
+    const inputs = ['<<< a', '<<<a', '<<E', '<(ls)', '< <(ls)', '<&0', '<& 0', '<>f', '< >f']
+    const before = ['!', '{', 'x=1', 'if', 'then', 'else', 'while', 'time', 'command', 'builtin', 'exec', 'noglob', 'nocorrect', '-', 'do do', 'do !', 'env', 'eval']
+    for (const cmd of [`printf '%d' 'path[${T}]'`, `test -t 'path[${T}]'`, `[ -t 'path[${T}]' ]`]) {
+      verdicts([...inputs, ...before].map((x) => `${x} ${cmd}`), 'no')
+      verdicts(inputs.map((x) => cmd.replace(' ', ` ${x} `)), 'no')
+    }
+  })
+  it('너비를 * 로 받는 서식은 인자가 수 글자여도 막는다', () => {
+    verdicts(["printf '%*d' 5 1", "printf '%*s' 5 a", "printf '%.*f' 2 1.5"], 'no')
+  })
   it('보통의 printf · test · echo 는 그대로 묻지 않는다', () => {
     verdicts([
       "printf 'a\\n'", "printf '%s\\n' a b", 'printf "$HOME\\n"', "printf '%s\\n' {1..5}", "printf '%s\\n' {a,b}", "printf '%03d\\n' 7", "for i in 1 2 3; do printf '%s\\n' $i; done",

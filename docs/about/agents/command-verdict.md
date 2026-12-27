@@ -67,7 +67,7 @@ code:
   - 읽기 전용 대화는 파일이나 git을 고치는 일이 든 줄을 막습니다(12/26). 돌린 명령의 출력은 `/tmp/…`처럼 그대로 적은 임시 폴더의 파일에 받을 수 있습니다. 그 자리를 변수(`$TMPDIR`는 됩니다)나 상대 경로로 적으면 막습니다.
   - 맡긴 일 · 일지 · 흐름 기록 도구도 쓰기로 세어, 읽기 전용 · 계획 승인 전에는 막고 묻기면 묻습니다. 앱 서버의 열쇠는 서버만 쥐고, 앱이 띄우는 git · 에이전트 · 터미널은 물려받지 않습니다.
 - **`printf` · `test` · `[`는 아는 꼴만**(12/26): 중앙 대화가 묻지 않고 돌리는 「상태만 보는 명령」에는 이 셸 내장 명령들의 안전하다고 아는 꼴만 둡니다. 나머지는 묻습니다.
-  - `printf`는 서식이 글자 그대로여야 하고, 역슬래시는 `\n` · `\t` · `\\`만, 자리는 `%%` · `%s` · 수 자리만 됩니다. 글자 자리(`%s`)에는 무엇이든 되고, 수 자리(`%d` · 너비 `*`)가 하나라도 있으면 인자가 모두 글자 그대로이고 그 자리는 수 글자여야 합니다. 그래서 `printf '%d' "$(wc -l < f)"`는 묻고, `%s`로 적으면 묻지 않습니다. 변수를 바꾸는 옵션과, 변수 · 치환이 든 서식에 인자를 붙인 줄은 뺍니다.
+  - `printf`는 서식이 글자 그대로여야 하고, 역슬래시는 `\n` · `\t` · `\\`만, 자리는 `%%` · `%s` · 수 자리만 됩니다. 글자 자리(`%s`)에는 무엇이든 되고, 너비는 수로 적은 것만 됩니다. 수 자리(`%d`)가 하나라도 있으면 인자가 모두 글자 그대로이고 그 자리는 수 글자여야 합니다. 그래서 `printf '%d' "$(wc -l < f)"`는 묻고, `%s`로 적으면 묻지 않습니다. 변수를 바꾸는 옵션과, 변수 · 치환이 든 서식에 인자를 붙인 줄은 뺍니다.
   - `test` · `[`는 연산자가 글자 그대로이고, 변수와 치환은 따옴표로 싸야 합니다(`[ -n "$x" ]`). 수 비교(`-eq` · `-gt`)가 있으면 인자가 모두 글자 그대로여야 합니다. 그래서 `[ "$(ls | wc -l)" -gt 0 ]`는 묻습니다. 변수는 이름만 적은 `"$x"` · `"${x}"` 꼴만 됩니다.
   - 입력을 파일에서 받거나 낱말의 경계가 분명하지 않은 `printf` · `test` · `[`는 뺍니다(12/27). `2>/dev/null`은 됩니다.
   - 배열의 첨자는 수 · `@` · `*`만 됩니다.
@@ -144,7 +144,7 @@ code:
   - Read only conversations block a line that changes files or git (12/26). The output of a command can still go to a file in the temporary folder when the path is written out, like `/tmp/…`. A path given through a variable (other than `$TMPDIR`) or as a relative path is blocked.
   - Tools for delegated tasks, the log and flow records count as writing too: blocked in Read only and before a plan is approved, asked in Ask. Only the server holds the app server's key; git, agents and terminals the app starts do not inherit it.
 - **Only known forms of `printf`, `test` and `[`** (12/26): the "status-only commands", which the central conversation runs without asking, include only the forms of these shell builtins that are known to be safe. Every other form asks.
-  - The format of `printf` must be literal, with only the escapes `\n`, `\t` and `\\` and only the slots `%%`, `%s` and number slots. A text slot (`%s`) takes anything. If there is any number slot (`%d` or a `*` width), every argument must be literal and that slot must hold a written number. So `printf '%d' "$(wc -l < f)"` asks, and the same line with `%s` does not. The option that changes a variable is out. So is a format with a variable or substitution followed by arguments.
+  - The format of `printf` must be literal, with only the escapes `\n`, `\t` and `\\` and only the slots `%%`, `%s` and number slots. A text slot (`%s`) takes anything. A width must be a written number. If there is any number slot (`%d`), every argument must be literal and that slot must hold a written number. So `printf '%d' "$(wc -l < f)"` asks, and the same line with `%s` does not. The option that changes a variable is out. So is a format with a variable or substitution followed by arguments.
   - The operators of `test` and `[` must be literal, and variables and substitutions must be quoted (`[ -n "$x" ]`). With a number comparison (`-eq`, `-gt`), every argument must be literal. So `[ "$(ls | wc -l)" -gt 0 ]` asks. A variable must be a plain name, like `"$x"` or `"${x}"`.
   - `printf`, `test` and `[` that read input from a file, or whose word boundaries are unclear, are out (12/27). `2>/dev/null` is fine.
   - An array subscript may hold only numbers, `@` and `*`.
