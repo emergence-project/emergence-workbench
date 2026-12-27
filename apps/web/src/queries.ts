@@ -100,6 +100,8 @@ export const qk = {
   appFolders: ['app-folders'] as const,
   /** 이 화면에서 터미널을 쓸 수 있는지 (이 컴퓨터에서 연 화면만) */
   terminal: ['terminal'] as const,
+  /** 열려 있는 셸 (알림이 없어 셸을 잇거나 끝낼 때와 목록을 펼칠 때 다시 받는다) */
+  terminalShells: ['terminal-shells'] as const,
   /** 에이전트 대화 (앱 설정 폴더, 연구 저장소 밖). 지금 작업 상태(agentWork)는 모든 프로젝트 것 */
   /** 대화 서버 상태 (새 대화의 서버 | 이 맥 고르기) */
   chatPlace: ['chat-place'] as const,
