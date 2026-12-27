@@ -298,6 +298,8 @@ try {
       await page.route(/\/api\/concepts\/asset\?/, (route) => route.fulfill({ status: 404, json: { error: 'no file' } }))
       await page.route(/\/api\/concepts\/planar-graph$/, async (route) => { const response = await route.fetch(); const json = await response.json(); await route.fulfill({ response, json: { ...json, body: `![[two-level.svg|500]]\n\n${json.body}` } }) })
     }
+    // 예제의 앱 고치기 대화에는 git 작업 폴더가 없다: 서버가 작업 폴더의 파일에 주는 해시만 더해 「수정」이 보이게 한다
+    if (name === 'agent-file-edit') await page.route(/\/api\/researches\/_app[^/]*\/file\?.*body=1/, async (route) => { const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), hash: 'shot' } }) })
     if (name === 'note-figure-repo') {
       await page.goto('about:blank')
       await page.route(/\/manuscript\/part\?file=/, async (route) => {
