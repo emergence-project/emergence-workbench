@@ -6,8 +6,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { specLinkOf } from './contract/agentWork.js'
-import { branchAgent, changedAfterApproval, linkSpecPrs, readSpecDoc, specApproval, okKey, type SpecPr } from './spec-doc.mjs'
+import { branchAgent, changedAfterApproval, readSpecDoc, specApproval, okKey, type SpecPr } from './spec-doc.mjs'
 import { realFrom } from './spec-evidence.mjs'
+import { linkSpecPrs } from './spec-progress.mjs'
 
 const file = '.agents/specs/200-sample.md'
 const doc = (o: { front?: string; conditions?: string; approval?: string; extra?: string } = {}) => `---
@@ -125,6 +126,7 @@ describe('칸', () => {
     const count = (c: string) => readSpecDoc(doc({ conditions: c }), { file }).conditions.done
     expect(count('- [x] C1. 하나 (시험)')).toBe(0)
     expect(count('- [x] C1. 하나 (시험)\n  - 근거: 돌려 봤다')).toBe(0)
+    expect(count('- [x] C1. 하나 (시험)\n  - 근거: a/b.test.ts'), '백틱 없이 적은 경로').toBe(0)
     expect(count('- C1. 하나 (시험)\n  - 근거: #8')).toBe(0)
     expect(count('- [x] C1. 하나 (시험)\n  - 근거: `a/b.test.ts`')).toBe(1)
     expect(count('- [x] C1. 하나 (시험 · 사용자 확인)\n  - 근거: #8')).toBe(0)
@@ -186,7 +188,7 @@ describe('칸', () => {
 it('설치 없이 node만으로 돈다 (agent-dev-status.mjs가 쓴다)', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-doc-'))
   try {
-    fs.copyFileSync(fileURLToPath(new URL('./spec-doc.mjs', import.meta.url)), path.join(dir, 'spec-doc.mjs'))
+    for (const f of ['spec-doc.mjs', 'spec-words.mjs']) fs.copyFileSync(fileURLToPath(new URL(`./${f}`, import.meta.url)), path.join(dir, f))
     fs.writeFileSync(path.join(dir, 'a.mjs'), `import { specApproval } from './spec-doc.mjs'\nconsole.log(specApproval('**승인.** 2026-12-24').approved)\n`)
     expect(execFileSync(process.execPath, [path.join(dir, 'a.mjs')], { encoding: 'utf8' }).trim()).toBe('true')
   } finally { fs.rmSync(dir, { recursive: true }) }
