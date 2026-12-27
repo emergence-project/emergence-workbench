@@ -787,6 +787,8 @@ export const DEFAULT_SCREENS = [
   ['concept-tab-missing', '#/r/{rid}/c/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 그림 파일이 아직 오지 않은 개념노트 (12/27): 글과 그림 응답은 shots.mjs가 끼운다
   ['concept-figure-missing', '#/library/t/planar-graph', '개념노트'],
+  // 노트 폴더 밖, 저장소 안의 그림을 부른 노트 (12/27): 글만 shots.mjs가 끼우고 그림은 예제 서버가 내준다
+  ['note-figure-repo', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
   // 보고서 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 작업 파일의 마지막 커밋(codex)이 보인다
   ['task-report-changed', '#/r/{rid}/k/2026-10-07-five-color-check', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   // 그림 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 프로젝트 그림의 마지막 커밋(쓴 날짜 · 누가)이 보인다
