@@ -14,6 +14,7 @@ summary:
   en: When an agent changes a paragraph the user wrote through the app, the text stays as it is and the change stays as a suggestion. It goes into the file only when the user approves it, and the user's comment goes to the agent conversation that made the suggestion and is also kept as a memo in the records. Notes and concept notes work the same.
 code:
   - apps/web/src/NoteSuggestions.tsx
+  - apps/web/src/BodyEdit.tsx
   - apps/web/src/SuggestionReview.tsx
   - apps/web/src/suggestionView.ts
   - apps/web/src/suggestionText.ts
@@ -34,6 +35,8 @@ was: [project/suggestions]
 - 번호는 본문의 차례이고, 본문의 태그와 패널이 같습니다. 본문의 바뀐 글이나 태그를 누르면 패널의 그 제안으로 가고, 패널의 제안을 누르면 본문이 그 자리로 갑니다.
 - 패널의 제안에는 바뀐 낱말만 보입니다. 에이전트의 이유가 첫 댓글이고, 주고받은 말은 그 아래 「ㄴ」로 이어집니다. 끝의 「답글」에 묻거나 고칠 점을 적습니다. 본문에서 자리를 찾지 못한 제안은 그렇다고 적고 이전 글과 새 글을 모두 보입니다.
 - 버튼은 어느 제안이나 댓글 · 수정 · 거절 · 승인 차례입니다. 「수정」은 새 글을 직접 고쳐 승인합니다. 이미 노트에 쓴 고침을 거절하면 그 부분이 수정 전 글로 돌아갑니다.
+- 「수정」을 누르거나 본문의 바뀐 곳을 두 번 누르면 본문의 그 문단에 커서가 생겨 그 자리에서 고칩니다. 글자 모양과 자리는 읽을 때와 같고, 왼쪽 줄 하나가 고치는 문단을 알립니다. 수식과 인용은 커서가 들어갔을 때만 원문으로 보입니다. 패널의 그 제안에는 「본문에서 고치는 중」이 보입니다. 본문에 자리가 없는 제안은 패널에서 고칩니다.
+- 「저장하고 승인」이나 ⌘↵를 누르면 고친 글이 노트에 들어가고 제안이 끝납니다. 「취소」나 Esc를 누르면 파일과 제안이 그대로입니다. 다른 곳을 눌러도 저장하지 않고, 적던 글은 다른 패널에 다녀와도 남습니다. 고치는 사이 그 문단이 바뀌었으면 저장하지 않고 지금 글을 위에 보입니다. 그때는 「적은 글로 바꾸기」를 눌러야 바뀝니다.
 - 한 차례에 낸 제안이 둘 이상이면 한 줄 머리로 묶습니다. 머리에는 접기, 수, ⋯(대화 보기 · 모두 거절), 「모두 승인」이 있습니다. 접은 묶음에는 「모두 승인」이 없습니다.
 - 하나를 정하면 다음 제안으로 가고 본문도 그 자리로 갑니다. ↑ · ↓로 제안을 옮기고 ⌘↵로 승인합니다. 입력란 안에서는 이 단축키가 듣지 않습니다. 패널 머리줄의 「넓게 보기」는 왼쪽의 「수정 검토」 화면을 엽니다.
 - 수정 검토 화면과 에이전트 대화에서는 제안이 판단 카드로 보입니다. 카드는 바꿀 글 줄과 새 글 줄을 따로 보이고, 바뀐 낱말만 칠합니다. 절반 넘게 바뀐 문단은 바뀐 문장만 칠하고, 그대로 남은 문장이 없으면 줄 전체를 칠합니다. 카드는 에이전트 · 이유 · 시각도 적습니다.
@@ -120,6 +123,8 @@ was: [project/suggestions]
 - The numbers follow the order in the body and are the same on the tags and in the panel. Click changed text or a tag in the body to go to that suggestion in the panel, and click a suggestion in the panel to go to its place in the body.
 - A suggestion in the panel shows only the changed words. The agent's reason is the first comment, and replies follow under it. The user asks or says what to change in "Reply" at the end. A suggestion whose place was not found in the body says so and shows the old and the new text in full.
 - Every suggestion has the same buttons in the same order: Comment, Edit, Reject, Approve. "Edit" lets the user change the new text and approve it. Rejecting a change already in the note puts back the text from before.
+- "Edit", or a double-click on changed text in the body, puts the cursor in that paragraph of the body, and the user edits it in place. The text keeps the look and position it has when reading, and one line on the left marks the paragraph. Math and citations show their source only when the cursor is in them. The suggestion in the panel says "Editing in the note". A suggestion with no place in the body is edited in the panel.
+- "Save and approve" or ⌘↵ puts the edited text into the note and closes the suggestion. "Cancel" or Esc leaves the file and the suggestion as they are. A click elsewhere saves nothing, and the text stays when the user visits another panel. If the paragraph changed meanwhile, nothing is saved and the current text shows above. Then only "Replace with my text" replaces it.
 - Two or more suggestions made in one turn are grouped under a one-line header with fold, the count, ⋯ (show the conversation, reject all) and "Approve all". A folded group has no "Approve all".
 - After one is decided, the next suggestion is selected and the body goes there. ↑ and ↓ move between suggestions and ⌘↵ approves. These keys do nothing inside a text box. "Wide view" in the panel header opens the "Edit review" screen of the left sidebar.
 - On the edit review screen and in agent conversations a suggestion shows as a decision card. A card shows the line to replace and the new line apart, and paints only the changed words. When more than half of the paragraph changed it paints only the changed sentences, and when no sentence stayed the same it paints the whole line. The card also names the agent, the reason and the time.

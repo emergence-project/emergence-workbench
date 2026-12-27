@@ -4,6 +4,7 @@
  */
 import { isInfo } from '@rw/core/contract/conceptInfo'
 import { partsOf, squash, type Side } from './diffWeave'
+import type { Around } from './notePreview'
 import type { ReviewItem } from './reviewItems'
 import { placeKey, shownHas } from './suggestionText'
 
@@ -27,6 +28,12 @@ export function drawer(render: (md: string) => string): Draw {
 /** 이 제안에서 본문에 자리가 있을 수 있는가: 정보의 고침과 LaTeX 노트는 없다 */
 export const inBodyKind = (x: Pick<ReviewItem, 'before' | 'after' | 'target'>) =>
   !isInfo(x.before) && !isInfo(x.after) && (x.target.kind === 'concept' || x.target.file.endsWith('.md'))
+
+/** 고치는 문단의 앞뒤 글 (번호를 노트 전체에서 세려고). 문단이 노트에 없으면(지운 문단 · 새 문단) 노트의 끝으로 본다 */
+export function aroundOf(note: string, own: string): Around {
+  const at = own.trim() ? note.indexOf(own) : -1
+  return at < 0 ? { before: `${note}\n\n`, after: '' } : { before: note.slice(0, at), after: note.slice(at + own.length) }
+}
 
 export interface Place { own: Element[]; other: Element[]; side: Side; at?: { after?: Element; before?: Element } }
 

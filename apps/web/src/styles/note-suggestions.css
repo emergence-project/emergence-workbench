@@ -20,6 +20,18 @@ img.rv-del, canvas.rv-del { outline-color: var(--paint-pink); }
 .ns-host.is-line > .ns-tag { margin-left: 0; }
 .ns-tag::after { content: attr(data-label); }
 .ns-tag:focus-visible { outline: 2px solid var(--focus-line); outline-offset: 1px; }
+/* 본문에서 고치는 문단 (BodyEdit.tsx): 상자 없이 읽을 때와 같은 글자 · 자리. 왼쪽 줄 하나가 고치는 문단을 알린다 */
+.ns-off { display: none !important; }
+.ns-host.is-edit { display: block; margin: .5em 0 var(--sp-3); }
+.ns-edit { position: relative; }
+.ns-edit::before { content: ""; position: absolute; inset: 2px auto 2px calc(-1 * var(--sp-3)); width: 2px; border-radius: var(--r-xs); background: var(--focus-line); }
+.ns-edit > .cn-edit-live .cm-scroller { font: inherit; line-height: inherit; overflow: visible; }
+.ns-edit > .cn-edit-live .cm-content { max-width: none; padding: 0; }
+.ns-edit > .cn-edit-live .cm-line { padding: 0; }
+.ns-edit .cn-edit-src { overflow: visible; }
+.ns-edit-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-top: var(--sp-1); font-size: var(--fs-sm); user-select: none; }
+.ns-edit-acts .sp { flex: 1; }
+.ns-edit p.error-text { margin: 0 0 var(--sp-1); font-size: var(--fs-sm); }
 
 /* 「수정 검토」 칸: 바깥 상자 없이 칸의 폭을 다 쓴다. 제안 사이는 옅은 선 하나, 보고 있는 제안만 옅은 바탕 */
 .rvp { padding: var(--sp-1) var(--sp-2); }

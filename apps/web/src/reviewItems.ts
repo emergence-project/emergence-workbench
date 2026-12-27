@@ -98,5 +98,7 @@ export const heldReview = (s: EditSuggestion) => {
   const h: EditHunk = { id: s.id, b0: 0, b1: 0, c0: 0, c1: 0, base: s.before, current: s.after, ...(s.section && { section: s.section }) }
   return { h, rv: { key: heldKey(s), title: s.title, target: s.target, hunks: [h] } }
 }
+/** 이 제안에 적는 글을 쥐는 곳 */
+export const hunkAt = (x: ReviewItem) => x.edit ?? heldReview(x.s!)
 /** 적던 글이 이어질 수 있는 검토의 key: 이 밖의 글은 「적던 글이 남아 있습니다」로 보인다 */
 export const openKeys = (reviews: readonly { key: string }[], suggestions: readonly EditSuggestion[]): string[] => [...reviews.map((r) => r.key), ...suggestions.map(heldKey)]

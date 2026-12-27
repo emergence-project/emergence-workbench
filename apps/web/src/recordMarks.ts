@@ -23,8 +23,8 @@ function visibleText(root: HTMLElement): { text: string; points: (TextPoint | nu
       return
     }
     if (!(node instanceof HTMLElement)) return
-    // .rv-foreign: 수정 검토가 끼워 보인 글. 노트 파일에 없다 (diffWeave.ts)
-    if (node.matches('.katex-mathml, .md-eqno, .md-secno, .md-figno, .memo-path-note, .rv-foreign, script, style, [hidden]')) return
+    // .rv-foreign: 수정 검토가 끼워 보인 글, .ns-host: 그 태그와 본문에서 고치는 글. 노트 파일에 없다 (diffWeave.ts · NoteSuggestions.tsx)
+    if (node.matches('.katex-mathml, .md-eqno, .md-secno, .md-figno, .memo-path-note, .rv-foreign, .ns-host, script, style, [hidden]')) return
     // A formula reads as its TeX source between $ marks, as in the note source, so a selection
     // that starts or ends inside rendered math still maps to the source (10/7 12:12).
     // 작업물 · 파일 칩은 이름을 보이지만 원문은 경로다: 고른 글을 원문에서 찾게 경로로 읽는다 (12/22 · 12/23)

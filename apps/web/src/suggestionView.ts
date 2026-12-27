@@ -1,5 +1,6 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import type { EditTarget } from './api'
+import { t } from './i18n'
 import { openRight } from './noteScreen'
 import type { Draw } from './reviewPlace'
 import { go, type Route } from './router'
@@ -88,6 +89,22 @@ export function takeSpot(ids: readonly string[]): { id: string; text?: string } 
   set({ spot: null })
   return Date.now() - s.at < SPOT_MS ? s : null
 }
+
+/** 본문에서 고치기를 막 시작한 제안과 커서를 둘 곳. 다른 패널에 다녀와 다시 뜬 편집기는 커서를 받지 않는다 */
+type Caret = { x: number; y: number } | 'end'
+let begun: { id: string; at: number; caret: Caret } | null = null
+export function beginBodyEdit(id: string, caret: Caret = 'end') { begun = { id, at: Date.now(), caret } }
+export const caretFor = (id: string): Caret | 'none' => (begun?.id === id && Date.now() - begun.at < 2000 ? begun.caret : 'none')
+
+/** 본문에서 고친 글의 저장은 칸이 맡는다: 정한 뒤 다음 제안으로 가는 일이 칸의 단추와 같다. 돌려주는 글 = 저장하지 못한 까닭 */
+type Save = (id: string, text: string) => Promise<string | null>
+let saver: Save | null = null
+export function useReviewSaveOwner(save: Save) {
+  const now = useRef(save)
+  now.current = save
+  useEffect(() => { const mine: Save = (id, text) => now.current(id, text); saver = mine; return () => { if (saver === mine) saver = null } }, [])
+}
+export const saveSuggestion: Save = async (id, text) => (saver ? saver(id, text) : t('「수정 검토」 패널을 열면 저장할 수 있습니다.', 'Open the Edit review panel to save.'))
 
 /** 수정 검토 칸이 보이는 동안 알린다 */
 export function useReviewShownOwner(shown: boolean) {

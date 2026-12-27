@@ -22,7 +22,7 @@ import { useDocItems, useReviewActions, useReviewCount } from './reviewData'
 import { groupsOf, heldReview, inOrder, nextOf, openKeys, type ReviewGroup, type ReviewItem } from './reviewItems'
 import { drawer } from './reviewPlace'
 import { LIBRARY_SCOPE } from './SuggestionReview'
-import { inReviewTarget, showSuggestionSpot, useReviewShownOwner, useSuggestionReview } from './suggestionView'
+import { inReviewTarget, showSuggestionSpot, useReviewSaveOwner, useReviewShownOwner, useSuggestionReview } from './suggestionView'
 import { chooseRecordFilter, chooseRecordPlace } from './workRecords'
 
 /** 본문에 있는 쪽의 글 */
@@ -66,18 +66,20 @@ export function SuggestionReviewPane() {
     if (catchKeys.current === focus) { catchKeys.current = null; el.focus({ preventScroll: true }) }
   }, [focus, nonce, shown, flat.length])
   const pick = (x: ReviewItem, keys = false) => { if (keys) catchKeys.current = x.id; showSuggestionSpot(x.id, x.target, inFile(x)) }
-  /** 정하고, 되면 다음 제안으로 */
-  const settle = async (gone: string[], work: () => Promise<number | void>): Promise<boolean> => {
+  /** 정하고, 되면 다음 제안으로. 돌려주는 글 = 정하지 못한 까닭 */
+  const settle = async (gone: string[], work: () => Promise<number | void>): Promise<string | null> => {
     setBusy(true); setFail(null)
     try {
       const kept = await work()
       if (kept) setFail(keptLine(kept))
       const id = nextOf(flat, gone), next = id && flat.find((x) => x.id === id)
       if (next) pick(next, true)
-      return true
-    } catch (e) { setFail(e instanceof Error ? e.message : String(e)); return false } finally { setBusy(false) }
+      return null
+    } catch (e) { const why = e instanceof Error ? e.message : String(e); setFail(why); return why } finally { setBusy(false) }
   }
   const decide = (x: ReviewItem, take: boolean, text?: string) => settle([x.id], () => acts.decide(x, take, text))
+  // 본문에서 고친 글도 여기서 저장한다 (BodyEdit.tsx)
+  useReviewSaveOwner(async (id, text) => { const x = items.find((v) => v.id === id); return x ? decide(x, true, text) : t('이 제안이 목록에 없습니다.', 'This suggestion is no longer in the list.') })
   const decideAll = (g: ReviewGroup, take: boolean) => settle(g.items.map((x) => x.id), () => acts.decideAll(g, take))
   const press = (e: React.KeyboardEvent) => {
     if (e.target instanceof Element && e.target.closest('textarea, input, select, [contenteditable="true"], [role="menu"]')) return

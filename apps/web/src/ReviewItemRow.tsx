@@ -10,7 +10,7 @@ import { InfoEdit, InfoText } from './ConceptInfoDiff'
 import { onlySpacing } from './diffPaint'
 import { changedRuns } from './diffWeave'
 import { answerText, talksOf, talkTurn, talkWhen } from './editTalk'
-import { heldReview, type ReviewItem } from './reviewItems'
+import { hunkAt, type ReviewItem } from './reviewItems'
 import { useHunkDraft } from './hunkEdit'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -23,6 +23,7 @@ import { Tag } from './parts/Tag'
 import { qk } from './queries'
 import { inBodyKind, type Draw } from './reviewPlace'
 import { opinions, recordPlace, ReviseLine, revisingNow } from './SuggestionReview'
+import { beginBodyEdit } from './suggestionView'
 import { localStamp, shortStamp } from './taskView'
 
 const when = (iso: string) => shortStamp(localStamp(Date.parse(iso)))
@@ -86,9 +87,10 @@ export function ReviewItemRow({ x, n, scope, on, applied, draw, inBody, bodyShow
   /** 읽는 본문이 떠 있다 (고치는 중이 아니다) */
   bodyShown: boolean
   busy: boolean; chat?: { rid: string; id: string }
-  onPick(): void; onDecide(take: boolean, text?: string): Promise<boolean>; onSent(): void; itemRef: Ref<HTMLElement>
+  /** onDecide가 돌려주는 글 = 정하지 못한 까닭 */
+  onPick(): void; onDecide(take: boolean, text?: string): Promise<string | null>; onSent(): void; itemRef: Ref<HTMLElement>
 }) {
-  const d = x.edit ?? heldReview(x.s!)
+  const d = hunkAt(x)
   const edit = useHunkDraft(d.rv, d.h, 'edit'), ask = useHunkDraft(d.rv, d.h, 'ask'), talk = useEditTalk(x)
   const [opinion, setOpinion] = useState(() => (x.s && opinions.get(x.s.id)) ?? '')
   /** 의견을 보낸 뒤 목록이 revising을 알려 오기 전까지: 서버가 답한 그 제안 */
@@ -124,7 +126,7 @@ export function ReviewItemRow({ x, n, scope, on, applied, draw, inBody, bodyShow
       onSent()
     } catch (e) { setFail(e instanceof Error ? e.message : String(e)) } finally { setSending(false) }
   }
-  const save = () => { if (edit.text !== null && !stop) void onDecide(true, edit.text).then((ok) => { if (ok) edit.close() }) }
+  const save = () => { if (edit.text !== null && !stop) void onDecide(true, edit.text).then((why) => { if (why === null) edit.close() }) }
   const pick = (e: React.MouseEvent) => {
     if (e.target instanceof Element && e.target.closest('button, a, textarea, input, summary') || window.getSelection()?.isCollapsed === false) return
     onPick()
@@ -139,14 +141,15 @@ export function ReviewItemRow({ x, n, scope, on, applied, draw, inBody, bodyShow
         {applied && <Tag line>{t('노트에 반영됨', 'In the note')}</Tag>}
         <span className="sp" />
         {canTalk && act(Icon.comment, t('댓글', 'Comment'), '제안 의견', () => setOpen(!open), t('댓글: 묻거나 고칠 점을 적으면 에이전트가 답하거나 다시 고칩니다', 'Comment: the agent answers or revises'), open)}
-        {act(Icon.pencil, t('수정', 'Edit'), '고치기 버튼', () => { onPick(); if (edit.text === null) edit.write(x.after) }, t('수정: 이 글을 직접 고쳐 승인합니다', 'Edit: change this text yourself and approve it'))}
+        {act(Icon.pencil, t('수정', 'Edit'), '고치기 버튼', () => { onPick(); if (edit.text === null) { beginBodyEdit(x.id); edit.write(x.after) } }, inBody ? t('수정: 본문에서 바로 고쳐 승인합니다', 'Edit: change this text in the note and approve it') : t('수정: 이 글을 직접 고쳐 승인합니다', 'Edit: change this text yourself and approve it'))}
         {act(Icon.x, t('거절', 'Reject'), '제안 버리기', () => void onDecide(false), x.edit ? t('거절: 이 부분을 수정 전 글로 되돌립니다', 'Reject: put back the text from before the edit') : t('거절: 제안을 버립니다 (노트는 그대로)', 'Reject: drop the suggestion (the note stays as it is)'))}
         {act(Icon.approve, t('승인', 'Approve'), '제안 받기', () => void onDecide(true), x.edit ? t('승인 (파일은 그대로)', 'Approve (the file stays as it is)') : t('승인: 이 글을 노트에 씁니다', 'Approve: writes this text into the note'))}
       </div>
       <div data-ui="제안 바뀐 줄"><ChangedWords x={x} draw={draw} inBody={inBody} /></div>
       {bodyShown && !inBody && inBodyKind(x) && <p className="t-meta rvp-note">{t('본문에서 자리를 찾지 못했습니다.', 'Its place in the note was not found.')}</p>}
       {sources.length > 0 && <p className="t-meta rvp-note" data-ui="출처 줄">{t('출처 링크', 'Source link')}: <ClaimSources rid={scope} refs={sources} /></p>}
-      {edit.text !== null && <div className="rvp-edit" onKeyDown={(e) => {
+      {edit.text !== null && inBody && <p className="t-meta rvp-note" data-ui="본문에서 고치는 중">{t('본문에서 고치는 중', 'Editing in the note')}</p>}
+      {edit.text !== null && !inBody && <div className="rvp-edit" onKeyDown={(e) => {
         if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); save() }
         else if (e.key === 'Escape' && edit.text === x.after) { e.stopPropagation(); edit.close() }
       }}>

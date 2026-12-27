@@ -27,7 +27,7 @@ code:
 ---
 <!-- ko -->
 - 사용자의 문단은 라이브러리 git 기록에서 마지막으로 고친 이가 사용자인 문단입니다. 아직 올리지 않은 글도 사용자의 문단입니다.
-- 에이전트가 사용자의 문단을 고치려 하면 파일은 그대로입니다. 오른쪽 레일의 「수정 검토」 패널을 열면 읽기 화면에 뺀 글과 넣은 글이 제자리에 보이고 뒤에 「제안 n」 태그가 붙습니다. 패널을 닫았거나 고치는 중에는 제안 표시가 보이지 않습니다.
+- 에이전트가 사용자의 문단을 고치려 하면 파일은 그대로입니다. 오른쪽 레일의 「수정 검토」 패널을 열면 읽기 화면에 뺀 글과 넣은 글이 제자리에 보이고 뒤에 「제안 n」 태그가 붙습니다. 바뀐 곳을 두 번 누르거나 「수정」을 누르면 그 문단을 본문에서 바로 고칩니다. 패널을 닫았거나 노트 전체를 고치는 중에는 제안 표시가 보이지 않습니다.
 - 작은 실수는 바로 고치고 버전 기록에 남깁니다. 확인한 노트와 잠긴 노트는 모두 제안으로 남습니다(12/26, 명세 136). 노트의 제안과 같습니다.
 - 패널은 이 노트의 제안을 본문과 같은 번호의 한 목록으로 보입니다. 본문의 바뀐 글이나 태그를 누르면 패널의 그 제안으로, 패널의 제안을 누르면 본문의 그 자리로 갑니다. 연구노트의 제안과 같은 부품입니다.
 - 「승인」한 문단만 파일에 들어갑니다(사용자의 커밋, 에이전트는 공동 작성자). 「거절」은 파일을 그대로 둡니다. 그사이 그 문단을 고쳤으면 승인되지 않고 제안은 남습니다.
@@ -81,7 +81,7 @@ code:
 
 <!-- en -->
 - The user's paragraph is a paragraph that, in the library's git history, the user changed last. Text that is not committed yet is also the user's.
-- When an agent tries to change the user's paragraph, the file stays as it is. When the "Edit review" pane of the right rail is open, the reading view shows removed and added text in place, followed by a "Suggestion n" tag. The marks are hidden when the pane is closed and while the user edits.
+- When an agent tries to change the user's paragraph, the file stays as it is. When the "Edit review" pane of the right rail is open, the reading view shows removed and added text in place, followed by a "Suggestion n" tag. A double-click on changed text, or "Edit", lets the user edit that paragraph right in the body. The marks are hidden when the pane is closed and while the user edits the whole note.
 - Small mistakes are fixed at once and stay in the version history. In a reviewed or locked note every change stays as a suggestion (12/26, spec 136). This works as for note suggestions.
 - The pane shows this note's suggestions as one list with the same numbers as the body. Click changed text or a tag in the body to go to that suggestion in the pane, and click a suggestion in the pane to go to its place in the body. It is the same part that research notes use.
 - Only a paragraph that the user approves with "Approve" goes into the file (the user's commit, with the agent as co-author). "Reject" leaves the file as it is. If the user changed the paragraph in the meantime, it is not approved and the suggestion stays.
