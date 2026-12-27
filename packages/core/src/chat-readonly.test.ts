@@ -159,6 +159,9 @@ describe('판정을 빠져나가던 문법 (11/20 보안 검토)', () => {
       '< /bin/cat touch a', '</bin/cat touch a', 'ls; < /bin/ls rm a', 'ls | < cat tee a', 'for x in a; do < /bin/cat touch $x; done', '< "/bin/cat" touch a', "<'cat' touch a",
       '< /bin/cat < b touch a', '2>/dev/null < /bin/cat touch a', 'echo $(< /bin/cat touch a)', '< $HOME/cat touch a', '0< /bin/cat touch a', '< /bin/cat sort -o a b',
       'gh api a -H < b -XGET -f t=x', 'sort < b -o a', 'uniq a < b c', '< cat', 'cat < {a,b}', 'cat < a[1]', 'cat < $x[1]', 'cat < a"',
+      // 독립 검토 (12/27): 셸이 나누지 않는 빈칸 · 돌려보내기만 있는 do · for 의 머리 · 두 자리 번호
+      '< cat\rcat touch a', '< echo\u3000test touch a', 'cat < a\u00a0b', 'for x in a; do < cat; done', 'for f in a < "b c"; do find . -name $f; done', '< cat for x in a\nfind . -name $x',
+      'uniq a < -s 12< -f', 'uniq a "b"2< c', 'uniq a \\ 2< c',
     ]) expect(stateOnlyCommand(c, w), c).toBe('no')
     for (const c of [
       'cat < a.txt', 'wc -l <src/a.ts', 'wc -l<a.ts', 'cat 0< a', 'sort -u < "내 노트.md" | head -3', 'wc -l < 노트/가.md', "grep '<div>' a.html", 'grep x < "$HOME/a"', 'for f in a b; do wc -l < $f; done',

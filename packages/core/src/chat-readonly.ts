@@ -469,7 +469,7 @@ const HASHES = /^\s*git\s+(merge-base(\s+--(octopus|fork-point|all))*|rev-parse(
 const FETCH_PROGRAMS: Record<string, Rule> = { ...PROGRAMS, git: gitRule(GIT_FETCH) }
 
 /** 끝이 분명한 입력 파일의 이름: 글자 · 한 낱말의 변수 · 따옴표로 싼 글로만 되고, 빈칸이나 다음 기호에서 끝난다 */
-const INPUT_NAME = /^[ \t]*(?:[\p{L}\p{M}\p{N}_./~@%+,:=-]|\\ |\$\{\w+\}|\$\w|"[^"`\\]*"|'[^']*')+(?=[\s<]|$)/u
+const INPUT_NAME = /^[ \t]*(?:[\p{L}\p{M}\p{N}_./~@%+,:=-]|\\ |\$\{\w+\}|\$\w|"[^"`\\]*"|'[^']*')+(?=[ \t<]|$)/u
 /**
  * 조각 하나를 낱말로 읽은 것들 (12/27). 입력 돌려보내기(< 파일)가 있으면 그 이름을 낱말로 남긴 읽기와 뺀 읽기 둘이고, 둘 다 통과해야 한다:
  * 이름은 셸에서 낱말이 아니라서, 남긴 읽기만 보면 이름이 명령이나 옵션의 값 자리를 차지해 진짜 낱말을 가린다.
@@ -479,15 +479,19 @@ function readings(seg: string): string[][] | null {
   const text = seg.replace(HARMLESS_REDIRECT, ' ')
   const kept = words(text.replace(/<\s*/g, ' ')).map(unmask)
   let rest = '', at = 0
-  for (const m of bare(text).matchAll(/(?<!\S)\d+<|</g)) {
+  for (const m of bare(text).matchAll(/\d*</g)) {
     const end = m.index + m[0].length, name = INPUT_NAME.exec(text.slice(end))
-    if (!name) return null
+    // < 에 붙은 숫자는 앞이 빈칸인 한 자리일 때만 번호로 읽는다: 그 밖은 셸마다 낱말로도 번호로도 읽는다
+    if (!name || (m[0].length > 1 && !/(^|[^\\][ \t])\d<$/.test(text.slice(Math.max(0, m.index - 2), end)))) return null
     rest += `${text.slice(at, m.index)} `
     at = end + name[0].length
   }
   if (!at) return [kept]
+  // words() 는 셸이 낱말을 나누지 않는 빈칸(\r · 전각 빈칸)에서도 나누니, 그런 글자가 있으면 읽지 않는다.
+  // for 의 머리에는 돌려보내기가 올 수 없고, 돌려보내기만 있는 명령은 셸이 정한 프로그램($READNULLCMD)을 돌린다
   const without = words(rest + text.slice(at)).map(unmask)
-  return without.length ? [kept, without] : null
+  const odd = /[^\S \t\n]/.test(text) || kept[0] === 'for' || without[0] === 'for' || without.join(' ') === 'do'
+  return without.length && !odd ? [kept, without] : null
 }
 
 /** fetch: 중앙용. 상태 보기에 더해 git fetch 까지 ok (12/1: 커밋 · 푸시 · PR · 합치기는 뺐다) */
