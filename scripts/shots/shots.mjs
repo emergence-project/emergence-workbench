@@ -663,12 +663,14 @@ try {
       })
     }
     if (name === 'agent-handed' && done) await showHanded(page, done)
-    if (name === 'agent-ask-dock' && done) {
-      // 입력란 위 답할 카드 (11/30 시안 2절 안 A): 끝난 대화에 답할 허락 카드 3개(긴 명령 하나)가 있는 것처럼 대화 응답만 바꾼다
+    if ((name === 'agent-ask-dock' || name === 'agent-ask-protected') && done) {
+      // 입력란 위 답할 카드 (11/30 시안 2절 안 A): 끝난 대화에 답할 허락 카드 3개(긴 명령 하나)가 있는 것처럼 대화 응답만 바꾼다. protected는 보호 경로 카드 하나 (12/27)
       await page.goto('about:blank') // 바로 앞 agent-background와 같은 주소라 새 문서로 열어야 대화를 다시 받는다
       const at = new Date().toISOString()
       const heredoc = ["python3 -I - <<'EOF'", 'import json, urllib.request', 'text = open("notes/kempe.md").read()', 'rows = [l for l in text.splitlines() if l.startswith("|")]', 'print(json.dumps(rows[:5], ensure_ascii=False))', 'EOF'].join('\n')
-      const asks = [
+      const asks = name === 'agent-ask-protected' ? [
+        { kind: 'ask', at, id: 'shot-ask-protected', tool: 'Edit', summary: options.lang === 'en' ? 'Change a protected path: scripts/ci/check-ratchet.mjs' : '보호 경로 고치기: scripts/ci/check-ratchet.mjs', does: 'edit', once: true, untilMerge: true, critical: 'delete' },
+      ] : [
         // 에이전트의 설명(told)이 있는 카드: 설명 · 묻는 까닭 아래 명령이 접힌다 (12/23 시안 permit-one-press)
         { kind: 'ask', at, id: 'shot-ask-1', tool: 'Bash', summary: heredoc, does: 'outside', once: true, told: options.lang === 'en' ? 'Print the first five table rows of the Kempe note' : '켐페 노트의 표 앞 다섯 줄을 뽑아 봅니다' },
         { kind: 'ask', at, id: 'shot-ask-2', tool: 'Bash', summary: 'python3 code/check_kempe.py --max-degree 5', does: 'run' },
@@ -1508,7 +1510,7 @@ try {
       await page.goto('about:blank')
     }
     if (name.startsWith('chat-older') || name === 'agent-app-stopped' || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name === 'agent-guide-card' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name === 'agent-guide-card' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name.startsWith('agent-central-info') || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

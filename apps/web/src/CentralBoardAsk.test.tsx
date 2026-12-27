@@ -39,6 +39,16 @@ describe('작업 현황의 허락 답하기', () => {
     expect(html).toContain('네, 편집은 늘 (편집 자동)')
   })
 
+  it('보호 경로 카드는 PR을 합칠 때까지 그 파일을 허락하는 단추를 준다. 목록을 읽지 못한 카드와 다시 켠 뒤 바뀐 것이 있는 카드에는 없다 (12/27)', () => {
+    const guard: Ask = { kind: 'ask', at, id: 'g', tool: 'Edit', summary: '보호 경로 고치기: AGENTS.md', does: 'edit', once: true, critical: 'delete', untilMerge: true }
+    const html = render(chatOf([guard]), 'g')
+    expect(choices(html)).toEqual(['다르게 말하기', '늘 허락 버튼', '허락 버튼'])
+    expect(html).toContain('허락 · PR을 합칠 때까지 이 파일은 묻지 않기')
+    const { untilMerge: _, ...unread } = guard
+    expect(choices(render(chatOf([unread]), 'g'))).toEqual(['다르게 말하기', '허락 버튼'])
+    expect(choices(render(chatOf([{ ...guard, restored: { at } }]), 'g'))).toEqual(['다르게 말하기', '허락 버튼'])
+  })
+
   it('선택지는 그 대화의 허락 카드가 그리는 것과 글자까지 같다 (같은 부품)', () => {
     const wrap = (x: React.ReactNode) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{x}</QueryClientProvider>)
     for (const a of [push, edit, { ...edit, id: 'a3', restored: { at } } satisfies Ask]) {
