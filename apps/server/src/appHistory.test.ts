@@ -101,9 +101,18 @@ describe('줄이기', () => {
   })
   it('쓰는 김에 줄어 파일이 끝없이 커지지 않는다', () => {
     const h = fresh('v1')
-    for (let i = 0; i < 700; i++) h.error({ kind: 'job', title: 'same', text: 'x'.repeat(4000) })
+    for (let i = 0; i < 700; i++) h.error({ kind: 'job', title: 'same', text: 'word '.repeat(800) })
     expect(fs.statSync(h.file).size).toBeLessThan(1.1 * 1024 * 1024)
     expect(h.errors()[0]!.count).toBe(700)
+  })
+  it('띄어쓰기 없이 아주 긴 글도 곧바로 적고, 자른 끝에 열쇠의 앞부분을 남기지 않는다', () => {
+    const h = fresh(), start = performance.now()
+    for (const c of ['x', 'a1', 'a_', 'a.', '1']) h.error({ kind: 'job', title: `${c.repeat(500_000)}`, text: `앞 ${c.repeat(500_000)}` })
+    // 고치기 전에는 몇 분이 걸렸다. 느린 컴퓨터를 생각해 넉넉히 둔다
+    expect(performance.now() - start).toBeLessThan(2000)
+    // 앞의 8천 자가 열쇠의 가운데에서 끊긴다
+    h.error({ kind: 'server', title: 'cut', text: `${'word '.repeat(1598)}sk-ant-${'a1'.repeat(20)}` })
+    expect(fs.readFileSync(h.file, 'utf8')).not.toContain('sk-ant')
   })
 })
 

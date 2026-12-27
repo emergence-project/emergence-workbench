@@ -42,8 +42,13 @@ export interface ErrorGroup {
 export interface ErrorInput { kind: ErrorKind; title: string; text?: string; chat?: string }
 
 const home = os.homedir()
+/**
+ * 가리는 정규식은 띄어쓰기 없이 이어진 글의 길이의 제곱으로 느려진다(8천 자에 0.3초). 그래서 먼저 앞의 8천 자만 보고, 300자 넘게 이어진 토막은 뺀다.
+ * 자른 끝의 토막은 버린다: 열쇠의 앞부분만 남으면 가리지 못한다
+ */
+const bounded = (s: string) => (s.length > TEXT * 2 ? s.slice(0, TEXT * 2) : s).replace(/\S{300,}/g, '<long>').replace(/\S+$/, (last) => (s.length > TEXT * 2 ? '…' : last))
 /** 적기 전에 가린다: 열쇠 · 이메일(maskSecrets)과 홈 폴더 이름 */
-const clean = (s: string) => maskSecrets(s).replaceAll(home, '~').replace(/\/(?:Users|home)\/[^/\s'"]+/g, '~')
+const clean = (s: string) => maskSecrets(bounded(s)).replaceAll(home, '~').replace(/\/(?:Users|home)\/[^/\s'"]+/g, '~')
 
 /** 제목: 첫 줄에서 때마다 다른 것(시각 · id · 경로 · 긴 수)을 뺀다. 종료 코드와 HTTP 상태처럼 짧은 수는 뜻이 있어 둔다 */
 export function errorTitle(s: string): string {

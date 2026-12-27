@@ -31,7 +31,7 @@ mcp: [history_read]
   - 보고함: 에이전트가 [제안](#/about/feedback/proposals)의 글에 번호를 적었습니다.
   - 피드백 후보: 세 번 넘게 났는데 위의 어느 것도 아닙니다. 인터넷이 끊겨 난 오류는 후보로 올리지 않습니다.
 - 에이전트는 앱 고치기 대화와 중앙에서만 도구 `history_read`로 읽습니다. 목록은 10줄까지, 자세한 글은 번호 하나씩입니다. 중앙이 받는 비정상 종료 알림에는 같은 오류의 번호와 횟수 한 줄이 붙습니다.
-- 설정 폴더의 `history/errors.jsonl`에 한 줄씩 적습니다. 컴퓨터마다 따로이고, 화면과 글에 컴퓨터 이름을 함께 보입니다.
+- 설정 폴더의 `history/errors.jsonl`에 한 줄씩 적습니다. 컴퓨터마다 따로이고, 화면과 글에 컴퓨터 이름을 함께 보입니다. 오류 글은 앞부분만 적고, 띄어쓰기 없이 300자 넘게 이어진 토막은 뺍니다.
 - 파일이 1MB를 넘으면 줄입니다: 오류마다 요약과 처음 글 1개, 마지막 글 5개를 남기고, 90일 동안 나지 않은 것은 요약만 남깁니다.
 - 맡긴 명세와 앱 문서가 저절로 하는 일의 실패는 아직 적지 않습니다.
 ### 목적
@@ -69,7 +69,7 @@ mcp: [history_read]
   - Reported: an agent wrote the ID in a [report](#/about/feedback/proposals).
   - Feedback candidate: three or more times and none of the above. Errors from a lost internet connection never become candidates.
 - Only app-fixing conversations and Central read it, with the tool `history_read`: up to 10 lines for the list, and one ID at a time for the details. The crash notice Central receives gets one line with the ID and count of the same error.
-- It is written line by line to `history/errors.jsonl` in the settings folder. Each computer has its own, and the screen and the text show the computer's name.
+- It is written line by line to `history/errors.jsonl` in the settings folder. Each computer has its own, and the screen and the text show the computer's name. Only the first part of an error text is written, and pieces of 300 or more characters without a space are left out.
 - Above 1 MB the file is shortened: each error keeps a summary, its first text and its last 5 texts, and an error not seen for 90 days keeps only the summary.
 - Failures of the automatic work of entrusted specs and App docs are not recorded yet.
 ### Purpose
