@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { specLinkOf } from './contract/agentWork.js'
-import { branchAgent, changedAfterApproval, evidencePoints, readSpecDoc, specApproval, okKey, type SpecPr } from './spec-doc.mjs'
+import { branchAgent, changedAfterApproval, readSpecDoc, specApproval, okKey, type SpecPr } from './spec-doc.mjs'
 import { realFrom } from './spec-evidence.mjs'
 import { linkSpecPrs } from './spec-progress.mjs'
 
@@ -126,6 +126,7 @@ describe('칸', () => {
     const count = (c: string) => readSpecDoc(doc({ conditions: c }), { file }).conditions.done
     expect(count('- [x] C1. 하나 (시험)')).toBe(0)
     expect(count('- [x] C1. 하나 (시험)\n  - 근거: 돌려 봤다')).toBe(0)
+    expect(count('- [x] C1. 하나 (시험)\n  - 근거: a/b.test.ts'), '백틱 없이 적은 경로').toBe(0)
     expect(count('- C1. 하나 (시험)\n  - 근거: #8')).toBe(0)
     expect(count('- [x] C1. 하나 (시험)\n  - 근거: `a/b.test.ts`')).toBe(1)
     expect(count('- [x] C1. 하나 (시험 · 사용자 확인)\n  - 근거: #8')).toBe(0)
@@ -141,14 +142,6 @@ describe('칸', () => {
     expect(readSpecDoc(doc({ conditions: '- [x] C1. 하나 (시험)\n  - 근거: https://github.com/own/repo/pull/8' }), { file, real: realFrom([8], files) }).conditions.done).toBe(0)
     // 아직 main에 없는 초안은 꼴만 본다
     expect(readSpecDoc(doc({ conditions: '- [x] C1. 하나 (시험)\n  - 근거: #99999' }), { file }).conditions.done).toBe(1)
-  })
-  it('백틱 없이 적은 파일 경로도 근거다. 다른 근거가 있으면 그 경로는 전처럼 보지 않는다 (독립 검토)', () => {
-    const real = realFrom([8], ['a/b.test.ts', 'docs/shots/x.png']), count = (e: string, main = false) => readSpecDoc(doc({ conditions: `- [x] C1. 하나 (시험)\n  - 근거: ${e}` }), { file, ...(main && { real }) }).conditions.done
-    for (const e of ['a/b.test.ts', 'a/b.test.ts를 돌림', '시험(a/b.test.ts:12)', 'docs/shots/x.png · a/b.test.ts.']) expect([count(e), count(e, true)], e).toEqual([1, 1])
-    for (const e of ['a/none.test.ts', 'a/b.test.ts · a/none.test.ts']) expect([count(e), count(e, true)], e).toEqual([1, 0])
-    for (const e of ['가/나로 봄', 'Node.js로 돌림', 'a/b', '1.5/2.5', 'a/b.tsv']) expect([count(e), count(e, true)], e).toEqual([0, 0])
-    expect(count('#8 · a/none.test.ts', true)).toBe(1)
-    expect(['#8 · `a/b.ts` · [그림](x.png)', 'a/b.ts · c/d.png', 'https://a.b/c/d.ts', '[a/b.ts](../a/b.ts)', '돌려 봤다'].map((e) => evidencePoints(e).length)).toEqual([3, 2, 1, 1, 0])
   })
   it('번호 없는 조건은 셀 수 없다고 하고, 번호 줄이 있으면 나머지 줄은 설명이다', () => {
     expect(readSpecDoc(doc({ conditions: '- 하나\n- 둘' }), { file }).conditions).toMatchObject({ total: 0, unnumbered: 2, countable: false })

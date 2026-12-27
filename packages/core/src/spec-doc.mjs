@@ -286,8 +286,6 @@ const isUnsure = ({ review, rejected }) => { const m = /^\d{4}-\d{2}-\d{2} · �
 /** 「맞음」 · 「어긋남」 · 「확인 못 함」 가운데 먼저 적은 것이 답이다: 어긋남의 이유에 든 「맞음」은 답이 아니다 */
 const saysOk = (v) => ISO.test(v) && !!/(?:^|·)\s*(?:(맞음)(?:\s|·|$)|(?:어긋남|확인 못 함)(?![가-힣]))/.exec(v)?.[1]
 
-/** 근거가 가리키는 것들: 링크 · 백틱 · 주소 · PR 번호 · 백틱 없이 적은 파일 경로(폴더와 아는 끝 이름이 있는 것만: 「Node.js」는 파일이 아니다). 진짜인지는 spec-evidence.mjs가 본다 */
-export const evidencePoints = (v) => v.match(/\[[^\]]*\]\([^)]+\)|`[^`]+`|https?:\/\/[^\s)]+|#\d+|(?<![\w@.~+/-])(?:[\w@.~+-]+\/)+[\w@.~+-]*\.(?:tsx?|[mc]?js|json|md|png|jpe?g|gif|svg|webp|css|ya?ml|sh|html|txt|py|toml|lean|tex|pdf)(?![\w-]|\.\w)/gi) ?? []
 /** 완료 조건 줄. 번호(C1.)가 있는 맨 앞 수준의 줄만 조건이다. pressed = 앱에서 누른 확인 (없으면 `확인함:`과 「맞음」을 하나도 세지 않는다). real = 근거가 진짜인지 보는 것 (spec-evidence.mjs. 없으면 꼴만 본다) */
 function readConditions(section, left, pressed, approvedOn, file, real = null) {
   // 번호가 다른 새 명세는 승인이 기록보다 뒤면 정말 새 명세로 본다
@@ -310,7 +308,7 @@ function readConditions(section, left, pressed, approvedOn, file, real = null) {
     if (!sub) continue
     const v = sub[2].trim()
     // 근거는 가리키는 것이 있어야 한다: PR 번호, 주소, 파일. main의 글이면 그것이 진짜여야 한다 (spec-evidence.mjs)
-    if (sub[1] === '근거') { if (evidencePoints(v).length && (!real || real.points(v, file))) cur.evidence = v }
+    if (sub[1] === '근거') { if (/#\d+|https?:\/\/|`[^`]+`|\]\([^)]+\)/.test(v) && (!real || real.points(v, file))) cur.evidence = v }
     else if (sub[1] === '확인') cur.review = { ok: saysOk(v), text: v }
     else if (sub[1] === '확인함') { cur.confirmed = ISO.exec(v)?.[0] ?? null; if (cur.confirmed) cur.rejected = null }
     else { cur.rejected = v || null; cur.confirmed = null }

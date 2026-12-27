@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { BRIEF_COUNT, evidencePoints, writtenUnits, type SpecCondition, type SpecDoc, type SpecMethod } from '@rw/core'
+import { BRIEF_COUNT, writtenUnits, type SpecCondition, type SpecDoc, type SpecMethod } from '@rw/core'
 import { monthDay } from '../format'
 import { t } from '../i18n'
 import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
@@ -81,12 +81,14 @@ function Original({ part, opts }: { part: Part; opts: RenderOptions }) {
 const METHOD: Record<SpecMethod, string> = { 시험: t('시험', 'Test'), 그림: t('그림', 'Picture'), '사용자 확인': t('사용자 확인', 'Your check') }
 /** 조건 끝의 「(시험 · 그림)」은 오른쪽에 따로 보인다. 다른 말이 섞인 괄호는 남긴다 */
 export const conditionTitle = (text: string) => text.replace(/\s*\(([^()]*)\)\.?\s*$/, (all, inside: string) => (inside.split(/\s*[·,]\s*/).every((x) => x in METHOD) ? '' : all))
+/** 근거가 가리키는 것의 수: PR 번호 · 주소 · 파일 */
+const evidenceCount = (v: string) => v.match(/\[[^\]]*\]\([^)]*\)|`[^`]+`|https?:\/\/[^\s)]+|#\d+/g)?.length ?? 0
 /** 완료 조건의 점과 그 뜻 */
 export const conditionDot = (c: SpecCondition): [cls: string, name: string] => c.done ? ['solved', t('확인함', 'Checked')] : c.rejected ? ['blocked', t('사용자가 「아님」으로 답함', 'You answered no')]
   : c.checked || c.evidence ? ['in-progress', t('근거는 있고 확인이 남음', 'Has evidence, still to be checked')] : ['none', t('확인 전', 'Not checked')]
 
 function ConditionRow({ c, archived }: { c: SpecCondition; archived: boolean }) {
-  const [cls, name] = conditionDot(c), n = evidencePoints(c.evidence ?? '').length
+  const [cls, name] = conditionDot(c), n = c.evidence ? evidenceCount(c.evidence) : 0
   const proof = c.rejected ? t('아님', 'Not right') : c.confirmed ? `${t('확인함', 'Checked')} ${monthDay(c.confirmed)}` : n ? t(`근거 ${n}`, `Evidence ${n}`) : c.user || archived ? null : t('아직 근거 없음', 'No evidence yet')
   return <li className="info-row ad-unit" data-ui="완료 조건 줄" data-ui-item={c.id}>
     <span className={`g ${cls}`} role="img" aria-label={name} title={name} />

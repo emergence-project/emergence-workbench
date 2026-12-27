@@ -150,8 +150,6 @@ export interface HistoryRow { id: string; title: string; files: string[]; adds: 
 export function historyRow(id: string, title: string, rest: string): HistoryRow
 export interface SpecHistory { renamed(file: string, id?: string): boolean; next(file: string, id?: string): { end: string; via(file: string): 'number' | 'new' | 'text' | null } | null }
 export function specHistory(files: Iterable<string>, commits: readonly HistoryRow[]): SpecHistory
-/** 근거 줄이 가리키는 것들: 링크 · 백틱 · 주소 · PR 번호 · 파일 경로 */
-export function evidencePoints(v: string): string[]
 export function askIds(text: string): string[]
 export function withoutAsks(text: string, ids: readonly string[]): string
 export function changedAfterApproval(approvedText: string, text: string): string[]
