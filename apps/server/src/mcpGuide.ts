@@ -22,10 +22,10 @@ const APP_DOC: What = {
   read: 'Copy each old text exactly from main. If the old text is not found, your folder may be behind main: call app_sync and read the file again.', path: 'Path from the root of the app repository, for example .agents/specs/<name>.md',
 }
 
-/** 시안 대화와, 서버가 거절하는 라이브러리 · 토론 대화(agentGuideCard.ts guideScope)에는 없고, 앱이 일 하나만 시킨 대화는 mcp.ts hideForAsked가 뺀다 */
-export function registerGuideFor(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, opts: { central?: boolean; chat?: string; appChat?: string; screen?: boolean; library?: boolean; debate?: boolean }): void {
+/** 시안 대화와, 서버가 거절하는 라이브러리 · 토론 대화 · 다른 앱을 고치는 대화(agentGuideCard.ts guideScope)에는 없고, 앱이 일 하나만 시킨 대화는 mcp.ts hideForAsked가 뺀다 */
+export function registerGuideFor(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, opts: { central?: boolean; chat?: string; appChat?: string; otherApp?: boolean; screen?: boolean; library?: boolean; debate?: boolean }): void {
   if (opts.central) registerGuideTool(server, post, CENTRAL)
-  else if (opts.screen || opts.library || opts.debate) return
+  else if (opts.screen || opts.library || opts.debate || opts.otherApp) return
   else if (opts.appChat) registerGuideTool(server, post, APP_DOC, opts.appChat)
   else if (opts.chat) registerGuideTool(server, post, PROJECT, opts.chat)
 }

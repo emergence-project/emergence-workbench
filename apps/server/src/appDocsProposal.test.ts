@@ -8,6 +8,20 @@ import { buildApp } from './app.js'
 import { fixture, GOAL, SPEC, specText, type Fixture } from './appDocsWrite.fixture.js'
 import { createMcpServer } from './mcp.js'
 import { DOC_BRIEF, GUIDE_BRIEF } from './mcpInstructions.js'
+import { sampleAppWork, type AppWork } from './appWorktree.js'
+
+type Make = (appChat?: string, central?: boolean, chat?: string) => ReturnType<typeof createMcpServer>
+const got: { make?: Make } = {}
+vi.mock('./agentMcpHttp.js', async (orig) => {
+  const real = await orig<typeof import('./agentMcpHttp.js')>()
+  return { ...real, registerChatMcp: (a: Parameters<typeof real.registerChatMcp>[0], make: Make) => { got.make = make; return real.registerChatMcp(a, make) } }
+})
+/** 그 연결이 받는 guide_propose와 안내 */
+const guideOf = async (server: ReturnType<typeof createMcpServer>) => {
+  const [a, b] = InMemoryTransport.createLinkedPair(), c = new Client({ name: 't', version: '0' })
+  await server.connect(a); await c.connect(b)
+  return { tool: (await c.listTools()).tools.find((x) => x.name === 'guide_propose'), brief: c.getInstructions() ?? '' }
+}
 
 vi.setConfig({ testTimeout: 30_000 })
 type Card = Extract<ChatItem, { kind: 'guide' }>
@@ -54,12 +68,12 @@ describe('앱 고치기 대화의 카드', () => {
   const runner: AgentRunner = async function* (o): AsyncIterable<RunEvent> { prompts.push(JSON.stringify(o)); yield { type: 'session', id: 's1' }; yield { type: 'text', text: 'ok' }; yield { type: 'result', ok: true } }
   const prompts: string[] = []
   let app: ReturnType<typeof buildApp>
-  beforeEach(() => { prompts.length = 0; app = buildApp({ configDir: f.config, agentRunner: runner, aboutRepo: { root: f.root, running: 'x' }, agentApp: f.work }) })
+  beforeEach(() => { const other: AppWork = { ...sampleAppWork(`${f.config}-other`), profile: { id: 'other', name: 'Other', checks: [], about: false, brief: [] } }; prompts.length = 0; app = buildApp({ configDir: f.config, agentRunner: runner, aboutRepo: { root: f.root, running: 'x' }, agentApp: f.work, agentApps: { other } }) })
   afterEach(() => app.close())
   const chatOf = async (id: string): Promise<Chat> => (await app.inject(`/api/agent-chats/${id}`)).json().chat
   const idle = (id: string) => vi.waitFor(async () => expect((await chatOf(id)).state).toBe('idle'), { timeout: 20_000 })
-  const open = async () => {
-    const r = await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: APP_RID, text: '안녕' } })
+  const open = async (scope = {}) => {
+    const r = await app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: APP_RID, text: '안녕', ...scope } })
     expect(r.statusCode, r.body).toBe(200)
     const id = r.json().chat.id as string
     await idle(id)
@@ -102,14 +116,19 @@ describe('앱 고치기 대화의 카드', () => {
     expect((await cards(id)).map((c) => c.answer)).toEqual(['rejected', 'stale'])
     expect(f.st.prs).toHaveLength(0)
   })
+
+  it('다른 앱을 고치는 대화에는 도구와 안내가 없고, 그래도 온 제안은 거절한다', async () => {
+    const mine = await open(), id = await open({ scope: { kind: 'app', app: 'other' } })
+    const own = await guideOf(got.make!(mine, false, mine)), r = await guideOf(got.make!(id, false, id))
+    expect(own.tool).toBeDefined(); expect(own.brief).toContain(DOC_BRIEF)
+    expect(r.tool).toBeUndefined(); expect(r.brief).not.toContain('guide_propose')
+    expect((await propose(id, GOAL, [{ old: '첫 글', new: '새 글' }])).statusCode).toBe(403)
+    expect(await cards(id)).toEqual([])
+  })
 })
 
 it('도구와 안내는 앱 고치기 대화에 있고, 시안 대화와 일 하나만 맡은 대화에는 없다', async () => {
-  const of = async (o: Parameters<typeof createMcpServer>[0]) => {
-    const [a, b] = InMemoryTransport.createLinkedPair(), c = new Client({ name: 't', version: '0' })
-    await createMcpServer({ baseUrl: 'http://127.0.0.1:1', ...o }).connect(a); await c.connect(b)
-    return { tool: (await c.listTools()).tools.find((x) => x.name === 'guide_propose'), brief: c.getInstructions() ?? '' }
-  }
+  const of = (o: Parameters<typeof createMcpServer>[0]) => guideOf(createMcpServer({ baseUrl: 'http://127.0.0.1:1', ...o }))
   const app = await of({ appChat: 'c', chat: 'c' })
   expect(app.tool?.inputSchema.properties).toHaveProperty('file')
   expect(app.tool?.description).toContain('app document')
