@@ -22,6 +22,7 @@ code:
   - apps/server/src/meSync.ts
   - apps/web/src/api/network.ts
   - packages/core/src/people.ts
+  - packages/core/src/profileLimits.ts
 ---
 <!-- ko -->
 - 사람 목록은 즐겨찾기(★)를 먼저, 그다음 가나다 순으로 놓습니다. 「모두 · 기관별 · 분야별」로 묶을 수 있고, 처음은 묶지 않습니다.
@@ -41,6 +42,7 @@ code:
 - 사용자가 사람을 앱 밖(연락처 · Zotero 등)에서 관리하는 편이 낫다고 판단할 때.
 ### 지킬 것
 - 성별을 짐작하는 아이콘은 쓰지 않습니다.
+- 사람은 100명까지 더합니다. 더 더하면 저장하지 않고 까닭을 알립니다.
 - 추천에서 뺀 사람은 그 추천에서만 빠집니다. 사람 목록과 참고 문헌은 그대로입니다.
 ### 결정
 - **사람 목록은 즐겨찾기 먼저, 그다음 가나다 순으로 놓는다.** (2026-10-04)
@@ -65,6 +67,7 @@ code:
 - The user decides it is better to keep people outside the app (contacts, Zotero and so on).
 ### Keep
 - Do not use icons that guess gender.
+- The list takes up to 100 added people. Adding more is not saved, and the app says why.
 - A person removed from the suggestions is removed only there. The list of people and the references do not change.
 ### Decisions
 - **The list puts favorites first, then alphabetical order.** (2026-10-04)

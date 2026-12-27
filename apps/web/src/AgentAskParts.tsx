@@ -19,12 +19,12 @@ export const ASK_KIND_NAME: Record<AskKind, () => string> = {
 }
 
 /** 머리줄: 차례 점 · 갈래 태그 · 묻는 말 · (오른쪽) 도구나 출처 · 넘기기 */
-export function AskHead({ kind, q, src, mono, pager }: { kind: AskKind; q: string; src?: ReactNode; /** src가 도구 이름(Bash …)이면 */ mono?: boolean; pager?: ReactNode }) {
+export function AskHead({ kind, q, src, pager }: { kind: AskKind; q: string; src?: ReactNode; pager?: ReactNode }) {
   return <>
     <CardTurn />
     <Tag line className="ac-kind" data-ui="카드 갈래">{ASK_KIND_NAME[kind]()}</Tag>
     <span className="kcard-label"><span className="kcard-name ac-q-title">{q}</span></span>
-    {(src || pager) && <CardActions>{src && <span className={`kcard-m ac-src${mono ? ' mono' : ''}`}>{src}</span>}{pager}</CardActions>}
+    {(src || pager) && <CardActions>{src && <span className="kcard-m ac-src">{src}</span>}{pager}</CardActions>}
   </>
 }
 

@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import YAML from 'yaml'
-import { conceptTags, detex, findPdf, FolderListing, lastNames, pdfWhere, useCloudDownloader, useCloudMaterialize, useCloudProbe } from './papers.js'
+import { detex } from './bibText.js'
+import { conceptTags, findPdf, FolderListing, lastNames, pdfWhere, useCloudDownloader, useCloudMaterialize, useCloudProbe } from './papers.js'
 import { app, repo, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()

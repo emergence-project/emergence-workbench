@@ -121,14 +121,42 @@ describe('보고 쓰기', () => {
     answerReport(dir, a, { answer: '받음' }, at(22, 30))
     const all = resultsText(listReports(dir), { chat: 'c-a' })
     expect(all).toMatch(/^Reports from every conversation: 3/)
-    expect(all).toContain('state: 받음 (the user accepted it as feedback)')
-    expect(all).toContain('user: 받음 → feedback 2026-12-02 22:30')
-    expect(all).toContain('screening: 거름 (criterion 2) — 1. 겪은 불편의 근거가 없음')
-    expect(all).toContain('대기 (waiting for screening)')
+    // 목록은 짧다: 판정 · 기준 번호는 있고 까닭 · 근거는 없다 (12/27)
+    expect(all).toMatch(/· 받음 · screening: 올림 → feedback 2026-12-02 22:30/)
+    expect(all).toContain('· 거름 · screening: 거름 (criterion 2)\n  설정을 하나 더 두자')
+    expect(all).toMatch(/· 대기\n {2}아직 검수 전/)
+    expect(all).not.toContain('겪은 불편의 근거가 없음')
+    expect(all).not.toContain('노트를 고치고 서버를 끈 뒤')
     expect(all).toMatch(/this conversation[\s\S]*this conversation/)
+    // 하나를 고르면 근거 · 까닭 · 사용자의 답까지
+    const one = resultsText(listReports(dir), { id: a })
+    expect(one).toContain('state: 받음 (the user accepted it as feedback)')
+    expect(one).toContain('1. [재현] 노트를 고치고 서버를 끈 뒤 저장한다')
+    expect(one).toContain('screening: 올림\n  1. 재현됨')
+    expect(one).toContain('user: 받음 → feedback 2026-12-02 22:30')
+    expect(one).not.toContain('설정을 하나 더 두자')
+    expect(resultsText(listReports(dir), { id: 'r-none' })).toBe('No report has the id r-none.')
     const mine = resultsText(listReports(dir), { chat: 'c-a', mine: true })
     expect(mine).toMatch(/^Reports from this conversation: 2/)
     expect(mine).not.toContain('설정을 하나 더 두자')
+  })
+
+  // 12/27 피드백 「feedback_report_results」: 오래된 보고와의 겹침을 놓쳤다
+  it('찾는 말은 보고 전체에서 찾고, 많이 맞은 것부터 보인다', () => {
+    const dir = fresh()
+    const old = addReport(dir, body({ what: 'pnpm이 시작하지 못한다', evidence: [{ kind: '도구 기록', text: 'EPERM: opendir Corepack 폴더' }] }), at(8)).id
+    for (let i = 0; i < 55; i++) addReport(dir, body({ what: `다른 문제 ${i}` }), at(9, i))
+    const near = addReport(dir, body({ chat: 'c-b', what: 'pnpm 시험이 느리다' }), at(10)).id
+    const list = listReports(dir)
+    expect(resultsText(list, { max: 50 })).not.toContain(old)
+    const found = resultsText(list, { query: 'corepack PNPM 없는말' })
+    expect(found).toMatch(/^Reports from every conversation: 2 of 57 match\n/)
+    expect(found.indexOf(old)).toBeGreaterThan(0)
+    expect(found.indexOf(old)).toBeLessThan(found.indexOf(near)) // 두 말이 맞은 옛 보고가 한 말이 맞은 새 보고보다 앞
+    expect(resultsText(list, { query: '다른', max: 5 })).toMatch(/: 55 of 57 match \(best 5 shown\)/)
+    expect(resultsText(list, { query: 'pnpm', mine: true, chat: 'c-b' })).toMatch(/^Reports from this conversation: 1 of 1 match/)
+    expect(resultsText(list, { query: '없는말' })).toContain('(no report matches')
+    expect(resultsText(list, { query: '  ' })).toMatch(/: 57 \(newest 20 shown\)/)
   })
 
   it('API는 필수 칸이 빠지거나 분야가 정한 다섯이 아니면 거절한다', async () => {
@@ -461,7 +489,11 @@ describe('MCP 도구', () => {
     // 지난 보고의 검수 결과를 읽는다 (12/2 피드백 「에이전트 제안」 #3)
     const results = textOf(await chat.callTool({ name: 'feedback_report_results', arguments: { mine: true } }))
     expect(results).toMatch(/^Reports from this conversation: 2/)
-    expect(results).toContain('state: 대기 (waiting for screening)')
+    expect(results).toContain(' · this conversation · 대기\n')
+    const found = textOf(await chat.callTool({ name: 'feedback_report_results', arguments: { query: '네 번' } }))
+    expect(found).toContain('같은 파일을 네 번 읽는다')
+    const id = /r-\d{8}-\d{6}-[a-z0-9]+/.exec(found)![0]
+    expect(textOf(await chat.callTool({ name: 'feedback_report_results', arguments: { id } }))).toContain('state: 대기 (waiting for screening)\nevidence:')
     // 중앙도 보고한다: 대화 칸은 central (12/2 피드백 「중앙 대화」)
     const central = await connect(app, { central: true })
     expect(central.getInstructions()).toContain('feedback_report')
