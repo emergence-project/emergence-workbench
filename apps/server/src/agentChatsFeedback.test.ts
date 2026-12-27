@@ -665,12 +665,13 @@ describe('자동 처리: 쌓인 대기를 한 번에 맡기기 (11/20 22:37 제�
   })
 
   it('이 서버의 대화가 맡은 항목은 돕는 맥에 넘기지 않고, 다음 항목을 넘긴다 (12/27)', async () => {
-    const sentWith = async (name: string, held?: string) => {
+    const sentWith = async (name: string, held?: string, by: 'server' | 'laptop' = 'server') => {
       const hub = new DeviceHub()
       const beat = () => hub.beat({ name: 'laptop', seen: '', accounts: [], helper: { slots: 1, busy: 0, keys: [] } }).feedback
       beat()
-      // held = 이 서버의 맡음: 돕는 맥에는 다른 곳이 맡은 것이다
-      const claims = { taken: (k: string, _s: number, m?: string) => !!m && k === held, claim: async (k: string, _s: number, m?: string) => !(m && k === held) }
+      // held = by가 맡고 있는 항목: 다른 이름에는 다른 곳이 맡은 것이다
+      const taken = (k: string, _s: number, m = 'server') => k === held && m !== by
+      const claims = { taken, claim: async (k: string, s: number, m?: string) => !taken(k, s, m) }
       const chats = new FeedbackChats({
         dir: path.join(tmp, name), runner, limit: 1,
         project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
@@ -681,9 +682,12 @@ describe('자동 처리: 쌓인 대기를 한 번에 맡기기 (11/20 22:37 제�
     }
     const held = (await sentWith('chats-free'))[0]!
     expect(held).toBeTruthy()
-    const sent = await sentWith('chats-held', held)
-    expect(sent.length).toBeGreaterThan(0)
-    expect(sent).not.toContain(held)
+    // 그 돕는 맥이 이미 맡아 일하는 항목도 다시 보내지 않는다
+    for (const by of ['server', 'laptop'] as const) {
+      const sent = await sentWith(`chats-held-${by}`, held, by)
+      expect(sent.length).toBeGreaterThan(0)
+      expect(sent).not.toContain(held)
+    }
   })
 
   it('돕는 맥이 받은 항목을 시작하지 못하면 다시 맡긴다 (11/26)', async () => {

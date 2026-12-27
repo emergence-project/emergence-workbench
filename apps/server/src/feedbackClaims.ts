@@ -113,14 +113,21 @@ export async function claimFeedback(d: ClaimDeps, key: string, since: number, ch
 
 /**
  * 일하는 대화의 맡음을 늘린다 (1분마다, agentFeedbackTick.ts): 이 컴퓨터가 맡았고 풀리기까지 반이 지난 것만. 늘린 수.
- * 받지 않고 적어 올린다: 잠들었던 사이 다른 컴퓨터가 맡았거나 사용자가 푼 것은 올릴 때 GitHub의 것이 남는다(feedbackMerge.ts).
+ * 받은 뒤 다시 본다: 잠들었던 사이 다른 컴퓨터가 맡았거나 사용자가 푼 것은 되찾지 않는다. 받지 못해도 적어 올려 본다(올릴 때 GitHub의 것이 남는다, feedbackMerge.ts):
  * 올리지 못한 키는 unsent에 두고 다음 차례에 다시 올린다. 파일을 되돌리지 않는다: 커밋하지 않은 고침이 남으면 그 뒤의 받기가 모두 막힌다
  */
-export async function keepClaims(d: Omit<ClaimDeps, 'pull'>, keys: string[], unsent: Set<string>, now = Date.now()): Promise<number> {
-  const claims = readClaims(d.dir)
-  const mine = keys.flatMap((key) => { const c = claims[key]; return c?.machine === d.machine && (unsent.has(key) || now - Date.parse(c.at) > CLAIM_TTL_MS / 2) ? [{ key, c }] : [] })
+export async function keepClaims(d: ClaimDeps, keys: string[], unsent: Set<string>, now = Date.now()): Promise<number> {
+  const old = (c: Claim) => now - Date.parse(c.at) > CLAIM_TTL_MS / 2
+  const due = () => {
+    const claims = readClaims(d.dir)
+    return keys.flatMap((key) => { const c = claims[key]; return c?.machine === d.machine && (unsent.has(key) || old(c)) ? [{ key, c }] : [] })
+  }
+  if (!due().length) return 0
+  await d.pull().catch(() => undefined)
+  const mine = due()
   if (!mine.length) return 0
-  for (const { key, c } of mine) { writeClaim(d.dir, key, d.machine, new Date(now), c.chat); unsent.add(key) }
+  // 앞 차례에 적고 올리지 못한 것은 다시 적지 않고 올리기만 한다 (GitHub에 닿지 않는 동안 1분마다 커밋이 쌓이지 않게)
+  for (const { key, c } of mine) if (old(c)) { writeClaim(d.dir, key, d.machine, new Date(now), c.chat); unsent.add(key) }
   await d.publish()
   for (const { key } of mine) unsent.delete(key)
   const kept = readClaims(d.dir)

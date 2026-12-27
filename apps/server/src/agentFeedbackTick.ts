@@ -245,7 +245,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       // 글 시각은 분 단위라 맡은 분과 같은 분에 남긴 코멘트도 새 것으로 본다 (같은 글로 두 번 맡지 않게 picked)
       .filter((e) => agentTurns(e).length && this.picked.get(e.key) !== mark(e) && !chats.some((c) => keysOf(c).includes(e.key) && (LIVE.has(c.state) || Math.floor(handedAt(c) / 60_000) * 60_000 > lastTouched(e))))
       // 돕는 맥에 맡길 때는 이 서버의 대화가 맡은 항목도 뺀다: 자리가 나면 그 대화가 이어 받고, 다른 항목은 넘긴다 (12/27)
-      .filter((e) => !fb.claims?.taken(e.key, claimSince(e), helper))
+      .filter((e) => !fb.claims?.taken(e.key, claimSince(e)) && !(helper && fb.claims?.taken(e.key, claimSince(e), helper)))
       .sort((a, b) => lastTouched(b) - lastTouched(a))
     const first = waiting[0]
     if (!first) return false
