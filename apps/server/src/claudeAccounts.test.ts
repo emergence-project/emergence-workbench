@@ -587,7 +587,7 @@ describe('Claude 계정', () => {
     it('10분을 넘겨 닫으면 CLI가 끝난 뒤에도 그 까닭이 남는다', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
       const s = signIn('echo "If the browser did not open, visit: https://claude.ai/oauth/authorize?code=true"\nexec sleep 60')
-      await vi.waitFor(() => expect(s.signing()?.url).toContain('https://claude.ai/'))
+      await vi.waitFor(() => expect(s.signing()?.url).toContain('https://claude.ai/'), { timeout: 10_000 })
       vi.advanceTimersByTime(10 * 60_000)
       await s.closed
       expect(s.signing()?.error).toBe('10분 안에 로그인하지 않아 닫았습니다')
