@@ -39,6 +39,10 @@ describe('중앙을 저절로 깨우기', () => {
     } else if (input.prompt.includes('[rm]')) {
       const d = await input.canUseTool('Bash', { command: 'rm out.txt' })
       yield { type: 'text', text: d.allow ? 'removed' : 'kept' }
+    } else if (input.prompt.includes('[ask]')) {
+      // 질문 카드를 기다림
+      const d = await input.canUseTool('AskUserQuestion', { questions: [{ question: '어느 쪽?', header: '쪽', multiSelect: false, options: [{ label: 'A', description: 'a' }, { label: 'B', description: 'b' }] }] })
+      yield { type: 'text', text: d.allow ? 'answered' : 'skipped' }
     } else if (input.prompt.includes('[plan]')) {
       const d = await input.canUseTool('ExitPlanMode', { plan: '1. 2절 다듬기' })
       yield { type: 'text', text: d.allow ? 'planned' : 'revise' }
@@ -296,6 +300,22 @@ describe('중앙을 저절로 깨우기', () => {
     expect(ask.critical).toBeTruthy()
     await new Promise((r) => setTimeout(r, 50))
     expect(centralPrompts().some((p) => p.includes(`ask ${ask.id}`))).toBe(false)
+    chats.stopAll()
+  })
+
+  it('질문 카드는 중앙을 혼자 깨우지 않고 (12/27 피드백) 사용자의 말에 함께 실리며, 작업 현황에서는 바로 내 차례다', async () => {
+    const { chats, c } = await make(5)
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '질문', task: '[ask]' })
+    await vi.waitFor(() => expect(chats.get(kid.id).state).toBe('waiting'))
+    const ask = chats.centralState().kids.find((k) => k.id === kid.id)!.ask!
+    expect(ask.critical).toBe('질문')
+    expect(chats.board(c.id).kids.find((k) => k.id === kid.id)).toMatchObject({ turn: true })
+    await new Promise((r) => setTimeout(r, 50))
+    expect(centralPrompts().some((p) => p.includes(`ask ${ask.id}`))).toBe(false)
+    expect(chats.flushWakes()).toBe(false)
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    chats.send(c.id, { text: '어디까지 왔어' })
+    await vi.waitFor(() => expect(centralPrompts().some((p) => p.includes(`waits for the user's answers to its questions: ask ${ask.id}`))).toBe(true))
     chats.stopAll()
   })
 
