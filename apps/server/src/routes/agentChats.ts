@@ -57,7 +57,7 @@ import { threadEnv, withThreadShare } from '../threadShare.js'
 import { machineName } from '../backup.js'
 import { listAllFeedback, publishFeedback } from '../feedback.js'
 import { fromDevice, remoteServer } from '../serverRelay.js'
-import { claimedElsewhere, claimFeedback, lastTouched, readClaims, releaseClaims } from '../feedbackClaims.js'
+import { claimedElsewhere, claimFeedback, keepClaims, lastTouched, readClaims, releaseClaims } from '../feedbackClaims.js'
 import { keysOf } from '../feedbackGroups.js'
 import { otherDevices } from '../devices.js'
 import { hubOf } from '../deviceServer.js'
@@ -120,7 +120,9 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const deps = { dir: fbDir, machine: machineName(), pull, publish: () => publishFeedback(fbDir) }
     return {
       taken: (key: string, since: number) => claimedElsewhere(fbDir, key, deps.machine, since) !== null,
-      claim: (key: string, since: number, machine?: string) => claimFeedback({ ...deps, machine: machine ?? deps.machine }, key, since),
+      // machine을 주지 않으면 이 컴퓨터의 앱 대화가 맡는다. 돕는 맥 · 앱 밖 에이전트의 맡음은 답을 적으면 끝난다 (feedbackClaims.ts)
+      claim: (key: string, since: number, machine?: string) => claimFeedback({ ...deps, machine: machine ?? deps.machine }, key, since, !machine),
+      keep: (keys: string[]) => keepClaims(deps, keys),
       pull,
     }
   })() : fbDir ? {

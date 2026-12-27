@@ -14,7 +14,7 @@ import { t } from '../i18n.js'
 import { syncDelayMs } from '../syncTiming.js'
 import { repeat } from '../scheduler.js'
 import { readFeedbackCloud, writeFeedbackCloud } from '../feedbackCloud.js'
-import { CLAIM_TTL_MS, isLiveClaim, lastTouched, readClaims, releaseClaims } from '../feedbackClaims.js'
+import { CLAIM_TTL_MS, claimSince, isLiveClaim, readClaims, releaseClaims } from '../feedbackClaims.js'
 import { exportFeedback, importFeedback, senderId } from '../feedbackBundle.js'
 import { MOCKUP_FILE, mockupType } from '../feedbackMockups.js'
 import { reportEditNote } from '../feedbackSpec.js'
@@ -155,7 +155,7 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
       const claims = readClaims(opts.feedbackDir)
       for (const e of entries) {
         const c = claims[e.key]
-        if (isLiveClaim(c, lastTouched(e))) e.claim = { machine: c.machine, at: c.at, until: new Date(Date.parse(c.at) + CLAIM_TTL_MS).toISOString() }
+        if (isLiveClaim(c, claimSince(e))) e.claim = { machine: c.machine, at: c.at, until: new Date(Date.parse(c.at) + CLAIM_TTL_MS).toISOString() }
       }
     }
     const chats = ctx.agentChats, talks = chats?.list().filter(chatWorks).map((c) => chats.get(c.id)) ?? []
