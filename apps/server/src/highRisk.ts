@@ -30,6 +30,10 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
   { key: 'judge', ko: '권한 · 명령 판정', en: 'permission and command judging',
     paths: ['packages/core/src/chat-*.ts', 'apps/server/src/agentPolicy.ts', 'apps/server/src/critical.ts', 'apps/server/src/agentLoopback.ts', 'apps/server/src/agentSandbox.ts'] },
   { key: 'delete', ko: '파일이나 브랜치를 저절로 지우는 코드', en: 'code that deletes files or branches by itself', paths: ['agentTidy.ts', 'appWorktreeTidy.ts'], also: 'and new code that does so' },
+  // 저장 공간 정리 (명세 93, 12/26 독립 검토): 빠져 있으면 지울 것을 넓히거나 사용자만 누르는 문을 푸는 PR이 저절로 합쳐진다
+  { key: 'tidy', ko: '저장 공간을 정리하며 파일을 지우는 코드 · 그 시험', en: 'code that deletes files when storage is tidied, and its tests', extra: true,
+    paths: ['apps/server/src/storageUnits.ts', 'apps/server/src/storageTidy.ts', 'apps/server/src/appTrash.ts', 'apps/server/src/wipe.ts', 'apps/server/src/realBelow.ts', 'apps/server/src/inUse.ts', 'apps/server/src/routes/storage.ts',
+      'apps/server/src/storageTidy.test.ts', 'apps/server/src/appTrash.test.ts', 'apps/server/src/storageTidyRemake.test.ts'] },
   { key: 'sync', ko: '두 컴퓨터의 파일을 합치는 코드', en: 'code that merges files between two computers', paths: ['feedbackMerge.ts', 'gitsync.ts', 'gitSyncState.ts'] },
   { key: 'secret', ko: '비밀값', en: 'secrets', paths: ['secretStore.ts'] },
   // 로그인 · 키 · 돈이 드는 계정을 바꾸는 일의 문 (명세 140): 비밀번호 저장과 확인, 묻는 일의 표, 정하기 · 잊었을 때의 라우트와 그 시험
