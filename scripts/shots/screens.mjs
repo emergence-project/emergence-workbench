@@ -858,6 +858,8 @@ export const DEFAULT_SCREENS = [
   ['verification-empty', '#/r/{rid}/verification', '블록 없음', '[data-ui="종류 고르기"]=definition'],
   // 기록의 딸린 답을 펼친 모습 (12/23): 「ㄴ」자 선이 첫 답부터 마지막 답까지 이어진다. 펼친 것은 기억되므로 맨 끝
   ['records-thread', '#/r/{rid}/records', '사용자 글', ['[data-ui="기록 탭"][data-ui-item="all"]', '[data-ui="작은 기록 카드"][data-ui-item="c-20261014-1010"] [data-ui="기록 펼치기"]']],
+  // 앱이 답에 덧붙인 줄은 그 답의 말풍선 안 맨 아래에 있다 (12/28 피드백 03:24). 그 줄을 눌러 보이는 자리로 내린다
+  ['records-app-note', '#/r/{rid}', '[data-ui="적기 목록"] [data-ui="앱이 덧붙인 줄"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="records"]', '[data-ui="적기 목록"] [data-ui="작은 기록 카드"][data-ui-item="c-20261014-1010"] [data-ui="기록 펼치기"]', '[data-ui="적기 목록"] [data-ui="앱이 덧붙인 줄"]']],
   // 펼친 메모의 첫 줄 제목 (12/27 피드백 09:15): 제목 속의 수식과 링크를 그린다
   ['records-title', '#/r/{rid}/records', '[class~="record-todo-title"] .katex', ['[data-ui="기록 탭"][data-ui-item="all"]', '[data-ui="작은 기록 카드"][data-ui-item="c-20261012-0900"] [data-ui="기록 펼치기"]']],
   // 오른쪽 에이전트 칸은 보는 것과 관련된 대화가 먼저 (12/28): 작업물은 그것을 건넨 대화와 그 프로젝트, 피드백은 앱 개발. 개념노트는 concept-agent
