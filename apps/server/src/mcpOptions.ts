@@ -8,6 +8,8 @@ export interface McpOptions {
   fetch?: typeof fetch
   /** 앱 고치기 대화 안에서 열 때 그 대화 id (app_submit · app_merge · app_checks · feedback_answer를 더한다) */
   appChat?: string | undefined
+  /** 이 앱이 아닌 다른 앱을 고치는 대화: 이 앱의 앱 문서를 제안하는 도구와 안내를 뺀다 (agentGuideCard.ts guideScope가 거절한다) */
+  otherApp?: boolean
   /** 중앙 대화 안에서 열 때 (chat_list · chat_open · chat_send · chat_close를 더한다, 11/16) */
   central?: boolean | undefined
   /** 중앙이 아닌 앱 안 대화의 id (central_help를 더한다, 11/19) */
