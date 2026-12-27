@@ -38,8 +38,8 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
     if (!f) return undefined
     return { ...f, read: [...f.read, ...this.uploadsOf(c).map(realAt)].sort(), files: [...new Set([...f.files, ...this.feedbackPlaces(c).map(realAt)])], lent: !!app && !app.profile?.id && !!this.deps.lent?.().length, ...(app && !app.profile?.id && { kept: readProtectedList() }) }
   }
-  /** 이 대화에 올린 파일의 사본 (chatUploads.ts): 이 대화에만, 읽기로 */
-  protected uploadsOf(c: Stored): string[] { const at = this.deps.uploads?.folder(c.id); return at ? [at] : [] }
+  /** 이 대화에 올린 파일의 사본 (chatUploads.ts): 이 대화에만, 읽기로. 올린 것이 없어도 넣는다 (첫 파일에 벽이 달라지지 않게) */
+  protected uploadsOf(c: Stored): string[] { return this.deps.uploads ? [this.deps.uploads.folder(c.id)] : [] }
   /** 이 대화의 격리가 쓰기를 막을 잠긴 지침 (guideLocks.ts): 작업 폴더와 추가한 「읽기와 수정」 폴더 */
   private locksOf(c: Stored, f: ChatFolders | undefined): string { return this.workOf(c) ? '' : [this.cwdOf(c), ...(f?.write ?? [])].flatMap(lockedGuides).join('\n') }
   /** 「이 대화만」 허락한 폴더 (agentEnvAsk.ts) */

@@ -175,7 +175,7 @@ const media = (p: GalleryPicture, zoom: number) => p.html ? <HtmlFrame key={p.ht
 /** 시안 html의 기준 폭: 시안은 1440 화면으로 그리므로, 칸이 더 좁으면 이 폭으로 그린 뒤 칸 폭에 맞춰 줄인다 */
 const HTML_W = 1440
 
-/** 크게 본 시안의 html: 출처 없는 틀(서버 머리와 같은 sandbox)에 띄워 그 안에서 스크롤 · 누르기가 된다 */
+/** 크게 본 시안의 html: 출처 없는 틀(서버 머리와 같은 sandbox)에 띄워 그 안에서 스크롤 · 누르기가 된다. place=1: 스크롤한 자리를 댓글 층에 알린다 (markPage.ts) */
 function HtmlFrame({ src, title, zoom }: { src: string; title: string; zoom: number }) {
   const box = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
@@ -192,7 +192,7 @@ function HtmlFrame({ src, title, zoom }: { src: string; title: string; zoom: num
   return (
     <div ref={box} className="gallery-html" data-ui="시안 html">
       {size.w > 0 && (
-        <iframe title={title} src={src} sandbox="allow-scripts allow-popups"
+        <iframe title={title} src={`${src}${src.includes('?') ? '&' : '?'}place=1`}sandbox="allow-scripts allow-popups"
           style={{ width: w, height: size.h / s, transform: `scale(${s})`, transformOrigin: '0 0' }} />
       )}
     </div>

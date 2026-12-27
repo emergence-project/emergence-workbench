@@ -1,8 +1,9 @@
 /**
  * 작업 설명 (12/23 명세 127 PR 2): 한 대화가 직접 하는 일의 목록과 그 목록이 최신인지의 검사. 순수 함수만 둔다 (대화를 고치는 곳은 agentWorkChats.ts).
  * - 목록은 대화 기록의 work 칸에 있다 (contract/agentWork.ts). 에이전트가 MCP work_note로 고치고, 차례는 사용자만 정한다.
- * - 최신 검사 넷은 화면을 읽을 때 계산한다. 모델을 부르지 않고, 요약의 뜻이 맞는지는 보지 않는다 (사용자가 「내 말」과 견주어 본다):
+ * - 최신 검사 다섯은 화면을 읽을 때 계산한다. 모델을 부르지 않고, 요약의 뜻이 맞는지는 보지 않는다 (사용자가 「내 말」과 견주어 본다):
  *   1. 어느 작업에도 들지 않은 내 말  2. 확인한 뒤에 명세 · 작업 노트가 바뀐 작업  3. 적힌 단계와 이 대화의 PR 상태가 다른 작업  4. 설명을 확인하지 않고 끝난 차례
+ *   5. 적힌 단계와 맡은 대화의 상태가 다른 작업 (12/27: 모두 끝났는데 열려 있음 · 완료인데 다시 일함)
  * - 이 기능을 쓰기 전의 말(since 앞)은 세지 않는다.
  * - 줄 선 말(queued)은 에이전트가 아직 읽지 않았다: 화면에는 「정리 전」으로 보이지만 에이전트의 "new"에는 들지 않는다.
  *   지금 도는 차례의 말은 그 차례가 끝날 때까지 「반영 전」으로 세지 않는다 (말할 때마다 경고가 깜빡이지 않게).
@@ -10,8 +11,9 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
+import { chatEnded, chatWorking } from '@rw/core'
 import { DEBATE_RID, type ChatItem } from '@rw/core/contract/agentChats'
-import { WORK_FROM_MAX, WORK_ITEMS_MAX, WORK_SAID_MAX, WORK_SKIPPED_MAX, WorkNote, type WorkBoard, type WorkItem, type WorkLinks, type WorkNoteBody, type WorkRow, type WorkSaid } from '@rw/core/contract/agentWork'
+import { WORK_CHATS_MAX, WORK_FROM_MAX, WORK_ITEMS_MAX, WORK_SAID_MAX, WORK_SKIPPED_MAX, WorkNote, type WorkBoard, type WorkItem, type WorkLinks, type WorkNoteBody, type WorkRow, type WorkSaid } from '@rw/core/contract/agentWork'
 import { WORK_TELL_HEAD } from './agentWorkText.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -29,8 +31,14 @@ export interface WorkHost {
   screen?: boolean
   debate?: unknown
 }
-/** dir = 그 대화의 작업 폴더 (명세 · 작업 노트 파일을 읽는다. 없으면 검사 2를 건너뛴다) */
-export interface WorkEnv { dir?: string }
+/** 맡은 대화의 지금: 그 일을 넘겼으면 넘겨받은 대화의 것 */
+export interface WorkChat { id: string; title: string; state: string; archived?: unknown; merged?: unknown; pr?: unknown }
+/**
+ * dir = 그 대화의 작업 폴더 (명세 · 작업 노트 파일을 읽는다. 없으면 검사 2를 건너뛴다).
+ * chat = 맡은 대화를 찾는다 (없는 대화면 undefined. 이 칸이 없으면 검사 5를 건너뛴다).
+ * share = 다른 컴퓨터에 올릴 것: 맡은 대화의 상태를 그쪽에서는 모르므로 맡겨서 아직 끝나지 않은 줄을 빼고 대화 칸도 뗀다 (옛 버전이 모르는 칸에 절 전체를 못 읽지도 않게)
+ */
+export interface WorkEnv { dir?: string; chat?: (id: string) => WorkChat | undefined; share?: true }
 
 /** 작업 설명을 두는 대화인가: 앱이 일 하나만 시켜 연 대화 · 피드백 검수 · 토론은 두지 않는다 (work_note 도구도 없다) */
 export const tracksWork = (c: Pick<WorkHost, 'rid' | 'asked' | 'screen' | 'debate'>): boolean => !c.asked && !c.screen && !c.debate && c.rid !== DEBATE_RID
@@ -123,11 +131,25 @@ export function seenOf(x: Pick<WorkItem, 'links'>, env: WorkEnv): NonNullable<Wo
   return spec || task ? { ...(spec && { spec }), ...(task && { task }) } : undefined
 }
 
+/** 이 작업을 맡은 대화가 있는가 */
+export const handedOut = (x: Pick<WorkItem, 'chats'>): boolean => !!x.chats?.length
+
+/** 검사 5: 적힌 단계와 맡은 대화의 상태가 다른가 */
+function chatStale(x: WorkItem, env: WorkEnv): string | undefined {
+  if (!env.chat || !x.chats?.length) return undefined
+  const now = x.chats.map((k) => env.chat!(k.id)), live = now.filter((k) => k !== undefined)
+  if (x.stage === 'done') return live.some(chatWorking) ? t('완료한 작업인데 맡은 대화가 다시 일합니다', 'The item is done, but its conversation is working again') : undefined
+  if (!live.length) return t('맡은 대화를 지웠습니다. 다시 맡겨야 합니다', 'Its conversation was deleted; hand it over again')
+  if (!live.every(chatEnded)) return undefined
+  return live.some((k) => k.pr && !k.merged) ? t('PR을 합치지 않고 맡은 대화를 닫았습니다', 'Its conversation was closed without merging the pull request') : t('맡은 대화가 모두 끝났는데 작업이 열려 있습니다', 'All its conversations ended, but the item is still open')
+}
+
 type Stale = NonNullable<WorkRow['stale']>
-/** 검사 2 · 3: 그 작업에 걸린 것 */
+/** 검사 2 · 3 · 5: 그 작업에 걸린 것. 맡긴 작업의 명세 · 작업 노트는 맡은 대화가 고치므로 검사 2를 하지 않는다 */
 export function itemStale(x: WorkItem, c: Pick<WorkHost, 'pr' | 'merged'>, env: WorkEnv): Stale {
   const out: Stale = []
   if (!shown(x)) return out
+  if (handedOut(x)) { const why = chatStale(x, env); return why ? [{ kind: 'chat', why }] : out }
   if (env.dir) {
     const now = seenOf(x, env)
     if (x.links?.spec && now?.spec !== x.seen?.spec) out.push({ kind: 'source', why: t('확인한 뒤에 명세가 바뀌었습니다', 'The spec changed after it was confirmed') })
@@ -153,11 +175,11 @@ export function orderedItems(w: WorkNote): WorkItem[] {
 export const sourced = (x: Pick<WorkItem, 'links'>): boolean => !!x.links && Object.values(x.links).some((v) => v !== undefined)
 
 const links = new WeakMap<object, string | undefined>()
-/** 이 대화가 지금 맡은 명세 (목록의 줄 · 제목 옆 · PR의 명세 줄): 끝나지 않은 작업이 가리키는 명세가 하나일 때만. 목록을 그릴 때마다 부르므로 읽은 것을 기억한다 (work 칸은 고칠 때마다 새 객체다) */
+/** 이 대화가 지금 맡은 명세 (목록의 줄 · 제목 옆 · PR의 명세 줄): 끝나지 않은 작업이 가리키는 명세가 하나일 때만. 다른 대화에 맡긴 작업의 명세는 그 대화의 것이다. 목록을 그릴 때마다 부르므로 읽은 것을 기억한다 (work 칸은 고칠 때마다 새 객체다) */
 export function specHeld(c: Pick<WorkHost, 'work'>): string | undefined {
   if (!c.work || typeof c.work !== 'object') return undefined
   if (links.has(c.work)) return links.get(c.work)
-  const specs = new Set(noteOf(c)?.items.filter(open).flatMap((x) => x.links?.spec ?? []))
+  const specs = new Set(noteOf(c)?.items.filter((x) => open(x) && !handedOut(x)).flatMap((x) => x.links?.spec ?? []))
   const one = specs.size === 1 ? [...specs][0] : undefined
   links.set(c.work, one)
   return one
@@ -177,20 +199,45 @@ export function seededNote(c: Pick<WorkHost, 'items' | 'work'>, title: string, f
 const prUrl = (c: Pick<WorkHost, 'pr'>, n: number): string | undefined => (c.pr ? (c.pr.number === n ? c.pr.url : c.pr.url.replace(/\/\d+\/?$/, `/${n}`)) : undefined)
 
 type Shown = WorkItem & { stage: WorkRow['stage'] }
-/** 이 목록에 보이는 작업: 다른 대화에 맡긴 것은 「관리하는 대화」에 보인다 */
+/** 이 목록에 보이는 작업: 맡은 대화를 적지 않은 옛 맡긴 작업(handed)은 빠지고, 그 대화는 앱이 만든 줄로 보인다 (화면 workLines.ts) */
 const shown = (x: WorkItem): x is Shown => x.stage !== 'handed'
 /** 아직 하는 작업 */
 const open = (x: WorkItem): boolean => x.stage === 'todo' || x.stage === 'doing'
 
+/** 작업에 맡은 대화를 잇는다 (앱이 대화를 열 때). 맡기면 시작한 것이다. 그 작업이 없으면 false */
+export function linkChat(w: WorkNote, item: string, chat: { id: string; title: string }): boolean {
+  const x = w.items.find((y) => y.id === item)
+  if (!x) return false
+  x.chats = [...(x.chats ?? []).filter((k) => k.id !== chat.id), { id: chat.id, title: chat.title }].slice(-WORK_CHATS_MAX)
+  x.stage = 'doing'
+  return true
+}
+
+/** 에이전트가 「사용자의 답을 기다린다」고 적고 차례를 끝낸 대화인가 (work_note asks). 그 뒤에 새 말이 오면 풀린다. 목록을 그릴 때마다 부르므로 칸 하나만 읽는다 */
+export function toldAsks(c: Pick<WorkHost, 'items' | 'work'>): boolean {
+  const at = c.work && typeof c.work === 'object' && 'asks' in c.work ? c.work.asks : undefined
+  if (typeof at !== 'string') return false
+  for (let i = c.items.length - 1; i >= 0; i--) { const it = c.items[i]!; if (it.kind === 'user' && !it.auto) return it.at <= at }
+  return true
+}
+
 function rowOf(x: Shown, c: WorkHost, env: WorkEnv): WorkRow {
   const stale = itemStale(x, c, env), has = sourced(x), l = x.links, url = l?.pr === undefined ? undefined : prUrl(c, l.pr)
+  const seen = new Set<string>()
+  // 두 대화가 한 대화로 이어졌으면(넘겨받음) 한 번만
+  const chats = env.share ? [] : (x.chats ?? []).flatMap((k): NonNullable<WorkRow['chats']> => {
+    const now = env.chat?.(k.id), id = now?.id ?? k.id
+    if (seen.has(id)) return []
+    seen.add(id)
+    return [{ id, title: now?.title ?? k.title, ...(env.chat && !now && { gone: true as const }) }]
+  })
   return {
     id: x.id, title: x.title, stage: x.stage, ...(x.brief && { brief: x.brief }), ...(x.now && { now: x.now }),
     ...(!has && x.change && { change: x.change }), ...(!has && x.done && { done: x.done }), ...(!has && x.areas && { areas: x.areas }), ...(x.place && { place: x.place }),
     said: x.from.map((f) => ({ ...f })),
     ...(l?.spec && { spec: l.spec }), ...(l?.task && !c.rid.startsWith('_') && { task: { rid: c.rid, id: l.task } }), ...(l?.feedback && { feedback: l.feedback }), ...(l?.todo && { todo: l.todo }),
     ...(l?.pr !== undefined && { pr: { number: l.pr, ...(url && { url }) } }),
-    ...(has && { sourced: true as const }), ...(stale.length && { stale }),
+    ...(has && { sourced: true as const }), ...(chats.length && { chats }), ...(stale.length && { stale }),
   }
 }
 
@@ -198,7 +245,7 @@ function rowOf(x: Shown, c: WorkHost, env: WorkEnv): WorkRow {
 export function boardWork(c: WorkHost, env: WorkEnv = {}): WorkBoard | undefined {
   const w = tracksWork(c) ? noteOf(c) : undefined
   if (!w) return undefined
-  const rows = orderedItems(w).filter(shown).map((x) => rowOf(x, c, env))
+  const rows = orderedItems(w).filter(shown).filter((x) => !env.share || !handedOut(x) || !open(x)).map((x) => rowOf(x, c, env))
   const loose = looseOf(c, w), at = new Set(loose.map((it) => it.at)), pending = pendingOf(c, loose)
   // 정리 전인 말로 이미 센 차례는 다시 세지 않는다
   const turns = openTurns(c, w).filter((said) => !said.some((s) => at.has(s))).length
@@ -242,7 +289,7 @@ const bad = (ko: string, en: string) => new WorkbenchError(400, t(ko, en))
  * 사용자가 정한 차례(order)는 건드리지 않는다: 새 작업은 그 뒤에 온다.
  */
 export function applyWorkNote(c: WorkHost, w: WorkNote, b: WorkNoteBody, env: WorkEnv, at: string): string {
-  if (!b.items?.length && !b.skip?.length && !b.unchanged) throw bad('바꿀 것이 없습니다. 작업(items) · 작업 아님(skip) · 바뀐 것 없음(unchanged) 가운데 하나를 주세요', 'Nothing to do: pass items, skip or unchanged')
+  if (!b.items?.length && !b.skip?.length && !b.unchanged && b.asks === undefined) throw bad('바꿀 것이 없습니다. 작업(items) · 작업 아님(skip) · 바뀐 것 없음(unchanged) 가운데 하나를 주세요', 'Nothing to do: pass items, skip or unchanged')
   const said = new Map(saidSince(c, w).map((it) => [refOf(it.at), it]))
   const resolve = (refs: string[]): UserItem[] => refs.flatMap((r) => {
     if (r === NEW_REF) return looseRead(c, w) // 줄 선 말은 에이전트가 아직 읽지 않았다: 가져가지 않는다
@@ -253,6 +300,13 @@ export function applyWorkNote(c: WorkHost, w: WorkNote, b: WorkNoteBody, env: Wo
   // 말을 먼저 다 찾는다: 한 작업이 new를 가져가도 같은 부름의 다른 작업 · skip이 같은 말을 가리킬 수 있게
   const froms = (b.items ?? []).map((x) => (x.from ? resolve(x.from) : []))
   const skips = b.skip ? resolve(b.skip) : []
+  // 맡은 대화의 id도 고치기 전에 본다. 이미 이어 둔 대화는 그사이 지워졌어도 그대로 둘 수 있다
+  const kept = new Map(w.items.flatMap((x) => (x.chats ?? []).map((k) => [k.id, k.title] as const)))
+  const chats = (b.items ?? []).map((x) => x.chats && [...new Set(x.chats)].map((id) => {
+    const title = env.chat?.(id)?.title ?? kept.get(id)
+    if (title === undefined) throw bad(`그런 대화가 없습니다: ${id}`, `No such conversation: ${id}`)
+    return { id, title }
+  }))
   const notes: string[] = [], cut: string[] = []
   ;(b.items ?? []).forEach((x, i) => {
     let item = x.id ? w.items.find((y) => y.id === x.id) : undefined
@@ -267,6 +321,9 @@ export function applyWorkNote(c: WorkHost, w: WorkNote, b: WorkNoteBody, env: Wo
     if (x.stage) item.stage = x.stage
     for (const k of ['brief', 'now', 'change', 'done', 'areas', 'place'] as const) if (x[k] !== undefined) { if (x[k]) item[k] = x[k]; else delete item[k] }
     if (x.links) { if (sourced(x)) item.links = x.links; else delete item.links }
+    if (chats[i]) { if (chats[i]!.length) item.chats = chats[i]; else delete item.chats }
+    // 맡은 대화를 이은 작업은 목록에 남는다: 상태는 그 대화에서 나온다
+    if (item.stage === 'handed' && handedOut(item)) item.stage = 'doing'
     for (const it of froms[i]!) if (!item.from.some((f) => f.at === it.at)) item.from.push(saidOf(it))
     // 한 작업에 말이 끝없이 쌓이지 않게 오래된 말부터 뺀다. 뺀 말은 정리된 것으로 남긴다 (다시 「정리 전」이 되지 않게)
     cut.push(...item.from.splice(0, Math.max(0, item.from.length - WORK_FROM_MAX)).map((f) => f.at))
@@ -288,7 +345,9 @@ export function applyWorkNote(c: WorkHost, w: WorkNote, b: WorkNoteBody, env: Wo
     w.skipped = [...new Set([...w.skipped, ...gone!.from.map((f) => f.at)])].slice(-WORK_SKIPPED_MAX)
     if (w.order) w.order = w.order.filter((id) => id !== gone!.id)
   }
-  w.checked = at
+  if (b.asks !== undefined) { if (b.asks) w.asks = at; else delete w.asks }
+  // 기다린다고만 적은 부름은 목록을 확인한 것이 아니다
+  if (b.items?.length || b.skip?.length || b.unchanged) w.checked = at
   if (w.order?.length) w.orderTold = true
   return workReply(c, w, env, notes)
 }
@@ -299,7 +358,7 @@ export function workReply(c: WorkHost, w: WorkNote, env: WorkEnv, notes: string[
   const left = staleLines(c, w, env)
   return [
     left0.length ? `Work items${w.order?.length ? ' (in the order the user set; you cannot change it)' : ''}:` : 'No open work items.',
-    ...left0.map((x) => `- ${x.id} [${x.stage}] ${clip(x.title, 60)}`),
+    ...left0.map((x) => `- ${x.id} [${x.stage}] ${clip(x.title, 60)}${x.chats?.length ? ` (conversations: ${x.chats.map((k) => env.chat?.(k.id)?.id ?? k.id).join(', ')})` : ''}`),
     ...(done ? [`(${done} done or handed over)`] : []),
     ...notes.map((n) => `Note: ${n}`),
     ...(left.length ? ['Still behind:', ...left.map((l) => `- ${l}`)] : ['The work list is up to date.']),

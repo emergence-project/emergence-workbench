@@ -94,7 +94,7 @@ export class ChatUploads {
       return f
     })
     for (const f of found) if (f && fs.existsSync(f.from) && path.dirname(f.from) !== own) { fs.mkdirSync(own, { recursive: true, mode: 0o700 }); fs.renameSync(f.from, path.join(own, f.id)) }
-    const at = this.folder(chat) ?? own
+    const at = this.folder(chat)
     let text = prompt
     const attach = m.attach.map((a, i) => {
       const f = found[i]
@@ -106,12 +106,14 @@ export class ChatUploads {
     return { m: { ...m, attach }, ...(text !== undefined && { prompt: text }) }
   }
 
-  /** 에이전트가 읽을 이 대화의 폴더 (올린 파일이 없으면 없음). 없거나 크기가 다른 사본은 원본에서 다시 만든다 */
-  folder(chat: string): string | undefined {
-    const own = this.of(chat)
-    if (!fs.existsSync(own)) return undefined
-    const to = this.place.make(chat)
-    if (!to) return own
+  /**
+   * 에이전트가 읽을 이 대화의 폴더. 올린 파일이 없어도 빈 폴더를 만들어 늘 같은 자리를 답한다: 벽은 에이전트를 열 때 정해지고 뒤에서 명령이 돌면
+   * 다시 열지 않으므로, 첫 파일을 올린 뒤에야 답하면 그 파일이 벽 밖에 남는다 (12/27 피드백). 없거나 크기가 다른 사본은 원본에서 다시 만든다
+   */
+  folder(chat: string): string {
+    const own = this.of(chat), to = this.place.make(chat)
+    if (!to) { fs.mkdirSync(own, { recursive: true, mode: 0o700 }); return own }
+    if (!fs.existsSync(own)) return to
     try {
       for (const id of fs.readdirSync(own)) for (const name of fs.readdirSync(path.join(own, id))) {
         const from = path.join(own, id, name), copy = path.join(to, id, name)
@@ -123,10 +125,9 @@ export class ChatUploads {
     return to
   }
 
-  /** 사용자가 대화를 지울 때: 그 대화의 원본과 사본 */
+  /** 사용자가 대화를 지울 때: 그 대화의 원본과 사본. 올린 파일이 없어도 사본의 빈 폴더는 있다 */
   remove(chat: string): void {
     const own = this.of(chat)
-    if (!fs.existsSync(own)) return
     for (const d of [this.place.at(chat), own]) fs.rmSync(d, { recursive: true, force: true })
   }
 }
