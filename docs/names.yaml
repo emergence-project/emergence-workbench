@@ -835,8 +835,8 @@ names:
     en: "Pill bar"
     kind: screen
     meaning:
-      ko: "보는 것 위의 둥근 도구 줄(댓글 | 확대/축소 | 그곳의 것 | ⋯)"
-      en: "The rounded row of tools above what you are viewing (Ask | zoom | what that place adds | ⋯)"
+      ko: "보는 것의 머리줄에 있는 도구 묶음(댓글 | 확대/축소 | 그곳의 것 | ⋯)"
+      en: "The group of tools in the header row of what you are viewing (Ask | zoom | what that place adds | ⋯)"
     avoid:
       ko: []
       en: []

@@ -27,7 +27,7 @@ describe('볼트 아무 위치의 개념노트', () => {
     put('topology/Lie group.md', note('Lie group'))
     put('Graph.md', note('Graph'))
     // 읽지 않는 것: 맨 위 안내 파일, 앱 폴더(문헌노트 · 옛 기록 · 그림 첨부 · 옆 메모, 12/12 사용자 「다섯 곳 빼기」), 점 폴더, 다른 저장소
-    for (const f of ['README.md', 'AGENTS.md', 'CLAUDE.md', 'papers/smith2020.md', 'comments/old.md', 'workbench/old.md', 'concepts/attachments/pic.md',
+    for (const f of ['README.md', 'AGENTS.md', 'CLAUDE.md', 'INTERFACES.md', 'papers/smith2020.md', 'comments/old.md', 'workbench/old.md', 'concepts/attachments/pic.md',
       'topology/Lie group.memo.md', 'concepts/README.md', '.obsidian/x.md', '.workbench/comments/concept-alpha.md', 'study/x.md', 'preamble/x.md', 'other-repo/n.md']) put(f)
     fs.mkdirSync(path.join(lib, 'other-repo', '.git'))
     // 볼트 안에 둔 프로젝트 폴더(등록함)의 노트도 개념노트가 아니다
@@ -61,6 +61,13 @@ describe('볼트 아무 위치의 개념노트', () => {
     expect(legacy.file).toBe('concepts/alpha.md')
     // 라이브러리 밖이나 숨김 경로는 id가 아니다
     for (const bad of ['../secret', '.obsidian/x', 'topology/../../x']) expect((await app.inject({ url: `/api/concepts/${encodeURIComponent(bad)}` })).statusCode, bad).toBe(400)
+  })
+
+  it('맨 위 운영 문서는 옛 주소(id)로도 개념노트로 열지 않고, 감시도 알리지 않는다', async () => {
+    for (const id of ['AGENTS', 'INTERFACES']) {
+      expect((await app.inject({ url: `/api/concepts/${id}` })).statusCode, id).toBe(404)
+      expect(libraryPart(lib, path.join(lib, `${id}.md`)), id).toBeNull()
+    }
   })
 
   it('예전 id는 concepts/가 먼저이고, 맨 위의 같은 이름은 읽지 않고 알린다', () => {
