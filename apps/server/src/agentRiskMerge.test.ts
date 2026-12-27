@@ -418,6 +418,24 @@ describe('승인한 명세의 고위험 PR을 카드 없이 합치기 (12/26, sp
     expect(told(plain.chats)).toBe(false)
   })
 
+  it.each([
+    ['심각이 확인 단계에서 빠짐', (k: string) => `버그 · 심각 · a.ts:1 · 큰 것\n판정 · ${k} · 심각 1`],
+    ['심각 표시가 없는 줄이 빠짐', (k: string) => `버그 · a.ts:1 · 큰 것\n판정 · ${k} · 심각 1`],
+    ['정한 꼴이 아닌 답', () => 'a.ts에 큰 것이 있습니다'],
+    ['심각의 수는 있는데 읽힌 지적 줄이 없음', (k: string) => `a.ts에 큰 것이 있습니다\n판정 · ${k} · 심각 2`],
+  ])('명세의 고위험 PR도 깨끗하지 않은 검토면 「이상 없음」이나 합치기를 다시 부르라는 글로 깨우지 않는다: %s', async (_n, first) => {
+    const { chats, id } = await ready(), woken: string[] = []
+    const inner = chats as unknown as { note(id: string, w: { kind: string; unread?: string; dropped?: string }, key: string): void }, note = inner.note.bind(chats)
+    inner.note = (i, w, k) => { if (w.kind === 'review') woken.push(w.unread ?? w.dropped ?? ''); note(i, w, k) }
+    let n = 0
+    answer = (o) => (n++ ? clean(o) : first(key(o.prompt)))
+    await review(chats, id)
+    expect(woken).toEqual([expect.stringContaining('큰 것')])
+    const auto = () => chats.get(chats.list().find((x) => x.rid === '_central')!.id).items.flatMap((i) => (i.kind === 'user' && i.auto ? [i.text] : [])).join('\n')
+    await vi.waitFor(() => expect(auto()).toMatch(/깊은 검토 (판정을 읽지 못함|심각한 지적이 확인에서 빠짐)/))
+    expect(auto()).not.toContain('이상 없음')
+  })
+
   it('판정한 뒤 커밋이 바뀌면 관문이 막고, 다시 부르면 묻는다', async () => {
     const { chats, id } = await ready()
     await review(chats, id)
