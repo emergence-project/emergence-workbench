@@ -608,6 +608,17 @@ try {
         return route.fulfill({ response: res, json: body })
       })
     }
+    if (name === 'agent-foreign-blocked' && done) {
+      // 다른 컴퓨터에서 돌린, 이 컴퓨터에 없는 프로젝트의 대화처럼 (12/27 피드백): 끝난 대화의 응답만 바꾸고, 그 프로젝트의 파일은 예제 것을 준다
+      await page.route(/\/api\/researches\/not-here\//, async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace('/not-here/', `/${encodeURIComponent(rid)}/`) }) }))
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { chat: { ...body.chat, rid: 'not-here', state: 'idle', archived: true, machine: options.lang === 'en' ? 'MacBook' : '맥북' } } : body })
+      })
+    }
     if (name === 'agent-jobs' && done) {
       // 백그라운드 일 셋 (11/30 안 A): 허락을 기다리는 하위 에이전트와 그 카드 · 뒤에서 도는 명령 · 끝난 하위 에이전트. 대화 응답만 바꾼다
       const en = options.lang === 'en'
@@ -1482,7 +1493,7 @@ try {
     if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name === 'agent-guide-card' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name.startsWith('agent-central-info') || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name.startsWith('agent-central-info') || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
