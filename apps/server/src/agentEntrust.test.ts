@@ -111,6 +111,12 @@ describe('조각의 대화', () => {
       runner.side = async (o) => (n++ ? clean(o) : (await clean(o)).replace('없음', '버그 · 심각 · a.ts:1 · 큰 것').replace(/0$/, '1'))
       await chats.entrust.review(id)
       await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [], doubt: '확인 단계가 뺀 심각한 지적 1개: 버그 · 심각 · a.ts:1 · 큰 것' }))
+      // 같은 줄이 겹쳐도 수가 맞다
+      const line = '버그 · 심각 · a.ts:1 · 큰 것', many = (k: number) => async (o: { prompt: string }) => (await clean(o)).replace('없음', Array(k).fill(line).join('\n')).replace(/0$/, String(k))
+      n = 0
+      runner.side = async (o) => many(n++ ? 1 : 3)(o)
+      await chats.entrust.review(id)
+      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [line], doubt: `확인 단계가 뺀 심각한 지적 2개: ${line}` }))
       runner.side = async () => { throw new Error('모델 오류') }
       await chats.entrust.review(id)
       await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toMatchObject({ running: false, error: '모델 오류' }))

@@ -150,6 +150,14 @@ const localParts = (files: FileDiff[]): CodePart[] => files.map((f) => ({ file: 
 /** 지적이 없어도 깨끗하다고 볼 수 없는 까닭 (12/27). unread = 정한 꼴이 아니라 판정을 읽지 못한 답들, dropped = 찾기가 심각이라 했는데 확인이 그대로 남기지 않은 줄 */
 export interface ReviewDoubt { unread: string[]; dropped: string[] }
 const SEVERE_LINE = /^\S+\s*·\s*심각\s*·/
+/**
+ * 확인이 뺀 심각 줄. 겹친 줄도 하나씩 센다: 두 답의 판정을 읽었으면 줄어든 심각의 수보다 적게 나오지 않는다.
+ * 꼴이 다른 심각 줄이나 줄 없이 적힌 수는 여기 오지 않는다: findingsOf(specMerge.ts)가 수와 줄이 맞지 않는 답을 모름(null)으로 돌려주어 unread가 그 답을 알린다
+ */
+export function droppedSevere(first: readonly string[], kept: readonly string[]): string[] {
+  const left = [...kept]
+  return first.filter((l) => { const i = left.indexOf(l); if (i >= 0) left.splice(i, 1); return i < 0 && SEVERE_LINE.test(l) })
+}
 /** 읽지 못한 답에서 옮기는 글자 수 (답마다) */
 const ANSWER_HEAD = 1500
 /** 검토자의 답의 앞부분을 데이터로: 줄바꿈도 글자로 적은 따옴표 안의 한 줄 */
@@ -316,10 +324,7 @@ export class ReviewChats extends FeedbackChats {
       if (!first.found.length) return { ...first, doubt: { unread: lost, dropped: [] } }
       const secondSaid = await one(confirmPrompt(diff, ledger, first.found, o)), { found, severe } = findingsOf(secondSaid, key)
       // 첫 단계의 심각은 확인 단계가 빼도 남는다: 합쳐도 되는지는 사용자가 카드에서 본다. 중앙도 그 줄을 받는다 (12/27)
-      const doubt: ReviewDoubt = { unread: severe === null ? [...lost, secondSaid] : lost, dropped: first.found.filter((l) => SEVERE_LINE.test(l) && !found.includes(l)) }
-      // 줄었는지는 수로 정한다: 줄의 꼴은 무엇이 빠졌는지 보이는 데만 쓴다. 한쪽 수를 모르면 unread가 알린다
-      const less = first.severe !== null && severe !== null ? first.severe - severe : 0
-      if (less > 0 && !doubt.dropped.length) doubt.dropped.push(t(`심각 ${less}건이 확인 단계에서 빠졌고 그 줄은 읽지 못함`, `${less} severe findings were dropped by the confirming step and their lines could not be read`))
+      const doubt: ReviewDoubt = { unread: severe === null ? [...lost, secondSaid] : lost, dropped: droppedSevere(first.found, found) }
       return { found, severe: first.severe === null || severe === null ? null : Math.max(first.severe, severe), doubt }
     })
       .then(({ found, severe, doubt, used, by }) => {

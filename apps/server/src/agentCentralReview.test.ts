@@ -5,14 +5,14 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CentralChats, CENTRAL_BRIEF } from './agentCentral.js'
-import { addLedger, endedFile, ledgerText, overlapsOf, readLedger } from './agentCentralReview.js'
+import { addLedger, droppedSevere, endedFile, ledgerText, overlapsOf, readLedger } from './agentCentralReview.js'
 import { z } from 'zod'
 import type { AgentRunner, RunEvent, RunInput, Stored } from './agentChats.js'
 import { CentralDecisionBody } from '@rw/core/contract/agentChats'
 import { freshDraft } from './centralFresh.js'
 import type { OneShot } from './agentRun.js'
 import { sampleAppWork, type AppWork, type FileDiff } from './appWorktree.js'
-import type { MergeFacts } from './specMerge.js'
+import { findingsOf, type MergeFacts } from './specMerge.js'
 
 const GB = 1024 ** 3
 
@@ -191,6 +191,8 @@ describe('깊은 검토와 보류', () => {
     ['첫 답이 정한 꼴이 아님', ['a.ts 3번째 줄에서 터집니다\n고쳐야 합니다'], 'a.ts 3번째 줄에서 터집니다\\n고쳐야 합니다'],
     ['빈 답', [''], 'answer: ""'],
     ['확인 단계의 답이 정한 꼴이 아님', ['버그 · 보통 · a.ts:1 · 문제\n판정 · KEY · 심각 0', '그 문제는 맞습니다'], '그 문제는 맞습니다'],
+    ['심각의 수만 있고 지적 줄이 없음', ['판정 · KEY · 심각 2'], '심각 2'],
+    ['「없음」인데 심각이 있다고 셈', ['없음\n판정 · KEY · 심각 1'], '심각 1'],
     ['긴 답은 앞부분만', [`시작 ${'가'.repeat(5000)}끝`], '가…"'],
   ])('판정을 읽지 못했으면 답의 앞부분과 함께 중앙을 깨우고, 합치기를 다시 시키지 않는다: %s', async (_n, said, shown) => {
     const { chats, c, kid } = await make()
@@ -229,6 +231,7 @@ describe('깊은 검토와 보류', () => {
     ['종류 칸 뒤에 공백이 더 있음', '버그   · 심각 · a.ts:1 · 큰 것\n판정 · KEY · 심각 1'],
     ['종류 칸 안에 공백이 있음', '버그 (권한) · 심각 · a.ts:1 · 큰 것\n판정 · KEY · 심각 1'],
     ['점 둘레에 공백이 없음', '버그·심각·a.ts:1·큰 것\n판정 · KEY · 심각 1'],
+    ['꼴이 맞는 줄과 다른 줄이 함께 빠짐', '버그 · 심각 · b.ts:1 · 다른 것\n버그 · 심각 a.ts:1 · 큰 것\n판정 · KEY · 심각 2'],
   ])('꼴이 조금 다른 심각도 확인 단계에서 빠지면 조용히 끝나지 않는다: %s', async (_n, first) => {
     const { chats, kid } = await make()
     answers = [first, '없음\n판정 · KEY · 심각 0']
@@ -239,13 +242,26 @@ describe('깊은 검토와 보류', () => {
     chats.stopAll()
   })
 
-  it('심각의 수는 줄었는데 빠진 줄을 찾지 못하면, 수만이라도 중앙에 알린다', async () => {
-    const { chats, kid } = await make(), line = '버그 · 심각 · a.ts:1 · 큰 것'
-    answers = [`${line}\n${line}\n판정 · KEY · 심각 2`, `${line}\n판정 · KEY · 심각 1`]
+  it('같은 심각 줄이 겹쳐도 확인 단계가 뺀 만큼 그 줄을 모두 중앙에 알린다', async () => {
+    const { chats, kid } = await make(), a = '버그 · 심각 · a.ts:1 · 큰 것', b = '규칙 · 심각 · b.ts:2 · 다른 것'
+    answers = [`${a}\n${a}\n${b}\n판정 · KEY · 심각 3`, `${a}\n판정 · KEY · 심각 1`]
     await chats.startReview({ id: kid.id })
-    await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain(line))
-    expect(centralPrompts().at(-1)).toContain('심각 1건이 확인 단계에서 빠졌고 그 줄은 읽지 못함')
+    await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('did not keep them as written'))
+    expect(centralPrompts().at(-1)!.split('did not keep them as written')[1]).toContain(`:\n${a}\n${b}\n`)
     chats.stopAll()
+  })
+
+  // droppedSevere와 findingsOf의 약속: 한쪽의 꼴만 바뀌면 여기서 깨진다
+  it('두 답의 판정을 읽었으면, 알리는 줄은 줄어든 심각의 수보다 적지 않다. 읽지 못했으면 수는 모름이다', () => {
+    const shapes = ['버그 · 심각 · a.ts:1 · 큰 것', '버그 · 보통 · a.ts:1 · 작은 것', '버그 · a.ts:1 · 표시 없음', '버그 · 심각 a.ts:1 · 점 없음', '버그 (권한) · 심각 · a.ts:1 · 공백', '버그  ·  심각  ·  a.ts:1', '버그·심각·a.ts:1', '버그·보통·심각·a.ts:1', '**버그** · 심각 · a.ts:1', '없음', '말만 있음']
+    const bodies = [[], ...shapes.map((a) => [a]), ...shapes.flatMap((a) => shapes.map((b) => [a, b])), ...shapes.map((a) => [a, a, shapes[0]!])]
+    const read = bodies.flatMap((b) => [0, 1, 2, 3].map((n) => ({ n, r: findingsOf([...b, `판정 · abcd · 심각 ${n}`].join('\n'), 'abcd') }))).flatMap(({ n, r }) => (r.severe === null ? [] : [{ n, found: r.found, severe: r.severe }]))
+    expect(read.filter((x) => x.severe > 0).length).toBeGreaterThan(5)
+    for (const a of read) {
+      expect(a.severe).toBe(a.n)
+      expect(droppedSevere(a.found, [])).toHaveLength(a.n)
+      for (const b of read) expect(droppedSevere(a.found, b.found).length).toBeGreaterThanOrEqual(a.n - b.n)
+    }
   })
 
   // 12/27 피드백: 피드백 대화의 검토는 파일마다 앞 6,000자만 보고, 잘린 것을 아무도 몰랐다
