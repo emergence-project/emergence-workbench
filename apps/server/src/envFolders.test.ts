@@ -433,4 +433,12 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     const got = await toolFolders({ home: h, env: { PATH: ['.elan/bin', '.cargo/bin', 'venv/bin', 'repo/bin', 'none/bin', 'run/app/bin'].map((p) => path.join(h, p)).join(':') }, configDir: cfg, appRoots: [run], texRoot: async () => tex })
     expect(got.sort()).toEqual(['.cargo/bin', '.elan', '.gem/ruby', 'Library/TinyTeX', 'repo/bin', 'venv'].map((p) => path.join(h, p)).sort())
   })
+
+  it('Corepack이 받은 pnpm의 폴더는 읽기로만 열고, 곁의 다른 캐시는 열지 않는다 (12/27 pnpm이 EPERM으로 시작하지 못함)', async () => {
+    const h = mk(tmp, 'home4'), pnpm = mk(h, '.cache/node/corepack'); mk(pnpm, 'v1/pnpm/12.13.0'); mk(h, '.cache/node/other'); mk(h, '.cache/huggingface')
+    const tools = await toolFolders({ home: h, env: { PATH: '' }, configDir: cfg, texRoot: async () => undefined })
+    expect(tools).toEqual([pnpm])
+    const wall = wallFor({ cwd: proj, configDir: cfg, home: h, env: {}, folders: { read: [], write: [], files: [] }, tools, readOnly: false, uid, platform: 'darwin' })!
+    expect(wall.opened).toContain(pnpm); expect(wall.denyWrite).toContain(pnpm); expect(wall.allowWrite).not.toContain(pnpm)
+  })
 })
