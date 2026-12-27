@@ -999,9 +999,9 @@ try {
         const body = await res.json().catch(() => null)
         const items = body?.chat?.items.filter((x) => x.kind !== 'compact').map((x) => (x.kind === 'result' ? { kind: 'result', at: x.at, ok: x.ok, seconds: x.seconds, tokens: x.tokens, ...(x.context && { context: { used: 48_000, window: 272_000 } }) } : x))
         if (items && name === 'agent-codex-usage') {
-          const at = new Date().toISOString(), en = options.lang === 'en'
+          const at = new Date().toISOString(), en = options.lang === 'en', later = (h) => new Date(Date.parse(at) + h * 3_600_000).toISOString() // 다시 차는 때는 늘 읽은 때보다 뒤
           items.push({ kind: 'usage', at, agent: 'codex', rows: [
-            { name: en ? 'This computer' : '이 컴퓨터', plan: 'Plus', roles: ['feedback', 'app', 'project', 'sub', 'record'], here: true, limits: { at, five: { used: 18, resetsAt: '2026-12-28T14:20:00' }, week: { used: 41, resetsAt: '2027-01-02T09:00:00' } } },
+            { name: en ? 'This computer' : '이 컴퓨터', plan: 'Plus', roles: ['feedback', 'app', 'project', 'sub', 'record'], here: true, limits: { at, five: { used: 18, resetsAt: later(3) }, week: { used: 41, resetsAt: later(120) } } },
             { name: en ? 'Second account' : '둘째 계정', roles: [] },
           ] })
         }
