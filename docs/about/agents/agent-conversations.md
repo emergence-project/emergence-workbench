@@ -47,6 +47,13 @@ code:
   - apps/server/src/agentRun.ts
   - apps/server/src/agentSample.ts
   - apps/web/src/agentPanelOpen.ts
+  - packages/core/src/contract/agentCloud.ts
+  - apps/server/src/agentCloud.ts
+  - apps/server/src/cloudLink.ts
+  - apps/server/src/routes/agentCloud.ts
+  - apps/web/src/CloudChat.tsx
+  - apps/web/src/CloudConnect.tsx
+  - apps/web/src/cloudName.ts
 ---
 <!-- ko -->
 - 프로젝트 하나에 일 하나씩 대화를 엽니다. 맥의 Claude Code(또는 고른 다른 에이전트)가 그 프로젝트 저장소에서 일합니다. 프로젝트 안에서는 오른쪽 사이드바의 에이전트가 지금 프로젝트의 대화이고, 기록의 질문 · 지시에서도 대화를 엽니다. 기록에 딸린 대화는 그 기록을 완료하면 보관함으로 갑니다.
@@ -88,6 +95,12 @@ code:
   - 다 고치면 앱이 커밋해 올리고 PR을 엽니다. 대화마다 자기 브랜치와 PR이라 다른 PR이 열려 있어도 올리고, main과 부딪히면 앱이 그 대화에 main을 받아 풀라고 알립니다. 앱 고치기 대화는 다른 앱 고치기 대화가 고쳤고 PR이 아직 합쳐지지 않은 파일을 고치지 않습니다(합칠 때 부딪혀서).
   - git · gh로 올리기 · PR · 합치기와 실사용 앱 서비스는 에이전트가 직접 하지 않습니다. GitHub CI가 한 번 더 돌고, 에이전트는 그 결과를 받아 다시 고칩니다. 마지막 커밋의 검사가 모두 초록이면 에이전트가 `app_merge`로 자기 PR을 squash로 합칩니다(11/19, 피드백 대화는 빼고). CI가 초록이 아니거나 main과 부딪히면 앱이 거절합니다.
   - 앱 수정 대화는 연구 프로젝트를 읽기만 합니다. 「기계 검증」의 「검사 설정」에서 수정 권한을 켠 프로젝트만, 그 검증 코드를 고칩니다. 이 컴퓨터의 `other-apps.yaml`에 다른 앱을 적어 두면 「<그 앱 이름>: 앱 수정」도 있어, 같은 길로 그 앱을 고칩니다(11/20).
+- **클라우드에서 하기**(12/27 사용자 시안 승인, 까닭은 [동시에 도는 대화와 대기](#/about/agents/run-queue)의 결정): 앱을 고치는 새 대화는 「대화 도는 곳」에서 클라우드를 골라 맡길 수 있습니다. 줄 선 대화는 「기다리는 중」 카드의 「클라우드에서 하기」로 옮깁니다. 클라우드의 대화는 이 컴퓨터의 동시 실행 수에 들지 않습니다.
+  - 지금은 Claude만 맡깁니다. Codex는 시험한 뒤에 켜고, Antigravity는 맡길 길을 찾지 못했습니다. 처음 한 번 claude.ai에서 정기 작업을 만들고, 그 API 트리거의 주소와 토큰을 연결 창에 넣습니다. 정기 작업을 만든 계정 하나의 한도를 씁니다.
+  - 보내는 것은 사용자가 쓴 글과 정해 둔 지시뿐입니다. 이메일 · 열쇠 · 폴더 경로 · 연구 프로젝트의 이름이 든 글과 첨부가 있으면 보내지 않고 까닭을 적습니다. 줄 선 대화는 사용자가 직접 연 것만 옮깁니다.
+  - 앱은 GitHub에서 그 대화의 브랜치를 보고, PR의 검사가 끝나면 결과를 대화에 적고 알립니다. 검사가 30분 넘게 걸리면 PR이 온 것을 먼저 알리고, 끝나면 그 결과를 한 번 더 적습니다. 중간 과정은 「클라우드에서 보기」로 봅니다. 「결과 받지 않기」를 눌러도 클라우드의 일은 계속되므로, 멈추려면 클라우드에서 멈춥니다.
+  - 「확인하고 합치기」를 누르면 이 컴퓨터의 에이전트가 그 브랜치를 받아 바뀐 코드를 확인하고, 다른 앱 수정 대화와 같은 관문으로 합칩니다. 앱은 이 컴퓨터에서 확인했거나 올린 커밋만 합칩니다.
+  - 보냈다는 답을 받지 못하면 두 번 맡기지 않으려고 다시 보내지 않습니다.
 ### 목적
 - 연구 일과 앱 고치기를 앱 밖의 터미널로 옮기지 않고, 그 프로젝트 옆에서 에이전트에게 맡기고 결과를 받습니다.
 ### 의도
@@ -105,6 +118,8 @@ code:
 - 노트는 앱 도구로만 고치고, 고치는 동안 그 노트를 잡습니다.
 - 앱 수정 대화의 올리기 · PR · 합치기는 앱의 정해 둔 코드가 합니다. 합치기는 마지막 커밋의 CI가 모두 초록이고 main과 부딪히지 않을 때만 됩니다.
 - 되돌리기는 되돌리기 전의 커밋과 커밋하지 않은 파일을 먼저 따로 남깁니다.
+- 클라우드에는 사용자가 화면에서 고른 대화의 글만 보냅니다. 앱이 저절로 보내지 않습니다.
+- 클라우드의 결과는 이 컴퓨터의 에이전트가 확인하고 합치기의 관문을 지난 뒤에만 앱이 합칩니다.
 ### 결정
 - **에이전트 대화를 프로젝트마다 범위 · 잡은 파일 · 허락 카드와 함께 앱 안에 둔다.** (2026-10-21)
   - 출처: #229
@@ -170,6 +185,12 @@ code:
   - When done, the app commits, pushes and opens a pull request. Each conversation has its own branch and pull request, so it pushes even while other pull requests are open; on a conflict with main the app tells that conversation to pull main and resolve it. An app fix does not edit a file that another app fix changed and whose pull request is not merged yet (they would collide).
   - The agent never pushes, opens or merges pull requests with git or gh, and never touches the live app service. GitHub CI runs once more and the agent fixes what it reports. When every check on the last commit is green, the agent merges its own pull request by squash with `app_merge` (11/19; not feedback conversations). The app refuses when CI is not green or there is a conflict with main.
   - An app fix only reads research projects. When another app is listed in this computer's `other-apps.yaml`, "<that app>: app fix" is also there and fixes that app the same way (11/20).
+- **Run in the cloud** (12/27, mockup approved by the user; the reason is in the decisions of [Conversations running at once and the queue](#/about/agents/run-queue)): a new conversation that fixes the app can go to a cloud picked under "Where the chat runs". A queued conversation moves with "Run in the cloud" on its "Waiting" card. Conversations in the cloud do not count toward the conversations at once on this computer.
+  - Only Claude takes work now. Codex is turned on after it is tested, and no way to hand work to Antigravity was found. Once, the user makes a routine on claude.ai and enters the address and token of its API trigger in the connection dialog. It uses the limit of the one account that made the routine.
+  - Only the text the user wrote and fixed instructions are sent. Text with an email address, a key, a folder path or a research project name, and any attachment, is not sent, and the reason shows. Only a queued conversation the user opened directly can move.
+  - The app watches the conversation's branch on GitHub. When the checks of its pull request end, the result is written in the conversation with a notification. If the checks take more than 30 minutes, the app first says that the pull request came, and writes the check result once more when they end. "Open in the cloud" shows the steps. "Do not take the result" does not stop the work in the cloud: stop it there.
+  - "Check and merge" lets an agent on this computer take that branch, check the changed code and merge it through the same gate as other app fixes. The app merges only a commit that was checked on or pushed from this computer.
+  - When no answer comes back after sending, it is not sent again, so that it does not run twice.
 ### Purpose
 - Hand research work and app fixes to an agent next to the project, and get the results, without moving to a terminal outside the app.
 ### Intent
@@ -187,6 +208,8 @@ code:
 - Notes are edited only through the app tools, and the conversation claims a note while it edits it.
 - For app fixes, the app's fixed code pushes, opens pull requests and merges. A merge happens only when every CI check on the last commit is green and there is no conflict with main.
 - Rewind first keeps a copy of the commits and uncommitted files it is about to undo.
+- Only the text of a conversation the user picked on screen goes to a cloud. The app never sends one by itself.
+- The app merges a result from the cloud only after an agent on this computer checks it and it passes the merge gate.
 ### Decisions
 - **Agent conversations live inside the app, with scope, claimed files and permission cards per project.** (2026-10-21)
   - Source: #229

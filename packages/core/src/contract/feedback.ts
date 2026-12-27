@@ -196,15 +196,12 @@ export const FeedbackToday = z.object({
   lastAutoPublish: z.object({ at: z.number(), error: z.string().nullable() }).strict().nullable(),
   entries: z.array(FeedbackEntry),
 }).strict()
-/** GET·PUT /feedback/cloud: 클라우드 정기 작업이 피드백을 처리할지 (피드백 폴더 cloud.yaml, 11/4) */
 /**
  * GET /feedback/personal · POST /feedback/personal/sync (11/9, 11/8 20:45 질문 진행): 개인 저장소(피드백 · 공통 규칙) 사본이 GitHub와 같은지와 마지막 받기.
  * 설정 › 저장소의 「앱」 묶음이 보인다. 개인 저장소가 없는 앱(설치 파일)은 repo가 null.
  * app은 이 앱의 코드 저장소가 GitHub와 같은지 (12/23). 설치 파일로 깐 앱과 예제 모드는 null
  */
 export const PersonalRepo = z.object({ repo: RepoInfo.nullable(), app: RepoInfo.nullable(),lastPull: z.object({ at: z.number(), error: z.string().nullable() }).strict().nullable() }).strict()
-export const FeedbackCloud = z.object({ enabled: z.boolean(), at: z.string().nullable() }).strict()
-export const FeedbackCloudBody = z.object({ enabled: z.boolean() })
 /** POST /feedback/export: 피드백을 묶은 파일(내려받기 폴더)과 담은 항목 수 */
 export const FeedbackExported = z.object({ file: z.string(), count: z.number() }).strict()
 /** POST /feedback/import 몸: 보내기로 만든 파일 그대로 (날짜 → 날짜 파일 글, 그림 이름 → base64) */
@@ -274,8 +271,6 @@ export type FeedbackState = (typeof FEEDBACK_STATES)[number]
 export type FeedbackVerdict = (typeof FEEDBACK_VERDICTS)[number]
 export type FeedbackEntry = z.infer<typeof FeedbackEntry>
 export type PersonalRepo = z.infer<typeof PersonalRepo>
-export type FeedbackCloud = z.infer<typeof FeedbackCloud>
-export type FeedbackCloudBody = z.infer<typeof FeedbackCloudBody>
 export type FeedbackExported = z.infer<typeof FeedbackExported>
 export type FeedbackBundleBody = z.infer<typeof FeedbackBundleBody>
 export type FeedbackImported = z.infer<typeof FeedbackImported>
