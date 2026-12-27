@@ -20,8 +20,9 @@ const PROGRAMS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'cat', 'head', 'tail',
 /**
  * $ · 백틱 · 줄 잇기 · 주석: 안에 다른 명령이 있거나, 낱말이 두 줄로 쪼개지거나, 주석 안의 따옴표가 다음 줄을 가려 줄의 프로그램을 다 볼 수 없다.
  * $ 는 뒤에 무엇이 오든, 따옴표 안이어도 받지 않는다: 떨어져 적힌 글이 zsh 의 첨자($이름[…]) 안에서 이어져 명령이 되는 꼴이 있다 (12/27 검토)
+ * 여는 중괄호도 그렇다: 펼치면 아래에서 보지 못한 낱말이 생긴다. stateOnlyCommand 도 막지만 거기에 기대지 않는다
  */
-const HIDES = /[`$]|\\\r?\n|(?:^|[\s;&|])#|[^\S \t\n]/
+const HIDES = /[`${]|\\\r?\n|(?:^|[\s;&|])#|[^\S \t\n]/
 /** 프로그램 바로 뒤의 하위 명령까지 정한 것 (12/27 검토). git grep 은 다른 프로그램을 돌리는 옵션이 있어 넣지 않는다: grep · rg 로 찾는다 */
 const GIT_LOOKS = /^(?:log|status|diff|show|blame|ls-files|rev-parse|branch)$/
 const GH_LOOKS = /^(?:pr (?:view|list|checks|diff|status)|run (?:view|list)|(?:release|repo|workflow) (?:view|list))$/

@@ -38,7 +38,15 @@ const APP_TOOLS: Record<BlockedKind, readonly (readonly [RegExp, string])[]> = {
 }
 /** 줄에서 git · gh 를 돌리는 조각만: 찾는 말이나 커밋 글에 든 낱말로 엉뚱한 도구를 권하지 않는다 (12/27 검토) */
 const ranGit = (command: string): string[] => shellSegments(command).map((s) => {
-  const w = shellWords(s.replace(/^[\s({!]+|[\s)}]+$/g, '')), at = w.findIndex((x) => !/^(?:[A-Za-z_]\w*=.*|do|then|else|if|while|until|time|sudo)$/s.test(x)), prog = path.basename(w[at] ?? '')
+  const w = shellWords(s.replace(/^[\s({!]+|[\s)}]+$/g, ''))
+  // 앞말과, env · timeout · command 에 붙은 옵션 · 시간(60 · 1.5m)을 건너뛴다
+  let at = 0, wraps = false
+  for (; at < w.length; at++) {
+    const x = w[at]!, name = path.basename(x)
+    if (/^(?:env|g?timeout|command|sudo)$/.test(name)) { wraps = true; continue }
+    if (!/^(?:[A-Za-z_]\w*=.*|do|then|else|if|while|until|time|!)$/s.test(x) && !(wraps && /^(?:-.*|\d+(?:\.\d+)?[smhd]?)$/s.test(x))) break
+  }
+  const prog = path.basename(w[at] ?? '')
   return /^(?:git|gh)$/.test(prog) ? [prog, ...w.slice(at + 1)].join(' ') : ''
 }).filter(Boolean)
 

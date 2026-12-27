@@ -92,9 +92,9 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
     const gh = 'open /far/.config/gh/config.yml: operation not permitted'
     for (const [c, tool] of [['gh pr create --fill', 'app_submit'], ['gh api repos/a/b', 'gh_read']] as const) { const r = await say('app', c, gh); expect(r, c).toContain(tool); expect(r, c).not.toContain('env_request') }
     // 찾는 말 · 커밋 글에 든 낱말은 돈 명령이 아니다: 막힌 폴더를 알린다
-    for (const c of ['grep -rn "git push" /far/a.md', 'cat /far/a.md; echo "gh pr merge"', 'git commit -m "gh pr merge"']) { const r = await say('app', c, far); expect(r, c).toContain('env_request'); expect(r, c).not.toMatch(/app_\w+|gh_read/) }
+    for (const c of ['grep -rn "git push" /far/a.md', 'cat /far/a.md; echo "gh pr merge"', 'git commit -m "gh pr merge"', 'timeout 60 grep "git push" /far/a.md']) { const r = await say('app', c, far); expect(r, c).toContain('env_request'); expect(r, c).not.toMatch(/app_\w+|gh_read/) }
     expect(await say('app', 'for i in 1; do GH_PAGER=cat gh pr view 3; done', gh)).toContain('gh_read')
-    for (const c of ['/usr/bin/git push origin x', '(git push origin x)', 'if git push; then echo; fi']) expect(await say('app', c, login), c).toContain('app_submit')
+    for (const c of ['/usr/bin/git push origin x', '(git push origin x)', 'if git push; then echo; fi', 'if ! git push; then echo; fi', 'env A=b git push', 'env -i git push', 'timeout 60 git push', 'timeout -k 5 1.5m git push', 'command git push', 'env timeout 60 git push']) expect(await say('app', c, login), c).toContain('app_submit')
     expect(await say('project', 'git clone https://github.com/a/b', login)).toBeUndefined()
     expect(await say('project', 'cat /far/a.md', far)).toMatch(/refused \/far\/a\.md.*want "read"/)
     expect(await say('project', 'touch x', `touch: ${lib}/x: Operation not permitted`)).toMatch(/want "write" \(/)
