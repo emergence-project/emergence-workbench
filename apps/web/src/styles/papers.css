@@ -1,7 +1,7 @@
 /* 논문 라이브러리 (PapersPage.tsx) */
-.stage.pl.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w, 300px); }
-/* 오른쪽 사이드바가 에이전트 대화일 때는 다른 화면의 에이전트 칸과 같은 폭 */
-.stage.pl.with-side:not(.pl-open):has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w, 340px); }
+.stage.pl.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w); }
+/* 에이전트 대화일 때는 좁은 폭에서도 본문 아래로 내리지 않고 옆에 둔다 */
+.stage.pl.with-side:not(.pl-open):has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w); }
 /* 정보 창을 열어 본문이 좁아지면 머리줄을 두 줄로: 위 왼쪽 무엇 · 오른쪽 보기, 아래 정렬 (정렬이 보기 버튼을 덮지 않게) */
 .stage.pl > .pane { container: pl-pane / inline-size; }
 @container pl-pane (max-width: 760px) {
@@ -70,7 +70,7 @@
 .pl-card-cm .ico svg { width: 12px; height: 12px; }
 
 /* 오른쪽 사이드바: 고른 논문 */
-.pl-rs { background: var(--bg-side); }
+.pl-rs { background: var(--bg); }
 /* 목록의 정보 칸(InfoOrAgent): 머리줄이 칸 맨 위 가장자리까지, 그 아래만 스크롤 */
 .stage.pl:not(.pl-open) > .kh-side.pl-rs { padding: 0; gap: 0; overflow: hidden; }
 .pl-ax { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); }
@@ -103,10 +103,12 @@
 .pl-folder-add .btn { flex: none; }
 
 /* 논문 하나 열기: 가운데 PDF, 오른쪽 사이드바 정보 · 기록 (오른쪽 레일로 고른다). 접었을 때(with-side 없음)는 옆 칸을 비워 두지 않는다 (12/26: 폭 그대로 빈 칸이 남았고, 폰에서는 본문이 55px만 남았다) */
-.stage.pl.pl-open.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w, 380px); }
+.stage.pl.pl-open.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w); }
 .pl-open .pane-head .muted { white-space: nowrap; flex: none; }
 .pl-open .pane-head .btn { flex: none; }
 .pl-open .pl-rs { display: flex; flex-direction: column; min-height: 0; }
+/* 정보 칸의 안쪽 여백은 다른 화면처럼 .note-info의 것 하나: 사이드바(.kh-side)의 여백과 겹치지 않게 가장자리까지 */
+.pl-open .pl-rs > .pl-rs-body { margin: calc(-1 * var(--sp-3)) calc(-1 * var(--sp-4)) calc(-1 * var(--sp-5)); }
 .pl-open .pl-rs .rs-col { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* 숨긴 기록 칸 (정보를 보는 동안에도 내려 두지 않는다, AgentSide.tsx InfoOrAgent) */
 .pl-open .pl-rs .rs-col[hidden] { display: none; }

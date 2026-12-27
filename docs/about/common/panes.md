@@ -36,11 +36,14 @@ code:
   - 갈래 화면 탭의 ×는 그 화면을 열기 전에 보던 탭으로 돌아갑니다. 그 탭이 없으면 그 패널의 마지막 탭, 패널이 비었으면 옆 패널, 그것도 없으면 첫 화면입니다.
   - 이름이 같은 파일을 둘 이상 열면 그 탭들의 이름 뒤에 폴더 이름을 옅게 붙입니다. 폴더 이름도 같으면 갈릴 때까지 위 폴더를 더합니다(12/23).
 - 사이드바나 링크로 무엇을 열면 지금 탭이 그 화면으로 바뀝니다(브라우저처럼). ⌘/Ctrl+클릭하면 새 탭으로 열립니다.
-- 오른쪽 레일은 가운데에 열린 것의 면(에이전트 대화 · 정보 · 기록 · 수정 검토)을 골라 오른쪽 사이드바만 바꿉니다. 켜진 패널을 다시 고르면 사이드바가 닫힙니다.
-  - 화면에 없는 패널은 고를 수 없습니다. 지식 · 논문 · 작업물 · 앱 문서의 글은 정보와 에이전트 대화, 그 밖의 화면은 에이전트 대화만 있습니다. 수정 검토는 노트 · 개념노트를 열었을 때만 있습니다.
-  - 대화를 연 에이전트 화면의 레일은 그 대화의 패널을 고릅니다. 구분선 위는 이 대화(정보), 아래는 작업 현황 · 변경사항 · 터미널입니다. 중앙 대화에서 단체방이나 토론을 켜면 토론 기록도 아래에 있습니다(12/27).
+- 오른쪽 레일은 가운데에 열린 것의 면을 골라 오른쪽 사이드바만 바꿉니다. 켜진 패널을 다시 고르면 사이드바가 닫힙니다. 모든 화면에서 같습니다(12/27).
+  - 구분선 위에는 모든 화면에 늘 있는 단추 둘이 있습니다. 첫째가 에이전트 대화, 둘째가 정보입니다. 고른 것이 없는 화면(홈 · 설정 등)의 정보는 그 화면의 설명입니다.
+  - 구분선 아래에는 지금 연 것에 따라 달라지는 단추가 있습니다. 노트 · 개념노트는 기록 · 수정 검토, 논문은 기록, 대화는 작업 현황 · 변경사항 · 터미널입니다. 중앙 대화에서 단체방이나 토론을 켜면 토론 기록도 있습니다. 아래에 둘 단추가 없으면 구분선도 없습니다.
+  - 켠 확장의 단추는 그 아래에 구분선을 하나 더 두고 놓습니다.
+  - 화면에 없는 패널은 흐리게 두지 않고 단추를 뺍니다.
+  - 처음에는 어느 화면에서나 사이드바가 닫혀 있습니다. 그 뒤로는 화면 종류(프로젝트 · 라이브러리 · 앱 문서 · 대화 · 대화를 열지 않은 에이전트 화면 · 그 밖)마다 열림과 마지막 패널을 이 컴퓨터에 기억합니다. 터미널은 기억하지 않습니다.
   - 위젯이 있는 첫 화면(홈 · 프로젝트 · 지식 · 논문 · 작업물)에서는 레일 맨 아래에 「배치 고치기」가 있습니다. 이 단추만 사이드바가 아니라 가운데의 위젯 배치를 고칩니다. 다시 누르면 끝납니다.
-- 두 사이드바 모두 폭을 끌어 바꾸고(200–480px), 처음 폭으로 되돌릴 수 있습니다. 폭은 이 컴퓨터에 기억합니다. 오른쪽 사이드바(정보 · 기록 · 에이전트 패널)의 폭은 하나라, 한 화면에서 바꾸면 다른 화면의 오른쪽 사이드바도 그 폭입니다.
+- 두 사이드바 모두 폭을 끌어 바꾸고(200–480px), 처음 폭으로 되돌릴 수 있습니다. 폭은 이 컴퓨터에 기억합니다. 오른쪽 사이드바의 처음 폭은 어느 화면에서나 320px이고, 바탕은 흰색입니다. 폭은 하나라, 한 화면에서 바꾸면 다른 화면의 오른쪽 사이드바도 그 폭입니다.
 - 어느 화면의 왼쪽 사이드바든 목록과 목차 두 보기를 둡니다. 목차는 가운데 화면의 제목들(노트나 작업 보고서는 그 절, 앱 소개는 지금 쪽의 절, 그 밖의 화면은 구역 제목)이고, 지금 읽는 절을 스크롤을 따라 표시합니다. 앱 문서에는 「모든 파일」 보기가 하나 더 있습니다. 고른 보기는 다른 노트를 열어도 그대로입니다.
 ### 목적
 - 노트를 쓰며 그 PDF와 다른 문서를 함께 봐야 하는데, 열 때마다 자리를 다시 정하면 일이 끊깁니다.
@@ -59,6 +62,7 @@ code:
 - 갈래 화면은 열어 두는 탭이 되지 않습니다.
 - 오른쪽 레일은 오른쪽 사이드바만 바꿉니다. 가운데에 열린 것은 그대로입니다. 맨 아래의 「배치 고치기」만 예외입니다.
 - 오른쪽 사이드바의 폭은 모든 화면이 하나를 씁니다.
+- 오른쪽 레일의 첫째는 에이전트 대화, 둘째는 정보입니다. 화면마다 자리와 여닫는 방식을 다르게 두지 않습니다.
 ### 결정
 - **갈래 화면은 열어 두는 탭이 되지 않는다.** (2026-10-03)
 - **오른쪽 사이드바를 정보 · 기록 · 에이전트 패널로 둔다.** (2026-10-22)
@@ -81,6 +85,10 @@ code:
   - 까닭: 이 화면에만 레일이 없어서, 패널을 고르는 자리가 화면마다 달랐다.
   - 다시 볼 때: 레일 폭만큼 좁아진 대화가 불편할 때.
   - 출처: 피드백 2026-12-26 23:06, 사용자 승인 시안
+- **오른쪽 레일의 방식과 디자인을 모든 화면에서 하나로 한다. 구분선 위는 늘 있는 에이전트 · 정보, 아래는 연 것에 따라 달라지는 단추다. 처음에는 모두 닫고 시작한다.** (2026-12-27)
+  - 까닭: 단추의 차례, 처음 열림, 폭과 바탕이 화면마다 달라, 쓰는 기능에 따라 화면이 다시 배치됐다.
+  - 다시 볼 때: 모든 화면에 두고 싶은 단추가 하나 더 생길 때.
+  - 출처: 사용자 대화 2026-12-27, 사용자 승인 시안
 
 <!-- en -->
 - The middle can split in two: the **main pane** (the chosen screen) and the **side pane** (a PDF or paper to view alongside). The layout is remembered per project.
@@ -92,11 +100,14 @@ code:
   - The × on a section screen's tab goes back to the tab the user looked at before they opened that screen. If that tab is gone, it goes to the pane's last tab, then to the other pane, then to Home.
   - When two or more open files have the same name, their tabs show the folder name in faint text after the name. If the folder names are also the same, parent folders are added until the tabs differ (12/23).
 - When the user opens something from a sidebar or a link, the current tab changes to it (like a browser). ⌘/Ctrl+click opens it in a new tab.
-- The right rail picks a view of what is open in the middle (agent conversation, Info, Records, Edit review) and changes only the right sidebar. Picking the lit panel again closes the sidebar.
-  - The user cannot pick a panel the screen does not have. Knowledge, Papers, Outputs and the documents in App docs have Info and the agent conversation; other screens have only the agent conversation. Edit review is there only when a note or a concept note is open.
-  - On the agent screen with a conversation open, the rail picks that conversation's panels. This conversation (info) is above the divider; Work status, Changes and Terminal are below it. When a group room or a debate is on in Central, the debate log is below it too (12/27).
+- The right rail picks a view of what is open in the middle and changes only the right sidebar. Picking the lit panel again closes the sidebar. It works the same on every screen (12/27).
+  - Above the divider are the two buttons that every screen always has: the agent conversation first, Info second. On a screen with nothing selected (Home, Settings and so on), Info describes that screen.
+  - Below the divider are the buttons that depend on what is open: Records and Edit review for a note or a concept note, Records for a paper, and Work status, Changes and Terminal for a conversation. When a group room or a debate is on in Central, the debate log is there too. With no button to put below, there is no divider.
+  - Buttons of extensions that are on sit under one more divider below those.
+  - A panel the screen does not have is left out, not dimmed.
+  - At first the sidebar is closed on every screen. After that, this computer remembers whether it is open and the last panel for each kind of screen (project, library, app docs, conversation, agent screens with no conversation open, others). The terminal is not remembered.
   - On the home screens with widgets (Home, project, Knowledge, Papers, Outputs), "Edit layout" is at the bottom of the rail. It is the only button that edits the widget layout in the middle instead of the sidebar. Click it again to finish.
-- The user can drag both sidebars to change their width (200–480px) and reset them to the first width. The width is remembered on this computer. The right sidebar (Info, Records and Agent panels) has one width, so a change on one screen changes the right sidebar on the other screens too.
+- The user can drag both sidebars to change their width (200–480px) and reset them to the first width. The width is remembered on this computer. The right sidebar starts at 320px with a white background on every screen. It has one width, so a change on one screen changes the right sidebar on the other screens too.
 - Every left sidebar has two views, list and Contents. Contents is the headings of the middle screen (the sections of a note or a task report, the sections of the current About page, the area headings of other screens), and it marks the section the user reads as they scroll. App docs has one more view, All files. The chosen view stays when the user opens another note.
 ### Purpose
 - While the user writes a note they need its PDF and other documents beside it, and placing them again each time they open them breaks their work.
@@ -115,6 +126,7 @@ code:
 - Section screens do not stay as tabs.
 - The right rail changes only the right sidebar. What is open in the middle stays. "Edit layout" at the bottom is the only exception.
 - All screens share one width for the right sidebar.
+- The first button of the right rail is the agent conversation and the second is Info. Screens do not differ in button places or in how the sidebar opens and closes.
 ### Decisions
 - **Section screens do not stay as tabs.** (2026-10-03)
 - **The right sidebar has Info, Records and Agent panels.** (2026-10-22)
@@ -137,3 +149,7 @@ code:
   - Why: only this screen had no rail, so the place to pick a panel differed between screens.
   - Revisit when: the conversation, narrower by the width of the rail, becomes uncomfortable.
   - Source: feedback 2026-12-26 23:06, mockup approved by the user
+- **The right rail has one behaviour and one design on every screen. Above the divider are the agent and Info, always there; below it are the buttons that depend on what is open. Everything starts closed.** (2026-12-27)
+  - Why: the order of the buttons, whether the sidebar started open, its width and its background differed between screens, so the layout shifted with the feature in use.
+  - Revisit when: one more button is wanted on every screen.
+  - Source: conversation with the user 2026-12-27, mockup approved by the user

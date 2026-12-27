@@ -7,6 +7,7 @@ import { AboutInfo } from '../AboutInfo'
 import { ABOUT_INDEX } from '../about/pages'
 import type { AppDocFile, AppDocs, AppDocWrite } from '../api'
 import { qk } from '../queries'
+import { setRightMode } from '../rightSide'
 import { DocView } from './DocView'
 import { LockSwitch } from './LockSwitch'
 import { docsModel } from './model'
@@ -29,6 +30,7 @@ let client: QueryClient
 beforeEach(() => {
   vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {}, removeItem: () => {}, key: () => null, length: 0 })
   client = new QueryClient()
+  setRightMode('info')
 })
 const draw = (node: ReactNode) => renderToStaticMarkup(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
 const at = (path: string, list = listOf()) => { const lock = model(list).lock(path); return lock ? draw(<LockSwitch path={path} lock={lock} />) : '' }

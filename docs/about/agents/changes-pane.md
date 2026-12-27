@@ -30,7 +30,7 @@ code:
 ---
 <!-- ko -->
 - 노트를 고치면 대화에 한 줄(파일 · +n −n)이 남고, 그 대화의 「변경사항」 패널에 모입니다. 프로젝트 안의 대화에서는 노트 고침 줄의 「고친 곳 검토 ›」로 변경사항을 그 자리에 펼쳐 검토합니다.
-- **같은 세 패널**(11/30): 모든 대화가 「이 대화」 · 「작업 현황」 · 「변경사항」 세 패널을 갖고, 패널 안만 대화 종류마다 다릅니다. 패널은 [오른쪽 레일](#/about/common/panes)에서 고르고, 켜진 단추를 다시 누르면 닫힙니다(12/27).
+- **같은 세 패널**(11/30): 모든 대화가 「이 대화」 · 「작업 현황」 · 「변경사항」 세 패널을 갖고(토론에는 변경사항이 없습니다), 패널 안만 대화 종류마다 다릅니다. 다른 화면과 같은 에이전트 패널도 레일 맨 위에 있습니다(12/27). 패널은 [오른쪽 레일](#/about/common/panes)에서 고르고, 켜진 단추를 다시 누르면 닫힙니다(12/27).
   - 작업 현황은 보통 대화가 내 차례(답할 카드) · 작업 목록 · 관련 대화 · 할 일 · 승인한 계획 · [백그라운드 일](#/about/agents/background-work), 중앙이 [내 차례 · 작업 목록](#/about/agents/central-conversation), 토론이 단계와 판정입니다. 없는 절은 숨깁니다. 폰처럼 패널을 둘 자리가 없는 폭에서는 대화 머리의 단추가 작업 현황을 시트로 엽니다(12/24).
   - **작업 목록**(12/24, 명세 127. 12/25 「작업 설명」에서 이름을 바꿈): 그 대화가 직접 하는 일과 다른 대화에 맡긴 일의 목록입니다(12/27). 에이전트가 도구 `work_note`로 적고, 앱은 요약을 만들려고 모델을 따로 부르지 않습니다.
     - 시작한 작업은 모두 보이고, 시작 전 작업은 사용자가 정한 차례의 첫 하나만 보입니다. 나머지 시작 전 작업은 「나머지 n개 ›」에 접고, 펼치면 끝나지 않은 작업이 모두 차례대로 보이고 단추는 「접기 ⌄」로 바뀝니다(12/26). 「정리 전 n개 더 ›」도 같습니다. 머리줄의 수는 끝나지 않은 작업 모두입니다.
@@ -131,7 +131,7 @@ code:
 
 <!-- en -->
 - Editing a note leaves one line in the conversation (file · +n −n), and the edits gather in that conversation's Changes panel. In a conversation inside a project, "Review edits ›" on a note-edit line opens the changes in place for review.
-- **The same three panels** (11/30): every conversation has This conversation, Work status and Changes; only the contents differ by kind of conversation. The user picks a panel on the [right rail](#/about/common/panes) and closes it by picking the lit button again (12/27).
+- **The same three panels** (11/30): every conversation has This conversation, Work status and Changes (a debate has no Changes); only the contents differ by kind of conversation. The same agent panel as on other screens is at the top of the rail (12/27). The user picks a panel on the [right rail](#/about/common/panes) and closes it by picking the lit button again (12/27).
   - Work status holds, for an ordinary conversation, Your turn (cards to answer), the work list, related conversations, to-dos, the approved plan and [Background work](#/about/agents/background-work); for Central, [Your turn and the work list](#/about/agents/central-conversation); for a debate, the steps and verdicts. A section with nothing in it hides. Where there is no room for the panel, as on a phone, a button in the conversation header opens Work status as a sheet (12/24).
   - **Work list** (12/24, spec 127; renamed from Work description on 12/25): the list of what this conversation does itself and what it handed to other conversations (12/27). The agent writes it with the `work_note` tool, and the app calls no model to make a summary.
     - Every started item shows, and of the items not started only the first in the user's order. The other items not started fold under "n more ›"; opening it shows every unfinished item in order, and the button changes to "Hide ⌄" (12/26). "n more not sorted ›" works the same way. The count in the header covers every unfinished item.
