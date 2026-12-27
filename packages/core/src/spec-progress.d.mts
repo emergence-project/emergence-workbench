@@ -28,6 +28,10 @@ export interface SpecJudgment {
   /** 마지막 말이 앱에서 사용자가 적은 마지막 기록과 맞다. 아니면 누가 적었는지 모른다 */
   mine: boolean
 }
+export function prUnits(p: Pick<SpecPr, 'title' | 'body' | 'state' | 'files'>, file: string): string[]
+export function nameStatus(text: string): { files: string[]; adds: string[] }
+export function unitLine(line: string): { id: string; rest: string; pr: number | null } | null
+export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly string[], texts?: ReadonlyMap<string, string>): T[]
 export function writtenUnits(text: string): { id: string; name: string | null; plan: string | null; /** 그 줄에 적힌 PR */ prs: number[] }[]
 export function prDid(body: string | undefined, max?: number): string[]
 export function specProgress(text: string, o: { file: string; prs: readonly SpecPr[]; approvedOn?: string | null; left?: boolean }): ProgressRow[]
