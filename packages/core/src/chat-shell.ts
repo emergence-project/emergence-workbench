@@ -452,8 +452,11 @@ export const longOpt = (...names: string[]) => (x: string) => {
   return k.length >= 3 && k.startsWith('--') && names.some((n) => n.startsWith(k))
 }
 
-/** git grep 의 -O<프로그램>이 든 짧은 옵션 묶음: 지정한 프로그램을 돌린다. 줄 수(-5)도 묶음에 섞이므로 숫자도 본다 (-5Osh · -n5Osh, 12/28) */
-export const grepOpens = (x: string) => /^-[a-zA-Z0-9]*O/.test(x)
+/**
+ * git grep 의 짧은 옵션 묶음에 다른 프로그램을 돌리는 옵션이 들 수 있는가 (12/28).
+ * 묶음에 섞일 수 있는 글자를 세지 않는다: 모르는 글자가 있으면 엄한 쪽으로 본다. 옵션에 붙여 쓴 값도 가리지 않는다
+ */
+export const grepOpens = (x: string) => /^-(?!-)/.test(x) && x.includes('O')
 
 /** 중괄호 안의 글이 펼쳐지는 꼴이면 그 낱말들: a,b,c · 1..3 · a..c. 아니면 null ({} · ${x} 의 x 등) */
 function braceAlts(body: string): string[] | null {
