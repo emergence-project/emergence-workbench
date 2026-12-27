@@ -18,7 +18,7 @@ import { askedOf, doneKey, donePrompt, nextDone, readDone, saidOf } from './appD
 import { byApp, COMPARED_TITLE, mainText, messageOf, missing, quoted, REVIEWED_TITLE, textAt, type Job } from './appDocsJob.js'
 import type { AppDocsWriter, DocChat, DocChats, WriteDeps } from './appDocsWrite.js'
 import type { AppWork } from './appWorktree.js'
-import { coveredBy, overStep, saidIn, type MarkStep } from './appDocsMarks.js'
+import { overStep, saidIn, type MarkStep } from './appDocsMarks.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
 import type { OneComputer } from './oneComputer.js'
@@ -37,7 +37,7 @@ const KEEP = 40
 const AUTO_AT_ONCE = 1
 /** 실패한 견줌을 앱이 다시 하는 수와 그 사이의 쉼. 그 뒤에는 사용자가 누를 때만 한다 */
 const RETRIES = 2, PAUSE = 10 * 60_000
-/** 다른 컴퓨터가 올린 견줌의 PR이 있으면 이만큼 뒤에 다시 본다: 합치면 main이 바뀌어 바로 안다 */
+/** 다른 컴퓨터가 올린 견줌의 PR이 있으면 이만큼 뒤에 다시 본다: 합치면 main이 바뀌어 바로 안다. 이만큼 열려 있으면 막힌 PR로 본다 (mustWait) */
 const OTHERS = 60 * 60_000
 
 const RULES = (last: string) => `Work read-only: do not change any file, do not open a pull request, and do not ask the user anything. Answer in one final message in the user's language, at most 6000 characters, and end it with the line "${END}"${last}.`
@@ -76,27 +76,20 @@ export function compareStep(text: string, commit: string, result: string, day: s
   } }
 }
 /**
- * 앱이 견주거나 확인한 결과를 올리기 직전에 GitHub를 다시 본다: 다른 컴퓨터가 같은 글로 한 같은 일을 이미 올렸으면 true.
- * 결과가 다르고 이 컴퓨터의 것이 더 나쁘면 false다: 올린다. 먼저 올린 「맞음」 때문에 「어긋남」을 말없이 버리지 않는다.
- * 옛 글에서 갈라진 PR은 같은 일이 아니다: 그 뒤에 바뀐 글의 새 결과를 막지 않는다.
- * main에 합친 확인은 여기서 보지 않는다: 그 조건의 줄이 달라져 onto가 얹지 못한다 (「어긋남」을 다른 「맞음」이 덮지 못한다)
+ * 앱이 견주거나 확인한 결과를 올리기 직전에 GitHub를 다시 본다: 다른 컴퓨터가 같은 글로 한 같은 일의 PR이 열려 있으면 true. 버리지 않고 들고 기다린다.
+ * 그 PR이 합쳐지면 main의 글이 달라져 rewrite가 견주고, 닫히면 이 컴퓨터의 것을 올린다. OTHERS 동안 바뀐 것 없이 열려 있으면 막힌 PR로 보고 올린다: 결과가 사라지지 않는다.
+ * 옛 글에서 갈라진 PR은 같은 일이 아니다: 그 뒤에 바뀐 글의 새 결과를 막지 않는다
  */
-export async function alreadyUp(work: AppWork, dir: string, j: Job): Promise<boolean> {
+export async function mustWait(work: AppWork, dir: string, j: Job, now: number): Promise<boolean> {
   if (!byApp(j)) return false
   // 작업 폴더를 만드는 사이 합쳐졌을 수 있다
   await git(dir, ['fetch', 'origin', 'main'])
-  const { before: was, after } = j.files[j.path]!, main = await mainText(dir, j.path), compared = j.did.includes('compare')
-  const covered = (theirs: string) => (compared ? !!specCompare(after)?.ok || specCompare(theirs)?.ok === false : coveredBy(saidIn(was, after), theirs))
-  const yes = (where: string) => { console.warn(`앱 문서: 같은 결과가 이미 있어 올리지 않았습니다 (${where}): ${j.path}`); return byApp(j) }
-  // 처음 본 글에 이미 있던 견줌은 사용자가 다시 시킨 것이다
-  if (compared && main !== null && isCompared(main) && !isCompared(was) && sameCompared(main, was) && covered(main)) return yes('main')
+  const main = await mainText(dir, j.path), title = j.did.includes('compare') ? COMPARED_TITLE : REVIEWED_TITLE
   for (const p of await work.openPrs?.() ?? []) {
-    if (p.branch === j.branch || !p.files.includes(j.path) || !p.title.startsWith(DOC_PR) || !p.title.trimEnd().endsWith(compared ? COMPARED_TITLE : REVIEWED_TITLE)) continue
+    if (p.branch === j.branch || !p.files.includes(j.path) || !p.title.startsWith(DOC_PR) || !p.title.trimEnd().endsWith(title) || now - Date.parse(p.updated) >= OTHERS) continue
     await git(dir, ['fetch', 'origin', `refs/heads/${p.branch}`])
     const base = await git(dir, ['merge-base', 'refs/remotes/origin/main', 'FETCH_HEAD'], { timeout: GIT_TIMEOUT.read }), text = await textAt(dir, base, j.path)
-    if (text === null || (text !== was && text !== main)) continue
-    const theirs = await textAt(dir, 'FETCH_HEAD', j.path)
-    if (theirs !== null && covered(theirs)) return yes(`#${p.number}`)
+    if (text !== null && (text === j.files[j.path]!.before || text === main)) return byApp(j)
   }
   return false
 }
@@ -108,11 +101,11 @@ export function comparedStep(text: string, seen: string, commit: string, result:
   if (!isCompared(seen) && isCompared(text) && (!specCompare(text)?.ok || result.startsWith('맞음'))) return null
   return compareStep(text, commit, result, day)
 }
+type CompareStep = NonNullable<ReturnType<typeof compareStep>>['step']
 /**
  * main에 다른 컴퓨터의 「맞음」이 먼저 들어가 적지 못한 앱의 결과(j)를 그 위에 적는 일. 이 컴퓨터의 결과가 더 나쁠 때만이고, 아니면 null이다: 치워도 된다.
  * gone = 나쁜 결과인데 적을 글이 없다 (완료해 옮겼다): 사용자에게 알릴 말. main을 받지 못하면 던진다
  */
-type CompareStep = NonNullable<ReturnType<typeof compareStep>>['step']
 async function rival(j: Job, d: Pick<WriteDeps, 'docs' | 'refresh'>, day: string): Promise<{ gone: string } | { cur: DocNow; text: string; step: CompareStep | MarkStep } | null> {
   const f = j.files[j.path]
   if (!f || j.from !== null || !byApp(j)) return null
@@ -131,13 +124,6 @@ export async function rewrite(j: Job, d: Pick<WriteDeps, 'docs' | 'refresh'>, da
   const r = await rival(j, d, day)
   if (r && 'gone' in r) { block(j, r.gone); return false }
   if (r) await put(r.cur, r.text, r.step)
-  return true
-}
-/** 다른 PR과 부딪힌 일이 다른 컴퓨터의 「맞음」에 막힌 것인가. 그러면 「바뀜」으로 둔다: main을 읽을 때 이 일의 표시가 얹히지 않는다. 아니면 부르는 쪽이 막힌 일로 적는다 */
-export async function beaten(j: Job, d: Pick<WriteDeps, 'docs' | 'refresh'>, day: string): Promise<boolean> {
-  j.state = 'changed'
-  if (!await rival(j, d, day).catch(() => null)) return false
-  j.looked = ''
   return true
 }
 /** 이 일의 고침이 대화의 글이나 main에 이미 있다 */
@@ -335,11 +321,7 @@ export function appDocsChecker(d: CheckDeps) {
   async function doneNext(list: AppDocs): Promise<number> {
     const { open, wait, lost } = nextDone(list, doneRows().filter((r) => !lookAgain(r))), later = now().getTime() + OTHERS
     let wake = wait ? later : Infinity
-    for (const r of doneRows().filter((x) => lost.includes(x.id))) {
-      // 다른 컴퓨터가 같은 확인을 먼저 올려 이 컴퓨터는 올리지 않았다: 그 PR이 합쳐지거나 닫힐 때까지 기다린다
-      if (await othersPr(r.path, REVIEWED_TITLE)) wake = later
-      else fail(r, t('확인한 결과가 글에 남지 않았습니다', 'The result of the check did not stay in the doc'))
-    }
+    for (const r of doneRows().filter((x) => lost.includes(x.id))) fail(r, t('확인한 결과가 글에 남지 않았습니다', 'The result of the check did not stay in the doc'))
     if (doneRows().filter((r) => r.state === 'running').length >= AUTO_AT_ONCE) return wake
     for (const x of open) {
       // 다른 컴퓨터의 앱이 확인한 결과를 이미 올렸다
@@ -452,8 +434,6 @@ export function appDocsChecker(d: CheckDeps) {
         if ((had.state !== 'failed' && !lost) || had.tries >= RETRIES) continue
         const at = Date.parse(had.at) + PAUSE
         if (now().getTime() < at) { wake = Math.min(wake, at); continue }
-        // 다른 컴퓨터가 같은 견줌을 먼저 올려 이 컴퓨터는 올리지 않았다
-        if (lost && !x.from && await othersPr(x.path, COMPARED_TITLE)) { wake = Math.min(wake, now().getTime() + OTHERS); continue }
         // 답을 이미 받아 적기만 하는 것은 대화를 열지 않는다
         const no = had.impact === null ? paidNow(readingCompare) : undefined
         if (no === 'wait') return now().getTime()

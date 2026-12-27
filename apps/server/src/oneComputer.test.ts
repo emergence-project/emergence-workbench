@@ -95,6 +95,8 @@ describe('맡은 컴퓨터가 해내지 못하면 다른 컴퓨터가 이어받�
 })
 
 describe('올리기 직전에 다시 본다', () => {
+  const state = async (x: App) => (await x.docs.list()).docs.find((y) => y.path === SPEC)!.spec!.state
+  const later = async (x: App) => { for (let i = 0; i < 3; i++) { wait(11); await settle(x); await x.checker.tick() } }
   /** 맡음 없이 두 컴퓨터가 저마다 확인했다 (옛 버전의 앱이 함께 돌 때) */
   const twice = async (first: string, second: string) => {
     begin({ [SPEC]: ready }); f.st.checks = 'PENDING'
@@ -104,11 +106,37 @@ describe('올리기 직전에 다시 본다', () => {
     await a.checker.tick(); await settle(a)
     return { a, b }
   }
-  it('같은 확인의 PR이 이미 열려 있으면 올리지 않는다', async () => {
+  it('같은 확인의 PR이 이미 열려 있으면 올리지 않고 들고 있다가, 합쳐지면 치운다', async () => {
     const { a, b } = await twice(BAD, OK)
     await b.checker.tick(); await settle(b)
-    expect(f.st.prs).toHaveLength(1); expect((await b.docs.list()).writes).toEqual([])
-    f.st.checks = 'SUCCESS'; await settle(a); expect(review('C2')).toContain('어긋남')
+    expect(f.st.prs).toHaveLength(1); expect((await b.docs.list()).writes).toMatchObject([{ state: 'opening', did: ['review'] }])
+    f.st.checks = 'SUCCESS'; await settle(a); wait(1); await settle(b); await settle(b); await later(b)
+    expect(review('C2')).toContain('어긋남'); expect(f.st.prs).toHaveLength(1); expect((await b.docs.list()).writes).toEqual([])
+  })
+  it.each([['닫히면 바로', 1], ['막힌 채 열려 있으면 한 시간 뒤에', 61]])('먼저 연 PR이 합쳐지지 못하면 들고 있던 결과를 올린다: %s', async (_n, min) => {
+    const { b } = await twice(OK, OK)
+    await b.checker.tick(); await settle(b); expect(f.st.prs).toHaveLength(1)
+    if (min === 1) f.g(f.origin, 'branch', '-D', f.st.prs[0]!.branch)
+    else { f.st.checks = 'FAILURE'; wait(50); await settle(b); expect(f.st.prs).toHaveLength(1); wait(-50) }
+    f.st.checks = 'SUCCESS'; wait(min); await settle(b); await settle(b)
+    expect(f.st.prs.map((p) => p.state)).toEqual([min === 1 ? 'closed' : 'open', 'merged'])
+    expect(await state(b)).toBe('완료'); expect(b.checker.rows()).toMatchObject([{ state: 'done' }])
+  })
+  it('GitHub에 오래 닿지 않던 컴퓨터가 돌아와도 방금 열린 다른 컴퓨터의 PR을 기다린다', async () => {
+    begin({ [SPEC]: ready }); f.st.checks = 'PENDING'
+    const a = f.start(f.computer('alpha')), b = f.start(f.computer('beta')); apps.push(a, b)
+    await both(a, b); for (const x of [a, b]) f.answer(x.checker.rows()[0]!.chat!, OK)
+    f.st.down = true; await b.checker.tick(); await settle(b); wait(120)
+    f.st.down = false; await a.checker.tick(); await settle(a); wait(1); await settle(b)
+    expect(f.st.prs).toHaveLength(1); expect((await b.docs.list()).writes).toMatchObject([{ did: ['review'] }])
+  })
+  it('오래 막힌 PR이 있어도 사용자가 「다시 확인」으로 얻은 결과는 바로 올린다', async () => {
+    const { b } = await twice(BAD, `C1: 맞음${END}`)
+    await b.checker.tick(); expect(b.checker.rows()).toMatchObject([{ state: 'failed' }])
+    wait(120); await b.checker.start({ kind: 'done', path: SPEC })
+    f.answer(`made-${f.made.length}`, OK); await b.checker.tick(); await settle(b)
+    expect(f.st.prs.map((p) => p.state)).toEqual(['open', 'open'])
+    f.st.checks = 'SUCCESS'; wait(1); await settle(b); expect(review('C2')).toContain('맞음')
   })
   it('main에 합친 「어긋남」을 다른 컴퓨터의 「맞음」이 덮지 않는다', async () => {
     const { a, b } = await twice(BAD, OK)
@@ -117,21 +145,18 @@ describe('올리기 직전에 다시 본다', () => {
     await b.checker.tick(); await settle(b)
     expect(f.st.prs).toHaveLength(1); expect(review('C2')).toContain('어긋남')
   })
-  const state = async (x: App) => (await x.docs.list()).docs.find((y) => y.path === SPEC)!.spec!.state
-  const later = async (x: App) => { for (let i = 0; i < 3; i++) { wait(11); await settle(x); await x.checker.tick() } }
-  it('「맞음」의 PR이 먼저 열렸어도 「어긋남」은 버리지 않고 올린다. 「맞음」이 먼저 합쳐지면 그 위에 다시 적는다', async () => {
-    const { a, b } = await twice(OK, BAD)
+  it('「맞음」의 PR이 먼저 열렸어도 「어긋남」은 버리지 않는다. 「맞음」이 합쳐지면 그 위에 이유를 자르지 않고 적는다', async () => {
+    const { a, b } = await twice(OK, `C1: 확인 못 함 — 휴대폰 · 실제 계정\nC2: 어긋남 — 제목 · 단추 · 그림이 없다${END}`)
     await b.checker.tick(); await settle(b)
-    expect(f.st.prs.map((p) => p.state)).toEqual(['open', 'open'])
+    expect(f.st.prs.map((p) => p.state)).toEqual(['open']); expect(await state(b)).toBe('진행 중')
     f.st.checks = 'SUCCESS'; await settle(a); expect(review('C2')).toContain('맞음')
-    // beta의 PR은 이제 main과 부딪힌다: 앱이 닫고 지금 글에 다시 적는다
-    f.st.conflict = true; wait(11); await settle(b); f.st.conflict = false; await later(b)
-    expect(f.st.prs.map((p) => p.state)).toEqual(['merged', 'closed', 'merged'])
-    expect(review('C2')).toContain('어긋남 · 그림에 단추가 없다'); expect(review('C1')).toContain('맞음')
-    expect(await state(b)).toBe('진행 중')
+    wait(1); await settle(b); await later(b)
+    expect(f.st.prs.map((p) => p.state)).toEqual(['merged', 'merged'])
+    // 이유의 「·」는 칸을 나누는 기호라 적을 때 「,」로 바뀐다 (doc-check.ts reviewSpec)
+    expect(review('C2')).toContain('· 어긋남 · 제목 , 단추 , 그림이 없다 ·'); expect(review('C1')).toContain('· 확인 못 함 · 휴대폰 , 실제 계정 ·')
     // alpha도 이제 완료로 보지 않고, 「맞음」을 다시 적지 않는다
     f.g(path.join(f.tmp, 'alpha-app'), 'fetch', '-q', 'origin'); await later(a)
-    expect(await state(a)).toBe('진행 중'); expect(f.st.prs).toHaveLength(3)
+    expect(await state(a)).toBe('진행 중'); expect(f.st.prs).toHaveLength(2)
   })
   it.each([['올리기 전에', false], ['답을 읽기 전에', true]])('%s 다른 컴퓨터의 「맞음」이 합쳐졌어도 「어긋남」을 적는다', async (_n, fetched) => {
     const { a, b } = await twice(OK, BAD)

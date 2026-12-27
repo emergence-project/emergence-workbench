@@ -17,7 +17,7 @@ import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/co
 import type { z } from 'zod'
 import { alreadyMerged, answerStep, approvedFile, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentNote, commentTold, commentWait, postComment, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Did, type DocChats, type Note } from './appDocsJob.js'
 import { isMark, marksOn, markStep, reviewedStep, type Said } from './appDocsMarks.js'
-import { alreadyUp, beaten, comparedStep, isIn, rewrite, told } from './appDocsCheck.js'
+import { comparedStep, isIn, mustWait, rewrite, told } from './appDocsCheck.js'
 import { chatId } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
 import { approvedOn, approveStep, recordTold, sectionsSum, sha256 } from './appDocsApproval.js'
@@ -304,7 +304,7 @@ export function appDocsWriter(d: WriteDeps) {
   async function send(j: Job): Promise<void> {
     const { dir, branch } = await d.work.prepare(j.id), occupied = !j.pushed && !!j.opened && await mainText(dir, j.opened) !== null
     j.dir = dir; j.branch = branch; j.state = 'opening'; save()
-    if (!j.pushed && await alreadyUp(d.work, dir, j)) return letGo(j)
+    if (!j.pushed && await mustWait(d.work, dir, j, now().getTime())) return
     if (!j.pushed && j.lock) {
       // 그새 바뀐 main의 목록에서 다시 만든다. 이미 그렇게 바뀌었으면 할 것이 없다
       const [list, settings] = await Promise.all([mainText(dir, PROTECTED_LIST_FILE), mainText(dir, SETTINGS_FILE)]), files = lockFiles(j.lock, { list, settings })
@@ -350,8 +350,7 @@ export function appDocsWriter(d: WriteDeps) {
 
   /** 앱의 결과를 main에 얹지 못했다: 이 컴퓨터만 찾은 어긋남이면 새 일로 다시 적고(rival), 앞의 일은 치운다. main을 받지 못하면 다음에 다시 본다 */
   const redo = async (j: Job) => { if (store.jobs.includes(j) && j.state === 'changed' && await rewrite(j, d, today(), put, block)) await letGo(j) }
-  /** 다른 PR과 부딪혔다. 먼저 합쳐진 다른 컴퓨터의 「맞음」 때문이면 pump가 다시 적는다 */
-  const clash = async (j: Job) => { if (await beaten(j, d, today())) { again = true; save() } else block(j, t('다른 PR과 부딪혀 합치지 못합니다', 'It conflicts with another pull request')) }
+
   async function follow(j: Job): Promise<void> {
     const c = await d.work.checks(j.dir, j.branch)
     if (c.pr === undefined) {
@@ -364,9 +363,9 @@ export function appDocsWriter(d: WriteDeps) {
       if (chats && !exists(j.chat)) { j.chat = null; block(j, t('맡긴 대화가 없어졌습니다', 'The conversation that had it is gone')) }
       return
     }
-    if (!c.done) return await d.work.conflicted?.(j.dir, j.branch) ? clash(j) : undefined
+    if (!c.done) { if (await d.work.conflicted?.(j.dir, j.branch)) block(j, t('다른 PR과 부딪혀 합치지 못합니다', 'It conflicts with another pull request')); return }
     if (!c.ok) return block(j, `${t('검사가 떨어졌습니다', 'Checks failed')}: ${c.checks.filter((x) => !['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(x.state)).map((x) => x.name).join(', ')}`)
-    if (await d.work.conflicted?.(j.dir, j.branch)) return clash(j)
+    if (await d.work.conflicted?.(j.dir, j.branch)) return block(j, t('다른 PR과 부딪혀 합치지 못합니다', 'It conflicts with another pull request'))
     if (!hasDir(j)) return block(j, t('작업 폴더가 없어 앱이 합치지 못합니다. GitHub에서 PR을 합치거나 닫으세요', 'Its work folder is gone, so the app cannot merge it. Merge or close the pull request on GitHub'))
     // 내가 올린 글이 아닌 것이 그 브랜치에 있으면 합치지 않는다
     if (!await sameHead(j)) return block(j, t('앱이 올리지 않은 커밋이 그 PR에 있어 합치지 않았습니다', 'The pull request has a commit the app did not push, so it was not merged'))

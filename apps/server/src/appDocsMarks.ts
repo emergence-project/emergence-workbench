@@ -46,15 +46,10 @@ const saidOn = (c: SpecCondition): Said | null => {
   return m && { id: c.id, sum: c.sum, evidence: c.evidence, bad: m[1] === '맞음' ? 0 : m[1] === '어긋남' ? 2 : 1, text: m[1] === '맞음' ? '' : m[2]?.trim() ?? '' }
 }
 const listOf = (text: string) => readSpecDoc(text, { file: '.agents/specs/0-x.md' }).conditions.list
-/** before → after로 적은 확인의 결과 */
+/** before → after로 적은 확인의 결과. after는 reviewSpec이 적은 글이라 이유에 「·」가 없다 (「,」로 바꿔 적는다) */
 export const saidIn = (before: string, after: string): Said[] => {
   const was = new Map(listOf(before).map((c) => [c.id, c.review?.text]))
   return listOf(after).flatMap((c) => (c.review && c.review.text !== was.get(c.id) ? saidOn(c) ?? [] : []))
-}
-/** 다른 컴퓨터가 적은 글(theirs)에 이 결과가 모두 있거나 더 나쁘게 적혀 있다: 버려도 잃는 어긋남이 없다 */
-export const coveredBy = (ours: readonly Said[], theirs: string): boolean => {
-  const all = listOf(theirs).flatMap((c) => saidOn(c) ?? [])
-  return ours.every((o) => all.some((x) => x.id === o.id && x.sum === o.sum && x.bad >= o.bad))
 }
 /** 다른 컴퓨터가 더 낫게 적은 같은 조건 · 같은 근거에 이 컴퓨터의 나쁜 결과를 적는 일. 그런 조건이 없으면 null */
 export function overStep(cur: DocNow, ours: readonly Said[], day: string): { text: string; step: MarkStep } | null {
