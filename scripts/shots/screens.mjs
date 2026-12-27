@@ -441,9 +441,10 @@ export const DEFAULT_SCREENS = [
   ['docs-spec-pick', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '고른 글 수정', ['~[data-ui="명세의 칸"][data-ui-item="변경"] .ob-md p']],
   ['docs-spec-edit', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '칸 편집기', ['~[data-ui="명세의 칸"][data-ui-item="변경"] .ob-md p', '고른 글 수정', '[data-ui="오른쪽 레일"] button[data-mode="review"]']],
   ['docs-spec-write', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '칸 편집기', '[data-ui="빈 칸 쓰기"]'],
-  ['docs-spec-question', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '칸 편집기', ['~[data-ui="명세의 물음"] .ad-line-title', '고른 글 수정', '물음 더하기']],
+  // 주소가 앞 그림과 같으면 편집기가 열린 채 이어지므로, 같은 명세의 두 그림 사이에 다른 글을 둔다
   ['docs-spec-whole', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '내 수정', ['[data-ui="고치기"]', '[data-ui="오른쪽 레일"] button[data-mode="review"]']],
   ['docs-pick-edit', '#/docs/doc/.agents%2Frules%2Fworking.md', '칸 편집기', ['~[data-ui="앱 문서 본문"] .ob-md p', '고른 글 수정']],
+  ['docs-spec-question', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '칸 편집기', ['~[data-ui="명세의 물음"] .ad-line-title', '고른 글 수정', '물음 더하기']],
   ['docs-front', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '글 저장', '[data-ui="속성 고치기"]'],
   ['docs-edit-locked', '#/docs/doc/.agents%2Frules%2Fworking.md', '저장 안내', '[data-ui="고치기"]'],
   ['docs-files', '#/docs/doc/.agents%2Fdecisions.md', '파일 나무', '[data-ui="모든 파일 보기"]'],
