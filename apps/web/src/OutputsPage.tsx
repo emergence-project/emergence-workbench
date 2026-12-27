@@ -1,5 +1,5 @@
 // 작업물 화면 (12/2 사용자 결정 「작업물 · Outputs」, docs/repo-format.md §17): 프로젝트 › 자료 › 작업물.
-// 작업물은 노트와 원고를 뺀 파일(계산 결과 · 데이터 · 그림 · 보고서 · 시안)이고, 대화가 add_output으로 건넨다.
+// 작업물은 노트와 원고를 뺀 파일(계산 결과 · 데이터 · 그림 · 보고서 · 시안)이고, 대화가 output_add로 건넨다.
 // 정사각 여는 카드의 격자 · 접힌 보관 칸 · 고르기와 삭제 확인 창. 고른 것의 판 · 근거는 오른쪽 정보 칸(OutputInfo.tsx)
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'

@@ -79,7 +79,7 @@ describe('증명 검토 (명세 110)', () => {
     expect((await open({ part: '없는 제목' })).statusCode).toBe(409)
   })
 
-  it('C2 검토 대화는 record_review만 쓰고, 다른 대화는 쓰지 못한다', async () => {
+  it('C2 검토 대화는 proof_review_add만 쓰고, 다른 대화는 쓰지 못한다', async () => {
     const { chat } = await opened()
     const tools = async (id: string) => {
       const [a, b] = InMemoryTransport.createLinkedPair()
@@ -89,19 +89,19 @@ describe('증명 검토 (명세 110)', () => {
       return { c, tools: (await c.listTools()).tools }
     }
     const mine = await tools(chat), names = mine.tools.map((t) => t.name)
-    expect(mine.tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name).filter((x) => x !== 'chat_title')).toEqual(['record_review'])
-    for (const x of ['read_task', 'list_tasks']) expect(names).not.toContain(x)
+    expect(mine.tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name).filter((x) => x !== 'chat_title')).toEqual(['proof_review_add'])
+    for (const x of ['task_read', 'task_list']) expect(names).not.toContain(x)
     expect((await chatOf(chat)).asked).toEqual({ kind: 'review', task: taskId, claim: 'C-01' })
     const plain = (await ok(app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: RID, text: 'hi' } }))).chat.id as string
     await vi.waitFor(() => expect(prompts.has(plain)).toBe(true))
-    expect((await tools(plain)).tools.map((t) => t.name)).not.toContain('record_review')
+    expect((await tools(plain)).tools.map((t) => t.name)).not.toContain('proof_review_add')
     for (const x of [plain, 'nobody']) expect((await report(x, 'objection')).statusCode).toBe(403)
     expect((await post('/task-runs', { taskId, chat, requestId: 'no', cmd: 'x', result: '1' }, AGENT)).statusCode).toBe(403)
     expect((await post('/task-reports', { taskId, chat, summary: 'x' }, AGENT)).statusCode).toBe(403)
     expect((await report(chat, 'proved')).statusCode).toBe(400)
     expect((await report(chat, 'objection', { note: ' ' })).statusCode).toBe(400)
     expect((await report(chat, 'objection', { supersedes: 'R1' })).statusCode).toBe(403)
-    const r = await mine.c.callTool({ name: 'record_review', arguments: { project: RID, requestId: 'tool', result: 'no-objection', note: '단계마다 봄' } })
+    const r = await mine.c.callTool({ name: 'proof_review_add', arguments: { project: RID, requestId: 'tool', result: 'no-objection', note: '단계마다 봄' } })
     expect(JSON.stringify(r.content)).toContain('Recorded review R2')
   })
 

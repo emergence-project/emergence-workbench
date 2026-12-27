@@ -1,5 +1,5 @@
 /**
- * 전역 검색 API의 계약 (서버 routes/search.ts · 화면 api/search.ts · MCP search_text).
+ * 전역 검색 API의 계약 (서버 routes/search.ts · 화면 api/search.ts · MCP note_search).
  */
 import { z } from 'zod'
 import { CommentKind, CommentState } from './comments.js'

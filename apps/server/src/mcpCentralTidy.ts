@@ -1,5 +1,5 @@
 // 중앙 대화의 정리 도구 (12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」): 중앙의 셸에서 git 쓰기를 뺀 대신(agentPolicy.ts) 서버가 확인하고 대신 하는 두 가지.
-// repos_tidy = 합쳐진 작업 사본(worktree)과 그 브랜치 치우기(인자 없이 = 미리보기, remove = 이름을 받은 것만), repos_pull = 작업 폴더의 main 받기(빨리감기만).
+// repo_tidy = 합쳐진 작업 사본(worktree)과 그 브랜치 치우기(인자 없이 = 미리보기, remove = 이름을 받은 것만), repo_pull = 작업 폴더의 main 받기(빨리감기만).
 // 중앙 대화만 받는다(mcpChats.ts의 opts.central). 앱 서버 API만 부른다: 확인과 지우기는 서버가 한다(centralTidy.ts)
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
@@ -86,7 +86,7 @@ export function pullText(b: CentralPull): string {
 }
 
 export function registerCentralTidyTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>): void {
-  server.registerTool('repos_tidy', {
+  server.registerTool('repo_tidy', {
     title: 'Remove merged work copies',
     description: 'Remove merged work copies (git worktrees) of the user\'s work folder together with their local branches, instead of git worktree remove / git branch -d in the shell. Without arguments it is a preview: every work copy with "can go" or "stays" and why. With remove: [names] the app removes only those names, and only the ones it verifies itself right then as clean (no changed or untracked files), pushed and merged into the default branch (its last commit is in origin/main, or the pull request ending in that commit was merged, squash merges included), whose folder holds no other work copy or repository and no ignored files besides node_modules and build output, and only after a fetch from origin worked; anything else is left and the reason comes back. There is no "all": name each one. It writes only in the separate work folder, never in the running app\'s folder or a research repository, and never touches remote branches.',
     inputSchema: { remove: z.array(z.string().min(1).max(200)).min(1).max(10).optional().describe('Folder names from the preview to remove (at most 10). Leave out for the preview') },
@@ -97,7 +97,7 @@ export function registerCentralTidyTools(server: McpServer, post: (url: string, 
     const b = CentralTidy.safeParse(r.body)
     return text(b.success ? tidyText(b.data) : SHAPE)
   })
-  server.registerTool('repos_pull', {
+  server.registerTool('repo_pull', {
     title: 'Pull main in the work folder',
     description: 'Bring the default branch of the user\'s work folder up to date with origin, instead of git pull in the shell: fetch, then fast-forward only. If the work folder is on another branch, has diverged, or has changes the pull would overwrite, nothing is pulled and the reason comes back. Never touches the running app\'s folder (the app updates itself there).',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },

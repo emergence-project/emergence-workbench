@@ -107,7 +107,7 @@ describe('에이전트 요청이 쓴 파일만 커밋한다', () => {
 })
 
 describe('커밋을 기다리는 사이 사람이 쓴 글은 에이전트 것으로 커밋하지 않는다', () => {
-  it('edit_note의 커밋이 저장소 줄을 기다리는 사이 사람이 더한 문단은 커밋하지 않은 고침으로 남는다', async () => {
+  it('note_edit의 커밋이 저장소 줄을 기다리는 사이 사람이 더한 문단은 커밋하지 않은 고침으로 남는다', async () => {
     const s = await setup('queued')
     try {
       let free = () => {}
@@ -153,7 +153,7 @@ describe('커밋을 기다리는 사이 사람이 쓴 글은 에이전트 것으
     } finally { await s.app.close() }
   }, 60_000)
 
-  it('새로 만든 파일도 같다: add_task의 커밋이 기다리는 사이 사람이 고친 글은 남는다', async () => {
+  it('새로 만든 파일도 같다: task_add의 커밋이 기다리는 사이 사람이 고친 글은 남는다', async () => {
     const s = await setup('queuedtask')
     try {
       let free = () => {}

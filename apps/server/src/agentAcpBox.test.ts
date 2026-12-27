@@ -25,7 +25,7 @@ readline.createInterface({ input: process.stdin }).on('line', async (l) => {
   if (m.method === 'session/new') return out({ id: m.id, result: { sessionId: 's' } })
   if (m.method !== 'session/prompt') { if (m.id !== undefined) out({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true } } }); return }
   const say = (update) => out({ method: 'session/update', params: { sessionId: 's', update } })
-  say({ sessionUpdate: 'tool_call', toolCallId: 'app', kind: 'execute', title: 'mcp.workbench.read_note', rawInput: { server: 'workbench', tool: 'read_note' } })
+  say({ sessionUpdate: 'tool_call', toolCallId: 'app', kind: 'execute', title: 'mcp.workbench.note_read', rawInput: { server: 'workbench', tool: 'note_read' } })
   if (m.params.prompt[0].text.includes('짧게')) { say({ sessionUpdate: 'tool_call', toolCallId: 'p', kind: 'edit', locations: [{ path: '/r/a.md' }, { path: '/r/b.md' }] }); say({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: JSON.stringify({ got: [], path: process.env.CODEX_PATH, prompt: m.params.prompt[0].text }) } }); return out({ id: m.id, result: { stopReason: 'end_turn' } }) }
   const got = [await ask({ toolCallId: 'app', kind: 'execute' }), await ask({ toolCallId: 'c', kind: 'execute', rawInput: { command: 'ls' } }), await ask({ toolCallId: 'e', kind: 'edit', locations: [{ path: '/r/a.md' }] }), await ask({ toolCallId: 'm', kind: 'execute' }), await ask({ toolCallId: 'o', kind: 'other', rawInput: { server: 'other', tool: 'x' } })]
   say({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: JSON.stringify({ got, path: process.env.CODEX_PATH, prompt: m.params.prompt[0].text }) } })

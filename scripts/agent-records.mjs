@@ -1,4 +1,4 @@
-// pnpm agent:records <연구 저장소 또는 지식 라이브러리 폴더> — 그 프로젝트(라이브러리면 개념노트)의 기록(메모 · 할 일 · 질문 · 지시)을 한 줄씩 보인다. MCP list_records와 같은 계산.
+// pnpm agent:records <연구 저장소 또는 지식 라이브러리 폴더> — 그 프로젝트(라이브러리면 개념노트)의 기록(메모 · 할 일 · 질문 · 지시)을 한 줄씩 보인다. MCP record_list와 같은 계산.
 // --unanswered 에이전트가 답하거나 할 차례 · --replied 사용자가 답한 에이전트 질문 · --unsorted 분류 전 기록
 // --kind <종류> · --target <대상 또는 note- 같은 앞부분> · --full 본문과 답 전부(JSON)
 // 앱·서버 없이 돈다(클라우드 에이전트용). 아무것도 쓰지 않는다. 답은 pnpm agent:answer로 쓴다.

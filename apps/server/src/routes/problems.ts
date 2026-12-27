@@ -12,8 +12,8 @@ import type { RouteContext } from './context.js'
 type P = { Params: { rid: string; id: string } }
 
 /** 쓰기를 거절하는 말. 업데이트 전에 연 대화의 옛 도구(attempt_add 등)도 이 길로 쓰므로 에이전트가 이 글을 받는다 */
-const closed = () => t('흐름은 읽기만 합니다. 새 일은 작업으로 합니다: 새 질문은 앱 안 대화에서는 report_task, 앱 밖에서는 add_task, 결과와 주장은 report_task, 계산 · 검증은 record_run.',
-  'Flows are read-only. New work goes in tasks: a new question through report_task inside an app conversation or add_task from outside the app, report_task for results and claims, record_run for calculations and checks.')
+const closed = () => t('흐름은 읽기만 합니다. 새 일은 작업으로 합니다: 새 질문은 앱 안 대화에서는 task_report, 앱 밖에서는 task_add, 결과와 주장은 task_report, 계산 · 검증은 task_run_add.',
+  'Flows are read-only. New work goes in tasks: a new question through task_report inside an app conversation or task_add from outside the app, task_report for results and claims, task_run_add for calculations and checks.')
 const noVerdict = () => t('흐름은 읽기만 합니다. 에이전트가 판정하는 도구는 없습니다. 작업의 주장은 사용자가 판정합니다.',
   'Flows are read-only. No tool replaces the verdict of an agent: the user judges the claims of a task.')
 

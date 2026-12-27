@@ -1,6 +1,6 @@
-// 에이전트용 입구(mcp.ts)의 개념노트 쓰기 도구 edit_concept · new_concept. mcp.ts에서 떼어 냄 (12/23, 구조 래칫).
+// 에이전트용 입구(mcp.ts)의 개념노트 쓰기 도구 concept_edit · concept_new. mcp.ts에서 떼어 냄 (12/23, 구조 래칫).
 // 본문 바꾸기 · 정보 네 칸(머리말, 피드백 12/23 13:01) · 제목 바꾸기. 앞의 둘은 수정 검토를 거친다 (agentEdits.ts)
-// new_concept (12/25): 빈 틀의 새 개념노트. 틀도 수정 검토에 오르고, 내용은 edit_concept로 채운다
+// concept_new (12/25): 빈 틀의 새 개념노트. 틀도 수정 검토에 오르고, 내용은 concept_edit로 채운다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { SMALL_CHARS } from './agentSmallFix.js'
@@ -14,7 +14,7 @@ const Renamed = z.object({ hash: z.string() })
 const Created = z.object({ id: z.string(), hash: z.string() })
 const Written = z.object({ hash: z.string(), changes: z.number(), suggested: z.number().optional(), replaced: z.number().optional(), fixed: z.number().optional() })
 
-/** edit_note · edit_concept가 함께 쓰는 고침 칸 */
+/** note_edit · concept_edit가 함께 쓰는 고침 칸 */
 export const NOTE_EDITS = z.array(z.object({
   old: z.string().min(1).describe('Exact text to replace; must occur exactly once in the current text'),
   new: z.string().describe('Replacement text'),
@@ -42,10 +42,10 @@ export function registerConceptEdit(server: McpServer, o: {
 }): void {
   const { post, write, w, agentOf, chat } = o
   const who = () => ({ agent: agentOf(server.server.getClientVersion()?.name), chat })
-  server.registerTool('edit_concept', {
+  server.registerTool('concept_edit', {
     title: 'Edit concept note',
-    description: 'Change a concept note: its body by exact text replacement (edits), its info in the front matter (info: subjects, aliases, related, sources), or its name (title). Never edit the front matter in the file: such a change skips the user\'s review. Read it first with read_concept and pass its hash as baseHash; follow the concept-note rules from the rules tool. The user reviews each changed paragraph in the app. Paragraphs the user wrote are not changed: those edits are kept as suggestions the user approves or rejects in the Edit review pane (the result says how many), so rough drafts the user typed stay theirs until they approve your wording. Mark a small, certain fix with small: true. In a note the user has checked (checked: ok) and in a locked note nothing is written: every edit is kept as a suggestion.',
-    inputSchema: { id: z.string().describe('Concept note id'), baseHash: z.string().describe('hash from read_concept'), edits: NOTE_EDITS.optional(), summary: EDIT_SUMMARY,
+    description: 'Change a concept note: its body by exact text replacement (edits), its info in the front matter (info: subjects, aliases, related, sources), or its name (title). Never edit the front matter in the file: such a change skips the user\'s review. Read it first with concept_read and pass its hash as baseHash; follow the concept-note rules from the rules tool. The user reviews each changed paragraph in the app. Paragraphs the user wrote are not changed: those edits are kept as suggestions the user approves or rejects in the Edit review pane (the result says how many), so rough drafts the user typed stay theirs until they approve your wording. Mark a small, certain fix with small: true. In a note the user has checked (checked: ok) and in a locked note nothing is written: every edit is kept as a suggestion.',
+    inputSchema: { id: z.string().describe('Concept note id'), baseHash: z.string().describe('hash from concept_read'), edits: NOTE_EDITS.optional(), summary: EDIT_SUMMARY,
       info: z.object({
         subjects: z.array(z.string()).max(3).optional().describe('1-3 subject ids from subjects.yaml, the main one first; an id outside the tree is refused'),
         aliases: z.array(z.string()).optional().describe('Other names; refused when another note has that name'),
@@ -66,15 +66,15 @@ export function registerConceptEdit(server: McpServer, o: {
     return write({ kind: 'concept', id }, { ...a, edits: a.edits ?? [], ...(info && { info: fields, infoReason: reason }) })
   })
 
-  server.registerTool('new_concept', {
+  server.registerTool('concept_new', {
     title: 'Create concept note',
-    description: 'Create a new concept note in the shared library: an empty template (Definition, Properties, Examples) whose file name is the title, with empty info. One concept, one note: search_library first; if a note with this title or alias exists, nothing is created and the result names that note (change it with edit_concept instead). Then read_concept the new id and fill it with edit_concept (body and info): the user reviews the template and every change in the app. Follow the concept-note rules from the rules tool (they set the language of the body; do not invent content).',
+    description: 'Create a new concept note in the shared library: an empty template (Definition, Properties, Examples) whose file name is the title, with empty info. One concept, one note: library_search first; if a note with this title or alias exists, nothing is created and the result names that note (change it with concept_edit instead). Then concept_read the new id and fill it with concept_edit (body and info): the user reviews the template and every change in the app. Follow the concept-note rules from the rules tool (they set the language of the body; do not invent content).',
     inputSchema: { title: z.string().trim().min(1).max(200).describe('The concept name, as the note title and file name (concepts/<title>.md)') },
     annotations: w,
   }, async ({ title }) => {
     const r = await post('/api/agent-edits/new-concept', { title, ...who() })
     if (!r.ok) return r.error
     const made = Created.parse(r.body)
-    return text(`Created concept note ${made.id} (hash ${made.hash}). Its template awaits the user's review in the app. Fill it with edit_concept using this hash as baseHash.`)
+    return text(`Created concept note ${made.id} (hash ${made.hash}). Its template awaits the user's review in the app. Fill it with concept_edit using this hash as baseHash.`)
   })
 }

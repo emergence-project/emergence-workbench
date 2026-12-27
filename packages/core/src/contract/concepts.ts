@@ -125,7 +125,7 @@ export const ConceptRelinked = z.object({
 export const ConceptRelinkUndoBody = z.object({ undo: z.string().min(1) }).strict()
 /** 되돌리기: 그 사이 또 바뀐 노트는 건너뛴다 */
 export const ConceptRelinkUndone = z.object({ restored: z.array(z.string()), skipped: z.array(z.string()), failed: z.array(z.object({ id: z.string(), error: z.string() }).strict()) }).strict()
-/** GET /concepts/search (에이전트 입구 search_library): 낱말이 든 노트와 그 줄 */
+/** GET /concepts/search (에이전트 입구 library_search): 낱말이 든 노트와 그 줄 */
 export const ConceptSearch = z.object({
   items: z.array(z.object({ id: z.string(), title: z.string(), hits: z.array(z.object({ line: z.number(), heading: z.string(), text: z.string() }).strict()) }).strict()),
 }).strict()

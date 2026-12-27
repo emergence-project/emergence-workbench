@@ -138,7 +138,7 @@ export const NewCommentBody = z.object({
   editBase: z.string().optional(),
   part: z.string().optional(),
   partText: z.string().optional(),
-  /** 에이전트가 쓸 때 그 이름 (MCP add_record). 영어 소문자 · 숫자 · -, 20자까지 */
+  /** 에이전트가 쓸 때 그 이름 (MCP record_add). 영어 소문자 · 숫자 · -, 20자까지 */
   by: z.string().regex(RECORD_AUTHOR_RE, 'by: lowercase letters, digits and -, up to 20').optional(),
   /** 질문 · 지시를 같은 파일의 할 일에 잇는다 (10/19): 할 일 id */
   todo: z.string().regex(/^c-[\w-]+$/, 'todo: a to-do record id').optional(),
@@ -147,7 +147,7 @@ export const NewCommentBody = z.object({
 export const ClassifyBody = z.object({ baseHash })
 /** kind: 고칠 때 종류 바꾸기 (10/21, 메모 · 할 일 · 질문 · 지시 사이, 사용자가 쓰고 답이 없는 기록만) */
 export const CommentChangeBody = z.object({ text: z.string().optional(), state: CommentState.optional(), color: HighlightColor.optional(), kind: CommentKind.optional(), pinned: z.boolean().optional(), baseHash })
-/** 에이전트가 쓴 답 덧붙이기 (MCP answer_record): by = 에이전트 이름 */
+/** 에이전트가 쓴 답 덧붙이기 (MCP record_answer): by = 에이전트 이름 */
 export const AgentAnswerBody = z.object({ by: z.string(), body: z.string() })
 /** 사용자가 질문 · 지시 아래에 이어 쓰기 (덧붙이기라 baseHash 없음) */
 export const ReplyBody = z.object({ text: z.string() })

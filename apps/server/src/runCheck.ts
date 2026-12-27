@@ -1,7 +1,7 @@
 /**
  * 독립 검산 (명세 110, 규칙의 정본은 명세 102 절 10): 원래 대화를 보지 않은 새 대화가 계산 실행 하나를 다시 돌린다.
  * - 다시 돌릴 자리: 원래 실행의 커밋을 시스템 임시 폴더에 꺼낸다. 프로젝트의 파일 · 색인 · 브랜치를 바꾸지 않는다(색인은 임시 파일을 쓴다). 앱은 그 폴더를 지우지 않는다.
- * - 첫 말과 검산 대화의 read_task는 같은 자료(material)다: 원래 대화 · 작성자 · 판정 · 앞선 검산 · 3절이 없다.
+ * - 첫 말과 검산 대화의 task_read는 같은 자료(material)다: 원래 대화 · 작성자 · 판정 · 앞선 검산 · 3절이 없다.
  * - 비교 기준은 열 때 정한 것을 앱이 적는다. 검산 대화가 적은 기준은 쓰지 않는다.
  */
 import fs from 'node:fs'
@@ -74,7 +74,7 @@ export async function checkout(wb: Workbench, commit: string, codexChat?: string
   return path.join(copy, prefix)
 }
 
-/** 검산 대화가 받는 것 전부. 여기에 없는 것은 첫 말에도 read_task에도 없다 */
+/** 검산 대화가 받는 것 전부. 여기에 없는 것은 첫 말에도 task_read에도 없다 */
 export function material(wb: Workbench, taskId: string, runId: string, criterion: string | undefined) {
   const t = readFormat2(wb, taskId), r = readRuns(wb, taskId).runs.find((x) => x.id === runId)
   if (!r) throw new WorkbenchError(404, tl(`없는 실행: ${runId}`, `No such run: ${runId}`))
@@ -117,7 +117,7 @@ function firstPrompt(wb: Workbench, dir: string, m: Material, inputs: string[]):
     ...(inputs.length ? [`# Input files\n${inputs.join('\n')}`] : []),
     `# What to compare\nRe-run first and write down your own result before you compare.\nResult then: ${m.run.result ?? (m.run.resultFile ? `the file ${path.join(wb.repo, m.run.resultFile.path)}` : 'not recorded')}${m.run.out?.length ? `\nFiles then: ${m.run.out.map((o) => `${o.path ?? o.output ?? ''}${o.sha ? ` (sha256 ${o.sha})` : ''}`).join(', ')}. The originals are in the project folder; check the hash before you compare with one.` : ''}`,
     m.criterion ? `Criterion, set by the user before the run: ${m.criterion}\nYou cannot change it. Report match when the difference is within it, mismatch when it is not.` : 'The user set no criterion. Report no-criterion with the difference you see in diff; do not call it a match or a mismatch.',
-    `# Report\nCall record_run once: taskId "${m.taskId}", requestId, cmd (what you ran), result (your own result in one line), checks { taskId: "${head.taskId}", runId: "${head.runId}", result, diff }. diff is the actual difference. The app fills the criterion and the commit. Leave out in, out, compare and finding.\nReport unable, with the reason in result, when the environment or an input keeps you from running it; that is not a mismatch. Do not change the code to make it run.\nIf the run takes longer than about 20 minutes, use wake_later instead of waiting.\nThen tell the user the outcome in two or three lines.`,
+    `# Report\nCall task_run_add once: taskId "${m.taskId}", requestId, cmd (what you ran), result (your own result in one line), checks { taskId: "${head.taskId}", runId: "${head.runId}", result, diff }. diff is the actual difference. The app fills the criterion and the commit. Leave out in, out, compare and finding.\nReport unable, with the reason in result, when the environment or an input keeps you from running it; that is not a mismatch. Do not change the code to make it run.\nIf the run takes longer than about 20 minutes, use wake_later instead of waiting.\nThen tell the user the outcome in two or three lines.`,
   ].join('\n\n')
 }
 
@@ -145,7 +145,7 @@ export async function startRunCheck(wb: Workbench, rid: string, taskId: string, 
 
 const isRec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const SENDS = new Set(['taskId', 'chat', 'requestId', 'cmd', 'result', 'checks', 'supersedes', 'kind'])
-/** 검산 대화의 record_run: 시킨 실행의 검산만 받고, 비교 기준은 열 때 정한 것으로 적는다 */
+/** 검산 대화의 task_run_add: 시킨 실행의 검산만 받고, 비교 기준은 열 때 정한 것으로 적는다 */
 export function checkedBody(wb: Workbench, asked: AskedRun, raw: unknown): unknown {
   if (!isRec(raw)) return raw
   const { checks } = raw

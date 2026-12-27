@@ -142,7 +142,7 @@ export type RecordDraft = z.infer<typeof RecordDraft>
 export const RewindBody = z.object({ point: z.string().min(1) }).strict()
 export const Rewound = z.object({ chat: Chat, text: z.string(), attach: z.array(Attach).optional(), files: z.number().optional() }).strict()
 
-// ---------- 격리된 Codex 대화의 커밋 (명세 138, 앱 MCP commit_files) ----------
+// ---------- 격리된 Codex 대화의 커밋 (명세 138, 앱 MCP file_commit) ----------
 export const CommitFilesBody = z.object({ files: z.array(z.string().min(1).max(1000)).min(1).max(200), message: z.string().trim().min(1).max(4000) }).strict()
 export type CommitFilesBody = z.infer<typeof CommitFilesBody>
 /** others = 이 대화가 고친 기록이 없는 파일 (셸 명령으로 고친 것도 여기 든다) */

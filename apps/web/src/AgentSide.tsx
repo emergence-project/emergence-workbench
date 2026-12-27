@@ -16,6 +16,7 @@ import { t } from './i18n'
 import { screenLine } from './screenView'
 import { Icon } from './icons'
 import { useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
+import { usePhone } from './phoneLayout'
 import { qk } from './queries'
 import { go } from './router'
 import { store, str } from './store'
@@ -28,14 +29,15 @@ const KEY = agentPanelKey(ANYWHERE)
 /** 사이드바 목록에 보일 최근 대화 수 (나머지는 에이전트 화면에서) */
 const RECENT = 12
 
-/** 프로젝트 밖 화면의 오른쪽 사이드바 에이전트 */
-export function GlobalAgentPanel({ onSaved }: { onSaved(m: string): void }) {
+/** 프로젝트 밖 화면의 오른쪽 사이드바 에이전트. except = 가운데에 이미 연 대화 (에이전트 화면, 12/27): 같은 대화가 둘이 되지 않게 목록 · 연 대화 · 중앙 줄과 입력란에서 뺀다 */
+export function GlobalAgentPanel({ except, onSaved }: { except?: string; onSaved(m: string): void }) {
   const [open, setOpenState] = useState<string | null>(() => store.get<string | null>(KEY, null, str))
   const setOpen = (v: string | null) => { setOpenState(v); store.set(KEY, v) }
   usePanelOpen(ANYWHERE, setOpenState)
   const list = useChatList().data?.chats
   const central = list?.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
-  const current = open && (!list || list.some((c) => c.id === open)) ? open : null
+  const current = open && open !== except && (!list || list.some((c) => c.id === open)) ? open : null
+  const centralHere = !!except && central?.id === except
   usePanelShows(ANYWHERE, current)
   const wide = (id: string) => (
     <IconButton sm data-ui="넓게 보기" data-tip={t('에이전트 화면에서 넓게 보기', 'Open wide in the agent page')} aria-label={t('넓게 보기', 'Open wide')} onClick={() => go({ page: 'agent', id })}>{Icon.widen}</IconButton>
@@ -45,24 +47,24 @@ export function GlobalAgentPanel({ onSaved }: { onSaved(m: string): void }) {
       <PanelChat key={current} id={current} onBack={() => setOpen(null)} onDeleted={() => setOpen(null)} onSaved={onSaved} tools={wide(current)} />
     </div>
   )
-  const recent = (list ?? []).filter((c) => !c.archived && c.rid !== CENTRAL_RID).sort((a, b) => rank(a) - rank(b) || b.updated.localeCompare(a.updated)).slice(0, RECENT)
+  const recent = (list ?? []).filter((c) => !c.archived && c.rid !== CENTRAL_RID && c.id !== except).sort((a, b) => rank(a) - rank(b) || b.updated.localeCompare(a.updated)).slice(0, RECENT)
   return (
     <div className="rs ac-panel" data-ui="에이전트 패널">
       {/* 머리줄은 다른 사이드바와 같은 부품(.rs-head.rs-name, 높이 36px로 왼쪽 사이드바 머리줄 · 탭 바와 같은 선, 11/30) */}
       <div className="rs-head rs-name ac-panel-head" data-ui="오른쪽 사이드바 머리줄">
         <span className="rs-name-t">{t('에이전트', 'Agents')}</span>
-        {wide(central?.id ?? CENTRAL_PAGE)}
+        {!centralHere && wide(central?.id ?? CENTRAL_PAGE)}
       </div>
       <div className="rs-scroll ac-panel-list">
         <div className="set-side">
           <ChatPlaceNote />
           <ChatListError />
-          <CentralLine row={central} on={false} onOpen={setOpen} />
+          {!centralHere && <CentralLine row={central} on={false} onOpen={setOpen} />}
           {!!recent.length && <div className="ac-sub-h">{t('최근 대화', 'Recent conversations')}</div>}
           {recent.map((c) => <ChatLine key={c.id} c={c} on={false} onOpen={() => setOpen(c.id)} />)}
         </div>
       </div>
-      <div className="ac-compose ac-new-dock"><TalkToCentral onOpened={setOpen} /></div>
+      {!centralHere && <div className="ac-compose ac-new-dock"><TalkToCentral onOpened={setOpen} /></div>}
     </div>
   )
 }
@@ -113,19 +115,19 @@ const INFO_RECORDS_AGENT: RightMode[] = ['info', 'records', 'agent']
 /** 자기 오른쪽 사이드바가 있는 화면(지식 · 논문 · 그림 첫 화면, 소개의 이력 · 수정)의 사이드바: 오른쪽 레일(정보 · 에이전트 대화, 11/28 RightRail.tsx)로 그 화면 정보와 에이전트를 오간다.
  *  records를 주면(연 논문, 11/29 「논문 정리를 기록으로」) 레일에 기록 칸도 생긴다: 머리줄 「기록」과 그 기록 칸.
  *  터미널은 갈래 아이콘에 없다(11/23: 에이전트 대화 창 안). 코드 블록 「터미널에서 실행」만 이 칸을 터미널로 연다.
- *  고른 갈래는 노트 화면의 오른쪽 사이드바 갈래와 같은 기억(noteScreen) */
-export function InfoOrAgent({ ui, onSaved, infoClass, ownSlots = true, records, agent, children }: { ui: string; onSaved(m: string): void; infoClass?: string; /** false면 칸 목록을 바깥 화면이 알린다 (정보가 있을 때와 없을 때가 갈리는 논문 목록) */ ownSlots?: boolean; /** 기록 칸 (있으면 레일에 기록 버튼) */ records?: ReactNode; /** 에이전트 칸에 보일 것 (앱 문서: 이 글을 맡은 대화, 지식 · 논문: 지식 라이브러리의 대화). 없으면 모든 곳의 대화 */ agent?: ReactNode; children: ReactNode }) {
+ *  고른 갈래는 화면 종류마다 기억한다(rightSide.ts) */
+export function InfoOrAgent({ ui, onSaved, infoClass, ownSlots = true, records, review, agent, children }: { ui: string; onSaved(m: string): void; infoClass?: string; /** false면 칸 목록을 바깥 화면이 알린다 (사이드바가 닫혀 있어도 레일에 수정 검토를 두는 앱 문서의 편집기) */ ownSlots?: boolean; /** 기록 칸 (있으면 레일에 기록 버튼) */ records?: ReactNode; /** 수정 검토 칸 (앱 문서의 편집기: 내가 바꾼 곳) */ review?: ReactNode; /** 에이전트 칸에 보일 것 (앱 문서: 이 글을 맡은 대화, 지식 · 논문: 지식 라이브러리의 대화). 없으면 모든 곳의 대화 */ agent?: ReactNode; children: ReactNode }) {
   const chosen = useRightMode()
   const term = useSideTerminal(chosen)
-  const mode: RightMode = chosen === 'agent' || term.on || (chosen === 'records' && records) ? chosen : 'info'
+  const mode: RightMode = chosen === 'agent' || term.on || (chosen === 'records' && records) || (chosen === 'review' && review) ? chosen : 'info'
   const side = mode === 'agent' || mode === 'terminal'
   useRightSlotsOwner(ownSlots ? (records ? INFO_RECORDS_AGENT : INFO_AGENT) : null)
   return (
-    <aside className={`kh-side kh-side-tabs${side ? ' kh-side-agent' : infoClass ? ` ${infoClass}` : ''}`} data-ui={mode === 'agent' ? '에이전트 사이드바' : mode === 'terminal' ? '터미널 사이드바' : ui}>
+    <aside className={`kh-side kh-side-tabs${side ? ' kh-side-agent' : infoClass ? ` ${infoClass}` : ''}`} data-ui={mode === 'agent' ? '에이전트 사이드바' : mode === 'terminal' ? '터미널 사이드바' : mode === 'review' ? '수정 검토' : ui}>
       {/* 정보 칸의 머리줄은 어느 화면에서나 「정보」 하나 (11/28 틀). 자기 머리줄을 가진 칸(infoClass)은 그대로 */}
       {mode === 'info' && !infoClass && <div className="rs-head rs-name kh-info-head" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span></div>}
       {mode === 'records' && <div className="rs-head rs-name kh-info-head" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('기록', 'Records')}</span></div>}
-      {mode === 'agent' ? agent ?? <GlobalAgentPanel onSaved={onSaved} /> : mode === 'info' && children}
+      {mode === 'agent' ? agent ?? <GlobalAgentPanel onSaved={onSaved} /> : mode === 'review' ? review : mode === 'info' && children}
       {/* 기록 칸은 다른 칸으로 가도 내려 두지 않는다 (RightSidebar.tsx와 같게: 고른 기록 · 펼친 것이 남는다) */}
       {records && <div className="rs-col" hidden={mode !== 'records'}>{records}</div>}
       {term.pane}
@@ -134,15 +136,15 @@ export function InfoOrAgent({ ui, onSaved, infoClass, ownSlots = true, records, 
   )
 }
 
-/** 프로젝트 밖 화면의 에이전트 사이드바 (App.tsx): 갈래가 에이전트 하나라 상단바에 갈래 아이콘이 없다(11/23: 터미널 아이콘을 뺌, 「터미널에서 실행」만 터미널로 연다).
- *  에이전트 화면(terminalOnly: 새 대화 · 중앙)은 터미널만. 대화를 연 화면은 대화 머리 「>_」가 오른쪽 칸을 터미널로 바꾼다(AgentChats.tsx의 AgentPage). 터미널은 그 대화의 프로젝트 폴더, 그 밖은 중앙(앱 저장소)에서 연다 */
-export function AgentSideBody({ onSaved, terminalOnly, chatId }: { onSaved(m: string): void; terminalOnly?: boolean; chatId?: string }) {
-  const chosen = useRightMode()
-  const chatRid = useChatRid(terminalOnly ? chatId : undefined)
-  const term = useSideTerminal(terminalOnly ? 'terminal' : chosen, chatRid, !terminalOnly)
-  if (terminalOnly) return term.pane
+/** 문서가 없는 화면(홈 · 설정 · 피드백 · 새 대화 …)의 오른쪽 사이드바 (App.tsx): 에이전트와 이 화면의 정보(12/27 사용자 결정 「정보도 공통으로」, ScreenInfo.tsx).
+ *  에이전트 화면(agentPage: 새 대화 · 중앙 · 대화 목록)에는 터미널도 있어 레일의 단추로 연다. 그 밖의 화면에서는 「터미널에서 실행」만 터미널로 연다(11/23).
+ *  대화를 연 화면은 자기 칸을 쓴다(WorkAside.tsx). 폰은 예전 그대로다: 에이전트 화면은 터미널만, 그 밖은 에이전트만 */
+export function AgentSideBody({ onSaved, agentPage, chatId, info }: { onSaved(m: string): void; agentPage?: boolean; chatId?: string; info: ReactNode }) {
+  const phone = usePhone(), chosen = useRightMode()
+  const chatRid = useChatRid(agentPage ? chatId : undefined)
+  const term = useSideTerminal(phone && agentPage ? 'terminal' : chosen, chatRid, !agentPage)
   return <>
-    {!term.on && <GlobalAgentPanel onSaved={onSaved} />}
+    {!term.on && !(phone && agentPage) && (chosen === 'info' && !phone ? info : <GlobalAgentPanel onSaved={onSaved} />)}
     {term.pane}
   </>
 }

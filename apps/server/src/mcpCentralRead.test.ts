@@ -1,4 +1,4 @@
-// 중앙 대화의 읽기 도구 (12/1): chat_read · chat_list all · repos_status · app_version의 서버 줄. 중앙에게만 붙고, 답은 줄이고 비밀은 가린다
+// 중앙 대화의 읽기 도구 (12/1): chat_read · chat_list all · repo_status · app_version의 서버 줄. 중앙에게만 붙고, 답은 줄이고 비밀은 가린다
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -18,7 +18,7 @@ import { app, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
 
-const READS = ['chat_read', 'repos_status', 'gh_read', 'settings_read']
+const READS = ['chat_read', 'repo_status', 'github_read', 'settings_read']
 const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'content-type': 'application/json' } })
 const textOf = (r: Awaited<ReturnType<Client['callTool']>>) => (r.content as { type: string; text: string }[])[0]!.text
 
@@ -48,7 +48,7 @@ const chat = (over: Partial<Chat> = {}): Chat => ({
 })
 
 describe('중앙의 읽기 도구는 중앙에게만 (12/1)', () => {
-  it('repos_status는 중앙 입구에만, gh_read는 앱 고치기 대화에도(명세 58), chat_read · chat_list는 중앙 · 앱 고치기 · 피드백 대화와 (같은 프로젝트만) 연구 대화에 붙는다. 모두 읽기 표시라 묻지 않는다', async () => {
+  it('repo_status는 중앙 입구에만, github_read는 앱 고치기 대화에도(명세 58), chat_read · chat_list는 중앙 · 앱 고치기 · 피드백 대화와 (같은 프로젝트만) 연구 대화에 붙는다. 모두 읽기 표시라 묻지 않는다', async () => {
     const names = async (opts: Parameters<typeof createMcpServer>[0]) => new Set((await (await connect(opts)).listTools()).tools.map((t) => t.name))
     const central = await names({ central: true, chat: 'c0' })
     for (const n of READS) expect(central, n).toContain(n)
@@ -184,7 +184,7 @@ describe('chat_list가 60개에서 자를 때 (12/18 피드백: 화면에서 가
   }
 })
 
-describe('repos_status', () => {
+describe('repo_status', () => {
   const run = (dir: string, ...args: string[]) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString().trim()
 
   it('worktree 목록 · CI 묶음 읽기', () => {
@@ -257,12 +257,12 @@ describe('repos_status', () => {
     }) as typeof fetch
     const v = textOf(await (await connect({ central: true, chat: 'c0', fetch: f })).callTool({ name: 'app_version', arguments: {} }))
     expect(v).toMatch(new RegExp(`Server: started .* pid ${process.pid}, port 5174\\.`))
-    const repos = textOf(await (await connect({ central: true, chat: 'c0', fetch: f })).callTool({ name: 'repos_status', arguments: {} }))
+    const repos = textOf(await (await connect({ central: true, chat: 'c0', fetch: f })).callTool({ name: 'repo_status', arguments: {} }))
     expect(repos).toContain('[project] sample-research')
   })
 })
 
-describe('gh_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 서버가 대신 돌린다', () => {
+describe('github_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 서버가 대신 돌린다', () => {
   const run = (dir: string, ...args: string[]) => execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe' }).toString().trim()
   const repoAt = (name: string, url: string) => { const d = fs.mkdtempSync(path.join(tmp, `${name}-`)); execFileSync('git', ['init', '-q', '-b', 'main', d]); run(d, 'remote', 'add', 'origin', url); return d }
 
@@ -323,7 +323,7 @@ describe('gh_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 서�
     expect(b.text.length).toBeLessThanOrEqual(12_000)
   })
 
-  it('GET /api/agent-central/gh 는 계약을 지키고(모르는 칸 · 바꾸는 명령은 400), MCP gh_read 는 답에서 비밀을 가린다', async () => {
+  it('GET /api/agent-central/gh 는 계약을 지키고(모르는 칸 · 바꾸는 명령은 400), MCP github_read 는 답에서 비밀을 가린다', async () => {
     expect((await app.inject({ method: 'GET', url: '/api/agent-central/gh?what=pr-merge&number=1' })).statusCode).toBe(400)
     expect((await app.inject({ method: 'GET', url: '/api/agent-central/gh?what=pr-view&number=1&args=--web' })).statusCode).toBe(400)
     // 예제 저장소는 GitHub 저장소가 아니다: gh 를 부르지 않고 까닭을 답한다
@@ -333,7 +333,7 @@ describe('gh_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 서�
     expect(JSON.stringify(r.json())).not.toContain(tmp)
     const asked: string[] = []
     const f = (async (input: string | URL) => { asked.push(String(input)); return json({ ok: true, repo: 'app', text: `title: x\ntoken ghp_${'a1'.repeat(12)} someone@example.com` }) }) as typeof fetch
-    const shown = textOf(await (await connect({ central: true, chat: 'c0', fetch: f })).callTool({ name: 'gh_read', arguments: { what: 'pr-view', number: 3 } }))
+    const shown = textOf(await (await connect({ central: true, chat: 'c0', fetch: f })).callTool({ name: 'github_read', arguments: { what: 'pr-view', number: 3 } }))
     expect(asked.map((u) => new URL(u).pathname + new URL(u).search)).toEqual(['/api/agent-central/gh?what=pr-view&number=3'])
     expect(shown).toContain('[app] title: x')
     expect(shown).toContain('<secret>')

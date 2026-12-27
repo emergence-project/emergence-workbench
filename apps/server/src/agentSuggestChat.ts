@@ -1,6 +1,6 @@
 // 제안에 보낸 의견을 그 제안을 만든 에이전트 대화로 (12/1 사용자 결정 「다시 제안은 그 제안을 만든 에이전트 대화로 보내게」).
 // 그 전(#925)에는 읽기만 하는 한 번짜리 실행이 새 글을 썼다: 제안을 만든 에이전트(예: Codex)와 그 맥락에 닿지 않고 쓴 이가 바뀌었다.
-// 이제 의견은 그 대화의 새 지시로 가고(입력란으로 보낸 것과 같은 길: 일하는 중이면 다음 차례에 읽는다), 그 에이전트가 같은 도구(edit_note · edit_concept)로
+// 이제 의견은 그 대화의 새 지시로 가고(입력란으로 보낸 것과 같은 길: 일하는 중이면 다음 차례에 읽는다), 그 에이전트가 같은 도구(note_edit · concept_edit)로
 // 같은 문단을 다시 쓰면 같은 제안(id)이 새 글로 바뀐다 (agentEdits.ts agentWrite). 대화가 없으면 한 번짜리 실행이 그대로 맡는다 (routes/agentEdits.ts)
 import type { Chat } from '@rw/core/contract/agentChats'
 import { isInfo } from '@rw/core/contract/conceptInfo'
@@ -18,10 +18,10 @@ export function opinionChat(chats: AgentChats | undefined, s: Pick<Suggestion, '
 
 /** 대화에 보일 글(shown)과 에이전트에게 넘길 글(prompt). 넘기는 글은 도구 안내처럼 영어다 */
 export function opinionMessage(s: Suggestion, text: string): { shown: string; prompt: string } {
-  const where = s.target.kind === 'concept' ? `concept note ${s.target.id} (read_concept, then edit_concept)` : `note ${s.target.file} in project ${s.target.rid} (read_note, then edit_note)`
+  const where = s.target.kind === 'concept' ? `concept note ${s.target.id} (concept_read, then concept_edit)` : `note ${s.target.file} in project ${s.target.rid} (note_read, then note_edit)`
   // 정보 제안은 본문에 없는 글이라 edits로는 다시 쓸 수 없다: info로 그 칸을 다시 보낸다 (12/23)
   const how = isInfo(s.before)
-    ? 'read the note again (keep the hash) and call edit_concept with info = only the changed field with its full new list, and a one-line infoReason. The app replaces this same suggestion; the file is still not changed until the user approves. Change only that field.'
+    ? 'read the note again (keep the hash) and call concept_edit with info = only the changed field with its full new list, and a one-line infoReason. The app replaces this same suggestion; the file is still not changed until the user approves. Change only that field.'
     : 'read the note again (keep the hash) and call the edit tool with old = that paragraph exactly as it is in the file and new = your revised text, with a one-line reason. The app replaces this same suggestion with the new text; the file is still not changed until the user approves. Change only this paragraph.'
   const prompt = [
     'The user left a comment on a suggestion you made in this conversation (the app\'s edit review). The paragraph is the user\'s own, so the file is unchanged: your text waits as a suggestion until the user approves it.',

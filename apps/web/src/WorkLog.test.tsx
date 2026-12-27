@@ -15,12 +15,12 @@ describe('격리 안에서 묻지 않고 돈 명령의 줄 (명세 134)', () => 
 
 describe('도구 이름 (12/27 시안 A)', () => {
   it('하는 일의 이름을 보이고 코드 이름은 툴팁에 둔다. 이름이 없는 도구는 코드 이름을 고정폭으로', () => {
-    expect(line({ tool: 'read_note' })).toContain('<span class="ac-tool" title="read_note">노트 읽기</span>')
-    expect(line({ tool: 'mcp__workbench__read_note' })).toContain('title="read_note">노트 읽기<')
+    expect(line({ tool: 'note_read' })).toContain('<span class="ac-tool" title="note_read">노트 읽기</span>')
+    expect(line({ tool: 'mcp__workbench__note_read' })).toContain('title="note_read">노트 읽기<')
     expect(line({ tool: 'constructor' })).toContain('<span class="ac-tool mono" title="constructor">constructor</span>')
   })
   it('이름이 read_로 시작하지 않는 읽기 도구도 읽기로 센다', () => {
     const at = '2026-12-25T00:00:00Z'
-    expect(stepsSummary(['chat_read', 'gh_read', 'repos_status', 'Read', 'edit_note'].map((tool) => ({ kind: 'step', at, tool, summary: '' })))).toBe('읽기 4번 · 도구 1번')
+    expect(stepsSummary(['chat_read', 'github_read', 'repo_status', 'Read', 'note_edit'].map((tool) => ({ kind: 'step', at, tool, summary: '' })))).toBe('읽기 4번 · 도구 1번')
   })
 })

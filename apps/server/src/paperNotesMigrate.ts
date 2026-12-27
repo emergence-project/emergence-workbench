@@ -246,7 +246,7 @@ function migrateKey(lib: string, key: string, report: PaperNotesReport): void {
   const before = read()
   const parsed = parseComments(target, before)
   // bib 키를 대상 이름으로 바꾸면 겹칠 수 있다(a:b와 a_b): 다른 논문의 기록 파일이면 쓰지 않는다
-  // rw-source가 없는 파일(에이전트가 add_record로 먼저 만든 것)은 키와 대상 이름이 같을 때만 이 논문의 것으로 본다
+  // rw-source가 없는 파일(에이전트가 record_add로 먼저 만든 것)은 키와 대상 이름이 같을 때만 이 논문의 것으로 본다
   if (before && (parsed.source ? parsed.source !== `${key}.pdf` : target !== `paper-${key}`)) {
     for (const g of good) report.skipped.push({ file: rel(g.name), why: parsed.source ? `기록 파일 ${target}.md가 다른 논문(${parsed.source})의 것` : `기록 파일 ${target}.md에 원본(rw-source)이 없어 어느 논문의 것인지 알 수 없음` })
     return

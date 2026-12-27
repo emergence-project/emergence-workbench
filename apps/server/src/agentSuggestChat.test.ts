@@ -1,5 +1,5 @@
 // 제안에 보낸 의견은 그 제안을 만든 에이전트 대화로 간다 (12/1 사용자 결정 「다시 제안은 그 제안을 만든 에이전트 대화로 보내게」).
-// 에이전트는 가짜 실행기다: 앱 MCP의 edit_note가 하듯 그 대화 id를 붙여 쓰기 API를 부른다. 실제 모델은 돌리지 않는다
+// 에이전트는 가짜 실행기다: 앱 MCP의 note_edit가 하듯 그 대화 id를 붙여 쓰기 API를 부른다. 실제 모델은 돌리지 않는다
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -30,7 +30,7 @@ describe('의견을 받을 대화', () => {
     const m = opinionMessage({ id: 's1', key: 'k', target: { kind: 'concept', id: 'rough' }, title: 'Rough', before: 'Old.', after: '', reason: 'why', at: '' }, '지우지 마세요')
     expect(m.shown).toContain('지우지 마세요')
     expect(m.shown).toContain('Rough')
-    for (const part of ['Old.', 'deleting the paragraph', 'why', '지우지 마세요', 'edit_concept', 'rough']) expect(m.prompt).toContain(part)
+    for (const part of ['Old.', 'deleting the paragraph', 'why', '지우지 마세요', 'concept_edit', 'rough']) expect(m.prompt).toContain(part)
   })
   it('기록에 남기는 메모에 의견과 어느 노트 · 제안에 대한 것인지가 든다 (12/8 #928)', () => {
     const s = { id: 's1', key: 'k', target: { kind: 'note' as const, rid: 'p', file: 'n.md' }, title: 'Talk', section: 'Intro', before: 'Old.', after: 'New.', at: '' }
@@ -49,7 +49,7 @@ describe('앱 MCP의 쓰기 도구', () => {
     await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: f, account: '', plugins: [], ...opts }).connect(a)
     const client = new Client({ name: 'codex', version: '0' })
     await client.connect(b)
-    await client.callTool({ name: 'edit_note', arguments: { project: 'p', file: 'n.md', baseHash: 'h', edits: [{ old: 'a', new: 'b', reason: 'r' }] } })
+    await client.callTool({ name: 'note_edit', arguments: { project: 'p', file: 'n.md', baseHash: 'h', edits: [{ old: 'a', new: 'b', reason: 'r' }] } })
     await client.close()
     return body
   }
@@ -74,7 +74,7 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
   const one = async (before: string) => (await held()).find((x) => x.before === before)!
   const opinion = (id: string, text: string) => app.inject({ method: 'POST', url: '/api/agent-edits/suggestions/opinion', payload: { id, text } })
   const chatOf = async (id: string) => (await app.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json().chat as { state: string; archived: boolean; items: { kind: string; text?: string; queued?: boolean }[] }
-  /** 앱 MCP의 edit_note가 하는 일: 그 대화 id와 에이전트 이름을 붙여 쓴다 */
+  /** 앱 MCP의 note_edit가 하는 일: 그 대화 id와 에이전트 이름을 붙여 쓴다 */
   const write = (chat: string | undefined, old: string, next: string, reason: string) =>
     app.inject({ method: 'POST', url: '/api/agent-edits/write', payload: { target, baseHash: hashOf(noteText()), agent: 'codex', ...(chat && { chat }), edits: [{ old, new: next, reason }] } })
   const seen: string[] = []
@@ -139,7 +139,7 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
     const c = await chatOf(chat)
     expect(c.items.filter((x) => x.kind === 'user').at(-1)!.text).toContain('더 짧게')
     expect(seen.at(-1)).toContain('Alpha, sharper.')
-    expect(seen.at(-1)).toContain('edit_note')
+    expect(seen.at(-1)).toContain('note_edit')
     expect(seen.at(-1)).toContain(noteFile)
     // 의견과 답은 대화에 있다: 기록은 답을 기다리지 않는 메모 하나이고(질문 기록이 아님), 한 번짜리 실행도 부르지 않는다
     expect(records()).toContain('더 짧게')

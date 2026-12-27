@@ -1,6 +1,6 @@
 // 맡을 시간 (12/8 · 12/9 사용자 결정 #928): 제안을 만든 대화가 정한 시간(30분, 시험에서는 opinionClaimMs) 안에 의견을 맡지(읽지) 않으면
 // 그 대화에서 의견을 거두고 한 줄을 남긴 뒤 이 컴퓨터의 한 번짜리 실행이 맡는다. 거두지 못하면 한 번짜리 실행을 시작하지 않는다.
-// 에이전트는 가짜 실행기다: 앱 MCP의 edit_note가 하듯 그 대화 id를 붙여 쓰기 API를 부른다. 실제 모델은 돌리지 않는다
+// 에이전트는 가짜 실행기다: 앱 MCP의 note_edit가 하듯 그 대화 id를 붙여 쓰기 API를 부른다. 실제 모델은 돌리지 않는다
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'

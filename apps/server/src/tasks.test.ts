@@ -277,7 +277,7 @@ describe('STATUS.md와 파일 감시', () => {
   })
 })
 
-describe('보고의 본문 절 (report_task, 10/21)', () => {
+describe('보고의 본문 절 (task_report, 10/21)', () => {
   it('빈 절(주석만 있어도)은 채우고, 글이 있으면 지우지 않고 시각 아래 덧붙인다', () => {
     const empty = '\n<!-- 안내 -->\n\n## 요약과 결론\n\n## 근거\n'
     expect(fillSection(empty, '요약과 결론', '같다.', '2026-10-21 20:00')).toBe('\n<!-- 안내 -->\n\n## 요약과 결론\n\n같다.\n\n## 근거\n')

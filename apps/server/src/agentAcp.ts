@@ -11,6 +11,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process'
 import os from 'node:os'
+import { currentCode } from '@rw/core'
 import type { ModelChoice } from '@rw/core/contract/agentChats'
 import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type ToolDecision, type Turn } from './agentChats.js'
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
@@ -135,12 +136,12 @@ export function commandOf(v: unknown): string {
  * 앱 MCP 도구의 이름. 앱 서버(workbench)라고 적힌 호출만, 등록된 도구 표에서 찾는다 (12/5: 손으로 적은 목록은 낡았고, about 같은 낱말은 경로에도 나온다).
  * 여기서 찾은 호출은 허락을 다시 묻지 않으므로(HTTP 입구가 판단한다) 다른 서버(emergence-workbench 등)의 같은 이름은 앱 도구로 보지 않는다.
  * - Codex: rawInput { server, tool, arguments } (kind는 execute)
- * - Gemini: 허락 요청의 _meta, 제목 "read_note (workbench MCP Server)", 호출 id "mcp_workbench_read_note-…"
+ * - Gemini: 허락 요청의 _meta, 제목 "note_read (workbench MCP Server)", 호출 id "mcp_workbench_note_read-…"
  */
 function mcpName(tc: Json): string | undefined {
   const raw = rec(tc.rawInput)
   const gemini = rec(rec(rec(tc._meta)['gemini-cli']).mcp)
-  const known = (name: string | undefined) => (name && mcpToolKinds().has(name) ? name : undefined)
+  const known = (called: string | undefined) => { const name = called && currentCode(called); return name && mcpToolKinds().has(name) ? name : undefined }
   if (str(gemini.server_name)) return gemini.server_name === MCP_NAME ? known(str(gemini.tool_name)) : undefined
   if (str(raw.server)) return raw.server === MCP_NAME ? known(str(raw.tool)) : undefined
   // 명령 · 고치기는 글(명령 줄, 경로)로 앱 도구인 척할 수 있다: 위의 서버 칸으로만 본다
@@ -197,7 +198,7 @@ const boxedNo = (tc: Json): string => {
 const acpError = (e: unknown): string => (e instanceof Error ? JSON.stringify([e.message, e.cause]) : '')
 
 /** 격리되었던 대화를 격리 없이 이을 때의 안내 */
-const UNBOXED_NOW = '[From the app, not the user] This conversation is no longer isolated: what was said about the OS sandbox does not hold now. The app checks commands and edits again and may ask the user. commit_files is not available; commit with git.'
+const UNBOXED_NOW = '[From the app, not the user] This conversation is no longer isolated: what was said about the OS sandbox does not hold now. The app checks commands and edits again and may ask the user. file_commit is not available; commit with git.'
 
 /** 지시 하나를 ACP 내용 조각으로 */
 function blocksOf(text: string, x: Turn, images: boolean): Json[] {
