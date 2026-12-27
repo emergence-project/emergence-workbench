@@ -227,6 +227,30 @@ describe('맡기 · 이어받기 (실제 git)', () => {
     expect(used('pr', 'ready')).toEqual([]); expect(used('pr', 'merge')).toEqual([])
   })
 
+  it('이어받은 브랜치는 이 폴더에서 확인했거나 올린 커밋만 합친다', async () => {
+    const more = () => { const d = fs.mkdtempSync(path.join(tmp, 'more-')); g(tmp, 'clone', '-q', '-b', OUT, origin, d); put(d, `${path.basename(d)}.md`, 'more\n'); g(d, 'add', '.'); g(d, 'commit', '-qm', 'more'); g(d, 'push', '-q', 'origin', OUT); return g(d, 'rev-parse', 'HEAD') }
+    const open = async (id: string) => { prs = [{ number: 5, head: OUT, title: '앞 사람', body: '', draft: true, open: true }]; calls = []; return w.open!(id, { branch: OUT }, at) }
+    outside()
+    const r = await open(A), late = more()
+    // 고위험 허락(riskOk)이 있어도 대신하지 못한다
+    for (const o of [undefined, { riskOk: late }]) await expect(w.merge(r.dir, OUT, o)).rejects.toMatchObject({ status: 409, message: expect.stringContaining(late.slice(0, 8)) })
+    expect(used('pr', 'ready')).toEqual([]); expect(used('pr', 'merge')).toEqual([])
+    // 가져와 확인한 뒤에는 합친다
+    g(r.dir, 'fetch', '-q', 'origin', OUT); g(r.dir, 'merge', '-q', '--ff-only', 'FETCH_HEAD')
+    await w.merge(r.dir, OUT)
+    expect(used('pr', 'merge')[0]).toContain(late)
+    await w.dispose(r.dir, OUT)
+    // 여기서 올린 커밋이면, 그 뒤에 올리지 않은 커밋이 있어도 합친다
+    outside()
+    const b = await open(B)
+    put(b.dir, 'table.md', 'whole\n')
+    await w.submit(b.dir, OUT, { title: '표', body: '' })
+    const mine = tip(OUT)
+    g(b.dir, 'commit', '-q', '--allow-empty', '-m', 'not pushed')
+    await w.merge(b.dir, OUT)
+    expect(used('pr', 'merge')[0]).toContain(mine)
+  })
+
   it('이어받은 폴더가 없어지면 그 브랜치에서 다시 만든다. 대화를 지우면 올리지 않은 커밋을 이 대화의 이름으로 남기고 사용자의 같은 이름 브랜치는 그대로다', async () => {
     const head = outside()
     g(root, 'fetch', '-q', 'origin'); g(root, 'branch', OUT, 'origin/main')
