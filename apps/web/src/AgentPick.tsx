@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { accountKindOf, andAuto, convKindOf, kindIsolated, kindStart, kindVia, permOf, type ConvKind, type KindChat } from '@rw/core'
 import type { AgentSettings } from '@rw/core/contract/settings'
-import { agentChatsApi, api, APP_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ClaudeAccounts, type ModelChoice, type NewChatBody } from './api'
+import { agentChatsApi, APP_RID, CLAUDE_START_MODEL, type AccountRole, type AgentKind, type ChatEffort, type ChatModel, type ClaudeAccounts, type ModelChoice, type NewChatBody } from './api'
+import { agentSettingsQuery } from './agentSettingsQuery'
 import { t } from './i18n'
 import { AgentLogo } from './agentLogos'
 import { qk } from './queries'
@@ -44,7 +45,7 @@ export function useModels(agent?: string): ModelChoice[] {
 }
 /** 설정 › 에이전트 (에이전트마다 시작 권한 · 자동 허용 · 하는 일, 저절로 검토, 11/9) */
 export function useAgentPrefs() {
-  return useQuery({ queryKey: qk.agentSettings, queryFn: api.agentSettings, staleTime: 5 * 60_000 }).data
+  return useQuery(agentSettingsQuery).data
 }
 /** 이 맥에서 대화를 맡길 수 있는 에이전트 */
 export function useAgentKinds() {
