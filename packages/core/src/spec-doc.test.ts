@@ -160,6 +160,13 @@ describe('칸', () => {
     expect(readSpecDoc(doc({ extra: brief('없음. 다 정했다.') }), { file }).questions).toEqual([])
     expect(readSpecDoc(doc({ extra: '**정할 것.** 설명\n- Q1. 하나?\n  - 배경: 까닭\n  - 선택: 가 — 추천하는 까닭\n  - 선택: 나\n  - 답: 그렇다\n- Q2. 둘?\n- 정한 것\n' }), { file }).questions).toEqual([{ id: 'Q1', text: '하나?', answer: '그렇다', background: '까닭', options: [{ name: '가', text: '추천하는 까닭' }, { name: '나', text: null }] }, { id: 'Q2', text: '둘?', answer: null, background: null, options: [] }])
   })
+  it('선택마다 장점 · 단점 · 영향을, 물음마다 「고르기: 여럿」을 읽는다. 적히지 않은 것은 없다', () => {
+    const ask = '**정할 것.**\n- Q1. 하나?\n  - 배경: 까닭\n  - 고르기: 여럿\n  - 선택: 가 — 설명\n    - 장점: 빠르다\n    - 단점: 작다\n    - 영향: `표`가 바뀐다\n  - 선택: 나\n- Q2. 둘?\n  - 고르기: 하나\n  - 장점: 선택이 없다\n'
+    expect(readSpecDoc(doc({ extra: ask }), { file }).questions).toEqual([
+      { id: 'Q1', text: '하나?', answer: null, background: '까닭', multi: true, options: [{ name: '가', text: '설명', pros: '빠르다', cons: '작다', effect: '표가 바뀐다' }, { name: '나', text: null }] },
+      { id: 'Q2', text: '둘?', answer: null, background: null, options: [] },
+    ])
+  })
   it('「건드릴 영역」은 저장소 기준 전체 경로만 읽는다', () => expect(readSpecDoc(doc(), { file }).paths).toEqual(['apps/server/src/app.ts', 'apps/web/', 'AGENTS.md']))
   it('맡은 에이전트는 열린 PR의 브랜치에서 읽는다', () => {
     expect(readSpecDoc(doc(), { file, prs: [pr()] }).agents).toEqual([{ pr: 7, branch: 'claude/app-1a2b3c4d', where: 'app', chat: '1a2b3c4d', name: null }])

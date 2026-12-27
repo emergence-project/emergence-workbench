@@ -7,7 +7,7 @@ import { mergeJournalText } from '@rw/core'
  * - 날짜 파일(YYYY-MM-DD.md): "## 시각 · 유형 · 부위" 항목 단위 (일지와 같은 규칙, mergeJournalText)
  * - reviews.yaml · status.yaml · handoff.yaml · about.yaml(소개 절 확인): 맨 위 키(피드백 항목) 단위, 같은 키를 양쪽이 고쳤으면 칸 단위.
  *   목록 칸(comments · replies · revised)은 양쪽이 더한 것을 모두 둔다. 같은 칸을 서로 다르게 고쳤으면 null(사람이 합친다).
- *   handoff.yaml은 같은 항목을 양쪽이 맡았으면 먼저 맡은 쪽(at이 이른 쪽)을 둔다.
+ *   handoff.yaml은 같은 항목을 양쪽이 맡았으면 먼저 올린 쪽(theirs = GitHub의 것)을 둔다.
  *   reviews.yaml은 같은 항목의 승인·반려를 양쪽이 다르게 적었으면 둘 다 남긴다: 나중 것이 최신, 다른 것은 history로 (11/23 "git pull로 합친 뒤 다시 눌러 주세요"에서 멈췄다).
  * 합칠 수 없는 파일이면 undefined (부르는 쪽이 git의 줄 단위 합치기를 쓴다)
  */
@@ -16,7 +16,7 @@ export type TextMerge = (base: string, ours: string, theirs: string) => string |
 export function feedbackMergeFor(file: string): TextMerge | undefined {
   const name = file.split('/').pop() ?? ''
   if (/^\d{4}-\d{2}-\d{2}\.md$/.test(name)) return mergeJournalText
-  if (name === 'handoff.yaml') return (b, o, th) => mergeYamlMap(b, o, th, earlierClaim)
+  if (name === 'handoff.yaml') return (b, o, th) => mergeYamlMap(b, o, th, pushedClaim)
   if (name === 'reviews.yaml') return (b, o, th) => mergeYamlMap(b, o, th, keepBothVerdicts)
   if (name === 'status.yaml' || name === 'about.yaml') return (b, o, th) => mergeYamlMap(b, o, th)
   return undefined
@@ -63,14 +63,13 @@ function merge3(b: unknown, o: unknown, th: unknown): Merged {
   return CONFLICT
 }
 
-/** handoff.yaml: 같은 피드백을 두 컴퓨터가 맡았으면 먼저 맡은 쪽 (같은 때면 컴퓨터 이름 차례) */
-function earlierClaim(o: unknown, th: unknown): unknown {
-  const at = (v: unknown) => (isMap(v) && typeof v.at === 'string' ? Date.parse(v.at) : NaN)
-  const [a, b] = [at(o), at(th)]
-  if (Number.isNaN(a)) return th
-  if (Number.isNaN(b)) return o
-  if (a !== b) return a < b ? o : th
-  return String((o as { machine?: unknown }).machine) <= String((th as { machine?: unknown }).machine) ? o : th
+/**
+ * handoff.yaml: 먼저 올린 쪽, 곧 이미 GitHub에 있는 것(th)을 둔다 (12/27). 먼저 올린 컴퓨터는 제 맡음을 확인하고 이미 일을 시작했다:
+ * 전에는 적은 때가 이른 쪽을 두어, 나중에 올린 컴퓨터도 제 이름을 보고 함께 시작했다. GitHub에서 푼 맡음도 푼 그대로 둔다.
+ * 같은 컴퓨터의 것이면 늘린 쪽(나중 시각)
+ */
+function pushedClaim(o: unknown, th: unknown): unknown {
+  return isMap(o) && isMap(th) && o.machine === th.machine && byTime(String(o.at), String(th.at)) > 0 ? o : th
 }
 
 /**

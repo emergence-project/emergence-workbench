@@ -368,7 +368,8 @@ function readBrief(body) {
 const NONE = /^없음(?:[.\s(]|$)/
 
 /**
- * 물음의 줄들: 번호 줄(`- Q1. …`)과 그 아래의 `배경:` · `선택: 이름 — 설명`(첫째가 추천) · `답:` 줄. 번호가 없는 줄은 설명이라 물음으로 세지 않는다.
+ * 물음의 줄들: 번호 줄(`- Q1. …`)과 그 아래의 `배경:` · `고르기: 여럿`(함께 고를 수 있는 물음) · `선택: 이름 — 설명`(첫째가 추천) · `답:` 줄.
+ * `장점:` · `단점:` · `영향:` 줄은 바로 위 선택의 것이다. 적히지 않은 것은 넣지 않는다. 번호가 없는 줄은 설명이라 물음으로 세지 않는다.
  * 명세 · 목표의 「정할 것」과 할 일 파일(dev-status.mjs)이 같은 꼴을 쓴다
  */
 export function questionLines(text) {
@@ -376,10 +377,12 @@ export function questionLines(text) {
   for (const l of text.split('\n')) {
     const item = /^[-*][ \t]+(?:\*\*)?(Q\d+)\.(?:\*\*)?[ \t]*(.*)$/.exec(l)
     if (item) { out.push({ id: item[1], text: plain(item[2]), answer: null, background: null, options: [] }); continue }
-    const sub = /^\s+(?:[-*][ \t]+)?(배경|선택|답):[ \t]*(.*)$/.exec(l), q = out.at(-1), v = sub?.[2].trim()
+    const sub = /^\s+(?:[-*][ \t]+)?(배경|고르기|선택|장점|단점|영향|답):[ \t]*(.*)$/.exec(l), q = out.at(-1), v = sub?.[2].trim()
     if (!q || !v) continue
     if (sub[1] === '답') q.answer = v
     else if (sub[1] === '배경') q.background = v
+    else if (sub[1] === '고르기') { if (/^여럿/.test(v)) q.multi = true }
+    else if (sub[1] !== '선택') { const o = q.options.at(-1); if (o) o[{ 장점: 'pros', 단점: 'cons', 영향: 'effect' }[sub[1]]] = plain(v) }
     else { const [name, ...rest] = v.split(' — '); q.options.push({ name: plain(name), text: plain(rest.join(' — ')) || null }) }
   }
   return out
@@ -400,14 +403,16 @@ export function withoutAsks(text, ids) {
   const { body } = specFrontMatter(text), gone = new Set(askLines(body).filter(([, id]) => ids.includes(id)).map(([i]) => i))
   return gone.size ? text.slice(0, text.length - body.length) + body.split(/\r?\n/).filter((_, i) => !gone.has(i)).join('\n') : text
 }
-/** 승인을 청하기 전에 채울 칸. 새 양식은 여섯 칸, 옛 명세는 「내가 읽을 것」의 네 칸이다. 줄이 넘으면 'long' (새 양식에서 물음 아래의 배경 · 선택 · 답은 세지 않는다) */
+/** 물음 아래의 줄. 「승인할 내용」의 줄 수에 세지 않는다 (화면의 briefLines도 이것을 쓴다) */
+export const ASK_LINE = /^\s+(?:[-*][ \t]+)?(?:배경|고르기|선택|장점|단점|영향|답):/
+/** 승인을 청하기 전에 채울 칸. 새 양식은 여섯 칸, 옛 명세는 「내가 읽을 것」의 네 칸이다. 줄이 넘으면 'long' (새 양식에서 물음 아래의 줄은 세지 않는다: questionLines가 읽는 이름과 같다) */
 function briefGaps(body, brief) {
   const count = (lines) => lines.filter((l) => l.trim()).length
   if (isReport(unfenced(body))) {
     // 화면에 보이는 글만 센다: 주석(닫지 않았으면 끝까지)은 빼고, 글자나 숫자가 하나는 있어야 한다. 백틱 안의 `<!--`는 주석이 아니다
     const seen = unfenced(body).join('\n').replace(/`[^`\n]*`/g, (x) => x.replace(/<!--/g, '')).replace(/<!--[\s\S]*?(?:-->|$)/g, '')
     const parts = REPORT_PARTS.slice(0, BRIEF_COUNT).map((n) => { const v = specSection(seen, n) ?? ''; return [n, /[\p{L}\p{N}]/u.test(v) ? v : ''] })
-    const long = parts.reduce((k, [n, v]) => k + count((v ?? '').split('\n').filter((l) => n !== '정할 것' || !/^\s+(?:[-*][ \t]+)?(?:배경|선택|답):/.test(l))), 0) > REPORT_LINES
+    const long = parts.reduce((k, [n, v]) => k + count((v ?? '').split('\n').filter((l) => n !== '정할 것' || !ASK_LINE.test(l))), 0) > REPORT_LINES
     return [...parts.filter(([, v]) => !v).map(([n]) => n), ...(long ? ['long'] : [])]
   }
   const old = [brief?.change, brief?.decide, brief?.risk, brief?.check]
