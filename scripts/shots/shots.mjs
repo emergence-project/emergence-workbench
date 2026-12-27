@@ -1544,6 +1544,8 @@ try {
       await page.evaluate(() => localStorage.removeItem('rw-right-width'))
       await page.goto('about:blank')
     }
+    // 앞 화면이 연 정보 칸을 닫는다: 본문이 좁으면 「배치 고치기」가 없다
+    if (name === 'knowledge-make') { await page.evaluate(() => localStorage.removeItem('rw-right-side')); await page.goto('about:blank') }
     if (name.startsWith('knowledge-layout')) {
       await page.setViewportSize(options.viewport)
       if (name === 'knowledge-layout-drag') await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) })
