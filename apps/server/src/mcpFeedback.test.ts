@@ -216,6 +216,33 @@ describe('앱 밖 에이전트의 피드백 도구 (12/1)', () => {
     await fb.close()
   })
 
+  it('앱의 피드백 대화도 새 판이 통과 표시를 떼면 그 수와 다시 다는 길을 듣는다 (12/28)', async () => {
+    const { fb, add, other, status } = await setup('mcp-app-dropped')
+    const key = await add('수정', '달력 칸이 좁다')
+    const ho = await fb.inject({ method: 'POST', url: '/api/feedback/hand-off', payload: { key } })
+    expect(ho.statusCode, ho.body).toBe(200)
+    const id = ho.json().chat.id as string
+    const idle = () => vi.waitFor(async () => expect((await fb.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json().chat.state).toBe('idle'))
+    await idle()
+    expect((await fb.inject({ method: 'POST', url: `/api/agent-chats/${id}/app/submit`, payload: { title: '달력 칸', body: '' } })).statusCode).toBe(200)
+    const app = await other({ appChat: id, chat: id })
+    const answer = async (extra: object) => textOf(await app.callTool({ name: 'feedback_answer', arguments: { state: '반영', note: '수정 완료 (#234)', ...extra } }))
+    const lines = [{ text: '칸이 넓다.', pr: true }, { text: '글이 다 보인다.', pr: true }, { text: '맥 앱 창에서도 같다.', user: true }]
+    // 떨어진 것이 없으면 말하지 않는다
+    expect(await answer({ done_when: lines })).not.toContain('lost the pr or app mark')
+    const redo = async () => expect((await fb.inject({ method: 'PUT', url: '/api/feedback/review', payload: { key, verdict: '반려', note: '다시' } })).statusCode).toBe(200)
+    await redo()
+    // done_when을 빼면 글만 이어진다. 「내가 확인」은 통과 표시가 아니라 남고, 떨어진 수에도 들지 않는다
+    const out = await answer({})
+    expect(out).toContain('2 done_when lines lost the pr or app mark in this new version.')
+    expect(out).toContain('Send done_when alone (no state)')
+    expect(status()[key]!.done_when).toEqual([{ text: '칸이 넓다.' }, { text: '글이 다 보인다.' }, { text: '맥 앱 창에서도 같다.', user: true }])
+    // 안내대로 명세만 보내면 표시가 돌아오고 더 말하지 않는다
+    expect(textOf(await app.callTool({ name: 'feedback_answer', arguments: { done_when: lines } }))).not.toContain('lost the pr or app mark')
+    expect(status()[key]!.done_when).toEqual(lines)
+    await fb.close()
+  })
+
   it('맡기 · 처리 기록 도구는 outside로 밝힌 입구에만: id 없이 열린 입구와 중앙 · 앱 대화에는 없다 (12/1 검토)', async () => {
     const { fb, other } = await setup('mcp-kinds')
     const tools = async (o: Parameters<typeof other>[0]) => (await (await other(o)).listTools()).tools

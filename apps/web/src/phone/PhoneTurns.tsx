@@ -212,7 +212,7 @@ function NoticeCard({ notice, projects }: { notice: Notice; projects?: { id: str
 }
 
 /** 확인만 한 줄 (카드 틀의 접힌 한 줄): 옅은 고리 점 · 종류 · 제목 … 승인 하나. 줄을 누르면 시트(질문 · 반려 · 승인)가 올라온다 */
-function ConfirmLine({ x, onOpen, busy, onApprove }: { x: TurnItem; onOpen(): void; busy: boolean; onApprove(): void }) {
+export function ConfirmLine({ x, onOpen, busy, onApprove }: { x: TurnItem; onOpen(): void; busy: boolean; onApprove(): void }) {
   const title = x.kind === 'feedback' ? feedbackTitle(x.item) : x.kind === 'task' ? x.task.title : ''
   // 볼 조건이 있으면 줄에서 바로 승인하지 않는다: 줄을 눌러 시트에서 조건을 보고 승인한다 (12/28)
   const checks = x.kind === 'feedback' ? userChecks(x.item).length : 0
@@ -228,7 +228,7 @@ function ConfirmLine({ x, onOpen, busy, onApprove }: { x: TurnItem; onOpen(): vo
 }
 
 /** 아래에서 올라오는 시트. 바깥(어두운 곳)이나 ×를 누르면 닫힌다. 답해서 내 차례에서 빠지면 저절로 닫힌다 */
-function TurnSheet({ x, ask, onClose, onSaved }: { x: TurnItem; ask?: boolean; onClose(): void; onSaved(m: string): void }) {
+export function TurnSheet({ x, ask, onClose, onSaved }: { x: TurnItem; ask?: boolean; onClose(): void; onSaved(m: string): void }) {
   let head: ReactNode, inner: ReactNode
   if (x.kind === 'feedback') {
     const e = x.item
