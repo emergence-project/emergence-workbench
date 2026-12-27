@@ -434,6 +434,9 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     const apart = path.join(root, 'apart'), body = path.join(root, 'body'); git(root, 'init', '-q', `--separate-git-dir=${body}`, apart)
     expect(opened(apart)).toEqual([])
     git(apart, 'config', 'core.worktree', apart); expect(opened(apart)).toEqual([body])
+    // .git이 그 폴더로 건 링크여도 같다. 같은 폴더로 건 다른 작업 폴더의 링크와, 다른 worktree · 하위 저장소의 .git으로 건 링크는 열지 않는다
+    fs.rmSync(path.join(apart, '.git')); fs.symlinkSync(body, path.join(apart, '.git')); expect(opened(apart)).toEqual([body])
+    for (const [i, to] of [body, path.join(tree, '.git'), path.join(top, 'sub/.git')].entries()) { const c = mk(root, `l${i}`); fs.symlinkSync(to, path.join(c, '.git')); expect(opened(c), to).toEqual([]) }
   })
 
   it('격리를 띄우지 못하거나 맥이 아니면 벽이 없고,격리 설정과 판정이 전과 같다 (C8)', () => {

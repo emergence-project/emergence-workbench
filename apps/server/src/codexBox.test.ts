@@ -344,6 +344,26 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
       for (const cwd of [tree, path.join(top, 'sub')]) { fs.writeFileSync(path.join(cwd, 'a'), 'a'); await commitInBox(cwd, cfg, ['a'], 'good', open); expect(g(cwd, 'log', '-1', '--format=%s')).toBe('good') }
       expect(fs.existsSync(path.join(dot, 'rr-cache'))).toBe(false)
     })
+    it.runIf(canBox)('worktree에서 되돌리던 중에 커밋하면 되돌리는 중이라는 표시가 남지 않고, 링크인 .git도 되가리키면 커밋한다', async () => {
+      const g = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+      const top = mk(home, 'commit5/top'), tree = path.join(home, 'commit5/tree'), own = path.join(top, '.git/worktrees/tree'), put = (d: string, s: string) => fs.writeFileSync(path.join(d, 'a'), s)
+      g(top, 'init', '-q'); named(top)
+      for (const s of ['1', '2', '3', '4']) { put(top, `${s}\n`); g(top, 'add', 'a'); g(top, 'commit', '-q', '-m', s) }
+      g(top, 'worktree', 'add', '-q', '-b', 'side', tree)
+      const marks = () => ['REVERT_HEAD', 'MERGE_MSG', 'AUTO_MERGE', 'sequencer'].filter((n) => fs.existsSync(path.join(own, n)))
+      // 하나를 되돌리다 부딪힌 것
+      expect(() => g(tree, 'revert', '--no-edit', 'HEAD~1')).toThrow(); expect(marks()).toContain('REVERT_HEAD')
+      put(tree, 'one\n'); await commitInBox(tree, cfg, ['a'], 'one', open); expect(marks()).toEqual([])
+      // 여럿을 되돌리다 마지막 것에서 부딪힌 것: 차례를 적은 폴더도 지운다
+      put(tree, 'two\n'); await commitInBox(tree, cfg, ['a'], 'two', open)
+      expect(() => g(tree, 'revert', '--no-edit', 'HEAD', 'HEAD~3')).toThrow(); expect(marks()).toEqual(expect.arrayContaining(['REVERT_HEAD', 'sequencer']))
+      put(tree, 'three\n'); await commitInBox(tree, cfg, ['a'], 'three', open); expect(marks()).toEqual([])
+
+      const apart = path.join(home, 'commit5/apart'), body = path.join(home, 'commit5/body')
+      g(home, 'init', '-q', `--separate-git-dir=${body}`, apart); named(apart); fs.rmSync(path.join(apart, '.git')); fs.symlinkSync(body, path.join(apart, '.git')); put(apart, 'a')
+      await expect(commitInBox(apart, cfg, ['a'], 'no', open)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('core.worktree') })
+      g(apart, 'config', 'core.worktree', apart); await commitInBox(apart, cfg, ['a'], 'yes', open); expect(g(apart, 'log', '-1', '--format=%s')).toBe('yes')
+    })
     it('작업 폴더 밖의 본체에는 커밋이 쓰는 자리만 쓴다: 본체로 꾸민 폴더 안의 다른 저장소, 훅 · 설정에는 쓰지 못한다', () => {
       const own = '/r/top/.git/worktrees/w', common = '/r/top/.git'
       const writes = (body: { gitDir: string; commonDir: string }) => {
@@ -355,8 +375,8 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
         }, true)
       }
       const tree = writes({ gitDir: own, commonDir: common })
-      for (const p of [`${common}/objects/ab/c`, `${common}/refs/heads/w.lock`, `${common}/logs/refs/heads/w`, `${common}/packed-refs.lock`, `${own}/index.lock`, `${own}/next-index-1.lock`, `${own}/HEAD`, `${own}/COMMIT_EDITMSG`, `${own}/logs/HEAD`]) expect(tree(p), p).toBe(true)
-      for (const p of [`${common}/HEAD`, `${common}/index`, `${common}/config`, `${common}/Hooks/pre-commit`, `${common}/worktrees/x/HEAD`, `${own}/commondir`, `${own}/gitdir`, `${own}/config.worktree`, '/r/top/a']) expect(tree(p), p).toBe(false)
+      for (const p of [`${common}/objects/ab/c`, `${common}/refs/heads/w.lock`, `${common}/logs/refs/heads/w`, `${common}/packed-refs.lock`, `${own}/index.lock`, `${own}/next-index-1.lock`, `${own}/HEAD`, `${own}/COMMIT_EDITMSG`, `${own}/logs/HEAD`, `${own}/REVERT_HEAD`, `${own}/REVERT_HEAD.lock`, `${own}/AUTO_MERGE.lock`, `${own}/MERGE_MSG`, `${own}/sequencer/todo`, `${own}/sequencer`]) expect(tree(p), p).toBe(true)
+      for (const p of [`${common}/HEAD`, `${common}/index`, `${common}/REVERT_HEAD`, `${common}/sequencer/todo`, `${common}/config`, `${common}/Hooks/pre-commit`, `${common}/worktrees/x/HEAD`, `${own}/commondir`, `${own}/gitdir`, `${own}/config.worktree`, '/r/top/a']) expect(tree(p), p).toBe(false)
       const sub = writes({ gitDir: '/r/top/.git/modules/s', commonDir: '/r/top/.git/modules/s' })
       expect([sub('/r/top/.git/modules/s/index.lock'), sub('/r/top/.git/modules/s/objects/a'), sub('/r/top/.git/modules/s/config'), sub('/r/top/.git/index')]).toEqual([true, true, false, false])
       const fake = writes({ gitDir: '/r/side/in', commonDir: '/r/side/in' })

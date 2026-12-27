@@ -190,7 +190,8 @@ export function ownGitDirs(cwd: string): { gitDir?: string; commonDir?: string; 
   if (isUnder(gitDir, at) && isUnder(commonDir, at)) return { gitDir, commonDir }
   const tree = pointedBack(cwd, dirs)
   if (tree) return tree
-  return gitDir === commonDir && gitNotDir(cwd, 'file') && worksAt(gitDir, at) ? { gitDir, commonDir } : { foreign: true }
+  // .git이 링크여도 같다: 보는 기록은 가리킨 git 폴더 안에 있다. 다른 worktree의 .git으로 건 링크는 본체가 따로라 여기 오지 않는다
+  return gitDir === commonDir && worksAt(gitDir, at) ? { gitDir, commonDir } : { foreign: true }
 }
 
 /** 이 git 폴더의 core.worktree가 그 폴더인가. 파일만 읽는다 (include는 따르지 않는다) */
