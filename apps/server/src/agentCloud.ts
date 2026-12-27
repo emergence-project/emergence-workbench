@@ -13,6 +13,7 @@ import { MAX_TEXT, now, type SendBody, type Stored } from './agentChatsBase.js'
 import { RoomChats } from './agentRoom.js'
 import { CloudError, privateIn, type CloudLink, type CloudPr } from './cloudLink.js'
 import { t } from './i18n.js'
+import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
 
 /** 서버만 아는 것 (화면에 보내지 않는다). head · seen = PR의 마지막 커밋과 그것을 처음 본 때, told = 결과로 알린 커밋 */
@@ -230,7 +231,7 @@ export class CloudChats extends RoomChats {
     run.seen = seen
     if (pr.state === 'MERGED') {
       cloud.state = 'merged'
-      c.merged = pr.sha ?? 'merged'
+      prLanded(c, pr.sha ?? '')
       c.items.push({ kind: 'error', at: now(), text: t(`PR ${link}이 이 앱을 거치지 않고 합쳐졌습니다. 직접 합친 것이 아니면 바뀐 코드를 확인하세요`, `Pull request ${link} was merged outside this app. If you did not merge it, check the change`) })
     } else if (pr.state === 'CLOSED') {
       this.letGo(c)
