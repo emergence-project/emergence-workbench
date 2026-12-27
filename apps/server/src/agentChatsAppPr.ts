@@ -1,5 +1,5 @@
 /** 앱 고치기 대화의 PR 올리기와 CI 보기 (agentChats.ts에서 나눔). 에이전트의 app_submit · app_checks가 부른다. 합치기(app_merge)는 agentCentralReview.ts에 있다 */
-import type { AppChecks, AppSubmitBody, AppSubmitted, AppSynced } from '@rw/core/contract/agentChats'
+import type { AppChecks, AppSubmitBody, AppSubmitted, AppSynced, PrCloseBody, PrClosed } from '@rw/core/contract/agentChats'
 import { SPEC_PATH, specLinkOf, withSpecLine } from '@rw/core/contract/agentWork'
 import { specHeld } from './agentWork.js'
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
@@ -9,6 +9,7 @@ import { WorkbenchError } from './workbench.js'
 import { CHECK_EVERY_MS, now, rowOf, type Stored } from './agentChatsBase.js'
 import { NO_CHECKS_MS, NO_PR_MS, RECHECK_MS, setCi, startCi } from './agentCi.js'
 import { AgentChatsSide } from './agentChatsSide.js'
+import { closeNow } from './prClose.js'
 
 /** PR의 명세 줄을 앱이 채운다 (명세 133 PR 4): 에이전트가 적었으면 그대로, 없으면 이 대화가 맡은 명세로. 맡은 명세가 하나로 정해지지 않으면 적지 않는다 */
 function specBody(c: Stored, body: string): string {
@@ -17,11 +18,15 @@ function specBody(c: Stored, body: string): string {
 }
 
 export abstract class AgentChatsAppPr extends AgentChatsSide {
+  /** 올린 PR(next)을 대화에 적기 바로 앞: 피드백 대화가 앞서 합친 PR을 남긴다 (agentFeedbackTick.ts) */
+  protected beforePr(_c: Stored, _next: number): void { /* 피드백이 없는 앱 */ }
+
   /** 앱 고치기 대화: 바뀐 것을 커밋해 올리고 PR을 연다 (에이전트의 app_submit. 허락 판정은 judge가 이미 했다) */
   async appSubmit(id: string, b: AppSubmitBody): Promise<AppSubmitted> {
     const { c, w } = this.appOf(id)
     const sent = new Set(c.claims)
     const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: specBody(c, b.body), ...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
+    this.beforePr(c, pr.number)
     c.pr = { number: pr.number, url: pr.url }; startCi(c, now()); newPrRound(c)
     // 올린 파일은 「지금 고치는 중」에서 뺀다 (12/27 피드백 「파일 잠금」): 합칠 때까지는 열린 PR(branchFiles)이 잡고, 합치면 같은 차례가 이어져도 풀린다.
     // 올린 뒤 다시 고치면 다시 잡는다. 빌린 프로젝트의 파일(`프로젝트:파일`)은 이 PR에 들지 않아 그대로 둔다
@@ -85,6 +90,12 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     const { c, w } = this.appOf(id)
     if (!w.sync) throw new WorkbenchError(400, t('이 앱에서는 쓰지 않습니다', 'Not available for this app'))
     return w.sync(c.worktree!)
+  }
+
+  /** 앱 저장소의 PR을 닫는다 (에이전트의 pr_close, prClose.ts): 사용자가 이 대화의 허락 카드에서 허락한 PR만. 허락은 한 번 쓰고 지운다 */
+  async prClose(id: string, b: PrCloseBody): Promise<PrClosed> {
+    const c = this.must(id)
+    try { return await closeNow(c, this.closePrs, b) } finally { this.touch(c) }
   }
 
   /**

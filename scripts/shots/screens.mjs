@@ -117,6 +117,8 @@ export const DEFAULT_SCREENS = [
   ['knowledge-layout-add', '#/library', '위젯 더하기 목록', ['배치 고치기', '위젯 더하기']],
   ['knowledge-layout-drag', '#/library', '위젯 고치기 줄', '배치 고치기'],
   ['knowledge-note', '#/library/t/planargraph', '개념노트'],
+  // 오른쪽 사이드바의 경계를 끌어 넓힌 모습 (12/27): 넓은 창(1600)에서 실제로 끌고 두 번 눌러 폭을 재고, 다시 넓힌 채 찍는다(shots.mjs)
+  ['knowledge-note-wide-side', '#/library/t/planargraph', '개념노트'],
   ['knowledge-edit', '#/library/t/planargraph', '개념노트 편집기', '고치기'],
   // 아직 없는 개념노트 (11/30 결정 2 B): 예제 Discharging method가 링크한 [[Planar map coloring]]. 제목 · 「아직 없는 노트」 · 가리키는 곳 · 만들기 · 비슷한 노트 (다크는 --theme dark로)
   ['knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
@@ -199,13 +201,17 @@ export const DEFAULT_SCREENS = [
   ['agent-app-console', '#/agent/{appchat}', '콘솔 지출', '이 대화 칸 버튼'],
   // 크게 본 시안 옆의 그 대화 (11/23 피드백 "아티팩트처럼 바로 지시", 12/18 그림 + 대화): 예제 실행기가 남긴 시안을 눌러 연 모습. 오른쪽에 대화 그대로, 그림 위에 알약 막대
   ['agent-mockup-say', '#/agent/{appchat}', '그림 대화', ['[data-ui="시안"] .ac-mockup-pic']],
+  // 정보 칸에서 크게 본 작업물의 「수정」 (12/27 피드백): 막대에 보기 · 수정 · 저장, 글이 창 가장자리까지
+  ['output-viewer-edit', '#/r/{rid}/outputs/2026-11-30-kempe-sec2', '작업물 원본 글', ['[data-ui="오른쪽 레일"] button[data-mode="info"]', '작업물 크게 보기', '[data-ui="그림 크게 보기"] [data-ui="작업물 편집"]']],
+  // 대화에서 크게 본 코드 파일 (12/27 피드백 "창이 딱 안맞아"): 바탕이 창 가장자리까지 찬다
+  ['agent-file-view', '#/agent/{appchat}', '코드 보기', ['[data-pic$="menu.css"]']],
   // 크게 본 피드백 시안 (11/23 피드백 "논의는 오른쪽에 그림은 왼쪽"): (앞 화면과 주소가 달라야 새로 열린다) 결정을 묻는 항목의 시안을 눌러 「논의」 글칸을 연 모습. 전후 그림과 같은 창
   // 12/18 그림 + 대화부터 논의 글칸은 늘 열려 있고(↑ = 논의), 그림 위 알약 막대의 「댓글」을 켠 모습
   ['feedback-mockup-decide', '#/feedback', '시안 결정', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="그림 크게 보기"] [data-ui="댓글"]']],
   // 크게 본 시안 옆 대화에서 고른 글의 메뉴 (12/27 피드백): 창 뒤에 가리지 않고 하나만 뜬다 (shots.mjs가 창 안의 답을 끌어 고른다)
   ['agent-mockup-select', '#/agent/{appchat}', '고른 글 메뉴', ['[data-ui="시안"] .ac-mockup-pic']],
-  // 오른쪽 레일의 「>_」로 오른쪽 사이드바를 터미널로 바꾼 모습 (11/19 B1, 12/27부터 레일)
-  ['agent-terminal', '#/agent/{done}', '터미널 칸', '터미널 버튼'],
+  // 오른쪽 레일의 「>_」로 오른쪽 사이드바를 터미널로 바꾸고, 머리줄의 「열린 터미널」 목록을 편 모습 (11/19 B1, 12/27부터 레일 · 목록)
+  ['agent-terminal', '#/agent/{done}', '터미널 칸', ['터미널 버튼', '열린 터미널']],
   // Codex 검토 카드 (11/9): 끝난 대화에 붙은 검토 (shots.mjs가 검토를 부른다).
   // 앞 화면(agent-terminal)과 주소가 같아 터미널 칸이 남으므로 「이 대화」 칸으로 돌아오고, 카드가 보이게 내린다 (shots.mjs)
   ['agent-review', '#/agent/{done}', '검토 카드', '이 대화 칸 버튼'],
@@ -220,8 +226,12 @@ export const DEFAULT_SCREENS = [
   ['agent-output-big', '#/agent/{done}', '크게 보기 본문', '[data-ui="대화 작업물"] [data-ui="작업물 카드"]'],
   ['agent-answer-steps', '#/agent/{done}', '중간 보고', '과정 표시'],
   ['dark-agent-answer', '#/agent/{done}', '에이전트 답'],
+  // 과정의 도구 줄까지 펼침: 도구가 하는 일의 이름 (12/27 시안 A, ToolName.tsx). 앞 그림이 펼쳐 둔 과정을 다시 접지 않게 닫힌 것만 누른다
+  ['agent-tool-names', '#/agent/{done}', '도구 줄', ['[data-ui="과정 표시"][aria-expanded="false"]', '도구 줄 펼치기']],
   // 확인하지 않은 대화 (11/16 피드백): 본 기록을 비우고 계획 대화를 열어, 끝난 두 대화의 줄 앞 주황 점 · 「내 차례 3」 · 레일 배지 (shots.mjs가 비운다)
   ['agent-unseen', '#/agent/{chat}', '대화 목록'],
+  // 맡은 글의 이름이 긴 대화 줄 (12/27 피드백): 고친 줄 수 · 시각과 오른쪽 링크가 겹치지 않는지. shots.mjs가 목록의 답에 긴 이름을 넣고 자리를 잰다
+  ['agent-line-link', '#/agent/{appchat}', '.ac-line-link'],
   // 대화 목록 쪽의 보관함 (12/16 사용자 결정): 사이드바 「대화 목록」 줄로 연 가운데 쪽에서 머리줄의 보관함 아이콘을 켠 모양, 제목 「보관함 n」 (shots.mjs가 끝난 대화 하나를 보관했다가 되돌린다)
   ['agent-archive', '#/agent/chats', '대화 목록 쪽'],
   // 보관함의 여러 개 복원 · 지우기 (12/16): 머리줄 고르기 아이콘을 켜면 머리줄이 「n개 선택 · 복원 · 지우기 · 선택 취소」로 바뀐다
@@ -233,10 +243,14 @@ export const DEFAULT_SCREENS = [
   ['agent-ask-dock', '#/agent/{done}', '답할 카드'],
   // 지침 제안 카드 (명세 126): 에이전트가 바꾸자는 잠긴 지침의 바뀐 줄 · 거절 · 승인 (shots.mjs가 대화 응답만 바꾼다)
   ['agent-guide-card', '#/agent/{done}', '지침 제안 카드'],
+  // 앱 고치기 대화의 같은 카드 (12/27): 에이전트가 바꾸자는 앱 문서의 줄
+  ['agent-guide-doc', '#/agent/{appchat}', '지침 제안 카드'],
   // 질문 카드 (피드백 12/23 17:00): 첫 질문을 고르고 둘째 질문에 직접 쓴 모습. 머리줄의 닫기 ×, 아래의 건너뛰기 · 켜진 보내기. 위에는 하나를 건너뛴 답한 카드 (shots.mjs)
   ['agent-ask-question', '#/agent/{done}', '답할 카드', ['질문 선택지', '질문 직접 쓰기']],
   // 무거운 허락 카드 (12/9 할 일 31): 되돌릴 수 없는 일(노트 지우기)은 「사용자는 <대상>을 허용합니다」를 쳐서 허락한다. 위에는 친 문장이 남은 답한 카드(강제 올리기) (shots.mjs)
   ['agent-ask-heavy', '#/agent/{done}', '답할 카드'],
+  // 보호 경로 카드 (12/27 시안 protected-once): 한 번 허락 옆에 PR을 합칠 때까지 그 파일을 묻지 않는 단추 (shots.mjs)
+  ['agent-ask-protected', '#/agent/{done}', '답할 카드'],
   // 확정 카드 (12/23 명세 95): 비공개 저장소(설명 없는 커밋 하나) · 공개 저장소(문장을 쳐야 켜짐) · 답한 뒤의 줄 (shots.mjs)
   ['agent-confirm-card', '#/agent/{done}', '확정할 것'],
   ['agent-confirm-public', '#/agent/{done}', '확정할 것'],
@@ -287,6 +301,8 @@ export const DEFAULT_SCREENS = [
   // 노트 본문에서 글을 끌어 고른 메뉴 (12/26): 4색 · 대화에 첨부 · 기록 (shots.mjs가 본문 한 줄을 끌어 고른다). 이어서 두 단추가 여는 칸
   ['note-select', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '기록 남기기'],
   ['note-select-attach', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '고른 글 첨부 칸'],
+  // 기록 칸에서 @를 친 목록 (12/27): 에이전트 | 글에 넣을 링크
+  ['note-select-at', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '붙이기 메뉴'],
   ['note-select-record', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '부를 에이전트'],
   // 프로젝트의 대화에서 고른 글의 「기록」 칸 (12/26): 색 동그라미가 없다 (shots.mjs가 마지막 답을 끌어 고른다)
   ['chat-select-record', '#/agent/{done}', '고른 글 기록 칸'],
@@ -310,8 +326,8 @@ export const DEFAULT_SCREENS = [
   ['agent-outputs-info', '#/agent/outputs', '작업물 판', ['[data-ui="작업물 받은편지함"] [data-ui="작업물 카드"] [data-ui="작업물 메뉴"]', '작업물 정보 보기']],
   ['agent-central-start', '#/agent/central', '중앙 시작'],
   ['agent-central', '#/agent/{central}', '작업 현황', '작업 현황 칸 버튼'],
-  // 작업 목록의 「나머지 2개 ›」를 펼친 모습 (12/26 피드백): 시작 전 작업이 모두 보이고 단추는 「접기 ⌄」
-  ['agent-central-work-rest', '#/agent/{central}', '[data-ui="작업 목록 나머지"][aria-expanded="true"]', ['작업 현황 칸 버튼', '작업 목록 나머지']],
+  // 작업 목록의 「나머지 2개 ›」를 펼친 모습 (12/26 피드백): 시작 전 작업이 모두 보이고 단추는 「접기 ⌄」. 맡은 대화가 둘인 첫 작업의 상자도 편다 (12/27)
+  ['agent-central-work-rest', '#/agent/{central}', '[data-ui="작업 목록 나머지"][aria-expanded="true"]', ['작업 현황 칸 버튼', '작업 목록 나머지', '작업 목록 맡은 대화 펼치기']],
   // 작업 현황에서 하위 대화의 허락에 바로 답하기 (12/1 안 A): 내 차례 줄 아래에 그 대화의 허락 카드(명령 · 네 · 늘 · 아니요). 꼭 매번 묻는 것(푸시)에는 「늘」이 없다.
   // 하위 대화 둘이 허락을 기다리는 것처럼 중앙 상태와 그 대화의 응답만 바꾼다 (shots.mjs)
   ['agent-central-ask', '#/agent/{central}', '작업 현황 허락 답하기', '+작업 현황 칸 버튼'],
@@ -370,6 +386,8 @@ export const DEFAULT_SCREENS = [
   ['feedback-agent', '#/feedback', '에이전트 진행', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 10:15"]']],
   // 다른 PR을 기다리는 피드백 (명세 145): 앞 화면의 대화가 연 PR을 다른 항목이 기다린다 (shots.mjs가 처리 기록을 적는다)
   ['feedback-wait', '#/feedback', '합치기 요청', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 13:05"]']],
+  // 차례 메뉴의 「기다림」 줄 (12/27): 앞 화면이 적은 기다리는 항목이 있을 때만 보인다
+  ['feedback-wait-turn', '#/feedback', '피드백 차례 고르기', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '피드백 차례']],
   // 맡은 대화가 일하는 동안의 보고서 (12/26): 「이대로 진행」은 흐리고 왼쪽 안내가 까닭을 말한다. 아래 대화 입력란은 그대로
   ['feedback-working', '#/feedback', '이대로 진행', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]']],
   // 앱 문서 (12/24 명세 133 PR 2a): 문서 홈 · 탭마다의 첫 화면 · 글 한 장 · 모든 파일. 글은 지어낸 예제다 (scripts/shots/app-docs.mjs)
@@ -383,8 +401,15 @@ export const DEFAULT_SCREENS = [
   ['docs-entrust-check', '#/docs/status', '맡긴 명세의 보고'],
   ['docs-entrust-report', '#/docs/status', '맡긴 명세의 보고'],
   ['docs-status-text', '#/docs/status', '받는 글 원문', '[data-ui="에이전트가 받는 글"] button'],
+  // 앱 이력 (12/27): 앱이 적은 오류의 표와 줄을 눌러 본 글. 답은 app-docs.mjs historyReply
+  ['docs-history', '#/docs/history', '앱 오류의 글', '[data-ui="앱 오류 줄"]'],
+  ['docs-history-activity', '#/docs/history', '앱 활동 이력', '[data-ui="앱 이력 고르기"] button:nth-child(2)'],
   ['docs-todo', '#/docs/todo/21', '할 일 글'],
-  ['docs-ask', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지'],
+  ['docs-ask', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지 고르기'],
+  // 고르기는 표시만 한다 (피드백 2026-12-27 14:08): 셋 이상은 고른 것만 자세히, 여럿 고르기는 체크 칸, 질문은 누르면 나오는 입력란
+  ['docs-ask-open', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q2', '선택지 고르기', '[data-ui="선택지 고르기"]:nth-of-type(1):not(.on)'],
+  ['docs-ask-multi', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q3', '선택지 고르기', ['[data-ui="선택지 고르기"]:nth-of-type(1):not(.on)', '[data-ui="선택지 고르기"]:nth-of-type(2):not(.on)']],
+  ['docs-ask-talk', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '질문 쓰기', '[data-ui="에이전트에게 질문"]'],
   ['docs-specs', '#/docs/specs', '명세 상자'],
   ['docs-specs-agent', '#/docs/specs', '맡은 에이전트 묶음', '[data-ui="정렬"]=agent'],
   ['docs-goals', '#/docs/goals', '목표 상자', '[data-ui="딸린 명세"]'],
@@ -403,9 +428,12 @@ export const DEFAULT_SCREENS = [
   ['agent-guide-old-about', '#/about/building/generated-commands', '지침의 결정'],
   ['docs-standards', '#/docs/standards', '글 상자'],
   ['docs-notes', '#/docs/notes', '달'],
-  ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용'],
-  ['docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용', '[data-ui="명세의 칸"][data-ui-item="완료 조건"] [data-ui="칸 펼치기"]'],
-  ['docs-spec-unit','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]']],
+  ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지'],
+  ['docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', '[data-ui="명세의 칸"][data-ui-item="변경"] [data-ui="칸 펼치기"]'],
+  ['docs-spec-before', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '자세한 내용'],
+  ['docs-spec-answer', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '답 쓰기', '[data-ui="직접 쓰기"]'],
+  ['docs-approve-again','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '승인할 내용'],
+  ['docs-spec-unit','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]']],
   ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
   // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건
   ['docs-spec-no', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
@@ -423,11 +451,16 @@ export const DEFAULT_SCREENS = [
   // 고치기와 승인 (명세 133 PR 5): 승인할 명세, 직접 고치기, 속성, 말로 먼저, 잠긴 글을 직접
   ['docs-approve', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '승인'],
   ['docs-edit', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '편집 보기', '[data-ui="고치기"]'],
-  // 명세를 직접 고치면 읽는 화면과 같은 칸이 보이고, 연필을 누른 칸만 편집기가 된다
-  ['docs-spec-edit', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '칸 편집기', ['[data-ui="고치기"]', '[data-ui="직접 고치기"]', '[data-ui="명세의 칸"][data-ui-item="변경"] [data-ui="칸 고치기"]']],
+  // 고치기와 묻기 (12/27 통일안): 글을 고르면 메뉴, 「수정」은 그 칸만, 빈 칸은 「쓰기」, 「정할 것」의 물음 더하기, 연필은 글 전체. 내 수정은 사이드바에
+  ['docs-spec-pick', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '고른 글 수정', ['~[data-ui="명세의 칸"][data-ui-item="변경"] .ob-md p']],
+  ['docs-spec-edit', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '칸 편집기', ['~[data-ui="명세의 칸"][data-ui-item="변경"] .ob-md p', '고른 글 수정', '[data-ui="오른쪽 레일"] button[data-mode="review"]']],
+  ['docs-spec-write', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '칸 편집기', '[data-ui="빈 칸 쓰기"]'],
+  // 주소가 앞 그림과 같으면 편집기가 열린 채 이어지므로, 같은 명세의 두 그림 사이에 다른 글을 둔다
+  ['docs-spec-whole', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '내 수정', ['[data-ui="고치기"]', '[data-ui="오른쪽 레일"] button[data-mode="review"]']],
+  ['docs-pick-edit', '#/docs/doc/.agents%2Frules%2Fworking.md', '칸 편집기', ['~[data-ui="앱 문서 본문"] .ob-md p', '고른 글 수정']],
+  ['docs-spec-question', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '칸 편집기', ['~[data-ui="펼친 물음"] .ob-md p', '고른 글 수정', '물음 더하기']],
   ['docs-front', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '글 저장', '[data-ui="속성 고치기"]'],
-  ['docs-words', '#/docs/doc/AGENTS.md', '무엇을 바꿀까요', '[data-ui="고치기"]'],
-  ['docs-edit-locked', '#/docs/doc/.agents%2Frules%2Fworking.md', '여파 물어보기', ['[data-ui="고치기"]', '[data-ui="직접 고치기"]']],
+  ['docs-edit-locked', '#/docs/doc/.agents%2Frules%2Fworking.md', '저장 안내', '[data-ui="고치기"]'],
   ['docs-files', '#/docs/doc/.agents%2Fdecisions.md', '파일 나무', '[data-ui="모든 파일 보기"]'],
   ['docs-area', '#/docs/area/%EB%85%B8%ED%8A%B8?tab=specs', '영역의 명세', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
   ['dark-docs-specs', '#/docs/specs', '명세 상자'],
@@ -626,6 +659,8 @@ export const DEFAULT_SCREENS = [
   // 프로필 합치기 창 (12/27): 같은 연구자가 둘로 나뉜 프로필을 하나로. 사람 페이지의 다른 화면과 떨어뜨린다: 주소가 같으면 앞 화면의 창이 열린 채 남는다
   ['person-merge', '#/network/ada-e-example', '프로필 합치기 창', '프로필 합치기'],
   ['network', '#/network', '사람 카드'],
+  // 한도를 넘는 메모를 저장하면 창에 까닭이 보인다 (12/27): shots.mjs가 긴 메모를 적고 「저장」을 누른다
+  ['person-edit-limit', '#/network/ben-collaborator', '사람 고치기 창', '저자 정보 고치기'],
   // 분야별로 묶은 분야 차례 (11/30): 고른 분야의 선택 표시가 보이게
   ['network-fields', '#/network', '사람 카드', '[data-ui="묶기"] button:nth-child(3)'],
   ['person', '#/network/ada-e-example', '사람 페이지'],
@@ -639,7 +674,12 @@ export const DEFAULT_SCREENS = [
   ['papers-cards', '#/papers/list', '논문 카드', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],
   ['papers-picked', '#/papers/list', '논문 정보', '[data-ui="논문 카드"][data-ui-item="readerGraph2010"]'],
   // 정보 칸 한 양식 (11/30 결정 8d–8f): 기본정보 · 서지 · 연결. 연필을 켜면 분류 · 프로젝트 고르기와 빈 칸의 「없음 ＋」 (다크는 --theme dark로)
-  ['paper-info-edit', '#/papers/list', '논문 정보', ['[data-ui="논문 카드"][data-ui-item="doeStructurePlanar2004"]', '[data-ui="논문 정보"] [data-ui="정보 고치기"]']],
+  // 고른 논문의 초록과 「받아서 보기」 (명세 153). 초록은 shots.mjs가 흉내 낸다
+  ['papers-abstract', '#/papers/list', '초록 더 보기', '[data-ui="논문 카드"][data-ui-item="ipsumListColoringPlanar2015"] .kcard-title'],
+  // 초록을 모두 편 것과, 「본문 보기」 한 번으로 PDF가 열린 것 (명세 153 C1 · C4)
+  ['papers-abstract-open', '#/papers/list', '초록 더 보기', '[data-ui="초록 더 보기"]'],
+  ['paper-info-edit', '#/papers/list', '논문 정보', ['[data-ui="논문 카드"][data-ui-item="doeStructurePlanar2004"] .kcard-title', '[data-ui="논문 정보"] [data-ui="정보 고치기"]']],
+  ['papers-read', '#/papers/list', 'PDF', ['[data-ui="논문 카드"][data-ui-item="readerGraph2010"] .kcard-title', '[data-ui="본문 보기"]']],
   ['settings-papers', '#/settings/library', 'PDF 폴더 줄'],
   // 라이브러리가 GitHub와 갈라짐 (12/26): Git 줄의 안내와 「합치기」 (shots.mjs가 그 답을 가로챈다)
   ['settings-library-diverged', '#/settings/library', '라이브러리 갈라짐'],
@@ -779,6 +819,8 @@ export const DEFAULT_SCREENS = [
   ['verification-empty', '#/r/{rid}/verification', '블록 없음', '[data-ui="종류 고르기"]=definition'],
   // 기록의 딸린 답을 펼친 모습 (12/23): 「ㄴ」자 선이 첫 답부터 마지막 답까지 이어진다. 펼친 것은 기억되므로 맨 끝
   ['records-thread', '#/r/{rid}/records', '사용자 글', ['[data-ui="기록 탭"][data-ui-item="all"]', '[data-ui="작은 기록 카드"][data-ui-item="c-20261014-1010"] [data-ui="기록 펼치기"]']],
+  // 펼친 메모의 첫 줄 제목 (12/27 피드백 09:15): 제목 속의 수식과 링크를 그린다
+  ['records-title', '#/r/{rid}/records', '[class~="record-todo-title"] .katex', ['[data-ui="기록 탭"][data-ui-item="all"]', '[data-ui="작은 기록 카드"][data-ui-item="c-20261012-0900"] [data-ui="기록 펼치기"]']],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
@@ -819,6 +861,7 @@ export const PHONE_SCREENS = [
   ['phone-figures-picked', '#/figures/list', '그림 정보', '[data-ui="그림 카드"][data-ui-item="세 나라 지도"], [data-ui="그림 카드"][data-ui-item="Three-country map"]'],
   // 논문을 고른 정보 칸 (11/30 정보 칸 한 양식): 폰은 오른쪽 칸이 본문 아래에 온다
   ['phone-papers-picked', '#/papers/list', '논문 정보', '[data-ui="논문 카드"][data-ui-item="readerGraph2010"], [data-ui="논문 줄"][data-ui-item="readerGraph2010"]'],
+  ['phone-papers-cards', '#/papers/list', '논문 카드', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],
   // 소개 절과 상단바 단추로 연 정보 칸의 기본정보 (11/30): 폰은 오른쪽 칸이 본문 아래에 온다
   ['phone-about', '#/about/common/edits', '소개 정보', ['[data-ui="폰 더 보기"]', '[data-ui="맥락 칸 켜고 끄기"]']],
   // 맡긴 일 보고서 (11/30 8c): 본문 맨 위 상자는 판단에 쓰는 세 줄(맡긴 일 · 완료 조건 · 검증)만. 폰에는 오른쪽 레일이 없다
@@ -848,14 +891,14 @@ export const PHONE_SCREENS = [
   ['phone-docs-entrust-start', '#/docs/status', '끝나는 때'],
   ['phone-docs-entrust-report', '#/docs/status', '맡긴 명세의 보고'],
   ['phone-docs-todo', '#/docs/todo/21', '할 일 글'],
-  ['phone-docs-ask', '#/docs/ask/23%23Q1', '선택지'],
+  ['phone-docs-ask', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지 고르기'],
   ['phone-docs-specs', '#/docs/specs', '명세 상자'],
   ['phone-docs-forms', '#/docs/guides/forms', '지침 묶음'],
   ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', ['[data-ui="폰 더 보기"]', '[data-ui="글의 대화"]']],
   ['phone-chat-work', '#/agent/{done}', '작업 현황 시트', '[data-ui="작업 현황 시트 버튼"]'],
-  ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용'],
+  ['phone-docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지'],
   ['phone-docs-approve-again', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '앱에서 승인'],
-  ['phone-docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '자세한 내용', '[data-ui="명세의 칸"][data-ui-item="완료 조건"] [data-ui="칸 펼치기"]'],
+  ['phone-docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', '[data-ui="명세의 칸"][data-ui-item="변경"] [data-ui="칸 펼치기"]'],
   ['phone-docs-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
   ['phone-docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],
   // 폰에서는 승인과 말로 맡기기까지 한다 (명세 133 PR 5)
@@ -883,6 +926,11 @@ export const SUBJECT_SCREENS = [
   // 지식 지도의 분야 색 창 (11/28): 분야를 누르면 그 분야만 색 11개 (회색은 분류 없음 전용, 명세 56)
   ['subjects-knowledge-map-colors', '#/library/map', '분야 색 창', ['분야 색', '[data-ui="분야 색 창"] .kg-crow']],
   ['subjects-papers-filtered', '#/papers/subject%3Amath', '논문 줄'],
+  // 카드 보기 (명세 153): 전체는 가장 위 분야로, 한 분야는 하위 분야로 묶는다. 고른 논문의 초록과 본문 버튼도
+  ['subjects-papers-cards', '#/papers/list', '논문 분야 묶음', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],
+  ['subjects-papers-cards-field', '#/papers/subject%3Amath', '논문 정보', '[data-ui="논문 카드"] .kcard-title'],
+  // 폰 폭: 분야 칩과 분류 칩이 옆으로 넘치지 않는다 (명세 153 C9, shots.mjs가 폭을 바꾸고 잰다)
+  ['subjects-papers-cards-phone', '#/papers/list', '논문 분야 묶음'],
   ['subjects-papers-home', '#/papers', '관심 분야'],
   ['subjects-paper-picker', '#/papers/list', '분류 고르기 메뉴', ['[data-ui="논문 줄"][data-ui-item="readerGraph2010"]', '[data-ui="논문 정보"] [data-ui="정보 고치기"]', '분류 더하기']],
 ]

@@ -4,7 +4,7 @@
  */
 import { useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { Chat, ChatItem } from './api'
+import { APP_RID, type Chat, type ChatItem } from './api'
 import { answerGuideCard } from './api/agentGuideCard'
 import { t } from './i18n'
 import { qk } from './queries'
@@ -23,16 +23,19 @@ export const guideCardPending = (it: ChatItem): it is GuideCardItem => it.kind =
 /** 계약의 COMMON_GUIDE와 같은 값 (값을 가져오면 화면 번들에 zod가 들어간다) */
 const COMMON = 'common'
 const nameOf = (file: string) => file === COMMON ? t('공통 규칙', 'Common rules') : file
-const linkOf = (rid: string, file: string) => file === COMMON ? href({ page: 'settings', part: 'agents', sub: 'rules' }) : href({ page: 'file', rid, path: file })
+const linkOf = (rid: string, file: string) => file === COMMON ? href({ page: 'settings', part: 'agents', sub: 'rules' })
+  : rid === APP_RID ? href({ page: 'docs', view: 'doc', id: file }) : href({ page: 'file', rid, path: file })
+/** 앱 고치기 대화의 카드는 앱 문서를 바꾼다 (12/27) */
+const askOf = (rid: string) => rid === APP_RID ? t('앱 문서를 바꿀까요?', 'Change the app document?') : t('지침을 바꿀까요?', 'Change the guidance?')
 const linesOf = (s: string) => s ? s.split('\n') : []
 
 /** 흐름 속 답할 카드의 자리: 한 줄, 누르면 입력란 위 카드로 (SendCardSpot과 같은 꼴) */
-export function GuideCardSpot({ it }: { it: GuideCardItem }) {
+export function GuideCardSpot({ rid, it }: { rid: string; it: GuideCardItem }) {
   return (
     <li className="ac-ask-spot" data-ui="답할 카드 자리">
       <button className="ac-bar-line" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: it.id }))}>
         <span className="turn-dot" aria-hidden />
-        <span className="ac-bar-text">{t('지침을 바꿀까요?', 'Change the guidance?')} · {nameOf(it.guide.file)}</span>
+        <span className="ac-bar-text">{askOf(rid)} · {nameOf(it.guide.file)}</span>
         <span className="muted">{t('아래 카드에서 답하기 ↓', 'Answer in the card below ↓')}</span>
       </button>
     </li>
@@ -49,12 +52,13 @@ function Changes({ rid, guide }: { rid: string; guide: GuideCardItem['guide'] })
       <div className="ac-guide-line">{s || ' '}</div>
     </div>
   )
+  const app = rid === APP_RID
   return (
-    <AskBox label={t('바뀔 지침', 'Guidance to change')} ui="바뀔 지침">
+    <AskBox label={app ? t('바뀔 글', 'Text to change') : t('바뀔 지침', 'Guidance to change')} ui="바뀔 지침">
       <div className="ac-guide-file">
         <a data-ui="바뀔 지침 열기" href={linkOf(rid, guide.file)}>{guide.file === COMMON ? nameOf(guide.file) : <code>{guide.file}</code>}</a>
         <span className="sp" />
-        {guide.locked && <Tag>{t('잠긴 지침', 'Locked guidance')}</Tag>}
+        {guide.locked && <Tag>{app ? t('잠긴 글', 'Locked text') : t('잠긴 지침', 'Locked guidance')}</Tag>}
         <span className="muted">+{count('add')} −{count('del')}</span>
       </div>
       <div className="ac-guide-diff">
@@ -65,8 +69,8 @@ function Changes({ rid, guide }: { rid: string; guide: GuideCardItem['guide'] })
   )
 }
 
-const doneLabel = (it: GuideCardItem) => it.answer === 'applied'
-  ? it.unpushed ? t('지침에 넣음 · GitHub에는 아직', 'Added to the guidance · not on GitHub yet') : t('지침에 넣음', 'Added to the guidance')
+const doneLabel = (rid: string, it: GuideCardItem) => it.answer === 'applied'
+  ? rid === APP_RID ? t('승인함 · 진행은 글에서 보기', 'Approved · see the progress on the document') : it.unpushed ? t('지침에 넣음 · GitHub에는 아직', 'Added to the guidance · not on GitHub yet') : t('지침에 넣음', 'Added to the guidance')
   : it.answer === 'stale' ? t('그새 파일이 바뀌어 넣지 않음', 'Not added: the file changed in the meantime')
     : t('거절함', 'Declined')
 
@@ -77,18 +81,18 @@ export function GuideCard({ chat, it, onError, dock, pager }: { chat: Chat; it: 
     setBusy(true)
     try {
       client.setQueryData(qk.agentChat(chat.id), await answerGuideCard(chat.id, it.id, answer))
-      if (answer === 'approve') void client.invalidateQueries({ queryKey: it.guide.file === COMMON ? qk.commonRules : qk.guide(chat.rid, it.guide.file) })
+      if (answer === 'approve') void client.invalidateQueries({ queryKey: it.guide.file === COMMON ? qk.commonRules : chat.rid === APP_RID ? qk.appDocs : qk.guide(chat.rid, it.guide.file) })
     } catch (e) { onError(errorOf(e)) } finally { setBusy(false) }
   }
   if (it.answer) {
     return (
       <AskFrame dock={dock} kind="permit" done ui="지침 제안 카드" className="ac-fbcard"
-        top={<><CardLabel>{doneLabel(it)}</CardLabel><a className="kcard-m" data-ui="바뀔 지침 열기" href={linkOf(chat.rid, it.guide.file)}>{nameOf(it.guide.file)}</a></>} />
+        top={<><CardLabel>{doneLabel(chat.rid, it)}</CardLabel><a className="kcard-m" data-ui="바뀔 지침 열기" href={linkOf(chat.rid, it.guide.file)}>{nameOf(it.guide.file)}</a></>} />
     )
   }
   return (
     <AskFrame dock={dock} kind="permit" done={false} ui="지침 제안 카드" className="ac-fbcard"
-      top={<AskHead kind="offer" q={t('지침을 바꿀까요?', 'Change the guidance?')} pager={pager} />}>
+      top={<AskHead kind="offer" q={askOf(chat.rid)} pager={pager} />}>
       {it.guide.why && <AskWhy>{it.guide.why}</AskWhy>}
       <Changes rid={chat.rid} guide={it.guide} />
       <Choices busy={busy} choices={[

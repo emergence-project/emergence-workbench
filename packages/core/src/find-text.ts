@@ -5,6 +5,9 @@
 /** 대소문자와 악센트를 가리지 않게 접는다 (Schrödinger → schrodinger) */
 export const foldText = (s: string): string => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
+/** 제목의 수식을 기호 없이 적은 글 ($\alpha$-RuCl$_3$ → alpha-RuCl3): 찾을 때는 $와 _를 적지 않는다. 수식이 없으면 빈 글 */
+export const mathless = (title: string): string => (title.includes('$') ? title.replace(/\\[,;:! ]/g, ' ').replace(/[$_^{}\\]/g, '') : '')
+
 /** 붙여 넣은 arXiv · DOI 주소와 앞말(arXiv: · doi:)을 bib에 적힌 꼴인 번호만으로. arXiv 번호의 판(v2)과 .pdf도 뗀다 */
 export const barePaperIds = (q: string): string => q
   .replace(/(?:https?:\/\/)?(?:www\.)?arxiv\.org\/(?:abs|pdf|html)\//gi, '')

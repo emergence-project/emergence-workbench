@@ -26,6 +26,7 @@ import type { FileDiff } from './appWorktree.js'
 import { highRiskFiles, type Cleared, type MergeRisk } from './highRisk.js'
 import type { AgentRunner } from './agentRun.js'
 import { t } from './i18n.js'
+import { prLanded } from './protectedList.js'
 import { makersOf, noteMaker, noteSub, withReviewer } from './reviewerModel.js'
 import { clearedBySpec, codeBlock, codeParts, DIFF_MAX, findingsOf, shownCode, specBlock, unseenBlock, verdictAsk, type CodePart, type HeadDiff, type MergeFacts, type ReviewMark } from './specMerge.js'
 import { WorkbenchError } from './workbench.js'
@@ -147,6 +148,22 @@ export function confirmPrompt(diff: string, ledger: string, found: string[], o: 
 
 const localParts = (files: FileDiff[]): CodePart[] => files.map((f) => ({ file: f.file, text: `--- ${f.file} (+${f.added} -${f.removed})\n${f.patch}\n\n`, cut: !!f.cut }))
 
+/** 지적이 없어도 깨끗하다고 볼 수 없는 까닭 (12/27). unread = 정한 꼴이 아니라 판정을 읽지 못한 답들, dropped = 찾기가 심각이라 했는데 확인이 그대로 남기지 않은 줄 */
+export interface ReviewDoubt { unread: string[]; dropped: string[] }
+const SEVERE_LINE = /^\S+\s*·\s*심각\s*·/
+/**
+ * 확인이 뺀 심각 줄. 겹친 줄도 하나씩 센다: 두 답의 판정을 읽었으면 줄어든 심각의 수보다 적게 나오지 않는다.
+ * 꼴이 다른 심각 줄이나 줄 없이 적힌 수는 여기 오지 않는다: findingsOf(specMerge.ts)가 수와 줄이 맞지 않는 답을 모름(null)으로 돌려주어 unread가 그 답을 알린다
+ */
+export function droppedSevere(first: readonly string[], kept: readonly string[]): string[] {
+  const left = [...kept]
+  return first.filter((l) => { const i = left.indexOf(l); if (i >= 0) left.splice(i, 1); return i < 0 && SEVERE_LINE.test(l) })
+}
+/** 읽지 못한 답에서 옮기는 글자 수 (답마다) */
+const ANSWER_HEAD = 1500
+/** 검토자의 답의 앞부분을 데이터로: 줄바꿈도 글자로 적은 따옴표 안의 한 줄 */
+export const answerHead = (s: string): string => JSON.stringify(s.length > ANSWER_HEAD ? `${s.slice(0, ANSWER_HEAD)}…` : s).replace(/[\u2028\u2029]/g, ' ')
+
 /** 검토 하나: hold = 보류 까닭(보류 중이면), blocked = 보류 때문에 합치기를 거절했음 */
 type Review = { hold?: string; blocked?: boolean }
 
@@ -238,7 +255,7 @@ export class ReviewChats extends FeedbackChats {
     }
     // 고위험 PR은 사용자가 허락한 끝 커밋(riskOk, agentChatsRun.ts)일 때만 합쳐진다: 관문은 merge 안에 있다 (highRisk.ts mergeGuard)
     const m = await w.merge(c.worktree, c.branch, { ...(c.riskOk !== undefined && { riskOk: c.riskOk }) })
-    c.merged = m.sha || 'merged'
+    prLanded(c, m.sha)
     const { noCard } = c
     delete c.riskOk; delete c.noCard; this.marks.delete(c.id)
     // 합쳤어도 도는 앱은 다시 시작한 뒤에야 바뀐다 (11/29): 다른 앱을 고친 대화에는 그 말을 붙이지 않는다
@@ -303,25 +320,27 @@ export class ReviewChats extends FeedbackChats {
     const made = makersOf(c), mine = (() => { try { return !takenRecord(cwd)?.taken } catch { return false } })()
     // 만든 모델과 다른 모델이 본다 (reviewerModel.ts). 드물게 돌리니 노력은 높게 (11/23)
     void withReviewer(ask, { cwd, effort: 'high', made: { ...made, sure: made.sure && mine }, models }, async (one) => {
-      const key = randomBytes(8).toString('hex'), o = { key, spec: spec?.text, unseen }, first = findingsOf(await one(findPrompt(diff, ledger, { ...o, focus: b.focus })), key)
-      if (!first.found.length) return first
-      const { found, severe } = findingsOf(await one(confirmPrompt(diff, ledger, first.found, o)), key)
-      // 첫 단계의 심각은 확인 단계가 빼도 남는다: 합쳐도 되는지는 사용자가 카드에서 본다
-      return { found, severe: first.severe === null || severe === null ? null : Math.max(first.severe, severe) }
+      const key = randomBytes(8).toString('hex'), o = { key, spec: spec?.text, unseen }, firstSaid = await one(findPrompt(diff, ledger, { ...o, focus: b.focus })), first = findingsOf(firstSaid, key)
+      const lost = first.severe === null ? [firstSaid] : []
+      if (!first.found.length) return { ...first, doubt: { unread: lost, dropped: [] } }
+      const secondSaid = await one(confirmPrompt(diff, ledger, first.found, o)), { found, severe } = findingsOf(secondSaid, key)
+      // 첫 단계의 심각은 확인 단계가 빼도 남는다: 합쳐도 되는지는 사용자가 카드에서 본다. 중앙도 그 줄을 받는다 (12/27)
+      const doubt: ReviewDoubt = { unread: severe === null ? [...lost, secondSaid] : lost, dropped: droppedSevere(first.found, found) }
+      return { found, severe: first.severe === null || severe === null ? null : Math.max(first.severe, severe), doubt }
     })
-      .then(({ found, severe, used, by }) => {
+      .then(({ found, severe, doubt, used, by }) => {
         // 볼 곳을 정해 준 검토(focus)는 전부 본 것으로 세지 않는다
         if (facts && whole && pr !== undefined && !b.focus) this.marks.set(c.id, { pr, head: whole.head, files: whole.files, whole: whole.whole, spec: spec?.sum, severe, used, by })
         if (by === 'same') { c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`깊은 검토: 다른 모델을 쓸 수 없어 만든 모델과 같은 모델이 봤습니다 (${used}).`, `Deep review: no other model was available, so the same model that made the change reviewed it (${used}).`) }); this.touch(c) }
         // 명세의 고위험 PR은 깨끗해도 알린다: 카드 없이 합칠 수 있으니 그 대화가 app_merge를 부르게 (맡긴 명세는 agentEntrust.ts가 스스로 본다)
         const next = severe !== null && !c.entrust && this.marks.has(c.id) && pr !== undefined && !!this.specOf(c, pr) && highRiskFiles(whole?.files ?? []).length > 0
-        // 못 본 것이 있으면 찾은 것이 없어도 알린다: 중앙은 조용하면 깨끗하다고 읽는다
-        this.reviews.delete(c.id); if (found.length || unseen.length || r.blocked || next) this.reviewed(c, found, undefined, unseen)
+        // 못 본 것 · 읽지 못한 판정 · 확인 단계가 뺀 심각이 있으면 찾은 것이 없어도 알린다: 중앙은 조용하면 깨끗하다고 읽는다
+        this.reviews.delete(c.id); if (found.length || unseen.length || doubt.unread.length || doubt.dropped.length || r.blocked || next) this.reviewed(c, found, undefined, unseen, doubt)
       })
       .catch((e: Error) => { this.reviews.delete(c.id); this.reviewed(c, [], e.message) })
     return { id: c.id, files: files.length, held: !!r.hold }
   }
 
-  /** 깊은 검토가 끝났다: 확인된 것이 있거나, 검토자가 전부 보지 못한 파일(unseen)이 있거나, 보류 때문에 합치기를 거절했거나, 검토가 실패했을 때만 (중앙이 깨운다) */
-  protected reviewed(_c: Stored, _found: string[], _error?: string, _unseen?: readonly string[]): void { /* 중앙 대화가 덮어쓴다 */ }
+  /** 깊은 검토가 끝났다: 확인된 것이 있거나, 검토자가 전부 보지 못한 파일(unseen)이 있거나, 깨끗하다고 볼 수 없거나(doubt), 보류 때문에 합치기를 거절했거나, 검토가 실패했을 때만 (중앙이 깨운다) */
+  protected reviewed(_c: Stored, _found: string[], _error?: string, _unseen?: readonly string[], _doubt?: ReviewDoubt): void { /* 중앙 대화가 덮어쓴다 */ }
 }

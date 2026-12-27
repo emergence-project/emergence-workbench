@@ -28,7 +28,6 @@ import { linksIn, pastedText } from './chatPaste'
 import { ROUTE_NAME } from './AppLinkText'
 import { CaretMenu, menuAt, useCaretMenu, type MenuPick } from './parts/CaretMenu'
 import { PopButton } from './parts/PopButton'
-import { IconButton } from './parts/Button'
 import type { Trust } from './chatTrust'
 
 /**
@@ -132,11 +131,12 @@ const unsentKit = draftMap<{ attach: Attach[]; images: Picture[] }>()
 const FILL_DRAFT = 'rw:chat-fill-draft'
 /**
  * 다른 대화의 입력란에 글을 넣는다 (검토 카드의 받을 대화 고르기, 12/1). keep = 그 입력란의 이름(대화 id).
- * 그 대화에 보내지 않은 글이 있으면 지우지 않고 뒤에 붙이고, 입력란이 떠 있으면 바로 보인다. 보내지는 않는다
+ * 그 대화에 보내지 않은 글이 있으면 지우지 않고 뒤에 붙이고, 입력란이 떠 있으면 바로 보인다. 보내지는 않는다.
+ * 같은 글이 이미 끝에 있으면 다시 붙이지 않는다 (같은 단추를 두 번 누름)
  */
 export function fillDraft(keep: string, text: string) {
-  const had = unsent.get(keep)?.trim()
-  unsent.set(keep, `${had ? `${had}\n\n` : ''}${markdownToBullets(text)}`)
+  const had = unsent.get(keep)?.trim(), more = markdownToBullets(text)
+  if (!had?.endsWith(more.trim())) unsent.set(keep, `${had ? `${had}\n\n` : ''}${more}`)
   window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
 }
 
@@ -436,17 +436,20 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         <input ref={file} type="file" multiple hidden onChange={(e) => { void addFiles([...(e.target.files ?? [])]); e.target.value = '' }} />
         {!room?.plain && <>
         {!noTrust && <>
-        <PopButton ui="맡기는 정도" tip={t(`권한: ${trustName} (⇧⇥)`, `Permissions: ${trustName} (⇧⇥)`)} wide label={<><span className="ac-pop-ico" aria-hidden>{settings.custom ? Icon.settings : TRUST_ICON[settings.trust]}</span><span className="ac-pop-text">{trustName} ▾</span></>}>
-          {(close) => trusts.map((v) => (
-            <button key={v} role="menuitemradio" aria-checked={settings.trust === v} className={`ac-pop-item${settings.trust === v ? ' on' : ''}`} onClick={() => { close(); onSettings({ trust: v }) }}>
-              <span className="ac-pop-check" aria-hidden>{settings.trust === v ? Icon.check : null}</span>
-              <span className="ac-pop-what"><span>{TRUST_NAME[v]}</span><span className="muted">{(rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT)[v]}</span></span>
+        <PopButton ui="맡기는 정도" longTip={!!settings.custom} tip={settings.custom ? t('직접 정한 권한입니다. 세부 패널 「이 대화의 권한」에서 봅니다 (⇧⇥)', 'Custom permissions; see "Permissions here" in the detail pane (⇧⇥)') : t(`권한: ${trustName} (⇧⇥)`, `Permissions: ${trustName} (⇧⇥)`)} wide label={<><span className="ac-pop-ico" aria-hidden>{settings.custom ? Icon.settings : TRUST_ICON[settings.trust]}</span><span className="ac-pop-text">{trustName} ▾</span></>}>
+          {(close) => <>
+            {trusts.map((v) => (
+              <button key={v} role="menuitemradio" aria-checked={settings.trust === v} className={`ac-pop-item${settings.trust === v ? ' on' : ''}`} onClick={() => { close(); onSettings({ trust: v }) }}>
+                <span className="ac-pop-check" aria-hidden>{settings.trust === v ? Icon.check : null}</span>
+                <span className="ac-pop-what"><span>{TRUST_NAME[v]}</span><span className="muted">{(rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT)[v]}</span></span>
+              </button>
+            ))}
+            {/* 권한 설명은 단추 줄의 ? 대신 이 메뉴 안에 (12/27 사용자가 고른 시안). 누르면 소개의 그 절 */}
+            <button role="menuitem" className="ac-add-item divided" data-ui="권한 자세히 보기" onClick={() => { close(); location.hash = href({ page: 'about', part: 'agents', anchor: 'conversations' }) }}>
+              <span className="ac-add-ico" aria-hidden>{Icon.help}</span><span className="ac-add-name">{t('권한 자세히 보기', 'More about permissions')}</span>
             </button>
-          ))}
+          </>}
         </PopButton>
-        {/* 권한 설명은 늘 보이는 줄 대신 ? 툴팁 (10/31 시안 6절). 누르면 소개의 그 절 */}
-        <IconButton sm muted className="ac-help" href={href({ page: 'about', part: 'agents', anchor: 'conversations' })} data-ui="권한 설명" aria-label={t('권한 설명', 'About permissions')}
-          data-tip={settings.custom ? t('직접 정한 권한입니다. 세부 패널 「이 대화의 권한」에서 봅니다', 'Custom permissions; see "Permissions here" in the detail pane') : (rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT)[settings.trust]}>{Icon.help}</IconButton>
         </>}
         {/* 모델과 생각 깊이는 따로 (11/9 11:07): 왼쪽에서 모델을 고르고, 그 모델이 받는 깊이를 오른쪽에서 */}
         {place}

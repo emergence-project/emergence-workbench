@@ -15,6 +15,10 @@
 /* 고치는 도구 (슬라이드의 글): 좁은 칸에서는 이 자리만 옆으로 구르고 보기/수정/저장과 ⋯는 남는다 */
 .pill-tools { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .pill-tools > .pill-group { flex: none; }
+/* 머리줄 한 줄 안 (PDF, 12/27): 테두리와 그림자 없이, 옆의 아이콘 버튼과 같은 크기 · 모서리 */
+.pill-bar.flat { max-width: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.pill-bar.flat .pill-btn { border-radius: var(--r-sm); }
+.pill-bar.flat .pill-btn svg { width: 16px; height: 16px; }
 .pill-size { min-width: 28px; text-align: center; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .pill-colors { gap: var(--sp-2); padding: 0 var(--sp-1); }
 .pill-color { flex: none; width: var(--fs-lg); height: var(--fs-lg); padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; cursor: pointer; }
@@ -26,7 +30,7 @@
 /* 댓글 칸: 고른 곳 옆에 뜬다 */
 .menu.view-comment { width: min(320px, calc(100vw - 2 * var(--sp-2))); display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); }
 /* 메뉴 안의 버튼은 한 줄을 채운다: 여기서는 부품의 크기 그대로 */
-.menu.view-comment button { flex: none; width: auto; justify-content: center; }
+.menu.view-comment button:not(:where(.ac-menu-item)) { flex: none; width: auto; justify-content: center; } /* 입력란의 @ 목록(RefMenu.tsx)은 왼쪽부터 */
 .menu.view-comment .btn { padding: 0 var(--sp-3); }
 .menu.view-comment .icon-btn { padding: 0; }
 .menu.view-comment .ac-send { width: 26px; padding: 0; border-radius: var(--r-pill); }

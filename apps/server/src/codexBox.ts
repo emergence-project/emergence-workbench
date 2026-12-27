@@ -27,7 +27,7 @@ import { realAt } from './envFolderParts.js'
 import { holdsWall, ownTemp, wallBrief, wallForRun, walls, type Wall } from './envFolders.js'
 
 /** 막히는 것을 확인한 Codex (note와 scripts/trial/codex-wall.mjs). 다른 버전은 다시 확인하고 여기를 바꾼다 */
-export const CODEX_TESTED = '0.170.'
+export const CODEX_TESTED: readonly string[] = Object.freeze(['0.170.', '0.180.'])
 /** 묶음의 이름 */
 export const CODEX_PROFILE = 'emergence'
 /** 이음쇠가 「묶음이 걸리지 않았다」고 답하는 글 (codexbox/shim.mjs의 UNBOXED와 같다) */
@@ -38,6 +38,11 @@ export const MCP_LEFT = ': other MCP servers could not be turned off'
 export const unboxedWhy = (error: string): Unboxed | undefined => (error.includes(UNBOXED) ? error.includes(`${UNBOXED}${MCP_LEFT}`) ? 'mcp' : 'check' : undefined)
 /** 원격 저장소의 로그인에 쓰는 환경 변수: 열쇠를 쥔 프로그램의 자리와 토큰 (agentSandbox.ts의 SECRET_VARS에 더한다) */
 const LOGIN_VARS = ['SSH_AUTH_SOCK', 'SSH_AGENT_PID', 'SSH_ASKPASS', 'GIT_ASKPASS', 'GH_*TOKEN*', 'GITHUB_*TOKEN*', 'GITLAB_*TOKEN*', '*_PAT']
+/**
+ * 격리 안에서 Node로 스크립트 파일을 돌릴 때 붙이는 옵션. Node는 스크립트와 불러오는 파일마다 위 폴더를 모두 lstat하는데, Codex의 「deny」는 닫은 폴더(/Users · /private/tmp)의 lstat도 거절한다.
+ * 앞의 것은 불러오는 파일, 뒤의 것은 처음 파일의 링크 풀기를 끈다. 환경(NODE_OPTIONS)으로 모든 명령에 넘기지 않는다: 링크로 깔린 npm 같은 명령이 제 파일을 찾지 못한다
+ */
+export const NODE_FLAGS = '--preserve-symlinks --preserve-symlinks-main'
 const SHIM = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'codexbox', 'codex')
 
 export interface CodexBox { /** 연결부에 더할 환경 */ env: Record<string, string>; wall: Wall; /** 새 대화의 안내에 붙일 글 */ brief: string }
@@ -120,11 +125,12 @@ export async function codexBoxed(o: { bin: string; args: string[]; env: NodeJS.P
   }
 }
 
-/** 이 대화를 격리로 여는 값이나, 격리하지 못한 까닭. env = 연결부를 띄울 환경 (로그인 폴더 · PATH). say = 확인한 결과를 볼 때 (scripts/trial/codex-wall.mjs) */
-export async function codexBoxFor(input: BoxInput, configDir: string, bin: string, env: NodeJS.ProcessEnv, say?: (out: string) => void): Promise<Boxing> {
+/** 이 대화를 격리로 여는 값이나, 격리하지 못한 까닭. env = 연결부를 띄울 환경 (로그인 폴더 · PATH). say = 확인한 결과를 볼 때, trying = 목록에 없는 버전을 시험할 때 그 버전의 앞자리 (둘 다 scripts/trial/codex-wall.mjs만 넘긴다. 앱은 넘기지 않는다) */
+export async function codexBoxFor(input: BoxInput, configDir: string, bin: string, env: NodeJS.ProcessEnv, say?: (out: string) => void, trying?: string): Promise<Boxing> {
   if (!input.folders || !walls(input.cwd, !!input.appChat) || holdsWall(input.cwd)) return {}
   try {
-    if (!(await run(bin, ['--version'], env, input.cwd, 5_000)).trim().startsWith(`codex-cli ${CODEX_TESTED}`)) return { why: 'version' }
+    const version = (await run(bin, ['--version'], env, input.cwd, 5_000)).trim()
+    if (![...CODEX_TESTED, ...(trying ? [trying] : [])].some((v) => version.startsWith(`codex-cli ${v}`))) return { why: 'version' }
     // Codex 대화의 「계획」은 앱이 「묻기」로 바꿔 연다. 그래도 오면 좁은 쪽(읽기만)으로 연다
     const app = !!input.appChat, readOnly = input.write === 'read' || !!input.central || input.mode === 'plan', cwd = realAt(input.cwd)
     const net = input.net ?? { sites: [], search: false }
@@ -157,5 +163,5 @@ export function codexBoxBrief(o: { app: boolean; readOnly: boolean; pinned: bool
     : sites.length ? `only ${here && `${here} and `}these sites: ${shown}. For another site: ${more}`
     : `${here ? `only ${here}` : 'off'}. To open a site: ${o.ask ? `if Web is off in this conversation, tell the user to turn it on; otherwise ${more}` : more}`
   const commit = o.app ? 'app_submit commits and opens the pull request' : o.readOnly ? 'this conversation does not commit' : 'commit with the workbench MCP tool commit_files'
-  return `This conversation runs in an OS sandbox, and this replaces what is said above about commands asking the user: commands and file edits inside it run without asking, and anything outside it is refused without asking. ${o.readOnly ? 'Write only to $TMPDIR.' : 'Write to the work folder and $TMPDIR.'} ${o.readOnly ? '' : !o.pinned ? 'The .git of a repository inside it is closed, and a folder that holds one cannot be renamed or deleted; other folders can. ' : 'Folders there cannot be renamed or deleted in this sandbox, not even ones you made (files can, and anything in $TMPDIR can): put build output and other throwaway folders in $TMPDIR, and tell the user when a folder has to be moved or removed. '}.git is read only: ${commit}.${o.app ? '' : ` ${CLOSED_TOP.map((d) => `${d}/`).join(', ')} at the top of the work folder are read only: change notes, records and tasks with the workbench MCP tools, and tell the user what to change in the others.`}${kept.length ? ` These paths are protected and read only here: ${kept.join(', ')}. If the work needs a change there, tell the user what to change.` : ''} Network from commands: ${network}.${search ? '' : ' Web search is off here.'} ${o.folders} If something is refused, do not retry it another way: go on without it, or tell the user what is needed.`
+  return `This conversation runs in an OS sandbox, and this replaces what is said above about commands asking the user: commands and file edits inside it run without asking, and anything outside it is refused without asking. ${o.readOnly ? 'Write only to $TMPDIR.' : 'Write to the work folder and $TMPDIR.'} ${o.readOnly ? '' : !o.pinned ? 'The .git of a repository inside it is closed, and a folder that holds one cannot be renamed or deleted; other folders can. ' : 'Folders there cannot be renamed or deleted in this sandbox, not even ones you made (files can, and anything in $TMPDIR can): put build output and other throwaway folders in $TMPDIR, and tell the user when a folder has to be moved or removed. '}.git is read only: ${commit}.${o.app ? '' : ` ${CLOSED_TOP.map((d) => `${d}/`).join(', ')} at the top of the work folder are read only: change notes, records and tasks with the workbench MCP tools, and tell the user what to change in the others.`}${kept.length ? ` These paths are protected and read only here: ${kept.join(', ')}. If the work needs a change there, tell the user what to change.` : ''} Node cannot start a script file the usual way here (EPERM, lstat of a closed parent folder): run node ${NODE_FLAGS} <file>. Do not put these options in NODE_OPTIONS (npm stops working), and packages that pnpm linked may not be found with them. Network from commands: ${network}.${search ? '' : ' Web search is off here.'} ${o.folders} If something is refused, do not retry it another way: go on without it, or tell the user what is needed.`
 }

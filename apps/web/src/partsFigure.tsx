@@ -11,6 +11,8 @@ import { Banner } from './parts/Banner'
 import { Segmented } from './parts/Segmented'
 import { PillBar } from './parts/PillBar'
 import { Select } from './parts/Select'
+import { LinkChip } from './parts/LinkChip'
+import { PickChip } from './parts/PickChip'
 import { Tag, TagButton } from './parts/Tag'
 import { LowSetRow, Switch } from './parts/SetRow'
 import { FolderIcon } from './fileIcons'
@@ -85,6 +87,9 @@ export function PartsFigure() {
           {row(t('태그', 'Tag'), 'Tag · TagButton', <>
             <Tag>{t('상태', 'Status')}</Tag><Tag caution>{t('주의', 'Caution')}</Tag><Tag line>{t('종류', 'Kind')}</Tag><Tag strong>{t('정리', 'Theorem')}</Tag><Tag strong mid>{t('명제', 'Proposition')}</Tag><Tag label>{t('분야', 'Field')}</Tag><Tag label line dim>{t('아직 없음', 'Not yet')}</Tag><TagButton type="button" label>{t('누르는 태그', 'Clickable')}</TagButton><Tag plain>{t('흰 바탕', 'Plain')}</Tag><Tag danger>{t('오류', 'Error')}</Tag>
           </>, t('네모는 앱이 정한 말, 알약(label)은 사용자가 지은 말', 'Square for words the app sets, pill (label) for words you make up'))}
+          {row(t('링크 칩', 'Link chip'), 'LinkChip', <><LinkChip kind="concept">{t('개념노트', 'Concept note')}</LinkChip><LinkChip kind="agent">{t('대화', 'Conversation')}</LinkChip><LinkChip kind="task">{t('지시', 'Instruction')}</LinkChip><LinkChip path="lattice.jl">lattice.jl</LinkChip><LinkChip kind="concept" missing>{t('아직 없는 노트', 'Not written yet')}</LinkChip></>,
+            t('글이나 파일을 가리키는 것. 색은 갈 곳의 종류, 파일은 흰 바탕', 'Points at a text or a file. The color is the kind of place; files are white'))}
+          {row(t('고르기 알약', 'Pick chip'), 'PickChip', <><PickChip on={on} onClick={() => setOn(!on)}>{t('켜고 끄기', 'Toggle')}</PickChip><PickChip>{t('＋ 더하기', '+ Add')}</PickChip></>, t('누르면 고르거나 켜거나 더하는 칩', 'A chip that picks, toggles or adds'))}
           {row(t('이름 태그', 'Name tag'), 'AgentTag · UserTag', <AgentTag by="Claude" />, t('쓴 이와 맡은 이', 'Who wrote it or handles it'))}
           {row(t('상태 점', 'Status dot'), 'StatusDot', <>{(['in-progress', 'blocked', 'stopped', 'solved'] as const).map((s) => <span key={s} className="about-state"><StatusDot s={s} label /></span>)}</>, t('노트 · 지시 · 프로젝트의 상태', 'Status of notes, instructions and projects'))}
           {row(t('띠', 'Banner'), 'Banner', <div className="parts-wide"><Banner>{t('공용 라이브러리 폴더가 아직 없습니다', 'No shared library folder yet')}</Banner><Banner danger>{t('목록을 읽지 못했습니다', 'Could not read the list')}</Banner></div>,

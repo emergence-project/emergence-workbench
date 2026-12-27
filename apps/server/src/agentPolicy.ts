@@ -15,6 +15,7 @@ import { sharedDeny, withSharedNote } from './appSharedFile.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
 import { outsideRead, placer, readRoots, wallDenied, wallGlob, writePlace } from './agentPlaces.js'
 import { lockedWrite } from './agentLockedWrite.js'
+import { onlyMentions } from './agentOnlyMentions.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical, lineCritical } from './critical.js'
 import { siteClosed, type NetCtx } from './envNet.js'
@@ -26,6 +27,7 @@ import { mergeAsk, riskCard, type CheckedRisk } from './highRisk.js'
 import { t } from './i18n.js'
 import { isResearchWrite } from './mcpToolKinds.js'
 import { PLAN_NOT_SHOWN, PLAN_TOOL } from './planNotice.js'
+import { closeAsk, PR_CLOSE, type CloseFacts } from './prClose.js'
 
 // ---------- 허락 규칙 (순수 함수) ----------
 
@@ -76,6 +78,7 @@ export interface PolicyCtx extends ProtectedCtx, LentCtx, NetCtx {
   /** 「자동 허용」 토글 (읽기 · 실행 · 웹 보기, 지금 값: 차례 중에 「늘」로 켜면 바로) */
   auto?: () => ChatAutoValues
   /** 이 대화의 PR이 고위험이면 그 까닭 (실행기가 app_merge 판정 앞에 PR에서 읽는다) */ mergeRisk?: () => CheckedRisk | undefined
+  /** pr_close가 닫을 PR (실행기가 판정 앞에 GitHub에서 읽는다, prClose.ts). 없으면 막는다 */ prClose?: () => CloseFacts | undefined
   /** 읽기 도구에서 비밀로 보지 않을 이 대화 자신의 도구 출력 (12/2, agentOwnOutput.ts) */ own?: { path: (at: string, pattern: string) => boolean }
 }
 
@@ -85,9 +88,10 @@ export type Verdict =
   /**
    * label = 「늘 허락」했을 때 보일 이름, claim = 허락하면 잡을 파일, plan = 계획 승인 카드,
    * does = 명령이 하는 일, once = 「늘」 없이 (삭제 · 외부), turnOn = 「늘」이 켜는 토글(편집은 맡기는 정도),
+   * untilMerge = once이지만 이 대화의 PR을 합칠 때까지 그 열쇠를 허락할 수 있다 (보호 경로, protectedList.ts),
    * bypass = 중앙 대화가 막힌 명령을 사용자 허락으로 돌리는 우회 (허락하면 대화에 기록한다)
    */
-  | { kind: 'ask'; summary: string; key: string; label: string; claim?: string; plan?: string; does?: ChatKind; once?: boolean; turnOn?: 'read' | 'web' | 'edit'; bypass?: string; critical?: AskCritical; note?: string }
+  | { kind: 'ask'; summary: string; key: string; label: string; claim?: string; plan?: string; does?: ChatKind; once?: boolean; untilMerge?: true; turnOn?: 'read' | 'web' | 'edit'; bypass?: string; critical?: AskCritical; note?: string }
   /** reason = 사용자에게 보일 말, message = 에이전트에게 돌려줄 말 (영어) */
   | { kind: 'deny'; reason: string; message: string }
 
@@ -144,6 +148,7 @@ export function describeStep(ctx: Pick<PolicyCtx, 'rid' | 'scope' | 'repo'>, too
     const outside = (project && project !== ctx.rid && ctx.scope.kind !== 'all' && !canChange(ctx, project)) || (file && project === ctx.rid && !inScope(ctx.scope, file)) ? true : undefined
     // 피드백 기록은 어느 항목인지(key)를 함께 적는다: 묶음 대화를 항목별로 나눠 보이는 데 쓴다 (FeedbackChat)
     if (name === FEEDBACK_ANSWER) return { tool: name, summary: [str(input.key), str(input.state)].filter(Boolean).join(' · ') }
+    if (name === PR_CLOSE) return { tool: name, summary: typeof input.number === 'number' ? `#${input.number}` : '' }
     const what = [project && project !== ctx.rid ? project : '', file || str(input.id) || str(input.target) || str(input.query) || str(input.section) || str(input.title) || str(input.state)].filter(Boolean).join(' · ')
     return { tool: name, summary: clip(what), ...(outside && { outside }) }
   }
@@ -166,10 +171,8 @@ export function describeStep(ctx: Pick<PolicyCtx, 'rid' | 'scope' | 'repo'>, too
   return { tool, summary: clip(JSON.stringify(input), 160) }
 }
 
-/**
- * 앱 고치기 대화에서 에이전트가 직접 하지 않는 명령: 올리기 · PR · 합치기는 앱이(app_submit · app_merge, 합치기 설정),
- * 실사용 앱 서비스는 사용자가 다룬다. 나머지(시험 · 형식 검사 · 화면 그림 · 커밋 · main 받기)는 작업 폴더에서 돌린다.
- */
+// 앱 고치기 대화에서 에이전트가 직접 하지 않는 명령: 올리기 · PR · 합치기는 앱이(app_submit · app_merge, 합치기 설정),
+// 실사용 앱 서비스는 사용자가 다룬다. 나머지(시험 · 형식 검사 · 화면 그림 · 커밋 · main 받기)는 작업 폴더에서 돌린다.
 // git과 하위 명령 사이의 전역 옵션(-C <폴더> · -c k=v · --no-pager)을 건너뛴다: `git -C . push`가 비켜 가지 않게
 // 옵션 한 낱말은 한 가지로만 읽힌다(-C · -c 뒤 낱말은 값, 그 밖의 -x · --x 는 옵션): 여러 갈래로 읽히면 옵션 수만큼 곱절로 되짚어 서버가 멈춘다 (11/30 검토, critical.ts 의 합치기와 같은 꼴)
 export const APP_OWNED = /\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-9][\w-]*(?:=\S+)?))*\s+(push|worktree)\b|\bgh\s+(pr|release|repo|workflow|api)\b|\bservice:|\bapp:box\b|\blaunchctl\b/
@@ -226,6 +229,12 @@ function bypassAsk(ctx: PolicyCtx, cmd: string, reason: string): Verdict {
   return mergeAsk<Extract<Verdict, { kind: 'ask' }>>({ kind: 'ask', summary, key: `bypass:${cmd}`, label, bypass: cmd })
 }
 
+/** PR 닫기: 어느 권한에서나 카드로 묻는다. 닫을 PR을 읽지 못했으면 막는다 (카드에 보일 것이 없다) */
+function judgeClose(ctx: PolicyCtx): Verdict {
+  const f = ctx.prClose?.()
+  return f ? closeAsk(f) : { kind: 'deny', reason: t('이 대화에서는 PR을 닫지 않습니다', 'This conversation does not close pull requests'), message: 'Pull requests cannot be closed from this conversation. Tell the user which one should be closed and why.' }
+}
+
 /** 앱 고치기 대화의 도구 판정 (judge가 부른다) */
 function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>): Verdict {
   const gated = ctx.mode === 'plan' && !ctx.planOk
@@ -249,7 +258,8 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
   if (tool === 'Bash') {
     const cmd = str(input.command)
     // cat 이 받는 확실한 히어독의 본문(메모에 든 글)은 명령이 아니다 (11/26): 빼고 본다. python 본문은 빼지 않는다 (코드가 그 글을 돌릴 수 있다)
-    if (APP_OWNED.test(heredocBodiesRemoved(cmd))) {
+    // 격리와 읽기 벽이 선 대화(맥)는 그 낱말을 말하기만 하는 것이 분명한 줄을 막지 않는다 (12/26, agentOnlyMentions.ts)
+    if (APP_OWNED.test(heredocBodiesRemoved(cmd)) && !(ctx.sandboxed?.() && ctx.sandboxUp?.() && ctx.wall?.() && onlyMentions(cmd))) {
       return {
         kind: 'deny',
         reason: t('올리기 · PR · 합치기와 앱 서비스는 앱이 맡습니다', 'Pushing, PRs, merging and the app service are left to the app'),
@@ -280,6 +290,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
       if (ctx.mode === 'ask') return { kind: 'ask', summary: t('PR 합치기 (squash)', 'Merge PR (squash)'), key: APP_MERGE, label: t('PR 합치기', 'Merge PR') }
       return { kind: 'allow' }
     }
+    if (name === PR_CLOSE) return ctx.write === 'read' ? readOnly : gated ? notYet : judgeClose(ctx)
     if (!isResearchWrite(name)) return { kind: 'allow' }
     return { kind: 'deny', reason: t('앱 고치기 대화는 연구 프로젝트를 고치지 않습니다', 'App conversations do not change research projects'), message: 'This conversation fixes the app itself; it does not change research notes, records, tasks or flows. Tell the user what should change there instead.' }
   }
@@ -345,6 +356,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     return { kind: 'ask', summary: outsideRead(ctx.scope.kind === 'app', abs), key: `${tool}:${abs}`, label: t(`읽기 · ${abs}`, `Read · ${abs}`) }
   }
   if (ctx.scope.kind === 'app') return judgeApp(ctx, tool, input)
+  if (tool === `${MCP}${PR_CLOSE}`) return judgeClose(ctx) // 중앙 대화의 PR 닫기. 프로젝트 대화는 닫을 PR을 받지 못해 막힌다
   const boxed = tool === 'Bash' ? boxedBash(ctx, str(input.command)) : undefined; if (boxed) return boxed // 격리가 걸린 대화의 명령 (12/2)
   if (ctx.rid === CENTRAL_RID) { const v = centralBoxed(ctx, tool, input) ?? judgeCentral(ctx, tool, input); if (v) return v }
   // 격리가 걸린 프로젝트 대화는 폴더 안의 코드와 자료를 고친다. 그 밖은 전처럼 막는다 (명세 136, agentResearchWrite.ts)

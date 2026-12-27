@@ -45,6 +45,8 @@ export const SAFETY_APP = safety('manuscripts (LaTeX manuscripts)', 'physics and
 export const CONFIRM_BRIEF = 'To push a branch of this project\'s repository, open a pull request or merge it: do not give the user terminal commands. Commit the work on a branch other than the default one and call confirm_ask; the user answers on the card and the app does the push, the pull request and the merge.'
 /** 지침 파일을 바꾸는 길 (명세 126, agentGuideCard.ts): 프로젝트 대화만. 앱 밖 에이전트에게는 이 도구가 없어 전처럼 파일을 고친다 */
 export const GUIDE_BRIEF = 'Change this project\'s guidance files (AGENTS.md, CLAUDE.md, workbench/rules/) only with guide_propose: it opens a card, and the user\'s approval writes the change.'
+/** 앱 문서의 글만 바꿀 때 (12/27, agentGuideCard.ts): 앱 고치기 대화만. 사용자는 바뀐 줄을 카드에서 보고 승인한다. 코드와 함께 바뀌는 글은 전처럼 그 PR에서 고친다 */
+export const DOC_BRIEF = 'When the user asks to change only the text of an app document on main (for example a spec, a goal, a rule or a decision under .agents/): propose the new text with guide_propose. It opens a card with the changed lines, and the user\'s approval puts it on main. Edit the document in your folder instead when it is part of the code change of this conversation or you already changed it there.'
 /** 지식 라이브러리 대화: 확정 카드를 열지 못하고(agentConfirmCard.ts), 고른 커밋을 올리는 다른 도구도 없다. 없는 길을 알리지 않고 사용자에게 말하게 한다 (12/26 피드백) */
 export const LIBRARY_PUSH_BRIEF = 'This conversation has no tool to push commits of the library repository, open a pull request or merge it on GitHub; do not try git push. When you commit there, tell the user the branch and the commits that are only on this computer; the user decides how to put them on GitHub.'
 
@@ -70,8 +72,10 @@ interface InstructionOpts {
   debate?: boolean
   /** add_task가 꺼진 연결 (mcpTasks.ts: 대화 id가 정해진 연결): 꺼진 도구 대신 report_task의 next를 안내한다 */
   taskChat?: boolean
+  /** 앱 고치기 대화: 앱 문서를 카드로 제안한다 */
+  appDocs?: boolean
 }
-export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, chat, inApp, notesOff, conceptsOff, studyOff, asked, confirms, library, debate, taskChat }: InstructionOpts = {}): string => (asked ? [ASKED_BRIEF] : [
+export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, chat, inApp, notesOff, conceptsOff, studyOff, asked, confirms, library, debate, taskChat, appDocs }: InstructionOpts = {}): string => (asked ? [ASKED_BRIEF] : [
   'Read projects, notes, records (and answer questions), delegated tasks and concept notes of Emergence Workbench through its app server.',
   inApp
     ? 'Start: your standing guidance is already in your instructions. overview (every active project: the user\'s turn and your turn) → project_status for the project you work on (a short summary; fetch one section by name when needed) → changes_since for what changed since you last looked (other sessions, the other computer, the user). rules gives the safety rules, a longer rule (part) or another project\'s rules (project).'
@@ -88,7 +92,7 @@ export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, cha
   'Format 2 tasks (a repository with task-format: 2, or a task with format: 2): one task per conversation and it is the report. read_task (inside the app without id: this conversation\'s task, with the user\'s opinion in section 5 and the verdict on each claim) → record_run for each calculation, formal check or build → report_task without kind: summary, process, issues as Markdown sections, claims (one judgeable sentence each, with evidence), next, outputs; only the fields you send change. The user judges each claim, confirms the plan and closes the task; you never write those. If the title is Korean, pass slug.',
   'When you finish a piece of work: add_journal with one or two sentences on what you did and the files you touched.',
   ...(confirms ? [library ? LIBRARY_PUSH_BRIEF : CONFIRM_BRIEF] : []), // 명세 95
-  ...(confirms && !library && !debate ? [GUIDE_BRIEF] : []), // 명세 126
+  ...(confirms && !library && !debate ? [GUIDE_BRIEF] : []), ...(appDocs ? [DOC_BRIEF] : []), // 명세 126
   ...(outside ? [FEEDBACK_INSTRUCTION] : []), ...plugins.flatMap((p) => (p.mcp && (chat || !p.mcp.perChat) ? [p.mcp.instructions] : [])),
   'Find a note: list_notes (status filter). Agent edits waiting for the user: list_edit_reviews.',
   'The user\'s turn (notes to review, task results to judge, agent edits) is for the user; never act on it for them.',

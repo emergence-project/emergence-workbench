@@ -6,6 +6,7 @@ import YAML from 'yaml'
 import { acceptedSubjects, readSubjects, readYamlHash } from './subjects.js'
 import { fileCache } from './readCache.js'
 import { writeAtomic } from './fsutil.js'
+import { detex } from './bibText.js'
 import { isSafeKey, listMaterials, parseBib, type BibEntry } from './materials.js'
 import type { Registry } from './registry.js'
 import { WorkbenchError } from './workbench.js'
@@ -49,28 +50,6 @@ export function migrateLibraryPaperNotes(lib: string | null | undefined): void {
 export type { PaperRow, PaperProject, PaperList, PaperBrief, PdfWhere, CloudKind } from '@rw/core/contract/papers'
 
 const BOOK_TYPES = new Set(['book', 'inbook', 'incollection', 'booklet'])
-
-const ACCENTS: Record<string, Record<string, string>> = {
-  "'": { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú', y: 'ý', n: 'ń', c: 'ć', s: 'ś', z: 'ź', A: 'Á', E: 'É', I: 'Í', O: 'Ó', U: 'Ú', S: 'Ś', Z: 'Ź', C: 'Ć' },
-  '`': { a: 'à', e: 'è', i: 'ì', o: 'ò', u: 'ù', A: 'À', E: 'È' },
-  '"': { a: 'ä', e: 'ë', i: 'ï', o: 'ö', u: 'ü', A: 'Ä', O: 'Ö', U: 'Ü' },
-  '^': { a: 'â', e: 'ê', i: 'î', o: 'ô', u: 'û' },
-  '~': { a: 'ã', n: 'ñ', o: 'õ', N: 'Ñ' },
-  c: { c: 'ç', C: 'Ç' },
-  v: { c: 'č', s: 'š', z: 'ž', r: 'ř', e: 'ě', C: 'Č', S: 'Š', Z: 'Ž' },
-}
-
-/** bib 글의 흔한 TeX 꾸밈(\'e, \"o, \v{s} …)을 글자로 바꾸고 남은 \명령은 뺀다 */
-export function detex(s: string): string {
-  return s
-    .replace(/\\([`'"^~]|[cv](?=\s|\{))\s*\{?\s*([A-Za-z])\}?/g, (all, acc: string, ch: string) => ACCENTS[acc]?.[ch] ?? ch)
-    .replace(/\\(ss|o|O|l|L|ae|AE|aa|AA)\b\s*/g, (_a, c: string) => ({ ss: 'ß', o: 'ø', O: 'Ø', l: 'ł', L: 'Ł', ae: 'æ', AE: 'Æ', aa: 'å', AA: 'Å' } as Record<string, string>)[c] ?? c)
-    .replace(/\\&/g, '&')
-    .replace(/\\[a-zA-Z]+\s*/g, '')
-    .replace(/[{}]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
 
 /** "Example, Ada E. and Sample, Bea" 또는 "Ada E. Example and Bea Sample" → 성 목록 */
 export function lastNames(author: string | undefined): string[] {

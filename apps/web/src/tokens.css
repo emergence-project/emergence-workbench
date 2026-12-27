@@ -134,7 +134,8 @@
   --pl-col-venue: 190px; --pl-col-arxiv: 100px; --pl-col-projects: 150px;
   --pl-col-pdf: 80px; --pl-col-comments: 100px; --pl-col-opened: 100px;
   --pl-col-kind: 64px; --pl-col-key: 150px;
-  --pl-card-width: 184px;
+  /* 논문 가로 카드: 360px로 채우되, 둘이 250px씩 들어가면 한 줄에 둘 (더 좁으면 한 장). 왼쪽 표지 폭과 좁은 카드의 표지 폭 */
+  --pl-card-width: min(360px, max(min(250px, 100%), calc((100% - var(--sp-3)) / 2))); --pl-cover-width: 112px; --pl-cover-width-sm: 72px;
   /* 그림 목록 표의 기본 열 폭 (이름은 남는 폭을 채운다) */
   --fg-col-name: 200px; --fg-col-kind: 70px; --fg-col-where: 140px; --fg-col-uses: 80px; --fg-col-file: 220px;
   /* 라이브러리 첫 화면: 본문 폭과 작은 카드 (라이트·다크 공용) */

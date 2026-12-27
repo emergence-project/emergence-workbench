@@ -5,7 +5,8 @@ import { agentChatsApi, CENTRAL_RID, type Attach } from './api'
 import type { ChatView } from './AgentChats'
 import { MarkLayer } from './MarkLayer'
 import { syncDraft, type Fill } from './ChatComposer'
-import { PictureGallery, type GalleryFold, type GalleryPicture } from './PictureGallery'
+import { AutosaveGroup } from './autosave'
+import { leaveEdits, PictureGallery, type GalleryFold, type GalleryPicture } from './PictureGallery'
 import type { MarkKit } from './MarkChips'
 import { t } from './i18n'
 import { qk } from './queries'
@@ -44,6 +45,7 @@ export function PictureTalk({ pictures, start, onClose, tools, fold, to, onColle
   onCollect?(c: ViewComment, a: Attach): void
   side(p: GalleryPicture, kit: MarkKit, at: string | undefined): ReactNode
 }) {
+  const [edits] = useState(() => new AutosaveGroup())
   const [shown, setShown] = useState({ pictures, start, n: 0 })
   const [placed, setPlaced] = useState<Placed[]>([])
   // 댓글 칸을 연 그림: 고른 뒤 보낼 때까지 그 그림의 것
@@ -69,10 +71,10 @@ export function PictureTalk({ pictures, start, onClose, tools, fold, to, onColle
   ]
   const at = shown.pictures[shown.start]?.path
   return (
-    <PictureChatContext.Provider value={{ show: (ps, s) => { c.close(); setShown((o) => ({ pictures: ps, start: s, n: o.n + 1 })) } }}>
-      <PictureGallery key={shown.n} pictures={shown.pictures} start={shown.start} onClose={onClose} tools={tools} fold={fold} comment={to && c.pill}
-        layer={(p) => <MarkLayer marks={marks(p)} on={!!to && c.on} onAdd={(m, size, box) => { setOn(p); c.place(markSpot(m, size), box) }} />}
-        own={(p) => chatItemBody(p, item.o, { ...c, kept: placed.filter((x) => x.src === p.src), place: (spot, box) => { setOn(p); c.place(spot, box) } })}
+    <PictureChatContext.Provider value={{ show: (ps, s) => leaveEdits(edits, () => { c.close(); setShown((o) => ({ pictures: ps, start: s, n: o.n + 1 })) }) }}>
+      <PictureGallery key={shown.n} pictures={shown.pictures} start={shown.start} onClose={onClose} tools={tools} fold={fold} edits={edits} comment={to && c.pill}
+        layer={(p) => <MarkLayer key={p.src} marks={marks(p)} on={!!to && c.on} onAdd={(m, size, box) => { setOn(p); c.place(markSpot(m, size), box) }} />}
+        own={(p) => chatItemBody(p, { ...c, kept: placed.filter((x) => x.src === p.src), place: (spot, box) => { setOn(p); c.place(spot, box) } }, to && c.pill)}
         onShow={(p) => { if (p.src === on?.src) return; if (wholeOnly(p) || wholeOnly(on)) c.off(); else c.close(); setOn(p) }}
         foot={(p) => side(p, kit, at)} />
       <CommentBox c={c} />

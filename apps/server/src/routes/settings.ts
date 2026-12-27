@@ -7,6 +7,7 @@ import { appInfo, appStatus, updateApp, UpdateError, type AppStatus } from '../a
 import { trackStuck } from '../appUpdateStuck.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
+import { appActivity } from '../appActivity.js'
 import { aiKeyView, readAiKeys, removeAiKey, saveAiKey, useAi } from '../aiKey.js'
 import { installCodexAcp } from '../codexAcp.js'
 import { codexStatus, installCodex, loginCodex, switchCodex } from '../codexCli.js'
@@ -20,7 +21,7 @@ import { DEVICE_KEY_HEADER } from '../deviceServer.js'
 import { RestartHold } from '../restartHold.js'
 import { restartLog, type RestartSource } from '../restartLog.js'
 import { isolationFrom, isolationHere } from '../agentIsolation.js'
-import { ServerRefused, askServer, mirrorBody, pickFeedback, remoteServer, sameShared, serverName, splitFeedback, unreachable } from '../serverRelay.js'
+import { ServerRefused, askServer, mirrorBody, pickFeedback, readServerSettings, remoteServer, sameShared, serverName, splitFeedback, unreachable } from '../serverRelay.js'
 
 export function registerSettings(app: FastifyInstance, ctx: RouteContext): void {
   const { registry, opts } = ctx
@@ -61,12 +62,14 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   app.put('/api/settings/ai-key', replies(C.AiKeyView), async (req): Promise<C.AiKeyView> => {
     const body = parseBody(C.AiKeyBody, req.body)
     saveAiKey(registry.configDir, body.provider, body.key)
+    appActivity()?.setting({ key: 'aiKey' })
     return aiKeyView(registry.configDir)
   })
   app.delete<{ Params: { provider: string } }>('/api/settings/ai-key/:provider', replies(C.AiKeyView), async (req): Promise<C.AiKeyView> => {
     const p = req.params.provider
     if (p !== 'claude' && p !== 'gemini') throw new WorkbenchError(400, t('지울 수 있는 키는 claude · gemini입니다', 'Only claude and gemini keys can be removed'))
     removeAiKey(registry.configDir, p)
+    appActivity()?.setting({ key: 'aiKey' })
     return aiKeyView(registry.configDir)
   })
   app.put('/api/settings/ai-key/use', replies(C.AiKeyView), async (req): Promise<C.AiKeyView> => {
@@ -77,6 +80,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     }
     if ((provider === 'claude' || provider === 'gemini') && !readAiKeys(registry.configDir).keys[provider]) throw new WorkbenchError(400, t('설정 › 에이전트 › 계정에서 이 AI의 키를 먼저 넣으세요', 'Add this AI\'s key in Settings › Agents › Accounts first'))
     useAi(registry.configDir, provider)
+    appActivity()?.setting({ key: 'aiUse' })
     return aiKeyView(registry.configDir)
   })
   // ChatGPT로 답하기 (11/8): 앱이 Codex를 받아 두고 ChatGPT 계정으로 로그인한다. 둘 다 오래 걸려 시작만 하고 GET으로 본다
@@ -118,8 +122,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     if (!cfg) return { ...local, ...capHere(), isolation: isolationHere() }
     const server = serverName(cfg)
     try {
-      const raw = await askServer(cfg, '/api/settings/agents', { lang }, relayFetch)
-      const got = normalizeAgentSettings(raw, local)
+      const { raw, got } = await readServerSettings(cfg, local, { lang }, relayFetch)
       // 대화 종류별 값은 서버의 것만 (옛 서버라 칸이 없으면 그 서버의 에이전트 값에서 옮긴 값: 이 맥 값을 서버 값처럼 보이지 않게). 격리도 대화가 도는 서버의 것
       // per · review도 이 맥 값을 바탕으로 깔지 않고 서버의 것만 (서버가 비운 자동 허용에 이 맥 값이 끼지 않게)
       const fresh = normalizeAgentSettings(raw)

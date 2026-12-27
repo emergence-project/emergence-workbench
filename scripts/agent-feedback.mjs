@@ -3,7 +3,7 @@
 // 최근 돌려받은 까닭과 교훈(status.yaml revised의 miss · lesson)을 먼저 보인다(feedback-lessons.ts).
 // 맡음 (11/8 사용자 결정 "둘 다, 맡음 표시로 나누기", 11/9 "앱도 고치자"): 정기 작업과 대화가 함께 처리하므로, 지시문에 빠져도
 // 겹치지 않게 기본으로 맡는다. 받고(아래 pull) → 차례인 항목을 feedback/handoff.yaml에 이 이름으로 적고 → 그 파일만 올린다.
-// 올리기가 밀리면(다른 곳이 먼저 올림) 되돌리고 다시 받아 처음부터. 다른 이름이 이번 차례에 맡은 항목은 "다른 곳이 맡음"으로 빼서 보인다
+// 올리기가 밀리면(다른 곳이 먼저 올림) 되돌리고 다시 받아 처음부터. 다른 이름이 맡고 있는 항목은 "다른 곳이 맡음"으로 빼서 보인다
 // (앱의 바로 맡기기와 같은 파일 · 같은 판단, feedbackClaims.ts). 보기만 하려면 --peek(아무것도 쓰거나 올리지 않음).
 // 이름은 --me, 없으면 FEEDBACK_AGENT, 없으면 agent-<컴퓨터 이름>. 시간대는 TZ, 없고 UTC면 cloud.yaml의 timezone(앱이 적는다).
 // 맡음은 세 시간 뒤 저절로 풀리고(맡은 쪽이 사라져도 묶이지 않게, 11/9), 같은 이름으로 다시 돌리면 늘어난다. 처리하지 않고 끝낼 때는 --release.
@@ -42,7 +42,7 @@ const { feedbackStatusWarnings } = await tsImport('../apps/server/src/feedbackSt
 const { agentTurnReasons, feedbackBucket } = await tsImport('../packages/core/src/feedback-buckets.ts', opts)
 const { feedbackLessons, feedbackLessonsText } = await tsImport('../packages/core/src/feedback-lessons.ts', opts)
 const { rebaseAside } = await tsImport('../apps/server/src/gitsync.ts', opts)
-const { readClaims, writeClaim, lastTouched, isLiveClaim, releaseClaims, CLAIM_TTL_MS, HANDOFF_FILE } = await tsImport('../apps/server/src/feedbackClaims.ts', opts)
+const { readClaims, writeClaim, claimSince, isLiveClaim, releaseClaims, CLAIM_TTL_MS, HANDOFF_FILE } = await tsImport('../apps/server/src/feedbackClaims.ts', opts)
 
 if (new Date().getTimezoneOffset() === 0 && !process.env.TZ) console.log('⚠ 시간대가 UTC입니다. 처리 기록은 앱이 도는 컴퓨터의 시간대라, 그 시간대로 돌리세요 (예: TZ=<그 시간대> pnpm agent:feedback …). 앱에서 클라우드 처리를 한 번 껐다 켜면 cloud.yaml에 시간대가 적힙니다\n')
 
@@ -77,11 +77,11 @@ const now = Date.now()
 const compute = () => {
   const all = listAllFeedback(dir)
   const turn = all.map((e) => ({ e, why: agentTurnReasons(e, now) })).filter((x) => x.why.length)
-  // 이번 차례(그 항목을 사용자가 마지막으로 손댄 뒤)에 다른 이름이 맡은 것
+  // 다른 이름이 맡고 있는 것 (일하는 중에 온 코멘트는 맡음을 풀지 않는다, feedbackClaims.ts claimSince)
   const claims = readClaims(dir)
   const takenBy = (e) => {
     const c = claims[e.key]
-    return isLiveClaim(c, lastTouched(e), now) && c.machine !== me ? c : null
+    return isLiveClaim(c, claimSince(e), now) && c.machine !== me ? c : null
   }
   return { all, takenBy, mine: turn.filter((x) => !takenBy(x.e)), elsewhere: turn.filter((x) => takenBy(x.e)) }
 }

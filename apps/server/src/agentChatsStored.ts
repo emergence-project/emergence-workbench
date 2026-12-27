@@ -17,7 +17,7 @@ import type { Wake } from './agentCentralWake.js'
 import type { ChatFolders, Wall } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
 
-export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./reviewerModel.js').MadeBy & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
+export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./prClose.js').CloseMarks &import('./reviewerModel.js').MadeBy & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
   /** 잘린 앞줄을 저장하기 시작했을 때의 trimmed (agentChatOlder.ts): 그 앞의 줄은 저장하지 않아 되살리지 못한다 */ olderFrom?: number
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
   jobs?: StoredJob[]
@@ -32,8 +32,8 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 사용자가 「지금 검수」로 연 검수 대화 (12/27, plugins/proposals). 화면과 다른 컴퓨터에는 보내지 않는다 */ screenBy?: 'user'
   sessionId?: string; /** 앱이 시킨 일 (명세 110) */ asked?: import('./agentAsked.js').Asked
   /** 옮기라고 고른 옛 형식 작업 (명세 113): 이 대화만, 이 작업만 convert_task로 옮긴다 */ converts?: string[]
-  /** 늘 허락한 것: 판정 열쇠와 보일 이름 */
-  alwaysKeys?: { key: string; label: string }[]
+  /** 늘 허락한 것: 판정 열쇠와 보일 이름. untold는 다시 켠 뒤 답한 보호 경로 허락을 아직 에이전트에게 알리지 않음 (그 열쇠로 처음 통과하는 호출에 알리고 지운다) */
+  alwaysKeys?: { key: string; label: string; untold?: true }[]
   /** 폴더 · 사이트 카드에서 「이 대화만」 허락한 것 (agentEnvAsk.ts). 허락 카드의 열쇠(alwaysKeys)와 섞지 않는다 */
   own?: { folders: AddedFolder[]; sites: string[] }
   /** 사용자가 카드에서 거절한 폴더 · 사이트 (agentEnvAsk.ts): 이 대화에서 다시 청하지 못한다 */
@@ -55,10 +55,12 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
    * (전에는 합친 PR을 지워, 처리 기록을 적기 전에 합쳐지면 고친 뒤 그림 · PR 번호 · 앱 확인을 적을 수 없었다)
    */
   lastMerged?: { pr: { number: number; url: string }; sha: string }
+  /** 피드백 대화: lastMerged보다 앞의 PR (오래된 것부터, feedbackResultPr.ts). 새 PR을 올려 물러난 PR은 합침을 알아채기 전이라도 lastMerged와 여기에 남는다 (sha 빈 글) */ olderMerged?: { pr: { number: number; url: string }; sha: string }[]
   /** 피드백 대화: CI가 빨개 실패 기록을 다시 보낸 횟수와 마지막으로 본 실패 (같은 실패를 두 번 보내지 않게) */
   ciRetries?: number
   ciSeen?: string
   /** 이 대화의 PR에 「합치기 요청」 글을 보낸 표시 "PR:커밋" (명세 145, feedbackWaits.ts askMark): 같은 커밋에 두 번 보내지 않게 */ mergeAsked?: string
+  /** 피드백 대화: 다른 PR을 기다린다(waits_pr)고 처리 기록에 적은 차례 (core turnStart). 그 차례의 글은 끝말로 「사용자 대기」가 되지 않는다. 새 말이 오면 저절로 풀린다 (12/27) */ prWait?: string
   /** 앱 고치기 대화: 마지막으로 본 작업 폴더의 바뀐 줄 수 (파일 → "더한/뺀"). 명령으로 고친 파일을 찾으려고 */
   diffSeen?: Record<string, string>
   /** 앱 고치기 대화: 지금 브랜치에서 아직 합치지 않은 고친 파일 (branchFiles.ts). 겹침 · 파일 잠금이 본다. 없으면 changed로 본다 */
@@ -206,9 +208,9 @@ export interface AgentChatsDeps extends OtherRunners {
   apps?: Record<string, AppWork>
   /**
    * 앱 피드백 폴더 (맡기기 · 처리 기록). written = 처리 기록을 적은 뒤 (저절로 올리기).
-   * claims = 저절로 맡기기를 한 컴퓨터만 (feedbackClaims.ts): taken은 다른 컴퓨터가 이번 차례에 맡았는지, claim은 이 컴퓨터(machine을 주면 그 돕는 맥)가 맡기 (since = 그 항목을 마지막으로 손댄 때). elsewhere = 저절로 맡는 것은 서버(다른 컴퓨터)라 이 컴퓨터는 맡지 않음 (serverRelay.ts). helpers = 피드백 돕기 (11/23 안 A, deviceServer.ts의 DeviceHub): 서버의 자리가 찼을 때 넘치는 항목을 맡길 돕는 맥. free = 자리가 남은 맥 이름, assign = 그 맥의 다음 알림 답에 실어 보낸다
+   * claims = 저절로 맡기기를 한 컴퓨터만 (feedbackClaims.ts): taken은 이 컴퓨터(machine을 주면 그 돕는 맥)가 아닌 곳이 맡고 있는지, claim은 이 컴퓨터(machine을 주면 그 돕는 맥)가 맡기 (since = claimSince), keep은 이 컴퓨터가 맡은 키를 늘리기. elsewhere = 저절로 맡는 것은 서버(다른 컴퓨터)라 이 컴퓨터는 맡지 않음 (serverRelay.ts). helpers = 피드백 돕기 (11/23 안 A, deviceServer.ts의 DeviceHub): 서버의 자리가 찼을 때 넘치는 항목을 맡길 돕는 맥. free = 자리가 남은 맥 이름, assign = 그 맥의 다음 알림 답에 실어 보낸다
    */
-  feedback?: { dir: string; written?: () => void; claims?: { local?: true; taken(key: string, since: number): boolean; claim(key: string, since: number, machine?: string): Promise<boolean>; pull?(): Promise<{ ok: boolean }> }; elsewhere?: () => boolean; helpers?: { free(): string | undefined; assign(name: string, keys: string[]): void; unstarted?(): string[] } }
+  feedback?: { dir: string; written?: () => void; claims?: { local?: true; taken(key: string, since: number, machine?: string): boolean; claim(key: string, since: number, machine?: string): Promise<boolean>; keep?(keys: string[]): Promise<number>; pull?(): Promise<{ ok: boolean }> }; elsewhere?: () => boolean; helpers?: { free(): string | undefined; assign(name: string, keys: string[]): void; unstarted?(): string[] } }
   /** 대화 종류가 받는 지침 (12/4 D1, agentGuide.ts): 대화를 열 때 프롬프트에 넣는다. repo = 프로젝트 대화의 저장소, agent = Codex는 저장소의 글을 스스로 읽는다 */
   guide?: (o: { kind: GuideKind; repo?: string; agent?: ChatRow['agent'] }) => string
   /** 에이전트가 사용자에게 쓸 말 (설정 › 대화 언어, agentLang) */

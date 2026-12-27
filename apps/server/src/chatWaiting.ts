@@ -1,6 +1,7 @@
 // 사용자 차례인 대화가 무엇을 기다리는지 한 줄 (11/30 화면 결정 5 C): 대화 목록 줄 아래 옅은 한 줄에 기다리는 카드의 첫 줄을 그대로 보인다.
 // 상태 이름은 「사용자 대기」 하나이고(11/30 사용자 결정), 무엇을 기다리는지는 이 줄(화면이 「허락: · 계획: · 질문:」 머리를 붙임)이 보인다
-import type { ChatItem, ChatRow } from '@rw/core/contract/agentChats'
+import { askedText } from '@rw/core'
+import { APP_RID, type ChatItem, type ChatRow } from '@rw/core/contract/agentChats'
 import { COMMON_GUIDE } from '@rw/core/contract/agentGuideCard'
 
 /** 목록 줄에는 한 줄만 보이므로 길게 보내지 않는다 (화면이 말줄임) */
@@ -13,7 +14,7 @@ const firstLine = (s: string) => s.split('\n').map((l) => l.replace(/^\s*(#{1,6}
 
 /**
  * wait = 행의 wait(보이는 허락 · 계획 카드가 있을 때), asks = 에이전트가 묻고 끝낸 대화.
- * 허락은 명령 · 요약의 첫 줄, 계획은 첫 줄, 물음은 마지막 에이전트 글의 끝 문단(물음이 있는 곳)
+ * 허락은 명령 · 요약의 첫 줄, 계획은 첫 줄, 물음은 마지막 에이전트 글에서 묻는 문단이나 줄 (core askedText)
  */
 export function waitingOf(items: readonly ChatItem[], { wait, asks }: { wait?: ChatRow['wait']; asks?: boolean }): ChatRow['waiting'] {
   if (wait) {
@@ -31,8 +32,8 @@ export function waitingOf(items: readonly ChatItem[], { wait, asks }: { wait?: C
     const it = items[i]!
     if (it.kind === 'user') return undefined
     if (it.kind !== 'text' || it.sub) continue
-    const paras = it.text.trim().split(/\n\s*\n/)
-    const text = cut(oneLine(paras[paras.length - 1] ?? ''))
+    // 글은 물음이 아닌데 에이전트가 답을 기다린다고 적은 대화(agentWork.ts toldAsks)는 끝 문단을 보인다
+    const text = cut(oneLine(askedText(it.text) ?? it.text.trim().split(/\n\s*\n/).at(-1) ?? ''))
     return text ? { kind: 'question', text } : undefined
   }
   return undefined
@@ -42,7 +43,7 @@ export function waitingOf(items: readonly ChatItem[], { wait, asks }: { wait?: C
  * 답하지 않은 피드백 카드(12/1, agentFeedbackCard.ts)가 있는 대화의 한 줄: 종류는 있는 값 question을 쓴다.
  * 새 종류를 만들면 옛 버전 기기의 화면이 그 머리 이름을 찾다 깨지고, 넘겨받은 목록의 합치기(routes/chatPlace.ts의 strict 읽기)가 실패한다
  */
-export function feedbackCardWaiting(items: readonly ChatItem[]): ChatRow['waiting'] {
+export function feedbackCardWaiting(items: readonly ChatItem[], rid?: string): ChatRow['waiting'] {
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]!
     if (it.kind === 'project' && !it.answer) return { kind: 'question', text: cut(oneLine(`프로젝트를 만들까요? · ${it.proj.title}`)) }
@@ -53,7 +54,7 @@ export function feedbackCardWaiting(items: readonly ChatItem[]): ChatRow['waitin
     if (it.kind === 'env' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.want === 'site' ? '이 사이트에 접속해도 될까요?' : it.want === 'read' ? '이 폴더를 읽어도 될까요?' : '이 폴더를 읽고 수정해도 될까요?'} · ${it.place} · ${it.why}`)) }
     if (it.kind === 'account' && !it.answer && !it.later) return { kind: 'question', text: cut(oneLine(`이 대화를 돈 드는 계정으로 바꿀까요? · ${it.to.name} · ${it.why}`)) }
     if (it.kind === 'send' && !it.answer) return { kind: 'question', text: cut(oneLine(`프로젝트로 보낼까요? · ${it.send.title} · ${firstLine(it.send.text)}`)) }
-    if (it.kind === 'guide' && !it.answer) return { kind: 'question', text: cut(oneLine(`지침을 바꿀까요? · ${it.guide.file === COMMON_GUIDE ? '공통 규칙' : it.guide.file}`)) }
+    if (it.kind === 'guide' && !it.answer) return { kind: 'question', text: cut(oneLine(`${rid === APP_RID ? '앱 문서를' : '지침을'} 바꿀까요? · ${it.guide.file === COMMON_GUIDE ? '공통 규칙' : it.guide.file}`)) }
     if (it.kind !== 'feedback' || it.answer) continue
     return { kind: 'question', text: cut(oneLine(`피드백으로 올릴까요? · ${it.fb.target} · ${firstLine(it.fb.text)}`)) }
   }

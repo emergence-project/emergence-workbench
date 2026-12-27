@@ -13,6 +13,7 @@ import { recordRows } from './recordRows.js'
 import { fold } from './recordSearch.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
+import { ACTIVITY_KINDS } from '@rw/core/contract/appHistory'
 import { registerChatTools } from './mcpChats.js'
 import { registerGuideFor } from './mcpGuide.js'
 import { registerWorkFor } from './mcpWork.js'
@@ -134,7 +135,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return r.ok ? json(shape(r.body as never)) : r.error
   }
   const server = new McpServer({ name: 'emergence-workbench', version: '0.1.0' }, {
-    instructions: instructionsFor(plugins, { ...opts, asked: !!opts.asked, chat: !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, confirms: !!opts.chat && !opts.appChat && !opts.central && !opts.asked, taskChat: !!opts.chat }),
+    instructions: instructionsFor(plugins, { ...opts, asked: !!opts.asked, chat: !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, confirms: !!opts.chat && !opts.appChat && !opts.central && !opts.asked, taskChat: !!opts.chat, appDocs: !!opts.appChat && !opts.otherApp && !opts.screen }),
   })
   const ro = { readOnlyHint: true, openWorldHint: false } as const
   const project = z.string().describe('Project id (from list_projects)')
@@ -214,11 +215,21 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   // 앱 고치기 대화만 (명세 133): 격리 안에서는 gh와 설정 폴더를 쓰지 못해 `pnpm agent:dev-status` 대신 이 도구로 같은 글을 받는다
   if (opts.appChat) server.registerTool('dev_status', {
     title: 'App development status',
-    description: 'Where the development of this app stands, the same text as `pnpm agent:dev-status`: work in progress with its files, what waits for the user, work ready to start, work that waits, and recent merges. Read it before you start app work. Each group shows five lines; pass section (a group name as shown, e.g. "정할 것") for all lines of one group.',
-    inputSchema: { section: z.string().max(40).optional().describe('Name of one group, for all its lines') },
+    description: 'Where the development of this app stands, the same text as `pnpm agent:dev-status`: work in progress with its files, what waits for the user, work ready to start, work that waits, and recent merges. Read it before you start app work. Each group shows five lines; pass section (a group name as shown, e.g. "정할 것") for all lines of one group. Before you change files or submit, pass files instead: the answer is only the other work that changes them (open pull requests, work folders without one, pushed branches; your own is left out).',
+    inputSchema: { section: z.string().max(40).optional().describe('Name of one group, for all its lines'), files: z.array(z.string().max(300)).min(1).max(20).optional().describe('Repository paths of files or folders: only the other work that changes them (section is not used)') },
     annotations: ro,
-  }, async ({ section }) => {
-    const r = await get(base, f, `/api/app-docs/status${section ? `?name=${enc(section)}` : ''}`)
+  }, async ({ section, files }) => {
+    const r = await get(base, f, files ? `/api/app-docs/works?files=${enc(files.join('\n'))}&chat=${enc(opts.appChat!)}` : `/api/app-docs/status${section ? `?name=${enc(section)}` : ''}`)
+    return r.ok ? text((r.body as { text: string }).text) : r.error
+  })
+  // 앱을 고치는 대화와 중앙만 (12/27): 매 차례에 넣지 않고, 오류를 다룰 때 스스로 읽는다
+  if (opts.appChat || opts.central) server.registerTool('history_read', {
+    title: 'App history',
+    description: 'With activity: what changed in this app in the last 90 days, newest first, up to 10 lines (git = pull requests merged into the app, run = conversations the app opened, setting = changed settings, app = restarts and tidying); use it to see what changed around the time a problem began. Without activity: errors this app recorded on this computer: crashed agent conversations, server errors and failed automatic jobs, equal ones grouped with their count, last time and whether a pull request already fixed them. Read it when you handle an app bug, before you look for the cause. Without id: up to 10 lines; q narrows by words. With id (e-3fa9c1): that error with its text and conversations.',
+    inputSchema: { q: z.string().max(200).optional().describe('Words the error or activity must contain'), id: z.string().max(20).optional().describe('One error, for its details'), activity: z.enum(['all', ...ACTIVITY_KINDS]).optional().describe('Read activity instead of errors: all, or one kind') },
+    annotations: ro,
+  }, async ({ q, id, activity }) => {
+    const r = activity ? await get(base, f, `/api/app-history/activity?${activity === 'all' ? '' : `kind=${activity}&`}${q ? `q=${enc(q)}` : ''}`) : await get(base, f, `/api/app-history/errors?${id ? `id=${enc(id)}` : q ? `q=${enc(q)}` : ''}`)
     return r.ok ? text((r.body as { text: string }).text) : r.error
   })
 

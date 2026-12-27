@@ -16,8 +16,6 @@
 .ex-tools .icon-btn { display: inline-grid; }
 .ex-tools .icon-btn svg { stroke-width: 2.4; }
 .ex-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
-.ex-chip { cursor: pointer; }
-.ex-chip:hover { background: var(--bg-hover); }
 .ex-pop-wrap { position: relative; display: inline-flex; }
 /* 컴파일 설정 · 내보내기 창: 가운데 (10/7 19:49). 머리 · 아래 버튼은 고정, 가운데 한 곳만 스크롤 (저자 후보 칸을 따로 스크롤하지 않는다) */
 .ex-overlay { align-items: center; padding-top: 0; }

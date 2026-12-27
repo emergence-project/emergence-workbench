@@ -1,7 +1,7 @@
 // 네트워킹: 사람 목록과 사람마다 노트 참고 문헌에 있는 그 사람의 논문 (10/4 피드백)
 import fs from 'node:fs'
 import path from 'node:path'
-import { isAuthorOf, mergePeople, orgOf, paperKeys, personId, suggestPeople, type Person } from '@rw/core'
+import { isAuthorOf, mergePeople, orgOf, paperKeys, peopleOverLimit, personId, suggestPeople, type Person } from '@rw/core'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/network'
 import { parseBody, replies } from '../contract.js'
@@ -131,6 +131,13 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
     return { suggestions }
   })
 
+  /** 한도를 넘는 값은 setPeople이 말없이 자르므로, 넘으면 저장하지 않고 까닭을 답한다 (12/27 피드백) */
+  const savePeople = (list: Person[]) => {
+    const over = peopleOverLimit(list)
+    if (over) throw new WorkbenchError(400, over)
+    registry.setPeople(list)
+  }
+
   /** 네트워킹에서 더한 사람 목록 전체를 바꾼다 (저자와 소속은 그대로) */
   app.put('/api/network/people', replies(C.PeopleList), async (req): Promise<C.PeopleList> => {
     const body = parseBody(C.SavePeopleBody, req.body)
@@ -142,7 +149,7 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
       if (first) throw new WorkbenchError(409, t(`같은 이름의 사람이 이미 있습니다: ${first}`, `A person with this name already exists: ${first}`))
       names.set(id, p.name)
     }
-    registry.setPeople(body.people)
+    savePeople(body.people)
     if (body.renamed) movePerson(configDir, body.renamed.from, body.renamed.to)
     return { people: people() }
   })
@@ -166,7 +173,7 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
     const rest = (view.excluded ?? []).filter((k) => !keys.includes(k))
     const next = excluded ? [...rest, paper] : rest
     const list = registry.people, has = list.some((p) => personId(p.name) === view.id)
-    registry.setPeople(has ? list.map((p) => (personId(p.name) === view.id ? { ...p, excluded: next } : p)) : [...list, { name: view.name, excluded: next }])
+    savePeople(has ? list.map((p) => (personId(p.name) === view.id ? { ...p, excluded: next } : p)) : [...list, { name: view.name, excluded: next }])
     return { people: people() }
   })
 
@@ -279,6 +286,6 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
         }
       } finally { running = false }
     }
-    repeat(app, { first: 60_000, every: opts.peoplePapersMs, run: sweep })
+    repeat(app, { name: '사람의 새 논문 찾기', first: 60_000, every: opts.peoplePapersMs, run: sweep })
   }
 }

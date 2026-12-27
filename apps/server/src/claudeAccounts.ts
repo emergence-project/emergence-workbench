@@ -155,11 +155,15 @@ export class ClaudeAccounts {
   /** 그 계정으로 Claude가 답했다: 만료 표시를 지운다 */
   works(dir: string | undefined): void { this.mark(dir, false) }
 
-  /** 에이전트 프로세스에 더할 환경. 이 컴퓨터 계정이면 기본 계정이 다른 계정이어도 이 컴퓨터 폴더로 못 박는다 */
+  /**
+   * 에이전트 프로세스에 더할 환경. 이 컴퓨터 계정인데 기본 계정이 다른 계정이면 claudeEnv가 넣은 그 계정의 폴더를 되돌린다:
+   * Claude는 폴더를 못 박지 않고 빈 값으로 알리고(usageEnv, 받는 쪽 envFor가 변수를 뺀다), Codex는 이 컴퓨터 폴더로 못 박는다
+   */
   env(id: string | undefined): Record<string, string> {
     const dir = this.dirOf(id)
     if (dir) return { [this.spec.envVar]: dir }
-    return this.base() ? { [this.spec.envVar]: this.spec.defaultDir(this.opts.home) } : {}
+    if (!this.base()) return {}
+    return this.kind === 'claude' ? this.usageEnv(DEFAULT_ACCOUNT) : { [this.spec.envVar]: this.spec.defaultDir(this.opts.home) }
   }
 
   /** 기본 계정 (이 컴퓨터면 undefined). 고른 계정이 지워졌으면 이 컴퓨터 */
@@ -226,7 +230,7 @@ export class ClaudeAccounts {
   }
 
   /**
-   * 사용량을 물을 때 넘길 환경. 더한 계정은 그 폴더를 CLAUDE_CONFIG_DIR로 못 박는다.
+   * 사용량을 물을 때와 「이 컴퓨터」 Claude 대화를 띄울 때(env) 넘길 환경. 더한 계정은 그 폴더를 CLAUDE_CONFIG_DIR로 못 박는다.
    * 「이 컴퓨터」는 못 박지 않는다 (12/1 맥에서 확인: 이 컴퓨터 줄의 한도만 채워지지 않았다). CLAUDE_CONFIG_DIR을 기본 폴더(~/.claude)로 적어 주면
    * Claude Code는 설정 파일을 ~/.claude.json이 아니라 ~/.claude/.claude.json에서, 로그인을 다른 키체인 항목에서 찾아 「로그인 안 함」이 되고 한도가 오지 않는다.
    * 빈 값 = 이 서버가 받은 환경 그대로 (기본 계정을 다른 계정으로 골라 claudeEnv가 그 폴더를 넣었어도 뺀다, agentRunner.ts envFor)

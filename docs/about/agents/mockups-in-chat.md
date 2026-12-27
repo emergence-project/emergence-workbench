@@ -17,6 +17,9 @@ code:
   - apps/web/src/PictureChat.tsx
   - apps/web/src/ChatItemBody.tsx
   - apps/web/src/pictureMarks.ts
+  - apps/web/src/MarkLayer.tsx
+  - apps/web/src/markPage.ts
+  - apps/server/src/mockupPlace.ts
   - apps/server/src/agentMockupChats.ts
   - apps/server/src/agentMockupAsk.ts
   - apps/server/src/agentMockupText.ts
@@ -24,7 +27,7 @@ code:
 ---
 <!-- ko -->
 - **시안을 대화에서 바로**(11/19): 앱 고치기 대화는 화면 시안을 자기 작업 폴더의 `mockups/`에 그림(png)과, 있으면 html로 만들고 그 경로를 글과 보고에 적습니다. 대화 글 · 사용자의 지시에 그 경로가 나오면 글 아래에 시안 그림이 작게 보이고, 누르면 앱 안에서 크게 봅니다. 「새 창에서 열기」는 html이, 없으면 그림이 열립니다.
-- **그림 + 대화**(12/18, 11/23 시안 지시를 바꿈): 크게 본 시안 옆에 이 대화가 그대로 보입니다. 앞 대화를 처음부터 올려 읽을 수 있고, 시안이 나온 답에 맞춰 열립니다. 입력란에는 그 시안이 붙고, 보내면 이 대화의 보통 지시로 갑니다(일하는 중이면 그 차례에 섞어 읽음). 그림 위 알약 막대의 「댓글」(12/22)을 켜고 그림을 누르면 점, 끌면 영역 옆에 댓글 칸이 열립니다. 「보내기」는 그 말과 위치(그림 대비 % · 픽셀)를 이 대화로 바로 보내고, 「모으기」는 ①②로 옆 입력란에 붙입니다. 막대로 그림을 키우고 줄이기도 합니다. 입력란이 없는 대화(다른 컴퓨터의 대화 등)에는 「댓글」이 없습니다. 같은 부품(`PictureChat`)이 대화 글 속 그림 · pdf 링크도 엽니다(에이전트 답 읽기). 창의 위 줄은 그림 쪽(이름 · 단추)과 대화 쪽(접기 · ×)으로 나뉘고, 두 칸 사이와 위 줄 아래에 경계선이 있습니다(12/23).
+- **그림 + 대화**(12/18, 11/23 시안 지시를 바꿈): 크게 본 시안 옆에 이 대화가 그대로 보입니다. 앞 대화를 처음부터 올려 읽을 수 있고, 시안이 나온 답에 맞춰 열립니다. 입력란에는 그 시안이 붙고, 보내면 이 대화의 보통 지시로 갑니다(일하는 중이면 그 차례에 섞어 읽음). 그림 위 알약 막대의 「댓글」(12/22)을 켜고 그림을 누르면 점, 끌면 영역 옆에 댓글 칸이 열립니다. 「보내기」는 그 말과 위치(그림 대비 % · 픽셀)를 이 대화로 바로 보내고, 「모으기」는 ①②로 옆 입력란에 붙입니다. 긴 시안 html은 스크롤한 만큼 더해 쪽 전체 기준으로 위치를 적고, 표시한 곳의 글도 함께 보냅니다. 스크롤하면 표시도 따라 움직입니다(12/27). 막대로 그림을 키우고 줄이기도 합니다. 입력란이 없는 대화(다른 컴퓨터의 대화 등)에는 「댓글」이 없습니다. 같은 부품(`PictureChat`)이 대화 글 속 그림 · pdf 링크도 엽니다(에이전트 답 읽기). 창의 위 줄은 그림 쪽(이름 · 단추)과 대화 쪽(접기 · ×)으로 나뉘고, 두 칸 사이와 위 줄 아래에 경계선이 있습니다(12/23).
 - 앱은 그 대화 작업 폴더의 `mockups/` 안 그림 · html만 내주고, 그 밖을 가리키는 파일은 막습니다.
 - PR을 합치거나 대화를 보관해 작업 폴더를 치운 뒤에도(11/25) 시안은 앱 설정 폴더에 남아 대화에서 그대로 보이고, 대화를 지우면 함께 지웁니다.
 - **시안 카드**(11/30): 화면을 바꾸기 전에는 시안 카드로 사용자에게만 진행을 묻습니다. 중앙은 시안 카드에 답하지 않습니다. 시안이 둘 이상이면 카드에 「시안 3개」처럼 수를 보이고, 그림을 카드 폭에 맞춰 나란히 줄입니다(12/27).
@@ -63,12 +66,16 @@ code:
   - 출처: 사용자 결정(12/22 「공통적으로 사용할 수 있도록 해줘」)
 - **대화에서 무엇을 열어도 그 대화는 옆에 남는다. 그 프로젝트의 사이드바에서는 가운데 탭, 그 밖에서는 「그림 + 대화」 창으로 연다. 이 창은 그림뿐 아니라 표 · 글 · 웹 쪽 · 파일도 보인다(사용자 승인, 명세 124).** (2026-12-22)
   - 까닭: 에이전트 화면에서 작업물을 누르면 프로젝트 화면으로 옮겨 가, 보던 대화로 바로 돌아오지 못했다. 누르자마자 가운데 탭으로 옮기는 안은 잠깐 볼 때도 화면이 통째로 바뀌고, 대화 없는 팝업은 고칠 점을 말할 수 없어 고르지 않았다.
-  - 다시 볼 때: 크게 본 창에서 바로 고치고 싶다고 할 때, 늘 「탭으로 열기」를 누를 때.
+  - 다시 볼 때: 늘 「탭으로 열기」를 누를 때.
   - 출처: 사용자 결정(12/22 「일관된 규칙을 세워보자」, 시안을 본 뒤 「진행」)
+- **크게 본 작업물을 그 창에서 바로 고친다. 막대에 가운데 탭과 같은 「보기 · 수정 · 저장」을 둔다(사용자 결정).** (2026-12-27)
+  - 까닭: 고칠 곳을 보고도 탭으로 옮겨야 고칠 수 있었다. 처음에는 크게 보기에서 댓글과 확대만 하기로 했다(명세 124).
+  - 다시 볼 때: 저장하지 않은 것을 묻는 창이 자주 방해가 될 때.
+  - 출처: 사용자 결정(12/27 피드백 「크게보기 창에서도 바로 편집할 수 있으면」, 시안을 본 뒤 「추천대로 하자」)
 
 <!-- en -->
 - **Mockups right in the conversation** (11/19): an app fix puts screen mockups in `mockups/` of its work folder as a picture (png) and, if it made one, html, and writes the path in its text and report. When that path appears in an agent's text or the user's message, a small picture of the mockup shows under it; click it to view it large in the app. "Open in a new window" opens the html, or the picture when there is no html.
-- **Picture + conversation** (12/18, replaces the 11/23 mockup instruction box): the large mockup shows this conversation beside it as it is. The user can scroll up through the whole conversation, and it opens at the reply that showed the mockup. The mockup is attached to the input, and a sent message goes to this conversation as a normal message (read within the current turn if the agent is working). Turn on "Ask" in the pill bar above the picture (12/22), then click the picture for a point or drag for an area, and an input opens beside it. "Send" sends the words and the position (% and pixels of the picture) to this conversation right away; "Collect" adds them to the input beside the picture, numbered ①②. The bar also zooms the picture. A conversation without an input (one on another computer, for example) has no "Ask". The same part (`PictureChat`) also opens picture and pdf links in conversation text (Reading agent replies). The top row splits into a picture side (name, buttons) and a conversation side (fold, ×), with border lines between the two parts and under the row (12/23).
+- **Picture + conversation** (12/18, replaces the 11/23 mockup instruction box): the large mockup shows this conversation beside it as it is. The user can scroll up through the whole conversation, and it opens at the reply that showed the mockup. The mockup is attached to the input, and a sent message goes to this conversation as a normal message (read within the current turn if the agent is working). Turn on "Ask" in the pill bar above the picture (12/22), then click the picture for a point or drag for an area, and an input opens beside it. "Send" sends the words and the position (% and pixels of the picture) to this conversation right away; "Collect" adds them to the input beside the picture, numbered ①②. On a long html mockup the position counts the scrolled distance, so it is relative to the whole page, and the text at the marked place is sent too. The marks move with the page when it scrolls (12/27). The bar also zooms the picture. A conversation without an input (one on another computer, for example) has no "Ask". The same part (`PictureChat`) also opens picture and pdf links in conversation text (Reading agent replies). The top row splits into a picture side (name, buttons) and a conversation side (fold, ×), with border lines between the two parts and under the row (12/23).
 - The app serves only pictures and html inside `mockups/` of that conversation's work folder and blocks files that point elsewhere.
 - After the work folder is cleared when the pull request is merged or the conversation is archived (11/25), mockups stay in the app settings folder and still show in the conversation; deleting the conversation deletes them too.
 - **Mockup card** (11/30): before changing a screen, the agent asks the user alone, with a mockup card, whether to go ahead. Central does not answer mockup cards. With two or more mockups the card shows how many ("3 mockups") and shrinks the pictures to fit side by side in its width (12/27).
@@ -107,5 +114,9 @@ code:
   - Source: user decision (12/22)
 - **Whatever the user opens from a conversation, that conversation stays beside it. From that project's sidebar it opens as a tab in the center, from anywhere else in the "picture + conversation" view, which now also shows tables, texts, web pages and files (user approval, spec 124).** (2026-12-22)
   - Why: clicking an output on the agent page moved to the project page, with no direct way back to the conversation. Not chosen: moving to a center tab at once with the conversation in the sidebar (the whole screen changes even for a quick look); a popup without the conversation (no way to say what to fix).
-  - Revisit when: the user wants to edit right in the large view, or always presses "Open in a tab".
+  - Revisit when: the user always presses "Open in a tab".
   - Source: user decision (12/22)
+- **An output shown large is edited right in that window. Its bar has the same "View", "Edit" and "Save" as the center tab (user decision).** (2026-12-27)
+  - Why: the user saw what to change but had to move to a tab to change it. At first the large view only had comments and zoom (spec 124).
+  - Revisit when: the question about unsaved edits gets in the way too often.
+  - Source: user decision (12/27 feedback, "go with the recommendation" after the mockup)

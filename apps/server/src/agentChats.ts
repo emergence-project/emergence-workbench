@@ -18,7 +18,7 @@ import type { AskAnswer, Attach, Chat, ChatItem, ChatMode, ChatRow, ChatSettings
 export { appEnv } from './appWorktree.js'
 import { autoCustom, autoOf, convKindOf, heavySentence, heavyTyped } from '@rw/core'
 import { startOf } from './agentStartTrust.js'
-import { AUTO_CELLS, keepOn } from './agentTrustNarrow.js'
+import { AUTO_CELLS, keepOn, pickPerm } from './agentTrustNarrow.js'
 import { expirePermissionCards } from './agentChatCards.js'
 import { nothingChanged, restoredPrompt } from './agentAskRestore.js'
 import { noteToolsOff } from './agentNoteTools.js'
@@ -161,17 +161,10 @@ export class AgentChats extends AgentChatsResume {
   /** 읽기만 · 모드 · 모델 · 생각 깊이 · 계정 (다음 차례부터) */
   settings(id: string, s: ChatSettings): Chat {
     const c = this.must(id)
-    if (s.write) c.write = s.write
-    if (s.mode) c.mode = s.mode === 'plan' && c.agent !== 'claude-code' ? 'ask' : s.mode
-    // 대화에서 바꾼 것은 직접 고른 것 (12/1, 다음 PR의 「좁힐 때 따라가기」가 이것으로 가른다)
-    if (s.write || s.mode) c.modeBy = 'pick'
     if (s.model || s.effort) c.modelBy = 'pick'
     // 토글만 바꾸면 권한은 종류를 따르는 채로 두되, 켠 칸은 그 대화에서 사용자가 켠 것 (설정을 좁혀도 낮추지 않는다, agentTrustNarrow.ts)
     if (s.auto && !s.write && !s.mode) keepOn(c, AUTO_CELLS.filter((k) => s.auto![k] && !autoOf(c)[k]))
-    // 토글: 같이 보내면 그 값, 권한 이름만 바꾸면 그 이름의 기본값으로. 기본값과 같으면 두지 않는다
-    if (s.auto) c.auto = s.auto
-    else if (s.write || s.mode) delete c.auto
-    if (c.auto && !autoCustom(c)) delete c.auto
+    pickPerm(c, { ...s, ...(s.mode === 'plan' && c.agent !== 'claude-code' && { mode: 'ask' as const }) })
     if (s.model) c.model = startModel(c.agent, s.model)
     if (s.effort) c.effort = s.effort
     if (s.account) switchAccount(c, s.account, this.deps.accounts)
@@ -242,7 +235,7 @@ export class AgentChats extends AgentChatsResume {
     if (c.askMeta) { const { [it.id]: _, ...rest } = c.askMeta; c.askMeta = Object.keys(rest).length ? rest : undefined }
     const plan = it.plan !== undefined
     // 바뀐 것이 있으면 「늘」은 받지 않고 한 번으로 (카드도 그때 「늘」을 숨긴다)
-    const answer: AskAnswer = a === 'always' && (it.once || plan || !it.since || !nothingChanged(it.since)) ? 'allow' : a
+    const answer: AskAnswer = a === 'always' && ((it.once && !it.untilMerge) || plan || !it.since || !nothingChanged(it.since)) ? 'allow' : a
     it.answer = answer
     if (answer !== 'deny' && more.typed) it.typed = more.typed
     if (answer === 'deny' && more.note) it.note = clip(more.note, 2000)
@@ -251,10 +244,10 @@ export class AgentChats extends AgentChatsResume {
       if (meta.turnOn) keepOn(c, [meta.turnOn])
       if (meta.turnOn === 'edit') c.mode = 'edit'
       else if (meta.turnOn) c.auto = { ...autoOf({ write: c.write, mode: c.mode, ...(c.auto && { auto: c.auto }) }), [meta.turnOn]: true }
-      else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: meta.key, label: meta.label }]
+      else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: meta.key, label: meta.label, ...(it.untilMerge && { untold: true as const }) }]
     }
     if (answer !== 'deny' && plan) {
-      if (more.mode) { c.mode = more.mode; c.modeBy = 'pick' } // 승인 때 고른 단계는 직접 고른 것
+      if (more.mode) pickPerm(c, { mode: more.mode }) // 승인 때 고른 단계는 직접 고른 것
       else if (c.mode === 'plan') c.mode = 'ask'
     } else if (answer !== 'deny' && meta) c.preAllowed = { match: meta.match, key: meta.key, ...(it.heavy && more.typed && { typed: true as const }) } // 무거운 카드는 친 문장이 있어야 (12/9). 버튼으로 허락한 삭제 카드는 다시 켠 뒤 새 카드로 다시 묻는다(그사이 지울 것이 바뀌었을 수 있다, 12/25 검토 6)
     reopen = expirePermissionCards(c) // 이어 간 뒤 다른 옛 허락 카드에 답하면 끝난 일을 다시 시킨다 (12/22)

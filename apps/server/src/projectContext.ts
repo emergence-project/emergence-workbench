@@ -3,7 +3,7 @@
 import { listMaterials, type BibEntry } from './materials.js'
 import { allManuscripts } from './manuscript.js'
 import { projectConceptRefs } from './noteList.js'
-import { detex } from './papers.js'
+import { detex } from './bibText.js'
 import type { Workbench } from './workbench.js'
 
 export const CONTEXT_MAX = 3000

@@ -1,8 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buildDevStatus, devStatusText, readTodo, specOverlaps, specOverlapText, statusLine, statusNames, type DevStatusInput, type GatheredWork, type GatheredWorkItem, type StatusPr } from './dev-status.mjs'
-import { linkSpecPrs, readSpecDoc } from './spec-doc.mjs'
+import { buildDevStatus, devStatusText, fileWorks, fileWorksText, readTodo, specOverlaps, specOverlapText, statusLine, statusNames, type DevStatusInput, type GatheredWork, type GatheredWorkItem, type StatusPr } from './dev-status.mjs'
+import { readSpecDoc } from './spec-doc.mjs'
+import { linkSpecPrs } from './spec-progress.mjs'
 
 const at = '2026-12-24T12:00:00.000Z', long = '2026-12-20T00:00:00Z'
 const pr = (n: number, o: Partial<StatusPr> = {}): StatusPr => ({ number: n, title: `PR ${n}`, branch: `claude/app-0000000${n}`, files: [`apps/f${n}.ts`], updatedAt: at, url: `https://example.com/${n}`, trusted: true, ci: 'ok', ...o })
@@ -209,8 +210,57 @@ describe('PR 없는 일과 부딪히는 파일 (명세 135)', () => {
   })
   it('읽지 못했으면 없다고 하지 않는다', () => {
     expect(devStatusText(status([], [], '', { work: null }))).toContain('### PR 없는 일 (모름)\n작업 폴더와 브랜치를 읽지 못했습니다.')
+    // 까닭은 앱 안(아직 모으는 중)과 앱 밖(때가 지남)이 다르다
+    const why = (workWhy?: 'collecting' | 'stopped' | 'cut') => group(status([], [], '', { work: null, workWhy }), 'work').note!.ko
+    expect(why()).not.toMatch(/앱/)
+    expect(why('collecting')).toContain('아직 모으는 중입니다. 잠시 뒤 다시 봅니다.')
+    expect(why('cut')).toContain('시간 안에 다 견주지 못했습니다'); expect(why('cut')).not.toContain('잠시 뒤')
+    expect(why('stopped')).toContain('앱이 작업 폴더와 브랜치를 시간 안에 다 견주지 못했습니다'); expect(why('stopped')).not.toMatch(/모으는 중|앱을 켜/)
+    expect(fileWorks(['a.ts'], { prs: [], work: null, workWhy: 'cut', at, prsAt: at }).gaps.map((g) => g.ko)).toEqual([`${why('cut')} PR 없는 일과는 견주지 못했습니다.`])
     expect(devStatusText(status([], [], '', { work: work([], { missed: 2 }) }))).toContain('작업 폴더 2개는 읽지 못했습니다.')
     expect(devStatusText(status())).not.toContain('PR 없는 일')
+  })
+  it('모으지 못했으면 겹치는 파일도 「모름」이고, 앞서 모은 것이면 그 때를 적는다', () => {
+    const prs = [pr(1, { files: ['apps/a.ts'] }), pr(2, { files: ['apps/a.ts'] })]
+    expect(group(status([], prs, '', { work: null }), 'clash')).toMatchObject({ rows: [], unknown: true })
+    // 모으는 중일 때만 모으는 중이라고 한다
+    for (const [workWhy, now] of [['collecting', '지금 것은 모으는 중입니다.'], ['stopped', '지금 것은 시간 안에 다 견주지 못했습니다.'], [undefined, '지금 것은 읽지 못했습니다.']] as const) {
+      const old = work([item('branch:x')], { asOf: at })
+      expect(group(status([], prs, '', { work: old, workWhy }), 'work').note!.ko).toContain(`에 모은 것입니다. ${now}`)
+      expect(fileWorks(['a.ts'], { prs: [], work: old, workWhy, at, prsAt: at }).gaps.map((g) => g.ko)).toEqual([expect.stringContaining(`에 모은 것입니다. ${now}`)])
+    }
+  })
+  it('맨 위 폴더를 주면 모든 파일과 견주고, 저장소 밖의 경로는 견주지 못했다고 한다', () => {
+    const o = { prs: [pr(1, { files: ['apps/a.ts'] })], work: work([item('branch:x', { files: ['b.md'] })]), at, prsAt: at }
+    for (const p of ['.', './', '/', './/', 'apps/..']) {
+      const r = fileWorks([p], o)
+      expect([r.rows.length, r.gaps], p).toEqual([2, []])
+      expect(fileWorksText([p], r)).toContain('찾은 파일: 저장소 전체')
+    }
+    expect(fileWorks(['./apps//x/../a.ts'], o).rows).toHaveLength(1)
+    for (const p of ['/apps/a.ts', '../apps', 'apps/*']) {
+      const r = fileWorks([p], o)
+      expect([r.rows, r.gaps.map((g) => g.ko)], p).toEqual([[], [`저장소 안의 경로가 아니라서 견주지 못했습니다: ${p}`]])
+    }
+  })
+  it('겹치는 일의 대화를 링크로 적는다', () => {
+    const chat = (id: string, title: string, branch: string) => ({ id, title, branch, state: 'idle', live: true })
+    const r = fileWorks(['a.ts'], { prs: [pr(1, { branch: 'claude/p', files: ['a.ts'] })], work: work([item('branch:x', { files: ['a.ts'] })]), chats: [chat('2026-12-27-aa', '고치기', 'claude/p'), chat('2026-12-27-bb', '[급함] 일', 'x')], at, prsAt: at })
+    expect(fileWorksText(['a.ts'], r)).toContain('대화 [고치기](#/agent/2026-12-27-aa): a.ts')
+    expect(fileWorksText(['a.ts'], r)).toContain('대화 [\\[급함\\] 일](#/agent/2026-12-27-bb): a.ts')
+  })
+  it('파일을 주면 그 파일을 고치는 다른 일만: PR 없는 일도 나오고, 자기 일은 빼고, 멈춘 일과 다른 계정의 PR은 수만 센다', () => {
+    const list = [item('branch:x', { files: ['apps/a.ts', 'far.ts'] }), item('branch:mine'), item('branch:old', { updated: long }), own(1, { folders: [{ name: 'c', chat: true }], files: ['lib/new.ts'] })]
+    const prs = [pr(1, { files: ['apps/z.ts'] }), pr(2, { files: ['apps/a.ts'], updatedAt: long }), pr(3, { trusted: false, title: 'EVIL', files: ['apps/a.ts'] })]
+    const o = { prs, work: work(list), at, prsAt: at, not: 'mine' }, r = fileWorks(['apps/a.ts', './lib/'], o)
+    expect(r.rows.map((x) => [x.name.ko, x.files])).toEqual([['PR #1 PR 1', ['lib/new.ts']], ['브랜치 x', ['apps/a.ts']]])
+    expect([r.idle, r.others, r.gaps]).toEqual([2, 1, []])
+    const text = fileWorksText(['apps/a.ts', 'lib'], r, 1)
+    expect(text).toContain('외 1개'); expect(text).toContain('사흘 넘게 멈춘 일 2개'); expect(text).not.toContain('EVIL')
+    // 이름의 앞부분만 같은 파일은 다른 파일이다
+    expect(fileWorks(['apps/a'], o).rows).toEqual([])
+    // 보지 못한 것은 없다고 하지 않는다
+    expect(fileWorks(['none.ts'], { prs: [], work: null, at }).gaps).toHaveLength(2)
   })
   it('C5 맡으려는 명세의 영역과 겹치는 일을 고르고, 이미 맡은 일과 멈춘 일은 뺀다', () => {
     const spec = readSpecDoc(specText('9 맡을 명세', { paths: '- `apps/a.ts`\n- `lib/`' }), { file: f(9) })

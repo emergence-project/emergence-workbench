@@ -1,3 +1,5 @@
+import { PEOPLE_LIMITS } from './profileLimits.js'
+
 /**
  * 네트워킹의 사람 (10/4 피드백 "사이드 바에 사람들을 두자 … 사람마다 개별 페이지").
  * 저자와 소속(authors)에 있는 사람은 저절로 들어오고, 관심 있는 연구자를 따로 더할 수 있다 (앱 설정 config.yaml의 people:).
@@ -28,9 +30,7 @@ export interface Person {
   excluded?: string[]
 }
 
-const MAX_PEOPLE = 100
-const MAX_LINE = 200
-const MAX_EXCLUDED = 500
+const { list: MAX_PEOPLE, line: MAX_LINE, excluded: MAX_EXCLUDED } = PEOPLE_LIMITS
 
 const oneLine = (v: unknown): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, MAX_LINE) : '')
 
@@ -42,12 +42,12 @@ export function normalizePeople(raw: unknown): Person[] {
     const p = r as Record<string, unknown>
     const name = oneLine(p.name)
     if (!name || out.some((x) => personId(x.name) === personId(name))) continue
-    const aliases = Array.isArray(p.aliases) ? p.aliases.map(oneLine).filter(Boolean).slice(0, 10) : []
+    const aliases = Array.isArray(p.aliases) ? p.aliases.map(oneLine).filter(Boolean).slice(0, PEOPLE_LIMITS.aliases) : []
     const note = oneLine(p.note)
-    const tags = Array.isArray(p.tags) ? [...new Set(p.tags.map(oneLine).filter(Boolean))].slice(0, 10) : []
-    const affiliations = Array.isArray(p.affiliations) ? p.affiliations.map(oneLine).filter(Boolean).slice(0, 5) : []
+    const tags = Array.isArray(p.tags) ? [...new Set(p.tags.map(oneLine).filter(Boolean))].slice(0, PEOPLE_LIMITS.tags) : []
+    const affiliations = Array.isArray(p.affiliations) ? p.affiliations.map(oneLine).filter(Boolean).slice(0, PEOPLE_LIMITS.affiliations) : []
     const email = oneLine(p.email)
-    const emails = Array.isArray(p.emails) ? [...new Set(p.emails.map(oneLine).filter((e) => e && e !== email))].slice(0, 5) : []
+    const emails = Array.isArray(p.emails) ? [...new Set(p.emails.map(oneLine).filter((e) => e && e !== email))].slice(0, PEOPLE_LIMITS.emails) : []
     const homepage = /^https?:\/\//i.test(oneLine(p.homepage)) ? oneLine(p.homepage) : ''
     const s2 = /^\d{1,15}$/.test(oneLine(p.s2)) ? oneLine(p.s2) : ''
     const excluded = Array.isArray(p.excluded) ? [...new Set(p.excluded.map(oneLine).filter(Boolean))].slice(-MAX_EXCLUDED) : []

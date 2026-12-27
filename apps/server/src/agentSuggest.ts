@@ -138,6 +138,18 @@ function anchored(hunks: Hunk[], base: string[], cur: string[]): Span[] {
   return out
 }
 
+/** 새 문단만 넣는 제안: 있던 글은 그대로이고 그 앞이나 뒤에 문단이 붙는다 (anchored가 앞 문단과 묶은 것) */
+export const addsOnly = (s: Pick<Suggestion, 'before' | 'after'>): boolean =>
+  !!s.before && ((s.after.startsWith(s.before) && /^[ \t]*\r?\n[ \t]*\r?\n/.test(s.after.slice(s.before.length)))
+    || (s.after.endsWith(s.before) && /\n[ \t]*\r?\n$/.test(s.after.slice(0, -s.before.length))))
+
+/**
+ * 새 제안(next)이 앞의 제안(was)을 갈음하는가. 같은 문단에 다시 온 제안은 갈음한다. 다만 어느 한쪽이 새 문단만 넣는 제안이면 서로 다른 글이므로,
+ * 같은 대화가 보냈거나 글까지 같을 때만 갈음한다 (12/27 사용자 결정: 다른 대화의 새 문단은 둘 다 남긴다). 대화를 모르면(앱 밖 에이전트) 남기는 쪽
+ */
+export const replaces = (next: Pick<Suggestion, 'before' | 'after'> & { chat?: string | undefined }, was: Pick<Suggestion, 'before' | 'after' | 'chat'>): boolean =>
+  next.before === was.before && ((!addsOnly(next) && !addsOnly(was)) || (!!next.chat && next.chat === was.chat) || next.after === was.after)
+
 /**
  * 글이 든 자리. 여러 곳이면 문단 전체가 같은 곳만, 그래도 여럿이면 그 절 안의 것만 본다: 「## 증명」이 「## 증명 (B)」에도 들어 있어
  * 승인할 수 없는 제안이 됐다 (12/27). 하나로 좁혀지지 않으면 -1

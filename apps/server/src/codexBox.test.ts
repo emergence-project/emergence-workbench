@@ -8,7 +8,7 @@ import { PassThrough } from 'node:stream'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MCP_NAME } from './agentPolicy.js'
 import { sandboxFor } from './agentSandbox.js'
-import { CODEX_PROFILE, codexBoxArgs, codexBoxBrief, codexBoxed, codexBoxFor, MCP_LEFT, ownConfig, PROBE, probeHeld, remoteLogin, UNBOXED, unboxedWhy } from './codexBox.js'
+import { CODEX_PROFILE, CODEX_TESTED, codexBoxArgs, codexBoxBrief, codexBoxed, codexBoxFor, MCP_LEFT, NODE_FLAGS, ownConfig, PROBE, probeHeld, remoteLogin, UNBOXED, unboxedWhy } from './codexBox.js'
 import { CLOSED_TOP } from './agentResearchWrite.js'
 import { accessAt, codexProfile, toml, type CodexProfile } from './codexProfile.js'
 import { commitable, commitInBox } from './codexCommit.js'
@@ -133,6 +133,8 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
     // 폴더 옮기기 · 지우기가 막히는 한계를 미리 알린다. 읽기만 하는 대화에는 쓸 폴더가 없어 적지 않는다
     const told = (pinned: boolean, readOnly = false) => codexBoxBrief({ app: false, readOnly, pinned, net: { sites: [], search: false }, ask: true, folders: '' })
     expect([told(true).includes('Folders there cannot be renamed or deleted'), told(false).includes('other folders can'), told(false).includes('Folders there cannot'), told(true, true).includes('renamed')]).toEqual([true, true, false, false])
+    // Node 스크립트 파일은 옵션을 붙여야 시작한다. 임시 폴더에서 돌릴 수 있으니 읽기만 하는 대화에도 알린다. 환경으로 모두에 넘기지는 않는다 (npm이 멈춘다)
+    for (const readOnly of [false, true]) expect(told(false, readOnly)).toContain(`run node ${NODE_FLAGS} <file>`)
     const say = (net: OpenNet, ask = true, app = false) => codexBoxBrief({ app, readOnly: false, pinned: app, net, ask, folders: '' })
     expect(say({ sites: '*', search: true })).toContain('public sites')
     expect(say({ sites: ['example.org'], search: false })).toMatch(/only these sites: example\.org\. For another site: call env_request.*Web search is off/)
@@ -207,7 +209,13 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
     })
     it.runIf(process.platform === 'darwin')('시험하지 않은 버전 · 폴더를 모르는 대화는 전의 길로 연다', async () => {
       const bin = fake('old', 'exit 0'), input = { cwd: proj, extraDirs: [], write: 'notes' as const, mode: 'ask' as const, chat: 'c', folders: { read: [], write: [], files: [] } }
-      expect(await codexBoxFor(input, cfg, bin, { ...process.env, FAKE_VERSION: 'codex-cli 0.171.0' })).toEqual({ why: 'version' })
+      for (const v of ['0.171.0', '0.181.0', '0.18.0']) expect(await codexBoxFor(input, cfg, bin, { ...process.env, FAKE_VERSION: `codex-cli ${v}` })).toEqual({ why: 'version' })
+      expect(await codexBoxFor(input, cfg, bin, { ...process.env, FAKE_VERSION: 'codex-cli 0.180.0-alpha.5.1' })).toEqual({ why: 'check' }) // 시험한 버전도 실제로 막히는지 보기 전에는 격리가 아니다
+      // 목록은 실행 중에 바뀌지 않는다. 시험 스크립트가 버전을 넘긴 그 부름만 버전 문을 지나고, 다음 부름에는 남지 않는다
+      expect(() => (CODEX_TESTED as string[]).push('0.181.')).toThrow(TypeError)
+      const next = { ...process.env, FAKE_VERSION: 'codex-cli 0.181.0' }
+      expect(await codexBoxFor(input, cfg, bin, next, undefined, '0.181.')).toEqual({ why: 'check' })
+      for (const trying of [undefined, '', '0.182.']) expect(await codexBoxFor(input, cfg, bin, next, undefined, trying)).toEqual({ why: 'version' })
       expect(await codexBoxFor({ ...input, folders: undefined }, cfg, bin, process.env)).toEqual({})
       expect(await codexBoxFor(input, cfg, bin, process.env)).toEqual({ why: 'check' })
       expect(await codexBoxFor({ ...input, folders: { ...input.folders, kept: null } }, cfg, bin, process.env)).toEqual({ why: 'check' }) // 보호 목록을 읽지 못함
@@ -329,6 +337,58 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
       expect(g('show', '--name-only', '--format=%s', commit).split('\n').filter(Boolean)).toEqual(['one', '*'])
       expect(g('status', '--porcelain')).toBe('?? a\n?? b')
       await expect(commitInBox(repo, cfg, ['*'], 'two', open)).rejects.toThrow()
+    })
+    // 12/27 피드백
+    it.runIf(canBox)('꾸민 .git 파일이 가리키는 다른 저장소에는 커밋하지 않고, 진짜 worktree와 하위 저장소에는 커밋한다', async () => {
+      const g = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+      const top = mk(home, 'commit4/top'), lib = mk(home, 'commit4/lib'), tree = path.join(home, 'commit4/tree')
+      for (const d of [top, lib]) { g(d, 'init', '-q'); named(d); g(d, 'commit', '-q', '--allow-empty', '-m', 'zero') }
+      g(top, 'worktree', 'add', '-q', '-b', 'side', tree); g(top, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'sub'); named(path.join(top, 'sub')); g(top, 'config', 'rerere.enabled', 'true')
+      const dot = path.join(top, '.git'), was = g(top, 'for-each-ref')
+      const forged = (name: string, to: (cwd: string) => string) => { const cwd = mk(home, 'commit4', name); fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${to(cwd)}\n`); fs.writeFileSync(path.join(cwd, 'a'), 'a'); return cwd }
+      const inside = forged('inside', (c) => { const f = mk(c, 'fake'); fs.writeFileSync(path.join(f, 'commondir'), dot); fs.copyFileSync(path.join(dot, 'HEAD'), path.join(f, 'HEAD')); return f })
+      for (const cwd of [inside, forged('direct', () => dot), forged('stolen', () => path.join(dot, 'worktrees/tree'))]) await expect(commitInBox(cwd, cfg, ['a'], 'bad', open), cwd).rejects.toMatchObject({ status: 409, message: expect.stringContaining('git worktree repair') })
+      expect(g(top, 'for-each-ref')).toBe(was)
+      for (const cwd of [tree, path.join(top, 'sub')]) { fs.writeFileSync(path.join(cwd, 'a'), 'a'); await commitInBox(cwd, cfg, ['a'], 'good', open); expect(g(cwd, 'log', '-1', '--format=%s')).toBe('good') }
+      expect(fs.existsSync(path.join(dot, 'rr-cache'))).toBe(false)
+    })
+    it.runIf(canBox)('worktree에서 되돌리던 중에 커밋하면 되돌리는 중이라는 표시가 남지 않고, 링크인 .git도 되가리키면 커밋한다', async () => {
+      const g = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+      const top = mk(home, 'commit5/top'), tree = path.join(home, 'commit5/tree'), own = path.join(top, '.git/worktrees/tree'), put = (d: string, s: string) => fs.writeFileSync(path.join(d, 'a'), s)
+      g(top, 'init', '-q'); named(top)
+      for (const s of ['1', '2', '3', '4']) { put(top, `${s}\n`); g(top, 'add', 'a'); g(top, 'commit', '-q', '-m', s) }
+      g(top, 'worktree', 'add', '-q', '-b', 'side', tree)
+      const marks = () => ['REVERT_HEAD', 'MERGE_MSG', 'AUTO_MERGE', 'sequencer'].filter((n) => fs.existsSync(path.join(own, n)))
+      // 하나를 되돌리다 부딪힌 것
+      expect(() => g(tree, 'revert', '--no-edit', 'HEAD~1')).toThrow(); expect(marks()).toContain('REVERT_HEAD')
+      put(tree, 'one\n'); await commitInBox(tree, cfg, ['a'], 'one', open); expect(marks()).toEqual([])
+      // 여럿을 되돌리다 마지막 것에서 부딪힌 것: 차례를 적은 폴더도 지운다
+      put(tree, 'two\n'); await commitInBox(tree, cfg, ['a'], 'two', open)
+      expect(() => g(tree, 'revert', '--no-edit', 'HEAD', 'HEAD~3')).toThrow(); expect(marks()).toEqual(expect.arrayContaining(['REVERT_HEAD', 'sequencer']))
+      put(tree, 'three\n'); await commitInBox(tree, cfg, ['a'], 'three', open); expect(marks()).toEqual([])
+
+      const apart = path.join(home, 'commit5/apart'), body = path.join(home, 'commit5/body')
+      g(home, 'init', '-q', `--separate-git-dir=${body}`, apart); named(apart); fs.rmSync(path.join(apart, '.git')); fs.symlinkSync(body, path.join(apart, '.git')); put(apart, 'a')
+      await expect(commitInBox(apart, cfg, ['a'], 'no', open)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('core.worktree') })
+      g(apart, 'config', 'core.worktree', apart); await commitInBox(apart, cfg, ['a'], 'yes', open); expect(g(apart, 'log', '-1', '--format=%s')).toBe('yes')
+    })
+    it('작업 폴더 밖의 본체에는 커밋이 쓰는 자리만 쓴다: 본체로 꾸민 폴더 안의 다른 저장소, 훅 · 설정에는 쓰지 못한다', () => {
+      const own = '/r/top/.git/worktrees/w', common = '/r/top/.git'
+      const writes = (body: { gitDir: string; commonDir: string }) => {
+        const rules = gitProfile(proj, cfg, { body }).split('\n').filter((l) => /^\((allow|deny) file-write\*/.test(l))
+        // 격리처럼 뒤의 줄이 이긴다
+        return (p: string) => rules.reduce((on, l) => {
+          const hit = l === '(deny file-write*)' || [...l.matchAll(/\(subpath "([^"]+)"\)/g)].some((m) => p === m[1] || p.startsWith(`${m[1]}/`)) || [...l.matchAll(/\(regex #"([^"]+)"\)/g)].some((m) => new RegExp(m[1]!).test(p))
+          return hit ? l.startsWith('(allow') : on
+        }, true)
+      }
+      const tree = writes({ gitDir: own, commonDir: common })
+      for (const p of [`${common}/objects/ab/c`, `${common}/refs/heads/w.lock`, `${common}/logs/refs/heads/w`, `${common}/packed-refs.lock`, `${own}/index.lock`, `${own}/next-index-1.lock`, `${own}/HEAD`, `${own}/COMMIT_EDITMSG`, `${own}/logs/HEAD`, `${own}/REVERT_HEAD`, `${own}/REVERT_HEAD.lock`, `${own}/AUTO_MERGE.lock`, `${own}/MERGE_MSG`, `${own}/sequencer/todo`, `${own}/sequencer`]) expect(tree(p), p).toBe(true)
+      for (const p of [`${common}/HEAD`, `${common}/index`, `${common}/REVERT_HEAD`, `${common}/sequencer/todo`, `${common}/config`, `${common}/Hooks/pre-commit`, `${common}/worktrees/x/HEAD`, `${own}/commondir`, `${own}/gitdir`, `${own}/config.worktree`, '/r/top/a']) expect(tree(p), p).toBe(false)
+      const sub = writes({ gitDir: '/r/top/.git/modules/s', commonDir: '/r/top/.git/modules/s' })
+      expect([sub('/r/top/.git/modules/s/index.lock'), sub('/r/top/.git/modules/s/objects/a'), sub('/r/top/.git/modules/s/config'), sub('/r/top/.git/index')]).toEqual([true, true, false, false])
+      const fake = writes({ gitDir: '/r/side/in', commonDir: '/r/side/in' })
+      for (const p of ['/r/side/in/theirs/.git/refs/heads/main', '/r/side/in/logs/theirs/.git/HEAD', '/r/side/in/objects/x/.GIT/index', '/r/side/in/theirs/a', '/r/side/in/AGENTS.md']) expect(fake(p), p).toBe(false)
     })
     it.runIf(canBox)('커밋이 실패하면 앱이 올린 것만 되돌리고, 전부터 올라 있던 것은 그대로 둔다', async () => {
       const repo = mk(home, 'commit3'), g = (...a: string[]) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim(), put = (f: string, s: string) => fs.writeFileSync(path.join(repo, f), s)

@@ -11,6 +11,7 @@ import { t } from './i18n'
 import { obj, store } from './store'
 import { MathText } from './parts/cardParts'
 import { Empty } from './parts/Empty'
+import { LinkChip } from './parts/LinkChip'
 import { Segmented } from './parts/Segmented'
 import { Tag } from './parts/Tag'
 import { TextButton } from './parts/Button'
@@ -191,7 +192,7 @@ function ListView({ ctx, notes, rid, onFocus, focus }: { ctx: ProofCtx; notes: N
                   <td>{s.title}</td>
                   <td><ProofMark p={p} /> {PROOF_TEXT[p]}</td>
                   <td>{s.uses.map((u) => byS.get(u)).filter((x): x is Statement => !!x).map((u) => (
-                    <button key={u.id} className="dep-chip" onClick={() => onFocus({ k: 'statement', id: u.id })}>{shortLabel(u)}</button>
+                    <LinkChip key={u.id} onClick={() => onFocus({ k: 'statement', id: u.id })}>{shortLabel(u)}</LinkChip>
                   ))}</td>
                 </tr>
               )]
@@ -209,7 +210,7 @@ function ListView({ ctx, notes, rid, onFocus, focus }: { ctx: ProofCtx; notes: N
                 <td><button className="link-like" onClick={() => onFocus({ k: 'derivation', id: b.id })} onDoubleClick={() => go({ page: 'part', rid, file: b.file })}><span className="ico" aria-hidden>{Icon.block}</span> {b.title}</button></td>
                 <td className="muted">{b.description && <MathText text={b.description} />}</td>
                 <td><StatusDot s={s} /> {statusLabel(s)}</td>
-                <td>{provesOf(ctx, b.id).map((x) => <button key={x.id} className="dep-chip" onClick={() => onFocus({ k: 'statement', id: x.id })}>{shortLabel(x)}</button>)}</td>
+                <td>{provesOf(ctx, b.id).map((x) => <LinkChip key={x.id} onClick={() => onFocus({ k: 'statement', id: x.id })}>{shortLabel(x)}</LinkChip>)}</td>
               </tr>
             )
           })}

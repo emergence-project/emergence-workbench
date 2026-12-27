@@ -27,7 +27,7 @@ import { feedbackCloudTimezone } from './feedbackCloud.js'
 import { waitingOf, feedbackCardWaiting } from './chatWaiting.js'
 import { endJobs, jobsWire } from './agentJobs.js'
 import { checksOf } from './agentCi.js'
-import { specHeld } from './agentWork.js'
+import { specHeld, toldAsks } from './agentWork.js'
 import { interruptedCommands } from './agentInterrupted.js'
 import { lastError, needsLogin } from './agentLastError.js'
 import { relayPrompt } from './agentRelay.js'
@@ -144,6 +144,8 @@ export abstract class AgentChatsBase {
 
   /** 고위험 PR을 카드 없이 합쳐도 되나. 검토를 하는 쪽(agentCentralReview.ts)이 답한다. 모르면 undefined: 묻는다 */
   protected specMerge(_c: Stored, _risk: MergeRisk): Promise<Cleared | undefined> { return Promise.resolve(undefined) }
+  /** 앱 저장소의 PR을 읽고 닫는 곳 (prClose.ts, 길이 정한다). 없으면 pr_close는 닫지 않는다 */
+  closePrs?: import('./prClose.js').ClosePrs
 
   /** 그 대화의 실행기 */
   protected runnerFor(c: Stored): AgentRunner { return this.otherRunner(c.agent) ?? this.deps.runner }
@@ -533,8 +535,8 @@ export const rowOf = (c: Stored): ChatRow => {
   const shownWait: ChatRow['wait'] = card && (card.mockup ? 'mockup' : card.plan !== undefined ? 'plan' : 'ask')
   // 답하지 않은 피드백 카드(12/1, agentFeedbackCard.ts)도 사용자 차례다: 차례가 돌지 않는 대화(끝남 · 멈춤 · 오류)에서, 보관하기 전까지.
   // 새 wait 값을 만들지 않고 「에이전트가 묻고 끝냄」(asks)과 question 한 줄로 알린다: 옛 버전 기기가 모르는 값에 깨지지 않고, 멈춘 대화의 「이어 하기」도 그대로다
-  const card2 = !shownWait && !c.archived && !LIVE.has(c.state) ? feedbackCardWaiting(c.items) : undefined
-  const asks = !!card2 || (c.state === 'idle' && !c.tasks && agentAsks(c.items))
+  const card2 = !shownWait && !c.archived && !LIVE.has(c.state) ? feedbackCardWaiting(c.items, c.rid) : undefined
+  const asks = !!card2 || (c.state === 'idle' && !c.tasks && !c.archived && toldAsks(c)) || (c.state === 'idle' && !c.tasks && agentAsks(c.items, c.prWait))
   const login = c.state === 'error' && !c.archived && !c.handedTo && needsLogin(lastError(c.items) ?? '')
   const waiting = card2 ?? (shownWait || asks ? waitingOf(c.items, { wait: shownWait, asks }) : undefined)
   return {

@@ -6,6 +6,8 @@ import path from 'node:path'
 import { isOutside } from './fsutil.js'
 import { fileURLToPath } from 'node:url'
 import { buildApp } from './app.js'
+import { appActivity } from './appActivity.js'
+import { noteError } from './appHistory.js'
 import { sampleAgentRunner } from './agentSample.js'
 import { sampleAppWork } from './appWorktree.js'
 import { tikzCachePath, tikzSetup } from './figures.js'
@@ -314,6 +316,9 @@ const app = buildApp({ configDir, google, ...(calendars && { calendars }), ...(p
 // 예제 달력은 앱을 만든 뒤에 넣는다: 달력 이름(X-WR-CALNAME)이 설정의 화면 언어를 따르게
 if (calendars && !builtInGoogle && !calendars.count) await calendars.add(SAMPLE_FEED_URL)
 
+// 서버를 끝내는 오류도 앱 이력에 남긴다. 듣기만 한다: 프로세스는 전과 같이 끝난다
+process.on('uncaughtExceptionMonitor', (e) => { noteError({ kind: 'process', title: e?.message ?? String(e), text: e?.stack ?? String(e) }) })
+
 // RW_STATIC=1 (실사용 서비스): 빌드한 화면을 이 서버가 함께 내보낸다
 if (process.env.RW_STATIC === '1') {
   const dist = path.join(repoRoot, 'apps/web/dist')
@@ -327,6 +332,7 @@ if (process.env.RW_STATIC === '1') {
 
 // 이 컴퓨터 안에서만 접속을 받는다.
 await app.listen({ host: '127.0.0.1', port })
+appActivity()?.started()
 const quit = (why: string): void => {
   console.log(why)
   // 닫히지 않는 요청이 있어도 끝낸다. launchd는 종료 신호 5초쯤 뒤에 강제로 끄므로 그보다 먼저

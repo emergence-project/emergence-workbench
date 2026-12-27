@@ -17,7 +17,9 @@ import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
 import { projectRules } from '../agentRules.js'
-import { ClaudeQueue, dailyDue } from '../instructions.js'
+import { ClaudeQueue, dailyDue, type DailyRecord, DailyRound } from '../instructions.js'
+import { machineName } from '../backup.js'
+import { oneComputer } from '../oneComputer.js'
 
 export function registerComments(app: FastifyInstance, ctx: RouteContext): void {
   const { wbOf, repoPath, recordsRoot, opts, registry } = ctx
@@ -123,7 +125,7 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
         ...(last?.by === C.USER_ANSWER_BY && { reply: { shown: last.body, prompt: t(`연구자가 기록에 이어 썼습니다:\n${last.body}`, `The researcher wrote more in the record:\n${last.body}`) } }),
         count: q.answers.length,
         // 글에서 이름으로 부른 에이전트가 답한다. 이름이 없으면 기본 에이전트
-        ...(called && called !== 'default' && { agent: called }),
+        ...(called && { agent: called }),
       })
       return f
     }
@@ -188,19 +190,32 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
   function instantFor(rid: string, target: string): void {
     for (const c of readComments(recordsRoot(rid), target).comments) if (isAgentKind(c.kind) && c.state === '대기' && !c.by && modeOf(c.kind) === 'instant') enqueue(rid, target, c.id)
   }
+  // 하루 한 번은 한 컴퓨터만 답한다 (12/27). 개인 저장소가 없으면 이 컴퓨터만 쓰는 것으로 본다 (routes/appDocs.ts와 같다)
+  const { feedbackDir, feedbackSync } = opts
+  const claims = feedbackDir && opts.feedbackPublish && feedbackSync ? oneComputer({ dir: feedbackDir, machine: machineName(), pull: feedbackSync }) : undefined
+  const daily = new DailyRound({
+    ...(claims && { claims }),
+    // 맡음을 기다리는 사이 답했거나, 지웠거나, 설정을 바꿨으면 뺀다
+    pending: ({ rid, target, id }) => {
+      try { return readComments(recordsRoot(rid), target).comments.some((c) => c.id === id && isAgentKind(c.kind) && c.state === '대기' && modeOf(c.kind) === 'daily') } catch { return false }
+    },
+    run: ({ rid, target, id }) => enqueue(rid, target, id),
+  })
   let lastDaily: string | null = null
-  repeat(app, { first: 60_000, every: 60_000, run: async () => {
-    const s = registry.agents
+  repeat(app, { name: '하루 한 번 답하기', first: 60_000, every: 60_000, run: async () => {
     const kinds = (['질문', '지시'] as const).filter((k) => modeOf(k) === 'daily')
-    if (!kinds.length) return
-    const day = dailyDue(s.at, new Date(), lastDaily)
-    if (!day) return
-    lastDaily = day
-    // 멈춤 · 완료 프로젝트는 하루 한 번 모아 돌리지 않는다 (사용자가 그 프로젝트에 바로 쓴 지시는 instantFor가 받는다)
-    // 지식 라이브러리의 지시도 함께 모은다 (10/18)
-    for (const rid of [...registry.list().filter((x) => x.state === 'active').map((x) => x.id), ...(registry.libraryPath ? [LIBRARY_RID] : [])]) {
-      try { for (const p of kinds.flatMap((k) => pendingQuestions(recordsRoot(rid), k))) enqueue(rid, p.target, p.id) } catch { /* 저장소가 없거나 읽지 못하면 그 연구는 건너뛴다 */ }
+    const day = kinds.length ? dailyDue(registry.agents.at, new Date(), lastDaily) : null
+    if (day) {
+      lastDaily = day
+      const found: DailyRecord[] = []
+      // 멈춤 · 완료 프로젝트는 하루 한 번 모아 돌리지 않는다 (사용자가 그 프로젝트에 바로 쓴 지시는 instantFor가 받는다)
+      // 지식 라이브러리의 지시도 함께 모은다 (10/18)
+      for (const rid of [...registry.list().filter((x) => x.state === 'active').map((x) => x.id), ...(registry.libraryPath ? [LIBRARY_RID] : [])]) {
+        try { for (const p of kinds.flatMap((k) => pendingQuestions(recordsRoot(rid), k))) found.push({ rid, target: p.target, id: p.id }) } catch { /* 저장소가 없거나 읽지 못하면 그 연구는 건너뛴다 */ }
+      }
+      daily.start(found)
     }
+    await daily.step()
   } })
   ;(app as unknown as { instructionQueue?: ClaudeQueue }).instructionQueue = queue
 

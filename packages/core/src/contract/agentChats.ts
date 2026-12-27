@@ -153,7 +153,7 @@ export const AppSubmitBody = z.object({ title: z.string().trim().min(1).max(120)
 /** notes = 올리기 전 검사가 막지 않고 알린 것 (예: 소개 검사가 짚은 소개 절, 11/27), kept = 이미 있던 PR에 올렸지만 제목과 설명은 바꾸지 못한 까닭 (12/25) */
 export const AppSubmitted = z.object({ number: z.number(), url: z.string(), created: z.boolean(), notes: z.array(z.string()).optional(), kept: z.string().optional() }).strict()
 /** app_sync: 브랜치가 갈라져 나온 main의 커밋, 꾸러미를 새로 깔았는지, 꾸러미 목록이 main과 다른 파일, main을 병합한 결과와 그 파일 (12/26, 서버의 appSyncMerge.ts) */
-export const AppSynced = z.object({ base: z.string(), installed: z.boolean(), changed: z.array(z.string()), merge: z.object({ state: z.enum(['merged', 'already', 'conflict', 'open', 'dirty', 'guarded', 'manual']), files: z.array(z.string()), links: z.array(z.string()).optional() }).strict() }).strict()
+export const AppSynced = z.object({ base: z.string(), installed: z.boolean(), changed: z.array(z.string()), merge: z.object({ state: z.enum(['merged', 'already', 'conflict', 'open', 'dirty', 'guarded', 'manual']), files: z.array(z.string()), links: z.array(z.string()).optional(), edited: z.array(z.string()).optional() }).strict() }).strict()
 /** 그 PR의 CI: done = 모두 끝남, ok = 모두 통과, log = 실패한 줄과 기록 끝부분, conflict = main과 부딪혀 시험 CI가 시작하지 않음 (12/25) */
 export const AppChecks = z.object({
   pr: z.number().optional(),
@@ -166,6 +166,11 @@ export const AppChecks = z.object({
 /** 자기 PR을 squash로 합친 결과 (app_merge): sha = main에 생긴 커밋 */
 /** inApp = 합친 커밋이 지금 도는 앱에 들어 있나 (11/29: 대개 false. 도는 앱은 다시 시작한 뒤에야 바뀐다), running = 도는 앱의 한 줄 (appVersion.ts) */
 export const AppMerged = z.object({ number: z.number(), sha: z.string(), inApp: z.boolean().optional(), running: z.string().optional() }).strict()
+/** 앱 저장소의 PR 닫기 (pr_close, 서버 prClose.ts): why = 허락 카드에 보일 까닭, replaced_by = 대신한 PR */
+export const PrCloseBody = z.object({ number: z.number().int().positive(), why: z.string().trim().min(1).max(300), replaced_by: z.number().int().positive().optional() }).strict()
+export const PrClosed = z.object({ number: z.number(), title: z.string(), url: z.string() }).strict()
+export type PrCloseBody = z.infer<typeof PrCloseBody>
+export type PrClosed = z.infer<typeof PrClosed>
 
 // ---------- 피드백 맡기기: 피드백 하나를 앱 고치기 대화에 넘기고, 그 대화가 처리 기록을 앱을 거쳐 적는다 ----------
 
@@ -405,6 +410,8 @@ export const CentralOpenBody = z.object({
   files: z.array(z.string().trim().min(1).max(300)).max(40).optional(),
   /** 겹침을 사용자에게 물은 뒤 그래도 연다 (11/30) */
   overlapOk: z.boolean().optional(),
+  /** 중앙의 작업 목록에서 맡기는 줄의 id (12/27, 명세 127): 앱이 연 대화를 그 줄에 잇는다. 자리를 기다리면 열릴 때 잇는다 */
+  work: z.string().trim().min(1).max(20).optional(),
 }).strict()
 export const CentralSendBody = z.object({ id: z.string(), text: z.string().trim().min(1).max(20000) }).strict()
 export const CentralCloseBody = z.object({ id: z.string(), summary: z.string().trim().min(1).max(2000) }).strict()
@@ -433,8 +440,8 @@ export const CentralHelped = z.object({
   central: z.string(), opened: z.boolean().optional(), state: z.enum(['idle', 'working', 'waiting', 'queued']),
   ahead: z.number().int().nonnegative(), together: z.number().int().nonnegative(), restart: z.boolean().optional(), mine: z.boolean(),
 }).strict()
-/** POST /agent-central/open: 연 하위 대화, 또는 앱 고치기 자리가 차서 기다리게 둔 순서 (held, 1부터. 자리가 나면 앱이 연다) */
-export const CentralOpened = z.object({ kid: CentralKid.optional(), held: z.number().optional() }).strict()
+/** POST /agent-central/open: 연 하위 대화, 또는 앱 고치기 자리가 차서 기다리게 둔 순서 (held, 1부터. 자리가 나면 앱이 연다). near = 같은 파일을 고치는 다른 일 (막지 않고 알림, 12/27), unseen = 그런 일을 찾지 못했지만 다 보지도 못했을 때 보지 못한 것. 둘 가운데 하나만 온다 */
+export const CentralOpened = z.object({ kid: CentralKid.optional(), held: z.number().optional(), near: z.string().optional(), unseen: z.string().optional() }).strict()
 /** GET /agent-central/feedback: 에이전트 차례인 피드백 (pnpm agent:feedback --peek와 같은 계산). taken = 다른 컴퓨터 · 클라우드 루틴이 맡음, chat = 이미 맡은 이 앱의 대화, group = 옛 묶음 번호 (11/19, 12/2부터 적지 않음: 피드백 하나에 대화 하나) */
 export const CentralFeedback = z.object({
   items: z.array(z.object({ key: z.string(), kind: z.string().optional(), target: z.string(), text: z.string(), reasons: z.array(z.string()), taken: z.boolean(), by: z.string().optional(), chat: z.string().optional(), group: z.number().optional() }).strict()),

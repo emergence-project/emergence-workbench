@@ -6,6 +6,7 @@ import { filePicture, useOpenFromChat, type OpenFromChat } from './chatOpen'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { TextButton } from './parts/Button'
+import { LinkChip } from './parts/LinkChip'
 import { Tag } from './parts/Tag'
 import { qk } from './queries'
 import { paperName, useRefMenu } from './RefMenu'
@@ -39,6 +40,9 @@ export function openRef(text: string, rid: string, beside?: { open: OpenFromChat
 /** 참고 자료 칩 하나. onRemove가 없으면 읽기만 */
 function RefChip({ text, rid, on, onOpen, onRemove }: { text: string; rid: string; on: boolean; onOpen(): void; onRemove?(): void }) {
   const name = useRefName(text, rid)
+  const r = readRef(text)
+  // 글 · 파일이면 링크 칩(파일은 흰 칩), 그냥 적은 글이나 웹 주소는 네모 (12/27 칩 규칙)
+  if (r) return <LinkChip kind={r.kind === 'concept' || r.kind === 'paper' ? r.kind : 'manuscript'} path={r.kind === 'file' ? r.key : undefined} data-ui="첨부 칩" title={text} aria-expanded={on} onClick={onOpen} onRemove={onRemove} removeName={name}>{name}</LinkChip>
   return (
     <Tag className={`ac-chip ${on ? 'on' : ''}`} data-ui="첨부 칩">
       <button type="button" className="ac-chip-open" title={text} aria-expanded={on} onClick={onOpen}><span className="ac-chip-t">{name}</span></button>

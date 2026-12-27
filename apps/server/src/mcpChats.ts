@@ -11,10 +11,12 @@ import { mergedNote } from './appVersion.js'
 import { registerArchiveTool, registerRoomTools } from './mcpRoom.js'
 import { groupRoomNow, installedPlugins, type ServerPlugin } from './plugins/index.js'
 import { registerReviewTools } from './mcpReview.js'
+import { registerPrClose } from './mcpPrClose.js'
 import { mockupAnswerText } from './agentMockupText.js'
 import { allChats, CHAT_FIND, registerCentralReadTools, registerGhRead, registerChatReadTool, registerProjectChatTools } from './mcpCentralRead.js'
 import { registerRequestClose, registerTalkTools, registerWakeTool } from './mcpTalk.js'
 import { registerCentralTidyTools } from './mcpCentralTidy.js'
+import { registerSettingsRead } from './mcpSettingsNow.js'
 import { AppSynced, CentralHelped } from '@rw/core/contract/agentChats'
 import { HELP_FAILED, helpReply, REQUEST } from './centralHelp.js'
 import { cleanTitle, TITLE_RULE, TITLE_TOOL } from './agentChatTitle.js'
@@ -24,6 +26,10 @@ type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const MockupStateShape = z.object({ state: z.enum(['wait', 'answered', 'sent', 'gone', 'closing']), go: z.boolean().optional(), choice: z.number().optional(), option: z.string().optional(), note: z.string().optional() })
 const Kid = z.object({ kid: z.object({ id: z.string(), title: z.string(), state: z.string(), pr: z.object({ number: z.number() }).optional() }) })
+
+/** chat_open의 답 뒤에 붙는 알림 (12/27): 겹치는 일이 있을 때와, 찾지 못했지만 다 보지도 못했을 때의 머리말이 다르다 */
+export const nearText = ({ near, unseen }: { near?: string | undefined; unseen?: string | undefined }): string => (near ? `\n\n[Not blocked, for your information: other work on the same files. Tell the sub-conversation if it matters]\n${near}`
+  : unseen ? `\n\n[Not blocked, for your information: no other work on the same files was found, but the check was not complete]\n${unseen}` : '')
 
 /** 이 대화가 무엇인지(opts)에 따라 도구를 더한다. post · call은 mcp.ts가 앱 서버로 보낸다 */
 export function registerChatTools(server: McpServer, o: {
@@ -80,6 +86,7 @@ export function registerChatTools(server: McpServer, o: {
       return text(`origin/main is up to date. ${mergedText(b.merge)} Your folder has main up to ${b.base.slice(0, 7)}. Packages: ${b.installed ? 'installed' : 'already in place'}.${b.changed.length ? ` Your branch changes ${b.changed.join(', ')}: packages it adds are not installed here.` : ''}`)
     })
     if (get) registerGhRead(server, get, 'app')
+    registerPrClose(server, post, opts.appChat)
     // 시안 카드 (11/30 사용자 결정 「시안 승인은 사용자만」, agentMockupAsk.ts): 카드를 열고 사용자가 답할 때까지 짧게 거듭 묻는다
     server.registerTool('mockup_ask', {
       title: 'Ask the user to choose a mockup',
@@ -108,7 +115,7 @@ export function registerChatTools(server: McpServer, o: {
       inputSchema: {
         key: z.string().optional().describe('Which feedback item, when this conversation handles several (required then)'),
         state: z.enum(['반영', '거절', '확인 필요', '답변', '동의', '나중에', '보류']).optional().describe('Handling state'),
-        note: z.string().optional().describe('The answer the user reads; first line is the fixed phrase (수정 완료 (#PR) · 확인 필요 · 답변: 있음/없음/일부 · 의견에 동의 (크기) · 나중에 · 거절)'),
+        note: z.string().optional().describe('The answer the user reads; first line is the fixed phrase (수정 완료 (#PR) · 확인 필요 · 답변: 있음/없음/일부 · 의견에 동의 (크기) · 나중에 · 거절). With state 반영, put the number of the pull request that fixed this feedback in 수정 완료 (#PR): when more than one number can be recorded (the pull requests of this conversation and the number already recorded for the item), an answer without it is refused'),
         understood: z.string().optional().describe('The request as understood'),
         cause: z.string().optional().describe('Cause'),
         clean: z.string().optional().describe('The feedback text, grammatically corrected'),
@@ -277,7 +284,7 @@ export function registerChatTools(server: McpServer, o: {
     })
     server.registerTool('chat_open', {
       title: 'Open sub-conversation',
-      description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory and CPU are free, otherwise held and opened by the app when there is room; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation or a pull request merged in the last 3 days changed them (ask the user, then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. It starts working right away.',
+      description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory and CPU are free, otherwise held and opened by the app when there is room; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation or a pull request merged in the last 3 days changed them (ask the user, then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. Other work on those files (stopped without a pull request, or outside the app) does not block: the answer names it. It starts working right away.',
       inputSchema: {
         role: z.enum(['app', 'project', 'feedback']), request: z.string().optional().describe(REQUEST),
         title: z.string().max(60).describe(`The title the user sees in the conversation list: ${TITLE_RULE}`),
@@ -287,13 +294,14 @@ export function registerChatTools(server: McpServer, o: {
         app: z.string().optional().describe('role app only: fix another app whose repository is on this computer (an id from chat_list apps, e.g. qcad). Leave out for this app'),
         files: z.array(z.string()).max(40).optional().describe('role app only: repository paths you expect it to change (e.g. apps/web/src/CentralChat.tsx), for the overlap check and its About sections'),
         overlapOk: z.boolean().optional().describe('role app only: open even though the overlap check listed other work, after the user said so'),
+        work: z.string().max(20).optional().describe('Id of the item in your work list (work_note, e.g. w3) this hands over: the app links the conversation to it and shows its real state there'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, async (a) => {
       const r = await post('/api/agent-central/open', a)
       if (!r.ok) return r.error
-      const b = z.object({ kid: z.object({ id: z.string(), title: z.string(), state: z.string(), pr: z.object({ number: z.number() }).optional() }).optional(), held: z.number().optional() }).parse(r.body)
-      return text(b.kid ? `Opened: ${kidLine(b.kid)}` : `Held (#${b.held ?? 0}): ${APP_HELD}`)
+      const b = z.object({ kid: z.object({ id: z.string(), title: z.string(), state: z.string(), pr: z.object({ number: z.number() }).optional() }).optional(), held: z.number().optional(), near: z.string().optional(), unseen: z.string().optional() }).parse(r.body)
+      return text(`${b.kid ? `Opened: ${kidLine(b.kid)}` : `Held (#${b.held ?? 0}): ${APP_HELD}`}${nearText(b)}`)
     })
     server.registerTool('chat_send', {
       title: 'Send to a conversation',
@@ -326,9 +334,9 @@ export function registerChatTools(server: McpServer, o: {
     }, async (a) => kidCall('/api/agent-central/close', a, 'Closed'))
     // 단체방 · 토론 도구(room_ask · room_invite · room_remove · debate_open)는 켜져 있을 때만 (12/2 새 설치는 꺼짐)
     if (room) registerRoomTools(server, post)
-    registerArchiveTool(server, post); registerReviewTools(server, post); registerRequestClose(server, post)
+    registerArchiveTool(server, post); registerReviewTools(server, post); registerRequestClose(server, post); registerPrClose(server, post)
     // 12/1: 대화 내용 · 저장소 상태를 셸(curl · git 반복문) 없이 읽는다. 중앙에게만 (다른 대화가 다른 프로젝트의 대화를 읽지 않게)
-    if (get) registerCentralReadTools(server, get, ro)
+    if (get) { registerCentralReadTools(server, get, ro); registerSettingsRead(server, get, ro) }
     // 12/1: 합쳐진 작업 사본 치우기 · main 받기는 서버가 확인하고 대신 한다 (중앙의 셸에서는 git 쓰기를 뺐다)
     registerCentralTidyTools(server, post)
   }

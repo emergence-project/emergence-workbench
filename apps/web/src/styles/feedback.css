@@ -48,9 +48,10 @@ body.feedback-on .toast { bottom: 76px; }
 /* 차례 칩 「● 내 차례 4 ▾」: 내 차례의 수만 주황 */
 .fbp-chip-n { font-weight: var(--fw-strong); color: var(--text); font-variant-numeric: tabular-nums; }
 .fbp-chip-n.mine { color: var(--s-blocked); }
-/* 차례 메뉴 이름 앞의 점: 에이전트 차례 파랑, 끝남 회색 고리 (내 차례는 .turn-dot) */
+/* 차례 메뉴 이름 앞의 점: 에이전트 차례 파랑, 기다림 회색, 끝남 회색 고리 (내 차례는 .turn-dot) */
 .fbp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; }
 .fbp-dot.agent { background: var(--s-progress); }
+.fbp-dot.wait { background: var(--text-3); }
 .fbp-dot.done { border: 1.5px solid var(--s-stopped); }
 @media (max-width: 1100px) {
   .fbp-toolbar { display: flex; flex-wrap: wrap; column-gap: var(--sp-4); row-gap: var(--sp-2); padding-block: var(--sp-1); }

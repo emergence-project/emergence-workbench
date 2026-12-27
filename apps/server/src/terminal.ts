@@ -49,6 +49,53 @@ export function openShell(pty: PtyModule, cwd: string, size: { cols: number; row
   return { proc: pty.spawn(sh.file, sh.args, { name: 'xterm-256color', cwd, cols: size.cols, rows: size.rows, env: shellEnv() }), shell: sh.file }
 }
 
+/**
+ * 다른 기기의 ssh 주소: 서버로 정한 기기면 그 Tailscale 주소, 아니면 Tailscale이 아는 그 기기의 주소(found, phone.ts tailnetHost).
+ * 찾지 못했으면 이름으로 짐작한다: 서버와 같은 tailnet의 그 이름, 서버를 정하지 않았으면 같은 네트워크의 이름(.local). 주소로 쓸 수 없는 이름이면 null
+ */
+export function sshHost(name: string, server: { machine: string; url: string } | null, found: string | null = null): string | null {
+  let host: string
+  let at = ''
+  try { at = server ? new URL(server.url).hostname : '' } catch { /* 주소가 아니다 */ }
+  const tail = /^[^.]+\.(.+\.ts\.net)$/.exec(at)?.[1]
+  if (server?.machine === name && at) host = at
+  else host = found ?? `${name.replace(/\.local$/i, '').toLowerCase()}.${tail ?? 'local'}`
+  // -로 시작하는 이름은 ssh의 옵션이 된다
+  return /^[a-z0-9][a-z0-9.-]*$/i.test(host) ? host : null
+}
+
+/** ssh를 돌리는 글. 접속하지 못하면(255) 까닭을 읽을 수 있게 Enter를 기다린다. 이 컴퓨터의 셸로 돌아오지 않는다: 어느 컴퓨터인지 헷갈리지 않게 */
+const SSH_RUN = 'printf "ssh %s\\n" "$1"; ssh -o ServerAliveInterval=30 -- "$1"; c=$?; if [ "$c" = 255 ]; then printf "\\n%s\\n" "$2"; read -r _; fi; exit "$c"'
+/** 다른 기기에 ssh로 들어가는 터미널 하나. 로그인(열쇠 · 암호 · 처음 보는 기기 확인)은 ssh가 그 안에서 사용자에게 묻는다 */
+export function openSsh(pty: PtyModule, host: string, failed: string, size: { cols: number; rows: number }): { proc: IPty; shell: string } {
+  return { proc: pty.spawn('/bin/sh', ['-c', SSH_RUN, 'sh', host, failed], { name: 'xterm-256color', cwd: os.homedir(), cols: size.cols, rows: size.rows, env: shellEnv() }), shell: '/bin/sh' }
+}
+
+/** 셸이 낸 출력 그대로(색 · 커서 글 포함)의 끝부분: 화면이 다시 이을 때 이것을 그려 전에 보던 것을 되살린다 */
+export class TermBack {
+  private data = ''
+  constructor(private readonly max = 400_000) {}
+  add(d: string): void {
+    this.data += d
+    // 넘칠 때마다 자르지 않게 두 배까지 두고, 제어 글 가운데가 잘리지 않게 줄이 바뀐 곳에서 자른다
+    if (this.data.length > this.max * 2) this.data = this.cut()
+  }
+  private cut(): string {
+    if (this.data.length <= this.max) return this.data
+    const from = this.data.length - this.max
+    const nl = this.data.indexOf('\n', from)
+    return this.data.slice(nl < 0 ? from : nl + 1)
+  }
+  text(): string { return this.cut() }
+}
+
+/** 앞에서 도는 프로그램의 이름과, 그것이 셸이 아닌지. 로그인 셸은 이름 앞에 -가 붙는다 */
+export function foreground(running: string | undefined, shell: string): { process: string; busy: boolean } {
+  const base = (s: string) => s.split(/[\\/]/).pop()!.replace(/^-/, '')
+  const process = base(running || shell) || base(shell)
+  return { process, busy: process !== base(shell) }
+}
+
 /** 터미널 출력에서 지우는 제어 글 (색 · 커서 이동 · 창 제목): 에이전트는 글만 읽는다 */
 // eslint-disable-next-line no-control-regex
 const ANSI = /\u001b\[[0-?]*[ -/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[@-Z\\-_]/g

@@ -55,7 +55,9 @@ export interface SpecCondition {
   done: boolean
 }
 /** 사용자가 답할 물음. options의 첫째가 추천이다 */
-export interface SpecQuestion { id: string | null; text: string; answer: string | null; background: string | null; options: { name: string; text: string | null }[] }
+export interface SpecQuestion { id: string | null; text: string; answer: string | null; background: string | null; options: AskOption[]; /** 여럿을 함께 고르는 물음 */ multi?: boolean | undefined }
+/** 선택지 하나. 장점 · 단점 · 영향은 글에 적힌 것만 있다 */
+export interface AskOption { name: string; text: string | null; pros?: string | undefined; cons?: string | undefined; effect?: string | undefined }
 export interface SpecAgent { pr: number; branch: string; where: 'app' | 'outside'; /** 앱 고치기 대화 id의 뒤 8자 */ chat: string | null; name: string | null }
 export interface SpecDoc {
   file: string
@@ -81,7 +83,7 @@ export interface SpecDoc {
   asks: boolean
   /** 다른 에이전트가 견준 결과. stale = 견준 뒤 글이 바뀌었다 */
   compare: { date: string; commit: string; ok: boolean; text: string; stale: boolean } | null
-  /** 승인을 청하기 전에 채울 것: 「내가 읽을 것」에 없는 칸, 열 줄이 넘으면 'long' */
+  /** 승인을 청하기 전에 채울 것: 「승인할 내용」에 없는 칸, 줄이 넘으면(새 양식 스물, 옛 명세 열) 'long' */
   gaps: string[]
   end: { date: string | null; word: string | null; text: string } | null
   moved: { date: string; left: string[] } | null
@@ -98,6 +100,13 @@ export interface SpecDoc {
 export const SPEC_STATES: readonly ['작성 중', '승인 기다림', '승인함', '진행 중', '확인 기다림', '완료']
 export const WRITTEN_STATES: readonly SpecState[]
 export const APPROVED_SECTIONS: readonly string[]
+/** 명세의 열두 칸과 차례. 앞의 BRIEF_COUNT개가 「승인할 내용」이다 */
+export declare const REPORT_PARTS: readonly ['목표', '배경', '변경', '정할 것', '위험', '확인할 것', '작업 계획', '완료 조건', '하지 않을 것', '건드릴 영역', '참고', '승인']
+export declare const BRIEF_COUNT: number
+/** 새 양식의 글인가: 맨 먼저 나오는 칸의 머리가 `## 3. 변경`처럼 정한 번호와 이름의 제목이다. lines = unfenced(본문) */
+export function isReport(lines: readonly string[]): boolean
+export function reportRanges(lines: readonly string[], name: string | readonly string[]): [number, number][]
+export function approvalHead(lines: readonly string[]): RegExp
 export const NO_GOAL: '없음'
 export function specFrontMatter(text: string): { fields: Record<string, string>; body: string }
 export function specSection(body: string, name: string): string | null
@@ -114,6 +123,8 @@ export function sameCompared(a: string, b: string): boolean
 export function unfenced(body: string): string[]
 export function firstHeading(body: string): string | null
 export function questionLines(text: string): SpecQuestion[]
+/** 물음 아래의 줄: 「승인할 내용」의 줄 수에 세지 않는다 */
+export const ASK_LINE: RegExp
 export function goalId(v: string | null | undefined): string | null
 export function branchAgent(branch: string): Pick<SpecAgent, 'where' | 'chat' | 'name'>
 /** PR 하나가 맡은 명세와 단위 (예: 「PR 4」). 단위를 적지 않은 줄도 읽는다 */
@@ -123,10 +134,6 @@ export const SPEC_UNIT_MAX: 80
 export function specLinkOf(body: string): SpecLink | undefined
 export function sameSpec(a: string, b: string): boolean
 export function specLines(body: string): string
-export function prUnits(p: Pick<SpecPr, 'title' | 'body' | 'state' | 'files'>, file: string): string[]
-export function nameStatus(text: string): { files: string[]; adds: string[] }
-export function unitLine(line: string): { id: string; rest: string; pr: number | null } | null
-export function linkSpecPrs<T extends SpecPr>(prs: readonly T[], files: readonly string[], texts?: ReadonlyMap<string, string>): T[]
 export function specPrs<T extends SpecPr>(file: string, prs: readonly T[], approvedOn?: string | null): T[]
 /** 사용자가 앱에서 누른 확인 하나. null = 거둠 */
 export interface Pressed { sum: string; date: string }
@@ -147,7 +154,9 @@ export interface HistoryRow { id: string; title: string; files: string[]; adds: 
 export function historyRow(id: string, title: string, rest: string): HistoryRow
 export interface SpecHistory { renamed(file: string, id?: string): boolean; next(file: string, id?: string): { end: string; via(file: string): 'number' | 'new' | 'text' | null } | null }
 export function specHistory(files: Iterable<string>, commits: readonly HistoryRow[]): SpecHistory
+export function askIds(text: string): string[]
+export function withoutAsks(text: string, ids: readonly string[]): string
 export function changedAfterApproval(approvedText: string, text: string): string[]
 export function readSpecDoc(text: string, o: { file: string; prs?: readonly SpecPr[]; approvedText?: string | null; comparedText?: string | null; updated?: string | null; pressed?: PressedOn | null; /** main의 글에서 근거가 진짜인지 보는 것 (spec-evidence.mjs realFrom). 없으면 근거의 꼴만 본다 */ real?: { points(v: string, file: string): boolean } | null }): SpecDoc
-/** 「내가 읽을 것」의 네 칸 이름 */
+/** 옛 「내가 읽을 것」의 네 칸 이름 */
 export declare const BRIEF_PARTS: readonly string[]

@@ -17,6 +17,7 @@ code:
   - apps/server/src/feedbackClaims.ts
   - apps/server/src/feedbackCloud.ts
   - apps/server/src/feedbackGroups.ts
+  - apps/server/src/feedbackResultPr.ts
   - apps/server/src/serverRelay.ts
   - apps/web/src/FeedbackAgentLine.tsx
   - apps/web/src/FeedbackChat.tsx
@@ -37,12 +38,16 @@ code:
   - 자동 처리를 켜 두면 피드백 · 코멘트 · 답을 저장하는 순간과 1분마다, 아무도 맡지 않은 대기 항목을 맡깁니다(가장 최근에 손댄 항목부터, 동시에 돌 수 있는 대화 수만큼). 스위치를 켜는 순간에도 쌓인 대기를 바로 맡깁니다.
   - 그 항목을 맡았던 대화가 있으면 새 대화를 열지 않고 그 대화에 이어 맡깁니다. 그 대화에서 진행 · 승인 · 반려 · 중단 · 논의를 말하면 에이전트가 화면에서 고른 것처럼 적습니다(11/20).
   - 앞서 올린 PR이 이미 합쳐졌으면 새 PR · CI를 처음부터 보되, 합친 PR은 남겨 둡니다. 새 PR 없이 처리 기록을 적으면 고친 뒤 그림 · PR 번호 · 앱 확인(✓)이 그 PR을 씁니다(12/25: 전에는 처리 기록을 적기 전에 합쳐지면 그 칸들을 적을 수 없었습니다).
+  - 앱은 어느 PR이 그 피드백을 고쳤는지 짐작하지 않습니다. 적을 수 있는 번호(이 대화의 PR과 그 항목에 이미 적힌 번호)가 둘 이상이면, 에이전트가 「반영」 답의 첫 줄에 「수정 완료 (#PR)」로 번호를 적어야 합니다. 번호가 없으면 앱은 아무것도 적지 않고, 적을 수 있는 번호를 모두 알려 다시 보내게 합니다. 하나뿐이면 번호가 없어도 됩니다(12/27).
 - 설정 › 고급 › 여러 기기로 쓰기에서 서버로 정한 컴퓨터가 있으면 피드백을 맡는 것은 그 서버뿐입니다(11/21). 다른 컴퓨터에서 맡겨도 서버가 맡고, 다른 컴퓨터의 설정과 「자동 처리」 스위치는 서버의 값을 보이고 바꿉니다.
   - 서버에 닿지 않으면 그렇다고 보이고 값을 바꿀 수 없으며, 그 컴퓨터가 대신 맡지 않습니다.
   - 서버가 아닌 맥에서 「피드백 돕기」를 켜 두면, 서버의 자리가 찼을 때 서버가 넘치는 항목을 그 컴퓨터에 맡깁니다(한 번에 1–3개, 서버 한 곳이 정함, 11/23). 그 컴퓨터가 3분 넘게 꺼지면 서버가 맡음을 풀고 다시 맡깁니다.
   - 서버를 정하지 않았으면 맥마다 제 값으로 맡고, 여러 맥에서 켜 두면 먼저 맡은 컴퓨터만 맡습니다(맡은 컴퓨터를 개인 저장소에 적어 올립니다).
 - 맥이 꺼져 있어도 claude.ai의 정기 작업이 에이전트 차례인 피드백을 답하고 고칩니다(밤에 한 번, 낮에는 요청할 때만). 설정 › 에이전트 › 앱 피드백의 「클라우드에서 처리」로 켜고 끄며, 그 값은 개인 저장소의 `feedback/cloud.yaml`에 적혀 두 컴퓨터와 정기 작업이 함께 읽습니다. 켜 두어도 맥의 자동 처리는 돌고, 먼저 맡은 쪽만 그 항목을 맡습니다(11/20).
 - 정기 작업이나 대화가 처리를 시작하면 그 항목을 맡았다고 `feedback/handoff.yaml`에 적어 올리고, 다른 곳은 그 항목을 건너뜁니다. 맡은 항목에는 누가 언제 맡았는지와 저절로 풀리는 때가 보입니다. 맡은 쪽이 끝내지 못하고 사라져도 세 시간 뒤 풀리고, 기다리지 않으려면 바로 풉니다(11/9).
+  - 한 컴퓨터가 맡은 항목은 다른 컴퓨터의 에이전트가 맡지 않습니다(12/27 사용자 결정 「한 컴퓨터가 맡으면 다른 컴퓨터의 에이전트는 맡으면 안되」).
+  - 두 곳이 거의 동시에 적으면 먼저 올린 쪽이 맡습니다. 대화가 일하는 동안에는 맡음이 저절로 늘어나, 세 시간이 넘게 걸려도 다른 곳이 맡지 않습니다(12/27).
+  - 일하는 중에 새 코멘트가 와도 맡은 곳이 이어 합니다. 앱의 대화는 답을 적은 뒤에도 맡음이 풀릴 때까지(최대 세 시간) 그 항목을 지키고(사용자 결정), 정기 작업 · 앱 밖 에이전트 · 돕는 맥의 맡음은 답을 적은 뒤 사용자가 다시 손대면 끝납니다(12/27).
 ### 목적
 - 쌓인 피드백을 사용자가 하나하나 맡기지 않아도 에이전트가 처리하고, 여러 곳이 같은 항목을 두 번 고치지 않습니다.
 ### 의도
@@ -94,12 +99,16 @@ code:
   - With auto handling on, items nobody has claimed are handed off the moment the user saves feedback, a comment or an answer, and every minute (the most recently touched item first, as many as conversations can run at once). Waiting items are also handed off right away when the user turns the switch on.
   - If a conversation already took that item, it continues there instead of a new one. When the user says Proceed, Approve, Revise, Stop or Discuss in that conversation, the agent records it as if they had chosen it on the screen (11/20).
   - If its earlier pull request is already merged, the new pull request and CI start fresh, but the merged one is kept: a handling record written without a new pull request uses it for the after picture, the PR number and the app check (✓) (12/25: before, if it merged before the record was written, those fields could not be filled).
+  - The app does not guess which pull request fixed the feedback. When more than one number can be recorded (the conversation's pull requests and the number already recorded for the item), the agent must name one in the first line of a 반영 answer, "수정 완료 (#PR)". Without a number the app records nothing and lists every number that can be recorded, so the agent sends the answer again. When there is only one, the number may be left out (12/27).
 - When a server computer is set in Settings › Advanced › Use on several devices, only that server takes feedback (11/21). Handing off from another computer hands it to the server, and the settings and the "Auto handling" switch on other Macs show and change the server's value.
   - If the server cannot be reached, that shows, the value cannot be changed, and that computer does not take the feedback instead.
   - If a Mac that is not the server turns on "Help with feedback", the server hands it the items that overflow its own slots (1–3 at a time, decided by the server alone, 11/23). If that computer is off for more than 3 minutes, the server releases its claims and hands them out again.
   - Without a server, each Mac uses its own value, and with it on in several Macs only the computer that claims an item first takes it (the claiming computer is written to the personal repository).
 - Even with the Macs off, a scheduled task on claude.ai answers and fixes feedback on the agent's turn (once a night; during the day only when the user asks). Turn it on or off with "Handle in the cloud" in Settings › Agents › App feedback; the value is written to `feedback/cloud.yaml` in the personal repository, which both computers and the task read. Auto handling on the Macs keeps running while it is on, and whichever side claims an item first takes it (11/20).
 - When the scheduled task or a conversation starts handling, it writes to `feedback/handoff.yaml` that it took the item and pushes it, and others skip that item. A taken item shows who took it, when, and when the claim lapses. If the taker vanishes before finishing, the claim lapses after three hours; to not wait, the user releases it at once (11/9).
+  - An item one computer has claimed is not taken by an agent on another computer (12/27 user decision: "once one computer takes it, agents on other computers must not").
+  - When two places write a claim at almost the same time, the one that pushed first has it. While a conversation works, its claim is extended on its own, so no other place takes the item even when the work goes past three hours (12/27).
+  - A new comment during the work does not free the item: whoever claimed it carries on. A conversation in the app keeps the item until the claim lapses (three hours at most), also after it has answered (user decision). A claim by the scheduled task, an agent outside the app or a helping Mac ends when the user touches the item again after the answer (12/27).
 ### Purpose
 - Agents handle piled-up feedback without the user handing off each item, and several places never fix the same item twice.
 ### Intent

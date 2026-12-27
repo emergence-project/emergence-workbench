@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { idInPdf, paperFetch, parseArxivFeed, readHead } from './paperAdd.js'
 import { idKeys, libraryKeys, s2Hit, type S2Paper } from './paperIds.js'
-import { cloudOf, detex, libraryBibEntries, readPapersYaml } from './papers.js'
+import { detex } from './bibText.js'
+import { cloudOf, libraryBibEntries, readPapersYaml } from './papers.js'
 import type { Registry } from './registry.js'
 
 /**

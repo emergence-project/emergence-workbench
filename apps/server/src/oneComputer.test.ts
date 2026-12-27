@@ -265,7 +265,7 @@ describe('승인 전 견줌의 맡음', () => {
 })
 
 describe('맡음', () => {
-  it('함께 적으면 먼저 올린 쪽도 다음 차례에 남은 쪽을 보고 물러난다', async () => {
+  it('함께 적으면 먼저 올린 쪽이 남고, 먼저 적었어도 나중에 올린 쪽이 물러난다', async () => {
     begin({}); let now = clock()
     const A = await personal('alpha'), B = await personal('beta'), a = oneComputer(A.deps, () => now)
     // beta가 조금 먼저 적었지만 alpha가 먼저 올렸다. z = 합친 글이 beta의 글과 같지 않게 하는 다른 맡음
@@ -273,7 +273,7 @@ describe('맡음', () => {
     let up = async () => { up = async () => undefined; expect(await a.take('k')).toBe('wait') }
     const b = oneComputer({ ...B.deps, publish: async () => { await up(); return B.deps.publish() } }, () => now - 1000)
     expect(await b.take('k')).toBe('wait'); now += 60_000
-    expect(await a.take('k')).toBe('other'); expect(await b.take('k')).toBe('mine')
+    expect(await a.take('k')).toBe('mine'); expect(await b.take('k')).toBe('other')
   })
   it('올리기 전에 앱이 멈춰 남은 옛 맡음은, 그사이 맡은 컴퓨터를 이기지 못한다', async () => {
     begin({}); let now = clock()

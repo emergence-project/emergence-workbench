@@ -22,7 +22,7 @@ import { isClaude } from './agentKind'
 import { ChatMark } from './PlaceMark'
 import { UPDATE_HOLD_REASON, useUpdateHolding } from './AppUpdate'
 import { Tag } from './parts/Tag'
-import { WorkLink, workName } from './specLink'
+import { LineMeta, WorkLink, workName } from './specLink'
 import { IconButton, TextButton } from './parts/Button'
 
 /** 잡은 오류의 글 (단언 없이) */
@@ -132,13 +132,13 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task, 
       disabled={!!pick?.disabled} aria-pressed={pick ? pick.on : undefined} onClick={pick ? pick.toggle : onOpen}>
       <span className="ac-line-top">{pick && <span className={`ac-pick${pick.on ? ' on' : ''}`} aria-hidden />}<ChatLineMark rid={c.rid} projects={projects} dot={<ChatLineDot c={c} />} />
         <span className={`label${editing ? ' hide' : ''}`}>{c.title}</span></span>
-      <span className="ac-line-meta">
-        {withRid && c.rid !== withRid && <><Tag dim data-ui="함께 봄 태그" title={t(`${projectName(c.rid, projects)}의 대화가 이 프로젝트를 함께 봅니다`, `A ${projectName(c.rid, projects)} conversation that also covers this project`)}>{t('함께 봄', 'Also here')}</Tag> </>}
-        {c.local && <><Tag className="ac-here" data-ui="이 컴퓨터 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</Tag> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{said && `${said} · `}{c.machine ?? stateName(c)}{c.archiveLater && ` · ${ARCHIVE_LATER()}`}
-        {(c.added > 0 || c.removed > 0) && <> · <Delta added={c.added} removed={c.removed} /></>}
-        {` · ${relativeTime(Date.parse(c.updated))}`}
+      <LineMeta link={linked ? workName(c) : null}>
+        <span className="ac-line-state">{withRid && c.rid !== withRid && <><Tag dim data-ui="함께 봄 태그" title={t(`${projectName(c.rid, projects)}의 대화가 이 프로젝트를 함께 봅니다`, `A ${projectName(c.rid, projects)} conversation that also covers this project`)}>{t('함께 봄', 'Also here')}</Tag> </>}
+        {c.local && <><Tag className="ac-here" data-ui="이 컴퓨터 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</Tag> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{said && `${said} · `}{c.machine ?? stateName(c)}{c.archiveLater && ` · ${ARCHIVE_LATER()}`}</span>
+        {(c.added > 0 || c.removed > 0) && <span> · <Delta added={c.added} removed={c.removed} /></span>}
+        <span className="ac-line-time">{` · ${relativeTime(Date.parse(c.updated))}`}</span>
         {task && <> · {t('작업', 'Task')} <StatusDot s={task.dot} name={task.text} /> {task.text}</>}
-      </span>{hit ? <span className="ac-line-sum" data-ui="찾은 줄">{hit}</span> : c.archived && c.summary && <span className="ac-line-sum" data-ui="결과 요약">{c.summary.split('\n')[0]}</span>}
+      </LineMeta>{hit ?<span className="ac-line-sum" data-ui="찾은 줄">{hit}</span> : c.archived && c.summary && <span className="ac-line-sum" data-ui="결과 요약">{c.summary.split('\n')[0]}</span>}
       {/* 사용자 차례면 기다리는 카드의 첫 줄 (11/30 화면 결정 5 C): 위 줄 이름은 「사용자 대기」 하나, 무엇을 해야 하는지는 이 줄의 머리(허락 · 계획 · 질문) */}
       {c.waiting && !c.archived && <span className="ac-line-wait" data-ui="기다리는 것">{waitLine(c.waiting)}</span>}
     </button>
@@ -147,7 +147,7 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task, 
   // 목록 줄의 고치기 (10/28 피드백 21:19, 시안 5절): 줄에 마우스를 올리면 오른쪽 위에 연필.
   // 지우기는 줄마다 두지 않고 보관함에서 골라 한꺼번에 (10/28 시안 4절 코멘트 "보관된 채팅만 지울 수 있게")
   return (
-    <div className={`ac-line-wrap${task ? ' has-task' : linked ? ' has-link' : ''}`}>
+    <div className={`ac-line-wrap${task ? ' has-task' : ''}`}>
       {line}
       {linked && <WorkLink c={c} className="ac-line-link" />}
       {task && <TextButton sm className="ac-line-task" data-ui="작업 열기" onClick={() => go({ page: 'task', rid: withRid ?? c.rid, task: task.task.id })}>{t('작업 열기 ›', 'Open task ›')}</TextButton>}

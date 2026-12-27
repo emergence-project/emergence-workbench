@@ -259,7 +259,6 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-pop-acct { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
 .ac-pop-acct::before { content: '· '; }
 @container (max-width: 460px) {
-  .ac-compose-row .ac-help { display: none; }
   /* 글은 화면에서만 숨긴다 (읽어 주는 이름으로는 남게) */
   .ac-compose-row .ac-pop-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ac-compose-row .ac-pop-btn { padding: 0 6px; }
@@ -267,8 +266,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
   .ac-pop-acct::before { content: none; }
 }
 .ac-compose-row .sp { flex: 1; }
-/* 권한 이름은 다 보이고 ?가 바로 옆에 붙는다. 좁으면 모델 단추가 줄어든다 (10/31 시안 6절) */
-.ac-pop:has(> [data-ui="맡기는 정도"]), .ac-help { flex: none; }
+/* 권한 이름은 다 보인다. 좁으면 모델 단추가 줄어든다 (10/31 시안 6절) */
+.ac-pop:has(> [data-ui="맡기는 정도"]) { flex: none; }
 .ac-pop { position: relative; display: inline-flex; min-width: 0; }
 .ac-pop-btn { display: inline-flex; align-items: center; gap: var(--sp-1); height: 26px; min-width: 0; padding: 0 var(--sp-2); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .ac-pop-btn:hover, .ac-pop-btn.on { background: var(--bg-hover); color: var(--text); }
@@ -467,8 +466,17 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 @media (hover: none) { .ac-line-wrap .ac-line .label { padding-right: 48px; } }
 .ac-line .label.hide { visibility: hidden; }
 /* 줄이 맡은 명세나 PR (명세 133): 상태 · 시각 줄의 오른쪽 끝. 위 줄 오른쪽은 연필 자리다 */
-.ac-line-link { position: absolute; right: var(--sp-2); top: calc(var(--sp-1) + 22px); font-size: var(--fs-2xs); }
-.has-link .ac-line-meta { padding-right: 72px; }
+.ac-line-link { position: absolute; right: var(--sp-2); top: calc(var(--sp-1) + 22px); }
+/* 링크의 자리: 폭을 수로 정하지 않고, 보이지 않는 같은 글(.ac-line-room)이 링크만큼 비운다 (specLink.tsx LineMeta). 둘의 글자 크기는 같아야 한다 */
+.ac-line-meta.with-link { display: flex; gap: var(--sp-2); }
+/* 좁으면 시각이 먼저 줄고, 그다음 상태가 말줄임된다. 고친 줄 수는 줄지 않는다 */
+.ac-line-words { display: flex; align-items: baseline; flex: 1; min-width: 0; overflow: hidden; white-space: pre; }
+.ac-line-words > * { flex: none; }
+.ac-line-words > :is(.ac-line-state, .ac-line-time) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ac-line-words > .ac-line-time { flex: 1 1 0; }
+.ac-line-room { flex: none; height: 0; visibility: hidden; font-size: var(--fs-xs); font-weight: var(--fw-medium); }
+/* 이름은 「PR #1234」가 다 보이는 폭까지만: 상태와 고친 줄 수가 먼저 보이게. 전체 이름은 툴팁에 있다 */
+:is(.ac-line-link, .ac-line-room) .ac-link-name { display: inline-block; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .ac-title-link { flex: none; }
 .ac-line-edit { position: absolute; top: 2px; left: calc(var(--sp-2) + 10px + var(--sp-2)); right: var(--sp-1); width: auto; font-size: var(--fs-sm); font-weight: var(--fw-normal); }
 
@@ -551,10 +559,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-restored-wrap { display: flex; flex-direction: column; }
 .ac-restored { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); white-space: nowrap; }
 .ac-restored > .muted { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.ac-since-tag { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); padding: 1px var(--sp-2); border-radius: var(--r-pill); font-size: var(--fs-xs); border: 1px solid transparent; line-height: 1.5; }
-.ac-since-tag.wait { color: var(--text-3); border-color: var(--line); }
-.ac-since-tag.ok { color: var(--text-2); border-color: var(--line); }
-.ac-since-tag.ok .g { margin: 0; }
+.ac-since-tag { margin-left: auto; margin-right: 0; flex: none; }
+.ac-since-tag .g { margin: 0; }
 /* 바뀐 것 태그: 모양은 주의 태그(Tag caution), 여기는 자리와 펼친 때의 이음새만 (명세 107 C9) */
 .ac-since-warn { margin-left: auto; margin-right: 0; flex: none; }
 .ac-since-warn.open { position: relative; z-index: 1; margin-bottom: -1px; border-radius: var(--r-md) var(--r-md) 0 0; }

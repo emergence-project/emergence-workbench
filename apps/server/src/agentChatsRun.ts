@@ -27,10 +27,11 @@ import { foldersAt, WallError, walls, type Wall } from './envFolders.js'
 import { AgentChatsFolders, codexEdited, codexSession } from './agentChatsFolders.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
 import { RISK_KEY } from './highRisk.js'
+import { allowClose, closeFacts, PR_CLOSE, PR_CLOSE_KEY, type CloseFacts } from './prClose.js'
 import { unreadShape, weighCard } from './critical.js'
 import { appBriefFor, briefFor, CC_COMMAND, reviewPrompt, turnOf } from './agentPrompts.js'
 import { nameByAgent, needsTitle, TITLE_BRIEF } from './agentChatTitle.js'
-import { applyNarrow, keepOn, lowerMode, narrowNote, noteChange } from './agentTrustNarrow.js'
+import { applyNarrow, keepOn, lowerMode, narrowNote, noteChange, pickPerm } from './agentTrustNarrow.js'
 import { boxedCommand, boxedResult, trimBoxed } from './agentBoxedLog.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
@@ -217,11 +218,22 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
           }
           if (off()) return { allow: false, message: 'The turn was stopped.' } // PR을 읽는 동안 멈췄다
         }
-        ctx.mergeRisk = () => risk
+        // PR 닫기 (prClose.ts): 카드에 보일 PR을 판정 앞에 읽는다. 앱 저장소의 PR만이라 다른 앱을 고치는 대화는 읽을 곳을 주지 않는다. 닫을 수 없으면 카드 없이 까닭을 돌려준다
+        let closing: CloseFacts | undefined
+        if (tool === `${MCP}${PR_CLOSE}` && (c.rid === CENTRAL_RID || app)) {
+          try { closing = await closeFacts(c, c.scope.app ? undefined : this.closePrs, input) } catch (e) {
+            const reason = e instanceof Error ? e.message : String(e)
+            this.push(c, { kind: 'blocked', at: now(), tool: PR_CLOSE, reason, ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
+            return { allow: false, message: `Nothing was closed: ${reason}` }
+          }
+          if (off()) return { allow: false, message: 'The turn was stopped.' }
+        }
+        ctx.mergeRisk = () => risk; ctx.prClose = () => closing
         const v = judge(ctx, tool, input)
-        const risky = v.kind === 'ask' && v.key.startsWith(RISK_KEY)
+        const risky = v.kind === 'ask' && v.key.startsWith(RISK_KEY), closes = v.kind === 'ask' && v.key.startsWith(PR_CLOSE_KEY)
         // 새 카드를 띄우면 앞 카드의 허락은 버린다: 이 카드에서 거절하면 허락이 남지 않는다. 다시 켜기 전의 허락도 이 호출에는 쓰지 않고 버린다 (12/1 독립 검토)
-        if (risky) { delete c.riskOk; delete c.noCard; if (c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed }
+        if (risky) { delete c.riskOk; delete c.noCard }
+        if ((risky || closes) && c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed
         if (v.kind === 'allow') {
           if (risk) { c.riskOk = risk.head; c.noCard = true } if (v.claim) { claim(v.claim, holds(tool)); edited(tool, input, v.claim) }
           return { allow: true, ...(v.note && { note: v.note }) }
@@ -236,18 +248,26 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         const weight = weighCard({ tool: tool.replace(MCP, ''), summary: v.summary, does: v.does, plan: v.plan, cmd: typeof input.command === 'string' ? input.command : undefined, unread: v.key.startsWith('unread:') })
         const { heavy } = weight
         // 읽지 못한 곳이 있는 실행도 옛 「늘」로 지나가지 않는다: 문장 대신 한 번 누르는 카드가 되었을 뿐이다 (명세 132)
-        if (!heavy && !weight.unread && c.alwaysKeys?.some((a) => a.key === v.key)) {
+        // 「늘」이 없는 일(once)도 마찬가지다. 보호 경로만 PR을 합칠 때까지 이어지고, 목록을 읽지 못한 때(untilMerge 없음)는 다시 묻는다 (12/27)
+        const keeps = !v.once || !!v.untilMerge
+        // 허락한 뒤 에이전트에게 건넬 말은 물을 때의 보호 목록으로 정한다
+        const told = protectedNote(ctx, v.key), toldKept = protectedNote(ctx, v.key, true)
+        const noteOf = (kept: boolean) => [(kept ? toldKept : told).note, v.note].filter(Boolean).join('\n') // 다른 대화와 겹친 파일이면 그 말도 (명세 134)
+        const match = matchOf(tool, input)
+        if (!heavy && !weight.unread && keeps && c.alwaysKeys?.some((a) => a.key === v.key)) {
           ran('always')
-          return { allow: true, ...(v.note && { note: v.note }) }
+          // 다시 켠 뒤 답한 허락은 카드가 끝난 자리에서 알리지 못했다: 그 열쇠로 처음 통과하는 호출에, 내용이나 차례가 달라도 한 번 알린다
+          const untold = c.alwaysKeys.find((a) => a.key === v.key && a.untold)
+          if (untold) { delete untold.untold; this.touch(c) }
+          if (v.untilMerge && c.preAllowed?.match === match) delete c.preAllowed
+          const note = untold ? noteOf(true) : v.note
+          return { allow: true, ...(note && { note }) }
         }
         // 앱이 다시 켜지기 전에 물은 카드에 사용자가 허락한 호출: 글자까지 같은 것 하나만 묻지 않고 (11/28). 판정이 막는 일(deny)은 여기 오지 않는다
-        const match = matchOf(tool, input)
-        // 허락한 뒤 에이전트에게 건넬 말은 물을 때의 보호 목록으로 정한다
-        const told = protectedNote(ctx, v.key)
-        const note = [told.note, v.note].filter(Boolean).join('\n') // 다른 대화와 겹친 파일이면 그 말도 (명세 134)
+        const note = noteOf(false)
         // 고위험 PR의 합치기는 그 커밋의 카드에 한 답만 쓴다: 다시 켜기 전의 허락으로 넘기지 않고 다시 묻는다
         // 보호 경로도 보호 경로 카드에 한 답만 쓴다 (다시 켜는 사이 목록에 든 파일은 다시 묻는다)
-        if (c.preAllowed?.match === match && v.plan === undefined && !risky && (!heavy || c.preAllowed.typed) && (!told.note || c.preAllowed.key === v.key)) {
+        if (c.preAllowed?.match === match && v.plan === undefined && !risky && !closes && (!heavy || c.preAllowed.typed) && (!told.note || c.preAllowed.key === v.key)) {
           delete c.preAllowed
           ran('once'); this.touch(c)
           return { allow: true, ...(note && { note }) }
@@ -264,7 +284,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         c.state = 'waiting'
         // 하위 에이전트가 물은 허락: 작업 현황의 그 백그라운드 줄이 「허락 기다림」과 「답하기」를 보인다
         if (from?.job) c.jobs = askOnJob(c.jobs, from.job, id)
-        this.push(c, { kind: 'ask', at: now(), id, tool: tool.replace(MCP, ''), summary: v.summary, ...(v.plan !== undefined && { plan: v.plan }), ...(v.does && { does: v.does }), ...(v.once && { once: true }), ...(v.critical && { critical: v.critical }), ...unreadShape(v, weight), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }), ...toldOf(tool, input), ...(heavy && { heavy, ...heavyShown(tool, input, ctx.repo) }) })
+        this.push(c, { kind: 'ask', at: now(), id, tool: tool.replace(MCP, ''), summary: v.summary, ...(v.plan !== undefined && { plan: v.plan }), ...(v.does && { does: v.does }), ...(v.once && { once: true }), ...(v.untilMerge && { untilMerge: true as const }), ...(v.critical && { critical: v.critical }), ...unreadShape(v, weight), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }), ...toldOf(tool, input), ...(heavy && { heavy, ...heavyShown(tool, input, ctx.repo) }) })
         if (v.plan !== undefined) this.replacePlans(c) // 다시 켠 뒤 남은 옛 계획 카드는 이 카드가 대신한다
         const got = await answer
         this.asks.delete(id)
@@ -278,8 +298,9 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         if (it && it.kind === 'ask' && !it.answer) { it.answer = a; if (abort.signal.aborted) it.expired = true }
         if (stale && it?.kind === 'ask') { it.answer = 'deny'; it.note = t('지울 것이 카드를 띄운 뒤 바뀌어 하지 않았습니다', 'What to delete changed after the card was shown, so it did not run') }
         // 계획 카드의 「늘」은 이 차례만 (계획마다 다시 본다)
-        // 「늘」: 토글이 있는 일은 그 토글을 켜고(편집은 편집 자동 수락으로), 실행은 프로그램마다 기억한다. 삭제 · 외부는 「늘」이 없다
-        if (a === 'always' && v.plan === undefined && !v.once && !weight.unread) {
+        // 「늘」: 토글이 있는 일은 그 토글을 켜고(편집은 편집 자동 수락으로), 실행은 프로그램마다, 보호 경로는 파일마다 기억한다. 삭제 · 외부는 「늘」이 없다
+        const kept = a === 'always' && v.plan === undefined && keeps && !weight.unread
+        if (kept) {
           if (v.turnOn) keepOn(c, [v.turnOn]) // 그 대화에서 사용자가 켠 것 (설정을 좁혀도 낮추지 않는다)
           if (v.turnOn === 'edit') { ctx.mode = 'edit'; c.mode = 'edit' }
           else if (v.turnOn) c.auto = { ...autoOf({ write: c.write, mode: ctx.mode, ...(c.auto && { auto: c.auto }) }), web: autoOf(c).web, [v.turnOn]: true }
@@ -291,11 +312,12 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
             ctx.planOk = true
             c.planOk = true
             // 승인하며 고른 맡기는 정도로 이어 간다 (수동 = 노트도 하나씩 묻기, 고치기 바로)
-            if (got.mode) { ctx.mode = got.mode; c.mode = got.mode; c.modeBy = 'pick' } // 승인 때 고른 단계는 그 대화에서 직접 고른 것 (설정을 좁혀도 따라가지 않음)
+            if (got.mode) { ctx.mode = got.mode; pickPerm(c, { mode: got.mode }) } // 승인 때 고른 단계는 그 대화에서 직접 고른 것 (설정을 좁혀도 따라가지 않음)
           }
           ran(a === 'always' ? 'always' : 'once')
           // 고위험 PR: 사용자가 허락한 그 끝 커밋만 합친다 (appWorktree.ts merge의 관문이 이 값을 본다). 중앙의 답은 크리티컬이라 여기 오지 않지만 한 번 더 가린다
           if (risky && risk && !(it?.kind === 'ask' && it.by === 'central')) c.riskOk = risk.head
+          if (closes && closing && !(it?.kind === 'ask' && it.by === 'central')) allowClose(c, closing) // 카드에 보인 PR과 커밋만 닫는다 (prClose.ts closeNow)
         }
         this.touch(c)
         // 중앙이 대신 답했으면(by = central, 답하기 전에 붙는다) 사용자의 말로 넘기지 않는다 (11/30)
@@ -303,7 +325,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         const said = got.note ? ` ${who} said: ${got.note}` : ''
         if (stale) return { allow: false, message: 'The files to delete changed after the user saw the card, so nothing was deleted. Run the same command again so the user sees the new list.' }
         if (a === 'deny' && v.plan !== undefined) return { allow: false, message: `${who} did not approve this plan.${said || ' Ask what to change.'} Revise the plan and call ExitPlanMode again. Change nothing yet.` }
-        return a === 'deny' ? { allow: false, message: got.note ? `${who} declined this and said what to do instead: ${got.note}` : `${who} declined this. Do not try it again in another way; continue without it or ask the user.` } : { allow: true, ...(note && { note }) }
+        return a === 'deny' ? { allow: false, message: got.note ? `${who} declined this and said what to do instead: ${got.note}` : `${who} declined this. Do not try it again in another way; continue without it or ask the user.` } : { allow: true, ...(note && { note: noteOf(kept) }) }
       }
       const askQuestions = async (questions: AskQuestion[], input: Record<string, unknown>, from?: { job?: string; call?: string }): Promise<ToolDecision> => {
         const id = crypto.randomBytes(6).toString('hex')

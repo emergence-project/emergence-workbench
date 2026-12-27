@@ -301,6 +301,14 @@ describe('승인', () => {
 })
 
 describe('답과 할 일', () => {
+  it('새 양식에서 「정할 것」이 두 번 나오면 그 칸에 답을 적고, 번호가 겹치면 까닭을 말하고 적지 않는다 (명세 146 PR 2)', async () => {
+    const two = (id: string) => `---\narea: 가\n---\n# 200 보기\n\n## 1. 목표\n\n글.\n\n## 4. 정할 것\n\n- Q1. 하나?\n\n## 11. 참고\n\n글\n\n## 4. 정할 것\n\n- ${id}. 둘?\n`
+    f.mainChanged(SPEC, two('Q1')); f.g(f.root, 'fetch', '-q', 'origin')
+    await expect(a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' })).rejects.toThrow('같은 번호의 물음이 둘')
+    f.mainChanged(SPEC, two('Q2')); f.g(f.root, 'fetch', '-q', 'origin')
+    await a.writer.do({ op: 'answer', path: SPEC, id: 'Q2', words: '나' }); await settle(); await settle()
+    expect(f.onMain(SPEC)).toMatch(/- Q2\. 둘\?\n {2}- 답: 2026-12-25 · 나/)
+  })
   it('명세의 물음에 답하면 답 줄이 한 번 적히고, 새 대화 하나에 한 번 전해진다', async () => {
     const asks = async () => (await a.docs.now(SPEC))!.doc!.spec!.questions.filter((q) => !q.answer).length
     expect(await asks()).toBe(1)
@@ -312,6 +320,17 @@ describe('답과 할 일', () => {
     expect(f.made).toHaveLength(1)
     expect(f.made[0]).toMatchObject({ rid: '_app', source: { spec: SPEC }, text: expect.stringContaining('가로 합니다') })
     expect(f.onMain(SPEC)).not.toContain('made-1')
+  })
+  it('여럿에 한 번에 답하면 모두 적히고 한 번만 전해진다. 하나라도 적지 못하면 하나도 적지 않는다', async () => {
+    f.mainChanged(SPEC, `---\narea: 가\n---\n# 200 보기\n\n## 1. 목표\n\n글.\n\n## 4. 정할 것\n\n- Q1. 하나?\n  - 선택: 가\n    - 장점: 빠르다\n- Q2. 둘?\n  - 고르기: 여럿\n  - 선택: 나\n- Q3. 셋?\n`); f.g(f.root, 'fetch', '-q', 'origin')
+    await expect(a.writer.do({ op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: '가' }, { id: 'Q9', words: '나' }] })).rejects.toThrow('그새 바뀌어')
+    expect((await a.docs.now(SPEC))!.doc!.spec!.questions.every((q) => !q.answer)).toBe(true)
+    await a.writer.do({ op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: '가' }, { id: 'Q2', words: '나 · 다' }] })
+    await settle(); await settle()
+    expect(f.onMain(SPEC)).toMatch(/장점: 빠르다\n {2}- 답: 2026-12-25 · 가\n- Q2\. 둘\?\n[\s\S]*- 답: 2026-12-25 · 나 · 다\n- Q3/)
+    expect(f.made).toHaveLength(1)
+    const text = f.made[0]!.text
+    for (const s of ['물음 2개에 답했습니다', '물음: 하나?\n답: 가', '물음: 둘?\n답: 나 · 다', '아직 답하지 않은 물음: 1']) expect(text).toContain(s)
   })
   it('답한 물음은 앱 밖에서 부른 개발 현황에서도 빠진다 (C39)', async () => {
     // 앱 없이 도는 스크립트를 그대로 부른다. gh는 실패하는 가짜다: GitHub에 닿지 않는다
@@ -356,6 +375,18 @@ describe('답과 할 일', () => {
     prsOn.mockRestore()
     f.mainChanged(SPEC, await f.text(a.docs, SPEC)); f.g(f.root, 'fetch', '-q', 'origin'); await settle()
     expect((await a.docs.list()).writes).toEqual([])
+  })
+  it('할 일 하나의 물음 여럿에 한 번에 답하면 그 할 일에만 모두 적히고 한 번만 전해진다', async () => {
+    f.mainChanged(TODO, '# 할 일\n\n## 다음\n\n- **2 표를 고친다.** 글\n  - Q1. 어느 표인가요?\n  - Q2. 언제 할까요?\n  - Q3. 누가 하나요?\n- **3 이름을 바꾼다.**\n  - Q1. 무슨 이름인가요?\n'); f.g(f.root, 'fetch', '-q', 'origin')
+    const todo = (await a.docs.list()).todo.asks[0]!.id.split('#')[0]!
+    await expect(a.writer.do({ op: 'answers', path: TODO, todo, answers: [{ id: 'Q1', words: '첫 표' }, { id: 'Q9', words: '없음' }] })).rejects.toThrow('그새 바뀌어')
+    await a.writer.do({ op: 'answers', path: TODO, todo, answers: [{ id: 'Q1', words: '첫 표' }, { id: 'Q2', words: '내일' }] })
+    expect((await a.docs.list()).todo.asks.map((x) => x.id.split('#')[1])).toEqual(['Q3', 'Q1'])
+    await settle(); await settle()
+    expect(f.onMain(TODO)).toMatch(/Q1\. 어느 표인가요\?\n +- 답: 2026-12-25 · 첫 표\n +- Q2\. 언제 할까요\?\n +- 답: 2026-12-25 · 내일\n +- Q3\. 누가 하나요\?\n- \*\*3 /)
+    expect(f.onMain(TODO).match(/- 답: /g)).toHaveLength(2)
+    expect(opened()).toBe(1); expect(f.made).toHaveLength(1)
+    for (const s of ['물음 2개에 답했습니다', '물음: 어느 표인가요?\n답: 첫 표', '물음: 언제 할까요?\n답: 내일', '아직 답하지 않은 물음: 1']) expect(f.made[0]!.text).toContain(s)
   })
   it('할 일을 더하는 같은 요청이 두 번 와도 한 줄이다', async () => {
     await Promise.all([a.writer.do({ op: 'add', words: '새 일.' }), a.writer.do({ op: 'add', words: '새 일.' })]); await settle(); await settle()
@@ -552,7 +583,7 @@ describe('화면의 사용자만', () => {
       const hash = await f.hash(a.docs, GOAL), text = await f.text(a.docs, GOAL)
       const all = [
         ...[{ op: 'save', path: GOAL, hash, body: 'x' }, { op: 'front', path: GOAL, hash, fields: {} }, { op: 'approve', path: SPEC, hash }, { op: 'cancel', path: SPEC, hash }, { op: 'idea', path: GOAL, title: '빠르게', line: '1. **빠르게.** 하나' },
-          { op: 'answer', path: SPEC, id: 'Q1', words: '가' }, { op: 'done', todo: '1' }, { op: 'add', words: '가' }, { op: 'words', id: 'x' }, { op: 'undo', id: 'x' },
+          { op: 'answer', path: SPEC, id: 'Q1', words: '가' }, { op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: '가' }] }, { op: 'done', todo: '1' }, { op: 'add', words: '가' }, { op: 'words', id: 'x' }, { op: 'undo', id: 'x' },
           ...['confirm', 'repick'].map((op) => ({ op, path: SPEC, id: 'C1', sum: 'a'.repeat(14) })), { op: 'reject', path: SPEC, id: 'C1', sum: 'a'.repeat(14), words: '가' }, { op: 'reopen', path: SPEC, picks: [{ id: 'C1', sum: 'a'.repeat(14) }] }, { op: 'lock', path: 'AGENTS.md', on: false }, { op: 'lock', path: GOAL, on: true }].map((payload) => ['/api/app-docs/write', payload] as const),
         ...['hand', 'drop', 'retry'].map((act) => ['/api/app-docs/write/act', { id: 'x', act }] as const),
         ['/api/app-docs/check', { kind: 'words', path: SPEC, words: '가' }] as const, ['/api/app-docs/check', { kind: 'done', path: SPEC }] as const, ['/api/app-docs/todo/take', { todo: '1' }] as const,

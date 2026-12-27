@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { agentTurnReasons, agentTurns, feedbackRests, localDate, localTime } from '@rw/core'
+import { agentTurnReasons, agentTurns, feedbackRests, localDate, localTime, turnStart } from '@rw/core'
 import { APP_RID, type AgentFeedbackAnswerBody, type AgentFeedbackTaken, type Chat, type FeedbackAnswerBody, type FeedbackAnswered } from '@rw/core/contract/agentChats'
 import { RECHECK_MS } from './agentCi.js'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
@@ -18,10 +18,12 @@ import { MOCKUP_FILE, dropMockups } from './feedbackMockups.js'
 import { handOffPlan, keysOf } from './feedbackGroups.js'
 import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
-import { claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
+import { claimSince, claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
 import { checkWait } from './feedbackWaits.js'
+import { currentPr, keepPr, resultNumber } from './feedbackResultPr.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
+import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
 import { fixedByPr, prInAppOrThrow } from './feedbackFixedBy.js'
 import { appWithStateError, freshAppMarks, pickSpec } from './feedbackSpec.js'
@@ -32,12 +34,6 @@ const now = () => new Date().toISOString()
 /** 바뀐 파일 목록을 읽지 못했을 때 알리기 전에 조용히 다시 읽는 횟수 (1분마다 한 번) */
 const UNREAD_RETRIES = 2
 
-/** 처리 기록이 결과로 적는 PR (12/25): 지금 연 PR(합쳤으면 그 커밋과), 없으면 다시 맡기 전에 합친 PR. merged = 합친 커밋 ('merged' = 커밋을 모름) */
-export function resultPr(c: Pick<Stored, 'pr' | 'merged' | 'lastMerged'>): { number: number; merged?: string } | undefined {
-  if (c.pr) return { number: c.pr.number, ...(c.merged && { merged: c.merged }) }
-  return c.lastMerged && { number: c.lastMerged.pr.number, merged: c.lastMerged.sha || 'merged' }
-}
-
 export class FeedbackChats extends FeedbackWaitChats {
   /** 피드백 그림 창에서 붙인 그림 (12/23): 화면은 피드백 폴더 기준 경로만 알므로, 에이전트가 읽을 수 있게 그 폴더째로 바꾼다 */
   override send(id: string, m: SendBody, prompt?: string): Chat {
@@ -46,6 +42,9 @@ export class FeedbackChats extends FeedbackWaitChats {
     if (!dir || !m.attach?.some((a) => FEEDBACK_PICTURE.test(a.ref)) || !keysOf(this.must(id)).length) return super.send(id, m, prompt)
     return super.send(id, { ...m, attach: m.attach.map((a) => (a.kind === 'file' && FEEDBACK_PICTURE.test(a.ref) ? { ...a, ref: path.join(dir, a.ref) } : a)) }, prompt)
   }
+
+  /** 새 PR을 올려도 앞 PR을 잊지 않는다: 처리 기록의 결과가 어느 PR인지 가린다 (feedbackResultPr.ts) */
+  protected override beforePr(c: Stored, next: number): void { if (c.feedback) keepPr(c, next) }
 
   /** 중앙이 깊은 검토 동안 보류한 PR이면 그 까닭 (agentCentralReview.ts): 저절로 합치지 않는다 */
   protected held(_id: string): string | undefined { return undefined }
@@ -135,7 +134,7 @@ export class FeedbackChats extends FeedbackWaitChats {
         const ask = this.asksGithub(c, [c.pr?.number, c.ci, c.ciSince, approved, s.merge, this.held(c.id), live, c.archived].join('|'))
         if (ask && (!c.feedback || c.pr) && !c.merged && c.worktree && c.branch && w.prMerged) {
           const m = await w.prMerged(c.worktree, c.branch, c.pr?.number)
-          if (m) { c.merged = m.sha || 'merged'; save() }
+          if (m) { prLanded(c, m.sha); save() }
         }
         if (live) continue
         if (c.merged) {
@@ -171,12 +170,14 @@ export class FeedbackChats extends FeedbackWaitChats {
         this.riskMiss.delete(c.id)
         if (app.conflicted && (await app.conflicted(c.worktree, c.branch))) { this.conflictNote(c, ck.checks); continue }
         const m = await app.merge(c.worktree, c.branch)
-        c.merged = m.sha || 'merged'
+        prLanded(c, m.sha)
         // 보관하며 압축한 대화면 먼저 푼다 (must): 빈 줄 목록에 적으면 다음에 풀 때 이 줄이 덮여 사라진다
         this.must(c.id).items.push({ kind: 'text', at: now(), text: t(`PR을 합쳤습니다(#${m.number}). 앱이 새 버전을 받아 쓰지 않는 틈에 다시 시작합니다.`, `Merged PR #${m.number}. The app picks up the new version and restarts when idle.`) })
         this.touch(c)
       } catch { this.ghAsked.delete(c.id) /* gh · git 오류는 다음 차례에 다시 본다 */ }
     }
+    // 일하는 대화의 맡음을 늘린다: 세 시간 넘게 걸려도 다른 컴퓨터가 같은 항목을 맡지 않게 (12/27)
+    await fb.claims?.keep?.(this.liveFeedback().keys).catch(() => 0)
     await this.tickWaits()
     await this.pickFeedback()
   }
@@ -242,12 +243,13 @@ export class FeedbackChats extends FeedbackWaitChats {
     const waiting = listAllFeedback(fb.dir)
       // 글 시각은 분 단위라 맡은 분과 같은 분에 남긴 코멘트도 새 것으로 본다 (같은 글로 두 번 맡지 않게 picked)
       .filter((e) => agentTurns(e).length && this.picked.get(e.key) !== mark(e) && !chats.some((c) => keysOf(c).includes(e.key) && (LIVE.has(c.state) || Math.floor(handedAt(c) / 60_000) * 60_000 > lastTouched(e))))
-      .filter((e) => !fb.claims?.taken(e.key, lastTouched(e)))
+      // 돕는 맥에 맡길 때는 이 서버의 대화가 맡은 항목도 뺀다: 자리가 나면 그 대화가 이어 받고, 다른 항목은 넘긴다 (12/27)
+      .filter((e) => !fb.claims?.taken(e.key, claimSince(e)) && !(helper && fb.claims?.taken(e.key, claimSince(e), helper)))
       .sort((a, b) => lastTouched(b) - lastTouched(a))
     const first = waiting[0]
     if (!first) return false
     // 다른 컴퓨터도 저절로 맡기기를 켰으면 먼저 적어 올린 쪽만 맡는다
-    if (fb.claims && !(await fb.claims.claim(first.key, lastTouched(first), helper).catch(() => false))) return false
+    if (fb.claims && !(await fb.claims.claim(first.key, claimSince(first), helper).catch(() => false))) return false
     this.picked.set(first.key, mark(first))
     if (helper) { fb.helpers?.assign(helper, [first.key]); return true }
     try { this.handOff(first.key) } catch { /* 다른 대화가 막 시작했으면 다음 차례에 */ }
@@ -308,7 +310,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       const merged = earlier.merged ? { ...(earlier.pr && { pr: earlier.pr.number }), ...(earlier.branch && { branch: earlier.branch }) } : undefined
       // 합친 PR은 끝난 일: 새 PR · CI를 처음부터 본다. 합친 PR은 lastMerged로 남긴다: 새 PR 없이 처리 기록을 적으면 그 PR이 결과다 (12/25)
       if (merged) {
-        if (earlier.pr) earlier.lastMerged = { pr: { ...earlier.pr }, sha: earlier.merged === 'merged' ? '' : earlier.merged! }
+        keepPr(earlier)
         delete earlier.merged; delete earlier.shipped; delete earlier.pr; delete earlier.ciSeen; delete earlier.ciRetries
         void refreshBranchFiles(earlier, { fetch: true }) // 합친 파일을 뺀다. 올리지 않은 고침은 남는다
       }
@@ -356,13 +358,13 @@ export class FeedbackChats extends FeedbackWaitChats {
     // 다른 PR을 기다린다고 적으면 열려 있는 PR인지 먼저 본다 (명세 145)
     if (b.waits_pr) await checkWait(this.waitPrs, b.waits_pr, c.pr?.number)
     // 다른 대화의 PR은 합쳐졌는지 확인하고 적는다 (feedbackFixedBy.ts). GitHub을 기다리는 동안 바뀐 것이 있을 수 있어 문지기를 다시 부른다
-    const later = b.pr && b.pr !== resultPr(c)?.number && await fixedByPr(this.deps, b.pr) === 'later' ? b.pr : undefined
+    const later = b.pr && b.pr !== currentPr(c)?.number && await fixedByPr(this.deps, b.pr) === 'later' ? b.pr : undefined
     const e = check()
     // 명세만 보내며 새 app(✓)을 달면: 지금 처리의 결과인 PR이 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 검토)
     const appChecked = !b.state && freshAppMarks(e.status?.done_when, b.done_when) ? await this.appHasPr(c, e.status?.commit) : false
     let pictures: string[] | undefined
-    // 이 처리의 PR: 새로 연 PR, 없으면 다시 맡기 전에 합친 PR (12/25). 다른 대화의 PR이 이미 고쳤으면 보낸 pr이 앞선다 (12/26)
-    const done = resultPr(c), fixedBy = b.pr ?? done?.number
+    // 반영의 결과 PR: 다른 대화의 PR이 이미 고쳤으면 보낸 pr (12/26), 아니면 이 대화의 PR. 어느 것인지 모르면 여기서 던진다: 판정 · 그림을 쓰기 앞이다 (feedbackResultPr.ts)
+    const done = currentPr(c), fixedBy = b.state === '반영' ? b.pr ?? resultNumber(c, e.status, b.note) : undefined
     if (b.after) {
       if (!this.deps.app || !c.worktree || !c.branch || !done) throw new WorkbenchError(409, t('PR을 연 뒤에 고친 뒤 그림을 받을 수 있습니다', 'Open the PR before asking for the after picture'))
       const png = await this.deps.app.shot(c.worktree, c.branch, b.after)
@@ -389,7 +391,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       ...(b.ask && { ask: b.ask }),
       ...(b.miss && { miss: b.miss }),
       ...(b.lesson && { lesson: b.lesson }),
-      ...(b.state === '반영' && fixedBy && { commit: `#${fixedBy}` }),
+      ...(fixedBy && { commit: `#${fixedBy}` }),
       ...(b.waits_pr && { waits_pr: b.waits_pr }),
       ...(pictures && { pictures }),
       ...mockups,
@@ -397,13 +399,15 @@ export class FeedbackChats extends FeedbackWaitChats {
       ...(appChecked && { appChecked }),
     })
     fb.written?.()
+    // 여러 항목을 맡은 옛 대화는 다른 항목을 물을 수 있어 글의 끝말로 본다
+    if (b.state) c.prWait = b.waits_pr && keysOf(c).length === 1 ? turnStart(c.items) : undefined
     this.touch(c)
     return { key, ...(r.state && { state: r.state }), ...(b.verdict && { verdict: b.verdict }), ...(pictures && { pictures }), ...(later && { later }), replies: r.replies }
   }
 
   /** 완료 조건의 app(✓) 앞에: 지금 처리의 결과(commit "#n")가 지금 도는 앱에 있는가. 이 대화의 PR은 합친 커밋으로, 다른 대화의 PR은 번호로 본다 (12/26) */
   private async appHasPr(c: Stored, commit: string | undefined): Promise<true> {
-    const r = resultPr(c), pr = r?.number
+    const r = currentPr(c), pr = r?.number
     if (!r || commit !== `#${pr}`) return prInAppOrThrow(this.deps, commit)
     if (!r.merged) throw new WorkbenchError(409, t(`PR #${pr}이 아직 합쳐지지 않아 app(✓)을 받지 않습니다`, `PR #${pr} is not merged yet, so app (✓) is not taken`))
     const v = this.deps.inApp ? await this.deps.inApp(r.merged) : undefined
@@ -458,17 +462,17 @@ export class FeedbackChats extends FeedbackWaitChats {
     const since = lastTouched(e)
     const chat = [...this.chats.values()].find((c) => keysOf(c).includes(key) && handedAt(c) >= since)
     if (chat) throw new WorkbenchError(409, t(`이 컴퓨터의 대화(「${chat.title}」)가 이 피드백을 맡았습니다`, `A conversation on this computer ("${chat.title}") handles this feedback`))
-    const other = claimedElsewhere(dir, key, me, since)
+    const other = claimedElsewhere(dir, key, me, claimSince(e))
     if (other) throw new WorkbenchError(409, t(`다른 곳(${other})이 이 피드백을 맡았습니다`, `${other} has taken this feedback`))
-    return { e, since }
+    return { e, since: claimSince(e) }
   }
 
-  /** 피드백 화면의 「에이전트에게 맡기기」 앞에: 이번 차례에 다른 이름(다른 컴퓨터 · 앱 밖 에이전트)이 맡은 항목이면 그 이름 */
+  /** 피드백 화면의 「에이전트에게 맡기기」 앞에: 다른 이름(다른 컴퓨터 · 앱 밖 에이전트)이 맡은 항목이면 그 이름 */
   heldElsewhere(keys: string[], machine: string): { key: string; by: string } | null {
     const fb = this.deps.feedback
     if (!fb) return null
     for (const e of listAllFeedback(fb.dir).filter((x) => keys.includes(x.key))) {
-      const by = claimedElsewhere(fb.dir, e.key, machine, lastTouched(e))
+      const by = claimedElsewhere(fb.dir, e.key, machine, claimSince(e))
       if (by) return { key: e.key, by }
     }
     return null

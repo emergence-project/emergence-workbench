@@ -5,7 +5,7 @@
 //  POST /api/proposals/screen             판정 (MCP feedback_screen, 검수 대화만)
 //  POST /api/proposals/reports/:id/answer 받기 · 거절 · 되살리기 · 의견 (화면)
 //  POST /api/proposals/screen-now         지금 검수 (화면)
-// 검수 대화는 하루 한 번 22:00 또는 검수 전 보고 8건이면 앱이 연다 (screen.ts screenDue, 10분마다 본다)
+// 검수 대화는 하루 한 번 22:00 또는 검수 전 보고 8건이면 앱이 연다 (screen.ts screenDue, 10분마다 본다). 여러 컴퓨터 가운데 하나만 연다 (round.ts)
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { FastifyInstance } from 'fastify'
@@ -13,14 +13,18 @@ import { feedbackBucket, pluginInstalled } from '@rw/core'
 import { PROPOSALS_MANIFEST, SCREEN_AT, unscreened } from '@rw/core/plugins/proposals'
 import * as C from '@rw/core/contract/proposals'
 import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
+import { appHistory } from '../../appHistory.js'
 import { parseBody, replies } from '../../contract.js'
 import { listAllFeedback } from '../../feedback.js'
 import { t } from '../../i18n.js'
+import { machineName } from '../../backup.js'
+import { oneComputer } from '../../oneComputer.js'
 import { repeat } from '../../scheduler.js'
 import { remoteServer } from '../../serverRelay.js'
 import { WorkbenchError } from '../../workbench.js'
 import type { RouteContext } from '../../routes/context.js'
-import { acceptedUpstream, addReport, answerReport, listReports, screenReports } from './store.js'
+import { SCREEN_CLAIM, screenRound, withOthers } from './round.js'
+import { acceptedUpstream, addReport, answerReport, listReports, listScreenings, screenReports } from './store.js'
 import { queueText, screenDue, screenPrompt, userWrote, type ScreenRun } from './screen.js'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -73,13 +77,21 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
     return { on: !!d, reports, waiting: unscreened(reports).length, next: SCREEN_AT, ...(running && { running }) }
   }
 
+  // 저절로 여는 검수는 한 컴퓨터만. 개인 저장소가 없으면 이 컴퓨터만 쓰는 것으로 본다 (routes/appDocs.ts와 같다)
+  const { feedbackDir, feedbackSync } = ctx.opts
+  const claims = feedbackDir && ctx.opts.feedbackPublish && feedbackSync ? oneComputer({ dir: feedbackDir, machine: machineName(), pull: feedbackSync }) : undefined
+
+  /** 검수를 열 조건 (다른 컴퓨터가 한 검수도 횟수와 쉬는 시간에 센다) */
+  const dueNow = (d: string, reports: C.Report[], manual: boolean, now = new Date()) =>
+    screenDue({ reports, runs: withOthers(runs(), listScreenings(d)), now, perDay: ctx.registry.agents.screens, manual, elsewhere: !!remoteServer(ctx.opts) })
+
   /** 검수 대화를 연다 (조건이 맞으면). 연 대화 id, 아니면 까닭 */
   const open = (manual: boolean, now = new Date()): C.ScreenStarted => {
     const d = ctx.opts.feedbackDir
     const chats = ctx.agentChats
     if (!d || !chats || !ctx.opts.appRepo) return { reason: t('이 컴퓨터에는 피드백 폴더나 앱 저장소가 없어 검수 대화를 열 수 없습니다', 'No feedback folder or app repository on this computer, so no screening conversation') }
     const reports = listReports(d)
-    const due = screenDue({ reports, runs: runs(), now, perDay: ctx.registry.agents.screens, manual, elsewhere: !!remoteServer(ctx.opts) })
+    const due = dueNow(d, reports, manual, now)
     if (!due.open) {
       const why: Record<string, string> = {
         running: t('검수 대화가 이미 도는 중입니다', 'A screening conversation is already running'),
@@ -111,7 +123,7 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
   app.post('/api/proposals/reports', replies(C.ReportSaved), async (req): Promise<C.ReportSaved> => {
     const b = parseBody(C.ReportBody, req.body)
     const r = addReport(dir(), b, new Date(), ctx.appWorkDir?.(b.chat), modelOf(b.chat))
-    if (!r.same) saved()
+    if (!r.same) { saved(); appHistory()?.report(`${b.what}\n${b.evidence}`, r.id) } // 보고에 적은 앱 이력의 오류 번호를 이 보고와 잇는다
     return { ...r, left: C.NO_LIMIT }
   })
 
@@ -135,7 +147,7 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
     // 반영이 끝난 피드백에는 합치지 않는다 (같은 12/2 피드백: 닫힌 항목에 합쳐 사용자에게 다시 오지 않았다)
     const now = Date.now()
     const closed = new Set(listAllFeedback(d).filter((e) => feedbackBucket(e, now) === '완료').map((e) => e.key))
-    const r = screenReports(d, b.chat, b.items, new Date(), { told, closed: (key) => closed.has(key) })
+    const r = screenReports(d, b.chat, b.items, new Date(), { told, closed: (key) => closed.has(key), byUser: !!ctx.agentChats?.screenedByUser(b.chat) })
     saved()
     return r
   })
@@ -181,13 +193,23 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
 
   app.post('/api/proposals/screen-now', replies(C.ScreenStarted), async (req): Promise<C.ScreenStarted> => {
     if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('검수는 사용자나 앱이 엽니다', 'Screening is opened by the user or the app'))
-    return open(true)
+    const r = open(true)
+    // 누른 것은 맡음과 상관없이 바로 연다. 도는 동안 다른 컴퓨터가 저절로 열지 않게 맡음만 적는다
+    if (r.chat) claims?.keep(SCREEN_CLAIM).catch((e: Error) => console.warn(`에이전트 제안 검수: ${e.message}`))
+    return r
   })
 
   // 정기 검수: 10분마다 조건을 본다 (꺼져 있으면 열지 않는다)
   repeat(app, {
+    name: '에이전트 제안 검수',
     first: 3 * 60_000,
     every: 10 * 60_000,
-    run: async () => { if (pluginInstalled(PROPOSALS_MANIFEST, ctx.registry.plugins)) open(false) },
+    run: async () => {
+      const d = ctx.opts.feedbackDir
+      // 앱 저장소가 없는 컴퓨터는 검수를 열 수 없으니 맡지도 않는다
+      if (!d || !ctx.agentChats || !ctx.opts.appRepo || !pluginInstalled(PROPOSALS_MANIFEST, ctx.registry.plugins)) return
+      await screenRound({ runs, due: () => dueNow(d, listReports(d), false).open, open: () => open(false), claims })
+    },
+    onError: (e) => console.warn(`에이전트 제안 검수: ${e instanceof Error ? e.message : String(e)}`),
   })
 }

@@ -17,7 +17,8 @@ const toolsOf = async (o: Opts) => {
   await c.connect(b)
   return { c, names: (await c.listTools()).tools.map((x) => x.name) }
 }
-const appCtx: PolicyCtx = { rid: '_app', write: 'notes', mode: 'edit', planOk: false, scope: { kind: 'app' }, repo: '/w/x', readable: [], claimedBy: () => undefined }
+// prClose = 실행기가 판정 앞에 읽어 주는 닫을 PR (pr_close는 이것이 있으면 카드로 묻는다)
+const appCtx: PolicyCtx = { prClose: () => ({ pr: { number: 3, title: 't', url: 'u', state: 'OPEN', head: 'a', fork: false }, why: 'w' }), rid: '_app', write: 'notes', mode: 'edit', planOk: false, scope: { kind: 'app' }, repo: '/w/x', readable: [], claimedBy: () => undefined }
 const centralCtx: PolicyCtx = { ...appCtx, rid: '_central', write: 'read', scope: { kind: 'all' } }
 /** 소개의 줄 머리 → 그 대화의 입구 */
 const KINDS: Record<string, Opts> = {
@@ -40,6 +41,11 @@ describe('대화 종류마다 받는 도구', () => {
   it('개발 현황은 앱을 고치는 대화만 받고, 묻지 않고 부른다 (명세 133)', async () => {
     for (const [kind, o] of Object.entries(KINDS)) expect((await toolsOf(o)).names.includes('dev_status'), kind).toBe(kind === '앱 고치기 · 피드백')
     expect(judge(appCtx, 'mcp__workbench__dev_status', {}).kind).toBe('allow')
+  })
+
+  it('앱 이력은 앱을 고치는 대화와 중앙만 받고, 묻지 않고 부른다', async () => {
+    for (const [kind, o] of Object.entries(KINDS)) expect((await toolsOf(o)).names.includes('history_read'), kind).toBe(kind === '앱 고치기 · 피드백' || kind === '중앙')
+    for (const ctx of [appCtx, centralCtx]) expect(judge(ctx, 'mcp__workbench__history_read', {}).kind).toBe('allow')
   })
 
   it('연구를 고치는 대화와 앱 밖 입구는 연구 쓰기 도구를 그대로 받고, 판정의 표에도 남는다', async () => {

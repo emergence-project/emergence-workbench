@@ -3,22 +3,24 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { docHunks, readSpecDoc, TODO_FILE, withBody } from '@rw/core'
+import { docHunks, readSpecDoc, splitFront, TODO_FILE, withBody } from '@rw/core'
 import { AppDocWrite as AppDocWriteShape } from '@rw/core/contract/appDocs'
+import { DevStatusReply as DevStatusReplyShape } from '@rw/core/contract/devStatus'
 import type { AppDocCheck, AppDocFile, AppDocs, AppDocWrite, DevStatusReply } from '../api'
 import { ABOUT_INDEX } from '../about/pages'
 import { needCount, noticesOf } from '../NoticeBell'
 import { useNoticeCounts } from '../noticeCounts'
 import { qk } from '../queries'
 import { withoutOwn } from './claims'
-import { askedNow, placeDraft } from './DocEdit'
+import { placeDraft, unsavedWords } from './DocEdit'
 import { DocsHome } from './DocsHome'
 import { DocsPage } from './DocsPage'
 import { DocView, pencilOpens, wayWords } from './DocView'
 import { askEdit, discardDraft, docDraft, docDrafts, doneAsking, dropDraft, editAsked, joinDraft, keepDraft, takeBack } from './drafts'
 import { docsModel } from './model'
 import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
-import { answerPlace } from './Ask'
+import { openAt, SpecEdit } from './SpecEdit'
+import { answerGroups, answerPlace, AskBoard, pickKey, press, questionText, saidOf, saveAnswers, type BoardAsk, type Picked } from './AskBoard'
 import { AskPage, TodoPage } from './StatusPages'
 import { posOf } from './text'
 import { docTurns, turnCount } from './turns'
@@ -56,9 +58,9 @@ const view = (path: string, list = listOf(), o: Partial<AppDocFile> = {}) => {
 const button = (html: string, ui: string) => new RegExp(`<button[^>]*data-ui="${ui}"[^>]*>`).exec(html)?.[0]
 
 describe('연필 (C32 · C18 · C24)', () => {
-  it('글마다 정한 방식대로 열린다: 직접 · 말로 먼저 · 읽기만. 만 자가 넘으면 말로, 폰은 모두 말로', () => {
+  it('고칠 수 있는 글이면 모두 글 전체의 편집기가 열린다 (12/27 통일안). 폰은 모두 말로', () => {
     const m = model(), opens = (p: string, phone = false) => pencilOpens(m.way(p), phone)
-    expect([GOAL, LONG, SPEC, RULE, ABOUT, TODO_FILE].map((p) => opens(p))).toEqual(['edit', 'words', 'words', 'words', 'read', 'read'])
+    expect([GOAL, LONG, SPEC, RULE, ABOUT, TODO_FILE].map((p) => opens(p))).toEqual(['edit', 'edit', 'edit', 'edit', 'read', 'read'])
     expect([GOAL, RULE, ABOUT].map((p) => opens(p, true))).toEqual(['words', 'words', 'read'])
     expect(pencilOpens(model(listOf({ editable: false })).way(GOAL), false)).toBe('read')
   })
@@ -67,13 +69,12 @@ describe('연필 (C32 · C18 · C24)', () => {
     expect(button(html, '고치기')).toBeUndefined()
     expect(html).toContain(wayWords({ way: 'read', why: 'about' }))
     expect(html).toMatch(/읽기만 합니다/)
-    expect(button(view(GOAL), '고치기')).toContain('수정 · 바로 고칩니다')
-    expect(button(view(RULE), '고치기')).toContain('수정 · 바꿀 것을 말로 적어 맡깁니다')
+    for (const p of [GOAL, RULE, SPEC]) expect(button(view(p), '고치기'), p).toContain('수정 · 글 전체를 고칩니다. 한 곳만이면 글을 고릅니다')
     // 「정보」에는 「잠금」만 있고 읽기 · 에이전트가 고칠 때 · 내가 고칠 때 줄은 없다 (12/26 사용자 결정)
     for (const x of ['에이전트가 고칠 때', '내가 고칠 때', '앱 수정 대화']) expect(html).not.toContain(x)
     expect(button(html, '잠금 스위치')).toMatch(/data-tip="에이전트는 (승인을 받고|묻지 않고) 고칩니다/)
   })
-  it('말로 먼저인 글은 말로 적는 칸이 열리고 공개된다는 말이 있다. 답이 오면 내 말 · 바뀌는 곳 · 여파가 보이고 승인만 큰 단추다', () => {
+  it('말로 맡기면(폰) 말로 적는 칸이 열리고 공개된다는 말이 있다. 답이 오면 내 말 · 바뀌는 곳 · 여파가 보이고 승인만 큰 단추다', () => {
     askEdit({ path: RULE, how: 'words' })
     const form = view(RULE)
     expect(form).toContain('무엇을 바꿀까요?')
@@ -92,38 +93,51 @@ describe('연필 (C32 · C18 · C24)', () => {
     expect(at(list)).toContain('검사가 통과하면 자동으로 합쳐집니다')
     expect(at({ ...list, checks: [check({ files: [...check().files, one] })] })).toContain('합치기 전 브리핑을 보고 합칩니다')
   })
-  it('잠긴 글을 직접 고치면 「여파 물어보기」가 큰 단추고, 답을 받으면 「저장」, 또 고치면 다시 권한다', () => {
-    const draft = { path: RULE, title: '지침', base: TEXT[RULE]!, body: '# 지침\n\n고친 줄.\n', at: 1 }
-    const open = (list = listOf()) => { askEdit({ path: RULE, how: 'edit' }); return view(RULE, list) }
-    keepDraft(draft)
-    const before = open()
-    expect(button(before, '여파 물어보기')).toContain('primary')
-    expect(button(before, '글 저장')).not.toMatch(/primary|disabled/)
-    expect(before).toContain('묻지 않고 저장')
-    const answer = listOf({ checks: [check({ id: 'k2', kind: 'impact', words: null, files: [], impact: '결정 하나와 부딪힘' })] })
-    keepDraft({ ...draft, asked: { id: 'k2', body: draft.body } })
-    const after = open(answer)
-    expect(button(after, '여파 물어보기')).toBeUndefined()
-    expect(button(after, '글 저장')).toContain('primary')
-    expect(after).toContain('결정 하나와 부딪힘')
-    keepDraft({ ...draft, body: `${draft.body}또\n`, asked: { id: 'k2', body: draft.body } })
-    expect(button(open(answer), '여파 물어보기')).toContain('primary')
-    expect(askedNow({ asked: { id: 'k2', body: 'a' } }, 'a')).toBe(true)
+  it('편집기의 단추는 어느 글이든 「취소」와 「저장」뿐이고, 내가 고친 곳은 사이드바의 「수정 검토」에 보인다', () => {
+    keepDraft({ path: RULE, title: '지침', base: TEXT[RULE]!, body: '# 지침\n\n고친 줄.\n', at: 1 })
+    askEdit({ path: RULE, how: 'edit' })
+    const html = view(RULE), [pane, side] = html.split('data-ui="수정 검토"')
+    const shown = [.../data-ui="글에 하는 일">.*?<\/header>|data-ui="글에 하는 일">.*$/s.exec(pane!)![0].matchAll(/<button[^>]*data-ui="([^"]+)"/g)].map((m) => m[1])
+    expect(shown.slice(0, 2)).toEqual(['고치기 취소', '글 저장'])
+    expect(button(html, '글 저장')).toContain('primary')
+    expect(button(html, '글 저장')).toContain('검사가 통과하면')
+    for (const gone of ['여파 물어보기', '수정할 범위', '바뀐 곳 보기', '칸 고치기']) expect(button(html, gone), gone).toBeUndefined()
+    expect(html).toContain('잠긴 글입니다. 내가 고쳐 저장하면 승인한 것으로 봅니다')
+    expect(side).toContain('고친 줄.')
+    expect(pane).not.toContain('data-ui="변경사항"')
   })
-  it('직접 고치는 글은 묻지 않고, 고친 것이 없으면 저장하지 못한다', () => {
+  it('고친 것이 없으면 저장하지 못한다', () => {
     askEdit({ path: GOAL, how: 'edit' })
     const html = view(GOAL)
-    expect(button(html, '여파 물어보기')).toBeUndefined()
     expect(button(html, '글 저장')).toMatch(/disabled/)
     expect(html).toContain('편집 보기')
+    expect(html).toContain('변경사항이 없습니다')
   })
-  it('명세를 직접 고치면 읽는 화면과 같은 칸이 보이고 칸마다 연필이 있다. 승인 칸에는 없다', () => {
+  it('승인 전인 명세를 전체로 고치면 빈 칸을 알린다. 승인한 명세와 다른 글에는 없다', () => {
     askEdit({ path: SPEC, how: 'edit' })
-    const html = view(SPEC), parts = html.split('data-ui="명세의 칸"').slice(1)
-    expect(parts.map((x) => /data-ui-item="([^"]+)"/.exec(x)?.[1])).toEqual(['목표', '배경', '변경', '정할 것', '위험', '확인할 것', '완료 조건', '승인'])
-    expect(parts.map((x) => x.includes('data-ui="칸 고치기"'))).toEqual([true, true, true, true, true, true, true, false])
-    expect(html).toContain('data-ui="수정할 범위"')
-    expect(html).not.toContain('편집 보기')
+    expect(view(SPEC, listOf({}, { ...TEXT, [SPEC]: spec({ own: '' }) }), { text: spec({ own: '' }) })).toMatch(/data-ui="양식 안내"><span><b>양식<\/b> · 빈 칸: 3 변경 · 4 정할 것 · 5 위험 · 6 확인할 것/)
+    askEdit({ path: RULE, how: 'edit' })
+    expect(view(RULE)).not.toContain('양식 안내')
+  })
+  it('자리를 열면 그 칸만 편집기가 되고 나머지 칸은 읽는 모습 그대로다. 「정할 것」에는 적는 법과 「물음 더하기」가 있다', () => {
+    const body = splitFront(spec()).body, at = (n: number) => draw(<SpecEdit title="1 명세" open={openAt(body, { n, i: 0 })} opts={{ href: () => undefined, image: () => undefined }} onBody={() => {}} onSave={() => {}} onCancel={() => {}} onWrite={() => {}} />)
+    const parts = (html: string) => html.split('data-ui="명세의 칸"').slice(1).map((x) => [/data-ui-item="([^"]+)"/.exec(x)![1], x.includes('data-ui="칸 편집기"')])
+    expect(parts(at(3))).toEqual([['목표', false], ['배경', false], ['변경', true], ['정할 것', false], ['위험', false], ['확인할 것', false], ['완료 조건', false], ['승인', false]])
+    // 적혀 있지 않던 칸도 열리고, 적으면 제 차례에 생긴다
+    expect(parts(at(9)).filter(([, on]) => on)).toEqual([['하지 않을 것', true]])
+    expect(openAt(body, { n: 2, i: 0 }).put('까닭.')).toContain('**배경.** 까닭.')
+    expect(openAt(body, { n: 2, i: 0 }).put(' ')).toBe(body)
+    expect(at(4)).toContain('물음마다 배경 한 줄, 선택 두 줄 이상을 적습니다'); expect(button(at(4), '물음 더하기')).toBeDefined()
+    expect(button(at(3), '물음 더하기')).toBeUndefined()
+  })
+  it('빈 칸은 「쓰기」로 연다. 고칠 수 없으면 없다', () => {
+    expect(button(view(SPEC), '빈 칸 쓰기')).toContain('배경 · 쓰기')
+    expect(button(view(SPEC, listOf({ editable: false })), '빈 칸 쓰기')).toBeUndefined()
+  })
+  it('대화에는 저장하지 않은 줄만 붙고, 첨부의 한도를 넘지 않는다', () => {
+    const from = '## 5. 위험\n\n가\n', to = '## 5. 위험\n\n나\n'
+    expect(unsavedWords(from, to).split('\n').slice(1)).toEqual(['[위험]', '- 가', '+ 나'])
+    expect(unsavedWords('', '긴 줄\n'.repeat(3000)).length).toBe(4000)
   })
   it('승인한 뒤 바뀐 칸이 있는 명세는 저장이 승인이 아니라고 알린다. 바뀐 칸이 없으면 승인으로 적는다고 알린다', () => {
     const now = spec({ approval: '2026-12-01, 사용자' }), NO = '저장해도 승인되지 않습니다', YES = '승인할 내용 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역을 직접 고쳐 저장하면 승인한 것으로'
@@ -365,12 +379,82 @@ describe('답 · 할 일 (C15 · C43 · C49)', () => {
     expect(answerPlace({ id: '73#Q2', to: { kind: 'todo', id: '73' } })).toEqual({ path: TODO_FILE, id: 'Q2', todo: '73' })
     expect(answerPlace({ id: `${SPEC}#Q`, to: { kind: 'doc', path: SPEC, from: 'chat:c' } })).toEqual({ path: SPEC, from: 'chat:c', id: 'Q' })
   })
-  it('선택지를 고르거나 다르게 답하고, 공개된다는 말이 있다', () => {
+  const none: Picked = { names: [], ownOn: false, own: '' }
+  const three: BoardAsk = { ...ask, id: `${SPEC}#Q2`, title: '무엇을 담을까?', multi: true, options: [{ name: '제목', text: '이름을 담는다', pros: '찾기 쉽다' }, { name: '상태', text: null }, { name: '날짜', text: null }] }
+  const board = (asks: BoardAsk[], o: { opened?: string; m?: ReturnType<typeof model> } = {}) => draw(<AskBoard model={o.m ?? model()} file={SPEC} title="명세" asks={asks} opened={o.opened} opts={{}} />)
+  it('고르기는 표시만 바꾼다: 하나 고르기는 바꾸고, 여럿 고르기는 더하고 빼고, 다시 누르면 고르기 전이다 (피드백 2026-12-27 14:08)', () => {
+    const one = press(press(none, '가', false), '나', false)
+    expect(saidOf(ask, one)).toBe('나')
+    expect(press(one, '나', false).names).toEqual([])
+    // 직접 쓰기는 하나 고르기에서 선택지를 대신하고, 다른 것을 골라도 적은 글은 남는다
+    const own = { ...press(one, null, false), own: ' 다르게 ' }
+    expect(saidOf(ask, own)).toBe('다르게')
+    expect(press(own, '가', false)).toEqual({ names: ['가'], ownOn: false, own: ' 다르게 ' })
+    // 여럿: 누른 차례가 아니라 선택지의 차례대로 적는다
+    const many = press(press(none, '날짜', true), '제목', true)
+    expect(saidOf(three, many)).toBe('제목 · 날짜')
+    expect(saidOf(three, { ...press(many, null, true), own: '메모' })).toBe('제목 · 날짜 · 메모')
+    expect(saidOf(three, press(many, '제목', true))).toBe('날짜')
+    // 선택지가 없는 물음은 적은 글이 답이다
+    expect(saidOf({ options: [] }, { ...none, own: '이렇게' })).toBe('이렇게')
+  })
+  it('같은 글의 답은 한 요청에 모으고, 고르지 않은 물음은 보내지 않는다', () => {
+    const branch: BoardAsk = { ...ask, id: `${SPEC}@chat:c#Q3`, from: 'chat:c' }, said: Record<string, string> = { [ask.id]: '가', [three.id]: '제목 · 상태', [branch.id]: '나' }
+    expect(answerGroups([ask, three, { ...ask, id: `${SPEC}#Q4` }, branch], (q) => said[q.id] ?? '')).toEqual([
+      { ids: [ask.id, three.id], body: { path: SPEC, answers: [{ id: 'Q1', words: '가' }, { id: 'Q2', words: '제목 · 상태' }] } },
+      { ids: [branch.id], body: { path: SPEC, from: 'chat:c', answers: [{ id: 'Q3', words: '나' }] } },
+    ])
+  })
+  it('자리 하나를 저장하지 못하면 저장한 것만 지우고, 저장하지 못한 물음을 고르지 않은 물음보다 앞에 남긴다', async () => {
+    const blank: BoardAsk = { ...ask, id: `${SPEC}#Q4`, title: '고르지 않음' }, branch: BoardAsk = { ...ask, id: `${SPEC}@chat:c#Q3`, from: 'chat:c' }, last: BoardAsk = { ...branch, id: `${SPEC}@pr:31#Q5`, from: 'pr:31' }
+    const asks = [blank, ask, three, branch, last], said = (q: BoardAsk) => (q === blank ? '' : '가')
+    const saveWith = async (ok: boolean[]) => { const write = vi.fn(async () => ok.shift()); return { write, r: await saveAnswers(asks, said, write) } }
+    // 둘째 자리에서 실패: 셋째 자리는 보내지 않는다
+    const part = await saveWith([true, false, true])
+    expect(part.write).toHaveBeenCalledTimes(2)
+    expect(part.r).toEqual({ saved: 2, gone: new Set([ask, three].map(pickKey)), failed: 2, left: [branch, last, blank] })
+    // 첫 자리에서 실패: 아무것도 지우지 않는다
+    expect((await saveWith([false])).r).toEqual({ saved: 0, gone: new Set(), failed: 4, left: [ask, three, branch, last, blank] })
+    // 모두 저장: 고르지 않은 물음만 남는다
+    expect((await saveWith([true, true, true])).r).toEqual({ saved: 4, gone: new Set([ask, three, branch, last].map(pickKey)), failed: 0, left: [blank] })
+  })
+  it('대화 · 피드백의 물음은 답을 적을 글이 없어 물음의 화면에 오지 않는다', () => {
+    const reply = (to: unknown) => DevStatusReplyShape.safeParse({ status: { at: '', mainAt: null, version: null, prs: { at: null, error: null }, chats: true, sections: [], questions: [{ ...ask, to }], todos: { mine: [], next: [], later: [] }, unread: [], later: 0 }, text: '', recent: [] }).success
+    expect([ask.to, { kind: 'todo', id: '1' }, { kind: 'chat', id: 'c' }, { kind: 'feedback' }].map(reply)).toEqual([true, true, false, false])
+  })
+  it('고른 것은 다른 초안의 같은 번호나 글이 바뀐 물음에 옮겨 붙지 않는다', () => {
+    const keys = [ask, { ...ask, from: 'chat:c' }, { ...ask, title: '다른 물음' }, { ...ask, id: `${SPEC}#Q2` }].map(pickKey)
+    expect(new Set(keys).size).toBe(4)
+    expect(pickKey({ ...ask, to: { ...ask.to, from: 'chat:c' } })).toBe(keys[1])
+  })
+  it('물음은 모두 줄로 보이고 하나만 펴지며, 고르기 전에는 저장할 수 없다', () => {
+    const html = board([ask, three], { opened: three.id })
+    expect(html.match(/data-ui="물음 줄"/g)).toHaveLength(2)
+    expect(html.match(/data-ui="펼친 물음"/g)).toHaveLength(1)
+    expect(html.match(/type="checkbox"/g)).toHaveLength(4)
+    expect(html).toContain('여럿 고르기')
+    expect(html).not.toContain('찾기 쉽다')
+    expect(html).toContain('2개 가운데 0개 고름')
+    expect(button(html, '결정 저장')).toContain('disabled')
+    expect(html).toContain('저장하면 공개 저장소의 글에 적힙니다')
+  })
+  it('적힌 장점 · 단점 · 영향만 보이고, 고칠 수 없는 앱에는 고르는 칸과 저장이 없다', () => {
+    const html = board([{ ...ask, options: [{ name: '가', text: null, pros: '빠르다', effect: '바로 된다' }, { name: '나', text: null }] }])
+    expect(html).toMatch(/<dt>장점<\/dt><dd>빠르다<\/dd><dt>영향<\/dt><dd>바로 된다<\/dd>/)
+    expect(html).not.toContain('<dt>단점')
+    const read = board([ask], { m: { ...model(), editable: false } })
+    expect(read).toContain('빠르다')
+    expect(read).not.toContain('<input')
+    expect(button(read, '결정 저장')).toBeUndefined()
+  })
+  it('질문은 어느 글의 어느 물음인지와 결정이 아님을 적는다', () => {
+    expect(questionText('1 명세', ask, ' 뭐가 달라지나요? ')).toBe('「1 명세」의 정할 것 「무엇으로 할까?」에 대한 질문입니다. 아직 결정한 것이 아닙니다.\n\n뭐가 달라지나요?')
+  })
+  it('물음의 주소를 열면 그 글의 정할 것이 보인다', () => {
     put()
     const html = draw(<AskPage model={model()} id={ask.id} />)
+    expect(html).toContain('정할 것 1')
     expect(html.match(/data-ui="선택지 고르기"/g)).toHaveLength(2)
-    expect(button(html, '답하기')).toContain('disabled')
-    expect(html).toContain('공개 저장소에 올라갑니다')
   })
   it('내가 할 일에는 「했음」이 있다. 할 일을 더할 수 있다', () => {
     put()
