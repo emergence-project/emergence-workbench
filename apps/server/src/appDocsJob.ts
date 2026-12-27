@@ -468,11 +468,11 @@ export async function sameHead(j: Job): Promise<boolean> {
   await git(j.dir, ['fetch', 'origin', `refs/heads/${j.branch}`])
   return await git(j.dir, ['rev-parse', 'FETCH_HEAD'], { timeout: GIT_TIMEOUT.read }) === await git(j.dir, ['rev-parse', 'HEAD'], { timeout: GIT_TIMEOUT.read })
 }
-/** 말로 맡겨 에이전트가 낸 글 하나를 사용자가 승인한 글 */
-export function approvedFile(f: { path: string; before: string; after: string }, cur: DocNow, day: string): { path: string; before: string; after: string; locked: boolean; sections: string[] } {
+/** 에이전트가 낸 글 하나를 사용자가 승인한 글. how = 다섯 칸이 바뀌었을 때 「고침」 줄에 적을 까닭 */
+export function approvedFile(f: { path: string; before: string; after: string }, cur: DocNow, day: string, how = '사용자가 말로 맡긴 글을 앱에서 승인함'): { path: string; before: string; after: string; locked: boolean; sections: string[] } {
   if (!specOf(cur)) return { path: f.path, before: f.before, after: f.after, locked: cur.locked, sections: [] }
   if (approvalMarks(f.before) !== approvalMarks(f.after) || !sameChanges(f.before, f.after)) throw new WorkbenchError(409, t(`「승인」 칸은 「승인」 단추로만 바꿉니다. 견줌 · 고침 · 바꿈 줄은 앱만 적습니다: ${f.path}`, `Only the "Approve" button changes the approval section, and only the app writes the comparison, edit and "바꿈" lines: ${f.path}`))
-  const r = savedByUser(f.before, f.after, day, '사용자가 말로 맡긴 글을 앱에서 승인함')
+  const r = savedByUser(f.before, f.after, day, how)
   return { path: f.path, before: f.before, after: r.text, locked: cur.locked, sections: approvedAsIs(specOf(cur)) ? r.sections : [] }
 }
 /** 사용자가 직접 고친 글(편집기 · 속성)과 그 일에 적을 것 */

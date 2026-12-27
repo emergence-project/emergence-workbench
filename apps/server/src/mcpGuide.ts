@@ -1,4 +1,4 @@
-// 지침 제안 도구 (명세 126 2단계, agentGuideCard.ts): 파일을 고치지 않고 사용자가 답할 카드를 연다. 프로젝트 대화와 중앙 대화에만 있다
+// 지침 제안 도구 (명세 126 2단계, agentGuideCard.ts): 파일을 고치지 않고 사용자가 답할 카드를 연다. 프로젝트 대화 · 중앙 대화 · 앱 고치기 대화에 있다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { COMMON_GUIDE, GuideCardAskBody } from '@rw/core/contract/agentGuideCard'
@@ -6,22 +6,37 @@ import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 
-/** 중앙 대화와 프로젝트 대화에만 낸다. 앱 고치기 대화 · 시안 대화와, 서버가 거절하는 라이브러리 · 토론 대화(agentGuideCard.ts guideScope)에는 없고, 앱이 일 하나만 시킨 대화는 mcp.ts hideForAsked가 뺀다 */
-export function registerGuideFor(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, opts: { central?: boolean; chat?: string; appChat?: string; screen?: boolean; library?: boolean; debate?: boolean }): void {
-  if (opts.central) registerGuideTool(server, post)
-  else if (opts.chat && !opts.appChat && !opts.screen && !opts.library && !opts.debate) registerGuideTool(server, post, opts.chat)
+/** 그 대화가 제안하는 글. path = 도구가 받는 file의 설명 (중앙은 공통 규칙 하나라 받지 않는다) */
+interface What { text: string; read: string; path?: string }
+const PROJECT: What = {
+  text: 'the guidance files of this project: AGENTS.md, CLAUDE.md or workbench/rules/<name>.md. Other projects and the common rules are refused. Use this instead of editing the file',
+  read: 'Read the file first and copy each old text exactly.', path: 'AGENTS.md, CLAUDE.md or workbench/rules/<name>.md',
+}
+const CENTRAL: What = {
+  text: `the common rules of every research project (file: "${COMMON_GUIDE}"). Guidance of one project is refused: hand that to the project with project_send. Use this instead of editing the file`,
+  read: PROJECT.read,
+}
+/** 앱 고치기 대화 (12/27): 앱 문서 화면에서 사용자가 고칠 수 있는 글. 코드와 함께 바뀌는 글은 작업 폴더에서 고친다 */
+const APP_DOC: What = {
+  text: 'the text of an app document on main that the user can edit on the app documents screen, such as a spec, a goal, a rule or a decision. Use this when the user asks to change only the text; a document that changes together with your code goes in your own pull request. The approval section of a spec is refused: only the user\'s button writes it',
+  read: 'Copy each old text exactly from main. If the old text is not found, your folder may be behind main: call app_sync and read the file again.', path: 'Path from the root of the app repository, for example .agents/specs/<name>.md',
 }
 
-/** chat = 그 프로젝트 대화, 없으면 중앙 대화 */
-function registerGuideTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat?: string): void {
-  const what = chat
-    ? 'the guidance files of this project: AGENTS.md, CLAUDE.md or workbench/rules/<name>.md. Other projects and the common rules are refused'
-    : `the common rules of every research project (file: "${COMMON_GUIDE}"). Guidance of one project is refused: hand that to the project with project_send`
+/** 시안 대화와, 서버가 거절하는 라이브러리 · 토론 대화 · 다른 앱을 고치는 대화(agentGuideCard.ts guideScope)에는 없고, 앱이 일 하나만 시킨 대화는 mcp.ts hideForAsked가 뺀다 */
+export function registerGuideFor(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, opts: { central?: boolean; chat?: string; appChat?: string; otherApp?: boolean; screen?: boolean; library?: boolean; debate?: boolean }): void {
+  if (opts.central) registerGuideTool(server, post, CENTRAL)
+  else if (opts.screen || opts.library || opts.debate || opts.otherApp) return
+  else if (opts.appChat) registerGuideTool(server, post, APP_DOC, opts.appChat)
+  else if (opts.chat) registerGuideTool(server, post, PROJECT, opts.chat)
+}
+
+/** chat = 카드를 열 대화, 없으면 중앙 대화 */
+function registerGuideTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, what: What, chat?: string): void {
   server.registerTool('guide_propose', {
     title: 'Propose a guidance change',
-    description: `Propose a change to ${what}. Use this instead of editing the file. It changes nothing: it opens a card in this conversation that shows the changed lines, and only the user's approval writes them. Read the file first and copy each old text exactly. A locked file can be proposed too; the lock stays. If the file changes before the user answers, nothing is written and you are told.`,
+    description: `Propose a change to ${what.text}. It changes nothing: it opens a card in this conversation that shows the changed lines, and only the user's approval writes them. ${what.read} A locked file can be proposed too; the lock stays. If the file changes before the user answers, nothing is written and you are told.`,
     inputSchema: {
-      ...(chat && { file: GuideCardAskBody.shape.file.describe('AGENTS.md, CLAUDE.md or workbench/rules/<name>.md') }),
+      ...(what.path && { file: GuideCardAskBody.shape.file.describe(what.path) }),
       edits: GuideCardAskBody.shape.edits.describe('Changes in order. old = text that appears exactly once in the file (without the front matter), new = its replacement. An empty old adds new at the end of the file'),
       why: GuideCardAskBody.shape.why.describe('One line on why, in the user\'s language'),
     },

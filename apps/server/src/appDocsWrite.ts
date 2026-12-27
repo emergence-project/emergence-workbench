@@ -24,7 +24,7 @@ import { approvedOn, approveStep, recordTold, sectionsSum, sha256 } from './appD
 import { appBranch, type AppWork } from './appWorktree.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
-import { WorkbenchError } from './workbench.js'
+import { ConflictError, WorkbenchError } from './workbench.js'
 
 export type { DocChat, DocChats } from './appDocsJob.js'
 
@@ -536,6 +536,15 @@ export function appDocsWriter(d: WriteDeps) {
       const done = files.map((f, i) => approvedFile(f, curs[i]!, today()))
       // 허락한 말과 날짜를 PR에 적는다. 함께 고친 글이 잠긴 글일 수도 있어 늘 적는다
       return put(curs[0]!, done[0]!.after, { did: 'words', line: `${today()} 말로 맡겨 고친 글을 승인함`, permit: `사용자의 말 「${quoted(words(said))}」 · ${today()} 앱에서 「승인」 단추를 누름`, also: done.slice(1), saved: done.flatMap((x) => (x.sections.length ? [x.path] : [])) })
+    }),
+    /** 에이전트가 대화의 카드로 제안한 본문 (agentGuideCard.ts). seen = 제안할 때의 글의 해시. try = 넣을 수 있는 글인지만 보고 적지 않는다, approve = 사용자가 카드에서 「승인」을 눌렀다 */
+    proposed: (p: string, seen: string, body: string, how: 'try' | 'approve') => queue(async () => {
+      const cur = await need(p)
+      editable(cur)
+      if (sha256(cur.text) !== seen) throw new ConflictError(t('제안한 뒤 글이 바뀌어 넣지 않았습니다', 'Not written: the doc changed after the proposal'), sha256(cur.text))
+      const f = approvedFile({ path: cur.path, before: cur.text, after: withBody(cur.text, body) }, cur, today(), '에이전트가 제안한 글을 사용자가 앱에서 승인함'), secret = newPrivate(f.before, f.after)
+      if (secret) throw notPublic(secret)
+      if (how === 'approve') await put(cur, f.after, { did: 'words', line: `${today()} 에이전트가 제안한 글을 승인함`, permit: `${today()} 에이전트가 제안한 글을 사용자가 대화의 카드에서 보고 「승인」 단추를 누름`, ...(f.sections.length && { saved: [f.path] }) })
     }),
     /** 앱이 견준 결과를 적는다 (appDocsCheck.ts). 다른 줄은 바꾸지 않는다 */
     compared: (p: string, from: string | undefined, commit: string, seen: string, result: string) => queue(async () => {
