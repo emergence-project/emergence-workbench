@@ -35,11 +35,8 @@ async function caseOf(name, link, hash, screen) {
   })
   try {
     await page.goto(new URL(`${project}/w/${encodeURIComponent(NOTE)}`, base).href)
-    const a = page.locator('[data-ui="노트 본문"] a', { hasText: '이어 읽기' })
-    // 노트 목록을 읽은 뒤의 주소
-    await page.waitForFunction(([el, want]) => el.getAttribute('href') === want, [await a.elementHandle(), project + hash]).catch(() => {})
-    assert.equal(await a.getAttribute('href'), project + hash)
-    await a.click()
+    // 주소로 찾는다: 노트 목록을 읽은 뒤에야 노트의 주소가 된다
+    await page.locator(`[data-ui="노트 본문"] a[href="${project + hash}"]`, { hasText: '이어 읽기' }).click()
     await page.locator(screen).first().waitFor()
     const at = new URL(page.url())
     assert.equal(at.pathname, '/', 'The link left the app')
