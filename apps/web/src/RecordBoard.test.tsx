@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { CommentEntry, RecordFile } from './api/comments'
 import { INSTRUCTION_KIND, matchView, RecordBoard, useBoardState, type RecordView } from './RecordBoard'
-import { lineParts } from './RecordLine'
+import { lineParts, RecordLine } from './RecordLine'
 import { answerConclusion, SIDE_KINDS } from './recordsPanelHelpers'
 import { pickOrder } from './RecordPlacePick'
 import { OtherTurnsLine } from './RecordsPanelTurns'
@@ -129,6 +129,15 @@ describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
 })
 
 describe('한 줄 기록', () => {
+  it('답변 수는 작은 카드와 같다: 앱의 안내 줄은 빼고, 할 일은 그 할 일에 대해 물은 질문의 답을 센다 (12/28)', () => {
+    const say = (by: string) => ({ by, at: '2026-10-02 09:00', body: '글' })
+    const line = (c: CommentEntry, rest: CommentEntry[] = []) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><RecordLine rid="sample" file={file('project', '연구', [c, ...rest])} c={c} source={false} working={false} busy={false} onOpen={() => undefined} onDone={() => undefined} /></QueryClientProvider>)
+    expect(line(ask('c-20261002-0900', { state: '답함', answers: [say('앱')] }))).not.toContain('답변')
+    expect(line(ask('c-20261002-0900', { state: '답함', answers: [say('claude'), say('앱')] }))).toContain('답변 1<')
+    const todo = entry('c-20261001-0900', { kind: '할 일', state: '끝냄' })
+    expect(line(todo, [ask('c-20261002-0900', { todo: todo.id, answers: [say('앱')] })])).not.toContain('답변')
+    expect(line(todo, [ask('c-20261002-0900', { todo: todo.id, answers: [say('claude'), say('사용자')] })])).toContain('답변 2<')
+  })
   it('할 일은 첫 줄이 제목, 마감 글은 빼고 나머지는 이어서', () => {
     expect(lineParts(entry('c-20261012-0900', { kind: '할 일', body: '10/20까지 — 그림 다시 그리기\n번호를\n맞춘다' }))).toEqual({ title: '그림 다시 그리기', rest: '번호를 맞춘다' })
     expect(lineParts(entry('c-20261012-0900', { body: '', quote: '고른 글' }))).toEqual({ title: '고른 글', rest: '' })
