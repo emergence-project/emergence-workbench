@@ -17,7 +17,7 @@ import { conditionItem } from './DocView'
 import { placeOfRoute } from './DocsSide'
 import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
 import { aboutPath, attachments, dateless, docsModel, matches, notesByMonth, sortSpecs, splitSpecs, type DocsModel, type ItemCard, type SpecRow } from './model'
-import { addPiece, docText, firstLine, linkedPath, putPiece, readVision, specPieces, specReport, splitDecisions, withoutRepeats } from './text'
+import { addPiece, addQuestion, BRIEF_LIMIT, briefLines, docPieces, docText, firstLine, hasLine, linkedPath, piecesOf, putPiece, readVision, specPieces, specReport, splitDecisions, spotOf, withoutRepeats } from './text'
 
 // 이 저장소의 실제 글로 본다 (서버 appDocs.ts와 같은 규칙으로 읽는다). 영역의 이름과 글의 수는 적지 않는다: 글을 더해도 이 시험은 그대로다
 const ROOT = path.resolve(import.meta.dirname, '../../../..')
@@ -291,6 +291,38 @@ describe('글 한 장', () => {
       // 적혀 있지 않던 칸은 제 이름으로 생기고 다른 칸은 그대로다
       before.forEach((x, i) => { if (!x && i !== 2 && i !== 6) expect(at(addPiece(body, i + 1, '새 글\n- 줄')).flatMap((t, k) => (t === before[k] ? [] : [k + 1])), `${p} +${i + 1}`).toEqual([i + 1]) })
     }
+  })
+  it('명세가 아닌 글은 제목마다 나누고, 고친 절만 바뀐다: 실제 글 모두', () => {
+    for (const p of [...under('.agents/rules'), ...under('.agents/goals'), '.agents/decisions.md', 'AGENTS.md']) {
+      const { body } = splitFront(read(p)), pieces = docPieces(body)
+      expect(pieces.map((x) => x.text).join('').replace(/\s/g, ''), p).toBe(body.replace(/\s/g, ''))
+      for (const x of pieces) { expect(putPiece(body, x, x.text), p).toBe(body); expect(putPiece(body, x, `${x.text}\n더한 줄`).split('\n').length, p).toBe(body.split('\n').length + 1) }
+    }
+  })
+  it('고른 줄이 든 절을 연다: 같은 줄이 여러 절에 있으면 앞의 제목으로, 같은 이름의 제목은 몇째인지로 가른다', () => {
+    const body = '# 글\n\n앞.\n\n## 가\n\n- **같은** 줄\n\n## 나\n\n- 같은 줄\n\n```\n## 울타리\n```\n\n## 가\n\n끝.\n', open = (line: string, text?: string, nth = 0) => piecesOf(body, 0)[spotOf(body, 0, line, text ? { text, nth } : undefined).i]!.text
+    expect(open('같은 줄', '나')).toMatch(/^## 나[^]*울타리/)
+    expect(open('같은 줄', '가')).toBe('## 가\n\n- **같은** 줄')
+    expect(open('끝.', '가', 1)).toBe('## 가\n\n끝.')
+    expect(open('같은 줄')).toBe('## 가\n\n- **같은** 줄')
+    expect(open('없는 줄')).toBe('# 글\n\n앞.')
+    expect([hasLine(body, '같은 줄'), hasLine(body, '없는 줄'), hasLine(body, ' ')]).toEqual([true, false, false])
+  })
+  it('빈 물음 더하기: 「없음.」은 바꾸고, 있던 물음 뒤에는 다음 번호로 붙는다', () => {
+    const first = addQuestion('없음.')
+    expect(first.text.split('\n')).toEqual(['- Q1. ', '  - 배경: ', '  - 선택:  — ', '  - 선택:  — '])
+    expect(first.text.slice(0, first.at)).toBe('- Q1. ')
+    expect(addQuestion('', '- Q1. 무엇?').text).toMatch(/^- Q2\. /)
+    expect(addQuestion('- Q3. 무엇?\n  - 배경: 가\n').text).toMatch(/^- Q3\. 무엇\?\n {2}- 배경: 가\n- Q4\. \n/)
+  })
+  it('승인할 내용의 줄 수는 앱이 승인할 때 세는 것과 같다: 스무 줄까지고, 물음 아래의 줄은 세지 않는다', () => {
+    const form = (n: number) => `# 1 명세\n\n${['목표', '배경', '변경', '정할 것', '위험', '확인할 것'].map((x, i) => `## ${i + 1}. ${x}\n\n${x === '변경' ? Array.from({ length: n }, (_, k) => `- 줄 ${k}`).join('\n') : x === '정할 것' ? '- Q1. 무엇?\n  - 배경: 가\n  - 선택: 나 — 다' : '가.'}\n`).join('\n')}\n## 8. 완료 조건\n\n- C1. 하나\n`
+    for (const [n, long] of [[15, false], [16, true]] as const) {
+      expect(briefLines(form(n))).toBe(n + 5)
+      expect(briefLines(form(n))! > BRIEF_LIMIT).toBe(long)
+      expect(readSpecDoc(form(n), { file: '.agents/specs/1-x.md' }).gaps.includes('long')).toBe(long)
+    }
+    expect(briefLines('# 1\n\n**내가 읽을 것.**\n- **변경.** 가\n')).toBeNull()
   })
   it('칸마다 고치기: 이름과 들여쓰기는 앱이 붙이고, 바뀌지 않은 줄은 그대로 둔다', () => {
     const old = '# 제목\n\n**내가 읽을 것.**\n- **변경.** 하나\n  - 딸린 것\n- **위험.** 둘\n\n**목표.** 넷\n\n**승인.** 승인 전.\n', of = (body: string, n: number) => specPieces(body).find((p) => p.n === n)!
