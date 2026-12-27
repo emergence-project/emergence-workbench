@@ -14,8 +14,8 @@ import { openOutputTab } from './outputsView'
 import { qk } from './queries'
 import { draftMap } from './unsent'
 
-/** 앱에서 고칠 수 있는 작업물: 글 형식 · 10MB 이하(git 안) · 파일이 있음 */
-export const canEditText = (o: OutputRow) => (OUTPUT_TEXT_EDIT as readonly string[]).includes(o.ext) && !o.outsideGit && !o.missing
+/** 앱에서 고칠 수 있는 작업물: 글 형식 · 10MB 이하(git 안) · 파일이 있음. html은 글마다 주소가 있는 슬라이드만 (12/27) */
+export const canEditText = (o: OutputRow) => (OUTPUT_TEXT_EDIT as readonly string[]).includes(o.ext) && (!!o.slides || !/^html?$/.test(o.ext)) && !o.outsideGit && !o.missing
 
 // ---------- 「수정」으로 열어 달라 (정보 칸 → 가운데 탭) ----------
 let wanted: string | null = null
@@ -48,7 +48,11 @@ export async function readNow(api: Api, id: string): Promise<Base> {
 }
 
 /** 판의 한 줄 (200자까지): 다음에 고치는 에이전트가 사용자가 무엇을 옮겼는지 안다 */
-export const movedNote = (names: string[]) => (names.length ? t(`그림에서 바꿈: ${names.join(' · ')}`, `Edited on the figure: ${names.join(', ')}`).slice(0, 200) : undefined)
+export const movedNote = (names: string[], slides = false) => {
+  if (!names.length) return undefined
+  const list = names.join(' · ')
+  return (slides ? t(`슬라이드에서 수정:${list}`, `Edited on the slides: ${list}`) : t(`그림에서 바꿈: ${list}`, `Edited on the figure: ${names.join(', ')}`)).slice(0, 200)
+}
 
 /**
  * 새 판으로 저장한다. 그 사이 상태(확인함 · 보관)만 바뀌었으면 새 hash로 한 번 더 저장하고,
@@ -71,8 +75,8 @@ export interface OutputEdit {
   /** 편집을 새로 열거나 파일을 다시 읽을 때마다 바뀐다 (글 편집기의 key) */
   round: number
   start(): void; change(text: string): void
-  /** 그림에서 끌거나 고친 것의 이름: 저장할 때 판에 한 줄로 적는다 */
-  moved(name: string): void
+  /** 그림 · 슬라이드에서 고친 것의 이름: 저장할 때 판에 한 줄로 적는다. undone = 되돌려 처음과 같다 */
+  moved(name: string, undone?: boolean): void
   save(): Promise<void>
   /** 「보기」로. 저장하지 않은 것이 있으면 묻고, 그만두면 false */
   stop(): Promise<boolean>
@@ -107,7 +111,7 @@ export function useOutputEdit(rid: string, o: OutputRow): OutputEdit {
     if (!cur || !isDirty() || stale) return
     setBusy(true)
     try {
-      const r = await saveEdit(api, o.id, cur.base, cur.text, movedNote([...names.current]))
+      const r = await saveEdit(api, o.id, cur.base, cur.text, movedNote([...names.current], o.slides))
       if (!r) { setStale(true); return }
       names.current.clear()
       // 저장하는 동안 더 고친 글은 그대로 두고, 그만큼이 저장하지 않은 것으로 남는다
@@ -135,7 +139,7 @@ export function useOutputEdit(rid: string, o: OutputRow): OutputEdit {
     on: !!d, text: d?.text ?? '', dirty, busy, stale, round,
     start: () => { if (!d && !busy) void open() },
     change: (text) => { if (now.current) set({ ...now.current, text }) },
-    moved: (name) => { names.current.add(name) },
+    moved: (name, undone) => { if (undone) names.current.delete(name); else names.current.add(name) },
     save, stop,
     reread: async () => { if (await discardable()) await open() },
   }

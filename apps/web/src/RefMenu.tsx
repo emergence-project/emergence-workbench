@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
+import { AgentLogo } from './agentLogos'
 import { api, conceptsApi, notesApi } from './api'
 import { t } from './i18n'
 import { qk } from './queries'
+import { leadAgent } from './recordAgent'
 import { agentRefs, refAt, refKindName, type RefAt, type RefItem } from './refText'
 import { parseRoute } from './router'
 
@@ -74,16 +76,24 @@ function RefMenu({ field, query, agents, rid, handle, onPick }: { field: RefObje
     window.addEventListener('resize', place)
     return () => { window.removeEventListener('scroll', place, true); window.removeEventListener('resize', place) }
   })
-  useEffect(() => { box.current?.children[at]?.scrollIntoView({ block: 'nearest' }) }, [at])
+  useEffect(() => { box.current?.querySelectorAll('[role="option"]')[at]?.scrollIntoView({ block: 'nearest' }) }, [at])
   if (!items.length) return null
+  /** from = 이 묶음의 첫 줄이 전체에서 몇째인지: ↑ ↓는 묶음을 건너 이어진다 */
+  const rows = (list: RefItem[], from: number) => list.map((x, n) => {
+    const i = from + n, agent = x.kind === 'agent' ? leadAgent(x.title)?.agent : undefined
+    return <button key={`${x.kind}:${x.key}`} type="button" role="option" tabIndex={-1} aria-selected={i === at} className={`ac-menu-item${i === at ? ' on' : ''}`} title={x.meta ?? x.key}
+      onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setHi(i)} onClick={() => onPick(x)}>
+      {agent && <AgentLogo agent={agent} />}<span className="ac-menu-label">{x.title}</span>{!agent && <span className="muted ac-menu-meta">{refKindName(x.kind)}</span>}
+    </button>
+  })
+  const agentsName = refKindName('agent'), linksName = t('글에 넣을 링크', 'Links for the text')
   return (
     <div ref={box} popover="manual" className="ac-menu rf-menu" role="listbox" aria-label={t('참조 고르기', 'Pick a reference')} data-ui="붙이기 메뉴">
-      {items.map((x, i) => (
-        <button key={`${x.kind}:${x.key}`} type="button" role="option" tabIndex={-1} aria-selected={i === at} className={`ac-menu-item${i === at ? ' on' : ''}`} title={x.meta ?? x.key}
-          onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setHi(i)} onClick={() => onPick(x)}>
-          <span className="ac-menu-label">{x.title}</span><span className="muted ac-menu-meta">{refKindName(x.kind)}</span>
-        </button>
-      ))}
+      {/* 부를 에이전트가 있을 때만 두 묶음으로 나눈다 (12/27 사용자 승인 시안). 링크로 넣을 것만 있으면 이름 없이 */}
+      {agents.length > 0 ? <>
+        <div role="group" aria-label={agentsName}><div className="t-group rf-group-h" aria-hidden>{agentsName}</div>{rows(agents, 0)}</div>
+        {found.length > 0 && <div role="group" aria-label={linksName}><div className="t-group rf-group-h" aria-hidden>{linksName}</div>{rows(found, agents.length)}</div>}
+      </> : rows(found, 0)}
     </div>
   )
 }

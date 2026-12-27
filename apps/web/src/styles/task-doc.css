@@ -33,6 +33,11 @@
 .ho-sent { display: flex; flex-direction: column; gap: var(--sp-2); padding-top: var(--sp-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 /* 글 입력란의 참조 (RefMenu.tsx · RefsField.tsx, 12/23): 메뉴는 맨 위 층에 떠서 자리(left · top)를 부품이 정한다 */
 .rf-menu { position: fixed; inset: auto; right: auto; box-sizing: border-box; margin: 0; }
+/* 에이전트를 부르는 입력란의 두 묶음: 에이전트 | 글에 넣을 링크 (12/27) */
+.rf-menu > [role="group"] { display: flex; flex-direction: column; flex: none; min-width: 0; }
+.rf-menu > [role="group"] + [role="group"] { margin-top: var(--sp-1); padding-top: var(--sp-1); border-top: 1px solid var(--line); }
+.rf-group-h { padding: var(--sp-1) var(--sp-2); }
+.rf-menu .ag-logo { align-self: center; width: 12px; height: 12px; }
 .rf-refs { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
 .rf-refs .ac-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .rf-refs .ac-chip { max-width: 100%; margin: 0; }

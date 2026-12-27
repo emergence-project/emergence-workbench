@@ -12,6 +12,7 @@ import type { OtherRunners } from './agentOthers.js'
 import type { Inbox } from './agentInbox.js'
 import type { StoredJob } from './agentJobs.js'
 import type { GuideKind } from './agentGuide.js'
+import type { PrOnGithub } from './commitsInApp.js'
 import type { Wake } from './agentCentralWake.js'
 import type { ChatFolders, Wall } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
@@ -28,6 +29,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 진척 없이 이어 가기만 되풀이한 수와 그때의 작업 폴더 (agentNextChats.ts stuckNow). 다른 에이전트로 넘기면 일과 함께 간다 */ stuck?: { n: number; at?: string }
   /** 저절로 다른 계정으로 옮기기 전의 계정 (agentNextChats.ts): 목록에 없어도 돌아갈 수 있다. 사용자가 그 뒤 계정을 바꿨으면 쓰지 않는다 */ movedFrom?: import('./claudeAccounts.js').MovedFrom
   /** 지금 차례에 사용자가 직접 친 말이 있다 (agentNextChats.ts): 정리하고 옮기라고 끼어들지 않는다 */ typedTurn?: true
+  /** 사용자가 「지금 검수」로 연 검수 대화 (12/27, plugins/proposals). 화면과 다른 컴퓨터에는 보내지 않는다 */ screenBy?: 'user'
   sessionId?: string; /** 앱이 시킨 일 (명세 110) */ asked?: import('./agentAsked.js').Asked
   /** 옮기라고 고른 옛 형식 작업 (명세 113): 이 대화만, 이 작업만 convert_task로 옮긴다 */ converts?: string[]
   /** 늘 허락한 것: 판정 열쇠와 보일 이름 */
@@ -59,6 +61,8 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 이 대화의 PR에 「합치기 요청」 글을 보낸 표시 "PR:커밋" (명세 145, feedbackWaits.ts askMark): 같은 커밋에 두 번 보내지 않게 */ mergeAsked?: string
   /** 앱 고치기 대화: 마지막으로 본 작업 폴더의 바뀐 줄 수 (파일 → "더한/뺀"). 명령으로 고친 파일을 찾으려고 */
   diffSeen?: Record<string, string>
+  /** 앱 고치기 대화: 지금 브랜치에서 아직 합치지 않은 고친 파일 (branchFiles.ts). 겹침 · 파일 잠금이 본다. 없으면 changed로 본다 */
+  branchFiles?: string[]
   /** 디스크에 쓰지 못했다 (처음 실패한 때와 까닭, agentChatsBase.ts write). 메모리에만 두고 파일에는 적지 않는다 */ unsaved?: { at: string; why: string }
   /** 되돌릴 자리: 차례를 시작한 내 지시(point)마다 그 앞 대화의 끝과 작업 폴더 */
   points?: Record<string, Point>
@@ -213,6 +217,8 @@ export interface AgentChatsDeps extends OtherRunners {
   settings?: () => AgentSettings; groupRoom?: () => boolean // groupRoom = 단체방 · 토론 (12/2 새 설치는 꺼짐, 없으면 켜짐)
   inApp?: (sha: string) => Promise<boolean | undefined> // 합친 커밋이 지금 도는 앱에 들어 있는가 (모르면 undefined)
   prInApp?: (pr: number) => Promise<boolean | undefined> // PR 번호(squash 제목 「(#n)」)가 도는 앱에 있는가 (앱 밖 처리의 app(✓) 앞에, 12/2)
+  prOnMain?: (pr: number) => Promise<boolean | undefined> // PR 번호가 최신 main에 있는가 (되돌린 PR을 거르기, 12/26)
+  prOnGithub?: (pr: number) => Promise<PrOnGithub> // 앱 저장소의 PR 하나 (다른 대화의 PR을 처리의 결과로 적기 앞에, 12/26). 읽지 못하면 던진다
   /**
    * 새 버전이 준비돼 다시 시작을 기다리는 중인가 (restartHold.ts, 11/29 결정 12. closing = 다시 시작을 건 뒤). 이 동안 새 차례는 시작하지 않고
    * 줄을 세운다(줄 서지 않는 차례는 holdsBack): 도는 차례가 늘지 않아야 기다림이 끝난다. 줄 선 차례는 파일에 남아 다시 켜진 뒤 시작한다

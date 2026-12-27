@@ -79,6 +79,8 @@ describe('대화가 쓰는 MCP 서버', () => {
   })
   it('claude mcp add 인자: 명령은 -e와 -- 뒤 낱말, 주소는 --header (셸을 거치지 않음)', () => {
     expect(splitCommand(`npx -y "@scope/pkg name" '$HOME'`)).toEqual(['npx', '-y', '@scope/pkg name', '$HOME'])
+    expect(splitCommand(`npx  srv --dir="/My Folder/x" --name='a b'c "" it's C:\\srv\\x.exe`)).toEqual(['npx', 'srv', '--dir=/My Folder/x', '--name=a bc', '', `it's`, 'C:\\srv\\x.exe'])
+    expect(splitCommand('  ')).toEqual([])
     expect(addArgs({ name: 'gh', command: 'npx -y pkg', keys: [{ name: 'T', value: 'v; rm -rf /' }] })).toEqual(['mcp', 'add', '--scope', 'user', 'gh', '-e', 'T=v; rm -rf /', '--', 'npx', '-y', 'pkg'])
     expect(addArgs({ name: 'n', url: 'https://x.example/mcp', keys: [{ name: 'Authorization', value: 'Bearer z' }] })).toEqual(['mcp', 'add', '--scope', 'user', '--transport', 'http', 'n', 'https://x.example/mcp', '--header', 'Authorization: Bearer z'])
   })

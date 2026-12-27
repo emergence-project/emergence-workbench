@@ -14,7 +14,7 @@ export const BoardKid = CentralKid.omit({ bundle: true, summary: true, report: t
   now: z.string().optional(),
   /** 사용량 한도로 멈춤 */
   limited: z.literal(true).optional(),
-  /** 사용자의 답을 기다림 (중앙이 답하는 허락은 아니다) */
+  /** 사용자의 답을 기다림 (중앙이 답하는 허락은 아니다). 질문 카드는 wait · ask 없이 이것만 있다: 화면이 「답하기 ›」로 그 대화에 보낸다 */
   turn: z.literal(true).optional(),
   /** 에이전트가 묻고 차례를 끝냄 */
   asks: z.literal(true).optional(),

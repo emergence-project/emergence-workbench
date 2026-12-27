@@ -1,8 +1,8 @@
 // 에이전트 제안 (12/2, docs/feedback/README.md 9절): 양식 거절 · 수 한도 없음 · 같은 보고 · 검수 판정 · 받기 → 원문 항목 · 거름 · 되살리기 · 검수 조건
 import fs from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { mergeJournalText } from '@rw/core'
+import { describe, expect, it, vi } from 'vitest'
+import { DEFAULT_AGENT_SETTINGS, mergeJournalText } from '@rw/core'
 import { PROPOSAL_CRITERIA, resultsText } from '@rw/core/plugins/proposals'
 import type { ReportBody } from '@rw/core/contract/proposals'
 import { buildApp } from '../../app.js'
@@ -11,7 +11,7 @@ import { feedbackMergeFor } from '../../feedbackMerge.js'
 import { repo, tmp, useSampleApp } from '../../testkit.js'
 import type { AgentRunner } from '../../agentChats.js'
 import { addReport, answerReport, listReports, screenReports } from './store.js'
-import { queueText, screenDue, screenPrompt, SCREENS_PER_DAY, userWrote, type ScreenRun } from './screen.js'
+import { queueText, screenDue, screenPrompt, userWrote, type ScreenRun } from './screen.js'
 
 useSampleApp()
 
@@ -333,43 +333,81 @@ describe('검수와 사용자의 답', () => {
 })
 
 describe('검수를 여는 조건', () => {
+  const DAY = DEFAULT_AGENT_SETTINGS.screens
   const reportsOf = (dir: string) => listReports(dir)
   const many = (k: number) => { const dir = fresh(); for (let i = 0; i < k; i++) addReport(dir, body({ chat: `c${i}` }), at(9, i)); return reportsOf(dir) }
   const run = (o: Partial<ScreenRun> = {}): ScreenRun => ({ id: 'r', state: 'idle', created: at(8).toISOString(), live: false, ...o })
 
   it('기다리는 보고가 없으면 열지 않는다 (22:00에도, 지금 검수도)', () => {
-    expect(screenDue({ reports: [], runs: [], now: at(22, 5) })).toEqual({ open: false, why: 'empty' })
-    expect(screenDue({ reports: [], runs: [], now: at(22, 5), manual: true }).open).toBe(false)
+    expect(screenDue({ reports: [], runs: [], now: at(22, 5), perDay: DAY })).toEqual({ open: false, why: 'empty' })
+    expect(screenDue({ reports: [], runs: [], now: at(22, 5), perDay: DAY, manual: true }).open).toBe(false)
   })
   it('하루 한 번 22:00, 그 전에는 대기 8건이면', () => {
     const one = many(1)
-    expect(screenDue({ reports: one, runs: [], now: at(21, 59) }).why).toBe('not-due')
-    expect(screenDue({ reports: one, runs: [], now: at(22) })).toEqual({ open: true, why: 'daily' })
-    expect(screenDue({ reports: one, runs: [run({ created: at(22, 1).toISOString() })], now: at(22, 30) }).why).toBe('not-due')
+    expect(screenDue({ reports: one, runs: [], now: at(21, 59), perDay: DAY }).why).toBe('not-due')
+    expect(screenDue({ reports: one, runs: [], now: at(22), perDay: DAY })).toEqual({ open: true, why: 'daily' })
+    expect(screenDue({ reports: one, runs: [run({ created: at(22, 1).toISOString() })], now: at(22, 30), perDay: DAY }).why).toBe('not-due')
     const eight = many(8)
-    expect(screenDue({ reports: eight, runs: [], now: at(12) })).toEqual({ open: true, why: 'waiting' })
+    expect(screenDue({ reports: eight, runs: [], now: at(12), perDay: DAY })).toEqual({ open: true, why: 'waiting' })
     // 대기 수로 연 검수는 앞 검수 1시간 뒤부터
-    expect(screenDue({ reports: eight, runs: [run({ created: at(11, 30).toISOString() })], now: at(12) }).why).toBe('not-due')
-    expect(screenDue({ reports: eight, runs: [run({ created: at(10, 59).toISOString() })], now: at(12) }).open).toBe(true)
+    expect(screenDue({ reports: eight, runs: [run({ created: at(11, 30).toISOString() })], now: at(12), perDay: DAY }).why).toBe('not-due')
+    expect(screenDue({ reports: eight, runs: [run({ created: at(10, 59).toISOString() })], now: at(12), perDay: DAY }).open).toBe(true)
   })
-  it('겹치지 않고, 하루 3번까지, 오류 뒤 1시간 쉬고, 서버가 따로 있으면 저절로 열지 않는다', () => {
+  it('저절로 여는 검수는 하루 3번까지고, 「지금 검수」는 제한이 없고 그 3번에 세지 않는다 (12/27)', () => {
     const one = many(1)
-    expect(screenDue({ reports: one, runs: [run({ live: true, state: 'running' })], now: at(22), manual: true }).why).toBe('running')
-    const three = Array.from({ length: SCREENS_PER_DAY }, (_, i) => run({ id: `r${i}`, created: at(8 + i).toISOString() }))
-    expect(screenDue({ reports: one, runs: three, now: at(22), manual: true }).why).toBe('limit')
-    expect(screenDue({ reports: one, runs: [run({ state: 'error', created: at(21, 30).toISOString() })], now: at(22) }).why).toBe('failed')
-    expect(screenDue({ reports: one, runs: [run({ state: 'error', created: at(21, 30).toISOString() })], now: at(22), manual: true }).open).toBe(true)
-    expect(screenDue({ reports: one, runs: [], now: at(22), elsewhere: true }).why).toBe('elsewhere')
+    const runs = (k: number, o: Partial<ScreenRun> = {}) => Array.from({ length: k }, (_, i) => run({ id: `r${i}${o.byUser ? 'u' : ''}`, created: at(8 + i).toISOString(), ...o }))
+    // 표시가 없는 옛 검수도 저절로 연 것으로 센다
+    expect(screenDue({ reports: one, runs: runs(DAY), now: at(22), perDay: DAY }).why).toBe('limit')
+    expect(screenDue({ reports: one, runs: runs(DAY), now: at(22), perDay: DAY, manual: true })).toEqual({ open: true, why: 'manual' })
+    expect(screenDue({ reports: one, runs: runs(10, { byUser: true }), now: at(22), perDay: DAY, manual: true }).open).toBe(true)
+    expect(screenDue({ reports: one, runs: [...runs(DAY - 1), ...runs(10, { byUser: true })], now: at(22), perDay: DAY })).toEqual({ open: true, why: 'daily' })
+    // 설정에서 고른 횟수를 따른다: 끔(0)이면 저절로는 열지 않고 「지금 검수」는 연다
+    expect(screenDue({ reports: one, runs: runs(DAY), now: at(22), perDay: 5 })).toEqual({ open: true, why: 'daily' })
+    expect(screenDue({ reports: one, runs: runs(1), now: at(22), perDay: 1 }).why).toBe('limit')
+    expect(screenDue({ reports: many(8), runs: [], now: at(22), perDay: 0 }).why).toBe('limit')
+    expect(screenDue({ reports: one, runs: [], now: at(22), perDay: 0, manual: true }).open).toBe(true)
+    // 쉬는 규칙은 손으로 연 검수 뒤에도 그대로다
+    expect(screenDue({ reports: many(8), runs: [run({ byUser: true, created: at(11, 30).toISOString() })], now: at(12), perDay: DAY }).why).toBe('not-due')
+    expect(screenDue({ reports: one, runs: [run({ byUser: true, created: at(22, 1).toISOString() })], now: at(22, 30), perDay: DAY }).why).toBe('not-due')
+  })
+  it('「지금 검수」는 하루에 네 번 넘게 눌러도 열리고, 손으로 연 표시가 대화 기록에 남는다', async () => {
+    const dir = fresh(), configDir = path.join(tmp, 'config-prop-now')
+    addReport(dir, body(), new Date())
+    const fake: AgentRunner = async function* () { yield { type: 'session', id: 's-1' }; yield { type: 'text', text: '끝' } }
+    const steps = { install: async () => {}, build: async () => {}, restart: () => false, canRestart: () => false }
+    const app = buildApp({ configDir, feedbackDir: dir, agentRunner: fake, appRepo: { root: repo, running: 'x', steps } })
+    const ids = new Set<string>()
+    for (let i = 0; i <= DAY; i++) {
+      const r = (await app.inject({ method: 'POST', url: '/api/proposals/screen-now', payload: {} })).json() as { chat?: string; reason?: string }
+      expect(r.chat, r.reason).toBeTruthy()
+      ids.add(r.chat!)
+      await vi.waitFor(async () => expect((await app.inject({ method: 'GET', url: '/api/proposals/reports' })).json().running).toBeUndefined(), 5000)
+    }
+    expect(ids.size).toBe(DAY + 1)
+    for (const id of ids) {
+      const chat = (await app.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json()
+      expect(JSON.stringify(chat)).not.toContain('screenBy') // 화면과 다른 컴퓨터에는 보내지 않는다
+      const file = fs.readdirSync(configDir, { recursive: true, encoding: 'utf8' }).find((f) => path.basename(f) === `${id}.json`)!
+      expect(JSON.parse(fs.readFileSync(path.join(configDir, file), 'utf8'))).toMatchObject({ screen: true, screenBy: 'user' })
+    }
+    await app.close()
+  })
+  it('겹치지 않고, 오류 뒤 1시간 쉬고, 서버가 따로 있으면 저절로 열지 않는다', () => {
+    const one = many(1)
+    expect(screenDue({ reports: one, runs: [run({ live: true, state: 'running' })], now: at(22), perDay: DAY, manual: true }).why).toBe('running')
+    expect(screenDue({ reports: one, runs: [run({ state: 'error', created: at(21, 30).toISOString() })], now: at(22), perDay: DAY }).why).toBe('failed')
+    expect(screenDue({ reports: one, runs: [run({ state: 'error', created: at(21, 30).toISOString() })], now: at(22), perDay: DAY, manual: true }).open).toBe(true)
+    expect(screenDue({ reports: one, runs: [], now: at(22), perDay: DAY, elsewhere: true }).why).toBe('elsewhere')
   })
   it('두 번 보류한 보고만 남으면 저절로 열지 않는다 (지금 검수는 연다)', () => {
     const dir = fresh()
     const { id } = addReport(dir, body(), at(9))
     screenReports(dir, 's1', [{ id, verdict: '보류', reasons: ['재현 못 함'] }], at(9, 30))
-    expect(screenDue({ reports: reportsOf(dir), runs: [], now: at(22) }).open).toBe(true)
+    expect(screenDue({ reports: reportsOf(dir), runs: [], now: at(22), perDay: DAY }).open).toBe(true)
     screenReports(dir, 's2', [{ id, verdict: '보류', reasons: ['재현 못 함'] }], at(10))
     expect(listReports(dir)[0]).toMatchObject({ holds: 2, held: true })
-    expect(screenDue({ reports: reportsOf(dir), runs: [], now: at(22) }).why).toBe('empty')
-    expect(screenDue({ reports: reportsOf(dir), runs: [], now: at(22), manual: true }).open).toBe(true)
+    expect(screenDue({ reports: reportsOf(dir), runs: [], now: at(22), perDay: DAY }).why).toBe('empty')
+    expect(screenDue({ reports: reportsOf(dir), runs: [], now: at(22), perDay: DAY, manual: true }).open).toBe(true)
   })
   it('검수 지시에 기준 다섯과 올림 상한이 있고, 명령은 쓰지 않게 한다', () => {
     expect(screenPrompt(1)).not.toMatch(/gh pr/)

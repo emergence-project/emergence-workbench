@@ -3,6 +3,7 @@ import type { AppChecks, AppSubmitBody, AppSubmitted, AppSynced } from '@rw/core
 import { SPEC_PATH, specLinkOf, withSpecLine } from '@rw/core/contract/agentWork'
 import { specHeld } from './agentWork.js'
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
+import { refreshBranchFiles } from './branchFiles.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { CHECK_EVERY_MS, now, rowOf, type Stored } from './agentChatsBase.js'
@@ -22,9 +23,11 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     const sent = new Set(c.claims)
     const pr = await w.submit(c.worktree!, c.branch!, { title: b.title, body: specBody(c, b.body), ...((c.agent ?? 'claude-code') !== 'claude-code' && !c.isolated && { unboxed: true }) })
     c.pr = { number: pr.number, url: pr.url }; startCi(c, now()); newPrRound(c)
-    // 올린 파일은 「지금 고치는 중」에서 뺀다 (12/27 피드백 「파일 잠금」): 합칠 때까지는 열린 PR(changed)이 잡고, 합치면 같은 차례가 이어져도 풀린다.
+    // 올린 파일은 「지금 고치는 중」에서 뺀다 (12/27 피드백 「파일 잠금」): 합칠 때까지는 열린 PR(branchFiles)이 잡고, 합치면 같은 차례가 이어져도 풀린다.
     // 올린 뒤 다시 고치면 다시 잡는다. 빌린 프로젝트의 파일(`프로젝트:파일`)은 이 PR에 들지 않아 그대로 둔다
     c.claims = c.claims.filter((f) => !sent.has(f) || f.includes(':'))
+    this.touch(c) // PR 번호와 푼 잠금을 먼저 적는다: 아래에서 main을 받는 사이 앱이 꺼져도 남게
+    await refreshBranchFiles(c, { fetch: true })
     this.touch(c)
     return pr
   }
@@ -39,7 +42,20 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
   }
 
   /** 대화마다 CI를 마지막으로 물은 때: 끝난 CI를 다시 묻는 간격을 잰다. 저장하지 않는다 (앱을 다시 켜면 그때부터 센다) */
-  private ciAsked = new Map<string, number>()
+  protected ciAsked = new Map<string, number>()
+
+  /** CI를 묻고 적되, 끝날 수 없는 CI 줄은 거둔다. 1분마다 도는 두 곳(tickCi, 중앙의 하위 대화를 보는 tickCentral)이 함께 쓴다 */
+  protected async followCi(c: Stored, w: AppWork): Promise<AppChecks> {
+    const since = c.ciSince, was = c.ci, r = await this.readCi(c, w)
+    const age = Date.now() - Date.parse(since ?? c.created)
+    // 열린 PR이 없다 (합치지 않고 닫음, 끝난 뒤에 닫은 것도): CI 줄을 거두고 더 묻지 않는다
+    const closed = r.pr === undefined && age > NO_PR_MS
+    // PR은 열려 있는데 걸린 검사가 오래 하나도 없다: 끝나지 않을 「도는 중」을 거두고 더 묻지 않는다 (1분마다 gh를 부르기만 했다)
+    // A finished line that reads empty once (a new head commit whose checks are not queued yet) first goes back to pending; it is dropped only when the next read is empty too
+    const none = was === 'pending' && r.pr !== undefined && !r.done && !r.checks.length && age > NO_CHECKS_MS
+    if ((closed || none) && c.ciSince === since && this.chats.get(c.id) === c) { delete c.ci; delete c.ciFailed; this.ciAsked.delete(c.id); this.write(c); this.deps.notify(rowOf(c)) }
+    return r
+  }
 
   /**
    * 1분마다: CI가 도는 PR의 결과를 본다. 지금 중앙의 하위 대화는 tickCentral이 본다.
@@ -60,16 +76,7 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     for (const c of [...this.chats.values()].filter(watched)) {
       const w = this.workOf(c)
       if (!w) continue
-      try {
-        const since = c.ciSince, was = c.ci, r = await this.readCi(c, w)
-        const age = Date.now() - Date.parse(since ?? c.created)
-        // 열린 PR이 없다 (합치지 않고 닫음, 끝난 뒤에 닫은 것도): CI 줄을 거두고 더 묻지 않는다
-        const closed = r.pr === undefined && age > NO_PR_MS
-        // PR은 열려 있는데 걸린 검사가 오래 하나도 없다: 끝나지 않을 「도는 중」을 거두고 더 묻지 않는다 (1분마다 gh를 부르기만 했다)
-        // A finished line that reads empty once (a new head commit whose checks are not queued yet) first goes back to pending; it is dropped only when the next read is empty too
-        const none = was === 'pending' && r.pr !== undefined && !r.done && !r.checks.length && age > NO_CHECKS_MS
-        if ((closed || none) && c.ciSince === since && this.chats.get(c.id) === c) { delete c.ci; delete c.ciFailed; this.ciAsked.delete(c.id); this.write(c); this.deps.notify(rowOf(c)) }
-      } catch { /* gh · git 오류는 다음 차례에 다시 본다 */ }
+      try { await this.followCi(c, w) } catch { /* gh · git 오류는 다음 차례에 다시 본다 */ }
     }
   }
 

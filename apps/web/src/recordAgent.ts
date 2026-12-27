@@ -40,8 +40,10 @@ export function writeBody(d: Said, body: string): Said & { at?: number } {
 }
 /** 종류를 골랐다: 질문은 마지막에 부른 에이전트를 붙이고, 메모 · 할 일은 부르지 않는다 */
 export function chooseKind(d: Said, kind: ComposerKind, last: AgentKind): Said {
-  const { agent, body } = readSaid(d)
-  return kind === '질문' ? { kind, text: withAgent(agent ?? leadAgent(body)?.agent ?? last, leadAgent(body)?.rest ?? body) } : { kind, text: body }
+  const { agent, body } = readSaid(d), lead = leadAgent(body), plain = lead?.rest ?? body
+  if (kind === '질문') return { kind, text: withAgent(agent ?? lead?.agent ?? last, plain) }
+  // 할 일에 글자로 적은 부르기는 할 일일 때만 글이다: 메모에 남으면 곧바로 질문이 된다
+  return { kind, text: kind === '메모' ? plain : body }
 }
 /** 부를 에이전트를 바꾼다. null이면 부르지 않는 질문으로 남는다 */
 export const chooseAgent = (d: Said, agent: AgentKind | null): Said =>

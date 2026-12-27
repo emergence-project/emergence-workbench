@@ -6,7 +6,7 @@
 #   zsh scripts/make-desktop.sh --standalone   (이 맥의 칩에 맞춰 만든다)
 set -e
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-source "${${(%):-%x}:A:h}/common.sh"  # say: 화면 말이 한국어면 한국어, 아니면 영어
+source "${${(%):-%x}:A:h}/common.sh"  # say: 화면 말이 한국어면 한국어, 아니면 영어. use_rust: cargo 찾기
 APP="$HOME/Applications/Emergence Workbench.app"
 STANDALONE=0
 while [ $# -gt 0 ]; do
@@ -16,8 +16,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-export PATH="$HOME/.cargo/bin:$PATH"
-command -v cargo >/dev/null || { say "cargo가 없습니다. Rust(https://rustup.rs)를 깐 뒤 다시 실행하세요." "cargo was not found. Install Rust (https://rustup.rs), then run this again."; exit 1; }
+use_rust || { say "cargo가 없습니다. Rust(https://rustup.rs)를 깐 뒤 다시 실행하세요." "cargo was not found. Install Rust (https://rustup.rs), then run this again."; exit 1; }
 TAURI=(npx -y @tauri-apps/cli@2.12.4)
 
 CONFIG=()

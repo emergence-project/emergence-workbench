@@ -86,6 +86,9 @@ describe('작업물 탭', () => {
       expect(w({ ext, name: `a.${ext}` })).toMatch(/aria-pressed="true" data-ui="작업물 보기"/)
       expect(w({ ext, name: `a.${ext}` })).not.toContain('작업물 저장')
     }
+    // html은 글마다 주소가 있는 슬라이드만 (12/27). 도구는 「수정」에서만 나온다
+    expect(w({ ext: 'html', name: 'a.html', preview: 'html', slides: true })).toMatch(/aria-pressed="true" data-ui="작업물 보기"/)
+    expect(w({ ext: 'html', name: 'a.html', preview: 'html', slides: true })).not.toContain('슬라이드 글')
     for (const x of [{ ext: 'png' }, { ext: 'py' }, { ext: 'html' }, { ext: 'csv', outsideGit: true as const }]) expect(w(x)).not.toContain('작업물 편집')
   })
   it('막대 ⋯: 노트에 넣기 · 판 · 카드와 같은 일. 사본이 없는 앞 판은 고르지 못한다', () => {

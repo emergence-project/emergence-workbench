@@ -19,6 +19,15 @@ export function unsummarizedLine(items: UnsummarizedCite[]): string {
   return `정리하지 않은 인용 ${items.length}개: ${shown}${items.length > 10 ? ' …' : ''} (문헌노트 papers/<키>.md나 개념노트 sources:로 정리)`
 }
 
+/** read_paper_text의 find 답 (명세 144 PR 1): 쪽과 앞뒤 글. 찾은 구절은 >>> <<< 사이에 둔다 */
+function foundText(b: PaperText, f: NonNullable<PaperText['found']>): string {
+  const where = `pages ${b.from}-${b.to} of ${b.pages}`
+  const unread = f.noText.length ? `\nNo text could be taken from page(s) ${f.noText.join(', ')}, so they were not searched.` : ''
+  if (!f.total) return `${b.key}: Not found in ${where}.${unread}`
+  const hits = f.hits.map((h) => `[page ${h.page}${h.endPage ? `-${h.endPage}` : ''}]\n${h.before}>>>${h.match}<<<${h.after}`)
+  return `${b.key}: found ${f.total} time(s) in ${where}${f.total > hits.length ? `, first ${hits.length} shown` : ''}.${unread}\n\n${hits.join('\n\n')}`
+}
+
 export function registerTextReads(server: McpServer, o: { get: (url: string) => Promise<Reply>; ro: Hints }): void {
   const { get, ro } = o
   // 라이브러리 상태 · 공부 계획의 한 장 (12/20 피드백). mcp.ts가 줄 한도에 닿아 여기서 건다
@@ -26,20 +35,22 @@ export function registerTextReads(server: McpServer, o: { get: (url: string) => 
   // 논문 PDF 본문 (명세 87 PR 2): 문헌노트를 쓰거나 근거를 확인할 때 PDF를 직접 읽는다. 읽기만 한다
   server.registerTool('read_paper_text', {
     title: 'Read paper text',
-    description: 'The text of a paper\'s PDF by its bib key, with [page n] marks, at most 60,000 characters per call. Pass from / to for a page range; when the answer stops early, next is the first page to read next. Keys come from search_library or the project bib. A key without a PDF answers why.',
+    description: 'The text of a paper\'s PDF by its bib key, with [page n] marks, at most 60,000 characters per call. Pass from / to for a page range; when the answer stops early, next is the first page to read next. Keys come from search_library or the project bib. A key without a PDF answers why. Pass find to check a quotation instead: the answer gives the pages where that exact phrase is, with the text around it, or "Not found". Only line breaks, words split at a line end and joined letters (ﬁ) are treated as the same; a similar phrase is not a match. Pages are counted from the first page of the PDF.',
     inputSchema: {
       key: z.string().describe('Bib key of the paper (in the library references.bib)'),
       from: z.number().int().min(1).optional().describe('First page (default 1)'),
       to: z.number().int().min(1).optional().describe('Last page (default: the last page)'),
+      find: z.string().min(1).max(1000).optional().describe('A phrase copied from the paper: return where it is instead of the text'),
     },
     annotations: ro,
-  }, async ({ key, from, to }) => {
-    const q = new URLSearchParams([...(from ? [['from', String(from)]] : []), ...(to ? [['to', String(to)]] : [])])
+  }, async ({ key, from, to, find }) => {
+    const q = new URLSearchParams([...(from ? [['from', String(from)]] : []), ...(to ? [['to', String(to)]] : []), ...(find ? [['find', find]] : [])])
     const r = await get(`/api/papers/${enc(key)}/text${q.size ? `?${q}` : ''}`)
     if (!r.ok) return r.error
     const p = PaperText.safeParse(r.body)
     if (!p.success) return text('The app answered in an unexpected shape.')
     const b = p.data
+    if (b.found) return text(foundText(b, b.found))
     return text(`${b.key}: pages ${b.from}-${b.to} of ${b.pages}${b.next ? ` (continue with from: ${b.next})` : ''}\n\n${b.text}`)
   })
 

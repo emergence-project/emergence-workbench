@@ -10,7 +10,7 @@ import { rowOf } from './agentChatsBase.js'
 import { LIVE, type Stored } from './agentChatsStored.js'
 import { kidReport, oneLine } from './agentCentralDigest.js'
 import { pendingWait } from './agentJobs.js'
-import { kidOf } from './agentKid.js'
+import { kidOf, waitingCard } from './agentKid.js'
 import { AGENT_NAME } from './agentKinds.js'
 import { lastError } from './agentLastError.js'
 import { t } from './i18n.js'
@@ -70,12 +70,16 @@ function nowOf(c: Stored, row: ReturnType<typeof rowOf>, error: string | undefin
 
 /** 화면의 한 줄. central = 중앙이 허락에 답할 수 있는 대화 (중앙의 하위 대화 · 피드백 대화), why = 줄 선 까닭 */
 export function boardKid(c: Stored, o: { central: boolean; loose?: boolean; feedback?: ReadonlyMap<string, string>; why?: QueueWhy }): BoardKid {
-  const { bundle: _b, summary: _s, report: _r, reported: _d, ...kid } = kidOf(c)
+  const { bundle: _b, summary: _s, report: _r, reported: _d, ...all } = kidOf(c)
+  // 질문 카드는 허락 카드처럼 줄 아래에 펼치지 않고 「답하기 ›」로 그 대화에 가서 답한다 (12/27)
+  const { wait: _w, ask: _a, ...bare } = all
+  const question = !!waitingCard(c)?.questions
+  const kid: typeof all = question ? bare : all
   const row = rowOf(c)
   const error = c.state === 'error' ? lastError(c.items) : undefined
   const limit = error === undefined ? undefined : limitOf(error)
   // 허락은 크리티컬하거나, 중앙이 답하지 않는 대화의 것이거나, 다시 켠 뒤 남은 카드면 사용자 차례. 계획 · 시안 · 에이전트의 물음은 늘
-  const turn = kid.wait ? kid.wait !== 'ask' || !!kid.ask?.critical || !o.central || c.state !== 'waiting' : !!row.asks
+  const turn = question || (kid.wait ? kid.wait !== 'ask' || !!kid.ask?.critical || !o.central || c.state !== 'waiting' : !!row.asks)
   const asked = c.feedback && o.feedback?.get(c.feedback)
   const first = c.items.find((it) => it.kind === 'user' && !it.auto)
   const brief = asked ? firstLine(asked, BRIEF_CHARS) : first?.kind === 'user' ? firstLine(first.text, BRIEF_CHARS) : undefined

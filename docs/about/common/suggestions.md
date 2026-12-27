@@ -27,7 +27,7 @@ was: [project/suggestions]
 ---
 <!-- ko -->
 - 에이전트가 앱(MCP · 수정 요청)을 거쳐 노트를 고칠 때, 사용자가 쓴 문단은 바로 바꾸지 않고 제안으로 남깁니다. 사용자가 쓴 문단은 git 기록에서 마지막으로 고친 이가 사용자인 문단이고, 아직 올리지 않은 글도 듭니다. 에이전트가 쓴 문단은 바로 고치고 수정 검토 표에 오릅니다.
-- 작은 실수(오타 · 띄어쓰기 · 깨진 링크와 번호, 같은 노트의 다른 식이나 정의로 확인되는 부호 · 첨자 · 단위)는 사용자의 문단이어도 바로 고치고 [버전 기록](#/about/notes/note-history)에 이유를 남깁니다(12/26, 명세 136). 고친 뒤에도 사용자의 문단입니다. 작다고 한 고침이 한 문단을 넘거나 바뀐 글자(지운 글자와 더한 글자의 합)가 30자를 넘으면 제안으로 남습니다.
+- 작은 실수(오타 · 띄어쓰기 · 깨진 링크와 번호, 같은 노트의 다른 식이나 정의로 확인되는 부호 · 첨자 · 단위)는 사용자의 문단이어도 바로 고치고 [버전 기록](#/about/notes/note-history)에 이유를 남깁니다(12/26, 명세 136). 버전 기록이 없는 LaTeX 노트와 커밋하지 못한 고침은 이유와 함께 수정 검토에 오릅니다. 고친 뒤에도 사용자의 문단입니다. 작다고 한 고침이 한 문단을 넘거나 바뀐 글자(지운 글자와 더한 글자의 합)가 30자를 넘으면 제안으로 남습니다.
 - 사용자가 확인한 노트와 잠긴 노트에서는 새 문단과 작은 실수까지 모두 제안으로 남습니다. 잠긴 노트의 제안은 잠금을 푼 뒤 승인합니다. 새 문단의 제안은 앞 문단과 함께 보입니다.
 - 제안은 노트 본문에서 고칠 문단의 하이라이트와 「제안 n」 태그로만 보입니다. 누르면 오른쪽 레일의 「수정 검토」 패널이 그 노트의 제안을 판단 카드로 차례대로 보이고, 누른 제안의 카드로 갑니다.
 - 레일의 수정 검토에는 지금 문서에서 정할 것의 수가 주황으로 붙습니다. 이 패널에는 그 문서의 제안과, 에이전트가 이미 고쳐 승인을 기다리는 곳이 함께 보입니다.
@@ -53,7 +53,9 @@ was: [project/suggestions]
 - 승인하거나 사용자가 다시 고친 문단은 사용자의 문단이 됩니다. 예제 모드만 예전처럼 바로 고칩니다(예제 글은 사용자가 쓴 글이 아니어서).
 - 개념노트도 같습니다. 사용자가 쓴 개념노트 문단을 에이전트가 고치면(MCP `edit_concept`) 본문은 그대로이고, 같은 하이라이트 · 태그 · 「수정 검토」 패널이 있으며, 지식의 수정 검토에 같은 카드가 모입니다. 지식 첫 화면 점검의 「수정 검토」 수와 레일 · 알림 종의 지식 수는 이 제안도 셉니다.
 - 에이전트가 개념노트의 정보(분류 · 다른 이름 · 관련 개념 · 출처)에 이미 있던 값을 지우거나 바꾸려 하면, 칸마다 제안 하나로 남습니다. 카드는 「내가 적은 정보」라고 적고 그 칸의 전 · 후를 보입니다. 승인하면 그 칸만 바뀝니다.
-- 같은 문단에 다시 온 제안은 앞의 것을 갈음합니다. 고칠 문단은 글 앞머리로 찾고, 앞머리에 수식이 낀 문단도 찾습니다. 찾지 못한 제안은 본문 맨 위에 태그만 둡니다.
+- 같은 문단에 다시 온 제안은 앞의 것을 갈음합니다. 다만 새 문단을 넣는 제안은 다른 대화의 제안과 서로 갈음하지 않고 모두 남습니다. 본문에는 그 문단 뒤에 「제안 n」 태그가 나란히 놓입니다. 모두 승인하면 나중에 승인한 문단이 앞에 놓입니다. 앞 문단을 고치는 제안을 먼저 승인하면 남은 새 문단의 제안은 자리를 찾지 못해 승인되지 않습니다.
+- 같은 대화가 같은 자리에 새 문단을 다시 제안하면 앞의 것을 갈음하고, 갈음했다고 그 에이전트에게 알립니다. 어느 대화인지 모르는 제안(앱 밖 에이전트)은 글까지 같을 때만 갈음합니다.
+- 고칠 문단은 글 앞머리로 찾고, 앞머리에 수식이 낀 문단도 찾습니다. 찾지 못한 제안은 본문 맨 위에 태그만 둡니다.
 ### 목적
 - 에이전트가 사용자가 쓴 문단을 바로 바꾸면, 사용자의 글이 사용자가 모르는 사이에 달라집니다.
 ### 의도
@@ -74,22 +76,12 @@ was: [project/suggestions]
 ### 결정
 - **에이전트가 사용자의 문단을 고치면 바로 바꾸지 않고 제안으로 남긴다.** (2026-11-16)
   - 출처: #445
-- **사용자의 문단을 고친 제안이 기록의 「고친 곳 검토」에도 보이게 한다.** (2026-11-23)
-  - 출처: #639
-- **개념노트에서도 사용자가 쓴 문단의 고침을 제안으로 남긴다.** (2026-12-01)
-  - 출처: #888, 「개념노트 초안 검토」
-- **누가 쓴 문단인지 모르면 에이전트의 고침을 제안으로 남긴다. 그 전에는 모두 바로 고쳤다.** (2026-12-01)
-  - 출처: #904
 - **본문에는 하이라이트와 「제안 n」 태그만 두고, 자세히는 오른쪽 「수정 검토」 패널의 판단 카드로 본다.** (2026-12-01)
   - 까닭: 그 전에는 문단 밑에 카드가 끼어 본문이 길어졌다.
   - 출처: #920, 「카드 통일」
-- **제안은 오른쪽 레일 「수정 검토」 패널에서 승인 · 거절하고, 받기 · 버리기를 승인 · 거절로 바꾼다.** (2026-12-01)
-  - 출처: #925
 - **제안에 보낸 의견은 그 제안을 만든 에이전트 대화로 간다.** (2026-12-01)
   - 까닭: 첫 판은 새로 띄운 한 번짜리 실행이 고쳐 써서, Codex가 만든 제안도 claude가 고치고 쓴 이가 바뀌었다.
   - 출처: #928, 사용자 결정
-- **「다시 제안 중」과 실패 까닭이 앱을 다시 켜도 남는다.** (2026-12-03)
-  - 출처: #1011
 - **대화로 보낸 의견을 프로젝트 기록에도 메모 종류로 남긴다.** (2026-12-08)
   - 까닭: 의견이 대화에만 있어 기록에서 찾을 수 없었다. 메모는 답을 기다리지 않아 다른 에이전트가 답하지 않는다.
   - 출처: #928, 사용자 결정
@@ -108,10 +100,14 @@ was: [project/suggestions]
 - **시간이 지나면 그 대화에서 의견을 거두고 거둔 까닭을 한 줄 남긴다. 거두지 못하면 한 번짜리 실행을 시작하지 않는다.** (2026-12-09)
   - 까닭: 대화와 한 번짜리 실행이 같은 제안을 두 번 고치지 않게 한다.
   - 출처: #928, 사용자 결정
+- **다른 대화가 같은 문단 뒤에 낸 새 문단의 제안은 모두 남긴다.** (2026-12-27)
+  - 까닭: 새 문단은 서로 다른 글인데, 나중 제안이 먼저 온 제안을 말없이 지웠다.
+  - 다시 볼 때: 한 문단 뒤에 비슷한 제안이 자주 쌓일 때.
+  - 출처: 피드백 「수정 검토 › 제안」, 사용자 결정
 
 <!-- en -->
 - When an agent changes a note through the app (MCP or a change request), a paragraph the user wrote does not change at once. The change stays as a suggestion. A paragraph the user wrote is one whose last editor in git history is the user, and text not yet pushed counts too. A paragraph an agent wrote changes at once and goes to the edit review table.
-- A small mistake (a typo, spacing, a broken link or number, or a sign, index or unit that another equation or definition in the same note confirms) is fixed at once, also in a paragraph the user wrote, and the reason stays in the [version history](#/about/notes/note-history) (12/26, spec 136). The paragraph still counts as the user's. A "small" fix that goes beyond one paragraph, or changes more than 30 characters (removed plus added), stays as a suggestion.
+- A small mistake (a typo, spacing, a broken link or number, or a sign, index or unit that another equation or definition in the same note confirms) is fixed at once, also in a paragraph the user wrote, and the reason stays in the [version history](#/about/notes/note-history) (12/26, spec 136). In a LaTeX note, which has no version history, or when the fix could not be committed, it goes to edit review with its reason. The paragraph still counts as the user's. A "small" fix that goes beyond one paragraph, or changes more than 30 characters (removed plus added), stays as a suggestion.
 - In a note the user has reviewed or locked, every change stays as a suggestion, new paragraphs and small mistakes included. Unlock a locked note before approving. A suggestion for a new paragraph shows together with the paragraph before it.
 - A suggestion shows in the note body only as a highlight on the paragraph to change and a "Suggestion n" tag. Click it and the "Edit review" panel of the right rail shows the suggestions of that note as decision cards in order, and goes to the card the user clicked.
 - Edit review on the rail has an orange count of what to decide in the open document. The panel shows the suggestions of that document together with the places an agent already changed that wait for approval.
@@ -137,7 +133,9 @@ was: [project/suggestions]
 - A paragraph the user approved or changed again becomes the user's. Only the sample mode changes paragraphs at once as before (the sample text is not text the user wrote).
 - Concept notes work the same. When an agent changes a concept note paragraph the user wrote (MCP `edit_concept`), the body stays as it is. The concept note has the same highlight, tag and "Edit review" panel, and the same cards collect in the knowledge edit review. The "Edit review" count in the check of the knowledge home and the knowledge counts on the rail and the bell also count these suggestions.
 - When an agent tries to remove or replace values already in the info of a concept note (subjects, other names, related concepts, sources), each field stays as one suggestion. The card says "Your info" and shows the before and after of that field. Approving it changes only that field.
-- A new suggestion for the same paragraph replaces the earlier one. The paragraph to change is found by its first words, also when an equation is in its first words. A suggestion that is not found puts only a tag at the top of the body.
+- A new suggestion for the same paragraph replaces the earlier one. But a suggestion that adds a new paragraph and a suggestion from another conversation do not replace each other: all of them stay. In the body their "Suggestion n" tags stand side by side after that paragraph. When all are approved, the paragraph approved later stands first. When a suggestion that changes the paragraph before them is approved first, the remaining new-paragraph suggestions no longer find their place and cannot be approved.
+- When the same conversation suggests a new paragraph at the same place again, it replaces the earlier one, and the app tells the agent so. A suggestion whose conversation is unknown (an agent outside the app) replaces only one with the same text.
+- The paragraph to change is found by its first words, also when an equation is in its first words. A suggestion that is not found puts only a tag at the top of the body.
 ### Purpose
 - If an agent changes a paragraph the user wrote at once, the user's text changes without the user's knowing.
 ### Intent
@@ -158,22 +156,12 @@ was: [project/suggestions]
 ### Decisions
 - **When an agent changes the user's paragraph, do not change it at once; keep it as a suggestion.** (2026-11-16)
   - Source: #445
-- **Show suggestions on the user's paragraphs in "Review changes" of the record too.** (2026-11-23)
-  - Source: #639
-- **Keep changes to paragraphs the user wrote as suggestions in concept notes too.** (2026-12-01)
-  - Source: #888, "concept note draft review"
-- **When the author of a paragraph is not known, keep the agent's change as a suggestion. Before, every change was made at once.** (2026-12-01)
-  - Source: #904
 - **The body shows only a highlight and a "Suggestion n" tag, and the details are decision cards in the right "Edit review" panel.** (2026-12-01)
   - Why: before, a card sat under the paragraph and made the body long.
   - Source: #920, "one card design"
-- **Approve or reject suggestions in the "Edit review" panel of the right rail, and rename Accept · Discard to Approve · Reject.** (2026-12-01)
-  - Source: #925
 - **A comment on a suggestion goes to the agent conversation that made it.** (2026-12-01)
   - Why: in the first version a new one-time run rewrote it, so claude rewrote even suggestions Codex had made, and the author changed.
   - Source: #928, the user's decision
-- **"Suggesting again" and the reasons for failures stay after the app restarts.** (2026-12-03)
-  - Source: #1011
 - **A comment sent to the conversation is also kept as a memo in the project records.** (2026-12-08)
   - Why: the comment was only in the conversation and could not be found in the records. A memo waits for no answer, so no other agent answers it.
   - Source: #928, the user's decision
@@ -192,3 +180,7 @@ was: [project/suggestions]
 - **When the time passes, the app withdraws the comment from that conversation and leaves one line saying why. If it cannot withdraw it, it does not start the one-time run.** (2026-12-09)
   - Why: the conversation and the one-time run must not revise the same suggestion twice.
   - Source: #928, the user's decision
+- **New-paragraph suggestions that different conversations make after the same paragraph all stay.** (2026-12-27)
+  - Why: the new paragraphs are different texts, but the later suggestion silently removed the earlier one.
+  - Revisit when: similar suggestions often pile up after one paragraph.
+  - Source: feedback "Edit review › Suggestions", the user's decision

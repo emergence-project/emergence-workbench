@@ -59,7 +59,12 @@
 .net-avatar.xl { width: 64px; height: 64px; font-size: var(--fs-xl); }
 .net-profile { position: relative; border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--sp-5); margin-bottom: var(--sp-6); }
 /* 연필 · 제거는 늘 보인다 (11/29). 오른쪽 사이드바의 늘 보이는 아이콘처럼 옅게 */
-.net-profile-actions { position: absolute; top: var(--sp-2); right: var(--sp-2); display: flex; }
+.net-profile-actions { position: absolute; top: var(--sp-2); right: var(--sp-2); display: flex; align-items: center; }
+/* 프로필 합치기 창의 후보 · 제외한 논문 (12/27) */
+.net-merge-list { max-height: 200px; overflow-y: auto; }
+.net-excluded { margin-top: var(--sp-3); }
+.net-excluded ul { margin: var(--sp-1) 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); }
+.net-excluded li { display: flex; align-items: baseline; gap: var(--sp-3); }
 .net-profile-top { display: flex; align-items: center; gap: var(--sp-4); }
 .net-profile-id { min-width: 0; }
 .net-profile-id .h-title { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-1); }

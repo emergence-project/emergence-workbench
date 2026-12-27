@@ -83,7 +83,7 @@ export function renderAppTab(t: Tab, context: TabRenderContext | undefined, { ri
       // 대화 탭에는 다른 패널에서 보는 노트가 붙는다
       const at = layout.panes.findIndex((p) => p.tabs.some((x) => tabKey(x) === tabKey(t)))
       const n = at === -1 ? undefined : noteOfPane(1 - at)
-      return <ChatTab key={t.chat} id={t.chat} auto={n && docAttach(n)} onSaved={flash} />
+      return <ChatTab key={t.chat} id={t.chat} auto={n && docAttach(n)} shown={context?.active} onSaved={flash} />
     }
     case 'task': return <Lazy><TaskReport key={`${rid}/${t.task}`} rid={rid} id={t.task} version={version} topics={topics} onSaved={flash} tocOwner={context?.focused ? tabKey(t) : null} /></Lazy>
     case 'topic': return <TopicPage key={t.tid} rid={rid} rapi={rapi} tid={t.tid} notes={notes} manuscripts={manuscripts} project={current?.title ?? summary.research.title} pc={projectColor(rid)}

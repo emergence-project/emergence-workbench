@@ -2,16 +2,19 @@
 import { useEffect, useState } from 'react'
 import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, type ChatRow } from './api'
-import { inBackground, myTurn } from './agentSeen'
+import { inBackground, toAnswer } from './agentSeen'
 import { t } from './i18n'
 import { chatPlaceName } from './PlaceMark'
 import { store } from './store'
 
-export type ListState = 'mine' | 'live' | 'queued' | 'done'
-export const STATES: ListState[] = ['mine', 'live', 'queued', 'done']
-export const STATE_GROUP: Record<ListState, string> = { mine: t('내 차례', 'Your turn'), live: t('작업 중', 'Working'), queued: t('대기', 'Queued'), done: t('종료', 'Done') }
-/** 사용자 차례(허락 · 계획 · 로그인이 필요한 오류 · 열어 보지 않은 끝) → 도는 것 → 줄 선 것 → 나머지 */
-export const stateOf = (c: ChatRow): ListState => (myTurn(c) ? 'mine' : c.state === 'running' || c.state === 'waiting' || inBackground(c) ? 'live' : c.state === 'queued' ? 'queued' : 'done')
+export type ListState = 'mine' | 'live' | 'queued' | 'merge' | 'done'
+export const STATES: ListState[] = ['mine', 'live', 'queued', 'merge', 'done']
+export const STATE_GROUP: Record<ListState, string> = { mine: t('내 차례', 'Your turn'), live: t('작업 중', 'Working'), queued: t('대기', 'Queued'), merge: t('합치기 전', 'Not merged yet'), done: t('종료', 'Done') }
+/**
+ * 답할 대화(허락 · 계획 · 물음 · 로그인이 필요한 오류) → 도는 것 → 줄 선 것 → 차례는 끝났지만 PR을 합치지 않은 것 → 나머지 (12/27 사용자 결정).
+ * 열어 보지 않은 끝은 내 차례에 넣지 않는다: 답할 것이 없는데 쌓여 「작업 중」을 화면 밖으로 밀었다. 제 묶음에서 주황 점으로 보인다
+ */
+export const stateOf = (c: ChatRow): ListState => (toAnswer(c) ? 'mine' : c.state === 'running' || inBackground(c) ? 'live' : c.state === 'queued' ? 'queued' : c.pr && !c.merged && !c.handedTo ? 'merge' : 'done')
 
 /** 에이전트 화면에서 대화 id 자리에 두는 쪽 주소: #/agent/chats (대화 목록 쪽, 12/16). 작업물 받은편지함('outputs')도 여기서 함께 내보낸다 */
 export const CHATS_PAGE = 'chats'

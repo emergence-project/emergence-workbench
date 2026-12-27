@@ -16,7 +16,7 @@ import { t } from './i18n.js'
 import { listNotes, type NoteRow } from './noteList.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 import { canonicalNoteFile, claimLinks, CONCEPT_TEMPLATE, noteRecordTarget, refKey, sameNoteFile } from '@rw/core'
-import { holdHumanEdits, type Suggestion } from './agentSuggest.js'
+import { addsOnly, holdHumanEdits, replaces, type Suggestion } from './agentSuggest.js'
 import { assertUnlocked } from './docs.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 import { validateSubjects } from './subjects.js'
@@ -145,7 +145,7 @@ export interface WriteRequest {
   mine?: Set<string> | null
 }
 
-export interface WriteResult { ok: true; hash: string; changes: number; suggested?: number }
+export interface WriteResult { ok: true; hash: string; changes: number; suggested?: number; replaced?: number }
 
 export function applyEdits(text: string, edits: WriteRequest['edits']): string {
   let out = text
@@ -189,17 +189,25 @@ export function pendingAgentBlocks(text: string, p?: Pick<PendingEdit, 'base' | 
   return agent
 }
 
+/** 보낸 정보 칸을 다듬는다. 받을 수 없는 값이면 400: 작은 고침(agentSmallFix.ts)도 쓰기 전에 부른다. 그것만 쓰고 거절하지 않게 */
+export function wantedInfo(io: TargetIo, head: string, info: WriteRequest['info']): Partial<ConceptInfo> | undefined {
+  if (!info) return undefined
+  const now = parseInfo(head)
+  if (!now) throw new WorkbenchError(400, t('정보는 개념노트에서만 고칩니다', 'Info can be changed only on a concept note'))
+  const wanted = cleanInfo(info, now)
+  if (wanted.subjects && changedFields(now, { ...now, subjects: wanted.subjects }).length) validateSubjects(io.lib, wanted.subjects)
+  return wanted
+}
+
 export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteRequest): WriteResult {
   const key = targetKey(req.target)
   const st = readTarget(io, req.target, true, !req.approved)
   if (st.hash !== req.baseHash) throw new ConflictError(t('다른 곳에서 파일이 바뀌어 쓰지 않았음. 다시 읽어 주세요', 'Not written: the file was changed elsewhere. Read it again'), st.hash)
   if (!Array.isArray(req.edits) || !(req.edits.length || req.info)) throw new WorkbenchError(400, t('edits가 필요함', 'edits are required'))
   const { head, body } = splitInfo(st.text)
-  if (req.info && !head) throw new WorkbenchError(400, t('정보는 개념노트에서만 고칩니다', 'Info can be changed only on a concept note'))
+  const wanted = wantedInfo(io, head, req.info)
   // 바꾸기는 본문에서만 찾는다: 정보 조각은 파일에 없는 글이다
   const nextBody = applyEdits(body, req.edits)
-  const wanted = req.info && cleanInfo(req.info, parseInfo(head) ?? undefined)
-  if (wanted?.subjects && changedFields(parseInfo(head)!, { ...parseInfo(head)!, subjects: wanted.subjects }).length) validateSubjects(io.lib, wanted.subjects)
   const now = new Date().toISOString()
   /** 확인한 노트 · 잠긴 노트: 모두 제안으로 (명세 136 5) */
   const settled = (st.confirmed || st.locked) && !req.approved
@@ -209,6 +217,8 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
   let next = (plan ? `${infoText(plan.write)}\n\n` : head) + nextBody
   // 제안은 쓰기가 성공한 뒤에 적는다 (keepSuggestions): 쓰기가 409 · 400 · 423으로 실패한 요청의 제안이 사용자 카드로 남지 않게
   const suggest: ((d: StoreData) => void)[] = []
+  /** 갈음한 새 문단의 제안 수: 에이전트에게 알려, 둘 다 필요하면 합쳐 다시 보내게 한다 */
+  let replaced = 0
   if (plan?.held.length) suggest.push((d) => {
     // 칸마다 제안 하나. 같은 칸에 다시 온 제안은 앞의 것을 갈음하되 id는 그대로 둔다
     const at = infoText(plan.write)
@@ -227,26 +237,37 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
     : mine?.size || forced?.size !== 0 ? holdHumanEdits(st.text, next, forced && new Set([...(mine ?? []), ...forced])) : null
   if (hold?.held.length) {
     next = hold.applied
-    const reasonOf = (after: string) => req.edits.find((e) => e.reason?.trim() && after && (after.includes(e.new.trim()) || e.new.includes(after)))?.reason?.replace(/\s+/g, ' ').trim().slice(0, 300)
+    // 카드의 이유: 바꾸기 전 글과 바꾼 글이 모두 맞는 고침, 없으면(앞 고침이 만든 글을 다시 고침) 바꾼 글만 맞는 고침. 빈 글(지움)은 어느 글에나 들어 있으므로 바꾼 글만으로는 견주지 않는다
+    const near = (a: string, b: string) => a.includes(b.trim()) || b.includes(a)
+    const reasonOf = (h: { before: string; after: string }) => {
+      const given = req.edits.filter((e) => e.reason?.trim())
+      const e = given.find((x) => near(h.before, x.old) && near(h.after, x.new)) ?? given.find((x) => h.after && x.new.trim() && near(h.after, x.new))
+      return e?.reason?.replace(/\s+/g, ' ').trim().slice(0, 300)
+    }
     suggest.push((d) => {
       // 같은 문단에 다시 온 제안은 앞의 것을 갈음하되 id는 그대로 둔다 (12/1: 의견을 받은 대화가 같은 도구로 다시 써도 같은 카드가 새 글로 바뀐다)
-      const same = (x: Suggestion) => x.key === key && hold.held.some((h) => h.before === x.before)
-      const was = (d.suggestions ?? []).filter(same)
-      d.suggestions = [...(d.suggestions ?? []).filter((x) => !same(x)),
-        ...hold.held.map((h, k) => { const reason = reasonOf(h.after); return { id: was.find((x) => x.before === h.before)?.id ?? `${Date.now().toString(36)}-${k}`, key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
+      // 새 문단만 넣는 제안은 다른 대화의 제안과 서로 갈음하지 않는다 (12/27 사용자 결정, replaces)
+      const same = (x: Suggestion) => x.key === key && hold.held.some((h) => replaces({ ...h, chat: req.chat }, x))
+      const was = (d.suggestions ?? []).filter(same), kept = (d.suggestions ?? []).filter((x) => !same(x))
+      replaced = was.filter((x) => addsOnly(x) && !hold.held.some((h) => h.before === x.before && h.after === x.after)).length
+      // 같은 순간에 온 두 대화의 제안이 같은 id를 받지 않게 한다: 승인 · 거절은 id로 한다
+      const stamp = Date.now().toString(36), used = new Set(kept.map((x) => x.id))
+      const newId = (k: number) => { let id = `${stamp}-${k}`; for (let n = 1; used.has(id); n++) id = `${stamp}-${k}-${n}`; return id }
+      d.suggestions = [...kept,
+        ...hold.held.map((h, k) => { const reason = reasonOf(h); return { id: was.find((x) => x.before === h.before)?.id ?? newId(k), key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
     })
   }
   const heldCount = (hold?.held.length ?? 0) + (plan?.held.length ?? 0)
-  const suggested = heldCount ? { suggested: heldCount } : {}
+  const suggested = () => ({ ...(heldCount && { suggested: heldCount }), ...(replaced && { replaced }) })
   const keepSuggestions = () => { if (suggest.length) store.update((d) => { for (const add of suggest) add(d) }) }
-  if (next === st.text) { keepSuggestions(); return { ok: true, hash: st.hash, changes: before ? diffBlocks(splitBlocks(before.base), splitBlocks(st.text)).length : 0, ...suggested } }
+  if (next === st.text) { keepSuggestions(); return { ok: true, hash: st.hash, changes: before ? diffBlocks(splitBlocks(before.base), splitBlocks(st.text)).length : 0, ...suggested() } }
   const hash = writeTarget(io, req.target, next, st.hash)
   keepSuggestions()
   const reasons = req.edits.filter((e) => typeof e.reason === 'string' && e.reason.trim() && e.new.trim())
     .map((e) => ({ text: e.new.trim(), reason: e.reason!.replace(/\s+/g, ' ').trim().slice(0, 300), ...(req.agent && { by: req.agent }), at: now }))
   if (plan && infoReason && infoText(plan.write) !== head.trim()) reasons.push({ text: infoText(plan.write), reason: infoReason, ...(req.agent && { by: req.agent }), at: now })
   const changes = keepForReview(store, { key, target: req.target, title: st.title, before: st.text, after: next, now, agent: req.agent, summary: req.summary, reasons, source: { chat: req.chat, turn: req.turn } })
-  return { ok: true, hash, changes, ...suggested }
+  return { ok: true, hash, changes, ...suggested() }
 }
 
 /** 작다고 했지만 한 문단이나 글자 한도를 넘은 고침이 건드린 문단과 새로 넣은 문단. 자리를 가릴 수 없으면 null: 이 쓰기를 모두 제안으로 */

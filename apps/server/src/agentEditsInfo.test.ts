@@ -56,6 +56,10 @@ describe('개념노트 정보의 에이전트 고침', () => {
     const before = text()
     expect((await write({ info: { subjects: ['cooking'] } })).statusCode).toBe(400)
     expect((await write({ info: { aliases: ['Cost function'] } })).statusCode).toBe(409)
+    // 함께 보낸 작은 고침도 쓰지 않는다: 전에는 그것만 쓰고 거절해, 같은 요청을 다시 보내면 409였다 (12/27)
+    const small = [{ old: 'First.', new: 'First!', small: true, reason: '부호' }]
+    expect((await write({ edits: small, info: { subjects: ['cooking'] } })).statusCode).toBe(400)
+    expect((await write({ edits: small, info: { sources: ['x'.repeat(5000)] } })).statusCode).toBe(400)
     expect(text()).toBe(before)
     expect(await review()).toBeNull()
   })

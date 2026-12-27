@@ -12,7 +12,7 @@ export type EditArgs = { baseHash: string; edits: unknown; info?: unknown; infoR
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const Renamed = z.object({ hash: z.string() })
 const Created = z.object({ id: z.string(), hash: z.string() })
-const Written = z.object({ hash: z.string(), changes: z.number(), suggested: z.number().optional(), fixed: z.number().optional() })
+const Written = z.object({ hash: z.string(), changes: z.number(), suggested: z.number().optional(), replaced: z.number().optional(), fixed: z.number().optional() })
 
 /** edit_note · edit_concept가 함께 쓰는 고침 칸 */
 export const NOTE_EDITS = z.array(z.object({
@@ -28,8 +28,10 @@ export function writtenText(body: unknown): string {
   const b = Written.parse(body)
   // 사용자가 쓴 문단은 파일을 바꾸지 않고 제안으로 (11/16 시안 2절 ②)
   const held = b.suggested ? ` ${b.suggested} edit(s) were NOT written to the file but kept as suggestions the user takes or discards in the app: they touch paragraphs or info values the user wrote, the note is reviewed or locked, or a small fix went beyond one paragraph or ${SMALL_CHARS} changed characters. Do not send them again or work around this. Mention them once, at the end of your answer.` : ''
+  // 같은 대화가 같은 자리에 새 문단을 다시 제안하면 앞의 것이 없어진다: 모르고 잃지 않게 알린다 (12/27)
+  const replaced = b.replaced ? ` This replaced ${b.replaced} new-paragraph suggestion(s) you made earlier at the same place; the earlier text is gone. If you meant to revise it, do nothing. If the user should get both texts, send one edit that adds all the paragraphs together.` : ''
   const fixed = b.fixed ? ` ${b.fixed} small fix(es) written; the version history of the note shows them, so do not mention them in your answer.` : ''
-  return `Written. New hash: ${b.hash}.${fixed} ${b.changes} changed paragraph(s) now await the user's review in the app (approve, revert or edit).${held} Do not undo or redo the user's decisions.`
+  return `Written. New hash: ${b.hash}.${fixed} ${b.changes} changed paragraph(s) now await the user's review in the app (approve, revert or edit).${held}${replaced} Do not undo or redo the user's decisions.`
 }
 
 export function registerConceptEdit(server: McpServer, o: {
@@ -66,7 +68,7 @@ export function registerConceptEdit(server: McpServer, o: {
 
   server.registerTool('new_concept', {
     title: 'Create concept note',
-    description: 'Create a new concept note in the shared library: an empty template (Definition, Properties, Examples) whose file name is the title, with empty info. One concept, one note: search_library first; if a note with this title or alias exists, nothing is created and the result names that note (change it with edit_concept instead). Then read_concept the new id and fill it with edit_concept (body and info): the user reviews the template and every change in the app. Follow the concept-note rules from the rules tool (body in English, do not invent content).',
+    description: 'Create a new concept note in the shared library: an empty template (Definition, Properties, Examples) whose file name is the title, with empty info. One concept, one note: search_library first; if a note with this title or alias exists, nothing is created and the result names that note (change it with edit_concept instead). Then read_concept the new id and fill it with edit_concept (body and info): the user reviews the template and every change in the app. Follow the concept-note rules from the rules tool (they set the language of the body; do not invent content).',
     inputSchema: { title: z.string().trim().min(1).max(200).describe('The concept name, as the note title and file name (concepts/<title>.md)') },
     annotations: w,
   }, async ({ title }) => {

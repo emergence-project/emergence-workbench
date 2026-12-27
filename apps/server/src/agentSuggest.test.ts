@@ -29,6 +29,15 @@ describe('내 문단은 제안으로 (11/16 시안 2절 ②)', () => {
     expect((await humanBlocks(file()))!.has('아직 안 올린 글.')).toBe(true)
   })
 
+  it('끝에 줄바꿈이 없던 내 마지막 문단은 에이전트가 그 뒤에 문단을 더해도 내 문단이다. 줄 끝 빈칸만 지운 문단도 같다', async () => {
+    save('# 제목\n\n빈칸이 남은 문단. \n\n내 끝 문단.', ME)
+    save('# 제목\n\n빈칸이 남은 문단.\n\n내 끝 문단.\n\n에이전트 문단.\n', CLAUDE)
+    expect([...(await humanBlocks(file()))!].sort()).toEqual(['# 제목', '내 끝 문단.', '빈칸이 남은 문단.'])
+    // 에이전트 문단의 들여쓰기만 사용자가 바꾸면 사용자의 문단이 된다
+    save('# 제목\n\n빈칸이 남은 문단.\n\n내 끝 문단.\n\n  에이전트 문단.\n', ME)
+    expect((await humanBlocks(file()))!.has('에이전트 문단.')).toBe(true)
+  })
+
   it('git 밖이면 null: 주인을 모름 (쓰는 쪽이 모든 문단을 사람 것으로 본다)', async () => {
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-nogit-'))
     fs.writeFileSync(path.join(out, 'n.md'), 'a\n')
@@ -48,5 +57,12 @@ describe('내 문단은 제안으로 (11/16 시안 2절 ②)', () => {
     expect(takeInto('a\n\n내 문단.\n\nb\n', { before: '내 문단.', after: '고친 문단.' })).toBe('a\n\n고친 문단.\n\nb\n')
     expect(takeInto('a\n\n내 문단.\n\nb\n', { before: '내 문단.', after: '' })).toBe('a\n\nb\n')
     expect(takeInto('a\n\n다른 글.\n', { before: '내 문단.', after: 'x' })).toBeNull()
+    // 같은 글이 다른 문단 속에도 있으면 문단 전체가 같은 곳, 같은 문단이 또 있으면 그 절 안의 것 (12/27)
+    const add = { before: '## 증명', after: '## 증명\n\n준비.' }
+    expect(takeInto('# N\n\n## 증명\n\nA.\n\n## 증명 (B)\n\nB.\n', add)).toBe('# N\n\n## 증명\n\n준비.\n\nA.\n\n## 증명 (B)\n\nB.\n')
+    const two = '# N\n\n## A\n\n끝.\n\n## B\n\n끝.\n'
+    expect(takeInto(two, { before: '끝.', after: '끝!', section: 'B' })).toBe('# N\n\n## A\n\n끝.\n\n## B\n\n끝!\n')
+    expect(takeInto(two, { before: '끝.', after: '끝!' })).toBeNull()
+    expect(takeInto('끝.\n\n끝.\n', { before: '끝.', after: '끝!' })).toBeNull()
   })
 })

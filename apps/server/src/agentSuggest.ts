@@ -53,21 +53,27 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
   const { top, rel } = at
   // 작은 실수를 바로 고친 커밋(agentSmallFix.ts)은 건너뛰고 그 앞에 쓴 사람을 본다: 오타를 고쳤다고 내 문단이 에이전트 문단이 되지 않게
   const small = (await git(top, ['log', '--format=%H', `--grep=^${SMALL_FIX}:`]).catch(() => '')).split('\n').filter(Boolean)
-  const out = await git(top, ['blame', '--line-porcelain', ...small.flatMap((h) => ['--ignore-rev', h]), '--', rel]).catch(() => '')
+  const blame = (...opts: string[]) => git(top, ['blame', ...opts, '--line-porcelain', ...small.flatMap((h) => ['--ignore-rev', h]), '--', rel]).catch(() => '')
+  // 빈칸만 바뀐 줄은 앞의 주인도 본다(-w): 끝에 줄바꿈이 없던 내 마지막 문단 뒤에 에이전트가 문단을 더하면, git은 줄바꿈이 붙은 내 줄을 에이전트가 쓴 것으로 본다 (12/27)
+  const [out, loose] = await Promise.all([blame(), blame('-w')])
   if (!out) return null
   // 줄마다 커밋. 커밋마다 사람인지 (작성자 + 본문의 Co-Authored-By)
-  const lineCommit: string[] = []
   const author = new Map<string, { name: string; mail: string }>()
-  let cur = ''
-  for (const l of out.split('\n')) {
-    const head = l.match(/^([0-9a-f]{40}) \d+ \d+/)
-    if (head) { cur = head[1]!; continue }
-    if (l.startsWith('author ')) author.set(cur, { name: l.slice(7), mail: author.get(cur)?.mail ?? '' })
-    else if (l.startsWith('author-mail ')) author.set(cur, { name: author.get(cur)?.name ?? '', mail: l.slice(12).replace(/^<|>$/g, '') })
-    else if (l.startsWith('\t')) lineCommit.push(cur)
+  const commitsOf = (blamed: string): string[] => {
+    const lines: string[] = []
+    let cur = ''
+    for (const l of blamed.split('\n')) {
+      const head = l.match(/^([0-9a-f]{40}) \d+ \d+/)
+      if (head) { cur = head[1]!; continue }
+      if (l.startsWith('author ')) author.set(cur, { name: l.slice(7), mail: author.get(cur)?.mail ?? '' })
+      else if (l.startsWith('author-mail ')) author.set(cur, { name: author.get(cur)?.name ?? '', mail: l.slice(12).replace(/^<|>$/g, '') })
+      else if (l.startsWith('\t')) lines.push(cur)
+    }
+    return lines
   }
+  const lineCommit = commitsOf(out), looseCommit = commitsOf(loose)
   const fixes = new Set(small)
-  const commits = [...new Set(lineCommit)].filter((h) => !/^0+$/.test(h))
+  const commits = [...new Set([...lineCommit, ...looseCommit])].filter((h) => !/^0+$/.test(h))
   if (!commits.length) return null
   const bodies = new Map<string, string>()
   const log = await git(top, ['show', '-s', '--format=%x1e%H%x09%b', ...commits]).catch(() => '')
@@ -91,7 +97,8 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
   for (const b of splitBlocks(part)) {
     const n = (b.match(/\n/g) ?? []).length + (b.endsWith('\n') ? 0 : 1)
     const lines = b.split('\n')
-    if (b.trim() && lineCommit.slice(line, line + n).some((h, k) => lines[k]?.trim() && isHuman(h))) mine.add(b.trim())
+    const human = (at: string[]) => at.slice(line, line + n).some((h, k) => lines[k]?.trim() && isHuman(h))
+    if (b.trim() && (human(lineCommit) || human(looseCommit))) mine.add(b.trim())
     line += n
   }
   return mine
@@ -131,11 +138,35 @@ function anchored(hunks: Hunk[], base: string[], cur: string[]): Span[] {
   return out
 }
 
+/** 새 문단만 넣는 제안: 있던 글은 그대로이고 그 앞이나 뒤에 문단이 붙는다 (anchored가 앞 문단과 묶은 것) */
+export const addsOnly = (s: Pick<Suggestion, 'before' | 'after'>): boolean =>
+  !!s.before && ((s.after.startsWith(s.before) && /^[ \t]*\r?\n[ \t]*\r?\n/.test(s.after.slice(s.before.length)))
+    || (s.after.endsWith(s.before) && /\n[ \t]*\r?\n$/.test(s.after.slice(0, -s.before.length))))
+
+/**
+ * 새 제안(next)이 앞의 제안(was)을 갈음하는가. 같은 문단에 다시 온 제안은 갈음한다. 다만 어느 한쪽이 새 문단만 넣는 제안이면 서로 다른 글이므로,
+ * 같은 대화가 보냈거나 글까지 같을 때만 갈음한다 (12/27 사용자 결정: 다른 대화의 새 문단은 둘 다 남긴다). 대화를 모르면(앱 밖 에이전트) 남기는 쪽
+ */
+export const replaces = (next: Pick<Suggestion, 'before' | 'after'> & { chat?: string | undefined }, was: Pick<Suggestion, 'before' | 'after' | 'chat'>): boolean =>
+  next.before === was.before && ((!addsOnly(next) && !addsOnly(was)) || (!!next.chat && next.chat === was.chat) || next.after === was.after)
+
+/**
+ * 글이 든 자리. 여러 곳이면 문단 전체가 같은 곳만, 그래도 여럿이면 그 절 안의 것만 본다: 「## 증명」이 「## 증명 (B)」에도 들어 있어
+ * 승인할 수 없는 제안이 됐다 (12/27). 하나로 좁혀지지 않으면 -1
+ */
+function placeOf(text: string, before: string, section: string | undefined): number {
+  let all: number[] = []
+  for (let at = before ? text.indexOf(before) : -1; at >= 0; at = text.indexOf(before, at + 1)) all.push(at)
+  if (all.length > 1) all = all.filter((at) => /(?:^|\n[ \t]*\r?\n|^---\r?\n[\s\S]*\n---[ \t]*\r?\n)$/.test(text.slice(0, at)) && /^[ \t]*(?:$|\r?\n[ \t]*(?:\r?\n|$))/.test(text.slice(at + before.length)))
+  if (all.length > 1) all = all.filter((at) => sectionAt(text.slice(0, at)) === section)
+  return all.length === 1 ? all[0]! : -1
+}
+
 /** 제안을 받는다: 지금 글에서 before를 꼭 한 곳 찾아 after로 바꾼 글. 못 찾으면(그사이 고침) null */
-export function takeInto(text: string, s: Pick<Suggestion, 'before' | 'after'>): string | null {
+export function takeInto(text: string, s: Pick<Suggestion, 'before' | 'after' | 'section'>): string | null {
   if (isInfo(s.before)) return takeInfo(text, s)
-  const at = text.indexOf(s.before)
-  if (at < 0 || text.indexOf(s.before, at + 1) >= 0) return null
+  const at = placeOf(text, s.before, s.section)
+  if (at < 0) return null
   if (s.after) return text.slice(0, at) + s.after + text.slice(at + s.before.length)
   // 지우는 제안: 뒤따르는 빈 줄도 함께
   const end = at + s.before.length

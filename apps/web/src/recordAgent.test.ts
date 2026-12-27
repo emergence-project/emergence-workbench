@@ -30,6 +30,10 @@ describe('the agent called in a record', () => {
     const todo = chooseKind({ text: '@codex 왜?', kind: '질문' }, '할 일', 'codex')
     expect(todo).toEqual({ text: '왜?', kind: '할 일' })
     expect(calledAgent(todo.text)).toBeNull()
+    // 칸의 ＋(RecordComposer의 fill)는 「질문 ＋」가 남긴 부르기를 메모로 읽어 고른다: 메모 ＋ · 할 일 ＋에 남지 않는다
+    for (const kind of ['메모', '할 일'] as const) expect(chooseKind(memo('@claude '), kind, 'codex')).toEqual({ text: '', kind })
+    // 할 일에 글자로 적은 부르기도 메모를 고르면 빠진다: 남으면 메모가 곧바로 질문이 된다
+    expect(readSaid(chooseKind({ text: '@claude 물어보기', kind: '할 일' }, '메모', 'codex'))).toEqual({ kind: '메모', agent: null, body: '물어보기' })
   })
   it('leaves a to-do as typed', () => {
     expect(writeBody({ text: '', kind: '할 일' }, '@codex 결과 보기')).toEqual({ text: '@codex 결과 보기', kind: '할 일' })

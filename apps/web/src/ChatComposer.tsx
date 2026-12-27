@@ -208,6 +208,9 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const [busy, setBusy] = useState(false)
   const [closed, setClosed] = useState<number | null>(null)
   const [picking, setPicking] = useState(false)
+  // 찍고 있는 부위 수와, 그동안 누른 보내기: 칩이 붙은 뒤에 보낸다 (12/27: 고르고 바로 보내면 칩이 빠지고 다음 메시지에 남았다)
+  const [shooting, setShooting] = useState(0)
+  const [sendLater, setSendLater] = useState(false)
   // 고른 부위와 보낼 곳 메뉴 (11/30 시안 2절 안 A): 첫 줄은 「열린 대화에 붙이기」
   const [sendAt, setSendAt] = useState<Picked | null>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -252,10 +255,13 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     const item = elementAttach(p)
     box.current?.focus()
     // 고르기 상자가 지워진 뒤 찍는다. 칩은 찍은 뒤에 붙인다: 먼저 붙이면 입력란이 커져 고른 자리가 밀린다 (12/26)
-    await new Promise((r) => requestAnimationFrame(() => setTimeout(r)))
-    const im = await capturePart(p.measure)
-    setAttach((a) => [...a, item])
-    if (im) addPictures([{ ...im, name: t('화면 요소', 'Screen element'), of: attachKey(item) }])
+    setShooting((n) => n + 1)
+    try {
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r)))
+      const im = await capturePart(p.measure).catch(() => null)
+      setAttach((a) => [...a, item])
+      if (im) addPictures([{ ...im, name: t('화면 요소', 'Screen element'), of: attachKey(item) }])
+    } finally { setShooting((n) => n - 1) }
   }
 
   const focusAt = (at: number) => requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(at, at) })
@@ -324,6 +330,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   /** rest = 바로 보내는 / 명령일 때만: 보낸 뒤 입력란에 남길 글 (명령 뒤에 적어 둔 글). 명령은 첨부를 읽지 않으므로 첨부도 보내지 않고 그 글과 함께 남긴다 */
   const submit = async (value = text, rest?: string) => {
     const kit = rest === undefined
+    if (kit && shooting) return setSendLater(true)
     // 화면에서만 「• 」로 보인 글머리는 마크다운 「- 」로 보낸다
     const v = bulletsToMarkdown(value.trim())
     // 글이 없어도 첨부가 있으면 보낸다 (12/24 피드백 「첨부만으로는 보내지지 않음」)
@@ -341,6 +348,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
       }
     } catch (e) { setFail((e as Error).message) } finally { setBusy(false) }
   }
+  useEffect(() => { if (sendLater && !shooting) { setSendLater(false); void submit() } }, [sendLater, shooting]) // eslint-disable-line react-hooks/exhaustive-deps
   const trusts = trustChoices({ isolated: settings.isolated, claude: isClaude(settings.agent), now: settings.trust })
   const sendKey = useCmdEnter(() => void submit())
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -447,7 +455,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         <span className="sp" />
         {stopping
           ? <button className="ac-send stop" data-ui="대화 멈추기" data-tip={t('멈추기 (Esc)', 'Stop (Esc)')} aria-label={t('멈추기', 'Stop')} onClick={onStop}><span className="ac-stop-sq" aria-hidden /></button>
-          : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || (!text.trim() && !attach.length && !images.length)} onClick={() => void submit()}>{Icon.up}</button>}
+          : <button className="ac-send" data-ui="지시 보내기" data-tip={t('보내기 (⌘↵)', 'Send (⌘↵)')} aria-label={t('보내기', 'Send')} disabled={busy || (!text.trim() && !attach.length && !images.length && !shooting)} onClick={() => void submit()}>{Icon.up}</button>}
       </div>
     </div>
   )
