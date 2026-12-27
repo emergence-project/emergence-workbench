@@ -3,7 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { APPROVED_SECTIONS, asksWhole, branchAsks, changeJudgment, progressNow, specAsks, splitFront, writtenUnits, type ProgressNow, type SpecDoc, type SpecJudgment, type SpecQuestion } from '@rw/core'
 import { NewChat } from '../AgentChats'
 import { APP_RID, appDocsApi, type AppDocCourse, type AppDocSource, type SpecClaim } from '../api'
-import type { AutoDoc } from '../ChatChips'
+import { openChatInSidebar } from '../agentPanelOpen'
+import { docAttach, sendToChat, type AutoDoc } from '../ChatChips'
+import { usePhone } from '../phoneLayout'
 import { Sheet } from '../phone/Sheet'
 import { flash } from '../flash'
 import { isoDay, monthDay } from '../format'
@@ -15,6 +17,7 @@ import { Tag } from '../parts/Tag'
 import { qk } from '../queries'
 import { go, href } from '../router'
 import { SpecAsks } from './AskBoard'
+import { useAppChats } from './claims'
 import { Sec, sourceName } from './docParts'
 import type { DocsModel } from './model'
 import { linkedPath } from './text'
@@ -67,12 +70,12 @@ export function ProgressMarks({ spec, course, held, named }: CourseProps & { /**
 }
 /** 「진행」의 줄: 단위(PR)마다 하나. 줄이 없으면 null */
 export function ProgressRows({ model, path, spec, course, held, repo, file }: CourseProps) {
-  const rows = courseRows(spec, course, held)
+  const rows = courseRows(spec, course, held), phone = usePhone(), side = useAppChats(model.admin) && !phone
   // 단위를 적지 않았거나 글에 없는 단위를 적은 PR이 있으면 기다리는 단위를 이미 하고 있거나 끝냈을 수 있다. 짐작하지 않고 알린다
   const written = file.text === null ? null : new Set(writtenUnits(file.text).map((u) => u.id))
   const unsure = rows.some((r) => r.pr !== null && (written ? !r.units.some((u) => written.has(u)) : !r.units.length)) && rows.some((r) => r.state === 'wait')
   return rows.length > 0 && <>
-    <ul className="info-list ag-plain ad-lines">{rows.map((r) => <Unit key={r.pr ?? r.units.join()} r={r} repo={repo} held={held} doc={{ file: path, title: model.card(path)?.title ?? path, kind: 'file' }} />)}</ul>
+    <ul className="info-list ag-plain ad-lines">{rows.map((r) => <Unit key={r.pr ?? r.units.join()} r={r} repo={repo} held={held} side={side} doc={{ file: path, title: model.card(path)?.title ?? path, kind: 'file' }} />)}</ul>
     {unsure && <p className="muted ad-public" data-ui="단위를 모르는 PR">{t('단위를 적지 않았거나 이 명세에 없는 단위를 적은 PR이 있습니다. 「기다림」인 단위를 이미 하고 있거나 끝냈을 수 있습니다.', 'Some pull requests name no unit, or a unit that is not in this spec. A unit shown as waiting may already be in progress or done.')}</p>}
   </>
 }
@@ -103,7 +106,7 @@ function ChangedTag({ pr, changed }: { pr: number; changed: readonly string[] | 
 }
 
 const DID = { merged: () => t('한 일', 'Done'), open: () => t('하는 일', 'Doing'), turn: () => t('하는 일', 'Doing'), wait: () => t('할 일', 'To do') }
-function Unit({ r, repo, held, doc }: { r: ProgressNow; repo: string | undefined; held: readonly SpecClaim[]; doc: AutoDoc }) {
+function Unit({ r, repo, held, doc, side }: { r: ProgressNow; repo: string | undefined; held: readonly SpecClaim[]; doc: AutoDoc; /** 글 옆에 앱 개발 대화의 칸이 있다 */ side: boolean }) {
   const s = STATE[r.state], unit = r.units.map((u) => `PR ${u}`).join(' · '), title = r.name ?? r.title, name = [unit, title].filter(Boolean).join(' · ')
   const [open, setOpen] = useState(false), [ask, setAsk] = useState(false)
   // 합친 PR의 설명은 커밋에 다 남지 않는다: 펼칠 때 GitHub에서 읽는다
@@ -112,6 +115,8 @@ function Unit({ r, repo, held, doc }: { r: ProgressNow; repo: string | undefined
   // 그 PR을 만든 대화. 없으면 그 PR을 붙여 앱 개발 대화를 새로 연다 (12/25 사용자 결정)
   const made = r.pr === null ? undefined : held.flatMap(({ pr, holder: h }) => (pr === r.pr && h.kind === 'chat' && !h.machine ? [h.id] : []))[0]
   const about: AutoDoc = { ...doc, title: `${doc.title} · ${r.pr === null ? name : `PR #${r.pr}`}`, text: [name, r.title, r.pr !== null && repo && `${repo}/pull/${r.pr}`, ...did.map((x) => `- ${x}`)].filter(Boolean).join('\n') }
+  // 글 옆의 에이전트 칸에서 새 대화를 연다 (12/27 피드백). 아래에서 올라오는 시트는 그 칸이 없는 폰에서만
+  const askNew = () => { if (!side) { setAsk(true); return } sendToChat(`new:${APP_RID}`, docAttach(about)); openChatInSidebar(APP_RID, null) }
   return <li className="info-row ad-unit" data-ui="진행 줄" data-ui-item={r.state}>
     <span className={`g ${s.dot}`} aria-hidden />
     <span className="now-text">
@@ -121,7 +126,7 @@ function Unit({ r, repo, held, doc }: { r: ProgressNow; repo: string | undefined
         {did.length > 0 ? <ul className={did.length > 1 ? 'ad-unit-did' : 'ad-unit-did one'} data-ui="진행 줄의 한 일" aria-label={DID[r.state]()}>{did.map((x, i) => <li key={i}>{x}</li>)}</ul>
           : <span className="muted">{r.pr === null ? t('명세에 이 작업의 설명이 더 없습니다.', 'The spec says nothing more about this work.') : read.isLoading ? t('PR 설명을 읽는 중…', 'Reading the pull request…') : read.isError ? t('PR 설명을 읽지 못했습니다. 다시 펼치면 다시 읽습니다.', 'Could not read the pull request. Open the row again to retry.') : t('이 PR은 바꾼 것을 따로 적지 않았습니다.', 'This pull request does not list what it changed.')}</span>}
         {made ? <TextButton sm muted data-ui="만든 대화 열기" onClick={() => go({ page: 'agent', id: made })}>{t('만든 대화에서 묻기 ›', 'Ask in the chat that made it ›')}</TextButton>
-          : <TextButton sm muted data-ui="앱 개발 대화로 묻기" onClick={() => setAsk(true)}>{t('앱 개발 대화로 묻기 ›', 'Ask in an app chat ›')}</TextButton>}
+          : <TextButton sm muted data-ui="앱 개발 대화로 묻기" onClick={askNew}>{t('앱 개발 대화로 묻기 ›', 'Ask in an app chat ›')}</TextButton>}
       </span>}
     </span>
     <span className="muted info-row-meta">{s.name}{r.pr !== null && <> · {repo ? <TextButton href={`${repo}/pull/${r.pr}`} target="_blank" rel="noreferrer">#{r.pr}</TextButton> : `#${r.pr}`}</>}</span>

@@ -4,6 +4,10 @@
 .md-fig figcaption { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); text-align: left; }
 .md-fig figcaption b { font-weight: var(--fw-medium); color: var(--text); }
 .md-fig-missing { display: inline-block; padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--line-strong); border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text-3); }
+/* 읽지 못한 그림의 까닭 (lateFigures.ts). 본문의 글로 세지 않게 CSS로 그린다 */
+.ob-md img.md-img-gone { display: none; }
+.md-fig-gap { display: block; width: fit-content; max-width: 100%; margin: .6em auto; text-align: center; white-space: pre-line; overflow-wrap: anywhere; }
+.md-fig-gap::after { content: attr(data-text); }
 .md-fn { font-size: var(--fs-2xs); color: var(--text-2); cursor: help; }
 .md-fns { margin-top: var(--sp-5); padding-top: var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--text-2); }
 /* 읽기·미리보기의 넓은 식: 본문과 함께 움직이는 덮개가 양 끝 그림자를 가려, 더 밀 수 있는 쪽에만 단서를 남긴다. 바탕이 다른 상자(블록 .nb)는 --math-bg로 자기 바탕을 알린다. */

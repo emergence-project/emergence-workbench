@@ -1,10 +1,17 @@
-/* 내 문단에 대한 에이전트 제안 (NoteSuggestions.tsx · SuggestionReview.tsx, 12/1 「카드 통일」 › 제안: 본문에는 하이라이트, 자세히는 수정 검토 칸의 판단 카드).
- * 본문: 고칠 문단의 칠(.ns-hl, 글 줄을 따라) + 그 뒤 「제안 n」 태그(.tag.ns-tag). 목록 · 인용 · 코드처럼 글 줄이 아닌 덩어리는 덩어리째 칠하고(.ns-hl-block) 태그를 아래 줄에.
- * 카드는 카드 틀(.kcard, parts/card.css)이고 여기에는 제안만의 자리만 둔다 */
-.ns-hl { background: var(--hl-bg); border-radius: var(--r-xs); padding: 1px 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone; cursor: pointer; }
-.ns-hl-block { background: var(--hl-bg); border-radius: var(--r-xs); cursor: pointer; }
-/* 오른쪽 칸에서 보고 있는 제안: 칠 아래에 줄 (여러 줄 문단은 테두리가 줄마다 어긋나서 밑줄로) */
-.ns-hl.on, .ns-hl-block.on { box-shadow: inset 0 -2px 0 var(--text-2); }
+/* 에이전트의 제안: 읽는 본문의 표시(NoteSuggestions.tsx · diffWeave.ts)와 오른쪽 「수정 검토」 칸(ReviewPane.tsx · ReviewItemRow.tsx), 12/27 사용자가 고른 시안.
+ * 뺀 글은 분홍 취소선, 넣은 글은 초록 (하이라이트 색 그대로). 본문과 칸이 같은 이름을 쓴다. 본문의 표시는 칸이 열려 있는 동안만 있다 */
+.rv-del, .rv-ins { border-radius: var(--r-xs); }
+.rv-del { background: var(--paint-pink); text-decoration: line-through; }
+.rv-ins { background: var(--paint-green); }
+img:is(.rv-del, .rv-ins), canvas:is(.rv-del, .rv-ins) { background: none; outline: 3px solid var(--paint-green); }
+img.rv-del, canvas.rv-del { outline-color: var(--paint-pink); }
+/* 글 줄이 아닌 덩어리(표 · 그림 · 수식 · 코드)가 통째로 바뀜 */
+.rv-ins-block, .rv-del-block { border-radius: var(--r-xs); outline: 3px solid var(--paint-green); outline-offset: 2px; }
+.rv-del-block { outline-color: var(--paint-pink); text-decoration: line-through; }
+.rv-foreign { user-select: none; } /* 노트 파일에 없는 글 */
+[data-ns-id] { cursor: pointer; }
+/* 칸에서 보고 있는 제안: 칠 아래에 줄 */
+[data-ns-id].on { box-shadow: inset 0 -2px 0 var(--text-2); }
 .ns-host { display: inline; }
 .ns-host.is-line { display: block; margin: var(--sp-1) 0 var(--sp-3); }
 /* 태그의 글은 data-label로 그린다: 본문의 글에 섞이지 않는다(기록 하이라이트의 자리 찾기 · 글 고르기) */
@@ -13,17 +20,62 @@
 .ns-host.is-line > .ns-tag { margin-left: 0; }
 .ns-tag::after { content: attr(data-label); }
 .ns-tag:focus-visible { outline: 2px solid var(--focus-line); outline-offset: 1px; }
-/* 오른쪽 사이드바의 「수정 검토」 보기: 판단 카드를 차례대로 */
-.ns-pane { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); }
-.ns-pane > .ns-card { flex: none; }
+/* 본문에서 고치는 문단 (BodyEdit.tsx): 상자 없이 읽을 때와 같은 글자 · 자리. 왼쪽 줄 하나가 고치는 문단을 알린다 */
+.ns-off { display: none !important; }
+.ns-host.is-edit { display: block; margin: .5em 0 var(--sp-3); }
+.ns-edit { position: relative; }
+.ns-edit::before { content: ""; position: absolute; inset: 2px auto 2px calc(-1 * var(--sp-3)); width: 2px; border-radius: var(--r-xs); background: var(--focus-line); }
+.ns-edit > .cn-edit-live .cm-scroller { font: inherit; line-height: inherit; overflow: visible; }
+.ns-edit > .cn-edit-live .cm-content { max-width: none; padding: 0; }
+.ns-edit > .cn-edit-live .cm-line { padding: 0; }
+.ns-edit .cn-edit-src { overflow: visible; }
+.ns-edit-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-top: var(--sp-1); font-size: var(--fs-sm); user-select: none; }
+.ns-edit-acts .sp { flex: 1; }
+.ns-edit p.error-text { margin: 0 0 var(--sp-1); font-size: var(--fs-sm); }
+
+/* 「수정 검토」 칸: 바깥 상자 없이 칸의 폭을 다 쓴다. 제안 사이는 옅은 선 하나, 보고 있는 제안만 옅은 바탕 */
+.rvp { padding: var(--sp-1) var(--sp-2); }
 .rs-name-n { margin-left: var(--sp-2); color: var(--text-3); font-weight: var(--fw-normal); }
-/* 하단줄의 이유: 길면 줄을 바꾼다 (쓴 이 · 시각은 한 줄) */
+.rvp-head { display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2) var(--sp-1) 0; font-size: var(--fs-sm); }
+.rvp-head > b, .rvp-head > .tag, .rvp-head > .btn { flex: none; white-space: nowrap; }
+.rvp-head .sp, .rvp-top .sp { flex: 1; }
+.rvp-head .btn { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.rvp-head .btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.rvp-item { padding: var(--sp-2) var(--sp-2) var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); cursor: pointer; scroll-margin: var(--sp-2); }
+.rvp-group:first-of-type > .rvp-item:first-child { border-top-color: transparent; }
+.rvp-item.is-on { background: var(--bg-sunken); border-radius: var(--r-md); border-top-color: transparent; }
+.rvp-item.is-on + .rvp-item, .rvp-group:has(> .rvp-item.is-on:last-child) + .rvp-group > .rvp-item:first-child { border-top-color: transparent; }
+.rvp-item:focus-visible { outline: 2px solid var(--focus-line); outline-offset: -2px; border-radius: var(--r-md); }
+.rvp-top { display: flex; align-items: center; gap: 2px; min-height: 24px; }
+.rvp-top > b { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-strong); }
+.rvp-top > .tag { margin-left: var(--sp-1); }
+.rvp-words, .rvp-both .ob-md { font-size: var(--fs-sm); line-height: 1.6; overflow-wrap: anywhere; }
+.rvp-words p { display: inline; margin: 0; }
+.rvp-words.is-tex, .rvp-both .is-tex { white-space: pre-wrap; }
+.rvp-both { display: grid; gap: var(--sp-1); }
+.rvp-both > .ob-md { min-width: 0; padding: 2px var(--sp-1); border-radius: var(--r-xs); }
+.rvp-both > .ob-md > :first-child { margin-top: 0; }
+.rvp-both > .ob-md > :last-child { margin-bottom: 0; }
+.rvp-del { background: var(--paint-pink); text-decoration: line-through; }
+.rvp-ins { background: var(--paint-green); }
+/* 본문에서 전문이 보이는 것은 네 줄까지 */
+.rvp-both.is-cut > .ob-md { max-height: calc(4 * 1.6em + 4px); overflow: hidden; }
+.rvp-info { display: grid; gap: var(--sp-2); }
+.rvp-note { margin: var(--sp-1) 0 0; }
+.rvp-edit { margin-top: var(--sp-2); cursor: default; }
+/* 에이전트의 이유가 첫 댓글, 주고받은 말은 「ㄴ」(.kcard-thread)로 이어진다 */
+.rvp-say { margin-top: var(--sp-2); color: var(--text-2); }
+.rvp-item :is(.rvp-say, .kcard-thread) .name-tag { color: var(--text); font-weight: var(--fw-medium); }
+.rvp-item :is(.rvp-say, .kcard-thread) :is(p, .memo-text) { margin: 0; }
+.rvp-reply { cursor: default; }
+.rvp-reply > .kcard-thread-head { height: 9px; }
+.rvp-fail { margin: var(--sp-1) var(--sp-2); }
+.ns-sent { margin: var(--sp-1) 0 0; }
+.ns-empty { margin: var(--sp-2); }
+
+/* 판단 카드 (SuggestionReview.tsx: 수정 검토 화면 · 에이전트 대화). 카드 틀은 .kcard(parts/card.css)이고 여기에는 제안만의 자리만 둔다. 하단줄의 이유는 길면 줄을 바꾼다 (쓴 이 · 시각은 한 줄) */
 .kcard-bot > .ns-why { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .ns-none { margin: 0; font-size: var(--fs-sm); }
 .ns-opinion { margin-top: var(--sp-2); }
-.ns-sent { margin: var(--sp-1) 0 0; }
-/* 수정 검토 칸 (12/1 시안 11절 나): 제안 카드 아래 에이전트가 이미 고친 곳의 작은 검토(.ie), 기다리는 것이 없을 때의 한 줄 */
-.ns-pane > .ie { flex: none; margin-top: 0; }
-.ns-empty { margin: 0; }
 /* 기록 안: 제안은 카드 대신 어디서 기다리는지 한 줄 (기록 = 대화) */
 .ie-held { margin: 0; font-size: var(--fs-xs); }

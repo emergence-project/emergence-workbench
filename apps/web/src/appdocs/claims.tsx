@@ -14,7 +14,7 @@ import { Select } from '../parts/Select'
 import { Sheet } from '../phone/Sheet'
 import { qk } from '../queries'
 import { go } from '../router'
-import { SpecLink, specRoute } from '../specLink'
+import { LineMeta, SpecLink, specName, specRoute } from '../specLink'
 import type { SpecRow } from './model'
 
 /**
@@ -146,10 +146,10 @@ export function claimsOutside(claims: SpecClaims | undefined): SpecClaim[] {
 }
 export function OutsideLine({ claim }: { claim: SpecClaim }) {
   const name = outsideName(claim.branch)
-  return <div className="ac-line-wrap has-link">
+  return <div className="ac-line-wrap">
     <button className="nav ac-line" data-ui="앱 밖 줄" data-ui-item={claim.title} title={`${claim.title}\n${claim.branch}`} onClick={() => go(specRoute(claim.spec))}>
       <span className="ac-line-top"><span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.terminal}</span><span className="label">{claim.title}</span></span>
-      <span className="ac-line-meta">{[name, claim.stalled ? t('멈춤', 'Stalled') : null, relativeTime(Date.parse(claim.updated))].filter(Boolean).join(' · ')}</span>
+      <LineMeta link={specName(claim.spec)}><span className="ac-line-state">{[name, claim.stalled ? t('멈춤', 'Stalled') : null].filter(Boolean).join(' · ')}</span><span className="ac-line-time">{` · ${relativeTime(Date.parse(claim.updated))}`}</span></LineMeta>
     </button>
     <SpecLink path={claim.spec} className="ac-line-link" />
   </div>

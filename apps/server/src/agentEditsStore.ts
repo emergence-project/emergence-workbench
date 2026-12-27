@@ -5,6 +5,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { EditTurn } from './agentEditBundles.js'
+import { diffBlocks, splitBlocks } from './agentEditsDiff.js'
 import type { Suggestion } from './agentSuggest.js'
 import { writeAtomic } from './fsutil.js'
 
@@ -78,10 +79,15 @@ export class AgentEditStore {
     this.write(d)
     return d
   }
-  /** 프로젝트마다 사용자가 정할 노트 수: 검토 · 제안 · 예전 쓰기 시도가 있는 노트를 하나씩 (확인한 노트의 고침은 제안으로만 남는다, 명세 136 5) */
+  /**
+   * 프로젝트마다 사용자가 정할 제안의 수 (12/27, 그 전에는 노트의 수): 아직 넣지 않은 제안 · 이미 노트에 들어간 바뀐 곳 · 예전 쓰기 시도를 하나씩.
+   * 바뀐 곳은 노트 파일을 읽지 않고 에이전트가 마지막에 쓴 글(after)로 센다. after가 없는 옛 기록은 하나로 센다
+   */
   byProject(): Record<string, number> {
     const d = this.read(), out: Record<string, number> = {}
-    for (const { target: x } of new Map([...d.pending, ...d.attempts, ...(d.suggestions ?? [])].map((e) => [e.key, e])).values()) if (x.kind === 'note') out[x.rid] = (out[x.rid] ?? 0) + 1
+    const add = (x: EditTarget, n: number) => { if (x.kind === 'note' && n) out[x.rid] = (out[x.rid] ?? 0) + n }
+    for (const p of d.pending) add(p.target, p.after === undefined ? 1 : diffBlocks(splitBlocks(p.base), splitBlocks(p.after)).length)
+    for (const x of [...d.attempts, ...(d.suggestions ?? [])]) add(x.target, 1)
     return out
   }
   pending(key: string): PendingEdit | undefined { return this.read().pending.find((p) => p.key === key) }

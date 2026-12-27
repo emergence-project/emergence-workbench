@@ -4,7 +4,7 @@
 // 에이전트가 쓴 문단과 새 문단은 지금처럼 바로 고치고 수정 검토에서 승인한다. 받은 제안은 내 이름으로, 에이전트는 Co-Authored-By로 커밋한다
 // (내 이름만 남기면 에이전트 문장이 사람 문단으로 보여 다음 에이전트 고침이 막힌다).
 import fs from 'node:fs'
-import type { EditTarget } from '@rw/core/contract/agentEdits'
+import type { EditTarget, SuggestionSay } from '@rw/core/contract/agentEdits'
 import { diffBlocks, joinBlocks, readTarget, sectionAt, splitBlocks, writeTarget, type AgentEditStore, type Hunk, type TargetIo } from './agentEdits.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -31,7 +31,21 @@ export interface Suggestion {
   at: string
   /** 이 제안을 만든 앱 안 에이전트 대화 (12/1). 의견을 그 대화로 보낸다. 앱 밖 에이전트 · 예전 제안은 없음 */
   chat?: string
+  /** 의견을 보낸 뒤부터 주고받은 말 (12/27): 첫 말은 처음 제안의 이유. 수정 검토의 댓글로 보인다 */
+  talk?: SuggestionSay[]
 }
+
+/** 제안 아래에 말 하나를 더한다. 처음이면 제안의 이유가 첫 말이 된다. at(제안의 시각)은 바꾸지 않는다: 그 시각이 바뀌면 새 글이 온 것으로 본다 */
+const talkWith = (s: Suggestion, say: SuggestionSay): SuggestionSay[] => {
+  const had = s.talk ?? (s.reason ? [{ ...(s.by && { by: s.by }), at: s.at, text: s.reason }] : [])
+  return [...had, { ...say, text: say.text.slice(0, 4000) }].slice(-60)
+}
+export function addTalk(store: AgentEditStore, id: string, say: SuggestionSay): void {
+  store.update((d) => { d.suggestions = (d.suggestions ?? []).map((x) => (x.id === id ? { ...x, talk: talkWith(x, say) } : x)) })
+}
+/** 의견을 받아 다시 쓴 제안이 이어받는 말: 새 글의 이유가 에이전트의 답이 된다. 주고받은 말이 없던 제안이면 없음 */
+export const talkOn = (was: Suggestion | undefined, next: { reason?: string | undefined; by?: string | undefined; at: string }): { talk?: SuggestionSay[] } =>
+  (was?.talk ? { talk: talkWith(was, { ...(next.by && { by: next.by }), at: next.at, text: next.reason ?? t('의견을 반영해 다시 제안했습니다', 'Suggested again with your comment') }) } : {})
 
 /**
  * 제안을 만든 대화가 의견을 맡을 시간 (분). 12/8 사용자 결정 #928: 「그 제안을 만든 대화가 고친다. 일정 시간 안에 맡지 않으면 맡음이 풀려
@@ -183,15 +197,17 @@ export function listSuggestions(store: AgentEditStore, scope?: string): Suggesti
 
 /**
  * 제안 하나를 승인하거나 거절한다 (화면의 이름, 12/1 전에는 받기 · 버리기. take = 승인). 승인: 지금 파일에서 before를 찾아 after로 바꿔 쓴다(그사이 그 문단을 고쳐 못 찾으면 409, 제안은 남는다).
- * 거절: 제안만 지운다. 승인했으면 새 hash
+ * 거절: 제안만 지운다. 승인했으면 새 hash.
+ * edited = 사용자가 고친 글로 승인한다 (12/27). seen = 고치기 시작할 때 본 제안의 글: 그사이 에이전트가 다시 제안했으면 쓰지 않는다
  */
-export function decideSuggestion(io: TargetIo, store: AgentEditStore, id: string, take: boolean): { suggestion: Suggestion; hash?: string } {
+export function decideSuggestion(io: TargetIo, store: AgentEditStore, id: string, take: boolean, edited?: { text: string; seen?: string | undefined }): { suggestion: Suggestion; hash?: string } {
   const s = (store.read().suggestions ?? []).find((x) => x.id === id)
   if (!s) throw new WorkbenchError(404, t('그 제안이 없습니다. 다시 열어 주세요', 'That suggestion is gone. Open it again'))
   let hash: string | undefined
   if (take) {
+    if (edited?.seen !== undefined && edited.seen !== s.after) throw new WorkbenchError(409, t('고치는 사이 에이전트가 이 제안을 다시 썼습니다. 적던 글은 그대로 있으니 새 제안을 보고 정해 주세요', 'The agent rewrote this suggestion while you were editing. Your text is still here; look at the new suggestion and decide'))
     const st = readTarget(io, s.target)
-    const next = takeInto(st.text, s)
+    const next = takeInto(st.text, edited ? { ...s, after: edited.text.trim() } : s)
     if (next === null) throw new WorkbenchError(409, t('그사이 그 문단이 바뀌어 승인하지 못했습니다. 거절하고 다시 고쳐 달라고 해 주세요', 'Not approved: that paragraph changed in the meantime. Reject it and ask again'))
     hash = writeTarget(io, s.target, next, st.hash)
   }
@@ -225,7 +241,7 @@ export function reviseSuggestion(store: AgentEditStore, id: string, next: { afte
     d.suggestions = (d.suggestions ?? []).map((x) => {
       if (x.id !== id) return x
       const { reason: _old, ...rest } = x
-      const made: Suggestion = { ...rest, after: next.after, ...(next.reason && { reason: next.reason }), ...(next.by && { by: next.by }), at: now }
+      const made: Suggestion = { ...rest, after: next.after, ...(next.reason && { reason: next.reason }), ...(next.by && { by: next.by }), at: now, ...talkOn(x, { ...next, at: now }) }
       out = made
       return made
     })

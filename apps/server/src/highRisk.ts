@@ -55,7 +55,7 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
       // 사용자의 「확인함」을 적고 명세를 완료로 만드는 코드 (명세 133 PR 2c)
       'apps/server/src/appDocsMarks.ts', 'apps/server/src/appDocsMarks.test.ts', 'apps/server/src/appDocsDone.ts', 'apps/server/src/appDocsDone.test.ts', 'packages/core/src/doc-check.ts',
       // 승인 · 누른 확인 · 완료를 판정하는 곳: 느슨해지면 사용자가 누르지 않은 승인이나 완료를 세게 된다
-      'packages/core/src/spec-doc.mjs', 'packages/core/src/spec-doc.d.mts',
+      'packages/core/src/spec-doc.mjs', 'packages/core/src/spec-doc.d.mts', 'packages/core/src/spec-lines.mjs',
       // 다르게 정한 판단이 사용자의 말인지 가리는 곳 (명세 133 PR 7)
       'packages/core/src/spec-progress.mjs', 'packages/core/src/spec-progress.d.mts', 'apps/server/src/appDocsCourse.test.ts'] },
   // 아래 셋은 12/26 사용자 결정: 느슨해지면 안전이 풀리는 파일만 넣는다. 벽을 받아 쓰기만 하는 실행기(agentRunner.ts 등), 화면에 보이기만 하는 파일, 여러 일을 함께 맡는 넓은 라우트(routes/agentChats.ts 등)는 뺀다

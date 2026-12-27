@@ -21,6 +21,7 @@ code:
   - apps/web/src/OutputTab.tsx
   - apps/web/src/OutputBody.tsx
   - apps/web/src/OutputEditor.tsx
+  - apps/web/src/OutputViewer.tsx
   - apps/web/src/TikzCanvas.tsx
   - apps/web/src/SvgCanvas.tsx
   - apps/web/src/outputLook.tsx
@@ -71,7 +72,7 @@ mcp: [output_list, output_add]
   - 탭 위쪽 가운데의 알약 막대에는 「댓글」과 확대/축소가 있습니다. 「댓글」을 켜고 고칠 곳을 고르면 그 옆에 입력 칸이 열립니다. 그림은 점이나 영역, 표는 칸 · 여러 칸 · 열(머리 행), 글은 고른 글입니다. PDF는 고른 글이나 빈 곳에서 끈 영역이고, 막대가 목차 · 쪽 · 찾기와 같은 줄에 있습니다. 웹 쪽은 한 곳을 고르지 못하고 전체에 대한 말만 보냅니다.
   - 「보내기」는 그 작업물을 건넨 대화로 위치와 말을 보냅니다. 그 대화가 없거나 보관했으면 새 대화를 엽니다. 「모으기」로 붙여 둔 댓글은 번호가 붙어 이 브라우저에만 남고, 다음 「보내기」에 한 번에 갑니다. 폰에서는 확대 단추가 없습니다.
   - 「댓글」을 켜지 않고 작업물의 글을 고르면 「대화에 첨부」가 뜹니다. 적은 말과 고른 글이 고른 대화의 입력란에 붙고, 보내지는 않습니다(12/26).
-  - 오른쪽 정보 패널의 단추는 넷입니다. 「수정」은 가운데 탭을 수정 상태로 열고, 앱에서 고칠 수 있는 형식에만 있습니다. 그 작업물의 탭이 앞에 있으면 탭의 막대에 같은 단추가 있으므로 패널에는 「수정」이 없습니다. 「크게 보기」는 작업물을 화면 위에 크게 띄웁니다. 「폴더에서 보기」는 파일이 있는 폴더를 엽니다. 「다른 앱으로 열기」는 이 컴퓨터에서 그 형식에 연결된 앱(VSCode 등)으로 엽니다.
+  - 오른쪽 정보 패널의 단추는 넷입니다. 「수정」은 가운데 탭을 수정 상태로 열고, 앱에서 고칠 수 있는 형식에만 있습니다. 그 작업물의 탭이 앞에 있으면 탭의 막대에 같은 단추가 있으므로 패널에는 「수정」이 없습니다. 「크게 보기」는 작업물을 화면 위에 크게 띄웁니다. 그 창의 막대에도 탭과 같은 「보기 · 수정 · 저장」이 있고, 저장하지 않고 닫거나 다른 것으로 넘기면 묻습니다. 대화에서 크게 연 작업물도 같습니다(12/27). 「폴더에서 보기」는 파일이 있는 폴더를 엽니다. 「다른 앱으로 열기」는 이 컴퓨터에서 그 형식에 연결된 앱(VSCode 등)으로 엽니다.
   - md · txt · tex · tikz · svg · csv · tsv의 막대에는 「보기」와 「수정」이 있습니다. 탭은 「보기」로 열리고(정보 패널의 「수정」으로 열 때만 「수정」), 「보기」에서는 손으로 내용이 바뀌지 않습니다. 「수정」에서 글은 원본을, 표는 칸을 눌러 바로 고칩니다. 표에서 고치지 않은 칸은 글자 하나까지 그대로입니다.
   - 「저장」을 누르면 고친 것이 한 번에 「나」의 새 판이 되고, 앞 판은 남습니다. 저장하지 않고 「보기」로 바꾸거나 탭을 닫으면 묻습니다. 고치는 사이 새 판이 생겼으면 저장하지 않고 알리며, 고친 글은 그대로 둡니다.
   - tikz는 TeX로 그린 그림으로 봅니다. 「수정」에서는 원본 옆에 그림이 있고, 이름 붙인 자리의 동그라미를 끌면 원본에서 그 자리의 숫자 둘만 바뀌고 그림이 다시 그려집니다. 끌 수 있는 자리는 `\coordinate (이름) at (x,y);`처럼 숫자로 적은 것뿐입니다. 폰에서는 끌지 않고 원본만 고칩니다. 그리지 못하면 까닭과 원본 줄 번호를 알립니다.
@@ -147,7 +148,7 @@ mcp: [output_list, output_add]
   - 출처: 사용자 승인(12/23, 에이전트 제안 「output_add」)
 - **정보 패널의 「수정」은 가운데 탭을 수정 상태로 연다. 바깥 앱은 「다른 앱으로 열기」, 크게 보는 것은 「크게 보기」로 단추를 나누고, 탭의 「편집」도 「수정」이라 부른다(사용자 결정).** (2026-12-23)
   - 까닭: 앱에서 고치는 단추와 바깥 앱으로 여는 단추가 구별되지 않아, 앱에서 고치는 길을 찾지 못했다.
-  - 다시 볼 때: 작업물만 놓고 일하는 큰 화면을 따로 만들 때. 지금의 「크게 보기」는 보기만 한다.
+  - 다시 볼 때: 작업물만 놓고 일하는 큰 화면을 따로 만들 때.
   - 출처: 사용자 결정(12/23 피드백 「작업물 › 오른쪽 정보 패널 › 수정」)
 - **작업물 화면은 작업별로 묶는다. 작업의 참조는 「사용처」에 보이지만 기다림을 지우지 않는다(사용자 승인, 명세 114).** (2026-12-23)
   - 까닭: 작업의 참조는 에이전트가 적는다. 노트의 근거와 같이 세면 사용자가 보지 않은 작업물이 기다림에서 사라지고, 버린 작업의 작업물도 정리하지 못한다. 어느 작업의 것인지는 저장하지 않고 작업에서 계산해 정본을 하나로 둔다.
@@ -165,7 +166,7 @@ mcp: [output_list, output_add]
   - A pill bar at the top center of the tab holds "Ask" and zoom. Turn on "Ask" and pick a place, and an input opens beside it. In a picture the place is a point or an area, in a table a cell, several cells or a column (from the header row), in text the selected words. In a PDF it is selected text or an area dragged from an empty spot, and the bar shares one row with the contents, page and search. A web page has no places to pick, so what you ask there is about the whole page.
   - "Send" sends the place and the words to the conversation that handed the output over. If that conversation is gone or archived, a new one opens. What you keep with "Collect" gets a number, stays in this browser only, and goes together with the next "Send". The phone has no zoom buttons.
   - With "Ask" off, selecting text in an output offers "Attach to chat". The user's words and the selected text attach to the input of the selected conversation, and nothing is sent (12/26).
-  - The info panel on the right has four buttons. "Edit" opens the center tab ready to edit, and is there only for formats the app can edit. While that output's tab is in front, the panel has no "Edit", because the tab's bar has the same button. "View larger" shows the output large over the screen. "Show in folder" opens the folder that holds the file. "Open in another app" opens it in the app this computer uses for that format, such as VSCode.
+  - The info panel on the right has four buttons. "Edit" opens the center tab ready to edit, and is there only for formats the app can edit. While that output's tab is in front, the panel has no "Edit", because the tab's bar has the same button. "View larger" shows the output large over the screen. The bar of that window has the same "View", "Edit" and "Save" as the tab, and it asks before the user closes it or moves to another item without saving. An output opened large from a conversation works the same way (12/27). "Show in folder" opens the folder that holds the file. "Open in another app" opens it in the app this computer uses for that format, such as VSCode.
   - For md, txt, tex, tikz, svg, csv and tsv the bar has "View" and "Edit". The tab opens in "View" (in "Edit" only from the info panel's "Edit"), where nothing changes by hand. In "Edit" the user changes the source of a text, or clicks a cell of a table and types. Cells the user did not change stay the same to the last character.
   - "Save" turns all edits at once into one new version by "Me", and earlier versions stay. Switching to "View" or closing the tab without saving asks first. If a new version arrived meanwhile, the app does not save, says so, and keeps the user's text.
   - A tikz output shows as the figure TeX draws. In "Edit" the figure sits beside the source. Dragging the circle of a named place changes only its two numbers in the source, and the figure is drawn again. Only places written with plain numbers, as in `\coordinate (name) at (x,y);`, can be dragged. On the phone the user edits only the source. When TeX fails, the app shows the reason and the source line.
@@ -241,7 +242,7 @@ mcp: [output_list, output_add]
   - Source: user approval (12/23, agent suggestion "output_add")
 - **"Edit" in the info panel opens the center tab ready to edit. Opening outside is "Open in another app" and looking large is "View larger", each its own button (user decision).** (2026-12-23)
   - Why: the button that edits in the app and the one that opens another app looked alike, so the user could not find how to edit in the app.
-  - Revisit when: a large screen for working on one output is built. "View larger" is only for looking now.
+  - Revisit when: a large screen for working on one output is built.
   - Source: user decision (12/23 feedback)
 - **The Outputs screen groups by task. A task's reference shows under "Used in" but does not clear Waiting (user approval, spec 114).** (2026-12-23)
   - Why: agents write a task's references. Counted like a note's evidence, they would take outputs the user has not seen out of Waiting, and outputs of dropped tasks could never be cleaned up. Which task an output belongs to is computed from the tasks, not stored, so there is one source of truth.

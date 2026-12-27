@@ -5,7 +5,7 @@ import { t } from './i18n'
 import { useCurrentLayoutEditor } from './layoutEdit'
 import { isExtMode, useOwnEdits, useRecordsTurn, useRightHidden, useRightMode, useRightSlots, type ExtMode, type RightMode } from './noteScreen'
 import { usePluginRail } from './plugins'
-import { useReviewItems } from './ReviewPane'
+import { useReviewCount } from './reviewData'
 import { useReviewHere } from './suggestionView'
 
 const SLOT: Record<Exclude<RightMode, 'terminal' | ExtMode>, [ReactNode, string, string]> = {
@@ -44,7 +44,7 @@ export function RightRail({ rid, fallback, open, onPick }: { rid?: string | null
   const slots = [...core.filter((m) => !isExtMode(m)), ...exts.map((x) => x.mode)]
   const hidden = useRightHidden()
   const turns = useRecordsTurn()
-  const waiting = useReviewItems().count, own = useOwnEdits(), quiet = !waiting && !own
+  const waiting = useReviewCount().count, own = useOwnEdits(), quiet = !waiting && !own
   const shown = open && !hidden ? shownSlot(slots, chosen) : null
   const list = ORDER.filter((m) => slots.includes(m))
   const layout = useCurrentLayoutEditor()

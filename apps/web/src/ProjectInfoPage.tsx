@@ -28,7 +28,8 @@ import { StarIcon } from './marks'
 import { taskLine, TASK_DOT, TASK_GROUPS, TASK_STATE_LABEL } from './taskView'
 import { flash } from './flash'
 import { sendJudgment } from './WorkTasks'
-import { TurnCounts } from './TurnGroup'
+import { approveTasks } from './TurnConfirmTasks'
+import { ApproveConfirmAll, TurnCounts } from './TurnGroup'
 import { reviewStatusLabel } from './reviewStatus'
 import { LOOSE_NOTES_LABEL, LOOSE_TOPIC_ID } from './noteKinds'
 import { ProjectRepoRows } from './ProjectRepoRows'
@@ -197,7 +198,10 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
       <SyncLine rid={rid} rapi={rapi} />
 
       <section className="info-sec" data-ui="내 차례">
-        <h2>{t('내 차례', 'Your turn')} {tasks && turnRows.length ? <TurnCounts decide={decideN} confirm={my.confirm.length} /> : <span className="muted">{tasks ? 0 : '…'}</span>}{turnRows.length > 0 && toWork}</h2>
+        <h2>{t('내 차례', 'Your turn')} {tasks && turnRows.length ? <TurnCounts decide={decideN} confirm={my.confirm.length} /> : <span className="muted">{tasks ? 0 : '…'}</span>}
+          {/* 줄은 다섯까지라 확인만 줄이 가려질 수 있다: 한꺼번에 승인은 머리에 (12/27, 오른쪽 기록 칸에서 옮김) */}
+          <ApproveConfirmAll count={my.confirm.length} onApprove={() => approveTasks(rid, my.confirm, (m) => flash(m), () => scan.refetch())} />
+          {turnRows.length > 0 && toWork}</h2>
         {!tasks ? <p className="muted">{reading}</p> : !turnRows.length ? <p className="muted">{t('판단을 기다리는 작업 · 에이전트의 질문 · 검토할 문서가 없습니다', 'No task, agent question or document is waiting for you')}</p> : (
           <ul className="info-list">
             {turnRows.slice(0, TURN_ROWS).map((x) => (

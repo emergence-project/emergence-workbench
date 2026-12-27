@@ -6,7 +6,7 @@ import { approvalLine, APPROVED_SECTIONS, changedAfterApproval, specApproval, sp
 import { readTodo, TODO_FILE } from './dev-status.mjs'
 import { foldPath, protectedPaths } from './chat-protected.js'
 import { askRulesFor, denyWritePaths, FIXED_PROTECTED, okProtectedPath, protectedGroups } from './protected-edit.js'
-import { approvalHead, isReport, REPORT_PARTS, reportRanges } from './spec-doc.mjs'
+import { approvalHead, isReport, REPORT_PARTS, reportRanges, seenLines } from './spec-doc.mjs'
 
 // ---------- 고치는 방식 ----------
 /** 직접 고치는 글의 길이 한도. 넘으면 말로 먼저 고친다 */
@@ -130,18 +130,23 @@ export const privateIn = (s: string): string | null => PRIVATE.exec(s)?.[0] ?? n
 /** 앞의 글에 없던 비공개 글 (이미 있던 것은 그 글을 고친 사람의 것이다) */
 export const newPrivate = (before: string, after: string): string | null => docHunks(before, after).flatMap((h) => h.add).map(privateIn).find((x) => x !== null) ?? null
 
-/** 줄을 고르는 일은 울타리 밖만 보고, 바꾸는 일은 원문의 줄에 한다 */
+/** 줄을 고르는 일은 읽는 쪽과 같은 줄(seenLines)을 보고, 바꾸는 일은 원문의 줄에 한다 */
 export { edit as editLines, rangesOf as sectionRanges }
 function edit(text: string, f: (seen: string[], raw: string[]) => boolean): string | null {
   const { front, body } = splitFront(text), eol = eolOf(text), raw = body.split(/\r?\n/)
-  return f(unfenced(body), raw) ? front + raw.join(eol) : null
+  return f(seenLines(body), raw) ? front + raw.join(eol) : null
 }
 const PENDING = /^(\s*)(?:승인 전|미승인|아직[^.]*)\.?(?:\s*\d{4}-\d{2}-\d{2} 앱에서 승인을 취소함\.?)?\s*/
 const headAt = (seen: string[]) => { const head = approvalHead(seen); return seen.findIndex((l) => head.test(l)) }
 /** 「승인」 칸이 없는 글의 끝에 그 칸을 만든다 */
 const addApproval = (seen: string[], raw: string[], words: string, ...more: string[]) => { while (raw.length && !raw.at(-1)!.trim()) raw.pop(); raw.push('', ...(isReport(seen) ? ['## 12. 승인', '', words] : [`**승인.** ${words}`]), ...more, '') }
-/** 「승인」 칸의 첫 글이 있는 줄 (견줌 줄과 괄호뿐인 설명은 지나친다) */
-const firstIn = (seen: string[], at: number) => seen.findIndex((l, i) => i > at && !!l.trim() && !/^[-*_(\s]*견줌:/.test(l) && !/^\([^()]*\)$/.test(l.trim()))
+/** 「승인」 칸의 첫 글이 있는 줄 (견줌 줄과 괄호뿐인 설명은 지나친다). 새 양식은 다음 `##` 제목 앞까지만 본다: 빈 「승인」 칸 뒤에 다른 칸이 있어도 그 칸에 적지 않게 */
+const firstIn = (seen: string[], at: number) => {
+  const next = isReport(seen) ? seen.findIndex((l, i) => i > at && /^##[ \t]+\S/.test(l)) : -1
+  return seen.findIndex((l, i) => i > at && (next < 0 || i < next) && !!l.trim() && !/^[-*_(\s]*견줌:/.test(l) && !/^\([^()]*\)$/.test(l.trim()))
+}
+/** 「승인」 칸의 머리가 제목 줄인가 (아니면 글이 이어 적힌 「**승인.** …」이다) */
+const isHeadLine = (l: string) => /^##[ \t]/.test(l)
 
 /** 단추로 한 승인을 적는 말. sum = 그때 다섯 칸의 해시. first = 대화에서 먼저 승인한 날: 맨 앞에 두어야 승인한 날이 그대로여서 그 뒤에 합친 PR이 진행에서 빠지지 않는다 */
 export const approvalWords = (day: string, commit: string, sum?: string, first?: string | null) => `${first ? `${first} 대화에서 승인 · ` : ''}${day} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\`${sum ? ` · 칸 \`${sum.slice(0, 12)}\`` : ''}.`
@@ -168,7 +173,7 @@ export function approveDoc(text: string, words: string): string {
   return edit(text, (seen, raw) => {
     const at = headAt(seen)
     if (at < 0) { addApproval(seen, raw, words); return true }
-    const inline = raw[at]!.startsWith('## ') ? null : raw[at]!.slice('**승인.**'.length)
+    const inline = isHeadLine(raw[at]!) ? null : raw[at]!.slice('**승인.**'.length)
     if (inline?.trim()) {
       const rest = PENDING.test(inline) ? inline.replace(PENDING, '').trim() : null
       raw.splice(at, 1, `**승인.** ${words}${rest ? ` ${rest}` : ''}`, ...(rest === null ? ['', inline.trim()] : []))
@@ -186,9 +191,10 @@ export function cancelDoc(text: string, day: string): string | null {
   if (!specApproval(text).approved) return null
   const words = `승인 전. ${day} 앱에서 승인을 취소함.`
   const out = edit(text, (seen, raw) => {
-    const at = headAt(seen), inline = raw[at]!.startsWith('## ') ? '' : raw[at]!.slice('**승인.**'.length).trim()
+    const at = headAt(seen), inline = isHeadLine(raw[at]!) ? '' : raw[at]!.slice('**승인.**'.length).trim()
     if (inline) raw.splice(at, 1, `**승인.** ${words}`, '', `취소한 승인: ${inline}`)
-    else { const first = firstIn(seen, at); raw[first] = `취소한 승인: ${raw[first]!.trim()}`; raw.splice(first, 0, words, '') }
+    // 괄호 안에 날짜를 적은 승인은 firstIn이 지나친다: 승인한 글이므로 승인 줄은 반드시 있다
+    else { const found = firstIn(seen, at), first = found < 0 ? seen.indexOf(approvalLine(text), at) : found; raw[first] = `취소한 승인: ${raw[first]!.trim()}`; raw.splice(first, 0, words, '') }
     return true
   })!
   return setFront(out, { status: '승인 기다림' })

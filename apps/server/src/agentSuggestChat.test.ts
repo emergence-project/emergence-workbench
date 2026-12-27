@@ -69,7 +69,7 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
   const NOTE = '# Talk\n\nAlpha.\n\nBeta.\n\nGamma.\n'
   const noteText = () => fs.readFileSync(path.join(repo, noteFile), 'utf8')
   const records = () => { try { return fs.readFileSync(path.join(repo, 'workbench/comments/note-talk.md'), 'utf8') } catch { return '' } }
-  type Held = { id: string; before: string; after: string; reason?: string; by?: string; at: string; chat?: string; revising?: boolean; reviseError?: string; reviseChat?: { id: string; rid: string }; reviseUntil?: string; reviseReleased?: boolean }
+  type Held = { talk?: { me?: true; by?: string; text: string }[]; id: string; before: string; after: string; reason?: string; by?: string; at: string; chat?: string; revising?: boolean; reviseError?: string; reviseChat?: { id: string; rid: string }; reviseUntil?: string; reviseReleased?: boolean }
   const held = async () => (await app.inject({ method: 'GET', url: `/api/agent-edits?scope=${RID}` })).json().suggestions as Held[]
   const one = async (before: string) => (await held()).find((x) => x.before === before)!
   const opinion = (id: string, text: string) => app.inject({ method: 'POST', url: '/api/agent-edits/suggestions/opinion', payload: { id, text } })
@@ -129,6 +129,8 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
     const next = await one('Alpha.')
     // 같은 제안(id · 문단 · 쓴 에이전트 · 대화), 새 글 · 이유 · 시각. 파일은 그대로
     expect(next).toMatchObject({ id: s.id, before: 'Alpha.', after: 'Alpha, short.', reason: 'as asked', by: 'codex', chat })
+    // 주고받은 말이 제안과 함께 남는다: 처음 이유 → 내 의견 → 다시 쓴 이유 (12/27)
+    expect(next.talk?.map((x) => [x.me ?? x.by, x.text])).toEqual([['codex', 'as asked'], [true, '더 짧게. do: Alpha. => Alpha, short.'], ['codex', 'as asked']])
     expect(next.at > s.at).toBe(true)
     expect(next.revising).toBeUndefined()
     expect(next.reviseError).toBeUndefined()
@@ -154,6 +156,7 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
     const now = await one('Alpha.')
     expect(now).toMatchObject({ id: s.id, after: 'Alpha, short.', reviseChat: { id: s.chat } })
     expect(now.revising).toBeUndefined()
+    expect(now.talk?.at(-1)).toMatchObject({ by: 'codex', text: '그대로 두겠습니다.' })
     // 다시 보내면 까닭이 지워진다
     expect((await opinion(s.id, 'do: Alpha. => Alpha!')).statusCode).toBe(200)
     await vi.waitFor(async () => expect((await one('Alpha.')).after).toBe('Alpha!'))
@@ -226,5 +229,16 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
     ask.mockResolvedValueOnce('```before\nBeta.\n```\n```after\nBeta, read-only.\n```')
     expect((await opinion(now.id, '읽기만')).json().suggestion.reviseChat).toBeUndefined()
     await vi.waitFor(async () => expect((await one('Beta.')).after).toBe('Beta, read-only.'))
+  })
+
+  it('제안을 고쳐 승인하면 고친 글이 파일에 들어간다. 고치는 사이 제안이 바뀌었으면 쓰지 않고 제안도 남는다 (12/27)', async () => {
+    const s = await one('Beta.')
+    const take = (seen: string) => app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id: s.id, take: true, text: 'Beta, my words.\n', seen } })
+    expect((await take('an older suggestion')).statusCode).toBe(409)
+    expect(noteText()).not.toContain('my words')
+    expect((await one('Beta.')).id).toBe(s.id)
+    expect((await take(s.after)).statusCode).toBe(200)
+    expect(noteText()).toContain('\n\nBeta, my words.\n\nGamma.')
+    expect(await one('Beta.')).toBeUndefined()
   })
 })
