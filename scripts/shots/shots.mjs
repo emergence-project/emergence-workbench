@@ -1176,6 +1176,15 @@ try {
       if (await target.evaluate((el, asked) => (asked || !!el.closest('.rail-r[data-ui="오른쪽 레일"]')) && (el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-selected') === 'true'), on || sel.includes('data-mode='), { timeout: 10_000 }).catch(() => false)) continue
       await target.click({ timeout: 10_000, force, clickCount: pick ? 3 : 1 }).catch(() => problems.push(`${name}: ${sel}를 누르지 못함`))
     }
+    // 셸이 끝난 빈 터미널 (12/28): 셸이 열리면 exit로 끝낸다. 셸을 열 수 없는 곳(격리된 대화)에서는 처음부터 같은 빈 화면이다
+    if (name === 'agent-terminal-ended') {
+      const pane = page.locator('[data-ui="터미널 칸"]').filter({ visible: true }), ended = pane.locator('[data-ui="터미널 끝남"]')
+      await (async () => {
+        await pane.locator('.term-where', { hasText: '·' }).or(pane.locator('[data-ui="열린 터미널"]', { hasText: '·' })).or(ended).first().waitFor({ timeout: 10_000 })
+        if (!await ended.isVisible()) { await pane.locator('.term-screen').click(); await page.keyboard.type('exit'); await page.keyboard.press('Enter') }
+        await ended.waitFor({ timeout: 10_000 })
+      })().catch(() => problems.push(`${name}: 셸이 끝난 화면이 나오지 않음`))
+    }
     if (name.startsWith('chat-older')) await page.locator('[data-ui="대화 줄들"]').first().evaluate((el) => { el.scrollTop = 0 }).catch(() => {})
     if (name === 'chat-find') await page.locator('[data-ui="대화 찾기"]').first().fill(options.lang === 'en' ? 'five color' : '다섯 색', { timeout: 10_000 }).then(() => page.locator('[data-ui="찾은 줄"]').first().waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 글에서 찾은 줄이 없음`))
     // 앱 문서의 편집기: 고친 줄이 사이드바의 「수정 검토」에 보이는 모습 (12/27)
@@ -1573,6 +1582,7 @@ try {
     if (name === 'home-fold2') await page.setViewportSize(options.viewport)
     if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2' || name === 'home-recommend') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     if (name === 'project-fold2' || name === 'project-wide' || name === 'agent-work-note-narrow' || name === 'feedback-proposals-narrow' || name === 'subjects-papers-cards-phone') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
+    if (name === 'agent-terminal-ended') await page.goto('about:blank') // 다음 화면(agent-terminal)은 새 셸로 시작한다
     if (name === 'agent-central-work-rest') await page.goto('about:blank') // 펼친 목록이 다음 화면에 남지 않게
     if (name === 'project-notes-trash') {
       for (let i = 1; i <= 8; i++) fs.rmSync(path.join(researches[0].path, 'workbench', '.trash', `shots-trash-${i}`), { recursive: true, force: true })
