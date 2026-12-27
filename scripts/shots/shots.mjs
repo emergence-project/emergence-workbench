@@ -1142,6 +1142,15 @@ try {
     })().catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
     // 전체 검색의 「논문」 묶음 (12/26): 예제 라이브러리의 저자 이름
     if (name === 'search-papers') await page.locator('.sr-input input').fill('doe').then(() => page.locator('.sr-head', { hasText: /논문|Papers/ }).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 논문 묶음이 뜨지 않음`))
+    // 사람 수정 창 (12/27): 200자를 넘는 한 줄 메모는 저장하지 않고 까닭을 보인다
+    if (name === 'person-edit-limit') await (async () => {
+      const dialog = page.locator('.person-dialog')
+      await dialog.locator('label.td-f', { hasText: /한 줄 메모|One-line memo/ }).locator('input').fill('Graph theory. '.repeat(20), { timeout: 10_000 })
+      await dialog.getByRole('button', { name: /^(저장|Save)/ }).click({ timeout: 10_000 })
+      const why = dialog.locator('.td-err', { hasText: '200' })
+      await why.waitFor({ timeout: 10_000 })
+      await why.scrollIntoViewIfNeeded()
+    })().catch(() => problems.push(`${name}: 한도를 넘은 까닭이 보이지 않음`))
     // 논문 첫 화면의 찾기에 붙여 넣은 DOI 주소 (12/27): 전역 검색처럼 라이브러리의 그 논문이 나온다
     if (name === 'papers-find-doi') await (async () => {
       await page.locator('[data-ui="논문 찾기"] input').fill('https://doi.org/10.0000/example.2004.001', { timeout: 10_000 })
