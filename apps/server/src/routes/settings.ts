@@ -7,6 +7,7 @@ import { appInfo, appStatus, updateApp, UpdateError, type AppStatus } from '../a
 import { trackStuck } from '../appUpdateStuck.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
+import { appActivity } from '../appActivity.js'
 import { aiKeyView, readAiKeys, removeAiKey, saveAiKey, useAi } from '../aiKey.js'
 import { installCodexAcp } from '../codexAcp.js'
 import { codexStatus, installCodex, loginCodex, switchCodex } from '../codexCli.js'
@@ -61,12 +62,14 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   app.put('/api/settings/ai-key', replies(C.AiKeyView), async (req): Promise<C.AiKeyView> => {
     const body = parseBody(C.AiKeyBody, req.body)
     saveAiKey(registry.configDir, body.provider, body.key)
+    appActivity()?.setting({ key: 'aiKey' })
     return aiKeyView(registry.configDir)
   })
   app.delete<{ Params: { provider: string } }>('/api/settings/ai-key/:provider', replies(C.AiKeyView), async (req): Promise<C.AiKeyView> => {
     const p = req.params.provider
     if (p !== 'claude' && p !== 'gemini') throw new WorkbenchError(400, t('지울 수 있는 키는 claude · gemini입니다', 'Only claude and gemini keys can be removed'))
     removeAiKey(registry.configDir, p)
+    appActivity()?.setting({ key: 'aiKey' })
     return aiKeyView(registry.configDir)
   })
   app.put('/api/settings/ai-key/use', replies(C.AiKeyView), async (req): Promise<C.AiKeyView> => {
@@ -77,6 +80,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     }
     if ((provider === 'claude' || provider === 'gemini') && !readAiKeys(registry.configDir).keys[provider]) throw new WorkbenchError(400, t('설정 › 에이전트 › 계정에서 이 AI의 키를 먼저 넣으세요', 'Add this AI\'s key in Settings › Agents › Accounts first'))
     useAi(registry.configDir, provider)
+    appActivity()?.setting({ key: 'aiUse' })
     return aiKeyView(registry.configDir)
   })
   // ChatGPT로 답하기 (11/8): 앱이 Codex를 받아 두고 ChatGPT 계정으로 로그인한다. 둘 다 오래 걸려 시작만 하고 GET으로 본다

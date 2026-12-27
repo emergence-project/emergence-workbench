@@ -132,8 +132,23 @@ function writesOf(screen, files, en) {
   }
 }
 
-/** /api/app-history/errors의 답 (지어낸 오류). 글은 서버(appHistoryRead.ts)가 만드는 꼴과 같다 */
+/** /api/app-history/*의 답 (지어낸 것). 글은 서버(appHistoryRead.ts)가 만드는 꼴과 같다 */
 export function historyReply(url, { en = false } = {}) {
+  if (url.pathname.endsWith('/activity')) {
+    const w = (ko, e) => (en ? e : ko), act = (at, kind, text, more) => ({ at: `2026-12-${at}:00.000Z`, kind, text, ...more }), pr = (n) => ({ pr: n, url: `https://github.com/example/example/pull/${n}` })
+    const all = [
+      act('24T08:41', 'app', w('새 버전 5d6e7f8으로 다시 켬', 'Restarted into the new version 5d6e7f8')),
+      act('24T08:26', 'git', w('목록이 빈 까닭을 보이게 함', 'Show why a list is empty'), pr(40)),
+      act('24T07:10', 'setting', w('받는 간격: 5분 → 10분', 'Pull interval: 5 min → 10 min')),
+      act('24T06:02', 'run', w('피드백 대화를 엶: 긴 목록을 나눠 읽기', 'Opened a feedback conversation: Read long lists in parts'), { chat: 'sample-chat' }),
+      act('24T02:30', 'setting', w('AI 키: 바뀜', 'AI key: changed')),
+      act('23T19:00', 'app', w('끝난 작업 폴더 3개를 정리함', 'Tidied 3 finished work folders')),
+      act('23T13:00', 'run', w('검수 대화를 엶: 에이전트 제안 검수', 'Opened a screening conversation: Screen agent reports'), { chat: 'sample-screen' }),
+      act('23T05:12', 'git', w('목록을 더 빨리 열게 함', 'Open lists faster'), pr(39)),
+    ]
+    const kind = url.searchParams.get('kind'), rows = all.filter((r) => !kind || r.kind === kind)
+    return { json: { device: w('예제 컴퓨터', 'Sample computer'), rows, total: rows.length, text: '' } }
+  }
   const device = en ? 'Sample computer' : '예제 컴퓨터', row = (id, kind, title, count, last, state, pr) => ({ id, kind, title, count, first: '2026-12-02T01:10:00.000Z', last, state, ...(pr && { pr }) })
   const rows = [
     row('e-3fa9c1', 'chat', 'Claude Code process exited with code 1 — Error: spawn EBADF', 7, '2026-12-24T08:41:00.000Z', 'again', 38),
