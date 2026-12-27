@@ -1,8 +1,5 @@
 /* 보조 노트 편집과 노트 표시 (BlockPage, StatementTab) */
 /* ---------- 블록 편집 ---------- */
-.chip { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-sm); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: 0 var(--sp-2); background: var(--bg); }
-.chip .x { color: var(--text-3); margin-left: 2px; }
-.chip .x:hover { color: var(--danger); }
 
 .pill { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 1px var(--sp-2) 1px var(--sp-2); border-radius: var(--r-pill); border: 1px solid var(--line-strong); font-size: var(--fs-sm); color: var(--text); white-space: nowrap; background: var(--bg); }
 .pill:hover { background: var(--bg-hover); }
@@ -37,10 +34,7 @@
 /* 노트: 진술 종류 표시와 증명 상태 */
 /* 진술 종류 태그는 .tag 의 진하기 단계 (notes.ts kindTagClass, 12/1) */
 .proof-mark { flex: none; font-size: var(--fs-xs); color: var(--text-3); }
-.dep-chip { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: 0 var(--sp-2); margin: 1px var(--sp-1) 1px 0; color: var(--text-2); background: var(--bg); white-space: nowrap; }
-.dep-chip:hover { border-color: var(--text-3); color: var(--text); }
 .nav .label .muted { font-weight: var(--fw-normal); }
-.chip > .muted { white-space: nowrap; }
 
 /* 라이브러리가 없다는 안내 뒤의 「라이브러리 만들기」 (12/12, LibraryLink.tsx NoLibraryActions) */
 .lib-create { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }

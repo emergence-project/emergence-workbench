@@ -17,7 +17,7 @@ import { docLinks, Reading } from './DocView'
 import { STATUS_TAB, type DocsModel } from './model'
 import { flash } from '../flash'
 import { DocTalkButton, useAppChats, useSpecClaims } from './claims'
-import { AskOptions, useAnswer } from './Ask'
+import { AskOptions, useAnswer, useOptionTalk } from './Ask'
 import { PublicNote, useSend, WriteBar } from './write'
 import { writeOn } from './writes'
 import { askRoute, todoRoute } from './turns'
@@ -177,8 +177,9 @@ export function nextAsk(all: StatusAsk[], id: string): StatusAsk | undefined {
 function Answer({ model, q, next }: { model: DocsModel; q: StatusAsk; next: StatusAsk | undefined }) {
   const [words, setWords] = useState(''), { busy, can, send } = useAnswer(q, model.editable, () => go(next ? askRoute(next.id) : { page: 'docs' }))
   const claims = useSpecClaims(), chats = useChats(true), talks = useAppChats(model.admin), path = q.to.kind === 'doc' ? q.to.path : TODO_FILE
+  const talk = useOptionTalk(model, path, q.title, q.title)
   return <>
-    {q.options.length > 0 && <Sec ui="선택지" name={t('선택지', 'Options')} n={q.options.length}><AskOptions options={q.options} can={can} busy={busy} onPick={(name) => void send(name)} /></Sec>}
+    {q.options.length > 0 && <Sec ui="선택지" name={t('선택지', 'Options')} n={q.options.length}><AskOptions options={q.options} can={can} busy={busy} onPick={(name) => void send(name)} onAsk={talk.ask} />{talk.sheet}</Sec>}
     {can && <Sec ui="답" name={q.options.length > 0 ? t('다르게 답하기', 'Answer in your own words') : t('답', 'Answer')}>
       <ComposeBox fieldUi="답 쓰기" value={words} onChange={setWords} placeholder={t('답 쓰기', 'Write an answer')} send={{ onSend: () => void send(words), disabled: busy || !words.trim(), ui: '답하기', tip: t('답하기 (⌘↵)', 'Answer (⌘↵)') }} />
       <PublicNote>{t('답은 물음이 있는 글에 적혀 앱 밖 에이전트도 받습니다. 공개 저장소에 올라갑니다. 개인적인 내용은 적지 않습니다.', 'The answer is written in the doc with the question, so agents outside the app get it too. It goes to a public repository. Do not write anything private.')}</PublicNote>

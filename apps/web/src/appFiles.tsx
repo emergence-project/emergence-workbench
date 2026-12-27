@@ -10,6 +10,7 @@ import { ATTACH_NAME } from './ChatChips'
 import { filePicture, useOpenFromChat } from './chatOpen'
 import { t } from './i18n'
 import { fileChipClass, FileMark, LINE_TAIL, splitLine } from './fileIcons'
+import { LinkChip } from './parts/LinkChip'
 import { Tag } from './parts/Tag'
 import type { GalleryPicture } from './PictureGallery'
 import { qk } from './queries'
@@ -86,7 +87,8 @@ export function AppFileText({ rid, text, label, none }: { rid: string; text: str
 /** 보낸 지시의 첨부 칩: 앱 고치기 대화의 파일과 시안은 눌러서 연다. 그 밖은 이름만 */
 export function AttachChip({ a }: { a: Attach }) {
   const rid = useAppFiles()
-  const chip = <Tag title={a.text ?? a.ref}>{ATTACH_NAME[a.kind]} · {a.label}</Tag>
+  const chip = a.kind === 'file' ? <LinkChip path={a.ref} title={a.text ?? a.ref}>{a.label}</LinkChip>
+    : <Tag title={a.text ?? a.ref}>{ATTACH_NAME[a.kind]} · {a.label}</Tag>
   // 고른 글에 적은 말 (12/26): 보낸 말의 하나라 이름만 두지 않고 글로 보인다
   if (a.note) return <div className="ac-attach-note" data-ui="첨부에 적은 말">{chip}<div>{a.note}</div></div>
   if (!rid || a.kind !== 'file') return chip
