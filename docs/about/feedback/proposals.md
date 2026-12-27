@@ -43,6 +43,7 @@ code:
 - **검수가 틀렸을 때**(12/2): 「복원」은 거른 것을 곧바로 올림으로 되돌리고, 다음 검수가 그것을 참고합니다. 검수 대화에서 「그 판정이 틀렸다」고 말하면 그 검수자가 보고를 다시 확인해 `feedback_screen`으로 다시 판정합니다.
   - 다시 판정은 그 대화가 내린 판정만, 사용자가 그 대화에 글을 쓴 뒤에만, 사용자가 받기 · 거절 · 복원하기 전까지 됩니다. 다시 판정한 보고는 검수 칸에 「다시 판정 (전: 합침)」이 붙습니다.
   - 반영이 끝난 피드백에는 합치지 못합니다. 합치면 사용자에게 다시 오지 않아서 앱이 거절하고, 같은 문제가 남아 있으면 검수자가 올리면서 까닭에 그 키를 적습니다.
+- **두 번 생긴 피드백:** 같은 보고로 피드백이 둘 생겼으면, 손대지 않은 뒤의 것은 처음 항목에 「같은 지적」으로 붙습니다. 자동 처리와 맡기기는 그것을 따로 맡지 않습니다. 파일에는 아무것도 적지 않습니다. 처음 항목을 「나중에」 · 「거절」 · 「보류」로 답했으면 붙이지 않습니다: 다시 받은 것이 이번에는 하자는 말일 수 있습니다(12/27).
 - **받기 전 보고는 피드백이 아닙니다:** 피드백 목록 · 레일 수 · 관리자에게 보내기 · 피드백 파일 묶기에 들지 않습니다. 사용자가 대화에서 「피드백으로 남겨」처럼 직접 말한 것은 제안이 아니라 그 대화의 피드백 카드로 올라옵니다([대화가 남긴 피드백](#/about/feedback/from-chat)).
 - **파일:** 피드백 폴더의 `reports/` · `screening/` · `report-answers/` 날짜 파일에 덧붙이기만 합니다. 두 컴퓨터가 따로 써도 피드백 날짜 파일과 같은 항목 단위로 합쳐집니다. 서버 없이 보기는 `pnpm agent:reports <피드백 폴더>`.
 ### 목적
@@ -104,6 +105,7 @@ code:
 - **When the screening is wrong** (12/2): "Restore" raises a dropped report at once, and the next screening takes it into account. Or tell the screening conversation that a verdict was wrong: that screener checks the report again and judges it again with `feedback_screen`.
   - It can judge again only its own verdicts, only after the user wrote in that conversation, and only before they accept, reject or restore the report. A report judged again shows "judged again (was Merged)" in its Screening row.
   - Merging into a feedback item that is already done is refused, because the user would never see it again. If the problem is still there, the screener raises it and names that key in the reasons.
+- **Feedback made twice:** when one report made two feedback items, the later one that nobody has touched joins the first as a duplicate. Automatic handling and handing off do not take it separately. Nothing is written to the files. It does not join when the first was answered Later, Rejected or On hold, because accepting it again may mean the user wants it now (12/27).
 - **Not feedback before the user accepts it:** reports are not in the feedback list, the rail count, sending to the maintainer or the feedback file bundle. What the user asks for themselves in a conversation ("leave this as feedback") is not a proposal; it comes as a feedback card in that conversation ([Feedback left by a conversation](#/about/feedback/from-chat)).
 - **Files:** appended to dated files in `reports/`, `screening/` and `report-answers/` of the feedback folder, merged entry by entry between computers like the feedback day files. Without the server, use `pnpm agent:reports <feedback folder>`.
 ### Purpose
