@@ -31,7 +31,7 @@ export function useNoteRender(text: string, rapi: ResearchApi, rid?: string): Re
 
 /**
  * 작업 문서의 [이름](저장소/경로.md): 입력란의 @로 넣은 노트 · 파일 링크를 파일 탭으로 연다. 그대로 두면 브라우저가 앱 주소 밑의 없는 쪽을 연다.
- * 노트 본문에는 쓰지 않는다: 노트의 경로는 그 노트의 폴더에서 센다
+ * 노트 본문에는 쓰지 않는다: 노트의 경로는 그 노트의 폴더에서 센다 (noteLinks.ts)
  */
 export function followPath(rid: string, e: React.MouseEvent): boolean {
   let to = (e.target instanceof Element ? e.target.closest('a[href]')?.getAttribute('href') : null) ?? ''

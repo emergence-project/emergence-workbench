@@ -20,4 +20,8 @@ describe('지우기 전에 묻는 글 (12/26)', () => {
   it('함께 지워지는 답의 수를 모두 더해 말한다', () => {
     expect(deleteHint([{ answers: [answer, answer] }, { answers: [] }, { answers: [answer] }], '원문은 남습니다.')).toBe('되돌릴 수 없습니다. 달린 답 3개도 함께 지워집니다. 원문은 남습니다.')
   })
+  it('앱의 안내 줄(작업으로 전환)은 답으로 세지 않는다 (12/28)', () => {
+    expect(deleteHint([{ answers: [{ by: '앱' }] }], '원문은 남습니다.')).toBe('되돌릴 수 없습니다. 원문은 남습니다.')
+    expect(deleteHint([{ answers: [answer, { by: '앱' }] }], '원문은 남습니다.')).toContain('달린 답 1개도')
+  })
 })

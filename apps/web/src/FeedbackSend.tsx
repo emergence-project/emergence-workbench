@@ -4,6 +4,7 @@ import { flash } from './flash'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type FeedbackItem } from './api'
+import { agentSettingsQuery } from './agentSettingsQuery'
 import type { FeedbackToday } from '@rw/core/contract/feedback'
 import { Dialog } from './parts/Dialog'
 import { feedbackSummary, feedbackWhen, ISSUE_URL_MAX, issueDraft, issueUrl, type Hidden, type IssueDraft, type IssueItem } from './feedbackFormat'
@@ -183,35 +184,48 @@ export function IssueButton({ list }: { list: FeedbackItem[] }) {
  * 「자동 처리」 스위치 (11/20 시안 4절, 11/19 22:32 제안 "On/off 디자인이 조금 더 깔끔하면" · 10:55 코멘트 "자동 처리 모드"):
  * 설정 › 에이전트 › 앱 피드백 「맡기기」와 같은 값. 켬 = 자동(instant), 끔 = 누를 때(설정에서 끔이면 꺼진 채로 보이고, 끄기를 눌러도 끔을 그대로 둔다).
  * 앱 저장소가 있는 맥에서만 보인다.
- * 서버로 정한 컴퓨터가 따로 있으면 (11/20) 서버의 값을 읽고 바꾸고, 피드백은 서버에서 맡는다 (설정 › 기기 관리의 「피드백 돕기」를 켠 맥은 넘치는 것을 돕는다, 11/23). 서버에 닿지 않으면 스위치 옆에 그렇다고 보이고 바꿀 수 없다.
+ * 서버로 정한 컴퓨터가 따로 있으면 (11/20) 서버의 값을 읽고 바꾸고, 피드백은 서버에서 맡는다 (설정 › 기기 관리의 「피드백 돕기」를 켠 맥은 넘치는 것을 돕는다, 11/23). 서버의 값을 읽지 못하면 스위치 왼쪽에 까닭(닿지 않음 · 오류로 답함)과 「다시 시도」를 보이고 바꿀 수 없다. 읽힐 때까지 스스로 다시 읽는다(agentSettingsQuery.ts, 12/28).
  * 예전(11/19)에는 「바로 맡기기 끄기 · 켜기」 두 칸 고르기였다. data-ui 이름은 피드백 기록과 맞추려고 그대로 둔다.
  */
 export function InstantToggle() {
   const client = useQueryClient()
   const list = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list() })
-  const settings = useQuery({ queryKey: qk.agentSettings, queryFn: api.agentSettings, staleTime: 5 * 60_000 })
+  const settings = useQuery(agentSettingsQuery)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // 바꾸지 못한 것: 바꾸려던 값과 까닭
+  const [failed, setFailed] = useState<{ to: boolean; why: string } | null>(null)
   if (!list.data?.app || !settings.data) return null
   const on = settings.data.feedback === 'instant'
   const set = (next: boolean) => {
-    setBusy(true); setError(null)
+    setBusy(true)
     api.saveAgentSettings({ feedback: next ? 'instant' : settings.data.feedback === 'off' ? 'off' : 'manual' })
-      .then((v) => client.setQueryData(qk.agentSettings, v))
-      .catch((e: Error) => setError(e.message))
+      .then((v) => { client.setQueryData(qk.agentSettings, v); setFailed(null) })
+      // 답만 받지 못했을 수 있어 지금 값을 다시 읽는다
+      .catch((e: Error) => { setFailed({ to: next, why: e.message }); return settings.refetch() })
       .finally(() => setBusy(false))
   }
   const place = settings.data.place
+  // 다시 읽은 값이 바꾸려던 값이면 바뀐 것이다
+  const stuck = failed && failed.to !== on ? failed : null
+  const again = () => {
+    if (!place?.error && stuck) return set(stuck.to)
+    setBusy(true)
+    void settings.refetch().finally(() => setBusy(false))
+  }
   const where = place ? t(`서버(${place.server})의 Claude가`, `Claude on the server (${place.server})`) : t(`${HERE.ko}의 Claude가`, `Claude on ${HERE.en}`)
-  const shown = error ?? place?.error ?? null
+  const why = place?.error ?? stuck?.why
+  const short = !place?.error ? t('바꾸지 못함', 'Not changed')
+    : place.failed === 'answered' ? t(`서버(${place.server})가 오류로 답함`, `Server (${place.server}) answered with an error`)
+      : t(`서버(${place.server})에 닿지 않음`, `Server (${place.server}) unreachable`)
   // 피드백 돕기를 켠 맥 (11/23 안 A): 서버의 자리가 차면 넘치는 것을 이 맥이 맡는다
   const helps = place && settings.data.helper > 0 ? t(`. 서버가 차면 ${HERE.ko}도 ${settings.data.helper}개까지 돕기`, `. When the server is full, ${HERE.en} helps with up to ${settings.data.helper}`) : ''
-  const tip = shown ?? t(`${where} 바로 처리${helps}`, `${where} handles it right away${helps}`)
+  const tip = why ?? t(`${where} 바로 처리${helps}`, `${where} handles it right away${helps}`)
   return (
     <span className="fbp-pick fbp-auto tip-end" data-ui="바로 맡기기" data-tip={tip}>
+      {/* 글은 스위치 왼쪽: 사라져도 스위치 자리가 움직이지 않는다 */}
+      {why && <><span className="error-text">{short}</span><TextButton type="button" data-ui="자동 처리 다시 시도" disabled={busy} onClick={again}>{busy ? t('확인하는 중…', 'Checking…') : t('다시 시도', 'Try again')}</TextButton></>}
       <span id="fbp-auto-label">{t('자동 처리', 'Auto handling')}</span>
       <button type="button" role="switch" className="switch" aria-labelledby="fbp-auto-label" aria-checked={on} disabled={busy || !!place?.error} onClick={() => set(!on)} />
-      {shown && <span className="error-text">{place?.error && !error ? t(`서버(${place.server})에 닿지 않음`, `Server (${place.server}) unreachable`) : shown}</span>}
     </span>
   )
 }

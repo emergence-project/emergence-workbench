@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 import { clearAgentEdits, seedAgentEdits } from './agent-edits.mjs'
 import { chromiumLaunch } from './boxed.mjs'
 
-// 수정 검토의 묶음 (피드백 12/16 17:44, 12/23)과 본문에 이어진 사이드바 (12/27): 대화의 한 차례와 대화 밖의 고침이 두 묶음으로 보이고, 오른쪽 사이드바의 수가 제안의 수이며,
+// 수정 검토의 묶음 (피드백 12/16 17:44, 12/23)과 본문에 이어진 사이드바 (12/27), 노트마다 모은 왼쪽 화면 (12/28): 둘 이상인 차례에만 묶음 머리가 있고, 오른쪽 사이드바의 수가 제안의 수이며,
 // 본문의 태그와 칸의 제안이 같은 번호로 서로 이어지고, 칸을 닫으면 본문이 처음 글로 돌아오며, 사이드바에서 묶음을 승인하면 수정 검토 화면에서도 사라지고, 되돌리기는 그 묶음만 수정 전 글로 돌리는지, 승인은 펼친 묶음에만 있는지. 자리마다 그림을 남긴다.
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/edit-groups.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/edit-groups.mjs <loopback-sandbox-url> [output-directory]')
@@ -33,29 +33,73 @@ try {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })).newPage()
   page.setDefaultTimeout(10000)
   await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
-  const heads = (root) => page.locator(`${root} .eb-head`)
-  /** 승인은 펼친 묶음에만 있다 (12/23): 접힌 둘째 묶음에는 없고, 펼치면 나오고, 접으면 사라진다 */
-  const approveOnlyWhenOpen = async (root) => {
-    const second = heads(root).nth(1)
-    const approve = second.locator('[data-ui="승인 버튼"]')
-    assert.equal(await heads(root).first().locator('[data-ui="승인 버튼"]').count(), 1, 'the open group has Approve')
-    assert.equal(await approve.count(), 0, 'a folded group has no Approve')
-    await second.locator('[data-ui="펼치기 버튼"]').click()
-    await approve.waitFor()
-    await second.locator('[data-ui="펼치기 버튼"]').click()
-    await approve.waitFor({ state: 'detached' })
-  }
   const open = async (hash) => { await page.goto('about:blank'); await page.goto(new URL(hash, base).href) }
 
-  // 1. 수정 검토 화면: 묶음 둘, 첫 묶음만 펼침
-  await open(`#/r/${encodeURIComponent(rid)}/edits`)
-  await heads('.ae-review').nth(1).waitFor()
+  // 1. 왼쪽 수정 검토 화면 (12/28): 노트마다 한 줄 머리, 둘 이상인 묶음에만 「모두 승인」. 접은 묶음과 접은 노트에는 없다
+  const wide = `[data-ui="고침 검토"] [data-note="note:${rid}:${NOTE}"]`, notes = page.locator('[data-ui="고침 검토"] [data-ui="검토할 노트"]'), rows = page.locator(`${wide} [data-ui="제안"]`), wideHead = page.locator(`${wide} .rvp-head`), approveAll = page.locator(`${wide} [data-ui="승인 버튼"]`)
+  const openWide = () => open(`#/r/${encodeURIComponent(rid)}/edits`)
+  await openWide()
+  await rows.nth(3).waitFor()
   await page.screenshot({ path: `${out}/wide.png` })
-  assert.equal(await heads('.ae-review').count(), 2, 'two groups')
-  assert.equal(await page.locator('.ae-review .ae-rows-table').count(), 1, 'only the first group is open')
-  assert.match(await heads('.ae-review').nth(1).innerText(), /대화 밖의 수정/)
-  await approveOnlyWhenOpen('.ae-review')
-  assert.match(await heads('.ae-review').first().innerText(), /차례 · 제안 \d/)
+  assert.equal(await rows.count(), 4, 'four suggestions')
+  // 확인된 노트의 제안 하나(agent-edits.mjs)가 둘째 노트다: 접혀 있어 제목과 수만 보인다
+  assert.equal(await page.locator('[data-ui="고침 검토"] .ae-sum').innerText(), '노트 2개 · 제안 5개')
+  assert.equal(await notes.count(), 2)
+  assert.equal(await notes.nth(1).locator('[data-ui="제안"], [data-ui="승인 버튼"]').count(), 0, 'only the first note is open')
+  assert.equal(await wideHead.count(), 1, 'only the group of three has a head line')
+  assert.match(await wideHead.innerText(), /제안 3개/)
+  assert.doesNotMatch(await page.locator(wide).innerText(), /제안 \d(?!개)/, 'no suggestion numbers on this screen')
+  await wideHead.locator('[data-ui="펼치기 버튼"]').click()
+  await approveAll.waitFor({ state: 'detached' })
+  assert.equal(await rows.count(), 1, 'the folded group hides its suggestions')
+  await wideHead.locator('[data-ui="펼치기 버튼"]').click()
+  await approveAll.waitFor()
+  const noteFold = page.locator(`${wide} .rvn-head [data-ui="펼치기 버튼"]`).first()
+  await noteFold.click()
+  await rows.first().waitFor({ state: 'detached' })
+  assert.equal(await approveAll.count(), 0, 'a folded note has no Approve all')
+  await noteFold.click()
+  await rows.nth(3).waitFor()
+  // 앞뒤 문단은 옅게 열리고 닫힌다
+  const changed = rows.filter({ has: page.locator('.rv-ins', { hasText: '평면' }) })
+  await changed.locator('[data-ui="앞뒤 문단 버튼"]').click()
+  await changed.locator('[data-ui="앞뒤 문단"]').first().waitFor()
+  await changed.locator('[data-ui="앞뒤 문단 버튼"]').click()
+  await changed.locator('[data-ui="앞뒤 문단"]').first().waitFor({ state: 'detached' })
+  // 노트의 ⋯ 「원문」: 바뀐 문단이 Markdown 원문으로 보이고, 다시 누르면 그린 글로 돌아온다
+  await page.locator(`${wide} > .rvn-head [data-ui="더 보기 메뉴"]`).click()
+  await page.locator('[data-ui="원문 보기"]').click()
+  await rows.first().getByText('$H_{ab}$').waitFor()
+  assert(await rows.first().locator('.rv-ins').count() > 0, 'the source view paints the added text')
+  await page.screenshot({ path: `${out}/wide-source.png` })
+  // 체크 항목은 눌러도 메뉴가 열려 있다
+  await page.locator('[data-ui="원문 보기"]').click()
+  await rows.first().getByText('$H_{ab}$').waitFor({ state: 'detached' })
+  await page.keyboard.press('Escape')
+  await page.locator('[data-ui="원문 보기"]').waitFor({ state: 'detached' })
+  // 두 번 누르면 그 문단이 제자리에서 편집기가 되고, Esc는 아무것도 바꾸지 않는다
+  await changed.locator('.rv-ins').first().dblclick()
+  await rows.locator('[data-ui="본문에서 수정"] .cm-content').waitFor()
+  await page.waitForFunction(() => document.activeElement?.closest('.ns-edit'))
+  await page.screenshot({ path: `${out}/wide-edit.png` })
+  await page.keyboard.press('Escape')
+  await rows.locator('[data-ui="본문에서 수정"]').waitFor({ state: 'detached' })
+  // 좁으면 이유와 단추가 문단 아래로 간다
+  const sides = async () => {
+    const a = await rows.first().locator('.rvn-text').boundingBox(), b = await rows.first().locator('.rvn-side').boundingBox()
+    return !a || !b ? '' : b.x >= a.x + a.width ? 'beside' : b.y >= a.y + a.height ? 'under' : 'over'
+  }
+  assert.equal(await sides(), 'beside')
+  await page.setViewportSize({ width: 390, height: 800 })
+  for (let i = 0; i < 40 && await sides() !== 'under'; i++) await new Promise((r) => setTimeout(r, 50))
+  assert.equal(await sides(), 'under')
+  assert(await page.locator('[data-ui="고침 검토"] .ae-page').evaluate((el) => el.scrollWidth <= el.clientWidth), 'nothing runs off a phone screen')
+  await page.screenshot({ path: `${out}/wide-phone.png` })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  // 절 이름은 노트의 그 자리로 간다
+  await changed.locator('[data-ui="노트에서 이 자리로"]').click()
+  await page.locator('.ob-md .rv-ins').filter({ hasText: '평면', visible: true }).first().waitFor()
+  assert.match(page.url(), /kempe-recoloring/)
 
   // 2. 오른쪽 사이드바 (12/27): 한 목록의 「제안 n」. 둘 이상인 묶음에만 머리가 있고, 레일의 수 = 목록의 제안 수 = 본문의 태그 수
   await open(`#/r/${encodeURIComponent(rid)}/w/${encodeURIComponent(NOTE)}`)
@@ -121,14 +165,15 @@ try {
   assert.equal(await noteText(), written, 'approving leaves the file as it is')
   // 레일의 수는 목록을 다시 받은 뒤 바뀐다
   await count(1)
-  await open(`#/r/${encodeURIComponent(rid)}/edits`)
-  await heads('.ae-review').first().waitFor()
-  assert.equal(await heads('.ae-review').count(), 1, 'the approved group is gone here too')
+  await openWide()
+  await rows.first().waitFor()
+  assert.equal(await rows.count(), 1, 'the approved group is gone here too')
+  assert.equal(await wideHead.count(), 0, 'one suggestion alone has no head line')
 
-  // 4. 남은 묶음 되돌리기: 그 묶음의 문단만 사라진다
-  await heads('.ae-review').first().locator('[data-ui="더 보기 메뉴"]').click()
-  await page.locator('[data-ui="되돌리기 버튼"]').first().click()
-  await page.waitForFunction(() => !document.querySelector('.ae-review .eb-head'))
+  // 4. 남은 제안을 이 화면에서 거절: 그 문단만 사라지고, 다 정한 노트가 빠지면서 다음 노트가 펼쳐진다
+  await rows.first().locator('[data-ui="제안 버리기"]').click()
+  await page.locator(wide).waitFor({ state: 'detached' })
+  await notes.first().locator('[data-ui="제안"]').waitFor()
   const after = await noteText()
   assert(!after.includes('차수 6의 확인은 아직 없다.'), 'the reverted paragraph is gone')
   assert(after.includes('네 색으로 줄일 수 있는지는'), 'the approved group stays')
@@ -227,6 +272,16 @@ try {
   await page.keyboard.press('ControlOrMeta+Enter')
   await items.first().waitFor({ state: 'detached' })
   assert((await noteText()).includes('다시 고쳤다.'), 'the approved text stays')
+
+  // 7. 왼쪽 화면에서 문단을 고쳐 ⌘↵로 승인한다 (12/28): 고친 글이 노트에 들어가고 목록이 빈다
+  await rewrite(' 다시 고쳤다.', ' 세 번째로 고쳤다.')
+  await openWide()
+  await rows.first().locator('[data-ui="고치기 버튼"]').click()
+  await page.waitForFunction(() => document.activeElement?.closest('.ns-edit'))
+  await page.keyboard.type(' 넓은 화면에서 적음.')
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await page.locator(wide).waitFor({ state: 'detached' })
+  assert.match(await noteText(), /세 번째로 고쳤다\. 넓은 화면에서 적음\./, 'the text edited on the wide screen is in the note')
   console.log('PASS edit-groups')
 } catch (e) { failed = true; console.error(`FAIL edit-groups: ${e.message}`) }
 finally { await browser.close().catch(() => {}); await clearAgentEdits(base.href) }

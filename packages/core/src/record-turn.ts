@@ -9,10 +9,13 @@ import { endsConverted } from './record-task.js'
 /** 에이전트가 하거나 답하는 종류: 질문은 답하고, 지시는 하고 답한다 (10/15). 상태는 대기 · 답함 · 끝냄 */
 export const isTalkKind = (kind: string): boolean => kind === '질문' || kind === '지시'
 
+/** 사람과 에이전트가 쓴 답. 앱의 안내 줄(작업으로 전환 등)은 답으로 세지 않는다. 화면에 보이는 답의 수는 모두 이것을 센다 (12/28) */
+export const writtenAnswers = <A extends { by: string }>(c: { answers: readonly A[] }): A[] => c.answers.filter((a) => a.by !== APP_ANSWER_BY)
+
 /** 기록에 달린 마지막 글(앱의 안내 줄은 건너뜀)을 쓴 에이전트. 답이 없거나 마지막 글이 사용자의 것이면 undefined */
 export const lastAnsweringAgent = (c: Pick<CommentEntry, 'answers'>): string | undefined => {
   if (endsConverted(c)) return undefined // 작업으로 전환한 기록은 작업에서 이어 본다 (명세 108)
-  const last = c.answers.filter((a) => a.by !== APP_ANSWER_BY).at(-1)
+  const last = writtenAnswers(c).at(-1)
   return last && last.by !== USER_ANSWER_BY ? last.by : undefined
 }
 

@@ -132,26 +132,26 @@ export const DEFAULT_SCREENS = [
   // 태그를 누르면 칸의 그 제안으로 간다. 지식의 수정 검토에 모인 카드, 첫 화면 점검의 수정 검토 줄 (다크는 --theme dark로).
   // 제안은 이 컴퓨터의 설정 폴더에 있어 예제 파일로 넣지 못하므로 목록 응답을 가로채 보인다 (fixtures/knowledge/agent-suggestions.json, shots.mjs)
   ['knowledge-suggestion-pane', '#/library/t/graphcoloring', '제안 표시', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '제안 표시']],
-  ['knowledge-suggestion-review', '#/review', '내 문단 제안'],
+  ['knowledge-suggestion-review', '#/review', '제안'],
   ['knowledge-suggestion-check', '#/library', '점검 줄'],
   // 공부 (11/10, 안 A): 지식 사이드바의 「공부」 아래 책 · 강의 하나, 그 고치기 창
   ['study', '#/library/study/graph-theory', '장 표'],
   ['study-edit', '#/library/study/graph-theory', '책 · 강의 창', '책 · 강의 고치기'],
   // 에이전트 고침 검토 (10/8): 예제 연구노트에 고침을 넣고 찍은 뒤 되돌린다 (agent-edits.mjs)
-  // 마지막 바뀐 곳을 눌러 앞뒤 문단을 펼친 모습 (나머지 줄은 접힌 그대로)
-  ['review', '#/r/{rid}/edits', '바뀐 곳', '[data-ui="바뀐 곳"]:last-child'],
-  // 바뀐 곳에서 묻기 (10/14): 첫 바뀐 곳에 질문과 답을 넣고(agent-edits.mjs) 대화를 연 모습
-  ['review-talk', '#/r/{rid}/edits', '고침 대화', '묻기 버튼'],
-  // 바뀐 곳의 ⋯ 메뉴 (12/13): 공용 MoreMenu로 그린 수정 · 되돌리기
-  ['review-more', '#/r/{rid}/edits', '[data-ui="더 보기 항목"]', '[data-ui="바뀐 곳"] [data-ui="더 보기 메뉴"]'],
-  // 피드백 모드로 고침 대화를 누른 모습 (11/23 15:21): 위치가 「작업 화면 › 패널 › …」(예전에는 사이드바로 보였다)
+  // 노트마다 모은 제안 (12/28 시안): 첫 제안의 앞뒤 문단을 펼친 모습
+  ['review', '#/r/{rid}/edits', '앞뒤 문단', '앞뒤 문단 버튼'],
+  // 댓글 (10/14, 12/28): 첫 제안에 질문과 답을 넣고(agent-edits.mjs) 「ㄴ」로 펼친 모습
+  ['review-talk', '#/r/{rid}/edits', '제안 의견 칸', '답변 펼치기'],
+  // 노트의 ⋯ 메뉴 (12/28): 원문
+  ['review-more', '#/r/{rid}/edits', '[data-ui="더 보기 항목"]', '[data-ui="검토할 노트"] > .rvn-head [data-ui="더 보기 메뉴"]'],
   // 읽는 노트의 본문과 오른쪽 「수정 검토」 칸 (12/27 시안): 본문에 넣은 글 · 뺀 글과 「제안 n」 태그, 칸에 같은 번호의 목록. 첫 제안의 답변을 펼친 모습
   ['review-side', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '제안 표시', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '답변 펼치기', '제안 표시']],
   // 본문에서 바로 고치기 (12/27): 칸의 「수정」을 누르면 그 문단이 제자리에서 편집기가 된다
   ['review-side-edit', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '본문에서 수정', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '고치기 버튼']],
   // 개념노트에 이미 들어간 제안의 댓글 (12/28): 물음과 답을 「ㄴ」로 펼친 모습
   ['review-side-concept', '#/r/{rid}/c/graph-coloring', '제안 표시', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '답변 펼치기', '제안 표시']],
-  ['feedback-mode-pane','#/r/{rid}/edits', '[data-feedback-ui].fb-pop', ['묻기 버튼', '[data-feedback-ui].fb-toggle', '![data-ui="고침 대화"]', '[data-ui="보낼 곳 메뉴"] [role="menuitem"]']],
+  // 피드백 모드로 제안의 답을 누른 모습 (11/23 15:21): 위치가 「작업 화면 › 패널 › …」(예전에는 사이드바로 보였다)
+  ['feedback-mode-pane','#/r/{rid}/edits', '[data-feedback-ui].fb-pop', ['답변 펼치기', '[data-feedback-ui].fb-toggle', '![data-ui="제안"] [data-ui="에이전트 글"]', '[data-ui="보낼 곳 메뉴"] [role="menuitem"]']],
   // 피드백 (12/2 「이대로 만들기」): 처음은 차례 칩 「내 차례」. 맨 위 내 차례 항목을 펼쳐 보고서와 대화를 찍는다 (fixtures/sandbox-feedback).
   // 같은 주소의 다음 화면들은 앞 화면의 차례 칩을 이어받으니(펼친 줄은 접힌다, 12/26), 다른 차례의 줄을 누를 때는 칩에서 그 차례를 먼저 고른다 (모두 1 · 내 차례 2 · 에이전트 차례 3 · 끝남 4)
   ['feedback', '#/feedback', '주고받은 기록', ['[data-ui="피드백 줄"]:not([data-ui-item^="2026-11-30 09:12"])']],
@@ -221,6 +221,8 @@ export const DEFAULT_SCREENS = [
   // 크게 본 시안 옆 대화에서 고른 글의 메뉴 (12/27 피드백): 창 뒤에 가리지 않고 하나만 뜬다 (shots.mjs가 창 안의 답을 끌어 고른다)
   ['agent-mockup-select', '#/agent/{appchat}', '고른 글 메뉴', ['[data-ui="시안"] .ac-mockup-pic']],
   // 오른쪽 레일의 「>_」로 오른쪽 사이드바를 터미널로 바꾸고, 머리줄의 「열린 터미널」 목록을 편 모습 (11/19 B1, 12/27부터 레일 · 목록)
+  // 셸이 끝난 빈 터미널 (12/28): 새 창에서 터미널을 열고 shots.mjs가 exit를 친다. 가운데 「>_」가 선으로 보여야 한다. 셸을 끝내므로 agent-terminal보다 앞에 둔다
+  ['agent-terminal-ended', '#/agent/{done}', '터미널 칸', '터미널 버튼'],
   ['agent-terminal', '#/agent/{done}', '터미널 칸', ['터미널 버튼', '열린 터미널']],
   // Codex 검토 카드 (11/9): 끝난 대화에 붙은 검토 (shots.mjs가 검토를 부른다).
   // 앞 화면(agent-terminal)과 주소가 같아 터미널 칸이 남으므로 「이 대화」 칸으로 돌아오고, 카드가 보이게 내린다 (shots.mjs)
@@ -234,6 +236,9 @@ export const DEFAULT_SCREENS = [
   ['agent-output-card', '#/agent/{done}', '대화 작업물'],
   // 카드를 누르면 화면을 옮기지 않고 그 대화를 옆에 둔 채 크게 (명세 124)
   ['agent-output-big', '#/agent/{done}', '크게 보기 본문', '[data-ui="대화 작업물"] [data-ui="작업물 카드"]'],
+  // 「이 대화」의 링크 보기 (12/28): 고친 노트와 건넨 작업물. 그 노트의 링크 보기에는 거꾸로 이 대화가 있다
+  ['agent-output-links', '#/agent/{done}', '관련 작업물', ['이 대화 칸 버튼', '이 대화 링크 보기']],
+  ['note-related-chats', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '관련 대화', ['[data-ui="오른쪽 레일"] button[data-mode="info"]', '링크 보기']],
   ['agent-answer-steps', '#/agent/{done}', '중간 보고', '과정 표시'],
   ['dark-agent-answer', '#/agent/{done}', '에이전트 답'],
   // 과정의 도구 줄까지 펼침: 도구가 하는 일의 이름 (12/27 시안 A, ToolName.tsx). 앞 그림이 펼쳐 둔 과정을 다시 접지 않게 닫힌 것만 누른다
@@ -888,7 +893,9 @@ export const PHONE_SCREENS = [
   ['phone-agent-handed', '#/agent/{done}', '대화에 보낸 말'],
   ['phone-project', '#/r/{rid}', '작업 화면'],
   ['phone-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
-  ['phone-feedback', '#/feedback', '피드백 표', '[data-ui="폰 피드백 보기"] button:last-child'],
+  // 막대가 이름 줄에 들어가지 않아 선으로 나뉜 둘째 줄로 간 작업물 탭 (12/28)
+  ['phone-output', '#/r/{rid}/outputs/2026-11-30-kempe-sec2', '작업물 탭 머리줄'],
+  ['phone-feedback', '#/feedback', '피드백 표','[data-ui="폰 피드백 보기"] button:last-child'],
   ['phone-feedback-turns', '#/feedback', '폰 피드백 보기', '[data-ui="폰 피드백 보기"] button:first-child'],
   ['phone-feedback-check', '#/feedback', '내가 확인할 조건', ['[data-ui="폰 피드백 보기"] button:first-child', '[data-ui="확인만 줄"] [data-ui="내가 확인할 조건"]']],
   ['phone-feedback-new','#/feedback', '새 피드백 시트', '[data-ui="새 피드백"]'],

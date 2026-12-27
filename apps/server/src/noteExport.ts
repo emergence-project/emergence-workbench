@@ -50,12 +50,14 @@ export function quietTitles(body: string): string {
 /** Markdown 노트가 부르는 그림 (노트 폴더 기준, 있는 것만). 노트 폴더나 roots(프로젝트 · 라이브러리) 밖의 것은 넣지 않고 skipped로 알린다 */
 function markdownAssets(text: string, dir: string, roots: string[]): { files: string[]; skipped: string[] } {
   const files = new Set<string>(), skipped = new Set<string>()
-  for (const m of text.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)|!\[\[([^\]|]+)/g)) {
-    const rel = path.normalize((m[1] ?? m[2]!).trim())
+  const add = (ref: string) => {
+    const rel = path.normalize(ref)
     const abs = path.resolve(dir, rel)
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) continue
-    ;(!isOutside(rel) && figureInside(abs, roots) ? files : skipped).add(rel)
+    if (fs.existsSync(abs) && fs.statSync(abs).isFile()) (!isOutside(rel) && figureInside(abs, roots) ? files : skipped).add(rel)
+    return undefined
   }
+  // 변환기가 실제로 그리는 그림만 모은다 (코드 · 수식 · 숨긴 메모는 제외, figureEmbeds.ts와 같게)
+  markdownToLatex(text, { figure: add, image: add })
   return { files: [...files], skipped: [...skipped] }
 }
 

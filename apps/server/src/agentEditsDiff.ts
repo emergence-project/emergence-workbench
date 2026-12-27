@@ -1,6 +1,19 @@
-import { frontMatterLines } from '@rw/core'
+import { frontMatter, frontMatterLines } from '@rw/core'
 import { isInfo, splitInfo } from '@rw/core/contract/conceptInfo'
 import { t } from './i18n.js'
+
+/** 본문 앞에 붙는 것: 노트 파일의 머리말이나 개념노트의 정보 조각. 없으면 '' */
+export const headOf = (text: string): string => (isInfo(text) ? splitInfo(text).head : frontMatter(text)?.head ?? '')
+
+/** 본문이 비었거나 공백뿐인 글에 add를 본문으로 넣는다 (12/28). 앞에 붙은 머리말은 그대로 두고, 한 문단으로 섞이지 않게 빈 줄을 둔다. 본문이 있으면 null */
+export function fillBlank(text: string, add: string): string | null {
+  const head = headOf(text), blank = text.slice(head.length)
+  if (blank.trim()) return null
+  const eol = head.includes('\r\n') ? '\r\n' : '\n'
+  // 마지막 줄의 공백은 넣는 글의 들여쓰기가 되므로 버린다
+  const gap = blank.replace(/[^\n]*$/, '') || (!head || isInfo(head) ? '' : head.endsWith('\n') ? eol : eol + eol)
+  return head + gap + add + (add.endsWith('\n') ? '' : eol)
+}
 
 // ── 문단 나누기와 비교 ─────────────────────────────────────────────
 

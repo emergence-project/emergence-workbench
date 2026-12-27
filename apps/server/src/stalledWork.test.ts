@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import type { Stored } from './agentChatsStored.js'
+import { SHARE_ROOT } from './agentShare.js'
 import type { OpenPr } from './appTake.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 
@@ -120,6 +121,30 @@ describe('멈춘 일 찾기', () => {
     await tick(); await tick()
     expect(told()).toHaveLength(1)
     expect(told()[0]!.match(/^\s*- PR #\d+/gm)!.map((x) => x.trim())).toEqual(['- PR #1', '- PR #2', '- PR #5'])
+  })
+
+  it('다른 컴퓨터에 열린 대화의 PR은 대화와 PR이 모두 하루 넘게 그대로일 때 한 번 알린다', async () => {
+    const c = await owner(1), file = JSON.parse(chats.sharedFiles()[c.id]!)
+    const share = path.join(dir, 'share'), at = path.join(share, SHARE_ROOT, 'other-mac', `${c.id}.json`)
+    fs.mkdirSync(path.dirname(at), { recursive: true })
+    const away = (updated: string, n: number) => { fs.writeFileSync(at, JSON.stringify({ ...file, row: { ...file.row, updated } })); fs.utimesSync(at, n, n) }
+    chats.remove(c.id); chats.shareDir = share
+    expect(file.row.archived).toBe(false)
+    // 대화만, 또는 PR만 하루가 넘었다: 아직 누가 움직이는 것이다
+    prs[0]!.updated = ago(30 * HOUR); away(ago(2 * HOUR), 1)
+    await tick()
+    prs[0]!.updated = ago(2 * HOUR); away(ago(30 * HOUR), 2)
+    await tick()
+    expect(told()).toEqual([])
+    prs[0]!.updated = ago(26 * HOUR)
+    elsewhere = true
+    await tick()
+    expect(told()).toEqual([])
+    elsewhere = false
+    await tick(); await tick()
+    expect(told()).toHaveLength(1)
+    expect(told()[0]).toContain(`${c.id} "${file.row.title}" on other-mac`)
+    expect(told()[0]).toContain('changed for 26 h')
   })
 
   it('답 없이 닫힌 합치기 카드를 알린다. 사용자가 멈췄거나 새 카드가 있으면 알리지 않고, 통과한 PR로 또 알리지 않는다', async () => {

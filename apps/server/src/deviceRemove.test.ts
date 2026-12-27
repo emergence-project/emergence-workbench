@@ -124,13 +124,13 @@ describe('API: 계정 빼기', () => {
     fs.writeFileSync(path.join(backup, SERVER_FILE), 'machine: far-server\nurl: https://far-server.example\nsecret: s3cret\nat: "2026-11-20T00:00:00Z"\n')
     const calls: { url: string; key: string | null; body: unknown }[] = []
     let status = 200
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-      calls.push({ url, key: new Headers(init.headers).get('x-rw-device-key'), body: JSON.parse(String(init.body)) })
+    const server: typeof fetch = async (url, init) => {
+      calls.push({ url: String(url), key: new Headers(init?.headers).get('x-rw-device-key'), body: JSON.parse(String(init?.body)) })
       if (status !== 200) return new Response(JSON.stringify({ message: 'Route not found', error: 'Not Found', statusCode: 404 }), { status })
-      return new Response(JSON.stringify(url.endsWith('/beat') ? { devices: [], logout: false, remove: [REF] } : { ok: true }), { status: 200 })
-    })
+      return new Response(JSON.stringify(String(url).endsWith('/beat') ? { devices: [], logout: false, remove: [REF] } : { ok: true }), { status: 200 })
+    }
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
-    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone(), chatPlace: { fetch: server, socket: () => ({ on: () => {}, close: () => {} }) } })
     const removed: string[] = []
     setDeviceRemove('claude', { ids: () => ['lab'], remove: (id) => removed.push(id) })
     setDeviceRemove('codex', { ids: () => [], remove: () => {} })

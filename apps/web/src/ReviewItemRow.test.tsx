@@ -9,7 +9,7 @@ import { draftAt, writeHunkDraft } from './hunkEdit'
 import type { Button as ButtonPart } from './parts/Button'
 import { qk } from './queries'
 import { hunkAt, type ReviewItem } from './reviewItems'
-import { ReviewItemRow } from './ReviewItemRow'
+import { ReviewItemRow, type PageRow } from './ReviewItemRow'
 
 /** 마지막으로 그린 「저장하고 승인」의 onClick: ⌘↵와 같은 save다 */
 const seen = vi.hoisted(() => ({ save: undefined as undefined | (() => void) }))
@@ -71,6 +71,31 @@ describe('개념노트에 이미 들어간 제안의 댓글 (12/28)', () => {
   })
   it('기록을 붙일 수 없으면 「댓글」이 없다', () => {
     expect(row(applied())).not.toContain('data-ui="제안 의견"')
+  })
+})
+
+describe('왼쪽 「수정 검토」 화면의 줄 (12/28)', () => {
+  const page = (x: ReviewItem, more: Partial<PageRow> = {}) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>
+    <ReviewItemRow x={x} page={{ head: 'Goal', body: 'The paragraph', sameReason: false, ...more }} scope="p" on={false} applied draw={() => { throw new Error('not drawn on the server') }} inBody bodyShown={false} busy={false} onPick={() => {}} onDecide={onDecide} onSent={() => {}} itemRef={null} />
+  </QueryClientProvider>)
+  it('번호 없이 절 이름과 문단이 있고, 이유는 옆에 한 번만 있다', () => {
+    const html = page({ ...item({ id: 's9' }), reason: 'Too short' })
+    expect(html).not.toMatch(/Suggestion \d/)
+    expect(html.indexOf('Goal')).toBeLessThan(html.indexOf('The paragraph'))
+    expect(html).toContain('Too short')
+    expect(html).toContain('In the note')
+  })
+  it('바로 위와 이유가 같으면 되풀이하지 않는다', () => {
+    const html = page({ ...item({ id: 's9' }), reason: 'Too short' }, { sameReason: true })
+    expect(html).toContain('Same reason as above')
+    expect(html).not.toContain('Too short')
+  })
+  it('이유가 없으면 에이전트와 시각만 적는다', () => {
+    const target = { kind: 'note' as const, rid: 'p', file: 'workbench/notes/talk/note.md' }, h: EditHunk = { id: 'h9', b0: 0, b1: 1, c0: 0, c1: 1, base: 'Old', current: 'New' }
+    const rv: EditReview = { key: 'n', target, title: 'Talk', hash: 'x', since: at, updated: at, agents: ['codex'], notes: [], hunks: [h], bundles: [] }
+    const html = page({ id: 'h9', title: 'Talk', target, before: 'Old', after: 'New', edit: { rv, h } }, { by: 'codex', at })
+    expect(html).toContain('Codex')
+    expect(html).not.toContain('data-ui="고친 이유"')
   })
 })
 

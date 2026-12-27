@@ -81,7 +81,7 @@ export abstract class TakeChats extends WorkChats {
     if (c && !c.archived) return { id: c.id, title: c.title, closed: false, chat: c }
     const far = otherMachineChats(this.shareDir).filter((x) => x.row.rid === APP_RID && !x.row.scope.app && !x.row.merged && x.row.branch === branch)
     const f = far.find((x) => !x.archived) ?? far[0]
-    if (f && (!c || !f.archived)) return { id: f.row.id, title: f.row.title, closed: f.archived, machine: f.machine }
+    if (f && (!c || !f.archived)) return { id: f.row.id, title: f.row.title, closed: f.archived, away: { machine: f.machine, updated: f.row.updated, asks: !!f.row.asks } }
     return c && { id: c.id, title: c.title, closed: true, chat: c }
   }
   private holderOf(branch: string): SpecHolder {
