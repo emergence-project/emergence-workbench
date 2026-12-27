@@ -29,6 +29,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 진척 없이 이어 가기만 되풀이한 수와 그때의 작업 폴더 (agentNextChats.ts stuckNow). 다른 에이전트로 넘기면 일과 함께 간다 */ stuck?: { n: number; at?: string }
   /** 저절로 다른 계정으로 옮기기 전의 계정 (agentNextChats.ts): 목록에 없어도 돌아갈 수 있다. 사용자가 그 뒤 계정을 바꿨으면 쓰지 않는다 */ movedFrom?: import('./claudeAccounts.js').MovedFrom
   /** 지금 차례에 사용자가 직접 친 말이 있다 (agentNextChats.ts): 정리하고 옮기라고 끼어들지 않는다 */ typedTurn?: true
+  /** 중앙의 하위 대화: 마지막 차례를 누가 시작했나 (agentKidTurn.ts). 없으면 모르는 것이라 그 끝은 중앙을 깨운다 */ turnFrom?: import('./agentKidTurn.js').TurnFrom | undefined
   /** 사용자가 「지금 검수」로 연 검수 대화 (12/27, plugins/proposals). 화면과 다른 컴퓨터에는 보내지 않는다 */ screenBy?: 'user'
   sessionId?: string; /** 앱이 시킨 일 (명세 110) */ asked?: import('./agentAsked.js').Asked
   /** 옮기라고 고른 옛 형식 작업 (명세 113): 이 대화만, 이 작업만 task_convert로 옮긴다 */ converts?: string[]

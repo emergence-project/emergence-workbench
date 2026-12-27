@@ -12,6 +12,9 @@ const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const fail = (s: string): Text => ({ content: [{ type: 'text', text: s }], isError: true })
 const enc = encodeURIComponent
 
+/** 옛 경로로 부른 노트의 지금 경로를 알리는 말. 상대 링크는 지금 폴더에서 세어야 맞다 */
+export const movedText = (now: string): string => `This note has moved to ${now}. Use this path from now on, and write relative links and figure paths from its folder.`
+
 export function registerTopicTools(server: McpServer, o: {
   project: z.ZodString
   read: (url: string) => Promise<Reply>
@@ -20,13 +23,14 @@ export function registerTopicTools(server: McpServer, o: {
 }) {
   const { project, read, write, w } = o
   const topics = z.array(z.string()).optional().describe('Topic ids the note belongs to (from project_status or topic_new), main topic first')
-  /** 노트 머리말의 주제를 바꾼다: 목록 줄의 hash로 (notes/head는 baseHash가 있어야 한다) */
-  const setNoteTopics = async (rid: string, file: string, ids: string[]): Promise<Reply> => {
+  /** 노트 머리말의 주제를 바꾼다: 목록 줄의 hash로 (notes/head는 baseHash가 있어야 한다). file = 바꾼 뒤의 경로 (주 주제가 바뀌면 폴더가 옮겨 간다) */
+  const setNoteTopics = async (rid: string, file: string, ids: string[]): Promise<{ ok: true; file: string } | { ok: false; error: Text }> => {
     const list = await read(`/api/researches/${enc(rid)}/notes`)
     if (!list.ok) return list
     const row = (list.body as { notes: { file: string; hash: string }[] }).notes.find((n) => n.file === file)
     if (!row) return { ok: false, error: fail(`No note with file ${file} in note_list`) }
-    return write(`/api/researches/${enc(rid)}/notes/head`, { file, patch: { topics: ids }, baseHash: row.hash }, 'PATCH')
+    const r = await write(`/api/researches/${enc(rid)}/notes/head`, { file, patch: { topics: ids }, baseHash: row.hash }, 'PATCH')
+    return r.ok ? { ok: true, file: (r.body as { note: { file: string } }).note.file } : r
   }
 
   server.registerTool('topic_new', {
@@ -41,9 +45,9 @@ export function registerTopicTools(server: McpServer, o: {
   })
   server.registerTool('note_topics', {
     title: 'Set note topics', annotations: w,
-    description: 'Set which topics a project note belongs to (topic ids from project_status or topic_new; the first is its main topic, an empty list moves it to loose notes). The note body is not changed.',
+    description: 'Set which topics a project note belongs to (topic ids from project_status or topic_new; the first is its main topic, an empty list moves it to loose notes). The note body is not changed. Changing the main topic can move the note folder: the answer gives the path to use next.',
     inputSchema: { project, file: z.string().describe('Repository-relative note path from note_list'), topics: topics.unwrap() },
-  }, async ({ project: rid, file, topics: ids }) => { const r = await setNoteTopics(rid, file, ids); return r.ok ? text(`Topics of ${file}: ${ids.join(', ') || '(none)'}`) : r.error })
+  }, async ({ project: rid, file, topics: ids }) => { const r = await setNoteTopics(rid, file, ids); return r.ok ? text(`Topics of ${r.file}: ${ids.join(', ') || '(none)'}${r.file === file ? '' : `. ${movedText(r.file)}`}`) : r.error })
 
   return { topics, setNoteTopics }
 }

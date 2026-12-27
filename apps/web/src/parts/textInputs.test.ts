@@ -11,7 +11,6 @@ const EXEMPT: Record<string, { n: number; why: string }> = {
   'GuideFile.tsx': { n: 1, why: '저장소 지침 파일의 원문' },
   'LatexSetupPage.tsx': { n: 1, why: 'LaTeX 원문' },
   'LatexMacros.tsx': { n: 1, why: 'LaTeX 원문' },
-  'AgentEditsPage.tsx': { n: 1, why: '에이전트가 고친 노트의 원문: 글자 그대로 견준다' },
   'InlineEdits.tsx': { n: 1, why: '에이전트가 고친 노트의 원문: 글자 그대로 견준다' },
   'ReviewItemRow.tsx': { n: 1, why: '에이전트가 고친 노트의 원문: 글자 그대로 견준다' },
   'AboutFix.tsx': { n: 1, why: '앱 소개의 원문: 글자 그대로 견준다' },

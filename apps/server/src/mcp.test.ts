@@ -70,6 +70,38 @@ describe('MCP 입구 (읽기)', () => {
     expect(textOf(await c.callTool({ name: 'note_topics', arguments: { project: 'sample-research', file: 'no/such.md', topics: [] } }))).toContain('No note with file')
   })
 
+  it('주제에 넣어 폴더가 옮겨 가면 note_new · note_topics는 옮긴 뒤 경로를 주고, 옛 경로로 부른 note_read · note_edit는 지금 경로를 알린다 (피드백 12/28 02:22)', async () => {
+    const f = (async (input: string | URL, init?: RequestInit) => {
+      const u = new URL(String(input))
+      const res = await app.inject({ method: (init?.method ?? 'GET') as 'GET', url: u.pathname + u.search, ...(init?.body !== undefined && { payload: String(init.body), headers: { 'content-type': 'application/json' } }) })
+      return new Response(res.body, { status: res.statusCode, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+    const c = await connect(f)
+    const call = async (name: string, args: Record<string, unknown>) => textOf(await c.callTool({ name, arguments: { project: 'sample-research', ...args } }))
+    const topic = (JSON.parse((await call('topic_new', { title: '옮길 주제' })).slice('Created topic: '.length)) as { id: string }).id
+    // 주제 폴더를 쓰는 프로젝트에서만 노트 폴더가 옮겨 간다
+    fs.mkdirSync(path.join(repo, 'workbench/topics', topic), { recursive: true })
+    const out = await call('note_new', { name: 'moved note', topics: [topic] })
+    const now = (JSON.parse(out.slice('Created: '.length, out.indexOf(' in topics'))) as { path: string }).path
+    expect(now.startsWith(`workbench/topics/${topic}/`)).toBe(true)
+    expect(fs.existsSync(path.join(repo, now))).toBe(true)
+
+    const old = now.replace(`workbench/topics/${topic}/`, 'workbench/notes/')
+    const moved = `This note has moved to ${now}.`
+    const read = await call('note_read', { file: old })
+    expect(read).toContain(`file: ${now}\n`)
+    expect(read).toContain(moved)
+    expect(await call('note_read', { file: now })).not.toContain('has moved')
+    const body = fs.readFileSync(path.join(repo, now), 'utf8')
+    const edit = { baseHash: /^hash: (\S+)$/m.exec(read)![1]!, summary: '첫 글', edits: [{ old: body, new: `${body}\n첫 글\n`, reason: '첫 글' }] }
+    expect(await call('note_edit', { file: old, ...edit })).toContain(moved)
+
+    const back = await call('note_topics', { file: now, topics: [] })
+    expect(back).toContain(`Topics of ${old}: (none)`)
+    expect(back).toContain(`This note has moved to ${old}.`)
+    expect(fs.existsSync(path.join(repo, old))).toBe(true)
+  })
+
   it('쓰기 도구는 note_edit · note_new · concept_edit · concept_new · record_answer · record_add, 맡긴 일 task_add · task_report · task_checkpoint, 일지 journal_add, 작업물 output_add, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
     const { tools } = await (await connect()).listTools()
     expect(tools.map((t) => t.name).sort()).toEqual(['about', 'app_version', 'changes_since', 'concept_edit', 'concept_new', 'concept_read', 'edit_review_list', 'journal_add', 'library_check', 'library_search', 'note_edit', 'note_list', 'note_new', 'note_read', 'note_search', 'note_topics', 'output_add', 'output_list', 'overview', 'paper_read', 'problem_brief', 'problem_exceptions', 'problem_read', 'problems', 'project_list', 'project_status', 'record_add', 'record_answer', 'record_list', 'record_read', 'rules', 'study_chapter', 'task_add', 'task_checkpoint', 'task_list', 'task_read', 'task_report', 'task_run_add', 'topic_new'])

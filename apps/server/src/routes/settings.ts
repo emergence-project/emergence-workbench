@@ -16,12 +16,12 @@ import { releaseChecker } from '../releaseCheck.js'
 import { t } from '../i18n.js'
 import { SYNC_RECHECK_MS, syncDefaultMode, syncDelayMs } from '../syncTiming.js'
 import { errorLog, repeat } from '../scheduler.js'
-import { normalizeAgentSettings, SYNC_KINDS, type SyncChoice, type SyncKind } from '@rw/core'
+import { normalizeAgentSettings, sharedBody, sharedDiff, SYNC_KINDS, type SyncChoice, type SyncKind } from '@rw/core'
 import { DEVICE_KEY_HEADER } from '../deviceServer.js'
 import { RestartHold } from '../restartHold.js'
 import { restartLog, type RestartSource } from '../restartLog.js'
 import { isolationFrom, isolationHere } from '../agentIsolation.js'
-import { ServerRefused, askServer, failedHow, mirrorBody, pickFeedback, readServerSettings, remoteServer, sameShared, serverName, splitFeedback, unreachable } from '../serverRelay.js'
+import { ServerRefused, askServer, failedHow, pickFeedback, readServerSettings, remoteServer, serverName, splitFeedback, unreachable } from '../serverRelay.js'
 
 export function registerSettings(app: FastifyInstance, ctx: RouteContext): void {
   const { registry, opts } = ctx
@@ -132,8 +132,8 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       const cap = local.sync === 'on' ? capFrom(raw) ?? capHere() : capHere()
       // 서버와 맞춘 맥(12/1)은 시작 권한 · 자동 허용 · 하는 일 · 자동 검토 · 대화 종류별 값도 서버의 값을 보인다. 맞추지 않았으면 이 맥 값과 함께 서버 값(theirs)을 보낸다.
       // 맞춘 맥은 받은 서버 값을 이 맥 설정에도 그대로 적어 둔다 (12/1 재검토): 「이 맥」에서 도는 대화도 같은 값으로 시작하고, 서버에 닿지 않으면 마지막으로 맞춘 값이 남는다
-      if (local.sync === 'on' && !sameShared(local, theirs)) {
-        registry.setAgents(mirrorBody(theirs))
+      if (local.sync === 'on' && sharedDiff(local, theirs).length) {
+        registry.setAgents(sharedBody(theirs))
         // 「이 맥」에서 도는 열린 대화도 맞춘 값으로 좁힌다 (넓어진 축은 그대로)
         const n = narrowOpen(local)
         if (counted) counted.n += n

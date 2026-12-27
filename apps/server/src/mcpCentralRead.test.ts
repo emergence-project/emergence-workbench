@@ -317,8 +317,7 @@ describe('github_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 
     // 12/25 피드백 「run-log」: 긴 로그의 실패한 줄은 끝에 없어도 앞에 싣는다
     const buried: RepoGh = async () => ['test\tstep\t FAIL  src/a.test.ts > keeps the title', ...Array.from({ length: 2000 }, (_, i) => `test\tstep\tline ${i} ${'.'.repeat(20)}`), 'END'].join('\n')
     const b = await centralGh(targets, { what: 'run-log', number: 9 }, buried)
-    expect(b.text.startsWith('Failing lines')).toBe(true)
-    expect(b.text).toContain('FAIL  src/a.test.ts > keeps the title')
+    expect(b.text.startsWith('Failures (1):\nFAIL src/a.test.ts > keeps the title\n')).toBe(true)
     expect(b.text.endsWith('END')).toBe(true)
     expect(b.text.length).toBeLessThanOrEqual(12_000)
   })

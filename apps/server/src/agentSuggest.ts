@@ -6,6 +6,7 @@
 import fs from 'node:fs'
 import type { EditTarget, SuggestionSay } from '@rw/core/contract/agentEdits'
 import { diffBlocks, joinBlocks, readTarget, sectionAt, splitBlocks, writeTarget, type AgentEditStore, type Hunk, type TargetIo } from './agentEdits.js'
+import { fillBlank, headOf } from './agentEditsDiff.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { coAuthors, isAgent, SMALL_FIX } from './fileHistory.js'
@@ -123,6 +124,9 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
  * 새 문단(기준판 쪽이 빈 곳)과 에이전트 문단은 그대로 쓴다. hold에 새 문단의 글이 있으면 그 문단도, hold = null이면 바뀐 곳을 모두 제안으로 둔다 (명세 136 5)
  */
 export function holdHumanEdits(text: string, next: string, hold: Set<string> | null): { applied: string; held: { before: string; after: string; section?: string }[] } {
+  // 본문이 빈 노트를 채우는 글: 붙일 문단이 없으므로 before가 빈 제안으로 둔다. 승인하면 takeInto가 빈 본문에 넣는다 (12/28)
+  const head = headOf(text)
+  if (!hold && next.startsWith(head) && !text.slice(head.length).trim()) { const after = next.slice(head.length).trim(); return { applied: text, held: after ? [{ before: '', after }] : [] } }
   const base = splitBlocks(text), cur = splitBlocks(next)
   const isHeld = (h: Hunk) => !hold || (h.b0 === h.b1 ? cur.slice(h.c0, h.c1) : base.slice(h.b0, h.b1)).some((b) => hold.has(b.trim()))
   const held = anchored(diffBlocks(base, cur).filter(isHeld), base, cur)
@@ -152,9 +156,9 @@ function anchored(hunks: Hunk[], base: string[], cur: string[]): Span[] {
   return out
 }
 
-/** 새 문단만 넣는 제안: 있던 글은 그대로이고 그 앞이나 뒤에 문단이 붙는다 (anchored가 앞 문단과 묶은 것) */
+/** 새 문단만 넣는 제안: 있던 글은 그대로이고 그 앞이나 뒤에 문단이 붙는다 (anchored가 앞 문단과 묶은 것). 빈 본문을 채우는 제안(before가 빈 글)도 */
 export const addsOnly = (s: Pick<Suggestion, 'before' | 'after'>): boolean =>
-  !!s.before && ((s.after.startsWith(s.before) && /^[ \t]*\r?\n[ \t]*\r?\n/.test(s.after.slice(s.before.length)))
+  !s.before || ((s.after.startsWith(s.before) && /^[ \t]*\r?\n[ \t]*\r?\n/.test(s.after.slice(s.before.length)))
     || (s.after.endsWith(s.before) && /\n[ \t]*\r?\n$/.test(s.after.slice(0, -s.before.length))))
 
 /**
@@ -179,6 +183,7 @@ function placeOf(text: string, before: string, section: string | undefined): num
 /** 제안을 받는다: 지금 글에서 before를 꼭 한 곳 찾아 after로 바꾼 글. 못 찾으면(그사이 고침) null */
 export function takeInto(text: string, s: Pick<Suggestion, 'before' | 'after' | 'section'>): string | null {
   if (isInfo(s.before)) return takeInfo(text, s)
+  if (!s.before) return s.after ? fillBlank(text, s.after) : null // 그사이 본문이 생겼으면 null
   const at = placeOf(text, s.before, s.section)
   if (at < 0) return null
   if (s.after) return text.slice(0, at) + s.after + text.slice(at + s.before.length)

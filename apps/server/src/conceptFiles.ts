@@ -9,12 +9,13 @@ import { t } from './i18n.js'
  * 옵시디언 볼트를 라이브러리로 열면 하위 폴더 · 한글 · 공백 이름의 노트가 그대로 노트가 된다. id는 `@rw/core` concept-id.ts.
  * 읽는 범위: 라이브러리 안의 모든 `.md`. 빼는 것:
  * - 점으로 시작하는 폴더 · 파일(.git · .obsidian · .workbench), 기호 링크
- * - 맨 위의 README.md · AGENTS.md · CLAUDE.md, concepts/README.md, 어디서든 옛 메모(*.memo.md)
+ * - 맨 위의 운영 문서(SKIP_ROOT_FILES), concepts/README.md, 어디서든 옛 메모(*.memo.md)
  * - 앱 폴더: 맨 위의 preamble/ · study/ · figures/ · pdfs/, 문헌노트 papers/, 옛 논문 정리 comments/, 옛 기록 폴더 workbench/, concepts/attachments/
  * - 다른 git 저장소(.git이 든 폴더)와 등록한 프로젝트 폴더(skipDirs)
  */
 const SKIP_TOP = new Set(['preamble', 'study', 'figures', 'pdfs', 'papers', 'comments', 'workbench'])
-export const SKIP_ROOT_FILES = new Set(['README.md', 'AGENTS.md', 'CLAUDE.md'])
+/** 라이브러리 맨 위의 운영 문서. 목록 · 점검 · 감시에서 빼고, id로도 열지 않는다 (INTERFACES.md: 다른 저장소와의 약속) */
+export const SKIP_ROOT_FILES: ReadonlySet<string> = new Set(['README.md', 'AGENTS.md', 'CLAUDE.md', 'INTERFACES.md'])
 export const MEMO_SUFFIX = '.memo.md'
 /** 너무 깊은 폴더는 보지 않는다(돌고 도는 연결 · 실수로 넣은 큰 폴더) */
 export const MAX_DEPTH = 12
@@ -29,7 +30,7 @@ export interface ConceptFile {
 const realOrSelf = (p: string) => { try { return fs.realpathSync.native(p) } catch { return path.resolve(p) } }
 
 /**
- * id → 파일. 예전 id(영문 · 숫자 이름)는 `concepts/<id>.md`다. 다만 그 파일이 없고 라이브러리 맨 위에 `<id>.md`가 있으면 그것이다.
+ * id → 파일. 예전 id(영문 · 숫자 이름)는 `concepts/<id>.md`다. 다만 그 파일이 없고 라이브러리 맨 위에 `<id>.md`가 있으면 그것이다(운영 문서는 아니다).
  * 경로 id는 `<라이브러리>/<id>.md`.
  */
 export function conceptFileFor(lib: string, id: string): string {
@@ -37,7 +38,7 @@ export function conceptFileFor(lib: string, id: string): string {
   if (isLegacyConceptId(id)) {
     const inConcepts = path.join(lib, 'concepts', `${id}.md`)
     const atRoot = path.join(lib, `${id}.md`)
-    return !fs.existsSync(inConcepts) && fs.existsSync(atRoot) ? atRoot : inConcepts
+    return !SKIP_ROOT_FILES.has(`${id}.md`) && !fs.existsSync(inConcepts) && fs.existsSync(atRoot) ? atRoot : inConcepts
   }
   const file = path.join(lib, `${id}.md`)
   const rel = path.relative(lib, file)

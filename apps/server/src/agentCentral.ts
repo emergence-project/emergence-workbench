@@ -44,6 +44,7 @@ import { findStalled, passedSig, STALLED_KEY, stalledText } from './stalledWork.
 import { compactions, freshDraft } from './centralFresh.js'
 import { helpStatus } from './centralHelp.js'
 import { kidTurnEnded, REPORT_WAIT_MS, ReportLater } from './agentKidReport.js' // 차례 끝: 보고가 없으면 깨우기 전에 한 번 다시 부탁 (11/30)
+import { quietEnd } from './agentKidTurn.js'
 export { criticalOf, kidOf } from './agentKid.js'
 
 /** 아직 세션이 없는 중앙에 /compact · /context */
@@ -271,14 +272,19 @@ export class CentralChats extends TalkChats {
   /** 하위 대화의 차례가 끝남: 보고를 부탁하거나 중앙을 깨운다 (agentKidReport.ts) */
   private kidEnded(c: Stored): void {
     kidTurnEnded(c, {
-      note: () => this.noteEnd(c), send: (m, p) => this.send(c.id, m, p),
+      // 보고 부탁은 부탁한 차례를 시작한 쪽을 따른다 (12/28, agentKidTurn.ts)
+      note: () => this.noteEnd(c), send: (m, p) => { const from = c.turnFrom; this.send(c.id, m, p); c.turnFrom = from },
       // 읽지 않은 지시: inbox에 남은 것과, 실행기가 가져갔지만 에이전트가 아직 읽지 않은 것 (12/26 피드백)
       unread: () => { const s = this.sessions.get(c.id); return !!s?.inbox.size || !!s?.unread?.().length },
       later: () => { c.reportLater = true; this.write(c) },
       save: () => { this.write(c); this.deps.notify(rowOf(c)) }, open: () => !this.closing && this.chats.get(c.id) === c,
     })
   }
-  private noteEnd(c: Stored): void { this.note(c.id, { kind: 'end' }, `end:${c.id}:${(c.trimmed ?? 0) + c.items.length}`) }
+  /** 사용자가 직접 시작한 차례의 끝은 조용히 싣는다 (12/28, agentKidTurn.ts). 아직 보내지 않은 깨우는 끝이 있으면 그것을 조용한 것으로 바꾸지 않는다 */
+  private noteEnd(c: Stored, quiet = quietEnd(c)): void {
+    const loud = this.w().events.get(c.id)?.some((e) => e.kind === 'end' && !e.quiet)
+    this.note(c.id, { kind: 'end', ...(quiet && !loud && { quiet }) }, `end:${c.id}:${(c.trimmed ?? 0) + c.items.length}`)
+  }
   /** 하위 에이전트가 끝난 뒤 이어 가기를 기다리는 시간 (시험은 줄인다) */
   reportWaitMs = REPORT_WAIT_MS
   // wakeState처럼 처음 쓸 때 만든다
@@ -309,7 +315,7 @@ export class CentralChats extends TalkChats {
     const c = this.central(), w = this.w()
     if (c?.wakes) { restoreWakes(w, c.wakes, (id) => { const k = this.chats.get(id); return !!k && !k.archived }); this.saveWakes(); if (loudWakes(w)) this.wakeLater() }
     // 하위 에이전트를 기다리던 하위 대화: 그 하위 에이전트는 앱과 함께 끝났다. 보고만 부탁하면 일이 끊기므로 중앙이 보고 이어 가게 한다 (12/26)
-    for (const k of this.chats.values()) if (k.reportLater) { delete k.reportLater; this.write(k); if (!k.archived && k.parent === c?.id) this.noteEnd(k) }
+    for (const k of this.chats.values()) if (k.reportLater) { delete k.reportLater; this.write(k); if (!k.archived && k.parent === c?.id) this.noteEnd(k, false) }
     return super.resumeRestarted()
   }
 

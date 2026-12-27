@@ -51,7 +51,11 @@ async function caseOf(name, run) {
     failed = true
     await page.screenshot({ path: `${out}/${name}-fail.png` }).catch(() => {})
     console.error(`FAIL ${name}: ${e instanceof Error ? e.message : e}`)
-  } finally { await browser.close() }
+  } finally {
+    // 서버 답을 기다리는 가로채기(route.fetch)가 남은 채 닫으면, 처리기의 오류가 검사 전체를 멈춘다
+    await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {})
+    await browser.close()
+  }
 }
 
 await caseOf('feedback-draft-moves-to-conversation', async (page, link) => {
