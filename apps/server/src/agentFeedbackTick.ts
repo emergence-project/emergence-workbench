@@ -359,7 +359,7 @@ export class FeedbackChats extends FeedbackWaitChats {
     // 명세만 보내며 새 app(✓)을 달면: 지금 처리의 결과인 PR이 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 검토)
     const appChecked = !b.state && freshAppMarks(e.status?.done_when, b.done_when) ? await this.appHasPr(c, e.status?.commit) : false
     let pictures: string[] | undefined
-    // 이 처리의 PR: 답의 첫 줄이 밝힌 것, 이미 적힌 합친 PR, 지금 PR 차례 (feedbackResultPr.ts). 다른 대화의 PR이 이미 고쳤으면 보낸 pr이 앞선다 (12/26)
+    // 이 처리의 PR: 답의 첫 줄이 밝힌 것, 가장 최근에 적힌 이 대화의 PR, 지금 PR 차례 (feedbackResultPr.ts). 다른 대화의 PR이 이미 고쳤으면 보낸 pr이 앞선다 (12/26)
     const done = resultPr(c, e.status, b.note), fixedBy = b.pr ?? done?.number
     if (b.after) {
       if (!this.deps.app || !c.worktree || !c.branch || !done) throw new WorkbenchError(409, t('PR을 연 뒤에 고친 뒤 그림을 받을 수 있습니다', 'Open the PR before asking for the after picture'))
