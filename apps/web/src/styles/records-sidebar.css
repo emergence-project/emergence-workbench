@@ -162,5 +162,7 @@ input.record-pick { flex: none; margin: 0 var(--sp-1) 0 0; }
 .records-side-turns .muted { font-size: var(--fs-xs); }
 /* 한 줄 목록은 현황 줄처럼 분류를 오른쪽 끝에 모은다 (12/12 사용자 결정). 긴 제목은 말줄임 */
 .records-side-turns li { display: flex; align-items: center; gap: var(--sp-2); }
-.records-side-turn-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.records-side-turn-title { flex: 1; min-width: 0; }
+/* 말줄임은 글을 가진 버튼에 준다: 바깥 칸에 주면 버튼이 한 덩어리로 잘려 「…」가 나오지 않는다 (12/28) */
+.records-side-turn-title > .a { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .records-side-turn-kind { flex: none; white-space: nowrap; }
