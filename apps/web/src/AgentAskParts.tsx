@@ -22,7 +22,7 @@ export const ASK_KIND_NAME: Record<AskKind, () => string> = {
 export function AskHead({ kind, q, src, pager }: { kind: AskKind; q: string; src?: ReactNode; pager?: ReactNode }) {
   return <>
     <CardTurn />
-    <Tag label className="ac-kind" data-ui="카드 갈래">{ASK_KIND_NAME[kind]()}</Tag>
+    <Tag line className="ac-kind" data-ui="카드 갈래">{ASK_KIND_NAME[kind]()}</Tag>
     <span className="kcard-label"><span className="kcard-name ac-q-title">{q}</span></span>
     {(src || pager) && <CardActions>{src && <span className="kcard-m ac-src">{src}</span>}{pager}</CardActions>}
   </>

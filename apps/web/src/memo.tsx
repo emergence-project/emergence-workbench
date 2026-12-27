@@ -12,6 +12,8 @@ import { textLinks } from './textLinks'
 import { AppLinkCode, AppLinkText, MdLink, WebLink } from './AppLinkText'
 import { draftMap } from './unsent'
 import { TextButton } from './parts/Button'
+import { PickChip } from './parts/PickChip'
+import { Tag } from './parts/Tag'
 import { TitleText } from './parts/cardParts'
 export { AppLinkProvider } from './AppLinkText'
 
@@ -133,8 +135,8 @@ export function MemoComposer({ target, targetLabel, autoFocus, compact, keepDraf
         placeholder={compact ? t(`${targetLabel}에 메모 — 생각, 의문, 다음 할 일 (- 목록, $수식$)`, `Memo on ${targetLabel}: thoughts, doubts, next steps (- list, $math$)`) : t('떠오른 생각을 적고 ⌘↵ — Esc로 닫기. - 로 목록, $…$로 수식', 'Write a thought and press ⌘↵. Esc closes. - for a list, $…$ for math')}
         onText={setText} />
       <div className="memo-bar">
-        <span className="memo-chip" data-ui="붙는 곳" title={t('이 메모가 붙는 곳', 'Where this memo is attached')}>↳ {targetLabel}</span>
-        <button data-ui="할 일로 버튼" className={`memo-chip${todo ? ' on' : ''}`} onClick={() => setTodo((v) => !v)} aria-pressed={todo}>{t('할 일로', 'As to-do')}</button>
+        <Tag label line className="memo-at" data-ui="붙는 곳" title={t('이 메모가 붙는 곳', 'Where this memo is attached')}>↳ {targetLabel}</Tag>
+        <PickChip data-ui="할 일로 버튼" on={todo} onClick={() => setTodo((v) => !v)}>{t('할 일로', 'As to-do')}</PickChip>
         {error && <span className="error-text">{error}</span>}
         <span className="sp" />
         <span className="memo-hint">{t('오늘 일지에 저장 · ⌘↵', "Saves to today's journal · ⌘↵")}</span>

@@ -5,6 +5,7 @@ import { Decoration, type DecorationSet, EditorView, WidgetType } from '@codemir
 import { tags } from '@lezer/highlight'
 import katex from 'katex'
 import { findCites, findMath, findWikiLinks, spanIndex } from './conceptLiveParse'
+import { conceptLinkHtml, linkChipClass } from './linkMark'
 import { notePreview as prepareNotePreview } from './notePreview'
 import { CITE, renderObsidian, type RenderOptions } from './ObsidianMarkdown'
 import { findOutputMentions, outputChipHtml } from './outputMention'
@@ -235,7 +236,7 @@ function build(state: EditorState): DecorationSet {
   // 3) [[링크]]와 [@인용]
   for (const l of findWikiLinks(text)) {
     if (drawn(l.from, l.to) || codeAt.at(l.from)) continue
-    out.push(touches(l.from, l.to) ? Decoration.mark({ class: 'cm-wikilink' }).range(l.from, l.to) : Decoration.replace({ widget: new LabelWidget(l.label, 'cm-wikilink') }).range(l.from, l.to))
+    out.push(touches(l.from, l.to) ? Decoration.mark({ class: 'cm-wikilink' }).range(l.from, l.to) : Decoration.replace({ widget: new HtmlWidget(conceptLinkHtml(l.label, `class="cm-wikichip app-link ${linkChipClass('concept')}"`)) }).range(l.from, l.to))
   }
   if (options) {
     for (const c of text.matchAll(new RegExp(CITE))) {

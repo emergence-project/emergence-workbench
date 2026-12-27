@@ -81,7 +81,7 @@ code:
   - 까닭: 링크가 갈 곳을 색으로 바로 읽고, 웹 링크와 앱 안 링크를 가른다. 「비슷한 기능은 비슷한 색」 「외부 웹 링크들은 비슷한 색」 「가에서 구분이 더 확실해야」
   - 다시 볼 때: 칩 색이 상태 색(연결 초록 · 주의 노랑)과 헷갈린다는 말이 나올 때.
   - 출처: 사용자 결정(12/22 시안 카드에서 가′ 「가족마다 한 색」을 고름)
-  - 바꾼 것: 12/2 결정 「답 · 기록 글 속 링크를 코드 글씨 대신 갈 곳 기호와 밑줄 글로 한다」(#989). 기호는 그대로 두고 밑줄 글을 색 칩으로 바꿈
+  - 바꾼 것: 12/2 결정 「답 · 기록 글 속 링크를 코드 글씨 대신 갈 곳 기호와 밑줄 글로 한다」(#989). 기호는 그대로 두고 밑줄 글을 색 칩으로 바꿈. 12/27부터 노트 본문의 개념노트 링크와 연결 노트 같은 목록도 같은 칩을 씀(소개 「값과 부품」의 칩 규칙)
 - **앱 고치기 대화의 파일 경로도 프로젝트 대화처럼 대화를 옆에 둔 채 연다. 붙여넣은 경로와 첨부 칩도 연다.** (2026-12-23)
   - 까닭: 프로젝트 대화의 경로만 열려 방식이 갈렸다. 「직접 치는 것보다 경로를 복사하거나 첨부하거나 호출하는 일이 더 잦다」
   - 다시 볼 때: 링크가 너무 많아 답을 읽기 어렵다는 말이 나올 때.
@@ -151,7 +151,7 @@ code:
   - Why: color tells at once where a link goes, and web links stand apart from in-app links: "similar features in similar colors", "external web links in a similar color", "A should separate more clearly".
   - Revisit when: someone finds the chip colors confused with status colors (connected green, caution yellow).
   - Source: user decision (12/22, picked A′ "one color per family" on the mockup card)
-  - Replaces: the 12/2 decision "Links in answers and records show a mark of where they go and underlined text instead of code type" (#989). The marks stay; underlined text becomes color chips
+  - Replaces: the 12/2 decision "Links in answers and records show a mark of where they go and underlined text instead of code type" (#989). The marks stay; underlined text becomes color chips. From 12/27, concept note links in note bodies and lists such as linked notes use the same chip (the chip rule in About, "Values and components")
 - **File paths in app-fix conversations also open beside the conversation, as in project conversations. Pasted paths and attachment chips open too.** (2026-12-23)
   - Why: only paths in project conversations opened, so the two worked differently. "I copy, attach or call up a path more often than I type it."
   - Revisit when: someone finds a reply hard to read because it has too many links.
