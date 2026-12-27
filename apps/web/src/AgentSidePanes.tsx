@@ -22,6 +22,7 @@ import { V_NAME, Who } from './CentralRoom'
 import { JobsSection } from './AgentJobs'
 import { CentralBoard } from './CentralChat'
 import { IconButton } from './parts/Button'
+import { Tag } from './parts/Tag'
 import { Sheet } from './phone/Sheet'
 import { jobActive } from './backgroundJobs'
 
@@ -78,7 +79,7 @@ export function DebateWorkPane({ chat }: { chat: Chat }) {
     </section>
     <section data-ui="토론 판정 목록">
       <h3>{t('판정', 'Verdicts')}</h3>
-      {answers.map((a, i) => <div key={i} className="ac-work-row"><Who agent={a.by} /><span className="muted">{a.stage ? STAGE_NAME[a.stage] : ''}</span><span className="verdict-chip">{V_NAME[a.verdict!]}</span></div>)}
+      {answers.map((a, i) => <div key={i} className="ac-work-row"><Who agent={a.by} /><span className="muted">{a.stage ? STAGE_NAME[a.stage] : ''}</span><Tag className="verdict-tag">{V_NAME[a.verdict!]}</Tag></div>)}
       {!answers.length && <span className="muted ac-hint">{t('아직 판정이 없습니다', 'No verdicts yet')}</span>}
     </section>
   </>

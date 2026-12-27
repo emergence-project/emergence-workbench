@@ -23,8 +23,6 @@
 .cn-links section { display: flex; flex-direction: column; gap: var(--sp-2); }
 .cn-links .muted { margin: 0; font-size: var(--fs-xs); }
 .cn-links-h { margin: 0; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); }
-.ob-cite { color: var(--text-2); text-decoration: none; cursor: pointer; }
-.ob-cite:hover { color: var(--text); text-decoration: underline; }
 @keyframes cn-flash { from { background: var(--hl-bg); } to { background: transparent; } }
 
 
@@ -67,6 +65,7 @@
 .cn-edit .cm-math { cursor: text; }
 .cn-edit .cm-math-block { text-align: center; padding: var(--sp-1) 0; }
 .cn-edit .cm-wikilink { text-decoration: underline; text-decoration-color: var(--text-3); cursor: text; }
+.cn-edit .cm-wikichip { cursor: text; }
 .cn-edit .cm-cite { color: var(--text-2); }
 /* 글머리표를 글자보다 조금 크게 (10/9 11:21 "동그라미 크기를 조금 더 키워줘"). 줄 높이는 그대로 */
 .cn-edit .cm-bullet { color: var(--text-2); font-size: 1.4em; line-height: 0; vertical-align: -0.05em; }

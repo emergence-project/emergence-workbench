@@ -164,6 +164,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // app: 고친 곳의 시험만 이 컴퓨터에서 돌리고 전체 시험은 CI에 맡기게 함 (12/26)
   // first: 앱 고치기를 더 여는 기준에 CPU를 더하고 최대 6을 컴퓨터마다의 상한으로 바꿈 (12/26 사용자 결정)
   // first: 맡긴 일도 작업 목록에 두고 맡은 대화를 잇게 함 (12/27 사용자 결정, 명세 127)
+  // first: 중앙이 지금 켜진 설정을 사용자에게 묻지 않고 settings_read로 읽는다는 한 문장을 더함 (12/27 사용자 「설정 읽기 도구 만들어」)
   // first: 중앙의 PR 닫기 도구(pr_close) 한 줄과 고위험 목록의 prClose.ts를 더함 (12/27 사용자 결정)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
@@ -176,7 +177,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '13772de59baca8f9', debate: '711b11530af7c336', app: '3b99a0456c916737', first: 'c43f2bf60253ab6d',
+      central: '13772de59baca8f9', debate: '711b11530af7c336', app: '3b99a0456c916737', first: '88f37fe25bbd4e7d',
       mcpCentral: 'f8f8a6afc8c19398', mcpApp: '072c6d9e1b9272b2', mcpDebate: '9a5ca12ac089d90b', safety: '9dad36a0b88a06cc',
     })
   })

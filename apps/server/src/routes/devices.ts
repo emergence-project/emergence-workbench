@@ -102,6 +102,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   }
 
   app.get('/api/devices', replies(C.Devices), async (): Promise<C.Devices> => view())
+  ctx.devicesNow = view
 
   // ── 버전 맞추기 (11/29 0½단계): 기다리는 중 알리기와 「지금 업데이트」 ──
   const inner = (method: 'GET' | 'POST', url: string, payload?: Record<string, unknown>) => innerCall(app, ctx, method, url, payload)
