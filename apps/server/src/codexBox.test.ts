@@ -335,13 +335,14 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
       const g = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
       const top = mk(home, 'commit4/top'), lib = mk(home, 'commit4/lib'), tree = path.join(home, 'commit4/tree')
       for (const d of [top, lib]) { g(d, 'init', '-q'); named(d); g(d, 'commit', '-q', '--allow-empty', '-m', 'zero') }
-      g(top, 'worktree', 'add', '-q', '-b', 'side', tree); g(top, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'sub'); named(path.join(top, 'sub'))
+      g(top, 'worktree', 'add', '-q', '-b', 'side', tree); g(top, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'sub'); named(path.join(top, 'sub')); g(top, 'config', 'rerere.enabled', 'true')
       const dot = path.join(top, '.git'), was = g(top, 'for-each-ref')
       const forged = (name: string, to: (cwd: string) => string) => { const cwd = mk(home, 'commit4', name); fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${to(cwd)}\n`); fs.writeFileSync(path.join(cwd, 'a'), 'a'); return cwd }
       const inside = forged('inside', (c) => { const f = mk(c, 'fake'); fs.writeFileSync(path.join(f, 'commondir'), dot); fs.copyFileSync(path.join(dot, 'HEAD'), path.join(f, 'HEAD')); return f })
       for (const cwd of [inside, forged('direct', () => dot), forged('stolen', () => path.join(dot, 'worktrees/tree'))]) await expect(commitInBox(cwd, cfg, ['a'], 'bad', open), cwd).rejects.toMatchObject({ status: 409, message: expect.stringContaining('git worktree repair') })
       expect(g(top, 'for-each-ref')).toBe(was)
       for (const cwd of [tree, path.join(top, 'sub')]) { fs.writeFileSync(path.join(cwd, 'a'), 'a'); await commitInBox(cwd, cfg, ['a'], 'good', open); expect(g(cwd, 'log', '-1', '--format=%s')).toBe('good') }
+      expect(fs.existsSync(path.join(dot, 'rr-cache'))).toBe(false)
     })
     it('작업 폴더 밖의 본체에는 커밋이 쓰는 자리만 쓴다: 본체로 꾸민 폴더 안의 다른 저장소, 훅 · 설정에는 쓰지 못한다', () => {
       const own = '/r/top/.git/worktrees/w', common = '/r/top/.git'
@@ -359,7 +360,7 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
       const sub = writes({ gitDir: '/r/top/.git/modules/s', commonDir: '/r/top/.git/modules/s' })
       expect([sub('/r/top/.git/modules/s/index.lock'), sub('/r/top/.git/modules/s/objects/a'), sub('/r/top/.git/modules/s/config'), sub('/r/top/.git/index')]).toEqual([true, true, false, false])
       const fake = writes({ gitDir: '/r/side/in', commonDir: '/r/side/in' })
-      for (const p of ['/r/side/in/theirs/.git/refs/heads/main', '/r/side/in/logs/theirs/.git/HEAD', '/r/side/in/objects/x/.GIT/index', '/r/side/in/theirs/a']) expect(fake(p), p).toBe(false)
+      for (const p of ['/r/side/in/theirs/.git/refs/heads/main', '/r/side/in/logs/theirs/.git/HEAD', '/r/side/in/objects/x/.GIT/index', '/r/side/in/theirs/a', '/r/side/in/AGENTS.md']) expect(fake(p), p).toBe(false)
     })
     it.runIf(canBox)('커밋이 실패하면 앱이 올린 것만 되돌리고, 전부터 올라 있던 것은 그대로 둔다', async () => {
       const repo = mk(home, 'commit3'), g = (...a: string[]) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim(), put = (f: string, s: string) => fs.writeFileSync(path.join(repo, f), s)

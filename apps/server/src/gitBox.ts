@@ -31,8 +31,9 @@ const anyCase = (s: string) => s.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase(
 const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const regex = (s: string) => `(regex ${JSON.stringify(s).replace(/^"/, '#"').replace(/\\\\/g, '\\')})`
 const DOT_GIT = anyCase('.git').replace('.', '\\.')
-/** 커밋이 쓰는 본체의 폴더. 제 git 폴더 바로 아래의 파일(HEAD · index · COMMIT_EDITMSG)은 따로 연다 */
+/** 커밋이 쓰는 본체의 폴더와, 제 git 폴더 바로 아래의 파일. 이름을 하나씩 적는다: 폴더를 본체로 꾸미고 그 안의 잠긴 파일로 링크를 걸어도 쓰지 못하게 */
 const BODY = ['objects', 'refs', 'logs', 'reftable']
+const BODY_FILES = '(HEAD|index|COMMIT_EDITMSG|ORIG_HEAD|AUTO_MERGE|SQUASH_MSG|MERGE_(HEAD|MSG|MODE)|next-index-[0-9]+|sharedindex[._][^/]+)(\\.lock)?'
 
 /** git이 저절로 하는 일 가운데 작업 폴더의 것을 따라가는 것을 끈다. 서명은 열쇠를 읽어야 해서 하지 않는다 (격리 안의 커밋도 같다) */
 export const QUIET = ['core.fsmonitor=false', 'core.hooksPath=/dev/null', 'submodule.recurse=false', 'fetch.recurseSubmodules=false', 'push.recurseSubmodules=no', 'gc.auto=0', 'maintenance.auto=false', 'commit.gpgSign=false']
@@ -69,7 +70,7 @@ export function gitProfile(dir: string, configDir: string, o: { net?: boolean; s
   return ['(version 1)', '(allow default)', '(deny file-write*)',
     `(allow file-write* ${open.map(under).join(' ')} (literal "/dev/null"))`,
     ...(body ? [
-      `(allow file-write* ${[...new Set([body.own, body.common])].flatMap((d) => BODY.map((n) => under(path.join(d, n)))).join(' ')} ${regex(`^${literal(body.own)}/[^/]+$`)} ${regex(`^${literal(body.common)}/packed-refs(\\.lock|\\.new)?$`)})`,
+      `(allow file-write* ${[...new Set([body.own, body.common])].flatMap((d) => BODY.map((n) => under(path.join(d, n)))).join(' ')} ${regex(`^${literal(body.own)}/${BODY_FILES}$`)} ${regex(`^${literal(body.common)}/packed-refs(\\.lock|\\.new)?$`)})`,
       `(deny file-write* ${[...new Set([body.own, body.common])].flatMap((d) => [regex(`^${literal(d)}/(${[...KEPT, 'gitdir'].map(anyCase).join('|')})(/|$)`), regex(`^${literal(d)}/(.*/)?${DOT_GIT}(/|$)`)]).join(' ')})`,
     ] : []),
     `(deny file-write* ${regex(`^${literal(at)}/${DOT_GIT}/(${KEPT.map(anyCase).join('|')})(/|$)`)})`,
