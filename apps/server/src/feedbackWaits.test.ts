@@ -117,6 +117,28 @@ describe('다른 PR을 기다리는 피드백', () => {
     expect(merges).toBe(1)
   })
 
+  it('여러 항목을 맡은 대화는 한 항목의 결과가 다른 PR이어도, 이 PR을 결과로 적은 항목이 있으면 모두 승인한 뒤 합친다 (12/27 검토)', async () => {
+    settings = { ...settings, merge: 'approved' }
+    const REWORK = '2026-10-04 10:15 사이드바 › 목차'
+    const id = chats.handOff(NEW).id
+    await idle(id)
+    ;(chats as unknown as { chats: Map<string, { bundle?: string[] }> }).chats.get(id)!.bundle = [NEW, REWORK]
+    await chats.feedbackAnswer(id, { key: NEW, state: '반영', note: '수정 완료 (#1704)', pr: 1704 })
+    await chats.appSubmit(id, { title: '이 대화의 PR', body: '' })
+    const own = chats.get(id).pr!.number
+    await chats.feedbackAnswer(id, { key: REWORK, state: '반영', note: `수정 완료 (#${own})` })
+    clock += 2 * MIN
+    // 하나만 승인하면 합치지 않는다
+    setFeedbackReview(fb, NEW, '승인', undefined, new Date(clock))
+    await minutes(12)
+    expect(merges).toBe(0)
+    setFeedbackReview(fb, REWORK, '승인', undefined, new Date(clock))
+    await minutes(12)
+    expect(merges).toBe(1)
+    // 맞게 적은 번호는 그대로다
+    expect(item().status?.commit).toBe('#1704')
+  })
+
   it('다른 PR을 GitHub에서 읽는 사이에 이 대화의 PR이 열리면 적지 않는다 (12/27 독립 검토)', async () => {
     const id = chats.handOff(NEW).id
     await idle(id)

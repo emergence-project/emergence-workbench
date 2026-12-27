@@ -160,8 +160,8 @@ export class FeedbackChats extends FeedbackWaitChats {
           this.send(c.id, { text: t(`CI가 실패했습니다 (${c.ciRetries}/2). 아래 기록을 읽고 고친 뒤 다시 올려 주세요.\n\n${ck.log ?? ''}`.trim(), `CI failed (${c.ciRetries}/2). Read the log below, fix it and submit again.\n\n${ck.log ?? ''}`.trim()), app: true })
           continue
         }
-        // 승인한 처리가 다른 PR을 결과로 적었으면(그 뒤에 연 PR 등) 이 PR의 승인이 아니다 (12/27 독립 검토)
-        const other = es.map((e) => e?.status?.commit).find((x) => x && x !== `#${c.pr!.number}`)
+        // 승인한 처리가 다른 PR만 결과로 적었으면(그 뒤에 연 PR 등) 이 PR의 승인이 아니다. 여러 항목 가운데 하나라도 이 PR을 적었으면 승인이다 (12/27 독립 검토)
+        const results = es.map((e) => e?.status?.commit), other = results.includes(`#${c.pr.number}`) ? undefined : results.find(Boolean)
         if (s.merge === 'never' || (s.merge === 'approved' && !approved) || this.held(c.id)) continue
         if (s.merge === 'approved' && other) { this.otherResult(c, c.pr.number, other); continue }
         // 고위험 영역을 고친 PR은 저절로 합치지 않는다 (12/1 피드백: 허락 판정을 고친 PR이 검토 · 브리핑 없이 합쳐졌다). 그 대화와 중앙에 한 번 알리고
@@ -558,7 +558,8 @@ export class FeedbackChats extends FeedbackWaitChats {
         if (!(await w.tidy(c.worktree, c.branch, idle))) continue
         n++
         // 새로 만들 작업 폴더는 그때의 모습부터 다시 찍는다 (되돌릴 자리 · 명령으로 고친 파일 찾기)
-        delete c.snap; delete c.diffSeen; c.branchFiles = []
+        // 열린 PR의 파일은 남긴다: 폴더가 없으면 다시 읽을 수 없어, 비우면 겹침과 파일 잠금에서 빠진다 (12/27 검토)
+        delete c.snap; delete c.diffSeen; if (!c.pr || c.merged) c.branchFiles = []
         if (this.chats.get(c.id) === c) this.write(c)
       } catch { /* git · gh 오류는 다음 차례에 다시 본다 (그동안 폴더는 그대로) */ }
     }
