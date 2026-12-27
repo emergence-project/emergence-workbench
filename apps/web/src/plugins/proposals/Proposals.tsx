@@ -6,6 +6,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { levelOf, REPORT_ID } from '@rw/core/plugins/proposals'
 import { CENTRAL_REPORTER, REPORT_KINDS, REPORT_TYPES, type EvidenceKind, type ReportAnswer, type ReportKind, type ReportLevel, type ReportState, type ReportType, type ReportUrgency, type Screened, type ScreenVerdict } from '@rw/core/contract/proposals'
 import { ComposeBox } from '../../parts/Conversation'
+import { api } from '../../api'
+import { qk } from '../../queries'
 import { showFeedbackAt, useFeedbackMoves } from '../../feedbackFocus'
 import { flash } from '../../flash'
 import { t } from '../../i18n'
@@ -45,6 +47,8 @@ export const raisedCount = (d: Reports | undefined) => d?.reports.filter((r) => 
 /** focus = 주소가 가리키는 보고 id (#/feedback/proposals/<id>): 그 보고가 든 칩을 고르고 펼친다 */
 export function ProposalsPage({ branches, focus }: { branches: ReactNode; focus?: string }) {
   const q = useProposals()
+  // 저절로 여는 횟수(설정 › 에이전트, 서버를 정했으면 서버의 값). 끔이면 「다음 검수 22:00」이라고 하지 않는다 (12/27)
+  const settings = useQuery({ queryKey: qk.agentSettings, queryFn: api.agentSettings, staleTime: 5 * 60_000 })
   const list = useMemo(() => q.data?.reports ?? [], [q.data])
   const count = (p: ReportState) => list.filter((r) => r.state === p).length
   const [picked, setPicked] = useState<ReportState | null>(null)
@@ -94,8 +98,8 @@ export function ProposalsPage({ branches, focus }: { branches: ReactNode; focus?
           </div>
           {branches}
           <div className="fbp-tools">
-            {q.data && <span className="muted fbx-next" data-ui="다음 검수">{q.data.running ? t('검수 중', 'Screening now') : t(`다음 검수 ${q.data.next} · 대기 ${q.data.waiting}`, `Next screening ${q.data.next} · ${q.data.waiting} waiting`)}</span>}
-            <Button type="button" data-ui="지금 검수" disabled={screen.isPending || !!q.data?.running} title={t('검수 대화를 지금 엽니다 (하루 3번까지)', 'Open the screening conversation now (up to 3 a day)')} onClick={() => screen.mutate()}>{t('지금 검수', 'Screen now')}</Button>
+            {q.data && <span className="muted fbx-next" data-ui="다음 검수">{q.data.running ? t('검수 중', 'Screening now') : settings.data?.screens === 0 ? t(`자동 검수 끔 · 대기 ${q.data.waiting}`, `Automatic screening off · ${q.data.waiting} waiting`) : t(`다음 검수 ${q.data.next} · 대기 ${q.data.waiting}`, `Next screening ${q.data.next} · ${q.data.waiting} waiting`)}</span>}
+            <Button type="button" data-ui="지금 검수" disabled={screen.isPending || !!q.data?.running} title={t('검수 대화를 지금 엽니다 (횟수 제한 없음)', 'Open the screening conversation now (no daily limit)')} onClick={() => screen.mutate()}>{t('지금 검수', 'Screen now')}</Button>
           </div>
         </PaneHead>
         <div className="scroll">

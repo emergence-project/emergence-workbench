@@ -104,6 +104,62 @@ describe('네트워킹 (사람과 노트 참고 문헌의 논문)', () => {
     expect(page.coauthors).toEqual([{ id: 'ben-collaborator', name: 'Ben Collaborator', count: 1 }])
   })
 
+  it('다른 사람의 논문을 제외하면 그 사람의 목록 · 공저자에서 빠지고, 목록을 다시 저장해도 남으며, 복원된다', async () => {
+    fs.writeFileSync(path.join(repo, 'refs.bib'), [
+      '@article{mine, title = {Mine}, author = {Tester, Theo and Collaborator, Ben}, year = {2021}}',
+      '@article{namesake, title = {By a namesake}, author = {Tester, Tina and Collaborator, Ben}, year = {2022}, eprint = {2201.00001}}',
+      '',
+    ].join('\n'))
+    await app.inject({ method: 'PUT', url: '/api/network/people', payload: { people: [{ name: 'Theo Tester' }] } })
+    const page = async (id = 'theo-tester') => (await app.inject({ method: 'GET', url: `/api/network/people/${id}` })).json()
+    const keys = (list: { key: string }[]) => list.map((p) => p.key)
+    const wrong = (await page()).papers.find((p: { key: string }) => p.key === 'namesake')
+    const set = (excluded: boolean, id = 'theo-tester') => app.inject({ method: 'POST', url: `/api/network/people/${id}/papers`, payload: { paper: wrong.id, excluded } })
+    expect((await set(true)).statusCode).toBe(200)
+    expect(keys((await page()).papers)).toEqual(['mine'])
+    expect(keys((await page()).excluded)).toEqual(['namesake'])
+    expect((await page()).coauthors[0]).toMatchObject({ id: 'ben-collaborator', count: 1 })
+    expect((await page('ben-collaborator')).coauthors).toEqual([{ id: 'theo-tester', name: 'Theo Tester', count: 1 }])
+    // 화면은 목록을 통째로 저장한다: 받은 excluded를 돌려보내면 남는다
+    await app.inject({ method: 'PUT', url: '/api/network/people', payload: { people: [{ name: 'Theo Tester', star: true, excluded: (await page()).person.excluded }] } })
+    expect(keys((await page()).excluded)).toEqual(['namesake'])
+    await set(false)
+    expect(keys((await page()).papers)).toEqual(['namesake', 'mine'])
+    // 저자는 사람 목록에 따로 없어도 제외할 수 있다
+    await set(true, 'ben-collaborator')
+    expect(keys((await page('ben-collaborator')).papers)).toEqual(['mine'])
+    await set(false, 'ben-collaborator')
+  })
+
+  it('프로필 합치기: 저자와 사람을 하나로 하고, 두 쪽의 값 · 사진 · 새 논문을 남기며, 이름이 아닌 것은 거절한다', async () => {
+    const before = (await app.inject({ method: 'GET', url: '/api/latex-setup' })).json().authors
+    const configDir = path.join(tmp, 'config')
+    try {
+      await app.inject({ method: 'PUT', url: '/api/authors', payload: { authors: [
+        { name: '홍예시', email: 'me@example.org', affiliations: ['Example University'] },
+        { name: 'Yesi Hong', email: 'hong@uni.example', affiliations: ['Example Institute'], corresponding: true }, { name: 'Ben Collaborator', affiliations: [] },
+      ] } })
+      await app.inject({ method: 'PUT', url: '/api/network/people', payload: { people: [{ name: 'Yesi Hong', tags: ['Graph Theory'], aliases: ['Y. Hong'] }, { name: 'Theo Tester' }] } })
+      const id = encodeURIComponent('홍예시')
+      await app.inject({ method: 'PUT', url: `/api/network/people/${id}/photo`, payload: { data: `data:image/jpeg;base64,${Buffer.from('me').toString('base64')}` } })
+      const merge = (payload: object) => app.inject({ method: 'POST', url: `/api/network/people/${id}/merge`, payload })
+      expect((await merge({ other: 'yesi-hong', name: 'Someone Else' })).statusCode).toBe(400)
+      expect((await merge({ other: '홍예시', name: '홍예시' })).statusCode).toBe(400)
+      expect((await merge({ other: 'nobody', name: '홍예시' })).statusCode).toBe(404)
+      expect((await merge({ other: 'yesi-hong', name: 'Yesi Hong' })).statusCode).toBe(200)
+
+      const { people } = (await app.inject({ method: 'GET', url: '/api/network' })).json()
+      expect(people.map((p: { name: string }) => p.name)).toEqual(['Yesi Hong', 'Ben Collaborator', 'Theo Tester'])
+      expect(people[0]).toMatchObject({ author: true, email: 'me@example.org', emails: ['hong@uni.example'], affiliations: ['Example University', 'Example Institute'], aliases: ['홍예시', 'Y. Hong'], tags: ['Graph Theory'], photo: expect.any(Number) })
+      expect((await app.inject({ method: 'GET', url: `/api/network/people/${id}` })).statusCode).toBe(404)
+      expect((await app.inject({ method: 'GET', url: '/api/latex-setup' })).json().authors[0].corresponding).toBe(true)
+    } finally {
+      fs.rmSync(photoFile(configDir, 'yesi-hong'), { force: true })
+      await app.inject({ method: 'PUT', url: '/api/authors', payload: { authors: before } })
+      await app.inject({ method: 'PUT', url: '/api/network/people', payload: { people: [] } })
+    }
+  })
+
   it('같은 논문은 DOI · arXiv · 제목 가운데 하나만 같아도 한 편으로 세고, 한글 제목의 다른 논문은 합치지 않는다', async () => {
     fs.writeFileSync(path.join(repo, 'refs.bib'), [
       '@article{a, title = {Same Work}, author = {Tester, Theo}, year = {2019}, doi = {10.1/a}}',
@@ -165,7 +221,7 @@ describe('새 논문 찾기 (실사용 앱: peoplePapersMs)', () => {
   afterEach(() => { vi.useRealTimers(); usePaperFetcher(async () => new Response('', { status: 599 })); useS2Wait((ms) => new Promise((r) => setTimeout(r, ms))) })
   const feed = (id: string, name: string) => `<feed><entry><id>http://arxiv.org/abs/${id}v1</id><published>${new Date().toISOString()}</published><title>Paper ${id}</title><author><name>${name}</name></author></entry></feed>`
 
-  it('사람마다 하루가 지난 것만 4초 간격으로 다시 찾고, 사람 페이지는 그 자리에서 찾으며, "이 사람 아님"은 목록에서 빠진다', async () => {
+  it('사람마다 하루가 지난 것만 4초 간격으로 다시 찾고, 사람 페이지는 그 자리에서 찾으며, 「제외」은 목록에서 빠진다', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     useS2Wait(async () => undefined)
     const configDir = path.join(tmp, 'config-live')

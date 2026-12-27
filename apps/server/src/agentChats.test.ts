@@ -210,7 +210,7 @@ describe('허락 규칙', () => {
     expect(judge(ctx(), 'Bash', { command: 'git push origin main' })).toMatchObject({ kind: 'ask', does: 'outside', once: true })
     expect(judge(ctx(), 'Bash', { command: 'cat /etc/hosts' })).toMatchObject({ does: 'outside' })
     expect(judge(ctx(), 'Bash', { command: 'cat /r/lib/concepts/a.md' }).kind).toBe('allow')
-    expect(judge(ctx(), 'WebFetch', { url: 'https://x' })).toMatchObject({ kind: 'ask', key: 'WebFetch', does: 'web', turnOn: 'web' })
+    expect(judge(ctx(), 'WebFetch', { url: 'https://example.org' })).toMatchObject({ kind: 'ask', key: 'WebFetch', does: 'web', turnOn: 'web' })
     expect(judge(ctx({ auto: () => ({ read: true, run: false, web: true }) }), 'WebSearch', { query: 'x' }).kind).toBe('allow')
     expect(judge(ctx(), 'TodoWrite', {}).kind).toBe('allow')
     expect(judge(ctx(), 'Task', { description: 'look' }).kind).toBe('allow')

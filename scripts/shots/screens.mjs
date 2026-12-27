@@ -178,6 +178,8 @@ export const DEFAULT_SCREENS = [
   ['agent-work-note-narrow', '#/agent/{chat}', '작업 설명 자세히', ['작업 현황 칸 버튼', '작업 설명 줄 펼치기', '작업 설명 내 말 보기']],
   // 작업 현황 「백그라운드 n」 (11/30 안 A): 허락을 기다리는 하위 에이전트(답하기) · 도는 명령(×) · 끝난 하위 에이전트(결과 한 줄). 끝난 대화의 응답에 일 셋과 카드를 넣는다 (shots.mjs)
   ['agent-jobs', '#/agent/{done}', '작업 현황 백그라운드', '작업 현황 칸 버튼'],
+  // 이 컴퓨터에 없는 프로젝트의 다른 컴퓨터 대화 (12/27 피드백): 이어 하기 단추 대신 까닭. 끝난 대화의 응답만 바꾼다 (shots.mjs)
+  ['agent-foreign-blocked', '#/agent/{done}', '다른 컴퓨터 대화'],
   // 앱이 다시 켜지며 끊긴 명령 (11/30 「앱 다시 시작 · 반영 대기」): 끝난 대화의 끝에 결과 없이 끊긴 명령 둘과 멈춤 줄을 넣는다 (shots.mjs)
   ['agent-restarted', '#/agent/{done}', '끊긴 명령'],
   // 한도에 걸려 다른 에이전트에 넘긴 대화 (명세 137): 넘김 상태 · 이어서 하는 대화 링크 · 묻지 않고 남겨 둔 카드 (shots.mjs)
@@ -330,6 +332,8 @@ export const DEFAULT_SCREENS = [
   // 중앙 대화 머리줄 ⋯ (12/1 사용자 결정): 보관 대신 「새로 시작」 하나 (제목 바꾸기 · 새로 시작 · 삭제)
   ['agent-central-menu', '#/agent/{central}', '대화 더 보기 항목', '대화 더 보기'],
   ['agent-central-changes', '#/agent/{central}', '[data-ui="작업 상태"]', '변경사항 칸 버튼'],
+  // 다른 컴퓨터의 중앙 대화 (12/27 피드백): 이어 하기 대신 까닭과 「지금 중앙으로」. 대화 응답만 바꿔 찍는다 (shots.mjs)
+  ['agent-central-other', '#/agent/shot-other-central', '지금 중앙으로'],
   // 검토 카드의 받을 대화 고르기 (12/1, 12/8부터 고르면 바로 넘김): 넘기기 옆 ▾ 메뉴에 이 대화(기본) · 다른 열린 대화 · 중앙. 중앙이 생긴 뒤에 찍고, 카드까지 내린 뒤 메뉴를 연다 (shots.mjs)
   ['agent-review-pass', '#/agent/{done}', '검토 카드'],
   // 피드백 카드 (12/1 「올리기 전에 그 대화에서 카드로 묻기」): 중앙이 남기려는 피드백을 입력란 위 카드로 묻는 모습, 「수정하기」로 연 고치기 칸, 답한 뒤 접힌 한 줄.
@@ -589,6 +593,8 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-list', '#/settings/agents/permissions', '대화 에이전트 묶음'],
   // 자동 검토 줄: 검토자 ▾ + 스위치. 예제 맥에는 Codex · Gemini가 없어 「검토할 다른 에이전트가 없어 나에게 묻습니다」
   ['settings-agent-auto-review', '#/settings/agents/permissions', '자동 검토'],
+  // 앱 피드백 묶음의 맨 아래 줄: 제안 검수를 하루에 저절로 여는 횟수 (12/27)
+  ['settings-agent-screens', '#/settings/agents/permissions', '에이전트 제안 검수'],
   // 앱이 정하는 값 (12/2): 동시 실행 수 「자동 (최대 3)」 · 자동 압축 기준 167k(처음 값)
   ['settings-agent-limits', '#/settings/agents/permissions', '앱이 정하는 값'],
   ['settings-alerts', '#/settings/alerts', '알림 묶음'],
@@ -613,6 +619,8 @@ export const DEFAULT_SCREENS = [
   // 설정 › 에이전트 › 공통 규칙 (10/18, 12/5 에이전트 아래로): 절마다 읽기, 연필로 연 원문 입력란
   ['settings-rules', '#/settings/agents/rules', '공통 규칙 묶음'],
   ['settings-rules-edit', '#/settings/agents/rules', '공통 규칙 원문', '[data-ui="공통 규칙 고치기"]'],
+  // 프로필 합치기 창 (12/27): 같은 연구자가 둘로 나뉜 프로필을 하나로. 사람 페이지의 다른 화면과 떨어뜨린다: 주소가 같으면 앞 화면의 창이 열린 채 남는다
+  ['person-merge', '#/network/ada-e-example', '프로필 합치기 창', '프로필 합치기'],
   ['network', '#/network', '사람 카드'],
   // 분야별로 묶은 분야 차례 (11/30): 고른 분야의 선택 표시가 보이게
   ['network-fields', '#/network', '사람 카드', '[data-ui="묶기"] button:nth-child(3)'],

@@ -6,13 +6,15 @@ import { Icon } from '../icons'
 import { go } from '../router'
 import { eulReul, HERE, plural, t } from '../i18n'
 import { qk } from '../queries'
+import { ExcludedPapers, excludeTip } from './ExcludedPapers'
+import { MergePersonDialog } from './MergePersonDialog'
 import { NewPapersSection } from './NewPapers'
 import { NoteAuthors } from './NoteAuthors'
 import { PersonCard } from './PersonCard'
 import { PersonEditDialog } from './PersonEditDialog'
 import { addedOf, announce, Avatar, FRESH, useMe, usePeople } from './people'
 import { Tag } from '../parts/Tag'
-import { IconButton, TextButton } from '../parts/Button'
+import { Button, IconButton, TextButton } from '../parts/Button'
 import { SecHead } from '../parts/PageHead'
 
 /** 이름으로 찾는 바깥 주소 (프로필의 "찾아보기") */
@@ -26,10 +28,16 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
   const { data, error } = useQuery({ queryKey: qk.person(id), queryFn: () => networkApi.person(id), ...FRESH })
   /** 프로필은 읽기로 보이고, 오른쪽 위 연필을 눌렀을 때만 고치는 칸이 열린다 (10/4 18:55·18:56). 주 연구 분야도 수정 창에서 고친다 (11/29: 읽는 화면에 ×와 「＋ 분야 추가」가 늘 열려 있었다) */
   const [editing, setEditing] = useState(false)
+  const [merging, setMerging] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
   if (error ?? peopleError) return <p className="muted">{(error ?? peopleError)!.message}</p>
   if (!data || !people) return <p className="muted">{t('불러오는 중…', 'Loading…')}</p>
-  const { person, papers, coauthors, appears } = data
+  const { person, papers, excluded, coauthors, appears } = data
   const isMe = me?.id === person.id
+  const setExcluded = async (paper: string, out: boolean) => {
+    setBusy(paper)
+    try { await networkApi.excludePaper(person.id, paper, out); announce() } catch (e) { onSaved(e instanceof Error ? e.message : String(e)) } finally { setBusy(null) }
+  }
 
   const save = async (next: PersonView[], message: string) => {
     try { await networkApi.savePeople(addedOf(next)); announce(); onSaved(message); return true } catch (e) { onSaved((e as Error).message); return false }
@@ -47,6 +55,7 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
       <section className="net-profile" data-ui="프로필">
         {/* 프로필 하나뿐인 화면이라 연필 · 제거는 가리키지 않아도 늘 보인다 (11/29: 빈 소속이 「연필을 눌러 적습니다」라고 하는데 연필이 숨어 있었다) */}
         <div className="net-profile-actions">
+          {people.length > 1 && <Button sm data-ui="프로필 합치기" title={t('같은 연구자의 프로필이 둘이면 하나로 합칩니다', 'Merge two profiles of the same researcher')} onClick={() => setMerging(true)}>{t('프로필 합치기', 'Merge profiles')}</Button>}
           <IconButton muted data-ui="저자 정보 고치기" title={t('수정 — 이름·소속·이메일·홈페이지·메모', 'Edit name, affiliation, email, homepage and memo')} aria-label={t('프로필 수정', 'Edit profile')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>
           {person.added && !person.author && <IconButton muted data-ui="사람 빼기" title={t('제거 — 네트워킹에서 뺍니다', 'Remove from Networking')} aria-label={t('네트워킹에서 제거', 'Remove from Networking')} onClick={() => void remove()}>{Icon.x}</IconButton>}
         </div>
@@ -57,6 +66,11 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
           </div>
         </div>
         {editing && <PersonEditDialog person={person} people={people} onDone={(nextId) => { setEditing(false); if (nextId && nextId !== person.id) go({ page: 'network', person: nextId }) }} onSaved={onSaved} />}
+        {merging && <MergePersonDialog person={person} people={people} onClose={() => setMerging(false)} onMerged={(nextId) => {
+          setMerging(false)
+          if (nextId !== person.id) go({ page: 'network', person: nextId })
+          announce(); onSaved(t('프로필을 합쳤습니다', 'Profiles merged'))
+        }} />}
         <dl className="net-facts">
           {/* 10/4 20:52 "소속도 아래로 내리고 이메일 위에": 이름 아래는 비우고 소속·이메일을 같은 줄 모양으로 */}
           <dt>{t('소속', 'Affiliation')}</dt>
@@ -87,7 +101,7 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
       {/* 10/4 20:49 "다른 저자와 관계를 나타내는 섹션": 함께 쓴 사람을 같은 사람 카드로 (노트 저자는 내 프로필 카드 안) */}
       <Relations people={people} coauthors={coauthors} />
       <section data-ui="그 사람의 논문">
-        <SecHead><h2>{t('노트 참고 문헌에 있는 논문', 'Papers in note references')}</h2><span className="count">{papers.length}</span></SecHead>
+        <SecHead><h2>{t('참고 문헌 수록 논문', 'Papers in references')}</h2><span className="count">{papers.length}</span></SecHead>
         {papers.length === 0
           ? <p className="muted">{t('아직 없습니다. 노트가 인용하는 references.bib나 프로젝트 bib에 이 사람이 저자인 논문이 들어오면 여기에 보입니다.', 'None yet. Papers by this person show here once they are in references.bib or a project bib that your notes cite.')}</p>
           : (
@@ -95,7 +109,7 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
               {papers.map((e) => {
                 const url = e.eprint ? `https://arxiv.org/abs/${e.eprint}` : e.doi ? `https://doi.org/${e.doi}` : undefined
                 return (
-                  <li key={e.key} data-ui="논문 줄" data-ui-item={e.key}>
+                  <li key={e.id} data-ui="논문 줄" data-ui-item={e.key}>
                     {url ? <TextButton className="solo net-title" href={url} target="_blank" rel="noreferrer" title={t('논문 페이지 열기', 'Open paper page')}>{e.title ?? e.key}</TextButton> : <span className="net-title">{e.title ?? e.key}</span>}
                     <div className="muted net-meta">
                       {[e.author?.replace(/\s+and\s+/g, ', '), [e.journal, e.year].filter(Boolean).join(' '), e.eprint && `arXiv:${e.eprint}`].filter(Boolean).join(' · ')}
@@ -104,12 +118,14 @@ export function PersonPage({ id, onSaved }: { id: string; onSaved(m: string): vo
                       {e.where.map((w, i) => w.rid
                         ? <TextButton key={i} onClick={() => go({ page: 'overview', rid: w.rid! })}>{w.title}</TextButton>
                         : <span key={i} className="muted">{w.title}</span>)}
+                      <TextButton disabled={busy === e.id} data-ui="논문 제외" title={excludeTip()} onClick={() => void setExcluded(e.id, true)}>{t('제외', 'Exclude')}</TextButton>
                     </div>
                   </li>
                 )
               })}
             </ol>
           )}
+        <ExcludedPapers papers={excluded.map((e) => ({ id: e.id, title: e.title ?? e.key }))} busy={busy} onRestore={(paper) => void setExcluded(paper, false)} />
       </section>
       <Appears appears={appears} />
     </div>

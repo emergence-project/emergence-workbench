@@ -70,7 +70,7 @@ export function AgentGuideHome({ data, onOpen }: { data: AgentEnvironments; onOp
   const guides = [bundle('rules'), bundle('skills'), docs.design && <DocBox key="design" doc={docs.design} onOpen={onOpen} />, bundle('manage')].filter(Boolean)
   return <div className="ag-guide" data-ui="에이전트 지침">
     <Head title={t('에이전트 지침', 'Agent guides')}>{t('에이전트는 일하는 환경에 따라 다른 글을 받습니다. 환경을 누르면 실제로 받는 글이 보입니다.', 'Agents receive different texts depending on where they work. Press an environment to read what it really receives.')}</Head>
-    <Boxes>{subs.map((s) => (s.to.kind === 'bundle' ? bundle(s.to.id) : s.to.kind === 'doc' && <Box key={s.key} ui="지침 글" title={s.name} sum={t('앱을 개발하는 에이전트가 맨 먼저 받습니다. 중앙과 프로젝트 대화는 받지 않습니다.', 'Agents that develop the app receive it first. Central and project conversations do not.')} onOpen={() => onOpen(s.to)} />))}</Boxes>
+    <Boxes>{subs.map((s) => (s.to.kind === 'bundle' ? bundle(s.to.id) : s.to.kind === 'doc' && <Box key={s.key} ui="지침 글" title={s.name} sum={t('앱을 개발하는 에이전트가 맨 먼저 받습니다. 중앙은 「작업 원칙」 절만 받고, 프로젝트 대화는 받지 않습니다.', 'Agents that develop the app receive it first. Central receives only its “Working principles” section, and project conversations do not receive it.')} onOpen={() => onOpen(s.to)} />))}</Boxes>
     <Section title={t('환경', 'Environments')} count={data.envs.length}>
       <Boxes tight>{subs.flatMap(({ key, name, to }) => {
         const e = to.kind === 'env' && data.envs.find((x) => x.id === to.id)
@@ -117,14 +117,14 @@ const LAYER: Record<EnvFile['layer'], () => string> = {
 }
 
 /** 받는 글 파일 한 줄. 앱이 넣는 글은 대화가 받은 글을 그 자리에 펼치고, 에이전트가 직접 읽는 글은 그 글을 연다 */
-function FileRow({ f, project, onOpen }: { f: EnvFile; project?: string; onOpen(): void }) {
+function FileRow({ f, project, part, onOpen }: { f: EnvFile; project?: string; /** 그 글의 「작업 원칙」 절만 받는다 (중앙의 AGENTS.md, agentGuide.ts workingPrinciples) */ part?: boolean; onOpen(): void }) {
   const [shown, setShown] = useState(false)
   const file = baseName(f.path), fold = f.text !== null
   const edit = f.layer === 'user' ? { label: t('공통 규칙에서 수정 ›', 'Edit in Common rules ›'), to: { page: 'settings', part: 'agents', sub: 'rules' } as const }
     : f.layer === 'repo' && project && project !== LIBRARY_RID ? { label: t('프로젝트 정보의 규칙 ›', 'Rules in project info ›'), to: { page: 'agents', rid: project } as const } : undefined
   return <li><Card link line data-ui="받는 글 파일" onClick={() => (fold ? setShown(!shown) : onOpen())}
     top={<><span className="ag-doc-ico" aria-hidden>{Icon.manuscript}</span><TextButton inherit className="kcard-title" aria-expanded={fold ? shown : undefined}>{f.title}</TextButton>
-      <span className="ag-doc-meta">{f.changed && <Tag>{t('새 버전에서 바뀜', 'Changed in the new version')}</Tag>}{file !== f.title && file !== 'SKILL.md' && <code className="ag-doc-file" title={f.path}>{file}</code>}{f.layer === 'forms' && !fold ? LAYER.skill() : LAYER[f.layer]()}</span></>} />
+      <span className="ag-doc-meta">{f.changed && <Tag>{t('새 버전에서 바뀜', 'Changed in the new version')}</Tag>}{file !== f.title && file !== 'SKILL.md' && <code className="ag-doc-file" title={f.path}>{file}</code>}{part ? t('「작업 원칙」 절만 받음', 'Only its “Working principles”') : f.layer === 'forms' && !fold ? LAYER.skill() : LAYER[f.layer]()}</span></>} />
     {shown && <div className="ag-original" data-ui="받는 글 원문"><pre>{f.text}</pre>{edit && <TextButton sm onClick={() => go(edit.to)}>{edit.label}</TextButton>}</div>}
   </li>
 }
@@ -214,7 +214,7 @@ function EnvBody({ e, onOpen }: { e: AgentEnvironment; onOpen: Open }) {
   const names = (xs: { name: string }[]) => xs.map((s) => s.name).join(' · ')
   const none = t('없음', 'None')
   const folded = (f: EnvFile) => dev && bundleOf(f) !== undefined
-  const row = (f: EnvFile) => <FileRow key={f.path} f={f} project={e.project?.id} onOpen={() => onOpen({ kind: 'doc', path: f.path })} />
+  const row = (f: EnvFile) => <FileRow key={f.path} f={f} project={e.project?.id} part={kind === 'central' && f.path === 'AGENTS.md'} onOpen={() => onOpen({ kind: 'doc', path: f.path })} />
   return <>
     <Section title={t('글 파일', 'Text files')} count={e.files.length} more={e.chars !== null && e.tokens !== null && <span className="muted info-more" data-ui="늘 받는 길이">{t(`늘 받는 길이 ${e.chars.toLocaleString()}자 · 약 ${e.tokens.toLocaleString()}토큰`, `Always ${e.chars.toLocaleString()} characters, about ${e.tokens.toLocaleString()} tokens`)}</span>}>
       <Boxes tight>

@@ -43,13 +43,13 @@ export async function askServer(cfg: ServerConfig, path: string, init: { method?
   return json
 }
 
-/** 서버의 값 하나를 쓰는 설정 › 에이전트의 칸: 피드백을 언제 맡기나 · 언제 합치나 · 한 차례 한도 */
-export const FEEDBACK_KEYS = ['feedback', 'merge', 'minutes'] as const
+/** 서버의 값 하나를 쓰는 설정 › 에이전트의 칸: 피드백을 언제 맡기나 · 언제 합치나 · 한 차례 한도 · 제안 검수를 저절로 여는 횟수(서버만 연다, 12/27) */
+export const FEEDBACK_KEYS = ['feedback', 'merge', 'minutes', 'screens'] as const
 /** 서버와 맞추면(sync: on, 12/1) 함께 서버의 값을 쓰는 칸: 에이전트 상한 · 자동 허용 · 하는 일(per) · 자동 검토 · 새 대화의 시작 권한 · 모델 · 노력(kinds) · 「묻지 않게 바꾸기」를 누른 환경(free, 명세 138) · 새 설치의 시작 권한 표식(start, 12/26) · 앱이 정하는 값(limits, 12/2) */
 export const SYNCED_KEYS = ['per', 'review', 'kinds', 'free', 'start', 'limits'] as const
 type Shared = Pick<AgentSettings, 'per' | 'review' | 'kinds' | 'free' | 'start' | 'limits'>
 type FeedbackPart = Pick<AgentSettings, (typeof FEEDBACK_KEYS)[number]>
-export const pickFeedback = (s: AgentSettings): FeedbackPart => ({ feedback: s.feedback, merge: s.merge, minutes: s.minutes })
+export const pickFeedback = (s: AgentSettings): FeedbackPart => ({ feedback: s.feedback, merge: s.merge, minutes: s.minutes, screens: s.screens })
 /** 바꿀 값을 서버로 보낼 것(shared)과 이 맥에 둘 것(rest)으로 나눈다. synced = 서버와 맞춘 맥이면 per · review도 서버로 */
 export function splitFeedback<T extends object>(body: T, synced = false): { shared: Record<string, unknown>; rest: Record<string, unknown> } {
   const keys: readonly string[] = synced ? [...FEEDBACK_KEYS, ...SYNCED_KEYS] : FEEDBACK_KEYS
