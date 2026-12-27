@@ -27,6 +27,20 @@
    "reason": "상한 값을 적음",
    "by": "claude",
    "at": "2026-12-01T09:05:00.000Z"
+  },
+  {
+   "id": "sample-3",
+   "key": "concept:graph-coloring",
+   "target": {
+    "kind": "concept",
+    "id": "graph-coloring"
+   },
+   "title": "Graph coloring",
+   "before": "평면이면 5색으로 충분함. 차수 낮은 v 빼고 칠한 다음 Kempe로 바꿔서 다시 넣으면 됨",
+   "after": "평면이면 5색으로 충분함. 차수 낮은 v 빼고 칠한 다음 Kempe로 바꿔서 다시 넣으면 됨\n\nFour colors are also enough, but the known proofs check many cases by computer.",
+   "reason": "4색 정리를 더함",
+   "by": "codex",
+   "at": "2026-12-01T09:10:00.000Z"
   }
  ]
 }

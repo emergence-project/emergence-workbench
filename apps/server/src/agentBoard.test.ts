@@ -72,6 +72,14 @@ describe('중앙이 관리하는 대화', () => {
     expect(k({}, [ask()], false)).toBe(true)
     expect(k({}, [ask({ plan: '1. 하나' })])).toBe(true)
   })
+
+  it('질문 카드는 바로 사용자 차례이고, 허락 카드로 펼치지 않게 wait · ask를 주지 않는다 (12/27 피드백)', () => {
+    const questions = [{ question: '어느 쪽으로 할까요?', header: '쪽', multi: false, options: [{ label: 'A' }, { label: 'B' }] }]
+    const row = boardKid(chat('k', { state: 'waiting', items: [ask({ tool: 'AskUserQuestion', summary: '어느 쪽으로 할까요?', does: undefined, questions } as Partial<Extract<ChatItem, { kind: 'ask' }>>)] }), { central: true })
+    expect(row).toMatchObject({ turn: true, now: '어느 쪽으로 할까요?' })
+    expect(row).not.toHaveProperty('wait')
+    expect(row).not.toHaveProperty('ask')
+  })
 })
 
 describe('지금 하는 일', () => {

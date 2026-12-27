@@ -124,6 +124,46 @@ await caseOf('bell-count-clear-of-neighbor', async (page) => {
   assert(n.x + n.width <= next.x, `The count (right ${n.x + n.width}) runs under the feedback button (left ${next.x})`)
 })
 
+// 작업 화면은 뒤에 있는 탭도 그려 둔다. 뒤에 있는 대화 탭은 떠 있는 것도 본 것도 아니다: 알림 배너와 소리를 빼지 않고, 앞으로 꺼낼 때 본 것이 된다 (12/27, agentSeen.ts useMarkSeen)
+await caseOf('hidden-chat-tab-not-seen', async (page) => {
+  const { id } = (await (await api.post('/api/agent-chats', { data: { rid, text: '뒤에 있는 탭 사례', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat
+  for (let i = 0; i < 80 && (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.state !== 'idle'; i++) await delay(100)
+  await page.addInitScript(([key, chat]) => {
+    if (localStorage.getItem(key)) return
+    const tab = { k: 'chat', chat }
+    localStorage.setItem(key, JSON.stringify({ panes: [{ tabs: [{ k: 'changes' }, tab], active: 'changes' }, { tabs: [], active: null }], focus: 0, split: false, homeOff: true, ctx: false, frac: 0.5, ctxWidth: 300, v: 2 }))
+  }, [`rw-ws-${rid}`, id])
+  const seen = () => page.evaluate((chat) => chat in (JSON.parse(localStorage.getItem('rw-agent-seen') ?? '{}').ids ?? {}), id)
+  await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}/changes`)
+  // 뒤 탭의 대화도 다 읽혀 그려졌다
+  await page.locator('.ac-tab .ac-chat').waitFor({ state: 'attached' })
+  await delay(1000)
+  assert.equal(await page.locator('.ac-tab').isVisible(), false, 'The chat tab should be behind another tab')
+  assert.equal(await seen(), false, 'A chat in a hidden tab was marked as seen')
+  await page.locator('[data-ui="탭 하나"]').nth(1).click()
+  await page.locator('.ac-tab').waitFor()
+  await delay(500)
+  assert.equal(await seen(), true, 'The chat was not marked as seen when its tab came to the front')
+})
+
+// 에이전트 제안의 「합칠 곳」 링크는 처음 연 제안으로 돌아갈 때도 그 제안을 펼친다 (12/27, Proposals.tsx). 서로를 가리키는 합침 둘을 끼워 오간다
+await caseOf('proposal-link-back', async (page) => {
+  const body = await (await api.get('/api/proposals/reports')).json()
+  const first = body.reports.find((r) => r.screen)
+  assert(first, 'The sample needs a screened report')
+  const ids = ['r-20261227-000001-aaaaaa', 'r-20261227-000002-bbbbbb']
+  const reports = ids.map((id, i) => ({ ...first, id, answers: [], rejected: undefined, state: '합침', screen: { ...first.screen, verdict: '합침', into: ids[1 - i] } }))
+  await page.route(`${base.origin}/api/proposals/reports`, (route) => route.fulfill({ json: { ...body, reports } }))
+  await page.goto(`${base.href}#/feedback/proposals/${ids[0]}`)
+  const link = (into) => page.locator('[data-ui="검수 판정"] [data-ui="합칠 곳"]', { hasText: into })
+  await link(ids[1]).waitFor()
+  // 다른 제안은 줄을 눌러 펼친다: 주소만 바뀌고 화면이 아는 주소는 처음 것 그대로다
+  await page.locator(`[data-ui="제안 줄"][data-ui-item="${ids[1]}"]`).click()
+  await link(ids[0]).click()
+  // 처음 연 제안이 다시 펼쳐져 그 판정 줄이 보인다
+  await link(ids[1]).waitFor()
+})
+
 // 라이브러리가 GitHub와 갈라지면 종에 한 줄이 있고, 누르면 설정 › 라이브러리 관리로 가고, 「합치기」가 끝나면 그 줄이 없어진다 (12/26).
 // 합쳤지만 올리지 못했으면 종의 줄 · 안내 · 단추가 갈라짐이 아니라 「올리기」를 말한다.
 // 예제 라이브러리는 GitHub에 이어져 있지 않아 저장소 답을 가로챈다. 진짜 합치기는 서버 시험(libraryGitStart.test.ts)이 본다

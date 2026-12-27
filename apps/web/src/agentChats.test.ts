@@ -132,7 +132,7 @@ describe('에이전트 입력란', () => {
     expect(log.map((e) => [e.n, e.kind])).toEqual([[1, 'think'], [2, 'steps'], [3, 'think'], [4, 'steps']])
     expect(log[1]).toMatchObject({ until: at(5) })
     expect(log[3]).toMatchObject({ until: at(9) })
-    expect(blocks.map((b) => (b.kind === 'proc' ? `${b.from}-${b.to}` : b.kind === 'edits' ? b.kind : b.item.kind))).toEqual(['user', '1-4', 'text'])
+    expect(blocks.map((b) => (b.kind === 'proc' ? `${b.from}-${b.to}` : b.kind === 'edits' || b.kind === 'stopped' ? b.kind : b.item.kind))).toEqual(['user', '1-4', 'text'])
     expect(procName(1, 4)).toBe('과정 1–4')
     expect(procSummary(log)).toBe('8초 동안 일함 · 읽기 3번')
   })

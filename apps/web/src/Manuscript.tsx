@@ -191,14 +191,15 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   const { saver, state: save, editing, view, titleDraft, setTitleDraft, notice, setNotice } = edit
   /** 열린 편집기의 본문을 바깥에서 바뀐 글로 바꾼다 */
   const replace = useRef<((body: string) => void) | null>(null)
-  const load = useCallback((msg?: string, discard = false) => reread(saver, () => rapi.readPart(file), (d) => {
+  /** onDiscard를 주면 고침을 버리고 편집기를 닫는다 (「파일 다시 읽기」) */
+  const load = useCallback((msg?: string, onDiscard?: () => void) => reread(saver, () => rapi.readPart(file), (d) => {
     saver.load(d.content, d.hash)
     // 고치는 중이면 열린 편집기의 글도 곧바로 바꾼다 (여기 오면 저장하지 않은 고침이 없다). 화면을 먼저 그려, 그사이 적은 글이 옛 글 위에 놓이지 않게 한다
     flushSync(() => setText(d.content))
-    if (!discard) replace.current?.(d.content.slice(frontMatterEnd(d.content)))
-    if (discard) { edit.setEditing(false); setTitleDraft(null) }
+    if (!onDiscard) replace.current?.(d.content.slice(frontMatterEnd(d.content)))
+    else { edit.setEditing(false); setTitleDraft(null); onDiscard() }
     if (msg) setNotice(msg)
-  }, { discard }).catch((e: Error) => setNotice(e.message)), [rapi, file, saver, setNotice]) // eslint-disable-line react-hooks/exhaustive-deps -- edit의 setEditing은 바뀌지 않는다
+  }, { discard: !!onDiscard }).catch((e: Error) => setNotice(e.message)), [rapi, file, saver, setNotice]) // eslint-disable-line react-hooks/exhaustive-deps -- edit의 setEditing은 바뀌지 않는다
   useEffect(() => { void load() }, [load])
   useFileEvents(bus, saver, (e) => (e.type === 'note' && e.research === rid && e.file === file ? e.hash : undefined), {
     gone: () => setNotice(t('이 노트 파일이 지워졌습니다.', 'This note file was deleted.')),
@@ -232,7 +233,8 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
     await tools.endEdit()
   }
   const finish = () => edit.finish((draft) => { setText(saver.text); return afterEdit(draft) })
-  const reload = () => void load(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.'), true)
+  // 편집기를 닫으므로 편집 완료처럼 잠시 푼 잠금을 다시 건다
+  const reload = () => void load(t('파일을 다시 읽었습니다. 이 화면에서 저장하지 않은 고침은 버렸습니다.', 'Reloaded the file. Unsaved edits on this screen were discarded.'), () => void tools.endEdit())
   const restoreDraft = async (d: Draft) => {
     if (!(await tools.beginEdit())) return
     saver.restore(d)

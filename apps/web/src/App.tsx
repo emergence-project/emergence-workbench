@@ -49,7 +49,8 @@ import { useLibraryMain } from './projectMain'
 import { batchInvalidation, fileNotice, invalidationKeys, qk, rareCall, slowInvalidationKeys } from './queries'
 import { recordWrites } from './useRecordActions'
 import { noteOfRoute, ResearchNav } from './Sidebar'
-import { usePhone, usePhoneCloses, useGlobalRight, useLeftSide, useStoredFlag } from './phoneLayout'
+import { ChatRailPlace, toggleChatSide, useChatSideOpen } from './chatRail'
+import { useNarrow, usePhone, usePhoneCloses, useGlobalRight, useLeftSide, useStoredFlag } from './phoneLayout'
 import { applyUi, cachedUi } from './ui'
 import { useScreenLayout } from './useScreenLayout'
 import { useFlashToast } from './useFlashToast'
@@ -235,12 +236,13 @@ export function App() {
   /** 사이드바를 쓰는 전역 화면 (지식: 개념노트 목록) */
   const globalSide = globalPageOf(route.page)?.side
   const globalRightAble = globalRightHere.current = !!globalPageOf(route.page)?.right?.(route)
-  // 오른쪽 사이드바가 없는 전역 화면은 그 자리에서 에이전트와 대화한다 (11/16 "모든 페이지에서 오른쪽 사이드바로", AgentSide.tsx). 에이전트 화면(새 대화 · 중앙)은 터미널만 (이 컴퓨터에서 연 화면, 11/19). 대화를 연 에이전트 화면은 대화 머리의 「>_」가 오른쪽 칸을 터미널로 바꾸고 「터미널에서 실행」도 그 칸이 받는다 (WorkAside.tsx의 useSideColumn, 11/19 B1)
+  // 오른쪽 사이드바가 없는 전역 화면은 그 자리에서 에이전트와 대화한다 (11/16 "모든 페이지에서 오른쪽 사이드바로", AgentSide.tsx). 에이전트 화면(새 대화 · 중앙)은 터미널만 (이 컴퓨터에서 연 화면, 11/19). 대화를 연 에이전트 화면은 자기 칸(이 대화 · 작업 현황 · 변경사항 · 터미널)이 있고 「터미널에서 실행」도 그 칸이 받는다 (WorkAside.tsx의 useSideColumn, 11/19 B1): 창은 레일의 자리와 상단바 단추만 준다 (chatRail.tsx, 12/27). 폭 900px 이하에는 그 칸도 레일도 없다
   const terminalHere = useTerminalAvailable(), agentCol = agentColHere.current = route.page === 'agent' && !!route.id && ![CENTRAL_PAGE, OUTPUTS_PAGE, CHATS_PAGE, REPO_PAGE].includes(route.id), agentSideAble = agentSideHere.current = globalPage && !globalRightAble && (route.page !== 'agent' || (terminalHere && !agentCol)), agentSideShown = agentSideAble && agentSide
+  const narrow = useNarrow(), chatSide = useChatSideOpen(), chatRail = agentCol && !narrow
   const showSide = (!globalPage && !!rid && sideOpen) || (!!globalSide && sideOpen)
-  const rightOpenNow = globalPage ? (agentSideAble ? agentSide : globalRight) : layout.ctx, toggleRight = () => { if (agentSideAble) setAgentSide((v) => !v); else if (globalPage) setGlobalRight((v) => !v); else setLayout((l) => ({ ...l, ctx: !l.ctx })) }
+  const rightOpenNow = chatRail ? chatSide : globalPage ? (agentSideAble ? agentSide : globalRight) : layout.ctx, toggleRight = () => { if (chatRail) toggleChatSide(); else if (agentSideAble) setAgentSide((v) => !v); else if (globalPage) setGlobalRight((v) => !v); else setLayout((l) => ({ ...l, ctx: !l.ctx })) }
   // 오른쪽 레일 (11/28): 버튼 하나가 오른쪽 사이드바의 칸 하나. 사이드바가 닫혀 있을 때 보일 칸은 화면 종류로 정한다(열려 있으면 사이드바가 알린다, noteScreen.ts의 useRightSlotsOwner)
-  const rightAble = (!!rid && !globalPage) || globalRightAble || agentSideAble
+  const rightAble = (!!rid && !globalPage) || globalRightAble || agentSideAble || chatRail
   // 열린 것에 정보가 없으면(주제 · 프로젝트 첫 화면 · PDF 등) 정보 칸 버튼을 보이지 않는다 (11/28 틀 「빈 칸을 열어 두지 않는다」)
   const focusPane = layout.panes[layout.split ? layout.focus : 0], focusTab = homeShown(layout, route.page) ? undefined : focusPane?.tabs.find((x) => tabKey(x) === focusPane.active)
   // 작업 탭의 이름은 작업 목록에서 온다 (taskTitles). 목록이 오면 탭 줄을 다시 그린다: 폰은 사이드바가 목록을 읽지 않는다 (12/26)
@@ -398,7 +400,7 @@ export function App() {
           </div>
         )}</CrashScreen>
         {agentSideShown && <aside className="agent-side" data-ui="에이전트 사이드바"><AgentSideBody onSaved={flash} terminalOnly={route.page === 'agent'} chatId={route.page === 'agent' ? route.id : undefined} /><SideResize edge="right" /></aside>}
-        {rightAble && <RightRail rid={globalPage ? null : rid} fallback={rightFallback} open={rightOpenNow} onPick={pickRight} />}
+        {chatRail ? <ChatRailPlace /> : rightAble && <RightRail rid={globalPage ? null : rid} fallback={rightFallback} open={rightOpenNow} onPick={pickRight} />}
       </div>
 
       {quickMemo && rapi && summary && (() => {

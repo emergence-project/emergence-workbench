@@ -67,6 +67,69 @@ describe.skipIf(process.platform === 'win32')('격리 설정', () => {
     expect(s.filesystem.denyWrite).not.toContain(own)
   })
 
+  // 12/27 피드백
+  it('본체가 이 작업 폴더를 되가리킬 때만 worktree로 본다', () => {
+    const root = path.join(tmp, 'forged'), other = path.join(root, 'other'), theirs = path.join(root, 'theirs'), g = path.join(other, '.git')
+    fs.mkdirSync(other, { recursive: true }); git(other, 'init', '-q'); git(other, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'a'); git(other, 'worktree', 'add', '-q', theirs)
+    const mine = (name: string, dotGit: (cwd: string) => string) => { const cwd = path.join(root, name); fs.mkdirSync(cwd); fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${dotGit(cwd)}\n`); return cwd }
+    const fake = (dir: string, cwd: string, common: string) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'commondir'), common); fs.writeFileSync(path.join(dir, 'gitdir'), path.join(cwd, '.git')); return dir }
+    const closed = (cwd: string) => { const f = sandboxFor(base({ cwd }))!.filesystem; expect(f.allowWrite, cwd).toEqual([]); return f.denyWrite }
+    expect(closed(mine('inside', (c) => fake(path.join(c, 'fake'), c, g)))).toContain(g)
+    expect(closed(mine('stolen', () => path.join(g, 'worktrees/theirs')))).toEqual(expect.arrayContaining([g, path.join(g, 'worktrees/theirs')]))
+    expect(closed(mine('missing', () => path.join(g, 'worktrees/none')))).toContain(g)
+    const bare = path.join(root, 'bare.git'); git(root, 'clone', '-q', '--bare', other, bare)
+    expect(closed(mine('missing-bare', () => path.join(bare, 'worktrees/none')))).toContain(bare)
+    const body = (dir: string, cwd: string) => { const w = fake(path.join(dir, 'worktrees/x'), cwd, '../..'); fs.symlinkSync(path.join(g, 'objects'), path.join(dir, 'objects')); return w }
+    closed(mine('body-in', (c) => body(path.join(c, 'body'), c)))
+    closed(mine('body-out', (c) => body(path.join(root, 'body'), c)))
+    // 본체가 작업 폴더 밖에 있어야 한다는 검사만 따로 (링크 없음)
+    closed(mine('body-plain', (c) => fake(path.join(c, 'body/worktrees/x'), c, '../..')))
+    // 본체가 작업 폴더를 품을 때: 작업 폴더는 막지 않고, 본체의 커밋이 쓰는 곳과 훅 · 설정은 막는다
+    const inBare = path.join(bare, 'mine'); fs.mkdirSync(inBare); fs.writeFileSync(path.join(inBare, '.git'), `gitdir: ${path.join(bare, 'worktrees/none')}\n`)
+    const kept = closed(inBare)
+    expect(kept).toEqual(expect.arrayContaining(['objects', 'refs', 'logs', 'HEAD', 'index', 'packed-refs', 'worktrees', 'hooks', 'config'].map((n) => path.join(bare, n))))
+    for (const d of kept) expect(inBare === d || inBare.startsWith(`${d}/`), d).toBe(false)
+    // 같은 자리의 진짜 worktree는 열린다
+    const real = path.join(bare, 'real'); git(bare, 'worktree', 'add', '-q', '-b', 'r', real)
+    expect(sandboxFor(base({ cwd: real }))!.filesystem.allowWrite).toEqual([path.join(bare, 'worktrees/real'), ...['objects', 'refs', 'logs'].map((n) => path.join(bare, n))])
+    const link = path.join(root, 'link'); fs.mkdirSync(link); fs.symlinkSync(path.join(theirs, '.git'), path.join(link, '.git'))
+    expect(closed(link)).toContain(g)
+    // 진짜 worktree는 그대로 열린다. 상대 경로로 적은 것도
+    const own = path.join(g, 'worktrees/theirs'), opened = [own, ...['objects', 'refs', 'logs'].map((d) => path.join(g, d))]
+    expect(sandboxFor(base({ cwd: theirs }))!.filesystem.allowWrite).toEqual(opened)
+    fs.writeFileSync(path.join(theirs, '.git'), `gitdir: ${path.relative(theirs, own)}\n`); fs.writeFileSync(path.join(own, 'gitdir'), `${path.relative(own, path.join(theirs, '.git'))}\n`)
+    expect(sandboxFor(base({ cwd: theirs }))!.filesystem.allowWrite).toEqual(opened)
+  })
+
+  it('하위 저장소: 제 git 폴더를 통째로 막지 않고(전과 같다), 하위 저장소의 worktree는 커밋이 쓰는 곳을 연다', () => {
+    const root = path.join(tmp, 'subs'), lib = path.join(root, 'lib'), top = path.join(root, 'top'), wt = path.join(root, 'sub-wt'), id = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid']
+    for (const d of [lib, top]) { fs.mkdirSync(d, { recursive: true }); git(d, 'init', '-q'); git(d, ...id, 'commit', '-q', '--allow-empty', '-m', 'a') }
+    git(top, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'sub')
+    const sub = path.join(top, 'sub'), g = path.join(top, '.git/modules/sub')
+    // 제 저장소에서 도는 대화: 하위 저장소의 git 폴더를 막는 칸은 전부터 있던 modules 뿐이다
+    expect(sandboxFor(base({ cwd: top }))!.filesystem.denyWrite).not.toContain(path.join(top, '.git'))
+    const s = sandboxFor(base({ cwd: sub }))!.filesystem
+    expect(s.allowWrite).toEqual([])
+    expect(s.denyWrite).toContain(path.join(g, 'hooks'))
+    expect(s.denyWrite).not.toContain(g)
+    git(sub, 'worktree', 'add', '-q', '-b', 'w', wt)
+    expect(sandboxFor(base({ cwd: wt }))!.filesystem.allowWrite).toEqual([path.join(g, 'worktrees/sub-wt'), ...['objects', 'refs', 'logs'].map((d) => path.join(g, d))])
+  })
+
+  it('worktrees라는 이름이 들어도 보통 저장소 · 하위 저장소면 제 git 폴더를 통째로 막지 않는다', () => {
+    const root = path.join(tmp, 'named'), repo = path.join(root, 'worktrees'), lib = path.join(root, 'lib'), top = path.join(root, 'top'), id = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid']
+    for (const d of [repo, lib, top]) { fs.mkdirSync(d, { recursive: true }); git(d, 'init', '-q'); git(d, ...id, 'commit', '-q', '--allow-empty', '-m', 'a') }
+    git(top, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'worktrees/x')
+    for (const [cwd, g] of [[repo, path.join(repo, '.git')], [path.join(top, 'worktrees/x'), path.join(top, '.git/modules/worktrees/x')]] as const) {
+      expect(gitDirsOf(cwd)).toEqual({ gitDir: g, commonDir: g })
+      const f = sandboxFor(base({ cwd }))!.filesystem
+      expect(f.allowWrite).toEqual([])
+      expect(f.denyWrite).toEqual(expect.arrayContaining([path.join(g, 'hooks'), path.join(g, 'config')]))
+      // 제 git 폴더나 그것을 품은 폴더, 커밋이 쓰는 곳이 막히지 않는다
+      for (const p of [g, ...['objects', 'refs', 'logs', 'index', 'HEAD'].map((n) => path.join(g, n))]) expect(f.denyWrite.filter((d) => p === d || p.startsWith(`${d}/`)), p).toEqual([])
+    }
+  })
+
   it('훅 폴더는 git 이 푼 값으로 (core.hooksPath · 뒤에 적은 값 · 주석), husky 의 .husky/_ 는 그 위 폴더까지', async () => {
     const repo = path.join(tmp, 'hp')
     fs.mkdirSync(repo); git(repo, 'init', '-q')
@@ -221,11 +284,10 @@ describe('격리 안의 명령이 인터넷에 나갈 때 (SandboxNetworkAccess)
   const ctx = (o: Partial<PolicyCtx> = {}): PolicyCtx => ({ rid: 'p', write: 'notes', mode: 'edit', planOk: false, scope: { kind: 'project' }, repo: '/w/p', readable: [], claimedBy: () => undefined, ...o })
   const webOn = { auto: () => ({ read: true, run: false, web: true }) }
   const webOff = { auto: () => ({ read: true, run: true, web: false }) }
-  it('「웹 보기」가 켜져 있으면 지나가고, 꺼져 있으면 호스트마다 묻는다 (「늘」은 그 호스트만, 대소문자는 하나로)', () => {
+  it('「웹 보기」가 켜져 있으면 지나가고, 꺼져 있으면 호스트마다 묻는다 (「늘」은 「웹 보기」를 켠다, 전에 허락한 호스트 열쇠는 그 호스트만, 대소문자는 하나로)', () => {
     expect(judge(ctx(webOn), 'SandboxNetworkAccess', { host: 'pypi.org' }).kind).toBe('allow')
     const v = judge(ctx(webOff), 'SandboxNetworkAccess', { host: 'PyPI.org' })
-    expect(v).toMatchObject({ kind: 'ask', key: 'net:pypi.org', does: 'web' })
-    expect(v.kind === 'ask' && v.turnOn).toBeFalsy()
+    expect(v).toMatchObject({ kind: 'ask', key: 'net:pypi.org', does: 'web', turnOn: 'web' })
     const always = { ...webOff, always: (k: string) => k === 'net:pypi.org' }
     expect(judge(ctx(always), 'SandboxNetworkAccess', { host: 'pypi.org' }).kind).toBe('allow')
     expect(judge(ctx(always), 'SandboxNetworkAccess', { host: 'evil.example' }).kind).toBe('ask')

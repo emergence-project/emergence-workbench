@@ -87,11 +87,24 @@ function PlacedSuggestions({ list, doc, body }: { list: EditSuggestion[]; doc: R
       for (const s of list) {
         const host = hosts.get(s.id)!
         if (host.isConnected && root.contains(host)) {
-          const block = host.classList.contains('is-line') ? host.previousElementSibling : host.parentElement
+          let block = host.classList.contains('is-line') ? host.previousElementSibling : host.parentElement
+          while (block?.classList.contains('ns-host')) block = block.previousElementSibling
           at.set(s.id, block ? blocks.indexOf(block) : -1)
           continue
         }
         moved = true
+        // 같은 문단의 제안이 여럿이면(다른 대화의 새 문단, 12/27) 칠은 하나를 함께 쓰고 태그를 앞 제안의 태그 뒤에 나란히 둔다
+        const twins = list.filter((o) => o.id !== s.id && o.before === s.before && o.section === s.section && (at.get(o.id) ?? -1) >= 0)
+        const twin = twins[twins.length - 1]
+        if (twin) {
+          const beside = hosts.get(twin.id)!
+          host.classList.toggle('is-line', beside.classList.contains('is-line'))
+          beside.after(host)
+          at.set(s.id, at.get(twin.id)!)
+          const mark = el.querySelector<HTMLElement>(`[data-ns-id="${CSS.escape(twins[0]!.id)}"]`)
+          if (mark) mark.dataset.nsAlso = [mark.dataset.nsAlso, s.id].filter(Boolean).join(' ')
+          continue
+        }
         const key = placeKey(s.before)
         const block = key ? blocks.find((c) => !(c instanceof HTMLElement && c.querySelector(':scope > [data-ns-id]')) && !(c instanceof HTMLElement && c.dataset.nsId) && shownHas(c.textContent ?? '', key)) : undefined
         at.set(s.id, block ? blocks.indexOf(block) : -1)
@@ -133,7 +146,7 @@ function PlacedSuggestions({ list, doc, body }: { list: EditSuggestion[]; doc: R
       el.removeEventListener('click', press)
       hosts.forEach((h) => h.remove())
       el.querySelectorAll<HTMLElement>('.ns-hl').forEach((hl) => hl.replaceWith(...hl.childNodes))
-      el.querySelectorAll<HTMLElement>('.ns-hl-block').forEach((b) => { b.classList.remove('ns-hl-block', 'on'); delete b.dataset.nsId })
+      el.querySelectorAll<HTMLElement>('.ns-hl-block').forEach((b) => { b.classList.remove('ns-hl-block', 'on'); delete b.dataset.nsId; delete b.dataset.nsAlso })
     }
   }, [hosts, list, body])
   // 수정 검토 칸이 같은 차례로 카드를 보이게 알린다. 본문이 내려가면(다른 문서 · 고치기) 차례를 거둔다(칸은 온 차례로 보인다)
@@ -144,7 +157,7 @@ function PlacedSuggestions({ list, doc, body }: { list: EditSuggestion[]; doc: R
   useEffect(() => {
     const el = body.current
     if (!el) return
-    el.querySelectorAll<HTMLElement>('[data-ns-id]').forEach((m) => m.classList.toggle('on', m.dataset.nsId === focus))
+    el.querySelectorAll<HTMLElement>('[data-ns-id]').forEach((m) => m.classList.toggle('on', !!focus && (m.dataset.nsId === focus || !!m.dataset.nsAlso?.split(' ').includes(focus))))
   }, [focus, placed, body])
   // 카드에서 「노트에서 이 자리로」를 눌렀다: 그 문단을(못 찾은 제안은 맨 위의 태그를) 가운데로. 문단을 다 끼운 뒤에 간다
   useEffect(() => {

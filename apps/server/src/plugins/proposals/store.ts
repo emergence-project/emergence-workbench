@@ -7,13 +7,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   ANSWER_DIR, answerBlock, levelOf, parseReportFile, RAISE_MAX, REPORT_DIR, REPORT_ID, reportBlock, reportFeedbackText, reportIdOf,
-  replayReports, sameOpenReport, SCREEN_DIR, screenBlock, stampOf,
+  replayReports, sameOpenReport, SCREEN_DIR, screenBlock, screeningsOf, stampOf,
 } from '@rw/core/plugins/proposals'
 import { type Report, type ReportAnswerBody, type ReportBody, type ReportSaved, type ScreenItem } from '@rw/core/contract/proposals'
 import { writeAtomic } from '../../fsutil.js'
-import { appendFeedback } from '../../feedback.js'
+import { appendFeedback, listAllFeedback } from '../../feedback.js'
 import { copyMockups } from '../../feedbackMockups.js'
+import { git } from '../../git.js'
 import { t } from '../../i18n.js'
+import { locate } from '../../pathsync.js'
 import { WorkbenchError } from '../../workbench.js'
 
 const FILE_RE = /^\d{4}-\d{2}-\d{2}\.md$/
@@ -33,6 +35,9 @@ function readDir(dir: string): ReturnType<typeof parseReportFile> {
 export function listReports(fbDir: string): Report[] {
   return replayReports(readDir(path.join(fbDir, REPORT_DIR)), readDir(path.join(fbDir, SCREEN_DIR)), readDir(path.join(fbDir, ANSWER_DIR)))
 }
+
+/** 판정을 남긴 검수 대화들 (모든 컴퓨터의 것) */
+export const listScreenings = (fbDir: string): ReturnType<typeof screeningsOf> => screeningsOf(readDir(path.join(fbDir, SCREEN_DIR)))
 
 /** 날짜 파일 끝에 항목 하나를 덧붙인다 (파일은 지우지 않는다: 한쪽이 지운 파일에 다른 쪽이 덧붙이면 항목 단위로 합치지 못한다) */
 function append(dir: string, date: string, block: string): void {
@@ -60,9 +65,10 @@ export function addReport(fbDir: string, b: ReportBody, now = new Date(), worktr
 /**
  * 판정을 받아 줄지 보는 데 쓰는 것 (부르는 쪽이 대화 · 피드백에서 채운다, 12/2 피드백 「검수 대화」).
  * told(at) = 사용자가 이 검수 대화에 at 뒤로 글을 썼나 (검수가 틀렸다고 지적한 뒤에만 자기 판정을 다시 한다).
- * closed(key) = 반영이 끝난(닫힌) 피드백 키인가 (닫힌 피드백에는 합치지 않는다: 합치면 사용자에게 다시 오지 않는다)
+ * closed(key) = 반영이 끝난(닫힌) 피드백 키인가 (닫힌 피드백에는 합치지 않는다: 합치면 사용자에게 다시 오지 않는다).
+ * byUser = 사용자가 「지금 검수」로 연 검수인가 (판정에 적어, 다른 컴퓨터도 저절로 여는 횟수에 세지 않게 한다)
  */
-export interface ScreenCheck { told?: (at: string) => boolean; closed?: (key: string) => boolean }
+export interface ScreenCheck { told?: (at: string) => boolean; closed?: (key: string) => boolean; byUser?: boolean }
 
 /**
  * 다시 판정할 수 있는 보고인가: 이 검수 대화가 내린 판정이고, 사용자가 받기 · 거절 · 복원하지 않았고, 그 판정 뒤에 사용자가 이 대화에 글을 썼다.
@@ -108,11 +114,29 @@ export function screenReports(fbDir: string, chat: string, items: ScreenItem[], 
   const when = stampOf(now)
   const dir = path.join(fbDir, SCREEN_DIR)
   const verdictOf = (id: string) => (redo.has(id) ? all.find((x) => x.id === id)?.screen?.verdict : undefined)
-  append(dir, when.date, items.map((s) => screenBlock(when, nonce(), chat, s, verdictOf(s.id))).join('\n\n'))
+  append(dir, when.date, items.map((s) => screenBlock(when, nonce(), chat, s, verdictOf(s.id), check.byUser)).join('\n\n'))
   return { saved: items.length, raised }
 }
 
-/** 사용자의 답 (화면). 받음이면 피드백 원문에 항목 하나를 쓰고 그 키를 적는다 */
+/** 이 보고를 받아 만든 피드백 항목의 키 (둘 이상이면 가장 먼저 만든 것) */
+const feedbackOf = (fbDir: string, id: string): string | undefined => listAllFeedback(fbDir).filter((e) => e.report === id).at(-1)?.key
+
+/**
+ * GitHub에서 마지막으로 가져온 답 파일에 이 보고의 「받음」이 있나 (12/27). 받아 온 것을 이 컴퓨터의 사본에 합치지 못했을 때만 본다:
+ * 그때 이 컴퓨터의 파일만 보면 다른 컴퓨터에서 이미 받은 보고가 아직 열린 것으로 보인다. key = 그때 만든 피드백
+ */
+export async function acceptedUpstream(fbDir: string, id: string): Promise<{ key?: string } | null> {
+  if (!REPORT_ID.test(id)) return null
+  try {
+    const { top, rel } = await locate(fbDir)
+    // 찾지 못하면 git grep이 1로 끝나 아래 catch로 간다
+    const found = await git(top, ['grep', '-h', '-A', '1', '-F', '-e', `· 받음 · ${id} ·`, '@{upstream}', '--', `${rel ? `${rel}/` : ''}${ANSWER_DIR}`])
+    const key = /^- 피드백: (.+)$/m.exec(found)?.[1]
+    return { ...(key && { key }) }
+  } catch { return null }
+}
+
+/** 사용자의 답 (화면). 받음이면 피드백 원문에 항목 하나를 쓰고 그 키를 적는다. 이 보고로 만든 항목이 이미 있으면 새로 쓰지 않고 그 항목을 잇는다 (12/27) */
 export function answerReport(fbDir: string, id: string, b: ReportAnswerBody, now = new Date(), version?: string): Report {
   if (!REPORT_ID.test(id)) throw new WorkbenchError(404, t('그런 보고가 없습니다', 'No such report'))
   const r = listReports(fbDir).find((x) => x.id === id)
@@ -123,7 +147,8 @@ export function answerReport(fbDir: string, id: string, b: ReportAnswerBody, now
   if (b.answer === '의견' && !b.note?.trim()) throw new WorkbenchError(400, t('의견 글이 필요합니다', 'The note is required'))
   const when = stampOf(now)
   let key: string | undefined
-  if (b.answer === '받음') {
+  if (b.answer === '받음') key = feedbackOf(fbDir, id)
+  if (b.answer === '받음' && !key) {
     const e = appendFeedback(fbDir, { kind: levelOf(r).type, target: r.target ?? '(부위 없음)', text: reportFeedbackText(r), ...(version && { version }) }, now, { report: r.id })
     key = `${e.date} ${e.time} ${e.target}${e.n > 1 ? ` #${e.n}` : ''}`
   }

@@ -147,7 +147,7 @@ export const isDue = (j: Job, now: number) => !j.stopped && (!j.looked || now - 
 
 /** 그 폴더가 받은 main의 글. 바로 가기는 글이 아니다 */
 export const mainText = (dir: string, p: string): Promise<string | null> => textAt(dir, 'refs/remotes/origin/main', p)
-const textAt = async (dir: string, at: string, p: string): Promise<string | null> => {
+export const textAt = async (dir: string, at: string, p: string): Promise<string | null> => {
   const m = /^(\d+) blob ([0-9a-f]+)\t/.exec(await git(dir, ['ls-tree', at, '--', p], { timeout: GIT_TIMEOUT.read }))
   return m && m[1] !== '120000' ? (await blob(dir, m[2]!)) : null
 }

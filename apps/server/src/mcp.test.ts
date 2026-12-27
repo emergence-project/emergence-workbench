@@ -297,7 +297,7 @@ describe('MCP 입구 (읽기)', () => {
     const ok = await c.callTool({ name: 'edit_note', arguments: { project: 'p1', file: 'workbench/notes/a/note.md', baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타', small: true }], summary: 'fix' } })
     expect(textOf(ok)).toContain('New hash: h2')
     expect(textOf(ok)).toMatch(/1 small fix\(es\) written.*do not mention them.*1 edit\(s\) were NOT written.*once, at the end/)
-    expect(textOf(ok)).toContain('a small fix went beyond one paragraph or 30 changed characters. Do not send them again')
+    expect(textOf(ok)).toContain('a small fix went beyond one paragraph or the small fixes in one paragraph changed more than 30 characters in total. Do not send them again')
     expect(sent[0]).toEqual({ url: 'http://127.0.0.1:1/api/agent-edits/write', body: { target: { kind: 'note', rid: 'p1', file: 'workbench/notes/a/note.md' }, baseHash: 'h1', edits: [{ old: 'a', new: 'b', reason: '오타', small: true }], summary: 'fix', agent: 'test' } })
     const refused = await c.callTool({ name: 'edit_concept', arguments: { id: 'x', baseHash: 'h', edits: [{ old: 'a', new: 'b', reason: '오타' }] } })
     expect(refused.isError).toBe(true)
@@ -385,7 +385,15 @@ describe('MCP 입구 (읽기)', () => {
       expect(doc).toContain('small: true')
       expect(doc).not.toContain('approved: true')
       expect(doc).toContain('concept-<id>')
+      // 근거 검사 (명세 144 C3): 견주는 도구와 그 칸 · 연결을 적는 꼴 · 논문을 받지 않음
+      for (const s of ['`read_paper_text`', '`find`', 'p. 3]`', '\\cite[p.~3]{', '#claim=C-05&mark=']) expect(doc).toContain(s)
     }
+    expect(ko).toMatch(/## 5\. 근거 검사[^]*스무 곳[^]*\*\*맞음\.\*\*[^]*\*\*다름\.\*\*[^]*\*\*확인 못 함\.\*\*/)
+    expect(en).toMatch(/## 5\. Source check[^]*twenty[^]*\*\*Agrees\.\*\*[^]*\*\*Differs\.\*\*[^]*\*\*Could not check\.\*\*/)
+    // 지침에 적은 도구 꼴의 이름(밑줄이 든 소문자)은 하나도 빠짐없이 실제 도구다
+    for (const doc of [ko, en]) for (const [, name] of doc.matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)) expect(tools).toContain(name)
+    const paperTool = (await c.listTools()).tools.find((x) => x.name === 'read_paper_text')!
+    expect(Object.keys(paperTool.inputSchema.properties ?? {})).toContain('find')
     // 연결할 때의 안내에도 한 줄
     expect(INSTRUCTIONS).toContain('part: "proofread"')
   })

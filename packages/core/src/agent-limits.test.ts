@@ -3,12 +3,21 @@ import { describe, expect, it } from 'vitest'
 import { COMPACT_DEFAULTS, COMPACT_PCTS, compactAtOf, compactPctOf, compactWindowFor, normalizeAgentSettings, pctFromOldWindow } from './agent-settings.js'
 
 describe('자동 압축 기준', () => {
-  it('처음 값은 중앙 15% · 그 밖의 대화 30%', () => {
+  it('처음 값은 중앙 15% · 그 밖의 대화 40% (12/27, 전에는 30%)', () => {
     const s = normalizeAgentSettings({})
     expect(s.limits).toBeUndefined()
     expect(compactPctOf(s.limits, true)).toBe(15)
-    expect(compactPctOf(s.limits, false)).toBe(30)
-    expect(COMPACT_DEFAULTS).toEqual({ central: 15, other: 30 })
+    expect(compactPctOf(s.limits, false)).toBe(40)
+    expect(COMPACT_DEFAULTS).toEqual({ central: 15, other: 40 })
+    // 처음 값은 고를 수 있는 값이다
+    for (const p of Object.values(COMPACT_DEFAULTS)) expect(COMPACT_PCTS).toContain(p)
+  })
+
+  it('직접 고른 값은 처음 값이 바뀌어도 그대로 두고, 40%도 고를 수 있다', () => {
+    const picked = normalizeAgentSettings({ limits: { compactOtherPct: 30 } })
+    expect(picked.limits).toEqual({ compactOtherPct: 30 })
+    expect(compactPctOf(picked.limits, false)).toBe(30)
+    expect(normalizeAgentSettings({ limits: { compactCentralPct: 40 } }).limits).toEqual({ compactCentralPct: 40 })
   })
 
   it('% → Claude Code의 창: 응답 몫을 더해 모델 창의 정확히 그 %에서 요약하고, 모델 창을 넘지 않고 10만보다 작지 않다', () => {
@@ -33,7 +42,7 @@ describe('자동 압축 기준', () => {
     expect(pctFromOldWindow(150_000)).toBe(10) // 11.7%
     expect(pctFromOldWindow(200_000)).toBe(15) // 16.7%
     expect(pctFromOldWindow(300_000)).toBe(30) // 26.7%
-    expect(pctFromOldWindow(500_000)).toBe(50) // 46.7%
+    expect(pctFromOldWindow(500_000)).toBe(50) // 46.7% (40%보다 50%가 가깝다)
     // 같은 거리(12.5%: 10과 15 사이 가운데)면 높은 쪽
     expect(pctFromOldWindow(158_000)).toBe(15)
   })

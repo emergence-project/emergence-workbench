@@ -14,7 +14,8 @@ import { promisify } from 'node:util'
 import { z } from 'zod'
 import { keptWords, type Keep } from './appDocsJob.js'
 import { boxedClone } from './appBox.js'
-import { readIn, writeIn } from './gitBox.js'
+import { writeIn } from './gitBox.js'
+import { worktreeDiff } from './worktreeDiff.js'
 import { writePlace } from './agentPlaces.js'
 import { describePr, dropTaken, openPrs, openTaken, readyToMerge, takenRecord, writeTaken, type OpenAsk, type Opened, type OpenPr } from './appTake.js'
 import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone.js'
@@ -23,6 +24,7 @@ import { markPushed, markTheirs, pushWork, worktreeRestore, worktreeSnapshot } f
 import { clean, keepMockups, keptMockups, pushed, REMADE_HERE, restoreMockups, type Gh } from './appWorktreeTidy.js'
 import { localChecks, LOCAL_CHECKS, type LocalCheck } from './appLocalChecks.js'
 import { failedRun } from './ciLog.js'
+import { orRest, restChecks, restMergeable, restPrs } from './ghRest.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
@@ -41,7 +43,8 @@ export interface AppCheck { name: string; state: string; link?: string }
 /** conflict = PR이 main과 부딪혀 시험 CI(pull_request)가 시작하지 않았다 (12/25) */
 export interface AppChecks { pr?: number; checks: AppCheck[]; done: boolean; ok: boolean; log?: string; conflict?: true }
 /** 작업 폴더에서 main 갈래 이후 바뀐 파일 하나 (올린 것 · 올리지 않은 것 · 새 파일 모두). patch = 그 파일의 git diff (줄임) */
-export interface FileDiff { file: string; added: number; removed: number; patch: string }
+/** cut = patch에 바뀐 코드가 전부 있지 않다 (한도에서 자름 · 글이 아님 · 읽지 못함) */
+export interface FileDiff { file: string; added: number; removed: number; patch: string; cut?: true }
 /** 작업 폴더 한 때의 모습 (되돌리기): 그때 파일 전부의 git tree와 HEAD */
 export interface Snap { tree: string; head: string }
 
@@ -96,8 +99,8 @@ export interface AppWork {
   shot(dir: string, branch: string, name: string): Promise<Buffer | null>
   /** 개인 저장소 사본의 폴더 (피드백 대화가 공개용 자리를 묻지 않고 읽는다, personalReadable). 12/4 D3 전에는 그 안의 개인 규칙 파일이었다 */
   personal?: string
-  /** 작업 폴더에서 바뀐 파일 (명령으로 고친 것도 대화에 보이려고) */
-  diff?(dir: string): Promise<FileDiff[]>
+  /** 작업 폴더에서 바뀐 파일 (명령으로 고친 것도 대화에 보이려고). max = 파일마다 읽을 글자 수 (깊은 검토는 크게 준다) */
+  diff?(dir: string, max?: number): Promise<FileDiff[]>
   /** 작업 폴더의 지금 모습을 찍어 둔다 (무시하는 파일은 빼고 새 파일은 넣는다) */
   snapshot?(dir: string): Promise<Snap>
   /** 찍어 둔 모습으로 파일과 브랜치를 되돌린다 (되돌리기 전의 모습은 refs/rewound에 남긴다). 바뀐 파일 수를 돌려준다 */
@@ -276,7 +279,8 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
   const at = (dir: string) => (fs.existsSync(dir) && !boxedClone(dir) ? dir : root)
   const prOf = async (dir: string, branch: string): Promise<{ number: number; url: string } | undefined> => {
     // gh의 --head는 이름만 본다: fork의 같은 이름 브랜치에서 연 PR은 이 대화의 것이 아니다
-    const one = HeadPrs.parse(JSON.parse(await ghRun(at(dir), ['pr', 'list', '--state', 'open', '--head', branch, '--json', 'number,url,isCrossRepository']))).find((p) => !p.isCrossRepository)
+    const d = at(dir), prs = await orRest(ghRun, d, async () => HeadPrs.parse(JSON.parse(await ghRun(d, ['pr', 'list', '--state', 'open', '--head', branch, '--json', 'number,url,isCrossRepository']))), () => restPrs(ghRun, d, branch))
+    const one = prs.find((p) => !p.isCrossRepository)
     return one && { number: one.number, url: one.url }
   }
   // 앱 저장소(root)를 바꾸는 git은 저장소 잠금 안에서: 앱 업데이트와 겹치면 엉킨다 (안정성 검토 #1). remove · dropBranch도 이 안에서 부른다
@@ -419,12 +423,9 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
     async checks(dir, branch) {
       const pr = await prOf(dir, branch)
       if (!pr) return { checks: [], done: false, ok: false }
-      let rows: CheckRow[] = []
-      try {
-        rows = JSON.parse(await ghRun(at(dir), ['pr', 'checks', String(pr.number), '--json', 'name,state,link'])) as CheckRow[]
-      } catch (e) {
-        rows = checkRowsOfError(e)
-      }
+      // GraphQL 호출 한도가 찼으면 REST로 읽는다 (12/27 피드백, ghRest.ts): 전에는 한도가 풀릴 때까지 모든 대화의 app_checks가 500이었다
+      const d = at(dir)
+      const rows = await orRest(ghRun, d, () => ghRun(d, ['pr', 'checks', String(pr.number), '--json', 'name,state,link']).then((o) => JSON.parse(o) as CheckRow[], checkRowsOfError), () => restChecks(ghRun, d, pr.number))
       // CI가 돌지 않는 PR (바뀐 파일이 모두 워크플로 경로 밖): 빠른 검사를 지났으니 건너뜀 한 줄로 끝난 것으로 본다
       const outside = async () => {
         if (!profile.ciPaths) return false
@@ -437,7 +438,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       let ok = done && checks.every((c) => OK.has(c.state))
       // 나온 검사가 모두 통과했어도(또는 아직 없어도) 시험 검사가 없으면 통과가 아니다 (12/25): main과 부딪혔으면 그렇다고 알리고(풀어야 CI가 시작한다), 아니면 CI가 아직 시작하지 않은 것으로 본다
       if (profile.testCheck && (ok || !checks.length) && !checks.some((c) => c.name === profile.testCheck) && !(ok && await outside())) {
-        const v = await ghRun(at(dir), ['pr', 'view', String(pr.number), '--json', 'mergeable']).then((o) => Mergeable.parse(JSON.parse(o)).mergeable, () => undefined)
+        const v = await orRest(ghRun, d, async () => Mergeable.parse(JSON.parse(await ghRun(d, ['pr', 'view', String(pr.number), '--json', 'mergeable']))).mergeable, () => restMergeable(ghRun, d, pr.number)).catch(() => undefined)
         if (v === 'CONFLICTING') {
           return { pr: pr.number, checks, done: true, ok: false, conflict: true,
             log: `This pull request conflicts with main, so the test CI (${profile.testCheck}) did not start. Call app_sync to merge main, resolve and commit the conflicts, check, and call app_submit again.` }
@@ -503,31 +504,6 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       } catch { return null } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
     },
   }
-}
-
-const MAX_PATCH = 6000
-/** 글까지 읽어 보일 새 파일의 수: 넘으면 이름만 (하나씩 읽는 동안 서버가 멈추지 않게) */
-const MAX_NEW = 200
-
-/** 작업 폴더의 바뀐 파일: main과 갈라진 곳부터 지금 파일까지 (커밋 · 올리지 않은 것 · 새 파일) */
-export async function worktreeDiff(dir: string): Promise<FileDiff[]> {
-  const base = (await git(dir, ['merge-base', 'HEAD', 'origin/main']).catch(() => 'HEAD')).trim() || 'HEAD'
-  const out: FileDiff[] = []
-  for (const line of (await git(dir, ['diff', '--numstat', base])).split('\n')) {
-    const m = line.match(/^(\S+)\t(\S+)\t(.+)$/)
-    if (!m) continue
-    const file = m[3]!
-    const patch = (await git(dir, ['diff', base, '--', file]).catch(() => '')).slice(0, MAX_PATCH)
-    out.push({ file, added: Number(m[1]) || 0, removed: Number(m[2]) || 0, patch })
-  }
-  for (const [i, file] of (await git(dir, ['ls-files', '--others', '--exclude-standard'])).split('\n').filter(Boolean).entries()) {
-    if (i >= MAX_NEW) { out.push({ file, added: 0, removed: 0, patch: '' }); continue }
-    const text = readIn(dir, file)?.toString('utf8').slice(0, MAX_PATCH)
-    if (text === undefined || text.includes('\0')) continue
-    const lines = text.split('\n')
-    out.push({ file, added: lines.length, removed: 0, patch: `@@ -0,0 +1,${lines.length} @@\n${lines.map((l) => `+${l}`).join('\n')}` })
-  }
-  return out
 }
 
 /** 예제 모드 · 테스트: git · gh 없이 빈 폴더와 정해 둔 PR */

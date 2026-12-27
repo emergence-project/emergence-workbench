@@ -13,11 +13,12 @@ describe('자동 압축 창', () => {
   })
   it('중앙 대화는 중앙의 %, 그 밖의 대화는 그 밖의 %', () => {
     expect(compactWindowOfChat(undefined, true, [])).toBe(183_000)
-    expect(compactWindowOfChat(undefined, false, [])).toBe(333_000)
+    expect(compactWindowOfChat(undefined, false, [])).toBe(433_000)
     const limits = { compactCentralPct: 10, compactOtherPct: 50 }
     expect(compactWindowOfChat(limits, true, [])).toBe(133_000)
     expect(compactWindowOfChat(limits, false, [])).toBe(533_000)
-    // 창이 20만인 모델을 쓴 대화: 30%는 9.3만 창이라 Claude Code가 받는 가장 작은 값 10만
-    expect(compactWindowOfChat(undefined, false, [result(200_000)])).toBe(100_000)
+    // 창이 20만인 모델을 쓴 대화: 40%는 11.3만 창, 30%는 9.3만 창이라 Claude Code가 받는 가장 작은 값 10만
+    expect(compactWindowOfChat(undefined, false, [result(200_000)])).toBe(113_000)
+    expect(compactWindowOfChat({ compactOtherPct: 30 }, false, [result(200_000)])).toBe(100_000)
   })
 })

@@ -32,6 +32,8 @@ async function caseOf(name, run) {
   const browser = await chromium.launch(chromiumLaunch([]))
   const page = await (await browser.newContext({ viewport: { width: 1400, height: 860 }, reducedMotion: 'reduce' })).newPage()
   page.setDefaultTimeout(20000)
+  // 화면 언어를 미리 정해 둔다(input-drafts.mjs와 같게): 비어 있으면 영어로 떴다가 설정을 받은 뒤 한 번 다시 읽혀, 그 전에 연 메뉴가 사라진다 (12/27 CI)
+  await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.route((u) => /^\/api\/agent-chats\/[^/]+$/.test(u.pathname), async (route) => {
@@ -157,17 +159,14 @@ await caseOf('pick-capture-note', async (page, name) => {
   await check(page, name, await scrollTo(page, '.note-ask p', 0.8))
 })
 
-// 피드백을 등록할 때 가리킨 「등록」 단추의 말풍선이 뒤 화면의 글을 덮고 찍혔다 (12/26)
-await caseOf('feedback-capture-no-tip', async (page, name) => {
-  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
-  await page.locator('[data-ui="대화 줄들"] > li').nth(50).waitFor({ state: 'attached' })
+/** 그 자리에 피드백 창을 열어 등록할 준비까지 한다. post는 등록 단추, posted()는 눌러서 함께 보낸 그림 (저장하지는 않는다) */
+async function feedbackAt(page, name, spot) {
   let image = ''
   await page.route(/\/api\/feedback$/, (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
     image = route.request().postDataJSON().image
     return route.fulfill({ status: 500, json: { error: 'Not saved in this test' } })
   })
-  const spot = await scrollTo(page, '[data-ui="대화 줄들"] li p', 0.5)
   await page.locator('[data-feedback-ui].fb-toggle').first().click()
   await page.mouse.click(spot.x, spot.y)
   await page.locator('[data-ui="보낼 곳 메뉴"] [role="menuitem"]').filter({ hasText: '피드백으로' }).click()
@@ -175,14 +174,25 @@ await caseOf('feedback-capture-no-tip', async (page, name) => {
   await pop.locator('textarea').fill('시험')
   await pop.locator('.fb-kind [role="radio"]').first().click()
   const post = pop.locator('button[data-tip="⌘↵"]')
+  return { post, async posted() {
+    await post.click()
+    for (let i = 0; i < 80 && !image; i++) await page.waitForTimeout(250)
+    assert(image, 'The feedback was not posted with a picture')
+    await fs.writeFile(`${out}/${name}-posted.jpg`, Buffer.from(image.split(',')[1] ?? '', 'base64'))
+    return image
+  } }
+}
+
+// 피드백을 등록할 때 가리킨 「등록」 단추의 말풍선이 뒤 화면의 글을 덮고 찍혔다 (12/26)
+await caseOf('feedback-capture-no-tip', async (page, name) => {
+  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+  await page.locator('[data-ui="대화 줄들"] > li').nth(50).waitFor({ state: 'attached' })
+  const { post, posted } = await feedbackAt(page, name, await scrollTo(page, '[data-ui="대화 줄들"] li p', 0.5))
   await post.hover()
   const tip = page.locator('.tip-layer')
   await tip.waitFor()
   const r = await tip.boundingBox(), dark = await tip.evaluate((el) => getComputedStyle(el).backgroundColor)
-  await post.click()
-  for (let i = 0; i < 80 && !image; i++) await page.waitForTimeout(250)
-  assert(image, 'The feedback was not posted with a picture')
-  await fs.writeFile(`${out}/${name}-posted.jpg`, Buffer.from(image.split(',')[1] ?? '', 'base64'))
+  const image = await posted()
   // 말풍선 자리에서 말풍선 바탕색인 점의 비율: 말풍선이 찍히면 절반을 넘고, 뒤 화면의 글자만으로는 넘지 않는다
   const part = await page.evaluate(async ({ image, r, dark }) => {
     const img = new Image(); img.src = image; await img.decode()
@@ -198,6 +208,46 @@ await caseOf('feedback-capture-no-tip', async (page, name) => {
   assert(part < 0.4, `The tooltip of the post button is in the picture (${Math.round(part * 100)}%)`)
 })
 
+// 표의 줄이 실제보다 높게 찍혀 줄 끝의 단추와 어긋났다 (12/27): 칸이 접히는 좁은 폭에서 그림 속 줄의 자리 · 높이를 화면과 견준다.
+// 늘어난 것은 WebKit뿐이고 이 검사는 크롬으로 돌아서, 그 원인인 칸의 높이가 그림에 남지 않았는지도 본다
+await caseOf('feedback-capture-table', async (page, name) => {
+  await page.setViewportSize({ width: 1000, height: 860 })
+  await page.addInitScript(() => {
+    const real = XMLSerializer.prototype.serializeToString
+    XMLSerializer.prototype.serializeToString = function (node) { const s = real.call(this, node); if (s.includes('foreignObject')) document.documentElement.dataset.shot = s; return s }
+  })
+  await page.goto(new URL('#/feedback', base).href)
+  await page.locator('[data-ui="피드백 갈래"] [role="radio"]').nth(1).click()
+  await page.locator('[data-ui="제안 검수"]').first().click()
+  await page.locator('[data-ui="제안 검수 고르기"] [role="menuitemradio"]').nth(3).click()
+  await page.locator('[data-ui="제안 줄"]').nth(2).waitFor()
+  await page.waitForTimeout(500)
+  const head = await page.locator('[data-ui="에이전트 제안 표"] thead').boundingBox()
+  assert(head)
+  const { posted } = await feedbackAt(page, name, { x: head.x + 60, y: head.y + 10 })
+  await posted()
+  const got = await page.evaluate(async () => {
+    const rows = (root) => [...root.querySelectorAll('table[data-ui="에이전트 제안 표"] tr')].map((tr) => { const r = tr.getBoundingClientRect(); return { top: r.top, height: r.height } })
+    const real = rows(document)
+    const frame = document.createElement('iframe')
+    frame.style.cssText = `position:fixed;left:0;top:0;width:${innerWidth}px;height:${innerHeight}px;border:0`
+    document.documentElement.append(frame)
+    const doc = frame.contentDocument
+    if (!doc) return null
+    doc.open(); doc.write('<!doctype html><body style="margin:0"></body>'); doc.close()
+    const body = new DOMParser().parseFromString(document.documentElement.dataset.shot ?? '', 'image/svg+xml').querySelector('foreignObject > *')
+    if (!body) return null
+    doc.body.append(doc.adoptNode(body))
+    await doc.fonts.ready
+    return { real, shot: rows(doc), sized: [...doc.querySelectorAll('td, th')].filter((c) => c instanceof (doc.defaultView ?? window).HTMLElement && c.style.height !== 'auto').length }
+  })
+  assert(got && got.real.length > 3, 'No table in the picture')
+  if (process.env.RW_TEST_LOG) console.log(name, JSON.stringify(got))
+  assert.equal(got.shot.length, got.real.length)
+  got.real.forEach((r, i) => assert(Math.abs(r.top - (got.shot[i]?.top ?? NaN)) < 1.5 && Math.abs(r.height - (got.shot[i]?.height ?? NaN)) < 1.5, `Row ${i} of the picture is at another place (${JSON.stringify({ screen: r, picture: got.shot[i] })})`))
+  assert.equal(got.sized, 0, 'Table cells keep a fixed height in the picture: WebKit adds the baseline shift to it')
+})
+
 // 글을 끌어서 고른 그림 (12/26 반려 「드래그했는데 넓이는 맞고 시작점과 끝점이 잘못됨」): 짧게 끌기 · 끄는 채로 굴리기(시작한 글자가 그대로) ·
 // 목록을 벗어나 입력란 위에서 놓기(끝점이 목록 안에 남음)
 for (const [name, end, wheel] of /** @type {[string, number, number][]} */ ([['pick-capture-drag', 90, 0], ['pick-capture-drag-wheel', 90, 200], ['pick-capture-drag-out', 0, 0]])) {
@@ -210,6 +260,49 @@ for (const [name, end, wheel] of /** @type {[string, number, number][]} */ ([['p
     await check(page, name, p, { x: p.x + 60, y: end ? p.y + end : input.y + 10 }, wheel)
   })
 }
+
+// 옆으로만 구르는 칸(코드 · 넓은 표)에서 시작한 끌기 (12/27): 그 칸을 벗어나 아래 글까지 고른다
+await caseOf('pick-drag-out-of-code', async (page) => {
+  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+  const p = await scrollTo(page, '[data-ui="대화 줄들"] li[data-at] ul li', 0.5)
+  const bottom = await page.evaluate(({ x, y }) => {
+    const el = document.elementFromPoint(x, y)?.closest('li')
+    if (!el) return 0
+    el.style.overflowX = 'auto'
+    return el.getBoundingClientRect().bottom
+  }, p)
+  await page.locator('[data-ui="화면 고르기"]').filter({ visible: true }).last().click()
+  await page.mouse.move(p.x, p.y)
+  await page.mouse.down()
+  await page.mouse.move(p.x + 60, p.y + 90, { steps: 6 })
+  const end = await page.evaluate(() => getSelection()?.getRangeAt(0).getBoundingClientRect().bottom ?? 0)
+  await page.mouse.up()
+  assert(bottom && end > bottom + 10, `The selection stops at the block it started in (${end} / ${bottom})`)
+})
+
+// 고르고 바로 보내기 (12/27): 그림을 찍는 동안 보내도 고른 부위와 그림이 그 메시지에 실리고, 입력란에 칩이 남지 않는다
+await caseOf('pick-capture-send', async (page) => {
+  /** @type {any} */
+  let sent
+  await page.route(/\/api\/agent-chats\/[^/]+\/[a-z]+$/, (route) => {
+    const body = route.request().method() === 'POST' ? route.request().postDataJSON() : null
+    if (body?.text === '이 부분 고쳐 줘') sent ??= body
+    return route.fallback()
+  })
+  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+  const p = await scrollTo(page, '[data-ui="대화 줄들"] li[data-at] ul li', 0.5)
+  const input = page.locator('.ac-composer textarea').filter({ visible: true }).first()
+  await input.fill('이 부분 고쳐 줘')
+  await page.locator('[data-ui="화면 고르기"]').filter({ visible: true }).last().click()
+  await page.mouse.move(p.x, p.y)
+  await page.mouse.click(p.x, p.y)
+  await page.locator('[data-ui="보낼 곳 메뉴"] [role="menuitem"]').first().click()
+  await input.press('Meta+Enter')
+  for (let i = 0; i < 100 && !sent; i++) await page.waitForTimeout(100)
+  assert(sent, 'The message was not sent')
+  assert.deepEqual([sent.attach?.map((a) => a.kind), sent.images?.length], [['element'], 1])
+  await page.locator(CHIP).first().waitFor({ state: 'detached' })
+})
 
 // 피드백 표 안에 펼친 대화에서 끌기 (반려한 화면): 목록이 아니라 바깥 화면이 내려간다
 await caseOf('pick-capture-feedback', async (page, name) => {

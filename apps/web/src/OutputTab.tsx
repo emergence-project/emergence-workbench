@@ -11,7 +11,8 @@ import { go } from './router'
 import { useOutputCommentTo } from './outputComments'
 import { canEditText, takeWantedEdit, useOutputEdit, useWantsEdit } from './outputEdit'
 import { OutputEditor } from './OutputEditor'
-import { OutputToNote, putInOpenNote } from './OutputToNote'
+import { SlideTools, type SlideNow } from './SlideEditor'
+import { OutputToNote,putInOpenNote } from './OutputToNote'
 import { CommentBox, useViewComments } from './ViewComments'
 import { useOutputLook } from './outputLook'
 import { stepZoom, ZOOM_MAX, ZOOM_MIN } from './viewZoom'
@@ -92,6 +93,7 @@ function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focu
   const [zoom, setZoom] = useState(1)
   const [seen, setSeen] = useState<number>()
   const [toNote, setToNote] = useState(false)
+  const [slide, setSlide] = useState<SlideNow | null>(null)
   const a = useOutputActions(rid)
   const e = useOutputEdit(rid, o)
   useStepKeys(focused && !e.on ? step : undefined)
@@ -110,15 +112,16 @@ function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focu
   }, [wants, focused]) // eslint-disable-line react-hooks/exhaustive-deps -- 부탁이 온 때만
   return <>
     {bar && <PillBar comment={look && !e.on ? c.pill : undefined} more={more} moreTip={t('노트에 넣기 · 판 · 보관 · 삭제', 'Add to a note, versions, archive, delete')}
-      zoom={look && (!e.on || view === 'table') ? { label: `${Math.round(zoom * 100)}%`, canOut: zoom > ZOOM_MIN, canIn: zoom < ZOOM_MAX, onStep: (d) => setZoom(stepZoom(zoom, d)), onFit: () => setZoom(1) } : undefined}>
+      zoom={look && (!e.on || view === 'table') ? { label: `${Math.round(zoom * 100)}%`, canOut: zoom > ZOOM_MIN, canIn: zoom < ZOOM_MAX, onStep: (d) => setZoom(stepZoom(zoom, d)), onFit: () => setZoom(1) } : undefined}
+      tools={e.on && o.slides ? <SlideTools now={slide} /> : undefined}>
       {canEditText(o) && !v && <>
         <PillButton ui="작업물 보기" on={!e.on} tip={t('보기만 합니다. 손으로 고쳐지지 않습니다', 'Look only: nothing changes by hand')} onClick={() => void e.stop()}>{t('보기', 'View')}</PillButton>
-        <PillButton ui="작업물 편집" on={e.on} tip={t('내용을 고칩니다. 저장하면 「나」의 새 버전이 됩니다', 'Change the content. Saving makes a new version by you')} disabled={e.busy && !e.on} onClick={() => { c.off(); e.start() }}>{t('수정', 'Edit')}</PillButton>
-        {e.on && <PillButton ui="작업물 저장" strong tip={t('「나」의 새 버전으로 저장 (⌘S)', 'Save as a new version by you (⌘S)')} disabled={!e.dirty || e.busy || e.stale} onClick={() => void e.save()}>{e.busy ? t('저장 중…', 'Saving…') : t('저장', 'Save')}</PillButton>}
+        <PillButton ui="작업물 편집" on={e.on} tip={o.slides ? t('글을 눌러 고칩니다. 상자와 그림은 대화에서 에이전트에게 말하세요', 'Click a text to edit it. For boxes and pictures, ask an agent in a chat') : t('내용을 고칩니다. 저장하면 「나」의 새 버전이 됩니다', 'Change the content. Saving makes a new version by you')} disabled={e.busy && !e.on} onClick={() => { c.off(); e.start() }}>{t('수정', 'Edit')}</PillButton>
+        {e.on && <PillButton ui="작업물 저장" strong tip={o.slides ? t('「나」의 새 버전으로 저장', 'Save as a new version by you') : t('「나」의 새 버전으로 저장 (⌘S)', 'Save as a new version by you (⌘S)')} disabled={!e.dirty || e.busy || e.stale} onClick={() => void e.save()}>{e.busy ? t('저장 중…', 'Saving…') : t('저장', 'Save')}</PillButton>}
       </>}
     </PillBar>}
     {v !== undefined && <Banner data-ui="작업물 앞 판 알림"><span>{t(`앞 판(판 ${v})을 보고 있습니다`, `You are looking at an earlier version (v${v})`)}</span><Button sm onClick={() => { c.off(); setSeen(undefined) }}>{t('지금 판으로', 'Go to the current version')}</Button></Banner>}
-    <section className="pane" data-ui="본문" ref={l.pane}>{l.bar}{e.on ? <OutputEditor rid={rid} o={o} e={e} zoom={zoom} />
+    <section className="pane" data-ui="본문" ref={l.pane}>{l.bar}{e.on ? <OutputEditor rid={rid} o={o} e={e} zoom={zoom} onSlide={setSlide} />
       : <OutputBody rid={rid} o={o} v={v} zoom={zoom} pick={{ on: c.on, now: c.open?.spot, kept: v ? [] : c.kept, place: c.place }} look={l.look} ask={c} more={more} />}</section>
     <CommentBox c={c} />
     {toNote && <OutputToNote rid={rid} o={o} onClose={() => setToNote(false)} />}

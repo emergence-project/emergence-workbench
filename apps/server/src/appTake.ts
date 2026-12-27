@@ -181,16 +181,16 @@ export async function readyToMerge(gh: Gh, root: string, dir: string, number: nu
 }
 
 /** 열린 PR 하나 (이 저장소의 브랜치에서 연 것만) */
-export interface OpenPr { number: number; title: string; url: string; branch: string; draft: boolean; updated: string; files: string[]; link?: SpecLink }
+export interface OpenPr { number: number; title: string; url: string; branch: string; draft: boolean; created: string; updated: string; files: string[]; link?: SpecLink }
 const Listed = z.array(z.object({
-  number: z.number().int(), title: z.string(), url: z.string(), body: z.string(), headRefName: z.string(), isDraft: z.boolean(), isCrossRepository: z.boolean(), updatedAt: z.string(),
+  number: z.number().int(), title: z.string(), url: z.string(), body: z.string(), headRefName: z.string(), isDraft: z.boolean(), isCrossRepository: z.boolean(), createdAt: z.string(), updatedAt: z.string(),
   files: z.array(z.object({ path: z.string() })),
 }))
 /** 저장소가 공개라 누구나 fork에서 PR을 열 수 있다: fork의 PR은 명세를 맡은 것으로 보지 않는다 */
 export async function openPrs(gh: Gh, root: string): Promise<OpenPr[]> {
-  const raw = Listed.parse(JSON.parse(await gh(root, ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,title,url,body,headRefName,isDraft,isCrossRepository,updatedAt,files'])))
+  const raw = Listed.parse(JSON.parse(await gh(root, ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,title,url,body,headRefName,isDraft,isCrossRepository,createdAt,updatedAt,files'])))
   return raw.filter((p) => !p.isCrossRepository).map((p) => {
     const link = specLinkOf(p.body)
-    return { number: p.number, title: p.title, url: p.url, branch: p.headRefName, draft: p.isDraft, updated: p.updatedAt, files: p.files.map((f) => f.path), ...(link && { link }) }
+    return { number: p.number, title: p.title, url: p.url, branch: p.headRefName, draft: p.isDraft, created: p.createdAt, updated: p.updatedAt, files: p.files.map((f) => f.path), ...(link && { link }) }
   })
 }

@@ -51,11 +51,11 @@ export abstract class EntrustedChats extends ArchiveLaterChats {
     return no?.why
   }
 
-  private readonly unitReviews = new Map<string, { running: boolean; found: string[]; error?: string }>()
+  private readonly unitReviews = new Map<string, { running: boolean; found: string[]; error?: string; unseen?: readonly string[] }>()
   /** 맡긴 조각의 독립 검토가 끝났나: 결과는 entrust.ts가 읽으므로 중앙을 깨우지 않는다 */
-  protected takesReview(c: Stored, found: string[], error?: string): boolean {
+  protected takesReview(c: Stored, found: string[], error?: string, unseen: readonly string[] = []): boolean {
     if (!this.unitReviews.get(c.id)?.running) return false
-    this.unitReviews.set(c.id, { running: false, found, ...(error && { error }) })
+    this.unitReviews.set(c.id, { running: false, found, ...(error && { error }), ...(unseen.length && { unseen }) })
     return true
   }
 

@@ -210,6 +210,9 @@ export function endJobs(jobs: StoredJob[] | undefined, at: string): StoredJob[] 
 /** 대화의 확인 예약을 이것으로 (대화마다 하나: 앞의 것은 끝났든 아니든 바꾼다) */
 export const putAlarm = (jobs: StoredJob[] | undefined, alarm: StoredJob): StoredJob[] => trim([...(jobs ?? []).filter((j) => !j.alarm), alarm])
 
+/** 아직 오지 않은 확인 예약의 시각 (작업 현황의 「지금」, agentBoard.ts) */
+export const alarmAt = (c: { jobs?: StoredJob[] }): string | undefined => c.jobs?.find((j) => j.alarm && j.state === 'running')?.alarm?.at
+
 /** 한도 뒤 이어 가기를 이것으로 (대화마다 하나). 에이전트가 건 확인 예약은 건드리지 않는다 */
 export const putWait = (jobs: StoredJob[] | undefined, wait: StoredJob): StoredJob[] => trim([...(jobs ?? []).filter((j) => !j.limit), wait])
 /** 아직 잇지 않은 한도 뒤 이어 가기 */

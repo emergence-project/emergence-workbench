@@ -8,6 +8,8 @@ import path from 'node:path'
 import { APP_RID, CENTRAL_RID, startModel } from '@rw/core/contract/agentChats'
 import type { Chat, ChatItem, ChatMessageBody, ChatRow, ImageIn, ModelChoice, Todo } from '@rw/core/contract/agentChats'
 import type { AppWork } from './appWorktree.js'
+import { askMerged } from './appSharedFile.js'
+import { branchFilesOf } from './branchFiles.js'
 import { agentAsks, feedbackRests, hasPath, kindVia } from '@rw/core'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -25,7 +27,7 @@ import { feedbackCloudTimezone } from './feedbackCloud.js'
 import { waitingOf, feedbackCardWaiting } from './chatWaiting.js'
 import { endJobs, jobsWire } from './agentJobs.js'
 import { checksOf } from './agentCi.js'
-import { specHeld } from './agentWork.js'
+import { specHeld, toldAsks } from './agentWork.js'
 import { interruptedCommands } from './agentInterrupted.js'
 import { lastError, needsLogin } from './agentLastError.js'
 import { relayPrompt } from './agentRelay.js'
@@ -96,7 +98,7 @@ export abstract class AgentChatsBase {
         for (const it of c.items) if ((it.kind === 'side' && it.answer === undefined || (it.kind === 'review' || it.kind === 'member') && it.text === undefined) && !it.error) it.error = t('앱이 다시 켜져 답하지 못했습니다', 'Not answered because the app restarted')
         // 줄 선 대화는 저장해 둔 차례로 다시 줄을 선다 (예전엔 "이어서"만 받아 사용자의 새 지시를 잃고 "이미 답했다"고 끝났다, 11/19)
         const was = LIVE.has(c.state) ? c.state : c.atClose // 앱이 다시 켜지면 돌던 차례는 이어지지 않는다 (atClose = 앱이 스스로 닫히며 끊은 차례)
-        if (c.atClose && !LIVE.has(c.state)) this.orderly.add(c.id)
+        if (c.atClose) this.orderly.add(c.id) // 에이전트가 닫히기 전에 서버가 꺼졌으면 상태는 아직 도는 중이다 (stopAll)
         delete c.atClose
         const byUser = c.stoppedBy === 'user' // 사용자가 멈춘 뒤 마무리되기 전에 꺼졌다: 멈춤 그대로 둔다 (새 차례는 이 표시를 지우고 시작한다)
         if (c.state === 'queued' && c.turn) this.queue.push({ id: c.id, ...c.turn })
@@ -487,9 +489,10 @@ export abstract class AgentChatsBase {
     // 다른 앱을 고치는 앱 고치기 대화끼리는 같은 경로라도 다른 저장소다 (11/20)
     const me = this.chats.get(self), mine = me?.scope.app
     if (me?.rid === APP_RID && rid === APP_RID && !mine && hasPath(SHARED_FILES, file)) return undefined
-    const by = [...this.chats.values()].find((o) => o.id !== self && (o.rid !== APP_RID || o.scope.app === mine) && (LIVE.has(o.state) && hasPath(o.claims, o.rid === rid ? file : `${rid}:${file}`) || o.rid === rid && o.rid === APP_RID && (LIVE.has(o.state) || !!o.pr) && !o.merged && !o.archived && hasPath(o.changed, file)))
+    const by = [...this.chats.values()].find((o) => o.id !== self && (o.rid !== APP_RID || o.scope.app === mine) && (LIVE.has(o.state) && hasPath(o.claims, o.rid === rid ? file : `${rid}:${file}`) || o.rid === rid && o.rid === APP_RID && (LIVE.has(o.state) || !!o.pr) && !o.merged && !o.archived && hasPath(branchFilesOf(o), file)))
     // 앱 고치기 대화는 저마다 제 작업 폴더에서 고친다: 그 폴더에서 git이 무시하는 파일(mockups/ · shots/ …)은 PR에 들지 않아 잡지 않는다 (12/25). 잡힌 때만 git에 묻는다
     if (by && me?.rid === APP_RID && rid === APP_RID && me.worktree && fs.existsSync(me.worktree) && gitIgnored(me.worktree, file)) return undefined
+    if (by && rid === APP_RID) askMerged(by, this.workOf(by), () => { if (this.chats.get(by.id) === by) this.touch(by) })
     return by?.title
   }
 
@@ -531,7 +534,7 @@ export const rowOf = (c: Stored): ChatRow => {
   // 답하지 않은 피드백 카드(12/1, agentFeedbackCard.ts)도 사용자 차례다: 차례가 돌지 않는 대화(끝남 · 멈춤 · 오류)에서, 보관하기 전까지.
   // 새 wait 값을 만들지 않고 「에이전트가 묻고 끝냄」(asks)과 question 한 줄로 알린다: 옛 버전 기기가 모르는 값에 깨지지 않고, 멈춘 대화의 「이어 하기」도 그대로다
   const card2 = !shownWait && !c.archived && !LIVE.has(c.state) ? feedbackCardWaiting(c.items) : undefined
-  const asks = !!card2 || (c.state === 'idle' && !c.tasks && agentAsks(c.items))
+  const asks = !!card2 || (c.state === 'idle' && !c.tasks && !c.archived && toldAsks(c)) || (c.state === 'idle' && !c.tasks && agentAsks(c.items))
   const login = c.state === 'error' && !c.archived && !c.handedTo && needsLogin(lastError(c.items) ?? '')
   const waiting = card2 ?? (shownWait || asks ? waitingOf(c.items, { wait: shownWait, asks }) : undefined)
   return {

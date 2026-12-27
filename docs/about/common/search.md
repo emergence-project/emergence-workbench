@@ -15,6 +15,7 @@ summary:
 code:
   - apps/web/src/Search.tsx
   - apps/web/src/searchMatch.ts
+  - packages/core/src/find-text.ts
   - apps/web/src/settingsSearch.ts
   - apps/web/src/aboutSearch.ts
   - apps/server/src/routes/search.ts

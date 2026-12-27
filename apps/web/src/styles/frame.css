@@ -4,6 +4,8 @@
 .rail-r-end { margin-top: auto; } /* 배치 고치기: 레일 맨 아래 (12/26) */
 .rail-r .rail-btn { width: 32px; height: 32px; }
 .rail-r .rail-btn.on { color: var(--text); }
+/* 이 대화에서 쓰지 않는 칸 (토론의 변경사항): 머리줄 보기 단추의 흐림과 같게 (12/27, chatRail.tsx) */
+.rail-r .rail-btn:disabled { opacity: .35; cursor: default; }
 /* 수정 검토 칸에 기다리는 것이 없으면 흐리게 (12/1) */
 .rail-r .rail-btn.idle:not(.on):not(:hover) { color: var(--text-3); }
 /* 오른쪽 사이드바 머리줄: 칸 이름. 탭 바와 같은 높이 */

@@ -559,6 +559,43 @@ try {
     assert.equal(sent[1].body.verdict, sent[0].body.verdict, 'A comment on a mockup must go as a discussion')
     assert.match(sent[1].body.note, /왼쪽을 비워\n\n- .+ ①: point at x 25%, y 50%/, 'The sent comment did not carry its place')
   })
+  // 긴 시안 html을 스크롤하고 표시하면 위치는 쪽 전체 기준이고 그곳의 글이 함께 간다. 다시 스크롤하면 표시도 따라 움직인다 (12/27 피드백)
+  await caseOf('mockup-mark-follows-scroll', async (page) => {
+    const sent = await catchWrites(page)
+    await page.route(/\/api\/feedback\/picture\?.*card-delete\.html/, async (route) => {
+      const res = await route.fetch()
+      await route.fulfill({ response: res, body: `${await res.text()}<style>body{margin:0}div{position:absolute;left:100px;width:600px;height:40px}</style><div style="top:200px">위쪽 제목</div><div id="low" style="top:2400px">아래쪽 제목</div><div style="top:3960px">끝</div>` })
+    })
+    await page.goto(new URL('#/feedback', base).href)
+    await page.locator('[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]').first().click()
+    await page.locator('[data-ui="피드백 시안"] .ac-mockup-pic').first().click()
+    const inside = page.frameLocator('[data-ui="시안 html"] iframe')
+    // 틀은 줄여 그린다. Chrome이 틀을 다른 프로세스에 두면 boundingBox가 그 축척을 빼먹을 수 있어, 화면의 자리는 틀의 크기로 셈한다
+    const scrollTo = async (top) => {
+      await eventually(() => inside.locator('#low').evaluate((_, y) => { window.scrollTo(0, y); return document.readyState === 'complete' && scrollY === y }, top), `The mockup did not scroll to ${top}`)
+      const f = await page.locator('[data-ui="시안 html"] iframe').boundingBox(), k = f.width / 1440
+      return { x: f.x + 100 * k, y: f.y + (2400 - top) * k, width: 600 * k, height: 40 * k }
+    }
+    const low = await scrollTo(2200)
+    await page.locator('[data-ui="그림 크게 보기"] [data-ui="댓글"]').click()
+    await page.mouse.move(low.x - 5, low.y - 5)
+    await page.mouse.down()
+    await page.mouse.move(low.x + low.width + 5, low.y + low.height + 5, { steps: 4 })
+    await page.mouse.up()
+    const mark = page.locator('[data-ui="찍은 위치"] .pc-mark.area')
+    await page.locator('[data-ui="댓글 칸"] textarea').fill('여기를 줄여')
+    const drawn = await mark.boundingBox()
+    assert(Math.abs(drawn.y - (low.y - 5)) < 3, `The mark is not where it was drawn: ${drawn.y} vs ${low.y - 5}`)
+    await page.screenshot({ path: `${out}/mockup-mark-follows-scroll.png` })
+    await page.locator('[data-ui="댓글 모으기"]').click()
+    const moved = await scrollTo(2100)
+    await eventually(async () => Math.abs((await mark.boundingBox()).y - (moved.y - 5)) < 3, 'The mark did not follow the scrolled page')
+    await page.locator('button[data-ui="시안 논의"]').click()
+    await eventually(() => sent.length > 0, 'Sending the discussion did not write')
+    const got = /box x .* y (\d+)-(\d+)% from the top left \(px (\d+)-(\d+), (\d+)-(\d+) of 1440x4000\) of the whole html page .*text there: "아래쪽 제목"/.exec(sent[0].body.note)
+    assert(got, `The position is not of the whole page: ${sent[0].body.note}`)
+    assert(Math.abs(Number(got[5]) - 2392) < 12 && Math.abs(Number(got[6]) - 2448) < 12, `Wrong place on the page: ${sent[0].body.note}`)
+  })
   // 자동 처리를 켜면 의견 대신 맡은 대화 (12/23 피드백): 종류 고르기가 없고, 의견 보내기는 쓸 수 없고, 이대로 진행은 남는다. 크게 본 창도 같은 대화.
   // 예제에서 정말 켜면 다른 항목까지 저절로 맡기므로 설정의 답만 켠 것으로 바꾸고, 앱 고치기 대화 하나를 그 항목의 대화로 보인다
   await caseOf('feedback-auto-talks-in-conversation', async (page) => {
@@ -772,8 +809,7 @@ try {
     const sent = await catchWrites(page)
     const answers = () => sent.filter((w) => w.path.endsWith('/answer'))
     await page.goto(new URL(`#/agent/${b.central}`, base).href)
-    const pane = page.locator('[data-ui="작업 현황 칸 버튼"]')
-    if (await pane.getAttribute('aria-pressed') !== 'true') await pane.click()
+    // 중앙은 처음에 작업 현황을 편다. 칸 버튼은 누르지 않는다: 대화를 받기 전에는 꺼져 보여서, 그것을 보고 누르는 사이에 대화가 오면 누름이 펴진 칸을 닫는다 (12/27 CI)
     await page.locator('[data-ui="작업 현황"]').first().waitFor()
     const cards = page.locator('[data-ui="작업 현황 허락 답하기"]')
     const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); await delay(200) }
@@ -839,7 +875,7 @@ try {
     b.view.kids = [{ ...k1, run: true }]
     await page.goBack()
     await b.notify(k1.id)
-    await page.locator('[data-ui="작업 현황 관리하는 대화"] [data-ui="작업 현황 줄 열기"]').filter({ hasText: k1.title }).click()
+    await page.locator('[data-ui="작업 설명 줄 펼치기"]').filter({ hasText: k1.title }).click()
     await page.locator('[data-ui="작업 현황 물어보기"]').first().click()
     await eventually(() => page.url().includes(k1.id), 'Ask did not open the conversation')
     await page.getByText(`작업 · ${k1.title}`).first().waitFor()
@@ -1582,6 +1618,12 @@ try {
     await page.route(/\/api\/agent-edits\/suggestions$/, (route) => { decided.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true } }) })
     await page.goto(`${base.href}#/library/t/graphcoloring`)
     const tag = page.locator('[data-ui="제안 표시"]').filter({ visible: true }).first()
+    // 한 문단에 제안이 둘이면(다른 대화의 새 문단, 12/27) 태그가 그 문단 뒤에 나란히 놓이고, 둘째를 눌러도 그 문단의 칠이 진해진다
+    await tag.waitFor()
+    const paragraph = page.locator('p:has(> [data-ns-id="sample-1"])')
+    assert.equal(await paragraph.locator('[data-ui="제안 표시"]').count(), 2, 'Two suggestions for one paragraph do not stand side by side')
+    await paragraph.locator('[data-ui="제안 표시"]').nth(1).click()
+    await paragraph.locator('[data-ns-id].on').waitFor()
     await tag.click()
     const rail = page.locator('[data-ui="오른쪽 레일"]')
     assert.equal(await rail.locator('button[data-mode="review"]').getAttribute('aria-pressed'), 'true', 'The suggestion tag did not open the edit review pane of the right rail')

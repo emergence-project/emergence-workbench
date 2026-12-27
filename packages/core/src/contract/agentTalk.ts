@@ -35,8 +35,8 @@ export type RequestCloseBody = z.infer<typeof RequestCloseBody>
 export const RequestClosed = z.object({ title: z.string(), left: z.boolean() }).strict()
 export type RequestClosed = z.infer<typeof RequestClosed>
 
-/** 예산을 다 써 보내지 못한 말. to가 없으면 주 대화가 열려던 새 대화. taskId = 그 대화에 넘기려던 작업 */
-export const TalkBlocked = z.object({ from: z.string(), to: z.string().optional(), title: z.string(), text: z.string(), taskId: z.string().optional() }).strict()
+/** 예산을 다 써 보내지 못한 말. to가 없으면 주 대화가 열려던 새 대화. taskId = 그 대화에 넘기려던 작업, work = 그 대화를 이을 작업 목록의 줄 */
+export const TalkBlocked = z.object({ from: z.string(), to: z.string().optional(), title: z.string(), text: z.string(), taskId: z.string().optional(), work: z.string().optional() }).strict()
 export type TalkBlocked = z.infer<typeof TalkBlocked>
 
 /** 예산을 다 썼을 때 사용자가 말을 시작한 대화에 뜨는 카드. 사용자만 답한다. more = 10차례 더 · stop = 여기서 멈춤 · spoke = 답하지 않고 그 대화에 새로 말함 */
@@ -52,9 +52,10 @@ export type Talked = z.infer<typeof Talked>
 
 /**
  * POST /api/agent-chats/:id/kids (주 대화의 chat_open). 프로젝트는 받지 않는다: 다른 칸이 와도 읽지 않고 그 대화의 프로젝트로 연다.
- * taskId = 맡은 대화가 없는 작업을 넘긴다 (12/26): 연 대화가 그 작업을 맡는다. 이때 title은 비우면 작업 제목이고, task는 덧붙일 말이라 비워도 된다
+ * taskId = 맡은 대화가 없는 작업을 넘긴다 (12/26): 연 대화가 그 작업을 맡는다. 이때 title은 비우면 작업 제목이고, task는 덧붙일 말이라 비워도 된다.
+ * work = 이 대화의 작업 목록에서 맡기는 줄의 id (12/27): 앱이 연 대화를 그 줄에 잇는다
  */
-export const KidOpenBody = z.object({ title: z.string().trim().min(1).max(60).optional(), task: z.string().trim().max(20000).optional(), taskId: z.string().trim().min(1).optional() })
+export const KidOpenBody = z.object({ title: z.string().trim().min(1).max(60).optional(), task: z.string().trim().max(20000).optional(), taskId: z.string().trim().min(1).optional(), work: z.string().trim().min(1).max(20).optional() })
   .refine((b) => !!b.taskId || (!!b.title && !!b.task), 'title and task are required unless taskId names an existing task')
 export type KidOpenBody = z.infer<typeof KidOpenBody>
 export const KidOpened = z.object({ result: z.enum(['opened', 'limit']), id: z.string().optional(), title: z.string() }).strict()

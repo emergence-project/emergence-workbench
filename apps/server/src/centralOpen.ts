@@ -11,6 +11,7 @@ import { aboutFind, aboutText, type AboutEntry } from '@rw/core'
 import { APP_RID, type CentralDecision, type CentralOpenBody } from '@rw/core/contract/agentChats'
 import { readAboutEntries } from './aboutGuide.js'
 import { LIVE, type Stored } from './agentChats.js'
+import { branchFilesOf } from './branchFiles.js'
 import { git, GIT_TIMEOUT } from './git.js'
 
 /** 최근 합친 PR로 보는 날 수 */
@@ -35,7 +36,7 @@ export function openOverlaps(chats: Iterable<Stored>, files: string[], app?: str
   const want = new Set(files)
   return [...chats].flatMap((c) => {
     if (c.rid !== APP_RID || c.archived || c.merged || !(LIVE.has(c.state) || c.pr) || (c.scope.app ?? '') !== (app ?? '')) return []
-    const same = [...new Set(c.changed)].filter((f) => want.has(f))
+    const same = [...new Set(branchFilesOf(c))].filter((f) => want.has(f))
     return same.length ? [{ chat: c, files: same }] : []
   })
 }
