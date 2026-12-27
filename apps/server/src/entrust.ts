@@ -91,8 +91,8 @@ export interface EntrustChats {
   say(chat: string, line: string, prompt: string): void
   risk(chat: string): Promise<'yes' | 'no' | 'unread'>
   review(chat: string): Promise<void>
-  /** 마지막 검토. 앱이 다시 켜지면 모른다. unseen = 검토자가 전부 보지 못한 파일 */
-  reviewed(chat: string): { running: boolean; found: string[]; error?: string; unseen?: readonly string[] } | undefined
+  /** 마지막 검토. 앱이 다시 켜지면 모른다. unseen = 검토자가 전부 보지 못한 파일, doubt = 지적이 없어도 깨끗하다고 볼 수 없는 까닭 */
+  reviewed(chat: string): { running: boolean; found: string[]; error?: string; unseen?: readonly string[]; doubt?: string } | undefined
   /** 도는 검토가 사용자의 합치기를 막지 않게 보류를 푼다. 없으면 아무것도 하지 않는다 */
   release(chat: string): void
   /** 상태 파일을 잃었다: 맡긴 조각의 대화마다 이어 가기와 확인 예약을 지운다 */
@@ -415,13 +415,13 @@ export class Entrust {
   /** 고위험 조각: 독립 검토를 하고, 지적은 고치게 하고, 합치기는 사용자에게 남긴다 */
   private async risky(run: Run, d: Doing, l: UnitLook, chats: EntrustChats, waited: (state: string) => number): Promise<void> {
     const head = l.head ?? '', r = d.review, same = r?.head === head, got = same ? chats.reviewed(d.chat) : undefined
-    const miss = unseenNames(got?.unseen ?? [], 3)
-    const merge = (ko: string, en: string) => this.leave(run, d, 'merge', t(`고위험 파일을 고쳐 합치기는 사용자가 함 · ${ko}${miss && ` · 검토자가 전부 보지 못한 파일: ${miss}`}`, `It changes high-risk files, so you merge it · ${en}${miss && ` · files the reviewer did not see in full: ${miss}`}`))
+    const miss = unseenNames(got?.unseen ?? [], 3), doubt = got?.doubt ? ` · ${got.doubt}` : ''
+    const merge = (ko: string, en: string) => this.leave(run, d, 'merge', t(`고위험 파일을 고쳐 합치기는 사용자가 함 · ${ko}${doubt}${miss && ` · 검토자가 전부 보지 못한 파일: ${miss}`}`, `It changes high-risk files, so you merge it · ${en}${doubt}${miss && ` · files the reviewer did not see in full: ${miss}`}`))
     if (got?.running) { if (waited('review') >= LIMITS.rest) merge('독립 검토가 끝나지 않음', 'the independent review did not finish'); return }
     delete d.since
     if (r && got) {
       if (got.error) return merge(`독립 검토가 실패함: ${got.error}`, `the independent review failed: ${got.error}`)
-      if (!got.found.length) return merge('독립 검토에서 지적 없음', 'the independent review found nothing')
+      if (!got.found.length) return doubt ? merge('독립 검토에서 확인된 지적은 없지만 깨끗하다고 볼 수 없음', 'the independent review confirmed no finding, but it is not clean') : merge('독립 검토에서 지적 없음', 'the independent review found nothing')
       if (r.told || r.n >= LIMITS.reviews) return merge(`독립 검토에 남은 지적 ${got.found.length}개: ${got.found[0]}`, `the independent review still has ${got.found.length} findings: ${got.found[0]}`)
       // 고치기 전의 커밋을 묻는 카드를 닫고, 다음에 볼 때 말한다
       if (l.mergeCard && l.byUser) return merge(`독립 검토의 지적 ${got.found.length}개: ${got.found[0]}`, `the independent review has ${got.found.length} findings: ${got.found[0]}`)

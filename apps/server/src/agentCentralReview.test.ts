@@ -92,7 +92,7 @@ describe('깊은 검토와 보류', () => {
   const dirs: string[] = []
   const seen: RunInput[] = []
   const asked: string[] = []
-  // 찾기 · 확인 단계의 답 (시험마다 넣는다)
+  // 찾기 · 확인 단계의 답 (시험마다 넣는다). KEY는 그 검토의 열쇠로 바뀐다. 없으면 정한 꼴의 깨끗한 답
   let answers: string[] = []
   let gate: Promise<void> = Promise.resolve()
   // 부른 모델들 · 한도가 찬 모델
@@ -102,7 +102,7 @@ describe('깊은 검토와 보류', () => {
     yield { type: 'session', id: `s${seen.length}` }
     yield { type: 'text', text: '고쳤습니다' }
     yield { type: 'result', ok: true }
-  } as (input: RunInput) => AsyncIterable<RunEvent>, { side: async (o: OneShot) => { asked.push(o.prompt); models.push(o.model); await gate; const no = down.has(o.model ?? ''); if (no) throw new Error('You\'ve hit your weekly limit'); o.onModel?.({ model: `claude-${o.model}-5` }); return answers.shift() ?? '없음' } })
+  } as (input: RunInput) => AsyncIterable<RunEvent>, { side: async (o: OneShot) => { asked.push(o.prompt); models.push(o.model); await gate; const no = down.has(o.model ?? ''); if (no) throw new Error('You\'ve hit your weekly limit'); o.onModel?.({ model: `claude-${o.model}-5` }); return (answers.shift() ?? '없음\n판정 · KEY · 심각 0').replace('KEY', /판정 · ([0-9a-f]+) · 심각 N/.exec(o.prompt)![1]!) } })
   const make = async (o: { local?: FileDiff[]; mergeFacts?: MergeFacts } = {}) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-review-'))
     dirs.push(dir)
@@ -174,13 +174,51 @@ describe('깊은 검토와 보류', () => {
 
   it('확인된 것만 중앙을 깨운다 (확인에서 떨어진 것은 빠진다)', async () => {
     const { chats, c, kid } = await make()
-    answers = ['버그 · a.ts:1 · 진짜 문제\n규칙 · a.ts:1 · 추측', '버그 · a.ts:1 · 진짜 문제']
+    answers = ['버그 · 심각 · a.ts:1 · 진짜 문제\n규칙 · 보통 · a.ts:1 · 추측\n판정 · KEY · 심각 1', '버그 · 심각 · a.ts:1 · 진짜 문제\n판정 · KEY · 심각 1']
     await chats.startReview({ id: kid.id, focus: '권한' })
     await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('진짜 문제'))
     expect(asked[0]).toContain('Look especially at: 권한')
-    expect(asked[1]).toContain('규칙 · a.ts:1 · 추측')
+    expect(asked[1]).toContain('규칙 · 보통 · a.ts:1 · 추측')
     expect(centralPrompts().at(-1)).not.toContain('추측')
+    expect(centralPrompts().at(-1)).not.toContain('verdict could not be read')
+    expect(centralPrompts().at(-1)).not.toContain('did not keep them')
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    chats.stopAll()
+  })
+
+  // 12/27 피드백: 꼴이 다른 답은 지적 0개로 세어져 조용히 끝났고, 중앙은 그것을 깨끗한 검토로 읽었다
+  it.each([
+    ['첫 답이 정한 꼴이 아님', ['a.ts 3번째 줄에서 터집니다\n고쳐야 합니다'], 'a.ts 3번째 줄에서 터집니다\\n고쳐야 합니다'],
+    ['빈 답', [''], 'answer: ""'],
+    ['확인 단계의 답이 정한 꼴이 아님', ['버그 · 보통 · a.ts:1 · 문제\n판정 · KEY · 심각 0', '그 문제는 맞습니다'], '그 문제는 맞습니다'],
+    ['긴 답은 앞부분만', [`시작 ${'가'.repeat(5000)}끝`], '가…"'],
+  ])('판정을 읽지 못했으면 답의 앞부분과 함께 중앙을 깨우고, 합치기를 다시 시키지 않는다: %s', async (_n, said, shown) => {
+    const { chats, c, kid } = await make()
+    answers = said
+    await chats.startReview({ id: kid.id })
+    await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('the verdict could not be read'))
+    const wake = centralPrompts().at(-1)!
+    expect(wake).toContain(shown)
+    expect(wake).toContain('it is NOT clean')
+    expect(wake).not.toContain('app_merge again')
+    expect(chats.get(c.id).items.some((i) => i.kind === 'user' && !!i.auto && i.text.includes('깊은 검토 판정을 읽지 못함'))).toBe(true)
+    chats.stopAll()
+  })
+
+  it('찾기의 심각을 확인 단계가 빼면 그 줄을 중앙에 알린다. 뺀 것이 보통이면 전처럼 조용하다', async () => {
+    const { chats, kid } = await make(), n = centralPrompts().length
+    answers = ['버그 · 보통 · a.ts:1 · 작은 것\n판정 · KEY · 심각 0', '없음\n판정 · KEY · 심각 0']
+    await chats.startReview({ id: kid.id })
+    await vi.waitFor(() => expect(asked).toHaveLength(2))
+    await new Promise((r) => setTimeout(r, 50))
+    expect(centralPrompts()).toHaveLength(n)
+    answers = ['버그 · 심각 · a.ts:1 · 큰 것\n판정 · KEY · 심각 1', '없음\n판정 · KEY · 심각 0']
+    await chats.startReview({ id: kid.id })
+    await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('버그 · 심각 · a.ts:1 · 큰 것'))
+    const wake = centralPrompts().at(-1)!
+    expect(wake).toContain('the confirming step did not keep them')
+    expect(wake).not.toContain('app_merge again')
+    expect(wake).not.toContain('verdict could not be read')
     chats.stopAll()
   })
 
