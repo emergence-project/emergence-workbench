@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { BoardKid } from './api'
-import { boardCounts, boardRows, kidsShown, rowAttach } from './centralBoard'
+import { boardCounts, boardRows, rowAttach } from './centralBoard'
 
 const NOW = Date.parse('2026-12-23T12:00:00')
 const ago = (min: number) => new Date(NOW - min * 60_000).toISOString()
@@ -8,7 +8,7 @@ const kid = (id: string, o: Partial<BoardKid> = {}): BoardKid => ({ id, rid: 'ap
 const pr = (number: number) => ({ number, url: `https://example.org/${number}` })
 
 describe('작업 현황의 줄 (명세 127)', () => {
-  it('내 차례는 사용자를 기다리는 것만, 관리하는 대화는 멈춤 → 진행 중 → 검사 중 → 시작 전, 끝난 것은 오늘 것만', () => {
+  it('내 차례는 사용자를 기다리는 것만, 맡긴 대화는 멈춤 → 진행 중 → 검사 중 → 시작 전, 끝난 것은 오늘 것만', () => {
     const rows = boardRows({
       kids: [
         kid('queued', { state: 'queued' }),
@@ -76,14 +76,5 @@ describe('작업 현황의 줄 (명세 127)', () => {
   it('물어보기는 그 줄의 이름 · 요청 · 단계 · 지금을 붙인다', () => {
     const [r] = boardRows({ kids: [kid('칩', { brief: '링크마다 다른 칩', now: '검사 결과를 기다립니다', state: 'idle', pr: pr(212), ci: 'pending' })] }, NOW)
     expect(rowAttach(r!)).toEqual({ kind: 'selection', ref: '작업 현황', label: '작업 · 칩', text: '칩\n요청: 링크마다 다른 칩\n단계: 검사 중\n지금: 검사 결과를 기다립니다\nPR #212' })
-  })
-})
-
-describe('접힌 관리하는 대화', () => {
-  it('멈춘 것은 모두, 모자라면 하는 중 → 시작 전으로 셋까지. 차례는 그대로다', () => {
-    const rows = (...ks: BoardKid[]) => boardRows({ kids: ks }, NOW).filter((r) => r.group === 'kids')
-    const ids = (r: ReturnType<typeof rows>) => kidsShown(r).map((x) => x.id)
-    expect(ids(rows(kid('q', { state: 'queued' }), kid('a'), kid('b'), kid('s', { state: 'stopped' })))).toEqual(['s', 'a', 'b'])
-    expect(ids(rows(...['1', '2', '3', '4'].map((x) => kid(x, { state: 'stopped' })), kid('a')))).toHaveLength(4)
   })
 })

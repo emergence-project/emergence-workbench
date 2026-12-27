@@ -1,7 +1,7 @@
 /** 작업 설명 도구 work_note (12/23 명세 127 PR 2, 서버 agentWork.ts · agentWorkChats.ts): 앱 안 대화가 제 작업 목록을 적는다. 대화 기록만 고친다 */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { WORK_STAGES, WorkLinks, WorkNoted } from '@rw/core/contract/agentWork'
+import { WORK_CHATS_MAX, WORK_STAGES, WorkLinks, WorkNoted } from '@rw/core/contract/agentWork'
 import { WORK_TOOL as T } from './agentWorkText.js'
 import type { Text } from './mcp.js'
 
@@ -12,6 +12,7 @@ export const WORK_INPUT = {
   items: z.array(z.object({
     id: z.string().optional().describe(T.id),
     title: z.string().max(80).optional().describe(T.itemTitle),
+    // handed도 받는다: 12/27 전에 연 대화는 옛 안내(「맡기면 handed로」)를 아직 갖고 있다
     stage: z.enum(WORK_STAGES).optional().describe(T.stage),
     brief: z.string().max(300).optional().describe(T.brief),
     now: z.string().max(200).optional().describe(T.now),
@@ -21,9 +22,11 @@ export const WORK_INPUT = {
     place: z.string().max(200).optional().describe(T.place),
     from: z.array(z.string()).max(20).optional().describe(T.from),
     links: WorkLinks.optional().describe(T.links),
+    chats: z.array(z.string()).max(WORK_CHATS_MAX).optional().describe(T.chats),
   })).max(20).optional().describe(T.items),
   skip: z.array(z.string()).max(50).optional().describe(T.skip),
   unchanged: z.boolean().optional().describe(T.unchanged),
+  asks: z.boolean().optional().describe(T.asks),
 }
 
 /** url = 그 대화의 work 길 (중앙은 /api/agent-central/work: 중앙의 도구는 대화 id를 모른다) */

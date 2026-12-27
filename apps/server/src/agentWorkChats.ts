@@ -8,18 +8,33 @@
  * - 읽지 못하는 work 칸(다른 버전이 쓴 모양)은 덮어쓰지 않는다: 말을 보내도 그대로 두고, work_note와 차례 바꾸기는 거절한다.
  */
 import type { ChatBoard } from '@rw/core/contract/agentBoard'
-import type { Chat } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, type Chat } from '@rw/core/contract/agentChats'
 import { WORK_SKIPPED_MAX, WorkBoard, type WorkNote, type WorkNoteBody, type WorkNoted, type WorkOrderBody } from '@rw/core/contract/agentWork'
 import { LIVE, now, rowOf, type SendBody, type Stored } from './agentChatsBase.js'
+import { boardSelf, ownerOf } from './agentBoard.js'
 import { CentralOpenChats } from './agentCentralOpen.js'
 import { otherMachineChats } from './agentShare.js'
-import { applyWorkNote, boardWork, newNote, noteOf, tracksWork, workTell, type WorkEnv } from './agentWork.js'
+import { applyWorkNote, boardWork, linkChat, newNote, noteOf, tracksWork, workTell, type WorkEnv } from './agentWork.js'
 import { WORK_BRIEF, WORK_TELL_HEAD } from './agentWorkText.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
 export abstract class WorkChats extends CentralOpenChats {
-  private workEnv(c: Stored): WorkEnv { return { dir: this.cwdOf(c) } }
+  private workEnv(c: Stored): WorkEnv {
+    // 자기 자신과 중앙은 맡은 대화가 될 수 없다
+    return { dir: this.cwdOf(c), chat: (id) => { const k = id === c.id ? undefined : this.chats.get(id); return k && k.rid !== CENTRAL_RID ? ownerOf(k, this.chats) : undefined } }
+  }
+
+  protected override checkWork(c: Stored, work: string): void {
+    if (!noteOf(c)?.items.some((x) => x.id === work)) throw new WorkbenchError(400, t(`작업 목록에 ${work}이(가) 없습니다`, `work: no such item in your work list (${work}). Add it with work_note first, or leave work out`))
+  }
+  /** 연 대화를 맡긴 작업에 잇는다. 그사이 작업이 목록에서 빠졌으면 잇지 않는다: 그 대화는 앱이 만든 줄로 보인다 */
+  protected override linkWork(c: Stored, work: string, kid: { id: string; title: string }): void {
+    const w = noteOf(c)
+    if (!w || !linkChat(w, work, kid)) return
+    c.work = w
+    this.keepWork(c)
+  }
 
   /** 작업 설명을 두는 대화의 work 칸의 사본 (없으면 지금부터 쓰기 시작한다: 그 전의 말은 세지 않는다). 고친 뒤 c.work에 넣는다: 도중에 거절되면 반쯤 고친 것이 남지 않게 */
   private noteFor(c: Stored): WorkNote {
@@ -102,7 +117,7 @@ export abstract class WorkChats extends CentralOpenChats {
 
   override board(id: string): ChatBoard {
     const b = super.board(id), c = this.chats.get(id)
-    if (c) { const work = boardWork(c, this.workEnv(c)); return work ? { ...b, work } : b }
+    if (c) { const work = boardWork(c, this.workEnv(c)); return work ? { ...b, work, self: boardSelf(c, this.chats.values(), this.boardMore()) } : b }
     // 다른 컴퓨터의 대화: 그 컴퓨터가 올릴 때 계산한 것을 읽기만 한다 (여기서 다시 세지 않는다). 모양이 다르면(다른 버전) 절을 보이지 않는다
     const f = otherMachineChats(this.shareDir).find((x) => x.row.id === id)
     const work = f?.workBoard === undefined ? undefined : WorkBoard.safeParse(f.workBoard)
