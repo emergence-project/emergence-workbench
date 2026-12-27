@@ -5,6 +5,7 @@ import { fileCache } from './readCache.js'
 import path from 'node:path'
 import { WorkbenchError, assertRealInside, type ProjectSources } from './workbench.js'
 import { t } from './i18n.js'
+import { APP_OPENABLE } from '@rw/core'
 import type { BibEntry, MaterialFile } from '@rw/core/contract/research'
 export type { BibEntry, MaterialFile }
 
@@ -213,14 +214,12 @@ export function chooseFolder(prompt: string, start?: string): Promise<string | n
   }))
 }
 
-/** 시스템 앱으로 여는 파일 종류: 문서·그림·글·웹 쪽만 (웹 쪽은 브라우저가 연다, 12/22 사용자 결정). 받은(clone) 저장소의 .command·.app·스크립트는 열지(실행하지) 않는다 */
-export const OPENABLE = /\.(pdf|key|pages|numbers|pptx?|docx?|xlsx?|png|jpe?g|gif|svg|webp|tiff?|eps|ai|txt|md|csv|tex|bib|html?)$/i
-
+/** 여는 종류는 @rw/core app-openable.ts의 목록만 */
 export function openWithSystem(file: string): Promise<void> {
   // 이름이 a.pdf인 링크가 실행 파일을 가리킬 수 있으니, 링크를 따라간 실제 대상의 이름도 본다
   let real = file
   try { real = fs.realpathSync(file) } catch { /* 없는 파일은 아래 open이 알린다 */ }
-  if (!OPENABLE.test(file) || !OPENABLE.test(real)) return Promise.reject(new WorkbenchError(415, t(`이 종류의 파일은 앱에서 열지 않습니다: ${path.basename(file)}`, `The app does not open this kind of file: ${path.basename(file)}`)))
+  if (!APP_OPENABLE.test(file) || !APP_OPENABLE.test(real)) return Promise.reject(new WorkbenchError(415, t(`이 종류의 파일은 앱에서 열지 않습니다: ${path.basename(file)}`, `The app does not open this kind of file: ${path.basename(file)}`)))
   // 윈도우: 탐색기에 넘기면 연결된 앱으로 연다 (잘 열어도 1을 돌려주므로 오류를 보지 않는다)
   if (process.platform === 'win32') return new Promise((resolve) => execFile('explorer.exe', [path.resolve(real)], () => resolve()))
   if (process.platform !== 'darwin') return Promise.reject(new WorkbenchError(501, t('맥에서만 열 수 있습니다', 'Opening works only on a Mac')))

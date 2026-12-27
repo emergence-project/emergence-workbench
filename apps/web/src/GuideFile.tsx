@@ -54,12 +54,12 @@ export function GuideSection({ rid }: { rid: string }) {
 /** 저장하지 않은 글: 탭을 닫거나 다른 프로젝트에 다녀와도 남는다 (앱을 새로 고치면 사라진다) */
 const drafts = new Map<string, { text: string; base: string }>()
 
-/** 파일 탭: 지침 파일이면 고칠 수 있는 탭, 아니면 읽기만 하는 파일 탭 */
+/** 파일 탭: 지침 파일이면 잠글 수 있는 지침 탭, 아니면 저장소 파일 탭 */
 export function FileTab({ rid, path }: { rid: string; path: string }) {
   const maybe = isGuideRoute({ page: 'file', rid, path })
   const guides = useQuery({ queryKey: qk.guides(rid), queryFn: () => api.research(rid).guides(), staleTime: 0, enabled: maybe })
   if (maybe && guides.isLoading) return <div className="ws-doc" />
-  return maybe && guides.data?.files.some((f) => f.file === path) ? <GuideTab rid={rid} path={path} /> : <RepoFileTab rid={rid} path={path} />
+  return maybe && guides.data?.files.some((f) => f.file === path) ? <GuideTab rid={rid} path={path} /> : <RepoFileTab key={`${rid}/${path}`} rid={rid} path={path} />
 }
 
 function GuideTab({ rid, path }: { rid: string; path: string }) {
