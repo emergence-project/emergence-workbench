@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest'
 import { changedFlags } from '@rw/core'
-import { onlySpacing, rangesOf, wordsOf, worthPainting } from './diffPaint'
+import { closesSentence, onlySpacing, rangesOf, sentenceFlags, wordsOf, worthPainting } from './diffPaint'
+
+describe('바뀐 문장 칠하기 (12/27, 제안 카드)', () => {
+  it('그대로인 문장은 빼고 바뀐 문장의 낱말만 모두 고른다', () => {
+    const f = sentenceFlags([['One', 'stays', '.'], ['Two', 'goes', '.']], [['One', 'stays', '.'], ['New', 'text', 'comes', '.'], ['And', 'more', '.']])!
+    expect(f.a).toEqual([false, false, false, true, true, true])
+    expect(f.b).toEqual([false, false, false, true, true, true, true, true, true, true])
+  })
+  it('새 문장만 더했으면 전 글에는 칠할 것이 없다', () => {
+    const f = sentenceFlags([['그대로', '.']], [['그대로', '.'], ['새', '글', '.']])!
+    expect(f.a).toEqual([false, false])
+    expect(f.b).toEqual([false, false, true, true, true])
+  })
+  it('마침 기호 뒤가 빈칸이거나 글의 끝일 때만 문장이 끝난다', () => {
+    const ends = (text: string) => [...text.matchAll(/[.!?]/g)].filter((m) => closesSentence(text, m.index, m.index + 1)).map((m) => m.index)
+    expect(ends('전개한다. 값은 3.14다.')).toEqual([4, 14])
+    expect(ends('see a.b now')).toEqual([])
+  })
+})
 
 const flagsOf = (a: string, b: string) => changedFlags(wordsOf(a).map((w) => w.key), wordsOf(b).map((w) => w.key))!
 

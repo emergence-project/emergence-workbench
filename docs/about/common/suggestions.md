@@ -31,7 +31,7 @@ was: [project/suggestions]
 - 사용자가 확인한 노트와 잠긴 노트에서는 새 문단과 작은 실수까지 모두 제안으로 남습니다. 잠긴 노트의 제안은 잠금을 푼 뒤 승인합니다. 새 문단의 제안은 앞 문단과 함께 보입니다.
 - 제안은 노트 본문에서 고칠 문단의 하이라이트와 「제안 n」 태그로만 보입니다. 누르면 오른쪽 레일의 「수정 검토」 패널이 그 노트의 제안을 판단 카드로 차례대로 보이고, 누른 제안의 카드로 갑니다.
 - 레일의 수정 검토에는 지금 문서에서 정할 것의 수가 주황으로 붙습니다. 이 패널에는 그 문서의 제안과, 에이전트가 이미 고쳐 승인을 기다리는 곳이 함께 보입니다.
-- 카드는 바꿀 글 줄과 새 글 줄을 따로 보이고, 에이전트 · 이유 · 시각을 적습니다. 같은 카드가 수정 검토 화면의 「제안」에도 모입니다.
+- 카드는 바꿀 글 줄과 새 글 줄을 따로 보이고, 바뀐 낱말만 칠합니다. 절반 넘게 바뀐 문단은 바뀐 문장만 칠하고, 그대로 남은 문장이 없으면 줄 전체를 칠합니다. 카드는 에이전트 · 이유 · 시각도 적습니다. 같은 카드가 수정 검토 화면의 「제안」에도 모입니다.
 - 카드의 「노트에서 이 자리로」는 본문의 그 문단으로 갑니다. 그 노트가 열려 있지 않으면 엽니다. Markdown 노트를 고치는 동안과, 본문에 자리가 없는 정보의 제안에는 이 버튼이 없습니다.
 - LaTeX 노트도 오른쪽 레일의 「수정 검토」 패널에서 제안과 에이전트의 변경을 정합니다. 카드는 LaTeX 원문을 그대로 보이고, 본문(편집기)에는 하이라이트와 태그를 두지 않습니다.
 - 기록 패널에는 제안 카드를 두지 않습니다. 그 고침을 한 대화의 기록에서 「고친 곳 검토」를 펼치면 기다리는 제안의 수와 수정 검토로 가는 링크가 보입니다.
@@ -111,7 +111,7 @@ was: [project/suggestions]
 - In a note the user has reviewed or locked, every change stays as a suggestion, new paragraphs and small mistakes included. Unlock a locked note before approving. A suggestion for a new paragraph shows together with the paragraph before it.
 - A suggestion shows in the note body only as a highlight on the paragraph to change and a "Suggestion n" tag. Click it and the "Edit review" panel of the right rail shows the suggestions of that note as decision cards in order, and goes to the card the user clicked.
 - Edit review on the rail has an orange count of what to decide in the open document. The panel shows the suggestions of that document together with the places an agent already changed that wait for approval.
-- A card shows the line to replace and the new line apart, and names the agent, the reason and the time. The same cards also collect in "Suggestions" on the edit review screen.
+- A card shows the line to replace and the new line apart, and paints only the changed words. When more than half of the paragraph changed it paints only the changed sentences, and when no sentence stayed the same it paints the whole line. The card also names the agent, the reason and the time. The same cards also collect in "Suggestions" on the edit review screen.
 - "Go to this spot in the note" on a card goes to that paragraph in the body, and opens the note first when it is not open. The button is not there while a Markdown note is being edited, or on a suggestion about note info, which has no place in the body.
 - LaTeX notes also have the "Edit review" panel in the right rail for suggestions and agent changes. The cards show the LaTeX source as it is, and the body (the editor) has no highlight or tag.
 - The Records panel has no suggestion cards. In the record of the conversation that made the change, "Review changes" shows how many suggestions wait and a link to edit review.
