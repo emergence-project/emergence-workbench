@@ -2,7 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildDevStatus, devStatusText, readTodo, specOverlaps, specOverlapText, statusLine, statusNames, type DevStatusInput, type GatheredWork, type GatheredWorkItem, type StatusPr } from './dev-status.mjs'
-import { linkSpecPrs, readSpecDoc } from './spec-doc.mjs'
+import { readSpecDoc } from './spec-doc.mjs'
+import { linkSpecPrs } from './spec-progress.mjs'
 
 const at = '2026-12-24T12:00:00.000Z', long = '2026-12-20T00:00:00Z'
 const pr = (n: number, o: Partial<StatusPr> = {}): StatusPr => ({ number: n, title: `PR ${n}`, branch: `claude/app-0000000${n}`, files: [`apps/f${n}.ts`], updatedAt: at, url: `https://example.com/${n}`, trusted: true, ci: 'ok', ...o })

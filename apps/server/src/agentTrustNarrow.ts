@@ -43,6 +43,18 @@ export function keepOn(c: { kept?: KeptCell[] }, cells: readonly KeptCell[]): vo
   if (add.length) c.kept = [...(c.kept ?? []), ...add]
 }
 
+/**
+ * 사용자가 그 대화의 권한을 고른다 (메뉴 · 토글 · 계획 승인이 모두 이것을 쓴다, 12/27): 이름을 고르면 직접 고른 것(modeBy pick)이 되고,
+ * 토글은 같이 보낸 값, 없으면 그 이름의 기본값으로 맞춘다. 기본값과 같으면 두지 않는다
+ */
+export function pickPerm(c: Pick<TrustChat, 'write' | 'mode' | 'auto' | 'modeBy'>, s: Pick<Partial<TrustChat>, 'write' | 'mode' | 'auto'>): void {
+  if (s.write) c.write = s.write
+  if (s.mode) c.mode = s.mode
+  if (s.write || s.mode) { c.modeBy = 'pick'; delete c.auto }
+  if (s.auto) c.auto = s.auto
+  if (c.auto && !autoCustom(c)) delete c.auto
+}
+
 /** 낮춘 결과 (대화 기록의 옅은 줄과 에이전트에게 가는 안내) */
 export interface Narrowed { trust: AgentTrust; from: AgentTrust; off?: AutoCell[] }
 

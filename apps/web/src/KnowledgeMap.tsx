@@ -12,6 +12,7 @@ import { go } from './router'
 import { store } from './store'
 import { SUBJECTS_CHANGED, useSubjects } from './SubjectPicker'
 import { t as tl } from './i18n'
+import { LinkChip } from './parts/LinkChip'
 import { Segmented } from './parts/Segmented'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { PaneHead } from './parts/PageHead'
@@ -271,12 +272,12 @@ function Preview({ t, nb, byKey, focused, onPick, onFocus }: {
       {!focused && <div className="kg-pv-act"><Button onClick={() => onFocus(t.key)}>{tl('초점 보기', 'Focus')}</Button></div>}
       {near.length > 0 && <>
         <p className="kg-pv-h">{tl(`이웃 ${near.length}`, `Neighbors ${near.length}`)}</p>
-        <div className="kg-chips">{near.map((n) => <button key={n.key} className="dep-chip" onClick={() => onPick(n.key)}>{n.title}</button>)}</div>
+        <div className="kg-chips">{near.map((n) => <LinkChip key={n.key} kind="concept" onClick={() => onPick(n.key)}>{n.title}</LinkChip>)}</div>
       </>}
       {t.uses.length > 0 && <>
         <p className="kg-pv-h">{tl('쓰는 프로젝트', 'Used in projects')}</p>
         <div className="kg-chips">{t.uses.map((u, i) => (
-          <button key={i} className="dep-chip" onClick={() => go(u.file ? { page: 'part', rid: u.rid, file: u.file } : { page: 'map', rid: u.rid })}>{u.project}{u.noteTitle ? ` · ${u.noteTitle}` : ''}</button>
+          <LinkChip key={i} kind={u.file ? 'manuscript' : 'screen'} onClick={() => go(u.file ? { page: 'part', rid: u.rid, file: u.file } : { page: 'map', rid: u.rid })}>{u.project}{u.noteTitle ? ` · ${u.noteTitle}` : ''}</LinkChip>
         ))}</div>
       </>}
     </div>

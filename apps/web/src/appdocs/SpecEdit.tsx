@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { BRIEF_COUNT, REPORT_PARTS } from '@rw/core'
 import { ConceptEditor } from '../ConceptEditor'
 import { Icon } from '../icons'
 import { t } from '../i18n'
 import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
 import { Button, IconButton } from '../parts/Button'
 import { PART_NAMES } from './SpecParts'
-import { addPiece, BRIEF_COUNT, putPiece, REPORT_PARTS, specPieces, type SpecPiece } from './text'
+import { addPiece, putPiece, specPieces, type SpecPiece } from './text'
 
 /** 고치는 중인 토막. base = 열 때의 본문: 쓰는 동안에는 늘 이 글에 넣어, 쓰던 글이 다른 칸으로 옮겨 가지 않는다 */
 interface Open { key: string; base: string; text: string; put(text: string): string }

@@ -9,6 +9,7 @@ import { InfoViews, LinkGroup, NoLinks } from './InfoViews'
 import { InfoSection } from './RightSidebar'
 import { plural, t } from './i18n'
 import { PluginInfoSections } from './plugins'
+import { LinkChip } from './parts/LinkChip'
 import { Tag } from './parts/Tag'
 import { NoteHistorySide, useNoteHistory } from './NoteHistory'
 import { LIBRARY_RID } from '@rw/core'
@@ -142,7 +143,7 @@ export function ConceptSidePanel({ id, info, rid, project, doc, slot, onChanged,
     conceptsApi.links(id).then((l) => { if (live) setLinks(l) }).catch(() => { if (live) setLinks(null) })
     return () => { live = false }
   }, [id, info])
-  const chips = (rows: ConceptRow[]) => <div className="cn-facts">{rows.map((r) => <button key={r.id} className="dep-chip" onClick={(ev) => { ev.stopPropagation(); go(rid ? { page: 'concept', rid, id: r.id } : { page: 'library', topic: r.id }) }}>{r.title}</button>)}</div>
+  const chips = (rows: ConceptRow[]) => <div className="cn-facts">{rows.map((r) => <LinkChip key={r.id} kind="concept" onClick={(ev) => { ev.stopPropagation(); go(rid ? { page: 'concept', rid, id: r.id } : { page: 'library', topic: r.id }) }}>{r.title}</LinkChip>)}</div>
   // 목록 절은 앱이 색인에서 계산하므로 비면 연필을 켜도 숨는다 (11/30 8f ②). 목록이라 접는다 (8d)
   const out = links?.out ?? []
   const missing = links?.missing ?? []
@@ -161,7 +162,7 @@ export function ConceptSidePanel({ id, info, rid, project, doc, slot, onChanged,
     <LinkGroup label={t('받는 링크', 'Links in')} count={back.length} hint={t('이 개념을 [[링크]]로 쓰는 개념노트', 'Concept notes that link to this one')} ui="받는 링크">{chips(back)}</LinkGroup>
     {/* 이름을 누르면 「아직 없는 노트」 화면 (11/30 결정 2 B) */}
     <LinkGroup label={t('노트 없는 링크', 'Links without a note')} count={missing.length} hint={t('본문의 [[링크]] 가운데 그 이름의 개념노트가 아직 없는 것', '[[Links]] in the text with no concept note of that name yet')} ui="노트 없는 링크 절">
-      <div className="cn-facts">{missing.map((n) => <TextButton key={n} data-ui="노트 없는 링크" data-tip={t('이 이름의 개념노트가 아직 없습니다', 'No concept note with this name yet')} onClick={(ev) => { ev.stopPropagation(); go(rid ? { page: 'concept', rid, id: n } : { page: 'library', topic: n }) }}>{n}</TextButton>)}</div>
+      <div className="cn-facts">{missing.map((n) => <LinkChip key={n} kind="concept" missing data-ui="노트 없는 링크" data-tip={t('이 이름의 개념노트가 아직 없습니다', 'No concept note with this name yet')} onClick={(ev) => { ev.stopPropagation(); go(rid ? { page: 'concept', rid, id: n } : { page: 'library', topic: n }) }}>{n}</LinkChip>)}</div>
     </LinkGroup>
     <ConceptUses id={id} info={info} rid={rid} project={project} onChanged={onChanged} onSaved={onSaved} />
   </>
@@ -209,7 +210,7 @@ function ConceptUses({ id, info, rid, project, onChanged, onSaved }: {
               <TextButton className="cn-use-name" onClick={(ev) => { ev.stopPropagation(); go({ page: 'map', rid: u.rid }) }}>{u.project}</TextButton>
               {u.linked && <span className="hover-actions"><IconButton data-ui="개념 연결 끊기" title={t(`연결 끊기 — ${u.project}의 research.yaml concepts:에서 뺍니다`, `Unlink: removes it from concepts: in ${u.project}'s research.yaml`)} aria-label={t('연결 끊기', 'Unlink')} onClick={() => link(u.rid, u.project, false)}>×</IconButton></span>}
             </div>
-            {u.notes.length > 0 && <div className="cn-facts">{u.notes.map((n) => <button key={n.file} className="dep-chip" onClick={(ev) => { ev.stopPropagation(); go({ page: 'part', rid: u.rid, file: n.file }) }}>{n.title}</button>)}</div>}
+            {u.notes.length > 0 && <div className="cn-facts">{u.notes.map((n) => <LinkChip key={n.file} onClick={(ev) => { ev.stopPropagation(); go({ page: 'part', rid: u.rid, file: n.file }) }}>{n.title}</LinkChip>)}</div>}
             {u.cites.length > 0 && (
               <p className="cn-use-cites" title={t('이 개념노트의 출처가 프로젝트 bib에도 있는지 (같은 논문을 다른 키로 적어도 arXiv 번호·DOI·제목으로 찾습니다)', "Whether this concept note's sources are also in the project bib (matched by arXiv number, DOI, or title even under a different key)")}>
                 {lack.length === 0 ? <>✓ {t(`출처 ${have.length}개 모두 이 프로젝트 bib에 있음`, `All ${plural(have.length, 'source')} are in this project's bib`)}</> : <>{t(`출처 ${u.cites.length}개 중 ${have.length}개가 이 프로젝트 bib에 있음`, `${have.length} of ${plural(u.cites.length, 'source')} are in this project's bib`)}</>}

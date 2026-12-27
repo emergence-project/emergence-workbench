@@ -20,7 +20,7 @@ import { DEVICE_KEY_HEADER } from '../deviceServer.js'
 import { RestartHold } from '../restartHold.js'
 import { restartLog, type RestartSource } from '../restartLog.js'
 import { isolationFrom, isolationHere } from '../agentIsolation.js'
-import { ServerRefused, askServer, mirrorBody, pickFeedback, remoteServer, sameShared, serverName, splitFeedback, unreachable } from '../serverRelay.js'
+import { ServerRefused, askServer, mirrorBody, pickFeedback, readServerSettings, remoteServer, sameShared, serverName, splitFeedback, unreachable } from '../serverRelay.js'
 
 export function registerSettings(app: FastifyInstance, ctx: RouteContext): void {
   const { registry, opts } = ctx
@@ -118,8 +118,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     if (!cfg) return { ...local, ...capHere(), isolation: isolationHere() }
     const server = serverName(cfg)
     try {
-      const raw = await askServer(cfg, '/api/settings/agents', { lang }, relayFetch)
-      const got = normalizeAgentSettings(raw, local)
+      const { raw, got } = await readServerSettings(cfg, local, { lang }, relayFetch)
       // 대화 종류별 값은 서버의 것만 (옛 서버라 칸이 없으면 그 서버의 에이전트 값에서 옮긴 값: 이 맥 값을 서버 값처럼 보이지 않게). 격리도 대화가 도는 서버의 것
       // per · review도 이 맥 값을 바탕으로 깔지 않고 서버의 것만 (서버가 비운 자동 허용에 이 맥 값이 끼지 않게)
       const fresh = normalizeAgentSettings(raw)
