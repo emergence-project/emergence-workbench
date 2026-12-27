@@ -55,7 +55,7 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
     prsCache = { at: Date.now(), prs }
     return prs
   }
-  const runs = (): ScreenRun[] => (ctx.agentChats?.list(APP_RID) ?? []).filter((c) => c.screen).map((c) => ({ id: c.id, state: c.state, created: c.created, live: LIVE.has(c.state) }))
+  const runs = (): ScreenRun[] => (ctx.agentChats?.list(APP_RID) ?? []).filter((c) => c.screen).map((c) => ({ id: c.id, state: c.state, created: c.created, live: LIVE.has(c.state), byUser: !!ctx.agentChats?.screenedByUser(c.id) }))
   // 판정은 지금 도는 검수 대화만 (끝난 검수 대화의 id로는 쓰지 못한다, 12/2 검토)
   const isScreener = (chat: string) => runs().some((r) => r.id === chat && r.live)
   const saved = () => { ctx.feedbackWritten?.(); ctx.broadcast({ type: 'feedback', research: null }) }
@@ -73,17 +73,16 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
     const chats = ctx.agentChats
     if (!d || !chats || !ctx.opts.appRepo) return { reason: t('이 컴퓨터에는 피드백 폴더나 앱 저장소가 없어 검수 대화를 열 수 없습니다', 'No feedback folder or app repository on this computer, so no screening conversation') }
     const reports = listReports(d)
-    const due = screenDue({ reports, runs: runs(), now, manual, elsewhere: !!remoteServer(ctx.opts) })
+    const due = screenDue({ reports, runs: runs(), now, perDay: ctx.registry.agents.screens, manual, elsewhere: !!remoteServer(ctx.opts) })
     if (!due.open) {
       const why: Record<string, string> = {
         running: t('검수 대화가 이미 도는 중입니다', 'A screening conversation is already running'),
         empty: t('검수할 보고가 없습니다', 'No reports to screen'),
-        limit: t('오늘은 검수를 세 번 했습니다. 내일 다시 엽니다', 'Screened three times today. It opens again tomorrow'),
       }
       return { reason: why[due.why] ?? due.why }
     }
     const n = reports.filter((r) => r.state === '대기').length
-    const c = chats.create({ rid: APP_RID, text: screenPrompt(n), title: t(`피드백 검수 ${pad(now.getMonth() + 1)}/${pad(now.getDate())}`, `Feedback screening ${pad(now.getMonth() + 1)}/${pad(now.getDate())}`) }, { screen: true })
+    const c = chats.create({ rid: APP_RID, text: screenPrompt(n), title: t(`피드백 검수 ${pad(now.getMonth() + 1)}/${pad(now.getDate())}`, `Feedback screening ${pad(now.getMonth() + 1)}/${pad(now.getDate())}`) }, { screen: true, ...(manual && { screenBy: 'user' }) })
     return { chat: c.id }
   }
 
