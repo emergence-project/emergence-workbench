@@ -419,7 +419,8 @@ export const DEFAULT_SCREENS = [
   ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지'],
   ['docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', '[data-ui="명세의 칸"][data-ui-item="변경"] [data-ui="칸 펼치기"]'],
   ['docs-spec-before', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '자세한 내용'],
-  ['docs-approve-again', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '승인할 내용'],
+  ['docs-spec-answer', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '답 쓰기', '[data-ui="다르게 답하기"]'],
+  ['docs-approve-again','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '승인할 내용'],
   ['docs-spec-unit','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]']],
   ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
   // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건
