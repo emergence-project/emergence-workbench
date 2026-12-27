@@ -12,13 +12,13 @@ import { href, type Route } from './router'
 const TASK = /^workbench\/tasks\/([^/]+)\.md$/
 
 /**
- * file 노트에 적힌 링크(to)가 가리키는 화면. 웹 · 메일 주소, 이 쪽 안의 #, 저장소 밖 경로는 undefined (적힌 그대로 둔다).
+ * file 노트에 적힌 링크(to)가 가리키는 화면. 웹 · 메일 주소와 이 쪽 안의 #은 undefined (적힌 그대로 둔다), 저장소 밖이거나 풀 수 없는 경로는 null (열지 않는다).
  * notes = 이 프로젝트의 노트 파일들. 주제 폴더를 옮긴 노트도 찾는다
  */
-export function noteLinkRoute(rid: string, file: string, to: string, notes: readonly string[]): Route | undefined {
+export function noteLinkRoute(rid: string, file: string, to: string, notes: readonly string[]): Route | null | undefined {
   if (/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(to)) return undefined
   const path = repoPathFrom(file, to)
-  if (!path) return undefined
+  if (!path) return null
   const task = TASK.exec(path)?.[1]
   if (task) return { page: 'task', rid, task }
   const note = notes.includes(path) ? path : notes.find((n) => sameNoteFile(n, path))

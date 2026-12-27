@@ -47,8 +47,8 @@ export interface RenderOptions {
   output?(id: string): string | undefined
   /** `…` 하나 전체가 저장소의 파일 경로나 커밋 번호면 그 링크의 HTML (연구노트 읽기 화면, noteRefs.ts). 없으면 코드 글씨 그대로 */
   code?(text: string): string | undefined
-  /** [글](주소)의 주소를 바꾼다 (앱 문서의 글 사이 링크, 연구노트의 상대 경로 noteLinks.ts). 없거나 undefined면 적힌 그대로. doc = 끼워 넣은 블록이면 그 블록이 있는 노트 */
-  href?(href: string, doc?: string): string | undefined
+  /** [글](주소)의 주소를 바꾼다 (앱 문서의 글 사이 링크, 연구노트의 상대 경로 noteLinks.ts). 없거나 undefined면 적힌 그대로, null이면 링크가 아닌 글로. doc = 끼워 넣은 블록이면 그 블록이 있는 노트 */
+  href?(href: string, doc?: string): string | null | undefined
   /** 목록 항목 하나 (앱 문서의 완료 조건): 항목의 글을 받아 앞뒤에 붙일 HTML과, 앞에서 뺄 글자 수를 준다 */
   item?(text: string): { before?: string; after?: string; cut?: number } | undefined
   /** 출처 링크 (명세 109)를 누르면 갈 주소. 없으면 링크의 글만 보인다 */
@@ -228,10 +228,18 @@ function drawClaims(tokens: Token[], { claimHref, claimCaution }: Pick<RenderOpt
 }
 
 function drawLinks(tokens: Token[], href: RenderOptions['href']): void {
-  if (href) for (const { children } of tokens) for (const kid of children ?? []) {
-    // 주소 하나만 넘긴다: 둘째 자리(doc)는 끼워 넣은 블록만 쓴다
-    const to = kid.type === 'link_open' ? href(String(kid.attrGet('href') ?? '')) : undefined
-    if (to !== undefined) kid.attrSet('href', to)
+  if (href) for (const { children } of tokens) {
+    let closed = false
+    for (const kid of children ?? []) {
+      const html = (content: string) => Object.assign(kid, { type: 'html_inline', tag: '', content })
+      if (kid.type === 'link_open') {
+        // 주소 하나만 넘긴다: 둘째 자리(doc)는 끼워 넣은 블록만 쓴다
+        const to = href(String(kid.attrGet('href') ?? ''))
+        closed = to === null
+        if (to === null) html(`<span title="${esc(t('저장소 밖의 경로라 열지 않습니다', 'Not opened: this path is outside the repository'))}">`)
+        else if (to !== undefined) kid.attrSet('href', to)
+      } else if (kid.type === 'link_close' && closed) { html('</span>'); closed = false }
+    }
   }
 }
 

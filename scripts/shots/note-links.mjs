@@ -4,7 +4,7 @@ import path from 'node:path'
 import { chromium, request } from 'playwright-core'
 import { caseBrowser } from './boxed.mjs'
 
-// 노트 본문의 상대 경로 링크 (피드백 12/28 02:22 「링크가 이상한 데로 간다」): 누르면 그 노트 · 작업 · 파일이 열리는지.
+// 노트 본문의 상대 경로 링크 (피드백 12/28 02:22 「링크가 이상한 데로 간다」): 누르면 그 노트 · 작업 · 파일이 열리는지, 없으면 없다고 알리는지, 저장소 밖 경로는 열지 않는지.
 // 노트의 글만 끼우고 예제의 파일은 바꾸지 않는다.
 // 떠 있는 예제 서버에 대고 돌린다: node scripts/shots/note-links.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/note-links.mjs <loopback-sandbox-url> [output-directory]')
@@ -35,6 +35,15 @@ async function caseOf(name, link, hash, screen) {
   })
   try {
     await page.goto(new URL(`${project}/w/${encodeURIComponent(NOTE)}`, base).href)
+    if (hash === null) {
+      const text = page.locator('[data-ui="노트 본문"] span[title^="저장소 밖"]', { hasText: '이어 읽기' })
+      const before = page.url()
+      await text.click()
+      assert.equal(await page.locator('[data-ui="노트 본문"] a', { hasText: '이어 읽기' }).count(), 0)
+      assert.equal(page.url(), before)
+      console.log(`PASS ${name}`)
+      return
+    }
     // 주소로 찾는다: 노트 목록을 읽은 뒤에야 노트의 주소가 된다
     await page.locator(`[data-ui="노트 본문"] a[href="${project + hash}"]`, { hasText: '이어 읽기' }).click()
     await page.locator(screen).first().waitFor()
@@ -50,6 +59,9 @@ const e = encodeURIComponent
 await caseOf('link-opens-note', '../../topics/kempe/list-coloring/note.md', `/w/${e('workbench/topics/kempe/list-coloring/note.md')}`, '[data-ui="노트 본문"] .nb[data-kind]')
 await caseOf('link-opens-task', '../../tasks/2026-10-06-kempe-swap-code.md', '/k/2026-10-06-kempe-swap-code', '[data-ui="보고서"]')
 await caseOf('link-opens-file', '../../../code/kempe_swap.py', `/f/${e('code/kempe_swap.py')}`, '[data-ui="파일 보기"]')
+await caseOf('link-missing-note', '../no-such-note/note.md', `/f/${e('workbench/notes/no-such-note/note.md')}`, 'text=저장소에 없는 파일입니다')
+await caseOf('link-missing-task', '../../tasks/2026-01-01-none.md', '/k/2026-01-01-none', 'text=작업을 찾지 못했습니다')
+await caseOf('link-outside-stays-text', '../../../../outside.md', null, '')
 
 await browser.close()
 process.exit(failed ? 1 : 0)

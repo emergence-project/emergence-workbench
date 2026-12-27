@@ -19,8 +19,15 @@ describe('노트의 상대 경로 링크가 여는 화면', () => {
     expect(to('../../tasks/2026-12-01-x.md')).toEqual({ page: 'task', rid: 'p', task: '2026-12-01-x' })
     expect(to('../../../code/%ED%95%9C%20a.py')).toEqual({ page: 'file', rid: 'p', path: 'code/한 a.py' })
   })
-  it('웹 · 메일 주소, 이 쪽 안의 #, 저장소 밖은 바꾸지 않는다', () => {
-    for (const x of ['https://a.b/c.md', '//a.b/c', 'mailto:a@b.c', '#c', '../../../../x.md']) expect(to(x), x).toBeUndefined()
+  it('웹 · 메일 주소와 이 쪽 안의 #은 바꾸지 않는다', () => {
+    for (const x of ['https://a.b/c.md', '//a.b/c', 'mailto:a@b.c', '#c']) expect(to(x), x).toBeUndefined()
+  })
+  it('저장소 밖 경로는 열지 않고, 링크가 아닌 글로 그린다', () => {
+    for (const x of ['../../../../x.md', '%2e%2e/../../../x.md', '%zz.md']) expect(to(x), x).toBeNull()
+    const h = renderObsidian('[밖 $x$](../../../../x.md) [웹](https://example.org)', { href: (x) => { const r = to(x); return r && href(r) } })
+    expect(h).toMatch(/<span title="[^"]+">밖 /)
+    expect(h.match(/<a /g)).toHaveLength(1)
+    expect(h).toContain('<a href="https://example.org">웹</a>')
   })
   it('그린 글의 주소가 바뀌고, 끼워 넣은 블록의 링크는 원래 노트의 폴더에서 센다', () => {
     const link = (x: string, doc = A) => { const r = noteLinkRoute('p', doc, x, [A, B, C]); return r && href(r) }
