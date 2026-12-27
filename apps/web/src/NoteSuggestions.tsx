@@ -1,7 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { EditSuggestion } from './api'
-import { useConceptRender } from './conceptRender'
 import { LINES, showChange, type Shown } from './diffWeave'
 import { pieceRenderer } from './noteRender'
 import type { RenderOptions } from './ObsidianMarkdown'
@@ -10,7 +8,7 @@ import { BodyEdit } from './BodyEdit'
 import { useOpenEdits, writeHunkDraft } from './hunkEdit'
 import { hunkAt, inOrder, type ReviewItem } from './reviewItems'
 import { drawer, placeOf, type Draw } from './reviewPlace'
-import { LIBRARY_SCOPE, SuggestionCard } from './SuggestionReview'
+import { LIBRARY_SCOPE } from './SuggestionReview'
 import { beginBodyEdit, openSuggestionReview, publishReviewOrder, retractReviewOrder, sameReviewTarget, takeSpot, useReviewDrawOwner, useSuggestionReview, type ReviewTarget } from './suggestionView'
 import { t } from './i18n'
 import { TagButton } from './parts/Tag'
@@ -21,21 +19,8 @@ import { TagButton } from './parts/Tag'
  * 읽는 본문에는 바뀐 글이 제자리에 보인다 (12/27 사용자 결정, 피드백 「본문에서 이전 것과 바뀐 것」): 오른쪽 「수정 검토」 칸이 열려 있는 동안 뺀 글은 분홍 취소선, 넣은 글은 초록,
  * 그 문단 끝에 「제안 n」 태그. 누르면 칸의 그 제안으로 가고, 칸에서 고르면 본문이 그 자리로 온다. 두 번 누르거나 칸의 「수정」을 누르면 그 문단이 편집기로 바뀐다(BodyEdit.tsx). 칸을 닫으면 본문은 지금 파일의 글뿐이다.
  * (12/1 「카드 통일」부터 12/27까지는 제안의 문단만 칠했고, 이미 들어간 고침은 본문에 표시가 없었다.)
- * 수정 검토 화면에는 같은 제안이 카드로 모인다. 개념노트도 같다 (12/1 「개념노트 초안 검토」): 제안의 범위(scope)는 프로젝트 id 또는 library
+ * 왼쪽 「수정 검토」 화면에는 여러 노트의 제안이 모인다 (ReviewNote.tsx). 개념노트도 같다 (12/1 「개념노트 초안 검토」): 제안의 범위(scope)는 프로젝트 id 또는 library
  */
-
-/** 수정 검토 화면의 절: 그 프로젝트의 제안 모두. rid가 없으면 지식의 수정 검토(개념노트의 제안) */
-export function SuggestionsSection({ list, rid }: { list: EditSuggestion[]; rid?: string }) {
-  const options = useConceptRender(rid)
-  if (!list.length) return null
-  return (
-    <section className="ae-sec" data-ui="내 문단 제안">
-      <h2 className="ae-h">{t('아직 노트에 넣지 않은 제안', 'Suggestions not in the note yet')} <span className="rail-count">{list.length}</span></h2>
-      <p className="muted ae-hint">{t('내가 쓴 문단이거나 확인한 노트 · 잠긴 노트라 에이전트가 파일을 바꾸지 않았습니다. 승인을 눌러야 노트에 씁니다.', 'You wrote these paragraphs, or the note is reviewed or locked, so the agent did not change the file. Approve writes it into the note.')}</p>
-      {list.map((s) => <SuggestionCard key={s.id} s={s} rid={rid ?? LIBRARY_SCOPE} options={options} where wide />)}
-    </section>
-  )
-}
 
 interface BodyProps {
   /** 본문을 그린 요소 */

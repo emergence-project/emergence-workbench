@@ -400,7 +400,7 @@ try {
       // 작업 설명 (12/24 명세 127 PR 2): 에이전트가 work_note로 하듯 작업 둘을 적는다. 첫 말은 첫 작업에 잇는다
       if (chat) await seedWork(`api/agent-chats/${chat}/work`, name)
     }
-    if (hash.includes('{done}') && !done) {
+    if ((hash.includes('{done}') || name === 'note-related-chats') && !done) {
       // 노트를 고치고 끝난 대화 하나 (편집 자동 수락: 명령 허락에 "네"로 답한다). 바뀐 곳 패널을 보이려고
       const res = await fetch(`${base}api/agent-chats`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({ rid, text: options.lang === 'en' ? 'Run the Kempe check up to degree 5' : '켐페 확인 계산을 차수 5까지 돌려 줘', scope: { kind: 'project' }, mode: 'edit' }) })
       done = res.ok ? (await res.json()).chat.id : ''
@@ -1292,7 +1292,6 @@ try {
     if (name === 'feedback-wait') await page.locator('[data-ui="합치기 요청"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 합치기 요청 단추까지 내리지 못함`))
     if (name === 'feedback-partly-done') await page.locator('[data-ui="통과한 조건 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 통과한 조건 승인까지 내리지 못함`))
     if (name === 'feedback-working') await page.locator('.fbp-foot [data-ui="이대로 진행"]:disabled').evaluate((el) => el.scrollIntoView({ block: 'center' }), undefined, { timeout: 10_000 }).catch(() => problems.push(`${name}: 막힌 이대로 진행까지 내리지 못함`))
-    if (name === 'review-talk') await page.locator('[data-ui="바뀐 곳"]').filter({ has: page.locator('[data-ui="고친 이유"]') }).first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 대화까지 내리지 못함`))
     // 이식 안내서 (11/19) · 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/20, 12/1 옮김) · 계정 › 에이전트 계정 줄 (12/1): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다
     // 검토 카드 (agent-review) · 질문에 답할 AI (settings-ai-pick): 앞 화면과 주소가 같아, 그 부위가 가운데 오게 내려야 제 상태가 찍힌다
     if (name === 'project-records-done' || name === 'project-notes' || name === 'about-ports' || name === 'about-port-link' || name === 'settings-ai-keys' || name === 'settings-device-accounts' || name === 'settings-device-account-login' || name === 'settings-account-agents' || name === 'settings-central-memo' || name === 'settings-google' || name === 'agent-review' || name === 'agent-ask-done' || name === 'agent-answer' || name === 'agent-output-card' || name === 'agent-answer-steps' || name === 'dark-agent-answer' || name === 'agent-panel-answer' || name === 'settings-ai-pick' || name === 'settings-agent-always-ask' || name === 'settings-agent-list' || name === 'settings-agent-auto-review' || name === 'settings-agent-screens' || name === 'settings-agent-limits' || name === 'settings-agent-mcp' || name === 'settings-next-accounts') await page.locator(String(uiSel)).filter({ visible: true }).first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: ${uiSel}까지 내리지 못함`))
@@ -1635,6 +1634,8 @@ try {
       for (const o of shotOutputs) await fetch(`${base}api/researches/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(o.id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ baseHash: o.hash }) }).then((r) => { if (!r.ok) problems.push(`${name}: 건넨 작업물 ${o.id}를 지우지 못함 (${r.status})`) })
       shotOutputs = []
     }
+    // 링크 보기를 기억한 채 두면 뒤 화면의 정보 칸이 링크로 열린다: 두 화면의 보기를 잊고 새 문서로
+    if (name === 'agent-output-links' || name === 'note-related-chats') { await page.evaluate(() => { for (const k of ['rw-info-view', 'rw-chat-info-view']) localStorage.removeItem(k) }); await page.goto('about:blank') }
     if (name === 'outputs-delete') dropOutputTask()
     if (name.startsWith('agent-overwritten')) { dropWriteCopies(sandbox, researches[0]); await page.goto('about:blank') }
     // 누른 승인을 되돌린다 (뒤 화면의 피드백이 예제 그대로이게)

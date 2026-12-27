@@ -1167,6 +1167,37 @@ try {
     await page.goBack()
     await eventually(async () => (await box.count()) === 1 && (await box.inputValue()) === '적다 만 답', 'The typed reply was not kept open after visiting another screen')
   })
+  // 답이 칸보다 길어도 댓글 입력란이 보인다 (12/28 피드백: 입력란이 답 끝에 있어 화면 밖으로 밀렸다). 「ㄴ」의 가로선은 말풍선에 닿는다
+  await caseOf('record-reply-stays-in-view-under-long-answer', async (page) => {
+    const id = 'c-20261014-1010'
+    await page.route(`${base.origin}/api/researches/${encodeURIComponent(rid)}/comments/project`, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      const res = await route.fetch(), body = await res.json()
+      body.comments.find((c) => c.id === id).answers = [{ by: 'claude', at: '2026-10-14 10:40', body: Array.from({ length: 60 }, (_, i) => `- 긴 답의 ${i + 1}번째 줄`).join('\n') }]
+      return route.fulfill({ response: res, json: body })
+    })
+    await page.route(`${base.origin}/api/researches/${encodeURIComponent(rid)}/records`, async (route) => {
+      const res = await route.fetch(), body = await res.json()
+      for (const f of body.files) for (const c of f.comments) if (c.id === id) c.answers = [{ by: 'claude', at: '2026-10-14 10:40', body: Array.from({ length: 60 }, (_, i) => `- 긴 답의 ${i + 1}번째 줄`).join('\n') }]
+      return route.fulfill({ response: res, json: body })
+    })
+    await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}`)
+    const list = page.locator('[data-ui="적기 목록"]')
+    if (!await list.isVisible()) await page.locator('[data-ui="오른쪽 레일"] button[data-mode="records"]').click()
+    await list.locator(`[data-ui="작은 기록 카드"][data-ui-item="${id}"] [data-ui="기록 펼치기"]`).click()
+    const reply = list.locator('[data-ui="이어 쓰기"]')
+    await reply.waitFor()
+    await list.evaluate((el) => { el.scrollTop = 0 })
+    const at = await list.evaluate((el) => {
+      const box = (/** @type {string} */ s) => { const e = el.querySelector(s); if (!e) throw new Error(`No ${s}`); return e.getBoundingClientRect() }
+      const say = el.querySelector('.kcard-thread-say'), l = getComputedStyle(say ?? el, '::before'), seen = el.getBoundingClientRect()
+      return { answer: box('.kcard-thread-say').bottom, top: box('[data-ui="이어 쓰기"]').top, bottom: box('[data-ui="이어 쓰기"]').bottom, listTop: seen.top, listBottom: seen.bottom, gap: -(parseFloat(l.left) + parseFloat(l.width)) }
+    })
+    assert(at.answer > at.listBottom, `The answer is not longer than the list, so this case checks nothing: ${JSON.stringify(at)}`)
+    assert(at.top >= at.listTop && at.bottom <= at.listBottom, `The reply box is out of view under a long answer: ${JSON.stringify(at)}`)
+    assert(Math.abs(at.gap) <= 0.5, `The thread line does not reach the bubble: ${JSON.stringify(at)}`)
+    await page.screenshot({ path: `${out}/record-reply-stays-in-view.png` })
+  })
   // 홈 달력 아래 메모 (12/1): 입력란은 「메모 적기」를 눌러야 열리고, 적던 메모는 다른 화면을 보고 와도 열린 채로 남으며
   // 그동안 서버가 새 버전으로 다시 켜져도 창이 저절로 새로 고치지 않는다. 저장이 실패하면 글이 그대로 남는다
   await caseOf('home-memo-draft-survives-leaving', async (page) => {

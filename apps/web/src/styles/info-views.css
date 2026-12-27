@@ -1,5 +1,8 @@
 /* 정보 칸의 보기 셋 (명세 70 정보 패널, InfoViews.tsx · NoteCites.tsx): 정보 · 링크 · 인용한 논문 */
 .doc-basic-act { margin-left: auto; display: inline-flex; }
+/* 안쪽 여백 · 글자 크기는 정보 보기(.note-info)와 같다. 개념노트는 바깥 칸(.cn-ctx · .rs-pad)이 세 보기의 여백을 함께 준다 */
+.iv-links, .nc-slot { padding: var(--sp-3) var(--sp-3) 0; font-size: var(--fs-sm); }
+.cn-side-panel > .iv-links, .cn-side-panel > .nc-slot { padding: 0; }
 .iv-links { display: flex; flex-direction: column; gap: var(--sp-4); }
 .iv-group { display: flex; flex-direction: column; gap: var(--sp-2); }
 .iv-empty, .nc-empty { margin: 0; font-size: var(--fs-sm); }

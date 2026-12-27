@@ -73,12 +73,24 @@ function useEditTalk(x: ReviewItem): { says: Say[]; waiting: boolean; can: boole
 
 const SayHead = ({ s }: { s: Say }) => <div className="kcard-thread-head">{s.me ? <UserTag /> : <AgentTag by={s.by ?? t('에이전트', 'Agent')} />}<span>{s.at}</span></div>
 
+/** 왼쪽 「수정 검토」 화면의 줄 (12/28 사용자가 고른 시안): 번호 대신 절 이름, 바뀐 낱말 대신 문단(body)이 왼쪽에, 이유와 단추는 오른쪽에 */
+export interface PageRow {
+  /** 문단 위의 절 이름과 펼치기 */
+  head: ReactNode
+  /** 바뀐 문단. 고치는 중이면 그 자리의 편집기 */
+  body: ReactNode
+  /** 바로 위 제안과 이유가 같다: 되풀이하지 않는다 */
+  sameReason: boolean
+  /** 이유를 적지 않은 고침의 에이전트와 시각 */
+  by?: string; at?: string
+}
+
 /**
  * 「수정 검토」 칸의 제안 하나 (12/27 사용자가 고른 시안): 번호 · 바뀐 낱말 · 에이전트의 이유가 첫 댓글이고, 주고받은 말은 「ㄴ」로 이어진다.
- * 단추는 어느 제안이나 같은 차례다: 댓글 · 수정 · 거절 · 승인. 누르면 본문의 그 자리로 간다
+ * 단추는 어느 제안이나 같은 차례다: 댓글 · 수정 · 거절 · 승인. 누르면 본문의 그 자리로 간다. page를 주면 왼쪽 「수정 검토」 화면의 두 칸 줄이다
  */
-export function ReviewItemRow({ x, n, scope, on, applied, draw, inBody, bodyShown, busy, chat, onPick, onDecide, onSent, itemRef }: {
-  x: ReviewItem; n: number; scope: string; on: boolean
+export function ReviewItemRow({ x, n, page, scope, on, applied, draw, inBody, bodyShown, busy, chat, onPick, onDecide, onSent, itemRef }: {
+  x: ReviewItem; n?: number; page?: PageRow; scope: string; on: boolean
   /** 「노트에 반영됨」 태그를 여기에 둔다 (묶음 머리가 보이면 머리에) */
   applied: boolean
   draw: Draw
@@ -102,7 +114,7 @@ export function ReviewItemRow({ x, n, scope, on, applied, draw, inBody, bodyShow
   const place = useMemo(() => (x.s ? recordPlace(x.s) : null), [x.s])
   const info = isInfo(x.before) || isInfo(x.after)
   const held: Say[] = x.s?.talk?.map((s) => ({ ...s, at: when(s.at) })) ?? []
-  const first: Say | undefined = held[0] ?? (x.reason || x.s ? { by: x.by, at: x.at ? when(x.at) : '', text: x.reason ?? '' } : undefined)
+  const first: Say | undefined = held[0] ?? (x.reason || x.s ? { by: x.by, at: x.at ? when(x.at) : '', text: x.reason ?? '' } : page ? { by: page.by, at: page.at ? when(page.at) : '', text: '' } : undefined)
   const replies = x.s ? held.slice(1) : talk.says
   const canTalk = x.s ? !!(place || x.s.chat) : talk.can
   useEffect(() => { if (x.s?.revising || x.s?.reviseError) setSent(null) }, [x.s?.revising, x.s?.reviseError])
@@ -136,21 +148,19 @@ export function ReviewItemRow({ x, n, scope, on, applied, draw, inBody, bodyShow
   const act = (icon: ReactNode, label: string, ui: string, onClick: () => void, tip = label, expanded?: boolean) =>
     <IconButton type="button" sm data-ui={ui} data-tip={tip} aria-label={label} aria-expanded={expanded} disabled={stop || (revising && ui !== '제안 버리기' && ui !== '제안 의견')} onClick={onClick}>{icon}</IconButton>
   const sources = x.target.kind === 'note' ? claimLinks(x.after) : []
-  return (
-    <article ref={itemRef} className={`rvp-item${on ? ' is-on' : ''}`} data-ui="제안" data-ui-item={x.section ?? x.title} data-review-id={x.id} tabIndex={0} aria-label={t(`제안 ${n}`, `Suggestion ${n}`)} onClick={pick}>
-      <div className="rvp-top">
-        <b title={x.section}>{t(`제안 ${n}`, `Suggestion ${n}`)}</b>
-        {applied && <Tag line>{t('노트에 반영됨', 'In the note')}</Tag>}
+  const name = page ? t(`제안 — ${x.section ?? x.title}`, `Suggestion: ${x.section ?? x.title}`) : t(`제안 ${n}`, `Suggestion ${n}`)
+  const tag = applied && <Tag line>{t('노트에 반영됨', 'In the note')}</Tag>
+  const buttons = <>
         <span className="sp" />
         {canTalk && act(Icon.comment, t('댓글', 'Comment'), '제안 의견', () => setOpen(!open), t('댓글: 묻거나 고칠 점을 적으면 에이전트가 답하거나 다시 고칩니다', 'Comment: the agent answers or revises'), open)}
         {act(Icon.pencil, t('수정', 'Edit'), '고치기 버튼', () => { onPick(); if (edit.text === null) { beginBodyEdit(x.id); edit.write(x.after) } }, inBody ? t('수정: 본문에서 바로 고쳐 승인합니다', 'Edit: change this text in the note and approve it') : t('수정: 이 글을 직접 고쳐 승인합니다', 'Edit: change this text yourself and approve it'))}
         {act(Icon.x, t('거절', 'Reject'), '제안 버리기', () => void onDecide(false), x.edit ? t('거절: 이 부분을 수정 전 글로 되돌립니다', 'Reject: put back the text from before the edit') : t('거절: 제안을 버립니다 (노트는 그대로)', 'Reject: drop the suggestion (the note stays as it is)'))}
         {act(Icon.approve, t('승인', 'Approve'), '제안 받기', () => void onDecide(true), x.edit ? t('승인 (파일은 그대로)', 'Approve (the file stays as it is)') : t('승인: 이 글을 노트에 씁니다', 'Approve: writes this text into the note'))}
-      </div>
-      <div data-ui="제안 바뀐 줄"><ChangedWords x={x} draw={draw} inBody={inBody} /></div>
-      {bodyShown && !inBody && inBodyKind(x) && <p className="t-meta rvp-note">{t('본문에서 자리를 찾지 못했습니다.', 'Its place in the note was not found.')}</p>}
+  </>
+  /** 바뀐 글 아래: 출처와, 본문에 자리가 없는 것의 편집 칸 */
+  const below = <>
       {sources.length > 0 && <p className="t-meta rvp-note" data-ui="출처 줄">{t('출처 링크', 'Source link')}: <ClaimSources rid={scope} refs={sources} /></p>}
-      {edit.text !== null && inBody && <p className="t-meta rvp-note" data-ui="본문에서 수정하는 중">{t('본문에서 수정하는 중', 'Editing in the note')}</p>}
+      {edit.text !== null && inBody && !page && <p className="t-meta rvp-note" data-ui="본문에서 수정하는 중">{t('본문에서 수정하는 중', 'Editing in the note')}</p>}
       {edit.text !== null && !inBody && <div className="rvp-edit" onKeyDown={(e) => {
         if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); save() }
         else if (e.key === 'Escape' && edit.text === x.after) { e.stopPropagation(); edit.close() }
@@ -163,7 +173,9 @@ export function ReviewItemRow({ x, n, scope, on, applied, draw, inBody, bodyShow
           <Button sm primary disabled={!canSave} data-tip="⌘↵" onClick={save}>{t('저장하고 승인', 'Save and approve')}</Button>
         </div>
       </div>}
-      {first && <div className="rvp-say" data-ui="고친 이유"><SayHead s={first} />{first.text && <MemoText text={first.text} />}</div>}
+  </>
+  /** 이유 아래에 이어지는 말과 알림 */
+  const talks = <>
       {(open || replies.length > 0) && <CardThread>
         {!open && <button type="button" className="kcard-thread-line" data-ui="답변 펼치기" onClick={() => setOpen(true)}>{t(`답변 ${replies.length}`, plural(replies.length, 'reply', 'replies'))} ›</button>}
         {open && replies.map((s, i) => s.app
@@ -177,6 +189,30 @@ export function ReviewItemRow({ x, n, scope, on, applied, draw, inBody, bodyShow
       {open && chat && !revising && <TextButton type="button" sm muted data-ui="대화 보기" onClick={() => openChatInSidebar(chat.rid, chat.id)}>{t('이 제안을 만든 대화 보기', 'Open the conversation that made this')} ›</TextButton>}
       {now && <ReviseLine s={now} rid={scope} />}
       {fail && <p className="error-text">{fail}</p>}
+  </>
+  const root = { ref: itemRef, 'data-ui': '제안', 'data-ui-item': x.section ?? x.title, 'data-review-id': x.id, tabIndex: 0, 'aria-label': name, onClick: pick }
+  if (page) return (
+    <article {...root} className={`rvp-item rvn-item${on ? ' is-on' : ''}`}>
+      <div className="rvn-text">
+        <div className="rvn-sec">{page.head}{tag}</div>
+        <div data-ui="제안 바뀐 줄">{page.body}</div>
+        {below}
+      </div>
+      <div className="rvn-side">
+        <div className="rvp-top">{first && <SayHead s={first} />}{buttons}</div>
+        {first?.text && <div className="rvp-say" data-ui="고친 이유">{page.sameReason ? <p className="muted">{t('위와 같은 이유', 'Same reason as above')}</p> : <MemoText text={first.text} />}</div>}
+        {talks}
+      </div>
+    </article>
+  )
+  return (
+    <article {...root} className={`rvp-item${on ? ' is-on' : ''}`}>
+      <div className="rvp-top"><b title={x.section}>{name}</b>{tag}{buttons}</div>
+      <div data-ui="제안 바뀐 줄"><ChangedWords x={x} draw={draw} inBody={inBody} /></div>
+      {bodyShown && !inBody && inBodyKind(x) && <p className="t-meta rvp-note">{t('본문에서 자리를 찾지 못했습니다.', 'Its place in the note was not found.')}</p>}
+      {below}
+      {first && <div className="rvp-say" data-ui="고친 이유"><SayHead s={first} />{first.text && <MemoText text={first.text} />}</div>}
+      {talks}
     </article>
   )
 }

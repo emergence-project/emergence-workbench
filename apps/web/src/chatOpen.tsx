@@ -51,7 +51,10 @@ export function picturesNear(el: HTMLElement, p: GalleryPicture, outputs: (rid: 
 export function openInTab(chat: string, p: GalleryPicture, phone: boolean): void {
   const { rid, output, path } = p
   if (!rid || !(output ?? path)) return
-  const route: Route = output ? { page: 'output', rid, id: output } : { page: 'file', rid, path: path ?? '' }
+  openBeside(rid, chat, output ? { page: 'output', rid, id: output } : { page: 'file', rid, path: path ?? '' }, phone)
+}
+/** 그 프로젝트의 화면을 가운데에 열고, 보던 대화를 오른쪽 사이드바에 둔다 */
+export function openBeside(rid: string, chat: string, route: Route, phone = false): void {
   // 화면을 옮긴 뒤에야 그 프로젝트의 사이드바를 열 수 있다
   setPanelChat(rid, chat)
   go(route)

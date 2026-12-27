@@ -79,7 +79,7 @@ export function renderAppTab(t: Tab, context: TabRenderContext | undefined, { ri
     case 'map': return <Lazy><MapPage key={rid} rid={rid} summary={summary} notes={notes} /></Lazy>
     // 플러그인의 페이지 (흐름, 설정 › 기능에서 제거하면 안내만)
     case 'problems': case 'verification': return <PluginPage name={t.k} rid={rid} route={route} kind={current?.kind} onSaved={flash} />
-    case 'edits': return <Lazy><AgentEditsPage key={rid} rid={rid} selected={route.page === 'edits' ? route.key : undefined} version={version} onSaved={flash} /></Lazy>
+    case 'edits': return <Lazy><AgentEditsPage key={rid} rid={rid} selected={route.page === 'edits' ? route.key : undefined} onSaved={flash} /></Lazy>
     case 'chat': {
       // 대화 탭에는 다른 패널에서 보는 노트가 붙는다
       const at = layout.panes.findIndex((p) => p.tabs.some((x) => tabKey(x) === tabKey(t)))
