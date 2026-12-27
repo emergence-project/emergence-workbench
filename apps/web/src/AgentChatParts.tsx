@@ -12,7 +12,8 @@ import type { TaskListRow } from './taskList'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { store } from './store'
-import { asksMe, fixesMe, inBackground, isUnseen, isWatching, myTurn, shownState, toAnswer, useSeen } from './agentSeen'
+import { cloudLine } from './cloudName'
+import { asksMe, fixesMe, inBackground, inCloud, isUnseen, isWatching, myTurn, shownState, toAnswer, useSeen } from './agentSeen'
 import { flash } from './flash'
 import { appInView } from './bannerQueue'
 import { armSound, claimSound, newlyAsks, soundForUser, soundPlan } from './chatSound'
@@ -49,7 +50,7 @@ export const waitLine = (w: ChatRow['waiting']) => (w ? `${WAIT_HEAD[w.kind]()}:
 export const REST_NAME = () => t('쉼', 'Idle')
 /** 로그인이 풀려 멈춘 대화: 사용자가 로그인해야 이어 간다 (할 일 104) */
 const LOGIN_NAME = () => t('오류 · 로그인 필요', 'Error · sign-in needed')
-export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived' | 'feedback' | 'unopened' | 'handedTo' | 'fix'>>) => (c.unopened ? t('열면 기본 점검 시작', 'Starts its check when opened') : c.wait || asksMe(c) ? USER_WAIT() : fixesMe(c) ? LOGIN_NAME() : c.handedTo ? t('넘김', 'Handed over') : c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : c.state === 'idle' && c.feedback && !c.archived ? REST_NAME() : STATE_NAME[c.state])
+export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived' | 'feedback' | 'unopened' | 'handedTo' | 'fix' | 'cloud'>>) => cloudLine(c) ?? (c.unopened ? t('열면 기본 점검 시작', 'Starts its check when opened') : c.wait || asksMe(c) ? USER_WAIT() : fixesMe(c) ? LOGIN_NAME() : c.handedTo ? t('넘김', 'Handed over') : c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : c.state === 'idle' && c.feedback && !c.archived ? REST_NAME() : STATE_NAME[c.state])
 
 /** 대화 상태: 작업 중은 진행 점, 사용자 차례(허락 · 계획)는 주황 점, 오류는 위험 색 글자, 나머지는 옅은 이름 */
 export function ChatStateMark({ state, label, name: given }: { state: ChatState; label?: boolean; name?: string }) {
@@ -98,7 +99,7 @@ export const projectName = (rid: string, projects?: { id: string; title: string 
  * 오른쪽 사이드바 대화 목록은 12/2부터 이 종류로 묶지 않고 하나의 목록이다(디자인 기준 「목록은 묶음 없이 하나」, 예외는 상태 묶음뿐)
  */
 export const chatGroupName = (c: Pick<ChatRow, 'record'>) => c.record ? t('기록의 질문 · 지시', 'Record questions and instructions') : t('직접 연 대화', 'Conversations you opened')
-export const rank = (c: ChatRow) => (myTurn(c) ? 0 : isLive(c.state) || inBackground(c) ? 1 : 2)
+export const rank = (c: ChatRow) => (myTurn(c) ? 0 : isLive(c.state) || inBackground(c) || inCloud(c) ? 1 : 2)
 
 /** 줄의 상태 점: 사용자 차례 · 열어 보지 않은 끝은 주황 점, 그 밖은 ChatStateMark (작업 중 파랑 · 오류 빨강, 종료 · 대기는 없음) */
 export function ChatLineDot({ c }: { c: ChatRow }) {
@@ -230,8 +231,9 @@ export function askNotify(): void {
 }
 
 /** 알릴 바뀜: 일하던(돌거나 기다리거나 줄 선) 대화가 내 차례(허락 · 계획) · 끝남 · 오류로. 알리지 않으면 null */
-export function notifyWhy(before: ChatState | undefined, c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'waiting'>>): string | null {
-  if (!before || before === c.state) return null
+export function notifyWhy(before: ChatState | undefined, c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'waiting' | 'cloud'>>): string | null {
+  // 클라우드로 옮긴 것은 끝난 것이 아니다. 결과가 오면 그때 알린다 (last가 도는 것으로 적는다)
+  if (!before || before === c.state || inCloud(c)) return null
   if (c.state === 'waiting') return [stateName(c), waitLine(c.waiting)].filter(Boolean).join(' · ')
   if (!isLive(before)) return null
   if (c.state === 'idle') return t('답을 마쳤습니다', 'Finished its reply')
@@ -249,7 +251,7 @@ export function useAgentNotify(): void {
   useEffect(() => {
     if (!list) return
     const before = last.current
-    last.current = new Map(list.map((c) => [c.id, c.state]))
+    last.current = new Map(list.map((c) => [c.id, inCloud(c) ? 'running' : c.state]))
     // 소리 (12/18 피드백, 안 가): 답할 대화가 새로 생길 때만. OS 알림이 뜨면 그 기본음에 맡기고, 뜨지 않는 때(창을 보는 중 · 알림을 끔 · 막힘)는 앱의 두 음
     const asked = askedBefore.current
     const asks = new Map(countedChats(list).map((c) => [c.id, toAnswer(c)]))

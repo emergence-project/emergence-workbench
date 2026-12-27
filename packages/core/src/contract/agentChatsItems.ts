@@ -10,6 +10,7 @@ import { AccountCard } from './accountCard.js'
 import { ChatChecks } from './agentCi.js'
 import { ACCOUNT_ROLES, ClaudeAccountRow } from './claudeAccounts.js'
 import { ContextBreakdown } from './agentContext.js'
+import { ChatCloud } from './agentCloud.js'
 export * from './agentContext.js'
 
 /** /usage 카드의 계정 한 줄: 이름 · 요금제 · 맡은 대화 종류 · 이 대화의 계정인가 · 한도 (못 읽었으면 없음) */
@@ -425,6 +426,8 @@ export const ChatRow = z.object({
   local: z.boolean().optional(),
   /** 토론 대화면 그 진행 (11/20) */
   debate: Debate.optional(),
+  /** 클라우드에 맡긴 대화면 그 진행 (12/27, agentCloud.ts) */
+  cloud: ChatCloud.optional(),
   created: z.string(),
   updated: z.string(),
 }).strict()

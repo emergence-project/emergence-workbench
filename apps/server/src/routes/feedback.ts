@@ -13,7 +13,6 @@ import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
 import { syncDelayMs } from '../syncTiming.js'
 import { repeat } from '../scheduler.js'
-import { readFeedbackCloud, writeFeedbackCloud } from '../feedbackCloud.js'
 import { CLAIM_TTL_MS, claimSince, isLiveClaim, readClaims, releaseClaims } from '../feedbackClaims.js'
 import { exportFeedback, importFeedback, senderId } from '../feedbackBundle.js'
 import { MOCKUP_FILE, mockupType } from '../feedbackMockups.js'
@@ -180,16 +179,6 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     const b = parseBody(C.FeedbackClaimBody, req.body)
     if (releaseClaims(opts.feedbackDir, [b.key])) scheduleAutoPublish()
     return { ok: true }
-  })
-  /** 클라우드 피드백 처리 켜기 · 끄기 (11/4): cloud.yaml에 적고 피드백처럼 올린다 */
-  app.get('/api/feedback/cloud', replies(C.FeedbackCloud), async (): Promise<C.FeedbackCloud> => opts.feedbackDir ? readFeedbackCloud(opts.feedbackDir) : { enabled: false, at: null })
-  ctx.feedbackCloudOn = () => (opts.feedbackDir ? readFeedbackCloud(opts.feedbackDir).enabled : undefined)
-  app.put('/api/feedback/cloud', replies(C.FeedbackCloud), async (req): Promise<C.FeedbackCloud> => {
-    if (!opts.feedbackDir) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
-    const b = parseBody(C.FeedbackCloudBody, req.body)
-    const r = writeFeedbackCloud(opts.feedbackDir, b.enabled)
-    scheduleAutoPublish()
-    return r
   })
   /**
    * 피드백 파일로 보내기 (11/8): GitHub 없이 쓰는 사람이 남긴 피드백을 한 파일로 묶어 내려받기 폴더에 두고 탐색기 · Finder에서 보여 준다.

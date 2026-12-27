@@ -34,6 +34,8 @@ import { ForeignBar } from './AgentForeign'
 import { PermTable } from './AgentPermTable'
 import { AppFixHint, ProjectPick, RecentChats, rememberOtherApps } from './AgentProjectPick'
 import { ChatPlaceChip, useChatHere } from './ChatHere'
+import { CloudCard } from './CloudChat'
+import { cloudLine, cloudName } from './cloudName'
 import { queuedHint } from './queuedHint'
 import { accountRoleOf, chatIsolated, useAgentPrefs, useChatSettings, useNewChatAccount } from './AgentPick'
 import { isClaude } from './agentKind'
@@ -195,7 +197,8 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   // 오류 · 멈춤(앱 재시작 포함)으로 끝난 대화는 같은 세션에서 이어 한다
   // 다시 켠 뒤 남은 허락 · 계획 카드가 있으면 그 카드에 답해서 잇는다 (11/28)
   const canResume = (chat.state === 'error' || chat.state === 'stopped') && !chat.wait
-  const placeholder = chat.state === 'waiting' ? t('위 카드에 답하거나 이어서 쓰기', 'Answer the card above, or keep writing')
+  const cloud = cloudLine(chat) !== null ? chat.cloud : undefined // 클라우드에 있는 대화 (명세 154): 쓴 말은 클라우드로 간다
+  const placeholder = cloud ? t(`${cloudName(cloud.kind)}에 이어서 말하기`, `Continue in ${cloudName(cloud.kind)}`) : chat.state === 'waiting' ? t('위 카드에 답하거나 이어서 쓰기', 'Answer the card above, or keep writing')
     : chat.state === 'queued' ? (holding ? t('업데이트 기다림이 끝나면 시작합니다 · 이어서 쓰기', 'Starts once the update wait is over · keep writing') : queuedHint(chat.queueWhy))
       : live ? t('보내면 다음 차례에 읽습니다', 'Sent now, read next turn')
         : chat.rid === APP_RID ? t('이어서 쓰기 · 파일 붙여넣기', 'Continue · paste files') : t('이어서 쓰기 · / 명령 · @ 붙이기', 'Continue · / commands · @ attach')
@@ -215,7 +218,8 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
         {fold && !unfolded ? view?.shown.map((i) => view.lines[i]) : view?.lines}
         {!!chat.draft && <li className="ac-text ac-draft" data-ui="쓰는 중인 글"><MemoText text={chat.draft} /></li>}
         {!!chat.tasks && chat.state !== 'running' && <li className="ac-note muted" data-ui="뒤에서 도는 명령" aria-live="polite"><StatusDot s="in-progress" name={t(`백그라운드 명령 ${chat.tasks}개가 도는 중 · 끝나면 이어서 합니다`, `${chat.tasks} background command${chat.tasks > 1 ? 's' : ''} running · continues when done`)} label /></li>}
-        {canResume && <li className="ac-note"><Button sm data-ui="이어 하기" onClick={() => void resume()}>{t('이어 하기', 'Continue')}</Button><span className="muted ac-hint">{t('같은 대화에서 멈춘 곳부터', 'From where it stopped, in the same conversation')}</span></li>}
+        {canResume && <li className="ac-note"><Button sm data-ui="이어 하기" onClick={() => void resume()}>{t('이어 하기', 'Continue')}</Button><span className="muted ac-hint">{chat.cloud && !chat.branch ? t('이 컴퓨터에서 처음부터', 'From the start, on this computer') : t('같은 대화에서 멈춘 곳부터', 'From where it stopped, in the same conversation')}</span></li>}
+        <CloudCard key={`cloud-${chat.id}`} chat={chat} onError={setFail} />
       </ol><ChatQuoteMenu list={listRef} chat={chat} onQuote={(a) => setFill({ attach: [a], n: Date.now() })} onClaim={keepClaim} />
       {chat.machine ? <>{working}<ForeignBar chat={chat} /></> : chat.rid === CENTRAL_RID && chat.archived ? <OldCentralBar /> : chat.oldMain ? <OldCentralBar main={chat} /> : <div className="ac-compose">
         {behind && <Button sm className="ac-latest" data-ui="최신으로" onClick={toEnd}>{Icon.down}{t('최신으로', 'Latest')}</Button>}
@@ -225,8 +229,8 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
         {(chat.rid === CENTRAL_RID || chat.main) && <LongBand chat={chat} />}
         {working}
         <Composer rid={chat.rid} keep={chat.id} upTo={{ chat: chat.id }} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
-          placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
-        <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>
+          cloud={!!cloud} placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />
+        <div className="muted ac-keys">{/* 토론 입력란에는 권한 단추가 없다 */!chat.debate && !cloud && t('⇧⇥ 권한 · ', '⇧⇥ permissions · ')}{t('⌘↵ 보내기', '⌘↵ send')}{live && t(' · Esc 멈추기', ' · Esc stop')}</div>
       </div>}
     </div></ChatOpenHost></ChatViewContext.Provider></RepoPathContext.Provider></AppLinkProvider>
   )
@@ -259,11 +263,12 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const [also, setAlso] = useState(() => store.get<string[]>('rw-agent-also', [], strings))
   const here = useChatHere(), [settings, change, picked] = useChatSettings(app ? 'app' : 'project', here.here), acc = useNewChatAccount(settings.agent, app ? 'app' : 'project', change)
   const more = fixed || app ? [] : also.filter((r) => r !== rid && projects?.some((p) => p.id === r)), scope: ChatScope = app ? { kind: 'app', ...(target && { app: target }) } : { kind: 'project', ...(more.length && { also: more }) }
+  const cloudOk = app && !target // 클라우드에는 이 앱의 대화만 맡긴다 (명세 154)
   const start = async (m: ChatMessageBody) => {
     if (!rid) return false
     askNotify()
     // 입력란에서 바꾼 칸만 보낸다 (12/1): 나머지는 서버가 대화 기본 설정에서 정한다 (agentStartTrust.ts)
-    const c = await agentChatsApi.create({ rid, ...m, ...(here.here && { here: true }), scope, ...picked, ...(acc.picked && { account: acc.picked }) })
+    const c = await agentChatsApi.create({ rid, ...m, ...(here.here && { here: true }), ...(cloudOk && here.cloud && { cloud: here.cloud }), scope, ...picked, ...(acc.picked && { account: acc.picked }) })
     void client.invalidateQueries({ queryKey: qk.agentChats })
     onCreated(c)
     return true
@@ -276,7 +281,7 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
   const lead = <>{before}{!fixed && <ProjectPick picked={rid ? [rid, ...more] : []} projects={projects ?? []} appOk={appOk} apps={apps} appTarget={target} onAppTarget={(id) => { setAppPick(id); store.set('rw-agent-app', id) }} onPick={([r = '', ...rest]) => { setPick(r); store.set('rw-agent-project', r); setAlso(rest); store.set('rw-agent-also', rest) }} />}</>
   return (
     <div className="ac-new" data-ui="새 대화">
-      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note && docAttach(note)} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start} upTo={{ here: here.here }} place={<ChatPlaceChip h={here} />}
+      {rid && <Composer key={rid} rid={rid} keep={`new:${rid}`} lead={lead} auto={note && docAttach(note)} settings={{ ...settings, ...acc.shown }} onSettings={acc.onSettings} onSubmit={start} upTo={{ here: here.here }} cloud={cloudOk && !!here.cloud} place={<ChatPlaceChip h={here} cloudOk={cloudOk} />}
         placeholder={app ? t('고칠 것을 쓰세요 · 파일 붙여넣기', 'What should change in the app? · paste files') : t('맡길 일을 쓰세요 · / 명령 · @ 노트 붙이기 · 파일 붙여넣기', 'What should the agent do? · / commands · @ attach · paste files')} />}
       {app && <AppFixHint name={target && (apps.find((a) => a.id === target)?.name ?? target)} />}
     </div>
@@ -318,7 +323,7 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
       {/* 기본정보부터 중요한 것 순 (11/30 시안 chat-screen 1절 안 C · 댓글): 기본정보 → 참가와 권한 → 사용 중인 파일 → 하위 에이전트 → 모델 · 컨텍스트.
           참가와 권한은 대화 종류마다: 중앙은 방 사람과 권한 · 초대, 토론은 참가 에이전트와 토론 설정 (3절 안 C) */}
       <ChatBasic chat={chat} />
-      {central ? <RoomManage chat={chat} /> : debate ? <DebatePanel chat={chat} /> : <>
+      {central ? <RoomManage chat={chat} /> : debate ? <DebatePanel chat={chat} /> : cloudLine(chat) === null && <>
       {/* 권한은 이름 한 줄만, 토글은 「상세 보기」로 펼쳐서 (10/28 21:19 수정 요청) */}
       <section data-ui="이 대화의 허락">
         <h3>{t('이 대화의 권한', 'Permissions here')}</h3>
@@ -349,7 +354,7 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
           {agents.map((s, i) => <div key={i} className="ac-work-row"><span className="ac-file" title={s.summary}>{s.summary}</span></div>)}
         </section>
       )}
-      <ChatUsage chat={chat} />
+      {cloudLine(chat) === null && <ChatUsage chat={chat} />}
           </>}
     </WorkAside>
   )

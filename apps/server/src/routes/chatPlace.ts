@@ -47,12 +47,12 @@ const SCREEN_READ = ['/api/agent-chats/find', '/api/agent-chats/:id/older']
 
 /**
  * 대화의 계정을 지정할 수 있는 길. 돈이 들 수 있는 계정은 사용자만 고르는데(12/25), 서버의 계정이 그런지는 여기서 모르고 서버는 넘긴 요청의 표시를 보지 못한다:
- * 화면의 요청이 아니면 계정을 지정한 채로 넘기지 않는다
+ * 화면의 요청이 아니면 계정을 지정한 채로 넘기지 않는다. 클라우드를 고른 요청도 같다 (명세 154)
  */
 const PICKS = /^\/api\/(?:agent-chats(?:\/[^/]+\/settings)?|agent-central\/messages|agent-work\/specs\/take)$/
 /** 돈이 드는 계정 카드의 답 (명세 140): 계정을 바꾸는 일이라 위와 같이 화면의 요청만 넘긴다. 표시 없는 요청도 여기서 거절한다 */
 const ACCOUNT_CARD = /^\/api\/agent-chats\/[^/]+\/account-card$/
-const picks = (b: unknown): boolean => !!b && typeof b === 'object' && (('account' in b && b.account !== undefined) || ('start' in b && picks(b.start)))
+const picks = (b: unknown): boolean => !!b && typeof b === 'object' && (('account' in b && b.account !== undefined) || ('cloud' in b && b.cloud !== undefined) || ('start' in b && picks(b.start)))
 
 export const isChatPath = (url: string): boolean => {
   const p = url.split('?')[0] ?? ''
@@ -170,6 +170,8 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     if (req.method === 'POST' && CARD_ADDS.includes(pathOnly) && localChatIn(req.body, local)) return
     // 새 대화에서 「이 맥」을 고른 것
     if (req.method === 'POST' && pathOnly === '/api/agent-chats' && req.body && typeof req.body === 'object' && 'here' in req.body && req.body.here === true) return
+    // 「이 맥」을 고른 새 대화의 클라우드 목록 (명세 154): 연결은 컴퓨터마다다
+    if (pathOnly === '/api/agent-chats/cloud' && new URL(req.url, 'http://x').searchParams.get('here') === '1') return
     // 올리는 파일(12/26)은 그 대화가 도는 컴퓨터로: 이 컴퓨터의 대화이거나 「이 맥」을 고른 새 대화면 여기서 받는다
     if (pathOnly === '/api/agent-chats/files') { const q = new URL(req.url, 'http://x').searchParams; if (q.get('here') === '1' || local?.has(q.get('chat') ?? '')) return }
     if ((hits(ACCOUNT_CARD) || (hits(PICKS) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정은 사용자가 화면에서만 고릅니다', 'Only you can pick the account of a conversation, on the screen') })

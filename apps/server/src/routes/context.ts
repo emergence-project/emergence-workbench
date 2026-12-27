@@ -38,8 +38,6 @@ export interface RouteContext {
   feedbackWritten?: () => void
   /** 새 피드백에 적는 앱 버전 (routes/feedback.ts가 채운다. 피드백 카드로 올리는 길 routes/agentCentral.ts가 함께 쓴다) */
   feedbackVersion?: () => string | undefined
-  /** 「클라우드에서 처리」가 켜졌나 (routes/feedback.ts가 채운다. 피드백 폴더가 없으면 undefined, routes/settingsNow.ts가 읽는다) */
-  feedbackCloudOn?: () => boolean | undefined
   /** 사용자가 피드백 · 코멘트 · 답을 저장한 뒤 (routes/agentChats.ts가 저절로 맡기기를 바로 돌린다: 1분을 기다리지 않게) */
   feedbackSaved?: () => void
   /** 앱 안의 GitHub 로그인 (githubAccount.ts). 저장소 목록 · 개인 저장소 만들기가 그 열쇠를 쓴다 */

@@ -12,7 +12,7 @@
 import { CENTRAL_RID, DEBATE_RID, type AgentKind, type Chat, type ChatItem, type ChatMessageBody, type Debate, type DebateSeat, type DebateSettingsBody, type RoomVerdict } from '@rw/core/contract/agentChats'
 import { mentionsOf, roomName, tallyOf, verdictOf } from '@rw/core'
 import { clip, type Stored } from './agentChats.js'
-import { RoomChats } from './agentRoom.js'
+import { CloudChats } from './agentCloud.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { relayTag } from './agentRelay.js'
@@ -82,11 +82,11 @@ const unanimous = (xs: Member[]): boolean => {
   return vs.length > 1 && vs.every((v) => v && v !== 'unsure' && v === vs[0])
 }
 
-export class DebateChats extends RoomChats {
+export class DebateChats extends CloudChats {
   /** 토론마다 지금 도는 차례의 번호. 멈추거나 다시 돌리면 올려서, 앞 차례는 다음 단계로 가지 않는다 (멈춘 바로 뒤 더 물으면 앞 차례가 되살아나 두 차례가 함께 돌았다) */
   private readonly runs = new Map<string, number>()
 
-  constructor(...a: ConstructorParameters<typeof RoomChats>) {
+  constructor(...a: ConstructorParameters<typeof CloudChats>) {
     super(...a)
     // 앱이 다시 켜지면 돌던 토론은 멈춘다(AgentChats가 stopped로): 단계와 중앙 줄도 맞춘다
     for (const c of this.chats.values()) {
@@ -109,7 +109,7 @@ export class DebateChats extends RoomChats {
   }
 
   /** 토론방은 openDebate로만 연다: 대화 만들기로 열면 토론이 아닌데 프로젝트 도구를 받는 대화가 된다 (12/5) */
-  override create(...a: Parameters<RoomChats['create']>): Chat {
+  override create(...a: Parameters<CloudChats['create']>): Chat {
     if (a[0].rid === DEBATE_RID) throw new WorkbenchError(400, t('토론은 중앙 대화에서 /토론으로 엽니다', 'Open a debate from the central conversation with /debate'))
     return super.create(...a)
   }
