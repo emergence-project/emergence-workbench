@@ -45,7 +45,15 @@ export const onlySpacing = (a: string, b: string) => a !== b && a.replace(/\s+/g
 
 // ── 그린 화면에 칠하기 ────────────────────────────────────────────
 
-const ATOM = '.katex, img, canvas, .ob-embed'
+const ATOM = '.katex, img, canvas, .ob-embed, .md-fig-missing'
+/** 노트에 적힌 글이 아닌 것: 앱이 붙인 번호 · 단추 · 태그 · 끼워 보인 글 */
+const NOT_TEXT = 'button, script, style, .ns-host, .rv-foreign, .md-secno, .md-eqno, .md-figno, .nb-from, .nb-more, .nb-mark'
+
+/** 덩어리의 이름: 수식은 원문(앱이 단 번호 \tag는 뺀다), 노트의 그림은 파일 이름(그리는 길이 자리마다 다르다), 그 밖은 주소나 글 */
+function blockKey(n: Element): string {
+  const tex = n.querySelector('annotation[encoding="application/x-tex"]')?.textContent?.replace(/\s*\\tag\{[^{}]*\}/g, '')
+  return tex ?? n.closest<HTMLElement>('.md-fig')?.dataset.file ?? n.getAttribute('src') ?? n.getAttribute('data-src') ?? n.textContent ?? ''
+}
 
 /** 그린 글의 비교 단위: 글 노드는 낱말로, 수식 · 그림은 덩어리 하나로 */
 export function atomsOf(root: Element): Atom[] {
@@ -57,9 +65,9 @@ export function atomsOf(root: Element): Atom[] {
       return
     }
     if (!(n instanceof Element)) return
+    if (n !== root && n.matches(NOT_TEXT)) return
     if (n.matches(ATOM)) {
-      const tex = n.querySelector('annotation[encoding="application/x-tex"]')?.textContent
-      out.push({ key: `a:${tex ?? n.getAttribute('src') ?? n.getAttribute('data-src') ?? n.textContent ?? ''}`, el: n })
+      out.push({ key: `a:${blockKey(n)}`, el: n })
       return
     }
     n.childNodes.forEach(walk)

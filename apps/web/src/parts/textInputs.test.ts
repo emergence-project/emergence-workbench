@@ -13,6 +13,7 @@ const EXEMPT: Record<string, { n: number; why: string }> = {
   'LatexMacros.tsx': { n: 1, why: 'LaTeX 원문' },
   'AgentEditsPage.tsx': { n: 1, why: '에이전트가 고친 노트의 원문: 글자 그대로 견준다' },
   'InlineEdits.tsx': { n: 1, why: '에이전트가 고친 노트의 원문: 글자 그대로 견준다' },
+  'ReviewItemRow.tsx': { n: 1, why: '에이전트가 고친 노트의 원문: 글자 그대로 견준다' },
   'AboutFix.tsx': { n: 1, why: '앱 소개의 원문: 글자 그대로 견준다' },
   'network/PersonEditDialog.tsx': { n: 1, why: '이메일 주소를 한 줄에 하나' },
   'Study.tsx': { n: 1, why: '장 · 회차 이름을 한 줄에 하나' },

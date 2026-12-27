@@ -1602,7 +1602,7 @@ try {
     await eventually(() => left.length > 0, 'Did not go back once the draft was empty')
   })
 
-  // 제안의 의견 (12/1 「카드 통일」 › 제안, 「의견 보내기 → 다시 제안」): 본문의 「제안 n」 태그로 연 오른쪽 레일 「수정 검토」 칸에서 적다 만 의견이 다른 칸에 다녀와도 남고,
+  // 제안의 의견 (12/1 「카드 통일」 › 제안, 「의견 보내기 → 다시 제안」): 오른쪽 레일 「수정 검토」 칸에서 적다 만 의견이 다른 칸에 다녀와도 남고,
   // 보내면 서버가 그 제안을 만든 대화에 의견을 넘긴다(12/1 「다시 제안은 그 제안을 만든 에이전트 대화로」). 쓰는 동안 「다시 제안 중…」과 그 대화로 가는 「대화 보기 ›」가 보이고 승인이 막히며, 새 글이 오면 그 제안의 id로 승인이 간다
   await caseOf('suggestion-comment-draft-survives-closing-the-view', async (page) => {
     const sample = JSON.parse(await fs.readFile(new URL('../../fixtures/knowledge/agent-suggestions.json', import.meta.url), 'utf8'))
@@ -1617,17 +1617,24 @@ try {
     })
     await page.route(/\/api\/agent-edits\/suggestions$/, (route) => { decided.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true } }) })
     await page.goto(`${base.href}#/library/t/graphcoloring`)
-    const tag = page.locator('[data-ui="제안 표시"]').filter({ visible: true }).first()
-    // 한 문단에 제안이 둘이면(다른 대화의 새 문단, 12/27) 태그가 그 문단 뒤에 나란히 놓이고, 둘째를 눌러도 그 문단의 칠이 진해진다
+    const tags = page.locator('[data-ui="제안 표시"]').filter({ visible: true }), tag = tags.first()
+    const rail = page.locator('[data-ui="오른쪽 레일"]'), review = rail.locator('button[data-mode="review"]')
+    // 칸이 닫혀 있으면 본문은 지금 파일의 글뿐이다 (12/27)
+    await review.locator('.rail-count').waitFor()
+    assert.equal(await tags.count(), 0, 'The note shows suggestions while the edit review panel is closed')
+    await review.click()
     await tag.waitFor()
-    const paragraph = page.locator('p:has(> [data-ns-id="sample-1"])')
-    assert.equal(await paragraph.locator('[data-ui="제안 표시"]').count(), 2, 'Two suggestions for one paragraph do not stand side by side')
-    await paragraph.locator('[data-ui="제안 표시"]').nth(1).click()
-    await paragraph.locator('[data-ns-id].on').waitFor()
+    // 한 문단에 제안이 둘이면(다른 대화의 새 문단, 12/27) 바꾸는 제안의 새 글이 이전 글 바로 뒤에 있고, 새 문단은 그 뒤에 있다. 어느 태그를 눌러도 그 제안의 글에 줄이 생긴다
+    assert.equal(await tags.count(), 3, 'Not every suggestion has a tag in the note')
+    const old = page.locator('p:has(> .rv-del[data-ns-id="sample-1"])')
+    assert.equal(await old.locator('xpath=following-sibling::p[1]').locator('[data-ns-id="sample-1"]').count() > 0, true, 'The new text does not follow the text that it replaces')
+    await tags.nth(1).click()
+    await old.locator('[data-ns-id="sample-1"].on').waitFor()
+    await tags.nth(2).click()
+    await page.locator('p.rv-foreign [data-ns-id="sample-3"].on').first().waitFor()
     await tag.click()
-    const rail = page.locator('[data-ui="오른쪽 레일"]')
-    assert.equal(await rail.locator('button[data-mode="review"]').getAttribute('aria-pressed'), 'true', 'The suggestion tag did not open the edit review pane of the right rail')
-    assert.equal((await rail.locator('button[data-mode="review"] .rail-count').innerText()).trim(), String(list.length), 'The rail does not count the waiting suggestions of this document')
+    assert.equal(await review.getAttribute('aria-pressed'), 'true', 'The suggestion tag closed the edit review pane of the right rail')
+    assert.equal((await review.locator('.rail-count').innerText()).trim(), String(list.length), 'The rail does not count the waiting suggestions of this document')
     const pane = page.locator('[data-ui="제안 검토 칸"]')
     const card = pane.locator('[data-ui="제안"]').first()
     await card.locator('[data-ui="제안 의견"]').click()
@@ -1635,6 +1642,7 @@ try {
     await card.locator('[data-ui="제안 의견 칸"] textarea').fill(draft)
     await rail.locator('button[data-mode="info"]').click()
     await pane.waitFor({ state: 'hidden' })
+    await review.click()
     await tag.click()
     assert.equal(await card.locator('[data-ui="제안 의견 칸"] textarea').inputValue(), draft, 'The comment draft was lost when another pane was shown')
     await card.locator('[data-ui="제안 의견 칸"] button[aria-label="보내기"]').click()
@@ -1648,6 +1656,8 @@ try {
     // 에이전트가 새 글로 바꿨다: 같은 제안이 새 글로 보이고 승인할 수 있다
     list = list.map(({ revising, reviseChat, ...s }) => (s.id === 'sample-2' ? { ...s, after: 'It is monotone and bounded by six for planar graphs.', at: '2026-12-01T09:30:00.000Z' } : s))
     await page.reload()
+    await review.waitFor()
+    if (await review.getAttribute('aria-pressed') !== 'true') await review.click()
     await tag.click()
     await card.getByText('bounded by six for planar graphs').waitFor()
     await card.locator('[data-ui="제안 다시 쓰는 중"]').waitFor({ state: 'detached' })

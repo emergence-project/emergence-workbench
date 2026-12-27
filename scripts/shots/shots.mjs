@@ -28,7 +28,7 @@ import { showOlder } from './chat-older.mjs'
 import { showStopped } from './chat-stopped.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
-const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion', 'knowledge-suggestion-pane', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
+const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion-pane', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
 const conceptSuggestions = (lang) => JSON.parse(fs.readFileSync(new URL(`../../fixtures/${lang === 'en' ? 'en/' : ''}knowledge/agent-suggestions.json`, import.meta.url), 'utf8'))
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -240,7 +240,7 @@ try {
     }
     await page.emulateMedia({ colorScheme: screenScheme(options.theme, name) })
     // feedback-mode-pane (11/23): 고침 대화가 열린 수정 검토를 피드백 모드로 누른다
-    const talk = name === 'review-talk' || name === 'feedback-mode-pane'
+    const talk = name === 'review-talk' || name.startsWith('review-side') || name === 'feedback-mode-pane'
     if (name === 'review' || name === 'review-more' || talk) {
       // review와 주소가 같아 주소만 바꾸면 화면이 그대로라, 새로 연다
       if (talk || name === 'review-more') await page.goto('about:blank')
@@ -1544,7 +1544,8 @@ try {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
-    if (name === 'review' || name === 'review-more' || name === 'review-talk' || name === 'feedback-mode-pane') await clearAgentEdits(base)
+    if (name.startsWith('review-side')) await page.goto('about:blank')
+    if (name === 'review' || name === 'review-more' || name === 'review-talk' || name.startsWith('review-side') || name === 'feedback-mode-pane') await clearAgentEdits(base)
     // 열린 메뉴가 뒤 화면에 남지 않게 새 문서로
     if (name.endsWith('agent-review-pass')) await page.goto('about:blank')
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
