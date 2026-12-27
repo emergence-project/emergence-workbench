@@ -17,6 +17,7 @@ import type { useProjectData } from './projectData'
 import type { Route } from './router'
 import { phoneNow } from './phoneLayout'
 import { ScreenInfo } from './ScreenInfo'
+import type { Seen } from './sideChats'
 import { homeShown, tabKey, type Tab } from './Workspace'
 import { isSection } from './workspaceTabs'
 import type { useLayout } from './workspaceLayout'
@@ -41,10 +42,12 @@ export interface AppRightDeps extends Pick<ReturnType<typeof useProjectData>, 'l
 }
 
 export function renderRightPane({ rid, summary, route, version, current, layout, docTask, outputsHere, agentNote, flash, changed, msOfFile, firstPartOfRecord, openRecordPdf, openChatBeside, library, libraryChanged, manuscripts, topics, notes, notesChanged }: AppRightDeps) {
-  const agentPanelOf = (key: string, recordTarget?: { target: string; title: string; source?: string }) => rid ? <AgentPanel key={key} rid={rid} note={agentNote} onSaved={flash} onBeside={openChatBeside} terminal recordTarget={recordTarget} /> : null
   // 오른쪽 사이드바 (10/5 시안): 지금 칸에서 보고 있는 노트(편집이든 결과 PDF든)에 대해 정보 | 적기
   const p = layout.panes[layout.split ? layout.focus : 0]
   const t = homeShown(layout, route.page) ? undefined : p.tabs.find((x) => tabKey(x) === p.active)
+  // 에이전트 칸의 목록은 보는 것과 관련된 대화가 먼저 (12/28)
+  const seen: Seen | undefined = t?.k === 'concept' || t?.k === 'paper' ? { k: 'library' } : t?.k === 'output' ? { k: 'output', rid, id: t.id } : outputsHere ? { k: 'output', rid } : undefined
+  const agentPanelOf = (key: string, recordTarget?: { target: string; title: string; source?: string }) => rid ? <AgentPanel key={key} rid={rid} note={agentNote} seen={seen} onSaved={flash} onBeside={openChatBeside} terminal recordTarget={recordTarget} /> : null
   const tabName = (x: Tab) => tabTitle(x, summary, manuscripts, library, topics)
   // LaTeX 노트·원고의 코멘트는 그 원고 PDF에 남긴 것
   const ct = docTask ? null : targetOfTab(t, tabName) ?? (t?.k === 'part' && msOfFile(t.file) ? manuscriptTarget(msOfFile(t.file)!.name, msOfFile(t.file)!.key || undefined) : null)

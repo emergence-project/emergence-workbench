@@ -224,7 +224,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-thumb-x { position: absolute; z-index: 1; top: calc(var(--attach-thumb-x) / -3); right: calc(var(--attach-thumb-x) / -3); display: grid; place-items: center; width: var(--attach-thumb-x); height: var(--attach-thumb-x); padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--bg); color: var(--text-2); cursor: pointer; }
 .ac-thumb-x:hover { background: var(--bg-hover); color: var(--text); }
 .ac-thumb-x svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
-.ac-chip-pop { position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: calc(100% + var(--sp-1)); z-index: var(--z-menu); display: flex; flex-direction: column; gap: var(--sp-1); max-height: 50vh; overflow: auto; padding: var(--sp-2); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); font-size: var(--fs-sm); white-space: normal; }
+.ac-chip-pop { position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: calc(100% + var(--sp-1)); z-index: var(--z-menu); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); font-size: var(--fs-sm); white-space: normal; }
+/* 긴 글은 안에서 굴린다: 오른쪽 위 모서리에 걸친 × 가 잘리거나 함께 구르지 않게 (12/28) */
+.ac-chip-pop-in { display: flex; flex-direction: column; gap: var(--sp-1); max-height: 50vh; box-sizing: border-box; overflow: auto; padding: var(--sp-2); }
+.ac-chip-pop-in .fbp-compose .ac-input textarea { max-height: 20vh; }
 .ac-chip-pop img { max-width: 100%; max-height: 220px; object-fit: contain; align-self: flex-start; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .ac-chip-pop-path { color: var(--text-3); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .ac-chip-pop-text { color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -278,6 +281,12 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-pop-menu button { align-items: flex-start; }
 .ac-pop-menu button:disabled { color: var(--text-3); cursor: default; background: transparent; }
 .ac-pop-h { padding: var(--sp-1) 10px 2px; font-size: var(--fs-2xs); color: var(--text-3); }
+/* 메뉴의 클라우드 묶음과 연결 창 (12/27, 명세 154) */
+.ac-cloud-h { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.ac-cloud-h.divided { margin-top: 6px; border-top: 1px solid var(--line); padding-top: var(--sp-2); }
+.ac-pop-menu .ac-cloud-h button { flex: none; width: auto; padding: 0 var(--sp-1); font-size: var(--fs-2xs); color: var(--text-2); }
+.ac-pop-what .ag-name { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.ac-cloud-steps { margin: 0; padding-left: 1.4em; display: grid; gap: var(--sp-1); font-size: var(--fs-sm); }
 .ac-pop-check { flex: none; width: 14px; display: inline-flex; color: var(--text); }
 .ac-pop-check svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ac-pop-what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }

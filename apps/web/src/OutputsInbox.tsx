@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { outputsInboxApi, type OutputInbox, type OutputRow } from './api'
-import { InfoOrAgent } from './AgentSide'
+import { GlobalAgentPanel, InfoOrAgent } from './AgentSide'
 import { OutputCard } from './OutputsPage'
 import { OutputInfo } from './OutputInfo'
 import { OutputGroupHead } from './OutputGroup'
@@ -115,7 +115,7 @@ export function OutputsInbox({ rightOpen, onSaved }: { rightOpen: boolean; onSav
               </>}
         </div>
       </section>
-      {rightOpen && <InfoOrAgent ui="작업물 정보 사이드바" onSaved={onSaved}>
+      {rightOpen && <InfoOrAgent ui="작업물 정보 사이드바" onSaved={onSaved} agent={<GlobalAgentPanel seen={picked ? { k: 'output', ...picked } : undefined} onSaved={onSaved} />}>
         <div className="rs-scroll">{picked ? <OutputInfo key={`${picked.rid}/${picked.id}`} rid={picked.rid} place={titleOf(picked.rid)} />
           : <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{infoHint(phone)}</p></EmptyBox>}</div>
       </InfoOrAgent>}

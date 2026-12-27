@@ -8,7 +8,7 @@ import { ago, maskSecrets } from './mcpCentralRead.js'
 export function registerSettingsRead(server: McpServer, get: (url: string) => Promise<{ ok: true; body: unknown } | { ok: false; error: Text }>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
   server.registerTool('settings_read', {
     title: 'Read current settings',
-    description: 'The settings that are on now: the server computer and whether it is reached, each device (on or off, app version, feedback help running / slots), app feedback handling, merging, turn limit, cloud handling and proposal screening, conversations at once with the running and queued counts, auto-compact, when questions and instructions are answered, and isolation. Read only; no accounts, keys or addresses. For the running app version use app_version.',
+    description: 'The settings that are on now: the server computer and whether it is reached, each device (on or off, app version, feedback help running / slots), app feedback handling, merging, turn limit and proposal screening, conversations at once with the running and queued counts, auto-compact, when questions and instructions are answered, and isolation. Read only; no accounts, keys or addresses. For the running app version use app_version.',
     annotations: ro,
   }, async () => {
     const r = await get('/api/settings/now')
@@ -40,7 +40,6 @@ export function settingsText(s: SettingsNow, now = new Date()): string {
   out.push(!f ? `App feedback: not read (${s.unread.feedback ?? 'no reason given'})`
     : `App feedback${f.place ? ` (values of the server ${f.place})` : ''}: hand off ${f.pick ? PICK[f.pick] : old} · merge ${f.merge ? MERGE[f.merge] : old} · limit per turn ${f.minutes ? `${f.minutes} min` : old} · proposal screening ${f.screens === undefined ? old : f.screens === null ? 'off (feature turned off)' : f.screens ? `up to ${f.screens} a day` : 'off'}`)
   if (!s.appFixes) out.push('App fixes are not available on this computer, so it takes no feedback itself.')
-  out.push(`Feedback in the cloud: ${s.cloud === undefined ? `not read (${s.unread.cloud ?? 'no reason given'})` : s.cloud ? 'on' : 'off'}`)
   const c = s.chats
   out.push(`Conversations at once (this computer): ${!c ? `not read (${s.unread.chats ?? 'no reason given'})` : `${c.picked ? `picked ${c.picked}, computer maximum ${c.cap}` : `automatic, up to ${c.cap}`} · ${c.running} running · ${c.queued} queued${c.queued ? ` (${c.why ? WHY[c.why] : 'starting soon'})` : ''}`}`)
   const { questions, instructions, at } = s.answers

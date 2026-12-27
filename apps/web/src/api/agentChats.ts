@@ -1,7 +1,10 @@
 // ---------- 에이전트 대화 (10/21): 서버 routes/agentChats.ts. 대화는 앱 설정 폴더에 있다 ----------
 import { enc, json, req, send } from './http'
+import { sendSecured } from './appPassword'
 import type { AcceptAnswerBody } from '@rw/core/contract/acceptCard'
 import type { ConfirmAnswerBody } from '@rw/core/contract/agentConfirm'
+import type { CloudCardBody, CloudChoices, CloudKind, CloudLinkBody } from '@rw/core/contract/agentCloud'
+export type { CloudCardBody, CloudChoice, CloudKind } from '@rw/core/contract/agentCloud'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentChats.ts)
 import type { AcpAgentAddBody, AcpAgentFound, AcpCheck, AgentKind, AskAnswer, Chat, ChatEffort, ChatModel, DebateOpened, DebateSettingsBody, CentralMemo, CentralMessageBody, RoomPerm, RoomRules, RoomState, CentralState, ChatAgents, ChatDeleted, ChatFileHave, ChatFileUp, ChatFound, ChatList, ChatMessageBody, ChatMode, ChatExtras, ChatModels, ChatOlder, ChatOne, ChatSettings, MockupFiles, NewChatBody, RecordDraft, Reviewer, Rewound, Unqueued, WorkState, ChatOutside, CentralFreshDraft, FeedbackCardText, ProjectCardText, MainEnsured } from '@rw/core/contract/agentChats'
@@ -44,6 +47,12 @@ export const agentChatsApi = {
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인 · 깔 명령 */
   agents: () => req(`${base}/agents`).then((r) => json<ChatAgents>(r)).then((x) => x.agents),
   create: (body: NewChatBody) => req(base, send('POST', body)).then(one),
+  /** 고를 수 있는 클라우드 (명세 154). here = 이 컴퓨터에서 도는 대화의 것 */
+  clouds: (here: boolean) => req(`${base}/cloud${here ? '?here=1' : ''}`).then((r) => json<CloudChoices>(r)),
+  cloudCard: (id: string, body: CloudCardBody) => req(`${base}/${enc(id)}/cloud-card`, send('POST', body)).then(one),
+  /** 연결 · 연결 끊기: 앱 비밀번호를 함께 보낸다 */
+  connectCloud: (kind: CloudKind, body: CloudLinkBody, password: string) => req(`/api/cloud-accounts/${kind}`, sendSecured('PUT', body, password)).then((r) => json<CloudChoices>(r)),
+  disconnectCloud: (kind: CloudKind, password: string) => req(`/api/cloud-accounts/${kind}`, sendSecured('DELETE', {}, password)).then((r) => json<CloudChoices>(r)),
   /** 입력란에 붙인 파일 하나를 대화가 도는 컴퓨터로 올린다 (12/26, chatFiles.ts) */
   upload: (file: File, to: UploadTo) => req(`${base}/files?name=${enc(file.name)}${toOf(to)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file }).then((r) => json<ChatFileUp>(r)),
   /** 전에 올린 파일(ref)이 지금 받을 컴퓨터에 있어 다시 쓸 수 있는가 */

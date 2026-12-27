@@ -17,7 +17,7 @@ import { boxedServerEnv, chromiumLaunch, isBoxed, serverArgs } from './boxed.mjs
 import { parseShotOptions, screenScheme, SHOTS_HELP } from './options.mjs'
 import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { sampleDir } from './sample-dir.mjs'
-import { clearAgentEdits, seedAgentEdits, seedEditTalk } from './agent-edits.mjs'
+import { clearAgentEdits, seedAgentEdits, seedConceptTalk, seedEditTalk } from './agent-edits.mjs'
 import { seedChanges, seedBlockHistory, seedNoteHistory } from './changes.mjs'
 import { endTaskDocs, openMain, seedTaskDocs } from './task-docs.mjs'
 import { seedOutputTask, seedTaskList } from './task-list.mjs'
@@ -26,6 +26,7 @@ import { appDocsReply, entrustReply, historyReply, specClaimsReply } from './app
 import { texPackagesShot, texShot } from './tex.mjs'
 import { showOlder } from './chat-older.mjs'
 import { showStopped } from './chat-stopped.mjs'
+import { showCloud } from './cloud-chat.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
 const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion-pane', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
@@ -245,7 +246,8 @@ try {
     if (name === 'review' || name === 'review-more' || talk) {
       // review와 주소가 같아 주소만 바꾸면 화면이 그대로라, 새로 연다
       if (talk || name === 'review-more') await page.goto('about:blank')
-      const why = await seedAgentEdits(base, rid, options.lang) ?? (talk ? await seedEditTalk(base, rid, options.lang) : null)
+      const why = name === 'review-side-concept' ? await seedConceptTalk(base, options.lang)
+        : await seedAgentEdits(base, rid, options.lang) ?? (talk ? await seedEditTalk(base, rid, options.lang) : null)
       if (why) problems.push(`${name}: 예제 고침을 넣지 못함 (${why})`)
     }
     // 변경사항 (10/27): 이때만 예제를 git 저장소로 만든다 (맨 끝 두 화면)
@@ -563,6 +565,13 @@ try {
         scope: { change: [en ? 'Order of note cards' : '노트 카드의 순서'], keep: [en ? 'Look of the cards' : '카드의 모양'] },
       }) })
       if (!r.ok) problems.push(`${name}: 처리 기록을 적지 못함 (${r.status} ${await r.text()})`)
+      await page.goto('about:blank')
+    }
+    // 오른쪽 에이전트 칸의 목록 (12/28): 앞 화면이 칸에 열어 둔 대화는 기억되므로, 지우고 새 문서로 열어 목록부터 보인다
+    if (name === 'output-agent' || name === 'feedback-side-chats') {
+      await page.goto('about:blank')
+      await page.goto(base)
+      await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem('rw-agent-panel-all') }, rid)
       await page.goto('about:blank')
     }
     if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review' || name.startsWith('agent-panel-suggestion')) {
@@ -1121,6 +1130,7 @@ try {
     if (name.startsWith('agent-archive') && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
     if (name.startsWith('chat-older') && done) await showOlder(page, done, options.lang === 'en')
     if (name === 'agent-app-stopped' && appchat) await showStopped(page, appchat, options.lang === 'en')
+    if (name.startsWith('agent-cloud-')) { if (hash.includes('{appchat}')) await showCloud(page, name, appchat, options.lang === 'en'); else await page.goto('about:blank') }
     const at = name.startsWith('app-link-') ? await seedAppLink(page, name, { base, lang: options.lang, root }) : name === 'settings-app-box-confirm-mac' ? macWindow(base) : base
     if (name === 'agent-overwritten' || name === 'agent-overwritten-restored') {
       try { seedWriteCopies(sandbox, researches[0], done) } catch (e) { problems.push(`${name}: 예제 사본을 넣지 못함 (${e.message})`) }
@@ -1165,6 +1175,15 @@ try {
       // 대화 화면의 레일 단추(「… 칸 버튼」 등)는 켜진 것을 누르면 사이드바가 닫히니, 이미 켜졌으면 누르지 않는다 (12/27)
       if (await target.evaluate((el, asked) => (asked || !!el.closest('.rail-r[data-ui="오른쪽 레일"]')) && (el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-selected') === 'true'), on || sel.includes('data-mode='), { timeout: 10_000 }).catch(() => false)) continue
       await target.click({ timeout: 10_000, force, clickCount: pick ? 3 : 1 }).catch(() => problems.push(`${name}: ${sel}를 누르지 못함`))
+    }
+    // 셸이 끝난 빈 터미널 (12/28): 셸이 열리면 exit로 끝낸다. 셸을 열 수 없는 곳(격리된 대화)에서는 처음부터 같은 빈 화면이다
+    if (name === 'agent-terminal-ended') {
+      const pane = page.locator('[data-ui="터미널 칸"]').filter({ visible: true }), ended = pane.locator('[data-ui="터미널 끝남"]')
+      await (async () => {
+        await pane.locator('.term-where', { hasText: '·' }).or(pane.locator('[data-ui="열린 터미널"]', { hasText: '·' })).or(ended).first().waitFor({ timeout: 10_000 })
+        if (!await ended.isVisible()) { await pane.locator('.term-screen').click(); await page.keyboard.type('exit'); await page.keyboard.press('Enter') }
+        await ended.waitFor({ timeout: 10_000 })
+      })().catch(() => problems.push(`${name}: 셸이 끝난 화면이 나오지 않음`))
     }
     if (name.startsWith('chat-older')) await page.locator('[data-ui="대화 줄들"]').first().evaluate((el) => { el.scrollTop = 0 }).catch(() => {})
     if (name === 'chat-find') await page.locator('[data-ui="대화 찾기"]').first().fill(options.lang === 'en' ? 'five color' : '다섯 색', { timeout: 10_000 }).then(() => page.locator('[data-ui="찾은 줄"]').first().waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 글에서 찾은 줄이 없음`))
@@ -1224,6 +1243,15 @@ try {
     })().catch(() => problems.push(`${name}: DOI로 라이브러리의 논문을 찾지 못함`))
     // 고른 글의 칸 (12/26): 첨부는 받을 대화와 클립, 기록은 @codex를 끝까지 치면 알약
     if (name === 'note-select-attach') await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('이 가정이 꼭 필요한지 봐 줘')).catch(() => problems.push(`${name}: 첨부 칸을 열지 못함`))
+    // 붙인 칩을 눌러 적은 말을 고치는 칸 (12/28)
+    if (name === 'note-select-peek') await (async () => {
+      await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 })
+      await page.locator('[data-ui="고른 글 첨부 칸"] textarea').fill('이 가정이 꼭 필요한지 봐 줘')
+      await page.locator('[data-ui="첨부하기"]').click({ timeout: 10_000 })
+      await page.locator('[data-ui="첨부 칩"].has-note .ac-tile-open').filter({ visible: true }).click({ timeout: 10_000 })
+      await page.keyboard.type('. 필요하면 어느 단계에서 쓰이는지도 알려 줘')
+      await page.mouse.move(0, 0)
+    })().catch(() => problems.push(`${name}: 붙인 칩을 펼치지 못함`))
     if (name === 'note-select-at') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.mouse.move(0, 0)).then(() => page.keyboard.type('@')).then(() => page.locator('[data-ui="붙이기 메뉴"] [role="group"]').nth(1).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: @ 목록의 두 묶음이 뜨지 않음`))
     // 앞 화면이 적던 @가 남아 있으니 지우고 적는다
     if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.locator('[data-ui="고른 글 기록 칸"] textarea').fill('')).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))
@@ -1555,6 +1583,7 @@ try {
     if (name === 'home-fold2') await page.setViewportSize(options.viewport)
     if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2' || name === 'home-recommend') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
     if (name === 'project-fold2' || name === 'project-wide' || name === 'agent-work-note-narrow' || name === 'feedback-proposals-narrow' || name === 'subjects-papers-cards-phone') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
+    if (name === 'agent-terminal-ended') await page.goto('about:blank') // 다음 화면(agent-terminal)은 새 셸로 시작한다
     if (name === 'agent-central-work-rest') await page.goto('about:blank') // 펼친 목록이 다음 화면에 남지 않게
     if (name === 'project-notes-trash') {
       for (let i = 1; i <= 8; i++) fs.rmSync(path.join(researches[0].path, 'workbench', '.trash', `shots-trash-${i}`), { recursive: true, force: true })
@@ -1594,7 +1623,7 @@ try {
     }
     if (name.startsWith('chat-older') || name === 'agent-app-stopped' || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
     if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name === 'agent-guide-card' || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
-    if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name.startsWith('agent-cloud-') || name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name.startsWith('agent-central-info') || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

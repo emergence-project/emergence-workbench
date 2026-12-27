@@ -15,7 +15,7 @@ import { guideNotNote } from './guideLocks.js'
 import { t } from './i18n.js'
 import { listNotes, type NoteRow } from './noteList.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
-import { canonicalNoteFile, claimLinks, CONCEPT_TEMPLATE, noteRecordTarget, refKey, sameNoteFile } from '@rw/core'
+import { canonicalNoteFile, claimLinks, conceptFileOf, conceptRecordTarget, CONCEPT_TEMPLATE, LIBRARY_RID, noteRecordTarget, refKey, sameNoteFile } from '@rw/core'
 import { addsOnly, holdHumanEdits, replaces, talkOn, type Suggestion } from './agentSuggest.js'
 import { assertUnlocked } from './docs.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
@@ -408,8 +408,11 @@ export interface ReviewView {
   notes: string[]
   hunks: Hunk[]
   bundles: EditBundle[]
-  record?: { target: string; title: string; source: string }
+  record?: RecordPlace
 }
+
+/** 노트의 기록이 있는 곳: rid의 comments/<target>.md. 개념노트면 rid는 LIBRARY_RID */
+export interface RecordPlace { rid: string; target: string; title: string; source: string }
 
 /** 검토 화면: 기준판과 지금 글의 다른 곳. 다른 곳이 없으면(바깥에서 되돌림 등) 검토를 닫고 null */
 export function reviewOf(io: TargetIo, store: AgentEditStore, key: string): ReviewView | null {
@@ -426,7 +429,7 @@ export function reviewOf(io: TargetIo, store: AgentEditStore, key: string): Revi
   const [baseBlocks, curBlocks] = [splitBlocks(p.base), splitBlocks(st.text)]
   const hunks = diffBlocks(baseBlocks, curBlocks)
   if (!hunks.length) { store.update((d) => { d.pending = d.pending.filter((x) => x.key !== key) }); return null }
-  const record = recordOf(io, p.target)
+  const record = recordOf(io, p.target, st.title)
   return { key, target: p.target, title: st.title, hash: st.hash, since: p.since, updated: p.updated, agents: agentsOf(p), notes: p.notes, hunks: withReasons(withContext(withSections(hunks, baseBlocks, curBlocks), curBlocks), p.reasons), bundles: bundlesOf(p, hunks), ...(record && { record }) }
 }
 
@@ -440,14 +443,14 @@ export function withReasons(hunks: Hunk[], reasons: PendingEdit['reasons']): Hun
   })
 }
 
-/** 노트의 기록 대상 (바뀐 곳에서 묻기). 개념노트와 기록을 붙이지 않는 노트(main.tex 등)는 없음 */
-export function recordOf(io: TargetIo, t0: EditTarget): { target: string; title: string; source: string } | undefined {
-  if (t0.kind !== 'note') return undefined
+/** 바뀐 곳과 제안에 붙는 기록 자리: 개념노트는 라이브러리의 concept-<id>, 노트는 그 프로젝트의 노트 기록. 기록을 붙이지 않는 노트(main.tex 등)는 없음 */
+export function recordOf(io: TargetIo, t0: EditTarget, title: string): RecordPlace | undefined {
+  if (t0.kind === 'concept') return { rid: LIBRARY_RID, target: conceptRecordTarget(t0.id), title: `개념노트 ${title}`, source: conceptFileOf(t0.id) }
   let row: ReturnType<typeof noteRow>
   try { row = noteRow(io, t0) } catch { return undefined }
   const target = noteRecordTarget(row)
   if (!target) return undefined
-  return { target, title: `노트 ${row.title}`, source: row.file }
+  return { rid: t0.rid, target, title: `노트 ${row.title}`, source: row.file }
 }
 
 export type DecideRequest = DecideBody

@@ -87,6 +87,67 @@ await caseOf('pick-attach', async (page) => {
   await page.waitForFunction(() => document.querySelectorAll('[data-ui="에이전트 패널"] .ac-tile.has-note').length === 2)
 })
 
+// 붙인 칩을 눌러 적은 말을 고친다 (12/28): 치는 대로 칩에 들어가고 칸은 닫히지 않는다. 같은 글을 둘 붙여 말이 같아져도 누른 것만 바뀐다. ⌘↵는 보내지 않고 닫고, ×는 그 첨부를 뺀다
+await caseOf('pick-edit-note', async (page) => {
+  await page.goto(new URL(NOTE, base).href)
+  const panel = page.locator('[data-ui="에이전트 패널"]'), tiles = panel.locator('[data-ui="첨부 칩"]', { hasText: '바꾸기' })
+  const attached = page.locator('[data-ui="고른 글 첨부 칸"] textarea')
+  for (const [i, note] of ['하나', ''].entries()) {
+    await pickText(page)
+    await page.locator('[data-ui="대화에 첨부"]').click()
+    await attached.fill(note)
+    await attached.press('Meta+Enter')
+    await tiles.nth(i).waitFor()
+  }
+  const sent = []
+  page.on('request', (r) => { if (r.method() === 'POST' && /agent-chats/.test(r.url())) sent.push(r.url()) })
+  const peek = panel.locator('[data-ui="첨부 펼침"]'), area = peek.locator('textarea'), main = panel.locator('.ac-input textarea').last()
+  // 말 없이 붙인 둘째에 말을 더한다. 첫째와 같은 말을 거쳐도 첫째는 그대로
+  await tiles.nth(1).locator('.ac-tile-open').click()
+  await area.waitFor()
+  await page.keyboard.type('하나 더')
+  assert.equal(await area.inputValue(), '하나 더', 'The box closed or lost focus while typing')
+  assert.match(await tiles.nth(1).innerText(), /하나 더$/)
+  assert.match(await tiles.nth(0).innerText(), /하나$/, 'Editing one attachment changed the other')
+  await page.keyboard.press('Escape')
+  await peek.waitFor({ state: 'detached' })
+  assert.match(await tiles.nth(1).innerText(), /하나 더$/, 'Esc threw the words away')
+  assert(await main.evaluate((el) => el === document.activeElement), 'The cursor did not go back to the input')
+  // 커서는 적은 말의 끝에. ⌘↵는 보내지 않고 닫는다
+  await tiles.nth(0).locator('.ac-tile-open').click()
+  await area.waitFor()
+  await page.keyboard.type(' 고침')
+  assert.equal(await area.inputValue(), '하나 고침', 'The cursor does not start at the end')
+  await page.keyboard.press('Meta+Enter')
+  await peek.waitFor({ state: 'detached' })
+  assert.deepEqual(sent, [], '⌘↵ in the box sent the message')
+  assert.match(await tiles.nth(0).innerText(), /하나 고침$/)
+  // 모두 지우면 고른 글만 남는다
+  await tiles.nth(0).locator('.ac-tile-open').click()
+  await area.fill('')
+  assert.equal(await tiles.count(), 2)
+  assert.equal(await panel.locator('.ac-tile.has-note').count(), 1, 'Clearing the words did not leave only the text')
+  // 긴 말은 안에서 구르고 ×는 모서리에 걸친 채 잘리지 않는다
+  await area.fill(Array.from({ length: 60 }, (_, i) => `줄 ${i}`).join('\n'))
+  const x = peek.locator('.ac-thumb-x')
+  const [xb, pb] = [await x.boundingBox(), await peek.boundingBox()]
+  assert(xb && pb && xb.y < pb.y && xb.x + xb.width > pb.x + pb.width, 'The × is not on the corner')
+  assert(await x.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.right - 5, r.top + 5)) }), 'The × is cut off')
+  await page.screenshot({ path: `${out}/pick-edit-note.png` })
+  await x.click()
+  await peek.waitFor({ state: 'detached' })
+  assert.equal(await tiles.count(), 1, 'The × did not remove one attachment')
+  assert.match(await tiles.nth(0).innerText(), /하나 더$/, 'The × removed the wrong attachment')
+  // 고친 말이 메시지에 실려 나간다
+  await tiles.nth(0).locator('.ac-tile-open').click()
+  await area.fill('보낼 말')
+  await page.keyboard.press('Escape')
+  const post = page.waitForRequest((r) => r.method() === 'POST' && /agent-chats/.test(r.url()))
+  await main.press('Meta+Enter')
+  const body = (await post).postDataJSON()
+  assert(body.attach.some((a) => a.kind === 'selection' && a.note === '보낼 말'), JSON.stringify(body.attach))
+})
+
 await caseOf('pick-on-other-pages', async (page) => {
   // 자기 메뉴가 없는 화면(소개)의 글도 고르면 「대화에 첨부」가 뜨고, 누르기 전에는 아무것도 붙지 않는다 (12/26, PagePick.tsx). 예제에는 대화가 없어 받을 대화를 하나 만든다
   const made = await api.post('/api/agent-chats', { data: { rid, text: '고른 글을 받을 대화', scope: { kind: 'project' }, mode: 'edit' } })

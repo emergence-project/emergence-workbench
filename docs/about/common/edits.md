@@ -40,7 +40,7 @@ was: [project/edits]
 - 변경사항마다 「승인」(받아들임, 파일은 그대로) · 「묻기」(왜 바꿨는지 묻거나 다시 고쳐 달라고 함, 에이전트의 답이 그 자리에 붙음) · 「수정」 · 「거절」(이 부분만 수정 전 글로 되돌림)을 합니다.
 - 「수정」과 「묻기」에 적던 글은 다른 변경사항을 승인하거나 다른 화면에 다녀와도 남습니다(「묻기」는 다시 열면 보입니다). 적는 사이 에이전트가 그 문단을 다시 바꾸면 그렇다는 말과 지금 글을 함께 보입니다. 그 변경사항이 이미 정해졌거나 어느 것인지 하나로 정해지지 않으면, 다른 곳에 붙이거나 지우지 않고 「적던 글이 남아 있습니다」로 보입니다. 그 글은 복사하거나 버립니다. 앱을 새로 열면 남지 않습니다.
 - 에이전트가 적은 고친 이유 한 줄은 그 변경사항에 붙습니다. 묶음 머리의 「에이전트가 적은 고친 까닭」은 그 묶음 전체를 왜 했는지이고, 변경사항의 이유와 같은 말은 빼고 보입니다.
-- 개념노트의 고침은 라이브러리 쪽 수정 검토(지식 첫 화면 점검의 「수정 검토」)에 있습니다.
+- 개념노트의 고침은 라이브러리 쪽 수정 검토(지식 첫 화면 점검의 「수정 검토」)에 있습니다. 「묻기」도 같고, 물은 것과 답은 라이브러리의 그 개념노트 기록에 남습니다(12/28).
 - 에이전트가 개념노트의 정보(분류 · 다른 이름 · 관련 개념 · 출처)를 고치면 「정보」 변경사항 하나로 나옵니다. 바뀐 칸마다 전 · 후를 보이고, 「거절」은 정보만 되돌립니다. 분류 나무에 없는 분류는 앱이 받지 않습니다. 이미 있던 값을 지우거나 바꾸는 칸은 파일에 쓰지 않고 제안으로 남깁니다.
 - 에이전트가 새 개념노트를 만들면(`concept_new`, 12/25) 제목을 파일 이름으로 쓰는 빈 틀이 생기고, 틀의 절(Definition · Properties · Examples)이 「에이전트가 새 개념노트를 빈 틀로 만들었습니다」라는 까닭과 함께 변경사항으로 나옵니다. 「거절」은 틀의 절만 빼고 제목 줄은 남깁니다(파일은 지우지 않음). 내용은 에이전트가 본문 수정으로 채워 같은 검토를 거칩니다. 같은 제목이나 다른 이름의 개념노트가 있으면(전각 같은 호환 글자도 같게 봄) 만들지 않고 그 노트를 알려 줍니다. 파일 이름이 메모(`.memo`로 끝남)나 `README`가 되는 제목은 받지 않습니다. 개념노트를 고칠 수 없는 대화에서는 만들기도 막힙니다.
 - 사용자가 작업의 승인한 주장을 「노트에 반영」으로 넣은 문단도 여기서 검토합니다. 표의 「출처」 칸과 변경사항의 절 줄이 그 문단의 출처 링크(작업 · 주장)를 보입니다. 앱은 이 칸을 노트 본문의 링크에서 셉니다.
@@ -81,10 +81,14 @@ was: [project/edits]
   - 까닭: 에이전트가 정보를 고칠 도구가 없어 파일을 직접 고쳤고, 그 수정은 검토에 나오지 않았습니다.
   - 다시 볼 때: 정보의 제안이 너무 많이 쌓여 검토가 늦어진다고 사용자가 느낄 때.
   - 출처: 피드백 2026-12-23 13:01
-- **아직 넣지 않은 제안과 이미 노트에 쓴 고침을 오른쪽 사이드바에서 한 목록의 「제안 n」으로 두고, 어디서나 제안마다 하나로 센다.** (2026-12-27)
+- **아직 넣지 않은 제안과 이미 노트에 쓴 고침을 오른쪽 사이드바에서 한 목록의 「제안 n」으로 둔다. 노트 안에서는 제안마다 하나로 센다.** (2026-12-27)
   - 까닭: 사용자가 하는 판단(승인 · 거절)이 같다. 다른 것은 파일에 쓴 때뿐이라 「노트에 반영됨」 태그로 충분하다.
   - 다시 볼 때: 이미 노트에 쓴 것과 아직 넣지 않은 것을 사용자가 헷갈릴 때.
   - 출처: 피드백 2026-12-27 17:23, 사용자 결정
+- **「수정 검토」의 수는 검토할 노트마다 하나로 센다. 프로젝트의 목차 · 레일 · 홈 카드 · 알림 종과 지식의 점검이 같다.** (2026-12-28)
+  - 까닭: 제안마다 세면 노트 다섯 개가 181로 보였다. 한 노트의 제안을 모두 정해야 수가 1 준다.
+  - 다시 볼 때: 한 노트에 정할 것이 얼마나 남았는지 밖에서 알 수 없어 사용자가 불편할 때.
+  - 출처: 사용자 결정 「노트 단위로 카운트하자」. 2026-12-27의 「어디서나 제안마다 하나로 센다」를 바꿈
 
 <!-- en -->
 - "Edit review" collects, note by note, the changes agents made to the notes of this project. Select a note to see its changes in groups. Unfold a group to see the before and after of each change (paragraph). At phone width, before is stacked above after. Changed words are painted, and the user can unfold the paragraphs before and after. Pictures in a changed paragraph show right inside the before and after; a PDF figure shows as its file name.
@@ -95,7 +99,7 @@ was: [project/edits]
 - For each change, the user chooses "Approve" (accept; the file stays as it is), "Ask" (ask why it changed or ask for another change; the agent's answer appears there), "Edit" or "Reject" (only this part goes back to the text before the change).
 - Text being written in "Edit" and "Ask" stays when the user approves another change or visits another screen (open "Ask" again to see it). If an agent changes that paragraph again meanwhile, the app says so and shows the current text. If the change was already decided, or the app cannot tell which one it was, the app does not attach the text elsewhere or delete it: it shows "Text you were writing … is kept", and the user copies or discards it. The text does not stay after the app is reopened.
 - The one-line reason an agent wrote stays with that change. "Why the agent changed it" in the group header says why the whole group was made, without the words already in the reasons of the changes.
-- Changes to concept notes are in the edit review of the library ("Edit review" in the check of the knowledge home).
+- Changes to concept notes are in the edit review of the library ("Edit review" in the check of the knowledge home). "Ask" works the same there, and the question and the answer stay in the records of that concept note in the library (12/28).
 - When an agent changes the info of a concept note (subjects, other names, related concepts, sources), it appears as one "Info" change. Each changed field shows its before and after, and "Reject" returns only the info. The app refuses a subject that is not in the subject tree. A field that removes or replaces values already there is not written to the file and stays as a suggestion.
 - When an agent creates a new concept note (`concept_new`, 12/25), an empty template whose file name is the title appears, and the template's sections (Definition, Properties, Examples) show as changes with the reason "The agent created this concept note from the empty template". "Reject" removes only the template's sections and keeps the title line (the file is not deleted). The agent fills the content with body edits, which go through the same review. If a concept note with the same title or another name already exists, nothing is created and the app names that note (compatibility characters such as fullwidth letters count as the same). Titles whose file name would be a memo (ending in `.memo`) or `README` are refused. Conversations that cannot change concept notes cannot create them either.
 - Paragraphs the user added with "Put in a note" from an approved claim of a task are reviewed here too. The "Source" column of the table and the section row of the change show the source link (task · claim) of that paragraph. The app reads it from the link in the note's text.
@@ -136,7 +140,11 @@ was: [project/edits]
   - Why: agents had no tool to change the info, so they changed the file directly and the change did not appear in the review.
   - Revisit when: the user finds that too many info suggestions pile up and slow the review.
   - Source: feedback 2026-12-23 13:01
-- **Suggestions not in the note yet and changes already written into it are one list of "Suggestion n" in the right sidebar, and each counts as one everywhere.** (2026-12-27)
+- **Suggestions not in the note yet and changes already written into it are one list of "Suggestion n" in the right sidebar. Inside a note, each suggestion counts as one.** (2026-12-27)
   - Why: the user decides the same thing (approve or reject). Only the time of writing the file differs, and the "In the note" tag shows that.
   - Revisit when: the user confuses changes already in the note with those not in it yet.
   - Source: feedback 2026-12-27 17:23, the user's decision
+- **The "Edit review" count is the number of notes to review. The project's contents list, the rail, the home card, the bell and the knowledge check all count this way.** (2026-12-28)
+  - Why: counting each suggestion showed 181 for five notes. The count goes down by one only when every suggestion in a note is decided.
+  - Revisit when: the user misses seeing from outside how much is left to decide in a note.
+  - Source: the user's decision. It changes "each counts as one everywhere" of 2026-12-27
