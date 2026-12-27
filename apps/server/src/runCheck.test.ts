@@ -212,7 +212,7 @@ describe('독립 검산 (명세 110)', () => {
       expect((await chatOf(chat)).agent).toBe('codex')
       expect(fs.readFileSync(path.join(dir, 'run.py'), 'utf8')).toBe('print(0.23)\n')
       // Codex의 벽을 짜는 곳이 같은 이름의 임시 폴더를 연다: 이름이 어긋나면 사본을 읽지 못한다
-      const bin = path.join(tmp, 'codex'); fs.writeFileSync(bin, `#!/bin/sh\necho "codex-cli ${CODEX_TESTED}0"\n`, { mode: 0o755 })
+      const bin = path.join(tmp, 'codex'); fs.writeFileSync(bin, `#!/bin/sh\necho "codex-cli ${CODEX_TESTED[0]}0"\n`, { mode: 0o755 })
       await codexBoxFor({ cwd: repo, chat, write: 'notes', mode: 'edit', extraDirs: [], folders: { read: [], write: [], files: [] } }, path.join(tmp, 'config'), bin, process.env)
       expect(mac.walled).toHaveLength(1)
       expect(isInside(path.join(fs.realpathSync(mac.dir), mac.walled[0]!), fs.realpathSync(dir)), dir).toBe(true)
