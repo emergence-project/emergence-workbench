@@ -27,6 +27,20 @@ describe('결과 PR 고르기 (resultPr)', () => {
     expect(resultPr(both, { state: '확인 필요', revised: [{ at: '2026-12-26T10:00', commit: '#10' }] }, '수정 완료')).toEqual({ number: 10, merged: 'aaa' })
   })
 
+  it('가장 최근에 적힌 번호를 따른다: 다시 고친 PR이 아직 열려 있어도, 앞 판의 옛 PR로 되돌아가지 않는다 (12/27 독립 검토)', () => {
+    const moved = { state: '반영' as const, commit: '#20', revised: [{ at: '2026-12-26T10:00', commit: '#10' }] }
+    const asked = { state: '확인 필요' as const, revised: [{ at: '2026-12-26T10:00', commit: '#10' }, { at: '2026-12-26T11:00', commit: '#20' }] }
+    for (const status of [moved, asked]) {
+      expect(resultPr(both, status, '수정 완료')).toEqual({ number: 20 })
+      expect(resultPr(both, status)).toEqual({ number: 20 })
+      expect(resultPr({ ...both, merged: 'bbb' }, status, '수정 완료')).toEqual({ number: 20, merged: 'bbb' })
+      // 합쳐진 뒤 상관없는 셋째 PR을 열어도 #20
+      expect(resultPr({ pr: pr(30), lastMerged: { pr: pr(20), sha: 'bbb' }, olderMerged: [{ pr: pr(10), sha: 'aaa' }] }, status, '수정 완료')).toEqual({ number: 20, merged: 'bbb' })
+      // #20을 합치지 않고 닫아 새로 연 PR이 이어받았다: 옛 #10이 아니라 지금 PR
+      expect(resultPr({ ...both, pr: pr(30) }, status, '수정 완료')).toEqual({ number: 30 })
+    }
+  })
+
   it('둘째 줄의 번호나 이 대화와 상관없는 번호는 결과로 읽지 않는다', () => {
     expect(resultPr(both, { state: '반영', commit: '#10' }, '수정 완료\n(#20)과 따로다.')).toMatchObject({ number: 10 })
     expect(resultPr(both, undefined, '수정 완료 (#999)')).toEqual({ number: 20 })
@@ -57,7 +71,7 @@ describe('결과 PR 고르기 (resultPr)', () => {
 
 describe('피드백 대화가 상관없는 둘째 PR을 연 뒤의 처리 기록', () => {
   let tmp: string, fb: string, chats: FeedbackChats, next = 10
-  const merged: string[] = []
+  const merged: string[] = [], asked: string[] = []
   const runner: AgentRunner = async function* (): AsyncIterable<RunEvent> { yield { type: 'result', ok: true } as RunEvent }
   const status = () => (YAML.parse(fs.readFileSync(path.join(fb, 'status.yaml'), 'utf8')) as Record<string, Record<string, unknown>>)[NEW]!
   const idle = (id: string) => vi.waitFor(() => expect(chats.get(id).state).not.toBe('running'))
@@ -77,6 +91,7 @@ describe('피드백 대화가 상관없는 둘째 PR을 연 뒤의 처리 기록
       },
       feedback: { dir: fb }, settings: () => ({ ...DEFAULT_AGENT_SETTINGS, feedback: 'manual', merge: 'approved' }),
       prInApp: async (n) => n === 10,
+      inApp: async (sha) => { asked.push(sha); return true },
     })
   })
   afterAll(() => { chats.stopAll(); fs.rmSync(tmp, { recursive: true, force: true }) })
@@ -117,6 +132,23 @@ describe('피드백 대화가 상관없는 둘째 PR을 연 뒤의 처리 기록
 
     // 정말 새 PR로 다시 고쳤으면 첫 줄이 밝힌다
     await chats.feedbackAnswer(id, { state: '반영', note: '수정 완료 (#20)', done_when: done })
+    expect(status().commit).toBe('#20')
+
+    // 그 뒤 번호 없는 답이 이어져도 #20이다: 명세만 보내기, 「수정 완료」 (#20이 열려 있을 때와 합쳐진 뒤)
+    await chats.feedbackAnswer(id, { done_when: [...done, { text: '다시 고쳤다.', pr: true }] })
+    expect(status().commit).toBe('#20')
+    await chats.feedbackAnswer(id, { state: '반영', note: '수정 완료', done_when: done })
+    expect(status().commit).toBe('#20')
+    stored.merged = 'bbb'
+    await chats.feedbackAnswer(id, { state: '반영', note: '수정 완료', done_when: done })
+    expect(status().commit).toBe('#20')
+    // ✓도 #20의 합친 커밋으로 확인한다
+    await chats.feedbackAnswer(id, { done_when: [{ ...done[0]!, app: true }] })
+    expect(asked).toEqual(['bbb'])
+    // 다시 상관없는 PR을 열어도 #20을 지킨다
+    next = 30
+    await chats.appSubmit(id, { title: '또 다른 일', body: '' })
+    await chats.feedbackAnswer(id, { state: '반영', note: '수정 완료', done_when: done })
     expect(status().commit).toBe('#20')
   })
 })

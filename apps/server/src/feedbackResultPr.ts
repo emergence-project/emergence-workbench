@@ -28,7 +28,8 @@ export function ownPrs(c: PrState): ResultPr[] {
 /**
  * 이번 처리의 결과 PR. 차례로:
  * 1. 답의 첫 줄이 밝힌 번호 「수정 완료 (#n)」: 이 대화의 PR이거나 이 항목에 이미 적힌 번호일 때
- * 2. 이 항목에 이미 적힌, 이 대화가 합친 PR (최근 판부터. 「확인 필요」 판은 번호가 없어 앞 판도 본다)
+ * 2. 이 항목에 가장 최근에 적힌 번호가 이 대화의 PR이면 그것. 아직 열려 있어도 된다 (「확인 필요」 판은 번호가 없어 앞 판도 본다).
+ *    더 옛 번호는 보지 않는다: 다시 고친 PR(#20) 뒤에 번호 없는 답이 오면 옛 PR(#10)로 되돌아갔다 (12/27 독립 검토)
  * 3. 지금 PR, 없으면 마지막에 합친 PR
  */
 export function resultPr(c: PrState, status?: FeedbackListItem['status'], note?: string): ResultPr | undefined {
@@ -41,9 +42,5 @@ export function resultPr(c: PrState, status?: FeedbackListItem['status'], note?:
     if (hit) return hit
     if (recorded.includes(n)) return { number: n }
   }
-  for (const n of recorded) {
-    const hit = own.find((p) => p.number === n && p.merged)
-    if (hit) return hit
-  }
-  return own[0]
+  return own.find((p) => p.number === recorded[0]) ?? own[0]
 }
