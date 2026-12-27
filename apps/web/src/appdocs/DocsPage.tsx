@@ -24,7 +24,8 @@ import { DocView, docLinks, QuoteFold, Reading } from './DocView'
 import { DocsHome } from './DocsHome'
 import { atTime } from './docTime'
 import { AskPage, StatusPage, TodoPage } from './StatusPages'
-import { ABOUT_TAB, attachments, GUIDES_TAB, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, STATUS_TAB, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
+import { HistoryPage } from './HistoryPage'
+import { ABOUT_TAB, attachments, GUIDES_TAB, HISTORY_TAB, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, STATUS_TAB, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
 import { docText, readVision, type Vision } from './text'
 import { askEdit } from './drafts'
 import { useDocs } from './useDocs'
@@ -103,6 +104,7 @@ function TabBody({ id, model }: { id: string; model: DocsModel }) {
   const raw = model.raw(id)!
   if (id === HOME_TAB) return <DocsHome model={model} />
   if (id === STATUS_TAB) return <StatusPage model={model} />
+  if (id === HISTORY_TAB) return <HistoryPage />
   if (id === ABOUT_TAB) return <About model={model} />
   if (id === GOALS) return <Goals model={model} />
   if (id === SPECS) return <Specs model={model} />
