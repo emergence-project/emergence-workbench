@@ -393,6 +393,9 @@ export const DEFAULT_SCREENS = [
   ['docs-status-text', '#/docs/status', '받는 글 원문', '[data-ui="에이전트가 받는 글"] button'],
   ['docs-todo', '#/docs/todo/21', '할 일 글'],
   ['docs-ask', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지'],
+  // 선택지 줄을 누르면 펴지기만 한다: 물어보기와 답하기는 그 안의 단추 (피드백 2026-12-27 14:08)
+  ['docs-ask-open', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지 고르기', '[data-ui="선택지 줄"]'],
+  ['docs-ask-talk', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '글의 새 대화', ['[data-ui="선택지 줄"][aria-expanded="false"]','[data-ui="선택지 물어보기"]']],
   ['docs-specs', '#/docs/specs', '명세 상자'],
   ['docs-specs-agent', '#/docs/specs', '맡은 에이전트 묶음', '[data-ui="정렬"]=agent'],
   ['docs-goals', '#/docs/goals', '목표 상자', '[data-ui="딸린 명세"]'],
