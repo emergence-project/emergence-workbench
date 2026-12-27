@@ -217,6 +217,8 @@ export const DEFAULT_SCREENS = [
   // 크게 본 시안 옆 대화에서 고른 글의 메뉴 (12/27 피드백): 창 뒤에 가리지 않고 하나만 뜬다 (shots.mjs가 창 안의 답을 끌어 고른다)
   ['agent-mockup-select', '#/agent/{appchat}', '고른 글 메뉴', ['[data-ui="시안"] .ac-mockup-pic']],
   // 오른쪽 레일의 「>_」로 오른쪽 사이드바를 터미널로 바꾸고, 머리줄의 「열린 터미널」 목록을 편 모습 (11/19 B1, 12/27부터 레일 · 목록)
+  // 셸이 끝난 빈 터미널 (12/28): 새 창에서 터미널을 열고 shots.mjs가 exit를 친다. 가운데 「>_」가 선으로 보여야 한다. 셸을 끝내므로 agent-terminal보다 앞에 둔다
+  ['agent-terminal-ended', '#/agent/{done}', '터미널 칸', '터미널 버튼'],
   ['agent-terminal', '#/agent/{done}', '터미널 칸', ['터미널 버튼', '열린 터미널']],
   // Codex 검토 카드 (11/9): 끝난 대화에 붙은 검토 (shots.mjs가 검토를 부른다).
   // 앞 화면(agent-terminal)과 주소가 같아 터미널 칸이 남으므로 「이 대화」 칸으로 돌아오고, 카드가 보이게 내린다 (shots.mjs)
