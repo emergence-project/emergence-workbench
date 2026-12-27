@@ -13,6 +13,7 @@ import { plural, t } from './i18n'
 import { qk } from './queries'
 import { href } from './router'
 import { TextButton } from './parts/Button'
+import { toolName } from './ToolName'
 
 /** 맡은 대화의 한 줄: 내 지시 · 에이전트 글 · 오류는 말풍선, 도구를 쓴 묶음은 앞 말풍선 아래 「바뀐 것」 줄 */
 export type ChatLine = { kind: 'me' | 'text' | 'error'; at: string; text: string } | { kind: 'steps'; at: string; n: number; last: string; answer?: string }
@@ -26,7 +27,7 @@ export function chatLines(items: readonly ChatItem[], key: string): ChatLine[] {
     else if (it.kind === 'step' && !it.sub) {
       const prev = out[out.length - 1]
       const answer = it.tool === 'feedback_answer' ? it.summary.replace(`${key} · `, '') : undefined
-      const summary = `${it.tool} ${it.summary}`.trim()
+      const summary = `${toolName(it.tool)} ${it.summary}`.trim()
       if (prev?.kind === 'steps' && !prev.answer && !answer) { prev.n++; prev.last = summary } else out.push({ kind: 'steps', at: it.at, n: 1, last: summary, answer })
     }
   }
