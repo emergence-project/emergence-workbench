@@ -4,6 +4,7 @@
  * - passed: 검사가 통과한 지 한 시간이 넘었는데 열려 있다
  * - orphan: 열려 있는데 맡은 대화가 없다 (보관했거나 지웠거나 앱 밖에서 연 것)
  * - card: 합치기 카드가 답을 받기 전에 닫혔다
+ * - away: 맡은 대화가 다른 컴퓨터에 열린 채 하루 넘게 그대로다 (처음에는 그 컴퓨터가 본다고 보아 빠뜨렸다: 옮겨 온 뒤 두고 온 PR 넷을 아무도 알리지 않았다)
  * 일하는 중이거나 사용자의 답을 기다리는 것은 멈춘 것이 아니다: 그것은 작업 현황의 「내 차례」에 보인다
  */
 import { STALLED_DAYS } from '@rw/core/contract/appSpecs'
@@ -22,9 +23,12 @@ export const STALLED_KEY = '_stalled'
 /** 앱 고치기 대화가 연 브랜치 (appWorktree.ts appBranch) */
 const APP_BRANCH = /^claude\/app-/
 
-/** 그 PR의 브랜치를 가진 대화. closed = 보관함에 있다, machine = 다른 컴퓨터의 대화 */
-export interface Keeper { id: string; title: string; closed: boolean; machine?: string; chat?: Stored }
-export interface Stall { kind: 'passed' | 'orphan' | 'card'; pr: OpenPr; keeper?: Keeper; /** 같은 것을 한 번만 알리는 표시. 「PR 번호:」로 시작한다 */ sig: string; hours: number }
+/** 다른 컴퓨터에 열린 대화는 일하는 중인지 여기서 알 수 없다: 대화와 PR이 모두 이만큼 그대로면 아무도 움직이지 않는 것이다 */
+export const AWAY_MS = 24 * 60 * 60_000
+
+/** 그 PR의 브랜치를 가진 대화. closed = 보관함에 있다, away = 다른 컴퓨터의 대화 (마지막으로 움직인 때, 사용자에게 묻고 끝냈는가) */
+export interface Keeper { id: string; title: string; closed: boolean; away?: { machine: string; updated: string; asks: boolean }; chat?: Stored }
+export interface Stall { kind: 'passed' | 'orphan' | 'card' | 'away';pr: OpenPr; keeper?: Keeper; /** 같은 것을 한 번만 알리는 표시. 「PR 번호:」로 시작한다 */ sig: string; hours: number }
 
 /** 이번에 올린 것이 통과한 채 멈췄다는 표시. 새로 올리면 달라진다 */
 export const passedSig = (c: Pick<Stored, 'pr' | 'ciSince'>): string => `${c.pr?.number}:passed:${c.ciSince ?? ''}`
@@ -40,7 +44,7 @@ export interface StallFacts {
   keeperOf: (branch: string) => Keeper | undefined
   /** 합치기 설정이 사용자를 기다리거나 깊은 검토가 보류했다: 멈춘 것이 아니다 */
   waits: (c: Stored) => boolean
-  /** 다른 컴퓨터가 서버다: 맡은 대화가 없는 PR은 그 컴퓨터가 알린다 (두 중앙이 같은 것을 알리지 않게) */
+  /** 다른 컴퓨터가 서버다: 이 컴퓨터에 맡은 대화가 없는 PR은 그 컴퓨터가 알린다 (두 중앙이 같은 것을 알리지 않게) */
   elsewhere: boolean
 }
 
@@ -52,8 +56,13 @@ function stallOf(pr: OpenPr, f: StallFacts): Stall | undefined {
     const quiet = keeper || APP_BRANCH.test(pr.branch) ? STALLED_MS : STALLED_DAYS * 86_400_000
     return f.elsewhere || f.now - Date.parse(pr.updated) < quiet ? undefined : { kind: 'orphan', pr, ...(keeper && { keeper }), sig: `${pr.number}:orphan`, hours: hours(pr.updated) }
   }
+  if (keeper.away) {
+    // 묻고 끝낸 대화도 알린다: 다른 컴퓨터의 대화는 이 컴퓨터의 「내 차례」에 보이지 않는다
+    const still = f.now - Math.max(Date.parse(keeper.away.updated), Date.parse(pr.updated))
+    return f.elsewhere || still < AWAY_MS ? undefined : { kind: 'away', pr, keeper, sig: `${pr.number}:away`, hours: Math.floor(still / 3_600_000) }
+  }
   const c = keeper.chat
-  // 다른 컴퓨터의 대화는 그 컴퓨터의 중앙이 본다. 앱 저장소의 다른 PR을 연 뒤의 브랜치면 이 PR의 상태를 모른다
+  // 앱 저장소의 다른 PR을 연 뒤의 브랜치면 이 PR의 상태를 모른다
   if (!c || c.pr?.number !== pr.number || LIVE.has(c.state) || c.tasks || alarmAt(c) || pendingWait(c)) return undefined
   const row = rowOf(c)
   if (row.wait) return undefined // 지금 답할 카드가 있다
@@ -78,11 +87,12 @@ export function findStalled(prs: readonly OpenPr[], seen: readonly string[], f: 
 
 /** 중앙 대화의 한 줄(ko)과 중앙에게 줄 글(en) */
 export function stalledText(found: readonly Stall[], now: number): { ko: string; en: string } {
-  const what = { passed: t('검사 통과 뒤 합쳐지지 않음', 'passed but not merged'), orphan: t('맡은 대화 없음', 'no conversation'), card: t('합치기 카드가 사라짐', 'merge card gone') }
+  const what = { passed: t('검사 통과 뒤 합쳐지지 않음', 'passed but not merged'), orphan: t('맡은 대화 없음', 'no conversation'), card: t('합치기 카드가 사라짐', 'merge card gone'), away: t('다른 컴퓨터의 대화가 멈춤', 'its conversation on another computer stopped') }
   const line = (s: Stall): string => {
-    const k = s.keeper, who = k && `${k.id} "${k.title}"${k.machine ? ` on ${k.machine}` : ''}`
+    const k = s.keeper, who = k && `${k.id} "${k.title}"${k.away ? ` on ${k.away.machine}` : ''}`
     const why = s.kind === 'passed' ? `checks passed ${s.hours} h ago and it is still open. Conversation: ${who}${k?.chat?.feedback ? ' (feedback: the app merges it by the merge setting; it cannot call app_merge itself unless it is high-risk)' : ''}`
       : s.kind === 'card' ? `its merge card closed before the user answered, so nobody can approve it now. Conversation: ${who}`
+        : s.kind === 'away' ? `its conversation is on another computer and neither it nor the pull request changed for ${s.hours} h${k?.away?.asks ? '; it ended by asking the user something' : ''}. Conversation: ${who}`
         : `no conversation works on it${who ? ` (the one that opened it is archived: ${who})` : ''}. Last change ${s.hours} h ago${s.pr.draft ? ', draft' : ''}`
     return `- PR #${s.pr.number} ${JSON.stringify(s.pr.title)} · ${why}`
   }
@@ -96,6 +106,7 @@ export function stalledText(found: readonly Stall[], now: number): { ko: string;
       ...(has('passed') ? ['Passed but not merged: find what it waits for and move it on with chat_send. If you already briefed the user and only their answer is missing, leave it.'] : []),
       ...(has('card') ? ['Merge card gone: if it should still be merged, chat_send its conversation to call app_merge again so that the user gets a new card.'] : []),
       ...(has('orphan') ? ['No conversation: do not close it or restart its work yourself. Tell the user in one "지금 확인할 것" line per pull request, with your recommendation: continue it (chat_unarchive, or a new app sub-conversation) or close it (pr_close).'] : []),
+      ...(has('away') ? ['Conversation on another computer: chat_send does not reach it. Read it with chat_read, then tell the user in one "지금 확인할 것" line per pull request, with your recommendation: continue it there, continue it here (a new app sub-conversation), or close it (pr_close). Leave out one whose work an open pull request here already continues, except to recommend closing the old one.'] : []),
     ].join('\n  '),
   }
 }

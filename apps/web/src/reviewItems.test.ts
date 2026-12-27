@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { EditHunk, EditReview, EditSuggestion } from './api'
 import { pairBlocks, segmentsOf, weavable } from './diffWeave'
-import { countOf, groupsOf, heldKey, inOrder, itemsOf, nextOf, openKeys } from './reviewItems'
+import { countOf, groupsOf, heldKey, inOrder, itemsOf, nextOf, notesOf, openKeys } from './reviewItems'
 
 const target = { kind: 'note' as const, rid: 'p', file: 'workbench/notes/n/note.md' }
 const hunk = (id: string, base: string, current: string): EditHunk => ({ id, b0: 0, b1: 1, c0: 0, c1: 1, base, current })
@@ -37,6 +37,11 @@ describe('제안 목록', () => {
     expect(nextOf(flat, ['c'])).toBe('b')
     expect(nextOf(flat, ['a', 'b'])).toBe('c')
     expect(nextOf(flat, ['a', 'b', 'c'])).toBeNull()
+  })
+  it('왼쪽 화면은 들어간 고침과 기다리는 제안을 노트마다 모으고, 제안만 있는 노트는 뒤에 온다 (12/28)', () => {
+    const row = (key: string, changes: number) => ({ key, target, title: key, since: '', updated: '', agents: [], changes, bundles: 1 })
+    const list = { reviews: [row('k', 3), row('m', 2)], suggestions: [{ ...held('z', undefined, ''), key: 'other', title: 'O' }, held('a', undefined, '')] }
+    expect(notesOf(list).map((n) => [n.key, n.count, n.rows.length, n.held.map((s) => s.id)])).toEqual([['k', 4, 1, ['a']], ['m', 2, 1, []], ['other', 1, 0, ['z']]])
   })
   it('기다리는 제안에 고쳐 쓰던 글은 남은 글로 보이지 않는다', () => {
     const s = held('a', undefined, '')

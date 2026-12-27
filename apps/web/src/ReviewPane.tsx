@@ -1,12 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useMemo } from 'react'
 import { agentChatsApi, type ChatRow, type EditTarget } from './api'
 import { openChatInSidebar } from './agentPanelOpen'
 import { useConceptRender } from './conceptRender'
-import { keptLine } from './EditBundles'
 import { editNotes } from './editNotes'
 import { editAsset } from './editRender'
-import { settleHunkDrafts } from './hunkEdit'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { LeftDrafts } from './LeftDrafts'
@@ -19,7 +17,8 @@ import { Tag } from './parts/Tag'
 import { qk } from './queries'
 import { ReviewItemRow } from './ReviewItemRow'
 import { useDocItems, useReviewActions, useReviewCount } from './reviewData'
-import { groupsOf, heldReview, inOrder, nextOf, openKeys, type ReviewGroup, type ReviewItem } from './reviewItems'
+import { groupsOf, inOrder, openKeys, type ReviewGroup, type ReviewItem } from './reviewItems'
+import { useReviewList } from './reviewList'
 import { drawer } from './reviewPlace'
 import { LIBRARY_SCOPE } from './SuggestionReview'
 import { inReviewTarget, showSuggestionSpot, useReviewSaveOwner, useReviewShownOwner, useSuggestionReview } from './suggestionView'
@@ -47,50 +46,10 @@ export function SuggestionReviewPane() {
   }, [target, options])
   const draw = bodyDraw ?? own
   const list = useMemo(() => inOrder(items, order), [items, order])
-  const groups = useMemo(() => groupsOf(list), [list]), flat = groups.flatMap((g) => g.items)
-  const [folded, setFolded] = useState<Record<string, boolean>>({})
-  const [busy, setBusy] = useState(false)
-  const [fail, setFail] = useState<string | null>(null)
-  const els = useRef(new Map<string, HTMLElement>())
-  /** 키보드로 옮겼거나 정한 뒤: 그 제안이 그려지면 글쇠를 받게 한다 */
-  const catchKeys = useRef<string | null>(null)
-  // 적던 글: 정해진 검토의 것은 남은 글로 보인다 (LeftDrafts)
-  useEffect(() => { for (const rv of reviews) settleHunkDrafts(rv.key, rv.hunks) }, [reviews])
-  useEffect(() => { for (const x of items) if (x.s) { const d = heldReview(x.s); settleHunkDrafts(d.rv.key, d.rv.hunks) } }, [items])
-  // 고른 제안의 묶음이 접혀 있으면 편다
-  useEffect(() => { const g = groups.find((v) => v.items.some((x) => x.id === focus)); if (g) setFolded((f) => (f[g.id] ? { ...f, [g.id]: false } : f)) }, [focus, nonce]) // eslint-disable-line react-hooks/exhaustive-deps -- 고를 때만: 그 뒤에 접는 것은 막지 않는다
-  useLayoutEffect(() => {
-    const el = focus && shown ? els.current.get(focus) : undefined
-    if (!el) return
-    el.scrollIntoView({ block: 'nearest' })
-    if (catchKeys.current === focus) { catchKeys.current = null; el.focus({ preventScroll: true }) }
-  }, [focus, nonce, shown, flat.length])
-  const pick = (x: ReviewItem, keys = false) => { if (keys) catchKeys.current = x.id; showSuggestionSpot(x.id, x.target, inFile(x)) }
-  /** 정하고, 되면 다음 제안으로. 돌려주는 글 = 정하지 못한 까닭 */
-  const settle = async (gone: string[], work: () => Promise<number | void>): Promise<string | null> => {
-    setBusy(true); setFail(null)
-    try {
-      const kept = await work()
-      if (kept) setFail(keptLine(kept))
-      const id = nextOf(flat, gone), next = id && flat.find((x) => x.id === id)
-      if (next) pick(next, true)
-      return null
-    } catch (e) { const why = e instanceof Error ? e.message : String(e); setFail(why); return why } finally { setBusy(false) }
-  }
-  const decide = (x: ReviewItem, take: boolean, text?: string) => settle([x.id], () => acts.decide(x, take, text))
+  const groups = useMemo(() => groupsOf(list), [list])
+  const { busy, fail, decide, decideAll, press, pick, isOpen, toggle, refOf } = useReviewList({ groups, reviews, focus, nonce, shown, acts, onPick: (x) => showSuggestionSpot(x.id, x.target, inFile(x)) })
   // 본문에서 고친 글도 여기서 저장한다 (BodyEdit.tsx)
   useReviewSaveOwner(async (id, text) => { const x = items.find((v) => v.id === id); return x ? decide(x, true, text) : t('이 제안이 목록에 없습니다.', 'This suggestion is no longer in the list.') })
-  const decideAll = (g: ReviewGroup, take: boolean) => settle(g.items.map((x) => x.id), () => acts.decideAll(g, take))
-  const press = (e: React.KeyboardEvent) => {
-    if (e.target instanceof Element && e.target.closest('textarea, input, select, [contenteditable="true"], [role="menu"]')) return
-    const i = flat.findIndex((x) => x.id === (e.target instanceof Element ? e.target.closest<HTMLElement>('[data-review-id]')?.dataset.reviewId : undefined))
-    const at = i >= 0 ? i : flat.findIndex((x) => x.id === focus), open = flat.filter((x) => !folded[groups.find((g) => g.items.includes(x))!.id])
-    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !e.metaKey && !e.altKey) {
-      const k = open.indexOf(flat[at]!), next = open[k < 0 ? 0 : k + (e.key === 'ArrowDown' ? 1 : -1)]
-      e.preventDefault()
-      if (next) pick(next, true)
-    } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !busy && flat[at] && open.includes(flat[at]) && !flat[at].s?.revising) { e.preventDefault(); void decide(flat[at], true) }
-  }
   const chats = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list(), enabled: shown && groups.some((g) => g.chat) }).data?.chats
   const numberOf = new Map(list.map((x, i) => [x.id, i + 1]))
   return (
@@ -98,14 +57,14 @@ export function SuggestionReviewPane() {
       {fail && <p className="error-text rvp-fail" role="alert">{fail}</p>}
       {target && <LeftDrafts match={(tg) => inReviewTarget(target, tg) && (tg.kind === 'concept' || tg.rid === target.scope)} open={openKeys(loading ? items.flatMap((x) => (x.edit ? [x.edit.rv] : [])) : reviews, items.flatMap((x) => (x.s ? [x.s] : [])))} />}
       {groups.map((g) => {
-        const many = g.items.length > 1, open = !folded[g.id], applied = g.items.filter((x) => x.edit).length
+        const many = g.items.length > 1, open = isOpen(g), applied = g.items.filter((x) => x.edit).length
         const chat = chats?.find((c) => c.id === g.chat)
         return (
           <section key={g.id} className="rvp-group" data-ui="제안 묶음">
-            {many && <GroupHead g={g} open={open} applied={applied === g.items.length} chat={chat} busy={busy} onToggle={() => setFolded((f) => ({ ...f, [g.id]: open }))} onAll={(take) => void decideAll(g, take)} />}
+            {many && <GroupHead g={g} open={open} applied={applied === g.items.length} chat={chat} busy={busy} onToggle={() => toggle(g)} onAll={(take) => void decideAll(g, take)} />}
             {open && g.items.map((x) => <ReviewItemRow key={x.id} x={x} n={numberOf.get(x.id)!} scope={scope} on={x.id === focus} applied={!!x.edit && !(many && applied === g.items.length)} draw={draw}
               inBody={order.includes(x.id)} bodyShown={!!bodyDraw} busy={busy} chat={many || !chat ? undefined : { rid: chat.rid, id: chat.id }} onPick={() => pick(x)} onDecide={(take, text) => decide(x, take, text)} onSent={() => void acts.refresh()}
-              itemRef={(el) => { if (el) els.current.set(x.id, el); else els.current.delete(x.id) }} />)}
+              itemRef={refOf(x.id)} />)}
           </section>
         )
       })}
@@ -114,8 +73,9 @@ export function SuggestionReviewPane() {
   )
 }
 
-/** 묶음의 머리 한 줄: 접기 · 제안 n개 · (모두 들어간 묶음이면) 「노트에 반영됨」 · ⋯ · 모두 승인. 접은 묶음은 보지 않고 승인하지 않게 승인이 없다 (12/23 사용자 결정) */
-function GroupHead({ g, open, applied, chat, busy, onToggle, onAll }: { g: ReviewGroup; open: boolean; applied: boolean; chat?: ChatRow; busy: boolean; onToggle(): void; onAll(take: boolean): void }) {
+/** 묶음의 머리 한 줄: 접기 · 제안 n개 · (모두 들어간 묶음이면) 「노트에 반영됨」 · ⋯ · 모두 승인. 접은 묶음은 보지 않고 승인하지 않게 승인이 없다 (12/23 사용자 결정).
+ * 왼쪽 「수정 검토」 화면(ReviewNote.tsx)도 이 머리를 쓴다 (12/28) */
+export function GroupHead({ g, open, applied, chat, busy, onToggle, onAll }: { g: ReviewGroup; open: boolean; applied: boolean; chat?: ChatRow; busy: boolean; onToggle(): void; onAll(take: boolean): void }) {
   const fold = open ? t('묶음 접기', 'Collapse group') : t('묶음 펼치기', 'Expand group')
   const title = chat?.title ?? (g.chat ? t('목록에 없는 대화', 'Conversation not in the list') : g.bundles[0]?.b.kind === 'before' ? t('이전 수정', 'Earlier edits') : t('대화 밖의 수정', 'Edits from outside conversations'))
   const notes = g.bundles.flatMap(({ rv, b }) => editNotes(b.notes, rv.hunks.filter((h) => b.hunks.includes(h.id))))

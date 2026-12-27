@@ -17,7 +17,7 @@ import { RecordHead } from './RecordHead'
 import { RECORD_KIND_ICON } from './recordKindIcon'
 import { cardClass, CardLabel } from './parts/Card'
 import { useRecordActions, type RecordWrites } from './useRecordActions'
-import { flatRecords, hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, turnsIn, foldedTurns, recordDue, recordKind, recordWhen, SIDE_KINDS, sideKindOf, wideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
+import { flatRecords, hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, talksInTodo, turnsIn, foldedTurns, recordDue, recordKind, recordWhen, SIDE_KINDS, sideKindOf, wideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
 import { kindLabel, recordTitleLabel } from './recordLabels'
 import { placesOf } from './workRecords'
 import { qk } from './queries'
@@ -45,7 +45,8 @@ export function matchView({ file, c }: RecordAt, view: RecordView, working: (r: 
   // 질문을 고르면 옛 지시도 함께 (오른쪽 칸의 「질문」과 같게)
   if (view.startsWith('kind:')) return wideKindOf(c) === view.slice(5) || (view === 'kind:질문' && wideKindOf(c) === INSTRUCTION_KIND)
   if (view === 'fresh') return isTalkKind(c.kind) && hasNewAnswer(c)
-  if (view === 'working') return working({ file, c })
+  // 에이전트가 답하는 중인 질문은 아직 내 차례가 아니라 foldedTurns에 없다: 할 일에 딸린 질문을 모두 본다 (12/28)
+  if (view === 'working') return [c, ...talksInTodo(file.comments, c)].some((x) => working({ file, c: x }))
   if (view === 'due') return !isDoneRecord(c) && recordDue(c) !== null
   const day = recordDay(c.id)
   return isTalkKind(c.kind) && !isDoneRecord(c) && day !== '' && day < isoDay(new Date(now.getTime() - OLD_DAYS * 86_400_000))

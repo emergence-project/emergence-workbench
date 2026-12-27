@@ -36,7 +36,7 @@ export function TerminalColumn({ rid, hidden }: { rid: string; hidden: boolean }
 }
 
 /** 에이전트 화면 오른쪽 사이드바의 머리줄: 지금 보는 칸의 이름만 (다른 사이드바와 같은 부품 .rs-head.rs-name). 칸은 오른쪽 레일에서 고른다 (12/27, chatRail.tsx) */
-export const SideName = ({ name }: { name: string }) => <div className="rs-head rs-name ac-side-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{name}</span></div>
+export const SideName = ({ name, children }: { name: ReactNode; /** 오른쪽 끝의 단추 */ children?: ReactNode }) => <div className="rs-head rs-name ac-side-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{name}</span>{children}</div>
 
 /** 세부 패널의 칸 (11/30 「구조 통일」): 이 대화 · 작업 현황 · 변경사항(검토 포함), 중앙의 토론 기록. 에이전트는 다른 화면과 같은 칸이다 (12/27, AgentSide.tsx의 GlobalAgentPanel) */
 export type PaneTab = 'agent' | 'info' | 'work' | 'changes' | 'log'
