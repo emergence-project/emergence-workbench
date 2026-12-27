@@ -1224,6 +1224,15 @@ try {
     })().catch(() => problems.push(`${name}: DOI로 라이브러리의 논문을 찾지 못함`))
     // 고른 글의 칸 (12/26): 첨부는 받을 대화와 클립, 기록은 @codex를 끝까지 치면 알약
     if (name === 'note-select-attach') await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('이 가정이 꼭 필요한지 봐 줘')).catch(() => problems.push(`${name}: 첨부 칸을 열지 못함`))
+    // 붙인 칩을 눌러 적은 말을 고치는 칸 (12/28)
+    if (name === 'note-select-peek') await (async () => {
+      await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 })
+      await page.locator('[data-ui="고른 글 첨부 칸"] textarea').fill('이 가정이 꼭 필요한지 봐 줘')
+      await page.locator('[data-ui="첨부하기"]').click({ timeout: 10_000 })
+      await page.locator('[data-ui="첨부 칩"].has-note .ac-tile-open').filter({ visible: true }).click({ timeout: 10_000 })
+      await page.keyboard.type('. 필요하면 어느 단계에서 쓰이는지도 알려 줘')
+      await page.mouse.move(0, 0)
+    })().catch(() => problems.push(`${name}: 붙인 칩을 펼치지 못함`))
     if (name === 'note-select-at') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.mouse.move(0, 0)).then(() => page.keyboard.type('@')).then(() => page.locator('[data-ui="붙이기 메뉴"] [role="group"]').nth(1).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: @ 목록의 두 묶음이 뜨지 않음`))
     // 앞 화면이 적던 @가 남아 있으니 지우고 적는다
     if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.locator('[data-ui="고른 글 기록 칸"] textarea').fill('')).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))

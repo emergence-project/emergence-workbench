@@ -1,33 +1,56 @@
 // 대화 입력란의 첨부: 칩을 눌러 펼쳐 보는 칸과 다른 화면에서 첨부를 보내는 통로 (11/30). 칩을 눌러 펼쳐 보는 칸 (11/30 피드백 09:23 「첨부를 눌러도 볼 수 없다」, 시안 1절 안 B). 칩 자체는 아래 AttachTile · ImageCard
-import { useEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import type { Attach, AttachKind, ImageIn } from './api'
+import { useCmdEnter } from './cmdEnter'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { uiShown } from './uiNames'
 import { addOpenChat } from './openChats'
 import { TextButton } from './parts/Button'
+import { ComposeBox } from './parts/Conversation'
 
-/** 입력란에 붙인 첨부 하나의 열쇠 (딸린 그림을 찾고 칩을 펼칠 때). 같은 글에 다른 말을 적어 붙이면 다른 첨부다 */
+/** 입력란에 붙인 첨부 하나의 열쇠 (딸린 그림을 찾고 같은 첨부를 거를 때). 같은 글에 다른 말을 적어 붙이면 다른 첨부다.
+ * 말을 고치면 열쇠도 바뀌니, 펼친 칩은 열쇠가 아니라 차례로 가리킨다 (ChatComposer openChip) */
 export const attachKey = (a: Attach) => `${a.kind}\u0000${a.ref}\u0000${a.text ?? a.label}${a.note ? `\u0000${a.note}` : ''}`
 
-/** 펼친 첨부 칩: 그림 · 경로 · 전문과 「그림 빼기 · 첨부 지우기」 (11/30 시안 1절 안 B) */
-export function ChipPeek({ id, auto, attach, images, onDropImage, onRemove }: {
-  id: string; auto?: Attach; attach: Attach[]; images: (ImageIn & { name: string; of?: string })[]; onDropImage(of: string): void; onRemove(): void
+/** 고른 글에 적은 말을 바꾼 첨부. 말을 모두 지우면 고른 글만 남는다 */
+export function withNote(a: Attach, note: string): Attach {
+  const { note: _, ...rest } = a
+  return note.trim() ? { ...rest, note } : rest
+}
+
+/** 펼친 첨부 칩: 그림 · 경로 · 전문, × 는 칩과 같은 단추로 오른쪽 위 (12/28, 그 전에는 아래 글 단추).
+ * onNote: 고른 글에 적은 말을 여기서 고친다. 치는 대로 첨부에 들어가고, ⌘↵는 메시지를 보내지 않고 칸을 닫는다(onDone) */
+export function ChipPeek({ a, im, onNote, onDone, onDropImage, onRemove }: {
+  a?: Attach; im?: ImageIn & { name: string }; onNote?(note: string): void; onDone(): void; onDropImage(): void; onRemove(): void
 }) {
-  const a = id === 'auto' ? auto : id.startsWith('a:') ? attach.find((x) => attachKey(x) === id.slice(2)) : undefined
-  const im = id.startsWith('i:') ? images[Number(id.slice(2))] : a ? images.find((x) => x.of === attachKey(a)) : undefined
+  const done = useCmdEnter(onDone)
+  const inner = useRef<HTMLDivElement>(null)
+  // 입력란이 높으면(첨부 여럿) 위에 남은 자리가 좁다: 넘친 것을 자르는 패널 안에 × 까지 들어오게 높이를 줄인다. 말을 고칠 때마다 다시 잰다
+  useLayoutEffect(() => {
+    const el = inner.current
+    if (!el) return
+    let clip = el.parentElement?.parentElement ?? null
+    while (clip && getComputedStyle(clip).overflowY === 'visible') clip = clip.parentElement
+    const room = el.getBoundingClientRect().bottom - (clip?.getBoundingClientRect().top ?? 0) - 12
+    el.style.maxHeight = `${Math.max(96, Math.min(window.innerHeight / 2, room))}px`
+  })
   if (!a && !im) return null
   const [head, ...rest] = (a?.text ?? '').split('\n')
   return (
     <div className="ac-chip-pop" role="dialog" data-ui="첨부 펼침" aria-label={a ? ATTACH_NAME[a.kind] : t('그림', 'Image')}>
-      {im && <img src={`data:${im.type};base64,${im.data}`} alt={im.name} />}
-      {a && <div className="ac-chip-pop-path">{a.kind === 'element' ? uiShown(head ?? a.label) : a.kind === 'upload' ? a.label : a.ref}</div>}
-      {a && (a.kind === 'element' ? rest.join('\n') : a.text) && <div className="ac-chip-pop-text">{a.kind === 'element' ? rest.join('\n') : a.text}</div>}
-      {a?.note && <div className="ac-chip-pop-text ac-chip-pop-note">{a.note}</div>}
-      <div className="ac-chip-pop-bar"><span className="sp" />
-        {a && im && <TextButton type="button" onClick={() => onDropImage(attachKey(a))}>{t('그림 제거', 'Remove picture')}</TextButton>}
-        <TextButton type="button" onClick={onRemove}>{t('첨부 제거', 'Remove attachment')}</TextButton>
+      <div className="ac-chip-pop-in" ref={inner}>
+        {im && <img src={`data:${im.type};base64,${im.data}`} alt={im.name} />}
+        {a && <div className="ac-chip-pop-path">{a.kind === 'element' ? uiShown(head ?? a.label) : a.kind === 'upload' ? a.label : a.ref}</div>}
+        {a && (a.kind === 'element' ? rest.join('\n') : a.text) && <div className="ac-chip-pop-text">{a.kind === 'element' ? rest.join('\n') : a.text}</div>}
+        {a && onNote ? (
+          <div onKeyDown={(e) => { if (done.onKeyDown(e)) e.stopPropagation() }} onCompositionEnd={done.onCompositionEnd}>
+            <ComposeBox focus ui="첨부에 적은 말" maxLength={4000} value={a.note ?? ''} onChange={onNote} placeholder={t('이 글에 대해 할 말', 'What to say about this text')} />
+          </div>
+        ) : a?.note && <div className="ac-chip-pop-text ac-chip-pop-note">{a.note}</div>}
+        {a && im && <div className="ac-chip-pop-bar"><span className="sp" /><TextButton type="button" onClick={onDropImage}>{t('그림 제거', 'Remove picture')}</TextButton></div>}
       </div>
+      <button type="button" className="ac-thumb-x tip-end" data-tip={t('첨부 제거', 'Remove attachment')} aria-label={t('첨부 제거', 'Remove attachment')} onClick={onRemove}>{Icon.x}</button>
     </div>
   )
 }
