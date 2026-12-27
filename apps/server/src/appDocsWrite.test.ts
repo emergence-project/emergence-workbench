@@ -283,7 +283,7 @@ describe('승인', () => {
     expect(f.sent.at(-1)!.text).toContain('승인을 취소했습니다')
     expect(f.stopped).toEqual([7])
     const merge = vi.fn(async () => ({ number: 7, sha: 'x' }))
-    const work = { ...f.work, merge, openPrs: async () => [{ number: 7, title: '', url: '', branch: 'claude/x', draft: true, updated: DAY, files: [], link: { spec: SPEC } }, { number: 8, title: '', url: '', branch: 'claude/y', draft: true, updated: DAY, files: [] }] }
+    const work = { ...f.work, merge, openPrs: async () => [{ number: 7, title: '', url: '', branch: 'claude/x', draft: true, created: DAY, updated: DAY, files: [], link: { spec: SPEC } }, { number: 8, title: '', url: '', branch: 'claude/y', draft: true, created: DAY, updated: DAY, files: [] }] }
     Object.assign(f.work, { openPrs: work.openPrs })
     const held = guardDocs(work, a.writer.held, a.writer.keep)
     const list = vi.spyOn(a.docs, 'list'), one = vi.spyOn(a.docs, 'now')

@@ -16,7 +16,7 @@ import { appBranch, sampleAppWork, type AppWork } from './appWorktree.js'
 
 const SPEC = '.agents/specs/133-dev-docs-screen.md', TEXT = '# 133 앱 문서 화면\n'
 const DAY = 86_400_000
-const pr = (o: Partial<OpenPr> & { number: number; branch: string }): OpenPr => ({ title: `PR ${o.number}`, url: `https://x/pull/${o.number}`, draft: true, updated: new Date().toISOString(), files: [], ...o })
+const pr = (o: Partial<OpenPr> & { number: number; branch: string }): OpenPr => ({ title: `PR ${o.number}`, url: `https://x/pull/${o.number}`, draft: true, created: new Date().toISOString(), updated: new Date().toISOString(), files: [], ...o })
 
 describe('명세 맡기', () => {
   let work: AppWork, dir: string, chats: CentralChats, prs: OpenPr[], opened: { id: string; o: OpenAsk; title: string }[], seen: RunInput[], submitted: string[], ghDown: boolean, openFails: boolean

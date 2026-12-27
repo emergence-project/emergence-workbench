@@ -5,6 +5,7 @@
  */
 import { oneLineWords, reviewKey, toReview, withoutTry, type ConditionPick, type Reviewed, type SpecDoc, type Tried } from '@rw/core'
 import type { AppDocCheck, AppDocs } from '@rw/core/contract/appDocs'
+import type { Said } from './appDocsMarks.js'
 
 /** 확인을 물은 조건들 */
 export interface Asked { review: ConditionPick[]; tries: ConditionPick[] }
@@ -25,6 +26,13 @@ export function readDone(answer: string, asked: Asked): { results: Reviewed[]; t
   const unsure = asked.review.flatMap((c): Tried[] => { const r = said.get(c.id); return r?.said === UNSURE && /[\p{L}\p{N}]/u.test(r.text) ? [{ ...c, text: how.get(c.id) ?? '', unsure: r.text }] : [] })
   const tries = [...unsure, ...asked.tries.filter((c) => !unsure.some((u) => u.id === c.id)).flatMap((c) => (how.get(c.id) ? [{ ...c, text: how.get(c.id)! }] : []))]
   return results.length + unsure.length === asked.review.length && (asked.review.length || tries.length) ? { results, tries } : null
+}
+
+/** 답을 조건마다의 결과로 (appDocsMarks.ts Said). 근거는 확인할 때의 것이다: 키(reviewKey)에 있다 */
+export function saidOf(key: string, said: { results: readonly Reviewed[]; tries: readonly Tried[] }): Said[] {
+  const [seen]: [[string, string, boolean, string | null][]] = key.startsWith('[') ? JSON.parse(key) : [[]], was = new Map(seen.map((c) => [c[0], c[3]]))
+  const one = (c: ConditionPick, bad: Said['bad'], text: string): Said => ({ id: c.id, sum: c.sum, evidence: was.get(c.id) ?? null, bad, text })
+  return [...said.results.map((r) => one(r, r.ok ? 0 : 2, r.text)), ...said.tries.flatMap((x) => (x.unsure ? [one(x, 1, x.unsure)] : []))]
 }
 
 /** 조건과, 그 일을 한 PR만 준다. 만든 대화의 말이나 명세의 방법은 주지 않는다 */
