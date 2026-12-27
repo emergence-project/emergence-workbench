@@ -5,9 +5,9 @@ import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const sdk = vi.hoisted(() => ({ messages: [] as unknown[], end: undefined as Error | undefined }))
+const sdk = vi.hoisted(() => ({ messages: [] as unknown[], end: undefined as Error | undefined, env: undefined as NodeJS.ProcessEnv | undefined }))
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
-  query: () => ({
+  query: (o: { options?: { env?: NodeJS.ProcessEnv } }) => (sdk.env = o.options?.env, {
     async *[Symbol.asyncIterator]() { for (const m of sdk.messages) yield m; if (sdk.end) throw sdk.end },
     setMaxThinkingTokens: async () => undefined,
     close: () => undefined,
@@ -19,6 +19,7 @@ vi.mock('./agentSpend.js', async (real) => ({ ...await real<typeof import('./age
 
 const { claudeAgentRunner } = await import('./agentRunner.js')
 const { ClaudeAccounts } = await import('./claudeAccounts.js')
+const { setClaudeBaseDir } = await import('./ask.js')
 const { isLoginExpired, isLoginNotice, loginNotice, setLoginBook } = await import('./claudeLogin.js')
 
 const RAW = 'Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again.'
@@ -88,7 +89,22 @@ describe('Claude 로그인 만료', () => {
     accounts.login(id)
     await vi.waitFor(() => expect(row().login).toBe(true))
   })
-  it('로그인과 상관없는 오류는 그대로 둔다', async () => {
+  // 12/27 피드백 「이 컴퓨터」: 기본 폴더로 못 박거나 빈 값을 넘기면 Claude Code가 로그인을 다른 곳에서 찾는다
+  it('더한 계정이 기본이어도 「이 컴퓨터」 대화는 CLAUDE_CONFIG_DIR 없이 띄우고, 만료를 기본 계정의 것으로 적지 않는다', async () => {
+    accounts.setRole('base', id)
+    setClaudeBaseDir(() => accounts.dirOf(accounts.base()))
+    try {
+      sdk.messages = failed
+      const out = await runIn(accounts.env(undefined))
+      expect(sdk.env).toBeDefined()
+      expect(sdk.env).not.toHaveProperty('CLAUDE_CONFIG_DIR')
+      expect(out.at(-1)).toMatchObject({ ok: false, error: expect.stringMatching(/^기기 기본 로그인의/) })
+      expect(row().login).toBe(true)
+      await runIn(accounts.env(id))
+      expect(sdk.env?.CLAUDE_CONFIG_DIR).toBe(accounts.dirOf(id))
+    } finally { setClaudeBaseDir(() => undefined) }
+  })
+  it('로그인과 상관없는 오류는 그대로 둔다',async () => {
     for (const e of ['Not logged in · Please run /login', 'Failed to authenticate: OAuth session expired and could not be refreshed', 'Please run /login · API Error: 401 x', RAW]) expect(isLoginExpired(e), e).toBe(true)
     for (const e of ['Failed to authenticate. API Error: 403 forbidden', 'Your organization has disabled Claude subscription access for Claude Code', 'Invalid API key · Fix external API key', 'Claude Code process exited with code 1', 'Network error']) expect(isLoginExpired(e), e).toBe(false)
     // 에이전트가 로그인 얘기를 쓴 답은 가리지 않는다
