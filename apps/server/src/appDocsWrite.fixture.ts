@@ -57,7 +57,7 @@ const TABS = `tabs:
 `
 export const COMPARED = `견줌: 2026-12-24 · ${'b'.repeat(40)} · 글 \`${comparedSum(specText())}\` · 맞음`
 
-interface FakePr { number: number; branch: string; title: string; body: string; state: 'open' | 'merged' | 'closed'; sha?: string; /** 마지막으로 고친 때 (시험의 시계) */ at?: string }
+interface FakePr { number: number; branch: string; title: string; body: string; state: 'open' | 'merged' | 'closed'; sha?: string; /** 연 때와, 다를 때만 마지막으로 고친 때 (시험의 시계) */ at?: string; touched?: string }
 export function fixture(files: Record<string, string> = {}) {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'docs-write-')))
   const origin = path.join(tmp, 'origin.git'), root = path.join(tmp, 'app'), other = path.join(tmp, 'other'), config = path.join(tmp, 'config'), base = path.join(config, 'agent-worktrees')
@@ -99,7 +99,7 @@ export function fixture(files: Record<string, string> = {}) {
     const isBranch = (p: FakePr) => { try { head(p); return true } catch { return false } }
     for (const p of st.prs) if (p.state === 'open' && !isBranch(p)) p.state = 'closed'
     if (args[0] === 'api') { const p = st.prs.find((x) => x.number === Number(/pulls\/(\d+)\//.exec(args.join(' '))?.[1]))!; return changed(p).map((f) => JSON.stringify([f, null])).join('\n') }
-    if (args[1] === 'list') { const p = st.prs.filter((x) => (!args.includes('--head') || x.branch === after('--head')) && x.state === after('--state')); return JSON.stringify(p.map((x) => ({ number: x.number, url: `https://example.com/pull/${x.number}`, isCrossRepository: false, mergeCommit: x.sha ? { oid: x.sha } : null, title: x.title, body: x.body, headRefName: x.branch, isDraft: false, updatedAt: x.at ?? DAY, files: x.state === 'open' ? changed(x).map((p) => ({ path: p })) : [] }))) }
+    if (args[1] === 'list') { const p = st.prs.filter((x) => (!args.includes('--head') || x.branch === after('--head')) && x.state === after('--state')); return JSON.stringify(p.map((x) => ({ number: x.number, url: `https://example.com/pull/${x.number}`, isCrossRepository: false, mergeCommit: x.sha ? { oid: x.sha } : null, title: x.title, body: x.body, headRefName: x.branch, isDraft: false, createdAt: x.at ?? DAY, updatedAt: x.touched ?? x.at ?? DAY, files: x.state === 'open' ? changed(x).map((p) => ({ path: p })) : [] }))) }
     if (args[1] === 'create') { st.prs.push({ number: 100 + st.prs.length, branch: after('--head'), title: after('--title'), body: after('--body'), state: 'open', at: new Date(Date.parse(`${DAY}T12:00:00`) + st.later).toISOString() }); return '' }
     const p = st.prs.find((x) => x.number === Number(args[2]))!
     if (args[1] === 'checks') return JSON.stringify([{ name: 'check', state: st.checks }])

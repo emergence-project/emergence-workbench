@@ -122,6 +122,14 @@ describe('올리기 직전에 다시 본다', () => {
     expect(f.st.prs.map((p) => p.state)).toEqual([min === 1 ? 'closed' : 'open', 'merged'])
     expect(await state(b)).toBe('완료'); expect(b.checker.rows()).toMatchObject([{ state: 'done' }])
   })
+  it('먼저 연 PR이 푸시나 댓글로 계속 바뀌어도 연 지 한 시간이면 들고 있던 「어긋남」을 올린다', async () => {
+    const { b } = await twice(OK, BAD)
+    await b.checker.tick()
+    const look = async (min: number) => { wait(min); f.st.prs[0]!.touched = new Date(clock()).toISOString(); await settle(b); return f.st.prs.length }
+    expect(await look(0)).toBe(1); expect(await look(30)).toBe(1); expect(await look(25)).toBe(1); expect(await look(6)).toBe(2)
+    expect(f.st.prs.map((p) => p.state)).toEqual(['open', 'open'])
+    f.st.checks = 'SUCCESS'; wait(1); await settle(b); expect(review('C2')).toContain('어긋남')
+  })
   it('GitHub에 오래 닿지 않던 컴퓨터가 돌아와도 방금 열린 다른 컴퓨터의 PR을 기다린다', async () => {
     begin({ [SPEC]: ready }); f.st.checks = 'PENDING'
     const a = f.start(f.computer('alpha')), b = f.start(f.computer('beta')); apps.push(a, b)

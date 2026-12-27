@@ -77,7 +77,7 @@ export function compareStep(text: string, commit: string, result: string, day: s
 }
 /**
  * 앱이 견주거나 확인한 결과를 올리기 직전에 GitHub를 다시 본다: 다른 컴퓨터가 같은 글로 한 같은 일의 PR이 열려 있으면 true. 버리지 않고 들고 기다린다.
- * 그 PR이 합쳐지면 main의 글이 달라져 rewrite가 견주고, 닫히면 이 컴퓨터의 것을 올린다. OTHERS 동안 바뀐 것 없이 열려 있으면 막힌 PR로 보고 올린다: 결과가 사라지지 않는다.
+ * 그 PR이 합쳐지면 main의 글이 달라져 rewrite가 견주고, 닫히면 이 컴퓨터의 것을 올린다. 연 지 OTHERS가 지나도 열려 있으면 막힌 PR로 보고 올린다: 푸시나 댓글로 바뀌어도 기다림이 늘지 않는다.
  * 옛 글에서 갈라진 PR은 같은 일이 아니다: 그 뒤에 바뀐 글의 새 결과를 막지 않는다
  */
 export async function mustWait(work: AppWork, dir: string, j: Job, now: number): Promise<boolean> {
@@ -86,7 +86,7 @@ export async function mustWait(work: AppWork, dir: string, j: Job, now: number):
   await git(dir, ['fetch', 'origin', 'main'])
   const main = await mainText(dir, j.path), title = j.did.includes('compare') ? COMPARED_TITLE : REVIEWED_TITLE
   for (const p of await work.openPrs?.() ?? []) {
-    if (p.branch === j.branch || !p.files.includes(j.path) || !p.title.startsWith(DOC_PR) || !p.title.trimEnd().endsWith(title) || now - Date.parse(p.updated) >= OTHERS) continue
+    if (p.branch === j.branch || !p.files.includes(j.path) || !p.title.startsWith(DOC_PR) || !p.title.trimEnd().endsWith(title) || now - Date.parse(p.created) >= OTHERS) continue
     await git(dir, ['fetch', 'origin', `refs/heads/${p.branch}`])
     const base = await git(dir, ['merge-base', 'refs/remotes/origin/main', 'FETCH_HEAD'], { timeout: GIT_TIMEOUT.read }), text = await textAt(dir, base, j.path)
     if (text !== null && (text === j.files[j.path]!.before || text === main)) return byApp(j)
