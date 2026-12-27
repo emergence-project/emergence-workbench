@@ -409,9 +409,9 @@ export const CentralOpenBody = z.object({
   urgent: z.boolean().optional(),
   /** 앱 고치기만: 고칠 다른 앱 (ChatList.apps의 id). 없으면 이 앱 (11/20) */
   app: z.string().regex(/^[a-z][\w-]{0,30}$/).optional(),
-  /** 앱 고치기만: 고칠 것으로 보이는 파일 (저장소 기준, 11/30). 열기 전 겹침(열린 대화 · 3일 안에 합친 PR)을 보고, 첫 지시에 그 파일의 소개 절 요약을 붙인다 */
+  /** 앱 고치기만: 고칠 것으로 보이는 파일 (저장소 기준, 11/30). 열린 대화와 겹치면 열지 않고, 첫 지시에 3일 안에 합친 PR(12/27)과 그 파일의 소개 절 요약을 붙인다 */
   files: z.array(z.string().trim().min(1).max(300)).max(40).optional(),
-  /** 겹침을 사용자에게 물은 뒤 그래도 연다 (11/30) */
+  /** 열린 대화와의 겹침을 사용자에게 물은 뒤 그래도 연다 (11/30) */
   overlapOk: z.boolean().optional(),
   /** 중앙의 작업 목록에서 맡기는 줄의 id (12/27, 명세 127): 앱이 연 대화를 그 줄에 잇는다. 자리를 기다리면 열릴 때 잇는다 */
   work: z.string().trim().min(1).max(20).optional(),
@@ -443,8 +443,8 @@ export const CentralHelped = z.object({
   central: z.string(), opened: z.boolean().optional(), state: z.enum(['idle', 'working', 'waiting', 'queued']),
   ahead: z.number().int().nonnegative(), together: z.number().int().nonnegative(), restart: z.boolean().optional(), mine: z.boolean(),
 }).strict()
-/** POST /agent-central/open: 연 하위 대화, 또는 앱 고치기 자리가 차서 기다리게 둔 순서 (held, 1부터. 자리가 나면 앱이 연다). near = 같은 파일을 고치는 다른 일 (막지 않고 알림, 12/27), unseen = 그런 일을 찾지 못했지만 다 보지도 못했을 때 보지 못한 것. 둘 가운데 하나만 온다 */
-export const CentralOpened = z.object({ kid: CentralKid.optional(), held: z.number().optional(), near: z.string().optional(), unseen: z.string().optional() }).strict()
+/** POST /agent-central/open: 연 하위 대화, 또는 앱 고치기 자리가 차서 기다리게 둔 순서 (held, 1부터. 자리가 나면 앱이 연다). near = 같은 파일을 고치는 다른 일 (막지 않고 알림, 12/27), unseen = 그런 일을 찾지 못했지만 다 보지도 못했을 때 보지 못한 것. 둘 가운데 하나만 온다. merged = 같은 파일을 3일 안에 바꾼 합친 PR의 줄들 (막지 않고 알림, 12/27) */
+export const CentralOpened = z.object({ kid: CentralKid.optional(), held: z.number().optional(), merged: z.string().optional(), near: z.string().optional(), unseen: z.string().optional() }).strict()
 /** GET /agent-central/feedback: 에이전트 차례인 피드백 (pnpm agent:feedback --peek와 같은 계산). taken = 다른 컴퓨터 · 클라우드 루틴이 맡음, chat = 이미 맡은 이 앱의 대화, group = 옛 묶음 번호 (11/19, 12/2부터 적지 않음: 피드백 하나에 대화 하나) */
 export const CentralFeedback = z.object({
   items: z.array(z.object({ key: z.string(), kind: z.string().optional(), target: z.string(), text: z.string(), reasons: z.array(z.string()), taken: z.boolean(), by: z.string().optional(), chat: z.string().optional(), group: z.number().optional() }).strict()),

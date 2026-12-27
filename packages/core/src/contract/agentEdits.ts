@@ -40,6 +40,8 @@ export const EditReview = z.object({
   /** 바뀐 곳에서 묻기(10/14)가 쓰는 노트 기록 대상 (comments/<대상>.md). 개념노트 · 기록을 붙이지 않는 노트는 없음 */
   record: z.object({ target: z.string(), title: z.string(), source: z.string().optional() }).strict().optional(),
 }).strict()
+/** 제안 아래에 주고받은 말 하나 (12/27): me = 사용자의 의견, 아니면 by 에이전트의 답. 첫 말은 처음 제안의 이유다. 의견을 보내기 전에는 없다(이유는 reason) */
+export const SuggestionSay = z.object({ me: z.literal(true).optional(), by: z.string().optional(), at: z.string(), text: z.string() }).strict()
 /** 제안 (11/16 시안 2절 ②): 사람이 쓴 문단(before)을 에이전트가 바꾸려는 글(after, ''면 지움). 받기 전에는 파일이 그대로다 */
 /**
  * revising · reviseError (12/1 「의견 보내기 → 다시 제안」): 의견을 받아 에이전트가 이 제안을 고쳐 쓰는 중인지, 마지막 다시 제안이 왜 실패했는지.
@@ -49,7 +51,7 @@ export const EditReview = z.object({
  * reviseUntil (12/8 · 12/9 사용자 결정 #928, 맡을 시간은 늘 30분): 의견을 그 대화에 보냈고 그 대화가 아직 맡지 않았을 때, 이때까지 맡지 않으면 의견을 거두고 이 컴퓨터의 한 번짜리 실행이 고친다
  * reviseReleased: 그 대화가 시간 안에 맡지 않아 한 번짜리 실행이 고치는 중 (revising과 함께)
  */
-export const EditSuggestion = z.object({ id: z.string(), key: z.string(), target: EditTarget, title: z.string(), before: z.string(), after: z.string(), section: z.string().optional(), reason: z.string().optional(), by: z.string().optional(), at: z.string(), chat: z.string().optional(), revising: z.boolean().optional(), reviseError: z.string().optional(), reviseChat: z.object({ id: z.string(), rid: z.string() }).strict().optional(), reviseUntil: z.string().optional(), reviseReleased: z.boolean().optional() }).strict()
+export const EditSuggestion = z.object({ talk: z.array(SuggestionSay).optional(), id: z.string(), key: z.string(), target: EditTarget, title: z.string(), before: z.string(), after: z.string(), section: z.string().optional(), reason: z.string().optional(), by: z.string().optional(), at: z.string(), chat: z.string().optional(), revising: z.boolean().optional(), reviseError: z.string().optional(), reviseChat: z.object({ id: z.string(), rid: z.string() }).strict().optional(), reviseUntil: z.string().optional(), reviseReleased: z.boolean().optional() }).strict()
 /** GET /agent-edits */
 export const EditList = z.object({ reviews: z.array(EditReviewRow), attempts: z.array(EditAttempt), suggestions: z.array(EditSuggestion) }).strict()
 /** GET /agent-edits/suggestions?scope= (프로젝트 id 또는 노트 key) */
@@ -82,8 +84,8 @@ export const BundleBody = z.object({ key: z.string(), hash: z.string(), bundle: 
 /** 바뀐 곳에서 묻기 (10/14): 질문은 답만 받고, 수정은 에이전트가 그 문단을 다시 고치게 한다 */
 export const EDIT_ASKS = ['질문', '수정'] as const
 export const DiscussBody = z.object({ key: z.string(), hash: z.string(), hunk: z.string(), ask: z.enum(EDIT_ASKS), text: z.string() })
-/** 제안 받기(take: true) · 버리기(false) */
-export const SuggestionBody = z.object({ id: z.string(), take: z.boolean() })
+/** 제안 승인(take: true) · 거절(false). text = 사용자가 고친 글: 제안의 글 대신 이 글로 승인한다 (12/27). seen = 고치기 시작할 때의 제안 글: 그사이 바뀌었으면 쓰지 않는다 */
+export const SuggestionBody = z.object({ id: z.string(), take: z.boolean(), text: z.string().max(200_000).optional(), seen: z.string().optional() })
 /** 제안에 의견 보내기 (12/1): 그 제안을 만든 에이전트가 의견을 받아 같은 문단의 새 제안으로 바꾼다 */
 export const SuggestionOpinionBody = z.object({ id: z.string(), text: z.string() })
 /** 에이전트 쓰기 (MCP edit_note · edit_concept). target 모양은 서버가 더 자세한 글로 검사한다 */
@@ -122,6 +124,7 @@ export type EditReviewOne = z.infer<typeof EditReviewOne>
 export type AgentWritten = z.infer<typeof AgentWritten>
 export type EditOk = z.infer<typeof EditOk>
 export type EditSuggestion = z.infer<typeof EditSuggestion>
+export type SuggestionSay = z.infer<typeof SuggestionSay>
 export type EditSuggestions = z.infer<typeof EditSuggestions>
 export type SuggestionDecided = z.infer<typeof SuggestionDecided>
 export type SuggestionOpinionSent = z.infer<typeof SuggestionOpinionSent>

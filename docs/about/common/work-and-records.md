@@ -43,6 +43,7 @@ was: [project/work-and-records]
 - 두 곳의 카드는 평소에 작은 카드이고, 누르면 그 자리에서 펼쳐집니다. 줄을 바꿔 쓴 기록은 첫 줄이 제목처럼 굵고 나머지는 접힙니다(12/26). 펼친 카드의 첫 줄은 본문처럼 수식 · 링크 · 굵은 글씨를 그립니다(12/27). 작은 카드에서 글 속의 링크는 이름만 보이고, 펼친 카드에서 누릅니다(12/27). 노트 이름은 카드 아랫줄의 링크 칩이고, 문서 안의 자리는 「12줄」 같은 링크입니다.
 - 기록의 차례는 칸 안에서도 오른쪽 패널에서도 사용자가 답할 것 → 위에 고정한 것 → 나머지 → 접힌 「완료 n」입니다.
 - 메모 화면에서 사용자가 답할 것은 검토 대기 문서와 에이전트가 물은 질문 · 지시입니다. 검토 대기 문서는 목록 맨 위에 있습니다. 판단할 작업은 작업 목록에 있습니다.
+- 프로젝트의 오른쪽 기록 패널은 기록만 세고 보입니다. 판단할 작업과 검토 대기 문서는 카드 위의 한 줄 「기록 밖의 내 차례」에 수로 있고, 누르면 내 차례만 고른 작업 목록이나 메모 화면을 엽니다(12/27).
 - 「내 차례 n」은 하위 줄마다 따로 셉니다. 「작업」은 내 차례인 작업을, 「메모 · 할 일 · 질문」은 에이전트가 물은 기록과 검토 대기 문서를 셉니다. 「기록」을 접으면 그 줄에 두 수의 합이 보입니다. 사이드바의 기록 · 수정 검토 수를 더하면 레일의 프로젝트 수입니다.
 - 남은 할 일은 사용자가 적은 일이라 사용자의 차례에 넣지 않습니다. 에이전트가 물은 질문에 사용자가 답하면 그 기록은 완료입니다.
 - 사용자가 쓰고 답을 기다리는 질문은 따로 묶지 않고 카드의 「대기」로만 알립니다.
@@ -84,8 +85,6 @@ was: [project/work-and-records]
   - 출처: #715
 - **기록 패널을 묶음 없는 목록 하나로 하고 고정 · 필터 · 정렬 · 여럿 선택을 더한다.** (2026-11-28)
   - 출처: #785
-- **기록 화면도 오른쪽 기록 패널과 같은 목록 하나로 한다. 2026-10-31의 「기록 종류는 버튼 줄로 둔다」(#356)를 이 화면에서 바꿨다.** (2026-11-29)
-  - 출처: #809, 사용자 결정 「기록 화면도 목록 하나로」
 - **내 차례는 한 목록이고, 확인만은 확인 창 없이 한꺼번에 승인한다.** (2026-11-30)
   - 출처: #823, 사용자 결정 「내 차례는 한 목록」
 - **「기록」을 하위 줄 「작업」과 「메모 · 할 일 · 질문」으로 나누고, 작업 일지 영역을 화면에서 뺀다. 2026-11-29의 「기록 화면도 목록 하나로」(#809)를 이 화면에서 바꿨다.** (2026-12-18)
@@ -100,6 +99,10 @@ was: [project/work-and-records]
   - 까닭: 에이전트가 답한 기록은 필요 없어져도 정리할 길이 없었다. 답을 모르고 잃지 않도록 함께 지워지는 답의 수를 묻는 창에 보인다.
   - 다시 볼 때: 사용자가 지운 답을 되찾고 싶어 할 때.
   - 출처: 12/26 사용자 결정
+- **오른쪽 기록 패널에는 기록 카드만 두고, 판단할 작업과 검토할 문서는 카드 위의 링크 한 줄로 줄인다. 「확인만 모두 승인」은 현황으로 옮긴다.** (2026-12-27)
+  - 까닭: 작업과 문서의 제목이 쌓여 기록 카드를 밀어냈고, 이름이 「기록」인데 기록이 아닌 것이 먼저 보였다.
+  - 다시 볼 때: 사용자가 이 패널에서 작업과 문서의 제목을 바로 보고 싶어 할 때.
+  - 출처: 12/27 사용자 결정
 
 <!-- en -->
 - "Records" in the left sidebar has two sub-lines, "Tasks" and "Memos · to-dos · questions". Entering Records unfolds them, and clicking "Records" again inside folds them. The list of tasks is described in the section "Instructions with a done condition".
@@ -109,6 +112,7 @@ was: [project/work-and-records]
 - In both places a record is a small card, and pressing it opens it in place. A record with more than one line shows its first line in bold like a title and folds the rest (12/26). In the opened card, the first line shows math, links and bold text the same way as the body (12/27). A small card shows only the name of a link in the text; press the link in the opened card (12/27). The note is a link chip on the bottom row, and a spot inside a document is a link such as "line 12".
 - The order of records is the same in each column and in the right panel: what the user must answer → pinned → the rest → the folded "Done n".
 - On the memos screen, what the user must answer is the documents awaiting review and the questions and instructions that agents asked. Documents awaiting review are at the top of the list. Tasks to decide are in the list of tasks.
+- The right Records panel of a project counts and shows only records. Tasks to decide and documents awaiting review are counts on one line above the cards, "Your turn elsewhere". Clicking a count opens the list of tasks with only the user's turn selected, or the memos screen (12/27).
 - "Your turn n" is counted per sub-line. "Tasks" counts the tasks on the user's turn. "Memos · to-dos · questions" counts the records agents asked the user about and the documents awaiting review. When "Records" is folded, its line shows the sum. Records + Edit review in the sidebar add up to the project's number on the rail.
 - To-dos left are the user's own list, so they do not count as the user's turn. When the user answers a question an agent asked, that record is done.
 - The user's own questions that wait for an answer are not grouped apart; the card only says "Waiting".
@@ -150,8 +154,6 @@ was: [project/work-and-records]
   - Source: #715
 - **Make the Records panel one list with no groups, and add pin, filter, sort and multi-select.** (2026-11-28)
   - Source: #785
-- **Make the Records screen the same single list as the right Records panel. This replaces the 2026-10-31 decision "record kinds stay a button row" (#356) on this screen.** (2026-11-29)
-  - Source: #809, the user's decision "one list on the Records screen too"
 - **Your turn is one list, and Confirm only is approved all at once with no confirmation dialog.** (2026-11-30)
   - Source: #823, the user's decision "your turn is one list"
 - **Split "Records" into the sub-lines "Tasks" and "Memos · to-dos · questions", and take the work journal area off the screen. This replaces the 2026-11-29 decision "one list on the Records screen too" (#809) on this screen.** (2026-12-18)
@@ -166,3 +168,7 @@ was: [project/work-and-records]
   - Why: there was no way to clear records that an agent had answered. The confirmation shows how many answers go with them, so no answer is lost unnoticed.
   - Revisit when: the user wants a deleted answer back.
   - Source: 12/26 user decision
+- **The right Records panel has only record cards, and tasks to decide and documents to review become one line of links above the cards. "Approve all confirm-only" moves to Status.** (2026-12-27)
+  - Why: the titles of tasks and documents piled up and pushed the record cards down, so a panel named "Records" showed other things first.
+  - Revisit when: the user wants to see the titles of tasks and documents right in this panel.
+  - Source: 12/27 user decision

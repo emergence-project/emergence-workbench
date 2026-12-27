@@ -1,6 +1,6 @@
 import { stripBlockMeta } from '@rw/core'
 import { NOTE_ASSET } from '@rw/core/contract/notes'
-import { numberNote, type NoteFigure } from './noteNumbers'
+import { numberNote, withNoteRefs, type NoteFigure } from './noteNumbers'
 import { renderObsidian, withEmbeds, type RenderOptions } from './ObsidianMarkdown'
 import { citeKeys } from './citeKeys'
 import { t } from './i18n'
@@ -40,9 +40,16 @@ export function renderNoteFootnote(text: string, index: number, options: RenderO
   return `<sup class="md-fn" title="${esc(noteInline(text, options).replace(/<[^>]*>/g, ''))}">${index + 1}</sup>`
 }
 
+/** 노트의 문단만 떼어 그리는 함수 (수정 검토): 인용 번호와 \ref의 번호는 노트 전체(whole)에서 세어, 떼어 그린 글이 본문과 같게 보인다 */
+export function pieceRenderer(whole: string, options: RenderOptions, asset?: (name: string) => string, title?: string): (text: string) => string {
+  const labels = new Map<string, string>()
+  numberNote(stripBlockMeta(whole.replace(/\r\n/g, '\n')), { displays: [], figures: [], labels }, title)
+  return (text) => renderNote(withNoteRefs(text, labels), options, asset, title, whole)
+}
+
 /** 원문은 건드리지 않고 문서 전체의 번호를 붙인 뒤 읽기용 HTML만 만든다. title: 본문 첫 줄의 노트 제목은 번호를 달지 않는다 (numberNote) */
-export function renderNote(text: string, options: RenderOptions, asset?: (name: string) => string, title?: string): string {
-  options = { ...noteRenderOptions(text, options), ...(asset && { picture: (src: string) => (NOTE_ASSET.test(src) && !/^(?:[a-z][a-z\d+.-]*:|\/)/i.test(src) ? asset(src) : undefined) }) }
+export function renderNote(text: string, options: RenderOptions, asset?: (name: string) => string, title?: string, whole = text): string {
+  options = { ...noteRenderOptions(whole, options), ...(asset && { picture: (src: string) => (NOTE_ASSET.test(src) && !/^(?:[a-z][a-z\d+.-]*:|\/)/i.test(src) ? asset(src) : undefined) }) }
   // 블록의 이름표를 먼저 뺀다: 숨긴 메모를 줄째로 빼면 위아래 블록이 하나로 붙는다
   const r = numberNote(stripBlockMeta(text.replace(/\r\n/g, '\n')), undefined, title)
   const figure = (k: string) => r.figures[Number(k)] ? renderNoteFigure(r.figures[Number(k)]!, options, asset) : ''

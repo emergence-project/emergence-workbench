@@ -9,9 +9,11 @@
 //   - pick-box.mjs: 노트에서 고른 글을 대화에 첨부하면 적은 말과 한 덩어리로 붙고, 기록은 @codex가 알약이 되며 열린 대화를 바꾸지 않고 남는지. 인용 번호까지 고르거나 문단을 세 번 눌러도 메뉴가 뜨는지 (12/26)
 //   - pick-capture.mjs: 화면을 내려 둔 채 화면 고르기로 누르거나 끌어 붙인 그림이 고른 자리를 담는지 (대화 · 노트 · 피드백, 12/26). 피드백 그림에 단추의 말풍선이 찍히지 않는지 (12/26), 표의 줄이 제 높이로 찍히는지 (12/27)
 //   - question-card.mjs:질문 카드의 긴 묻는 말이 카드 안에서 줄을 바꾸고, 긴 선택지의 번호가 이름과 같은 줄에 남고, 선택지 사이에 선이 있는지 (12/22). 보내기 · 건너뛰기가 다음 질문으로 넘기고 답한 것만 보내는지, 머리줄의 ×가 닫는지 (12/23)
+//   - ask-board.mjs: 앱 문서의 「정할 것」에서 고르기만 하면 저장되지 않고, 질문은 맡은 대화로만 가고, 결정 저장은 고른 답을 한 요청에 모으는지 (12/27)
 //   - model-menu.mjs: 모델 메뉴가 갈래마다 최신 하나만 보이고, 계정 팝업이 단추 위에 떠 그것만 닫히는지 (12/23)
 //   - room-members.mjs: 중앙 방 참가자의 권한 · 모델 알약이 나란하고, 고르면 방에 남고, 방장의 모델이 입력란과 같은지 (12/26)
 //   - chat-rail.mjs: 대화 화면의 오른쪽 레일이 패널을 여닫고, 상단바 단추와 ⌥⌘\가 같은 사이드바를 여닫고, 좁은 폭에서는 시트가 열리는지 (12/27)
+//   - late-figure.mjs: 개념노트의 그림 파일이 아직 없으면 까닭이 보이고, 파일이 오면 노트를 다시 열지 않아도 그림이 보이는지 (12/27)
 //   - first-run.mjs: 시작하기의 세 단계(로그인 · 폴더 · 첫 질문)를 실제 화면으로 따라가 「준비됐습니다」까지 가는지, 건너뛰기 · 다시 보기 (12/2)
 //   - edit-groups.mjs: 수정 검토가 대화의 차례마다 묶음으로 보이고, 사이드바에서 승인한 묶음이 수정 검토 화면에서도 사라지며, 되돌리기가 그 묶음만 돌리는지 (12/23)
 //   - viewer-edit.mjs: 크게 보기 창에서 작업물을 고쳐 새 판으로 저장하고, 저장하지 않았으면 닫기 전에 묻는지, 코드와 수정 칸이 창 가장자리에 닿는지 (12/27)
@@ -60,7 +62,7 @@ try {
   else {
     // 앞 검사가 실패해도 뒤 검사까지 돌려 한 번에 다 본다. RW_TEST_CASE로 고른 사례가 없는 검사는 건너뛴다
     code = 0
-    for (const name of ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'model-menu', 'room-members', 'chat-rail', 'first-run', 'edit-groups', 'viewer-edit', 'task-doc-check', 'verification-check']) {
+    for (const name of ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'first-run', 'edit-groups', 'viewer-edit', 'task-doc-check', 'verification-check']) {
       const file = path.join(root, `scripts/shots/${name}.mjs`)
       if (process.env.RW_TEST_CASE && !fs.readFileSync(file, 'utf8').includes(process.env.RW_TEST_CASE.replace(/^concept-/, ''))) continue
       console.log(`\n▶ ${name}`)

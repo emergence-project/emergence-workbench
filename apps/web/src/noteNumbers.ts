@@ -66,6 +66,10 @@ export function resolveNoteRefs(s: string, labels: ReadonlyMap<string, string>, 
     .replace(new RegExp(LABEL, 'g'), '')
 }
 
+/** 수식 밖과 안을 나눠 참조를 바꾼다 */
+export const withNoteRefs = (s: string, labels: ReadonlyMap<string, string>): string =>
+  s.split(/(\$\$[\s\S]*?\$\$|(?<!\\)\$[^$\n]+?\$)/).map((p, k) => resolveNoteRefs(p, labels, k % 2 === 1)).join('')
+
 /** 맨 바깥 \\ 에서 줄을 나눈다 (괄호·안쪽 환경 속의 \\는 그대로) */
 export function splitRows(body: string): string[] {
   const rows: string[] = []
@@ -242,8 +246,7 @@ export function numberNote(src: string, details?: NoteNumberDetails, noteTitle?:
     }
     out.push(line)
   }
-  // 수식 밖과 안을 나눠 참조를 바꾼다
-  const withRefs = (s: string) => s.split(/(\$\$[\s\S]*?\$\$|(?<!\\)\$[^$\n]+?\$)/).map((p, k) => resolveNoteRefs(p, labels, k % 2 === 1)).join('')
+  const withRefs = (s: string) => withNoteRefs(s, labels)
   if (details) for (const display of details.displays) display.tex = resolveNoteRefs(display.tex, labels, true)
   let text = withRefs(out.join('\n'))
   for (const fg of figures) fg.caption = withRefs(fg.caption)

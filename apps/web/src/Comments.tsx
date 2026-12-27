@@ -11,6 +11,7 @@ import { RecordContext, openRecordComposer, setRecordSelectionDraft, type Record
 import { PaintDots, RecordMenu } from './RecordMenus'
 import { useHighlightColor } from './ui'
 import { useRecordSelection } from './recordSelection'
+import { useSuggestionReview } from './suggestionView'
 import { flash } from './flash'
 import { quotedRecordHighlights } from './recordHelpers'
 import { TEXT_HIT_ID, textRevealAnchor } from './textReveal'
@@ -176,7 +177,9 @@ function NoteRecords({ rid, target, source, contentOffset, found, children }: { 
   const [active, setActive] = useState<{ id: string; x: number; y: number } | null>(null)
   const [picking, setPicking] = useState<Picking | null>(null)
   const { busy, run } = useRecordActions(rid, { report: 'flash', conflict: t('그사이 기록이 바뀌어 다시 읽었습니다. 한 번 더 눌러 주세요.', 'The records changed in the meantime and were reloaded. Please click once more.') })
-  const highlights = [...(slot.file?.highlights ?? []), ...quotedRecordHighlights(slot.file?.comments ?? [])]
+  // 수정 검토 칸이 열려 있으면 고침에서 주고받은 말은 그 제안 아래에 보인다: 본문에는 뺀 글 · 넣은 글의 색만 둔다 (12/27)
+  const reviewing = useSuggestionReview().shown
+  const highlights = [...(slot.file?.highlights ?? []), ...quotedRecordHighlights((slot.file?.comments ?? []).filter((c) => !(reviewing && c.edit)))]
   const revealed = slot.reveal && slot.file?.comments.find((record) => record.id === slot.reveal!.id)
   const recordReveal = revealed && !revealed.lost && revealed.line ? { id: revealed.id, line: revealed.line, quote: revealed.quote, prefix: revealed.prefix, suffix: revealed.suffix, nonce: slot.reveal!.nonce } : undefined
   // 본문 찾기로 연 줄: 기록 열기와 같은 길로 칠한다. 둘 다 있으면 나중에 연 것
