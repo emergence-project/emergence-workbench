@@ -3,8 +3,10 @@
 // 대화에는 그 자리에 작은 「과정 n」 한 줄만 남고, 누르면 로그의 그 줄로 간다(세부 패널이 없는 좁은 자리에서는 그 자리에서 펼친다).
 // 로그 줄의 번호를 누르면 대화의 그 자리로 돌아간다
 import { useState } from 'react'
+import { isReadTool } from '@rw/core'
 import type { ChatItem } from './api'
 import { t } from './i18n'
+import { ToolName } from './ToolName'
 import { MemoText } from './memo'
 import { Tag } from './parts/Tag'
 import { TextButton } from './parts/Button'
@@ -156,7 +158,7 @@ export function chatLog(items: ChatItem[], foldEdits = false, live = true): { bl
 export const answerText = (b: Extract<Block, { kind: 'answer' }>) => b.texts.map((x) => x.text.trim()).join('\n\n')
 
 export const isAgentStep = (s: Step) => s.tool === 'Task' || s.tool === 'Agent'
-export const isReadStep = (s: Step) => /^(Read|Grep|Glob|LS|NotebookRead)$|^(read|list|search|get)_/.test(s.tool)
+const isReadStep = (s: Step) => isReadTool(s.tool)
 
 export const secondsName = (s: number) => (s < 60 ? t(`${s}초`, `${s}s`) : t(`${Math.round(s / 60)}분`, `${Math.round(s / 60)} min`))
 
@@ -192,13 +194,12 @@ export function procSummary(entries: LogEntry[]): string {
 export const procName = (from: number, to: number) => t(`과정 ${from}${to > from ? `–${to}` : ''}`, `Steps ${from}${to > from ? `–${to}` : ''}`)
 
 function StepLine({ s }: { s: Step }) {
-  const agent = isAgentStep(s)
   const [open, setOpen] = useState(false)
   // 격리 안에서 묻지 않고 돈 명령: 전체 글과 결과 (명세 134)
   const log = [s.command, s.output].filter(Boolean).join('\n\n')
   const line = (
     <div className={`ac-step${s.sub ? ' sub' : ''}`} data-ui="도구 줄">
-      <span className="ac-tool mono">{agent ? t('하위 에이전트', 'Subagent') : s.tool}</span>
+      <ToolName tool={s.tool} />
       <span className="ac-sum" title={s.summary}>{s.summary}</span>
       {s.outside && <Tag data-ui="범위 밖 태그" title={t('이 대화의 범위 밖을 읽었습니다', 'Read outside this conversation\'s scope')}>{t('범위 밖', 'Outside scope')}</Tag>}
       {log && <TextButton sm className="ac-step-more" data-ui="명령 기록 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{s.failed ? t('실패', 'Failed') : t('결과', 'Result')} {open ? '▾' : '›'}</TextButton>}
@@ -234,7 +235,7 @@ export function LogLine({ e, open, onToggle, hit, onBack }: { e: LogEntry; open:
           ? <TextButton sm className="ac-steps-toggle" data-ui="도구 줄 펼치기" aria-expanded={open} onClick={onToggle}>{stepsSummary(e.items, e.until) || t('도구', 'Tools')} {open ? '▾' : '›'}</TextButton>
           : e.kind === 'think' ? <TextButton sm className="ac-steps-toggle" data-ui="에이전트 생각" aria-expanded={open} onClick={onToggle}>{t('생각', 'Thinking')} {open ? '▾' : '›'}</TextButton> : null}
       </div>
-      {!open && last && <div className="ac-log-hint"><span className="ac-tool mono">{isAgentStep(last) ? t('하위 에이전트', 'Subagent') : last.tool}</span><span className="ac-sum" title={last.summary}>{last.summary}</span></div>}
+      {!open && last && <div className="ac-log-hint"><ToolName tool={last.tool} /><span className="ac-sum" title={last.summary}>{last.summary}</span></div>}
       {!open && e.kind === 'think' && <div className="ac-log-hint"><span className="ac-sum">{firstLine(e.item.text)}</span></div>}
       {open && (e.kind === 'steps' ? <div className="ac-log-body">{e.items.map((s, i) => <StepLine key={i} s={s} />)}</div> : e.kind === 'think' ? <div className="ac-think ac-log-body"><MemoText text={e.item.text} /></div> : null)}
       {e.notes?.map((x, i) => <NoteLine key={i} it={x} />)}

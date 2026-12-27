@@ -217,6 +217,7 @@ try {
   if (!pw.ok) problems.push(`예제의 앱 비밀번호를 정하지 못함 (${pw.status})`)
   let soloNow = false
   let wasBlocks = false
+  let wasAgain = false
   for (const [name, hash, ui, click] of SCREENS) {
     current = name
     // 앞 화면이 되돌리지 못하고 끝났으면 여기서 되돌린다
@@ -258,6 +259,9 @@ try {
     // 노트 블록 (명세 123): 메뉴 · 고치는 중이 같은 노트의 뒤 화면에 남지 않게, 앞뒤로 새로 연다
     if (name.startsWith('note-blocks') || wasBlocks) await page.goto('about:blank')
     wasBlocks = name.startsWith('note-blocks')
+    // 같은 명세를 다른 상태로 보인다 (명세 146): 앞뒤로 새로 연다
+    if (name.includes('-approve-again') || wasAgain) await page.goto('about:blank')
+    wasAgain = name.includes('-approve-again')
     if (/^task-doc/.test(name)) {
       if (name === 'task-doc-ask-main') try { await openMain(base, rid) } catch (e) { problems.push(`${name}: 주 대화를 열지 못함 (${e.message})`) }
       if (name === 'task-doc-judge') await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})
@@ -987,6 +991,11 @@ try {
       // tikz 그림은 처음 깐 TinyTeX처럼 못 그린다 (서버의 422 답과 같은 꼴)
       await page.route(/\/api\/figures\/file\?id=[^&]*\.tikz/, (route) => route.fulfill({ status: 422, json: { error: options.lang === 'en' ? "Could not draw the tikz figure: ! LaTeX Error: File `standalone.cls' not found." : "tikz 그림을 그리지 못했습니다: ! LaTeX Error: File `standalone.cls' not found." } }))
     }
+    if (name === 'papers-abstract') {
+      // 고른 논문의 초록 (명세 153): 예제 번호는 arXiv에 없어 답을 지어낸다
+      const abstract = Array(5).fill(options.lang === 'en' ? 'We study list colorings of planar graphs with $k \\ge 5$ colors and show how Kempe chains change them.' : '이 예제 글은 색 $k \\ge 5$개로 칠한 평면 그래프의 목록 색칠을 다루고, 켐프 사슬이 그 색칠을 어떻게 바꾸는지 보인다.').join(' ')
+      await page.route(/\/api\/papers\/peek\?/, (route) => route.fulfill({ json: { authors: [], abstract, offline: false } }))
+    }
     if (name === 'repos' || name === 'agent-repo') {
       // 긴 브랜치 이름 (12/23 피드백): 예제는 git 저장소가 아니라, 긴 브랜치에 있는 저장소의 답을 넣는다. 저장소 이름이 글자 단위로 꺾이면 안 된다
       await page.goto('about:blank')
@@ -1142,6 +1151,15 @@ try {
     })().catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
     // 전체 검색의 「논문」 묶음 (12/26): 예제 라이브러리의 저자 이름
     if (name === 'search-papers') await page.locator('.sr-input input').fill('doe').then(() => page.locator('.sr-head', { hasText: /논문|Papers/ }).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 논문 묶음이 뜨지 않음`))
+    // 사람 수정 창 (12/27): 200자를 넘는 한 줄 메모는 저장하지 않고 까닭을 보인다
+    if (name === 'person-edit-limit') await (async () => {
+      const dialog = page.locator('.person-dialog')
+      await dialog.locator('label.td-f', { hasText: /한 줄 메모|One-line memo/ }).locator('input').fill('Graph theory. '.repeat(20), { timeout: 10_000 })
+      await dialog.getByRole('button', { name: /^(저장|Save)/ }).click({ timeout: 10_000 })
+      const why = dialog.locator('.td-err', { hasText: '200' })
+      await why.waitFor({ timeout: 10_000 })
+      await why.scrollIntoViewIfNeeded()
+    })().catch(() => problems.push(`${name}: 한도를 넘은 까닭이 보이지 않음`))
     // 논문 첫 화면의 찾기에 붙여 넣은 DOI 주소 (12/27): 전역 검색처럼 라이브러리의 그 논문이 나온다
     if (name === 'papers-find-doi') await (async () => {
       await page.locator('[data-ui="논문 찾기"] input').fill('https://doi.org/10.0000/example.2004.001', { timeout: 10_000 })
@@ -1553,7 +1571,7 @@ try {
       current = name
       // 처음 여는 화면은 앱을 새로 읽을 때만 정해진다: 앞 화면에서 주소만 바꾸면 홈이 열린다
       // 맡긴 명세의 답은 장면마다 다르다: 주소가 같으면 앞 장면에서 받은 것이 남는다 (뒤 장면에도)
-      if (hash === '#/' || name.startsWith('phone-docs-entrust-') || name === 'phone-docs-check-unsure' || name === 'phone-docs-todo') await phone.goto('about:blank')
+      if (hash === '#/' || name.startsWith('phone-docs-entrust-') || name === 'phone-docs-check-unsure' || name === 'phone-docs-todo' || name === 'phone-docs-approve-again' || name === 'phone-docs-spec-parts') await phone.goto('about:blank')
       if (name === 'phone-app-box') await phone.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: 'cannot', chats: 0, why: options.lang === 'en' ? 'Turn it on at the computer the app runs on. This device then disconnects, and only the QR code on that computer links it again' : '앱이 도는 컴퓨터 앞에서 켜 주세요. 켜면 이 기기는 끊기고, 그 컴퓨터의 QR로만 다시 이을 수 있습니다' } }))
       // 실제 폰은 Tailscale로 들어와 앱이 도는 컴퓨터의 화면이 아니다
       if (name === 'phone-ai-key-dialog') await phone.route(/\/api\/app-password$/, (route) => route.fulfill({ json: { state: 'set', here: false } }))

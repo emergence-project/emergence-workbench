@@ -44,6 +44,34 @@ describe('네트워킹 (사람과 노트 참고 문헌의 논문)', () => {
     expect(people.filter((p: { added: boolean }) => p.added).map((p: { name: string }) => p.name).sort()).toEqual(['Bea Sample', 'Cy Advisor'])
   })
 
+  it('한도를 넘는 저장은 까닭과 함께 거절하고, 전에 저장한 것은 그대로 둔다 (12/27 피드백)', async () => {
+    const put = (people: object[]) => app.inject({ method: 'PUT', url: '/api/network/people', payload: { people } })
+    const saved = async () => (await app.inject({ method: 'GET', url: '/api/network' })).json().people.filter((p: { added: boolean }) => p.added)
+    const hundred = Array.from({ length: 100 }, (_, i) => ({ name: `Person N${i}`, ...(i === 0 && { note: '가'.repeat(200) }) }))
+    try {
+      expect((await put(hundred)).statusCode).toBe(200)
+      const tooMany = await put([...hundred, { name: 'One More' }])
+      expect(tooMany.statusCode).toBe(400)
+      expect(tooMany.json().error).toContain('100명까지')
+      const longNote = await put([{ name: 'Person N0', note: '가'.repeat(500) }])
+      expect(longNote.statusCode).toBe(400)
+      expect(longNote.json().error).toBe('한 줄 메모: 200자까지 저장할 수 있습니다 (지금 500자)')
+      // 목록에 없던 노트 저자의 논문을 제외하면 사람이 하나 는다: 그 길도 말없이 버리지 않는다
+      const hide = await app.inject({ method: 'POST', url: '/api/network/people/ben-collaborator/papers', payload: { paper: 'arxiv:000000001' } })
+      expect(hide.statusCode).toBe(400)
+      expect(await saved()).toHaveLength(100)
+      expect((await saved())[0].note).toHaveLength(200)
+    } finally { await put([]) }
+  })
+
+  it('노트 저자도 한도를 넘으면 거절하고 그대로 둔다', async () => {
+    const before = (await app.inject({ method: 'GET', url: '/api/latex-setup' })).json().authors
+    const put = await app.inject({ method: 'PUT', url: '/api/authors', payload: { authors: [{ name: 'Ben Collaborator', affiliations: Array.from({ length: 11 }, (_, i) => `Institute ${i}`) }] } })
+    expect(put.statusCode).toBe(400)
+    expect(put.json().error).toBe('소속: 10개까지 저장할 수 있습니다 (지금 11개)')
+    expect((await app.inject({ method: 'GET', url: '/api/latex-setup' })).json().authors).toEqual(before)
+  })
+
   it('이름을 고치면 사진이 새 이름의 사람을 따라간다', async () => {
     await app.inject({ method: 'PUT', url: '/api/network/people', payload: { people: [{ name: 'Cy Advisor' }] } })
     await app.inject({ method: 'PUT', url: '/api/network/people/cy-advisor/photo', payload: { data: `data:image/jpeg;base64,${Buffer.from('jpg').toString('base64')}` } })

@@ -138,6 +138,6 @@ it('근거 줄의 PR 번호와 파일은 링크다. 다른 줄은 그대로다',
   expect(out).toContain('[#7](https://github.com/a/b/pull/7)'); expect(out).toMatch(/\[sample\/list\.test\.ts\]\(#\/docs\/doc\//)
   expect(out.startsWith('#7\n')).toBe(true)
   expect(evidenceLinks(BUILT, m, undefined)).toContain('근거: #7 ·')
-  // 완료 조건은 접혀 있어, 펼쳐 둔 칸에 같은 줄을 두고 본다
-  expect(view(text(`${ASK}\n**배경.** 까닭\n${BUILT}`))).toMatch(/<a [^>]*href="#\/docs\/doc\/sample/)
+  // 완료 조건의 원문은 접혀 있어, 승인한 뒤에도 펼쳐 둔 칸에 같은 줄을 두고 본다
+  expect(view(text(`${ASK}\n**확인할 것.** 까닭\n${BUILT}`))).toMatch(/<a [^>]*href="#\/docs\/doc\/sample/)
 })

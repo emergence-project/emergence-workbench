@@ -183,6 +183,7 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
   })
   /** 클라우드 피드백 처리 켜기 · 끄기 (11/4): cloud.yaml에 적고 피드백처럼 올린다 */
   app.get('/api/feedback/cloud', replies(C.FeedbackCloud), async (): Promise<C.FeedbackCloud> => opts.feedbackDir ? readFeedbackCloud(opts.feedbackDir) : { enabled: false, at: null })
+  ctx.feedbackCloudOn = () => (opts.feedbackDir ? readFeedbackCloud(opts.feedbackDir).enabled : undefined)
   app.put('/api/feedback/cloud', replies(C.FeedbackCloud), async (req): Promise<C.FeedbackCloud> => {
     if (!opts.feedbackDir) throw new WorkbenchError(404, t('피드백 폴더가 설정되지 않았음', 'No feedback folder is set'))
     const b = parseBody(C.FeedbackCloudBody, req.body)

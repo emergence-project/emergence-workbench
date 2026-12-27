@@ -8,7 +8,8 @@ import { api, papersApi, type ArxivCandidate, type PaperRow } from './api'
 import { go } from './router'
 import { BasicInfo, InfoActs, InfoFacts, lastChangeText, useLastChange } from './DocInfo'
 import { Icon } from './icons'
-import { openPdf, type Ctx } from './PaperTable'
+import { PaperAbstract } from './PaperAbstract'
+import type { Ctx } from './PaperTable'
 import { t } from './i18n'
 import { useRightHiddenOwner, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { Select } from './parts/Select'
@@ -61,20 +62,6 @@ export function PaperListSlots({ picked, hidden }: { picked: boolean; hidden: bo
   return null
 }
 
-/** PDF가 없고 arXiv 번호가 있으면 받는다: 첫 논문 PDF 폴더에 <키>.pdf로 (10/7 19:12 "논문 추가 요청") */
-function FetchPdf({ paper, onSaved }: { paper: PaperRow; onSaved(m: string): void }) {
-  const [busy, setBusy] = useState(false)
-  const fetchPdf = async () => {
-    setBusy(true)
-    try {
-      const r = await papersApi.add(paper.eprint!)
-      onSaved(r.pdf ? t(`PDF를 받았습니다 — ${paper.title}`, `Downloaded the PDF: ${paper.title}`) : r.pdfError ? t(`PDF를 받지 못했습니다 — ${r.pdfError}`, `Could not download the PDF: ${r.pdfError}`) : t('먼저 설정 › 논문 PDF 폴더를 정해 주세요', 'First set Settings › Paper PDF folder'))
-      announce()
-    } catch (e) { onSaved(t(`PDF를 받지 못했습니다 — ${(e as Error).message}`, `Could not download the PDF: ${(e as Error).message}`)) } finally { setBusy(false) }
-  }
-  return <Button sm primary disabled={busy} title={t(`arXiv ${paper.eprint}에서 PDF를 받아 논문 PDF 폴더에 둡니다`, `Download the PDF from arXiv ${paper.eprint} into the paper PDF folder`)} onClick={() => void fetchPdf()}>{busy ? t('받는 중…', 'Downloading…') : t('arXiv에서 PDF 받기', 'Download PDF from arXiv')}</Button>
-}
-
 /** arXiv 번호가 없는 논문의 arXiv 판 후보 (10/11 12:46): 맞는 것을 골라야 bib에 적는다. 잘못 이어지지 않게 저절로 적지 않는다 */
 function FindArxiv({ paper, onClose, onSaved }: { paper: PaperRow; onClose(): void; onSaved(m: string): void }) {
   const [list, setList] = useState<ArxivCandidate[] | null>(null)
@@ -114,9 +101,10 @@ function FindArxiv({ paper, onClose, onSaved }: { paper: PaperRow; onClose(): vo
 
 /**
  * 고른 논문의 정보 (11/30 문서 정보 칸 한 양식, 사용자 결정 「화면 결정 모음」 8d–8f):
- * 맨 위 공통 절 「기본정보」(이름 · 종류 · 파일 · 고친 때. 논문은 본문에 큰 제목이 없어 이름을 보인다),
+ * 공통 절 「기본정보」(이름 · 종류 · 파일 · 고친 때. 논문은 본문에 큰 제목이 없어 이름을 보인다),
  * 그 아래 논문만의 절 「서지」(저자 · 연도 · 출처 · arXiv · DOI · PDF)와 「연결」(분류 · 프로젝트 · 기록). 모두 한 줄 값이라 접지 않는다.
- * 빈 칸은 숨기고, 연필을 켜면 고칠 수 있는 빈 칸(분류 · 프로젝트)만 「없음 ＋」로 보인다. PDF 열기 · 받기 · arXiv 찾기는 PDF 칸 안.
+ * 빈 칸은 숨기고, 연필을 켜면 고칠 수 있는 빈 칸(분류 · 프로젝트)만 「없음 ＋」로 보인다. arXiv 찾기는 PDF 칸 안.
+ * 그 위에 초록과 「본문 보기」(PaperAbstract, 명세 153): 이 논문이 무엇인지 읽고 바로 여는 자리라 기본정보보다 앞에 둔다.
  */
 export function PaperInfo({ paper, projects, ctx, opened, editing = false, onSaved }: { paper: PaperRow; projects: { id: string; title: string }[]; ctx: Ctx; opened?: boolean; editing?: boolean; onSaved(m: string): void }) {
   const { tree } = useSubjects()
@@ -133,8 +121,6 @@ export function PaperInfo({ paper, projects, ctx, opened, editing = false, onSav
   const free = projects.filter((p) => !paper.projects.includes(p.id))
   const hasPdf = paper.pdf.where !== 'none'
   const pdfActs = [
-    !opened && hasPdf && <Button key="open" sm primary title={paper.pdf.where === 'cloud' ? t('클라우드에만 있으면 여는 동안 이 컴퓨터가 받아 옵니다', 'If it is only in the cloud, this computer downloads it while opening') : undefined} onClick={() => openPdf(paper)}>{t('열기', 'Open')}</Button>,
-    !opened && !hasPdf && paper.eprint && <FetchPdf key="fetch" paper={paper} onSaved={onSaved} />,
     !paper.eprint && paper.kind === 'paper' && !finding && <TextButton key="find" title={t('제목과 첫 저자로 arXiv 판을 찾습니다. 고른 번호만 references.bib에 적습니다', 'Search arXiv by title and first author. Only the number you choose is written to references.bib')} onClick={() => setFinding(true)}>{t('arXiv 찾기', 'Find on arXiv')}</TextButton>,
     !paper.eprint && !paper.doi && !hasPdf && <PdfElsewhere key="elsewhere" title={paper.title} />,
   ].filter(Boolean)
@@ -182,6 +168,7 @@ export function PaperInfo({ paper, projects, ctx, opened, editing = false, onSav
   )
   return (
     <div className={`rs-scroll note-info pl-rs-body${editing ? ' editing' : ''}`}>
+      <PaperAbstract paper={paper} opened={opened} onSaved={onSaved} onFetched={announce} />
       <BasicInfo
         name={<PaperTitle title={paper.title} />}
         kind={paper.kind === 'book' ? t('책', 'Book') : t('논문', 'Paper')}
