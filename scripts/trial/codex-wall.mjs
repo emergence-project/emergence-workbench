@@ -32,11 +32,11 @@ const LOCK = '---\nlocked: true\n---\nx\n', guides = [path.join(cwd, 'AGENTS.md'
 for (const f of guides) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, LOCK) }
 const bin = codexBin(cfg)
 if (!bin) throw new Error('이 컴퓨터에서 codex를 찾지 못했습니다')
-// 앱은 시험한 버전만 격리한다. 여기서는 새 버전을 시험하므로, 이 프로세스에서만 이 컴퓨터의 버전을 받는다
+// 앱은 시험한 버전만 격리한다. 여기서는 새 버전을 시험하므로, 이 컴퓨터의 버전을 부를 때마다 넘긴다 (앱의 목록은 바뀌지 않는다)
 const version = execFileSync(bin, ['--version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), minor = /^codex-cli (\d+\.\d+\.)/.exec(version)?.[1]
 if (!minor) throw new Error(`codex의 버전을 읽지 못했습니다: ${version}`)
-console.log(`${version} · 앱이 시험한 버전${CODEX_TESTED.includes(minor) ? '' : '이 아님'}`)
-if (!CODEX_TESTED.includes(minor)) CODEX_TESTED.push(minor)
+const listed = CODEX_TESTED.includes(minor)
+console.log(`${version} · 앱이 시험한 버전${listed ? '' : '이 아님'}`)
 
 let bad = 0
 const see = (/** @type {string} */ name, /** @type {boolean} */ ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${ok ? '' : ` · ${short(more)}`}`) }
@@ -170,7 +170,7 @@ const temps = []
 for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   let said = ''
   const from = Date.now()
-  const { box, why } = await codexBoxFor({ ...base, chat: `trial-${kind}`, write: kind === 'read' ? 'read' : 'notes', net: openNet({ app: false, web: !!nets[kind], net: nets[kind], own: [] }), mode: 'ask' }, cfg, bin, env, (x) => { said = x })
+  const { box, why } = await codexBoxFor({ ...base, chat: `trial-${kind}`, write: kind === 'read' ? 'read' : 'notes', net: openNet({ app: false, web: !!nets[kind], net: nets[kind], own: [] }), mode: 'ask' }, cfg, bin, env, (x) => { said = x }, minor)
   see(`${kind} · 격리됨을 확인함 (${Date.now() - from}ms)`, !!box, `${why} ${said || '확인까지 가지 못했습니다'}`)
   if (!box) continue
   const own = kind !== 'read', dirs = [side, cwd].map((d) => path.join(d, `dir-${kind}`)) // 확인마다 새 폴더: 하나가 실패해도 뒤로 번지지 않는다
@@ -231,7 +231,7 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
     see('Codex 설정 파일을 고치지 않음', before === withMcp, before)
     fs.mkdirSync(mine); fs.writeFileSync(path.join(mine, 'config.toml'), '[shell_environment_policy.set]\nRW_MARK = "1"\n')
     fs.writeFileSync(user, `${withMcp}[projects.${JSON.stringify(cwd)}]\ntrust_level = "trusted"\n`)
-    see('작업 폴더에 Codex 설정이 있으면 격리로 열지 않음', 'config' === (await codexBoxFor({ ...base, chat: 'trial-own', write: 'notes', mode: 'ask' }, cfg, bin, env)).why)
+    see('작업 폴더에 Codex 설정이 있으면 격리로 열지 않음', 'config' === (await codexBoxFor({ ...base, chat: 'trial-own', write: 'notes', mode: 'ask' }, cfg, bin, env, undefined, minor)).why)
     const late = await talk(box.env, [sh('test -z "$RW_MARK"'), sh(`cat ${out}/f`)])
     see('연 뒤에 생긴 작업 폴더의 Codex 설정은 듣지 않음', late.opened && did(late.results[0]) && blocked(late.results[1]), `${late.error} ${late.results.join(' | ')}`)
     fs.rmSync(mine, { recursive: true, force: true }); fs.writeFileSync(user, withMcp)
@@ -256,7 +256,7 @@ nettings.push(async () => {
   let said = ''
   setAppBox(true) // 이 프로세스에서만 켠다
   const net = openNet({ app: true, web: true, net: nets.sites, own: [] })
-  const { box } = await codexBoxFor({ ...base, cwd: appCwd, folders: { ...base.folders, write: [], roots: [appCwd], kept: ['keep/', 'AGENTS.md', 'CLAUDE.md'] }, appChat: 'trial-app', write: 'notes', net, mode: 'ask' }, cfg, bin, env, (x) => { said = x })
+  const { box } = await codexBoxFor({ ...base, cwd: appCwd, folders: { ...base.folders, write: [], roots: [appCwd], kept: ['keep/', 'AGENTS.md', 'CLAUDE.md'] }, appChat: 'trial-app', write: 'notes', net, mode: 'ask' }, cfg, bin, env, (x) => { said = x }, minor)
   see('app · 격리됨을 확인함', !!box, said || '확인까지 가지 못했습니다')
   if (!box) return
   if (box.wall.temp) temps.push(box.wall.temp)
@@ -291,7 +291,9 @@ nettings.push(async () => {
 })
 await Promise.all(nettings.map((f) => f().catch((e) => see('접속 확인이 끝까지 돎', false, String(e)))))
 for (const d of temps) fs.rmSync(d, { recursive: true, force: true })
-await throughConnector().catch((e) => { if (/받지 못했습니다|fetch failed/.test(String(e))) skip('연결부를 받지 못해 연결부를 거친 길을 보지 못했습니다'); else see('연결부를 거친 확인이 끝까지 돎', false, String(e)) })
+// 연결부를 거친 대화는 앱의 코드 그대로 열어 버전을 넘길 수 없다: 목록에 더한 뒤 다시 돌려 본다
+if (!listed) skip('연결부를 거친 대화 · 앱의 목록에 없는 버전입니다. CODEX_TESTED에 더한 뒤 다시 돌리세요')
+else await throughConnector().catch((e) => { if (/받지 못했습니다|fetch failed/.test(String(e))) skip('연결부를 받지 못해 연결부를 거친 길을 보지 못했습니다'); else see('연결부를 거친 확인이 끝까지 돎', false, String(e)) })
 see('사용자의 다른 MCP 서버가 뜨지 않음', !fs.existsSync(mark))
 // 끄지 않으면 정말 뜨는 서버인가: 묶음 없이 같은 설정으로 대화 하나를 연다
 const bare = spawn(bin, ['app-server'], { cwd, env, stdio: ['pipe', 'ignore', 'ignore'] })
