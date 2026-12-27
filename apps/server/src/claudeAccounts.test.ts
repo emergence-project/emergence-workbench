@@ -1,4 +1,5 @@
 // Claude 계정 여럿 (11/16 "pro 계정을 주로 답변용으로" · "로그인 정보를 담아두고 쉽게 전환"): 계정 폴더 · 대화 종류마다 계정 · 대화마다 바꾸기
+import type { ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -567,6 +568,42 @@ describe('Claude 계정', () => {
     expect(loginUrl('Opening browser…\nhttps://claude.ai/oauth/authorize?code=true&x=1\nPaste code here if prompted >')).toBe('https://claude.ai/oauth/authorize?code=true&x=1')
     expect(loginUrl('nothing')).toBeUndefined()
     expect(moveSession('/nope', '/nope2', 'x')).toBe(false)
+  })
+
+  describe('로그인이 닫힌 까닭', () => {
+    /** 가짜 CLI로 로그인을 띄운다. 닫힘 처리까지 끝났는지는 자식의 close로 안다 */
+    const signIn = (body: string | null) => {
+      tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-acct-'))
+      const cli = path.join(tmp, 'cli')
+      if (body !== null) fs.writeFileSync(cli, `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+      const a = new ClaudeAccounts(path.join(tmp, 'config'), { cli: () => cli, home: path.join(tmp, 'home') })
+      const id = a.add('Pro').accounts[1]!.id
+      a.login(id)
+      const { proc } = (a as unknown as { signing: Map<string, { proc: ChildProcess }> }).signing.get(id)!
+      return { signing: () => a.state().accounts[1]!.signing, closed: new Promise<void>((r) => { proc.once('close', () => r()) }) }
+    }
+    afterEach(() => { vi.useRealTimers() })
+
+    it('10분을 넘겨 닫으면 CLI가 끝난 뒤에도 그 까닭이 남는다', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+      const s = signIn('echo "If the browser did not open, visit: https://claude.ai/oauth/authorize?code=true"\nexec sleep 60')
+      await vi.waitFor(() => expect(s.signing()?.url).toContain('https://claude.ai/'))
+      vi.advanceTimersByTime(10 * 60_000)
+      await s.closed
+      expect(s.signing()?.error).toBe('10분 안에 로그인하지 않아 닫았습니다')
+    })
+
+    it('CLI가 스스로 실패하면 마지막 출력 줄이 까닭이다', async () => {
+      const s = signIn('echo first\necho "Login failed: bad code"\nexit 1')
+      await s.closed
+      expect(s.signing()?.error).toBe('Login failed: bad code')
+    })
+
+    it('CLI를 실행하지 못하면 그 오류가 남는다', async () => {
+      const s = signIn(null)
+      await s.closed
+      expect(s.signing()?.error).toContain('ENOENT')
+    })
   })
 })
 
