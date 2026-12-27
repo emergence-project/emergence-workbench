@@ -10,6 +10,7 @@
  * 값은 모두 한 줄이라(적을 때 줄바꿈을 공백으로) 글 속 줄이 새 항목 머리로 읽히지 않는다.
  */
 import { EVIDENCE_KINDS, REPORT_ANSWERS, REPORT_KINDS, REPORT_LEVELS, REPORT_TYPES, REPORT_URGENCIES, SCREEN_VERDICTS, type Answered, type Evidence, type Report, type ReportAnswer, type ReportBody, type ReportLevel, type ReportType, type ReportUrgency, type ScreenItem, type ScreenVerdict, type Screened } from '../../contract/proposals.js'
+import { foldText } from '../../find-text.js'
 
 export const REPORT_DIR = 'reports'
 export const SCREEN_DIR = 'screening'
@@ -212,26 +213,64 @@ export const levelOf = (r: Report): { importance: ReportLevel; urgency: ReportUr
 
 /**
  * 보고한 쪽이 읽는 검수 결과 (MCP feedback_report_results, 12/2 피드백 「에이전트 제안」 #3: 보내고 끝이라 어떤 보고가 쓸모 있었는지 배우지 못하고
- * 같은 문제를 여러 대화가 거듭 보냈다). 새것부터: 상태 · 검수 판정과 까닭 · 사용자의 받기 · 거절 · 되살림 · 의견. chat = 부른 대화 (mine이면 그 대화 것만)
+ * 같은 문제를 여러 대화가 거듭 보냈다). chat = 부른 대화 (mine이면 그 대화 것만).
+ * 목록은 짧게(12/27: 보내기 전에 관계없는 까닭까지 읽었다): 번호 · 무엇 · 상태 · 판정 · 기준 번호 · 합친 곳. 근거와 까닭은 id로 하나를 고를 때만.
+ * query는 보고 전체에서 찾는다: 에이전트마다 같은 문제를 다른 말로 적으므로 한 말만 맞아도 보이고, 많이 맞은 것부터(같으면 새것부터)
  */
-export function resultsText(list: Report[], o: { chat?: string; mine?: boolean; max?: number } = {}): string {
+export function resultsText(list: Report[], o: { chat?: string; mine?: boolean; max?: number; query?: string; id?: string } = {}): string {
   const max = o.max ?? 20
-  const rows = o.mine ? list.filter((r) => r.chat === o.chat) : list
-  const state = (r: Report) => r.state === '대기' ? (r.held ? '대기 (held: the screening could not check it yet)' : '대기 (waiting for screening)')
-    : r.state === '올림' ? `올림 (raised to the user${r.restored ? ', restored by the user' : ''})` : r.state === '받음' ? '받음 (the user accepted it as feedback)'
-      : r.rejected ? '거름 (the user rejected it)' : '거름 (dropped or merged by the screening)'
-  const one = (r: Report) => {
-    const { type, importance, urgency } = levelOf(r)
-    const out = [`- ${r.id} · ${r.at.replace('T', ' ').slice(0, 16)} · ${r.kind} · ${type} · ${importance}/${urgency}${o.chat && r.chat === o.chat ? ' · this conversation' : ''}`, `  what: ${r.what}`, `  state: ${state(r)}`]
-    if (r.screen) out.push(`  screening: ${r.screen.verdict}${r.screen.criterion ? ` (criterion ${r.screen.criterion})` : ''}${r.screen.into ? ` into ${r.screen.into}` : ''} — ${r.screen.reasons.map((x, i) => `${i + 1}. ${x}`).join(' ')}`)
-    for (const a of r.answers ?? []) out.push(`  user: ${a.answer}${a.key ? ` → feedback ${a.key}` : ''}${a.note ? ` — ${oneLine(a.note, 300)}` : ''}`)
-    return out.join('\n')
+  if (o.id) {
+    const r = list.find((x) => x.id === o.id)
+    return r ? fullResult(r, o.chat) : `No report has the id ${o.id}.`
   }
-  const head = o.mine ? `Reports from this conversation: ${rows.length}` : `Reports from every conversation: ${rows.length}${rows.length > max ? ` (newest ${max} shown)` : ''}`
+  const from = o.mine ? list.filter((r) => r.chat === o.chat) : list
+  const words = [...new Set(foldText(o.query ?? '').split(/\s+/).filter(Boolean))]
+  const rows = words.length ? matching(from, words) : from
+  const where = o.mine ? 'Reports from this conversation' : 'Reports from every conversation'
+  const cut = rows.length > max
   return [
-    head,
-    'Before you send a report, check that the same problem is not here. Learn from the verdicts: a criterion number is the one in the description of feedback_report; 합침 = already reported or already being fixed.',
-    ...(rows.length ? rows.slice(0, max).map(one) : ['(none)']),
+    words.length ? `${where}: ${rows.length} of ${from.length} match${cut ? ` (best ${max} shown)` : ''}` : `${where}: ${rows.length}${cut ? ` (newest ${max} shown)` : ''}`,
+    'Before you send a report, check that the same problem is not here: search all reports with query. Read the evidence and the reasons of one report with id. A criterion number is the one in the description of feedback_report; 합침 = already reported or already being fixed.',
+    ...(rows.length ? rows.slice(0, max).map((r) => shortResult(r, o.chat)) : [words.length ? '(no report matches; try other words for the same problem)' : '(none)']),
+  ].join('\n')
+}
+
+/** 찾는 말이 하나라도 든 보고: 맞은 말이 많은 것부터 (같으면 받은 차례 그대로) */
+function matching(list: Report[], words: string[]): Report[] {
+  return list.map((r) => {
+    const text = foldText([r.id, r.kind, r.what, ...r.evidence.map((e) => e.text), r.impact, r.proposal, r.target, ...(r.files ?? []), ...(r.screen?.reasons ?? []), r.screen?.into, r.key].filter(Boolean).join('\n'))
+    return { r, hits: words.filter((w) => text.includes(w)).length }
+  }).filter((x) => x.hits > 0).sort((a, b) => b.hits - a.hits).map((x) => x.r)
+}
+
+const resultState = (r: Report) => r.state === '대기' ? (r.held ? '대기 (held: the screening could not check it yet)' : '대기 (waiting for screening)')
+  : r.state === '올림' ? `올림 (raised to the user${r.restored ? ', restored by the user' : ''})` : r.state === '받음' ? '받음 (the user accepted it as feedback)'
+    : r.rejected ? '거름 (the user rejected it)' : '거름 (dropped or merged by the screening)'
+const verdictText = (s: Screened) => `${s.verdict}${s.criterion ? ` (criterion ${s.criterion})` : ''}${s.into ? ` into ${s.into}` : ''}`
+const resultHead = (r: Report, chat?: string) => `${r.id} · ${r.at.replace('T', ' ').slice(0, 16)} · ${r.kind}${chat && r.chat === chat ? ' · this conversation' : ''}`
+
+/** 목록의 한 보고: 두 줄 */
+function shortResult(r: Report, chat?: string): string {
+  const state = r.state === '대기' ? (r.held ? '대기 (held)' : '대기') : r.rejected ? '거름 (by the user)' : r.state
+  const note = r.answers?.some((a) => a.note) ? ' · has a user note' : ''
+  return `- ${resultHead(r, chat)} · ${state}${r.screen ? ` · screening: ${verdictText(r.screen)}` : ''}${r.key ? ` → feedback ${r.key}` : ''}${note}\n  ${r.what}`
+}
+
+/** 고른 보고 하나의 전문 */
+function fullResult(r: Report, chat?: string): string {
+  const { type, importance, urgency } = levelOf(r)
+  const numbered = (xs: string[]) => xs.map((x, i) => `  ${i + 1}. ${x}`)
+  return [
+    `${resultHead(r, chat)} · ${type} · ${importance}/${urgency}`,
+    `what: ${r.what}`,
+    `state: ${resultState(r)}`,
+    'evidence:', ...numbered(r.evidence.map((e) => `[${e.kind}] ${e.text}`)),
+    ...(r.impact ? [`impact: ${r.impact}`] : []),
+    ...(r.proposal ? [`proposal: ${r.proposal}`] : []),
+    ...(r.target ? [`target: ${r.target}`] : []),
+    ...(r.files?.length ? [`files: ${r.files.join(' · ')}`] : []),
+    ...(r.screen ? [`screening: ${verdictText(r.screen)}`, ...numbered(r.screen.reasons)] : []),
+    ...(r.answers ?? []).map((a) => `user: ${a.answer}${a.key ? ` → feedback ${a.key}` : ''}${a.note ? ` — ${a.note}` : ''}`),
   ].join('\n')
 }
 
