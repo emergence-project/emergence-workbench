@@ -193,14 +193,14 @@ function ReviewOf({ k, raw, version, stamp, view, onChanged, onSaved }: { k: str
   const [talking, setTalking] = useState<string | null>(null)
   const render = useEditRender(rv?.target, useConceptRender(rv?.target.kind === 'note' ? rv.target.rid : undefined))
   const rid = rv?.target.kind === 'note' ? rv.target.rid : undefined
-  const recordTarget = rv?.record?.target
+  const recordRid = rv?.record?.rid, recordTarget = rv?.record?.target
   const load = useCallback(() => { agentEditsApi.review(k).then((r) => setRv(r.review)).catch((e: Error) => onSaved(e.message)) }, [k, onSaved])
   useEffect(() => { if (!busy) load() }, [load, version, stamp]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!rid || !recordTarget) { setRecords([]); return }
+    if (!recordRid || !recordTarget) { setRecords([]); return }
     // 기록 파일이 아직 없으면(404) 물은 것이 없다
-    commentsApi(rid).read(recordTarget).then((f) => setRecords(f.comments.filter((c) => c.edit))).catch(() => setRecords([]))
-  }, [rid, recordTarget, version])
+    commentsApi(recordRid).read(recordTarget).then((f) => setRecords(f.comments.filter((c) => c.edit))).catch(() => setRecords([]))
+  }, [recordRid, recordTarget, version])
   const ask = async (h: EditHunk, kind: EditAsk, text: string): Promise<boolean> => {
     if (!rv) return false
     try {

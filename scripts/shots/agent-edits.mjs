@@ -64,8 +64,30 @@ export async function seedEditTalk(base, rid, lang) {
   return null
 }
 
+/** 개념노트에 이미 들어간 고침과 거기서 주고받은 말 (12/28): 문단 하나를 고치고 질문과 답을 그 개념노트의 기록에 넣는다 */
+const CONCEPT_TALK = 'api/researches/_library/comments/concept-graph-coloring'
+let conceptTalk = null
+export async function seedConceptTalk(base, lang) {
+  const en = lang === 'en', id = 'graph-coloring'
+  const hash = (await call(base, `api/concepts/${id}`)).body?.hash
+  const w = await post(base, 'api/agent-edits/write', { target: { kind: 'concept', id }, baseHash: hash, agent: 'claude-code', edits: [{ old: 'Counting with the', new: 'Counting edges with the', reason: en ? 'Says what is counted' : '무엇을 세는지 적음' }] })
+  if (w.status !== 200) return `개념노트를 고치지 못함 ${w.status}`
+  const v = (await call(base, `api/agent-edits/review?key=concept:${id}`)).body?.review, h = v?.hunks[0]
+  if (!v?.record || !h) return '개념노트의 고침 검토가 없음'
+  const q = await post(base, CONCEPT_TALK, { kind: '질문', title: v.record.title, source: v.record.source, quote: h.current, edit: '수정', editBase: h.base.slice(0, 200), text: en ? 'Why edges, and not faces?' : '면이 아니라 변을 세는 까닭은?' })
+  if (q.status !== 200) return `개념노트에 묻지 못함 ${q.status}`
+  conceptTalk = (await call(base, CONCEPT_TALK)).body.comments.at(-1).id
+  const a = await post(base, `${CONCEPT_TALK}/${conceptTalk}/answers`, { by: 'claude-code', body: en ? 'The bound on $\\chi$ comes from $|E| \\le 3|V| - 6$, so the edges are what the formula has to count.' : '$\\chi$의 상한은 $|E| \\le 3|V| - 6$에서 나오므로, 공식으로 세는 것은 변입니다.' })
+  return a.status === 200 ? null : `개념노트의 답을 넣지 못함 ${a.status}`
+}
+
 /** 넣은 고침을 모두 되돌리고 쓰기 시도를 지운다 */
 export async function clearAgentEdits(base) {
+  if (conceptTalk) {
+    const { hash } = (await call(base, CONCEPT_TALK)).body ?? {}
+    await call(base, `${CONCEPT_TALK}/${conceptTalk}?baseHash=${hash}`, { method: 'DELETE' })
+    conceptTalk = null
+  }
   if (talkFile) {
     if (talkFile.before === null) fs.rmSync(talkFile.file, { force: true })
     else fs.writeFileSync(talkFile.file, talkFile.before)

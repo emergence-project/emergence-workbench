@@ -8,6 +8,7 @@ import { PROJECT_DESCRIPTION_MAX } from '../char-count.js'
 import { FEEDBACK_MISSES } from '../feedback-lessons.js'
 import { FEEDBACK_VERDICTS } from './feedback.js'
 import { WorkLinks } from './agentWork.js'
+import { CLOUDS } from './agentCloud.js'
 export * from './agentChatsItems.js'
 import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, AgentId, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText, SendCardText } from './agentChatsItems.js'
 // ---------- 요청 ----------
@@ -53,6 +54,8 @@ export const NewChatBody = z.object({
   here: z.boolean().optional(),
   /** 시작한 곳 (명세 133 PR 4): 명세 · 할 일 · 피드백 · 답한 물음의 글. 앱이 첫 말에 출처를 붙이고 첫 작업의 링크를 채운다. 명세를 맡는 것(초안 PR)은 POST /api/agent-work/specs/take */
   source: ChatSource.optional(),
+  /** 이 컴퓨터가 아니라 고른 클라우드에서 한다 (12/27, 앱 개발 대화만, 화면에서 누른 요청만) */
+  cloud: z.enum(CLOUDS).optional(),
   ...ChatSettings.shape,
 }).strict().refine(hasContent, EMPTY)
 /** 이어서 지시. 일하는 중이면 다음 차례에 읽는다 */

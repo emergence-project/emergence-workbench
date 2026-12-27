@@ -37,8 +37,8 @@ export const EditReview = z.object({
   notes: z.array(z.string()),
   hunks: z.array(EditHunk),
   bundles: z.array(EditBundle),
-  /** 바뀐 곳에서 묻기(10/14)가 쓰는 노트 기록 대상 (comments/<대상>.md). 개념노트 · 기록을 붙이지 않는 노트는 없음 */
-  record: z.object({ target: z.string(), title: z.string(), source: z.string().optional() }).strict().optional(),
+  /** 바뀐 곳에서 묻기(10/14)가 쓰는 기록 대상 (comments/<대상>.md). rid = 그 기록이 있는 프로젝트, 개념노트면 LIBRARY_RID (12/28). 기록을 붙이지 않는 노트는 없음 */
+  record: z.object({ rid: z.string(), target: z.string(), title: z.string(), source: z.string().optional() }).strict().optional(),
 }).strict()
 /** 제안 아래에 주고받은 말 하나 (12/27): me = 사용자의 의견, 아니면 by 에이전트의 답. 첫 말은 처음 제안의 이유다. 의견을 보내기 전에는 없다(이유는 reason) */
 export const SuggestionSay = z.object({ me: z.literal(true).optional(), by: z.string().optional(), at: z.string(), text: z.string() }).strict()

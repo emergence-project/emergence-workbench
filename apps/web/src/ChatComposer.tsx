@@ -143,7 +143,7 @@ export function fillDraft(keep: string, text: string) {
 /** 같은 대화의 다른 입력란(그림 + 대화 창)에서 쓴 글을 이 대화의 입력란들이 다시 읽게 한다 (창을 닫을 때, PictureChat) */
 export const syncDraft = (keep: string) => window.dispatchEvent(new CustomEvent(FILL_DRAFT, { detail: keep }))
 
-export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust, keep, upTo }: {
+export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, placeholder, fail: outerFail, fill, autoFocus, agentFixed, lead, place, room, noTrust: hideTrust, cloud, keep, upTo }: {
   rid: string
   /** 붙인 파일을 올릴 곳 (chatFiles.ts) */
   upTo?: UploadTo
@@ -170,7 +170,10 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   room?: ComposerRoom
   /** 맡기는 정도를 고르지 않는 입력란 (중앙 시작, 11/20): 권한 메뉴 · ? · ⇧⇥를 숨긴다 */
   noTrust?: boolean
+  /** 클라우드에서 도는 대화 (명세 154): 권한과 모델은 클라우드의 것이라 고르지 않는다. 글만 보낸다 */
+  cloud?: boolean
 }) {
+  const noTrust = !!hideTrust || !!cloud
   const [text, setText] = useState(() => (keep && unsent.get(keep)) || '')
   const [caret, setCaret] = useState(text.length)
   const [attach, setAttach] = useState<Attach[]>(() => (keep && unsentKit.get(keep)?.attach) || [])
@@ -471,7 +474,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         </>}
         {/* 모델과 생각 깊이는 따로 (11/9 11:07): 왼쪽에서 모델을 고르고, 그 모델이 받는 깊이를 오른쪽에서 */}
         {place}
-        <ModelPick settings={settings} rid={rid} fixed={agentFixed} onSettings={onSettings} />
+        {!cloud && <ModelPick settings={settings} rid={rid} fixed={agentFixed} onSettings={onSettings} />}
         </>}
         <span className="sp" />
         {stopping
