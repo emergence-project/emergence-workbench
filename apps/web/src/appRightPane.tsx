@@ -15,7 +15,10 @@ import { tabTitle } from './appCrumbs'
 import type { FlashAction } from './flash'
 import type { useProjectData } from './projectData'
 import type { Route } from './router'
+import { phoneNow } from './phoneLayout'
+import { ScreenInfo } from './ScreenInfo'
 import { homeShown, tabKey, type Tab } from './Workspace'
+import { isSection } from './workspaceTabs'
 import type { useLayout } from './workspaceLayout'
 
 /** 오른쪽 사이드바가 쓰는 App의 자료와 동작 */
@@ -54,7 +57,8 @@ export function renderRightPane({ rid, summary, route, version, current, layout,
       : t?.k === 'output' ? <OutputInfo key={`${rid}/${t.id}`} rid={rid} id={t.id} />
       : outputsHere ? <OutputInfo key={rid} rid={rid} />
       : t?.k === 'task' ? <TaskInfo key={t.task} rid={rid} id={t.task} project={current?.title ?? summary.research.title} topics={topics} />
-      : null
+      // 문서가 없는 화면도 정보 칸이 있다 (12/27 사용자 결정, ScreenInfo.tsx). 폰은 바꾸지 않는다: 정보가 없으면 null
+      : phoneNow() ? null : <ScreenInfo page={t ? t.k === 'mspdf' ? 'part' : t.k === 'chat' ? 'agent' : t.k : route.page} name={t ? tabName(t) : tabTitle({ k: isSection(route.page) ? route.page : 'overview' }, summary)} />
   // 개념노트의 기록은 라이브러리 기록 파일 (.workbench/comments/concept-<id>.md, 10/18): 프로젝트 기록과 같은 패널
   const agent = docTask ? <TaskAgentPanel rid={rid} task={docTask} onSaved={flash} onBeside={openChatBeside} recordTarget={{ target: 'project', title: summary.research.title }} /> : agentPanelOf(rid, cmd ? undefined : ct ?? { target: 'project', title: summary.research.title })
   // 가운데가 메모 · 할 일 · 질문 화면이면 오른쪽에 같은 목록을 또 두지 않는다 (12/26)

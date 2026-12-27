@@ -14,7 +14,7 @@ const html = (installed: boolean, rid: string | null = 'r') => {
   client.setQueryData(qk.plugins, view)
   const list: VerificationList = { tagNames: {}, blocks: (['judge', 'approved', 'recheck'] as const).map((state, n) => ({ doc: 'a.md', note: 'A', n, kind: 'lemma', title: `L${n}`, tags: [], refs: [], body: '', line: 1, state, uses: 0, at: 1 })) }
   client.setQueryData(qk.verification('r'), list)
-  return renderToStaticMarkup(<QueryClientProvider client={client}><RightRail rid={rid} fallback={['agent', 'info', 'records']} open={false} onPick={() => {}} /></QueryClientProvider>)
+  return renderToStaticMarkup(<QueryClientProvider client={client}><RightRail rid={rid} fallback={['records']} open={false} /></QueryClientProvider>)
 }
 const modes = (h: string) => [...h.matchAll(/data-mode="([^"]+)"/g)].map((m) => m[1])
 

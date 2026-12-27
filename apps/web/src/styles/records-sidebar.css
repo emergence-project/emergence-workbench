@@ -46,6 +46,10 @@
 .records-classify .a { white-space: nowrap; }
 /* 부품 예외: 누를 수 없을 때 옅게, 밑줄 없이 */
 .records-classify .a:disabled { color: var(--text-3); cursor: default; text-decoration: none; }
+/* 카드 위 한 줄: 기록이 아닌 내 차례(작업 · 문서)의 수와 링크 (12/27) */
+.records-other-turns { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); margin: 0 var(--sp-3) var(--sp-2); padding-bottom: var(--sp-2); border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
+.records-other-turns .muted { font-size: var(--fs-xs); }
+.records-other-turns > span { display: inline-flex; align-items: center; gap: var(--sp-1); white-space: nowrap; }
 .records-list { flex: 1; min-height: 0; overflow: auto; padding: 0 var(--sp-3) var(--sp-3); }
 /* 묶음 없이 한 목록 (11/28): 순서가 뜻을 전한다 (내 차례, 고정, 나머지, 접힌 완료) */
 .record-flat { display: flex; flex-direction: column; gap: var(--sp-2); }

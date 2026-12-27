@@ -2,7 +2,6 @@ import { Icon } from './icons'
 import { go, type Route } from './router'
 import { t } from './i18n'
 import { NoticeBell } from './NoticeBell'
-import { useRightHidden } from './noteScreen'
 import { ServerLink } from './ServerLink'
 import { IconButton } from './parts/Button'
 import { cx } from './parts/cx'
@@ -29,7 +28,6 @@ export function TopBar({ crumbs, heading, home, leftToggle, sideOpen, onSide, ri
   search: boolean; onSearch(): void
   feedback: boolean; onFeedback(): void
 }) {
-  const rightHidden = useRightHidden()
   return (
     <header className="titlebar topbar bar3" data-ui="제목줄">
       <div className="tb-left">
@@ -62,8 +60,7 @@ export function TopBar({ crumbs, heading, home, leftToggle, sideOpen, onSide, ri
         <IconButton on={feedback} className={cx('fb-toggle', !rightToggle && 'tip-end')} data-feedback-ui data-tip={t('피드백', 'Feedback')} aria-label={t('피드백 모드 — 화면 부위를 눌러 피드백 남기기', 'Feedback mode: click a part of the screen to leave feedback')} aria-pressed={feedback} onMouseDown={(e) => e.stopPropagation()} onClick={onFeedback}>{Icon.feedback}</IconButton>
         {rightToggle && <>
           <span className="tb-sep" />
-          {/* 열려 있어도 보일 칸이 없으면(논문 목록에서 고른 것이 없을 때, noteScreen.ts) 꺼진 모양이고, 누르면 그 화면에 있는 칸(에이전트 대화)을 연다 */}
-          <IconButton on={rightOpen && !rightHidden} className="tip-end" data-ui="맥락 칸 켜고 끄기" data-tip={t('오른쪽 사이드바 (⌥⌘\\)', 'Right sidebar (⌥⌘\\)')} aria-label={t('오른쪽 사이드바 켜고 끄기', 'Toggle right sidebar')} aria-pressed={rightOpen && !rightHidden} onClick={onRight}>{Icon.panelRight}</IconButton>
+          <IconButton on={rightOpen} className="tip-end" data-ui="맥락 칸 켜고 끄기" data-tip={t('오른쪽 사이드바 (⌥⌘\\)', 'Right sidebar (⌥⌘\\)')} aria-label={t('오른쪽 사이드바 켜고 끄기', 'Toggle right sidebar')} aria-pressed={rightOpen} onClick={onRight}>{Icon.panelRight}</IconButton>
         </>}
       </div>
     </header>

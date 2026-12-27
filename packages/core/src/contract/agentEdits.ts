@@ -1,6 +1,6 @@
 /**
  * 에이전트 고침 검토 API의 계약 (앱 설정 폴더의 agent-edits.json, 서버 routes/agentEdits.ts · 화면 api/agentEdits.ts).
- * 에이전트 쓰기(/agent-edits/write)는 MCP edit_concept · edit_note가 부른다.
+ * 에이전트 쓰기(/agent-edits/write)는 MCP concept_edit · note_edit가 부른다.
  */
 import { z } from 'zod'
 import { CommentFile } from './comments.js'
@@ -22,7 +22,7 @@ export const EditAttempt = z.object({ key: z.string(), target: EditTarget, title
  * 바뀐 곳 하나 (문단 하나): 기준판 조각 [b0, b1)과 지금 조각 [c0, c1). section = 든 절 (「Setup › Symbols」, 절 밖이면 없음).
  * prev · next = 앞뒤의 바뀌지 않은 문단 (화면의 펼치기, 다른 바뀐 곳이 붙어 있거나 글 끝이면 없음)
  */
-/** 에이전트가 고칠 때 바꾼 글마다 남긴 이유 한 줄 (10/14, MCP edit_note의 edits[].reason) */
+/** 에이전트가 고칠 때 바꾼 글마다 남긴 이유 한 줄 (10/14, MCP note_edit의 edits[].reason) */
 export const EditReason = z.object({ reason: z.string(), by: z.string().optional(), at: z.string() }).strict()
 export const EditHunk = z.object({ id: z.string(), b0: z.number(), b1: z.number(), c0: z.number(), c1: z.number(), base: z.string(), current: z.string(), section: z.string().optional(), prev: z.string().optional(), next: z.string().optional(), reason: EditReason.optional() }).strict()
 /**
@@ -66,7 +66,7 @@ export const EditReviewOne = z.object({ review: EditReview.nullable() }).strict(
 export const EditBundleDecided = z.object({ review: EditReview.nullable(), kept: z.number() }).strict()
 /** POST /agent-edits/write. suggested = 쓰지 않고 제안으로 둔 곳의 수 (내 문단 11/16, 확인한 노트 · 잠긴 노트 명세 136), replaced = 그 제안이 갈음한 같은 대화의 새 문단 제안의 수 (12/27), fixed = 바로 고친 작은 실수의 수 */
 export const AgentWritten = z.object({ ok: z.literal(true), hash: z.string(), changes: z.number(), suggested: z.number().optional(), replaced: z.number().optional(), fixed: z.number().optional(), key: z.string() }).strict()
-/** POST /agent-edits/new-concept: 에이전트가 만든 새 개념노트 (new_concept, 12/25). changes = 수정 검토에 올린 틀의 바뀐 곳 수 */
+/** POST /agent-edits/new-concept: 에이전트가 만든 새 개념노트 (concept_new, 12/25). changes = 수정 검토에 올린 틀의 바뀐 곳 수 */
 export const AgentConceptCreated = z.object({ ok: z.literal(true), id: z.string(), hash: z.string(), changes: z.number(), key: z.string() }).strict()
 /** POST /agent-edits/discuss: 묻기를 남긴 뒤의 검토와 그 노트의 기록 파일 (답은 나중에 덧붙는다) */
 export const EditDiscussed = z.object({ review: EditReview, file: CommentFile }).strict()
@@ -88,7 +88,7 @@ export const DiscussBody = z.object({ key: z.string(), hash: z.string(), hunk: z
 export const SuggestionBody = z.object({ id: z.string(), take: z.boolean(), text: z.string().max(200_000).optional(), seen: z.string().optional() })
 /** 제안에 의견 보내기 (12/1): 그 제안을 만든 에이전트가 의견을 받아 같은 문단의 새 제안으로 바꾼다 */
 export const SuggestionOpinionBody = z.object({ id: z.string(), text: z.string() })
-/** 에이전트 쓰기 (MCP edit_note · edit_concept). target 모양은 서버가 더 자세한 글로 검사한다 */
+/** 에이전트 쓰기 (MCP note_edit · concept_edit). target 모양은 서버가 더 자세한 글로 검사한다 */
 export const WriteBody = z.object({
   target: z.unknown(),
   baseHash: z.string(),

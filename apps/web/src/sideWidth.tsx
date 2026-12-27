@@ -1,18 +1,18 @@
 /* 두 사이드바의 폭 (10/29 왼쪽, 11/30 결정 「오른쪽 사이드바도 경계를 끌어 폭을 바꾸고 기억」):
  * 같은 부품(SideResize) · 같은 최소 · 최대(200–480px) · 같은 저장(이 브라우저, localStorage)이다. 두 번 누르면 처음 폭.
- * 왼쪽은 처음 폭 244px. 오른쪽은 저장한 폭이 없으면(0) 화면마다의 처음 폭(CSS)을 쓰고, 한 번 끌면 모든 화면의 오른쪽 사이드바가 그 폭이다:
- * App이 `.body`에 `--right-w`를 걸고, 오른쪽 칸들의 CSS가 `var(--right-w, 처음 폭)`으로 읽는다 */
+ * 처음 폭은 왼쪽 244px, 오른쪽은 어느 화면에서나 320px이다 (12/27: 전에는 화면마다 260–380px로 달랐다). 한 번 끌면 모든 화면의 오른쪽 사이드바가 그 폭이다:
+ * App이 `.body`에 `--right-w`를 걸고, 오른쪽 칸들의 CSS가 `var(--right-w)`로 읽는다 */
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from './i18n'
 import { store } from './store'
 
 export const SIDE_MIN = 200, SIDE_MAX = 480
-const LEFT_W = 244
+const LEFT_W = 244, RIGHT_W = 320
 
 type Edge = 'left' | 'right'
 const KEY: Record<Edge, string> = { left: 'rw-side-width', right: 'rw-right-width' }
-const FIRST: Record<Edge, number> = { left: LEFT_W, right: 0 }
+const FIRST: Record<Edge, number> = { left: LEFT_W, right: RIGHT_W }
 const fits = (w: unknown): w is number => typeof w === 'number' && w >= SIDE_MIN && w <= SIDE_MAX
 
 function widthOf(edge: Edge) {
@@ -27,14 +27,14 @@ function widthOf(edge: Edge) {
 }
 const widths: Record<Edge, ReturnType<typeof widthOf>> = { left: widthOf('left'), right: widthOf('right') }
 
-/** 지금 폭 (오른쪽 0 = 화면마다의 처음 폭) */
+/** 지금 폭 */
 export const useSideWidth = (edge: Edge) => useSyncExternalStore(widths[edge].subscribe, widths[edge].get, widths[edge].get)
 
-/** 경계를 끌기 시작: 왼쪽 사이드바는 오른쪽 경계, 오른쪽 사이드바는 왼쪽 경계. el은 사이드바 자신(처음 폭을 잴 때) */
-export function dragSideWidth(edge: Edge, e: React.PointerEvent, el: Element | null | undefined) {
+/** 경계를 끌기 시작: 왼쪽 사이드바는 오른쪽 경계, 오른쪽 사이드바는 왼쪽 경계 */
+export function dragSideWidth(edge: Edge, e: React.PointerEvent) {
   e.preventDefault()
   const x0 = e.clientX
-  const w0 = widths[edge].get() || Math.round(el?.getBoundingClientRect().width ?? 300)
+  const w0 = widths[edge].get()
   let w = w0
   const onMove = (ev: PointerEvent) => {
     const dx = ev.clientX - x0
@@ -74,7 +74,7 @@ export function SideResize({ edge }: { edge: Edge }) {
     window.addEventListener('resize', place)
     return () => { ro.disconnect(); window.removeEventListener('resize', place) }
   }, [edge])
-  if (edge === 'left') return <div {...props} onPointerDown={(e) => dragSideWidth(edge, e, e.currentTarget.parentElement)} />
+  if (edge === 'left') return <div {...props} onPointerDown={(e) => dragSideWidth(edge, e)} />
   return <span ref={mark} hidden>{box && createPortal(
-    <div {...props} style={{ left: box.left - 3, top: box.top, height: box.height }} onPointerDown={(e) => dragSideWidth(edge, e, mark.current?.parentElement)} />, document.body)}</span>
+    <div {...props} style={{ left: box.left - 3, top: box.top, height: box.height }} onPointerDown={(e) => dragSideWidth(edge, e)} />, document.body)}</span>
 }

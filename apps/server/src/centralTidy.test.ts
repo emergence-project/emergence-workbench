@@ -419,9 +419,9 @@ describe('도구는 중앙에게만, 묻지 않고 (서버가 확인한다)', ()
     await c.connect(b)
     return new Set((await c.listTools()).tools.map((t) => t.name))
   }
-  it('repos_tidy · repos_pull 은 중앙 입구에만 붙는다. 안내가 적는 이름과 같다', async () => {
+  it('repo_tidy · repo_pull 은 중앙 입구에만 붙는다. 안내가 적는 이름과 같다', async () => {
     const tools = [TIDY_TOOL, PULL_TOOL]
-    expect(tools).toEqual(['repos_tidy', 'repos_pull'])
+    expect(tools).toEqual(['repo_tidy', 'repo_pull'])
     const central = await names({ central: true, chat: 'c0' })
     for (const n of tools) expect(central, n).toContain(n)
     for (const opts of [{}, { appChat: 'c-1' }, { chat: 'c-2' }]) for (const n of tools) expect((await names(opts)).has(n), `${JSON.stringify(opts)} ${n}`).toBe(false)
@@ -429,7 +429,7 @@ describe('도구는 중앙에게만, 묻지 않고 (서버가 확인한다)', ()
   })
   it('중앙의 판정: 두 도구는 묻지 않는다. 읽기만 하는 중앙 대화(write: read)에서도 같다', () => {
     const ctx: PolicyCtx = { rid: '_central', write: 'read', mode: 'edit', planOk: false, scope: { kind: 'all' }, repo: '/w/work', appRoot: '/w/app', readable: [], claimedBy: () => undefined }
-    expect(judge(ctx, `${MCP}repos_tidy`, { remove: ['x'] }).kind).toBe('allow')
-    expect(judge(ctx, `${MCP}repos_pull`, {}).kind).toBe('allow')
+    expect(judge(ctx, `${MCP}repo_tidy`, { remove: ['x'] }).kind).toBe('allow')
+    expect(judge(ctx, `${MCP}repo_pull`, {}).kind).toBe('allow')
   })
 })

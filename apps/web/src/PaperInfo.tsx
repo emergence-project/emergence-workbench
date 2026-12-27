@@ -11,7 +11,8 @@ import { Icon } from './icons'
 import { PaperAbstract } from './PaperAbstract'
 import type { Ctx } from './PaperTable'
 import { t } from './i18n'
-import { useRightHiddenOwner, useRightSlotsOwner, type RightMode } from './noteScreen'
+import { usePhone } from './phoneLayout'
+import { ScreenInfoPane } from './ScreenInfo'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -21,11 +22,13 @@ import { LibraryAgent } from './LibraryAgent'
 export const PAPERS_CHANGED = 'rw-papers-changed'
 export const CHANGED = PAPERS_CHANGED
 export const announce = () => window.dispatchEvent(new Event(CHANGED))
-/** 논문 목록의 오른쪽 사이드바 정보 칸: 고른 논문 (11/29 틀: 머리줄은 「정보」, 여닫기는 오른쪽 레일 · 상단바 단추. 에이전트 대화와는 오른쪽 레일로 오간다) */
+/** 논문 목록의 오른쪽 사이드바 정보 칸: 고른 논문 (11/29 틀: 머리줄은 「정보」, 여닫기는 오른쪽 레일 · 상단바 단추. 에이전트 대화와는 오른쪽 레일로 오간다).
+ *  고른 논문이 없으면 이 화면의 정보 (12/27, ScreenInfo.tsx). 폰은 바꾸지 않아 그때 에이전트를 보인다 */
 export function PaperSide({ paper, projects, ctx, onSaved }: { paper: PaperRow | undefined; projects: { id: string; title: string }[]; ctx: Ctx; onSaved(m: string): void }) {
+  const phone = usePhone(), agent = <LibraryAgent onSaved={onSaved} />
   return (
-    <InfoOrAgent ui="논문 정보" infoClass="pl-rs" ownSlots={false} onSaved={onSaved} agent={<LibraryAgent onSaved={onSaved} />}>
-      <PaperInfoPane paper={paper} projects={projects} ctx={ctx} onSaved={onSaved} />
+    <InfoOrAgent ui="논문 정보" infoClass="pl-rs" onSaved={onSaved} agent={agent}>
+      {paper ? <PaperInfoPane paper={paper} projects={projects} ctx={ctx} onSaved={onSaved} /> : phone ? agent : <ScreenInfoPane page="shelf" name={t('논문', 'Papers')} />}
     </InfoOrAgent>
   )
 }
@@ -51,15 +54,6 @@ export function PaperInfoPane({ paper, projects, ctx, opened, headClass, onSaved
     </div>
     {paper && <PaperInfo paper={paper} projects={projects} ctx={ctx} opened={opened} editing={editing} onSaved={onSaved} />}
   </>
-}
-
-const AGENT_ONLY: RightMode[] = ['agent'], INFO_AND_AGENT: RightMode[] = ['info', 'agent']
-/** 논문 목록의 오른쪽 칸 목록: 고른 논문이 있을 때만 정보 칸이 있다 (11/28 틀 「내용이 없는 칸은 버튼을 보이지 않는다, 빈 칸을 열어 두지 않는다」).
- *  사이드바가 열려 있어도 보일 것이 없으면(hidden) 오른쪽 레일은 어느 칸에도 불을 켜지 않는다 */
-export function PaperListSlots({ picked, hidden }: { picked: boolean; hidden: boolean }) {
-  useRightSlotsOwner(picked ? INFO_AND_AGENT : AGENT_ONLY)
-  useRightHiddenOwner(hidden)
-  return null
 }
 
 /** arXiv 번호가 없는 논문의 arXiv 판 후보 (10/11 12:46): 맞는 것을 골라야 bib에 적는다. 잘못 이어지지 않게 저절로 적지 않는다 */

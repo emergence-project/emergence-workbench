@@ -1,13 +1,14 @@
 // 에이전트 제안의 MCP 도구 (12/2 사용자 「관련 에이전트 도구도 제작해」). 도구는 앱 서버 API만 부른다.
 // - feedback_report: 모든 대화(앱 안 · 중앙 · 앱 밖)에서. 보고 수에는 한도가 없고(12/25 사용자 결정) 제안 기준(core PROPOSAL_CRITERIA)을 설명에 넣는다. 필수 칸이 빠지면 서버가 거절한다
 // - feedback_report_results: feedback_report를 가진 대화가 지난 보고의 검수 결과를 읽는다 (12/2 피드백 「에이전트 제안」 #3)
-// - feedback_reports · feedback_screen: 앱이 연 검수 대화에서만
+// - feedback_reports · feedback_screen · feedback_accept(받기 카드, 12/27): 앱이 연 검수 대화에서만
 // 설명은 ASD-STE100 원칙으로 쓴다: 짧은 평서문, 한 문장 한 사실, 정해진 용어
 // 12/2 사용자 「에이전트 입장에서 필요한 기능이나 디자인 또는 개선점을 자유롭게 제시 … 에이전트를 통한 앱의 자기 개선」: 기능 제안도 받는다(분야 「도구 · 기능 필요」).
 // 근거 없는 것을 거르는 일은 검수(제안 기준 ②)만 한다
 import { z } from 'zod'
 import { EVIDENCE_KINDS, REPORT_KINDS, REPORT_LEVELS, REPORT_TYPES, REPORT_URGENCIES, Reports, SCREEN_BATCH, SCREEN_VERDICTS } from '@rw/core/contract/proposals'
-import { PROPOSAL_CRITERIA, RAISE_MAX, resultsText } from '@rw/core/plugins/proposals'
+import { ACCEPT_MAX, AcceptAsked } from '@rw/core/contract/acceptCard'
+import { PROPOSAL_CRITERIA, resultsText } from '@rw/core/plugins/proposals'
 import type { McpDeps } from '../index.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 
@@ -90,10 +91,10 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
     title: 'Screen reports',
     description: [
       'Record your verdict on one or more reports. Give one item for each report.',
-      `올림 (raise): the user sees it. At most ${RAISE_MAX} in this screening.`,
+      '올림 (raise): the user sees it. Raise every report that meets the criteria. The number has no limit.',
       '합침 (merge): the same problem is already reported. Give into: the report id or the feedback key. Do not merge into a feedback item that is already done: the app refuses it.',
       '거름 (drop): the report fails a criterion. Give criterion: the number (1-5).',
-      '보류 (hold): you could not check the evidence. The next screening checks it again.',
+      '보류 (hold): you could not check the evidence. The next screening checks it again. Do not hold a report because of the number of raised reports.',
       'reasons: one to five lines, one fact each. They show as a numbered list in the 검수 row of the report. Give type, importance and urgency only when you change them.',
       'If one item is wrong, the app records nothing. Then fix the item and call again.',
       'If the user says in this conversation that one of your verdicts is wrong, check it again and call feedback_screen for that report with the new verdict. This works only for verdicts of this conversation, only after the user wrote here, and not after the user accepted, rejected or restored the report.',
@@ -116,5 +117,23 @@ export function registerProposalTools(server: McpServer, deps: McpDeps): void {
     if (!r.ok) return r.error
     const b = z.object({ saved: z.number(), raised: z.number() }).parse(r.body)
     return text(`Recorded ${b.saved} verdicts (${b.raised} raised). The feedback screen shows them now.`)
+  })
+  // 12/27 피드백 「검수 대화 › 받기」: 사용자가 대화에서 받자고 한 보고들을 카드 하나로 묻는다. 받는 것은 사용자의 누름뿐이다
+  server.registerTool('feedback_accept', {
+    title: 'Ask to accept reports',
+    description: [
+      'Open one card that asks the user to accept reports as feedback. Use it only when the user says in this conversation that they want to accept reports.',
+      'Put all the reports the user named in one call. The card lists them, and the user can leave some out.',
+      'This tool accepts nothing. Only the user answers the card; you cannot. The answer comes with the next message.',
+      'A raised (올림) or waiting (대기, 보류) report can be accepted. A dropped report cannot: judge it again first.',
+      'A new card replaces the open one.',
+    ].join('\n'),
+    inputSchema: { ids: z.array(z.string().min(1).max(60)).min(1).max(ACCEPT_MAX).describe('Report ids (r-...) that the user wants to accept') },
+    annotations: deps.writeOnce,
+  }, async (a) => {
+    const r = await deps.write('/api/proposals/accept-ask', { chat: conn.id!, ids: a.ids })
+    if (!r.ok) return r.error
+    const b = AcceptAsked.parse(r.body)
+    return text(`Card ${b.card} asks the user to accept ${b.count} reports${b.replaced ? ', in place of the earlier card' : ''}. Nothing is accepted yet. Tell the user in one short line that the card waits for their answer, and do not say that the reports are accepted.`)
   })
 }

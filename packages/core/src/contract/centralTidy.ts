@@ -1,5 +1,5 @@
 /**
- * 중앙 대화의 정리 도구 (POST /agent-central/tidy · /agent-central/pull, MCP repos_tidy · repos_pull, 12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」).
+ * 중앙 대화의 정리 도구 (POST /agent-central/tidy · /agent-central/pull, MCP repo_tidy · repo_pull, 12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」).
  * 중앙의 셸에서 git 쓰기를 뺀 대신 서버가 확인하고 대신 하는 두 가지: 합쳐진 작업 사본(worktree)과 그 브랜치 치우기, 작업 폴더의 main 받기(빨리감기만).
  * 쓰는 곳은 따로 둔 작업 폴더 하나뿐이다(앱 폴더 · 연구 저장소에는 쓰지 않는다). 경로는 마지막 이름만 싣는다.
  */

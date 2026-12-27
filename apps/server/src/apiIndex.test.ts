@@ -39,7 +39,7 @@ describe('GET /api', () => {
     expect(en).toContain('The MCP tools do not open files directly')
     expect(ko).toContain('MCP 도구는 파일을 직접 열지 않고')
     for (const s of [en, ko]) {
-      expect(s).toContain('list_edit_reviews')
+      expect(s).toContain('edit_review_list')
       expect(s).toContain('agent:check')
       expect(s).toContain('docs/repo-format.md')
     }

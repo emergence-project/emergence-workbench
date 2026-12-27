@@ -200,18 +200,22 @@ function partOf(wb: Workbench, file: string): { abs: string; key: string } {
 const partFile = (wb: Workbench, file: string) => partOf(wb, file).abs
 
 /**
- * Markdown 노트가 부르는 그림 (노트 폴더 안의 그림·PDF만). 읽기 화면의 ![](파일)이 쓴다.
- * outputs(작업물 폴더)를 주면 노트에 적은 작업물 그림 ../../outputs/<작업물>/<파일>도 내준다. 그 아래 폴더(앞 판 .versions/)는 아니다
+ * Markdown 노트가 부르는 그림·PDF. 읽기 화면의 ![](파일)이 쓴다. 노트 폴더 밖이어도 저장소 안이면 내준다
+ * (../../../docs/figures/x.png, 피드백 12/27 23:38. PDF로 만들 때와 같게). 저장소 밖과 숨은 폴더(.git · 작업물의 앞 판 .versions)는 아니다.
+ * 노트 폴더와 작업물 폴더(outputs)의 링크는 그 폴더 안을 가리킬 때만 따라간다
  */
 export { NOTE_ASSET }
 export function noteAsset(wb: Workbench, file: string, name: string, outputs?: string): string {
   const { abs } = partOf(wb, file)
   const dir = path.dirname(abs)
   const target = path.resolve(dir, name)
-  const root = target.startsWith(dir + path.sep) ? dir : outputs && path.dirname(path.dirname(target)) === outputs ? path.dirname(target) : undefined
-  if (!root || !NOTE_ASSET.test(target)) throw new WorkbenchError(400, t(`노트 폴더나 작업물의 그림이 아님: ${name}`, `Not a figure in the note folder or an output: ${name}`))
-  const real = fs.existsSync(target) ? fs.realpathSync(target) : ''
-  if (!real || !isInside(fs.realpathSync(root), real) || !fs.statSync(real).isFile()) throw new WorkbenchError(404, t(`그림이 없음: ${name}`, `No such figure: ${name}`))
+  const open = (root: string, p: string) => isInside(root, p) && !path.relative(root, p).split(path.sep).some((s) => s.startsWith('.'))
+  const root = target.startsWith(dir + path.sep) ? dir
+    : outputs && path.dirname(path.dirname(target)) === outputs ? path.dirname(target)
+      : open(path.resolve(wb.repo), target) ? wb.repo : undefined
+  if (!root || !NOTE_ASSET.test(target)) throw new WorkbenchError(400, t(`저장소 안의 그림이 아님: ${name}`, `Not a figure in the repository: ${name}`))
+  const real = fs.existsSync(target) ? fs.realpathSync(target) : '', realRoot = fs.realpathSync(root)
+  if (!real || !(root === wb.repo ? open(realRoot, real) && NOTE_ASSET.test(real) : isInside(realRoot, real)) || !fs.statSync(real).isFile()) throw new WorkbenchError(404, t(`그림이 없음: ${name}`, `No such figure: ${name}`))
   return real
 }
 

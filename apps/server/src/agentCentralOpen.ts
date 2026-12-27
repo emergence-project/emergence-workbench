@@ -9,6 +9,7 @@ import type { HelpResult } from '@rw/core/contract/agentTalk'
 import { boardOf, type BoardMore } from './agentBoard.js'
 import type { TalkAsk } from './talkLedger.js'
 import type { OpenForBody } from './centralHelp.js'
+import { mergedLines, type MergedPr } from './centralOpen.js'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
 import { listAllFeedback } from './feedback.js'
 import { keysOf } from './feedbackGroups.js'
@@ -104,11 +105,14 @@ export abstract class CentralOpenChats extends CentralBaseChats {
   private async openHeldNow(): Promise<void> {
     const c = this.central()
     while (c?.held?.length) {
+      // 합친 PR은 열릴 때 다시 읽는다 (기다리는 사이 합친 것도 알리게). 자리를 본 뒤에는 기다리지 않고 바로 연다
+      const next = c.held[0]!, merged = await this.mergedFor(next)
       const r = await this.room()
       if (!r.ok) break
+      if (c.held[0] !== next) continue // 읽는 사이 순서가 바뀌었다 (chat_priority)
       const b = c.held.shift()!
       try {
-        const kid = this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b))
+        const kid = this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b, merged))
         c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`자동: 기다리던 「${b.title}」을 열었습니다 (${kid.id}, ${this.roomWhy(r)})`, `Automatic: opened the held "${b.title}" (${kid.id}, ${this.roomWhy(r)})`) })
         if (b.work) this.linkWork(c, b.work, kid)
         if (b.request) this.helped(b.request, 'taken', kid)
@@ -122,7 +126,8 @@ export abstract class CentralOpenChats extends CentralBaseChats {
     if (b.request) this.checkRequest(b.request)
     const c = this.central()
     if (c && b.work) this.checkWork(c, b.work)
-    await this.checkOpen(b) // 열기 전 겹침 (centralOpen.ts, 11/30): 겹치면 409로 중앙이 먼저 묻는다
+    const merged = await this.mergedFor(b), told = merged.length ? { merged: mergedLines(merged) } : {}
+    this.checkOpen(b, merged) // 열기 전 겹침 (centralOpen.ts, 11/30): 열린 대화와 겹치면 409로 중앙이 먼저 묻는다. 합친 PR은 알리기만 한다 (told)
     if (c && b.role === 'app' && !b.urgent) {
       const r = await this.room()
       if (!r.ok) {
@@ -131,25 +136,25 @@ export abstract class CentralOpenChats extends CentralBaseChats {
         c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`자동: 「${b.title}」을 기다리게 두었습니다 (${c.held.length}번째, ${why}). ${roomRule()}`, `Automatic: "${b.title}" is held (#${c.held.length}, ${why}). It ${roomRule()}`) })
         this.touch(c)
         if (b.request) this.helped(b.request, 'held')
-        return { held: c.held.length }
+        return { held: c.held.length, ...told }
       }
     }
-    const kid = await this.openKid(b)
+    const kid = await this.openKid(b, merged)
     if (c && b.work) this.linkWork(c, b.work, kid)
     if (b.request) this.helped(b.request, 'taken', kid)
-    return { kid }
+    return { kid, ...told }
   }
   /** 기다리는 앱 고치기의 여는 순서를 바꾼다 (chat_priority, agentHeld.ts) */ priority(b: CentralPriorityBody): CentralHeldOrder { const c = this.central(), r = moveHeld(c, b); if (c) this.touch(c); return r }
 
-  /** 하위 대화를 바로 연다. 앱 고치기에 남은 메모리가 모자라면 409 (기다리게 두기는 openOrHold) */
-  async openKid(b: CentralOpenBody): Promise<CentralKid> {
+  /** 하위 대화를 바로 연다. 앱 고치기에 남은 메모리가 모자라면 409 (기다리게 두기는 openOrHold). merged = 첫 지시에 알릴 합친 PR (openOrHold가 읽은 것) */
+  async openKid(b: CentralOpenBody, merged: MergedPr[] = []): Promise<CentralKid> {
     const c = this.central()
     if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
     if (b.role === 'app' && b.urgent) {
       // 앱 버그 · 앱이 멈춘 때만: 메모리 · 줄과 상관없이 바로 연다. 한 번에 하나
       const busy = [...this.chats.values()].find((k) => k.urgent && LIVE.has(k.state))
       if (busy) throw new WorkbenchError(409, t(`급한 앱 고치기는 한 번에 하나입니다 (「${busy.title}」 ${busy.id}). 그 대화에 이어 보내세요`, `Only one urgent app conversation at a time ("${busy.title}" ${busy.id}). Send to it with chat_send`))
-      return kidOf(this.must(this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id, urgent: true }, this.firstPrompt(b)).id))
+      return kidOf(this.must(this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id, urgent: true }, this.firstPrompt(b, merged)).id))
     }
     if (b.role === 'app') {
       const r = await this.room()
@@ -160,10 +165,10 @@ export abstract class CentralOpenChats extends CentralBaseChats {
           `No room for another app conversation (${this.roomWhy(r)}: ${names}). Wait for one to finish or send to it with chat_send`,
         ))
       }
-      return kidOf(this.must(this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b)).id))
+      return kidOf(this.must(this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b, merged)).id))
     }
     if (b.role === 'project') {
-      if (!b.project) throw new WorkbenchError(400, t('프로젝트 작성에는 project(프로젝트 id)가 필요합니다', 'role project needs project (a project id from list_projects)'))
+      if (!b.project) throw new WorkbenchError(400, t('프로젝트 작성에는 project(프로젝트 id)가 필요합니다', 'role project needs project (a project id from project_list)'))
       if (b.project === APP_RID || b.project === CENTRAL_RID) throw new WorkbenchError(400, t('연구 프로젝트 id가 아닙니다', 'Not a research project id'))
       return kidOf(this.must(this.create({ rid: b.project, text: b.task, title: b.title, scope: { kind: 'project' }, write: 'notes' }, { parent: c.id }).id))
     }
@@ -189,7 +194,7 @@ export abstract class CentralOpenChats extends CentralBaseChats {
     return n ? `\n[Feedback waiting for the agent: ${n}. Open feedback sub-conversations only if the user asks]` : ''
   }
 
-  /** 에이전트 차례인 피드백 (feedback_turns): 중앙이 「새 피드백 처리해 줘」에 어느 항목을 맡길지 고른다 */
+  /** 에이전트 차례인 피드백 (feedback_list): 중앙이 「새 피드백 처리해 줘」에 어느 항목을 맡길지 고른다 */
   feedbackTurns(): CentralFeedback {
     const fb = this.deps.feedback
     if (!fb) return { items: [] }

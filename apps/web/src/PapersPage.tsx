@@ -21,9 +21,9 @@ import { colOf, COMPACT, PaperTable, readWidths, sortPapers, TABLE, type ColId, 
 import { t, HERE } from './i18n'
 import { NoLibraryActions } from './LibraryLink'
 import { SideTabs } from './SectionToc'
-import { CHANGED, announce, PaperListSlots, PaperSide, PaperInfoPane } from './PaperInfo'
+import { CHANGED, announce, PaperSide, PaperInfoPane } from './PaperInfo'
 import { PaperOutLinks } from './PdfElsewhere'
-import { openRight, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
+import { openRight, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
@@ -151,7 +151,6 @@ const sortOf = (v: unknown): Sort | undefined => {
 // ---------- 화면 ----------
 
 export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSaved }: { filter?: PaperFilter; open?: string; rightOpen?: boolean; onSaved(m: string): void }) {
-  const chosen = useRightMode()
   const { tree } = useSubjects()
   const [data, error] = usePapers()
   const q = useQuery()
@@ -217,15 +216,12 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 정보 창이 열렸는지만 본다
   }, [picked, !!paper])
   if (open && opened) return <PaperOpen paper={opened} data={data!} ctx={ctx} rightOpen={rightOpen} onSaved={onSaved} />
-  // 오른쪽 칸: 고른 논문의 정보, 또는 에이전트 대화를 골랐을 때 그 칸. 고른 것이 없으면 칸을 두지 않는다 (빈 정보 칸을 열어 두지 않는다)
-  const side = rightOpen && (!!paper || chosen === 'agent' || chosen === 'terminal')
   const filterLabel = filter?.startsWith('subject:') ? ctx.subjectName(filter.slice(8)) : filter?.startsWith('project:') ? ctx.projectTitle(filter.slice(8)) : FILTERS.find((f) => f.id === filter)?.label
   // 표에 없는 열로 정렬하면(첫 화면 "최근 더한 논문") 무엇으로 정렬했는지 머리줄에 적는다
   const sortNote = view === 'list' && !order.includes(sort.col) ? colOf(sort.col)?.label : undefined
 
   return (
-    <main className={`stage full pl${side ? ' with-side' : ''}`} data-ui="논문">
-      <PaperListSlots picked={!!paper} hidden={rightOpen && !side} />
+    <main className={`stage full pl${rightOpen ? ' with-side' : ''}`} data-ui="논문">
       <section className="pane">
         {/* 찾기는 본문 맨 위 가운데 (10/31 시안 1절, 사이드바의 찾기를 옮김). 세 구역: 왼쪽 무엇(거르기 · 수 · 보기) · 가운데 표 · 카드 · 오른쪽 카드 정렬 (디자인 시스템 6절) */}
         <PageHead find={<PaperFind value={q} onChange={setQuery} projects={data?.projects ?? []} onSaved={onSaved} />} titleClass="pl-head-left" view={view} onView={setView}
@@ -263,7 +259,7 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
               add={<AddPaper look="row" onSaved={onSaved} onAdded={pick} />} />)}
         </div>
       </section>
-      {side && <PaperSide paper={paper} projects={data?.projects ?? []} ctx={ctx} onSaved={onSaved} />}
+      {rightOpen && <PaperSide paper={paper} projects={data?.projects ?? []} ctx={ctx} onSaved={onSaved} />}
     </main>
   )
 }

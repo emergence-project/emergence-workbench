@@ -1,4 +1,4 @@
-// PDF 쪽마다 글 뽑기 (unpdf). 친구 질문(codexCli.ts fileText)과 논문 본문 읽기(명세 87 PR 2, read_paper_text)가 같이 쓴다.
+// PDF 쪽마다 글 뽑기 (unpdf). 친구 질문(codexCli.ts fileText)과 논문 본문 읽기(명세 87 PR 2, paper_read)가 같이 쓴다.
 // 같은 파일(경로 · 바뀐 때 · 크기)을 거듭 읽으면 뽑아 둔 글을 쓴다: 에이전트가 쪽을 나눠 읽을 때 PDF를 다시 풀지 않게
 import fs from 'node:fs'
 

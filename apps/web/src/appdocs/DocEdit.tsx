@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { docHunks, mergeDoc, readSpecDoc, REPORT_PARTS, sectionAt, splitFront, withBody, type DocHunk } from '@rw/core'
+import { useEffect, useMemo, useState } from 'react'
+import { briefShown, docHunks, mergeDoc, readSpecDoc, REPORT_LINES, REPORT_PARTS, sectionAt, splitFront, withBody, type DocHunk } from '@rw/core'
 import type { AppDocFile } from '../api'
 import { InfoOrAgent } from '../AgentSide'
 import type { AutoDoc } from '../ChatChips'
@@ -7,18 +7,19 @@ import { ConceptEditor } from '../ConceptEditor'
 import { flash } from '../flash'
 import { t } from '../i18n'
 import { EditViewPick, type EditView } from '../NoteToolbar'
-import { openRight, useOwnEditsOwner, useRightSlotsOwner } from '../noteScreen'
+import { openRight, rightModeNow, setRightMode, useRightSlotsOwner, type RightMode } from '../noteScreen'
 import type { RenderOptions } from '../ObsidianMarkdown'
 import { Button, TextButton } from '../parts/Button'
 import { PaneHead } from '../parts/PageHead'
 import { usePickEditOwner } from '../pickEdit'
+import { ScreenInfoPane } from '../ScreenInfo'
 import { useDocAgent } from './claims'
 import { DocCrumb, LockMark, Sec } from './docParts'
 import { APPROVAL, openAt, PieceEdit, SpecEdit } from './SpecEdit'
 import { PART_NAMES } from './SpecParts'
 import { discardDraft, docDraft, dropDraft, keepDraft, type DocDraft } from './drafts'
 import type { DocsModel, SpecRow } from './model'
-import { BRIEF_LIMIT, briefLines, hasLine, posOf, spotOf, type Spot } from './text'
+import { hasLine, posOf, spotOf, type Spot } from './text'
 import { Changes, mergeWords, noApproval, RawLine, useSend } from './write'
 
 /**
@@ -67,9 +68,9 @@ export function unsavedWords(from: string, to: string): string {
 
 /** 아직 승인하지 않은 명세의 양식: 빈 칸과 「승인할 내용」의 줄 수 */
 function FormLine({ path, text }: { path: string; text: string }) {
-  const empty = useMemo(() => readSpecDoc(text, { file: path }).gaps.filter((g) => g !== 'long'), [path, text]), lines = useMemo(() => briefLines(splitFront(text).body), [text])
+  const empty = useMemo(() => readSpecDoc(text, { file: path }).gaps.filter((g) => g !== 'long'), [path, text]), lines = useMemo(() => briefShown(splitFront(text).body)?.lines ?? null, [text])
   const names = empty.map((g) => { const n = partNo(g); return n ? `${n} ${PART_NAMES[REPORT_PARTS[n - 1]!]}` : g })
-  return <div className="file-notice" data-ui="양식 안내"><span><b>{t('양식', 'Form')}</b> · {names.length ? `${t('빈 칸', 'Empty')}: ${names.join(' · ')}` : t('빈 칸 없음', 'No empty parts')}{lines !== null && ` · ${t(`승인할 내용(1–6) ${lines} / ${BRIEF_LIMIT}줄`, `What you approve (1–6): ${lines} / ${BRIEF_LIMIT} lines`)}${lines > BRIEF_LIMIT ? ` · ${t(`${lines - BRIEF_LIMIT}줄 넘음`, `${lines - BRIEF_LIMIT} over`)}` : ''}`}</span></div>
+  return <div className="file-notice" data-ui="양식 안내"><span><b>{t('양식', 'Form')}</b> · {names.length ? `${t('빈 칸', 'Empty')}: ${names.join(' · ')}` : t('빈 칸 없음', 'No empty parts')}{lines !== null && ` · ${t(`승인할 내용(1–6) ${lines} / ${REPORT_LINES}줄`, `What you approve (1–6): ${lines} / ${REPORT_LINES} lines`)}${lines > REPORT_LINES ? ` · ${t(`${lines - REPORT_LINES}줄 넘음`, `${lines - REPORT_LINES} over`)}` : ''}`}</span></div>
 }
 
 export function DocEdit({ model, path, title, file, row, line, spot, opts, rightOpen, attached, onSaved, onClose }: {
@@ -85,11 +86,11 @@ export function DocEdit({ model, path, title, file, row, line, spot, opts, right
   const parts = inParts(row), [open, setOpen] = useState(() => (spot ? openAt(placed.body, spot) : null))
   const { busy, write } = useSend()
   const next = useMemo(() => withBody(placed.base, body), [placed.base, body]), changed = next !== placed.base
-  const edits = useMemo(() => docHunks(placed.base, next).length + placed.missed.length, [placed, next])
   // 자리를 고치는 동안 다른 곳을 골라 「수정」을 누르면 그 자리로 옮긴다. 앞에서 고친 글은 본문에 들어 있다
   usePickEditOwner(open ? (start, text) => { const to = pickedSpot(start, text, body, parts); return to && (() => setOpen(openAt(body, to))) } : null)
-  useRightSlotsOwner(['review', 'agent'])
-  useOwnEditsOwner(edits)
+  useRightSlotsOwner(EDIT_SLOTS)
+  // 정보 칸을 보다가 편집기를 열면 내가 바꾼 곳부터 보인다. 닫으면 수정 검토가 없는 화면이라 저절로 정보로 돌아간다
+  useEffect(() => { if (rightModeNow() === 'info') setRightMode('review') }, [])
   const doc = useMemo<AutoDoc>(() => (changed ? { file: path, title: `${t('고치는 중', 'Editing')} · ${title}`, text: unsavedWords(placed.base, next) } : attached), [changed, path, title, placed.base, next, attached.title]) // eslint-disable-line react-hooks/exhaustive-deps -- attached는 그릴 때마다 새 것이다
   const agent = useDocAgent(model.admin, doc, onSaved)
   const edit = (b: string) => { setBody(b); setKept(keepDraft({ path, title, base: placed.base, body: b, at: Date.now(), ...(placed.missed.length && { missed: placed.missed }) })) }
@@ -127,12 +128,14 @@ export function DocEdit({ model, path, title, file, row, line, spot, opts, right
       {!open ? <ConceptEditor key={placed.n} initial={body} options={opts} editView={view} at={placed.at} label={t('글의 본문', 'Doc text')} hint={t('본문을 적습니다.', 'Write the text.')} onChange={edit} onSave={() => void save()} onCancel={(dirty) => { if (!dirty && !changed) onClose() }} />
         : parts ? <SpecEdit key={placed.n} {...shared} open={open} onWrite={(n) => setOpen(openAt(body, { n, i: 0 }))} /> : <PieceEdit key={placed.n} {...shared} open={open} />}
     </section>
-    {rightOpen && <InfoOrAgent ui="수정 검토" infoClass="about-rs" ownSlots={false} onSaved={onSaved} agent={agent}>
+    {rightOpen && <InfoOrAgent ui="앱 문서 정보" infoClass="about-rs" ownSlots={false} onSaved={onSaved} agent={agent} review={<>
       <div className="rs-head rs-name"><span className="rs-name-t">{t('수정 검토', 'Edit review')}</span></div>
       <div className="rs-scroll"><div className="note-info about-info ad-info" data-ui="내 수정">
         <Changes from={placed.base} to={next} />
         {placed.missed.length > 0 && <Sec ui="얹지 못한 곳" name={t('얹지 못한 내 글', 'My text that could not be placed')} n={placed.missed.length}>{placed.missed.map((h, n) => <div key={n} className="kcard-diff ad-hunk">{h.add.map((l, i) => <RawLine key={i} text={l} />)}</div>)}</Sec>}
-      </div></div>
+      </div></div></>}>
+      <ScreenInfoPane page="docs" name={title} />
     </InfoOrAgent>}
   </main>
 }
+const EDIT_SLOTS: RightMode[] = ['info', 'review', 'agent']

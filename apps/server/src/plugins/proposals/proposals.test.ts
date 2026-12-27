@@ -231,16 +231,34 @@ describe('검수와 사용자의 답', () => {
     expect(listReports(old)[0]).toMatchObject({ kind: '디자인', type: '제안', evidence: [{ kind: '그림', text: 'shots/a.png' }], state: '올림', screen: { reasons: ['재현됨'] } })
   })
 
-  it('하나라도 틀리면 아무것도 쓰지 않고, 올림은 한 검수에 5건까지', () => {
+  it('하나라도 틀리면 아무것도 쓰지 않는다', () => {
     const dir = fresh()
     const ids = [...'abcdefg'].map((c, i) => addReport(dir, body({ chat: c }), at(10, i)).id)
     expect(() => screenReports(dir, 's', [{ id: ids[0]!, verdict: '올림', reasons: ['x'] }, { id: ids[1]!, verdict: '거름', reasons: ['x'] }], at(22))).toThrow(/기준 번호/)
     expect(() => screenReports(dir, 's', [{ id: ids[0]!, verdict: '합침', reasons: ['x'] }], at(22))).toThrow(/합칠 곳/)
     expect(() => screenReports(dir, 's', [{ id: 'r-20260101-000000-zz', verdict: '올림', reasons: ['x'] }], at(22))).toThrow(/없습니다/)
     expect(fs.existsSync(path.join(dir, 'screening'))).toBe(false)
-    expect(() => screenReports(dir, 's', ids.slice(0, 6).map((id) => ({ id, verdict: '올림' as const, reasons: ['x'] })), at(22))).toThrow(/5건/)
-    screenReports(dir, 's', ids.slice(0, 4).map((id) => ({ id, verdict: '올림' as const, reasons: ['x'] })), at(22))
-    expect(() => screenReports(dir, 's', ids.slice(4, 6).map((id) => ({ id, verdict: '올림' as const, reasons: ['x'] })), at(22, 5))).toThrow(/이미 4건/)
+  })
+
+  it('올림에는 수 한도가 없다: 한 검수에서 여섯 건 이상을 한 번에도, 나눠서도 올린다 (12/28)', () => {
+    const dir = fresh()
+    const ids = [...'abcdefghi'].map((c, i) => addReport(dir, body({ chat: c }), at(10, i)).id)
+    const raise = (xs: string[]) => xs.map((id) => ({ id, verdict: '올림' as const, reasons: ['재현됨'] }))
+    expect(screenReports(dir, 's', raise(ids.slice(0, 7)), at(22))).toEqual({ saved: 7, raised: 7 })
+    expect(screenReports(dir, 's', raise(ids.slice(7)), at(22, 5)).raised).toBe(2)
+    expect(listReports(dir).map((r) => r.state)).toEqual(ids.map(() => '올림'))
+  })
+
+  it('전에 수가 넘쳐 보류된 보고는 두 번 보류됐어도 다음 검수가 읽고 모두 올릴 수 있다 (12/28)', () => {
+    const dir = fresh()
+    const ids = [...'abcdef'].map((c, i) => addReport(dir, body({ chat: c }), at(10, i)).id)
+    const judge = (verdict: '보류' | '올림') => ids.map((id) => ({ id, verdict, reasons: [verdict === '보류' ? '올림이 5건을 넘음' : '재현됨'] }))
+    screenReports(dir, 's1', judge('보류'), at(20))
+    screenReports(dir, 's2', judge('보류'), at(21))
+    const text = queueText({ reports: listReports(dir), feedback: [], chat: 's3' })
+    for (const id of ids) expect(text).toContain(`## ${id} `)
+    expect(text).toContain('수 때문에 보류한 보고도 기준으로 다시 판정한다')
+    expect(screenReports(dir, 's3', judge('올림'), at(22)).raised).toBe(6)
   })
 
   it('받기: 원문 날짜 파일에 항목 하나 (남긴 이 에이전트), 그 키를 적는다', () => {
@@ -335,7 +353,7 @@ describe('검수와 사용자의 답', () => {
     judge(shown(two), '거름', 5)
     const three = read()
     expect(shown(three)).toEqual(ids.slice(60))
-    expect(three).toMatch(/^# 검수할 보고 5건 \(/)
+    expect(three).toMatch(/^# 검수할 보고 5건\n/)
     expect(three).not.toContain('더 기다린다')
     judge(shown(three), '거름', 10)
     expect(shown(read())).toEqual([])
@@ -437,12 +455,13 @@ describe('검수를 여는 조건', () => {
     expect(screenDue({ reports: reportsOf(dir), runs: [], now: at(22), perDay: DAY }).why).toBe('empty')
     expect(screenDue({ reports: reportsOf(dir), runs: [], now: at(22), perDay: DAY, manual: true }).open).toBe(true)
   })
-  it('검수 지시에 기준 다섯과 올림 상한이 있고, 명령은 쓰지 않게 한다', () => {
+  it('검수 지시에 기준 다섯이 있고 올림의 수 한도는 없으며, 명령은 쓰지 않게 한다', () => {
     expect(screenPrompt(1)).not.toMatch(/gh pr/)
     const p = screenPrompt(3)
     expect(p).toContain('feedback_reports')
     expect(p).toContain('feedback_screen')
-    expect(p).toMatch(/올림은 이번 검수에 5건까지/)
+    expect(p).toContain('기준에 맞으면 모두 올린다. 올리는 수에는 한도가 없고, 수 때문에 보류하지 않는다')
+    expect(p).not.toMatch(/5건까지/)
     for (const c of PROPOSAL_CRITERIA) expect(p).toContain(`${c.n}. ${c.ko}`)
     expect(p).toMatch(/30건까지 준다.*다시 읽는다/)
   })
@@ -502,7 +521,8 @@ describe('MCP 도구', () => {
     // 검수 대화는 보고하지 않는다, 대화가 정해지지 않은 연결에는 보고 도구가 없다
     const screen = await connect(app, { appChat: 'chat-8', screen: true })
     const sn = (await screen.listTools()).tools.map((t) => t.name)
-    expect(sn).toEqual(expect.arrayContaining(['feedback_reports', 'feedback_screen']))
+    expect(sn).toEqual(expect.arrayContaining(['feedback_reports', 'feedback_screen', 'feedback_accept']))
+    expect(names).not.toContain('feedback_accept')
     // 갱신 전에 열린 검수 대화는 첫 지시의 옛 기준 번호를 갖고 있다: 번호마다 뜻을 칸 설명에 적는다
     const props = JSON.stringify((await screen.listTools()).tools.find((x) => x.name === 'feedback_screen')!.inputSchema)
     for (const c of PROPOSAL_CRITERIA) expect(props).toContain(`${c.n} = ${c.short}`)

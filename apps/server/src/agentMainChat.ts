@@ -41,7 +41,7 @@ const MAIN_TEXT = '이 프로젝트의 주 대화입니다. 프로젝트 기본 
 const MAIN_ROLE = 'You are this project\'s main conversation: responsible for managing this project, as the central conversation manages the app (setup, basic upkeep, checking how the other conversations of this project are doing).'
 const MAIN_RULES = [
   'Keep durable facts in the project files (records, to-dos, decisions), not only in this conversation: archiving this conversation must lose nothing.',
-  'The user asks you about any task of this project. Do short work yourself: read_task, then report_task and record_run with its taskId when no conversation holds the task. For longer work, open a sub-conversation with chat_open; for an existing task that no conversation holds, pass its taskId and do not copy what the task file says.',
+  'The user asks you about any task of this project. Do short work yourself: task_read, then task_report and task_run_add with its taskId when no conversation holds the task. For longer work, open a sub-conversation with chat_open; for an existing task that no conversation holds, pass its taskId and do not copy what the task file says.',
   'You do not answer for or change other conversations. Do not decide research directions or topic value; the user does.',
 ]
 export const MAIN_TASK = [
@@ -54,7 +54,7 @@ export const MAIN_TASK = [
 ].join('\n')
 /**
  * 지식 라이브러리의 주 대화 (12/25 사용자 결정 「지식 주 대화 하나가 문헌도 맡는다, 필요하면 다시 본다」): 개념노트와 논문(문헌)을 함께 맡는다.
- * 논문에는 따로 대화가 속할 곳이 없고, 라이브러리 대화가 search_library · read_paper_text로 논문을 읽는다
+ * 논문에는 따로 대화가 속할 곳이 없고, 라이브러리 대화가 library_search · paper_read로 논문을 읽는다
  */
 const LIBRARY_TEXT = '지식 라이브러리(개념노트 · 문헌)의 주 대화입니다. 기본 점검부터 해 주세요.'
 const LIBRARY_ROLE = 'You are the knowledge library\'s main conversation: responsible for managing the shared library of concept notes and papers (literature), as a project\'s main conversation manages that project (basic upkeep, checking how the other library conversations are doing).'
@@ -62,7 +62,7 @@ export const LIBRARY_TASK = [
   LIBRARY_ROLE,
   'First run a basic check of the library and report it in Korean:',
   '1. Check the concept notes with library_check and summarize each list it returns.',
-  '2. Look over the papers with search_library (kind: paper): note papers without a PDF, a year or authors, and papers that no concept note or project uses, as far as the tools show.',
+  '2. Look over the papers with library_search (kind: paper): note papers without a PDF, a year or authors, and papers that no concept note or project uses, as far as the tools show.',
   '3. Propose fixes, most useful first. Make only the fixes the user approves.',
   ...MAIN_RULES,
 ].join('\n')

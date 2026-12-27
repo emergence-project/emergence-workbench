@@ -119,7 +119,7 @@ describe('C2: 서버가 읽기 전용 작업의 모든 쓰기를 거절한다', 
     expect(fs.readdirSync(dir()).sort()).toEqual(Object.keys(READ_ONLY).map((id) => `${id}.md`).sort())
   })
 
-  it('MCP report_task · checkpoint_task도 거절하고, list_tasks · read_task는 읽기 전용이라고 알린다', async () => {
+  it('MCP task_report · task_checkpoint도 거절하고, task_list · task_read는 읽기 전용이라고 알린다', async () => {
     writeAll()
     const inject = (async (input: string | URL, init?: RequestInit) => {
       const u = new URL(String(input))
@@ -132,18 +132,18 @@ describe('C2: 서버가 읽기 전용 작업의 모든 쓰기를 거절한다', 
     await c.connect(b)
     const textOf = (r: Awaited<ReturnType<Client['callTool']>>) => (r.content as { type: string; text: string }[])[0]!.text
     const project = 'sample-research'
-    const list = JSON.parse(textOf(await c.callTool({ name: 'list_tasks', arguments: { project } }))) as { tasks: { id: string; state?: string; readOnly?: { reason: string } }[] }
+    const list = JSON.parse(textOf(await c.callTool({ name: 'task_list', arguments: { project } }))) as { tasks: { id: string; state?: string; readOnly?: { reason: string } }[] }
     for (const [id, f] of Object.entries(READ_ONLY)) {
       const row = list.tasks.find((t) => t.id === id)!
       expect(row.readOnly?.reason, id).toBe(f.reason)
       expect(row.state, id).toBeUndefined()
-      const read = JSON.parse(textOf(await c.callTool({ name: 'read_task', arguments: { project, id } }))) as { hash: string; state?: string; readOnly: { errors: { line: number }[] } }
+      const read = JSON.parse(textOf(await c.callTool({ name: 'task_read', arguments: { project, id } }))) as { hash: string; state?: string; readOnly: { errors: { line: number }[] } }
       expect(read.readOnly.errors[0]!.line, id).toBe(f.line)
       expect(read.state, id).toBeUndefined()
       const calls = [
-        { name: 'report_task', arguments: { project, id, baseHash: read.hash, kind: 'result', conclusion: '같다', endCheck: 'pass', summary: '요약', evidence: '근거' } },
-        { name: 'report_task', arguments: { project, id, baseHash: read.hash, kind: 'proposal', endCondition: ['조건'] } },
-        { name: 'checkpoint_task', arguments: { project, id, baseHash: read.hash, text: '지금' } },
+        { name: 'task_report', arguments: { project, id, baseHash: read.hash, kind: 'result', conclusion: '같다', endCheck: 'pass', summary: '요약', evidence: '근거' } },
+        { name: 'task_report', arguments: { project, id, baseHash: read.hash, kind: 'proposal', endCondition: ['조건'] } },
+        { name: 'task_checkpoint', arguments: { project, id, baseHash: read.hash, text: '지금' } },
       ]
       for (const call of calls) {
         const r = await c.callTool(call)

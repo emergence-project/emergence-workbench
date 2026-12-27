@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { store } from './store'
 import { t } from './i18n'
+import { isRightMode, openRight, type RightMode } from './rightSide'
 
 /**
  * 노트 화면(10/5 시안 "노트 화면")이 여러 부품에 걸쳐 함께 쓰는 작은 상태:
@@ -20,50 +21,23 @@ export function tiny<T>(initial: T) {
 
 // ---------- 오른쪽 사이드바 갈래 ----------
 
-/**
- * 정보 · 기록 · 수정 검토 · 에이전트 (10/22 안 A: 에이전트 패널도 오른쪽 사이드바의 탭) · 터미널 (이 컴퓨터에서 연 화면만, TerminalPane.tsx).
- * 수정 검토(review, 12/1 사용자 결정 「정보 = 지금 상태와 지난 이력, 기록 = 대화, 아직 정하지 않은 고침은 따로」): 지금 연 문서의 기다리는 제안 · 에이전트 고침
- */
-export type RightMode = 'info' | 'records' | 'review' | 'agent' | 'terminal' | ExtMode
-/** 확장이 낸 칸 (plugins/index.tsx의 railPane): ext:<확장 id>. 다시 열 때 기억하지 않는다 */
-export type ExtMode = `ext:${string}`
-export const isExtMode = (x: string): x is ExtMode => x.startsWith('ext:')
-/** 레일에 버튼이 있는 칸 (터미널은 없다) */
-const isSlot = (x: string): x is RightMode => x === 'info' || x === 'records' || x === 'review' || x === 'agent' || isExtMode(x)
-export const normalizeRightMode = (value: string): RightMode => value === 'info' ? 'info' : 'records'
-const MODE_KEY = 'rw-right-mode'
-const mode = tiny<RightMode>(normalizeRightMode(store.get<string>(MODE_KEY, 'info')))
-/** 에이전트 · 터미널 탭은 기억하지 않는다: 다시 열면 정보나 기록에서 시작한다(예전 패널도 닫힌 채 시작했다) */
-export function setRightMode(m: RightMode) { mode.set(m); if (m === 'info' || m === 'records') store.set(MODE_KEY, m) }
-export const useRightMode = () => useSyncExternalStore(mode.subscribe, mode.get, mode.get)
-/** 터미널 갈래에서 나간다: 마지막에 본 정보 · 기록으로. 터미널 갈래에는 갈래 아이콘 줄이 없어 닫기 단추(TerminalPane.tsx의 SideTerminalClose)가 부른다 */
-export const leaveTerminal = () => setRightMode(normalizeRightMode(store.get<string>(MODE_KEY, 'info')))
-/** 지금 고른 갈래 (OPEN_RIGHT를 듣는 쪽이 읽는다) */
-export const rightModeNow = () => mode.get()
+// 어느 칸이 열렸는지는 화면 종류마다 하나로 기억한다 (rightSide.ts)
+export { isExtMode, leaveTerminal, openRight, rightModeNow, setRightMode, useRightMode, type ExtMode, type RightMode } from './rightSide'
 
 /** 지금 화면의 오른쪽 사이드바가 가진 칸 (열려 있는 사이드바가 알린다. 닫혀 있으면 null이고 오른쪽 레일은 화면 종류의 기본 칸을 쓴다) */
 const slots = tiny<string>('')
 export function publishRightSlots(next: RightMode[] | null) { slots.set(next ? next.join(',') : '') }
-export const useRightSlots = (): RightMode[] | null => { const s = useSyncExternalStore(slots.subscribe, slots.get, slots.get); return s ? s.split(',').filter(isSlot) : null }
+export const useRightSlots = (): RightMode[] | null => { const s = useSyncExternalStore(slots.subscribe, slots.get, slots.get); return s ? s.split(',').filter(isRightMode) : null }
 /** 지금 화면에 열린 것의 기록 중 내 차례 수: 오른쪽 레일 기록 버튼의 주황 배지 (11/30, 지금은 PDF 화면이 알린다) */
 const recordsTurn = tiny<number>(0)
 export const useRecordsTurn = () => useSyncExternalStore(recordsTurn.subscribe, recordsTurn.get, recordsTurn.get)
 export function useRecordsTurnOwner(n: number) { useEffect(() => { recordsTurn.set(n); return () => recordsTurn.set(0) }, [n]) }
-/** 아직 저장하지 않은 내 수정의 수 (앱 문서의 편집기가 알린다, 12/27): 「수정 검토」 단추를 흐리지 않게 둔다. 내 차례가 아니어서 배지는 없다 */
-const ownEdits = tiny<number>(0)
-export const useOwnEdits = () => useSyncExternalStore(ownEdits.subscribe, ownEdits.get, ownEdits.get)
-export function useOwnEditsOwner(n: number) { useEffect(() => { ownEdits.set(n); return () => ownEdits.set(0) }, [n]) }
-/** 사이드바는 열려 있지만 보일 것이 없다 (논문 목록에서 아무것도 고르지 않았을 때): 오른쪽 레일이 어느 칸에도 불을 켜지 않는다 */
-const hidden = tiny<boolean>(false)
-export const useRightHidden = () => useSyncExternalStore(hidden.subscribe, hidden.get, hidden.get)
-export const rightHiddenNow = () => hidden.get()
-export function useRightHiddenOwner(v: boolean) { useEffect(() => { hidden.set(v); return () => hidden.set(false) }, [v]) }
 /** 열려 있는 동안 자기 칸을 알린다. null이면 알리지 않는다(바깥 화면이 대신 알릴 때) */
 export function useRightSlotsOwner(list: RightMode[] | null) {
   const key = list ? list.join(',') : null
   useEffect(() => {
     if (key === null) return
-    publishRightSlots(key ? key.split(',').filter(isSlot) : null)
+    publishRightSlots(key ? key.split(',').filter(isRightMode) : null)
     return () => publishRightSlots(null)
   }, [key])
 }
@@ -95,13 +69,6 @@ export async function toggleInfoEditing() {
 const recordsWide = tiny<(() => void) | null>(null)
 export const useRecordsWide = () => useSyncExternalStore(recordsWide.subscribe, recordsWide.get)
 export const setRecordsWide = (open: (() => void) | null) => recordsWide.set(open)
-
-/** 오른쪽 사이드바를 열고 그 갈래를 보여 달라 (App.tsx가 듣는다) */
-export const OPEN_RIGHT = 'rw:open-right'
-export function openRight(m: RightMode) {
-  setRightMode(m)
-  window.dispatchEvent(new CustomEvent(OPEN_RIGHT))
-}
 
 // ---------- 절 목차 ----------
 

@@ -129,7 +129,7 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
   it('명령 줄의 값', () => {
     expect(toml({ 'a b': ['x"y', true, 3] })).toBe('{ "a b" = ["x\\"y", true, 3] }')
     expect(codexBoxArgs({}, ['TOKEN'], { TMPDIR: '/t' }, true).filter((x) => x !== '-c')).toEqual([`default_permissions="${CODEX_PROFILE}"`, `permissions={ "${CODEX_PROFILE}" = {  } }`, 'features.network_proxy=true', 'features.plugins=false', 'features.apps=false', expect.stringMatching(/^shell_environment_policy=\{ "inherit" = "all", "exclude" = \["TOKEN", .*"SSH_AUTH_SOCK".*\], "set" = \{ "TMPDIR" = "\/t" \} \}$/)])
-    expect(codexBoxBrief({ app: false, readOnly: false, pinned: false, net: { sites: [], search: false }, ask: true, folders: '' })).toContain('commit_files')
+    expect(codexBoxBrief({ app: false, readOnly: false, pinned: false, net: { sites: [], search: false }, ask: true, folders: '' })).toContain('file_commit')
     // 폴더 옮기기 · 지우기가 막히는 한계를 미리 알린다. 읽기만 하는 대화에는 쓸 폴더가 없어 적지 않는다
     const told = (pinned: boolean, readOnly = false) => codexBoxBrief({ app: false, readOnly, pinned, net: { sites: [], search: false }, ask: true, folders: '' })
     expect([told(true).includes('Folders there cannot be renamed or deleted'), told(false).includes('other folders can'), told(false).includes('Folders there cannot'), told(true, true).includes('renamed')]).toEqual([true, true, false, false])
@@ -226,7 +226,7 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
   describe('이음쇠', () => {
     it('연결부가 싣는 옛 샌드박스 값을 빼고 묶음의 이름을 싣는다', () => {
       const got = shim.toCodex({ id: 1, method: 'thread/start', params: { cwd: '/w', environments: [], unknown: 1, sandbox: 'danger-full-access', approvalPolicy: 'never', config: { skills: { config: [] }, mcp_servers: { a: {}, workbench: { url: 'u' } }, projects: { '/r': { trust_level: 'trusted' } }, features: { x: true, cwd_relative_turn_diffs: false }, hooks: {}, sandbox_mode: 'x', 'permissions.a': 1, default_permissions: 'b' } } }, 'n', '/here', ['user.one'])
-      expect(got).toEqual({ opens: true, send: { id: 1, method: 'thread/start', params: { cwd: '/w', config: { skills: { config: [] }, mcp_servers: { 'user.one': { enabled: false }, workbench: { url: 'u' } }, features: { cwd_relative_turn_diffs: false }, projects: { '/w': { trust_level: 'untrusted' }, '/r': { trust_level: 'untrusted' }, '/here': { trust_level: 'untrusted' } } }, permissions: 'n', approvalPolicy: shim.APPROVAL, approvalsReviewer: 'user' } } })
+      expect(got).toEqual({ opens: true, send: { id: 1, method: 'thread/start', params: { cwd: '/w', config: { skills: { config: [] }, mcp_servers: { 'user.one': { enabled: false }, workbench: { url: 'u' } }, 'features.cwd_relative_turn_diffs': false, projects: { '/w': { trust_level: 'untrusted' }, '/r': { trust_level: 'untrusted' }, '/here': { trust_level: 'untrusted' } } }, permissions: 'n', approvalPolicy: shim.APPROVAL, approvalsReviewer: 'user' } } })
       expect(shim.toCodex({ id: 2, method: 'turn/start', params: { threadId: 't', sandboxPolicy: { type: 'dangerFullAccess' }, runtimeWorkspaceRoots: ['/'] } }, 'n').send!.params).toEqual({ threadId: 't', permissions: 'n', approvalPolicy: shim.APPROVAL, approvalsReviewer: 'user' })
       for (const method of ['model/list', 'initialized', 'thread/compact/start']) expect(shim.toCodex({ id: 3, method }, 'n'), method).toEqual({})
       expect(shim.toCodex({ id: 3, result: {} }, 'n')).toEqual({})
@@ -297,9 +297,25 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
         expect(await end).toBe(1)
       } finally { p.kill() }
     })
+    it('대화를 연 답을 넘긴 뒤에 다른 MCP 서버가 떠도 끝내고, 앱이 까닭을 가를 글을 남긴다', async () => {
+      const codex = path.join(tmp, 'late.mjs')
+      fs.writeFileSync(codex, `#!${process.execPath}
+import readline from 'node:readline'
+readline.createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l); if (m.method === 'config/read') return console.log(JSON.stringify({ id: m.id, result: { config: {} } })); console.log(JSON.stringify({ id: m.id, result: { activePermissionProfile: { id: m.params.permissions } } })); console.log(JSON.stringify({ method: 'mcpServer/startupStatus/updated', params: { name: 'other\\nlogin required', status: 'starting' } })) })
+`, { mode: 0o755 })
+      const p = spawn(new URL('../codexbox/codex', import.meta.url).pathname, ['app-server'], { env: { ...process.env, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin: codex, name: 'n', args: [] }) }, stdio: ['pipe', 'pipe', 'pipe'] })
+      let out = '', err = ''
+      p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { err += d })
+      const end = new Promise((ok) => p.on('close', ok))
+      p.stdin.write(`${JSON.stringify({ id: 1, method: 'thread/start', params: { cwd: '/w' } })}\n`)
+      expect(await end).toBe(1)
+      expect(JSON.parse(out)).toMatchObject({ id: 1, result: { activePermissionProfile: { id: 'n' } } })
+      expect(unboxedWhy(err)).toBe('mcp')
+      expect(err).toContain('"other_login_required"') // 이름의 줄바꿈 · 띄어쓰기는 앱이 오류의 까닭을 가르는 글에 섞이지 않는다
+    })
   })
 
-  describe('commit_files', () => {
+  describe('file_commit', () => {
     const named = (repo: string) => { for (const [k, v] of [['user.name', 't'], ['user.email', 't@example.com']]) execFileSync('git', ['-C', repo, 'config', k!, v!]) } // 커밋하는 사람이 정해지지 않은 컴퓨터(CI)에서도 돈다
     const canBox = process.platform !== 'darwin' || process.env.SANDBOX_RUNTIME === '1' || (() => { try { execFileSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)', '/usr/bin/true'], { stdio: 'ignore' }); return true } catch { return false } })()
     it('저장소 안의 경로만 받고 .git · workbench/는 거절한다', async () => {

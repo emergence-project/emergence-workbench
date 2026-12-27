@@ -122,15 +122,15 @@ afterAll(async () => {
 })
 
 describe('독립 검산 (명세 110)', () => {
-  it('C1 첫 말과 read_task에 자료만 있고 원래 대화 · 작성자 · 판정 · 앞선 검산 · 3절이 없다', async () => {
+  it('C1 첫 말과 task_read에 자료만 있고 원래 대화 · 작성자 · 판정 · 앞선 검산 · 3절이 없다', async () => {
     const { chat, prompt } = await opened(first, { criterion: 'rtol 1e-2' })
     for (const x of ['지수가 0.23이다', 'L=32', 'python run.py --seed 1', '0.23', 'rtol 1e-2', 'results/out.csv']) expect(prompt).toContain(x)
-    const c = await client(chat), r = JSON.stringify((await c.callTool({ name: 'read_task', arguments: { project: RID, id: taskId } })).content)
+    const c = await client(chat), r = JSON.stringify((await c.callTool({ name: 'task_read', arguments: { project: RID, id: taskId } })).content)
     expect(r).toContain('지수가 0.23이다')
     const seen = JSON.stringify((await chatOf(chat)).items)
     for (const s of SECRETS) { expect(prompt).not.toContain(s); expect(r).not.toContain(s); expect(seen).not.toContain(s) }
     // 다른 작업을 물어도 맡은 것만
-    expect(JSON.stringify((await c.callTool({ name: 'read_task', arguments: { project: RID, id: '2026-01-01-old' } })).content)).not.toContain('비밀 결론')
+    expect(JSON.stringify((await c.callTool({ name: 'task_read', arguments: { project: RID, id: '2026-01-01-old' } })).content)).not.toContain('비밀 결론')
     // 누를 때마다 새 대화, 부모 없음, 사용자만
     const again = await opened(first)
     expect(again.chat).not.toBe(chat)
@@ -138,11 +138,11 @@ describe('독립 검산 (명세 110)', () => {
     expect((await check(first, {}, AGENT)).statusCode).toBe(403)
   })
 
-  it('C2 도구는 record_run · wake_later · chat_title과 읽기만 남고', async () => {
+  it('C2 도구는 task_run_add · wake_later · chat_title과 읽기만 남고', async () => {
     const { chat } = await opened(first), c = await client(chat), tools = (await c.listTools()).tools
-    expect(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name).filter((x) => !['wake_later', 'chat_title'].includes(x))).toEqual(['record_run'])
-    expect(tools.map((t) => t.name)).not.toContain('list_tasks')
-    expect(c.getInstructions()).not.toContain('report_task')
+    expect(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name).filter((x) => !['wake_later', 'chat_title'].includes(x))).toEqual(['task_run_add'])
+    expect(tools.map((t) => t.name)).not.toContain('task_list')
+    expect(c.getInstructions()).not.toContain('task_report')
     const row = await chatOf(chat)
     expect(row.asked).toEqual({ kind: 'run-check', task: taskId, run: first })
   })

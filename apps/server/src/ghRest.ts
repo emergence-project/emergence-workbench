@@ -2,7 +2,7 @@
  * GitHub의 GraphQL 호출 한도가 찼을 때 PR과 검사를 REST로 읽는다 (12/27 피드백 「app_checks」).
  * gh pr list · gh pr checks · gh pr view는 GraphQL이고, gh api repos/…는 REST다. 두 한도는 따로 센다: GraphQL이 차도 REST로는 읽힌다.
  * 평소에는 쓰지 않는다: 부르는 수가 더 많다. 둘 다 찼으면 풀리는 때를 적은 GhLimited(429)를 던진다.
- * 쓰는 곳: app_checks(appWorktree.ts), 중앙 gh_read(centralGh.ts). 합치기 관문(highRisk.ts)은 쓰지 않는다
+ * 쓰는 곳: app_checks(appWorktree.ts), 중앙 github_read(centralGh.ts). 합치기 관문(highRisk.ts)은 쓰지 않는다
  */
 import { z } from 'zod'
 import { t } from './i18n.js'
@@ -23,7 +23,7 @@ export class GhLimited extends WorkbenchError {
 }
 
 /** gh 오류의 글. message에는 명령의 인자(브랜치 이름)도 들어 있어 stderr가 있으면 그것만 본다 */
-function errText(e: unknown): string {
+export function errText(e: unknown): string {
   const { stderr, message } = z.object({ stderr: z.string().optional().catch(undefined), message: z.string().optional().catch(undefined) }).catch({}).parse(e)
   return stderr?.trim() ? stderr : message ?? ''
 }

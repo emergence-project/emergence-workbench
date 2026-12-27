@@ -178,6 +178,7 @@ try {
   // 못 그린 tikz는 그림 주소가 422로 답한다 (그림 화면의 TeX 묻는 줄 그림, 12/14)
   const expected = (m) => (/\/pdf(\?|$)/.test(m.location().url ?? '') && m.text().includes('404'))
     || expectedRefusal(m)
+    || (current === 'concept-figure-missing' && /\/api\/concepts\/asset\?/.test(m.location().url ?? '') && m.text().includes('404'))
     || (/\/api\/figures\/file\?id=[^&]*\.tikz/.test(m.location().url ?? '') && m.text().includes('422'))
   const watchErrors = (p) => {
     p.on('pageerror', (e) => problems.push(`${current}: ${e.message}`))
@@ -292,6 +293,19 @@ try {
     if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-(.*-(done|stuck|merged|unsure)|entrust-.*|status-text|ask-talk|specs)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
+    if (name === 'concept-figure-missing') {
+      await page.goto('about:blank')
+      await page.route(/\/api\/concepts\/asset\?/, (route) => route.fulfill({ status: 404, json: { error: 'no file' } }))
+      await page.route(/\/api\/concepts\/planar-graph$/, async (route) => { const response = await route.fetch(); const json = await response.json(); await route.fulfill({ response, json: { ...json, body: `![[two-level.svg|500]]\n\n${json.body}` } }) })
+    }
+    if (name === 'note-figure-repo') {
+      await page.goto('about:blank')
+      await page.route(/\/manuscript\/part\?file=/, async (route) => {
+        if (route.request().method() !== 'GET') return route.continue()
+        const response = await route.fetch(), json = await response.json()
+        await route.fulfill({ response, json: { ...json, content: `![${options.lang === 'en' ? 'A figure in another folder' : '다른 폴더의 그림'}](../../figures/project.svg)\n\n${json.content}` } })
+      })
+    }
     // 앞 그림에서 고른 글 · 열린 칸이 남지 않게 새로 연다 (고른 글 위를 다시 끌면 글 옮기기가 된다)
     if (name.startsWith('note-select')) await page.goto('about:blank')
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게
@@ -418,7 +432,7 @@ try {
         }
       }
     }
-    // 대화 안 작업물 카드 (12/8): 끝난 대화({done})가 그림 · 표 둘을 건넨 것으로 한다. 예제 실행기는 add_output을 부르지 않아 앱 API로 그 대화 이름으로 건네고, 찍은 뒤 지운다(아래)
+    // 대화 안 작업물 카드 (12/8): 끝난 대화({done})가 그림 · 표 둘을 건넨 것으로 한다. 예제 실행기는 output_add를 부르지 않아 앱 API로 그 대화 이름으로 건네고, 찍은 뒤 지운다(아래)
     if (name.startsWith('agent-output-') && done) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-shot-out-'))
       const en = options.lang === 'en'
@@ -870,6 +884,26 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
       })
     }
+    if (name.startsWith('agent-accept-card') && done) {
+      // 받기 카드 (12/27): 위와 같이 대화 응답만 바꾼다. done = 일부를 받은 줄 · 받지 않은 줄
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const reports = [
+        { id: 'r-20261227-100000-aaaaaa', type: '수정', kind: '버그', importance: '높음', what: en ? 'The notice about a failed save shows twice.' : '저장 실패 알림이 두 번 뜬다.' },
+        { id: 'r-20261227-100500-bbbbbb', type: '제안', kind: '도구 · 기능 필요', importance: '중간', what: en ? 'An agent cannot mark a done condition that only the user can check, so the task looks unfinished.' : '에이전트가 확인할 수 없는 완료 조건에 「사용자가 확인」 표시를 둘 수 없어, 끝난 작업이 끝나지 않은 것으로 보인다.' },
+        { id: 'r-20261227-101000-cccccc', type: '질문', kind: '작업 환경', importance: '낮음', what: en ? 'Should /usage show the Codex account too?' : '/usage에 Codex 계정도 보일까?' },
+      ]
+      const card = { kind: 'accept', at, id: 'shot-accept-1', reports }
+      const cards = name === 'agent-accept-card' ? [card]
+        : [{ ...card, answer: 'accepted', answeredAt: at, done: reports.slice(0, 2).map((r) => ({ id: r.id, key: `2026-12-27 10:20 ${r.id}` })), failed: [{ id: 'r-20261227-101000-cccccc', why: en ? 'Cannot accept a report that is Dropped' : '거름 상태의 보고에는 받음을 할 수 없습니다' }] }, { ...card, id: 'shot-accept-2', answer: 'dropped', answeredAt: at }]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
+      })
+    }
     if (name.includes('agent-feedback-card') && central) {
       // 피드백 카드 (12/1): 중앙이 feedback_add로 남기려는 글이 카드로 떠 있는 것처럼(done은 올린 것 하나 · 올리지 않은 것 하나) 중앙 대화 응답만 바꾼다
       await page.goto('about:blank') // 앞 화면과 같은 주소라 새 문서로 열어야 대화를 다시 받는다 (고치던 글도 비운다)
@@ -897,7 +931,7 @@ try {
       const en = options.lang === 'en'
       // 프로젝트 대화의 노트 고치기(「늘」을 주는 물음)와 앱 고치기 대화의 푸시(꼭 매번 묻는 물음: 「늘」 없음). why = 중앙이 사용자에게 남기는 까닭
       const asks = {
-        [kidplan]: { ask: { kind: 'ask', at, id: 'shot-kid-edit', tool: 'mcp__workbench__edit_note', summary: 'workbench/topics/kempe/list-coloring/note.md', does: 'edit' }, why: en ? 'changing research or concept notes' : '연구 노트 · 개념 노트 변경 확정' },
+        [kidplan]: { ask: { kind: 'ask', at, id: 'shot-kid-edit', tool: 'mcp__workbench__note_edit', summary: 'workbench/topics/kempe/list-coloring/note.md', does: 'edit' }, why: en ? 'changing research or concept notes' : '연구 노트 · 개념 노트 변경 확정' },
         [kidapp]: { ask: { kind: 'ask', at, id: 'shot-kid-push', tool: 'Bash', summary: 'git push origin claude/export-menu', does: 'outside', once: true, critical: 'outside' }, why: en ? 'sending something outside' : '외부로 내보내기' },
       }
       await page.route(/\/api\/agent-chats\/[^/]+\/board$/, async (route) => {
@@ -1530,6 +1564,8 @@ try {
       await page.evaluate(() => localStorage.removeItem('rw-right-width'))
       await page.goto('about:blank')
     }
+    // 앞 화면이 연 정보 칸을 닫는다: 본문이 좁으면 「배치 고치기」가 없다
+    if (name === 'knowledge-make') { await page.evaluate(() => localStorage.removeItem('rw-right-side')); await page.goto('about:blank') }
     if (name.startsWith('knowledge-layout')) {
       await page.setViewportSize(options.viewport)
       if (name === 'knowledge-layout-drag') await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) })
@@ -1555,11 +1591,11 @@ try {
       await page.goto('about:blank')
     }
     if (name.startsWith('chat-older') || name === 'agent-app-stopped' || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name === 'agent-guide-card' || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name === 'agent-guide-card' || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name.startsWith('agent-central-info') || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
-    if (name === 'repos' || name === 'agent-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('latex-tex-') || name.startsWith('settings-app-box') || name.startsWith('app-link-') || name.includes('settings-env-') || name === 'settings-account-tex') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
@@ -1584,7 +1620,9 @@ try {
     if (name === 'about-fix') await page.evaluate(() => localStorage.removeItem('rw-about-side-tab'))
     // 노트 버전 기록도 기억된다: 뒤 화면이 정보 칸을 찍게 끈다
     if (name === 'note-history' || name === 'note-blocks-history') await page.evaluate(() => localStorage.removeItem('rw-note-history'))
-    if (name === 'agent-side') { await page.evaluate(() => { localStorage.removeItem('rw-agent-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
+    // 주소의 # 뒤만 바꿔 가면 새 요청이 없을 때 networkidle이 오지 않아 다음 화면(agent-mockup-select)에서 멈춘다: 새 문서로 (12/27)
+    if (name === 'feedback-mockup-decide') await page.goto('about:blank')
+    if (name === 'agent-side') { await page.evaluate(() => { localStorage.removeItem('rw-right-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
     console.log(`찍음 ${name}`)
   }
   // 폰 (10/30, styles/phone.css): 폭 390의 따로 연 창에서 찍는다. 폰은 사이드바를 닫아 기억하므로 위 화면들과 저장소를 나누지 않는다

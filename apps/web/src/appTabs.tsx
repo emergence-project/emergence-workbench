@@ -27,6 +27,7 @@ import { PluginPage } from './plugins'
 import type { FlashAction } from './flash'
 import type { ProfilePatch } from './ProjectProfileFields'
 import type { useProjectData } from './projectData'
+import { setRightOpen } from './rightSide'
 import type { Route } from './router'
 import type { useScreenLayout } from './useScreenLayout'
 import { hasVisibleManuscriptEditor, manuscriptPdfTab, showBeside, tabKey, type Tab, type TabRenderContext } from './Workspace'
@@ -71,7 +72,7 @@ export function renderAppTab(t: Tab, context: TabRenderContext | undefined, { ri
     case 'mspdf': return <ManuscriptPdfTab key={msKeyOfTab(t)} rid={rid} info={manuscripts.find((m) => m.key === msKeyOfTab(t)) ?? null} rapi={rapi} onSaved={flash} version={version}
       active={context?.active ?? false} pairedEditor={hasVisibleManuscriptEditor(context?.visibleTabs ?? [], msKeyOfTab(t), (file) => msOfFile(file)?.key)} />
     // 기록의 두 하위 줄 (명세 108). 옛 작업 탭(todo) · 작업 일지(log) 주소는 메모 화면을 연다
-    case 'agent-home': return <ProjectAgentPage key={rid} rid={rid} onFoldRight={() => setLayout((l) => (l.ctx ? { ...l, ctx: false } : l))} />
+    case 'agent-home': return <ProjectAgentPage key={rid} rid={rid} onFoldRight={() => setRightOpen(false)} />
     case 'agent-chats': return <ProjectChatsPage key={rid} rid={rid} />
     case 'tasks': return <TaskListPage key={rid} rid={rid} topics={topics} onSaved={flash} />
     case 'todo': case 'records': case 'log': return <WorkPage key="records" rid={rid} summary={summary} firstPartOf={firstPartOfRecord} onOpenPdf={openRecordPdf} />

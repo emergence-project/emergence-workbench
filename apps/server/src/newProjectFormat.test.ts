@@ -56,10 +56,10 @@ describe('새 프로젝트는 처음부터 새 보고 양식을 켠다', () => {
   it.each(ways)('%s: research.yaml에 적고, 첫 보고와 첫 실행 기록이 거절되지 않는다', async (name, make) => {
     const { id, dir } = await make()
     expect(YAML.parse(read(yamlOf(dir)))['task-format']).toBe(2)
-    const report = await (await chatOf(id, 'c-report')).call('report_task', { title: 'First task', summary: '결론', claims: { add: [{ statement: '감쇠 시간은 2.1초다', evidence: [] }] } })
+    const report = await (await chatOf(id, 'c-report')).call('task_report', { title: 'First task', summary: '결론', claims: { add: [{ statement: '감쇠 시간은 2.1초다', evidence: [] }] } })
     expect(report.isError, `${name}: ${report.text}`).toBe(false)
     // 보고보다 실행 기록이 먼저인 대화도 된다
-    const run = await (await chatOf(id, 'c-run')).call('record_run', { requestId: 'q1', title: 'First run', cmd: 'python fit.py', result: 'tau = 2.1' })
+    const run = await (await chatOf(id, 'c-run')).call('task_run_add', { requestId: 'q1', title: 'First run', cmd: 'python fit.py', result: 'tau = 2.1' })
     expect(run.isError, `${name}: ${run.text}`).toBe(false)
   })
 })
@@ -84,7 +84,7 @@ describe('있는 프로젝트의 파일은 바꾸지 않는다', () => {
     const dir = makeRepo('switched-off')
     const { id } = (await register({ path: dir })).json()
     const c = await chatOf(id, 'c-off')
-    const r = await c.call('report_task', { title: 'No switch', summary: 'x' })
+    const r = await c.call('task_report', { title: 'No switch', summary: 'x' })
     expect(r.isError).toBe(true)
     expect(r.text).toContain('task-format: 2')
     const named = [...r.text.matchAll(/\b[a-z]+_[a-z_]+\b/g)].map((m) => m[0])

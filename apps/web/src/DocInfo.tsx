@@ -26,7 +26,9 @@ export interface BasicInfoFields {
 /** 기본정보 칸의 data-ui 이름 (BasicInfo의 wide에 쓴다) */
 const BASIC_UI: Record<keyof BasicInfoFields, string> = { name: '이름', kind: '종류', state: '상태', summary: '요약', file: '파일', changed: '고친 때' }
 
-export function BasicInfo({ wide = [], act, ...f }: BasicInfoFields & {
+export function BasicInfo({ wide = [], act, more = [], ...f }: BasicInfoFields & {
+  /** 공통 칸 아래에 더하는 줄: 문서가 아닌 앱 화면의 「소개」 (ScreenInfo.tsx). 문서만의 값은 아래 InfoFacts에 둔다 */
+  more?: InfoFact[]
   /** 값이 이름 아래 온 폭을 쓰는 칸 (연필을 켠 입력란 · 고르기 등) */
   wide?: (keyof BasicInfoFields)[]
   /** 절 이름 줄 끝의 단추 (보기 단추를 쓰는 노트 문서의 고치기 연필, InfoEditButton) */
@@ -40,6 +42,7 @@ export function BasicInfo({ wide = [], act, ...f }: BasicInfoFields & {
       ['요약', t('요약', 'Summary'), f.summary],
       ['파일', t('파일', 'File'), f.file],
       ['고친 때', t('고친 때', 'Last changed'), f.changed],
+      ...more,
     ]} />
   )
 }

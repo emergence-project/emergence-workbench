@@ -1,4 +1,4 @@
-// 에이전트가 만드는 새 개념노트 (MCP new_concept, 12/25 피드백 「MCP edit_concept」): 빈 틀 · 겹친 이름 거절 · 수정 검토
+// 에이전트가 만드는 새 개념노트 (MCP concept_new, 12/25 피드백 「MCP concept_edit」): 빈 틀 · 겹친 이름 거절 · 수정 검토
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { CONCEPT_TEMPLATE } from '@rw/core'
 import { buildApp } from './app.js'
 
-describe('새 개념노트 (new_concept)', () => {
+describe('새 개념노트 (concept_new)', () => {
   let tmp: string, lib: string, app: ReturnType<typeof buildApp>
   const concepts = () => fs.readdirSync(path.join(lib, 'concepts')).sort()
   const get = async (url: string) => (await app.inject({ method: 'GET', url })).json()

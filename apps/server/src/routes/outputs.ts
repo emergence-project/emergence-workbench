@@ -1,4 +1,4 @@
-// 작업물 (12/2 사용자 결정 「작업물 · Outputs」, docs/repo-format.md §17): 프로젝트 › 자료 › 작업물 화면과 에이전트의 건네기(MCP add_output)
+// 작업물 (12/2 사용자 결정 「작업물 · Outputs」, docs/repo-format.md §17): 프로젝트 › 자료 › 작업물 화면과 에이전트의 건네기(MCP output_add)
 import os from 'node:os'
 import path from 'node:path'
 import fs from 'node:fs'
@@ -94,7 +94,7 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
     return { ok: true }
   })
   /**
-   * 건네기 (MCP add_output): 대화가 만든 파일을 workbench/outputs/<날짜>-<이름>/에 두고(저장소 안의 파일은 복사, 임시 폴더의 파일은 옮김) output.yaml을 쓴다.
+   * 건네기 (MCP output_add): 대화가 만든 파일을 workbench/outputs/<날짜>-<이름>/에 두고(저장소 안의 파일은 복사, 임시 폴더의 파일은 옮김) output.yaml을 쓴다.
    * 같은 대화가 같은 이름을 다시 건네면 새 판. 대화 이름은 이 컴퓨터의 대화 목록에서 채운다
    */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputOne), async (req): Promise<C.OutputOne> => {

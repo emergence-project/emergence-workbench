@@ -6,6 +6,7 @@ import { GuideCard } from './agentGuideCard.js'
 import { InfoCard } from './projectInfoCard.js'
 import { TopicCard } from './topicCard.js'
 import { EnvCard } from './envAsk.js'
+import { AcceptCard } from './acceptCard.js'
 import { AccountCard } from './accountCard.js'
 import { ChatChecks } from './agentCi.js'
 import { ACCOUNT_ROLES, ClaudeAccountRow } from './claudeAccounts.js'
@@ -235,10 +236,12 @@ export const ChatItem = z.discriminatedUnion('kind', [
   EnvCard,
   /** 돈이 드는 계정으로 바꾸자는 카드 (명세 140, contract/accountCard.ts) */
   AccountCard,
+  /** 받기 카드 「피드백으로 받을까요?」 (12/27, contract/acceptCard.ts) */
+  AcceptCard,
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**
-   * 노트 고침 (edit_note를 허락한 때). 되돌리기는 수정 검토에서.
+   * 노트 고침 (note_edit를 허락한 때). 되돌리기는 수정 검토에서.
    * via = command: 앱 고치기 대화가 고치기 도구 대신 명령(sed · 스크립트 등)으로 바꾼 파일. 차례가 끝날 때 작업 폴더의 git diff에서 찾는다.
    * small = 작은 실수만 고침 (명세 136 5): 대화에 줄을 두지 않는다. 제안으로 남았을 때만 보인다
    */

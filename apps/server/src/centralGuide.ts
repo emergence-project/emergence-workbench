@@ -8,10 +8,10 @@
 import { TREE_GH, TREE_GIT } from '@rw/core'
 
 /** 중앙의 정리 도구 (mcpCentralTidy.ts): 합쳐진 작업 사본 치우기 · main 받기. 셸의 git 쓰기 대신 쓴다 (12/1) */
-export const TIDY_TOOL = 'repos_tidy'
-export const PULL_TOOL = 'repos_pull'
+export const TIDY_TOOL = 'repo_tidy'
+export const PULL_TOOL = 'repo_pull'
 /** 중앙의 gh 읽기 도구 (mcpCentralRead.ts, 12/2): 중앙의 셸은 OS 격리 안이라 gh 가 로그인 파일을 읽지 못한다. 서버가 정해 둔 읽기만 대신 돌린다 */
-export const GH_TOOL = 'gh_read'
+export const GH_TOOL = 'github_read'
 
 export interface GitGuideRow {
   /** 이 줄의 명령을 판정이 어떻게 하는가: allow 묻지 않고 돌림 · ask 사용자에게 물음 · deny 허락으로도 풀지 않음 */

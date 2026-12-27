@@ -55,7 +55,7 @@ export const OutputRow = z.object({
   /** 지금 판의 파일 이름 */
   name: z.string(),
   description: z.string().optional(),
-  /** 옛 종류 (output.yaml · add_output의 kind, 화면은 쓰지 않는다) */
+  /** 옛 종류 (output.yaml · output_add의 kind, 화면은 쓰지 않는다) */
   kind: z.enum(OUTPUT_KINDS),
   /** 갈래: 확장자로 정한다 */
   group: z.enum(OUTPUT_GROUPS),
@@ -141,7 +141,7 @@ export const OutputDeleteBody = z.object({ baseHash: z.string() })
 /** POST /researches/:rid/outputs/:oid/open: 판 하나를 이 컴퓨터의 기본 앱으로 (없으면 지금 판) */
 export const OutputOpenBody = z.object({ v: z.number().int().positive().optional() })
 /**
- * POST /researches/:rid/outputs: 대화가 만든 파일을 작업물로 건넨다 (MCP add_output).
+ * POST /researches/:rid/outputs: 대화가 만든 파일을 작업물로 건넨다 (MCP output_add).
  * path = 저장소 안 또는 임시 폴더의 파일. 같은 대화가 같은 이름을 다시 건네면 새 판이 된다
  */
 export const OutputAddBody = z.object({
