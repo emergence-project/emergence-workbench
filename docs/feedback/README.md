@@ -210,4 +210,4 @@
 - 지금 상태는 시각 차례로 따라가 계산한다(작업대 `packages/core/src/plugins/proposals/reports.ts`): 검수 전 **대기** → 올림이면 **올림**, 합침 · 거름이면 **거름**, 보류면 대기 → 사용자 받음이면 **받음**, 거절이면 거름, 되살림이면 올림. 의견은 상태를 바꾸지 않는다.
 - 두 컴퓨터가 따로 써도 잃지 않는 까닭: 8절 메모와 같다. 파일 이름이 원문 날짜 파일과 같은 꼴이라 `## ` 항목 단위 합치기를 받고, 머리 줄마다 id와 덧붙인 글자가 있어 겹치지 않는다(합치기 코드를 고치지 않았다).
 
-**도구** (작업대): MCP `feedback_report` · `feedback_report_results`(검수 대화 밖의 모든 대화, 중앙 포함), 검수 대화만 `feedback_reports`(검수할 것 · 기준 · 되살린 것 · 지금 피드백) · `feedback_screen`(판정). 서버 없이 `pnpm agent:reports <피드백 폴더>`(목록, `--queue` 검수할 것, `--screen <json> --me <이름>` 판정).
+**도구** (작업대): MCP `feedback_report` · `feedback_report_results`(검수 대화 밖의 모든 대화, 중앙 포함), 검수 대화만 `feedback_reports`(검수할 것 · 기준 · 되살린 것 · 지금 피드백) · `feedback_screen`(판정) · `feedback_accept`(사용자가 말한 보고를 받을지 묻는 카드, 받는 것은 사용자의 누름만, 12/27). 서버 없이 `pnpm agent:reports <피드백 폴더>`(목록, `--queue` 검수할 것, `--screen <json> --me <이름>` 판정).
