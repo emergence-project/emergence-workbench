@@ -48,6 +48,12 @@ describe('사이드바', () => {
     expect(groups(html)).toEqual(['내 차례', '작업 중', '대기', '합치기 전', '종료'])
     expect(html).not.toContain('지금 일하는 대화가 없습니다')
   })
+  it('중앙이 연 하위 대화 · 피드백 대화 · 이 컴퓨터의 대화도 일하는 동안 작업 중에 모두 보인다', () => {
+    const run = { state: 'running' } as const
+    const html = draw([chat({ ...run, id: 'k', title: '하위 대화', parent: 'central' }), chat({ ...run, id: 'f', title: '피드백 대화', parent: 'central', feedback: '2026-12-27 08:12 가' }), chat({ ...run, id: 'l', title: '이 컴퓨터 대화', local: true })])
+    expect(groups(html)).toEqual(['작업 중'])
+    for (const title of ['하위 대화', '피드백 대화', '이 컴퓨터 대화']) expect(html).toContain(`data-ui="대화 줄" data-ui-item="${title}"`)
+  })
   it('일하는 대화가 없어도 작업 중을 보이고 없다고 적는다. 대화가 하나도 없으면 빈 상자만', () => {
     const html = draw([chat({ asks: true })])
     expect(groups(html)).toEqual(['내 차례', '작업 중'])
