@@ -21,7 +21,7 @@ import { DEVICE_KEY_HEADER } from '../deviceServer.js'
 import { RestartHold } from '../restartHold.js'
 import { restartLog, type RestartSource } from '../restartLog.js'
 import { isolationFrom, isolationHere } from '../agentIsolation.js'
-import { ServerRefused, askServer, mirrorBody, pickFeedback, readServerSettings, remoteServer, sameShared, serverName, splitFeedback, unreachable } from '../serverRelay.js'
+import { ServerRefused, askServer, failedHow, mirrorBody, pickFeedback, readServerSettings, remoteServer, sameShared, serverName, splitFeedback, unreachable } from '../serverRelay.js'
 
 export function registerSettings(app: FastifyInstance, ctx: RouteContext): void {
   const { registry, opts } = ctx
@@ -103,7 +103,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   })
   // 피드백 자동 처리 (맡기기 · 합치기 · 한도)는 서버로 정한 컴퓨터가 있으면 그 서버의 값 하나 (11/20 「피드백 자동 처리 설정은 동기화」):
   // 서버가 아닌 맥은 서버에 읽고 쓰고, 닿지 않으면 그렇다고 보인다 (이 맥의 값으로 대신 맡지 않는다)
-  const relayFetch = opts.chatPlace?.fetch ?? fetch
+  const relayFetch = opts.chatPlace?.fetch
   const langOf = (h: unknown) => (typeof h === 'string' ? h : undefined)
   /**
    * 이 컴퓨터의 시작 권한이 바뀐 뒤: 이 컴퓨터에서 도는 열린 대화를 맞춘다 (좁아진 축만, agentTrustNarrow.ts). prev = 바꾸기 전 설정.
@@ -140,7 +140,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       }
       return { ...registry.agents, ...pickFeedback(got), ...(local.sync === 'on' && theirs), ...cap, isolation, place: { server, theirs, here: isolationHere() } }
     } catch (e) {
-      return { ...local, ...capHere(), isolation: isolationHere(), place: { server, error: unreachable(server, e), here: isolationHere() } }
+      return { ...local, ...capHere(), isolation: isolationHere(), place: { server, error: unreachable(server, e), failed: failedHow(e), here: isolationHere() } }
     }
   }
   app.get('/api/settings/agents', replies(C.AgentSettings), async (req): Promise<C.AgentSettings> =>
