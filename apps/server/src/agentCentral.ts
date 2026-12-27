@@ -26,6 +26,7 @@ import { lastError, loginError } from './agentLastError.js'
 import type { AccountKey } from './nextAccounts.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { t } from './i18n.js'
+import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
 import { AUTO_SEND_MAX, centralBrief } from './centralBrief.js'
 import { sandboxReady } from './agentIsolation.js'
@@ -33,6 +34,7 @@ export { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './central
 import { digestOf, kidReport, kidSig } from './agentCentralDigest.js'
 import { RECHECK_MS } from './agentCi.js'
 import { lastCrash } from './agentCrash.js'
+import { noteCrash } from './appHistory.js'
 import { clip } from './agentPolicy.js'
 import { unseenNames } from './specMerge.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
@@ -241,9 +243,11 @@ export class CentralChats extends TalkChats {
     w.prev.set(c.id, c.state)
     if (c.reportLater && !this.closing) this.reports().changed(c) // 앱이 닫히는 중이면 파일에 남긴다 (resumeRestarted)
     if (was === undefined || was === c.state) return
+    const ended = LIVE.has(was) && !LIVE.has(c.state)
+    const crash = ended && c.state === 'error' && !c.archived ? lastCrash(c.items) : undefined
+    if (crash) noteCrash(crash.text, c.id) // 앱 이력에는 중앙이 없어도, 중앙 자신의 것도 적는다
     const central = this.central()
     if (!central) return
-    const ended = LIVE.has(was) && !LIVE.has(c.state)
     if (c.id === central.id) {
       if (ended && c.state === 'idle') this.requestsRead(c) // 실패 · 멈춤은 읽었다고 하지 않는다
       if (ended && loudWakes(w)) this.wakeLater()
@@ -251,7 +255,6 @@ export class CentralChats extends TalkChats {
     }
     if (c.rid === APP_RID && ended && central.held?.length) queueMicrotask(() => void this.openHeld())
     // 비정상 종료 (11/20): 하위 대화가 아니어도 알린다. 사용자가 멈춘 것은 stopped라 오지 않는다
-    const crash = ended && c.state === 'error' && !c.archived ? lastCrash(c.items) : undefined
     if (crash) this.note(c.id, { kind: 'crash' }, `crash:${c.id}:${crash.at}`)
     // 피드백 대화는 사용자가 보지 않아 허락 카드에 답할 이가 없다 (11/23 "앞으로 허락 묻지 말고 너가 해"): 허락 기다림만 중앙에 알린다
     const mine = c.parent === central.id
@@ -415,7 +418,7 @@ export class CentralChats extends TalkChats {
           // CI 줄을 거둔 PR(합치지 않고 닫음)은 다시 열어 합칠 때만 바뀐다: 드물게 묻는다
           if (!k.ci) { if (Date.now() - (this.ciAsked.get(k.id) ?? 0) < RECHECK_MS) continue; this.ciAsked.set(k.id, Date.now()) }
           const m = await app.prMerged(k.worktree, k.branch, k.pr.number)
-          if (m) { k.merged = m.sha || 'merged'; this.touch(k) }
+          if (m) { prLanded(k, m.sha); this.touch(k) }
         }
         if (k.merged) { if (!live) this.note(k.id, { kind: 'merged' }, `merged:${k.id}`); continue }
         if (!k.ci || !k.pr || !k.worktree || !k.branch) continue

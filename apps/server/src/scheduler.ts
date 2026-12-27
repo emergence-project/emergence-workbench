@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { noteJobError } from './appHistory.js'
 
 /** 간격이 바뀌었는지(설정 › 동기화 등) 다시 볼 간격 */
 export const RECHECK_MS = 60_000
@@ -11,6 +12,21 @@ export interface RepeatOptions {
   run: () => Promise<unknown>
   /** run이 던진 오류 (없으면 버린다: 저절로 도는 일은 다음 차례에 다시 한다) */
   onError?(e: unknown): void
+  /** 앱 이력에 적을 이름 (appHistory.ts). errorLog로 적는 일에는 주지 않는다: 두 번 적힌다 */
+  name?: string
+}
+
+/** 같은 실패가 이어지는 동안은 처음 한 번만 적는다 (풀렸다가 다시 나면 또 적는다) */
+function onceFailing(name: string): { ok(): void; fail(e: unknown): void } {
+  let last: string | null = null
+  return {
+    ok() { last = null },
+    fail(e) {
+      const message = e instanceof Error ? e.message : String(e)
+      if (message !== last) noteJobError(name, e)
+      last = message
+    },
+  }
 }
 
 /**
@@ -24,6 +40,7 @@ export function loop(o: RepeatOptions): () => void {
   const live = typeof o.every === 'function'
   const firstAt = Date.now() + o.first
   let lastRun: number | null = null
+  const history = o.name ? onceFailing(o.name) : undefined
   const arm = (ms: number) => {
     if (closed) return
     timer = setTimeout(() => void step(), Math.max(0, ms))
@@ -33,7 +50,7 @@ export function loop(o: RepeatOptions): () => void {
     const ms = every()
     const dueAt = (m: number) => (lastRun === null ? firstAt : lastRun + m)
     if (ms !== null && Date.now() >= dueAt(ms)) {
-      try { await o.run() } catch (e) { o.onError?.(e) }
+      try { await o.run(); history?.ok() } catch (e) { history?.fail(e); o.onError?.(e) }
       lastRun = Date.now()
     }
     const next = every()
@@ -52,7 +69,7 @@ export function repeat(app: FastifyInstance, o: RepeatOptions): () => void {
 }
 
 /**
- * 저절로 도는 일의 오류 줄: 같은 오류는 처음 한 번만 적고, 풀리면 한 줄 적는다 (10/20 점검: 오프라인에서 로그에 같은 줄 915개)
+ * 저절로 도는 일의 오류 줄: 같은 오류는 처음 한 번만 적고, 풀리면 한 줄 적는다 (10/20 점검: 오프라인에서 로그에 같은 줄 915개). 앱 이력에도 같은 때 적는다
  */
 export function errorLog(label: string, log: (line: string) => void = console.error): { ok(): void; fail(e: unknown): void } {
   let last: string | null = null
@@ -63,7 +80,7 @@ export function errorLog(label: string, log: (line: string) => void = console.er
     },
     fail(e) {
       const message = (e as Error).message
-      if (message !== last) log(`${label}: ${message}`)
+      if (message !== last) { log(`${label}: ${message}`); noteJobError(label, e) }
       last = message
     },
   }

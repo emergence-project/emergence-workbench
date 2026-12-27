@@ -6,6 +6,7 @@ import path from 'node:path'
 import { isOutside } from './fsutil.js'
 import { fileURLToPath } from 'node:url'
 import { buildApp } from './app.js'
+import { noteError } from './appHistory.js'
 import { sampleAgentRunner } from './agentSample.js'
 import { sampleAppWork } from './appWorktree.js'
 import { tikzCachePath, tikzSetup } from './figures.js'
@@ -313,6 +314,9 @@ const push = appRepo && !outside ? await appPush(repoRoot, configDir) : null
 const app = buildApp({ configDir, google, ...(calendars && { calendars }), ...(process.env.RW_SANDBOX === '1' && { agentRunner: sampleAgentRunner, agentApp: sampleAppWork(path.join(configDir, 'agent-worktrees'), path.join(feedbackDir, 'pictures')) }), watch: true, sandbox: process.env.RW_SANDBOX === '1', ...(process.env.RW_SANDBOX === '1' && running && { aboutRepo: { root: repoRoot, running } }), feedbackDir, feedbackPublish: process.env.RW_SANDBOX !== '1' && (!!personal || !!process.env.RW_FEEDBACK_DIR), feedbackAutoPublishMs: 30_000, outside, appPush: push, feedbackSync: personal && !process.env.RW_FEEDBACK_DIR ? () => pullPersonal(personalDir) : undefined, personalDir: personal ? personalDir : undefined, appRepo, appAutoUpdate: { everyMs: 10 * 60_000, idleMs: 5 * 60_000, busyGapMs: BUSY_RESTART_GAP_MS }, researchAutoPullMs: process.env.RW_SANDBOX === '1' ? undefined : 10 * 60_000, peoplePapersMs: process.env.RW_SANDBOX === '1' ? undefined : 6 * 60 * 60_000, recordsAutoPublishMs: process.env.RW_SANDBOX === '1' ? undefined : 30_000, appVersion: (running ?? bundled?.commit)?.slice(0, 7), ...(bundled && { bundled: { commit: bundled.commit ?? '', builtAt: bundled.builtAt ?? '', ...(bundled.version && { version: bundled.version }) } }), backup, port, ...(serverKey && { key: serverKey }), ...(keyMode && { keyMode }) })
 // 예제 달력은 앱을 만든 뒤에 넣는다: 달력 이름(X-WR-CALNAME)이 설정의 화면 언어를 따르게
 if (calendars && !builtInGoogle && !calendars.count) await calendars.add(SAMPLE_FEED_URL)
+
+// 서버를 끝내는 오류도 앱 이력에 남긴다. 듣기만 한다: 프로세스는 전과 같이 끝난다
+process.on('uncaughtExceptionMonitor', (e) => { noteError({ kind: 'process', title: e?.message ?? String(e), text: e?.stack ?? String(e) }) })
 
 // RW_STATIC=1 (실사용 서비스): 빌드한 화면을 이 서버가 함께 내보낸다
 if (process.env.RW_STATIC === '1') {

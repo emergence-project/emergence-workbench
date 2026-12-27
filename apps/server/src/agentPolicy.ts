@@ -88,9 +88,10 @@ export type Verdict =
   /**
    * label = 「늘 허락」했을 때 보일 이름, claim = 허락하면 잡을 파일, plan = 계획 승인 카드,
    * does = 명령이 하는 일, once = 「늘」 없이 (삭제 · 외부), turnOn = 「늘」이 켜는 토글(편집은 맡기는 정도),
+   * untilMerge = once이지만 이 대화의 PR을 합칠 때까지 그 열쇠를 허락할 수 있다 (보호 경로, protectedList.ts),
    * bypass = 중앙 대화가 막힌 명령을 사용자 허락으로 돌리는 우회 (허락하면 대화에 기록한다)
    */
-  | { kind: 'ask'; summary: string; key: string; label: string; claim?: string; plan?: string; does?: ChatKind; once?: boolean; turnOn?: 'read' | 'web' | 'edit'; bypass?: string; critical?: AskCritical; note?: string }
+  | { kind: 'ask'; summary: string; key: string; label: string; claim?: string; plan?: string; does?: ChatKind; once?: boolean; untilMerge?: true; turnOn?: 'read' | 'web' | 'edit'; bypass?: string; critical?: AskCritical; note?: string }
   /** reason = 사용자에게 보일 말, message = 에이전트에게 돌려줄 말 (영어) */
   | { kind: 'deny'; reason: string; message: string }
 

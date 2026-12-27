@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { useCurrentLayoutEditor } from './layoutEdit'
-import { isExtMode, useRecordsTurn, useRightHidden, useRightMode, useRightSlots, type ExtMode, type RightMode } from './noteScreen'
+import { isExtMode, useOwnEdits, useRecordsTurn, useRightHidden, useRightMode, useRightSlots, type ExtMode, type RightMode } from './noteScreen'
 import { usePluginRail } from './plugins'
 import { useReviewItems } from './ReviewPane'
 import { useReviewHere } from './suggestionView'
@@ -44,7 +44,7 @@ export function RightRail({ rid, fallback, open, onPick }: { rid?: string | null
   const slots = [...core.filter((m) => !isExtMode(m)), ...exts.map((x) => x.mode)]
   const hidden = useRightHidden()
   const turns = useRecordsTurn()
-  const waiting = useReviewItems().count
+  const waiting = useReviewItems().count, own = useOwnEdits(), quiet = !waiting && !own
   const shown = open && !hidden ? shownSlot(slots, chosen) : null
   const list = ORDER.filter((m) => slots.includes(m))
   const layout = useCurrentLayoutEditor()
@@ -54,7 +54,7 @@ export function RightRail({ rid, fallback, open, onPick }: { rid?: string | null
       {list.map((m) => {
         const [icon, ko, en] = SLOT[m], on = shown === m
         return <span key={m} className="rail-r-cell">
-          <button className={`rail-btn tip-left${on ? ' on' : ''}${m === 'review' && !waiting ? ' idle' : ''}`} data-mode={m} aria-pressed={on} data-tip={m === 'review' && !waiting ? t('수정 검토 — 기다리는 것 없음', 'Edit review: nothing waiting') : t(ko, en)} aria-label={t(ko, en)} onClick={() => onPick(m, on)}>{icon}
+          <button className={`rail-btn tip-left${on ? ' on' : ''}${m === 'review' && quiet ? ' idle' : ''}`} data-mode={m} aria-pressed={on} data-tip={m === 'review' && quiet ?t('수정 검토 — 기다리는 것 없음', 'Edit review: nothing waiting') : t(ko, en)} aria-label={t(ko, en)} onClick={() => onPick(m, on)}>{icon}
             {m === 'records' && turns > 0 && <span className="rail-count" aria-label={t(`내 차례 ${turns}`, `Your turn: ${turns}`)}>{turns}</span>}
             {m === 'review' && waiting > 0 && <span className="rail-count" aria-label={t(`정할 것 ${waiting}`, `To decide: ${waiting}`)}>{waiting}</span>}
           </button>

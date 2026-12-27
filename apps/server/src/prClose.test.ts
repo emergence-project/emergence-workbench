@@ -154,6 +154,9 @@ describe('대화에서', () => {
       if (run.prompt.includes('[close]') || run.prompt.includes('The app restarted while')) {
         const d = await run.canUseTool(TOOL, input)
         yield { type: 'text', text: d.allow ? 'allowed' : `declined: ${d.message}` }
+      } else if (run.prompt.includes('[edit]')) {
+        const d = await run.canUseTool('Edit', { file_path: `${run.cwd}/.agents/goals/x.md`, old_string: 'a', new_string: 'b' })
+        yield { type: 'text', text: d.allow ? 'edited' : 'edit declined' }
       } else yield { type: 'text', text: '네' }
       yield { type: 'result', ok: true }
     }
@@ -196,6 +199,40 @@ describe('대화에서', () => {
     await two.chats.prClose(kid.id, two.input)
     expect(two.closed).toHaveLength(1)
     two.chats.stopAll()
+  })
+
+  // 보호 경로의 「PR을 합칠 때까지」(#1893)와 PR 닫기의 한 번 허락은 서로의 범위를 넓히지 않는다
+  it('보호 경로를 이어 허락해도 PR 닫기는 묻고, PR 닫기에 「늘」로 답해도 기억하지 않으며 보호 경로는 따로 묻는다', async () => {
+    const { chats, idle, ask, texts, input, change } = await make([pr()])
+    const kid = await chats.openKid({ role: 'app', title: '정리', task: '정리해' })
+    await idle(kid.id)
+    const keys = () => (chats as unknown as { chats: Map<string, { alwaysKeys?: { key: string }[]; closeOk?: unknown[] }> }).chats.get(kid.id)!
+    // PR 닫기를 「늘」로 허락해도 열쇠가 남지 않고, 보호 경로는 여전히 묻는다
+    chats.send(kid.id, { text: '[close]' })
+    const close = await ask(kid.id)
+    expect(close).not.toHaveProperty('untilMerge')
+    chats.answer(kid.id, close.id, 'always')
+    await vi.waitFor(() => expect(texts(kid.id)).toContain('allowed'))
+    await idle(kid.id)
+    expect(keys().alwaysKeys ?? []).toEqual([])
+    expect(keys().closeOk).toHaveLength(1)
+    chats.send(kid.id, { text: '[edit]' })
+    const edit = await ask(kid.id)
+    expect(edit).toMatchObject({ tool: 'Edit', untilMerge: true })
+    // 보호 경로를 이어 허락하면 그 열쇠만 남고, PR 닫기는 다시 묻는다. 앞의 닫기 허락도 새 카드가 버린다
+    chats.answer(kid.id, edit.id, 'always')
+    await vi.waitFor(() => expect(texts(kid.id)).toContain('edited'))
+    await idle(kid.id)
+    expect(keys().alwaysKeys?.map((a) => a.key)).toEqual(['protected:.agents/goals/x.md'])
+    // 닫기 카드의 열쇠가 어쩌다 남아 있어도 그것으로 지나가지 않는다
+    change(kid.id, { alwaysKeys: [...keys().alwaysKeys!, { key: `pr_close:3:${H1}`, label: 'x' }] } as Partial<Chat>)
+    chats.send(kid.id, { text: '[close]' })
+    const again = await ask(kid.id)
+    expect(again.tool).toBe('pr_close')
+    await expect(chats.prClose(kid.id, input)).rejects.toThrow(/허락한 PR만/)
+    chats.answer(kid.id, again.id, 'deny')
+    await idle(kid.id)
+    chats.stopAll()
   })
 
   it.each<[string, Partial<Chat>]>([['다른 앱을 고치는 대화', { scope: { kind: 'app', app: 'other' } }], ['프로젝트 대화', { rid: 'p', scope: { kind: 'all' } }]])('%s는 카드 없이 막는다', async (_, o) => {

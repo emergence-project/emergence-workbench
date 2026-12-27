@@ -27,7 +27,7 @@ const answeredName = (it: Ask): string => {
     if (it.answer === 'deny') return t('계획을 고쳐 달라고 함', 'Asked to revise the plan')
     return it.mode ? t(`계획 승인함 · ${TRUST_NAME[it.mode]}`, `Plan approved · ${TRUST_NAME[it.mode]}`) : t('계획 승인함', 'Plan approved')
   }
-  return it.answer === 'allow' ? t('허락함', 'Allowed') : it.answer === 'always' ? t('이 대화에서 늘 허락함', 'Always allowed here') : t('거절함', 'Declined')
+  return it.answer === 'allow' ? t('허락함', 'Allowed') : it.answer === 'always' ? it.untilMerge ? t('PR을 합칠 때까지 허락함', 'Allowed until the PR is merged') : t('이 대화에서 늘 허락함', 'Always allowed here') : t('거절함', 'Declined')
 }
 
 /** 「늘」 버튼 말: 토글이 있는 일은 그 토글을 켠다고, 실행은 그 프로그램을 */
@@ -36,7 +36,8 @@ const ALWAYS_NAME: Partial<Record<NonNullable<Ask['does']>, string>> = {
   edit: t('네, 편집은 늘 (편집 자동)', 'Yes, always for edits (Auto edit)'),
   web: t('네, 웹 보기는 늘 (자동 허용 켜기)', 'Yes, always for the web (turn on auto)'),
 }
-const alwaysName = (it: Ask) => (it.does && ALWAYS_NAME[it.does]) || (it.does === 'run' ? t('네, 이 대화에서 이 프로그램은 늘', 'Yes, always for this program here') : t('네, 이 대화에서 이것은 늘', 'Yes, always for this in this conversation'))
+/** 보호 경로 카드는 그 파일만, 이 대화의 PR을 합칠 때까지 (12/27 시안 protected-once) */
+const alwaysName = (it: Ask) => it.untilMerge ? t('허락 · PR을 합칠 때까지 이 파일은 묻지 않기', 'Allow, and do not ask for this file until the PR is merged') : (it.does && ALWAYS_NAME[it.does]) || (it.does === 'run' ? t('네, 이 대화에서 이 프로그램은 늘', 'Yes, always for this program here') : t('네, 이 대화에서 이것은 늘', 'Yes, always for this in this conversation'))
 export const DOES_NAME: Record<NonNullable<Ask['does']>, string> = { read: t('읽기', 'Read'), edit: t('편집', 'Edit'), delete: t('삭제', 'Delete'), run: t('실행', 'Run'), web: t('웹 보기', 'Web'), outside: t('외부', 'Outside') }
 
 export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
@@ -59,7 +60,7 @@ export function AskCard({ chat, it, onError, dock, pager }: CardProps) {
   // 에이전트의 설명이 있는 카드 (12/23 시안 permit-one-press): 설명 · 묻는 까닭을 먼저, 명령은 접어 둔다
   const told = !!it.told && !appFacts
   // 「늘」을 고를 수 있는 카드: 접어도 명령 첫 줄은 보인다. 무엇을 늘 허락하는지 보지 않고 누르지 않게 (12/25 검토 1)
-  const always = !it.heavy && !it.once && !changed
+  const always = !it.heavy && (!it.once || !!it.untilMerge) && !changed
   return (
     <AskFrame dock={dock} kind="permit" done={done} ui="허락 카드" className="ac-ask"
       top={done ? <>

@@ -17,7 +17,7 @@ import { claudeTooOld, WALL_CLAUDE } from './ask.js'
 import { sandboxReady } from './agentIsolation.js'
 import { realAt, wallRoots, type AddedFolder, type EnvFolders } from './envFolderParts.js'
 import type { RunInput } from './agentRun.js'
-import { gitDirsOf, homeDenied } from './agentSandbox.js'
+import { homeDenied, ownGitDirs } from './agentSandbox.js'
 import { appBoxOn, boxedClone } from './appBox.js'
 import { isClone } from './appClone.js'
 import { isInside } from './fsutil.js'
@@ -254,7 +254,8 @@ export function wallFor(o: { cwd: string; configDir: string; folders: ChatFolder
   // 벽이 전에 막던 곳을 다시 열지 않는다. 작업 폴더만은 앱 설정 폴더 안이어도 연다 (떼어 낸 clone, 앱 저장소 없는 앱의 중앙 폴더)
   const kept = (d: string) => !login.some((x) => isInside(x, d)) && (d === cwd || !isInside(config, d))
   const added = o.readOnly ? [] : folders.write, read = [...folders.read, ...(folders.more ?? []), ...(o.readOnly ? folders.write : [])]
-  const { gitDir, commonDir } = gitDirsOf(cwd)
+  // 작업 폴더 밖의 git 폴더는 이 폴더를 되가리킬 때만 연다: 꾸민 .git 파일로 다른 폴더를 열지 못하게
+  const { gitDir, commonDir } = ownGitDirs(cwd)
   // 작업 폴더가 more에 든 저장소의 worktree면, 본체의 .git은 전처럼 sandboxFor가 정한 대로 둔다: 읽게 된 것 때문에 커밋이 막히지 않게
   const repo = [gitDir, commonDir].filter((d): d is string => !!d && !isInside(cwd, d)).map(real)
   const shell = [...new Set([cwd, ...repo, ...read, ...added, ...o.tools])].filter(kept)

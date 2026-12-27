@@ -18,9 +18,10 @@ import { RecordComposer } from './RecordComposer'
 import type { RecordDraft } from './RecordContext'
 import { recordDrafts } from './recordDrafts'
 
-/** 고른 글로 할 수 있는 두 가지. 작업물과 프로젝트 밖의 대화는 첨부만, 이미 칠한 글은 기록만 */
-export function PickActions({ disabled, onAttach, onRecord }: { disabled?: boolean; onAttach?(button: Element): void; onRecord?(button: Element): void }) {
+/** 고른 글로 할 수 있는 것. 작업물과 프로젝트 밖의 대화는 첨부만, 이미 칠한 글은 기록만, 앱 문서의 고칠 수 있는 글은 수정과 첨부 (12/27) */
+export function PickActions({ disabled, onEdit, onAttach, onRecord }: { disabled?: boolean; onEdit?(): void; onAttach?(button: Element): void; onRecord?(button: Element): void }) {
   return <>
+    {onEdit && <button type="button" data-ui="고른 글 수정" disabled={disabled} title={t('이 칸을 여기서 고칩니다', 'Edit this part here')} onClick={onEdit}><span className="ico">{Icon.pencil}</span> {t('수정', 'Edit')}</button>}
     {onAttach && <button type="button" data-ui="대화에 첨부" disabled={disabled} title={t('할 말을 적어 에이전트 대화의 입력란에 붙입니다. 보내지는 않습니다', 'Write a note and attach it to an agent conversation. Nothing is sent yet')} onClick={(e) => onAttach(e.currentTarget)}><span className="ico">{Icon.spark}</span> {t('대화에 첨부', 'Attach to chat')}</button>}
     {onRecord && <button type="button" data-ui="기록 남기기" disabled={disabled} title={t('할 일 · 메모 · 질문으로 남깁니다. @로 에이전트를 부릅니다', 'Keep it as a to-do, memo or question. @ calls an agent')} onClick={(e) => onRecord(e.currentTarget)}><span className="ico">{Icon.comment}</span> {t('기록', 'Record')}</button>}
   </>

@@ -16,7 +16,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { within } from './agentPlaces.js'
 import { CLOSED_TOP } from './agentResearchWrite.js'
-import { gitDirsOf, type SandboxPlan } from './agentSandbox.js'
+import { gitDirsOf, ownGitDirs, type SandboxPlan } from './agentSandbox.js'
 import { realAt } from './envFolderParts.js'
 import { lockedGuides } from './guideLocks.js'
 import type { InnerGits } from './codexInner.js'
@@ -83,7 +83,8 @@ export function codexProfile(plan: SandboxPlan, wall: Wall, o: { cwd: string; re
     if (!inner?.roots.some((r) => within(d, r))) globs.push(`${d}/*/**/${anyCase('.git')}`, `${d}/*/**/${anyCase('.git')}/**`)
   }
   // 이 대화의 저장소는 그대로 읽는다. 읽기만 하는 자리 안의 것도 읽지 못하게 한다
-  for (const p of inner?.deny ?? []) if (accessAt(map, p) !== 'deny' && !within(cwd, path.dirname(p)) && !gits.some((g) => within(g, p) || within(p, g))) map[p] = 'deny'
+  const own = Object.values(ownGitDirs(cwd)).filter((d) => typeof d === 'string') // 꾸민 .git 파일이 가리키는 다른 저장소도, 제 git 폴더라고 꾸민 폴더 안의 .git도 빼 주지 않는다
+  for (const p of inner?.deny ?? []) if (accessAt(map, p) !== 'deny' && !within(cwd, path.dirname(p)) && !own.some((g) => within(g, p))) map[p] = 'deny'
   for (const p of inner?.read ?? []) if (accessAt(map, p) === 'write') map[p] = 'read'
   for (const d of inner?.missing ?? []) if (accessAt(map, d) === 'write') globs.push(path.join(d, anyCase('.git')), `${path.join(d, anyCase('.git'))}/**`)
   if (!o.readOnly) globs.push(...keep(map, cwd, o.kept ?? []))
