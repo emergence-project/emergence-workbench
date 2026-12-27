@@ -32,7 +32,8 @@ export function waitingOf(items: readonly ChatItem[], { wait, asks }: { wait?: C
     const it = items[i]!
     if (it.kind === 'user') return undefined
     if (it.kind !== 'text' || it.sub) continue
-    const text = cut(oneLine(askedText(it.text) ?? ''))
+    // 글은 물음이 아닌데 에이전트가 답을 기다린다고 적은 대화(agentWork.ts toldAsks)는 끝 문단을 보인다
+    const text = cut(oneLine(askedText(it.text) ?? it.text.trim().split(/\n\s*\n/).at(-1) ?? ''))
     return text ? { kind: 'question', text } : undefined
   }
   return undefined
