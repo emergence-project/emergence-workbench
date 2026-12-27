@@ -14,10 +14,11 @@ import { z } from 'zod'
 import { LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow } from './appDocs.js'
 import { sha256 } from './appDocsApproval.js'
-import { askedOf, doneKey, donePrompt, nextDone, readDone } from './appDocsDone.js'
-import { byApp, COMPARED_TITLE, mainText, messageOf, quoted, REVIEWED_TITLE, textAt, type Job } from './appDocsJob.js'
+import { askedOf, doneKey, donePrompt, nextDone, readDone, saidOf } from './appDocsDone.js'
+import { byApp, COMPARED_TITLE, mainText, messageOf, missing, quoted, REVIEWED_TITLE, textAt, type Job } from './appDocsJob.js'
 import type { AppDocsWriter, DocChat, DocChats, WriteDeps } from './appDocsWrite.js'
 import type { AppWork } from './appWorktree.js'
+import { coveredBy, overStep, saidIn, type MarkStep } from './appDocsMarks.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
 import type { OneComputer } from './oneComputer.js'
@@ -76,6 +77,7 @@ export function compareStep(text: string, commit: string, result: string, day: s
 }
 /**
  * 앱이 견주거나 확인한 결과를 올리기 직전에 GitHub를 다시 본다: 다른 컴퓨터가 같은 글로 한 같은 일을 이미 올렸으면 true.
+ * 결과가 다르고 이 컴퓨터의 것이 더 나쁘면 false다: 올린다. 먼저 올린 「맞음」 때문에 「어긋남」을 말없이 버리지 않는다.
  * 옛 글에서 갈라진 PR은 같은 일이 아니다: 그 뒤에 바뀐 글의 새 결과를 막지 않는다.
  * main에 합친 확인은 여기서 보지 않는다: 그 조건의 줄이 달라져 onto가 얹지 못한다 (「어긋남」을 다른 「맞음」이 덮지 못한다)
  */
@@ -83,17 +85,60 @@ export async function alreadyUp(work: AppWork, dir: string, j: Job): Promise<boo
   if (!byApp(j)) return false
   // 작업 폴더를 만드는 사이 합쳐졌을 수 있다
   await git(dir, ['fetch', 'origin', 'main'])
-  const was = j.files[j.path]!.before, main = await mainText(dir, j.path), compared = j.did.includes('compare'), done = (text: string) => specCompare(text)?.sum === comparedSum(text)
+  const { before: was, after } = j.files[j.path]!, main = await mainText(dir, j.path), compared = j.did.includes('compare')
+  const covered = (theirs: string) => (compared ? !!specCompare(after)?.ok || specCompare(theirs)?.ok === false : coveredBy(saidIn(was, after), theirs))
   const yes = (where: string) => { console.warn(`앱 문서: 같은 결과가 이미 있어 올리지 않았습니다 (${where}): ${j.path}`); return byApp(j) }
   // 처음 본 글에 이미 있던 견줌은 사용자가 다시 시킨 것이다
-  if (compared && main !== null && done(main) && !done(was) && sameCompared(main, was)) return yes('main')
+  if (compared && main !== null && isCompared(main) && !isCompared(was) && sameCompared(main, was) && covered(main)) return yes('main')
   for (const p of await work.openPrs?.() ?? []) {
     if (p.branch === j.branch || !p.files.includes(j.path) || !p.title.startsWith(DOC_PR) || !p.title.trimEnd().endsWith(compared ? COMPARED_TITLE : REVIEWED_TITLE)) continue
     await git(dir, ['fetch', 'origin', `refs/heads/${p.branch}`])
     const base = await git(dir, ['merge-base', 'refs/remotes/origin/main', 'FETCH_HEAD'], { timeout: GIT_TIMEOUT.read }), text = await textAt(dir, base, j.path)
-    if (text !== null && (text === was || text === main)) return yes(`#${p.number}`)
+    if (text === null || (text !== was && text !== main)) continue
+    const theirs = await textAt(dir, 'FETCH_HEAD', j.path)
+    if (theirs !== null && covered(theirs)) return yes(`#${p.number}`)
   }
   return false
+}
+/** 지금 글을 견준 줄이 있다 */
+const isCompared = (text: string) => specCompare(text)?.sum === comparedSum(text)
+/** 견준 결과를 지금 글에 적는 일. seen = 견준 글. 그사이 다른 컴퓨터의 결과가 들어왔으면 이쪽만 「빠짐」일 때만 바꿔 적는다 */
+export function comparedStep(text: string, seen: string, commit: string, result: string, day: string) {
+  if (!sameCompared(seen, text)) throw missing()
+  if (!isCompared(seen) && isCompared(text) && (!specCompare(text)?.ok || result.startsWith('맞음'))) return null
+  return compareStep(text, commit, result, day)
+}
+/**
+ * main에 다른 컴퓨터의 「맞음」이 먼저 들어가 적지 못한 앱의 결과(j)를 그 위에 적는 일. 이 컴퓨터의 결과가 더 나쁠 때만이고, 아니면 null이다: 치워도 된다.
+ * gone = 나쁜 결과인데 적을 글이 없다 (완료해 옮겼다): 사용자에게 알릴 말. main을 받지 못하면 던진다
+ */
+type CompareStep = NonNullable<ReturnType<typeof compareStep>>['step']
+async function rival(j: Job, d: Pick<WriteDeps, 'docs' | 'refresh'>, day: string): Promise<{ gone: string } | { cur: DocNow; text: string; step: CompareStep | MarkStep } | null> {
+  const f = j.files[j.path]
+  if (!f || j.from !== null || !byApp(j)) return null
+  await d.refresh?.()
+  const cur = await d.docs.now(j.path), had = j.did.includes('compare') ? specCompare(f.after) : null, ours = saidIn(f.before, f.after)
+  if (had) {
+    const next = cur && !had.ok && isCompared(cur.text) && specCompare(cur.text)?.ok && sameCompared(f.after, cur.text) ? compareStep(cur.text, had.commit, had.text, day) : null
+    return next && { cur: cur!, ...next }
+  }
+  if (!cur || cur.doc?.spec?.archived) return ours.some((o) => o.bad) ? { gone: t(`이 컴퓨터의 확인은 달랐지만 명세가 이미 끝나 적지 못했습니다. ${j.lines.join(' ')}`, `The check on this computer differs, but the spec is already finished. ${j.lines.join(' ')}`) } : null
+  const next = overStep(cur, ours, day)
+  return next && { cur, ...next }
+}
+/** 얹지 못해 「바뀜」이 된 앱의 일(j)을 다시 적는다. true = 앞의 일은 치워도 된다 */
+export async function rewrite(j: Job, d: Pick<WriteDeps, 'docs' | 'refresh'>, day: string, put: (cur: DocNow, text: string, step: CompareStep | MarkStep) => Promise<unknown>, block: (j: Job, why: string) => void): Promise<boolean> {
+  const r = await rival(j, d, day)
+  if (r && 'gone' in r) { block(j, r.gone); return false }
+  if (r) await put(r.cur, r.text, r.step)
+  return true
+}
+/** 다른 PR과 부딪힌 일이 다른 컴퓨터의 「맞음」에 막힌 것인가. 그러면 「바뀜」으로 둔다: main을 읽을 때 이 일의 표시가 얹히지 않는다. 아니면 부르는 쪽이 막힌 일로 적는다 */
+export async function beaten(j: Job, d: Pick<WriteDeps, 'docs' | 'refresh'>, day: string): Promise<boolean> {
+  j.state = 'changed'
+  if (!await rival(j, d, day).catch(() => null)) return false
+  j.looked = ''
+  return true
 }
 /** 이 일의 고침이 대화의 글이나 main에 이미 있다 */
 export async function isIn(j: Job, docs: Pick<AppDocsReader, 'now'>): Promise<boolean> {
@@ -179,10 +224,10 @@ export function appDocsChecker(d: CheckDeps) {
     if (!no?.asking) { delete since.at; return no }
     return at - (since.at ??= at) < PAUSE ? 'wait' as const : no
   }
-  /** 저절로 열기 전에 맡는다. null = 이 컴퓨터가 연다, 때 = 열지 않고 그때 다시 본다 */
-  const notMine = async (key: string | null): Promise<{ other: boolean; at: number } | null> => {
+  /** 저절로 열기 전에 맡는다. null = 이 컴퓨터가 연다, 때 = 열지 않고 그때 다시 본다. skip = 기다리지 않고 다음 글을 본다 */
+  const notMine = async (key: string | null): Promise<{ skip: boolean; offline: boolean; at: number } | null> => {
     const who = key && d.claims ? await d.claims.take(key) : 'mine', at = now().getTime()
-    return who === 'mine' ? null : { other: who === 'other', at: who === 'wait' ? at : at + (who === 'other' ? OTHERS : PAUSE) }
+    return who === 'mine' ? null : { skip: who !== 'wait', offline: who === 'offline', at: who === 'wait' ? at : at + (who === 'other' ? OTHERS : PAUSE) }
   }
   /** 이 컴퓨터가 해내지 못한 일의 맡음: 다음 차례에 풀어 다른 컴퓨터가 이어받게 한다 */
   const freed = new Set<string>()
@@ -267,7 +312,8 @@ export function appDocsChecker(d: CheckDeps) {
       const said = readDone(r.impact ?? '', r.asked), cur = await d.docs.now(r.path), same = (cur: DocNow | null) => !!cur?.doc?.spec && (!r.asked.review.length || doneKey(cur.doc.spec, askedOf(cur.doc.spec)) === r.key)
       // 앱의 기록을 읽지 못한 동안에는 적지 않는다: 도는 확인은 다음에 다시 본다
       if (cur?.doc?.spec?.unread) return
-      if (said && same(cur)) await d.writer.reviewed(r.path, same, said.results, said.tries)
+      // 그사이 다른 컴퓨터의 결과가 들어와 글이 달라졌어도, 이 컴퓨터만 찾은 어긋남은 적는다 (appDocsMarks.ts overStep)
+      if (said && cur) await d.writer.reviewed(r.path, same, said.results, said.tries, saidOf(r.key, said))
     } catch (e) { return fail(r, t(`확인한 결과를 글에 적지 못했습니다: ${e instanceof Error ? e.message : String(e)}`, `The result could not be written in the doc: ${e instanceof Error ? e.message : String(e)}`)) }
     r.state = 'done'; r.error = null
     save()
@@ -302,7 +348,7 @@ export function appDocsChecker(d: CheckDeps) {
       if (no === 'wait') return now().getTime()
       if (no) { doneRefuse(x.path, x.spec, no.why, !!no.asking); continue }
       const held = await notMine(claimKey('done', x.path))
-      if (held?.other) { wake = Math.min(wake, held.at); continue }
+      if (held?.skip && !held.offline) { wake = Math.min(wake, held.at); continue }
       if (held) return held.at
       doneAsk(x.path, x.spec, list.commit ?? '', false)
       break
@@ -387,7 +433,9 @@ export function appDocsChecker(d: CheckDeps) {
   }
   /** 승인을 청한 명세 가운데 견주지 않았거나 견준 뒤 바뀐 것. 같은 글을 두 번 견주지 않는다. 바뀐 것이 없어도 다시 볼 때를 준다 (없으면 Infinity) */
   async function compareNext(list: AppDocs): Promise<number> {
-    let wake = Infinity
+    let wake = Infinity, off: Awaited<ReturnType<typeof notMine>> = null
+    // 개인 저장소에 닿지 않으면 맡아야 하는 것만 건너뛴다: 대화의 초안은 이어서 견준다. 한 차례에 한 번만 물어본다
+    const claim = async (key: string | null) => { if (key && off) return off; const h = await notMine(key); if (h?.offline) off = h; return h }
     if (store.rows.filter((r) => r.kind === 'compare' && r.state === 'running').length >= AUTO_AT_ONCE) return wake
     // 초안은 앱 안 대화의 것만: 결과를 적을 곳이 그 대화의 글이다
     const rows = [...list.docs.map((x) => ({ path: x.path, spec: x.spec, from: undefined })), ...list.drafts.flatMap((x) => { const s = x.sources.find((y) => y.kind === 'chat'); return s && x.trusted ? [{ path: x.path, spec: x.spec, from: s.id }] : [] })]
@@ -410,8 +458,8 @@ export function appDocsChecker(d: CheckDeps) {
         const no = had.impact === null ? paidNow(readingCompare) : undefined
         if (no === 'wait') return now().getTime()
         if (no) { compareRefuse({ ...had, tries: had.tries + 1 }, no.why, had); wake = Math.min(wake, now().getTime() + PAUSE); continue }
-        const held = had.impact === null ? await notMine(claimOf(had)) : null
-        if (held?.other) { wake = Math.min(wake, held.at); continue }
+        const held = had.impact === null ? await claim(claimOf(had)) : null
+        if (held?.skip) { wake = Math.min(wake, held.at); continue }
         if (held) return held.at
         await again(had, had.tries + 1)
         return wake
@@ -421,8 +469,8 @@ export function appDocsChecker(d: CheckDeps) {
       const o = { path: x.path, from: x.from ?? null, commit: cur.commit, text: cur.text, tries: 0 }, no = paidNow(readingCompare)
       if (no === 'wait') return now().getTime()
       if (no) { compareRefuse(o, no.why); wake = Math.min(wake, now().getTime() + PAUSE); continue }
-      const held = await notMine(x.from ? null : claimKey('compare', x.path))
-      if (held?.other) { wake = Math.min(wake, held.at); continue }
+      const held = await claim(x.from ? null : claimKey('compare', x.path))
+      if (held?.skip) { wake = Math.min(wake, held.at); continue }
       if (held) return held.at
       compareAsk(o)
       return wake

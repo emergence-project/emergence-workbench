@@ -2,8 +2,9 @@
 // 두 컴퓨터는 설정 폴더 · 앱 저장소의 사본 · 개인 저장소의 사본이 따로이고, GitHub(빈 저장소)는 같다
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
-import { readSpecDoc } from '@rw/core'
+import { readSpecDoc, specCompare } from '@rw/core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { appDocsChecker } from './appDocsCheck.js'
 import { DAY, fixture, SPEC, specText, type Fixture } from './appDocsWrite.fixture.js'
 import { CLAIM_TTL_MS, readClaims, writeClaim } from './feedbackClaims.js'
 import { publishFeedback } from './feedbackPublish.js'
@@ -116,6 +117,44 @@ describe('올리기 직전에 다시 본다', () => {
     await b.checker.tick(); await settle(b)
     expect(f.st.prs).toHaveLength(1); expect(review('C2')).toContain('어긋남')
   })
+  const state = async (x: App) => (await x.docs.list()).docs.find((y) => y.path === SPEC)!.spec!.state
+  const later = async (x: App) => { for (let i = 0; i < 3; i++) { wait(11); await settle(x); await x.checker.tick() } }
+  it('「맞음」의 PR이 먼저 열렸어도 「어긋남」은 버리지 않고 올린다. 「맞음」이 먼저 합쳐지면 그 위에 다시 적는다', async () => {
+    const { a, b } = await twice(OK, BAD)
+    await b.checker.tick(); await settle(b)
+    expect(f.st.prs.map((p) => p.state)).toEqual(['open', 'open'])
+    f.st.checks = 'SUCCESS'; await settle(a); expect(review('C2')).toContain('맞음')
+    // beta의 PR은 이제 main과 부딪힌다: 앱이 닫고 지금 글에 다시 적는다
+    f.st.conflict = true; wait(11); await settle(b); f.st.conflict = false; await later(b)
+    expect(f.st.prs.map((p) => p.state)).toEqual(['merged', 'closed', 'merged'])
+    expect(review('C2')).toContain('어긋남 · 그림에 단추가 없다'); expect(review('C1')).toContain('맞음')
+    expect(await state(b)).toBe('진행 중')
+    // alpha도 이제 완료로 보지 않고, 「맞음」을 다시 적지 않는다
+    f.g(path.join(f.tmp, 'alpha-app'), 'fetch', '-q', 'origin'); await later(a)
+    expect(await state(a)).toBe('진행 중'); expect(f.st.prs).toHaveLength(3)
+  })
+  it.each([['올리기 전에', false], ['답을 읽기 전에', true]])('%s 다른 컴퓨터의 「맞음」이 합쳐졌어도 「어긋남」을 적는다', async (_n, fetched) => {
+    const { a, b } = await twice(OK, BAD)
+    f.st.checks = 'SUCCESS'; await settle(a); expect(review('C2')).toContain('맞음')
+    if (fetched) f.g(path.join(f.tmp, 'beta-app'), 'fetch', '-q', 'origin')
+    await b.checker.tick(); await settle(b); await later(b)
+    expect(review('C2')).toContain('어긋남'); expect(review('C1')).toContain('맞음'); expect(await state(b)).toBe('진행 중')
+  })
+  it('그사이 명세를 완료해 옮겼으면 「어긋남」을 막힌 일로 사용자에게 알린다', async () => {
+    const { a, b } = await twice(OK, BAD)
+    f.st.checks = 'SUCCESS'; await settle(a)
+    f.mainChanged(SPEC.replace('specs/', 'specs/archive/'), f.onMain(SPEC)); f.mainChanged(SPEC, null)
+    await b.checker.tick(); await settle(b); await settle(b)
+    expect((await b.docs.list()).writes).toMatchObject([{ state: 'blocked', error: expect.stringContaining('C2 어긋남 — 그림에 단추가 없다') }])
+  })
+  it.each([['맞음', '빠짐 — 위험이 없다', '빠짐'], ['빠짐 — 위험이 없다', '맞음', '빠짐']])('견줌도 같다: 먼저 「%s」, 뒤에 「%s」', async (first, second, left) => {
+    begin({ [SPEC]: specText() })
+    const a = f.start(f.computer('alpha')), b = f.start(f.computer('beta')); apps.push(a, b)
+    await both(a, b); f.answer('made-1', `RESULT: ${first}${END}`); f.answer('made-2', `RESULT: ${second}${END}`)
+    const [x, y] = a.checker.rows()[0]!.chat === 'made-1' ? [a, b] : [b, a]
+    await x.checker.tick(); await settle(x); await y.checker.tick(); await settle(y); await later(y)
+    expect(specCompare(f.onMain(SPEC))!.text).toContain(left)
+  })
   it('옛 글로 연 PR이 남아 있어도 바뀐 글의 새 결과는 올린다', async () => {
     const { b } = await twice(OK, OK)
     f.mainChanged(SPEC, f.onMain(SPEC).replace('`a.png`', '`b.png`')); f.g(path.join(f.tmp, 'beta-app'), 'fetch', '-q', 'origin')
@@ -145,6 +184,50 @@ describe('한 대이거나 개인 저장소가 없을 때', () => {
     const a = f.start(f.computer('alpha'), oneComputer({ ...p.deps, pull: async () => (down ? { ok: false } : p.deps.pull()) }, clock)); apps.push(a)
     await a.checker.tick(); wait(5); await a.checker.tick(); expect(f.made).toHaveLength(0)
     down = false; wait(6); await a.checker.tick(); wait(1); await a.checker.tick(); expect(f.made).toHaveLength(1)
+  })
+})
+
+describe('승인 전 견줌의 맡음', () => {
+  const KEY = `앱 문서 승인 전 견줌 ${SPEC}`, DRAFT = '.agents/specs/7-draft.md'
+  /** 이 컴퓨터의 대화 c1이 가진 초안 */
+  const draft = (base: string) => {
+    const dir = path.join(base, 'c1')
+    f.g(f.tmp, 'clone', '-q', f.origin, dir); f.put(dir, DRAFT, specText()); f.g(dir, 'add', '-A'); f.g(dir, 'commit', '-qm', '초안')
+  }
+  it('실패해도 두 번 다시 할 때까지는 맡고 있고, 그 뒤에 풀어 다른 컴퓨터가 연다', async () => {
+    begin({ [SPEC]: specText() })
+    const A = await computer('alpha'), B = await computer('beta'), a = A.start(), b = B.start()
+    await a.checker.tick(); wait(1); await a.checker.tick(); expect(f.made).toHaveLength(1)
+    for (const n of [2, 3]) {
+      f.answer(`made-${n - 1}`, '끝나지 않은 답'); await a.checker.tick()
+      expect(readClaims(A.fb)[KEY]?.machine).toBe('alpha')
+      wait(11); await both(a, b); expect(f.made).toHaveLength(n)
+    }
+    f.answer('made-3', '끝나지 않은 답'); await a.checker.tick(); expect(readClaims(A.fb)).toEqual({})
+    wait(61); await b.checker.tick(); wait(1); await both(a, b); expect(f.made).toHaveLength(4)
+    expect(b.checker.rows()).toMatchObject([{ state: 'running' }])
+  })
+  it('돈이 들 수 있어 열지 않으면 맡음을 푼다', async () => {
+    begin({ [SPEC]: specText() })
+    const A = await computer('alpha'), a = A.start(); let paid: { why: string } | undefined
+    const make = () => appDocsChecker({ docs: a.docs, writer: a.writer, configDir: A.at.config, chats: () => { throw new Error('열지 않는다') }, accounts: () => ({ paid: () => paid, rest: () => undefined }), now: () => new Date(clock()), claims: oneComputer(A.deps, clock) })
+    const c = make(); await c.tick(); expect(readClaims(A.fb)[KEY]?.machine).toBe('alpha')
+    paid = { why: '추가 사용량이 켜져 있음' }; wait(1); await c.tick(); await c.tick()
+    expect(c.rows()).toMatchObject([{ kind: 'compare', state: 'failed', error: expect.stringContaining('추가 사용량') }])
+    expect(readClaims(A.fb)).toEqual({})
+  })
+  it('대화의 초안은 맡지 않고 바로 연다', async () => {
+    begin({}); const A = await computer('alpha'), a = A.start(); draft(A.at.base)
+    f.mainChanged(SPEC, null); A.fetch()
+    await a.checker.tick(); expect(f.made).toMatchObject([{ text: expect.stringContaining(DRAFT) }])
+    wait(1); await a.checker.tick(); expect(readClaims(A.fb)).toEqual({})
+  })
+  it('개인 저장소에 닿지 않아도 대화의 초안은 견준다', async () => {
+    begin({ [SPEC]: specText() })
+    const p = await personal('alpha'), at = f.computer('alpha'); let pulls = 0; draft(at.base)
+    const a = f.start(at, oneComputer({ ...p.deps, pull: async () => { pulls++; return { ok: false } } }, clock)); apps.push(a)
+    await a.checker.tick()
+    expect(f.made).toMatchObject([{ text: expect.stringContaining(DRAFT) }]); expect(pulls).toBe(1)
   })
 })
 

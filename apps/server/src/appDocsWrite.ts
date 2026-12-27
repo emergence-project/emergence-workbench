@@ -10,14 +10,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { addTodo, approveIdea, cancelDoc, changedAfterApproval, doneTodo, hasChange,
-  mergeDoc, newPrivate, PROTECTED_LIST_FILE, readTodo, reviewSpec, sameCompared, sameSpec, TODO_FILE, withBody, type Reviewed, type Tried,
+  mergeDoc, newPrivate, PROTECTED_LIST_FILE, readTodo, sameSpec, TODO_FILE, withBody, type Reviewed, type Tried,
 } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
 import { alreadyMerged, answerStep, approvedFile, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentNote, commentTold, commentWait, postComment, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Did, type DocChats, type Note } from './appDocsJob.js'
-import { isMark, marksOn, markStep, reviewStep } from './appDocsMarks.js'
-import { alreadyUp, compareStep, isIn, told } from './appDocsCheck.js'
+import { isMark, marksOn, markStep, reviewedStep, type Said } from './appDocsMarks.js'
+import { alreadyUp, beaten, comparedStep, isIn, rewrite, told } from './appDocsCheck.js'
 import { chatId } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
 import { approvedOn, approveStep, recordTold, sectionsSum, sha256 } from './appDocsApproval.js'
@@ -348,6 +348,10 @@ export function appDocsWriter(d: WriteDeps) {
   }
   const block = (j: Job, why: string): void => { j.state = 'blocked'; j.error = why; save() }
 
+  /** 앱의 결과를 main에 얹지 못했다: 이 컴퓨터만 찾은 어긋남이면 새 일로 다시 적고(rival), 앞의 일은 치운다. main을 받지 못하면 다음에 다시 본다 */
+  const redo = async (j: Job) => { if (store.jobs.includes(j) && j.state === 'changed' && await rewrite(j, d, today(), put, block)) await letGo(j) }
+  /** 다른 PR과 부딪혔다. 먼저 합쳐진 다른 컴퓨터의 「맞음」 때문이면 pump가 다시 적는다 */
+  const clash = async (j: Job) => { if (await beaten(j, d, today())) { again = true; save() } else block(j, t('다른 PR과 부딪혀 합치지 못합니다', 'It conflicts with another pull request')) }
   async function follow(j: Job): Promise<void> {
     const c = await d.work.checks(j.dir, j.branch)
     if (c.pr === undefined) {
@@ -360,9 +364,9 @@ export function appDocsWriter(d: WriteDeps) {
       if (chats && !exists(j.chat)) { j.chat = null; block(j, t('맡긴 대화가 없어졌습니다', 'The conversation that had it is gone')) }
       return
     }
-    if (!c.done) { if (await d.work.conflicted?.(j.dir, j.branch)) block(j, t('다른 PR과 부딪혀 합치지 못합니다', 'It conflicts with another pull request')); return }
+    if (!c.done) return await d.work.conflicted?.(j.dir, j.branch) ? clash(j) : undefined
     if (!c.ok) return block(j, `${t('검사가 떨어졌습니다', 'Checks failed')}: ${c.checks.filter((x) => !['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(x.state)).map((x) => x.name).join(', ')}`)
-    if (await d.work.conflicted?.(j.dir, j.branch)) return block(j, t('다른 PR과 부딪혀 합치지 못합니다', 'It conflicts with another pull request'))
+    if (await d.work.conflicted?.(j.dir, j.branch)) return clash(j)
     if (!hasDir(j)) return block(j, t('작업 폴더가 없어 앱이 합치지 못합니다. GitHub에서 PR을 합치거나 닫으세요', 'Its work folder is gone, so the app cannot merge it. Merge or close the pull request on GitHub'))
     // 내가 올린 글이 아닌 것이 그 브랜치에 있으면 합치지 않는다
     if (!await sameHead(j)) return block(j, t('앱이 올리지 않은 커밋이 그 PR에 있어 합치지 않았습니다', 'The pull request has a commit the app did not push, so it was not merged'))
@@ -409,7 +413,7 @@ export function appDocsWriter(d: WriteDeps) {
     if (j.state === 'changed') {
       if (!up) return
       j.looked = now().toISOString(); save()
-      return letGo(j)
+      return void queue(() => redo(j)).catch((e: unknown) => console.warn(`앱 문서: ${messageOf(e)}`))
     }
     if (j.notes.length) await deliver(j).catch((e: unknown) => { console.warn(`앱 문서: 대화에 전하지 못했습니다: ${messageOf(e)}`) })
     if (!store.jobs.includes(j)) return
@@ -519,6 +523,7 @@ export function appDocsWriter(d: WriteDeps) {
   }
 
   // 누른 일은 하나씩: 같은 글에 겹쳐 적지 않는다
+  const add = async (cur: DocNow, next: { text: string; step: Step } | null): Promise<AppDocWritten> => (next ? put(cur, next.text, next.step) : { write: null, changed: null })
   let turn: Promise<unknown> = Promise.resolve()
   const queue = <T>(f: () => Promise<T>): Promise<T> => { const r = turn.then(f); turn = r.catch(() => undefined); return r }
   return {
@@ -536,15 +541,12 @@ export function appDocsWriter(d: WriteDeps) {
     /** 앱이 견준 결과를 적는다 (appDocsCheck.ts). 다른 줄은 바꾸지 않는다 */
     compared: (p: string, from: string | undefined, commit: string, seen: string, result: string) => queue(async () => {
       const cur = await need(p, from)
-      if (!sameCompared(seen, cur.text)) throw missing()
-      const next = compareStep(cur.text, commit, result, today())
-      return next ? put(cur, next.text, next.step) : { write: null, changed: null }
+      return add(cur, comparedStep(cur.text, seen, commit, result, today()))
     }),
     /** 확인 대화의 결과를 적는다 (appDocsDone.ts). same = 확인할 때 본 글과 지금 글이 같은가 */
-    reviewed: (p: string, same: (cur: DocNow) => boolean, results: readonly Reviewed[], tries: readonly Tried[]) => queue(async () => {
-      const day = today(), cur = await need(p), text = same(cur) ? reviewSpec(cur.text, results, tries, day) : null
-      if (text === null) throw missing()
-      return text === cur.text ? { write: null, changed: null } : put(cur, text, reviewStep(cur, results, tries, day))
+    reviewed: (p: string, same: (cur: DocNow) => boolean, results: readonly Reviewed[], tries: readonly Tried[], ours?: readonly Said[]) => queue(async () => {
+      const cur = await need(p)
+      return add(cur, reviewedStep(cur, same(cur), results, tries, ours, today()))
     }),
     choose: (b: AppDocWriteAct) => queue(() => choose(b)),
     takeTodo: (id: string) => queue(() => takeTodo(id)),
