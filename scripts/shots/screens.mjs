@@ -780,6 +780,8 @@ export const DEFAULT_SCREENS = [
   ['records-done', '#/r/{rid}/records', '한 줄 기록', '[data-ui="완료한 기록"] > summary'],
   // 프로젝트의 개념노트 탭으로 연 없는 이름 (11/30 결정 2 B): 탭이 늘어 앞 화면의 기억을 바꾸지 않게 맨 끝
   ['concept-tab-missing', '#/r/{rid}/c/Planar%20map%20coloring', '비슷한 노트 줄'],
+  // 그림 파일이 아직 오지 않은 개념노트 (12/27): 글과 그림 응답은 shots.mjs가 끼운다
+  ['concept-figure-missing', '#/library/t/planar-graph', '개념노트'],
   // 보고서 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 작업 파일의 마지막 커밋(codex)이 보인다
   ['task-report-changed', '#/r/{rid}/k/2026-10-07-five-color-check', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   // 그림 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 프로젝트 그림의 마지막 커밋(쓴 날짜 · 누가)이 보인다
