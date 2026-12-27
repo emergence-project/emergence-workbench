@@ -1,6 +1,6 @@
 /**
  * 양식의 정본 .agents/forms/ 읽기 (명세 133): 양식 하나가 글 하나다. 차례와 묶음은 그 폴더의 README.md가 링크로 적는다.
- * 이은 글(joinForms)에서 「###」 하나가 양식 하나이고, 그 아래 `- **칸.**` 줄이 칸이다.
+ * 이은 글(joinForms)에서 「###」 하나가 양식 하나이고, 그 아래 `- **칸.**` 줄이 칸이다. 칸에 번호가 있는 양식(명세)은 `1. **칸.**`으로 적는다.
  * 앱의 지시문은 칸을 따로 적지 않고 여기서 읽는다. 글을 고치면 화면과 다음 대화가 함께 바뀐다.
  * 파일을 읽는 것은 부르는 쪽(서버 agentForms.ts)이 한다
  */
@@ -18,7 +18,7 @@ export interface FormField { name: string; what: string }
 /** 양식 하나. text = 제목 줄을 뺀 글 */
 export interface Form { name: string; text: string; fields: FormField[] }
 
-const FIELD = /^- \*\*(.+?)\.\*\*[ \t]*(.*)$/
+const FIELD = /^(?:-|\d+\.) \*\*(.+?)\.\*\*[ \t]*(.*)$/
 /** README.md의 한 줄: `- [답](answer.md)`는 묶음 안의 양식, `## [칸 이름](field-names.md)`는 묶음 없이 홀로 선 글 */
 const ENTRY = /^(- |## )\[([^\]\n]+)\]\(([\w-]+\.md)\)[ \t]*$/gm
 

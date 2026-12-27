@@ -20,6 +20,9 @@ describe('waitingOf (목록 줄 아래 기다리는 것 한 줄)', () => {
     ]
     expect(waitingOf(items, { asks: true })).toEqual({ kind: 'question', text: '2절을 나눌까요? 아니면 그대로 둘까요?' })
   })
+  it('보고 절이 붙은 글은 그 앞의 물음을 보인다', () => {
+    expect(waitingOf([{ kind: 'text', at, text: '2절을 나눌까요?\n\n## 보고\n- 결론: 정리했다' }], { asks: true })).toEqual({ kind: 'question', text: '2절을 나눌까요?' })
+  })
   it('기다리는 것이 없으면 없음, 긴 글은 자름', () => {
     expect(waitingOf([ask('ls')], {})).toBeUndefined()
     const long = waitingOf([ask('x'.repeat(400))], { wait: 'ask' })

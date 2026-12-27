@@ -23,7 +23,8 @@ export function resumeLine(o: { dir: string; session: string; env: Record<string
   // eslint-disable-next-line no-control-regex
   const bad = /[\x00-\x1f\x7f]/
   if (bad.test(o.dir) || Object.values(o.env).some((v) => bad.test(v))) throw new WorkbenchError(400, t('폴더 이름에 쓸 수 없는 글자가 있습니다', 'The folder name has characters that cannot be used'))
-  const env = Object.entries(o.env).filter(([k]) => /^[A-Z_][A-Z0-9_]*$/.test(k)).map(([k, v]) => `${k}=${shellQuote(v)} `).join('')
+  // 빈 값 = 「이 컴퓨터」 계정(claudeAccounts.ts env): 적지 않는다. CLAUDE_CONFIG_DIR=''로 적으면 Claude Code가 로그인을 찾지 못한다
+  const env = Object.entries(o.env).filter(([k, v]) => v && /^[A-Z_][A-Z0-9_]*$/.test(k)).map(([k, v]) => `${k}=${shellQuote(v)} `).join('')
   return `cd ${shellQuote(o.dir)} && ${env}claude --resume ${o.session}`
 }
 
