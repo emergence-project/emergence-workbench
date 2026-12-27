@@ -12,7 +12,7 @@ import { changedRuns } from './diffWeave'
 import { answerText, talksOf, talkTurn, talkWhen } from './editTalk'
 import { hunkAt, type ReviewItem } from './reviewItems'
 import { useHunkDraft } from './hunkEdit'
-import { t } from './i18n'
+import { plural, t } from './i18n'
 import { Icon } from './icons'
 import { MemoText } from './memo'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -126,7 +126,9 @@ export function ReviewItemRow({ x, n, scope, on, applied, draw, inBody, bodyShow
       onSent()
     } catch (e) { setFail(e instanceof Error ? e.message : String(e)) } finally { setSending(false) }
   }
-  const save = () => { if (edit.text !== null && !stop) void onDecide(true, edit.text).then((why) => { if (why === null) edit.close() }) }
+  /** 에이전트가 이 제안을 다시 고치는 중이면 저장하지 않는다 (승인 버튼 · 본문에서 수정과 같다). 적던 글은 그대로 둔다 */
+  const canSave = edit.text !== null && !stop && !revising
+  const save = () => { if (canSave && edit.text !== null) void onDecide(true, edit.text).then((why) => { if (why === null) edit.close() }) }
   const pick = (e: React.MouseEvent) => {
     if (e.target instanceof Element && e.target.closest('button, a, textarea, input, summary') || window.getSelection()?.isCollapsed === false) return
     onPick()
@@ -158,12 +160,12 @@ export function ReviewItemRow({ x, n, scope, on, applied, draw, inBody, bodyShow
         {edit.moved && <p className="error-text" role="alert">{t('적는 사이 이 제안이 바뀌었습니다. 저장하면 위의 지금 글 대신 적은 글이 들어갑니다.', 'This suggestion changed while you were writing. Saving puts your text in place of the current one above.')}</p>}
         <div className="ie-edit-acts">
           <Button sm disabled={stop} onClick={edit.close}>{t('취소', 'Cancel')}</Button>
-          <Button sm primary disabled={stop} data-tip="⌘↵" onClick={save}>{t('저장하고 승인', 'Save and approve')}</Button>
+          <Button sm primary disabled={!canSave} data-tip="⌘↵" onClick={save}>{t('저장하고 승인', 'Save and approve')}</Button>
         </div>
       </div>}
       {first && <div className="rvp-say" data-ui="고친 이유"><SayHead s={first} />{first.text && <MemoText text={first.text} />}</div>}
       {(open || replies.length > 0) && <CardThread>
-        {!open && <button type="button" className="kcard-thread-line" data-ui="답변 펼치기" onClick={() => setOpen(true)}>{t(`답변 ${replies.length}`, `${replies.length} replies`)} ›</button>}
+        {!open && <button type="button" className="kcard-thread-line" data-ui="답변 펼치기" onClick={() => setOpen(true)}>{t(`답변 ${replies.length}`, plural(replies.length, 'reply', 'replies'))} ›</button>}
         {open && replies.map((s, i) => s.app
           ? <div key={i} className="kcard-thread-line is-wait">{s.text}</div>
           : <div key={i} className="kcard-thread-say" data-ui={s.me ? '사용자 글' : '에이전트 글'}><SayHead s={s} /><MemoText text={s.text} /></div>)}
