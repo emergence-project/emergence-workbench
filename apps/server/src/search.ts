@@ -106,15 +106,22 @@ function foldedOf(x: SearchItem) {
   return f
 }
 
+/** 붙여 넣은 arXiv · DOI 주소와 앞말(arXiv: · doi:)을 bib에 적힌 꼴인 번호만으로. arXiv 번호의 판(v2)과 .pdf도 뗀다 */
+const bareIds = (q: string): string => q
+  .replace(/(?:https?:\/\/)?(?:www\.)?arxiv\.org\/(?:abs|pdf|html)\//gi, '')
+  .replace(/(?:https?:\/\/)?(?:dx\.)?doi\.org\/|\bdoi:\s*/gi, '')
+  .replace(/\barxiv[:\s]\s*(?=\d{4}\.\d|[a-z-]+(?:\.[a-z]{2})?\/\d{7})/gi, '')
+  .replace(/(?<=^|\s)(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?\/\d{7})(?:v\d+)?(?:\.pdf)?(?=\s|$)/gi, '$1')
+
 /**
  * 검색 창의 논문 찾기: bib 키 · 제목 · 저자 · 연도 · arXiv · DOI에 찾는 말의 낱말이 모두 든 논문. 합치는 것은 withLibraryPapers가 한다.
  * 순서: 키가 같거나 제목이 찾는 말로 시작하면 앞, 제목에 낱말이 모두 있으면 그다음 (화면 searchMatch.ts와 같은 규칙).
  * bib를 읽지 못하면 까닭(error)과 함께 문헌노트에서만 찾는다. 라이브러리가 없으면 빈 답이다
  */
 export function searchPapers(notes: LibraryNote[], lib: string | undefined, q: string, limit: number): LibraryPaperSearch {
-  const whole = fold(q).trim()
+  const whole = fold(bareIds(q)).trim()
   const words = whole.split(/\s+/).filter(Boolean)
-  if (!lib || !words.length) return { items: [], total: 0 }
+  if (!lib|| !words.length) return { items: [], total: 0 }
   const own = new Map(notes.filter((n) => n.kind === 'paper').map((n) => [n.id, n]))
   let items = [...own.values()].map(noteItem)
   let bib = new Map<string, BibItem>()

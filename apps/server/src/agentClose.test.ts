@@ -93,6 +93,29 @@ describe('앱이 스스로 닫힐 때', () => {
       expect(chats.resumeRestarted(), `${n}`).toBe(1)
     }
   })
+  it('에이전트가 닫히기 전에 서버가 꺼져도 횟수에 세지 않는다 (12/27)', async () => {
+    const dir = temp()
+    // 닫는 신호를 듣지 않는 에이전트: 서버는 차례가 끝나기를 기다리지 않고 꺼진다
+    const deaf = async function* (): AsyncIterable<RunEvent> {
+      yield { type: 'session', id: 's1' }
+      yield { type: 'tool', tool: 'Bash', input: { command: 'python long.py' }, id: 't1' }
+      await new Promise<never>(() => undefined)
+    }
+    let chats = open(dir, undefined, deaf)
+    const id = chats.create({ rid: 'p', text: 'work' }).id
+    for (let n = 0; n < 4; n++) {
+      await vi.waitFor(() => expect(chats.get(id).items.at(-1)?.kind).toBe('step'))
+      chats.stopAll()
+      chats = open(dir, undefined, deaf) // 기다리지 않고 바로 다시 켠다
+      expect(chats.resumeRestarted(), `${n}`).toBe(1)
+    }
+    // 신호 없이 꺼진 것(강제 종료)은 전처럼 두 번까지만 센다
+    for (const want of [1, 1, 0]) {
+      await vi.waitFor(() => expect(chats.get(id).items.at(-1)?.kind).toBe('step'))
+      chats = open(dir, undefined, deaf)
+      expect(chats.resumeRestarted()).toBe(want)
+    }
+  })
 })
 
 describe('멈추는 중인 차례', () => {

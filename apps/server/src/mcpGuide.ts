@@ -6,10 +6,10 @@ import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 
-/** 중앙 대화와 프로젝트 대화에만 낸다. 앱 고치기 대화와 시안 대화에는 없고, 앱이 일 하나만 시킨 대화는 mcp.ts hideForAsked가 뺀다 */
-export function registerGuideFor(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, opts: { central?: boolean; chat?: string; appChat?: string; screen?: boolean }): void {
+/** 중앙 대화와 프로젝트 대화에만 낸다. 앱 고치기 대화 · 시안 대화와, 서버가 거절하는 라이브러리 · 토론 대화(agentGuideCard.ts guideScope)에는 없고, 앱이 일 하나만 시킨 대화는 mcp.ts hideForAsked가 뺀다 */
+export function registerGuideFor(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, opts: { central?: boolean; chat?: string; appChat?: string; screen?: boolean; library?: boolean; debate?: boolean }): void {
   if (opts.central) registerGuideTool(server, post)
-  else if (opts.chat && !opts.appChat && !opts.screen) registerGuideTool(server, post, opts.chat)
+  else if (opts.chat && !opts.appChat && !opts.screen && !opts.library && !opts.debate) registerGuideTool(server, post, opts.chat)
 }
 
 /** chat = 그 프로젝트 대화, 없으면 중앙 대화 */

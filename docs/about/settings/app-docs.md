@@ -26,6 +26,7 @@ code:
   - apps/server/src/appDocsCheck.ts
   - apps/server/src/appDocsMarks.ts
   - apps/server/src/appDocsDone.ts
+  - apps/server/src/oneComputer.ts
   - packages/core/src/doc-check.ts
   - apps/server/src/routes/appDocs.ts
   - packages/core/src/contract/appDocs.ts
@@ -45,16 +46,16 @@ code:
   - packages/core/src/contract/entrust.ts
 ---
 <!-- ko -->
-- 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 설정으로 들어갑니다.
+- 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 홈의 ⚙ 관리나 설정으로 들어갑니다.
 - **왼쪽 목록**은 문서 홈 · 개발 현황과 두 묶음입니다: 「잠긴 글」(목표 · 결정 기록 · 에이전트 지침)과 「에이전트가 고치는 글」(명세 · 기준 · 앱 소개 · 작업 기록). 글이 늘어도 줄은 늘지 않습니다. 머리줄의 단추로 「모든 파일」을 고르면 main의 파일 전체가 나무로 보입니다. 아직 합치지 않은 변경이 있는 글과 폴더에는 점이 붙고, 그동안 글 머리에는 파일의 경로가 보입니다.
   - 문서 홈 바로 아래의 「피드백」 줄은 레일의 「피드백」과 같은 [피드백 화면](#/about/feedback/overview)을 이 목록과 함께 엽니다. 줄의 수는 레일의 피드백 수와 같고, 문서 홈과 레일 「앱 문서」의 수에는 더하지 않습니다. 관리자 앱이 아니어도 이 줄이 있습니다.
   - 소개 글의 「확인 전」 수는 사용자의 차례가 아니어서 왼쪽 목록에 적지 않고, 「앱 소개」 화면의 머리줄과 상자에만 보입니다.
-- **문서 홈**은 사용자의 차례를 「승인할 글」 · 「막힌 PR」 · 「정할 것」 · 「확인할 것」 · 「내가 할 일」로 나눠 모읍니다. 레일 · 왼쪽 목록 · 알림 종 · 폰의 「차례」는 같은 목록(`docTurns`)에서 셉니다. 레일의 수는 문서 홈의 수와 같습니다. 내 차례가 없으면 레일에는 수가 없습니다. 결정을 기다리는 규칙과 실험은 왼쪽 「앱 소개」 줄과 알림 종에서 셉니다.
+- **문서 홈**은 사용자의 차례를 「승인할 글」 · 「막힌 PR」 · 「정할 것」 · 「확인할 것」 · 「내가 할 일」로 나눠 모읍니다. 레일 · 왼쪽 목록 · 알림 종 · 폰의 관리 › 「앱 문서」 줄은 같은 목록(`docTurns`)에서 셉니다. 레일의 수는 문서 홈의 수와 같습니다. 내 차례가 없으면 레일에는 수가 없습니다. 결정을 기다리는 규칙과 실험은 왼쪽 「앱 소개」 줄과 알림 종에서 셉니다.
   - 「정할 것」은 물음마다 한 줄이고, 누르면 배경과 선택지를 한 장으로 보입니다. 선택지를 고르거나 다르게 적으면 물음 아래에 답이 적히고, 그 일을 맡은 대화에 한 번 전해집니다. 맡은 대화가 없으면 새 대화를 엽니다. 앱 밖 에이전트가 맡았으면 새 대화를 열지 않습니다.
   - 앱 밖 에이전트가 연 PR의 초안에 있는 물음에 답하면, 답은 그 PR의 댓글로 한 번 남습니다. 이 컴퓨터의 계정이 이 저장소의 브랜치에서 연 PR만 그렇습니다. GitHub에 닿지 않으면 두었다가 한 번 보냅니다. 달지 못하면 글 위의 알림에 그렇다고 보이고, 다시 보내는 사이를 1분에서 한 시간까지 벌립니다. 같은 물음에 같은 답은 다시 해도 댓글이 한 번만 달립니다. 댓글에는 이 컴퓨터의 경로와 대화의 링크를 넣지 않습니다. 그 에이전트가 글에 답을 적으면 앱의 기록도 없어집니다. PR이 답을 넣지 않고 닫히면 답한 글을 글 위의 알림으로 돌려줍니다. 열린 PR 목록을 읽지 못한 동안에는 닫힌 것으로 보지 않고 둡니다. 그 에이전트가 PR의 글을 고친 뒤에도 다른 물음에 이어서 답할 수 있습니다.
-  - 앱 고치기 대화가 묻고 기다리는 물음도 「정할 것」의 맨 위에 한 줄로 보이고, 누르면 그 대화가 열립니다. 알림 종과 폰의 「차례」는 그 물음을 대화의 것으로 한 번만 셉니다.
+  - 앱 고치기 대화가 묻고 기다리는 물음도 「정할 것」의 맨 위에 한 줄로 보이고, 누르면 그 대화가 열립니다. 알림 종은 그 물음을 대화의 것으로 한 번만 셉니다.
   - 「확인할 것」은 명세마다 한 줄이고 수는 항목을 셉니다.
-  - 「내가 할 일」은 「했음」을 누르면 할 일 파일에서 빠집니다.
+  - 「내가 할 일」은 「했음」을 누르면 할 일 파일에서 빠집니다. 줄을 누르면 할 일 화면에서 그 일 하나가 펴집니다. 할 일 화면에는 따로 모아 두지 않습니다.
   - 저장하지 않고 나간 글은 「고치다 만 글」에 보이고, 차례의 수에는 넣지 않습니다.
   - 옆에는 최근 바뀐 글이, 위에는 찾기 칸이 있습니다. 찾기는 제목 · 파일 이름 · 본문을 봅니다.
   - 제목 아래 설명 줄에 글을 GitHub에서 받은 때를 적습니다. 왼쪽 목록에는 적지 않습니다.
@@ -139,6 +140,8 @@ code:
   - 실제 기기, 실제 계정, 사람의 눈이 있어야 확인할 수 있는 조건에는 그 에이전트가 「확인 못 함」과 이유를 답합니다. 이유가 없으면 받지 않습니다. 이 조건은 「사용자 확인」 조건과 같은 자리에 이유와 함께 나오고, 사용자가 「확인함」을 눌러야 채워집니다. 「아님」을 누르면 고친 뒤 다시 확인합니다.
   - 「확인 못 함」은 앱이 연 PR의 커밋에도 기록합니다. 에이전트가 글에 「맞음」을 적거나 조건의 글이나 번호를 바꿔도 사용자의 확인을 거칩니다. 그 조건을 글에서 지우면 확인할 것에 「글에서 없어짐」으로 남고, 없애도 되면 「확인함」을 누릅니다. 앱이 연 확인이 바로 그 글의 조건에 새로 맞음이나 어긋남을 답하면 기록을 지웁니다. 같은 번호에 다른 조건을 적어 확인받아도 앞의 기록은 남습니다. 명세 파일의 이름을 바꿔도 기록이 따라갑니다. 조건의 글을 바꿔 다른 명세로 옮기고 원래 명세를 지우면 따라가지 않습니다. 앱이 이 기록을 읽지 못한 동안에는 어떤 명세도 「완료」로 보지 않고, 확인하는 대화도 열지 않습니다.
   - 확인하는 대화나 승인 전에 견주는 대화의 계정이 돈을 낼 수 있거나 확인되지 않으면 앱이 스스로 열지 않고 이유를 알립니다. 추가 사용량을 모르면 10분까지 새로 읽습니다. 그래도 몰라 열지 않은 확인은, 나중에 읽게 되면 같은 글에 한 번만 더 봅니다. 열지 않은 견줌은 10분씩 쉬며 두 번까지 다시 봅니다. 사용자가 누르면 엽니다.
+  - 앱이 스스로 여는 확인과 승인 전 견줌은 한 컴퓨터만 합니다. 먼저 개인 저장소에 맡는다고 적고, 1분쯤 뒤에도 그 컴퓨터가 맡고 있을 때만 엽니다. 확인은 실패하면 바로 풉니다. 견줌은 두 번 다시 한 뒤에도 실패하면 풉니다. 꺼지면 3시간 안에 풀립니다. 풀리면 다른 컴퓨터가 이어받습니다. 개인 저장소에 닿지 않으면 10분 뒤 다시 봅니다. 개인 저장소가 없으면 맡지 않고 바로 엽니다. 사용자가 누른 확인은 어느 컴퓨터에서나 바로 엽니다.
+  - 결과를 올리기 직전에 main과 열린 PR을 다시 봅니다. 다른 컴퓨터가 같은 글로 연 결과 PR이 있으면 이 컴퓨터의 결과를 들고 기다립니다. 그 PR이 닫히거나 연 지 한 시간이 지나도 열려 있으면 이 컴퓨터의 결과를 올립니다. 그 PR이 합쳐지면 두 결과를 견주어 나쁜 쪽을 남깁니다. 「맞음」이 먼저 합쳐졌어도 이 컴퓨터가 찾은 「어긋남」이나 「빠짐」을 그 위에 적습니다. 그사이 명세를 완료해 옮겨 적지 못하면 「막힌 PR」로 알립니다.
   - 확인하는 대화가 사용량 한도에 걸리면 실패로 세지 않고, 한도가 풀리면 이어 갑니다. 앱이 다시 켜져도 이어 갑니다. 진척 없이 3번 되풀이하면 이유와 함께 실패로 남깁니다.
   - 그 확인이 실패하면 다시 열지 않고 내 차례의 「막힌 PR」 갈래에 한 번 알립니다. 명세에서 「다시 확인」을 누릅니다.
   - 모든 조건이 확인을 지나고 열린 PR이 없으면 앱이 「완료」로 보입니다. 완료한 명세의 「다시 열기」에서 모자란 조건을 고르면 그 확인을 지우고 「진행 중」으로 돌아옵니다. `archive/`에 있는 글은 꺼냅니다.
@@ -223,16 +226,16 @@ code:
   - 출처: 명세 133, 사용자 승인
 
 <!-- en -->
-- App docs opens from App docs low on the rail and from the App docs row in Settings › About the app. On the phone it opens through Settings.
+- App docs opens from App docs low on the rail and from the App docs row in Settings › About the app. On the phone it opens from Manage behind ⚙ on Home, or through Settings.
 - **The left list** holds Docs home, Development status and two groups: Locked (Goals, Decisions, Agent guides) and Agents edit (Specs, Standards, About this app, Work notes). More documents do not add rows. The header button All files shows every file of main as a tree. Files and folders with a change that is not merged yet have a dot, and meanwhile the document header shows the file path.
   - The Feedback row right under Docs home opens the same [Feedback screen](#/about/feedback/overview) as Feedback on the rail, together with this list. Its number equals the feedback number on the rail and is not added to Docs home or to App docs on the rail. An app that is not the admin app has this row too.
   - The number of About texts not reviewed is not the user's turn, so the left list does not show it. It shows only in the header and the boxes of About this app.
-- **Docs home** gathers what waits for the user in five groups: To approve, Stuck pull requests, To decide, To check and My to-dos. The rail, the left list, the notice bell and Your turn on the phone count from the same list (`docTurns`). The number on the rail equals the number on Docs home. With nothing waiting, the rail shows no number. Rules and experiments that wait for a decision are counted on the About row on the left and in the notice bell.
+- **Docs home** gathers what waits for the user in five groups: To approve, Stuck pull requests, To decide, To check and My to-dos. The rail, the left list, the notice bell and the App docs row in Manage on the phone count from the same list (`docTurns`). The number on the rail equals the number on Docs home. With nothing waiting, the rail shows no number. Rules and experiments that wait for a decision are counted on the About row on the left and in the notice bell.
   - To decide has one row per question. A click shows its background and options on one page. The user picks an option or writes another answer. The answer is written under the question and goes once to the conversation that holds the work. With none, a new conversation opens. When an agent outside the app holds the work, no new conversation opens.
   - When the user answers a question in the draft of a pull request opened by an agent outside the app, the answer is left once as a comment on that pull request. This applies only to pull requests that this computer's account opened from a branch of this repository. When GitHub cannot be reached, the answer is kept and sent once later. If the comment cannot be posted, the notice above the doc says so, and the app waits longer between tries, from one minute up to one hour. The same answer to the same question is posted only once, even if it is given again. The comment has no path of this computer and no link to a conversation. When that agent writes the answer into the doc, the app's record goes away. If the pull request closes without the answer, the answered text comes back in the notice above the doc. While the list of open pull requests cannot be read, the app does not treat the pull request as closed and keeps the record. After that agent edits the text of the pull request, the user can still answer the other questions.
-  - A question that an app repair chat asked and waits on also shows as one row at the top of To decide, and a click opens that chat. The notice bell and Your turn on the phone count that question once, as the chat's.
+  - A question that an app repair chat asked and waits on also shows as one row at the top of To decide, and a click opens that chat. The notice bell counts that question once, as the chat's.
   - To check has one row per spec, and the number counts the items.
-  - Done on My to-dos removes the row from the to-do file.
+  - Done on My to-dos removes the row from the to-do file. Pressing a row opens that one to-do on the To-dos screen, which does not list them.
   - A document left without saving shows under Unfinished edits and is not counted in the user's turn.
   - Recently changed documents are beside it, and the search box is above. The search looks at titles, file names and text.
   - The line under the title tells when the documents were received from GitHub. The left list does not show it.
@@ -314,6 +317,8 @@ code:
   - When a condition can be checked only with a real device, a real account or a person's eyes, that agent answers "Could not check" with the reason. An answer without a reason is not accepted. The condition then shows in the same place as the conditions marked for the user, with the reason, and only the user's Checked button fulfills it. After Not right, it is fixed and checked again.
   - The app also records "Could not check" in the commit of the pull request it opens. The condition still needs the user's check when an agent writes that it holds, or changes its text or number. When the condition is removed from the text, it stays under To check as gone, and the user presses Checked if it may go. The record is removed when a new check opened by the app answers that this same text of the condition holds or does not hold. When another condition takes the same number and holds, the earlier record stays. The record follows the document when its file is renamed. It does not follow a condition that is reworded and moved to another spec when the first spec is deleted. While the app cannot read these records, no spec counts as done and no checking conversation opens.
   - When the account of the checking conversation, or of the conversation that compares a spec before approval, may be billed, or this is not known, the app does not open the check by itself and says why. When the extra usage is not known, the app reads it again for up to 10 minutes. A check that was not opened because it was still not known gets one more try for the same text once it can be read. A comparison that was not opened is tried again up to two times, 10 minutes apart. Both open when the user presses the button.
+  - Only one computer does the checks, and the comparisons before approval, that the app opens by itself. It first writes a claim in the personal repository, and opens the conversation only if it still holds the claim about a minute later. A failed check frees the claim at once. A failed comparison frees it only after two more tries also failed. When the computer is off, the claim ends within 3 hours. Another computer then takes over. When the personal repository cannot be reached, the app looks again after 10 minutes. Without a personal repository, the app opens the conversation at once with no claim. A check that the user starts opens at once on any computer.
+  - Just before it sends a result, the app looks at main and the open pull requests again. When another computer has an open pull request with a result for the same text, the app keeps its own result and waits. When that pull request is closed, or is still open an hour after it was opened, the app sends its own result. When it is merged, the app compares the two results and the worse one stays: a problem that this computer found is written over a pass that was merged first. When the spec was finished and moved meanwhile, so the problem cannot be written, it shows under Blocked pull requests.
   - When the checking conversation hits a usage limit, it does not count as failed. It continues when the limit resets, also after the app restarts. After 3 tries without progress it is left as failed, with the reason.
   - When that check fails, it is not opened again. It shows once in the user's turn, in the Blocked pull requests group. The user presses Check again in the spec.
   - When every condition has passed and no pull request is open, the app shows the spec as Done. Open again on a finished spec asks which conditions fall short, removes their checks and returns it to In progress. A document in `archive/` is taken out.

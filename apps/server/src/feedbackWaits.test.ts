@@ -1,13 +1,15 @@
 // 다른 PR을 기다리는 피드백 (명세 145): 받기 · 깨우기 · 합치기 요청
-import { DEFAULT_AGENT_SETTINGS, agentTurns, feedbackBucket, type AgentSettings } from '@rw/core'
+import { DEFAULT_AGENT_SETTINGS, agentTurns, feedbackBucket, stamp, type AgentSettings } from '@rw/core'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FeedbackAnswerBody } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent } from './agentChats.js'
 import { sampleAppWork } from './appWorktree.js'
-import { addFeedbackComment, listAllFeedback, setFeedbackReview } from './feedback.js'
+import { addFeedbackComment, endFeedbackWait, listAllFeedback, setFeedbackReview } from './feedback.js'
+import { feedbackMergeFor } from './feedbackMerge.js'
 import { ghWaitPrs, type WaitPr } from './feedbackWaits.js'
 
 const FIX = path.resolve(import.meta.dirname, '../../../fixtures/sandbox-feedback')
@@ -18,7 +20,7 @@ describe('다른 PR을 기다리는 피드백', () => {
   let tmp: string, fb: string, chats: CentralChats, clock: number
   let settings: AgentSettings
   let pr: WaitPr, down: boolean, reads: number, merges: number, elsewhere: boolean
-  let hold: Promise<void> | undefined
+  let hold: Promise<void> | undefined, github: Promise<void> | undefined
   /** 실행기에 간 글: 대화의 작업 폴더별 */
   let told: string[]
   const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> { told.push(input.prompt); if (hold) await hold; yield { type: 'result', ok: true } as RunEvent }
@@ -27,6 +29,7 @@ describe('다른 PR을 기다리는 피드백', () => {
     dir: path.join(tmp, 'chats'), runner, limit: 3, project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
     app: { ...sampleAppWork(path.join(tmp, 'wt')), async prMerged() { return undefined }, async merge() { merges++; return { number: 234, sha: 'abc1234def' } } },
     feedback: { dir: fb, elsewhere: () => elsewhere }, settings: () => settings,
+    prInApp: async (n) => { if (github) await github; return n === 1704 }, prOnMain: async (n) => n === 1704, prOnGithub: async () => 'none',
   }), { waitPrs: { async read(number: number) { reads++; if (down) throw new Error('gh down'); return { ...pr, number } }, async risky() { return true } } })
   /** 기다리던 항목으로 간 글만 (저절로 맡기기는 예제의 다른 항목도 집는다) */
   const woke = () => told.filter((x) => x.includes(NEW))
@@ -56,7 +59,7 @@ describe('다른 PR을 기다리는 피드백', () => {
     fs.cpSync(FIX, fb, { recursive: true })
     settings = { ...DEFAULT_AGENT_SETTINGS, feedback: 'manual', merge: 'never' }
     pr = { number: 234, title: '캐시', url: 'https://example.com/pull/234', state: 'open', ci: 'passed', head: 'aaa' }
-    down = false; reads = 0; merges = 0; told = []; hold = undefined; elsewhere = false
+    down = false; reads = 0; merges = 0; told = []; hold = undefined; github = undefined; elsewhere = false
     chats = boot()
   })
   afterEach(() => { chats.stopAll(); vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) })
@@ -75,6 +78,79 @@ describe('다른 PR을 기다리는 피드백', () => {
     down = false
     await chats.appSubmit(id, { title: '이 대화의 PR', body: '' })
     await expect(chats.feedbackAnswer(id, wait)).rejects.toThrow(/이 대화의 PR/)
+    expect(fs.readFileSync(file, 'utf8')).toBe(before)
+  })
+
+  it('일부는 다른 대화의 PR이 고쳤고 나머지는 또 다른 PR을 기다리면 둘 다 적고, 하나라도 맞지 않으면 아무것도 적지 않는다', async () => {
+    const id = chats.handOff(NEW).id
+    await idle(id)
+    const file = path.join(fb, 'status.yaml'), before = fs.readFileSync(file, 'utf8')
+    const both = { state: '반영' as const, note: '수정 완료 (#1704)\n#234가 합쳐진 뒤에 나머지를 한다.', pr: 1704, waits_pr: 234 }
+    await expect(chats.feedbackAnswer(id, { ...both, pr: 9999 })).rejects.toThrow(/#9999/)
+    pr = { ...pr, state: 'closed' }
+    await expect(chats.feedbackAnswer(id, both)).rejects.toThrow(/#234/)
+    expect(fs.readFileSync(file, 'utf8')).toBe(before)
+    pr = { ...pr, state: 'open' }
+    await chats.feedbackAnswer(id, both)
+    expect(item().status).toMatchObject({ state: '반영', commit: '#1704', waits_pr: 234 })
+    expect(FeedbackAnswerBody.safeParse({ ...both, waits_pr: 1704 }).success).toBe(false)
+  })
+
+  it('다른 PR을 결과로 적은 답의 승인은 그 뒤에 연 이 대화의 PR을 합치지 않는다 (12/27 독립 검토)', async () => {
+    settings = { ...settings, merge: 'approved' }
+    const id = chats.handOff(NEW).id
+    await idle(id)
+    await chats.feedbackAnswer(id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704 })
+    await chats.appSubmit(id, { title: '이 대화의 PR', body: '' })
+    const own = chats.get(id).pr!.number
+    const approve = async () => { clock += 2 * MIN; setFeedbackReview(fb, NEW, '승인', undefined, new Date(clock)); await minutes(12) }
+    await approve()
+    expect(item().review?.verdict).toBe('승인')
+    expect(merges).toBe(0)
+    // 까닭은 한 번만 알린다
+    expect(chats.get(id).items.filter((x) => x.kind === 'text' && x.text.includes(`PR #${own}은 합치지 않았습니다`))).toHaveLength(1)
+    // 제 PR을 결과로 다시 적은 답을 승인하면 합친다
+    setFeedbackReview(fb, NEW, null)
+    clock += 2 * MIN
+    await chats.feedbackAnswer(id, { state: '반영', note: `수정 완료 (#${own})` })
+    expect(item().status?.commit).toBe(`#${own}`)
+    await approve()
+    expect(merges).toBe(1)
+  })
+
+  it('여러 항목을 맡은 대화는 한 항목의 결과가 다른 PR이어도, 이 PR을 결과로 적은 항목이 있으면 모두 승인한 뒤 합친다 (12/27 검토)', async () => {
+    settings = { ...settings, merge: 'approved' }
+    const REWORK = '2026-10-04 10:15 사이드바 › 목차'
+    const id = chats.handOff(NEW).id
+    await idle(id)
+    ;(chats as unknown as { chats: Map<string, { bundle?: string[] }> }).chats.get(id)!.bundle = [NEW, REWORK]
+    await chats.feedbackAnswer(id, { key: NEW, state: '반영', note: '수정 완료 (#1704)', pr: 1704 })
+    await chats.appSubmit(id, { title: '이 대화의 PR', body: '' })
+    const own = chats.get(id).pr!.number
+    await chats.feedbackAnswer(id, { key: REWORK, state: '반영', note: `수정 완료 (#${own})` })
+    clock += 2 * MIN
+    // 하나만 승인하면 합치지 않는다
+    setFeedbackReview(fb, NEW, '승인', undefined, new Date(clock))
+    await minutes(12)
+    expect(merges).toBe(0)
+    setFeedbackReview(fb, REWORK, '승인', undefined, new Date(clock))
+    await minutes(12)
+    expect(merges).toBe(1)
+    // 맞게 적은 번호는 그대로다
+    expect(item().status?.commit).toBe('#1704')
+  })
+
+  it('다른 PR을 GitHub에서 읽는 사이에 이 대화의 PR이 열리면 적지 않는다 (12/27 독립 검토)', async () => {
+    const id = chats.handOff(NEW).id
+    await idle(id)
+    const file = path.join(fb, 'status.yaml'), before = fs.readFileSync(file, 'utf8')
+    let open = () => {}
+    github = new Promise<void>((ok) => { open = ok })
+    const said = chats.feedbackAnswer(id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704 })
+    const refused = expect(said).rejects.toThrow(/아직 합쳐지지 않아/)
+    await chats.appSubmit(id, { title: '이 대화의 PR', body: '' })
+    open()
+    await refused
     expect(fs.readFileSync(file, 'utf8')).toBe(before)
   })
 
@@ -178,13 +254,32 @@ describe('다른 PR을 기다리는 피드백', () => {
     expect(told).toEqual([])
     expect(feedbackBucket(item())).toBe('완료')
   })
+
+  it('두 컴퓨터가 다른 때에 알아채도 PR이 끝난 때를 똑같이 적어, 처리 기록이 부딪히지 않는다', async () => {
+    await waiter()
+    const file = path.join(fb, 'status.yaml'), base = fs.readFileSync(file, 'utf8')
+    pr = { ...pr, state: 'merged', ended: new Date(clock + 5 * MIN).toISOString() }
+    clock += 20 * MIN
+    await minutes(1)
+    const mine = fs.readFileSync(file, 'utf8')
+    expect(item().status!.waited_pr!.at).toBe(stamp('t', new Date(pr.ended!)))
+    fs.writeFileSync(file, base)
+    expect(endFeedbackWait(fb, NEW, 234, 'merged', new Date(pr.ended!))).toBe(true)
+    expect(feedbackMergeFor('status.yaml')!(base, mine, fs.readFileSync(file, 'utf8'))).not.toBeNull()
+    // 처리를 적는 사이 끝난 PR: 처리보다 앞선 때를 적지 않아 에이전트 차례로 온다
+    fs.writeFileSync(file, base)
+    endFeedbackWait(fb, NEW, 234, 'merged', new Date(clock - 60 * MIN))
+    expect(item().status!.waited_pr!.at).toBe(item().status!.handled_at)
+    expect(feedbackBucket(item())).toBe('대기')
+  })
 })
 
 describe('ghWaitPrs', () => {
   const view = (over: object) => JSON.stringify({ number: 7, title: '제목', url: 'https://example.com/7', state: 'OPEN', headRefOid: 'abc', statusCheckRollup: [{ name: 'check', status: 'COMPLETED', conclusion: 'SUCCESS' }], ...over })
   it('gh의 답을 읽고, 모르는 꼴이면 던진다', async () => {
     expect(await ghWaitPrs('/x', async () => view({})).read(7)).toEqual({ number: 7, title: '제목', url: 'https://example.com/7', state: 'open', ci: 'passed', head: 'abc' })
-    expect((await ghWaitPrs('/x', async () => view({ state: 'MERGED', statusCheckRollup: null })).read(7))).toMatchObject({ state: 'merged', ci: 'none' })
+    expect((await ghWaitPrs('/x', async () => view({ state: 'MERGED', statusCheckRollup: null, mergedAt: '2026-12-26T02:00:00Z', closedAt: '2026-12-26T02:00:00Z' })).read(7))).toMatchObject({ state: 'merged', ci: 'none', ended: '2026-12-26T02:00:00Z' })
+    expect((await ghWaitPrs('/x', async () => view({ state: 'CLOSED', mergedAt: null, closedAt: '2026-12-26T03:00:00Z' })).read(7)).ended).toBe('2026-12-26T03:00:00Z')
     await expect(ghWaitPrs('/x', async () => '{"message":"Not Found"}').read(7)).rejects.toThrow()
   })
 })

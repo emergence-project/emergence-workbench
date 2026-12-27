@@ -24,6 +24,7 @@ import { cacheEnv, leanDirFor } from './agentCache.js'
 import { gitBoxEnv } from './gitBox.js'
 import { wallForRun } from './envFolders.js'
 import { wallHooks, wallLine } from './agentWallNotice.js'
+import { claudeSettings } from './planNotice.js'
 import { ownOutputs } from './agentOwnOutput.js'
 import { defaultClaudeDir } from './claudeAccounts.js'
 import { shellRefused } from './envBlocked.js'
@@ -57,7 +58,7 @@ const inputOf = (u: Usage) => (u.input_tokens ?? 0) + (u.cache_read_input_tokens
  * 12만이면 Claude Code가 응답 몫을 남겨 9만 남짓에서 줄여, 그림 몇 장 본 대화도 금방 요약돼 20만으로 올린다 (11/23 사용자 결정).
  * 앞 내용은 캐시 읽기(기본 값의 0.05배)라 20만을 다 채워도 한 요청에 약 $0.04 (Opus 5.5).
  * 12/2부터 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값에서 대화 종류별(중앙 · 그 밖) 모델 창의 %로 고른다 (RunInput.compactWindow, agentCompact.ts).
- * 대화가 값을 넘기지 않으면 그 밖의 대화의 처음 값(30%, 100만 창이면 33.3만)
+ * 대화가 값을 넘기지 않으면 그 밖의 대화의 처음 값(40%, 100만 창이면 43.3만)
  */
 export const AUTO_COMPACT_WINDOW: number = compactWindowFor(COMPACT_DEFAULTS.other)
 
@@ -283,7 +284,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         cwd: input.cwd,
         additionalDirectories: wall?.dirs ?? input.extraDirs,
         // 연구 프로젝트의 검증 코드를 고치는 대화(lent)에는 넣지 않는다: 그 자리는 차례 중에도 꺼질 수 있어 앱의 판정이 부를 때마다 본다
-        ...(wall && !input.lent && { settings: { permissions: { blockReadsOutsideWorkingDirectories: true } } }),
+        // 격리에 든 앱 고치기 대화는 계획 파일을 작업 폴더에 둔다 (12/27, planNotice.ts PLANS_DIR)
+        ...claudeSettings(!!wall && !input.lent, !!input.appChat && !!sandbox),
         // 연구 대화의 명령은 OS 격리 안에서 돈다 (11/27, agentSandbox.ts): 판정이 놓친 명령도 작업 폴더 밖을 쓰거나 비밀을 읽지 못한다
         ...(sandbox && { sandbox }),
         ...(input.sessionId ? { resume: input.sessionId } : { sessionId: session }),

@@ -100,6 +100,12 @@ describe('대화를 서버에서', () => {
     expect(calls).toHaveLength(n)
     await app.inject({ method: 'POST', url: '/api/agent-central/feedback/add', payload: { chat: 's1', kind: '수정', target: '피드백', text: '카드' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/feedback/add')
+    // 지침 제안 카드(guide_propose)도 같다 (12/27)
+    const before126 = calls.length, guide = { file: 'AGENTS.md', edits: [{ old: '', new: '- 규칙' }], why: '까닭' }
+    await app.inject({ method: 'POST', url: '/api/agent-central/guide/add', payload: { chat: 'here1', ...guide } })
+    expect(calls).toHaveLength(before126)
+    await app.inject({ method: 'POST', url: '/api/agent-central/guide/add', payload: { chat: 's1', ...guide } })
+    expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/guide/add')
     // 피드백 카드의 답 (12/1): 화면의 누름은 넘기고, MCP 입구의 표시가 붙은 요청은 넘기지 않고 거절한다 (넘기면 표시가 떨어져 서버가 화면의 요청으로 본다)
     const m = calls.length
     // 명세 맡기기도 같다 (명세 133 PR 4)
@@ -391,6 +397,10 @@ describe('대화를 서버에서', () => {
     const saved = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { feedback: 'manual', review: 'edits' } })).json()
     expect(calls.at(-2)).toMatchObject({ method: 'PUT', body: { feedback: 'manual' } })
     expect(saved).toMatchObject({ feedback: 'manual', review: 'edits', place: { server: 'Mac Studio' } })
+    // 제안 검수를 저절로 여는 횟수도 서버의 값: 서버만 저절로 연다 (12/27)
+    const screens = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { screens: 5 } })).json()
+    expect(calls.at(-2)).toMatchObject({ method: 'PUT', body: { screens: 5 } })
+    expect(screens).toMatchObject({ screens: 5, place: { server: 'Mac Studio' } })
     // 서버에서 온 요청(기기 열쇠)은 이 컴퓨터의 값으로 답한다
     const own = (await app.inject({ method: 'GET', url: '/api/settings/agents', headers: { 'x-rw-device-key': 'k' } })).json()
     expect(own.place).toBeUndefined()

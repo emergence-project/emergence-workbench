@@ -54,7 +54,7 @@ code:
   - 새것이 맨 위에 나타나고 앞 것은 아래로 밀리며, 한 장씩 약 5초 뒤 저절로 사라집니다. 가리키는 동안은 멈춥니다. 장 수에 제한은 없습니다.
   - 배너를 누르면 종 목록에서 그 줄을 누른 것과 같은 곳으로 갑니다. 배너가 사라지거나 사용자가 닫아도 종 목록에는 그대로 남습니다. 종 목록을 열면 떠 있던 배너는 거둡니다.
   - 같은 대화 · 같은 피드백 항목에서 잇달아 온 것은 한 장으로 겹치고 「n개 더」가 붙습니다. 다른 알림이 사이에 오면 따로 뜹니다.
-  - 지금 화면에 열어 둔 대화의 답할 것은 그 대화의 카드가 보이므로 배너를 띄우지 않습니다(12/26). 종 목록과 레일의 수에는 그대로 있습니다.
+  - 지금 화면에 열어 둔 대화의 답할 것은 그 대화의 카드가 보이므로 배너를 띄우지 않습니다(12/26). 종 목록과 레일의 수에는 그대로 있습니다. 다른 탭 뒤에 있는 대화는 보이지 않으므로 배너를 띄우고, 그 탭을 앞으로 꺼낼 때 본 것이 됩니다(12/27).
   - 다른 앱이 앞에 있거나 창이 가려져 있으면 화면 배너 대신 맥 알림이 뜹니다(설정 › 알림).
   - 앱을 열 때 이미 있던 답할 것과, 열고 몇 초 안에 늦게 받은 수(라이브러리 점검 등)는 띄우지 않습니다. 수로 아는 알림(판단할 작업 3개 등)은 수가 늘 때만 띄웁니다.
   - 움직임 줄이기를 켠 컴퓨터에서는 움직이지 않고 나타나고 사라집니다. 화면 아래의 저장 · 오류 알림(토스트)은 배너와 따로입니다.
@@ -72,7 +72,7 @@ code:
 ### 중단 조건
 - 사용자가 알림을 맥 알림 하나로만 받는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 「내 차례」의 정의는 하나입니다. 상단바 종의 수와 폰 「차례」 탭의 수는 같은 답할 것 목록에서 셉니다.
+- 「내 차례」의 정의는 하나입니다. 상단바 종의 수와 폰 「홈」 탭의 수는 같은 답할 것 목록에서 셉니다. 폰은 그 가운데 앱의 일(피드백 · 앱 문서 · 앱 고치기 대화 · 새 버전)을 빼고 셉니다.
 - 레일의 주황 수를 모두 더하면 알림 종의 답할 것 수와 같습니다. 종에는 막힌 자동 업데이트 · GitHub와 다른 저장소처럼 레일에 버튼이 없는 줄이 더해집니다.
 - 한 가지는 한 줄에서만 셉니다. 프로젝트 왼쪽 사이드바의 기록 · 수정 검토의 수를 더하면 레일의 그 프로젝트 수와 같습니다.
 - 종의 주황 수는 답할 것만 셉니다. 읽지 않은 소식만 있으면 작은 파란 점이 붙습니다.
@@ -137,7 +137,7 @@ code:
   - The newest appears on top and earlier ones move down; they go away one at a time after about 5 seconds. They stay while the user hovers. There is no limit on how many stack up.
   - A click on a banner goes where a click on that line in the bell list goes. When a banner goes away or the user closes it, the line stays in the bell list. Opening the bell list takes down the banners on screen.
   - Notices that come one after another from the same conversation or the same feedback item fold into one banner with "n more". A different notice in between starts a new banner.
-  - A conversation open on screen gets no banner for its own thing to answer, because its card is already in view (12/26). It still counts in the bell list and on the rail.
+  - A conversation open on screen gets no banner for its own thing to answer, because its card is already in view (12/26). It still counts in the bell list and on the rail. A conversation behind another tab is not in view, so it gets a banner, and it counts as seen when its tab comes to the front (12/27).
   - When another app is in front or the window is hidden, a Mac notification shows instead of the banner (Settings › Notifications).
   - Things to answer that were there when the app opened, and counts that arrive a few seconds late (library checks and so on), get no banner. Count notices (3 tasks to decide and so on) show a banner only when the count goes up.
   - With reduced motion on, banners appear and go away without moving. The save and error messages at the bottom of the screen (toasts) are separate from banners.
@@ -155,7 +155,7 @@ code:
 ### Stop when
 - The user decides it is better to get notices only as Mac notifications.
 ### Keep
-- "Your turn" has one definition. The bell's count and the count on the phone's Turn tab come from the same list of things to answer.
+- "Your turn" has one definition. The bell's count and the count on the phone's Home tab come from the same list of things to answer. The phone leaves out the app's own work (feedback · app docs · app-fix conversations · new versions).
 - All orange counts on the rail add up to the bell's count of things to answer. The bell adds lines that have no rail button, such as the blocked automatic update and repositories that differ from GitHub.
 - Count each thing on one line only. Records and Edit review in a project's left sidebar add up to that project's count on the rail.
 - The bell's orange count counts only things to answer. When only unread news remains, it gets a small blue dot.

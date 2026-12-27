@@ -11,7 +11,7 @@ import { deleteHint } from './recordLocks'
 import { askConfirm } from './askText'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { RecordList, type RecordPlaceOf } from './RecordList'
-import { RecordLine } from './RecordLine'
+import { previewText, RecordLine } from './RecordLine'
 import { RecordColumn, RecordTile } from './RecordColumns'
 import { RecordHead } from './RecordHead'
 import { RECORD_KIND_ICON } from './recordKindIcon'
@@ -242,7 +242,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
           return <button key={k} type="button" className={cardClass({ line: true, link: true, className: 'record-line' })} data-ui="한 줄 기록" data-ui-item={r.c.body.slice(0, 20)} data-tip={t('펼치기', 'Expand')}
             onClick={() => setUnfolded((v) => new Set(v).add(k))}>
             <span className="kcard-top">
-              <CardLabel icon={RECORD_KIND_ICON[recordKind(r.c) === '지시' ? '지시' : kind ?? '메모']}>{r.c.body.replace(/\s+/g, ' ')}</CardLabel>
+              <CardLabel icon={RECORD_KIND_ICON[recordKind(r.c) === '지시' ? '지시' : kind ?? '메모']}>{previewText(r.c.body)}</CardLabel>
               <span className="kcard-m kcard-fixed kcard-when" title={at.title}>{at.label}</span>
             </span>
           </button>

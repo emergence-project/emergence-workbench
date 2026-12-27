@@ -78,15 +78,16 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     }
     return { ...r, ...(small?.fixes.length && { fixed: small.fixes.length }) }
   }
-  /** 바로 고친 작은 실수를 이유와 함께 커밋한다. 커밋하지 못하면(git 밖 · 섞인 고침) 버전 기록에 남지 않으므로 수정 검토에 올린다 */
+  /** 바로 고친 작은 실수를 이유와 함께 커밋한다. 버전 기록에서 볼 수 없으면(git 밖 · 섞인 고침이라 커밋하지 못함, 버전 기록이 없는 LaTeX 노트) 수정 검토에 올린다 */
   function commitFixes(w: { target: EditTarget; agent?: string }, top: string | null, writes: FileWrite[], fixes: SmallFix[]): void {
+    const inHistory = w.target.kind === 'concept' || w.target.file.endsWith('.md')
     const toReview = () => reviewFixes(io(), store(), w.target, fixes, w.agent)
     if (!top) return toReview()
     const reasons = fixes.map((x) => x.reason)
     void commitAgentWrite(top, writes, w.agent, reasons.find(Boolean), reasons).then((r) => !!r.commit, async (e: unknown) => {
       app.log.warn(e, '작은 고침 커밋 실패')
       return !(await git(top, ['status', '--porcelain', '--', targetFileOrNull(w.target)]).catch(() => 'unknown')) // 올리기만 실패했으면 커밋은 남아 있다
-    }).then(async (kept) => { if (!kept) toReview(); await notify(w.target) }).catch((e: unknown) => app.log.warn(e, '작은 고침을 수정 검토에 올리지 못함'))
+    }).then(async (kept) => { if (!kept || !inHistory) toReview(); await notify(w.target) }).catch((e: unknown) => app.log.warn(e, '작은 고침을 수정 검토에 올리지 못함'))
   }
   /** 화면이 다시 읽게: 노트 쪽은 그 프로젝트의 research 알림, 개념노트는 library 알림 */
   const notify = async (tg: EditTarget): Promise<void> => {
@@ -493,6 +494,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const target: EditTarget = id ? { kind: 'concept', id } : { kind: 'note', rid, file }
     const c = (await fileHistory(root, file)).commits.find((x) => x.hash === b.commit || x.short === b.commit)
     if (!c?.fix) throw new WorkbenchError(404, t('작은 고침의 기록이 아닙니다', 'That commit is not a small fix'))
+    // 되돌린 글에 고친 글이 다시 들어 있으면(「끝..」 → 「끝.」) 두 번째 되돌리기가 글을 또 바꾼다
+    if (c.fix.reverted) throw new WorkbenchError(409, t('이미 되돌린 고침입니다', 'This fix is already reverted'))
     const v = await fileVersions(root, file, c.hash)
     const top = opts.agentCommits === false ? null : await repoTopOf(targetFileOrNull(target), baseOf(target))
     const { result: hash, writes } = collectWrites(() => revertSmall(io(), target, v.before, v.after))

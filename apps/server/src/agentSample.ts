@@ -52,7 +52,7 @@ const sampleRun = async function* (input: Parameters<AgentRunner>[0]): AsyncIter
       await input.canUseTool('mcp__workbench__edit_note', { file, edits })
       yield { type: 'tool', tool: 'TodoWrite', input: todos(4) }
     }
-    yield { type: 'text', text: d.allow ? t('계산이 끝났습니다. 6개 경우 모두 다섯 색으로 칠해집니다. Checks 절의 한 줄을 고쳤습니다.\n\n| 차수 | 경우 | 결과 |\n|---|--:|---|\n| 4 | 2 | 다섯 색 |\n| 5 | 4 | 다섯 색 |\n\n> 확인: 최대 차수 5까지 모든 경우에서 다섯 색이 남는다.\n\n- 고친 노트: `workbench/notes/kempe-recoloring/note.md`\n- 고친 줄은 [수정 검토](#/review)에서 봅니다\n- 참고한 논문: [Discharging Without Tears](https://arxiv.org/abs/0000.10001) · [Structure of Planar Graphs](https://doi.org/10.0000/example.2004.001)\n- 관련 PR: [PR #234](https://github.com/example/sample/pull/234)','Done: all 6 cases are 5-colorable. I updated one line in Checks.\n\n| Degree | Cases | Result |\n|---|--:|---|\n| 4 | 2 | 5 colors |\n| 5 | 4 | 5 colors |\n\n> Check: five colors remain in every case up to degree 5.\n\n- Note changed: `workbench/notes/kempe-recoloring/note.md`\n- See the changed line in [Edit review](#/review)\n- Papers used: [Discharging Without Tears](https://arxiv.org/abs/0000.10001) · [Structure of Planar Graphs](https://doi.org/10.0000/example.2004.001)\n- Related PR: [PR #234](https://github.com/example/sample/pull/234)') : t('계산을 돌리지 않았습니다. 노트에 적힌 결과만 확인했습니다.', 'I did not run it; I only checked the result written in the note.') }
+    yield { type: 'text', text: d.allow ? t('계산이 끝났습니다. 6개 경우 모두 다섯 색으로 칠해집니다. Checks 절의 한 줄을 고쳤습니다.\n\n| 차수 | 경우 | 결과 |\n|---|--:|---|\n| 4 | 2 | 다섯 색 |\n| 5 | 4 | 다섯 색 |\n\n> 확인: 최대 차수 5까지 모든 경우에서 다섯 색이 남는다.\n\n- 고친 노트: `workbench/notes/kempe-recoloring/note.md`\n- **고친 줄은 [수정 검토](#/review)에서 봅니다. 색은 `*.csv`, 차수는 $d^*$**\n- 참고한 논문: [Discharging Without Tears](https://arxiv.org/abs/0000.10001) · [Structure of Planar Graphs](https://doi.org/10.0000/example.2004.001)\n- 관련 PR: [PR #234](https://github.com/example/sample/pull/234)','Done: all 6 cases are 5-colorable. I updated one line in Checks.\n\n| Degree | Cases | Result |\n|---|--:|---|\n| 4 | 2 | 5 colors |\n| 5 | 4 | 5 colors |\n\n> Check: five colors remain in every case up to degree 5.\n\n- Note changed: `workbench/notes/kempe-recoloring/note.md`\n- **See the changed line in [Edit review](#/review). Colors in `*.csv`, degree $d^*$**\n- Papers used: [Discharging Without Tears](https://arxiv.org/abs/0000.10001) · [Structure of Planar Graphs](https://doi.org/10.0000/example.2004.001)\n- Related PR: [PR #234](https://github.com/example/sample/pull/234)') : t('계산을 돌리지 않았습니다. 노트에 적힌 결과만 확인했습니다.', 'I did not run it; I only checked the result written in the note.') }
   } else if (/골라|고를|choose|pick/i.test(input.prompt)) {
     // 질문 카드 (12/13, agentQuestions.ts): 에이전트가 AskUserQuestion으로 묻고 고른 답을 받는다
     const d = await input.canUseTool('AskUserQuestion', { questions: [
@@ -67,11 +67,11 @@ const sampleRun = async function* (input: Parameters<AgentRunner>[0]): AsyncIter
     yield { type: 'text', text: t('예제 모드라 실제 에이전트 대신 정해진 답을 보입니다. 맥의 앱에서는 Claude Code가 이 프로젝트 저장소에서 일합니다.', 'Sample mode shows a fixed reply instead of a real agent. In the app on the Mac, Claude Code works in this project\'s repository.') }
   }
   yield { type: 'mark', uuid: crypto.randomUUID() }
-  yield { type: 'result', ok: true, cost: 0.42, seconds: 3, tokens: { in: 48_200, out: 1_850 }, context: { used: 31_400, window: 1_000_000, compactAt: 300_000 }, breakdown: sampleBreakdown(31_400) }
+  yield { type: 'result', ok: true, cost: 0.42, seconds: 3, tokens: { in: 48_200, out: 1_850 }, context: { used: 31_400, window: 1_000_000, compactAt: 400_000 }, breakdown: sampleBreakdown(31_400) }
 }
 
 /**
- * 예제의 컨텍스트 항목별 몫 (12/2, 「이 대화」 › 모델 · 컨텍스트): 그 밖의 대화 30% · 모델 창 100만 → 압축 선 300k, 압축 창 333k.
+ * 예제의 컨텍스트 항목별 몫 (12/2, 「이 대화」 › 모델 · 컨텍스트): 그 밖의 대화 40% · 모델 창 100만 → 압축 선 400k, 압축 창 433k.
  * 고정 몫(시스템 프롬프트 · 도구 · MCP · Skills · 에이전트)은 실제 대화와 비슷한 크기, 나머지가 메시지
  */
 function sampleBreakdown(used: number): ContextBreakdown {
@@ -80,13 +80,13 @@ function sampleBreakdown(used: number): ContextBreakdown {
     { key: 'mcp-instructions', kind: 'used', tokens: 900 }, { key: 'skills', kind: 'used', tokens: 1_200 }, { key: 'agents', kind: 'used', tokens: 300 },
   ]
   return {
-    at: new Date().toISOString(), total: used, window: 333_000, threshold: 300_000,
+    at: new Date().toISOString(), total: used, window: 433_000, threshold: 400_000,
     parts: [
       ...fixed,
       { key: 'messages', kind: 'used', tokens: used - fixed.reduce((s, p) => s + p.tokens, 0) },
       { key: 'mcp-tools', kind: 'deferred', tokens: 12_000 },
       { key: 'buffer', kind: 'buffer', tokens: 33_000 },
-      { key: 'free', kind: 'free', tokens: 333_000 - used - 33_000 },
+      { key: 'free', kind: 'free', tokens: 433_000 - used - 33_000 },
     ],
     mcp: [{ name: 'emergence-workbench', tokens: 5_400, count: 61 }],
     skills: [{ name: 'pdf', tokens: 700 }, { name: 'docx', tokens: 500 }],
@@ -123,7 +123,7 @@ async function* sampleApp(input: Parameters<AgentRunner>[0]): AsyncIterable<RunE
   const mock = `…/agent-worktrees/${path.basename(input.cwd)}/mockups/export-menu.svg`
   yield { type: 'text', text: s.allow ? t('메뉴를 오른쪽 끝에 맞췄습니다. PR #234를 열었고 CI가 모두 통과했습니다.\n\n## 보고\n- 변경: 메뉴를 오른쪽 끝에 맞춤\n- 위치: `apps/web/src/styles/parts/menu.css`\n- 그대로 둔 것: 내보내기를 받는 서버 코드(routes/project.ts)\n- 시안: ', 'The menu now aligns to the right edge. Opened PR #234; CI passed.\n\n## Report\n- Changed: the menu aligns to the right edge\n- Where: `apps/web/src/styles/parts/menu.css`\n- Left as is: the server code for the export (routes/project.ts)\n- Mockup: ') + mock : t('고친 것을 올리지 않았습니다.', 'I did not submit the change.') }
   yield { type: 'mark', uuid: crypto.randomUUID() }
-  yield { type: 'result', ok: true, cost: 0.61, seconds: 4, tokens: { in: 72_900, out: 3_100 }, context: { used: 44_800, window: 1_000_000, compactAt: 300_000 }, breakdown: sampleBreakdown(44_800) }
+  yield { type: 'result', ok: true, cost: 0.61, seconds: 4, tokens: { in: 72_900, out: 3_100 }, context: { used: 44_800, window: 1_000_000, compactAt: 400_000 }, breakdown: sampleBreakdown(44_800) }
 }
 
 /** 예제 시안: 내보내기 메뉴가 머리줄 오른쪽 끝에 맞춰진 모습 (svg 한 장), 그리고 시안 카드(11/30)에서 견줄 안 B: 메뉴를 한 줄로 · 안 C: 메뉴를 아래로 (12/25: 그림 셋이 카드에 다 보이는지 찍는다) */
