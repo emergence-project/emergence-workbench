@@ -137,6 +137,11 @@ export const resultTip = (it: ResultItem) => [it.context && t('지금 에이전�
 /** 차례 끝 줄의 글: ✓ 이번 차례 끝 · 시간 · 컨텍스트. bare = 답 말풍선 아래 줄이라 ✓ 없이 (12/2 시안 E) */
 export const resultLine = (it: ResultItem, bare = false) => `${it.ok ? `${bare ? '' : '✓ '}${t('이번 차례 끝', 'Turn done')}` : t('이번 차례 실패', 'Turn failed')}${it.seconds !== undefined ? ` · ${secondsName(it.seconds)}` : ''}${it.context ? ` · ${t('컨텍스트', 'Context')} ${contextName(it.context, it.breakdown)}` : it.tokens ? ` · ${t('토큰', 'Tokens')} ${tokensName(it.tokens.in + it.tokens.out)}` : ''}`
 
+/** 끊긴 명령 한 줄의 글: 대화 줄과 끊긴 차례의 안내 말풍선(AgentStopped.tsx)이 함께 쓴다 */
+export function CutCommand({ it }: { it: Extract<ChatItem, { kind: 'interrupted' }> }) {
+  return <><span className="ac-tool mono">{it.tool}</span><span>{t('앱이 다시 켜지며 이 명령이 끊겼습니다 · 결과 모름', 'This command was cut off when the app restarted · result unknown')} · <code>{it.command}</code></span></>
+}
+
 export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, onPass }: { chat: Chat; it: Exclude<ChatItem, { kind: 'step' | 'think' }>; who?: ReturnType<typeof hostWhoAt>; docked?: boolean; onError(m: string): void; onChanges?(): void; onRewind?(point: string): void; onPass?(text: string): void }) {
   const when = new Date(it.at).toLocaleString()
   switch (it.kind) {
@@ -178,7 +183,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'result': return <li className="ac-note muted" data-ui="차례 끝" title={resultTip(it)}>{resultLine(it)}</li>
     case 'error': return <li className="ac-note error-text" data-ui="대화 오류">! {it.text}</li>
     // 앱이 다시 켜지며 결과 없이 끊긴 명령: 오류가 아니라 옅은 앱 줄 (11/30, 서버 agentInterrupted.ts)
-    case 'interrupted': return <li className="ac-note muted" data-ui="끊긴 명령" title={when}><span className="ac-tool mono">{it.tool}</span><span>{t('앱이 다시 켜지며 이 명령이 끊겼습니다 · 결과 모름', 'This command was cut off when the app restarted · result unknown')} · <code>{it.command}</code></span></li>
+    case 'interrupted': return <li className="ac-note muted" data-ui="끊긴 명령" title={when}><CutCommand it={it} /></li>
     case 'side': return (
       <li className="ac-sideq" data-ui="곁 질문" title={when}>
         <div className="muted ac-hint">{t('곁 질문', 'Side question')} · {it.q}</div>

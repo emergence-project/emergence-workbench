@@ -117,6 +117,8 @@ export const DEFAULT_SCREENS = [
   ['knowledge-layout-add', '#/library', '위젯 더하기 목록', ['배치 고치기', '위젯 더하기']],
   ['knowledge-layout-drag', '#/library', '위젯 고치기 줄', '배치 고치기'],
   ['knowledge-note', '#/library/t/planargraph', '개념노트'],
+  // 오른쪽 사이드바의 경계를 끌어 넓힌 모습 (12/27): 넓은 창(1600)에서 실제로 끌고 두 번 눌러 폭을 재고, 다시 넓힌 채 찍는다(shots.mjs)
+  ['knowledge-note-wide-side', '#/library/t/planargraph', '개념노트'],
   ['knowledge-edit', '#/library/t/planargraph', '개념노트 편집기', '고치기'],
   // 아직 없는 개념노트 (11/30 결정 2 B): 예제 Discharging method가 링크한 [[Planar map coloring]]. 제목 · 「아직 없는 노트」 · 가리키는 곳 · 만들기 · 비슷한 노트 (다크는 --theme dark로)
   ['knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
@@ -193,6 +195,8 @@ export const DEFAULT_SCREENS = [
   ['agent-app', '#/agent/{appchat}', '대화 헤더'],
   // 끝난 차례의 고친 파일: 답 아래 「ㄴ 변경사항 n ›」을 펼친 모습 (12/26)
   ['agent-app-edits', '#/agent/{appchat}', '차례의 변경사항', ['[data-ui="차례의 변경사항"] .kcard-thread-line']],
+  // 답 없이 끊긴 차례의 안내 말풍선 (12/27): 재시작으로 끊긴 차례, 묻기만 한 차례, 비정상으로 끝난 차례 (chat-stopped.mjs)
+  ['agent-app-stopped', '#/agent/{appchat}', '끊긴 차례'],
   // 콘솔 계정으로 도는 앱 고치기 대화의 「이 대화」 칸 (11/30): 기본정보의 콘솔 지출 막대 · 「API로 청구됨」
   ['agent-app-console', '#/agent/{appchat}', '콘솔 지출', '이 대화 칸 버튼'],
   // 크게 본 시안 옆의 그 대화 (11/23 피드백 "아티팩트처럼 바로 지시", 12/18 그림 + 대화): 예제 실행기가 남긴 시안을 눌러 연 모습. 오른쪽에 대화 그대로, 그림 위에 알약 막대
@@ -200,6 +204,8 @@ export const DEFAULT_SCREENS = [
   // 크게 본 피드백 시안 (11/23 피드백 "논의는 오른쪽에 그림은 왼쪽"): (앞 화면과 주소가 달라야 새로 열린다) 결정을 묻는 항목의 시안을 눌러 「논의」 글칸을 연 모습. 전후 그림과 같은 창
   // 12/18 그림 + 대화부터 논의 글칸은 늘 열려 있고(↑ = 논의), 그림 위 알약 막대의 「댓글」을 켠 모습
   ['feedback-mockup-decide', '#/feedback', '시안 결정', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="그림 크게 보기"] [data-ui="댓글"]']],
+  // 크게 본 시안 옆 대화에서 고른 글의 메뉴 (12/27 피드백): 창 뒤에 가리지 않고 하나만 뜬다 (shots.mjs가 창 안의 답을 끌어 고른다)
+  ['agent-mockup-select', '#/agent/{appchat}', '고른 글 메뉴', ['[data-ui="시안"] .ac-mockup-pic']],
   // 오른쪽 레일의 「>_」로 오른쪽 사이드바를 터미널로 바꾼 모습 (11/19 B1, 12/27부터 레일)
   ['agent-terminal', '#/agent/{done}', '터미널 칸', '터미널 버튼'],
   // Codex 검토 카드 (11/9): 끝난 대화에 붙은 검토 (shots.mjs가 검토를 부른다).
@@ -631,6 +637,8 @@ export const DEFAULT_SCREENS = [
   ['person-edit', '#/network/ada-e-example', '사람 고치기 창', '저자 정보 고치기'],
   // 논문 라이브러리 (10/5; 10/6 L2 첫 화면): 첫 화면(최근 더한 논문 · 점검 · 통계 · 라이브러리 정보), 목록(표), 카드 보기(PDF가 이 맥에 있으면 첫 쪽이 표지), 카드를 고른 모습(오른쪽 칸), PDF 폴더 설정
   ['papers', '#/papers', '추천 논문 줄'],
+  // 찾기에 DOI 주소를 붙여 넣으면 라이브러리의 그 논문이 나온다 (12/27): shots.mjs가 주소를 적는다
+  ['papers-find-doi', '#/papers', '논문 찾기'],
   ['papers-list', '#/papers/list', '논문 줄'],
   ['papers-cards', '#/papers/list', '논문 카드', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],
   ['papers-picked', '#/papers/list', '논문 정보', '[data-ui="논문 카드"][data-ui-item="readerGraph2010"]'],

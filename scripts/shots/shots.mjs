@@ -25,6 +25,7 @@ import { seedVerification } from './verification.mjs'
 import { appDocsReply, entrustReply, specClaimsReply } from './app-docs.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 import { showOlder } from './chat-older.mjs'
+import { showStopped } from './chat-stopped.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
 const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion', 'knowledge-suggestion-pane', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
@@ -318,6 +319,7 @@ try {
       if (!res.ok) problems.push(`${name}: 예제 배치를 넣지 못함 (${res.status})`)
       await page.goto('about:blank')
     }
+    if (name === 'knowledge-note-wide-side') { await page.setViewportSize({ width: 1600, height: options.viewport.height }); await page.goto('about:blank') }
     // 라이브러리 첫 화면은 오른쪽 정보 칸이 있어 1200 창에서는 본문이 2칸으로 접힌다: 넓은 창에서 고친다 (12/6)
     if (name.startsWith('knowledge-layout') && name !== 'knowledge-layout') { await page.setViewportSize({ width: 1600, height: options.viewport.height }); await page.goto('about:blank') }
     // 설정 › 에이전트 › 계정과 기기관리 (12/1): 앞 화면이 연 계정 추가 창 · 키 넣기 창이 남지 않게 새로 연다
@@ -1060,6 +1062,7 @@ try {
     if (name === 'agent-recent') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-side-agent', 'false')); await page.goto('about:blank') }
     if (name.startsWith('agent-archive') && done) { await fetch(`${base}api/agent-chats/${done}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived: true }) }); await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-agent-filter', '"archived"')); await page.goto('about:blank') }
     if (name.startsWith('chat-older') && done) await showOlder(page, done, options.lang === 'en')
+    if (name === 'agent-app-stopped' && appchat) await showStopped(page, appchat, options.lang === 'en')
     const at = name.startsWith('app-link-') ? await seedAppLink(page, name, { base, lang: options.lang, root }) : name === 'settings-app-box-confirm-mac' ? macWindow(base) : base
     if (name === 'agent-overwritten' || name === 'agent-overwritten-restored') {
       try { seedWriteCopies(sandbox, researches[0], done) } catch (e) { problems.push(`${name}: 예제 사본을 넣지 못함 (${e.message})`) }
@@ -1143,11 +1146,17 @@ try {
     })().catch(() => problems.push(`${name}: 본문 글을 고르지 못함`))
     // 전체 검색의 「논문」 묶음 (12/26): 예제 라이브러리의 저자 이름
     if (name === 'search-papers') await page.locator('.sr-input input').fill('doe').then(() => page.locator('.sr-head', { hasText: /논문|Papers/ }).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 논문 묶음이 뜨지 않음`))
+    // 논문 첫 화면의 찾기에 붙여 넣은 DOI 주소 (12/27): 전역 검색처럼 라이브러리의 그 논문이 나온다
+    if (name === 'papers-find-doi') await (async () => {
+      await page.locator('[data-ui="논문 찾기"] input').fill('https://doi.org/10.0000/example.2004.001', { timeout: 10_000 })
+      await page.locator('[data-ui="찾기 결과"] .pf-title', { hasText: 'Structure of Planar Graphs' }).waitFor({ timeout: 10_000 })
+      await page.locator('.pf-wait', { hasText: /찾는 중|Searching/ }).waitFor({ state: 'detached', timeout: 10_000 })
+    })().catch(() => problems.push(`${name}: DOI로 라이브러리의 논문을 찾지 못함`))
     // 고른 글의 칸 (12/26): 첨부는 받을 대화와 클립, 기록은 @codex를 끝까지 치면 알약
     if (name === 'note-select-attach') await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('이 가정이 꼭 필요한지 봐 줘')).catch(() => problems.push(`${name}: 첨부 칸을 열지 못함`))
     if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))
-    if (name === 'chat-select-record') await (async () => {
-      const answer = page.locator('[data-ui="에이전트 답"] p').filter({ visible: true }).last()
+    if (name === 'chat-select-record' || name === 'agent-mockup-select') await (async () => {
+      const answer = page.locator(`${name === 'agent-mockup-select' ? '[data-ui="그림 대화"] ' : ''}[data-ui="에이전트 답"] p`).filter({ visible: true }).last()
       await answer.waitFor({ timeout: 10_000 })
       await page.waitForTimeout(800) // 대화가 끝으로 내려간 뒤에, 카드들 위의 답이 보이게 올린다
       await answer.evaluate((el) => el.scrollIntoView({ block: 'center' }))
@@ -1158,9 +1167,10 @@ try {
       await page.mouse.down()
       await page.mouse.move(b.x + Math.min(180, b.width - 4), b.y + 10, { steps: 6 })
       await page.mouse.up()
+      if (name === 'agent-mockup-select') return
       await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 })
       await page.keyboard.type('논문에 옮길 때 다시 확인')
-    })().catch(() => problems.push(`${name}: 대화의 글을 기록하지 못함`))
+    })().catch(() => problems.push(`${name}: 대화의 글을 고르지 못함`))
     const uiSel = ui && (/^[[.]/.test(ui) ? ui : `[data-ui="${ui}"]`)
     if (uiSel) await page.locator(uiSel).filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: ${uiSel} 없음`))
     // 대화 화면: 왼쪽 목록은 대화보다 늦게 와서, 연 대화의 줄이 빠진 채 찍히곤 했다 (11/8)
@@ -1354,6 +1364,7 @@ try {
     }
     if (name === 'home-layout-drag') await tryHomeLayoutEdit(page, base, problems)
     if (name === 'knowledge-layout-drag') await tryLibraryLayoutEdit(page, base, problems)
+    if (name === 'knowledge-note-wide-side') await tryNoteSideWidth(page, problems)
     // 열쇠 없이 연 쪽은 앱의 뿌리(#root)가 없는 글이다: 그 쪽의 글이 있는지 본다
     const drawn = name.startsWith('app-link-page') ? '[data-ui="앱 연결 안내 쪽"] h1 + p' : '#root *'
     if (!(await page.locator(drawn).count())) problems.push(`${name}: 빈 화면`)
@@ -1470,6 +1481,11 @@ try {
       await page.goto('about:blank')
     }
     if (name === 'project-topics-list') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
+    if (name === 'knowledge-note-wide-side') {
+      await page.setViewportSize(options.viewport)
+      await page.evaluate(() => localStorage.removeItem('rw-right-width'))
+      await page.goto('about:blank')
+    }
     if (name.startsWith('knowledge-layout')) {
       await page.setViewportSize(options.viewport)
       if (name === 'knowledge-layout-drag') await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) })
@@ -1493,7 +1509,7 @@ try {
       await archiveDone(false)
       await page.goto('about:blank')
     }
-    if (name.startsWith('chat-older') || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
+    if (name.startsWith('chat-older') || name === 'agent-app-stopped' || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
     if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name === 'agent-guide-card' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
@@ -1675,6 +1691,30 @@ async function tryLayoutEdit(page, base, problems) {
   const d = await read()
   check(t0 && of(d, 'topics')?.w === Math.min(4 - t0.x, t0.w + 1), '주제 손잡이에서 Shift+→', d)
   await page.locator(handle('topics')).first().blur()
+}
+
+/** 개념노트의 오른쪽 사이드바 폭을 손처럼 바꿔 본다 (12/27): 경계를 왼쪽으로 100px 끌고, 두 번 눌러 되돌리고, 다시 140px 끈다 */
+async function tryNoteSideWidth(page, problems) {
+  const handle = page.locator('[data-ui="오른쪽 사이드바 폭 조절"]')
+  const width = () => page.locator('.cn-side-col').evaluate((el) => Math.round(el.getBoundingClientRect().width))
+  const check = (got, want, what) => { console.log(`  폭 ${got === want ? '맞음' : '틀림'}: ${what} → ${got}px`); if (got !== want) problems.push(`knowledge-note-wide-side: ${what} — ${got}px (${want}px이어야 함)`) }
+  const drag = async (dx) => {
+    const box = await handle.boundingBox()
+    if (!box) return
+    const x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x - dx, y, { steps: 4 })
+    await page.mouse.up()
+  }
+  await handle.waitFor()
+  const first = await width()
+  await drag(100)
+  check(await width(), first + 100, '100px 넓히기')
+  await handle.dblclick()
+  check(await width(), first, '두 번 눌러 되돌리기')
+  await drag(140)
+  check(await width(), first + 140, '140px 넓히기')
 }
 
 /**
