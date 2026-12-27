@@ -6,7 +6,7 @@ import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { ErrorsReply } from '@rw/core/contract/appHistory'
 import { buildApp } from './app.js'
-import { AppHistory, compact, crashErrorId, errorId, errorTitle, noteCrash, setAppHistory } from './appHistory.js'
+import { AppHistory, compact, crashErrorId, errorId, errorTitle, noteCrash, noteUnboxed, setAppHistory } from './appHistory.js'
 import { gitFixes, LIST_LINES, readErrors, sameError, type Fixes } from './appHistoryRead.js'
 import { errorLog, loop } from './scheduler.js'
 
@@ -60,6 +60,14 @@ describe('적지 않는 것', () => {
     noteCrash('콘솔 크레딧이 다 되어 이 대화를 멈췄습니다. 콘솔(platform.claude.com)의 …', 'c-1')
     noteCrash('Claude Code process exited with code 1', 'c-1')
     expect(h.errors().map((g) => g.title)).toEqual(['Claude Code process exited with code 1'])
+  })
+  it('Codex 격리의 실패는 단계와 오류를 적고, 오류 안에 든 JSON 글의 열쇠도 가린다', () => {
+    const h = fresh()
+    setAppHistory(h)
+    noteUnboxed('open', JSON.stringify(['Internal error', { data: { details: '{"token":"abc123def456ghi"}\nbad profile' } }]), 'c-1')
+    const [g] = h.errors()
+    expect(g).toMatchObject({ kind: 'chat', title: expect.stringMatching(/^Codex isolation, open: \["Internal error"/), hits: [{ chat: 'c-1', text: expect.stringContaining('bad profile') }] })
+    expect(fs.readFileSync(h.file, 'utf8')).not.toContain('abc123def456ghi')
   })
   it('쓰지 못해도 던지지 않고, 끊긴 줄은 그 줄만 버린다', () => {
     const file = path.join(tmp, 'not-a-folder')

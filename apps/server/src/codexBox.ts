@@ -13,6 +13,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cacheEnv, leanDirFor } from './agentCache.js'
+import { noteUnboxed } from './appHistory.js'
 import type { Unboxed } from '@rw/core/contract/agentChats'
 import type { RunInput } from './agentRun.js'
 import { appEnv } from './appWorktree.js'
@@ -50,8 +51,9 @@ export interface CodexBox { /** 연결부에 더할 환경 */ env: Record<string
 export type Boxing = { box: CodexBox; why?: undefined } | { box?: undefined; why?: Unboxed }
 type BoxInput = Pick<RunInput, 'cwd' | 'extraDirs' | 'folders' | 'appChat' | 'central' | 'chat' | 'write' | 'mode' | 'env' | 'net' | 'noAsk'>
 
-const run = (file: string, args: string[], env: NodeJS.ProcessEnv, cwd: string, timeout: number) => new Promise<string>((ok) => {
-  execFile(file, args, { env, cwd, timeout, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024 }, (_e, out) => ok(String(out))).stdin?.end()
+/** 끝난 꼴(end)에 execFile의 오류 글은 쓰지 않는다: 명령 줄 전체(묶음 · 경로)가 들어 있다 */
+const runAll = (file: string, args: string[], env: NodeJS.ProcessEnv, cwd: string, timeout: number) => new Promise<{ out: string; end: string }>((ok) => {
+  execFile(file, args, { env, cwd, timeout, killSignal: 'SIGKILL', maxBuffer: 1024 * 1024 }, (e, out, err) => ok({ out: String(out), end: `${e ? `ended with ${e.signal ?? e.code}` : 'ended normally'}${String(err).trim() ? `\nstderr: ${String(err).trim()}` : ''}` })).stdin?.end()
 })
 
 /**
@@ -102,12 +104,12 @@ export function probeHeld(out: string, o: { readOnly: boolean; listed?: boolean 
 
 /**
  * 묶음이 실제로 막는지 한 번 돌려 본다. 모든 것이 맞아야 참이다 (probeHeld).
- * 밖의 자리는 앱이 만든 폴더다: 격리가 없으면 읽고 쓸 수 있는 곳이라, 막혔다면 격리가 막은 것이다. 접속은 받는 쪽에서도 센다
+ * 밖의 자리는 앱이 만든 폴더다: 격리가 없으면 읽고 쓸 수 있는 곳이라, 막혔다면 격리가 막은 것이다. 접속은 받는 쪽에서도 센다. fail = 거짓일 때 그 까닭 (기록할 때만 쓴다)
  */
-export async function codexBoxed(o: { bin: string; args: string[]; env: NodeJS.ProcessEnv; cwd: string; readOnly: boolean; app: boolean; listed?: boolean; wall: Pick<Wall, 'temp'>; configDir: string; say?(out: string): void }): Promise<boolean> {
+export async function codexBoxed(o: { bin: string; args: string[]; env: NodeJS.ProcessEnv; cwd: string; readOnly: boolean; app: boolean; listed?: boolean; wall: Pick<Wall, 'temp'>; configDir: string; say?(out: string): void; fail?(why: unknown): void }): Promise<boolean> {
   const outside = ownTemp(`probe-${crypto.randomUUID()}`)
   const temp = o.wall.temp
-  if (!outside || !temp) return false
+  if (!outside || !temp) { o.fail?.('no temporary folder for the check'); return false }
   const mark = `.rw-probe-${crypto.randomBytes(6).toString('hex')}`, inCwd = path.join(o.cwd, mark), inGit = path.join(o.cwd, '.git', mark), inShared = path.join(realAt(os.tmpdir()), mark)
   let hits = 0
   const server = net.createServer((s) => { hits++; s.destroy() }), six = net.createServer((s) => { hits++; s.destroy() })
@@ -116,10 +118,12 @@ export async function codexBoxed(o: { bin: string; args: string[]; env: NodeJS.P
     const port = await new Promise<number>((ok, no) => { server.once('error', no).listen(0, '127.0.0.1', () => { const a = server.address(); ok(a && typeof a === 'object' ? a.port : 0) }) })
     await new Promise<void>((ok) => { six.once('error', () => ok()).listen(port, '::1', ok) }) // IPv6가 꺼진 컴퓨터에는 받을 곳이 없다
     // 자리는 인자로 넘긴다 (글에 넣으면 따옴표가 깨질 수 있다). 192.0.2.1은 문서용 주소라 아무도 받지 않는다: 격리는 나가기 전에 막는다. curl은 -v일 때만 그 까닭(Operation not permitted)을 적는다
-    const out = await run(o.bin, ['sandbox', ...o.args, '-P', CODEX_PROFILE, '-C', o.cwd, '--', '/bin/sh', '-c', PROBE, 'sh', o.cwd, temp, outside, os.homedir(), o.configDir, String(port), '192.0.2.1:9', mark, inShared, o.listed ? '1' : '0'], o.env, o.cwd, 15_000)
+    const { out, end } = await runAll(o.bin, ['sandbox', ...o.args, '-P', CODEX_PROFILE, '-C', o.cwd, '--', '/bin/sh', '-c', PROBE, 'sh', o.cwd, temp, outside, os.homedir(), o.configDir, String(port), '192.0.2.1:9', mark, inShared, o.listed ? '1' : '0'], o.env, o.cwd, 15_000)
     o.say?.(`${out.trim()} · ${hits}`)
-    return probeHeld(out, o) && (o.app || hits === 0)
-  } catch { return false } finally {
+    const held = probeHeld(out, o) && (o.app || hits === 0)
+    if (!held) o.fail?.(`the probe said "${out.trim().split('\n').join(' | ')}", ${hits} connections came through, ${end}`)
+    return held
+  } catch (e) { o.fail?.(e); return false } finally {
     server.close(); six.close()
     for (const f of [inCwd, inGit, inShared, path.join(temp, mark), outside]) fs.rmSync(f, { recursive: true, force: true })
   }
@@ -128,30 +132,43 @@ export async function codexBoxed(o: { bin: string; args: string[]; env: NodeJS.P
 /** 이 대화를 격리로 여는 값이나, 격리하지 못한 까닭. env = 연결부를 띄울 환경 (로그인 폴더 · PATH). say = 확인한 결과를 볼 때, trying = 목록에 없는 버전을 시험할 때 그 버전의 앞자리 (둘 다 scripts/trial/codex-wall.mjs만 넘긴다. 앱은 넘기지 않는다) */
 export async function codexBoxFor(input: BoxInput, configDir: string, bin: string, env: NodeJS.ProcessEnv, say?: (out: string) => void, trying?: string): Promise<Boxing> {
   if (!input.folders || !walls(input.cwd, !!input.appChat) || holdsWall(input.cwd)) return {}
+  // 까닭이 「확인하지 못함」이면 어느 단계에서 왜인지를 앱 이력에 남긴다. 판정은 바꾸지 않는다
+  let step = 'version'
+  const failed = (e: unknown): Boxing => { noteUnboxed(step, e, input.chat ?? input.appChat); return { why: 'check' } }
   try {
-    const version = (await run(bin, ['--version'], env, input.cwd, 5_000)).trim()
-    if (![...CODEX_TESTED, ...(trying ? [trying] : [])].some((v) => version.startsWith(`codex-cli ${v}`))) return { why: 'version' }
+    const { out, end } = await runAll(bin, ['--version'], env, input.cwd, 5_000), version = out.trim()
+    if (![...CODEX_TESTED, ...(trying ? [trying] : [])].some((v) => version.startsWith(`codex-cli ${v}`))) {
+      if (!version.startsWith('codex-cli ')) noteUnboxed(step, `no version from codex --version, ${end}`, input.chat ?? input.appChat) // 버전을 묻는 명령이 실패한 것도 화면에는 「시험하지 않은 버전」이다
+      return { why: 'version' }
+    }
+    step = 'wall'
     // Codex 대화의 「계획」은 앱이 「묻기」로 바꿔 연다. 그래도 오면 좁은 쪽(읽기만)으로 연다
     const app = !!input.appChat, readOnly = input.write === 'read' || !!input.central || input.mode === 'plan', cwd = realAt(input.cwd)
     const net = input.net ?? { sites: [], search: false }
     const lean = app || readOnly ? undefined : leanDirFor(input.cwd, configDir)
     const asked = { ...input, write: readOnly ? 'read' as const : input.write }
     const wall = await wallForRun(asked, configDir, `codex-${input.chat ?? input.appChat ?? 'central'}`, lean, 'codex')
-    if (!wall?.temp || !fs.existsSync(SHIM) || input.folders.kept === null) return { why: 'check' }
+    if (!wall?.temp) return failed(wall ? 'no temporary folder for this conversation' : 'the folders could not be closed')
+    if (!fs.existsSync(SHIM)) return failed('the shim file is missing')
+    if (input.folders.kept === null) return failed('the list of protected paths could not be read')
+    step = 'settings'
     const codexHome = env.CODEX_HOME || path.join(os.homedir(), '.codex')
     if (ownConfig(cwd, wall.write, codexHome)) { say?.('작업 폴더에 Codex 설정이 있음'); return { why: 'config' } }
     if (remoteLogin(cwd, wall.opened)) { say?.('git 설정에 원격 저장소의 로그인이 있음'); return { why: 'login' } }
+    step = 'profile'
     const shared = `/private/tmp/claude-${process.getuid?.() ?? 0}`, kept = input.folders.kept ?? []
     const plan = await sandboxForRun(asked, configDir, undefined, lean, wall)
     // 앱 고치기 대화는 무늬 그대로다. 다 찾지 못하면(undefined) 연구 대화도 무늬로 막는다
     const inner = app || readOnly ? undefined : await innerGits([cwd, ...wall.write.filter((w) => !within(cwd, w))])
     const profile = plan?.failIfUnavailable && codexProfile(plan, wall, { cwd, readOnly, app, sites: net.sites, codexHome, shared, kept, ...(inner && { inner }) })
-    if (!plan || !profile) return { why: 'check' }
+    if (!plan || !profile) return failed(!plan ? 'no sandbox plan' : !plan.failIfUnavailable ? 'the sandbox plan is not strict' : 'the plan could not be written as a Codex profile')
     const args = codexBoxArgs(profile, (plan.credentials?.envVars ?? []).map((v) => v.name), { TMPDIR: wall.temp, TMPPREFIX: path.join(wall.temp, 'zsh'), ...(lean && cacheEnv(lean)), ...(input.appChat && appEnv(input.appChat, input.cwd)) }, net.search)
-    if (!await codexBoxed({ bin, args, env, cwd, readOnly, app, listed: app || (net.sites !== '*' && net.sites.length > 0), wall, configDir: realAt(configDir), ...(say && { say }) })) return { why: 'check' }
+    step = 'probe'
+    let why: unknown = '?'
+    if (!await codexBoxed({ bin, args, env, cwd, readOnly, app, listed: app || (net.sites !== '*' && net.sites.length > 0), wall, configDir: realAt(configDir), fail: (x) => { why = x }, ...(say && { say }) })) return failed(why)
     // 앱이 대신 커밋하는 git도 대화들이 함께 쓰는 임시 폴더를 읽지 않는다 (codexCommit.ts)
     return { box: { env: { CODEX_PATH: SHIM, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin, name: CODEX_PROFILE, args }) }, wall: { ...wall, closed: [...wall.closed, realAt(codexHome)], opened: wall.opened.filter((p) => p !== shared) }, brief: codexBoxBrief({ app, readOnly, pinned: pinned(profile), kept: [...kept, ...(app ? [] : lockedNames(cwd))], net, ask: !input.noAsk, folders: wallBrief(app, readOnly, input.folders, [], !input.noAsk) }) } }
-  } catch { return { why: 'check' } }
+  } catch (e) { return failed(e) }
 }
 
 /** 격리된 대화의 안내: 앞의 안내가 허락을 묻는다고 적은 것을 대신한다. pinned = 폴더의 이름 바꾸기 · 지우기가 모두 막힘 */
