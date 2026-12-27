@@ -95,7 +95,7 @@ export const projectName = (rid: string, projects?: { id: string; title: string 
 
 /**
  * 대화의 종류 이름 (「이 대화」 기본정보의 종류 칸): 기록의 질문 · 지시가 연 대화와 직접 연 대화.
- * 오른쪽 사이드바 대화 목록은 12/2부터 이 종류로 묶지 않고 하나의 목록이다(디자인 기준 「목록은 묶음 없이 하나」, 예외는 상태 묶음뿐)
+ * 오른쪽 사이드바 대화 목록은 이 종류로 묶지 않고(12/2) 지금 보는 것으로 묶는다(12/28, sideChats.ts)
  */
 export const chatGroupName = (c: Pick<ChatRow, 'record'>) => c.record ? t('기록의 질문 · 지시', 'Record questions and instructions') : t('직접 연 대화', 'Conversations you opened')
 export const rank = (c: ChatRow) => (myTurn(c) ? 0 : isLive(c.state) || inBackground(c) ? 1 : 2)

@@ -565,6 +565,13 @@ try {
       if (!r.ok) problems.push(`${name}: 처리 기록을 적지 못함 (${r.status} ${await r.text()})`)
       await page.goto('about:blank')
     }
+    // 오른쪽 에이전트 칸의 목록 (12/28): 앞 화면이 칸에 열어 둔 대화는 기억되므로, 지우고 새 문서로 열어 목록부터 보인다
+    if (name === 'output-agent' || name === 'feedback-side-chats') {
+      await page.goto('about:blank')
+      await page.goto(base)
+      await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem('rw-agent-panel-all') }, rid)
+      await page.goto('about:blank')
+    }
     if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review' || name.startsWith('agent-panel-suggestion')) {
       // 나란히: 새 문서로 열어 패널을 닫힌 채 시작하고, 끝난 대화를 연 채로
       await page.goto('about:blank')

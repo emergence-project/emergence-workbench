@@ -909,7 +909,7 @@
     },
     {
       "id": "one-list-order",
-      "rule": "목록은 묶음 없이 하나로 두고, 차례는 오른쪽 기록 칸과 같다(내가 답할 것 → 고정 → 나머지 → 접힌 완료). 에이전트 대화 목록의 상태 묶음만 예외",
+      "rule": "목록은 묶음 없이 하나로 두고, 차례는 오른쪽 기록 칸과 같다(내가 답할 것 → 고정 → 나머지 → 접힌 완료). 에이전트 대화 목록의 상태 묶음과 오른쪽 에이전트 칸의 관련 대화 묶음(12/28)만 예외",
       "where": "소개 › 디자인 원칙, .agents/design/design-system.md 기록 칸 둘째 줄 · 기록 화면, apps/web/src/RecordBoard.tsx",
       "kind": "quality",
       "audience": "fixes",
@@ -928,7 +928,7 @@
       "note": "새로 생겨 자료 없음. 오른쪽 기록 칸 · 기록 화면은 RecordBoard.tsx 하나를 써서 코드가 지킨다. 에이전트 대화 목록은 11/29 결정 3(안 A)으로 상태 묶음을 두고 빈 묶음만 숨긴다",
       "toCode": "check-design.mjs가 목록 화면 파일에서 .segmented 차례 고르기와 묶음 머리 클래스를 잡기",
       "en": {
-        "rule": "Lists are a single list without groups, in the same order as the record panel on the right (your turn → pinned → the rest → collapsed done). Only the status groups in the agent conversation list are an exception",
+        "rule": "Lists are a single list without groups, in the same order as the record panel on the right (your turn → pinned → the rest → collapsed done). Only the status groups in the agent conversation list and the related-conversation groups in the right Agent panel (12/28) are exceptions",
         "why": "Only the wide records screen had three layers (order picker, kind row, source list), unlike the right panel (11/29 user decision \"the records screen is one list too\", option B)",
         "where": "About › Design principles; .agents/design/design-system.md record panel second row and records screen; apps/web/src/RecordBoard.tsx",
         "gauge": "PRs that changed list screens and added group headers or an order picker row (number reverted in review or feedback)",
