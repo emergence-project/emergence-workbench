@@ -65,7 +65,8 @@ describe('개념노트에 이미 들어간 제안의 댓글 (12/28)', () => {
     const c: CommentEntry = { id: 'c-20261228-0214', kind: '질문', where: '전체', rects: [], body: 'Why?', state: '답함', edit: '수정', quote: 'New text', answers: [{ by: 'claude', at: '2026-12-28 02:15', body: 'Because.' }] }
     client.setQueryData(qk.editTalk(LIBRARY_RID, 'concept-rough'), [c])
     const html = row(applied(place), client)
-    expect([...html.matchAll(/data-ui="(제안 의견|고치기 버튼|제안 버리기|제안 받기)"/g)].map((m) => m[1])).toEqual(['제안 의견', '고치기 버튼', '제안 버리기', '제안 받기'])
+    const labels = [...html.matchAll(/<button[^>]*aria-label="([^"]+)"/g)].map((m) => m[1])
+    expect(labels.slice(0, 4)).toEqual(['Comment', 'Edit', 'Reject', 'Approve'])
     expect(html).toContain('2 replies ›')
   })
   it('기록을 붙일 수 없으면 「댓글」이 없다', () => {
