@@ -22,7 +22,8 @@ export const criticalOf = (a: Ask, kid: Pick<Stored, 'rid'>): CriticalWhy | unde
 export function kidOf(c: Stored): CentralKid {
   const a = waitingCard(c)
   const wait = a && (a.mockup ? 'mockup' : a.plan !== undefined ? 'plan' : 'ask')
-  const crit = a && criticalOf(a, c)
+  // 질문 카드도 사용자만 답한다 (12/27): 까닭이 없으면 중앙이 답할 허락으로 보인다
+  const crit = a && (a.questions ? { ko: '질문' } : criticalOf(a, c))
   const own = kidReport(c.items)
   const report = own ?? lastReport(c.items)
   const crashes = c.state === 'error' && lastCrash(c.items) ? crashesOf(c.items).length : 0

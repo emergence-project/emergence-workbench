@@ -7,7 +7,7 @@ import { FeedbackFocus, FocusMissing, showFeedbackAt, useFeedbackFocus, useFeedb
 import { feedbackSummary, feedbackWhen } from './feedbackFormat'
 import { FeedbackMore, InstantToggle, IssueButton } from './FeedbackSend'
 import { railCount } from './feedbackBuckets'
-import { filterFeedback, firstPick, hiddenAgentTurn, inTurn, oneTurn, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
+import { filterFeedback, firstPick, hiddenAgentTurn, inTurn, oneTurn, shownPicks, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
 import { confirmOnly, PASSED_TIP, ROW_STATES, rowState, waitName, type ChatNow, type RowState } from './feedbackRowState'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { countBadge } from './format'
@@ -34,10 +34,10 @@ export { FeedbackText } from './FeedbackReport'
 /**
  * 피드백 모아 보기 (12/2 사용자 결정 「이대로 만들기」, 시안 feedback-redesign): feedback/의 모든 날짜 파일과 처리 기록(feedback/status.yaml).
  * 처리 기록은 코딩 에이전트가 고치거나 답할 때 적는다. 기록이 없으면 에이전트 차례.
- * 머리줄: 왼쪽 「피드백 n」 · 차례 칩(모두 · 내 차례 · 에이전트 차례 · 끝남) · 깔때기(유형), 가운데는 갈래 자리(PR3), 오른쪽 자동 처리 · ⋯.
+ * 머리줄: 왼쪽 「피드백 n」 · 차례 칩(모두 · 내 차례 · 에이전트 차례 · 기다림 · 끝남) · 깔때기(유형), 가운데는 갈래 자리(PR3), 오른쪽 자동 처리 · ⋯.
  * 표 한 장: 시각 · 남긴 이 · 상태 · 유형 · 피드백 · 부위 · ›. 줄을 누르면 그 아래에 보고서와 대화가 펼쳐진다(한 번에 하나).
  */
-const TURN_NAME: Record<TurnPick, string> = { all: t('모두', 'All'), mine: t('내 차례', 'Your turn'), agent: t('에이전트 차례', 'Agent\'s turn'), done: t('끝남', 'Done') }
+const TURN_NAME: Record<TurnPick, string> = { all: t('모두', 'All'), mine: t('내 차례', 'Your turn'), agent: t('에이전트 차례', 'Agent\'s turn'), wait: t('기다림', 'Waiting'), done: t('끝남', 'Done') }
 const keyOf = (e: FeedbackItem) => `${e.source ?? ''} ${e.date} ${e.time} ${e.target} ${e.n}`
 
 /** 맡은 대화의 지금 (만드는 중 · PR): 대화 목록 하나로 모든 줄을 센다 */
@@ -100,7 +100,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
   const list = useMemo(() => entries ?? [], [entries])
   const counts = useMemo((): Record<TurnPick, number> => {
     const n = (p: TurnPick) => list.filter((e) => inTurn(e, p)).length
-    return { all: n('all'), mine: n('mine'), agent: n('agent'), done: n('done') }
+    return { all: n('all'), mine: n('mine'), agent: n('agent'), wait: n('wait'), done: n('done') }
   }, [list])
   // 보던 항목은 답한 뒤 고른 차례에서 빠져도 펼친 채 남긴다 (다음에 고를 때 정리)
   const shown = useMemo(() => {
@@ -109,9 +109,9 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
     return keep ? [...rows, keep] : rows
   }, [list, pick, hiddenTypes, open])
   const waiting = useMemo(() => hiddenAgentTurn(list, pick), [list, pick])
-  const turnItems = (['all', 'mine', 'agent', 'done'] as const).map((p, i): MoreItem => ({
-    label: TURN_NAME[p], note: String(counts[p]), checked: pick === p, radio: { group: t('차례', 'Turn'), ui: '피드백 차례 고르기' }, divider: i === 3,
-    lead: p === 'mine' ? <span className="turn-dot" /> : p === 'agent' ? <span className="fbp-dot agent" /> : p === 'done' ? <span className="fbp-dot done" /> : undefined,
+  const turnItems = shownPicks(counts, pick).map((p): MoreItem => ({
+    label: TURN_NAME[p], note: String(counts[p]), checked: pick === p, radio: { group: t('차례', 'Turn'), ui: '피드백 차례 고르기' }, divider: p === 'done',
+    lead: p === 'all' ? undefined : <span className={p === 'mine' ? 'turn-dot' : `fbp-dot ${p}`} />,
     onClick: () => { setPicked(p); setOpen(null) },
   }))
   const allTypes: TypeKey[] = [...TYPE_KEYS, '없음']
@@ -181,7 +181,7 @@ function StateCell({ row }: { row: RowState }) {
 }
 
 /**
- * 표 한 장 (12/2 시안 2절): 시각 · 남긴 이 · 상태 · 유형 · 피드백 · 부위 · ›. 정렬하지 않았으면 차례 순서(내 차례 → 에이전트 차례 → 끝남), 머리를 누르면 그 열로.
+ * 표 한 장 (12/2 시안 2절): 시각 · 남긴 이 · 상태 · 유형 · 피드백 · 부위 · ›. 정렬하지 않았으면 차례 순서(내 차례 → 에이전트 차례 → 기다림 → 끝남), 머리를 누르면 그 열로.
  * 줄의 승인 · 반려는 없다: 펼친 보고서의 행동 줄에서. 한 번에 하나만 펼친다
  */
 function FeedbackTable({ list, above, open, setOpen, empty }: { list: FeedbackItem[]; above?: ReactNode; open: string | null; setOpen(k: string | null): void; empty: ReactNode }) {

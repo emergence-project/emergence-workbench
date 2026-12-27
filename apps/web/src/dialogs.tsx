@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { t } from './i18n'
 import { TextButton } from './parts/Button'
+import { Tag } from './parts/Tag'
 
 export interface Defs { commands: string[]; environments: string[] }
 export type { Inspection } from './api'
@@ -72,7 +73,7 @@ export function PreamblePicker({ library, repo, libPicked, repoPicked, onToggleL
                     <span className="pick-desc">{r.kind === 'lib' ? r.p.description : t('이 프로젝트 전용 기호 — 같은 이름이면 라이브러리보다 우선', 'Macros for this project only. They take priority over the library for the same name')}</span>
                     <DefChips defs={r.kind === 'lib' ? r.p : r.defs} shadowed={r.kind === 'lib' && r.p.place === 'last' ? repoDefined : undefined} />
                   </span>
-                  <span className={`src-tag ${r.kind}`}>{r.kind === 'lib' ? t('라이브러리', 'Library') : t('이 저장소', 'This repository')}</span>
+                  <Tag line className="src-tag">{r.kind === 'lib' ? t('라이브러리', 'Library') : t('이 저장소', 'This repository')}</Tag>
                 </label>
               )
             })}

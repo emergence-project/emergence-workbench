@@ -12,6 +12,8 @@ import { textLinks } from './textLinks'
 import { AppLinkCode, AppLinkText, MdLink, WebLink } from './AppLinkText'
 import { draftMap } from './unsent'
 import { TextButton } from './parts/Button'
+import { PickChip } from './parts/PickChip'
+import { Tag } from './parts/Tag'
 import { TitleText } from './parts/cardParts'
 export { AppLinkProvider } from './AppLinkText'
 
@@ -80,6 +82,13 @@ export function MemoText({ text }: { text: string }) {
   return <TextPathsContext.Provider value={paths}><div className="memo-text">{blocks.map((b, i) => <MemoBlockView key={i} b={b} />)}</div></TextPathsContext.Provider>
 }
 
+/** 메모 본문의 한 줄만: 굵게 · 코드 · 수식 · 링크를 그리고, 줄 앞의 목록 · 제목 기호는 글자 그대로 둔다. 감싸는 칸에 memo-text를 붙인다 (기록 카드의 첫 줄 제목, 12/27 피드백 09:15) */
+export function MemoLine({ text }: { text: string }) {
+  const parts = useMemo(() => parseInline(text), [text])
+  const paths = useMemo(() => textPaths(text), [text])
+  return <TextPathsContext.Provider value={paths}><InlineText parts={parts} /></TextPathsContext.Provider>
+}
+
 /** 메모 입력칸. 빠른 메모 창과 메모 탭이 함께 쓴다 */
 /** 빠른 메모를 Esc · 바깥 누르기로 닫아도 적던 글이 남게: 붙는 곳마다 하나, 저장하면 지운다 (화면을 새로 열면 없어진다) */
 const quickDrafts = draftMap<string>()
@@ -126,8 +135,8 @@ export function MemoComposer({ target, targetLabel, autoFocus, compact, keepDraf
         placeholder={compact ? t(`${targetLabel}에 메모 — 생각, 의문, 다음 할 일 (- 목록, $수식$)`, `Memo on ${targetLabel}: thoughts, doubts, next steps (- list, $math$)`) : t('떠오른 생각을 적고 ⌘↵ — Esc로 닫기. - 로 목록, $…$로 수식', 'Write a thought and press ⌘↵. Esc closes. - for a list, $…$ for math')}
         onText={setText} />
       <div className="memo-bar">
-        <span className="memo-chip" data-ui="붙는 곳" title={t('이 메모가 붙는 곳', 'Where this memo is attached')}>↳ {targetLabel}</span>
-        <button data-ui="할 일로 버튼" className={`memo-chip${todo ? ' on' : ''}`} onClick={() => setTodo((v) => !v)} aria-pressed={todo}>{t('할 일로', 'As to-do')}</button>
+        <Tag label line className="memo-at" data-ui="붙는 곳" title={t('이 메모가 붙는 곳', 'Where this memo is attached')}>↳ {targetLabel}</Tag>
+        <PickChip data-ui="할 일로 버튼" on={todo} onClick={() => setTodo((v) => !v)}>{t('할 일로', 'As to-do')}</PickChip>
         {error && <span className="error-text">{error}</span>}
         <span className="sp" />
         <span className="memo-hint">{t('오늘 일지에 저장 · ⌘↵', "Saves to today's journal · ⌘↵")}</span>

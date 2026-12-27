@@ -17,6 +17,7 @@ import { qk } from './queries'
 import { go } from './router'
 import { Select } from './parts/Select'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { Tag } from './parts/Tag'
 
 /** 계약의 DEBATE_STAGES와 같은 차례 (값을 가져오면 화면 번들에 zod가 들어간다) */
 const DEBATE_STAGES: DebateStage[] = ['answer', 'critique', 'revise', 'sum']
@@ -61,7 +62,7 @@ export function DebateMember({ it }: { it: Extract<ChatItem, { kind: 'member' }>
         <span className="debate-stage">{STAGE_NAME[stage]}{it.round && stage !== 'answer' && stage !== 'sum' ? ` ${it.round}` : ''}</span>
         <Who agent={it.by} />{it.label && <span className="debate-label">{t(`답 ${it.label}`, `Answer ${it.label}`)}</span>}
         {it.prev && it.verdict && <span className="verdict-stance" data-ui="입장 바꿈">{t(`입장 바꿈 · ${V_NAME[it.prev]} → ${V_NAME[it.verdict]}`, `Changed · ${V_NAME[it.prev]} → ${V_NAME[it.verdict]}`)}{it.bare && <span data-ui="근거 없는 바꿈" data-tip={t('「새 근거:」 없이 판정을 바꿨습니다', 'Changed the verdict without a "New reason:" line')}> · {t('근거 없음', 'no reason')}</span>}</span>}
-        {it.verdict && <span className="verdict-chip" data-ui="판정">{t('판정', 'Verdict')} · {V_NAME[it.verdict]}</span>}
+        {it.verdict && <Tag className="verdict-tag" data-ui="판정">{t('판정', 'Verdict')} · {V_NAME[it.verdict]}</Tag>}
         {tally && <TallyChip split={tally.split} data-ui="판정 모음">{tally.text}{it.changed ? t(` · 바꿈 ${it.changed}`, ` · ${it.changed} changed`) : ''}</TallyChip>}
       </div>
       {body}

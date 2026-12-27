@@ -6,7 +6,7 @@ import { agentChatsApi, commentsApi, type ChatRow, type CommentEntry, type Comme
 import { askClaude, askErrors, asking, askKey, useAskTick, useSlot } from './Comments'
 import { flash } from './flash'
 import { useRecordActions, type RecordWrites } from './useRecordActions'
-import { MemoText } from './memo'
+import { MemoLine, MemoText } from './memo'
 import { RepoPathContext } from './repoPaths'
 import { Icon } from './icons'
 import { askConfirm } from './askText'
@@ -362,7 +362,7 @@ function TodoText({ text, full }: { text: string; /** 펼친 카드: 이미 눌�
 /** 첫 줄 제목과 그 아래 접힌 글: 할 일 · 메모 · 질문이 같이 쓴다 (12/26) */
 function TitledText({ title, rest, full, ui, lead }: { title: string; rest: string; full: boolean; ui: string; lead?: ReactNode }) {
   return <>
-    <span className="record-todo-title">{lead}{title}</span>
+    <span className="record-todo-title memo-text">{lead}<MemoLine text={title} /></span>
     {rest && <div className="record-todo-rest">{full ? <MemoText text={rest} /> : <Clamp lines={3} slack={2} ui={ui}><MemoText text={rest} /></Clamp>}</div>}
   </>
 }

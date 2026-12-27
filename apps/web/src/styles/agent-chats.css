@@ -551,10 +551,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-restored-wrap { display: flex; flex-direction: column; }
 .ac-restored { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); white-space: nowrap; }
 .ac-restored > .muted { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.ac-since-tag { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); padding: 1px var(--sp-2); border-radius: var(--r-pill); font-size: var(--fs-xs); border: 1px solid transparent; line-height: 1.5; }
-.ac-since-tag.wait { color: var(--text-3); border-color: var(--line); }
-.ac-since-tag.ok { color: var(--text-2); border-color: var(--line); }
-.ac-since-tag.ok .g { margin: 0; }
+.ac-since-tag { margin-left: auto; margin-right: 0; flex: none; }
+.ac-since-tag .g { margin: 0; }
 /* 바뀐 것 태그: 모양은 주의 태그(Tag caution), 여기는 자리와 펼친 때의 이음새만 (명세 107 C9) */
 .ac-since-warn { margin-left: auto; margin-right: 0; flex: none; }
 .ac-since-warn.open { position: relative; z-index: 1; margin-bottom: -1px; border-radius: var(--r-md) var(--r-md) 0 0; }

@@ -7,7 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   ANSWER_DIR, answerBlock, levelOf, parseReportFile, RAISE_MAX, REPORT_DIR, REPORT_ID, reportBlock, reportFeedbackText, reportIdOf,
-  replayReports, sameOpenReport, SCREEN_DIR, screenBlock, stampOf,
+  replayReports, sameOpenReport, SCREEN_DIR, screenBlock, screeningsOf, stampOf,
 } from '@rw/core/plugins/proposals'
 import { type Report, type ReportAnswerBody, type ReportBody, type ReportSaved, type ScreenItem } from '@rw/core/contract/proposals'
 import { writeAtomic } from '../../fsutil.js'
@@ -36,6 +36,9 @@ export function listReports(fbDir: string): Report[] {
   return replayReports(readDir(path.join(fbDir, REPORT_DIR)), readDir(path.join(fbDir, SCREEN_DIR)), readDir(path.join(fbDir, ANSWER_DIR)))
 }
 
+/** 판정을 남긴 검수 대화들 (모든 컴퓨터의 것) */
+export const listScreenings = (fbDir: string): ReturnType<typeof screeningsOf> => screeningsOf(readDir(path.join(fbDir, SCREEN_DIR)))
+
 /** 날짜 파일 끝에 항목 하나를 덧붙인다 (파일은 지우지 않는다: 한쪽이 지운 파일에 다른 쪽이 덧붙이면 항목 단위로 합치지 못한다) */
 function append(dir: string, date: string, block: string): void {
   const file = path.join(dir, `${date}.md`)
@@ -62,9 +65,10 @@ export function addReport(fbDir: string, b: ReportBody, now = new Date(), worktr
 /**
  * 판정을 받아 줄지 보는 데 쓰는 것 (부르는 쪽이 대화 · 피드백에서 채운다, 12/2 피드백 「검수 대화」).
  * told(at) = 사용자가 이 검수 대화에 at 뒤로 글을 썼나 (검수가 틀렸다고 지적한 뒤에만 자기 판정을 다시 한다).
- * closed(key) = 반영이 끝난(닫힌) 피드백 키인가 (닫힌 피드백에는 합치지 않는다: 합치면 사용자에게 다시 오지 않는다)
+ * closed(key) = 반영이 끝난(닫힌) 피드백 키인가 (닫힌 피드백에는 합치지 않는다: 합치면 사용자에게 다시 오지 않는다).
+ * byUser = 사용자가 「지금 검수」로 연 검수인가 (판정에 적어, 다른 컴퓨터도 저절로 여는 횟수에 세지 않게 한다)
  */
-export interface ScreenCheck { told?: (at: string) => boolean; closed?: (key: string) => boolean }
+export interface ScreenCheck { told?: (at: string) => boolean; closed?: (key: string) => boolean; byUser?: boolean }
 
 /**
  * 다시 판정할 수 있는 보고인가: 이 검수 대화가 내린 판정이고, 사용자가 받기 · 거절 · 복원하지 않았고, 그 판정 뒤에 사용자가 이 대화에 글을 썼다.
@@ -110,7 +114,7 @@ export function screenReports(fbDir: string, chat: string, items: ScreenItem[], 
   const when = stampOf(now)
   const dir = path.join(fbDir, SCREEN_DIR)
   const verdictOf = (id: string) => (redo.has(id) ? all.find((x) => x.id === id)?.screen?.verdict : undefined)
-  append(dir, when.date, items.map((s) => screenBlock(when, nonce(), chat, s, verdictOf(s.id))).join('\n\n'))
+  append(dir, when.date, items.map((s) => screenBlock(when, nonce(), chat, s, verdictOf(s.id), check.byUser)).join('\n\n'))
   return { saved: items.length, raised }
 }
 

@@ -14,7 +14,7 @@ import { ComposeBox } from '../parts/Conversation'
 import { Tag } from '../parts/Tag'
 import { qk } from '../queries'
 import { go, href } from '../router'
-import { AskOptions, useAnswer } from './Ask'
+import { AskOptions, useAnswer, useOptionTalk } from './Ask'
 import { Sec, sourceName } from './docParts'
 import type { DocsModel } from './model'
 import { linkedPath } from './text'
@@ -97,11 +97,12 @@ export function CourseTop(p: CourseProps) {
 
 /** 답할 물음 하나: 배경과 선택지를 그 자리에서 읽고 고른다. 다른 말로 답하는 곳은 물음 한 장이다 */
 function Ask({ model, path, id, q, from, chat, opts }: { model: DocsModel; path: string; id: string; q: SpecQuestion; from: string | undefined; chat: string | undefined; opts: RenderOptions }) {
-  const { busy, can, send } = useAnswer({ id, to: { kind: 'doc', path }, ...(from && { from }) }, model.editable)
+  const { busy, can, send } = useAnswer({ id, to: { kind: 'doc', path }, ...(from && { from }) }, model.editable), talk = useOptionTalk(model, path, model.card(path)?.title ?? path, q.text)
   return <li className="ad-ask" data-ui="명세의 물음" data-ui-item={q.text}>
     <div className="ad-line-title">{q.text}</div>
     {q.background && <div className="ad-sum"><ObsidianMarkdown text={q.background} options={opts} /></div>}
-    {q.options.length > 0 && <AskOptions options={q.options} can={can} busy={busy} onPick={(name) => void send(name)} />}
+    {q.options.length > 0 && <AskOptions options={q.options} can={can} busy={busy} onPick={(name) => void send(name)} onAsk={talk.ask} />}
+    {talk.sheet}
     <div className="ad-ask-more"><TextButton sm data-ui="물음 한 장" href={href(askRoute(id))}>{q.options.length > 0 ? t('다르게 답하기 ›', 'Answer in your own words ›') : t('답하기 ›', 'Answer ›')}</TextButton>
       {chat && <TextButton sm data-ui="물음의 대화" onClick={() => go({ page: 'agent', id: chat })}>{t('대화에서 답하기 ›', 'Answer in the conversation ›')}</TextButton>}</div>
   </li>
