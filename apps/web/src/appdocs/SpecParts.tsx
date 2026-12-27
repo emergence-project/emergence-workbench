@@ -1,19 +1,23 @@
 import { useState, type ReactNode } from 'react'
-import { BRIEF_COUNT, writtenUnits, type SpecCondition, type SpecDoc, type SpecMethod } from '@rw/core'
+import { BRIEF_COUNT, specAsks, writtenUnits, type SpecCondition, type SpecDoc, type SpecMethod } from '@rw/core'
 import { monthDay } from '../format'
 import { t } from '../i18n'
 import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
 import { TextButton } from '../parts/Button'
+import { SpecAsks } from './AskBoard'
 import { CourseAsks, CourseJudged, courseRows, CourseTop, ProgressMarks, ProgressRows, type CourseProps } from './Course'
 import { Fold } from './docParts'
-import { firstLine, type ReportName, type SpecReport } from './text'
+import type { DocsModel } from './model'
+import { firstLine, withoutQuestions, type ReportName, type SpecReport } from './text'
 
 export const PART_NAMES: Record<ReportName, string> = {
   목표: t('목표', 'Goal'), 배경: t('배경', 'Background'), 변경: t('변경', 'Change'), '정할 것': t('정할 것', 'To decide'), 위험: t('위험', 'Risk'), '확인할 것': t('확인할 것', 'To check'),
   '작업 계획': t('작업 계획', 'Work plan'), '완료 조건': t('완료 조건', 'Done when'), '하지 않을 것': t('하지 않을 것', 'Not doing'), '건드릴 영역': t('건드릴 영역', 'Areas touched'), 참고: t('참고', 'Notes'), 승인: t('승인', 'Approval'),
 }
 type Part = SpecReport['parts'][number]
-interface PartsProps { report: SpecReport; spec: SpecDoc; risk: string[]; opts: RenderOptions; /** 승인한 명세의 진행 (Course.tsx) */ course: CourseProps | null; /** 앱이 적는 것: 고위험 파일 · 견준 결과 */ facts: ReactNode; /** 「앱에서 승인」을 누를 수 있다: 누르기 전에 읽을 칸을 펼친다 */ again: boolean }
+/** 물음의 답이 갈 곳: 이 글이나 그 초안 */
+export interface AnswerAt { model: DocsModel; path: string; from: string | undefined }
+interface PartsProps { answer: AnswerAt; report: SpecReport; spec: SpecDoc; risk: string[]; opts: RenderOptions; /** 승인한 명세의 진행 (Course.tsx) */ course: CourseProps | null; /** 앱이 적는 것: 고위험 파일 · 견준 결과 */ facts: ReactNode; /** 「앱에서 승인」을 누를 수 있다: 누르기 전에 읽을 칸을 펼친다 */ again: boolean }
 
 /** 더 승인할 것이 없는 명세: 읽을 것이 「승인할 내용」에서 진행으로 바뀐다. 승인한 뒤 글이 바뀌었거나 앱에서 한 번 더 승인할 명세는 읽고 승인해야 하므로 아니다 */
 export const isSettled = (spec: SpecDoc, again: boolean) => spec.approved && !spec.changedSections.length && !again
@@ -27,12 +31,14 @@ export function SpecParts(p: PartsProps) {
 }
 
 /** 승인하기 전: 「승인할 내용」 여섯 칸은 펼치고, 「자세한 내용」 여섯 칸은 한 줄씩 두고 누르면 편다 */
-function ToApprove({ report, spec, risk, opts, facts }: PartsProps) {
+function ToApprove({ report, spec, risk, opts, facts, course, answer }: PartsProps) {
   const detail = report.parts.slice(BRIEF_COUNT).filter((p) => p.text !== null)
+  // 진행이 있는 명세의 물음은 맨 위에 이미 있다 (CourseAsks)
+  const asks = course ? [] : specAsks(spec)
   return <>
     <section className="ad-parts" data-ui="승인할 내용">
       <p className="ad-parts-name">{t('승인할 내용', 'What you approve')}{spec.approved && <span data-ui="승인할 내용의 승인">{t('승인함', 'Approved')}</span>}</p>
-      {report.parts.slice(0, BRIEF_COUNT).map((p) => <OpenPart key={p.n} part={p}><Written text={p.text} opts={opts} /></OpenPart>)}
+      {report.parts.slice(0, BRIEF_COUNT).map((p) => (p.name === '정할 것' && asks.length ? <Decide key={p.n} part={p} asks={asks} answer={answer} opts={opts} /> : <OpenPart key={p.n} part={p}><Written text={p.text} opts={opts} /></OpenPart>))}
       {facts}
     </section>
     {detail.length > 0 && <FoldedParts ui="자세한 내용" name={t('자세한 내용', 'Details')} parts={detail} report={report} spec={spec} risk={risk} opts={opts} />}
@@ -64,9 +70,18 @@ function Settled({ report, spec, risk, opts, course, facts }: PartsProps) {
 
 const Written = ({ text, opts }: { text: string | null; opts: RenderOptions }) => (text === null ? <p className="muted">{t('적혀 있지 않음', 'Not written')}</p> : <ObsidianMarkdown text={text} options={opts} />)
 
-function OpenPart({ part, side, children }: { part: Part; side?: ReactNode; children: ReactNode }) {
+/** 승인하기 전의 「4 정할 것」: 답할 물음은 그 자리에서 고르거나 답하고, 답한 물음과 나머지 글은 적힌 대로 보인다 */
+function Decide({ part, asks, answer, opts }: { part: Part; asks: ReturnType<typeof specAsks>; answer: AnswerAt; opts: RenderOptions }) {
+  const rest = withoutQuestions(part.text ?? '', asks.map((x) => x.q.id))
+  return <OpenPart part={part} n={asks.length}>
+    {rest && <ObsidianMarkdown text={rest} options={opts} />}
+    <SpecAsks {...answer} asks={asks} opts={opts} />
+  </OpenPart>
+}
+
+function OpenPart({ part, n, side, children }: { part: Part; /** 답할 것의 수 */ n?: number; side?: ReactNode; children: ReactNode }) {
   return <div className="ad-part" data-ui="명세의 칸" data-ui-item={part.name}>
-    <h2><span className="ad-part-n">{part.n}</span>{PART_NAMES[part.name]}{side && <span className="ad-part-side">{side}</span>}</h2>
+    <h2><span className="ad-part-n">{part.n}</span>{PART_NAMES[part.name]}{n && <> <span className="rail-count">{n}</span></>}{side && <span className="ad-part-side">{side}</span>}</h2>
     <div className="ad-part-text">{children}</div>
   </div>
 }

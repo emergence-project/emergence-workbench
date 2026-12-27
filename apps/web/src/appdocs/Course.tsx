@@ -14,7 +14,7 @@ import { ComposeBox } from '../parts/Conversation'
 import { Tag } from '../parts/Tag'
 import { qk } from '../queries'
 import { go, href } from '../router'
-import { AskBoard } from './AskBoard'
+import { SpecAsks } from './AskBoard'
 import { Sec, sourceName } from './docParts'
 import type { DocsModel } from './model'
 import { linkedPath } from './text'
@@ -50,9 +50,9 @@ const chatOf = (held: readonly SpecClaim[]) => held.flatMap(({ holder: h }) => (
 
 /** 답할 「정할 것」: 늘 제목 바로 아래 */
 export function CourseAsks({ model, path, spec, course, opts }: CourseProps) {
-  const asks = courseAsks(spec, course).map(({ id, q, from }) => ({ id, title: q.text, background: q.background, options: q.options, multi: q.multi, to: { kind: 'doc' as const, path }, ...(from && { from }) }))
+  const asks = courseAsks(spec, course)
   return asks.length > 0 && <Sec ui="명세의 정할 것" name={<>{t('정할 것', 'To decide')} <span className="rail-count">{asks.length}</span></>}>
-    <AskBoard model={model} file={path} title={model.card(path)?.title ?? path} asks={asks} opts={opts} />
+    <SpecAsks model={model} path={path} asks={asks} opts={opts} />
   </Sec>
 }
 

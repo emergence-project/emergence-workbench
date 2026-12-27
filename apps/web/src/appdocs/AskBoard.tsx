@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { TODO_FILE, type AskOption, type StatusAsk } from '@rw/core'
+import { TODO_FILE, type AskOption, type SpecQuestion, type StatusAsk } from '@rw/core'
 import { agentChatsApi } from '../api'
 import { flash } from '../flash'
 import { t } from '../i18n'
@@ -149,6 +149,12 @@ export function AskBoard({ model, file, title, asks, opened, opts, onSaved }: { 
       <Button sm primary data-ui="결정 저장" disabled={busy || !picked.length} onClick={() => void save()}>{picked.length > 1 ? t(`결정 ${picked.length}개 저장`, `Save ${picked.length} decisions`) : t('결정 저장', 'Save decision')}</Button>
     </div>}
   </div>
+}
+
+/** 명세 안의 「정할 것」. 물음마다 from이 있으면 맡은 브랜치의 것이고, 없으면 이 글(from)의 것이다 */
+export function SpecAsks({ model, path, from, asks, opts }: { model: DocsModel; path: string; from?: string | undefined; asks: readonly { id: string; q: SpecQuestion; from?: string }[]; opts: RenderOptions }) {
+  const list = asks.map(({ id, q, from: own = from }): BoardAsk => ({ id, title: q.text, background: q.background, options: q.options, multi: q.multi, to: { kind: 'doc', path }, ...(own && { from: own }) }))
+  return <AskBoard model={model} file={path} title={model.card(path)?.title ?? path} asks={list} opts={opts} />
 }
 
 /** 물음이 든 글: 같은 글(할 일이면 같은 할 일)의 물음을 한 화면에 모은다 */

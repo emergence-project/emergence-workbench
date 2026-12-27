@@ -173,6 +173,26 @@ describe('정할 것 (C16)', () => {
     expect(html.indexOf('data-ui="명세의 정할 것"')).toBeLessThan(html.indexOf('data-ui="진행"'))
     expect(view(listOf())).not.toContain('data-ui="명세의 정할 것"')
   })
+  it('승인하기 전에는 「4 정할 것」 안에서 바로 고르거나 답하고, 답한 물음과 나머지 글은 적힌 대로 보인다', () => {
+    const ask = '먼저 읽을 말.\n- Q1. 무엇으로 할까?\n  - 배경: 아직 모른다.\n  - 선택: 가 — 빠르다.\n  - 선택: 나\n- Q2. 언제 할까?\n  - 답: 2026-12-21 · 내일\n- 끝말.'
+    const body = text({ ask }).replace(/\*\*승인\.\*\*.*\n/, ''), list = listOf(body)
+    // 서버는 승인한 명세에만 진행(course)을 붙인다 (appDocs.ts courseOf)
+    const of = (o: Partial<AppDocs> = {}) => { const html = view({ ...list, docs: [{ ...list.docs[0]!, course: null }], ...o }, [], body); return html.slice(html.indexOf('data-ui-item="정할 것"'), html.indexOf('data-ui-item="위험"')) }
+    const html = of()
+    expect(html).toContain('<span class="rail-count">1</span>')
+    expect(html.match(/data-ui="물음 줄"/g)).toHaveLength(1)
+    expect(html.match(/data-ui="선택지 고르기"/g)).toHaveLength(2)
+    expect(html).toContain('data-ui="직접 쓰기"')
+    expect(html.match(/무엇으로 할까\?</g)).toHaveLength(1); expect(html.match(/아직 모른다/g)).toHaveLength(1)
+    for (const kept of ['먼저 읽을 말', '언제 할까', '내일', '끝말']) expect(html).toContain(kept)
+    // 읽기만 하는 앱에서는 물음과 선택지를 읽기만 한다
+    const read = of({ editable: false })
+    expect(read).toContain('무엇으로 할까'); expect(read).not.toContain('<input'); expect(read).not.toContain('data-ui="결정 저장"')
+  })
+  it('승인한 명세의 물음도 다른 화면으로 가지 않고 그 자리에서 답한다', () => {
+    const html = view(listOf(text({ ask: '- Q1. 무엇으로 할까?' })))
+    expect(html).toContain('data-ui="답 쓰기"'); expect(html).not.toContain('#/docs/ask/')
+  })
   it('답은 물음이 적힌 브랜치의 글로 간다', () => {
     expect(answerPlace({ id: branchAskId(FILE, 'chat:c1', 'Q9'), from: 'chat:c1', to: { kind: 'doc', path: FILE } })).toEqual({ path: FILE, from: 'chat:c1', id: 'Q9' })
   })
