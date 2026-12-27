@@ -94,7 +94,7 @@ export interface GatheredWork {
   missed: number
   /** 때가 지나 덜 본 결과: 이미 합친 일이 섞여 있어 줄로 보이지 않는다 */
   cut?: boolean
-  /** 지금 모으는 것이 끝나지 않아 앞서 끝까지 모은 것을 쓸 때, 그것을 모은 때 */
+  /** 지금 것을 몰라 앞서 끝까지 모은 것을 쓸 때, 그것을 모은 때 */
   asOf?: string
 }
 export interface FileWorks {
@@ -126,11 +126,11 @@ export interface DevStatusInput {
   prsError?: string | null
   /** PR 없는 일과 부딪히는 파일. 읽지 못했으면 null, 모으지 않았으면 없음: 그때는 고치는 파일이 같으면 겹친다고 본다 */
   work?: GatheredWork | null
-  /** work가 null인 까닭. 없으면 읽기 실패 */
+  /** 지금 것을 모르는 까닭: work가 null이거나 앞서 모은 것(asOf)일 때. 없으면 읽기 실패 */
   workWhy?: WorkWhy | undefined
 }
-/** collecting = 앱이 아직 모으는 중, cut = 앱 없이 모으다 때가 지남 */
-export type WorkWhy = 'collecting' | 'cut'
+/** collecting = 앱이 아직 모으는 중, stopped = 앱이 모으다 한도를 넘겨 멈춤, cut = 앱 없이 모으다 때가 지남 */
+export type WorkWhy = 'collecting' | 'stopped' | 'cut'
 
 export const TODO_FILE: string
 export const STATUS_ROWS: number

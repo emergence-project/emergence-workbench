@@ -237,7 +237,9 @@ describe('읽기만 한다', () => {
     const slow: WorkGit = async (dir, args, x) => { if (args.includes('--first-parent')) { await new Promise((r) => setTimeout(r, until - Date.now() + 20)); return { code: -1, out: '' } } return plain(dir, args, x) }
     expect(await gatherWork({ ...o, git: slow, until })).toMatchObject({ cut: true })
     expect(memo.size).toBe(0)
-    const r = (await gatherWork({ ...o, git: plain }))!
+    // 커밋으로 정해지는 git의 답은 남아, 다음에는 견준 데서 이어 간다
+    expect(kept.known.size).toBeGreaterThan(0)
+    const r =(await gatherWork({ ...o, git: plain }))!
     expect([r.cut, r.list]).toEqual([undefined, []])
     await kept.drop()
   })
@@ -249,6 +251,17 @@ describe('읽기만 한다', () => {
     const again = (await workOf(docs, facts, at, 0))!
     expect([again.asOf, again.list.length]).toEqual([at, 1])
     await workOf(docs, facts, at, Infinity)
+  })
+  it('한도를 넘겨 멈추면 멈췄다고 하고, 잠시는 다시 모으지 않는다. 앞서 모은 것이 있으면 함께 준다', async () => {
+    write(tree('wip'), 'a.txt', text({ 3: '하나' }))
+    const docs = appDocsReader({ root, admin: true, chats: chatsDir(), gh }), facts = docs.facts(), at = new Date().toISOString()
+    // 기다리는 동안 한도를 넘겨 끝난다
+    expect(await readWork(docs, facts, at, 20_000, 0)).toEqual({ work: null, workWhy: 'stopped' })
+    // 다시 모으기 시작했으면 collecting이다
+    expect(await readWork(docs, facts, at, 0)).toEqual({ work: null, workWhy: 'stopped' })
+    // 끝까지 기다리는 쪽은 바로 다시 모은다
+    expect((await readWork(docs, facts, at, Infinity)).work!.list).toHaveLength(1)
+    expect(await readWork(docs, facts, at, 20_000, 0)).toMatchObject({ workWhy: 'stopped', work: { asOf: at, list: [{ branch: 'claude/wip' }] } })
   })
   it('앱 없이 모으다 때가 지나면 덜 본 결과 대신 「모름」의 까닭을 준다', async () => {
     write(tree('wip'), 'a.txt', text({ 3: '하나' }))

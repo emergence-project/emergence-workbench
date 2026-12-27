@@ -38,9 +38,11 @@ const workGit: WorkGit = async (dir, args, { env, input }) => {
   }
 }
 /** 같은 때에 여럿이 물어도 한 번만 모은다 */
-const gathering = new Map<string, Promise<GatheredWork | null>>(), memos = new Map<string, { memo: Map<string, unknown>; kept: KeptWork }>()
+const gathering = new Map<string, Promise<WorkRead>>(), memos = new Map<string, { memo: Map<string, unknown>; kept: KeptWork }>()
 /** 끝까지 합쳐 본 마지막 결과 */
 const whole = new Map<string, { at: string; work: GatheredWork }>()
+/** 한도를 넘겨 멈춘 때(ms). 이만큼은 다시 모으지 않고 멈췄다고 답한다. 그 뒤에는 keepWork가 외운 git의 답을 써서 견준 데서 이어 간다 */
+const stopped = new Map<string, number>(), REST_MS = 60_000
 /**
  * 하는 일. 이 저장소의 폴더는 읽기가 주는 할 일 파일의 자리에서 안다. 그 파일이 없는 폴더면 하는 일을 모으지 않는다.
  * wait(ms) 안에 끝나지 않으면 앞서 끝까지 모은 것을 asOf와 함께 주고, 없으면 null이다. 덜 본 결과는 주지 않는다: 이미 합친 일 수백 개가 섞인다 (12/27).
@@ -49,26 +51,37 @@ const whole = new Map<string, { at: string; work: GatheredWork }>()
 export async function workOf(docs: AppDocsReader, facts: Promise<AppDocsFacts | null>, at: string, wait = WAIT_MS): Promise<GatheredWork | null> {
   return (await readWork(docs, facts, at, wait)).work
 }
-/** 하는 일과, 모르면 그 까닭. 까닭이 없으면 읽지 못한 것이다 */
+/** 하는 일과, 지금 것을 모르면(work가 null이거나 asOf가 있으면) 그 까닭. 까닭이 없으면 읽지 못한 것이다 */
 interface WorkRead { work: GatheredWork | null; workWhy?: WorkWhy }
-export async function readWork(docs: AppDocsReader, facts: Promise<AppDocsFacts | null>, at: string, wait = WAIT_MS): Promise<WorkRead> {
+/** limit = 모으는 시간의 한도 (시험이 줄인다) */
+export async function readWork(docs: AppDocsReader, facts: Promise<AppDocsFacts | null>, at: string, wait = WAIT_MS, limit = WORK_MS): Promise<WorkRead> {
   const file = (await docs.file(TODO_FILE))?.fullPath
   if (!file) return { work: null }
   const root = file.slice(0, -TODO_FILE.length - 1)
   const held = memos.get(root) ?? { memo: new Map<string, unknown>(), kept: keepWork() }
   memos.set(root, held)
-  const now = gathering.get(root) ?? gatherWork({ root, ...held, ...places(), git: workGit, prs: facts.then((f) => f?.prs ?? []), since: Date.parse(at) - STALLED_DAYS * 86_400_000, until: Date.now() + WORK_MS })
-    .then((r) => { if (r?.cut) return null; if (r) whole.set(root, { at, work: r }); return r })
-    .catch((e: unknown) => { console.warn(`개발 현황: 하는 일을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`); return null })
-    .finally(() => gathering.delete(root))
-  gathering.set(root, now)
-  if (wait === Infinity) return { work: await now }
+  const gather = (): Promise<WorkRead> => {
+    const until = Date.now() + limit
+    const run = gatherWork({ root, ...held, ...places(), git: workGit, prs: facts.then((f) => f?.prs ?? []), since: Date.parse(at) - STALLED_DAYS * 86_400_000, until })
+      .catch((e: unknown) => { console.warn(`개발 현황: 하는 일을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`); return null })
+      .then((r): WorkRead => {
+        if (r && !r.cut) { stopped.delete(root); whole.set(root, { at, work: r }); return { work: r } }
+        // 첫 git부터 한도를 넘기면 cut 없이 null이 온다
+        if (!r && Date.now() < until) return { work: null }
+        stopped.set(root, Date.now())
+        return { work: null, workWhy: 'stopped' }
+      })
+      .finally(() => gathering.delete(root))
+    gathering.set(root, run)
+    return run
+  }
+  if (wait === Infinity) return gathering.get(root) ?? gather()
+  const resting = Date.now() - (stopped.get(root) ?? -Infinity) < REST_MS
   let timer: NodeJS.Timeout | undefined
-  const got = await Promise.race([now, new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), wait) })]), last = whole.get(root)
+  const late = new Promise<WorkRead>((r) => { timer = setTimeout(() => r({ work: null, workWhy: 'collecting' }), wait) })
+  const got = await Promise.race([gathering.get(root) ?? (resting ? { work: null, workWhy: 'stopped' as const } : gather()), late]), last = whole.get(root)
   clearTimeout(timer)
-  if (got && got !== 'late') return { work: got }
-  if (last) return { work: { ...last.work, asOf: last.at } }
-  return { work: null, ...(got === 'late' && { workWhy: 'collecting' }) }
+  return got.work || !last ? got : { ...got, work: { ...last.work, asOf: last.at } }
 }
 
 /** 이 파일들을 고치는 다른 일의 글 (12/27). not = 묻는 대화의 브랜치 */
