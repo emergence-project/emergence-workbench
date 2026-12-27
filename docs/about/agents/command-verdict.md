@@ -23,6 +23,7 @@ code:
   - packages/core/src/chat-auto.ts
   - packages/core/src/chat-cleanup.ts
   - packages/core/src/chat-envdump.ts
+  - packages/core/src/chat-evaluates.ts
   - packages/core/src/chat-gh.ts
   - packages/core/src/chat-known.ts
   - packages/core/src/chat-loopback.ts
@@ -65,6 +66,13 @@ code:
   - 정해 둔 원격 이름이 아닌 주소와 주고받기(`git fetch https://…` · `git ls-remote …` · `git remote show <주소>`), 원격 주소 정하기(`git remote add` · `set-url`), 이 저장소의 git 설정 쓰기(`git config core.hooksPath …`)는 「외부」입니다. 주소에 읽은 글을 실어 보내거나 git이 돌릴 프로그램을 바꿀 수 있어서입니다(읽기 전용 대화에서는 막습니다).
   - 읽기 전용 대화는 파일이나 git을 고치는 일이 든 줄을 막습니다(12/26). 돌린 명령의 출력은 `/tmp/…`처럼 그대로 적은 임시 폴더의 파일에 받을 수 있습니다. 그 자리를 변수(`$TMPDIR`는 됩니다)나 상대 경로로 적으면 막습니다.
   - 맡긴 일 · 일지 · 흐름 기록 도구도 쓰기로 세어, 읽기 전용 · 계획 승인 전에는 막고 묻기면 묻습니다. 앱 서버의 열쇠는 서버만 쥐고, 앱이 띄우는 git · 에이전트 · 터미널은 물려받지 않습니다.
+- **`printf` · `test` · `[`는 아는 꼴만**(12/26): 중앙 대화가 묻지 않고 돌리는 「상태만 보는 명령」에는 이 셸 내장 명령들의 안전하다고 아는 꼴만 둡니다. 나머지는 묻습니다.
+  - `printf`는 서식이 글자 그대로여야 하고, 역슬래시는 `\n` · `\t` · `\\`만, 자리는 `%%` · `%s` · 수 자리만 됩니다. 글자 자리(`%s`)에는 무엇이든 되고, 수 자리(`%d` · 너비 `*`)가 하나라도 있으면 인자가 모두 글자 그대로이고 그 자리는 수 글자여야 합니다. 그래서 `printf '%d' "$(wc -l < f)"`는 묻고, `%s`로 적으면 묻지 않습니다. 변수를 바꾸는 옵션과, 변수 · 치환이 든 서식에 인자를 붙인 줄은 뺍니다.
+  - `test` · `[`는 연산자가 글자 그대로이고, 변수와 치환은 따옴표로 싸야 합니다(`[ -n "$x" ]`). 수 비교(`-eq` · `-gt`)가 있으면 인자가 모두 글자 그대로여야 합니다. 그래서 `[ "$(ls | wc -l)" -gt 0 ]`는 묻습니다. 변수는 이름만 적은 `"$x"` · `"${x}"` 꼴만 됩니다.
+  - 입력을 파일에서 받거나 낱말의 경계가 분명하지 않은 `printf` · `test` · `[`는 뺍니다(12/27). `2>/dev/null`은 됩니다.
+  - 배열의 첨자는 수 · `@` · `*`만 됩니다.
+  - `${#x}`는 늘 수이지만, `${ }` 안의 고침은 전부터 모두 막습니다. 이 규칙은 그대로 두었습니다. `${x:-0}`은 x의 값을 몰라 막습니다.
+  - 반복문(`for f in …`)의 변수는 소문자로 시작하는 이름이나 한 글자 대문자만 됩니다. 셸이나 다른 프로그램이 쓰는 이름은 막습니다.
 - 판정은 명령 글을 읽는 것이라 모든 꼴을 막지는 못합니다(무늬로 링크를 가리키기 · 줄 안에서 `cd`로 옮긴 뒤의 상대 경로 · 함께 읽는 폴더에 쓰기 등). 그것은 [OS 격리](#/about/promises/command-sandbox)로 막을 일입니다.
 ### 목적
 - 읽기만 하는 명령까지 묻느라 에이전트가 멈추지 않게 하고, 무엇을 할지 모르는 명령은 사용자에게 묻습니다.
@@ -135,6 +143,13 @@ code:
   - Talking to an address that is not a set remote name (`git fetch https://…`, `git ls-remote …`, `git remote show <address>`), setting a remote address (`git remote add`, `set-url`) and writing this repository's git settings (`git config core.hooksPath …`) count as "outside": they can carry text that was read out in an address or change the program git runs (Read only conversations block them).
   - Read only conversations block a line that changes files or git (12/26). The output of a command can still go to a file in the temporary folder when the path is written out, like `/tmp/…`. A path given through a variable (other than `$TMPDIR`) or as a relative path is blocked.
   - Tools for delegated tasks, the log and flow records count as writing too: blocked in Read only and before a plan is approved, asked in Ask. Only the server holds the app server's key; git, agents and terminals the app starts do not inherit it.
+- **Only known forms of `printf`, `test` and `[`** (12/26): the "status-only commands", which the central conversation runs without asking, include only the forms of these shell builtins that are known to be safe. Every other form asks.
+  - The format of `printf` must be literal, with only the escapes `\n`, `\t` and `\\` and only the slots `%%`, `%s` and number slots. A text slot (`%s`) takes anything. If there is any number slot (`%d` or a `*` width), every argument must be literal and that slot must hold a written number. So `printf '%d' "$(wc -l < f)"` asks, and the same line with `%s` does not. The option that changes a variable is out. So is a format with a variable or substitution followed by arguments.
+  - The operators of `test` and `[` must be literal, and variables and substitutions must be quoted (`[ -n "$x" ]`). With a number comparison (`-eq`, `-gt`), every argument must be literal. So `[ "$(ls | wc -l)" -gt 0 ]` asks. A variable must be a plain name, like `"$x"` or `"${x}"`.
+  - `printf`, `test` and `[` that read input from a file, or whose word boundaries are unclear, are out (12/27). `2>/dev/null` is fine.
+  - An array subscript may hold only numbers, `@` and `*`.
+  - `${#x}` is always a number, but the app has always blocked every modifier inside `${ }`, and that rule stays. `${x:-0}` is blocked because the value of x is unknown.
+  - The variable of a loop (`for f in …`) must be a name that starts with a lowercase letter, or one capital letter. Names that the shell or another program uses are blocked.
 - The check reads command text, so it cannot stop every form (pointing at a link with a pattern, relative paths after a `cd` inside the line, writing to a folder that is also read, and so on). Those are for [OS isolation](#/about/promises/command-sandbox) to stop.
 ### Purpose
 - Keep agents from stalling on cards for commands that only read, and ask the user about commands whose effect is unknown.
