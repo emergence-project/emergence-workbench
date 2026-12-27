@@ -359,6 +359,8 @@ export class CentralChats extends TalkChats {
     const unread = unreadOnly(risk)
     this.note(c.id, { kind: 'risk', text: `#${risk.number}${unread ? '' : `: ${riskFilesLine(risk)}`}`, ...(unread && { log: 'unread' }) }, `risk:${c.id}:${unread ? 'unread:' : ''}${risk.head}`)
   }
+  /** 저절로 합치기가 잇달아 실패했다 (mergeStuck.ts, 12/27): 같은 PR의 같은 까닭은 부르는 쪽이 한 번만 부른다 */
+  protected override mergeFailed(c: Stored, why: string): void { this.note(c.id, { kind: 'stuck', text: why }, `stuck:${c.id}:${c.pr?.number}:${why}`) }
 
   protected override centralKey(): AccountKey | undefined {
     const c = this.central()

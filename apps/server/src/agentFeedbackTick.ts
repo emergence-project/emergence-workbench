@@ -23,6 +23,8 @@ import { checkWait } from './feedbackWaits.js'
 import { currentPr, keepPr, resultNumber } from './feedbackResultPr.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
+import { noteError } from './appHistory.js'
+import { MergeStuck } from './mergeStuck.js'
 import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
 import { fixedByPr, prInAppOrThrow } from './feedbackFixedBy.js'
@@ -51,6 +53,20 @@ export class FeedbackChats extends FeedbackWaitChats {
 
   /** 고위험 PR을 저절로 합치지 않았다 (중앙이 있으면 깨운다, agentCentral.ts) */
   protected riskHeld(_c: Stored, _risk: MergeRisk): void { /* 중앙 대화가 없는 앱 */ }
+
+  /** 저절로 합치기가 잇달아 실패했다 (중앙이 있으면 깨운다, agentCentral.ts) */
+  protected mergeFailed(_c: Stored, _why: string): void { /* 중앙 대화가 없는 앱 */ }
+
+  /** 합치지 못한 까닭을 PR마다 한 번 알린다 (12/27, mergeStuck.ts): 전에는 오류와 보류를 말없이 넘겼다 */
+  private stuck = new MergeStuck()
+  private stuckLine(c: Stored, text: string): void { this.must(c.id).items.push({ kind: 'text', at: now(), text }); this.touch(c) }
+  private mergeError(c: Stored, e: unknown): void {
+    const r = this.stuck.failed(c, e)
+    if (!r) return
+    this.stuckLine(c, r.text)
+    noteError({ kind: 'job', title: `피드백 PR 합치기: ${r.why}`, text: e instanceof Error ? e.stack ?? e.message : r.why, chat: c.id })
+    this.mergeFailed(c, r.why)
+  }
 
   /** 바뀐 파일 목록을 잇달아 읽지 못한 횟수 (대화 → 수, 읽히면 지운다) */
   private riskMiss = new Map<string, number>()
@@ -120,11 +136,13 @@ export class FeedbackChats extends FeedbackWaitChats {
     const watched = (x: Stored) => (LIVE.has(x.state) ? !!x.pr && !x.merged : true) && (!!x.feedback || x.scope.kind === 'app' && !!x.pr && !x.archived && !x.closed)
     for (const id of [...this.ghAsked.keys()]) if (!this.chats.has(id)) this.ghAsked.delete(id)
     for (const c of [...this.chats.values()].filter(watched)) {
+      const live = LIVE.has(c.state)
+      // 옛 묶음 대화(11/19 ~ 12/2)는 모든 항목을 승인해야 승인으로 본다
+      const es = keysOf(c).map((k) => items.get(k))
+      const approved = es.length > 0 && es.every((e) => !!e?.review && e.review.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
+      // 이 차례에 검사가 통과한 것을 보았나 (합치기 앞의 확인에서 난 오류도 합치지 못한 까닭이다)
+      let green = c.ci === 'passed', failed = false
       try {
-        const live = LIVE.has(c.state)
-        // 옛 묶음 대화(11/19 ~ 12/2)는 모든 항목을 승인해야 승인으로 본다
-        const es = keysOf(c).map((k) => items.get(k))
-        const approved = es.length > 0 && es.every((e) => !!e?.review && e.review.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
         // 앱 고치기 대화는 저절로 합치지 않으므로, 사용자가 합쳤는지 본다.
         // 피드백 대화의 PR도 사용자가 손으로 합칠 수 있다(설정이 「합치지 않음」 · 「승인 뒤」일 때, 11/26): 전에는 보지 않아 그 대화가 끝내 합쳐지지 않은 것으로 남았다
         // (고친 파일을 계속 잡고, 반영됨 · 보관 · 작업 폴더 치우기가 오지 않음). PR을 올린 뒤에만 그 번호로 묻는다: 다시 맡은 대화가 앞 PR로 합친 것이 되지 않게
@@ -159,9 +177,12 @@ export class FeedbackChats extends FeedbackWaitChats {
           this.send(c.id, { text: t(`CI가 실패했습니다 (${c.ciRetries}/2). 아래 기록을 읽고 고친 뒤 다시 올려 주세요.\n\n${ck.log ?? ''}`.trim(), `CI failed (${c.ciRetries}/2). Read the log below, fix it and submit again.\n\n${ck.log ?? ''}`.trim()), app: true })
           continue
         }
+        green = true
         // 승인한 처리가 다른 PR만 결과로 적었으면(그 뒤에 연 PR 등) 이 PR의 승인이 아니다. 여러 항목 가운데 하나라도 이 PR을 적었으면 승인이다 (12/27 독립 검토)
         const results = es.map((e) => e?.status?.commit), other = results.includes(`#${c.pr.number}`) ? undefined : results.find(Boolean)
-        if (s.merge === 'never' || (s.merge === 'approved' && !approved) || this.held(c.id)) continue
+        if (s.merge === 'never' || (s.merge === 'approved' && !approved)) continue
+        const hold = this.held(c.id)
+        if (hold) { const text = this.stuck.held(c, hold); if (text) this.stuckLine(c, text); continue }
         if (s.merge === 'approved' && other) { this.otherResult(c, c.pr.number, other); continue }
         // 고위험 영역을 고친 PR은 저절로 합치지 않는다 (12/1 피드백: 허락 판정을 고친 PR이 검토 · 브리핑 없이 합쳐졌다). 그 대화와 중앙에 한 번 알리고
         // 독립 검토 · 사용자 승인을 기다린다: 합치는 것은 사용자가 허락 카드에서 허락한 app_merge뿐이다 (읽지 못하면 관문이 merge 안에서 다시 막는다)
@@ -174,7 +195,12 @@ export class FeedbackChats extends FeedbackWaitChats {
         // 보관하며 압축한 대화면 먼저 푼다 (must): 빈 줄 목록에 적으면 다음에 풀 때 이 줄이 덮여 사라진다
         this.must(c.id).items.push({ kind: 'text', at: now(), text: t(`PR을 합쳤습니다(#${m.number}). 앱이 새 버전을 받아 쓰지 않는 틈에 다시 시작합니다.`, `Merged PR #${m.number}. The app picks up the new version and restarts when idle.`) })
         this.touch(c)
-      } catch { this.ghAsked.delete(c.id) /* gh · git 오류는 다음 차례에 다시 본다 */ }
+      } catch (e) {
+        failed = true
+        this.ghAsked.delete(c.id) // gh · git 오류는 다음 차례에 다시 본다
+        // 합칠 때가 된 PR이면 까닭을 알린다. 설정이나 승인을 기다리는 PR · 아직 검사가 도는 PR의 오류는 합치기를 막은 것이 아니다
+        if (green && !live && c.feedback && c.pr && !c.merged && (s.merge === 'green' || (s.merge === 'approved' && approved))) this.mergeError(c, e)
+      } finally { if (!failed) this.stuck.ok(c.id) }
     }
     // 일하는 대화의 맡음을 늘린다: 세 시간 넘게 걸려도 다른 컴퓨터가 같은 항목을 맡지 않게 (12/27)
     await fb.claims?.keep?.(this.liveFeedback().keys).catch(() => 0)

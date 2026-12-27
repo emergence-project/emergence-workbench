@@ -6,7 +6,9 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent } from './agentChats.js'
-import { sampleAppWork, type AppChecks, type AppWork } from './appWorktree.js'
+import * as history from './appHistory.js'
+import type { ErrorInput } from './appHistory.js'
+import { sampleAppWork,type AppChecks, type AppWork } from './appWorktree.js'
 import type { MergeRisk } from './highRisk.js'
 
 const FIX = path.resolve(import.meta.dirname, '../../../fixtures/sandbox-feedback')
@@ -19,6 +21,11 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
   let ci: AppChecks
   let risk: MergeRisk | undefined
   let down: boolean, handMerged: boolean
+  /** 합치기가 던지는 오류 */
+  let refused: Error | undefined
+  const said = (word: string) => chats.get(id).items.flatMap((i) => (i.kind === 'text' && i.text.includes(word) ? [i.text] : []))
+  /** gh가 던지는 모양: message에는 명령 줄, stderr에는 GitHub의 말 */
+  const ghError = (stderr: string) => Object.assign(new Error(`Command failed: gh pr merge 234 --squash\n${stderr}`), { stderr })
   /** GitHub을 부른 수: 합쳤나 · 검사 · 합치기 */
   let asked: { merged: number; checks: number; merge: number }
   const running = (): AppChecks => ({ pr: 234, checks: [{ name: 'check', state: 'IN_PROGRESS' }], done: false, ok: false })
@@ -40,13 +47,13 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
     tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-fbgap-'))
     fs.cpSync(FIX, path.join(tmp, 'feedback'), { recursive: true })
     settings = { ...DEFAULT_AGENT_SETTINGS, feedback: 'manual', merge: 'never' }
-    ci = running(); risk = undefined; down = false; handMerged = false; asked = { merged: 0, checks: 0, merge: 0 }
+    ci = running(); risk = undefined; down = false; handMerged = false; refused = undefined; asked = { merged: 0, checks: 0, merge: 0 }
     const app: AppWork = {
       ...sampleAppWork(path.join(tmp, 'wt')),
       async prMerged() { asked.merged++; if (down) throw new Error('gh down'); return handMerged ? { number: 234, sha: 'byhand' } : undefined },
       async checks() { asked.checks++; return ci },
       async risk() { return risk },
-      async merge() { asked.merge++; return { number: 234, sha: 'abc1234def' } },
+      async merge() { asked.merge++; if (refused) throw refused; return { number: 234, sha: 'abc1234def' } },
     }
     chats = new CentralChats({ dir: path.join(tmp, 'chats'), runner, limit: 2, project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {}, app, feedback: { dir: path.join(tmp, 'feedback'), claims: { taken: () => false, claim: async () => true, keep: async (keys) => { kept.push(keys); return keys.length } } }, settings: () => settings })
     kept = []; work = undefined
@@ -127,6 +134,73 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
     down = true
     expect(await minutes(3)).toBe(3)
     down = false; risk = undefined
+    await minutes(1)
+    expect(asked.merge).toBe(1)
+  })
+
+  it('합치기가 잇달아 실패하면 셋째에 까닭을 대화 · 중앙 · 앱 이력에 한 번 알리고, 되면 합친다 (12/27)', async () => {
+    const errors: ErrorInput[] = []
+    vi.spyOn(history, 'noteError').mockImplementation((e) => { errors.push(e); return undefined })
+    const central = chats.talk('시작').id
+    await vi.waitFor(() => expect(chats.get(central).state).toBe('idle'))
+    chats.wakeMs = 5
+    settings = { ...settings, merge: 'green' }
+    refused = ghError('GraphQL: Pull Request is not mergeable (mergePullRequest)')
+    await submit()
+    ci = green()
+    await minutes(2)
+    expect(asked.merge).toBe(2)
+    expect(said('합치지 못했습니다')).toEqual([])
+    await minutes(5)
+    const lines = said('합치지 못했습니다')
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain('PR #234')
+    expect(lines[0]).toContain('GraphQL: Pull Request is not mergeable')
+    expect(lines[0]).not.toContain('Command failed')
+    expect(errors).toMatchObject([{ kind: 'job', title: expect.stringContaining('Pull Request is not mergeable'), chat: id }])
+    await vi.waitFor(() => expect(chats.get(central).items.filter((i) => i.kind === 'user' && i.auto && i.text.includes('PR을 합치지 못함'))).toHaveLength(1))
+    // 다른 까닭은 따로 한 번
+    refused = ghError('GraphQL: Something else (mergePullRequest)')
+    await minutes(3)
+    expect(said('합치지 못했습니다')).toHaveLength(2)
+    refused = undefined
+    await minutes(1)
+    expect(said('PR을 합쳤습니다')).toHaveLength(1)
+  })
+
+  it('한두 번의 합치기 오류와, 합칠 때가 아닌 PR의 GitHub 오류는 알리지 않는다', async () => {
+    settings = { ...settings, merge: 'green' }
+    refused = ghError('GraphQL: Base branch was modified.')
+    await submit()
+    down = true // 검사가 도는 중
+    await minutes(5)
+    down = false; ci = green()
+    await minutes(2)
+    refused = undefined
+    await minutes(1)
+    expect(chats.get(id).merged).toBe('abc1234def')
+    expect(said('합치지 못했습니다')).toEqual([])
+  })
+
+  it('설정이 「합치지 않음」이면 오류를 알리지 않는다', async () => {
+    await submit()
+    ci = green()
+    await minutes(1)
+    down = true
+    await minutes(15)
+    expect(said('합치지 못했습니다')).toEqual([])
+  })
+
+  it('깊은 검토로 보류한 PR은 보류했다고 한 번 적고 합치지 않는다. 풀리면 합친다', async () => {
+    settings = { ...settings, merge: 'green' }
+    let hold: string | undefined = '깊은 검토 중'
+    vi.spyOn(chats as unknown as { held(id: string): string | undefined }, 'held').mockImplementation(() => hold)
+    await submit()
+    ci = green()
+    await minutes(25)
+    expect(asked.merge).toBe(0)
+    expect(said('보류해')).toHaveLength(1)
+    hold = undefined
     await minutes(1)
     expect(asked.merge).toBe(1)
   })
