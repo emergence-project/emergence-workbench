@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { docHunks, mergeDoc, readSpecDoc, REPORT_PARTS, sectionAt, splitFront, withBody, type DocHunk } from '@rw/core'
+import { briefShown, docHunks, mergeDoc, readSpecDoc, REPORT_LINES, REPORT_PARTS, sectionAt, splitFront, withBody, type DocHunk } from '@rw/core'
 import type { AppDocFile } from '../api'
 import { InfoOrAgent } from '../AgentSide'
 import type { AutoDoc } from '../ChatChips'
@@ -19,7 +19,7 @@ import { APPROVAL, openAt, PieceEdit, SpecEdit } from './SpecEdit'
 import { PART_NAMES } from './SpecParts'
 import { discardDraft, docDraft, dropDraft, keepDraft, type DocDraft } from './drafts'
 import type { DocsModel, SpecRow } from './model'
-import { BRIEF_LIMIT, briefLines, hasLine, posOf, spotOf, type Spot } from './text'
+import { hasLine, posOf, spotOf, type Spot } from './text'
 import { Changes, mergeWords, noApproval, RawLine, useSend } from './write'
 
 /**
@@ -68,9 +68,9 @@ export function unsavedWords(from: string, to: string): string {
 
 /** 아직 승인하지 않은 명세의 양식: 빈 칸과 「승인할 내용」의 줄 수 */
 function FormLine({ path, text }: { path: string; text: string }) {
-  const empty = useMemo(() => readSpecDoc(text, { file: path }).gaps.filter((g) => g !== 'long'), [path, text]), lines = useMemo(() => briefLines(splitFront(text).body), [text])
+  const empty = useMemo(() => readSpecDoc(text, { file: path }).gaps.filter((g) => g !== 'long'), [path, text]), lines = useMemo(() => briefShown(splitFront(text).body)?.lines ?? null, [text])
   const names = empty.map((g) => { const n = partNo(g); return n ? `${n} ${PART_NAMES[REPORT_PARTS[n - 1]!]}` : g })
-  return <div className="file-notice" data-ui="양식 안내"><span><b>{t('양식', 'Form')}</b> · {names.length ? `${t('빈 칸', 'Empty')}: ${names.join(' · ')}` : t('빈 칸 없음', 'No empty parts')}{lines !== null && ` · ${t(`승인할 내용(1–6) ${lines} / ${BRIEF_LIMIT}줄`, `What you approve (1–6): ${lines} / ${BRIEF_LIMIT} lines`)}${lines > BRIEF_LIMIT ? ` · ${t(`${lines - BRIEF_LIMIT}줄 넘음`, `${lines - BRIEF_LIMIT} over`)}` : ''}`}</span></div>
+  return <div className="file-notice" data-ui="양식 안내"><span><b>{t('양식', 'Form')}</b> · {names.length ? `${t('빈 칸', 'Empty')}: ${names.join(' · ')}` : t('빈 칸 없음', 'No empty parts')}{lines !== null && ` · ${t(`승인할 내용(1–6) ${lines} / ${REPORT_LINES}줄`, `What you approve (1–6): ${lines} / ${REPORT_LINES} lines`)}${lines > REPORT_LINES ? ` · ${t(`${lines - REPORT_LINES}줄 넘음`, `${lines - REPORT_LINES} over`)}` : ''}`}</span></div>
 }
 
 export function DocEdit({ model, path, title, file, row, line, spot, opts, rightOpen, attached, onSaved, onClose }: {
