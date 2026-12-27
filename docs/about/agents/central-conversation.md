@@ -27,6 +27,7 @@ code:
   - apps/server/src/agentCentralDigest.ts
   - apps/server/src/agentKid.ts
   - apps/server/src/agentKidReport.ts
+  - apps/server/src/agentKidTurn.ts
   - apps/server/src/agentCrash.ts
   - apps/server/src/agentHeld.ts
   - apps/server/src/agentTidy.ts
@@ -64,6 +65,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
 - **급한 앱 고치기**: 앱 버그나 앱이 멈춘 때만 중앙은 급한 앱 고치기(`chat_open` urgent)를 메모리 · 줄과 상관없이 바로 엽니다(한 번에 하나, 11/19).
 - 중앙은 하위 대화의 원문 대신 상태와 마지막 글 한 줄만 읽어 토큰을 아낍니다. 끝난 하위 대화는 중앙이 세 줄 요약을 남기고 닫고, 닫은 대화는 보관함에 들어갑니다.
 - **저절로 깨어남**(11/18): 하위 대화의 차례가 끝나거나(끝 · 오류 · 멈춤), 중앙이 답할 수 있는 허락을 기다리거나, 앱 고치기 PR의 CI가 실패하거나 합쳐지면 중앙이 저절로 깨어납니다.
+  - 사용자가 하위 대화에 직접 쓴 말로 시작된 차례가 끝나면 중앙을 깨우지 않습니다(12/28). 그 끝은 버리지 않고 다음 깨움이나 사용자의 말에 함께 싣습니다. 다음은 그래도 깨웁니다: 중앙이나 앱이 시작했거나 중앙의 말이 섞인 차례, 오류나 한도로 멈춘 차례, 보고의 「남은 일」이 비어 있지 않거나 보고가 중앙을 부르는 차례, 새 PR이나 새 커밋이 생긴 차례(프로젝트 대화는 노트를 고친 차례도), 누가 시작했는지 모르는 차례. 앱이 보고를 다시 부탁한 차례는 원래 차례를 시작한 쪽을 따릅니다.
   - 10초 안의 일은 한 번에 묶고, 중앙이 일하는 중이면 끝난 뒤에, 그사이 사용자가 말하면 그 말 앞에 붙여 보냅니다. 깨운 글은 중앙 대화에 「자동 알림」 한 줄로만 보이고, 중앙의 답도 짧게 줄여 진행 상태는 작업 현황에서 봅니다(11/19).
   - 중앙은 CI 실패면 그 하위 대화에 고치라고 보내고, 합쳐졌으면 세 줄 요약으로 닫고, 앱 고치기 자리가 차 있으면 새 일을 기다리게 두었다가 자리가 나면 엽니다.
   - 아직 보내지 않은 깨움은 중앙 대화 파일에 남아, 앱을 다시 시작해도 사라지지 않고 다시 켜진 뒤 중앙을 깨웁니다(12/5).
@@ -135,6 +137,10 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
 - **보내지 않은 깨움을 중앙 대화 파일에 남긴다.** (2026-12-05)
   - 까닭: 다시 켜면 사라져, 「다시 보내지 말라」는 답을 받은 중재 요청이 없어질 수 있었다.
   - 출처: #1055
+- **사용자가 하위 대화에 직접 쓴 말로 시작된 차례의 끝은 중앙을 깨우지 않고 다음 깨움에 싣는다.** (2026-12-28)
+  - 까닭: 중앙이 할 일이 없는데 깨어나 토큰을 썼다.
+  - 다시 볼 때: 중앙이 알아야 할 끝을 늦게 알았을 때.
+  - 출처: 12/28 대화에서 사용자가 승인
 <!-- en -->
 - **Central** (11/16): "Central" at the top of the agent list is one conversation per Mac. Its row shows the handed-off work in Your turn as "n to decide · n stopped" (to decide = waits for the user's answer, such as permission, plan or mockup; stopped = error, stopped, turn ended or stalled; a zero side is hidden, 11/24).
 - Central starts with the same input box as a new conversation (11/20), with the model (Opus by default; the credit account is in that menu) and effort. Central does not edit files, so it has no permission picker, and images go in after it opens.
@@ -163,6 +169,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
 - **Urgent app fix**: only for an app bug or a stuck app, Central opens an urgent app fix (`chat_open` urgent) at once whatever the memory and queue (one at a time, 11/19).
 - Central reads only each sub-conversation's state and last line instead of its whole log, to save tokens. When a sub-conversation ends, Central closes it with a three-line summary, and the closed conversation goes to the archive.
 - **Waking by itself** (11/18): Central wakes when a sub-conversation's turn ends (done, error or stopped), when it waits for a permission Central can answer, or when an app fix's pull request fails CI or is merged.
+  - The end of a turn that the user started by writing in the sub-conversation does not wake Central (12/28). It is not dropped: it goes with the next wake-up or the user's next message. These still wake Central: a turn that Central or the app started or that Central's words were mixed into, one stopped by an error or a limit, one whose report has something under what is left or calls on Central, one that made a new pull request or commit (in a project conversation also one that edited a note), and one whose starter is unknown. A turn in which the app asked again for the report follows whoever started the original turn.
   - Events within 10 seconds are bundled; if Central is working they wait until it finishes, and if the user speaks meanwhile they go in front of the user's message. The wake-up shows in the central conversation only as one "Auto notice" line, and Central keeps its reply short; follow progress in Work status (11/19).
   - On a CI failure Central tells that sub-conversation to fix it; on a merge it closes it with a three-line summary; if the app fix slots are full it holds new work and opens it when a slot frees.
   - Wake-ups not yet sent are kept in the central conversation's file, so they survive a restart and wake Central once the app is back (12/5).
@@ -233,3 +240,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
 - **Wake-ups not yet sent are kept in the central conversation's file.** (2026-12-05)
   - Why: they were lost on restart, so a mediation request that had been told "do not send this again" could vanish.
   - Source: #1055
+- **The end of a turn that the user started by writing in a sub-conversation does not wake Central; it goes with the next wake-up.** (2026-12-28)
+  - Why: Central woke and used tokens when it had nothing to do.
+  - Revisit when: Central learns too late of an end it needed to know.
+  - Source: approved by the user in a conversation on 12/28
