@@ -35,6 +35,15 @@ export abstract class FeedbackWaitChats extends SharedChats {
     return [...this.chats.values()].filter((c) => c.pr?.number === number && !c.scope.app).sort((a, b) => b.updated.localeCompare(a.updated))[0]
   }
 
+  /** 피드백 대화의 PR이 합치기 설정 때문에 사용자를 기다리는가 (멈춘 일이 아니다, stalledWork.ts). 승인을 세는 법은 agentFeedbackTick.ts tickFeedback과 같다 */
+  protected mergeWaitsUser(c: Stored): boolean {
+    const fb = this.deps.feedback, merge = this.deps.settings?.().merge
+    if (!c.feedback || !fb || merge === 'green') return false
+    if (merge === 'never') return true
+    const keys = keysOf(c), es = listAllFeedback(fb.dir).filter((e) => keys.includes(e.key))
+    return !es.length || !es.every((e) => e.review?.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
+  }
+
   /**
    * 다른 PR을 기다리는 피드백 (명세 145): 그 PR이 합쳐지거나 닫히면 기다림을 풀고, 기다리던 대화를 한 번 깨운다.
    * RECHECK_MS마다 읽고, 앱이 합침을 알면(sig) 바로 읽는다. 읽지 못한 동안과 기다리던 대화가 일하는 동안은 그대로 두고 다음 차례에 다시 본다.

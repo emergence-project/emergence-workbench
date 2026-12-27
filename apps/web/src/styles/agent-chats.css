@@ -224,7 +224,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-thumb-x { position: absolute; z-index: 1; top: calc(var(--attach-thumb-x) / -3); right: calc(var(--attach-thumb-x) / -3); display: grid; place-items: center; width: var(--attach-thumb-x); height: var(--attach-thumb-x); padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--bg); color: var(--text-2); cursor: pointer; }
 .ac-thumb-x:hover { background: var(--bg-hover); color: var(--text); }
 .ac-thumb-x svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
-.ac-chip-pop { position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: calc(100% + var(--sp-1)); z-index: var(--z-menu); display: flex; flex-direction: column; gap: var(--sp-1); max-height: 50vh; overflow: auto; padding: var(--sp-2); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); font-size: var(--fs-sm); white-space: normal; }
+.ac-chip-pop { position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: calc(100% + var(--sp-1)); z-index: var(--z-menu); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); font-size: var(--fs-sm); white-space: normal; }
+/* 긴 글은 안에서 굴린다: 오른쪽 위 모서리에 걸친 × 가 잘리거나 함께 구르지 않게 (12/28) */
+.ac-chip-pop-in { display: flex; flex-direction: column; gap: var(--sp-1); max-height: 50vh; box-sizing: border-box; overflow: auto; padding: var(--sp-2); }
+.ac-chip-pop-in .fbp-compose .ac-input textarea { max-height: 20vh; }
 .ac-chip-pop img { max-width: 100%; max-height: 220px; object-fit: contain; align-self: flex-start; border: 1px solid var(--line); border-radius: var(--r-sm); }
 .ac-chip-pop-path { color: var(--text-3); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .ac-chip-pop-text { color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }

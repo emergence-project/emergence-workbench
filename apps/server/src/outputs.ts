@@ -9,6 +9,7 @@ import { archiveLock, deleteLock, isUsed, localDate, stamp } from '@rw/core'
 import { OUTPUT_KINDS, OUTPUT_TEXT_EDIT, type OutputAddBody, type OutputTextBody, type OutputInbox, type OutputGroup, type OutputKind, type OutputList, type OutputPatchBody, type OutputPreview, type OutputRow, type OutputStored, type OutputUse } from '@rw/core/contract/outputs'
 import { cloneFile, hashOf, isInside, writeAtomic } from './fsutil.js'
 import { tracked } from './writeLog.js'
+import { startSlides } from './slideStart.js'
 import { outputUses, type OutputLibrary } from './outputUses.js'
 import { t } from './i18n.js'
 import type { Registry } from './registry.js'
@@ -307,8 +308,61 @@ export function patchOutput(wb: Workbench, id: string, body: OutputPatchBody, by
     if (d) raw.description = d
     else delete raw.description
   }
+  if (body.name !== undefined && body.name.normalize('NFC').trim() !== raw.name) {
+    if (!byUser) throw new WorkbenchError(403, t('작업물의 이름은 사용자가 화면에서 바꿉니다', 'The user renames outputs on the screen'))
+    renameFiles(dir, raw, body.name.normalize('NFC').trim(), uses)
+  }
   const next = save(dir, raw)
   return rowOf(wb, id, dir, raw, next, uses)
+}
+
+/** 사용자가 앱에서 만든 작업물: 첫 판이 「나」 (에이전트가 건넨 것은 그 이름으로 다음 판을 찾으므로 이름을 바꾸지 않는다) */
+const mine = (raw: RawOutput) => raw.versions[0]?.by === ME
+
+/** 지금 판과 판 사본의 파일 이름을 바꾼다. 하나라도 못 바꾸면 바꾼 것을 되돌린다 */
+function renameFiles(dir: string, raw: RawOutput, name: string, uses: OutputUse[]): void {
+  if (!isName(name) || extOf(name) !== extOf(raw.name)) throw new WorkbenchError(400, t(`파일 이름으로 쓸 수 없음: ${name}`, `Cannot be used as a file name: ${name}`))
+  if (!mine(raw) || ignored(dir)) throw new WorkbenchError(400, t('앱에서 만든 작업물만 이름을 바꿉니다', 'Only outputs made in the app are renamed'))
+  if (uses.length) throw new WorkbenchError(400, t('노트나 작업이 이 이름을 가리키고 있어 바꾸지 않습니다', 'A note or a task points to this name, so it is not renamed'))
+  const files = [path.join(dir, raw.name), ...raw.versions.map((v) => versionFile(dir, v.n, raw.name))].filter((f) => fs.existsSync(f))
+  const done: [string, string][] = []
+  try {
+    for (const from of files) {
+      const to = path.join(path.dirname(from), name)
+      // 대소문자만 바꿀 때는 같은 파일이 「있다」고 나온다
+      if (fs.existsSync(to) && fs.statSync(to).ino !== fs.statSync(from).ino) throw new WorkbenchError(400, t(`같은 이름의 파일이 있습니다: ${name}`, `A file with this name exists: ${name}`))
+      tracked(to, () => tracked(from, () => fs.renameSync(from, to)))
+      done.push([from, to])
+    }
+  } catch (e) {
+    for (const [from, to] of done.reverse()) fs.renameSync(to, from)
+    throw e
+  }
+  raw.name = name
+}
+
+/**
+ * 새 HTML 슬라이드 (사용자만, 12/28): 빈 슬라이드, 또는 from의 지금 판을 그대로 옮긴 사본. 「나」의 판 1이고 확인함이다.
+ * 이름은 고치는 화면에서 정한다 (patchOutput의 name)
+ */
+export function newSlides(wb: Workbench, from: string | undefined, byUser: boolean): OutputRow {
+  if (!byUser) throw new WorkbenchError(403, t('새 슬라이드는 사용자가 화면에서 만듭니다. 에이전트는 output_add로 건넵니다', 'The user makes new slides on the screen. An agent hands them over with output_add'))
+  let name = t('제목 없는 슬라이드.html', 'Untitled slides.html'), text: string
+  if (from === undefined) text = startSlides(name.replace(/\.html$/, ''))
+  else {
+    const src = readOutput(wb, from)
+    if (!src.slides || src.missing || src.size > BIG) throw new WorkbenchError(400, t('10MB 이하의 HTML 슬라이드만 사본을 만듭니다', 'Only HTML slides up to 10 MB are copied'))
+    text = fs.readFileSync(outputFile(wb, from), 'utf8')
+    const ext = path.extname(src.name)
+    name = `${[...path.basename(src.name, ext)].slice(0, 100).join('')} ${t('사본', 'copy')}${ext}`
+  }
+  const id = newId(wb, from === undefined ? 'slides.html' : name), dir = path.join(outputsRoot(wb), id), copy = versionFile(dir, 1, name)
+  fs.mkdirSync(path.dirname(copy), { recursive: true })
+  writeAtomic(path.join(dir, name), text)
+  writeAtomic(copy, text)
+  const at = stamp('t'), sha = shaOf(copy)
+  const raw: RawOutput = { name, state: 'checked', created: at, versions: [{ n: 1, at, by: ME, size: Buffer.byteLength(text), ...(sha && { sha }) }], extra: {} }
+  return rowOf(wb, id, dir, raw, save(dir, raw), [])
 }
 
 /**
@@ -403,14 +457,17 @@ export async function addOutput(wb: Workbench, body: OutputAddBody, actor: strin
   if (inRepo && (rel.split(path.sep).includes('.git') || isInside(path.join(fs.realpathSync(wb.root), OUTPUTS_DIR), real))) {
     throw new WorkbenchError(400, t('이미 작업물이거나 git 폴더 안의 파일입니다', 'The file is already an output or inside the git folder'))
   }
-  const name = (body.name ?? path.basename(src)).normalize('NFC').trim()
+  const target = body.output === undefined ? undefined : load(folderOf(wb, body.output)).raw
+  if (target && extOf(target.name) !== extOf(body.path)) throw new WorkbenchError(400, t(`같은 형식의 파일만 새 판이 됩니다: ${target.name}`, `Only a file of the same format becomes a new version: ${target.name}`))
+  const name = target?.name ?? (body.name ?? path.basename(src)).normalize('NFC').trim()
   if (!isName(name)) throw new WorkbenchError(400, t(`파일 이름으로 쓸 수 없음: ${name}`, `Cannot be used as a file name: ${name}`))
   const by = body.chat?.trim() || actor
   const bytes = st.size
 
   // 같은 대화 · 같은 이름이면 그 작업물의 새 판
-  let id: string | undefined, dir: string, raw: RawOutput, uses: OutputUse[] | undefined
-  for (const f of folders(wb).reverse()) {
+  if (target && !mine(target) && (target.chat ?? target.versions[0]?.by) !== by) throw new WorkbenchError(403, t('다른 대화가 건넨 작업물에는 새 판을 붙이지 않습니다', 'A version is not added to an output of another conversation'))
+  let id: string | undefined = body.output, dir: string, raw: RawOutput, uses: OutputUse[] | undefined
+  if (!id) for (const f of folders(wb).reverse()) {
     const d = path.join(outputsRoot(wb), f)
     try { const l = load(d); if (l.raw.name === name && (l.raw.chat ?? l.raw.versions[0]?.by) === by) { id = f; break } } catch { /* 못 읽는 폴더는 건너뛴다 */ }
   }

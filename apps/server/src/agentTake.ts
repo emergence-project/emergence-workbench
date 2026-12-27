@@ -16,6 +16,7 @@ import { seededNote } from './agentWork.js'
 import { WorkChats } from './agentWorkChats.js'
 import { SOURCE_HEAD } from './agentWorkText.js'
 import type { OpenPr } from './appTake.js'
+import type { Keeper } from './stalledWork.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -74,6 +75,15 @@ export abstract class TakeChats extends WorkChats {
   private ownerOf(branch: string): Stored | undefined {
     return [...this.chats.values()].filter((c) => c.rid === APP_RID && !c.scope.app && !c.merged && c.branch === branch).sort((a, b) => b.updated.localeCompare(a.updated))[0]
   }
+  /** 그 브랜치를 가진 대화와, 그것이 보관됐는지 (stalledWork.ts): 이 컴퓨터의 것이 먼저다 */
+  protected keeperOf(branch: string): Keeper | undefined {
+    const c = this.ownerOf(branch)
+    if (c && !c.archived) return { id: c.id, title: c.title, closed: false, chat: c }
+    const far = otherMachineChats(this.shareDir).filter((x) => x.row.rid === APP_RID && !x.row.scope.app && !x.row.merged && x.row.branch === branch)
+    const f = far.find((x) => !x.archived) ?? far[0]
+    if (f && (!c || !f.archived)) return { id: f.row.id, title: f.row.title, closed: f.archived, machine: f.machine }
+    return c && { id: c.id, title: c.title, closed: true, chat: c }
+  }
   private holderOf(branch: string): SpecHolder {
     const c = this.ownerOf(branch)
     if (c) return { kind: 'chat', id: c.id, title: c.title, state: c.state, live: LIVE.has(c.state) }
@@ -92,11 +102,21 @@ export abstract class TakeChats extends WorkChats {
     }))
   }
 
+  private async freshPrs(): Promise<void> {
+    if (!this.prsBusy && Date.now() - this.prsTried >= CLAIMS_MS) this.prsBusy = this.readPrs().finally(() => { this.prsBusy = undefined })
+    await this.prsBusy
+  }
+  /** 지금 열린 PR들. 읽지 못했으면 undefined (앞서 읽은 옛 목록으로 판단하지 않게) */
+  protected async openPrList(): Promise<OpenPr[] | undefined> {
+    if (!this.deps.app?.openPrs) return undefined
+    await this.freshPrs()
+    return this.prsError === null ? this.prs : undefined
+  }
+
   /** 열린 PR이 맡은 명세들. GitHub에는 1분에 한 번만 묻고, 대화의 이름과 상태는 늘 지금 것이다 */
   async specClaims(): Promise<SpecClaims> {
     if (!this.deps.app?.openPrs) return { claims: [], at: null, error: null }
-    if (!this.prsBusy && Date.now() - this.prsTried >= CLAIMS_MS) this.prsBusy = this.readPrs().finally(() => { this.prsBusy = undefined })
-    await this.prsBusy
+    await this.freshPrs()
     return { claims: this.prs.flatMap((p) => this.claimsOf(p)), at: this.prsAt === null ? null : new Date(this.prsAt).toISOString(), error: this.prsError }
   }
 

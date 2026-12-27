@@ -244,6 +244,8 @@ export const DEFAULT_SCREENS = [
   ['agent-archive-pick', '#/agent/chats', '대화 목록 쪽', ['[data-ui="대화 목록 머리줄"] [data-ui="대화 여러 개 고르기"]', '[data-ui="대화 목록 쪽"] [data-ui="대화 줄"]:not([disabled])']],
   // 대화 여러 개 고르기 (12/16): 대화 목록 쪽(진행 중)에서 고르기를 켜고 고를 수 있는 첫 대화를 고른 모습. 머리줄이 「n개 선택 · 보관 · 선택 취소」로, 주 대화는 고르지 못한다
   ['agent-pick-several', '#/agent/chats', '대화 목록 쪽', ['[data-ui="대화 목록 머리줄"] [data-ui="대화 여러 개 고르기"]', '[data-ui="대화 목록 쪽"] [data-ui="대화 줄"]:not([disabled])']],
+  // 앱 고치기 대화에서 크게 본 코드 파일의 「수정」 (12/27 피드백): 막대에 보기 · 수정 · 저장 (앞뒤 화면과 주소가 달라야 새로 열린다)
+  ['agent-file-edit', '#/agent/{appchat}', '파일 고치는 칸', ['[data-pic$="menu.css"]', '[data-ui="그림 크게 보기"] [data-ui="파일 글 수정"]']],
   // 백그라운드 명령이 도는 대화 (11/20 피드백 23:34): 끝난 대화에 명령 2개를 붙여(shots.mjs가 응답을 바꾼다) 머리 「작업 중 · 백그라운드 명령 2개」 · 목록 작업 중 묶음 · 끝 줄
   ['agent-background', '#/agent/{done}', '[data-ui="에이전트 대화"]'],
   ['agent-ask-dock', '#/agent/{done}', '답할 카드'],
@@ -310,6 +312,8 @@ export const DEFAULT_SCREENS = [
   // 노트 본문에서 글을 끌어 고른 메뉴 (12/26): 4색 · 대화에 첨부 · 기록 (shots.mjs가 본문 한 줄을 끌어 고른다). 이어서 두 단추가 여는 칸
   ['note-select', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '기록 남기기'],
   ['note-select-attach', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '고른 글 첨부 칸'],
+  // 붙인 칩을 눌러 적은 말을 고치는 칸, 오른쪽 위 × (12/28)
+  ['note-select-peek', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '첨부에 적은 말'],
   // 기록 칸에서 @를 친 목록 (12/27): 에이전트 | 글에 넣을 링크
   ['note-select-at', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '붙이기 메뉴'],
   ['note-select-record', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '부를 에이전트'],

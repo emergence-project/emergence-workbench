@@ -219,6 +219,26 @@ describe('에이전트 고침 API', () => {
     expect((await decideOn({ key, hash: r.hash, hunk: r.hunks[0].id, action: 'accept' })).json().review).toBeNull()
   })
 
+  it('검토할 노트의 수: 한 노트의 일부만 정하면 그대로, 모두 정하면 1 줄고, 화면이 받는 목록의 노트 수와 같다', async () => {
+    const file = 'workbench/notes/count/note.md'
+    fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true })
+    fs.writeFileSync(path.join(repo, file), '# Count\n\nOne.\n\nTwo.\n')
+    const badge = async () => (await app.inject({ method: 'GET', url: '/api/research-issues' })).json().edits[RID] ?? 0
+    const listed = async () => {
+      const l = (await app.inject({ method: 'GET', url: `/api/agent-edits?scope=${RID}` })).json()
+      return new Set([...l.reviews, ...l.attempts, ...l.suggestions].map((x: { key: string }) => x.key)).size
+    }
+    const start = await badge()
+    const res = await write({ target: { kind: 'note', rid: RID, file }, baseHash: hashOfFile(file), edits: [{ old: 'One.', new: 'One!' }, { old: 'Two.', new: 'Two!' }] })
+    expect([await badge(), await listed()]).toEqual([start + 1, start + 1])
+    let r = await review(res.json().key)
+    expect(r.hunks).toHaveLength(2)
+    r = (await decideOn({ key: r.key, hash: r.hash, hunk: r.hunks[0].id, action: 'accept' })).json().review
+    expect([await badge(), await listed()]).toEqual([start + 1, start + 1])
+    expect((await decideOn({ key: r.key, hash: r.hash, hunk: r.hunks[0].id, action: 'revert' })).json().review).toBeNull()
+    expect([await badge(), await listed()]).toEqual([start, start])
+  })
+
   it('확인된 노트는 파일을 바꾸지 않고 제안으로 남긴다. 요청이 approved를 보내도 같다', async () => {
     const target = { kind: 'concept', id: 'done' }
     const res = await write({ target, baseHash: await conceptHash('done'), edits: [{ old: 'Checked text.', new: 'Changed text.' }], summary: 'fix typo', approved: true })

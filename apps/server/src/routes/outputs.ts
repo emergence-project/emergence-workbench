@@ -9,9 +9,9 @@ import { contentTypeOf, openWithSystem, revealInFinder } from '../materials.js'
 import { outputFrame, OUTPUT_FRAME_CSP } from '../outputFrame.js'
 import { outputDrawing } from '../outputDrawing.js'
 import { tikzSetupOf } from '../figures.js'
-import { SLIDE_FRAME, slidePlace } from '../slideFrame.js'
+import { SLIDE_FRAME, SLIDE_STRIP, slidePlace } from '../slideFrame.js'
 import { SVG_FRAME,SVG_FRAME_CSP } from '../svgFrame.js'
-import { addOutput, deleteOutput, editOutputText, listOutputs, outputFile, outputInbox, patchOutput, readOutput } from '../outputs.js'
+import { addOutput, deleteOutput, editOutputText, listOutputs, newSlides, outputFile, outputInbox, patchOutput, readOutput } from '../outputs.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
@@ -34,6 +34,10 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
   app.get('/api/outputs/svg-frame', async (_req, reply) => reply.header('content-security-policy', SVG_FRAME_CSP).header('referrer-policy', 'no-referrer').header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(SVG_FRAME))
   /** HTML 슬라이드의 글을 고치는 가둔 틀 (늘 같은 쪽, 슬라이드는 화면이 넣는다: slideFrame.ts) */
   app.get('/api/outputs/slide-frame', async (_req, reply) => reply.header('content-security-policy', OUTPUT_FRAME_CSP).header('x-dns-prefetch-control', 'off').header('referrer-policy', 'no-referrer').header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(SLIDE_FRAME))
+  /** 슬라이드 줄: 장마다의 작은 그림 (같은 벽 안, 슬라이드의 스크립트는 돌지 않는다) */
+  app.get('/api/outputs/slide-strip', async (_req, reply) => reply.header('content-security-policy', OUTPUT_FRAME_CSP).header('x-dns-prefetch-control', 'off').header('referrer-policy', 'no-referrer').header('cache-control', 'no-cache').type('text/html; charset=utf-8').send(SLIDE_STRIP))
+  /** 새 HTML 슬라이드 (사용자만, 12/28): { from? }. from이 있으면 그 슬라이드의 사본 */
+  app.post<{ Params: { rid: string } }>('/api/researches/:rid/outputs/slides', replies(C.OutputOne), async (req): Promise<C.OutputOne> => ({ output: newSlides(wbOf(req.params.rid), parseBody(C.OutputSlidesBody, req.body ?? {}).from, agentOf(req) === null) }))
   /** 프로젝트의 작업물 (최근 판부터) · 모든 판 크기 · 정리해도 될 것 */
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/outputs', replies(C.OutputList), async (req): Promise<C.OutputList> => listOutputs(wbOf(req.params.rid), undefined, lib(req.params.rid), false))
   /** 작업물 하나 */
@@ -56,7 +60,7 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
     reply.header('content-security-policy', "script-src 'none'; sandbox")
     return reply.type(PLAIN.test(file) ? 'text/plain; charset=utf-8' : contentTypeOf(file)).send(fs.createReadStream(file))
   })
-  /** 상태(확인함 · 보관 · 되돌리기, 사용자만) · 설명: { baseHash, state?, description? } */
+  /** 상태(확인함 · 보관 · 되돌리기, 사용자만) · 설명 · 이름(사용자만): { baseHash, state?, description?, name? } */
   app.patch<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid', replies(C.OutputOne), async (req): Promise<C.OutputOne> => {
     const b = parseBody(C.OutputPatchBody, req.body)
     return { output: patchOutput(wbOf(req.params.rid), req.params.oid, b, agentOf(req) === null, lib(req.params.rid)) }
