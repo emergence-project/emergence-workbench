@@ -11,6 +11,7 @@ import { TICKET_PATH } from '../appKey.js'
 import { parseBody, replies } from '../contract.js'
 import { machineName } from '../backup.js'
 import { DEVICE_KEY_HEADER, readServerConfig, type ServerConfig } from '../deviceServer.js'
+import { freshFetch } from '../freshFetch.js'
 import { remoteServer } from '../serverRelay.js'
 import { contractHeader, readOnlyNote } from '../sharedContract.js'
 import { t } from '../i18n.js'
@@ -105,7 +106,7 @@ export const RECONNECT_GRACE_MS = 60_000
  * 서버 화면이 다른 컴퓨터의 창에서 열리는가 (9c 추천안, 사용자 결정 대기): 서버의 첫 화면(`/`)을 열쇠 없이 한 번 물어 200이면 예.
  * 401이면(열쇠를 요구하는 서버, appKey.ts) 기기 열쇠로 한 번만 쓰는 번호를 받을 수 있는지 본다. 둘 다 아니면 상단바에 서버 화면 열기를 보이지 않는다
  */
-export async function serverPageOpens(url: string, doFetch: typeof fetch = fetch, secret?: string): Promise<boolean> {
+export async function serverPageOpens(url: string, doFetch: typeof fetch = freshFetch, secret?: string): Promise<boolean> {
   try {
     const r = await doFetch(`${url}/`, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(10_000) })
     await r.arrayBuffer().catch(() => undefined)
@@ -114,7 +115,7 @@ export async function serverPageOpens(url: string, doFetch: typeof fetch = fetch
 }
 
 /** 서버 화면을 여는 한 번만 쓰는 경로 (`/__open?t=…`). 서버가 열쇠를 쓰지 않거나(옛 판 · 예제) 닿지 않으면 null */
-export async function serverOpenPath(url: string, secret: string, doFetch: typeof fetch = fetch): Promise<string | null> {
+export async function serverOpenPath(url: string, secret: string, doFetch: typeof fetch = freshFetch): Promise<string | null> {
   try {
     const r = await doFetch(`${url}${TICKET_PATH}`, { method: 'POST', headers: { [DEVICE_KEY_HEADER]: secret }, redirect: 'manual', signal: AbortSignal.timeout(10_000) })
     if (r.status !== 200) { await r.arrayBuffer().catch(() => undefined); return null }
@@ -130,7 +131,7 @@ export async function serverOpenPath(url: string, secret: string, doFetch: typeo
  */
 export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 'opts' | 'broadcast' | 'serverContract' | 'registry'>, deps: ChatPlaceDeps = {}): void {
   const { opts, broadcast } = ctx
-  const doFetch = deps.fetch ?? fetch
+  const doFetch = deps.fetch ?? freshFetch
   // 잇기 한도 10초 (11/30 재검토): 서버 맥이 잠들어 패킷이 버려지면 OS 한도(~75초)까지 「모름」으로 남았다
   const openSocket = deps.socket ?? ((url: string, headers: Record<string, string>) => new WebSocket(url, { headers, handshakeTimeout: 10_000 }))
   const retryMs = deps.retryMs ?? RETRY_MS
