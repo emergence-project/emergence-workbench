@@ -8,7 +8,7 @@ import { PassThrough } from 'node:stream'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MCP_NAME } from './agentPolicy.js'
 import { sandboxFor } from './agentSandbox.js'
-import { CODEX_PROFILE, codexBoxArgs, codexBoxBrief, codexBoxed, codexBoxFor, MCP_LEFT, ownConfig, PROBE, probeHeld, remoteLogin, UNBOXED, unboxedWhy } from './codexBox.js'
+import { CODEX_PROFILE, codexBoxArgs, codexBoxBrief, codexBoxed, codexBoxFor, MCP_LEFT, NODE_FLAGS, ownConfig, PROBE, probeHeld, remoteLogin, UNBOXED, unboxedWhy } from './codexBox.js'
 import { CLOSED_TOP } from './agentResearchWrite.js'
 import { accessAt, codexProfile, toml, type CodexProfile } from './codexProfile.js'
 import { commitable, commitInBox } from './codexCommit.js'
@@ -133,6 +133,9 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
     // 폴더 옮기기 · 지우기가 막히는 한계를 미리 알린다. 읽기만 하는 대화에는 쓸 폴더가 없어 적지 않는다
     const told = (pinned: boolean, readOnly = false) => codexBoxBrief({ app: false, readOnly, pinned, net: { sites: [], search: false }, ask: true, folders: '' })
     expect([told(true).includes('Folders there cannot be renamed or deleted'), told(false).includes('other folders can'), told(false).includes('Folders there cannot'), told(true, true).includes('renamed')]).toEqual([true, true, false, false])
+    // Node 스크립트 파일은 옵션을 붙여야 시작한다. 임시 폴더에서 돌릴 수 있으니 읽기만 하는 대화에도 알린다. 환경으로 모두에 넘기지는 않는다 (npm이 멈춘다)
+    for (const readOnly of [false, true]) expect(told(false, readOnly)).toContain(`run node ${NODE_FLAGS} <file>`)
+    expect(codexBoxArgs({}, [], {}).join(' ')).not.toContain('NODE_OPTIONS')
     const say = (net: OpenNet, ask = true, app = false) => codexBoxBrief({ app, readOnly: false, pinned: app, net, ask, folders: '' })
     expect(say({ sites: '*', search: true })).toContain('public sites')
     expect(say({ sites: ['example.org'], search: false })).toMatch(/only these sites: example\.org\. For another site: call env_request.*Web search is off/)

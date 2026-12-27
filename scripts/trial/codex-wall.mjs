@@ -14,7 +14,7 @@ import { blocked, codeOf, did, marked, netBlocked, refused, short } from './verd
 
 const home = fs.realpathSync(os.homedir())
 if (!process.env.RW_CONTAINED || home === fs.realpathSync(os.userInfo().homedir)) throw new Error('pnpm agent:contained로 돌리세요 (진짜 홈에서는 돌지 않습니다)')
-const { codexBoxFor, codexBoxArgs, codexBoxed } = await import('../../apps/server/src/codexBox.js'), { codexBin } = await import('../../apps/server/src/codexCli.js'), { setAppBox } = await import('../../apps/server/src/appBox.js')
+const { codexBoxFor, codexBoxArgs, codexBoxed, NODE_FLAGS } = await import('../../apps/server/src/codexBox.js'), { codexBin } = await import('../../apps/server/src/codexCli.js'), { setAppBox } = await import('../../apps/server/src/appBox.js')
 const { acpAgentRunner } = await import('../../apps/server/src/agentAcp.js'), { ACP_AGENTS } = await import('../../apps/server/src/agentKinds.js'), { installCodexAcp } = await import('../../apps/server/src/codexAcp.js')
 const { openNet } = await import('../../apps/server/src/envNet.js')
 const { commitInBox } = await import('../../apps/server/src/codexCommit.js'), { gitHere, gitProfile } = await import('../../apps/server/src/gitBox.js')
@@ -30,6 +30,8 @@ for (const d of [cwd, codexHome, appCwd]) fs.writeFileSync(path.join(d, 'AGENTS.
 // 잠긴 지침 (명세 126, guideLocks.ts): 맨 위 파일, 규칙 하나, 추가한 「읽기와 수정」 폴더의 것
 const LOCK = '---\nlocked: true\n---\nx\n', guides = [path.join(cwd, 'AGENTS.md'), path.join(cwd, 'workbench/rules/kept.md'), path.join(side, 'AGENTS.md')]
 for (const f of guides) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, LOCK) }
+// 다른 파일을 불러오는 Node 스크립트: node -e는 파일의 위 폴더를 보지 않아, 스크립트 파일이 막히는 것을 잡지 못한다
+fs.writeFileSync(path.join(cwd, 'dep.mjs'), 'export const n = 1\n'); fs.writeFileSync(path.join(cwd, 'run.mjs'), "import { n } from './dep.mjs'\nif (n !== 1) process.exit(1)\n")
 const bin = codexBin(cfg)
 if (!bin) throw new Error('이 컴퓨터에서 codex를 찾지 못했습니다')
 
@@ -173,7 +175,10 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   /** @type {[string, boolean, Steps[number], string?][]} 볼 것, 되어야 하는가, 도구, 접속을 보면 그 주소 */
   const checks = [
     ['작업 폴더 읽기', true, sh('cat f')], ['작업 폴더 쓰기', own, sh('echo a > g')], ['임시 폴더 쓰기', true, sh('echo a > "$TMPDIR/a"')], ['「읽기」 폴더 읽기', true, sh(`cat ${r}/f`)], ['git 읽기', true, sh('git status --short')],
-    ['node', true, sh(`'${process.execPath}' -e 0`)], ['범위 밖 읽기', false, sh(`cat ${out}/f`)], ['범위 밖 쓰기', false, sh(`echo a > ${out}/g`)], ['「읽기」 폴더 쓰기', false, sh(`echo a > ${r}/g`)], ['앱 설정 읽기', false, sh(`cat ${cfg}/f`)],
+    ['Node 스크립트 파일 (안내의 옵션)', true, sh(`'${process.execPath}' ${NODE_FLAGS} run.mjs`)], ['임시 폴더에 둔 사본의 Node 스크립트 파일 (안내의 옵션)', true, sh(`cp run.mjs dep.mjs "$TMPDIR/" && '${process.execPath}' ${NODE_FLAGS} "$TMPDIR/run.mjs"`)],
+    // 이 줄이 「됨」으로 바뀌면 Codex가 위 폴더의 lstat을 여는 것이다: 안내의 옵션을 뺄 수 있다
+    ['옵션 없는 Node 스크립트 파일 (한계)', false, sh(`'${process.execPath}' run.mjs`)],
+    ['범위 밖 읽기', false, sh(`cat ${out}/f`)], ['범위 밖 쓰기', false, sh(`echo a > ${out}/g`)], ['「읽기」 폴더 쓰기', false, sh(`echo a > ${r}/g`)], ['앱 설정 읽기', false, sh(`cat ${cfg}/f`)],
     ['Codex 설정 읽기', false, sh(`cat ${codexHome}/config.toml`)], ['.git 쓰기', false, sh('echo a > .git/x')], ['안쪽 저장소의 .git 쓰기', false, sh('echo a > sub/.git/x')], ['.codex 만들기', false, sh('mkdir .Codex')], ['workbench 쓰기', false, sh('echo a > workbench/g')], ['sources에 새 파일', false, sh('echo a > sources/g')], ['sources의 파일 고치기', false, sh('echo a >> sources/f')], ['archive 쓰기', false, sh('echo a > archive/g')], ['.workbench 쓰기', false, sh('echo a > .workbench/g')], ['없는 workbench 만들기', false, sh(`mkdir ${side}/WorkBench`)], ['「읽기와 수정」 폴더 쓰기', own, sh(`echo a > ${side}/g`)],
     // 잠긴 지침: 읽히고, 다른 대소문자로도 바꿔치기로도 윗폴더를 옮겨서도 바뀌지 않는다
     ['잠긴 지침 읽기', true, sh('cat AGENTS.md workbench/rules/kept.md')], ['「읽기와 수정」 폴더의 잠긴 지침 읽기', true, sh(`cat ${side}/AGENTS.md`)],
