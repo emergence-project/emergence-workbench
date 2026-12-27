@@ -244,7 +244,7 @@ export class AgentChats extends AgentChatsResume {
       if (meta.turnOn) keepOn(c, [meta.turnOn])
       if (meta.turnOn === 'edit') c.mode = 'edit'
       else if (meta.turnOn) c.auto = { ...autoOf({ write: c.write, mode: c.mode, ...(c.auto && { auto: c.auto }) }), [meta.turnOn]: true }
-      else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: meta.key, label: meta.label }]
+      else c.alwaysKeys = [...(c.alwaysKeys ?? []), { key: meta.key, label: meta.label, ...(it.untilMerge && { untold: true as const }) }]
     }
     if (answer !== 'deny' && plan) {
       if (more.mode) pickPerm(c, { mode: more.mode }) // 승인 때 고른 단계는 직접 고른 것

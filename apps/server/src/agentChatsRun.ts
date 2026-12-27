@@ -244,10 +244,11 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         const match = matchOf(tool, input)
         if (!heavy && !weight.unread && keeps && c.alwaysKeys?.some((a) => a.key === v.key)) {
           ran('always')
-          // 다시 켠 뒤 답한 카드의 첫 호출이면 허락받은 말도 건넨다 (그때는 카드가 끝난 자리에서 건네지 못했다)
-          const first = v.untilMerge && c.preAllowed?.match === match
-          if (first) delete c.preAllowed
-          const note = first ? noteOf(true) : v.note
+          // 다시 켠 뒤 답한 허락은 카드가 끝난 자리에서 알리지 못했다: 그 열쇠로 처음 통과하는 호출에, 내용이나 차례가 달라도 한 번 알린다
+          const untold = c.alwaysKeys.find((a) => a.key === v.key && a.untold)
+          if (untold) { delete untold.untold; this.touch(c) }
+          if (v.untilMerge && c.preAllowed?.match === match) delete c.preAllowed
+          const note = untold ? noteOf(true) : v.note
           return { allow: true, ...(note && { note }) }
         }
         // 앱이 다시 켜지기 전에 물은 카드에 사용자가 허락한 호출: 글자까지 같은 것 하나만 묻지 않고 (11/28). 판정이 막는 일(deny)은 여기 오지 않는다

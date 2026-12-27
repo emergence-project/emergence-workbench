@@ -106,8 +106,8 @@ describe('보호 경로: PR을 합칠 때까지 그 파일은 묻지 않기 (12/
   const X = '.agents/goals/x.md', Y = '.agents/goals/y.md'
   type Item = { kind: string; id: string; summary?: string; answer?: string; untilMerge?: boolean; since?: unknown }
 
-  /** 지시 「EDIT a b」마다 그 파일들을 차례로 고친다. 앱이 다시 켜졌다는 글이면 X를 고친다 */
-  function setup() {
+  /** 지시 「EDIT a b」마다 그 파일들을 차례로 고친다. 앱이 다시 켜졌다는 글이면 resumed를 고친다 (text는 고친 내용, 기본은 앞과 같은 b) */
+  function setup(resumed: { file: string; text?: string }[] = [{ file: X }]) {
     const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-protected-keep-'))
     const got: ToolDecision[] = []
     const runner: AgentRunner = async function* (input) {
@@ -116,9 +116,9 @@ describe('보호 경로: PR을 합칠 때까지 그 파일은 묻지 않기 (12/
         g('init', '-q'); g('-c', 'user.email=a@b.c', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'first')
       }
       yield { type: 'session', id: 's1' }
-      const files = input.prompt.includes('restarted') ? [X] : /EDIT (.+)/.exec(input.prompt)?.[1]?.trim().split(' ') ?? []
-      for (const f of files) {
-        const d = await input.canUseTool('Edit', { file_path: `${input.cwd}/${f}`, old_string: 'a', new_string: 'b' })
+      const edits: { file: string; text?: string }[] = input.prompt.includes('restarted') ? resumed : (/EDIT (.+)/.exec(input.prompt)?.[1]?.trim().split(' ') ?? []).map((file) => ({ file }))
+      for (const e of edits) {
+        const d = await input.canUseTool('Edit', { file_path: `${input.cwd}/${e.file}`, old_string: 'a', new_string: e.text ?? 'b' })
         if (input.signal.aborted) return
         got.push(d)
       }
@@ -215,6 +215,39 @@ describe('보호 경로: PR을 합칠 때까지 그 파일은 묻지 않기 (12/
       await s.say(id, [X])
       await s.idle(id)
       expect(await s.asks(id)).toHaveLength(1)
+      expect(s.got).toEqual([{ allow: true, note: expect.stringContaining('허락:') }, { allow: true }])
+    } finally { await s.done() }
+  })
+
+  it('다시 켜진 뒤 처음 통과하는 고치기의 내용이 달라도 허락받은 말을 한 번 건네고, 다른 보호 파일은 그대로 묻는다', async () => {
+    const s = setup([{ file: X, text: 'c' }, { file: X }, { file: Y }])
+    try {
+      const id = await s.start([X])
+      const ask = await s.card(id)
+      await s.reopen()
+      await vi.waitFor(async () => expect((await s.asks(id))[0]?.since).toBeDefined(), { timeout: 5000 })
+      await s.post(`/${id}/answer`, { ask: ask.id, answer: 'always' })
+      const other = await s.card(id)
+      expect(other.summary).toBe(`보호 경로 고치기: ${Y}`)
+      await s.post(`/${id}/answer`, { ask: other.id, answer: 'deny' })
+      await s.idle(id)
+      expect(s.got.slice(0, 2)).toEqual([{ allow: true, note: expect.stringMatching(/until its pull request is merged[^]*허락:/) }, { allow: true }])
+      expect(s.got[2]).toMatchObject({ allow: false })
+    } finally { await s.done() }
+  })
+
+  it('이어 간 차례에서 그 파일을 고치지 않으면, 다음 차례의 첫 고치기에 허락받은 말을 건넨다', async () => {
+    const s = setup([])
+    try {
+      const id = await s.start([X])
+      const ask = await s.card(id)
+      await s.reopen()
+      await vi.waitFor(async () => expect((await s.asks(id))[0]?.since).toBeDefined(), { timeout: 5000 })
+      await s.post(`/${id}/answer`, { ask: ask.id, answer: 'always' })
+      await s.idle(id)
+      expect(s.got).toEqual([])
+      await s.say(id, [X, X])
+      await s.idle(id)
       expect(s.got).toEqual([{ allow: true, note: expect.stringContaining('허락:') }, { allow: true }])
     } finally { await s.done() }
   })
