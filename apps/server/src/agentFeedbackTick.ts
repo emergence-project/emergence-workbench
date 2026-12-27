@@ -5,7 +5,7 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { agentTurnReasons, agentTurns, feedbackRests, localDate, localTime } from '@rw/core'
+import { agentTurnReasons, agentTurns, feedbackRests, localDate, localTime, turnStart } from '@rw/core'
 import { APP_RID, type AgentFeedbackAnswerBody, type AgentFeedbackTaken, type Chat, type FeedbackAnswerBody, type FeedbackAnswered } from '@rw/core/contract/agentChats'
 import { RECHECK_MS } from './agentCi.js'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
@@ -397,6 +397,8 @@ export class FeedbackChats extends FeedbackWaitChats {
       ...(appChecked && { appChecked }),
     })
     fb.written?.()
+    // 여러 항목을 맡은 옛 대화는 다른 항목을 물을 수 있어 글의 끝말로 본다
+    if (b.state) c.prWait = b.waits_pr && keysOf(c).length === 1 ? turnStart(c.items) : undefined
     this.touch(c)
     return { key, ...(r.state && { state: r.state }), ...(b.verdict && { verdict: b.verdict }), ...(pictures && { pictures }), ...(later && { later }), replies: r.replies }
   }

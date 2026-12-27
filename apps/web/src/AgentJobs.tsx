@@ -14,6 +14,8 @@ import { StatusDot } from './parts/StatusDot'
 import { ASK_FOCUS } from './AgentAskFrame'
 import { JOB_KIND_NAME, JOB_STATE_NAME, jobActive, jobDot, jobElapsed, jobOrder } from './backgroundJobs'
 import { IconButton, TextButton } from './parts/Button'
+import { toolCode } from '@rw/core'
+import { toolName } from './ToolName'
 
 /** 끝난 일은 이만큼만 보이고 나머지는 접는다 (목록 규칙 11/29 「접힌 완료」) */
 const DONE_SHOWN = 3
@@ -70,7 +72,7 @@ function JobRow({ chat, job, now, onError }: { chat: Chat; job: ChatJob; now: nu
   // 둘째 줄: 허락 기다림은 도구 · 명령 머리와 답하기, 명령은 명령 줄, 끝난 일은 결과 한 줄
   const ask = job.ask
   const sub = ask
-    ? <><span className="ac-job-what" title={ask.text}><b>{ask.tool}</b> <span className="mono">{ask.text}</span></span>
+    ? <><span className="ac-job-what" title={ask.text}><b title={toolCode(ask.tool)}>{toolName(ask.tool)}</b> <span className="mono">{ask.text}</span></span>
         <TextButton sm data-ui="백그라운드 답하기" onClick={() => window.dispatchEvent(new CustomEvent(ASK_FOCUS, { detail: ask.id }))}>{t('답하기', 'Answer')}</TextButton></>
     : job.summary ? <span className={`ac-job-what${job.state === 'failed' ? ' error-text' : ''}`} title={job.summary}>{job.summary}</span>
       : job.command && job.command !== title ? <span className="ac-job-what mono" title={job.command}>{job.command}</span> : null

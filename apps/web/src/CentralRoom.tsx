@@ -20,6 +20,7 @@ import { SideSection } from './SideSection'
 import { go } from './router'
 import { Segmented } from './parts/Segmented'
 import { IconButton, TextButton } from './parts/Button'
+import { PickChip } from './parts/PickChip'
 import { Tag } from './parts/Tag'
 
 const AGENTS: AgentKind[] = ['claude-code', 'codex', 'gemini']
@@ -48,9 +49,9 @@ export const useRoom = (): RoomState | undefined => roomOf(useQuery({ queryKey: 
 /** 왕관 (방장 = 수정을 가진 사람, 무채색) */
 export const Crown = () => <svg className="room-crown" viewBox="0 0 16 12" role="img" aria-label={t('방장', 'Host')}><path d="M1 3l3.5 3L8 1l3.5 5L15 3l-1.5 8h-11z" /></svg>
 
-/** 판정 모음: 의견이 갈리면 주의 태그, 아니면 판정 칩 */
+/** 판정 모음: 의견이 갈리면 주의 태그, 아니면 상태 태그 */
 export function TallyChip({ split, ...p }: ComponentProps<'span'> & { split: boolean }) {
-  return split ? <Tag caution {...p} className="verdict-tally" /> : <span {...p} className="verdict-chip" />
+  return <Tag caution={split} {...p} className="verdict-tag" />
 }
 
 /** 이름 하나: 로고 · (방장이면 왕관) · 이름 */
@@ -189,7 +190,7 @@ export function MemberItem({ it }: { it: MemberAnswer }) {
     <li className="room-member" data-ui="방 사람 답" title={new Date(it.at).toLocaleString()}>
       <div className="room-member-h"><Who agent={it.by} perm={answerPerm(it)} />{(it.text || it.used) && <AnswerModel it={it} />}{it.from === 'host' && <span className="muted">{t('방장이 물음', 'Asked by the host')}{it.q ? ` · ${it.q.split('\n')[0]}` : ''}</span>}
         {it.prev && it.verdict && <span className="verdict-stance" data-ui="입장 바꿈">{t(`입장 바꿈 · 앞 차례 ${V_NAME[it.prev]} → ${V_NAME[it.verdict]}`, `Changed stance · ${V_NAME[it.prev]} → ${V_NAME[it.verdict]}`)}</span>}
-        {it.verdict && <span className="verdict-chip" data-ui="판정">{t('판정', 'Verdict')} · {V_NAME[it.verdict]}</span>}</div>
+        {it.verdict && <Tag className="verdict-tag" data-ui="판정">{t('판정', 'Verdict')} · {V_NAME[it.verdict]}</Tag>}</div>
       {it.fold && it.text ? <details><summary className="muted">{t('요약 펼치기', 'Show summary')}</summary>{body}</details> : body}
     </li>
   )
@@ -255,7 +256,7 @@ export function VerdictLog() {
               <span className="verdict-when">{new Date(e.at).toLocaleDateString()}</span>
               <span className={`verdict-res${tally?.split ? ' split' : ''}`}>{tally?.text} · {e.mode === 'debate' ? t(`토론 · 비판 ${e.rounds ?? 0}번${e.changed ? ` · 바꿈 ${e.changed}` : ''}`, `Debate · ${e.rounds ?? 0} rounds${e.changed ? ` · ${e.changed} changed` : ''}`) : t('각자 답', 'Answer alone')}</span>
               {e.flipped
-                ? <button className="verdict-chip" data-ui="뒤집힘 지우기" data-tip={t('뒤집힘 표시를 지웁니다', 'Clear the flipped mark')} onClick={() => void change(() => agentChatsApi.roomVerdictFlip(e.at, false))}>{t('나중에 뒤집힘', 'Flipped later')}</button>
+                ? <PickChip small on className="verdict-flip" data-ui="뒤집힘 지우기" data-tip={t('뒤집힘 표시를 지웁니다', 'Clear the flipped mark')} onClick={() => void change(() => agentChatsApi.roomVerdictFlip(e.at, false))}>{t('나중에 뒤집힘', 'Flipped later')}</PickChip>
                 : <TextButton sm data-ui="뒤집힘 표시" data-tip={t('이 판정이 나중에 틀린 것으로 드러났을 때 누릅니다', 'Mark when this verdict later turned out wrong')} onClick={() => void change(() => agentChatsApi.roomVerdictFlip(e.at, true))}>{t('뒤집힘 표시', 'Mark flipped')}</TextButton>}
             </div>
           )

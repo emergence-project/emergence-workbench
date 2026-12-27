@@ -6,7 +6,8 @@ import { agentTurnReasons, agentTurns, userTurn } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type CentralFeedback, type CentralHeldOrder, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type QueueWhy } from '@rw/core/contract/agentChats'
 import type { ChatBoard } from '@rw/core/contract/agentBoard'
 import type { HelpResult } from '@rw/core/contract/agentTalk'
-import { boardOf } from './agentBoard.js'
+import { boardOf, type BoardMore } from './agentBoard.js'
+import type { TalkAsk } from './talkLedger.js'
 import type { OpenForBody } from './centralHelp.js'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
 import { listAllFeedback } from './feedback.js'
@@ -55,10 +56,17 @@ export abstract class CentralOpenChats extends CentralBaseChats {
     this.fbTexts = { at: Date.now(), texts }
     return texts
   }
-  /** 화면의 작업 현황 「관리하는 대화」 (agentBoard.ts, 12/23 명세 127). 다른 컴퓨터의 대화는 줄이 없다. 중앙이 읽는 kidsOf와 따로 둔다 */
+  /** 답을 기다리는 부탁 (agentTalk.ts가 채운다) */
+  protected waitingAsks(): readonly TalkAsk[] { return [] }
+  /** 맡기는 작업이 그 대화의 작업 목록에 있는가 (없으면 거절) · 연 대화를 그 작업에 잇기 (agentWorkChats.ts가 채운다) */
+  protected checkWork(_c: Stored, _work: string): void { /* agentWorkChats.ts */ }
+  protected linkWork(_c: Stored, _work: string, _kid: { id: string; title: string }): void { /* agentWorkChats.ts */ }
+
+  protected boardMore(): BoardMore { return { why: this.queueWhy(), asks: this.waitingAsks() } }
+  /** 화면의 작업 현황에 쓰는 대화의 줄 (agentBoard.ts, 12/23 명세 127). 다른 컴퓨터의 대화는 줄이 없다. 중앙이 읽는 kidsOf와 따로 둔다 */
   board(id: string): ChatBoard {
     const c = this.chats.get(id)
-    if (c) return boardOf(c, this.chats.values(), this.feedbackTexts(), this.queueWhy())
+    if (c) return boardOf(c, this.chats.values(), this.feedbackTexts(), this.boardMore())
     this.getAny(id) // 없는 대화면 404
     return { kids: [] }
   }
@@ -102,6 +110,7 @@ export abstract class CentralOpenChats extends CentralBaseChats {
       try {
         const kid = this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b))
         c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`자동: 기다리던 「${b.title}」을 열었습니다 (${kid.id}, ${this.roomWhy(r)})`, `Automatic: opened the held "${b.title}" (${kid.id}, ${this.roomWhy(r)})`) })
+        if (b.work) this.linkWork(c, b.work, kid)
         if (b.request) this.helped(b.request, 'taken', kid)
       } catch { /* 열지 못하면 버리지 않고 다음 차례에 */ c.held.unshift(b); break }
       this.touch(c)
@@ -111,8 +120,9 @@ export abstract class CentralOpenChats extends CentralBaseChats {
   /** 중앙이 하위 대화를 연다 (chat_open). 남은 메모리가 모자라면 기다리게 두고(held) 그 순서를 돌려준다 */
   async openOrHold(b: OpenForBody): Promise<CentralOpened> {
     if (b.request) this.checkRequest(b.request)
-    await this.checkOpen(b) // 열기 전 겹침 (centralOpen.ts, 11/30): 겹치면 409로 중앙이 먼저 묻는다
     const c = this.central()
+    if (c && b.work) this.checkWork(c, b.work)
+    await this.checkOpen(b) // 열기 전 겹침 (centralOpen.ts, 11/30): 겹치면 409로 중앙이 먼저 묻는다
     if (c && b.role === 'app' && !b.urgent) {
       const r = await this.room()
       if (!r.ok) {
@@ -125,6 +135,7 @@ export abstract class CentralOpenChats extends CentralBaseChats {
       }
     }
     const kid = await this.openKid(b)
+    if (c && b.work) this.linkWork(c, b.work, kid)
     if (b.request) this.helped(b.request, 'taken', kid)
     return { kid }
   }

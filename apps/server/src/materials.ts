@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
+import { detex } from './bibText.js'
 import { fileCache } from './readCache.js'
 import path from 'node:path'
 import { WorkbenchError, assertRealInside, type ProjectSources } from './workbench.js'
@@ -67,8 +68,8 @@ export function parseBib(text: string, source = ''): BibEntry[] {
         i = vm.lastIndex || i + 1
       }
       const name = fm[1]!.toLowerCase()
-      const clean = value.replace(/[{}]/g, '').replace(/\s+/g, ' ').trim()
-      if (name === 'title' || name === 'author' || name === 'editor' || name === 'year' || name === 'eprint' || name === 'doi' || name === 'journal' || name === 'booktitle' || name === 'publisher') entry[name] = clean
+      if (name === 'title' || name === 'author' || name === 'editor' || name === 'journal' || name === 'booktitle' || name === 'publisher') entry[name] = detex(value)
+      else if (name === 'year' || name === 'eprint' || name === 'doi') entry[name] = value.replace(/[{}]/g, '').replace(/\s+/g, ' ').trim()
     }
     re.lastIndex = i
     out.push(entry)
