@@ -216,6 +216,20 @@ export function diffBlocks(base: string[], cur: string[]): Hunk[] {
   return hunks
 }
 
+/**
+ * 고침(before → after)이 지금 글(now)에서 이미 되돌아갔나: 고친 문단마다 그 자리의 문단이 고치기 전 글이다.
+ * 같은 글이 다른 자리에 있는 것은 세지 않는다
+ */
+export function fixUndone(before: string, after: string, now: string): boolean {
+  const cur = splitBlocks(now), have = new Set(cur.map(keyOf))
+  const fixed = splitBlocks(after)
+  const fixes = diffBlocks(splitBlocks(before), fixed)
+  // 고치기 전 글이 지금 글에 없으면(대부분) 글 전체를 견주지 않는다
+  if (!fixes.length || !fixes.every((h) => h.base && h.current && have.has(h.base))) return false
+  const since = diffBlocks(fixed, cur)
+  return fixes.every((h) => since.some((x) => x.b0 === h.c0 && x.base === h.current && x.current === h.base))
+}
+
 /** 조각을 다시 이어 붙인다. 가운데 조각이 빈 줄로 끝나지 않으면(옮겨 온 마지막 조각 등) 빈 줄을 채운다 */
 export function joinBlocks(blocks: string[]): string {
   return blocks.map((b, k) => (k < blocks.length - 1 && !/\n\s*\n$/.test(b) ? b.replace(/\n?$/, '\n\n') : b)).join('')
