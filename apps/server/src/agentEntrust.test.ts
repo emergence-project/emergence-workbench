@@ -97,10 +97,27 @@ describe('조각의 대화', () => {
   it('독립 검토의 결과는 중앙을 깨우지 않고 받는다: 지적 없음 · 실패', async () => {
     const id = await open(), wakes = vi.spyOn(chats as unknown as { note(): void }, 'note')
     await state(id, 'idle')
-    await chats.entrust.review(id)
-    await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [] }))
-    runner.side = async () => { throw new Error('모델 오류') }
+    const clean = async (o: { prompt: string }) => `없음\n판정 · ${/판정 · ([0-9a-f]+) · 심각 N/.exec(o.prompt)![1]} · 심각 0`
     try {
+      runner.side = clean
+      await chats.entrust.review(id)
+      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [] }))
+      // 정한 꼴이 아닌 답은 지적 없음과 다르다 (12/27)
+      runner.side = async () => '[]'
+      await chats.entrust.review(id)
+      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [], doubt: expect.stringContaining('판정을 읽지 못함') }))
+      // 확인 단계가 뺀 심각도 지적 없음과 다르다
+      let n = 0
+      runner.side = async (o) => (n++ ? clean(o) : (await clean(o)).replace('없음', '버그 · 심각 · a.ts:1 · 큰 것').replace(/0$/, '1'))
+      await chats.entrust.review(id)
+      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [], doubt: '확인 단계가 뺀 심각한 지적 1개: 버그 · 심각 · a.ts:1 · 큰 것' }))
+      // 같은 줄이 겹쳐도 수가 맞다
+      const line = '버그 · 심각 · a.ts:1 · 큰 것', many = (k: number) => async (o: { prompt: string }) => (await clean(o)).replace('없음', Array(k).fill(line).join('\n')).replace(/0$/, String(k))
+      n = 0
+      runner.side = async (o) => many(n++ ? 1 : 3)(o)
+      await chats.entrust.review(id)
+      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [line], doubt: `확인 단계가 뺀 심각한 지적 2개: ${line}` }))
+      runner.side = async () => { throw new Error('모델 오류') }
       await chats.entrust.review(id)
       await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toMatchObject({ running: false, error: '모델 오류' }))
     } finally { runner.side = async () => answers.shift() ?? '[]' }
@@ -142,7 +159,7 @@ describe('조각의 대화', () => {
       chats.hold(id, false)
       expect(chats.entrust.reviewed(id)).toMatchObject({ running: true })
       done('[]')
-      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [] }))
+      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toMatchObject({ running: false, found: [] }))
     } finally { runner.side = async () => answers.shift() ?? '[]' }
   })
 })

@@ -36,6 +36,7 @@ import { RECHECK_MS } from './agentCi.js'
 import { lastCrash } from './agentCrash.js'
 import { noteCrash } from './appHistory.js'
 import { clip } from './agentPolicy.js'
+import { answerHead, type ReviewDoubt } from './agentCentralReview.js'
 import { unseenNames } from './specMerge.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
 import { keepWakes, loudWakes, restoreWakes, wakeTextOf, wakesOf, type Wake, type WakeState } from './agentCentralWake.js'
@@ -345,10 +346,11 @@ export class CentralChats extends TalkChats {
     return c
   }
 
-  /** 깊은 검토가 끝났다 (agentCentralReview.ts): 확인된 것 · 보류로 거절한 합치기 · 실패만 중앙을 깨운다 */
-  protected override reviewed(c: Stored, found: string[], error?: string, unseen: readonly string[] = []): void {
-    if (this.takesReview(c, found, error, unseen)) return // 맡긴 명세의 조각 (agentEntrust.ts)
-    this.note(c.id, { kind: 'review', text: found.join('\n'), ...(error && { log: error }), ...(unseen.length && { unseen: unseenNames(unseen) }) }, `review:${c.id}:${this.w().seen.size}`)
+  /** 깊은 검토가 끝났다 (agentCentralReview.ts): 확인된 것 · 깨끗하다고 볼 수 없는 것 · 보류로 거절한 합치기 · 실패만 중앙을 깨운다 */
+  protected override reviewed(c: Stored, found: string[], error?: string, unseen: readonly string[] = [], doubt?: ReviewDoubt): void {
+    if (this.takesReview(c, found, error, unseen, doubt)) return // 맡긴 명세의 조각 (agentEntrust.ts)
+    this.note(c.id, { kind: 'review', text: found.join('\n'), ...(error && { log: error }), ...(unseen.length && { unseen: unseenNames(unseen) }),
+      ...(doubt?.unread.length && { unread: doubt.unread.map(answerHead).join('\n  ') }), ...(doubt?.dropped.length && { dropped: doubt.dropped.join('\n') }) },`review:${c.id}:${this.w().seen.size}`)
   }
 
   /** 고위험 PR을 앱이 저절로 합치지 않았다 (agentFeedbackTick.ts, 12/1): 중앙이 독립 검토와 브리핑을 시작하게 깨운다 */

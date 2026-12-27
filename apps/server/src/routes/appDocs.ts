@@ -2,7 +2,7 @@
 import path from 'node:path'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import * as C from '@rw/core/contract/appDocs'
-import { DevStatusQuery, DevStatusReply, DocSearch, DocSearchQuery } from '@rw/core/contract/devStatus'
+import { DevStatusQuery, DevStatusReply, DocSearch, DocSearchQuery, FileWorksQuery, FileWorksReply } from '@rw/core/contract/devStatus'
 import { outsideApp } from '../adminApp.js'
 import { appDocsReader, type PendingDocs } from '../appDocs.js'
 import { appDocsChecker } from '../appDocsCheck.js'
@@ -11,7 +11,7 @@ import { appDocsWriter } from '../appDocsWrite.js'
 import type { AppWork } from '../appWorktree.js'
 import { appFile } from '../agentPaths.js'
 import { parseBody, replies } from '../contract.js'
-import { devStatus, searchDocs, statusChats } from '../devStatus.js'
+import { devStatus, fileWorksOf, searchDocs, statusChats } from '../devStatus.js'
 import { machineName } from '../backup.js'
 import { git } from '../git.js'
 import { guideDocs } from '../agentEnvironments.js'
@@ -75,10 +75,18 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
   const feedback = (): number | null => {
     try { return turns?.() ?? null } catch { return null }
   }
+  const noStatus = () => new WorkbenchError(404, t('개발 현황은 앱을 개발하는 사람이 설치한 앱에서만 볼 수 있습니다. 이 앱에는 없습니다', 'The development status is only available in the app developer’s installation. This app does not have it'))
+  // 파일을 고치기 전에 그 파일을 고치는 다른 일을 본다 (12/27): dev_status의 files, pnpm agent:dev-status <파일>, 중앙의 새 대화 열기
+  app.get('/api/app-docs/works', replies(FileWorksReply), async (req): Promise<FileWorksReply> => {
+    const q = parseBody(FileWorksQuery, req.query), chats = statusChats(ctx.agentChats?.list() ?? [])
+    const r = await fileWorksOf(docs, { files: q.files.split('\n').map((f) => f.trim()).filter(Boolean), chats, at: new Date().toISOString(), not: q.branch ?? chats.find((c) => c.id === q.chat)?.branch, max: q.max })
+    if (!r) throw noStatus()
+    return r
+  })
   app.get('/api/app-docs/status', replies(DevStatusReply), async (req): Promise<DevStatusReply> => {
     const q = parseBody(DevStatusQuery, req.query)
     const r = await devStatus(docs, { chats: statusChats(ctx.agentChats?.list() ?? []), feedback: feedback(), at: new Date().toISOString() }, q.name)
-    if (r === undefined) throw new WorkbenchError(404, t('개발 현황은 앱을 개발하는 사람이 설치한 앱에서만 볼 수 있습니다. 이 앱에는 없습니다', 'The development status is only available in the app developer’s installation. This app does not have it'))
+    if (r === undefined) throw noStatus()
     if (!r) throw new WorkbenchError(404, t('개발 현황에 없는 갈래 이름입니다', 'No such section in the dev status'))
     return r
   })
