@@ -13,9 +13,8 @@ import { qk } from './queries'
 import { go } from './router'
 import { useDismiss } from './useDismiss'
 import { Button } from './parts/Button'
-import { BoardError, KidsSection, TurnSection, useBoard } from './WorkBoard'
+import { BoardError, boardShown, hasTurn, RelatedSection, TurnSection, useBoard } from './WorkBoard'
 import { WorkSection } from './WorkNote'
-import { workShown } from './workNoteRows'
 
 /** 중앙 대화가 아직 없을 때 여는 화면의 주소 id (#/agent/central) */
 export const CENTRAL_PAGE = 'central'
@@ -87,21 +86,21 @@ export function ChatListError({ rid }: { rid?: string }) {
 }
 
 /**
- * 중앙의 작업 현황 (11/19 피드백 "뭐가 남아있고, 뭐가 정체되어 있는지", 12/23 명세 127): 내 차례 → 관리하는 대화 (WorkBoard.tsx).
+ * 중앙의 작업 현황 (11/19 피드백 "뭐가 남아있고, 뭐가 정체되어 있는지", 12/23 명세 127): 내 차례(WorkBoard.tsx) → 작업 목록(WorkNote.tsx, 맡긴 일도 여기에).
  * 줄은 서버가 대화를 바꿀 때마다(차례 끝 · 허락 · CI · 합침 · 사용자 고름) 바로 바뀐다.
  * titled=false: 오른쪽 사이드바 머리줄이 이미 「작업 현황」이라 제목을 뺀다 (11/29)
  */
 export function CentralBoard({ onPick, titled = true }: { onPick?(): void; titled?: boolean }) {
   const id = useCentralId(), chat = useChat(id ?? '', !!id).data
-  const { rows, work, error } = useBoard(id)
+  const { rows, board, now, error } = useBoard(id)
   if (!chat) return null
   return <div className="cb-board" data-ui="작업 현황">
     {titled && <h3 className="cb-head">{t('작업 현황', 'Work status')}</h3>}
     <TurnSection chat={chat} rows={rows} onPick={onPick} />
-    <WorkSection chat={chat.id} work={work} onPick={onPick} />
-    <KidsSection chat={chat.id} rows={rows} onPick={onPick} />
+    <WorkSection chat={chat.id} board={board} who="central" turn={hasTurn(chat)} now={now} onPick={onPick} />
+    <RelatedSection board={board} now={now} onPick={onPick} />
     {error ? <BoardError error={error} />
-      : !rows.length && !workShown(work) && <span className="muted ac-hint">{t('관리하는 대화가 없습니다. 중앙에게 말하면 하위 대화를 열어 여기에 한 줄씩 보입니다', 'No managed conversations. Ask Central and each sub-conversation shows here as a row')}</span>}
+      : !boardShown(board, now) && <span className="muted ac-hint">{t('아직 작업이 없습니다. 중앙에게 말하면 작업이 여기에 한 줄씩 보입니다', 'No work yet. Ask Central and each piece of work shows here as a row')}</span>}
   </div>
 }
 

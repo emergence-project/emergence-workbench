@@ -13,6 +13,12 @@ export abstract class AgentChatsView extends AgentChatsRun {
     const r = this.deps.holding?.() ? undefined : this.roomNow()
     return r && !r.ok ? r.why : undefined
   }
+  /** 지금 도는 수 · 줄 선 수와 까닭 (읽기만, routes/settingsNow.ts). 도는 수는 동시 실행 수로 세는 것이다. restart = 앱이 다시 시작하기를 기다림 */
+  loadView(): { running: number; queued: number; why?: QueueWhy | 'restart' } {
+    const queued = this.queue.length
+    const why = !queued ? undefined : this.deps.holding?.() ? 'restart' as const : this.queueWhy()
+    return { running: this.loadNow().live, queued, ...(why && { why }) }
+  }
   private toldWhy?: QueueWhy
   /** 줄 선 까닭이 바뀌었으면(메모리 → CPU) 화면에 알린다. 여유를 다시 잴 때마다 부른다 */
   tellQueue(): void {

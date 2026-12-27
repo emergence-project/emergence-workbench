@@ -18,7 +18,7 @@ import { DocView, pencilOpens, wayWords } from './DocView'
 import { askEdit, discardDraft, docDraft, docDrafts, doneAsking, dropDraft, editAsked, joinDraft, keepDraft, takeBack } from './drafts'
 import { docsModel } from './model'
 import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
-import { answerPlace } from './Ask'
+import { answerPlace, AskOptions, optionQuestion } from './Ask'
 import { AskPage, TodoPage } from './StatusPages'
 import { posOf } from './text'
 import { docTurns, turnCount } from './turns'
@@ -365,10 +365,21 @@ describe('답 · 할 일 (C15 · C43 · C49)', () => {
     expect(answerPlace({ id: '73#Q2', to: { kind: 'todo', id: '73' } })).toEqual({ path: TODO_FILE, id: 'Q2', todo: '73' })
     expect(answerPlace({ id: `${SPEC}#Q`, to: { kind: 'doc', path: SPEC, from: 'chat:c' } })).toEqual({ path: SPEC, from: 'chat:c', id: 'Q' })
   })
-  it('선택지를 고르거나 다르게 답하고, 공개된다는 말이 있다', () => {
+  it('선택지 줄은 펴기만 하고, 답하기와 물어보기는 펴진 곳의 단추다', () => {
+    const options = (o: { can?: boolean; onAsk?: () => void; opened?: string }) => draw(<AskOptions options={ask.options} can busy={false} onPick={() => {}} {...o} />)
+    const shut = options({ onAsk: () => {} }), open = options({ onAsk: () => {}, opened: '나' })
+    expect(shut.match(/data-ui="선택지 줄"[^>]*aria-expanded="false"/g)).toHaveLength(2)
+    expect(shut).not.toContain('data-ui="선택지 고르기"')
+    expect(button(open, '선택지 고르기')).toContain('data-ui-item="나"')
+    expect(button(open, '선택지 물어보기')).toBeDefined()
+    expect(button(options({ opened: '나' }), '선택지 물어보기')).toBeUndefined()
+    expect(options({ can: false, opened: '나' })).not.toContain('<button')
+    expect(optionQuestion('무엇으로 할까?', '가')).toMatch(/「무엇으로 할까\?」의 선택지 「가」를 .*아직 고른 것은 아닙니다/)
+  })
+  it('선택지를 보이고 다르게 답할 수 있고, 공개된다는 말이 있다', () => {
     put()
     const html = draw(<AskPage model={model()} id={ask.id} />)
-    expect(html.match(/data-ui="선택지 고르기"/g)).toHaveLength(2)
+    expect(html.match(/data-ui="선택지 줄"/g)).toHaveLength(2)
     expect(button(html, '답하기')).toContain('disabled')
     expect(html).toContain('공개 저장소에 올라갑니다')
   })

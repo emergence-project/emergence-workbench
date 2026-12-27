@@ -180,7 +180,9 @@ export const foldersLost = (was: ChatFolders, now: ChatFolders): boolean =>
 const TOOL_DIRS = ['.local/share/uv/python', '.local/share/uv/tools', '.local/pipx', '.local/share/pipx', '.local/share/gem/ruby', '.gem/ruby', '.local/share/mise/installs', '.local/share/pnpm', '.local/share/fonts', '.local/lib',
   '.elan', '.rustup', '.cargo/registry', '.cargo/git', '.nvm/versions', '.volta', '.bun', '.pyenv', '.rbenv', '.asdf', '.sdkman/candidates', '.juliaup', '.julia/juliaup', '.julia/packages', '.julia/artifacts', '.julia/compiled', '.julia/registries', '.julia/environments',
   '.opam', '.ghcup', '.npm-global', 'go/bin', 'go/pkg', 'miniconda3', 'miniforge3', 'mambaforge', 'anaconda3', '.TinyTeX',
-  'Library/TinyTeX', 'Library/texlive', 'Library/texmf', 'Library/Fonts', 'Library/Python', 'Library/pnpm', 'Library/Caches/ms-playwright', '.cache/ms-playwright']
+  'Library/TinyTeX', 'Library/texlive', 'Library/texmf', 'Library/Fonts', 'Library/Python', 'Library/pnpm', 'Library/Caches/ms-playwright', '.cache/ms-playwright',
+  // Corepack이 받은 pnpm · yarn을 두는 곳: 닫으면 받아 둔 판이 있어도 pnpm이 EPERM으로 시작하지 못한다
+  '.cache/node/corepack']
 
 let texAt: { path: string; root: Promise<string | undefined> } | undefined
 /** 이 컴퓨터의 TeX 뿌리 (kpsewhich에게 묻는다). PATH가 바뀔 때만 다시 묻는다 */

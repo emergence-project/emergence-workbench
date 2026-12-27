@@ -36,3 +36,15 @@ export const svgHtml = (n: ReactNode): string => Array.isArray(n) ? n.map(svgHtm
   : isValidElement<{ children?: ReactNode }>(n) ? `<${String(n.type)}${Object.entries(n.props).filter(([k]) => k !== 'children').map(([k, v]) => ` ${k === 'strokeWidth' ? 'stroke-width' : k}="${String(v)}"`).join('')}>${svgHtml(n.props.children)}</${String(n.type)}>` : ''
 /** 같은 기호를 HTML 글로 그리는 곳(노트 본문)에 */
 export const linkMarkHtml = (kind: LinkMarkKind): string => `<span class="ico link-mark" aria-hidden="true">${svgHtml(MARK[kind])}</span>\u2060`
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
+/**
+ * 노트 글의 [[개념노트]] 칩 (12/27): 읽기 화면(.ob-link)과 바로 보기(.cm-wikilink)가 같이 쓴다.
+ * 보이는 글을 원문과 글자 그대로 견주어 기록 · 제안을 붙이므로(recordAnchors.ts) 단어 잇기(U+2060)를 넣지 않는다.
+ * 대신 기호와 첫 글자(수식 자리표시면 그 전체)를 한 줄로 묶는다
+ */
+export function conceptLinkHtml(name: string, attrs: string): string {
+  const head = /^(?:\u0001\d+\u0001|[^])/u.exec(name)?.[0] ?? ''
+  const icon = `<span class="ico link-mark" aria-hidden="true">${svgHtml(MARK.concept)}</span>`
+  return `<span ${attrs}><span class="link-head">${icon}${esc(head)}</span>${esc(name.slice(head.length))}</span>`
+}

@@ -439,14 +439,20 @@ describe('Claude 계정', () => {
     expect(accountEnv(book, pinned)).toEqual({})
   })
 
-  it('기본 계정: 중앙 밖의 모든 대화가 따르고, 이 컴퓨터를 고른 중앙 · 대화는 이 컴퓨터 폴더로 못 박는다', () => {
+  it('기본 계정: 중앙 밖의 모든 대화가 따르고, 이 컴퓨터를 고른 중앙 · 대화에는 폴더를 못 박지 않고 빈 값으로 알린다', () => {
+    vi.stubEnv('CLAUDE_CONFIG_DIR', undefined)
     const a = make()
     const id = a.add('Pro').accounts[1]!.id
     a.setRole('central', 'default')
     const s = a.setRole('base', id)
     expect(s.base).toBe(id)
     expect(s.roles).toEqual({ central: 'default', feedback: id, app: id, project: id, sub: id, record: id })
-    expect(a.env(undefined)).toEqual({ CLAUDE_CONFIG_DIR: path.join(tmp, 'home', '.claude') })
+    // 기본 폴더(~/.claude)로 적으면 Claude Code가 다른 키체인 항목에서 로그인을 찾는다 (12/27 피드백 「이 컴퓨터」)
+    expect(a.env(undefined)).toEqual({ CLAUDE_CONFIG_DIR: '' })
+    // 서버가 폴더를 받고 떴으면 그 폴더가 이 컴퓨터 계정이다
+    vi.stubEnv('CLAUDE_CONFIG_DIR', '/elsewhere')
+    expect(a.env(undefined)).toEqual({ CLAUDE_CONFIG_DIR: '/elsewhere' })
+    vi.unstubAllEnvs()
     expect(a.remove(id).base).toBe('default')
     expect(a.env(undefined)).toEqual({})
   })

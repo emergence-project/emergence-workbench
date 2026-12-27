@@ -35,6 +35,7 @@ import { noteGone } from './noteGone'
 import { josa, plural, revealLabel, t } from './i18n'
 import { flash } from './flash'
 import { Button } from './parts/Button'
+import { Tag } from './parts/Tag'
 import { TexMissingAsk, templateUse } from './texStatus'
 import { Banner } from './parts/Banner'
 import { PaneHead } from './parts/PageHead'
@@ -402,7 +403,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
         </>,
       }}
       head={titleDraft === null && <NoteHead title={title} editing={false}>
-        {!row && info && info.name !== title && <span className="nk-tag" title={info.name}>{info.name}</span>}
+        {!row && info && info.name !== title && <Tag label line className="nk-tag" title={info.name}>{info.name}</Tag>}
       </NoteHead>}
       banner={<><DraftOffer saver={saver} onRestore={(d) => { saver.restore(d); editor.current?.replaceContent(d.text) }} />{info?.needsBodyOnly && file === info.main && stripped !== info.key && (
           // 10/4 15:41 피드백: 머리와 제목·저자는 노트에 두지 않고 앱이 컴파일·내보내기 때 붙인다
@@ -476,7 +477,7 @@ export function ManuscriptPdfTab({ rid, info, rapi, onSaved, active, pairedEdito
   return (
     <div className="ws-doc pdf-tab" data-ui="원고 PDF">
       <PaneHead ui="머리줄">
-        <span className="crumb">{info && <span className="nk-tag">{NOTE_KIND_LABEL[info.kind]}</span>} PDF · <b>{info?.name ?? t('원고', 'Manuscript')}</b></span>
+        <span className="crumb">{info && <Tag line>{NOTE_KIND_LABEL[info.kind]}</Tag>} PDF · <b>{info?.name ?? t('원고', 'Manuscript')}</b></span>
         <span className="sp" />
         {s.compiling ? <span className="pdf-state">{t('컴파일 중…', 'Compiling…')}</span> : status?.lastCompile?.ok === false && <span className="pdf-state bad" title={errs.slice(0, 8).map((p) => `${p.file}:${p.line} ${p.message}`).join('\n')}>{errs.length ? t(`! 오류 ${errs.length}`, `! Errors ${errs.length}`) : t('! 컴파일 오류', '! Compile error')}</span>}
         {!pairedEditor && <Button primary className="btn-icon" disabled={!info || s.compiling || pending} aria-label={t(`컴파일 — ${info?.name ?? '원고'}`, `Compile: ${info?.name ?? 'manuscript'}`)} title={t(`컴파일 — ${info?.name ?? '원고'}`, `Compile: ${info?.name ?? 'manuscript'}`)}

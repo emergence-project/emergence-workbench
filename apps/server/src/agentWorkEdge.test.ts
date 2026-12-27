@@ -96,7 +96,9 @@ describe('작업 설명의 가장자리', () => {
 
   it('중앙은 여는 안내에서 work_note 안내를 한 번만 받는다', () => {
     expect(CENTRAL_BRIEF).not.toContain(WORK_BRIEF)
-    expect(CENTRAL_BRIEF).toContain('stage handed')
+    // 맡긴 일도 목록에 두고 맡은 대화를 잇는다 (12/27: 옛 안내는 「stage handed」로 목록에서 뺐다)
+    expect(CENTRAL_BRIEF).toContain('pass the item\'s id as work to chat_open')
+    expect(CENTRAL_BRIEF).not.toContain('stage handed')
     const brief = briefFor({ rid: CENTRAL_RID, title: '중앙', scope: { kind: 'all' }, write: 'read', mode: 'edit', others: [], agent: 'claude-code', parent: false, boxed: false })
     expect(brief.split(WORK_BRIEF)).toHaveLength(2)
   })

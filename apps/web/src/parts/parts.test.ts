@@ -12,6 +12,8 @@ const USE: Record<string, string> = {
   'pane-head': 'PaneHead · PageHead', 'sec-head': 'SecHead',
   // 띄우는 메뉴 · 고르기 (12/14): 자리 안에 그리면 넘친 것을 자르는 패널 · sticky 머리줄에 잘린다. 띄움 층이 body에 띄우고 창 안에 자리를 잡는다
   menu: 'Popover · MoreMenu',
+  // 칩 규칙 (12/27): 화면마다 칩을 새로 그려 같은 개념노트 링크가 네 모양이 됐다
+  'doc-chip': 'LinkChip', 'link-chip': 'LinkChip', 'pop-chip': 'PickChip · MoreMenu', chip: 'LinkChip · PickChip · Tag',
 }
 const SRC = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 
