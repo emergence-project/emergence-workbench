@@ -58,7 +58,7 @@ return current && rid
       })()
       : route.page === 'statement' ? [{ label: t('진술', 'Statement') }, { label: (() => { const x = summary?.statements.find((y) => y.id === route.sid); return x ? shortLabel(x) : route.sid })() }]
         : [{ label: PAGE_LABEL[route.page] ?? t('첫 화면', 'Start') }])]
-  : route.page === 'kmap' ? [{ label: PAGE_LABEL.library!, to: { page: 'library' as const } }, { label: PAGE_LABEL.kmap! }]
+  : route.page === 'kmap' || route.page === 'review' ? [{ label: PAGE_LABEL.library!, to: { page: 'library' as const } }, { label: PAGE_LABEL[route.page]! }]
   : route.page === 'about' && route.part ? [{ label: PAGE_LABEL.docs!, to: { page: 'docs' as const } }, ...(about ? aboutCrumb(about, route.part, route.anchor) : [])]
   : route.page === 'about' ? [{ label: PAGE_LABEL.docs! }]
   : [{ label: PAGE_LABEL[route.page] ?? 'Emergence Workbench' }]

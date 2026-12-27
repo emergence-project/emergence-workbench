@@ -68,7 +68,9 @@ img.rv-del, canvas.rv-del { outline-color: var(--paint-pink); }
 .rvp-item :is(.rvp-say, .kcard-thread) .name-tag { color: var(--text); font-weight: var(--fw-medium); }
 .rvp-item :is(.rvp-say, .kcard-thread) :is(p, .memo-text) { margin: 0; }
 .rvp-reply { cursor: default; }
-.rvp-reply > .kcard-thread-head { height: 9px; }
+/* 답글 입력란도 상자라 「ㄴ」이 상자 왼쪽 변까지 닿는다 (12/28) */
+.rvp-reply > .kcard-thread-head { height: 0; }
+.kcard-thread > .kcard-thread-say.rvp-reply::before { width: var(--sp-4); height: 18px; }
 .rvp-fail { margin: var(--sp-1) var(--sp-2); }
 .ns-sent { margin: var(--sp-1) 0 0; }
 .ns-empty { margin: var(--sp-2); }
