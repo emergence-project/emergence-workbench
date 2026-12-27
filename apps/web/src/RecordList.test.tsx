@@ -53,6 +53,16 @@ describe('기록 화면의 칸에서 펼친 카드 (12/26)', () => {
   it('접는 카드가 아니면 답은 예전처럼 접혀 있다', () => {
     expect(opened({ state: '답함', answers: [answer] }, false, false)).not.toContain('줄 19')
   })
+  it('첫 줄 제목의 링크 · 수식 · 굵은 글씨를 본문처럼 그린다 (12/27 피드백 09:15)', () => {
+    const first = 'See [Note A](https://example.org/a) and $x^2$ **now**'
+    for (const [kind, body] of [['메모', `${first}\n둘째 줄`], ['질문', `@codex ${first}\n둘째 줄`], ['할 일', `${first}\n둘째 줄`], ['할 일', first]] as const) {
+      const h = opened({ kind, body }), title = h.slice(h.indexOf('record-todo-title'), h.includes('record-todo-rest') ? h.indexOf('record-todo-rest') : undefined)
+      expect(title).toContain('href="https://example.org/a"')
+      expect(title).toContain('class="katex"')
+      expect(title).toContain('<strong>')
+      expect(title).not.toMatch(/\]\(|\$x|\*\*/)
+    }
+  })
   it('할 일에 붙은 전환 기록은 답으로 그리지 않는다', () => {
     expect(opened({ kind: '할 일', answers: [{ by: '앱', at: '2026-10-01 09:00', body: '작업으로 전환했습니다: workbench/tasks/x.md' }] })).not.toContain('전환했습니다')
   })
