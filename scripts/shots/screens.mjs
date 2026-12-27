@@ -70,6 +70,9 @@ export const DEFAULT_SCREENS = [
   // 지침 파일 탭 (명세 126): 규칙 아래 파일 줄 · 잠그기 · 연필, 연필을 누른 원문
   ['guide-file', '#/r/{rid}/f/workbench%2Frules%2Fwriting-style.md', '지침 잠금'],
   ['guide-file-edit', '#/r/{rid}/f/workbench%2Frules%2Fwriting-style.md', '지침 원문', '[data-ui="지침 고치기"]'],
+  // 파일 탭 (12/27): 글 파일을 연필로 그 자리에서 고친다
+  ['repo-file', '#/r/{rid}/f/workbench%2Fresearch.yaml', '파일 고치기'],
+  ['repo-file-edit', '#/r/{rid}/f/workbench%2Fresearch.yaml', '파일 고치는 칸', '[data-ui="파일 고치기"]'],
   // 저장소 쪽 (10/28: 저장소와 파일을 합침, 나무는 왼쪽 사이드바 목차 탭). info-repo는 「자세히」를 펼친 모습
   ['info-repo', '#/r/{rid}/repo', '저장소 정보', '[data-ui="저장소 상태 줄"] > .btn'],
   ['info-files', '#/r/{rid}/files', '파일 나무'],

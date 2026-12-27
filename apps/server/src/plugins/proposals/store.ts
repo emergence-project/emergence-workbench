@@ -6,7 +6,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import {
-  ANSWER_DIR, answerBlock, levelOf, parseReportFile, RAISE_MAX, REPORT_DIR, REPORT_ID, reportBlock, reportFeedbackText, reportIdOf,
+  ANSWER_DIR, answerBlock, levelOf, parseReportFile, REPORT_DIR, REPORT_ID, reportBlock, reportFeedbackText, reportIdOf,
   replayReports, sameOpenReport, SCREEN_DIR, screenBlock, screeningsOf, stampOf,
 } from '@rw/core/plugins/proposals'
 import { type Report, type ReportAnswerBody, type ReportBody, type ReportSaved, type ScreenItem } from '@rw/core/contract/proposals'
@@ -82,7 +82,7 @@ function redoBlock(r: Report, chat: string, check: ScreenCheck): string | null {
 }
 
 /**
- * 검수 판정 (feedback_screen, 검수 대화만). 하나라도 맞지 않으면 아무것도 쓰지 않는다.
+ * 검수 판정 (feedback_screen, 검수 대화만). 하나라도 맞지 않으면 아무것도 쓰지 않는다. 올림의 수에는 한도가 없다(12/28 사용자 결정).
  * 검수 대기(검수 전 · 보류)가 아닌 보고는, 이 대화의 판정을 사용자가 이 대화에서 틀렸다고 한 뒤에만 다시 판정한다(redoBlock, 12/2 피드백 「검수 대화」)
  */
 export function screenReports(fbDir: string, chat: string, items: ScreenItem[], now = new Date(), check: ScreenCheck = {}): { saved: number; raised: number } {
@@ -106,16 +106,12 @@ export function screenReports(fbDir: string, chat: string, items: ScreenItem[], 
     if (s.verdict === '합침' && !s.into) problems.push(t(`${s.id}: 합침에는 합칠 곳(into: 보고 id 또는 피드백 키)이 필요합니다`, `${s.id}: merge needs into (a report id or feedback key)`))
     if (s.verdict === '합침' && s.into && check.closed?.(s.into.trim())) problems.push(t(`${s.id}: ${s.into.trim()}은 반영이 끝난 피드백이라 합치지 않습니다(합치면 사용자에게 다시 오지 않습니다). 같은 문제가 남아 있으면 올리고 까닭에 그 키를 적으세요`, `${s.id}: ${s.into.trim()} is a feedback item already done; do not merge into it (the user would never see this again). If the problem is still there, raise it and name that key in the reasons`))
   }
-  // 올림은 검수 한 번(한 검수 대화)에 다섯까지: 사용자에게 가는 양을 묶는다 (다시 판정하는 보고의 앞 올림은 빼고 센다)
-  const raisedBefore = all.filter((r) => r.screen?.chat === chat && r.screen.verdict === '올림' && !seen.has(r.id)).length
-  const raised = items.filter((s) => s.verdict === '올림').length
-  if (raisedBefore + raised > RAISE_MAX) problems.push(t(`올림은 검수 한 번에 ${RAISE_MAX}건까지입니다 (이미 ${raisedBefore}건). 중요한 것만 올리고 나머지는 보류하거나 거르세요`, `At most ${RAISE_MAX} raised per screening (already ${raisedBefore}). Raise only the important ones; hold or drop the rest`))
   if (problems.length) throw new WorkbenchError(400, problems.join('\n'))
   const when = stampOf(now)
   const dir = path.join(fbDir, SCREEN_DIR)
   const verdictOf = (id: string) => (redo.has(id) ? all.find((x) => x.id === id)?.screen?.verdict : undefined)
   append(dir, when.date, items.map((s) => screenBlock(when, nonce(), chat, s, verdictOf(s.id), check.byUser)).join('\n\n'))
-  return { saved: items.length, raised }
+  return { saved: items.length, raised: items.filter((s) => s.verdict === '올림').length }
 }
 
 /** 이 보고를 받아 만든 피드백 항목의 키 (둘 이상이면 가장 먼저 만든 것) */

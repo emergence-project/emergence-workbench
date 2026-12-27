@@ -117,7 +117,7 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
     on = false; const free = await open('p'); await idle(free); const n = seen.length
     fs.writeFileSync(path.join(dir, 'AGENTS.md'), LOCK); await say(free, 2); expect(seen).toHaveLength(n)
   })
-  it('commit_files: 다른 대화가 고치는 중인 파일은 거절하고, 이 대화가 고친 기록이 없는 파일은 답에 적는다 (PR 4)', async () => {
+  it('file_commit: 다른 대화가 고치는 중인 파일은 거절하고, 이 대화가 고친 기록이 없는 파일은 답에 적는다 (PR 4)', async () => {
     chats = new AgentChats({ dir, runner, others: { codex: runner }, limit: 4, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, folders: (c) => sets[c.rid]! })
     execFileSync('git', ['init', '-q'], { cwd: dir })
     for (const [k, v] of [['user.name', 't'], ['user.email', 't@example.com']]) execFileSync('git', ['config', k!, v!], { cwd: dir })

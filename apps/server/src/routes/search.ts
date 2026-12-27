@@ -12,7 +12,7 @@ import type { RouteContext } from './context.js'
 export function registerSearch(app: FastifyInstance, ctx: RouteContext): void {
   const { registry, recordsRoot } = ctx
   /** 검색 창을 열 때 한 번: 고를 수 있는 것의 이름 목록. 찾기는 화면에서 바로 한다 (개념노트 본문은 /api/concepts/list?q=, 기록은 아래 /api/search/records) */
-  // papers=1이면 references.bib의 논문도 (MCP search_library). 읽지 못하면 빈 목록이 아니라 오류로 답한다.
+  // papers=1이면 references.bib의 논문도 (MCP library_search). 읽지 못하면 빈 목록이 아니라 오류로 답한다.
   // 없으면 논문과 문헌노트를 뺀다: 검색 창은 그것을 아래 /api/search/papers로 찾는다
   app.get<{ Querystring: { papers?: unknown } }>('/api/search/catalog', replies(C.SearchCatalog), async (req): Promise<C.SearchCatalog> => {
     const items = searchCatalog(registry, (await ctx.libraryReads.library()).notes)
@@ -48,7 +48,7 @@ export function registerSearch(app: FastifyInstance, ctx: RouteContext): void {
   })
   /**
    * 본문 찾기 (명세 87 PR 3): 모든 프로젝트의 노트 · 계산 노트 · 원고(md · tex)와 일지 본문을 줄 단위로. 맞은 곳마다 프로젝트 · 파일 · 줄 번호 · 앞뒤 한 줄.
-   * 기록 찾기처럼 바뀐 파일만 다시 읽는 캐시 위에서 찾을 때마다 찾는다. MCP search_text도 이 경로를 쓴다
+   * 기록 찾기처럼 바뀐 파일만 다시 읽는 캐시 위에서 찾을 때마다 찾는다. MCP note_search도 이 경로를 쓴다
    */
   app.get<{ Querystring: { q?: unknown; limit?: unknown } }>('/api/search/text', replies(C.TextSearch), async (req): Promise<C.TextSearch> => {
     const one = (v: unknown) => (typeof v === 'string' ? v : '')

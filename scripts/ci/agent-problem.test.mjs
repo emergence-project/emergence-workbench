@@ -19,9 +19,9 @@ test('끈 명령은 흐름을 쓰지 않고, 대신 쓸 것을 한 줄로 알린
       const r = run('ko', ...args)
       assert.equal(r.status, 1)
       assert.equal(r.stdout, '')
-      assert.match(r.stderr, /^pnpm agent:problem은 껐습니다\. .*「작업」.*report_task.*problems · problem_read.*workbench\/problems\/.*\n$/)
+      assert.match(r.stderr, /^pnpm agent:problem은 껐습니다\. .*「작업」.*task_report.*problems · problem_read.*workbench\/problems\/.*\n$/)
     }
-    assert.match(run('en', tmp).stderr, /^pnpm agent:problem is off\. .*report_task.*problems · problem_read.*workbench\/problems\/.*\n$/)
+    assert.match(run('en', tmp).stderr, /^pnpm agent:problem is off\. .*task_report.*problems · problem_read.*workbench\/problems\/.*\n$/)
     assert.deepEqual(fs.readdirSync(path.join(tmp, 'workbench')), ['research.yaml'])
   } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
 })

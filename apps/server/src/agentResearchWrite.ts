@@ -78,7 +78,7 @@ export function judgeResearchWrite(ctx: PolicyCtx, paths: string[], planTool: st
     return {
       kind: 'deny',
       reason: t('파일을 바로 고치는 것은 막혀 있습니다. 노트는 앱을 거쳐(수정 검토) 고칩니다', 'Editing files directly is blocked; notes are changed through the app (agent edit review)'),
-      message: 'Editing files directly is disabled in this conversation. Change notes with the workbench MCP tool edit_note (read_note first, pass its hash as baseHash). For anything else, tell the user what should change and where.',
+      message: 'Editing files directly is disabled in this conversation. Change notes with the workbench MCP tool note_edit (note_read first, pass its hash as baseHash). For anything else, tell the user what should change and where.',
     }
   }
   if (ctx.mode === 'plan' && !ctx.planOk) return { kind: 'deny', reason: t('계획을 승인하기 전이라 고치지 않습니다', 'Not changed before the plan is approved'), message: `Plan first: do not change anything yet. When your plan is ready, call ${planTool} with the plan; the user approves it in the app, then you can make the changes.` }

@@ -133,9 +133,9 @@ describe('library_check', () => {
 })
 
 // 가짜 목록이 아니라 실제 라이브러리 폴더에서 찾는다 (12/26 피드백: 논문을 하나도 찾지 못함)
-describe('search_library', () => {
+describe('library_search', () => {
   const ids = async (query: string, kind?: string) => {
-    const r = await call('search_library', { query, ...(kind && { kind }) })
+    const r = await call('library_search', { query, ...(kind && { kind }) })
     expect(r.error, r.text).toBe(false)
     return (JSON.parse(r.text) as { id: string }[]).map((i) => i.id)
   }
@@ -165,12 +165,12 @@ describe('search_library', () => {
     const bib = path.join(lib, 'references.bib')
     fs.rmSync(bib)
     fs.symlinkSync(path.join(lib, 'gone.bib'), bib)
-    const dangling = await call('search_library', { query: 'peeling', kind: 'paper' })
+    const dangling = await call('library_search', { query: 'peeling', kind: 'paper' })
     expect(dangling.error).toBe(true)
     expect(dangling.text).toContain('references.bib')
     fs.rmSync(bib)
     fs.mkdirSync(bib)
-    expect((await call('search_library', { query: 'peeling' })).error).toBe(true)
+    expect((await call('library_search', { query: 'peeling' })).error).toBe(true)
     expect(() => withLibraryPapers([], undefined)).toThrow()
   })
 

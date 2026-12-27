@@ -21,8 +21,8 @@ const guide = (from: string, code: string, moves: readonly VerificationBlock[], 
   `The user moved these blocks from project "${from}" into the library. Nothing is verified in the library yet: each has a claim in this task, and the user approves each again here.`,
   ...moves.map((b) => `- ${b.label}${b.label === main ? ' (C-01)' : ''} "${b.title}": ${b.claim ? `task ${b.claim.task}, claim ${b.claim.id} of project "${from}"` : 'never verified'}${b.lean ? `; Lean ${b.lean.name} in ${b.lean.file}` : ''}`),
   from === code ? 'The code already lives in this repository. Do not copy it; check it here and report.'
-    : `Move the code of these blocks into this repository: the Lean declarations with their @[claim "label"] attribute and everything they need, and the calculation scripts. Read the old task with read_task and project "${from}". Keep one definition in one place: after the check passes here, remove it from "${from}" and let that project import it (Lake require with a git revision, both on the same lean-toolchain and mathlib revision). If the versions differ, leave the old code there and say so in issues.`,
-  'Then run the calculations again with record_run and the Lean check with verification_check, and report the evidence on every claim of this task.',
+    : `Move the code of these blocks into this repository: the Lean declarations with their @[claim "label"] attribute and everything they need, and the calculation scripts. Read the old task with task_read and project "${from}". Keep one definition in one place: after the check passes here, remove it from "${from}" and let that project import it (Lake require with a git revision, both on the same lean-toolchain and mathlib revision). If the versions differ, leave the old code there and say so in issues.`,
+  'Then run the calculations again with task_run_add and the Lean check with verification_check, and report the evidence on every claim of this task.',
 ].join('\n')
 
 export interface PromoteWith { from: string; own: readonly VerificationBlock[]; code: string | undefined; check?: CheckAt | undefined; known: VerificationBlock[] }

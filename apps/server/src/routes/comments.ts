@@ -219,7 +219,7 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
   } })
   ;(app as unknown as { instructionQueue?: ClaudeQueue }).instructionQueue = queue
 
-  /** 에이전트가 쓴 답을 질문 · 지시 아래에 덧붙인다 (MCP answer_record, 10/15; 클라우드는 pnpm agent:answer가 같은 agentAnswer를 부른다) */
+  /** 에이전트가 쓴 답을 질문 · 지시 아래에 덧붙인다 (MCP record_answer, 10/15; 클라우드는 pnpm agent:answer가 같은 agentAnswer를 부른다) */
   app.post<{ Params: { rid: string; target: string; id: string } }>('/api/researches/:rid/comments/:target/:id/answers', replies(C.CommentFile), async (req): Promise<C.CommentFile> => {
     const { by, body } = parseBody(C.AgentAnswerBody, req.body)
     return agentAnswer(recordsRoot(req.params.rid), req.params.target, req.params.id, by, body)

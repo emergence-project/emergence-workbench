@@ -479,7 +479,7 @@ export function fillSection(body: string, heading: string, text: string, at: str
 }
 
 /**
- * 에이전트의 보고 (10/21, MCP report_task): 진행(working) 중인 일에만.
+ * 에이전트의 보고 (10/21, MCP task_report): 진행(working) 중인 일에만.
  * - proposal: 완료 조건 제안 → proposed (규칙 3.1 · 3.2)
  * - result: 결과 칸과 본문 두 절 → result (규칙 3.3). done은 쓰지 않는다(승인은 사용자만)
  * 머리말은 YAML 문서로 고쳐 쉼표 · 콜론에 깨지지 않는다.
@@ -533,7 +533,7 @@ export function reportTask(wb: Workbench, id: string, body: Report, now = new Da
 
 /**
  * 지금 상태 한 줄 (10/30, 오르카의 worktree 체크포인트): 에이전트가 일하는 도중 고비마다(가설 확인 · 반증, 막힘, 단계 전환) 덮어쓴다.
- * 끝 보고(report_task)와 일지 대신 작업 탭 줄 · 카드와 STATUS에 보인다. 진행 · 멈춤인 일에만. 한 줄로 줄인다
+ * 끝 보고(task_report)와 일지 대신 작업 탭 줄 · 카드와 STATUS에 보인다. 진행 · 멈춤인 일에만. 한 줄로 줄인다
  */
 export function checkpointTask(wb: Workbench, id: string, body: C.CheckpointBody, now = new Date()): Task {
   const t = readTask(wb, id)

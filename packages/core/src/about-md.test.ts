@@ -11,7 +11,7 @@ summary:
 code:
   - apps/web/src/AgentEditsPage.tsx
   - apps/server/src/agentEdits*.ts
-mcp: [edit_note, list_edit_reviews]
+mcp: [note_edit, edit_review_list]
 prs: [103, 137]
 ---
 <!-- ko -->
@@ -37,7 +37,7 @@ prs: [103, 137]
 describe('소개 절 파일 (.md)', () => {
   it('머리말과 두 언어 본문을 읽는다', () => {
     const m = parseAboutMd(SAMPLE)
-    expect(m).toMatchObject({ id: 'edits', title: { ko: '수정 검토', en: 'Edit review' }, mcp: ['edit_note', 'list_edit_reviews'], prs: [103, 137] })
+    expect(m).toMatchObject({ id: 'edits', title: { ko: '수정 검토', en: 'Edit review' }, mcp: ['note_edit', 'edit_review_list'], prs: [103, 137] })
     expect(m.summary).toEqual({ ko: '고친 곳을 문단마다 봅니다: 전과 후.', en: 'Review: before and after.' })
     expect(m.code).toEqual(['apps/web/src/AgentEditsPage.tsx', 'apps/server/src/agentEdits*.ts'])
     expect(m.ko.items.map(aboutLineText)).toEqual(['첫 항목 굵게 코드 링크 이어지는 줄', '둘째 `그대로`'])

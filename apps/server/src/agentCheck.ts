@@ -226,7 +226,7 @@ export function checkWorkbench(wb: Workbench): WorkbenchCheck {
     for (const c of [...parsed.comments, ...parsed.highlights]) {
       if (!c.noAuthor) continue
       const at = lines.findIndex((l) => l.startsWith(`## ${c.id} · `))
-      issue('error', rel(abs), at + 1, `기록 ${c.id}에 쓴 이가 없습니다. 기록은 MCP add_record(by)나 앱으로 쓰세요. 직접 썼다면 정보 줄에 "by": "<에이전트 이름>"을 적으세요.`, `Record ${c.id} has no author. Write records with MCP add_record (by) or the app. If you wrote it by hand, put "by": "<agent name>" in its info line.`)
+      issue('error', rel(abs), at + 1, `기록 ${c.id}에 쓴 이가 없습니다. 기록은 MCP record_add(by)나 앱으로 쓰세요. 직접 썼다면 정보 줄에 "by": "<에이전트 이름>"을 적으세요.`, `Record ${c.id} has no author. Write records with MCP record_add (by) or the app. If you wrote it by hand, put "by": "<agent name>" in its info line.`)
     }
   }
   return { files: files.size, diagnostics }

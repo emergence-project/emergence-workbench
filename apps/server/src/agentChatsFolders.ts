@@ -83,7 +83,7 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
       this.shut(c, s)
     }
   }
-  /** 앱이 대신 커밋하는 대화인가: 격리된 채 열려 있는 Codex 연구 대화 (그때만 commit_files 도구를 준다). 격리가 없으면 전처럼 명령의 판정을 거쳐 스스로 커밋한다 */
+  /** 앱이 대신 커밋하는 대화인가: 격리된 채 열려 있는 Codex 연구 대화 (그때만 file_commit 도구를 준다). 격리가 없으면 전처럼 명령의 판정을 거쳐 스스로 커밋한다 */
   commits(id: string): boolean { const c = this.chats.get(id); return !!c && !this.workOf(c) && c.rid !== CENTRAL_RID && c.write !== 'read' && this.sessions.get(id)?.codexNet !== undefined }
   async commitFiles(id: string, b: CommitFilesBody): Promise<FilesCommitted> {
     if (!this.commits(id)) throw new WorkbenchError(409, t('이 대화는 앱이 대신 커밋하지 않습니다', 'The app does not commit for this conversation'))

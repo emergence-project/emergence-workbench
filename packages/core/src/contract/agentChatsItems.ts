@@ -241,7 +241,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
   z.object({ kind: z.literal('todos'), at: z.string(), todos: z.array(Todo) }).strict(),
   /**
-   * 노트 고침 (edit_note를 허락한 때). 되돌리기는 수정 검토에서.
+   * 노트 고침 (note_edit를 허락한 때). 되돌리기는 수정 검토에서.
    * via = command: 앱 고치기 대화가 고치기 도구 대신 명령(sed · 스크립트 등)으로 바꾼 파일. 차례가 끝날 때 작업 폴더의 git diff에서 찾는다.
    * small = 작은 실수만 고침 (명세 136 5): 대화에 줄을 두지 않는다. 제안으로 남았을 때만 보인다
    */

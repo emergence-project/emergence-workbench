@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
+import { APP_OPENABLE } from '@rw/core'
 import { api, type ProjectInfo, type RepoTree, type ResearchApi } from './api'
 import { FileTree, meaningOf } from './FileTree'
 import { flash } from './flash'
@@ -21,7 +22,7 @@ import { PaneHead } from './parts/PageHead'
  * 프로젝트 정보 › 저장소 (10/28 08:28 · 17:22 · 17:28, 시안 1-2절: 예전 저장소 쪽과 파일 쪽을 합침).
  * 맨 위 한 줄은 저장소 상태(폴더 · 브랜치 · GitHub와 같은지 · 동기화하기, 「자세히」로 원격 · 마지막 커밋),
  * 그 아래는 VS Code처럼 연 파일이 탭으로 쌓인다. 폴더 나무는 왼쪽 사이드바의 「파일」 보기 한 곳에만 있다(FileTree.tsx, 사이드바를 접으면 본문 왼쪽).
- * 읽기만 한다(고치기 · 옮기기 · 지우기 없음). "탭으로 열기"는 작업 화면의 읽기 전용 파일 탭으로 연다.
+ * 읽기만 한다(고치기 · 옮기기 · 지우기 없음). "탭으로 열기"는 작업 화면의 파일 탭으로 열고, 고치기는 그 탭에서 한다(RepoFileTab.tsx).
  */
 
 /** 처음 고를 파일: README, 없으면 research.yaml */
@@ -116,7 +117,7 @@ function PreviewFile({ rid, path, size, sources }: { rid: string; path: string; 
         <span className="sp" />
         {target && <Button sm onClick={() => go(target.to!)}>{t(`${target.label}에서 보기`, `View in ${target.label}`)}</Button>}
         <Button sm onClick={() => go({ page: 'file', rid, path })}>{t('탭으로 열기', 'Open in a tab')}</Button>
-        <Button sm onClick={() => { api.research(rid).openRepoFile(path).catch((e: Error) => flash(e.message)) }}>{openAppLabel()}</Button>
+        {APP_OPENABLE.test(path) && <Button sm onClick={() => { api.research(rid).openRepoFile(path).catch((e: Error) => flash(e.message)) }}>{openAppLabel()}</Button>}
       </div>
       <div className="scroll fv-content">
         {file.error ? <Empty center>{(file.error as Error).message}</Empty>

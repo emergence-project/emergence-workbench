@@ -155,7 +155,7 @@ function overflow(wb: Workbench, taskId: string, runId: string, name: string, te
  */
 export function recordRun(wb: Workbench, body: Run, by: string | undefined, now = new Date(), model?: string, copy?: { commit: string; dir: string }): C.RunReply {
   if (body.checks && !body.taskId) throw new WorkbenchError(400, tl('checks가 있는 실행(검산)은 taskId가 필요합니다: 검산한 실행을 어느 작업에 적을지 밝히세요.', 'A run with checks (a re-run) needs taskId: say which task the checking run is recorded on.'))
-  if (!body.taskId && !body.chat) throw new WorkbenchError(400, tl('taskId가 필요합니다. 앱 밖 에이전트는 report_task로 작업을 먼저 만들고 그 taskId를 넘기세요.', 'taskId is required. An agent outside the app creates the task with report_task first and passes its taskId.'))
+  if (!body.taskId && !body.chat) throw new WorkbenchError(400, tl('taskId가 필요합니다. 앱 밖 에이전트는 task_report로 작업을 먼저 만들고 그 taskId를 넘기세요.', 'taskId is required. An agent outside the app creates the task with task_report first and passes its taskId.'))
   if (body.finding && body.kind && body.kind !== 'calc') throw new WorkbenchError(400, tl('finding은 계산(kind calc)에만 적습니다. 형식 검증의 출력은 lean에 적으세요.', 'finding is only for a calculation (kind calc). Put the output of a formal check in lean.'))
   const existing = body.taskId ? readTask(wb, body.taskId) : taskOfChat(wb, body.chat ?? '')
   if (existing?.readOnly) throw new WorkbenchError(422, tl('읽기 전용 작업입니다. 실행 기록을 덧붙이지 않습니다.', 'This task is read-only. No run record is appended.'))

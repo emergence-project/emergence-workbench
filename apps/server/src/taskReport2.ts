@@ -1,4 +1,4 @@
-// 형식 2 작업의 보고 (명세 106 PR 2, 설계는 명세 102 절 2 · 3 · 5): MCP report_task의 새 계약과 형식 2 작업 만들기.
+// 형식 2 작업의 보고 (명세 106 PR 2, 설계는 명세 102 절 2 · 3 · 5): MCP task_report의 새 계약과 형식 2 작업 만들기.
 // - 보낸 칸만 고친다. 보낸 절(2–4)은 그 절 본문을 통째로 바꾼다. 1 · 5절(사용자 구역)의 바이트는 건드리지 않는다.
 // - 주장은 머리말 claims에서 주장 단위로 고친다. 하나라도 실패하면 아무것도 저장하지 않는다(새 내용을 다 만든 뒤 한 번에 쓴다).
 // - 이 파일의 함수는 모두 동기다: 찾기 · 만들기 · 쓰기 사이에 다른 요청이 끼지 않아, 작업마다 쓰기가 한 줄로 서고
@@ -24,13 +24,13 @@ const one = (s: string) => s.replace(/\s+/g, ' ').trim()
 const TITLE_MAX = 80
 
 /** 닫은 작업의 보고를 거절하는 말 (명세 102 절 5 · 7) */
-export const closedError = () => new WorkbenchError(409, tl('사용자가 닫음: 닫은 작업에는 보고하지 않습니다. 다시 여는 것은 사용자만 합니다. 실행 기록(record_run)은 받습니다.', 'Closed by the user: a closed task takes no report. Only the user reopens it. Run records (record_run) are still accepted.'))
-const notHolder = (id: string) => new WorkbenchError(409, tl(`${id}은(는) 다른 대화가 맡은 작업입니다. 보고는 맡은 대화만 합니다. 실행 기록(record_run)은 이 대화에서도 남길 수 있습니다. 맡은 대화를 보관했으면 프로젝트의 주 대화가 보고하거나 하위 대화에 넘깁니다.`, `Another conversation holds ${id}, and only that one reports on it. You can still log runs with record_run. When the conversation that holds it is archived, the project's main conversation reports on it or hands it to a sub-conversation.`))
-const oldFormatError = (id: string) => new WorkbenchError(409, tl(`${id}은(는) 옛 형식 작업입니다. 옛 형식은 report_task의 kind(proposal · result)로 보고합니다.`, `${id} is an old-format task. Report on it with kind (proposal or result) of report_task.`))
-/** 앱 안 대화(chat)에는 add_task가 없다 (mcpTasks.ts): 그 대화가 할 수 있는 길만 말한다 */
+export const closedError = () => new WorkbenchError(409, tl('사용자가 닫음: 닫은 작업에는 보고하지 않습니다. 다시 여는 것은 사용자만 합니다. 실행 기록(task_run_add)은 받습니다.', 'Closed by the user: a closed task takes no report. Only the user reopens it. Run records (task_run_add) are still accepted.'))
+const notHolder = (id: string) => new WorkbenchError(409, tl(`${id}은(는) 다른 대화가 맡은 작업입니다. 보고는 맡은 대화만 합니다. 실행 기록(task_run_add)은 이 대화에서도 남길 수 있습니다. 맡은 대화를 보관했으면 프로젝트의 주 대화가 보고하거나 하위 대화에 넘깁니다.`, `Another conversation holds ${id}, and only that one reports on it. You can still log runs with task_run_add. When the conversation that holds it is archived, the project's main conversation reports on it or hands it to a sub-conversation.`))
+const oldFormatError = (id: string) => new WorkbenchError(409, tl(`${id}은(는) 옛 형식 작업입니다. 옛 형식은 task_report의 kind(proposal · result)로 보고합니다.`, `${id} is an old-format task. Report on it with kind (proposal or result) of task_report.`))
+/** 앱 안 대화(chat)에는 task_add가 없다 (mcpTasks.ts): 그 대화가 할 수 있는 길만 말한다 */
 const switchError = (chat?: string) => new WorkbenchError(409, `${tl('이 저장소는 작업 형식 2로 쓰기를 켜지 않았습니다. 켜는 것은 사용자가 합니다: workbench/research.yaml에 `task-format: 2` 한 줄을 더합니다.', 'This repository has not turned on writing task format 2. The user turns it on by adding the line `task-format: 2` to workbench/research.yaml.')} ${chat
-  ? tl('사용자에게 이 줄을 알리고, 그때까지 결과와 근거는 대화의 답에 적고 add_record(target: project)로 남깁니다.', 'Tell the user about this line. Until then give the result and its evidence in your reply and keep them with add_record (target: project).')
-  : tl('그때까지 새 작업은 add_task로 만들고 옛 형식으로 보고합니다.', 'Until then create tasks with add_task and report in the old format.')}`)
+  ? tl('사용자에게 이 줄을 알리고, 그때까지 결과와 근거는 대화의 답에 적고 record_add(target: project)로 남깁니다.', 'Tell the user about this line. Until then give the result and its evidence in your reply and keep them with record_add (target: project).')
+  : tl('그때까지 새 작업은 task_add로 만들고 옛 형식으로 보고합니다.', 'Until then create tasks with task_add and report in the old format.')}`)
 
 const frameError = (why = '') => new WorkbenchError(400, tl(`보낸 글이 절의 틀을 깹니다: ${why || '보낸 글이 다른 절까지 번집니다.'} 절 글 안에는 줄 맨 앞에 \`## 1.\` … \`## 5.\` 꼴을 쓰지 않습니다(소제목은 ###). 코드 울타리는 닫아야 합니다.`, `The text you sent breaks the section frame: ${why || 'it spills into another section.'} Inside a section do not start a line with \`## 1.\` … \`## 5.\` (use ### for subheadings), and close every code fence.`))
 
@@ -256,10 +256,10 @@ function checkBase(t: Task & { v2: NonNullable<Task['v2']> }, body: Report): Use
   if (body.claims?.update?.length) filled.push('claims.update')
   const changed = (base: string | undefined) => { const z = base ? zones(base) : []; return z.length ? tl(` 그사이 사용자가 바꾼 것(userChanged): ${z.join(', ')}.`, ` The user changed meanwhile (userChanged): ${z.join(', ')}.`) : '' }
   if (body.baseHash === undefined) {
-    if (filled.length) throw new ConflictError(tl(`baseHash가 필요합니다: 이미 글이 있는 칸(${filled.join(', ')})을 바꾸려 합니다. read_task로 다시 읽고 reportHash를 baseHash로 보내세요.`, `baseHash is required: this would change fields that already have content (${filled.join(', ')}). Read again with read_task and send reportHash as baseHash.`), hashWithoutOpinions(t, body.baseHash))
+    if (filled.length) throw new ConflictError(tl(`baseHash가 필요합니다: 이미 글이 있는 칸(${filled.join(', ')})을 바꾸려 합니다. task_read로 다시 읽고 reportHash를 baseHash로 보내세요.`, `baseHash is required: this would change fields that already have content (${filled.join(', ')}). Read again with task_read and send reportHash as baseHash.`), hashWithoutOpinions(t, body.baseHash))
     return undefined
   }
-  if (body.baseHash.split('.')[0] !== agent) throw new ConflictError(tl('그새 에이전트 구역(2–4절 · 주장 · next · outputs)이 바뀌었습니다. read_task로 다시 읽은 뒤 보고하세요.', 'The agent zone (sections 2–4, claims, next, outputs) changed in the meantime. Read again with read_task, then report.') + changed(body.baseHash), hashWithoutOpinions(t, body.baseHash))
+  if (body.baseHash.split('.')[0] !== agent) throw new ConflictError(tl('그새 에이전트 구역(2–4절 · 주장 · next · outputs)이 바뀌었습니다. task_read로 다시 읽은 뒤 보고하세요.', 'The agent zone (sections 2–4, claims, next, outputs) changed in the meantime. Read again with task_read, then report.') + changed(body.baseHash), hashWithoutOpinions(t, body.baseHash))
   const z = zones(body.baseHash)
   return z.length ? z : undefined
 }
@@ -280,7 +280,7 @@ export function reportTask2(wb: Workbench, body: Report, by: string | undefined,
   if (existing) {
     const t = readFormat2(wb, existing.id)
     if (t.v2.closed && !(converting && t.v2.closed.kind === 'pause' && onlyAddsClaims(body))) throw closedError()
-    // 담당만 쓰기 (명세 102 절 7): 다른 대화가 맡은 작업에는 보고하지 못한다. 실행 기록(record_run)은 막지 않는다
+    // 담당만 쓰기 (명세 102 절 7): 다른 대화가 맡은 작업에는 보고하지 못한다. 실행 기록(task_run_add)은 막지 않는다
     if (body.chat && t.v2.chat && t.v2.chat !== body.chat && !standIn) throw notHolder(t.id)
     const userChanged = checkBase(t, body)
     needOpinionsRead(t, body.baseHash, [...(body.claims?.update ?? []).map((u) => u.id), ...(body.claims?.add ?? []).flatMap((a) => a.replaces ?? [])])

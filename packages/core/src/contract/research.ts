@@ -374,7 +374,11 @@ export const RepoFile = z.object({
   at: z.string().optional(), commit: z.string().optional(), short: z.boolean().optional(),
   kind: z.enum(['markdown', 'text', 'pdf', 'image', 'html', 'other']),
   text: z.string().optional(), truncated: z.boolean().optional(),
+  /** 파일 탭에서 고칠 수 있는 파일일 때만 (서버 repoEdit.ts). 저장할 때 baseHash로 보낸다 */
+  hash: z.string().optional(),
 }).strict()
+/** PUT /researches/:rid/file (사용자만): 저장소의 글 파일 하나를 통째로 저장한다 */
+export const RepoFileSave = z.object({ path: z.string().min(1), text: z.string(), baseHash: z.string() }).strict()
 /** 노트에 적힌 커밋 번호 가운데 GitHub에서 열리는 것: 적힌 번호 그대로와 저장소의 웹 주소 (없으면 null) */
 export const RepoCommits = z.object({ web: z.string().nullable(), shas: z.array(z.string()) }).strict()
 /** 프로젝트 정보 › 파일 (10/21): 저장소 파일 목록 · 커밋 안 한 변경 · git으로 읽었는지(아니면 폴더를 훑음) · 너무 많아 자른 것 */

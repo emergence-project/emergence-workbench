@@ -267,7 +267,7 @@ export function retitleConcept(doc: YAML.Document, id: string, next: string, bod
 
 /**
  * 개념노트 이름이 비었는지 (명세 58): 다른 노트가 이미 그 이름(제목 · 별칭)을 쓰면 409.
- * 머리줄 제목 고치기(/concepts/:id/title, 에이전트의 edit_concept도 이 길)와 노트 문서 이름 고치기(docs/head, 명세 70)가 같이 쓴다
+ * 머리줄 제목 고치기(/concepts/:id/title, 에이전트의 concept_edit도 이 길)와 노트 문서 이름 고치기(docs/head, 명세 70)가 같이 쓴다
  */
 export function assertConceptTitleFree(hit: { id: string; title: string } | null | undefined, id: string, title: string): void {
   if (hit && hit.id !== id) throw new WorkbenchError(409, t(`「${title}」은 이미 다른 노트(${hit.title})의 이름이라 바꾸지 않았습니다`, `"${title}" is already the name of another note (${hit.title})`))

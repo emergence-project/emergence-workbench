@@ -17,7 +17,7 @@ describe('메모에서 @로 부르기', () => {
       if (prompt.includes('풀어 써 줘')) yield { type: 'text', text: '2절 증명을 세 단계로 풀어 쓰면 됩니다.\n\n고칠 일: 있음' }
       else if (prompt.includes('「고치게 하기」')) {
         const e = { project: rid, file: 'workbench/notes/a/note.md', old: 'x', new: 'y' }
-        const d = await input.canUseTool('mcp__workbench__edit_note', e)
+        const d = await input.canUseTool('mcp__workbench__note_edit', e)
         yield { type: 'text', text: d.allow ? '결론: 고쳤습니다' : '결론: 고치지 못함' }
       } else yield { type: 'text', text: '결론: 답' }
       yield { type: 'result', ok: true }
