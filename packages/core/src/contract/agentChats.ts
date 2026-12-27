@@ -435,8 +435,8 @@ export const CentralHelped = z.object({
   central: z.string(), opened: z.boolean().optional(), state: z.enum(['idle', 'working', 'waiting', 'queued']),
   ahead: z.number().int().nonnegative(), together: z.number().int().nonnegative(), restart: z.boolean().optional(), mine: z.boolean(),
 }).strict()
-/** POST /agent-central/open: 연 하위 대화, 또는 앱 고치기 자리가 차서 기다리게 둔 순서 (held, 1부터. 자리가 나면 앱이 연다) */
-export const CentralOpened = z.object({ kid: CentralKid.optional(), held: z.number().optional() }).strict()
+/** POST /agent-central/open: 연 하위 대화, 또는 앱 고치기 자리가 차서 기다리게 둔 순서 (held, 1부터. 자리가 나면 앱이 연다). near = 같은 파일을 고치는 다른 일 (막지 않고 알림, 12/27) */
+export const CentralOpened = z.object({ kid: CentralKid.optional(), held: z.number().optional(), near: z.string().optional() }).strict()
 /** GET /agent-central/feedback: 에이전트 차례인 피드백 (pnpm agent:feedback --peek와 같은 계산). taken = 다른 컴퓨터 · 클라우드 루틴이 맡음, chat = 이미 맡은 이 앱의 대화, group = 옛 묶음 번호 (11/19, 12/2부터 적지 않음: 피드백 하나에 대화 하나) */
 export const CentralFeedback = z.object({
   items: z.array(z.object({ key: z.string(), kind: z.string().optional(), target: z.string(), text: z.string(), reasons: z.array(z.string()), taken: z.boolean(), by: z.string().optional(), chat: z.string().optional(), group: z.number().optional() }).strict()),

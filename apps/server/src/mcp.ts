@@ -214,11 +214,11 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   // 앱 고치기 대화만 (명세 133): 격리 안에서는 gh와 설정 폴더를 쓰지 못해 `pnpm agent:dev-status` 대신 이 도구로 같은 글을 받는다
   if (opts.appChat) server.registerTool('dev_status', {
     title: 'App development status',
-    description: 'Where the development of this app stands, the same text as `pnpm agent:dev-status`: work in progress with its files, what waits for the user, work ready to start, work that waits, and recent merges. Read it before you start app work. Each group shows five lines; pass section (a group name as shown, e.g. "정할 것") for all lines of one group.',
-    inputSchema: { section: z.string().max(40).optional().describe('Name of one group, for all its lines') },
+    description: 'Where the development of this app stands, the same text as `pnpm agent:dev-status`: work in progress with its files, what waits for the user, work ready to start, work that waits, and recent merges. Read it before you start app work. Each group shows five lines; pass section (a group name as shown, e.g. "정할 것") for all lines of one group. Before you change files or submit, pass files instead: the answer is only the other work that changes them (open pull requests, work folders without one, pushed branches; your own is left out).',
+    inputSchema: { section: z.string().max(40).optional().describe('Name of one group, for all its lines'), files: z.array(z.string().max(300)).min(1).max(20).optional().describe('Repository paths of files or folders: only the other work that changes them (section is not used)') },
     annotations: ro,
-  }, async ({ section }) => {
-    const r = await get(base, f, `/api/app-docs/status${section ? `?name=${enc(section)}` : ''}`)
+  }, async ({ section, files }) => {
+    const r = await get(base, f, files ? `/api/app-docs/works?files=${enc(files.join('\n'))}&chat=${enc(opts.appChat!)}` : `/api/app-docs/status${section ? `?name=${enc(section)}` : ''}`)
     return r.ok ? text((r.body as { text: string }).text) : r.error
   })
 

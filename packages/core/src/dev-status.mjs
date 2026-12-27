@@ -198,8 +198,10 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   /** 승인한 명세를 PR 없이 이미 만드는 일이 있으면 그 줄에 알린다 */
   const begun = (s) => { const xs = going.filter((x) => x.builds.some((p) => sameSpec(p, s.spec.file))); return xs.length > 0 && w(`PR 없이 하는 중: ${xs.map((x) => x.name.ko).join(', ')}`, `in progress without a PR: ${xs.map((x) => x.name.en).join(', ')}`) }
 
-  const workNote = work === null ? w('작업 폴더와 브랜치를 읽지 못했습니다.', 'The work folders and branches could not be read.')
-    : join([w('이 컴퓨터의 작업 폴더와 GitHub에 올린 브랜치에서 찾았습니다.', 'Found in the work folders of this computer and the branches on GitHub.'),
+  const workNote = work === null ? w('작업 폴더와 브랜치를 읽지 못했습니다. 앱이 막 켜졌으면 모으는 중이니 잠시 뒤 다시 봅니다.', 'The work folders and branches could not be read. If the app has just started it is still collecting them; look again shortly.')
+    : join([
+      work?.asOf && w(`${stamp(work.asOf)}에 모은 것입니다. 지금 것은 모으는 중입니다.`, `Collected at ${stamp(work.asOf)}. The current state is still being collected.`),
+w('이 컴퓨터의 작업 폴더와 GitHub에 올린 브랜치에서 찾았습니다.', 'Found in the work folders of this computer and the branches on GitHub.'),
       work?.missed && w(`작업 폴더 ${work.missed}개는 읽지 못했습니다.`, `${work.missed} folders could not be read.`),
       prsAt === null && w('열린 PR을 받지 못해 PR이 있는 일도 섞여 있습니다.', 'Open PRs were not received, so some of these may have one.')], ' ')
 
@@ -215,7 +217,8 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   const hits = new Map(), hit = (file, how, xs) => { const h = hits.get(file) ?? { pair: new Set(), main: new Set(), maybe: new Set() }; for (const x of xs) h[how].add(x); hits.set(file, h) }
   for (const l of work?.list ?? []) { const x = byKey.get(l.key); if (x) for (const f of l.main ?? []) hit(f, 'main', [x]) }
   for (const c of work?.pairs ?? []) { const a = byKey.get(c.a), b = byKey.get(c.b); if (a && b) for (const f of c.files) hit(f, 'pair', [a, b]) }
-  for (const c of clashes(works)) { const xs = c.works.filter((x) => c.works.some((y) => y !== x && !known(x, y))); if (xs.length > 1) hit(c.file, 'maybe', xs) }
+  // 모으지 못했으면(null) 합쳐 보지 못한 줄을 쏟지 않고 「모름」이라고 한다
+  if (work !== null) for (const c of clashes(works)) { const xs = c.works.filter((x) => c.works.some((y) => y !== x && !known(x, y))); if (xs.length > 1) hit(c.file, 'maybe', xs) }
   /** 나중에 시작한 쪽이 맞춘다. 시작한 때를 모르는 일이 있으면 적지 않는다 */
   const late = (xs) => { const x = xs.length && xs.every((v) => v.started) ? xs.reduce((a, b) => (b.started > a.started ? b : a)) : null; return x && w(`맞출 쪽: ${x.name.ko}`, `to adapt: ${x.name.en}`) }
   const names = (xs) => join(xs.map((x) => x.name)), listed = (xs) => join(xs.map((x) => x.name), ', ')
@@ -266,7 +269,7 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
           ...(others ? [{ title: `다른 계정이 연 PR ${others}개`, area: [], sub: w('제목은 여기에 적지 않습니다. GitHub에서 봅니다', 'titles are not shown here; see GitHub'), to: repo && { kind: 'pr', url: `${repo}/pulls` } }] : []),
         ], { count: loose.filter((p) => !stalled(p)).length + others }),
         { ...group('work', w('PR 없는 일', 'Work without a PR'), going.map(workRow), { note: workNote }), ...(!going.length && (work === null || work?.missed) && { unknown: true }) },
-        group('clash', w('겹치는 파일', 'Overlapping files'), clash, { note: w('그대로 합치면 부딪힙니다. 나중에 시작한 쪽이 맞춥니다.', 'These conflict when merged as they are. The work that started later adapts.') }),
+        { ...group('clash', w('겹치는 파일', 'Overlapping files'), clash, { note: work === null ? workNote : w('그대로 합치면 부딪힙니다. 나중에 시작한 쪽이 맞춥니다.', 'These conflict when merged as they are. The work that started later adapts.') }), ...(work === null && { unknown: true }) },
       ]),
       section('turn', w('사용자 차례', "User's turn"), w('사용자가 답하기 전에는 이 일을 시작하지 않습니다.', 'Do not start these before the user answers.'), [
         group('approve', w('승인할 글', 'To approve'), approve.map((s) => ({ title: s.spec.title, area: area(s), sub: join([s.spec.kind === 'goal' ? w('목표', 'goal') : w('명세', 'spec'), s.from && from(s), s.spec.changedSections.length > 0 && w('승인한 뒤 바뀜', 'changed after approval')]), to: doc(s) }))),
@@ -317,6 +320,45 @@ export function specOverlapText(spec, { mine, rows }) {
     `## 건드릴 영역과 겹치는 하는 일 (${rows.length})`,
     ...(!spec.paths.length ? ['이 명세의 「건드릴 영역」에 파일이 적혀 있지 않아 견주지 못했습니다.']
       : rows.length ? ['겹치지 않는 조각부터 하거나, 앞의 일이 합쳐진 뒤에 합니다.', ...rows.map((x) => `- ${x.name.ko}: ${x.files.join(', ')}`)] : ['없음']),
+  ].join('\n')
+}
+
+// ---------- 파일을 고치기 전에 ----------
+/**
+ * 이 파일들을 고치는 다른 일 (12/27): 열린 PR, 작업 폴더의 커밋하지 않은 고침, 올린 브랜치. 알리기만 하고 막지 않는다.
+ * 사흘 넘게 멈춘 일과 다른 계정의 PR은 수만 센다. 폴더를 주면 그 아래의 파일과 견준다
+ */
+export function fileWorks(files, { prs, work = null, chats = null, at, prsAt = null, prsError = null, not }) {
+  const paths = files.map((p) => p.replace(/^\.\//, '').replace(/\/$/, '')), hit = (list) => list.filter((f) => paths.some((p) => f === p || f.startsWith(`${p}/`)))
+  const extra = new Map((work?.list ?? []).filter((x) => x.pr !== null).map((x) => [x.pr, x])), chatOf = (branch) => chats?.find((c) => c.branch === branch)
+  const named = (name, chat) => (chat ? join([name, w(`대화 「${cut(chat.title, 40)}」`, `chat "${cut(chat.title, 40)}"`)]) : name)
+  const mine = prs.filter((p) => p.trusted && p.branch !== not)
+  const all = [
+    ...mine.map((p) => {
+      const x = extra.get(p.number), chat = chatOf(p.branch), last = x?.folders.length && x.updated && x.updated > p.updatedAt ? x.updated : p.updatedAt
+      return { name: named(same(`PR #${p.number} ${cut(p.title, 40)}`), chat), files: hit([...new Set([...p.files, ...(x?.folders.length ? x.files : [])])]), idle: !chat?.live && Date.parse(at) - Date.parse(last) >= STALLED_DAYS * 86_400_000 }
+    }),
+    ...looseWorks({ work, specs: [], chats, at }).filter((x) => x.branch === null || x.branch !== not).map((x) => ({ name: named(x.name, x.chat), files: hit(x.files), idle: x.idle })),
+  ].filter((x) => x.files.length)
+  const lost = mine.filter((p) => p.filesMissing).length
+  const gaps = [
+    ...(prsAt === null ? [w('열린 PR을 받지 못해 견주지 못했습니다.', 'Open PRs were not received, so they were not compared.')] : prsError ? [w(`열린 PR은 ${stamp(prsAt)}에 받은 것입니다.`, `The open PRs are from ${stamp(prsAt)}.`)] : []),
+    ...(lost ? [w(`열린 PR ${lost}개는 바뀐 파일을 받지 못했습니다.`, `The changed files of ${lost} open PRs were not received.`)] : []),
+    ...(work === null ? [w('작업 폴더와 브랜치를 읽지 못해 PR 없는 일과는 견주지 못했습니다.', 'The work folders and branches could not be read, so work without a PR was not compared.')] : []),
+    ...(work?.asOf ? [w(`PR 없는 일은 ${stamp(work.asOf)}에 모은 것입니다.`, `Work without a PR was collected at ${stamp(work.asOf)}.`)] : []),
+    ...(work?.missed ? [w(`작업 폴더 ${work.missed}개는 읽지 못했습니다.`, `${work.missed} folders could not be read.`)] : []),
+  ]
+  return { rows: all.filter((x) => !x.idle).map(({ name, files: f }) => ({ name, files: f })), idle: all.filter((x) => x.idle).length, others: prs.filter((p) => !p.trusted && hit(p.files).length).length, gaps }
+}
+/** 그 결과를 에이전트에게 주는 글. max = 줄 수 */
+export function fileWorksText(files, { rows, idle, others, gaps }, max = Infinity) {
+  return [
+    `## 이 파일을 고치는 다른 일 (${rows.length})`, `찾은 파일: ${files.join(', ')}`,
+    ...(rows.length ? rows.slice(0, max).map((x) => `- ${x.name.ko}: ${x.files.length > 1 ? few(x.files).ko : x.files[0]}`) : ['없음']),
+    ...(rows.length > max ? [`외 ${rows.length - max}개`] : []),
+    ...(idle ? [`사흘 넘게 멈춘 일 ${idle}개도 이 파일을 고쳤습니다.`] : []),
+    ...(others ? [`다른 계정이 연 PR ${others}개도 이 파일을 고칩니다.`] : []),
+    ...gaps.map((g) => g.ko),
   ].join('\n')
 }
 

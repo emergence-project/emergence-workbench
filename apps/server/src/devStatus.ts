@@ -1,9 +1,9 @@
 /** 개발 현황과 앱 문서의 검색 (명세 133 PR 2b). 줄을 만드는 것은 core dev-status.mjs이고, 여기서는 앱만 아는 것(대화 · 피드백)을 더해 넘긴다. 읽기만 한다 */
 import type { ChatRow } from '@rw/core/contract/agentChats'
 import { APP_RID } from '@rw/core/contract/agentChats'
-import { buildDevStatus, devStatusText, firstHeading, frontMatter, readTodo, STALLED_DAYS, TODO_FILE, type DevStatus, type GatheredWork, type StatusChat, type Words } from '@rw/core'
+import { buildDevStatus, devStatusText, fileWorks, fileWorksText, firstHeading, frontMatter, readTodo, STALLED_DAYS, TODO_FILE, type DevStatus, type GatheredWork, type StatusChat, type Words } from '@rw/core'
 import type { AppDocSource } from '@rw/core/contract/appDocs'
-import type { DevStatusReply, DocSearch } from '@rw/core/contract/devStatus'
+import type { DevStatusReply, DocSearch, FileWorksReply } from '@rw/core/contract/devStatus'
 import { LIVE } from './agentChatsStored.js'
 import type { AppDocsFacts, AppDocsReader } from './appDocs.js'
 import { gatherWork, keepWork, type KeptWork, type WorkGit } from './devWork.mjs'
@@ -22,8 +22,10 @@ export const statusChats = (rows: readonly ChatRow[]): StatusChat[] => rows.filt
 }))
 
 // ---------- 하는 일 (명세 135) ----------
-/** 하는 일을 합쳐 보는 시간의 한도. `pnpm agent:dev-status`는 앱의 답을 4초만 기다린다 */
-const WORK_MS = 3500
+/** 묻는 쪽이 하는 일을 기다리는 시간. `pnpm agent:dev-status`는 앱의 답을 4초만 기다린다 */
+const WAIT_MS = 3500
+/** 하는 일을 끝까지 합쳐 보는 시간의 한도. 물은 쪽이 돌아간 뒤에도 이어서 모은다 */
+const WORK_MS = 60_000
 /** 앱이 도는 폴더와 따로 둔 작업 폴더, 앱 고치기 대화의 작업 폴더들이 있는 곳. 앱이 켜질 때 정한다 (app.ts) */
 let places: () => { work?: string | undefined; chats?: string | undefined } = () => ({})
 export function setWorkPlaces(f: typeof places): void { places = f }
@@ -37,18 +39,37 @@ const workGit: WorkGit = async (dir, args, { env, input }) => {
 }
 /** 같은 때에 여럿이 물어도 한 번만 모은다 */
 const gathering = new Map<string, Promise<GatheredWork | null>>(), memos = new Map<string, { memo: Map<string, unknown>; kept: KeptWork }>()
-/** 이 저장소의 폴더는 읽기가 주는 할 일 파일의 자리에서 안다. 그 파일이 없는 폴더면 하는 일을 모으지 않는다 */
-export async function workOf(docs: AppDocsReader, facts: Promise<AppDocsFacts | null>, at: string): Promise<GatheredWork | null> {
+/** 끝까지 합쳐 본 마지막 결과 */
+const whole = new Map<string, { at: string; work: GatheredWork }>()
+/**
+ * 하는 일. 이 저장소의 폴더는 읽기가 주는 할 일 파일의 자리에서 안다. 그 파일이 없는 폴더면 하는 일을 모으지 않는다.
+ * wait(ms) 안에 끝나지 않으면 앞서 끝까지 모은 것을 asOf와 함께 주고, 없으면 null이다. 덜 본 결과는 주지 않는다: 이미 합친 일 수백 개가 섞인다 (12/27).
+ * wait가 Infinity면 앞서 모은 것을 쓰지 않는다
+ */
+export async function workOf(docs: AppDocsReader, facts: Promise<AppDocsFacts | null>, at: string, wait = WAIT_MS): Promise<GatheredWork | null> {
   const file = (await docs.file(TODO_FILE))?.fullPath
   if (!file) return null
   const root = file.slice(0, -TODO_FILE.length - 1)
   const held = memos.get(root) ?? { memo: new Map<string, unknown>(), kept: keepWork() }
   memos.set(root, held)
   const now = gathering.get(root) ?? gatherWork({ root, ...held, ...places(), git: workGit, prs: facts.then((f) => f?.prs ?? []), since: Date.parse(at) - STALLED_DAYS * 86_400_000, until: Date.now() + WORK_MS })
+    .then((r) => { if (r?.cut) return null; if (r) whole.set(root, { at, work: r }); return r })
     .catch((e: unknown) => { console.warn(`개발 현황: 하는 일을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`); return null })
     .finally(() => gathering.delete(root))
   gathering.set(root, now)
-  return now
+  if (wait === Infinity) return now
+  let timer: NodeJS.Timeout | undefined
+  const got = await Promise.race([now, new Promise<null>((r) => { timer = setTimeout(() => r(null), wait) })]), last = whole.get(root)
+  clearTimeout(timer)
+  return got ?? (last ? { ...last.work, asOf: last.at } : null)
+}
+
+/** 이 파일들을 고치는 다른 일의 글 (12/27). not = 묻는 대화의 브랜치 */
+export async function fileWorksOf(docs: AppDocsReader, o: { files: string[]; chats: StatusChat[] | null; at: string; not?: string | undefined; max?: number | undefined }): Promise<FileWorksReply | undefined> {
+  const read = docs.facts(), work = workOf(docs, read, o.at).catch(() => null), f = await read
+  if (!f) return undefined
+  const r = fileWorks(o.files, { prs: f.prs, work: await work, chats: o.chats, at: o.at, prsAt: f.list.prs.at, prsError: f.list.prs.error, not: o.not })
+  return { count: r.rows.length, quiet: !r.rows.length && !r.idle && !r.others && !r.gaps.length, text: fileWorksText(o.files, r, o.max) }
 }
 
 /** chats가 null이면 앱 없이 모은 것과 같다 */

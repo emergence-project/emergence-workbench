@@ -278,7 +278,7 @@ export function registerChatTools(server: McpServer, o: {
     })
     server.registerTool('chat_open', {
       title: 'Open sub-conversation',
-      description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory and CPU are free, otherwise held and opened by the app when there is room; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation or a pull request merged in the last 3 days changed them (ask the user, then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. It starts working right away.',
+      description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory and CPU are free, otherwise held and opened by the app when there is room; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation or a pull request merged in the last 3 days changed them (ask the user, then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. Other work on those files (stopped without a pull request, or outside the app) does not block: the answer names it. It starts working right away.',
       inputSchema: {
         role: z.enum(['app', 'project', 'feedback']), request: z.string().optional().describe(REQUEST),
         title: z.string().max(60).describe(`The title the user sees in the conversation list: ${TITLE_RULE}`),
@@ -294,8 +294,8 @@ export function registerChatTools(server: McpServer, o: {
     }, async (a) => {
       const r = await post('/api/agent-central/open', a)
       if (!r.ok) return r.error
-      const b = z.object({ kid: z.object({ id: z.string(), title: z.string(), state: z.string(), pr: z.object({ number: z.number() }).optional() }).optional(), held: z.number().optional() }).parse(r.body)
-      return text(b.kid ? `Opened: ${kidLine(b.kid)}` : `Held (#${b.held ?? 0}): ${APP_HELD}`)
+      const b = z.object({ kid: z.object({ id: z.string(), title: z.string(), state: z.string(), pr: z.object({ number: z.number() }).optional() }).optional(), held: z.number().optional(), near: z.string().optional() }).parse(r.body)
+      return text(`${b.kid ? `Opened: ${kidLine(b.kid)}` : `Held (#${b.held ?? 0}): ${APP_HELD}`}${b.near ? `\n\n[Not blocked, for your information: other work on the same files. Tell the sub-conversation if it matters]\n${b.near}` : ''}`)
     })
     server.registerTool('chat_send', {
       title: 'Send to a conversation',

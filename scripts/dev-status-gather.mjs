@@ -158,7 +158,7 @@ export async function gather({ run, root, chats, feedback, until, at = new Date(
   const asked = openPrs(run)
   // 하는 일은 나머지를 막지 않는다: 읽지 못하면 null이고 그 갈래만 「모름」이다
   const [m, open, work, tags, remote, folders, times] = await Promise.all([
-    readMain(run, commit), asked, gatherWork({ root, chats, git: workGit(until), until, since: Date.parse(at) - STALLED_DAYS * 86_400_000, prs: asked.then((o) => (o.ok ? o.prs : [])) }).catch(() => null), text('tag', '--list', 'v*', '--sort=-v:refname'), text('remote', 'get-url', 'origin'), folderDrafts(run, root, chats),
+    readMain(run, commit), asked, gatherWork({ root, chats, git: workGit(until), until, since: Date.parse(at) - STALLED_DAYS * 86_400_000, prs: asked.then((o) => (o.ok ? o.prs : [])) }).then((w) => (w?.cut ? null : w)).catch(() => null), text('tag', '--list', 'v*', '--sort=-v:refname'), text('remote', 'get-url', 'origin'), folderDrafts(run, root, chats),
     Promise.all(['FETCH_HEAD', MAIN].map(async (n) => { try { return fs.statSync(path.resolve(root, await text('rev-parse', '--git-path', n))).mtimeMs } catch { return 0 } })),
   ])
   const prs = open.ok ? open.prs : []

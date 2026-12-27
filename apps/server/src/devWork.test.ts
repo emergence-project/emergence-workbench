@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import type { DevStatus } from '@rw/core'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { appDocsReader } from './appDocs.js'
-import { devStatus, setWorkPlaces } from './devStatus.js'
+import { devStatus, fileWorksOf, setWorkPlaces, workOf } from './devStatus.js'
 import { gatherWork, keepWork, readStatus, type WorkGit, type WorkPr } from './devWork.mjs'
 import type { RepoGh } from './repoStatus.js'
 
@@ -225,6 +225,27 @@ describe('읽기만 한다', () => {
       expect(fs.readdirSync(scratch)).toEqual([])
     } finally { if (was === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = was }
   })
+  it('때가 지나 덜 본 결과는 cut으로 알리고, 외우지 않는다', async () => {
+    save(tree('merged'), { 'a.txt': text({ 3: '하나' }) }); push('claude/merged'); squash('claude/merged', 1)
+    save(root, { 'a.txt': text({ 3: '뒤에 또 고침' }) }); push('main')
+    // main의 기록을 읽을 때 시간이 지난다: 합친 일인지 알 수 없다
+    const until = Date.now() + 1500, memo = new Map<string, unknown>(), kept = keepWork(), o = { root, chats: chatsDir(), prs: Promise.resolve([]), since: Date.now() - 3 * DAY, memo, kept }
+    const slow: WorkGit = async (dir, args, x) => { if (args.includes('--first-parent')) { await new Promise((r) => setTimeout(r, until - Date.now() + 20)); return { code: -1, out: '' } } return plain(dir, args, x) }
+    expect(await gatherWork({ ...o, git: slow, until })).toMatchObject({ cut: true })
+    expect(memo.size).toBe(0)
+    const r = (await gatherWork({ ...o, git: plain }))!
+    expect([r.cut, r.list]).toEqual([undefined, []])
+    await kept.drop()
+  })
+  it('기다리는 때가 지나면 앞서 끝까지 모은 것을 모은 때와 함께 주고, 그런 것이 없으면 모른다고 한다', async () => {
+    write(tree('wip'), 'a.txt', text({ 3: '하나' }))
+    const docs = appDocsReader({ root, admin: true, chats: chatsDir(), gh }), facts = docs.facts(), at = new Date().toISOString()
+    expect(await workOf(docs, facts, at, 0)).toBeNull()
+    expect((await workOf(docs, facts, at, Infinity))!.list).toHaveLength(1)
+    const again = (await workOf(docs, facts, at, 0))!
+    expect([again.asOf, again.list.length]).toEqual([at, 1])
+    await workOf(docs, facts, at, Infinity)
+  })
   it('git status의 답을 읽는다', () => {
     const z = (...l: string[]) => l.join('\0') + '\0', h = 'a'.repeat(40)
     expect(readStatus(z(`# branch.oid ${h}`, '# branch.head (detached)', `1 .M N... 100644 100644 100644 ${h} ${h} 가 나.txt`, `u UU N... 1 2 3 4 ${h} ${h} ${h} c d`, '? 새 것'))).toEqual({ head: h, branch: null, dirty: ['가 나.txt', 'c d', '새 것'] })
@@ -241,6 +262,18 @@ describe('명세를 맡기 전에', () => {
     expect(hit).not.toContain('claude/far')
     expect(outside('명세', '2')).toMatch(/겹치는 하는 일 \(0\)\n없음/)
     expect(() => outside('99')).toThrow(/명세 99/)
+  })
+  it('파일을 주면 그 파일을 고치는 다른 일만 알린다: 커밋하지 않은 고침과 PR도 나오고, 앱과 명령의 글이 같다', async () => {
+    write(tree('here'), 'a.txt', text({ 3: '하나' })); write(tree('far'), 'far.txt', 'x\n')
+    const list = JSON.stringify([{ number: 7, title: '앱 밖의 PR', headRefName: 'fix-a', headRefOid: '1'.repeat(40), author: { login: 'me' }, isCrossRepository: false, files: [{ path: 'a.txt' }], updatedAt: new Date().toISOString(), url: 'u', body: '', isDraft: false, autoMergeRequest: null, statusCheckRollup: [] }])
+    write(tmp, 'prs.json', list); write(bin, 'gh', `#!/bin/sh\ncase "$*" in "pr "*) cat "${tmp}/prs.json";; *) echo me;; esac\n`)
+    const run: RepoGh = async (_d, a) => (a[0] === 'pr' ? list : 'me\n')
+    const app = (await fileWorksOf(appDocsReader({ root, admin: true, chats: chatsDir(), gh: run }), { files: ['a.txt'], chats: null, at: new Date().toISOString() }))!
+    expect(app).toMatchObject({ count: 2, quiet: false })
+    expect(app.text).toContain('- PR #7 앱 밖의 PR: a.txt\n- 브랜치 claude/here: a.txt')
+    expect(app.text).not.toContain('far')
+    expect(outside('a.txt').trim()).toBe(app.text)
+    expect(outside('none/')).toContain('다른 일 (0)')
   })
   it('이 폴더의 일이 부딪히면 이 폴더의 절에 알린다', () => {
     const a = tree('a'), b = tree('b')

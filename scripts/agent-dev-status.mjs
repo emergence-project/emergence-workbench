@@ -1,6 +1,7 @@
-// pnpm agent:dev-status [갈래 이름 | 명세 번호] — 앱 개발의 지금 상태(하는 중 · 사용자 차례 · 시작할 수 있는 일 · 기다리는 일 · 최근 합친 것)를 찍는다 (명세 7 · 133).
+// pnpm agent:dev-status [갈래 이름 | 명세 번호 | 파일…] — 앱 개발의 지금 상태(하는 중 · 사용자 차례 · 시작할 수 있는 일 · 기다리는 일 · 최근 합친 것)를 찍는다 (명세 7 · 133).
 // 앱이 켜져 있으면 앱에 묻고(앱 문서의 「개발 현황」과 같은 글), 아니면 스스로 모은다(dev-status-gather.mjs). 아무것도 쓰지 않는다.
 // 명세 번호를 주면 그 명세의 「건드릴 영역」이 하는 일과 겹치는지 알린다 (명세 135). 알리기만 하고 막지 않는다: 종료 값은 0이다.
+// 저장소 경로를 주면 그 파일을 고치는 다른 일만 알린다 (12/27).
 // 로컬 Claude Code의 대화 시작 훅(.claude/settings.json SessionStart)이 이 출력을 대화에 넣는다. 그래서 바깥 호출을 모두 UNTIL 안에 끝낸다.
 // 훅은 격리 밖에서 돌아, 작업 폴더의 이 파일이 아니라 origin/main의 것을 임시 폴더에 풀어 돌린다(12/25). 불러오는 파일의 폴더를 늘리면 훅의 폴더 목록도 늘린다.
 // 연구 저장소의 STATUS를 보이는 agent:status와는 다른 명령이다.
@@ -10,7 +11,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { readSpecDoc } from '../packages/core/src/spec-doc.mjs'
-import { devStatusText, specOverlaps, specOverlapText, STATUS_ROWS, statusLine, statusNames } from '../packages/core/src/dev-status.mjs'
+import { devStatusText, fileWorks, fileWorksText, specOverlaps, specOverlapText, STATUS_ROWS, statusLine, statusNames } from '../packages/core/src/dev-status.mjs'
 import { sectionsSum } from '../apps/server/src/approvedText.mjs'
 import { gather, MAIN, MAX_TEXT, runner, specLinks } from './dev-status-gather.mjs'
 
@@ -20,7 +21,9 @@ const APP_MS = 4000
 const WORK_UNTIL = UNTIL - 2500
 // 도중에 끝내도 임시 폴더를 지운다 (devWork.mjs가 exit에서 지운다)
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.once(s, () => process.exit(1))
-const name = process.argv.slice(2).filter((a) => a !== '--').join(' ').replace(/[「」]/g, '').trim()
+const args = process.argv.slice(2).filter((a) => a !== '--'), name = args.join(' ').replace(/[「」]/g, '').trim()
+/** 저장소 경로만 주었으면 그 파일들. 갈래 이름에는 「/」와 「.」이 없다 */
+const paths = args.length && args.every((a) => /^[^\s「」]*[/.][^\s「」]*$/.test(a)) ? args : null
 const specNumber = /^(?:명세\s*)?#?(\d+)$/.exec(name)?.[1]
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
@@ -29,13 +32,15 @@ const gitSync = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { encoding
 const root = (() => { try { return gitSync(process.env.INIT_CWD ?? process.cwd(), 'rev-parse', '--show-toplevel') } catch { return path.resolve(scriptDir, '..') } })()
 const configDir = process.env.RW_CONFIG_DIR ?? path.join(os.homedir(), '.config/research-workspace')
 const run = runner(root, UNTIL)
+/** 파일을 물을 때 자기 일은 뺀다. main에서 물으면 뺄 것이 없다 */
+const branchNow = paths && (() => { try { const b = gitSync(root, 'branch', '--show-current'); return b === 'main' ? '' : b } catch { return '' } })()
 
 /** 켜진 앱의 답. 앱이 없거나, 이 화면이 없는 옛 앱이거나, 늦으면 undefined. 이 컴퓨터의 주소로만 묻는다 */
 async function askApp() {
   try {
-    const info = JSON.parse(fs.readFileSync(path.join(configDir, 'server.json'), 'utf8')), url = new URL('/api/app-docs/status', info.url)
+    const info = JSON.parse(fs.readFileSync(path.join(configDir, 'server.json'), 'utf8')), url = new URL(paths ? '/api/app-docs/works' : '/api/app-docs/status', info.url)
     if (!['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) return undefined
-    if (name) url.searchParams.set('name', name)
+    if (paths) { url.searchParams.set('files', paths.join('\n')); if (branchNow) url.searchParams.set('branch', branchNow) } else if (name) url.searchParams.set('name', name)
     const r = await fetch(url, { headers: { ...(info.key && { 'x-rw-key': info.key }) }, signal: AbortSignal.timeout(APP_MS), redirect: 'error' })
     const got = r.ok ? await r.json() : undefined
     return typeof got?.text === 'string' ? got : undefined
@@ -101,6 +106,10 @@ if (text === undefined) {
       }
       const live = found.filter((s) => !s.spec.archived), missing = [r.why && `GitHub의 열린 PR을 받지 못함: ${r.why}. 열린 PR과는 견주지 못했습니다.`, !r.work && '작업 폴더와 브랜치를 읽지 못해 PR 없는 일과는 견주지 못했습니다.'].filter(Boolean)
       console.log([...(live.length ? live : found).map((s) => `${specOverlapText(s.spec, specOverlaps(s.spec, r))}\n\n${approvalText(s)}`), ...missing].join('\n\n'))
+      process.exit(0)
+    }
+    if (paths) {
+      console.log(fileWorksText(paths, fileWorks(paths, { ...r, prsAt: r.why ? null : r.at, not: branchNow || undefined })))
       process.exit(0)
     }
     const own = devStatusText(r.status, name || null)
