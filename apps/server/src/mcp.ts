@@ -20,6 +20,7 @@ import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
 import { EDIT_SUMMARY, NOTE_EDITS, registerConceptEdit, writtenText, type EditArgs } from './mcpConceptEdit.js'
 import { UnsummarizedCites } from '@rw/core/contract/papers'
 import { serverLine } from './mcpCentralRead.js'
+import { readSettings, SETTINGS_HELP, SETTINGS_INPUT } from './mcpSettingsNow.js'
 import { PluginsView } from '@rw/core/contract/plugins'
 import { connOf, installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
 import { researchSafety, SAFETY, SAFETY_APP, instructionsFor } from './mcpInstructions.js'
@@ -199,9 +200,12 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
   server.registerTool('app_version', {
     title: 'Running app version',
-    description: 'The version of Emergence Workbench that is running now: its commit and update number (#PR), how many commits behind main it is, whether a newer build waits for a restart and, inside an app conversation, the commit of your work copy; then when the server started, its process id and port (no need for ps or lsof). The screens and the server API are the running app, which can be older than a work copy or main: a merged pull request is not in it until the app restarts.',
+    description: 'The version of Emergence Workbench that is running now: its commit and update number (#PR), how many commits behind main it is, whether a newer build waits for a restart and, inside an app conversation, the commit of your work copy; then when the server started, its process id and port (no need for ps or lsof). The screens and the server API are the running app, which can be older than a work copy or main: a merged pull request is not in it until the app restarts.' + (opts.central ? SETTINGS_HELP : ''),
+    // 중앙에만 (12/27): 다른 대화에는 기기 이름과 설정을 주지 않는다
+    inputSchema: { ...(opts.central && SETTINGS_INPUT) },
     annotations: ro,
-  }, async () => {
+  }, async (a: { settings?: boolean | undefined }) => {
+    if (opts.central && a.settings) return readSettings((url) => get(base, f, url))
     const [r, up] = await Promise.all([get(base, f, `/api/app/version${opts.appChat ? `?chat=${enc(opts.appChat)}` : opts.central ? '?central=1' : ''}`), get(base, f, '/api/app/server')])
     if (!r.ok) return r.error
     const b = AppVersionReply.safeParse(r.body)
