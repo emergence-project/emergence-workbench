@@ -8,6 +8,7 @@
 import path from 'node:path'
 import type { CentralGh, CentralGhQuery } from '@rw/core/contract/centralRepos'
 import { failedFirst } from './ciLog.js'
+import { GhLimited, orRest, restChecks, restPrs } from './ghRest.js'
 import { onGithub, type RepoGh, type RepoTarget } from './repoStatus.js'
 
 /** 답의 길이 한도 (글자). run-log 는 실패한 줄과 끝을(ciLog.ts), 나머지는 처음을 남긴다 */
@@ -36,6 +37,14 @@ export function ghTarget(targets: readonly RepoTarget[], repo?: string): RepoTar
 
 const outOf = (e: unknown, k: 'stdout' | 'stderr'): string => { const v: unknown = e && typeof e === 'object' ? Reflect.get(e, k) : undefined; return typeof v === 'string' ? v : '' }
 
+/** gh pr checks의 표 대신: 검사 이름 · 상태 · 링크를 한 줄씩 */
+async function checksByRest(gh: RepoGh, dir: string, b: CentralGhQuery): Promise<string> {
+  const number = b.number ?? (b.branch ? (await restPrs(gh, dir, b.branch)).find((p) => !p.isCrossRepository)?.number : undefined)
+  if (number === undefined) return `No open pull request for ${b.branch ?? 'this branch'}.`
+  const rows = (await restChecks(gh, dir, number)).map((c) => [c.name, c.state.toLowerCase(), c.link].filter(Boolean).join('\t'))
+  return `Read through REST because the GraphQL rate limit is used up; states are GitHub's own words (success, failure, in_progress, ...).\n${rows.join('\n') || 'No checks reported yet.'}`
+}
+
 export async function centralGh(targets: readonly RepoTarget[], b: CentralGhQuery, gh: RepoGh): Promise<CentralGh> {
   const t = ghTarget(targets, b.repo)
   const known = targets.map((x) => (x.kind === 'app' || x.kind === 'work' ? x.kind : x.id)).filter(Boolean).join(', ')
@@ -45,7 +54,9 @@ export async function centralGh(targets: readonly RepoTarget[], b: CentralGhQuer
   const args = ghArgs(b)
   if (typeof args === 'string') return { ok: false, repo, text: args }
   // 검사가 실패 · 진행 중이면 gh 는 0이 아닌 값으로 끝나지만 표는 낸다: 표준 출력이 있으면 답으로 본다
-  const out = await gh(t.dir, args).then((s) => ({ ok: true, s }), (e: unknown) => (outOf(e, 'stdout').trim() ? { ok: true, s: outOf(e, 'stdout') } : { ok: false, s: outOf(e, 'stderr').trim() || 'gh is not available or not logged in on this computer.' }))
+  // GraphQL 호출 한도가 찼으면 검사는 REST로 읽고, 나머지는 풀리는 때를 알린다 (12/27 피드백, ghRest.ts)
+  const out = await orRest(gh, t.dir, () => gh(t.dir, args), b.what === 'pr-checks' ? () => checksByRest(gh, t.dir, b) : undefined)
+    .then((s) => ({ ok: true, s }), (e: unknown) => (outOf(e, 'stdout').trim() ? { ok: true, s: outOf(e, 'stdout') } : { ok: false, s: e instanceof GhLimited ? e.message : outOf(e, 'stderr').trim() || 'gh is not available or not logged in on this computer.' }))
   const s = out.s.trim() || '(no output)'
   const cut = Math.max(0, s.length - MAX)
   return { ok: out.ok, repo, text: cut ? (b.what === 'run-log' ? failedFirst(s, MAX) : s.slice(0, MAX)) : s, ...(cut && { cut }) }
