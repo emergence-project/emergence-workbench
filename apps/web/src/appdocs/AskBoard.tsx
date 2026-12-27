@@ -114,10 +114,10 @@ export function AskBoard({ model, file, title, asks, opened, opts, onSaved }: { 
     for (const key of gone) kept.delete(key)
     setPicks((all) => Object.fromEntries(Object.entries(all).filter(([key]) => !gone.has(key))))
     setOpen((failed[0] ?? left[0])?.id ?? null)
-    // 일부만 적혔으면 이 화면에 남아 적지 못한 것을 보인다
-    if (failed.length) return flash(t(`결정 ${done.size}개는 저장했고 ${failed.length}개는 저장하지 못했습니다`, `${done.size} saved, ${failed.length} not saved`), undefined, { error: true })
-    flash(t(`결정 ${done.size}개를 저장했습니다`, done.size === 1 ? 'Decision saved' : `${done.size} decisions saved`))
-    onSaved?.(left)
+    if (failed.length) flash(t(`결정 ${done.size}개는 저장했고 ${failed.length}개는 저장하지 못했습니다`, `${done.size} saved, ${failed.length} not saved`), undefined, { error: true })
+    else flash(t(`결정 ${done.size}개를 저장했습니다`, done.size === 1 ? 'Decision saved' : `${done.size} decisions saved`))
+    // 적지 못한 것이 있으면 그 물음을 먼저 보인다: 주소에 남은 물음은 이미 답해 없어졌을 수 있다
+    onSaved?.([...failed, ...left.filter((q) => !failed.includes(q))])
   }
   const word = (q: BoardAsk) => words[pickKey(q)] ?? '', setWord = (q: BoardAsk, x: string) => setWords((all) => ({ ...all, [pickKey(q)]: x }))
   const ask = async (q: BoardAsk) => {
