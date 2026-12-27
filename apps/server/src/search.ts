@@ -1,13 +1,14 @@
 // 전역 검색의 목록: 모든 프로젝트의 카드·노트·장·진술 이름, 라이브러리 문헌노트, 네트워킹의 사람 (10/4 19:33 피드백)
 import fs from 'node:fs'
 import path from 'node:path'
-import { barePaperIds, personId } from '@rw/core'
+import { barePaperIds, mathless, personId } from '@rw/core'
 import type { LibraryPaperHit, LibraryPaperSearch, SearchItem } from '@rw/core/contract/search'
 import { t } from './i18n.js'
 import { listLibraryNotes, type LibraryNote } from './libraryNotes.js'
 import { allManuscripts } from './manuscript.js'
 import type { BibEntry } from './materials.js'
-import { detex, lastNames, LIBRARY_BIB, libraryBibEntries } from './papers.js'
+import { detex } from './bibText.js'
+import { lastNames, LIBRARY_BIB, libraryBibEntries } from './papers.js'
 import { fold } from './recordSearch.js'
 import type { Registry } from './registry.js'
 import { listStatements } from './statements.js'
@@ -70,9 +71,12 @@ function bibItemsOf(lib: string): Map<string, BibItem> {
   const entries = libraryBibEntries(lib)
   let map = bibItems.get(entries)
   if (!map) {
-    map = new Map(entries.map((e) => [e.key, {
-      item: { kind: 'paper', id: e.key, title: detex(e.title ?? e.key), also: [detex(e.author ?? e.editor ?? ''), e.year, e.eprint, e.doi].filter(Boolean).join(' ') }, entry: e,
-    }]))
+    map = new Map(entries.map((e) => {
+      const title = detex(e.title ?? e.key)
+      // 수식이 든 제목은 $와 _ 없이 적어도 찾는다 (RuCl3 → RuCl$_3$)
+      const also = [detex(e.author ?? e.editor ?? ''), e.year, e.eprint, e.doi, mathless(title)].filter(Boolean).join(' ')
+      return [e.key, { item: { kind: 'paper', id: e.key, title, also }, entry: e }]
+    }))
     bibItems.set(entries, map)
   }
   return map

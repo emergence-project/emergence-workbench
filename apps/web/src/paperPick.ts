@@ -1,5 +1,5 @@
 // 논문 찾기의 낱말 맞추기와 고른 논문을 목록에 열기 (PapersPage.tsx에서 나눔: PaperFind.tsx도 써서 서로 불러오지 않게)
-import { barePaperIds, foldText } from '@rw/core'
+import { barePaperIds, foldText, mathless } from '@rw/core'
 import type { PaperRow } from './api'
 import { go } from './router'
 
@@ -13,7 +13,7 @@ export const hasWords = (text: string, q: string): boolean => {
 
 /** 찾기: 제목 · 저자 · 저널 · bib 키 · 연도 · arXiv 번호 · DOI (낱말마다 모두 맞아야). 접기와 번호 읽기는 전역 검색(서버 search.ts)과 같다 */
 export const matchPaper = (p: PaperRow, q: string): boolean =>
-  hasWords([p.title, p.authors.join(' '), p.venue, p.key, p.year, p.eprint, p.doi].filter(Boolean).join(' '), barePaperIds(q))
+  hasWords([p.title, mathless(p.title), p.authors.join(' '), p.venue, p.key, p.year, p.eprint, p.doi].filter(Boolean).join(' '), barePaperIds(q))
 
 /** 첫 화면에서 목록으로: 고른 논문을 오른쪽 칸에 연 채로 (목록이 처음 그릴 때 한 번 가져간다) */
 let pendingPick: string | null = null
