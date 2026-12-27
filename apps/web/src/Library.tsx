@@ -20,6 +20,7 @@ import { shown, t } from './i18n'
 import { store, str } from './store'
 import { NoLibraryActions } from './LibraryLink'
 import { EmptyBox } from './parts/Empty'
+import { LinkChip } from './parts/LinkChip'
 import { Select } from './parts/Select'
 import { Tag } from './parts/Tag'
 import { Button } from './parts/Button'
@@ -153,9 +154,9 @@ export function LibraryNoteEditor({ kind, id, info, rid, project, onChanged, onS
           <span className="muted">{t('사용처', 'Used in')}</span>
           {uses.length === 0 && <span className="muted">{t('아직 없음', 'None yet')}</span>}
           {uses.map((u, i) => (
-            <button key={i} className="dep-chip" onClick={() => go(u.file ? { page: 'part', rid: u.rid, file: u.file } : { page: 'map', rid: u.rid })}>
+            <LinkChip key={i} kind={u.file ? 'manuscript' : 'screen'} onClick={() => go(u.file ? { page: 'part', rid: u.rid, file: u.file } : { page: 'map', rid: u.rid })}>
               {u.project}{u.noteTitle ? ` · ${u.noteTitle}` : ''}
-            </button>
+            </LinkChip>
           ))}
           {kind === 'concept' && rid && (linkedHere
             ? <Button ghost data-ui="개념 연결 끊기" title={t('research.yaml의 concepts:에서 뺍니다', 'Removes it from concepts: in research.yaml')} onClick={() => link(false)}>{t('연결 끊기', 'Unlink')}</Button>
