@@ -41,8 +41,6 @@ import { unseenNames } from './specMerge.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
 import { keepWakes, loudWakes, restoreWakes, wakeTextOf, wakesOf, stacks, type Wake, type WakeState } from './agentCentralWake.js'
 import { findStalled, passedSig, STALLED_KEY, stalledText } from './stalledWork.js'
-import { listAllFeedback } from './feedback.js'
-import { keysOf } from './feedbackGroups.js'
 import { compactions, freshDraft } from './centralFresh.js'
 import { helpStatus } from './centralHelp.js'
 import { kidTurnEnded, REPORT_WAIT_MS, ReportLater } from './agentKidReport.js' // 차례 끝: 보고가 없으면 깨우기 전에 한 번 다시 부탁 (11/30)
@@ -449,23 +447,13 @@ export class CentralChats extends TalkChats {
     if (central && !central.stallSeen?.includes(sig)) { central.stallSeen = [...(central.stallSeen ?? []), sig]; this.write(central) }
   }
 
-  /** 합치기 설정이 사용자를 기다리거나 깊은 검토가 보류한 PR: 멈춘 것이 아니다. 승인을 세는 법은 agentFeedbackTick.ts tickFeedback과 같다 */
-  private mergeWaits(c: Stored): boolean {
-    if (this.held(c.id)) return true
-    const fb = this.deps.feedback, merge = this.deps.settings?.().merge
-    if (!c.feedback || !fb || merge === 'green') return false
-    if (merge === 'never') return true
-    const keys = keysOf(c), es = listAllFeedback(fb.dir).filter((e) => keys.includes(e.key))
-    return !es.length || !es.every((e) => e.review?.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
-  }
-
   /** 10분마다 (12/28 피드백): 아무도 움직이지 않는 PR을 찾아 중앙에 한 번 알린다 (stalledWork.ts). 중앙이 없거나 GitHub을 읽지 못하면 다음에 본다 */
   async tickStalled(): Promise<void> {
     if (!this.central()) return
     const prs = await this.openPrList(), c = this.central()
     if (!prs || !c || this.closing) return
     const at = Date.now(), had = c.stallSeen ?? []
-    const { found, seen } = findStalled(prs, had, { now: at, keeperOf: (b) => this.keeperOf(b), waits: (k) => this.mergeWaits(k), elsewhere: !!this.deps.feedback?.elsewhere?.() })
+    const { found, seen } = findStalled(prs, had, { now: at, keeperOf: (b) => this.keeperOf(b), waits: (k) => !!this.held(k.id) || this.mergeWaitsUser(k), elsewhere: !!this.deps.feedback?.elsewhere?.() })
     if (seen.join('\n') !== had.join('\n')) { c.stallSeen = seen.length ? seen : undefined; this.write(c) }
     if (!found.length) return
     const { ko, en } = stalledText(found, at)
