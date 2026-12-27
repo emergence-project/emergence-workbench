@@ -11,7 +11,7 @@ import { cx } from '../parts/cx'
 import { Facts } from '../parts/Facts'
 import { Tag } from '../parts/Tag'
 import { go } from '../router'
-import { draftMap } from '../unsent'
+import { draftMap, useUnsent } from '../unsent'
 import { useAppChats, useDocTalk, useSpecClaims } from './claims'
 import { useChats } from './docParts'
 import type { DocsModel } from './model'
@@ -36,6 +36,9 @@ export interface Picked { names: string[]; ownOn: boolean; own: string }
 const NOTHING: Picked = { names: [], ownOn: false, own: '' }
 /** 저장하지 않은 것: 대화에 물어보고 돌아와도 남는다 (화면을 새로 열면 없어진다) */
 const kept = draftMap<Picked>()
+const placeKey = (q: Pick<BoardAsk, 'id' | 'to' | 'from'>) => `${q.id.slice(0, q.id.lastIndexOf('#'))}\n${answerPlace(q)?.from ?? ''}\n`
+/** 고른 것의 자리: 다른 초안의 같은 번호나, 그새 글이 바뀐 물음에 옮겨 붙지 않게 초안과 물음의 글까지 넣는다 */
+export const pickKey = (q: Pick<BoardAsk, 'id' | 'to' | 'from' | 'title'>) => `${placeKey(q)}${q.id.slice(q.id.lastIndexOf('#') + 1)}\n${q.title}`
 
 /** 선택지를 누름. 하나 고르기는 바꾸고, 고른 것을 다시 누르면 고르기 전으로 돌아간다. name이 null이면 「직접 쓰기」 */
 export function press(p: Picked, name: string | null, multi: boolean): Picked {
@@ -88,55 +91,60 @@ function Options({ q, p, can, set }: { q: BoardAsk; p: Picked; can: boolean; set
 
 /** opened = 처음에 펼 물음 (문서 홈에서 누른 것). onSaved는 저장한 뒤 남은 물음을 받는다 */
 export function AskBoard({ model, file, title, asks, opened, opts, onSaved }: { model: DocsModel; file: string; /** 물음이 든 글의 이름 */ title: string; asks: readonly BoardAsk[]; opened?: string | undefined; opts: RenderOptions; onSaved?: ((left: BoardAsk[]) => void) | undefined }) {
-  const { busy, run, write } = useSend(), [picks, setPicks] = useState<Record<string, Picked>>(() => Object.fromEntries(asks.flatMap((q) => { const p = kept.get(q.id); return p ? [[q.id, p]] : [] })))
-  const [open, setOpen] = useState<string | null>(opened ?? asks[0]?.id ?? null), [asking, setAsking] = useState<string | null>(null), [words, setWords] = useState('')
+  const { busy, run, write } = useSend(), [picks, setPicks] = useState<Record<string, Picked>>({})
+  // 질문은 물음마다 둔다: 다른 물음을 폈다 돌아와도 적던 글이 남는다
+  const [open, setOpen] = useState<string | null>(opened ?? asks[0]?.id ?? null), [asking, setAsking] = useState<string | null>(null), [words, setWords] = useState<Record<string, string>>({})
+  useUnsent(Object.values(words).some((x) => x.trim()))
   const talks = useAppChats(model.admin), talk = useDocTalk({ file, title, kind: 'file' }, useSpecClaims(), useChats(true))
-  const can = model.editable, of = (q: BoardAsk) => picks[q.id] ?? NOTHING, said = (q: BoardAsk) => saidOf(q, of(q))
+  const can = model.editable, of = (q: BoardAsk) => picks[pickKey(q)] ?? kept.get(pickKey(q)) ?? NOTHING, said = (q: BoardAsk) => saidOf(q, of(q))
   // 고른 것이 없으면 지운다: 남은 것이 있는 동안 앱은 저절로 새로 고치지 않는다 (unsent.ts)
-  const set = (id: string, p: Picked) => { if (p.names.length || p.own.trim()) kept.set(id, p); else kept.delete(id); setPicks((all) => ({ ...all, [id]: p })) }
-  // 다른 곳에서 답한 물음에 고른 것은 버린다
-  const ids = asks.map((q) => q.id).join('\n')
-  useEffect(() => { const now = new Set(ids.split('\n')); for (const id of Object.keys(picks)) if (!now.has(id)) kept.delete(id) }, [ids, picks])
+  const set = (q: BoardAsk, p: Picked) => { const key = pickKey(q); if (p.names.length || p.own.trim()) kept.set(key, p); else kept.delete(key); setPicks((all) => ({ ...all, [key]: p })) }
+  // 같은 자리의 물음 가운데 다른 곳에서 답했거나 글이 바뀐 것에 고른 것은 버린다
+  useEffect(() => { const now = new Set(asks.map(pickKey)), places = [...new Set(asks.map(placeKey))]; for (const key of [...kept.keys()]) if (!now.has(key) && places.some((x) => key.startsWith(x))) kept.delete(key) }, [asks])
   useEffect(() => { if (opened) setOpen(opened) }, [opened])
   const picked = asks.filter((q) => said(q))
   const save = async () => {
     const done = new Set<string>()
     for (const g of answerGroups(picked, said)) {
       if (!await write({ op: 'answers', ...g.body })) break
-      for (const id of g.ids) { done.add(id); kept.delete(id) }
+      for (const id of g.ids) done.add(id)
     }
     if (!done.size) return
-    const left = asks.filter((q) => !done.has(q.id))
-    setPicks((all) => Object.fromEntries(Object.entries(all).filter(([id]) => !done.has(id))))
-    setOpen(left[0]?.id ?? null)
+    const gone = new Set(asks.filter((q) => done.has(q.id)).map(pickKey)), left = asks.filter((q) => !done.has(q.id)), failed = picked.filter((q) => !done.has(q.id))
+    for (const key of gone) kept.delete(key)
+    setPicks((all) => Object.fromEntries(Object.entries(all).filter(([key]) => !gone.has(key))))
+    setOpen((failed[0] ?? left[0])?.id ?? null)
+    // 일부만 적혔으면 이 화면에 남아 적지 못한 것을 보인다
+    if (failed.length) return flash(t(`결정 ${done.size}개는 저장했고 ${failed.length}개는 저장하지 못했습니다`, `${done.size} saved, ${failed.length} not saved`), undefined, { error: true })
     flash(t(`결정 ${done.size}개를 저장했습니다`, done.size === 1 ? 'Decision saved' : `${done.size} decisions saved`))
     onSaved?.(left)
   }
+  const word = (q: BoardAsk) => words[pickKey(q)] ?? '', setWord = (q: BoardAsk, x: string) => setWords((all) => ({ ...all, [pickKey(q)]: x }))
   const ask = async (q: BoardAsk) => {
-    if (!words.trim() || busy) return
-    const text = questionText(title, q, words), to = talk.held
+    if (!word(q).trim() || busy) return
+    const text = questionText(title, q, word(q)), to = talk.held
     if (!to) talk.start(text)
     else {
       if (!await run(() => agentChatsApi.send(to, { text }))) return
       flash(t('맡은 대화에 질문을 보냈습니다', 'Question sent to the conversation'), { label: t('대화 보기', 'Open'), run: () => go({ page: 'agent', id: to }) })
     }
-    setAsking(null); setWords('')
+    setAsking(null); setWord(q, '')
   }
   return <div className="ad-board" data-ui="정할 것들">
     <ul className="info-list ag-plain ad-lines">{asks.map((q, i) => {
       const on = open === q.id, p = of(q), now = said(q)
       return <li key={q.id}>
-        <button className="info-row" data-ui="물음 줄" data-ui-item={q.title} aria-expanded={on} onClick={() => { setOpen(on ? null : q.id); setAsking(null); setWords('') }}>
+        <button className="info-row" data-ui="물음 줄" data-ui-item={q.title} aria-expanded={on} onClick={() => setOpen(on ? null : q.id)}>
           {asks.length > 1 && <span className="muted">{i + 1}</span>}
           <span className="now-text"><span className="ad-line-title">{q.title}{q.multi && <span className="ad-note"> {t('여럿 고르기', 'Pick any')}</span>}</span></span>
           {!on && can && <span className={cx('ad-board-now', !now && 'muted')}>{now || t('고르기 전', 'Not chosen')}</span>}
           <span className="muted info-row-meta" aria-hidden>{on ? '▴' : '▾'}</span></button>
         {on && <div className="ad-todo ad-board-open" data-ui="펼친 물음">
           {q.background && <div className="ad-board-why"><ObsidianMarkdown text={q.background} options={opts} /></div>}
-          {q.options.length > 0 && <Options q={q} p={p} can={can} set={(x) => set(q.id, x)} />}
-          {can && (p.ownOn || !q.options.length) && <ComposeBox fieldUi="답 쓰기" focus={p.ownOn} value={p.own} onChange={(own) => set(q.id, { ...p, own })} placeholder={t('답 쓰기', 'Write an answer')} />}
-          {can && talks && (asking === q.id
-            ? <div><ComposeBox fieldUi="질문 쓰기" focus value={words} onChange={setWords} placeholder={t('에이전트에게 물을 것', 'What to ask the agent')} onCancel={() => { setAsking(null); setWords('') }} send={{ onSend: () => void ask(q), disabled: busy || !words.trim(), ui: '질문 보내기', tip: t('질문 보내기 (⌘↵)', 'Send the question (⌘↵)') }} />
+          {q.options.length > 0 && <Options q={q} p={p} can={can} set={(x) => set(q, x)} />}
+          {can && (p.ownOn || !q.options.length) && <ComposeBox fieldUi="답 쓰기" focus={p.ownOn} value={p.own} onChange={(own) => set(q, { ...p, own })} placeholder={t('답 쓰기', 'Write an answer')} />}
+          {can && talks && (asking === q.id || word(q)
+            ? <div><ComposeBox fieldUi="질문 쓰기" focus value={word(q)} onChange={(x) => setWord(q, x)} placeholder={t('에이전트에게 물을 것', 'What to ask the agent')} onCancel={() => { setAsking(null); setWord(q, '') }} send={{ onSend: () => void ask(q), disabled: busy || !word(q).trim(), ui: '질문 보내기', tip: t('질문 보내기 (⌘↵)', 'Send the question (⌘↵)') }} />
               <p className="muted ad-public">{talk.held ? t('이 글을 맡은 대화로 보냅니다. 결정으로 저장되지 않습니다.', 'Sent to the conversation that has this doc. It is not saved as a decision.') : t('새 대화의 입력란에 적어 둡니다. 결정으로 저장되지 않습니다.', 'Put into the box of a new conversation. It is not saved as a decision.')}</p></div>
             : <div><TextButton sm data-ui="에이전트에게 질문" onClick={() => setAsking(q.id)}>{t('에이전트에게 질문 ›', 'Ask the agent ›')}</TextButton></div>)}
         </div>}

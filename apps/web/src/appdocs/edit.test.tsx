@@ -18,7 +18,7 @@ import { DocView, pencilOpens, wayWords } from './DocView'
 import { askEdit, discardDraft, docDraft, docDrafts, doneAsking, dropDraft, editAsked, joinDraft, keepDraft, takeBack } from './drafts'
 import { docsModel } from './model'
 import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
-import { answerGroups, answerPlace, AskBoard, press, questionText, saidOf, type BoardAsk, type Picked } from './AskBoard'
+import { answerGroups, answerPlace, AskBoard, pickKey, press, questionText, saidOf, type BoardAsk, type Picked } from './AskBoard'
 import { AskPage, TodoPage } from './StatusPages'
 import { posOf } from './text'
 import { docTurns, turnCount } from './turns'
@@ -390,6 +390,11 @@ describe('답 · 할 일 (C15 · C43 · C49)', () => {
       { ids: [ask.id, three.id], body: { path: SPEC, answers: [{ id: 'Q1', words: '가' }, { id: 'Q2', words: '제목 · 상태' }] } },
       { ids: [branch.id], body: { path: SPEC, from: 'chat:c', answers: [{ id: 'Q3', words: '나' }] } },
     ])
+  })
+  it('고른 것은 다른 초안의 같은 번호나 글이 바뀐 물음에 옮겨 붙지 않는다', () => {
+    const keys = [ask, { ...ask, from: 'chat:c' }, { ...ask, title: '다른 물음' }, { ...ask, id: `${SPEC}#Q2` }].map(pickKey)
+    expect(new Set(keys).size).toBe(4)
+    expect(pickKey({ ...ask, to: { ...ask.to, from: 'chat:c' } })).toBe(keys[1])
   })
   it('물음은 모두 줄로 보이고 하나만 펴지며, 고르기 전에는 저장할 수 없다', () => {
     const html = board([ask, three], { opened: three.id })

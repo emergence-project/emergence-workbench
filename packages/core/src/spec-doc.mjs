@@ -403,14 +403,14 @@ export function withoutAsks(text, ids) {
   const { body } = specFrontMatter(text), gone = new Set(askLines(body).filter(([, id]) => ids.includes(id)).map(([i]) => i))
   return gone.size ? text.slice(0, text.length - body.length) + body.split(/\r?\n/).filter((_, i) => !gone.has(i)).join('\n') : text
 }
-/** 승인을 청하기 전에 채울 칸. 새 양식은 여섯 칸, 옛 명세는 「내가 읽을 것」의 네 칸이다. 줄이 넘으면 'long' (새 양식에서 물음 아래의 배경 · 선택 · 답은 세지 않는다) */
+/** 승인을 청하기 전에 채울 칸. 새 양식은 여섯 칸, 옛 명세는 「내가 읽을 것」의 네 칸이다. 줄이 넘으면 'long' (새 양식에서 물음 아래의 줄은 세지 않는다: questionLines가 읽는 이름과 같다) */
 function briefGaps(body, brief) {
   const count = (lines) => lines.filter((l) => l.trim()).length
   if (isReport(unfenced(body))) {
     // 화면에 보이는 글만 센다: 주석(닫지 않았으면 끝까지)은 빼고, 글자나 숫자가 하나는 있어야 한다. 백틱 안의 `<!--`는 주석이 아니다
     const seen = unfenced(body).join('\n').replace(/`[^`\n]*`/g, (x) => x.replace(/<!--/g, '')).replace(/<!--[\s\S]*?(?:-->|$)/g, '')
     const parts = REPORT_PARTS.slice(0, BRIEF_COUNT).map((n) => { const v = specSection(seen, n) ?? ''; return [n, /[\p{L}\p{N}]/u.test(v) ? v : ''] })
-    const long = parts.reduce((k, [n, v]) => k + count((v ?? '').split('\n').filter((l) => n !== '정할 것' || !/^\s+(?:[-*][ \t]+)?(?:배경|선택|답):/.test(l))), 0) > REPORT_LINES
+    const long = parts.reduce((k, [n, v]) => k + count((v ?? '').split('\n').filter((l) => n !== '정할 것' || !/^\s+(?:[-*][ \t]+)?(?:배경|고르기|선택|장점|단점|영향|답):/.test(l))), 0) > REPORT_LINES
     return [...parts.filter(([, v]) => !v).map(([n]) => n), ...(long ? ['long'] : [])]
   }
   const old = [brief?.change, brief?.decide, brief?.risk, brief?.check]
