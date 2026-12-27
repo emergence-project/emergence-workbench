@@ -8,7 +8,7 @@ import { PassThrough } from 'node:stream'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MCP_NAME } from './agentPolicy.js'
 import { sandboxFor } from './agentSandbox.js'
-import { CODEX_PROFILE, codexBoxArgs, codexBoxBrief, codexBoxed, codexBoxFor, MCP_LEFT, NODE_FLAGS, ownConfig, PROBE, probeHeld, remoteLogin, UNBOXED, unboxedWhy } from './codexBox.js'
+import { CODEX_PROFILE, CODEX_TESTED, codexBoxArgs, codexBoxBrief, codexBoxed, codexBoxFor, MCP_LEFT, NODE_FLAGS, ownConfig, PROBE, probeHeld, remoteLogin, UNBOXED, unboxedWhy } from './codexBox.js'
 import { CLOSED_TOP } from './agentResearchWrite.js'
 import { accessAt, codexProfile, toml, type CodexProfile } from './codexProfile.js'
 import { commitable, commitInBox } from './codexCommit.js'
@@ -209,7 +209,13 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
     })
     it.runIf(process.platform === 'darwin')('시험하지 않은 버전 · 폴더를 모르는 대화는 전의 길로 연다', async () => {
       const bin = fake('old', 'exit 0'), input = { cwd: proj, extraDirs: [], write: 'notes' as const, mode: 'ask' as const, chat: 'c', folders: { read: [], write: [], files: [] } }
-      expect(await codexBoxFor(input, cfg, bin, { ...process.env, FAKE_VERSION: 'codex-cli 0.171.0' })).toEqual({ why: 'version' })
+      for (const v of ['0.171.0', '0.181.0', '0.18.0']) expect(await codexBoxFor(input, cfg, bin, { ...process.env, FAKE_VERSION: `codex-cli ${v}` })).toEqual({ why: 'version' })
+      expect(await codexBoxFor(input, cfg, bin, { ...process.env, FAKE_VERSION: 'codex-cli 0.180.0-alpha.5.1' })).toEqual({ why: 'check' }) // 시험한 버전도 실제로 막히는지 보기 전에는 격리가 아니다
+      // 목록은 실행 중에 바뀌지 않는다. 시험 스크립트가 버전을 넘긴 그 부름만 버전 문을 지나고, 다음 부름에는 남지 않는다
+      expect(() => (CODEX_TESTED as string[]).push('0.181.')).toThrow(TypeError)
+      const next = { ...process.env, FAKE_VERSION: 'codex-cli 0.181.0' }
+      expect(await codexBoxFor(input, cfg, bin, next, undefined, '0.181.')).toEqual({ why: 'check' })
+      for (const trying of [undefined, '', '0.182.']) expect(await codexBoxFor(input, cfg, bin, next, undefined, trying)).toEqual({ why: 'version' })
       expect(await codexBoxFor({ ...input, folders: undefined }, cfg, bin, process.env)).toEqual({})
       expect(await codexBoxFor(input, cfg, bin, process.env)).toEqual({ why: 'check' })
       expect(await codexBoxFor({ ...input, folders: { ...input.folders, kept: null } }, cfg, bin, process.env)).toEqual({ why: 'check' }) // 보호 목록을 읽지 못함

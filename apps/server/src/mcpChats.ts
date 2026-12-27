@@ -109,7 +109,7 @@ export function registerChatTools(server: McpServer, o: {
       inputSchema: {
         key: z.string().optional().describe('Which feedback item, when this conversation handles several (required then)'),
         state: z.enum(['반영', '거절', '확인 필요', '답변', '동의', '나중에', '보류']).optional().describe('Handling state'),
-        note: z.string().optional().describe('The answer the user reads; first line is the fixed phrase (수정 완료 (#PR) · 확인 필요 · 답변: 있음/없음/일부 · 의견에 동의 (크기) · 나중에 · 거절)'),
+        note: z.string().optional().describe('The answer the user reads; first line is the fixed phrase (수정 완료 (#PR) · 확인 필요 · 답변: 있음/없음/일부 · 의견에 동의 (크기) · 나중에 · 거절). With state 반영, put the number of the pull request that fixed this feedback in 수정 완료 (#PR): when more than one number can be recorded (the pull requests of this conversation and the number already recorded for the item), an answer without it is refused'),
         understood: z.string().optional().describe('The request as understood'),
         cause: z.string().optional().describe('Cause'),
         clean: z.string().optional().describe('The feedback text, grammatically corrected'),
