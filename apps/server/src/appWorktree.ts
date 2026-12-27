@@ -24,7 +24,7 @@ import { markPushed, markTheirs, pushWork, worktreeRestore, worktreeSnapshot } f
 import { clean, keepMockups, keptMockups, pushed, REMADE_HERE, restoreMockups, type Gh } from './appWorktreeTidy.js'
 import { localChecks, LOCAL_CHECKS, type LocalCheck } from './appLocalChecks.js'
 import { failedRun } from './ciLog.js'
-import { orRest, restChecks, restMergeable, restPrs } from './ghRest.js'
+import { orRest, prView, restChecks, restMergeable, restPrs, squashMerge } from './ghRest.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
@@ -255,6 +255,8 @@ export function checkRowsOfError(e: unknown): CheckRow[] {
 }
 /** gh pr view --json mergeable (CONFLICTING · MERGEABLE · UNKNOWN) */
 const Mergeable = z.object({ mergeable: z.string().optional() })
+const TitleHead = z.object({ title: z.string(), headRefOid: z.string().min(1) })
+const MergeCommit = z.object({ mergeCommit: z.object({ oid: z.string().optional() }).nullish() })
 /** gh pr list --state merged --json number,mergeCommit */
 const MergedPrs = z.array(z.object({ number: z.number(), mergeCommit: z.object({ oid: z.string() }).nullish() }))
 
@@ -294,7 +296,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
   const headIn = (dir: string) => (fs.existsSync(path.join(dir, '.git')) ? git(dir, ['rev-parse', 'HEAD'], { timeout: GIT_TIMEOUT.read }).catch(() => '') : Promise.resolve(''))
   const dropBranch = (branch: string) => git(root, ['branch', '-D', branch]).catch(() => undefined)
   const headOf = async (dir: string, number: number): Promise<{ title: string; head: string; risk?: MergeRisk }> => {
-    const v = JSON.parse(await ghRun(at(dir), ['pr', 'view', String(number), '--json', 'title,headRefOid'])) as { title: string; headRefOid: string }
+    const v = TitleHead.parse(await prView(ghRun, at(dir), number, 'title,headRefOid'))
     return { title: v.title, head: v.headRefOid }
   }
   /** 이어받은 브랜치의 커밋도 앱 저장소에는 이 대화의 이름으로 남긴다: 사용자가 가진 같은 이름의 브랜치를 옮기지 않게 */
@@ -461,7 +463,8 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       const words = await keptWords(ghRun, at(dir), pr.number, v.title, o?.keep)
       const lifted = (profile.highRisk || takenRecord(dir)) && await readyToMerge(ghRun, at(dir), dir, pr.number, v.head)
       // 확인한 뒤 누가 더 올렸으면 합치지 않는다 (--match-head-commit). 업데이트 이력은 커밋 제목을 읽으므로 한국어 제목 그대로
-      try { await ghRun(at(dir), ['pr', 'merge', String(pr.number), '--squash', '--subject', `${words.title} (#${pr.number})`, ...words.body, '--match-head-commit', v.head]) } catch (e) {
+      let sha: string | undefined
+      try { sha = await squashMerge(ghRun, at(dir), pr.number, { subject: `${words.title} (#${pr.number})`, body: words.body[1], head: v.head }) } catch (e) {
         // 합치지 못했으면 푼 초안을 되돌린다: 다른 이가 다 된 것으로 보지 않게
         if (lifted) await ghRun(at(dir), ['pr', 'ready', String(pr.number), '--undo']).catch(() => undefined)
         throw e
@@ -471,8 +474,8 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       // 같은 브랜치에서 다음 PR을 열 수 있다: 합친 PR의 표시만 지운다
       const kept = takenRecord(dir)
       if (kept) writeTaken(dir, { branch: kept.branch, taken: kept.taken })
-      const m = JSON.parse(await ghRun(at(dir), ['pr', 'view', String(pr.number), '--json', 'mergeCommit'])) as { mergeCommit?: { oid?: string } | null }
-      return { number: pr.number, sha: m.mergeCommit?.oid ?? '' }
+      sha ??= MergeCommit.parse(await prView(ghRun, at(dir), pr.number, 'mergeCommit')).mergeCommit?.oid
+      return { number: pr.number, sha: sha ?? '' }
     },
     async risk(dir, branch) {
       if (!profile.highRisk) return undefined
@@ -482,8 +485,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
     async conflicted(dir, branch) {
       const pr = await prOf(dir, branch)
       if (!pr) return false
-      const v = JSON.parse(await ghRun(at(dir), ['pr', 'view', String(pr.number), '--json', 'mergeable'])) as { mergeable?: string }
-      return v.mergeable === 'CONFLICTING'
+      return Mergeable.parse(await prView(ghRun, at(dir), pr.number, 'mergeable')).mergeable === 'CONFLICTING'
     },
     async prMerged(dir, branch, number) {
       // 오래된 대화는 작업 폴더가 지워졌을 수 있다: 그때는 앱 저장소에서 묻는다 (11/20, 10/22 대화가 합쳐진 PR로 파일을 계속 잡음)

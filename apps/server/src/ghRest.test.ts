@@ -6,7 +6,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { appWorktrees, THIS_APP } from './appWorktree.js'
 import { centralGh } from './centralGh.js'
-import { GhLimited, isGhLimit, orRest } from './ghRest.js'
+import { GhLimited, isGhLimit, orRest, prView, squashMerge } from './ghRest.js'
 
 const GRAPHQL = 'GraphQL: API rate limit already exceeded for user ID 1.'
 const REST = 'gh: API rate limit exceeded for user ID 1. (HTTP 403)'
@@ -35,6 +35,90 @@ function fakeGh(o: { runs?: object[]; flows?: object[]; statuses?: object[]; mer
 }
 const none = path.join(os.tmpdir(), 'rw-no-such-ghrest')
 const checks = (gh: ReturnType<typeof fakeGh>['gh']) => appWorktrees(none, none, undefined, { ...THIS_APP, ciPaths: undefined }, gh).checks(none, 'claude/x')
+
+describe('호출 한도가 찼을 때의 합치기 (12/28 피드백 「app_merge」)', () => {
+  const H1 = '1'.repeat(40), H2 = '2'.repeat(40), RISKY = 'apps/server/src/agentPolicy.ts'
+  /** 가짜 gh: GraphQL 한도가 찼고(graphql: 'merge' = 읽기는 되고 합치기부터 참) REST로 PR #7을 읽고 합친다. GitHub처럼 끝 커밋이 sha와 다르면 합치지 않는다 */
+  function mergeGh(o: { file?: string; heads?: string[]; draft?: boolean; fork?: boolean | 'gone'; mergeable?: boolean; atMerge?: string; graphql?: 'merge' } = {}) {
+    const puts: string[][] = [], calls: string[][] = [], heads = [...(o.heads ?? [H1])]
+    let merged = false
+    const gh = async (_dir: string, args: string[]): Promise<string> => {
+      calls.push(args)
+      if (args[0] === 'pr') {
+        if (o.graphql !== 'merge' || args[1] === 'merge') throw fail(GRAPHQL)
+        if (args[1] === 'list') return JSON.stringify([{ number: 7, url: 'u', isCrossRepository: false }])
+        return JSON.stringify({ title: '고침', headRefOid: H1, changedFiles: 1, isDraft: false, isCrossRepository: false })
+      }
+      if (args[1] === 'rate_limit') return JSON.stringify({ resources: { core: { remaining: 10, reset: 0 }, graphql: { remaining: 0, reset: new Date(2026, 11, 28, 9, 5).getTime() / 1000 } } })
+      if (args.includes('PUT')) {
+        puts.push(args)
+        if (!args.includes(`sha=${o.atMerge ?? H1}`)) throw fail('gh: Head branch was modified. Review and try the merge again. (HTTP 409)')
+        merged = true
+        return JSON.stringify({ sha: 'f'.repeat(40), merged: true })
+      }
+      const url = args.find((a) => a.startsWith('repos/'))!
+      if (url.includes('/pulls?')) return JSON.stringify([{ number: 7, html_url: 'u', head: { ref: 'claude/x', repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } }])
+      if (url.includes('/pulls/7/files')) return JSON.stringify([o.file ?? 'docs/a.md', null])
+      if (url.endsWith('/pulls/7')) {
+        const sha = heads.length > 1 ? heads.shift()! : heads[0]!
+        return JSON.stringify({ title: '고침', body: null, draft: o.draft ?? false, changed_files: 1, mergeable: o.mergeable ?? null, merged, merge_commit_sha: 'e'.repeat(40), head: { sha, repo: o.fork === 'gone' ? null : { full_name: o.fork ? 'x/r' : 'o/r' } }, base: { repo: { full_name: 'o/r' } } })
+      }
+      throw new Error(`unexpected gh ${args.join(' ')}`)
+    }
+    return { puts, calls, w: appWorktrees(none, none, undefined, THIS_APP, gh), gh }
+  }
+
+  it('고위험 PR: 까닭과 끝 커밋을 REST로 읽어 카드를 띄울 수 있고, 허락한 그 커밋만 합친다', async () => {
+    const f = mergeGh({ file: RISKY })
+    expect(await f.w.risk!(none, 'claude/x')).toEqual({ number: 7, head: H1, files: [RISKY] })
+    for (const o of [undefined, { riskOk: H2 }]) await expect(f.w.merge(none, 'claude/x', o)).rejects.toMatchObject({ status: 409 })
+    expect(f.puts).toEqual([])
+    expect(await f.w.merge(none, 'claude/x', { riskOk: H1 })).toEqual({ number: 7, sha: 'f'.repeat(40) })
+    expect(f.puts).toEqual([['api', '--method', 'PUT', 'repos/{owner}/{repo}/pulls/7/merge', '-f', 'merge_method=squash', '-f', `sha=${H1}`, '-f', 'commit_title=고침 (#7)']])
+  })
+
+  it('확인한 뒤 끝 커밋이 바뀌면 REST로도 합치지 않는다', async () => {
+    // 파일 목록을 읽는 사이에 두 번 바뀜: 다 읽지 못한 것으로 본다
+    expect(await mergeGh({ heads: [H1, H2, H1, H2] }).w.risk!(none, 'claude/x')).toEqual({ number: 7, head: H2, files: [], unread: true })
+    // 관문을 지난 뒤, 합치기 앞에 바뀜
+    const a = mergeGh({ heads: [H1, H1, H2] })
+    await expect(a.w.merge(none, 'claude/x')).rejects.toMatchObject({ status: 409 })
+    expect(a.puts).toEqual([])
+    // 합치는 순간에 바뀜: GitHub이 거절한다
+    await expect(mergeGh({ atMerge: H2 }).w.merge(none, 'claude/x')).rejects.toThrow('Head branch was modified')
+  })
+
+  it('읽은 뒤 합치기에서 한도가 차도 REST로 합친다', async () => {
+    const f = mergeGh({ graphql: 'merge' })
+    expect(await f.w.merge(none, 'claude/x')).toEqual({ number: 7, sha: 'f'.repeat(40) })
+    expect(f.puts).toHaveLength(1)
+  })
+
+  it('fork · 초안 · 부딪힌 PR을 막는 것도 그대로다', async () => {
+    for (const o of [{ fork: true }, { fork: 'gone' as const }, { draft: true }]) {
+      const f = mergeGh(o)
+      await expect(f.w.merge(none, 'claude/x')).rejects.toMatchObject({ status: 409 })
+      expect(f.puts).toEqual([])
+    }
+    expect(await mergeGh({ mergeable: false }).w.conflicted!(none, 'claude/x')).toBe(true)
+    expect(await mergeGh({ mergeable: true }).w.conflicted!(none, 'claude/x')).toBe(false)
+  })
+
+  it('설명을 붙인 합치기도 REST로 같은 글을 보내고, 합치기 전의 시험 커밋은 합친 커밋으로 보지 않는다', async () => {
+    const f = mergeGh()
+    expect(await prView(f.gh, none, 7, 'mergeCommit')).toMatchObject({ mergeCommit: null })
+    expect(await squashMerge(f.gh, none, 7, { subject: '제목', body: '@글', head: H1 })).toBe('f'.repeat(40))
+    expect(f.puts[0]!.slice(-4)).toEqual(['-f', 'commit_title=제목', '-f', 'commit_message=@글'])
+    expect(await prView(f.gh, none, 7, 'mergeCommit')).toMatchObject({ mergeCommit: { oid: 'e'.repeat(40) } })
+  })
+
+  it('한도가 아닌 오류면 REST로 합치지 않는다', async () => {
+    const calls: string[][] = []
+    const gh = async (_d: string, args: string[]): Promise<string> => { calls.push(args); throw fail('Pull request is not mergeable: the base branch policy prohibits the merge.') }
+    await expect(squashMerge(gh, none, 7, { subject: 's', head: H1 })).rejects.toThrow('not mergeable')
+    expect(calls).toHaveLength(1)
+  })
+})
 
 describe('GitHub 호출 한도', () => {
   const dirs: string[] = []

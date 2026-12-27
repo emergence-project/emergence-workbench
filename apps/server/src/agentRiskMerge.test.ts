@@ -10,6 +10,7 @@ import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { appBriefFor } from './agentPrompts.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { RISK_MERGE } from './centralRules.js'
+import { GhLimited } from './ghRest.js'
 import { mergeGuard, type MergeRisk } from './highRisk.js'
 import { writeTaken } from './appTake.js'
 import type { HeadDiff, MergeFacts } from './specMerge.js'
@@ -23,6 +24,8 @@ const RISK: MergeRisk = { number: 234, head: H1, files: ['apps/server/src/agentP
 describe('고위험 PR 합치기', () => {
   const dirs: string[] = []
   const seen: RunInput[] = []
+  /** 거절된 app_merge가 에이전트에게 준 글 */
+  const declined: string[] = []
   /** 지금 PR의 까닭 (없으면 고위험이 아님) · 관문을 지난 합치기가 받은 허락 */
   let risk: MergeRisk | undefined
   let merged: (string | undefined)[] = []
@@ -34,12 +37,13 @@ describe('고위험 PR 합치기', () => {
     // 다시 켠 뒤 남은 카드에 답하면 앱이 같은 호출을 다시 하라고 이어 간다 (「The app restarted while …」)
     if (input.prompt.includes('[merge]') || input.prompt.includes('The app restarted while')) {
       const d = await input.canUseTool('mcp__workbench__app_merge', {})
+      if (!d.allow) declined.push(d.message)
       yield { type: 'text', text: d.allow ? 'merge allowed' : 'merge declined' }
     } else yield { type: 'text', text: '고쳤습니다.\n\n## 보고\n- 바꾼 것: 판정\n- 위치: PR\n- 판단: 고위험이라 합치지 않음\n- 남은 일: 검토' }
     yield { type: 'result', ok: true }
   }
   /** PR의 끝 커밋도 읽지 못함 (gh 오류) */
-  let ghDown = false
+  let ghDown: boolean | Error = false
   /** again = 앞서 쓰던 폴더로 다시 연다 (앱을 다시 켠 것처럼) */
   const make = async (again?: string) => {
     const dir = again ?? fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-risk-merge-'))
@@ -47,7 +51,7 @@ describe('고위험 PR 합치기', () => {
     if (!again) { dirs.push(dir); fs.cpSync(FIX, fb, { recursive: true }) }
     const base = sampleAppWork(path.join(dir, 'wt'))
     // 진짜 관문(mergeGuard)을 지나는 가짜 합치기: appWorktree.ts merge와 같은 차례
-    const app: AppWork = { ...base, async risk() { if (ghDown) throw new Error('gh down'); return risk }, async merge(_d, _b, o) { mergeGuard(risk, o?.riskOk); merged.push(o?.riskOk); return { number: 234, sha: 'abc1234def' } } }
+    const app: AppWork = { ...base, async risk() { if (ghDown) throw ghDown === true ? new Error('gh down') : ghDown; return risk }, async merge(_d, _b, o) { mergeGuard(risk, o?.riskOk); merged.push(o?.riskOk); return { number: 234, sha: 'abc1234def' } } }
     const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app, feedback: { dir: fb }, settings: () => settings })
     chats.wakeMs = 5
     chats.memory = async () => ({ free: 0.9, total: 32 * GB })
@@ -298,6 +302,14 @@ describe('고위험 PR 합치기', () => {
     await idle(chats, kid.id)
     expect(chats.get(kid.id).items.some((i) => i.kind === 'ask')).toBe(false)
     expect(chats.get(kid.id).items.filter((i) => i.kind === 'blocked').at(-1)).toMatchObject({ tool: 'app_merge', reason: expect.stringContaining('PR을 읽지 못해 합치지 않았습니다') })
+    // 호출 한도 때문이면 그 까닭과 풀리는 때를 화면과 에이전트에게 알린다 (12/28 피드백)
+    ghDown = new GhLimited(new Date(2026, 11, 28, 9, 5).getTime())
+    chats.send(kid.id, { text: '[merge]' })
+    await vi.waitFor(() => expect(declined.at(-1)).toContain('09:05'))
+    expect(declined.at(-1)).toContain('Do not call app_merge again before that')
+    await idle(chats, kid.id)
+    expect(chats.get(kid.id).items.some((i) => i.kind === 'ask')).toBe(false)
+    expect(chats.get(kid.id).items.filter((i) => i.kind === 'blocked').at(-1)).toMatchObject({ tool: 'app_merge', reason: expect.stringMatching(/호출 한도가 찼습니다\. 09:05에 풀립니다/) })
     expect(merged).toEqual([])
     chats.stopAll()
   })
