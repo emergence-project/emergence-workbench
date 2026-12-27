@@ -221,6 +221,16 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     const r = await get(base, f, `/api/app-docs/status${section ? `?name=${enc(section)}` : ''}`)
     return r.ok ? text((r.body as { text: string }).text) : r.error
   })
+  // 앱을 고치는 대화와 중앙만 (12/27): 매 차례에 넣지 않고, 오류를 다룰 때 스스로 읽는다
+  if (opts.appChat || opts.central) server.registerTool('history_read', {
+    title: 'App error history',
+    description: 'Errors this app recorded on this computer: crashed agent conversations, server errors and failed automatic jobs, equal ones grouped with their count, last time and whether a pull request already fixed them. Read it when you handle an app bug, before you look for the cause. Without id: up to 10 lines; q narrows by words. With id (e-3fa9c1): that error with its text and conversations.',
+    inputSchema: { q: z.string().max(200).optional().describe('Words the error must contain'), id: z.string().max(20).optional().describe('One error, for its details') },
+    annotations: ro,
+  }, async ({ q, id }) => {
+    const r = await get(base, f, `/api/app-history/errors?${id ? `id=${enc(id)}` : q ? `q=${enc(q)}` : ''}`)
+    return r.ok ? text((r.body as { text: string }).text) : r.error
+  })
 
   server.registerTool('list_projects', {
     title: 'List projects',

@@ -2,8 +2,9 @@ import { LIBRARY_RID } from '@rw/core'
 import { isInfo } from '@rw/core/contract/conceptInfo'
 import { InfoText } from './ConceptInfoDiff'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { agentEditsApi, type EditSuggestion } from './api'
+import { paintChange } from './diffPaint'
 import { openChatInSidebar } from './agentPanelOpen'
 import { Card, CardAct, CardActions, CardLabel, CardTurn } from './parts/Card'
 import { bumpPending, load, noteTarget, type CommentTarget } from './Comments'
@@ -43,7 +44,7 @@ const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.g
 /**
  * 제안의 판단 카드 (12/1 「카드 통일」 다 갈래, 시안 8절): 내가 쓴 문단을 에이전트가 바꾸자고 한 것 하나.
  * 상단줄 = 차례 점 · 「제안 n」 · 덧붙임(내 문단, 모아 보는 화면에서는 문서 › 절) … 의견 보내기 · 승인 · ⋯(거절).
- * 본문줄 = 바뀐 줄 둘: − 바꿀 글(분홍 칠, 빨강 기호) · + 새 글(초록 칠, 청록 기호). 하단줄 = 쓴 에이전트 · 이유 · 시각.
+ * 본문줄 = 바뀐 줄 둘: − 바꿀 글(빨강 기호) · + 새 글(청록 기호). 바뀐 낱말이나 문장만 분홍 · 초록으로 칠하고, 모두 새로 쓴 글만 줄째 칠한다. 하단줄 = 쓴 에이전트 · 이유 · 시각.
  * 승인을 눌러야 파일에 쓴다(내 이름 + 에이전트 Co-Authored-By로 커밋). 거절은 제안만 지운다(이력에 남지 않는다).
  * 의견 보내기(12/1 사용자 결정): 의견이 그 제안을 만든 에이전트 대화로 가고, 그 에이전트가 같은 문단의 새 제안으로 바꾼다(「대화 보기 ›」).
  * 그 대화가 없으면(앱 밖 에이전트 · 예전 제안) 의견이 그 문단의 질문 기록으로 남고 이 컴퓨터의 에이전트가 한 번 고쳐 쓴다(「기록 보기 ›」).
@@ -71,6 +72,17 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, noSpot, ca
   const after = useMemo(() => text(s.after), [s.after, options, tex]) // eslint-disable-line react-hooks/exhaustive-deps -- 위와 같다
   /** 개념노트의 정보 한 칸을 바꾸자는 제안 (12/23) */
   const info = isInfo(s.before)
+  const diff = useRef<HTMLDivElement>(null)
+  // 바뀐 낱말(많이 바뀌었으면 문장)만 칠하고 줄 전체의 칠은 끈다 (12/27). 글이 바뀌면 지우고 다시 칠한다
+  useLayoutEffect(() => {
+    const root = diff.current
+    const from = root?.querySelector('.kcard-diff-del > :last-child'), to = root?.querySelector('.kcard-diff-add > :last-child')
+    if (!root || !from || !to || info) return
+    const undo = paintChange(from, to)
+    if (!undo) return
+    root.classList.add('by-word')
+    return () => { root.classList.remove('by-word'); undo() }
+  }, [before, after, info])
   const place = useMemo(() => recordPlace(s), [s])
   const write = (text: string | null) => { if (text) opinions.set(s.id, text); else opinions.delete(s.id); setOpinion(text) }
   // 개념노트의 제안은 어느 화면에서 정하든 라이브러리 범위의 목록이다 (프로젝트 탭에서 연 개념노트 포함)
@@ -130,7 +142,7 @@ export function SuggestionCard({ s, rid, options, n, where, wide, on, noSpot, ca
         {s.reason && <span className="ns-why">{s.reason}</span>}
         <span className="kcard-when">{when(s.at)}</span>
       </>}>
-      <div className="kcard-diff" data-ui="제안 바뀐 줄">
+      <div className="kcard-diff" data-ui="제안 바뀐 줄" ref={diff}>
         {info ? <>
           <div className="kcard-diff-del"><span className="kcard-diff-sign" role="img" aria-label={t('바꿀 글', 'Text to replace')}>−</span><InfoText text={s.before} other={s.after} side="del" /></div>
           <div className="kcard-diff-add"><span className="kcard-diff-sign" role="img" aria-label={t('새 글', 'New text')}>+</span><InfoText text={s.after} other={s.before} side="add" /></div>

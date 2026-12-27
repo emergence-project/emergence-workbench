@@ -154,6 +154,25 @@ describe('중앙 대화의 git · gh (12/1 「중앙은 읽고 나누고 전하�
 
 describe('판정을 빠져나가던 문법 (11/20 보안 검토)', () => {
   const w = { fetch: true }
+  it('입력 파일의 이름을 명령이나 옵션의 값으로 읽지 않는다 (12/27)', () => {
+    for (const c of [
+      '< /bin/cat touch a', '</bin/cat touch a', 'ls; < /bin/ls rm a', 'ls | < cat tee a', 'for x in a; do < /bin/cat touch $x; done', '< "/bin/cat" touch a', "<'cat' touch a",
+      '< /bin/cat < b touch a', '2>/dev/null < /bin/cat touch a', 'echo $(< /bin/cat touch a)', '< $HOME/cat touch a', '0< /bin/cat touch a', '< /bin/cat sort -o a b',
+      'gh api a -H < b -XGET -f t=x', 'sort < b -o a', 'uniq a < b c', '< cat', 'cat < {a,b}', 'cat < a[1]', 'cat < $x[1]', 'cat < a"',
+      // 독립 검토 (12/27): 셸이 나누지 않는 빈칸 · 돌려보내기만 있는 do · for 의 머리 · 두 자리 번호
+      '< cat\rcat touch a', '< echo\u3000test touch a', 'cat < a\u00a0b', 'for x in a; do < cat; done', 'for f in a < "b c"; do find . -name $f; done', '< cat for x in a\nfind . -name $x',
+      'uniq a < -s 12< -f', 'uniq a "b"2< c', 'uniq a \\ 2< c', 'uniq a < b \u3000', 'uniq a < b \r', 'sort -f-o a b',
+    ]) expect(stateOnlyCommand(c, w), c).toBe('no')
+    // 긴 숫자에서 되짚지 않는다 (되짚으면 3초가 넘는다)
+    const from = performance.now()
+    for (const c of [`cat ${'1'.repeat(80_000)}`, `cat < a${'1'.repeat(80_000)}`]) stateOnlyCommand(c, w)
+    expect(performance.now() - from).toBeLessThan(1500)
+    for (const c of [
+      'cat < a.txt', 'wc -l <src/a.ts', 'wc -l<a.ts', 'cat 0< a', 'sort -u < "내 노트.md" | head -3', 'wc -l < 노트/가.md', "grep '<div>' a.html", 'grep x < "$HOME/a"', 'for f in a b; do wc -l < $f; done',
+      'cat < My\\ Notes', 'wc -l < a 2>/dev/null', 'cat < a < b', 'cat < $(git rev-parse --show-toplevel)/a',
+    ]) expect(stateOnlyCommand(c, w), c).toBe('ok')
+    for (const c of ['cat < ~/.ssh/id_ed25519', 'wc -l < "$HOME/.aws/credentials"', 'grep x < .env']) expect(stateOnlyCommand(c, w), c).toBe('sensitive')
+  })
   it('\\" 뒤에 숨긴 돌려보내기 · $\'…\' 는 막는다', () => {
     for (const c of [`echo 'x' \\" > /Users/a/.zshenv \\"`, `echo $'\\'' > /tmp/f $'\\''`, 'cat a\\ b > c', 'ls \; rm -rf x', 'echo "$(echo $(rm x))"']) expect(stateOnlyCommand(c, w), c).toBe('no')
   })

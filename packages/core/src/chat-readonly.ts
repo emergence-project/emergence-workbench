@@ -329,7 +329,7 @@ const PROGRAMS: Record<string, Rule> = {
     'realpath', 'readlink', 'true', 'false', 'test', '[', 'system_profiler',
   ].map((p) => [p, any])),
   // 파일을 쓰거나 다른 프로그램을 돌리는 옵션은 뺀다. 짧은 옵션은 붙여 쓴 꼴(-ofile · -uo)도 막는다
-  sort: (a) => !a.some((x) => longOpt('--output', '--compress-program')(x) || /^-[a-zA-Z]*o/.test(x)),
+  sort: (a) => !a.some((x) => longOpt('--output', '--compress-program')(x) || /^-(?!-).*o/s.test(x)),
   // -R은 폴더마다 -o 00Tree.html을 쓴다
   tree: (a) => !a.some((x) => /^-[a-zA-Z]*[oR]/.test(x)),
   rg: without('--pre', '--hostname-bin'),
@@ -468,6 +468,31 @@ const HASHES = /^\s*git\s+(merge-base(\s+--(octopus|fork-point|all))*|rev-parse(
 
 const FETCH_PROGRAMS: Record<string, Rule> = { ...PROGRAMS, git: gitRule(GIT_FETCH) }
 
+/** 끝이 분명한 입력 파일의 이름: 글자 · 한 낱말의 변수 · 따옴표로 싼 글로만 되고, 빈칸이나 다음 기호에서 끝난다 */
+const INPUT_NAME = /^[ \t]*(?:[\p{L}\p{M}\p{N}_./~@%+,:=-]|\\ |\$\{\w+\}|\$\w|"[^"`\\]*"|'[^']*')+(?=[ \t<]|$)/u
+/**
+ * 조각 하나를 낱말로 읽은 것들 (12/27). 입력 돌려보내기(< 파일)가 있으면 그 이름을 낱말로 남긴 읽기와 뺀 읽기 둘이고, 둘 다 통과해야 한다:
+ * 이름은 셸에서 낱말이 아니라서, 남긴 읽기만 보면 이름이 명령이나 옵션의 값 자리를 차지해 진짜 낱말을 가린다.
+ * 뺀 읽기만 보지 않는 까닭은 전보다 가벼워지는 판정이 없게 하려는 것이다. 이름이 어디서 끝나는지 분명하지 않으면 null (막는다)
+ */
+function readings(seg: string): string[][] | null {
+  const text = seg.replace(HARMLESS_REDIRECT, ' ')
+  const kept = words(text.replace(/<\s*/g, ' ')).map(unmask)
+  let rest = '', at = 0
+  for (const m of bare(text).matchAll(/(?<!\d)\d*</g)) {
+    const end = m.index + m[0].length, name = INPUT_NAME.exec(text.slice(end))
+    // < 에 붙은 숫자는 앞이 빈칸인 한 자리일 때만 번호로 읽는다: 그 밖은 셸마다 낱말로도 번호로도 읽는다
+    if (!name || (m[0].length > 1 && !/(^|[^\\][ \t])\d<$/.test(text.slice(Math.max(0, m.index - 2), end)))) return null
+    rest += `${text.slice(at, m.index)} `
+    at = end + name[0].length
+  }
+  if (!at) return [kept]
+  // for 의 머리에는 돌려보내기가 올 수 없고, 돌려보내기만 있는 명령은 셸이 정한 프로그램($READNULLCMD)을 돌린다
+  const without = words(rest + text.slice(at)).map(unmask)
+  const odd = kept[0] === 'for' || without[0] === 'for' || without.join(' ') === 'do'
+  return without.length && !odd ? [kept, without] : null
+}
+
 /** fetch: 중앙용. 상태 보기에 더해 git fetch 까지 ok (12/1: 커밋 · 푸시 · PR · 합치기는 뺐다) */
 export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth = 0): StateOnly {
   if (depth > 2) return 'no'
@@ -490,15 +515,18 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
     if (inner === 'sensitive') worst = 'sensitive'
   }
   const b = bare(flat)
+  // 낱말 나누기(words · trim)는 셸이 나누지 않는 빈칸(\r · 전각 빈칸)에서도 나눈다: 입력 돌려보내기의 줄에 그런 글자가 있으면 읽지 않는다
+  if (b.includes('<') && /[^\S \t\n]/.test(raw)) return 'no'
   // 따옴표 밖에 남은 괄호도 막는다: zsh의 =( 명령 ) · 무늬 꼬리표 *(e:'명령':) · *(+이름)은 명령을 돌리고, 묶음 ( … )은 이 목록이 읽지 않는다
   if (/\$\(|`|<<|[()]/.test(b)) return 'no'
   const noRedirect = b.replace(HARMLESS_REDIRECT, ' ')
   if (/>/.test(noRedirect)) return 'no'
   // 홀로 선 & (백그라운드)
   if (/(^|[^&])&([^&]|$)/.test(noRedirect.replace(/&&/g, '  '))) return 'no'
-  for (const seg of segments(flat)) {
-    // 규칙은 진짜 글을 본다: 작은따옴표 안을 가린 채로 두면 python -c 'exec(…)' 의 exec( 가 보이지 않는다
-    let w = words(seg.replace(HARMLESS_REDIRECT, ' ').replace(/<\s*/g, ' ')).map(unmask)
+  // 규칙은 진짜 글을 본다(unmask): 작은따옴표 안을 가린 채로 두면 python -c 'exec(…)' 의 exec( 가 보이지 않는다
+  const reads = segments(flat).map(readings)
+  if (reads.includes(null)) return 'no'
+  for (let w of reads.flatMap((r) => r ?? [])) {
     // for 반복문 (11/20): for 이름 in 낱말…; do 명령; done. 낱말은 글자 그대로 적은 것만(-로 시작하거나 $ · $( ) 가 들면
     // 반복 변수가 옵션이 될 수 있어 막는다). do 뒤 명령은 같은 목록으로 본다
     if (w[0] === 'for') {
