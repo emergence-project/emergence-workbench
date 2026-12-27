@@ -146,6 +146,22 @@ describe('대화를 서버에서', () => {
     expect(calls).toHaveLength(q)
     await card(screen)
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1/account-card')
+    // 클라우드 카드의 답과 클라우드를 고른 새 대화 (명세 154)도 같다
+    const cloud: [string, object][] = [['/api/agent-chats/s1/cloud-card', { answer: 'check' }], ['/api/agent-chats', { rid: 'p', text: '고쳐 줘', cloud: 'claude' }]]
+    for (const [url, payload] of cloud) {
+      const before = calls.length, post = (headers: Record<string, string>) => app.inject({ method: 'POST', url, payload, headers })
+      for (const h of [{}, { 'x-rw-agent': 'claude-code' }, { ...screen, 'x-rw-agent': 'claude-code' }] as Record<string, string>[]) expect((await post(h)).statusCode, url).toBe(403)
+      expect(calls).toHaveLength(before)
+      await post(screen)
+      expect(calls.at(-1)).toMatchObject({ method: 'POST', url: `https://studio.example.ts.net${url}` })
+      expect(JSON.parse(String(calls.at(-1)!.body))).toEqual(payload)
+    }
+    // 고를 수 있는 클라우드: 「이 맥」에서 돌 새 대화면 이 컴퓨터의 것, 아니면 서버의 것
+    const c = calls.length
+    expect((await app.inject({ method: 'GET', url: '/api/agent-chats/cloud?here=1' })).json().clouds).toHaveLength(3)
+    expect(calls).toHaveLength(c)
+    await app.inject({ method: 'GET', url: '/api/agent-chats/cloud' })
+    expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/cloud')
     // 서버에서 도는 대화의 것은 전처럼 넘긴다
     await app.inject({ method: 'POST', url: '/api/agent-central/help', payload: { chat: 's1', text: '도와 주세요' } })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-central/help')

@@ -15,7 +15,7 @@ import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { addFeedbackComment, appendFeedback, listAllFeedback, writeFeedbackAnswer } from './feedback.js'
 import { readClaims } from './feedbackClaims.js'
 import type { PrOnGithub } from './commitsInApp.js'
-import { writeFeedbackCloud } from './feedbackCloud.js'
+import { feedbackCloudTimezone } from './feedbackCloud.js'
 
 const FIX = path.resolve(import.meta.dirname, '../../../fixtures/sandbox-feedback')
 const REWORK = '2026-10-04 10:15 사이드바 › 목차'
@@ -414,15 +414,15 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     userMerged = undefined
   })
 
-  it('cloud.yaml에 이 컴퓨터의 시간대를 적어 클라우드의 pnpm agent:feedback이 맞춘다 (11/9)', () => {
-    writeFeedbackCloud(fb, true, new Date('2026-11-09T01:00:00Z'), 'Asia/Seoul')
-    expect(fs.readFileSync(path.join(fb, 'cloud.yaml'), 'utf8')).toContain('timezone: Asia/Seoul\n')
-    writeFeedbackCloud(fb, false)
+  it('예전에 적힌 cloud.yaml의 시간대를 읽는다', () => {
+    fs.writeFileSync(path.join(fb, 'cloud.yaml'), 'enabled: true\ntimezone: Asia/Seoul\n')
+    expect(feedbackCloudTimezone(fb)).toBe('Asia/Seoul')
+    fs.rmSync(path.join(fb, 'cloud.yaml'))
+    expect(feedbackCloudTimezone(fb)).toBeUndefined()
   })
 
-  it('바로 맡기기는 쉬는 동안 에이전트 차례 하나를 맡고(클라우드 처리를 켜 두어도, 11/20), 맡은 뒤 바뀐 것이 없으면 다시 맡지 않는다', async () => {
+  it('바로 맡기기는 쉬는 동안 에이전트 차례 하나를 맡고, 맡은 뒤 바뀐 것이 없으면 다시 맡지 않는다', async () => {
     settings = { ...settings, feedback: 'instant' }
-    writeFeedbackCloud(fb, true)
     const before = chats.list().length
     await chats.tickFeedback()
     // 예제의 에이전트 차례 가운데 아직 맡지 않은 것: 13:05 새 항목과 15:00(진행 · 고친 보고서, 12/2 PR1b)
@@ -433,7 +433,6 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     const keys = new Set(chats.list().map((c) => c.feedback))
     await chats.tickFeedback()
     for (const c of chats.list()) expect(keys.has(c.feedback)).toBe(true)
-    writeFeedbackCloud(fb, false)
     settings = { ...settings, feedback: 'manual' }
   })
 

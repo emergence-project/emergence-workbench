@@ -111,6 +111,9 @@ export const qk = {
   /** 에이전트 대화 (앱 설정 폴더, 연구 저장소 밖). 지금 작업 상태(agentWork)는 모든 프로젝트 것 */
   /** 대화 서버 상태 (새 대화의 서버 | 이 맥 고르기) */
   chatPlace: ['chat-place'] as const,
+  /** 고를 수 있는 클라우드 (명세 154): 연결을 바꾸면 cloudLists로 모두 다시 받는다 */
+  cloudLists: ['chat-clouds'] as const,
+  clouds: (here: boolean) => ['chat-clouds', here] as const,
   agentChats: ['agent-chats'] as const,
   /** 대화 목록 (rid가 없으면 모든 프로젝트) · 대화 하나 */
   agentChatLists: ['agent-chats', 'list'] as const,
@@ -149,8 +152,6 @@ export const qk = {
   agentExtras: (rid: string) => ['agent-extras', rid] as const,
   /** 앱 피드백 (설정 폴더의 개인 저장소 사본. 프로젝트 알림과 상관없다) */
   feedback: ['feedback'] as const,
-  /** 클라우드 피드백 처리 스위치: 피드백 알림에 같이 다시 받는다 (['feedback', …]) */
-  feedbackCloud: ['feedback', 'cloud'] as const,
   /** 소개 절 확인 기록 (about.yaml, 11/11 안 C′): 피드백 알림에 같이 다시 받는다 */
   aboutChecks: ['feedback', 'about'] as const,
   /** 규칙 · 실험 목록과 사용자 답 (소개 › 실험, rules.yaml): 피드백 알림에 같이 다시 받는다 */
