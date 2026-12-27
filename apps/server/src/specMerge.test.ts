@@ -10,7 +10,7 @@ import { approvedLine, savedLine, sectionsSum, sha256 } from './appDocsApproval.
 import { guardDocs } from './appDocsJob.js'
 import { DAY as TODAY, fixture, SPEC as MAIN_SPEC, specText } from './appDocsWrite.fixture.js'
 import { HIGH_RISK_AREAS, riskCard, type MergeRisk } from './highRisk.js'
-import { clearedBySpec, codeBlock, DIFF_MAX, findingsOf, mergeFacts, specBlock, verdictAsk, type MergeFacts, type ReviewMark } from './specMerge.js'
+import { clearedBySpec, codeBlock, codeParts, DIFF_MAX, findingsOf, mergeFacts, shownCode, specBlock, verdictAsk, type MergeFacts, type ReviewMark } from './specMerge.js'
 
 const H1 = '1'.repeat(40), H2 = '2'.repeat(40), SPEC = '.agents/specs/5-sample.md'
 const FILE = 'apps/server/src/secretStore.ts'
@@ -151,6 +151,17 @@ describe('앱이 저장소와 GitHub에서 읽는 것', () => {
     expect((await facts().diff(7)).whole).toBe(false)
     fs.rmSync(path.join(work, 'd.bin')); put('long.txt', 'x'.repeat(DIFF_MAX)); push()
     expect((await facts().diff(7)).whole).toBe(false)
+  })
+  it('검토자가 전부 보지 못하는 파일의 이름을 안다: 글이 아닌 파일, 한도를 넘은 파일과 그 뒤의 것 (12/27)', async () => {
+    g(work, 'checkout', '-qb', 'x')
+    put('a.txt', 'two\n'); put('b 그림.bin', Buffer.from([0, 1, 2, 0])); put('c.txt', 'diff --git a/no b/no\nBinary files a and b differ\n'); push()
+    const small = shownCode(codeParts((await facts().diff(7)).text))
+    expect(small.unseen).toEqual(['b 그림.bin'])
+    expect(small.text).toBe((await facts().diff(7)).text)
+    put('m.txt', 'x'.repeat(DIFF_MAX)); put('z.txt', 'z\n'); push()
+    const big = shownCode(codeParts((await facts().diff(7)).text))
+    expect(big.unseen).toEqual(['b 그림.bin', 'm.txt', 'z.txt'])
+    expect(big.text.endsWith('\n… (cut)')).toBe(true)
   })
   it('닫힌 PR · 다른 가지로 가는 PR · 다른 저장소의 PR은 읽지 않는다', async () => {
     for (const o of [{ state: 'MERGED' }, { baseRefName: 'dev' }, { isCrossRepository: true }]) {
