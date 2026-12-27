@@ -1,5 +1,5 @@
 // 중앙 대화의 읽기 도구 (12/1 「중앙이 읽기 명령에 허락을 묻는 문제」 1단계): 중앙이 curl로 앱 API를 읽고 셸 반복문으로 git · gh를 훑느라
-// 읽기마다 허락 카드를 띄우던 것을 셸 없는 도구로. chat_read = 대화 하나의 상태와 최근 항목(줄여서), repos_status = 저장소 · 작업 사본 · 열린 PR.
+// 읽기마다 허락 카드를 띄우던 것을 셸 없는 도구로. chat_read = 대화 하나의 상태와 최근 항목(줄여서), repo_status = 저장소 · 작업 사본 · 열린 PR.
 // 중앙 대화만 받는다(mcpChats.ts의 opts.central). chat_read와 chat_list all은 앱 고치기 · 피드백 대화도 받는다(12/2, registerChatReadTool). 프로젝트 대화는 같은 프로젝트의 대화만(명세 87, registerProjectChatTools). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다. 답의 열쇠 · 토큰 · 이메일은 가린다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
@@ -158,7 +158,7 @@ function chatRows(rows: readonly ChatRow[], { archived, query = '', offset = 0 }
     ...(list.length > next ? [`… ${list.length - next} more (offset: ${next} for the next ones, or query: words of the title)`] : [])].join('\n'))
 }
 
-/** 저장소 상태 표 (repos_status) */
+/** 저장소 상태 표 (repo_status) */
 export function reposText(r: CentralRepos, now = new Date()): string {
   const prLine = (p: NonNullable<RepoState['prs']>[number]) => `#${p.number} ${p.branch}${p.draft ? ' draft' : ''} CI ${p.ci} "${p.title}"`
   const out: string[] = []
@@ -189,11 +189,11 @@ export function serverLine(body: unknown, base: string, now = new Date()): strin
   return `Server: started ${s.data.started} (${ago(s.data.started, now)}), pid ${s.data.pid}${port ? `, port ${port}` : ''}.`
 }
 
-/** gh_read: 중앙 대화와 앱 고치기 대화(격리 안이라 gh가 로그인하지 못한다, 명세 58). fallback = 저장소를 적지 않았을 때 */
+/** github_read: 중앙 대화와 앱 고치기 대화(격리 안이라 gh가 로그인하지 못한다, 명세 58). fallback = 저장소를 적지 않았을 때 */
 export function registerGhRead(server: McpServer, get: (url: string) => Promise<Reply>, fallback?: 'app'): void {
-  server.registerTool('gh_read', {
+  server.registerTool('github_read', {
     title: 'Read GitHub (gh)',
-    description: 'Read GitHub through the app server instead of gh in the shell (your shell runs in an OS sandbox where gh cannot log in). what: pr-list (open pull requests; branch = only that head branch), pr-view and pr-checks (number or branch), run-list (workflow runs; branch filters), run-view and run-log (number = run id; run-log gives the log of the failed steps, its end when long), repo-view. repo: app, work or a project id as repos_status shows them (default: the work folder, else the app folder). Read only: nothing changes on GitHub or in a repository, and there is no other gh command here. A gh command that changes something (merge, comment, edit, create) belongs to the sub-conversation that owns the pull request. Long output is cut; keys, tokens and emails are hidden.',
+    description: 'Read GitHub through the app server instead of gh in the shell (your shell runs in an OS sandbox where gh cannot log in). what: pr-list (open pull requests; branch = only that head branch), pr-view and pr-checks (number or branch), run-list (workflow runs; branch filters), run-view and run-log (number = run id; run-log gives the log of the failed steps, its end when long), repo-view. repo: app, work or a project id as repo_status shows them (default: the work folder, else the app folder). Read only: nothing changes on GitHub or in a repository, and there is no other gh command here. A gh command that changes something (merge, comment, edit, create) belongs to the sub-conversation that owns the pull request. Long output is cut; keys, tokens and emails are hidden.',
     inputSchema: {
       what: z.enum(GH_READS),
       repo: z.string().optional().describe(`app, work or a project id (default: ${fallback ?? 'work folder, else app folder'})`),
@@ -213,7 +213,7 @@ export function registerGhRead(server: McpServer, get: (url: string) => Promise<
 export function registerCentralReadTools(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
   registerGhRead(server, get)
   registerChatReadTool(server, get, ro)
-  server.registerTool('repos_status', {
+  server.registerTool('repo_status', {
     title: 'Repositories and work copies',
     description: 'One table instead of git/gh loops in the shell: for the app folder, the work folder, each registered research repository and the knowledge library: branch, uncommitted files, ahead/behind its upstream (against the last fetch; this does not fetch), and its work copies (worktrees: folder name, branch, uncommitted files, commits ahead of origin/main, merged), plus open pull requests with their CI (only when gh is logged in; otherwise that line says unknown). Folders are shown by name only.',
     annotations: ro,

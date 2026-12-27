@@ -58,10 +58,10 @@ code:
   - apps/server/src/routes/outputs.ts
   - apps/server/src/mcpOutputs.ts
   - packages/core/src/contract/outputs.ts
-mcp: [list_outputs, add_output]
+mcp: [output_list, output_add]
 ---
 <!-- ko -->
-- 작업물은 노트와 원고를 뺀 파일입니다. 대화가 사용자에게 보라고 만든 계산 결과 · 데이터 · 그림 · 보고서 · 시안이 여기 모입니다. 에이전트가 대화 글에 경로만 남기지 않고 `add_output`으로 건네면, 앱이 그 파일을 `workbench/outputs/<날짜>-<이름>/`에 두고 정보 파일 `output.yaml`을 씁니다. 저장소 안의 파일은 커밋 전이어도 원본을 제자리에 두고 복사하며, 임시 폴더의 파일은 옮깁니다.
+- 작업물은 노트와 원고를 뺀 파일입니다. 대화가 사용자에게 보라고 만든 계산 결과 · 데이터 · 그림 · 보고서 · 시안이 여기 모입니다. 에이전트가 대화 글에 경로만 남기지 않고 `output_add`로 건네면, 앱이 그 파일을 `workbench/outputs/<날짜>-<이름>/`에 두고 정보 파일 `output.yaml`을 씁니다. 저장소 안의 파일은 커밋 전이어도 원본을 제자리에 두고 복사하며, 임시 폴더의 파일은 옮깁니다.
 - 작업물이 하나도 없으면 작업물 화면은 에이전트가 건넨 파일이 여기에 보인다고 가운데에 알리고, 그 아래에 「<저장소 폴더 이름> 저장소의 그림 n개 보기」 단추를 둡니다. 0인 수와 필터 · 정렬 · 선택 단추는 숨기고, 저장소에 그림이 없으면 단추도 숨깁니다. 단추를 누르면 저장소 화면이 그림이 가장 많은 폴더의 첫 그림을 엽니다. 그림 파일과 그림 폴더(figs · figures · images 등) 안의 PDF를 세고, 작업물 목록에 저절로 넣지는 않습니다.
 - 작업물 화면은 개수 · 모든 판의 크기 · git 밖에 둔 수와 상태 요약을 보이고, 파일 · 데이터와 상태로 거르고 정렬하고 여럿을 고릅니다. 아직 보지 않은 것이 있으면 사이드바 줄에 그 수가 주황으로 붙습니다.
 - 작업물 화면은 작업물을 자기를 쓰는 작업에 묶습니다. 묶음 머리는 작업 상태 점 · 제목 · 개수 · 상태와 「작업 열기」입니다. 어느 작업에도 적히지 않은 것은 「작업에 적히지 않음 · n개」 아래에 건넨 대화별로 모읍니다. 둘 이상의 작업이 쓰는 것은 「여러 작업이 함께 씀」 묶음에 한 번만 보이고, 카드에 「작업 n개」가 붙습니다. 그 작업들의 머리에는 「공통 n개」가 있어, 누르면 그 작업이 쓰는 카드로 내려가 잠깐 칠합니다. 공통 묶음의 것만 쓰는 작업의 머리에는 개수와 접기 화살표가 없습니다. 버리거나 멈춰 닫은 작업은 세지 않습니다. 정렬 메뉴의 「묶지 않음」을 고르면 한 격자로 보입니다.
@@ -91,7 +91,7 @@ mcp: [list_outputs, add_output]
   - 프로젝트 묶음의 머리는 이름 · 기다림 수 · 대화 수 · 전체 개수 · 크기와 그 프로젝트의 자료 › 작업물로 가는 링크입니다. 기다림이 있는 프로젝트가 먼저(가장 최근 판의 곳부터) 오고, 기다림이 없는 프로젝트는 접힌 머리 한 줄로 아래에 남습니다.
   - 대화 묶음은 지금 판을 건넨 대화(판의 건넨 이)마다 하나이고, 최근 판부터 놓입니다. 머리는 대화 이름 · 개수 · 최근 판 시각 · 「대화 열기」 · 「모두 확인함」입니다. 「모두 확인함」은 그 묶음의 기다림을 확인함으로 바꾸고, 알림의 되돌리기로 다시 기다림이 됩니다. 프로젝트 통째 확인은 두지 않습니다.
   - 처음에는 맨 위 프로젝트와 그 안 맨 위 대화만 펼칩니다. 접고 편 것은 이 브라우저에 기억합니다. 대화 묶음은 카드 4개까지 보이고, 넘치면 「n개 더 보기」입니다. 작업물을 열었다 뒤로 가면 더 펼친 것과 스크롤 자리가 그대로입니다.
-- 대화가 `add_output`으로 건넨 작업물은 그 차례의 답 말풍선 안에도 작은 카드로 보입니다. 이 대화가 건넸으므로 하단줄은 형식 · 크기 · 시각입니다. 누르면 이 대화를 옆에 둔 채 엽니다: 그 프로젝트의 사이드바에서는 가운데 탭으로, 그 밖에서는 크게([에이전트 답 읽기](#/about/agents/chat-replies)). 어느 차례에 건넸는지는 `output.yaml`의 판(건넨 대화 · 시각)에서 찾습니다.
+- 대화가 `output_add`로 건넨 작업물은 그 차례의 답 말풍선 안에도 작은 카드로 보입니다. 이 대화가 건넸으므로 하단줄은 형식 · 크기 · 시각입니다. 누르면 이 대화를 옆에 둔 채 엽니다: 그 프로젝트의 사이드바에서는 가운데 탭으로, 그 밖에서는 크게([에이전트 답 읽기](#/about/agents/chat-replies)). 어느 차례에 건넸는지는 `output.yaml`의 판(건넨 대화 · 시각)에서 찾습니다.
 - 상태를 바꾸고(확인함 · 보관 · 꺼내기) 지우는 것은 사용자만 합니다. 근거로 쓰이는 동안은 보관 · 삭제하지 않습니다. 진행 중인 작업이 가리키는 것도 같습니다. 끝난 작업이 가리키는 것은 보관할 수 있지만 지우지 않고, 버리거나 멈춘 작업만 가리키는 것은 지울 수 있습니다. 삭제는 무엇이 사라지고 무엇이 남는지 보이는 확인 창에서 누를 때만이고, 앱은 아무것도 저절로 지우지 않습니다. 보관한 지 30일이 넘고 쓰이지 않는 것은 「정리해도 될 것 n개」로 알리기만 합니다.
   - 여럿을 한 번에 보관 · 확인함 · 삭제할 때 서버가 하나를 거절해도 남은 것을 끝까지 합니다. 알림은 한 번이고, 된 수 · 안 된 수 · 첫 까닭을 적습니다. 작업물 화면에서 고른 것 가운데 안 된 것은 고른 채로 남습니다.
   - 여럿 선택 줄과 삭제 확인 창은 막는 까닭(근거 · 작업)을 가려 적습니다. 끝난 작업이 가리키는 것은 삭제하지 않는 수에만 듭니다.
@@ -118,7 +118,7 @@ mcp: [list_outputs, add_output]
 - **작업물은 파일(사람이 보는 결과)과 데이터(다시 계산에 쓰는 결과)로 나누고, 갈래와 형식은 앱이 확장자로 정한다(사용자 결정). 카드는 종류 대신 확장자를 보인다.** (2026-12-09)
   - 까닭: 옛 종류(그림 · 데이터 · 보고서 · 시안)는 형식과 목적이 섞여, 같은 pdf가 보고서도 그림도 됐다. 옛 `kind`는 읽기만 한다.
 - **받은편지함을 프로젝트 → 건넨 대화 두 단계로 묶고, 아래 「곳마다 관리」 줄을 프로젝트 묶음의 머리로 합친다(사용자 결정, 12/20 시안 A2). 프로젝트의 자료 › 작업물 화면은 2026-12-23부터 작업별로 묶는다(아래 결정).** (2026-12-20)
-  - 까닭: 대화 하나가 문제 하나를 맡아 작업물 수십 개를 건네면, 펼친 카드로는 어느 대화의 결과인지 보이지 않는다. 흐름 · 날짜로 묶으면 실제 기다림 80개가 모두 한 묶음이 됐다(근거로 쓰인 것이 없고, 모두 같은 날). 관리는 프로젝트마다 하고 받은편지함은 기다림만 모으는 것(12/8, 12/2 시안 F 안 A)은 그대로다. 앱 작업물(시안 · 앱 보고서)은 `add_output`이 프로젝트만 받아 빼 둔다.
+  - 까닭: 대화 하나가 문제 하나를 맡아 작업물 수십 개를 건네면, 펼친 카드로는 어느 대화의 결과인지 보이지 않는다. 흐름 · 날짜로 묶으면 실제 기다림 80개가 모두 한 묶음이 됐다(근거로 쓰인 것이 없고, 모두 같은 날). 관리는 프로젝트마다 하고 받은편지함은 기다림만 모으는 것(12/8, 12/2 시안 F 안 A)은 그대로다. 앱 작업물(시안 · 앱 보고서)은 `output_add`가 프로젝트만 받아 빼 둔다.
   - 다시 볼 때: 작업물이 근거로 쓰여 흐름별로 보는 편이 낫거나, 프로젝트 화면에서도 대화별로 보고 싶을 때.
   - 출처: 12/20 시안 카드(사용자가 A2를 고름)
 - **작업물을 가운데 탭으로 연다. 카드를 한 번 누르는 것이 그 길이다(12/23). 화면을 다 쓰는 「크게 보기」는 따로 만든다(사용자 결정).** (2026-12-22)
@@ -144,7 +144,7 @@ mcp: [list_outputs, add_output]
 - **저장소 안의 파일은 커밋 전이어도 옮기지 않고 복사한다(사용자 승인).** (2026-12-23)
   - 까닭: 옮기면 스크립트가 `data-space/`에 만든 결과가 제자리에서 사라져 재현 경로가 끊긴다. 원본을 가리키기만 하면 건넨 때의 내용이 남지 않는다.
   - 다시 볼 때: 작업물의 크기가 디스크에 부담이 될 때.
-  - 출처: 사용자 승인(12/23, 에이전트 제안 「add_output」)
+  - 출처: 사용자 승인(12/23, 에이전트 제안 「output_add」)
 - **정보 패널의 「수정」은 가운데 탭을 수정 상태로 연다. 바깥 앱은 「다른 앱으로 열기」, 크게 보는 것은 「크게 보기」로 단추를 나누고, 탭의 「편집」도 「수정」이라 부른다(사용자 결정).** (2026-12-23)
   - 까닭: 앱에서 고치는 단추와 바깥 앱으로 여는 단추가 구별되지 않아, 앱에서 고치는 길을 찾지 못했다.
   - 다시 볼 때: 작업물만 놓고 일하는 큰 화면을 따로 만들 때. 지금의 「크게 보기」는 보기만 한다.
@@ -155,7 +155,7 @@ mcp: [list_outputs, add_output]
   - 출처: 사용자 승인(12/23 「승인, 시작」, 명세 114의 결정 5–8)
 
 <!-- en -->
-- Outputs are files other than notes and manuscripts. Computed results, data, figures, reports and mockups that a conversation made for the user to look at gather here. When an agent hands a file over with `add_output` instead of leaving only a path in the conversation, the app puts it in `workbench/outputs/<date>-<name>/` and writes the info file `output.yaml`. A file in the repository is copied and the original stays in place, even before it is committed. A file in the temporary folder is moved.
+- Outputs are files other than notes and manuscripts. Computed results, data, figures, reports and mockups that a conversation made for the user to look at gather here. When an agent hands a file over with `output_add` instead of leaving only a path in the conversation, the app puts it in `workbench/outputs/<date>-<name>/` and writes the info file `output.yaml`. A file in the repository is copied and the original stays in place, even before it is committed. A file in the temporary folder is moved.
 - When there are no outputs, the Outputs screen says in the middle that files agents hand over appear here, with the button "View n figures in <repository folder name>" below. The zero counts and the filter, sort and select buttons are hidden, and so is the button when the repository has no figures. The button opens the Repository screen on the first figure of the folder with the most figures. It counts picture files and the PDFs inside figure folders (figs, figures, images and so on), and never adds them to the outputs by itself.
 - The Outputs screen shows the count, the size of all versions, how many are outside git and a state summary, and the user filters by file or data and by state, sorts, and selects several. When there are outputs the user has not looked at yet, their number shows in orange on the sidebar row.
 - The Outputs screen groups outputs under the task that uses them. A group header shows the task's state dot, title, count and state, and "Open task". Outputs that no task lists are gathered by the conversation that handed them over, under "Not listed in a task · n". An output that two or more tasks use appears once, in the group "Shared by several tasks", and its card shows "n tasks". The headers of those tasks show "n shared", which scrolls to the cards that task uses and highlights them briefly. The header of a task that uses only shared outputs has no count and no fold arrow. Tasks closed as dropped or stopped are not counted. "No grouping" in the sort menu shows one grid.
@@ -185,7 +185,7 @@ mcp: [list_outputs, add_output]
   - A project group's header shows the name, the waiting count, the number of conversations, the total number, the size and a link to that project's Materials › Outputs. Projects with waiting outputs come first (the one with the most recent version first); projects with nothing waiting stay below as one folded header row.
   - There is one conversation group per conversation that handed over the current version (the version's "by"), most recent version first. Its header shows the conversation name, the count, the time of the latest version, "Open conversation" and "Mark all checked". "Mark all checked" sets the group's waiting outputs to Checked, and Undo in the notice sets them back to Waiting. There is no way to check a whole project at once.
   - At first only the top project and its top conversation are open. This browser remembers what the user folded and opened. A conversation group shows up to 4 cards, then "Show n more". Going back after opening an output keeps what was shown and the scroll position.
-- Outputs a conversation handed over with `add_output` also show as small cards inside that turn's answer bubble. As this conversation handed them over, the bottom row shows format, size and time. Click one to open it with this conversation beside it: as a tab in the center from that project's sidebar, large from anywhere else ([Reading agent answers](#/about/agents/chat-replies)). Which turn handed it over is found from the versions in `output.yaml` (the handing conversation and the time).
+- Outputs a conversation handed over with `output_add` also show as small cards inside that turn's answer bubble. As this conversation handed them over, the bottom row shows format, size and time. Click one to open it with this conversation beside it: as a tab in the center from that project's sidebar, large from anywhere else ([Reading agent answers](#/about/agents/chat-replies)). Which turn handed it over is found from the versions in `output.yaml` (the handing conversation and the time).
 - Only the user changes the state (Checked, Archive, Unarchive) and deletes. Outputs used as evidence are not archived or deleted, and neither are outputs an open task points to. An output a finished task points to can be archived but not deleted, and one that only dropped or paused tasks point to can be deleted. Deleting happens only when the user presses it in a confirmation dialog that says what goes away and what stays, and the app never deletes anything on its own. Outputs archived over 30 days ago and not used are only listed as "n could be cleaned up".
   - When several are archived, marked checked or deleted at once and the server refuses one, the rest are still done. There is one notice, with how many were done, how many were not, and the first reason. On the Outputs screen the ones that were not done stay selected.
   - The selection bar and the delete dialog name the reason that blocks an output (evidence or a task). An output that a finished task points to counts only among those not deleted.
@@ -212,7 +212,7 @@ mcp: [list_outputs, add_output]
 - **Outputs are split into files (results a person looks at) and data (results reused in computation), and the app sets the group and the format from the file extension (user decision). Cards show the extension instead of the kind.** (2026-12-09)
   - Why: the old kinds (figure, data, report, mockup) mixed format and purpose, so the same pdf was a report or a figure. The old `kind` is only read.
 - **Group the inbox in two levels, project then the conversation that handed the outputs over, and fold the "Manage per place" rows into the project group headers (user decision, 12/20 mockup A2). Since 2026-12-23 the project's Materials › Outputs screen groups by task (decision below).** (2026-12-20)
-  - Why: when one conversation takes one problem and hands over dozens of outputs, a flat card grid does not show which conversation made what. Grouping by flow or by date put all 80 real waiting outputs in one group (none was used as evidence, and all were from the same day). Management still stays per project and the inbox still gathers only waiting outputs (12/8, 12/2 mockup F, option A). App outputs (mockups, app reports) are left out because `add_output` only takes projects.
+  - Why: when one conversation takes one problem and hands over dozens of outputs, a flat card grid does not show which conversation made what. Grouping by flow or by date put all 80 real waiting outputs in one group (none was used as evidence, and all were from the same day). Management still stays per project and the inbox still gathers only waiting outputs (12/8, 12/2 mockup F, option A). App outputs (mockups, app reports) are left out because `output_add` only takes projects.
   - Revisit when: outputs get used as evidence so that grouping by flow works better, or the user wants conversation groups on the project screen too.
   - Source: 12/20 mockup card (the user chose A2)
 - **Outputs open as a tab in the center, and one click on the card is the way (12/23). A "large view" that uses the whole screen is built separately (user decision).** (2026-12-22)
@@ -238,7 +238,7 @@ mcp: [list_outputs, add_output]
 - **A file in the repository is copied, not moved, even before it is committed (user approval).** (2026-12-23)
   - Why: moving took script results out of `data-space/` and broke the path that reproduces them. Only pointing to the original would not keep the content as it was handed over.
   - Revisit when: the size of outputs becomes a burden on the disk.
-  - Source: user approval (12/23, agent suggestion "add_output")
+  - Source: user approval (12/23, agent suggestion "output_add")
 - **"Edit" in the info panel opens the center tab ready to edit. Opening outside is "Open in another app" and looking large is "View larger", each its own button (user decision).** (2026-12-23)
   - Why: the button that edits in the app and the one that opens another app looked alike, so the user could not find how to edit in the app.
   - Revisit when: a large screen for working on one output is built. "View larger" is only for looking now.

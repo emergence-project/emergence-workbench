@@ -1,4 +1,4 @@
-// 에이전트 고침 검토 (2026-10-08): 에이전트 쓰기(MCP edit_concept · edit_note)와 사용자 검토(문단 단위 승인 · 되돌리기 · 직접 고치기)
+// 에이전트 고침 검토 (2026-10-08): 에이전트 쓰기(MCP concept_edit · note_edit)와 사용자 검토(문단 단위 승인 · 되돌리기 · 직접 고치기)
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentEdits'
 import * as H from '@rw/core/contract/history'
@@ -242,7 +242,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   /**
    * 바뀐 곳에서 묻기 (10/14 진행): 그 문단에 붙는 노트 기록(질문)을 남기고 바로 돌아온다. 그 뒤 맥의 Claude가 답을 쓰고,
    * 수정이면 답의 before/after 고침을 에이전트 고침으로 다시 쓴다(검토 대상으로 남는다). Claude를 부르지 못하면 기록은 대기로 남아
-   * 에이전트 차례로 잡힌다(STATUS · MCP read_records). 끝나면 research 알림으로 화면이 다시 읽는다.
+   * 에이전트 차례로 잡힌다(STATUS · MCP record_read). 끝나면 research 알림으로 화면이 다시 읽는다.
    */
   app.post('/api/agent-edits/discuss', replies(C.EditDiscussed), async (req): Promise<C.EditDiscussed> => {
     const b = parseBody(C.DiscussBody, req.body)
@@ -320,7 +320,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   })
 
   /**
-   * 에이전트가 만드는 새 개념노트 (MCP new_concept, 12/25 피드백 「MCP edit_concept」): 제목을 파일 이름으로 쓰는 빈 틀(createConceptMd)을 만들고,
+   * 에이전트가 만드는 새 개념노트 (MCP concept_new, 12/25 피드백 「MCP concept_edit」): 제목을 파일 이름으로 쓰는 빈 틀(createConceptMd)을 만들고,
    * 틀을 수정 검토에 올린다(keepCreatedConcept). 같은 제목이나 다른 이름의 노트가 있으면 만들지 않고 그 노트를 알린다(409): 개념 하나에 노트 하나 (라이브러리 규칙 3)
    */
   app.post('/api/agent-edits/new-concept', replies(C.AgentConceptCreated), async (req): Promise<C.AgentConceptCreated> => {
@@ -333,13 +333,13 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     if (name.endsWith('.memo') || name === 'readme') throw new WorkbenchError(400, t(`「${title}」은 개념노트 파일 이름으로 쓸 수 없습니다(.memo로 끝나는 이름은 메모 파일, README는 안내 파일). 다른 제목을 쓰세요`,
       `"${title}" cannot be a concept note file name (a name ending in .memo is a memo file, README is a readme). Use another title`))
     const index = ctx.conceptIndex(), hit = index && nameOwner(index, title)
-    if (hit) throw new WorkbenchError(409, t(`「${title}」은 이미 개념노트 「${hit.title}」(id ${hit.id})의 이름이라 만들지 않았습니다. 그 노트를 read_concept로 읽고 edit_concept로 고치세요`,
-      `Not created: "${title}" is already the name of the concept note "${hit.title}" (id ${hit.id}). Read it with read_concept and change it with edit_concept`))
+    if (hit) throw new WorkbenchError(409, t(`「${title}」은 이미 개념노트 「${hit.title}」(id ${hit.id})의 이름이라 만들지 않았습니다. 그 노트를 concept_read로 읽고 concept_edit로 고치세요`,
+      `Not created: "${title}" is already the name of the concept note "${hit.title}" (id ${hit.id}). Read it with concept_read and change it with concept_edit`))
     // 색인에 없는 파일(대소문자만 다른 이름 · 옛 .tex)과 겹치면 newConceptMdId가 「<제목> 2」를 준다: 에이전트에게는 만들지 않고 알린다
     const want = conceptIdOfFile(`concepts/${base}.md`)
     const id = newConceptMdId(lib ?? undefined, title)
-    if (id !== want) throw new WorkbenchError(409, t(`파일 「concepts/${base}」(.md · 옛 .tex, 대소문자만 다른 이름 포함)이 이미 있어 만들지 않았습니다. search_library로 찾아 그 노트를 고치세요`,
-      `Not created: the file "concepts/${base}" (.md or old .tex, or a name differing only in case) already exists. Find it with search_library and change that note`))
+    if (id !== want) throw new WorkbenchError(409, t(`파일 「concepts/${base}」(.md · 옛 .tex, 대소문자만 다른 이름 포함)이 이미 있어 만들지 않았습니다. library_search로 찾아 그 노트를 고치세요`,
+      `Not created: the file "concepts/${base}" (.md or old .tex, or a name differing only in case) already exists. Find it with library_search and change that note`))
     const { writes } = collectWrites(() => createConceptMd(lib ?? undefined, id, { title }))
     ctx.conceptIndex()?.invalidate()
     const changes = keepCreatedConcept(io(), store(), id, { agent: b.agent, chat: b.chat, turn: b.chat ? turnStart(b.chat) : undefined })

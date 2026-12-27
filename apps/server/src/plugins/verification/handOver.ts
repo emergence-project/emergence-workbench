@@ -21,15 +21,15 @@ import { materialText } from './material.js'
 
 /** 새 대화에 주는 안내 (도구 안내처럼 영어) */
 const guide = (label: string) => [
-  `Claim C-01 already holds the block (label ${label}). Report on that claim: read_task for baseHash, then report_task claims.update with id C-01 and its evidence, condition and question. Do not add a second claim for the same statement.`,
+  `Claim C-01 already holds the block (label ${label}). Report on that claim: task_read for baseHash, then task_report claims.update with id C-01 and its evidence, condition and question. Do not add a second claim for the same statement.`,
   'First search with verification_find whether this is already verified in another project or in Mathlib. If it is, link it and check its conditions here. If not, write what you searched for in the process section.',
-  'Look for a counterexample by computation first, and say what range you covered. If you find one, set negative: true with the run as evidence. If not, prove as much as the statement needs. Log every calculation and formal check with record_run, and give each calculation its finding.',
+  'Look for a counterexample by computation first, and say what range you covered. If you find one, set negative: true with the run as evidence. If not, prove as much as the statement needs. Log every calculation and formal check with task_run_add, and give each calculation its finding.',
   'Do not edit the block in the note. If the statement has to change, say how in the claim question and let the user decide. If you use another theorem, list it in uses of the claim with each of its conditions checked here; one whose conditions do not hold is refused.',
   'When a method fails, add it to tried of the claim at once, with the run, counterexample or error that shows it. That does not change the state of the claim.',
 ].join('\n')
 
 /** 라이브러리의 블록을 맡은 대화는 짝 저장소에서 연다: 코드는 그곳에 있고, 작업은 라이브러리에 있다 */
-const sharedGuide = `This block belongs to the knowledge library, and so does its task: pass project "${LIBRARY_RID}" to read_task (with the task id), record_run (with taskId) and report_task. The code belongs to this repository, the one that keeps the code shared by every project: pass this project to verification_check and verification_result, and give files in record_run relative to this repository. Do not rest on anything that is only verified in a single project; bring it here first.`
+const sharedGuide = `This block belongs to the knowledge library, and so does its task: pass project "${LIBRARY_RID}" to task_read (with the task id), task_run_add (with taskId) and task_report. The code belongs to this repository, the one that keeps the code shared by every project: pass this project to verification_check and verification_result, and give files in task_run_add relative to this repository. Do not rest on anything that is only verified in a single project; bring it here first.`
 
 /** 라이브러리에 올린 블록 (promote.ts): 함께 옮긴 블록과, 원래 프로젝트와, 새 대화에 줄 안내 */
 export interface Moved { from: string; rest: { statement: string; block: string }[]; guide: string }

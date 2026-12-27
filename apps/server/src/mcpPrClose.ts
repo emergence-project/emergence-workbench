@@ -9,7 +9,7 @@ type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 export function registerPrClose(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat?: string): void {
   server.registerTool('pr_close', {
     title: 'Close a pull request',
-    description: 'Close an open pull request of the app repository that is no longer needed, for example a duplicate or one that another pull request replaced. Read it first with gh_read (pr-view) and make sure nothing in it is lost. Every call opens a permission card that only the user answers; it shows the title, your reason and the replacing pull request. The branch is kept, so the user can reopen it on GitHub. The app leaves a fixed sentence on GitHub; your reason is shown only on the card. Refused for a merged or closed pull request, one from a fork, and when a new commit arrives after the approval. One pull request per call.',
+    description: 'Close an open pull request of the app repository that is no longer needed, for example a duplicate or one that another pull request replaced. Read it first with github_read (pr-view) and make sure nothing in it is lost. Every call opens a permission card that only the user answers; it shows the title, your reason and the replacing pull request. The branch is kept, so the user can reopen it on GitHub. The app leaves a fixed sentence on GitHub; your reason is shown only on the card. Refused for a merged or closed pull request, one from a fork, and when a new commit arrives after the approval. One pull request per call.',
     inputSchema: {
       number: PrCloseBody.shape.number.describe('Pull request number'),
       why: PrCloseBody.shape.why.describe('Why it should be closed, one or two short sentences in the user\'s language'),

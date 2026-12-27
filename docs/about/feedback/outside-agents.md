@@ -5,7 +5,7 @@ tier: default
 status: done
 definition: ext/feedback
 port: feedback
-mcp: [feedback_turns, feedback_read, feedback_answer, feedback_release]
+mcp: [feedback_list, feedback_read, feedback_answer, feedback_release]
 title: { ko: 앱 밖 에이전트의 피드백 처리, en: Feedback handling by agents outside the app }
 goal:
   ko: 사용자는 앱 밖의 에이전트(터미널의 Claude Code 등)와 함께 피드백을 처리하고, 그 대화에서 끝낸 것은 다시 승인하지 않는다.
@@ -20,7 +20,7 @@ code:
   - packages/core/src/feedback-buckets.ts
 ---
 <!-- ko -->
-- 앱 밖에서 앱 MCP를 붙인 에이전트는 셸 명령 대신 도구 셋으로 피드백을 처리합니다(12/1). `feedback_turns`가 에이전트 차례 목록을, `feedback_read`가 한 항목 전문을 보이고 `take`로 그 항목을 맡으며, `feedback_answer`가 처리 기록을 앱이 대신 적게 합니다. 출력이 짧고 정해져 있고, 명령마다 허락을 묻지 않습니다.
+- 앱 밖에서 앱 MCP를 붙인 에이전트는 셸 명령 대신 도구 셋으로 피드백을 처리합니다(12/1). `feedback_list`가 에이전트 차례 목록을, `feedback_read`가 한 항목 전문을 보이고 `take`로 그 항목을 맡으며, `feedback_answer`가 처리 기록을 앱이 대신 적게 합니다. 출력이 짧고 정해져 있고, 명령마다 허락을 묻지 않습니다.
 - 맡기는 `pnpm agent:feedback`과 같은 `handoff.yaml` · 같은 기본 이름을 씁니다. 처리 기록을 적기 직전에 한 번 더 맡아, 다른 이름이나 앱의 대화가 맡은 항목에는 아무것도 적지 않습니다.
 - 반대로 앱 밖 에이전트가 맡은 항목은 개인 저장소가 없어도 앱의 바로 맡기기 · 직접 맡기기 · 중앙이 건너뜁니다. 맡음을 풀면 다시 맡길 수 있습니다.
 - 처리하지 않고 끝낼 때는 `feedback_release`로 그 이름의 맡음을 풉니다(12/8, `pnpm agent:feedback --release`와 같음). `key`를 주면 그 항목만, 없으면 그 이름의 맡음을 모두 풉니다. 다른 이름이나 앱 대화가 맡은 것은 그대로입니다. 이 컴퓨터의 대화가 맡은 항목은 이름이 같아도 두고, 컴퓨터 이름(앱 대화가 맡을 때 쓰는 이름)은 받지 않습니다. 개인 저장소가 있으면 먼저 받은 뒤 풀고 올립니다.
@@ -52,14 +52,14 @@ code:
   - 출처: #898
 - **앱 밖 에이전트도 MCP 도구로 피드백 차례를 보고 맡고 처리 기록을 적는다.** (2026-12-01)
   - 출처: #926
-- **앱 밖 에이전트에게 맡음 풀기 도구(`feedback_release`)를, 앱 안 피드백 대화에 차례 목록(`feedback_turns`)을 준다.** (2026-12-08)
+- **앱 밖 에이전트에게 맡음 풀기 도구(`feedback_release`)를, 앱 안 피드백 대화에 차례 목록(`feedback_list`)을 준다.** (2026-12-08)
   - 까닭: 맡음을 풀려면 셸 명령을 따로 돌려야 했고, 피드백 대화는 함께 볼 항목을 셸 없이 보지 못했다.
   - 출처: #926, 사용자 결정
 - **`pnpm agent:feedback`은 개인 저장소를 받을 때 합치기 커밋이 있으면 합치기로 받는다.** (2026-12-01)
   - 까닭: 늘 rebase로 받아 합치기 커밋이 쌓인 이력에서 실패하고 저장소가 rebase 도중인 채 남았다.
 
 <!-- en -->
-- An agent that connects the app MCP from outside the app handles feedback with three tools instead of shell commands (12/1). `feedback_turns` lists the agent's turn, `feedback_read` shows one item in full and takes it with `take`, and `feedback_answer` has the app write the handling record. The outputs are short and fixed, and there is no permission prompt per command.
+- An agent that connects the app MCP from outside the app handles feedback with three tools instead of shell commands (12/1). `feedback_list` lists the agent's turn, `feedback_read` shows one item in full and takes it with `take`, and `feedback_answer` has the app write the handling record. The outputs are short and fixed, and there is no permission prompt per command.
 - Taking uses the same `handoff.yaml` and the same default name as `pnpm agent:feedback`. The tool takes the item again right before writing, so it writes nothing on an item another name or an app conversation took.
 - In turn, an item an outside agent took is skipped by the app's right-away hand-off, direct hand-off and Central, even without a personal repository. Release the claim to hand it off again.
 - When it ends without handling, the agent releases what its name took with `feedback_release` (12/8, the same as `pnpm agent:feedback --release`). With `key` only that item is released; without it, every item taken under that name. Items another name or an app conversation took stay. Items that a conversation on this computer holds stay even under the same name, and a computer name (the name app conversations take items under) is refused. When there is a personal repository, the app pulls first, then releases and pushes.
@@ -91,7 +91,7 @@ code:
   - Source: #898
 - **Agents outside the app also see the feedback turns, take items and write handling records with MCP tools.** (2026-12-01)
   - Source: #926
-- **Agents outside the app get a release tool (`feedback_release`), and feedback conversations in the app get the turn list (`feedback_turns`).** (2026-12-08)
+- **Agents outside the app get a release tool (`feedback_release`), and feedback conversations in the app get the turn list (`feedback_list`).** (2026-12-08)
   - Why: releasing a claim needed a separate shell command, and feedback conversations could not see related items without the shell.
   - Source: #926, the user's decision
 - **When `pnpm agent:feedback` pulls the personal repository and there are merge commits, it pulls by merge.** (2026-12-01)

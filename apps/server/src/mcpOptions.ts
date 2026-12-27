@@ -16,13 +16,13 @@ export interface McpOptions {
   debate?: boolean
   /** 앱이 일 하나만 시켜 연 대화의 그 일 (명세 110) */
   asked?: ChatAsked['kind'] | undefined
-  /** 옛 형식 작업을 옮기라고 연 대화 (convert_task를 더한다, 명세 113) */
+  /** 옛 형식 작업을 옮기라고 연 대화 (task_convert를 더한다, 명세 113) */
   converts?: boolean
   /** 받는 지침을 프롬프트에 받은 대화 (없으면 앱 안 대화면 받았다고 본다) */
   guided?: boolean
   /** 그 대화가 아직 첫 줄 제목이다 (chat_title을 더한다, 12/2) */
   naming?: boolean
-  /** 앱이 대신 커밋하는 대화 (격리된 Codex, commit_files를 더한다, 명세 138) */
+  /** 앱이 대신 커밋하는 대화 (격리된 Codex, file_commit을 더한다, 명세 138) */
   commits?: boolean
   /** 프로젝트의 주 대화 (chat_open을 더한다, 명세 111) */
   main?: boolean

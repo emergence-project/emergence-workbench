@@ -1,4 +1,4 @@
-// 개념노트 정보(머리말 네 칸)의 에이전트 고침 (12/23, 피드백 「MCP edit_concept」): 칸마다 쓸지 제안으로 둘지 가르고, 사용자의 고침을 기준판에 옮긴다.
+// 개념노트 정보(머리말 네 칸)의 에이전트 고침 (12/23, 피드백 「MCP concept_edit」): 칸마다 쓸지 제안으로 둘지 가르고, 사용자의 고침을 기준판에 옮긴다.
 // 더하기만 하는 칸은 바로 쓰고 수정 검토에서 승인한다. 사용자의 값을 지우거나 바꾸는 칸은 파일에 쓰지 않고 제안으로 둔다.
 import { changedFields, INFO_FIELDS, infoText, isInfo, parseInfo, sameValues, splitInfo, type ConceptInfo, type InfoField } from '@rw/core/contract/conceptInfo'
 import type { PendingEdit } from './agentEdits.js'

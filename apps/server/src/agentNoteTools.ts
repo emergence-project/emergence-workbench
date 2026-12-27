@@ -19,4 +19,4 @@ export function noteToolsOff(c: Where): { notesOff: boolean; conceptsOff: boolea
 }
 
 /** 「읽기만」 대화의 도구 안내에서 노트를 고치는 순서 자리에 오는 줄 (mcpInstructions.ts) */
-export const NOTES_READ_ONLY = 'This conversation is read-only, so the note-writing tools are not here. Read a concept note: search_library → read_concept. The state of the whole library: library_check. To proofread a note (rules with part: "proofread"), say what you would change.'
+export const NOTES_READ_ONLY = 'This conversation is read-only, so the note-writing tools are not here. Read a concept note: library_search → concept_read. The state of the whole library: library_check. To proofread a note (rules with part: "proofread"), say what you would change.'

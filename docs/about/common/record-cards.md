@@ -30,7 +30,7 @@ was: [project/record-cards]
 - 답은 평소에 접혀 있고, 작은 카드에는 말풍선과 답의 수만 보입니다. 말풍선에 마우스를 올리면 마지막 답의 결론이 보입니다. 카드를 펼치면 답이 카드 상자 아래에 「ㄴ」자 선으로 달리고, 답마다 말풍선 하나입니다.
 - 닫기 전까지 점: 사용자가 쓴 기록에 에이전트의 답이 달리고 그 뒤로 사용자가 답하지도 닫지도 않았으면 그 답 줄 앞에 주황 점이 붙습니다. 읽음을 따로 적지 않아 펼쳐 보기만 해서는 사라지지 않고, 답하거나 끝내면 사라집니다.
 - 이 기록은 사용자의 차례로 셉니다. 목록 맨 위 「사용자가 답할 것」으로 올라가고(할 일에 딸린 사용자의 질문은 오른쪽 기록 패널에서는 그 할 일 아래에서 빠져 위로 올라가고, 넓은 기록 화면에서는 할 일 카드 안에 그대로 있음), 「내 차례 n」 · 레일과 사이드바 기록의 주황 수 · 알림 종의 「답할 것」 · 프로젝트 정보의 내 차례 · 폰의 차례에 듭니다. 노트 본문의 그 자리도 주황으로 칠해집니다.
-- 에이전트가 물은 질문은 상단줄의 차례 점만 씁니다. 에이전트가 노트를 쓰다가 확인을 부탁하면 질문(MCP `add_record`)이 남고, 이것은 사용자의 차례라 기록 줄과 노트 본문의 그 자리가 주황입니다. 「답하기」로 답하면 답함이 됩니다.
+- 에이전트가 물은 질문은 상단줄의 차례 점만 씁니다. 에이전트가 노트를 쓰다가 확인을 부탁하면 질문(MCP `record_add`)이 남고, 이것은 사용자의 차례라 기록 줄과 노트 본문의 그 자리가 주황입니다. 「답하기」로 답하면 답함이 됩니다.
 - 고른 글이 붙은 진행 중 기록은 노트 본문에 하이라이트로 늘 칠해지고, 완료하면 칠이 사라집니다. 기록을 고르면 그 칠에 테두리가 둘러집니다.
 - 기록이 달린 곳의 이름(이 프로젝트 · 노트 · 주제)을 누르면 그 화면으로 갑니다.
 - 펼친 질문 · 할 일의 맨 아래에는 입력란이 늘 있습니다. 더 묻거나 덧붙이면 다시 에이전트 차례가 됩니다. 적던 답이 있는 카드는 다른 화면에 다녀와도 펼쳐져 있습니다.
@@ -79,7 +79,7 @@ was: [project/record-cards]
 - Answers are folded by default, and the small card shows only a speech bubble with the number of answers. Hovering the bubble shows the conclusion of the last answer. When the card is open, the answers hang under the card on a connector line, one bubble for each answer.
 - A dot until the user closes it: when a record the user wrote has an agent's answer and after it the user has neither replied nor closed the record, an orange dot sits before that answer line. Nothing records reading, so unfolding alone does not clear it. Replying or finishing clears it.
 - Such a record counts as the user's turn. It rises to "what the user must answer" at the top of the list (in the right Records panel the user's question under a to-do leaves that to-do and rises too; on the wide Records screen it stays inside the to-do card), and it counts in "Your turn n", the orange numbers on the rail and the sidebar's Records, "To answer" in the bell, Your turn in project info and the phone's turns. Its place in the note is painted orange too.
-- A question an agent asked uses only the turn dot on the top row. When an agent writing a note wants the user to check something, it leaves a question (MCP `add_record`). That is the user's turn, so the record row and its place in the note body are orange. Answer with "Reply" and it becomes answered.
+- A question an agent asked uses only the turn dot on the top row. When an agent writing a note wants the user to check something, it leaves a question (MCP `record_add`). That is the user's turn, so the record row and its place in the note body are orange. Answer with "Reply" and it becomes answered.
 - An open record with selected text keeps that text painted in the note like a highlighter. The paint goes when the record is done. Choosing the record outlines the paint.
 - Click the name of the place a record is attached to (this project, a note, a topic) to go to that screen.
 - An open question or to-do always has an input at the bottom. Asking more or adding to it makes it the agent's turn again. A card with a draft stays open when the user comes back from another screen.

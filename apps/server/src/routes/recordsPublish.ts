@@ -83,7 +83,7 @@ export function registerRecordsPublish(app: FastifyInstance, ctx: RouteContext):
       throw e
     }
   }
-  // 기록을 쓰면(더하기 · 고치기 · 지우기 · 상태 · 답 · 이어 쓰기 · 분류 · 하이라이트, MCP add_record · answer_record 포함) 잠시 뒤 저절로 올린다.
+  // 기록을 쓰면(더하기 · 고치기 · 지우기 · 상태 · 답 · 이어 쓰기 · 분류 · 하이라이트, MCP record_add · record_answer 포함) 잠시 뒤 저절로 올린다.
   // 쓰는 길이 여러 갈래(comments · journal · agentEdits …)라 연구 안의 성공한 쓰기 요청마다 예약하고, 올릴 때 이 컴퓨터에서 바뀐 기록이 있는지(네트워크 없이) 먼저 본다
   const recordTimers = new Map<string, NodeJS.Timeout>()
   /** 안 올린 기록이 있으면 올린다 (git 저장소가 아니거나 GitHub 브랜치를 추적하지 않으면 올리지 않는다) */

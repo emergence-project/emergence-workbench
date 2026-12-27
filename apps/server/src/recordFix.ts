@@ -22,7 +22,7 @@ export const fixMarkRule = (): string => t(
 
 /** 「고치게 하기」를 눌렀을 때 그 대화에 보내는 글 */
 export const fixPrompt = (concept: boolean): string => concept
-  ? t('연구자가 「고치게 하기」를 눌렀습니다. 이제 개념노트를 고쳐도 됩니다. 앞서 적은 대로 rules(part: "concepts")를 한 번 읽고 read_concept → edit_concept로 고치세요(연구자가 수정 검토에서 문단마다 봅니다). 마지막 글에 무엇을 고쳤는지 결론부터 몇 줄로 적습니다.',
-    'The researcher pressed "Have it changed". You may now change the concept note. As you described, read rules (part: "concepts") once, then read_concept → edit_concept (the researcher reviews each paragraph in change review). In the last message say what you changed, conclusion first, in a few lines.')
-  : t('연구자가 「고치게 하기」를 눌렀습니다. 이제 노트를 고쳐도 됩니다. 앞서 적은 대로 edit_note로 고치세요(연구자가 수정 검토에서 문단마다 봅니다). 마지막 글에 무엇을 고쳤는지 결론부터 몇 줄로 적습니다.',
-    'The researcher pressed "Have it changed". You may now change the note. As you described, use edit_note (the researcher reviews each paragraph in change review). In the last message say what you changed, conclusion first, in a few lines.')
+  ? t('연구자가 「고치게 하기」를 눌렀습니다. 이제 개념노트를 고쳐도 됩니다. 앞서 적은 대로 rules(part: "concepts")를 한 번 읽고 concept_read → concept_edit로 고치세요(연구자가 수정 검토에서 문단마다 봅니다). 마지막 글에 무엇을 고쳤는지 결론부터 몇 줄로 적습니다.',
+    'The researcher pressed "Have it changed". You may now change the concept note. As you described, read rules (part: "concepts") once, then concept_read → concept_edit (the researcher reviews each paragraph in change review). In the last message say what you changed, conclusion first, in a few lines.')
+  : t('연구자가 「고치게 하기」를 눌렀습니다. 이제 노트를 고쳐도 됩니다. 앞서 적은 대로 note_edit로 고치세요(연구자가 수정 검토에서 문단마다 봅니다). 마지막 글에 무엇을 고쳤는지 결론부터 몇 줄로 적습니다.',
+    'The researcher pressed "Have it changed". You may now change the note. As you described, use note_edit (the researcher reviews each paragraph in change review). In the last message say what you changed, conclusion first, in a few lines.')

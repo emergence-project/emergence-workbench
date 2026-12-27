@@ -449,7 +449,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     return { ok: true }
   })
 
-  /** 격리된 Codex 대화의 커밋 (MCP commit_files, 명세 138) */
+  /** 격리된 Codex 대화의 커밋 (MCP file_commit, 명세 138) */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/commit', replies(C.FilesCommitted), async (req): Promise<C.FilesCommitted> => chats.commitFiles(req.params.id, parseBody(C.CommitFilesBody, req.body)))
 
   /** 앱 고치기 대화: 커밋해 PR 열기 · CI 결과 (에이전트가 앱 MCP app_submit · app_checks로 부른다) */

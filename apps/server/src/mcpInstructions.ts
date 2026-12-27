@@ -7,7 +7,7 @@ import { PROOFREAD_INSTRUCTION } from './mcpRuleDocs.js'
 
 /** 모든 도구가 지키는 것. rules 도구가 맡긴 일 규칙과 함께 돌려준다 (도구 이름·설명은 영어, 2026-10-08) */
 const safety = (manuscripts: string, results: string, reviewed: string) => [
-  '- Work on workbench files through these tools, not by reading or editing the files: project_status instead of workbench/STATUS.md (a fraction of its size), edit_note / edit_concept for notes and concept notes (the user reviews each changed paragraph in the app), add_record / answer_record for records, add_task / report_task for tasks, add_journal for the journal. What no tool covers goes through the app server API (GET /api gives the main routes and GET /api?all=1 every route; send the hash you read as baseHash, and read again after a 409). Edit repository files directly only for what neither covers (code, data, decisions, rules) or when the app server is unreachable: follow docs/repo-format.md and run pnpm --dir <app folder> agent:check <repository> afterwards.',
+  '- Work on workbench files through these tools, not by reading or editing the files: project_status instead of workbench/STATUS.md (a fraction of its size), note_edit / concept_edit for notes and concept notes (the user reviews each changed paragraph in the app), record_add / record_answer for records, task_add / task_report for tasks, journal_add for the journal. What no tool covers goes through the app server API (GET /api gives the main routes and GET /api?all=1 every route; send the hash you read as baseHash, and read again after a 409). Edit repository files directly only for what neither covers (code, data, decisions, rules) or when the app server is unreachable: follow docs/repo-format.md and run pnpm --dir <app folder> agent:check <repository> afterwards.',
   reviewed,
   ...shared(manuscripts, results),
 ].join('\n')
@@ -29,7 +29,7 @@ const shared = (manuscripts: string, results: string) => [
 export const researchSafety = (o: { notesOff?: boolean; conceptsOff?: boolean; asked?: boolean; library?: boolean } = {}): string => {
   const notes = !o.notesOff && !o.asked
   const writes = o.asked ? 'Only the tools for the job in the first message are here: you cannot write notes, records or tasks.'
-    : `${!notes ? 'Use ' : `Use ${o.conceptsOff ? 'edit_note for notes' : 'edit_note / edit_concept for notes and concept notes'} (the user reviews each changed paragraph in the app), `}add_record / answer_record for records, report_task for tasks, add_journal for the journal.`
+    : `${!notes ? 'Use ' : `Use ${o.conceptsOff ? 'note_edit for notes' : 'note_edit / concept_edit for notes and concept notes'} (the user reviews each changed paragraph in the app), `}record_add / record_answer for records, task_report for tasks, journal_add for the journal.`
   return [
     `- Work on workbench files through these tools, not by reading or editing the files: project_status instead of workbench/STATUS.md (a fraction of its size). ${writes}${o.asked || o.library ? '' : ` ${GUIDE_BRIEF}`} Do not write what no tool covers under workbench/ in another way: tell the user. The file editing tools are blocked: change code and data outside workbench/ only with shell commands, as far as your opening instructions allow.`,
     REVIEWED,
@@ -68,7 +68,7 @@ interface InstructionOpts {
   library?: boolean
   /** 토론 대화: 프로젝트가 없어 지침을 제안하지 않는다 */
   debate?: boolean
-  /** add_task가 꺼진 연결 (mcpTasks.ts: 대화 id가 정해진 연결): 꺼진 도구 대신 report_task의 next를 안내한다 */
+  /** task_add가 꺼진 연결 (mcpTasks.ts: 대화 id가 정해진 연결): 꺼진 도구 대신 task_report의 next를 안내한다 */
   taskChat?: boolean
 }
 export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, chat, inApp, notesOff, conceptsOff, studyOff, asked, confirms, library, debate, taskChat }: InstructionOpts = {}): string => (asked ? [ASKED_BRIEF] : [
@@ -79,18 +79,18 @@ export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, cha
   'Before changing a feature of the app, or when unsure how one works: about (with file, tool or section) gives the app\'s own description of it, the decisions behind it and its files.',
   'Use these tools instead of reading or writing files under workbench/: they keep the app\'s format, show your work to the user (records, problems, task tab, edit reviews) and return short outputs. Edit files directly only for what no tool covers.',
   'Outputs are short on purpose: read a longer rule (rules part) or STATUS section (project_status section) only when the work needs it.',
-  'Answer the user\'s questions: list_records with unanswered: true → read_note for the context → answer_record (result first, a few lines).',
-  'Ask the user to check something (for example a part of a note you wrote): add_record with kind 질문 and the quoted text; when the user has answered, list_records with replied: true shows it → act on it → answer_record closes it.',
+  'Answer the user\'s questions: record_list with unanswered: true → note_read for the context → record_answer (result first, a few lines).',
+  'Ask the user to check something (for example a part of a note you wrote): record_add with kind 질문 and the quoted text; when the user has answered, record_list with replied: true shows it → act on it → record_answer closes it.',
   // 없는 도구의 순서는 적지 않는다 (명세 136 C3)
-  `${notesOff ? NOTES_READ_ONLY : `Change a note: read_note (keep the hash) → edit_note with baseHash. ${conceptsOff ? 'Read a concept note (another conversation changes it): search_library → read_concept.' : 'Concept note: rules with part: "concepts" (once) → search_library → read_concept → edit_concept.'} The state of the whole library: library_check.`}${studyOff ? '' : ' A chapter of a study plan: study_chapter.'}`,
-  ...(notesOff ? [] : [conceptsOff ? PROOFREAD_INSTRUCTION.replace('edit_note / edit_concept', 'edit_note') : PROOFREAD_INSTRUCTION]),
-  `Delegated tasks: rules with part: "tasks" (once) → list_tasks → read_task → report_task with kind proposal when end-condition is empty (then stop), or kind result when the work is done. While working, checkpoint_task at milestones (one line: what happened, where, next). ${taskChat ? 'Work that should follow goes in next of report_task: this conversation does not create separate task files.' : 'A to-do, handoff or proposal of new work: add_task.'}`,
-  'Format 2 tasks (a repository with task-format: 2, or a task with format: 2): one task per conversation and it is the report. read_task (inside the app without id: this conversation\'s task, with the user\'s opinion in section 5 and the verdict on each claim) → record_run for each calculation, formal check or build → report_task without kind: summary, process, issues as Markdown sections, claims (one judgeable sentence each, with evidence), next, outputs; only the fields you send change. The user judges each claim, confirms the plan and closes the task; you never write those. If the title is Korean, pass slug.',
-  'When you finish a piece of work: add_journal with one or two sentences on what you did and the files you touched.',
+  `${notesOff ? NOTES_READ_ONLY : `Change a note: note_read (keep the hash) → note_edit with baseHash. ${conceptsOff ? 'Read a concept note (another conversation changes it): library_search → concept_read.' : 'Concept note: rules with part: "concepts" (once) → library_search → concept_read → concept_edit.'} The state of the whole library: library_check.`}${studyOff ? '' : ' A chapter of a study plan: study_chapter.'}`,
+  ...(notesOff ? [] : [conceptsOff ? PROOFREAD_INSTRUCTION.replace('note_edit / concept_edit', 'note_edit') : PROOFREAD_INSTRUCTION]),
+  `Delegated tasks: rules with part: "tasks" (once) → task_list → task_read → task_report with kind proposal when end-condition is empty (then stop), or kind result when the work is done. While working, task_checkpoint at milestones (one line: what happened, where, next). ${taskChat ? 'Work that should follow goes in next of task_report: this conversation does not create separate task files.' : 'A to-do, handoff or proposal of new work: task_add.'}`,
+  'Format 2 tasks (a repository with task-format: 2, or a task with format: 2): one task per conversation and it is the report. task_read (inside the app without id: this conversation\'s task, with the user\'s opinion in section 5 and the verdict on each claim) → task_run_add for each calculation, formal check or build → task_report without kind: summary, process, issues as Markdown sections, claims (one judgeable sentence each, with evidence), next, outputs; only the fields you send change. The user judges each claim, confirms the plan and closes the task; you never write those. If the title is Korean, pass slug.',
+  'When you finish a piece of work: journal_add with one or two sentences on what you did and the files you touched.',
   ...(confirms ? [library ? LIBRARY_PUSH_BRIEF : CONFIRM_BRIEF] : []), // 명세 95
   ...(confirms && !library && !debate ? [GUIDE_BRIEF] : []), // 명세 126
   ...(outside ? [FEEDBACK_INSTRUCTION] : []), ...plugins.flatMap((p) => (p.mcp && (chat || !p.mcp.perChat) ? [p.mcp.instructions] : [])),
-  'Find a note: list_notes (status filter). Agent edits waiting for the user: list_edit_reviews.',
+  'Find a note: note_list (status filter). Agent edits waiting for the user: edit_review_list.',
   'The user\'s turn (notes to review, task results to judge, agent edits) is for the user; never act on it for them.',
 ]).join('\n')
 export const INSTRUCTIONS = instructionsFor(installedPlugins())

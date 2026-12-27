@@ -25,7 +25,7 @@ vi.mock('./agentMcpHttp.js', async (orig) => {
   return { ...real, registerChatMcp: (app: Parameters<typeof real.registerChatMcp>[0], make: Make) => { got.make = make; return real.registerChatMcp(app, make) } }
 })
 
-const NOTE_WRITES = ['edit_note', 'new_note', 'edit_concept', 'new_concept']
+const NOTE_WRITES = ['note_edit', 'note_new', 'concept_edit', 'concept_new']
 const FLOW = ['problems', 'problem_brief', 'problem_read', 'problem_exceptions']
 const RID = 'sample-research'
 const FILE = 'workbench/notes/talk/note.md'
@@ -83,26 +83,26 @@ describe('연구 대화의 도구 목록 (명세 136)', () => {
   it('프로젝트의 주 대화와 하위 대화는 스위치 없이 노트를 쓴다. 판정이 늘 거절하는 개념노트 쓰기는 목록에도 없다', async () => {
     const main = await mainId()
     for (const id of [await open(), main]) {
-      expect(await writes(undefined, undefined, id)).toEqual(['edit_note', 'new_note'])
+      expect(await writes(undefined, undefined, id)).toEqual(['note_edit', 'note_new'])
       const c = await client(undefined, undefined, id)
-      expect(c.getInstructions()).toContain('edit_note with baseHash')
-      expect(c.getInstructions()).not.toMatch(/edit_concept|Allow note writing/)
-      expect(await c.callTool({ name: 'edit_concept', arguments: { id: 'x', baseHash: 'h', title: 'y' } }).then((r) => !!r.isError, () => true)).toBe(true)
+      expect(c.getInstructions()).toContain('note_edit with baseHash')
+      expect(c.getInstructions()).not.toMatch(/concept_edit|Allow note writing/)
+      expect(await c.callTool({ name: 'concept_edit', arguments: { id: 'x', baseHash: 'h', title: 'y' } }).then((r) => !!r.isError, () => true)).toBe(true)
     }
     expect((await (await client(undefined, undefined, main)).callTool({ name: 'chat_open', arguments: { title: '하위', task: '일' } })).isError).toBeFalsy()
     const list = (await app.inject({ method: 'GET', url: `/api/agent-chats?rid=${RID}` })).json().chats as Chat[]
-    expect(await writes(undefined, undefined, list.find((c) => c.title === '하위')!.id)).toEqual(['edit_note', 'new_note'])
+    expect(await writes(undefined, undefined, list.find((c) => c.title === '하위')!.id)).toEqual(['note_edit', 'note_new'])
   })
 
   it('「읽기만」 대화와 모르는 대화에는 노트 쓰기 도구가 없고, 불러도 거절한다', async () => {
     const id = await open('read')
     expect(await writes(undefined, undefined, id)).toEqual([])
     const c = await client(undefined, undefined, id)
-    expect(await c.callTool({ name: 'new_note', arguments: { project: RID, name: 'x', kind: 'note' } }).then((r) => !!r.isError, () => true)).toBe(true)
+    expect(await c.callTool({ name: 'note_new', arguments: { project: RID, name: 'x', kind: 'note' } }).then((r) => !!r.isError, () => true)).toBe(true)
     expect(c.getInstructions()).toContain('This conversation is read-only')
     // 고치게 바꾸면 다음 차례부터 받는다
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/settings`, payload: { write: 'notes' } })).statusCode).toBe(200)
-    expect(await writes(undefined, undefined, id)).toEqual(['edit_note', 'new_note'])
+    expect(await writes(undefined, undefined, id)).toEqual(['note_edit', 'note_new'])
     expect(await writes(undefined, undefined, '2026-01-01-none')).toEqual([])
   })
 
@@ -117,7 +117,7 @@ describe('연구 대화의 도구 목록 (명세 136)', () => {
     expect(before.filter((n) => FLOW.includes(n) || n.startsWith('verification_') || n === 'study_chapter')).toEqual([])
     expect((await client(undefined, undefined, plain)).getInstructions()).not.toMatch(/problem_brief|verification_|study_chapter/)
     // 기록 · 작업 도구와 읽기는 그대로다
-    expect(before).toEqual(expect.arrayContaining(['read_note', 'add_record', 'report_task', 'record_run', 'library_check']))
+    expect(before).toEqual(expect.arrayContaining(['note_read', 'record_add', 'task_report', 'task_run_add', 'library_check']))
     setPluginStates({ flow: { installed: true, at: '' }, verification: { installed: true, at: '' } })
     expect((await names(undefined, undefined, await open())).filter((n) => FLOW.includes(n) || n.startsWith('verification_'))).toEqual([])
     const lean = path.join(tmp, RID, 'code/lean')
@@ -134,17 +134,17 @@ describe('연구 대화의 도구 목록 (명세 136)', () => {
     const rules = async (id: string) => ((await (await client(undefined, undefined, id)).callTool({ name: 'rules', arguments: {} })).content as { text: string }[])[0]!.text
     expect(await rules('2026-12-25-debate')).toContain(SAFETY_APP)
     const research = await rules(await open())
-    expect(research).toContain('Use edit_note for notes')
-    expect(research).not.toMatch(/edit_concept|add_task/)
-    expect(await rules(await open('read'))).not.toMatch(/edit_note|edit_concept|add_task/)
+    expect(research).toContain('Use note_edit for notes')
+    expect(research).not.toMatch(/concept_edit|task_add/)
+    expect(await rules(await open('read'))).not.toMatch(/note_edit|concept_edit|task_add/)
   })
 
   it('쓴 것은 수정 검토에 오른다', async () => {
     const c = await client(undefined, undefined, await open())
-    const read = JSON.stringify((await c.callTool({ name: 'read_note', arguments: { project: RID, file: FILE } })).content)
+    const read = JSON.stringify((await c.callTool({ name: 'note_read', arguments: { project: RID, file: FILE } })).content)
     const baseHash = /hash[^0-9a-f]{1,8}([0-9a-f]{8,64})/.exec(read)?.[1]
     expect(baseHash, read).toBeTruthy()
-    const r = await c.callTool({ name: 'edit_note', arguments: { project: RID, file: FILE, baseHash, edits: [{ old: 'Alpha.', new: 'Alpha, sharper.', reason: 'r' }] } })
+    const r = await c.callTool({ name: 'note_edit', arguments: { project: RID, file: FILE, baseHash, edits: [{ old: 'Alpha.', new: 'Alpha, sharper.', reason: 'r' }] } })
     expect(r.isError, JSON.stringify(r.content)).toBeFalsy()
     expect(JSON.stringify((await app.inject({ method: 'GET', url: `/api/agent-edits?scope=${RID}` })).json())).toContain(FILE)
   })

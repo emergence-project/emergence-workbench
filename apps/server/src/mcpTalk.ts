@@ -57,7 +57,7 @@ export function registerWakeTool(server: McpServer, post: (url: string, payload:
 
 /** 격리된 Codex 대화의 커밋 (명세 138, codexCommit.ts): 그 격리는 .git을 읽기만 하게 둔다 */
 function registerCommitTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
-  server.registerTool('commit_files', {
+  server.registerTool('file_commit', {
     title: 'Commit files',
     description: 'Commit the files you name, as they are now, to the current branch of this conversation\'s work folder. Use it instead of git commit: your sandbox keeps .git read only. Only the named files go in (a deleted file too), not folders, and not files another conversation is editing; nothing is pushed. Hooks of the repository do not run, so run its checks yourself first. Not for workbench/, which the app commits.',
     inputSchema: {
@@ -156,7 +156,7 @@ export function registerTalkTools(server: McpServer, post: (url: string, payload
     inputSchema: {
       title: z.string().max(60).optional().describe('Short title the user sees in the conversation list. Required without taskId; with taskId the task title is used when you omit it'),
       task: z.string().max(20000).optional().describe('What to do: the user\'s own words, then the context it needs. With taskId: only what you add to the task file; omit it when there is nothing to add'),
-      taskId: z.string().optional().describe('Id of an existing task to hand over (list_tasks)'),
+      taskId: z.string().optional().describe('Id of an existing task to hand over (task_list)'),
       work: z.string().max(20).optional().describe('Id of the item in your work list (work_note, e.g. w3) this hands over: the app links the conversation to it and shows its real state there'),
     },
     annotations,

@@ -7,7 +7,7 @@ code:
   - apps/server/src/agentFeedbackTick.ts
   - apps/server/src/mcpChats.ts
   - packages/core/src/feedback-buckets.ts
-mcp: [feedback_turns, feedback_read, feedback_answer, feedback_release]
+mcp: [feedback_list, feedback_read, feedback_answer, feedback_release]
 skill: rw-feedback
 source: .agents/skills/rw-feedback/SKILL.md
 ---
@@ -23,7 +23,7 @@ source: .agents/skills/rw-feedback/SKILL.md
 
 <!-- en -->
 - The rules a coding agent keeps when it handles feedback in an app that uses the [feedback protocol](docs/feedback/README.md). This section is the source of truth, and `docs/feedback/agent.md` in the protocol folder points to it. Rules an app adds (where and when records are pushed, and so on) go in that app's `AGENTS.md`. When the two differ, the app's rules win.
-- **Start.** Work starts from the list of items that are the agent's turn. When the workbench app runs, use its MCP tools before shell commands (12/1): `feedback_turns` (the list) → `feedback_read` (one item in full; `take: true` takes it) → `feedback_answer` (the app writes the handling record for you). The output is short, needs no usage reading, and asks no permission per command. Without the app (in the cloud, for example) use `pnpm agent:feedback <feedback folder>`. Taking follows section 0 unchanged.
+- **Start.** Work starts from the list of items that are the agent's turn. When the workbench app runs, use its MCP tools before shell commands (12/1): `feedback_list` (the list) → `feedback_read` (one item in full; `take: true` takes it) → `feedback_answer` (the app writes the handling record for you). The output is short, needs no usage reading, and asks no permission per command. Without the app (in the cloud, for example) use `pnpm agent:feedback <feedback folder>`. Taking follows section 0 unchanged.
   - What to do for each reason: `new` → section 3, `rework` · `proceed` · `edited` → section 4, `comment` → section 5, `hold` → write what to ask the user as `ask`.
   - When you tell the user what to press "if you want it built", say Proceed. Approve means finishing as it is.
 - **0. Taking an item (when more than one handler works).** A scheduled task and a conversation working together could handle the same item twice. So `pnpm agent:feedback` takes items by default (11/9): it pulls only when behind (a merge when there are unpushed merge commits, otherwise a rebase; on a conflict it stops and leaves the repository as it was, 12/1), writes the items in turn into `handoff.yaml` as `<key>: { machine: <name>, at: <time> }`, and commits and pushes that file alone. If the push is rejected, it undoes, pulls again and starts over.

@@ -20,9 +20,9 @@ const W = 'mcp__workbench__'
 describe('모드', () => {
   const edit = { project: 'proj', file: 'workbench/notes/a/note.md' }
   it('계획 먼저: 승인 전에는 고치지 않고, 계획은 승인 카드가 되며, 승인 뒤에는 고친다', () => {
-    expect(judge(ctx({ mode: 'plan' }), `${W}edit_note`, edit)).toMatchObject({ kind: 'deny' })
+    expect(judge(ctx({ mode: 'plan' }), `${W}note_edit`, edit)).toMatchObject({ kind: 'deny' })
     expect(judge(ctx({ mode: 'plan' }), 'ExitPlanMode', { plan: '1. 읽기\n2. 고치기' })).toMatchObject({ kind: 'ask', plan: '1. 읽기\n2. 고치기' })
-    expect(judge(ctx({ mode: 'plan', planOk: true }), `${W}edit_note`, edit)).toEqual({ kind: 'allow', claim: edit.file })
+    expect(judge(ctx({ mode: 'plan', planOk: true }), `${W}note_edit`, edit)).toEqual({ kind: 'allow', claim: edit.file })
     expect(judge(ctx(), 'ExitPlanMode', { plan: 'x' }).kind).toBe('allow')
     // 「계획」 권한이 아니면 카드 없이 지나가되, 사용자가 본 계획이 아니라고 에이전트에게 덧붙인다 (12/25 피드백: SDK는 「사용자가 승인했다」고 답한다)
     for (const mode of ['edit', 'ask', 'auto'] as const) expect(judge(ctx({ mode }), 'ExitPlanMode', { plan: 'x' })).toEqual({ kind: 'allow', note: PLAN_NOT_SHOWN })
@@ -35,11 +35,11 @@ describe('모드', () => {
     expect(judge(ctx(), 'mcp__zotero__search', { q: 'x' })).toMatchObject({ kind: 'ask', key: 'mcp__zotero__search' })
   })
   it('수동: 노트 고치기도 파일마다 묻고, 허락하면 그 파일을 잡는다', () => {
-    expect(judge(ctx({ mode: 'ask' }), `${W}edit_note`, edit)).toMatchObject({ kind: 'ask', key: `edit_note:${edit.file}`, claim: edit.file })
-    expect(judge(ctx({ mode: 'ask' }), `${W}add_record`, { project: 'proj' }).kind).toBe('ask')
-    expect(judge(ctx({ mode: 'ask' }), `${W}read_note`, edit).kind).toBe('allow')
+    expect(judge(ctx({ mode: 'ask' }), `${W}note_edit`, edit)).toMatchObject({ kind: 'ask', key: `note_edit:${edit.file}`, claim: edit.file })
+    expect(judge(ctx({ mode: 'ask' }), `${W}record_add`, { project: 'proj' }).kind).toBe('ask')
+    expect(judge(ctx({ mode: 'ask' }), `${W}note_read`, edit).kind).toBe('allow')
     // 범위 · 잡은 파일은 모드보다 먼저
-    expect(judge(ctx({ mode: 'ask', claimedBy: () => '다른 일' }), `${W}edit_note`, edit).kind).toBe('deny')
+    expect(judge(ctx({ mode: 'ask', claimedBy: () => '다른 일' }), `${W}note_edit`, edit).kind).toBe('deny')
   })
   it('붙인 것 · 노트 고침 · 할 일을 읽는다', () => {
     expect(promptOf('봐 줘')).toBe('봐 줘')
@@ -50,7 +50,7 @@ describe('모드', () => {
     expect(promptOf(' /compact ', [{ kind: 'note', ref: 'a.md', label: 'A' }])).toBe('/compact')
     expect(promptOf('/compactly', [{ kind: 'note', ref: 'a.md', label: 'A' }])).toContain('a.md')
     const p = promptOf('봐 줘', [{ kind: 'note', ref: 'workbench/notes/a/note.md', label: 'A' }, { kind: 'selection', ref: 'workbench/notes/a/note.md', label: '고른 글', text: '첫 줄\n둘째 줄' }])
-    expect(p).toContain('note (read_note): workbench/notes/a/note.md (A)')
+    expect(p).toContain('note (note_read): workbench/notes/a/note.md (A)')
     expect(p).toContain('  > 둘째 줄')
     // 고른 글에 적은 말 (12/26): 그 인용 바로 아래에 짝지어, 덩어리마다 하나씩
     const two = promptOf('', [{ kind: 'selection', ref: 'a.md:3', label: '가', text: '가', note: '왜 그럴까?' }, { kind: 'selection', ref: 'a.md:9', label: '나', text: '나', note: '근거는?' }])
@@ -59,10 +59,10 @@ describe('모드', () => {
     // 앱이 붙인 지금 보는 문서 (12/25 피드백): 필요할 때만 읽기로 따로, 직접 붙인 것은 먼저 읽기로
     const open = { kind: 'note' as const, ref: 'a.md', label: 'A', onScreen: true }
     const seen = promptOf('봐 줘', [open])
-    expect(seen).toContain('read it only when the message needs it):\n- note (read_note): a.md (A)')
+    expect(seen).toContain('read it only when the message needs it):\n- note (note_read): a.md (A)')
     expect(seen).not.toContain('read these first')
     expect(promptOf('봐 줘', [open, { kind: 'file', ref: 'b.py', label: 'b.py' }]))
-      .toMatch(/read these first[^\n]*\n- file \(Read\): b\.py\n\nOpen on the user's screen now[^\n]*\n- note \(read_note\): a\.md \(A\)$/)
+      .toMatch(/read these first[^\n]*\n- file \(Read\): b\.py\n\nOpen on the user's screen now[^\n]*\n- note \(note_read\): a\.md \(A\)$/)
     // 같은 문서를 직접도 붙였으면 먼저 읽기 한 줄만
     expect(promptOf('봐 줘', [open, { kind: 'note', ref: 'a.md', label: 'A' }])).toBe(promptOf('봐 줘', [{ kind: 'note', ref: 'a.md', label: 'A' }]))
     // 다른 컴퓨터의 옛 버전은 모르는 칸이 있는 줄을 버린다: 올릴 때는 뺀다
@@ -131,27 +131,27 @@ describe('허락 규칙', () => {
     for (const t of ['Write', 'Edit', 'MultiEdit', 'NotebookEdit']) expect(judge(ctx(), t, { file_path: `${repo}/a.md` }).kind).toBe('deny')
   })
   it('앱 MCP: 읽기는 두고, 고치기는 단계 · 프로젝트 · 범위 · 잡은 파일을 본다', () => {
-    expect(judge(ctx(), `${W}read_note`, { project: 'other' }).kind).toBe('allow')
-    expect(judge(ctx({ write: 'read' }), `${W}add_record`, { project: 'proj' }).kind).toBe('deny')
-    expect(judge(ctx(), `${W}edit_concept`, {}).kind).toBe('deny')
-    expect(judge(ctx(), `${W}add_record`, { project: 'other' }).kind).toBe('deny')
-    expect(judge(ctx(), `${W}add_record`, { project: 'proj' }).kind).toBe('allow')
+    expect(judge(ctx(), `${W}note_read`, { project: 'other' }).kind).toBe('allow')
+    expect(judge(ctx({ write: 'read' }), `${W}record_add`, { project: 'proj' }).kind).toBe('deny')
+    expect(judge(ctx(), `${W}concept_edit`, {}).kind).toBe('deny')
+    expect(judge(ctx(), `${W}record_add`, { project: 'other' }).kind).toBe('deny')
+    expect(judge(ctx(), `${W}record_add`, { project: 'proj' }).kind).toBe('allow')
     const file = 'workbench/topics/gauge/fix/note.md'
-    expect(judge(ctx({ scope: topic }), `${W}edit_note`, { project: 'proj', file })).toEqual({ kind: 'allow', claim: file })
-    expect(judge(ctx({ scope: topic }), `${W}edit_note`, { project: 'proj', file: 'workbench/notes/x/note.md' }).kind).toBe('deny')
-    const taken = judge(ctx({ claimedBy: () => '다른 일' }), `${W}edit_note`, { project: 'proj', file })
+    expect(judge(ctx({ scope: topic }), `${W}note_edit`, { project: 'proj', file })).toEqual({ kind: 'allow', claim: file })
+    expect(judge(ctx({ scope: topic }), `${W}note_edit`, { project: 'proj', file: 'workbench/notes/x/note.md' }).kind).toBe('deny')
+    const taken = judge(ctx({ claimedBy: () => '다른 일' }), `${W}note_edit`, { project: 'proj', file })
     expect(taken).toMatchObject({ kind: 'deny' })
     expect(taken.kind === 'deny' && taken.reason).toContain('다른 일')
   })
   it('전체 범위: 다른 프로젝트 · 개념노트 고치기는 막지 않고 한 번씩 묻는다 (10/31)', () => {
     const all = { kind: 'all' as const }
-    expect(judge(ctx({ scope: all }), `${W}edit_concept`, { id: 'gauge' })).toMatchObject({ kind: 'ask', once: true })
-    expect(judge(ctx({ scope: all }), `${W}edit_note`, { project: 'other', file: 'workbench/notes/x/note.md' })).toMatchObject({ kind: 'ask', once: true })
-    expect(judge(ctx({ scope: all }), `${W}edit_note`, { project: 'proj', file: 'workbench/notes/x/note.md' }).kind).toBe('allow')
-    expect(judge(ctx({ scope: all, write: 'read' }), `${W}edit_concept`, {}).kind).toBe('deny')
-    expect(describeStep(ctx({ scope: all }), `${W}read_note`, { project: 'other', file: 'a.md' }).outside).toBeUndefined()
+    expect(judge(ctx({ scope: all }), `${W}concept_edit`, { id: 'gauge' })).toMatchObject({ kind: 'ask', once: true })
+    expect(judge(ctx({ scope: all }), `${W}note_edit`, { project: 'other', file: 'workbench/notes/x/note.md' })).toMatchObject({ kind: 'ask', once: true })
+    expect(judge(ctx({ scope: all }), `${W}note_edit`, { project: 'proj', file: 'workbench/notes/x/note.md' }).kind).toBe('allow')
+    expect(judge(ctx({ scope: all, write: 'read' }), `${W}concept_edit`, {}).kind).toBe('deny')
+    expect(describeStep(ctx({ scope: all }), `${W}note_read`, { project: 'other', file: 'a.md' }).outside).toBeUndefined()
   })
-  it('새 개념노트 new_concept (12/25): 개념노트 고치기(edit_concept)와 같게 판정한다', () => {
+  it('새 개념노트 concept_new (12/25): 개념노트 고치기(concept_edit)와 같게 판정한다', () => {
     const all = { kind: 'all' as const }, also: ChatScope = { kind: 'project', also: ['two'] }
     const cases: [Partial<PolicyCtx>, string][] = [
       [{}, 'deny'], [{ scope: also }, 'deny'], [{ scope: { kind: 'app' } }, 'deny'], [{ write: 'read' }, 'deny'], [{ mode: 'plan' }, 'deny'],
@@ -159,24 +159,24 @@ describe('허락 규칙', () => {
       [{ rid: '_library' }, 'allow'], [{ rid: '_library', mode: 'ask' }, 'ask'], [{ rid: '_library', write: 'read' }, 'deny'], [{ rid: '_library', mode: 'plan' }, 'deny'],
     ]
     for (const [o, kind] of cases) {
-      const made = judge(ctx(o), `${W}new_concept`, { title: 'Loss function' })
+      const made = judge(ctx(o), `${W}concept_new`, { title: 'Loss function' })
       expect(made.kind, JSON.stringify(o)).toBe(kind)
-      expect(made.kind, JSON.stringify(o)).toBe(judge(ctx(o), `${W}edit_concept`, { id: 'Loss function' }).kind)
+      expect(made.kind, JSON.stringify(o)).toBe(judge(ctx(o), `${W}concept_edit`, { id: 'Loss function' }).kind)
     }
-    expect(judge(ctx({ scope: all }), `${W}new_concept`, { title: 'Loss function' })).toMatchObject({ kind: 'ask', once: true, summary: expect.stringContaining('Loss function') })
+    expect(judge(ctx({ scope: all }), `${W}concept_new`, { title: 'Loss function' })).toMatchObject({ kind: 'ask', once: true, summary: expect.stringContaining('Loss function') })
   })
   it('고른 프로젝트 여럿 (11/19): also 프로젝트는 고치고, 그 밖은 막고 central_help를 알려 준다', () => {
     const also: ChatScope = { kind: 'project', also: ['two'] }
     const file = 'workbench/notes/x/note.md'
-    expect(judge(ctx({ scope: also }), `${W}edit_note`, { project: 'two', file })).toEqual({ kind: 'allow', claim: `two:${file}` })
-    expect(judge(ctx({ scope: also }), `${W}add_record`, { project: 'two' }).kind).toBe('allow')
-    const out = judge(ctx({ scope: also }), `${W}edit_note`, { project: 'other', file })
+    expect(judge(ctx({ scope: also }), `${W}note_edit`, { project: 'two', file })).toEqual({ kind: 'allow', claim: `two:${file}` })
+    expect(judge(ctx({ scope: also }), `${W}record_add`, { project: 'two' }).kind).toBe('allow')
+    const out = judge(ctx({ scope: also }), `${W}note_edit`, { project: 'other', file })
     expect(out.kind).toBe('deny')
     expect(out.kind === 'deny' && out.message).toContain('central_help')
-    expect(judge(ctx({ scope: also }), `${W}edit_concept`, { id: 'gauge' }).kind).toBe('deny')
-    expect(describeStep(ctx({ scope: also }), `${W}read_note`, { project: 'two', file: 'a.md' }).outside).toBeUndefined()
-    expect(describeStep(ctx({ scope: also }), `${W}read_note`, { project: 'other', file: 'a.md' }).outside).toBeDefined()
-    const taken = judge(ctx({ scope: also, claimedBy: (f, r) => r === 'two' && f === file ? '다른 일' : undefined }), `${W}edit_note`, { project: 'two', file })
+    expect(judge(ctx({ scope: also }), `${W}concept_edit`, { id: 'gauge' }).kind).toBe('deny')
+    expect(describeStep(ctx({ scope: also }), `${W}note_read`, { project: 'two', file: 'a.md' }).outside).toBeUndefined()
+    expect(describeStep(ctx({ scope: also }), `${W}note_read`, { project: 'other', file: 'a.md' }).outside).toBeDefined()
+    const taken = judge(ctx({ scope: also, claimedBy: (f, r) => r === 'two' && f === file ? '다른 일' : undefined }), `${W}note_edit`, { project: 'two', file })
     expect(taken.kind).toBe('deny')
   })
   it('명령은 하는 일로 나눠 토글대로: 읽기 · 편집은 맡기는 정도, 실행은 프로그램마다, 삭제 · 외부는 늘 한 번씩', () => {
@@ -219,7 +219,7 @@ describe('허락 규칙', () => {
     expect(describeStep(ctx({ scope: topic }), 'Read', { file_path: `${repo}/workbench/topics/gauge/a.md` })).toEqual({ tool: 'Read', summary: 'workbench/topics/gauge/a.md' })
     expect(describeStep(ctx({ scope: topic }), 'Read', { file_path: `${repo}/README.md` })).toMatchObject({ outside: true })
     expect(describeStep(ctx(), 'Read', { file_path: '/r/lib/a.md' })).toMatchObject({ outside: true })
-    expect(describeStep(ctx(), `${W}read_note`, { project: 'other', file: 'n.md' })).toEqual({ tool: 'read_note', summary: 'other · n.md', outside: true })
+    expect(describeStep(ctx(), `${W}note_read`, { project: 'other', file: 'n.md' })).toEqual({ tool: 'note_read', summary: 'other · n.md', outside: true })
     expect(describeStep(ctx(), `${W}feedback_answer`, { key: '2026-10-04 10:15 사이드바 › 목차', state: '반영' })).toEqual({ tool: 'feedback_answer', summary: '2026-10-04 10:15 사이드바 › 목차 · 반영' })
   })
   it('안내: 범위 · 단계 · 다른 대화가 잡은 파일', () => {
@@ -299,17 +299,17 @@ const fake: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
     yield { type: 'text', text: d.allow ? 'ran' : 'declined' }
   } else if (input.prompt.startsWith('edit ')) {
     const file = input.prompt.slice(5).split(' ')[0]!
-    yield { type: 'tool', tool: 'mcp__workbench__edit_note', input: { project: 'sample-research', file } }
-    const d = await input.canUseTool('mcp__workbench__edit_note', { project: 'sample-research', file })
+    yield { type: 'tool', tool: 'mcp__workbench__note_edit', input: { project: 'sample-research', file } }
+    const d = await input.canUseTool('mcp__workbench__note_edit', { project: 'sample-research', file })
     yield { type: 'text', text: d.allow ? 'edited' : 'blocked' }
     if (input.prompt.includes('hold')) await new Promise<void>((r) => { gate = r })
   } else if (input.prompt.startsWith('plan ')) {
     const file = input.prompt.slice(5)
     yield { type: 'tool', tool: 'TodoWrite', input: { todos: [{ content: '읽기', status: 'in_progress' }] } }
     yield { type: 'tool', tool: 'TodoWrite', input: { todos: [{ content: '읽기', status: 'completed' }, { content: '고치기', status: 'in_progress' }] } }
-    const early = await input.canUseTool('mcp__workbench__edit_note', { project: 'sample-research', file, edits: [{ old: 'a', new: 'b', reason: 'r' }] })
+    const early = await input.canUseTool('mcp__workbench__note_edit', { project: 'sample-research', file, edits: [{ old: 'a', new: 'b', reason: 'r' }] })
     const plan = await input.canUseTool('ExitPlanMode', { plan: '1. 고치기' })
-    const d = plan.allow ? await input.canUseTool('mcp__workbench__edit_note', { project: 'sample-research', file, edits: [{ old: 'a', new: 'b', reason: 'r' }] }) : plan
+    const d = plan.allow ? await input.canUseTool('mcp__workbench__note_edit', { project: 'sample-research', file, edits: [{ old: 'a', new: 'b', reason: 'r' }] }) : plan
     yield { type: 'text', text: `${early.allow ? 'early' : 'waited'} ${d.allow ? 'edited' : 'no'}` }
   } else if (input.prompt === 'stream') {
     // 쓰는 중인 글 조각 · 생각 요약
@@ -462,7 +462,7 @@ describe('대화 API', () => {
     const out = await create({ text: 'edit workbench/notes/x/note.md', scope: { kind: 'topic', target: 'gauge' } })
     await settle(out.id)
     const items = (await get(out.id)).items
-    expect(items.find((i: { kind: string }) => i.kind === 'blocked')).toMatchObject({ tool: 'edit_note' })
+    expect(items.find((i: { kind: string }) => i.kind === 'blocked')).toMatchObject({ tool: 'note_edit' })
     expect(items.find((i: { kind: string }) => i.kind === 'text').text).toBe('blocked')
 
     const file = 'workbench/topics/gauge/fix/note.md'
@@ -811,7 +811,7 @@ describe('대화 API', () => {
     await vi.waitFor(() => expect(seen.length).toBe(before + 1))
     await settle(c.id)
     expect(seen.at(-1)).toMatchObject({ mode: 'ask', model: 'sonnet', effort: 'high', images: [img] })
-    expect(seen.at(-1)!.prompt).toContain('note (read_note): workbench/notes/a/note.md')
+    expect(seen.at(-1)!.prompt).toContain('note (note_read): workbench/notes/a/note.md')
     expect((await get(c.id)).items.some((i: { queued?: boolean }) => i.queued)).toBe(false)
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/settings`, payload: { mode: 'nope' } })).statusCode).toBe(400)
     // 버전까지 고른 모델 id와 더 깊은 생각도 받는다

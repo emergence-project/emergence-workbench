@@ -1,7 +1,7 @@
 // 에이전트용 입구 (MCP, 읽기 단계 A): Claude Code · Codex가 앱의 서버 API를 거쳐 프로젝트를 읽는다.
 // 파일을 직접 읽거나 쓰지 않고 맥에서 도는 앱 서버(127.0.0.1)만 부른다. 그래서 화면과 같은 규칙과 hash를 쓴다.
-// 강점 강화 계획(2026-10-08)의 A단계. 쓰기 도구는 노트 · 개념노트 고치기(edit_note · edit_concept, 10/8 에이전트 고침 검토), 질문에 답하기(answer_record, 10/15), 사용자에게 묻는 기록 남기기(add_record, 10/15),
-// 맡긴 일 만들기 · 보고(add_task · report_task)와 일지(add_journal, 10/21: 에이전트가 workbench 파일을 직접 고치지 않게). 등록은 docs/guides/agent-mcp.md
+// 강점 강화 계획(2026-10-08)의 A단계. 쓰기 도구는 노트 · 개념노트 고치기(note_edit · concept_edit, 10/8 에이전트 고침 검토), 질문에 답하기(record_answer, 10/15), 사용자에게 묻는 기록 남기기(record_add, 10/15),
+// 맡긴 일 만들기 · 보고(task_add · task_report)와 일지(journal_add, 10/21: 에이전트가 workbench 파일을 직접 고치지 않게). 등록은 docs/guides/agent-mcp.md
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -25,7 +25,7 @@ import { PluginsView } from '@rw/core/contract/plugins'
 import { connOf, installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
 import { researchSafety, SAFETY, SAFETY_APP, instructionsFor } from './mcpInstructions.js'
 import type { McpOptions } from './mcpOptions.js'
-import { hideForChat } from './mcpResearchWrites.js'
+import { acceptOldNames, hideForChat } from './mcpResearchWrites.js'
 import { registerEnvAsk } from './mcpEnvAsk.js'
 import { registerAccountCard } from './mcpAccountCard.js'
 import { hideForAsked } from './agentAskedTools.js'
@@ -83,7 +83,7 @@ export const pick = <T extends object, K extends keyof T>(o: T, keys: K[]): Pick
 
 interface NoteRow { id: string; type: string; file: string; format: string; title: string; status: string; resume?: string; kind?: string; description?: string; topics?: string[]; mtime?: number }
 interface SearchItem { kind: string; id: string; title: string; also?: string; rid?: string; file?: string }
-/** 본문 찾기의 맞은 줄: line은 머리말을 뺀 본문(read_concept의 body)의 줄 번호 */
+/** 본문 찾기의 맞은 줄: line은 머리말을 뺀 본문(concept_read의 body)의 줄 번호 */
 interface Hit { line: number; heading: string; text: string }
 
 /** 연결할 때 클라이언트가 밝힌 이름(clientInfo.name) → 맡긴 일과 같은 에이전트 이름. 스스로 밝힌 값이라 검증하지 않는다 */
@@ -138,15 +138,15 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     instructions: instructionsFor(plugins, { ...opts, asked: !!opts.asked, chat: !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, confirms: !!opts.chat && !opts.appChat && !opts.central && !opts.asked, taskChat: !!opts.chat }),
   })
   const ro = { readOnlyHint: true, openWorldHint: false } as const
-  const project = z.string().describe('Project id (from list_projects)')
+  const project = z.string().describe('Project id (from project_list)')
   /** 기록 도구는 지식 라이브러리(개념노트 기록)도 받는다 (10/18) */
-  const recordsProject = z.string().describe(`Project id (from list_projects), or ${LIBRARY_RID} for records in the knowledge library: concept notes (targets concept-<concept id>) and papers (targets paper-<bib key>, page numbers from 1)`)
+  const recordsProject = z.string().describe(`Project id (from project_list), or ${LIBRARY_RID} for records in the knowledge library: concept notes (targets concept-<concept id>) and papers (targets paper-<bib key>, page numbers from 1)`)
 
   server.registerTool('rules', {
     title: 'Rules',
     description: 'What to read before starting work: safety rules, the common research rules (one file for every research repository, when set up) and, with project, that research repository\'s own AGENTS.md / CLAUDE.md. The longer rules (delegated tasks, concept notes, proofreading a note) are listed with their size; read one with part: "tasks", "concepts" or "proofread" only when your work touches it.',
     inputSchema: {
-      project: z.string().optional().describe('Project id (from list_projects) to include its repository rules'),
+      project: z.string().optional().describe('Project id (from project_list) to include its repository rules'),
       part: z.enum(RULE_PARTS).optional().describe(PART_HELP),
     },
     annotations: ro,
@@ -183,7 +183,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   // 앱 소개 (11/27 사용자 결정 "소개를 읽고 일을 시작하게"): 앱의 기능이 어떻게 되어 있는지의 정본
   server.registerTool('about', {
     title: 'About the app',
-    description: 'The app\'s About pages: the source of truth for what each feature of Emergence Workbench does, the decisions behind it and which files implement it. Without arguments: one line per section (key · title — summary). With section (a key like common/edits, or a part like project), file (a repository path such as apps/web/src/AgentEditsPage.tsx) or tool (an MCP tool name such as edit_note): the full text of the matching sections. Read the section before changing or relying on a feature. Only sections already moved to the new format are listed.',
+    description: 'The app\'s About pages: the source of truth for what each feature of Emergence Workbench does, the decisions behind it and which files implement it. Without arguments: one line per section (key · title — summary). With section (a key like common/edits, or a part like project), file (a repository path such as apps/web/src/AgentEditsPage.tsx) or tool (an MCP tool name such as note_edit): the full text of the matching sections. Read the section before changing or relying on a feature. Only sections already moved to the new format are listed.',
     inputSchema: {
       section: z.string().optional().describe('Section key (common/edits), section id or part (project)'),
       file: z.string().optional().describe('App repository path; returns the sections whose implementation covers it'),
@@ -233,7 +233,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return r.ok ? text((r.body as { text: string }).text) : r.error
   })
 
-  server.registerTool('list_projects', {
+  server.registerTool('project_list', {
     title: 'List projects',
     description: 'Registered projects (research repositories): id, title, repository path, kind and state. Use the id as `project` in the other tools.',
     annotations: ro,
@@ -281,7 +281,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return r.ok ? text(changesText(r.body as Changes)) : r.error
   })
 
-  server.registerTool('list_notes', {
+  server.registerTool('note_list', {
     title: 'List notes',
     description: 'Notes of a project (research and calculation notes): file, record target (when available), title, status (in-progress, blocked = paused, stopped = discarded, solved), resume condition, topics. Most recently edited first.',
     inputSchema: { project, status: z.enum(['in-progress', 'blocked', 'stopped', 'solved']).optional().describe('Only notes with this status') },
@@ -293,16 +293,16 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
         return { ...pick(n, ['file', 'title', 'type', 'format', 'status', 'resume', 'kind', 'description', 'topics']), ...(target && { target }) }
       })))
 
-  server.registerTool('list_edit_reviews', {
+  server.registerTool('edit_review_list', {
     title: 'List edit reviews',
     description: 'Pending agent edits, and permission requests for reviewed notes left from an earlier version. Pass project to list only that project, or omit it for all projects and concept notes. Do not reintroduce paragraphs the user reverted; read the project journal for those decisions.',
     inputSchema: { project: project.optional() },
     annotations: ro,
   }, async ({ project: rid }) => call(`/api/agent-edits${rid ? `?scope=${enc(rid)}` : ''}`))
 
-  server.registerTool('read_note', {
+  server.registerTool('note_read', {
     title: 'Read note',
-    description: 'Content and hash of a note (or manuscript file). `file` is the repository-relative path from list_notes. Keep the hash as baseHash for later edits.',
+    description: 'Content and hash of a note (or manuscript file). `file` is the repository-relative path from note_list. Keep the hash as baseHash for later edits.',
     inputSchema: { project, file: z.string().describe('Repository-relative path, e.g. workbench/notes/<name>/note.md or workbench/topics/<topic>/<name>/note.md') },
     annotations: ro,
   }, async ({ project: rid, file }) => {
@@ -313,16 +313,16 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return text(`file: ${file}\nhash: ${hash}\n\n${content}`)
   })
 
-  server.registerTool('read_records', {
+  server.registerTool('record_read', {
     title: 'Read records',
     description: 'Records left on a note or the project (memos, to-dos, questions with answers, highlights) and their hash. target: project, note-<folder>, calc-<folder>, topic-<id> or manuscript. part/partText = the screen part the user pointed at.',
     inputSchema: { project: recordsProject, target: z.string().describe('project | note-<folder> | calc-<folder> | topic-<id> | manuscript') },
     annotations: ro,
   }, async ({ project: rid, target }) => call(`/api/researches/${enc(rid)}/comments/${enc(target)}`))
 
-  server.registerTool('list_records', {
+  server.registerTool('record_list', {
     title: 'List records',
-    description: 'All records of a project in one list (the project and every note and topic; highlights excluded), filtered by kind, state or target. Kinds: 메모 (memo, nobody acts), 할 일 (to-do, the user does it), 질문 (question, an agent answers), 지시 (instruction, an agent does it and then answers). Each row is short: target, id, kind, by (the agent that wrote it; absent = the user), state, where, quote, part, todo (for a question or instruction the user asked about a to-do: that to-do\'s id and text), body (first 300 characters), answerCount and lastAnswer (by 사용자 = the user). Pass full: true, or read one target with read_records, for whole bodies and every answer. unanswered: true = the user\'s questions and instructions waiting for an agent. replied: true = questions an agent asked with add_record that the user has answered: read the answer, act on it, then close the record with answer_record. unsorted: true = records the user left as 자동 and has not sorted yet (memos until sorted; if one reads as a request, ask the user in the conversation instead of acting).',
+    description: 'All records of a project in one list (the project and every note and topic; highlights excluded), filtered by kind, state or target. Kinds: 메모 (memo, nobody acts), 할 일 (to-do, the user does it), 질문 (question, an agent answers), 지시 (instruction, an agent does it and then answers). Each row is short: target, id, kind, by (the agent that wrote it; absent = the user), state, where, quote, part, todo (for a question or instruction the user asked about a to-do: that to-do\'s id and text), body (first 300 characters), answerCount and lastAnswer (by 사용자 = the user). Pass full: true, or read one target with record_read, for whole bodies and every answer. unanswered: true = the user\'s questions and instructions waiting for an agent. replied: true = questions an agent asked with record_add that the user has answered: read the answer, act on it, then close the record with record_answer. unsorted: true = records the user left as 자동 and has not sorted yet (memos until sorted; if one reads as a request, ask the user in the conversation instead of acting).',
     inputSchema: {
       project: recordsProject,
       kind: z.enum(['메모', '할 일', '질문', '지시']).optional().describe('메모 (memo) | 할 일 (to-do) | 질문 (question) | 지시 (instruction)'),
@@ -336,9 +336,9 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     annotations: ro,
   }, async ({ project: rid, ...filter }) => call(`/api/researches/${enc(rid)}/records`, (b: { files: Parameters<typeof recordRows>[0] }) => ({ records: recordRows(b.files, filter) })))
 
-  server.registerTool('answer_record', {
+  server.registerTool('record_answer', {
     title: 'Answer a question or instruction record',
-    description: 'Write your answer under a question (질문) or instruction (지시) record (from list_records or read_records). The answer is appended with your agent name and the record becomes answered (답함); the user reads it in the app. Lead with the result in the first line and keep it to a few lines; cite files as path:line. On a question you asked yourself (by set) that the user answered (list_records replied: true), act on the answer, then answer_record saying what you did: that closes the record (끝냄). For a question, answer only what was asked. For an instruction, do the small job first (change notes with edit_note so the user reviews them), then answer saying what you did and where; if it needs a done condition and a report, do not start it and answer suggesting a delegated task instead. For a question with edit: 수정 (the user asked to revise a changed paragraph), revise the paragraph with edit_note first, then answer saying what you changed.',
+    description: 'Write your answer under a question (질문) or instruction (지시) record (from record_list or record_read). The answer is appended with your agent name and the record becomes answered (답함); the user reads it in the app. Lead with the result in the first line and keep it to a few lines; cite files as path:line. On a question you asked yourself (by set) that the user answered (record_list replied: true), act on the answer, then record_answer saying what you did: that closes the record (끝냄). For a question, answer only what was asked. For an instruction, do the small job first (change notes with note_edit so the user reviews them), then answer saying what you did and where; if it needs a done condition and a report, do not start it and answer suggesting a delegated task instead. For a question with edit: 수정 (the user asked to revise a changed paragraph), revise the paragraph with note_edit first, then answer saying what you changed.',
     inputSchema: {
       project: recordsProject,
       target: z.string().describe('The record\'s target (project, note-<folder>, topic-<id> …)'),
@@ -354,12 +354,12 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return text(`Answered. The record is now ${st}. Records file hash: ${b.hash}.`)
   })
 
-  server.registerTool('add_record', {
+  server.registerTool('record_add', {
     title: 'Add a record for the user',
-    description: 'Leave a record the user reads in the app, written under your agent name. Use kind 질문 (question) to ask the user to check or decide something, for example a passage of a note you wrote: it shows in orange as the user\'s turn until the user answers in the app and stays in the notification bell of the top bar as something to answer, however old (for project ' + LIBRARY_RID + ' it shows on that concept note and in the bell, not in the project counts) (their answer is appended as `### 답 · 사용자` and the record becomes 답함). A report, a summary of what you did or any remark that needs no answer is a 메모 (memo), never a 질문: a question that asks nothing stays on the user\'s list until they answer it. For a note, pass file (from list_notes) and optionally quote (text copied exactly from the note, it is highlighted there) and line; otherwise pass target (project, topic-<id>, flow-<id>). Do not use it to answer a record (use answer_record) or to change notes (use edit_note).',
+    description: 'Leave a record the user reads in the app, written under your agent name. Use kind 질문 (question) to ask the user to check or decide something, for example a passage of a note you wrote: it shows in orange as the user\'s turn until the user answers in the app and stays in the notification bell of the top bar as something to answer, however old (for project ' + LIBRARY_RID + ' it shows on that concept note and in the bell, not in the project counts) (their answer is appended as `### 답 · 사용자` and the record becomes 답함). A report, a summary of what you did or any remark that needs no answer is a 메모 (memo), never a 질문: a question that asks nothing stays on the user\'s list until they answer it. For a note, pass file (from note_list) and optionally quote (text copied exactly from the note, it is highlighted there) and line; otherwise pass target (project, topic-<id>, flow-<id>). Do not use it to answer a record (use record_answer) or to change notes (use note_edit).',
     inputSchema: {
       project: recordsProject,
-      file: z.string().optional().describe('Note file from list_notes (workbench/notes/<name>/note.md, workbench/topics/<topic>/<name>/note.md)'),
+      file: z.string().optional().describe('Note file from note_list (workbench/notes/<name>/note.md, workbench/topics/<topic>/<name>/note.md)'),
       target: z.string().optional().describe(`Instead of file: project | topic-<id>; with project ${LIBRARY_RID}: concept-<concept id> | paper-<bib key>`),
       kind: z.enum(['질문', '메모']).describe('질문 (question for the user) | 메모 (memo)'),
       text: z.string().trim().min(1).describe('What you ask or note (Markdown)'),
@@ -376,7 +376,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
       if (!r.ok) return r.error
       const n = (r.body as { notes: NoteRow[] }).notes.find((x) => x.file === file)
       const noteTarget = n && noteRecordTarget(n)
-      if (!n || !noteTarget) return fail(`No note with records at ${file}. Use a file from list_notes that has a target.`)
+      if (!n || !noteTarget) return fail(`No note with records at ${file}. Use a file from note_list that has a target.`)
       to = noteTarget
       title = `노트 ${n.title}`
       source = n.file
@@ -391,12 +391,12 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     }
     // 논문 기록 (11/29): 파일을 처음 만들면 머리 이름만 적는다. 원래 PDF 이름(rw-source)은 앱이 논문 화면에서 적는다
     if (rid === LIBRARY_RID && to?.startsWith('paper-')) title = `논문 ${to.slice('paper-'.length)}`
-    if (!to) return fail('Pass file (a note from list_notes) or target (project, topic-<id>, or concept-<id> / paper-<bib key> with project _library).')
-    if (!file && /^(note|calc)-/.test(to)) return fail('For a note, pass file (from list_notes) instead of target.')
+    if (!to) return fail('Pass file (a note from note_list) or target (project, topic-<id>, or concept-<id> / paper-<bib key> with project _library).')
+    if (!file && /^(note|calc)-/.test(to)) return fail('For a note, pass file (from note_list) instead of target.')
     const r = await post(base, f, `/api/researches/${enc(rid)}/comments/${enc(to)}`, { kind, title, ...(source && { source }), text: body, ...(quote && { quote }), ...(line && { line }), by: recordAuthor(server.server.getClientVersion()?.name) })
     if (!r.ok) return r.error
     const b = r.body as { entry: { id: string }; hash: string }
-    return text(`Added ${kind} ${b.entry.id} on ${to}.${kind === '질문' ? ' It is now the user\'s turn; read their answer later with read_records.' : ''} Records file hash: ${b.hash}.`)
+    return text(`Added ${kind} ${b.entry.id} on ${to}.${kind === '질문' ? ' It is now the user\'s turn; read their answer later with record_read.' : ''} Records file hash: ${b.hash}.`)
   })
 
   const writeOnce = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
@@ -404,11 +404,11 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   const deps = { project, read: (url: string) => get(base, f, url), write: (url: string, payload: unknown, method?: 'POST' | 'PATCH') => post(base, f, url, payload, method), ro, writeOnce, conn: connOf(opts, () => agentOf(server.server.getClientVersion()?.name)) }
   for (const p of plugins) p.mcp?.register(server, deps)
 
-  server.registerTool('add_journal', {
+  server.registerTool('journal_add', {
     title: 'Add a line to today\'s journal',
-    description: 'Append a memo line to the project journal for today (workbench/log/<date>.md) through the app: what you did, in a sentence or two, with the files you touched. Use it instead of writing the journal file. To-dos go to add_record or add_task, not the journal.',
+    description: 'Append a memo line to the project journal for today (workbench/log/<date>.md) through the app: what you did, in a sentence or two, with the files you touched. Use it instead of writing the journal file. To-dos go to record_add or task_add, not the journal.',
     inputSchema: {
-      project: z.string().describe(`Project id (from list_projects), or ${LIBRARY_RID} for work on the knowledge library (leave target out and name the files in text)`),
+      project: z.string().describe(`Project id (from project_list), or ${LIBRARY_RID} for work on the knowledge library (leave target out and name the files in text)`),
       text: z.string().trim().min(1).describe('The memo (Markdown, one or two sentences)'),
       target: z.string().optional().describe('Attach to a note: workbench/notes/<name>/note.md, or workbench/topics/<topic>/<name>/note.md (default: the whole project)'),
     },
@@ -420,9 +420,9 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return text(`Added to the journal of ${e.date}.`)
   })
 
-  server.registerTool('search_library', {
+  server.registerTool('library_search', {
     title: 'Search library',
-    description: 'Find concept notes and papers (references.bib and literature notes) in the shared library by name, alias, bib key, author, year, arXiv id or DOI. Concept notes come first. [] means nothing matches; a list that cannot be read is an error. Concept notes are also found by their text: those come with hits (body line number, the heading it falls under, the line), so you can read just that part of read_concept.',
+    description: 'Find concept notes and papers (references.bib and literature notes) in the shared library by name, alias, bib key, author, year, arXiv id or DOI. Concept notes come first. [] means nothing matches; a list that cannot be read is an error. Concept notes are also found by their text: those come with hits (body line number, the heading it falls under, the line), so you can read just that part of concept_read.',
     inputSchema: {
       query: z.string().min(1).describe('Words to find; every word must match'),
       kind: z.enum(['concept', 'paper']).optional().describe('Only concept notes or only papers'),
@@ -451,10 +451,10 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return text(JSON.stringify(items.slice(0, 50), null, 1) + more) // 본문 찾기도 30개까지라 「적어도」다
   })
 
-  server.registerTool('read_concept', {
+  server.registerTool('concept_read', {
     title: 'Read concept note',
     description: 'Front matter, body, hash and review state of one concept note (ok = checked by the user, changed = edited after the check, none = not checked). Treat unchecked notes as drafts.',
-    inputSchema: { id: z.string().describe('Concept note id from search_library') },
+    inputSchema: { id: z.string().describe('Concept note id from library_search') },
     annotations: ro,
   }, async ({ id }) => {
     const r = await get(base, f, `/api/concepts/${enc(id)}`)
@@ -474,18 +474,18 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return text(writtenText(r.body))
   }
 
-  server.registerTool('edit_note', {
+  server.registerTool('note_edit', {
     title: 'Edit note',
-    description: 'Change a project note (research or calculation note; not manuscripts) by exact text replacement. Read it first with read_note and pass its hash as baseHash. The app keeps the text before your first edit as a baseline and the user approves, reverts or edits each changed paragraph. Mark a small, certain fix with small: true. In a note with status solved and in a locked note nothing is written: every edit is kept as a suggestion the user approves or rejects.',
-    inputSchema: { project, file: z.string().describe('Repository-relative note path from list_notes'), baseHash: z.string().describe('hash from read_note'), edits: NOTE_EDITS, summary: EDIT_SUMMARY },
+    description: 'Change a project note (research or calculation note; not manuscripts) by exact text replacement. Read it first with note_read and pass its hash as baseHash. The app keeps the text before your first edit as a baseline and the user approves, reverts or edits each changed paragraph. Mark a small, certain fix with small: true. In a note with status solved and in a locked note nothing is written: every edit is kept as a suggestion the user approves or rejects.',
+    inputSchema: { project, file: z.string().describe('Repository-relative note path from note_list'), baseHash: z.string().describe('hash from note_read'), edits: NOTE_EDITS, summary: EDIT_SUMMARY },
     annotations: w,
   }, async ({ project: rid, file, ...a }) => write({ kind: 'note', rid, file }, a))
 
   const { topics, setNoteTopics } = registerTopicTools(server, { project, read: (url) => get(base, f, url), write: (url, payload, method) => post(base, f, url, payload, method), w })
-  // 노트 만들기 (11/8 "친구도 에이전트에게 노트 제작을"): 빈 Markdown 노트를 만들고, 내용은 edit_note로 채워 수정 검토를 거친다
-  server.registerTool('new_note', {
+  // 노트 만들기 (11/8 "친구도 에이전트에게 노트 제작을"): 빈 Markdown 노트를 만들고, 내용은 note_edit로 채워 수정 검토를 거친다
+  server.registerTool('note_new', {
     title: 'Create note', annotations: w,
-    description: 'Create an empty Markdown note (KaTeX math) in a project. Then read_note its path and fill it with edit_note: the user reviews the content. kind calc is a calculation note.',
+    description: 'Create an empty Markdown note (KaTeX math) in a project. Then note_read its path and fill it with note_edit: the user reviews the content. kind calc is a calculation note.',
     inputSchema: { project, name: z.string().trim().min(1).max(120).describe('Note title the user sees'), kind: z.enum(['note', 'calc']).default('note'), topics },
   }, async ({ project: rid, name, kind, topics: ids }) => {
     const r = await post(base, f, `/api/researches/${enc(rid)}/notes`, { kind, name })
@@ -504,6 +504,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   // 대화 종류마다 필요한 도구만 (12/5): 판정이 늘 막는 연구 쓰기 도구는 목록에도 없다
   hideForChat(server, { research: !!(opts.appChat || opts.central), notes: !!opts.notesOff, concepts: !!opts.conceptsOff, study: !!opts.studyOff })
   if (opts.asked) hideForAsked(server, opts.asked)
+  acceptOldNames(server)
 
   return server
 }

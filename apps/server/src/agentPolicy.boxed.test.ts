@@ -47,7 +47,7 @@ describe('격리가 걸린 연구 · 지식 대화', () => {
     // 격리가 막는 자리를 받지 못했으면 열지 않는다
     expect(judge(ask, 'Edit', { file_path: 'a.md' })).toMatchObject({ kind: 'deny' })
     expect(judge(plain, 'Edit', { file_path: 'a.md' })).toMatchObject({ kind: 'deny' })
-    for (const [tool, input] of [['Read', { file_path: '/etc/hosts' }], ['WebFetch', { url: 'https://example.org' }], ['SandboxNetworkAccess', { host: 'example.org' }], ['SandboxNetworkAccess', { host: '127.0.0.1' }], ['mcp__workbench__edit_note', { file: 'a.md' }]] as const) {
+    for (const [tool, input] of [['Read', { file_path: '/etc/hosts' }], ['WebFetch', { url: 'https://example.org' }], ['SandboxNetworkAccess', { host: 'example.org' }], ['SandboxNetworkAccess', { host: '127.0.0.1' }], ['mcp__workbench__note_edit', { file: 'a.md' }]] as const) {
       expect(judge(ask, tool, input), tool).toEqual(judge(plain, tool, input))
     }
   })

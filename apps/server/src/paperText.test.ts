@@ -1,4 +1,4 @@
-// 논문 PDF 본문 읽기 (명세 87 PR 2, read_paper_text): 쪽 머리 · 쪽 범위 · 6만 자 끊기 · PDF가 없는 키의 까닭 · 구절 찾기 (명세 144 PR 1)
+// 논문 PDF 본문 읽기 (명세 87 PR 2, paper_read): 쪽 머리 · 쪽 범위 · 6만 자 끊기 · PDF가 없는 키의 까닭 · 구절 찾기 (명세 144 PR 1)
 import fs from 'node:fs'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
@@ -11,7 +11,7 @@ import { app, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
 
-/** 테스트 앱에 이은 MCP 도구 read_paper_text의 답 글 */
+/** 테스트 앱에 이은 MCP 도구 paper_read의 답 글 */
 async function readPaperText(args: Record<string, unknown>): Promise<string> {
   const [a, b] = InMemoryTransport.createLinkedPair()
   const toApp = (async (input: string | URL) => {
@@ -22,7 +22,7 @@ async function readPaperText(args: Record<string, unknown>): Promise<string> {
   await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: toApp }).connect(a)
   const client = new Client({ name: 'test', version: '0' })
   await client.connect(b)
-  return ((await client.callTool({ name: 'read_paper_text', arguments: args })).content as { text: string }[])[0]!.text
+  return ((await client.callTool({ name: 'paper_read', arguments: args })).content as { text: string }[])[0]!.text
 }
 
 describe('paper text', () => {

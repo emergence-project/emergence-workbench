@@ -289,7 +289,7 @@ export function registerChatTools(server: McpServer, o: {
         role: z.enum(['app', 'project', 'feedback']), request: z.string().optional().describe(REQUEST),
         title: z.string().max(60).describe(`The title the user sees in the conversation list: ${TITLE_RULE}`),
         task: z.string().describe('What to do: the user\'s own words verbatim, then needed context'),
-        project: z.string().optional().describe('Project id for role project (from list_projects)'), feedback: z.string().optional().describe('One feedback key for role feedback'),
+        project: z.string().optional().describe('Project id for role project (from project_list)'), feedback: z.string().optional().describe('One feedback key for role feedback'),
         urgent: z.boolean().optional().describe('role app only, and only when the app itself is broken or stuck (an app bug, the app not responding): opens at once whatever the memory and queue, one at a time'),
         app: z.string().optional().describe('role app only: fix another app whose repository is on this computer (an id from chat_list apps, e.g. qcad). Leave out for this app'),
         files: z.array(z.string()).max(40).optional().describe('role app only: repository paths you expect it to change (e.g. apps/web/src/CentralChat.tsx), for the overlap check and its About sections'),
@@ -343,7 +343,7 @@ export function registerChatTools(server: McpServer, o: {
 }
 
 /** 연결 안내의 피드백 줄: 피드백 도구가 있는 앱 밖 입구(pnpm mcp)에만 (12/1) */
-export const FEEDBACK_INSTRUCTION = 'App feedback, when the user asks: feedback_turns → feedback_read with take: true → handle by the feedback handling rules (about, section feedback/feedback-rules) → feedback_answer.'
+export const FEEDBACK_INSTRUCTION = 'App feedback, when the user asks: feedback_list → feedback_read with take: true → handle by the feedback handling rules (about, section feedback/feedback-rules) → feedback_answer.'
 
 /** 앱 밖 에이전트가 피드백을 맡는 이름: pnpm agent:feedback --me의 기본값과 같게 (FEEDBACK_AGENT, 없으면 agent-<컴퓨터 이름>) */
 export const feedbackAgentName = (env: NodeJS.ProcessEnv = process.env, host = os.hostname()): string =>
@@ -363,10 +363,10 @@ const specArgs = {
 
 /**
  * 피드백 도구 (12/1 사용자 결정 「자주 쓰는 피드백 일은 셸 명령 대신 MCP 도구로」: 짧은 정해진 출력, 사용법을 읽지 않음, 명령마다 묻지 않음).
- * - 중앙: feedback_turns · feedback_read (처리는 하위 대화에 맡긴다. 처리 기록 도구는 주지 않는다)
- * - 앱 고치기 대화(피드백 대화 포함): feedback_turns · feedback_read (처리 기록은 위의 대화용 feedback_answer). feedback_turns는 12/8 #926: 피드백 대화가
+ * - 중앙: feedback_list · feedback_read (처리는 하위 대화에 맡긴다. 처리 기록 도구는 주지 않는다)
+ * - 앱 고치기 대화(피드백 대화 포함): feedback_list · feedback_read (처리 기록은 위의 대화용 feedback_answer). feedback_list는 12/8 #926: 피드백 대화가
  *   제 항목과 함께 처리할 항목 · 이미 다른 곳이 맡은 항목을 셸 없이 본다 (맡지는 않는다: 앱이 맡긴 항목만 처리한다)
- * - 앱 밖 에이전트(pnpm mcp, outside로 밝힌 입구만): feedback_turns · feedback_read(take로 맡기) · feedback_answer(key와 맡는 이름으로, 적기 전에 다시 맡는다) ·
+ * - 앱 밖 에이전트(pnpm mcp, outside로 밝힌 입구만): feedback_list · feedback_read(take로 맡기) · feedback_answer(key와 맡는 이름으로, 적기 전에 다시 맡는다) ·
  *   feedback_release(맡음 풀기, 12/8 #926: pnpm agent:feedback --release와 같다)
  * 프로젝트 대화에는 주지 않는다. 맡기는 pnpm agent:feedback --me와 같은 handoff.yaml (agentFeedbackTick.ts takeFeedback)
  */
@@ -378,7 +378,7 @@ function registerFeedbackTools(server: McpServer, o: Parameters<typeof registerC
   const me = feedbackAgentName()
   const meArg = z.string().regex(/^[\w.@-]{1,60}$/).optional().describe(`Name you take items under in handoff.yaml (default ${me}, the same default as pnpm agent:feedback --me)`)
   if (opts.central) {
-    server.registerTool('feedback_turns', {
+    server.registerTool('feedback_list', {
       title: 'Feedback for the agent',
       description: 'App feedback items that are the agent\'s turn now (new items, revise requests, unanswered comments): key, kind, screen part (target), text, reasons, taken (another computer or the cloud routine claimed it: skip), by (the name that took it in this turn), chat (a conversation here already handles it). Use it when the user asks to handle new feedback, then open one feedback sub-conversation per item with chat_open (feedback = its key). The app keeps one conversation per feedback item: an item that already has one (chat) gets new turns there, also when that conversation rests waiting for the user.',
       inputSchema: {},
@@ -386,7 +386,7 @@ function registerFeedbackTools(server: McpServer, o: Parameters<typeof registerC
       // group(묶어 맡기기 번호)는 앱의 자동 맡기기 몫이라 중앙에게 주지 않는다 (12/1 피드백: 중앙 안내의 「한 건에 대화 하나」와 어긋났다)
     }, async () => call('/api/agent-central/feedback', (b: { items: { group?: number }[] }) => b.items.map(({ group: _g, ...r }) => r)))
   } else if (outside) {
-    server.registerTool('feedback_turns', {
+    server.registerTool('feedback_list', {
       title: 'Feedback for the agent',
       description: 'App feedback items that are the agent\'s turn now (new items, revise requests, proceed or discuss, unanswered comments): key, kind, screen part (target), text (shortened), reasons, by (the name that took it in this turn; skip items another name took), chat (a conversation in the app already handles it: skip). Then feedback_read with take: true on the item you will handle, handle it by the feedback handling rules (about, section feedback/feedback-rules), and record it with feedback_answer. Do not edit the feedback files and do not also run pnpm agent:feedback.',
       inputSchema: {},
@@ -394,17 +394,17 @@ function registerFeedbackTools(server: McpServer, o: Parameters<typeof registerC
     }, async () => call('/api/agent-central/feedback', (b: { items: { group?: number; taken?: boolean }[] }) => b.items.map(({ group: _g, taken: _t, ...r }) => r)))
   } else {
     // 앱 고치기 · 피드백 대화 (12/8 #926): 목록만 본다. 맡기와 처리 기록은 앱이 맡긴 제 항목의 것이다
-    server.registerTool('feedback_turns', {
+    server.registerTool('feedback_list', {
       title: 'Feedback for the agent',
       description: 'App feedback items that are the agent\'s turn now (new items, revise requests, proceed or discuss, unanswered comments): key, kind, screen part (target), text (shortened), reasons, taken (another computer or an outside agent claimed it), by (the name that took it in this turn), chat (a conversation in the app already handles it). Read only: use it to see related items or whether an item is already handled. Handle only the item(s) the app gave this conversation; do not take others (ask the user, who can hand them off).',
       inputSchema: {},
       annotations: ro,
     }, async () => call('/api/agent-central/feedback', (b: { items: { group?: number }[] }) => b.items.map(({ group: _g, ...r }) => r)))
   }
-  // 11/30 피드백 「중앙 대화 › 도구」: feedback_turns는 글을 줄여 보인다
+  // 11/30 피드백 「중앙 대화 › 도구」: feedback_list는 글을 줄여 보인다
   const item = (key: string) => call(`/api/feedback/item?key=${encodeURIComponent(key)}`, (b: { entry: unknown }) => b.entry)
-  const readDescription = 'One app feedback item in full, by its key (feedback_turns and wake-ups shorten the text): the user\'s text, kind, screen part, picture path, the handling record (state, note, ask, revised), the user\'s verdict and comments, and items merged into it. Read it before you decide or tell the user about an item.'
-  const keyArg = z.string().describe('Feedback key as feedback_turns shows it (date time target, e.g. "2026-11-30 02:19 계정")')
+  const readDescription = 'One app feedback item in full, by its key (feedback_list and wake-ups shorten the text): the user\'s text, kind, screen part, picture path, the handling record (state, note, ask, revised), the user\'s verdict and comments, and items merged into it. Read it before you decide or tell the user about an item.'
+  const keyArg = z.string().describe('Feedback key as feedback_list shows it (date time target, e.g. "2026-11-30 02:19 계정")')
   if (!outside) {
     server.registerTool('feedback_read', { title: 'Read one feedback item', description: readDescription, inputSchema: { key: keyArg }, annotations: ro }, async ({ key }) => item(key))
     return

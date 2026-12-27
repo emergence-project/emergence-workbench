@@ -13,8 +13,8 @@ const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
   yield { type: 'session', id: 's1' }
   if (input.prompt.startsWith('fix')) {
     const edit = { project: 'p', file: 'workbench/notes/a/note.md', edits: [{ old: 'R(θ)', new: 'R(-θ)', reason: '부호' }] }
-    yield { type: 'tool', tool: 'mcp__workbench__edit_note', input: edit }
-    await input.canUseTool('mcp__workbench__edit_note', edit)
+    yield { type: 'tool', tool: 'mcp__workbench__note_edit', input: edit }
+    await input.canUseTool('mcp__workbench__note_edit', edit)
   }
   yield { type: 'text', text: '고쳤습니다' }
   yield { type: 'result', ok: true }

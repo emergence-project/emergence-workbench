@@ -129,7 +129,7 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
   it('명령 줄의 값', () => {
     expect(toml({ 'a b': ['x"y', true, 3] })).toBe('{ "a b" = ["x\\"y", true, 3] }')
     expect(codexBoxArgs({}, ['TOKEN'], { TMPDIR: '/t' }, true).filter((x) => x !== '-c')).toEqual([`default_permissions="${CODEX_PROFILE}"`, `permissions={ "${CODEX_PROFILE}" = {  } }`, 'features.network_proxy=true', 'features.plugins=false', 'features.apps=false', expect.stringMatching(/^shell_environment_policy=\{ "inherit" = "all", "exclude" = \["TOKEN", .*"SSH_AUTH_SOCK".*\], "set" = \{ "TMPDIR" = "\/t" \} \}$/)])
-    expect(codexBoxBrief({ app: false, readOnly: false, pinned: false, net: { sites: [], search: false }, ask: true, folders: '' })).toContain('commit_files')
+    expect(codexBoxBrief({ app: false, readOnly: false, pinned: false, net: { sites: [], search: false }, ask: true, folders: '' })).toContain('file_commit')
     // 폴더 옮기기 · 지우기가 막히는 한계를 미리 알린다. 읽기만 하는 대화에는 쓸 폴더가 없어 적지 않는다
     const told = (pinned: boolean, readOnly = false) => codexBoxBrief({ app: false, readOnly, pinned, net: { sites: [], search: false }, ask: true, folders: '' })
     expect([told(true).includes('Folders there cannot be renamed or deleted'), told(false).includes('other folders can'), told(false).includes('Folders there cannot'), told(true, true).includes('renamed')]).toEqual([true, true, false, false])
@@ -299,7 +299,7 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
     })
   })
 
-  describe('commit_files', () => {
+  describe('file_commit', () => {
     const named = (repo: string) => { for (const [k, v] of [['user.name', 't'], ['user.email', 't@example.com']]) execFileSync('git', ['-C', repo, 'config', k!, v!]) } // 커밋하는 사람이 정해지지 않은 컴퓨터(CI)에서도 돈다
     const canBox = process.platform !== 'darwin' || process.env.SANDBOX_RUNTIME === '1' || (() => { try { execFileSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)', '/usr/bin/true'], { stdio: 'ignore' }); return true } catch { return false } })()
     it('저장소 안의 경로만 받고 .git · workbench/는 거절한다', async () => {

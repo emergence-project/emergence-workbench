@@ -86,7 +86,7 @@ describe('GitHub 호출 한도', () => {
     await expect(checks(async () => { throw fail('HTTP 502') })).rejects.toThrow('HTTP 502')
   })
 
-  it('gh_read: pr-checks는 REST로 읽고, 나머지는 풀리는 때를 알린다', async () => {
+  it('github_read: pr-checks는 REST로 읽고, 나머지는 풀리는 때를 알린다', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-ghrest-'))
     dirs.push(dir)
     execFileSync('git', ['init', '-q', dir])

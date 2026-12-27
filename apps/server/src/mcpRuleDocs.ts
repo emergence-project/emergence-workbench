@@ -33,7 +33,7 @@ export const formsDoc = (): string => formsText() || '(forms document not found)
 
 /** 연결할 때의 안내(INSTRUCTIONS)에 드는 한 줄 */
 export const PROOFREAD_INSTRUCTION = 'Proofread a note or concept note when the user asks (/proofread · /교정): rules with part: "proofread" (once) and follow it: '
-  + 'fixes through edit_note / edit_concept with a reason each, things to judge as add_record questions.'
+  + 'fixes through note_edit / concept_edit with a reason each, things to judge as record_add questions.'
 
 /** rules 끝의 목록: 긴 규칙은 이름과 크기만 (각 수 KB) */
 export function moreRules(concepts: string): string {

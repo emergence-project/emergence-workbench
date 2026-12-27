@@ -1,5 +1,5 @@
 // pnpm agent:answer <연구 저장소 폴더> <대상> <id> "<답>" [--by <이름>] — 질문 · 지시 기록 아래에 에이전트의 답을 덧붙인다.
-// MCP answer_record와 같은 함수(agentAnswer)라 형식과 상태(답함, 에이전트가 물은 질문은 끝냄)가 같다. 답 대신 -를 주면 표준 입력에서 읽는다.
+// MCP record_answer와 같은 함수(agentAnswer)라 형식과 상태(답함, 에이전트가 물은 질문은 끝냄)가 같다. 답 대신 -를 주면 표준 입력에서 읽는다.
 // 앱·서버 없이 돈다(클라우드 에이전트용). 쓴 뒤에는 그 저장소에 커밋해 올린다(맥의 앱이 받아 화면에 보인다).
 import fs from 'node:fs'
 import path from 'node:path'

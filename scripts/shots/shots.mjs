@@ -418,7 +418,7 @@ try {
         }
       }
     }
-    // 대화 안 작업물 카드 (12/8): 끝난 대화({done})가 그림 · 표 둘을 건넨 것으로 한다. 예제 실행기는 add_output을 부르지 않아 앱 API로 그 대화 이름으로 건네고, 찍은 뒤 지운다(아래)
+    // 대화 안 작업물 카드 (12/8): 끝난 대화({done})가 그림 · 표 둘을 건넨 것으로 한다. 예제 실행기는 output_add를 부르지 않아 앱 API로 그 대화 이름으로 건네고, 찍은 뒤 지운다(아래)
     if (name.startsWith('agent-output-') && done) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-shot-out-'))
       const en = options.lang === 'en'
@@ -893,7 +893,7 @@ try {
       const en = options.lang === 'en'
       // 프로젝트 대화의 노트 고치기(「늘」을 주는 물음)와 앱 고치기 대화의 푸시(꼭 매번 묻는 물음: 「늘」 없음). why = 중앙이 사용자에게 남기는 까닭
       const asks = {
-        [kidplan]: { ask: { kind: 'ask', at, id: 'shot-kid-edit', tool: 'mcp__workbench__edit_note', summary: 'workbench/topics/kempe/list-coloring/note.md', does: 'edit' }, why: en ? 'changing research or concept notes' : '연구 노트 · 개념 노트 변경 확정' },
+        [kidplan]: { ask: { kind: 'ask', at, id: 'shot-kid-edit', tool: 'mcp__workbench__note_edit', summary: 'workbench/topics/kempe/list-coloring/note.md', does: 'edit' }, why: en ? 'changing research or concept notes' : '연구 노트 · 개념 노트 변경 확정' },
         [kidapp]: { ask: { kind: 'ask', at, id: 'shot-kid-push', tool: 'Bash', summary: 'git push origin claude/export-menu', does: 'outside', once: true, critical: 'outside' }, why: en ? 'sending something outside' : '외부로 내보내기' },
       }
       await page.route(/\/api\/agent-chats\/[^/]+\/board$/, async (route) => {

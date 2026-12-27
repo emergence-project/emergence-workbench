@@ -56,8 +56,8 @@ export function registerFigures(app: FastifyInstance, ctx: RouteContext): void {
   })
   /** 끌어다 놓은 그림 (application/octet-stream, ?name=파일 이름, ?scope=library 또는 프로젝트 id) */
   app.put<{ Querystring: { name?: string; scope?: string }; Body: Buffer }>('/api/figures/upload', { bodyLimit: 50 * 1024 * 1024, ...replies(C.FigureAdded) }, async (req): Promise<C.FigureAdded> => {
-    // 에이전트는 그림을 add_output으로 건넨다. 라이브러리에 두는 것은 사용자가 한다 (명세 92 C7)
-    if (byAgent(req)) throw new WorkbenchError(403, t('라이브러리에 그림을 더하는 것은 사용자만 합니다. 그림은 add_output으로 건네세요', 'Only the user adds figures to the library. Hand in a figure with add_output'))
+    // 에이전트는 그림을 output_add로 건넨다. 라이브러리에 두는 것은 사용자가 한다 (명세 92 C7)
+    if (byAgent(req)) throw new WorkbenchError(403, t('라이브러리에 그림을 더하는 것은 사용자만 합니다. 그림은 output_add로 건네세요', 'Only the user adds figures to the library. Hand in a figure with output_add'))
     return addFigure(registry, req.query.scope, req.query.name, req.body)
   })
   /** 그림 원본 글과 hash (tikz · svg, 명세 92) */

@@ -84,7 +84,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     expect(named(got(id)).filter((n) => !have.includes(n)), '받는 글').toEqual([])
     expect(named(instructions(s)).filter((n) => !have.includes(n)), '도구 안내').toEqual([])
     // 노트를 쓰는 순서는 그 도구를 받는 대화에만 적는다
-    expect(instructions(s).includes('edit_note with baseHash')).toBe(have.includes('edit_note'))
+    expect(instructions(s).includes('note_edit with baseHash')).toBe(have.includes('note_edit'))
   })
 
   // 12/26 피드백: 라이브러리 대화에 confirm_ask를 부르라고 안내하고 서버가 403으로 거절했다
@@ -146,7 +146,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       expect(agentGuide({ kind, configDir }), kind).not.toContain('research-use.md')
     }
     for (const rid of [CENTRAL_RID, DEBATE_RID]) expect(briefFor({ rid, title: 'T', scope: { kind: 'all' }, write: 'read', others: [], guide: 'G' })).toContain('app principles from About')
-    for (const o of [{ central: true }, { appChat: 'c', chat: 'c' }]) expect(instructions(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', ...o }))).toContain('edit_note with baseHash')
+    for (const o of [{ central: true }, { appChat: 'c', chat: 'c' }]) expect(instructions(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', ...o }))).toContain('note_edit with baseHash')
   })
 
   // 줄이기 전(d730074f)의 코드에서 뽑은 해시. 중앙 · 토론 · 앱 개발의 글을 뜻하고 바꿨으면 새 값으로 고친다
@@ -166,6 +166,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // first: 맡긴 일도 작업 목록에 두고 맡은 대화를 잇게 함 (12/27 사용자 결정, 명세 127)
   // first: 중앙이 지금 켜진 설정을 사용자에게 묻지 않고 settings_read로 읽는다는 한 문장을 더함 (12/27 사용자 「설정 읽기 도구 만들어」)
   // first: 중앙의 PR 닫기 도구(pr_close) 한 줄과 고위험 목록의 prClose.ts를 더함 (12/27 사용자 결정)
+  // 모두: 도구의 코드 이름을 「대상_동작」으로 맞춤 (12/27 사용자 결정, packages/core/src/tool-names.ts OLD_TOOL_NAMES)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
     const each = [true, false].flatMap((boxed) => (['read', 'notes'] as const).map((write) => ({ boxed, write, guide: 'G' })))
@@ -177,8 +178,8 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '13772de59baca8f9', debate: '711b11530af7c336', app: '3b99a0456c916737', first: '88f37fe25bbd4e7d',
-      mcpCentral: 'f8f8a6afc8c19398', mcpApp: '072c6d9e1b9272b2', mcpDebate: '9a5ca12ac089d90b', safety: '9dad36a0b88a06cc',
+      central: '227b8bb9a19c9a71', debate: 'ff428c34d0e7e730', app: 'd4afc45d2bea3f47', first: 'c7d3ab30cded8876',
+      mcpCentral: 'ede11b67e6aa475a', mcpApp: 'e41d22bbc8494b8e', mcpDebate: '14dafb74de091d61', safety: '50c139ba83e0f622',
     })
   })
 

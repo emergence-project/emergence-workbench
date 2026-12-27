@@ -32,7 +32,7 @@ code:
   - apps/web/src/workRecords.ts
   - apps/server/src/routes/journal.ts
   - packages/core/src/journal.ts
-mcp: [list_records]
+mcp: [record_list]
 was: [project/work-and-records]
 ---
 <!-- ko -->
