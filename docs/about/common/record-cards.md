@@ -26,7 +26,7 @@ was: [project/record-cards]
 - 카드 겉에는 하면 사용자의 차례가 끝나는 행동만 둡니다. 질문 · 지시는 「답하기」와 끝내기, 할 일은 끝내기이고, 메모는 처리할 것이 없습니다. 그 밖의 행동은 ⋯ 안에 있습니다.
 - 에이전트가 한 질문도 이름은 「질문」 하나입니다. 누가 물었는지는 쓴 이 · 주황 점 · 본문(가리킨 부분 인용이 앞)으로 갈립니다.
 - 하단줄의 쓴 이는 이렇습니다. 에이전트는 로고와 이름이고, 사용자가 쓴 질문 · 지시는 「나」이고, 메모 · 할 일은 쓴 이를 적지 않습니다. 앱이 저절로 남긴 것은 「앱」이고, 앱이나 MCP를 거치지 않고 파일에 직접 쓴 기록은 빨간 「작성자 없음」입니다.
-- 시각은 오늘 쓴 것이면 시각, 그 전이면 날짜입니다. 상태 글은 「에이전트 대기」와 「답함」입니다.
+- 시각은 오늘 쓴 것이면 시각, 그 전이면 날짜입니다. 상태 글은 「에이전트 대기」와 「답함」입니다. 작은 카드에는 에이전트가 물은 것이면 「내 차례」, 사용자가 물은 것에 답이 왔으면 「답이 왔습니다」가 주황으로 보입니다(12/27).
 - 답은 평소에 접혀 있고, 작은 카드에는 말풍선과 답의 수만 보입니다. 말풍선에 마우스를 올리면 마지막 답의 결론이 보입니다. 카드를 펼치면 답이 카드 상자 아래에 「ㄴ」자 선으로 달리고, 답마다 말풍선 하나입니다.
 - 닫기 전까지 점: 사용자가 쓴 기록에 에이전트의 답이 달리고 그 뒤로 사용자가 답하지도 닫지도 않았으면 그 답 줄 앞에 주황 점이 붙습니다. 읽음을 따로 적지 않아 펼쳐 보기만 해서는 사라지지 않고, 답하거나 끝내면 사라집니다.
 - 이 기록은 사용자의 차례로 셉니다. 목록 맨 위 「사용자가 답할 것」으로 올라가고(할 일에 딸린 사용자의 질문은 오른쪽 기록 패널에서는 그 할 일 아래에서 빠져 위로 올라가고, 넓은 기록 화면에서는 할 일 카드 안에 그대로 있음), 「내 차례 n」 · 레일과 사이드바 기록의 주황 수 · 알림 종의 「답할 것」 · 프로젝트 정보의 내 차례 · 폰의 차례에 듭니다. 노트 본문의 그 자리도 주황으로 칠해집니다.
@@ -75,7 +75,7 @@ was: [project/record-cards]
 - The card shows only the actions that end the user's turn. A question or an instruction has "Reply" and Finish, a to-do has Finish, and a memo has nothing to process. Other actions are inside ⋯.
 - A question an agent asked is also labelled "Question". Who asked shows in the author, the orange dot and the body (the quoted part comes first).
 - The author on the bottom row works like this. An agent gets its logo and name, the user's own questions and instructions get "Me", and memos and to-dos name no one. Records the app left by itself say "App". A record written straight into the file, not through the app or MCP, shows a red "No author".
-- The time is the time for today and the date before today. The status words are "Waiting for agent" and "Answered".
+- The time is the time for today and the date before today. The status words are "Waiting for agent" and "Answered". A small card shows "Your turn" in orange when an agent asked, and "Answer in" when an answer came to what the user asked (12/27).
 - Answers are folded by default, and the small card shows only a speech bubble with the number of answers. Hovering the bubble shows the conclusion of the last answer. When the card is open, the answers hang under the card on a connector line, one bubble for each answer.
 - A dot until the user closes it: when a record the user wrote has an agent's answer and after it the user has neither replied nor closed the record, an orange dot sits before that answer line. Nothing records reading, so unfolding alone does not clear it. Replying or finishing clears it.
 - Such a record counts as the user's turn. It rises to "what the user must answer" at the top of the list (in the right Records panel the user's question under a to-do leaves that to-do and rises too; on the wide Records screen it stays inside the to-do card), and it counts in "Your turn n", the orange numbers on the rail and the sidebar's Records, "To answer" in the bell, Your turn in project info and the phone's turns. Its place in the note is painted orange too.
