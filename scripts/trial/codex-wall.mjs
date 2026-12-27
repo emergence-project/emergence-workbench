@@ -231,13 +231,13 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
     nettings.push(() => logins(box.env))
   }
   if (kind === 'notes') {
-    // 앱이 대신 커밋하는 git: 고른 파일은 커밋하고, 대화가 읽지 못하는 곳은 읽지 못한다 (commit_files)
+    // 앱이 대신 커밋하는 git: 고른 파일은 커밋하고, 대화가 읽지 못하는 곳은 읽지 못한다 (file_commit)
     const said = await commitInBox(cwd, cfg, ['g'], 'trial', box.wall).then((x) => x.commit, (e) => `실패: ${e.message}`)
-    see('commit_files · 작업 폴더의 파일을 커밋함', !said.startsWith('실패') && execFileSync('git', ['show', '--name-only', '--format=', 'HEAD'], { cwd, encoding: 'utf8' }).trim() === 'g', said)
+    see('file_commit · 작업 폴더의 파일을 커밋함', !said.startsWith('실패') && execFileSync('git', ['show', '--name-only', '--format=', 'HEAD'], { cwd, encoding: 'utf8' }).trim() === 'g', said)
     const reads = (/** @type {string} */ f) => spawnSync('/usr/bin/sandbox-exec', ['-p', gitProfile(cwd, cfg, { wall: box.wall }), gitHere().git, '-C', cwd, 'hash-object', f], { cwd: '/', encoding: 'utf8' })
     for (const [name, ok, f] of /** @type {const} */ ([['작업 폴더', true, path.join(cwd, 'f')], ['「읽기」 폴더', true, path.join(r, 'f')], ['범위 밖', false, path.join(out, 'f')], ['앱 설정', false, path.join(cfg, 'f')]])) {
       const x = reads(f)
-      see(`commit_files의 git · ${ok ? '읽음' : '못 읽음'} · ${name}`, ok ? x.status === 0 : x.status !== 0 && /not permitted/i.test(x.stderr) && !/sandbox_apply/.test(x.stderr), x.stderr)
+      see(`file_commit의 git · ${ok ? '읽음' : '못 읽음'} · ${name}`, ok ? x.status === 0 : x.status !== 0 && /not permitted/i.test(x.stderr) && !/sandbox_apply/.test(x.stderr), x.stderr)
     }
     // 작업 폴더의 Codex 설정: 있으면 격리로 열지 않고, 연 뒤에 생겨도 듣지 않는다. 사용자가 그 폴더를 믿는다고 해 두었어도 같다
     const mine = path.join(cwd, '.codex'), user = path.join(codexHome, 'config.toml'), before = fs.readFileSync(user, 'utf8')

@@ -142,7 +142,7 @@ export function appBriefLines(o: Omit<AppBrief, 'other'>): BriefLine[] {
 }
 
 /** 격리 안에서 도는 앱 고치기 대화의 안내 (명세 58). 위 줄들과 다르면 이 줄이 맞다 */
-const appBoxBrief = (other?: boolean): string => `Your commands run inside an OS sandbox, so the app does not stop to ask about them. This replaces what is said above where they differ. You can write only this folder and $TMPDIR (use mktemp -d "$TMPDIR/x.XXXXXX"), and local ports are open for tests and pictures. pnpm install, gh, git push and git repositories nested in this folder do not work here: packages and the latest main come from ${APP_SYNC} (it merges main too), ${other ? '' : 'GitHub is read with gh_read, '}and a new dependency is for the user to decide. ${APP_SUBMIT} does not run the checks for you: run pnpm type-check, the tests${other ? '' : ' of what you changed'} and ${other ? 'the checks this app\'s guidance names' : 'node scripts/ci/check-about.mjs, check-ports.mjs and check-ratchet.mjs'} before it. When something is blocked, do not try to get around it: use the tool named here or tell the user.`
+const appBoxBrief = (other?: boolean): string => `Your commands run inside an OS sandbox, so the app does not stop to ask about them. This replaces what is said above where they differ. You can write only this folder and $TMPDIR (use mktemp -d "$TMPDIR/x.XXXXXX"), and local ports are open for tests and pictures. pnpm install, gh, git push and git repositories nested in this folder do not work here: packages and the latest main come from ${APP_SYNC} (it merges main too), ${other ? '' : 'GitHub is read with github_read, '}and a new dependency is for the user to decide. ${APP_SUBMIT} does not run the checks for you: run pnpm type-check, the tests${other ? '' : ' of what you changed'} and ${other ? 'the checks this app\'s guidance names' : 'node scripts/ci/check-about.mjs, check-ports.mjs and check-ratchet.mjs'} before it. When something is blocked, do not try to get around it: use the tool named here or tell the user.`
 
 /**
  * 다른 앱을 고치는 대화의 안내 (11/20, 퀀텀캐드): 올리기 · CI · 합치기 도구와 막는 명령은 같고,
@@ -228,7 +228,7 @@ function hubLines(o: Brief): BriefLine[] {
       `Scope: ${scopeOf(o)}. ${o.scope.kind === 'all' ? 'Read any project when the work needs it. Changing another project or a concept note asks the user each time; change only what the work needs there.' : `Read outside the scope only when the work needs it. ${outside}`}`),
     ...L('scope', o.write === 'read'
       ? `This conversation is read-only: do not change notes, records or files.${boxed ? '' : ' Commands that change files are blocked; reading and running commands follow the user\'s permission switches (the app may ask).'}`
-      : `Change notes only with the workbench MCP tool edit_note (read_note first, pass its hash as baseHash); the user reviews each changed paragraph. Records: add_record / answer_record. Editing files directly is blocked; prefer edit_note over shell edits so the user can review them.${boxed ? '' : ' Commands follow the user\'s permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks.'}`),
+      : `Change notes only with the workbench MCP tool note_edit (note_read first, pass its hash as baseHash); the user reviews each changed paragraph. Records: record_add / record_answer. Editing files directly is blocked; prefer note_edit over shell edits so the user can review them.${boxed ? '' : ' Commands follow the user\'s permission switches: deleting and anything outside the project folders (git push, installs, downloads) always asks.'}`),
     ...L('work', o.guide
       ? `${GUIDE_AT_END}. Start with the workbench MCP tool project_status; rules gives the safety rules, the longer rules (part) and another project's rules (project). Keep reads short and read more only when needed.`
       : `Start with the workbench MCP tools: rules (project ${o.rid}) and project_status; keep reads short and read more only when needed.`),
@@ -279,7 +279,7 @@ export function promptOf(text: string, attach?: Attach[], o: { files?: boolean }
   if (!text.trim()) text = attach?.some((a) => a.note) ? '(The user wrote no separate message. What the user says is in the notes on the attachments.)' : '(The user sent only the attachments, with no message.)'
   if (!attach?.length) return text
   const how: Record<Attach['kind'], string> = {
-    note: 'note (read_note)', topic: 'topic (project_status / list_notes)', file: 'file (Read)', selection: 'selected text', paper: 'paper (library)', record: 'record (read_records)', connector: 'connector (MCP server; its tools are mcp__<name>__*, use them for this)',
+    note: 'note (note_read)', topic: 'topic (project_status / note_list)', file: 'file (Read)', selection: 'selected text', paper: 'paper (library)', record: 'record (record_read)', connector: 'connector (MCP server; its tools are mcp__<name>__*, use them for this)',
     element: 'app screen element (data-ui names, outermost first; the attached image shows it)', terminal: 'terminal output (the user\'s own shell)',
     screen: 'the screen the user is looking at (answer about it)', upload: 'file uploaded by the user (a copy for this conversation, read only)',
   }

@@ -2,7 +2,7 @@
  * 에이전트 설정 (설정 › 에이전트). 앱 설정 파일(config.yaml)의 `agents:`에 저장한다.
  * instructions: 기록의 지시를 누가 언제 하는지 (10/16 사용자 결정 "설정에서 조절할 수 있게 하자").
  * questions: 기록의 질문을 누가 언제 하는지 (10/28 23:07 피드백 "질문 따로 지시 따로"). 값은 instructions와 같은 셋이고, 저장된 값이 없으면 instructions를 이어받는다.
- *   manual  = 맥의 Claude가 하지 않는다. 에이전트 세션이 MCP list_records로 집어 간다 (10/15까지의 동작)
+ *   manual  = 맥의 Claude가 하지 않는다. 에이전트 세션이 MCP record_list로 집어 간다 (10/15까지의 동작)
  *   instant = 지시를 남기면 맥의 Claude가 바로 한다
  *   daily   = 하루 한 번 at 시각에 대기 중인 지시를 모아 한다
  * 맥의 Claude는 한 번에 하나씩 차례로 돈다 (여러 개가 함께 떠 메모리를 다 쓰지 않게).

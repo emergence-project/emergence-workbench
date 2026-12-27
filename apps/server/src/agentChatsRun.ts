@@ -14,7 +14,7 @@ import { boxedClone } from './appBox.js'
 import { inGitBox } from './gitBox.js'
 import { appEnv } from './appWorktree.js'
 import { protectedNote, readProtectedList } from './protectedList.js'
-import { andAuto, autoOf, envOf, reviewersOf, type AgentSettings } from '@rw/core'
+import { andAuto, autoOf, currentTool, envOf, reviewersOf, type AgentSettings } from '@rw/core'
 import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -198,12 +198,13 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
           if (e.added || e.removed) { touched.add(file); this.push(c, { kind: 'edit', at: now(), file, ...e }) }
           return
         }
-        if (tool !== `${MCP}edit_note`) return
+        if (tool !== `${MCP}note_edit`) return
         this.push(c, { kind: 'edit', at: now(), file: str(input.file), ...editOf(input) })
       }
       const others = [...this.chats.values()].filter((o) => o.id !== c.id && o.rid === c.rid && LIVE.has(o.state))
       const off = () => abort.signal.aborted || session.stopping || this.closing // 멈추거나 닫는 중: 허락도 카드도 내지 않는다
-      const canUseTool = async (tool: string, input: Record<string, unknown>, from?: { job?: string; call?: string }): Promise<ToolDecision> => {
+      const canUseTool = async (called: string, input: Record<string, unknown>, from?: { job?: string; call?: string }): Promise<ToolDecision> => {
+        const tool = currentTool(called) // 옛 도구 이름도 지금 이름으로 판정하고 적는다 (12/27)
         if (off()) return { allow: false, message: 'The turn was stopped.' }
         // 질문 카드 (12/13 피드백 12/10 09:52 「(가)」): AskUserQuestion은 무엇을 바꾸지 않고 사용자에게 묻기만 하므로 허락 판정 대신 질문 카드로 묻고, 고른 답을 도구 입력의 answers로 돌려준다
         const questions = tool === ASK_TOOL ? questionsOf(input) : undefined

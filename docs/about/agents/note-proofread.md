@@ -22,7 +22,7 @@ mcp: [rules]
 - **보는 것** 다섯: 문장 · 문법, 논리의 빈틈, 출처 없는 주장, 다른 노트 · 개념노트와 어긋남, 기호 · 용어의 일관성.
 - **근거 검사**: 「/교정 근거만」이라고 보내면 출처 없는 주장과, 인용한 문장이 논문과 맞는지만 봅니다. 에이전트가 논문 PDF의 그 자리를 읽고 셋으로 가릅니다. 맞으면 인용에 쪽을 붙이는 고침을 냅니다. 다르면 그 문장에 논문의 쪽 · 구절 · 다른 점을 적은 질문을 남깁니다. PDF가 없거나 글을 읽지 못하면 「확인 못 함」으로 보고에 적습니다. 구절은 앱이 그 쪽에서 찾아 준 것만 옮깁니다. 한 번에 인용 스무 곳까지 봅니다. LaTeX 원고에는 질문과 제안을 붙일 수 없어 줄 번호와 함께 보고에 적습니다. 연결을 적는 꼴은 [인용](#/about/common/citations)에 있습니다.
 - 「읽기만」 대화에서는 에이전트가 고치지 않고, 고칠 것을 말합니다.
-- **내놓는 방식**: 고칠 것(문장 · 문법, 분명한 기호 · 용어)은 앱의 도구 `edit_note` · `edit_concept`로 문단마다 이유 한 줄과 함께 고칩니다. 오타 · 띄어쓰기 · 깨진 링크 같은 작은 실수는 바로 고쳐 버전 기록에 이유를 남깁니다. 그 밖에 사용자가 쓴 문단은 바뀌지 않고 제안으로(본문의 그 문단에 제안이 표시되고, 수정 검토에서 승인 · 거절), 에이전트가 쓴 문단은 바로 바뀌어 [수정 검토](#/about/common/edits)에 오릅니다. 판단할 것(논리 · 출처 · 어긋남 · 수식)은 고치지 않고 그 자리에 질문 기록으로 남습니다. 마지막 글 끝의 「보고」에 제안 몇 군데 · 질문 몇 개 · 보지 않은 것이 적힙니다.
+- **내놓는 방식**: 고칠 것(문장 · 문법, 분명한 기호 · 용어)은 앱의 도구 `note_edit` · `concept_edit`로 문단마다 이유 한 줄과 함께 고칩니다. 오타 · 띄어쓰기 · 깨진 링크 같은 작은 실수는 바로 고쳐 버전 기록에 이유를 남깁니다. 그 밖에 사용자가 쓴 문단은 바뀌지 않고 제안으로(본문의 그 문단에 제안이 표시되고, 수정 검토에서 승인 · 거절), 에이전트가 쓴 문단은 바로 바뀌어 [수정 검토](#/about/common/edits)에 오릅니다. 판단할 것(논리 · 출처 · 어긋남 · 수식)은 고치지 않고 그 자리에 질문 기록으로 남습니다. 마지막 글 끝의 「보고」에 제안 몇 군데 · 질문 몇 개 · 보지 않은 것이 적힙니다.
 - **지침은 앱이 가진 글**입니다: `docs/note-proofread.ko.md`(영어 `docs/note-proofread.md`). 에이전트는 앱의 도구 `rules`의 `part: "proofread"`로 읽고, 앱의 말이 한국어면 한국어판을 받습니다. 연구 저장소에는 아무 파일도 넣지 않고, 내려받은 앱에도 들어 있습니다. 앱의 도구로 주므로 Claude · Codex · Gemini 대화와 바깥에서 붙인 에이전트(MCP)가 같은 글을 읽습니다.
 - 프로젝트 노트(연구노트 · 계산 노트)와 지식 라이브러리의 개념노트에 같은 지침입니다. 개념노트는 개념노트 규칙(`rules`의 `part: "concepts"`)도 함께 읽습니다.
 - 아직 없는 것: 지침을 앱 안에서 고치는 화면(지금은 앱에 든 글 그대로), 교정을 주기적으로 저절로 돌리는 일.
@@ -39,7 +39,7 @@ mcp: [rules]
 ### 중단 조건
 - 교정 제안이 뜻이나 수식을 바꾸는 일이 거듭되면 멈추고 지침을 고칠지 사용자에게 묻습니다.
 ### 지킬 것
-- 에이전트는 노트 파일을 직접 덮어쓰지 않습니다: 고침은 `edit_note` · `edit_concept`만 거칩니다(작은 실수는 버전 기록, 사용자의 문단은 제안, 에이전트 문단은 수정 검토).
+- 에이전트는 노트 파일을 직접 덮어쓰지 않습니다: 고침은 `note_edit` · `concept_edit`만 거칩니다(작은 실수는 버전 기록, 사용자의 문단은 제안, 에이전트 문단은 수정 검토).
 - 뜻을 바꾸는 고침과 수식 내용(식 · 부호 · 수치) 바꾸기는 하지 않고 질문 기록으로 남깁니다. 같은 노트의 다른 식이나 정의로 확인되는 부호 · 첨자 · 단위의 실수만 고칩니다. 확인된 노트와 잠긴 노트의 고침은 제안으로 남습니다.
 - 지침 두 판(한국어 · 영어)은 함께 고칩니다. 지침에 적는 도구 이름은 실제 도구여야 합니다(`mcp.test.ts`가 봅니다).
 ### 결정
@@ -57,7 +57,7 @@ mcp: [rules]
 - **What it looks at**, five things: sentences and grammar, gaps in the logic, claims without a source, contradictions with other notes and concept notes, consistent symbols and terms.
 - **Source check**: send "/proofread sources only" to look only at claims without a source and at whether cited sentences match the papers. The agent reads that place in the paper's PDF and puts each citation in one of three groups. When it agrees, the agent sends an edit that adds the page to the citation. When it differs, the agent leaves a question on that sentence with the page of the paper, the phrase and the difference. When there is no PDF or its text cannot be read, the report says that it could not be checked. Only phrases that the app found on that page are quoted. It looks at up to twenty citations at a time. A LaTeX manuscript cannot hold questions or suggestions, so the results go in the report with line numbers. How the link is written is in [Citations](#/about/common/citations).
 - In a Read only conversation the agent changes nothing and says what it would change.
-- **How results arrive**: fixes (wording, grammar, clear cases of symbols and terms) are made with the app's tools `edit_note` and `edit_concept`, one per paragraph with a one-line reason. Small mistakes such as typos, spacing and broken links are fixed at once and leave the reason in the version history. Other changes to paragraphs the user wrote do not go into the file and become a suggestion (marked on that paragraph in the note, approved or rejected in the edit review); paragraphs an agent wrote change at once and go to the [edit review](#/about/common/edits). Things to judge (logic, sources, contradictions, equations) are not changed and become question records at that place. The report at the end of the last message counts suggestions, questions and what was not looked at.
+- **How results arrive**: fixes (wording, grammar, clear cases of symbols and terms) are made with the app's tools `note_edit` and `concept_edit`, one per paragraph with a one-line reason. Small mistakes such as typos, spacing and broken links are fixed at once and leave the reason in the version history. Other changes to paragraphs the user wrote do not go into the file and become a suggestion (marked on that paragraph in the note, approved or rejected in the edit review); paragraphs an agent wrote change at once and go to the [edit review](#/about/common/edits). Things to judge (logic, sources, contradictions, equations) are not changed and become question records at that place. The report at the end of the last message counts suggestions, questions and what was not looked at.
 - **The guide is text the app keeps**: `docs/note-proofread.md` (Korean `docs/note-proofread.ko.md`). The agent reads it with `part: "proofread"` of the app's `rules` tool and gets the Korean version when the app's language is Korean. Nothing is added to research repositories, and the downloaded app carries it too. Because it comes through the app's tool, Claude, Codex and Gemini conversations and agents connected from outside (MCP) read the same text.
 - The guide is the same for project notes (research and calculation notes) and for concept notes in the knowledge library. For a concept note the agent also reads the concept-note rules (`part: "concepts"` of `rules`).
 - Not there yet: a screen to edit the guide inside the app (for now it is the text shipped with the app), and running a proofread by itself on a schedule.
@@ -74,7 +74,7 @@ mcp: [rules]
 ### Stop when
 - If suggestions keep changing meaning or equations, stop and ask the user whether to change the guide.
 ### Keep
-- The agent never overwrites note files: edits go only through `edit_note` and `edit_concept` (the user's paragraphs become suggestions, agent paragraphs go to the edit review).
+- The agent never overwrites note files: edits go only through `note_edit` and `concept_edit` (the user's paragraphs become suggestions, agent paragraphs go to the edit review).
 - No edits that change the meaning and no changes to what an equation says (expressions, signs, numbers); those become question records. Only a wrong sign, index or unit that another equation or definition in the same note confirms is fixed. Edits to checked or locked notes stay as suggestions.
 - Change both versions of the guide (Korean and English) together. Tool names written in the guide must be real tools (`mcp.test.ts` checks).
 ### Decisions

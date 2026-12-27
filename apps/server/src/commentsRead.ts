@@ -297,7 +297,7 @@ export function pendingQuestions(root: string, kind: '질문' | '지시' = '질�
     }))
 }
 
-/** 에이전트가 물은 질문에 사용자가 답한 것 (10/16): 에이전트가 그 답을 읽고 반영한 뒤 answer_record로 끝냄으로 닫는다 */
+/** 에이전트가 물은 질문에 사용자가 답한 것 (10/16): 에이전트가 그 답을 읽고 반영한 뒤 record_answer로 끝냄으로 닫는다 */
 export function userReplies(root: string): PendingQuestion[] {
   return peekComments(root).flatMap((f) => f.comments
     .filter((c) => !!c.by && c.state === '답함' && c.answers.at(-1)?.by === USER_ANSWER_BY)

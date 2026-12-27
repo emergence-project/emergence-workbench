@@ -22,9 +22,9 @@ export function opinionsMessage(t: Task, opinions: ReturnType<typeof unsentOpini
   const shown = [tl(`의견 보내기 (${t.title})`, `Comments (${t.title})`), ...opinions.map((o) => `${o.id}: ${o.reason}`)].join('\n\n').slice(0, 20_000)
   const prompt = [
     `The user read ${toMain ? 'the' : 'your'} report on task ${t.id} and sent back ${opinions.length === 1 ? 'one claim' : `${opinions.length} claims`} with comments.`,
-    ...(toMain ? [`No conversation holds this task, so you get the comments as the project's main conversation. Do short work here, and pass id ${t.id} to read_task and taskId ${t.id} to report_task and record_run. For longer work, hand the task to a sub-conversation: chat_open with taskId ${t.id}.`] : []),
+    ...(toMain ? [`No conversation holds this task, so you get the comments as the project's main conversation. Do short work here, and pass id ${t.id} to task_read and taskId ${t.id} to task_report and task_run_add. For longer work, hand the task to a sub-conversation: chat_open with taskId ${t.id}.`] : []),
     ...opinions.map((o) => `${o.id}: ${o.statement}\nThe user's comment:\n${o.reason}`),
-    'Read the task again with read_task (keep reportHash), do what the comments ask, and report with report_task: revise each claim with claims.update, or answer it with a new claim (claims.add with replaces). Only the user judges claims.',
+    'Read the task again with task_read (keep reportHash), do what the comments ask, and report with task_report: revise each claim with claims.update, or answer it with a new claim (claims.add with replaces). Only the user judges claims.',
   ].join('\n\n')
   return { shown, prompt }
 }

@@ -124,7 +124,7 @@ describe('C6 · 담당 대화', () => {
     expect(v2!.claims[0]!.sentAt).toBeTruthy()
     await idle(id)
     const said = prompts.find((p) => p.includes('표부터 해 줘'))!
-    for (const x of [taskId, 'read_task', '오차를 적어 줘']) expect(said).toContain(x)
+    for (const x of [taskId, 'task_read', '오차를 적어 줘']) expect(said).toContain(x)
     // 1절은 옮겨 적지 않는다: 하위 대화가 작업 파일에서 읽는다
     expect(said).not.toContain('작업 파일의 목표')
     const [first] = (await chatOf(id)).items

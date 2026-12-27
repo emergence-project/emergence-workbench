@@ -1,5 +1,5 @@
 /**
- * 중앙 대화의 정리 도구가 하는 일 (12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」, MCP repos_tidy · repos_pull, routes/centralTidy.ts).
+ * 중앙 대화의 정리 도구가 하는 일 (12/1 사용자 결정 「중앙은 읽고 나누고 전하기만」, MCP repo_tidy · repo_pull, routes/centralTidy.ts).
  * 중앙의 셸에서 git 쓰기를 뺀 대신(agentPolicy.ts) 서버가 확인하고 대신 한다: 합쳐진 작업 사본(worktree)과 그 브랜치 치우기, 작업 폴더의 main 받기(빨리감기만).
  *
  * 지우는 코드라 좁게 둔다 (고위험 영역 「파일이나 브랜치를 저절로 지우는 코드」):

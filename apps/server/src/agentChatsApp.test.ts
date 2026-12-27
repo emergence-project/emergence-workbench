@@ -94,8 +94,8 @@ describe('앱 고치기 대화의 허락 규칙', () => {
     expect(judge(ctx({ write: 'read' }), `${W}app_merge`, {}).kind).toBe('deny')
   })
   it('연구 프로젝트는 읽기만 한다 (노트 · 기록 · 맡긴 일 · 일지 · 흐름 고치기를 막는다)', () => {
-    for (const tool of ['edit_note', 'add_record', 'add_task', 'report_task', 'add_journal']) expect(judge(ctx(), `${W}${tool}`, { project: 'p' }).kind).toBe('deny')
-    expect(judge(ctx(), `${W}read_note`, { project: 'p' }).kind).toBe('allow')
+    for (const tool of ['note_edit', 'record_add', 'task_add', 'task_report', 'journal_add']) expect(judge(ctx(), `${W}${tool}`, { project: 'p' }).kind).toBe('deny')
+    expect(judge(ctx(), `${W}note_read`, { project: 'p' }).kind).toBe('allow')
     expect(judge(ctx(), 'Read', { file_path: `${repo}/CLAUDE.md` }).kind).toBe('allow')
     expect(judge(ctx(), 'Read', { file_path: '/etc/hosts' }).kind).toBe('ask')
     // 읽는 도구는 ~ 를 홈으로 푼다: 프로젝트 안의 「~」 폴더로 보고 지나가지 않는다 (11/25 검토)

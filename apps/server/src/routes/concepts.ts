@@ -74,7 +74,7 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   app.post('/api/concepts/relink/undo', replies(C.ConceptRelinkUndone), async (req): Promise<C.ConceptRelinkUndone> => undoRelink(registry.libraryPath, ctx.conceptIndex(), parseBody(C.ConceptRelinkUndoBody, req.body).undo))
   /** 개념노트 규칙: 공유 라이브러리 README의 개념노트 절 (MCP rules 도구가 모아 준다). 라이브러리가 없으면 null */
   app.get('/api/concepts/rules', replies(C.ConceptRules), async (): Promise<C.ConceptRules> => ({ rules: conceptRules(registry.libraryPath) }))
-  /** 본문 찾기 (에이전트 입구 search_library): 모든 낱말이 든 노트와, 낱말이 있는 줄·그 줄의 절 제목 */
+  /** 본문 찾기 (에이전트 입구 library_search): 모든 낱말이 든 노트와, 낱말이 있는 줄·그 줄의 절 제목 */
   app.get<{ Querystring: { q?: string; limit?: string } }>('/api/concepts/search', replies(C.ConceptSearch), async (req): Promise<C.ConceptSearch> => ({ items: index().searchBody(String(req.query.q ?? ''), { limit: Number(req.query.limit) || 20 }) }))
   /** id 몇 개의 목록 줄 (최근 연 노트) */
   app.get<{ Querystring: { ids?: string } }>('/api/concepts/rows', replies(C.ConceptRows), async (req): Promise<C.ConceptRows> => ({ items: index().rows(String(req.query.ids ?? '').split(',').filter(Boolean).slice(0, 100)) }))

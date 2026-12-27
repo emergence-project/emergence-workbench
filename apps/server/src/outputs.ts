@@ -316,7 +316,7 @@ export function patchOutput(wb: Workbench, id: string, body: OutputPatchBody, by
  * 글 형식 · 10MB 이하 · 사본이 있는 판만. 읽은 뒤 output.yaml이나 파일이 바뀌었으면 409
  */
 export function editOutputText(wb: Workbench, id: string, body: OutputTextBody, byUser: boolean, lib?: OutputLibrary): OutputRow {
-  if (!byUser) throw new WorkbenchError(403, t('작업물은 사용자가 화면에서 고칩니다. 에이전트는 add_output으로 다음 판을 건넵니다', 'The user edits outputs on the screen. An agent hands over the next version with add_output'))
+  if (!byUser) throw new WorkbenchError(403, t('작업물은 사용자가 화면에서 고칩니다. 에이전트는 output_add로 다음 판을 건넵니다', 'The user edits outputs on the screen. An agent hands over the next version with output_add'))
   const dir = folderOf(wb, id)
   const { raw, text } = load(dir)
   if (!(OUTPUT_TEXT_EDIT as readonly string[]).includes(extOf(raw.name))) throw new WorkbenchError(400, t('앱에서 고치는 형식이 아닙니다 (md · txt · tex · tikz · svg · csv · tsv · html)', 'This format is not edited in the app (md, txt, tex, tikz, svg, csv, tsv, html)'))
@@ -386,7 +386,7 @@ export interface AddDeps {
 }
 
 /**
- * 대화가 만든 파일을 작업물로 건넨다 (MCP add_output). 같은 대화(대화 밖이면 같은 에이전트)가 같은 이름을 다시 건네면 새 판.
+ * 대화가 만든 파일을 작업물로 건넨다 (MCP output_add). 같은 대화(대화 밖이면 같은 에이전트)가 같은 이름을 다시 건네면 새 판.
  * 저장소 안의 파일은 커밋 전이어도 원본을 두고 복사한다 (스크립트가 data-space/에 만든 결과가 제자리에 남게, 12/23). 임시 폴더의 파일은 옮긴다
  */
 export async function addOutput(wb: Workbench, body: OutputAddBody, actor: string, deps: AddDeps): Promise<OutputRow> {

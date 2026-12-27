@@ -32,10 +32,10 @@ describe('대화 종류마다 받는 도구', () => {
   it.each([['앱 고치기 · 피드백', appCtx], ['중앙', centralCtx]] as const)('%s: 판정이 늘 막는 도구는 목록에 없다', async (kind, ctx) => {
     const { c, names } = await toolsOf(KINDS[kind]!)
     expect(names.filter((n) => judge(ctx, `mcp__workbench__${n}`, {}).kind === 'deny')).toEqual([])
-    expect(names).toContain('read_note')
-    expect(names).not.toContain('edit_note')
+    expect(names).toContain('note_read')
+    expect(names).not.toContain('note_edit')
     // 목록에 없는 도구를 불러도 거절한다
-    expect(await c.callTool({ name: 'add_journal', arguments: { project: 'p', text: 'x' } }).then((r) => !!r.isError, () => true)).toBe(true)
+    expect(await c.callTool({ name: 'journal_add', arguments: { project: 'p', text: 'x' } }).then((r) => !!r.isError, () => true)).toBe(true)
   })
 
   it('개발 현황은 앱을 고치는 대화만 받고, 묻지 않고 부른다 (명세 133)', async () => {
@@ -49,8 +49,8 @@ describe('대화 종류마다 받는 도구', () => {
   })
 
   it('연구를 고치는 대화와 앱 밖 입구는 연구 쓰기 도구를 그대로 받고, 판정의 표에도 남는다', async () => {
-    for (const o of [KINDS['프로젝트']!, KINDS['앱 밖 개발']!]) expect((await toolsOf(o)).names).toEqual(expect.arrayContaining(['edit_note', 'add_record', 'add_journal']))
-    expect(mcpToolKinds().get('edit_note')).toBe('write')
+    for (const o of [KINDS['프로젝트']!, KINDS['앱 밖 개발']!]) expect((await toolsOf(o)).names).toEqual(expect.arrayContaining(['note_edit', 'record_add', 'journal_add']))
+    expect(mcpToolKinds().get('note_edit')).toBe('write')
   })
 
   it('소개 「대화 종류마다 받는 도구」에 적힌 도구는 그 종류의 목록에 있다', async () => {

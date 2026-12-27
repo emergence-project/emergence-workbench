@@ -29,14 +29,14 @@ const quoted = (s: string) => s.trim().split(/\r?\n/).map((l) => (l ? `> ${l}` :
 
 /** 참고 자료의 표기 풀이: 카드의 @ · [[ 목록이 개념노트는 [[이름]], 문헌은 [@키]로 적는다 */
 const refHelp = (refs: readonly string[]) => [
-  ...(refs.some((r) => r.startsWith('[[')) ? ['[[name]] = a concept note (search_library, read_concept)'] : []),
-  ...(refs.some((r) => r.startsWith('[@')) ? ['[@key] = a paper in the library, by its bib key (read_paper_text)'] : []),
+  ...(refs.some((r) => r.startsWith('[[')) ? ['[[name]] = a concept note (library_search, concept_read)'] : []),
+  ...(refs.some((r) => r.startsWith('[@')) ? ['[@key] = a paper in the library, by its bib key (paper_read)'] : []),
 ].map((x) => `\n${x}`).join('')
 
 /** 작업을 맡은 대화가 지킬 것: 기록 · 보고, 1절을 누가 썼는지에 따라 다른 것 */
 const rulesOf = (planBy: OpenedTask['planBy']) => [
-  'Log each calculation, formal check or build with record_run, and report with report_task.',
-  ...(planBy === 'none' ? ['The user left the done condition open. Before the main work, propose it once with report_task plan (goal, endCondition, plan), then wait for the user to confirm. The app keeps what the user wrote and adds your done condition and plan under it.'] : []),
+  'Log each calculation, formal check or build with task_run_add, and report with task_report.',
+  ...(planBy === 'none' ? ['The user left the done condition open. Before the main work, propose it once with task_report plan (goal, endCondition, plan), then wait for the user to confirm. The app keeps what the user wrote and adds your done condition and plan under it.'] : []),
   ...(planBy === 'user' ? ['Section 1 is locked: the user wrote it. Put your own working plan in section 3 (process).'] : []),
 ]
 
@@ -46,7 +46,7 @@ function firstMessage(t: OpenedTask, more = ''): { shown: string; prompt: string
     `The user handed task ${t.id} ("${t.title}") to this conversation. You hold it now: one conversation, one task, and the task document is the report. Section 1 of the task:`,
     t.plan || '(empty)',
     ...(t.references.length ? [`References to read first:\n${t.references.map((r) => `- ${r}`).join('\n')}${refHelp(t.references)}`] : []),
-    'Start with read_task (no id needed).',
+    'Start with task_read (no id needed).',
     ...rulesOf(t.planBy),
     ...(more ? [more] : []),
   ].join('\n\n')
@@ -104,7 +104,7 @@ export function kidTask(wb: Workbench, rid: string, id: string, rows: readonly C
   write(fs.readFileSync(taskPath(wb, id), 'utf8'), '', '')
   const opinions = unsentOpinions(t), told = opinions.length ? opinionsMessage(t, opinions) : undefined
   const prompt = [
-    `You hold task ${id} ("${t.title}") now: one conversation, one task, and the task document is the report. Start with read_task (no id needed): the goal, done condition, plan and references are there.${refHelp(t.references)}`,
+    `You hold task ${id} ("${t.title}") now: one conversation, one task, and the task document is the report. Start with task_read (no id needed): the goal, done condition, plan and references are there.${refHelp(t.references)}`,
     ...rulesOf(t.v2.planBy),
     ...(told ? [told.prompt] : []),
   ].join('\n\n')

@@ -45,7 +45,7 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
   /** 중앙 대화 id와 하위 대화 (화면 · chat_list) */
   app.get('/api/agent-central', replies(C.CentralState), async (): Promise<C.CentralState> => chats.centralState())
 
-  /** 에이전트 차례인 피드백 (feedback_turns) */
+  /** 에이전트 차례인 피드백 (feedback_list) */
   app.get('/api/agent-central/feedback', replies(C.CentralFeedback), async (): Promise<C.CentralFeedback> => chats.feedbackTurns())
 
   /**

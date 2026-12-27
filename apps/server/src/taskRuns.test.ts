@@ -28,7 +28,7 @@ const run = (payload: Record<string, unknown>) => post('/task-runs', { cmd: 'pyt
 const task = async (title = 'Runs') => (await post('/task-reports', { title, summary: '결론' })).json().taskId as string
 const runsOf = async (id: string) => (await app.inject({ method: 'GET', url: `${R}/tasks/${id}/runs` })).json()
 
-describe('C7 · record_run', () => {
+describe('C7 · task_run_add', () => {
   it('실행 id는 서버가 R1부터 매기고, 줄마다 format: 1과 서버가 채운 칸을 적는다', async () => {
     const id = await task()
     fs.mkdirSync(path.join(repo, 'data-space'), { recursive: true })

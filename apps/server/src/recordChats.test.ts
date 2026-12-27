@@ -21,8 +21,8 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
     }
     if (input.write === 'notes') {
       const e = { project: rid, file: 'workbench/notes/a/note.md', old: 'x', new: 'y' }
-      const d = await input.canUseTool('mcp__workbench__edit_note', e)
-      if (d.allow) yield { type: 'tool', tool: 'mcp__workbench__edit_note', input: e }
+      const d = await input.canUseTool('mcp__workbench__note_edit', e)
+      if (d.allow) yield { type: 'tool', tool: 'mcp__workbench__note_edit', input: e }
     }
     yield { type: 'text', text: '노트 2절을 읽었습니다.' }
     yield { type: 'text', text: `결론: ${prompt.includes('이어 썼습니다') ? '이어 답함' : '첫 답'}` }
@@ -55,7 +55,7 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
     const [c] = (await chats()).filter((x) => x.record?.id === id)
     expect(c).toMatchObject({ write: 'read', record: { target: 'project', id } })
     expect(seen.at(-1)!.prompt).toContain('projED가 뭐야?')
-    expect(seen.at(-1)!.prompt).toContain('answer_record')
+    expect(seen.at(-1)!.prompt).toContain('record_answer')
     // 대화에는 기록 글만 보인다 (지침은 에이전트에게만)
     expect((await a.inject({ method: 'GET', url: `/api/agent-chats/${c!.id}` })).json().chat.items[0]).toMatchObject({ kind: 'user', text: 'projED가 뭐야?' })
     const r = await record(id)

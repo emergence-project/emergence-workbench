@@ -83,7 +83,7 @@ function bibItemsOf(lib: string): Map<string, BibItem> {
 }
 
 /**
- * 목록에 references.bib의 논문을 더한다 (MCP search_library, 12/26 피드백). 검색 창은 이 목록을 받지 않고 아래 searchPapers로 찾는다.
+ * 목록에 references.bib의 논문을 더한다 (MCP library_search, 12/26 피드백). 검색 창은 이 목록을 받지 않고 아래 searchPapers로 찾는다.
  * 문헌노트가 있는 논문은 한 줄로 합친다. 논문 목록을 읽지 못하면 오류를 낸다: 빈 목록은 「논문이 없다」로 읽힌다
  */
 export function withLibraryPapers(items: SearchItem[], lib: string | undefined): SearchItem[] {

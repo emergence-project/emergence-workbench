@@ -196,7 +196,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
             <section className="td-sec" data-ui="사용자 의견">
               <Head n={5} title={tr('사용자 의견', 'Your comments')} who={tr('사용자 구역 · 바로 수정, 에이전트는 덮어쓰지 않음', 'Your section · edit in place; the agent does not overwrite it')} />
               {s && (canWrite ? <ZoneArea zone={opinionZone} rows={3} now={s.opinion} blur
-                label={tr('이 작업에 대한 의견 · 메모 (Markdown). 에이전트는 다음에 작업을 읽을 때(read_task) 봅니다.', 'Comments and notes on this task (Markdown). The agent sees them the next time it reads the task (read_task).')} onSaved={() => onSaved(tr('5절을 저장했습니다', 'Section 5 saved'))} />
+                label={tr('이 작업에 대한 의견 · 메모 (Markdown). 에이전트는 다음에 작업을 읽을 때(task_read) 봅니다.', 'Comments and notes on this task (Markdown). The agent sees them the next time it reads the task (task_read).')} onSaved={() => onSaved(tr('5절을 저장했습니다', 'Section 5 saved'))} />
                 : s.opinion && <ObsidianMarkdown text={s.opinion} />)}
               {sent.length > 0 && <EvidenceList data-ui="보낸 의견 목록">{sent.map((c) => <EvidenceRow key={c.id}><Tag line>{tr(`${c.id} 의견 보내기`, `Comment on ${c.id}`)}</Tag><span>{c.reason}</span>
                 <span className="muted">{c.sentAt ? tr(`전달 ${shortStamp(c.sentAt)}`, `delivered ${shortStamp(c.sentAt)}`) : delivery === 'waiting' ? tr('보내는 중', 'sending') : delivery === 'no-chat' ? tr('전달 못 함 (받을 대화 없음)', 'not delivered (no conversation)') : tr('전달 못 함', 'not delivered')}</span></EvidenceRow>)}</EvidenceList>}

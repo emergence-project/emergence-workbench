@@ -75,7 +75,7 @@ describe('에이전트 저장은 에이전트 이름으로 커밋 (11/8 15:16 �
 
 describe('에이전트가 MCP로 새로 만든 파일도 커밋 (12/16 결정, 안정성 검토 #6)', () => {
   const until = async (ok: () => boolean) => { for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 100)) }
-  it('new_note · add_task가 만든 파일만 에이전트 이름으로 올리고, 사람의 커밋 안 한 파일과 화면에서 만든 것은 그대로 둔다', async () => {
+  it('note_new · task_add가 만든 파일만 에이전트 이름으로 올리고, 사람의 커밋 안 한 파일과 화면에서 만든 것은 그대로 둔다', async () => {
     const { remote, mac } = setup('made')
     const app = buildApp({ configDir: path.join(tmp, 'made-config') })
     try {

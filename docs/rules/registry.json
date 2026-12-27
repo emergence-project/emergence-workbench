@@ -1073,7 +1073,7 @@
     },
     {
       "id": "central-read-tools",
-      "rule": "중앙 대화에 읽기 도구(chat_read · repos_status)를 주어, 읽기만 하는 확인에는 허락을 묻지 않게 한다",
+      "rule": "중앙 대화에 읽기 도구(chat_read · repo_status)를 주어, 읽기만 하는 확인에는 허락을 묻지 않게 한다",
       "where": "#892 (중앙 대화)",
       "kind": "experiment",
       "since": "2026-12-01",
@@ -1084,7 +1084,7 @@
       "verdict": "watch",
       "note": "12/1 합침(#892). 다시 볼 때 `sed -n 줄,줄p 파일` 꼴만 허락하는 규칙을 더 넣을지 정한다. 판정 코드 자체의 규칙은 command-permission 줄",
       "en": {
-        "rule": "Give Central read tools (chat_read, repos_status) so read-only checks don't ask for permission",
+        "rule": "Give Central read tools (chat_read, repo_status) so read-only checks don't ask for permission",
         "why": "12/1 investigation: of 197 commands Central ran, 100 asked for permission, and 80 of those were read-only",
         "where": "#892 (Central conversation)",
         "gauge": "Whether Central's permission questions went down, recounted the same way as the 12/1 investigation",
@@ -1093,7 +1093,7 @@
     },
     {
       "id": "central-no-git-writes",
-      "rule": "중앙 대화의 셸에서 git · gh 쓰기(커밋 · 브랜치 · 푸시 · PR · 합치기)는 묻는다. 합쳐진 작업 사본 치우기와 main 받기는 서버가 확인하고 대신 하는 정리 도구(repos_tidy · repos_pull)로 한다",
+      "rule": "중앙 대화의 셸에서 git · gh 쓰기(커밋 · 브랜치 · 푸시 · PR · 합치기)는 묻는다. 합쳐진 작업 사본 치우기와 main 받기는 서버가 확인하고 대신 하는 정리 도구(repo_tidy · repo_pull)로 한다",
       "where": "apps/server/src/agentPolicy.ts · packages/core/src/chat-readonly.ts · apps/server/src/centralTidy.ts (중앙 대화)",
       "kind": "process",
       "audience": "uses",
@@ -1106,7 +1106,7 @@
       "verdict": "watch",
       "note": "막지 않고 묻는다(드문 일이고, 하위 대화를 열 수 없을 때의 길 하나를 남김). 정리 도구는 따로 둔 작업 폴더에만 쓴다: 작업 폴더를 두지 않은 컴퓨터에서는 아무것도 하지 않는다. 판정 코드 자체의 규칙은 command-permission 줄",
       "en": {
-        "rule": "In Central's shell, git and gh writes (commit, branch, push, PR, merge) ask first. Cleaning up merged working copies and pulling main go through tidy tools the server checks and runs on its behalf (repos_tidy, repos_pull)",
+        "rule": "In Central's shell, git and gh writes (commit, branch, push, PR, merge) ask first. Cleaning up merged working copies and pulling main go through tidy tools the server checks and runs on its behalf (repo_tidy, repo_pull)",
         "why": "12/1 user decision \"Central only reads, splits, and relays\": Central asked about read commands yet ran `git -C <other repo> commit` and `push` in any repository without asking (replaces 11/19 \"Central has git edit permission\")",
         "where": "apps/server/src/agentPolicy.ts, packages/core/src/chat-readonly.ts, apps/server/src/centralTidy.ts (Central conversation)",
         "gauge": "Number of permission cards for Central's git and gh writes, and the kinds of reasons the tidy tools gave for not deleting (counted the same way as the 12/1 investigation)",
@@ -1115,21 +1115,21 @@
     },
     {
       "id": "central-os-isolation",
-      "rule": "중앙 대화의 명령도 OS 격리 안에서 돌린다 (작업 폴더도 쓰지 못함, gh 읽기는 서버 도구 gh_read)",
+      "rule": "중앙 대화의 명령도 OS 격리 안에서 돌린다 (작업 폴더도 쓰지 못함, gh 읽기는 서버 도구 github_read)",
       "where": "apps/server/src/agentSandbox.ts · centralGh.ts (설계 .agents/notes/designs/2026-11-27-agent-sandbox.md 7절)",
       "kind": "experiment",
       "since": "2026-12-01",
       "why": "12/2 사용자 결정 「권한을 좁게 잡기보다 절대 안 되는 것을 위주로 막고 단순하게」: 벽을 명령 글자 판정이 아니라 OS 격리로 세우려고",
       "measure": null,
-      "gauge": "격리 안에서 중앙이 막혀 다시 시도한 횟수(gh · fetch · ps), gh_read를 쓴 횟수, 사용자가 허락했는데 격리가 막은 명령의 수",
+      "gauge": "격리 안에서 중앙이 막혀 다시 시도한 횟수(gh · fetch · ps), github_read를 쓴 횟수, 사용자가 허락했는데 격리가 막은 명령의 수",
       "review": "2026-12-15",
       "verdict": "watch",
       "note": "12/2 만듦. 판정은 가볍게 하지 않았다(격리 안에서 반드시 실패하는 gh · 루프백 curl · git fetch만 돌리기 전에 거절). 다시 볼 때: 격리가 막아 주니 중앙의 읽기 판정을 넓혀 물음을 줄일지, 허락해도 격리가 막는 쓰기 물음을 거절로 바꿀지",
       "en": {
-        "rule": "Central's commands also run inside the OS sandbox (it can't write to the working folder either; gh reads go through the server tool gh_read)",
+        "rule": "Central's commands also run inside the OS sandbox (it can't write to the working folder either; gh reads go through the server tool github_read)",
         "why": "12/2 user decision \"block mainly what must never happen and keep it simple, rather than narrowing permissions\": to build the wall with OS sandboxing instead of verdicts on command text",
         "where": "apps/server/src/agentSandbox.ts, centralGh.ts (design: .agents/notes/designs/2026-11-27-agent-sandbox.md section 7)",
-        "gauge": "Times Central retried after being blocked in the sandbox (gh, fetch, ps), times gh_read was used, number of commands the user allowed but the sandbox blocked",
+        "gauge": "Times Central retried after being blocked in the sandbox (gh, fetch, ps), times github_read was used, number of commands the user allowed but the sandbox blocked",
         "note": "Built 12/2. The verdict was not loosened (only gh, loopback curl, and git fetch, which always fail inside the sandbox, are declined before running). At review: since the sandbox blocks, whether to widen Central's read verdict to cut questions, and whether to turn write questions that the sandbox blocks even when allowed into declines"
       }
     },

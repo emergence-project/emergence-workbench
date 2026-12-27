@@ -23,7 +23,7 @@ const choices = (html: string) => [...html.matchAll(/data-ui="([^"]*(?:버튼|�
 
 describe('작업 현황의 허락 답하기', () => {
   const push: Ask = { kind: 'ask', at, id: 'a1', tool: 'Bash', summary: 'git push origin claude/kempe-note', does: 'outside', once: true, critical: 'outside' }
-  const edit: Ask = { kind: 'ask', at, id: 'a2', tool: 'mcp__workbench__edit_note', summary: 'workbench/notes/a/note.md', does: 'edit' }
+  const edit: Ask = { kind: 'ask', at, id: 'a2', tool: 'mcp__workbench__note_edit', summary: 'workbench/notes/a/note.md', does: 'edit' }
 
   it('물은 명령과 그 대화의 카드와 같은 선택지를 보인다: 꼭 매번 묻는 물음에는 「늘」이 없다', () => {
     const html = render(chatOf([push]), 'a1')
