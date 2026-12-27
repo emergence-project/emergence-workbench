@@ -1,7 +1,8 @@
 /**
  * 중앙이 앱 고치기 하위 대화를 열 때 (11/30 사용자 피드백, 중앙의 표 centralRules.ts의 「새 대화 열기」).
  * - 겹침: 고칠 파일을 바꾸는 열린 앱 고치기 대화와, 최근 3일 안에 합친 PR. PR은 앱 저장소의 로컬 git 기록으로만 본다 (네트워크 없이).
- *   겹치면 중앙이 사용자에게 먼저 묻게 409로 돌려주고, 물은 뒤 overlapOk로 다시 연다 (agentCentralReview.ts checkOpen).
+ *   열린 대화와 겹치면 중앙이 사용자에게 먼저 묻게 409로 돌려주고, 물은 뒤 overlapOk로 다시 연다 (agentCentralReview.ts checkOpen).
+ *   합친 PR과만 겹치면 막지 않고 연다: 그 PR을 중앙의 답과 새 대화의 첫 지시에 알린다 (12/27 사용자 결정, mergedFor).
  * - 첫 지시: 그 파일을 구현으로 적은 소개 절의 요약 · 지킬 것(aboutGuide.ts, 훅 · pnpm agent:about과 같은 계산)과
  *   그 절 · 파일을 말하는 지금 기준의 의도 장부 항목. 이 컴퓨터에 소개 · 장부가 없으면 빼고 붙인다.
  * 고칠 파일은 중앙이 files로 건네거나 task 글에 적힌 저장소 경로에서 찾는다. 없으면 겹침도 첫 지시의 덧붙임도 없다.
@@ -18,6 +19,8 @@ import { git, GIT_TIMEOUT } from './git.js'
 export const RECENT_DAYS = 3
 /** 첫 지시에 붙이는 소개 절 수 (많으면 앞의 것만) */
 const ABOUT_MAX = 4
+/** 알리는 합친 PR 수 (많으면 새것만) */
+const MERGED_MAX = 8
 
 /** task 글에 적힌 저장소 경로 (apps/web/src/Foo.tsx 꼴) */
 const PATH_IN_TEXT = /(?:^|[\s`'"(«「])((?:apps|packages|scripts|docs|desktop|fixtures)\/[\w.@/-]+\.[A-Za-z]\w*)/g
@@ -66,14 +69,28 @@ export async function recentMerged(root: string, files: string[], days = RECENT_
   })
 }
 
-/** 겹침을 중앙에게 알리는 글 (409): 열린 대화는 거기로, 합친 PR은 먼저 묻고 overlapOk로 다시 */
+/** 합친 PR의 줄 (새것부터). 많으면 앞의 것만 적고 나머지는 수로 알린다 */
+export function mergedLines(merged: MergedPr[]): string {
+  const more = merged.length - MERGED_MAX
+  return [
+    ...merged.slice(0, MERGED_MAX).map((m) => `- merged ${m.pr ? `PR #${m.pr} ` : ''}${m.sha} (${m.date.slice(0, 10)}) "${m.subject}": ${m.files.join(', ')}`),
+    ...(more > 0 ? [`- and ${more} more (git log origin/main --since="${RECENT_DAYS} days ago" -- <file>)`] : []),
+  ].join('\n')
+}
+
+/** 열린 대화와의 겹침을 중앙에게 알리는 글 (409): 거기로 보내거나, 묻고 overlapOk로 다시. 합친 PR은 막는 까닭이 아니라 함께 알리기만 한다 (12/27) */
 export function overlapMessage(open: { chat: Stored; files: string[] }[], merged: MergedPr[]): string {
   return [
-    'Not opened: the files overlap with other work (11/30 table: open a new one only after this check).',
+    'Not opened: open work changes the same files (11/30 table: open a new one only after this check).',
     ...open.map((o) => `- open conversation 「${o.chat.title}」 ${o.chat.id}${o.chat.pr ? ` (PR #${o.chat.pr.number})` : ''}: ${o.files.join(', ')} → if it is the same work, chat_send to it instead`),
-    ...merged.map((m) => `- merged ${m.pr ? `PR #${m.pr}` : m.sha} (${m.date.slice(0, 10)}) "${m.subject}": ${m.files.join(', ')} → ask the user first whether this repeats or undoes it`),
-    'If the user still wants a new sub-conversation, call chat_open again with overlapOk: true.',
+    'Otherwise ask the user. Only if the user still wants a new sub-conversation, call chat_open again with overlapOk: true.',
+    ...(merged.length ? ['For your information, not a reason to ask: recently merged pull requests also changed these files.', mergedLines(merged)] : []),
   ].join('\n')
+}
+
+/** 새 대화의 첫 지시에 붙이는 합친 PR (12/27 사용자 결정: 막지 않고 알린다). 없으면 빈 글 */
+export function mergedContext(merged: MergedPr[]): string {
+  return merged.length ? `[Added by the app: pull requests merged into main in the last ${RECENT_DAYS} days changed the files this task names. Your branch starts from the latest main and already has them. Before you change these files, read what each one changed (git show <commit>), and do not repeat or undo it. If the task conflicts with one of them, say so in your report.]\n${mergedLines(merged)}` : ''
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
