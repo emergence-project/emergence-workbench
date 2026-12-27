@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import type { ChatItem } from './api'
+import { chatFold } from './talkFold'
+import { chatLog } from './WorkLog'
+
+describe('답 없이 끊긴 차례 (12/27 피드백)', () => {
+  const at = '2026-12-27T02:00:00Z'
+  const user = (more: { mid?: boolean; queued?: boolean; point?: string } = {}): ChatItem => ({ kind: 'user', at, text: '말', ...more })
+  const edit = (file: string): ChatItem => ({ kind: 'edit', at, file, parts: [], added: 1, removed: 0 })
+  const step: ChatItem = { kind: 'step', at, tool: 'Bash', summary: 'b' }
+  const text: ChatItem = { kind: 'text', at, text: '답' }
+  const result: ChatItem = { kind: 'result', at, ok: true }
+  const stopped: ChatItem = { kind: 'error', at, text: '멈춤' }
+  const names = (items: ChatItem[], live = false, fold = true) => chatLog(items, fold, live).blocks.map((b) => (b.kind === 'one' ? b.item.kind
+    : b.kind === 'proc' ? 'proc' : `${b.kind}:${(b.edits ?? []).map((e) => e.file).join(',')}`))
+
+  it('고친 파일을 다음 차례의 답이 아니라 끊긴 차례에 모은다', () => {
+    expect(names([user(), edit('a.ts'), stopped, user(), text, result])).toEqual(['user', 'stopped:a.ts', 'user', 'answer:'])
+    expect(names([user(), edit('a.ts'), stopped, user(), edit('b.ts'), text, result])).toEqual(['user', 'stopped:a.ts', 'user', 'answer:b.ts'])
+  })
+  it('끊기기 전 과정과 안내(끊긴 명령까지)를 하나로 묶고, 접을 때 글로 센다', () => {
+    const cut: ChatItem = { kind: 'interrupted', at, tool: 'Bash', command: 'ls' }
+    const { blocks } = chatLog([user(), step, edit('a.ts'), step, cut, stopped], true, false)
+    expect(blocks).toMatchObject([{ kind: 'one' }, { kind: 'stopped', notices: [cut, stopped], proc: { from: 1, to: 1 }, edits: [{ file: 'a.ts' }] }])
+    expect(chatFold(blocks)).toEqual({ shown: [0, 1], older: 0 })
+  })
+  it('안내 없이 끊겨도 다음 말이 차례를 연 말(point)이면 나눈다', () => {
+    expect(names([user(), edit('a.ts'), user({ point: 'p' }), text, result])).toEqual(['user', 'edits:a.ts', 'user', 'answer:'])
+  })
+  it('도는 차례는 줄 그대로 두고, 앞의 끊긴 차례만 묶는다', () => {
+    expect(names([user(), edit('a.ts'), stopped, user(), edit('b.ts')], true)).toEqual(['user', 'stopped:a.ts', 'user', 'edit'])
+    expect(names([user(), edit('a.ts'), stopped], true)).toEqual(['user', 'edit', 'error'])
+  })
+  it('도는 차례에 끼운 말(mid) · 줄 선 말 · 줄 섰다 읽힌 말은 차례를 나누지 않는다', () => {
+    for (const more of [{ mid: true }, { queued: true }, {}]) {
+      expect(names([user(), edit('a.ts'), user(more), edit('b.ts'), text, result]).at(-1)).toBe('answer:a.ts,b.ts')
+    }
+  })
+  it('끝난 차례 뒤의 오류 줄과 연구 대화는 그대로 둔다', () => {
+    expect(names([user(), text, result, stopped, user(), text, result])).toEqual(['user', 'answer:', 'error', 'user', 'answer:'])
+    expect(names([user(), step, edit('a.md'), stopped], false, false)).toEqual(['user', 'proc', 'edit', 'error'])
+  })
+})
