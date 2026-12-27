@@ -48,4 +48,21 @@ describe('CI가 찍은 화면 그림 받기', () => {
     await expect(shot('home', { runs: '[{"databaseId":5,"status":"in_progress"}]' })).rejects.toThrow(/아직 끝나지 않았습니다/)
     await expect(shot('home', { runs: '[]' })).rejects.toThrow(/CI 실행이 없습니다/)
   })
+
+  it('CI 실행 목록을 읽지 못하면 gh의 오류를 싣고 내려받지 않는다', async () => {
+    const calls: string[] = []
+    const work = appWorktrees(base, base, undefined, THIS_APP, async (_dir, args) => {
+      calls.push(args[1]!)
+      throw Object.assign(new Error('Command failed: gh'), { stderr: 'HTTP 502: Bad Gateway\n' })
+    })
+    await expect(work.shot(base, 'claude/x', 'home')).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/CI 실행을 읽지 못했습니다.*gh: HTTP 502: Bad Gateway/) })
+    expect(calls).toEqual(['list'])
+  })
+
+  it('CI가 화면 그림을 찍지 않는 앱은 gh를 부르지 않고 after 없이 보내라고 한다', async () => {
+    let called = false
+    const work = appWorktrees(base, base, undefined, { ...THIS_APP, shotsWorkflow: undefined }, async () => { called = true; return '[]' })
+    await expect(work.shot(base, 'claude/x', 'home')).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/화면 그림을 찍지 않습니다\. after 없이/) })
+    expect(called).toBe(false)
+  })
 })
