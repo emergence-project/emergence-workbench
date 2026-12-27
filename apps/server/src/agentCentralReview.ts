@@ -332,8 +332,8 @@ export class ReviewChats extends FeedbackChats {
       .then(({ found, severe, doubt, used, by }) => {
         // 볼 곳을 정해 준 검토(focus)는 전부 본 것으로 세지 않는다
         if (facts && whole && pr !== undefined && !b.focus) this.marks.set(c.id, { pr, head: whole.head, files: whole.files, whole: whole.whole, spec: spec?.sum, severe, used, by })
-        // 고위험 PR 알림의 글만 이것을 본다 (12/28, agentCentralWake.ts). 카드 없이 합치는 근거는 위의 marks뿐이다. 판정을 읽지 못한 검토는 적지 않는다
-        if (whole && pr !== undefined && severe !== null) { c.reviewed = { pr, head: whole.head, ...(unseen.length && { part: true as const }) }; this.write(c) }
+        // 고위험 PR 알림의 글만 이것을 본다 (12/28, agentCentralWake.ts). 카드 없이 합치는 근거는 위의 marks뿐이다. 판정을 읽지 못한 검토와 볼 곳을 정해 준 검토(focus)는 적지 않고, 앞서 적은 것도 그대로 둔다
+        if (whole && pr !== undefined && !b.focus && severe !== null) { c.reviewed = { pr, head: whole.head, ...(unseen.length && { part: true as const }) }; this.write(c) }
         if (by === 'same') { c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`깊은 검토: 다른 모델을 쓸 수 없어 만든 모델과 같은 모델이 봤습니다 (${used}).`, `Deep review: no other model was available, so the same model that made the change reviewed it (${used}).`) }); this.touch(c) }
         // 명세의 고위험 PR은 깨끗해도 알린다: 카드 없이 합칠 수 있으니 그 대화가 app_merge를 부르게 (맡긴 명세는 agentEntrust.ts가 스스로 본다)
         const next = severe !== null && !c.entrust && this.marks.has(c.id) && pr !== undefined && !!this.specOf(c, pr) && highRiskFiles(whole?.files ?? []).length > 0

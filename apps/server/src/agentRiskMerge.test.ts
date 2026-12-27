@@ -420,6 +420,18 @@ describe('승인한 명세의 고위험 PR을 카드 없이 합치기 (12/26, sp
     expect(await told(again)).toContain(START)
   })
 
+  it('볼 곳을 정해 준 검토(focus)는 알림이 보는 검토로 적지 않고, 앞서 적은 전체 검토의 기록도 덮거나 지우지 않는다', async () => {
+    const { chats, id } = await ready()
+    const c = raw(chats, id) as unknown as { reviewed?: { pr: number; head: string } }
+    await review(chats, id, { focus: '허락 판정' })
+    expect(c.reviewed).toBeUndefined()
+    await review(chats, id)
+    expect(c.reviewed).toEqual({ pr: risk.number, head: H1 })
+    move(H2)
+    await review(chats, id, { focus: '허락 판정' })
+    expect(c.reviewed).toEqual({ pr: risk.number, head: H1 })
+  })
+
   it('「묻기」 대화에서 카드로 허락한 합치기에는 카드로 묻지 않았다고 적지 않는다', async () => {
     const { chats, id } = await ready()
     await review(chats, id)
