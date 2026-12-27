@@ -72,7 +72,7 @@ code:
 ### 중단 조건
 - 사용자가 알림을 맥 알림 하나로만 받는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 「내 차례」의 정의는 하나입니다. 상단바 종의 수와 폰 「차례」 탭의 수는 같은 답할 것 목록에서 셉니다.
+- 「내 차례」의 정의는 하나입니다. 상단바 종의 수와 폰 「홈」 탭의 수는 같은 답할 것 목록에서 셉니다. 폰은 그 가운데 앱의 일(피드백 · 앱 문서 · 앱 고치기 대화 · 새 버전)을 빼고 셉니다.
 - 레일의 주황 수를 모두 더하면 알림 종의 답할 것 수와 같습니다. 종에는 막힌 자동 업데이트 · GitHub와 다른 저장소처럼 레일에 버튼이 없는 줄이 더해집니다.
 - 한 가지는 한 줄에서만 셉니다. 프로젝트 왼쪽 사이드바의 기록 · 수정 검토의 수를 더하면 레일의 그 프로젝트 수와 같습니다.
 - 종의 주황 수는 답할 것만 셉니다. 읽지 않은 소식만 있으면 작은 파란 점이 붙습니다.
@@ -155,7 +155,7 @@ code:
 ### Stop when
 - The user decides it is better to get notices only as Mac notifications.
 ### Keep
-- "Your turn" has one definition. The bell's count and the count on the phone's Turn tab come from the same list of things to answer.
+- "Your turn" has one definition. The bell's count and the count on the phone's Home tab come from the same list of things to answer. The phone leaves out the app's own work (feedback · app docs · app-fix conversations · new versions).
 - All orange counts on the rail add up to the bell's count of things to answer. The bell adds lines that have no rail button, such as the blocked automatic update and repositories that differ from GitHub.
 - Count each thing on one line only. Records and Edit review in a project's left sidebar add up to that project's count on the rail.
 - The bell's orange count counts only things to answer. When only unread news remains, it gets a small blue dot.

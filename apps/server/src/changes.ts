@@ -98,10 +98,11 @@ async function uncommitted(repo: string, since: string, me: string, prefix: stri
     const renamed = xy.includes('R')
     const from = renamed ? strip(parts[++i] ?? '', prefix) : undefined
     const status = xy === '??' ? 'A' : xy.includes('D') ? 'D' : renamed ? 'R' : xy.includes('A') ? 'A' : 'M'
-    // 지운 파일은 시각이 없어 그 폴더의 시각을 쓴다
+    // 지운 파일은 시각이 없어 그 폴더의 시각을 쓴다. 폴더째 지웠으면 남아 있는 가장 가까운 윗폴더의 시각 (12/27: 커밋 전에는 줄이 없었다)
     // 이름만 바꾸면 고친 시각(mtime)은 그대로라, 바꾼 때는 ctime으로 본다
-    let ms: number
-    try { const st = fs.statSync(path.join(repo, status === 'D' ? path.dirname(file) : file)); ms = renamed ? Math.max(st.mtimeMs, st.ctimeMs) : st.mtimeMs } catch { continue }
+    let ms: number, seen = file
+    if (status === 'D') do seen = path.dirname(seen); while (seen !== '.' && !fs.existsSync(path.join(repo, seen)))
+    try { const st = fs.statSync(path.join(repo, seen)); ms = renamed ? Math.max(st.mtimeMs, st.ctimeMs) : st.mtimeMs } catch { continue }
     if (ms <= Date.parse(since)) continue
     touches.push({ file, ...(from && { from }), status, author: me, at: new Date(ms).toISOString(), uncommitted: true })
   }
@@ -167,9 +168,12 @@ function namer(wb: Workbench): { name: (kind: ChangeKind, id: string) => string;
   return { name, main: (id) => noteNames().get(id)?.main }
 }
 
-const actionOf = (kind: ChangeKind, all: Touch[]): ChangeAction => {
-  // 작업의 동작은 작업 파일이 정한다: 실행 기록만 생기거나 지워졌으면 작업을 고친 것이다
-  const ts = kind === 'task' ? all.filter((x) => x.file.endsWith('.md')) : all
+/** 여러 파일이 모인 줄의 동작은 그것의 본 파일이 정한다: 실행 기록 · 노트의 그림 · 흐름의 시도만 생기거나 지워졌으면 고친 것이다. main = 지금 있는 노트의 본문 파일 */
+const actionOf = (kind: ChangeKind, all: Touch[], main?: string): ChangeAction => {
+  const own = main?.split(path.sep).join('/')
+  const ts = kind === 'task' ? all.filter((x) => x.file.endsWith('.md'))
+    : kind === 'problem' ? all.filter((x) => x.file.endsWith('/problem.yaml'))
+    : own ? all.filter((x) => x.file === own) : all
   if (!ts.length) return 'edited'
   // 최근 것이 앞 (followRenames의 차례)
   if (ts[0]!.status === 'D') return 'deleted'
@@ -219,7 +223,7 @@ export async function changesSince(wb: Workbench, since: string, me = machineNam
     const times = ts.map((x) => x.at).sort()
     const authors = [...new Set([...ts].sort((a, b) => b.at.localeCompare(a.at)).map((x) => x.author))]
     return {
-      kind, id, name: name(kind, id), action: kind === 'note' && !file && ts.some((x) => x.file.includes('/.trash/') || x.file.startsWith('.trash/')) ? 'deleted' : actionOf(kind, ts),
+      kind, id, name: name(kind, id), action: kind === 'note' && !file && ts.some((x) => x.file.includes('/.trash/') || x.file.startsWith('.trash/')) ? 'deleted' : actionOf(kind, ts, file),
       authors, first: times[0]!, last: times.at(-1)!,
       uncommitted: ts.some((x) => x.uncommitted),
       files: [...new Set(ts.map((x) => x.file))].slice(0, 20),

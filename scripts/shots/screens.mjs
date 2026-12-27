@@ -198,9 +198,8 @@ export const DEFAULT_SCREENS = [
   // 크게 본 피드백 시안 (11/23 피드백 "논의는 오른쪽에 그림은 왼쪽"): (앞 화면과 주소가 달라야 새로 열린다) 결정을 묻는 항목의 시안을 눌러 「논의」 글칸을 연 모습. 전후 그림과 같은 창
   // 12/18 그림 + 대화부터 논의 글칸은 늘 열려 있고(↑ = 논의), 그림 위 알약 막대의 「댓글」을 켠 모습
   ['feedback-mockup-decide', '#/feedback', '시안 결정', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="그림 크게 보기"] [data-ui="댓글"]']],
-  // 오른쪽 사이드바 머리줄의 「>_」로 그 자리를 터미널로 바꾼 모습 (11/19 B1, 11/23부터 사이드바 안)
-  // 11/30 「구조 통일」부터 터미널은 머리줄 ⋯ 안
-  ['agent-terminal', '#/agent/{done}', '터미널 칸', ['사이드바 더 보기', '터미널 버튼']],
+  // 오른쪽 레일의 「>_」로 오른쪽 사이드바를 터미널로 바꾼 모습 (11/19 B1, 12/27부터 레일)
+  ['agent-terminal', '#/agent/{done}', '터미널 칸', '터미널 버튼'],
   // Codex 검토 카드 (11/9): 끝난 대화에 붙은 검토 (shots.mjs가 검토를 부른다).
   // 앞 화면(agent-terminal)과 주소가 같아 터미널 칸이 남으므로 「이 대화」 칸으로 돌아오고, 카드가 보이게 내린다 (shots.mjs)
   ['agent-review', '#/agent/{done}', '검토 카드', '이 대화 칸 버튼'],
@@ -321,14 +320,18 @@ export const DEFAULT_SCREENS = [
   ['agent-central-fresh', '#/agent/{central}', '[data-ui="넘길 요약"]:not([disabled])', ['이 대화 칸 버튼', '중앙 새로 시작']],
   // 중앙이 길어졌다는 띠 (11/30): 요약 2번 · 142k / 167k인 것처럼 중앙 응답을 바꾸고(shots.mjs), 띠의 「컨텍스트 보기 ›」로 「이 대화」의 모델 · 컨텍스트를 연 모습
   ['agent-central-long', '#/agent/{central}', '중앙이 길어짐', '컨텍스트 보기'],
+  // 중앙이 대신 답한 허락의 「자동: …」 줄 (12/27 피드백 01:44): $ · 백틱 · 대화 번호가 든 명령이 코드로 원문 그대로 보인다 (shots.mjs가 중앙 응답에 그 줄을 더함)
+  ['agent-central-auto', '#/agent/{central}', '[data-ui="에이전트 글"] .memo-code:has-text("TMPDIR")'],
   // 컨텍스트 항목별 (12/2 사용자 결정, 시안 J 안 a): 끝난 Claude 대화의 「이 대화」 › 모델 · 컨텍스트, MCP 도구 펼침 (예제 실행기의 항목별 몫, shots.mjs가 내리고 펼침)
   ['agent-context', '#/agent/{done}', '컨텍스트 항목별', '+이 대화 칸 버튼'],
   // Codex 대화는 쓴 양 / 창과 막대 하나만 (ACP usage_update뿐). 같은 대화를 Codex 대화처럼 바꿔 찍는다 (shots.mjs)
   ['agent-codex-context', '#/agent/{done}', '컨텍스트 막대', '+이 대화 칸 버튼'],
-  ['agent-central-more', '#/agent/{central}', '토론 기록 칸 버튼', '사이드바 더 보기'],
+  ['agent-central-more', '#/agent/{central}', '토론 기록 칸 버튼', '토론 기록 칸 버튼'],
   // 중앙 대화 머리줄 ⋯ (12/1 사용자 결정): 보관 대신 「새로 시작」 하나 (제목 바꾸기 · 새로 시작 · 삭제)
   ['agent-central-menu', '#/agent/{central}', '대화 더 보기 항목', '대화 더 보기'],
   ['agent-central-changes', '#/agent/{central}', '[data-ui="작업 상태"]', '변경사항 칸 버튼'],
+  // 다른 컴퓨터의 중앙 대화 (12/27 피드백): 이어 하기 대신 까닭과 「지금 중앙으로」. 대화 응답만 바꿔 찍는다 (shots.mjs)
+  ['agent-central-other', '#/agent/shot-other-central', '지금 중앙으로'],
   // 검토 카드의 받을 대화 고르기 (12/1, 12/8부터 고르면 바로 넘김): 넘기기 옆 ▾ 메뉴에 이 대화(기본) · 다른 열린 대화 · 중앙. 중앙이 생긴 뒤에 찍고, 카드까지 내린 뒤 메뉴를 연다 (shots.mjs)
   ['agent-review-pass', '#/agent/{done}', '검토 카드'],
   // 피드백 카드 (12/1 「올리기 전에 그 대화에서 카드로 묻기」): 중앙이 남기려는 피드백을 입력란 위 카드로 묻는 모습, 「수정하기」로 연 고치기 칸, 답한 뒤 접힌 한 줄.
@@ -612,6 +615,8 @@ export const DEFAULT_SCREENS = [
   // 설정 › 에이전트 › 공통 규칙 (10/18, 12/5 에이전트 아래로): 절마다 읽기, 연필로 연 원문 입력란
   ['settings-rules', '#/settings/agents/rules', '공통 규칙 묶음'],
   ['settings-rules-edit', '#/settings/agents/rules', '공통 규칙 원문', '[data-ui="공통 규칙 고치기"]'],
+  // 프로필 합치기 창 (12/27): 같은 연구자가 둘로 나뉜 프로필을 하나로. 사람 페이지의 다른 화면과 떨어뜨린다: 주소가 같으면 앞 화면의 창이 열린 채 남는다
+  ['person-merge', '#/network/ada-e-example', '프로필 합치기 창', '프로필 합치기'],
   ['network', '#/network', '사람 카드'],
   // 분야별로 묶은 분야 차례 (11/30): 고른 분야의 선택 표시가 보이게
   ['network-fields', '#/network', '사람 카드', '[data-ui="묶기"] button:nth-child(3)'],
@@ -672,6 +677,8 @@ export const DEFAULT_SCREENS = [
   ['output-tab', '#/r/{rid}/outputs/2026-11-28-planar-graphs', '작업물 표'],
   // 알약 막대의 댓글 (명세 122): 웹 쪽은 켜면 바로 댓글 칸이 열린다
   ['output-comment', '#/r/{rid}/outputs/2026-12-02-recolor-mockup', '댓글 칸', '[data-ui="작업물 탭"] [data-ui="댓글"]'],
+  // HTML 슬라이드의 「수정」 (12/27): 막대에 글 도구가 나온다. 색은 이 슬라이드가 쓰는 것
+  ['output-slide-edit', '#/r/{rid}/outputs/2026-12-02-recolor-mockup', '슬라이드 글 색', '[data-ui="작업물 탭"] [data-ui="작업물 편집"]'],
   // 오른쪽 칸을 연 채로 남으므로 배치를 비우는 dark-topic 바로 앞에 둔다
   ['task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   ['dark-task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],

@@ -12,14 +12,21 @@ export interface PillComment { on: boolean; count: number; tip: string; onToggle
 export interface PillZoom { label: string; canOut: boolean; canIn: boolean; onStep(d: 1 | -1): void; onFit(): void; fitTip?: string }
 
 /** 셋째 자리의 단추. 고른 글을 쓰는 단추라 누를 때 고름을 풀지 않는다 */
-export function PillButton({ children, ui, tip, on, strong, disabled, onClick }: { children: ReactNode; ui: string; tip: string; /** 둘 가운데 하나인 단추(보기/편집)의 지금 것 */ on?: boolean; /** 지금 할 일 (저장) */ strong?: boolean; disabled?: boolean; onClick(e: { currentTarget: Element }): void }) {
-  return <button type="button" className={cx('pill-btn', on && 'on', strong && 'strong')} aria-pressed={on} data-ui={ui} title={tip} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>{children}</button>
+export function PillButton({ children, ui, tip, icon, on, strong, disabled, onClick }: { children: ReactNode; ui: string; tip: string; /** 아이콘만 있는 단추: 이름은 tip */ icon?: boolean; /** 둘 가운데 하나인 단추(보기/편집)의 지금 것 */ on?: boolean; /** 지금 할 일 (저장) */ strong?: boolean; disabled?: boolean; onClick(e: { currentTarget: Element }): void }) {
+  return <button type="button" className={cx('pill-btn', icon && 'icon', on && 'on', strong && 'strong')} aria-pressed={on} aria-label={icon ? tip : undefined} data-ui={ui} title={tip} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>{children}</button>
 }
 
-export function PillBar({ comment, zoom, more, moreTip, className, ui = '알약 막대', children }: {
+/** 색 하나를 고르는 동그라미 (슬라이드의 글 색) */
+export function PillColor({ color, tip, on, disabled, onClick }: { color: string; tip: string; on: boolean; disabled?: boolean; onClick(): void }) {
+  return <button type="button" className="pill-color" style={{ background: color }} aria-pressed={on} aria-label={tip} title={tip} disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onClick} />
+}
+
+export function PillBar({ comment, zoom, more, moreTip, className, ui = '알약 막대', tools, children }: {
   comment?: PillComment; zoom?: PillZoom; more?: MoreItem[]; moreTip?: string; className?: string; ui?: string
   /** 셋째 자리: 그곳에만 있는 것 (작업물의 보기/편집, 문헌의 하이라이트 · 코멘트) */
   children?: ReactNode
+  /** 셋째 자리에 이어지는 고치는 도구: .pill-group들. 좁으면 이 자리만 옆으로 구른다 */
+  tools?: ReactNode
 }) {
   return (
     <div className={cx('pill-bar', className)} role="toolbar" data-ui={ui} aria-label={t('보기 도구', 'View tools')}>
@@ -35,6 +42,7 @@ export function PillBar({ comment, zoom, more, moreTip, className, ui = '알약 
         <button type="button" className="pill-btn icon" data-ui="확대" data-tip={t('확대', 'Zoom in')} aria-label={t('확대', 'Zoom in')} disabled={!zoom.canIn} onClick={() => zoom.onStep(1)}>{Icon.plus}</button>
       </div>}
       {children && <div className="pill-group">{children}</div>}
+      {tools && <div className="pill-group pill-tools">{tools}</div>}
       {!!more?.length && <div className="pill-group"><MoreMenu small items={more} ui="막대 메뉴" tip={moreTip} /></div>}
     </div>
   )

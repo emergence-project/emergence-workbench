@@ -589,6 +589,12 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: busy(body.chat) } : body })
       })
     }
+    if (name === 'agent-central-other') {
+      // 다른 컴퓨터의 중앙 대화 (12/27 피드백): 예제에는 다른 컴퓨터가 없어 대화 하나의 응답만 만들어 준다. 왼쪽 목록에는 그 줄이 없다
+      const en = options.lang === 'en', id = 'shot-other-central', at = '2026-12-26T09:00:00.000Z'
+      const items = [{ kind: 'user', at, text: en ? 'What is left today?' : '오늘 남은 일이 뭐야?' }, { kind: 'text', at, text: en ? 'One note is left to read again.' : '다시 읽을 노트가 하나 남았습니다.' }]
+      const row = { id, rid: '_central',title: en ? 'Central' : '중앙', agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'idle', mode: 'edit', model: 'default', effort: 'medium', claims: [], changed: [], added: 0, removed: 0, archived: true, machine: en ? 'MacBook' : '맥북', created: at, updated: at }
+      await page.route(/\/api\/agent-chats\/shot-other-central$/, (route) => route.fulfill({ json: { chat: { ...row, items, always: [], todos: [] } } }))    }
     if (name === 'agent-background' && done) {
       // 끝난 대화에 백그라운드 명령 2개가 도는 것처럼: 목록과 대화 응답의 tasks만 바꾼다
       const withTasks = (c) => (c.id === done ? { ...c, tasks: 2 } : c)
@@ -904,6 +910,19 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...more] } } : body })
       })
     }
+    if (name === 'agent-central-auto' && central) {
+      // 중앙이 대신 답한 허락의 기록 (12/27 피드백 01:44): 서버(answerKid)가 적는 꼴 그대로 한 줄을 중앙 대화 응답에 더한다
+      await page.goto('about:blank')
+      const cmd = `\`\` mkdir -p \${TMPDIR:-/tmp}/tc; for f in a b; do grep -n ${kidapp} "$f/tc"; done; echo \`date\` && pnpm --filter @rw/server exec vitest… \`\``
+      const text = options.lang === 'en' ? `Automatic: allowed ${cmd} in "Pictures missing in feedback"` : `자동: 「피드백 그림 안 보임」의 ${cmd} → 허락`
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(central)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, { kind: 'text', at: new Date().toISOString(), text }] } } : body })
+      })
+    }
     if (name.startsWith('agent-central-info')) {
       // 참가자의 모델 알약 (12/26): 예제에는 Codex가 없어 모델 목록만 실제와 같은 꼴로 준다
       await page.goto('about:blank')
@@ -1066,7 +1085,8 @@ try {
       const sel = c.startsWith('[') ? c : `[data-ui="${c}"]`
       // 숨은 탭(열어 둔 다른 노트)에도 같은 부위가 있으니 보이는 것을 누른다
       const target = page.locator(sel).filter({ visible: true }).first()
-      if ((on || sel.includes('data-mode=')) && await target.evaluate((el) => el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-selected') === 'true', undefined, { timeout: 10_000 }).catch(() => false)) continue
+      // 대화 화면의 레일 단추(「… 칸 버튼」 등)는 켜진 것을 누르면 사이드바가 닫히니, 이미 켜졌으면 누르지 않는다 (12/27)
+      if (await target.evaluate((el, asked) => (asked || !!el.closest('.rail-r[data-ui="오른쪽 레일"]')) && (el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-selected') === 'true'), on || sel.includes('data-mode='), { timeout: 10_000 }).catch(() => false)) continue
       await target.click({ timeout: 10_000, force }).catch(() => problems.push(`${name}: ${sel}를 누르지 못함`))
     }
     if (name.startsWith('chat-older')) await page.locator('[data-ui="대화 줄들"]').first().evaluate((el) => { el.scrollTop = 0 }).catch(() => {})
@@ -1131,7 +1151,7 @@ try {
     // 대화 화면: 왼쪽 목록은 대화보다 늦게 와서, 연 대화의 줄이 빠진 채 찍히곤 했다 (11/8)
     // 고르는 중(agent-pick-several · agent-archive-pick)에는 연 줄 표시 대신 고른 줄이 보이기를 기다린다
     if (name === 'agent-pick-several' || name === 'agent-archive-pick') await page.locator('[data-ui="대화 줄"].picked').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 고른 대화 줄 없음`))
-    else if (hash.startsWith('#/agent/')) await page.locator('[data-ui="대화 줄"].on, [data-ui="중앙 대화 줄"].on, [data-ui="작업물 받은편지함 줄"].on, [data-ui="대화 목록 줄"].on, [data-ui="저장소"].on').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 왼쪽 목록에 연 대화 줄 없음`))
+    else if (hash.startsWith('#/agent/') && name !== 'agent-central-other') await page.locator('[data-ui="대화 줄"].on, [data-ui="중앙 대화 줄"].on, [data-ui="작업물 받은편지함 줄"].on, [data-ui="대화 목록 줄"].on, [data-ui="저장소"].on').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 왼쪽 목록에 연 대화 줄 없음`))
     // 대화는 줄 아래에 열려 첫 화면 밖이라, 그 바뀐 곳부터 보이게 내린다
     // 상태별 모양 (12/5): 밝게 판의 머리부터
     if (name === 'about-parts-states') await page.locator('[data-ui="상태별 모양"]').first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 상태별 모양까지 내리지 못함`))
@@ -1462,7 +1482,7 @@ try {
     if (name === 'agent-ask-heavy' || name === 'agent-ask-question' || name === 'agent-guide-card' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name.startsWith('agent-central-info') || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-jobs' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name.startsWith('agent-central-info') || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
@@ -1495,7 +1515,7 @@ try {
   const kept = boxed ? await page.context().storageState() : null
   if (options.sample !== 'subjects') {
     if (boxed) { await browser.close(); browser = await launch() }
-    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: options.scale, reducedMotion: 'reduce', colorScheme: 'light' })
+    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: options.scale, reducedMotion: 'reduce', colorScheme: screenScheme(options.theme, 'phone') })
     await phone.addInitScript((language) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language })) } catch { /* ignore */ } }, options.lang)
     await appDocsOn(phone)
     watchErrors(phone)

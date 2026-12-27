@@ -1,10 +1,11 @@
-// 작업물 탭의 「편집」 본문 (명세 122): 글은 원본, 표는 칸을 눌러 바로 고친다. 저장은 outputEdit.ts
+// 작업물 탭의 「편집」 본문 (명세 122): 글은 원본, 표는 칸을, HTML 슬라이드는 글을 눌러 바로 고친다. 저장은 outputEdit.ts
 import { useCallback, useRef, useState } from 'react'
 import type { OutputRow } from './api'
 import { flash } from './flash'
 import type { OutputEdit } from './outputEdit'
 import { TableSheet, viewOf } from './OutputBody'
 import { setCell } from './outputTable'
+import { SlideEditor, type SlideNow } from './SlideEditor'
 import { TikzCanvas } from './TikzCanvas'
 import { SvgCanvas } from './SvgCanvas'
 import { TextArea } from './TextEditDialog'
@@ -12,14 +13,14 @@ import { t } from './i18n'
 import { Banner } from './parts/Banner'
 import { Button } from './parts/Button'
 
-export function OutputEditor({ rid, o, e, zoom }: { rid: string; o: OutputRow; e: OutputEdit; zoom: number }) {
+export function OutputEditor({ rid, o, e, zoom, onSlide }: { rid: string; o: OutputRow; e: OutputEdit; zoom: number; /** 슬라이드에서 지금 누른 글 (막대의 도구) */ onSlide(now: SlideNow | null): void }) {
   return <>
     {e.stale && <Banner danger data-ui="작업물 새 판 알림">
       <span>{t('고치는 사이 새 버전이 생겨 저장하지 않았습니다. 고친 글은 그대로 있습니다.', 'A new version arrived while you were editing, so nothing was saved. Your edits are still here.')}</span>
       <Button sm onClick={() => void navigator.clipboard.writeText(e.text).then(() => flash(t('고친 글을 복사했습니다', 'Copied your text')), (x: Error) => flash(x.message, undefined, { error: true }))}>{t('고친 글 복사', 'Copy my text')}</Button>
       <Button sm onClick={() => void e.reread()}>{t('새 버전 읽기', 'Read the new version')}</Button>
     </Banner>}
-    {viewOf(o.ext) === 'table' ? <TableEditor key={e.round} o={o} e={e} zoom={zoom} /> : <SourceEditor key={e.round} rid={rid} o={o} e={e} />}
+    {o.slides ? <SlideEditor key={e.round} rid={rid} o={o} e={e} zoom={zoom} onNow={onSlide} /> : viewOf(o.ext) === 'table' ? <TableEditor key={e.round} o={o} e={e} zoom={zoom} /> : <SourceEditor key={e.round} rid={rid} o={o} e={e} />}
   </>
 }
 

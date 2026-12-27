@@ -42,7 +42,20 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
   }
 
   /** 대화마다 CI를 마지막으로 물은 때: 끝난 CI를 다시 묻는 간격을 잰다. 저장하지 않는다 (앱을 다시 켜면 그때부터 센다) */
-  private ciAsked = new Map<string, number>()
+  protected ciAsked = new Map<string, number>()
+
+  /** CI를 묻고 적되, 끝날 수 없는 CI 줄은 거둔다. 1분마다 도는 두 곳(tickCi, 중앙의 하위 대화를 보는 tickCentral)이 함께 쓴다 */
+  protected async followCi(c: Stored, w: AppWork): Promise<AppChecks> {
+    const since = c.ciSince, was = c.ci, r = await this.readCi(c, w)
+    const age = Date.now() - Date.parse(since ?? c.created)
+    // 열린 PR이 없다 (합치지 않고 닫음, 끝난 뒤에 닫은 것도): CI 줄을 거두고 더 묻지 않는다
+    const closed = r.pr === undefined && age > NO_PR_MS
+    // PR은 열려 있는데 걸린 검사가 오래 하나도 없다: 끝나지 않을 「도는 중」을 거두고 더 묻지 않는다 (1분마다 gh를 부르기만 했다)
+    // A finished line that reads empty once (a new head commit whose checks are not queued yet) first goes back to pending; it is dropped only when the next read is empty too
+    const none = was === 'pending' && r.pr !== undefined && !r.done && !r.checks.length && age > NO_CHECKS_MS
+    if ((closed || none) && c.ciSince === since && this.chats.get(c.id) === c) { delete c.ci; delete c.ciFailed; this.ciAsked.delete(c.id); this.write(c); this.deps.notify(rowOf(c)) }
+    return r
+  }
 
   /**
    * 1분마다: CI가 도는 PR의 결과를 본다. 지금 중앙의 하위 대화는 tickCentral이 본다.
@@ -63,16 +76,7 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     for (const c of [...this.chats.values()].filter(watched)) {
       const w = this.workOf(c)
       if (!w) continue
-      try {
-        const since = c.ciSince, was = c.ci, r = await this.readCi(c, w)
-        const age = Date.now() - Date.parse(since ?? c.created)
-        // 열린 PR이 없다 (합치지 않고 닫음, 끝난 뒤에 닫은 것도): CI 줄을 거두고 더 묻지 않는다
-        const closed = r.pr === undefined && age > NO_PR_MS
-        // PR은 열려 있는데 걸린 검사가 오래 하나도 없다: 끝나지 않을 「도는 중」을 거두고 더 묻지 않는다 (1분마다 gh를 부르기만 했다)
-        // A finished line that reads empty once (a new head commit whose checks are not queued yet) first goes back to pending; it is dropped only when the next read is empty too
-        const none = was === 'pending' && r.pr !== undefined && !r.done && !r.checks.length && age > NO_CHECKS_MS
-        if ((closed || none) && c.ciSince === since && this.chats.get(c.id) === c) { delete c.ci; delete c.ciFailed; this.ciAsked.delete(c.id); this.write(c); this.deps.notify(rowOf(c)) }
-      } catch { /* gh · git 오류는 다음 차례에 다시 본다 */ }
+      try { await this.followCi(c, w) } catch { /* gh · git 오류는 다음 차례에 다시 본다 */ }
     }
   }
 

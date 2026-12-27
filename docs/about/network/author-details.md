@@ -21,7 +21,7 @@ code:
 <!-- ko -->
 - 노트 저자는 내 페이지(「나」)에서 사람 카드로 고르고, 교신 저자를 표시합니다. 순서는 내보낼 때 정합니다.
 - 내보낼 때 `\author` · `\email`(첫 이메일) · `\affiliation` 줄이 들어갑니다.
-- 구글에 연결하면 구글 계정의 이름 · 이메일 · 사진으로 사용자를 저자에 더해, 네트워킹에 연구자로 들어옵니다. 이미 있는 저자면 빈 칸만 채웁니다.
+- 구글에 연결하면 구글 계정의 이름 · 이메일 · 사진으로 사용자를 저자에 더해, 네트워킹에 연구자로 들어옵니다. 이메일 · 이름 · 다른 이름이 같아 이미 있는 저자면 빈 칸만 채웁니다.
 - 사용자의 정보는 `config.yaml`의 `authors`에 있고, 개인 저장소를 거쳐 더 늦게 고친 컴퓨터를 따릅니다.
 ### 목적
 - 원고마다 저자 · 소속 · 이메일을 손으로 적으면 틀리고 서로 어긋납니다.
@@ -45,7 +45,7 @@ code:
 <!-- en -->
 - Note authors are picked as person cards on My page ("Me"), and the user marks the corresponding author. The order is set at export.
 - On export, `\author`, `\email` (first email) and `\affiliation` lines are added.
-- When the user connects Google, their Google name, email and photo add them as an author, so they appear in Networking as a researcher. If the user is already an author, only empty fields are filled.
+- When the user connects Google, their Google name, email and photo add them as an author, so they appear in Networking as a researcher. If the user is already an author (same email, name or other name), only empty fields are filled.
 - The user's details are in `authors` in `config.yaml`. Through the personal repository, the computer that edited last wins.
 ### Purpose
 - Typing authors, affiliations and emails by hand in each manuscript leads to mistakes and mismatches.

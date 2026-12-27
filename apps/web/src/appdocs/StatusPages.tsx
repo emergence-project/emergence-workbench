@@ -146,11 +146,12 @@ export function TodoPage({ model, id }: { model: DocsModel; id?: string | undefi
   const saved = writeOn(model.writes, TODO_FILE), [adding, setAdding] = useState(false)
   const list = (key: string, title: string, rows: StatusTodo[]) => rows.length > 0 && <div key={key} className="ad-group"><h3 className="side-label">{title} {rows.length}</h3><Rows key={id ?? ''} rows={pickedFirst(rows, id)} draw={(x) => <TodoLine key={x.id} model={model} x={x} open={x.id === id} />} /></div>
   const body = (s: DevStatus) => {
-    const approved = s.sections.flatMap((x) => x.groups).find((g) => g.id === 'approved'), next = s.todos.next
+    const approved = s.sections.flatMap((x) => x.groups).find((g) => g.id === 'approved'), next = s.todos.next, picked = s.todos.mine.find((x) => x.id === id)
     return <>
       {saved && <WriteBar w={saved} onCompare={(c) => flash(c.note, undefined, { error: true })} onResume={() => {}} />}
       <Unread s={s} />
-      {s.todos.mine.length > 0 && <Sec ui="내가 할 일" name={t('내가 할 일', 'My to-dos')} n={s.todos.mine.length}><Rows key={id ?? ''} rows={pickedFirst(s.todos.mine, id)} draw={(x) => <TodoLine key={x.id} mine model={model} x={x} open={x.id === id} />} /></Sec>}
+      {/* 내가 할 일은 문서 홈에 모은다. 거기서나 개발 현황에서 누른 하나만 여기서 편다 (12/27 사용자 결정) */}
+      {picked && <Sec ui="내가 할 일" name={t('내가 할 일', 'My to-do')}><Rows key={picked.id} rows={[picked]} draw={(x) => <TodoLine key={x.id} mine model={model} x={x} open />} /></Sec>}
       <Sec ui="다음" name={t('다음', 'Next')} n={next.length + (approved?.count ?? 0)} act={model.editable && !adding && <TextButton sm className="info-more" data-ui="할 일 더하기" onClick={() => setAdding(true)}>{t('＋ 할 일 추가', '＋ Add a to-do')}</TextButton>}>
         {adding && <AddTodo onClose={() => setAdding(false)} />}
         {approved && (approved.rows.length > 0 || approved.unknown) && <Group model={model} group={approved} />}
@@ -160,7 +161,7 @@ export function TodoPage({ model, id }: { model: DocsModel; id?: string | undefi
       <Sec ui="나중에" name={t('나중에', 'Later')} n={s.todos.later.length}>{s.todos.later.length ? <Rows key={id ?? ''} rows={pickedFirst(s.todos.later, id)} draw={(x) => <TodoLine key={x.id} model={model} x={x} open={x.id === id} />} /> : <Empty>{t('없습니다', 'None')}</Empty>}</Sec>
     </>
   }
-  const all = query.data ? [...query.data.status.todos.mine, ...query.data.status.todos.next, ...query.data.status.todos.later].map((x) => x.title).join('') : ''
+  const all = query.data ? [...query.data.status.todos.mine.filter((x) => x.id === id), ...query.data.status.todos.next, ...query.data.status.todos.later].map((x) => x.title).join('') : ''
   return <Page model={model} up={STATUS_TAB} name={name} title={<>{name}<Untranslated text={all} /></>} sub={<>{t('아직 시작하지 않은 일입니다. 명세가 없는 일은 한 줄씩 적고, 개발 현황이 읽어 갑니다. 파일은', 'Work that has not started. Work without a spec is one line each, and the development status reads it. The file is')} <TextButton href={href({ page: 'docs', view: 'doc', id: TODO_FILE })}>{TODO_FILE}</TextButton>{t('입니다.', '.')}</>}>
     {query.isPending ? <Reading /> : query.isError ? <Failed query={query} /> : body(query.data.status)}
   </Page>

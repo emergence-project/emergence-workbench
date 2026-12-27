@@ -1,5 +1,5 @@
 // 다른 PR을 기다리는 피드백 (명세 145): 받기 · 깨우기 · 합치기 요청
-import { DEFAULT_AGENT_SETTINGS, agentTurns, feedbackBucket, type AgentSettings } from '@rw/core'
+import { DEFAULT_AGENT_SETTINGS, agentTurns, feedbackBucket, stamp, type AgentSettings } from '@rw/core'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -8,7 +8,8 @@ import { FeedbackAnswerBody } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent } from './agentChats.js'
 import { sampleAppWork } from './appWorktree.js'
-import { addFeedbackComment, listAllFeedback, setFeedbackReview } from './feedback.js'
+import { addFeedbackComment, endFeedbackWait, listAllFeedback, setFeedbackReview } from './feedback.js'
+import { feedbackMergeFor } from './feedbackMerge.js'
 import { ghWaitPrs, type WaitPr } from './feedbackWaits.js'
 
 const FIX = path.resolve(import.meta.dirname, '../../../fixtures/sandbox-feedback')
@@ -253,13 +254,32 @@ describe('다른 PR을 기다리는 피드백', () => {
     expect(told).toEqual([])
     expect(feedbackBucket(item())).toBe('완료')
   })
+
+  it('두 컴퓨터가 다른 때에 알아채도 PR이 끝난 때를 똑같이 적어, 처리 기록이 부딪히지 않는다', async () => {
+    await waiter()
+    const file = path.join(fb, 'status.yaml'), base = fs.readFileSync(file, 'utf8')
+    pr = { ...pr, state: 'merged', ended: new Date(clock + 5 * MIN).toISOString() }
+    clock += 20 * MIN
+    await minutes(1)
+    const mine = fs.readFileSync(file, 'utf8')
+    expect(item().status!.waited_pr!.at).toBe(stamp('t', new Date(pr.ended!)))
+    fs.writeFileSync(file, base)
+    expect(endFeedbackWait(fb, NEW, 234, 'merged', new Date(pr.ended!))).toBe(true)
+    expect(feedbackMergeFor('status.yaml')!(base, mine, fs.readFileSync(file, 'utf8'))).not.toBeNull()
+    // 처리를 적는 사이 끝난 PR: 처리보다 앞선 때를 적지 않아 에이전트 차례로 온다
+    fs.writeFileSync(file, base)
+    endFeedbackWait(fb, NEW, 234, 'merged', new Date(clock - 60 * MIN))
+    expect(item().status!.waited_pr!.at).toBe(item().status!.handled_at)
+    expect(feedbackBucket(item())).toBe('대기')
+  })
 })
 
 describe('ghWaitPrs', () => {
   const view = (over: object) => JSON.stringify({ number: 7, title: '제목', url: 'https://example.com/7', state: 'OPEN', headRefOid: 'abc', statusCheckRollup: [{ name: 'check', status: 'COMPLETED', conclusion: 'SUCCESS' }], ...over })
   it('gh의 답을 읽고, 모르는 꼴이면 던진다', async () => {
     expect(await ghWaitPrs('/x', async () => view({})).read(7)).toEqual({ number: 7, title: '제목', url: 'https://example.com/7', state: 'open', ci: 'passed', head: 'abc' })
-    expect((await ghWaitPrs('/x', async () => view({ state: 'MERGED', statusCheckRollup: null })).read(7))).toMatchObject({ state: 'merged', ci: 'none' })
+    expect((await ghWaitPrs('/x', async () => view({ state: 'MERGED', statusCheckRollup: null, mergedAt: '2026-12-26T02:00:00Z', closedAt: '2026-12-26T02:00:00Z' })).read(7))).toMatchObject({ state: 'merged', ci: 'none', ended: '2026-12-26T02:00:00Z' })
+    expect((await ghWaitPrs('/x', async () => view({ state: 'CLOSED', mergedAt: null, closedAt: '2026-12-26T03:00:00Z' })).read(7)).ended).toBe('2026-12-26T03:00:00Z')
     await expect(ghWaitPrs('/x', async () => '{"message":"Not Found"}').read(7)).rejects.toThrow()
   })
 })

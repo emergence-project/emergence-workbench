@@ -37,7 +37,7 @@ code:
   - 보내지 못해 다시 보내면 이미 올린 파일을 다시 씁니다. 받을 컴퓨터가 바뀌었거나 그 파일이 없으면 새로 올립니다. 끝내 보내지 않은 파일은 하루가 지나면 앱을 켤 때나 다음 파일을 올릴 때 저절로 지웁니다. 보낸 파일은 저절로 지우지 않습니다.
 - **＋ 메뉴**(12/26): 파일 · 그림 올리기와 노트 · 프로젝트 파일 추가(`@`), 지금 화면 추가, 명령 · 스킬 고르기(`/`)를 얇은 줄로 나눈 세 묶음으로 보입니다. 고른 글은 이 메뉴가 아니라 그 글 옆에 뜨는 「대화에 첨부」로 붙입니다.
 - **링크 붙여넣기**(12/23): 대화에서 복사한 앱 안 링크를 붙이면 이름만이 아니라 `[이름](#/…)`로 들어가고, 보낸 말에서 다시 링크가 됩니다. 이 앱 화면의 주소를 붙여도 같습니다.
-- **화면 고르기**(11/18): 앱 화면의 한 곳을 골라 붙이면 부위 이름 · 글자 · 둘레 그림이 칩 하나로 붙습니다. 앱 고치기 · 중앙 대화에는 소스 파일:줄도 붙습니다(11/30). `Esc`로 그만둡니다.
+- **화면 고르기**(11/18): 앱 화면의 한 곳을 골라 붙이면 부위 이름 · 글자 · 둘레 그림이 칩 하나로 붙습니다. 앱 고치기 · 중앙 대화에는 소스 파일:줄도 붙습니다(11/30). 그림을 찍는 동안 보내면 칩이 붙은 뒤에 나갑니다(12/27). `Esc`로 그만둡니다.
 - **대화에 첨부**(12/26, 그 전에는 「답글」): 대화 줄에서 앞 답 일부를 끌어 고르고 「대화에 첨부」를 누르면 그 글 아래에 칸이 열립니다. 적은 말과 고른 글이 한 덩어리로 고른 대화의 입력란에 붙습니다(여러 개). 노트 · 보고서 · PDF · 작업물과 피드백 · 소개 같은 다른 화면의 글도 같은 칸으로 붙입니다. 보낼 때 에이전트는 고른 글과 그 글에 적은 말을 짝지어 받습니다. 작업 형식 2를 켠 프로젝트에서는 에이전트의 답을 고르면 「주장으로 남기기」도 뜹니다(12/22). 프로젝트의 대화에서는 「기록」도 함께 뜹니다(「읽으며 묻기」).
 - **도는 동안 보낸 말**: Claude Code처럼 그 차례에 바로 넘어가, 에이전트가 하던 일 사이에 읽고 이어 갑니다. 모델 · 노력 · 권한을 바꾼 뒤 보낸 말과 멈춰서 읽지 못한 말만 「다음에 보냄」으로 기다렸다가 다음 차례에 읽힙니다. 기다리는 말은 다시 고치거나 뺄 수 있습니다.
 - **쓰기**: `Enter`는 줄바꿈, `⌘↵`는 보내기입니다. `- ` · `* ` · `1. `로 시작한 줄에서 줄을 바꾸면 다음 줄에 같은 표시가 붙고(번호는 하나 늘림), 빈 항목에서 줄을 바꾸면 목록이 끝납니다. 목록 줄에서 `⇥` · `⇧⇥`는 들여쓰기 · 내어쓰기입니다(11/19). 줄 맨 앞의 - · * 뒤에 빈칸을 치면 글머리 •로 보이고, 보낼 때는 - 로 갑니다(11/30). 붙여 넣은 - 목록도 같습니다(12/26). 중앙에게 말하는 입력란과 시안 지시 입력란도 같은 입력란입니다(11/29–11/30).
@@ -63,7 +63,7 @@ code:
 ### 지킬 것
 - 커넥터 도구는 쓸 때마다 허락 카드로 묻습니다. 허락은 앱이 정합니다.
 - 대화 패널 밖에 놓은 파일은 아무 일도 하지 않습니다.
-- 대화 중에 바꾼 모델 · 노력 · 권한은 도는 차례를 바꾸지 않고 다음 차례부터 먹습니다.
+- 대화 중에 바꾼 모델 · 노력 · 권한은 도는 차례를 바꾸지 않고 다음 차례부터 먹습니다. 다만 「자동 허용」 토글과 권한을 좁힌 것, 「자동」으로 바꿔 켜진 「웹 보기」는 도는 차례에도 바로 듣습니다(12/27 사용자 결정, 격리된 Codex 대화의 접속은 다음 지시부터, [권한과 허락 카드](#/about/agents/permission-cards)).
 - 기본 모델을 두지 않습니다.
 - 입력란에 올린 파일은 연구 저장소와 참고 자료에 넣지 않습니다.
 ### 결정
@@ -111,7 +111,7 @@ code:
   - When a send fails and you send again, files already uploaded are used again. They are uploaded anew if the receiving computer changed or the file is gone. Files that were never sent are deleted automatically after a day, when the app starts or the next file is uploaded. Files that were sent are never deleted automatically.
 - **The ＋ menu** (12/26) has three groups split by thin lines: upload files or images and add notes or project files (`@`); add the current screen; pick a command or skill (`/`). Selected text is attached with "Attach to chat" beside the selection, not from this menu.
 - **Pasting links** (12/23): an in-app link copied from a conversation is pasted as `[name](#/…)`, not just its name, and becomes a link again in the sent message. An address of a page of this app is pasted the same way.
-- **Pick on screen** (11/18): pick one place on the app screen and its name, text and a picture of its surroundings attach as one chip. App fixes and Central also get the source file and line (11/30). `Esc` cancels.
+- **Pick on screen** (11/18): pick one place on the app screen and its name, text and a picture of its surroundings attach as one chip. App fixes and Central also get the source file and line (11/30). A message sent while the picture is being taken goes out once the chip is attached (12/27). `Esc` cancels.
 - **Attach to chat** (12/26, "Reply" before): select part of an earlier answer and press "Attach to chat", and a box opens below it. The user's words and the selected text attach as one piece to the input of the selected conversation (several allowed). Text in notes, reports, PDFs and outputs, and on other screens such as Feedback and About, attaches with the same box. When the message is sent, the agent gets each selected text paired with the words written about it. In a project with task format 2, selecting an agent's answer also offers "Keep as a claim" (12/22). A project's conversation offers "Record" as well (see "Asking while reading").
 - **Messages sent while it runs** reach that turn at once, as in Claude Code: the agent reads them between its steps and carries on. Only a message sent after changing model, effort or permission, and a message a stop kept from being read, wait under "Sends next" and are read in the next turn. The user can edit or remove a waiting message.
 - **Writing**: `Enter` adds a line, `⌘↵` sends. A new line after a line starting with `- `, `* ` or `1. ` gets the same mark (numbers count up), and a new line on an empty item ends the list. On a list line `⇥` and `⇧⇥` indent and outdent (11/19). A space after - or * at the start of a line shows as a bullet •, and it is sent as - (11/30). A pasted - list works the same (12/26). The box for talking to Central and the mockup instruction input box are the same input box (11/29–11/30).
@@ -137,7 +137,7 @@ code:
 ### Keep
 - Each use of a connector tool asks with a permission card. The app decides permissions.
 - A file dropped outside a conversation panel does nothing.
-- Model, effort or permission changed during a conversation never changes the running turn; it applies from the next turn.
+- Model, effort or permission changed during a conversation never changes the running turn; it applies from the next turn. However, the "Allow automatically" toggles, a narrowed permission, and Web turned on by switching to Auto apply to the running turn at once (user decision 12/27; the connections of an isolated Codex conversation change from the next instruction, [Permissions and cards](#/about/agents/permission-cards)).
 - There is no default model.
 - Files uploaded in the input box never go into the research repository or the references.
 ### Decisions

@@ -47,10 +47,11 @@ function useExportAuthors(rid: string, on: boolean) {
     if (!on || pool) return
     networkApi.list().then(({ people }) => {
       setPool(people)
-      const names = new Set(people.map((p) => p.name))
+      // 프로필을 합쳐 다른 이름이 된 이름은 그 사람의 대표 이름으로 읽는다 (12/27): 고른 저자가 말없이 빠지지 않게
+      const nameOf = (n: string) => (people.find((p) => p.name === n) ?? people.find((p) => p.aliases.includes(n)))?.name
       // 기억이 없으면 저자 목록 차례 그대로
       const saved = readAuthors(rid)
-      setOrderState(saved ? saved.filter((n) => names.has(n)) : people.filter((p) => p.author).map((p) => p.name))
+      setOrderState(saved ? [...new Set(saved.map(nameOf).filter((n): n is string => !!n))] :people.filter((p) => p.author).map((p) => p.name))
     }).catch(() => setPool([]))
   }, [on, rid, pool])
   const setOrder = (next: string[]) => {

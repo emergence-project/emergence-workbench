@@ -30,6 +30,14 @@ describe('failedFirst', () => {
     for (const l of ['TypeError: x is undefined', '✗ pnpm type-check', '##[error]Process completed']) expect(head).toContain(l)
   })
 
+  it('node --test의 not ok 줄(실패한 시험의 이름)을 싣고, 통과한 ok 줄은 세지 않는다', () => {
+    const passed = (n: number, from: number) => Array.from({ length: n }, (_, i) => `ok ${from + i} - passes ${from + i}\n  ---\n  duration_ms: 1.2\n  ...`)
+    const log = [...passed(3, 1), 'not ok 4 - keeps the folder', '  ---', '  duration_ms: 3.1', "  location: 'x.test.mjs:9:1'", ...passed(400, 5), '# fail 1'].join('\n')
+    const out = failedFirst(log, 4000)
+    expect(out).toContain('Failing lines (1 found')
+    expect(out).toContain('not ok 4 - keeps the folder')
+  })
+
   it('실패한 줄이 없으면 전처럼 끝부분만, 실패한 줄이 너무 많으면 자리의 2/3에서 자르고 끝을 붙인다', () => {
     const plain = filler(1000).join('\n')
     expect(failedFirst(plain, 3000)).toBe(plain.slice(-3000))

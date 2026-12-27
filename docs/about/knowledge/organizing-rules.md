@@ -22,7 +22,7 @@ code:
 - 정의는 한 곳에만 씁니다. 한 연구에서만 쓰면 그 연구의 노트에, 두 연구 이상이 쓰면 개념노트에 둡니다. 개념 하나에 노트 하나이고, 다른 이름은 별칭입니다.
 - 출처를 적습니다. 정의와 성질을 어디서 가져왔는지 `references.bib`의 키나 링크로 적습니다.
 - 제목 · 본문의 언어와 절 이름은 라이브러리의 `README.md`가 정합니다. 앱의 기본 규칙은 정하지 않습니다(12/26, 명세 136). 제 규칙이 있는 라이브러리는 그 규칙을 그대로 씁니다.
-- 「/」 명령의 「개념노트 틀」은 `## Definition` · `## Properties`(성질마다 바로 아래 `**Proof.** … ∎`) · `## Examples` · `## Remarks`의 틀을 넣습니다. 새 개념노트도 같은 틀 하나로 시작합니다. 틀은 시작할 때의 모양이고, 꼭 지킬 규칙은 아닙니다. 읽기 화면은 증명을 접어 보입니다.
+- 「/」 명령의 「개념노트 틀」은 `## Definition` · `## Properties`(성질마다 바로 아래 `**Proof.** … ∎`) · `## Examples`의 틀을 넣습니다. `## Remarks`는 쓸 때만 「/」 명령의 「참고」로 넣습니다. 새 개념노트도 같은 틀 하나로 시작합니다. 틀은 시작할 때의 모양이고, 꼭 지킬 규칙은 아닙니다. 읽기 화면은 증명을 접어 보입니다.
 - 앱에 든 공유 라이브러리 틀의 `README.md`에는 앞의 두 규칙이 `## concepts/` 절로 들어 있습니다. 에이전트는 라이브러리 `README.md`의 그 절을 개념노트 규칙으로 읽고, `README.md`나 그 절이 없으면 앱에 든 틀의 절을 대신 읽습니다.
 ### 목적
 - 같은 정의가 여러 노트에 흩어지면 하나를 고칠 때 다른 것이 낡습니다.
@@ -50,7 +50,7 @@ code:
 - A definition is written in one place only. If only one research project uses it, it goes in that project's notes; if two or more use it, it goes in a concept note. There is one note per concept; other names are aliases.
 - Name the sources. Say where a definition or property comes from with a key of `references.bib` or a link.
 - The library's `README.md` sets the language of titles and bodies and the section names. The app's default rules set none (12/26, spec 136). A library with its own rules keeps them.
-- The "Concept note template" command under "/" inserts a template with `## Definition`, `## Properties` (each property followed by its `**Proof.** … ∎`), `## Examples` and `## Remarks`. A new concept note starts from the same single template. The template is a starting shape, not a rule. The reading view shows proofs folded.
+- The "Concept note template" command under "/" inserts a template with `## Definition`, `## Properties` (each property followed by its `**Proof.** … ∎`) and `## Examples`. `## Remarks` is added only when needed, with the "Remarks" command under "/". A new concept note starts from the same single template. The template is a starting shape, not a rule. The reading view shows proofs folded.
 - The `README.md` of the shared library template bundled with the app holds the first two rules as a `## concepts/` section. Agents read that section of the library's `README.md` as the concept note rules, and read the bundled template's section instead when the `README.md` or the section is missing.
 ### Purpose
 - When the same definition is spread across several notes, an edit to one leaves the others out of date.
