@@ -1,15 +1,18 @@
 import { useState, type ReactNode } from 'react'
-import { TODO_FILE, type StatusAsk } from '@rw/core'
+import { TODO_FILE, type SpecQuestion, type StatusAsk } from '@rw/core'
 import { flash } from '../flash'
 import { eulReul, t } from '../i18n'
-import { Button } from '../parts/Button'
+import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
+import { Button, TextButton } from '../parts/Button'
+import { ComposeBox } from '../parts/Conversation'
 import { Tag } from '../parts/Tag'
+import { go } from '../router'
 import { useAppChats, useDocTalk, useSpecClaims } from './claims'
 import { useChats } from './docParts'
 import type { DocsModel } from './model'
-import { useSend } from './write'
+import { PublicNote, useSend } from './write'
 
-/** 「정할 것」 하나에 답하기 (명세 133): 물음 한 장(StatusPages)과 명세의 「정할 것」(Course)이 함께 쓴다 */
+/** 「정할 것」 하나에 답하기 (명세 133): 물음 한 장(StatusPages)과 명세의 「정할 것」(Course · SpecParts)이 함께 쓴다 */
 
 /** 물음의 번호와 그 물음이 든 글: 「<글>#Q1」이거나 「<할 일>#Q1」 */
 export function answerPlace(q: Pick<StatusAsk, 'id' | 'to' | 'from'>): { path: string; from?: string; id: string; todo?: string } | null {
@@ -54,4 +57,29 @@ export function AskOptions({ options, can, busy, onPick, onAsk, opened }: { opti
       </div></div>}
     </li>
   })}</ul>
+}
+
+/** 내 말로 답하는 칸과, 답이 공개된다는 말 */
+export function AnswerBox({ busy, send, focus, onCancel }: { busy: boolean; send(said: string): void; focus?: boolean; onCancel?(): void }) {
+  const [words, setWords] = useState('')
+  return <>
+    <ComposeBox focus={focus} fieldUi="답 쓰기" value={words} onChange={setWords} placeholder={t('답 쓰기', 'Write an answer')} onCancel={onCancel} send={{ onSend: () => send(words), disabled: busy || !words.trim(), ui: '답하기', tip: t('답하기 (⌘↵)', 'Answer (⌘↵)') }} />
+    <PublicNote>{t('답은 물음이 있는 글에 적혀 앱 밖 에이전트도 받습니다. 공개 저장소에 올라갑니다. 개인적인 내용은 적지 않습니다.', 'The answer is written in the doc with the question, so agents outside the app get it too. It goes to a public repository. Do not write anything private.')}</PublicNote>
+  </>
+}
+
+/** 명세 안의 물음 하나: 배경을 읽고 그 자리에서 고르거나 내 말로 답한다 (통일안, 12/27) */
+export function SpecAsk({ model, path, id, q, from, chat, opts }: { model: DocsModel; path: string; id: string; q: SpecQuestion; /** 물음이 적힌 초안 */ from: string | undefined; /** 맡은 대화 */ chat: string | undefined; opts: RenderOptions }) {
+  const [open, setOpen] = useState(false), talk = useOptionTalk(model, path, model.card(path)?.title ?? path, q.text)
+  const { busy, can, send } = useAnswer({ id, to: { kind: 'doc', path }, ...(from && { from }) }, model.editable, () => setOpen(false))
+  return <li className="ad-ask" data-ui="명세의 물음" data-ui-item={q.text}>
+    {/* 번호 없는 물음은 칸의 글이 곧 물음이라 글로 보인다 */ q.id !== null && <div className="ad-line-title">{q.text}</div>}
+    {q.background && <div className="ad-sum"><ObsidianMarkdown text={q.background} options={opts} /></div>}
+    {q.options.length > 0 && <AskOptions options={q.options} can={can} busy={busy} onPick={(name) => void send(name)} onAsk={talk.ask} />}
+    {talk.sheet}
+    {can && open ? <div className="ad-todo"><AnswerBox focus busy={busy} send={(said) => void send(said)} onCancel={() => setOpen(false)} /></div>
+      : (can || chat) && <div className="ad-ask-more">
+        {can && <TextButton sm data-ui="다르게 답하기" onClick={() => setOpen(true)}>{q.options.length > 0 ? t('다르게 답하기', 'Answer in your own words') : t('답하기', 'Answer')}</TextButton>}
+        {chat && <TextButton sm data-ui="물음의 대화" onClick={() => go({ page: 'agent', id: chat })}>{t('대화에서 답하기 ›', 'Answer in the conversation ›')}</TextButton>}</div>}
+  </li>
 }

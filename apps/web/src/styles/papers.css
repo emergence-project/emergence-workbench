@@ -47,7 +47,7 @@
 .pl-group > .sec-head { margin-bottom: var(--sp-2); }
 .pl-group > .wg-more { margin-top: var(--sp-2); }
 /* 가로 카드 (카드 틀 .kcard.pv-left): 왼쪽 표지, 오른쪽 제목(줄이지 않음) · 저자 · 연도 · 칩, 맨 아래 프로젝트 · PDF 자리 · 기록 */
-.pl-card { grid-template-rows: auto 1fr auto; }
+.pl-card { grid-template-rows: auto 1fr auto; container: pl-card / inline-size; }
 /* 부품 예외: 한 줄 제목도 여러 줄 제목처럼 저자 바로 위에 붙인다 */
 .pl-card > .kcard-top { min-height: 0; }
 .pl-cover { position: relative; display: block; width: var(--pl-cover-width); height: 100%; min-height: calc(var(--pl-cover-width) * 4 / 3); background: var(--bg-sunken); overflow: hidden; }
@@ -58,6 +58,13 @@
 .pl-cover canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; }
 .pl-cover.drawn canvas { opacity: 1; }
 .pl-cover-text { position: absolute; inset: 0; padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-3); font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; }
+.pl-cover-text.has-venue > .ico { display: none; }
+/* 좁은 창에서 한 줄에 둘일 때: 표지를 줄이고, 낱말이 끊기는 저널 이름 대신 아이콘과 연도만 */
+@container pl-card (max-width: 320px) {
+  .pl-cover { --pl-cover-width: var(--pl-cover-width-sm); }
+  .pl-cover-text.has-venue > .ico { display: inline-flex; }
+  .pl-cover-venue { display: none; }
+}
 .pl-card-sub { display: block; font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl-card-cm { display: inline-flex; align-items: center; gap: 2px; }
 .pl-card-cm .ico svg { width: 12px; height: 12px; }

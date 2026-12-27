@@ -22,7 +22,7 @@ import { seedChanges, seedBlockHistory, seedNoteHistory } from './changes.mjs'
 import { endTaskDocs, openMain, seedTaskDocs } from './task-docs.mjs'
 import { seedOutputTask, seedTaskList } from './task-list.mjs'
 import { seedVerification } from './verification.mjs'
-import { appDocsReply, entrustReply, specClaimsReply } from './app-docs.mjs'
+import { appDocsReply, entrustReply, historyReply, specClaimsReply } from './app-docs.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 import { showOlder } from './chat-older.mjs'
 import { showStopped } from './chat-stopped.mjs'
@@ -163,7 +163,8 @@ try {
     return page
   }
   /** 앱 문서(명세 133)는 실제 저장소의 글이 아니라 예제 글로 찍는다. 화면마다의 page.unrouteAll에 지워지지 않게 context에 건다. 이름에 -reader가 든 화면은 관리자 앱이 아닌 앱, -offline은 GitHub에 닿지 못한 앱 */
-  const appDocsOn = async (page) => { await claimsOn(page); await docsOn(page); await entrustOn(page) }
+  const appDocsOn = async (page) => { await claimsOn(page); await docsOn(page); await entrustOn(page); await historyOn(page) }
+  const historyOn = (page) => page.context().route(/\/api\/app-history\/errors(\?|$)/, (route) => route.fulfill(historyReply(new URL(route.request().url()), { en: options.lang === 'en' })))
   const entrustOn = (page) => page.context().route(/\/api\/entrust(\/unread)?$/, (route) => { const reply = entrustReply({ en: options.lang === 'en', screen: current }); return route.fulfill(route.request().url().endsWith('/unread') ? { json: { at: reply.json.report?.to ?? null, wait: reply.json.run?.hold ? { at: reply.json.run.from, why: reply.json.run.hold } : null } } : reply) })
   const claimsOn = (page) => page.context().route(/\/api\/agent-work\/specs$/, (route) => route.fulfill(specClaimsReply({ en: options.lang === 'en', chat: appchat })))
   const docsOn = (page) => page.context().route(/\/api\/app-docs(\/|\?|$)/, (route) => {
@@ -298,6 +299,7 @@ try {
     if (name === 'project-fold2') { await page.setViewportSize({ width: 1000, height: options.viewport.height }); await page.goto('about:blank') }
     if (name === 'agent-work-note-narrow') { await page.setViewportSize({ width: 1100, height: options.viewport.height }); await page.goto('about:blank') }
     if (name === 'feedback-proposals-narrow') { await page.setViewportSize({ width: 1060, height: options.viewport.height }); await page.goto('about:blank') }
+    if (name === 'subjects-papers-cards-phone') { await page.setViewportSize({ width: 390, height: 844 }); await page.goto('about:blank') }
     if (name === 'project-wide') { await page.setViewportSize({ width: 1600, height: options.viewport.height }); await page.goto('about:blank') }
     // 지운 노트 (12/7): 예제 프로젝트의 workbench/.trash에 지운 노트 기록 여덟을 넣고 새로 연다. 찍은 뒤 지운다
     if (name === 'project-notes-trash') {
@@ -1390,6 +1392,7 @@ try {
       await page.locator('[data-ui="방 관리 사람"][data-ui-item="Codex"] [data-ui="방 사람 권한"]').hover({ timeout: 10_000 }).catch(() => problems.push(`${name}: 권한 알약에 마우스를 올리지 못함`))
       await page.locator('.tip-layer').filter({ visible: true }).waitFor({ timeout: 5_000 }).catch(() => problems.push(`${name}: 툴팁이 뜨지 않음`))
     }
+    if (name === 'subjects-papers-cards-phone' && await page.evaluate(() => [...document.querySelectorAll('.pl-cards, .pl-cards *')].some((el) => el.getBoundingClientRect().right > window.innerWidth + 1))) problems.push(`${name}: 카드나 칩이 옆으로 넘친다`)
     await page.screenshot({ path: path.join(out, `${name}.png`) })
     // 칸보다 긴 내용 (12/6 사용자 결정 「더 보기로 통일」): 접힌 위젯은 내리지 않고, 잘린 것이 있으면 머리줄에 「더 보기」가 있다.
     // 찍은 뒤에 본다(펴면 화면이 내려가 그림이 바뀐다). 첫 「더 보기」를 눌러 펴면 그 위젯만 칸 안에서 내리고(끝에서 페이지로 넘기지 않음) 머리줄은 내리는 상자 밖이다. 다시 눌러 접는다
@@ -1490,7 +1493,7 @@ try {
     if (name === 'home-layout' || name === 'home-layout-add') await page.goto('about:blank')
     if (name === 'home-fold2') await page.setViewportSize(options.viewport)
     if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2' || name === 'home-recommend') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
-    if (name === 'project-fold2' || name === 'project-wide' || name === 'agent-work-note-narrow' || name === 'feedback-proposals-narrow') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
+    if (name === 'project-fold2' || name === 'project-wide' || name === 'agent-work-note-narrow' || name === 'feedback-proposals-narrow' || name === 'subjects-papers-cards-phone') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
     if (name === 'agent-central-work-rest') await page.goto('about:blank') // 펼친 목록이 다음 화면에 남지 않게
     if (name === 'project-notes-trash') {
       for (let i = 1; i <= 8; i++) fs.rmSync(path.join(researches[0].path, 'workbench', '.trash', `shots-trash-${i}`), { recursive: true, force: true })

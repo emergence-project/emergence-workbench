@@ -15,12 +15,12 @@ import { go, type Route } from '../router'
 import { SideTabs } from '../SectionToc'
 import { filesShown, LockMark } from './docParts'
 import { useDrafts } from './drafts'
-import { ABOUT_TAB, aboutPath, GUIDES_TAB, HOME_TAB, STATUS_TAB, type AboutEntry, type AboutGroup, type DocsModel, type Place } from './model'
+import { ABOUT_TAB, aboutPath, GUIDES_TAB, HISTORY_TAB, HOME_TAB, STATUS_TAB, type AboutEntry, type AboutGroup, type DocsModel, type Place } from './model'
 import { turnCount } from './turns'
 import { useDocs } from './useDocs'
 
 /** 탭의 아이콘. 새 탭은 글 아이콘으로 보인다 */
-const TAB_ICON: Record<string, ReactNode> = { home: Icon.card, status: Icon.todo, goals: Icon.flag, decisions: Icon.pin, guides: Icon.bot, specs: Icon.task, standards: Icon.verify, about: Icon.info, notes: Icon.history }
+const TAB_ICON: Record<string, ReactNode> = { home: Icon.card, status: Icon.todo, history: Icon.list, goals: Icon.flag, decisions: Icon.pin, guides: Icon.bot, specs: Icon.task, standards: Icon.verify, about: Icon.info, notes: Icon.history }
 
 /** 지금 연 화면이 왼쪽의 어느 줄인가 */
 export function placeOfRoute(model: DocsModel, route: Route): Place | undefined {
@@ -55,7 +55,7 @@ export function DocsSide({ route, feedbackCount }: { route: Route; feedbackCount
   }, [at?.tab, at?.row])
   const onFeedback = route.page === 'feedback'
   const file = route.page === 'docs' && route.view === 'doc' ? route.id ?? null : null
-  const tabs = model.tabs.filter((x) => x.id !== HOME_TAB && x.id !== STATUS_TAB), locked = tabs.filter((x) => x.locked), open = tabs.filter((x) => !x.locked)
+  const tabs = model.tabs.filter((x) => x.id !== HOME_TAB && x.id !== STATUS_TAB && x.id !== HISTORY_TAB), locked = tabs.filter((x) => x.locked), open = tabs.filter((x) => !x.locked)
   const row = (id: string) => <TabRow key={id} id={id} model={model} at={at} />
   return (
     <SideTabs label={t('앱 문서', 'App docs')} tabKey="rw-docs-side-tab" toc={at?.tab === ABOUT_TAB}
@@ -69,6 +69,7 @@ export function DocsSide({ route, feedbackCount }: { route: Route; feedbackCount
               <span className="q-ico" aria-hidden>{Icon.feedback}</span><span className="label">{t('피드백', 'Feedback')}</span>{feedbackCount}
             </button>
             {model.admin && row(STATUS_TAB)}
+            {model.admin && row(HISTORY_TAB)}
           </div>
           {locked.length > 0 && <>
             <div className="side-label" title={t('내가 승인해야 바뀝니다', 'Changes only when you approve')}>{t('잠긴 글', 'Locked')} <LockMark /></div>

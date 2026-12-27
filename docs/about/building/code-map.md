@@ -11,7 +11,7 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
 - 여러 대화가 동시에 고쳐도 덜 부딪히게 나눈 자리입니다. 기능마다의 파일은 그 기능의 절에 있습니다.
 - **서버.**
   - `apps/server/src/app.ts`에는 뼈대(파일 감시, 실시간 알림, 오류 처리)만 둡니다. API는 화면 갈래마다 `routes/<갈래>.ts`의 `register…(app, ctx)`에 있고, 함께 쓰는 것은 `routes/context.ts`의 `RouteContext`입니다. 새 갈래는 파일을 만들고 `app.ts`에 등록 한 줄을 더합니다.
-  - 저절로 도는 일(받기 · 올리기 · 백업 · 새 논문 찾기)은 `scheduler.ts`의 `repeat(app, { first, every, run })`로 겁니다. 겹침을 막고, 앱을 닫으면 멈추고, 설정 › 동기화 간격을 바로 따릅니다.
+  - 저절로 도는 일(받기 · 올리기 · 백업 · 새 논문 찾기)은 `scheduler.ts`의 `repeat(app, { first, every, run })`로 겁니다. 겹침을 막고, 앱을 닫으면 멈추고, 설정 › 동기화 간격을 바로 따릅니다. `name`을 주면 실패가 [앱 이력](#/about/settings/app-history)에 적힙니다.
   - 읽은 뒤 바뀌어 쓰지 않을 때는 `ConflictError(문장, 지금 hash)`를 던집니다. 오류 처리기가 409와 `currentHash`를 보내니, 라우트에서 감싸지 않습니다.
   - `research.yaml`은 `editResearchYaml`로만 고칩니다. 저장소 밖 경로 판정은 `fsutil.ts`의 `isOutside` · `isInside`를 씁니다(`startsWith('..')`는 `..notes` 같은 이름도 거절합니다).
   - 서버의 git은 `git.ts`(비동기, 시간 한도 표 `GIT_TIMEOUT`)로만 부릅니다. STATUS는 `agentStatus.ts`의 `statusFor` · `writeStatusFor`로 만듭니다. 맡긴 일(`workbench/tasks/*.md`)은 `tasks.ts`입니다.
@@ -51,7 +51,7 @@ code: [apps/server/src/app.ts, apps/server/src/routes/context.ts, apps/server/sr
 - Where things go so that several conversations can change the app at once with fewer clashes. Each feature's own files are in that feature's section.
 - **Server.**
   - `apps/server/src/app.ts` holds only the frame (file watching, live notices, error handling). APIs live per screen area in `routes/<area>.ts` as `register…(app, ctx)`, sharing `RouteContext` from `routes/context.ts`. A new area is a new file plus one registration line in `app.ts`.
-  - Background jobs (pull, push, backup, new-paper search) are set with `repeat(app, { first, every, run })` in `scheduler.ts`. It prevents overlap, stops when the app closes, and follows Settings › Sync intervals at once.
+  - Background jobs (pull, push, backup, new-paper search) are set with `repeat(app, { first, every, run })` in `scheduler.ts`. It prevents overlap, stops when the app closes, and follows Settings › Sync intervals at once. With `name`, a failure goes to the [app history](#/about/settings/app-history).
   - When a file changed after it was read, throw `ConflictError(message, current hash)`. The error handler sends 409 with `currentHash`, so routes do not wrap it.
   - `research.yaml` is changed only through `editResearchYaml`. Paths outside a repository are judged with `isOutside` and `isInside` in `fsutil.ts` (`startsWith('..')` would also reject names like `..notes`).
   - The server calls git only through `git.ts` (async, with the timeout table `GIT_TIMEOUT`). STATUS is built with `statusFor` and `writeStatusFor` in `agentStatus.ts`. Delegated tasks (`workbench/tasks/*.md`) are `tasks.ts`.

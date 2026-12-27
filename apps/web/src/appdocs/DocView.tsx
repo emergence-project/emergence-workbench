@@ -26,7 +26,7 @@ import { go, href } from '../router'
 import { AreaTags, ConditionBar, DocCrumb, LockMark, repoFor, sourceName, SourceLink, StateTags, StatusBand, UnreadBar, useChats } from './docParts'
 import { AgentLine, AgentLines, claimsOn, useDocTalk, freeUnits, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
 import { CheckList, DoneCheck, evidenceLinks, Uncounted } from './CheckList'
-import type { CourseProps } from './Course'
+import { chatOf, type CourseProps } from './Course'
 import { LockSteps, LockSwitch } from './LockSwitch'
 import { canReopen, Reopen } from './Reopen'
 import { DocEdit } from './DocEdit'
@@ -175,7 +175,7 @@ function Body({ model, path, from, at, title, body, row, risk, held, chats, act,
       <DoneCheck model={model} path={path} row={row} from={from} />
       {spec && !from && <Uncounted model={model} path={path} spec={spec} />}
       {row && canReopen(model, row, from) && <Reopen path={path} row={row} />}
-      {report && spec ? <SpecParts key={path} report={report} spec={spec} risk={risk} opts={opts} course={course} again={again} facts={!spec.archived && <OwnFacts spec={spec} risk={risk} recheck={<Recheck model={model} path={path} from={from} row={row} />} />} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}
+      {report && spec ? <SpecParts key={path} answer={{ model, path, from, chat: chatOf(held) }} report={report} spec={spec} risk={risk} opts={opts} course={course} again={again} facts={!spec.archived && <OwnFacts spec={spec} risk={risk} recheck={<Recheck model={model} path={path} from={from} row={row} />} />} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}
       {about && <GuideDecisions about={about} />}
     </article>
   )
