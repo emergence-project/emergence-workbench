@@ -37,6 +37,7 @@ code:
   - 사용자가 분류 열로 정렬하면 앱이 다음 분류를 맨 앞에 둡니다.
   - 태그는 그 논문을 출처로 적은 개념노트입니다. 개념노트는 머리말 `sources:`나 본문 `[@키]`로 출처를 적습니다. 개념노트를 고치면 태그도 바로 바뀝니다.
   - 카드는 왼쪽에 표지를, 오른쪽에 줄이지 않은 제목, 저자, 연도, 분류, 태그, 프로젝트, PDF 상태를 보입니다. 분류 칩은 그 분야를 열고, 태그 칩은 그 개념노트를 엽니다.
+  - 창이 좁아도 카드 두 장이 250px씩 들어가면 한 줄에 두 장을 보입니다. 더 좁으면 한 장을 보입니다.
   - 앱은 카드를 분야마다 묶습니다. 분야는 라이브러리의 「분류」입니다. 전체 문헌은 가장 위 분야로, 한 분야는 그 하위 분야로 묶습니다. 사용자는 「묶기」에서 「묶지 않음」을 고를 수 있습니다.
   - 분류가 둘 이상인 논문은 맞는 분야마다 나옵니다. 그래서 묶음의 수를 더하면 전체보다 많습니다.
   - 카드 위의 분야 칩은 사이드바의 분류와 같은 곳을 엽니다. 고른 분야의 ×는 전체 문헌으로 돌아갑니다.
@@ -71,6 +72,7 @@ code:
   - 출처: 피드백 「노트/문서/논문 카드 디자인 통일」, #864
 - **목록의 카드는 가로로 눕히고, 제목을 줄이지 않고, 분야마다 묶는다.** (2026-12-27)
   - 까닭: PDF가 없는 논문은 세로 표지 카드가 거의 비고 제목이 잘려, 한눈에 알아보기 어려웠다.
+  - 고침(2026-12-27): 좁은 창에서 한 줄에 한 장은 너무 크다는 말에 따라, 250px씩 들어가면 두 장을 둔다.
   - 다시 볼 때: 한 줄에 들어가는 카드가 적어 찾기 느리다는 말이 나올 때.
   - 출처: 피드백 12/27 00:21 (시안 paper-fields-one), 명세 153
 
@@ -85,6 +87,7 @@ code:
   - When the user sorts by the subject column, the app puts the next subject first.
   - Tags are the concept notes that name the paper as a source. A concept note names a source with `sources:` in its front matter or `[@key]` in its text. When a concept note changes, its tags change at once.
   - A card shows the cover on the left, and the full title, authors, year, subjects, tags, projects and PDF state on the right. A subject chip opens that field, and a tag chip opens that concept note.
+  - In a narrow window, a row still shows two cards when each gets 250px. In a narrower window, it shows one.
   - The app groups the cards by field. The fields are the subjects of the library. All literature is grouped by the top fields, and one field by the fields below it. The user can choose "None" in "Group".
   - A paper with two or more subjects appears in each field that fits. So the group counts add up to more than the total.
   - The field chips above the cards open the same place as the subjects in the sidebar. The × of the chosen field goes back to all literature.
@@ -119,5 +122,6 @@ code:
   - Source: feedback "one card design for notes, documents and papers", #864
 - **The cards of the list lie sideways, never cut the title, and are grouped by field.** (2026-12-27)
   - Why: for a paper without a PDF, the upright cover card was almost empty and the title was cut, so it was hard to recognize at a glance.
+  - Changed (2026-12-27): one card per row was too large in a narrow window, so a row shows two when each gets 250px.
   - Revisit when: someone finds that too few cards fit in a row to find papers quickly.
   - Source: feedback 12/27 00:21 (mockup paper-fields-one), spec 153
