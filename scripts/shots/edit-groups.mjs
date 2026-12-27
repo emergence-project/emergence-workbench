@@ -133,6 +133,36 @@ try {
   assert(!after.includes('차수 6의 확인은 아직 없다.'), 'the reverted paragraph is gone')
   assert(after.includes('네 색으로 줄일 수 있는지는'), 'the approved group stays')
   assert.notEqual(after, before)
+
+  // 5. 지운 문단은 있던 자리에 취소선으로 보이고, 거절하면 돌아온다. ⌘↵는 목록에서만 승인하고 입력란 안에서는 승인하지 않는다 (12/27)
+  const gone = '네 색으로 줄일 수 있는지는 아직 확인하지 않았다.'
+  const at = await get(`api/researches/${encodeURIComponent(rid)}/manuscript/part?file=${encodeURIComponent(NOTE)}`)
+  const cut = await fetch(new URL('api/agent-edits/write', base), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({
+    target: { kind: 'note', rid, file: NOTE }, baseHash: at.hash, agent: 'claude-code', summary: '정리',
+    edits: [{ old: `\n\n${gone}`, new: '' }, { old: '삼각분할에서', new: '평면 삼각분할에서' }],
+  }) })
+  assert.equal(cut.status, 200, await cut.text())
+  await open(`#/r/${encodeURIComponent(rid)}/w/${encodeURIComponent(NOTE)}`)
+  await rail.waitFor()
+  if (await rail.getAttribute('aria-pressed') !== 'true') await rail.click()
+  await tags.nth(1).waitFor()
+  await body.locator('.rv-del').filter({ hasText: '네 색으로 줄일' }).first().waitFor()
+  await page.screenshot({ path: `${out}/deleted.png` })
+  assert(!(await noteText()).includes(gone), 'the struck paragraph is not in the file')
+  await items.nth(0).locator('[data-ui="제안 버리기"]').click()
+  await count(1)
+  assert((await noteText()).includes(gone), 'rejecting puts the deleted paragraph back')
+  await items.nth(0).locator('[data-ui="고치기 버튼"]').click()
+  await items.nth(0).locator('textarea').first().waitFor()
+  await items.nth(0).locator('.ie-edit-acts button').first().click()
+  await items.nth(0).locator('[data-ui="제안 의견"]').click()
+  await items.nth(0).locator('[data-ui="제안 의견 칸"] textarea').press('ControlOrMeta+Enter')
+  await new Promise((r) => setTimeout(r, 400))
+  assert.equal(await items.count(), 1, 'the shortcut in a text box approves nothing')
+  await items.nth(0).focus()
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await items.first().waitFor({ state: 'detached' })
+  assert((await noteText()).includes('평면 삼각분할에서'), 'the approved word stays')
   console.log('PASS edit-groups')
 } catch (e) { failed = true; console.error(`FAIL edit-groups: ${e.message}`) }
 finally { await browser.close().catch(() => {}); await clearAgentEdits(base.href) }
