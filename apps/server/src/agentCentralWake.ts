@@ -20,7 +20,21 @@ const LOG_TAIL = 3000
  * unseen = 깊은 검토의 검토자가 전부 보지 못한 파일들의 이름, unread = 판정을 읽지 못한 답의 앞부분, dropped = 찾기가 심각이라 했는데 확인이 그대로 남기지 않은 줄들
  * stalled = 앱이 찾은 멈춘 일들 (stalledWork.ts): 대화가 아니라 STALLED_KEY 아래에 쌓는다. log = 화면의 한 줄, text = 중앙에게 줄 글
  */
-export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 'review' | 'risk' | 'stuck' | 'move' | 'stalled'; log?: string; text?: string; quiet?: boolean; unseen?: string; unread?: string; dropped?: string }
+export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 'review' | 'risk' | 'stuck' | 'move' | 'stalled'; log?: string; text?: string; quiet?: boolean; unseen?: string; unread?: string; dropped?: string; /** risk: 알린 끝 커밋 */ head?: string }
+
+/**
+ * 고위험 PR에서 중앙이 할 일 (12/28 피드백: 검토를 마치고 고친 PR에도 늘 「검토를 시작하라」고 적어, 비싼 검토를 한 번 더 돌리게 했다).
+ * 앞서 끝난 깊은 검토가 이 PR의 것이면 처음부터 다시 시키지 않는다: 같은 커밋이면 브리핑만, 새 커밋이면 그 뒤에 바뀐 것부터 읽게 한다.
+ * 보낼 때 만든다: 적어 둔 뒤 보내기 전에 끝난 검토도 센다
+ */
+function riskNext(k: Stored, head: string | undefined): string {
+  const r = k.reviewed
+  if (!r || !head || r.pr !== k.pr?.number) return 'start chat_review (hold: true, no focus), then brief the user in four points ("지금 확인할 것").'
+  const brief = 'brief the user in four points ("지금 확인할 것"), or only what is new if you already did.'
+  const part = r.part ? ' That review did not see every changed file in full: read those files yourself, or name them to the user as not reviewed.' : ''
+  if (r.head === head) return `A deep review of this same commit (${head.slice(0, 10)}) already ended: do not start another one.${part} Settle its findings if any are open, then ${brief}`
+  return `A deep review of an earlier commit (${r.head.slice(0, 10)}) already ended; the last commit is now ${head.slice(0, 10)}. Do not start a new review right away: first read only what changed since${k.worktree ? ` (in ${k.worktree}: git log --first-parent --cc ${r.head}..${head}; for a merge of main it shows only the resolved conflicts)` : ''}.${part} If it only fixes the findings, ${brief} If it goes beyond them, or you cannot read or judge it, start chat_review (hold: true, no focus) first.`
+}
 
 /** 같은 까닭이 와도 앞의 것을 바꾸지 않고 쌓는 것 */
 export const stacks = (e: Wake): boolean => e.kind === 'help' || e.kind === 'stalled'
@@ -132,7 +146,7 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
           continue
         }
         ko.push(`「${k.title}」 고위험 PR: 검토 · 승인 대기`)
-        lines.push(`its pull request touches a high-risk area (${e.text ?? ''}), so the app did not merge it by itself and never will. Follow the "Merging a pull request" row: start chat_review (hold: true, no focus), then brief the user in four points ("지금 확인할 것"). After the user approves in their own words, chat_send it to call app_merge: that call opens a card only the user answers, and the app merges only the commit allowed there.`)
+        lines.push(`its pull request touches a high-risk area (${e.text ?? ''}), so the app did not merge it by itself and never will. Follow the "Merging a pull request" row: ${riskNext(k, e.head)} After the user approves in their own words, chat_send it to call app_merge: that call opens a card only the user answers, and the app merges only the commit allowed there.`)
       } else if (e.kind === 'stuck') {
         if (k.merged) continue // 그새 합쳤다
         // 저절로 합치기가 잇달아 실패했다 (12/27, mergeStuck.ts)

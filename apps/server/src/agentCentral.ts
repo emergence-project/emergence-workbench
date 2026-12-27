@@ -359,7 +359,7 @@ export class CentralChats extends TalkChats {
   protected override riskHeld(c: Stored, risk: MergeRisk): void {
     // log = 걸린 파일 없이 목록만 읽지 못함 (다른 글로 알린다, agentCentralWake.ts)
     const unread = unreadOnly(risk)
-    this.note(c.id, { kind: 'risk', text: `#${risk.number}${unread ? '' : `: ${riskFilesLine(risk)}`}`, ...(unread && { log: 'unread' }) }, `risk:${c.id}:${unread ? 'unread:' : ''}${risk.head}`)
+    this.note(c.id, { kind: 'risk', text: `#${risk.number}${unread ? '' : `: ${riskFilesLine(risk)}`}`, head: risk.head, ...(unread && { log: 'unread' }) }, `risk:${c.id}:${unread ? 'unread:' : ''}${risk.head}`)
     if (!unread) this.stallTold(c)
   }
   /** 저절로 합치기가 잇달아 실패했다 (mergeStuck.ts, 12/27): 같은 PR의 같은 까닭은 부르는 쪽이 한 번만 부른다 */
