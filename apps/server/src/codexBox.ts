@@ -27,7 +27,7 @@ import { realAt } from './envFolderParts.js'
 import { holdsWall, ownTemp, wallBrief, wallForRun, walls, type Wall } from './envFolders.js'
 
 /** 막히는 것을 확인한 Codex (note와 scripts/trial/codex-wall.mjs). 다른 버전은 다시 확인하고 여기를 바꾼다 */
-export const CODEX_TESTED = '0.170.'
+export const CODEX_TESTED: readonly string[] = Object.freeze(['0.170.', '0.180.'])
 /** 묶음의 이름 */
 export const CODEX_PROFILE = 'emergence'
 /** 이음쇠가 「묶음이 걸리지 않았다」고 답하는 글 (codexbox/shim.mjs의 UNBOXED와 같다) */
@@ -120,11 +120,12 @@ export async function codexBoxed(o: { bin: string; args: string[]; env: NodeJS.P
   }
 }
 
-/** 이 대화를 격리로 여는 값이나, 격리하지 못한 까닭. env = 연결부를 띄울 환경 (로그인 폴더 · PATH). say = 확인한 결과를 볼 때 (scripts/trial/codex-wall.mjs) */
-export async function codexBoxFor(input: BoxInput, configDir: string, bin: string, env: NodeJS.ProcessEnv, say?: (out: string) => void): Promise<Boxing> {
+/** 이 대화를 격리로 여는 값이나, 격리하지 못한 까닭. env = 연결부를 띄울 환경 (로그인 폴더 · PATH). say = 확인한 결과를 볼 때, trying = 목록에 없는 버전을 시험할 때 그 버전의 앞자리 (둘 다 scripts/trial/codex-wall.mjs만 넘긴다. 앱은 넘기지 않는다) */
+export async function codexBoxFor(input: BoxInput, configDir: string, bin: string, env: NodeJS.ProcessEnv, say?: (out: string) => void, trying?: string): Promise<Boxing> {
   if (!input.folders || !walls(input.cwd, !!input.appChat) || holdsWall(input.cwd)) return {}
   try {
-    if (!(await run(bin, ['--version'], env, input.cwd, 5_000)).trim().startsWith(`codex-cli ${CODEX_TESTED}`)) return { why: 'version' }
+    const version = (await run(bin, ['--version'], env, input.cwd, 5_000)).trim()
+    if (![...CODEX_TESTED, ...(trying ? [trying] : [])].some((v) => version.startsWith(`codex-cli ${v}`))) return { why: 'version' }
     // Codex 대화의 「계획」은 앱이 「묻기」로 바꿔 연다. 그래도 오면 좁은 쪽(읽기만)으로 연다
     const app = !!input.appChat, readOnly = input.write === 'read' || !!input.central || input.mode === 'plan', cwd = realAt(input.cwd)
     const net = input.net ?? { sites: [], search: false }
