@@ -25,14 +25,11 @@ export function mentionsOf(text: string, custom: readonly AgentKind[] = []): (Ag
 }
 
 /**
- * 기록에서 에이전트를 부른 글인가 (11/21 시안 「기록과 에이전트의 경계」 안 A3): 메모에 @claude · @codex · @gemini를 적으면 그 에이전트가,
- * 이름 없는 @(뒤가 빈칸 · 쌍점 · 끝)나 @모두는 기본 에이전트('default')가 읽고 답한다. 부르지 않은 글은 null (그냥 남기는 메모는 답하지 않는다)
+ * 기록에서 부른 에이전트 (11/21 시안 「기록과 에이전트의 경계」 안 A3): @claude · @codex · @gemini처럼 이름을 적은 것만 부른 것이다.
+ * 이름 없는 @(「10 @ 5 K에서 잰 값」)와 @모두는 글이다 (12/27 사용자 결정: 입력란이 알약으로 보이는 것과 같게). 부르지 않은 글은 null
  */
-export function calledAgent(text: string): AgentKind | 'default' | null {
-  const named = mentionsOf(text)
-  const one = named.find((a): a is AgentKind => a !== 'all')
-  if (one) return one
-  return named.length || /(?:^|\s)@(?=$|[\s:：])/.test(text) ? 'default' : null
+export function calledAgent(text: string): AgentKind | null {
+  return mentionsOf(text).find((a): a is AgentKind => a !== 'all') ?? null
 }
 
 /** 받는 이: others = 방장이 아닌 부른 사람(방에 있는 사람만), host = 방장도 받는가. 부른 사람이 방에 없으면 방장이 받는다 */

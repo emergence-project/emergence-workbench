@@ -123,7 +123,7 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
         ...(last?.by === C.USER_ANSWER_BY && { reply: { shown: last.body, prompt: t(`연구자가 기록에 이어 썼습니다:\n${last.body}`, `The researcher wrote more in the record:\n${last.body}`) } }),
         count: q.answers.length,
         // 글에서 이름으로 부른 에이전트가 답한다. 이름이 없으면 기본 에이전트
-        ...(called && called !== 'default' && { agent: called }),
+        ...(called && { agent: called }),
       })
       return f
     }
