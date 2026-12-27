@@ -35,9 +35,9 @@ async function caseOf(name, run) {
 
 const versions = async () => (await (await api.get(`/api/researches/${encodeURIComponent(rid)}/outputs`)).json()).outputs.find((o) => o.id === OUTPUT).versions.length
 
-/** 앱 고치기 대화를 열고 말 속의 파일을 크게 본다 */
-async function openFile(page, file) {
-  const made = await api.post('/api/agent-chats', { data: { rid: '_app', text: `\`${file}\`를 봐 줘`, mode: 'edit' } })
+/** 앱 고치기 대화(또는 chatRid의 대화)를 열고 말 속의 파일을 크게 본다 */
+async function openFile(page, file, chatRid = '_app') {
+  const made = await api.post('/api/agent-chats', { data: { rid: chatRid, text: `\`${file}\`를 봐 줘`, mode: 'edit' } })
   assert(made.ok(), 'The sandbox conversation was not made')
   const { id } = (await made.json()).chat
   for (let i = 0; i < 100 && (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.state !== 'idle'; i++) await page.waitForTimeout(150)
@@ -65,7 +65,7 @@ await caseOf('viewer-output-edit', async (page) => {
   await view.locator('[data-ui="작업물 편집"]').click()
   const editor = view.locator('.cm-content')
   await editor.click()
-  await page.keyboard.press('Meta+ArrowUp')
+  await page.keyboard.press('ControlOrMeta+Home')
   await page.keyboard.type('크게 보기에서 고침 ')
   await page.screenshot({ path: `${out}/output.png` })
   await assertFills(view.locator('.text-edit'))
@@ -92,6 +92,49 @@ await caseOf('viewer-file-fits', async (page) => {
   await code.waitFor()
   await page.screenshot({ path: `${out}/file.png` })
   await assertFills(page.locator('.gallery-own-file'))
+  // 예제의 대화에는 git 작업 폴더가 없어 앱 저장소의 파일이 보인다: 고칠 수 없다
+  assert.equal(await page.locator('[data-ui="파일 글 수정"]').count(), 0, 'A file of the app repository must not be editable')
+})
+
+// 코드 파일을 창 안에서 고쳐 저장한다 (12/28). 앱 고치기 대화의 작업 폴더에 쓰는 것은 서버 시험(appChatFiles.test.ts)이 본다
+await caseOf('viewer-file-edit', async (page) => {
+  const FILE = 'code/kempe_swap.py', url = `/api/researches/${encodeURIComponent(rid)}/file`
+  const read = async () => (await api.get(`${url}?body=1&path=${encodeURIComponent(FILE)}`)).json()
+  const write = async (text) => { const r = await api.put(url, { data: { path: FILE, text, baseHash: (await read()).hash } }); assert(r.ok(), 'The outside write failed') }
+  const { text: start } = await read()
+  const view = page.locator('[data-ui="그림 크게 보기"]'), editor = view.locator('[data-ui="파일 고치는 칸"] .cm-content'), save = view.locator('[data-ui="파일 글 저장"]')
+  const type = async (text) => { await editor.click(); await page.keyboard.press('ControlOrMeta+Home'); await page.keyboard.type(text) }
+  try {
+    await openFile(page, FILE, rid)
+    await view.locator('[data-ui="파일 글 수정"]').click()
+    await type('# one\n')
+    await page.screenshot({ path: `${out}/file-edit.png` })
+    await assertFills(view.locator('.gallery-own-file'))
+    // 저장하지 않고 Esc: 묻고, 취소하면 남는다
+    await page.keyboard.press('Escape')
+    const ask = page.getByRole('dialog', { name: '저장하지 않은 수정을 버릴까요?' })
+    await ask.getByRole('button', { name: '취소' }).click()
+    await ask.waitFor({ state: 'detached' })
+    assert.equal((await read()).text, start, 'The file changed before saving')
+    await save.click()
+    for (let i = 0; i < 50 && (await read()).text === start; i++) await page.waitForTimeout(100)
+    assert.equal((await read()).text, `# one\n${start}`, 'Saving did not write the file')
+    // 저장한 뒤에도 이어서 고친다. 그새 파일이 바뀌면 덮지 않고, 적은 글은 남는다
+    await type('# two\n')
+    await write(`# agent\n${start}`)
+    await save.click()
+    await view.locator('[data-ui="파일 저장 알림"]').waitFor()
+    assert.equal((await read()).text, `# agent\n${start}`, 'Saving overwrote a change made elsewhere')
+    assert((await editor.innerText()).includes('# two'), 'The conflict lost the edit')
+    // 다시 읽기는 묻고 새 글을 연다
+    await view.getByRole('button', { name: '다시 읽기' }).click()
+    await ask.getByRole('button', { name: '버리기' }).click()
+    await page.waitForFunction(() => document.querySelector('[data-ui="파일 고치는 칸"] .cm-content')?.textContent.includes('# agent'))
+    await view.locator('[data-ui="파일 글 보기"]').click()
+    await view.locator('[data-ui="코드 보기"]').waitFor()
+    await view.getByRole('button', { name: '닫기', exact: true }).click()
+    await view.waitFor({ state: 'detached' })
+  } finally { if ((await read()).text !== start) await write(start) }
 })
 
 process.exit(failed ? 1 : 0)

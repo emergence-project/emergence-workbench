@@ -32,6 +32,13 @@ export function takeWantedEdit(rid: string, id: string): boolean {
   return true
 }
 
+// ---------- 이름 정하기 (12/28): 새 슬라이드는 이름 칸이 골라진 채 열린다. 탭 머리줄(OutputTab.tsx)이 칸을 그린다 ----------
+let naming: string | null = null
+export function askOutputName(rid: string, id: string | null) { naming = id && `${rid}/${id}`; listeners.forEach((f) => f()) }
+export const useNaming = (rid: string, id: string) => useSyncExternalStore(subscribe, () => naming, () => naming) === `${rid}/${id}`
+/** 앱에서 만든 작업물만 이름을 바꾼다: 노트나 작업이 가리키면 그 줄이 끊긴다 (서버도 같은 것으로 거절한다) */
+export const canRename = (o: OutputRow) => o.versions[0]?.by === 'me' && !o.uses.length && !o.outsideGit && !o.missing
+
 interface Base { text: string; hash: string }
 interface Draft { base: Base; text: string }
 /** 저장하지 않은 편집. 다른 화면에 다녀와 탭이 다시 그려져도 남는다 (앱의 새로 고침도 미룬다) */
@@ -99,6 +106,8 @@ export function useOutputEdit(rid: string, o: OutputRow): OutputEdit {
     if (next && next.text !== next.base.text) drafts.set(key, next)
     else drafts.delete(key)
   }
+  /** 편집이 바탕으로 삼은 판의 번호 */
+  const seen = useRef(o.versions.at(-1)?.n ?? 1)
   const dirty = !!d && d.text !== d.base.text
   const isDirty = () => !!now.current && now.current.text !== now.current.base.text
   const fail = (e: unknown) => flash(e instanceof Error ? e.message : String(e), undefined, { error: true })
@@ -114,12 +123,20 @@ export function useOutputEdit(rid: string, o: OutputRow): OutputEdit {
       const r = await saveEdit(api, o.id, cur.base, cur.text, movedNote([...names.current], o.slides))
       if (!r) { setStale(true); return }
       names.current.clear()
+      seen.current = r.n
       // 저장하는 동안 더 고친 글은 그대로 두고, 그만큼이 저장하지 않은 것으로 남는다
       set({ base: r.base, text: now.current?.text ?? cur.text })
       await Promise.all([client.invalidateQueries({ queryKey: qk.outputs(rid) }), client.invalidateQueries({ queryKey: qk.outputsInbox })])
       flash(t(`판 ${r.n}${josa(String(r.n), '로')} 저장했습니다`, `Saved as v${r.n}`))
     } catch (e) { fail(e) } finally { setBusy(false) }
   }
+  // 고친 것이 없는 채로 「수정」을 켜 두었으면 에이전트가 건넨 새 판을 바로 보인다 (12/28). 고친 것이 있으면 저장할 때 알린다
+  const last = o.versions.at(-1)?.n ?? 1
+  useEffect(() => {
+    if (last <= seen.current || busy || isDirty()) return
+    seen.current = last
+    if (now.current) void open()
+  }, [last, busy, dirty]) // eslint-disable-line react-hooks/exhaustive-deps -- 새 판이 온 때만
   const save = () => (saving.current ??= write().finally(() => { saving.current = null }))
   const discardable = async () => {
     await saving.current

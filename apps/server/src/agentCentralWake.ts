@@ -8,6 +8,7 @@ import { appHistory, crashErrorId } from './appHistory.js'
 import { sameError } from './appHistoryRead.js'
 import { criticalOf, waitingCard } from './agentKid.js'
 import { pendingWait } from './agentJobs.js'
+import { STALLED_KEY } from './stalledWork.js'
 
 /** 중앙을 저절로 깨울 때 넘기는 마지막 글 · CI 기록 길이 (11/18) */
 const REPORT_FULL = 4000
@@ -17,8 +18,12 @@ const LOG_TAIL = 3000
  * 깨울 까닭 하나. quiet = 그것만으로는 깨우지 않고 다음 깨우기 · 사용자의 말에 함께 실린다 (12/1 피드백 「중앙 대화」):
  * 차례 중간에 뜬 사용자만 답하는 카드(계획 승인 · 질문 · 크리티컬 허락)는 중앙이 할 일이 없고, 사용자는 작업 현황의 내 차례에서 본다
  * unseen = 깊은 검토의 검토자가 전부 보지 못한 파일들의 이름, unread = 판정을 읽지 못한 답의 앞부분, dropped = 찾기가 심각이라 했는데 확인이 그대로 남기지 않은 줄들
+ * stalled = 앱이 찾은 멈춘 일들 (stalledWork.ts): 대화가 아니라 STALLED_KEY 아래에 쌓는다. log = 화면의 한 줄, text = 중앙에게 줄 글
  */
-export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 'review' | 'risk' | 'stuck' | 'move'; log?: string; text?: string; quiet?: boolean; unseen?: string; unread?: string; dropped?: string }
+export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 'review' | 'risk' | 'stuck' | 'move' | 'stalled'; log?: string; text?: string; quiet?: boolean; unseen?: string; unread?: string; dropped?: string }
+
+/** 같은 까닭이 와도 앞의 것을 바꾸지 않고 쌓는 것 */
+export const stacks = (e: Wake): boolean => e.kind === 'help' || e.kind === 'stalled'
 
 /** 혼자서 중앙을 깨울 까닭이 있는가 (quiet만 있으면 아니다) */
 export const loudWakes = (w: Pick<WakeState, 'events'>): boolean => [...w.events.values()].some((evs) => evs.some((e) => !e.quiet))
@@ -34,12 +39,12 @@ export function keepWakes(w: Pick<WakeState, 'events'>): () => void {
   return () => { w.events = before }
 }
 
-/** 앱이 다시 켜진 뒤 파일의 깨우기를 되살린다. 없거나 보관한 대화는 버리고, 그사이 새로 적힌 같은 까닭은 새것을 둔다 (중재 요청은 쌓는다) */
+/** 앱이 다시 켜진 뒤 파일의 깨우기를 되살린다. 없거나 보관한 대화는 버리고, 그사이 새로 적힌 같은 까닭은 새것을 둔다 (중재 요청 · 멈춘 일은 쌓는다) */
 export function restoreWakes(w: Pick<WakeState, 'events'>, saved: NonNullable<Stored['wakes']>, alive: (id: string) => boolean): void {
   for (const [id, evs] of Object.entries(saved)) {
-    if (!alive(id) || !Array.isArray(evs)) continue
+    if ((id !== STALLED_KEY && !alive(id)) || !Array.isArray(evs)) continue
     const now = w.events.get(id) ?? []
-    w.events.set(id, [...evs.filter((e) => e.kind === 'help' || !now.some((x) => x.kind === e.kind)), ...now])
+    w.events.set(id, [...evs.filter((e) => stacks(e) || !now.some((x) => x.kind === e.kind)), ...now])
   }
 }
 
@@ -49,6 +54,11 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
   const ko: string[] = []
   const en: string[] = []
   for (const [id, evs] of w.events) {
+    if (id === STALLED_KEY) {
+      w.events.delete(id)
+      for (const e of evs) { ko.push(e.log ?? ''); en.push(`- ${e.text ?? ''}`) }
+      continue
+    }
     const k = chats.get(id)
     // 다시 일하는 대화는 끝날 때 다시 알린다. 중재 요청은 일하는 중에 보낸 것이라 바로
     const busy = !!k && (k.state === 'running' || k.state === 'queued')

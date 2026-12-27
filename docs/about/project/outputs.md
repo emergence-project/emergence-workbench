@@ -31,6 +31,7 @@ code:
   - apps/web/src/SlideEditor.tsx
   - apps/web/src/slideEdit.ts
   - apps/server/src/slideFrame.ts
+  - apps/server/src/slideStart.ts
   - apps/web/src/tikzDrawing.ts
   - packages/core/src/tikz-points.ts
   - apps/server/src/outputDrawing.ts
@@ -82,7 +83,13 @@ mcp: [output_list, output_add]
   - 「보기」에서 ⋯의 맨 위에는 그 형식의 보기가 있습니다. 표는 「정렬」과 「줄 찾기」, md · tex는 「목차」와 「찾기」, txt와 코드는 「찾기」, 그림은 「배경」, 웹 쪽은 「다시 불러오기」입니다. 모두 보기만 바꾸고 파일은 그대로입니다. 찾기는 ⌘F로도 엽니다. 목차는 노트처럼 왼쪽 사이드바에 보이고, 사이드바를 접었으면 ⋯에서 고릅니다. 정렬한 표에 단 댓글은 파일의 줄 번호로 갑니다.
   - 표는 머리 행과 첫 열이 붙어 있고, 앞 2,000줄 · 60열까지 그리며 뺀 수를 아래에 적습니다. 앱이 그리지 못하는 형식과 20MB가 넘는 표 · 글 · 웹 쪽은 「다른 앱으로 열기」만 보입니다.
   - 웹 쪽은 가둔 틀에서 스크립트까지 돌립니다. 쪽은 앱의 자료와 열쇠를 읽지 못하고, 바깥 주소의 그림 · 글꼴 · 자료를 불러오지 못하고, 다른 주소로 옮겨 가지 못합니다. 머리줄에 「바깥 연결 막음」이 보입니다.
-  - 글마다 주소(`data-text-path`)가 있는 HTML 슬라이드의 막대에도 「보기」와 「수정」이 있습니다. 「수정」에서 글을 누르면 그 자리에서 고칩니다. 막대의 「굵게」 · 크기 · 색은 고른 글에, 고르지 않았으면 누른 글 전체에 듣습니다. 색은 이 슬라이드의 글이 이미 쓰는 것에서 고릅니다. 고친 글 말고는 파일의 글자 하나까지 그대로이고, 저장은 막대의 「저장」으로만 합니다. 「보기」와 「수정」을 오가도 보던 장에 머뭅니다. 상자와 그림을 옮기는 일은 대화에서 에이전트에게 말합니다. 주소가 없는 웹 쪽에는 「수정」이 없습니다.
+  - 글마다 주소(`data-text-path`)가 있는 HTML 슬라이드의 막대에도 「보기」와 「수정」이 있습니다. 「수정」에서 글을 누르면 그 자리에서 고칩니다. 막대의 「굵게」 · 크기 · 색은 고른 글에, 고르지 않았으면 누른 글 전체에 듣습니다. 색은 이 슬라이드의 글이 이미 쓰는 것에서 고릅니다. 고친 글 말고는 파일의 글자 하나까지 그대로이고, 저장은 막대의 「저장」으로만 합니다. 「보기」와 「수정」을 오가도 보던 장에 머뭅니다. 주소가 없는 웹 쪽에는 「수정」이 없습니다.
+    - 글이나 그림을 누르면 상자에 테두리가 생기고, 테두리(그림은 안쪽도)를 끌면 옮겨집니다. 다른 상자나 장의 가운데와 줄이 맞으면 안내선이 보이며 붙습니다. 고른 상자는 화살표 키로 1px, ⇧와 함께 10px씩 옮깁니다. 파일에서는 그 상자의 `translate` 하나만 바뀝니다. 크기를 바꾸는 일은 대화에서 에이전트에게 말합니다.
+    - 막대의 「＋ 추가」는 텍스트 상자와 새 슬라이드를 더하고, 보던 슬라이드를 복제하거나 삭제합니다. 더한 글에는 바로 커서가 놓이고, 되돌리기로 하나씩 돌아갑니다. 스크립트가 장을 만드는 파일에서는 꺼져 있습니다.
+    - 슬라이드 아래의 줄에는 모든 장의 작은 그림이 있고, 누르면 그 장으로 갑니다. 「보기」와 「수정」, 「크게 보기」에 모두 있습니다. 작은 그림도 가둔 틀 안에서 스크립트 없이 그립니다.
+  - 작업물 화면의 「＋ 슬라이드 만들기」는 묻는 창 없이 빈 HTML 슬라이드를 만들고, 고치는 탭과 에이전트 칸을 바로 엽니다. 탭의 이름 칸이 골라져 있어 거기서 이름을 정합니다. 적지 않으면 「제목 없는 슬라이드」입니다. 만든 것은 「나」의 판 1이고 확인함입니다. 빈 글의 안내(「눌러서 제목 입력」)는 「수정」에서만 보입니다.
+  - 슬라이드 카드 ⋯의 「사본 만들기」는 지금 판을 옮긴 새 작업물을 만들어 같은 식으로 엽니다. 앱에서 만든 작업물은 막대 ⋯의 「이름 바꾸기」로 이름을 바꿉니다. 노트나 작업이 가리키면 바꾸지 않습니다.
+  - 앱에서 만든 작업물을 에이전트가 고치면 `output_add`의 `output`으로 같은 작업물의 새 판을 건넵니다. 저장하지 않은 것이 없으면 「수정」을 켠 채로도 새 판이 바로 보입니다. 다른 대화가 건넨 작업물에는 새 판을 붙이지 못합니다.
 - 상태는 기다림(건넨 뒤 아직 보지 않음, 사용자 차례) · 확인함 · 쓰임 · 보관입니다. 쓰임은 파일에 적지 않고 근거에서 계산합니다. 노트 본문이나 흐름 시도의 근거 파일이 `workbench/outputs/<폴더>/<파일>`을 가리키면 쓰임이고, 근거에서 빼면 바로 돌아갑니다. 공용 그림으로 가져온 작업물은 그 그림을 넣은 노트도 쓰임으로 셉니다([작업물을 공용 그림으로 가져오기](#/about/project/outputs-to-library)). 파일 이름만 적은 것은 세지 않습니다.
 - 작업의 `outputs:`와 실행 기록의 `out`이 가리키는 것은 정보 패널의 「사용처」에 작업으로 보입니다. 이것은 상태를 쓰임으로 바꾸지 않습니다. 사용자가 아직 보지 않았으면 기다림으로 남습니다.
 - 같은 대화가 같은 이름을 다시 건네면 새 판이 되고 다시 기다림이 됩니다. 노트는 늘 지금 판을 보이므로, 노트가 쓰는 작업물이면 쓰임 대신 기다림으로 두고 카드와 정보 패널에 「노트 n개도 바뀜」을 보입니다. 정보 패널의 「사용처」에서 「바뀜」이 붙은 노트를 엽니다. 확인함으로 표시하면 알림이 사라지고 쓰임으로 돌아갑니다. 새 판이 온 뒤에 넣은 노트는 세지 않습니다. 폴더에서 직접 고쳐 저장하면 「나」의 새 판이 되고, 기다림이었으면 확인함으로 셉니다. 정보 패널에서 판마다 건넨 이 · 시각을 보고 예전 판을 엽니다.
@@ -138,10 +145,10 @@ mcp: [output_list, output_add]
   - 까닭: 기본 TeX(BasicTeX)에는 dvisvgm이 없어 그림이 나오지 않는다. PDF는 TeX만 있으면 그리고, 이름 붙인 자리도 TeX가 적은 쪽 좌표에서 정확히 읽는다. 공용 그림은 노트와 옵시디언이 SVG를 쓰므로 그대로 둔다.
   - 다시 볼 때: 작업물 tikz를 노트에 그림으로 넣을 때.
   - 출처: 개발 중 확인(12/22, pdflatex · xelatex · lualatex에서 글자 자리와 견줌)
-- **「보기/편집」은 편집 잠금이다. 탭의 편집은 저절로 저장하지 않고, 「저장」 한 번이 판 하나다(사용자 승인, 명세 122). HTML은 글마다 주소가 있는 슬라이드만, 원본 창 없이 보던 자리에서 고친다(사용자 결정, 12/27).** (2026-12-22)
-  - 까닭: 보다가 실수로 고치지 않게 한다. 노트처럼 저절로 저장하면 판이 글자마다 쌓인다. 사람이 HTML 원본을 고치기는 어렵고, 주소가 있으면 앱이 그 글만 바꿀 수 있다. 슬라이드의 스크립트가 거짓 말을 보낼 수 있어, 틀에서는 글 · 색 · 크기 · 굵기만 받는다.
-  - 다시 볼 때: 저장을 잊어 고친 것을 잃는 일이 있을 때. 주소가 없는 웹 쪽도 고치고 싶다고 할 때.
-  - 출처: 사용자 결정(12/22 「보기/편집은 편집 제한의 의도」, 12/27 「개인적으로 html 수정창이 없어도 될 것 같긴해」와 시안 A)
+- **「보기/편집」은 편집 잠금이다. 탭의 편집은 저절로 저장하지 않고, 「저장」 한 번이 판 하나다(사용자 승인, 명세 122). HTML은 글마다 주소가 있는 슬라이드만, 원본 창 없이 보던 자리에서 고친다(사용자 결정, 12/27). 새 슬라이드는 묻는 창 없이 바로 고치는 탭으로 열어 거기서 이름을 정하고, 상자는 끌어 옮기고, 이전 · 이후 슬라이드의 줄은 아래에 둔다(사용자 결정, 12/28).** (2026-12-22)
+  - 까닭: 보다가 실수로 고치지 않게 한다. 노트처럼 저절로 저장하면 판이 글자마다 쌓인다. 사람이 HTML 원본을 고치기는 어렵고, 주소가 있으면 앱이 그 글만 바꿀 수 있다. 슬라이드의 스크립트가 거짓 말을 보낼 수 있어, 틀에서는 글 · 색 · 크기 · 굵기 · 상자의 자리만 정해진 꼴로 받는다. 만들고 고치는 일의 대부분은 에이전트에게 말하고, 사용자는 상자를 옮기고 글을 다듬는다. 줄을 왼쪽에 두면 사이드바와 에이전트 칸 사이에서 슬라이드가 작아진다.
+  - 다시 볼 때: 저장을 잊어 고친 것을 잃는 일이 있을 때. 주소가 없는 웹 쪽도 고치고 싶거나, 상자의 크기 · 장의 차례도 손으로 바꾸고 싶다고 할 때.
+  - 출처: 사용자 결정(12/22 「보기/편집은 편집 제한의 의도」, 12/27 「개인적으로 html 수정창이 없어도 될 것 같긴해」와 시안 A, 12/28 「팝업창은 필요 없을 것 같은데..? 바로 창으로 가고, 거기서 파일명 정하고 시작하거나」 · 「하단이나 좌측에 이전/이후 슬라이드를 볼 수 있는 기능도 두자」와 시안 A)
 - **저장소 안의 파일은 커밋 전이어도 옮기지 않고 복사한다(사용자 승인).** (2026-12-23)
   - 까닭: 옮기면 스크립트가 `data-space/`에 만든 결과가 제자리에서 사라져 재현 경로가 끊긴다. 원본을 가리키기만 하면 건넨 때의 내용이 남지 않는다.
   - 다시 볼 때: 작업물의 크기가 디스크에 부담이 될 때.
@@ -176,7 +183,13 @@ mcp: [output_list, output_add]
   - In "View", the top of ⋯ holds the views of that format: "Sort" and "Find rows" for a table, "Contents" and "Find" for md and tex, "Find" for txt and code, "Background" for a figure, and "Reload" for a web page. They change only what is shown, never the file. ⌘F also opens find. The contents appear in the left sidebar as for notes, or are picked from ⋯ when the sidebar is closed. A comment on a sorted table carries the row numbers of the file.
   - A table keeps its header row and first column in place, draws up to the first 2,000 rows and 60 columns, and says below how many it left out. Formats the app cannot draw, and tables, text and web pages over 20 MB, only offer "Open in another app".
   - A web page runs in a closed frame, scripts included. The page cannot read the app's data or key, cannot load pictures, fonts or data from outside, and cannot move to another address. The header says "Outside blocked".
-  - HTML slides whose texts carry an address (`data-text-path`) also have "View" and "Edit" in the bar. In "Edit", clicking a text edits it in place. "Bold", the size and the color in the bar apply to the selected words, or to the whole text when nothing is selected. The colors are the ones the deck's texts already use. Everything except the edited text stays the same to the last character, and only the bar's "Save" saves. Switching between "View" and "Edit" stays on the same slide. To move boxes or pictures, the user tells the agent in a chat. Web pages without addresses have no "Edit".
+  - HTML slides whose texts carry an address (`data-text-path`) also have "View" and "Edit" in the bar. In "Edit", clicking a text edits it in place. "Bold", the size and the color in the bar apply to the selected words, or to the whole text when nothing is selected. The colors are the ones the deck's texts already use. Everything except the edited text stays the same to the last character, and only the bar's "Save" saves. Switching between "View" and "Edit" stays on the same slide. Web pages without addresses have no "Edit".
+    - Clicking a text or a picture shows a border around its box, and dragging the border (for a picture, also its inside) moves it. When it lines up with another box or the middle of the slide, a guide line appears and it snaps. Arrow keys move the selected box by 1px, or 10px with ⇧. In the file only that box's `translate` changes. To resize, the user tells the agent in a chat.
+    - "＋ Add" in the bar adds a text box or a new slide, and duplicates or deletes the current slide. The cursor goes straight into the added text, and Undo steps back one at a time. It is off for files whose slides are made by a script.
+    - The strip under the slide shows every slide in small, and clicking one goes to it. It is there in "View", "Edit" and "View large". The small pictures are also drawn in the closed frame, without scripts.
+  - "＋ New slides" on the Outputs screen makes an empty HTML deck without asking anything first, and opens the tab ready to edit together with the agent panel. The name box in the tab is selected, so the user names it there; otherwise it is "Untitled slides". It is version 1 by "me" and checked. The hints in empty texts ("Click to add a title") show only in "Edit".
+  - "Make a copy" in the ⋯ menu of a deck's card makes a new output from the current version and opens it the same way. An output made in the app is renamed with "Rename" in the bar's ⋯ menu, unless a note or a task points to it.
+  - When an agent changes an output made in the app, it hands over the next version of the same output with `output` of `output_add`. If nothing is unsaved, the new version shows at once even in "Edit". A version cannot be added to an output of another conversation.
 - The states are Waiting (handed over, not looked at yet: the user's turn), Checked, Used and Archived. Used is not written in the file; it is computed from the evidence. When a note body or a flow attempt's evidence files point to `workbench/outputs/<folder>/<file>`, it is Used, and when the user removes it from the evidence the state goes back at once. For an output imported as a shared figure, notes that embed that figure count as uses too ([Importing outputs as shared figures](#/about/project/outputs-to-library)). A file name alone does not count.
 - What a task's `outputs:` or a run record's `out` points to appears as a task under "Used in" in the info panel. It does not turn the state into Used: an output the user has not looked at stays Waiting.
 - Handing over the same name from the same conversation makes a new version and sets it back to Waiting. A note always shows the current version, so an output that a note uses stays Waiting instead of Used, and the card and the info panel show "n notes changed too". Open the notes marked "changed" from Used in, in the info panel. Marking the output checked clears the notice and returns it to Used. Notes that added the output after the new version came are not counted. Edit and save the file in its folder and it becomes a new version by "Me"; if it was Waiting, it counts as Checked. The info panel lists who handed over each version and when, and opens earlier versions.
@@ -232,10 +245,10 @@ mcp: [output_list, output_add]
   - Why: a basic TeX (BasicTeX) has no dvisvgm, so no figure would appear. TeX alone makes a PDF, and the named places come exactly from the page positions TeX writes. Shared figures stay SVG, because notes and Obsidian use it.
   - Revisit when: a tikz output is put into a note as a figure.
   - Source: checked while building (12/22, against letter positions in pdflatex, xelatex and lualatex)
-- **"View / Edit" is an edit lock. Editing in the tab does not save by itself, and one "Save" is one version (user approval, spec 122). For HTML, only slides whose texts carry an address are edited, in place and without a source window (user decision, 12/27).** (2026-12-22)
-  - Why: nothing should change by accident while looking. Saving by itself, as notes do, would pile up versions. Editing HTML source is hard for a person, and with an address the app can replace just that text. The deck's own scripts could send made-up messages, so the app takes only text, color, size and weight from the frame.
-  - Revisit when: the user loses edits by forgetting to save, or wants to edit web pages without addresses too.
-  - Source: user decision (12/22, and 12/27 mockup option A)
+- **"View / Edit" is an edit lock. Editing in the tab does not save by itself, and one "Save" is one version (user approval, spec 122). For HTML, only slides whose texts carry an address are edited, in place and without a source window (user decision, 12/27). A new deck opens straight in the editing tab, with no dialog, and is named there; boxes are dragged; the strip of previous and next slides is at the bottom (user decision, 12/28).** (2026-12-22)
+  - Why: nothing should change by accident while looking. Saving by itself, as notes do, would pile up versions. Editing HTML source is hard for a person, and with an address the app can replace just that text. The deck's own scripts could send made-up messages, so the app takes only text, color, size, weight and box positions from the frame, in fixed forms. Most of the making and changing is said to the agent, while the user moves boxes and polishes words. A strip on the left would make the slide small between the sidebar and the agent panel.
+  - Revisit when: the user loses edits by forgetting to save, wants to edit web pages without addresses too, or wants to resize boxes or reorder slides by hand.
+  - Source: user decision (12/22, 12/27 mockup option A, and 12/28 mockup option A)
 - **A file in the repository is copied, not moved, even before it is committed (user approval).** (2026-12-23)
   - Why: moving took script results out of `data-space/` and broke the path that reproduces them. Only pointing to the original would not keep the content as it was handed over.
   - Revisit when: the size of outputs becomes a burden on the disk.

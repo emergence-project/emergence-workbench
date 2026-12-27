@@ -15,7 +15,7 @@ export const NO_CHECKS_MS = 30 * 60_000
 /** 새로 올림: 도는 중부터 다시 센다 */
 export function startCi(c: Stored, at: string): void {
   c.ci = 'pending'; c.ciSince = at
-  delete c.ciFailed
+  delete c.ciFailed; delete c.ciPassed
 }
 
 /** 받은 결과를 적는다. 화면에 보이는 것이 바뀌었으면 true */
@@ -25,6 +25,8 @@ export function setCi(c: Stored, r: AppChecks): boolean {
   const failed = ci !== 'failed' ? undefined : r.conflict ? [{ name: t('main과 부딪힘: 시험 CI가 시작하지 않음', 'Conflicts with main: the test CI did not start') }] : r.checks.filter((x) => !PASSED.has(x.state)).map((x) => ({ name: x.name, ...(x.link && { link: x.link }) }))
   if (ci === c.ci && JSON.stringify(failed) === JSON.stringify(c.ciFailed)) return false
   c.ci = ci
+  if (ci === 'passed') c.ciPassed = new Date().toISOString()
+  else delete c.ciPassed
   if (failed) c.ciFailed = failed
   else delete c.ciFailed
   return true

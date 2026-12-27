@@ -12,7 +12,7 @@ import { RepoPathContext } from './repoPaths'
 import { qk } from './queries'
 import { href } from './router'
 import { useDismiss } from './useDismiss'
-import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, useInbox } from './ChatChips'
+import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, useInbox, withNote } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
 import { capturePart } from './screenCapture'
 import { placeOf, readableHash, screenLine } from './screenView'
@@ -194,10 +194,15 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     window.addEventListener(FILL_DRAFT, take)
     return () => window.removeEventListener(FILL_DRAFT, take)
   }, [keep]) // eslint-disable-line react-hooks/exhaustive-deps
-  // 눌러서 펼친 칩 (auto · a:<첨부 열쇠> · i:<그림 차례>)
+  // 눌러서 펼친 칩 (auto · a:<첨부 차례> · i:<그림 차례>). 빼면 차례가 바뀌니 닫는다
   const [openChip, setOpenChip] = useState<string | null>(null)
   const chips = useRef<HTMLDivElement>(null)
-  useDismiss(openChip !== null, chips, () => setOpenChip(null))
+  /** 펼친 칩을 닫는다. 적은 말을 고치던 중이면 커서를 입력란으로 돌려준다 */
+  const closeChip = () => {
+    if (document.activeElement instanceof HTMLTextAreaElement && chips.current?.contains(document.activeElement)) box.current?.focus()
+    setOpenChip(null)
+  }
+  useDismiss(openChip !== null, chips, closeChip)
   /** 그림을 더한다. 한 번에 보내는 수를 넘으면 조용히 버리지 않고 알린다 (12/22) */
   const addPictures = (more: Picture[]) => {
     if (images.length + more.length > CHAT_IMAGES_MAX) setFail(t(`그림은 한 번에 ${CHAT_IMAGES_MAX}장까지입니다. 나머지는 붙이지 않았습니다`, `Up to ${CHAT_IMAGES_MAX} images at a time. The rest were not attached`))
@@ -380,20 +385,33 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const tile = (id: string, a: Attach, im: ImageIn | undefined, remove: () => void) => (
     <AttachTile key={id} kind={a.kind} head={a.kind === 'upload' ? a.text : undefined} label={a.label} title={a.kind === 'upload' ? a.label : a.text ?? a.ref} note={a.note} im={im} open={openChip === id} onOpen={() => setOpenChip(openChip === id ? null : id)} onRemove={remove} />
   )
+  const pictureOf = (a: Attach) => images.find((x) => x.of === attachKey(a))
+  const dropPicture = (a: Attach) => setImages((xs) => xs.filter((x) => x.of !== attachKey(a)))
+  const removeAttach = (i: number) => {
+    const a = attach[i]
+    setOpenChip(null); setAttach((xs) => xs.filter((_, j) => j !== i))
+    // 같은 것을 두 번 붙였으면 남은 것의 그림은 둔다
+    if (a && !attach.some((x, j) => j !== i && attachKey(x) === attachKey(a))) dropPicture(a)
+  }
+  const removeImage = (i: number) => { setOpenChip(null); setImages((xs) => xs.filter((_, j) => j !== i)) }
+  const peek = () => {
+    if (!openChip) return null
+    const i = Number(openChip.slice(2))
+    if (openChip.startsWith('i:')) return <ChipPeek key={openChip} im={images[i]} onDone={closeChip} onDropImage={() => {}} onRemove={() => removeImage(i)} />
+    const own = openChip !== 'auto', a = own ? attach[i] : auto
+    return a && <ChipPeek key={openChip} a={a} im={pictureOf(a)} onDone={closeChip} onDropImage={() => dropPicture(a)}
+      onNote={own && a.kind === 'selection' ? (note) => setAttach((xs) => xs.map((x, j) => (j === i ? withNote(x, note) : x))) : undefined}
+      onRemove={() => { if (own) removeAttach(i); else { setOpenChip(null); setAutoOff(true) } }} />
+  }
   return (
     <div ref={root} className={`ac-composer${dropping ? ' drop' : ''}`} data-ui="에이전트 입력란" onKeyDown={(e) => { if (e.target !== box.current) sendKey.onKeyDown(e) }}>
       {dropping && <div className="ac-drop-hint" data-ui="파일 놓을 곳" aria-hidden><span className="ac-drop-ico">{Icon.clip}</span>{t('놓으면 파일을 붙입니다', 'Drop to attach files')}</div>}
       {(all.length > 0 || images.length > 0) && (
         <div className="ac-chips ac-tiles" ref={chips}>
           {auto && !autoOff && tile('auto', auto, undefined, () => setAutoOff(true))}
-          {attach.map((a) => {
-            const k = attachKey(a)
-            const im = images.find((x) => x.of === k)
-            return tile(`a:${k}`, a, im, () => { setAttach((xs) => xs.filter((x) => attachKey(x) !== k)); setImages((xs) => xs.filter((x) => x.of !== k)) })
-          })}
-          {images.map((im, i) => (im.of && attach.some((a) => attachKey(a) === im.of) ? null : <ImageCard key={`i:${i}`} im={im} open={openChip === `i:${i}`} onOpen={() => setOpenChip(openChip === `i:${i}` ? null : `i:${i}`)} onRemove={() => setImages((xs) => xs.filter((_, j) => j !== i))} />))}
-          {openChip && <ChipPeek id={openChip} auto={auto} attach={attach} images={images} onDropImage={(of) => setImages((xs) => xs.filter((x) => x.of !== of))}
-            onRemove={() => { const id = openChip; setOpenChip(null); if (id === 'auto') setAutoOff(true); else if (id.startsWith('a:')) { const k = id.slice(2); setAttach((xs) => xs.filter((x) => attachKey(x) !== k)); setImages((xs) => xs.filter((x) => x.of !== k)) } else setImages((xs) => xs.filter((_, j) => j !== Number(id.slice(2)))) }} />}
+          {attach.map((a, i) => tile(`a:${i}`, a, pictureOf(a), () => removeAttach(i)))}
+          {images.map((im, i) => (im.of && attach.some((a) => attachKey(a) === im.of) ? null : <ImageCard key={`i:${i}`} im={im} open={openChip === `i:${i}`} onOpen={() => setOpenChip(openChip === `i:${i}` ? null : `i:${i}`)} onRemove={() => removeImage(i)} />))}
+          {peek()}
         </div>
       )}
       <div className="ac-input">

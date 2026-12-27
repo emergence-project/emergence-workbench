@@ -299,6 +299,8 @@ try {
       await page.route(/\/api\/concepts\/asset\?/, (route) => route.fulfill({ status: 404, json: { error: 'no file' } }))
       await page.route(/\/api\/concepts\/planar-graph$/, async (route) => { const response = await route.fetch(); const json = await response.json(); await route.fulfill({ response, json: { ...json, body: `![[two-level.svg|500]]\n\n${json.body}` } }) })
     }
+    // 예제의 앱 고치기 대화에는 git 작업 폴더가 없다: 서버가 작업 폴더의 파일에 주는 해시만 더해 「수정」이 보이게 한다
+    if (name === 'agent-file-edit') await page.route(/\/api\/researches\/_app[^/]*\/file\?.*body=1/, async (route) => { const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), hash: 'shot' } }) })
     if (name === 'note-figure-repo') {
       await page.goto('about:blank')
       await page.route(/\/manuscript\/part\?file=/, async (route) => {
@@ -562,6 +564,13 @@ try {
         scope: { change: [en ? 'Order of note cards' : '노트 카드의 순서'], keep: [en ? 'Look of the cards' : '카드의 모양'] },
       }) })
       if (!r.ok) problems.push(`${name}: 처리 기록을 적지 못함 (${r.status} ${await r.text()})`)
+      await page.goto('about:blank')
+    }
+    // 오른쪽 에이전트 칸의 목록 (12/28): 앞 화면이 칸에 열어 둔 대화는 기억되므로, 지우고 새 문서로 열어 목록부터 보인다
+    if (name === 'output-agent' || name === 'feedback-side-chats') {
+      await page.goto('about:blank')
+      await page.goto(base)
+      await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem('rw-agent-panel-all') }, rid)
       await page.goto('about:blank')
     }
     if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review' || name.startsWith('agent-panel-suggestion')) {
@@ -1223,6 +1232,15 @@ try {
     })().catch(() => problems.push(`${name}: DOI로 라이브러리의 논문을 찾지 못함`))
     // 고른 글의 칸 (12/26): 첨부는 받을 대화와 클립, 기록은 @codex를 끝까지 치면 알약
     if (name === 'note-select-attach') await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 }).then(() => page.keyboard.type('이 가정이 꼭 필요한지 봐 줘')).catch(() => problems.push(`${name}: 첨부 칸을 열지 못함`))
+    // 붙인 칩을 눌러 적은 말을 고치는 칸 (12/28)
+    if (name === 'note-select-peek') await (async () => {
+      await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 })
+      await page.locator('[data-ui="고른 글 첨부 칸"] textarea').fill('이 가정이 꼭 필요한지 봐 줘')
+      await page.locator('[data-ui="첨부하기"]').click({ timeout: 10_000 })
+      await page.locator('[data-ui="첨부 칩"].has-note .ac-tile-open').filter({ visible: true }).click({ timeout: 10_000 })
+      await page.keyboard.type('. 필요하면 어느 단계에서 쓰이는지도 알려 줘')
+      await page.mouse.move(0, 0)
+    })().catch(() => problems.push(`${name}: 붙인 칩을 펼치지 못함`))
     if (name === 'note-select-at') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.mouse.move(0, 0)).then(() => page.keyboard.type('@')).then(() => page.locator('[data-ui="붙이기 메뉴"] [role="group"]').nth(1).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: @ 목록의 두 묶음이 뜨지 않음`))
     // 앞 화면이 적던 @가 남아 있으니 지우고 적는다
     if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.locator('[data-ui="고른 글 기록 칸"] textarea').fill('')).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))

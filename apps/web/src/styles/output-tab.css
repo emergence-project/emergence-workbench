@@ -54,6 +54,15 @@
   .ob-web { margin: 0; border: 0; border-radius: 0; }
 }
 
+/* 이전 · 이후 슬라이드의 줄 (SlideEditor.tsx SlideStrip): 웹 쪽의 바로 아래에 이어 붙는다. 작은 그림은 틀 안에서 그린다 */
+.slide-strip { flex: none; display: flex; align-items: center; gap: var(--sp-1); height: 76px; margin: calc(-1 * var(--sp-3)) var(--sp-3) var(--sp-3); padding: 0 var(--sp-1); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--r-md) var(--r-md); background: var(--bg); }
+.slide-strip iframe { flex: 1; min-width: 0; height: 100%; border: 0; color-scheme: light; }
+.ob-web:has(+ .slide-strip) { border-radius: var(--r-md) var(--r-md) 0 0; }
+@media (max-width: 600px) { .slide-strip { margin: 0; border-width: 1px 0 0; border-radius: 0; } }
+/* 이름을 정하는 칸 (OutputTab.tsx OutputNameInput) */
+.output-name-input { width: 220px; height: 26px; padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: inherit; font-weight: var(--fw-strong); }
+.output-tab > .pane-head > .output-name-input { flex-shrink: 20; min-width: 8em; }
+
 /* 편집 (OutputEditor.tsx, 명세 122): 글은 원본, 표는 누른 칸 위의 입력란 */
 .text-edit.in-tab { flex: 1; min-height: 0; height: auto; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 .text-edit-pv.svg-pv { flex-direction: column; padding: 0; }

@@ -81,10 +81,14 @@ was: [project/edits]
   - 까닭: 에이전트가 정보를 고칠 도구가 없어 파일을 직접 고쳤고, 그 수정은 검토에 나오지 않았습니다.
   - 다시 볼 때: 정보의 제안이 너무 많이 쌓여 검토가 늦어진다고 사용자가 느낄 때.
   - 출처: 피드백 2026-12-23 13:01
-- **아직 넣지 않은 제안과 이미 노트에 쓴 고침을 오른쪽 사이드바에서 한 목록의 「제안 n」으로 두고, 어디서나 제안마다 하나로 센다.** (2026-12-27)
+- **아직 넣지 않은 제안과 이미 노트에 쓴 고침을 오른쪽 사이드바에서 한 목록의 「제안 n」으로 둔다. 노트 안에서는 제안마다 하나로 센다.** (2026-12-27)
   - 까닭: 사용자가 하는 판단(승인 · 거절)이 같다. 다른 것은 파일에 쓴 때뿐이라 「노트에 반영됨」 태그로 충분하다.
   - 다시 볼 때: 이미 노트에 쓴 것과 아직 넣지 않은 것을 사용자가 헷갈릴 때.
   - 출처: 피드백 2026-12-27 17:23, 사용자 결정
+- **「수정 검토」의 수는 검토할 노트마다 하나로 센다. 프로젝트의 목차 · 레일 · 홈 카드 · 알림 종과 지식의 점검이 같다.** (2026-12-28)
+  - 까닭: 제안마다 세면 노트 다섯 개가 181로 보였다. 한 노트의 제안을 모두 정해야 수가 1 준다.
+  - 다시 볼 때: 한 노트에 정할 것이 얼마나 남았는지 밖에서 알 수 없어 사용자가 불편할 때.
+  - 출처: 사용자 결정 「노트 단위로 카운트하자」. 2026-12-27의 「어디서나 제안마다 하나로 센다」를 바꿈
 
 <!-- en -->
 - "Edit review" collects, note by note, the changes agents made to the notes of this project. Select a note to see its changes in groups. Unfold a group to see the before and after of each change (paragraph). At phone width, before is stacked above after. Changed words are painted, and the user can unfold the paragraphs before and after. Pictures in a changed paragraph show right inside the before and after; a PDF figure shows as its file name.
@@ -136,7 +140,11 @@ was: [project/edits]
   - Why: agents had no tool to change the info, so they changed the file directly and the change did not appear in the review.
   - Revisit when: the user finds that too many info suggestions pile up and slow the review.
   - Source: feedback 2026-12-23 13:01
-- **Suggestions not in the note yet and changes already written into it are one list of "Suggestion n" in the right sidebar, and each counts as one everywhere.** (2026-12-27)
+- **Suggestions not in the note yet and changes already written into it are one list of "Suggestion n" in the right sidebar. Inside a note, each suggestion counts as one.** (2026-12-27)
   - Why: the user decides the same thing (approve or reject). Only the time of writing the file differs, and the "In the note" tag shows that.
   - Revisit when: the user confuses changes already in the note with those not in it yet.
   - Source: feedback 2026-12-27 17:23, the user's decision
+- **The "Edit review" count is the number of notes to review. The project's contents list, the rail, the home card, the bell and the knowledge check all count this way.** (2026-12-28)
+  - Why: counting each suggestion showed 181 for five notes. The count goes down by one only when every suggestion in a note is decided.
+  - Revisit when: the user misses seeing from outside how much is left to decide in a note.
+  - Source: the user's decision. It changes "each counts as one everywhere" of 2026-12-27

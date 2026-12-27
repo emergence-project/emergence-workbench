@@ -46,8 +46,13 @@ export function ComposeBox({ value, onChange, placeholder, error, waiting, lead,
   ui?: string; fieldUi?: string; maxLength?: number; disabled?: boolean
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
-  // focus: 처음 그릴 때 글 칸에 커서를 둔다 (피드백 「의견 남기기」로 연 입력란)
-  useEffect(() => { if (focus) ref.current?.focus() }, [focus])
+  // focus: 처음 그릴 때 글 칸에 커서를 둔다 (피드백 「의견 남기기」로 연 입력란). 적어 둔 글이 있으면 그 끝에 (12/28)
+  useEffect(() => {
+    const el = ref.current
+    if (!focus || !el) return
+    el.focus()
+    el.setSelectionRange(el.value.length, el.value.length)
+  }, [focus])
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
