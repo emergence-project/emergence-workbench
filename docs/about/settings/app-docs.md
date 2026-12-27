@@ -77,6 +77,8 @@ code:
   - 화면의 줄과 에이전트가 받는 글(`pnpm agent:dev-status`, 앱 고치기 대화의 도구 `dev_status`)의 줄은 같습니다. 만드는 함수가 하나입니다(`buildDevStatus`). 맨 아래에서 그 글을 그대로 볼 수 있습니다.
   - 「PR 없는 일」은 이 컴퓨터의 작업 폴더와 GitHub에 올린 브랜치에서 저절로 찾습니다. 커밋하지 않은 파일도 셉니다. main에 이미 들어간 일은 브랜치 이름이 아니라 내용으로 가려 뺍니다. 사흘 고치지 않은 일은 「멈춘 일」에 모읍니다. 다른 컴퓨터의 일은 브랜치를 올렸을 때부터 보입니다.
   - 「겹치는 파일」은 하는 일끼리, 그리고 main과 합쳐 보아 정말 부딪히는 것입니다. 같은 파일을 고쳐도 합쳐지면 보이지 않습니다. 나중에 시작한 쪽이 맞춥니다. 받지 못한 커밋이나 아직 만들지 않은 명세처럼 합쳐 볼 수 없는 것은 고칠 파일이 같으면 그렇다고 적습니다.
+  - 두 갈래는 끝까지 합쳐 본 결과만 보입니다(12/27). 3.5초 안에 끝나지 않으면 앞서 끝까지 모은 것을 모은 때와 함께 보이고, 그런 것이 없으면 「모름」이라고 합니다. 모으기는 뒤에서 60초까지 이어집니다. 그래도 다 견주지 못하면 멈췄다고 알리고, 1분 뒤에 물으면 견준 데서 이어서 모읍니다. 앱이 꺼져 있으면 `pnpm agent:dev-status`가 스스로 모으고, 시간 안에 다 견주지 못하면 「모름」과 그 까닭을 적습니다. 덜 본 결과에는 이미 합친 일이 섞이기 때문입니다.
+  - 파일을 주면(`pnpm agent:dev-status <파일…>`, 도구 `dev_status`의 `files`) 그 파일을 고치는 다른 일만 알립니다(12/27): 열린 PR, PR 없는 작업 폴더, 올린 브랜치. 자기 일은 빼고, 사흘 넘게 멈춘 일과 다른 계정의 PR은 수만 적습니다. 막지는 않습니다.
   - main과 부딪히는데 맡은 대화가 없는 PR은 「멈춘 PR」에 까닭과 함께 보입니다.
   - `pnpm agent:dev-status <명세 번호>`는 그 명세의 「건드릴 영역」이 하는 일과 겹치는지 알립니다. 시작을 막지는 않습니다. 승인한 뒤 바뀐 칸과, 대화에서 승인받은 때 승인 줄에 적을 커밋과 해시도 알립니다.
   - 열린 PR을 받지 못하면 승인한 명세와 이어받을 명세를 시작할 수 있는 일로 보이지 않고 「모름」과 까닭을 적습니다. 누가 맡았는지 모르기 때문입니다.
@@ -106,13 +108,12 @@ code:
   - 명세가 다른 글과 부딪히면 에이전트가 앱 문서를 근거로 정하고 그 명세의 「판단」 칸에 적습니다. 화면은 「에이전트가 정한 것」으로 부딪힌 것 · 판단 · 근거 글의 링크를 보입니다. 링크가 없으면 없다고 적습니다.
   - 「다르게 정하기」로 바꾸면 사용자의 말이 그 판단 아래에 적히고, 맡은 대화가 한 번 받습니다. 맡은 앱 안 대화가 없으면 알림은 가지 않습니다. 아직 합치지 않은 판단은 그 대화에서 말합니다. 화면에서 정한 기록이 없는 「바꿈」 줄은 사용자의 말로 보이지 않고 기록이 없다고 적습니다. 기록은 사용자가 화면에서 저장하거나 되돌린 때만 만듭니다. 사용자가 거둔 말을 에이전트가 똑같이 다시 적어도 사용자의 말로 보이지 않습니다. 에이전트가 낸 글이 「바꿈」 줄을 더하거나 옮기거나 지우면 승인되지 않습니다. 앱에서 정한 말이 나중에 글에서 빠지면 어느 판단인지 알립니다.
   - 에이전트가 정하지 못한 것은 「정할 것」으로 제목 바로 아래에 보입니다. 그 자리에서 선택지를 고르거나 「다르게 답하기」로 씁니다. 승인하기 전의 명세에서는 「4 정할 것」 안에서 같은 방법으로 답합니다. 맡은 대화가 아직 합치지 않은 물음도 문서 홈과 개발 현황에 한 번 보입니다.
-- **고치기**는 글 머리의 연필로 합니다. 글마다 길이 셋 가운데 하나이고, 연필의 툴팁에 보입니다. 연필이 없는 글은 「잠금」 스위치의 툴팁이 까닭을 말합니다.
-  - 직접: 목표와 결정 기록입니다. 노트와 같은 편집기가 읽던 자리에서 열립니다.
-  - 말로 먼저: 명세 · 기준 · 에이전트 지침과 만 자가 넘는 글입니다. 바꿀 것을 말로 적으면 에이전트가 파일을 바꾸지 않고 고친 글과 여파를 보이고, 사용자가 「승인」을 눌러야 들어갑니다. 직접 고칠 수도 있습니다. 지침에 관한 소개 글 넷도 이 길입니다. 바꿀 것을 적는 화면에는 그 글을 받는 에이전트의 환경이 이름으로 보입니다. 그 글을 가리키는 파일도 이름으로 보이고(30개까지, 넘으면 수), 누르면 그 파일이 열립니다.
-  - 명세를 직접 고치면 읽는 화면과 같은 열두 칸이 보입니다. 칸 제목 옆의 연필을 누르면 그 칸만 그 자리에서 편집기가 됩니다. 고친 글은 파일의 그 칸에만 들어가고, 적혀 있지 않던 칸은 그 명세의 양식대로 더해집니다. 「승인」 칸은 단추가 적는 기록이라 연필이 없습니다. 파일 그대로의 글은 머리줄의 「전체 글」에서 고칩니다.
-  - 읽기만: 완료한 명세 · 앱 소개 · 작업 기록과 앱이 모아 만드는 글입니다. 연필이 없습니다.
-  - 잠긴 글을 직접 고치면 저장하기 전에 「여파 물어보기」를 권합니다. 묻지 않고도 저장됩니다.
-  - 폰에서는 원문을 고치지 않고 모두 말로 맡깁니다.
+- **고치기와 묻기**는 고칠 수 있는 글이면 모두 같습니다.
+  - 한 곳만: 글을 고르면 바로 아래에 메뉴가 나옵니다. 「수정」은 그 자리를 편집기로 열고, 「대화에 첨부」는 고른 글을 대화에 붙입니다. 빈 칸은 「쓰기」로 엽니다. 고친 글은 파일의 그 자리에만 들어갑니다. 「승인」 칸은 단추가 적는 기록이라 한 곳만 고칠 수 없습니다.
+  - 전체: 연필은 글 전체의 편집기를 열고, 사이드바의 「에이전트 대화」는 글 전체를 두고 묻거나 요청합니다. 고치는 중이면 아직 저장하지 않은 줄이 대화에 붙습니다. 승인하기 전의 명세에는 빈 칸과 줄 수가 보입니다.
+  - 내가 고친 것은 「저장」하면 들어갑니다. 그 전에는 사이드바 「수정 검토」에 보입니다. 에이전트가 고친 것은 「승인」해야 들어갑니다.
+  - 완료한 명세 · 앱 소개 · 작업 기록과 앱이 모아 만드는 글은 고치지 않고 묻기만 합니다. 까닭은 「잠금」 스위치의 툴팁에 있습니다. 지침에 관한 소개 글 넷은 고칠 수 있습니다.
+  - 폰에서는 직접 고치지 않고 묻거나 요청합니다. 바꿀 것을 말로 적으면 에이전트가 파일을 바꾸지 않고 고친 글과 여파를 보입니다. 그 글을 받는 에이전트의 환경과 그 글을 가리키는 파일도 이름으로 보입니다.
 - **저장**하면 앱이 그 글만 바꾼 PR을 엽니다. 검사가 통과하면 저절로 합칩니다. 고위험 영역의 글은 저절로 합치지 않고 「합치기 전 브리핑」으로 사용자의 차례가 됩니다. 「잠금」 스위치로 잠그는 PR만 예외입니다.
   - 그새 main의 글이 바뀌었으면 PR을 열지 않습니다. 새 글 위에 내가 바꾼 곳을 얹어 보입니다.
   - 검사가 떨어지거나 다른 PR과 부딪히면 「막힌 PR」로 보이고, 에이전트에게 맡기거나 다시 시도하거나 버립니다. 합치기 전에는 어느 때나 「버리기」가 있고, 버리면 쓴 글을 돌려줍니다. 속성까지 고친 글은 편집기 대신 「변경사항」으로 보입니다. 앱은 이레까지 PR을 살피고, 그래도 끝나지 않으면 그만 보고 알립니다.
@@ -258,6 +259,8 @@ code:
   - The rows on the screen and in the text agents receive (`pnpm agent:dev-status`, and the tool `dev_status` in app repair conversations) are the same. One function makes them (`buildDevStatus`). The bottom of the screen shows that text as it is.
   - Work without a PR is found by itself in the work folders of this computer and the branches on GitHub. Files not yet committed count too. Work already in main is left out by its content, not by its branch name. Work unchanged for three days goes to Stalled work. Work on another computer shows once its branch is pushed.
   - Overlapping files are real conflicts, found by test-merging the pieces of work with each other and with main. Two edits of one file that merge do not show. The work that started later adapts. What cannot be test-merged, such as a commit not received or a spec not built yet, is listed as the same file.
+  - Both groups show only results merged to the end (12/27). When that takes longer than 3.5 seconds, the last complete result shows with its time, or "not known" when there is none. The collecting goes on in the background for up to 60 seconds. If that is still not enough, the app says that it stopped, and a question a minute later goes on from there. With the app closed, `pnpm agent:dev-status` collects by itself, and when it cannot compare everything in time it says "not known" with the reason, because a partial result mixes in work that is already merged.
+  - Given files (`pnpm agent:dev-status <files…>`, or `files` of the tool `dev_status`), it names only the other work that changes them (12/27): open pull requests, work folders without one, and pushed branches. Your own work is left out, and work stalled for over three days and pull requests from other accounts are only counted. It does not block.
   - A PR that conflicts with main and has no conversation shows under Stalled PRs with the reason.
   - `pnpm agent:dev-status <spec number>` tells whether the areas a spec will touch overlap with work in progress. It does not stop the start. It also tells which sections changed after the approval, and the commit and hash to write in the approval line when the approval was given in a conversation.
   - When open pull requests could not be received, approved specs and specs to take over are not listed as ready to start. The group says "not known" and why, because the app does not know who holds them.
@@ -287,12 +290,12 @@ code:
   - When a spec conflicts with another document, an agent decides from the app documents and writes it in the 판단 section of that spec. The screen shows what conflicted, the decision and links to the documents it rests on under Decided by agents. A missing link is shown as missing.
   - Decide differently writes the user's words under that decision, and the conversation in charge gets them once. With no conversation in the app in charge, no one is told. A decision that is not merged yet is changed in its conversation. A 바꿈 line with no record from this screen is not shown as the user's words; the screen says there is no record. A record is made only when the user saves or undoes on the screen. Words the user took back are not shown as the user's when an agent writes them again. Text from an agent that adds, moves or removes a 바꿈 line cannot be approved. When words decided in the app later go missing from the document, the screen names the decision.
   - What agents could not decide shows as To decide right under the title. The user picks an option there or writes another answer with Answer in your own words. In a spec that is not approved yet, the user answers the same way inside "4 To decide". A question a conversation has not merged yet also shows once on Docs home and in Development status.
-- **Editing** starts from the pencil in the document header. Each document has one of three ways, shown in the tooltip of the pencil. For a document with no pencil, the tooltip of the Lock switch says why.
-  - Direct: goals and decisions. The same editor as notes opens where the user was reading.
-  - Words first: specs, standards, agent guides and documents over ten thousand characters. The user writes what to change, and an agent shows the rewritten text and its impact without changing files. It goes in only when the user presses Approve. Direct editing is also possible. The four About documents on the guides use this way too. The screen for writing the change names the agent environments that receive the document. It also names the files that mention the document (up to 30, then a number), and a click opens the file.
-  - Read only: finished specs, the About, work notes and texts the app gathers. They have no pencil.
-  - When the user edits a locked document directly, the app suggests Ask about impact before saving. Saving without asking also works.
-  - On the phone the raw text is not edited. Every change is given in words.
+- **Editing and asking** work the same for every document that can be edited.
+  - One place: select text and a menu opens right below it. Edit opens that place in an editor, and Attach to a conversation attaches the selected text to a conversation. An empty part opens with Write. The change goes only into that place of the file. The Approval part is a record written by the buttons, so it cannot be edited as one place.
+  - The whole document: the pencil opens an editor for the whole text, and Agent chat in the sidebar is for asking about it or requesting a change. While the user is editing, the lines not saved yet are attached to the conversation. A spec that is not approved yet shows its empty parts and its line count.
+  - What the user edits goes in with Save. Until then it shows in Edit review in the sidebar. What an agent edits goes in only when the user presses Approve.
+  - Finished specs, the About, work notes and texts the app gathers are only for asking, not for editing. The tooltip of the Lock switch says why. The four About documents on the guides can be edited.
+  - On the phone the user asks or requests and does not edit directly. The user writes what to change, and an agent shows the rewritten text and its impact without changing files. The screen also names the agent environments that receive the document and the files that mention it.
 - **Saving** opens a pull request that changes only that document. It is merged by itself when the checks pass. A document in a high-risk area is not merged by itself. It becomes the user's turn as a briefing before merging. Only a pull request that locks with the Lock switch is an exception.
   - When the text on main changed meanwhile, no pull request opens. The user's changes are shown on top of the new text.
   - When a check fails or another pull request conflicts, it shows as a stuck pull request. The user gives it to an agent, tries again or discards it. Until it is merged, Discard is always there, and it gives the text back. A change that includes properties is shown as Changes instead of opening the editor. The app watches a pull request for up to seven days, then stops and says so.

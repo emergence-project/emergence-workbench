@@ -8,6 +8,7 @@ import type { Stored } from './agentChatsStored.js'
 import type { Verdict } from './agentPolicy.js'
 import type { AppWork } from './appWorktree.js'
 import { t } from './i18n.js'
+import { prLanded } from './protectedList.js'
 
 /** 잠금에 걸려 합쳤는지 마지막으로 물은 때. 저장하지 않는다 */
 const asked = new WeakMap<Stored, number>()
@@ -22,7 +23,7 @@ export function askMerged(o: Stored, w: AppWork | undefined, save: () => void): 
   asked.set(o, Date.now())
   w.prMerged(o.worktree, o.branch, pr).then((m) => {
     // 묻는 사이에 알았거나 새 PR을 열었으면 적지 않는다
-    if (m && !o.merged && o.pr?.number === pr) { o.merged = m.sha || 'merged'; save() }
+    if (m && !o.merged && o.pr?.number === pr) { prLanded(o, m.sha); save() }
   }).catch(() => undefined) // gh 오류: 1분 뒤 다시 걸리면 또 묻는다
 }
 

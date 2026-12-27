@@ -82,6 +82,23 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === name) {
         await shows('set-42-ok')
         await type('echo "kept-$RW_KEPT-ok"')
         await shows('kept-42-ok')
+        // 페이지를 새로 읽어 화면이 모두 없어져도 같은 셸을 다시 찾는다 (12/27 피드백): 지난 출력이 보이고 셸 변수가 남아 있다
+        await page.reload()
+        await button('터미널 버튼').click()
+        await shows('kept-42-ok')
+        await type('echo "back-$RW_KEPT-ok"')
+        await shows('back-42-ok')
+        // 머리줄의 목록에서 새로 열고, 먼저 것으로 돌아온다
+        const pick = pane.locator('[data-ui="열린 터미널"]'), rows = page.locator('[data-ui="열린 터미널 줄"]')
+        await pick.click()
+        await rows.first().waitFor()
+        const before = await rows.count(), at = await rows.evaluateAll((els) => els.findIndex((el) => el.getAttribute('aria-checked') === 'true'))
+        await page.locator('[data-ui="새 터미널"]').click()
+        await pane.locator('.xterm-rows').getByText('back-42-ok').first().waitFor({ state: 'detached' })
+        await pick.click()
+        await rows.nth(before).waitFor()
+        await rows.nth(at).click()
+        await shows('back-42-ok')
       }
     } else console.log('No terminal button: the terminal part was not checked')
 

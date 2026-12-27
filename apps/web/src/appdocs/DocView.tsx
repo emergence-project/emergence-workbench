@@ -21,6 +21,7 @@ import { Tag } from '../parts/Tag'
 import { usePhone } from '../phoneLayout'
 import { useScreenBar } from '../phone/screen'
 import { PhoneActs } from '../phone/lines'
+import { usePickEditOwner } from '../pickEdit'
 import { qk } from '../queries'
 import { go, href } from '../router'
 import { AreaTags, ConditionBar, DocCrumb, LockMark, repoFor, sourceName, SourceLink, StateTags, StatusBand, UnreadBar, useChats } from './docParts'
@@ -29,15 +30,15 @@ import { CheckList, DoneCheck, evidenceLinks, Uncounted } from './CheckList'
 import { chatOf, type CourseProps } from './Course'
 import { LockSteps, LockSwitch } from './LockSwitch'
 import { canReopen, Reopen } from './Reopen'
-import { DocEdit } from './DocEdit'
+import { DocEdit, inParts, pickedSpot, placeDraft } from './DocEdit'
 import { FileMenu } from './DocsSide'
 import { DocWords } from './DocWords'
-import { doneAsking, editAsked, takeBack, useDrafts } from './drafts'
+import { docDraft, doneAsking, editAsked, takeBack, useDrafts } from './drafts'
 import { FrontForm } from './FrontForm'
 import { OneFile } from './OneFile'
 import { conditionLook, SpecParts } from './SpecParts'
 import { GUIDES_TAB, type DocsModel, type SpecRow } from './model'
-import { cutQuotes, docText, linkedPath, specReport, withoutRepeats } from './text'
+import { cutQuotes, docText, linkedPath, specReport, spotOf, withoutRepeats, type Spot } from './text'
 import { againNote, ApproveButton, approvalFacts, Changes, ChangedBar, DraftBar, useSend, WordsBar, WriteBar, type Compare } from './write'
 import { checkOn, writeOn } from './writes'
 
@@ -52,10 +53,10 @@ function lineAt(scroll: HTMLElement | null): string {
   return [...scroll.querySelectorAll('.ob-md :is(h2, h3, p, li)')].find((x) => x.getBoundingClientRect().top >= top)?.textContent?.trim() ?? ''
 }
 
-/** 연필이 여는 것: 직접 고치는 글은 편집기, 말로 먼저인 글은 말로 적는 칸. 폰에서는 원문을 고치지 않아 모두 말로 한다 */
-export const pencilOpens = (way: ReturnType<DocsModel['way']>, phone: boolean): 'edit' | 'words' | 'read' => (!way || way.way === 'read' ? 'read' : phone || way.way === 'words' ? 'words' : 'edit')
+/** 연필이 여는 것: 고칠 수 있는 글이면 모두 편집기 (12/27 통일안). 폰에서는 원문을 고치지 않아 말로 한다 */
+export const pencilOpens = (way: ReturnType<DocsModel['way']>, phone: boolean): 'edit' | 'words' | 'read' => (!way || way.way === 'read' ? 'read' : phone ? 'words' : 'edit')
 
-/** 글 한 장, 또는 파일 하나의 미리 보기 (명세 133). 연필은 그 글을 고치는 방식(core docWay)대로 움직인다 */
+/** 글 한 장, 또는 파일 하나의 미리 보기 (명세 133). 고칠 수 있는 글(core docWay)이면 연필은 글 전체를, 고른 글의 「수정」은 그 자리를 연다 */
 export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: DocsModel; path: string; from?: string; /** 내 차례에서 온 확인할 것의 번호 */ at?: string; rightOpen: boolean; onSaved(m: string): void }) {
   const file = useQuery({ queryKey: qk.appDocFile(path, from), queryFn: () => appDocsApi.file(path, from), staleTime: 30_000 })
   const chats = useChats(model.admin), phone = usePhone()
@@ -74,7 +75,7 @@ export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: 
   // ---------- 고치기 ----------
   const [asking] = useState(() => editAsked(path)), scroll = useRef<HTMLDivElement>(null)
   useEffect(doneAsking, [])
-  const [mode, setMode] = useState<'read' | 'edit' | 'words'>(asking ? (phone ? 'words' : asking.how) : 'read'), [line, setLine] = useState(asking?.line), [compare, setCompare] = useState<Compare | null>(null)
+  const [mode, setMode] = useState<'read' | 'edit' | 'words'>(asking ? (phone ? 'words' : asking.how) : 'read'), [line, setLine] = useState(asking?.line), [spot, setSpot] = useState<Spot>(), [compare, setCompare] = useState<Compare | null>(null)
   const draft = useDrafts().find((d) => d.path === path), source = row?.sources[0]
   const way = model.way(path, row?.spec), canEdit = !!way && way.way !== 'read', saved = writeOn(from ? model.writes.filter((w) => w.from === from) : model.writes, path), said = from ? undefined : checkOn(model.checks, path, 'words')
   const opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined }), [model, path])
@@ -82,19 +83,23 @@ export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: 
   const course = from ? null : model.course(path)
   const show = (c: Compare) => { setMode('read'); setCompare(c) }
   // 소개 화면에서 연필로 왔으면 그 글로 돌아간다
-  const home = model.routeOf(path), closeWords = () => { if (asking?.back && home.page === 'about') go(home); else setMode('read') }
+  const home = model.routeOf(path), leave = () => { if (asking?.back && home.page === 'about') go(home); else { setSpot(undefined); setMode('read') } }
   const edit = () => {
     if (from) { flash(t('에이전트가 쓰고 있는 초안입니다. 그 대화에서 고쳐 달라고 말해 주세요', 'An agent is writing this draft. Ask for the change in that conversation')); return }
-    setLine(lineAt(scroll.current)); setCompare(null); setMode(pencilOpens(way, phone))
+    setLine(lineAt(scroll.current)); setSpot(undefined); setCompare(null); setMode(pencilOpens(way, phone))
   }
+  // 한 곳만 고치기: 고른 글의 「수정」과 빈 칸의 「쓰기」. 쓰던 글이 있으면 그 글에서 자리를 찾는다
+  const spots = !phone && !from && canEdit && row?.trusted !== false && text0 !== null, bodyNow = () => placeDraft(text0 ?? '', docDraft(path)).body
+  const editAt = (to: Spot) => { setSpot(to); setMode('edit') }
+  usePickEditOwner(spots && mode === 'read' && !compare ? (start, text) => { const to = pickedSpot(start, text, bodyNow(), inParts(row)); return to && (() => editAt(to)) } : null)
   // 폰: 이 글의 일은 머리줄의 ⋯에, 승인은 하단바 바로 위에 고정한다 (12/26)
   const talk = useDocTalk(attached, claims, chats), reading = phone && mode === 'read'
   useScreenBar(reading ? { title, items: [
     talks && { label: t('이 글에 대해 대화하기', 'Talk about this doc'), ui: '글의 대화', lead: Icon.sparkList, onClick: talk.start },
     model.editable && canEdit && row?.trusted !== false && text0 !== null && { label: t('고쳐 달라고 말하기', 'Ask for a change'), ui: '고치기', lead: Icon.pencil, onClick: edit },
   ] } : null)
-  if (mode === 'edit' && file.data && text0 !== null && hash !== null && canEdit && !from) return <DocEdit model={model} path={path} title={title} file={{ ...file.data, text: text0, hash }} row={row} line={line} opts={opts} onClose={() => setMode('read')} />
-  if (mode === 'words' && canEdit && !from) return <DocWords key={said?.id ?? ''} model={model} path={path} title={title} locked={locked} check={said?.state === 'running' ? undefined : said} phone={phone} onDirect={() => setMode('edit')} onClose={closeWords} onCompare={show} />
+  if (mode === 'edit' && file.data && text0 !== null && hash !== null && canEdit && !from) return <DocEdit model={model} path={path} title={title} file={{ ...file.data, text: text0, hash }} row={row} line={line} spot={spot ?? (asking?.only && line ? spotOf(bodyNow(), 0, line) : undefined)} opts={opts} rightOpen={rightOpen} attached={attached} onSaved={onSaved} onClose={leave} />
+  if (mode === 'words' && canEdit && !from) return <DocWords key={said?.id ?? ''} model={model} path={path} title={title} locked={locked} check={said?.state === 'running' ? undefined : said} phone={phone} onDirect={() => setMode('edit')} onClose={leave} onCompare={show} />
   // 앱이 쓰는 대화의 초안과 main의 글만 단추로 승인한다. 앱 밖의 초안은 그 에이전트가 쓰고 있어 앱이 적지 않는다
   const approvable = model.editable && row?.state === '승인 기다림' && row.trusted && (!from || source?.kind === 'chat')
   const again = model.editable && !from && !!row?.spec && row.trusted !== false && text0 !== null && approvableAgain(row.spec, text0)
@@ -123,7 +128,7 @@ export function DocView({ model, path, from, at, rightOpen, onSaved }: { model: 
             : file.isPending ? <article className="page-body"><Reading /></article>
             : file.isError ? <article className="page-body"><EmptyBox data-ui="읽지 못함"><p>{t('글을 읽지 못했습니다', 'Could not read the doc')}: {file.error.message}</p><TextButton onClick={() => void file.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox></article>
             : text && tab && model.raw(tab.id)?.file === path ? <OneFile model={model} tab={tab} title={title} body={text.body} opts={opts} />
-            : text ? <Body model={model} path={path} title={title} body={text.body} from={from} at={at} row={row} risk={model.risk(path, from)} held={held} chats={chats} act={/* 폰의 머리줄에는 자리가 없어 속성 줄 끝에 둔다 */ phone && !from && talks && <EntrustButton model={model} row={row} />} course={course && row?.spec ? { opts, model, path, spec: row.spec, course, held, repo: repoFor(model, held, chats), file: { text: text0, hash }, onCompare: show } : null} again={again} />
+            : text ? <Body model={model} path={path} title={title} body={text.body} from={from} at={at} row={row} risk={model.risk(path, from)} held={held} chats={chats} act={/* 폰의 머리줄에는 자리가 없어 속성 줄 끝에 둔다 */ phone && !from && talks && <EntrustButton model={model} row={row} />} course={course && row?.spec ? { opts, model, path, spec: row.spec, course, held, repo: repoFor(model, held, chats), file: { text: text0, hash }, onCompare: show } : null} again={again} onWrite={spots ? (n) => editAt({ n, i: 0 }) : undefined} />
             : file.data.text === null ? <article className="page-body"><Empty>{t('글이 아니거나 너무 큰 파일이라 미리 보지 않습니다', 'Not text, or too large to preview')}</Empty></article>
             : <CodeView path={path} text={file.data.text} />}
         </div>
@@ -157,7 +162,7 @@ export function conditionItem(spec: SpecDoc | null | undefined): RenderOptions['
   }
 }
 
-function Body({ model, path, from, at, title, body, row, risk, held, chats, act, course, again }: { again: boolean; act: ReactNode; course: CourseProps | null; from: string | undefined; at: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
+function Body({ model, path, from, at, title, body, row, risk, held, chats, act, course, again, onWrite }: { again: boolean; onWrite: ((n: number) => void) | undefined; act: ReactNode; course: CourseProps | null; from: string | undefined; at: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
   const spec = row?.spec, opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined, item: conditionItem(spec) }), [model, path, spec])
   const repo = repoFor(model, held, chats)
   const linked = useMemo(() => (spec ? evidenceLinks(withoutRepeats(body), model, repo) : body), [spec, body, model, repo])
@@ -175,7 +180,7 @@ function Body({ model, path, from, at, title, body, row, risk, held, chats, act,
       <DoneCheck model={model} path={path} row={row} from={from} />
       {spec && !from && <Uncounted model={model} path={path} spec={spec} />}
       {row && canReopen(model, row, from) && <Reopen path={path} row={row} />}
-      {report && spec ? <SpecParts key={path} answer={{ model, path, from, chat: chatOf(held) }} report={report} spec={spec} risk={risk} opts={opts} course={course} again={again} facts={!spec.archived && <OwnFacts spec={spec} risk={risk} recheck={<Recheck model={model} path={path} from={from} row={row} />} />} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}
+      {report && spec ? <SpecParts key={path} answer={{ model, path, from, chat: chatOf(held) }} report={report} spec={spec} risk={risk} opts={opts} course={course} again={again} onWrite={onWrite} facts={!spec.archived && <OwnFacts spec={spec} risk={risk} recheck={<Recheck model={model} path={path} from={from} row={row} />} />} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}
       {about && <GuideDecisions about={about} />}
     </article>
   )
@@ -227,7 +232,7 @@ function DocFacts({ model, path, from, file, row, held, chats, kind, locked, way
     else if (r) flash(t('승인을 취소했습니다', 'Approval withdrawn'))
   }
   return <div className="note-info about-info ad-info" data-ui="앱 문서 정보">
-    {row && s && fields && mayEdit ? <FrontForm key={file.hash} model={model} path={path} file={file} spec={s} onClose={() => setFields(false)} /> : row && s && <InfoFacts label={t('속성', 'Properties')} ui="속성"
+    {row && s && fields && mayEdit ?<FrontForm key={file.hash} model={model} path={path} file={file} spec={s} onClose={() => setFields(false)} /> : row && s && <InfoFacts label={t('속성', 'Properties')} ui="속성"
       act={mayEdit && <IconButton sm data-ui="속성 고치기" className="tip-end" data-tip={t('속성 수정', 'Edit properties')} aria-label={t('속성 수정', 'Edit properties')} onClick={() => setFields(true)}>{Icon.pencil}</IconButton>} rows={[
       ['상태', t('상태', 'Status'), (row.state || s.end) && <StateTags row={row} />],
       ['영역', t('영역', 'Areas'), row.area.length > 0 ? <AreaTags model={model} area={row.area} tab={s.kind === 'goal' ? 'goals' : 'specs'} /> : none],
@@ -264,7 +269,7 @@ export const editWords = (locked: boolean, spec: SpecDoc | undefined, way: Retur
 /** 내가 고치는 방식과 까닭: 연필의 툴팁, 읽기만인 글은 잠금 스위치의 툴팁 */
 export const wayWords = (w: NonNullable<ReturnType<DocsModel['way']>>): string => {
   const why = w.why && WHY[w.why]
-  return w.way === 'direct' ? t('바로 고칩니다', 'opens the editor') : w.way === 'words' ? `${t('바꿀 것을 말로 적어 맡깁니다', 'Say what to change and an agent drafts it')}${why ? `. ${why}` : ''}` : `${t('읽기만 합니다', 'Read only')}. ${why ?? ''}. ${t('틀린 곳은 「에이전트 대화」에서 말합니다', 'Report mistakes in the agent conversation')}`
+  return w.way !== 'read' ? t('글 전체를 고칩니다. 한 곳만이면 글을 고릅니다', 'opens the whole doc. For one place, select its text') : `${t('읽기만 합니다', 'Read only')}. ${why ?? ''}. ${t('틀린 곳은 「에이전트 대화」에서 말합니다', 'Report mistakes in the agent conversation')}`
 }
 
 function PathValue({ path, from }: { path: string; from?: string }) {

@@ -7,6 +7,7 @@ import { useChatList } from './AgentChatParts'
 import { APP_RID, appDocsApi, CENTRAL_RID } from './api'
 import { AttachBox, PickActions } from './PickBox'
 import { appDocOpen, usePickChat } from './pickChat'
+import { pickEditNow } from './pickEdit'
 import { placeOfPick, type Place } from './pickedRange'
 import { qk } from './queries'
 import { RecordMenu } from './RecordMenus'
@@ -17,7 +18,10 @@ const TYPING = 'input, textarea, [contenteditable="true"]'
 /** 자기 메뉴가 있거나 글을 고르는 뜻이 다른 곳 */
 const OWN_MENU = `${TYPING}, button, .note-ask, .cn-edit, .ob-scroll, .pdf-area, .xterm, .record-menu, .popover, [data-ui="대화 줄들"], [data-feedback-ui]`
 
-interface PagePicked { x: number; y: number; text: string; owner: HTMLElement; /** 어느 화면의 글인지 (에이전트가 받는 자리) */ from: string }
+/** 앱 문서의 편집기에서 고른 글도 읽을 때처럼 대화에 붙인다 (12/27 통일안). 다른 편집기는 자기 메뉴가 있다 */
+const inDocEditor = (el: Element) => !!el.closest('.cn-edit') && !!el.closest('[data-ui="앱 문서 글"]')
+
+interface PagePicked { x: number; y: number; text: string; owner: HTMLElement; /** 고른 글이 시작하는 곳 */ start: HTMLElement; /** 어느 화면의 글인지 (에이전트가 받는 자리) */ from: string }
 
 /** 지금 고른 글. 자기 메뉴가 있는 곳 · 입력칸 · 피드백 모드면 null */
 export function readPagePick(): PagePicked | null {
@@ -25,13 +29,14 @@ export function readPagePick(): PagePicked | null {
   const text = s?.toString().trim()
   if (!s?.rangeCount || !text || document.body.classList.contains('feedback-on')) return null
   // 입력칸 안에서 고르면 크롬은 anchorNode로 그 칸의 바깥 요소를 준다. 초점이 있는 칸으로 가린다
-  if (document.activeElement?.closest(TYPING)) return null
+  const active = document.activeElement
+  if (active?.closest(TYPING) && !inDocEditor(active)) return null
   const range = s.getRangeAt(0)
   const at = (n: Node) => (n instanceof HTMLElement ? n : n.parentElement)
   const start = at(range.startContainer), end = at(range.endContainer), owner = at(range.commonAncestorContainer)
-  if (!start || !end || !owner || start.closest(OWN_MENU) || end.closest(OWN_MENU)) return null
+  if (!start || !end || !owner || [start, end].some((x) => x.closest(OWN_MENU) && !inDocEditor(x))) return null
   const { left, bottom } = range.getBoundingClientRect()
-  return { x: left, y: bottom, text: text.slice(0, 4000), owner, from: screenLine() }
+  return { x: left, y: bottom, text: text.slice(0, 4000), owner, start, from: screenLine() }
 }
 
 /** 대화를 찾을 곳: 프로젝트 화면은 그 프로젝트, 지식 · 지도 · 논문은 지식, 앱 문서의 글 한 장은 앱 고치기(열 수 있는 앱이면), 그 밖은 중앙 */
@@ -72,9 +77,10 @@ function PagePickAt({ got, open, setGot, setOpen }: { got: PagePicked | null; op
   }} />
 }
 
-/** 받을 대화가 하나도 없으면 메뉴를 띄우지 않는다 */
+/** 고칠 수도 없고 받을 대화도 하나 없으면 메뉴를 띄우지 않는다 */
 function PageMenu({ rid, pick, onAttach, onClose }: { rid: string; pick: PagePicked; onAttach(): void; onClose(): void }) {
-  const chat = usePickChat(rid)
-  if (chat.loading || (!chat.canNew && !chat.list.length)) return null
-  return <RecordMenu anchor={pick} owner={pick.owner} onClose={onClose}><PickActions onAttach={onAttach} /></RecordMenu>
+  const chat = usePickChat(rid), [edit] = useState(() => pickEditNow()?.(pick.start, pick.text) ?? null)
+  const can = !chat.loading && (chat.canNew || chat.list.length > 0)
+  if (!can && !edit) return null
+  return <RecordMenu anchor={pick} owner={pick.owner} onClose={onClose}><PickActions onEdit={edit ? () => { onClose(); window.getSelection()?.removeAllRanges(); edit() } : undefined} onAttach={can ? onAttach : undefined} /></RecordMenu>
 }

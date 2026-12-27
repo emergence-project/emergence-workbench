@@ -26,6 +26,7 @@ import { lastError, loginError } from './agentLastError.js'
 import type { AccountKey } from './nextAccounts.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { t } from './i18n.js'
+import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
 import { AUTO_SEND_MAX, centralBrief } from './centralBrief.js'
 import { sandboxReady } from './agentIsolation.js'
@@ -35,6 +36,7 @@ import { RECHECK_MS } from './agentCi.js'
 import { lastCrash } from './agentCrash.js'
 import { noteCrash } from './appHistory.js'
 import { clip } from './agentPolicy.js'
+import { answerHead, type ReviewDoubt } from './agentCentralReview.js'
 import { unseenNames } from './specMerge.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
 import { keepWakes, loudWakes, restoreWakes, wakeTextOf, wakesOf, type Wake, type WakeState } from './agentCentralWake.js'
@@ -344,10 +346,11 @@ export class CentralChats extends TalkChats {
     return c
   }
 
-  /** 깊은 검토가 끝났다 (agentCentralReview.ts): 확인된 것 · 보류로 거절한 합치기 · 실패만 중앙을 깨운다 */
-  protected override reviewed(c: Stored, found: string[], error?: string, unseen: readonly string[] = []): void {
-    if (this.takesReview(c, found, error, unseen)) return // 맡긴 명세의 조각 (agentEntrust.ts)
-    this.note(c.id, { kind: 'review', text: found.join('\n'), ...(error && { log: error }), ...(unseen.length && { unseen: unseenNames(unseen) }) }, `review:${c.id}:${this.w().seen.size}`)
+  /** 깊은 검토가 끝났다 (agentCentralReview.ts): 확인된 것 · 깨끗하다고 볼 수 없는 것 · 보류로 거절한 합치기 · 실패만 중앙을 깨운다 */
+  protected override reviewed(c: Stored, found: string[], error?: string, unseen: readonly string[] = [], doubt?: ReviewDoubt): void {
+    if (this.takesReview(c, found, error, unseen, doubt)) return // 맡긴 명세의 조각 (agentEntrust.ts)
+    this.note(c.id, { kind: 'review', text: found.join('\n'), ...(error && { log: error }), ...(unseen.length && { unseen: unseenNames(unseen) }),
+      ...(doubt?.unread.length && { unread: doubt.unread.map(answerHead).join('\n  ') }), ...(doubt?.dropped.length && { dropped: doubt.dropped.join('\n') }) },`review:${c.id}:${this.w().seen.size}`)
   }
 
   /** 고위험 PR을 앱이 저절로 합치지 않았다 (agentFeedbackTick.ts, 12/1): 중앙이 독립 검토와 브리핑을 시작하게 깨운다 */
@@ -417,7 +420,7 @@ export class CentralChats extends TalkChats {
           // CI 줄을 거둔 PR(합치지 않고 닫음)은 다시 열어 합칠 때만 바뀐다: 드물게 묻는다
           if (!k.ci) { if (Date.now() - (this.ciAsked.get(k.id) ?? 0) < RECHECK_MS) continue; this.ciAsked.set(k.id, Date.now()) }
           const m = await app.prMerged(k.worktree, k.branch, k.pr.number)
-          if (m) { k.merged = m.sha || 'merged'; this.touch(k) }
+          if (m) { prLanded(k, m.sha); this.touch(k) }
         }
         if (k.merged) { if (!live) this.note(k.id, { kind: 'merged' }, `merged:${k.id}`); continue }
         if (!k.ci || !k.pr || !k.worktree || !k.branch) continue

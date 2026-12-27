@@ -129,6 +129,9 @@ export function PaperCard({ paper: p, ctx, on, at, onClick, classify }: { paper:
   )
 }
 
+/** 표지를 그리는 가장 작은 폭(--pl-cover-width): 좁은 카드에서 그린 표지가 카드가 넓어진 뒤 흐려지지 않게 */
+const COVER = 112
+
 /** 카드 표지: 이 맥에 PDF가 있으면 첫 쪽(화면에 들어올 때 그린다), 없으면 저널 · 연도. 클라우드의 PDF는 표지 때문에 받지 않는다 */
 function PaperCover({ paper }: { paper: PaperRow }) {
   const canvas = useRef<HTMLCanvasElement>(null)
@@ -149,7 +152,7 @@ function PaperCover({ paper }: { paper: PaperRow }) {
         const doc = await loading.promise
         const page = await doc.getPage(1)
         const vp0 = page.getViewport({ scale: 1 })
-        const vp = page.getViewport({ scale: (el.clientWidth * window.devicePixelRatio) / vp0.width })
+        const vp = page.getViewport({ scale: (Math.max(el.clientWidth, COVER) * window.devicePixelRatio) / vp0.width })
         el.width = vp.width; el.height = vp.height
         const g = el.getContext('2d')
         if (!g || cancelled) return
@@ -163,7 +166,7 @@ function PaperCover({ paper }: { paper: PaperRow }) {
   return (
     <span className={`pl-cover${drawn ? ' drawn' : ''}`} aria-hidden>
       {paper.pdf.where === 'local' && <canvas ref={canvas} />}
-      {!drawn && <span className="pl-cover-text">{paper.venue || <span className="ico">{Icon.papers}</span>}{paper.year ? `${paper.venue ? ' · ' : ' '}${paper.year}` : ''}</span>}
+      {!drawn && <span className={`pl-cover-text${paper.venue ? ' has-venue' : ''}`}><span className="ico">{Icon.papers}</span>{paper.venue && <span className="pl-cover-venue">{paper.venue}{paper.year ? ' ·' : ''}</span>}{paper.year ? ` ${paper.year}` : ''}</span>}
     </span>
   )
 }
