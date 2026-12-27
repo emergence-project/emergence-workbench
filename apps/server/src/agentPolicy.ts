@@ -15,6 +15,7 @@ import { sharedDeny, withSharedNote } from './appSharedFile.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
 import { outsideRead, placer, readRoots, wallDenied, wallGlob, writePlace } from './agentPlaces.js'
 import { lockedWrite } from './agentLockedWrite.js'
+import { onlyMentions } from './agentOnlyMentions.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical, lineCritical } from './critical.js'
 import { siteClosed, type NetCtx } from './envNet.js'
@@ -166,10 +167,8 @@ export function describeStep(ctx: Pick<PolicyCtx, 'rid' | 'scope' | 'repo'>, too
   return { tool, summary: clip(JSON.stringify(input), 160) }
 }
 
-/**
- * 앱 고치기 대화에서 에이전트가 직접 하지 않는 명령: 올리기 · PR · 합치기는 앱이(app_submit · app_merge, 합치기 설정),
- * 실사용 앱 서비스는 사용자가 다룬다. 나머지(시험 · 형식 검사 · 화면 그림 · 커밋 · main 받기)는 작업 폴더에서 돌린다.
- */
+// 앱 고치기 대화에서 에이전트가 직접 하지 않는 명령: 올리기 · PR · 합치기는 앱이(app_submit · app_merge, 합치기 설정),
+// 실사용 앱 서비스는 사용자가 다룬다. 나머지(시험 · 형식 검사 · 화면 그림 · 커밋 · main 받기)는 작업 폴더에서 돌린다.
 // git과 하위 명령 사이의 전역 옵션(-C <폴더> · -c k=v · --no-pager)을 건너뛴다: `git -C . push`가 비켜 가지 않게
 // 옵션 한 낱말은 한 가지로만 읽힌다(-C · -c 뒤 낱말은 값, 그 밖의 -x · --x 는 옵션): 여러 갈래로 읽히면 옵션 수만큼 곱절로 되짚어 서버가 멈춘다 (11/30 검토, critical.ts 의 합치기와 같은 꼴)
 export const APP_OWNED = /\bgit(?:\s+(?:-[Cc]\s+\S+|-(?![Cc](?:\s|$))-?[A-Za-z0-9][\w-]*(?:=\S+)?))*\s+(push|worktree)\b|\bgh\s+(pr|release|repo|workflow|api)\b|\bservice:|\bapp:box\b|\blaunchctl\b/
@@ -249,7 +248,8 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
   if (tool === 'Bash') {
     const cmd = str(input.command)
     // cat 이 받는 확실한 히어독의 본문(메모에 든 글)은 명령이 아니다 (11/26): 빼고 본다. python 본문은 빼지 않는다 (코드가 그 글을 돌릴 수 있다)
-    if (APP_OWNED.test(heredocBodiesRemoved(cmd))) {
+    // 격리와 읽기 벽이 선 대화(맥)는 그 낱말을 말하기만 하는 것이 분명한 줄을 막지 않는다 (12/26, agentOnlyMentions.ts)
+    if (APP_OWNED.test(heredocBodiesRemoved(cmd)) && !(ctx.sandboxed?.() && ctx.sandboxUp?.() && ctx.wall?.() && onlyMentions(cmd))) {
       return {
         kind: 'deny',
         reason: t('올리기 · PR · 합치기와 앱 서비스는 앱이 맡습니다', 'Pushing, PRs, merging and the app service are left to the app'),

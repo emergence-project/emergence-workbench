@@ -4,6 +4,8 @@ import type { Stored } from './agentChats.js'
 import { t } from './i18n.js'
 import { cut, kidReport, lastReport, nudgedLast, stateWord, tail } from './agentCentralDigest.js'
 import { crashesOf, crashLines, lastCrash } from './agentCrash.js'
+import { appHistory, crashErrorId } from './appHistory.js'
+import { sameError } from './appHistoryRead.js'
 import { criticalOf, waitingCard } from './agentKid.js'
 import { pendingWait } from './agentJobs.js'
 
@@ -71,6 +73,8 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
         const n = crashesOf(k.items).length
         ko.push(`「${k.title}」 비정상 종료${n > 1 ? ` (${n}번째)` : ''}`)
         lines.push(...crashLines(k.id, k.items, x))
+        const same = sameError(appHistory(), crashErrorId(x.text))
+        if (same) lines.push(same)
         if (k.parent !== centralId) lines.push('not your sub-conversation: tell the user, or open an app sub-conversation for an app bug. chat_send it only when it must go on without the user.')
         continue
       }

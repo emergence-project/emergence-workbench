@@ -22,7 +22,7 @@ import { seedChanges, seedBlockHistory, seedNoteHistory } from './changes.mjs'
 import { endTaskDocs, openMain, seedTaskDocs } from './task-docs.mjs'
 import { seedOutputTask, seedTaskList } from './task-list.mjs'
 import { seedVerification } from './verification.mjs'
-import { appDocsReply, entrustReply, specClaimsReply } from './app-docs.mjs'
+import { appDocsReply, entrustReply, historyReply, specClaimsReply } from './app-docs.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 import { showOlder } from './chat-older.mjs'
 import { showStopped } from './chat-stopped.mjs'
@@ -163,7 +163,8 @@ try {
     return page
   }
   /** 앱 문서(명세 133)는 실제 저장소의 글이 아니라 예제 글로 찍는다. 화면마다의 page.unrouteAll에 지워지지 않게 context에 건다. 이름에 -reader가 든 화면은 관리자 앱이 아닌 앱, -offline은 GitHub에 닿지 못한 앱 */
-  const appDocsOn = async (page) => { await claimsOn(page); await docsOn(page); await entrustOn(page) }
+  const appDocsOn = async (page) => { await claimsOn(page); await docsOn(page); await entrustOn(page); await historyOn(page) }
+  const historyOn = (page) => page.context().route(/\/api\/app-history\/errors(\?|$)/, (route) => route.fulfill(historyReply(new URL(route.request().url()), { en: options.lang === 'en' })))
   const entrustOn = (page) => page.context().route(/\/api\/entrust(\/unread)?$/, (route) => { const reply = entrustReply({ en: options.lang === 'en', screen: current }); return route.fulfill(route.request().url().endsWith('/unread') ? { json: { at: reply.json.report?.to ?? null, wait: reply.json.run?.hold ? { at: reply.json.run.from, why: reply.json.run.hold } : null } } : reply) })
   const claimsOn = (page) => page.context().route(/\/api\/agent-work\/specs$/, (route) => route.fulfill(specClaimsReply({ en: options.lang === 'en', chat: appchat })))
   const docsOn = (page) => page.context().route(/\/api\/app-docs(\/|\?|$)/, (route) => {
@@ -217,6 +218,7 @@ try {
   if (!pw.ok) problems.push(`예제의 앱 비밀번호를 정하지 못함 (${pw.status})`)
   let soloNow = false
   let wasBlocks = false
+  let wasAgain = false
   for (const [name, hash, ui, click] of SCREENS) {
     current = name
     // 앞 화면이 되돌리지 못하고 끝났으면 여기서 되돌린다
@@ -258,6 +260,9 @@ try {
     // 노트 블록 (명세 123): 메뉴 · 고치는 중이 같은 노트의 뒤 화면에 남지 않게, 앞뒤로 새로 연다
     if (name.startsWith('note-blocks') || wasBlocks) await page.goto('about:blank')
     wasBlocks = name.startsWith('note-blocks')
+    // 같은 명세를 다른 상태로 보인다 (명세 146): 앞뒤로 새로 연다
+    if (name.includes('-approve-again') || wasAgain) await page.goto('about:blank')
+    wasAgain = name.includes('-approve-again')
     if (/^task-doc/.test(name)) {
       if (name === 'task-doc-ask-main') try { await openMain(base, rid) } catch (e) { problems.push(`${name}: 주 대화를 열지 못함 (${e.message})`) }
       if (name === 'task-doc-judge') await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})
@@ -294,6 +299,7 @@ try {
     if (name === 'project-fold2') { await page.setViewportSize({ width: 1000, height: options.viewport.height }); await page.goto('about:blank') }
     if (name === 'agent-work-note-narrow') { await page.setViewportSize({ width: 1100, height: options.viewport.height }); await page.goto('about:blank') }
     if (name === 'feedback-proposals-narrow') { await page.setViewportSize({ width: 1060, height: options.viewport.height }); await page.goto('about:blank') }
+    if (name === 'subjects-papers-cards-phone') { await page.setViewportSize({ width: 390, height: 844 }); await page.goto('about:blank') }
     if (name === 'project-wide') { await page.setViewportSize({ width: 1600, height: options.viewport.height }); await page.goto('about:blank') }
     // 지운 노트 (12/7): 예제 프로젝트의 workbench/.trash에 지운 노트 기록 여덟을 넣고 새로 연다. 찍은 뒤 지운다
     if (name === 'project-notes-trash') {
@@ -1386,6 +1392,7 @@ try {
       await page.locator('[data-ui="방 관리 사람"][data-ui-item="Codex"] [data-ui="방 사람 권한"]').hover({ timeout: 10_000 }).catch(() => problems.push(`${name}: 권한 알약에 마우스를 올리지 못함`))
       await page.locator('.tip-layer').filter({ visible: true }).waitFor({ timeout: 5_000 }).catch(() => problems.push(`${name}: 툴팁이 뜨지 않음`))
     }
+    if (name === 'subjects-papers-cards-phone' && await page.evaluate(() => [...document.querySelectorAll('.pl-cards, .pl-cards *')].some((el) => el.getBoundingClientRect().right > window.innerWidth + 1))) problems.push(`${name}: 카드나 칩이 옆으로 넘친다`)
     await page.screenshot({ path: path.join(out, `${name}.png`) })
     // 칸보다 긴 내용 (12/6 사용자 결정 「더 보기로 통일」): 접힌 위젯은 내리지 않고, 잘린 것이 있으면 머리줄에 「더 보기」가 있다.
     // 찍은 뒤에 본다(펴면 화면이 내려가 그림이 바뀐다). 첫 「더 보기」를 눌러 펴면 그 위젯만 칸 안에서 내리고(끝에서 페이지로 넘기지 않음) 머리줄은 내리는 상자 밖이다. 다시 눌러 접는다
@@ -1486,7 +1493,7 @@ try {
     if (name === 'home-layout' || name === 'home-layout-add') await page.goto('about:blank')
     if (name === 'home-fold2') await page.setViewportSize(options.viewport)
     if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2' || name === 'home-recommend') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
-    if (name === 'project-fold2' || name === 'project-wide' || name === 'agent-work-note-narrow' || name === 'feedback-proposals-narrow') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
+    if (name === 'project-fold2' || name === 'project-wide' || name === 'agent-work-note-narrow' || name === 'feedback-proposals-narrow' || name === 'subjects-papers-cards-phone') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
     if (name === 'agent-central-work-rest') await page.goto('about:blank') // 펼친 목록이 다음 화면에 남지 않게
     if (name === 'project-notes-trash') {
       for (let i = 1; i <= 8; i++) fs.rmSync(path.join(researches[0].path, 'workbench', '.trash', `shots-trash-${i}`), { recursive: true, force: true })
@@ -1567,7 +1574,7 @@ try {
       current = name
       // 처음 여는 화면은 앱을 새로 읽을 때만 정해진다: 앞 화면에서 주소만 바꾸면 홈이 열린다
       // 맡긴 명세의 답은 장면마다 다르다: 주소가 같으면 앞 장면에서 받은 것이 남는다 (뒤 장면에도)
-      if (hash === '#/' || name.startsWith('phone-docs-entrust-') || name === 'phone-docs-check-unsure' || name === 'phone-docs-todo') await phone.goto('about:blank')
+      if (hash === '#/' || name.startsWith('phone-docs-entrust-') || name === 'phone-docs-check-unsure' || name === 'phone-docs-todo' || name === 'phone-docs-approve-again' || name === 'phone-docs-spec-parts') await phone.goto('about:blank')
       if (name === 'phone-app-box') await phone.route(/\/api\/app-box$/, (route) => route.fulfill({ json: { state: 'cannot', chats: 0, why: options.lang === 'en' ? 'Turn it on at the computer the app runs on. This device then disconnects, and only the QR code on that computer links it again' : '앱이 도는 컴퓨터 앞에서 켜 주세요. 켜면 이 기기는 끊기고, 그 컴퓨터의 QR로만 다시 이을 수 있습니다' } }))
       // 실제 폰은 Tailscale로 들어와 앱이 도는 컴퓨터의 화면이 아니다
       if (name === 'phone-ai-key-dialog') await phone.route(/\/api\/app-password$/, (route) => route.fulfill({ json: { state: 'set', here: false } }))

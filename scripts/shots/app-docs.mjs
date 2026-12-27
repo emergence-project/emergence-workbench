@@ -49,7 +49,8 @@ function sample(en) {
     // 맡은 이가 없는 승인한 명세와, 앱 밖 에이전트가 멈춘 명세 (PR 4)
     '.agents/specs/14-list-export.md': spec({ n: 14, area: [3], asks: ask(1, w('표를 어떤 파일로 받을까요?', 'Which file type should the table use?'), w('받은 표를 다른 앱에서 바로 여는 사람이 많다.', 'Most people open the table in another app.'), [['CSV', w('어느 앱에서나 열린다. 글자 모양은 빠진다.', 'Opens anywhere. Loses text styles.')], ['XLSX', w('글자 모양이 남는다. 만드는 데 더 걸린다.', 'Keeps text styles. Takes longer to make.')]]), goal: '2026-12-01-fast-lists', ok: '2026-12-18', title: w('목록을 표로 내보낸다', 'Export a list as a table'), text: w('보이는 목록을 그대로 표로 받는다.', 'Get the list on screen as a table.'), conds: [[w('받은 표의 줄 수가 목록과 같다(시험).', 'The table has as many rows as the list (test).')]] }),
     '.agents/specs/15-list-keys.md': spec({ n: 15, area: [3, 5], goal: '2026-12-01-fast-lists', ok: '2026-12-15', title: w('자판으로 목록을 오르내린다', 'Move through lists with the keyboard'), text: w('마우스 없이 줄을 고른다.', 'Pick a row without the mouse.'), conds: [[w('화살표로 줄이 옮겨진다(시험).', 'Arrow keys move the row (test).')]] }),
-    '.agents/specs/10-one-counter.md': spec({ n: 10, area: [5], goal: '2026-12-10-clear-turns', title: w('기다리는 수를 한 자리에서 센다', 'Count what is waiting in one place'), text: w('같은 수가 화면마다 다르게 보이지 않는다.', 'The same number is shown everywhere.') }),
+    // 승인하기 전의 물음: 「4 정할 것」에서 바로 답한다
+    '.agents/specs/10-one-counter.md': spec({ n: 10, area: [5], asks: ask(1, w('끝난 일도 셀까요?', 'Count finished work too?'), w('끝난 일을 세면 수가 줄지 않는다.', 'The number would not go down.'), [[w('기다리는 일만', 'Waiting only'), w('할 일이 없으면 수가 없다.', 'No number when nothing waits.')], [w('모두', 'Everything'), w('한 일도 보인다.', 'Shows finished work too.')]]),goal: '2026-12-10-clear-turns', title: w('기다리는 수를 한 자리에서 센다', 'Count what is waiting in one place'), text: w('같은 수가 화면마다 다르게 보이지 않는다.', 'The same number is shown everywhere.') }),
     '.agents/specs/archive/9-first-list.md': spec({ n: 9, area: [0], goal: '2026-12-01-fast-lists', ok: '2026-12-02', title: w('목록의 첫 모양을 정한다', 'Settle the first shape of lists'), text: w('목록이 한 모양이 된다.', 'Lists share one shape.'), conds: [[w('네 화면이 같은 부품을 쓴다(시험).', 'Four screens share one part (test).'), true, done]] }) + '\n끝: 2026-12-08, 이룸\n',
     '.agents/notes/README.md': `# ${w('작업 기록', 'Working notes')}\n`,
     '.agents/notes/2026-12-20-list-speed.md': `# ${w('목록이 열리는 시간을 잰 값', 'How long lists take to open')} (2026-12-20)\n\n| ${w('줄', 'Rows')} | ${w('시간', 'Time')} |\n|---|---|\n| 100 | 0.1 s |\n| 1000 | 0.8 s |\n`,
@@ -118,11 +119,28 @@ function writesOf(screen, files, en) {
   }
 }
 
+/** /api/app-history/errors의 답 (지어낸 오류). 글은 서버(appHistoryRead.ts)가 만드는 꼴과 같다 */
+export function historyReply(url, { en = false } = {}) {
+  const device = en ? 'Sample computer' : '예제 컴퓨터', row = (id, kind, title, count, last, state, pr) => ({ id, kind, title, count, first: '2026-12-02T01:10:00.000Z', last, state, ...(pr && { pr }) })
+  const rows = [
+    row('e-3fa9c1', 'chat', 'Claude Code process exited with code 1 — Error: spawn EBADF', 7, '2026-12-24T08:41:00.000Z', 'again', 38),
+    row('e-90b2d4', 'server', "500 GET /api/library/:id: Cannot read properties of undefined (reading 'title')", 4, '2026-12-24T02:15:00.000Z', 'candidate'),
+    row('e-c07e15', 'job', en ? 'Backup: remote end hung up unexpectedly' : '백업: remote end hung up unexpectedly', 2, '2026-12-23T13:00:00.000Z', 'reported'),
+    row('e-1d68fa', 'server', '500 POST /api/outputs/:id/build: <path> not found', 12, '2026-12-19T06:22:00.000Z', 'fixed', 35),
+    row('e-e4470b', 'process', 'listen EADDRINUSE: address already in use', 1, '2026-12-11T00:05:00.000Z', 'open'),
+  ]
+  const id = url.searchParams.get('id'), found = rows.filter((r) => !id || r.id === id)
+  const text = '7번 · 처음 12/2 10:10 (앱 1a2b3c4) · 마지막 12/24 17:41 (앱 5d6e7f8) · 컴퓨터: 예제 컴퓨터\n재발: #38로 고친 뒤 2번\n마지막 글:\nClaude Code process exited with code 1\nError: spawn EBADF\n    at ChildProcess.spawn (node:internal/child_process:421:11)'
+  return { json: { device, rows: found, text: found.map((r) => `${r.id} ${r.title}`).join('\n') + (id ? `\n${text}` : '') } }
+}
+
 /** /api/app-docs*의 답. admin이 거짓이면 관리자 앱이 아닌 앱처럼 소개만 준다 */
 export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}) {
   const { files, prs, branches } = sample(en), paths = Object.keys(files)
   // 다른 에이전트가 「확인 못 함」으로 답해 확인할 것에 온 조건 (명세 137)
   if (screen.includes('-check-unsure')) { const p = '.agents/specs/11-empty-states.md'; files[p] = files[p].replace(/- 확인: 2026-12-20 · 맞음/, () => `- 확인: 2026-12-24 · 확인 못 함 · ${en ? 'It needs a look at the screens on a real phone' : '실제 휴대폰에서 화면을 눈으로 봐야 함'} · 앱이 연 확인 대화\n  - 해 보기 (초안): ${en ? 'Open an empty list on the phone. The next step fits in the screen' : '휴대폰에서 빈 목록을 열면 다음에 할 일이 화면 안에 다 보인다'} · 화면 \`#/library\``) }
+  // 12는 앱에서 승인한 명세다. 이름에 -approve-again이 들면 대화의 말로만 승인해 「앱에서 승인」이 남았다 (명세 146)
+  if (!screen.includes('-approve-again')) { const p = '.agents/specs/12-split-list.md'; files[p] = files[p].replace('**승인.** 2026-12-12, 사용자', '**승인.** 2026-12-12 앱에서 「승인」 단추를 누름 · 글 `abcdef123456`.') }
   const at = url.pathname.replace(/^\/api\/app-docs\/?/, '')
   if (at === 'tree') return admin ? { json: { commit: 'a'.repeat(40), files: [...paths, ...others].sort() } } : { status: 404, json: { error: 'none' } }
   if (at === 'reach') return { json: { agents: 5, files: 7, names: ['.agents/rules/development.md', '.agents/rules/management.md', '.agents/specs/README.md', 'CLAUDE.md', 'docs/about/agents/agent-guides.md', 'docs/about/settings/app-docs.md', 'README.md'] } }

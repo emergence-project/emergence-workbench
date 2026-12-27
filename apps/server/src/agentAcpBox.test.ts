@@ -59,6 +59,7 @@ it('격리된 대화: 이음쇠로 열고, 격리되었다고 먼저 알리고, 
   expect(r).toMatchObject({ asked: [], order: ['sandbox true true', 'session'], got: ['yes', 'decline', 'decline', 'decline', 'decline'], path: '/shim' })
   expect(r.prompt.startsWith('안내\n격리 안내')).toBe(true)
   expect(vi.mocked(codexBoxFor).mock.calls[0]![2]).toBe(path.join(dir, 'codex'))
+  expect(vi.mocked(codexBoxFor).mock.calls[0]).toHaveLength(4) // 시험 스크립트의 인자(say · trying)는 넘기지 않는다: 시험하지 않은 버전이 버전 문을 지나지 못하게
 })
 it('묶음이 걸리지 않으면 격리가 없다고 알리고 전의 길로 한 번 다시 열어, 격리 없는 대화와 똑같이 묻는다. 이은 대화는 같은 세션을 잇는다', async () => {
   const wall: CodexBox['wall'] = { closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [], write: [] }

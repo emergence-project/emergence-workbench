@@ -12,6 +12,28 @@ export const TerminalStatus = z.object({
 }).strict()
 export type TerminalStatus = z.infer<typeof TerminalStatus>
 
+/** 살아 있는 셸 하나: 화면을 떠나도 남고, 셸이 끝나거나(exit) 사용자가 끝내거나 앱 서버가 꺼지면 없어진다 */
+export const TerminalShell = z.object({
+  id: z.string(),
+  /** 연 곳의 프로젝트 (모르고 열었으면 없음) */
+  rid: z.string().optional(),
+  /** 열 때의 폴더 */
+  cwd: z.string(),
+  /** 지금 앞에서 도는 프로그램의 이름 (쉬고 있으면 셸의 이름) */
+  process: z.string(),
+  /** 셸이 아닌 프로그램이 도는 중 */
+  busy: z.boolean(),
+  /** 연 때 (ISO) */
+  started: z.string(),
+  /** ssh로 들어간 다른 기기의 보일 이름 (없으면 이 컴퓨터의 셸) */
+  device: z.string().optional(),
+}).strict()
+export type TerminalShell = z.infer<typeof TerminalShell>
+
+/** GET /terminal/shells · DELETE /terminal/shells/:id: 이 컴퓨터에 열려 있는 셸, 연 차례로 */
+export const TerminalShells = z.object({ shells: z.array(TerminalShell) }).strict()
+export type TerminalShells = z.infer<typeof TerminalShells>
+
 /** 웹소켓 /terminal/ws 화면 → 서버: 친 글자, 창 크기 */
 export const TerminalInput = z.discriminatedUnion('t', [
   z.object({ t: z.literal('in'), d: z.string().max(64 * 1024) }).strict(),
@@ -19,10 +41,10 @@ export const TerminalInput = z.discriminatedUnion('t', [
 ])
 export type TerminalInput = z.infer<typeof TerminalInput>
 
-/** 웹소켓 /terminal/ws 서버 → 화면: 셸 출력, 시작한 폴더, 셸이 끝남 */
+/** 웹소켓 /terminal/ws 서버 → 화면: 셸 출력, 이은 셸(back은 살아 있던 셸이 그동안 낸 출력), 셸이 끝남 */
 export const TerminalOutput = z.discriminatedUnion('t', [
   z.object({ t: z.literal('out'), d: z.string() }),
-  z.object({ t: z.literal('start'), cwd: z.string(), shell: z.string() }),
+  z.object({ t: z.literal('start'), id: z.string(), rid: z.string().optional(), cwd: z.string(), shell: z.string(), device: z.string().optional(), back: z.string().optional() }),
   z.object({ t: z.literal('exit'), code: z.number() }),
   z.object({ t: z.literal('error'), message: z.string() }),
 ])

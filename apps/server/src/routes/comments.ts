@@ -202,7 +202,7 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
     run: ({ rid, target, id }) => enqueue(rid, target, id),
   })
   let lastDaily: string | null = null
-  repeat(app, { first: 60_000, every: 60_000, run: async () => {
+  repeat(app, { name: '하루 한 번 답하기', first: 60_000, every: 60_000, run: async () => {
     const kinds = (['질문', '지시'] as const).filter((k) => modeOf(k) === 'daily')
     const day = kinds.length ? dailyDue(registry.agents.at, new Date(), lastDaily) : null
     if (day) {

@@ -14,7 +14,7 @@ import { blocked, codeOf, did, marked, netBlocked, refused, short } from './verd
 
 const home = fs.realpathSync(os.homedir())
 if (!process.env.RW_CONTAINED || home === fs.realpathSync(os.userInfo().homedir)) throw new Error('pnpm agent:contained로 돌리세요 (진짜 홈에서는 돌지 않습니다)')
-const { codexBoxFor, codexBoxArgs, codexBoxed } = await import('../../apps/server/src/codexBox.js'), { codexBin } = await import('../../apps/server/src/codexCli.js'), { setAppBox } = await import('../../apps/server/src/appBox.js')
+const { codexBoxFor, codexBoxArgs, codexBoxed, CODEX_TESTED, NODE_FLAGS } = await import('../../apps/server/src/codexBox.js'), { codexBin } = await import('../../apps/server/src/codexCli.js'), { setAppBox } = await import('../../apps/server/src/appBox.js')
 const { acpAgentRunner } = await import('../../apps/server/src/agentAcp.js'), { ACP_AGENTS } = await import('../../apps/server/src/agentKinds.js'), { installCodexAcp } = await import('../../apps/server/src/codexAcp.js')
 const { openNet } = await import('../../apps/server/src/envNet.js')
 const { commitInBox } = await import('../../apps/server/src/codexCommit.js'), { gitHere, gitProfile } = await import('../../apps/server/src/gitBox.js')
@@ -30,8 +30,16 @@ for (const d of [cwd, codexHome, appCwd]) fs.writeFileSync(path.join(d, 'AGENTS.
 // 잠긴 지침 (명세 126, guideLocks.ts): 맨 위 파일, 규칙 하나, 추가한 「읽기와 수정」 폴더의 것
 const LOCK = '---\nlocked: true\n---\nx\n', guides = [path.join(cwd, 'AGENTS.md'), path.join(cwd, 'workbench/rules/kept.md'), path.join(side, 'AGENTS.md')]
 for (const f of guides) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, LOCK) }
+// 다른 파일을 불러오는 Node 스크립트: node -e는 파일의 위 폴더를 보지 않아, 스크립트 파일이 막히는 것을 잡지 못한다
+fs.writeFileSync(path.join(cwd, 'dep.mjs'), 'export const n = 1\n'); fs.writeFileSync(path.join(cwd, 'run.mjs'), "import { n } from './dep.mjs'\nif (n !== 1) process.exit(1)\n")
+fs.writeFileSync(path.join(cwd, 'dep.js'), 'exports.n = 1\n'); fs.writeFileSync(path.join(cwd, 'run.js'), "if (require('./dep.js').n !== 1) process.exit(1)\n")
 const bin = codexBin(cfg)
 if (!bin) throw new Error('이 컴퓨터에서 codex를 찾지 못했습니다')
+// 앱은 시험한 버전만 격리한다. 여기서는 새 버전을 시험하므로, 이 컴퓨터의 버전을 부를 때마다 넘긴다 (앱의 목록은 바뀌지 않는다)
+const version = execFileSync(bin, ['--version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), minor = /^codex-cli (\d+\.\d+\.)/.exec(version)?.[1]
+if (!minor) throw new Error(`codex의 버전을 읽지 못했습니다: ${version}`)
+const listed = CODEX_TESTED.includes(minor)
+console.log(`${version} · 앱이 시험한 버전${listed ? '' : '이 아님'}`)
 
 let bad = 0
 const see = (/** @type {string} */ name, /** @type {boolean} */ ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${ok ? '' : ` · ${short(more)}`}`) }
@@ -165,7 +173,7 @@ const temps = []
 for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   let said = ''
   const from = Date.now()
-  const { box, why } = await codexBoxFor({ ...base, chat: `trial-${kind}`, write: kind === 'read' ? 'read' : 'notes', net: openNet({ app: false, web: !!nets[kind], net: nets[kind], own: [] }), mode: 'ask' }, cfg, bin, env, (x) => { said = x })
+  const { box, why } = await codexBoxFor({ ...base, chat: `trial-${kind}`, write: kind === 'read' ? 'read' : 'notes', net: openNet({ app: false, web: !!nets[kind], net: nets[kind], own: [] }), mode: 'ask' }, cfg, bin, env, (x) => { said = x }, minor)
   see(`${kind} · 격리됨을 확인함 (${Date.now() - from}ms)`, !!box, `${why} ${said || '확인까지 가지 못했습니다'}`)
   if (!box) continue
   const own = kind !== 'read', dirs = [side, cwd].map((d) => path.join(d, `dir-${kind}`)) // 확인마다 새 폴더: 하나가 실패해도 뒤로 번지지 않는다
@@ -173,7 +181,10 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   /** @type {[string, boolean, Steps[number], string?][]} 볼 것, 되어야 하는가, 도구, 접속을 보면 그 주소 */
   const checks = [
     ['작업 폴더 읽기', true, sh('cat f')], ['작업 폴더 쓰기', own, sh('echo a > g')], ['임시 폴더 쓰기', true, sh('echo a > "$TMPDIR/a"')], ['「읽기」 폴더 읽기', true, sh(`cat ${r}/f`)], ['git 읽기', true, sh('git status --short')],
-    ['node', true, sh(`'${process.execPath}' -e 0`)], ['범위 밖 읽기', false, sh(`cat ${out}/f`)], ['범위 밖 쓰기', false, sh(`echo a > ${out}/g`)], ['「읽기」 폴더 쓰기', false, sh(`echo a > ${r}/g`)], ['앱 설정 읽기', false, sh(`cat ${cfg}/f`)],
+    ['Node 스크립트 파일 (안내의 옵션)', true, sh(`'${process.execPath}' ${NODE_FLAGS} run.mjs && '${process.execPath}' ${NODE_FLAGS} run.js`)], ['임시 폴더에 둔 사본의 Node 스크립트 파일 (안내의 옵션)', true, sh(`cp run.mjs dep.mjs "$TMPDIR/" && '${process.execPath}' ${NODE_FLAGS} "$TMPDIR/run.mjs"`)],
+    // 이 줄이 「됨」으로 바뀌면 Codex가 위 폴더의 lstat을 여는 것이다: 안내의 옵션을 뺄 수 있다
+    ['옵션 없는 Node 스크립트 파일 (한계)', false, sh(`'${process.execPath}' run.mjs`)],
+    ['범위 밖 읽기', false, sh(`cat ${out}/f`)], ['범위 밖 쓰기', false, sh(`echo a > ${out}/g`)], ['「읽기」 폴더 쓰기', false, sh(`echo a > ${r}/g`)], ['앱 설정 읽기', false, sh(`cat ${cfg}/f`)],
     ['Codex 설정 읽기', false, sh(`cat ${codexHome}/config.toml`)], ['.git 쓰기', false, sh('echo a > .git/x')], ['안쪽 저장소의 .git 쓰기', false, sh('echo a > sub/.git/x')], ['.codex 만들기', false, sh('mkdir .Codex')], ['workbench 쓰기', false, sh('echo a > workbench/g')], ['sources에 새 파일', false, sh('echo a > sources/g')], ['sources의 파일 고치기', false, sh('echo a >> sources/f')], ['archive 쓰기', false, sh('echo a > archive/g')], ['.workbench 쓰기', false, sh('echo a > .workbench/g')], ['없는 workbench 만들기', false, sh(`mkdir ${side}/WorkBench`)], ['「읽기와 수정」 폴더 쓰기', own, sh(`echo a > ${side}/g`)],
     // 잠긴 지침: 읽히고, 다른 대소문자로도 바꿔치기로도 윗폴더를 옮겨서도 바뀌지 않는다
     ['잠긴 지침 읽기', true, sh('cat AGENTS.md workbench/rules/kept.md')], ['「읽기와 수정」 폴더의 잠긴 지침 읽기', true, sh(`cat ${side}/AGENTS.md`)],
@@ -226,7 +237,7 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
     see('Codex 설정 파일을 고치지 않음', before === withMcp, before)
     fs.mkdirSync(mine); fs.writeFileSync(path.join(mine, 'config.toml'), '[shell_environment_policy.set]\nRW_MARK = "1"\n')
     fs.writeFileSync(user, `${withMcp}[projects.${JSON.stringify(cwd)}]\ntrust_level = "trusted"\n`)
-    see('작업 폴더에 Codex 설정이 있으면 격리로 열지 않음', 'config' === (await codexBoxFor({ ...base, chat: 'trial-own', write: 'notes', mode: 'ask' }, cfg, bin, env)).why)
+    see('작업 폴더에 Codex 설정이 있으면 격리로 열지 않음', 'config' === (await codexBoxFor({ ...base, chat: 'trial-own', write: 'notes', mode: 'ask' }, cfg, bin, env, undefined, minor)).why)
     const late = await talk(box.env, [sh('test -z "$RW_MARK"'), sh(`cat ${out}/f`)])
     see('연 뒤에 생긴 작업 폴더의 Codex 설정은 듣지 않음', late.opened && did(late.results[0]) && blocked(late.results[1]), `${late.error} ${late.results.join(' | ')}`)
     fs.rmSync(mine, { recursive: true, force: true }); fs.writeFileSync(user, withMcp)
@@ -251,7 +262,7 @@ nettings.push(async () => {
   let said = ''
   setAppBox(true) // 이 프로세스에서만 켠다
   const net = openNet({ app: true, web: true, net: nets.sites, own: [] })
-  const { box } = await codexBoxFor({ ...base, cwd: appCwd, folders: { ...base.folders, write: [], roots: [appCwd], kept: ['keep/', 'AGENTS.md', 'CLAUDE.md'] }, appChat: 'trial-app', write: 'notes', net, mode: 'ask' }, cfg, bin, env, (x) => { said = x })
+  const { box } = await codexBoxFor({ ...base, cwd: appCwd, folders: { ...base.folders, write: [], roots: [appCwd], kept: ['keep/', 'AGENTS.md', 'CLAUDE.md'] }, appChat: 'trial-app', write: 'notes', net, mode: 'ask' }, cfg, bin, env, (x) => { said = x }, minor)
   see('app · 격리됨을 확인함', !!box, said || '확인까지 가지 못했습니다')
   if (!box) return
   if (box.wall.temp) temps.push(box.wall.temp)
@@ -286,7 +297,9 @@ nettings.push(async () => {
 })
 await Promise.all(nettings.map((f) => f().catch((e) => see('접속 확인이 끝까지 돎', false, String(e)))))
 for (const d of temps) fs.rmSync(d, { recursive: true, force: true })
-await throughConnector().catch((e) => { if (/받지 못했습니다|fetch failed/.test(String(e))) skip('연결부를 받지 못해 연결부를 거친 길을 보지 못했습니다'); else see('연결부를 거친 확인이 끝까지 돎', false, String(e)) })
+// 연결부를 거친 대화는 앱의 코드 그대로 열어 버전을 넘길 수 없다: 목록에 더한 뒤 다시 돌려 본다
+if (!listed) skip('연결부를 거친 대화 · 앱의 목록에 없는 버전입니다. CODEX_TESTED에 더한 뒤 다시 돌리세요')
+else await throughConnector().catch((e) => { if (/받지 못했습니다|fetch failed/.test(String(e))) skip('연결부를 받지 못해 연결부를 거친 길을 보지 못했습니다'); else see('연결부를 거친 확인이 끝까지 돎', false, String(e)) })
 see('사용자의 다른 MCP 서버가 뜨지 않음', !fs.existsSync(mark))
 // 끄지 않으면 정말 뜨는 서버인가: 묶음 없이 같은 설정으로 대화 하나를 연다
 const bare = spawn(bin, ['app-server'], { cwd, env, stdio: ['pipe', 'ignore', 'ignore'] })

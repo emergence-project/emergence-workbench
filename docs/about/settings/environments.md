@@ -81,6 +81,10 @@ code: [apps/web/src/EnvFolders.tsx, apps/web/src/envNames.ts, apps/server/src/en
   - 까닭: 명세 138의 처음 값 표에서 중앙의 도구는 앱 도구와 터미널 읽기뿐이다. 필요하면 사용자가 켠다.
   - 다시 볼 때: 중앙에서 쓰는 MCP 서버를 매번 켜게 되면.
   - 출처: `.agents/specs/138-environment-settings.md`.
+- **격리가 걸리고 환경의 폴더만 읽는 앱 고치기 대화(맥)는 올리기 · 합치기 낱말을 말하기만 하는 것이 분명한 줄을 거절하지 않는다.** (2026-12-26)
+  - 까닭: 올리지 않는 명령까지 거절되어 에이전트가 명령을 다시 썼다. 낱말로 거절하지 않고 격리에 맡기는 안은 버렸다: 이 컴퓨터의 다른 폴더로 가는 푸시와 `git worktree`는 로그인 없이 되어 격리가 막는다는 근거가 없다. 중앙이 쓰는 닫힌 목록을 더 좁혀 쓰고, 커밋 글 한 꼴을 더했다. 동작은 [명령의 OS 격리](#/about/promises/command-sandbox)에 있다.
+  - 다시 볼 때: 실행되는 명령이 말하기만 하는 줄로 읽혀 지나간 일이 생기면.
+  - 출처: 앱 피드백 2026-12-26 14:05.
 
 <!-- en -->
 - There are three environments: Central, Projects and library, and App development. Each one is a separate card. The top of the card has the environment's color, its icon, its name and the conversations that use it; the three cells below are Edit, Read and Network. The cells show how many folders you added, how many are not used, and which sites are allowed. Pressing the card opens that environment. The open environment is one frame with the same colored label, and a switch above it moves straight to another environment. The address is `#/settings/agents/environments/<central · project · app>`.
@@ -149,3 +153,7 @@ code: [apps/web/src/EnvFolders.tsx, apps/web/src/envNames.ts, apps/server/src/en
   - Why: in the table of first values in spec 138, Central has only the app tools and reading the terminal. The user turns on more when needed.
   - Revisit when: you keep turning on MCP servers for Central.
   - Source: `.agents/specs/138-environment-settings.md`.
+- **An app-fixing conversation that is inside the isolation and reads only the environment's folders (Mac) does not refuse a line that clearly only mentions words for pushing or merging.** (2026-12-26)
+  - Why: commands that push nothing were refused too, and agents wrote them again. Dropping the word check and leaving it to the isolation was rejected: a push to another folder on this computer and `git worktree` need no sign-in, so nothing shows that the isolation stops them. The closed list that the central conversation uses is narrowed further, and one form, a commit message, is added. How it behaves is in [OS isolation for commands](#/about/promises/command-sandbox).
+  - Revisit when: a command that runs is read as a line that only mentions the words.
+  - Source: app feedback 2026-12-26 14:05.

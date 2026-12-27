@@ -25,6 +25,7 @@ const READS: Names = {
   feedback_reports: ['에이전트 제안 보기', 'View agent proposals'],
   feedback_turns: ['피드백 차례 보기', 'List feedback turns'],
   gh_read: ['GitHub 읽기', 'Read GitHub'],
+  history_read: ['앱 이력 읽기', 'Read app history'],
   library_check: ['라이브러리 점검하기', 'Check library'],
   list_edit_reviews: ['수정 검토 목록 보기', 'List edit reviews'],
   list_notes: ['노트 목록 보기', 'List notes'],
