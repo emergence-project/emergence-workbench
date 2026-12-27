@@ -411,6 +411,31 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     expect(GIT_WRAPPER.every((p) => fs.statSync(p).isFile())).toBe(true)
   })
 
+  // 12/27 피드백
+  it('작업 폴더 밖의 git 폴더는 그 기록이 이 폴더를 되가리킬 때만 읽게 연다', () => {
+    const root = mk(home, 'forged'), id = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid'], git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, stdio: 'ignore' })
+    const opened = (cwd: string) => wallFor({ cwd, configDir: cfg, home, env: {}, folders: { read: [], write: [], files: [] }, tools: [], readOnly: false, platform: 'darwin', uid })!.opened.filter((d) => d.startsWith(`${root}/`) && d !== cwd)
+    const mine = (name: string, to: (cwd: string) => string) => { const cwd = mk(root, name); fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${to(cwd)}\n`); return cwd }
+    const top = mk(root, 'top'), lib = mk(root, 'lib'), tree = path.join(root, 'tree'), g = path.join(top, '.git'), priv = mk(root, 'private')
+    for (const d of [top, lib]) { git(d, 'init', '-q'); git(d, ...id, 'commit', '-q', '--allow-empty', '-m', 'a') }
+    git(top, 'worktree', 'add', '-q', tree); git(top, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'sub')
+    // 꾸민 것: 아무 폴더, 다른 저장소, 제 안의 폴더를 거쳐 다른 저장소, 다른 worktree와 하위 저장소의 자리, 링크
+    expect(opened(mine('plain', () => priv))).toEqual([])
+    expect(opened(mine('repo', () => g))).toEqual([])
+    expect(opened(mine('common', (c) => { const f = mk(c, 'fake'); fs.writeFileSync(path.join(f, 'commondir'), g); fs.writeFileSync(path.join(f, 'gitdir'), path.join(c, '.git')); return f }))).toEqual([])
+    expect(opened(mine('stolen', () => path.join(g, 'worktrees/tree')))).toEqual([])
+    expect(opened(mine('module', () => path.join(g, 'modules/sub')))).toEqual([])
+    expect(opened(mine('through', (c) => { fs.symlinkSync(priv, path.join(c, 'l')); return 'l' }))).toEqual([])
+    const link = mk(root, 'link'); fs.symlinkSync(g, path.join(link, '.git')); expect(opened(link)).toEqual([])
+    // 진짜 worktree와 하위 저장소는 전처럼 연다
+    expect(opened(tree)).toEqual([path.join(g, 'worktrees/tree'), g])
+    expect(opened(path.join(top, 'sub'))).toEqual([path.join(g, 'modules/sub')])
+    // 따로 둔 git 폴더: git은 되가리킴을 적지 않는다. 적으면 연다
+    const apart = path.join(root, 'apart'), body = path.join(root, 'body'); git(root, 'init', '-q', `--separate-git-dir=${body}`, apart)
+    expect(opened(apart)).toEqual([])
+    git(apart, 'config', 'core.worktree', apart); expect(opened(apart)).toEqual([body])
+  })
+
   it('격리를 띄우지 못하거나 맥이 아니면 벽이 없고,격리 설정과 판정이 전과 같다 (C8)', () => {
     const base = { cwd: proj, configDir: cfg, home, env: {}, folders: { read: [lib], write: [other], files: [] }, tools: [], readOnly: false, uid }
     expect(wallFor({ ...base, platform: 'linux' })).toBeUndefined()

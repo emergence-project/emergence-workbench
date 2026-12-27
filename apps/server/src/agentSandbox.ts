@@ -16,6 +16,7 @@
  * - 이 컴퓨터의 포트를 연다(시험 · 화면 그림). 도는 앱은 열쇠가 없는 요청을 받지 않는다 (appKey.ts)
  * - clone 안에 다른 .git을 만들지 못한다: 서버와 에이전트 라이브러리가 격리 밖에서 부르는 git이, 하위 저장소에 적힌 프로그램(core.fsmonitor 등)을 돌리지 않게
  */
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import net from 'node:net'
 import os from 'node:os'
@@ -161,16 +162,43 @@ const ls = (d: string) => { try { return fs.readdirSync(d) } catch { return [] }
  * 제 git 폴더가 본체의 worktrees/ 바로 아래에 있고, 거기 적힌 gitdir이 이 작업 폴더의 .git을 되가리켜야 한다. 본체는 작업 폴더 밖에 있고 objects · refs · logs가 링크가 아니어야 한다
  */
 function worktreeDirs(cwd: string, dirs: { gitDir?: string; commonDir?: string }): { gitDir: string; commonDir: string } | undefined {
+  const tree = pointedBack(cwd, dirs)
+  return tree && !['objects', 'refs', 'logs'].some((d) => fs.lstatSync(path.join(tree.commonDir, d), { throwIfNoEntry: false })?.isSymbolicLink()) ? tree : undefined
+}
+/** worktreeDirs에서 링크만 보지 않은 것: 읽거나, 실제 자리로 쓰기를 막는 격리 안에서 쓸 때는 링크가 다른 곳을 열지 못한다 */
+function pointedBack(cwd: string, dirs: { gitDir?: string; commonDir?: string }): { gitDir: string; commonDir: string } | undefined {
   if (!dirs.gitDir || !dirs.commonDir || !gitNotDir(cwd, 'file')) return undefined
   const at = real(cwd), gitDir = real(dirs.gitDir), commonDir = real(dirs.commonDir)
   if (path.dirname(gitDir) !== path.join(commonDir, 'worktrees') || isUnder(commonDir, at)) return undefined
-  if (['objects', 'refs', 'logs'].some((d) => fs.lstatSync(path.join(commonDir, d), { throwIfNoEntry: false })?.isSymbolicLink())) return undefined
   try {
     // 상대 경로(worktree.useRelativePaths)는 제 git 폴더에서 푼다. .git 자체는 풀지 않는다: 다른 worktree의 .git으로 건 링크를 제 것으로 보지 않게
     const back = path.resolve(gitDir, fs.readFileSync(path.join(gitDir, 'gitdir'), 'utf8').trim())
     return path.basename(back) === '.git' && real(path.dirname(back)) === at ? { gitDir, commonDir } : undefined
   } catch { return undefined }
 }
+
+/**
+ * 작업 폴더 밖까지 열어도 되는 이 폴더의 git 폴더들 (실제 경로, 12/27 피드백). 작업 폴더의 .git은 에이전트가 꾸밀 수 있으므로, 밖의 것은 거기 적힌 기록이 이 폴더를 되가리킬 때만 제 것으로 본다:
+ * worktree는 본체의 worktrees/<이름>/gitdir, 하위 저장소는 제 git 폴더의 core.worktree. .git이 없으면 빈 값, 되가리키지 않으면 foreign.
+ * 따로 둔 git 폴더(--separate-git-dir)에는 git이 되가리킴을 적지 않아 foreign이다: core.worktree를 적으면 하위 저장소와 같게 본다
+ */
+export function ownGitDirs(cwd: string): { gitDir?: string; commonDir?: string; foreign?: true } {
+  const dirs = gitDirsOf(cwd)
+  if (!dirs.gitDir || !dirs.commonDir) return {}
+  const at = real(cwd), gitDir = real(dirs.gitDir), commonDir = real(dirs.commonDir)
+  if (isUnder(gitDir, at) && isUnder(commonDir, at)) return { gitDir, commonDir }
+  const tree = pointedBack(cwd, dirs)
+  if (tree) return tree
+  return gitDir === commonDir && gitNotDir(cwd, 'file') && worksAt(gitDir, at) ? { gitDir, commonDir } : { foreign: true }
+}
+
+/** 이 git 폴더의 core.worktree가 그 폴더인가. 파일만 읽는다 (include는 따르지 않는다) */
+const worksAt = (gitDir: string, at: string): boolean => ['config.worktree', 'config'].some((f) => {
+  try {
+    const to = execFileSync('git', ['config', '--file', path.join(gitDir, f), '--no-includes', '--get', 'core.worktree'], { cwd: '/', encoding: 'utf8', timeout: 5_000, stdio: ['ignore', 'pipe', 'ignore'] }).replace(/\n$/, '')
+    return !!to && real(path.resolve(gitDir, to)) === at
+  } catch { return false }
+})
 
 /** .git이 폴더가 아닌가 (worktree · 하위 저장소의 자리 파일, 링크): 바꿔 놓으면 git이 다른 저장소의 설정을 읽는다 */
 const gitNotDir = (d: string, only?: 'file'): boolean => { const st = fs.lstatSync(path.join(d, '.git'), { throwIfNoEntry: false }); return !!st && (only ? st.isFile() : !st.isDirectory()) }

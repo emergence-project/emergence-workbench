@@ -115,6 +115,11 @@ describe.skipIf(process.platform === 'win32')('찾은 저장소로 만든 벽', 
     const wb = path.join(repo(proj, 'workbench/in'), '.git'), more = of(false, { ...found, deny: [...found.deny, wb, path.join(proj, '.git')] }).filesystem
     expect([accessAt(more, path.join(proj, 'workbench/n')), accessAt(more, wb), accessAt(more, path.join(proj, '.git'))]).toEqual(['read', 'deny', 'read'])
     expect([pinned(of(false)), pinned(of(false, found)), pinned(of(true, found))]).toEqual([true, false, true])
+    // 꾸민 .git 파일이 쓰는 폴더 안의 다른 저장소를 가리켜도 그 .git은 읽지 못한다 (12/27 피드백)
+    const theirs = path.join(repo(side, 'in/theirs'), '.git'), cwd = mk(home, 'work/forged'); fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${theirs}\n`)
+    const plan = sandboxFor({ cwd, configDir: path.join(home, 'cfg'), readOnly: false, readable: [], app: false, central: false, home, env: {}, ready: true })!
+    const wall = { closed: [], opened: [cwd, side], allowWrite: [side], denyWrite: [], dirs: [], open: [], write: [side], rules: [] }
+    expect(accessAt(codexProfile(plan, wall, { cwd, readOnly: false, app: false, sites: [], inner: (await innerGits([cwd, side]))! })!.filesystem, theirs)).toBe('deny')
     // 무늬 글자가 든 경로는 하나씩 적을 수 없다: 무늬로 막는다
     expect(of(false, { ...found, deny: [path.join(proj, 'a[b]/.git')] })).toEqual(of(false))
   })
