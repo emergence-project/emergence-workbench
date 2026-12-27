@@ -103,7 +103,7 @@ function InlineReview({ row, rid }: { row: EditReviewRow; rid: string }) {
       {fail && <p className="error ie-fail">{fail}</p>}
       {bundles.map((x) => (
         <section key={x.b.id} className="ie-bundle">
-          <BundleHead x={x} small busy={busy} onAct={(b, action) => void run((v) => agentEditsApi.decideBundle(k, v.hash, b.id, action))} />
+          <BundleHead x={x} busy={busy} onAct={(b, action) => void run((v) => agentEditsApi.decideBundle(k, v.hash, b.id, action))} />
           {x.open && x.hunks.map((h) => <InlineHunk key={scopeOf(h)} rv={rv} rid={rid} h={h} busy={busy} render={rv.target.kind === 'concept' || (rv.target.kind === 'note' && rv.target.file.endsWith('.md')) ? render : undefined} onAct={act} />)}
         </section>
       ))}
