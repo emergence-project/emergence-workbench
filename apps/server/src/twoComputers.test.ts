@@ -3,11 +3,15 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import YAML from 'yaml'
+import { FeedbackChats } from './agentFeedbackTick.js'
+import { buildApp } from './app.js'
+import { sampleAppWork } from './appWorktree.js'
+import { machineName } from './backup.js'
 import { publishFeedback } from './feedback.js'
 import { feedbackMergeFor, mergeYamlMap } from './feedbackMerge.js'
-import { CLAIM_TTL_MS, claimedElsewhere, claimFeedback, keepClaims, readClaims, writeClaim } from './feedbackClaims.js'
+import { CLAIM_TTL_MS, claimedElsewhere, claimFeedback, keepClaims, readClaims, writeClaim, type Claim } from './feedbackClaims.js'
 import { ensurePersonalClone, pullPersonal } from './personalRepo.js'
 import { autoPull, offDefaultBranch, repoSync } from './gitsync.js'
 import { gitTest, syncRepo } from './gitSyncTestkit.js'
@@ -202,6 +206,37 @@ describe('피드백 맡기기는 한 컴퓨터만', () => {
     expect(await keepClaims(A, ['k'], new Set())).toBe(0)
     expect(readClaims(A.dir).k?.machine).toBe('Macmini')
   })
+
+  it('서버의 연결(routes/agentChats.ts): 앱 대화의 맡음에만 chat이 적히고, 일하는 동안 늘어난다', async () => {
+    const { remote, a } = await twoClones('claim5', { 'feedback/2026-10-22.md': HEAD + entry('09:00', '하나') + entry('09:01', '둘') })
+    const dir = path.join(a, 'feedback'), [k, k2] = ['2026-10-22 09:00 홈', '2026-10-22 09:01 홈'] as const
+    let done = () => {}
+    const work = new Promise<void>((r) => { done = r })
+    const handOff = vi.spyOn(FeedbackChats.prototype, 'handOff')
+    const app = buildApp({
+      configDir: path.join(tmp, 'claim5-config'), feedbackDir: dir, feedbackPublish: true, feedbackSync: () => pullPersonal(a),
+      agentApp: sampleAppWork(path.join(tmp, 'claim5-wt')), agentRunner: async function* () { await work; yield { type: 'result', ok: true } },
+    })
+    const pushed = () => (YAML.parse(remoteFile(remote, 'handoff.yaml')) ?? {}) as Record<string, Claim>
+    try {
+      expect((await app.inject({ method: 'POST', url: '/api/feedback/hand-off', payload: { key: k } })).statusCode).toBe(200)
+      await vi.waitFor(() => expect(pushed()[k]).toMatchObject({ machine: machineName(), chat: true }), { timeout: 10_000 })
+      // 돕는 맥에 맡긴 것 (pickOne이 부르는 그대로): 그 맥의 이름만 적힌다
+      const chats: unknown = handOff.mock.contexts[0]
+      if (!(chats instanceof FeedbackChats)) throw new Error('맡긴 대화 묶음을 찾지 못함')
+      expect(await chats['deps'].feedback!.claims!.claim(k2, 0, 'laptop')).toBe(true)
+      expect(pushed()[k2]).toMatchObject({ machine: 'laptop' })
+      expect(pushed()[k2]).not.toHaveProperty('chat')
+      // 반이 지난 맡음: 1분마다의 돌보기가 일하는 이 컴퓨터의 것만 늘려 올린다
+      const old = new Date(Date.now() - 0.6 * CLAIM_TTL_MS)
+      writeClaim(dir, k, machineName(), old, true); writeClaim(dir, k2, 'laptop', old)
+      await publishFeedback(dir)
+      await chats.tickFeedback()
+      expect(Date.parse(pushed()[k]!.at)).toBeGreaterThan(old.getTime())
+      expect(pushed()[k]).toMatchObject({ machine: machineName(), chat: true })
+      expect(pushed()[k2]!.at).toBe(old.toISOString())
+    } finally { done(); handOff.mockRestore(); await app.close() }
+  }, 30_000)
 
   it('먼저 적어 올린 컴퓨터만 맡고, 다른 컴퓨터는 받은 뒤 건너뛴다', async () => {
     const { a, b } = await twoClones('claim1', { 'feedback/2026-10-22.md': HEAD })
