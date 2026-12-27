@@ -153,7 +153,7 @@ describe('앱 문서의 탭과 상자 (명세 133 PR 2a)', () => {
     expect(model.tabs.filter((x) => x.locked).map((x) => x.id)).toEqual(['goals', 'decisions', 'guides'])
     expect(withDocs({ locks: [] }).tabs.some((x) => x.locked)).toBe(false)
     // 목록을 읽지 못하면 모두 잠긴 것으로 보인다
-    expect(withDocs({ locks: null }).tabs.filter((x) => !x.locked).map((x) => x.id)).toEqual(['home', 'status', 'about'])
+    expect(withDocs({ locks: null }).tabs.filter((x) => !x.locked).map((x) => x.id)).toEqual(['home', 'status', 'history', 'about'])
   })
   it('C19 작업 기록의 글과 딸린 파일을 더하면 폴더의 파일과 같다', () => {
     const notes = notesByMonth(model.inFolder('.agents/notes')).flatMap((m) => m.notes.map((l) => l.card.path)), rest = attachments(files, '.agents/notes')

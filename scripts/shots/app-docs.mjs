@@ -118,6 +118,21 @@ function writesOf(screen, files, en) {
   }
 }
 
+/** /api/app-history/errors의 답 (지어낸 오류). 글은 서버(appHistoryRead.ts)가 만드는 꼴과 같다 */
+export function historyReply(url, { en = false } = {}) {
+  const device = en ? 'Sample computer' : '예제 컴퓨터', row = (id, kind, title, count, last, state, pr) => ({ id, kind, title, count, first: '2026-12-02T01:10:00.000Z', last, state, ...(pr && { pr }) })
+  const rows = [
+    row('e-3fa9c1', 'chat', 'Claude Code process exited with code 1 — Error: spawn EBADF', 7, '2026-12-24T08:41:00.000Z', 'again', 38),
+    row('e-90b2d4', 'server', "500 GET /api/library/:id: Cannot read properties of undefined (reading 'title')", 4, '2026-12-24T02:15:00.000Z', 'candidate'),
+    row('e-c07e15', 'job', en ? 'Backup: remote end hung up unexpectedly' : '백업: remote end hung up unexpectedly', 2, '2026-12-23T13:00:00.000Z', 'reported'),
+    row('e-1d68fa', 'server', '500 POST /api/outputs/:id/build: <path> not found', 12, '2026-12-19T06:22:00.000Z', 'fixed', 35),
+    row('e-e4470b', 'process', 'listen EADDRINUSE: address already in use', 1, '2026-12-11T00:05:00.000Z', 'open'),
+  ]
+  const id = url.searchParams.get('id'), found = rows.filter((r) => !id || r.id === id)
+  const text = '7번 · 처음 12/2 10:10 (앱 1a2b3c4) · 마지막 12/24 17:41 (앱 5d6e7f8) · 컴퓨터: 예제 컴퓨터\n재발: #38로 고친 뒤 2번\n마지막 글:\nClaude Code process exited with code 1\nError: spawn EBADF\n    at ChildProcess.spawn (node:internal/child_process:421:11)'
+  return { json: { device, rows: found, text: found.map((r) => `${r.id} ${r.title}`).join('\n') + (id ? `\n${text}` : '') } }
+}
+
 /** /api/app-docs*의 답. admin이 거짓이면 관리자 앱이 아닌 앱처럼 소개만 준다 */
 export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}) {
   const { files, prs, branches } = sample(en), paths = Object.keys(files)

@@ -13,6 +13,7 @@ import { feedbackBucket, pluginInstalled } from '@rw/core'
 import { PROPOSALS_MANIFEST, SCREEN_AT, unscreened } from '@rw/core/plugins/proposals'
 import * as C from '@rw/core/contract/proposals'
 import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
+import { appHistory } from '../../appHistory.js'
 import { parseBody, replies } from '../../contract.js'
 import { listAllFeedback } from '../../feedback.js'
 import { t } from '../../i18n.js'
@@ -122,7 +123,7 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
   app.post('/api/proposals/reports', replies(C.ReportSaved), async (req): Promise<C.ReportSaved> => {
     const b = parseBody(C.ReportBody, req.body)
     const r = addReport(dir(), b, new Date(), ctx.appWorkDir?.(b.chat), modelOf(b.chat))
-    if (!r.same) saved()
+    if (!r.same) { saved(); appHistory()?.report(`${b.what}\n${b.evidence}`, r.id) } // 보고에 적은 앱 이력의 오류 번호를 이 보고와 잇는다
     return { ...r, left: C.NO_LIMIT }
   })
 
@@ -200,6 +201,7 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
 
   // 정기 검수: 10분마다 조건을 본다 (꺼져 있으면 열지 않는다)
   repeat(app, {
+    name: '에이전트 제안 검수',
     first: 3 * 60_000,
     every: 10 * 60_000,
     run: async () => {

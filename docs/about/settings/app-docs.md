@@ -80,6 +80,7 @@ code:
   - `pnpm agent:dev-status <명세 번호>`는 그 명세의 「건드릴 영역」이 하는 일과 겹치는지 알립니다. 시작을 막지는 않습니다. 승인한 뒤 바뀐 칸과, 대화에서 승인받은 때 승인 줄에 적을 커밋과 해시도 알립니다.
   - 열린 PR을 받지 못하면 승인한 명세와 이어받을 명세를 시작할 수 있는 일로 보이지 않고 「모름」과 까닭을 적습니다. 누가 맡았는지 모르기 때문입니다.
   - 앱이 꺼져 있으면 에이전트가 받는 글에서 대화에 관한 줄만 빠지고, 맨 위에 그렇게 적힙니다.
+- **앱 이력**은 앱이 이 컴퓨터에서 만난 오류의 표입니다. [앱 이력](#/about/settings/app-history)에 적혀 있습니다.
 - **할 일**은 개발 현황에서 엽니다. 명세가 없는 일만 `.agents/todo.md`에 손으로 적습니다. 앞의 일이나 답을 기다리는 할 일은 시작할 수 있는 일에 나오지 않습니다. 같은 번호의 명세가 생기면 그 할 일은 보이지 않습니다. 화면에서 할 일을 더하고, 에이전트에게 맡길 수 있습니다. 정한 갈래 밖에 적어 읽지 못한 줄은 개발 현황과 할 일 화면의 맨 위에 알립니다.
 - **명세와 목표**는 글마다 상자 하나이고, 상태 · 영역으로 거르고 차례를 바꿉니다. 영역은 글마다 하나에서 셋이고, 하나라도 맞으면 나옵니다. 영역의 이름과 뜻은 `docs/about/index.yaml`에 적습니다. 명세 상자에는 맡은 에이전트와 최근 PR의 링크도 있습니다.
   - 정렬에서 「맡은 에이전트」를 고르면 에이전트마다 한 묶음으로 보이고, 맡은 이가 없는 명세는 끝에 모입니다.
@@ -259,6 +260,7 @@ code:
   - `pnpm agent:dev-status <spec number>` tells whether the areas a spec will touch overlap with work in progress. It does not stop the start. It also tells which sections changed after the approval, and the commit and hash to write in the approval line when the approval was given in a conversation.
   - When open pull requests could not be received, approved specs and specs to take over are not listed as ready to start. The group says "not known" and why, because the app does not know who holds them.
   - When the app is off, only the lines about conversations are missing from the text agents receive, and the top of the text says so.
+- **App history** is the table of errors the app met on this computer. See [App history](#/about/settings/app-history).
 - **To-dos** opens from Development status. Only work without a spec is written by hand, in `.agents/todo.md`. A to-do that waits for other work or for an answer is not listed as ready to start. When a spec with the same number appears, the to-do no longer shows. The user adds a to-do on the screen and can give one to an agent. Lines outside the known sections could not be read, and the top of Development status and To-dos says so.
 - **Specs and goals** have one box per document. The user filters them by status and area and changes the order. A document has one to three areas and shows when any of them matches. The names and meanings of the areas are written in `docs/about/index.yaml`. A spec box also links the agent in charge and the latest pull request.
   - Sorting by agent shows one group per agent, with the specs nobody holds at the end.
