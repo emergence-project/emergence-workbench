@@ -16,6 +16,8 @@ code:
   - apps/web/src/Mockups.tsx
   - apps/web/src/PictureChat.tsx
   - apps/web/src/ChatItemBody.tsx
+  - apps/web/src/FileViewer.tsx
+  - apps/server/src/appChatEdit.ts
   - apps/web/src/pictureMarks.ts
   - apps/web/src/MarkLayer.tsx
   - apps/web/src/markPage.ts
@@ -28,6 +30,9 @@ code:
 <!-- ko -->
 - **시안을 대화에서 바로**(11/19): 앱 고치기 대화는 화면 시안을 자기 작업 폴더의 `mockups/`에 그림(png)과, 있으면 html로 만들고 그 경로를 글과 보고에 적습니다. 대화 글 · 사용자의 지시에 그 경로가 나오면 글 아래에 시안 그림이 작게 보이고, 누르면 앱 안에서 크게 봅니다. 「새 창에서 열기」는 html이, 없으면 그림이 열립니다.
 - **그림 + 대화**(12/18, 11/23 시안 지시를 바꿈): 크게 본 시안 옆에 이 대화가 그대로 보입니다. 앞 대화를 처음부터 올려 읽을 수 있고, 시안이 나온 답에 맞춰 열립니다. 입력란에는 그 시안이 붙고, 보내면 이 대화의 보통 지시로 갑니다(일하는 중이면 그 차례에 섞어 읽음). 그림 위 알약 막대의 「댓글」(12/22)을 켜고 그림을 누르면 점, 끌면 영역 옆에 댓글 칸이 열립니다. 「보내기」는 그 말과 위치(그림 대비 % · 픽셀)를 이 대화로 바로 보내고, 「모으기」는 ①②로 옆 입력란에 붙입니다. 긴 시안 html은 스크롤한 만큼 더해 쪽 전체 기준으로 위치를 적고, 표시한 곳의 글도 함께 보냅니다. 스크롤하면 표시도 따라 움직입니다(12/27). 막대로 그림을 키우고 줄이기도 합니다. 입력란이 없는 대화(다른 컴퓨터의 대화 등)에는 「댓글」이 없습니다. 같은 부품(`PictureChat`)이 대화 글 속 그림 · pdf 링크도 엽니다(에이전트 답 읽기). 창의 위 줄은 그림 쪽(이름 · 단추)과 대화 쪽(접기 · ×)으로 나뉘고, 두 칸 사이와 위 줄 아래에 경계선이 있습니다(12/23).
+- **크게 본 파일 고치기**(12/28): 크게 본 코드 · 글 파일의 막대에도 작업물과 같은 「보기 · 수정 · 저장」이 있습니다. 앱 고치기 대화의 파일은 그 대화의 작업 폴더에 저장되고, 커밋하지 않으며 다음 PR에 함께 올라갑니다. 프로젝트의 파일은 [파일 탭](#/about/project/files)과 같은 규칙으로 저장합니다.
+  - 여는 사이 에이전트가 그 파일을 고쳤으면 저장하지 않고 알립니다. 고친 글은 남습니다.
+  - 작업 폴더를 치운 대화의 파일, 잠긴 글, 링크, 1MB가 넘거나 UTF-8이 아닌 파일, 웹 쪽(html)에는 「수정」이 없습니다.
 - 앱은 그 대화 작업 폴더의 `mockups/` 안 그림 · html만 내주고, 그 밖을 가리키는 파일은 막습니다.
 - PR을 합치거나 대화를 보관해 작업 폴더를 치운 뒤에도(11/25) 시안은 앱 설정 폴더에 남아 대화에서 그대로 보이고, 대화를 지우면 함께 지웁니다.
 - **시안 카드**(11/30): 화면을 바꾸기 전에는 시안 카드로 사용자에게만 진행을 묻습니다. 중앙은 시안 카드에 답하지 않습니다. 시안이 둘 이상이면 카드에 「시안 3개」처럼 수를 보이고, 그림을 카드 폭에 맞춰 나란히 줄입니다(12/27).
@@ -45,6 +50,7 @@ code:
 - 사용자가 시안을 대화 밖(디자인 도구 · 웹 견본)에서만 보는 편이 낫다고 판단할 때.
 ### 지킬 것
 - 앱은 그 대화 작업 폴더의 `mockups/` 안 그림 · html만 내줍니다. 그 밖을 가리키는 파일은 막습니다.
+- 크게 본 파일의 저장은 사용자만 하고, 그 대화의 작업 폴더 밖(도는 앱의 폴더 등)에는 쓰지 않습니다.
 - 시안 카드는 사용자만 답합니다.
 - 작업 폴더를 치워도 시안은 남기고, 대화를 지울 때 함께 지웁니다.
 ### 결정
@@ -68,7 +74,7 @@ code:
   - 까닭: 에이전트 화면에서 작업물을 누르면 프로젝트 화면으로 옮겨 가, 보던 대화로 바로 돌아오지 못했다. 누르자마자 가운데 탭으로 옮기는 안은 잠깐 볼 때도 화면이 통째로 바뀌고, 대화 없는 팝업은 고칠 점을 말할 수 없어 고르지 않았다.
   - 다시 볼 때: 늘 「탭으로 열기」를 누를 때.
   - 출처: 사용자 결정(12/22 「일관된 규칙을 세워보자」, 시안을 본 뒤 「진행」)
-- **크게 본 작업물을 그 창에서 바로 고친다. 막대에 가운데 탭과 같은 「보기 · 수정 · 저장」을 둔다(사용자 결정).** (2026-12-27)
+- **크게 본 작업물과 코드 · 글 파일을 그 창에서 바로 고친다. 막대에 가운데 탭과 같은 「보기 · 수정 · 저장」을 둔다(사용자 결정).** (2026-12-27)
   - 까닭: 고칠 곳을 보고도 탭으로 옮겨야 고칠 수 있었다. 처음에는 크게 보기에서 댓글과 확대만 하기로 했다(명세 124).
   - 다시 볼 때: 저장하지 않은 것을 묻는 창이 자주 방해가 될 때.
   - 출처: 사용자 결정(12/27 피드백 「크게보기 창에서도 바로 편집할 수 있으면」, 시안을 본 뒤 「추천대로 하자」)
@@ -76,6 +82,9 @@ code:
 <!-- en -->
 - **Mockups right in the conversation** (11/19): an app fix puts screen mockups in `mockups/` of its work folder as a picture (png) and, if it made one, html, and writes the path in its text and report. When that path appears in an agent's text or the user's message, a small picture of the mockup shows under it; click it to view it large in the app. "Open in a new window" opens the html, or the picture when there is no html.
 - **Picture + conversation** (12/18, replaces the 11/23 mockup instruction box): the large mockup shows this conversation beside it as it is. The user can scroll up through the whole conversation, and it opens at the reply that showed the mockup. The mockup is attached to the input, and a sent message goes to this conversation as a normal message (read within the current turn if the agent is working). Turn on "Ask" in the pill bar above the picture (12/22), then click the picture for a point or drag for an area, and an input opens beside it. "Send" sends the words and the position (% and pixels of the picture) to this conversation right away; "Collect" adds them to the input beside the picture, numbered ①②. On a long html mockup the position counts the scrolled distance, so it is relative to the whole page, and the text at the marked place is sent too. The marks move with the page when it scrolls (12/27). The bar also zooms the picture. A conversation without an input (one on another computer, for example) has no "Ask". The same part (`PictureChat`) also opens picture and pdf links in conversation text (Reading agent replies). The top row splits into a picture side (name, buttons) and a conversation side (fold, ×), with border lines between the two parts and under the row (12/23).
+- **Editing a file shown large** (12/28): the bar of a large code or text file has the same "View", "Edit" and "Save" as an output. A file of an app fix is saved in the work folder of that conversation, without a commit, and goes up with its next pull request. A project file is saved by the same rules as in a [file tab](#/about/project/files).
+  - If the agent changed the file in the meantime, nothing is saved and a notice says so. The user's text stays.
+  - There is no "Edit" on files of a conversation whose work folder was cleared, locked texts, links, files over 1 MB or not in UTF-8, and web pages (html).
 - The app serves only pictures and html inside `mockups/` of that conversation's work folder and blocks files that point elsewhere.
 - After the work folder is cleared when the pull request is merged or the conversation is archived (11/25), mockups stay in the app settings folder and still show in the conversation; deleting the conversation deletes them too.
 - **Mockup card** (11/30): before changing a screen, the agent asks the user alone, with a mockup card, whether to go ahead. Central does not answer mockup cards. With two or more mockups the card shows how many ("3 mockups") and shrinks the pictures to fit side by side in its width (12/27).
@@ -93,6 +102,7 @@ code:
 - The user decides it is better to view mockups only outside the conversation (a design tool or web samples).
 ### Keep
 - The app serves only pictures and html inside `mockups/` of that conversation's work folder. Files that point elsewhere are blocked.
+- Only the user saves a file shown large, and nothing is written outside the work folder of that conversation (such as the folder of the running app).
 - Only the user answers mockup cards.
 - Mockups stay when the work folder is cleared, and go when the conversation is deleted.
 ### Decisions
@@ -116,7 +126,7 @@ code:
   - Why: clicking an output on the agent page moved to the project page, with no direct way back to the conversation. Not chosen: moving to a center tab at once with the conversation in the sidebar (the whole screen changes even for a quick look); a popup without the conversation (no way to say what to fix).
   - Revisit when: the user always presses "Open in a tab".
   - Source: user decision (12/22)
-- **An output shown large is edited right in that window. Its bar has the same "View", "Edit" and "Save" as the center tab (user decision).** (2026-12-27)
+- **An output or a code or text file shown large is edited right in that window. Its bar has the same "View", "Edit" and "Save" as the center tab (user decision).** (2026-12-27)
   - Why: the user saw what to change but had to move to a tab to change it. At first the large view only had comments and zoom (spec 124).
   - Revisit when: the question about unsaved edits gets in the way too often.
   - Source: user decision (12/27 feedback, "go with the recommendation" after the mockup)

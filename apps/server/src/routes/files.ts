@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import fs from 'node:fs'
 import path from 'node:path'
 import * as C from '@rw/core/contract/research'
+import { appChatEditHash, writeAppChatText } from '../appChatEdit.js'
 import { appChatRoots, appChatTree, findAppChatFile, isAppChatFiles } from '../appChatFiles.js'
 import { parseBody, replies } from '../contract.js'
 import { contentTypeOf, openWithSystem } from '../materials.js'
@@ -15,7 +16,8 @@ import { t } from '../i18n.js'
 
 export function registerFiles(app: FastifyInstance, ctx: RouteContext): void {
   // 앱 고치기 대화의 파일 (appChatFiles.ts). 예제 모드는 작업 폴더가 비어 있어 앱 소개가 읽는 저장소에서 찾는다
-  const chatRoots = (rid: string) => appChatRoots(rid, path.join(ctx.opts.configDir, 'agent-worktrees'), ctx.opts.appRepo?.root ?? ctx.opts.aboutRepo?.root)
+  const chatBase = path.join(ctx.opts.configDir, 'agent-worktrees')
+  const chatRoots = (rid: string) => appChatRoots(rid, chatBase, ctx.opts.appRepo?.root ?? ctx.opts.aboutRepo?.root)
   const find = async (rid: string, asked: string): Promise<Awaited<ReturnType<typeof findAppChatFile>>> => {
     if (isAppChatFiles(rid)) return findAppChatFile(chatRoots(rid), asked)
     const root = ctx.repoPath(rid)
@@ -32,17 +34,18 @@ export function registerFiles(app: FastifyInstance, ctx: RouteContext): void {
     if (req.query.body !== '1' || !root) return found
     const body = await readRepoText(root, found)
     if (!body) return found
-    // 고칠 수 있는 파일이면 해시를 함께 준다: 화면은 해시가 있을 때만 연필을 보인다. 프로젝트의 파일만이다 (앱 고치기 대화 · 라이브러리의 파일은 읽기만)
+    // 고칠 수 있는 파일이면 해시를 함께 준다: 화면은 해시가 있을 때만 연필 · 「수정」을 보인다. 라이브러리의 파일은 읽기만
     const { rid } = req.params
-    const hash = (found.status === 'here' || found.status === 'moved') && ctx.registry.list().some((r) => r.id === rid) ? editHash(ctx.wbOf(rid), found.path, body.text) : undefined
+    const hash = isAppChatFiles(rid) ? await appChatEditHash(rid, chatBase, found.path, body.text) : (found.status === 'here' || found.status === 'moved') && ctx.registry.list().some((r) => r.id === rid) ? editHash(ctx.wbOf(rid), found.path, body.text) : undefined
     return { ...found, ...body, ...(hash !== undefined && { hash }) }
   })
   /** 파일 탭에서 고친 글을 저장한다 (12/27). 화면의 사용자만: 에이전트는 x-rw-agent로 가려 거절한다 */
   app.put<{ Params: { rid: string } }>('/api/researches/:rid/file', replies(C.RepoFile), async (req): Promise<C.RepoFile> => {
     if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('이 저장은 사용자가 화면에서 합니다. 파일 도구로 고치세요', 'Only the user saves this way, on the screen. Use your file tools'))
     const { rid } = req.params
-    if (!ctx.registry.list().some((r) => r.id === rid)) throw new WorkbenchError(404, t(`등록되지 않은 프로젝트: ${rid}`, `Project not registered: ${rid}`))
     const { path: file, text, baseHash } = parseBody(C.RepoFileSave, req.body)
+    if (isAppChatFiles(rid)) return writeAppChatText(rid, chatBase, file, text, baseHash)
+    if (!ctx.registry.list().some((r) => r.id === rid)) throw new WorkbenchError(404, t(`등록되지 않은 프로젝트: ${rid}`, `Project not registered: ${rid}`))
     return writeRepoText(ctx.wbOf(rid), file, text, baseHash)
   })
   /** 노트에 적힌 커밋 번호(sha=a,b) 가운데 GitHub에서 열리는 것 */
