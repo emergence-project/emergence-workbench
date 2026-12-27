@@ -136,7 +136,8 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - 출처: #992
 - **보내지 않은 깨움을 중앙 대화 파일에 남긴다.** (2026-12-05)
   - 까닭: 다시 켜면 사라져, 「다시 보내지 말라」는 답을 받은 중재 요청이 없어질 수 있었다.
-  - 출처: #1055<!-- en -->
+  - 출처: #1055
+<!-- en -->
 - **Central** (11/16): "Central" at the top of the agent list is one conversation per Mac. Its row shows the handed-off work in Your turn as "n to decide · n stopped" (to decide = waits for the user's answer, such as permission, plan or mockup; stopped = error, stopped, turn ended or stalled; a zero side is hidden, 11/24).
 - Central starts with the same input box as a new conversation (11/20), with the model (Opus by default; the credit account is in that menu) and effort. Central does not edit files, so it has no permission picker, and images go in after it opens.
 - **Sharing out work**: say anything to Central first. It answers questions by reading (app MCP, Read, Grep, Glob), and hands anything that changes or runs something to a **sub-conversation**: an app fix (its own work folder and pull request), project writing (note edits go to edit review) or a feedback item (claimed first, so another computer does not take the same one). This version of Claude Code does not offer Grep and Glob by default, so the app turns them on for every Claude conversation, with the same permissions as Read (12/2).
