@@ -12,6 +12,8 @@ const To = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('feedback') }).strict(),
   z.object({ kind: z.literal('chat'), id: z.string() }).strict(),
 ])
+/** 물음의 선택지 하나 (core spec-doc.mjs questionLines) */
+export const AskOption = z.object({ name: z.string(), text: nullable, pros: z.string().optional(), cons: z.string().optional(), effect: z.string().optional() }).strict()
 const Todo = z.object({ id: z.string(), number: z.number().int().nullable(), title: z.string(), body: z.string(), waits: z.array(Words) }).strict()
 const Status: z.ZodType<DevStatus> = z.object({
   at: z.string(), mainAt: nullable, version: nullable, prs: z.object({ at: nullable, error: nullable }).strict(), chats: z.boolean(),
@@ -25,7 +27,7 @@ const Status: z.ZodType<DevStatus> = z.object({
   }).strict()),
   later: z.number().int(),
   todos: z.object({ mine: z.array(Todo), next: z.array(Todo), later: z.array(Todo) }).strict(),
-  questions: z.array(z.object({ id: z.string(), title: z.string(), background: nullable, options: z.array(z.object({ name: z.string(), text: nullable }).strict()), source: Words, to: To, from: z.string().optional() }).strict()),
+  questions: z.array(z.object({ id: z.string(), title: z.string(), background: nullable, options: z.array(AskOption), multi: z.boolean().optional(), source: Words, to: To, from: z.string().optional() }).strict()),
   unread: z.array(z.string()),
 }).strict()
 

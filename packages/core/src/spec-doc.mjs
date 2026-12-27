@@ -368,7 +368,8 @@ function readBrief(body) {
 const NONE = /^없음(?:[.\s(]|$)/
 
 /**
- * 물음의 줄들: 번호 줄(`- Q1. …`)과 그 아래의 `배경:` · `선택: 이름 — 설명`(첫째가 추천) · `답:` 줄. 번호가 없는 줄은 설명이라 물음으로 세지 않는다.
+ * 물음의 줄들: 번호 줄(`- Q1. …`)과 그 아래의 `배경:` · `고르기: 여럿`(함께 고를 수 있는 물음) · `선택: 이름 — 설명`(첫째가 추천) · `답:` 줄.
+ * `장점:` · `단점:` · `영향:` 줄은 바로 위 선택의 것이다. 적히지 않은 것은 넣지 않는다. 번호가 없는 줄은 설명이라 물음으로 세지 않는다.
  * 명세 · 목표의 「정할 것」과 할 일 파일(dev-status.mjs)이 같은 꼴을 쓴다
  */
 export function questionLines(text) {
@@ -376,10 +377,12 @@ export function questionLines(text) {
   for (const l of text.split('\n')) {
     const item = /^[-*][ \t]+(?:\*\*)?(Q\d+)\.(?:\*\*)?[ \t]*(.*)$/.exec(l)
     if (item) { out.push({ id: item[1], text: plain(item[2]), answer: null, background: null, options: [] }); continue }
-    const sub = /^\s+(?:[-*][ \t]+)?(배경|선택|답):[ \t]*(.*)$/.exec(l), q = out.at(-1), v = sub?.[2].trim()
+    const sub = /^\s+(?:[-*][ \t]+)?(배경|고르기|선택|장점|단점|영향|답):[ \t]*(.*)$/.exec(l), q = out.at(-1), v = sub?.[2].trim()
     if (!q || !v) continue
     if (sub[1] === '답') q.answer = v
     else if (sub[1] === '배경') q.background = v
+    else if (sub[1] === '고르기') { if (/^여럿/.test(v)) q.multi = true }
+    else if (sub[1] !== '선택') { const o = q.options.at(-1); if (o) o[{ 장점: 'pros', 단점: 'cons', 영향: 'effect' }[sub[1]]] = plain(v) }
     else { const [name, ...rest] = v.split(' — '); q.options.push({ name: plain(name), text: plain(rest.join(' — ')) || null }) }
   }
   return out

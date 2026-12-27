@@ -232,7 +232,7 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   const todos = openTodos(todo, specs.map((s) => s.spec))
   const waitsFor = (x) => [...x.waits.map((v) => w(v, v)), ...x.questions.filter((q) => !q.answer).map((q) => w(`「정할 것」의 답: ${q.text}`, `the answer to: ${q.text}`))]
   const source = (s) => w(`${s.spec.kind === 'goal' ? '목표' : '명세'} · ${s.spec.short ?? cut(s.spec.title, 40)}`, `${s.spec.kind === 'goal' ? 'goal' : 'spec'} · ${s.spec.short ?? cut(s.spec.title, 40)}`)
-  const ask = (id, q, from, to) => ({ id, title: q.text, background: q.background, options: q.options, source: from, to })
+  const ask = (id, q, from, to) => ({ id, title: q.text, background: q.background, options: q.options, ...(q.multi && { multi: true }), source: from, to })
   const questions = [
     // 일이 멈춘 물음이 먼저: 대화가 남긴 것, 진행 중인 명세의 것, 할 일의 것, 나머지. 승인한 명세의 「내가 읽을 것」 물음(번호 없음)은 승인할 때 답한 것이다
     ...specs.flatMap((s) => specAsks(s.spec).map(({ id, q }) => ({ first: s.spec.state === '진행 중', q: ask(id, q, source(s), doc(s)) }))),

@@ -51,8 +51,9 @@ code:
   - 문서 홈 바로 아래의 「피드백」 줄은 레일의 「피드백」과 같은 [피드백 화면](#/about/feedback/overview)을 이 목록과 함께 엽니다. 줄의 수는 레일의 피드백 수와 같고, 문서 홈과 레일 「앱 문서」의 수에는 더하지 않습니다. 관리자 앱이 아니어도 이 줄이 있습니다.
   - 소개 글의 「확인 전」 수는 사용자의 차례가 아니어서 왼쪽 목록에 적지 않고, 「앱 소개」 화면의 머리줄과 상자에만 보입니다.
 - **문서 홈**은 사용자의 차례를 「승인할 글」 · 「막힌 PR」 · 「정할 것」 · 「확인할 것」 · 「내가 할 일」로 나눠 모읍니다. 레일 · 왼쪽 목록 · 알림 종 · 폰의 관리 › 「앱 문서」 줄은 같은 목록(`docTurns`)에서 셉니다. 레일의 수는 문서 홈의 수와 같습니다. 내 차례가 없으면 레일에는 수가 없습니다. 결정을 기다리는 규칙과 실험은 왼쪽 「앱 소개」 줄과 알림 종에서 셉니다.
-  - 「정할 것」은 물음마다 한 줄이고, 누르면 배경과 선택지를 한 장으로 보입니다. 선택지 줄을 누르면 펴지기만 합니다. 펴진 곳의 「이 선택지로 답하기」를 누르거나 다르게 적으면 물음 아래에 답이 적히고, 그 일을 맡은 대화에 한 번 전해집니다. 맡은 대화가 없으면 새 대화를 엽니다. 앱 밖 에이전트가 맡았으면 새 대화를 열지 않습니다.
-  - 「대화로 물어보기」는 그 글을 맡은 대화(없으면 새 대화)의 입력란에 그 선택지를 묻는 글을 적어 둡니다. 보내는 것은 사용자이고, 물어보는 것은 답으로 적히지 않습니다. 앱 고치기 대화를 열 수 없는 앱에는 이 단추가 없습니다.
+  - 「정할 것」은 물음마다 한 줄이고, 누르면 그 글의 물음을 모두 한 화면에 보이며 누른 물음을 펼칩니다. 물음은 한 번에 하나만 펼칩니다. 선택지에는 글에 적힌 장점 · 단점 · 영향이 보입니다. 선택지가 셋 이상이거나 여럿을 고르는 물음이면 마지막에 고른 것의 장점 · 단점 · 영향만 보입니다.
+  - 선택지를 누르면 골라지기만 하고 저장되지 않습니다. 「직접 쓰기」로 다르게 답할 수도 있습니다. 맨 아래의 「결정 저장」이 고른 답을 한 번에 물음 아래에 적고, 그 일을 맡은 대화에 한 번 전합니다. 일부만 골라 저장할 수 있습니다. 맡은 대화가 없으면 새 대화를 엽니다. 앱 밖 에이전트가 맡았으면 새 대화를 열지 않습니다.
+  - 「에이전트에게 질문」은 그 글을 맡은 대화에 질문을 보냅니다. 맡은 대화가 없으면 새 대화의 입력란에 적어 두고, 보내는 것은 사용자입니다. 질문은 답으로 적히지 않습니다. 앱 고치기 대화를 열 수 없는 앱에는 이 단추가 없습니다.
   - 앱 밖 에이전트가 연 PR의 초안에 있는 물음에 답하면, 답은 그 PR의 댓글로 한 번 남습니다. 이 컴퓨터의 계정이 이 저장소의 브랜치에서 연 PR만 그렇습니다. GitHub에 닿지 않으면 두었다가 한 번 보냅니다. 달지 못하면 글 위의 알림에 그렇다고 보이고, 다시 보내는 사이를 1분에서 한 시간까지 벌립니다. 같은 물음에 같은 답은 다시 해도 댓글이 한 번만 달립니다. 댓글에는 이 컴퓨터의 경로와 대화의 링크를 넣지 않습니다. 그 에이전트가 글에 답을 적으면 앱의 기록도 없어집니다. PR이 답을 넣지 않고 닫히면 답한 글을 글 위의 알림으로 돌려줍니다. 열린 PR 목록을 읽지 못한 동안에는 닫힌 것으로 보지 않고 둡니다. 그 에이전트가 PR의 글을 고친 뒤에도 다른 물음에 이어서 답할 수 있습니다.
   - 앱 고치기 대화가 묻고 기다리는 물음도 「정할 것」의 맨 위에 한 줄로 보이고, 누르면 그 대화가 열립니다. 알림 종은 그 물음을 대화의 것으로 한 번만 셉니다.
   - 「확인할 것」은 명세마다 한 줄이고 수는 항목을 셉니다.
@@ -185,6 +186,10 @@ code:
 - PR 하나는 고친 글만 바꿉니다. 고치지 않은 줄과 머리말은 그대로 둡니다.
 - 저장소에 대화의 링크와 이 컴퓨터의 경로를 적지 않습니다.
 ### 결정
+- **한 글의 「정할 것」을 한 화면에 모으고 하나씩 펼친다. 고르기와 저장을 나누고, 저장은 맨 아래 단추 하나로 한 번에 한다.** (2026-12-27)
+  - 까닭: 선택지를 자세히 보려고 누른 것이 답으로 저장되었다. 물음마다 저장하면 맡은 대화가 답을 하나씩 나눠 받는다.
+  - 다시 볼 때: 고르고 저장을 잊는 일이 되풀이될 때.
+  - 출처: 피드백 2026-12-27 14:08(시안 ask-d · ask-e-many · ask-e-multi)
 - **명세는 목표와 배경부터 시작하는 열두 칸의 보고서로 보인다. 앞의 여섯을 읽고 승인한다.** (2026-12-26)
   - 까닭: 「내가 읽을 것」과 「에이전트가 읽을 것」은 무엇이 있는지 말하지 않았고, 칸의 이름과 차례가 명세마다 달랐다. 승인한 글을 고치면 다시 승인받아야 하므로 옛 파일은 두고 화면이 맞춘다.
   - 다시 볼 때: 접힌 「자세한 내용」을 거의 늘 펼쳐 보게 될 때.
@@ -217,10 +222,6 @@ code:
   - 까닭: 글 하나를 고치거나 승인하려면 대화를 열어 말로 해야 했다. 파일을 바로 바꾸면 검사와 기록을 건너뛴다.
   - 다시 볼 때: 막힌 PR이 자주 생겨 사용자가 손봐야 할 때.
   - 출처: 명세 133, 사용자 승인
-- **앱의 글을 레일의 「앱 문서」 한 화면에 모으고, 앱 소개를 그 안의 한 자리로 둔다(명세 133).** (2026-12-24)
-  - 까닭: 목표 · 명세 · 지침 · 소개가 따로 있어 사용자가 앱이 어디로 가는지 한눈에 볼 수 없었다.
-  - 다시 볼 때: 사용자가 이 화면 대신 파일을 바로 여는 일이 더 많을 때.
-  - 출처: 명세 133, 사용자 승인
 - **개발 현황은 앱이 채우고, 손으로 적는 것은 할 일 파일 하나로 둔다. 저장소의 `STATUS.md`와 소개의 「앞으로」를 없앤다(명세 133).** (2026-12-24)
   - 까닭: 손으로 적은 `STATUS.md`에는 끝난 일과 이미 풀린 물음이 남아 있었다. 명세와 PR에 있는 것을 다시 적으면 낡는다.
   - 다시 볼 때: 앱이 모은 것이 실제와 어긋나는 일이 되풀이될 때.
@@ -232,7 +233,9 @@ code:
   - The Feedback row right under Docs home opens the same [Feedback screen](#/about/feedback/overview) as Feedback on the rail, together with this list. Its number equals the feedback number on the rail and is not added to Docs home or to App docs on the rail. An app that is not the admin app has this row too.
   - The number of About texts not reviewed is not the user's turn, so the left list does not show it. It shows only in the header and the boxes of About this app.
 - **Docs home** gathers what waits for the user in five groups: To approve, Stuck pull requests, To decide, To check and My to-dos. The rail, the left list, the notice bell and the App docs row in Manage on the phone count from the same list (`docTurns`). The number on the rail equals the number on Docs home. With nothing waiting, the rail shows no number. Rules and experiments that wait for a decision are counted on the About row on the left and in the notice bell.
-  - To decide has one row per question. A click shows its background and options on one page. The user picks an option or writes another answer. The answer is written under the question and goes once to the conversation that holds the work. With none, a new conversation opens. When an agent outside the app holds the work, no new conversation opens.
+  - To decide has one row per question. A click shows all questions of that document on one page, with the clicked one open. Only one question is open at a time. Options show the pros, cons and effect written in the document. With three or more options, or when several can be picked, only the option picked last shows them.
+  - Pressing an option only marks it; nothing is saved. "Write my own" takes another answer. Save at the bottom writes all chosen answers under their questions at once and sends them once to the conversation that holds the work. The user can save only some of them. With no such conversation, a new one opens. When an agent outside the app holds the work, no new conversation opens.
+  - "Ask the agent" sends a question to the conversation that holds the document. With none, the question is put into the box of a new conversation and the user sends it. A question is never saved as an answer. An app that cannot open app repair chats does not have this button.
   - When the user answers a question in the draft of a pull request opened by an agent outside the app, the answer is left once as a comment on that pull request. This applies only to pull requests that this computer's account opened from a branch of this repository. When GitHub cannot be reached, the answer is kept and sent once later. If the comment cannot be posted, the notice above the doc says so, and the app waits longer between tries, from one minute up to one hour. The same answer to the same question is posted only once, even if it is given again. The comment has no path of this computer and no link to a conversation. When that agent writes the answer into the doc, the app's record goes away. If the pull request closes without the answer, the answered text comes back in the notice above the doc. While the list of open pull requests cannot be read, the app does not treat the pull request as closed and keeps the record. After that agent edits the text of the pull request, the user can still answer the other questions.
   - A question that an app repair chat asked and waits on also shows as one row at the top of To decide, and a click opens that chat. The notice bell counts that question once, as the chat's.
   - To check has one row per spec, and the number counts the items.
@@ -362,6 +365,10 @@ code:
 - One pull request changes only the edited document. Other lines and the front matter stay as they are.
 - Conversation links and paths of this computer are not written to the repository.
 ### Decisions
+- **All questions of one document are on one page and open one at a time. Choosing and saving are separate, and one button at the bottom saves everything at once.** (2026-12-27)
+  - Why: a press meant to read more about an option was saved as the answer. Saving each question alone would send the answers to the conversation one by one.
+  - Revisit when: the user often chooses and forgets to save.
+  - Source: feedback 2026-12-27 14:08 (mockups ask-d, ask-e-many, ask-e-multi)
 - **A spec reads as a report of twelve parts that starts with the goal and the background. The user approves on the first six.** (2026-12-26)
   - Why: "For me to read" and "For agents to read" did not say what was inside, and names and order differed between specs. Changing an approved file needs approval again, so old files stay and the screen lines them up.
   - Revisit when: Details is opened nearly every time.
@@ -393,10 +400,6 @@ code:
 - **The app turns what the user edits, approves and answers on the screen into a pull request and merges it when the checks pass. Documents in high-risk areas are not merged by themselves (spec 133).** (2026-12-24)
   - Why: editing or approving one document meant opening a conversation. Changing the file directly would skip the checks and the record.
   - Revisit when: stuck pull requests come up often and the user has to fix them.
-  - Source: spec 133, approved by the user
-- **Gather the app's documents on one screen, App docs on the rail, with the About as one place in it (spec 133).** (2026-12-24)
-  - Why: goals, specs, guides and the About were apart, so the user could not see at a glance where the app was going.
-  - Revisit when: the user opens the files directly more often than this screen.
   - Source: spec 133, approved by the user
 - **The app fills the development status, and one to-do file is the only thing written by hand. `STATUS.md` of the repository and Ahead in the About are removed (spec 133).** (2026-12-24)
   - Why: the hand-written `STATUS.md` still held finished work and settled questions. Writing again what specs and PRs already hold goes stale.

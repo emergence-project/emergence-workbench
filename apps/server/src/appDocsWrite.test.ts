@@ -321,6 +321,17 @@ describe('답과 할 일', () => {
     expect(f.made[0]).toMatchObject({ rid: '_app', source: { spec: SPEC }, text: expect.stringContaining('가로 합니다') })
     expect(f.onMain(SPEC)).not.toContain('made-1')
   })
+  it('여럿에 한 번에 답하면 모두 적히고 한 번만 전해진다. 하나라도 적지 못하면 하나도 적지 않는다', async () => {
+    f.mainChanged(SPEC, `---\narea: 가\n---\n# 200 보기\n\n## 1. 목표\n\n글.\n\n## 4. 정할 것\n\n- Q1. 하나?\n  - 선택: 가\n    - 장점: 빠르다\n- Q2. 둘?\n  - 고르기: 여럿\n  - 선택: 나\n- Q3. 셋?\n`); f.g(f.root, 'fetch', '-q', 'origin')
+    await expect(a.writer.do({ op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: '가' }, { id: 'Q9', words: '나' }] })).rejects.toThrow('그새 바뀌어')
+    expect((await a.docs.now(SPEC))!.doc!.spec!.questions.every((q) => !q.answer)).toBe(true)
+    await a.writer.do({ op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: '가' }, { id: 'Q2', words: '나 · 다' }] })
+    await settle(); await settle()
+    expect(f.onMain(SPEC)).toMatch(/장점: 빠르다\n {2}- 답: 2026-12-25 · 가\n- Q2\. 둘\?\n[\s\S]*- 답: 2026-12-25 · 나 · 다\n- Q3/)
+    expect(f.made).toHaveLength(1)
+    const text = f.made[0]!.text
+    for (const s of ['물음 2개에 답했습니다', '물음: 하나?\n답: 가', '물음: 둘?\n답: 나 · 다', '아직 답하지 않은 물음: 1']) expect(text).toContain(s)
+  })
   it('답한 물음은 앱 밖에서 부른 개발 현황에서도 빠진다 (C39)', async () => {
     // 앱 없이 도는 스크립트를 그대로 부른다. gh는 실패하는 가짜다: GitHub에 닿지 않는다
     const bin = path.join(f.tmp, 'bin'), script = path.join(import.meta.dirname, '../../../scripts/agent-dev-status.mjs')
@@ -560,7 +571,7 @@ describe('화면의 사용자만', () => {
       const hash = await f.hash(a.docs, GOAL), text = await f.text(a.docs, GOAL)
       const all = [
         ...[{ op: 'save', path: GOAL, hash, body: 'x' }, { op: 'front', path: GOAL, hash, fields: {} }, { op: 'approve', path: SPEC, hash }, { op: 'cancel', path: SPEC, hash }, { op: 'idea', path: GOAL, title: '빠르게', line: '1. **빠르게.** 하나' },
-          { op: 'answer', path: SPEC, id: 'Q1', words: '가' }, { op: 'done', todo: '1' }, { op: 'add', words: '가' }, { op: 'words', id: 'x' }, { op: 'undo', id: 'x' },
+          { op: 'answer', path: SPEC, id: 'Q1', words: '가' }, { op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: '가' }] }, { op: 'done', todo: '1' }, { op: 'add', words: '가' }, { op: 'words', id: 'x' }, { op: 'undo', id: 'x' },
           ...['confirm', 'repick'].map((op) => ({ op, path: SPEC, id: 'C1', sum: 'a'.repeat(14) })), { op: 'reject', path: SPEC, id: 'C1', sum: 'a'.repeat(14), words: '가' }, { op: 'reopen', path: SPEC, picks: [{ id: 'C1', sum: 'a'.repeat(14) }] }, { op: 'lock', path: 'AGENTS.md', on: false }, { op: 'lock', path: GOAL, on: true }].map((payload) => ['/api/app-docs/write', payload] as const),
         ...['hand', 'drop', 'retry'].map((act) => ['/api/app-docs/write/act', { id: 'x', act }] as const),
         ['/api/app-docs/check', { kind: 'words', path: SPEC, words: '가' }] as const, ['/api/app-docs/check', { kind: 'done', path: SPEC }] as const, ['/api/app-docs/todo/take', { todo: '1' }] as const,

@@ -55,7 +55,9 @@ export interface SpecCondition {
   done: boolean
 }
 /** 사용자가 답할 물음. options의 첫째가 추천이다 */
-export interface SpecQuestion { id: string | null; text: string; answer: string | null; background: string | null; options: { name: string; text: string | null }[] }
+export interface SpecQuestion { id: string | null; text: string; answer: string | null; background: string | null; options: AskOption[]; /** 여럿을 함께 고르는 물음 */ multi?: boolean | undefined }
+/** 선택지 하나. 장점 · 단점 · 영향은 글에 적힌 것만 있다 */
+export interface AskOption { name: string; text: string | null; pros?: string | undefined; cons?: string | undefined; effect?: string | undefined }
 export interface SpecAgent { pr: number; branch: string; where: 'app' | 'outside'; /** 앱 고치기 대화 id의 뒤 8자 */ chat: string | null; name: string | null }
 export interface SpecDoc {
   file: string

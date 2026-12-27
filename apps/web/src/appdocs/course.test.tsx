@@ -13,7 +13,7 @@ import { DocsPage } from './DocsPage'
 import { conditionItem, DocView } from './DocView'
 import { docsModel } from './model'
 import { CALM, PLAIN } from './sample.fixture'
-import { answerPlace } from './Ask'
+import { answerPlace } from './AskBoard'
 import { conditionTitle } from './SpecParts'
 import { docTurns } from './turns'
 
@@ -169,7 +169,7 @@ describe('정할 것 (C16)', () => {
     expect(turns(listOf(both, [BRANCH]))).toEqual([`ask:${FILE}#Q9`])
     expect(turns(listOf(text(), [{ ...BRANCH, questions: [{ ...Q, answer: '2026-12-24 · 가' }] }]))).toEqual([])
     const html = view(listOf(text(), [BRANCH]))
-    expect(html.match(/data-ui="명세의 물음"/g)).toHaveLength(1)
+    expect(html.match(/data-ui="물음 줄"/g)).toHaveLength(1)
     expect(html.indexOf('data-ui="명세의 정할 것"')).toBeLessThan(html.indexOf('data-ui="진행"'))
     expect(view(listOf())).not.toContain('data-ui="명세의 정할 것"')
   })

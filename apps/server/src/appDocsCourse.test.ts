@@ -220,7 +220,7 @@ describe('앱 밖 에이전트의 초안에 한 답 (명세 133 「잇는 규칙
     expect(g.said).toHaveLength(1)
   })
   it('표식은 PR · 글 · 물음 · 답으로 만든다: 같은 답을 다시 해도 한 번만 달리고, 다른 답은 따로 달린다', () => {
-    const mark = (pr: number, id: string, said: string) => commentNote(SPEC, pr, id, { q: '물음', said }).pr!.mark
+    const mark = (pr: number, id: string, said: string) => commentNote(SPEC, pr, id, [{ q: '물음', said }]).pr!.mark
     expect(mark(31, 'Q2', '가')).toBe(mark(31, 'Q2', '가'))
     expect(new Set([mark(31, 'Q2', '가'), mark(32, 'Q2', '가'), mark(31, 'Q3', '가'), mark(31, 'Q2', '나')]).size).toBe(4)
   })

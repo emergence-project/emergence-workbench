@@ -128,16 +128,10 @@ export function useDocAgent(admin: boolean, doc: AutoDoc | undefined, onSaved: (
   return on && doc ? <DocAgentPanel key={doc.file} doc={doc} claims={claims} chats={chats} opened={opened} onSaved={onSaved} /> : undefined
 }
 
-/** 폰의 「대화」: 오른쪽 레일이 없어 글의 머리에 둔다. 맡은 대화가 있으면 그 대화로, 없으면 이 글을 붙인 새 대화의 입력란을 시트로 연다 */
-export function DocTalkButton({ doc, claims, chats, name }: { doc: AutoDoc; claims: SpecClaims | undefined; chats: ChatRow[] | undefined; /** 단추의 이름. 없으면 「대화」 (물음 화면에서는 「대화로 답하기」) */ name?: string }) {
-  const talk = useDocTalk(doc, claims, chats)
-  return <><Button sm data-ui="글의 대화" onClick={() => talk.start()}>{name ?? t('대화', 'Chat')}</Button>{talk.sheet}</>
-}
-
 /** 글에 대한 대화 시작: 맡은 대화가 있으면 그 대화로, 없으면 새 대화 시트. 폰의 글 화면은 머리줄의 ⋯에서 부른다. text를 주면 그 대화의 입력란에 적어 두고, 보내는 것은 사용자다 */
-export function useDocTalk(doc: AutoDoc, claims: SpecClaims | undefined, chats: ChatRow[] | undefined): { start(text?: string): void; sheet: ReactNode } {
+export function useDocTalk(doc: AutoDoc, claims: SpecClaims | undefined, chats: ChatRow[] | undefined): { /** 맡은 앱 안 대화 */ held: string | undefined; start(text?: string): void; sheet: ReactNode } {
   const [on, set] = useState(false), mine = claimsOn(claims, doc.file), held = heldChat(mine, chats)
-  return { start: (text) => { if (text) fillDraft(held ?? `new:${APP_RID}`, text); if (held) go({ page: 'agent', id: held }); else set(true) },
+  return { held, start: (text) => { if (text) fillDraft(held ?? `new:${APP_RID}`, text); if (held) go({ page: 'agent', id: held }); else set(true) },
     sheet: on && <Sheet head={t('이 글로 새 대화', 'New conversation about this doc')} ui="글의 새 대화" onClose={() => set(false)}>
       {outsideNote(mine)}
       <NewChat rid={APP_RID} note={doc} onCreated={(c) => go({ page: 'agent', id: c.id })} />
