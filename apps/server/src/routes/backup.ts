@@ -2,6 +2,7 @@
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/backup'
 import { replies } from '../contract.js'
+import { noteJobError } from '../appHistory.js'
 import { repeat } from '../scheduler.js'
 import path from 'node:path'
 import { backupWorkbenches, type BackupResult } from '../backup.js'
@@ -40,6 +41,7 @@ export function registerBackup(app: FastifyInstance, ctx: RouteContext): (() => 
         try { if (adoptOtherMe(registry, cfg.dir).includes('gitIdentity') && registry.gitIdentity) setAppIdentity(registry.gitIdentity) } catch { /* 다음 맞추기에서 */ }
         // 다른 컴퓨터의 중앙이 이 컴퓨터 대화에 청한 보관을 적용한다 (chat_archive, 11/20)
         if (ctx.agentChats instanceof SharedChats) try { ctx.agentChats.applyArchiveAsks() } catch { /* 다음 맞추기에서 */ }
+        if (r.error && r.error !== last?.error) noteJobError('백업', r.error) // 이어지는 같은 실패는 한 번 (scheduler.ts와 같은 규칙)
         last = r
         return r
       })
@@ -53,7 +55,7 @@ export function registerBackup(app: FastifyInstance, ctx: RouteContext): (() => 
   // 시작하고 조금 뒤 한 번, 그다음은 정한 간격마다 저절로
   if (cfg?.intervalMs) {
     // 개인 저장소를 아직 정하지 않았으면 건너뛴다 (설치판: 로그인한 뒤에 정한다)
-    repeat(app, { first: Math.min(60_000, cfg.intervalMs), every: cfg.intervalMs, run: () => (remoteNow() ? run() : Promise.resolve()) })
+    repeat(app, { name: '백업', first: Math.min(60_000, cfg.intervalMs), every: cfg.intervalMs, run: () => (remoteNow() ? run() : Promise.resolve()) })
   }
   return cfg ? run : null
 }

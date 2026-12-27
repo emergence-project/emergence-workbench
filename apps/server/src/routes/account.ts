@@ -35,7 +35,7 @@ export function registerAccount(app: FastifyInstance, ctx: RouteContext, runBack
     app.addHook('onClose', async () => { setLibraryStartBlocker(null) })
     // 로그인하면 바로, 그다음은 2분마다 (켤 때는 30초 뒤: 저장한 로그인을 읽은 뒤)
     account.onChange(() => { if (account.account) void runSync() })
-    repeat(app, { first: 30_000, every: ACCOUNT_SYNC_MS, run: runSync })
+    repeat(app, { name: '계정 맞추기', first: 30_000, every: ACCOUNT_SYNC_MS, run: runSync })
   }
   const view = (): C.AccountView => ({ ...account.view(), sync: sync?.view() ?? null })
 

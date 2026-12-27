@@ -92,6 +92,8 @@
 .ad-line-sub { font-size: var(--fs-xs); color: var(--text-3); overflow-wrap: anywhere; }
 .ad-todo { padding: 0 0 var(--sp-3); }
 .ad-given { margin: 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* 앱 이력의 표: 좁으면 표만 옆으로 스크롤한다 */
+.ad-history { overflow-x: auto; }
 .ad-next { margin: var(--sp-5) 0 0; }
 @media (max-width: 760px) { .ad-home { grid-template-columns: minmax(0, 1fr); } }
 
