@@ -4,7 +4,7 @@ import { AutosaveGroup } from './autosave'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Workspace, closeWorkspaceTab, fileTabDirs, homeShown, leaveHome, moveTab, applyWorkspaceOpenRequest, hasVisibleManuscriptEditor, manuscriptPdfTab, openRoute, pairRoutePdf, retargetNoteTabs, routePdf, showBeside, tabKey, toggleSplit, workspaceVisibility, type Layout, type Tab } from './Workspace'
-import { changeLayout, restoreLayout } from './workspaceLayout'
+import { restoreLayout } from './workspaceLayout'
 import { dropWorkspaceTabs } from './workspaceTabs'
 import type { ManuscriptInfo } from './api'
 
@@ -12,24 +12,15 @@ const layout = (): Layout => ({
   panes: [
     { tabs: [{ k: 'part', file: 'a.tex' }, { k: 'part', file: 'b.tex' }], active: 'part:a.tex' },
     { tabs: [{ k: 'mspdf' }, { k: 'mspdf', ms: 'b' }], active: 'mspdf' },
-  ], focus: 0, split: true, ctx: false, frac: 0.5, ctxWidth: 300,
+  ], focus: 0, split: true, frac: 0.5,
 })
 const msOfFile = (file: string) => ({ 'a.tex': '', 'b.tex': 'b' })[file]
 
-describe('the right sidebar of a project when the window was narrow', () => {
-  const close = (l: Layout) => (l.ctx ? { ...l, ctx: false } : l)
-  it('stays open for the wide window when the phone width closes its own', () => {
-    let s = { layout: { ...layout(), ctx: true }, phoneCtx: false }
-    s = changeLayout(s, close, true)
-    expect(s).toMatchObject({ layout: { ctx: true }, phoneCtx: false })
-    s = changeLayout(s, (l) => ({ ...l, ctx: !l.ctx, focus: 1 }), true)
-    expect(s).toMatchObject({ layout: { ctx: true, focus: 1 }, phoneCtx: true })
-    expect(changeLayout(s, close, true)).toMatchObject({ layout: { ctx: true }, phoneCtx: false })
-  })
-  it('is the remembered one in the wide window', () => {
-    const s = { layout: { ...layout(), ctx: true }, phoneCtx: false }
-    expect(changeLayout(s, close, false).layout.ctx).toBe(false)
-    expect(changeLayout(s, (l) => l, false)).toBe(s)
+describe('a layout saved before the right sidebar had its own state (12/27)', () => {
+  it('keeps the panes and drops the old open state and width of the right sidebar', () => {
+    const old = { ...layout(), frac: 0.4, ctx: true, ctxWidth: 300, v: 2 }
+    expect(Object.keys(restoreLayout(old)).sort()).toEqual(['focus', 'frac', 'panes', 'split'])
+    expect(restoreLayout(old).frac).toBe(0.4)
   })
 })
 
@@ -424,7 +415,7 @@ describe('PDF beside a compiled note (10/5 피드백)', () => {
       panes: [
         { tabs: [{ k: 'part', file: 'a.tex' }], active: 'part:a.tex' },
         { tabs: [{ k: 'part', file: 'workbench/notes/x/note.md' }], active: note },
-      ], focus: 1, split: true, ctx: false, frac: 0.5, ctxWidth: 300,
+      ], focus: 1, split: true, frac: 0.5,
     }
     const next = showBeside(l, pdf, note)
     expect(next.panes[0]).toEqual({ tabs: [{ k: 'part', file: 'a.tex' }, { k: 'part', file: 'workbench/notes/x/note.md' }], active: note })
@@ -437,7 +428,7 @@ describe('PDF beside a compiled note (10/5 피드백)', () => {
   it('turns two panes on and moves the PDF tab out of the note pane', () => {
     const l: Layout = {
       panes: [{ tabs: [{ k: 'part', file: 'workbench/notes/x/note.md' }, pdf], active: note }, { tabs: [], active: null }],
-      focus: 0, split: false, ctx: false, frac: 0.5, ctxWidth: 300,
+      focus: 0, split: false, frac: 0.5,
     }
     const next = showBeside(l, pdf, note)
     expect(next.split).toBe(true)
@@ -543,7 +534,7 @@ describe('editor lifetime while closing', () => {
       rid: 'research', route: { page: 'overview', rid: 'research' }, layout: current,
       setLayout: () => {}, dragging: false, titleOf: tabKey, kindOf: () => null,
       renderTab: (t) => { rendered.push(tabKey(t)); return tabKey(t) },
-      home: 'home', context: null, onCloseFailed: () => {},
+      home: 'home', context: null, rightOpen: false, onCloseFailed: () => {},
     }))
     expect(rendered).toContain('mspdf:b')
     expect(html).toContain('display:none')

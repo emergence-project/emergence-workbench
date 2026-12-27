@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { addLayoutEditor, currentLayoutEditor } from './layoutEdit'
 import { RightRail } from './RightRail'
 
-const rail = () => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><RightRail rid={null} fallback={['agent']} open={false} onPick={() => {}} /></QueryClientProvider>)
+const rail = () => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><RightRail rid={null} fallback={[]} open={false} /></QueryClientProvider>)
 const undo: (() => void)[] = []
 const put = (editing: boolean, toggle = () => {}) => { const off = addLayoutEditor({ editing, toggle }); undo.push(off); return off }
 afterEach(() => { for (const f of undo.splice(0)) f() })

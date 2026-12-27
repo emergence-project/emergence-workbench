@@ -13,6 +13,8 @@ const NARROW_QUERY = '(max-width: 900px)'
 
 const matches = (query = PHONE_QUERY) => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches
 
+/** 지금 폰 폭인지 한 번 읽는다 (화면이 아닌 곳에서, rightSide.ts) */
+export const phoneNow = (): boolean => matches()
 export const usePhone = (): boolean => useMedia(PHONE_QUERY)
 /** 대화 옆에 세부 패널을 둘 자리가 없다: 작업 현황은 시트로 연다 (명세 133) */
 export const useNarrow = (): boolean => useMedia(NARROW_QUERY)
@@ -56,16 +58,4 @@ export function useLeftSide(agentPage: boolean): [boolean, Dispatch<SetStateActi
   const [all, setAll] = useStoredFlag('rw-side', true)
   const [agent, setAgent] = useStoredFlag('rw-side-agent', true)
   return agentPage ? [agent, setAgent, () => { setAll(false); setAgent(false) }] : [all, setAll, () => { setAll(false); setAgent(false) }]
-}
-
-/**
- * 프로젝트 밖 화면의 오른쪽 사이드바 켜짐 (globalPages.tsx의 right). 소개는 따로 기억하고 처음엔 닫혀 있다:
- * 소개의 이력 · 수정은 본문을 반으로 나눠 보는 확인 도구라, 지식 화면에서 정보를 열어 둔 것이 소개를 반으로 줄이지 않게 (11/24).
- * 셋째 값은 둘 다 닫기 (폰에서 다른 화면으로 갈 때)
- */
-export function useGlobalRight(aboutPage: boolean): [boolean, Dispatch<SetStateAction<boolean>>, () => void] {
-  const [all, setAll] = useStoredFlag('rw-global-right', true)
-  const [about, setAbout] = useStoredFlag('rw-about-right', false)
-  const closeBoth = () => { setAll(false); setAbout(false) }
-  return aboutPage ? [about, setAbout, closeBoth] : [all, setAll, closeBoth]
 }

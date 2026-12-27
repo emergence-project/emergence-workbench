@@ -11,7 +11,7 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { LeftDrafts } from './LeftDrafts'
 import { pieceRenderer } from './noteRender'
-import { openRight, useRightHidden, useRightMode } from './noteScreen'
+import { openRight, useRightMode } from './noteScreen'
 import { Button, IconButton } from './parts/Button'
 import { Empty } from './parts/Empty'
 import { MoreMenu } from './parts/MoreMenu'
@@ -35,8 +35,8 @@ const inFile = (x: ReviewItem) => (x.edit ? x.after : x.before)
  * 한 차례에 낸 제안이 둘 이상이면 한 줄 머리(접기 · 수 · ⋯ · 모두 승인)로 묶는다. 하나를 정하면 다음 제안으로 가고 본문도 그 자리로 간다. ↑↓로 옮기고 ⌘↵로 승인한다
  */
 export function SuggestionReviewPane() {
-  const shown = useRightMode() === 'review', hidden = useRightHidden()
-  useReviewShownOwner(shown && !hidden)
+  const shown = useRightMode() === 'review'
+  useReviewShownOwner(shown)
   const { target, order, focus, nonce, draw: bodyDraw } = useSuggestionReview(), { count, scope } = useReviewCount()
   const { items, reviews, loading } = useDocItems(shown)
   const acts = useReviewActions(scope)

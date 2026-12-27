@@ -65,8 +65,11 @@ const question = async (page, text) => {
   await page.locator('[data-ui="질문 보내기"]').click()
 }
 
+/** 고칠 수 있는지 확인되기 전의 선택지에는 고르는 칸이 없어, 그때 누르면 고르지 않은 채 지나간다: 칸이 생긴 뒤에 누른다 */
+const pick = async (page, name) => { await option(page, name).locator('input:enabled').waitFor({ state: 'attached' }); await option(page, name).click() }
+
 await caseOf('ask-board-question', true, async (page, sent) => {
-  await option(page, 'CSV').click()
+  await pick(page, 'CSV')
   await question(page, '엑셀에서 한글이 깨지나요?')
   await page.locator('[data-ui="질문 쓰기"]').waitFor({ state: 'detached' })
   assert.deepEqual(sent.map((x) => x.to), ['chat'], 'The question must go to the holding conversation only')
@@ -81,10 +84,10 @@ await caseOf('ask-board-new-chat', false, async (page, sent) => {
   assert.deepEqual(sent, [], 'Nothing may be sent before the user sends it')
 })
 await caseOf('ask-board-save', true, async (page, sent) => {
-  await option(page, 'CSV').click()
+  await pick(page, 'CSV')
   await page.locator('[data-ui="물음 줄"]').nth(2).click()
-  await option(page, '날짜').click()
-  await option(page, '제목').click()
+  await pick(page, '날짜')
+  await pick(page, '제목')
   assert.deepEqual(sent, [], 'Choosing must not save')
   await page.locator('[data-ui="결정 저장"]').click()
   await page.getByText('결정 2개를 저장했습니다').first().waitFor()

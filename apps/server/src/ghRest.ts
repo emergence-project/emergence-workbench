@@ -23,7 +23,7 @@ export class GhLimited extends WorkbenchError {
 }
 
 /** gh 오류의 글. message에는 명령의 인자(브랜치 이름)도 들어 있어 stderr가 있으면 그것만 본다 */
-function errText(e: unknown): string {
+export function errText(e: unknown): string {
   const { stderr, message } = z.object({ stderr: z.string().optional().catch(undefined), message: z.string().optional().catch(undefined) }).catch({}).parse(e)
   return stderr?.trim() ? stderr : message ?? ''
 }

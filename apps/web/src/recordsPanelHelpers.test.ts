@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { CommentEntry } from './api/comments'
 import { answerConclusion, isAgentAskTurn, todoParts } from './recordsPanelHelpers'
 import { inSideKinds, flatRecords, todoTalks, recordRuns, classifiedRecordCount, filterRecords, recordDate, recordPdfTab, recordRoute, rebaseRecordEdit, isUserTurnRecord, filterByStatus, sortRecords, recordWhen, wideKindOf } from './recordsPanelHelpers'
-import { normalizeRightMode } from './noteScreen'
 const entry = (kind: CommentEntry['kind'], rest: Partial<CommentEntry> = {}): CommentEntry => ({ id: 'c-20261006-1200', kind, body: 'text', where: '전체', rects: [], state: null, answers: [], ...rest })
 
 describe('sidebar records', () => {
@@ -103,10 +102,7 @@ describe('sidebar records', () => {
     expect(recordRoute('r', { target: 'block-proof', source: 'proof' }, () => undefined)).toBeNull()
     expect(recordRoute('r', { target: 'manuscript' }, () => 'main.tex')).toEqual({ page: 'part', rid: 'r', file: 'main.tex' })
   })
-  it('migrates both saved old writing modes and tolerates legacy ids', () => {
-    expect(normalizeRightMode('memo')).toBe('records')
-    expect(normalizeRightMode('comments')).toBe('records')
-    expect(normalizeRightMode('info')).toBe('info')
+  it('tolerates legacy ids', () => {
     expect(recordDate('c-20261006-1200')).toBe('10/6')
     expect(recordDate('legacy')).toBe('')
   })

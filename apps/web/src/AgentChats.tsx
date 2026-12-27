@@ -14,7 +14,7 @@ import { store, str, strings } from './store'
 import { PANE_NAME, showChangesNext, SideName, useSideColumn, WorkAside, type PaneTab } from './WorkAside'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { useUpdateHolding } from './AppUpdate'
-import { openRight } from './noteScreen'
+import { openRight, toggleRight } from './rightSide'
 import { useTerminalAvailable } from './TerminalPane'
 import { ChatBasic, ChatUsage, ChatViewRail, usePaneTab } from './AgentChatInfo'
 import { KidChanges, WorkSheetButton, WorkTab } from './AgentSidePanes'
@@ -357,7 +357,7 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
 
 // ---------- 레일 "에이전트" 화면 ----------
 
-export function AgentPage({ id, onSaved, side }: { id?: string; onSaved(m: string): void; side?: { open: boolean; onOpen(): void } }) {
+export function AgentPage({ id, onSaved, side, agent }: { id?: string; onSaved(m: string): void; side?: { open: boolean; onOpen(): void }; /** 오른쪽 에이전트 칸에 둘 것 (다른 화면과 같은 중앙 · 최근 대화, AgentSide.tsx) */ agent?: ReactNode }) {
   const chatPage = !!id && id !== CENTRAL_PAGE, chat = useChat(id ?? '', chatPage).data, col = useSideColumn(chatPage, chat?.rid) // 오른쪽 칸: 세부 패널 · 터미널
   const narrow = useNarrow() // 세부 패널을 둘 자리가 없는 폭: 오른쪽 위 버튼이 작업 현황을 시트로 연다 (명세 133 C5)
   const paneTab = usePaneTab(chat, col.tab).tab // 레일과 같은 칸 (기억한 칸이 이 대화에 없으면 「이 대화」)
@@ -366,8 +366,9 @@ export function AgentPage({ id, onSaved, side }: { id?: string; onSaved(m: strin
       <section className="pane">
         {id === CENTRAL_PAGE ? <CentralStart /> : id
           ? <div className="ac-page">
-            <ChatView key={id} id={id} pane={col.work} onPane={col.togglePane} onChanges={() => col.show('changes')} tools={narrow && chat && <WorkSheetButton chat={chat} onSaved={onSaved} />} onDeleted={() => go({ page: 'agent' })} onSaved={onSaved} />
-            {col.work && /* 칸도 대화마다 새로(쓰던 코멘트 초안이 다른 대화로 넘어가지 않게). 키가 위 대화 칸과 같으면 앞 대화가 화면에 남는다 */ <WorkColumn key={`work:${id}`} id={id} onSaved={onSaved} tab={paneTab ?? 'info'} tabs={<SideName name={PANE_NAME[paneTab ?? 'info']} />} />}{col.terminal}<ChatViewRail chat={chat} col={col} />
+            <ChatView key={id} id={id} pane={col.work} onPane={toggleRight} onChanges={() => col.show('changes')} tools={narrow && chat && <WorkSheetButton chat={chat} onSaved={onSaved} />} onDeleted={() => go({ page: 'agent' })} onSaved={onSaved} />
+            {col.work && paneTab === 'agent' && <WorkAside key={`agent:${id}`} ui="에이전트 사이드바" className="ac-side-agent">{agent}</WorkAside>}
+            {col.work && paneTab !== 'agent' && /* 칸도 대화마다 새로(쓰던 코멘트 초안이 다른 대화로 넘어가지 않게). 키가 위 대화 칸과 같으면 앞 대화가 화면에 남는다 */ <WorkColumn key={`work:${id}`} id={id} onSaved={onSaved} tab={paneTab ?? 'info'} tabs={<SideName name={PANE_NAME[paneTab ?? 'info']} />} />}{col.terminal}<ChatViewRail chat={chat} col={col} />
           </div>
           : <div className="scroll"><div className="page-body ac-start">
             <h1 className="ac-h">{t('새 대화', 'New conversation')}</h1>

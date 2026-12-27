@@ -381,7 +381,8 @@ try {
     const first = await edited('켐페 확인 계산을 차수 5까지 돌려 줘'), second = await edited('켐페 확인 계산을 차수 6까지 돌려 줘')
     const open = async (id) => { await page.goto(`${base.href}#/agent/${encodeURIComponent(id)}`); await page.locator('[data-ui="바뀐 곳"]').waitFor() }
     await page.goto(base.href)
-    await page.evaluate(() => { localStorage.setItem('rw-agent-pane', 'true'); localStorage.setItem('rw-agent-pane-tab', '"changes"') })
+    await page.evaluate(() => { localStorage.setItem('rw-right-side', '{"chat":{"open":true,"mode":"info"}}'); localStorage.setItem('rw-agent-pane-tab', '"changes"') })
+    await page.goto('about:blank') // 열림은 앱을 열 때 읽으므로 새로 연다
     // 둘째 대화를 먼저 열어 받아 둔다: 받아 둔 대화로 옮길 때 칸이 그대로 이어져 초안이 넘어갔다
     await open(second)
     await open(first)
@@ -809,7 +810,8 @@ try {
     const sent = await catchWrites(page)
     const answers = () => sent.filter((w) => w.path.endsWith('/answer'))
     await page.goto(new URL(`#/agent/${b.central}`, base).href)
-    // 중앙은 처음에 작업 현황을 편다. 칸 버튼은 누르지 않는다: 대화를 받기 전에는 꺼져 보여서, 그것을 보고 누르는 사이에 대화가 오면 누름이 펴진 칸을 닫는다 (12/27 CI)
+    // 오른쪽 사이드바는 어느 화면에서나 닫힌 채 시작한다 (12/27): 레일의 단추로 작업 현황을 연다
+    await page.locator('[data-ui="작업 현황 칸 버튼"]').click()
     await page.locator('[data-ui="작업 현황"]').first().waitFor()
     const cards = page.locator('[data-ui="작업 현황 허락 답하기"]')
     const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); await delay(200) }
