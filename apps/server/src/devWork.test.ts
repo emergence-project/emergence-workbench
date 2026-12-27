@@ -5,11 +5,15 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { DevStatus } from '@rw/core'
+import { APP_RID } from '@rw/core/contract/agentChats'
+import { FileWorksReply } from '@rw/core/contract/devStatus'
+import Fastify from 'fastify'
 import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { appDocsReader } from './appDocs.js'
-import { devStatus, fileWorksOf, setWorkPlaces, workOf } from './devStatus.js'
+import { devStatus, fileWorksOf, readWork, setWorkPlaces, workOf } from './devStatus.js'
 import { gatherWork, keepWork, readStatus, type WorkGit, type WorkPr } from './devWork.mjs'
 import type { RepoGh } from './repoStatus.js'
+import { registerAppDocs } from './routes/appDocs.js'
 
 const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'dev-work-test-')))
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../../scripts/agent-dev-status.mjs')
@@ -240,11 +244,20 @@ describe('읽기만 한다', () => {
   it('기다리는 때가 지나면 앞서 끝까지 모은 것을 모은 때와 함께 주고, 그런 것이 없으면 모른다고 한다', async () => {
     write(tree('wip'), 'a.txt', text({ 3: '하나' }))
     const docs = appDocsReader({ root, admin: true, chats: chatsDir(), gh }), facts = docs.facts(), at = new Date().toISOString()
-    expect(await workOf(docs, facts, at, 0)).toBeNull()
+    expect(await readWork(docs, facts, at, 0)).toEqual({ work: null, workWhy: 'collecting' })
     expect((await workOf(docs, facts, at, Infinity))!.list).toHaveLength(1)
     const again = (await workOf(docs, facts, at, 0))!
     expect([again.asOf, again.list.length]).toEqual([at, 1])
     await workOf(docs, facts, at, Infinity)
+  })
+  it('앱 없이 모으다 때가 지나면 덜 본 결과 대신 「모름」의 까닭을 준다', async () => {
+    write(tree('wip'), 'a.txt', text({ 3: '하나' }))
+    const code = `const { gather, runner } = await import(${JSON.stringify(path.join(path.dirname(script), 'dev-status-gather.mjs'))})
+      const [root, chats, until] = process.argv.slice(1), r = await gather({ run: runner(root, Date.now() + 20000), root, chats, feedback: null, until: Date.now() + Number(until) })
+      console.log(JSON.stringify([r.work?.list.length ?? null, r.workWhy ?? null, r.status.sections.flatMap((s) => s.groups).find((g) => g.id === 'work').note.ko]))`
+    const at = (until: number) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', code, root, chatsDir(), String(until)], { encoding: 'utf8', env: { ...process.env, TMPDIR: scratch, PATH: `${bin}:${process.env.PATH}` } })) as unknown[]
+    expect(at(-1)).toEqual([null, 'cut', expect.stringContaining('시간 안에 다 견주지 못했습니다')])
+    expect(at(20_000).slice(0, 2)).toEqual([1, null])
   })
   it('git status의 답을 읽는다', () => {
     const z = (...l: string[]) => l.join('\0') + '\0', h = 'a'.repeat(40)
@@ -269,11 +282,26 @@ describe('명세를 맡기 전에', () => {
     write(tmp, 'prs.json', list); write(bin, 'gh', `#!/bin/sh\ncase "$*" in "pr "*) cat "${tmp}/prs.json";; *) echo me;; esac\n`)
     const run: RepoGh = async (_d, a) => (a[0] === 'pr' ? list : 'me\n')
     const app = (await fileWorksOf(appDocsReader({ root, admin: true, chats: chatsDir(), gh: run }), { files: ['a.txt'], chats: null, at: new Date().toISOString() }))!
-    expect(app).toMatchObject({ count: 2, quiet: false })
+    expect(app).toMatchObject({ count: 2, found: true, gaps: [] })
     expect(app.text).toContain('- PR #7 앱 밖의 PR: a.txt\n- 브랜치 claude/here: a.txt')
     expect(app.text).not.toContain('far')
     expect(outside('a.txt').trim()).toBe(app.text)
     expect(outside('none/')).toContain('다른 일 (0)')
+  })
+  it('서버 길에 대화 id를 주면 그 대화의 일은 빼고 다른 일은 남긴다', async () => {
+    write(tree('mine'), 'a.txt', text({ 3: '하나' })); write(tree('other'), 'a.txt', text({ 9: '둘' }))
+    const chat = (name: string) => ({ id: `c-${name}`, rid: APP_RID, title: name, state: 'idle', branch: `claude/${name}` })
+    const app = Fastify()
+    registerAppDocs(app, { opts: { configDir: config, aboutRepo: { root, running: 'x' } }, registry: {}, agentChats: { list: () => [chat('mine'), chat('other')] } } as never, undefined, undefined, gh)
+    try {
+      const ask = async (q: string) => { const r = await app.inject(`/api/app-docs/works?files=a.txt${q}`); expect(r.statusCode, r.body).toBe(200); return FileWorksReply.parse(r.json()) }
+      const mine = await ask('&chat=c-mine')
+      expect(mine.count).toBe(1)
+      expect(mine.text).toContain('claude/other'); expect(mine.text).not.toContain('claude/mine')
+      // 대화를 주지 않으면 둘 다, 모르는 대화면 빼는 것이 없다
+      expect((await ask('')).count).toBe(2)
+      expect((await ask('&chat=c-none')).count).toBe(2)
+    } finally { await app.close() }
   })
   it('이 폴더의 일이 부딪히면 이 폴더의 절에 알린다', () => {
     const a = tree('a'), b = tree('b')

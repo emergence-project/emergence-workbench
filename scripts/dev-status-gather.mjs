@@ -156,9 +156,12 @@ export async function gather({ run, root, chats, feedback, until, at = new Date(
   const text = async (...a) => { const r = await run('git', a); return r.ok ? r.out.trim() : '' }
   const main = await text('rev-parse', '--verify', '--quiet', `${MAIN}^{commit}`), commit = main || await text('rev-parse', 'HEAD')
   const asked = openPrs(run)
-  // 하는 일은 나머지를 막지 않는다: 읽지 못하면 null이고 그 갈래만 「모름」이다
-  const [m, open, work, tags, remote, folders, times] = await Promise.all([
-    readMain(run, commit), asked, gatherWork({ root, chats, git: workGit(until), until, since: Date.parse(at) - STALLED_DAYS * 86_400_000, prs: asked.then((o) => (o.ok ? o.prs : [])) }).then((w) => (w?.cut ? null : w)).catch(() => null), text('tag', '--list', 'v*', '--sort=-v:refname'), text('remote', 'get-url', 'origin'), folderDrafts(run, root, chats),
+  // 하는 일은 나머지를 막지 않는다: 읽지 못하면 null이고 그 갈래만 「모름」이다.
+  // 때가 지나 덜 본 것(cut)도 줄로 보이지 않는다: 이미 합친 일이 섞여 있고 어느 줄이 그런지 가려낼 수 없다. 그 까닭을 적는다
+  /** @type {(w: import('../packages/core/src/dev-status.mjs').GatheredWork | null) => { work: typeof w, workWhy?: import('../packages/core/src/dev-status.mjs').WorkWhy }} */
+  const known = (w) => (w && !w.cut ? { work: w } : { work: null, ...((w || Date.now() >= until) && { workWhy: 'cut' }) })
+  const [m, open, { work, workWhy }, tags, remote, folders, times] = await Promise.all([
+    readMain(run, commit), asked, gatherWork({ root, chats, git: workGit(until), until, since: Date.parse(at) - STALLED_DAYS * 86_400_000, prs: asked.then((o) => (o.ok ? o.prs : [])) }).catch(() => null).then(known), text('tag', '--list', 'v*', '--sort=-v:refname'), text('remote', 'get-url', 'origin'), folderDrafts(run, root, chats),
     Promise.all(['FETCH_HEAD', MAIN].map(async (n) => { try { return fs.statSync(path.resolve(root, await text('rev-parse', '--git-path', n))).mtimeMs } catch { return 0 } })),
   ])
   const prs = open.ok ? open.prs : []
@@ -202,8 +205,8 @@ export async function gather({ run, root, chats, feedback, until, at = new Date(
   const real = realFrom(m.merged.map((p) => p.number), m.files, remote)
   const specs = [...[...m.texts].filter(([p]) => p !== TODO_FILE).map(([p, t]) => ({ spec: readSpecDoc(t, { file: p, prs: linked, updated: m.updated.get(p) ?? null, pressed: m.pressed(p), real, ...seen.get(p) }), text: t, commit, ...(branches.has(p) && { branches: branches.get(p) }) })), ...drafts.values()]
   const status = buildDevStatus({
-    specs, prs, work, merged: m.merged, todo: readTodo(m.texts.get(TODO_FILE) ?? ''), feedback, chats: null, version: tags.split('\n')[0] || null, repo: repoWeb(remote), at,
+    specs, prs, work, workWhy, merged: m.merged, todo: readTodo(m.texts.get(TODO_FILE) ?? ''), feedback, chats: null, version: tags.split('\n')[0] || null, repo: repoWeb(remote), at,
     mainAt: main && last ? new Date(last).toISOString() : null, prsAt: open.ok ? at : null, prsError: open.why ?? null,
   })
-  return { status, specs, prs, work, at, linked, pressed: m.pressed, why: open.why ?? null, main: !!main }
+  return { status, specs, prs, work, workWhy, at, linked, pressed: m.pressed, why: open.why ?? null, main: !!main }
 }

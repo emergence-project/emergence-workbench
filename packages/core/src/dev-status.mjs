@@ -153,7 +153,7 @@ function clashes(works) {
  * 개발 현황 하나를 만든다. 넣는 것은 dev-status.d.mts의 DevStatusInput.
  * specs = main의 명세 · 목표와 믿는 초안을 readSpecDoc으로 읽은 것이라, 상태마다의 수가 명세 목록과 같다.
  */
-export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chats = null, version = null, repo = null, at, mainAt = null, prsAt = null, prsError = null, work }) {
+export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chats = null, version = null, repo = null, at, mainAt = null, prsAt = null, prsError = null, work, workWhy }) {
   const doc = (s) => ({ kind: 'doc', path: s.spec.file, ...(s.from && { from: s.from }) }), chatOf = (branch) => chats?.find((c) => c.branch === branch)
   const trusted = prs.filter((p) => p.trusted), others = prs.length - trusted.length
   const local = new Map((work?.list ?? []).filter((x) => x.pr !== null).map((x) => [x.pr, x]))
@@ -198,7 +198,7 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   /** 승인한 명세를 PR 없이 이미 만드는 일이 있으면 그 줄에 알린다 */
   const begun = (s) => { const xs = going.filter((x) => x.builds.some((p) => sameSpec(p, s.spec.file))); return xs.length > 0 && w(`PR 없이 하는 중: ${xs.map((x) => x.name.ko).join(', ')}`, `in progress without a PR: ${xs.map((x) => x.name.en).join(', ')}`) }
 
-  const workNote = work === null ? w('작업 폴더와 브랜치를 읽지 못했습니다. 앱이 막 켜졌으면 모으는 중이니 잠시 뒤 다시 봅니다.', 'The work folders and branches could not be read. If the app has just started it is still collecting them; look again shortly.')
+  const workNote = work === null ? workLost(workWhy)
     : join([
       work?.asOf && w(`${stamp(work.asOf)}에 모은 것입니다. 지금 것은 모으는 중입니다.`, `Collected at ${stamp(work.asOf)}. The current state is still being collected.`),
 w('이 컴퓨터의 작업 폴더와 GitHub에 올린 브랜치에서 찾았습니다.', 'Found in the work folders of this computer and the branches on GitHub.'),
@@ -298,6 +298,15 @@ w('이 컴퓨터의 작업 폴더와 GitHub에 올린 브랜치에서 찾았습�
   function shape(x) { return { id: x.id, number: x.number, title: x.title, body: x.body, waits: waitsFor(x) } }
 }
 
+/** 하는 일이 「모름」인 까닭 (12/27). collecting = 앱이 아직 모으는 중, cut = 앱 없이 모으다 때가 지남, 없으면 읽기 실패 */
+function workLost(why) {
+  if (why === 'collecting') return w('앱이 작업 폴더와 브랜치를 아직 모으는 중입니다. 잠시 뒤 다시 봅니다.', 'The app is still collecting the work folders and branches. Look again shortly.')
+  if (why === 'cut') return w('작업 폴더와 브랜치를 시간 안에 다 견주지 못했습니다. 덜 본 결과에는 이미 합친 일이 섞여 있어 보이지 않습니다. 앱을 켜 두면 앱이 끝까지 모읍니다.', 'The work folders and branches could not all be compared in time. The partial result is not shown because it mixes in work that is already merged. With the app running, the app collects all of it.')
+  return w('작업 폴더와 브랜치를 읽지 못했습니다.', 'The work folders and branches could not be read.')
+}
+/** 그래서 견주지 못한 것까지 적은 글 */
+export const workUncompared = (why) => join([workLost(why), w('PR 없는 일과는 견주지 못했습니다.', 'Work without a PR was not compared.')], ' ')
+
 // ---------- 명세를 맡기 전에 ----------
 /**
  * 맡으려는 명세의 「건드릴 영역」과 하는 일의 파일을 견준다 (명세 135). 알리기만 하고 막지 않는다.
@@ -328,7 +337,7 @@ export function specOverlapText(spec, { mine, rows }) {
  * 이 파일들을 고치는 다른 일 (12/27): 열린 PR, 작업 폴더의 커밋하지 않은 고침, 올린 브랜치. 알리기만 하고 막지 않는다.
  * 사흘 넘게 멈춘 일과 다른 계정의 PR은 수만 센다. 폴더를 주면 그 아래의 파일과 견준다
  */
-export function fileWorks(files, { prs, work = null, chats = null, at, prsAt = null, prsError = null, not }) {
+export function fileWorks(files, { prs, work = null, workWhy, chats = null, at, prsAt = null, prsError = null, not }) {
   const paths = files.map((p) => p.replace(/^\.\//, '').replace(/\/$/, '')), hit = (list) => list.filter((f) => paths.some((p) => f === p || f.startsWith(`${p}/`)))
   const extra = new Map((work?.list ?? []).filter((x) => x.pr !== null).map((x) => [x.pr, x])), chatOf = (branch) => chats?.find((c) => c.branch === branch)
   const named = (name, chat) => (chat ? join([name, w(`대화 「${cut(chat.title, 40)}」`, `chat "${cut(chat.title, 40)}"`)]) : name)
@@ -344,7 +353,7 @@ export function fileWorks(files, { prs, work = null, chats = null, at, prsAt = n
   const gaps = [
     ...(prsAt === null ? [w('열린 PR을 받지 못해 견주지 못했습니다.', 'Open PRs were not received, so they were not compared.')] : prsError ? [w(`열린 PR은 ${stamp(prsAt)}에 받은 것입니다.`, `The open PRs are from ${stamp(prsAt)}.`)] : []),
     ...(lost ? [w(`열린 PR ${lost}개는 바뀐 파일을 받지 못했습니다.`, `The changed files of ${lost} open PRs were not received.`)] : []),
-    ...(work === null ? [w('작업 폴더와 브랜치를 읽지 못해 PR 없는 일과는 견주지 못했습니다.', 'The work folders and branches could not be read, so work without a PR was not compared.')] : []),
+    ...(work === null ? [workUncompared(workWhy)] : []),
     ...(work?.asOf ? [w(`PR 없는 일은 ${stamp(work.asOf)}에 모은 것입니다.`, `Work without a PR was collected at ${stamp(work.asOf)}.`)] : []),
     ...(work?.missed ? [w(`작업 폴더 ${work.missed}개는 읽지 못했습니다.`, `${work.missed} folders could not be read.`)] : []),
   ]

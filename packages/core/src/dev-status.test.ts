@@ -210,6 +210,12 @@ describe('PR 없는 일과 부딪히는 파일 (명세 135)', () => {
   })
   it('읽지 못했으면 없다고 하지 않는다', () => {
     expect(devStatusText(status([], [], '', { work: null }))).toContain('### PR 없는 일 (모름)\n작업 폴더와 브랜치를 읽지 못했습니다.')
+    // 까닭은 앱 안(아직 모으는 중)과 앱 밖(때가 지남)이 다르다
+    const why = (workWhy?: 'collecting' | 'cut') => group(status([], [], '', { work: null, workWhy }), 'work').note!.ko
+    expect(why()).not.toMatch(/앱/)
+    expect(why('collecting')).toContain('아직 모으는 중입니다. 잠시 뒤 다시 봅니다.')
+    expect(why('cut')).toContain('시간 안에 다 견주지 못했습니다'); expect(why('cut')).not.toContain('잠시 뒤')
+    expect(fileWorks(['a.ts'], { prs: [], work: null, workWhy: 'cut', at, prsAt: at }).gaps.map((g) => g.ko)).toEqual([`${why('cut')} PR 없는 일과는 견주지 못했습니다.`])
     expect(devStatusText(status([], [], '', { work: work([], { missed: 2 }) }))).toContain('작업 폴더 2개는 읽지 못했습니다.')
     expect(devStatusText(status())).not.toContain('PR 없는 일')
   })

@@ -126,7 +126,11 @@ export interface DevStatusInput {
   prsError?: string | null
   /** PR 없는 일과 부딪히는 파일. 읽지 못했으면 null, 모으지 않았으면 없음: 그때는 고치는 파일이 같으면 겹친다고 본다 */
   work?: GatheredWork | null
+  /** work가 null인 까닭. 없으면 읽기 실패 */
+  workWhy?: WorkWhy | undefined
 }
+/** collecting = 앱이 아직 모으는 중, cut = 앱 없이 모으다 때가 지남 */
+export type WorkWhy = 'collecting' | 'cut'
 
 export const TODO_FILE: string
 export const STATUS_ROWS: number
@@ -140,8 +144,10 @@ export function repoWeb(remote: string | null | undefined): string | null
 export function buildDevStatus(input: DevStatusInput): DevStatus
 export function specOverlaps(spec: SpecDoc, o: Pick<DevStatusInput, 'prs' | 'work' | 'chats' | 'at'> & { specs?: DevStatusInput['specs'] }): SpecOverlaps
 export function specOverlapText(spec: SpecDoc, o: SpecOverlaps): string
+/** 하는 일을 몰라 견주지 못했다는 글과 그 까닭 */
+export function workUncompared(why?: WorkWhy): Words
 /** not = 묻는 대화의 브랜치: 자기 일은 뺀다 */
-export function fileWorks(files: readonly string[], o: Pick<DevStatusInput, 'prs' | 'work' | 'chats' | 'at' | 'prsAt' | 'prsError'> & { not?: string | undefined }): FileWorks
+export function fileWorks(files: readonly string[], o: Pick<DevStatusInput, 'prs' | 'work' | 'workWhy' |'chats' | 'at' | 'prsAt' | 'prsError'> & { not?: string | undefined }): FileWorks
 /** max = 줄 수. 넘으면 나머지는 수만 */
 export function fileWorksText(files: readonly string[], r: FileWorks, max?: number): string
 export function statusLine(row: StatusRow, short?: boolean): string

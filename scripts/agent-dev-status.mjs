@@ -11,20 +11,21 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { readSpecDoc } from '../packages/core/src/spec-doc.mjs'
-import { devStatusText, fileWorks, fileWorksText, specOverlaps, specOverlapText, STATUS_ROWS, statusLine, statusNames } from '../packages/core/src/dev-status.mjs'
+import { devStatusText, fileWorks, fileWorksText, specOverlaps, specOverlapText, STATUS_ROWS, statusLine, statusNames, workUncompared } from '../packages/core/src/dev-status.mjs'
 import { sectionsSum } from '../apps/server/src/approvedText.mjs'
 import { gather, MAIN, MAX_TEXT, runner, specLinks } from './dev-status-gather.mjs'
 
-const UNTIL = Date.now() + 13_000
+const args = process.argv.slice(2).filter((a) => a !== '--'), name = args.join(' ').replace(/[「」]/g, '').trim()
+/** 저장소 경로만 주었으면 그 파일들. 갈래 이름에는 「/」와 「.」이 없다 */
+const paths = args.length && args.every((a) => /^[^\s「」]*[/.][^\s「」]*$/.test(a)) ? args : null
+const specNumber = /^(?:명세\s*)?#?(\d+)$/.exec(name)?.[1]
+/** 대화 시작 훅은 짧게. 명세나 파일을 물은 것은 훅이 아니니 끝까지 견줄 때를 준다 (12/27) */
+const UNTIL = Date.now() + (paths || specNumber ? 60_000 : 13_000)
 const APP_MS = 4000
 /** 하는 일을 합쳐 보기는 이때까지: 나머지를 찍을 때를 남긴다 */
 const WORK_UNTIL = UNTIL - 2500
 // 도중에 끝내도 임시 폴더를 지운다 (devWork.mjs가 exit에서 지운다)
 for (const s of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.once(s, () => process.exit(1))
-const args = process.argv.slice(2).filter((a) => a !== '--'), name = args.join(' ').replace(/[「」]/g, '').trim()
-/** 저장소 경로만 주었으면 그 파일들. 갈래 이름에는 「/」와 「.」이 없다 */
-const paths = args.length && args.every((a) => /^[^\s「」]*[/.][^\s「」]*$/.test(a)) ? args : null
-const specNumber = /^(?:명세\s*)?#?(\d+)$/.exec(name)?.[1]
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url))
 const gitSync = (cwd, ...a) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' } }).trimEnd()
@@ -104,7 +105,7 @@ if (text === undefined) {
         console.error(`명세 ${specNumber}: 찾지 못했습니다. main과 이 컴퓨터의 작업 폴더, 열린 PR에서 찾습니다.`)
         process.exit(1)
       }
-      const live = found.filter((s) => !s.spec.archived), missing = [r.why && `GitHub의 열린 PR을 받지 못함: ${r.why}. 열린 PR과는 견주지 못했습니다.`, !r.work && '작업 폴더와 브랜치를 읽지 못해 PR 없는 일과는 견주지 못했습니다.'].filter(Boolean)
+      const live = found.filter((s) => !s.spec.archived), missing = [r.why && `GitHub의 열린 PR을 받지 못함: ${r.why}. 열린 PR과는 견주지 못했습니다.`, !r.work && workUncompared(r.workWhy).ko].filter(Boolean)
       console.log([...(live.length ? live : found).map((s) => `${specOverlapText(s.spec, specOverlaps(s.spec, r))}\n\n${approvalText(s)}`), ...missing].join('\n\n'))
       process.exit(0)
     }

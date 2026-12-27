@@ -1,7 +1,7 @@
 /** 개발 현황과 앱 문서의 검색 (명세 133 PR 2b). 줄을 만드는 것은 core dev-status.mjs이고, 여기서는 앱만 아는 것(대화 · 피드백)을 더해 넘긴다. 읽기만 한다 */
 import type { ChatRow } from '@rw/core/contract/agentChats'
 import { APP_RID } from '@rw/core/contract/agentChats'
-import { buildDevStatus, devStatusText, fileWorks, fileWorksText, firstHeading, frontMatter, readTodo, STALLED_DAYS, TODO_FILE, type DevStatus, type GatheredWork, type StatusChat, type Words } from '@rw/core'
+import { buildDevStatus, devStatusText, fileWorks, fileWorksText, firstHeading, frontMatter, readTodo, STALLED_DAYS, TODO_FILE, type DevStatus, type GatheredWork, type StatusChat, type Words, type WorkWhy } from '@rw/core'
 import type { AppDocSource } from '@rw/core/contract/appDocs'
 import type { DevStatusReply, DocSearch, FileWorksReply } from '@rw/core/contract/devStatus'
 import { LIVE } from './agentChatsStored.js'
@@ -47,8 +47,13 @@ const whole = new Map<string, { at: string; work: GatheredWork }>()
  * wait가 Infinity면 앞서 모은 것을 쓰지 않는다
  */
 export async function workOf(docs: AppDocsReader, facts: Promise<AppDocsFacts | null>, at: string, wait = WAIT_MS): Promise<GatheredWork | null> {
+  return (await readWork(docs, facts, at, wait)).work
+}
+/** 하는 일과, 모르면 그 까닭. 까닭이 없으면 읽지 못한 것이다 */
+interface WorkRead { work: GatheredWork | null; workWhy?: WorkWhy }
+export async function readWork(docs: AppDocsReader, facts: Promise<AppDocsFacts | null>, at: string, wait = WAIT_MS): Promise<WorkRead> {
   const file = (await docs.file(TODO_FILE))?.fullPath
-  if (!file) return null
+  if (!file) return { work: null }
   const root = file.slice(0, -TODO_FILE.length - 1)
   const held = memos.get(root) ?? { memo: new Map<string, unknown>(), kept: keepWork() }
   memos.set(root, held)
@@ -57,37 +62,39 @@ export async function workOf(docs: AppDocsReader, facts: Promise<AppDocsFacts | 
     .catch((e: unknown) => { console.warn(`개발 현황: 하는 일을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`); return null })
     .finally(() => gathering.delete(root))
   gathering.set(root, now)
-  if (wait === Infinity) return now
+  if (wait === Infinity) return { work: await now }
   let timer: NodeJS.Timeout | undefined
-  const got = await Promise.race([now, new Promise<null>((r) => { timer = setTimeout(() => r(null), wait) })]), last = whole.get(root)
+  const got = await Promise.race([now, new Promise<'late'>((r) => { timer = setTimeout(() => r('late'), wait) })]), last = whole.get(root)
   clearTimeout(timer)
-  return got ?? (last ? { ...last.work, asOf: last.at } : null)
+  if (got && got !== 'late') return { work: got }
+  if (last) return { work: { ...last.work, asOf: last.at } }
+  return { work: null, ...(got === 'late' && { workWhy: 'collecting' }) }
 }
 
 /** 이 파일들을 고치는 다른 일의 글 (12/27). not = 묻는 대화의 브랜치 */
 export async function fileWorksOf(docs: AppDocsReader, o: { files: string[]; chats: StatusChat[] | null; at: string; not?: string | undefined; max?: number | undefined }): Promise<FileWorksReply | undefined> {
-  const read = docs.facts(), work = workOf(docs, read, o.at).catch(() => null), f = await read
+  const read = docs.facts(), work = readWork(docs, read, o.at).catch((): WorkRead => ({ work: null })), f = await read
   if (!f) return undefined
-  const r = fileWorks(o.files, { prs: f.prs, work: await work, chats: o.chats, at: o.at, prsAt: f.list.prs.at, prsError: f.list.prs.error, not: o.not })
-  return { count: r.rows.length, quiet: !r.rows.length && !r.idle && !r.others && !r.gaps.length, text: fileWorksText(o.files, r, o.max) }
+  const r = fileWorks(o.files, { prs: f.prs, ...await work, chats: o.chats, at: o.at, prsAt: f.list.prs.at, prsError: f.list.prs.error, not: o.not })
+  return { count: r.rows.length, found: !!(r.rows.length || r.idle || r.others), gaps: r.gaps.map((g) => g.ko), text: fileWorksText(o.files, r, o.max) }
 }
 
 /** chats가 null이면 앱 없이 모은 것과 같다 */
-export function devStatusOf(f: AppDocsFacts, { chats, feedback, at, work }: { chats: StatusChat[] | null; feedback: number | null; at: string; work?: GatheredWork | null }): DevStatus {
+export function devStatusOf(f: AppDocsFacts, { chats, feedback, at, work, workWhy }: { chats: StatusChat[] | null; feedback: number | null; at: string } & Partial<WorkRead>): DevStatus {
   return buildDevStatus({
     specs: [
       ...f.list.docs.flatMap((d) => (d.spec ? [{ spec: d.spec, ...(d.course && { branches: d.course.branches }) }] : [])),
       ...f.list.drafts.flatMap((d) => (d.trusted && d.spec ? [{ spec: d.spec, from: d.sources[0]!.id, where: placeName(d.sources[0]!), prs: d.sources.flatMap((s) => (s.pr === null ? [] : [s.pr])) }] : [])),
     ],
-    prs: f.prs, merged: f.merged, todo: readTodo(f.todo), feedback, chats, version: f.version, repo: f.repo, at, mainAt: f.list.fetchedAt, prsAt: f.list.prs.at, prsError: f.list.prs.error, ...(work !== undefined && { work }),
+    prs: f.prs, merged: f.merged, todo: readTodo(f.todo), feedback, chats, version: f.version, repo: f.repo, at, mainAt: f.list.fetchedAt, prsAt: f.list.prs.at, prsError: f.list.prs.error, ...(work !== undefined && { work, workWhy }),
   })
 }
 
 /** 갈래 이름이 틀리면 null */
 export async function devStatus(docs: AppDocsReader, o: { chats: StatusChat[] | null; feedback: number | null; at: string }, name?: string): Promise<DevStatusReply | null | undefined> {
-  const read = docs.facts(), work = workOf(docs, read, o.at).catch(() => null), facts = await read
+  const read = docs.facts(), work = readWork(docs, read, o.at).catch((): WorkRead => ({ work: null })), facts = await read
   if (!facts) return undefined
-  const status = devStatusOf(facts, { ...o, work: await work }), text = devStatusText(status, name)
+  const status = devStatusOf(facts, { ...o, ...await work }), text = devStatusText(status, name)
   return text === null ? null : { status, text, recent: facts.recent.slice(0, RECENT) }
 }
 

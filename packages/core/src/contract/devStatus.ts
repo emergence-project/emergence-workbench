@@ -42,7 +42,7 @@ export type DevStatusReply = z.infer<typeof DevStatusReply>
 
 /** 이 파일들을 고치는 다른 일 (GET /api/app-docs/works). files = 저장소 경로, 한 줄에 하나. chat · branch = 묻는 대화나 브랜치(자기 일은 뺀다), max = 줄 수 */
 export const FileWorksQuery = z.object({ files: z.string().trim().min(1).max(8000), chat: z.string().max(100).optional(), branch: z.string().max(300).optional(), max: z.coerce.number().int().positive().optional() }).strict()
-export const FileWorksReply = z.object({ /** 사흘 안에 고친 다른 일의 수 */ count: z.number().int(), /** 겹치는 일도, 보지 못한 것도 없다 */ quiet: z.boolean(), /** 에이전트가 받는 글 */ text: z.string() }).strict()
+export const FileWorksReply = z.object({ /** 사흘 안에 고친 다른 일의 수 */ count: z.number().int(), /** 겹치는 일이 있다: 멈춘 일과 다른 계정의 PR도 센다 */ found: z.boolean(), /** 보지 못한 것이나 덜 새로운 것 */ gaps: z.array(z.string()), /** 에이전트가 받는 글. gaps도 들어 있다 */ text: z.string() }).strict()
 export type FileWorksReply = z.infer<typeof FileWorksReply>
 
 export const DocSearchQuery = z.object({ q: z.string().max(200) }).strict()

@@ -26,17 +26,19 @@ import type { RouteContext } from './context.js'
 const NEAR_ROWS = 5, NEAR_MS = 8000
 /**
  * 열려는 앱 고치기와 같은 파일을 고치는 다른 일 (12/27): 멈춘 작업 폴더 · 앱 밖의 브랜치와 PR까지 개발 현황에서 읽는다. 알리기만 하고 막지 않는다 (막고 묻는 것은 centralOpen.ts).
- * 겹치는 일이 없거나 개발 현황이 없는 앱이면 undefined, 읽지 못하면 그렇다고 알린다. 던지지 않는다
+ * 겹치는 일이 있으면 near(보지 못한 것도 그 글에 있다), 겹치는 일을 찾지 못했지만 다 보지 못했거나 개발 현황을 읽지 못했으면 unseen이다.
+ * 다 보았는데 없거나 개발 현황이 없는 앱이면 빈 것을 준다. 던지지 않는다
  */
-async function nearWorks(app: FastifyInstance, ctx: Pick<RouteContext, 'opts'>, files: string[]): Promise<string | undefined> {
-  const lost = '개발 현황을 읽지 못해, 같은 파일을 고치는 다른 일이 있는지 보지 못했습니다.'
+async function nearWorks(app: FastifyInstance, ctx: Pick<RouteContext, 'opts'>, files: string[]): Promise<Pick<C.CentralOpened, 'near' | 'unseen'>> {
+  const lost = { unseen: '개발 현황을 읽지 못해, 같은 파일을 고치는 다른 일이 있는지 보지 못했습니다.' }
   let timer: NodeJS.Timeout | undefined
   const read = innerCall(app, ctx, 'GET', `/api/app-docs/works?max=${NEAR_ROWS}&files=${encodeURIComponent(files.join('\n'))}`).then((r) => {
-    if (r.statusCode === 404) return undefined
+    if (r.statusCode === 404) return {}
     const got = FileWorksReply.safeParse(r.statusCode === 200 ? r.json() : null)
-    return !got.success ? lost : got.data.quiet ? undefined : got.data.text
+    if (!got.success) return lost
+    return got.data.found ? { near: got.data.text } : got.data.gaps.length ? { unseen: got.data.gaps.join('\n') } : {}
   }).catch(() => lost)
-  try { return await Promise.race([read, new Promise<string>((r) => { timer = setTimeout(() => r(lost), NEAR_MS) })]) } finally { clearTimeout(timer) }
+  try { return await Promise.race([read, new Promise<typeof lost>((r) => { timer = setTimeout(() => r(lost), NEAR_MS) })]) } finally { clearTimeout(timer) }
 }
 
 export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'> & Partial<Pick<RouteContext, 'registry' | 'opts'>>, device?: AccountsRelay['device']): void {
@@ -166,7 +168,7 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
   app.post('/api/agent-central/open', replies(C.CentralOpened), async (req): Promise<C.CentralOpened> => {
     const b = parseBody(OpenForBody, req.body), files = b.role === 'app' && !b.app && ctx.opts ? openFiles(b) : [], near = files.length ? nearWorks(app, { opts: ctx.opts! }, files) : undefined
     const opened = await chats.openOrHold(b), told = await near
-    return { ...opened, ...(told && { near: told }) }
+    return { ...opened, ...told }
   })
   app.post('/api/agent-central/send', replies(C.CentralKidOne), async (req): Promise<C.CentralKidOne> => {
     const b = parseBody(SendForBody, req.body)
