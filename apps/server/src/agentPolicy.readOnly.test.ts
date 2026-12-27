@@ -54,9 +54,9 @@ describe('읽기 전용 대화의 명령', () => {
     }
     for (const cmd of ['sort -o n.md a.md > /tmp/x', 'git diff --output=n.md > /tmp/x', 'find . -fprint n.md > /tmp/x', 'find . -delete > /tmp/x', 'git stash > /tmp/x', 'git fetch > /tmp/x']) expect(bash(run, cmd).kind, cmd).toBe('deny')
     // 독립 검토가 찾은 꼴: zsh 꼬리표 · -로 시작하는 tee의 이름 · 무늬 · 아래 폴더 · 앱의 파일 · 비밀의 사본 · 글자 속의 >
-    for (const cmd of ['git log > /tmp/n.md(:t)', 'git log > "/tmp/n.md"(:t)', 'git log > /tmp/n.md\\\n(:t)', 'git log | tee /tmp/n.md(:t)', 'git log | tee /tmp/x -n.md', 'git log | tee /tmp/x -- -n.md', 'git log | tee > /tmp/x -n.md', 'git log > /tmp/*', 'git log > /tmp/r/config', 'git log > /tmp/r/.gi?/config', 'echo x > /tmp/claude-settings-1.json', 'cat a.md > /tmp/zz\u00a0/../../w/p/n.md', 'cat .env > /tmp/y', "sed 'w > /tmp/x' a.md"]) for (const c of [base, run, always]) expect(bash(c, cmd).kind, cmd).not.toBe('allow')
+    for (const cmd of ['git log > /tmp/n.md(:t)', 'git log > "/tmp/n.md"(:t)', 'git log > /tmp/n.md\\\n(:t)', 'git log | tee /tmp/n.md(:t)', 'git log | tee /tmp/x -n.md', 'git log | tee /tmp/x -- -n.md', 'git log | tee > /tmp/x -n.md', 'git log > /tmp/*', 'git log > /tmp/../w/p/n.md', 'git log > /tmp/r/config', 'git log > /tmp/r/.gi?/config', 'echo x > /tmp/claude-settings-1.json', 'cat a.md > /tmp/zz\u00a0/../../w/p/n.md', 'cat .env > /tmp/y', "sed 'w > /tmp/x' a.md"]) for (const c of [base, run, always]) expect(bash(c, cmd).kind, cmd).not.toBe('allow')
     // 받은 파일을 돌리는 줄과 폴더 밖을 읽는 줄은 묻는다
-    for (const cmd of ['echo x > /tmp/s; sh /tmp/s', 'ls | tee /tmp/s | sh', "echo 'w n.md' > /tmp/s; sed -n -f /tmp/s a.md", 'cat /etc/hosts > /tmp/x', 'git log > /tmp/../w/p/n.md']) expect(bash(base, cmd).kind, cmd).toBe('ask')
+    for (const cmd of ['echo x > /tmp/s; sh /tmp/s', 'ls | tee /tmp/s | sh', "echo 'w n.md' > /tmp/s; sed -n -f /tmp/s a.md", 'cat /etc/hosts > /tmp/x']) expect(bash(base, cmd).kind, cmd).toBe('ask')
   })
   it('프로젝트가 /tmp 아래여도 그 안에 받는 줄은 막는다', () => {
     const c = { ...run, repo: '/tmp/w/p' }
