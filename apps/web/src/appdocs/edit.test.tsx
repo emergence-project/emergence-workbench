@@ -5,11 +5,13 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { docHunks, readSpecDoc, splitFront, TODO_FILE, withBody } from '@rw/core'
 import { AppDocWrite as AppDocWriteShape } from '@rw/core/contract/appDocs'
+import { DevStatusReply as DevStatusReplyShape } from '@rw/core/contract/devStatus'
 import type { AppDocCheck, AppDocFile, AppDocs, AppDocWrite, DevStatusReply } from '../api'
 import { ABOUT_INDEX } from '../about/pages'
 import { needCount, noticesOf } from '../NoticeBell'
 import { useNoticeCounts } from '../noticeCounts'
 import { qk } from '../queries'
+import { setRightMode } from '../rightSide'
 import { withoutOwn } from './claims'
 import { placeDraft, unsavedWords } from './DocEdit'
 import { DocsHome } from './DocsHome'
@@ -19,7 +21,7 @@ import { askEdit, discardDraft, docDraft, docDrafts, doneAsking, dropDraft, edit
 import { docsModel } from './model'
 import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
 import { openAt, SpecEdit } from './SpecEdit'
-import { answerPlace, AskOptions, optionQuestion } from './Ask'
+import { answerGroups, answerPlace, AskBoard, pickKey, press, questionText, saidOf, saveAnswers, type BoardAsk, type Picked } from './AskBoard'
 import { AskPage, TodoPage } from './StatusPages'
 import { posOf } from './text'
 import { docTurns, turnCount } from './turns'
@@ -47,6 +49,7 @@ beforeEach(() => {
   kept.clear(); doneAsking()
   vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k), key: (i: number) => [...kept.keys()][i] ?? null, get length() { return kept.size } })
   client = new QueryClient()
+  setRightMode('info')
 })
 const draw = (node: ReactNode) => renderToStaticMarkup(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
 const view = (path: string, list = listOf(), o: Partial<AppDocFile> = {}) => {
@@ -94,7 +97,7 @@ describe('연필 (C32 · C18 · C24)', () => {
   })
   it('편집기의 단추는 어느 글이든 「취소」와 「저장」뿐이고, 내가 고친 곳은 사이드바의 「수정 검토」에 보인다', () => {
     keepDraft({ path: RULE, title: '지침', base: TEXT[RULE]!, body: '# 지침\n\n고친 줄.\n', at: 1 })
-    askEdit({ path: RULE, how: 'edit' })
+    askEdit({ path: RULE, how: 'edit' }); setRightMode('review') // 화면에서는 편집기가 열리며 이 칸으로 옮긴다 (DocEdit의 effect)
     const html = view(RULE), [pane, side] = html.split('data-ui="수정 검토"')
     const shown = [.../data-ui="글에 하는 일">.*?<\/header>|data-ui="글에 하는 일">.*$/s.exec(pane!)![0].matchAll(/<button[^>]*data-ui="([^"]+)"/g)].map((m) => m[1])
     expect(shown.slice(0, 2)).toEqual(['고치기 취소', '글 저장'])
@@ -106,7 +109,7 @@ describe('연필 (C32 · C18 · C24)', () => {
     expect(pane).not.toContain('data-ui="변경사항"')
   })
   it('고친 것이 없으면 저장하지 못한다', () => {
-    askEdit({ path: GOAL, how: 'edit' })
+    askEdit({ path: GOAL, how: 'edit' }); setRightMode('review')
     const html = view(GOAL)
     expect(button(html, '글 저장')).toMatch(/disabled/)
     expect(html).toContain('편집 보기')
@@ -378,23 +381,82 @@ describe('답 · 할 일 (C15 · C43 · C49)', () => {
     expect(answerPlace({ id: '73#Q2', to: { kind: 'todo', id: '73' } })).toEqual({ path: TODO_FILE, id: 'Q2', todo: '73' })
     expect(answerPlace({ id: `${SPEC}#Q`, to: { kind: 'doc', path: SPEC, from: 'chat:c' } })).toEqual({ path: SPEC, from: 'chat:c', id: 'Q' })
   })
-  it('선택지 줄은 펴기만 하고, 답하기와 물어보기는 펴진 곳의 단추다', () => {
-    const options = (o: { can?: boolean; onAsk?: () => void; opened?: string }) => draw(<AskOptions options={ask.options} can busy={false} onPick={() => {}} {...o} />)
-    const shut = options({ onAsk: () => {} }), open = options({ onAsk: () => {}, opened: '나' })
-    expect(shut.match(/data-ui="선택지 줄"[^>]*aria-expanded="false"/g)).toHaveLength(2)
-    expect(shut).not.toContain('data-ui="선택지 고르기"')
-    expect(button(open, '선택지 고르기')).toContain('data-ui-item="나"')
-    expect(button(open, '선택지 물어보기')).toBeDefined()
-    expect(button(options({ opened: '나' }), '선택지 물어보기')).toBeUndefined()
-    expect(options({ can: false, opened: '나' })).not.toContain('<button')
-    expect(optionQuestion('무엇으로 할까?', '가')).toMatch(/「무엇으로 할까\?」의 선택지 「가」를 .*아직 고른 것은 아닙니다/)
+  const none: Picked = { names: [], ownOn: false, own: '' }
+  const three: BoardAsk = { ...ask, id: `${SPEC}#Q2`, title: '무엇을 담을까?', multi: true, options: [{ name: '제목', text: '이름을 담는다', pros: '찾기 쉽다' }, { name: '상태', text: null }, { name: '날짜', text: null }] }
+  const board = (asks: BoardAsk[], o: { opened?: string; m?: ReturnType<typeof model> } = {}) => draw(<AskBoard model={o.m ?? model()} file={SPEC} title="명세" asks={asks} opened={o.opened} opts={{}} />)
+  it('고르기는 표시만 바꾼다: 하나 고르기는 바꾸고, 여럿 고르기는 더하고 빼고, 다시 누르면 고르기 전이다 (피드백 2026-12-27 14:08)', () => {
+    const one = press(press(none, '가', false), '나', false)
+    expect(saidOf(ask, one)).toBe('나')
+    expect(press(one, '나', false).names).toEqual([])
+    // 직접 쓰기는 하나 고르기에서 선택지를 대신하고, 다른 것을 골라도 적은 글은 남는다
+    const own = { ...press(one, null, false), own: ' 다르게 ' }
+    expect(saidOf(ask, own)).toBe('다르게')
+    expect(press(own, '가', false)).toEqual({ names: ['가'], ownOn: false, own: ' 다르게 ' })
+    // 여럿: 누른 차례가 아니라 선택지의 차례대로 적는다
+    const many = press(press(none, '날짜', true), '제목', true)
+    expect(saidOf(three, many)).toBe('제목 · 날짜')
+    expect(saidOf(three, { ...press(many, null, true), own: '메모' })).toBe('제목 · 날짜 · 메모')
+    expect(saidOf(three, press(many, '제목', true))).toBe('날짜')
+    // 선택지가 없는 물음은 적은 글이 답이다
+    expect(saidOf({ options: [] }, { ...none, own: '이렇게' })).toBe('이렇게')
   })
-  it('선택지를 보이고 다르게 답할 수 있고, 공개된다는 말이 있다', () => {
+  it('같은 글의 답은 한 요청에 모으고, 고르지 않은 물음은 보내지 않는다', () => {
+    const branch: BoardAsk = { ...ask, id: `${SPEC}@chat:c#Q3`, from: 'chat:c' }, said: Record<string, string> = { [ask.id]: '가', [three.id]: '제목 · 상태', [branch.id]: '나' }
+    expect(answerGroups([ask, three, { ...ask, id: `${SPEC}#Q4` }, branch], (q) => said[q.id] ?? '')).toEqual([
+      { ids: [ask.id, three.id], body: { path: SPEC, answers: [{ id: 'Q1', words: '가' }, { id: 'Q2', words: '제목 · 상태' }] } },
+      { ids: [branch.id], body: { path: SPEC, from: 'chat:c', answers: [{ id: 'Q3', words: '나' }] } },
+    ])
+  })
+  it('자리 하나를 저장하지 못하면 저장한 것만 지우고, 저장하지 못한 물음을 고르지 않은 물음보다 앞에 남긴다', async () => {
+    const blank: BoardAsk = { ...ask, id: `${SPEC}#Q4`, title: '고르지 않음' }, branch: BoardAsk = { ...ask, id: `${SPEC}@chat:c#Q3`, from: 'chat:c' }, last: BoardAsk = { ...branch, id: `${SPEC}@pr:31#Q5`, from: 'pr:31' }
+    const asks = [blank, ask, three, branch, last], said = (q: BoardAsk) => (q === blank ? '' : '가')
+    const saveWith = async (ok: boolean[]) => { const write = vi.fn(async () => ok.shift()); return { write, r: await saveAnswers(asks, said, write) } }
+    // 둘째 자리에서 실패: 셋째 자리는 보내지 않는다
+    const part = await saveWith([true, false, true])
+    expect(part.write).toHaveBeenCalledTimes(2)
+    expect(part.r).toEqual({ saved: 2, gone: new Set([ask, three].map(pickKey)), failed: 2, left: [branch, last, blank] })
+    // 첫 자리에서 실패: 아무것도 지우지 않는다
+    expect((await saveWith([false])).r).toEqual({ saved: 0, gone: new Set(), failed: 4, left: [ask, three, branch, last, blank] })
+    // 모두 저장: 고르지 않은 물음만 남는다
+    expect((await saveWith([true, true, true])).r).toEqual({ saved: 4, gone: new Set([ask, three, branch, last].map(pickKey)), failed: 0, left: [blank] })
+  })
+  it('대화 · 피드백의 물음은 답을 적을 글이 없어 물음의 화면에 오지 않는다', () => {
+    const reply = (to: unknown) => DevStatusReplyShape.safeParse({ status: { at: '', mainAt: null, version: null, prs: { at: null, error: null }, chats: true, sections: [], questions: [{ ...ask, to }], todos: { mine: [], next: [], later: [] }, unread: [], later: 0 }, text: '', recent: [] }).success
+    expect([ask.to, { kind: 'todo', id: '1' }, { kind: 'chat', id: 'c' }, { kind: 'feedback' }].map(reply)).toEqual([true, true, false, false])
+  })
+  it('고른 것은 다른 초안의 같은 번호나 글이 바뀐 물음에 옮겨 붙지 않는다', () => {
+    const keys = [ask, { ...ask, from: 'chat:c' }, { ...ask, title: '다른 물음' }, { ...ask, id: `${SPEC}#Q2` }].map(pickKey)
+    expect(new Set(keys).size).toBe(4)
+    expect(pickKey({ ...ask, to: { ...ask.to, from: 'chat:c' } })).toBe(keys[1])
+  })
+  it('물음은 모두 줄로 보이고 하나만 펴지며, 고르기 전에는 저장할 수 없다', () => {
+    const html = board([ask, three], { opened: three.id })
+    expect(html.match(/data-ui="물음 줄"/g)).toHaveLength(2)
+    expect(html.match(/data-ui="펼친 물음"/g)).toHaveLength(1)
+    expect(html.match(/type="checkbox"/g)).toHaveLength(4)
+    expect(html).toContain('여럿 고르기')
+    expect(html).not.toContain('찾기 쉽다')
+    expect(html).toContain('2개 가운데 0개 고름')
+    expect(button(html, '결정 저장')).toContain('disabled')
+    expect(html).toContain('저장하면 공개 저장소의 글에 적힙니다')
+  })
+  it('적힌 장점 · 단점 · 영향만 보이고, 고칠 수 없는 앱에는 고르는 칸과 저장이 없다', () => {
+    const html = board([{ ...ask, options: [{ name: '가', text: null, pros: '빠르다', effect: '바로 된다' }, { name: '나', text: null }] }])
+    expect(html).toMatch(/<dt>장점<\/dt><dd>빠르다<\/dd><dt>영향<\/dt><dd>바로 된다<\/dd>/)
+    expect(html).not.toContain('<dt>단점')
+    const read = board([ask], { m: { ...model(), editable: false } })
+    expect(read).toContain('빠르다')
+    expect(read).not.toContain('<input')
+    expect(button(read, '결정 저장')).toBeUndefined()
+  })
+  it('질문은 어느 글의 어느 물음인지와 결정이 아님을 적는다', () => {
+    expect(questionText('1 명세', ask, ' 뭐가 달라지나요? ')).toBe('「1 명세」의 정할 것 「무엇으로 할까?」에 대한 질문입니다. 아직 결정한 것이 아닙니다.\n\n뭐가 달라지나요?')
+  })
+  it('물음의 주소를 열면 그 글의 정할 것이 보인다', () => {
     put()
     const html = draw(<AskPage model={model()} id={ask.id} />)
-    expect(html.match(/data-ui="선택지 줄"/g)).toHaveLength(2)
-    expect(button(html, '답하기')).toContain('disabled')
-    expect(html).toContain('공개 저장소에 올라갑니다')
+    expect(html).toContain('정할 것 1')
+    expect(html.match(/data-ui="선택지 고르기"/g)).toHaveLength(2)
   })
   it('내가 할 일에는 「했음」이 있다. 할 일을 더할 수 있다', () => {
     put()

@@ -1,5 +1,6 @@
 // ---------- 에이전트 대화 (10/21): 서버 routes/agentChats.ts. 대화는 앱 설정 폴더에 있다 ----------
 import { enc, json, req, send } from './http'
+import type { AcceptAnswerBody } from '@rw/core/contract/acceptCard'
 import type { ConfirmAnswerBody } from '@rw/core/contract/agentConfirm'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/agentChats.ts)
@@ -101,6 +102,8 @@ export const agentChatsApi = {
   envCard: (id: string, card: string, answer: 'chat' | 'always' | 'denied') => req(`${base}/${enc(id)}/env-card`, send('POST', { card, answer })).then(one),
   /** 돈이 드는 계정 카드에 답한다 (명세 140). note = 거절 이유, account = 제안과 다른 계정 */
   accountCard: (id: string, card: string, answer: 'switch' | 'refuse' | 'cancel', more: { note?: string; account?: string } = {}) => req(`${base}/${enc(id)}/account-card`, send('POST', { card, answer, ...more })).then(one),
+  /** 검수 대화의 받기 카드에 답한다 (12/27) */
+  acceptCard: (id: string, b: AcceptAnswerBody) => req(`${base}/${enc(id)}/accept-card`, send('POST', b)).then(one),
   infoCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/info-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
   /** 주제 제안 카드에 답한다 (12/26). 뜻은 infoCard와 같다 */
   topicCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/topic-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),

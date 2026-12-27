@@ -55,7 +55,9 @@ export interface SpecCondition {
   done: boolean
 }
 /** 사용자가 답할 물음. options의 첫째가 추천이다 */
-export interface SpecQuestion { id: string | null; text: string; answer: string | null; background: string | null; options: { name: string; text: string | null }[] }
+export interface SpecQuestion { id: string | null; text: string; answer: string | null; background: string | null; options: AskOption[]; /** 여럿을 함께 고르는 물음 */ multi?: boolean | undefined }
+/** 선택지 하나. 장점 · 단점 · 영향은 글에 적힌 것만 있다 */
+export interface AskOption { name: string; text: string | null; pros?: string | undefined; cons?: string | undefined; effect?: string | undefined }
 export interface SpecAgent { pr: number; branch: string; where: 'app' | 'outside'; /** 앱 고치기 대화 id의 뒤 8자 */ chat: string | null; name: string | null }
 export interface SpecDoc {
   file: string
@@ -101,7 +103,7 @@ export const APPROVED_SECTIONS: readonly string[]
 /** 명세의 열두 칸과 차례. 앞의 BRIEF_COUNT개가 「승인할 내용」이다 */
 export declare const REPORT_PARTS: readonly ['목표', '배경', '변경', '정할 것', '위험', '확인할 것', '작업 계획', '완료 조건', '하지 않을 것', '건드릴 영역', '참고', '승인']
 export declare const BRIEF_COUNT: number
-/** 새 양식의 글인가: 맨 먼저 나오는 칸의 머리가 `## 3. 변경`처럼 정한 번호와 이름의 제목이다. lines = unfenced(본문) */
+/** 새 양식의 글인가: 맨 먼저 나오는 칸의 머리가 `## 3. 변경`처럼 정한 번호와 이름의 제목이다. lines = seenLines(본문) */
 export function isReport(lines: readonly string[]): boolean
 export function reportRanges(lines: readonly string[], name: string | readonly string[]): [number, number][]
 export function approvalHead(lines: readonly string[]): RegExp
@@ -119,8 +121,16 @@ export function comparedSum(text: string): string
 export function sumOf(words: string): string
 export function sameCompared(a: string, b: string): boolean
 export function unfenced(body: string): string[]
+/** 줄마다의 종류. comment = 줄머리에서 시작해 줄 끝에서 닫힌 주석, part = 닫은 줄에 글이 더 있는 여러 줄 주석의 앞 줄들 */
+export function lineKinds(body: string): ('text' | 'code' | 'fence' | 'comment' | 'part')[]
+/** 칸 · 조건 · 승인을 찾는 줄들: 새 양식에서는 코드 상자와 주석의 줄이 빈 줄이다 */
+export function seenLines(body: string): string[]
 export function firstHeading(body: string): string | null
 export function questionLines(text: string): SpecQuestion[]
+/** 새 양식의 「승인할 내용」의 줄 수 한도 */
+export const REPORT_LINES: number
+/** 새 양식의 「승인할 내용」에서 화면에 보이는 글: 빈 칸의 이름들과 줄 수. 옛 양식이면 null */
+export function briefShown(body: string): { empty: string[]; lines: number } | null
 export function goalId(v: string | null | undefined): string | null
 export function branchAgent(branch: string): Pick<SpecAgent, 'where' | 'chat' | 'name'>
 /** PR 하나가 맡은 명세와 단위 (예: 「PR 4」). 단위를 적지 않은 줄도 읽는다 */

@@ -219,8 +219,21 @@ describe('앱 밖 에이전트의 초안에 한 답 (명세 133 「잇는 규칙
     g.st.gh = true; g.st.up = true; g.restart(); await g.later(HOUR); await g.later(HOUR)
     expect(g.said).toHaveLength(1)
   })
+  it('여럿에 한 번에 답하면 목록과 표식 하나를 담은 댓글 하나로 남고, 다시 켜도 한 번만 달린다', async () => {
+    const h = outside({ ask: `${Q2}\n- Q3. 언제 할까요?\n- Q4. 남는 물음` })
+    await h.writer.do({ op: 'answers', path: SPEC, from: 'pr:31', answers: [{ id: 'Q2', words: '가' }, { id: 'Q3', words: '내일' }] })
+    await settle(h.writer); h.restart()
+    for (let i = 0; i < 3; i++) await settle(h.writer)
+    expect(h.said).toHaveLength(1); expect(h.said[0]!.n).toBe(31)
+    const body = h.said[0]!.body, { mark } = commentNote(SPEC, 31, 'Q2+Q3', [{ q: '어느 모양으로 할까요?', said: '가' }, { q: '언제 할까요?', said: '내일' }]).pr!
+    expect(body).toContain('- 물음: 어느 모양으로 할까요?\n- 답: 가\n- 물음: 언제 할까요?\n- 답: 내일\n')
+    expect(body).not.toContain('남는 물음')
+    expect(body.match(/<!-- .*? -->/g)).toEqual([`<!-- ${mark} -->`])
+    expect(await h.asks()).toEqual([`${SPEC}@pr:31#Q4`])
+    expect(f.st.prs).toHaveLength(0)
+  })
   it('표식은 PR · 글 · 물음 · 답으로 만든다: 같은 답을 다시 해도 한 번만 달리고, 다른 답은 따로 달린다', () => {
-    const mark = (pr: number, id: string, said: string) => commentNote(SPEC, pr, id, { q: '물음', said }).pr!.mark
+    const mark = (pr: number, id: string, said: string) => commentNote(SPEC, pr, id, [{ q: '물음', said }]).pr!.mark
     expect(mark(31, 'Q2', '가')).toBe(mark(31, 'Q2', '가'))
     expect(new Set([mark(31, 'Q2', '가'), mark(32, 'Q2', '가'), mark(31, 'Q3', '가'), mark(31, 'Q2', '나')]).size).toBe(4)
   })

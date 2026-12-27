@@ -28,7 +28,6 @@ import { linksIn, pastedText } from './chatPaste'
 import { ROUTE_NAME } from './AppLinkText'
 import { CaretMenu, menuAt, useCaretMenu, type MenuPick } from './parts/CaretMenu'
 import { PopButton } from './parts/PopButton'
-import { IconButton } from './parts/Button'
 import type { Trust } from './chatTrust'
 
 /**
@@ -437,17 +436,20 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         <input ref={file} type="file" multiple hidden onChange={(e) => { void addFiles([...(e.target.files ?? [])]); e.target.value = '' }} />
         {!room?.plain && <>
         {!noTrust && <>
-        <PopButton ui="맡기는 정도" tip={t(`권한: ${trustName} (⇧⇥)`, `Permissions: ${trustName} (⇧⇥)`)} wide label={<><span className="ac-pop-ico" aria-hidden>{settings.custom ? Icon.settings : TRUST_ICON[settings.trust]}</span><span className="ac-pop-text">{trustName} ▾</span></>}>
-          {(close) => trusts.map((v) => (
-            <button key={v} role="menuitemradio" aria-checked={settings.trust === v} className={`ac-pop-item${settings.trust === v ? ' on' : ''}`} onClick={() => { close(); onSettings({ trust: v }) }}>
-              <span className="ac-pop-check" aria-hidden>{settings.trust === v ? Icon.check : null}</span>
-              <span className="ac-pop-what"><span>{TRUST_NAME[v]}</span><span className="muted">{(rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT)[v]}</span></span>
+        <PopButton ui="맡기는 정도" longTip={!!settings.custom} tip={settings.custom ? t('직접 정한 권한입니다. 세부 패널 「이 대화의 권한」에서 봅니다 (⇧⇥)', 'Custom permissions; see "Permissions here" in the detail pane (⇧⇥)') : t(`권한: ${trustName} (⇧⇥)`, `Permissions: ${trustName} (⇧⇥)`)} wide label={<><span className="ac-pop-ico" aria-hidden>{settings.custom ? Icon.settings : TRUST_ICON[settings.trust]}</span><span className="ac-pop-text">{trustName} ▾</span></>}>
+          {(close) => <>
+            {trusts.map((v) => (
+              <button key={v} role="menuitemradio" aria-checked={settings.trust === v} className={`ac-pop-item${settings.trust === v ? ' on' : ''}`} onClick={() => { close(); onSettings({ trust: v }) }}>
+                <span className="ac-pop-check" aria-hidden>{settings.trust === v ? Icon.check : null}</span>
+                <span className="ac-pop-what"><span>{TRUST_NAME[v]}</span><span className="muted">{(rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT)[v]}</span></span>
+              </button>
+            ))}
+            {/* 권한 설명은 단추 줄의 ? 대신 이 메뉴 안에 (12/27 사용자가 고른 시안). 누르면 소개의 그 절 */}
+            <button role="menuitem" className="ac-add-item divided" data-ui="권한 자세히 보기" onClick={() => { close(); location.hash = href({ page: 'about', part: 'agents', anchor: 'conversations' }) }}>
+              <span className="ac-add-ico" aria-hidden>{Icon.help}</span><span className="ac-add-name">{t('권한 자세히 보기', 'More about permissions')}</span>
             </button>
-          ))}
+          </>}
         </PopButton>
-        {/* 권한 설명은 늘 보이는 줄 대신 ? 툴팁 (10/31 시안 6절). 누르면 소개의 그 절 */}
-        <IconButton sm muted className="ac-help" href={href({ page: 'about', part: 'agents', anchor: 'conversations' })} data-ui="권한 설명" aria-label={t('권한 설명', 'About permissions')}
-          data-tip={settings.custom ? t('직접 정한 권한입니다. 세부 패널 「이 대화의 권한」에서 봅니다', 'Custom permissions; see "Permissions here" in the detail pane') : (rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT)[settings.trust]}>{Icon.help}</IconButton>
         </>}
         {/* 모델과 생각 깊이는 따로 (11/9 11:07): 왼쪽에서 모델을 고르고, 그 모델이 받는 깊이를 오른쪽에서 */}
         {place}

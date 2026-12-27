@@ -3,11 +3,15 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import YAML from 'yaml'
+import { FeedbackChats } from './agentFeedbackTick.js'
+import { buildApp } from './app.js'
+import { sampleAppWork } from './appWorktree.js'
+import { machineName } from './backup.js'
 import { publishFeedback } from './feedback.js'
 import { feedbackMergeFor, mergeYamlMap } from './feedbackMerge.js'
-import { claimedElsewhere, claimFeedback, readClaims } from './feedbackClaims.js'
+import { CLAIM_TTL_MS, claimedElsewhere, claimFeedback, keepClaims, readClaims, writeClaim, type Claim } from './feedbackClaims.js'
 import { ensurePersonalClone, pullPersonal } from './personalRepo.js'
 import { autoPull, offDefaultBranch, repoSync } from './gitsync.js'
 import { gitTest, syncRepo } from './gitSyncTestkit.js'
@@ -145,10 +149,14 @@ describe('피드백 YAML 합치기', () => {
     expect(YAML.parse(m('', at('가', '모름'), at('나', '2026-11-23T01:00Z'))!).k.verdict).toBe('나')
     expect(YAML.parse(m('', at('가', '모름-1'), at('나', '모름-2'))!).k.verdict).toBe('나')
   })
-  it('handoff.yaml은 같은 항목을 둘이 맡으면 먼저 맡은 쪽', () => {
+  it('handoff.yaml은 같은 항목을 둘이 맡으면 먼저 올린 쪽(GitHub의 것). 같은 컴퓨터의 것이면 늘린 쪽', () => {
     const m = feedbackMergeFor('feedback/handoff.yaml')!
-    const out = YAML.parse(m('', 'k:\n  machine: A\n  at: "2026-10-22T01:00:02Z"\n', 'k:\n  machine: B\n  at: "2026-10-22T01:00:01Z"\n')!)
-    expect(out.k.machine).toBe('B')
+    const c = (machine: string, sec: number) => `k:\n  machine: ${machine}\n  at: "2026-10-22T01:00:0${sec}Z"\n`
+    // 적은 때가 이르든 늦든 이미 올라간 B가 남는다
+    for (const sec of [1, 3]) expect(YAML.parse(m('', c('A', 2), c('B', sec))!).k.machine).toBe('B')
+    expect(YAML.parse(m(c('A', 1), c('A', 3), c('A', 2))!).k.at).toBe('2026-10-22T01:00:03Z')
+    // GitHub에서 푼 맡음은 이 컴퓨터가 늘렸어도 되살리지 않는다
+    expect(YAML.parse(m(c('A', 1), c('A', 3), 'x: 1\n')!).k).toBeUndefined()
   })
   it('그림 같은 다른 파일은 합치지 않는다', () => {
     expect(feedbackMergeFor('feedback/pictures/a.png')).toBeUndefined()
@@ -157,14 +165,86 @@ describe('피드백 YAML 합치기', () => {
 })
 
 describe('피드백 맡기기는 한 컴퓨터만', () => {
+  const deps = (dir: string, machine: string) => ({ dir: path.join(dir, 'feedback'), machine, pull: () => pullPersonal(dir), publish: () => publishFeedback(path.join(dir, 'feedback')) })
+  it('함께 적으면 먼저 올린 쪽만 맡는다: 먼저 적고 나중에 올린 쪽은 시작하지 않는다 (12/27)', async () => {
+    const { a, b } = await twoClones('claim2', { 'feedback/2026-10-22.md': HEAD })
+    const A = deps(a, 'MacBook'), B = deps(b, 'Macmini')
+    let first: boolean | undefined
+    // B가 받고 적은 뒤 올리기 직전에 A가 적어 올린다. 다른 항목 z는 두 파일을 다르게 만든다
+    writeClaim(A.dir, 'z', 'MacBook')
+    const second = await claimFeedback({ ...B, publish: async () => { first = await claimFeedback(A, 'k', 0, true); return B.publish() } }, 'k', 0, true)
+    expect([first, second]).toEqual([true, false])
+    expect(readClaims(B.dir).k?.machine).toBe('MacBook')
+  })
+
+  it('일하는 동안 맡음이 늘어, 세 시간이 지나도 다른 컴퓨터가 맡지 않는다', async () => {
+    const { a, b } = await twoClones('claim3', { 'feedback/2026-10-22.md': HEAD })
+    const A = deps(a, 'MacBook'), B = deps(b, 'Macmini'), now = Date.now(), unsent = new Set<string>()
+    writeClaim(A.dir, 'k', 'MacBook', new Date(now - 0.4 * CLAIM_TTL_MS), true)
+    expect(await keepClaims(A, ['k'], unsent, now)).toBe(0) // 아직 반이 지나지 않았다
+    writeClaim(A.dir, 'k', 'MacBook', new Date(now - 0.9 * CLAIM_TTL_MS), true)
+    await A.publish()
+    // 커밋까지 하고 올리지 못했다: 고친 채 남은 파일이 없어 받기가 막히지 않고, 다음 차례에 다시 올린다
+    const offline = async () => { git(a, 'commit', '-qam', 'claim'); throw new Error('offline') }
+    await expect(keepClaims({ ...A, publish: offline }, ['k'], unsent, now)).rejects.toThrow('offline')
+    expect(git(a, 'status', '--porcelain')).toBe('')
+    expect(await claimFeedback(B, 'z', 0)).toBe(true) // 그 사이 GitHub의 handoff.yaml이 바뀐다
+    expect(await A.pull()).toEqual({ ok: true })
+    expect(await keepClaims(A, ['k'], unsent, now)).toBe(1)
+    expect(unsent.size).toBe(0)
+    expect(await claimFeedback(B, 'k', 0)).toBe(false)
+    expect(readClaims(B.dir).k).toMatchObject({ machine: 'MacBook', at: new Date(now).toISOString(), chat: true })
+    expect(await keepClaims(B, ['k'], new Set(), now + CLAIM_TTL_MS)).toBe(0) // 다른 컴퓨터의 맡음은 늘리지 않는다
+  })
+
+  it('잠든 사이 다른 컴퓨터가 맡은 것은 되찾지 않는다', async () => {
+    const { a, b } = await twoClones('claim4', { 'feedback/2026-10-22.md': HEAD })
+    const A = deps(a, 'MacBook'), B = deps(b, 'Macmini')
+    writeClaim(A.dir, 'k', 'MacBook', new Date(Date.now() - CLAIM_TTL_MS - 1000), true)
+    await A.publish()
+    expect(await claimFeedback(B, 'k', 0, true)).toBe(true) // 멈춘 컴퓨터의 맡음은 세 시간 뒤 풀린다
+    expect(await keepClaims(A, ['k'], new Set())).toBe(0)
+    expect(readClaims(A.dir).k?.machine).toBe('Macmini')
+  })
+
+  it('서버의 연결(routes/agentChats.ts): 앱 대화의 맡음에만 chat이 적히고, 일하는 동안 늘어난다', async () => {
+    const { remote, a } = await twoClones('claim5', { 'feedback/2026-10-22.md': HEAD + entry('09:00', '하나') + entry('09:01', '둘') })
+    const dir = path.join(a, 'feedback'), [k, k2] = ['2026-10-22 09:00 홈', '2026-10-22 09:01 홈'] as const
+    let done = () => {}
+    const work = new Promise<void>((r) => { done = r })
+    const handOff = vi.spyOn(FeedbackChats.prototype, 'handOff')
+    const app = buildApp({
+      configDir: path.join(tmp, 'claim5-config'), feedbackDir: dir, feedbackPublish: true, feedbackSync: () => pullPersonal(a),
+      agentApp: sampleAppWork(path.join(tmp, 'claim5-wt')), agentRunner: async function* () { await work; yield { type: 'result', ok: true } },
+    })
+    const pushed = () => (YAML.parse(remoteFile(remote, 'handoff.yaml')) ?? {}) as Record<string, Claim>
+    try {
+      expect((await app.inject({ method: 'POST', url: '/api/feedback/hand-off', payload: { key: k } })).statusCode).toBe(200)
+      await vi.waitFor(() => expect(pushed()[k]).toMatchObject({ machine: machineName(), chat: true }), { timeout: 10_000 })
+      // 돕는 맥에 맡긴 것 (pickOne이 부르는 그대로): 그 맥의 이름만 적힌다
+      const chats: unknown = handOff.mock.contexts[0]
+      if (!(chats instanceof FeedbackChats)) throw new Error('맡긴 대화 묶음을 찾지 못함')
+      expect(await chats['deps'].feedback!.claims!.claim(k2, 0, 'laptop')).toBe(true)
+      expect(pushed()[k2]).toMatchObject({ machine: 'laptop' })
+      expect(pushed()[k2]).not.toHaveProperty('chat')
+      // 반이 지난 맡음: 1분마다의 돌보기가 일하는 이 컴퓨터의 것만 늘려 올린다
+      const old = new Date(Date.now() - 0.6 * CLAIM_TTL_MS)
+      writeClaim(dir, k, machineName(), old, true); writeClaim(dir, k2, 'laptop', old)
+      await publishFeedback(dir)
+      await chats.tickFeedback()
+      expect(Date.parse(pushed()[k]!.at)).toBeGreaterThan(old.getTime())
+      expect(pushed()[k]).toMatchObject({ machine: machineName(), chat: true })
+      expect(pushed()[k2]!.at).toBe(old.toISOString())
+    } finally { done(); handOff.mockRestore(); await app.close() }
+  }, 30_000)
+
   it('먼저 적어 올린 컴퓨터만 맡고, 다른 컴퓨터는 받은 뒤 건너뛴다', async () => {
     const { a, b } = await twoClones('claim1', { 'feedback/2026-10-22.md': HEAD })
-    const deps = (dir: string, machine: string) => ({ dir: path.join(dir, 'feedback'), machine, pull: () => pullPersonal(dir), publish: () => publishFeedback(path.join(dir, 'feedback')) })
     const since = Date.parse('2026-10-22T00:00:00Z')
     expect(await claimFeedback(deps(a, 'MacBook'), '2026-10-22 09:00 홈', since)).toBe(true)
     expect(await claimFeedback(deps(b, 'Macmini'), '2026-10-22 09:00 홈', since)).toBe(false)
     expect(claimedElsewhere(path.join(b, 'feedback'), '2026-10-22 09:00 홈', 'Macmini', since)).toBe('MacBook')
-    // 사용자가 다시 답해 새 차례가 되면(마지막 손댄 때가 맡은 때보다 뒤) 다른 컴퓨터도 맡을 수 있다
+    // 앱의 대화가 맡은 것이 아니면, 답을 적은 뒤 사용자가 다시 손대면(claimSince가 맡은 때보다 뒤) 다른 컴퓨터도 맡을 수 있다
     expect(claimedElsewhere(path.join(b, 'feedback'), '2026-10-22 09:00 홈', 'Macmini', Date.now() + 60_000)).toBeNull()
     expect(readClaims(path.join(a, 'feedback'))['2026-10-22 09:00 홈']?.machine).toBe('MacBook')
   })

@@ -17,6 +17,7 @@ export { CRITICAL, type Critical } from './critical.js'
  */
 export const CENTRAL_READS = [
   '- Read conversations with chat_read (one conversation: state, open cards, last entries) and chat_list all: true (every conversation); read repositories, work copies (worktrees) and open pull requests with their CI with repos_status; one pull request, its checks, workflow runs and failed logs with gh_read (gh does not run in your shell); the running version and when the server started with app_version. Read the settings that are on now with settings_read (server computer, devices, feedback handling, conversations at once, compacting, isolation): do not ask the user to look them up on the screen.',
+  '- Close an open pull request of the app repository that another one replaced with pr_close: the user always answers a card first, and the branch stays.',
   '- Do not call the app API with curl (or python urllib) to read, and do not loop git or gh over folders: the tools above give the same answer shorter.',
   '- Read a line range of a file with the Read tool (offset and limit), not sed -n. Tell background agents you start to do the same.',
 ]

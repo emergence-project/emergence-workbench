@@ -1,4 +1,4 @@
-import { BRIEF_COUNT, docHunks, ideaApproved, isReport, REPORT_PARTS, specFrontMatter, specSection, unfenced } from '@rw/core'
+import { docHunks, ideaApproved, isReport, lineKinds, REPORT_PARTS, seenLines, specFrontMatter, specSection, unfenced } from '@rw/core'
 
 /** 앱 문서의 글 한 장을 화면에 맞게 나눈다 (명세 133). 파일의 글은 바꾸지 않고, 보이는 자리만 정한다 */
 
@@ -21,10 +21,11 @@ function mapLines(text: string, f: (line: string) => string | null): string {
   }).join('\n')
 }
 
-/** 머리말 · HTML 주석 · 첫 # 제목을 뺀다 */
+/** 머리말 · HTML 주석 · 첫 # 제목을 뺀다. 주석은 core가 칸을 나눌 때와 같은 줄(lineKinds)이다: 두 주석 사이의 글이나 코드 상자 속의 주석은 남긴다 */
 export function docText(text: string): DocText {
   let heading: string | null = null
-  const plain = specFrontMatter(text).body.replace(/^[ \t]*<!--[\s\S]*?-->[ \t]*$/gm, '')
+  const raw = specFrontMatter(text).body, kinds = lineKinds(raw)
+  const plain = raw.split(/\r?\n/).map((l, i) => (kinds[i] === 'comment' ? '' : l)).join('\n')
   const body = mapLines(plain, (l) => {
     const h = heading === null ? /^#[ \t]+(.+?)[ \t]*#*$/.exec(l)?.[1] : undefined
     if (!h) return l
@@ -80,7 +81,7 @@ const partOf = (key: string, fresh: boolean): ReportName | null => (fresh ? unde
 /** 이름마다 나눈 덩어리. at = 이름이 적힌 줄(첫 덩어리는 -1), inline = 그 줄에 글도 이어 적혀 있어 lines의 첫 줄이 그 줄의 나머지다 */
 interface Block { name: string | null; heading: boolean; at: number; inline: boolean; lines: string[] }
 function specBlocks(body: string): { fresh: boolean; blocks: Block[] } {
-  const seen = unfenced(body), fresh = isReport(seen)
+  const seen = seenLines(body), fresh = isReport(seen)
   const blocks: Block[] = [{ name: null, heading: false, at: -1, inline: false, lines: [] }]
   const known = (name: string) => isPart(base(name)) || base(name) in OLD_NAMES || base(name) === OWN || base(name) === AGENTS
   body.split(/\r?\n/).forEach((raw, i) => {
@@ -198,18 +199,6 @@ export function addQuestion(text: string, rest = ''): { text: string; at: number
   const old = /^\s*(?:[-*]\s+)?없음\.?\s*$/.test(text) ? '' : text.trimEnd(), n = Math.max(0, ...[...`${old}\n${rest}`.matchAll(/^\s*[-*][ \t]+(?:\*\*)?Q(\d+)\./gm)].map((m) => Number(m[1]))) + 1
   const head = `${old}${old ? '\n' : ''}- Q${n}. `
   return { text: `${head}\n  - 배경: \n  - 선택:  — \n  - 선택:  — `, at: head.length }
-}
-
-/** 새 양식의 「승인할 내용」이 적힌 줄 수와 한도. 물음 아래의 배경 · 선택 · 답은 세지 않는다 (core의 briefGaps와 같은 셈: 시험 docs.test.ts). 옛 양식이면 null */
-export const BRIEF_LIMIT = 20
-export function briefLines(body: string): number | null {
-  const seen = unfenced(body)
-  if (!isReport(seen)) return null
-  const shown = seen.join('\n').replace(/`[^`\n]*`/g, (x) => x.replace(/<!--/g, '')).replace(/<!--[\s\S]*?(?:-->|$)/g, '')
-  return REPORT_PARTS.slice(0, BRIEF_COUNT).reduce((k, name) => {
-    const v = specSection(shown, name) ?? ''
-    return k + (/[\p{L}\p{N}]/u.test(v) ? v.split('\n').filter((l) => l.trim() && (name !== '정할 것' || !/^\s+(?:[-*][ \t]+)?(?:배경|선택|답):/.test(l))).length : 0)
-  }, 0)
 }
 
 /** 접힌 줄에 보이는 첫 줄 */

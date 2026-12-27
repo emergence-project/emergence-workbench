@@ -45,7 +45,30 @@ const parseJson = <T>(text: string): T => JSON.parse(text)
 /** execFile 오류의 stdout · stderr · message */
 const textOf = (e: unknown, key: string): string => (e && typeof e === 'object' ? String(Reflect.get(e, key) ?? '') : '')
 
-export function tailscalePhone(bin = process.env.RW_TAILSCALE_BIN ?? CANDIDATES.find((p) => existsSync(p))): Phone {
+export interface TsPeers { Self?: { UserID?: number }; Peer?: Record<string, { HostName?: string; DNSName?: string; UserID?: number }> | null }
+/** 이름을 견줄 꼴: 소문자, 글자 · 숫자가 아닌 것은 -로 (Tailscale이 주소를 짓는 법과 같게, 작은따옴표는 뺀다) */
+const plainName = (s: string) => s.toLowerCase().replace(/\.local$/, '').replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
+/**
+ * 기기의 Tailscale 주소 (터미널에서 다른 기기에 ssh로 들어갈 때). names는 앱이 아는 그 기기의 이름들(호스트 이름 · 컴퓨터 이름).
+ * 같은 계정의 기기 가운데 하나만 맞을 때만 준다: 다른 사람이 나눠 준 비슷한 이름의 기기나 어느 것인지 모르는 곳에 들어가지 않게
+ */
+export function peerHost(st: TsPeers, names: string[]): string | null {
+  const wanted = new Set(names.map(plainName).filter(Boolean))
+  const hits = Object.values(st.Peer ?? {}).flatMap((p) => {
+    const host = p.DNSName?.replace(/\.$/, '').toLowerCase()
+    if (!host || p.UserID === undefined || p.UserID !== st.Self?.UserID) return []
+    return wanted.has(plainName(p.HostName ?? '')) || wanted.has(host.split('.')[0] ?? '') ? [host] : []
+  })
+  return hits.length === 1 ? hits[0] ?? null : null
+}
+const tailscaleBin = () => process.env.RW_TAILSCALE_BIN ?? CANDIDATES.find((p) => existsSync(p))
+/** Tailscale에 물어 찾은 기기의 주소. Tailscale이 없거나 꺼졌거나 하나로 정하지 못하면 null */
+export async function tailnetHost(names: string[], bin = tailscaleBin()): Promise<string | null> {
+  if (!bin) return null
+  try { return peerHost(parseJson<TsPeers>((await exec(bin, ['status', '--json'], { timeout: 5_000, maxBuffer: 4 * 1024 * 1024 })).stdout), names) } catch { return null }
+}
+
+export function tailscalePhone(bin = tailscaleBin()): Phone {
   const run = async (args: string[], timeout = 10_000) => (await exec(bin!, args, { timeout, maxBuffer: 4 * 1024 * 1024 })).stdout
 
   const status = async (port: number): Promise<PhoneStatus> => {

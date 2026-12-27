@@ -1,6 +1,7 @@
 /** 앱 설정 파일(config.yaml)을 읽고 쓰는 것과 프로젝트가 아닌 설정 (registry.ts에서 나눔): 라이브러리 · 폴더 · 화면 · 에이전트 · 동기화 · 기능 · LaTeX 서식 · 저자 · 사람. 프로젝트 등록과 목록은 registry.ts에 있다 */
 import fs from 'node:fs'
 import path from 'node:path'
+import { noteSettings } from './appActivity.js'
 import { identityOf } from './meSync.js'
 import { BUILTIN_TEMPLATES, DEFAULT_TEMPLATE_ID, newTemplateId, normalizeAuthors, normalizePeople, normalizeTemplate, normalizeTemplates, normalizeUi, normalizeAgentSettings, agentSettingsAtInstall, normalizeSyncSettings, normalizePluginStates, withInstallDefaults, type PluginStates, type AgentSettings, type SyncSettings, type Author, type LatexTemplate, type Person, type UiSettings } from '@rw/core'
 import { readYaml, writeYaml } from './yamlFile.js'
@@ -28,10 +29,13 @@ export abstract class RegistrySettings {
   private readonly file: string
   protected config: AppConfig
   private readonly saveListeners: (() => void)[] = []
+  /** 마지막으로 읽거나 저장한 설정: 저장할 때 견주어 바뀐 칸을 앱 이력에 적는다 (appActivity.ts) */
+  private saved: string
 
   constructor(readonly configDir: string) {
     this.file = path.join(configDir, 'config.yaml')
     this.config = this.load()
+    this.saved = JSON.stringify(this.config)
   }
 
   get engine(): Engine { return this.config.engine }
@@ -299,6 +303,9 @@ export abstract class RegistrySettings {
 
   protected save(): void {
     writeYaml(this.file, { ...this.unknownKeys(), ...this.config }, { header: CONFIG_HEADER })
+    const now = JSON.stringify(this.config)
+    if (now !== this.saved) noteSettings(JSON.parse(this.saved), JSON.parse(now))
+    this.saved = now
     for (const f of this.saveListeners) f()
   }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { numberNote, type NoteNumberDetails } from './noteNumbers'
 import { notePreview } from './notePreview'
+import { aroundOf } from './reviewPlace'
 
 const equation = (body: string) => `$$\n\\begin{equation}\n${body}\n\\end{equation}\n$$`
 const tags = (tex: string) => [...tex.matchAll(/\\tag\{([^{}]+)\}/g)].map((m) => m[1])
@@ -120,6 +121,20 @@ $$`,
   it('removes comments inside inline math rather than replacing their content with spaces', () => {
     const source = String.raw`$\text{a<!-- hidden $ and $$ -->b}$`
     expect(notePreview(source).math.map((m) => m.tex)).toEqual([String.raw`\text{ab}`])
+  })
+
+  it('한 문단만 고칠 때도 번호 · 참조 · 각주를 노트 전체에서 세고, 자리는 그 문단에서 잰다', () => {
+    const own = [String.raw`가운데 \eqref{a}, \eqref{c}^[둘째 \ref{b}]`, equation(String.raw`b=1 \label{b}`), String.raw`![그림 \label{f}](two.pdf)`].join('\n\n')
+    const note = [`처음^[첫째]`, equation(String.raw`a=1 \label{a}`), '![앞](one.pdf)', own, equation(String.raw`c=1 \label{c}`)].join('\n\n')
+    const around = aroundOf(note, own), part = notePreview(own, [], undefined, around), whole = notePreview(note), off = around.before.length
+    const inPart = <T extends { from: number; to: number }>(list: T[]) => list.filter((x) => x.from >= off && x.to <= off + own.length).map((x) => ({ ...x, from: x.from - off, to: x.to - off }))
+    expect(around.before + own + around.after).toBe(note)
+    expect(part.references.map((r) => r.label)).toEqual(['(1)', '(3)'])
+    expect(part.footnotes.map((f) => [f.n, f.content])).toEqual([[2, '둘째 2']])
+    expect(part.math).toEqual(inPart(whole.math))
+    expect(part.figures).toEqual(inPart(whole.figures))
+    // 노트에 없는 문단(지운 · 새 문단)은 노트 끝으로 본다
+    expect(notePreview(String.raw`\eqref{c}`, [], undefined, aroundOf(note, '')).references[0]?.label).toBe('(3)')
   })
 
   it('collecting preview metadata preserves the existing reading result', () => {

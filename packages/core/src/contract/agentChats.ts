@@ -166,6 +166,11 @@ export const AppChecks = z.object({
 /** 자기 PR을 squash로 합친 결과 (app_merge): sha = main에 생긴 커밋 */
 /** inApp = 합친 커밋이 지금 도는 앱에 들어 있나 (11/29: 대개 false. 도는 앱은 다시 시작한 뒤에야 바뀐다), running = 도는 앱의 한 줄 (appVersion.ts) */
 export const AppMerged = z.object({ number: z.number(), sha: z.string(), inApp: z.boolean().optional(), running: z.string().optional() }).strict()
+/** 앱 저장소의 PR 닫기 (pr_close, 서버 prClose.ts): why = 허락 카드에 보일 까닭, replaced_by = 대신한 PR */
+export const PrCloseBody = z.object({ number: z.number().int().positive(), why: z.string().trim().min(1).max(300), replaced_by: z.number().int().positive().optional() }).strict()
+export const PrClosed = z.object({ number: z.number(), title: z.string(), url: z.string() }).strict()
+export type PrCloseBody = z.infer<typeof PrCloseBody>
+export type PrClosed = z.infer<typeof PrClosed>
 
 // ---------- 피드백 맡기기: 피드백 하나를 앱 고치기 대화에 넘기고, 그 대화가 처리 기록을 앱을 거쳐 적는다 ----------
 
@@ -401,9 +406,9 @@ export const CentralOpenBody = z.object({
   urgent: z.boolean().optional(),
   /** 앱 고치기만: 고칠 다른 앱 (ChatList.apps의 id). 없으면 이 앱 (11/20) */
   app: z.string().regex(/^[a-z][\w-]{0,30}$/).optional(),
-  /** 앱 고치기만: 고칠 것으로 보이는 파일 (저장소 기준, 11/30). 열기 전 겹침(열린 대화 · 3일 안에 합친 PR)을 보고, 첫 지시에 그 파일의 소개 절 요약을 붙인다 */
+  /** 앱 고치기만: 고칠 것으로 보이는 파일 (저장소 기준, 11/30). 열린 대화와 겹치면 열지 않고, 첫 지시에 3일 안에 합친 PR(12/27)과 그 파일의 소개 절 요약을 붙인다 */
   files: z.array(z.string().trim().min(1).max(300)).max(40).optional(),
-  /** 겹침을 사용자에게 물은 뒤 그래도 연다 (11/30) */
+  /** 열린 대화와의 겹침을 사용자에게 물은 뒤 그래도 연다 (11/30) */
   overlapOk: z.boolean().optional(),
   /** 중앙의 작업 목록에서 맡기는 줄의 id (12/27, 명세 127): 앱이 연 대화를 그 줄에 잇는다. 자리를 기다리면 열릴 때 잇는다 */
   work: z.string().trim().min(1).max(20).optional(),
@@ -435,8 +440,8 @@ export const CentralHelped = z.object({
   central: z.string(), opened: z.boolean().optional(), state: z.enum(['idle', 'working', 'waiting', 'queued']),
   ahead: z.number().int().nonnegative(), together: z.number().int().nonnegative(), restart: z.boolean().optional(), mine: z.boolean(),
 }).strict()
-/** POST /agent-central/open: 연 하위 대화, 또는 앱 고치기 자리가 차서 기다리게 둔 순서 (held, 1부터. 자리가 나면 앱이 연다). near = 같은 파일을 고치는 다른 일 (막지 않고 알림, 12/27), unseen = 그런 일을 찾지 못했지만 다 보지도 못했을 때 보지 못한 것. 둘 가운데 하나만 온다 */
-export const CentralOpened = z.object({ kid: CentralKid.optional(), held: z.number().optional(), near: z.string().optional(), unseen: z.string().optional() }).strict()
+/** POST /agent-central/open: 연 하위 대화, 또는 앱 고치기 자리가 차서 기다리게 둔 순서 (held, 1부터. 자리가 나면 앱이 연다). near = 같은 파일을 고치는 다른 일 (막지 않고 알림, 12/27), unseen = 그런 일을 찾지 못했지만 다 보지도 못했을 때 보지 못한 것. 둘 가운데 하나만 온다. merged = 같은 파일을 3일 안에 바꾼 합친 PR의 줄들 (막지 않고 알림, 12/27) */
+export const CentralOpened = z.object({ kid: CentralKid.optional(), held: z.number().optional(), merged: z.string().optional(), near: z.string().optional(), unseen: z.string().optional() }).strict()
 /** GET /agent-central/feedback: 에이전트 차례인 피드백 (pnpm agent:feedback --peek와 같은 계산). taken = 다른 컴퓨터 · 클라우드 루틴이 맡음, chat = 이미 맡은 이 앱의 대화, group = 옛 묶음 번호 (11/19, 12/2부터 적지 않음: 피드백 하나에 대화 하나) */
 export const CentralFeedback = z.object({
   items: z.array(z.object({ key: z.string(), kind: z.string().optional(), target: z.string(), text: z.string(), reasons: z.array(z.string()), taken: z.boolean(), by: z.string().optional(), chat: z.string().optional(), group: z.number().optional() }).strict()),

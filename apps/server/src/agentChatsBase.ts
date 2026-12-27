@@ -144,6 +144,8 @@ export abstract class AgentChatsBase {
 
   /** 고위험 PR을 카드 없이 합쳐도 되나. 검토를 하는 쪽(agentCentralReview.ts)이 답한다. 모르면 undefined: 묻는다 */
   protected specMerge(_c: Stored, _risk: MergeRisk): Promise<Cleared | undefined> { return Promise.resolve(undefined) }
+  /** 앱 저장소의 PR을 읽고 닫는 곳 (prClose.ts, 길이 정한다). 없으면 pr_close는 닫지 않는다 */
+  closePrs?: import('./prClose.js').ClosePrs
 
   /** 그 대화의 실행기 */
   protected runnerFor(c: Stored): AgentRunner { return this.otherRunner(c.agent) ?? this.deps.runner }
@@ -222,7 +224,7 @@ export abstract class AgentChatsBase {
     if (c.items.length > MAX_ITEMS) {
       // 답 없는 피드백 · 프로젝트 제안 카드는 잘라 내지 않는다 (12/1 검토: 사용자가 답하기 전에 카드가 사라졌다). 카드는 대화마다 몇 개뿐이다(agentFeedbackCard.ts OPEN_CARDS_MAX)
       const cut = c.items.splice(0, c.items.length - MAX_ITEMS)
-      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm' || it.kind === 'info' || it.kind === 'topic' || it.kind === 'env' || it.kind === 'account' || it.kind === 'guide') && !it.answer || it.kind === 'confirm' && !it.told && (it.answer === 'confirm' || it.answer === 'pr')) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
+      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm' || it.kind === 'info' || it.kind === 'topic' || it.kind === 'env' || it.kind === 'account' || it.kind === 'guide' || it.kind === 'accept') && !it.answer || it.kind === 'confirm' && !it.told && (it.answer === 'confirm' || it.answer === 'pr')) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
       const gone = cut.filter((it) => !kept.includes(it)), n = c.trimmed ?? 0
       // 잘린 줄은 옆 파일에 덧붙인다 (12/26, agentChatOlder.ts). 덧붙이지 못하면 자르지 않는다: 줄을 잃지 않고, 다음에 쓸 때 다시 한다
       let saved = true
@@ -533,7 +535,7 @@ export const rowOf = (c: Stored): ChatRow => {
   const shownWait: ChatRow['wait'] = card && (card.mockup ? 'mockup' : card.plan !== undefined ? 'plan' : 'ask')
   // 답하지 않은 피드백 카드(12/1, agentFeedbackCard.ts)도 사용자 차례다: 차례가 돌지 않는 대화(끝남 · 멈춤 · 오류)에서, 보관하기 전까지.
   // 새 wait 값을 만들지 않고 「에이전트가 묻고 끝냄」(asks)과 question 한 줄로 알린다: 옛 버전 기기가 모르는 값에 깨지지 않고, 멈춘 대화의 「이어 하기」도 그대로다
-  const card2 = !shownWait && !c.archived && !LIVE.has(c.state) ? feedbackCardWaiting(c.items) : undefined
+  const card2 = !shownWait && !c.archived && !LIVE.has(c.state) ? feedbackCardWaiting(c.items, c.rid) : undefined
   const asks = !!card2 || (c.state === 'idle' && !c.tasks && !c.archived && toldAsks(c)) || (c.state === 'idle' && !c.tasks && agentAsks(c.items, c.prWait))
   const login = c.state === 'error' && !c.archived && !c.handedTo && needsLogin(lastError(c.items) ?? '')
   const waiting = card2 ?? (shownWait || asks ? waitingOf(c.items, { wait: shownWait, asks }) : undefined)

@@ -15,7 +15,7 @@ import { addTodo, approveIdea, cancelDoc, changedAfterApproval, doneTodo, hasCha
 import { APP_RID } from '@rw/core/contract/agentChats'
 import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
-import { alreadyMerged, answerStep, approvedFile, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentNote, commentTold, commentWait, postComment, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Did, type DocChats, type Note } from './appDocsJob.js'
+import { alreadyMerged, answerStep, approvedFile, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentNote, commentTold, commentWait, postComment, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Answered, type Did, type DocChats, type Note } from './appDocsJob.js'
 import { isMark, marksOn, markStep, reviewedStep, type Said } from './appDocsMarks.js'
 import { comparedStep, isIn, mustWait, rewrite, told } from './appDocsCheck.js'
 import { chatId } from './agentChatsStored.js'
@@ -24,7 +24,7 @@ import { approvedOn, approveStep, recordTold, sectionsSum, sha256 } from './appD
 import { appBranch, type AppWork } from './appWorktree.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
-import { WorkbenchError } from './workbench.js'
+import { ConflictError, WorkbenchError } from './workbench.js'
 
 export type { DocChat, DocChats } from './appDocsJob.js'
 
@@ -111,7 +111,7 @@ export function appDocsWriter(d: WriteDeps) {
   const alive = (id: string): boolean => { try { return !d.chats?.()?.get(id).merged } catch { return false } }
 
   // ---------- 사용자가 한 일 ----------
-  interface Step { did: Did; line: string; permit?: string; notes?: z.infer<typeof Note>[]; also?: { path: string; before: string; after: string; locked: boolean }[]; /** 사용자가 다섯 칸을 고쳐 저장한 글들 */ saved?: string[]; /** 맡은 대화에 줄을 전할 때 붙이는 조건 */ tell?: string; /** 완료의 확인 (appDocsMarks.ts): 맡은 대화의 브랜치에 더하지 않는다. 에이전트가 올린 커밋으로는 사용자가 눌렀는지 알 수 없다 */ pressed?: Job['pressed']; /** 다르게 정한 판단. 역시 앱의 PR로만 간다 */ judged?: Job['judged'] | false; opened?: string | null; /** 물음에 한 답: 앱 밖 에이전트의 초안이면 그 PR의 댓글로 남긴다 */ comment?: { id: string; q: string; said: string } }
+  interface Step { did: Did; line: string; permit?: string; notes?: z.infer<typeof Note>[]; also?: { path: string; before: string; after: string; locked: boolean }[]; /** 사용자가 다섯 칸을 고쳐 저장한 글들 */ saved?: string[]; /** 맡은 대화에 줄을 전할 때 붙이는 조건 */ tell?: string; /** 완료의 확인 (appDocsMarks.ts): 맡은 대화의 브랜치에 더하지 않는다. 에이전트가 올린 커밋으로는 사용자가 눌렀는지 알 수 없다 */ pressed?: Job['pressed']; /** 다르게 정한 판단. 역시 앱의 PR로만 간다 */ judged?: Job['judged'] | false; opened?: string | null; /** 물음에 한 답: 앱 밖 에이전트의 초안이면 그 PR의 댓글로 남긴다 */ comment?: { id: string; list: Answered[] } }
   const need = async (p: string, from?: string): Promise<DocNow> => {
     const cur = await d.docs.now(p, from)
     if (!cur) throw new WorkbenchError(404, t('앱 문서에 없는 글입니다', 'Not in the app documents'))
@@ -182,7 +182,7 @@ export function appDocsWriter(d: WriteDeps) {
       if (moved) j.notes = []
       j.state = 'told'; j.chat = told
       j.notes.push({ open: false, text: tellText(s.line, all.map((f) => ({ ...f, before: moved ? j.files[f.path]!.before : f.before })), s.tell) })
-    } else if (cur.source?.pr && s.comment) { j.state = 'told'; j.chat = null; j.error = commentWait(); j.notes.push(commentNote(cur.path, cur.source.pr, s.comment.id, s.comment))
+    } else if (cur.source?.pr && s.comment) { j.state = 'told'; j.chat = null; j.error = commentWait(); j.notes.push(commentNote(cur.path, cur.source.pr, s.comment.id, s.comment.list))
     } else {
       // 전하기로 한 대화가 더는 이 글을 맡지 않는다: 앱이 PR을 연다. 대화를 남기면 보낼 이가 없는 일이 된다
       if (was.state === 'told') { j.notes = []; j.looked = '' }
@@ -251,8 +251,8 @@ export function appDocsWriter(d: WriteDeps) {
       return retry ? choose({ id: j.id, act: 'retry' }) : put(cur, again ?? text, step)
     }
     const cur = await need(b.path, b.from), spec = specOf(cur)
-    if (b.op === 'answer') {
-      const { text, step } = answerStep(cur, b, day)
+    if (b.op === 'answer' || b.op === 'answers') {
+      const { text, step } = answerStep(cur, b.op === 'answers' ? b : { path: b.path, todo: b.todo, answers: [{ id: b.id, words: b.words }] }, day)
       return put(cur, text, step)
     }
     if (b.op === 'idea') {
@@ -536,6 +536,15 @@ export function appDocsWriter(d: WriteDeps) {
       const done = files.map((f, i) => approvedFile(f, curs[i]!, today()))
       // 허락한 말과 날짜를 PR에 적는다. 함께 고친 글이 잠긴 글일 수도 있어 늘 적는다
       return put(curs[0]!, done[0]!.after, { did: 'words', line: `${today()} 말로 맡겨 고친 글을 승인함`, permit: `사용자의 말 「${quoted(words(said))}」 · ${today()} 앱에서 「승인」 단추를 누름`, also: done.slice(1), saved: done.flatMap((x) => (x.sections.length ? [x.path] : [])) })
+    }),
+    /** 에이전트가 대화의 카드로 제안한 본문 (agentGuideCard.ts). seen = 제안할 때의 글의 해시. try = 넣을 수 있는 글인지만 보고 적지 않는다, approve = 사용자가 카드에서 「승인」을 눌렀다 */
+    proposed: (p: string, seen: string, body: string, how: 'try' | 'approve') => queue(async () => {
+      const cur = await need(p)
+      editable(cur)
+      if (sha256(cur.text) !== seen) throw new ConflictError(t('제안한 뒤 글이 바뀌어 넣지 않았습니다', 'Not written: the doc changed after the proposal'), sha256(cur.text))
+      const f = approvedFile({ path: cur.path, before: cur.text, after: withBody(cur.text, body) }, cur, today(), '에이전트가 제안한 글을 사용자가 앱에서 승인함'), secret = newPrivate(f.before, f.after)
+      if (secret) throw notPublic(secret)
+      if (how === 'approve') await put(cur, f.after, { did: 'words', line: `${today()} 에이전트가 제안한 글을 승인함`, permit: `${today()} 에이전트가 제안한 글을 사용자가 대화의 카드에서 보고 「승인」 단추를 누름`, ...(f.sections.length && { saved: [f.path] }) })
     }),
     /** 앱이 견준 결과를 적는다 (appDocsCheck.ts). 다른 줄은 바꾸지 않는다 */
     compared: (p: string, from: string | undefined, commit: string, seen: string, result: string) => queue(async () => {

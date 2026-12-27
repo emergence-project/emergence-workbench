@@ -27,6 +27,7 @@ import { mergeAsk, riskCard, type CheckedRisk } from './highRisk.js'
 import { t } from './i18n.js'
 import { isResearchWrite } from './mcpToolKinds.js'
 import { PLAN_NOT_SHOWN, PLAN_TOOL } from './planNotice.js'
+import { closeAsk, PR_CLOSE, type CloseFacts } from './prClose.js'
 
 // ---------- 허락 규칙 (순수 함수) ----------
 
@@ -77,6 +78,7 @@ export interface PolicyCtx extends ProtectedCtx, LentCtx, NetCtx {
   /** 「자동 허용」 토글 (읽기 · 실행 · 웹 보기, 지금 값: 차례 중에 「늘」로 켜면 바로) */
   auto?: () => ChatAutoValues
   /** 이 대화의 PR이 고위험이면 그 까닭 (실행기가 app_merge 판정 앞에 PR에서 읽는다) */ mergeRisk?: () => CheckedRisk | undefined
+  /** pr_close가 닫을 PR (실행기가 판정 앞에 GitHub에서 읽는다, prClose.ts). 없으면 막는다 */ prClose?: () => CloseFacts | undefined
   /** 읽기 도구에서 비밀로 보지 않을 이 대화 자신의 도구 출력 (12/2, agentOwnOutput.ts) */ own?: { path: (at: string, pattern: string) => boolean }
 }
 
@@ -146,6 +148,7 @@ export function describeStep(ctx: Pick<PolicyCtx, 'rid' | 'scope' | 'repo'>, too
     const outside = (project && project !== ctx.rid && ctx.scope.kind !== 'all' && !canChange(ctx, project)) || (file && project === ctx.rid && !inScope(ctx.scope, file)) ? true : undefined
     // 피드백 기록은 어느 항목인지(key)를 함께 적는다: 묶음 대화를 항목별로 나눠 보이는 데 쓴다 (FeedbackChat)
     if (name === FEEDBACK_ANSWER) return { tool: name, summary: [str(input.key), str(input.state)].filter(Boolean).join(' · ') }
+    if (name === PR_CLOSE) return { tool: name, summary: typeof input.number === 'number' ? `#${input.number}` : '' }
     const what = [project && project !== ctx.rid ? project : '', file || str(input.id) || str(input.target) || str(input.query) || str(input.section) || str(input.title) || str(input.state)].filter(Boolean).join(' · ')
     return { tool: name, summary: clip(what), ...(outside && { outside }) }
   }
@@ -226,6 +229,12 @@ function bypassAsk(ctx: PolicyCtx, cmd: string, reason: string): Verdict {
   return mergeAsk<Extract<Verdict, { kind: 'ask' }>>({ kind: 'ask', summary, key: `bypass:${cmd}`, label, bypass: cmd })
 }
 
+/** PR 닫기: 어느 권한에서나 카드로 묻는다. 닫을 PR을 읽지 못했으면 막는다 (카드에 보일 것이 없다) */
+function judgeClose(ctx: PolicyCtx): Verdict {
+  const f = ctx.prClose?.()
+  return f ? closeAsk(f) : { kind: 'deny', reason: t('이 대화에서는 PR을 닫지 않습니다', 'This conversation does not close pull requests'), message: 'Pull requests cannot be closed from this conversation. Tell the user which one should be closed and why.' }
+}
+
 /** 앱 고치기 대화의 도구 판정 (judge가 부른다) */
 function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>): Verdict {
   const gated = ctx.mode === 'plan' && !ctx.planOk
@@ -281,6 +290,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
       if (ctx.mode === 'ask') return { kind: 'ask', summary: t('PR 합치기 (squash)', 'Merge PR (squash)'), key: APP_MERGE, label: t('PR 합치기', 'Merge PR') }
       return { kind: 'allow' }
     }
+    if (name === PR_CLOSE) return ctx.write === 'read' ? readOnly : gated ? notYet : judgeClose(ctx)
     if (!isResearchWrite(name)) return { kind: 'allow' }
     return { kind: 'deny', reason: t('앱 고치기 대화는 연구 프로젝트를 고치지 않습니다', 'App conversations do not change research projects'), message: 'This conversation fixes the app itself; it does not change research notes, records, tasks or flows. Tell the user what should change there instead.' }
   }
@@ -346,6 +356,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     return { kind: 'ask', summary: outsideRead(ctx.scope.kind === 'app', abs), key: `${tool}:${abs}`, label: t(`읽기 · ${abs}`, `Read · ${abs}`) }
   }
   if (ctx.scope.kind === 'app') return judgeApp(ctx, tool, input)
+  if (tool === `${MCP}${PR_CLOSE}`) return judgeClose(ctx) // 중앙 대화의 PR 닫기. 프로젝트 대화는 닫을 PR을 받지 못해 막힌다
   const boxed = tool === 'Bash' ? boxedBash(ctx, str(input.command)) : undefined; if (boxed) return boxed // 격리가 걸린 대화의 명령 (12/2)
   if (ctx.rid === CENTRAL_RID) { const v = centralBoxed(ctx, tool, input) ?? judgeCentral(ctx, tool, input); if (v) return v }
   // 격리가 걸린 프로젝트 대화는 폴더 안의 코드와 자료를 고친다. 그 밖은 전처럼 막는다 (명세 136, agentResearchWrite.ts)

@@ -7,7 +7,7 @@ import { KnowledgeGraph, SHAPE_SVG, fieldHex, useThemeKey, type GraphHandle, typ
 import { topicAddress } from './topicOf'
 import { NO_FIELD, NOTE_STATES, PICK_COLORS, sharesColors, STATE_NAME as NOTE_STATE_NAME, STATE_TIP, fieldColors, fieldsBySize, neighborsOf, noteState, swapColor, type NoteState } from './knowledgeLayout'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
-import { OPEN_RIGHT, setRightMode } from './noteScreen'
+import { openRight } from './noteScreen'
 import { go } from './router'
 import { store } from './store'
 import { SUBJECTS_CHANGED, useSubjects } from './SubjectPicker'
@@ -75,7 +75,7 @@ export function KnowledgeMap({ topics, focus, rightOpen, onSaved }: { topics: Kn
 
   const pick = (key: string | null) => {
     setPicked(key)
-    if (key) { setRightMode('info'); window.dispatchEvent(new Event(OPEN_RIGHT)) }
+    if (key) openRight('info')
   }
   const toFocus = (key: string) => {
     if (f) { const i = trail.indexOf(key); setTrail(i >= 0 ? trail.slice(0, i) : [...trail, f.key].slice(-6)) } else setTrail([])

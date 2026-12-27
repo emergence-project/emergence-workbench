@@ -11,7 +11,8 @@ const MEDIA = 'figure.md-fig img, figure.md-fig canvas, img.ob-fig, canvas.ob-fi
 function pictureOf(el: HTMLElement): GalleryPicture | null {
   const pdf = el.tagName === 'CANVAS'
   const src = pdf ? el.dataset.src : (el as HTMLImageElement).src
-  if (!src) return null
+  // 읽지 못해 까닭만 보이는 그림(lateFigures.ts)은 넘겨 볼 것이 없다
+  if (!src || el.classList.contains('md-img-gone')) return null
   const name = el.getAttribute(pdf ? 'aria-label' : 'alt') ?? ''
   const box = el.closest<HTMLElement>('figure.md-fig')
   // 그림 설명의 수식은 보이는 글자만 (KaTeX의 MathML 사본을 뺀다)

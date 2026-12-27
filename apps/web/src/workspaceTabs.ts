@@ -108,12 +108,8 @@ export interface Layout {
   showBothPanes?: boolean
   /** 갈래 화면에서 주소가 없는 탭(PDF · 대화)을 골라 갈래 화면을 가린 동안만 true. 주소가 바뀌거나 같은 화면을 다시 고르면 풀린다 (11/30) */
   homeOff?: boolean
-  ctx: boolean
   /** 왼쪽 칸이 두 칸 중 차지하는 비율 */
   frac: number
-  ctxWidth: number
-  /** 저장 형식 판. 2부터 맥락 칸이 처음에 접혀 있다 */
-  v?: number
 }
 
 export interface TabRenderContext {

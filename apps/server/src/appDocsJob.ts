@@ -176,7 +176,9 @@ export const approveTell = (commit: string) => t(`이 줄은 이 대화의 PR이
 export const dropText = (j: Job) => t(`사용자가 앞서 앱 문서에서 전한 줄을 버렸습니다: ${j.lines.at(-1)}. 아직 ${Object.keys(j.files).join(', ')}에 넣지 않았으면 넣지 마세요.`, `The user discarded the lines sent from App docs: ${j.lines.at(-1)}. If you have not put them into ${Object.keys(j.files).join(', ')} yet, do not.`)
 /** 맡은 대화에 알리는 말: 직접 고침 · 답 · 승인 · 승인 취소 */
 export const editedText = (p: string, diff: string) => `${t(`사용자가 맡고 있는 명세를 직접 고쳤습니다: ${p}. 합친 뒤 새 글을 읽고 이어 가세요.`, `The user edited the spec you have: ${p}. Read the new text after it is merged, then go on.`)}\n\n\`\`\`diff\n${diff}\n\`\`\``
-export const answerText = (p: string, todo: string | undefined, q: string, said: string) => `${t('사용자가 물음에 답했습니다.', 'The user answered a question.')}\n${t('글', 'Doc')}: ${p}${todo ? ` · ${todo}` : ''}\n${t('물음', 'Question')}: ${q}\n${t('답', 'Answer')}: ${said}\n${t('답은 앱이 그 글에 적었습니다. 이 답으로 이어서 해 주세요.', 'The app wrote the answer in that doc. Please go on with it.')}`
+export interface Answered { q: string; said: string }
+/** left = 같은 글에 아직 답하지 않은 물음의 수: 에이전트가 남은 답을 기다릴지 안다 */
+export const answerText = (p: string, todo: string | undefined, list: readonly Answered[], left: number) => `${list.length > 1 ? t(`사용자가 물음 ${list.length}개에 답했습니다.`, `The user answered ${list.length} questions.`) : t('사용자가 물음에 답했습니다.', 'The user answered a question.')}\n${t('글', 'Doc')}: ${p}${todo ? ` · ${todo}` : ''}\n${list.map((x) => `${t('물음', 'Question')}: ${x.q}\n${t('답', 'Answer')}: ${x.said}`).join('\n')}\n${left > 0 ? `${t(`아직 답하지 않은 물음: ${left}`, `Questions not answered yet: ${left}`)}\n` : ''}${t('답은 앱이 그 글에 적었습니다. 이 답으로 이어서 해 주세요.', 'The app wrote the answer in that doc. Please go on with it.')}`
 export const approvedText = (p: string) => t(`사용자가 앱에서 「승인」을 눌렀습니다: ${p}. 승인은 앱이 그 글에 적었습니다. 이어서 해 주세요.`, `The user pressed "Approve" in the app: ${p}. The app wrote the approval in that doc. Please go on.`)
 export const cancelText = (p: string) => t(`사용자가 승인을 취소했습니다: ${p}. 다시 승인할 때까지 이 명세의 일을 멈추세요. 이 명세의 PR은 합쳐지지 않습니다.`, `The user withdrew the approval: ${p}. Stop work on this spec until it is approved again. Its pull requests will not be merged.`)
 /** 앞에 한 일 때문에 지금 적지 못하는 까닭 */
@@ -275,11 +277,11 @@ export async function docsRound(writer: { pump(): Promise<unknown>; spoken(): Pr
   await checker.tick()
 }
 /** PR에 남기는 답. 저장소에 올라가는 글이라 대화의 링크와 이 컴퓨터의 경로는 넣지 않는다 (답의 글은 put이 먼저 본다) */
-export const commentText = (p: string, q: string, said: string, mark: string) => `사용자가 앱 문서에서 이 PR의 초안에 있는 물음에 답했습니다.\n\n- 글: \`${p}\`\n- 물음: ${q}\n- 답: ${said}\n\n이 답을 그 물음 아래에 \`답:\` 줄로 적고 이어서 해 주세요.\n\n<!-- ${mark} -->`
+export const commentText = (p: string, list: readonly Answered[], mark: string) => `사용자가 앱 문서에서 이 PR의 초안에 있는 물음에 답했습니다.\n\n- 글: \`${p}\`\n${list.map((x) => `- 물음: ${x.q}\n- 답: ${x.said}`).join('\n')}\n\n이 답을 그 물음 아래에 \`답:\` 줄로 적고 이어서 해 주세요.\n\n<!-- ${mark} -->`
 /** 표식은 PR · 글 · 물음 · 답으로 만든다: 일이 사라져 같은 답을 다시 해도 한 번만 달린다 */
-export const commentNote = (p: string, pr: number, id: string, c: { q: string; said: string }): z.infer<typeof Note> => {
-  const mark = `app-docs-answer:${sha256(`${pr}\n${p}\n${id}\n${c.said}`).slice(0, 16)}`
-  return { open: false, text: commentText(p, c.q, c.said, mark), pr: { number: pr, mark } }
+export const commentNote = (p: string, pr: number, id: string, list: readonly Answered[]): z.infer<typeof Note> => {
+  const mark = `app-docs-answer:${sha256(`${pr}\n${p}\n${id}\n${list.map((x) => x.said).join('\n')}`).slice(0, 16)}`
+  return { open: false, text: commentText(p, list, mark), pr: { number: pr, mark } }
 }
 /** PR에 댓글을 한 번만 단다: 같은 표시가 든 댓글이 이미 있으면 달지 않는다 (보낸 뒤 끊겨 다시 보낼 때) */
 export const prCommenter = (gh: (args: string[]) => Promise<string>) => async (n: number, body: string, mark: string): Promise<void> => {
@@ -466,11 +468,11 @@ export async function sameHead(j: Job): Promise<boolean> {
   await git(j.dir, ['fetch', 'origin', `refs/heads/${j.branch}`])
   return await git(j.dir, ['rev-parse', 'FETCH_HEAD'], { timeout: GIT_TIMEOUT.read }) === await git(j.dir, ['rev-parse', 'HEAD'], { timeout: GIT_TIMEOUT.read })
 }
-/** 말로 맡겨 에이전트가 낸 글 하나를 사용자가 승인한 글 */
-export function approvedFile(f: { path: string; before: string; after: string }, cur: DocNow, day: string): { path: string; before: string; after: string; locked: boolean; sections: string[] } {
+/** 에이전트가 낸 글 하나를 사용자가 승인한 글. how = 다섯 칸이 바뀌었을 때 「고침」 줄에 적을 까닭 */
+export function approvedFile(f: { path: string; before: string; after: string }, cur: DocNow, day: string, how = '사용자가 말로 맡긴 글을 앱에서 승인함'): { path: string; before: string; after: string; locked: boolean; sections: string[] } {
   if (!specOf(cur)) return { path: f.path, before: f.before, after: f.after, locked: cur.locked, sections: [] }
   if (approvalMarks(f.before) !== approvalMarks(f.after) || !sameChanges(f.before, f.after)) throw new WorkbenchError(409, t(`「승인」 칸은 「승인」 단추로만 바꿉니다. 견줌 · 고침 · 바꿈 줄은 앱만 적습니다: ${f.path}`, `Only the "Approve" button changes the approval section, and only the app writes the comparison, edit and "바꿈" lines: ${f.path}`))
-  const r = savedByUser(f.before, f.after, day, '사용자가 말로 맡긴 글을 앱에서 승인함')
+  const r = savedByUser(f.before, f.after, day, how)
   return { path: f.path, before: f.before, after: r.text, locked: cur.locked, sections: approvedAsIs(specOf(cur)) ? r.sections : [] }
 }
 /** 사용자가 직접 고친 글(편집기 · 속성)과 그 일에 적을 것 */
@@ -482,17 +484,22 @@ export function directStep(cur: DocNow, next: string, did: 'save' | 'front', day
     judged: judgedBy(cur, r.text), ...(spec?.kind === 'spec' && { notes: [{ open: false, text: editedText(cur.path, diff) }] }),
   } }
 }
-/** 물음에 답한 글과 그 일에 적을 것. 물음이 그새 없어졌으면 던진다 */
-export function answerStep(cur: DocNow, b: { path: string; id: string; todo?: string | undefined; words: string }, day: string) {
-  const spec = specOf(cur)
-  const said = words(b.words), text = b.path === TODO_FILE ? b.todo === undefined ? null : answerTodo(cur.text, b.todo, b.id, day, said) : spec && !spec.archived ? answerSpec(cur.text, b.id, day, said) : null
-  if (text === null && b.path !== TODO_FILE && spec && !spec.archived && spec.questions.filter((x) => x.id === b.id).length > 1) throw new WorkbenchError(409, t(`같은 번호의 물음이 둘이라 답을 적지 않았습니다: ${b.id}. 맡은 대화에 번호를 나눠 달라고 말해 주세요`, `Two questions share the number ${b.id}, so the answer was not written. Ask the conversation to number them apart`))
-  if (text === null) throw missing()
-  const todo = b.todo === undefined ? undefined : todosIn(cur.text).find((x) => x.id === b.todo)
-  const q = (b.path === TODO_FILE ? todo?.questions.find((x) => x.id === b.id) : spec?.questions.find((x) => (x.id ?? 'Q') === b.id))?.text ?? b.id
+/** 물음들에 답한 글과 그 일에 적을 것. 하나라도 그새 없어졌으면 던진다: 하나도 적지 않는다 */
+export function answerStep(cur: DocNow, b: { path: string; todo?: string | undefined; answers: readonly { id: string; words: string }[] }, day: string) {
+  const spec = specOf(cur), todo = b.todo === undefined ? undefined : todosIn(cur.text).find((x) => x.id === b.todo)
+  const asked = (b.path === TODO_FILE ? todo?.questions : spec?.questions) ?? []
+  let text = cur.text
+  const list = b.answers.map(({ id, words: raw }): Answered => {
+    const said = words(raw), next = b.path === TODO_FILE ? b.todo === undefined ? null : answerTodo(text, b.todo, id, day, said) : spec && !spec.archived ? answerSpec(text, id, day, said) : null
+    if (next === null && b.path !== TODO_FILE && spec && !spec.archived && asked.filter((x) => x.id === id).length > 1) throw new WorkbenchError(409, t(`같은 번호의 물음이 둘이라 답을 적지 않았습니다: ${id}. 맡은 대화에 번호를 나눠 달라고 말해 주세요`, `Two questions share the number ${id}, so the answer was not written. Ask the conversation to number them apart`))
+    if (next === null) throw missing()
+    text = next
+    return { q: asked.find((x) => (x.id ?? 'Q') === id)?.text ?? id, said }
+  })
+  const left = asked.filter((x) => !x.answer).length - list.length
   return { text, step: {
-    did: 'answer' as const, line: `${day} 물음에 답함: ${quoted(q)}`, permit: `${day} 사용자가 앱에서 답함`,
-    comment: { id: b.id, q, said },
-    notes: [{ open: true, ...(todo && { todo: { id: todo.id, title: todo.title } }), text: answerText(b.path, todo?.title, q, said) }],
+    did: 'answer' as const, line: `${day} 물음에 답함: ${list.map((x) => quoted(x.q)).join(' · ')}`, permit: `${day} 사용자가 앱에서 답함`,
+    comment: { id: b.answers.map((x) => x.id).join('+'), list },
+    notes: [{ open: true, ...(todo && { todo: { id: todo.id, title: todo.title } }), text: answerText(b.path, todo?.title, list, left) }],
   } }
 }

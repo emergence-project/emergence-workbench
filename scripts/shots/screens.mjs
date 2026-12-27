@@ -100,7 +100,7 @@ export const DEFAULT_SCREENS = [
   ['note-blocks-embed', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="노트 본문"] .nb[data-embed]'],
   // 노트 화면 (10/5 시안): 오른쪽 사이드바 정보를 연 모습
   // 11/30 문서 정보 칸 한 양식: 기본정보(종류 · 상태 · 요약 · 파일)와 노트만의 절. 고친 때는 예제가 git이 된 뒤(note-info-changed)
-  ['note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '맥락 칸 켜고 끄기'],
+  ['note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   // 오른쪽 사이드바 정보에서 설명을 고치는 모습 (10/5 피드백 "문서 정보 수정의 디자인")
   ['note-info-edit', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '[data-ui="정보 고치기"]'],
   // 고치는 중의 노트 머리: 제목이 이름 칸이 된다 (10/5 피드백 "제목 영역 편집")
@@ -108,31 +108,30 @@ export const DEFAULT_SCREENS = [
   // 지식 첫 화면 (라이브러리 L1, 10/6): 최근 노트 · 점검 · 통계 · 라이브러리 정보, "개념노트 만들기" 메뉴. 지도는 지식 안의 페이지(사이드바 "지도" 줄)
   ['knowledge', '#/library', '통계 줄'],
   ['knowledge-list', '#/library/list', '지식 목록 줄'],
-  ['knowledge-list-filtered', '#/library/list?subject=Mathematics', '분류 정보'],
+  ['knowledge-list-filtered', '#/library/list?subject=Mathematics', '분류 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   // 지식 목록의 카드 보기 (12/5 목록 페이지 부품): 최근 노트와 같은 문서 카드, 머리줄 오른쪽 「정렬」 상자. 보기가 기억되므로 표를 찍은 뒤에 둔다
   ['knowledge-list-cards', '#/library/list', '지식 카드', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],
   // 지식 지도 (11/28 점 그래프): 전체 지도 · 초점 보기(오른쪽 미리 보기)
   ['knowledge-map', '#/library/map', '지식 지도 그림'],
-  ['knowledge-map-focus', '#/library/map/planargraph', '지식 지도 미리 보기 내용'],
+  ['knowledge-map-focus', '#/library/map/planargraph', '지식 지도 미리 보기 내용', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   ['knowledge-make', '#/library', '개념노트 만들기 메뉴', '개념노트 만들기'],
   // 라이브러리 첫 화면의 격자 위젯 (12/6): 넓은 창(1600, 본문이 4칸)에서 배치 고치기를 켠 모습과 「+ 위젯」 목록, 실제로 끌고 키보드로 고쳐 본다(shots.mjs)
   ['knowledge-layout', '#/library', '위젯 고치기 줄', '배치 고치기'],
   ['knowledge-layout-add', '#/library', '위젯 더하기 목록', ['배치 고치기', '위젯 더하기']],
   ['knowledge-layout-drag', '#/library', '위젯 고치기 줄', '배치 고치기'],
-  ['knowledge-note', '#/library/t/planargraph', '개념노트'],
+  ['knowledge-note', '#/library/t/planargraph', '개념노트', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   // 오른쪽 사이드바의 경계를 끌어 넓힌 모습 (12/27): 넓은 창(1600)에서 실제로 끌고 두 번 눌러 폭을 재고, 다시 넓힌 채 찍는다(shots.mjs)
-  ['knowledge-note-wide-side', '#/library/t/planargraph', '개념노트'],
+  ['knowledge-note-wide-side', '#/library/t/planargraph', '개념노트', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   ['knowledge-edit', '#/library/t/planargraph', '개념노트 편집기', '고치기'],
   // 아직 없는 개념노트 (11/30 결정 2 B): 예제 Discharging method가 링크한 [[Planar map coloring]]. 제목 · 「아직 없는 노트」 · 가리키는 곳 · 만들기 · 비슷한 노트 (다크는 --theme dark로)
   ['knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 개념노트 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 개념노트만의 절(다크), 연필을 켜 확인 고르기 · 잠그기가 열린 모습. 앞 화면(knowledge-edit)의 편집기가 남지 않게 다른 주소 뒤에
-  ['dark-knowledge-note', '#/library/t/planargraph', '노트 정보'],
+  ['dark-knowledge-note', '#/library/t/planargraph', '노트 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   ['knowledge-info-edit', '#/library/t/planargraph', '고치기 잠금', '+정보 고치기'],
-  // 개념노트의 내 문단에 대한 제안 (12/1 「개념노트 초안 검토」 시안 ③): 본문에는 고칠 문단의 하이라이트와 「제안 n」 태그(12/1 「카드 통일」, 그 전에는 문단 밑 카드),
-  // 태그를 누르면 오른쪽 레일의 「수정 검토」 칸(12/1 시안 11절 나, 레일 아이콘에 주황 수)에 판단 카드, 지식의 수정 검토에 모인 카드, 첫 화면 점검의 수정 검토 줄 (다크는 --theme dark로).
+  // 개념노트의 내 문단에 대한 제안 (12/1 「개념노트 초안 검토」 시안 ③): 오른쪽 「수정 검토」 칸을 열면 본문에 뺀 글 · 넣은 글과 「제안 n」 태그가 보이고(12/27),
+  // 태그를 누르면 칸의 그 제안으로 간다. 지식의 수정 검토에 모인 카드, 첫 화면 점검의 수정 검토 줄 (다크는 --theme dark로).
   // 제안은 이 컴퓨터의 설정 폴더에 있어 예제 파일로 넣지 못하므로 목록 응답을 가로채 보인다 (fixtures/knowledge/agent-suggestions.json, shots.mjs)
-  ['knowledge-suggestion', '#/library/t/graphcoloring', '제안 표시'],
-  ['knowledge-suggestion-pane', '#/library/t/graphcoloring', '제안', '제안 표시'],
+  ['knowledge-suggestion-pane', '#/library/t/graphcoloring', '제안 표시', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '제안 표시']],
   ['knowledge-suggestion-review', '#/review', '내 문단 제안'],
   ['knowledge-suggestion-check', '#/library', '점검 줄'],
   // 공부 (11/10, 안 A): 지식 사이드바의 「공부」 아래 책 · 강의 하나, 그 고치기 창
@@ -146,6 +145,10 @@ export const DEFAULT_SCREENS = [
   // 바뀐 곳의 ⋯ 메뉴 (12/13): 공용 MoreMenu로 그린 수정 · 되돌리기
   ['review-more', '#/r/{rid}/edits', '[data-ui="더 보기 항목"]', '[data-ui="바뀐 곳"] [data-ui="더 보기 메뉴"]'],
   // 피드백 모드로 고침 대화를 누른 모습 (11/23 15:21): 위치가 「작업 화면 › 패널 › …」(예전에는 사이드바로 보였다)
+  // 읽는 노트의 본문과 오른쪽 「수정 검토」 칸 (12/27 시안): 본문에 넣은 글 · 뺀 글과 「제안 n」 태그, 칸에 같은 번호의 목록. 첫 제안의 답변을 펼친 모습
+  ['review-side', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '제안 표시', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '답변 펼치기', '제안 표시']],
+  // 본문에서 바로 고치기 (12/27): 칸의 「수정」을 누르면 그 문단이 제자리에서 편집기가 된다
+  ['review-side-edit', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '본문에서 수정', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '고치기 버튼']],
   ['feedback-mode-pane', '#/r/{rid}/edits', '[data-feedback-ui].fb-pop', ['묻기 버튼', '[data-feedback-ui].fb-toggle', '![data-ui="고침 대화"]', '[data-ui="보낼 곳 메뉴"] [role="menuitem"]']],
   // 피드백 (12/2 「이대로 만들기」): 처음은 차례 칩 「내 차례」. 맨 위 내 차례 항목을 펼쳐 보고서와 대화를 찍는다 (fixtures/sandbox-feedback).
   // 같은 주소의 다음 화면들은 앞 화면의 차례 칩을 이어받으니(펼친 줄은 접힌다, 12/26), 다른 차례의 줄을 누를 때는 칩에서 그 차례를 먼저 고른다 (모두 1 · 내 차례 2 · 에이전트 차례 3 · 끝남 4)
@@ -204,6 +207,10 @@ export const DEFAULT_SCREENS = [
   ['agent-app-console', '#/agent/{appchat}', '콘솔 지출', '이 대화 칸 버튼'],
   // 크게 본 시안 옆의 그 대화 (11/23 피드백 "아티팩트처럼 바로 지시", 12/18 그림 + 대화): 예제 실행기가 남긴 시안을 눌러 연 모습. 오른쪽에 대화 그대로, 그림 위에 알약 막대
   ['agent-mockup-say', '#/agent/{appchat}', '그림 대화', ['[data-ui="시안"] .ac-mockup-pic']],
+  // 정보 칸에서 크게 본 작업물의 「수정」 (12/27 피드백): 막대에 보기 · 수정 · 저장, 글이 창 가장자리까지
+  ['output-viewer-edit', '#/r/{rid}/outputs/2026-11-30-kempe-sec2', '작업물 원본 글', ['[data-ui="오른쪽 레일"] button[data-mode="info"]', '작업물 크게 보기', '[data-ui="그림 크게 보기"] [data-ui="작업물 편집"]']],
+  // 대화에서 크게 본 코드 파일 (12/27 피드백 "창이 딱 안맞아"): 바탕이 창 가장자리까지 찬다
+  ['agent-file-view', '#/agent/{appchat}', '코드 보기', ['[data-pic$="menu.css"]']],
   // 크게 본 피드백 시안 (11/23 피드백 "논의는 오른쪽에 그림은 왼쪽"): (앞 화면과 주소가 달라야 새로 열린다) 결정을 묻는 항목의 시안을 눌러 「논의」 글칸을 연 모습. 전후 그림과 같은 창
   // 12/18 그림 + 대화부터 논의 글칸은 늘 열려 있고(↑ = 논의), 그림 위 알약 막대의 「댓글」을 켠 모습
   ['feedback-mockup-decide', '#/feedback', '시안 결정', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="그림 크게 보기"] [data-ui="댓글"]']],
@@ -229,6 +236,8 @@ export const DEFAULT_SCREENS = [
   ['agent-tool-names', '#/agent/{done}', '도구 줄', ['[data-ui="과정 표시"][aria-expanded="false"]', '도구 줄 펼치기']],
   // 확인하지 않은 대화 (11/16 피드백): 본 기록을 비우고 계획 대화를 열어, 끝난 두 대화의 줄 앞 주황 점 · 「내 차례 3」 · 레일 배지 (shots.mjs가 비운다)
   ['agent-unseen', '#/agent/{chat}', '대화 목록'],
+  // 맡은 글의 이름이 긴 대화 줄 (12/27 피드백): 고친 줄 수 · 시각과 오른쪽 링크가 겹치지 않는지. shots.mjs가 목록의 답에 긴 이름을 넣고 자리를 잰다
+  ['agent-line-link', '#/agent/{appchat}', '.ac-line-link'],
   // 대화 목록 쪽의 보관함 (12/16 사용자 결정): 사이드바 「대화 목록」 줄로 연 가운데 쪽에서 머리줄의 보관함 아이콘을 켠 모양, 제목 「보관함 n」 (shots.mjs가 끝난 대화 하나를 보관했다가 되돌린다)
   ['agent-archive', '#/agent/chats', '대화 목록 쪽'],
   // 보관함의 여러 개 복원 · 지우기 (12/16): 머리줄 고르기 아이콘을 켜면 머리줄이 「n개 선택 · 복원 · 지우기 · 선택 취소」로 바뀐다
@@ -240,6 +249,8 @@ export const DEFAULT_SCREENS = [
   ['agent-ask-dock', '#/agent/{done}', '답할 카드'],
   // 지침 제안 카드 (명세 126): 에이전트가 바꾸자는 잠긴 지침의 바뀐 줄 · 거절 · 승인 (shots.mjs가 대화 응답만 바꾼다)
   ['agent-guide-card', '#/agent/{done}', '지침 제안 카드'],
+  // 앱 고치기 대화의 같은 카드 (12/27): 에이전트가 바꾸자는 앱 문서의 줄
+  ['agent-guide-doc', '#/agent/{appchat}', '지침 제안 카드'],
   // 질문 카드 (피드백 12/23 17:00): 첫 질문을 고르고 둘째 질문에 직접 쓴 모습. 머리줄의 닫기 ×, 아래의 건너뛰기 · 켜진 보내기. 위에는 하나를 건너뛴 답한 카드 (shots.mjs)
   ['agent-ask-question', '#/agent/{done}', '답할 카드', ['질문 선택지', '질문 직접 쓰기']],
   // 무거운 허락 카드 (12/9 할 일 31): 되돌릴 수 없는 일(노트 지우기)은 「사용자는 <대상>을 허용합니다」를 쳐서 허락한다. 위에는 친 문장이 남은 답한 카드(강제 올리기) (shots.mjs)
@@ -269,6 +280,9 @@ export const DEFAULT_SCREENS = [
   ['agent-account-card-extra', '#/agent/{done}', '바꿀 계정'],
   ['agent-account-card-pick', '#/agent/{done}', '바꿀 계정'],
   ['agent-account-card-done', '#/agent/{done}', '돈 드는 계정 카드'],
+  // 검수 대화의 받기 카드 (12/27): 묻는 카드 · 답한 뒤의 줄
+  ['agent-accept-card', '#/agent/{done}', '받을 보고'],
+  ['agent-accept-card-done', '#/agent/{done}', '받기 카드'],
   // 새 대화의 프로젝트 고르기 (11/8 14:16 제안): 입력란 아래 알약 버튼의 메뉴(찾기 · 여럿 고르는 프로젝트 목록 · 고칠 곳 안내, 11/19)
   ['agent-new', '#/agent', '대화 프로젝트 고르기 항목', ['대화 프로젝트 고르기']],
   // 권한 메뉴 (11/26): Claude의 모드 메뉴와 같은 순서 (자동 · 묻기 · 편집 자동 · 계획, 그다음 읽기 전용. 이름은 12/1 「단계 하나를 고르게」로 바꿈)
@@ -372,9 +386,13 @@ export const DEFAULT_SCREENS = [
   ['settings-work-folder', '#/settings/update', '작업 폴더 창', '작업 폴더 수정'],
   // 어느 화면에서나 오른쪽 사이드바의 에이전트 (11/16): 설정 화면에서 사이드바를 열면 맨 위 「중앙」, 최근 대화, 중앙에게 말하는 입력란.
   // 소개는 11/24부터 자기 오른쪽 사이드바(이력 · 수정 | 에이전트)라 설정에서 찍는다
-  ['agent-side', '#/settings', '에이전트 사이드바', '맥락 칸 켜고 끄기'],
+  ['agent-side', '#/settings', '에이전트 사이드바', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   // 오른쪽 사이드바 입력란의 보낼 곳 칩 메뉴 (11/30 시안 3절 안 A: 중앙에게 · 이 화면에서 새 대화)
-  ['agent-side-dest', '#/settings', '보낼 곳 항목', ['+맥락 칸 켜고 끄기', '보낼 곳']],
+  ['agent-side-dest', '#/settings', '보낼 곳 항목', ['[data-ui="오른쪽 레일"] button[data-mode="agent"]', '보낼 곳']],
+  // 모든 화면의 같은 레일 (12/27): 고른 것이 없는 화면의 정보(그 화면의 설명)와 대화를 연 화면의 에이전트 칸
+  ['screen-info', '#/settings', '화면 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
+  ['home-info', '#/', '화면 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
+  ['agent-chat-side', '#/agent/{done}', '에이전트 사이드바', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   // 자기 오른쪽 사이드바가 있는 지식 첫 화면: 사이드바 맨 위 「정보 | 에이전트」에서 에이전트
   ['knowledge-agent', '#/library', '에이전트 사이드바', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   // 피드백 맡기기 (2단계 나): 수정 요청이 온 항목을 앱 고치기 대화에 맡겨 처리한 뒤, 그 항목의 진행 줄 (shots.mjs가 맡기고 처리 기록을 적는다)
@@ -398,11 +416,13 @@ export const DEFAULT_SCREENS = [
   ['docs-status-text', '#/docs/status', '받는 글 원문', '[data-ui="에이전트가 받는 글"] button'],
   // 앱 이력 (12/27): 앱이 적은 오류의 표와 줄을 눌러 본 글. 답은 app-docs.mjs historyReply
   ['docs-history', '#/docs/history', '앱 오류의 글', '[data-ui="앱 오류 줄"]'],
+  ['docs-history-activity', '#/docs/history', '앱 활동 이력', '[data-ui="앱 이력 고르기"] button:nth-child(2)'],
   ['docs-todo', '#/docs/todo/21', '할 일 글'],
-  ['docs-ask', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지'],
-  // 선택지 줄을 누르면 펴지기만 한다: 물어보기와 답하기는 그 안의 단추 (피드백 2026-12-27 14:08)
-  ['docs-ask-open', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지 고르기', '[data-ui="선택지 줄"]'],
-  ['docs-ask-talk', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '글의 새 대화', ['[data-ui="선택지 줄"][aria-expanded="false"]','[data-ui="선택지 물어보기"]']],
+  ['docs-ask', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지 고르기'],
+  // 고르기는 표시만 한다 (피드백 2026-12-27 14:08): 셋 이상은 고른 것만 자세히, 여럿 고르기는 체크 칸, 질문은 누르면 나오는 입력란
+  ['docs-ask-open', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q2', '선택지 고르기', '[data-ui="선택지 고르기"]:nth-of-type(1):not(.on)'],
+  ['docs-ask-multi', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q3', '선택지 고르기', ['[data-ui="선택지 고르기"]:nth-of-type(1):not(.on)', '[data-ui="선택지 고르기"]:nth-of-type(2):not(.on)']],
+  ['docs-ask-talk', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '질문 쓰기', '[data-ui="에이전트에게 질문"]'],
   ['docs-specs', '#/docs/specs', '명세 상자'],
   ['docs-specs-agent', '#/docs/specs', '맡은 에이전트 묶음', '[data-ui="정렬"]=agent'],
   ['docs-goals', '#/docs/goals', '목표 상자', '[data-ui="딸린 명세"]'],
@@ -414,7 +434,7 @@ export const DEFAULT_SCREENS = [
   ['agent-guide-rules', '#/docs/guides/rules', '지침 묶음'],
   ['agent-guide-rule', '#/docs/doc/.agents%2Frules%2Fworking.md', '지침의 결정'],
   ['agent-guide-forms', '#/docs/guides/forms', '지침 묶음'],
-  ['agent-guide-form', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '잠금 스위치'],
+  ['agent-guide-form', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '잠금 스위치', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   ['agent-guide-about', '#/about/agents/agent-guides', '결정'],
   ['agent-guide-locks', '#/docs/guides/locks', '보호 경로 더하기', '[data-ui="보호 경로 고치기"]'],
   ['agent-guide-old-settings', '#/settings/agents/guides', '환경 app'],
@@ -424,16 +444,18 @@ export const DEFAULT_SCREENS = [
   ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지'],
   ['docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', '[data-ui="명세의 칸"][data-ui-item="변경"] [data-ui="칸 펼치기"]'],
   ['docs-spec-before', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '자세한 내용'],
-  ['docs-spec-answer', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '답 쓰기', '[data-ui="다르게 답하기"]'],
+  ['docs-spec-answer', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '답 쓰기', '[data-ui="직접 쓰기"]'],
   ['docs-approve-again','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '승인할 내용'],
   ['docs-spec-unit','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]']],
   ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
   // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건
   ['docs-spec-no', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
   ['docs-spec-reopen', '#/docs/doc/.agents%2Fspecs%2Farchive%2F9-first-list.md', '다시 열 조건', '[data-ui="다시 열기"]'],
-  ['docs-path-menu', '#/docs/doc/AGENTS.md', '파일 줄 메뉴 항목', '[data-ui="파일"] [data-ui="파일 줄 메뉴"]'],
+  ['docs-path-menu', '#/docs/doc/AGENTS.md', '파일 줄 메뉴 항목', ['[data-ui="오른쪽 레일"] button[data-mode="info"]', '[data-ui="파일"] [data-ui="파일 줄 메뉴"]']],
   // 승인한 명세의 진행과 판단 (명세 133 PR 7): 정할 것 · 진행 · 에이전트가 정한 것, 다르게 정하기
   ['docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],
+  // 진행 줄의 「앱 개발 대화로 묻기」는 오른쪽 에이전트 칸에서 열린다 (12/27 피드백). 하단 시트에는 「에이전트 패널」이 없다
+  ['docs-spec-unit-ask', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트 패널', ['[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]', '[data-ui="앱 개발 대화로 묻기"]']],
   // 글 옆의 「에이전트 대화」 (명세 133 PR 4): 맡은 앱 안 대화, 맡은 이가 없으면 이 글을 붙인 새 대화, 앱 밖이 맡은 멈춘 명세
   ['docs-spec-chat', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   ['docs-spec-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '새 대화', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
@@ -451,7 +473,7 @@ export const DEFAULT_SCREENS = [
   // 주소가 앞 그림과 같으면 편집기가 열린 채 이어지므로, 같은 명세의 두 그림 사이에 다른 글을 둔다
   ['docs-spec-whole', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '내 수정', ['[data-ui="고치기"]', '[data-ui="오른쪽 레일"] button[data-mode="review"]']],
   ['docs-pick-edit', '#/docs/doc/.agents%2Frules%2Fworking.md', '칸 편집기', ['~[data-ui="앱 문서 본문"] .ob-md p', '고른 글 수정']],
-  ['docs-spec-question', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '칸 편집기', ['~[data-ui="명세의 물음"] .ad-line-title', '고른 글 수정', '물음 더하기']],
+  ['docs-spec-question', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '칸 편집기', ['~[data-ui="펼친 물음"] .ob-md p', '고른 글 수정', '물음 더하기']],
   ['docs-front', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '글 저장', '[data-ui="속성 고치기"]'],
   ['docs-edit-locked', '#/docs/doc/.agents%2Frules%2Fworking.md', '저장 안내', '[data-ui="고치기"]'],
   ['docs-files', '#/docs/doc/.agents%2Fdecisions.md', '파일 나무', '[data-ui="모든 파일 보기"]'],
@@ -500,11 +522,11 @@ export const DEFAULT_SCREENS = [
   // 소개 › 참조 › 이름 사전 (STATUS 할 일 16): docs/names.yaml을 보이는 표
   ['about-names', '#/about/refs/names', '이름 사전'],
   // 기능 소개 절의 이식 안내서 줄 (11/19, 11/30부터 정보 칸의 「구현」 절. 오른쪽 칸을 열므로 칸 없이 찍는 소개 그림들 뒤에): 에이전트 대화 절 → docs/ports/agent-chat.md
-  ['about-port-link', '#/about/agents/conversations', '이식 안내서', '+맥락 칸 켜고 끄기'],
+  ['about-port-link', '#/about/agents/conversations', '이식 안내서', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   // 11/30 정보 칸의 기본정보(「화면 결정 모음」 8a): 기능 절(구현 파일 · MCP)과 참조 절(종류 · 확인만), 다크. 이력은 머리줄 시계를 켜야 보인다
-  ['about-info', '#/about/common/edits', '소개 정보', '+맥락 칸 켜고 끄기'],
-  ['about-info-ref', '#/about/layout/structure', '소개 정보', '+맥락 칸 켜고 끄기'],
-  ['dark-about-info', '#/about/common/edits', '소개 정보', '+맥락 칸 켜고 끄기'],
+  ['about-info', '#/about/common/edits', '소개 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
+  ['about-info-ref', '#/about/layout/structure', '소개 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
+  ['dark-about-info', '#/about/common/edits', '소개 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   // 소개 오른쪽 사이드바 (11/20 시안 2 · 3절, 11/24부터 앱 오른쪽 사이드바의 정보 갈래, 11/29부터 머리줄 「정보」와 보기 단추 이력 · 수정): 상단바 단추로 열고 이력 표의 첫 줄을 누르면 그 절로 가서 바꾼 문장에 하이라이트, 줄 아래 요약.
   // 그다음 「수정」 탭에서 개요 절의 첫 문단을 고른 모습. 사이드바와 탭이 기억되므로 소개 화면 맨 끝
   // 11/20: 카드의 「고칠 점」을 눌러 카드 바로 아래에 고칠 점 칸을 펼친 모습 (요약 줄의 💬는 커밋 본문이 있어야 보여, 얕게 받는 CI에는 없다).
@@ -728,7 +750,7 @@ export const DEFAULT_SCREENS = [
   // 다크 모드 (10/5 시안 "밝은 다크"): 카드가 모인 주제 화면과 오른쪽 사이드바를 연 노트 화면
   // dark-topic은 배치를 비우고, dark-note-info에서 오른쪽 사이드바를 다시 연다.
   ['dark-topic', '#/r/{rid}/t/coloring', '노트 카드 목록'],
-  ['dark-note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '맥락 칸 켜고 끄기'],
+  ['dark-note-info', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '노트 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   // 프로젝트 안의 개념노트 탭 (10/10 노트 화면 틀 하나): 지식 화면(knowledge-note)과 같은 노트를 탭으로 연 모습. 탭 주소는 별칭을 풀지 않아 파일 id(planar-graph)를 쓴다.
   // 앞 화면의 기억(탭 · 오른쪽 사이드바)을 바꾸지 않게 맨 끝에 둔다
   ['concept-tab', '#/r/{rid}/c/planar-graph', '개념노트'],
@@ -736,8 +758,8 @@ export const DEFAULT_SCREENS = [
   ['concept-title-edit', '#/r/{rid}/c/planar-graph', '개념노트 제목', '[data-ui="개념노트 제목"]'],
   // 개념노트의 오른쪽 사이드바 "기록" = 프로젝트 기록과 같은 패널 (10/18, 라이브러리 .workbench/comments/concept-<id>.md). 말풍선이 기록으로 바꾼다. 갈래가 기억되므로 맨 끝
   ['knowledge-records', '#/library/t/planargraph', '적기', '[data-ui="오른쪽 레일"] button[data-mode="records"]'],
-  // 프로젝트의 오른쪽 사이드바 기록 (10/14 "모두 보기" → 작업 탭). 앞 화면이 기록 갈래를 켜 두었다
-  ['project-records', '#/r/{rid}', '모두 보기'],
+  // 프로젝트의 오른쪽 사이드바 기록: 카드 위 「기록 밖의 내 차례」 한 줄 (12/27)
+  ['project-records', '#/r/{rid}', '기록 밖의 내 차례', '[data-ui="오른쪽 레일"] button[data-mode="records"]'],
   // 기록 카드의 ⋯ 메뉴와 여럿 선택 (11/28 기록 칸): 맨 위 카드의 ⋯를 연 모습, 선택을 켜고 카드 하나를 고른 둘째 줄
   ['project-records-more', '#/r/{rid}', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="records"]', '[data-ui="적기 목록"] [data-ui="기록 펼치기"]', '[data-ui="적기 목록"] [data-ui="더 보기 메뉴"]']],
   // 끝난 기록은 한 줄 카드로 (11/28 틀 ③): 접힌 「완료」를 편 모습. 여럿 선택 그림보다 앞에 둔다(선택 중에는 카드로 보인다)
@@ -773,6 +795,10 @@ export const DEFAULT_SCREENS = [
   ['records-done', '#/r/{rid}/records', '한 줄 기록', '[data-ui="완료한 기록"] > summary'],
   // 프로젝트의 개념노트 탭으로 연 없는 이름 (11/30 결정 2 B): 탭이 늘어 앞 화면의 기억을 바꾸지 않게 맨 끝
   ['concept-tab-missing', '#/r/{rid}/c/Planar%20map%20coloring', '비슷한 노트 줄'],
+  // 그림 파일이 아직 오지 않은 개념노트 (12/27): 글과 그림 응답은 shots.mjs가 끼운다
+  ['concept-figure-missing', '#/library/t/planar-graph', '개념노트'],
+  // 노트 폴더 밖, 저장소 안의 그림을 부른 노트 (12/27): 글만 shots.mjs가 끼우고 그림은 예제 서버가 내준다
+  ['note-figure-repo', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
   // 보고서 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 작업 파일의 마지막 커밋(codex)이 보인다
   ['task-report-changed', '#/r/{rid}/k/2026-10-07-five-color-check', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   // 그림 정보의 고친 때 (11/30 8e): 예제 연구가 git이 된 뒤(home-changes)라 프로젝트 그림의 마지막 커밋(쓴 날짜 · 누가)이 보인다
@@ -884,7 +910,7 @@ export const PHONE_SCREENS = [
   ['phone-docs-entrust-start', '#/docs/status', '끝나는 때'],
   ['phone-docs-entrust-report', '#/docs/status', '맡긴 명세의 보고'],
   ['phone-docs-todo', '#/docs/todo/21', '할 일 글'],
-  ['phone-docs-ask', '#/docs/ask/23%23Q1', '선택지'],
+  ['phone-docs-ask', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지 고르기'],
   ['phone-docs-specs', '#/docs/specs', '명세 상자'],
   ['phone-docs-forms', '#/docs/guides/forms', '지침 묶음'],
   ['phone-docs-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '글의 새 대화', ['[data-ui="폰 더 보기"]', '[data-ui="글의 대화"]']],

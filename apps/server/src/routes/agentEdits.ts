@@ -12,8 +12,8 @@ import { fileVersions, noteHistory } from '../fileHistory.js'
 import { git } from '../git.js'
 import { repoRelative } from '../repoFiles.js'
 import { collectWrites, type FileWrite } from '../writeLog.js'
-import { CLAIM_MIN, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
-import { OPINION_QUIET_MS, opinionChat, opinionMemo, opinionMessage, turnOver } from '../agentSuggestChat.js'
+import { addTalk, CLAIM_MIN, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
+import { lastSaid, OPINION_QUIET_MS, opinionChat, opinionMemo, opinionMessage, turnOver } from '../agentSuggestChat.js'
 import { ReviseState, type Revising } from '../agentSuggestRevise.js'
 import { lineKeyOf } from '../agentChatsWithdraw.js'
 import { answeredBy, appendAnswer, askPrompt, claudeRunner, questionRunner } from '../ask.js'
@@ -126,7 +126,9 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
         for (const [id, r] of left) {
           revising.delete(id)
           reviseFailed.set(id, { why: t('대화가 이 제안을 바꾸지 않고 끝났습니다. 까닭은 대화에서 봅니다', 'The conversation ended without changing this suggestion. See the conversation for why'), ...(r.chat && { chat: r.chat }), at: r.at })
-          const s = all.find((x) => x.id === id)
+          const s = all.find((x) => x.id === id), said = chat && lastSaid(chat)
+          // 바꾸지 않은 까닭을 제안 아래의 답으로도 남긴다 (12/27)
+          if (s && said) addTalk(store(), id, { ...(s.by && { by: s.by }), at: new Date().toISOString(), text: said })
           if (s) void notify(s.target)
         }
       } catch (e) { app.log.warn(e, '의견을 받은 대화가 끝났는지 보지 못함') }
@@ -282,8 +284,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
       t(`고치기 전 글:\n${h.base || '(없음: 새 문단)'}`, `Text before the change:\n${h.base || '(none: new paragraph)'}`),
       t(`지금 글:\n${h.current || '(없음: 지운 문단)'}`, `Current text:\n${h.current || '(none: deleted paragraph)'}`),
       ask === '수정'
-        ? t('연구자는 이 문단을 다시 고쳐 달라고 했습니다. 무엇을 왜 바꾸는지 한두 줄 적고, 지금 파일의 글을 ```before 블록에 그대로, 바꾼 글을 바로 뒤 ```after 블록에 적습니다(반드시). 앱이 그 고침을 에이전트 고침으로 써서 다시 검토받습니다.',
-          'The researcher asked you to change this paragraph again. Write a line or two on what you change and why, then put the current file text verbatim in a ```before block and the new text right after in an ```after block (required). The app writes it as an agent edit for review again.')
+        ? t('연구자가 이 문단에 의견을 남겼습니다. 고쳐 달라는 말이면 무엇을 왜 바꾸는지 한두 줄 적고, 지금 파일의 글을 ```before 블록에 그대로, 바꾼 글을 바로 뒤 ```after 블록에 적습니다(반드시). 앱이 그 고침을 에이전트 고침으로 써서 다시 검토받습니다. 묻기만 한 말이면 블록 없이 답만 합니다.',
+          'The researcher left a comment on this paragraph. If it asks for a change, write a line or two on what you change and why, then put the current file text verbatim in a ```before block and the new text right after in an ```after block (required). The app writes it as an agent edit for review again. If it only asks a question, answer it without the blocks.')
         : t('연구자는 왜 이렇게 고쳤는지 묻습니다. 고친 이유와 근거를 답합니다. 고칠 글은 제안하지 않습니다.', 'The researcher asks why it was changed this way. Answer with the reason and grounds. Do not suggest changes.'),
     ].join('\n')
     const answer = await (opts.ask ?? claudeRunner)({ cwd: repo, prompt })
@@ -360,10 +362,10 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const s = store()
     const found = (s.read(true).suggestions ?? []).find((x) => x.id === b.id)
     const top = b.take && found && opts.agentCommits !== false ? await repoTopOf(targetFileOrNull(found.target), baseOf(found.target)) : null
-    const { result: r, writes } = collectWrites(() => decideSuggestion(io(), s, b.id, b.take))
+    const { result: r, writes } = collectWrites(() => decideSuggestion(io(), s, b.id, b.take, b.text === undefined ? undefined : { text: b.text, seen: b.seen }))
     reviseFailed.delete(b.id)
     if (revising.get(b.id)?.chat) revising.delete(b.id) // 대화에 맡긴 것: 그 대화가 뒤에 다시 써도 없어진 제안은 되살아나지 않는다 (새 제안이 된다)
-    if (r.hash && top) void commitTakenSuggestion(top, writes, r.suggestion.by, r.suggestion.title).catch((e: unknown) => app.log.warn(e, '받은 제안 커밋 실패'))
+    if (r.hash && top) void commitTakenSuggestion(top, writes, b.text !== undefined && b.text.trim() !== r.suggestion.after.trim() ? null : r.suggestion.by, r.suggestion.title).catch((e: unknown) => app.log.warn(e, '받은 제안 커밋 실패'))
     await notify(r.suggestion.target)
     return { ok: true, ...(r.hash && { hash: r.hash }) }
   })
@@ -405,18 +407,20 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
         if (stateOf(r) === 'taken') revising.set(s.id, { ...r, taken: true })
         else { revising.set(s.id, r); armClaim(s.id, until) }
         reviseFailed.delete(s.id)
-        const file = memoOf(s, text)
+        const file = memoOf(s, text), said = heard(s, text)
         await notify(s.target)
-        return { ok: true, suggestion: shown(s), ...(file && { file }) }
+        return { ok: true, suggestion: shown(said), ...(file && { file }) }
       } catch (e) {
         revising.delete(s.id)
         app.log.warn(e, '의견을 제안을 만든 대화에 보내지 못해 한 번짜리 실행으로 넘김')
       }
     }
-    const file = oneShot(s, text)
+    const file = oneShot(s, text), said = heard(s, text)
     await notify(s.target)
-    return { ok: true, suggestion: shown(s), file }
+    return { ok: true, suggestion: shown(said), file }
   })
+  /** 보낸 의견을 제안 아래의 말로 남기고 그 제안을 준다 (12/27) */
+  const heard = (s: Suggestion, text: string): Suggestion => { addTalk(store(), s.id, { me: true, at: new Date().toISOString(), text }); return suggestionOf(s.id) ?? s }
 
   /**
    * 한 번짜리 실행에 맡긴다 (#925의 길): 의견을 그 문단을 인용한 질문 기록으로 남기고, 읽기만 하는 한 번짜리 실행이 같은 문단의 새 글을 답하면 그 제안을 바꾼다.

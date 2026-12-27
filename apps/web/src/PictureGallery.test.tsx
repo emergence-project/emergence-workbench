@@ -1,9 +1,27 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
-import { PictureGallery } from './PictureGallery'
+import { describe, expect, it, vi } from 'vitest'
+import { AutosaveGroup } from './autosave'
+import { leaveEdits, PictureGallery } from './PictureGallery'
 import type { PillComment } from './parts/PillBar'
 
 const pic = (name: string) => ({ src: `/p/${name}.png`, label: name, alt: `${name} 그림` })
+
+describe('저장하지 않은 수정을 두고 떠나기 (12/27)', () => {
+  const editor = (answer: boolean) => { const g = new AutosaveGroup(); let pending = true; g.register({ get pending() { return pending }, flush: async () => { if (answer) pending = false; return answer } }); return g }
+  it('수정이 없으면 바로, 버리기로 답하면 답한 뒤에, 취소하면 떠나지 않는다', async () => {
+    const go = vi.fn()
+    leaveEdits(new AutosaveGroup(), go)
+    expect(go).toHaveBeenCalledTimes(1)
+    const discard = editor(true)
+    leaveEdits(discard, go)
+    expect(go).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(go).toHaveBeenCalledTimes(2))
+    const stay = editor(false)
+    leaveEdits(stay, go)
+    await stay.prepareClose()
+    expect(go).toHaveBeenCalledTimes(2)
+  })
+})
 
 describe('그림 크게 보기', () => {
   // 그림 수가 줄면(시안을 뺌 · 처리가 바뀜) 보던 자리가 목록 밖이 된다: 전에는 아무것도 그리지 않아 창이 사라진 채 열려 있었다 (← → · Esc만 먹음)

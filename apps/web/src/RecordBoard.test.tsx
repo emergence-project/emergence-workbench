@@ -6,6 +6,7 @@ import { INSTRUCTION_KIND, matchView, RecordBoard, useBoardState, type RecordVie
 import { lineParts } from './RecordLine'
 import { answerConclusion, SIDE_KINDS } from './recordsPanelHelpers'
 import { pickOrder } from './RecordPlacePick'
+import { OtherTurnsLine } from './RecordsPanelTurns'
 
 // 넓은 화면은 종류별 세 칸의 작은 카드이고, 펼친 것만 기록 카드다 (12/26)
 // 기록 카드 속(답 · 입력란)은 RecordList가 맡는다: 여기서는 어느 기록이 어느 차례로 놓이는지만 본다
@@ -63,6 +64,17 @@ describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
     expect(h).toMatch(/내 차례 <span class="n turn">1</)
     const asked = html({ list: [file('project', '연구', [todo, ask('c-20261003-0900', { todo: todo.id, by: 'claude' })])] })
     expect(asked.match(/data-ui="작은 기록 카드"/g)).toHaveLength(2)
+    // 카드의 말 (12/27): 내가 물은 것에 온 답은 「답이 왔습니다」, 에이전트가 먼저 물은 것은 「내 차례」
+    expect(h).toContain('<span class="turn">답이 왔습니다</span>')
+    expect(asked).toContain('<span class="turn">내 차례</span>')
+    expect(asked).not.toContain('답이 왔습니다')
+  })
+  it('오른쪽 기록 칸의 「기록 밖의 내 차례」: 수가 있는 것만 링크로, 모두 0이면 줄이 없다 (12/27)', () => {
+    const line = (tasks: number, docs: number) => renderToStaticMarkup(<OtherTurnsLine tasks={tasks} docs={docs} onTasks={() => undefined} onDocs={() => undefined} />)
+    expect(line(12, 5)).toMatch(/작업 12 ›.*문서 5 ›/)
+    expect(line(0, 5)).not.toContain('작업')
+    expect(line(12, 0)).not.toContain('문서')
+    expect(line(0, 0)).toBe('')
   })
   it('오른쪽 사이드바도 같은 작은 카드다: 종류 아이콘 · 말풍선과 답 수 · 문서 안의 자리', () => {
     const h = html({ wide: false, list: [file('note-a', '노트 가', [ask('c-20261002-0900', { line: 12, quote: '고른 글', state: '답함', answers: [{ by: 'claude', at: '2026-10-02 09:00', body: '두 장이면 충분합니다. 과정은 길다.' }] })])] })

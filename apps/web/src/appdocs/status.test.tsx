@@ -117,6 +117,10 @@ describe('할 일과 물음 한 장', () => {
     expect(draw(<AskPage model={model} id="x#Q9" />)).toContain('이미 답했거나 없어진 물음입니다')
     const q = status.questions[0]!
     expect(nextAsk([q], q.id)).toBeUndefined()
-    expect(nextAsk([q, { ...q, id: 'b' }], 'b')?.id).toBe(q.id)
+    // 같은 글의 물음은 이미 한 화면에 있다: 다른 글의 것만 다음 물음이다
+    const other = { ...q, id: '32#Q1', to: { kind: 'todo' as const, id: '32' } }
+    expect(nextAsk([q, { ...q, id: 'b' }], q.id)).toBeUndefined()
+    expect(nextAsk([q, { ...q, id: 'b' }, other], q.id)?.id).toBe(other.id)
+    expect(nextAsk([q, other], other.id)?.id).toBe(q.id)
   })
 })

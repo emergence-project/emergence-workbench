@@ -48,6 +48,15 @@ export function opinionMemo(s: Suggestion, text: string): string {
   return `${text}\n\n(수정 검토에서 「${at}」의 에이전트 제안에 남긴 의견입니다. 제안을 만든 대화에 보냈습니다. 제안: ${what})`.slice(0, 20_000)
 }
 
+/** 의견을 받은 차례에서 에이전트가 마지막에 한 말: 제안을 바꾸지 않은 까닭이 여기 있다. 말이 없으면 undefined */
+export function lastSaid(c: Pick<Chat, 'items'>): string | undefined {
+  for (const it of [...c.items].reverse()) {
+    if (it.kind === 'user') return undefined
+    if (it.kind === 'text' && !it.sub && it.text.trim()) return it.text.trim()
+  }
+  return undefined
+}
+
 /** 대화가 이만큼 잠잠하고 쉬는 중이면 차례가 끝난 것으로 본다 (차례 사이의 짧은 쉼을 끝으로 잘못 보지 않게) */
 export const OPINION_QUIET_MS = 1500
 

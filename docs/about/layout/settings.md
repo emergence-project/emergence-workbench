@@ -42,6 +42,10 @@ summary:
 - **새 설치는 맥 한 대 혼자 쓰기로 시작하고, 여러 기기 칸은 설정 › 고급 › 여러 기기로 쓰기에 모은다.** (2026-12-02)
   - 출처: #979, 사용자 결정 「기본은 맥 한 대 혼자 쓰기」
 - **「설정과 계정」 절을 앱 구성 › 앱 전체의 정의로 바꾼다(사용자 확정 목차).** (2026-12-07)
+- **앱의 글을 레일의 「앱 문서」 한 화면에 모으고, 앱 소개를 그 안의 한 자리로 둔다(명세 133).** (2026-12-24)
+  - 까닭: 목표 · 명세 · 지침 · 소개가 따로 있어 사용자가 앱이 어디로 가는지 한눈에 볼 수 없었다.
+  - 다시 볼 때: 사용자가 이 화면 대신 파일을 바로 여는 일이 더 많을 때.
+  - 출처: 명세 133, 사용자 승인
 
 <!-- en -->
 - App settings are in `config.yaml` in this computer's app settings folder `~/.config/research-workspace/`. Which features are on (`plugins:`), the new-install mark `firstRun` and Use on several devices (`multiDevice`) are there too. A copy goes to `_settings/<computer>/` in the personal repository. Format: `docs/repo-format.md` §11.
@@ -78,3 +82,7 @@ summary:
 - **A new install starts as one computer on its own, and the several-device fields gather in Settings › Advanced › Use on several devices.** (2026-12-02)
   - Source: #979, user decision "by default one computer on its own"
 - **The "Settings and account" section becomes the definition under App structure › The whole app (the table of contents the user settled).** (2026-12-07)
+- **Gather the app's documents on one screen, App docs on the rail, with the About as one place in it (spec 133).** (2026-12-24)
+  - Why: goals, specs, guides and the About were apart, so the user could not see at a glance where the app was going.
+  - Revisit when: the user opens the files directly more often than this screen.
+  - Source: spec 133, approved by the user

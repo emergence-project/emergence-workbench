@@ -1,7 +1,7 @@
 /* 그림 라이브러리 (FiguresPage.tsx) */
-.stage.fg.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w, 320px); }
-/* 오른쪽 사이드바가 에이전트 대화일 때는 다른 화면의 에이전트 칸과 같은 폭 */
-.stage.fg.with-side:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w, 340px); }
+.stage.fg.with-side { grid-template-columns: minmax(0, 1fr) var(--right-w); }
+/* 에이전트 대화일 때는 좁은 폭에서도 본문 아래로 내리지 않고 옆에 둔다 */
+.stage.fg.with-side:has(> .kh-side-agent) { grid-template-columns: minmax(0, 1fr) var(--right-w); }
 .fg-scroll { overflow: auto; }
 .fg-empty { padding: var(--sp-4); }
 .fg-scroll > .banner { margin: var(--sp-3) var(--sp-4) 0; }
@@ -33,7 +33,7 @@
 .fg-add.as-card { min-height: 200px; }
 
 /* 오른쪽 사이드바: 고른 그림 */
-.fg-rs { background: var(--bg-side); }
+.fg-rs { background: var(--bg); }
 /* 정보 칸(InfoOrAgent): 머리줄이 칸 맨 위 가장자리까지, 그 아래만 스크롤 */
 .kh-side.fg-rs { padding: 0; gap: 0; overflow: hidden; }
 /* 그림 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보 · 그림 절은 parts/doc-info.css, 여기는 그림만의 자리 */
