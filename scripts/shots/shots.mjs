@@ -1590,6 +1590,8 @@ try {
     if (name === 'about-fix') await page.evaluate(() => localStorage.removeItem('rw-about-side-tab'))
     // 노트 버전 기록도 기억된다: 뒤 화면이 정보 칸을 찍게 끈다
     if (name === 'note-history' || name === 'note-blocks-history') await page.evaluate(() => localStorage.removeItem('rw-note-history'))
+    // 주소의 # 뒤만 바꿔 가면 새 요청이 없을 때 networkidle이 오지 않아 다음 화면(agent-mockup-select)에서 멈춘다: 새 문서로 (12/27)
+    if (name === 'feedback-mockup-decide') await page.goto('about:blank')
     if (name === 'agent-side') { await page.evaluate(() => { localStorage.removeItem('rw-right-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
     console.log(`찍음 ${name}`)
   }

@@ -131,7 +131,7 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === everywhere) {
     const pressed = () => buttons.evaluateAll((els) => els.filter((el) => el.getAttribute('aria-pressed') === 'true').map((el) => el.dataset.mode))
     const go = async (hash) => { await page.goto(new URL(hash, base).href); await mode('agent').waitFor() }
     const lit = async (want, why) => {
-      await page.waitForFunction((w) => [...document.querySelectorAll('[data-ui="오른쪽 레일"] [data-mode][aria-pressed="true"]')].map((el) => el.dataset.mode).join() === w, want.join())
+      await page.waitForFunction((w) => [...document.querySelectorAll('[data-ui="오른쪽 레일"] [data-mode][aria-pressed="true"]')].map((el) => el.getAttribute('data-mode')).join() === w, want.join())
         .catch(async () => assert.deepEqual(await pressed(), want, why))
     }
     const screens = ['#/settings', '#/library', '#/about', `#/r/${encodeURIComponent(rid)}`, `#/agent/${encodeURIComponent(chat)}`]
