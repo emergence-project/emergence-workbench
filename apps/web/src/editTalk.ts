@@ -1,4 +1,5 @@
 import { splitNoteFixes } from '@rw/core'
+import { plainInfo } from '@rw/core/contract/conceptInfo'
 import type { CommentEntry, EditHunk } from './api'
 import { plural, t } from './i18n'
 
@@ -15,7 +16,7 @@ export function answerText(body: string): string {
 export function talksOf(h: Pick<EditHunk, 'base' | 'current'>, records: CommentEntry[]): CommentEntry[] {
   return records.filter((c) => c.edit && (
     (!!c.quote?.trim() && !!h.current && h.current.includes(c.quote.trim()))
-    || (!!c.editBase && !!h.base && h.base.startsWith(c.editBase))))
+    || (!!c.editBase && !!h.base && plainInfo(h.base).startsWith(c.editBase))))
 }
 
 /** 사용자 차례: 마지막으로 물은 것에 답이 왔다 (주황 수). 에이전트 차례: 마지막 것이 아직 대기 */

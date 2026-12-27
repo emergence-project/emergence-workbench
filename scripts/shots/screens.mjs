@@ -149,7 +149,9 @@ export const DEFAULT_SCREENS = [
   ['review-side', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '제안 표시', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '답변 펼치기', '제안 표시']],
   // 본문에서 바로 고치기 (12/27): 칸의 「수정」을 누르면 그 문단이 제자리에서 편집기가 된다
   ['review-side-edit', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '본문에서 수정', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '고치기 버튼']],
-  ['feedback-mode-pane', '#/r/{rid}/edits', '[data-feedback-ui].fb-pop', ['묻기 버튼', '[data-feedback-ui].fb-toggle', '![data-ui="고침 대화"]', '[data-ui="보낼 곳 메뉴"] [role="menuitem"]']],
+  // 개념노트에 이미 들어간 제안의 댓글 (12/28): 물음과 답을 「ㄴ」로 펼친 모습
+  ['review-side-concept', '#/r/{rid}/c/graph-coloring', '제안 표시', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '답변 펼치기', '제안 표시']],
+  ['feedback-mode-pane','#/r/{rid}/edits', '[data-feedback-ui].fb-pop', ['묻기 버튼', '[data-feedback-ui].fb-toggle', '![data-ui="고침 대화"]', '[data-ui="보낼 곳 메뉴"] [role="menuitem"]']],
   // 피드백 (12/2 「이대로 만들기」): 처음은 차례 칩 「내 차례」. 맨 위 내 차례 항목을 펼쳐 보고서와 대화를 찍는다 (fixtures/sandbox-feedback).
   // 같은 주소의 다음 화면들은 앞 화면의 차례 칩을 이어받으니(펼친 줄은 접힌다, 12/26), 다른 차례의 줄을 누를 때는 칩에서 그 차례를 먼저 고른다 (모두 1 · 내 차례 2 · 에이전트 차례 3 · 끝남 4)
   ['feedback', '#/feedback', '주고받은 기록', ['[data-ui="피드백 줄"]:not([data-ui-item^="2026-11-30 09:12"])']],

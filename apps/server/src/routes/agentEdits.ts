@@ -4,8 +4,9 @@ import * as C from '@rw/core/contract/agentEdits'
 import * as H from '@rw/core/contract/history'
 import { parseBody, replies } from '../contract.js'
 import path from 'node:path'
-import { conceptFileNameOf, conceptFileOf, conceptIdOfFile, conceptRecordTarget, LIBRARY_RID, parseNoteFixes } from '@rw/core'
-import { agentWrite, AgentEditStore, decide, decideBundle, keepCreatedConcept, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type TargetIo } from '../agentEdits.js'
+import { conceptFileNameOf, conceptFileOf, conceptIdOfFile, LIBRARY_RID, parseNoteFixes } from '@rw/core'
+import { changedFields, isInfo, parseInfo, plainInfo, readPlainInfo } from '@rw/core/contract/conceptInfo'
+import { agentWrite, AgentEditStore, decide, decideBundle, keepCreatedConcept, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type RecordPlace, type TargetIo } from '../agentEdits.js'
 import { commitAgentWrite, commitFixRevert, commitTakenSuggestion, repoTopOf } from '../agentCommit.js'
 import { reviewFixes, revertSmall, writeSmall, type SmallFix } from '../agentSmallFix.js'
 import { fileVersions, noteHistory } from '../fileHistory.js'
@@ -256,13 +257,15 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     if (rv.hash !== b.hash) throw new WorkbenchError(409, t('그사이 노트가 바뀌었습니다. 다시 열어 주세요', 'The note changed in the meantime. Open it again'))
     const h = rv.hunks.find((x) => x.id === b.hunk)
     if (!h) throw new WorkbenchError(409, t('그 바뀐 곳이 더는 없습니다. 다시 열어 주세요', 'That change is no longer there. Open it again'))
-    if (rv.target.kind !== 'note' || !rv.record) throw new WorkbenchError(400, t('연구 저장소의 노트에서만 물을 수 있습니다', 'You can ask only about notes in a research repository'))
+    if (!rv.record) throw new WorkbenchError(400, t('기록을 붙일 수 없는 노트라 물을 수 없습니다', 'This note cannot hold records, so you cannot ask here'))
     const target = rv.target
     const rec = rv.record
-    const root = wbOf(target.rid).root
+    const root = recordsRoot(rec.rid)
+    // 개념노트의 정보는 본문에 없는 글이라 인용하지 않는다: 고치기 전 글(editBase)로 그 바뀐 곳에 잇는다
+    const info = isInfo(h.current)
     const { entry } = addComment(root, rec.target, {
       kind: '질문', title: rec.title, source: rec.source, text, edit: b.ask,
-      ...(h.current && { quote: h.current }), ...(h.base && { editBase: h.base.slice(0, 200) }),
+      ...(h.current && !info && { quote: h.current }), ...(h.base && { editBase: plainInfo(h.base).slice(0, 200) }),
     })
     await notify(target)
     const job = `${root}/${rec.target}/${entry.id}`
@@ -271,18 +274,21 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     return { review: rv, file: readComments(root, rec.target) }
   })
 
-  async function answerDiscussion(target: Extract<EditTarget, { kind: 'note' }>, rec: NonNullable<C.EditReview['record']>, id: string, ask: C.EditAsk, h: Hunk, text: string) {
-    const repo = repoPath(target.rid)
-    const root = wbOf(target.rid).root
+  async function answerDiscussion(target: EditTarget, rec: RecordPlace, id: string, ask: C.EditAsk, h: Hunk, text: string) {
+    const repo = repoPath(rec.rid)
+    const root = recordsRoot(rec.rid)
     const f = readComments(root, rec.target)
     const source = commentSourceFile(root, f)
-    const file = source ? path.relative(repo, source) : target.file
+    const file = source ? path.relative(repo, source) : rec.source
+    const info = parseInfo(h.current)
     const prompt = [
       askPrompt(f, id, { repo, file, rules: projectRules(repo) }),
       '',
       t('이 질문은 앱의 "수정 검토"에서 에이전트가 고친 문단 하나에 대해 남긴 것입니다.', 'This question was left in the app\'s edit review about one paragraph an agent changed.'),
-      t(`고치기 전 글:\n${h.base || '(없음: 새 문단)'}`, `Text before the change:\n${h.base || '(none: new paragraph)'}`),
-      t(`지금 글:\n${h.current || '(없음: 지운 문단)'}`, `Current text:\n${h.current || '(none: deleted paragraph)'}`),
+      t(`고치기 전 글:\n${plainInfo(h.base) || '(없음: 새 문단)'}`, `Text before the change:\n${plainInfo(h.base) || '(none: new paragraph)'}`),
+      t(`지금 글:\n${plainInfo(h.current) || '(없음: 지운 문단)'}`, `Current text:\n${plainInfo(h.current) || '(none: deleted paragraph)'}`),
+      ...(info ? [t('이 글은 본문이 아니라 개념노트의 정보(머리말의 분류 · 다른 이름 · 관련 개념 · 출처)입니다. 고치면 before와 after 블록에 위와 같은 꼴의 네 줄을 모두 적습니다.',
+        'This text is not a paragraph but the info of a concept note (subjects, other names, related concepts and sources in its header). To change it, put all four lines in the same form as above in the before and after blocks.')] : []),
       ask === '수정'
         ? t('연구자가 이 문단에 의견을 남겼습니다. 고쳐 달라는 말이면 무엇을 왜 바꾸는지 한두 줄 적고, 지금 파일의 글을 ```before 블록에 그대로, 바꾼 글을 바로 뒤 ```after 블록에 적습니다(반드시). 앱이 그 고침을 에이전트 고침으로 써서 다시 검토받습니다. 묻기만 한 말이면 블록 없이 답만 합니다.',
           'The researcher left a comment on this paragraph. If it asks for a change, write a line or two on what you change and why, then put the current file text verbatim in a ```before block and the new text right after in an ```after block (required). The app writes it as an agent edit for review again. If it only asks a question, answer it without the blocks.')
@@ -294,8 +300,14 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const fixes = parseNoteFixes(answer)
     if (!fixes.length) { appendAnswer(root, rec.target, id, '앱', '답에 고침(before/after)이 없어 노트를 고치지 않았습니다.'); return }
     try {
+      const next = info && readPlainInfo(fixes[0]!.after)
+      if (info && !next) throw new WorkbenchError(502, t('답의 정보가 네 줄의 꼴이 아닙니다', 'The info in the answer is not in the four-line form'))
+      // 정보는 답이 바꾼 칸만 보낸다: 답을 쓰는 사이 다른 칸이 바뀌었어도 옛 값으로 돌리지 않게
+      const change = info && next
+        ? { edits: [], info: Object.fromEntries(changedFields(info, next).map((k) => [k, next[k]])), infoReason: text }
+        : { edits: fixes.map((x) => ({ old: x.before, new: x.after, reason: text })) }
       const st = readTarget(io(), target)
-      await writeAsAgent({ target, baseHash: st.hash, edits: fixes.map((x) => ({ old: x.before, new: x.after, reason: text })), approved: true, agent: 'claude', summary: t(`수정 요청: ${text}`, `Revision request: ${text}`).slice(0, 200) })
+      await writeAsAgent({ target, baseHash: st.hash, ...change, approved: true, agent: 'claude', summary: t(`수정 요청: ${text}`, `Revision request: ${text}`).slice(0, 200) })
     } catch (e) {
       appendAnswer(root, rec.target, id, '앱', `고침을 노트에 쓰지 못했습니다: ${(e as Error).message}`)
     }
@@ -370,12 +382,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     return { ok: true, ...(r.hash && { hash: r.hash }) }
   })
 
-  /** 제안에 붙는 기록 자리: 개념노트는 라이브러리의 concept-<id>, 노트는 그 프로젝트의 노트 기록. 기록을 붙이지 않는 노트는 없음 */
-  const opinionPlace = (s: Suggestion): { rid: string; target: string; title: string; source: string } | undefined => {
-    if (s.target.kind === 'concept') return { rid: LIBRARY_RID, target: conceptRecordTarget(s.target.id), title: `개념노트 ${s.title}`, source: conceptFileOf(s.target.id) }
-    const rec = recordOf(io(), s.target)
-    return rec && { rid: s.target.rid, ...rec }
-  }
+  /** 제안에 붙는 기록 자리 (바뀐 곳에서 묻기와 같다) */
+  const opinionPlace = (s: Suggestion): RecordPlace | undefined => recordOf(io(), s.target, s.title)
 
   /**
    * 제안에 의견 보내기 (12/1 사용자 결정 「의견 보내기 → 그 제안을 만든 에이전트가 고쳐서 새 제안으로」 · 「다시 제안은 그 제안을 만든 에이전트 대화로」).
