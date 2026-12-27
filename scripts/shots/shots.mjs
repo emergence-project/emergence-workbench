@@ -1272,6 +1272,7 @@ try {
     if (name === 'settings-acp-agents') await page.locator('[data-ui="맡길 에이전트 줄"]').first().waitFor({ timeout: 10_000 }).then(() => page.waitForTimeout(1500)).then(() => page.locator('[data-ui="맡길 에이전트"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' }))).catch(() => problems.push(`${name}: 맡길 에이전트까지 내리지 못함`))
     if (name === 'feedback-wait') await page.locator('[data-ui="합치기 요청"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 합치기 요청 단추까지 내리지 못함`))
     if (name === 'feedback-partly-done') await page.locator('[data-ui="통과한 조건 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => problems.push(`${name}: 통과한 조건 승인까지 내리지 못함`))
+    if (name === 'feedback-user-check') await page.locator('.fbp-foot [data-ui="처리 승인"]').first().evaluate((el) => el.scrollIntoView({ block: 'end' })).catch(() => problems.push(`${name}: 확인 · 닫기까지 내리지 못함`))
     if (name === 'feedback-working') await page.locator('.fbp-foot [data-ui="이대로 진행"]:disabled').evaluate((el) => el.scrollIntoView({ block: 'center' }), undefined, { timeout: 10_000 }).catch(() => problems.push(`${name}: 막힌 이대로 진행까지 내리지 못함`))
     if (name === 'review-talk') await page.locator('[data-ui="바뀐 곳"]').filter({ has: page.locator('[data-ui="고친 이유"]') }).first().evaluate((el) => el.scrollIntoView({ block: 'start' })).catch(() => problems.push(`${name}: 대화까지 내리지 못함`))
     // 이식 안내서 (11/19) · 설정 › 에이전트 › 계정 › 질문 답변용 키 (11/20, 12/1 옮김) · 계정 › 에이전트 계정 줄 (12/1): 화면 아래쪽에 있어 그 부위가 화면 가운데 오게 내린다

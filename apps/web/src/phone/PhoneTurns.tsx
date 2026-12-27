@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { approvableLines, CENTRAL_ASK_EN, conceptOfRecord, isCentralAsk, partlyDone } from '@rw/core'
+import { approvableLines, CENTRAL_ASK_EN, conceptOfRecord, isCentralAsk, partlyDone, userChecks } from '@rw/core'
 import { api, type FeedbackItem } from '../api'
 import { ApproveButton, askOpinion, Compose } from '../FeedbackAnswer'
 import { projectColor } from '../format'
@@ -12,7 +12,7 @@ import { RecordList } from '../RecordList'
 import { RECORD_KIND_ICON } from '../recordKindIcon'
 import { recordKind, recordRoute } from '../recordsPanelHelpers'
 import { feedbackKindName, REPLY } from '../feedbackTags'
-import { passedLabel } from '../feedbackRowState'
+import { passedLabel, userCheckName } from '../feedbackRowState'
 import { go, type Route } from '../router'
 import { agentName, TASK_STATE_LABEL, taskLine } from '../taskView'
 import { AgentTag } from '../parts/NameTag'
@@ -54,6 +54,8 @@ export function PhoneTurns({ scope: given, max, onSaved }: { scope?: 'research' 
   // 결정 필요는 카드, 확인만은 그 아래에 옅은 한 줄씩 (11/23 시안 turn-split ④). 11/30부터 묶음 머리 없이 한 목록
   const decide = items.filter((x) => !isConfirm(x))
   const confirm = items.filter(isConfirm)
+  // 「내가 확인」 조건이 남은 피드백은 한꺼번에 승인하지 않는다 (12/28): 보지 않고 확인한 것이 된다
+  const bulk = confirm.filter((x) => x.kind !== 'feedback' || !userChecks(x.item).length)
   const client = useQueryClient()
   const approve = (x: TurnItem): Promise<unknown> => x.kind === 'feedback' ? api.reviewFeedback(x.item.key, '승인')
     : x.kind === 'task' ? sendJudgment(x.rid, x.task, 'approve', {}, () => undefined, () => client.invalidateQueries({ queryKey: qk.tasks(x.rid) })) : Promise.resolve()
@@ -83,7 +85,7 @@ export function PhoneTurns({ scope: given, max, onSaved }: { scope?: 'research' 
       <h1 className="sr-only">{t('내 차례', 'Your turn')}</h1>
       {/* 수 줄 (11/30): 왼쪽 수, 오른쪽 끝 「확인만 모두 승인」. 폰은 수가 머리줄의 이름이나 보기 단추에 있어 확인만 있을 때만 (12/26) */}
       {(!phone || confirm.length > 0) && <div className="ph-head">{items.length > 0 && <span className="muted">{confirm.length ? t(`결정 ${count} · 확인 ${confirm.length}`, `Decide ${count} · Confirm ${confirm.length}`) : t(`${count}개`, `${count}`)}</span>}
-        <span className="sp" /><ApproveConfirmAll count={confirm.length} onApprove={async () => { await approveEach(confirm, approve); onSaved(t('모두 승인했습니다', 'Approved all')) }} />{!phone && <Button data-ui="폰 메모 버튼" onClick={() => setMemo(true)}>{t('＋ 메모', '＋ Memo')}</Button>}</div>}
+        <span className="sp" /><ApproveConfirmAll count={bulk.length} onApprove={async () => { await approveEach(bulk, approve); onSaved(t('모두 승인했습니다', 'Approved all')) }} />{!phone && <Button data-ui="폰 메모 버튼" onClick={() => setMemo(true)}>{t('＋ 메모', '＋ Memo')}</Button>}</div>}
       {alerts}
       {/* 묶음 머리 없이 한 목록 (11/30 사용자 결정, 맥과 같다): 결정 필요 카드가 종류 차례로, 그 아래 확인만 줄 */}
       {items.length > 0 && <section className="ph-group" data-ui="내 차례 묶음">
@@ -212,13 +214,15 @@ function NoticeCard({ notice, projects }: { notice: Notice; projects?: { id: str
 /** 확인만 한 줄 (카드 틀의 접힌 한 줄): 옅은 고리 점 · 종류 · 제목 … 승인 하나. 줄을 누르면 시트(질문 · 반려 · 승인)가 올라온다 */
 function ConfirmLine({ x, onOpen, busy, onApprove }: { x: TurnItem; onOpen(): void; busy: boolean; onApprove(): void }) {
   const title = x.kind === 'feedback' ? feedbackTitle(x.item) : x.kind === 'task' ? x.task.title : ''
+  // 볼 조건이 있으면 줄에서 바로 승인하지 않는다: 줄을 눌러 시트에서 조건을 보고 승인한다 (12/28)
+  const checks = x.kind === 'feedback' ? userChecks(x.item).length : 0
   return (
     <Card line link className="ph-confirm-row" data-ui="확인만 줄" {...opens(onOpen)}
       top={<>
         <CardTurn pale />
         <CardLabel icon={x.kind === 'feedback' ? Icon.feedback : Icon.send}>{x.kind === 'feedback' ? t('피드백', 'Feedback') : t('작업', 'Task')}</CardLabel>
         <span className="kcard-m ph-confirm-title">{title}</span>
-        <CardActions><Button data-ui="승인" disabled={busy} onClick={onApprove}>{t('승인', 'Approve')}</Button></CardActions>
+        <CardActions>{checks ? <Button data-ui="내가 확인할 조건" onClick={onOpen}>{userCheckName()} {checks}</Button> : <Button data-ui="승인" disabled={busy} onClick={onApprove}>{t('승인', 'Approve')}</Button>}</CardActions>
       </>} />
   )
 }
@@ -228,7 +232,7 @@ function TurnSheet({ x, ask, onClose, onSaved }: { x: TurnItem; ask?: boolean; o
   let head: ReactNode, inner: ReactNode
   if (x.kind === 'feedback') {
     const e = x.item
-    const pictures = (e.status?.pictures ?? []).slice(0, 2)
+    const pictures = (e.status?.pictures ?? []).slice(0, 2), checks = userChecks(e)
     head = feedbackTitle(e)
     inner = <>
       <div className="ph-meta">{t('피드백', 'Feedback')}{e.kind && ` · ${feedbackKindName(e.kind)}`} · {e.date} {e.time}</div>
@@ -237,6 +241,7 @@ function TurnSheet({ x, ask, onClose, onSaved }: { x: TurnItem; ask?: boolean; o
       {pictures.length > 0 && <div className="ph-pics">{pictures.map((p, k) => (
         <figure key={p}><img src={`/api/feedback/picture?path=${encodeURIComponent(p)}`} alt={k === 0 ? t('전', 'Before') : t('후', 'After')} /><figcaption>{k === 0 ? t('전', 'Before') : t('후', 'After')}</figcaption></figure>
       ))}</div>}
+      {checks.length > 0 && <div className="ph-ask" data-ui="내가 확인할 조건">{userCheckName()}{checks.map((d) => <div key={d.text}>☐ {d.text}</div>)}</div>}
       <ApproveButton e={e} />
       <Compose e={e} focus={ask} start={ask ? askOpinion(e) : undefined} />
       <TextButton className="ph-more" onClick={() => go({ page: 'feedback', key: e.key })}>{t('피드백 화면에서 전체 대화 보기', 'See the whole thread on the feedback screen')}</TextButton>

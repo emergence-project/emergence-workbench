@@ -169,6 +169,8 @@ export const DEFAULT_SCREENS = [
   ['feedback-partly-done', '#/feedback', '완료 조건', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:45"]']],
   // 통과한 조건만 승인한 뒤 (12/26): 승인한 줄에 ✓와 「승인함」, 나머지에 「남음」, 항목은 열린 채
   ['feedback-partly-approved', '#/feedback', '완료 조건', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:45"]', '[data-ui="통과한 조건 승인"]']],
+  // 「내가 확인」 (12/28): 남은 조건이 사용자가 볼 것뿐이라 「반영 확인」이고 버튼은 「확인 · 닫기」
+  ['feedback-user-check', '#/feedback', '완료 조건', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 10:50"]']],
   // 옛 양식 (완료 조건 · 범위가 없는 처리 기록): 표 아래 점선 상자
   ['feedback-legacy', '#/feedback', '옛 양식', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]']],
   // 에이전트 제안 (12/2): 가운데 갈래 「에이전트 제안」, 올림 칩에서 맨 위 보고를 펼친 보고서와 대화, 그리고 거름 칩에서 고른 거른 것(줄마다 까닭 · 복원) (fixtures/sandbox-feedback/reports · screening)
@@ -876,7 +878,8 @@ export const PHONE_SCREENS = [
   ['phone-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
   ['phone-feedback', '#/feedback', '피드백 표', '[data-ui="폰 피드백 보기"] button:last-child'],
   ['phone-feedback-turns', '#/feedback', '폰 피드백 보기', '[data-ui="폰 피드백 보기"] button:first-child'],
-  ['phone-feedback-new', '#/feedback', '새 피드백 시트', '[data-ui="새 피드백"]'],
+  ['phone-feedback-check', '#/feedback', '내가 확인할 조건', ['[data-ui="폰 피드백 보기"] button:first-child', '[data-ui="확인만 줄"] [data-ui="내가 확인할 조건"]']],
+  ['phone-feedback-new','#/feedback', '새 피드백 시트', '[data-ui="새 피드백"]'],
   // 저장소 쪽의 긴 파일 (12/15 피드백 21:43): 글은 아래 탭 위에서 끝나고 칸 안에서 스크롤한다
   ['phone-files', '#/r/{rid}/repo', '파일 미리 보기'],
   ['phone-knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],

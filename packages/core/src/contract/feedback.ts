@@ -54,9 +54,10 @@ export const FeedbackEntry = z.object({
 
 /**
  * 보고서를 작업 명세로 (12/2 PR1b, 규약 4절): 받은 에이전트가 보고서만 보고 모호함 없이 일하게 하는 칸. 모두 에이전트가 처리 기록에 적고, 없으면 옛 양식.
- * 완료 조건 한 줄: pr = PR에서 통과, app = 지금 앱 버전에 그 PR이 들어 있고 앱에서 확인한 시각(YYYY-MM-DDTHH:MM). app이 있어야 ✓
+ * 완료 조건 한 줄: pr = PR에서 통과, app = 지금 앱 버전에 그 PR이 들어 있고 앱에서 확인한 시각(YYYY-MM-DDTHH:MM). app이 있어야 ✓.
+ * user = 에이전트가 확인할 수 없어 사용자가 앱에서 볼 조건 (「내가 확인」, 12/28). 항목을 승인하는 것이 그 확인이다
  */
-export const FeedbackDoneWhen = z.object({ text: z.string(), pr: z.literal(true).optional(), app: z.string().optional() }).strict()
+export const FeedbackDoneWhen = z.object({ text: z.string(), pr: z.literal(true).optional(), app: z.string().optional(), user: z.literal(true).optional() }).strict()
 /** 범위: 바꾼다 · 바꾸지 않는다 (한 줄에 하나) */
 export const FeedbackScope = z.object({ change: z.array(z.string()), keep: z.array(z.string()) }).strict()
 /** 명세 칸 넷: 완료 조건 · 범위 · 대상(화면 주소 · data-ui · 파일) · 확인 방법. 처리와 다시 처리한 이력(revised)이 함께 쓴다 */

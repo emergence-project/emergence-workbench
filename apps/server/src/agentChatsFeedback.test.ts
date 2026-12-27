@@ -753,6 +753,8 @@ describe('앱 밖 처리의 완료 조건 app(✓) (12/2 사용자 결정 「바
     // 글 · pr 표시를 바꾸거나 다른 칸을 함께 보내면 받지 않는다
     await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다!', pr: true, app: true }, { text: '좁은 폭에서도 보인다.' }] })).rejects.toThrow(/app/)
     await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true, app: true }] })).rejects.toThrow(/app/)
+    // 남은 조건을 「내가 확인」으로 바꿔 닫히게 하는 것도 받지 않는다 (12/28)
+    await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true, app: true }, { text: '좁은 폭에서도 보인다.', user: true }] })).rejects.toThrow(/app/)
     await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true, app: true }, { text: '좁은 폭에서도 보인다.', pr: true }] })).rejects.toThrow(/app/)
     await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', target: '본문', done_when: marked })).rejects.toThrow(/app/)
     expect(lines()).toEqual([{ text: '본문이 보인다.', pr: true }, { text: '좁은 폭에서도 보인다.' }])

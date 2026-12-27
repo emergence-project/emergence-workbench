@@ -8,7 +8,7 @@ import { CENTRAL_LINE, CHAT_LINE, dayBlocks, META_LABELS, reportLine } from './f
 import { t } from './i18n.js'
 import { fileCache } from './readCache.js'
 import { readMockups, readReplies, readRevisions } from './feedbackMockups.js'
-import { appWithStateError, carrySpec, freshAppMarks, hasSpec, newVersionAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
+import { appWithStateError, carrySpec, droppedMarks, freshAppMarks, hasSpec, newVersionAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
 import { unconfirmedAnswerError } from './feedbackGate.js'
 import { sameReport } from './feedbackSameReport.js'
 import { agentTurns, asksUser, stamp as coreStamp, withCentralAsk } from '@rw/core'
@@ -465,7 +465,7 @@ export interface FeedbackAnswer extends SpecIn {
  * - replies는 코멘트에 단 답으로 더한다 (처리는 그대로).
  * handled_at · replies.at은 이 컴퓨터의 시간대로 시간대 표기 없이 (규약 6절). 다른 항목과 칸은 그대로 둔다.
  */
-export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer, by = 'claude', now = new Date()): { state?: FeedbackState; replies: number } {
+export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer, by = 'claude', now = new Date()): { state?: FeedbackState; replies: number; dropped?: number } {
   const item = listAllFeedback(dir).find((e) => e.key === key)
   if (!item) throw new Error(t(`그 피드백을 찾지 못했습니다: ${key}`, `That feedback was not found: ${key}`))
   // 중앙 대화가 남긴 글은 사용자가 진행으로 확인하기 전에 처리하지 않는다 (11/30, 규약 6절 0). 사용자가 청한 논의에 묻는 답으로 답하는 것만 된다 (feedbackGate.ts)
@@ -474,6 +474,7 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
   const at = stamp(now)
   return editYamlFile(dir, STATUS_FILE, (doc) => {
     const raw = ((doc.toJS() ?? {}) as Record<string, Record<string, unknown> | undefined>)[key]
+    let dropped = 0
     if (a.state) {
       const appBad = appWithStateError(a)
       if (appBad) throw new Error(appBad)
@@ -489,6 +490,7 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
       }
       // 명세 칸: 보낸 칸이 앞서고, 보내지 않은 칸은 그 전 판에서 잇는다 (이어받는 완료 조건은 통과 표시를 떼고 글만)
       const spec = carrySpec(raw ?? undefined, specToWrite(a, now))
+      dropped = droppedMarks(raw ? readSpec(raw).done_when : undefined, spec.done_when)
       const next: Record<string, unknown> = {
         state: a.state,
         ...(raw?.theme != null && { theme: raw.theme }),
@@ -525,7 +527,7 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
       if (!doc.has(key)) doc.set(key, doc.createNode({}))
       doc.setIn([key, 'replies'], doc.createNode([...before, ...replies.map((r) => ({ at, to: r.to, note: r.note, by, ...(r.mockups?.length && { mockups: r.mockups }) }))]))
     }
-    return { ...(a.state && { state: a.state }), replies: replies.length }
+    return { ...(a.state && { state: a.state }), ...(dropped && { dropped }), replies: replies.length }
   })
 }
 

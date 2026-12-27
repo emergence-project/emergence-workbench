@@ -1,5 +1,5 @@
 // 피드백 표에서 펼친 항목 = 보고서 한 장 + 대화 (12/2 사용자 결정 「이대로 만들기」, 시안 feedback-redesign 3절). 폭과 상관없이 한 칸
-import { approvableLines, CENTRAL_ASK_EN, centralUnconfirmed, confirmedInChat, isCentralAsk, partlyDone } from '@rw/core'
+import { approvableLines, CENTRAL_ASK_EN, centralUnconfirmed, confirmedInChat, isCentralAsk, partlyDone, userChecks } from '@rw/core'
 import { useRef, useState } from 'react'
 import { api, type FeedbackItem, type FeedbackPickableKind } from './api'
 import { askConfirm } from './askText'
@@ -58,10 +58,14 @@ function Lead({ e, row }: { e: FeedbackItem; row: RowState }) {
   const q = ask === 'go' ? t('진행할까요?', 'Go ahead?') : ask === 'check' ? t('확인해 주세요.', 'Please check.') : t('답해 주세요.', 'Please answer.')
   const part = row.state === '일부 반영' ? partlyDone(e) : undefined
   const left = part ? part.total - part.met : 0
+  const checks = userChecks(e).length
   const say = part ? (approvableLines(e).length ? t(`완료 조건 ${part.total}개 가운데 ${part.met}개가 통과했습니다. 통과한 것만 승인하면 남은 ${left}개는 이 피드백에 남습니다.`, `${part.met} of ${part.total} done conditions passed. Approve only those and the other ${left} stay on this feedback.`)
     : part.met ? t(`통과한 ${part.met}개는 승인했습니다. 진행하면 에이전트가 남은 ${left}개를 마저 합니다.`, `You approved the ${part.met} that passed. Go ahead and the agent finishes the other ${left}.`)
       : t(`완료 조건 ${part.total}개가 남았습니다. 진행하면 에이전트가 마저 합니다.`, `${part.total} done conditions are left. Go ahead and the agent finishes them.`))
     : row.state === '진행 승인' ?t('아직 아무것도 만들지 않았습니다. 이대로 진행하면 만들기 시작합니다.', 'Nothing is built yet. Go ahead and the agent starts building.')
+    // 남은 것이 「내가 확인」 조건뿐 (12/28): 에이전트가 할 일은 끝났고, 닫는 것이 그 확인이다
+    : row.state === '반영 확인' && checks ? (e.inApp === false ? t(`에이전트가 할 일은 끝났습니다. 고친 코드가 아직 이 앱에 없으니, 업데이트한 뒤 「내가 확인」 ${checks}개를 보고 닫습니다.`, `The agent is done. The fix is not in this app yet: update, check the ${checks} marked “I check”, then close it.`)
+      : t(`에이전트가 할 일은 끝났습니다. 「내가 확인」 ${checks}개를 앱에서 보고 맞으면 닫습니다.`, `The agent is done. Check the ${checks} marked “I check” in the app and close it if right.`))
     : row.state === '반영 확인' ? (e.inApp === false ? t('고친 코드가 아직 이 앱에 없습니다. 업데이트한 뒤 앱에서 확인하세요.', 'The fix is not in this app yet. Update, then check it in the app.')
       // 들어 있는지 모르면 들어갔다고 하지 않는다: 단계 줄 「앱에 반영」의 ✓와 같은 규칙 (12/25)
       : e.inApp === true ? t('변경사항이 앱에 들어갔습니다. 앱에서 보고 맞으면 닫습니다.', 'The fix is in the app. Check it there and close it if it is right.') : t('앱에서 보고 맞으면 닫습니다.', 'Check it in the app and close it if it is right.'))

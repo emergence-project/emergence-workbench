@@ -95,15 +95,15 @@ const recent = (e: FeedbackItem, now: number) => now - new Date(`${e.date}T00:00
 /**
  * 완료 조건 한 줄의 표시 (12/25 피드백 13:44 「일부 반영 9/10인데 체크가 하나도 없어」): 일부 반영의 수 · 줄의 ✓ · 단계 줄 「앱에 반영」이 이 한 규칙을 쓴다.
  * - app: 앱에서 확인함 · approved: 사용자가 승인함 · shipped: PR에서 통과했고 고침이 지금 앱에 들어 있음 (inApp === true)
- * - pr: PR에서 통과했지만 고침이 아직 앱에 없거나 모름 · none: 아직
+ * - pr: PR에서 통과했지만 고침이 아직 앱에 없거나 모름 · user: 사용자가 확인할 조건(「내가 확인」, 12/28)이고 아직 승인하지 않음 · none: 아직
  * ✓는 앞의 셋(doneLineChecked)이다. 일부 반영의 수(partlyDone)는 none이 아닌 줄이라 「PR 통과」로 부른다: PR에서 통과한 줄은 업데이트를 기다릴 뿐 남은 일이 아니다 (12/23)
  */
-export type DoneLineMark = 'app' | 'approved' | 'shipped' | 'pr' | 'none'
+export type DoneLineMark = 'app' | 'approved' | 'shipped' | 'pr' | 'user' | 'none'
 export function doneLineMark(d: FeedbackDoneWhen, at: { approved?: boolean; inApp?: boolean } = {}): DoneLineMark {
   if (d.app) return 'app'
   if (at.approved) return 'approved'
   if (d.pr) return at.inApp === true ? 'shipped' : 'pr'
-  return 'none'
+  return d.user ? 'user' : 'none'
 }
 export const doneLineChecked = (m: DoneLineMark): boolean => m === 'app' || m === 'approved' || m === 'shipped'
 /**
@@ -119,13 +119,20 @@ export function handledRef(st: Pick<FeedbackStatus, 'commit' | 'note'> | undefin
 /**
  * 일부만 된 반영 (12/23 사용자 결정 「완료 조건이 다 체크되지 않았다면 피드백은 완료된 것이 아니다」): 반영으로 적었는데 통과 표시(pr · app)가 없는 완료 조건이 남았다.
  * 통과한 수와 전체 수를 돌려준다. 다 통과했거나 완료 조건이 없는 처리(옛 양식)는 undefined.
- * PR에서 통과했지만 아직 앱에 들어가지 않은 줄은 남은 것으로 세지 않는다: 업데이트를 기다릴 뿐 에이전트가 더 할 일이 없다
+ * PR에서 통과했지만 아직 앱에 들어가지 않은 줄은 남은 것으로 세지 않는다: 업데이트를 기다릴 뿐 에이전트가 더 할 일이 없다.
+ * 「내가 확인」 조건(user, 12/28)은 두 수에 넣지 않는다: 에이전트가 할 일이 아니다 (userChecks)
  */
 export function partlyDone(e: Pick<FeedbackItem, 'status'>): { met: number; total: number } | undefined {
-  const done = e.status?.state === '반영' ? e.status.done_when ?? [] : []
+  const done = (e.status?.state === '반영' ? e.status.done_when ?? [] : []).filter((d) => doneLineMark(d) !== 'user')
   const met = done.filter((d) => doneLineMark(d) !== 'none').length
   return met < done.length ? { met, total: done.length } : undefined
 }
+/**
+ * 반영에서 사용자가 앱에서 볼 조건 (「내가 확인」, 12/28): 에이전트가 확인할 수 없어, 그것만 남으면 「반영 확인」이고 항목을 승인하는 것이 그 확인이다.
+ * 날짜가 지나거나 통과한 조건만 승인해도 완료가 되지 않는다 (needsConfirm)
+ */
+export const userChecks = (e: Pick<FeedbackItem, 'status'>): FeedbackDoneWhen[] =>
+  e.status?.state === '반영' ? (e.status.done_when ?? []).filter((d) => doneLineMark(d) === 'user') : []
 /**
  * 일부 반영에서 사용자가 승인한 완료 조건인가 (12/26). 항목 전체를 승인했으면 모든 조건이 그렇다.
  * 진행으로 남은 것을 시킨 뒤에도 승인한 조건은 그대로 보인다. 재처리(반려)를 보내면 그 전의 승인은 세지 않는다
@@ -135,9 +142,12 @@ export function lineApproved(e: Pick<FeedbackItem, 'review'>, text: string): boo
   const all = e.review ? [...(e.review.history ?? []), e.review] : []
   return all.slice(all.map((v) => v.verdict).lastIndexOf('반려') + 1).some((v) => v.approved?.includes(text))
 }
-/** 일부 반영에서 지금 승인할 수 있는 조건: 통과했고 아직 승인하지 않은 줄. 일부 반영이 아니면 빈 목록 */
+/**
+ * 항목을 닫지 않고 지금 승인할 수 있는 조건: 통과했고 아직 승인하지 않은 줄. 일부 반영이거나 「내가 확인」 조건이 남았을 때만, 아니면 빈 목록.
+ * 「내가 확인」만 남은 항목은 고침이 앱에 없으면 볼 수 없으므로, PR을 먼저 합치는 길이 된다 (12/28)
+ */
 export const approvableLines = (e: Pick<FeedbackItem, 'status' | 'review'>): string[] =>
-  partlyDone(e) ? e.status!.done_when!.filter((d) => doneLineMark(d) !== 'none' && !lineApproved(e, d.text)).map((d) => d.text) : []
+  partlyDone(e) || userChecks(e).length ? e.status!.done_when!.filter((d) => !['none', 'user'].includes(doneLineMark(d)) && !lineApproved(e, d.text)).map((d) => d.text) : []
 /**
  * 답할 것: 에이전트가 결정을 물은 항목 (확인 필요 · 동의 · 물음이 붙은 보류 · 답변)과 일부만 된 반영 (남은 조건을 이어서 할지, partlyDone).
  * 일부만 된 반영은 날짜가 지나도 완료가 되지 않는다. 사용자가 이미 승인한 것은 끝난 것 그대로다
@@ -147,11 +157,11 @@ export const needsAnswer = (item: FeedbackItem) => {
   const st = stateOf(e)
   return st !== '대기' && st !== '승인' && (asksUser(e) || !!partlyDone(e))
 }
-/** 확인할 것: 최근 반영·거절·답변·나중에 중 미확인 항목, 또는 반려 뒤 다시 처리한 항목. */
+/** 확인할 것: 최근 반영·거절·답변·나중에 중 미확인 항목, 반려 뒤 다시 처리한 항목, 또는 「내가 확인」 조건이 남은 반영(날짜와 상관없이). */
 const CONFIRMED_BY_USER = ['반영', '거절', '답변', '나중에']
 export const needsConfirm = (item: FeedbackItem, now = Date.now()) => {
   const e = view(item)
-  return CONFIRMED_BY_USER.includes(stateOf(e)) && !asksUser(e) && ((!e.review && recent(e, now)) || reworked(e)) && !confirmedInChat(e)
+  return CONFIRMED_BY_USER.includes(stateOf(e)) && !asksUser(e) && ((!e.review && recent(e, now)) || reworked(e) || userChecks(e).length > 0) && !confirmedInChat(e)
 }
 /**
  * 대화에서 사용자와 함께 끝낸 처리 (12/1 사용자 결정 「앱 밖 대화에서 끝낸 작업은 승인을 다시 묻지 않고 닫기」, 규약 6절 3):
