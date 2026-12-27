@@ -31,12 +31,12 @@ export function BodyEdit({ x, label, text, options, asset, title }: { x: ReviewI
   }
   const byKey = () => { if (!edit.moved) void save() }
   return (
-    <div className="ns-edit" data-ui="본문에서 고치기" data-ui-item={x.section ?? x.title} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
+    <div className="ns-edit" data-ui="본문에서 수정" data-ui-item={x.section ?? x.title} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}
       // ⌘↵는 편집기의 줄 넣기보다 먼저 받는다
       onKeyDownCapture={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); byKey() } }}>
-      {edit.moved && <p className="error-text" role="alert">{t('고치는 사이 이 문단이 바뀌었습니다. 위가 지금 글입니다. 적은 글은 아직 노트에 넣지 않았습니다.', 'This paragraph changed while you were editing. The current text is above. Your text is not in the note yet.')}</p>}
+      {edit.moved && <p className="error-text" role="alert">{t('수정하는 사이 이 문단이 바뀌었습니다. 위가 지금 글입니다. 적은 글은 아직 노트에 넣지 않았습니다.', 'This paragraph changed while you were editing. The current text is above. Your text is not in the note yet.')}</p>}
       <RecordContext.Provider value={null}>
-        <ConceptEditor initial={initial} options={options} asset={asset} noteTitle={title} notePreview around={around} caret={caret} editView="live" label={t(`${label} 고치기`, `Edit ${label}`)} hint={t('이 문단의 글', 'Text of this paragraph')}
+        <ConceptEditor initial={initial} options={options} asset={asset} noteTitle={title} notePreview around={around} caret={caret} editView="live" label={t(`${label} 수정`, `Edit ${label}`)} hint={t('이 문단의 글', 'Text of this paragraph')}
           onChange={edit.write} onSave={byKey} onCancel={edit.close} />
       </RecordContext.Provider>
       <div className="ns-edit-acts">

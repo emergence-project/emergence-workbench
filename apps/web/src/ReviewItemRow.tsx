@@ -148,7 +148,7 @@ export function ReviewItemRow({ x, n, scope, on, applied, draw, inBody, bodyShow
       <div data-ui="제안 바뀐 줄"><ChangedWords x={x} draw={draw} inBody={inBody} /></div>
       {bodyShown && !inBody && inBodyKind(x) && <p className="t-meta rvp-note">{t('본문에서 자리를 찾지 못했습니다.', 'Its place in the note was not found.')}</p>}
       {sources.length > 0 && <p className="t-meta rvp-note" data-ui="출처 줄">{t('출처 링크', 'Source link')}: <ClaimSources rid={scope} refs={sources} /></p>}
-      {edit.text !== null && inBody && <p className="t-meta rvp-note" data-ui="본문에서 고치는 중">{t('본문에서 고치는 중', 'Editing in the note')}</p>}
+      {edit.text !== null && inBody && <p className="t-meta rvp-note" data-ui="본문에서 수정하는 중">{t('본문에서 수정하는 중', 'Editing in the note')}</p>}
       {edit.text !== null && !inBody && <div className="rvp-edit" onKeyDown={(e) => {
         if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); save() }
         else if (e.key === 'Escape' && edit.text === x.after) { e.stopPropagation(); edit.close() }

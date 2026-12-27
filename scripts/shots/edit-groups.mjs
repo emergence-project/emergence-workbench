@@ -154,7 +154,7 @@ try {
   assert((await noteText()).includes(gone), 'rejecting puts the deleted paragraph back')
 
   // 6. 본문에서 바로 고치기 (12/27): 바뀐 곳을 두 번 누르거나 「수정」을 누르면 그 문단에 커서가 생긴다. 취소는 아무것도 바꾸지 않고, 다른 곳을 눌러도 저장하지 않고, 다른 패널에 다녀와도 글이 남는다
-  const editor = body.locator('[data-ui="본문에서 고치기"]'), typed = editor.locator('.cm-content'), kept = await noteText()
+  const editor = body.locator('[data-ui="본문에서 수정"]'), typed = editor.locator('.cm-content'), kept = await noteText()
   const boxOf = (l) => l.evaluate((el) => { const s = getComputedStyle(el), r = document.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(); return { font: s.fontFamily, size: s.fontSize, line: s.lineHeight, left: Math.round(b.left), top: Math.round(b.top - el.closest('.ob-md').getBoundingClientRect().top) } })
   await body.locator('p:not(.rv-foreign)').filter({ hasText: gone }).first().waitFor()
   const word5 = body.locator('.rv-ins').filter({ hasText: '평면' }).first(), read = await boxOf(word5.locator('xpath=ancestor::p[1]'))
@@ -166,7 +166,7 @@ try {
   assert.deepEqual({ ...now, top: 0 }, { ...read, top: 0 }, 'the text keeps its font and left edge while editing')
   assert(Math.abs(now.top - read.top) <= 4, `the text stays where it was (${read.top} → ${now.top})`)
   assert.equal(await items.nth(0).locator('textarea').count(), 0, 'no second text box in the sidebar')
-  await items.nth(0).locator('[data-ui="본문에서 고치는 중"]').waitFor()
+  await items.nth(0).locator('[data-ui="본문에서 수정하는 중"]').waitFor()
   await page.keyboard.type('아주 ')
   await page.waitForFunction(() => document.querySelector('.ns-edit .cm-content')?.textContent?.includes('아주'))
   assert(await page.evaluate(() => { const s = document.querySelector('.ns-edit .cm-content')?.textContent ?? ''; return !s.startsWith('아주') && !s.endsWith('아주 ') }), 'the caret is where the word was double-clicked')
