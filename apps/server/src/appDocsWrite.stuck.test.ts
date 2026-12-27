@@ -353,7 +353,7 @@ describe('글마다의 「잠금」 스위치 (12/25)', () => {
     expect(await locks()).not.toContain(FORM)
   })
   it('일의 기록이 없어도 푸는 PR은 제목으로 알아보고 앱이 합치지 않는다', async () => {
-    const merge = vi.fn(async () => ({ number: 1, sha: 'a' })), pr = (branch: string, title: string) => ({ branch, title, number: 1, url: '', draft: false, updated: '', files: [] })
+    const merge = vi.fn(async () => ({ number: 1, sha: 'a' })), pr = (branch: string, title: string) => ({ branch, title, number: 1, url: '', draft: false, created: '', updated: '', files: [] })
     const guard = guardDocs({ ...f.work, merge, openPrs: async () => [pr('a', titleOfLock('unlock')), pr('b', titleOfLock('lock')), pr('c', '잠금을 풂')] }, async () => null, () => undefined)
     await expect(guard.merge('', 'a', { riskOk: 'x' })).rejects.toThrow('GitHub에서 합칩니다')
     await guard.merge('', 'b'); await guard.merge('', 'c'); expect(merge).toHaveBeenCalledTimes(2)

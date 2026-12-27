@@ -28,7 +28,7 @@ describe('맡기 · 이어받기 (실제 git)', () => {
   const gh = async (_d: string, a: string[]): Promise<string> => {
     calls.push(a)
     const one = () => prs.find((p) => String(p.number) === a[2])!
-    if (a[0] === 'pr' && a[1] === 'list') return JSON.stringify(prs.filter((p) => (a.includes('--head') ? p.head === arg(a, '--head') : true) && (arg(a, '--state') !== 'open' || p.open)).map((p) => ({ number: p.number, url: `https://x/pull/${p.number}`, title: p.title, body: p.body, headRefName: p.head, isDraft: p.draft, isCrossRepository: !!p.fork, updatedAt: '2026-12-24T00:00:00Z', state: p.open ? 'OPEN' : 'MERGED', headRefOid: '', files: p.fork ? [] : filesOf(p).map((f) => ({ path: f })) })))
+    if (a[0] === 'pr' && a[1] === 'list') return JSON.stringify(prs.filter((p) => (a.includes('--head') ? p.head === arg(a, '--head') : true) && (arg(a, '--state') !== 'open' || p.open)).map((p) => ({ number: p.number, url: `https://x/pull/${p.number}`, title: p.title, body: p.body, headRefName: p.head, isDraft: p.draft, isCrossRepository: !!p.fork, createdAt: '2026-12-24T00:00:00Z', updatedAt: '2026-12-24T00:00:00Z', state: p.open ? 'OPEN' : 'MERGED', headRefOid: '', files: p.fork ? [] : filesOf(p).map((f) => ({ path: f })) })))
     if (a[0] === 'pr' && a[1] === 'create') {
       if (odd.refuse) throw Object.assign(new Error('Command failed'), { stderr: 'GraphQL: No commits between main and x\nmore' })
       if (odd.raced) { prs.push({ number: 12, head: arg(a, '--head'), title: '다른 이의 제목', body: '다른 이의 글', draft: true, open: true }); throw new Error('already exists') }
