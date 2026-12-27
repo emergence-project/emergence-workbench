@@ -44,7 +44,11 @@ async function caseOf(name, run) {
   })
   try { await run(page); assert.deepEqual(errors, []); console.log(`PASS ${name}`) }
   catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
-  finally { await browser.close().catch(() => {}) }
+  finally {
+    // 서버 답을 기다리는 가로채기(route.fetch)가 남은 채 닫으면, 처리기의 오류가 검사 전체를 멈춘다
+    await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {})
+    await browser.close().catch(() => {})
+  }
 }
 const settle = (page) => page.waitForTimeout(400)
 const open = async (page) => { await page.goto(chatUrl); await page.locator(`${LIST} > li`).nth(70).waitFor({ state: 'attached' }); await settle(page) }
