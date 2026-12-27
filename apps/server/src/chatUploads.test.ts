@@ -72,7 +72,17 @@ describe('ChatUploads', () => {
     expect(up.folder(CHAT)).toBe(at(CHAT))
     expect(fs.readFileSync(m.attach?.[0]?.ref ?? '', 'utf8')).toBe('1,2')
     expect(new ChatUploads(dir, { make: () => undefined, at }).folder(CHAT)).toBe(path.join(dir, CHAT))
-    expect(up.folder('2026-12-26-other000')).toBeUndefined()
+  })
+
+  it('올린 파일이 없어도 읽을 폴더가 있고, 첫 파일을 올려도 같은 자리다. 그대로 지우면 빈 폴더도 지운다 (12/27)', () => {
+    for (const [u, to] of [[up, at(CHAT)], [new ChatUploads(dir, { make: () => undefined, at }), path.join(dir, CHAT)]] as const) {
+      expect([u.folder(CHAT), fs.readdirSync(to)]).toEqual([to, []])
+      const ref = u.take(CHAT, { attach: [attach(u.add('a.pdf', Buffer.from('x')).ref)] }).m.attach?.[0]?.ref ?? ''
+      expect([u.folder(CHAT), ref.startsWith(`${to}/`)]).toEqual([to, true])
+      u.remove(CHAT)
+    }
+    up.folder(CHAT); up.remove(CHAT)
+    expect(fs.existsSync(at(CHAT))).toBe(false)
   })
 
   it('다른 대화의 파일과 없는 파일은 붙지 않는다', () => {
