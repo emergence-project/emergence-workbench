@@ -46,7 +46,7 @@ was: [project/edits]
 - 사용자가 작업의 승인한 주장을 「노트에 반영」으로 넣은 문단도 여기서 검토합니다. 표의 「출처」 칸과 변경사항의 절 줄이 그 문단의 출처 링크(작업 · 주장)를 보입니다. 앱은 이 칸을 노트 본문의 링크에서 셉니다.
 - 사용자가 확인한 노트와 잠긴 노트는 에이전트가 고쳐도 파일이 그대로이고 모두 제안으로 남습니다(12/26, 명세 136). 잠긴 노트의 제안은 잠금을 푼 뒤 승인합니다. 그 전에 남은 「확인된 노트 수정 요청」은 지울 때까지 보입니다.
 - 에이전트가 작은 실수를 바로 고친 것은 여기에 오르지 않고 [버전 기록](#/about/notes/note-history)에 이유와 함께 보입니다. 커밋할 수 없는 폴더나 올리지 않은 고침이 섞인 노트에서는 여기에 오릅니다.
-- 사용자가 쓴 문단을 에이전트가 고친 것은 바로 바뀌지 않고 제안으로 남습니다([내 문단에 대한 제안](#/about/common/suggestions)).
+- 사용자가 쓴 문단을 에이전트가 고친 것은 바로 바뀌지 않고 제안으로 남습니다([내 문단에 대한 제안](#/about/common/suggestions)). 본문이 빈 노트와 개념노트에는 에이전트가 글을 바로 넣고, 「거절」하면 다시 빈 본문이 됩니다(12/28).
 ### 목적
 - 에이전트가 노트를 고치면, 무엇을 왜 바꿨는지 사람이 확인해야 그 글을 믿고 쓸 수 있습니다.
 ### 의도
@@ -105,7 +105,7 @@ was: [project/edits]
 - Paragraphs the user added with "Put in a note" from an approved claim of a task are reviewed here too. The "Source" column of the table and the section row of the change show the source link (task · claim) of that paragraph. The app reads it from the link in the note's text.
 - In a note the user has reviewed or locked, an agent's change leaves the file as it is and stays as a suggestion (12/26, spec 136). Unlock a locked note before approving. "Requests to edit reviewed notes" left from before show until the user dismisses them.
 - A small mistake an agent fixed at once does not come here. It shows in the [version history](#/about/notes/note-history) with its reason. It comes here when the folder cannot be committed or the note has edits not yet pushed.
-- When an agent changes a paragraph the user wrote, the paragraph does not change at once. The change stays as a suggestion ([Suggestions on your paragraphs](#/about/common/suggestions)).
+- When an agent changes a paragraph the user wrote, the paragraph does not change at once. The change stays as a suggestion ([Suggestions on your paragraphs](#/about/common/suggestions)). An agent puts text directly into a note or concept note whose body is empty, and "Reject" makes the body empty again (12/28).
 ### Purpose
 - When an agent changes a note, a person must check what changed and why before trusting that text.
 ### Intent
