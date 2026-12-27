@@ -71,7 +71,7 @@ export function PictureTalk({ pictures, start, onClose, tools, fold, to, onColle
   return (
     <PictureChatContext.Provider value={{ show: (ps, s) => { c.close(); setShown((o) => ({ pictures: ps, start: s, n: o.n + 1 })) } }}>
       <PictureGallery key={shown.n} pictures={shown.pictures} start={shown.start} onClose={onClose} tools={tools} fold={fold} comment={to && c.pill}
-        layer={(p) => <MarkLayer marks={marks(p)} on={!!to && c.on} onAdd={(m, size, box) => { setOn(p); c.place(markSpot(m, size), box) }} />}
+        layer={(p) => <MarkLayer key={p.src} marks={marks(p)} on={!!to && c.on} onAdd={(m, size, box) => { setOn(p); c.place(markSpot(m, size), box) }} />}
         own={(p) => chatItemBody(p, item.o, { ...c, kept: placed.filter((x) => x.src === p.src), place: (spot, box) => { setOn(p); c.place(spot, box) } })}
         onShow={(p) => { if (p.src === on?.src) return; if (wholeOnly(p) || wholeOnly(on)) c.off(); else c.close(); setOn(p) }}
         foot={(p) => side(p, kit, at)} />
