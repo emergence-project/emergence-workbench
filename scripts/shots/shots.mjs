@@ -987,6 +987,11 @@ try {
       // tikz 그림은 처음 깐 TinyTeX처럼 못 그린다 (서버의 422 답과 같은 꼴)
       await page.route(/\/api\/figures\/file\?id=[^&]*\.tikz/, (route) => route.fulfill({ status: 422, json: { error: options.lang === 'en' ? "Could not draw the tikz figure: ! LaTeX Error: File `standalone.cls' not found." : "tikz 그림을 그리지 못했습니다: ! LaTeX Error: File `standalone.cls' not found." } }))
     }
+    if (name === 'papers-abstract') {
+      // 고른 논문의 초록 (명세 153): 예제 번호는 arXiv에 없어 답을 지어낸다
+      const abstract = Array(5).fill(options.lang === 'en' ? 'We study list colorings of planar graphs with $k \\ge 5$ colors and show how Kempe chains change them.' : '이 예제 글은 색 $k \\ge 5$개로 칠한 평면 그래프의 목록 색칠을 다루고, 켐프 사슬이 그 색칠을 어떻게 바꾸는지 보인다.').join(' ')
+      await page.route(/\/api\/papers\/peek\?/, (route) => route.fulfill({ json: { authors: [], abstract, offline: false } }))
+    }
     if (name === 'repos' || name === 'agent-repo') {
       // 긴 브랜치 이름 (12/23 피드백): 예제는 git 저장소가 아니라, 긴 브랜치에 있는 저장소의 답을 넣는다. 저장소 이름이 글자 단위로 꺾이면 안 된다
       await page.goto('about:blank')

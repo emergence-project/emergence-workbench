@@ -38,20 +38,26 @@
 .pl-grip { color: var(--text-3); font-size: var(--fs-2xs); letter-spacing: -2px; }
 .pl-colreset { display: block; margin: var(--sp-1) var(--sp-2) 2px; }
 
-/* 더하기 카드: 빈 목록에서도 카드 높이 (모양은 AddRow, styles/parts/add-row.css) */
-.pl-add.as-card { min-height: 280px; }
-
 /* 카드 */
-/* 카드 격자 (CardGrid fixed, 목록 페이지 부품) */
-.pl-cards { padding: var(--sp-4); }
-/* 논문 카드 (12/1 카드 틀 .kcard): 미리보기 칸에 표지, 상단줄 제목, 본문줄 저자 · 연도, 하단줄 프로젝트 · PDF 자리 · 코멘트 */
-.pl-cards > .pl-card { grid-template-rows: auto auto auto 1fr; }
-.pl-card .kcard-pv > .pl-cover { margin: 0; border-radius: 0; }
-.pl-card > .kcard-bot { align-self: end; }
-.pl-cover { position: relative; display: block; aspect-ratio: 3 / 4; border-radius: var(--r-md); background: var(--bg-sunken); overflow: hidden; margin-bottom: var(--sp-1); }
+/* 카드 보기 (PaperCards.tsx, 명세 153): 위에서부터 분야 칩 · 더하기 줄 · 분야마다 묶은 카드 격자 */
+.pl-cards { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+.pl-cards > .pl-add { margin: 0; width: 100%; }
+.pl-fields { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.pl-fields > .tag { margin: 0; }
+.pl-group > .sec-head { margin-bottom: var(--sp-2); }
+.pl-group > .wg-more { margin-top: var(--sp-2); }
+/* 가로 카드 (카드 틀 .kcard.pv-left): 왼쪽 표지, 오른쪽 제목(줄이지 않음) · 저자 · 연도 · 칩, 맨 아래 프로젝트 · PDF 자리 · 기록 */
+.pl-card { grid-template-rows: auto 1fr auto; }
+/* 부품 예외: 한 줄 제목도 여러 줄 제목처럼 저자 바로 위에 붙인다 */
+.pl-card > .kcard-top { min-height: 0; }
+.pl-cover { position: relative; display: block; width: var(--pl-cover-width); height: 100%; min-height: calc(var(--pl-cover-width) * 4 / 3); background: var(--bg-sunken); overflow: hidden; }
+.pl-card-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); margin-top: var(--sp-1); }
+.pl-card-chips .tag { margin: 0; }
+/* 분류 없는 카드에는 「＋ 분류」만 (고르기 부품의 「분류 없음」 글은 묶음 이름이 이미 말한다) */
+.pl-card-chips .subject-chips > .muted { display: none; }
 .pl-cover canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: 0; }
 .pl-cover.drawn canvas { opacity: 1; }
-.pl-cover-text { position: absolute; inset: 0; padding: var(--sp-3); font-size: var(--fs-md); font-weight: var(--fw-strong); color: var(--text-2); line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; }
+.pl-cover-text { position: absolute; inset: 0; padding: var(--sp-3) var(--sp-2) var(--sp-3) var(--sp-3); font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; }
 .pl-card-sub { display: block; font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl-card-cm { display: inline-flex; align-items: center; gap: 2px; }
 .pl-card-cm .ico svg { width: 12px; height: 12px; }
@@ -74,6 +80,10 @@
 /* 프로젝트 이름은 알약 .tag.label, 빼기 ×는 태그 부품의 안 단추 (12/1 태그 통일: 자리별 글 크기 · 여백을 뺌) */
 .pl-rs-chips > .tag { margin: 0; }
 .pl-rs-body p { margin: 0; }
+/* 부품 예외: 칸 폭을 채운 버튼의 글을 가운데에 */
+.pl-abs > .btn { justify-content: center; text-align: center; }
+/* 정보 칸 맨 위의 초록과 「본문 보기」. 줄 높이는 접기(.clamp)가 세는 1.55와 같게 */
+.pl-abs-text { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); line-height: 1.55; overflow-wrap: anywhere; }
 
 /* 설정 › 논문 PDF 폴더 */
 .pl-folders > .set-desc { max-width: none; }
