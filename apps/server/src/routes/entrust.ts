@@ -46,7 +46,7 @@ export function registerAppEntrust(app: FastifyInstance, ctx: RouteContext, work
 /** docs = 열린 PR과 하는 일을 읽는 길, list = 화면에 보이는 앱 문서, refresh = origin/main을 받는다 */
 export function registerEntrust(app: FastifyInstance, ctx: RouteContext, o: { docs: AppDocsReader; list(): Promise<AppDocs>; root: string; gh: RepoGh; refresh(): Promise<unknown> }): Entrust {
   const read = async (strict: boolean): ReturnType<EntrustIO['docs']> => {
-    const at = new Date().toISOString(), facts = o.docs.facts(), work = workOf(o.docs, facts, at).catch(() => null), [f, list] = await Promise.all([facts, o.list()])
+    const at = new Date().toISOString(), facts = o.docs.facts(), work = workOf(o.docs, facts, at, strict ? Infinity : undefined).catch(() => null), [f, list] = await Promise.all([facts, o.list()])
     if (!f) throw new Error(t('앱 문서를 읽지 못함', 'the app documents could not be read'))
     if (strict && (f.list.prs.error || !f.list.prs.at || list.prs.error || !list.prs.at)) throw new Error(f.list.prs.error ?? list.prs.error ?? t('열린 PR을 읽지 못함', 'the open pull requests could not be read'))
     const doing = await work

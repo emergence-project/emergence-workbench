@@ -26,6 +26,7 @@ import { lastError, loginError } from './agentLastError.js'
 import type { AccountKey } from './nextAccounts.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { t } from './i18n.js'
+import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
 import { AUTO_SEND_MAX, centralBrief } from './centralBrief.js'
 import { sandboxReady } from './agentIsolation.js'
@@ -417,7 +418,7 @@ export class CentralChats extends TalkChats {
           // CI 줄을 거둔 PR(합치지 않고 닫음)은 다시 열어 합칠 때만 바뀐다: 드물게 묻는다
           if (!k.ci) { if (Date.now() - (this.ciAsked.get(k.id) ?? 0) < RECHECK_MS) continue; this.ciAsked.set(k.id, Date.now()) }
           const m = await app.prMerged(k.worktree, k.branch, k.pr.number)
-          if (m) { k.merged = m.sha || 'merged'; this.touch(k) }
+          if (m) { prLanded(k, m.sha); this.touch(k) }
         }
         if (k.merged) { if (!live) this.note(k.id, { kind: 'merged' }, `merged:${k.id}`); continue }
         if (!k.ci || !k.pr || !k.worktree || !k.branch) continue

@@ -32,8 +32,8 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 사용자가 「지금 검수」로 연 검수 대화 (12/27, plugins/proposals). 화면과 다른 컴퓨터에는 보내지 않는다 */ screenBy?: 'user'
   sessionId?: string; /** 앱이 시킨 일 (명세 110) */ asked?: import('./agentAsked.js').Asked
   /** 옮기라고 고른 옛 형식 작업 (명세 113): 이 대화만, 이 작업만 convert_task로 옮긴다 */ converts?: string[]
-  /** 늘 허락한 것: 판정 열쇠와 보일 이름 */
-  alwaysKeys?: { key: string; label: string }[]
+  /** 늘 허락한 것: 판정 열쇠와 보일 이름. untold는 다시 켠 뒤 답한 보호 경로 허락을 아직 에이전트에게 알리지 않음 (그 열쇠로 처음 통과하는 호출에 알리고 지운다) */
+  alwaysKeys?: { key: string; label: string; untold?: true }[]
   /** 폴더 · 사이트 카드에서 「이 대화만」 허락한 것 (agentEnvAsk.ts). 허락 카드의 열쇠(alwaysKeys)와 섞지 않는다 */
   own?: { folders: AddedFolder[]; sites: string[] }
   /** 사용자가 카드에서 거절한 폴더 · 사이트 (agentEnvAsk.ts): 이 대화에서 다시 청하지 못한다 */
