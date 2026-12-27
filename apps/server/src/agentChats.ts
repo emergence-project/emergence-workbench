@@ -209,7 +209,7 @@ export class AgentChats extends AgentChatsResume {
     if (it && !it.answer && !resolve && it.restored) return this.answerRestored(c, it, a, { ...more, typed })
     if (!it || it.answer || !resolve) throw new WorkbenchError(409, t('이미 답했거나 없는 허락 요청입니다', 'This request was already answered or does not exist'))
     if (more.mode === 'plan') throw new WorkbenchError(400, t('계획을 승인하면 자동 · 편집 자동 · 묻기 가운데 하나로 이어 갑니다', 'After approving a plan, continue with Auto, Auto edit or Ask'))
-    it.answer = a
+    it.answer = a; it.answeredAt = now()
     if (typed) it.typed = typed
     if (a === 'deny' && more.note) it.note = clip(more.note, 2000)
     if (a !== 'deny' && it.plan !== undefined && more.mode) it.mode = more.mode
