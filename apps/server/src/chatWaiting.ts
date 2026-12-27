@@ -55,6 +55,7 @@ export function feedbackCardWaiting(items: readonly ChatItem[], rid?: string): C
     if (it.kind === 'account' && !it.answer && !it.later) return { kind: 'question', text: cut(oneLine(`이 대화를 돈 드는 계정으로 바꿀까요? · ${it.to.name} · ${it.why}`)) }
     if (it.kind === 'send' && !it.answer) return { kind: 'question', text: cut(oneLine(`프로젝트로 보낼까요? · ${it.send.title} · ${firstLine(it.send.text)}`)) }
     if (it.kind === 'guide' && !it.answer) return { kind: 'question', text: cut(oneLine(`${rid === APP_RID ? '앱 문서를' : '지침을'} 바꿀까요? · ${it.guide.file === COMMON_GUIDE ? '공통 규칙' : it.guide.file}`)) }
+    if (it.kind === 'accept' && !it.answer) return { kind: 'question', text: cut(oneLine(`피드백으로 받을까요? · 보고 ${it.reports.length}건 · ${it.reports[0]?.what ?? ''}`)) }
     if (it.kind !== 'feedback' || it.answer) continue
     return { kind: 'question', text: cut(oneLine(`피드백으로 올릴까요? · ${it.fb.target} · ${firstLine(it.fb.text)}`)) }
   }
