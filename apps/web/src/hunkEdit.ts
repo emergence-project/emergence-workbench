@@ -91,6 +91,12 @@ export function useLeftDrafts(match: (tg: EditTarget) => boolean, open: readonly
   return leftDrafts(match, open)
 }
 
+/** 「수정」이 열린 것들 (본문이 그 문단을 편집기로 바꾼다). 값 = 적는 사이 그 문단이 바뀌었다 */
+export function useOpenEdits(list: readonly { id: string; at: { rv: Review; h: EditHunk } }[]): ReadonlyMap<string, boolean> {
+  useVersion()
+  return new Map(list.flatMap(({ id, at }) => { const d = draftAt(at.rv, at.h, 'edit'); return d ? [[id, d.seen !== at.h.current] as const] : [] }))
+}
+
 /** 변경사항 하나에 적는 글. text가 null이면 적던 것이 없다. moved = 적는 사이 에이전트가 그 문단을 다시 바꾸었다. close는 id로 지워, 그사이 목록이 바뀌어도 듣는다 */
 export function useHunkDraft(rv: Review, h: EditHunk, kind: HunkDraft['kind']) {
   useVersion()

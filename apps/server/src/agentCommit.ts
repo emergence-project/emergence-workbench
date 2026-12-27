@@ -54,10 +54,11 @@ export const commitFixRevert = (top: string, writes: FileWrite[], commit: string
 
 /**
  * 받은 제안(11/16 시안 2절 ②)은 내 이름으로 커밋하고 그 에이전트를 Co-Authored-By로 함께 적는다.
- * 내 이름만 남기면 에이전트 문장이 사람 문단으로 보여 다음 에이전트 고침이 제안으로 막힌다
+ * 내 이름만 남기면 에이전트 문장이 사람 문단으로 보여 다음 에이전트 고침이 제안으로 막힌다.
+ * agent = null: 내가 고쳐서 승인한 글이라 내 이름만 적는다. 내가 쓴 문단이므로 다음 에이전트 고침은 제안이 된다 (12/27)
  */
-export function commitTakenSuggestion(top: string, writes: FileWrite[], agent: string | undefined, title: string): Promise<PathPublishResult> {
-  const co = agentAuthor(agent)
+export function commitTakenSuggestion(top: string, writes: FileWrite[], agent: string | undefined | null, title: string): Promise<PathPublishResult> {
+  const co = agent === null ? null : agentAuthor(agent)
   const what = title.replace(/\s+/g, ' ').trim().slice(0, 60)
-  return publishWrites(top, writes, (rels) => `제안 받기: ${what || path.basename(rels[0] ?? '')}\n\nCo-Authored-By: ${co.name} <${co.email}>`)
+  return publishWrites(top, writes, (rels) => `제안 받기: ${what || path.basename(rels[0] ?? '')}${co ? `\n\nCo-Authored-By: ${co.name} <${co.email}>` : ''}`)
 }

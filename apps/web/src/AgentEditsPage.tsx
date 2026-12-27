@@ -4,13 +4,14 @@ import { useConceptRender } from './conceptRender'
 import { useEditRender } from './editRender'
 import { onlySpacing, paintDiff } from './diffPaint'
 import { ObsidianMarkdown, type RenderOptions } from './ObsidianMarkdown'
-import { claimLinks, splitNoteFixes } from '@rw/core'
+import { claimLinks } from '@rw/core'
 import { isInfo } from '@rw/core/contract/conceptInfo'
 import { ClaimSources } from './ClaimSources'
 import { InfoEdit, InfoText } from './ConceptInfoDiff'
 import { agentChatsApi, agentEditsApi, commentsApi, ConflictError, type CommentEntry, type EditAction, type EditAsk, type EditAttempt, type EditHunk, type EditReview, type EditTarget } from './api'
 import { ComposeBox, SayCard } from './parts/Conversation'
-import { talksOf, talkTurn, talkWhen } from './editTalk'
+import { answerText, talksOf, talkTurn, talkWhen } from './editTalk'
+import { countOf, openKeys } from './reviewItems'
 import { MemoText } from './memo'
 import { plural, t } from './i18n'
 import { MoreMenu } from './parts/MoreMenu'
@@ -41,6 +42,7 @@ import { Banner } from './parts/Banner'
  * 10/13 시안: 바뀐 곳은 문단 하나씩 전 · 후 · 검토 세 칸의 표 줄이고, 든 절마다 헤더 줄로 묶는다. 바뀐 낱말은 칠하고(diffPaint),
  * 줄을 누르면 앞뒤 문단 펼치기 단추가 보인다. 노트 이름은 고르는 탭에만 둔다.
  * 10/14 사용자 결정: 연구노트의 고침은 프로젝트마다 "고침 검토" 갈래 화면(#/r/<연구>/edits, rid를 넘김)에서 그 프로젝트 것만 본다.
+ * 12/27: 바뀐 곳 하나를 「제안」, 되돌리기를 「거절」이라고 부르고 제안마다 하나로 센다 (문서 옆 「수정 검토」 칸과 같게).
  * 모든 프로젝트를 모은 화면은 없다. 전역 #/review는 개념노트(scope=library)만 보인다.
  */
 export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?: string; rid?: string; version: number; onSaved(msg: string): void }) {
@@ -93,14 +95,14 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
           {list && <SuggestionsSection list={list.suggestions} rid={rid} />}
           {list && (
             <section className="ae-sec" data-ui="검토할 노트">
-              <h2 className="ae-h">{t('검토할 노트', 'Notes to review')} {list.reviews.length > 0 && <span className="rail-count">{list.reviews.length}</span>}</h2>
+              <h2 className="ae-h">{t('노트에 반영된 제안', 'Suggestions already in the note')} {list.reviews.length > 0 && <span className="rail-count">{countOf([], list.reviews)}</span>}</h2>
               {list.reviews.length === 0 && <p className="muted">{t('지금 검토할 수정이 없습니다.', 'No edits to review right now.')}</p>}
               {/* 10/19 결정 "수정 검토 두 표": 위 표는 노트마다 한 줄, 줄을 누르면 아래 표가 그 노트의 바뀐 곳 */}
               {list.reviews.length > 0 && (
                 <div className="ae-notes-wrap">
                   <table className="ae-notes-table" data-ui="검토할 노트 표">
                     <thead><tr>
-                      <th>{t('노트', 'Note')}</th><th className="ae-col-topic">{t('주제', 'Topic')}</th>{rid && <th className="ae-col-topic">{t('출처', 'Source')}</th>}<th>{t('에이전트', 'Agent')}</th><th className="ae-col-when">{t('고친 때', 'Edited')}</th><th className="num">{t('변경사항', 'Changes')}</th>
+                      <th>{t('노트', 'Note')}</th><th className="ae-col-topic">{t('주제', 'Topic')}</th>{rid && <th className="ae-col-topic">{t('출처', 'Source')}</th>}<th>{t('에이전트', 'Agent')}</th><th className="ae-col-when">{t('고친 때', 'Edited')}</th><th className="num">{t('제안', 'Suggestions')}</th>
                     </tr></thead>
                     <tbody>
                       {list.reviews.map((r) => (
@@ -121,7 +123,7 @@ export function AgentEditsPage({ selected, rid, version, onSaved }: { selected?:
                   </table>
                 </div>
               )}
-              <LeftDrafts match={(tg) => (tg.kind === 'note' ? tg.rid === rid : !rid)} open={list.reviews.map((r) => r.key)} />
+              <LeftDrafts match={(tg) => (tg.kind === 'note' ? tg.rid === rid : !rid)} open={openKeys(list.reviews, list.suggestions)} />
               {key && row && <ReviewOf key={key} k={key} raw={raw} version={version} stamp={`${row.updated}|${row.changes}`} onChanged={load} onSaved={onSaved}
                 view={isMarkdown(row.target) && (
                   <Segmented className="ae-view" role="radiogroup" aria-label={t('보기', 'View')} data-ui="고침 보기 고르기">
@@ -240,8 +242,8 @@ function ReviewOf({ k, raw, version, stamp, view, onChanged, onSaved }: { k: str
     <div className="ae-review">
       {/* 아래 표의 머리: 이 자리가 무엇인지 · 바뀐 곳 수 · 보기 | 원문. 노트 이름은 위 표의 고른 줄에 있어 되풀이하지 않는다 (10/20 피드백) */}
       <div className="ae-review-head" data-ui="바뀐 곳 머리">
-        <b>{t('이 노트에서 변경사항', 'Changes in this note')}</b>
-        <span className="muted">{t(`묶음 ${bundles.length} · 변경사항 ${rv.hunks.length}`, `${plural(bundles.length, 'group')} · ${rv.hunks.length} changed`)}</span>
+        <b>{t('이 노트의 제안', 'Suggestions in this note')}</b>
+        <span className="muted">{t(`묶음 ${bundles.length} · 제안 ${rv.hunks.length}`, `${plural(bundles.length, 'group')} · ${plural(rv.hunks.length, 'suggestion')}`)}</span>
         <span className="sp" />
         {view}
       </div>
@@ -250,7 +252,7 @@ function ReviewOf({ k, raw, version, stamp, view, onChanged, onSaved }: { k: str
       {bundles.map((x) => (
       <section key={x.b.id} className="ae-table" data-ui="고침 비교" data-ui-item={rv.title}>
       <BundleHead x={x} busy={busy} onAct={(b, action) => void run((v) => agentEditsApi.decideBundle(k, v.hash, b.id, action))} />
-      {x.open && <div className="ae-rows-table" role="table" aria-label={t('변경사항', 'Changes')}>
+      {x.open && <div className="ae-rows-table" role="table" aria-label={t('제안', 'Suggestions')}>
         <div className="ae-head" role="row">
           <span />
           <span role="columnheader">{t('전', 'Before')}</span>
@@ -359,7 +361,7 @@ function HunkRow({ rv, h, onGoto, picked, expanded, busy, render, raw, talks, ta
             {talks && <TalkButton talks={talks} on={talking} onClick={onTalk} />}
             <MoreMenu disabled={busy} items={[
               { label: t('수정', 'Edit'), lead: <span className="ico">{Icon.pencil}</span>, ui: '고치기 버튼', onClick: () => edit.write(h.current) },
-              { label: t('되돌리기', 'Revert'), lead: <span className="ico">{Icon.revert}</span>, ui: '되돌리기 버튼', tip: t('이 부분만 수정 전 글로', 'Put back the text from before the edit, for this part only'), onClick: () => void onAct(h, 'revert') },
+              { label: t('거절', 'Reject'), lead: <span className="ico">{Icon.x}</span>, ui: '되돌리기 버튼', tip: t('이 부분만 수정 전 글로 되돌립니다', 'Put back the text from before the edit, for this part only'), onClick: () => void onAct(h, 'revert') },
             ]} />
             <IconButton disabled={busy} data-ui="승인 버튼" data-tip={t('승인', 'Approve')} aria-label={t('승인: 이 고침을 받아들입니다 (파일은 그대로)', 'Approve: accept this edit (the file stays as it is)')} onClick={() => void onAct(h, 'accept')}>{Icon.approve}</IconButton>
           </>}
@@ -383,8 +385,6 @@ function TalkButton({ talks, on, onClick }: { talks: CommentEntry[]; on: boolean
     </IconButton>
   )
 }
-
-/** ⋯ 메뉴: 고치기 · 되돌리기 */
 
 /**
  * 바뀐 곳 아래의 대화 (10/14 시안, 피드백과 같은 부품): 내 질문 · 수정은 오른쪽, 에이전트의 답은 왼쪽.
@@ -433,12 +433,6 @@ function Talk({ rv, h, talks, busy, onAct, onAsk }: { rv: EditReview; h: EditHun
       </ComposeBox>
     </div>
   )
-}
-
-/** 수정의 답은 before/after 고침을 빼고 설명만 (고친 글은 위 후 칸에 보인다) */
-function answerText(body: string): string {
-  const { text, fixes } = splitNoteFixes(body)
-  return fixes.length ? `${text.trim()}\n\n${t(`(고침 ${fixes.length}곳은 위 후 칸에 반영)`, `(${plural(fixes.length, 'change')} shown in the After column above)`)}`.trim() : body
 }
 
 /** 서버는 세계 표준시로 적는다. 이 컴퓨터의 시각으로 보인다 */

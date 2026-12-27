@@ -1,4 +1,4 @@
-// 수정 검토의 묶음 머리와 오른쪽 사이드바의 수 (12/23): 머리에 대화 · 차례 · 수 · 까닭이 보이고, 사이드바는 묶음마다 하나로 센다
+// 수정 검토의 묶음 머리와 오른쪽 사이드바의 수 (12/23): 머리에 대화 · 차례 · 수 · 까닭이 보이고, 사이드바는 제안마다 하나로 센다 (12/27)
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -7,7 +7,7 @@ import type { EditList } from '@rw/core/contract/agentEdits'
 import type { EditHunk, EditReview, EditReviewRow, EditSuggestion } from './api'
 import { BundleHead, useBundles } from './EditBundles'
 import { qk } from './queries'
-import { useReviewItems } from './ReviewPane'
+import { useReviewCount } from './reviewData'
 
 const target = { kind: 'note' as const, rid: 'p', file: 'workbench/notes/talk/note.md' }
 vi.mock('./suggestionView', async (orig) => ({ ...(await orig<typeof import('./suggestionView')>()), useSuggestionReview: () => ({ target: { scope: 'p' }, order: [], focus: null, nonce: 0 }), inReviewTarget: () => true }))
@@ -34,7 +34,7 @@ describe('묶음 머리', () => {
   const heads = (html: string) => html.split('<div class="eb-head').slice(1)
   it('수와 까닭이 보이고, 첫 묶음만 펼쳐져 있다', () => {
     const html = render(<Heads />)
-    expect(html).toContain('변경사항 2')
+    expect(html).toContain('제안 2')
     expect(html).toContain('Filled the table')
     expect(html).toContain('이전 수정')
     expect(html.match(/aria-expanded="true"[^>]*aria-label="묶음 접기/g)).toHaveLength(1)
@@ -48,10 +48,10 @@ describe('묶음 머리', () => {
 })
 
 describe('오른쪽 사이드바의 수', () => {
-  it('제안의 수와 묶음의 수를 더한다 (문단의 수가 아니다)', () => {
+  it('아직 넣지 않은 제안과 이미 들어간 고침을 하나씩 센다 (묶음의 수가 아니다)', () => {
     const row: EditReviewRow = { key: 'k', target, title: 'Talk', since: rv.since, updated: rv.updated, agents: ['claude'], changes: 12, bundles: 2 }
     const s: EditSuggestion = { id: 's1', key: 'k', target, title: 'Talk', before: 'A', after: 'B', at: rv.since }
-    const Count = () => <i>{useReviewItems().count}</i>
-    expect(render(<Count />, { reviews: [row], attempts: [], suggestions: [s] })).toBe('<i>3</i>')
+    const Count = () => <i>{useReviewCount().count}</i>
+    expect(render(<Count />, { reviews: [row], attempts: [], suggestions: [s] })).toBe('<i>13</i>')
   })
 })

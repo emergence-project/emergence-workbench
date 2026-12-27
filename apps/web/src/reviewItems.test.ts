@@ -1,0 +1,63 @@
+// 「수정 검토」의 한 목록 (12/27): 아직 넣지 않은 제안과 이미 들어간 고침을 함께 세고, 본문의 차례로 번호를 매기고, 한 차례의 것끼리 묶는다
+import { describe, expect, it } from 'vitest'
+import type { EditHunk, EditReview, EditSuggestion } from './api'
+import { pairBlocks, segmentsOf, weavable } from './diffWeave'
+import { countOf, groupsOf, heldKey, inOrder, itemsOf, nextOf, openKeys } from './reviewItems'
+
+const target = { kind: 'note' as const, rid: 'p', file: 'workbench/notes/n/note.md' }
+const hunk = (id: string, base: string, current: string): EditHunk => ({ id, b0: 0, b1: 1, c0: 0, c1: 1, base, current })
+const review = (hunks: EditHunk[], bundles: EditReview['bundles']): EditReview => ({ key: 'k', target, title: 'N', hash: 'h', since: '', updated: '', agents: [], notes: [], hunks, bundles })
+const held = (id: string, chat: string | undefined, at: string): EditSuggestion => ({ id, key: 'k', target, title: 'N', before: `${id} 전`, after: `${id} 후`, at, ...(chat && { chat }) })
+const rv = review([hunk('0', '가', '가 고침'), hunk('1', '', '새 문단'), hunk('2', '나', '나 고침')], [
+  { id: 'c1|1', kind: 'chat', chat: 'c1', at: '2026-12-27T08:00:00.000Z', notes: [], hunks: ['0', '1'] },
+  { id: 'c1|2', kind: 'chat', chat: 'c1', at: '2026-12-27T09:00:00.000Z', notes: [], hunks: ['2'] },
+])
+
+describe('제안 목록', () => {
+  it('제안마다 하나로 센다: 묶음이나 노트의 수가 아니다', () => {
+    expect(countOf([held('a', 'c1', '')], [{ changes: 3 }, { changes: 2 }])).toBe(6)
+  })
+  it('번호는 본문의 차례이고, 본문에 없는 것은 온 차례로 뒤에 온다', () => {
+    const items = itemsOf([held('a', undefined, ''), held('b', undefined, '')], [rv]), [e0, e1, e2] = items.slice(2).map((x) => x.id)
+    expect(inOrder(items, [e1!, 'b', e0!]).map((x) => x.id)).toEqual([e1, 'b', e0, 'a', e2])
+  })
+  it('하나를 정해 자리 번호가 당겨져도 남은 고침의 이름은 그대로다', () => {
+    const name = (r: EditReview) => new Map(itemsOf([], [r]).map((x) => [x.after, x.id]))
+    const later = review([hunk('0', '', '새 문단'), hunk('1', '나', '나 고침')], [])
+    for (const [after, id] of name(later)) expect(name(rv).get(after)).toBe(id)
+  })
+  it('한 대화의 같은 차례에 낸 제안은 노트에 들어갔든 아니든 한 묶음이다', () => {
+    const items = itemsOf([held('a', 'c1', '2026-12-27T08:30:00.000Z'), held('b', 'c2', '2026-12-27T08:30:00.000Z'), held('c', 'c2', '2026-12-27T08:31:00.000Z'), held('d', undefined, '')], [rv])
+    expect(groupsOf(items).map((g) => g.items.map((x) => x.after))).toEqual([['a 후', '가 고침', '새 문단'], ['b 후', 'c 후'], ['d 후'], ['나 고침']])
+    expect(groupsOf(items)[0]).toMatchObject({ chat: 'c1', bundles: [{ b: { id: 'c1|1' } }] })
+  })
+  it('정한 뒤에는 바로 뒤의 제안으로, 끝이었으면 앞의 제안으로 간다', () => {
+    const flat = ['a', 'b', 'c'].map((id) => ({ id }))
+    expect(nextOf(flat, ['a'])).toBe('b')
+    expect(nextOf(flat, ['c'])).toBe('b')
+    expect(nextOf(flat, ['a', 'b'])).toBe('c')
+    expect(nextOf(flat, ['a', 'b', 'c'])).toBeNull()
+  })
+  it('기다리는 제안에 고쳐 쓰던 글은 남은 글로 보이지 않는다', () => {
+    const s = held('a', undefined, '')
+    expect(openKeys([rv], [s])).toEqual(['k', heldKey(s)])
+  })
+})
+
+const words = (s: string) => s.split(' ')
+describe('본문에 섞어 보이기', () => {
+  it('바뀐 구간: 바꿈 · 더하기 · 빼기', () => {
+    expect(segmentsOf({ a: [false, true, false, true], b: [false, true, true, false] })).toEqual([{ a0: 1, a1: 2, b0: 1, b1: 3 }, { a0: 3, a1: 4, b0: 4, b1: 4 }])
+    expect(segmentsOf({ a: [false], b: [false] })).toEqual([])
+  })
+  it('절반 넘게 바뀌면 섞지 않되, 글이 그대로 남고 더하기만 했으면 섞는다', () => {
+    expect(weavable({ a: [true, true, false], b: [true, true, false] })).toBe(false)
+    expect(weavable({ a: [false, false, false], b: [false, false, false, true, true, true, true] })).toBe(true)
+  })
+  it('닮은 문단끼리 짝짓고, 새 문단과 지운 문단은 제자리에 홀로 둔다', () => {
+    const a = [words('a b c d'), words('x y z w')], b = [words('a b c e'), words('p q r s'), words('x y z w')]
+    expect(pairBlocks(a, b)).toEqual([[0, 0], [-1, 1], [1, 2]])
+    expect(pairBlocks([words('a b c')], [words('p q r')])).toEqual([[0, -1], [-1, 0]])
+    expect(pairBlocks([], [words('p')])).toEqual([[-1, 0]])
+  })
+})

@@ -3,7 +3,9 @@
 /** Markdown 기호와 빈칸을 뺀 글자. 대충 적은 글의 기호(=> · - 등)는 그려진 글에도 그대로 남으므로 양쪽을 같은 식으로 뺀다 */
 const plain = (text: string) => text.replace(/[#>*_`[\]()!-]/g, ' ').replace(/\s+/g, '')
 
-/** 수식 자리 표시: 그려진 수식의 글은 원문과 달라 견주지 않고, 수식 앞뒤의 글 조각이 차례대로 있는지만 본다 */
+/** 그린 글이 원문과 달라 견주지 않는 것: 수식, 그리고 인용 [@키] · 각주 ^[글] · 넣은 것 ![[이름]] · 링크 [[대상|이름]] · 주소 · `경로` (12/27) */
+const UNLIKE = /\$\$[\s\S]*?\$\$|\$[^$\n]*\$|\\\(.*?\\\)|\[[^\]\n]*@[^\]\n]*\]|\^\[[^\]\n]*\]|!?\[\[[^\]\n]*\]\]|\]\([^)\n]*\)|`[^`\n]*`/
+/** 그 자리 표시: 앞뒤의 글 조각이 차례대로 있는지만 본다 */
 const GAP = '\u0000'
 
 /**
@@ -11,7 +13,7 @@ const GAP = '\u0000'
  * 그 안에 수식이 끼어 있으면 수식 자리에서 조각으로 나뉜다 (12/1: 앞머리에 수식이 든 문단을 찾지 못해 표시가 본문 맨 위로 갔다)
  */
 export function placeKey(md: string): string {
-  const parts = md.split(/\$\$[\s\S]*?\$\$|\$[^$\n]*\$|\\\(.*?\\\)/).map(plain).filter(Boolean)
+  const parts = md.split(UNLIKE).map(plain).filter(Boolean)
   const out: string[] = []
   let left = 24
   for (const part of parts) {

@@ -1,5 +1,12 @@
-import type { CommentEntry } from './api'
-import type { EditHunk } from './api'
+import { splitNoteFixes } from '@rw/core'
+import type { CommentEntry, EditHunk } from './api'
+import { plural, t } from './i18n'
+
+/** 의견의 답은 before/after 고침을 빼고 설명만: 고친 글은 그 제안의 글에 보인다 */
+export function answerText(body: string): string {
+  const { text, fixes } = splitNoteFixes(body)
+  return fixes.length ? `${text.trim()}\n\n${t(`(고친 ${fixes.length}곳은 위 제안의 글에 있습니다)`, `(${plural(fixes.length, 'change')} shown in the suggestion above)`)}`.trim() : body
+}
 
 /**
  * 고침 검토의 바뀐 곳에서 묻기 (10/14): 노트 기록 가운데 그 바뀐 곳에서 물은 것(edit 표시)을 고른다.
