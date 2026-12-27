@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { CHAT_ENVS, type ChatEnv } from '@rw/core'
+import { CHAT_ENVS, shellSegments, shellWords, type ChatEnv } from '@rw/core'
 import { EnvBlocked } from '@rw/core/contract/envFolders'
 import { siteOf } from './envNet.js'
 import { writeAtomic } from './fsutil.js'
@@ -30,12 +30,25 @@ const PIP_SAY = 'pip could not read the package index. In this sandbox that is u
 const TRUST_SAY = 'The sandbox does not let programs ask the macOS certificate service, so this program could not check the certificate (the site itself is not refused). For Python packages, check with the bundled certificates instead: add --use-deprecated=legacy-certs to pip (pip 24.2 or later), or install with uv. Never turn certificate checking off. For another program, tell the user.'
 
 export type BlockedKind = ChatEnv
-/** 앱의 도구가 맡는 일 (명령 → 도구). 대화 종류마다 있는 도구만 */
+/** 앱의 도구가 맡는 일 (실제로 돈 git · gh 조각 → 도구). 대화 종류마다 있는 도구만 */
 const APP_TOOLS: Record<BlockedKind, readonly (readonly [RegExp, string])[]> = {
-  app: [[/\bgh\s+pr\s+merge\b/, 'app_merge'], [/\bgh\s+pr\s+close\b/, 'pr_close'], [/\bgh\s+(pr\s+checks|run)\b/, 'app_checks'], [/\bgit\s+push\b|\bgh\s+pr\s+create\b/, 'app_submit'], [/\bgit\s+(fetch|pull)\b/, 'app_sync']],
-  central: [[/\bgit\s+(fetch|pull)\b/, 'repos_pull'], [/\bgh\s+pr\s+close\b/, 'pr_close'], [/\bgh\s/, 'gh_read']],
-  project: [[/\bgit\s+push\b|\bgh\s+pr\b/, 'confirm_ask']],
+  app: [[/^gh pr merge\b/, 'app_merge'], [/^gh pr close\b/, 'pr_close'], [/^gh (pr checks|run)\b/, 'app_checks'], [/^git push\b|^gh pr create\b/, 'app_submit'], [/^git (fetch|pull)\b/, 'app_sync'], [/^gh /, 'gh_read']],
+  central: [[/^git (fetch|pull)\b/, 'repos_pull'], [/^gh pr close\b/, 'pr_close'], [/^gh /, 'gh_read']],
+  project: [[/^git push\b|^gh pr\b/, 'confirm_ask']],
 }
+/** 줄에서 git · gh 를 돌리는 조각만: 찾는 말이나 커밋 글에 든 낱말로 엉뚱한 도구를 권하지 않는다 (12/27 검토) */
+const ranGit = (command: string): string[] => shellSegments(command).map((s) => {
+  const w = shellWords(s.replace(/^[\s({!]+|[\s)}]+$/g, ''))
+  // 앞말과, env · timeout · command 에 붙은 옵션 · 시간(60 · 1.5m)을 건너뛴다
+  let at = 0, wraps = false
+  for (; at < w.length; at++) {
+    const x = w[at]!, name = path.basename(x)
+    if (/^(?:env|g?timeout|command|sudo)$/.test(name)) { wraps = true; continue }
+    if (!/^(?:[A-Za-z_]\w*=.*|do|then|else|if|while|until|time|!)$/s.test(x) && !(wraps && /^(?:-.*|\d+(?:\.\d+)?[smhd]?)$/s.test(x))) break
+  }
+  const prog = path.basename(w[at] ?? '')
+  return /^(?:git|gh)$/.test(prog) ? [prog, ...w.slice(at + 1)].join(' ') : ''
+}).filter(Boolean)
 
 /** 보일 수 있는 경로 꼴만: 제어 문자 · 보이지 않는 글자가 들었거나 너무 길면 자리로 보지 않는다 */
 const PATH_MAX = 300
@@ -82,7 +95,7 @@ export function routeFor(o: BlockedStep): { place: string; log?: string | undefi
   const refused = shellRefused(o.text) || netRefused(o.text)
   if (!refused && !signInRefused(o.text)) return undefined
   const at = placeIn(o.text), host = shellRefused(o.text) ? undefined : hostIn(o.text) ?? hostIn(o.command)
-  const tool = APP_TOOLS[o.kind].find(([re]) => re.test(o.command))?.[1]
+  const ran = ranGit(o.command), tool = APP_TOOLS[o.kind].find(([re]) => ran.some((x) => re.test(x)))?.[1]
   const place = at ?? host ?? ''
   // 잠긴 지침: 셸의 오류는 상대 경로만 적을 때가 많다. 오류 줄에 그 파일이 적혔을 때만 본다
   const words = shellRefused(o.text) ? (o.text.split(/\\n|\n/).find(shellRefused) ?? '').toLowerCase().split(/[\s'"`:]+/).map((x) => x.replace(/^(?:\.\/)+/, '')) : []
