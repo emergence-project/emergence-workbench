@@ -317,6 +317,9 @@ export class ReviewChats extends FeedbackChats {
       const secondSaid = await one(confirmPrompt(diff, ledger, first.found, o)), { found, severe } = findingsOf(secondSaid, key)
       // 첫 단계의 심각은 확인 단계가 빼도 남는다: 합쳐도 되는지는 사용자가 카드에서 본다. 중앙도 그 줄을 받는다 (12/27)
       const doubt: ReviewDoubt = { unread: severe === null ? [...lost, secondSaid] : lost, dropped: first.found.filter((l) => SEVERE_LINE.test(l) && !found.includes(l)) }
+      // 줄었는지는 수로 정한다: 줄의 꼴은 무엇이 빠졌는지 보이는 데만 쓴다. 한쪽 수를 모르면 unread가 알린다
+      const less = first.severe !== null && severe !== null ? first.severe - severe : 0
+      if (less > 0 && !doubt.dropped.length) doubt.dropped.push(t(`심각 ${less}건이 확인 단계에서 빠졌고 그 줄은 읽지 못함`, `${less} severe findings were dropped by the confirming step and their lines could not be read`))
       return { found, severe: first.severe === null || severe === null ? null : Math.max(first.severe, severe), doubt }
     })
       .then(({ found, severe, doubt, used, by }) => {

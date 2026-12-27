@@ -222,6 +222,32 @@ describe('깊은 검토와 보류', () => {
     chats.stopAll()
   })
 
+  // 12/27 독립 검토의 지적: 심각이 줄었는지는 줄의 꼴이 아니라 두 단계의 수로 정한다
+  it.each([
+    ['심각 표시가 없는 줄', '버그 · a.ts:1 · 큰 것\n판정 · KEY · 심각 1'],
+    ['심각 뒤에 점이 없는 줄', '버그 · 심각 a.ts:1 · 큰 것\n판정 · KEY · 심각 1'],
+    ['종류 칸 뒤에 공백이 더 있음', '버그   · 심각 · a.ts:1 · 큰 것\n판정 · KEY · 심각 1'],
+    ['종류 칸 안에 공백이 있음', '버그 (권한) · 심각 · a.ts:1 · 큰 것\n판정 · KEY · 심각 1'],
+    ['점 둘레에 공백이 없음', '버그·심각·a.ts:1·큰 것\n판정 · KEY · 심각 1'],
+  ])('꼴이 조금 다른 심각도 확인 단계에서 빠지면 조용히 끝나지 않는다: %s', async (_n, first) => {
+    const { chats, kid } = await make()
+    answers = [first, '없음\n판정 · KEY · 심각 0']
+    await chats.startReview({ id: kid.id })
+    await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('it is NOT clean'))
+    expect(centralPrompts().at(-1)).toContain('큰 것')
+    expect(centralPrompts().at(-1)).not.toMatch(/found nothing|app_merge again/)
+    chats.stopAll()
+  })
+
+  it('심각의 수는 줄었는데 빠진 줄을 찾지 못하면, 수만이라도 중앙에 알린다', async () => {
+    const { chats, kid } = await make(), line = '버그 · 심각 · a.ts:1 · 큰 것'
+    answers = [`${line}\n${line}\n판정 · KEY · 심각 2`, `${line}\n판정 · KEY · 심각 1`]
+    await chats.startReview({ id: kid.id })
+    await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain(line))
+    expect(centralPrompts().at(-1)).toContain('심각 1건이 확인 단계에서 빠졌고 그 줄은 읽지 못함')
+    chats.stopAll()
+  })
+
   // 12/27 피드백: 피드백 대화의 검토는 파일마다 앞 6,000자만 보고, 잘린 것을 아무도 몰랐다
   it('피드백 대화도 PR 끝 커밋의 바뀐 코드를 전부 본다. 카드 없이 합치는 근거로는 남기지 않는다', async () => {
     const text = `diff --git a/big.ts b/big.ts\n--- a/big.ts\n+++ b/big.ts\n@@ -1 +1 @@\n${'+line\n'.repeat(3000)}+the last line\n`

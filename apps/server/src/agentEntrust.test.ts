@@ -106,6 +106,11 @@ describe('조각의 대화', () => {
       runner.side = async () => '[]'
       await chats.entrust.review(id)
       await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [], doubt: expect.stringContaining('판정을 읽지 못함') }))
+      // 확인 단계가 뺀 심각도 지적 없음과 다르다
+      let n = 0
+      runner.side = async (o) => (n++ ? clean(o) : (await clean(o)).replace('없음', '버그 · 심각 · a.ts:1 · 큰 것').replace(/0$/, '1'))
+      await chats.entrust.review(id)
+      await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toEqual({ running: false, found: [], doubt: '확인 단계가 뺀 심각한 지적 1개: 버그 · 심각 · a.ts:1 · 큰 것' }))
       runner.side = async () => { throw new Error('모델 오류') }
       await chats.entrust.review(id)
       await vi.waitFor(() => expect(chats.entrust.reviewed(id)).toMatchObject({ running: false, error: '모델 오류' }))
