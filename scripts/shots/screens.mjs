@@ -221,9 +221,9 @@ export const DEFAULT_SCREENS = [
   // 카드를 누르면 화면을 옮기지 않고 그 대화를 옆에 둔 채 크게 (명세 124)
   ['agent-output-big', '#/agent/{done}', '크게 보기 본문', '[data-ui="대화 작업물"] [data-ui="작업물 카드"]'],
   ['agent-answer-steps', '#/agent/{done}', '중간 보고', '과정 표시'],
-  // 과정의 도구 줄까지 펼침: 도구가 하는 일의 이름 (12/27 시안 A, ToolName.tsx)
-  ['agent-tool-names', '#/agent/{done}', '도구 줄', ['과정 표시', '도구 줄 펼치기']],
   ['dark-agent-answer', '#/agent/{done}', '에이전트 답'],
+  // 과정의 도구 줄까지 펼침: 도구가 하는 일의 이름 (12/27 시안 A, ToolName.tsx). 앞 그림이 펼쳐 둔 과정을 다시 접지 않게 닫힌 것만 누른다
+  ['agent-tool-names', '#/agent/{done}', '도구 줄', ['[data-ui="과정 표시"][aria-expanded="false"]', '도구 줄 펼치기']],
   // 확인하지 않은 대화 (11/16 피드백): 본 기록을 비우고 계획 대화를 열어, 끝난 두 대화의 줄 앞 주황 점 · 「내 차례 3」 · 레일 배지 (shots.mjs가 비운다)
   ['agent-unseen', '#/agent/{chat}', '대화 목록'],
   // 대화 목록 쪽의 보관함 (12/16 사용자 결정): 사이드바 「대화 목록」 줄로 연 가운데 쪽에서 머리줄의 보관함 아이콘을 켠 모양, 제목 「보관함 n」 (shots.mjs가 끝난 대화 하나를 보관했다가 되돌린다)
