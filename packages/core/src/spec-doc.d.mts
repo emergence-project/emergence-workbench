@@ -55,7 +55,9 @@ export interface SpecCondition {
   done: boolean
 }
 /** 사용자가 답할 물음. options의 첫째가 추천이다 */
-export interface SpecQuestion { id: string | null; text: string; answer: string | null; background: string | null; options: { name: string; text: string | null }[] }
+export interface SpecQuestion { id: string | null; text: string; answer: string | null; background: string | null; options: AskOption[]; /** 여럿을 함께 고르는 물음 */ multi?: boolean | undefined }
+/** 선택지 하나. 장점 · 단점 · 영향은 글에 적힌 것만 있다 */
+export interface AskOption { name: string; text: string | null; pros?: string | undefined; cons?: string | undefined; effect?: string | undefined }
 export interface SpecAgent { pr: number; branch: string; where: 'app' | 'outside'; /** 앱 고치기 대화 id의 뒤 8자 */ chat: string | null; name: string | null }
 export interface SpecDoc {
   file: string
@@ -121,6 +123,8 @@ export function sameCompared(a: string, b: string): boolean
 export function unfenced(body: string): string[]
 export function firstHeading(body: string): string | null
 export function questionLines(text: string): SpecQuestion[]
+/** 물음 아래의 줄: 「승인할 내용」의 줄 수에 세지 않는다 */
+export const ASK_LINE: RegExp
 export function goalId(v: string | null | undefined): string | null
 export function branchAgent(branch: string): Pick<SpecAgent, 'where' | 'chat' | 'name'>
 /** PR 하나가 맡은 명세와 단위 (예: 「PR 4」). 단위를 적지 않은 줄도 읽는다 */

@@ -50,16 +50,16 @@ export function openShell(pty: PtyModule, cwd: string, size: { cols: number; row
 }
 
 /**
- * 다른 기기의 ssh 주소. 앱이 아는 것은 기기의 이름(호스트 이름)과, 서버로 정한 기기의 Tailscale 주소뿐이다:
- * 서버면 그 주소, 아니면 서버와 같은 tailnet의 그 이름, 서버를 정하지 않았으면 같은 네트워크의 이름(.local). 주소로 쓸 수 없는 이름이면 null
+ * 다른 기기의 ssh 주소: 서버로 정한 기기면 그 Tailscale 주소, 아니면 Tailscale이 아는 그 기기의 주소(found, phone.ts tailnetHost).
+ * 찾지 못했으면 이름으로 짐작한다: 서버와 같은 tailnet의 그 이름, 서버를 정하지 않았으면 같은 네트워크의 이름(.local). 주소로 쓸 수 없는 이름이면 null
  */
-export function sshHost(name: string, server: { machine: string; url: string } | null): string | null {
+export function sshHost(name: string, server: { machine: string; url: string } | null, found: string | null = null): string | null {
   let host: string
   let at = ''
   try { at = server ? new URL(server.url).hostname : '' } catch { /* 주소가 아니다 */ }
   const tail = /^[^.]+\.(.+\.ts\.net)$/.exec(at)?.[1]
   if (server?.machine === name && at) host = at
-  else host = `${name.replace(/\.local$/i, '').toLowerCase()}.${tail ?? 'local'}`
+  else host = found ?? `${name.replace(/\.local$/i, '').toLowerCase()}.${tail ?? 'local'}`
   // -로 시작하는 이름은 ssh의 옵션이 된다
   return /^[a-z0-9][a-z0-9.-]*$/i.test(host) ? host : null
 }

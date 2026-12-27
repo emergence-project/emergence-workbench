@@ -56,7 +56,7 @@ async function rowOf(g: ErrorGroup, fixes: Fixes): Promise<ErrorRow & { again: n
 
 const KIND: Record<ErrorKind, string> = { chat: '대화', server: '서버', job: '자동 작업', process: '앱 프로세스' }
 const pad = (n: number) => String(n).padStart(2, '0')
-const when = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}` }
+export const when = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}` }
 const stateText = (r: ErrorRow & { again: number }): string => ({
   again: `재발: #${r.pr}로 고친 뒤 ${r.again}번`, fixed: `수정 #${r.pr}`, reported: '보고함', candidate: '피드백 후보', open: '',
 })[r.state]

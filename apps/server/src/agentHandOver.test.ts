@@ -136,11 +136,11 @@ describe('다른 에이전트로 넘기기 (C13)', () => {
   // Codex가 작업 폴더 안에서 하는 일은 자기 샌드박스가 정하고 앱의 판정을 거치지 않는다: 여기서는 앱이 적는 칸만 잰다
   it('이은 대화의 권한 칸(mode · auto)은 앞 대화와 Codex 설정 가운데 좁은 쪽이고, 늘 허락은 옮기지 않는다', async () => {
     const { chats, next } = make(); next.set(CODEX)
-    const c = await limited(chats, { more: { mode: 'edit', modeBy: 'pick', auto: { read: true, run: false, web: false }, alwaysKeys: [{ key: 'run:curl', label: 'curl' }], riskOk: 'abc' } })
+    const c = await limited(chats, { more: { mode: 'edit', modeBy: 'pick', auto: { read: true, run: false, web: false }, alwaysKeys: [{ key: 'run:curl', label: 'curl' }], riskOk: 'abc', closeOk: [{ number: 3, head: 'abc' }] } })
     const r = await heir(chats, c)
     expect(r.mode).toBe('edit')
     expect(autoOf(r)).toMatchObject({ run: false, web: false })
-    expect([r.alwaysKeys, r.riskOk, c.riskOk]).toEqual([undefined, undefined, undefined])
+    expect([r.alwaysKeys, r.riskOk, c.riskOk, r.closeOk, c.closeOk]).toEqual([undefined, undefined, undefined, undefined, undefined])
     const own = { folders: [{ path: '/far', access: 'read' as const }], sites: ['example.org'] }
     const m = make(); m.next.set(CODEX)
     const w = await limited(m.chats, { more: { own, refused: [{ want: 'read', place: '/no' }], items: [{ kind: 'env', at: '', id: 'k', want: 'read', place: '/far/b', why: 'x' }, { kind: 'account', at: '', id: 'm', why: 'x', from: { id: 'default', name: 'a' }, to: { id: 'b', name: 'b', cost: 'c' } }] } }), to = await heir(m.chats, w)

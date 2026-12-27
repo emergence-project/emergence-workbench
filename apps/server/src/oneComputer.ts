@@ -4,8 +4,8 @@
  * 맡음은 피드백과 같은 파일에 같은 꼴로 적는다 (feedbackClaims.ts, 개인 저장소의 feedback/handoff.yaml). 키만 일마다 다르다.
  *
  * 맡기는 두 차례에 한다: 적어 올리고(wait), SETTLE_MS가 지난 다음 차례에 다시 받아 이 컴퓨터가 남았을 때만 시작한다(mine).
- * 두 컴퓨터가 몇 초 사이로 함께 적으면 먼저 올린 쪽은 제 이름을 보지만, 합칠 때는 적은 때가 이른 쪽이 남는다 (feedbackMerge.ts).
- * 올리자마자 시작하면 둘 다 시작한다.
+ * 합칠 때는 먼저 올린 쪽이 남는다 (feedbackMerge.ts, 12/27). 옛 버전의 앱은 적은 때가 이른 쪽을 남기므로,
+ * 다른 컴퓨터가 옛 버전이면 올리자마자 시작할 때 둘 다 시작할 수 있다. 그래서 한 차례 기다린다.
  *
  * 맡은 컴퓨터가 꺼지면 CLAIM_TTL_MS 뒤 풀리고, 실패하면 release로 바로 푼다. 도는 동안에는 keep이 늘린다.
  * 서버로 정한 컴퓨터를 따로 보지 않는다: 서버가 꺼져도 다른 컴퓨터가 이어받는다.
@@ -57,7 +57,7 @@ export function oneComputer(deps: Omit<ClaimDeps, 'publish'> & Partial<Pick<Clai
   }
   return {
     async take(key) {
-      // 올렸는지 모르는 맡음은 지우고 새로 적는다: 옛 시각이 나중에 올라가면, 그사이 맡아 이미 시작한 컴퓨터를 이긴다
+      // 올렸는지 모르는 맡음은 지우고 새로 적는다: 옛 시각의 맡음을 믿고 기다림 없이 시작하지 않는다
       if (live(key)?.machine === d.machine && !sent.has(key)) await drop(key)
       if (!await pulled(key)) return 'offline'
       const had = live(key)

@@ -13,6 +13,7 @@ import { recordRows } from './recordRows.js'
 import { fold } from './recordSearch.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
+import { ACTIVITY_KINDS } from '@rw/core/contract/appHistory'
 import { registerChatTools } from './mcpChats.js'
 import { registerGuideFor } from './mcpGuide.js'
 import { registerWorkFor } from './mcpWork.js'
@@ -223,12 +224,12 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   })
   // 앱을 고치는 대화와 중앙만 (12/27): 매 차례에 넣지 않고, 오류를 다룰 때 스스로 읽는다
   if (opts.appChat || opts.central) server.registerTool('history_read', {
-    title: 'App error history',
-    description: 'Errors this app recorded on this computer: crashed agent conversations, server errors and failed automatic jobs, equal ones grouped with their count, last time and whether a pull request already fixed them. Read it when you handle an app bug, before you look for the cause. Without id: up to 10 lines; q narrows by words. With id (e-3fa9c1): that error with its text and conversations.',
-    inputSchema: { q: z.string().max(200).optional().describe('Words the error must contain'), id: z.string().max(20).optional().describe('One error, for its details') },
+    title: 'App history',
+    description: 'With activity: what changed in this app in the last 90 days, newest first, up to 10 lines (git = pull requests merged into the app, run = conversations the app opened, setting = changed settings, app = restarts and tidying); use it to see what changed around the time a problem began. Without activity: errors this app recorded on this computer: crashed agent conversations, server errors and failed automatic jobs, equal ones grouped with their count, last time and whether a pull request already fixed them. Read it when you handle an app bug, before you look for the cause. Without id: up to 10 lines; q narrows by words. With id (e-3fa9c1): that error with its text and conversations.',
+    inputSchema: { q: z.string().max(200).optional().describe('Words the error or activity must contain'), id: z.string().max(20).optional().describe('One error, for its details'), activity: z.enum(['all', ...ACTIVITY_KINDS]).optional().describe('Read activity instead of errors: all, or one kind') },
     annotations: ro,
-  }, async ({ q, id }) => {
-    const r = await get(base, f, `/api/app-history/errors?${id ? `id=${enc(id)}` : q ? `q=${enc(q)}` : ''}`)
+  }, async ({ q, id, activity }) => {
+    const r = activity ? await get(base, f, `/api/app-history/activity?${activity === 'all' ? '' : `kind=${activity}&`}${q ? `q=${enc(q)}` : ''}`) : await get(base, f, `/api/app-history/errors?${id ? `id=${enc(id)}` : q ? `q=${enc(q)}` : ''}`)
     return r.ok ? text((r.body as { text: string }).text) : r.error
   })
 

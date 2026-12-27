@@ -10,6 +10,7 @@ import { readServerConfig } from '../deviceServer.js'
 import { sameComputer } from '../hostGuard.js'
 import { t } from '../i18n.js'
 import { maskSecrets } from '../mcpCentralRead.js'
+import { tailnetHost } from '../phone.js'
 import { folderFor, foreground, loadPty, messageOf, openShell, openSsh, sshHost, startDir, TermBack, TermLog } from '../terminal.js'
 import { WorkbenchError } from '../workbench.js'
 import { startRoot } from '../workFolder.js'
@@ -41,7 +42,9 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
   const sshTo = async (name: string): Promise<{ host: string; label: string; failed: string } | string> => {
     if (process.platform === 'win32') return t('이 컴퓨터에서는 다른 기기의 터미널을 열 수 없습니다', 'Terminals on other devices do not open from this computer')
     const d = (await ctx.devicesNow?.())?.devices.find((x) => x.name === name && !x.this)
-    const host = d && sshHost(d.name, readServerConfig([ctx.opts.backup?.dir, ctx.opts.personalDir]))
+    // 예제 모드의 지어낸 기기는 실제 Tailscale에서 찾지 않는다
+    const found = d && !ctx.opts.sandbox ? await tailnetHost([d.name, ...(d.label ? [d.label] : [])]) : null
+    const host = d && sshHost(d.name, readServerConfig([ctx.opts.backup?.dir, ctx.opts.personalDir]), found)
     if (!host) return t('그 기기를 찾지 못했습니다. 설정 › 서버의 기기 목록을 확인하세요', 'That device was not found. Check the device list in Settings › Server')
     const label = d.label ?? d.name
     return { host, label, failed: t(`${label}에 접속하지 못했거나 연결이 끊겼습니다. 그 맥의 시스템 설정 › 일반 › 공유에서 「원격 로그인」이 켜져 있는지 보세요. Enter를 누르면 닫습니다.`, `Could not connect to ${label}, or the connection was lost. Check that Remote Login is on in System Settings › General › Sharing on that Mac. Press Enter to close.`) }
