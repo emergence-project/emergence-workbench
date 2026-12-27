@@ -68,6 +68,7 @@ describe('적지 않는 것', () => {
     const [g] = h.errors()
     expect(g).toMatchObject({ kind: 'chat', title: expect.stringMatching(/^Codex isolation, open: \["Internal error"/), hits: [{ chat: 'c-1', text: expect.stringContaining('bad profile') }] })
     expect(fs.readFileSync(h.file, 'utf8')).not.toContain('abc123def456ghi')
+    expect(() => noteUnboxed('probe', Object.create(null))).not.toThrow() // 적지 못해도 대화를 여는 일을 막지 않는다
   })
   it('쓰지 못해도 던지지 않고, 끊긴 줄은 그 줄만 버린다', () => {
     const file = path.join(tmp, 'not-a-folder')

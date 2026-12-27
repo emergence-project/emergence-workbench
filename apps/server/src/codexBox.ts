@@ -148,7 +148,7 @@ export async function codexBoxFor(input: BoxInput, configDir: string, bin: strin
     const lean = app || readOnly ? undefined : leanDirFor(input.cwd, configDir)
     const asked = { ...input, write: readOnly ? 'read' as const : input.write }
     const wall = await wallForRun(asked, configDir, `codex-${input.chat ?? input.appChat ?? 'central'}`, lean, 'codex')
-    if (!wall?.temp) return failed(wall ? 'no temporary folder for this conversation' : 'the folders could not be closed')
+    if (!wall?.temp) return failed(wall ? 'no temporary folder for this conversation' : 'no wall was made for this conversation')
     if (!fs.existsSync(SHIM)) return failed('the shim file is missing')
     if (input.folders.kept === null) return failed('the list of protected paths could not be read')
     step = 'settings'
