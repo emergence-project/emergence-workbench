@@ -70,6 +70,17 @@ describe('지금 켜진 설정 읽기', () => {
     expect(out).toContain('Feedback in the cloud: not read (this app has no feedback folder)')
   })
 
+  it('「클라우드에서 처리」는 설정 화면에서 켠 값이다', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-settings-now-'))
+    dirs.push(dir)
+    const app = buildApp({ configDir: path.join(dir, 'config'), feedbackDir: path.join(dir, 'feedback') })
+    open.push(app)
+    const cloud = async () => settingsText(SettingsNow.parse((await app.inject({ method: 'GET', url: '/api/settings/now' })).json()))
+    expect(await cloud()).toContain('Feedback in the cloud: off')
+    await app.inject({ method: 'PUT', url: '/api/feedback/cloud', payload: { enabled: true } })
+    expect(await cloud()).toContain('Feedback in the cloud: on')
+  })
+
   it('이 컴퓨터가 서버면 그렇게 보인다', async () => {
     const s = await start(machineName()).read()
     expect(s.server).toMatchObject({ name: 'Studio', this: true })

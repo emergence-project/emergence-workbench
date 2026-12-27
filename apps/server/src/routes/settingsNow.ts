@@ -8,7 +8,6 @@ import * as C from '@rw/core/contract/settingsNow'
 import { isolationHere } from '../agentIsolation.js'
 import { replies } from '../contract.js'
 import { readServerConfig, type ServerConfig } from '../deviceServer.js'
-import { readFeedbackCloud } from '../feedbackCloud.js'
 import { maskSecrets } from '../mcpCentralRead.js'
 import { installedPlugins } from '../plugins/index.js'
 import { readServerSettings, remoteServer, serverName } from '../serverRelay.js'
@@ -64,13 +63,14 @@ export function registerSettingsNow(app: FastifyInstance, ctx: RouteContext): vo
       } catch (e) { unread.feedback = `could not read them from the server: ${reason(e)}` }
     }
 
-    if (!opts.feedbackDir) unread.cloud = 'this app has no feedback folder'
+    const cloud = ctx.feedbackCloudOn?.()
+    if (cloud === undefined) unread.cloud = 'this app has no feedback folder'
     const load = ctx.agentChats?.loadView()
     if (!load || !ctx.chatCap) unread.chats = 'conversations are not ready'
     return {
       server, ...(devices && { devices }), ...(seen && !seen.shared && { alone: true as const }),
       ...(feedback && { feedback }), appFixes: !!ctx.agentChats?.app,
-      ...(opts.feedbackDir && { cloud: readFeedbackCloud(opts.feedbackDir).enabled }),
+      ...(cloud !== undefined && { cloud }),
       ...(load && ctx.chatCap && { chats: { ...(mine.limits?.chats && { picked: mine.limits.chats }), cap: ctx.chatCap, ...load } }),
       compact: { central: compactPctOf(mine.limits, true), other: compactPctOf(mine.limits, false) },
       answers: { questions: mine.questions, instructions: mine.instructions, at: mine.at },
