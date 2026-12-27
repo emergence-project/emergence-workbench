@@ -21,6 +21,8 @@ import { IconButton, TextButton } from './parts/Button'
 import { Icon } from './icons'
 import { askEdit } from './appdocs/drafts'
 import { PaneHead } from './parts/PageHead'
+import { usePhone } from './phoneLayout'
+import { usePickEditOwner } from './pickEdit'
 import { GUIDE_OF, inline } from './about/md'
 import { DocCrumb, filesShown, LockMark } from './appdocs/docParts'
 import { ABOUT_TAB, aboutPath } from './appdocs/model'
@@ -64,6 +66,10 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
   // 에이전트 지침 탭의 글로 옮긴 절은 그 글을 연다 (명세 133). 앞뒤 넘기기에서도 뺀다
   const gone = model.movedTo(pathOf(sec)), place = sec?.key ? model.placeOf(pathOf(sec)) : undefined
   useEffect(() => { if (gone) location.replace(href(model.routeOf(gone))) }, [gone, model])
+  // 고칠 수 있는 소개 글(에이전트 지침 · 기준의 소개 글 넷): 다른 글과 같은 편집기를 앱 문서에서 열고, 닫으면 돌아온다. 고른 글의 「수정」은 그 절만 연다
+  const phone = usePhone(), wayOf = sec?.key ? model.way(pathOf(sec))?.way : undefined, editable = !!wayOf && wayOf !== 'read'
+  const editDoc = (line?: string) => { askEdit({ path: pathOf(sec), how: phone ? 'words' : 'edit', back: true, ...(line && { line, only: true }) }); go({ page: 'docs', view: 'doc', id: pathOf(sec) }) }
+  usePickEditOwner(editable && !phone ? (start) => { const line = article.current?.contains(start) && start.closest('li, p, td, th, h3, h4')?.textContent?.trim(); return line ? () => editDoc(line) : null } : null)
   const pages = aboutPages().filter((x) => !model.movedTo(pathOf(x.part.sections?.[x.at])))
   const i = pages.findIndex((x) => x.part === p && x.at === at)
   const prev = pages[i - 1]
@@ -139,8 +145,7 @@ export function AboutPage({ part: partIn, anchor: anchorIn, rightOpen, onSaved }
             : <span className="crumb">{sec && other && <><TextButton href={href({ page: 'docs', view: other.id })}>{other.name}</TextButton> / </>}{sec && place?.name && place.to && <><TextButton href={href(place.to)}>{place.name}</TextButton> / </>}<b>{sec ? sec.title : p.title}</b></span>}
           {sec?.key && model.locked(pathOf(sec)) && <LockMark />}
           <span className="ad-acts" data-ui="글에 하는 일">{!other && <AboutHeadCount current={p} />}
-            {/* 말로 고치는 글(에이전트 지침 · 기준의 소개 글): 다른 글과 같은 칸을 앱 문서에서 열고, 닫으면 돌아온다 */}
-            {sec?.key && model.way(pathOf(sec))?.way === 'words' && <IconButton data-ui="고치기" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} onClick={() => { askEdit({ path: pathOf(sec), how: 'words', back: true }); go({ page: 'docs', view: 'doc', id: pathOf(sec) }) }}>{Icon.pencil}</IconButton>}</span>
+            {editable && <IconButton data-ui="고치기" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} onClick={() => editDoc()}>{Icon.pencil}</IconButton>}</span>
         </PaneHead>
         <div className="scroll" ref={scroll}>
           <PartTitle.Provider value={p.ui ?? p.title}>

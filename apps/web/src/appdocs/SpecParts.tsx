@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { BRIEF_COUNT, specAsks, writtenUnits, type SpecCondition, type SpecDoc, type SpecMethod } from '@rw/core'
+import { BRIEF_COUNT, REPORT_PARTS, specAsks, writtenUnits, type SpecCondition, type SpecDoc, type SpecMethod } from '@rw/core'
 import { monthDay } from '../format'
 import { t } from '../i18n'
 import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
@@ -17,7 +17,7 @@ export const PART_NAMES: Record<ReportName, string> = {
 type Part = SpecReport['parts'][number]
 /** 물음의 답이 갈 곳: 이 글이나 그 초안, 맡은 대화 */
 export interface AnswerAt { model: DocsModel; path: string; from: string | undefined; chat: string | undefined }
-interface PartsProps { answer: AnswerAt; report: SpecReport; spec: SpecDoc; risk: string[]; opts: RenderOptions; /** 승인한 명세의 진행 (Course.tsx) */ course: CourseProps | null; /** 앱이 적는 것: 고위험 파일 · 견준 결과 */ facts: ReactNode; /** 「앱에서 승인」을 누를 수 있다: 누르기 전에 읽을 칸을 펼친다 */ again: boolean }
+interface PartsProps { answer: AnswerAt; report: SpecReport; spec: SpecDoc; risk: string[]; opts: RenderOptions; /** 승인한 명세의 진행 (Course.tsx) */ course: CourseProps | null; /** 앱이 적는 것: 고위험 파일 · 견준 결과 */ facts: ReactNode; /** 「앱에서 승인」을 누를 수 있다: 누르기 전에 읽을 칸을 펼친다 */ again: boolean; /** 그 번호의 빈 칸을 연다. 고칠 수 없는 글이면 없다 */ onWrite: ((n: number) => void) | undefined }
 
 /** 더 승인할 것이 없는 명세: 읽을 것이 「승인할 내용」에서 진행으로 바뀐다. 승인한 뒤 글이 바뀌었거나 앱에서 한 번 더 승인할 명세는 읽고 승인해야 하므로 아니다 */
 export const isSettled = (spec: SpecDoc, again: boolean) => spec.approved && !spec.changedSections.length && !again
@@ -31,22 +31,22 @@ export function SpecParts(p: PartsProps) {
 }
 
 /** 승인하기 전: 「승인할 내용」 여섯 칸은 펼치고, 「자세한 내용」 여섯 칸은 한 줄씩 두고 누르면 편다 */
-function ToApprove({ report, spec, risk, opts, facts, course, answer }: PartsProps) {
+function ToApprove({ report, spec, risk, opts, facts, course, answer, onWrite }: PartsProps) {
   const detail = report.parts.slice(BRIEF_COUNT).filter((p) => p.text !== null)
   // 진행이 있는 명세의 물음은 맨 위에 이미 있다 (CourseAsks)
   const asks = course ? [] : specAsks(spec)
   return <>
     <section className="ad-parts" data-ui="승인할 내용">
       <p className="ad-parts-name">{t('승인할 내용', 'What you approve')}{spec.approved && <span data-ui="승인할 내용의 승인">{t('승인함', 'Approved')}</span>}</p>
-      {report.parts.slice(0, BRIEF_COUNT).map((p) => (p.name === '정할 것' && asks.length ? <Decide key={p.n} part={p} asks={asks} answer={answer} opts={opts} /> : <OpenPart key={p.n} part={p}><Written text={p.text} opts={opts} /></OpenPart>))}
+      {report.parts.slice(0, BRIEF_COUNT).map((p) => (p.name === '정할 것' && asks.length ? <Decide key={p.n} part={p} asks={asks} answer={answer} opts={opts} /> : <OpenPart key={p.n} part={p}><Written part={p} opts={opts} onWrite={onWrite} /></OpenPart>))}
       {facts}
     </section>
-    {detail.length > 0 && <FoldedParts ui="자세한 내용" name={t('자세한 내용', 'Details')} parts={detail} report={report} spec={spec} risk={risk} opts={opts} />}
+    {detail.length > 0 && <FoldedParts ui="자세한 내용" name={t('자세한 내용', 'Details')} parts={detail} report={report} spec={spec} risk={risk} opts={opts} onWrite={onWrite} />}
   </>
 }
 
 /** 승인한 뒤 (12/26 사용자 결정, 시안 spec-after-approval): 「지금 어디까지」에 7 작업 계획 · 8 완료 조건 · 6 확인할 것을 펼치고, 승인한 글은 한 줄씩 접는다 */
-function Settled({ report, spec, risk, opts, course, facts }: PartsProps) {
+function Settled({ report, spec, risk, opts, course, facts, onWrite }: PartsProps) {
   const part = (name: ReportName) => report.parts.find((p) => p.name === name)!, plan = part('작업 계획'), done = part('완료 조건'), check = part('확인할 것')
   const moving = !!course && courseRows(course.spec, course.course, course.held).length > 0, c = spec.conditions
   // 1–5번은 적지 않았어도 그렇다고 보이고, 7번부터의 없는 칸은 보이지 않는다
@@ -55,20 +55,25 @@ function Settled({ report, spec, risk, opts, course, facts }: PartsProps) {
     <section className="ad-parts" data-ui="지금 어디까지">
       <p className="ad-parts-name">{t('지금 어디까지', 'Where it stands')}</p>
       <OpenPart part={plan} side={course && <ProgressMarks {...course} named />}>
-        {moving ? <><div data-ui="진행"><ProgressRows {...course} /></div><Original part={plan} opts={opts} /></> : <Written text={plan.text} opts={opts} />}
+        {moving ? <><div data-ui="진행"><ProgressRows {...course} /></div><Original part={plan} opts={opts} /></> : <Written part={plan} opts={opts} onWrite={onWrite} />}
       </OpenPart>
       <OpenPart part={done} side={c.countable && c.total > 0 && <span className="muted" data-ui="끝난 조건 수">{c.done}/{c.total}</span>}>
-        {c.countable && c.list.length > 0 ? <><ul className="info-list ag-plain ad-lines">{c.list.map((x) => <ConditionRow key={x.id} c={x} archived={spec.archived} />)}</ul><Original part={done} opts={opts} /></> : <Written text={done.text} opts={opts} />}
+        {c.countable && c.list.length > 0 ? <><ul className="info-list ag-plain ad-lines">{c.list.map((x) => <ConditionRow key={x.id} c={x} archived={spec.archived} />)}</ul><Original part={done} opts={opts} /></> : <Written part={done} opts={opts} onWrite={onWrite} />}
       </OpenPart>
-      <OpenPart part={check}><Written text={check.text} opts={opts} /></OpenPart>
+      <OpenPart part={check}><Written part={check} opts={opts} onWrite={onWrite} /></OpenPart>
     </section>
     {course && <CourseJudged {...course} />}
-    <FoldedParts ui="승인한 내용" name={[t('승인한 내용', 'What you approved'), spec.approvedOn && monthDay(spec.approvedOn)].filter(Boolean).join(' · ')} parts={rest} report={report} spec={spec} risk={risk} opts={opts} />
+    <FoldedParts ui="승인한 내용" name={[t('승인한 내용', 'What you approved'), spec.approvedOn && monthDay(spec.approvedOn)].filter(Boolean).join(' · ')} parts={rest} report={report} spec={spec} risk={risk} opts={opts} onWrite={onWrite} />
     {facts}
   </>
 }
 
-const Written = ({ text, opts }: { text: string | null; opts: RenderOptions }) => (text === null ? <p className="muted">{t('적혀 있지 않음', 'Not written')}</p> : <ObsidianMarkdown text={text} options={opts} />)
+/** 빈 칸은 고를 글이 없어 「쓰기」로 연다. 승인 칸은 단추가 적는다 */
+export function Unwritten({ n, onWrite }: { n: number; onWrite: PartsProps['onWrite'] }) {
+  const name = REPORT_PARTS[n - 1]!
+  return <p className="muted">{t('적혀 있지 않음', 'Not written')}{onWrite && name !== '승인' && <> · <TextButton data-ui="빈 칸 쓰기" aria-label={`${PART_NAMES[name]} · ${t('쓰기', 'Write')}`} onClick={() => onWrite(n)}>{t('쓰기', 'Write')}</TextButton></>}</p>
+}
+const Written = ({ part: { n, text }, opts, onWrite }: { part: Part; opts: RenderOptions; onWrite: PartsProps['onWrite'] }) => (text !== null ? <ObsidianMarkdown text={text} options={opts} /> : <Unwritten n={n} onWrite={onWrite} />)
 
 /** 승인하기 전의 「4 정할 것」: 답할 물음은 그 자리에서 고르거나 답하고, 답한 물음과 나머지 글은 적힌 대로 보인다 */
 function Decide({ part, asks, answer, opts }: { part: Part; asks: ReturnType<typeof specAsks>; answer: AnswerAt; opts: RenderOptions }) {
@@ -120,7 +125,7 @@ function ConditionRow({ c, archived }: { c: SpecCondition; archived: boolean }) 
 }
 
 /** 한 줄씩 접은 칸들. 누르면 그 칸만 편다 */
-function FoldedParts({ ui, name, parts, report, spec, risk, opts }: { ui: string; name: string; parts: Part[]; report: SpecReport; spec: SpecDoc; risk: string[]; opts: RenderOptions }) {
+function FoldedParts({ ui, name, parts, report, spec, risk, opts, onWrite }: { onWrite: PartsProps['onWrite']; ui: string; name: string; parts: Part[]; report: SpecReport; spec: SpecDoc; risk: string[]; opts: RenderOptions }) {
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set()), all = parts.every((p) => open.has(p.n))
   const flip = (n: number) => setOpen((was) => { const now = new Set(was); if (!now.delete(n)) now.add(n); return now })
   const hint = ({ name, text }: Part): string => {
@@ -136,7 +141,7 @@ function FoldedParts({ ui, name, parts, report, spec, risk, opts }: { ui: string
       <button className="ad-part-row" data-ui="칸 펼치기" aria-expanded={open.has(p.n)} onClick={() => flip(p.n)}>
         <span className="ad-part-title"><span className="ad-part-n">{p.n}</span>{PART_NAMES[p.name]}</span><span className="ad-part-hint">{!open.has(p.n) && hint(p)}</span><span className="muted" aria-hidden>{open.has(p.n) ? '▴' : '▾'}</span>
       </button>
-      {open.has(p.n) && <div className="ad-part-text"><Written text={p.text} opts={opts} /></div>}
+      {open.has(p.n) && <div className="ad-part-text"><Written part={p} opts={opts} onWrite={onWrite} /></div>}
     </div>)}
   </section>
 }
