@@ -71,8 +71,7 @@ code:
 - **노트 · 개념노트 · 논문 카드를 문서 카드 하나로 맞춘다.** (2026-11-30)
   - 출처: 피드백 「노트/문서/논문 카드 디자인 통일」, #864
 - **목록의 카드는 가로로 눕히고, 제목을 줄이지 않고, 분야마다 묶는다.** (2026-12-27)
-  - 까닭: PDF가 없는 논문은 세로 표지 카드가 거의 비고 제목이 잘려, 한눈에 알아보기 어려웠다.
-  - 고침(2026-12-27): 좁은 창에서 한 줄에 한 장은 너무 크다는 말에 따라, 250px씩 들어가면 두 장을 둔다.
+  - 까닭: PDF가 없는 논문은 세로 표지 카드가 거의 비고 제목이 잘려, 한눈에 알아보기 어려웠다. 좁은 창에서 한 줄에 한 장은 너무 커서, 250px씩 들어가면 두 장을 둔다.
   - 다시 볼 때: 한 줄에 들어가는 카드가 적어 찾기 느리다는 말이 나올 때.
   - 출처: 피드백 12/27 00:21 (시안 paper-fields-one), 명세 153
 
@@ -121,7 +120,6 @@ code:
 - **Note, concept note and paper cards become one document card.** (2026-11-30)
   - Source: feedback "one card design for notes, documents and papers", #864
 - **The cards of the list lie sideways, never cut the title, and are grouped by field.** (2026-12-27)
-  - Why: for a paper without a PDF, the upright cover card was almost empty and the title was cut, so it was hard to recognize at a glance.
-  - Changed (2026-12-27): one card per row was too large in a narrow window, so a row shows two when each gets 250px.
+  - Why: for a paper without a PDF, the upright cover card was almost empty and the title was cut, so it was hard to recognize at a glance. One card per row was too large in a narrow window, so a row shows two when each gets 250px.
   - Revisit when: someone finds that too few cards fit in a row to find papers quickly.
   - Source: feedback 12/27 00:21 (mockup paper-fields-one), spec 153
