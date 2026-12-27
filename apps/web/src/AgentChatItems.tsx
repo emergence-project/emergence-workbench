@@ -12,6 +12,7 @@ import { qk } from './queries'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { secondsName } from './WorkLog'
+import { ToolName } from './ToolName'
 import { asksMe, fixesMe, inBackground, shownState } from './agentSeen'
 import { openChangeFile } from './AgentChanges'
 import { InlineEdits } from './InlineEdits'
@@ -139,7 +140,7 @@ export const resultLine = (it: ResultItem, bare = false) => `${it.ok ? `${bare ?
 
 /** 끊긴 명령 한 줄의 글: 대화 줄과 끊긴 차례의 안내 말풍선(AgentStopped.tsx)이 함께 쓴다 */
 export function CutCommand({ it }: { it: Extract<ChatItem, { kind: 'interrupted' }> }) {
-  return <><span className="ac-tool mono">{it.tool}</span><span>{t('앱이 다시 켜지며 이 명령이 끊겼습니다 · 결과 모름', 'This command was cut off when the app restarted · result unknown')} · <code>{it.command}</code></span></>
+  return <><ToolName tool={it.tool} /><span>{t('앱이 다시 켜지며 이 명령이 끊겼습니다 · 결과 모름', 'This command was cut off when the app restarted · result unknown')} · <code>{it.command}</code></span></>
 }
 
 export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, onPass }: { chat: Chat; it: Exclude<ChatItem, { kind: 'step' | 'think' }>; who?: ReturnType<typeof hostWhoAt>; docked?: boolean; onError(m: string): void; onChanges?(): void; onRewind?(point: string): void; onPass?(text: string): void }) {
@@ -178,8 +179,8 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'topic': return docked && topicCardPending(it) ? <TopicCardSpot it={it} /> : <TopicCard chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return it.small ? <SmallEditLine chat={chat} it={it} onChanges={onChanges} /> : <EditLine chat={chat} it={it} onChanges={onChanges} />
-    case 'blocked': return <li className="ac-note" data-ui="막은 일"><span className="ac-tool mono">{it.tool}</span><span>{t('막음', 'Blocked')} · {it.reason}</span></li>
-    case 'bypass': return <li className="ac-note" data-ui="우회 실행" title={when}><span className="ac-tool mono">Bash</span><span>{it.how === 'once' ? t('허락으로 우회 (한 번)', 'Bypassed with permission (once)') : t('허락으로 우회 (이 대화에서 늘)', 'Bypassed with permission (always in this conversation)')} · <code>{it.command}</code></span></li>
+    case 'blocked': return <li className="ac-note" data-ui="막은 일"><ToolName tool={it.tool} /><span>{t('막음', 'Blocked')} · {it.reason}</span></li>
+    case 'bypass': return <li className="ac-note" data-ui="우회 실행" title={when}><ToolName tool="Bash" /><span>{it.how === 'once' ? t('허락으로 우회 (한 번)', 'Bypassed with permission (once)') : t('허락으로 우회 (이 대화에서 늘)', 'Bypassed with permission (always in this conversation)')} · <code>{it.command}</code></span></li>
     case 'result': return <li className="ac-note muted" data-ui="차례 끝" title={resultTip(it)}>{resultLine(it)}</li>
     case 'error': return <li className="ac-note error-text" data-ui="대화 오류">! {it.text}</li>
     // 앱이 다시 켜지며 결과 없이 끊긴 명령: 오류가 아니라 옅은 앱 줄 (11/30, 서버 agentInterrupted.ts)

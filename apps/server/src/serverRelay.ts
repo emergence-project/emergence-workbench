@@ -1,7 +1,7 @@
 // 서버로 정한 컴퓨터 (설정 › 기기 관리): 이 컴퓨터가 서버가 아니면 그 서버를 돌려준다.
 // 대화를 서버에서 돌리기(routes/chatPlace.ts)와 피드백 자동 처리를 서버 한 곳에서 (11/20 「피드백 자동 처리 설정은 동기화」)가 함께 쓴다
 import { machineName } from './backup.js'
-import { AGENT_PREF_KINDS, CHAT_ENVS, KIND_ROWS, type AgentSettings } from '@rw/core'
+import { AGENT_PREF_KINDS, CHAT_ENVS, KIND_ROWS, normalizeAgentSettings, type AgentSettings } from '@rw/core'
 import { DEVICE_KEY_HEADER, deviceKeyOk, readServerConfig, type ServerConfig } from './deviceServer.js'
 import { t } from './i18n.js'
 import { contractHeader } from './sharedContract.js'
@@ -41,6 +41,12 @@ export async function askServer(cfg: ServerConfig, path: string, init: { method?
     throw r.status === 409 ? new ServerRefused(msg) : new Error(msg)
   }
   return json
+}
+
+/** 서버의 에이전트 설정을 읽기만 한다 (설정 화면 routes/settings.ts와 routes/settingsNow.ts가 함께 쓴다). got = 서버가 보내지 않은 칸은 이 맥 값(local)으로 채운 것 */
+export async function readServerSettings(cfg: ServerConfig, local: AgentSettings, init: { lang?: string | undefined } = {}, doFetch: typeof fetch = fetch): Promise<{ raw: unknown; got: AgentSettings }> {
+  const raw = await askServer(cfg, '/api/settings/agents', init.lang ? { lang: init.lang } : {}, doFetch)
+  return { raw, got: normalizeAgentSettings(raw, local) }
 }
 
 /** 서버의 값 하나를 쓰는 설정 › 에이전트의 칸: 피드백을 언제 맡기나 · 언제 합치나 · 한 차례 한도 · 제안 검수를 저절로 여는 횟수(서버만 연다, 12/27) */
