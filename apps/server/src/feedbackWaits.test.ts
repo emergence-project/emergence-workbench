@@ -106,6 +106,8 @@ describe('다른 PR을 기다리는 피드백', () => {
     await approve()
     expect(item().review?.verdict).toBe('승인')
     expect(merges).toBe(0)
+    // 까닭은 한 번만 알린다
+    expect(chats.get(id).items.filter((x) => x.kind === 'text' && x.text.includes(`PR #${own}은 합치지 않았습니다`))).toHaveLength(1)
     // 제 PR을 결과로 다시 적은 답을 승인하면 합친다
     setFeedbackReview(fb, NEW, null)
     clock += 2 * MIN

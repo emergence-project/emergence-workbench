@@ -161,8 +161,9 @@ export class FeedbackChats extends FeedbackWaitChats {
           continue
         }
         // 승인한 처리가 다른 PR을 결과로 적었으면(그 뒤에 연 PR 등) 이 PR의 승인이 아니다 (12/27 독립 검토)
-        const other = es.some((e) => e?.status?.commit && e.status.commit !== `#${c.pr!.number}`)
-        if (s.merge === 'never' || (s.merge === 'approved' && (!approved || other)) || this.held(c.id)) continue
+        const other = es.map((e) => e?.status?.commit).find((x) => x && x !== `#${c.pr!.number}`)
+        if (s.merge === 'never' || (s.merge === 'approved' && !approved) || this.held(c.id)) continue
+        if (s.merge === 'approved' && other) { this.otherResult(c, c.pr.number, other); continue }
         // 고위험 영역을 고친 PR은 저절로 합치지 않는다 (12/1 피드백: 허락 판정을 고친 PR이 검토 · 브리핑 없이 합쳐졌다). 그 대화와 중앙에 한 번 알리고
         // 독립 검토 · 사용자 승인을 기다린다: 합치는 것은 사용자가 허락 카드에서 허락한 app_merge뿐이다 (읽지 못하면 관문이 merge 안에서 다시 막는다)
         const risk = await app.risk?.(c.worktree, c.branch)
@@ -178,6 +179,15 @@ export class FeedbackChats extends FeedbackWaitChats {
     }
     await this.tickWaits()
     await this.pickFeedback()
+  }
+
+  /** 승인한 처리의 결과가 다른 PR이라 이 PR을 합치지 않았다 (12/27 검토): 말없이 멈춰 있지 않게 PR마다 한 번 알린다 */
+  private otherResult(c: Stored, pr: number, other: string): void {
+    const sig = `other:${pr}:${other}`
+    if (c.riskSeen === sig) return
+    c.riskSeen = sig
+    this.must(c.id).items.push({ kind: 'text', at: now(), text: t(`승인한 처리는 ${other}을 결과로 적어, 이 대화의 PR #${pr}은 합치지 않았습니다. 합치려면 이 대화에 반영을 #${pr}로 다시 적으라고 말하고, 그 답을 승인해 주세요.`, `The approved handling names ${other} as its result, so this conversation's PR #${pr} was not merged. To merge it, tell this conversation to record 반영 again with #${pr}, then approve that answer.`) })
+    this.touch(c)
   }
 
   /** PR이 main과 부딪혔다: 같은 검사 줄에는 한 번만, main을 받아 풀라고 그 대화에 보낸다 */
