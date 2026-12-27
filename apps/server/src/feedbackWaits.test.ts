@@ -6,7 +6,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FeedbackAnswerBody } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
-import type { AgentRunner, RunEvent } from './agentChats.js'
+import { rowOf, type AgentRunner, type RunEvent, type Stored } from './agentChats.js'
 import { sampleAppWork } from './appWorktree.js'
 import { addFeedbackComment, endFeedbackWait, listAllFeedback, setFeedbackReview } from './feedback.js'
 import { feedbackMergeFor } from './feedbackMerge.js'
@@ -79,6 +79,22 @@ describe('다른 PR을 기다리는 피드백', () => {
     await chats.appSubmit(id, { title: '이 대화의 PR', body: '' })
     await expect(chats.feedbackAnswer(id, wait)).rejects.toThrow(/이 대화의 PR/)
     expect(fs.readFileSync(file, 'utf8')).toBe(before)
+  })
+
+  it('다른 PR을 기다린다고 적은 차례는 글의 끝말로 「사용자 대기」가 되지 않고, 다시 켜도 그대로다. 기다림 없는 처리를 적으면 끝말로 본다 (12/27)', async () => {
+    const id = chats.handOff(NEW).id
+    await idle(id)
+    const stored = () => (chats as unknown as { chats: Map<string, Stored> }).chats.get(id)!
+    stored().items.push({ kind: 'text', at: new Date().toISOString(), text: '#234가 합쳐지면 알려 주세요.' })
+    expect(rowOf(stored()).asks).toBe(true)
+    await chats.feedbackAnswer(id, wait)
+    expect(rowOf(stored()).asks).toBeUndefined()
+    chats.stopAll()
+    chats = boot()
+    chats.get(id)
+    expect(rowOf(stored()).asks).toBeUndefined()
+    await chats.feedbackAnswer(id, { state: '확인 필요', note: '확인 필요\n어느 안으로 할지 정한다.', ask: '어느 안으로 할까요?' })
+    expect(rowOf(stored()).asks).toBe(true)
   })
 
   it('일부는 다른 대화의 PR이 고쳤고 나머지는 또 다른 PR을 기다리면 둘 다 적고, 하나라도 맞지 않으면 아무것도 적지 않는다', async () => {

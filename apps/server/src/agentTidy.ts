@@ -18,7 +18,7 @@ export const TIDY_DAYS = 7
 /** 한 번 정리할 때 쓰는 요약 수 (작은 모델이라도 한꺼번에 많이 부르지 않게) */
 export const TIDY_SUMMARIES = 5
 
-interface Tidyable { id: string; rid: string; state: string; updated: string; archived?: boolean; pr?: unknown; merged?: string; items: ChatItem[]; packed?: number }
+interface Tidyable { id: string; rid: string; state: string; updated: string; archived?: boolean; pr?: unknown; merged?: string; items: ChatItem[]; packed?: number; prWait?: string }
 
 export const packFile = (dir: string, id: string) => path.join(dir, `${id}.items.json.gz`)
 
@@ -27,7 +27,7 @@ export function due(c: Tidyable, now = Date.now()): boolean {
   if (c.archived || c.rid === CENTRAL_RID || !['idle', 'stopped', 'error'].includes(c.state)) return false
   if (c.pr && !c.merged) return false
   // 에이전트가 묻고 끝낸 대화는 사용자가 답할 때까지 둔다 (11/24)
-  if (agentAsks(c.items)) return false
+  if (agentAsks(c.items, c.prWait)) return false
   return now - Date.parse(c.updated) >= TIDY_DAYS * 86_400_000
 }
 

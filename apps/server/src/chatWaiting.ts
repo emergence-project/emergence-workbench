@@ -1,5 +1,6 @@
 // 사용자 차례인 대화가 무엇을 기다리는지 한 줄 (11/30 화면 결정 5 C): 대화 목록 줄 아래 옅은 한 줄에 기다리는 카드의 첫 줄을 그대로 보인다.
 // 상태 이름은 「사용자 대기」 하나이고(11/30 사용자 결정), 무엇을 기다리는지는 이 줄(화면이 「허락: · 계획: · 질문:」 머리를 붙임)이 보인다
+import { lastParagraph } from '@rw/core'
 import type { ChatItem, ChatRow } from '@rw/core/contract/agentChats'
 import { COMMON_GUIDE } from '@rw/core/contract/agentGuideCard'
 
@@ -31,8 +32,7 @@ export function waitingOf(items: readonly ChatItem[], { wait, asks }: { wait?: C
     const it = items[i]!
     if (it.kind === 'user') return undefined
     if (it.kind !== 'text' || it.sub) continue
-    const paras = it.text.trim().split(/\n\s*\n/)
-    const text = cut(oneLine(paras[paras.length - 1] ?? ''))
+    const text = cut(oneLine(lastParagraph(it.text)))
     return text ? { kind: 'question', text } : undefined
   }
   return undefined
