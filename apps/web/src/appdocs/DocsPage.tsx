@@ -59,7 +59,7 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
   if (view === 'doc' && route.id) {
     // 「맡은 명세」 같은 링크는 경로만 안다: main에 없는 글이면 그 초안을 연다 (12/28 피드백: 명세가 사라진 것처럼 보였다)
     const from = route.from ?? model.draftAt(route.id)
-    return <DocView key={`${route.id}\0${from ?? ''}`} model={model} path={route.id} from={from} at={route.at} listing={query.isPending} rightOpen={rightOpen} onSaved={onSaved} />
+    return <DocView key={`${route.id}\0${from ?? ''}`} model={model} path={route.id} from={from} at={route.at} list={query} rightOpen={rightOpen} onSaved={onSaved} />
   }
   // 글 하나인 탭(결정 기록)은 그 글을 바로 연다: 연필과 정보가 다른 글과 같은 자리에 있다
   const only = route.id ? undefined : model.raw(view)?.file
