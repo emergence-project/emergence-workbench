@@ -6,7 +6,7 @@ const GONE = 'md-img-gone'
 
 /** 그림 자리에 적을 말. none = 파일이 없다(404), 아니면 다른 까닭으로 읽지 못했다 */
 export const figureGap = (name: string, none: boolean): string => (none
-  ? t(`그림 파일이 아직 없음 · ${name}\n다른 컴퓨터에서 넣은 그림은 동기화로 받으면 저절로 보입니다`, `No figure file yet · ${name}\nA figure added on another computer appears once it is synced`)
+  ? t(`그림 파일이 아직 없음 · ${name}\n다른 컴퓨터에서 넣은 그림은 동기화로 받으면 자동으로 보입니다`, `No figure file yet · ${name}\nA figure added on another computer appears once it is synced`)
   : t(`그림을 불러오지 못함 · ${name}`, `Could not load the figure · ${name}`))
 
 const noFile = async (src: string): Promise<boolean> => {
@@ -24,7 +24,7 @@ export function useLateFigures(ref: RefObject<HTMLElement | null>, html: string)
   useLayoutEffect(() => {
     const root = ref.current
     if (!root) return
-    const gapOf = (img: Element) => { const n = img.nextElementSibling; return n?.classList.contains('md-fig-gap') ? n as HTMLElement : null }
+    const gapOf = (img: Element) => { const n = img.nextElementSibling; return n instanceof HTMLElement && n.classList.contains('md-fig-gap') ? n : null }
     const onError = (e: Event) => {
       const img = e.target
       if (!(img instanceof HTMLImageElement)) return
