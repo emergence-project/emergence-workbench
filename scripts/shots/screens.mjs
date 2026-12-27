@@ -206,8 +206,8 @@ export const DEFAULT_SCREENS = [
   ['feedback-mockup-decide', '#/feedback', '시안 결정', ['[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]', '[data-ui="피드백 시안"] .ac-mockup-pic', '[data-ui="그림 크게 보기"] [data-ui="댓글"]']],
   // 크게 본 시안 옆 대화에서 고른 글의 메뉴 (12/27 피드백): 창 뒤에 가리지 않고 하나만 뜬다 (shots.mjs가 창 안의 답을 끌어 고른다)
   ['agent-mockup-select', '#/agent/{appchat}', '고른 글 메뉴', ['[data-ui="시안"] .ac-mockup-pic']],
-  // 오른쪽 레일의 「>_」로 오른쪽 사이드바를 터미널로 바꾼 모습 (11/19 B1, 12/27부터 레일)
-  ['agent-terminal', '#/agent/{done}', '터미널 칸', '터미널 버튼'],
+  // 오른쪽 레일의 「>_」로 오른쪽 사이드바를 터미널로 바꾸고, 머리줄의 「열린 터미널」 목록을 편 모습 (11/19 B1, 12/27부터 레일 · 목록)
+  ['agent-terminal', '#/agent/{done}', '터미널 칸', ['터미널 버튼', '열린 터미널']],
   // Codex 검토 카드 (11/9): 끝난 대화에 붙은 검토 (shots.mjs가 검토를 부른다).
   // 앞 화면(agent-terminal)과 주소가 같아 터미널 칸이 남으므로 「이 대화」 칸으로 돌아오고, 카드가 보이게 내린다 (shots.mjs)
   ['agent-review', '#/agent/{done}', '검토 카드', '이 대화 칸 버튼'],
@@ -440,11 +440,16 @@ export const DEFAULT_SCREENS = [
   // 고치기와 승인 (명세 133 PR 5): 승인할 명세, 직접 고치기, 속성, 말로 먼저, 잠긴 글을 직접
   ['docs-approve', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '승인'],
   ['docs-edit', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '편집 보기', '[data-ui="고치기"]'],
-  // 명세를 직접 고치면 읽는 화면과 같은 칸이 보이고, 연필을 누른 칸만 편집기가 된다
-  ['docs-spec-edit', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '칸 편집기', ['[data-ui="고치기"]', '[data-ui="직접 고치기"]', '[data-ui="명세의 칸"][data-ui-item="변경"] [data-ui="칸 고치기"]']],
+  // 고치기와 묻기 (12/27 통일안): 글을 고르면 메뉴, 「수정」은 그 칸만, 빈 칸은 「쓰기」, 「정할 것」의 물음 더하기, 연필은 글 전체. 내 수정은 사이드바에
+  ['docs-spec-pick', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '고른 글 수정', ['~[data-ui="명세의 칸"][data-ui-item="변경"] .ob-md p']],
+  ['docs-spec-edit', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '칸 편집기', ['~[data-ui="명세의 칸"][data-ui-item="변경"] .ob-md p', '고른 글 수정', '[data-ui="오른쪽 레일"] button[data-mode="review"]']],
+  ['docs-spec-write', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '칸 편집기', '[data-ui="빈 칸 쓰기"]'],
+  // 주소가 앞 그림과 같으면 편집기가 열린 채 이어지므로, 같은 명세의 두 그림 사이에 다른 글을 둔다
+  ['docs-spec-whole', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '내 수정', ['[data-ui="고치기"]', '[data-ui="오른쪽 레일"] button[data-mode="review"]']],
+  ['docs-pick-edit', '#/docs/doc/.agents%2Frules%2Fworking.md', '칸 편집기', ['~[data-ui="앱 문서 본문"] .ob-md p', '고른 글 수정']],
+  ['docs-spec-question', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '칸 편집기', ['~[data-ui="펼친 물음"] .ob-md p', '고른 글 수정', '물음 더하기']],
   ['docs-front', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '글 저장', '[data-ui="속성 고치기"]'],
-  ['docs-words', '#/docs/doc/AGENTS.md', '무엇을 바꿀까요', '[data-ui="고치기"]'],
-  ['docs-edit-locked', '#/docs/doc/.agents%2Frules%2Fworking.md', '여파 물어보기', ['[data-ui="고치기"]', '[data-ui="직접 고치기"]']],
+  ['docs-edit-locked', '#/docs/doc/.agents%2Frules%2Fworking.md', '저장 안내', '[data-ui="고치기"]'],
   ['docs-files', '#/docs/doc/.agents%2Fdecisions.md', '파일 나무', '[data-ui="모든 파일 보기"]'],
   ['docs-area', '#/docs/area/%EB%85%B8%ED%8A%B8?tab=specs', '영역의 명세', '[data-ui="왼쪽 사이드바 갈래"] .side-head-views [role="tab"]:nth-child(1)'],
   ['dark-docs-specs', '#/docs/specs', '명세 상자'],
@@ -660,7 +665,10 @@ export const DEFAULT_SCREENS = [
   // 정보 칸 한 양식 (11/30 결정 8d–8f): 기본정보 · 서지 · 연결. 연필을 켜면 분류 · 프로젝트 고르기와 빈 칸의 「없음 ＋」 (다크는 --theme dark로)
   // 고른 논문의 초록과 「받아서 보기」 (명세 153). 초록은 shots.mjs가 흉내 낸다
   ['papers-abstract', '#/papers/list', '초록 더 보기', '[data-ui="논문 카드"][data-ui-item="ipsumListColoringPlanar2015"] .kcard-title'],
+  // 초록을 모두 편 것과, 「본문 보기」 한 번으로 PDF가 열린 것 (명세 153 C1 · C4)
+  ['papers-abstract-open', '#/papers/list', '초록 더 보기', '[data-ui="초록 더 보기"]'],
   ['paper-info-edit', '#/papers/list', '논문 정보', ['[data-ui="논문 카드"][data-ui-item="doeStructurePlanar2004"] .kcard-title', '[data-ui="논문 정보"] [data-ui="정보 고치기"]']],
+  ['papers-read', '#/papers/list', 'PDF', ['[data-ui="논문 카드"][data-ui-item="readerGraph2010"] .kcard-title', '[data-ui="본문 보기"]']],
   ['settings-papers', '#/settings/library', 'PDF 폴더 줄'],
   // 라이브러리가 GitHub와 갈라짐 (12/26): Git 줄의 안내와 「합치기」 (shots.mjs가 그 답을 가로챈다)
   ['settings-library-diverged', '#/settings/library', '라이브러리 갈라짐'],
@@ -910,6 +918,8 @@ export const SUBJECT_SCREENS = [
   // 카드 보기 (명세 153): 전체는 가장 위 분야로, 한 분야는 하위 분야로 묶는다. 고른 논문의 초록과 본문 버튼도
   ['subjects-papers-cards', '#/papers/list', '논문 분야 묶음', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],
   ['subjects-papers-cards-field', '#/papers/subject%3Amath', '논문 정보', '[data-ui="논문 카드"] .kcard-title'],
+  // 폰 폭: 분야 칩과 분류 칩이 옆으로 넘치지 않는다 (명세 153 C9, shots.mjs가 폭을 바꾸고 잰다)
+  ['subjects-papers-cards-phone', '#/papers/list', '논문 분야 묶음'],
   ['subjects-papers-home', '#/papers', '관심 분야'],
   ['subjects-paper-picker', '#/papers/list', '분류 고르기 메뉴', ['[data-ui="논문 줄"][data-ui-item="readerGraph2010"]', '[data-ui="논문 정보"] [data-ui="정보 고치기"]', '분류 더하기']],
 ]

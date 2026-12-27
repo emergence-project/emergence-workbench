@@ -49,6 +49,10 @@ export const useRightSlots = (): RightMode[] | null => { const s = useSyncExtern
 const recordsTurn = tiny<number>(0)
 export const useRecordsTurn = () => useSyncExternalStore(recordsTurn.subscribe, recordsTurn.get, recordsTurn.get)
 export function useRecordsTurnOwner(n: number) { useEffect(() => { recordsTurn.set(n); return () => recordsTurn.set(0) }, [n]) }
+/** 아직 저장하지 않은 내 수정의 수 (앱 문서의 편집기가 알린다, 12/27): 「수정 검토」 단추를 흐리지 않게 둔다. 내 차례가 아니어서 배지는 없다 */
+const ownEdits = tiny<number>(0)
+export const useOwnEdits = () => useSyncExternalStore(ownEdits.subscribe, ownEdits.get, ownEdits.get)
+export function useOwnEditsOwner(n: number) { useEffect(() => { ownEdits.set(n); return () => ownEdits.set(0) }, [n]) }
 /** 사이드바는 열려 있지만 보일 것이 없다 (논문 목록에서 아무것도 고르지 않았을 때): 오른쪽 레일이 어느 칸에도 불을 켜지 않는다 */
 const hidden = tiny<boolean>(false)
 export const useRightHidden = () => useSyncExternalStore(hidden.subscribe, hidden.get, hidden.get)

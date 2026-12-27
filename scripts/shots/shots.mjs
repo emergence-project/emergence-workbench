@@ -299,6 +299,7 @@ try {
     if (name === 'project-fold2') { await page.setViewportSize({ width: 1000, height: options.viewport.height }); await page.goto('about:blank') }
     if (name === 'agent-work-note-narrow') { await page.setViewportSize({ width: 1100, height: options.viewport.height }); await page.goto('about:blank') }
     if (name === 'feedback-proposals-narrow') { await page.setViewportSize({ width: 1060, height: options.viewport.height }); await page.goto('about:blank') }
+    if (name === 'subjects-papers-cards-phone') { await page.setViewportSize({ width: 390, height: 844 }); await page.goto('about:blank') }
     if (name === 'project-wide') { await page.setViewportSize({ width: 1600, height: options.viewport.height }); await page.goto('about:blank') }
     // 지운 노트 (12/7): 예제 프로젝트의 workbench/.trash에 지운 노트 기록 여덟을 넣고 새로 연다. 찍은 뒤 지운다
     if (name === 'project-notes-trash') {
@@ -1101,8 +1102,9 @@ try {
     for (const c1 of [click ?? []].flat()) {
       const on = c1.startsWith('+')
       const c0 = on ? c1.slice(1) : c1
-      const force = c0.startsWith('!')
-      const c = force ? c0.slice(1) : c0
+      // '~'로 시작하면 누르지 않고 그 글의 한 줄을 고른다 (세 번 누르기: 고른 글 메뉴, 12/27)
+      const force = c0.startsWith('!'), pick = c0.startsWith('~')
+      const c = force || pick ? c0.slice(1) : c0
       // '[고르기 상자]=값'은 누르지 않고 그 값을 고른다 (머릿줄의 「보기 ▾」 · 「묶기 ▾」, 명세 108)
       const pickOne = /^(\[data-ui="[^"]+"\])=([\w-]+)$/.exec(c)
       if (pickOne?.[1] && pickOne[2]) { await page.locator(pickOne[1]).filter({ visible: true }).first().selectOption(pickOne[2], { timeout: 10_000 }).catch(() => problems.push(`${name}: ${c}를 고르지 못함`)); continue }
@@ -1111,10 +1113,12 @@ try {
       const target = page.locator(sel).filter({ visible: true }).first()
       // 대화 화면의 레일 단추(「… 칸 버튼」 등)는 켜진 것을 누르면 사이드바가 닫히니, 이미 켜졌으면 누르지 않는다 (12/27)
       if (await target.evaluate((el, asked) => (asked || !!el.closest('.rail-r[data-ui="오른쪽 레일"]')) && (el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-selected') === 'true'), on || sel.includes('data-mode='), { timeout: 10_000 }).catch(() => false)) continue
-      await target.click({ timeout: 10_000, force }).catch(() => problems.push(`${name}: ${sel}를 누르지 못함`))
+      await target.click({ timeout: 10_000, force, clickCount: pick ? 3 : 1 }).catch(() => problems.push(`${name}: ${sel}를 누르지 못함`))
     }
     if (name.startsWith('chat-older')) await page.locator('[data-ui="대화 줄들"]').first().evaluate((el) => { el.scrollTop = 0 }).catch(() => {})
     if (name === 'chat-find') await page.locator('[data-ui="대화 찾기"]').first().fill(options.lang === 'en' ? 'five color' : '다섯 색', { timeout: 10_000 }).then(() => page.locator('[data-ui="찾은 줄"]').first().waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 글에서 찾은 줄이 없음`))
+    // 앱 문서의 편집기: 고친 줄이 사이드바의 「수정 검토」에 보이는 모습 (12/27)
+    if (name === 'docs-spec-whole' || name === 'docs-spec-edit') await page.locator('.cn-edit .cm-content').filter({ visible: true }).first().press('End').then(() => page.keyboard.type(options.lang === 'en' ? ' Added words.' : ' 더한 말.')).catch(() => problems.push(`${name}: 편집기에 적지 못함`))
     // 질문 카드: 직접 쓴 답이 있어 「보내기」가 켜진 모습
     if (name === 'agent-ask-question') await page.locator('[data-ui="질문 카드"] textarea').first().fill(options.lang === 'en' ? 'Leave it in both places' : '두 곳에 모두 남겨 주세요', { timeout: 10_000 }).catch(() => problems.push(`${name}: 직접 쓰기 칸에 적지 못함`))
     // 그림 파일을 입력란 위로 끌고 온 모습 (12/2 chatDrop.ts): 놓지 않고 찍고, 찍은 뒤 끌기를 끝내 표시를 끈다(아래 dragend)
@@ -1391,6 +1395,7 @@ try {
       await page.locator('[data-ui="방 관리 사람"][data-ui-item="Codex"] [data-ui="방 사람 권한"]').hover({ timeout: 10_000 }).catch(() => problems.push(`${name}: 권한 알약에 마우스를 올리지 못함`))
       await page.locator('.tip-layer').filter({ visible: true }).waitFor({ timeout: 5_000 }).catch(() => problems.push(`${name}: 툴팁이 뜨지 않음`))
     }
+    if (name === 'subjects-papers-cards-phone' && await page.evaluate(() => [...document.querySelectorAll('.pl-cards, .pl-cards *')].some((el) => el.getBoundingClientRect().right > window.innerWidth + 1))) problems.push(`${name}: 카드나 칩이 옆으로 넘친다`)
     await page.screenshot({ path: path.join(out, `${name}.png`) })
     // 칸보다 긴 내용 (12/6 사용자 결정 「더 보기로 통일」): 접힌 위젯은 내리지 않고, 잘린 것이 있으면 머리줄에 「더 보기」가 있다.
     // 찍은 뒤에 본다(펴면 화면이 내려가 그림이 바뀐다). 첫 「더 보기」를 눌러 펴면 그 위젯만 칸 안에서 내리고(끝에서 페이지로 넘기지 않음) 머리줄은 내리는 상자 밖이다. 다시 눌러 접는다
@@ -1491,7 +1496,7 @@ try {
     if (name === 'home-layout' || name === 'home-layout-add') await page.goto('about:blank')
     if (name === 'home-fold2') await page.setViewportSize(options.viewport)
     if (name === 'home-memos' || name === 'home-layout-drag' || name === 'home-fold2' || name === 'home-recommend') { await fetch(`${base}api/settings`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ui: { layouts: {} } }) }); await page.goto('about:blank') }
-    if (name === 'project-fold2' || name === 'project-wide' || name === 'agent-work-note-narrow' || name === 'feedback-proposals-narrow') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
+    if (name === 'project-fold2' || name === 'project-wide' || name === 'agent-work-note-narrow' || name === 'feedback-proposals-narrow' || name === 'subjects-papers-cards-phone') { await page.setViewportSize(options.viewport); await page.goto('about:blank') }
     if (name === 'agent-central-work-rest') await page.goto('about:blank') // 펼친 목록이 다음 화면에 남지 않게
     if (name === 'project-notes-trash') {
       for (let i = 1; i <= 8; i++) fs.rmSync(path.join(researches[0].path, 'workbench', '.trash', `shots-trash-${i}`), { recursive: true, force: true })

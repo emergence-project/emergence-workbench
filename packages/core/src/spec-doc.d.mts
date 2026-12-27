@@ -123,6 +123,8 @@ export function sameCompared(a: string, b: string): boolean
 export function unfenced(body: string): string[]
 export function firstHeading(body: string): string | null
 export function questionLines(text: string): SpecQuestion[]
+/** 물음 아래의 줄: 「승인할 내용」의 줄 수에 세지 않는다 */
+export const ASK_LINE: RegExp
 export function goalId(v: string | null | undefined): string | null
 export function branchAgent(branch: string): Pick<SpecAgent, 'where' | 'chat' | 'name'>
 /** PR 하나가 맡은 명세와 단위 (예: 「PR 4」). 단위를 적지 않은 줄도 읽는다 */
