@@ -400,7 +400,7 @@ try {
       // 작업 설명 (12/24 명세 127 PR 2): 에이전트가 work_note로 하듯 작업 둘을 적는다. 첫 말은 첫 작업에 잇는다
       if (chat) await seedWork(`api/agent-chats/${chat}/work`, name)
     }
-    if (hash.includes('{done}') && !done) {
+    if ((hash.includes('{done}') || name === 'note-related-chats') && !done) {
       // 노트를 고치고 끝난 대화 하나 (편집 자동 수락: 명령 허락에 "네"로 답한다). 바뀐 곳 패널을 보이려고
       const res = await fetch(`${base}api/agent-chats`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({ rid, text: options.lang === 'en' ? 'Run the Kempe check up to degree 5' : '켐페 확인 계산을 차수 5까지 돌려 줘', scope: { kind: 'project' }, mode: 'edit' }) })
       done = res.ok ? (await res.json()).chat.id : ''
@@ -1635,6 +1635,8 @@ try {
       for (const o of shotOutputs) await fetch(`${base}api/researches/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(o.id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ baseHash: o.hash }) }).then((r) => { if (!r.ok) problems.push(`${name}: 건넨 작업물 ${o.id}를 지우지 못함 (${r.status})`) })
       shotOutputs = []
     }
+    // 링크 보기를 기억한 채 두면 뒤 화면의 정보 칸이 링크로 열린다: 두 화면의 보기를 잊고 새 문서로
+    if (name === 'agent-output-links' || name === 'note-related-chats') { await page.evaluate(() => { for (const k of ['rw-info-view', 'rw-chat-info-view']) localStorage.removeItem(k) }); await page.goto('about:blank') }
     if (name === 'outputs-delete') dropOutputTask()
     if (name.startsWith('agent-overwritten')) { dropWriteCopies(sandbox, researches[0]); await page.goto('about:blank') }
     // 누른 승인을 되돌린다 (뒤 화면의 피드백이 예제 그대로이게)

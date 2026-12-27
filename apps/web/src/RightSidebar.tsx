@@ -8,7 +8,8 @@ import { HistoryButton, NoteHistorySide, setNoteHistory, useNoteHistory } from '
 import { PluginInfoSections, PluginRailPane, usePluginRailModes } from './plugins'
 import { isExtMode, setInfoEditing, setInfoLeave, toggleInfoEditing, useInfoEditing, useInfoTools, useInfoToolsOwner, useRecordsWide, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { InfoSection } from './InfoSection'
-import { InfoViewTabs, InfoViews, LinkGroup, NoLinks, useInfoViewHead } from './InfoViews'
+import { InfoViewTabs, InfoViews, LinkGroup, MoreList, NoLinks, useInfoViewHead } from './InfoViews'
+import { RELATED_CHATS, RelatedChats, useChatsOfNote } from './RelatedLinks'
 import { go, type Route } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { useReviewCount } from './reviewData'
@@ -92,17 +93,6 @@ export const routeOfNote = (rid: string, n: Pick<NoteRow, 'type' | 'id' | 'file'
 /** 소개 정보 칸(AboutInfo.tsx)도 같은 접는 칸을 쓴다 (11/30 문서 정보 칸 한 양식) */
 export { InfoSection }
 
-/** 5개까지 보이고 나머지는 "N개 더 보기"로 그 자리에서 편다 */
-function MoreList<T>({ items, render, empty }: { items: T[]; render(x: T): ReactNode; empty: string }) {
-  const [all, setAll] = useState(false)
-  if (!items.length) return <Empty className="rs-empty">{empty}</Empty>
-  const shown = all ? items : items.slice(0, 5)
-  return <>
-    <ul className="rs-list">{shown.map((x, i) => <li key={i}>{render(x)}</li>)}</ul>
-    {items.length > 5 && !all && <TextButton sm muted className="rs-more" onClick={() => setAll(true)}>{t(`${items.length - 5}개 더 보기`, `Show ${items.length - 5} more`)}</TextButton>}
-  </>
-}
-
 /** 정보 갈래. 머리줄의 시계(버전 기록)가 켜져 있으면 Markdown 노트는 그 파일을 고친 커밋 목록 (11/16 시안 2절 ③′, 시계는 11/28에 노트 머리줄에서 정보 머리줄로) */
 export function NoteInfo(props: Parameters<typeof NoteInfoBody>[0]) {
   const history = useNoteHistory()
@@ -129,6 +119,7 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
   const [links, setLinks] = useState<NoteLinks | null>(null)
   useEffect(() => { notesApi(rid).links(row.file).then(setLinks).catch(() => setLinks(null)) }, [rid, row.file, version])
   // 고친 때: 파일이 바뀌거나(hash) 알림이 올 때(version) 다시 읽는다
+  const chats = useChatsOfNote(rid, row.file)
   const last = useLastChange(`${rid}|${row.file}|${row.hash}|${version}`, () => fileLastChange(rid, row.file))
   const editing = useInfoEditing()
   /** 머리말 고치기. 됐으면 true */
@@ -201,6 +192,7 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
       {/* Markdown 노트의 링크는 「링크」 보기로 (명세 70 정보 패널). .tex 노트는 보기를 나누지 않는다 */}
       {!md && !!links?.bodyConcepts.length && <InfoSection label={t('본문에 쓴 개념노트', 'Concept notes used')} count={links.bodyConcepts.length} hint={usedHint} ui="쓰는 개념노트">{usedList}</InfoSection>}
       {!md && !!links?.citedBy.length && <InfoSection label={t('이 노트를 인용한 노트', 'Cited by')} count={links.citedBy.length} hint={citedByHint} ui="이 노트를 인용한 노트">{citedByList}</InfoSection>}
+      {!md && chats.length > 0 && <InfoSection label={RELATED_CHATS.label} count={chats.length} hint={RELATED_CHATS.hint} ui={RELATED_CHATS.ui}><RelatedChats rid={rid} chats={chats} /></InfoSection>}
       {proves.length > 0 && <InfoSection label={t('증명하는 진술', 'Statements proved')} count={proves.length} hint={t('이 노트를 증명으로 단 진술', 'Statements that list this note as a proof')} ui="증명하는 진술">
         <MoreList items={proves} empty={t('없음', 'None')}
           render={(s) => <TextButton type="button" onClick={() => go({ page: 'statement', rid, sid: s.id })}>{shortLabel(s)}</TextButton>} />
@@ -215,15 +207,16 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
   const by = links?.citedBy.length ?? 0
   const missing = links?.missing ?? []
   const linksBody = <>
-    {!used && !by && !missing.length && <NoLinks />}
+    {!used && !by && !missing.length && !chats.length && <NoLinks />}
     <LinkGroup label={t('거는 링크', 'Links out')} count={used} hint={usedHint} ui="거는 링크">{usedList}</LinkGroup>
     <LinkGroup label={t('받는 링크', 'Links in')} count={by} hint={citedByHint} ui="받는 링크">{citedByList}</LinkGroup>
     {/* 이름을 누르면 「아직 없는 노트」 화면 (11/30 결정 2 B) */}
     <LinkGroup label={t('노트 없는 링크', 'Links without a note')} count={missing.length} hint={t('본문의 [[링크]] 가운데 그 이름의 개념노트가 아직 없는 것', '[[Links]] in the text with no concept note of that name yet')} ui="노트 없는 링크 절">
       <div className="cn-facts">{missing.map((n) => <TextButton key={n} data-ui="노트 없는 링크" data-tip={t('이 이름의 개념노트가 아직 없습니다', 'No concept note with this name yet')} onClick={() => go({ page: 'concept', rid, id: n })}>{n}</TextButton>)}</div>
     </LinkGroup>
+    <LinkGroup label={RELATED_CHATS.label} count={chats.length} hint={RELATED_CHATS.hint} ui={RELATED_CHATS.ui}><RelatedChats rid={rid} chats={chats} /></LinkGroup>
   </>
-  return <InfoViews links={used + by + missing.length} info={info} linksBody={linksBody} />
+  return <InfoViews links={used + by + missing.length + chats.length} info={info} linksBody={linksBody} />
 }
 
 /** 지금 연 것이 노트가 아닐 때 */
