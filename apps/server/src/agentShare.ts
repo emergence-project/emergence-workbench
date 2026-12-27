@@ -31,7 +31,7 @@ import { machineName } from './backup.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import type { WorkBoard } from '@rw/core/contract/agentWork'
-import { boardWork } from './agentWork.js'
+import { boardWork, toldAsks } from './agentWork.js'
 
 /** 개인 저장소 안 대화 폴더 */
 export const SHARE_ROOT = '_chats'
@@ -174,8 +174,8 @@ export class SharedChats extends MockupChats {
     return out
   }
 
-  /** 올릴 작업 설명: 이 컴퓨터의 글 · 상태 · 파일로 지금 계산한 것 */
-  private sharedWork(c: Stored): WorkBoard | undefined { return c.work === undefined ? undefined : boardWork(c, { dir: this.cwdOf(c) }) }
+  /** 올릴 작업 설명: 이 컴퓨터의 글 · 상태 · 파일로 지금 계산한 것. 맡긴 작업은 맡은 대화의 상태를 함께 올리지 않으므로 끝난 것만 */
+  private sharedWork(c: Stored): WorkBoard | undefined { return c.work === undefined ? undefined : boardWork(c, { dir: this.cwdOf(c), share: true }) }
 
   /** 이 컴퓨터가 보낸 보관 요청 가운데 아직 적용되지 않은 것 (적용됐거나 · 요청 뒤에 다시 쓰였거나 · 대화가 없어진 것은 버린다) */
   private pendingAsks(): ArchiveAsk[] {
@@ -208,7 +208,7 @@ export class SharedChats extends MockupChats {
     if (!undo && c.archived) throw new WorkbenchError(409, t('이미 보관함에 있습니다', 'Already archived'))
     if (undo && !c.archived) throw new WorkbenchError(409, t('보관함에 없습니다', 'Not archived'))
     if (LIVE.has(c.state)) throw new WorkbenchError(409, t('일하는 중이라 보관하지 않습니다. 끝나기를 기다리세요', 'Still working; wait until it finishes before archiving'))
-    if (!undo && agentAsks(c.items)) throw new WorkbenchError(409, t('에이전트가 사용자에게 묻고 답을 기다리는 대화라 보관하지 않습니다', 'The agent asked the user and waits for an answer; not archived'))
+    if (!undo && (agentAsks(c.items) || toldAsks(c))) throw new WorkbenchError(409, t('에이전트가 사용자에게 묻고 답을 기다리는 대화라 보관하지 않습니다', 'The agent asked the user and waits for an answer; not archived'))
     this.archive(c.id, !undo)
     return { id: c.id, title: c.title }
   }

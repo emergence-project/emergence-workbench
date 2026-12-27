@@ -157,6 +157,7 @@ export function registerTalkTools(server: McpServer, post: (url: string, payload
       title: z.string().max(60).optional().describe('Short title the user sees in the conversation list. Required without taskId; with taskId the task title is used when you omit it'),
       task: z.string().max(20000).optional().describe('What to do: the user\'s own words, then the context it needs. With taskId: only what you add to the task file; omit it when there is nothing to add'),
       taskId: z.string().optional().describe('Id of an existing task to hand over (list_tasks)'),
+      work: z.string().max(20).optional().describe('Id of the item in your work list (work_note, e.g. w3) this hands over: the app links the conversation to it and shows its real state there'),
     },
     annotations,
   }, async (a) => {

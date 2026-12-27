@@ -37,6 +37,10 @@ code:
   - 판정마다 근거를 번호 목록으로 보고서의 「검수」 칸에 남기고, 올림은 한 번에 다섯 건까지입니다.
   - 대화 종류 「피드백 검수」의 권한은 읽기만이고, 계정 · 모델 · 노력은 대화 기본 설정의 기본값을 따릅니다(12/26).
   - 비용과 실패: 앱이 저절로 여는 검수는 하루 3번까지입니다. 이 횟수는 설정 › 에이전트 › 권한과 자동화 범위의 「에이전트 제안 검수」에서 끔 · 1 · 2 · 3 · 5 · 10번 가운데 고릅니다(12/27). 서버를 정했으면 서버만 저절로 열고, 서버의 값을 씁니다. 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 여는 검수는 앞 검수 1시간 뒤부터, 검수가 오류로 끝나면 1시간 쉽니다. 다른 컴퓨터를 서버로 쓰면 이 컴퓨터는 저절로 열지 않습니다.
+  - 저절로 여는 검수는 한 컴퓨터만 엽니다(12/27). 서버를 정하지 않아도 같습니다. 열기 전에 개인 저장소의 `feedback/handoff.yaml`에 맡는다고 적어 올리고, 10분 뒤 다음 차례에 이 컴퓨터가 맡고 있으면 엽니다. 그래서 22:00 검수는 20분쯤 늦게 열릴 수 있습니다.
+    - 검수가 오류로 끝나면 바로 풀고, 컴퓨터가 꺼지면 3시간 안에 풀려 다른 컴퓨터가 이어받습니다. 개인 저장소에 닿지 않는 동안에는 저절로 열지 않습니다. 개인 저장소가 없으면 맡지 않고 바로 엽니다.
+    - 하루 횟수와 쉬는 시간에는 다른 컴퓨터의 검수도 셉니다. 판정 기록으로 알므로, 판정을 하나도 남기지 못한 검수는 다른 컴퓨터에서 세지 못합니다.
+    - 「지금 검수」는 다른 컴퓨터가 맡았어도 바로 엽니다.
   - 「지금 검수」에는 횟수 제한이 없습니다(12/27). 도는 검수가 있거나 검수할 보고가 없을 때만 열지 않습니다. 이렇게 연 검수는 대화 기록에 표시해 저절로 여는 횟수에 세지 않습니다. 표시가 없는 12/27 전의 검수는 저절로 연 것으로 셉니다. 저절로 여는 것을 끄면 머리줄에 「다음 검수」 대신 「자동 검수 끔」이 보입니다.
 - **사용자:** 피드백 화면의 「에이전트 제안」 갈래에서 검수가 올린 보고를 보고서로 읽습니다. 「승인 · 피드백으로」로 받으면 피드백 원문에 그 유형의 항목 하나가 생기고 남긴 이는 「에이전트」입니다. 그 뒤는 여느 피드백과 같습니다.
   - 받을 때 앱은 GitHub의 새 답을 먼저 받아 옵니다. 다른 컴퓨터에서 이미 받은 보고면 새 피드백을 만들지 않고 처음 만든 피드백을 잇습니다. 새 답을 이 컴퓨터에 합치지 못했으면 이미 받은 보고라고 알립니다. GitHub에 닿지 못하면 이 컴퓨터의 기록만 보고 받습니다(12/27).
@@ -106,6 +110,10 @@ code:
   - Each verdict leaves its reasons as a numbered list in the report's Screening row, and at most five are raised per screening.
   - The conversation kind "Feedback screening" is read only, and its account, model and effort follow Conversation defaults (12/26).
   - Cost and failure: the app opens at most three a day by itself. Agent proposal screening in Settings › Agents › Permissions and automation sets this number: off, 1, 2, 3, 5 or 10 (12/27). When a server is set, only the server opens them by itself, with the server's value; never two at once; one opened by the waiting count only an hour after the previous; an hour's pause after one ends in an error. When another computer is the server, this one does not open it by itself.
+  - Only one computer opens the automatic screening (12/27), also when no server is set. Before opening, it writes a claim to `feedback/handoff.yaml` in the personal repository and pushes it. It opens in the next round 10 minutes later if it still holds the claim, so the 22:00 screening can open about 20 minutes late.
+    - A screening that ends in an error releases the claim at once. When the computer goes off, the claim ends within three hours. Then another computer takes over. While the personal repository cannot be reached, no screening opens by itself. Without a personal repository, it opens at once without a claim.
+    - The daily number and the pauses count screenings of other computers too. They are known from the recorded verdicts, so another computer cannot count a screening that left no verdict.
+    - "Screen now" opens at once even when another computer holds the claim.
   - "Screen now" has no daily limit (12/27). It does not open only while a screening runs or when no report waits. A screening opened this way is marked in the conversation record and does not count toward the ones the app opens by itself. Screenings from before 12/27 have no mark and count as opened by the app. When automatic screening is off, the header shows "Automatic screening off" instead of "Next screening".
 - **The user:** reads the reports the screening raised in the "Agent proposals" branch of the Feedback screen. "Accept · to feedback" adds one item of that type to the feedback file, left by "Agent"; from there it is ordinary feedback.
   - On accepting, the app first gets the new answers from GitHub. If another computer already accepted the report, it makes no new feedback and links the first one. If the new answers could not be merged on this computer, it says the report is already accepted. If GitHub cannot be reached, it accepts from this computer's records alone (12/27).
