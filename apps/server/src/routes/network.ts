@@ -286,6 +286,6 @@ export function registerNetwork(app: FastifyInstance, ctx: RouteContext): void {
         }
       } finally { running = false }
     }
-    repeat(app, { first: 60_000, every: opts.peoplePapersMs, run: sweep })
+    repeat(app, { name: '사람의 새 논문 찾기', first: 60_000, every: opts.peoplePapersMs, run: sweep })
   }
 }

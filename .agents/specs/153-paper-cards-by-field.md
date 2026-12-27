@@ -75,7 +75,7 @@ n편 더 보기 ▾
 **완료 조건.**
 
 - [ ] C1. 초록을 찾은 논문을 고르면 정보 칸 맨 위에 초록이 여섯 줄까지 보이고, 「더 보기」로 모두 펴진다. (시험 · 그림)
-  - 근거: `scripts/shots/screens.mjs`의 papers-abstract 그림
+  - 근거: `scripts/shots/screens.mjs`의 papers-abstract · papers-abstract-open 그림
   - 확인: 2026-12-27 · 어긋남 · 적힌 근거인 papers-abstract 그림은 접힌 초록만 찍고, 「더 보기」를 눌러 모두 펴지는 것을 보는 시험이나 그림이 없다. · 앱이 연 확인 대화
 - [x] C2. 번호가 없거나 초록을 받지 못하면 초록 절이 보이지 않고, 정보 칸의 나머지는 그대로 보인다. (시험)
   - 근거: `apps/web/src/PaperAbstract.test.tsx`
@@ -84,7 +84,7 @@ n편 더 보기 ▾
   - 근거: `apps/web/src/PaperAbstract.test.tsx`
   - 확인: 2026-12-27 · 맞음 · 앱이 연 확인 대화
 - [ ] C4. PDF가 있는 논문은 「본문 보기」를 한 번 누르면 본문이 열린다. (시험)
-  - 근거: `apps/web/src/PaperAbstract.test.tsx`
+  - 근거: `apps/web/src/PaperAbstract.test.tsx`, 버튼을 눌러 여는 것은 `scripts/shots/screens.mjs`의 papers-read 그림
   - 확인: 2026-12-27 · 어긋남 · 시험은 「본문 보기」 글자가 있는지만 보고, 버튼을 눌러 본문이 열리는지는 보지 않는다. · 앱이 연 확인 대화
 - [x] C5. PDF가 없고 arXiv 번호가 있는 논문은 「받아서 보기」를 한 번 누르면 PDF를 받고 본문이 열린다. (시험)
   - 근거: `apps/web/src/PaperAbstract.test.tsx`
@@ -99,7 +99,7 @@ n편 더 보기 ▾
   - 근거: `scripts/shots/screens.mjs`의 papers-cards 그림
   - 확인: 2026-12-27 · 맞음 · 앱이 연 확인 대화
 - [ ] C9. 폰 폭에서 카드와 칩이 화면 밖으로 넘치지 않는다. (그림)
-  - 근거: `scripts/shots/screens.mjs`의 phone-papers-cards 그림
+  - 근거: `scripts/shots/screens.mjs`의 phone-papers-cards · subjects-papers-cards-phone 그림
   - 확인: 2026-12-27 · 어긋남 · phone-papers-cards 그림은 분류 나무가 없는 기본 예제로만 찍어, 분야 칩과 분류 칩이 폰 폭에서 넘치지 않는지 보이지 않는다. · 앱이 연 확인 대화
 - [x] C10. 전체 문헌은 가장 위 분야로, 고른 분야는 하위 분야로 묶인다. 분류가 둘 이상인 논문, 분류 없는 논문, 고른 분야에 바로 붙은 논문도 위의 규칙대로 나온다. (시험)
   - 근거: `apps/web/src/paperGroups.test.ts`
@@ -154,3 +154,4 @@ n편 더 보기 ▾
 고침: 2026-12-27 · PR 1과 PR 2를 한 PR로 올림 · 같은 화면이고 한 대화가 이어서 만들었다.
 고침: 2026-12-27 · 더하기는 카드 대신 묶음 위의 점선 줄로 둠 · 묶음 위에 카드 하나만 두면 그 줄이 거의 빈다.
 고침: 2026-12-27 · 카드를 `PaperCards.tsx`로 옮기고 `compact` 모양을 뺌 · 첫 화면은 이미 문서 카드(`DocCard`)를 써서 `compact`를 쓰는 곳이 없었다.
+고침: 2026-12-27 · 카드가 360px보다 좁아도 250px 둘이 들어가면 한 줄에 둘로 둠 · 좁은 창에서 한 줄에 하나는 너무 크다는 사용자의 말.

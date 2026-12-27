@@ -81,6 +81,7 @@ code:
   - `pnpm agent:dev-status <명세 번호>`는 그 명세의 「건드릴 영역」이 하는 일과 겹치는지 알립니다. 시작을 막지는 않습니다. 승인한 뒤 바뀐 칸과, 대화에서 승인받은 때 승인 줄에 적을 커밋과 해시도 알립니다.
   - 열린 PR을 받지 못하면 승인한 명세와 이어받을 명세를 시작할 수 있는 일로 보이지 않고 「모름」과 까닭을 적습니다. 누가 맡았는지 모르기 때문입니다.
   - 앱이 꺼져 있으면 에이전트가 받는 글에서 대화에 관한 줄만 빠지고, 맨 위에 그렇게 적힙니다.
+- **앱 이력**은 앱이 이 컴퓨터에서 만난 오류의 표입니다. [앱 이력](#/about/settings/app-history)에 적혀 있습니다.
 - **할 일**은 개발 현황에서 엽니다. 명세가 없는 일만 `.agents/todo.md`에 손으로 적습니다. 앞의 일이나 답을 기다리는 할 일은 시작할 수 있는 일에 나오지 않습니다. 같은 번호의 명세가 생기면 그 할 일은 보이지 않습니다. 화면에서 할 일을 더하고, 에이전트에게 맡길 수 있습니다. 정한 갈래 밖에 적어 읽지 못한 줄은 개발 현황과 할 일 화면의 맨 위에 알립니다.
 - **명세와 목표**는 글마다 상자 하나이고, 상태 · 영역으로 거르고 차례를 바꿉니다. 영역은 글마다 하나에서 셋이고, 하나라도 맞으면 나옵니다. 영역의 이름과 뜻은 `docs/about/index.yaml`에 적습니다. 명세 상자에는 맡은 에이전트와 최근 PR의 링크도 있습니다.
   - 정렬에서 「맡은 에이전트」를 고르면 에이전트마다 한 묶음으로 보이고, 맡은 이가 없는 명세는 끝에 모입니다.
@@ -104,7 +105,7 @@ code:
   - 구현 중인 단위의 것이 아닌 물음에 답하지 않았으면 「내 답을 기다림」을 「진행」 제목 옆에 한 번만 보입니다.
   - 명세가 다른 글과 부딪히면 에이전트가 앱 문서를 근거로 정하고 그 명세의 「판단」 칸에 적습니다. 화면은 「에이전트가 정한 것」으로 부딪힌 것 · 판단 · 근거 글의 링크를 보입니다. 링크가 없으면 없다고 적습니다.
   - 「다르게 정하기」로 바꾸면 사용자의 말이 그 판단 아래에 적히고, 맡은 대화가 한 번 받습니다. 맡은 앱 안 대화가 없으면 알림은 가지 않습니다. 아직 합치지 않은 판단은 그 대화에서 말합니다. 화면에서 정한 기록이 없는 「바꿈」 줄은 사용자의 말로 보이지 않고 기록이 없다고 적습니다. 기록은 사용자가 화면에서 저장하거나 되돌린 때만 만듭니다. 사용자가 거둔 말을 에이전트가 똑같이 다시 적어도 사용자의 말로 보이지 않습니다. 에이전트가 낸 글이 「바꿈」 줄을 더하거나 옮기거나 지우면 승인되지 않습니다. 앱에서 정한 말이 나중에 글에서 빠지면 어느 판단인지 알립니다.
-  - 에이전트가 정하지 못한 것은 「정할 것」으로 제목 바로 아래에 보이고, 그 자리에서 선택지를 골라 답합니다. 맡은 대화가 아직 합치지 않은 물음도 문서 홈과 개발 현황에 한 번 보입니다.
+  - 에이전트가 정하지 못한 것은 「정할 것」으로 제목 바로 아래에 보입니다. 그 자리에서 선택지를 고르거나 「다르게 답하기」로 씁니다. 승인하기 전의 명세에서는 「4 정할 것」 안에서 같은 방법으로 답합니다. 맡은 대화가 아직 합치지 않은 물음도 문서 홈과 개발 현황에 한 번 보입니다.
 - **고치기**는 글 머리의 연필로 합니다. 글마다 길이 셋 가운데 하나이고, 연필의 툴팁에 보입니다. 연필이 없는 글은 「잠금」 스위치의 툴팁이 까닭을 말합니다.
   - 직접: 목표와 결정 기록입니다. 노트와 같은 편집기가 읽던 자리에서 열립니다.
   - 말로 먼저: 명세 · 기준 · 에이전트 지침과 만 자가 넘는 글입니다. 바꿀 것을 말로 적으면 에이전트가 파일을 바꾸지 않고 고친 글과 여파를 보이고, 사용자가 「승인」을 눌러야 들어갑니다. 직접 고칠 수도 있습니다. 지침에 관한 소개 글 넷도 이 길입니다. 바꿀 것을 적는 화면에는 그 글을 받는 에이전트의 환경이 이름으로 보입니다. 그 글을 가리키는 파일도 이름으로 보이고(30개까지, 넘으면 수), 누르면 그 파일이 열립니다.
@@ -261,6 +262,7 @@ code:
   - `pnpm agent:dev-status <spec number>` tells whether the areas a spec will touch overlap with work in progress. It does not stop the start. It also tells which sections changed after the approval, and the commit and hash to write in the approval line when the approval was given in a conversation.
   - When open pull requests could not be received, approved specs and specs to take over are not listed as ready to start. The group says "not known" and why, because the app does not know who holds them.
   - When the app is off, only the lines about conversations are missing from the text agents receive, and the top of the text says so.
+- **App history** is the table of errors the app met on this computer. See [App history](#/about/settings/app-history).
 - **To-dos** opens from Development status. Only work without a spec is written by hand, in `.agents/todo.md`. A to-do that waits for other work or for an answer is not listed as ready to start. When a spec with the same number appears, the to-do no longer shows. The user adds a to-do on the screen and can give one to an agent. Lines outside the known sections could not be read, and the top of Development status and To-dos says so.
 - **Specs and goals** have one box per document. The user filters them by status and area and changes the order. A document has one to three areas and shows when any of them matches. The names and meanings of the areas are written in `docs/about/index.yaml`. A spec box also links the agent in charge and the latest pull request.
   - Sorting by agent shows one group per agent, with the specs nobody holds at the end.
@@ -284,7 +286,7 @@ code:
   - When a question that belongs to no unit in progress has no answer yet, Waiting for your answer shows once, beside the Progress heading.
   - When a spec conflicts with another document, an agent decides from the app documents and writes it in the 판단 section of that spec. The screen shows what conflicted, the decision and links to the documents it rests on under Decided by agents. A missing link is shown as missing.
   - Decide differently writes the user's words under that decision, and the conversation in charge gets them once. With no conversation in the app in charge, no one is told. A decision that is not merged yet is changed in its conversation. A 바꿈 line with no record from this screen is not shown as the user's words; the screen says there is no record. A record is made only when the user saves or undoes on the screen. Words the user took back are not shown as the user's when an agent writes them again. Text from an agent that adds, moves or removes a 바꿈 line cannot be approved. When words decided in the app later go missing from the document, the screen names the decision.
-  - What agents could not decide shows as To decide right under the title, and the user answers there by picking an option. A question a conversation has not merged yet also shows once on Docs home and in Development status.
+  - What agents could not decide shows as To decide right under the title. The user picks an option there or writes another answer with Answer in your own words. In a spec that is not approved yet, the user answers the same way inside "4 To decide". A question a conversation has not merged yet also shows once on Docs home and in Development status.
 - **Editing** starts from the pencil in the document header. Each document has one of three ways, shown in the tooltip of the pencil. For a document with no pencil, the tooltip of the Lock switch says why.
   - Direct: goals and decisions. The same editor as notes opens where the user was reading.
   - Words first: specs, standards, agent guides and documents over ten thousand characters. The user writes what to change, and an agent shows the rewritten text and its impact without changing files. It goes in only when the user presses Approve. Direct editing is also possible. The four About documents on the guides use this way too. The screen for writing the change names the agent environments that receive the document. It also names the files that mention the document (up to 30, then a number), and a click opens the file.
