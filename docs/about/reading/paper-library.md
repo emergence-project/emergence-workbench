@@ -19,6 +19,7 @@ code:
   - apps/web/src/PaperTitle.tsx
   - apps/web/src/pdfThumb.ts
   - apps/server/src/papers.ts
+  - apps/server/src/bibText.ts
   - apps/server/src/paperIds.ts
   - apps/web/src/api/papers.ts
   - apps/server/src/routes/papers.ts
@@ -34,7 +35,7 @@ code:
   - 사용자가 분류 열로 정렬하면 앱이 다음 분류를 맨 앞에 둡니다.
   - 태그는 그 논문을 출처로 적은 개념노트입니다. 개념노트는 머리말 `sources:`나 본문 `[@키]`로 출처를 적습니다. 개념노트를 고치면 태그도 바로 바뀝니다.
 - 앱은 arXiv 번호나 DOI가 같은 논문을 한 논문으로 셉니다.
-- 앱은 논문 제목의 TeX를 수식으로 그립니다.
+- 앱은 논문 제목의 TeX를 수식으로 그립니다. 제목 · 저자 · 저널의 LaTeX 명령(`{\o}`, `\emph{…}`)은 글자로 바꿔 보입니다. bib 파일은 바꾸지 않습니다.
 ### 목적
 - 논문이 프로젝트마다 흩어져 있으면 같은 논문을 여러 번 모으고, 어느 연구가 어느 논문을 쓰는지 보이지 않습니다.
 ### 의도
@@ -73,7 +74,7 @@ code:
   - When the user sorts by the subject column, the app puts the next subject first.
   - Tags are the concept notes that name the paper as a source. A concept note names a source with `sources:` in its front matter or `[@key]` in its text. When a concept note changes, its tags change at once.
 - The app counts papers with the same arXiv number or the same DOI as one paper.
-- The app shows TeX in paper titles as math.
+- The app shows TeX in paper titles as math. It shows LaTeX commands in titles, authors and journals (`{\o}`, `\emph{…}`) as plain letters. It does not change the bib file.
 ### Purpose
 - When papers are spread across projects, the user collects the same paper many times and cannot see which research uses which paper.
 ### Intent
