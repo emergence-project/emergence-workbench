@@ -181,6 +181,8 @@ try {
   const expected = (m) => (/\/pdf(\?|$)/.test(m.location().url ?? '') && m.text().includes('404'))
     || expectedRefusal(m)
     || (current === 'concept-figure-missing' && /\/api\/concepts\/asset\?/.test(m.location().url ?? '') && m.text().includes('404'))
+    // 경로만 적힌 주소는 main에서 먼저 찾고, 없으면 초안을 연다
+    || (current === 'docs-spec-draft-link' && /\/api\/app-docs\/file\?/.test(m.location().url ?? '') && m.text().includes('404'))
     || (/\/api\/figures\/file\?id=[^&]*\.tikz/.test(m.location().url ?? '') && m.text().includes('422'))
   const watchErrors = (p) => {
     p.on('pageerror', (e) => problems.push(`${current}: ${e.message}`))
@@ -266,7 +268,8 @@ try {
     wasBlocks = name.startsWith('note-blocks')
     // 같은 명세를 다른 상태로 보인다 (명세 146): 앞뒤로 새로 연다
     if (name.includes('-approve-again') || wasAgain) await page.goto('about:blank')
-    wasAgain = name.includes('-approve-again')
+    // 초안으로 연 명세: 앞에서 받아 둔 옛 목록으로도 열려야 하므로 뒤에만 새로 연다
+    wasAgain = name.includes('-approve-again') || name.includes('-draft-link')
     if (/^task-doc/.test(name)) {
       if (name === 'task-doc-ask-main') try { await openMain(base, rid) } catch (e) { problems.push(`${name}: 주 대화를 열지 못함 (${e.message})`) }
       if (name === 'task-doc-judge') await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})

@@ -478,7 +478,9 @@ export const DEFAULT_SCREENS = [
   ['docs-spec-chat', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   ['docs-spec-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '새 대화', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   ['docs-spec-outside', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '앱 밖이 맡음', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
-  ['docs-about-chat', '#/about/settings/app-docs', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
+  // 「맡은 명세」 링크처럼 경로만 적힌 주소: main에 없으면 PR의 초안이 열린다 (12/28)
+  ['docs-spec-draft-link', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '초안 알림'],
+  ['docs-about-chat','#/about/settings/app-docs', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   // 오른쪽 칸의 보기는 기억된다: 뒤 화면을 위해 「정보」로 되돌리며 끝낸다
   ['docs-spec-info', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '속성', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   // 고치기와 승인 (명세 133 PR 5): 승인할 명세, 직접 고치기, 속성, 말로 먼저, 잠긴 글을 직접
