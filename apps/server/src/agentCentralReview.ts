@@ -178,7 +178,8 @@ export class ReviewChats extends FeedbackChats {
   constructor(deps: AgentChatsDeps, private readonly ledgerDeps?: LedgerDeps) {
     super(deps)
     // 끊긴 검토의 보류는 켜자마자 잇는다: 검토를 다시 돌리기(resumeRestarted) 전에 저절로 합쳐지지 않게
-    for (const c of this.chats.values()) if (c.review) { if (c.archived || c.merged) this.endReview(c); else this.reviews.set(c.id, c.review) }
+    // 보관한 대화도 같다: 다시 돌리고 결과를 알린다. 합친 것만 지운다
+    for (const c of this.chats.values()) if (c.review) { if (c.merged) this.endReview(c); else this.reviews.set(c.id, c.review) }
   }
 
   /** 도는 검토를 대화 파일에 적는다. 맡긴 명세의 검토는 entrust.ts가 다시 켜진 뒤를 스스로 정하므로 적지 않는다 */
@@ -190,6 +191,8 @@ export class ReviewChats extends FeedbackChats {
     delete c.review
     if (this.chats.get(c.id) === c) this.write(c) // 그새 지운 대화의 파일을 되살리지 않는다
   }
+  /** 결과 없이 그만둔다. 앱이 닫히는 중이면 파일에 남긴다: 닫히느라 실패한 것일 수 있어 다시 켜진 뒤 다시 돌린다. 지웠으면 true */
+  private dropReview(c: Stored): boolean { if (this.closing) return false; this.endReview(c); return true }
   /** 맡긴 명세가 부른 검토인가 (agentEntrust.ts) */
   protected unitReview(_id: string): boolean { return false }
 
@@ -202,7 +205,7 @@ export class ReviewChats extends FeedbackChats {
       const cuts = (r.cuts ?? 0) + 1
       this.reviews.delete(id) // startReview가 기다림 없이 바로 다시 적는다: 보류에 틈이 없다
       const again = cuts > RESTART_RESUMES ? Promise.reject(new Error(t(`앱이 다시 켜져 검토가 ${cuts}번 끊겼습니다`, `The app restarted and cut this review ${cuts} times`))) : this.startReview({ id, ...(r.focus && { focus: r.focus }) }, { ...r, cuts })
-      again.catch((e: unknown) => { if (this.closing) return; this.endReview(c); this.reviewed(c, [], e instanceof Error ? e.message : String(e)) })
+      again.catch((e: unknown) => { if (this.closing) return; this.endReview(c); /* startReview가 이미 지웠을 수도 있다 */ this.reviewed(c, [], e instanceof Error ? e.message : String(e)) })
     }
     return n
   }
@@ -348,8 +351,8 @@ export class ReviewChats extends FeedbackChats {
     const facts = this.factsFor(c), reads = c.scope.app ? undefined : this.deps.mergeFacts
     const whole: HeadDiff | undefined = c.pr && (await reads?.diff(c.pr.number).catch(() => undefined))
     const file = facts && whole && c.pr && this.specOf(c, c.pr.number), spec = file ? await facts.approved(file).catch(() => null) : undefined
-    const files = whole?.files ?? await w.diff(c.worktree, DIFF_MAX).then((x) => { local = localParts(x); return x }).catch((e: unknown) => { this.endReview(c); throw e })
-    if (!files.length) { this.endReview(c); throw new WorkbenchError(409, t('바뀐 코드가 없습니다', 'No changed code')) }
+    const files = whole?.files ?? await w.diff(c.worktree, DIFF_MAX).then((x) => { local = localParts(x); return x }).catch((e: unknown) => { this.dropReview(c); throw e })
+    if (!files.length) { this.dropReview(c); throw new WorkbenchError(409, t('바뀐 코드가 없습니다', 'No changed code')) }
     const { text: diff, unseen } = shownCode(whole ? codeParts(whole.text) : local)
     const ledger = this.ledger(), cwd = c.worktree, models = await this.models(), pr = c.pr?.number
     // 이어받은 브랜치에는 다른 이가 만든 커밋이 있다: 만든 모델을 모른다
@@ -374,7 +377,7 @@ export class ReviewChats extends FeedbackChats {
         // 못 본 것 · 읽지 못한 판정 · 확인 단계가 뺀 심각이 있으면 찾은 것이 없어도 알린다: 중앙은 조용하면 깨끗하다고 읽는다
         this.endReview(c); if (found.length || unseen.length || doubt.unread.length || doubt.dropped.length || r.blocked || next) this.reviewed(c, found, undefined, unseen, doubt)
       })
-      .catch((e: Error) => { if (this.closing) return; this.endReview(c); this.reviewed(c, [], e.message) }) // 닫히며 끊긴 것은 파일에 남는다
+      .catch((e: Error) => { if (this.dropReview(c)) this.reviewed(c, [], e.message) })
     return { id: c.id, files: files.length, held: !!r.hold }
   }
 

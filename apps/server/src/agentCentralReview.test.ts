@@ -6,6 +6,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CentralChats, CENTRAL_BRIEF } from './agentCentral.js'
 import { addLedger, droppedSevere, endedFile, ledgerText, overlapsOf, readLedger } from './agentCentralReview.js'
+import { restoreWakes, type Wake } from './agentCentralWake.js'
 import { z } from 'zod'
 import type { AgentRunner, RunEvent, RunInput, Stored } from './agentChats.js'
 import { CentralDecisionBody } from '@rw/core/contract/agentChats'
@@ -125,7 +126,7 @@ describe('깊은 검토와 보류', () => {
     // 전에는 중앙이 그 깨우기 전에 잠깐 쉬는 것을 보고 넘어가, 시험 도중에 깨우기가 닿아 「중앙을 깨우지 않는다」가 가끔 깨졌다 (11/30)
     await vi.waitFor(() => expect(seen.filter((s) => s.central)).toHaveLength(2))
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
-    return { chats, c, kid, again, dir: path.join(dir, 'chats') }
+    return { chats, c, kid, again, app, dir: path.join(dir, 'chats') }
   }
   const centralPrompts = () => seen.filter((s) => s.central).map((s) => s.prompt)
   afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0; asked.length = 0; models.length = 0; down.clear(); answers = []; gate = Promise.resolve() })
@@ -404,6 +405,103 @@ describe('깊은 검토와 보류', () => {
       expect(saved(dir, kid.id)).toBeUndefined()
       expect((await next.appMerge(kid.id)).number).toBe(234)
       next.stopAll()
+    })
+
+    // 아래는 #1939 독립 검토의 지적
+    it.each([
+      ['바뀐 코드를 읽지 못함', async (): Promise<FileDiff[]> => { throw new Error('git killed') }],
+      ['바뀐 코드가 없음', async (): Promise<FileDiff[]> => []],
+    ])('닫히는 중에 시작하지 못한 검토도 파일에 남는다. 닫히는 중이 아니면 지운다: %s', async (_n, end) => {
+      const { chats, kid, dir, app } = await make()
+      let go = () => {}
+      app.diff = async () => { await new Promise<void>((r) => { go = r }); return end() }
+      for (const closing of [false, true]) {
+        const started = chats.startReview({ id: kid.id, hold: true })
+        const refused = expect(started).rejects.toThrow()
+        await vi.waitFor(() => expect(saved(dir, kid.id)).toBeDefined())
+        await new Promise((r) => setTimeout(r, 5))
+        if (closing) chats.stopAll()
+        go()
+        await refused
+        expect(saved(dir, kid.id)).toEqual(closing ? { hold: expect.any(String) } : undefined)
+      }
+    })
+
+    it('닫히는 중에 온 읽지 못한 답은 결과로 치지 않고, 다시 켜진 뒤 다시 돌린다', async () => {
+      const { chats, kid, again, dir } = await make()
+      let open = () => {}
+      gate = new Promise<void>((r) => { open = r })
+      answers = ['잘린 답']
+      await chats.startReview({ id: kid.id, hold: true })
+      await vi.waitFor(() => expect(asked).toHaveLength(1))
+      chats.stopAll(); open()
+      await new Promise((r) => setTimeout(r, 20))
+      expect(saved(dir, kid.id)).toEqual({ hold: expect.any(String) })
+      const next = again()
+      next.resumeRestarted()
+      await vi.waitFor(() => expect(asked).toHaveLength(2))
+      await vi.waitFor(() => expect(saved(dir, kid.id)).toBeUndefined())
+      expect(centralPrompts().at(-1)).not.toContain('verdict could not be read')
+      next.stopAll()
+    })
+
+    it('중앙이 푼 보류는 다시 켜도 풀린 채이고, 다시 건 보류는 까닭이 그대로다', async () => {
+      const { chats, kid, close, again, dir } = await cutReview()
+      chats.hold(kid.id, false)
+      expect(saved(dir, kid.id)).toEqual({ blocked: true, focus: '권한' })
+      const free = again()
+      expect((await free.appMerge(kid.id)).number).toBe(234)
+      free.stopAll()
+      chats.hold(kid.id, true, '지우기 확인') // 앞의 앱이 다시 쓴다: 합치기 전의 파일로 돌아간다
+      await close()
+      const next = again()
+      await expect(next.appMerge(kid.id)).rejects.toThrow('지우기 확인')
+      next.stopAll()
+    })
+
+    it('다시 켠 뒤 시작하지 못하면 보류를 풀고 중앙에 실패로 알린다', async () => {
+      const { kid, close, again, dir, app } = await cutReview()
+      await close()
+      app.diff = async () => { throw new Error('작업 폴더 없음') }
+      const next = again()
+      next.resumeRestarted()
+      await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('deep review failed: 작업 폴더 없음'))
+      expect(saved(dir, kid.id)).toBeUndefined()
+      expect((await next.appMerge(kid.id)).number).toBe(234)
+      next.stopAll()
+    })
+
+    it('보관한 대화의 끊긴 검토도 보류를 잇고 다시 돌아, 보관한 채로도 결과가 중앙에 간다', async () => {
+      const { chats, kid, close, again, dir } = await cutReview()
+      chats.archive(kid.id, true)
+      await close()
+      const next = again()
+      await expect(next.appMerge(kid.id)).rejects.toThrow(/보류|holds/)
+      answers = ['버그 · 심각 · a.ts:1 · 큰 것\n판정 · KEY · 심각 1', '버그 · 심각 · a.ts:1 · 큰 것\n판정 · KEY · 심각 1']
+      next.resumeRestarted()
+      await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('큰 것'))
+      expect(centralPrompts().at(-1)).toContain('chat_unarchive')
+      expect(next.get(kid.id).archived).toBe(true)
+      expect(saved(dir, kid.id)).toBeUndefined()
+      next.stopAll()
+    })
+
+    it('아직 보내지 않은 검토 결과는 중앙이 그 대화를 닫아도 간다', async () => {
+      const { chats, kid } = await make()
+      chats.wakeMs = 100
+      answers = ['버그 · 심각 · a.ts:1 · 큰 것\n판정 · KEY · 심각 1', '버그 · 심각 · a.ts:1 · 큰 것\n판정 · KEY · 심각 1']
+      await chats.startReview({ id: kid.id })
+      const w = (chats as unknown as { w(): { events: Map<string, Wake[]> } }).w()
+      await vi.waitFor(() => expect(w.events.get(kid.id)?.some((e) => e.kind === 'review')).toBe(true), { interval: 5 })
+      chats.closeKid(kid.id, '끝')
+      await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('큰 것'))
+      chats.stopAll()
+    })
+
+    it('보관한 대화의 보내지 못한 검토 결과도 다시 켜진 뒤 중앙에 간다. 다른 알림은 전처럼 버린다', () => {
+      const w = { events: new Map<string, Wake[]>() }
+      restoreWakes(w, { a: [{ kind: 'end' }, { kind: 'review', log: 'x' }], b: [{ kind: 'end' }] }, () => false)
+      expect([...w.events]).toEqual([['a', [{ kind: 'review', log: 'x' }]]])
     })
 
     it('그새 합친 PR의 검토는 다시 돌리지 않는다', async () => {
