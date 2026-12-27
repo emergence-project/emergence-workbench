@@ -55,7 +55,40 @@ async function caseOf(name, link, hash, screen) {
   finally { await context.close().catch(() => {}) }
 }
 
+/** 정보 칸의 세 보기(정보 · 링크 · 인용한 논문)가 같은 왼쪽 여백에서 시작하는지 (12/28: 링크 · 인용 보기의 글이 사이드바 끝에 붙었다). 여백이 두 번 겹쳐도 어긋난다 */
+async function infoViewsCase(name, hash) {
+  if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
+  const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10000)
+  await page.addInitScript(() => { try { localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
+  const side = page.locator('[data-ui="오른쪽 사이드바"]')
+  try {
+    await page.goto(new URL(project + hash, base).href)
+    // 레일의 정보 단추는 여닫는다: 이미 정보가 열렸으면(aria-pressed) 누르지 않는다
+    const rail = page.locator('[data-ui="오른쪽 레일"] button[data-mode="info"]')
+    await rail.waitFor()
+    if (await rail.getAttribute('aria-pressed') !== 'true') await rail.click()
+    /** @param {string} view @param {string} first 그 보기의 첫 덩어리 */
+    const leftOf = async (view, first) => {
+      await side.locator(`[data-ui="${view} 보기"]`).click()
+      const at = side.locator(first).first()
+      await at.waitFor()
+      if (process.env.RW_TEST_PICTURES) await side.screenshot({ path: `${out}/${name}-${view}.png` })
+      return at.evaluate((el) => Math.round(el.getBoundingClientRect().x - (el.closest('[data-ui="오른쪽 사이드바"]')?.getBoundingClientRect().x ?? 0)))
+    }
+    const info = await leftOf('정보', '[data-ui="기본정보"]')
+    assert(info > 0)
+    assert.equal(await leftOf('링크', '[data-ui="링크"] > *'), info, 'The links view starts at another left edge')
+    assert.equal(await leftOf('인용한 논문', '[data-ui="인용한 논문"] > *'), info, 'The cited papers view starts at another left edge')
+    console.log(`PASS ${name}`)
+  } catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
+  finally { await context.close().catch(() => {}) }
+}
+
 const e = encodeURIComponent
+await infoViewsCase('info-views-note', `/w/${e(NOTE)}`)
+await infoViewsCase('info-views-concept', '/c/graph-coloring')
 await caseOf('link-opens-note', '../../topics/kempe/list-coloring/note.md', `/w/${e('workbench/topics/kempe/list-coloring/note.md')}`, '[data-ui="노트 본문"] .nb[data-kind]')
 await caseOf('link-opens-task', '../../tasks/2026-10-06-kempe-swap-code.md', '/k/2026-10-06-kempe-swap-code', '[data-ui="보고서"]')
 await caseOf('link-opens-file', '../../../code/kempe_swap.py', `/f/${e('code/kempe_swap.py')}`, '[data-ui="파일 보기"]')
