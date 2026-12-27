@@ -70,6 +70,18 @@ describe('새 양식의 승인', () => {
     expect(change('정할 것', `${PARTS['정할 것']}\n- Q2. 하나 더?\n  - 선택: 나`)).toEqual([])
     expect(change('정할 것', `${PARTS['정할 것']}\n\n묻지 않고 넓힌다.`)).toEqual(['승인할 내용'])
   })
+  it('승인한 뒤 물음의 글 · 선택 · 그 아래의 줄이 바뀌면 다시 승인을 기다린다. 답과 새 번호의 물음만 그대로다 (독립 검토)', () => {
+    const ask = PARTS['정할 것']!, was = approveDoc(doc(), words), change = (v: string) => changedAfterApproval(was, approveDoc(doc({ '정할 것': v }), words)), again = ['승인할 내용']
+    const more = '- Q2. 하나 더?\n  - 선택: 나\n    ```\n    보기\n    ```'
+    for (const v of [
+      ask.replace('무엇으로', '얼마나'), ask.replace('까닭', '다른 까닭'), ask.replace('가 — 하나', '가 — 모두 지움'), `${ask}\n  - 선택: 나 — 둘`, ask.split('\n')[0]!, '없음',
+      `${ask}\n  - 참고: 다른 화면도 고친다`, `${ask}\n  - 확인: 다른 화면도 고친다`, `${ask}\n  - 답: 가\n    다른 화면도 고친다`, `${ask}\n  \`\`\`\n  rm -r a\n  \`\`\``,
+      `${ask}\n${more}\n\n묻지 않고 넓힌다.`, `${ask}\n${more}\n\`\`\`\nrm -r a\n\`\`\``, `${ask}\n- Q1. 번호가 같은 물음?`, ask.replace('\n', `\n${more}\n`), ask.replace('Q1', 'Q2'),
+    ]) expect(change(v), v).toEqual(again)
+    for (const v of [`${ask}\n  - 답: ${day} · 가`, `${ask}\n${more}`, `${more}\n${ask}`, `${ask}\n${more}\n  - 답: ${day} · 나`]) expect(change(v), v).toEqual([])
+    // 견준 뒤에 더한 줄도 견준 글이다
+    expect(comparedSum(doc({ '정할 것': `${ask}\n  - 확인: 다른 화면도 고친다` }))).not.toBe(comparedSum(doc()))
+  })
   it('옛 양식으로 바꿔 쓰면서 승인한 글을 「내가 읽을 것」에 옮겨 두어도 다시 승인을 기다린다 (PR 2 검토)', () => {
     const was = approveDoc(doc(), words), plain = was.replace(/^## \d+\. /gm, '## ').replace(`${PARTS.위험}\n`, '크다\n')
     const flipped = plain.replace('### 판단', `###### 내가 읽을 것\n${approvedParts(was)[0]}\n\n### 판단`)
