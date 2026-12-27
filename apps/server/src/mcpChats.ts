@@ -289,6 +289,7 @@ export function registerChatTools(server: McpServer, o: {
         app: z.string().optional().describe('role app only: fix another app whose repository is on this computer (an id from chat_list apps, e.g. qcad). Leave out for this app'),
         files: z.array(z.string()).max(40).optional().describe('role app only: repository paths you expect it to change (e.g. apps/web/src/CentralChat.tsx), for the overlap check and its About sections'),
         overlapOk: z.boolean().optional().describe('role app only: open even though the overlap check listed other work, after the user said so'),
+        work: z.string().max(20).optional().describe('Id of the item in your work list (work_note, e.g. w3) this hands over: the app links the conversation to it and shows its real state there'),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, async (a) => {

@@ -9,6 +9,7 @@ import type { EnvFoldersView, EnvNet } from '@rw/core/contract/envFolders'
 import { AgentChats, type AgentRunner, type RunInput } from './agentChats.js'
 import { CentralChats } from './agentCentral.js'
 import { buildApp } from './app.js'
+import { ChatUploads } from './chatUploads.js'
 import { WallError, type ChatFolders, type Wall } from './envFolders.js'
 
 const wallOf = (f: ChatFolders): Wall => ({ closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [...f.read, ...f.write], write: f.write })
@@ -211,6 +212,21 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더를 바꾼 뒤의
     await vi.waitFor(() => expect(texts(p)).toEqual(['refused', 'refused']))
     await idle(p); chats.send(p, { text: '셋째' })
     await vi.waitFor(() => expect(texts(p).at(-1)).toBe('read')); expect(seen.length).toBe(2)
+  })
+  it('처음 붙인 파일도 열 때의 읽는 폴더 안에 있다: 뒤에서 명령이 돌아도 읽고, 쉬는 대화도 다시 열지 않는다 (12/27)', async () => {
+    const at = (c: string) => path.join(fs.realpathSync(dir), 'temp', c)
+    const uploads = new ChatUploads(path.join(dir, 'up'), { make: (c) => { fs.mkdirSync(at(c), { recursive: true }); return at(c) }, at })
+    chats = new AgentChats({ dir, runner, limit: 4, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, folders: (c) => sets[c.rid]!, uploads })
+    for (const held of [1, 0]) {
+      tasks = held; seen = []
+      const p = await open('p'); await idle(p)
+      chats.send(p, { text: '이 파일을 봐', attach: [{ kind: 'upload', ref: uploads.add('a.csv', Buffer.from('1,2')).ref, label: 'a.csv' }] })
+      if (held) go!()
+      await vi.waitFor(() => expect(texts(p)).toHaveLength(2)); await idle(p)
+      const ref = chats.get(p)!.items.flatMap((i) => (i.kind === 'user' ? i.attach ?? [] : []))[0]!.ref
+      expect(fs.readFileSync(ref, 'utf8')).toBe('1,2')
+      expect(seen.map((x) => x.folders!.read.some((d) => ref.startsWith(`${d}/`)))).toEqual([true])
+    }
   })
   it('「읽기」로 낮춘 폴더는 대화에 한 번 알리고, 벽을 세우지 못해 열지 않은 것은 비정상 종료로 세지 않는다', async () => {
     sets.p = { read: ['/x/b'], write: [], files: [], lowered: [{ path: '/x/b', why: 'WHY' }] }

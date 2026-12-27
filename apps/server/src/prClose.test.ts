@@ -142,25 +142,26 @@ describe('대화에서', () => {
   const seen: RunInput[] = []
   afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0 })
   // [close] = pr_close를 부른다. 허락되면 도구처럼 서버의 닫기를 부른다
-  const make = async (list: ClosePr[]) => {
-    const dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-pr-close-'))
-    dirs.push(dir)
+  // again = 앞서 쓰던 폴더로 다시 연다 (앱을 다시 켠 것처럼)
+  const make = async (list: ClosePr[], again?: string) => {
+    const dir = again ?? fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-pr-close-'))
+    if (!again) dirs.push(dir)
     const f = fakePrs(list)
     const input = { number: 3, why: WHY }
     const fake: AgentRunner = async function* (run): AsyncIterable<RunEvent> {
       seen.push(run)
       yield { type: 'session', id: `s${seen.length}` }
-      if (run.prompt.includes('[close]')) {
+      if (run.prompt.includes('[close]') || run.prompt.includes('The app restarted while')) {
         const d = await run.canUseTool(TOOL, input)
         yield { type: 'text', text: d.allow ? 'allowed' : `declined: ${d.message}` }
       } else yield { type: 'text', text: '네' }
       yield { type: 'result', ok: true }
     }
-    const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(dir, 'wt')), settings: () => DEFAULT_AGENT_SETTINGS })
+    const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(dir, 'wt')), apps: { other: sampleAppWork(path.join(dir, 'other')) }, settings: () => DEFAULT_AGENT_SETTINGS })
     chats.closePrs = f.prs
     chats.wakeMs = 5
     chats.memory = async () => ({ free: 0.9, total: 32 * 1024 ** 3 })
-    const central = chats.talk('시작')
+    const central = again ? chats.list().find((x) => x.rid === '_central')! : chats.talk('시작')
     const idle = (id: string) => vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
     await idle(central.id)
     const texts = (id: string) => chats.get(id).items.flatMap((i) => (i.kind === 'text' ? [i.text] : []))
@@ -170,8 +171,44 @@ describe('대화에서', () => {
       if (!a) throw new Error('no card')
       return a
     }
-    return { ...f, chats, central, idle, texts, ask, input }
+    /** 저장된 대화를 바로 바꾼다 (다른 앱 · 프로젝트 대화로) */
+    const change = (id: string, o: Partial<Chat>) => { Object.assign((chats as unknown as { chats: Map<string, Chat> }).chats.get(id)!, o) }
+    return { ...f, dir, chats, central, idle, texts, ask, input, change }
   }
+
+  it('카드를 둔 채 앱을 다시 켜면, 그 카드의 답으로 넘어가지 않고 지금의 PR로 다시 묻는다', async () => {
+    const one = await make([pr()])
+    const kid = await one.chats.openKid({ role: 'app', title: '정리', task: '정리해' })
+    await one.idle(kid.id)
+    one.chats.send(kid.id, { text: '[close]' })
+    const old = await one.ask(kid.id)
+    one.chats.stopAll()
+    await vi.waitFor(() => expect(one.chats.get(kid.id).state).not.toBe('waiting'))
+    await new Promise((ok) => setTimeout(ok, 50))
+    const two = await make([pr({ head: H2 })], one.dir)
+    two.chats.answer(kid.id, old.id, 'allow')
+    const fresh = await two.ask(kid.id)
+    expect(fresh.id).not.toBe(old.id)
+    await expect(two.chats.prClose(kid.id, two.input)).rejects.toThrow(/허락한 PR만/)
+    two.chats.answer(kid.id, fresh.id, 'allow')
+    await vi.waitFor(() => expect(two.texts(kid.id)).toContain('allowed'))
+    await two.idle(kid.id)
+    await two.chats.prClose(kid.id, two.input)
+    expect(two.closed).toHaveLength(1)
+    two.chats.stopAll()
+  })
+
+  it.each<[string, Partial<Chat>]>([['다른 앱을 고치는 대화', { scope: { kind: 'app', app: 'other' } }], ['프로젝트 대화', { rid: 'p', scope: { kind: 'all' } }]])('%s는 카드 없이 막는다', async (_, o) => {
+    const { chats, idle, texts, change, closed } = await make([pr()])
+    const kid = await chats.openKid({ role: 'app', title: '정리', task: '정리해' })
+    await idle(kid.id)
+    change(kid.id, o)
+    chats.send(kid.id, { text: '[close]' })
+    await vi.waitFor(() => expect(texts(kid.id).some((x) => x.startsWith('declined'))).toBe(true))
+    expect(chats.get(kid.id).items.some((i) => i.kind === 'ask')).toBe(false)
+    expect(closed).toEqual([])
+    chats.stopAll()
+  })
 
   it('앱 고치기 대화: 카드가 뜨고, 중앙은 대신 답하지 못하고, 거절하면 열린 채 남고, 허락하면 닫힌다', async () => {
     const { chats, idle, ask, texts, closed, list, input } = await make([pr()])

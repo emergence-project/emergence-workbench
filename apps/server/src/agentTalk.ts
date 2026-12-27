@@ -47,6 +47,7 @@ export abstract class TalkChats extends AskedChats {
   private talkTimers?: Map<string, { at: number; timer: ReturnType<typeof setTimeout> }>
   private dueTimer?: ReturnType<typeof setTimeout>
   protected ledgerOf(): TalkLedger { return (this.led ??= new TalkLedger(path.join(this.deps.dir, 'talks.ledger'))) }
+  protected override waitingAsks(): readonly TalkAsk[] { return this.ledgerOf().waiting() }
 
   /** 말할 수 있는 대화: 이 컴퓨터의 연구 프로젝트 대화 */
   private talker(id: string): Stored {
@@ -167,9 +168,10 @@ export abstract class TalkChats extends AskedChats {
     // 넘기지 못할 작업이면 예산을 쓰기 전에 거절한다
     const task = b.taskId ? this.kidTask?.(c.rid, b.taskId) : undefined
     if (b.taskId && !task) throw new WorkbenchError(409, t('이 앱에서는 작업을 넘길 수 없습니다', 'Tasks cannot be handed over in this app'))
+    if (b.work) this.checkWork(c, b.work)
     const title = b.title ?? task?.title ?? '', words = b.task ?? ''
     const root = l.root(c.id)
-    if (!l.reserve(root, 1)) { this.limited(c, root, { from: c.id, title, text: words, ...(b.taskId && { taskId: b.taskId }) }); return { result: 'limit', title } }
+    if (!l.reserve(root, 1)) { this.limited(c, root, { from: c.id, title, text: words, ...(b.taskId && { taskId: b.taskId }), ...(b.work && { work: b.work }) }); return { result: 'limit', title } }
     const prompt = task ? [task.prompt, ...(words ? [`The main conversation adds:\n\n${words}`] : [])].join('\n\n') : words
     let made: Chat
     try { made = this.create({ rid: c.rid, text: [words, task?.shown].filter(Boolean).join('\n\n') || title, title, scope: { kind: 'project' }, write: 'notes' }, {}, openPrompt(c, prompt)) } catch (e) { l.refund(root, 1); throw e }
@@ -180,6 +182,7 @@ export abstract class TalkChats extends AskedChats {
     l.save()
     this.touch(kid)
     this.talkLine(c, kid, 'open', words || title, { id: `t-${c.items.length}` })
+    if (b.work) this.linkWork(c, b.work, kid)
     return { result: 'opened', id: kid.id, title: kid.title }
   }
 
@@ -211,7 +214,7 @@ export abstract class TalkChats extends AskedChats {
       const from = this.chats.get(x.from)
       if (!from || this.gone(from)) continue
       // 그사이 사용자가 그 대화에 말했으면 그 대화는 제 예산을 쓴다
-      try { if (x.to) this.message(x.from, { kind: 'ask', to: x.to, text: x.text }); else this.openByMain(x.from, { title: x.title, task: x.text, ...(x.taskId && { taskId: x.taskId }) }) } catch { /* 하나가 안 되어도 나머지는 보낸다 */ }
+      try { if (x.to) this.message(x.from, { kind: 'ask', to: x.to, text: x.text }); else this.openByMain(x.from, { title: x.title, task: x.text, ...(x.taskId && { taskId: x.taskId }), ...(x.work && { work: x.work }) }) } catch { /* 하나가 안 되어도 나머지는 보낸다 */ }
     }
     return wireOf(c)
   }
