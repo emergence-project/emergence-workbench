@@ -45,6 +45,7 @@ code:
 - 사용자가 사람 페이지 대신 논문 라이브러리의 저자 찾기로 충분하다고 판단할 때.
 ### 지킬 것
 - 수정 창의 값은 「저장」을 눌러야 저장됩니다. 저장하지 않고 창을 닫으면 고치던 값은 앱을 새로 고치기 전까지 창에만 남고, 다시 열면 이어서 고칩니다.
+- 수정 창은 한도를 넘는 값을 잘라 저장하지 않습니다. 저장을 거절하고 어느 칸이 얼마나 넘었는지 창에 보입니다.
 - 사진은 그림 파일만 받습니다.
 - 프로필을 합친 뒤에는 나누지 못합니다. 개수 제한 때문에 잃는 값이 있으면 합치지 않고 알립니다.
 ### 결정
@@ -82,6 +83,7 @@ code:
 - The user decides that author search in the paper library is enough instead of person pages.
 ### Keep
 - Values in the edit dialog are saved only when the user presses Save. When the user closes it without saving, the unsaved values stay only in the dialog until the app reloads, and opening it again continues the edit.
+- The edit dialog never cuts a value to fit a limit. It refuses to save and shows which field is over the limit and by how much.
 - A photo takes only image files.
 - Merged profiles cannot be split again. If a limit would drop a value, the app does not merge and says why.
 ### Decisions
