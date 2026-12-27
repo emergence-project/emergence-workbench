@@ -66,8 +66,12 @@ code:
   - 출처: 사용자 결정(12/22 「공통적으로 사용할 수 있도록 해줘」)
 - **대화에서 무엇을 열어도 그 대화는 옆에 남는다. 그 프로젝트의 사이드바에서는 가운데 탭, 그 밖에서는 「그림 + 대화」 창으로 연다. 이 창은 그림뿐 아니라 표 · 글 · 웹 쪽 · 파일도 보인다(사용자 승인, 명세 124).** (2026-12-22)
   - 까닭: 에이전트 화면에서 작업물을 누르면 프로젝트 화면으로 옮겨 가, 보던 대화로 바로 돌아오지 못했다. 누르자마자 가운데 탭으로 옮기는 안은 잠깐 볼 때도 화면이 통째로 바뀌고, 대화 없는 팝업은 고칠 점을 말할 수 없어 고르지 않았다.
-  - 다시 볼 때: 크게 본 창에서 바로 고치고 싶다고 할 때, 늘 「탭으로 열기」를 누를 때.
+  - 다시 볼 때: 늘 「탭으로 열기」를 누를 때.
   - 출처: 사용자 결정(12/22 「일관된 규칙을 세워보자」, 시안을 본 뒤 「진행」)
+- **크게 본 작업물을 그 창에서 바로 고친다. 막대에 가운데 탭과 같은 「보기 · 수정 · 저장」을 둔다(사용자 결정).** (2026-12-27)
+  - 까닭: 고칠 곳을 보고도 탭으로 옮겨야 고칠 수 있었다. 처음에는 크게 보기에서 댓글과 확대만 하기로 했다(명세 124).
+  - 다시 볼 때: 저장하지 않은 것을 묻는 창이 자주 방해가 될 때.
+  - 출처: 사용자 결정(12/27 피드백 「크게보기 창에서도 바로 편집할 수 있으면」, 시안을 본 뒤 「추천대로 하자」)
 
 <!-- en -->
 - **Mockups right in the conversation** (11/19): an app fix puts screen mockups in `mockups/` of its work folder as a picture (png) and, if it made one, html, and writes the path in its text and report. When that path appears in an agent's text or the user's message, a small picture of the mockup shows under it; click it to view it large in the app. "Open in a new window" opens the html, or the picture when there is no html.
@@ -110,5 +114,9 @@ code:
   - Source: user decision (12/22)
 - **Whatever the user opens from a conversation, that conversation stays beside it. From that project's sidebar it opens as a tab in the center, from anywhere else in the "picture + conversation" view, which now also shows tables, texts, web pages and files (user approval, spec 124).** (2026-12-22)
   - Why: clicking an output on the agent page moved to the project page, with no direct way back to the conversation. Not chosen: moving to a center tab at once with the conversation in the sidebar (the whole screen changes even for a quick look); a popup without the conversation (no way to say what to fix).
-  - Revisit when: the user wants to edit right in the large view, or always presses "Open in a tab".
+  - Revisit when: the user always presses "Open in a tab".
   - Source: user decision (12/22)
+- **An output shown large is edited right in that window. Its bar has the same "View", "Edit" and "Save" as the center tab (user decision).** (2026-12-27)
+  - Why: the user saw what to change but had to move to a tab to change it. At first the large view only had comments and zoom (spec 124).
+  - Revisit when: the question about unsaved edits gets in the way too often.
+  - Source: user decision (12/27 feedback, "go with the recommendation" after the mockup)
