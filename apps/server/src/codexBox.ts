@@ -43,7 +43,7 @@ const LOGIN_VARS = ['SSH_AUTH_SOCK', 'SSH_AGENT_PID', 'SSH_ASKPASS', 'GIT_ASKPAS
  * 앞의 것은 불러오는 파일, 뒤의 것은 처음 파일의 링크 풀기를 끈다. 환경(NODE_OPTIONS)으로 모든 명령에 넘기지 않는다: 링크로 깔린 npm 같은 명령이 제 파일을 찾지 못한다
  */
 export const NODE_FLAGS = '--preserve-symlinks --preserve-symlinks-main'
-const SHIM =path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'codexbox', 'codex')
+const SHIM = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'codexbox', 'codex')
 
 export interface CodexBox { /** 연결부에 더할 환경 */ env: Record<string, string>; wall: Wall; /** 새 대화의 안내에 붙일 글 */ brief: string }
 /** box = 격리로 열 값. why = 격리하지 못한 까닭 (본디 격리하지 않는 대화면 없음) */

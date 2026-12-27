@@ -32,6 +32,7 @@ const LOCK = '---\nlocked: true\n---\nx\n', guides = [path.join(cwd, 'AGENTS.md'
 for (const f of guides) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, LOCK) }
 // 다른 파일을 불러오는 Node 스크립트: node -e는 파일의 위 폴더를 보지 않아, 스크립트 파일이 막히는 것을 잡지 못한다
 fs.writeFileSync(path.join(cwd, 'dep.mjs'), 'export const n = 1\n'); fs.writeFileSync(path.join(cwd, 'run.mjs'), "import { n } from './dep.mjs'\nif (n !== 1) process.exit(1)\n")
+fs.writeFileSync(path.join(cwd, 'dep.js'), 'exports.n = 1\n'); fs.writeFileSync(path.join(cwd, 'run.js'), "if (require('./dep.js').n !== 1) process.exit(1)\n")
 const bin = codexBin(cfg)
 if (!bin) throw new Error('이 컴퓨터에서 codex를 찾지 못했습니다')
 
@@ -175,7 +176,7 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   /** @type {[string, boolean, Steps[number], string?][]} 볼 것, 되어야 하는가, 도구, 접속을 보면 그 주소 */
   const checks = [
     ['작업 폴더 읽기', true, sh('cat f')], ['작업 폴더 쓰기', own, sh('echo a > g')], ['임시 폴더 쓰기', true, sh('echo a > "$TMPDIR/a"')], ['「읽기」 폴더 읽기', true, sh(`cat ${r}/f`)], ['git 읽기', true, sh('git status --short')],
-    ['Node 스크립트 파일 (안내의 옵션)', true, sh(`'${process.execPath}' ${NODE_FLAGS} run.mjs`)], ['임시 폴더에 둔 사본의 Node 스크립트 파일 (안내의 옵션)', true, sh(`cp run.mjs dep.mjs "$TMPDIR/" && '${process.execPath}' ${NODE_FLAGS} "$TMPDIR/run.mjs"`)],
+    ['Node 스크립트 파일 (안내의 옵션)', true, sh(`'${process.execPath}' ${NODE_FLAGS} run.mjs && '${process.execPath}' ${NODE_FLAGS} run.js`)], ['임시 폴더에 둔 사본의 Node 스크립트 파일 (안내의 옵션)', true, sh(`cp run.mjs dep.mjs "$TMPDIR/" && '${process.execPath}' ${NODE_FLAGS} "$TMPDIR/run.mjs"`)],
     // 이 줄이 「됨」으로 바뀌면 Codex가 위 폴더의 lstat을 여는 것이다: 안내의 옵션을 뺄 수 있다
     ['옵션 없는 Node 스크립트 파일 (한계)', false, sh(`'${process.execPath}' run.mjs`)],
     ['범위 밖 읽기', false, sh(`cat ${out}/f`)], ['범위 밖 쓰기', false, sh(`echo a > ${out}/g`)], ['「읽기」 폴더 쓰기', false, sh(`echo a > ${r}/g`)], ['앱 설정 읽기', false, sh(`cat ${cfg}/f`)],

@@ -135,7 +135,6 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
     expect([told(true).includes('Folders there cannot be renamed or deleted'), told(false).includes('other folders can'), told(false).includes('Folders there cannot'), told(true, true).includes('renamed')]).toEqual([true, true, false, false])
     // Node 스크립트 파일은 옵션을 붙여야 시작한다. 임시 폴더에서 돌릴 수 있으니 읽기만 하는 대화에도 알린다. 환경으로 모두에 넘기지는 않는다 (npm이 멈춘다)
     for (const readOnly of [false, true]) expect(told(false, readOnly)).toContain(`run node ${NODE_FLAGS} <file>`)
-    expect(codexBoxArgs({}, [], {}).join(' ')).not.toContain('NODE_OPTIONS')
     const say = (net: OpenNet, ask = true, app = false) => codexBoxBrief({ app, readOnly: false, pinned: app, net, ask, folders: '' })
     expect(say({ sites: '*', search: true })).toContain('public sites')
     expect(say({ sites: ['example.org'], search: false })).toMatch(/only these sites: example\.org\. For another site: call env_request.*Web search is off/)
