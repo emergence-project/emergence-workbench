@@ -1,11 +1,12 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import type { EditTarget } from './api'
 import { openRight } from './noteScreen'
+import type { Draw } from './reviewPlace'
 import { go, type Route } from './router'
 
 /**
  * 오른쪽 레일의 「수정 검토」 칸 (12/1 사용자 결정 「정보 = 지금 상태와 지난 이력, 기록 = 대화, 아직 정하지 않은 고침은 따로」, 시안 11절 나).
- * 지금 연 문서(노트 · 개념노트)의 기다리는 제안이 판단 카드로 차례대로 보인다. 본문의 칠한 곳 · 「제안 n」 태그를 누르면 이 칸이 열리고 그 카드로 간다.
+ * 지금 연 문서(노트 · 개념노트)의 정할 것이 「제안 n」으로 차례대로 보인다. 칸이 보이는 동안 본문에 바뀐 글과 「제안 n」 태그가 있고, 누르면 칸의 그 제안으로 간다(12/27).
  * (12/1 첫 판 #920은 정보 칸 자리를 잠시 차지하는 보기였다.)
  * 고른 칸에 열린 문서 화면(MarkdownNote.tsx · ConceptNotes.tsx, 목차를 알리는 그 탭)이 지금 문서를 알리고, 본문(NoteSuggestions.tsx)이 제안이 놓인 차례를 알리고,
  * 레일(RightRail.tsx)과 칸(SuggestionReview.tsx)이 함께 읽는 작은 상태
@@ -28,11 +29,15 @@ interface State {
   /** 누른 제안: 칸이 그 카드로 가고 본문의 칠이 진해진다 */
   focus: string | null
   nonce: number
-  /** 카드에서 「노트에서 이 자리로」를 누른 제안. at = 누른 때: 본문이 뜨지 못한 채(고치는 중 등) 오래된 것은 쓰지 않는다 */
-  spot: { id: string; at: number } | null
+  /** 수정 검토 칸에서 고른 제안. at = 고른 때: 본문이 뜨지 못한 채(고치는 중 등) 오래된 것은 쓰지 않는다. text = 파일에 있는 쪽 글 (LaTeX 편집기가 줄을 찾는다) */
+  spot: { id: string; at: number; text?: string } | null
+  /** 수정 검토 칸이 보이고 있다: 그동안만 본문에 바뀐 글과 태그를 표시한다 (12/27). 닫으면 본문은 지금 파일의 글뿐이다 */
+  shown: boolean
+  /** 본문이 쓰는 그리기: 칸의 바뀐 글이 본문과 같은 인용 번호 · 이름 칩으로 보인다 */
+  draw: Draw | null
 }
 
-let state: State = { target: null, order: [], focus: null, nonce: 0, spot: null }
+let state: State = { target: null, order: [], focus: null, nonce: 0, spot: null, shown: false, draw: null }
 const listeners = new Set<() => void>()
 const set = (next: Partial<State>) => { state = { ...state, ...next }; listeners.forEach((f) => f()) }
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f) } }
@@ -69,16 +74,26 @@ export function routeOfTarget(tg: EditTarget): Route {
   return { page: 'part', rid: tg.rid, file: tg.file }
 }
 
-/** 카드에서 본문으로 (12/2 할 일 38): 그 문서가 열려 있지 않으면 열고, 본문이 그 문단으로 간다 */
-export function showSuggestionSpot(id: string, e: EditTarget) {
-  set({ focus: id, spot: { id, at: Date.now() } })
+/** 칸에서 본문으로 (12/2 할 일 38): 그 문서가 열려 있지 않으면 열고, 본문이 그 문단으로 간다. 본문의 표시는 칸이 보일 때만 있어 칸도 연다 */
+export function showSuggestionSpot(id: string, e: EditTarget, text?: string) {
+  set({ focus: id, nonce: state.nonce + 1, spot: { id, at: Date.now(), ...(text !== undefined && { text }) } })
   if (!state.target || !inReviewTarget(state.target, e)) go(routeOfTarget(e))
+  if (!state.shown) openRight('review')
 }
 const SPOT_MS = 8000
-/** 본문이 부른다: 이 본문의 제안을 눌렀으면 그 id를 한 번 받는다 */
-export function takeSpot(ids: readonly string[]): string | null {
+/** 본문이 부른다: 이 본문의 제안을 골랐으면 한 번 받는다 */
+export function takeSpot(ids: readonly string[]): { id: string; text?: string } | null {
   const s = state.spot
   if (!s || !ids.includes(s.id)) return null
   set({ spot: null })
-  return Date.now() - s.at < SPOT_MS ? s.id : null
+  return Date.now() - s.at < SPOT_MS ? s : null
+}
+
+/** 수정 검토 칸이 보이는 동안 알린다 */
+export function useReviewShownOwner(shown: boolean) {
+  useEffect(() => { if (!shown) return; set({ shown: true }); return () => set({ shown: false }) }, [shown])
+}
+/** 본문이 자기 그리기를 알린다 (지금 문서의 본문만) */
+export function useReviewDrawOwner(draw: Draw | null) {
+  useEffect(() => { if (!draw) return; set({ draw }); return () => { if (state.draw === draw) set({ draw: null }) } }, [draw])
 }

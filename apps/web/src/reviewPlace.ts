@@ -1,0 +1,89 @@
+/**
+ * 수정 검토의 제안이 읽는 본문의 어디인지 찾는다 (12/27). 파일에 있는 쪽 글(아직 넣지 않은 제안은 이전 글, 이미 들어간 고침은 새 글)을
+ * 본문과 같은 방법으로 떼어 그려, 글이 똑같은 덩어리가 이어진 자리를 찾는다. 그렇게 못 찾으면 앞머리 글로 문단 하나를 찾는다(suggestionText.ts)
+ */
+import { isInfo } from '@rw/core/contract/conceptInfo'
+import { partsOf, squash, type Side } from './diffWeave'
+import type { ReviewItem } from './reviewItems'
+import { placeKey, shownHas } from './suggestionText'
+
+/** 떼어 그린 글 (화면에 붙지 않은 요소). 같은 글이면 같은 요소를 준다 */
+export type Draw = (md: string) => Element
+
+export function drawer(render: (md: string) => string): Draw {
+  const kept = new Map<string, Element>()
+  return (md) => {
+    const old = kept.get(md)
+    if (old) return old
+    // template 안에서는 그림을 받지 않는다
+    const box = document.createElement('template')
+    box.innerHTML = `<div class="ob-md">${render(md)}</div>`
+    const el = box.content.firstElementChild!
+    kept.set(md, el)
+    return el
+  }
+}
+
+/** 이 제안에서 본문에 자리가 있을 수 있는가: 정보의 고침과 LaTeX 노트는 없다 */
+export const inBodyKind = (x: Pick<ReviewItem, 'before' | 'after' | 'target'>) =>
+  !isInfo(x.before) && !isInfo(x.after) && (x.target.kind === 'concept' || x.target.file.endsWith('.md'))
+
+export interface Place { own: Element[]; other: Element[]; side: Side; at?: { after?: Element; before?: Element } }
+
+/** 그 덩어리 앞의 가까운 제목 */
+function headingOf(root: Element, el: Element): string {
+  let found = ''
+  for (const h of root.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+    if (h === el || h.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) found = squash(h)
+    else break
+  }
+  return found
+}
+
+/** 이어진 덩어리들의 글이 똑같은 자리. 여럿이면 다른 제안이 차지하지 않은 것, 같은 절의 것을 먼저 */
+function findRun(root: Element, want: readonly Element[], section: string | undefined, taken: ReadonlySet<Element>): Element[] | null {
+  const text = want.map(squash), hits: Element[][] = []
+  if (!text.length || !text.some(Boolean)) return null
+  for (const box of [root, ...root.querySelectorAll('section.nb, ul, ol, details, blockquote')]) {
+    if (box.closest('.rv-foreign')) continue
+    const kids = partsOf(box), shown = kids.map(squash)
+    for (let i = 0; i + text.length <= kids.length; i++) if (text.every((s, k) => s === shown[i + k] && kids[i + k]!.tagName === want[k]!.tagName)) hits.push(kids.slice(i, i + text.length))
+  }
+  const free = hits.filter((h) => !taken.has(h[0]!)), pool = free.length ? free : hits
+  const name = section?.split(' › ').pop()?.replace(/\s+/g, '')
+  return (pool.length > 1 && name ? pool.find((h) => headingOf(root, h[0]!).includes(name)) : undefined) ?? pool[0] ?? null
+}
+
+/** 한 덩어리 틀(목록 · 접은 증명) 하나만이면 그 안의 것으로: 본문에서는 이웃 항목과 한 목록이다 */
+const inside = (els: Element[]) => (els.length === 1 && ['UL', 'OL', 'DETAILS'].includes(els[0]!.tagName) ? partsOf(els[0]!) : null)
+
+function find(root: Element, md: string, draw: Draw, section: string | undefined, taken: ReadonlySet<Element>): { own: Element[]; into: boolean } | null {
+  const piece = partsOf(draw(md)), hit = findRun(root, piece, section, taken)
+  if (hit) return { own: hit, into: false }
+  const kids = inside(piece), deep = kids && findRun(root, kids, section, taken)
+  if (deep) return { own: deep, into: true }
+  // 그리는 값이 달라 글이 조금 다르게 보이는 문단: 앞머리로 찾는다
+  const key = piece.length === 1 ? placeKey(md) : ''
+  const near = key ? partsOf(root).find((c) => c.tagName === piece[0]!.tagName && shownHas(squash(c), key)) : undefined
+  return near ? { own: [near], into: false } : null
+}
+
+export function placeOf(root: Element, x: ReviewItem, draw: Draw, taken: ReadonlySet<Element>): Place | null {
+  if (!inBodyKind(x)) return null
+  const side: Side = x.edit ? 'new' : 'old', own = x.edit ? x.after : x.before, other = partsOf(draw(x.edit ? x.before : x.after))
+  if (own.trim()) {
+    const hit = find(root, own, draw, x.section, taken)
+    if (!hit) return null
+    return { own: hit.own, other: hit.into ? inside(other) ?? other : other, side }
+  }
+  // 문단째 지운 고침: 앞뒤의 바뀌지 않은 문단이나 붙어 있는 다른 고침 옆에
+  if (!x.edit) return null
+  const { rv, h } = x.edit, i = rv.hunks.findIndex((y) => y.id === h.id)
+  const beside = (md: string | undefined) => (md?.trim() ? find(root, md, draw, x.section, new Set()) : null)
+  const at = (hit: NonNullable<ReturnType<typeof beside>>, where: 'after' | 'before'): Place =>
+    ({ own: [], other: hit.into ? inside(other) ?? other : other, side, at: where === 'after' ? { after: hit.own[hit.own.length - 1]! } : { before: hit.own[0]! } })
+  const after = beside(h.prev) ?? beside(rv.hunks[i - 1]?.current)
+  if (after) return at(after, 'after')
+  const before = beside(h.next) ?? beside(rv.hunks[i + 1]?.current)
+  return before ? at(before, 'before') : null
+}

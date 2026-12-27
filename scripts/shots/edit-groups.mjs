@@ -5,8 +5,8 @@ import { chromium } from 'playwright-core'
 import { clearAgentEdits, seedAgentEdits } from './agent-edits.mjs'
 import { chromiumLaunch } from './boxed.mjs'
 
-// 수정 검토의 묶음 (피드백 12/16 17:44, 12/23): 대화의 한 차례와 대화 밖의 고침이 두 묶음으로 보이고, 오른쪽 사이드바의 수가 묶음의 수이며,
-// 사이드바에서 묶음을 승인하면 수정 검토 화면에서도 사라지고, 되돌리기는 그 묶음만 수정 전 글로 돌리는지, 승인은 펼친 묶음에만 있는지. 자리마다 그림을 남긴다.
+// 수정 검토의 묶음 (피드백 12/16 17:44, 12/23)과 본문에 이어진 사이드바 (12/27): 대화의 한 차례와 대화 밖의 고침이 두 묶음으로 보이고, 오른쪽 사이드바의 수가 제안의 수이며,
+// 본문의 태그와 칸의 제안이 같은 번호로 서로 이어지고, 칸을 닫으면 본문이 처음 글로 돌아오며, 사이드바에서 묶음을 승인하면 수정 검토 화면에서도 사라지고, 되돌리기는 그 묶음만 수정 전 글로 돌리는지, 승인은 펼친 묶음에만 있는지. 자리마다 그림을 남긴다.
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/edit-groups.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/edit-groups.mjs <loopback-sandbox-url> [output-directory]')
 const base = new URL(process.argv[2])
@@ -55,27 +55,72 @@ try {
   assert.equal(await page.locator('.ae-review .ae-rows-table').count(), 1, 'only the first group is open')
   assert.match(await heads('.ae-review').nth(1).innerText(), /대화 밖의 수정/)
   await approveOnlyWhenOpen('.ae-review')
-  assert.match(await heads('.ae-review').first().innerText(), /차례 · 변경사항 \d/)
+  assert.match(await heads('.ae-review').first().innerText(), /차례 · 제안 \d/)
 
-  // 2. 오른쪽 사이드바: 같은 묶음, 레일의 수는 묶음의 수
+  // 2. 오른쪽 사이드바 (12/27): 한 목록의 「제안 n」. 둘 이상인 묶음에만 머리가 있고, 레일의 수 = 목록의 제안 수 = 본문의 태그 수
   await open(`#/r/${encodeURIComponent(rid)}/w/${encodeURIComponent(NOTE)}`)
   const rail = page.locator('[data-ui="오른쪽 레일"] button[data-mode="review"]')
   await rail.waitFor()
-  if (await rail.getAttribute('aria-pressed') !== 'true') await rail.click()
-  const side = '[data-ui="칸 안 수정 검토"]'
-  await heads(side).nth(1).waitFor()
+  const body = page.locator('.ob-md').filter({ visible: true }).first()
+  const tags = page.locator('[data-ui="제안 표시"]').filter({ visible: true })
+  const count = (n) => page.waitForFunction((want) => document.querySelector('[data-ui="오른쪽 레일"] button[data-mode="review"] .rail-count')?.textContent?.trim() === want, String(n))
+  await body.getByText('네 색으로 줄일 수 있는지는').waitFor()
+  if (await rail.getAttribute('aria-pressed') === 'true') await rail.click()
+  await tags.first().waitFor({ state: 'detached' })
+  const plain = await body.innerText()
+  await rail.click()
+  const side = '[data-ui="제안 검토 칸"]', items = page.locator(`${side} [data-ui="제안"]`), groupHead = page.locator(`${side} .rvp-head`)
+  await tags.nth(3).waitFor()
   await page.screenshot({ path: `${out}/side.png` })
-  assert.equal(await heads(side).count(), 2, 'two groups in the sidebar')
-  assert.equal((await rail.locator('.rail-count').innerText()).trim(), '2', 'the rail counts groups')
-  await approveOnlyWhenOpen(side)
+  assert.equal(await items.count(), 4, 'four suggestions in the sidebar')
+  await count(4)
+  assert.equal(await groupHead.count(), 1, 'only the group of three has a head line')
+  assert.deepEqual((await tags.evaluateAll((els) => els.map((x) => x.dataset.label))), ['제안 1', '제안 2', '제안 3', '제안 4'], 'the numbers follow the note')
+  assert.equal(await body.locator('.rv-ins').filter({ hasText: '평면' }).count(), 1, 'the added word is painted in the note')
+  // 양쪽이 서로 이어진다: 태그를 누르면 칸의 그 제안, 칸의 제안을 누르면 본문의 그 자리. 칸의 번호와 본문의 번호는 같다
+  const numberOf = (id) => page.locator(`${side} [data-review-id="${id}"] .rvp-top > b`).innerText()
+  const markOf = (id) => body.locator(`[data-ns-id="${id}"]`).first()
+  for (const i of [3, 0]) {
+    await tags.nth(i).click()
+    const on = page.locator(`${side} .rvp-item.is-on`)
+    await page.waitForFunction(([s, n]) => document.querySelector(`${s} .rvp-item.is-on .rvp-top > b`)?.textContent === n, [side, `제안 ${i + 1}`])
+    const id = await on.getAttribute('data-review-id')
+    assert.equal(await numberOf(id), `제안 ${i + 1}`)
+    assert(await markOf(id).evaluate((el) => el.classList.contains('on')), 'the viewed suggestion is marked in the note')
+  }
+  await items.nth(2).locator('.rvp-top > b').click()
+  const third = await items.nth(2).getAttribute('data-review-id')
+  await body.locator(`[data-ns-id="${third}"].on`).first().waitFor()
+  // 글쇠: ↓로 다음 제안, 입력란 안에서는 아무 일도 없다
+  await items.nth(0).focus()
+  await page.keyboard.press('ArrowDown')
+  await page.waitForFunction((s) => document.activeElement?.getAttribute('data-review-id') === document.querySelectorAll(`${s} [data-ui="제안"]`)[1]?.getAttribute('data-review-id'), side)
+  // 접은 묶음에는 모두 승인이 없다
+  await groupHead.locator('[data-ui="승인 버튼"]').waitFor()
+  await groupHead.locator('[data-ui="펼치기 버튼"]').click()
+  await groupHead.locator('[data-ui="승인 버튼"]').waitFor({ state: 'detached' })
+  await groupHead.locator('[data-ui="펼치기 버튼"]').click()
+  // 칸을 닫으면 본문은 처음 글 그대로, 다시 열면 같은 표시
+  await rail.click()
+  await tags.first().waitFor({ state: 'detached' })
+  assert.equal(await body.innerText(), plain, 'closing the panel puts the plain note back')
+  assert.equal(await body.locator('.rv-ins, .rv-del, .rv-foreign, [data-ns-id], .ns-host').count(), 0, 'no mark stays behind')
+  await rail.click()
+  await tags.nth(3).waitFor()
 
-  // 3. 사이드바에서 첫 묶음 승인: 파일은 그대로, 수정 검토 화면에도 하나만 남는다
+  // 3. 하나를 거절하면 그 고침만 되돌아가고 다음 제안으로 간다. 묶음을 승인하면 파일은 그대로고, 수정 검토 화면에도 하나만 남는다
+  const word = items.filter({ hasText: '평면' })
+  await word.locator('[data-ui="제안 버리기"]').click()
+  await count(3)
+  await page.waitForFunction((s) => document.querySelectorAll(`${s} [data-ui="제안"]`).length === 3, side)
+  assert(!(await noteText()).includes('평면 삼각분할에서'), 'the rejected word is put back')
+  await page.locator(`${side} .rvp-item.is-on`).waitFor()
   const written = await noteText()
-  await heads(side).first().locator('[data-ui="승인 버튼"]').click()
-  await page.waitForFunction((s) => document.querySelectorAll(`${s} .eb-head`).length === 1, side)
+  await groupHead.locator('[data-ui="승인 버튼"]').click()
+  await page.waitForFunction((s) => document.querySelectorAll(`${s} [data-ui="제안"]`).length === 1, side)
   assert.equal(await noteText(), written, 'approving leaves the file as it is')
   // 레일의 수는 목록을 다시 받은 뒤 바뀐다
-  await page.waitForFunction(() => document.querySelector('[data-ui="오른쪽 레일"] button[data-mode="review"] .rail-count')?.textContent?.trim() === '1')
+  await count(1)
   await open(`#/r/${encodeURIComponent(rid)}/edits`)
   await heads('.ae-review').first().waitFor()
   assert.equal(await heads('.ae-review').count(), 1, 'the approved group is gone here too')

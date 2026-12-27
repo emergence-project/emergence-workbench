@@ -184,7 +184,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
         {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={readOptions} asset={asset} onBlock={editBlock} otherBlocks={others} openRef={openRef} onBlockHistory={file ? (b) => openBlockHistory(rid, file, b) : undefined}
           blockMark={file && Mark ? (at) => <Mark rid={rid} doc={file} at={at} /> : undefined}
           onBlockDetail={file && openDetail ? (n, label) => openDetail(rid, { doc: file, n, ...(label && { label }) }) : undefined} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
-        {file && <NoteSuggestions rid={rid} file={file} body={scroller} />}
+        {file && <NoteSuggestions rid={rid} file={file} body={scroller} text={body} options={readOptions} asset={asset} />}
         {footer}
         {citeList}
       </div>

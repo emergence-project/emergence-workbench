@@ -1,0 +1,102 @@
+import type { EditBundle, EditHunk, EditReview, EditSuggestion, EditTarget } from './api'
+import { hunkKeys } from './hunkEdit'
+
+/**
+ * 수정 검토의 한 목록 (12/27 피드백 「본문에서 이전 것과 바뀐 것을 보여 주고 사이드바와 연결」): 아직 노트에 넣지 않은 제안(s)과
+ * 이미 노트에 들어간 에이전트 고침(edit)을 모두 「제안 n」으로 센다. 사용자가 하는 판단이 같고, 다른 것은 정하기 전에 파일에 들어가 있는지뿐이다.
+ * 오른쪽 사이드바(ReviewPane.tsx)와 본문의 표시(NoteSuggestions.tsx)가 이 목록을 함께 쓴다
+ */
+export interface ReviewItem {
+  id: string
+  title: string
+  target: EditTarget
+  before: string
+  after: string
+  section?: string
+  /** 에이전트가 적은 이유 · 쓴 에이전트 · 시각 */
+  reason?: string
+  by?: string
+  at?: string
+  /** 아직 노트에 넣지 않은 제안 */
+  s?: EditSuggestion
+  /** 이미 노트에 들어간 고침 */
+  edit?: { rv: EditReview; h: EditHunk }
+}
+
+/** 한 묶음: 대화의 한 차례가 낸 제안들 */
+export interface ReviewGroup {
+  id: string
+  items: ReviewItem[]
+  /** 만든 대화 (앱 밖 에이전트 · 옛 고침이면 없음) */
+  chat?: string
+  bundles: { rv: EditReview; b: EditBundle }[]
+}
+
+/** 글로 만드는 짧은 이름. 변경사항의 서버 id는 자리 번호라 하나를 정하면 바뀌므로 글로 잇는다 (hunkEdit.ts) */
+function short(text: string): string {
+  let h = 5381
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0
+  return h.toString(36)
+}
+
+export function itemsOf(suggestions: readonly EditSuggestion[], reviews: readonly EditReview[]): ReviewItem[] {
+  return [
+    ...suggestions.map((s): ReviewItem => ({ id: s.id, title: s.title, target: s.target, before: s.before, after: s.after, ...(s.section && { section: s.section }), ...(s.reason && { reason: s.reason }), ...(s.by && { by: s.by }), at: s.at, s })),
+    ...reviews.flatMap((rv) => {
+      const keys = hunkKeys(rv.hunks)
+      return rv.hunks.map((h, i): ReviewItem => ({
+        id: `e-${short(rv.key)}-${short(keys[i]!)}`, title: rv.title, target: rv.target, before: h.base, after: h.current, ...(h.section && { section: h.section }),
+        ...(h.reason && { reason: h.reason.reason, at: h.reason.at, ...(h.reason.by && { by: h.reason.by }) }), edit: { rv, h },
+      }))
+    }),
+  ]
+}
+
+/** 본문이 알린 차례로. 본문에 없는 것(고치는 중 · LaTeX)은 온 차례로 뒤에 */
+export function inOrder(items: readonly ReviewItem[], order: readonly string[]): ReviewItem[] {
+  const at = new Map(order.map((id, i) => [id, i]))
+  return items.map((x, i) => ({ x, i, n: at.get(x.id) ?? order.length })).sort((a, b) => a.n - b.n || a.i - b.i).map((v) => v.x)
+}
+
+/** 묶는다: 이미 들어간 것은 그 차례(bundle)로, 아직 넣지 않은 제안은 같은 대화의 그때 차례로(없으면 같은 대화끼리). 묶음은 첫 제안의 자리 차례 */
+export function groupsOf(items: readonly ReviewItem[]): ReviewGroup[] {
+  const turns = new Map<string, { rv: EditReview; b: EditBundle }>()
+  for (const x of items) if (x.edit) for (const b of x.edit.rv.bundles) turns.set(`${x.edit.rv.key}|${b.id}`, { rv: x.edit.rv, b })
+  const out = new Map<string, ReviewGroup>()
+  for (const x of items) {
+    let id = x.id, turn: { rv: EditReview; b: EditBundle } | undefined
+    if (x.edit) {
+      const { rv, h } = x.edit, b = rv.bundles.find((v) => v.hunks.includes(h.id))
+      if (b) { id = `${rv.key}|${b.id}`; turn = { rv, b } }
+    } else if (x.s?.chat) {
+      const { chat, at } = x.s
+      const same = [...turns].filter(([, v]) => v.b.kind === 'chat' && v.b.chat === chat && Date.parse(v.b.at) <= Date.parse(at)).sort((a, b) => Date.parse(a[1].b.at) - Date.parse(b[1].b.at)).at(-1)
+      id = same?.[0] ?? `chat|${chat}`
+    }
+    const g = out.get(id) ?? { id, items: [], bundles: [] }
+    g.items.push(x)
+    if (turn && !g.bundles.length) g.bundles.push(turn)
+    const chat = turn?.b.chat ?? x.s?.chat
+    if (chat) g.chat = chat
+    out.set(id, g)
+  }
+  return [...out.values()]
+}
+
+/** 정한 뒤 고를 제안: 목록에서 바로 뒤, 끝이었으면 바로 앞. 없으면 null */
+export function nextOf(flat: readonly { id: string }[], gone: readonly string[]): string | null {
+  const last = flat.reduce((n, x, i) => (gone.includes(x.id) ? i : n), -1), left = (x: { id: string }) => !gone.includes(x.id)
+  return (flat.slice(last + 1).find(left) ?? flat.slice(0, Math.max(last, 0)).filter(left).at(-1))?.id ?? null
+}
+
+/** 정할 것의 수: 제안마다 하나 (12/27, 그 전에는 고침은 묶음마다 하나) */
+export const countOf = (suggestions: readonly unknown[], rows: readonly { changes: number }[]): number => suggestions.length + rows.reduce((n, r) => n + r.changes, 0)
+
+/** 아직 넣지 않은 제안에 고쳐 쓰던 글을 쥘 때의 이름과 꼴 (hunkEdit.ts는 검토 하나와 그 변경사항으로 쥔다) */
+export const heldKey = (s: Pick<EditSuggestion, 'id'>) => `held:${s.id}`
+export const heldReview = (s: EditSuggestion) => {
+  const h: EditHunk = { id: s.id, b0: 0, b1: 0, c0: 0, c1: 0, base: s.before, current: s.after, ...(s.section && { section: s.section }) }
+  return { h, rv: { key: heldKey(s), title: s.title, target: s.target, hunks: [h] } }
+}
+/** 적던 글이 이어질 수 있는 검토의 key: 이 밖의 글은 「적던 글이 남아 있습니다」로 보인다 */
+export const openKeys = (reviews: readonly { key: string }[], suggestions: readonly EditSuggestion[]): string[] => [...reviews.map((r) => r.key), ...suggestions.map(heldKey)]

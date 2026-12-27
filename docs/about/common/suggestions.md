@@ -29,11 +29,16 @@ was: [project/suggestions]
 - 에이전트가 앱(MCP · 수정 요청)을 거쳐 노트를 고칠 때, 사용자가 쓴 문단은 바로 바꾸지 않고 제안으로 남깁니다. 사용자가 쓴 문단은 git 기록에서 마지막으로 고친 이가 사용자인 문단이고, 아직 올리지 않은 글도 듭니다. 에이전트가 쓴 문단은 바로 고치고 수정 검토 표에 오릅니다.
 - 작은 실수(오타 · 띄어쓰기 · 깨진 링크와 번호, 같은 노트의 다른 식이나 정의로 확인되는 부호 · 첨자 · 단위)는 사용자의 문단이어도 바로 고치고 [버전 기록](#/about/notes/note-history)에 이유를 남깁니다(12/26, 명세 136). 버전 기록이 없는 LaTeX 노트와 커밋하지 못한 고침은 이유와 함께 수정 검토에 오릅니다. 고친 뒤에도 사용자의 문단입니다. 작다고 한 고침이 한 문단을 넘으면 제안으로 남습니다. 바뀐 글자(지운 글자와 더한 글자의 합)는 한 번에 보낸 고침을 문단마다 합쳐서 재고, 30자를 넘으면 그 문단의 작은 고침이 모두 제안으로 남습니다(12/27).
 - 사용자가 확인한 노트와 잠긴 노트에서는 새 문단과 작은 실수까지 모두 제안으로 남습니다. 잠긴 노트의 제안은 잠금을 푼 뒤 승인합니다. 새 문단의 제안은 앞 문단과 함께 보입니다.
-- 제안은 노트 본문에서 고칠 문단의 하이라이트와 「제안 n」 태그로만 보입니다. 누르면 오른쪽 레일의 「수정 검토」 패널이 그 노트의 제안을 판단 카드로 차례대로 보이고, 누른 제안의 카드로 갑니다.
-- 레일의 수정 검토에는 지금 문서에서 정할 것의 수가 주황으로 붙습니다. 이 패널에는 그 문서의 제안과, 에이전트가 이미 고쳐 승인을 기다리는 곳이 함께 보입니다.
-- 카드는 바꿀 글 줄과 새 글 줄을 따로 보이고, 바뀐 낱말만 칠합니다. 절반 넘게 바뀐 문단은 바뀐 문장만 칠하고, 그대로 남은 문장이 없으면 줄 전체를 칠합니다. 카드는 에이전트 · 이유 · 시각도 적습니다. 같은 카드가 수정 검토 화면의 「제안」에도 모입니다.
-- 카드의 「노트에서 이 자리로」는 본문의 그 문단으로 갑니다. 그 노트가 열려 있지 않으면 엽니다. Markdown 노트를 고치는 동안과, 본문에 자리가 없는 정보의 제안에는 이 버튼이 없습니다.
-- LaTeX 노트도 오른쪽 레일의 「수정 검토」 패널에서 제안과 에이전트의 변경을 정합니다. 카드는 LaTeX 원문을 그대로 보이고, 본문(편집기)에는 하이라이트와 태그를 두지 않습니다.
+- 오른쪽 레일의 「수정 검토」 패널은 그 문서에서 정할 것을 한 목록으로 보입니다. 아직 넣지 않은 제안과, 에이전트가 이미 노트에 쓴 고침이 모두 「제안 n」입니다. 이미 쓴 것에는 「노트에 반영됨」 태그가 붙습니다. 레일의 주황 수는 이 목록의 제안 수입니다.
+- 이 패널이 열려 있는 동안 읽는 본문에 뺀 글(분홍 취소선)과 넣은 글(초록)이 제자리에 보이고, 그 뒤에 「제안 n」 태그가 붙습니다. 절반 넘게 바뀐 문단은 이전 문단과 새 문단을 위아래로 보입니다. 지운 문단은 있던 자리에 취소선으로 보입니다. 패널을 닫으면 본문에는 지금 파일의 글만 있습니다.
+- 번호는 본문의 차례이고, 본문의 태그와 패널이 같습니다. 본문의 바뀐 글이나 태그를 누르면 패널의 그 제안으로 가고, 패널의 제안을 누르면 본문이 그 자리로 갑니다.
+- 패널의 제안에는 바뀐 낱말만 보입니다. 에이전트의 이유가 첫 댓글이고, 주고받은 말은 그 아래 「ㄴ」로 이어집니다. 끝의 「답글」에 묻거나 고칠 점을 적습니다. 본문에서 자리를 찾지 못한 제안은 그렇다고 적고 이전 글과 새 글을 모두 보입니다.
+- 버튼은 어느 제안이나 댓글 · 수정 · 거절 · 승인 차례입니다. 「수정」은 새 글을 직접 고쳐 승인합니다. 이미 노트에 쓴 고침을 거절하면 그 부분이 수정 전 글로 돌아갑니다.
+- 한 차례에 낸 제안이 둘 이상이면 한 줄 머리로 묶습니다. 머리에는 접기, 수, ⋯(대화 보기 · 모두 거절), 「모두 승인」이 있습니다. 접은 묶음에는 「모두 승인」이 없습니다.
+- 하나를 정하면 다음 제안으로 가고 본문도 그 자리로 갑니다. ↑ · ↓로 제안을 옮기고 ⌘↵로 승인합니다. 입력란 안에서는 이 단축키가 듣지 않습니다. 패널 머리줄의 「넓게 보기」는 왼쪽의 「수정 검토」 화면을 엽니다.
+- 수정 검토 화면과 에이전트 대화에서는 제안이 판단 카드로 보입니다. 카드는 바꿀 글 줄과 새 글 줄을 따로 보이고, 바뀐 낱말만 칠합니다. 절반 넘게 바뀐 문단은 바뀐 문장만 칠하고, 그대로 남은 문장이 없으면 줄 전체를 칠합니다. 카드는 에이전트 · 이유 · 시각도 적습니다.
+- 카드의 「노트에서 이 자리로」는 본문의 그 문단으로 갑니다. 그 노트가 열려 있지 않으면 엽니다. 본문에 자리가 없는 정보의 제안에는 이 버튼이 없습니다.
+- LaTeX 노트도 오른쪽 레일의 「수정 검토」 패널에서 같은 목록으로 정합니다. 바뀐 글은 LaTeX 원문 그대로 보이고, 본문(편집기)에는 표시를 두지 않습니다.
 - 기록 패널에는 제안 카드를 두지 않습니다. 그 고침을 한 대화의 기록에서 「고친 곳 검토」를 펼치면 기다리는 제안의 수와 수정 검토로 가는 링크가 보입니다.
 - 에이전트 패널의 대화에서 노트 고침 줄의 「고친 곳 검토」를 펼치면, 그 대화가 진행 중(보관하지 않은 대화. 쉬는 대화도 포함)일 때 판단 카드가 보여 대화에서 바로 답합니다. 보관한 대화(다른 컴퓨터의 대화 포함)에서는 카드 대신 「제안 n개가 기다립니다. 수정 검토에서 보기 ›」 한 줄이 보이고, 누르면 그 노트를 열고 오른쪽 「수정 검토」 칸의 그 제안으로 갑니다.
 - 「승인」을 누르면 그때 파일에 들어갑니다(사용자의 커밋, 에이전트는 공동 작성자). 「거절」은 제안만 없애고, 파일은 그대로이며 이력에 남지 않습니다.
@@ -51,11 +56,11 @@ was: [project/suggestions]
 - 어느 대화가 만든 제안인지는 제안과 함께 이 컴퓨터의 앱 설정 폴더에 적힙니다. 연구 저장소의 파일은 그대로입니다. 적다 만 의견은 다른 패널에 다녀와도 남습니다.
 - 누가 쓴 문단인지 모를 때(git 저장소가 아닌 폴더이거나 git 기록을 읽지 못할 때), 있던 문단은 모두 사용자의 문단으로 보고 제안으로 남깁니다. 에이전트가 새로 넣는 문단은 바로 쓰이고, 에이전트가 쓴 뒤 아직 승인을 기다리는 문단은 에이전트가 다시 고쳐도 바로 쓰입니다.
 - 승인하거나 사용자가 다시 고친 문단은 사용자의 문단이 됩니다. 예제 모드만 예전처럼 바로 고칩니다(예제 글은 사용자가 쓴 글이 아니어서).
-- 개념노트도 같습니다. 사용자가 쓴 개념노트 문단을 에이전트가 고치면(MCP `edit_concept`) 본문은 그대로이고, 같은 하이라이트 · 태그 · 「수정 검토」 패널이 있으며, 지식의 수정 검토에 같은 카드가 모입니다. 지식 첫 화면 점검의 「수정 검토」 수와 레일 · 알림 종의 지식 수는 이 제안도 셉니다.
+- 개념노트도 같습니다. 사용자가 쓴 개념노트 문단을 에이전트가 고치면(MCP `edit_concept`) 파일은 그대로이고, 같은 본문 표시 · 태그 · 「수정 검토」 패널이 있으며, 지식의 수정 검토에 같은 카드가 모입니다. 지식 첫 화면 점검의 「수정 검토」 수와 레일 · 알림 종의 지식 수는 이 제안도 셉니다.
 - 에이전트가 개념노트의 정보(분류 · 다른 이름 · 관련 개념 · 출처)에 이미 있던 값을 지우거나 바꾸려 하면, 칸마다 제안 하나로 남습니다. 카드는 「내가 적은 정보」라고 적고 그 칸의 전 · 후를 보입니다. 승인하면 그 칸만 바뀝니다.
-- 같은 문단에 다시 온 제안은 앞의 것을 갈음합니다. 다만 새 문단을 넣는 제안은 다른 대화의 제안과 서로 갈음하지 않고 모두 남습니다. 본문에는 그 문단 뒤에 「제안 n」 태그가 나란히 놓입니다. 모두 승인하면 나중에 승인한 문단이 앞에 놓입니다. 앞 문단을 고치는 제안을 먼저 승인하면 남은 새 문단의 제안은 자리를 찾지 못해 승인되지 않습니다.
+- 같은 문단에 다시 온 제안은 앞의 것을 갈음합니다. 다만 새 문단을 넣는 제안은 다른 대화의 제안과 서로 갈음하지 않고 모두 남습니다. 본문에는 그 문단 뒤에 새 문단들이 저마다의 「제안 n」 태그와 함께 차례로 놓입니다. 모두 승인하면 나중에 승인한 문단이 앞에 놓입니다. 앞 문단을 고치는 제안을 먼저 승인하면 남은 새 문단의 제안은 자리를 찾지 못해 승인되지 않습니다.
 - 같은 대화가 같은 자리에 새 문단을 다시 제안하면 앞의 것을 갈음하고, 갈음했다고 그 에이전트에게 알립니다. 어느 대화인지 모르는 제안(앱 밖 에이전트)은 글까지 같을 때만 갈음합니다.
-- 고칠 문단은 글 앞머리로 찾고, 앞머리에 수식이 낀 문단도 찾습니다. 찾지 못한 제안은 본문 맨 위에 태그만 둡니다.
+- 고칠 문단은 본문에서 글이 똑같은 자리로 찾고, 없으면 글 앞머리로 찾습니다. 찾지 못한 제안은 본문에 표시가 없고 패널에만 있습니다.
 ### 목적
 - 에이전트가 사용자가 쓴 문단을 바로 바꾸면, 사용자의 글이 사용자가 모르는 사이에 달라집니다.
 ### 의도
@@ -76,9 +81,10 @@ was: [project/suggestions]
 ### 결정
 - **에이전트가 사용자의 문단을 고치면 바로 바꾸지 않고 제안으로 남긴다.** (2026-11-16)
   - 출처: #445
-- **본문에는 하이라이트와 「제안 n」 태그만 두고, 자세히는 오른쪽 「수정 검토」 패널의 판단 카드로 본다.** (2026-12-01)
-  - 까닭: 그 전에는 문단 밑에 카드가 끼어 본문이 길어졌다.
-  - 출처: #920, 「카드 통일」
+- **「수정 검토」 패널이 열려 있는 동안 본문에 이전 글과 바뀐 글을 제자리에 함께 보이고, 패널의 제안과 같은 번호로 잇는다.** (2026-12-27)
+  - 까닭: 하이라이트와 태그만으로는 무엇이 바뀌는지 본문에서 알 수 없었다. 2026-12-01에는 문단 밑의 카드가 본문을 길게 해 하이라이트와 태그만 두었다. 카드 없이 바뀐 글만 두면 본문이 길어지지 않는다.
+  - 다시 볼 때: 제안이 많은 노트에서 본문을 읽기 어렵다고 사용자가 느낄 때.
+  - 출처: 피드백 2026-12-27 17:23, 사용자가 고른 시안 (2026-12-01의 결정은 #920)
 - **제안에 보낸 의견은 그 제안을 만든 에이전트 대화로 간다.** (2026-12-01)
   - 까닭: 첫 판은 새로 띄운 한 번짜리 실행이 고쳐 써서, Codex가 만든 제안도 claude가 고치고 쓴 이가 바뀌었다.
   - 출처: #928, 사용자 결정
@@ -109,11 +115,16 @@ was: [project/suggestions]
 - When an agent changes a note through the app (MCP or a change request), a paragraph the user wrote does not change at once. The change stays as a suggestion. A paragraph the user wrote is one whose last editor in git history is the user, and text not yet pushed counts too. A paragraph an agent wrote changes at once and goes to the edit review table.
 - A small mistake (a typo, spacing, a broken link or number, or a sign, index or unit that another equation or definition in the same note confirms) is fixed at once, also in a paragraph the user wrote, and the reason stays in the [version history](#/about/notes/note-history) (12/26, spec 136). In a LaTeX note, which has no version history, or when the fix could not be committed, it goes to edit review with its reason. The paragraph still counts as the user's. A "small" fix that goes beyond one paragraph stays as a suggestion. Changed characters (removed plus added) are counted per paragraph over all the fixes sent together; above 30, all small fixes in that paragraph stay as suggestions (12/27).
 - In a note the user has reviewed or locked, every change stays as a suggestion, new paragraphs and small mistakes included. Unlock a locked note before approving. A suggestion for a new paragraph shows together with the paragraph before it.
-- A suggestion shows in the note body only as a highlight on the paragraph to change and a "Suggestion n" tag. Click it and the "Edit review" panel of the right rail shows the suggestions of that note as decision cards in order, and goes to the card the user clicked.
-- Edit review on the rail has an orange count of what to decide in the open document. The panel shows the suggestions of that document together with the places an agent already changed that wait for approval.
-- A card shows the line to replace and the new line apart, and paints only the changed words. When more than half of the paragraph changed it paints only the changed sentences, and when no sentence stayed the same it paints the whole line. The card also names the agent, the reason and the time. The same cards also collect in "Suggestions" on the edit review screen.
-- "Go to this spot in the note" on a card goes to that paragraph in the body, and opens the note first when it is not open. The button is not there while a Markdown note is being edited, or on a suggestion about note info, which has no place in the body.
-- LaTeX notes also have the "Edit review" panel in the right rail for suggestions and agent changes. The cards show the LaTeX source as it is, and the body (the editor) has no highlight or tag.
+- The "Edit review" panel of the right rail shows what to decide in that document as one list. Suggestions not in the note yet and changes an agent already wrote into the note are all "Suggestion n". Those already written have an "In the note" tag. The orange count on the rail is the number of suggestions in this list.
+- While this panel is open, the reading view shows removed text (pink, struck through) and added text (green) in place, followed by a "Suggestion n" tag. When more than half of a paragraph changed, the old and the new paragraph stand one above the other. A deleted paragraph shows struck through where it was. When the panel closes, the body has only the text of the file.
+- The numbers follow the order in the body and are the same on the tags and in the panel. Click changed text or a tag in the body to go to that suggestion in the panel, and click a suggestion in the panel to go to its place in the body.
+- A suggestion in the panel shows only the changed words. The agent's reason is the first comment, and replies follow under it. The user asks or says what to change in "Reply" at the end. A suggestion whose place was not found in the body says so and shows the old and the new text in full.
+- Every suggestion has the same buttons in the same order: Comment, Edit, Reject, Approve. "Edit" lets the user change the new text and approve it. Rejecting a change already in the note puts back the text from before.
+- Two or more suggestions made in one turn are grouped under a one-line header with fold, the count, ⋯ (show the conversation, reject all) and "Approve all". A folded group has no "Approve all".
+- After one is decided, the next suggestion is selected and the body goes there. ↑ and ↓ move between suggestions and ⌘↵ approves. These keys do nothing inside a text box. "Wide view" in the panel header opens the "Edit review" screen of the left sidebar.
+- On the edit review screen and in agent conversations a suggestion shows as a decision card. A card shows the line to replace and the new line apart, and paints only the changed words. When more than half of the paragraph changed it paints only the changed sentences, and when no sentence stayed the same it paints the whole line. The card also names the agent, the reason and the time.
+- "Go to this spot in the note" on a card goes to that paragraph in the body, and opens the note first when it is not open. The button is not there on a suggestion about note info, which has no place in the body.
+- LaTeX notes have the same list in the "Edit review" panel of the right rail. Changed text shows as LaTeX source, and the body (the editor) has no marks.
 - The Records panel has no suggestion cards. In the record of the conversation that made the change, "Review changes" shows how many suggestions wait and a link to edit review.
 - In a conversation in the agent panel, "Review changes" on a note-edit row shows the decision cards while that conversation is in progress (not archived, idle included), so the user answers right in the conversation. In an archived conversation (a conversation on another computer included) one line "Waiting: n suggestions. Open in edit review ›" replaces the cards, and it opens that note with the "Edit review" panel on the right at that suggestion.
 - "Approve" puts the change into the file at that moment (the user's commit, with the agent as co-author). "Reject" removes only the suggestion. The file stays as it is, and nothing goes into the history.
@@ -131,11 +142,11 @@ was: [project/suggestions]
 - Which conversation made a suggestion is written with the suggestion in the app settings folder of this computer. Files in the research repository stay as they are. A comment the user started stays when the user visits another panel and comes back.
 - When the author of a paragraph is not known (a folder that is not a git repository, or git history that cannot be read), every existing paragraph counts as the user's and the change stays as a suggestion. A paragraph the agent adds is written at once, and a paragraph the agent wrote that still waits for approval is written at once when the agent changes it again.
 - A paragraph the user approved or changed again becomes the user's. Only the sample mode changes paragraphs at once as before (the sample text is not text the user wrote).
-- Concept notes work the same. When an agent changes a concept note paragraph the user wrote (MCP `edit_concept`), the body stays as it is. The concept note has the same highlight, tag and "Edit review" panel, and the same cards collect in the knowledge edit review. The "Edit review" count in the check of the knowledge home and the knowledge counts on the rail and the bell also count these suggestions.
+- Concept notes work the same. When an agent changes a concept note paragraph the user wrote (MCP `edit_concept`), the file stays as it is. The concept note has the same marks in the body, tag and "Edit review" panel, and the same cards collect in the knowledge edit review. The "Edit review" count in the check of the knowledge home and the knowledge counts on the rail and the bell also count these suggestions.
 - When an agent tries to remove or replace values already in the info of a concept note (subjects, other names, related concepts, sources), each field stays as one suggestion. The card says "Your info" and shows the before and after of that field. Approving it changes only that field.
-- A new suggestion for the same paragraph replaces the earlier one. But a suggestion that adds a new paragraph and a suggestion from another conversation do not replace each other: all of them stay. In the body their "Suggestion n" tags stand side by side after that paragraph. When all are approved, the paragraph approved later stands first. When a suggestion that changes the paragraph before them is approved first, the remaining new-paragraph suggestions no longer find their place and cannot be approved.
+- A new suggestion for the same paragraph replaces the earlier one. But a suggestion that adds a new paragraph and a suggestion from another conversation do not replace each other: all of them stay. In the body the new paragraphs stand one after another after that paragraph, each with its own "Suggestion n" tag. When all are approved, the paragraph approved later stands first. When a suggestion that changes the paragraph before them is approved first, the remaining new-paragraph suggestions no longer find their place and cannot be approved.
 - When the same conversation suggests a new paragraph at the same place again, it replaces the earlier one, and the app tells the agent so. A suggestion whose conversation is unknown (an agent outside the app) replaces only one with the same text.
-- The paragraph to change is found by its first words, also when an equation is in its first words. A suggestion that is not found puts only a tag at the top of the body.
+- The paragraph to change is found where the body has exactly the same text, or else by its first words. A suggestion that is not found has no mark in the body and shows only in the panel.
 ### Purpose
 - If an agent changes a paragraph the user wrote at once, the user's text changes without the user's knowing.
 ### Intent
@@ -156,9 +167,10 @@ was: [project/suggestions]
 ### Decisions
 - **When an agent changes the user's paragraph, do not change it at once; keep it as a suggestion.** (2026-11-16)
   - Source: #445
-- **The body shows only a highlight and a "Suggestion n" tag, and the details are decision cards in the right "Edit review" panel.** (2026-12-01)
-  - Why: before, a card sat under the paragraph and made the body long.
-  - Source: #920, "one card design"
+- **While the "Edit review" panel is open, the body shows the old and the changed text together in place, linked to the suggestions in the panel by the same numbers.** (2026-12-27)
+  - Why: with only a highlight and a tag, the body did not tell what changes. On 2026-12-01 only a highlight and a tag were kept because a card under the paragraph made the body long. Changed text without a card does not.
+  - Revisit when: the user finds the body hard to read in a note with many suggestions.
+  - Source: feedback 2026-12-27 17:23, the mockup the user chose (the decision of 2026-12-01 is #920)
 - **A comment on a suggestion goes to the agent conversation that made it.** (2026-12-01)
   - Why: in the first version a new one-time run rewrote it, so claude rewrote even suggestions Codex had made, and the author changed.
   - Source: #928, the user's decision

@@ -27,9 +27,9 @@ code:
 ---
 <!-- ko -->
 - 사용자의 문단은 라이브러리 git 기록에서 마지막으로 고친 이가 사용자인 문단입니다. 아직 올리지 않은 글도 사용자의 문단입니다.
-- 에이전트가 사용자의 문단을 고치려 하면 파일은 그대로입니다. 읽기 화면은 그 문단을 하이라이트하고 뒤에 「제안 n」 태그를 붙입니다. 고치는 중에는 제안 표시가 보이지 않습니다.
+- 에이전트가 사용자의 문단을 고치려 하면 파일은 그대로입니다. 오른쪽 레일의 「수정 검토」 패널을 열면 읽기 화면에 뺀 글과 넣은 글이 제자리에 보이고 뒤에 「제안 n」 태그가 붙습니다. 패널을 닫았거나 고치는 중에는 제안 표시가 보이지 않습니다.
 - 작은 실수는 바로 고치고 버전 기록에 남깁니다. 확인한 노트와 잠긴 노트는 모두 제안으로 남습니다(12/26, 명세 136). 노트의 제안과 같습니다.
-- 하이라이트나 태그를 누르면 오른쪽 레일의 「수정 검토」 패널이 열립니다. 이 노트의 제안이 판단 카드(− 바꿀 글 · + 새 글, 에이전트 · 이유 · 시각)로 차례대로 보입니다. 연구노트의 제안과 같은 부품입니다.
+- 패널은 이 노트의 제안을 본문과 같은 번호의 한 목록으로 보입니다. 본문의 바뀐 글이나 태그를 누르면 패널의 그 제안으로, 패널의 제안을 누르면 본문의 그 자리로 갑니다. 연구노트의 제안과 같은 부품입니다.
 - 「승인」한 문단만 파일에 들어갑니다(사용자의 커밋, 에이전트는 공동 작성자). 「거절」은 파일을 그대로 둡니다. 그사이 그 문단을 고쳤으면 승인되지 않고 제안은 남습니다.
 - 「의견 보내기」는 적은 글을 그 제안을 만든 에이전트 대화로 보내고, 이 개념노트의 기록에도 메모로 남깁니다(답을 기다리지 않음). 그 에이전트가 같은 문단의 새 제안으로 바꿉니다. 바꾸지 못하면 까닭이 카드에 남고 제안은 그대로입니다.
 - 그 대화가 없으면(앱 밖 에이전트의 제안 등) 의견은 그 문단을 인용한 질문 기록으로 이 노트의 기록에 남고, 이 컴퓨터의 에이전트가 한 번 고쳐 씁니다.
@@ -62,9 +62,10 @@ code:
   - 출처: #904
 - **에이전트가 방금 쓴 자기 문단은 커밋 전에도 바로 고친다.** (2026-12-01)
   - 출처: #908
-- **본문에는 하이라이트와 「제안 n」 태그만 두고, 자세히는 「수정 검토」의 판단 카드로 본다.** (2026-12-01)
-  - 까닭: 문단 밑에 카드가 끼어 본문이 길어졌다.
-  - 출처: #920
+- **「수정 검토」 패널이 열려 있는 동안 본문에 이전 글과 바뀐 글을 제자리에 함께 보인다.** (2026-12-27)
+  - 까닭: 하이라이트와 태그만으로는 무엇이 바뀌는지 본문에서 알 수 없었다. 2026-12-01에는 문단 밑의 카드가 본문을 길게 해 하이라이트와 태그만 두었다(#920).
+  - 다시 볼 때: 제안이 많은 노트에서 본문을 읽기 어렵다고 사용자가 느낄 때.
+  - 출처: 피드백 2026-12-27 17:23, 사용자가 고른 시안
 - **git이 아닌 라이브러리는 사용자가 누를 때만 git 저장소로 시작한다.** (2026-12-01)
   - 출처: #919
 - **제안을 「수정 검토」 패널에서 승인 · 거절하고(받기 · 버리기에서 이름을 바꿈), 의견을 보내면 에이전트가 다시 제안한다.** (2026-12-01)
@@ -80,9 +81,9 @@ code:
 
 <!-- en -->
 - The user's paragraph is a paragraph that, in the library's git history, the user changed last. Text that is not committed yet is also the user's.
-- When an agent tries to change the user's paragraph, the file stays as it is. The reading view highlights the paragraph and puts a "Suggestion n" tag after it. Suggestion marks are hidden while the user edits.
+- When an agent tries to change the user's paragraph, the file stays as it is. When the "Edit review" pane of the right rail is open, the reading view shows removed and added text in place, followed by a "Suggestion n" tag. The marks are hidden when the pane is closed and while the user edits.
 - Small mistakes are fixed at once and stay in the version history. In a reviewed or locked note every change stays as a suggestion (12/26, spec 136). This works as for note suggestions.
-- Click the highlight or the tag to open the "Edit review" pane of the right rail. This note's suggestions show in order as decision cards (− old text · + new text, agent · reason · time). It is the same part that research notes use.
+- The pane shows this note's suggestions as one list with the same numbers as the body. Click changed text or a tag in the body to go to that suggestion in the pane, and click a suggestion in the pane to go to its place in the body. It is the same part that research notes use.
 - Only a paragraph that the user approves with "Approve" goes into the file (the user's commit, with the agent as co-author). "Reject" leaves the file as it is. If the user changed the paragraph in the meantime, it is not approved and the suggestion stays.
 - "Send comment" sends what the user writes to the agent conversation that made the suggestion, and also keeps it as a memo in this concept note's records (it waits for no answer). That agent replaces the suggestion with a new one for the same paragraph. If it cannot, the reason stays on the card and the suggestion stays.
 - When there is no such conversation (for example, a suggestion from an agent outside the app), the comment is kept as a question record that quotes the paragraph in this note's records, and an agent on this computer revises it once.
@@ -115,9 +116,10 @@ code:
   - Source: #904
 - **An agent edits its own paragraph at once, even before a commit.** (2026-12-01)
   - Source: #908
-- **The body shows only a highlight and a "Suggestion n" tag; details are in the decision cards of "Edit review".** (2026-12-01)
-  - Why: a card under the paragraph made the note longer.
-  - Source: #920
+- **While the "Edit review" pane is open, the body shows the old and the changed text together in place.** (2026-12-27)
+  - Why: with only a highlight and a tag, the body did not tell what changes. On 2026-12-01 only those were kept because a card under the paragraph made the note longer (#920).
+  - Revisit when: the user finds the body hard to read in a note with many suggestions.
+  - Source: feedback 2026-12-27 17:23, the mockup the user chose
 - **A library that is not a git repository starts as one only when the user clicks.** (2026-12-01)
   - Source: #919
 - **The user approves or rejects suggestions in the "Edit review" pane (renamed from Take and Discard), and a comment makes the agent suggest again.** (2026-12-01)
