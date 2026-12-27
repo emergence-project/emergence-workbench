@@ -456,8 +456,8 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
           <ConceptRecords note={note} shown={shownBody} found={found}><NoteMarkdown text={shownBody} options={readOptions} asset={conceptsApi.assetUrl} otherBlocks={others} openRef={openRef}
             blockMark={Mark ? (at) => <Mark rid={LIBRARY_RID} doc={id} at={at} /> : undefined} onBlockDetail={openDetail ? (n, label) => openDetail(LIBRARY_RID, { doc: id, n, ...(label && { label }) }) : undefined} onBlockHistory={(b) => openBlockHistory(LIBRARY_RID, conceptFile(id), b)}
             onBlock={!m.locked && !busy && !tools.busy && save !== 'conflict' && !phone ? onBlock : undefined} /></ConceptRecords>
-          {/* 내 문단에 대한 에이전트 제안: 고칠 문단의 하이라이트와 「제안 n」 태그 (연구노트와 같은 부품, 12/1) */}
-          <ConceptSuggestions id={id} body={bodyEl} />
+          {/* 수정 검토 칸이 열려 있는 동안 바뀐 글과 「제안 n」 태그 (연구노트와 같은 부품, 12/1 · 12/27) */}
+          <ConceptSuggestions id={id} body={bodyEl} text={shownBody} options={readOptions} asset={conceptsApi.assetUrl} />
         </div>}
         {/* 인용한 논문은 정보 칸의 「인용한 논문」 보기에 (지금 칸에서 보이는 노트만, 고치는 중에도) */}
         <NoteCitesPortal active={citesActive} count={srcs?.sources.length ?? 0}><ConceptCites note={note} srcs={srcs} root={bodyEl} info={info} rid={rid} /></NoteCitesPortal>

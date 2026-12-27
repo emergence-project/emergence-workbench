@@ -86,7 +86,7 @@ export const CENTRAL_RULES: readonly CentralRule[] = [
   {
     key: 'open', since: '2026-11-30',
     what: { ko: '새 대화 열기', en: 'Opening a sub-conversation' },
-    who: { en: 'if an open one works on the same thing or the same files, chat_send to it instead; if a pull request merged in the last days or a ledger decision covers the same screen, ask the user first (pass the files you expect to change in files: chat_open then lists open conversations and pull requests merged in the last 3 days on those files and refuses until you pass overlapOk: true); otherwise open a new one. Feedback: one sub-conversation per feedback item' },
+    who: { en: 'if an open one works on the same thing or the same files, chat_send to it instead; if a ledger decision covers the same screen, ask the user first; otherwise open a new one. Pass the files you expect to change in files: chat_open refuses while an open conversation changes them (pass overlapOk: true only after the user said to open anyway). A pull request merged in the last 3 days on those files does not block and is no reason to ask: the answer and the new conversation\'s first message name it. Feedback: one sub-conversation per feedback item' },
   },
   {
     key: 'background', since: '2026-11-30',

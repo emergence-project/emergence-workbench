@@ -15,6 +15,7 @@ import { useAgentEdits } from './projectQueries'
 import { LIBRARY_REPO_KEY } from './LibraryGitRow'
 import { useReposDiffCount } from './ReposPage'
 import { go } from './router'
+import { editReviewCount } from './turnCounts'
 
 /** 프로젝트가 아닌 곳의 이름표 (프로젝트 id와 겹치지 않는다) */
 export const PAPERS = '_papers'
@@ -30,7 +31,7 @@ const SLOW = { staleTime: 60_000, refetchInterval: 5 * 60_000, retry: false } as
 export function useKnowledgeCheckCount() {
   const concepts = useQuery({ queryKey: ['notice-counts', 'concepts'], queryFn: () => conceptsApi.brief(1), ...SLOW }).data
   const edits = useAgentEdits('library').data
-  return (concepts ? concepts.check.unchecked.count + concepts.check.changedAfterCheck.count + concepts.check.draftsToReview.count : 0) + (edits ? edits.reviews.length + edits.suggestions.length + edits.attempts.length : 0)
+  return (concepts ? concepts.check.unchecked.count + concepts.check.changedAfterCheck.count + concepts.check.draftsToReview.count : 0) + editReviewCount(edits)
 }
 
 /** 그림으로 못 바꾼 tikz 수 */

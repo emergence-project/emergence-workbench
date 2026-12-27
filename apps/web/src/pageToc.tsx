@@ -10,7 +10,8 @@ import { publishPageToc } from './noteScreen'
  */
 export function headingTitle(h: Element, drop?: string): string {
   const c = h.cloneNode(true) as Element
-  c.querySelectorAll(drop ? `.katex-mathml, ${drop}` : '.katex-mathml').forEach((m) => m.remove())
+  // .rv-foreign: 수정 검토가 제목 안에 끼워 보인 글 (diffWeave.ts)
+  c.querySelectorAll(['.katex-mathml', '.rv-foreign', ...(drop ? [drop] : [])].join(', ')).forEach((m) => m.remove())
   return (c.textContent ?? '').replace(/[\u200b-\u200d\ufeff]/g, '').replace(/\s+/g, ' ').trim()
 }
 

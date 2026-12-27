@@ -17,7 +17,8 @@ export const agentEditsApi = {
   discuss: (key: string, hash: string, hunk: string, ask: EditAsk, text: string) =>
     req('/api/agent-edits/discuss', send('POST', { key, hash, hunk, ask, text })).then((r) => json<EditDiscussed>(r)),
   /** 내 문단에 대한 제안 승인(take) · 거절 (11/16 시안 2절 ②. 화면의 이름은 12/1에 받기 · 버리기에서 바꿈) */
-  decideSuggestion: (id: string, take: boolean) => req('/api/agent-edits/suggestions', send('POST', { id, take })).then((r) => json<SuggestionDecided>(r)),
+  /** edited: 제안을 고쳐서 승인할 때 고친 글과 고치기 시작할 때의 제안 글 (그사이 바뀌었으면 서버가 409, 12/27) */
+  decideSuggestion: (id: string, take: boolean, edited?: { text: string; seen: string }) => req('/api/agent-edits/suggestions', send('POST', { id, take, ...edited })).then((r) => json<SuggestionDecided>(r)),
   /** 제안에 의견 보내기: 그 문단의 질문 기록으로 남고 에이전트가 같은 문단의 새 제안으로 바꾼다 (12/1) */
   sendOpinion: (id: string, text: string) => req('/api/agent-edits/suggestions/opinion', send('POST', { id, text })).then((r) => json<SuggestionOpinionSent>(r)),
   dismissAttempt: (key: string) => req(`/api/agent-edits/attempts?key=${enc(key)}`, { method: 'DELETE' }).then((r) => json<EditOk>(r)),

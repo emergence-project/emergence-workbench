@@ -11,7 +11,9 @@ import { InfoSection } from './InfoSection'
 import { InfoViewTabs, InfoViews, LinkGroup, NoLinks, useInfoViewHead } from './InfoViews'
 import { go, type Route } from './router'
 import { StatusDot } from './parts/StatusDot'
-import { SuggestionReviewPane, useReviewItems } from './ReviewPane'
+import { useReviewCount } from './reviewData'
+import { SuggestionReviewPane } from './ReviewPane'
+import { LIBRARY_SCOPE } from './SuggestionReview'
 import { useReviewHere } from './suggestionView'
 import { store, strings } from './store'
 import { josa, t } from './i18n'
@@ -58,7 +60,7 @@ export function RightSidebar({ info, records, agent, terminalRid, ext, ownSlots 
   const editing = useInfoEditing()
   const recordsWide = useRecordsWide()
   // 「수정 검토」 칸 (12/1 시안 11절 나): 지금 문서의 기다리는 제안 · 에이전트 고침. 머리줄의 수는 정할 것의 수(레일의 주황 수와 같다)
-  const waiting = useReviewItems().count
+  const { count: waiting, scope: reviewScope, key: reviewKey } = useReviewCount()
   const viewHead = useInfoViewHead()
   return (
     <div className="rs" data-ui="오른쪽 사이드바">
@@ -68,6 +70,8 @@ export function RightSidebar({ info, records, agent, terminalRid, ext, ownSlots 
         {mode === 'info' && !viewHead && tools.history && <HistoryButton on={history.on} onChange={setNoteHistory} />}
         {mode === 'info' && !viewHead && tools.edit && !(tools.history && history.on) && <IconButton on={editing} data-ui="정보 고치기" aria-pressed={editing}
           data-tip={infoEditTip(editing)} aria-label={infoEditTip(false)} onClick={() => void toggleInfoEditing()}>{Icon.pencil}</IconButton>}
+        {mode === 'review' && waiting > 0 && <IconButton data-ui="넓게 보기" data-tip={t('수정 검토 화면에서 넓게 보기', 'Open wide in Edit review')} aria-label={t('넓게 보기', 'Open wide')}
+          onClick={() => go(reviewScope === LIBRARY_SCOPE ? { page: 'review', scope: reviewScope, ...(reviewKey && { key: reviewKey }) } : { page: 'edits', rid: reviewScope, ...(reviewKey && { key: reviewKey }) })}>{Icon.widen}</IconButton>}
         {/* 넓게 보기: 이 칸의 전체 화면(기록 화면)을 왼쪽에서 연다. 지식 라이브러리에는 기록 화면이 없다 */}
         {mode === 'records' && recordsWide && <IconButton data-ui="모두 보기" data-tip={t('기록 화면에서 넓게 보기', 'Open wide in Records')} aria-label={t('넓게 보기', 'Open wide')} onClick={recordsWide}>{Icon.widen}</IconButton>}
       </div>}

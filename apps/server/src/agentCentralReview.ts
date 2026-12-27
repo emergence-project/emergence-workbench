@@ -18,7 +18,7 @@ import { APP_RID, CentralDecision, type AppMerged, type CentralDecisionBody, typ
 import { APP_CHECKS, APP_SUBMIT, LIVE, promptOf, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { appFile } from './agentPaths.js'
 import { branchFilesOf } from './branchFiles.js'
-import { openContext, openFiles, openOverlaps, overlapMessage, recentMerged } from './centralOpen.js'
+import { mergedContext, openContext, openFiles, openOverlaps, overlapMessage, recentMerged, type MergedPr } from './centralOpen.js'
 import { FeedbackChats } from './agentFeedbackTick.js'
 import type { CentralMemoDeps } from './agentTidy.js'
 import { takenRecord } from './appTake.js'
@@ -193,21 +193,22 @@ export class ReviewChats extends FeedbackChats {
   appRepo = appFile('')
 
   /**
-   * 중앙이 앱 고치기를 열기 전 (centralOpen.ts, 11/30): 고칠 파일이 열린 대화나 3일 안에 합친 PR과 겹치면 409로 중앙이 먼저 묻게 한다. overlapOk면 연다.
-   * 급한 앱 고치기(urgent, 앱이 멈춤)는 합친 PR을 묻지 않는다: 방금 합친 PR이 앱을 망가뜨렸을 때 바로 그 파일을 고쳐야 한다. 열린 대화와의 겹침은 그대로 본다
+   * 중앙이 앱 고치기를 열기 전 (centralOpen.ts, 11/30): 고칠 파일이 열린 대화와 겹치면 409로 중앙이 먼저 묻게 한다. overlapOk면 연다.
+   * 3일 안에 합친 PR(merged)과의 겹침은 막지 않는다 (12/27 사용자 결정): 답과 첫 지시에 알린다
    */
-  protected async checkOpen(b: CentralOpenBody): Promise<void> {
+  protected checkOpen(b: CentralOpenBody, merged: MergedPr[]): void {
     const files = b.role === 'app' && !b.overlapOk ? openFiles(b) : []
-    if (!files.length) return
-    const open = openOverlaps(this.chats.values(), files, b.app)
-    const merged = b.app || b.urgent ? [] : await recentMerged(this.appRepo, files)
-    if (open.length || merged.length) throw new WorkbenchError(409, overlapMessage(open, merged))
+    const open = files.length ? openOverlaps(this.chats.values(), files, b.app) : []
+    if (open.length) throw new WorkbenchError(409, overlapMessage(open, merged))
   }
 
-  /** 앱 고치기 하위 대화의 첫 지시 (11/30): 맡길 일에 그 파일의 소개 절 요약과 관련 의도 장부를 붙인다. 붙일 것이 없으면 undefined (보통 지시) */
-  protected firstPrompt(b: CentralOpenBody): string | undefined {
+  /** 고칠 파일을 3일 안에 바꾼 합친 PR (이 앱 고치기만, 다른 앱의 기록은 보지 않는다). 읽지 못하면 빈 목록 */
+  protected async mergedFor(b: CentralOpenBody): Promise<MergedPr[]> { return b.role === 'app' && !b.app ? recentMerged(this.appRepo, openFiles(b)) : [] }
+
+  /** 앱 고치기 하위 대화의 첫 지시 (11/30): 맡길 일에 합친 PR(12/27) · 그 파일의 소개 절 요약 · 관련 의도 장부를 붙인다. 붙일 것이 없으면 undefined (보통 지시) */
+  protected firstPrompt(b: CentralOpenBody, merged: MergedPr[]): string | undefined {
     if (b.role !== 'app' || b.app) return undefined
-    const ctx = openContext(this.appRepo, openFiles(b), readLedger(this.ledgerDeps).filter(inForce))
+    const ctx = [mergedContext(merged), openContext(this.appRepo, openFiles(b), readLedger(this.ledgerDeps).filter(inForce))].filter(Boolean).join('\n\n')
     return ctx ? `${promptOf(b.task, undefined, { files: true })}\n\n${ctx}` : undefined
   }
 

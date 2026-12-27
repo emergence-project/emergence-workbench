@@ -8,6 +8,7 @@ import { conceptCommands, type Command } from './conceptCommands'
 import { livePreview, macrosFacet, notePreviewFacet, sourceHighlight } from './conceptLive'
 import { replaceSpec } from './editorReplace'
 import { mathZones } from './mathZones'
+import type { Around } from './notePreview'
 import { continueListItem, indentListItem, outdentListItem } from './conceptLists'
 import { ObsidianMarkdown, type RenderOptions } from './ObsidianMarkdown'
 import { NoteMarkdown } from './NoteMarkdown'
@@ -28,7 +29,7 @@ import { t } from './i18n'
  */
 type Mode = 'live' | 'split' | 'source'
 
-export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('정의부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with the definition. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid, doc, noteTitle, at, replace }: {
+export function ConceptEditor({ initial, options, onSave, onCancel, commands, label = t('개념노트 본문', 'Concept note body'), hint = t('정의부터 적어 보세요. "/"로 틀과 수식을 넣을 수 있습니다.', 'Start with the definition. Type "/" to insert outlines and math.'), editView: mode, onChange, notePreview = false, asset, rid, doc, noteTitle, at, replace, around, caret }: {
   initial: string; options: RenderOptions; onSave(body: string): void; onCancel(dirty: boolean): void
   /**
    * 보기는 노트 머리줄이 가진다 (10/10 노트 화면 틀): 원문(source) · 원문과 미리보기(split) · 미리보기(live, 커서가 있는 줄만 원문).
@@ -51,6 +52,10 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   doc?: string
   /** 처음 열 때 커서를 둘 자리 (앱 문서: 읽던 자리에서 연다, 명세 133) */
   at?: number
+  /** 노트의 한 문단만 고친다(본문에서 바로 고치기, BodyEdit.tsx): 그 앞뒤의 글. 인용 · 식 번호를 노트 전체에서 센다 */
+  around?: Around
+  /** 처음에 커서를 둘 곳: 화면의 점, 글의 끝, 'none'은 커서를 받지 않는다. 빼면 글의 처음. 화면을 스크롤하지 않는다 */
+  caret?: { x: number; y: number } | 'end' | 'none'
   /**
    * 바깥(에이전트나 다른 편집기)에서 바뀐 본문을 편집기에 넣는 함수를 받을 곳. 저장하지 않은 고침이 없을 때만 부른다.
    * 달라진 부분만 바꿔 커서를 지키고, 되돌리기에는 넣지 않는다
@@ -99,7 +104,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
           mathZones(),
           parts.current.mode.of(mode === 'live' ? livePreview() : sourceHighlight()),
           parts.current.macros.of(macrosFacet.of(options.macros)),
-          parts.current.note.of(notePreviewFacet.of(notePreview ? { options, asset, title: noteTitle } : undefined)),
+          parts.current.note.of(notePreviewFacet.of(notePreview ? { options, asset, title: noteTitle, around } : undefined)),
           parts.current.records.of([]),
           placeholder(hint),
           keymap.of([
@@ -134,7 +139,12 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
       }),
     })
     view.current = v
-    v.focus()
+    // 점으로 정하는 자리는 편집기가 제자리에 놓인 뒤에 잰다
+    const place = caret && caret !== 'none' ? requestAnimationFrame(() => {
+      v.dispatch({ selection: { anchor: caret === 'end' ? v.state.doc.length : v.posAtCoords(caret, false) } })
+      v.focus()
+    }) : 0
+    if (!caret) v.focus()
     if (at) { const to = Math.min(at, v.state.doc.length); v.dispatch({ selection: { anchor: to }, effects: EditorView.scrollIntoView(to, { y: 'start', yMargin: 40 }) }) }
     const note = rid && doc ? openNote({
       rid, file: doc, visible: () => v.dom.getClientRects().length > 0,
@@ -145,7 +155,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
     }) : null
     const use = () => note?.use()
     v.dom.addEventListener('focusin', use)
-    return () => { clearTimeout(selectionTimer); note?.close(); v.destroy(); view.current = null }
+    return () => { clearTimeout(selectionTimer); cancelAnimationFrame(place); note?.close(); v.destroy(); view.current = null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -160,7 +170,7 @@ export function ConceptEditor({ initial, options, onSave, onCancel, commands, la
   }, [mode])
   // 기호 모음(macros)은 나중에 도착할 수 있다
   useEffect(() => { view.current?.dispatch({ effects: parts.current.macros.reconfigure(macrosFacet.of(options.macros)) }) }, [options.macros])
-  useEffect(() => { view.current?.dispatch({ effects: parts.current.note.reconfigure(notePreviewFacet.of(notePreview ? { options, asset, title: noteTitle } : undefined)) }) }, [notePreview, options, asset, noteTitle])
+  useEffect(() => { view.current?.dispatch({ effects: parts.current.note.reconfigure(notePreviewFacet.of(notePreview ? { options, asset, title: noteTitle, around } : undefined)) }) }, [notePreview, options, asset, noteTitle, around])
   useEffect(() => {
     const highlights = records?.highlights ?? []
     const contentOffset = records?.contentOffset ?? 0

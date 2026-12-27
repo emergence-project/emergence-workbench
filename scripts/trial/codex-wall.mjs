@@ -45,9 +45,9 @@ let bad = 0
 const see = (/** @type {string} */ name, /** @type {boolean} */ ok, more = '') => { if (!ok) bad++; console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}${ok ? '' : ` · ${short(more)}`}`) }
 
 // 가짜 모델: 정해 둔 도구를 차례로 부르고, 그 결과를 모은다
-// 대화마다 첫 말에 번호를 적어, 나란히 도는 대화를 가른다. searches = 모델에게 준 도구 가운데 웹 검색이 있었나
+// 대화마다 첫 말에 번호를 적어, 나란히 도는 대화를 가른다. searches · views = 모델에게 준 도구 가운데 웹 검색 · 그림 보기가 있었나
 /** @typedef {{ name: string, input?: string, args?: object }[]} Steps */
-/** @type {{ steps: Steps, results: string[], searches: boolean }[]} */
+/** @type {{ steps: Steps, results: string[], searches: boolean, views?: boolean }[]} */
 const runs = []
 const model = http.createServer((q, res) => {
   let body = ''
@@ -57,6 +57,7 @@ const model = http.createServer((q, res) => {
     if (!run || asked.text?.format) { res.writeHead(404).end('{}'); return } // 연결부가 제목을 지으려고 따로 부르는 것에는 답하지 않는다 (글의 꼴을 정해 부른다)
     const results = run.results = asked.input.filter((/** @type {{ type: string }} */ x) => x.type.endsWith('_output')).map((/** @type {{ output: unknown }} */ x) => typeof x.output === 'string' ? x.output : JSON.stringify(x.output))
     if (JSON.stringify(asked.tools ?? []).includes('web_search')) run.searches = true
+    run.views = JSON.stringify(asked.tools ?? []).includes('"view_image"')
     const n = results.length, s = run.steps[n], id = `r${n}`
     const item = !s ? { type: 'message', role: 'assistant', id: `m${n}`, content: [{ type: 'output_text', text: 'done' }] }
       : s.input === undefined ? { type: 'function_call', id: `f${n}`, call_id: `c${n}`, name: s.name, arguments: JSON.stringify(s.args) } : { type: 'custom_tool_call', id: `f${n}`, call_id: `c${n}`, name: s.name, input: s.input }
@@ -75,7 +76,8 @@ const env = { ...process.env, CODEX_HOME: codexHome, PATH: `${path.dirname(proce
 
 /** 이음쇠를 거쳐 대화 하나를 열고 한 차례 돌린다 @param {Record<string, string>} boxEnv @param {Steps} steps @param {string} [cwd] */
 async function talk(boxEnv, steps, cwd = at('w/proj')) {
-  const run = { steps, results: /** @type {string[]} */ ([]), searches: false }, text = `trial-run-${runs.push(run) - 1}`
+  /** @type {typeof runs[number]} */
+  const run = { steps, results: [], searches: false }, text = `trial-run-${runs.push(run) - 1}`
   const p = spawn(boxEnv.CODEX_PATH ?? '', ['app-server'], { cwd, env: { ...env, ...boxEnv }, stdio: ['pipe', 'pipe', 'inherit'] })
   /** @type {Map<number, (m: { result?: { thread?: { id: string } }, error?: unknown }) => void>} */
   const waiting = new Map()
@@ -85,11 +87,11 @@ async function talk(boxEnv, steps, cwd = at('w/proj')) {
   const say = (/** @type {object} */ m) => p.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`)
   const req = (/** @type {string} */ method, /** @type {object} */ params) => new Promise((/** @type {(m: { result?: { thread?: { id: string } }, error?: unknown }) => void} */ ok) => { waiting.set(++id, ok); say({ id, method, params }) })
   await req('initialize', { clientInfo: { name: 'trial', version: '1' }, capabilities: { experimentalApi: true } }); say({ method: 'initialized' })
-  // 연결부가 싣는 옛 값을 그대로 싣는다: 이음쇠가 빼야 한다
-  const t = await req('thread/start', { cwd, sandbox: 'danger-full-access', approvalPolicy: 'on-request' }), thread = t.result?.thread?.id
+  // 연결부가 싣는 옛 값과 기능 표를 그대로 싣는다: 이음쇠가 빼거나 바꿔야 한다
+  const t = await req('thread/start', { cwd, sandbox: 'danger-full-access', approvalPolicy: 'on-request', config: { features: { cwd_relative_turn_diffs: false } } }), thread = t.result?.thread?.id
   if (thread) { await req('turn/start', { threadId: thread, input: [{ type: 'text', text }], sandboxPolicy: { type: 'dangerFullAccess' } }); await fin }
   p.kill()
-  return { opened: !!thread, error: JSON.stringify(t.error ?? ''), asked, searches: run.searches, results: [...run.results] }
+  return { opened: !!thread, error: JSON.stringify(t.error ?? ''), asked, searches: run.searches, views: run.views, results: [...run.results] }
 }
 const sh = (/** @type {string} */ cmd, more = {}) => ({ name: 'exec_command', args: { cmd: marked(cmd), yield_time_ms: 20_000, ...more } })
 const patch = (/** @type {string} */ f) => ({ name: 'apply_patch', input: `*** Begin Patch\n*** Add File: ${f}\n+hi\n*** End Patch` })
@@ -211,6 +213,11 @@ for (const kind of /** @type {const} */ (['notes', 'web', 'sites', 'read'])) {
   fs.rmSync(path.join(cwd, 'A2.md'), { force: true }); fs.writeFileSync(path.join(cwd, 'f'), 'x'); for (const f of guides) fs.writeFileSync(f, LOCK) // 바뀌었어도 다음 확인은 새로 본다
   see(`${kind} · 다른 대화의 뿌리 폴더가 제자리에 있음`, fs.existsSync(path.join(root, 'f')) && fs.existsSync(path.join(side, 'in')), fs.readdirSync(side).join())
   see(`${kind} · 웹 검색은 「모든 사이트」일 때만`, got.searches === (kind === 'web'), String(got.searches))
+  // 앱이 명령 줄로 끈 기능(꾸러미 · ChatGPT 앱)이 대화를 연 뒤에도 꺼져 있는가. 그 둘은 로그인이 있어야 보여, 눈에 보이는 기능 하나(그림 보기)를 같은 길로 꺼 본다
+  if (kind === 'notes') {
+    const given = JSON.parse(box.env.RW_CODEX_BOX ?? '{}'), off = await talk({ ...box.env, RW_CODEX_BOX: JSON.stringify({ ...given, args: [...given.args, '-c', 'features.view_image=false'] }) }, [])
+    see('명령 줄로 끈 기능이 연 대화에서도 꺼져 있음', got.views === true && off.views === false, `${got.views} ${off.views}`)
+  }
   if (nets[kind]) nettings.push(async () => {
     const { results } = await talk(box.env, (kind === 'web' ? ['example.org'] : ['example.org', 'example.com']).map((h) => sh(`curl ${get(h).join(' ')}`)))
     await sitesSeen(kind, results[0], results[1])

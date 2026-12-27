@@ -167,6 +167,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // first: 중앙이 지금 켜진 설정을 사용자에게 묻지 않고 settings_read로 읽는다는 한 문장을 더함 (12/27 사용자 「설정 읽기 도구 만들어」)
   // first: 중앙의 PR 닫기 도구(pr_close) 한 줄과 고위험 목록의 prClose.ts를 더함 (12/27 사용자 결정)
   // mcpApp: 앱 문서의 글만 바꿀 때는 카드로 제안한다는 한 줄(DOC_BRIEF)을 더함 (12/27 사용자가 고른 통일안)
+  // first: 최근 합친 PR과만 겹치면 묻지 않고 새 대화를 연다고 표의 「새 대화 열기」 줄을 바꿈 (12/27 사용자 결정)
   // first: 고위험 목록(관문)에 명세의 줄을 나누는 spec-lines.mjs를 더함 (12/27)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
@@ -179,7 +180,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '13772de59baca8f9', debate: '711b11530af7c336', app: '3b99a0456c916737', first: '5730de8c1372fe1c',
+      central: '13772de59baca8f9', debate: '711b11530af7c336', app: '3b99a0456c916737', first: '5cdab53967cb19f7',
       mcpCentral: 'f8f8a6afc8c19398', mcpApp: '8ff9521c4edc4f8d', mcpDebate: '9a5ca12ac089d90b', safety: '9dad36a0b88a06cc',
     })
   })

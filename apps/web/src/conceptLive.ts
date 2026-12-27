@@ -6,7 +6,7 @@ import { tags } from '@lezer/highlight'
 import katex from 'katex'
 import { findCites, findMath, findWikiLinks, spanIndex } from './conceptLiveParse'
 import { conceptLinkHtml, linkChipClass } from './linkMark'
-import { notePreview as prepareNotePreview } from './notePreview'
+import { notePreview as prepareNotePreview, type Around } from './notePreview'
 import { CITE, renderObsidian, type RenderOptions } from './ObsidianMarkdown'
 import { findOutputMentions, outputChipHtml } from './outputMention'
 import { noteInline, noteRenderOptions, renderNoteFigure, renderNoteFootnote } from './noteRender'
@@ -18,8 +18,8 @@ import { noteInline, noteRenderOptions, renderNoteFigure, renderNoteFootnote } f
  * - `[[링크]]`는 보이는 이름만, `[@인용]`은 흐린 글자
  */
 export const macrosFacet = Facet.define<Record<string, string> | undefined, Record<string, string> | undefined>({ combine: (v) => v[v.length - 1] })
-/** title: 본문 첫 줄의 노트 제목 (개념노트). 절 번호를 세지 않아 \\ref가 읽기와 같은 번호가 된다 */
-type NotePreviewOptions = { options: RenderOptions; asset?(name: string): string; title?: string } | undefined
+/** title: 본문 첫 줄의 노트 제목 (개념노트). 절 번호를 세지 않아 \\ref가 읽기와 같은 번호가 된다. around: 한 문단만 고칠 때 그 앞뒤의 글 */
+type NotePreviewOptions = { options: RenderOptions; asset?(name: string): string; title?: string; around?: Around } | undefined
 export const notePreviewFacet = Facet.define<NotePreviewOptions, NotePreviewOptions>({ combine: (v) => v[v.length - 1] })
 
 /** 인용 · 블록(> …) 안의 여러 줄 수식에서 줄 앞의 인용 표시를 뺀다. before는 수식이 시작하는 줄의 앞 글 */
@@ -116,8 +116,8 @@ function build(state: EditorState): DecorationSet {
   const code: [number, number][] = [], blocks: [number, number][] = []
   tree.iterate({ enter: (n) => { if (n.name === 'InlineCode' || n.name === 'FencedCode' || n.name === 'CodeBlock') { code.push([n.from, n.to]); if (n.name !== 'InlineCode') blocks.push([n.from, n.to]); return false } } })
   const note = state.facet(notePreviewFacet)
-  const preview = note ? prepareNotePreview(text, code, note.title) : undefined
-  const options = note && noteRenderOptions(text, note.options)
+  const preview = note ? prepareNotePreview(text, code, note.title, note.around) : undefined
+  const options = note && noteRenderOptions(note.around ? note.around.before + text + note.around.after : text, note.options)
   const math = preview?.math ?? findMath(text, code)
   // Markdown의 _ · * 해석이 수식 안에서 시작하거나 끝나면 글의 강조가 아니다
   const codeAt = spanIndex(code.map(([from, to]) => ({ from, to }))), mathAt = spanIndex(math)
