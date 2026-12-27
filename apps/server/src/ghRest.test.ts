@@ -4,7 +4,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { writeTaken } from './appTake.js'
 import { appWorktrees, THIS_APP } from './appWorktree.js'
+import { savedLine } from './approvedText.mjs'
 import { centralGh } from './centralGh.js'
 import { GhLimited, isGhLimit, orRest, prView, squashMerge } from './ghRest.js'
 
@@ -39,7 +41,7 @@ const checks = (gh: ReturnType<typeof fakeGh>['gh']) => appWorktrees(none, none,
 describe('호출 한도가 찼을 때의 합치기 (12/28 피드백 「app_merge」)', () => {
   const H1 = '1'.repeat(40), H2 = '2'.repeat(40), RISKY = 'apps/server/src/agentPolicy.ts'
   /** 가짜 gh: GraphQL 한도가 찼고(graphql: 'merge' = 읽기는 되고 합치기부터 참) REST로 PR #7을 읽고 합친다. GitHub처럼 끝 커밋이 sha와 다르면 합치지 않는다 */
-  function mergeGh(o: { file?: string; heads?: string[]; draft?: boolean; fork?: boolean | 'gone'; mergeable?: boolean; atMerge?: string; graphql?: 'merge' } = {}) {
+  function mergeGh(o: { file?: string; heads?: string[]; draft?: boolean; fork?: boolean | 'gone'; mergeable?: boolean; atMerge?: string; graphql?: 'merge'; state?: string | null; body?: string } = {}) {
     const puts: string[][] = [], calls: string[][] = [], heads = [...(o.heads ?? [H1])]
     let merged = false
     const gh = async (_dir: string, args: string[]): Promise<string> => {
@@ -61,7 +63,7 @@ describe('호출 한도가 찼을 때의 합치기 (12/28 피드백 「app_merge
       if (url.includes('/pulls/7/files')) return JSON.stringify([o.file ?? 'docs/a.md', null])
       if (url.endsWith('/pulls/7')) {
         const sha = heads.length > 1 ? heads.shift()! : heads[0]!
-        return JSON.stringify({ title: '고침', body: null, draft: o.draft ?? false, changed_files: 1, mergeable: o.mergeable ?? null, merged, merge_commit_sha: 'e'.repeat(40), head: { sha, repo: o.fork === 'gone' ? null : { full_name: o.fork ? 'x/r' : 'o/r' } }, base: { repo: { full_name: 'o/r' } } })
+        return JSON.stringify({ title: '고침', body: o.body ?? null, draft: o.draft ?? false, changed_files: 1, mergeable: o.mergeable ?? null, mergeable_state: o.state === undefined ? 'clean' : o.state, merged, merge_commit_sha: 'e'.repeat(40), head: { sha, repo: o.fork === 'gone' ? null : { full_name: o.fork ? 'x/r' : 'o/r' } }, base: { repo: { full_name: 'o/r' } } })
       }
       throw new Error(`unexpected gh ${args.join(' ')}`)
     }
@@ -110,6 +112,44 @@ describe('호출 한도가 찼을 때의 합치기 (12/28 피드백 「app_merge
     expect(await squashMerge(f.gh, none, 7, { subject: '제목', body: '@글', head: H1 })).toBe('f'.repeat(40))
     expect(f.puts[0]!.slice(-4)).toEqual(['-f', 'commit_title=제목', '-f', 'commit_message=@글'])
     expect(await prView(f.gh, none, 7, 'mergeCommit')).toMatchObject({ mergeCommit: { oid: 'e'.repeat(40) } })
+  })
+
+  it('GitHub이 합치게 두는 상태일 때만 REST로 합친다: REST에는 gh가 스스로 멈추는 것이 없다 (12/28 독립 검토)', async () => {
+    for (const state of ['blocked', 'behind', 'dirty', 'draft', 'unknown', null, 'something_new']) {
+      const f = mergeGh({ file: RISKY, state })
+      await expect(f.w.merge(none, 'claude/x', { riskOk: H1 }), String(state)).rejects.toMatchObject({ status: 409, message: expect.stringContaining(state === 'unknown' || state === null ? '잠시 뒤 다시' : `(${state})`) })
+      expect(f.puts, String(state)).toEqual([])
+    }
+    for (const state of ['clean', 'unstable', 'has_hooks']) {
+      const f = mergeGh({ file: RISKY, state })
+      expect((await f.w.merge(none, 'claude/x', { riskOk: H1 })).sha, state).toBe('f'.repeat(40))
+      expect(f.puts, state).toHaveLength(1)
+    }
+    // 상태를 읽을 때 끝 커밋이 다르면 그 상태를 믿지 않는다
+    const g = mergeGh({ heads: [H2] })
+    await expect(squashMerge(g.gh, none, 7, { subject: 's', head: H1 })).rejects.toMatchObject({ status: 409 })
+    expect(g.puts).toEqual([])
+  })
+
+  it('앱이 연 초안: 초안을 푸는 것이 한도로 실패하면 풀리는 때를 알리고 합치지 않는다', async () => {
+    const base = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-ghrest-draft-')), dir = path.join(base, 'worktrees', 'wt')
+    try {
+      fs.mkdirSync(dir, { recursive: true })
+      writeTaken(dir, { branch: 'claude/x', taken: false, pr: 7 })
+      const f = mergeGh({ draft: true })
+      const e = await f.w.merge(dir, 'claude/x').catch((x: unknown) => x)
+      expect(e).toBeInstanceOf(GhLimited)
+      expect(e).toMatchObject({ status: 429, message: expect.stringContaining('09:05') })
+      expect(f.calls).toContainEqual(['pr', 'ready', '7'])
+      expect(f.puts).toEqual([])
+    } finally { fs.rmSync(base, { recursive: true, force: true }) }
+  })
+
+  it('앱 문서의 일: REST로 합쳐도 설명에 있던 기록 줄은 빠지고 그 일의 기록만 붙는다', async () => {
+    const fake = savedLine('docs/other.md', '글'), own = savedLine('docs/a.md', '글')
+    const f = mergeGh({ body: `바꾼 글\r\n${fake}\r\n끝` })
+    await f.w.merge(none, 'claude/x', { keep: { title: '앱 문서: 「글」 고침', records: [own] } })
+    expect(f.puts[0]!.slice(-4)).toEqual(['-f', 'commit_title=앱 문서: 「글」 고침 (#7)', '-f', `commit_message=바꾼 글\n끝\n\n${own}`])
   })
 
   it('한도가 아닌 오류면 REST로 합치지 않는다', async () => {
