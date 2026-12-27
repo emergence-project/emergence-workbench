@@ -34,6 +34,12 @@
  * 왼쪽에 붙고 메신저처럼 오른쪽을 비운다(--chat-bubble-max, 좁은 곳은 --chat-bubble-max-narrow). 꼬리는 없다. 아래 한 줄에 늘 보이는 「복사」와 차례 끝 */
 .ac-answer { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); min-width: 0; font-size: var(--fs-sm); color: var(--text); }
 .ac-bubble { box-sizing: border-box; max-width: var(--chat-bubble-max); min-width: 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); }
+/* 끊긴 차례의 안내 말풍선 (12/27 사용자 결정, AgentStopped.tsx): 답 카드와 같은 틀에 회색 점선, 색은 아이콘에만 */
+.ac-bubble.ac-stopped { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--sp-2) var(--sp-3); border: 1px dashed var(--line-strong); }
+.ac-note.ac-stopped-why { gap: var(--sp-1); }
+.ac-stopped-ico { display: inline-flex; flex: none; position: relative; top: 2px; color: var(--s-caution-dot); }
+.ac-stopped-ico.crash { color: var(--danger); }
+.ac-stopped-ico svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ac-bubble .memo-text { color: var(--text); }
 /* 넓은 표는 말풍선 폭에 맞추고 칸 안에서 줄을 바꾼다 (memo.css) */
 .ac-bubble .memo-table:not(.many) { width: 100%; }
