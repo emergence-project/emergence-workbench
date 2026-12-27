@@ -182,6 +182,9 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
     return { kid: chats.closeKid(b.id, b.summary) }
   })
 
+  /** 앱 저장소의 PR 닫기 (pr_close, 12/27): 중앙 대화의 카드에서 사용자가 허락한 PR만 (prClose.ts) */
+  app.post('/api/agent-central/pr-close', replies(C.PrClosed), async (req): Promise<C.PrClosed> => chats.prCloseCentral(parseBody(C.PrCloseBody, req.body)))
+
   /** 하위 대화가 아닌 대화를 보관한다 (chat_archive, 11/20): 다른 컴퓨터의 대화는 그 컴퓨터의 다음 맞추기 때 */
   app.post('/api/agent-central/archive', replies(C.CentralArchived), async (req): Promise<C.CentralArchived> => {
     const b = parseBody(C.CentralArchiveBody, req.body)

@@ -79,6 +79,7 @@ const ACTS: Names = {
   add_task: ['작업 만들기', 'Add task'],
   answer_record: ['기록에 답하기', 'Answer record'],
   app_merge: ['PR 합치기', 'Merge PR'],
+  pr_close: ['PR 닫기', 'Close PR'],
   app_submit: ['PR 올리기', 'Submit PR'],
   app_sync: ['최신 main 받기', 'Sync with main'],
   central_help: ['중앙에 묻기', 'Ask Central'],
