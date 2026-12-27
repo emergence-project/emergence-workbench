@@ -141,7 +141,7 @@ function ChatsPane({ rid }: { rid?: string }) {
         ...targets.filter((r) => r !== ALL).map((r): Group => [`place:${r}`, targetName(r, projects), shown.filter((c) => c.rid === r && !c.machine)]),
         ...machines.map((m): Group => [`machine:${m}`, t(`${m}에서`, `On ${m}`), shown.filter((c) => c.machine === m)])]
     }
-    // 상태 (진행 중의 처음 값, 사이드바와 같은 묶음 · 순서): 주 대화 묶음이 맨 위, 그 아래 내 차례 · 작업 중 · 대기 · 종료
+    // 상태 (진행 중의 처음 값, 사이드바와 같은 묶음 · 순서): 주 대화 묶음이 맨 위, 그 아래 내 차례 · 작업 중 · 대기 · 합치기 전 · 종료
     const mains = shown.filter((c) => c.main && !c.machine)
     return [['main', t('주 대화', 'Main'), mains],
       ...STATES.map((s): Group => [`state:${s}`, STATE_GROUP[s], shown.filter((c) => stateOf(c) === s && !mains.includes(c))])]

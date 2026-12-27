@@ -5,14 +5,15 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { overlapsOf } from './agentCentralReview.js'
-import { AgentChats, type Stored } from './agentChats.js'
+import { CentralChats } from './agentCentral.js'
+import type { Stored } from './agentChats.js'
 import { sampleAppWork } from './appWorktree.js'
 import { branchFilesOf, readBranchFiles, refreshBranchFiles } from './branchFiles.js'
 import { openOverlaps } from './centralOpen.js'
 
 const chat = (id: string, o: Partial<Stored>): Stored => ({ id, rid: '_app', title: id, state: 'idle', scope: { kind: 'app' }, claims: [], changed: [], items: [], pr: { number: 1, url: 'u' }, ...o }) as unknown as Stored
 
-class Probe extends AgentChats {
+class Probe extends CentralChats {
   by(self: string, file: string) { return this.claimedBy(self, file) }
   put(c: Stored) { this.chats.set(c.id, c) }
 }
@@ -94,6 +95,22 @@ describe('아직 합치지 않은 고친 파일', () => {
     chats.put(chat('me', { state: 'running' })); chats.put(a)
     expect(chats.by('me', 'one.ts')).toBeUndefined()
     expect(chats.by('me', 'two.ts')).toBe('a')
+  })
+
+  it('작업 폴더를 치워도 열린 PR의 파일은 남고, 합친 PR의 파일은 비운다 (12/27 검토)', async () => {
+    const work = sampleAppWork(tmp())
+    const chats = new Probe({ dir: tmp(), runner: async function* () {}, limit: 1, project: () => ({ repo: tmp(), title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {}, app: { ...work, async tidy(dir) { fs.rmSync(dir, { recursive: true }); return true } } })
+    const open = chat('open', { worktree: tmp(), branch: 'a', archived: true, changed: ['one.ts', 'two.ts'], branchFiles: ['two.ts'] })
+    const done = chat('done', { worktree: tmp(), branch: 'b', archived: true, merged: 'abc', changed: ['old.ts'], branchFiles: ['old.ts'] })
+    chats.put(chat('me', { state: 'running' })); chats.put(open); chats.put(done)
+    expect(await chats.tidyWorktrees()).toBe(2)
+    expect(done.branchFiles).toEqual([])
+    // 보관함에서 꺼내면 다시 견준다. 폴더가 없어 새로 읽을 수 없으니 남은 목록이 답이다
+    open.archived = false
+    await refreshBranchFiles(open)
+    expect(chats.by('me', 'two.ts')).toBe('open')
+    expect(openOverlaps([open], ['two.ts'])).toHaveLength(1)
+    expect(overlapsOf([open, chat('b', { changed: ['two.ts'] })])).toHaveLength(1)
   })
 
   it('읽는 사이에 고치기 시작한 파일은 남긴다', async () => {

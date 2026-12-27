@@ -42,7 +42,7 @@ function PhoneChats() {
   const line = (c: ChatRow) => {
     const wait = waitLine(c.waiting), answer = toAnswer(c)
     return <PhoneLine key={c.id} ui="폰 대화 줄" item={c.title} title={c.title} end={answer ? t('답하기', 'Answer') : undefined}
-      sub={[chatPlaceName(c.rid, projects), wait || (stateOf(c) === 'done' || stateOf(c) === 'mine' ? relativeTime(Date.parse(c.updated)) : stateName(c))].join(' · ')}
+      sub={[chatPlaceName(c.rid, projects), wait || (['live', 'queued'].includes(stateOf(c)) ? stateName(c) : relativeTime(Date.parse(c.updated)))].join(' · ')}
       onClick={() => go({ page: 'agent', id: c.id })} />
   }
   const empty = query.isPending ? t('불러오는 중…', 'Loading…') : query.error ? t(`대화 목록을 불러오지 못했습니다: ${query.error.message}`, `Could not load conversations: ${query.error.message}`)
