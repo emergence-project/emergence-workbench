@@ -39,7 +39,10 @@ import { clip } from './agentPolicy.js'
 import { answerHead, type ReviewDoubt } from './agentCentralReview.js'
 import { unseenNames } from './specMerge.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
-import { keepWakes, loudWakes, restoreWakes, wakeTextOf, wakesOf, type Wake, type WakeState } from './agentCentralWake.js'
+import { keepWakes, loudWakes, restoreWakes, wakeTextOf, wakesOf, stacks, type Wake, type WakeState } from './agentCentralWake.js'
+import { findStalled, passedSig, STALLED_KEY, stalledText } from './stalledWork.js'
+import { listAllFeedback } from './feedback.js'
+import { keysOf } from './feedbackGroups.js'
 import { compactions, freshDraft } from './centralFresh.js'
 import { helpStatus } from './centralHelp.js'
 import { kidTurnEnded, REPORT_WAIT_MS, ReportLater } from './agentKidReport.js' // 차례 끝: 보고가 없으면 깨우기 전에 한 번 다시 부탁 (11/30)
@@ -191,6 +194,7 @@ export class CentralChats extends TalkChats {
       this.adopt(old, c, moved)
       closeAccountCards(old) // 보관하면 원문을 압축하므로 그 앞에서
       this.archive(old.id, true)
+      c.stallSeen = old.stallSeen // 이미 알린 멈춘 일은 새 중앙에 다시 알리지 않는다
       if (old.wakes) { old.wakes = undefined; this.write(old) } // 남은 깨우기는 새 중앙의 파일로 (12/5)
       this.saveWakes()
     } catch (e) {
@@ -288,12 +292,12 @@ export class CentralChats extends TalkChats {
     }))
   }
 
-  /** 깨울 까닭 하나를 적는다 (같은 것은 한 번만. 중재 요청은 쌓는다) */
+  /** 깨울 까닭 하나를 적는다 (같은 것은 한 번만. 중재 요청 · 멈춘 일은 쌓는다) */
   private note(id: string, e: Wake, sig: string): void {
     const w = this.w()
     if (w.seen.has(sig)) return
     w.seen.add(sig)
-    w.events.set(id, [...(w.events.get(id) ?? []).filter((x) => x.kind === 'help' || x.kind !== e.kind), e])
+    w.events.set(id, [...(w.events.get(id) ?? []).filter((x) => stacks(x) || x.kind !== e.kind), e])
     this.saveWakes()
     if (!e.quiet) this.wakeLater()
   }
@@ -358,9 +362,10 @@ export class CentralChats extends TalkChats {
     // log = 걸린 파일 없이 목록만 읽지 못함 (다른 글로 알린다, agentCentralWake.ts)
     const unread = unreadOnly(risk)
     this.note(c.id, { kind: 'risk', text: `#${risk.number}${unread ? '' : `: ${riskFilesLine(risk)}`}`, ...(unread && { log: 'unread' }) }, `risk:${c.id}:${unread ? 'unread:' : ''}${risk.head}`)
+    if (!unread) this.stallTold(c)
   }
   /** 저절로 합치기가 잇달아 실패했다 (mergeStuck.ts, 12/27): 같은 PR의 같은 까닭은 부르는 쪽이 한 번만 부른다 */
-  protected override mergeFailed(c: Stored, why: string, refused: boolean): void { this.note(c.id, { kind: 'stuck', text: why, ...(refused && { log: 'refused' }) }, `stuck:${c.id}:${c.pr?.number}:${why}`) }
+  protected override mergeFailed(c: Stored, why: string, refused: boolean): void { this.stallTold(c); this.note(c.id, { kind: 'stuck', text: why, ...(refused && { log: 'refused' }) }, `stuck:${c.id}:${c.pr?.number}:${why}`) }
 
   protected override centralKey(): AccountKey | undefined {
     const c = this.central()
@@ -436,6 +441,35 @@ export class CentralChats extends TalkChats {
         this.note(k.id, { kind: 'ci', ...(ck.log && { log: ck.log }) }, `ci:${k.id}:${sig}`)
       } catch { /* gh · git 오류는 다음 차례에 다시 본다 */ }
     }
+  }
+
+  /** 합치지 못하는 까닭(고위험 · 합치기 실패)을 중앙이 이미 들었다: 이번에 올린 것을 「통과했는데 합쳐지지 않음」으로 또 알리지 않는다 */
+  private stallTold(c: Stored): void {
+    const central = this.central(), sig = passedSig(c)
+    if (central && !central.stallSeen?.includes(sig)) { central.stallSeen = [...(central.stallSeen ?? []), sig]; this.write(central) }
+  }
+
+  /** 합치기 설정이 사용자를 기다리거나 깊은 검토가 보류한 PR: 멈춘 것이 아니다. 승인을 세는 법은 agentFeedbackTick.ts tickFeedback과 같다 */
+  private mergeWaits(c: Stored): boolean {
+    if (this.held(c.id)) return true
+    const fb = this.deps.feedback, merge = this.deps.settings?.().merge
+    if (!c.feedback || !fb || merge === 'green') return false
+    if (merge === 'never') return true
+    const keys = keysOf(c), es = listAllFeedback(fb.dir).filter((e) => keys.includes(e.key))
+    return !es.length || !es.every((e) => e.review?.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
+  }
+
+  /** 10분마다 (12/28 피드백): 아무도 움직이지 않는 PR을 찾아 중앙에 한 번 알린다 (stalledWork.ts). 중앙이 없거나 GitHub을 읽지 못하면 다음에 본다 */
+  async tickStalled(): Promise<void> {
+    if (!this.central()) return
+    const prs = await this.openPrList(), c = this.central()
+    if (!prs || !c || this.closing) return
+    const at = Date.now(), had = c.stallSeen ?? []
+    const { found, seen } = findStalled(prs, had, { now: at, keeperOf: (b) => this.keeperOf(b), waits: (k) => this.mergeWaits(k), elsewhere: !!this.deps.feedback?.elsewhere?.() })
+    if (seen.join('\n') !== had.join('\n')) { c.stallSeen = seen.length ? seen : undefined; this.write(c) }
+    if (!found.length) return
+    const { ko, en } = stalledText(found, at)
+    this.note(STALLED_KEY, { kind: 'stalled', log: ko, text: en }, `stalled:${at}:${found.map((s) => s.sig).join('|')}`)
   }
 
   /** 중앙이 다른 대화에 말을 보낸다 (chat_send, 12/26부터 중앙이 열지 않은 대화에도). 저절로 깨어난 차례에는 사용자가 다시 말할 때까지 대화마다 AUTO_SEND_MAX번까지 */
