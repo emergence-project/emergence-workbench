@@ -405,6 +405,8 @@ export const CentralOpenBody = z.object({
   files: z.array(z.string().trim().min(1).max(300)).max(40).optional(),
   /** 겹침을 사용자에게 물은 뒤 그래도 연다 (11/30) */
   overlapOk: z.boolean().optional(),
+  /** 중앙의 작업 목록에서 맡기는 줄의 id (12/27, 명세 127): 앱이 연 대화를 그 줄에 잇는다. 자리를 기다리면 열릴 때 잇는다 */
+  work: z.string().trim().min(1).max(20).optional(),
 }).strict()
 export const CentralSendBody = z.object({ id: z.string(), text: z.string().trim().min(1).max(20000) }).strict()
 export const CentralCloseBody = z.object({ id: z.string(), summary: z.string().trim().min(1).max(2000) }).strict()

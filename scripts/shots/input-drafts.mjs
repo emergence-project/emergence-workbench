@@ -875,7 +875,7 @@ try {
     b.view.kids = [{ ...k1, run: true }]
     await page.goBack()
     await b.notify(k1.id)
-    await page.locator('[data-ui="작업 현황 관리하는 대화"] [data-ui="작업 현황 줄 열기"]').filter({ hasText: k1.title }).click()
+    await page.locator('[data-ui="작업 설명 줄 펼치기"]').filter({ hasText: k1.title }).click()
     await page.locator('[data-ui="작업 현황 물어보기"]').first().click()
     await eventually(() => page.url().includes(k1.id), 'Ask did not open the conversation')
     await page.getByText(`작업 · ${k1.title}`).first().waitFor()
