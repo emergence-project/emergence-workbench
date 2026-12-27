@@ -166,6 +166,11 @@ export const AppChecks = z.object({
 /** 자기 PR을 squash로 합친 결과 (app_merge): sha = main에 생긴 커밋 */
 /** inApp = 합친 커밋이 지금 도는 앱에 들어 있나 (11/29: 대개 false. 도는 앱은 다시 시작한 뒤에야 바뀐다), running = 도는 앱의 한 줄 (appVersion.ts) */
 export const AppMerged = z.object({ number: z.number(), sha: z.string(), inApp: z.boolean().optional(), running: z.string().optional() }).strict()
+/** 앱 저장소의 PR 닫기 (pr_close, 서버 prClose.ts): why = 허락 카드에 보일 까닭, replaced_by = 대신한 PR */
+export const PrCloseBody = z.object({ number: z.number().int().positive(), why: z.string().trim().min(1).max(300), replaced_by: z.number().int().positive().optional() }).strict()
+export const PrClosed = z.object({ number: z.number(), title: z.string(), url: z.string() }).strict()
+export type PrCloseBody = z.infer<typeof PrCloseBody>
+export type PrClosed = z.infer<typeof PrClosed>
 
 // ---------- 피드백 맡기기: 피드백 하나를 앱 고치기 대화에 넘기고, 그 대화가 처리 기록을 앱을 거쳐 적는다 ----------
 

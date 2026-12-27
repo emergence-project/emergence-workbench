@@ -1,5 +1,5 @@
 /** 앱 고치기 대화의 PR 올리기와 CI 보기 (agentChats.ts에서 나눔). 에이전트의 app_submit · app_checks가 부른다. 합치기(app_merge)는 agentCentralReview.ts에 있다 */
-import type { AppChecks, AppSubmitBody, AppSubmitted, AppSynced } from '@rw/core/contract/agentChats'
+import type { AppChecks, AppSubmitBody, AppSubmitted, AppSynced, PrCloseBody, PrClosed } from '@rw/core/contract/agentChats'
 import { SPEC_PATH, specLinkOf, withSpecLine } from '@rw/core/contract/agentWork'
 import { specHeld } from './agentWork.js'
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
@@ -9,6 +9,7 @@ import { WorkbenchError } from './workbench.js'
 import { CHECK_EVERY_MS, now, rowOf, type Stored } from './agentChatsBase.js'
 import { NO_CHECKS_MS, NO_PR_MS, RECHECK_MS, setCi, startCi } from './agentCi.js'
 import { AgentChatsSide } from './agentChatsSide.js'
+import { closeNow } from './prClose.js'
 
 /** PR의 명세 줄을 앱이 채운다 (명세 133 PR 4): 에이전트가 적었으면 그대로, 없으면 이 대화가 맡은 명세로. 맡은 명세가 하나로 정해지지 않으면 적지 않는다 */
 function specBody(c: Stored, body: string): string {
@@ -85,6 +86,12 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
     const { c, w } = this.appOf(id)
     if (!w.sync) throw new WorkbenchError(400, t('이 앱에서는 쓰지 않습니다', 'Not available for this app'))
     return w.sync(c.worktree!)
+  }
+
+  /** 앱 저장소의 PR을 닫는다 (에이전트의 pr_close, prClose.ts): 사용자가 이 대화의 허락 카드에서 허락한 PR만. 허락은 한 번 쓰고 지운다 */
+  async prClose(id: string, b: PrCloseBody): Promise<PrClosed> {
+    const c = this.must(id)
+    try { return await closeNow(c, this.closePrs, b) } finally { this.touch(c) }
   }
 
   /**

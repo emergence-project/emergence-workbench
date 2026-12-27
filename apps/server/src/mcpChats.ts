@@ -11,6 +11,7 @@ import { mergedNote } from './appVersion.js'
 import { registerArchiveTool, registerRoomTools } from './mcpRoom.js'
 import { groupRoomNow, installedPlugins, type ServerPlugin } from './plugins/index.js'
 import { registerReviewTools } from './mcpReview.js'
+import { registerPrClose } from './mcpPrClose.js'
 import { mockupAnswerText } from './agentMockupText.js'
 import { allChats, CHAT_FIND, registerCentralReadTools, registerGhRead, registerChatReadTool, registerProjectChatTools } from './mcpCentralRead.js'
 import { registerRequestClose, registerTalkTools, registerWakeTool } from './mcpTalk.js'
@@ -80,6 +81,7 @@ export function registerChatTools(server: McpServer, o: {
       return text(`origin/main is up to date. ${mergedText(b.merge)} Your folder has main up to ${b.base.slice(0, 7)}. Packages: ${b.installed ? 'installed' : 'already in place'}.${b.changed.length ? ` Your branch changes ${b.changed.join(', ')}: packages it adds are not installed here.` : ''}`)
     })
     if (get) registerGhRead(server, get, 'app')
+    registerPrClose(server, post, opts.appChat)
     // 시안 카드 (11/30 사용자 결정 「시안 승인은 사용자만」, agentMockupAsk.ts): 카드를 열고 사용자가 답할 때까지 짧게 거듭 묻는다
     server.registerTool('mockup_ask', {
       title: 'Ask the user to choose a mockup',
@@ -326,7 +328,7 @@ export function registerChatTools(server: McpServer, o: {
     }, async (a) => kidCall('/api/agent-central/close', a, 'Closed'))
     // 단체방 · 토론 도구(room_ask · room_invite · room_remove · debate_open)는 켜져 있을 때만 (12/2 새 설치는 꺼짐)
     if (room) registerRoomTools(server, post)
-    registerArchiveTool(server, post); registerReviewTools(server, post); registerRequestClose(server, post)
+    registerArchiveTool(server, post); registerReviewTools(server, post); registerRequestClose(server, post); registerPrClose(server, post)
     // 12/1: 대화 내용 · 저장소 상태를 셸(curl · git 반복문) 없이 읽는다. 중앙에게만 (다른 대화가 다른 프로젝트의 대화를 읽지 않게)
     if (get) registerCentralReadTools(server, get, ro)
     // 12/1: 합쳐진 작업 사본 치우기 · main 받기는 서버가 확인하고 대신 한다 (중앙의 셸에서는 git 쓰기를 뺐다)

@@ -6,7 +6,7 @@
  * 옮겨지지 않아, 끝나거나 기다려도 새 중앙이 깨지 않았다. 대화창 정리 · 컨텍스트 관리는 「새로 시작」(요약을 넘기고 하위 대화를 새 중앙으로 옮김) 하나로 한다.
  * 그 전에 보관한 옛 중앙은 지우지 않고 읽기만 하며, 거기 남은 하위 대화는 지금 중앙으로 옮긴다(앱을 켤 때, 중앙을 새로 열 때).
  */
-import { CENTRAL_RID, type CentralKid, type Chat } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, type CentralKid, type Chat, type PrCloseBody, type PrClosed } from '@rw/core/contract/agentChats'
 import { rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { ReviewChats, type LedgerDeps } from './agentCentralReview.js'
 import { kidOf } from './agentKid.js'
@@ -24,6 +24,13 @@ export abstract class CentralBaseChats extends ReviewChats {
   /** 중앙 대화 (보관하지 않고 새로 시작으로 물러나지 않은 것 가운데 가장 최근). 물러난 옛 중앙을 보관함에서 꺼내도 중앙이 둘이 되지 않는다 (11/30 검토) */
   protected central(): Stored | undefined {
     return [...this.chats.values()].filter((c) => c.rid === CENTRAL_RID && !c.archived && !c.retired).sort((a, b) => b.updated.localeCompare(a.updated))[0]
+  }
+
+  /** 중앙 대화의 pr_close: 허락은 중앙 대화의 카드에서 사용자가 한 것만 쓴다 (prClose.ts) */
+  prCloseCentral(b: PrCloseBody): Promise<PrClosed> {
+    const c = this.central()
+    if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
+    return this.prClose(c.id, b)
   }
 
   /** 중앙 말고 다른 데서 도는 일이 있는가 (방 사람이 답하는 중 등, agentRoom.ts가 덮어 씀). 있으면 새로 시작하지 않는다 */
