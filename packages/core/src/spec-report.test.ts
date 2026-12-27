@@ -178,6 +178,62 @@ describe('화면에 보이는 글 · 견준 글 · 승인한 글이 같다 (PR 2
   })
 })
 
+describe('화면에 보이는 것과 같게 읽는다 (마지막 독립 검토의 낮음 여덟)', () => {
+  const words = approvalWords(day, SHA), F = '```', hidden = '<!--\n## 11. 참고\n-->'
+  const differs = (a: string, b: string) => [changedAfterApproval(a, b), comparedSum(a) !== comparedSum(b)]
+  it.each([['줄 끝에서 닫은 주석', hidden], ['닫은 줄에 글이 더 있는 주석', `${hidden} 뒤의 글`], ['울타리가 든 주석', `<!--\n${F}\n## 11. 참고\n-->`]])('%s 안의 제목은 칸을 자르지 않는다', (_n, c) => {
+    const change = (v: string) => doc({ 변경: `- 하나를 바꾼다.\n\n${c}\n\n${v}` })
+    expect(differs(change('가'), change('나'))).toEqual([['승인할 내용'], true])
+    expect(specSection(change('가'), '변경')).toContain('가')
+    const s = read(doc({ '완료 조건': `- C1. 하나 (시험)\n\n${c}\n\n- C2. 둘 (시험)` }))
+    expect(s.conditions.list.map((x) => x.id)).toEqual(['C1', 'C2'])
+    expect(s.gaps).toEqual([])
+  })
+  it('주석 속의 조건은 세지 않고, 닫지 않은 주석과 울타리 안의 주석은 뒤의 제목을 숨기지 않는다', () => {
+    expect(read(doc({ '완료 조건': '- C1. 하나 (시험)\n\n<!--\n- C2. 둘 (시험)\n-->' })).conditions.total).toBe(1)
+    for (const v of ['<!-- 닫지 않음', `${F}\n<!--\n${F}`]) expect(specSection(doc({ 배경: v }), '위험'), v).toBe('없음')
+  })
+  it('빈 「승인」 칸 뒤에 다른 칸이 있어도 견줌과 승인을 「승인」 칸에 적는다', () => {
+    const t = `${doc({ 승인: '' })}\n## 부록\n\n글\n`, ready = compared(t), ok = approveDoc(ready, words)
+    expect(ready.indexOf('견줌:')).toBeLessThan(ready.indexOf('## 부록'))
+    expect(read(ready)).toMatchObject({ state: '승인 기다림', compare: { ok: true, stale: false } })
+    expect(read(ok, ready)).toMatchObject({ approved: true, changedSections: [] })
+    expect(ok.endsWith('## 부록\n\n글\n')).toBe(true)
+    expect(read(cancelDoc(ok, day)!).approved).toBe(false)
+  })
+  it('승인한 뒤 코드 상자가 든 물음을 더해도 승인이 남는다. 물음 밖의 코드 상자는 승인한 글이다', () => {
+    const ask = (v: string) => doc({ '정할 것': `없음.${v}` })
+    expect(changedAfterApproval(ask(''), ask(`\n\n- Q1. 무엇?\n  - 배경: 글\n\n  ${F}\n  예\n  ${F}\n  - 답: 가`))).toEqual([])
+    expect(changedAfterApproval(ask(''), ask(`\n\n- Q1. 무엇?\n\n${F}\n예\n${F}`))).toEqual(['승인할 내용'])
+  })
+  it('코드 상자의 줄은 보이는 글이다: 칸을 채우고 스무 줄에 든다', () => {
+    const box = (n: number) => doc({ 변경: `${F}js\n${Array.from({ length: n }, (_, i) => `줄 ${i} <!--`).join('\n')}\n${F}` })
+    expect([14, 15].map((n) => read(box(n)).gaps)).toEqual([[], ['long']])
+    expect(read(doc({ 변경: `${F}js\n${F}` })).gaps).toEqual(['변경'])
+  })
+  it('「정할 것」에서는 답만 뒤에 적히는 줄이다', () => {
+    const own = (w: string, v: string) => doc({ '정할 것': `- 색을 정한다.\n  - ${w}: ${v}` })
+    for (const w of ['확인', '근거']) expect(differs(own(w, '가'), own(w, '나')), w).toEqual([['승인할 내용'], true])
+    expect(differs(own('답', '가'), own('답', '나'))).toEqual([[], false])
+  })
+  it('[x]는 「완료 조건」과 승인받지 않는 칸에서만 뒤에 적히는 표시다', () => {
+    const tick = (n: string) => differs(doc({ [n]: '- [ ] C1. 하나 (시험)' }), doc({ [n]: '- [x] C1. 하나 (시험)' }))
+    for (const n of ['변경', '정할 것', '위험']) expect(tick(n), n).toEqual([['승인할 내용'], true])
+    for (const n of ['하지 않을 것', '건드릴 영역']) expect(tick(n), n).toEqual([[n], true])
+    for (const n of ['완료 조건', '작업 계획']) expect(tick(n), n).toEqual([[], false])
+  })
+  it.each(['## 12. 승인 (대화)', '## 12. 승인.', '## 12.승인', '## 승인'])('「%s」도 승인 칸이다: 승인을 읽고, 칸을 하나 더 만들지 않는다', (head) => {
+    const t = doc({ 승인: '2026-12-20 사용자: 「승인」' }).replace('## 12. 승인', head)
+    expect(read(t)).toMatchObject({ approved: true, approvedOn: '2026-12-20' })
+    const next = approveDoc(t, words)
+    expect(next.match(/^##.*승인.*$/gm)).toEqual([head])
+    expect(approvalCommit(next)).toBe(SHA.slice(0, 12))
+  })
+  it('물음의 글에 코드로 적은 주석 기호는 글이다', () => {
+    expect(read(doc({ '정할 것': '앞 `<!--` 가운데 `-->` 뒤를 정한다.<!-- 숨은 말 -->' })).questions).toMatchObject([{ text: '앞 <!-- 가운데 --> 뒤를 정한다.' }])
+  })
+})
+
 it('옛 양식의 다섯 칸은 전과 같은 글로 읽는다: 승인 줄에 적은 해시가 이 글의 것이다', () => {
   const old = '# 1 옛것\n\n**내가 읽을 것.**\n- **변경.** 가.\n- **정할 것.** 없음.\n\n**목표.** 나.\n\n**정할 것.**\n- Q1. 다?\n\n**완료 조건.**\n- [x] C1. 라 (시험)\n  - 근거: #8\n\n**승인.** 2026-12-01'
   expect(approvedParts(old)).toEqual(['- **변경.** 가.\n- **정할 것.** 없음.', '나.', '- C1. 라 (시험)', '', ''])

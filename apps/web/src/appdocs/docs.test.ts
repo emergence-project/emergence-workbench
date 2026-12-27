@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { changedAfterApproval, firstHeading, isProtected, protectedPaths, readSpecDoc, REPORT_PARTS, specFrontMatter, specSection, SPEC_STATES, splitFront } from '@rw/core'
+import { briefShown, changedAfterApproval, firstHeading, isProtected, protectedPaths, readSpecDoc, REPORT_PARTS, specFrontMatter, specSection, SPEC_STATES, splitFront } from '@rw/core'
 import type { AboutIndex } from '@rw/core/contract/aboutIndex'
 import { aboutAreas } from '@rw/core/contract/aboutIndex'
 import type { AppDocs, AppDraft } from '../api'
@@ -17,7 +17,7 @@ import { conditionItem } from './DocView'
 import { placeOfRoute } from './DocsSide'
 import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
 import { aboutPath, attachments, dateless, docsModel, matches, notesByMonth, sortSpecs, splitSpecs, type DocsModel, type ItemCard, type SpecRow } from './model'
-import { addPiece, addQuestion, BRIEF_LIMIT, briefLines, docPieces, docText, firstLine, hasLine, linkedPath, piecesOf, putPiece, readVision, specPieces, specReport, splitDecisions, spotOf, withoutRepeats } from './text'
+import { addPiece, addQuestion, docPieces, docText, firstLine, hasLine, linkedPath, piecesOf, putPiece, readVision, specPieces, specReport, splitDecisions, spotOf, withoutRepeats } from './text'
 
 // 이 저장소의 실제 글로 본다 (서버 appDocs.ts와 같은 규칙으로 읽는다). 영역의 이름과 글의 수는 적지 않는다: 글을 더해도 이 시험은 그대로다
 const ROOT = path.resolve(import.meta.dirname, '../../../..')
@@ -230,6 +230,17 @@ describe('글 한 장', () => {
     expect(text).toContain('# 코드 속\n상태: 초안.')
     expect(body).not.toContain('숨은 말')
   })
+  it('숨은 주석 속의 제목에서 칸을 나누지 않고, 두 주석 사이의 글과 코드 상자 속의 주석은 남긴다', () => {
+    const t = (v: string) => `## 1. 목표\n\n가\n\n## 3. 변경\n\n앞\n\n${v}\n\n뒤\n\n## 5. 위험\n\n없음`
+    for (const v of ['<!--\n## 11. 참고\n-->', '<!--\n## 11. 참고\n--> 끝']) {
+      const parts = specReport(docText(t(v)).body).parts
+      expect(parts[2]!.text, v).toContain('뒤')
+      expect(parts[10]!.text, v).toBeNull()
+      expect(specPieces(t(v)).map((p) => p.n), v).toEqual([1, 3, 5])
+    }
+    expect(docText(t('<!-- 가 --> 보이는 글\n\n<!-- 나 -->')).body).toContain('보이는 글')
+    expect(docText(t('```\n<!-- 예 -->\n```')).body).toContain('<!-- 예 -->')
+  })
   it('명세를 열두 칸으로: 옛 이름은 새 자리로, 정한 이름이 아닌 칸은 「참고」로', () => {
     const at = (r: ReturnType<typeof specReport>) => Object.fromEntries(r.parts.map((p) => [p.name, p.text]))
     const old = specReport('앞 글\n\n**내가 읽을 것.**\n- **변경.** 하나\n  - 딸린 것\n- **정할 것.** 없음.\n- **위험.** 둘\n- **확인할 것.** 셋\n\n**목표.** 넷\n\n**배경.** 까닭\n\n**바꿀 것.**\n- PR 1: 가\n\n**견준 방식.** 표\n\n**완료 조건 (12/24).**\n- C1. 된다 (시험)\n\n```\n**목표.** 코드 속\n```\n\n**승인.** 승인 전.\n견줌: x')
@@ -318,11 +329,10 @@ describe('글 한 장', () => {
   it('승인할 내용의 줄 수는 앱이 승인할 때 세는 것과 같다: 스무 줄까지고, 물음 아래의 줄은 세지 않는다', () => {
     const form = (n: number) => `# 1 명세\n\n${['목표', '배경', '변경', '정할 것', '위험', '확인할 것'].map((x, i) => `## ${i + 1}. ${x}\n\n${x === '변경' ? Array.from({ length: n }, (_, k) => `- 줄 ${k}`).join('\n') : x === '정할 것' ? '- Q1. 무엇?\n  - 배경: 가\n  - 선택: 나 — 다' : '가.'}\n`).join('\n')}\n## 8. 완료 조건\n\n- C1. 하나\n`
     for (const [n, long] of [[15, false], [16, true]] as const) {
-      expect(briefLines(form(n))).toBe(n + 5)
-      expect(briefLines(form(n))! > BRIEF_LIMIT).toBe(long)
+      expect(briefShown(form(n))).toEqual({ empty: [], lines: n + 5 })
       expect(readSpecDoc(form(n), { file: '.agents/specs/1-x.md' }).gaps.includes('long')).toBe(long)
     }
-    expect(briefLines('# 1\n\n**내가 읽을 것.**\n- **변경.** 가\n')).toBeNull()
+    expect(briefShown('# 1\n\n**내가 읽을 것.**\n- **변경.** 가\n')).toBeNull()
   })
   it('칸마다 고치기: 이름과 들여쓰기는 앱이 붙이고, 바뀌지 않은 줄은 그대로 둔다', () => {
     const old = '# 제목\n\n**내가 읽을 것.**\n- **변경.** 하나\n  - 딸린 것\n- **위험.** 둘\n\n**목표.** 넷\n\n**승인.** 승인 전.\n', of = (body: string, n: number) => specPieces(body).find((p) => p.n === n)!
