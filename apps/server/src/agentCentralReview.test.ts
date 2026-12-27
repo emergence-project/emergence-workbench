@@ -108,10 +108,15 @@ describe('깊은 검토와 보류', () => {
     dirs.push(dir)
     const base = sampleAppWork(path.join(dir, 'wt'))
     const app: AppWork = { ...base, async diff() { return o.local ?? [{ file: 'apps/server/src/a.ts', added: 1, removed: 0, patch: '+const x = 1' }] } }
-    const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app, ...(o.mergeFacts && { mergeFacts: o.mergeFacts }) },
-      { file: path.join(dir, 'memo.md'), where: 'local', decisions: { file: path.join(dir, 'decisions.json'), where: 'local' } })
-    chats.wakeMs = 5
-    chats.memory = async () => ({ free: 0.9, total: 32 * GB })
+    // 같은 폴더로 한 번 더 부르면 앱이 다시 켜진 것과 같다
+    const again = () => {
+      const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app, ...(o.mergeFacts && { mergeFacts: o.mergeFacts }) },
+        { file: path.join(dir, 'memo.md'), where: 'local', decisions: { file: path.join(dir, 'decisions.json'), where: 'local' } })
+      chats.wakeMs = 5
+      chats.memory = async () => ({ free: 0.9, total: 32 * GB })
+      return chats
+    }
+    const chats = again()
     const c = chats.talk('시작')
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     const kid = await chats.openKid({ role: 'app', title: '고침', task: '고쳐' })
@@ -120,7 +125,7 @@ describe('깊은 검토와 보류', () => {
     // 전에는 중앙이 그 깨우기 전에 잠깐 쉬는 것을 보고 넘어가, 시험 도중에 깨우기가 닿아 「중앙을 깨우지 않는다」가 가끔 깨졌다 (11/30)
     await vi.waitFor(() => expect(seen.filter((s) => s.central)).toHaveLength(2))
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
-    return { chats, c, kid }
+    return { chats, c, kid, again, dir: path.join(dir, 'chats') }
   }
   const centralPrompts = () => seen.filter((s) => s.central).map((s) => s.prompt)
   afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0; asked.length = 0; models.length = 0; down.clear(); answers = []; gate = Promise.resolve() })
@@ -353,5 +358,66 @@ describe('깊은 검토와 보류', () => {
     await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('app_merge again'))
     expect((await chats.appMerge(kid.id)).number).toBe(234)
     chats.stopAll()
+  })
+
+  // 12/28 피드백: 도는 검토와 보류가 메모리에만 있어, 앱이 다시 켜지면 말없이 사라졌다
+  describe('앱이 다시 켜짐', () => {
+    /** 보류한 검토가 도는 중에 앱을 닫는다. 닫히며 검토의 답도 실패한다 */
+    const cutReview = async () => {
+      const made = await make()
+      await made.chats.appSubmit(made.kid.id, { title: '고침', body: '' })
+      let fail!: (e: Error) => void
+      gate = new Promise<void>((_, no) => { fail = no })
+      await made.chats.startReview({ id: made.kid.id, focus: '권한', hold: true })
+      await expect(made.chats.appMerge(made.kid.id)).rejects.toThrow(/보류|holds/)
+      const close = async (c = made.chats) => { c.stopAll(); fail(new Error('killed')); await new Promise((r) => setTimeout(r, 20)); gate = Promise.resolve() }
+      return { ...made, close }
+    }
+    const saved = (dir: string, id: string) => (JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8')) as Stored).review
+
+    it('보류는 켜자마자 이어지고, 검토는 같은 볼 곳으로 저절로 다시 돌아 결과를 중앙에 알린다', async () => {
+      const { kid, close, again, dir } = await cutReview()
+      await close()
+      expect(saved(dir, kid.id)).toEqual({ hold: expect.any(String), blocked: true, focus: '권한' })
+      expect(centralPrompts().at(-1)).not.toContain('deep review failed')
+      const next = again()
+      await expect(next.appMerge(kid.id)).rejects.toThrow(/보류|holds/)
+      asked.length = 0
+      next.resumeRestarted()
+      await expect(next.appMerge(kid.id)).rejects.toThrow(/보류|holds/)
+      await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('app_merge again'))
+      expect(asked[0]).toContain('Look especially at: 권한')
+      expect(saved(dir, kid.id)).toBeUndefined()
+      next.stopAll()
+    })
+
+    it('잇달아 끊기면 다시 돌리지 않고 중앙에 실패로 알리고 보류를 푼다', async () => {
+      const { kid, close, again, dir } = await cutReview()
+      await close()
+      const f = path.join(dir, `${kid.id}.json`), c = JSON.parse(fs.readFileSync(f, 'utf8')) as Stored
+      fs.writeFileSync(f, JSON.stringify({ ...c, review: { ...c.review, cuts: 2 } }))
+      asked.length = 0
+      const next = again()
+      next.resumeRestarted()
+      await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('deep review failed'))
+      expect(asked).toHaveLength(0)
+      expect(saved(dir, kid.id)).toBeUndefined()
+      expect((await next.appMerge(kid.id)).number).toBe(234)
+      next.stopAll()
+    })
+
+    it('그새 합친 PR의 검토는 다시 돌리지 않는다', async () => {
+      const { kid, close, again, dir } = await cutReview()
+      await close()
+      const f = path.join(dir, `${kid.id}.json`), c = JSON.parse(fs.readFileSync(f, 'utf8')) as Stored
+      fs.writeFileSync(f, JSON.stringify({ ...c, merged: 'abc' }))
+      asked.length = 0
+      const next = again()
+      next.resumeRestarted()
+      await new Promise((r) => setTimeout(r, 50))
+      expect(asked).toHaveLength(0)
+      expect(saved(dir, kid.id)).toBeUndefined()
+      next.stopAll()
+    })
   })
 })

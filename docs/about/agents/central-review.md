@@ -26,6 +26,7 @@ code:
   - PR이 있으면 그 끝 커밋의 바뀐 코드를 보고, 지적마다 심각한지 적습니다. 앱에서 승인한 명세의 일이면 승인한 칸도 함께 봅니다. 명세의 고위험 PR은 찾은 것이 없어도 중앙에게 알립니다(12/26, [카드 없이 합치기](#/about/agents/central-rules)).
   - 피드백 대화의 PR도 끝 커밋의 바뀐 코드를 전부 봅니다(12/27). 카드 없이 합치는 근거로는 쓰지 않습니다. 너무 길거나 글이 아니어서 검토자가 전부 보지 못한 파일이 있으면, 그 이름을 검토자와 중앙에 알립니다. 이때는 찾은 것이 없어도 중앙이 깨어납니다.
   - 검토자의 답이 정한 꼴이 아니어서 판정을 읽지 못하면, 답의 앞부분과 함께 중앙을 깨웁니다(12/27). 첫 단계가 심각하다고 한 지적을 확인 단계가 빼도 그 지적을 중앙에 알립니다. 둘 다 깨끗한 검토로 치지 않고, 합치기를 다시 시키지 않습니다. 맡긴 명세의 독립 검토도 이때는 「지적 없음」으로 적지 않습니다.
+  - 검토하는 중에 앱이 다시 켜지면 보류는 그대로 이어지고, 앱이 그 검토를 처음부터 저절로 다시 돌립니다(12/28). 세 번 끊기거나 다시 시작하지 못하면 보류를 풀고 중앙에 검토 실패로 알립니다. 맡긴 명세의 독립 검토는 맡긴 명세가 스스로 다시 부릅니다.
 ### 목적
 - 여러 하위 대화가 따로 일해도, 서로 부딪히거나 사용자가 예전에 정한 것을 거스르는 변경이 조용히 합쳐지지 않게 합니다.
 ### 의도
@@ -58,6 +59,7 @@ code:
   - When there is a pull request, the reviewer sees the changes of its last commit and marks each finding as severe or not. For work of a spec approved in the app, it also sees the approved sections. For high-risk work of a spec, Central is told even when nothing was found (12/26, [merging without a card](#/about/agents/central-rules)).
   - A feedback conversation's pull request is also reviewed on all the changes of its last commit (12/27), but that review never counts for merging without a card. When the reviewer could not see a file in full (too long, or not text), the reviewer and Central are told its name, and Central wakes even when nothing was found.
   - When the reviewer's answer is not in the required form and its verdict cannot be read, Central wakes with the start of that answer (12/27). When the confirming step drops a finding that the first step marked severe, Central is told that finding too. Neither counts as a clean review, and Central is not told to have the merge called again. The independent review of an entrusted spec does not say "found nothing" in these cases either.
+  - When the app restarts during a review, the hold stays and the app runs that review again from the start by itself (12/28). When it was cut three times or cannot start again, the hold is released and Central is told that the review failed. An entrusted spec calls its own independent review again.
 ### Purpose
 - Keep changes that collide with each other, or go against what the user decided before, from merging quietly while several sub-conversations work apart.
 ### Intent
