@@ -13,6 +13,9 @@ import { handedAt, MCP_NAME, type AgentRunner, type OneShot } from '../agentChat
 import { DebateChats } from '../agentDebate.js'
 import { ChatUploads } from '../chatUploads.js'
 import { registerAgentRoom } from './agentRoom.js'
+import { cloudOk, registerAgentCloud } from './agentCloud.js'
+import { CloudLink, cloudPrs, sampleCloud } from '../cloudLink.js'
+import { memorySecretStore, secretStore } from '../secretStore.js'
 import { publishPaths } from '../pathsync.js'
 import { assertPrivateRemote } from '../personalRepo.js'
 import { registerAgentCentral } from './agentCentral.js'
@@ -347,6 +350,12 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
 
 
   const device = fromDevice(ctx.opts)
+  // 클라우드 (명세 154). 예제 모드는 정해 둔 연결, 시험은 이 컴퓨터의 보안 저장소 · GitHub을 쓰지 않는다
+  registerAgentCloud(app, chats, {
+    link: ctx.opts.sandbox ? sampleCloud(registry.configDir) : new CloudLink({ configDir: registry.configDir, accounts, secrets: runner ? memorySecretStore() : secretStore(registry.configDir) }),
+    pr: runner || !ctx.opts.appRepo ? async () => undefined : cloudPrs(realGh, ctx.opts.appRepo.root),
+    names: () => registry.list().flatMap((r) => [r.id, r.title]), device,
+  })
   /** 입력란에 올린 파일 하나 (12/26, chatUploads.ts). 보내기 직전에 올리고, 돌려준 ref를 첨부로 보낸다. chat · here는 어느 컴퓨터가 받을지 정한다 (chatPlace.ts) */
   app.put<{ Querystring: { name?: string; chat?: string; here?: string }; Body: Buffer }>('/api/agent-chats/files', { bodyLimit: C.CHAT_FILE_MAX, ...replies(C.ChatFileUp) }, async (req): Promise<C.ChatFileUp> => uploads.add(req.query.name ?? '', Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)))
   /** 보내지 못해 다시 보낼 때: 전에 올린 파일(ref)을 다시 쓸 수 있는가. 올릴 때와 같은 컴퓨터가 답한다 */
@@ -357,6 +366,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     // 고른 계정이 이 컴퓨터(대화가 도는 곳)에 없으면 조용히 바꾸지 않고 알린다 (12/1)
     if (!chats.hasAccount(b.agent ?? 'claude-code', b.account)) throw new WorkbenchError(404, t(`고른 계정이 ${HERE.ko}에 없습니다. 계정 목록을 다시 열어 고르세요.`, `The picked account is not on ${HERE.en}. Reopen the account list and pick again.`))
     pickOk(req, chats.costlyPick({ rid: b.rid, agent: b.agent }, b.account), device)
+    cloudOk(req, b.cloud, device)
     return { chat: chats.create(b, { typed: true }) }
   })
 

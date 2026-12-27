@@ -28,12 +28,11 @@ export const SettingsNow = z.object({
   }).strict().optional(),
   /** 이 컴퓨터에서 앱 고치기를 할 수 있나 (아니면 설정 화면에 앱 피드백 묶음이 없다) */
   appFixes: z.boolean(),
-  cloud: z.boolean().optional(),
   /** 이 컴퓨터의 동시 실행: picked = 고른 수(없으면 자동), cap = 이 컴퓨터의 상한, why = 줄 선 까닭(restart = 앱이 다시 시작하기를 기다림) */
   chats: z.object({ picked: z.number().int().optional(), cap: z.number().int(), running: z.number().int(), queued: z.number().int(), why: z.enum([...QUEUE_WHYS, 'restart']).optional() }).strict().optional(),
   compact: z.object({ central: z.number(), other: z.number() }).strict(),
   answers: z.object({ questions: z.enum(INSTRUCTION_MODES), instructions: z.enum(INSTRUCTION_MODES), at: z.string() }).strict(),
   isolation: Isolation,
-  unread: z.object({ devices: z.string().optional(), feedback: z.string().optional(), cloud: z.string().optional(), chats: z.string().optional() }).strict(),
+  unread: z.object({ devices: z.string().optional(), feedback: z.string().optional(), chats: z.string().optional() }).strict(),
 }).strict()
 export type SettingsNow = z.infer<typeof SettingsNow>
