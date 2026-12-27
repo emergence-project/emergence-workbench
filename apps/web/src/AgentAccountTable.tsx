@@ -281,7 +281,7 @@ function AccountRow({ kind, a, back, device, roles, server, mine, uses, link, gr
     hint: limit === null ? t('적은 한도를 지웁니다.', 'This clears the limit.') : t(`월 한도를 ${limit}달러로 적습니다.`, `Sets the monthly limit to $${limit}.`),
   }, (password) => api.setLimit(a.id, limit, password))
   const remove = async () => {
-    if (!await secure({ danger: true, kept: t('계정은 그대로입니다.', 'The account is unchanged.'), title: t(`「${a.name}」 계정을 제거할까요?`, `Remove the account "${a.name}"?`), hint: t('이 앱에서 그 계정을 로그아웃하고 로그인 폴더를 지웁니다. 대화와 기록은 그대로이고, 그 계정을 쓰던 대화 종류는 기본 계정으로, 기본 계정이었으면 이 컴퓨터 계정으로 돕니다.', 'Signs that account out of this app and deletes its sign-in folder. Conversations and records stay; kinds of conversations that used it go back to the default account.'), ok: t('삭제', 'Delete') }, (password) => api.remove(a.id, password))) return
+    if (!await secure({ danger: true, kept: t('계정은 그대로입니다.', 'The account is unchanged.'), title: t(`「${a.name}」 계정을 제거할까요?`, `Remove the account "${a.name}"?`), hint: t('이 앱에서 그 계정을 로그아웃하고 로그인 폴더를 지웁니다. 대화와 기록은 그대로이고, 그 계정을 쓰던 대화 종류는 기본 계정으로, 기본 계정이었으면 이 컴퓨터 계정으로 돕니다.', 'Signs that account out of this app and deletes its sign-in folder. Conversations and records stay; kinds of conversations that used it go back to the default account, or to the account of this computer if it was the default.'), ok: t('삭제', 'Delete') }, (password) => api.remove(a.id, password))) return
     onSaved(t(`「${a.name}」 계정을 제거했습니다`, `Removed "${a.name}"`))
   }
   const fallback = a.email?.split('@')[0] ?? t('기본 로그인', 'Default sign-in')
