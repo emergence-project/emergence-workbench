@@ -502,7 +502,8 @@ describe('MCP 도구', () => {
     // 검수 대화는 보고하지 않는다, 대화가 정해지지 않은 연결에는 보고 도구가 없다
     const screen = await connect(app, { appChat: 'chat-8', screen: true })
     const sn = (await screen.listTools()).tools.map((t) => t.name)
-    expect(sn).toEqual(expect.arrayContaining(['feedback_reports', 'feedback_screen']))
+    expect(sn).toEqual(expect.arrayContaining(['feedback_reports', 'feedback_screen', 'feedback_accept']))
+    expect(names).not.toContain('feedback_accept')
     // 갱신 전에 열린 검수 대화는 첫 지시의 옛 기준 번호를 갖고 있다: 번호마다 뜻을 칸 설명에 적는다
     const props = JSON.stringify((await screen.listTools()).tools.find((x) => x.name === 'feedback_screen')!.inputSchema)
     for (const c of PROPOSAL_CRITERIA) expect(props).toContain(`${c.n} = ${c.short}`)

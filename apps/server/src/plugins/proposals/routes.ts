@@ -4,15 +4,18 @@
 //  GET  /api/proposals/queue?chat=…       검수할 것 (MCP feedback_reports, 검수 대화만)
 //  POST /api/proposals/screen             판정 (MCP feedback_screen, 검수 대화만)
 //  POST /api/proposals/reports/:id/answer 받기 · 거절 · 되살리기 · 의견 (화면)
+//  POST /api/proposals/accept-ask         받기 카드 열기 (MCP feedback_accept, 검수 대화만)
+//  POST /api/agent-chats/:id/accept-card  받기 카드의 답 (화면)
 //  POST /api/proposals/screen-now         지금 검수 (화면)
 // 검수 대화는 하루 한 번 22:00 또는 검수 전 보고 8건이면 앱이 연다 (screen.ts screenDue, 10분마다 본다). 여러 컴퓨터 가운데 하나만 연다 (round.ts)
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { FastifyInstance } from 'fastify'
 import { feedbackBucket, pluginInstalled } from '@rw/core'
-import { PROPOSALS_MANIFEST, SCREEN_AT, unscreened } from '@rw/core/plugins/proposals'
+import { levelOf, PROPOSALS_MANIFEST, SCREEN_AT, unscreened } from '@rw/core/plugins/proposals'
 import * as C from '@rw/core/contract/proposals'
-import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
+import { AcceptAnswerBody, AcceptAskBody, AcceptAsked, type AcceptRow } from '@rw/core/contract/acceptCard'
+import { APP_RID, CENTRAL_RID, ChatOne } from '@rw/core/contract/agentChats'
 import { appHistory } from '../../appHistory.js'
 import { parseBody, replies } from '../../contract.js'
 import { listAllFeedback } from '../../feedback.js'
@@ -158,14 +161,20 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
    * GitHub에 닿지 못하면 이 컴퓨터의 파일만 보고 받는다 (연결이 없어도 받을 수 있게)
    */
   let pulledAt = 0
-  const acceptedElsewhere = async (d: string, id: string): Promise<C.Report | undefined> => {
+  type Pulled = { ok: boolean; error?: string }
+  /** GitHub의 새 답을 받아 온다. 방금 받았거나 받아 올 곳이 없으면 undefined */
+  const pullAnswers = async (): Promise<Pulled | undefined> => {
     const pull = ctx.opts.feedbackSync
     if (!pull || Date.now() - pulledAt < PULL_FRESH_MS) return undefined
     let timer: NodeJS.Timeout | undefined
-    const late = new Promise<{ ok: boolean; error?: string }>((resolve) => { timer = setTimeout(() => resolve({ ok: false }), PULL_WAIT_MS) })
+    const late = new Promise<Pulled>((resolve) => { timer = setTimeout(() => resolve({ ok: false }), PULL_WAIT_MS) })
     const r = await Promise.race([pull().catch((e: Error) => ({ ok: false, error: e.message })), late]).finally(() => clearTimeout(timer))
+    if (r.ok) pulledAt = Date.now()
+    return r
+  }
+  const acceptedElsewhere = async (d: string, id: string, r: Pulled | undefined): Promise<C.Report | undefined> => {
+    if (!r) return undefined
     if (r.ok) {
-      pulledAt = Date.now()
       const now = listReports(d).find((x) => x.id === id)
       if (now?.state !== '받음') return undefined
       ctx.broadcast({ type: 'feedback', research: null })
@@ -182,13 +191,50 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
     if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('받기 · 거절 · 되살리기는 사용자가 화면에서 합니다', 'Accepting, rejecting and restoring are done by the user on the screen'))
     const b = parseBody(C.ReportAnswerBody, req.body)
     if (b.answer === '받음') {
-      const done = await acceptedElsewhere(dir(), req.params.id)
+      const done = await acceptedElsewhere(dir(), req.params.id, await pullAnswers())
       if (done) return { report: done }
     }
     const report = answerReport(dir(), req.params.id, b, new Date(), ctx.feedbackVersion?.())
     saved()
     if (b.answer === '받음') ctx.feedbackSaved?.()
     return { report }
+  })
+
+  /** 받을 수 있는 보고: 올림 · 대기(보류도). 거른 것은 사용자가 복원하거나 다시 판정한 뒤에 */
+  const canAccept = (r: C.Report) => r.state === '올림' || r.state === '대기'
+
+  /** 받기 카드를 연다 (feedback_accept, 12/27, agentAcceptCard.ts). 보고는 그대로다. 줄의 글은 보고에서 읽는다 */
+  app.post('/api/proposals/accept-ask', replies(AcceptAsked), async (req): Promise<AcceptAsked> => {
+    const b = parseBody(AcceptAskBody, req.body)
+    if (!ctx.agentChats || !isScreener(b.chat)) throw new WorkbenchError(403, t('받기 카드는 앱이 연 검수 대화만 엽니다', 'Only the screening conversation the app opened can open an accept card'))
+    const all = listReports(dir()), problems: string[] = [], rows: AcceptRow[] = []
+    for (const id of new Set(b.ids)) {
+      const r = all.find((x) => x.id === id)
+      if (!r) problems.push(t(`${id}: 그런 보고가 없습니다`, `${id}: no such report`))
+      else if (!canAccept(r)) problems.push(t(`${id}: ${r.state} 상태라 받을 수 없습니다`, `${id}: it is ${r.state}, so it cannot be accepted${r.state === '거름' && !r.rejected ? '. If the user wants it, judge it again with feedback_screen first, or the user restores it on the Feedback screen' : ''}`))
+      else { const { type, importance } = levelOf(r); rows.push({ id, what: r.what, type, kind: r.kind, importance }) }
+    }
+    if (problems.length) throw new WorkbenchError(400, problems.join('\n'))
+    return ctx.agentChats.acceptAsk(b.chat, rows)
+  })
+
+  /** 사용자가 받기 카드에 답한다 (대화 화면만). 고른 보고를 「승인 · 피드백으로」와 같은 길로 하나씩 받고, 못 받은 것은 까닭을 남긴다 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/accept-card', replies(ChatOne), async (req): Promise<ChatOne> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('받기 카드는 사용자가 그 대화의 카드에서 직접 답합니다', 'Only the user answers an accept card, on the card in that conversation'))
+    if (!ctx.agentChats) throw new WorkbenchError(404, t('대화를 쓸 수 없습니다', 'Conversations are not available'))
+    const chat = await ctx.agentChats.acceptAnswer(req.params.id, parseBody(AcceptAnswerBody, req.body), async (ids) => {
+      const d = dir(), pulled = await pullAnswers()
+      const done: { id: string; key: string }[] = [], failed: { id: string; why: string }[] = []
+      for (const id of ids) {
+        try {
+          const r = await acceptedElsewhere(d, id, pulled) ?? answerReport(d, id, { answer: '받음' }, new Date(), ctx.feedbackVersion?.())
+          done.push({ id, key: r.key ?? '' })
+        } catch (e) { failed.push({ id, why: e instanceof Error ? e.message : String(e) }) }
+      }
+      if (done.length) { saved(); ctx.feedbackSaved?.() }
+      return { done, failed }
+    })
+    return { chat }
   })
 
   app.post('/api/proposals/screen-now', replies(C.ScreenStarted), async (req): Promise<C.ScreenStarted> => {
