@@ -329,7 +329,7 @@ const PROGRAMS: Record<string, Rule> = {
     'realpath', 'readlink', 'true', 'false', 'test', '[', 'system_profiler',
   ].map((p) => [p, any])),
   // 파일을 쓰거나 다른 프로그램을 돌리는 옵션은 뺀다. 짧은 옵션은 붙여 쓴 꼴(-ofile · -uo)도 막는다
-  sort: (a) => !a.some((x) => longOpt('--output', '--compress-program')(x) || /^-[a-zA-Z]*o/.test(x)),
+  sort: (a) => !a.some((x) => longOpt('--output', '--compress-program')(x) || /^-(?!-).*o/s.test(x)),
   // -R은 폴더마다 -o 00Tree.html을 쓴다
   tree: (a) => !a.some((x) => /^-[a-zA-Z]*[oR]/.test(x)),
   rg: without('--pre', '--hostname-bin'),
@@ -479,7 +479,7 @@ function readings(seg: string): string[][] | null {
   const text = seg.replace(HARMLESS_REDIRECT, ' ')
   const kept = words(text.replace(/<\s*/g, ' ')).map(unmask)
   let rest = '', at = 0
-  for (const m of bare(text).matchAll(/\d*</g)) {
+  for (const m of bare(text).matchAll(/(?<!\d)\d*</g)) {
     const end = m.index + m[0].length, name = INPUT_NAME.exec(text.slice(end))
     // < 에 붙은 숫자는 앞이 빈칸인 한 자리일 때만 번호로 읽는다: 그 밖은 셸마다 낱말로도 번호로도 읽는다
     if (!name || (m[0].length > 1 && !/(^|[^\\][ \t])\d<$/.test(text.slice(Math.max(0, m.index - 2), end)))) return null
@@ -487,10 +487,9 @@ function readings(seg: string): string[][] | null {
     at = end + name[0].length
   }
   if (!at) return [kept]
-  // words() 는 셸이 낱말을 나누지 않는 빈칸(\r · 전각 빈칸)에서도 나누니, 그런 글자가 있으면 읽지 않는다.
   // for 의 머리에는 돌려보내기가 올 수 없고, 돌려보내기만 있는 명령은 셸이 정한 프로그램($READNULLCMD)을 돌린다
   const without = words(rest + text.slice(at)).map(unmask)
-  const odd = /[^\S \t\n]/.test(text) || kept[0] === 'for' || without[0] === 'for' || without.join(' ') === 'do'
+  const odd = kept[0] === 'for' || without[0] === 'for' || without.join(' ') === 'do'
   return without.length && !odd ? [kept, without] : null
 }
 
@@ -516,6 +515,8 @@ export function stateOnlyCommand(raw: string, o: { fetch?: boolean } = {}, depth
     if (inner === 'sensitive') worst = 'sensitive'
   }
   const b = bare(flat)
+  // 낱말 나누기(words · trim)는 셸이 나누지 않는 빈칸(\r · 전각 빈칸)에서도 나눈다: 입력 돌려보내기의 줄에 그런 글자가 있으면 읽지 않는다
+  if (b.includes('<') && /[^\S \t\n]/.test(raw)) return 'no'
   // 따옴표 밖에 남은 괄호도 막는다: zsh의 =( 명령 ) · 무늬 꼬리표 *(e:'명령':) · *(+이름)은 명령을 돌리고, 묶음 ( … )은 이 목록이 읽지 않는다
   if (/\$\(|`|<<|[()]/.test(b)) return 'no'
   const noRedirect = b.replace(HARMLESS_REDIRECT, ' ')
