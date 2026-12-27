@@ -35,7 +35,7 @@ import { DocWords } from './DocWords'
 import { doneAsking, editAsked, takeBack, useDrafts } from './drafts'
 import { FrontForm } from './FrontForm'
 import { OneFile } from './OneFile'
-import { conditionDot, SpecParts } from './SpecParts'
+import { conditionLook, SpecParts } from './SpecParts'
 import { GUIDES_TAB, type DocsModel, type SpecRow } from './model'
 import { cutQuotes, docText, linkedPath, specReport, withoutRepeats } from './text'
 import { againNote, ApproveButton, approvalFacts, Changes, ChangedBar, DraftBar, useSend, WordsBar, WriteBar, type Compare } from './write'
@@ -148,11 +148,11 @@ export function conditionItem(spec: SpecDoc | null | undefined): RenderOptions['
   return (text) => {
     const id = COND.exec(text)?.[1], c = id ? list.get(id) : undefined
     if (!c) return undefined
-    const [cls, name] = conditionDot(c)
+    const { dot: [cls, name], proof } = conditionLook(c)
     return {
       cut: /^\[[ xX]\]\s*/.exec(text)?.[0].length ?? 0,
       before: `<span class="ad-cond g ${cls}" role="img" aria-label="${esc(name)}" title="${esc(name)}"></span>`,
-      ...(!c.evidence && spec.approved && !spec.archived && { after: ` <span class="muted">${esc(t('아직 근거 없음', 'No evidence yet'))}</span>` }),
+      ...(!c.evidence && proof && spec.approved && !spec.archived && { after: ` <span class="muted">${esc(proof)}</span>` }),
     }
   }
 }

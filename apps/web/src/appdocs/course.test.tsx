@@ -10,7 +10,7 @@ import { qk } from '../queries'
 import { courseRows } from './Course'
 import { DocsHome } from './DocsHome'
 import { DocsPage } from './DocsPage'
-import { DocView } from './DocView'
+import { conditionItem, DocView } from './DocView'
 import { docsModel } from './model'
 import { CALM, PLAIN } from './sample.fixture'
 import { answerPlace } from './Ask'
@@ -56,6 +56,25 @@ describe('진행 (C16)', () => {
     // 진행은 한 번만 보인다
     expect(html.match(/data-ui="진행"/g)).toHaveLength(1)
     expect(html).not.toContain('data-ui="승인할 내용"')
+  })
+  it.each([
+    ['근거 없음', '- C1. 하나 (시험)', '확인 전', '아직 근거 없음'],
+    ['읽지 못한 근거', '- C1. 하나 (시험)\n  - 근거: 돌려 봤다', '확인 전', '아직 근거 없음'],
+    ['체크만', '- [x] C1. 하나 (시험)', '체크만 있고 근거가 없음', '체크만 있음'],
+    ['체크와 읽지 못한 근거', '- [x] C1. 하나 (시험)\n  - 근거: 돌려 봤다', '체크만 있고 근거가 없음', '체크만 있음'],
+    ['셀 것이 있는 근거', '- C1. 하나 (시험)\n  - 근거: #8 · `a.ts`', '근거는 있고 확인이 남음', '근거 2'],
+    ['셀 것이 없는 근거', '- C1. 하나 (시험)\n  - 근거: https://', '근거는 있고 확인이 남음', '근거 있음'],
+    ['끝난 조건', '- [x] C1. 하나 (시험)\n  - 근거: #8', '확인함', '근거 1'],
+  ])('완료 조건의 점과 글이 같은 말을 한다: %s', (_n, line, dot, said) => {
+    const body = text().replace('- C1. 하나 (시험)', line), html = view(listOf(body), [], body), row = /data-ui="완료 조건 줄" data-ui-item="C1">(.*?)<\/li>/.exec(html)?.[1]
+    expect(row).toContain(`aria-label="${dot}"`); expect(row).toContain(`>시험 · ${said}<`)
+    // 원문의 줄도 같은 점과 말을 쓴다
+    const spec = readSpecDoc(body, { file: FILE }), item = conditionItem(spec)!(line.split('\n')[0]!.slice(2))!
+    expect(item.before).toContain(`aria-label="${dot}"`); expect(item.after?.replace(/<[^>]*>/g, '').trim()).toBe(spec.conditions.list[0]!.evidence ? undefined : said)
+  })
+  it('사용자 확인뿐인 조건은 체크만 있어도 근거가 없다고 하지 않는다', () => {
+    const body = text().replace('- C1. 하나 (시험)', '- [x] C1. 하나 (사용자 확인)'), html = view(listOf(body), [], body)
+    expect(html).toContain('aria-label="확인이 남음"'); expect(html).not.toContain('체크만 있'); expect(html).not.toContain('아직 근거 없음')
   })
   it('승인한 뒤 승인받은 칸이 바뀌었으면 다시 읽고 승인하도록 「승인할 내용」을 펼치고, 진행은 그 위에 둔다', () => {
     const list = listOf(), doc = list.docs[0]!, html = view({ ...list, docs: [{ ...doc, spec: { ...doc.spec!, state: '승인 기다림', changedSections: ['목표'] } }] })

@@ -83,13 +83,20 @@ const METHOD: Record<SpecMethod, string> = { 시험: t('시험', 'Test'), 그림
 export const conditionTitle = (text: string) => text.replace(/\s*\(([^()]*)\)\.?\s*$/, (all, inside: string) => (inside.split(/\s*[·,]\s*/).every((x) => x in METHOD) ? '' : all))
 /** 근거가 가리키는 것의 수: PR 번호 · 주소 · 파일 */
 const evidenceCount = (v: string) => v.match(/\[[^\]]*\]\([^)]*\)|`[^`]+`|https?:\/\/[^\s)]+|#\d+/g)?.length ?? 0
-/** 완료 조건의 점과 그 뜻 */
-export const conditionDot = (c: SpecCondition): [cls: string, name: string] => c.done ? ['solved', t('확인함', 'Checked')] : c.rejected ? ['blocked', t('사용자가 「아님」으로 답함', 'You answered no')]
-  : c.checked || c.evidence ? ['in-progress', t('근거는 있고 확인이 남음', 'Has evidence, still to be checked')] : ['none', t('확인 전', 'Not checked')]
+/** 완료 조건의 점과 그 뜻, 줄 끝에 적는 근거의 말. 한 곳에서 정해 점과 글이 어긋나지 않게 한다: 「아직 근거 없음」은 「확인 전」일 때만이다 */
+export function conditionLook(c: SpecCondition): { dot: [cls: string, name: string]; proof: string | null } {
+  const n = c.evidence ? evidenceCount(c.evidence) : 0, proof = !c.evidence ? null : n ? t(`근거 ${n}`, `Evidence ${n}`) : t('근거 있음', 'Has evidence')
+  if (c.done) return { dot: ['solved', t('확인함', 'Checked')], proof }
+  if (c.rejected) return { dot: ['blocked', t('사용자가 「아님」으로 답함', 'You answered no')], proof }
+  // 사용자 확인뿐인 조건은 근거가 없어도 된다 (built)
+  if (c.evidence || (c.checked && c.built)) return { dot: ['in-progress', c.evidence ? t('근거는 있고 확인이 남음', 'Has evidence, still to be checked') : t('확인이 남음', 'Still to be checked')], proof }
+  if (c.checked) return { dot: ['in-progress', t('체크만 있고 근거가 없음', 'Ticked, but no evidence')], proof: t('체크만 있음', 'Only ticked') }
+  return { dot: ['none', t('확인 전', 'Not checked')], proof: t('아직 근거 없음', 'No evidence yet') }
+}
 
 function ConditionRow({ c, archived }: { c: SpecCondition; archived: boolean }) {
-  const [cls, name] = conditionDot(c), n = c.evidence ? evidenceCount(c.evidence) : 0
-  const proof = c.rejected ? t('아님', 'Not right') : c.confirmed ? `${t('확인함', 'Checked')} ${monthDay(c.confirmed)}` : n ? t(`근거 ${n}`, `Evidence ${n}`) : c.user || archived ? null : t('아직 근거 없음', 'No evidence yet')
+  const { dot: [cls, name], proof: said } = conditionLook(c)
+  const proof = c.rejected ? t('아님', 'Not right') : c.confirmed ? `${t('확인함', 'Checked')} ${monthDay(c.confirmed)}` : !c.evidence && (c.user || archived) ? null : said
   return <li className="info-row ad-unit" data-ui="완료 조건 줄" data-ui-item={c.id}>
     <span className={`g ${cls}`} role="img" aria-label={name} title={name} />
     <span className="now-text"><span className="ad-line-title">{c.id}. {conditionTitle(c.text)}</span></span>
