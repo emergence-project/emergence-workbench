@@ -608,6 +608,17 @@ try {
         return route.fulfill({ response: res, json: body })
       })
     }
+    if (name === 'agent-foreign-blocked' && done) {
+      // 다른 컴퓨터에서 돌린, 이 컴퓨터에 없는 프로젝트의 대화처럼 (12/27 피드백): 끝난 대화의 응답만 바꾸고, 그 프로젝트의 파일은 예제 것을 준다
+      await page.route(/\/api\/researches\/not-here\//, async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace('/not-here/', `/${encodeURIComponent(rid)}/`) }) }))
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { chat: { ...body.chat, rid: 'not-here', state: 'idle', archived: true, machine: options.lang === 'en' ? 'MacBook' : '맥북' } } : body })
+      })
+    }
     if (name === 'agent-jobs' && done) {
       // 백그라운드 일 셋 (11/30 안 A): 허락을 기다리는 하위 에이전트와 그 카드 · 뒤에서 도는 명령 · 끝난 하위 에이전트. 대화 응답만 바꾼다
       const en = options.lang === 'en'
