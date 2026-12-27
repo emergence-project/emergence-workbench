@@ -11,9 +11,11 @@ import {
 } from '@rw/core/plugins/proposals'
 import { type Report, type ReportAnswerBody, type ReportBody, type ReportSaved, type ScreenItem } from '@rw/core/contract/proposals'
 import { writeAtomic } from '../../fsutil.js'
-import { appendFeedback } from '../../feedback.js'
+import { appendFeedback, listAllFeedback } from '../../feedback.js'
 import { copyMockups } from '../../feedbackMockups.js'
+import { git } from '../../git.js'
 import { t } from '../../i18n.js'
+import { locate } from '../../pathsync.js'
 import { WorkbenchError } from '../../workbench.js'
 
 const FILE_RE = /^\d{4}-\d{2}-\d{2}\.md$/
@@ -112,7 +114,25 @@ export function screenReports(fbDir: string, chat: string, items: ScreenItem[], 
   return { saved: items.length, raised }
 }
 
-/** 사용자의 답 (화면). 받음이면 피드백 원문에 항목 하나를 쓰고 그 키를 적는다 */
+/** 이 보고를 받아 만든 피드백 항목의 키 (둘 이상이면 가장 먼저 만든 것) */
+const feedbackOf = (fbDir: string, id: string): string | undefined => listAllFeedback(fbDir).filter((e) => e.report === id).at(-1)?.key
+
+/**
+ * GitHub에서 마지막으로 가져온 답 파일에 이 보고의 「받음」이 있나 (12/27). 받아 온 것을 이 컴퓨터의 사본에 합치지 못했을 때만 본다:
+ * 그때 이 컴퓨터의 파일만 보면 다른 컴퓨터에서 이미 받은 보고가 아직 열린 것으로 보인다. key = 그때 만든 피드백
+ */
+export async function acceptedUpstream(fbDir: string, id: string): Promise<{ key?: string } | null> {
+  if (!REPORT_ID.test(id)) return null
+  try {
+    const { top, rel } = await locate(fbDir)
+    // 찾지 못하면 git grep이 1로 끝나 아래 catch로 간다
+    const found = await git(top, ['grep', '-h', '-A', '1', '-F', '-e', `· 받음 · ${id} ·`, '@{upstream}', '--', `${rel ? `${rel}/` : ''}${ANSWER_DIR}`])
+    const key = /^- 피드백: (.+)$/m.exec(found)?.[1]
+    return { ...(key && { key }) }
+  } catch { return null }
+}
+
+/** 사용자의 답 (화면). 받음이면 피드백 원문에 항목 하나를 쓰고 그 키를 적는다. 이 보고로 만든 항목이 이미 있으면 새로 쓰지 않고 그 항목을 잇는다 (12/27) */
 export function answerReport(fbDir: string, id: string, b: ReportAnswerBody, now = new Date(), version?: string): Report {
   if (!REPORT_ID.test(id)) throw new WorkbenchError(404, t('그런 보고가 없습니다', 'No such report'))
   const r = listReports(fbDir).find((x) => x.id === id)
@@ -123,7 +143,8 @@ export function answerReport(fbDir: string, id: string, b: ReportAnswerBody, now
   if (b.answer === '의견' && !b.note?.trim()) throw new WorkbenchError(400, t('의견 글이 필요합니다', 'The note is required'))
   const when = stampOf(now)
   let key: string | undefined
-  if (b.answer === '받음') {
+  if (b.answer === '받음') key = feedbackOf(fbDir, id)
+  if (b.answer === '받음' && !key) {
     const e = appendFeedback(fbDir, { kind: levelOf(r).type, target: r.target ?? '(부위 없음)', text: reportFeedbackText(r), ...(version && { version }) }, now, { report: r.id })
     key = `${e.date} ${e.time} ${e.target}${e.n > 1 ? ` #${e.n}` : ''}`
   }

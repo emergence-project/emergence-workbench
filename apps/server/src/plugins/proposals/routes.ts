@@ -20,13 +20,16 @@ import { repeat } from '../../scheduler.js'
 import { remoteServer } from '../../serverRelay.js'
 import { WorkbenchError } from '../../workbench.js'
 import type { RouteContext } from '../../routes/context.js'
-import { addReport, answerReport, listReports, screenReports } from './store.js'
+import { acceptedUpstream, addReport, answerReport, listReports, screenReports } from './store.js'
 import { queueText, screenDue, screenPrompt, userWrote, type ScreenRun } from './screen.js'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const exec = promisify(execFile)
 /** 열린 PR 목록을 다시 묻는 간격 (검수 한 번에 여러 번 읽어도 gh를 한 번만) */
 const PRS_MS = 5 * 60_000
+/** 받기 전에 GitHub의 새 답을 기다리는 한도, 그리고 방금 받았으면 다시 받지 않는 시간 (여러 건을 이어 받을 때) */
+const PULL_WAIT_MS = 10_000
+const PULL_FRESH_MS = 60_000
 /** 도는 대화의 상태 (agentChatsBase.ts LIVE와 같다: 그 파일을 가져오면 mcp.ts와 서로 부르게 된다) */
 const LIVE = new Set(['running', 'waiting', 'queued'])
 
@@ -60,6 +63,12 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
   const view = (): C.Reports => {
     const d = ctx.opts.feedbackDir
     const reports = d ? listReports(d) : []
+    // 두 번 받은 보고: 뒤의 피드백은 처음 항목에 붙어 목록에 없을 수 있다 (feedbackSameReport.ts). 「피드백 열기」가 목록에 있는 항목을 열게 한다
+    const twice = reports.filter((r) => (r.answers ?? []).filter((a) => a.key).length > 1)
+    if (d && twice.length) {
+      const keys = new Set(listAllFeedback(d).map((e) => e.key))
+      for (const r of twice) if (r.key && !keys.has(r.key)) r.key = r.answers?.find((a) => a.key && keys.has(a.key))?.key ?? r.key
+    }
     const running = runs().find((r) => r.live)?.id
     return { on: !!d, reports, waiting: unscreened(reports).length, next: SCREEN_AT, ...(running && { running }) }
   }
@@ -132,10 +141,39 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
     return r
   })
 
+  /**
+   * 받기 전에 다른 컴퓨터가 이미 받았는지 본다 (12/27 피드백: 뒤처진 사본에서 끝난 보고 13건을 다시 받아 새 피드백이 생겼다).
+   * GitHub의 새 답을 받아 보니 이미 받은 보고면 그 보고를 돌려준다. 사본에 합치지 못했는데 GitHub에는 「받음」이 있으면 까닭을 알리고 멈춘다.
+   * GitHub에 닿지 못하면 이 컴퓨터의 파일만 보고 받는다 (연결이 없어도 받을 수 있게)
+   */
+  let pulledAt = 0
+  const acceptedElsewhere = async (d: string, id: string): Promise<C.Report | undefined> => {
+    const pull = ctx.opts.feedbackSync
+    if (!pull || Date.now() - pulledAt < PULL_FRESH_MS) return undefined
+    let timer: NodeJS.Timeout | undefined
+    const late = new Promise<{ ok: boolean; error?: string }>((resolve) => { timer = setTimeout(() => resolve({ ok: false }), PULL_WAIT_MS) })
+    const r = await Promise.race([pull().catch((e: Error) => ({ ok: false, error: e.message })), late]).finally(() => clearTimeout(timer))
+    if (r.ok) {
+      pulledAt = Date.now()
+      const now = listReports(d).find((x) => x.id === id)
+      if (now?.state !== '받음') return undefined
+      ctx.broadcast({ type: 'feedback', research: null })
+      return now
+    }
+    const up = await acceptedUpstream(d, id)
+    if (!up || listReports(d).find((x) => x.id === id)?.state === '받음') return undefined
+    const why = r.error ? ` (${r.error})` : ''
+    throw new WorkbenchError(409, t(`다른 컴퓨터에서 이미 받은 보고입니다${up.key ? `: ${up.key}` : ''}. 이 컴퓨터가 개인 저장소의 새 기록을 합치지 못해 아직 열린 것으로 보입니다${why}`, `Another computer already accepted this report${up.key ? `: ${up.key}` : ''}. It still looks open because this computer could not merge the new records of the personal repository${why}`))
+  }
+
   app.post<{ Params: { id: string } }>('/api/proposals/reports/:id/answer', replies(C.ReportAnswered), async (req): Promise<C.ReportAnswered> => {
     // 에이전트는 사용자의 답을 적지 못한다 (MCP 입구는 x-rw-agent를 붙인다)
     if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('받기 · 거절 · 되살리기는 사용자가 화면에서 합니다', 'Accepting, rejecting and restoring are done by the user on the screen'))
     const b = parseBody(C.ReportAnswerBody, req.body)
+    if (b.answer === '받음') {
+      const done = await acceptedElsewhere(dir(), req.params.id)
+      if (done) return { report: done }
+    }
     const report = answerReport(dir(), req.params.id, b, new Date(), ctx.feedbackVersion?.())
     saved()
     if (b.answer === '받음') ctx.feedbackSaved?.()

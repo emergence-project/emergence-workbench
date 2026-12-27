@@ -221,11 +221,10 @@ describe('격리 안의 명령이 인터넷에 나갈 때 (SandboxNetworkAccess)
   const ctx = (o: Partial<PolicyCtx> = {}): PolicyCtx => ({ rid: 'p', write: 'notes', mode: 'edit', planOk: false, scope: { kind: 'project' }, repo: '/w/p', readable: [], claimedBy: () => undefined, ...o })
   const webOn = { auto: () => ({ read: true, run: false, web: true }) }
   const webOff = { auto: () => ({ read: true, run: true, web: false }) }
-  it('「웹 보기」가 켜져 있으면 지나가고, 꺼져 있으면 호스트마다 묻는다 (「늘」은 그 호스트만, 대소문자는 하나로)', () => {
+  it('「웹 보기」가 켜져 있으면 지나가고, 꺼져 있으면 호스트마다 묻는다 (「늘」은 「웹 보기」를 켠다, 전에 허락한 호스트 열쇠는 그 호스트만, 대소문자는 하나로)', () => {
     expect(judge(ctx(webOn), 'SandboxNetworkAccess', { host: 'pypi.org' }).kind).toBe('allow')
     const v = judge(ctx(webOff), 'SandboxNetworkAccess', { host: 'PyPI.org' })
-    expect(v).toMatchObject({ kind: 'ask', key: 'net:pypi.org', does: 'web' })
-    expect(v.kind === 'ask' && v.turnOn).toBeFalsy()
+    expect(v).toMatchObject({ kind: 'ask', key: 'net:pypi.org', does: 'web', turnOn: 'web' })
     const always = { ...webOff, always: (k: string) => k === 'net:pypi.org' }
     expect(judge(ctx(always), 'SandboxNetworkAccess', { host: 'pypi.org' }).kind).toBe('allow')
     expect(judge(ctx(always), 'SandboxNetworkAccess', { host: 'evil.example' }).kind).toBe('ask')
