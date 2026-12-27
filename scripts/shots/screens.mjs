@@ -391,6 +391,8 @@ export const DEFAULT_SCREENS = [
   ['docs-entrust-check', '#/docs/status', '맡긴 명세의 보고'],
   ['docs-entrust-report', '#/docs/status', '맡긴 명세의 보고'],
   ['docs-status-text', '#/docs/status', '받는 글 원문', '[data-ui="에이전트가 받는 글"] button'],
+  // 앱 이력 (12/27): 앱이 적은 오류의 표와 줄을 눌러 본 글. 답은 app-docs.mjs historyReply
+  ['docs-history', '#/docs/history', '앱 오류의 글', '[data-ui="앱 오류 줄"]'],
   ['docs-todo', '#/docs/todo/21', '할 일 글'],
   ['docs-ask', '#/docs/ask/.agents%2Fspecs%2F14-list-export.md%23Q1', '선택지'],
   // 선택지 줄을 누르면 펴지기만 한다: 물어보기와 답하기는 그 안의 단추 (피드백 2026-12-27 14:08)
@@ -417,7 +419,8 @@ export const DEFAULT_SCREENS = [
   ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지'],
   ['docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', '[data-ui="명세의 칸"][data-ui-item="변경"] [data-ui="칸 펼치기"]'],
   ['docs-spec-before', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '자세한 내용'],
-  ['docs-approve-again', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '승인할 내용'],
+  ['docs-spec-answer', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '답 쓰기', '[data-ui="다르게 답하기"]'],
+  ['docs-approve-again','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '승인할 내용'],
   ['docs-spec-unit','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]']],
   ['docs-spec-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '확인 항목'],
   // 완료의 확인 (명세 133 PR 2c): 「아님」의 이유를 적는 칸, 완료한 명세를 다시 여는 조건

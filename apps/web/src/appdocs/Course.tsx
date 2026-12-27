@@ -9,16 +9,15 @@ import { flash } from '../flash'
 import { isoDay, monthDay } from '../format'
 import { eulReul, josa, t } from '../i18n'
 import { Button, TextButton } from '../parts/Button'
-import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
+import type { RenderOptions } from '../ObsidianMarkdown'
 import { ComposeBox } from '../parts/Conversation'
 import { Tag } from '../parts/Tag'
 import { qk } from '../queries'
 import { go, href } from '../router'
-import { AskOptions, useAnswer, useOptionTalk } from './Ask'
+import { SpecAsk } from './Ask'
 import { Sec, sourceName } from './docParts'
 import type { DocsModel } from './model'
 import { linkedPath } from './text'
-import { askRoute } from './turns'
 import { PublicNote, useSend, type Compare } from './write'
 
 /**
@@ -47,13 +46,13 @@ const STATE: Record<ProgressNow['state'], { dot: string; name: string }> = {
 }
 
 export interface CourseProps { opts: RenderOptions; model: DocsModel; path: string; spec: SpecDoc; course: AppDocCourse; held: SpecClaim[]; repo: string | undefined; file: CourseFile; onCompare(c: Compare): void }
-const chatOf = (held: readonly SpecClaim[]) => held.flatMap(({ holder: h }) => (h.kind === 'chat' && !h.machine ? [h.id] : []))[0]
+export const chatOf =(held: readonly SpecClaim[]) => held.flatMap(({ holder: h }) => (h.kind === 'chat' && !h.machine ? [h.id] : []))[0]
 
 /** 답할 「정할 것」: 늘 제목 바로 아래 */
 export function CourseAsks({ model, path, spec, course, held, opts }: CourseProps) {
   const asks = courseAsks(spec, course)
   return asks.length > 0 && <Sec ui="명세의 정할 것" name={<>{t('정할 것', 'To decide')} <span className="rail-count">{asks.length}</span></>}>
-    <ul className="info-list ag-plain ad-lines">{asks.map(({ id, q, from }) => <Ask key={id} model={model} path={path} id={id} q={q} from={from} chat={chatOf(held)} opts={opts} />)}</ul>
+    <ul className="info-list ag-plain ad-lines">{asks.map(({ id, q, from }) => <SpecAsk key={id} model={model} path={path} id={id} q={q} from={from} chat={chatOf(held)} opts={opts} />)}</ul>
   </Sec>
 }
 
@@ -93,19 +92,6 @@ export function CourseTop(p: CourseProps) {
     {courseRows(p.spec, p.course, p.held).length > 0 && <section className="info-sec" data-ui="진행"><h2>{t('진행', 'Progress')} <ProgressMarks {...p} /></h2><ProgressRows {...p} /></section>}
     <CourseJudged {...p} />
   </>
-}
-
-/** 답할 물음 하나: 배경과 선택지를 그 자리에서 읽고 고른다. 다른 말로 답하는 곳은 물음 한 장이다 */
-function Ask({ model, path, id, q, from, chat, opts }: { model: DocsModel; path: string; id: string; q: SpecQuestion; from: string | undefined; chat: string | undefined; opts: RenderOptions }) {
-  const { busy, can, send } = useAnswer({ id, to: { kind: 'doc', path }, ...(from && { from }) }, model.editable), talk = useOptionTalk(model, path, model.card(path)?.title ?? path, q.text)
-  return <li className="ad-ask" data-ui="명세의 물음" data-ui-item={q.text}>
-    <div className="ad-line-title">{q.text}</div>
-    {q.background && <div className="ad-sum"><ObsidianMarkdown text={q.background} options={opts} /></div>}
-    {q.options.length > 0 && <AskOptions options={q.options} can={can} busy={busy} onPick={(name) => void send(name)} onAsk={talk.ask} />}
-    {talk.sheet}
-    <div className="ad-ask-more"><TextButton sm data-ui="물음 한 장" href={href(askRoute(id))}>{q.options.length > 0 ? t('다르게 답하기 ›', 'Answer in your own words ›') : t('답하기 ›', 'Answer ›')}</TextButton>
-      {chat && <TextButton sm data-ui="물음의 대화" onClick={() => go({ page: 'agent', id: chat })}>{t('대화에서 답하기 ›', 'Answer in the conversation ›')}</TextButton>}</div>
-  </li>
 }
 
 /** 합치지 않은 PR이 승인받은 칸을 바꿨다는 경고 (12/26 사용자 결정 「풀어 쓰고, 승인받은 칸이 바뀔 때만」). 물음 · 판단만 바꾼 것은 보이지 않는다 */
