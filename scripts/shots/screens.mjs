@@ -615,6 +615,8 @@ export const DEFAULT_SCREENS = [
   // 설정 › 에이전트 › 공통 규칙 (10/18, 12/5 에이전트 아래로): 절마다 읽기, 연필로 연 원문 입력란
   ['settings-rules', '#/settings/agents/rules', '공통 규칙 묶음'],
   ['settings-rules-edit', '#/settings/agents/rules', '공통 규칙 원문', '[data-ui="공통 규칙 고치기"]'],
+  // 프로필 합치기 창 (12/27): 같은 연구자가 둘로 나뉜 프로필을 하나로. 사람 페이지의 다른 화면과 떨어뜨린다: 주소가 같으면 앞 화면의 창이 열린 채 남는다
+  ['person-merge', '#/network/ada-e-example', '프로필 합치기 창', '프로필 합치기'],
   ['network', '#/network', '사람 카드'],
   // 분야별로 묶은 분야 차례 (11/30): 고른 분야의 선택 표시가 보이게
   ['network-fields', '#/network', '사람 카드', '[data-ui="묶기"] button:nth-child(3)'],

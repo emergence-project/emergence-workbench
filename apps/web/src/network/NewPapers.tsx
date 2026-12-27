@@ -4,6 +4,7 @@ import { networkApi, papersApi, type NewPaper, type NewPapers, type PersonView }
 import { cardTime } from '../parts/cardParts'
 import { t } from '../i18n'
 import { qk, queryClient } from '../queries'
+import { ExcludedPapers, excludeTip } from './ExcludedPapers'
 import { announce, FRESH } from './people'
 import { TextButton } from '../parts/Button'
 import { SecHead } from '../parts/PageHead'
@@ -24,7 +25,7 @@ async function loadNewPapers(id: string, signal?: AbortSignal): Promise<NewPaper
 
 /**
  * 새 논문 (10/19 사람 페이지): Semantic Scholar 저자 ID가 있으면 그 ID로, 없으면 arXiv 이름 검색으로 최근 90일 논문을 하루에 한 번 찾는다.
- * 처음 보는 논문엔 파란 점. 페이지를 열면 본 것으로 적는다(점은 이번에는 그대로 보인다). 같은 이름의 다른 사람 논문은 "이 사람 아님"으로 숨긴다.
+ * 처음 보는 논문엔 파란 점. 페이지를 열면 본 것으로 적는다(점은 이번에는 그대로 보인다). 같은 이름의 다른 사람 논문은 「제외」로 빼고 복원할 수 있다.
  */
 export function NewPapersSection({ person, onSaved }: { person: PersonView; onSaved(m: string): void }) {
   const key = qk.personNewPapers(person.id, person.s2 ?? '', person.name)
@@ -43,8 +44,15 @@ export function NewPapersSection({ person, onSaved }: { person: PersonView; onSa
     setBusy(p.id)
     try {
       await networkApi.hidePaper(person.id, p.id); announce()
-      change((cur) => ({ ...cur, papers: cur.papers.filter((x) => x.id !== p.id), hidden: cur.hidden + 1 }))
+      change((cur) => ({ ...cur, papers: cur.papers.filter((x) => x.id !== p.id), excluded: [...cur.excluded, p], hidden: cur.hidden + 1 }))
     } catch (e) { onSaved((e as Error).message) } finally { setBusy(null) }
+  }
+  const restore = async (id: string) => {
+    setBusy(id)
+    try {
+      await networkApi.hidePaper(person.id, id, false); announce()
+      change((cur) => ({ ...cur, papers: [...cur.papers, ...cur.excluded.filter((x) => x.id === id)].sort((a, b) => b.date.localeCompare(a.date)), excluded: cur.excluded.filter((x) => x.id !== id), hidden: cur.hidden - 1 }))
+    } catch (e) { onSaved(e instanceof Error ? e.message : String(e)) } finally { setBusy(null) }
   }
   const how = d?.source === 's2' ? t('Semantic Scholar 저자 ID로', 'By Semantic Scholar author ID') : t('arXiv 이름 검색으로', 'By arXiv name search')
   return (
@@ -65,11 +73,12 @@ export function NewPapersSection({ person, onSaved }: { person: PersonView; onSa
                 <div className="net-new-acts">
                   {p.inLibrary ? <span className="muted">{t('라이브러리에 있음', 'In the library')}</span>
                     : (p.arxiv || p.doi) && <TextButton disabled={busy === p.id} onClick={() => void add(p)}>{t('논문 라이브러리에 추가', 'Add to paper library')}</TextButton>}
-                  <TextButton disabled={busy === p.id} title={t('같은 이름의 다른 사람 논문이면 숨깁니다', 'Hide it if it is by someone else with the same name')} onClick={() => void hide(p)}>{t('이 사람 아님', 'Not this person')}</TextButton>
+                  <TextButton disabled={busy === p.id} data-ui="논문 제외" title={excludeTip()} onClick={() => void hide(p)}>{t('제외', 'Exclude')}</TextButton>
                 </div>
               </li>
             ))}
           </ul>}
+        <ExcludedPapers papers={d.excluded} busy={busy} onRestore={(id) => void restore(id)} />
         {!person.s2 && d.source === 'arxiv' && <p className="muted net-new-hint">{t('같은 이름의 다른 사람 논문이 섞이면 연필 › "Semantic Scholar 저자"를 고르세요.', 'If papers by namesakes show up, pick a Semantic Scholar author under the pencil.')}</p>}
       </>}
     </section>
