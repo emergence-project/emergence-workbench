@@ -296,4 +296,46 @@ await caseOf('pick-chat', async (page, posted) => {
   await page.locator('[data-ui="에이전트 답"]').filter({ visible: true }).first().waitFor()
 })
 
+// 크게 본 시안 옆 대화에서도 고른 글이 붙는다 (12/27 피드백): 메뉴가 창 위에 하나만 뜨고, 적은 말과 함께 창 안의 입력란에 붙고, 창을 닫으면 원래 입력란에 하나로 남는다
+await caseOf('pick-in-picture-chat', async (page) => {
+  const made = await api.post('/api/agent-chats', { data: { rid: '_app', text: '노트 머리줄의 내보내기 메뉴가 화면 오른쪽에서 잘린다', mode: 'edit' } })
+  assert(made.ok(), 'The sandbox conversation was not made')
+  const { id } = (await made.json()).chat
+  for (let i = 0; i < 100 && (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.state !== 'idle'; i++) await page.waitForTimeout(150)
+  await page.goto(new URL(`#/agent/${id}`, base).href)
+  await page.locator('[data-ui="시안"] .ac-mockup-pic').first().click()
+  const side = page.locator('[data-ui="그림 대화"]')
+  await side.locator('textarea').waitFor()
+  await page.waitForTimeout(800)
+  const answer = side.locator('[data-ui="에이전트 답"] p').filter({ visible: true }).last()
+  await answer.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  // 늦게 뜬 그림이 줄을 밀 수 있다: 자리가 멈춘 뒤에 끈다
+  let b = null
+  for (let still = 0, i = 0; still < 4 && i < 50; i++) {
+    await page.waitForTimeout(100)
+    const now = await answer.boundingBox()
+    still = b && now && b.x === now.x && b.y === now.y ? still + 1 : 0
+    b = now
+  }
+  assert(b, 'The answer beside the picture is not on screen')
+  await page.mouse.move(b.x + 2, b.y + 10)
+  await page.mouse.down()
+  await page.mouse.move(b.x + 90, b.y + 10, { steps: 6 })
+  await page.mouse.up()
+  const menu = page.locator('[data-ui="고른 글 메뉴"]')
+  await menu.first().waitFor()
+  assert.equal(await menu.count(), 1, 'The conversation behind the picture also offers its menu')
+  await page.screenshot({ path: `${out}/pick-in-picture-chat-menu.png` })
+  await menu.locator('[data-ui="대화에 첨부"]').click()
+  const area = page.locator('[data-ui="고른 글 첨부 칸"] textarea')
+  await area.fill('이것도 통일하자')
+  await area.press('Meta+Enter')
+  await side.locator('[data-ui="첨부 칩"].has-note', { hasText: '이것도 통일하자' }).waitFor()
+  await page.locator('[data-ui="그림 크게 보기"] .gallery-head-side').getByRole('button', { name: '닫기', exact: true }).click()
+  await side.waitFor({ state: 'detached' })
+  const kept = page.locator('[data-ui="첨부 칩"].has-note', { hasText: '이것도 통일하자' })
+  await kept.waitFor()
+  assert.equal(await kept.count(), 1, 'The attachment did not stay once in the conversation')
+})
+
 process.exit(failed ? 1 : 0)

@@ -1581,6 +1581,12 @@ try {
     await page.route(/\/api\/agent-edits\/suggestions$/, (route) => { decided.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true } }) })
     await page.goto(`${base.href}#/library/t/graphcoloring`)
     const tag = page.locator('[data-ui="제안 표시"]').filter({ visible: true }).first()
+    // 한 문단에 제안이 둘이면(다른 대화의 새 문단, 12/27) 태그가 그 문단 뒤에 나란히 놓이고, 둘째를 눌러도 그 문단의 칠이 진해진다
+    await tag.waitFor()
+    const paragraph = page.locator('p:has(> [data-ns-id="sample-1"])')
+    assert.equal(await paragraph.locator('[data-ui="제안 표시"]').count(), 2, 'Two suggestions for one paragraph do not stand side by side')
+    await paragraph.locator('[data-ui="제안 표시"]').nth(1).click()
+    await paragraph.locator('[data-ns-id].on').waitFor()
     await tag.click()
     const rail = page.locator('[data-ui="오른쪽 레일"]')
     assert.equal(await rail.locator('button[data-mode="review"]').getAttribute('aria-pressed'), 'true', 'The suggestion tag did not open the edit review pane of the right rail')
