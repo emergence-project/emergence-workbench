@@ -369,6 +369,50 @@ await caseOf('add', mail.task, async (page, ui) => {
   assert.equal(v2.planBy, 'none')
 })
 
+// 수식이 든 글을 골라 대화에 붙이면 수식은 $TeX$로 간다 (12/28 피드백, selectedText.ts). 작업 문서 · 대화 · 작업물이 같은 함수를 쓴다
+await caseOf('pick-math', mail.task, async (page, ui) => {
+  const first = '간선은 $e \\le 3n-6$개를 넘지 않는다.', display = '$$\\sum_{v} \\deg v = 2e$$', last = '그래서 $\\delta \\le 5$이다.'
+  const text = `${first}\n\n${display}\n\n${last}`
+  const made = await post(`${R}/task-reports`, { title: '수식을 고를 작업', slug: 'pick-math', summary: '결론', process: text }, 'claude-code')
+  const { chat } = await post(`${base.href}api/agent-chats`, { rid, text, write: 'notes' })
+  await eventually(async () => (await (await fetch(`${base.href}api/agent-chats/${chat.id}`)).json()).chat.state === 'idle', '수식이 든 대화가 첫 차례를 마치지 않았다')
+  const output = '2026-11-30-kempe-sec2'
+  await page.route(`**/outputs/${output}/file*`, (r) => r.fulfill({ contentType: 'text/plain; charset=utf-8', body: text }))
+  const project = `#/r/${encodeURIComponent(rid)}`
+  /** 첫 문단의 「간선은」부터 끝 글까지 고르고 첨부 칸이 받은 글을 읽는다 */
+  const pick = async (box, end) => {
+    await box.locator('.katex-display').first().waitFor()
+    await box.evaluate((root, to) => {
+      const find = (word) => {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) { const at = (n.textContent ?? '').indexOf(word); if (at >= 0 && !n.parentElement?.closest('.katex')) return { n, at } }
+        throw new Error(`No text ${word}`)
+      }
+      const a = find('간선은'), b = find(to)
+      getSelection()?.setBaseAndExtent(a.n, a.at, b.n, b.at + to.length)
+      a.n.parentElement?.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }))
+    }, end)
+    await page.locator('[data-ui="고른 글 메뉴"] [data-ui="대화에 첨부"]').click()
+    await page.locator('[data-ui="고른 글 첨부 칸"]').waitFor()
+    return (await page.locator('.record-attached span[title^="간선은"]').getAttribute('title') ?? '').replace(/\n+/g, '\n')
+  }
+  const all = [first, display, last].join('\n')
+  for (const [name, hash, box] of [
+    ['task', `${project}/k/${made.taskId}`, ui('과정')],
+    ['chat', `#/agent/${chat.id}`, ui('내 지시').first()],
+    ['output', `${project}/outputs/${output}`, ui('작업물 탭').locator('.ob-scroll')],
+  ]) {
+    await page.goto('about:blank')
+    await page.goto(`${base.href}${hash}`)
+    assert.equal(await pick(box, '이다.'), all, `${name}: 고른 수식이 원문과 다르다`)
+    await page.screenshot({ path: path.join(out, `pick-math-${name}.png`) })
+  }
+  // 한 문장 안의 수식은 줄을 나누지 않는다
+  await page.goto('about:blank')
+  await page.goto(`${base.href}${project}/k/${made.taskId}`)
+  assert.equal(await pick(ui('과정'), '않는다.'), first)
+})
+
 await browser.close()
 for (const c of checks) console.log(`${c.ok ? 'ok' : 'FAIL'} ${c.name}`)
 assert(checks.length > 0, `Unknown or missing test case: ${process.env.RW_TEST_CASE ?? '(all)'}`)

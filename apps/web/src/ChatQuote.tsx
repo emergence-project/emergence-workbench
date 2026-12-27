@@ -12,6 +12,7 @@ import { useTaskScan } from './projectQueries'
 import { qk } from './queries'
 import { RecordMenu } from './RecordMenus'
 import { go } from './router'
+import { selectedText } from './selectedText'
 
 /** 대화 줄에서 끌어 고른 글 (뷰포트 좌표 x · y는 메뉴 자리) */
 interface Picked { x: number; y: number; text: string; mine: boolean; /** 에이전트의 답이면 그 답의 시각 (주장의 출처) */ at?: string }
@@ -28,7 +29,7 @@ function readPick(list: HTMLElement): Picked | null {
   const start = at(range.startContainer)
   const item = start?.closest('li')
   if (!item || start?.closest('.ac-items, .gallery') !== list || start.closest('button, input, textarea, [contenteditable="true"]')) return null
-  const text = s.toString().trim()
+  const text = selectedText(s)
   if (!text) return null
   const last = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0).at(-1) ?? range.getBoundingClientRect()
   return { x: last.right, y: last.bottom, text: text.slice(0, 4000), mine: item.classList.contains('ac-me'), ...(item.dataset.at && { at: item.dataset.at }) }

@@ -19,6 +19,7 @@ code:
   - apps/web/src/PagePick.tsx
   - apps/web/src/pickChat.ts
   - apps/web/src/pickedRange.ts
+  - apps/web/src/selectedText.ts
   - apps/web/src/pdfLayers.tsx
   - apps/server/src/comments.ts
   - apps/server/src/routes/comments.ts
@@ -31,6 +32,7 @@ code:
   - 하이라이트 네 색은 고른 글을 칠합니다.
   - 「대화에 첨부」와 「기록」은 고른 글 아래에 같은 모양의 칸을 엽니다(12/26). 칸은 적는 만큼 커지고, 화면 높이의 절반을 넘으면 안에서 스크롤합니다.
   - 「대화에 첨부」 칸에서 클립을 누르면 고른 글과 적은 말이 한 덩어리로 대화의 입력란에 붙습니다. 보내지는 않습니다. 받을 대화는 지금 열린 대화이고, 없으면 새 대화입니다. 칸 아래의 알약에서 이 프로젝트의 다른 대화로 바꿉니다. 프로젝트에서 연 개념노트의 글도 옆에 있는 그 프로젝트의 대화에 붙습니다.
+  - 고른 글에 든 수식은 어느 화면에서나 `$TeX$`로 붙습니다(12/28). 일부만 고른 수식도 통째로 붙습니다. PDF의 글은 보이는 글자 그대로입니다.
   - 「기록」 칸에서는 할 일, 메모, 질문 가운데 하나로 남깁니다. `@codex`처럼 에이전트를 부르면 알약이 되고 종류가 질문이 됩니다. 남겨도 오른쪽에 열린 것은 바뀌지 않고, 「기록에 남김 · 보기」만 잠깐 보입니다.
 - 프로젝트의 대화에서 글을 골라도 「대화에 첨부」와 「기록」이 뜹니다. 「기록」은 고른 글과 적은 말을 그 대화의 링크와 함께 이 프로젝트의 기록에 남깁니다. 색은 없습니다.
 - 작업물의 글과 라이브러리 · 중앙 · 앱 고치기 · 토론의 대화에서 글을 고르면 같은 칸의 「대화에 첨부」가 뜹니다. 「기록」은 없습니다.
@@ -94,6 +96,7 @@ code:
   - The four highlight colors color the selected text.
   - "Attach to chat" and "Record" open a box of the same shape below the selected text (12/26). The box grows with the text, and scrolls inside after half the height of the screen.
   - In the "Attach to chat" box, the clip attaches the selected text and the user's words to the input of a conversation as one piece. Nothing is sent. The conversation is the one that is open, or a new one if none is open. The pill at the bottom of the box changes it to another conversation of this project. Text from a concept note opened in a project also goes to that project's conversation beside it.
+  - A formula in the selected text is attached as `$TeX$` on every screen (12/28). A formula that is only partly selected is attached whole. Text from a PDF stays as the visible characters.
   - In the "Record" box, the user leaves a to-do, a memo or a question. Calling an agent, such as `@codex`, turns into a pill and makes the record a question. What is open on the right does not change, and only "Saved to records · View" shows for a moment.
 - Selecting text in a project's conversation also offers "Attach to chat" and "Record". "Record" keeps the selected text and the user's words in the records of the project, with a link to the conversation. It has no color.
 - Selecting text in an output, or in a conversation of the library, Central, app fixing or a debate, offers "Attach to chat" with the same box. "Record" is not there.
