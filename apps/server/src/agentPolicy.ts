@@ -13,7 +13,7 @@ import { protectedAsk, type ProtectedCtx } from './protectedList.js'
 import { judgeResearchWrite } from './agentResearchWrite.js'
 import { sharedDeny, withSharedNote } from './appSharedFile.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
-import { outsideRead, placer, readRoots, realPlace, wallDenied, wallGlob, writePlace } from './agentPlaces.js'
+import { outsideRead, placer, readRoots, realPlace, wallDenied, wallGlob, within, writePlace } from './agentPlaces.js'
 import { lockedWrite } from './agentLockedWrite.js'
 import { onlyMentions } from './agentOnlyMentions.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
@@ -434,12 +434,17 @@ function judgeCommand(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
 /** 방금 쓴 임시 파일을 치우는 rm 을 빼고 볼지 (chat-cleanup.ts): 읽기 전용 대화에서는 빼지 않는다. 빼면 줄이 「실행」이 되어 편집 · 삭제 막기를 지나간다 (12/1 검토) */
 const fresh = (ctx: PolicyCtx) => (ctx.write === 'read' ? {} : { exists })
 const readOnlyDeny = (more = ''): Verdict => ({ kind: 'deny', reason: t('읽기만 하는 대화라 고치지 않습니다', 'This conversation is read-only'), message: 'This conversation is read-only: do not change, move or delete files. Tell the user what you would change instead.' + more })
+/** 임시 파일의 실제 자리. 대화의 폴더 안이면 null (폴더의 경로가 디스크와 다른 대소문자로 적혔어도, 12/28 검토) */
+function tempPlace(ctx: PolicyCtx, file: string): string | null {
+  const at = realPlace(file.replace(/^\$\{?TMPDIR\}?/, process.env.TMPDIR ?? ''))
+  return at && [ctx.repo, ...ctx.readable].some((r) => within(at, realPlace(path.resolve(r)) ?? r)) ? null : at
+}
 function commandCore(ctx: PolicyCtx, cmd: string, summary: string): Verdict {
   const gated = ctx.mode === 'plan' && !ctx.planOk
   const where = { cwd: ctx.repo, home: os.homedir(), inside: placer([ctx.repo, ...ctx.readable]), slashes: true, keepEdit: ctx.write === 'read' || gated, ...fresh(ctx) } // keepEdit: 막던 편집이 묻기로 풀리지 않게 (명세 127(.agents/specs/archive/127-shell-reading-rest.md))
   const kind = commandKind(cmd, where)
   // 읽기 전용: 읽기 줄의 출력을 임시 파일에 받는 것은 읽기다 (12/28): 거절 글과 소개가 그렇게 하라고 안내한다. 다른 편집이 하나라도 있으면 전처럼 막는다
-  const does = ctx.write === 'read' && !gated && kind === 'edit' && readsToTemp(cmd, where, (f) => realPlace(f.replace(/^\$\{?TMPDIR\}?/, process.env.TMPDIR ?? ''))) ? 'read' : kind, auto = ctx.auto?.() ?? autoOf({ write: ctx.write, mode: ctx.mode }), what = clip(cmd, 80)
+  const does = ctx.write === 'read' && !gated && kind === 'edit' && readsToTemp(cmd, where, (f) => tempPlace(ctx, f)) ? 'read' : kind, auto = ctx.auto?.() ?? autoOf({ write: ctx.write, mode: ctx.mode }), what = clip(cmd, 80)
   if (ctx.mode === 'auto' && ctx.write !== 'read') return autoCore(ctx, cmd, summary)
   // 읽기 전용: 새 자리와 주고받는 git 가운데 저장소를 바꾸는 것(설정 쓰기 · 원격 정하기 · 받기)은 그 git 때문에 밖이 되어도 전처럼 막는다 (11/27 검토)
   if (ctx.write === 'read' && does === 'outside' && GIT_REPO_WRITE.test(cmd) && commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true }) === 'outside') return readOnlyDeny()

@@ -67,6 +67,7 @@ describe('읽기 전용 대화의 명령', () => {
     const tmp = fs.realpathSync(process.env.TMPDIR ?? '/tmp'), slashTmp = fs.realpathSync('/tmp')
     if (process.env.TMPDIR) for (const c of [{ ...run, repo: tmp }, { ...run, readable: [tmp] }]) for (const cmd of ['git log > $TMPDIR/n.md', 'git log | tee "${TMPDIR}/n.md"']) expect(bash(c, cmd).kind, cmd).toBe('deny')
     for (const cmd of ['git log > /tmp/n.md', 'git log | tee /tmp/n.md']) expect(bash({ ...run, repo: slashTmp }, cmd).kind, cmd).toBe('deny')
+    if (process.platform === 'darwin') for (const repo of ['/private/TMP', '/Private/tmp']) expect(bash({ ...run, repo }, 'git log > /tmp/n.md').kind, repo).not.toBe('allow')
     for (const cmd of ['echo x > $TMPDIR/CLAUDE-settings-1.json', 'echo x | tee /tmp/Claude-x', 'echo x > /tmp/RW-x']) expect(bash(run, cmd).kind, cmd).toBe('deny')
   })
   it('읽기만 묻는 대화는 임시 파일에 받는 읽기도 묻고, 계획 승인 전은 전처럼 막는다', () => {
