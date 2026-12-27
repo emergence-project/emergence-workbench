@@ -131,9 +131,10 @@ export class MemoryGauge {
   }
 }
 
-/** 줄 선 까닭 한 문장 (작업 현황의 「지금」). 까닭을 모르면 자리가 나면 */
-export function queueLine(why: QueueWhy | undefined): string {
+/** 줄 선 까닭 한 문장 (작업 현황의 「지금」). restart = 업데이트로 다시 시작하기를 기다림 (화면 입력란과 같은 말). 까닭을 모르면 자리가 나면 */
+export function queueLine(why: QueueWhy | 'restart' | undefined): string {
   switch (why) {
+    case 'restart': return t('업데이트 기다림이 끝나면 시작합니다', 'Starts once the update wait is over')
     case 'memory': return t('메모리에 여유가 생기면 시작합니다', 'Starts when enough memory is free')
     case 'cpu': return t('CPU에 여유가 생기면 시작합니다', 'Starts when the CPU is less busy')
     case 'limit': return t('동시 실행 수가 차서, 하나가 끝나면 시작합니다', 'The number you set is reached: starts when one finishes')
