@@ -99,6 +99,8 @@ describe('격리가 걸린 앱 고치기 대화 (명세 58)', () => {
     ...["printf -v 'b['$\\('git push .)]' x", "printf '%d' 'path['$\\('git push .)]'", "[ 'path['$\\('git push .)]' -eq 0 ]", "test -v 'path['$\\('git push .)]'", "printf -v \"b[\\$(git push .)]\" x", "printf -v 'b[$''(git push .)]' x"]
       .flatMap((c) => [c, `ls && ${c}`, `echo a; ${c}`, `echo a\n${c}`, `ls | ${c}`, `for i in 1; do ${c}; done`, `ls # it's\n${c} # '`]),
     // $ 가 든 줄은 따옴표 안이어도 받지 않는다: 떨어져 적힌 글이 zsh 의 첨자 안에서 이어질 수 있다 (12/27 검토)
+    // 공용 목록이 놓치는 꼴: 하위 명령까지 정한 것만 받는다 (12/27 검토)
+    'git grep -n5O "git push"', "git grep -5Osh 'git push'", 'git grep "git push"', "find . -exec git grep -5Osh 'git push' \\;", 'find . -name x -exec cat "git push" \\;', 'echo "git push"; git -C p* log HEAD:x', 'echo "git push"; git -C .\f-C push log', 'gh api repos/a/b/pulls/1/merge -H "X-HTTP-Method-Override: PUT"', 'git add -p && git commit -m "git push"', `echo git push ${'/.codex'.repeat(30000)}`,
     "echo 'a['\\$\\('git push .)]' ; echo $PWD[_]", 'echo "git push" $PWD', "grep 'git push$' a.md", "echo 'git push' *(e:'git push .':)", "echo 'git push' =(git push .)",
     "'printf' -v 'b['$\\('git push .)]' x", "pri\\ntf -v 'b['$\\('git push .)]' x", "pri\\\nntf -v 'b['$\\('git push .)]' x", "2>/dev/null printf -v 'b['$\\('git push .)]' x", "for x in '$'; do printf -v \"b[$x(git push .)]\" y; done"]
   const GH = ['gh pr merge 1', 'gh pr merge 1 --admin --squash', 'gh pr create --fill', 'gh api -X DELETE repos/a/b/git/refs/heads/main', 'gh repo clone a/b', 'gh release create v1', 'gh workflow run x']

@@ -94,6 +94,7 @@ describe.skipIf(process.platform === 'win32')('막힌 답의 한 줄 (명세 138
     // 찾는 말 · 커밋 글에 든 낱말은 돈 명령이 아니다: 막힌 폴더를 알린다
     for (const c of ['grep -rn "git push" /far/a.md', 'cat /far/a.md; echo "gh pr merge"', 'git commit -m "gh pr merge"']) { const r = await say('app', c, far); expect(r, c).toContain('env_request'); expect(r, c).not.toMatch(/app_\w+|gh_read/) }
     expect(await say('app', 'for i in 1; do GH_PAGER=cat gh pr view 3; done', gh)).toContain('gh_read')
+    for (const c of ['/usr/bin/git push origin x', '(git push origin x)', 'if git push; then echo; fi']) expect(await say('app', c, login), c).toContain('app_submit')
     expect(await say('project', 'git clone https://github.com/a/b', login)).toBeUndefined()
     expect(await say('project', 'cat /far/a.md', far)).toMatch(/refused \/far\/a\.md.*want "read"/)
     expect(await say('project', 'touch x', `touch: ${lib}/x: Operation not permitted`)).toMatch(/want "write" \(/)

@@ -38,8 +38,8 @@ const APP_TOOLS: Record<BlockedKind, readonly (readonly [RegExp, string])[]> = {
 }
 /** 줄에서 git · gh 를 돌리는 조각만: 찾는 말이나 커밋 글에 든 낱말로 엉뚱한 도구를 권하지 않는다 (12/27 검토) */
 const ranGit = (command: string): string[] => shellSegments(command).map((s) => {
-  const w = shellWords(s), at = w.findIndex((x) => !/^(?:[A-Za-z_]\w*=.*|do|then|else|time)$/s.test(x))
-  return /^(?:git|gh)$/.test(w[at] ?? '') ? w.slice(at).join(' ') : ''
+  const w = shellWords(s.replace(/^[\s({!]+|[\s)}]+$/g, '')), at = w.findIndex((x) => !/^(?:[A-Za-z_]\w*=.*|do|then|else|if|while|until|time|sudo)$/s.test(x)), prog = path.basename(w[at] ?? '')
+  return /^(?:git|gh)$/.test(prog) ? [prog, ...w.slice(at + 1)].join(' ') : ''
 }).filter(Boolean)
 
 /** 보일 수 있는 경로 꼴만: 제어 문자 · 보이지 않는 글자가 들었거나 너무 길면 자리로 보지 않는다 */
