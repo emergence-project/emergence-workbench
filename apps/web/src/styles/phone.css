@@ -268,14 +268,14 @@ select.ph-memo-project { font-size: var(--fs-md); }
 /* 손가락으로 누르는 범위 (12/26): 크기 한 벌(맨 위)로 단추가 이미 크다. 글 속의 작은 단추와 보조 단추만 둘레의 빈 곳까지 눌리게 한다.
    --tap은 위 · 오른쪽 · 아래 · 왼쪽으로 넓히는 만큼. 옆 단추의 보이는 모양은 덮지 않는다 */
 @media (max-width: 600px) {
-  :where(.icon-btn.sm, .btn.sm, .kc-star, .wg-more, .lh-h-link, .fbp-sort, .tag > button, :is(.ov-head, .kcard-bot) button.a, .segmented.small > button, .pop-chip, .ac-group-name, .ac-line-link, .cn-sim-name, .ac-pop-btn, .ac-send, .ac-proc-toggle, .ac-edit-go, .ph-more, .tk-next-own, .note-status-control, .fbp-rest > button, .ov-loose, h2 > button.a, .ws-tab .x) { position: relative; }
-  :is(.icon-btn.sm, .btn.sm, .kc-star, .wg-more, .lh-h-link, .fbp-sort, .tag > button, :is(.ov-head, .kcard-bot) button.a, .segmented.small > button, .pop-chip, .ac-group-name, .ac-line-link, .cn-sim-name, .ac-pop-btn, .ac-send, .ac-proc-toggle, .ac-edit-go, .ph-more, .tk-next-own, .note-status-control, .fbp-rest > button, .ov-loose, h2 > button.a, .ws-tab .x)::after { content: ''; position: absolute; inset: var(--tap, -4px); }
+  :where(.icon-btn.sm, .btn.sm, .kc-star, .wg-more, .lh-h-link, .fbp-sort, .tag > button, .kcard-bot button.a, .segmented.small > button, .pop-chip, .ac-group-name, .ac-line-link, .cn-sim-name, .ac-pop-btn, .ac-send, .ac-proc-toggle, .ac-edit-go, .ph-more, .tk-next-own, .note-status-control, .fbp-rest > button, .ov-loose, :is(h1, h2) > button.a, .ws-tab .x) { position: relative; }
+  :is(.icon-btn.sm, .btn.sm, .kc-star, .wg-more, .lh-h-link, .fbp-sort, .tag > button, .kcard-bot button.a, .segmented.small > button, .pop-chip, .ac-group-name, .ac-line-link, .cn-sim-name, .ac-pop-btn, .ac-send, .ac-proc-toggle, .ac-edit-go, .ph-more, .tk-next-own, .note-status-control, .fbp-rest > button, .ov-loose, :is(h1, h2) > button.a, .ws-tab .x)::after { content: ''; position: absolute; inset: var(--tap, -4px); }
   :where(.icon-btn.sm) { --tap: -4px -1px; }
   :where(.btn.sm, .segmented.small > button) { --tap: -5px 0px; }
-  :where(.wg-more, .lh-h-link, .fbp-sort, .ov-head button.a) { --tap: -12px -4px; }
+  :where(.wg-more, .lh-h-link, .fbp-sort) { --tap: -12px -4px; }
   :where(.ac-line-link, .ac-proc-toggle, .ac-edit-go, .ph-more, .cn-sim-name, .fbp-rest > button, .ov-loose) { --tap: -11px -4px; }
   :where(.ac-group-name, .tk-next-own, .note-status-control) { --tap: -8px 0px; }
-  :where(h2 > button.a) { --tap: -8px -4px; }
+  :where(:is(h1, h2) > button.a) { --tap: -8px -4px; }
   :where(.ws-tab .x) { --tap: -7px -6px; }
   :where(.kcard-bot button.a) { --tap: -6px -2px; }
   :where(.tag > button) { --tap: -6px -5px; }
@@ -294,8 +294,6 @@ select.ph-memo-project { font-size: var(--fs-md); }
   .ac-pop-btn { overflow: clip visible; }
   /* 토글: ::after는 손잡이라 ::before로 */
   .switch::before { content: ''; position: absolute; inset: -14px -8px; }
-  /* 「모두 보기 ›」는 넘침을 자르는 칸이라 안쪽 여백으로 */
-  .now-all { padding-block: 9px; margin-block: -9px; }
   /* 할 일 완료 칸: 줄 높이와 앞뒤 여백을 다 쓴다 */
   .now-done { display: grid; place-items: center; align-self: stretch; width: auto; margin: -6px calc(-1 * var(--sp-2)); }
 }
