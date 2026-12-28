@@ -44,8 +44,9 @@ export function xargsInner(args: string[], long = false): string[] {
   for (let i = 0; i < head.length; i++) {
     const a = head[i]!
     if (/^(-[0rtpx]*[IJi]|--replace)/.test(a)) undone = false
-    else if (/^(-[0rtpx]*[Ll]|--max-lines)/.test(a)) undone = true
-    else { const n = /^(?:-[0rtpx]*n|--max-args)=?(.*)$/.exec(a); if (n && (n[1] || head[i + 1]) !== '1') undone = true }
+    else if (/^(-[0rtpx]*[Ll]|--max-l)/.test(a)) undone = true
+    // 긴 옵션은 줄여 써도 받는다 (--max-a=2 · --max-l=1)
+    else { const n = /^(?:-[0rtpx]*n|--max-a[a-z]*)=?(.*)$/.exec(a); if (n && (n[1] || head[i + 1]) !== '1') undone = true }
     // 값을 받는 옵션의 값은 건너뛴다: xargs -E -Izzz 의 -Izzz 는 -E 의 값이다 (넷째 검토)
     if (a === '-I' || a === '-J' || (long && /^-[0rtpx]+[IJ]$/.test(a))) { repl = head[i + 1]; bsd = a.endsWith('J'); i++ }
     else if (/^-[nPLsdEaRS]$/.test(a) || (long && (XARGS_LONG_VALUE.test(a) || /^-[0rtpx]+[nPLsdEaRS]$/.test(a)))) i++

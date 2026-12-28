@@ -206,7 +206,8 @@ describe('xargs 가 붙이는 낱말로 파일을 쓰는 읽는 프로그램', (
   })
   it('-I 를 푸는 뒤의 -n 2 · -L · -l(GNU)과 똑같은 낱말이 없는 -J(BSD)는 끝에 붙는다고 본다', () => {
     for (const c of ['echo -o n.md | xargs -I{} -n2 sort a.md', 'echo -o n.md | xargs -I{} -n 2 sort a.md', 'echo -o n.md | xargs -I{} -L1 tree', 'echo -i .a=1 n.yml | xargs -i -n3 yq', 'echo n.md | xargs -I{} --max-args=2 uniq a.md',
-      'echo n.md | xargs -I{} --max-args 2 uniq a.md', 'echo n.md | xargs -I {} -0n 2 uniq a.md', 'echo -o n.md | xargs -J % sort a%', 'echo --hard | xargs -I{} -n2 git reset']) expect(unread(c), c).toBeDefined()
+      'echo n.md | xargs -I{} --max-args 2 uniq a.md', 'echo n.md | xargs -I {} -0n 2 uniq a.md', 'echo -o n.md | xargs -J % sort a%', 'echo --hard | xargs -I{} -n2 git reset',
+      'echo -o n.md | xargs -I{} --max-a=2 sort a.md', 'echo -o n.md | xargs -I{} --max-l=1 sort a.md']) expect(unread(c), c).toBeDefined()
     for (const c of ['ls | xargs -I{} -n1 sort dir/{}', 'ls | xargs -I{} -n 1 pdftotext {} -', 'ls | xargs -L1 -I{} pdftotext {} -', 'ls | xargs -n 2 -I{} uniq {}']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
   })
   it('바로 적은 쓰기는 전처럼 편집이다', () => {
