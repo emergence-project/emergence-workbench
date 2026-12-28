@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
 import { api, APP_RID, CENTRAL_RID, DEBATE_RID, type Chat } from './api'
 import { useProjects } from './AgentChatParts'
-import { feedbackSummary } from './feedbackFormat'
+import { oneLineText } from './docPreviewText'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { openRecordBeside } from './openRecord'
@@ -67,7 +67,7 @@ const Origin = ({ mark, name, tip, onClick }: { mark: ReactNode; name: string; t
 function FeedbackSource({ id }: { id: string }) {
   const f = useQuery({ queryKey: qk.feedbackAll, queryFn: () => api.feedbackAll() }).data?.entries.find((e) => e.key === id)
   const at = `${t('피드백', 'Feedback')} · ${feedbackAt(id)}`
-  return <Origin mark={Icon.feedback} name={(f && feedbackSummary(f.status?.clean ?? f.text)) || at} tip={at} onClick={() => go({ page: 'feedback', key: id })} />
+  return <Origin mark={Icon.feedback} name={(f && oneLineText(f.status?.clean ?? f.text)) || at} tip={at} onClick={() => go({ page: 'feedback', key: id })} />
 }
 
 function MainSource({ rid, id, title }: { rid: string; id: string; title: string }) {
@@ -81,5 +81,5 @@ function RecordSource({ chat, record }: { chat: Chat; record: NonNullable<Chat['
   if (!file || !c) return <>{t('기록의 질문 · 지시', 'Record questions and instructions')}</>
   const place = file.target === 'project' ? t('이 프로젝트', 'This project') : recordTitleLabel(file.title).replace(/^(노트 |Note: )/, '')
   const kind = recordKind(c) === '지시' ? t('기록의 지시', 'Record instruction') : t('기록의 질문', 'Record question')
-  return <Origin mark={Icon.comment} name={feedbackSummary(c.body) || place} tip={`${kind} · ${place}`} onClick={() => openRecordBeside(chat.rid, file, c.id, chat.id)} />
+  return <Origin mark={Icon.comment} name={oneLineText(c.body) || place} tip={`${kind} · ${place}`} onClick={() => openRecordBeside(chat.rid, file, c.id, chat.id)} />
 }
