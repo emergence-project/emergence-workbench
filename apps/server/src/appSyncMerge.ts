@@ -116,6 +116,8 @@ async function restoreOld(root: string, dir: string, head: string, main: string)
   for (const f of loose) {
     const was = await entryOf(root, base, f), [mode = '', type] = was.split(' ')
     if (was !== await entryOf(root, head, f) || (was && (type !== 'blob' || mode === LINK))) continue
+    // 윗폴더가 링크면 작업 폴더 밖에 쓰게 된다
+    if (f.split('/').some((_, i, all) => i > 0 && fs.lstatSync(path.join(dir, ...all.slice(0, i)), { throwIfNoEntry: false })?.isSymbolicLink())) continue
     const there = fs.lstatSync(path.join(dir, f), { throwIfNoEntry: false }), text = readIn(dir, f)
     if (there ? !text || !(await onceInMain(root, base, f, text)) : !was) continue
     await git(dir, ['reset', '--quiet', 'HEAD', '--', `:(literal)${f}`])

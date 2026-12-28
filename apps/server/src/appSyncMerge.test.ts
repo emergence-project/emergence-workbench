@@ -275,6 +275,14 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       expect([read(SKILL), read('a.txt')]).toEqual(['mine\n', '1\n2\n3\n'])
     })
 
+    it.skipIf(process.platform === 'win32')('보호 파일의 윗폴더를 밖으로 가는 링크로 바꿔 놓으면 폴더 밖에 쓰지 않는다', async () => {
+      const out = path.join(base, 'outside')
+      fs.mkdirSync(out)
+      fs.rmSync(path.join(dir, '.agents/skills/a'), { recursive: true }); fs.symlinkSync(out, path.join(dir, '.agents/skills/a'))
+      expect(await mergeMain(root, dir)).toEqual({ state: 'already', files: [] })
+      expect(fs.readdirSync(out)).toEqual([])
+    })
+
     it('브랜치가 커밋으로 바꾼 보호 파일은 맞추지 않는다', async () => {
       main({ [SKILL]: 'two\n' }); g(dir, 'merge', '-q', '--ff-only', 'refs/remotes/origin/main')
       commit(dir, { [SKILL]: 'mine\n' })
