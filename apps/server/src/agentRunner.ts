@@ -32,7 +32,7 @@ import { claudeEnv, claudeExecutable, claudeRevision } from './ask.js'
 import { skillsPluginDir, userConnectors } from './agentExtras.js'
 import type { HookCallback, McpServerConfig } from '@anthropic-ai/claude-agent-sdk'
 import { aboutNotifier } from './aboutGuide.js'
-import { gitIdentityEnv } from './git.js'
+import { agentGitEnv } from './git.js'
 import crypto from 'node:crypto'
 import { Unread } from './agentInbox.js'
 import { noteClaudeLimit, usageLimits, type Limits } from './agentLimits.js'
@@ -338,7 +338,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           return d.allow ? { behavior: 'allow', updatedInput: d.input ?? toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,
-        env: envFor({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(input.cwd), ...(sandbox && leanDir && cacheEnv(leanDir)) }, { ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }), ...(wall?.temp && { CLAUDE_CODE_TMPDIR: wall.temp }) }),
+        env: envFor({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...agentGitEnv('count'), ...(sandbox && leanDir && cacheEnv(leanDir)) }, { ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }), ...(wall?.temp && { CLAUDE_CODE_TMPDIR: wall.temp }) }),
         ...executable(),
       },
     })

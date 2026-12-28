@@ -15,7 +15,7 @@ import { currentCode } from '@rw/core'
 import type { ModelChoice } from '@rw/core/contract/agentChats'
 import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type ToolDecision, type Turn } from './agentChats.js'
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
-import { gitIdentityEnv } from './git.js'
+import { agentGitEnv } from './git.js'
 import { noteUnboxed } from './appHistory.js'
 import { ensureCodexAcp } from './codexAcp.js'
 import { ownChild, stopChildSurely } from './childStop.js'
@@ -221,7 +221,7 @@ function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, config
   }
   // 앱을 고치는 Codex는 앱 밖과 같이 작업 폴더의 AGENTS.md · .agents/를 스스로 읽는다. 앱 저장소에서 도는 다른 대화(중앙 등)는 개발 지침을 읽지 않는다 (명세 133, codexCli.ts)
   const guide = spec.id === 'codex' && !appChat ? codexAppGuideConfig(cwd) : undefined
-  return ownChild(spawn(cmd.file, cmd.args, { cwd, env: acpEnv({ ...gitIdentityEnv(cwd), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true }))
+  return ownChild(spawn(cmd.file, cmd.args, { cwd, env: acpEnv({ ...agentGitEnv('parameters'), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true }))
 }
 
 /** Codex: codex는 있는데 연결부를 아직 받지 않았으면 받고 띄운다 (codexAcp.ts, 시험의 가짜 에이전트는 건너뜀) */
@@ -305,7 +305,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     await ready(spec, configDir)
     // Codex: 환경의 범위로 격리한다 (명세 138, codexBox.ts). 앱이 고정한 연결부일 때만. 확인하지 못하면 전의 길로 열고 격리되었다고 알리지 않는다
     const cmd = spec.id === 'codex' && configDir ? acpCommand(spec, configDir) : undefined
-    const got = cmd?.bundled && cmd.env?.CODEX_PATH && configDir ? await codexBoxFor(input, configDir, cmd.env.CODEX_PATH, acpEnv({ ...gitIdentityEnv(input.cwd), ...input.env })) : undefined
+    const got = cmd?.bundled && cmd.env?.CODEX_PATH && configDir ? await codexBoxFor(input, configDir, cmd.env.CODEX_PATH, acpEnv({ ...agentGitEnv('parameters'), ...input.env })) : undefined
     const box = got?.box
     let why = got?.why
     if (box) {
