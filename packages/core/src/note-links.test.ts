@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { appLinkTarget, markdownHrefs, pathLinkTarget } from './note-links.js'
+import { appAddressOf, appLinkTarget, markdownHrefs, pathLinkTarget, rewriteNoteLinks } from './note-links.js'
+
+describe('노트 글의 링크 바꾸기 (노트 옮기기 · 제목 바꾸기, 12/28)', () => {
+  const swap = (body: string) => rewriteNoteLinks(body, {
+    wiki: (l) => (l.name === '옛' ? `[[새${l.section}|${l.alias ?? l.name}]]` : null),
+    href: (h) => (h === 'old.md' ? 'new (1).md' : null),
+  })
+  it('고른 링크만 바꾸고 나머지 글자는 그대로 둔다', () => {
+    expect(swap('앞 [[옛]] · [[옛|보이는 글]] · [[다른]]  \n[a](old.md) [b](keep.md)\r\n')).toBe('앞 [[새|옛]] · [[새|보이는 글]] · [[다른]]  \n[a](<new (1).md>) [b](keep.md)\r\n')
+  })
+  it('코드와 숨긴 메모 안은 건드리지 않는다', () => {
+    const kept = '`[[옛]]`\n```md\n[[옛]] [a](old.md)\n```\n<!-- [[옛]] -->\n'
+    expect(swap(kept)).toBe(kept)
+  })
+  it('만든 앱 주소는 다시 같은 곳으로 읽힌다', () => {
+    for (const to of [{ kind: 'note', rid: 'p', file: 'workbench/notes/a (1)/note.md' }, { kind: 'concept', id: 'concepts/Kempe chain' }] as const) expect(appLinkTarget(appAddressOf(to))).toEqual(to)
+  })
+})
 
 describe('노트 글의 링크가 가리키는 것', () => {
   it('[이름](주소)만 읽는다: 그림 · 코드 · 숨긴 메모는 뺀다', () => {

@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import { projectStamp } from './projectReadCache.js'
 import path from 'node:path'
+import { titleLinks } from './noteTitleLinks.js'
 import { appLinkTarget, markdownHrefs, pathLinkTarget, sameNoteFile, topicKey, type BlockStatus, type NoteLinkTarget } from '@rw/core'
 import YAML from 'yaml'
 import { hashOf, writeAtomic } from './fsutil.js'
@@ -166,7 +167,7 @@ export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch
   if (typeof file !== 'string' || !file) throw new WorkbenchError(400, t('file(노트 본문 파일, 저장소 기준)이 필요함', 'file (the note body file, relative to the repository) is required'))
   if (!patch || typeof patch !== 'object') throw new WorkbenchError(400, t('patch가 필요함', 'patch is required'))
   const topics = readTopics(wb)
-  const src = findSource(noteSources(wb), file)
+  const all = noteSources(wb), src = findSource(all, file)
   if (!src) throw new WorkbenchError(404, t(`노트가 아님: ${file}`, `Not a note: ${file}`))
   if (baseHash !== undefined && baseHash !== null && baseHash !== src.row.hash) {
     throw new ConflictError(t('다른 곳에서 노트가 바뀌어 고치지 않았음', 'The note changed elsewhere, so it was not edited'), src.row.hash)
@@ -211,6 +212,7 @@ export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch
   {
     // 주인 주제가 바뀌면 폴더부터 옮긴다 (같은 이름의 폴더가 있으면 아무것도 고치지 않고 멈춘다)
     if (nextTopics) src.row.file = placeNoteFolder(wb, src.row.file, nextTopics[0])
+    const links = title !== undefined && title !== src.row.title ? titleLinks(all, src.row.file, title) : []
     const yamlFile = path.join(repo, path.dirname(src.row.file), 'note.yaml')
     const text = fs.existsSync(yamlFile) ? fs.readFileSync(yamlFile, 'utf8') : ''
     const doc = text ? YAML.parseDocument(text) : new YAML.Document({})
@@ -230,11 +232,19 @@ export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch
     if (review !== undefined) setReview(doc, review, splitFrontmatter(src.body).body)
     const out = doc.toString({ lineWidth: 0 })
     if (out !== text) writeAtomic(yamlFile, out)
+    // 그 제목으로 이은 링크도 새 제목으로. 잠긴 노트와 그사이 바뀐 노트는 그대로 둔다
+    for (const n of links) {
+      const abs = path.join(repo, n.file)
+      if (!n.locked && fs.readFileSync(abs, 'utf8') === n.raw) writeAtomic(abs, n.next)
+    }
   }
   const row = listNotes(wb, true).find((r) => r.file === src.row.file)
   if (!row) throw new WorkbenchError(500, t('고친 노트를 다시 읽지 못함', 'Could not read the edited note again'))
   return row
 }
+
+/** 제목을 바꾸기 전에: 링크를 고치지 못할 잠긴 노트 수 */
+export const lockedTitleLinks = (wb: Workbench, file: string, title: string): number => titleLinks(noteSources(wb), file, title.replace(/\s+/g, ' ').trim()).filter((n) => n.locked).length
 
 /**
  * 주제 폴더 배치에서 연구노트 폴더를 주인 주제의 폴더(workbench/topics/<주제>/)로, 주제가 없거나 그 주제의 폴더가 없으면 notes/로 옮긴다.

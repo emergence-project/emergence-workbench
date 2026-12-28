@@ -114,6 +114,7 @@ import './styles/output-tab.css'
 import './styles/agent-question.css'
 import './styles/agent-chats-page.css'
 import './styles/app-docs.css'
+import './styles/move-note.css'
 
 applyUi(cachedUi())
 watchTips()
