@@ -57,6 +57,17 @@ describe('개념노트의 새 글은 단위마다 제안 하나', () => {
     expect(body().trim()).toBe(P.join('\n\n'))
   })
 
+  it('답을 쓰는 사이 고친 글로 승인한 뒤 같은 성질이 늦게 와도 본문은 그대로이고 제안으로만 남는다 (12/28)', async () => {
+    await fill()
+    const [s] = await list(), mine = '1. **Monotone.** My words.\n\n**Proof.** pa ∎'
+    expect(await take(s!.id, { text: `## Properties\n\n${mine}`, seen: s!.after })).toBe(200)
+    const saved = read()
+    expect(saved).toContain(mine)
+    expect(await write([{ old: mine, new: `${mine}\n\n1. **Monotone.** Late.\n\n**Proof.** late ∎` }])).toMatchObject({ suggested: 1 })
+    expect(await write([{ old: 'My words.', new: 'Late words.' }])).toMatchObject({ suggested: 1 })
+    expect(read()).toBe(saved)
+  })
+
   it('나눠 보내도 앞의 제안이 남고, 같은 이름을 다시 보내면 갈음한다', async () => {
     for (const p of P) await write([{ old: '## Properties', new: `## Properties\n\n${p}` }])
     expect((await list()).map((s) => s.after.slice('## Properties\n\n'.length))).toEqual(P)

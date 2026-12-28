@@ -1,8 +1,9 @@
-// 에이전트용 입구(mcp.ts)의 주제 도구 (12/14 피드백 14:38 「프로젝트 안 하위 항목은 그 프로젝트 에이전트가」): topic_new · note_topics · note_info,
+// 에이전트용 입구(mcp.ts)의 주제 도구 (12/14 피드백 14:38 「프로젝트 안 하위 항목은 그 프로젝트 에이전트가」): topic_new · note_topics · note_info · concept_link,
 // 그리고 note_new가 함께 쓰는 노트 주제 정하기. 화면의 주제 만들기 · 노트 머리말 고치기와 같은 API만 부른다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { TOPIC_DESCRIPTION_MAX } from '@rw/core'
+import { ConceptsLinked } from '@rw/core/contract/library'
 import { NOTE_CATEGORIES, NoteList } from '@rw/core/contract/notes'
 import type { Text } from './mcp.js'
 
@@ -71,6 +72,19 @@ export function registerTopicTools(server: McpServer, o: {
     if (taken.length) return fail(`Not changed: already written by someone: ${taken.join(', ')}. This tool fills only empty fields. Tell the user what you would change`)
     const r = await write(`/api/researches/${enc(rid)}/notes/head`, { file, patch: { ...(kind && { kind }), ...(description && { description }) }, baseHash: row.hash }, 'PATCH')
     return r.ok ? text(`Filled ${[kind && `kind: ${kind}`, description && 'description'].filter(Boolean).join(', ')} of ${file}`) : r.error
+  })
+
+  // 개념노트를 프로젝트에 잇기 (12/28 피드백 21:39): 링크 더하기라 카드가 없다. 끊기는 화면에서 사용자만 한다
+  server.registerTool('concept_link', {
+    title: 'Link concept notes to project', annotations: w,
+    description: 'Link concept notes to a whole project (the same as "Link" on the concept note; the project then shows under "Used in" of each note). Link only the notes the user named or agreed to; ask first when a name fits several notes or when you want to add others. If one id does not exist, nothing is linked. Afterwards tell the user the titles you linked. It only adds: the user unlinks on the concept note.',
+    inputSchema: { project, ids: z.array(z.string().min(1)).min(1).max(50).describe('Concept note ids from library_search, all in one call') },
+  }, async ({ project: rid, ids }) => {
+    const r = await write(`/api/researches/${enc(rid)}/concepts/link`, { ids })
+    if (!r.ok) return r.error
+    const { added, already } = ConceptsLinked.parse(r.body)
+    const titles = (of: typeof added) => of.map((c) => c.title).join(' · ') || '(none)'
+    return text(`Linked to the project: ${titles(added)}${already.length ? `\nAlready linked: ${titles(already)}` : ''}`)
   })
 
   return { topics, setNoteTopics }

@@ -403,7 +403,7 @@ export const ChatRow = z.object({
   record: z.object({ target: z.string(), id: z.string() }).strict().optional(),
   /** 「수정 검토」의 댓글로 시작한 대화 (12/28): 이름 옆의 「댓글」 태그. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
   comment: z.boolean().optional(),
-  /** 에이전트 제안을 검수하는 대화 (12/2, 앱이 하루 한 번 · 대기 8건이면 연다. 읽기만, 대화 종류 「피드백 검수」) */
+  /** 에이전트 제안을 검수하는 대화 (12/2, 앱이 설정의 검수 시각마다 연다. 읽기만, 대화 종류 「피드백 검수」) */
   screen: z.boolean().optional(),
   /** 중앙 대화가 연 하위 대화면 중앙 대화 id, 중앙이 닫으며 남긴 결과 요약 (11/16) */
   parent: z.string().optional(),

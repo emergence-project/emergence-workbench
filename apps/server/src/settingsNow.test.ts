@@ -66,6 +66,9 @@ describe('지금 켜진 설정 읽기', () => {
     expect(out).toContain('hand off automatic · merge after the user approves · limit per turn 60 min')
     expect(out).toContain('answers questions once a day at 07:00, instructions on request')
     expect(out).toContain('picked 2, computer maximum')
+    const screening = (every: number, times: string[]) => settingsText({ ...s, feedback: { screening: { every, times } } })
+    expect(screening(6, ['11:00', '17:00', '23:00'])).toContain('proposal screening every 6 h, at 11:00, 17:00, 23:00')
+    expect(screening(0, [])).toContain('proposal screening off')
     expect(out).toMatch(/My Laptop: on · app b7e04c2/)
   })
 

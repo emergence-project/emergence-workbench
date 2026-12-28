@@ -27,12 +27,14 @@ import { texPackagesShot, texShot } from './tex.mjs'
 import { showOlder } from './chat-older.mjs'
 import { seedChatRecords } from './chat-records.mjs'
 import { showStopped } from './chat-stopped.mjs'
+import { bareIcons } from './icon-lines.mjs'
+import { seedPartRecord } from './record-part.mjs'
 import { showCommentCrop } from './comment-crop.mjs'
 import { showCloud } from './cloud-chat.mjs'
 import { emptyTurnLists, failTurnLists, unreadProblem, unreadRefusal } from './turns-empty.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
-const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion-pane', 'knowledge-suggestion-parts', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
+const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion-pane', 'knowledge-suggestion-parts', 'knowledge-suggestion-answering', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
 const conceptSuggestions = (lang) => JSON.parse(fs.readFileSync(new URL(`../../fixtures/${lang === 'en' ? 'en/' : ''}knowledge/agent-suggestions.json`, import.meta.url), 'utf8'))
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -452,6 +454,8 @@ try {
       }
     }
     // 대화 안 작업물 카드 (12/8): 끝난 대화({done})가 그림 · 표 둘을 건넨 것으로 한다. 예제 실행기는 output_add를 부르지 않아 앱 API로 그 대화 이름으로 건네고, 찍은 뒤 지운다(아래)
+    if (name === 'records-part' || name === 'feedback-gallery-folded') await page.goto('about:blank')
+    if (name === 'records-part') await seedPartRecord(base, rid, options.lang === 'en').catch((e) => problems.push(`${name}: ${e.message}`))
     if (name === 'agent-records') {
       shotRecords = await seedChatRecords(base, rid, options.lang === 'en').catch((e) => { problems.push(`${name}: ${e.message}`); return null })
       // 앞 화면이 받아 둔 기록 목록이 남지 않게 새로 연다
@@ -1151,7 +1155,9 @@ try {
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) {
       // 개념노트의 내 문단에 대한 제안 (12/1): 지식의 에이전트 고침 목록을 예제 제안 하나가 든 답으로 가로챈다
       await page.goto('about:blank')
-      await page.route(/\/api\/agent-edits\?scope=library$/, (route) => route.fulfill({ json: { reviews: [], attempts: [], ...conceptSuggestions(options.lang) } }))
+      const held = conceptSuggestions(options.lang)
+      if (name === 'knowledge-suggestion-answering') held.suggestions = held.suggestions.map((s) => ({ ...s, revising: true, reviseChat: { id: 'chat-made-it', rid: 'library' } }))
+      await page.route(/\/api\/agent-edits\?scope=library$/, (route) => route.fulfill({ json: { reviews: [], attempts: [], ...held } }))
     }
     if (name === 'settings-library-diverged') {
       // 예제 라이브러리는 GitHub에 이어져 있지 않다: 양쪽에 새 커밋이 있는 답으로 가로챈다
@@ -1185,15 +1191,7 @@ try {
     if (name === 'paper-open' || name === 'paper-open-paint') {
       // Wait before opening the paint menu, too: its overlay can appear before the page is drawn.
       // pdf.js may be unavailable in the capture environment, so this bounded wait is non-fatal.
-      await page.waitForFunction(() => {
-        const first = [...document.querySelectorAll('[data-ui="PDF"] .pdf-page[data-page="1"]')]
-          .find((el) => el.getClientRects().length > 0)
-        const canvas = first?.querySelector('canvas')
-        if (!canvas || !first?.querySelector('.pdf-text span') || !canvas.width || !canvas.height) return false
-        const pixels = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data
-        // A newly mounted or freshly sized canvas is still transparent; a white fill alone is not a page.
-        return pixels?.some((alpha, i) => i % 4 === 3 && alpha > 0 && Math.min(pixels[i - 3] ?? 255, pixels[i - 2] ?? 255, pixels[i - 1] ?? 255) < 240)
-      }, undefined, { timeout: 10_000, polling: 250 }).catch(() => {})
+      await firstPageDrawn(page).catch(() => {})
     }
     // 누를 부위는 하나 또는 차례로 여럿. '['로 시작하면 그대로 선택자로 쓴다. '!'로 시작하면 다른 것에 가려 있어도 그 자리를 누른다.
     // 켜고 끄는 단추(aria-pressed)는 이미 켜져 있으면 누르지 않는다: 주소만 같은 앞 화면에서 켠 채로 이어지면 다시 눌러 꺼 버린다(갈래 아이콘, 11/21).
@@ -1219,6 +1217,8 @@ try {
       if (await target.evaluate((el, asked) => (asked || !!el.closest('.rail-r[data-ui="오른쪽 레일"]')) && (el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-selected') === 'true'), on || sel.includes('data-mode='), { timeout: 10_000 }).catch(() => false)) continue
       await target.click({ timeout: 10_000, force, clickCount: pick ? 3 : 1 }).catch(() => problems.push(`${name}: ${sel}를 누르지 못함`))
     }
+    // 「본문 보기」로 연 본문 (명세 153 C4): 쪽의 글이 그려진 뒤에 찍는다. 빈 쪽은 본문이 열렸다는 그림이 아니다
+    if (name === 'papers-read') await firstPageDrawn(page).catch(() => problems.push(`${name}: PDF의 첫 쪽이 그려지지 않음`))
     // 셸이 끝난 빈 터미널 (12/28): 셸이 열리면 exit로 끝낸다. 셸을 열 수 없는 곳(격리된 대화)에서는 처음부터 같은 빈 화면이다
     if (name === 'agent-terminal-ended') {
       const pane = page.locator('[data-ui="터미널 칸"]').filter({ visible: true }), ended = pane.locator('[data-ui="터미널 끝남"]')
@@ -1231,6 +1231,7 @@ try {
     if (name.startsWith('chat-older')) await page.locator('[data-ui="대화 줄들"]').first().evaluate((el) => { el.scrollTop = 0 }).catch(() => {})
     if (name === 'chat-find') await page.locator('[data-ui="대화 찾기"]').first().fill(options.lang === 'en' ? 'five color' : '다섯 색', { timeout: 10_000 }).then(() => page.locator('[data-ui="찾은 줄"]').first().waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 글에서 찾은 줄이 없음`))
     // 앱 문서의 편집기: 고친 줄이 사이드바의 「수정 검토」에 보이는 모습 (12/27)
+    if (name === 'knowledge-suggestion-answering') await page.locator('[data-ui="본문에서 수정"] .cm-content').first().press('ControlOrMeta+End').then(() => page.keyboard.type(options.lang === 'en' ? ' My words.' : ' 내가 더한 글.')).catch(() => problems.push(`${name}: 본문에 적지 못함`))
     if (name === 'docs-spec-whole' || name === 'docs-spec-edit') await page.locator('.cn-edit .cm-content').filter({ visible: true }).first().press('End').then(() => page.keyboard.type(options.lang === 'en' ? ' Added words.' : ' 더한 말.')).catch(() => problems.push(`${name}: 편집기에 적지 못함`))
     // 질문 카드: 직접 쓴 답이 있어 「보내기」가 켜진 모습
     if (name === 'agent-ask-question') await page.locator('[data-ui="질문 카드"] textarea').first().fill(options.lang === 'en' ? 'Leave it in both places' : '두 곳에 모두 남겨 주세요', { timeout: 10_000 }).catch(() => problems.push(`${name}: 직접 쓰기 칸에 적지 못함`))
@@ -1526,7 +1527,13 @@ try {
       await page.locator('[data-ui="방 관리 사람"][data-ui-item="Codex"] [data-ui="방 사람 권한"]').hover({ timeout: 10_000 }).catch(() => problems.push(`${name}: 권한 알약에 마우스를 올리지 못함`))
       await page.locator('.tip-layer').filter({ visible: true }).waitFor({ timeout: 5_000 }).catch(() => problems.push(`${name}: 툴팁이 뜨지 않음`))
     }
+    // 넣기 전 논문의 옅은 도구에 마우스를 올린 모습 (12/28): 쓸 수 없는 까닭이 툴팁으로 보인다
+    if (name === 'paper-read') {
+      await page.locator('[data-ui="PDF 도구 막대"] [data-ui="코멘트 단추"][aria-disabled="true"]').hover({ timeout: 10_000 }).catch(() => problems.push(`${name}: 옅은 「기록」에 마우스를 올리지 못함`))
+      await page.locator('.tip-layer').filter({ visible: true }).waitFor({ timeout: 5_000 }).catch(() => problems.push(`${name}: 툴팁이 뜨지 않음`))
+    }
     if (name === 'subjects-papers-cards-phone' && await page.evaluate(() => [...document.querySelectorAll('.pl-cards, .pl-cards *')].some((el) => el.getBoundingClientRect().right > window.innerWidth + 1))) problems.push(`${name}: 카드나 칩이 옆으로 넘친다`)
+    for (const at of await bareIcons(page)) problems.push(`${name}: 아이콘이 선 없이 검게 채워짐 (${at}의 svg에 fill · stroke가 없음)`)
     await page.screenshot({ path: path.join(out, `${name}.png`) })
     // 칸보다 긴 내용 (12/6 사용자 결정 「더 보기로 통일」): 접힌 위젯은 내리지 않고, 잘린 것이 있으면 머리줄에 「더 보기」가 있다.
     // 찍은 뒤에 본다(펴면 화면이 내려가 그림이 바뀐다). 첫 「더 보기」를 눌러 펴면 그 위젯만 칸 안에서 내리고(끝에서 페이지로 넘기지 않음) 머리줄은 내리는 상자 밖이다. 다시 눌러 접는다
@@ -1744,6 +1751,7 @@ try {
       if (name !== 'phone-app-link-page' && await phone.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)) problems.push(`${name}: 화면이 아래로 넘친다`)
       if (name.endsWith('-unread')) { const why = await unreadProblem(phone, name, options.lang === 'en'); if (why) problems.push(`${name}: ${why}`) }
       else if (refill) await phone.locator('.ph-empty').waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 빈 목록의 글이 없음`))
+      for (const at of await bareIcons(phone)) problems.push(`${name}: 아이콘이 선 없이 검게 채워짐 (${at}의 svg에 fill · stroke가 없음)`)
       await phone.screenshot({ path: path.join(out, `${name}.png`) })
       if (refill) await refill()
       if (name === 'phone-agent-handed' || name.startsWith('phone-app-link-')) { await phone.unrouteAll({ behavior: 'ignoreErrors' }); await phone.goto('about:blank') }
@@ -1794,6 +1802,19 @@ if (problems.length) {
   process.exit(1)
 }
 console.log(`\n화면 ${SCREENS.length + (options.sample === 'subjects' ? 0 : PHONES.length) + taken.length}개를 찍었습니다: ${path.relative(root, out)}/`)
+
+/** PDF의 첫 쪽에 글이 그려질 때까지 기다린다 (10초). 그려지지 않으면 던진다 */
+async function firstPageDrawn(page) {
+  await page.waitForFunction(() => {
+    const first = [...document.querySelectorAll('[data-ui="PDF"] .pdf-page[data-page="1"]')]
+      .find((el) => el.getClientRects().length > 0)
+    const canvas = first?.querySelector('canvas')
+    if (!canvas || !first?.querySelector('.pdf-text span') || !canvas.width || !canvas.height) return false
+    const pixels = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data
+    // A newly mounted or freshly sized canvas is still transparent; a white fill alone is not a page.
+    return pixels?.some((alpha, i) => i % 4 === 3 && alpha > 0 && Math.min(pixels[i - 3] ?? 255, pixels[i - 2] ?? 255, pixels[i - 1] ?? 255) < 240)
+  }, undefined, { timeout: 10_000, polling: 250 })
+}
 
 /** 다른 에이전트에 넘긴 대화 (명세 137): 묻지 않고 남겨 둔 카드 · 넘긴 줄 · 상태. 끝난 대화의 응답만 바꾼다 */
 async function showHanded(page, done) {

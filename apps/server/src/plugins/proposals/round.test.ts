@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
 import { expect, it, vi } from 'vitest'
 import type { AgentRunner } from '../../agentChats.js'
 import { buildApp } from '../../app.js'
@@ -37,7 +38,7 @@ async function world(count: number) {
     const pull = () => pullPersonal(dir), publish = () => publishFeedback(fb)
     const claims = claiming ? oneComputer({ dir: fb, machine: name, pull, publish }, () => clock.now.getTime()) : undefined
     const chats: ScreenRun[] = []
-    const due = () => screenDue({ reports: listReports(fb), runs: withOthers(chats, listScreenings(fb)), now: clock.now, perDay: 3 }).open
+    const due = () => screenDue({ reports: listReports(fb), runs: withOthers(chats, listScreenings(fb)), now: clock.now, plan: DEFAULT_AGENT_SETTINGS }).open
     const open = (byUser = false) => { chats.push({ id: `${name}-${chats.length + 1}`, state: 'running', created: clock.now.toISOString(), live: true, byUser }) }
     return {
       fb, chats, claims, pull, publish, open,
@@ -53,15 +54,15 @@ async function world(count: number) {
   return { clock, computer, later: (min: number) => { clock.now = new Date(clock.now.getTime() + min * 60_000) } }
 }
 
-it('두 컴퓨터가 함께 돌아도 대기 8건의 검수는 하나만 열린다', async () => {
+it('두 컴퓨터가 함께 돌아도 한 시각의 검수는 하나만 열린다', async () => {
   const w = await world(8), a = await w.computer('alpha'), b = await w.computer('beta')
   for (let i = 0; i < 4; i++) { await Promise.all([a.tick(), b.tick()]); w.later(10) }
   expect(a.chats.length + b.chats.length).toBe(1)
 })
 
-it('맡은 컴퓨터의 검수가 끝나고 맡음이 풀린 뒤에도, 다른 컴퓨터가 그날의 22:00 검수를 또 열지 않는다', async () => {
+it('맡은 컴퓨터의 검수가 끝나고 맡음이 풀린 뒤에도, 다른 컴퓨터가 그 시각의 검수를 또 열지 않는다', async () => {
   const w = await world(1), a = await w.computer('alpha'), b = await w.computer('beta')
-  w.clock.now = at(22); await a.tick(); w.later(10); await a.tick(); expect(a.chats).toHaveLength(1)
+  w.clock.now = at(17); await a.tick(); w.later(10); await a.tick(); expect(a.chats).toHaveLength(1)
   w.later(5); await a.finish(); await a.claims!.release(SCREEN_CLAIM)
   for (let i = 0; i < 3; i++) { w.later(10); await b.tick() }
   expect(listReports(b.fb)[0]).toMatchObject({ state: '대기', holds: 1 })
@@ -79,15 +80,15 @@ it('도는 동안에는 맡음이 늘어나고, 오류로 끝나면 풀려 다�
   expect([a.chats.length, b.chats.length]).toEqual([1, 1])
 })
 
-it('다른 컴퓨터가 한 검수도 하루 횟수에 세고, 「지금 검수」로 연 것은 세지 않는다', async () => {
+it('다른 컴퓨터가 그 시각에 한 검수도 세어, 다음 시각에야 연다', async () => {
   const w = await world(1), a = await w.computer('alpha'), b = await w.computer('beta')
   a.open(); await a.finish(); w.later(1)
   a.open(true); await a.finish(); await b.pull()
   const seen = withOthers(b.chats, listScreenings(b.fb))
   expect(seen).toMatchObject([{ id: 'alpha-1', live: false, byUser: false }, { id: 'alpha-2', live: false, byUser: true }])
   const [report] = listReports(b.fb)
-  const due = (perDay: number) => screenDue({ reports: [{ ...report!, holds: 0 }], runs: seen, now: at(22), perDay }).why
-  expect([due(1), due(2)]).toEqual(['limit', 'daily'])
+  const due = (now: Date) => screenDue({ reports: [{ ...report!, holds: 0 }], runs: seen, now, plan: DEFAULT_AGENT_SETTINGS }).why
+  expect([due(at(16)), due(at(17))]).toEqual(['not-due', 'slot'])
   // 이 컴퓨터의 검수는 판정 파일에도 있지만 한 번만 센다
   expect(withOthers(a.chats, listScreenings(a.fb))).toHaveLength(2)
 })

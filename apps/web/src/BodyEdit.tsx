@@ -8,6 +8,7 @@ import { Tag } from './parts/Tag'
 import { RecordContext } from './RecordContext'
 import { hunkAt, type ReviewItem } from './reviewItems'
 import { aroundOf } from './reviewPlace'
+import { canSaveNow, SaveWhileAnswering } from './SuggestionReview'
 import { caretFor, saveSuggestion } from './suggestionView'
 
 /**
@@ -26,7 +27,7 @@ export function BodyEdit({ x, label, text, options, asset, title, save: saveWith
   const [busy, setBusy] = useState(false), [fail, setFail] = useState<string | null>(null)
   const own = x.edit ? x.after : x.before, around = useMemo(() => aroundOf(text, own), [text, own])
   if (edit.text === null) return null
-  const stop = busy || !!x.s?.revising
+  const stop = busy || !canSaveNow(x.s, edit.text)
   const save = async () => {
     if (edit.text === null || stop) return
     setBusy(true); setFail(null)
@@ -47,6 +48,7 @@ export function BodyEdit({ x, label, text, options, asset, title, save: saveWith
       <div className="ns-edit-acts">
         {label && <Tag>{label}</Tag>}
         {fail && <span className="error-text" role="alert">{fail}</span>}
+        <SaveWhileAnswering s={x.s} text={edit.text} />
         <span className="sp" />
         <Button sm disabled={busy} data-tip="Esc" onClick={edit.close}>{t('취소', 'Cancel')}</Button>
         <Button sm primary disabled={stop} data-tip={edit.moved ? undefined : '⌘↵'} onClick={() => void save()}>{edit.moved ? t('적은 글로 바꾸기', 'Replace with my text') : t('저장하고 승인', 'Save and approve')}</Button>

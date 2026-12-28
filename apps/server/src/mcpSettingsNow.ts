@@ -38,7 +38,7 @@ export function settingsText(s: SettingsNow, now = new Date()): string {
   const f = s.feedback
   const old = 'not read (the server app is older)'
   out.push(!f ? `App feedback: not read (${s.unread.feedback ?? 'no reason given'})`
-    : `App feedback${f.place ? ` (values of the server ${f.place})` : ''}: hand off ${f.pick ? PICK[f.pick] : old} · merge ${f.merge ? MERGE[f.merge] : old} · limit per turn ${f.minutes ? `${f.minutes} min` : old} · proposal screening ${f.screens === undefined ? old : f.screens === null ? 'off (feature turned off)' : f.screens ? `up to ${f.screens} a day` : 'off'}`)
+    : `App feedback${f.place ? ` (values of the server ${f.place})` : ''}: hand off ${f.pick ? PICK[f.pick] : old} · merge ${f.merge ? MERGE[f.merge] : old} · limit per turn ${f.minutes ? `${f.minutes} min` : old} · proposal screening ${f.screening === undefined ? old : f.screening === null ? 'off (feature turned off)' : f.screening.every ? `every ${f.screening.every} h, at ${f.screening.times.join(', ')}` : 'off'}`)
   if (!s.appFixes) out.push('App fixes are not available on this computer, so it takes no feedback itself.')
   const c = s.chats
   out.push(`Conversations at once (this computer): ${!c ? `not read (${s.unread.chats ?? 'no reason given'})` : `${c.picked ? `picked ${c.picked}, computer maximum ${c.cap}` : `automatic, up to ${c.cap}`} · ${c.running} running · ${c.queued} queued${c.queued ? ` (${c.why ? WHY[c.why] : 'starting soon'})` : ''}`}`)

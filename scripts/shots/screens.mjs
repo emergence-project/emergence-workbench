@@ -142,6 +142,8 @@ export const DEFAULT_SCREENS = [
   ['knowledge-suggestion-pane', '#/library/t/graphcoloring', '제안 표시', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '제안 표시']],
   // 보고 있는 제안 하나만 펼치고 나머지는 제목 한 줄 (12/28): 끝의 성질 제안을 눌러 펼친 모습
   ['knowledge-suggestion-parts', '#/library/t/graphcoloring', '접힌 제안', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '[data-ui="접힌 제안"][data-ui-item="Greedy bound"]']],
+  // 에이전트가 답을 쓰는 동안 본문에서 직접 고친 글 (12/28): 「저장하고 승인」이 켜져 있고 답을 볼 곳을 알린다 (shots.mjs가 글을 더 적는다)
+  ['knowledge-suggestion-answering', '#/library/t/graphcoloring', '본문에서 수정', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '고치기 버튼']],
   ['knowledge-suggestion-review', '#/review', '제안'],
   ['knowledge-suggestion-check', '#/library', '점검 줄'],
   // 공부 (11/10, 안 A): 지식 사이드바의 「공부」 아래 책 · 강의 하나, 그 고치기 창
@@ -710,7 +712,7 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-list', '#/settings/agents/permissions', '대화 에이전트 묶음'],
   // 자동 검토 줄: 검토자 ▾ + 스위치. 예제 맥에는 Codex · Gemini가 없어 「검토할 다른 에이전트가 없어 나에게 묻습니다」
   ['settings-agent-auto-review', '#/settings/agents/permissions', '자동 검토'],
-  // 앱 피드백 묶음의 맨 아래 줄: 제안 검수를 하루에 저절로 여는 횟수 (12/27)
+  // 앱 피드백 묶음의 맨 아래 두 줄: 제안 검수의 반복주기와 검수 시각, 수면시간 (12/28)
   ['settings-agent-screens', '#/settings/agents/permissions', '에이전트 제안 검수'],
   // 앱이 정하는 값 (12/2): 동시 실행 수 「자동 (최대 3)」 · 자동 압축 기준 167k(처음 값)
   ['settings-agent-limits', '#/settings/agents/permissions', '앱이 정하는 값'],
@@ -924,6 +926,9 @@ export const DEFAULT_SCREENS = [
   // 오른쪽 에이전트 칸은 보는 것과 관련된 대화가 먼저 (12/28): 작업물은 그것을 건넨 대화와 그 프로젝트, 피드백은 앱 개발. 개념노트는 concept-agent
   ['output-agent', '#/r/{rid}/outputs/2026-11-28-planar-graphs', '[data-ui="에이전트 패널"] [data-ui="대화 찾기"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   ['feedback-side-chats', '#/feedback', '[data-ui="에이전트 패널"] [data-ui="대화 찾기"]', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
+  // 선 아이콘이 검게 채워지던 두 곳 (12/28): 펼친 카드 위의 할 일 · 부위 줄(record-part.mjs가 기록을 넣는다), 크게 보기의 접은 대화. 접은 것은 기억되므로 맨 끝
+  ['records-part', '#/r/{rid}/records', '[data-ui="작업 기록 목록"] .record-part + .record-part', ['[data-ui="기록 탭"][data-ui-item="all"]', '[data-ui="작은 기록 카드"]:has-text("사슬 가운데") [data-ui="기록 펼치기"], [data-ui="작은 기록 카드"]:has-text("two chains goes") [data-ui="기록 펼치기"]']],
+  ['feedback-gallery-folded', '#/feedback', '접은 대화', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:30"]', '[data-ui="전후 그림"] button', '크게 보기 대화 접기']],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
