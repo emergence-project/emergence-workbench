@@ -21,10 +21,10 @@ export const SettingsNow = z.object({
   devices: z.array(NowDevice).optional(),
   /** 개인 저장소와 맞추지 않아 다른 기기가 보이지 않는다 */
   alone: z.literal(true).optional(),
-  /** 앱 피드백: 서버가 따로 있으면 그 서버의 값(place = 서버 이름). 서버가 옛 버전이라 보내지 않은 칸은 없다. screens가 null이면 에이전트 제안 기능이 꺼짐 */
+  /** 앱 피드백: 서버가 따로 있으면 그 서버의 값(place = 서버 이름). 서버가 옛 버전이라 보내지 않은 칸은 없다. screening = 검수를 저절로 여는 주기(시간, 0 = 끔)와 그 시각들, null이면 에이전트 제안 기능이 꺼짐 */
   feedback: z.object({
     place: z.string().optional(),
-    pick: z.enum(FEEDBACK_PICKS).optional(), merge: z.enum(FEEDBACK_MERGES).optional(), minutes: z.number().int().optional(), screens: z.number().int().nullable().optional(),
+    pick: z.enum(FEEDBACK_PICKS).optional(), merge: z.enum(FEEDBACK_MERGES).optional(), minutes: z.number().int().optional(), screening: z.object({ every: z.number().int(), times: z.array(z.string()) }).strict().nullable().optional(),
   }).strict().optional(),
   /** 이 컴퓨터에서 앱 고치기를 할 수 있나 (아니면 설정 화면에 앱 피드백 묶음이 없다) */
   appFixes: z.boolean(),

@@ -3,7 +3,7 @@
 // 설정 화면의 GET /api/settings/agents는 서버와 맞춘 맥에서 서버 값을 이 맥 설정에 적으므로 부르지 않는다.
 // 주소가 /api/agent-central 아래가 아닌 까닭: 그 아래는 서버로 넘어가(chatPlace.ts) 서버에 닿지 않을 때 아무것도 읽지 못한다
 import type { FastifyInstance } from 'fastify'
-import { compactPctOf } from '@rw/core'
+import { compactPctOf, screenTimes, type ScreenPlan } from '@rw/core'
 import * as C from '@rw/core/contract/settingsNow'
 import { isolationHere } from '../agentIsolation.js'
 import { replies } from '../contract.js'
@@ -52,14 +52,15 @@ export function registerSettingsNow(app: FastifyInstance, ctx: RouteContext): vo
     // 맡기기 · 합치기 · 한도 · 검수는 서버가 따로 있으면 서버의 값. 닿지 않으면 이 맥 값으로 대신하지 않는다
     const remote = remoteServer(opts)
     const proposals = installedPlugins().some((p) => p.manifest.id === 'proposals')
+    const screening = (s: ScreenPlan) => ({ every: s.screenEvery, times: screenTimes(s) })
     let feedback: C.SettingsNow['feedback']
-    if (!remote) feedback = { pick: mine.feedback, merge: mine.merge, minutes: mine.minutes, screens: proposals ? mine.screens : null }
+    if (!remote) feedback = { pick: mine.feedback, merge: mine.merge, minutes: mine.minutes, screening: proposals ? screening(mine) : null }
     else {
       try {
         const { raw, got } = await readServerSettings(remote, mine, {}, opts.chatPlace?.fetch)
         // 옛 서버가 보내지 않은 칸은 이 맥 값으로 채워지므로 뺀다
         const has = (k: string) => !!raw && typeof raw === 'object' && k in raw
-        feedback = { place: serverName(remote), ...(has('feedback') && { pick: got.feedback }), ...(has('merge') && { merge: got.merge }), ...(has('minutes') && { minutes: got.minutes }), ...(has('screens') && { screens: got.screens }) }
+        feedback = { place: serverName(remote), ...(has('feedback') && { pick: got.feedback }), ...(has('merge') && { merge: got.merge }), ...(has('minutes') && { minutes: got.minutes }), ...(has('screenEvery') && { screening: screening(got) }) }
       } catch (e) { unread.feedback = `could not read them from the server: ${reason(e)}` }
     }
 
