@@ -101,7 +101,43 @@ async function infoViewsCase(name, hash) {
   finally { await context.close().catch(() => {}) }
 }
 
+/** 두 패널이 보이면 오른쪽 사이드바의 머리줄이 누른 쪽 문서의 이름을 붙인다 (12/28). 긴 이름은 …로 줄고 단추를 밀어내지 않는다 */
+async function sideNameCase(name) {
+  if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
+  const context = await browser.newContext({ viewport: { width: 1440, height: 800 }, reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10000)
+  await page.addInitScript(() => { try { localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
+  const head = page.locator('[data-ui="오른쪽 사이드바 머리줄"]'), doc = head.locator('[data-ui="사이드바 문서 이름"]')
+  try {
+    await page.goto(new URL(`${project}/w/${encodeURIComponent(NOTE)}`, base).href)
+    await page.locator('[data-ui="오른쪽 레일"] button[data-mode="links"]').click()
+    const chip = page.locator('[data-ui="참조한 노트 링크"]').first()
+    await chip.waitFor()
+    assert.equal(await doc.count(), 0, 'One pane needs no document name')
+    const title = await chip.innerText()
+    await page.locator('[data-ui="노트 본문"] .ob-link, [data-ui="노트 본문"] .doc-chip').first().click()
+    await page.locator('.ws-pane').nth(1).locator('.ob-md p').first().click({ position: { x: 3, y: 8 } })
+    await doc.waitFor()
+    const right = await doc.innerText()
+    assert(right.length > 2 && title.length > 0)
+    // 왼쪽의 노트를 누르면 그 노트의 이름
+    await page.locator('.ws-pane').nth(0).locator('[data-ui="노트 본문"] p').nth(1).click({ position: { x: 5, y: 5 } })
+    await page.waitForFunction((was) => { const n = document.querySelector('[data-ui="사이드바 문서 이름"]')?.textContent; return !!n && n !== was }, right)
+    // 기록 칸: 이름이 길어도 단추가 머리줄 안에 남는다
+    await page.locator('[data-ui="오른쪽 레일"] button[data-mode="records"]').click()
+    await head.locator('.rs-records button').first().waitFor()
+    await doc.evaluate((el) => { el.textContent = `· ${'아주 긴 문서 이름 '.repeat(12)}` })
+    const over = await head.evaluate((el) => { const box = el.getBoundingClientRect(); return [...el.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().right > box.right + 1).length })
+    assert.equal(over, 0, 'A long document name pushed the buttons out of the header')
+    if (process.env.RW_TEST_PICTURES) await page.screenshot({ path: `${out}/${name}.png` })
+    console.log(`PASS ${name}`)
+  } catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
+  finally { await context.close().catch(() => {}) }
+}
+
 const e = encodeURIComponent
+await sideNameCase('side-name-two-panes')
 await infoViewsCase('info-views-note', `/w/${e(NOTE)}`)
 await infoViewsCase('info-views-concept', '/c/graph-coloring')
 await infoViewsCase('info-views-paper', '/p/ipsumListColoringPlanar2015')

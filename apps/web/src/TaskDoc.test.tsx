@@ -7,9 +7,11 @@ import { sourceRecordText } from '@rw/core'
 import type { ChatRow } from '@rw/core/contract/agentChats'
 import type { Claim, TaskMarks, TaskRuns, TaskV2 } from '@rw/core/contract/tasks'
 import type { Task } from './api'
+import { setRightMode } from './noteScreen'
 import { qk } from './queries'
 import { TaskDoc } from './TaskDoc'
 import { TaskDocInfo } from './TaskDocInfo'
+import { notesInTask } from './TaskLinks'
 import { ConvertBanner } from './TaskConvert'
 import { HandedCard } from './TaskHandOver'
 import { holderGone, taskMain } from './taskHolder'
@@ -217,14 +219,51 @@ describe('C10 · C16 부록과 정보 칸', () => {
     expect(h).toMatch(/data-ui="실행 칩"[^>]*>R1/)
     expect(h).toMatch(/data-ui="실행 줄"[^>]*data-ui-item="R1"|data-ui-item="R1"[^>]*data-ui="실행 줄"/)
   })
-  it('정보 칸은 형식 · 1절 · 담당 대화 · 세 신호를 보인다. 노트 편입은 노트 링크에서 센 주장 수다', () => {
+  it('정보 칸은 형식 · 1절 · 세 신호를 보인다. 노트 편입은 노트 링크에서 센 주장 수다', () => {
+    setRightMode('info')
     const t = task()
     const h = wrap(<TaskDocInfo rid="r" t={t} v2={t.v2} changed="" />, (q) => q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t)))
-    for (const x of ['format: 2', 'plan-by: user', '담당 대화', '저장하지 않고 계산', '주장 1개의 세 신호', '계산 1 · 문헌 0', '판정 대기 1']) expect(h).toContain(x)
+    for (const x of ['format: 2', 'plan-by: user', '저장하지 않고 계산', '주장 1개의 세 신호', '계산 1 · 문헌 0', '판정 대기 1']) expect(h).toContain(x)
     expect(h).not.toContain('노트 편입')
-    const note = (claim: string, file: string) => ({ claim, file, title: file, mark: 'm', hash: 'h', line: 1, reviewing: false })
-    const n = wrap(<TaskDocInfo rid="r" t={t} v2={t.v2} changed="" />, (q) => q.setQueryData(qk.claimNotes('r', 't'), [note('C-01', 'a'), note('C-01', 'b')]))
+    // 담당 대화는 링크 칸에 있다 (12/28)
+    expect(h).not.toContain('담당')
+    const n = wrap(<TaskDocInfo rid="r" t={t} v2={t.v2} changed="" />, (q) => q.setQueryData(qk.claimNotes('r', 't'), [inNote('C-01', 'a'), inNote('C-01', 'b')]))
     expect(n).toMatch(/노트 편입[\s\S]*1개 \(노트 링크에서 계산\)/)
+  })
+})
+
+const inNote = (claim: string, file: string) => ({ claim, file, title: file, mark: 'm', hash: 'h', line: 1, reviewing: false })
+
+describe('작업의 링크 칸 (12/28)', () => {
+  const NOTES = ['workbench/notes/a/note.md', 'workbench/notes/b/note.md', 'workbench/notes/c/note.md'].map((file, i) => ({ file, title: `노트 ${'가나다'[i]}` }))
+  const panel = (t: ReturnType<typeof task>, chats: object[] = [{ id: 'c-1', rid: 'r', title: '맡은 대화 제목', state: 'idle' }]) => {
+    setRightMode('links')
+    const h = wrap(<TaskDocInfo rid="r" t={t} v2={t.v2} changed="" />, (q) => {
+      q.setQueryData(qk.notes('r'), NOTES); q.setQueryData(qk.agentChatList('r'), { chats })
+      q.setQueryData(qk.claimNotes('r', 't'), [inNote('C-02', 'x.md'), inNote('C-01', 'x.md'), inNote('C-01', 'y.md')])
+    })
+    setRightMode('info')
+    return h
+  }
+  it('참조한 노트 · 사용처 · 관련 대화를 노트와 같은 차례로 보인다. 사용처의 오른쪽 끝은 주장 번호다', () => {
+    const h = panel(task({}, { references: ['workbench/notes/b/note.md'] }))
+    const at = ['참조한 노트', '사용처', '관련 대화'].map((x) => h.indexOf(`data-ui="${x}"`))
+    expect(at.every((x) => x > 0)).toBe(true)
+    expect([...at].sort((a, b) => a - b)).toEqual(at)
+    expect(h).toContain('노트 나')
+    expect(h).not.toContain('노트 가')
+    expect(h).toMatch(/x\.md[\s\S]*C-01 · C-02[\s\S]*y\.md[\s\S]*C-01/)
+    expect(h).toMatch(/맡은 대화 제목[\s\S]*담당/)
+  })
+  it('이 컴퓨터에 없는 대화는 그렇다고 알리고, 맡은 대화가 없으면 묶음이 숨는다', () => {
+    expect(panel(task(), [])).toContain('이 컴퓨터에 없음')
+    expect(panel(task({ chat: undefined }))).not.toContain('관련 대화')
+  })
+  it('글 속의 링크와 그대로 적은 경로가 가리키는 노트를 처음 나온 차례로 하나씩 센다', () => {
+    const files = (text: string) => notesInTask('r', 'workbench/tasks/t.md', text, NOTES).map((n) => n.file.split('/')[2])
+    expect(files('[다](../notes/c/note.md#절) 그리고 `workbench/notes/a/note.md`, 다시 workbench/notes/c/note.md')).toEqual(['c', 'a'])
+    // 주제 폴더로 옮긴 뒤의 경로도 같은 노트다. 웹 주소와 없는 노트는 세지 않는다
+    expect(files('workbench/topics/t1/b/note.md https://example.org/workbench/notes/a/note.md workbench/notes/z/note.md')).toEqual(['b'])
   })
 })
 

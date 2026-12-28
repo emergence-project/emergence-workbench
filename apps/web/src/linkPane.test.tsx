@@ -4,8 +4,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { ChatRow, LibraryInfo, NoteRow } from './api'
 import { LinkPane, linkPaneCount, usedCount, type NoteLink } from './LinkPane'
-import { firstParagraph, usesByProject, wikiNames } from './PaperNoteSide'
+import { firstParagraph, usesByProject } from './PaperNoteSide'
 import { hasNoteViews } from './topicOf'
+import { wikiNames } from './wikiLinks'
 
 const link = (key: string): NoteLink => ({ key, title: key, kind: 'concept', onClick: () => {} })
 const chat = { id: 'c', title: '대화', rid: 'p', changed: [], updated: new Date().toISOString(), state: 'idle' } as unknown as ChatRow
