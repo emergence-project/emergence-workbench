@@ -67,11 +67,20 @@ function groupTitle(places: DocMovePlaces, { rid, group }: DocMoveTo): string | 
 
 const placeTitle = (places: DocMovePlaces, to: DocMoveTo) => [spaceTitle(places, to.rid), groupTitle(places, to)].filter(Boolean).join(' › ')
 
-/** 받는 곳에서 무엇이 되는지 한 줄 */
-export function becomes(from: string, to: string): string {
-  if (from === to) return from === LIBRARY_RID ? t('분류만 바꿉니다. 링크는 그대로입니다', 'Only the subject changes. Links stay as they are') : t('주제만 바꿉니다. 링크는 그대로입니다', 'Only the topic changes. Links stay as they are')
-  if (to === LIBRARY_RID) return t('연구노트가 지식 라이브러리의 개념노트가 됩니다', 'The research note becomes a concept note in the library')
-  return from === LIBRARY_RID ? t('개념노트가 이 프로젝트의 연구노트가 됩니다', 'The concept note becomes a research note of this project') : t('이 프로젝트의 연구노트가 됩니다', 'It becomes a research note of this project')
+/** 그 자리에 있는 노트의 종류 */
+const noteKind = (rid: string) => (rid === LIBRARY_RID ? t('개념노트', 'Concept note') : t('연구노트', 'Research note'))
+
+/** 맨 위의 「지금 → 옮긴 뒤」: 어디에 있는 무슨 노트가 어디의 무슨 노트가 되는지 */
+export function MoveRoute({ places, to, title }: { places: DocMovePlaces | null; to: DocMoveTo | null; title: string }) {
+  const stop = (label: string, at: DocMoveTo | null) => (
+    <div className={cx('mv-stop', !at && 'unset')}>
+      <span className="mv-stop-l">{label}</span>
+      {places && at ? <>
+        <span className="mv-stop-p"><Tile rid={at.rid} title={spaceTitle(places, at.rid)} /><b title={placeTitle(places, at)}>{placeTitle(places, at)}</b></span>
+        <LinkChip kind={at.rid === LIBRARY_RID ? 'concept' : 'manuscript'} title={title}>{noteKind(at.rid)} · {title}</LinkChip>
+      </> : <span className="muted">{places ? t('아래에서 옮길 곳을 고르세요', 'Pick a place below') : t('읽는 중…', 'Loading…')}</span>}
+    </div>)
+  return <div className="mv-route" data-ui="지금과 옮긴 뒤">{stop(t('지금', 'Now'), places?.here ?? null)}<span className="mv-arrow" aria-hidden>{Icon.goto}</span>{stop(t('옮긴 뒤', 'After the move'), to)}</div>
 }
 
 const WHY: Record<DocMoveBreak, () => string> = {
@@ -89,11 +98,10 @@ const Section = ({ title, count, children }: { title: string; count?: number; ch
 
 /** 옮기면 바뀌는 것 (오른쪽 칸) */
 export function MovePlanView({ places, to, plan }: { places: DocMovePlaces; to: DocMoveTo; plan: DocMovePlan | null }) {
-  const byPlace = [...new Set(plan?.links.map((l) => l.rid))], group = groupTitle(places, to)
+  const byPlace = [...new Set(plan?.links.map((l) => l.rid))]
   return (
     <>
-      <div className="mv-to"><span className="muted">{t('옮길 곳', 'Move to')}</span><Tile rid={to.rid} title={spaceTitle(places, to.rid)} /><b>{spaceTitle(places, to.rid)}</b>{group && <><span className="muted">›</span><b>{group}</b></>}</div>
-      <div className="muted mv-kind">{becomes(places.here.rid, to.rid)}</div>
+      {plan && !plan.refuse && places.here.rid === to.rid && <p className="mv-wait">{to.rid === LIBRARY_RID ? t('분류만 바꿉니다. 링크는 그대로입니다', 'Only the subject changes. Links stay as they are') : t('주제만 바꿉니다. 링크는 그대로입니다', 'Only the topic changes. Links stay as they are')}</p>}
       {!plan && <p className="muted mv-wait">{t('바뀌는 것을 확인하는 중…', 'Checking what changes…')}</p>}
       {plan?.refuse && <p className="mv-refuse" role="alert">{plan.refuse}</p>}
       {plan && !plan.refuse && <>
@@ -178,25 +186,26 @@ export function MoveNoteDialog({ rid, note, onClose, onMoved, onUndone }: {
       </button>)
   }
   const projects = places ? projectRows(places, find) : [], library = places ? libraryRows(places, find) : []
+  // 노트가 없는 쪽을 먼저 보인다: 프로젝트 노트면 지식 라이브러리가 맨 위라 옮길 수 있음을 바로 안다
+  const groups: [string, MoveRow[]][] = [[t('프로젝트', 'Projects'), projects], [LIBRARY(), library]]
   return (
     <Dialog title={t('노트 옮기기', 'Move note')} ui="노트 옮기기" className="mv-dialog" onClose={onClose}
       footer={<><span className="muted mv-undo">{t('옮긴 뒤 알림에서 되돌릴 수 있습니다', 'You can undo it from the notice after moving')}</span>
         <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
-        <Button primary data-ui="노트 옮기기 확인" disabled={!plan || !!plan.refuse || busy} onClick={() => void move()}>{busy ? t('옮기는 중…', 'Moving…') : t('옮기기', 'Move')}</Button></>}>
-      <div className="mv-from"><LinkChip kind={rid === LIBRARY_RID ? 'concept' : 'manuscript'} title={note.title}>{note.title}</LinkChip>{places && <span className="muted">{t('지금 자리', 'Now in')}: {placeTitle(places, places.here)}</span>}</div>
+        <Button primary data-ui="노트 옮기기 확인" disabled={!plan || !!plan.refuse || busy} onClick={() => void move()}>{busy ? t('옮기는 중…', 'Moving…') : !to || to.rid === rid ? t('옮기기', 'Move') : to.rid === LIBRARY_RID ? t('지식 라이브러리로 옮기기', 'Move to the library') : t('이 프로젝트로 옮기기', 'Move to this project')}</Button></>}>
+      <MoveRoute places={places} to={to} title={note.title} />
       <div className="mv-two">
         <div className="mv-left">
+          <div className="mv-h">{t('옮길 곳 고르기', 'Pick a place')}</div>
           <FindBox slash={false} value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('프로젝트 · 주제 · 분류 찾기', 'Find a project, topic or subject')} aria-label={t('옮길 곳 찾기', 'Find where to move')} data-ui="옮길 곳 찾기" />
           <div className="mv-list" data-ui="옮길 곳 목록">
             {!places && !error && <p className="muted mv-wait">{t('읽는 중…', 'Loading…')}</p>}
-            {projects.length > 0 && <div className="sr-head">{t('프로젝트', 'Projects')}</div>}
-            {projects.map(row)}
-            {library.length > 0 && <div className="sr-head">{LIBRARY()}</div>}
-            {library.map(row)}
+            {(rid === LIBRARY_RID ? groups : [...groups].reverse()).map(([name, rows]) => rows.length > 0 && <div key={name}><div className="sr-head">{name}</div>{rows.map(row)}</div>)}
             {places && !projects.length && !library.length && <p className="muted mv-wait">{t('맞는 곳이 없습니다', 'No match')}</p>}
           </div>
         </div>
         <div className="mv-right" data-ui="옮기면 바뀌는 것" aria-live="polite">
+          <div className="mv-h">{t('옮기면 바뀌는 것', 'What changes')}</div>
           {error && <p className="mv-refuse" role="alert">{error}</p>}
           {places && to ? <MovePlanView places={places} to={to} plan={plan} /> : !error && <p className="muted mv-wait">{t('옮길 곳을 고르면 바뀌는 링크와 함께 옮기는 것을 보입니다', 'Pick a place to see which links change and what moves with the note')}</p>}
         </div>

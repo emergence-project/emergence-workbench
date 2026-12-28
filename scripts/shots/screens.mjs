@@ -129,6 +129,8 @@ export const DEFAULT_SCREENS = [
   ['knowledge-edit', '#/library/t/planargraph', '개념노트 편집기', '고치기'],
   // 노트 옮기기 (12/28 안 B): ⋯ › 「옮기기…」에서 업무 프로젝트를 고른 모습. 다른 프로젝트에 있는 링크를 고칠 노트와 함께 옮기는 것이 보여야 한다
   ['knowledge-move', '#/library/t/planargraph', '[data-ui="옮기면 바뀌는 것"] .mv-place', ['[data-ui="개념노트"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"]:has(:text-matches("센서|sensor", "i"))']],
+  // 반대로 연구노트를 지식 라이브러리로 (12/28): 맨 위 「지금 → 옮긴 뒤」가 두 방향 모두 읽혀야 한다
+  ['note-move', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="옮기면 바뀌는 것"] .mv-sec', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"][data-ui-item="s:"]']],
   // 아직 없는 개념노트 (11/30 결정 2 B): 예제 Discharging method가 링크한 [[Planar map coloring]]. 제목 · 「아직 없는 노트」 · 가리키는 곳 · 만들기 · 비슷한 노트 (다크는 --theme dark로)
   ['knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 개념노트 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 개념노트만의 절(다크), 연필을 켜 확인 고르기 · 잠그기가 열린 모습. 앞 화면(knowledge-edit)의 편집기가 남지 않게 다른 주소 뒤에
@@ -418,6 +420,8 @@ export const DEFAULT_SCREENS = [
   ['agent-codex-context', '#/agent/{done}', '컨텍스트 막대', '+이 대화 칸 버튼'],
   // Codex 대화의 /usage 카드 (12/28): Codex 계정의 요금제 · 한도 · 「이 대화」. 예제에는 Codex 로그인이 없어 shots.mjs가 카드를 더한다
   ['agent-codex-usage', '#/agent/{done}', '[data-ui="사용량"]:has-text("Codex")'],
+  // Codex 대화를 다시 열 때의 모델 경고 (12/28 피드백): 답변과 따로 옅은 한 줄. shots.mjs가 그 줄을 더한다
+  ['agent-codex-notice', '#/agent/{done}', '에이전트 프로그램 알림'],
   ['agent-central-more', '#/agent/{central}', '토론 기록 칸 버튼', '토론 기록 칸 버튼'],
   // 중앙 대화 머리줄 ⋯ (12/1 사용자 결정): 보관 대신 「새로 시작」 하나 (제목 바꾸기 · 새로 시작 · 삭제)
   ['agent-central-menu', '#/agent/{central}', '대화 더 보기 항목', '대화 더 보기'],
@@ -710,7 +714,7 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-list', '#/settings/agents/permissions', '대화 에이전트 묶음'],
   // 자동 검토 줄: 검토자 ▾ + 스위치. 예제 맥에는 Codex · Gemini가 없어 「검토할 다른 에이전트가 없어 나에게 묻습니다」
   ['settings-agent-auto-review', '#/settings/agents/permissions', '자동 검토'],
-  // 앱 피드백 묶음의 맨 아래 줄: 제안 검수를 하루에 저절로 여는 횟수 (12/27)
+  // 앱 피드백 묶음의 맨 아래 두 줄: 제안 검수의 반복주기와 검수 시각, 수면시간 (12/28)
   ['settings-agent-screens', '#/settings/agents/permissions', '에이전트 제안 검수'],
   // 앱이 정하는 값 (12/2): 동시 실행 수 「자동 (최대 3)」 · 자동 압축 기준 167k(처음 값)
   ['settings-agent-limits', '#/settings/agents/permissions', '앱이 정하는 값'],

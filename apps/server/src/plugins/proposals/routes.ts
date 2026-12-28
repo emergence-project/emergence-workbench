@@ -7,12 +7,12 @@
 //  POST /api/proposals/accept-ask         받기 카드 열기 (MCP feedback_accept, 검수 대화만)
 //  POST /api/agent-chats/:id/accept-card  받기 카드의 답 (화면)
 //  POST /api/proposals/screen-now         지금 검수 (화면)
-// 검수 대화는 하루 한 번 22:00 또는 검수 전 보고 8건이면 앱이 연다 (screen.ts screenDue, 10분마다 본다). 여러 컴퓨터 가운데 하나만 연다 (round.ts)
+// 검수 대화는 설정의 수면시간이 끝나는 때부터 반복주기마다 앱이 연다 (screen.ts screenDue, 10분마다 본다). 여러 컴퓨터 가운데 하나만 연다 (round.ts)
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import type { FastifyInstance } from 'fastify'
 import { feedbackBucket, pluginInstalled } from '@rw/core'
-import { levelOf, PROPOSALS_MANIFEST, SCREEN_AT, unscreened } from '@rw/core/plugins/proposals'
+import { levelOf, PROPOSALS_MANIFEST, unscreened } from '@rw/core/plugins/proposals'
 import * as C from '@rw/core/contract/proposals'
 import { AcceptAnswerBody, AcceptAskBody, AcceptAsked, type AcceptRow } from '@rw/core/contract/acceptCard'
 import { APP_RID, CENTRAL_RID, ChatOne } from '@rw/core/contract/agentChats'
@@ -77,16 +77,16 @@ export function registerProposals(app: FastifyInstance, ctx: RouteContext): void
       for (const r of twice) if (r.key && !keys.has(r.key)) r.key = r.answers?.find((a) => a.key && keys.has(a.key))?.key ?? r.key
     }
     const running = runs().find((r) => r.live)?.id
-    return { on: !!d, reports, waiting: unscreened(reports).length, next: SCREEN_AT, ...(running && { running }) }
+    return { on: !!d, reports, waiting: unscreened(reports).length,...(running && { running }) }
   }
 
   // 저절로 여는 검수는 한 컴퓨터만. 개인 저장소가 없으면 이 컴퓨터만 쓰는 것으로 본다 (routes/appDocs.ts와 같다)
   const { feedbackDir, feedbackSync } = ctx.opts
   const claims = feedbackDir && ctx.opts.feedbackPublish && feedbackSync ? oneComputer({ dir: feedbackDir, machine: machineName(), pull: feedbackSync }) : undefined
 
-  /** 검수를 열 조건 (다른 컴퓨터가 한 검수도 횟수와 쉬는 시간에 센다) */
+  /** 검수를 열 조건 (다른 컴퓨터가 그 시각에 한 검수도 센다) */
   const dueNow = (d: string, reports: C.Report[], manual: boolean, now = new Date()) =>
-    screenDue({ reports, runs: withOthers(runs(), listScreenings(d)), now, perDay: ctx.registry.agents.screens, manual, elsewhere: !!remoteServer(ctx.opts) })
+    screenDue({ reports, runs: withOthers(runs(), listScreenings(d)), now, plan: ctx.registry.agents,manual, elsewhere: !!remoteServer(ctx.opts) })
 
   /** 검수 대화를 연다 (조건이 맞으면). 연 대화 id, 아니면 까닭 */
   const open = (manual: boolean, now = new Date()): C.ScreenStarted => {
