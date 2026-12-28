@@ -27,8 +27,10 @@
 .room-rule > span { color: var(--text-2); min-width: 0; }
 .room-invite { align-self: flex-start; display: inline-flex; align-items: center; gap: 2px; padding: var(--sp-1) 0; }
 .room-member { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-sm); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--card-bg); }
-.room-member-h { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); margin-bottom: var(--sp-1); min-width: 0; }
+/* 이름 · 권한 · 모델 · 판정은 제 폭을 지키고 물음만 줄어든다. 자리가 모자라면 겹치지 않고 다음 줄로 간다 (12/28) */
+.room-member-h { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); margin-bottom: var(--sp-1); min-width: 0; }
 .room-member-h > .muted { font-size: var(--fs-xs); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-member-h > .room-asked { flex: 1 1 12em; }
 .room-note .room-crown { margin-right: var(--sp-1); vertical-align: -1px; }
 .room-note { align-items: center; }
 .room-note .icon-btn { margin-left: auto; }
