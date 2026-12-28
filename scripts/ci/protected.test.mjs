@@ -116,6 +116,29 @@ test('하나씩 잠근 글은 그 글만 걸리고, 목록에 없는 글과 이�
   for (const f of ['docs/about/rules/other.md', 'docs/about/rules/review.md.bak', '.agents/specs/133-dev-docs-screen.md', '.agents/todo.md', '.agents/notes/a.md']) assert.deepEqual(touched([f]), { touched: [], ok: true }, f)
 })
 
+// 12/28 피드백: 커밋 올리기와 설명 고치기로 겹쳐 돈 실행이 서로 취소하면, 다른 쪽이 통과해도 필수 검사가 채워지지 않아 합치기가 막힐 수 있다
+test('워크플로: 겹쳐 돈 실행을 취소하지 않고, PR 설명은 검사할 때 읽으며, 읽지 못하면 떨어진다', () => {
+  const yml = fs.readFileSync(path.join(root, '.github/workflows/protected.yml'), 'utf8').replace(/^\s*#.*\n/gm, '')
+  assert.doesNotMatch(yml, /concurrency:|cancel-in-progress/)
+  assert.doesNotMatch(yml, /pull_request\.body/)
+  // 마지막 단계의 명령을 가짜 gh로 그대로 돌린다 (Actions의 기본 셸은 bash -e)
+  const script = yml.slice(yml.lastIndexOf('run: |\n') + 'run: |\n'.length).replace(/^ {10}/gm, '')
+  assert.match(script, /protected\.mjs check/)
+  const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-protected-'))
+  try {
+    fs.writeFileSync(path.join(tmp, 'files.txt'), 'AGENTS.md\n')
+    const run = (gh) => {
+      fs.writeFileSync(path.join(tmp, 'gh'), `#!/bin/sh\n${gh}\n`, { mode: 0o755 })
+      return spawnSync('bash', ['-e', '-c', script], { cwd: root, encoding: 'utf8', env: { ...process.env, PATH: `${tmp}${path.delimiter}${process.env.PATH}`, RUNNER_TEMP: tmp, REPO: 'o/r', PR: '1', PR_BODY: '' } })
+    }
+    assert.equal(run("echo '허락: 12/4 「진행」'").status, 0)
+    assert.equal(run("echo '설명만'").status, 1)
+    const broken = run("echo '허락: 12/4 「진행」'; exit 7")
+    assert.equal(broken.status, 7, '설명을 읽지 못하면 판정하지 않고 떨어진다')
+    assert.equal(broken.stdout, '')
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
+})
+
 test('check 명령: 바뀐 파일 목록 파일과 PR_BODY로 판정하고 종료 코드로 알린다', () => {
   const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-protected-'))
   try {
