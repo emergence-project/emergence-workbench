@@ -222,6 +222,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-thumb-open img { display: block; width: auto; height: 100%; min-width: var(--attach-thumb-min-w); max-width: var(--attach-thumb-max-w); object-fit: contain; }
 .ac-thumb.on .ac-thumb-open, .ac-thumb-open:hover { border-color: var(--line-strong); }
 .ac-thumb-x { position: absolute; z-index: 1; top: calc(var(--attach-thumb-x) / -3); right: calc(var(--attach-thumb-x) / -3); display: grid; place-items: center; width: var(--attach-thumb-x); height: var(--attach-thumb-x); padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; background: var(--bg); color: var(--text-2); cursor: pointer; }
+/* 모은 댓글의 번호 (12/28 시안): 그림 위 표시(.pc-mark-n)와 같은 동그라미를 × 의 맞은편 모서리에 */
+.pc-mark-n.ac-thumb-n { z-index: 1; left: calc(var(--attach-thumb-x) / -3); right: auto; top: calc(var(--attach-thumb-x) / -3); pointer-events: none; }
 .ac-thumb-x:hover { background: var(--bg-hover); color: var(--text); }
 .ac-thumb-x svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
 .ac-chip-pop { position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: calc(100% + var(--sp-1)); z-index: var(--z-menu); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); font-size: var(--fs-sm); white-space: normal; }
@@ -563,6 +565,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-mockup-pic img { display: block; max-width: 100%; max-height: 240px; object-fit: contain; }
 .ac-mockup figcaption { display: flex; gap: var(--sp-2); align-items: baseline; font-size: var(--fs-xs); min-width: 0; }
 .ac-mockup-name { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 댓글로 고른 영역 (12/28 시안, appFiles.tsx SentAttach): 시안과 같은 그림 틀, 그 아래 이름 칩. 말풍선이 길어지지 않게 시안보다 낮다 */
+.ac-crop { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); min-width: 0; max-width: 100%; margin-top: var(--sp-1); }
+.ac-crop .ac-mockup-pic { max-width: 100%; }
+.ac-crop .ac-mockup-pic img { max-height: 160px; }
 /* 새 대화를 돌릴 곳 (서버 | 이 맥, 11/20) */
 
 /* 앱이 다시 켜진 뒤의 허락 · 계획 카드 (11/28): 시각 줄 + 오른쪽 태그, 노란 태그에서 이어져 펼쳐지는 상자 */

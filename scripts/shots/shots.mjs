@@ -26,6 +26,7 @@ import { appDocsReply, entrustReply, historyReply, specClaimsReply } from './app
 import { texPackagesShot, texShot } from './tex.mjs'
 import { showOlder } from './chat-older.mjs'
 import { showStopped } from './chat-stopped.mjs'
+import { showCommentCrop } from './comment-crop.mjs'
 import { showCloud } from './cloud-chat.mjs'
 import { emptyTurnLists } from './turns-empty.mjs'
 
@@ -1266,6 +1267,7 @@ try {
     if (name === 'note-select-at') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.mouse.move(0, 0)).then(() => page.keyboard.type('@')).then(() => page.locator('[data-ui="붙이기 메뉴"] [role="group"]').nth(1).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: @ 목록의 두 묶음이 뜨지 않음`))
     // 앞 화면이 적던 @가 남아 있으니 지우고 적는다
     if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.locator('[data-ui="고른 글 기록 칸"] textarea').fill('')).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))
+    if (name === 'agent-mockup-crop') await showCommentCrop(page, appchat, options.lang === 'en').catch((e) => problems.push(`${name}: 고른 영역의 그림이 대화에 보이지 않음 (${e.message})`))
     if (name === 'chat-select-record' || name === 'agent-mockup-select') await (async () => {
       const answer = page.locator(`${name === 'agent-mockup-select' ? '[data-ui="그림 대화"] ' : ''}[data-ui="에이전트 답"] p`).filter({ visible: true }).last()
       await answer.waitFor({ timeout: 10_000 })
@@ -1665,7 +1667,8 @@ try {
     // 노트 버전 기록도 기억된다: 뒤 화면이 정보 칸을 찍게 끈다
     if (name === 'note-history' || name === 'note-blocks-history') await page.evaluate(() => localStorage.removeItem('rw-note-history'))
     // 주소의 # 뒤만 바꿔 가면 새 요청이 없을 때 networkidle이 오지 않아 다음 화면(agent-mockup-select)에서 멈춘다: 새 문서로 (12/27)
-    if (name === 'feedback-mockup-decide') await page.goto('about:blank')
+    // 영역 그림(agent-mockup-crop)은 앞 화면과 주소가 같고, 지어낸 말과 모은 댓글을 남긴다: 앞뒤로 새 문서
+    if (['feedback-mockup-decide', 'agent-mockup-say', 'agent-mockup-crop'].includes(name)) await page.goto('about:blank')
     if (name === 'agent-side') { await page.evaluate(() => { localStorage.removeItem('rw-right-side'); localStorage.removeItem('rw-agent-panel-all') }); await page.goto('about:blank') }
     console.log(`찍음 ${name}`)
   }
