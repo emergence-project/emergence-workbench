@@ -3,12 +3,12 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { writeTaken } from './appTake.js'
 import { appWorktrees, THIS_APP } from './appWorktree.js'
 import { savedLine } from './approvedText.mjs'
 import { centralGh } from './centralGh.js'
-import { GhLimited, isGhLimit, orRest, prView, squashMerge } from './ghRest.js'
+import { GhLimited, isGhLimit, MERGE_WAITS, orRest, prView, squashMerge } from './ghRest.js'
 
 const GRAPHQL = 'GraphQL: API rate limit already exceeded for user ID 1.'
 const REST = 'gh: API rate limit exceeded for user ID 1. (HTTP 403)'
@@ -157,6 +157,65 @@ describe('호출 한도가 찼을 때의 합치기 (12/28 피드백 「app_merge
     const gh = async (_d: string, args: string[]): Promise<string> => { calls.push(args); throw fail('Pull request is not mergeable: the base branch policy prohibits the merge.') }
     await expect(squashMerge(gh, none, 7, { subject: 's', head: H1 })).rejects.toThrow('not mergeable')
     expect(calls).toHaveLength(1)
+  })
+})
+
+describe('합치는 순간 main이 바뀌었을 때 (12/28 피드백 「app_merge」)', () => {
+  const H1 = '1'.repeat(40), H2 = '2'.repeat(40), RISKY = 'apps/server/src/agentPolicy.ts'
+  const MOVED = 'GraphQL: Base branch was modified. Review and try the merge again. (mergePullRequest)'
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout'] }) })
+  afterEach(() => { vi.useRealTimers() })
+  /** 가짜 gh: 합치기가 errors의 차례대로 실패하고 다 쓰면 합친다. after = 첫 합치기가 실패한 뒤의 PR */
+  function movedGh(errors: string[], after: { head?: string; mergeable?: string; check?: string } = {}) {
+    const merges: string[][] = []
+    const gh = async (_dir: string, args: string[]): Promise<string> => {
+      const now = merges.length ? after : {}
+      if (args[0] === 'api') return JSON.stringify([RISKY, null])
+      if (args[1] === 'list') return JSON.stringify([{ number: 7, url: 'u', isCrossRepository: false }])
+      if (args[1] === 'checks') return JSON.stringify([{ name: 'check', state: now.check ?? 'SUCCESS' }])
+      if (args[1] === 'merge') {
+        merges.push(args)
+        const e = errors[merges.length - 1]
+        if (e) throw fail(e)
+        return ''
+      }
+      return JSON.stringify({ title: '고침', headRefOid: now.head ?? H1, changedFiles: 1, isDraft: false, isCrossRepository: false, mergeable: now.mergeable ?? 'MERGEABLE', mergeCommit: { oid: 'f'.repeat(40) } })
+    }
+    const w = appWorktrees(none, none, undefined, { ...THIS_APP, ciPaths: undefined, testCheck: undefined }, gh)
+    const merge = async () => {
+      const done = w.merge(none, 'claude/x', { riskOk: H1 }).catch((e: unknown) => e)
+      await vi.runAllTimersAsync()
+      return done
+    }
+    return { merges, merge }
+  }
+
+  it('허락한 그 커밋을 스스로 다시 합친다 (GraphQL · REST의 글, 충돌을 계산하는 중이어도)', async () => {
+    for (const [errors, mergeable] of [[[MOVED], 'MERGEABLE'], [[MOVED, 'gh: Base branch was modified. Review and try the merge again. (HTTP 405)'], 'UNKNOWN']] as const) {
+      const f = movedGh([...errors], { mergeable })
+      expect(await f.merge()).toEqual({ number: 7, sha: 'f'.repeat(40) })
+      expect(f.merges).toHaveLength(errors.length + 1)
+      for (const m of f.merges) expect(m.slice(-2)).toEqual(['--match-head-commit', H1])
+    }
+  })
+
+  it('다시 읽은 끝 커밋 · 충돌 · CI가 하나라도 다르면 다시 합치지 않는다', async () => {
+    for (const [after, why] of [[{ head: H2 }, '끝 커밋이 달라져'], [{ mergeable: 'CONFLICTING' }, 'main과 부딪혀'], [{ check: 'FAILURE' }, 'CI가 통과한'], [{ check: 'IN_PROGRESS' }, 'CI가 통과한']] as const) {
+      const f = movedGh([MOVED], after)
+      expect(await f.merge(), why).toMatchObject({ status: 409, message: expect.stringContaining(why) })
+      expect(f.merges, why).toHaveLength(1)
+    }
+  })
+
+  it('계속 거절되면 세 번만 더 하고 GitHub의 오류를 던진다. 다른 거절은 다시 하지 않는다', async () => {
+    const f = movedGh(Array<string>(9).fill(MOVED))
+    expect(await f.merge()).toMatchObject({ stderr: MOVED })
+    expect(f.merges).toHaveLength(MERGE_WAITS.length + 1)
+    for (const s of ['GraphQL: Head branch was modified. Review and try the merge again. (mergePullRequest)', 'Pull request is not mergeable: the base branch policy prohibits the merge.']) {
+      const g = movedGh([s])
+      expect(await g.merge()).toMatchObject({ stderr: s })
+      expect(g.merges).toHaveLength(1)
+    }
   })
 })
 

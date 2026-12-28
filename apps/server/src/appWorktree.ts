@@ -25,7 +25,7 @@ import { clean, keepMockups, keptMockups, pushed, REMADE_HERE, restoreMockups } 
 import { localChecks, LOCAL_CHECKS, type LocalCheck } from './appLocalChecks.js'
 import { failedRun } from './ciLog.js'
 import { ciShot, type Gh } from './ciShot.js'
-import { orRest, prView, restChecks, restMergeable, restPrs, squashMerge } from './ghRest.js'
+import { mergeSteady, orRest, prView, restChecks, restMergeable, restPrs } from './ghRest.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
@@ -472,7 +472,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       const lifted = (profile.highRisk || takenRecord(dir)) && await readyToMerge(ghRun, at(dir), dir, pr.number, v.head)
       // 확인한 뒤 누가 더 올렸으면 합치지 않는다 (--match-head-commit). 업데이트 이력은 커밋 제목을 읽으므로 한국어 제목 그대로
       let sha: string | undefined
-      try { sha = await squashMerge(ghRun, at(dir), pr.number, { subject: `${words.title} (#${pr.number})`, body: words.body[1], head: v.head }) } catch (e) {
+      try { sha = await mergeSteady(ghRun, at(dir), pr.number, { subject: `${words.title} (#${pr.number})`, body: words.body[1], head: v.head }, async () => (await this.checks(dir, branch)).ok) } catch (e) {
         // 합치지 못했으면 푼 초안을 되돌린다: 다른 이가 다 된 것으로 보지 않게
         if (lifted) await ghRun(at(dir), ['pr', 'ready', String(pr.number), '--undo']).catch(() => undefined)
         throw e

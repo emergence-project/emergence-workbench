@@ -121,6 +121,31 @@ export const squashMerge = (gh: Gh, dir: string, number: number, o: { subject: s
     return Merged.parse(JSON.parse(await gh(dir, ['api', '--method', 'PUT', `repos/{owner}/{repo}/pulls/${number}/merge`, '-f', 'merge_method=squash', '-f', `sha=${o.head}`, '-f', `commit_title=${o.subject}`, ...(o.body === undefined ? [] : ['-f', `commit_message=${o.body}`])]))).sha
   })
 
+/** 합치는 순간 main이 바뀌어 GitHub이 거절했다 (다른 PR이 막 합쳐짐). 끝 커밋이 바뀐 것(Head branch was modified)은 아니다 */
+const isBaseMoved = (e: unknown): boolean => /\bBase branch was modified\b/i.test(errText(e))
+/** 다시 합치기 전에 쉬는 시간(ms). 다 쓰면 GitHub의 오류를 그대로 던진다 */
+export const MERGE_WAITS: readonly number[] = [2000, 4000, 8000]
+const Again = z.object({ headRefOid: z.string(), mergeable: z.string() })
+/**
+ * squashMerge와 같고, main이 바뀌었다는 거절에만 잠시 쉬고 다시 합친다 (12/28 피드백 「app_merge」: 충돌이 없어도 사용자가 같은 커밋의 카드에 다시 답해야 했다).
+ * 다시 할 때마다 검사(ciOk)와 끝 커밋 · 충돌을 새로 읽는다. 하나라도 다르면 합치지 않는다. 허락한 커밋(head)만 합치는 것은 그대로다
+ */
+export async function mergeSteady(gh: Gh, dir: string, number: number, o: Parameters<typeof squashMerge>[3], ciOk: () => Promise<boolean>): Promise<string | undefined> {
+  for (let n = 0; ; n++) {
+    try { return await squashMerge(gh, dir, number, o) } catch (e) {
+      const wait = MERGE_WAITS[n]
+      if (!isBaseMoved(e) || wait === undefined) throw e
+      await new Promise((r) => setTimeout(r, wait))
+    }
+    const stop = (ko: string, en: string) => new WorkbenchError(409, t(`합치는 순간 main이 바뀌었고, 다시 확인하니 ${ko} 합치지 않았습니다 (#${number})`, `main changed at the moment of the merge, and on checking again ${en}, so it was not merged (#${number})`))
+    if (!(await ciOk())) throw stop('CI가 통과한 상태가 아니라', 'CI is not green')
+    const v = Again.parse(await prView(gh, dir, number, 'headRefOid,mergeable'))
+    if (v.headRefOid !== o.head) throw stop('끝 커밋이 달라져', 'the last commit is different')
+    // UNKNOWN은 main이 막 바뀌어 GitHub이 계산하는 중이다: 부딪히면 GitHub이 합치기를 거절한다
+    if (v.mergeable === 'CONFLICTING') throw stop('main과 부딪혀', 'it conflicts with main')
+  }
+}
+
 const Run = z.object({ name: z.string(), status: z.string(), conclusion: z.string().nullish(), started_at: z.string().nullish(), details_url: z.string().nullish(), suite: z.number().nullish() })
 const Flow = z.object({ suite: z.number(), workflow: z.number(), event: z.string() })
 const Status = z.object({ context: z.string(), state: z.string(), target_url: z.string().nullish() })
