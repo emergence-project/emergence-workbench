@@ -1710,7 +1710,10 @@ try {
     assert.equal(await card.locator('[data-ui="제안 의견 칸"] textarea').inputValue(), draft, 'The comment draft was lost when another pane was shown')
     await card.locator('[data-ui="제안 의견 칸"] button[aria-label="보내기"]').click()
     await eventually(() => sent.length === 1, 'The comment was not sent to the agent')
-    assert.deepEqual(sent[0], { id: 'sample-2', text: draft }, 'The comment did not go to the first suggestion in the note')
+    // 만든 대화를 모르고 주 대화를 아직 열지 않았으므로 새 대화가 받는다 (12/28)
+    const { to, ...comment } = sent[0]
+    assert.deepEqual(comment, { id: 'sample-2', text: draft, n: 1 }, 'The comment did not go to the first suggestion in the note')
+    assert.deepEqual(Object.keys(to), ['new'], 'The comment does not go to a new conversation')
     await card.locator('[data-ui="제안 다시 쓰는 중"]').waitFor()
     assert.equal(await card.locator('[data-ui="제안 다시 쓰는 중"] [data-ui="대화 보기"]').getAttribute('href'), '#/agent/chat-made-it', 'The card does not link to the conversation that made the suggestion')
     await card.locator('[data-ui="제안 의견 칸"]').waitFor({ state: 'detached' })

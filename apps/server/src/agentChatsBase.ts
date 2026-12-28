@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { APP_RID, CENTRAL_RID, startModel } from '@rw/core/contract/agentChats'
 import type { Chat, ChatItem, ChatMessageBody, ChatRow, ImageIn, ModelChoice, Todo } from '@rw/core/contract/agentChats'
+import type { CommentMark } from '@rw/core/contract/commentMark'
 import type { AppWork } from './appWorktree.js'
 import { askMerged } from './appSharedFile.js'
 import { branchFilesOf } from './branchFiles.js'
@@ -504,13 +505,15 @@ export abstract class AgentChatsBase {
 /** mid = 일하는 중에 보내 그 차례에 섞여 읽힌 지시 (agentInterrupted.ts가 건너뛴다) */
 /** 지시 한 줄의 글: relayed = 중앙이 하위 대화에 보낸 말, typed = 사용자가 입력란에서 보낸 말 (holdsBack). 둘 다 서버(라우트)만 붙인다 (agentRelay.ts) */
 /** app = 앱이 쓴 글 (이어 하기 버튼 · 다시 켠 뒤의 카드 답 · 주 대화의 첫 점검): 작업 설명이 내 말로 세지 않는다 (agentWorkChats.ts). 서버 코드만 붙인다 */
-export type SendBody = ChatMessageBody & { relayed?: true; typed?: true; app?: true }
+/** comment = 「수정 검토」의 댓글로 온 말 (12/28, noteComments.ts): 일하는 중이면 그 차례에 섞지 않고 다음 차례에 읽힌다 */
+export type SendBody = ChatMessageBody & { relayed?: true; typed?: true; app?: true; comment?: CommentMark }
 export const userItem = (m: SendBody, queued?: boolean, point?: string, mid?: boolean): ChatItem => ({
   kind: 'user', at: now(), text: m.text, ...(point && { point }), ...(m.relayed && { relayed: true }),
   ...(m.attach?.length && { attach: m.attach.map((a) => ({ ...a, ...(a.text && { text: clip(a.text, 600) }) })) }),
   ...(m.images?.length && { images: m.images.length, ...(m.images.some((i) => i.name) && { imageNames: m.images.map((i) => i.name ?? '') }) }),
   ...(queued && { queued: true }),
   ...(mid && { mid: true }),
+  ...(m.comment && { comment: m.comment }),
 })
 /**
  * 기다리는 카드 (목록 rowOf와 중앙의 하위 대화 줄 kidOf가 함께 쓴다): 허락 · 계획 카드는 기다리는 중에,
@@ -542,7 +545,7 @@ export const rowOf = (c: Stored): ChatRow => {
   return {
     id: c.id, rid: c.rid, title: c.title, agent: c.agent, scope: c.scope, write: c.write, state: c.state,
     mode: c.mode, model: c.model, effort: c.effort, ...(c.account && { account: c.account }), ...(c.accountBy && { accountBy: c.accountBy }), ...(c.modeBy && { modeBy: c.modeBy }), ...(c.modelBy && { modelBy: c.modelBy }), ...(c.auto && { auto: { ...c.auto } }), claims: [...c.claims], changed: [...c.changed], ...(c.isolated !== undefined && { isolated: c.isolated }), ...(c.unboxed && { unboxed: c.unboxed }), added, removed,
-    ...(shownWait && { wait: shownWait }), ...(waiting && { waiting }), archived: !!c.archived, ...(c.archiveLater && { archiveLater: true }), ...(c.main && { main: true, unopened: c.unopened }), ...(c.asked && { asked: askedRow(c.asked) }), ...(c.retired && c.rid !== CENTRAL_RID && { oldMain: true }), ...(c.branch && { branch: c.branch }), ...(c.pr && { pr: { ...c.pr } }), ...(spec && { spec }), ...(c.feedback && { feedback: c.feedback }), ...(c.handed && { handed: c.handed }), ...(c.handedTo && { handedTo: c.handedTo.id }), ...(c.bundle && { bundle: [...c.bundle] }), ...(c.record && { record: { ...c.record } }), ...(c.screen && { screen: true }), ...(c.needsEdit && { needsEdit: true }), ...(c.parent && { parent: c.parent }), ...(c.summary && { summary: c.summary }), ...(LIVE.has(c.state) && since && { since }), ...(c.merged && { merged: c.merged }), ...(c.shipped && { shipped: true }), ...(c.live && { live: true }), ...(c.tasks && { tasks: c.tasks }), ...(asks && { asks: true }), ...(login && { fix: 'login' as const }), ...(c.compacting && { compacting: true }), ...(c.draft && { draft: c.draft.slice(-MAX_TEXT) }), ...(c.debate && { debate: structuredClone(c.debate) }), ...(c.cloud && { cloud: { ...c.cloud } }), created: c.created, updated: c.updated,
+    ...(shownWait && { wait: shownWait }), ...(waiting && { waiting }), archived: !!c.archived, ...(c.archiveLater && { archiveLater: true }), ...(c.main && { main: true, unopened: c.unopened }), ...(c.asked && { asked: askedRow(c.asked) }), ...(c.retired && c.rid !== CENTRAL_RID && { oldMain: true }), ...(c.branch && { branch: c.branch }), ...(c.pr && { pr: { ...c.pr } }), ...(spec && { spec }), ...(c.feedback && { feedback: c.feedback }), ...(c.handed && { handed: c.handed }), ...(c.handedTo && { handedTo: c.handedTo.id }), ...(c.bundle && { bundle: [...c.bundle] }), ...(c.record && { record: { ...c.record } }), ...(c.comment && { comment: true }), ...(c.screen && { screen: true }), ...(c.needsEdit && { needsEdit: true }), ...(c.parent && { parent: c.parent }), ...(c.summary && { summary: c.summary }), ...(LIVE.has(c.state) && since && { since }), ...(c.merged && { merged: c.merged }), ...(c.shipped && { shipped: true }), ...(c.live && { live: true }), ...(c.tasks && { tasks: c.tasks }), ...(asks && { asks: true }), ...(login && { fix: 'login' as const }), ...(c.compacting && { compacting: true }), ...(c.draft && { draft: c.draft.slice(-MAX_TEXT) }), ...(c.debate && { debate: structuredClone(c.debate) }), ...(c.cloud && { cloud: { ...c.cloud } }), created: c.created, updated: c.updated,
   }
 }
 /** 「이 대화만」 허락한 폴더 · 사이트를 「늘 허락한 것」에 보이는 이름 */

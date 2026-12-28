@@ -74,7 +74,7 @@ export function markSeen(id: string, updated: string) {
   listeners.forEach((f) => f())
 }
 /** 본 기록이 바뀌면 다시 그린다 */
-export const useSeen = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f) }, read)
+export const useSeen = () => useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f) }, read, read)
 
 /** 지금 화면에 떠 있는 대화 → 뜬 곳 수 (가운데와 오른쪽 칸에 함께 뜰 수 있다) */
 const onScreen = new Map<string, number>()
