@@ -1,4 +1,4 @@
-import { CHAT_ENVS } from '@rw/core'
+import { CHAT_ENVS, LIBRARY_RID } from '@rw/core'
 import { useEffect, useState } from 'react'
 import type { ConceptCheck, ConceptIssue } from './api/concepts'
 
@@ -151,6 +151,8 @@ export function parseRoute(hash: string): Route {
   const raw = path.split('/').filter(Boolean)
   const parts = raw.map(decodeSafe)
   const anchor = new URLSearchParams(query).get('at') ?? undefined
+  // 라이브러리는 프로젝트가 아니다: 에이전트가 이미 적은 #/r/_library/c/<id>는 그 개념노트로, 나머지는 지식 첫 화면으로 (12/28 피드백)
+  if (parts[0] === 'r' && parts[1] === LIBRARY_RID) return parseRoute(parts[2] === 'c' && raw[3] ? `#/library/t/${raw[3]}` : '#/library')
   if (parts[0] === 'r' && parts[1]) {
     if (parts[2] === 'tree' || parts[2] === 'map') return { page: 'map', rid: parts[1] }
     // 옛 작업 탭 주소는 기록 화면으로 (10/21 작업 탭을 기록 안으로 합침)

@@ -76,7 +76,8 @@ export function researchLines(o: Brief, p: SharedParts): BriefLine[] {
       ...(p.proposals && o.parent ? ['Send a 불편했던 점 of your report section too, unless feedback_report_results shows it.'] : [])),
     ...p.busy,
     // 화면을 글로 안내하지 말고 링크로 (12/14 피드백 14:44): 등록 창은 칸을 채운 채 열린다. 누르는 것은 사용자
-    ...L('answer', `Link to app screens in Markdown, e.g. [기록](#/r/${o.rid}/records), [작업 목록](#/r/${o.rid}/tasks), one task: #/r/${o.rid}/k/<task id>, a concept note: #/r/${o.rid}/c/<concept id>. [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens a filled-in form (URL-encoded values; the user presses the button).`,
+    // 라이브러리는 프로젝트가 아니라서 #/r/_library/… 화면이 없다 (12/28 피드백): 라이브러리의 주소만 알린다
+    ...L('answer', `Link to app screens in Markdown, e.g. ${o.rid === LIBRARY_RID ? 'a concept note: #/library/t/<concept id>, the review of its edits: #/review?key=concept:<concept id> (URL-encode the id)' : `[기록](#/r/${o.rid}/records), [작업 목록](#/r/${o.rid}/tasks), one task: #/r/${o.rid}/k/<task id>, a concept note: #/r/${o.rid}/c/<concept id>`}. [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens a filled-in form (URL-encoded values; the user presses the button).`,
       `${p.writeIn}. Write math as $…$ inline and $$…$$ on its own lines.`),
   ]
 }

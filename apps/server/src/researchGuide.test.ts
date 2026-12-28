@@ -151,6 +151,9 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
 
   it('화면 링크의 예시에 작업 목록 · 작업 · 개념노트의 주소가 있다. 중앙 · 토론은 제 id가 프로젝트가 아니라서 자리만 적는다', () => {
     for (const at of ['#/r/trial/tasks', '#/r/trial/k/<task id>', '#/r/trial/c/<concept id>']) expect(got('trial')).toContain(at)
+    // 라이브러리도 프로젝트가 아니다: #/r/_library/…는 열리는 화면이 없다 (12/28 피드백)
+    for (const at of ['#/library/t/<concept id>', '#/review?key=concept:<concept id>']) expect(got(LIBRARY_RID)).toContain(at)
+    expect(got(LIBRARY_RID)).not.toContain(`#/r/${LIBRARY_RID}`)
     for (const rid of [CENTRAL_RID, DEBATE_RID]) {
       const brief = briefFor({ rid, title: 'T', scope: { kind: 'all' }, write: 'read', others: [] })
       for (const at of ['#/r/<project id>/tasks', '#/r/<project id>/k/<task id>', '#/library/t/<concept id>']) expect(brief).toContain(at)
