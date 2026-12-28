@@ -35,7 +35,7 @@ There is one more loop around this one: **rules and documents are reviewed too.*
 
 **A high-risk PR has one more.** When another model has finished its review and CI is green, the user allows the merge of that commit on a card. No card opens when the approved spec names those high-risk files and the review found nothing of high severity. A PR that changes permission checks, isolation, the merge gate or CI always asks.
 
-In between, the agent does not ask, except for four things: the goal or done conditions change; the work cannot be undone with git; the work is not in the spec; or the result did not finish as the spec said. A PR that is not high-risk merges when CI is green. Details: [core principles](../.agents/rules/working.md), [the spec of a feedback item](about/feedback/work-spec.md)
+In between, the agent does not ask, except for five things: the goal or done conditions change; the work cannot be undone with git; the work is not in the spec; the result did not finish as the spec said; or the work would change a decision the user already made. A PR that is not high-risk merges when CI is green. Details: [core principles](../.agents/rules/working.md), [the spec of a feedback item](about/feedback/work-spec.md)
 
 ## Four kinds of documents
 
