@@ -483,8 +483,10 @@ export const VerdictBody = z.object({
   /** 화면이 본 지문 (ClaimMarks.seen) */
   seen: z.string().min(1),
 }).strict()
-/** 1절 저장. text가 없으면 「이대로 확인」(글은 그대로). baseHash = 읽은 reportHash */
-export const PlanBody = z.object({ text: z.string().max(200_000).optional(), baseHash }).strict()
+/** 1절 저장. text가 없으면 「계획 승인」(글은 그대로). start = 「승인하고 시작」: 승인한 뒤 작업을 받을 대화에 시작하라고 보낸다. baseHash = 읽은 reportHash */
+export const PlanBody = z.object({ text: z.string().max(200_000).optional(), start: z.literal(true).optional(), baseHash }).strict()
+/** PUT plan의 답. started는 start를 보냈을 때만: false면 승인은 했지만 대화에 보내지 못했다 */
+export const PlanReply = z.object({ task: Task, started: z.boolean().optional() }).strict()
 /** 5절 저장. baseHash = 읽은 reportHash */
 export const OpinionBody = z.object({ text: z.string().max(200_000), baseHash }).strict()
 /** 완료 조건 확인 (주장 없는 작업). baseHash = 읽은 reportHash */
@@ -537,6 +539,7 @@ export type TaskMarks = z.infer<typeof TaskMarks>
 export type OpinionDelivery = (typeof OPINION_DELIVERY)[number]
 export type VerdictBody = z.input<typeof VerdictBody>
 export type PlanBody = z.input<typeof PlanBody>
+export type PlanReply = z.infer<typeof PlanReply>
 export type OpinionBody = z.input<typeof OpinionBody>
 export type EndConfirmBody = z.input<typeof EndConfirmBody>
 export type TitleBody = z.input<typeof TitleBody>

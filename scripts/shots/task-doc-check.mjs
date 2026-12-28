@@ -304,7 +304,20 @@ await caseOf('title', ids.end, async (page, ui) => {
   })
 }
 
-await caseOf('replaced-link', ids.replaced, async (page, ui) => {
+// 「승인하고 시작」: 계획을 승인하고, 맡은 대화가 시작하라는 말을 한 번 받는다. 새 대화는 열지 않는다 (12/28)
+await caseOf('plan-start', ids.start, async (page, ui) => {
+  const { chat } = (await read(ids.start)).v2, n = await chats()
+  await ui('승인하고 시작').click()
+  await page.getByText('계획을 승인하고 대화에 시작하라고 보냈습니다').waitFor()
+  await page.screenshot({ path: path.join(out, 'plan-started.png') })
+  assert.equal((await read(ids.start)).v2.planBy, 'user')
+  await ui('승인하고 시작').waitFor({ state: 'detached' })
+  const { items } = (await (await fetch(`${base.href}api/agent-chats/${chat}`)).json()).chat
+  assert.equal(items.filter((x) => x.kind === 'user' && x.text.includes('시작해 주세요')).length, 1)
+  assert.equal(await chats(), n, '시작이 새 대화를 열었다')
+})
+
+await caseOf('replaced-link',ids.replaced, async (page, ui) => {
   await ui('바뀐 주장').click()
   await eventually(() => card(page, 'C-03').evaluate((el) => { const b = el.getBoundingClientRect(); return b.top >= 0 && b.top < innerHeight }), '새 주장이 화면에 오지 않았다')
 })

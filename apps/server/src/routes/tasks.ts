@@ -211,10 +211,12 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     const task = readTask(wbOf(rid), id)
     return { task, delivery: opinions.state(rid, task) }
   })
-  /** 1절 저장 · 「이대로 확인」(text 없음) */
-  app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/plan', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+  /** 1절 저장 · 「계획 승인」(text 없음) · 「승인하고 시작」(start: 승인한 뒤 대화에 시작하라고 보낸다) */
+  app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/plan', replies(C.PlanReply), async (req): Promise<C.PlanReply> => {
     userOnly(req)
-    return { task: savePlan(wbOf(req.params.rid), req.params.id, parseBody(C.PlanBody, req.body)) }
+    const { rid, id } = req.params, body = parseBody(C.PlanBody, req.body)
+    const save = () => savePlan(wbOf(rid), id, body)
+    return body.start ? opinions.startPlan(rid, id, save) : { task: save() }
   })
   /** 5절 저장 */
   app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/opinion', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {

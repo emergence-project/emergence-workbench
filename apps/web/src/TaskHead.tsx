@@ -15,27 +15,37 @@ export const endConfirmed = (t: Task, v2: TaskV2) => !v2.claims.length && !!v2.e
 
 type CloseKind = 'done' | 'pause' | 'drop'
 export interface TaskMoves {
-  approvePlan(): void
+  /** start = 「승인하고 시작」 */
+  approvePlan(start: boolean): void
   endConfirm(): Promise<void>
   endCancel(): Promise<void>
   close(kind: CloseKind, note: string): Promise<void>
   reopen(): Promise<void>
 }
 
-/** 승인한 뒤의 알림 (12/28): 승인은 대화를 깨우지 않는다. 맡은 대화가 쉬든 바쁘든 없든 맞는 말만 적는다. 이미 보고한 작업이면 시작할 것이 없다 */
-export const approvedNotice = (t: Task, open: () => void): [string, FlashAction?] => t.resultAt
-  ? [tr('계획을 승인했습니다', 'Plan approved')]
-  : [tr('계획을 승인했습니다. 시작은 오른쪽 에이전트 칸에서 말해 주세요', 'Plan approved. Ask for the start in the agent panel on the right'), { label: tr('대화 열기', 'Open conversation'), run: open }]
+/**
+ * 승인한 뒤의 알림 (12/28): 「계획 승인」만으로는 대화를 깨우지 않는다. 맡은 대화가 쉬든 바쁘든 없든 맞는 말만 적는다. 이미 보고한 작업이면 시작할 것이 없다.
+ * started = 「승인하고 시작」을 눌렀을 때 대화에 보냈는지
+ */
+export const approvedNotice = (t: Task, open: () => void, started?: boolean): [string, FlashAction?] => {
+  if (started === undefined && t.resultAt) return [tr('계획을 승인했습니다', 'Plan approved')]
+  const text = started ? tr('계획을 승인하고 대화에 시작하라고 보냈습니다', 'Plan approved. The conversation was asked to start')
+    : started === false ? tr('계획은 승인했지만 대화에 보내지 못했습니다. 시작은 오른쪽 에이전트 칸에서 말해 주세요', 'Plan approved, but the conversation did not get the start. Ask for it in the agent panel on the right')
+    : tr('계획을 승인했습니다. 시작은 오른쪽 에이전트 칸에서 말해 주세요', 'Plan approved. Ask for the start in the agent panel on the right')
+  return [text, { label: tr('대화 열기', 'Open conversation'), run: open }]
+}
 
 /**
- * 작업 문서의 머리줄 (12/28): 왼쪽은 상태, 오른쪽은 지금 할 일 하나. 글을 내려도 그대로 있다.
+ * 작업 문서의 머리줄 (12/28): 왼쪽은 상태, 오른쪽은 지금 할 일 하나. 글을 내려도 그대로 있다. 아직 보고가 없는 계획의 승인만 단추가 둘이다: 「계획 승인」 · 「승인하고 시작」.
  * 상태 이름을 누르면 노트와 같은 네 상태에서 고른다. 판정 대기 · 재확인 필요 같은 이름은 앱이 계산한 것이라 고르지 않는다.
  * 판정은 주장 카드에서 한다: 판정할 것이 있으면 여기에 단추가 없다.
  */
-export function TaskHead({ task: t, v2, status, delivery, canWrite, busy, canApprove, moves, children }: {
+export function TaskHead({ task: t, v2, status, delivery, canWrite, busy, canApprove, canStart, moves, children }: {
   task: Task; v2: TaskV2; status: TaskStatus; delivery: OpinionDelivery | undefined; canWrite: boolean; busy: boolean
   /** 승인할 1절 글이 있고 고치는 중이 아니다 */
   canApprove: boolean
+  /** 아직 보고가 없고, 시작하라는 말을 받을 대화가 이 컴퓨터에 있다 */
+  canStart: boolean
   moves: TaskMoves; children?: ReactNode
 }) {
   const picked = pickedStatus(status)
@@ -68,7 +78,10 @@ export function TaskHead({ task: t, v2, status, delivery, canWrite, busy, canApp
   const approve = canWrite && !v2.closed && canApprove
   const act = !canWrite ? null
     : v2.closed ? <Button sm disabled={busy} data-ui="다시 열기" onClick={() => void moves.reopen()}>{tr('다시 열기', 'Reopen')}</Button>
-    : approve ? <Button sm primary disabled={busy} data-ui="계획 승인" onClick={moves.approvePlan}>{tr('계획 승인', 'Approve the plan')}</Button>
+    : approve ? <>
+      <Button sm primary={!canStart} disabled={busy} data-ui="계획 승인" onClick={() => moves.approvePlan(false)}>{tr('계획 승인', 'Approve the plan')}</Button>
+      {canStart && <Button sm primary disabled={busy} data-ui="승인하고 시작" onClick={() => moves.approvePlan(true)}>{tr('승인하고 시작', 'Approve and start')}</Button>}
+    </>
     : endWaits ? <Button sm primary disabled={busy} data-ui="완료 조건 확인" onClick={() => void confirmEnd()}>{tr('완료 조건 확인', 'Confirm the done condition')}</Button>
     : confirmed ? <Button sm disabled={busy} data-ui="완료 조건 확인 취소" onClick={() => void moves.endCancel()}>{tr('확인 취소', 'Cancel confirmation')}</Button> : null
   // 단추가 말하는 사유는 되풀이하지 않는다
