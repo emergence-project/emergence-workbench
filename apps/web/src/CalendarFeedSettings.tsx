@@ -61,7 +61,7 @@ export function CalendarFeedSettings({ googleConnected }: { googleConnected: boo
             {legacy && <span data-ui="캘린더 연결 바뀜">{t(' 이제 구글 계정 연결은 캘린더 권한을 묻지 않습니다. 예전처럼 일정을 보려면 주소를 추가해 주세요.', ' Connecting a Google account no longer asks for calendar access. To keep seeing your events, add the address.')}</span>}
           </>}>
         <div className="g-actions">
-          <Button data-ui="달력 주소 추가" onClick={openAdd}>{Icon.plus}{t('추가', 'Add')}</Button>
+          <Button data-ui="달력 주소 추가" onClick={openAdd}><span className="ico" aria-hidden>{Icon.plus}</span>{t('추가', 'Add')}</Button>
         </div>
       </SetRow>
       {feeds?.map((f) => (
