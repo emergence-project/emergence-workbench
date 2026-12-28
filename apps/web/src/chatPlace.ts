@@ -58,7 +58,7 @@ function edgeOf(el: HTMLElement): { at: Element; top: number }[] {
  *   브라우저의 기능(overflow-anchor)은 끈다: 맥 앱 창의 WebKit은 있다고 답하면서 스크롤한 뒤에는 지키지 않는다 (12/27에 재 봄)
  * lines = 그린 줄들(바뀌면 새 줄을 잰다), changed = 대화가 바뀐 시각
  */
-export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, changed, aim }: { id: string; lines: unknown; changed?: string; aim?(el: HTMLElement): HTMLElement | null | undefined }) {
+export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, changed, aim, again }: { id: string; lines: unknown; changed?: string; aim?(el: HTMLElement): HTMLElement | null | undefined; /** 이미 연 대화에서도 바뀔 때마다 aim으로 다시 맞춘다 (댓글의 대화 링크) */ again?: number }) {
   const atEnd = useRef(true)
   /** 열 때 맞출 자리. null이면 맨 아래 */
   const place = useRef<ChatPlace | null>(null)
@@ -109,6 +109,11 @@ export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, ch
     atEnd.current = true
     setBehind(false)
   }, [id])
+  useLayoutEffect(() => {
+    if (again === undefined) return
+    settling.current = true
+    alignRef.current()
+  }, [again])
   // 그리기 전에 맞춰 맨 위가 한 번 비치지 않게 한다
   useLayoutEffect(() => {
     const el = ref.current
