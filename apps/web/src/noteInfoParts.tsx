@@ -21,10 +21,6 @@ const REVIEW: { v: DocReviewChoice; label: ReactNode; title: string }[] = [
   { v: 'ok', label: <><i className="mark-ico" aria-hidden>{Icon.check}</i> {t('확인함', 'Reviewed')}</>, title: t('내용을 읽고 맞다고 확인했을 때. 본문이 바뀌면 "확인 뒤 고침"으로 바뀝니다', 'When you have read and confirmed the content. If the text changes, it becomes "Edited after review"') },
 ]
 
-/** 확인 상태의 기호와 이름: 기본정보 · 링크 칸이 같이 쓴다. 확인 뒤 고침도 ○이라 이름으로 가린다 */
-export const ReviewIcon = ({ review }: { review: DocReview }) => <i className="mark-ico" role="img" aria-label={reviewLabel(review)} title={reviewLabel(review)}>{review === 'ok' ? Icon.check : Icon.unchecked}</i>
-export const reviewLabel = (review: DocReview): string => review === 'ok' ? t('확인함', 'Reviewed') : review === 'changed' ? t('확인 뒤 고침', 'Edited after review') : t('확인 전', 'Not reviewed')
-
 /** 머리줄 상태 칸의 확인 표시: 확인함 · 확인 전 (확인 뒤 본문이 바뀌었으면 풍선말로 알린다) */
 export function ReviewMark({ review }: { review: DocReview }) {
   return <span className="cn-confirm" data-ui="확인 표시" title={review === 'changed' ? t('확인 뒤 고침 — 본문을 다시 확인해 주세요', 'Edited after review. Please review the text again') : review === 'ok' ? t('확인함', 'Reviewed') : t('확인 전', 'Not reviewed')}>
@@ -58,7 +54,7 @@ export function ReviewState({ review, at, locked, busy, onReview, onLock, before
       ? <Segmented small role="radiogroup" aria-label={t('확인', 'Review')}>
         {REVIEW.map((r) => <button key={r.v} className={cur === r.v ? 'on' : ''} role="radio" aria-checked={cur === r.v} disabled={busy} title={r.title} onClick={() => { if (cur !== r.v) onReview(r.v) }}>{r.label}</button>)}
       </Segmented>
-      : <span className="cn-review-value"><i className="mark-ico" aria-hidden>{cur === 'ok' ? Icon.check : Icon.unchecked}</i> {reviewLabel(review)}</span>}
+      : <span className="cn-review-value">{cur === 'ok' ? <><i className="mark-ico" aria-hidden>{Icon.check}</i> {t('확인함', 'Reviewed')}</> : <><i className="mark-ico" aria-hidden>{Icon.unchecked}</i> {review === 'changed' ? t('확인 뒤 고침', 'Edited after review') : t('확인 전', 'Not reviewed')}</>}</span>}
     {shownAt && <span className="muted">{shownAt}</span>}
     {editing && review === 'changed' && <span className="muted" title={at ? t(`${at}에 확인했습니다`, `Reviewed at ${at}`) : undefined}>{t('다시 확인하려면 ✓ 확인함', 'Click ✓ Reviewed to review again')}</span>}
     {tags}

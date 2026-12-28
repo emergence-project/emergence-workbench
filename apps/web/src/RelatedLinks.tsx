@@ -67,12 +67,20 @@ export function useChatsOfNote(rid: string, file: string): ChatRow[] {
   return chatsOfNote(useChatList(shared ? undefined : rid, !shared).data?.chats ?? [], rid, file)
 }
 
-/** 이 노트를 고친 대화. 누르면 노트 옆 오른쪽 사이드바(rid의 대화 칸)에서 열고, 그 칸에 없는 대화(중앙 · 지식)는 에이전트 화면에서 연다 */
+/**
+ * 이 노트를 고친 대화를 연다. rid = 노트 옆 오른쪽 사이드바에 있는 대화 칸의 프로젝트(프로젝트에서 연 개념노트면 그 프로젝트).
+ * 그 칸은 제 프로젝트의 대화만 보인다: 다른 프로젝트 · 중앙 · 지식의 대화는 에이전트 화면에서 연다
+ */
+export function openRelatedChat(rid: string, c: Pick<ChatRow, 'id' | 'rid'>): void {
+  if (c.rid === rid) openChatInSidebar(rid, c.id)
+  else go({ page: 'agent', id: c.id })
+}
+
+/** 이 노트를 고친 대화 목록 */
 export const RelatedChats = ({ rid, chats }: { rid: string; chats: ChatRow[] }) => <MoreList items={chats} empty={t('없음', 'None')} render={(c) => {
   const state = shownState(c)
-  const beside = c.rid !== CENTRAL_RID && (c.rid === LIBRARY_RID) === (rid === LIBRARY_RID)
   return <RelatedRow
-    chip={<LinkChip kind="agent" title={c.title} data-ui="관련 대화 링크" onClick={(e) => { e.stopPropagation(); if (beside) openChatInSidebar(rid, c.id); else go({ page: 'agent', id: c.id }) }}>{c.title}</LinkChip>}
+    chip={<LinkChip kind="agent" title={c.title} data-ui="관련 대화 링크" onClick={(e) => { e.stopPropagation(); openRelatedChat(rid, c) }}>{c.title}</LinkChip>}
     meta={state === 'running' || state === 'waiting' || state === 'error' ? <ChatStateMark state={state} name={stateName(c)} label /> : relativeTime(Date.parse(c.updated))} />
 }} />
 export const RELATED_CHATS = { label: t('관련 대화', 'Related conversations'), hint: t('이 노트를 고친 대화', 'Conversations that changed this note'), ui: '관련 대화' }

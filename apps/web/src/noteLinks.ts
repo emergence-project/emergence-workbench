@@ -2,24 +2,28 @@
 // 그대로 두면 브라우저가 앱 주소 밑의 없는 쪽을 연다. 노트 파일의 글은 그대로다
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { pathLinkTarget, type NoteLinkTarget } from '@rw/core'
+import { sameNoteFile } from '@rw/core'
 import { notesApi } from './api'
 import type { RenderOptions } from './ObsidianMarkdown'
 import { qk } from './queries'
+import { repoPathFrom } from './repoPaths'
 import { href, type Route } from './router'
 
+const TASK = /^workbench\/tasks\/([^/]+)\.md$/
+
 /**
- * file 노트에 적힌 링크(to)가 가리키는 화면. 웹 · 메일 주소와 #은 undefined (적힌 그대로 둔다), 저장소 밖이거나 풀 수 없는 경로는 null (열지 않는다).
- * 경로를 푸는 규칙은 서버의 링크 목록과 같은 core note-links.ts
+ * file 노트에 적힌 링크(to)가 가리키는 화면. 웹 · 메일 주소와 이 쪽 안의 #은 undefined (적힌 그대로 둔다), 저장소 밖이거나 풀 수 없는 경로는 null (열지 않는다).
+ * notes = 이 프로젝트의 노트 파일들. 주제 폴더를 옮긴 노트도 찾는다
  */
 export function noteLinkRoute(rid: string, file: string, to: string, notes: readonly string[]): Route | null | undefined {
-  const at = pathLinkTarget(rid, file, to, notes)
-  return at && routeOfTarget(at)
+  if (/^(?:[a-z][a-z\d+.-]*:|\/\/|#)/i.test(to)) return undefined
+  const path = repoPathFrom(file, to)
+  if (!path) return null
+  const task = TASK.exec(path)?.[1]
+  if (task) return { page: 'task', rid, task }
+  const note = notes.includes(path) ? path : notes.find((n) => sameNoteFile(n, path))
+  return note ? { page: 'part', rid, file: note } : { page: 'file', rid, path }
 }
-
-const routeOfTarget = (at: NoteLinkTarget): Route => at.kind === 'note' ? { page: 'part', rid: at.rid, file: at.file }
-  : at.kind === 'task' ? { page: 'task', rid: at.rid, task: at.task }
-    : at.kind === 'concept' ? { page: 'library', topic: at.id } : { page: 'file', rid: at.rid, path: at.path }
 
 /** 라이브러리 블록의 doc은 파일 경로가 아니라 개념노트의 이름이다 */
 const isFile = (doc: string | undefined): doc is string => !!doc?.includes('/')

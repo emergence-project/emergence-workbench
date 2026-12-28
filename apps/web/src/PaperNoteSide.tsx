@@ -1,12 +1,11 @@
 // Markdown 문헌노트의 정보 · 링크 칸 (12/28 사용자 결정 「노트들의 레일과 오른쪽 사이드바를 같게」). 인용한 논문은 본문 화면(PaperNoteMd.tsx)이 그린다
 import { useEffect, useState } from 'react'
 import { LIBRARY_RID } from '@rw/core'
-import { conceptsApi, fileLastChange, type ConceptRow, type LibraryInfo, type LibraryUse } from './api'
+import { conceptsApi, fileLastChange, type LibraryInfo, type LibraryUse } from './api'
 import { BasicInfo, InfoFacts, useLastChange } from './DocInfo'
 import { t } from './i18n'
 import { InfoViews } from './InfoViews'
 import { LinkPane, linkPaneCount, type NoteLink, type ProjectUse } from './LinkPane'
-import { conceptLink } from './noteLinkState'
 import { shortAuthors } from './Materials'
 import { changedLink, NoteHistorySide, useNoteHistory } from './NoteHistory'
 import { DescriptionText, ReviewState } from './noteInfoParts'
@@ -43,16 +42,16 @@ export function usesByProject(uses: readonly LibraryUse[]): ProjectUse[] {
 /** 본문의 [[링크]]가 가리키는 개념노트와 아직 없는 이름 */
 function useWikiLinks(rid: string, body: string, info: LibraryInfo | null): { out: NoteLink[]; missing: NoteLink[] } {
   const names = wikiNames(body), key = names.join('\n')
-  const [found, setFound] = useState<{ name: string; note: ConceptRow | null }[]>([])
+  const [found, setFound] = useState<{ name: string; note: { id: string; title: string } | null }[]>([])
   useEffect(() => {
     let live = true
     void Promise.all((key ? key.split('\n') : []).map((name) => conceptsApi.resolve(name).then((note) => ({ name, note: note ?? null })).catch(() => null)))
       .then((all) => { if (live) setFound(all.filter((x) => x !== null)) })
     return () => { live = false }
   }, [key, info])
-  const open = (id: string) => () => go({ page: 'concept', rid, id })
-  const notes = new Map(found.flatMap((x) => (x.note ? [[x.note.id, x.note] as const] : [])))
-  return { out: [...notes.values()].map((c) => conceptLink(c, open(c.id))), missing: found.filter((x) => !x.note).map((x) => ({ key: x.name, title: x.name, kind: 'concept', missing: true, onClick: open(x.name) })) }
+  const link = (id: string, title: string, missing?: true): NoteLink => ({ key: id, title, kind: 'concept', missing, onClick: () => go({ page: 'concept', rid, id }) })
+  const notes = new Map(found.flatMap((x) => (x.note ? [[x.note.id, x.note.title] as const] : [])))
+  return { out: [...notes].map(([id, title]) => link(id, title)), missing: found.filter((x) => !x.note).map((x) => link(x.name, x.name, true)) }
 }
 
 export function PaperNoteSide({ id, rid, info, status, body }: {

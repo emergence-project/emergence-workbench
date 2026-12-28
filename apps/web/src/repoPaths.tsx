@@ -1,6 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { repoPathFrom } from '@rw/core'
 import { api, type RepoFile } from './api'
 import { qk } from './queries'
 import { filePicture, useOpenFromChat } from './chatOpen'
@@ -79,6 +78,18 @@ export function splitOpening(text: string): [rest: string, opening: string] {
 /** 여는 괄호와 파일 칩: 칩은 나뉘지 않는 버튼이라, 묶지 않으면 괄호만 앞줄 끝에 남는다 (12/23 피드백 15:20) */
 export function ChipHold({ opening, children }: { opening: string; children: ReactNode }) {
   return opening ? <span className="chip-hold">{opening}{children}</span> : <>{children}</>
+}
+
+/** 저장소 글(file) 속에 적힌 경로를 저장소 맨 위 기준으로: 그 글의 폴더에서 풀고, /로 시작하면 맨 위에서. 저장소 밖이면 없음 (서버의 repoRelative가 다시 막는다) */
+export function repoPathFrom(file: string, src: string): string | undefined {
+  let asked: string
+  try { asked = decodeURIComponent(src.replace(/[?#].*$/, '')).replace(/\\/g, '/') } catch { return undefined }
+  if (!asked) return undefined
+  const out = asked.startsWith('/') ? [] : file.split('/').slice(0, -1)
+  for (const part of asked.split('/')) {
+    if (part === '..') { if (out.pop() === undefined) return undefined } else if (part && part !== '.') out.push(part)
+  }
+  return out.join('/') || undefined
 }
 
 /** 저장소 글 속 그림의 주소: 웹 주소는 그대로, 경로는 저장소 파일 원본 길(file/raw)로만 */

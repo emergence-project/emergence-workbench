@@ -5,13 +5,6 @@
 .cn-side-panel > .iv-links, .cn-side-panel > .nc-slot { padding: 0; }
 .iv-links { display: flex; flex-direction: column; gap: var(--sp-4); }
 .iv-group { display: flex; flex-direction: column; gap: var(--sp-2); }
-/* 링크 줄: 앞에 상태 기호 자리(12px, 기호가 달라도 칩의 왼쪽이 맞는다), 오른쪽 끝에 상태 이름 */
-.iv-kind { display: flex; flex-direction: column; }
-.iv-kind-h { font-size: var(--fs-xs); color: var(--text-3); }
-.iv-rows { display: flex; flex-direction: column; align-items: stretch; }
-.iv-mark { flex: none; display: inline-flex; justify-content: center; width: 12px; color: var(--text-2); }
-.iv-mark .g { margin: 0; }
-.iv-state { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
 .iv-empty, .nc-empty { margin: 0; font-size: var(--fs-sm); }
 
 /* 인용한 논문 목록: 한 줄에 [n] 저자 연도 · 제목, 오른쪽에 n줄. 고른 줄만 펼친다 */

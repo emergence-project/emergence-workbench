@@ -27,10 +27,10 @@ describe('오른쪽 레일의 확장 자리', () => {
     expect(modes(html(false))).toEqual(['agent', 'info', 'records'])
     expect(html(false)).not.toContain('확장 버튼 구분선')
   })
-  it('노트에는 정보 아래에 링크 · 인용한 논문이 더 있다 (12/28)', () => {
-    const rail = renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><RightRail rid={null} fallback={['records', 'links', 'cites']} open={false} /></QueryClientProvider>)
-    expect(modes(rail)).toEqual(['agent', 'info', 'links', 'cites', 'records'])
-    expect(rail.indexOf('rail-hr')).toBeLessThan(rail.indexOf('data-mode="links"'))
+  it('노트는 구분선 아래가 기록 · 수정 검토 · 링크 · 인용한 논문 차례다 (12/28 사용자 결정)', () => {
+    const rail = renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><RightRail rid={null} fallback={['links', 'cites', 'review', 'records']} open={false} /></QueryClientProvider>)
+    expect(modes(rail)).toEqual(['agent', 'info', 'records', 'review', 'links', 'cites'])
+    expect(rail.indexOf('rail-hr')).toBeLessThan(rail.indexOf('data-mode="records"'))
   })
   it('프로젝트 밖의 화면에는 없다', () => expect(modes(html(true, null))).toEqual(['agent', 'info', 'records']))
   it('이름표에 자리를 적은 확장만 버튼을 낸다', () => {

@@ -4,7 +4,6 @@
  */
 import { z } from 'zod'
 import type { BlockStatus as CoreBlockStatus } from '../block-header.js'
-import { CheckState } from './concepts.js'
 import { Topic, TOPIC_COLORS } from './research.js'
 
 /** 노트 폴더에 두고 노트가 부를 수 있는 그림 파일 (그림 · PDF). 서버가 이것만 내주고(manuscript.ts noteAsset), 화면이 이것만 노트 폴더의 그림으로 읽는다 */
@@ -51,25 +50,17 @@ export const NoteList = z.object({ notes: z.array(NoteRow) }).strict()
 /** PATCH /researches/:rid/notes/head: 고친 뒤의 줄 */
 export const NoteOne = z.object({ note: NoteRow }).strict()
 
-/** checked · unfinished: 확인 상태와 미완성 (색인에 있는 노트만) */
-const conceptRef = z.object({ id: z.string(), title: z.string(), checked: CheckState.optional(), unfinished: z.literal(true).optional() }).strict()
-const linkedNote = NoteRow.pick({ id: true, type: true, file: true, title: true, status: true, mtime: true })
-/** 다른 프로젝트의 것이면 그 프로젝트 */
-const project = z.object({ rid: z.string(), title: z.string() }).strict().optional()
+const conceptRef = z.object({ id: z.string(), title: z.string() }).strict()
 /** GET /researches/:rid/notes/links */
 export const NoteLinks = z.object({
   /** 쓰는 개념노트: 본문에 처음 나온 순서, 그 뒤에 머리말 concepts: */
   concepts: z.array(conceptRef),
-  /** 본문이 가리키는 개념노트만 ([[이름]] · 끼워 넣기 · 앱 주소) */
+  /** 본문 [[링크]]로 쓴 개념노트만, 처음 나온 순서 */
   bodyConcepts: z.array(conceptRef),
-  /** 본문이 가리키는 노트 ([[이름]] · 끼워 넣기 · 상대 경로 · 앱 주소). 앱 주소면 다른 프로젝트의 노트도 */
-  notes: z.array(linkedNote.extend({ project }).strict()),
-  /** 본문이 가리키는 작업 (상대 경로 · 앱 주소) */
-  tasks: z.array(z.object({ id: z.string(), title: z.string(), project }).strict()),
   /** 찾지 못한 [[이름]] */
   missing: z.array(z.string()),
-  /** 이 노트를 같은 방법으로 가리키는 이 프로젝트의 노트: 최근 고친 순 */
-  citedBy: z.array(linkedNote.strict()),
+  /** 이 노트를 인용한 노트: 최근 고친 순 */
+  citedBy: z.array(NoteRow.pick({ id: true, type: true, file: true, title: true, status: true, mtime: true }).strict()),
 }).strict()
 /** POST /researches/:rid/notes/reveal */
 export const NoteOk = z.object({ ok: z.literal(true) }).strict()

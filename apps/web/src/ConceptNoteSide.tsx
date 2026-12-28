@@ -7,7 +7,6 @@ import { setInfoEditing, setRightSlot, useInfoEditing, useInfoToolsOwner } from 
 import { BasicInfo, InfoEditButton, InfoFacts, useLastChange } from './DocInfo'
 import { InfoViews } from './InfoViews'
 import { LinkPane, linkPaneCount, type NoteLink, type ProjectUse } from './LinkPane'
-import { conceptLink } from './noteLinkState'
 import { useChatsOfNote } from './RelatedLinks'
 import { InfoSection } from './RightSidebar'
 import { plural, t } from './i18n'
@@ -146,11 +145,11 @@ export function ConceptSidePanel({ id, info, rid, project, doc, slot, onChanged,
     conceptsApi.links(id).then((l) => { if (live) setLinks(l) }).catch(() => { if (live) setLinks(null) })
     return () => { live = false }
   }, [id, info])
-  const open = (conceptId: string) => () => go(rid ? { page: 'concept', rid, id: conceptId } : { page: 'library', topic: conceptId })
+  const chip = (conceptId: string, title: string, missing?: true): NoteLink => ({ key: conceptId, title, kind: 'concept', missing, onClick: () => go(rid ? { page: 'concept', rid, id: conceptId } : { page: 'library', topic: conceptId }) })
   const linked = {
-    out: (links?.out ?? []).map((r) => conceptLink(r, open(r.id))),
-    back: (links?.back ?? []).map((r) => conceptLink(r, open(r.id))),
-    missing: (links?.missing ?? []).map((n): NoteLink => ({ key: n, title: n, kind: 'concept', missing: true, onClick: open(n) })),
+    out: (links?.out ?? []).map((r) => chip(r.id, r.title)),
+    back: (links?.back ?? []).map((r) => chip(r.id, r.title)),
+    missing: (links?.missing ?? []).map((n) => chip(n, n, true)),
     projects: uses.projects, chats,
   }
   // 버전 기록과 고치기 연필 (문서 정보가 있을 때): 기본정보의 「고친 때」 · 기본정보 줄 끝

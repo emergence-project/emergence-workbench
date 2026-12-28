@@ -10,7 +10,6 @@ import { infoViewOf, isExtMode, NOTE_VIEWS, setInfoEditing, setInfoLeave, toggle
 import { InfoSection } from './InfoSection'
 import { InfoViewName, InfoViews, MoreList, PhoneInfoTabs } from './InfoViews'
 import { LinkPane, linkPaneCount, type NoteLink } from './LinkPane'
-import { conceptLink, projectNoteLink, taskLink } from './noteLinkState'
 import { usePhone } from './phoneLayout'
 import { RELATED_CHATS, RelatedChats, useChatsOfNote } from './RelatedLinks'
 import { go, type Route } from './router'
@@ -31,7 +30,7 @@ import { Button, IconButton, TextButton } from './parts/Button'
 import { RecordHeadSlot } from './recordHeadSlot'
 
 /**
- * 오른쪽 사이드바: 정보 · 링크 · 인용한 논문(노트만, 12/28) · 기록 · 수정 검토 · 에이전트 (10/22 안 A, 수정 검토 칸은 12/1). 칸은 오른쪽 레일로 고른다(11/28, RightRail.tsx. 11/24~11/27에는 사이드바 맨 위 아이콘 줄). 칸을 바꿔도 적던 내용은 남긴다.
+ * 오른쪽 사이드바: 정보 · 기록 · 수정 검토 · 링크 · 인용한 논문(노트만, 12/28) · 에이전트 (10/22 안 A, 수정 검토 칸은 12/1). 칸은 오른쪽 레일로 고른다(11/28, RightRail.tsx. 11/24~11/27에는 사이드바 맨 위 아이콘 줄). 칸을 바꿔도 적던 내용은 남긴다.
  * 맨 위는 머리줄(칸 이름, 탭 바와 같은 높이)이다. 에이전트 칸은 대화 머리가 그 자리를 쓴다.
  * 에이전트 탭은 이 프로젝트의 대화(레일 › 에이전트와 같은 목록)이고, 패널 자리를 작업 화면 아래로 옮겼으면 그 자리를 알린다.
  * 터미널 칸(terminalRid가 있고 이 컴퓨터에서 연 화면일 때)은 그 프로젝트 폴더의 셸로, 코드 블록 「터미널에서 실행」만 연다(상단바 아이콘은 11/23에 뺌). 한 번 열면 다른 갈래로 가도 셸을 그대로 둔다
@@ -218,8 +217,8 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
   // 링크 칸은 세 노트가 같은 부품 (LinkPane.tsx)
   const toConcept = (id: string) => go({ page: 'concept', rid, id })
   const linked = {
-    out: [...(links?.bodyConcepts ?? []).map((c) => conceptLink(c, () => toConcept(c.id))), ...(links?.notes ?? []).map((n) => projectNoteLink(rid, n)), ...(links?.tasks ?? []).map((x) => taskLink(rid, x))],
-    back: (links?.citedBy ?? []).map((n) => projectNoteLink(rid, n)),
+    out: (links?.bodyConcepts ?? []).map((c): NoteLink => ({ key: c.id, title: c.title, kind: 'concept', onClick: () => toConcept(c.id) })),
+    back: (links?.citedBy ?? []).map((n): NoteLink => ({ key: n.file, title: n.title, onClick: () => go(routeOfNote(rid, n)) })),
     missing: (links?.missing ?? []).map((n): NoteLink => ({ key: n, title: n, kind: 'concept', missing: true, onClick: () => toConcept(n) })),
     chats,
   }
