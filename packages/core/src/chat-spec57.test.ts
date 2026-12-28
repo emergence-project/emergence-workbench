@@ -195,3 +195,27 @@ describe('명세 57 다섯째 검토가 찾은 꼴', () => {
     expect(k('ls | xargs git status')).toBe('run')
   })
 })
+
+describe('xargs 가 붙이는 낱말로 파일을 쓰는 읽는 프로그램', () => {
+  it('옵션 하나로 쓰는 것(sort -o · tree -o · yq -i)과 둘째 이름에 쓰는 것(uniq · xxd · pdftotext)은 읽기로 두지 않고, 읽지 못한 줄이다', () => {
+    for (const c of ['echo -o n.md a.md | xargs sort', 'echo -o n.md a.md | xargs nice sort', 'echo -on.md | xargs -I{} sort {} a.md', 'echo on.md | xargs -I{} sort -{} a.md',
+      'echo -o n.md | xargs tree', 'echo -i .a=1 n.yml | xargs yq', 'echo a.md n.md | xargs uniq', 'echo a n.md | xargs xxd', 'echo a.pdf n.md | xargs pdftotext', 'echo a.md n.md | xargs -J % uniq %']) {
+      expect(k(c), c).toBe('run')
+      expect(unread(c), c).toEqual({ why: 'var' })
+    }
+  })
+  it('-I 를 푸는 뒤의 -n 2 · -L · -l(GNU)과 똑같은 낱말이 없는 -J(BSD)는 끝에 붙는다고 본다', () => {
+    for (const c of ['echo -o n.md | xargs -I{} -n2 sort a.md', 'echo -o n.md | xargs -I{} -n 2 sort a.md', 'echo -o n.md | xargs -I{} -L1 tree', 'echo -i .a=1 n.yml | xargs -i -n3 yq', 'echo n.md | xargs -I{} --max-args=2 uniq a.md',
+      'echo n.md | xargs -I{} --max-args 2 uniq a.md', 'echo n.md | xargs -I {} -0n 2 uniq a.md', 'echo -o n.md | xargs -J % sort a%', 'echo --hard | xargs -I{} -n2 git reset']) expect(unread(c), c).toBeDefined()
+    for (const c of ['ls | xargs -I{} -n1 sort dir/{}', 'ls | xargs -I{} -n 1 pdftotext {} -', 'ls | xargs -L1 -I{} pdftotext {} -', 'ls | xargs -n 2 -I{} uniq {}']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
+  })
+  it('바로 적은 쓰기는 전처럼 편집이다', () => {
+    for (const c of ['sort -o n.md a.md', 'ls | xargs sort -o n.md', 'echo hi > f && ls | xargs sort']) expect(k(c), c).toBe('edit')
+  })
+  it('옵션이 되지 못하는 자리 · 한 낱말만 넣는 자리 · 쓰지 않는 프로그램은 전처럼 읽기다', () => {
+    for (const c of ['ls | xargs -I{} sort dir/{}', 'ls | xargs -I{} pdftotext {} -', 'ls | xargs -I{} uniq {}', 'ls | xargs -I{} xxd {}', 'ls | xargs wc -l', 'ls | xargs grep foo', 'ls | sort | uniq -c']) {
+      expect(k(c), c).toBe('read')
+      expect(unread(c), c).toBeUndefined()
+    }
+  })
+})

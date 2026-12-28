@@ -249,7 +249,7 @@ function kindCore(cmd: string, o: Where, depth: number, watch?: VarWatch): ChatK
 
 /** 낱말로 나눈 명령 하나가 하는 일: 앞말을 떼고, 감싸 돌리는 안의 명령(sh -c · find -exec · xargs · env …)도 끝까지 따라간다 */
 /**
- * xargs 가 find · fd · git · sed · env · xargs 에 값을 모르는 낱말을 붙였는가 (명세 57 ③). 줄 전체의 판정이 「읽기」일 때만 「실행」으로 올린다:
+ * xargs 가 find · fd · git · sed · env · xargs 나 붙는 낱말로 파일을 쓰는 프로그램(sort · tree · uniq …, xargsWrites)에 값을 모르는 낱말을 붙였는가 (명세 57 ③). 줄 전체의 판정이 「읽기」일 때만 「실행」으로 올린다:
  * 계획 승인 전 격리 대화는 읽기만 허락한다. 편집 · 삭제가 든 줄은 그대로 둔다 (올리면 막던 편집이 묻는 것으로 풀린다, 다섯째 검토)
  */
 function wordsKind(all: string[], o: Where, depth: number, outer: number, pkg = true): ChatKind {
