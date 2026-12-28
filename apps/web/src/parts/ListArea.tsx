@@ -30,7 +30,7 @@ export function useListText(value: string, setValue: (v: string) => void) {
 type AreaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & { ref?: Ref<HTMLTextAreaElement> }
 
 /** 입력란 높이를 글에 맞춘다 (CSS의 min-height · max-height 안에서). 상자 크기 계산(border-box · content-box) 둘 다 */
-function fitHeight(el: HTMLTextAreaElement): void {
+export function fitHeight(el: HTMLTextAreaElement): void {
   const cs = getComputedStyle(el)
   const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)
   const border = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)

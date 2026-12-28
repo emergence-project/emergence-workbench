@@ -44,7 +44,7 @@ export const SAFETY_APP = safety('manuscripts (LaTeX manuscripts)', 'physics and
 /** 올리기 · PR · 합치기를 묻는 법 (명세 95, agentConfirmCard.ts): 프로젝트 대화만 */
 export const CONFIRM_BRIEF = 'To push a branch of this project\'s repository, open a pull request or merge it: do not give the user terminal commands. Commit the work on a branch other than the default one and call confirm_ask; the user answers on the card and the app does the push, the pull request and the merge.'
 /** 지침 파일을 바꾸는 길 (명세 126, agentGuideCard.ts): 프로젝트 대화만. 앱 밖 에이전트에게는 이 도구가 없어 전처럼 파일을 고친다 */
-export const GUIDE_BRIEF = 'Change this project\'s guidance files (AGENTS.md, CLAUDE.md, workbench/rules/) only with guide_propose: it opens a card, and the user\'s approval writes the change.'
+export const GUIDE_BRIEF = 'Change this project\'s guidance files (AGENTS.md, CLAUDE.md, workbench/rules/) and record a new decision of the user (workbench/decisions/) only with guide_propose: it opens a card, and the user\'s approval writes the change.'
 /** 앱 문서의 글만 바꿀 때 (12/27, agentGuideCard.ts): 앱 고치기 대화만. 사용자는 바뀐 줄을 카드에서 보고 승인한다. 코드와 함께 바뀌는 글은 전처럼 그 PR에서 고친다 */
 export const DOC_BRIEF = 'When the user asks to change only the text of an app document on main (for example a spec, a goal, a rule or a decision under .agents/): propose the new text with guide_propose. It opens a card with the changed lines, and the user\'s approval puts it on main. Edit the document in your folder instead when it is part of the code change of this conversation or you already changed it there.'
 /** 지식 라이브러리 대화: 확정 카드를 열지 못하고(agentConfirmCard.ts), 고른 커밋을 올리는 다른 도구도 없다. 없는 길을 알리지 않고 사용자에게 말하게 한다 (12/26 피드백) */

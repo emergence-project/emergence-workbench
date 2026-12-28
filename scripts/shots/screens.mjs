@@ -260,6 +260,11 @@ export const DEFAULT_SCREENS = [
   ['agent-ask-dock', '#/agent/{done}', '답할 카드'],
   // 지침 제안 카드 (명세 126): 에이전트가 바꾸자는 잠긴 지침의 바뀐 줄 · 거절 · 승인 (shots.mjs가 대화 응답만 바꾼다)
   ['agent-guide-card', '#/agent/{done}', '지침 제안 카드'],
+  // 같은 카드 (12/28 시안 guide-card-plain-edit): 「수정」으로 고치는 중 · 「의견 쓰기」를 연 것 · 옛 결정을 대신하는 새 결정 · 새 결정을 고치는 중
+  ['agent-guide-card-edit', '#/agent/{done}', '제안한 글 고치기', ['제안한 글 수정']],
+  ['agent-guide-card-say', '#/agent/{done}', '카드 의견 글', ['의견 쓰기']],
+  ['agent-guide-card-new', '#/agent/{done}', '대체할 결정'],
+  ['agent-guide-card-new-edit', '#/agent/{done}', '제안한 글 고치기', ['제안한 글 수정']],
   // 앱 고치기 대화의 같은 카드 (12/27): 에이전트가 바꾸자는 앱 문서의 줄
   ['agent-guide-doc', '#/agent/{appchat}', '지침 제안 카드'],
   // 질문 카드 (피드백 12/23 17:00): 첫 질문을 고르고 둘째 질문에 직접 쓴 모습. 머리줄의 닫기 ×, 아래의 건너뛰기 · 켜진 보내기. 위에는 하나를 건너뛴 답한 카드 (shots.mjs)
