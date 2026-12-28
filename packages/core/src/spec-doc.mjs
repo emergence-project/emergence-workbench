@@ -103,7 +103,7 @@ function afterApproval(body) {
 export function specApproval(text, updated = null) {
   const after = afterApproval(specFrontMatter(text).body) ?? ''
   const first = after.split('\n').map((l) => l.trim())
-    .find((l) => l && !/^[-*_(\s]*견줌:/.test(l) && !(/^\([^()]*\)$/.test(l) && !/\d{1,2}\/\d{1,2}|\d{4}-\d{2}|승인 전|미승인|아직|^\(\s*없음/.test(l))) ?? ''
+    .find((l) => l && !/^[-*_(\s]*견줌:/.test(l) && !(/^\([^()]*\)$/.test(l) && !/\d{1,2}\/\d{1,2}|\d{4}-\d{2}|승인 전|미승인|아직/.test(l))) ?? ''
   const ok = /\d{4}-\d{2}-\d{2}|\b\d{1,2}\/\d{1,2}\b/.test(first) && !/^(?:#|\*\*(?!\d)|[-*_(\s]*(?:승인 전|미승인|아직|없음))/.test(first)
   return { approved: ok, date: ok ? dateIn(first, updated) : null }
 }

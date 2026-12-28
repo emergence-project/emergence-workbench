@@ -89,6 +89,12 @@ describe('승인 칸', () => {
     expect(cancelDoc(back, day)).toBeNull()
     expect(specApproval(approveDoc(back, words)).approved).toBe(true)
   })
+  it.each(['**승인.** 없음. 2026-12-24 초안을 쓴다.', '**승인.**\n\n없음. 2026-12-24 초안을 쓴다.', '## 승인\n\n없음. 2026-12-24 초안을 쓴다.', '## 승인\n\n(없음)\n승인 전.'])('「없음」이라고 적은 칸도 승인하고 취소할 수 있다: %j', (a) => {
+    expect(specApproval(spec(a)).approved).toBe(false)
+    const ok = approveDoc(spec(a), words)
+    expect(specApproval(ok)).toEqual({ approved: true, date: day })
+    expect(specApproval(cancelDoc(ok, day)!).approved).toBe(false)
+  })
   it('승인한 뒤 다섯 칸이 바뀌면 승인 기다림이고, 방법만 바뀌면 그대로다', () => {
     const ok = approveDoc(spec(), words), pr: SpecPr = { number: 1, branch: 'x', state: 'open', files: [file, 'apps/a.ts'] }
     const read = (t: string) => readSpecDoc(t, { file, approvedText: ok, prs: [pr] })
