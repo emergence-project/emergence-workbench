@@ -41,10 +41,11 @@ export const endedUnanswered = (c: Pick<CommentEntry, 'by' | 'state' | 'answers'
 
 /**
  * 사용자 차례인 기록: 에이전트가 쓴(by) 질문 · 지시가 대기(10/15. 사용자가 이어 쓰면 답함이 된다), 또는 사용자가 쓴 질문 · 지시에
- * 에이전트가 답했고 아직 답하지도 닫지도 않은 것(hasNewAnswer), 또는 에이전트의 메모에 물은 것에 답이 오거나(hasMemoAnswer) 답 없이 끝난 것(endedUnanswered).
- * 사용자가 쓴 질문 · 지시의 대기는 에이전트 차례다.
+ * 에이전트가 답했고 아직 답하지도 닫지도 않은 것(hasNewAnswer), 또는 에이전트의 메모에 물은 것에 답이 온 것(hasMemoAnswer),
+ * 또는 에이전트의 메모 · 질문 · 지시에 단 글이 답 없이 끝난 것(endedUnanswered). 사용자가 쓴 질문 · 지시의 대기는 에이전트 차례다.
  */
-export const isUserTurnRecord = (c: Pick<CommentEntry, 'kind' | 'by' | 'state' | 'answers'>): boolean => hasMemoAnswer(c) || isAgentMemo(c) && endedUnanswered(c) || isTalkKind(c.kind) && (c.by ? c.state === '대기' : hasNewAnswer(c))
+export const isUserTurnRecord = (c: Pick<CommentEntry, 'kind' | 'by' | 'state' | 'answers'>): boolean =>
+  hasMemoAnswer(c) || (isAgentMemo(c) || isTalkKind(c.kind)) && endedUnanswered(c) || isTalkKind(c.kind) && (c.by ? c.state === '대기' : hasNewAnswer(c))
 
-/** 완료: 끝냄, 그리고 에이전트가 물은 것에 사용자가 답한 것(답함). 답했으면 사용자의 일은 끝났다 (11/23) */
-export const isDoneRecord = (c: Pick<CommentEntry, 'state' | 'kind' | 'by'>): boolean => c.state === '끝냄' || (isTalkKind(c.kind) && Boolean(c.by) && c.state === '답함')
+/** 완료: 끝냄, 그리고 에이전트가 물은 것에 사용자가 답한 것(답함). 답했으면 사용자의 일은 끝났다 (11/23). 그 답을 받은 대화가 답 없이 끝났으면 아직 아니다 (12/28) */
+export const isDoneRecord = (c: Pick<CommentEntry, 'state' | 'kind' | 'by' | 'answers'>): boolean => c.state === '끝냄' || (isTalkKind(c.kind) && Boolean(c.by) && c.state === '답함' && !endedUnanswered(c))

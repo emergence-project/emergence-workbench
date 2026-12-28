@@ -3,8 +3,10 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
+import { recordAdd } from './recordMcpTestkit.js'
 import { makeRepo, tmp, useSampleApp } from './testkit.js'
 
+vi.mock('./agentMcpHttp.js', async (orig) => (await import('./recordMcpTestkit.js')).catchMcp(await orig()))
 useSampleApp()
 
 describe('기록의 질문 · 지시와 에이전트 대화', () => {
@@ -108,7 +110,8 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
   // 에이전트가 남긴 메모 · 질문에 단 글은 그것을 쓴 대화로 (12/28 피드백, recordOrigin.ts)
   const reply = (id: string, text: string) => a.inject({ method: 'POST', url: `${R}/${id}/reply`, payload: { text } })
   const left = async (chat: string | undefined, kind = '메모', text = '차수 5까지 확인함') =>
-    (await a.inject({ method: 'POST', url: R, payload: { kind, title: '프로젝트', text, by: 'claude', ...(chat && { chat }) } })).json().entry.id as string
+    chat && !chat.includes('gone') ? recordAdd(chat, rid, { kind: kind as '메모' | '질문', text })
+      : (await a.inject({ method: 'POST', url: R, payload: { kind, title: '프로젝트', text, by: 'claude', ...(chat && { chat }) } })).json().entry.id as string
   const origin = async () => {
     const id = (await a.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid, text: '메모를 남겨 줘' } })).json().chat.id as string
     await vi.waitFor(async () => expect((await chats()).find((x) => x.id === id)!.state).toBe('idle'))
@@ -118,7 +121,7 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
 
   it('에이전트의 메모에 단 글은 메모를 쓴 대화가 답하고, 물은 메모에만 답이 달리며 종류와 상태는 그대로다', async () => {
     const chat = await origin(), memo = await left(chat), other = await left(chat)
-    expect(await record(memo)).toMatchObject({ by: 'claude', chat })
+    expect(await record(memo)).toMatchObject({ by: 'claude-code', chat })
     const before = (await chats()).length
     expect((await reply(memo, '차수 6은 어때?')).statusCode).toBe(200)
     await vi.waitFor(async () => expect((await record(memo)).answers).toHaveLength(2))

@@ -68,7 +68,7 @@ import { keysOf } from '../feedbackGroups.js'
 import { otherDevices } from '../devices.js'
 import { hubOf } from '../deviceServer.js'
 import { agentAnswer } from '../ask.js'
-import { writeOrigin } from '../recordOrigin.js'
+import { writeOrigin, wroteOf } from '../recordOrigin.js'
 import { agentLang, t, HERE } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import { setLocalChats } from './chatPlace.js'
@@ -155,7 +155,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const wbs = () => rids.flatMap((r) => { try { return [ctx.taskWbOf(r)] } catch { return [] } })
     return { library: c?.rid === LIBRARY_RID, ...(ctx.agentChats?.noteToolsOff(id) ?? { notesOff: true }),...(!debating(id) && keptTools(id, () => fieldTools(wbs(), registry.libraryPath))) }
   }
-  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, otherApp: otherApp(appChat), central, chat, debate: debating(chat), naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), commits: !!chat && !!ctx.agentChats?.commits(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), ...(!appChat && !central && chat && researchTools(chat)), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central) })
+  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, otherApp: otherApp(appChat), central, chat, debate: debating(chat), naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), commits: !!chat && !!ctx.agentChats?.commits(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), ...(!appChat && !central && chat && researchTools(chat)), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central),
+    wroteRecord: (rid, target, entry) => { const id = chat ?? appChat; if (id) ctx.agentChats?.noteWrote(id, wroteOf(rid, target, entry)) } })
   // Codex · Gemini (10/30, ACP): 대화마다 앱 MCP를 HTTP 입구로 연다 (agentMcpHttp.ts)
   const chatMcp = registerChatMcp(app, mcpFor)
   // 중앙 대화의 작업 폴더 (11/16): 앱 저장소가 있으면 그것을 읽기로, 없으면 설정 폴더 안 빈 폴더.

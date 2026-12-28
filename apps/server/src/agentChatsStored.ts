@@ -89,6 +89,8 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   recordTurn?: boolean; /** 기록 대화: 마지막 답이 고치는 일이라고 표시함 (recordFix.ts) */ needsEdit?: boolean
   /** 이 대화가 쓴 기록 가운데 사용자가 글을 달아 답을 기다리는 것 (agentOriginAsks.ts). 그 글을 읽은 차례가 끝나면 뺀다. 화면에는 asksRow로 */
   originAsks?: import('./agentOriginAsks.js').OriginAsk[]
+  /** 이 대화가 record_add로 쓴 기록 (12/28, recordOrigin.ts): 기록 파일의 chat이 맞는지 이것으로 확인한다. 화면에는 주지 않는다 */
+  wrote?: import('./recordOrigin.js').Wrote[]
   /** 중앙 대화: 남은 메모리가 모자라 기다리는 앱 고치기 (appMemory.ts). 메모리가 풀리거나 하나가 끝나면 agentCentral.ts가 차례로 연다 */
   held?: (CentralOpenBody & { at?: string; request?: string })[]
   /** 중앙 대화: 새로 시작으로 물러난 옛 중앙이면 이어 받은 새 중앙의 id (11/30). 보관함에서 다시 꺼내도 「그 중앙」이 되지 않는다 */

@@ -39,8 +39,8 @@ was: [project/record-agents]
 - 에이전트는 노트를 쓰다가 확인할 것이 있으면 MCP `record_add`로 질문 기록을 남깁니다.
 - 에이전트가 남긴 메모 · 질문은 그것을 쓴 대화를 기억합니다. 메모를 펼쳐 답하거나 물으면 그 글이 그 대화로 가고, 답은 메모 아래에 달립니다. 메모는 질문으로 바뀌지 않습니다. 「대화 보기」로 그 대화를 엽니다(12/28).
 - 그 대화는 원래 권한 그대로 일합니다. 일하는 중이면 하던 차례에 섞지 않고, 그 차례가 끝난 뒤 글 하나에 한 차례씩 읽습니다. 그동안 기록에 「기다리는 중」이 보입니다.
-- 기록에는 그 글을 읽은 차례의 답만 달립니다. 대화에서 따로 주고받은 말은 적지 않습니다. 멈춤 · 오류로 끝나거나 다른 말과 한꺼번에 답해 가릴 수 없으면, 답 대신 까닭이 달리고 그 메모는 사용자의 차례(「답을 받지 못함」)가 됩니다.
-- 쓴 대화가 이 컴퓨터에 없거나 예전 메모라 적혀 있지 않으면, 메모의 글을 받은 새 대화가 읽기만 하고 답합니다. 에이전트의 질문에 답한 글은 이때 기록에만 남고, 다음에 일하는 에이전트가 읽습니다.
+- 기록에는 그 글을 읽은 차례의 답만 달립니다. 대화에서 따로 주고받은 말은 적지 않습니다. 멈춤 · 오류로 끝나거나 다른 말과 한꺼번에 답해 가릴 수 없으면, 답 대신 까닭이 달리고 그 기록은 사용자의 차례(「답을 받지 못함」)가 됩니다. 에이전트의 질문에 답한 것도 같아서, 이때는 완료로 접지 않습니다.
+- 앱은 쓴 대화를 스스로 적어 둔 기록으로 확인합니다. 쓴 대화가 이 컴퓨터에 없거나, 앱이 확인할 수 없거나(예전 메모, 쓴 뒤에 글이 바뀐 메모), 적혀 있지 않으면, 메모의 글을 받은 새 대화가 읽기만 하고 답합니다. 에이전트의 질문에 답한 글은 이때 기록에만 남고, 다음에 일하는 에이전트가 읽습니다.
 ### 목적
 - 메모 한 줄이 허락 없이 노트를 고치거나, 적어 둔 메모마다 에이전트가 답하면 기록을 믿고 쓸 수 없습니다.
 ### 의도
@@ -85,8 +85,8 @@ was: [project/record-agents]
 - When an agent writing a note needs the user to check something, it leaves a question record with the MCP tool `record_add`.
 - A memo or question that an agent left remembers the conversation that wrote it. When the user opens the memo and replies or asks, the text goes to that conversation and the answer hangs under the memo. The memo does not turn into a question. "View conversation" opens that conversation (12/28).
 - That conversation works with the permissions it already had. If it is busy, the text does not join the running turn: the conversation reads it after that turn, one turn for each text. Until then the record shows "Waiting".
-- The record gets only the answer of the turn that read the text. What is said in the conversation itself is not written there. When the turn stops, fails, or answers other messages at the same time so that the answer cannot be told apart, the record gets the reason instead, and the memo becomes the user's turn ("No answer came").
-- When the conversation is not on this computer, or an older memo does not name one, a new conversation gets the memo's text and answers, reading only. In that case, the user's answer to an agent's question stays in the record, and the next agent that works reads it.
+- The record gets only the answer of the turn that read the text. What is said in the conversation itself is not written there. When the turn stops, fails, or answers other messages at the same time so that the answer cannot be told apart, the record gets the reason instead, and the record becomes the user's turn ("No answer came"). The same holds for the user's answer to an agent's question: it does not fold into done then.
+- The app checks which conversation wrote a record against its own notes. When the conversation is not on this computer, or the app cannot confirm it (an older memo, or a memo whose text changed later), or none is named, a new conversation gets the memo's text and answers, reading only. In that case, the user's answer to an agent's question stays in the record, and the next agent that works reads it.
 ### Purpose
 - If one line of memo changes a note without the user's say, or an agent answers every memo the user leaves, the user cannot trust the user's records.
 ### Intent

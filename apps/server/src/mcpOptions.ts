@@ -1,5 +1,6 @@
 /** MCP 서버를 여는 자리(대화 · 중앙 · 앱 밖)마다 다른 것 (mcp.ts에서 나눔: 파일 줄 한도) */
 import type { ChatAsked } from '@rw/core/contract/agentChats'
+import type { CommentEntry } from '@rw/core/contract/comments'
 import type { ServerPlugin } from './plugins/index.js'
 
 export interface McpOptions {
@@ -40,4 +41,6 @@ export interface McpOptions {
   account?: string
   plugins?: readonly ServerPlugin[]
   groupRoom?: boolean
+  /** record_add가 기록을 쓴 뒤 부른다: 앱이 이 대화가 쓴 기록으로 적어 둔다 (recordOrigin.ts) */
+  wroteRecord?: (rid: string, target: string, entry: CommentEntry) => void
 }

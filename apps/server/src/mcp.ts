@@ -31,6 +31,7 @@ import { registerAccountCard } from './mcpAccountCard.js'
 import { hideForAsked } from './agentAskedTools.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
+import type { CommentAdded } from '@rw/core/contract/comments'
 import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
 import { changesText } from './mcpChanges.js'
 import { movedText, registerTopicTools } from './mcpTopics.js'
@@ -395,7 +396,8 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     if (!file && /^(note|calc)-/.test(to)) return fail('For a note, pass file (from note_list) instead of target.')
     const r = await post(base, f, `/api/researches/${enc(rid)}/comments/${enc(to)}`, { kind, title, ...(source && { source }), text: body, ...(quote && { quote }), ...(line && { line }), by: recordAuthor(server.server.getClientVersion()?.name), ...((opts.chat ?? opts.appChat) && { chat: opts.chat ?? opts.appChat }) })
     if (!r.ok) return r.error
-    const b = r.body as { entry: { id: string }; hash: string }
+    const b = r.body as CommentAdded
+    opts.wroteRecord?.(rid, to, b.entry)
     return text(`Added ${kind} ${b.entry.id} on ${to}.${kind === '질문' ? ' It is now the user\'s turn; read their answer later with record_read.' : ''} Records file hash: ${b.hash}.`)
   })
 

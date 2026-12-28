@@ -8,7 +8,7 @@ import { fixPrompt } from '../recordFix.js'
 import { archivePlan, tidyHint } from '../recordArchive.js'
 import * as C from '@rw/core/contract/comments'
 import { calledAgent, LIBRARY_RID, memoWaits } from '@rw/core'
-import { agentAnswers, originChat, originMessage } from '../recordOrigin.js'
+import { agentAnswers, knownOrigin, originChat, originMessage } from '../recordOrigin.js'
 import { parseBody, replies } from '../contract.js'
 import { forgetRecordsOutside } from '../commentsRead.js'
 import { addComment, classifyComments, isAgentKind, isUserTurnRecord, lastAnsweringAgent, commentSourceFile, checkTextEditable, deleteComment, listComments, listRecords, pendingQuestions, readComments, updateComment } from '../comments.js'
@@ -55,10 +55,10 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
   })
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/records', replies(C.RecordList), async (req): Promise<C.RecordList> => {
     const rid = req.params.rid
-    return { files: listRecords(recordsRoot(rid), rid === LIBRARY_RID ? null : wbOf(rid).readResearch().title) }
+    return { files: listRecords(recordsRoot(rid), rid === LIBRARY_RID ? null : wbOf(rid).readResearch().title).map((f) => knownOrigin(ctx.agentChats, rid, f)) }
   })
   app.get<{ Params: { rid: string; target: string } }>('/api/researches/:rid/comments/:target', replies(C.CommentFile), async (req): Promise<C.CommentFile> =>
-    readComments(recordsRoot(req.params.rid), req.params.target))
+    knownOrigin(ctx.agentChats, req.params.rid, readComments(recordsRoot(req.params.rid), req.params.target)))
   app.post<{ Params: { rid: string; target: string } }>('/api/researches/:rid/comments/:target', replies(C.CommentAdded), async (req): Promise<C.CommentAdded> => {
     const body = parseBody(C.NewCommentBody, req.body)
     // 메모에 @로 에이전트를 부르면 질문이 되고, 설정의 「질문 처리」와 상관없이 바로 넘긴다 (11/21 안 A3). 부르지 않은 메모는 그대로 남는다
@@ -229,7 +229,7 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
   })
   /** 기록을 쓴 대화에 보낸다. 이미 새 대화가 이 기록을 맡았으면(쓴 대화를 찾지 못했던 메모) 그 대화가 잇는다. 보내지 못하면 false */
   function toOrigin(rid: string, f: C.CommentFile, q: C.CommentEntry, text: string): boolean {
-    const chats = ctx.agentChats, origin = originChat(chats, q)
+    const chats = ctx.agentChats, origin = originChat(chats, rid, f.target, q)
     if (!chats || !origin || chats.recordChat(rid, f.target, q.id)) return false
     try { chats.fromRecord(origin.id, { rid, target: f.target, id: q.id, seen: agentAnswers(q) },originMessage(origin, rid, f, q, text)); return true } catch (e) {
       app.log.warn(e, '기록에 단 글을 그 기록을 쓴 대화에 보내지 못함')

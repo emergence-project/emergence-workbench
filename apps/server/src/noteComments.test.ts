@@ -8,8 +8,10 @@ import { lineKeyOf } from './agentChatsWithdraw.js'
 import { buildApp } from './app.js'
 import { hashOf } from './fsutil.js'
 import { answerPart, answerTo, readPlace, saidBefore } from './noteComments.js'
+import { recordAdd } from './recordMcpTestkit.js'
 import { fixture } from './testkit.js'
 
+vi.mock('./agentMcpHttp.js', async (orig) => (await import('./recordMcpTestkit.js')).catchMcp(await orig()))
 /** 사람이 쓴 문단: Beta만. 그 고침은 제안이 되고 나머지는 바로 들어간다 */
 vi.mock('./agentSuggest.js', async (orig) => ({ ...(await orig<typeof import('./agentSuggest.js')>()), humanBlocks: async () => new Set(['Beta.']) }))
 
@@ -163,7 +165,7 @@ describe('고른 대화로 댓글 보내기', () => {
       release = undefined
       const chat = await open('길게 일해 주세요'), body = `${comment} ${k}`
       await vi.waitFor(() => expect(release).toBeTruthy())
-      const memo = (await post(records, { kind: '메모', title: '프로젝트', text: '확인함', by: 'claude', chat })).json().entry.id as string
+      const memo = await recordAdd(chat, RID)
       const sends = [async () => expect((await discuss(body, { chat })).statusCode).toBe(200), async () => expect((await post(`${records}/${memo}/reply`, { text: `say: 기록 답 ${k}` })).statusCode).toBe(200)]
       for (const send of first === 'comment' ? sends : [...sends].reverse()) await send()
       // 둘 다 도는 차례에 섞이지 않고 기다린다

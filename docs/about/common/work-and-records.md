@@ -81,6 +81,7 @@ was: [project/work-and-records]
 - **할 일은 기록 한 곳을 정본으로 두고, 모든 화면과 STATUS가 같은 목록을 본다.** (2026-10-16)
 - **따로 있던 작업 탭을 왼쪽 사이드바 「기록」에 합친다.** (2026-10-21)
 - **에이전트가 물은 질문에 사용자가 답한 것도 완료로 본다.** (2026-11-23)
+  - 바꾼 것: 그 답을 받은 대화가 답 없이 끝났으면 완료가 아니라 사용자의 차례다(12/28).
 - **사이드바의 기록 · 수정 검토 · 흐름 수를 더하면 레일의 프로젝트 수가 되게 맞춘다.** (2026-11-26)
   - 까닭: 사이드바가 같은 흐름을 두 번 세고, 기록의 내 차례가 할 일까지 셌다.
   - 출처: #715
@@ -153,6 +154,7 @@ was: [project/work-and-records]
 - **Records are the one source of to-dos, and every screen and STATUS show the same list.** (2026-10-16)
 - **Merge the separate Work tab into "Records" in the left sidebar.** (2026-10-21)
 - **A question an agent asked counts as done when the user has answered it.** (2026-11-23)
+  - Replaces: if the conversation that got the answer ended without a reply, the question is not done but the user's turn (12/28).
 - **Make Records + Edit review + Flow in the sidebar add up to the project's number on the rail.** (2026-11-26)
   - Why: the sidebar counted the same flow twice, and Your turn in Records also counted to-dos.
   - Source: #715

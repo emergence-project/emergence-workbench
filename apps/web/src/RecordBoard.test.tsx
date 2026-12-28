@@ -5,7 +5,7 @@ import type { CommentEntry, RecordFile } from './api/comments'
 import { INSTRUCTION_KIND, matchView, RecordBoard, useBoardState, type RecordView } from './RecordBoard'
 import { asking, askKey } from './commentStore'
 import { lineParts, RecordLine } from './RecordLine'
-import { answerConclusion, SIDE_KINDS } from './recordsPanelHelpers'
+import { answerConclusion, isUserTurnRecord, SIDE_KINDS } from './recordsPanelHelpers'
 import { pickOrder } from './RecordPlacePick'
 import { OtherTurnsLine } from './RecordsPanelTurns'
 
@@ -32,6 +32,21 @@ describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
     const h = html()
     for (const x of [['all', '모두', 3], ['turn', '내 차례', 1]] as const) expect(h).toMatch(new RegExp(`data-ui-item="${x[0]}">${x[1]} <span class="n[^"]*">${x[2]}</span>`))
     for (const ui of ['기록 필터', '기록 선택 켜기']) expect(h).toContain(`data-ui="${ui}"`)
+  })
+  it('답했는데 그 대화가 답 없이 끝난 질문은 완료에 접지 않고 내 차례로 센다. 수는 서버(홈)가 쓰는 규칙과 같다 (12/28)', () => {
+    const at = '2026-10-11 09:10', mine = { by: '사용자', at, body: '맞아요' }, ended = { by: '앱', at, body: '그 대화가 멈췄습니다' }, said = { by: 'claude', at, body: '답' }
+    const list = [file('note-a', '노트 가', [
+      ask('c-20261011-0901', { by: 'claude', state: '답함', answers: [mine, ended] }), ask('c-20261011-0902', { by: 'claude', state: '답함', answers: [mine] }),
+      ask('c-20261011-0903', { by: 'claude' }), ask('c-20261011-0904', { state: '답함', answers: [said] }),
+      entry('c-20261011-0905', { by: 'claude', answers: [mine, ended] }), entry('c-20261011-0906', { by: 'claude', answers: [mine] }),
+      entry('c-20261011-0907', { kind: '할 일', state: '대기' }), ask('c-20261011-0908', { by: 'claude', state: '답함', todo: 'c-20261011-0907', answers: [mine, ended] }),
+    ])]
+    const n = list[0]!.comments.filter(isUserTurnRecord).length, h = html({ list })
+    expect(n).toBe(5)
+    expect(h).toMatch(new RegExp(`data-ui-item="turn">내 차례 <span class="n[^"]*">${n}</span>`))
+    const turn = html({ list, view: 'turn' })
+    for (const id of ['0901', '0908']) expect(turn).toContain(`data-ui-item="c-20261011-${id}"`)
+    expect(turn).toContain('답을 받지 못함')
   })
   it('질문 · 할 일 · 메모를 세 칸에 나란히, 빈 칸도 자리를 지킨다', () => {
     const h = html()

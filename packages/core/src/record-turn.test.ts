@@ -67,10 +67,24 @@ describe('기록의 차례 규칙 (화면과 서버가 함께 쓴다)', () => {
   })
 
   it('완료: 끝냄, 그리고 에이전트가 물은 것에 내가 답한 것', () => {
-    expect(isDoneRecord({ kind: '메모', state: '끝냄' })).toBe(true)
-    expect(isDoneRecord({ kind: '질문', by: 'claude', state: '답함' })).toBe(true)
-    expect(isDoneRecord({ kind: '질문', by: 'claude', state: '대기' })).toBe(false)
-    expect(isDoneRecord({ kind: '질문', state: '답함' })).toBe(false)
-    expect(isDoneRecord({ kind: '할 일', by: 'claude', state: '답함' })).toBe(false)
+    expect(isDoneRecord({ kind: '메모', state: '끝냄', answers: [] })).toBe(true)
+    expect(isDoneRecord({ kind: '질문', by: 'claude', state: '답함', answers: [said('사용자')] })).toBe(true)
+    expect(isDoneRecord({ kind: '질문', by: 'claude', state: '대기', answers: [] })).toBe(false)
+    expect(isDoneRecord({ kind: '질문', state: '답함', answers: [said('claude')] })).toBe(false)
+    expect(isDoneRecord({ kind: '할 일', by: 'claude', state: '답함', answers: [] })).toBe(false)
+  })
+
+  it('에이전트가 물은 것에 내가 답했는데 그 대화가 답 없이 끝나면, 완료가 아니라 사용자 차례다 (12/28)', () => {
+    for (const kind of ['질문', '지시'] as const) {
+      const ended = { kind, by: 'claude', state: '답함' as const, answers: [said('사용자'), said('앱', '그 대화가 멈췄습니다')] }
+      expect([isUserTurnRecord(ended), isDoneRecord(ended)]).toEqual([true, false])
+      // 사용자가 닫거나, 이어 적어 다시 보내면 사용자 차례에서 빠진다
+      expect([isUserTurnRecord({ ...ended, state: '끝냄' }), isDoneRecord({ ...ended, state: '끝냄' })]).toEqual([false, true])
+      const again = { ...ended, answers: [...ended.answers, said('사용자')] }
+      expect([isUserTurnRecord(again), isDoneRecord(again)]).toEqual([false, true])
+      // 작업으로 전환한 줄은 답 없이 끝난 것이 아니다
+      const converted = { ...ended, answers: [said('사용자'), said('앱', convertedText('t-1'))] }
+      expect([isUserTurnRecord(converted), isDoneRecord(converted)]).toEqual([false, true])
+    }
   })
 })
