@@ -14,7 +14,8 @@ describe('사용자가 다시 고친 문단의 묶음', () => {
   let dir: string, io: TargetIo, store: AgentEditStore
   const file = () => path.join(dir, 'concepts/draft.md')
   const write = (old: string, next: string, from: { chat?: string; turn?: string } = {}) =>
-    expect(agentWrite(io, store, { target, baseHash: readTarget(io, target).hash, edits: [{ old, new: next }], agent: 'claude', ...from }).ok).toBe(true)
+    // approved: 개념노트의 새 문단도 바로 써서 묶음을 만든다 (에이전트의 요청이면 제안으로 남는다, conceptParts.test.ts)
+    expect(agentWrite(io, store, { approved: true, target, baseHash: readTarget(io, target).hash, edits: [{ old, new: next }], agent: 'claude', ...from }).ok).toBe(true)
   const byUser = (old: string, next: string) => fs.writeFileSync(file(), fs.readFileSync(file(), 'utf8').replace(old, next))
   const view = () => reviewOf(io, store, KEY)!
   /** 묶음마다 [종류, 대화, 지금 글들] */

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useMemo, type Ref } from 'react'
 import { agentChatsApi, type ChatRow, type EditTarget } from './api'
 import { openChatInSidebar } from './agentPanelOpen'
 import { useConceptRender } from './conceptRender'
@@ -17,7 +17,7 @@ import { Tag } from './parts/Tag'
 import { qk } from './queries'
 import { ReviewItemRow } from './ReviewItemRow'
 import { useDocItems, useReviewActions, useReviewCount } from './reviewData'
-import { groupsOf, inOrder, openKeys, type ReviewGroup, type ReviewItem } from './reviewItems'
+import { foldedOf, foldName, groupsOf, inOrder, openKeys, openName, type ReviewGroup, type ReviewItem } from './reviewItems'
 import { useReviewList } from './reviewList'
 import { drawer } from './reviewPlace'
 import { LIBRARY_SCOPE } from './SuggestionReview'
@@ -52,17 +52,19 @@ export function SuggestionReviewPane() {
   useReviewSaveOwner(async (id, text) => { const x = items.find((v) => v.id === id); return x ? decide(x, true, text) : t('이 제안이 목록에 없습니다.', 'This suggestion is no longer in the list.') })
   const chats = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list(), enabled: shown && groups.some((g) => g.chat) }).data?.chats
   const numberOf = new Map(list.map((x, i) => [x.id, i + 1]))
+  const folded = foldedOf(list, focus)
   return (
     <div className="rs-scroll rvp" data-ui="제안 검토 칸" onKeyDown={press}>
       {fail && <p className="error-text rvp-fail" role="alert">{fail}</p>}
       {target && <LeftDrafts match={(tg) => inReviewTarget(target, tg) && (tg.kind === 'concept' || tg.rid === target.scope)} open={openKeys(loading ? items.flatMap((x) => (x.edit ? [x.edit.rv] : [])) : reviews, items.flatMap((x) => (x.s ? [x.s] : [])))} />}
       {groups.map((g) => {
         const many = g.items.length > 1, open = isOpen(g), applied = g.items.filter((x) => x.edit).length
-        const chat = chats?.find((c) => c.id === g.chat)
+        const chat = chats?.find((c) => c.id === g.chat), folds = g.items.some((x) => folded.has(x.id))
         return (
           <section key={g.id} className="rvp-group" data-ui="제안 묶음">
-            {many && <GroupHead g={g} open={open} applied={applied === g.items.length} chat={chat} busy={busy} onToggle={() => toggle(g)} onAll={(take) => void decideAll(g, take)} />}
-            {open && g.items.map((x) => <ReviewItemRow key={x.id} x={x} n={numberOf.get(x.id)!} scope={scope} on={x.id === focus} applied={!!x.edit && !(many && applied === g.items.length)} draw={draw}
+            {many && <GroupHead g={g} open={open} applied={applied === g.items.length} chat={chat} busy={busy} folds={folds} onToggle={() => toggle(g)} onAll={(take) => void decideAll(g, take)} />}
+            {open && g.items.map((x) => folded.has(x.id) ? <FoldedRow key={x.id} x={x} n={numberOf.get(x.id)!} onOpen={() => pick(x)} itemRef={refOf(x.id)} />
+              : <ReviewItemRow key={x.id} x={x} n={numberOf.get(x.id)!} label={folded.size > 0 && x.s ? openName(x) : undefined} scope={scope} on={x.id === focus || (folded.size > 0 && !!x.s)} applied={!!x.edit && !(many && applied === g.items.length)} draw={draw}
               inBody={order.includes(x.id)} bodyShown={!!bodyDraw} busy={busy} chat={many || !chat ? undefined : { rid: chat.rid, id: chat.id }} onPick={() => pick(x)} onDecide={(take, text) => decide(x, take, text)} onSent={() => void acts.refresh()}
               itemRef={refOf(x.id)} />)}
           </section>
@@ -73,9 +75,21 @@ export function SuggestionReviewPane() {
   )
 }
 
+/** 접힌 제안 한 줄 (12/28, 개념노트): 번호와 이름. 누르면 이것이 펼쳐지고 보던 것이 접힌다. 읽지 않고 승인하지 않게 단추가 없다 */
+function FoldedRow({ x, n, onOpen, itemRef }: { x: ReviewItem; n: number; onOpen(): void; itemRef: Ref<HTMLElement> }) {
+  const name = foldName(x)
+  return (
+    <article ref={itemRef} className="rvp-item is-folded" data-ui="접힌 제안" data-ui-item={name} data-review-id={x.id} tabIndex={0} role="button" aria-expanded={false} aria-label={t(`제안 ${n} 펼치기: ${name}`, `Open suggestion ${n}: ${name}`)} onClick={onOpen}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onOpen() } }}>
+      <div className="rvp-top"><b>{t(`제안 ${n}`, `Suggestion ${n}`)}</b><span className="rvp-name">{name}</span><span className="sp" /><span className="ico" aria-hidden>{Icon.forward}</span></div>
+    </article>
+  )
+}
+
 /** 묶음의 머리 한 줄: 접기 · 제안 n개 · (모두 들어간 묶음이면) 「노트에 반영됨」 · ⋯ · 모두 승인. 접은 묶음은 보지 않고 승인하지 않게 승인이 없다 (12/23 사용자 결정).
+ * folds = 접힌 제안이 있다: 같은 까닭으로 「모두 승인」이 없다 (12/28).
  * 왼쪽 「수정 검토」 화면(ReviewNote.tsx)도 이 머리를 쓴다 (12/28) */
-export function GroupHead({ g, open, applied, chat, busy, onToggle, onAll }: { g: ReviewGroup; open: boolean; applied: boolean; chat?: ChatRow; busy: boolean; onToggle(): void; onAll(take: boolean): void }) {
+export function GroupHead({ g, open, applied, folds, chat, busy, onToggle, onAll }: { g: ReviewGroup; open: boolean; applied: boolean; folds?: boolean; chat?: ChatRow; busy: boolean; onToggle(): void; onAll(take: boolean): void }) {
   const fold = open ? t('묶음 접기', 'Collapse group') : t('묶음 펼치기', 'Expand group')
   const title = chat?.title ?? (g.chat ? t('목록에 없는 대화', 'Conversation not in the list') : g.bundles[0]?.b.kind === 'before' ? t('이전 수정', 'Earlier edits') : t('대화 밖의 수정', 'Edits from outside conversations'))
   const notes = g.bundles.flatMap(({ rv, b }) => editNotes(b.notes, rv.hunks.filter((h) => b.hunks.includes(h.id))))
@@ -93,7 +107,7 @@ export function GroupHead({ g, open, applied, chat, busy, onToggle, onAll }: { g
       {applied && <Tag line>{t('노트에 반영됨', 'In the note')}</Tag>}
       <span className="sp" />
       <MoreMenu small disabled={busy} items={menu.map((it, i) => (i ? it : { ...it, heading: about }))} />
-      {open && <Button sm data-ui="승인 버튼" disabled={busy || g.items.some((x) => x.s?.revising)} data-tip={t('이 묶음의 제안을 모두 승인합니다', 'Approve every suggestion in this group')} onClick={() => onAll(true)}>{Icon.approve}{t('모두 승인', 'Approve all')}</Button>}
+      {open && !folds && <Button sm data-ui="승인 버튼" disabled={busy || g.items.some((x) => x.s?.revising)} data-tip={t('이 묶음의 제안을 모두 승인합니다', 'Approve every suggestion in this group')} onClick={() => onAll(true)}>{Icon.approve}{t('모두 승인', 'Approve all')}</Button>}
     </div>
   )
 }

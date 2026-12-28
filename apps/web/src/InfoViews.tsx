@@ -3,7 +3,6 @@ import { Icon } from './icons'
 import { IconButton, TextButton } from './parts/Button'
 import { Empty } from './parts/Empty'
 import { setCitesSlot, setRightMode, useCiteCount, useInfoView, useInfoViews, useInfoViewsOwner, type InfoView } from './noteScreen'
-import { useNoteHistory } from './NoteHistory'
 import { t } from './i18n'
 
 /**
@@ -19,13 +18,11 @@ const VIEWS: InfoViewTab<InfoView>[] = [
   { v: 'cites', icon: Icon.quote, label: () => t('인용한 논문', 'Cited papers'), ui: '인용한 논문 보기' },
 ]
 
-/** 머리줄의 이름: 지금 칸과 그 수. 버전 기록을 열었으면 그 이름 */
-export function InfoViewName() {
+/** 머리줄의 이름: 지금 칸(view)과 그 수. 버전 기록을 열었으면(history) 그 이름 */
+export function InfoViewName({ view, history }: { view: InfoView; history: boolean }) {
   const links = useInfoViews()
-  const view = useInfoView()
   const cites = useCiteCount()
-  const history = useNoteHistory()
-  if (view === 'info') return history.on ? t('버전 기록', 'Version history') : t('정보', 'Info')
+  if (view === 'info') return history ? t('버전 기록', 'Version history') : t('정보', 'Info')
   return view === 'links' ? <>{t('링크', 'Links')}{links !== null && <span className="rs-name-n">{links}</span>}</> : <>{t('인용한 논문', 'Cited papers')}<span className="rs-name-n">{cites}</span></>
 }
 
@@ -38,13 +35,13 @@ export function ViewTabs<V extends string>({ views, on, onChoose }: { views: Inf
   )
 }
 
-/** 폰에는 오른쪽 레일이 없다: 노트의 세 칸을 머리줄에서 고른다 */
-export const PhoneInfoTabs = () => <ViewTabs views={VIEWS} on={useInfoView()} onChoose={setRightMode} />
+/** 폰에는 오른쪽 레일이 없다: 노트의 세 칸(작업 문서는 정보 · 링크)을 머리줄에서 고른다 */
+export const PhoneInfoTabs = ({ on, cites }: { on: InfoView; cites: boolean }) => <ViewTabs views={VIEWS.filter((x) => cites || x.v !== 'cites')} on={on} onChoose={setRightMode} />
 
-/** 정보 · 링크 · 인용한 논문 칸의 내용. 링크 수를 머리줄에 알린다 */
-export function InfoViews({ links, info, linksBody }: { links: number; info: ReactNode; linksBody: ReactNode }) {
+/** 정보 · 링크 · 인용한 논문 칸의 내용. 링크 수를 머리줄에 알린다. cites가 거짓이면 인용한 논문 칸이 없는 문서(작업)라 정보를 보인다 */
+export function InfoViews({ links, info, linksBody, cites = true }: { links: number; info: ReactNode; linksBody: ReactNode; cites?: boolean }) {
   useInfoViewsOwner(links)
-  const view = useInfoView()
+  const chosen = useInfoView(), view = chosen === 'cites' && !cites ? 'info' : chosen
   if (view === 'info') return <>{info}</>
   if (view === 'links') return <div className="iv-links" data-ui="링크">{linksBody}</div>
   // 인용 목록은 노트 본문이 이 자리에 그린다 (NoteCitesPortal)
@@ -63,7 +60,7 @@ export function LinkGroup({ label, count, hint, ui, children }: { label: string;
 }
 
 /** 링크가 하나도 없을 때 */
-export const NoLinks = () => <p className="muted iv-empty">{t('이 노트의 링크가 없습니다', 'This note has no links')}</p>
+export const NoLinks = ({ task = false }: { task?: boolean }) => <p className="muted iv-empty">{task ? t('이 작업의 링크가 없습니다', 'This task has no links') : t('이 노트의 링크가 없습니다', 'This note has no links')}</p>
 
 /** 5개까지 보이고 나머지는 "N개 더 보기"로 그 자리에서 편다 */
 export function MoreList<T>({ items, render, empty }: { items: T[]; render(x: T): ReactNode; empty: string }) {

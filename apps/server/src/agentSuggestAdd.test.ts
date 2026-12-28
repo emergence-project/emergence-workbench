@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { agentWrite, AgentEditStore, readTarget, type EditTarget, type TargetIo } from './agentEdits.js'
-import { addsOnly, decideSuggestion, listSuggestions } from './agentSuggest.js'
+import { addsOnly, decideSuggestion, listSuggestions, replaces } from './agentSuggest.js'
 import { writtenText } from './mcpConceptEdit.js'
 
 const target: EditTarget = { kind: 'concept', id: 'draft' }
@@ -36,7 +36,8 @@ describe('같은 문단 뒤에 온 새 문단의 제안', () => {
     expect(new Set(ids).size).toBe(2)
     unlock()
     for (const id of ids) decideSuggestion(io, store, id, true)
-    expect(fs.readFileSync(file(), 'utf8')).toContain('# Draft\n\nLast.\n\nFrom two.\n\nFrom one.\n')
+    // 개념노트에서는 승인한 차례와 관계없이 온 차례대로 놓인다 (12/28, conceptParts.test.ts)
+    expect(fs.readFileSync(file(), 'utf8')).toContain('# Draft\n\nLast.\n\nFrom one.\n\nFrom two.\n')
     expect(left()).toEqual([])
   })
 
@@ -47,15 +48,22 @@ describe('같은 문단 뒤에 온 새 문단의 제안', () => {
     expect(left()).toEqual(['Last.\n\nFrom one.', 'Last, rewritten.', 'Last.\n\nFrom three.'])
   })
 
-  it('같은 대화가 다시 보내면 같은 카드에서 갈음하고 그 수를 알린다. 다른 대화의 것은 그대로다', () => {
-    write('c1', 'Last.\n\nFirst.')
-    write('c2', 'Last.\n\nOther.')
+  it('같은 대화가 같은 이름으로 다시 보내면 같은 카드에서 갈음하고 그 수를 알린다. 다른 대화의 것은 그대로다', () => {
+    write('c1', 'Last.\n\n**Bound.** First.')
+    write('c2', 'Last.\n\n**Bound.** Other.')
     const id = listSuggestions(store).find((s) => s.chat === 'c1')!.id
-    const r = write('c1', 'Last.\n\nSecond.')
+    const r = write('c1', 'Last.\n\n**Bound.** Second.')
     expect(r).toMatchObject({ suggested: 1, replaced: 1 })
     expect(writtenText(r)).toContain('This replaced 1 new-paragraph suggestion(s)')
-    expect(left().sort()).toEqual(['Last.\n\nOther.', 'Last.\n\nSecond.'])
+    expect(left().sort()).toEqual(['Last.\n\n**Bound.** Other.', 'Last.\n\n**Bound.** Second.'])
     expect(listSuggestions(store).find((s) => s.chat === 'c1')!.id).toBe(id)
+  })
+
+  it('연구노트에서는 같은 대화가 같은 자리에 다시 보낸 새 문단이 앞의 것을 갈음한다', () => {
+    const add = (chat: string | undefined, text: string) => ({ before: 'Last.', after: `Last.\n\n${text}`, ...(chat && { chat }) })
+    expect(replaces(add('c1', 'B'), add('c1', 'A'))).toBe(true)
+    expect(replaces(add('c2', 'B'), add('c1', 'A'))).toBe(false)
+    expect(replaces(add(undefined, 'B'), add(undefined, 'A'))).toBe(false)
   })
 
   it('있던 문단을 고치는 제안끼리는 다른 대화의 것도 나중 것이 갈음하고, 갈음한 수는 알리지 않는다', () => {

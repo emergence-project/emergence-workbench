@@ -21,7 +21,7 @@ import { ScreenInfo } from './ScreenInfo'
 import type { Seen } from './sideChats'
 import { hasNoteViews } from './topicOf'
 import { homeShown, tabKey, type Tab } from './Workspace'
-import { isSection } from './workspaceTabs'
+import { isSection, workspaceVisibility } from './workspaceTabs'
 import type { useLayout } from './workspaceLayout'
 
 /** 오른쪽 사이드바가 쓰는 App의 자료와 동작 */
@@ -76,7 +76,9 @@ export function renderRightPane({ rid, summary, route, version, current, layout,
   const agent = docTask ? <TaskAgentPanel rid={rid} task={docTask} onSaved={flash} onBeside={openChatBeside} recordTarget={{ target: 'project', title: summary.research.title }} /> : agentPanelOf(rid, cmd ? undefined : ct ?? { target: 'project', title: summary.research.title })
   // 가운데가 메모 · 할 일 · 질문 화면이면 오른쪽에 같은 목록을 또 두지 않는다 (12/26)
   const recordsWide = !cmd && !ct && route.page === 'records'
-  return <RightSidebar info={info} views={views} agent={agent} terminalRid={rid} ext={cmd ? { rid: LIBRARY_RID, file: cmd } : { rid, ...(t?.k === 'part' && { file: t.file }) }}
+  // 두 패널이 보이면 누른 쪽이 이 사이드바의 주인이다: 머리줄이 그 문서의 이름을 붙인다 (12/28). 폰은 한 패널만 보인다
+  const name = t && !phoneNow() && workspaceVisibility(layout, route.page).shown.length === 2 ? tabName(t) : undefined
+  return <RightSidebar info={info} name={name} views={views || (docTask ? 'links' : false)} agent={agent} terminalRid={rid} ext={cmd ? { rid: LIBRARY_RID, file: cmd } : { rid, ...(t?.k === 'part' && { file: t.file }) }}
     records={recordsWide ? null : cmd ? <ConceptRecordsPanel key={cmd} id={cmd} title={library?.notes.find((n) => n.kind === 'concept' && n.id === cmd)?.title ?? cmd} />
       : paper ? <RecordsPanel key={`paper/${paper.id}`} rid={LIBRARY_RID} target={libraryPaperTarget(paper.id, `논문 ${paper.title}`)} firstPartOf={noPart} onOpenPdf={noPdf} /> : <RecordsPanel key={`${rid}|${ct?.target ?? 'project'}`} rid={rid}
       target={ct ?? { target: 'project', title: summary.research.title }}

@@ -53,7 +53,9 @@ export const SuggestionSay = z.object({ me: z.literal(true).optional(), by: z.st
  * reviseUntil (12/8 · 12/9 사용자 결정 #928, 맡을 시간은 늘 30분): 의견을 그 대화에 보냈고 그 대화가 아직 맡지 않았을 때, 이때까지 맡지 않으면 의견을 거두고 이 컴퓨터의 한 번짜리 실행이 고친다
  * reviseReleased: 그 대화가 시간 안에 맡지 않아 한 번짜리 실행이 고치는 중 (revising과 함께)
  */
-export const EditSuggestion = z.object({ talk: z.array(SuggestionSay).optional(), id: z.string(), key: z.string(), target: EditTarget, title: z.string(), before: z.string(), after: z.string(), section: z.string().optional(), reason: z.string().optional(), by: z.string().optional(), at: z.string(), chat: z.string().optional(), revising: z.boolean().optional(), reviseError: z.string().optional(), reviseChat: z.object({ id: z.string(), rid: z.string() }).strict().optional(), reviseUntil: z.string().optional(), reviseReleased: z.boolean().optional(), /** 사용자가 고른 대화가 일하는 중이라 의견을 아직 읽지 않았다 (12/28): 그 차례가 끝나면 답한다 */ reviseWaiting: z.boolean().optional() }).strict()
+export const EditSuggestion = z.object({ talk: z.array(SuggestionSay).optional(), id: z.string(), key: z.string(), target: EditTarget, title: z.string(), before: z.string(), after: z.string(), section: z.string().optional(), reason: z.string().optional(), by: z.string().optional(), at: z.string(), chat: z.string().optional(), revising: z.boolean().optional(), reviseError: z.string().optional(), reviseChat: z.object({ id: z.string(), rid: z.string() }).strict().optional(), reviseUntil: z.string().optional(), reviseReleased: z.boolean().optional(), /** 사용자가 고른 대화가 일하는 중이라 의견을 아직 읽지 않았다 (12/28): 그 차례가 끝나면 답한다 */ reviseWaiting: z.boolean().optional(),
+  /** 개념노트의 새 글 한 단위 (12/28): 성질 하나처럼. side = before 문단의 어느 쪽에 넣나 (blank = 빈 본문), seq = 에이전트가 쓴 차례, in = 들어갈 절 */
+  add: z.object({ seq: z.number(), side: z.enum(['after', 'before', 'blank']), in: z.string().optional() }).strict().optional() }).strict()
 /** GET /agent-edits */
 export const EditList = z.object({ reviews: z.array(EditReviewRow), attempts: z.array(EditAttempt), suggestions: z.array(EditSuggestion) }).strict()
 /** GET /agent-edits/suggestions?scope= (프로젝트 id 또는 노트 key) */
