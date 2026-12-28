@@ -73,6 +73,19 @@ describe('C1 · C2 다섯 절과 주장 카드', () => {
     action?.run()
     expect(open).toHaveBeenCalledOnce()
     expect(approvedNotice(task(), open)).toEqual(['계획을 승인했습니다'])
+    expect(approvedNotice(task({}, { resultAt: undefined }), open, true)[0]).toContain('시작하라고 보냈습니다')
+    expect(approvedNotice(task({}, { resultAt: undefined }), open, false)[0]).toContain('보내지 못했습니다')
+  })
+  it('시작할 대화가 있고 보고가 없으면 「승인하고 시작」이 주 단추다. 이미 보고했으면 없다', () => {
+    const row = { id: 'c-1', rid: 'r', title: '맡은 대화', state: 'idle' } as unknown as ChatRow
+    const show = (more: Partial<Task>) => { const t = task({ planBy: 'agent' }, more); return wrap(<TaskDoc rid="r" task={t} v2={t.v2} canWrite topics={[]} onSaved={() => {}} tocOwner={null} />, (q) => { q.setQueryData(qk.taskRuns('r', 't'), RUNS); q.setQueryData(qk.taskMarks('r', 't', 'h'), marks(t)); q.setQueryData(qk.agentChatList('r', false), { chats: [row] }) }) }
+    const h = show({ resultAt: undefined })
+    expect(head(h)).toContain('data-ui="계획 승인"')
+    expect(head(h)).toContain('data-ui="승인하고 시작"')
+    expect(count(head(h), 'primary')).toBe(1)
+    expect(h).toContain('대화가 바로 일을 시작합니다')
+    expect(h).not.toContain('자동으로 시작하지는 않으니')
+    expect(show({})).not.toContain('data-ui="승인하고 시작"')
   })
   it('지난번에 본 계획과 다르면 「계획이 바뀜 · 승인 전」 태그 하나다', () => {
     const saved = new Map([['rw-task-plan-seen', JSON.stringify({ 'r/t': planMark('옛 계획') })]])
