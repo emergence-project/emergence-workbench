@@ -276,7 +276,7 @@ function PlanSection({ rid, plan, v2, zone, canWrite, changed, reported, onSaved
           {canWrite && !editing && <TextButton muted type="button" onClick={zone.start}>{tr('수정', 'Edit')}</TextButton>}
         </span>
       </Head>
-      {canWrite && !editing && v2.planBy !== 'user' && plan.trim() && <p className="muted td-next" data-ui="승인하면">{tr('승인하면 에이전트가 이 절을 더 고치지 못합니다.', 'Once you approve, the agent can no longer change this section.')}{!reported && ` ${tr('저절로 시작하지는 않으니, 오른쪽 에이전트 칸에서 시작하라고 말해 주세요.', 'It does not start by itself: ask for the start in the agent panel on the right.')}`}</p>}
+      {canWrite && !editing && v2.planBy !== 'user' && plan.trim() && <p className="muted td-next" data-ui="승인하면">{tr('승인하면 에이전트가 이 절을 더 고치지 못합니다.', 'Once you approve, the agent can no longer change this section.')}{!reported && ` ${tr('자동으로 시작하지는 않으니, 오른쪽 에이전트 칸에서 시작하라고 말해 주세요.', 'It does not start by itself: ask for the start in the agent panel on the right.')}`}</p>}
       {editing ? <ZoneArea zone={zone} rows={8} now={plan} label={tr('목표 · 완료 조건 · 계획 (Markdown)', 'Goal · done condition · plan (Markdown)')} onSaved={onSaved}
         hint={tr('저장하면 1절은 사용자가 승인한 것으로 잠깁니다. 에이전트는 다음에 작업을 읽거나 보고할 때 변경사항을 받습니다(따로 깨우지 않음).', 'Saving locks section 1 as approved by you. The agent gets the change the next time it reads the task or reports (it is not woken).')} />
         : plan.trim() ? <ObsidianMarkdown text={plan} />

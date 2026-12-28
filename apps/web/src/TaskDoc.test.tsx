@@ -58,9 +58,9 @@ describe('C1 · C2 다섯 절과 주장 카드', () => {
     expect(head(a)).toContain('계획 승인 대기')
     // 단추가 말하는 사유는 되풀이하지 않는다
     expect(head(a)).not.toContain('내 차례')
-    expect(a).toContain('저절로 시작하지는 않으니')
+    expect(a).toContain('자동으로 시작하지는 않으니')
     // 이미 보고한 작업에는 시작하라는 말이 없다
-    expect(html(task({ planBy: 'agent' }))).not.toContain('저절로 시작하지는 않으니')
+    expect(html(task({ planBy: 'agent' }))).not.toContain('자동으로 시작하지는 않으니')
     expect(html(task({ planBy: 'agent' }), { canWrite: false })).not.toContain('data-ui="계획 승인"')
     const u = html(task())
     for (const x of ['에이전트 제안', 'data-ui="계획 승인"', 'data-ui="승인하면"']) expect(u).not.toContain(x)
