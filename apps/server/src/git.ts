@@ -47,11 +47,18 @@ export function getFallbackIdentity(): { name: string; email: string } | null { 
 let appIdentity = false
 export function setAppIdentity(id: { name: string; email: string } | null): void { fallbackIdentity = id; appIdentity = !!id }
 export const hasAppIdentity = (): boolean => appIdentity
-/** 앱 안 에이전트 대화가 하는 커밋에도 같은 이름을 (agentRunner · agentAcp의 env) */
-export const gitIdentityEnv = (): Record<string, string> => identityEnv()
-const identityEnv = (): Record<string, string> => fallbackIdentity
-  ? { GIT_AUTHOR_NAME: fallbackIdentity.name, GIT_AUTHOR_EMAIL: fallbackIdentity.email, GIT_COMMITTER_NAME: fallbackIdentity.name, GIT_COMMITTER_EMAIL: fallbackIdentity.email }
-  : {}
+/**
+ * 앱 저장소와 앱 고치기의 작업 폴더에서 하는 커밋의 이메일 (12/28 피드백 「PR 합치기」, appEmail.ts). 저장소가 공개이고, PR을 합치면 GitHub가 커밋의 이메일을 합친 글에 Co-authored-by로 적는다.
+ * 환경 변수라 계정 › 커밋 이름과 git 설정의 이메일보다 앞선다. 이름은 그대로 둔다
+ */
+let publicEmail: { roots: string[]; email: string } | null = null
+export function setPublicEmail(v: { roots: string[]; email: string } | null): void { publicEmail = v }
+const inPublic = (dir: string): boolean => !!publicEmail?.roots.some((r) => { const at = path.resolve(dir); return at === r || at.startsWith(r + path.sep) })
+/** 앱 안 에이전트 대화가 하는 커밋에도 같은 이름을 (agentRunner · agentAcp의 env). dir = 커밋하는 폴더 */
+export const gitIdentityEnv = (dir?: string): Record<string, string> => ({
+  ...(fallbackIdentity && { GIT_AUTHOR_NAME: fallbackIdentity.name, GIT_AUTHOR_EMAIL: fallbackIdentity.email, GIT_COMMITTER_NAME: fallbackIdentity.name, GIT_COMMITTER_EMAIL: fallbackIdentity.email }),
+  ...(publicEmail && dir !== undefined && inPublic(dir) && { GIT_AUTHOR_EMAIL: publicEmail.email, GIT_COMMITTER_EMAIL: publicEmail.email }),
+})
 
 /**
  * 앱 안에서 GitHub로 로그인했으면 그 열쇠 (githubAccount.ts, 11/8). github.com과 주고받는 git이 이것으로 붙는다.
@@ -105,7 +112,7 @@ const plain = (args: string[], o: GitOptions) => ({
   file: 'git',
   timeout: o.timeout ?? GIT_TIMEOUT.remote,
   maxBuffer: o.maxBuffer ?? 64 * MB,
-  env: { ...(o.unsetEnv ? Object.fromEntries(Object.entries(process.env).filter(([k]) => !o.unsetEnv?.includes(k))) : process.env), GIT_TERMINAL_PROMPT: '0', ...identityEnv(), ...authEnv(), ...o.env },
+  env: { ...(o.unsetEnv ? Object.fromEntries(Object.entries(process.env).filter(([k]) => !o.unsetEnv?.includes(k))) : process.env), GIT_TERMINAL_PROMPT: '0', ...gitIdentityEnv(args[0] === '-C' ? args[1] : undefined), ...authEnv(), ...o.env },
   // 한글 · 비ASCII 경로를 따옴표 · 8진수로 감싸지 않고 그대로 받는다 (안정성 검토 #2): 감싼 이름으로는 파일을 찾지 못해
   // 기록 올리기에서 빠지거나(blobOf) 보호 검사를 지나쳐(existsSync) 덮어썼다. 모든 git 호출이 여기를 지나므로 한 곳에서 끈다
   args: ['-c', 'core.quotepath=false', ...args],
