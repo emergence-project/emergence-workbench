@@ -56,8 +56,9 @@ export function xargsInner(args: string[], long = false): string[] {
   }
   // -I 가 없으면 xargs 는 낱말을 여럿 붙인다: 둘을 붙여 둘째가 값 자리를 벗어나게 한다 (find . -name 뒤의 둘째 낱말은 조건 자리, 셋째 검토)
   // BSD 의 -J 는 자리 글자와 똑같은 낱말이 명령에 없으면 끝에 붙인다 (다섯째 검토)
-  const placed = !!repl && inner.some((x) => (bsd ? x === repl : x.includes(repl)))
-  const put = repl ? inner.map((x) => (x.includes(repl) ? x.split(repl).join(XARGS_WORD) : x)) : inner
+  const spot = (x: string) => !!repl && (bsd ? x === repl : x.includes(repl))
+  const placed = inner.some(spot)
+  const put = inner.map((x) => (repl && spot(x) ? x.split(repl).join(XARGS_WORD) : x))
   const filled = repl && (placed || !bsd) && !undone ? put : [...put, XARGS_WORD, XARGS_WORD]
   const rest = leading(filled).rest
   const prog = (rest[0] ?? '').split('/').pop()!
@@ -65,5 +66,6 @@ export function xargsInner(args: string[], long = false): string[] {
   if (prog === 'xargs') return [XARGS_WORD]
   // BSD 의 -J 는 그 자리에 낱말을 모두 넣는다: 한 낱말이 아니다
   const writes = WRITE_OPTS.test(prog) ? rest.some((x) => x.includes(XARGS_WORD) && (x.startsWith('-') || x.startsWith(XARGS_WORD))) : WRITE_NAMES.test(prog) && (!repl || bsd || undone)
-  return rest[0] === XARGS_WORD || VAR_PROGS.test(prog) || writes ? filled : inner
+  // 자리 글자가 프로그램 이름의 일부여도 프로그램을 모른다 (GNU 는 이름 속도 바꾸고 BSD 는 이름을 두고 인자만 바꾼다)
+  return rest[0]?.includes(XARGS_WORD) || VAR_PROGS.test(prog) || writes ? filled : inner
 }

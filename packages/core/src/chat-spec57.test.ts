@@ -210,6 +210,14 @@ describe('xargs 가 붙이는 낱말로 파일을 쓰는 읽는 프로그램', (
       'echo -o n.md | xargs -I{} --max-a=2 sort a.md', 'echo -o n.md | xargs -I{} --max-l=1 sort a.md']) expect(unread(c), c).toBeDefined()
     for (const c of ['ls | xargs -I{} -n1 sort dir/{}', 'ls | xargs -I{} -n 1 pdftotext {} -', 'ls | xargs -L1 -I{} pdftotext {} -', 'ls | xargs -n 2 -I{} uniq {}']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
   })
+  it('자리 글자가 프로그램 이름의 일부여도 읽기로 두지 않는다 (-J 는 똑같은 낱말만, -I 는 낱말 속도 바꾼다)', () => {
+    for (const c of ['echo -o n.md | xargs -J or sort a.md', 'echo -o n.md | xargs -J or sort or a.md', 'echo a.md n.md | xargs -J ni uniq', 'echo -D main | xargs -J it git branch', 'echo -D main | xargs -Jit git branch it', 'echo -delete | xargs -J in find .',
+      'echo -on.md | xargs -I t sort t a.md', 'echo -Dmain | xargs -I t git branch t', 'echo -on.md | xargs -I i nice sort i a.md', 'echo -o n.md | xargs -I or -n2 sort a.md']) {
+      expect(k(c), c).not.toBe('read')
+      expect(unread(c), c).toBeDefined()
+    }
+    for (const c of ['ls | xargs -J % cat %', 'ls | xargs -J % grep a%', 'ls | xargs -I % cat %']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
+  })
   it('바로 적은 쓰기는 전처럼 편집이다', () => {
     for (const c of ['sort -o n.md a.md', 'ls | xargs sort -o n.md', 'echo hi > f && ls | xargs sort']) expect(k(c), c).toBe('edit')
   })
