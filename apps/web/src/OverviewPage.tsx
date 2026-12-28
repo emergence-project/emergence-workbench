@@ -33,6 +33,7 @@ import { cardsPerRow, notesInPeriod, PERIODS, RECENT_SORTS, SORTS, sortRecent, s
 import { eulReul, t } from './i18n'
 import { WorkbenchUpload } from './ProjectInfoPage'
 import { Empty } from './parts/Empty'
+import { WidgetBox } from './parts/WidgetBox'
 import { foldCount, MoreToggle, useWidgetGrow, WidgetGrid } from './parts/WidgetGrid'
 import { projectDefs } from './projectLayout'
 import { JudgeWidget, keyOf, NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
@@ -112,9 +113,8 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
     rapi.setNoteMeta(b.ms, { state: NOTE_STATE['in-progress'] }, b.hash).then(onChanged).catch((e: Error) => setError(e.message))
   }
 
-  // 제목이나 설명을 눌러도 프로젝트 정보로 간다 (피드백 10/3 14:47)
+  // 제목을 누르면 프로젝트 정보로 간다 (피드백 10/3 14:47)
   const openInfo = () => go({ page: 'info', rid })
-  const onInfoKey = (e: React.KeyboardEvent) => { if (e.key === 'Enter') openInfo() }
 
   // 확인할 것의 묶음: 사용자 차례부터 (검토 대기 → 에이전트 고침 → 멈춤, 10/15 09:55 피드백). 할 일은 12/6부터 제 위젯
   const checkGroups: NowGroupSpec[] = [
@@ -177,30 +177,29 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
   // 위젯 (12/5 시안 「격자 위젯 홈」): 목록 · 크기 · 기본 자리는 projectLayout.ts. at이 없는 위젯은 「+ 위젯」에서 더한다
   const defs = projectDefs({
     intro: () => (
-      <div className="main-notes landing-head" data-ui="연구 내용">
-        <div className="landing-title">
-          <h1 className="h-title to-info" data-ui="연구 제목" role="link" tabIndex={0} title={t('프로젝트 정보 보기', 'View project info')} onClick={openInfo} onKeyDown={onInfoKey}>{research.title}</h1>
-          {listed && <div className="ov-actions" data-ui="프로젝트 머리 행동"><IconButton className="ov-edit" data-ui="프로젝트 고치기" data-tip={t('수정', 'Edit')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton></div>}
+      <WidgetBox ui="연구 내용" h1 title={research.title} onOpen={openInfo} openTip={`${research.title}\n${t('프로젝트 정보 보기', 'View project info')}`}
+        actions={listed && <IconButton className="tip-end" data-ui="프로젝트 고치기" data-tip={t('프로젝트 수정', 'Edit project')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>}>
+        <div className="main-notes ov-intro">
+          {/* 설명에는 노트 링크가 있어 프로젝트 정보로는 제목으로만 간다 (12/23) */}
+          <div className="landing-desc" data-ui="연구 목표">
+            {research.question ? <ProjectIntroFolded rid={rid} text={research.question} /> :<p className="muted">{t('설명이 없습니다 · 연필로 추가', 'No description · add one with the pencil')}</p>}
+          </div>
+          {listed && (
+            <dl className="ov-profile" data-ui="프로젝트 성격과 분야">
+              <dt>{t('성격', 'Kind')}</dt>
+              <dd>{PROJECT_KIND_LABEL[listed.kind]}{listed.state !== 'active' && <span className="ov-state"><ProjectStateDot state={listed.state} label /></span>}</dd>
+              <dt>{t('분야', 'Field')}</dt>
+              <dd>{listed.fields.length ? listed.fields.map((f) => <Tag key={f} label>{f}</Tag>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
+            </dl>
+          )}
         </div>
-        {/* 설명에는 노트 링크가 있어 프로젝트 정보로는 제목으로만 간다 (12/23) */}
-        <div className="landing-desc" data-ui="연구 목표">
-          {research.question ? <ProjectIntroFolded rid={rid} text={research.question} /> :<p className="muted">{t('설명이 없습니다 · 연필로 추가', 'No description · add one with the pencil')}</p>}
-        </div>
-        {listed && (
-          <dl className="ov-profile" data-ui="프로젝트 성격과 분야">
-            <dt>{t('성격', 'Kind')}</dt>
-            <dd>{PROJECT_KIND_LABEL[listed.kind]}{listed.state !== 'active' && <span className="ov-state"><ProjectStateDot state={listed.state} label /></span>}</dd>
-            <dt>{t('분야', 'Field')}</dt>
-            <dd>{listed.fields.length ? listed.fields.map((f) => <Tag key={f} label>{f}</Tag>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
-          </dl>
-        )}
-      </div>
+      </WidgetBox>
     ),
     judge: () => <JudgeWidget rid={rid} />,
-    // 확인할 것 (12/6): 묶음 고르기 줄은 묶음이 둘 이상일 때만 (셋 이하 선택이면 한 줄 선택 칸, 넷이면 고르기 상자, NowPanel)
-    work: () => <NowPanel title={t('확인할 것', 'To check')} tip={t('검토 대기 · 수정 검토 · 멈춤, 사용자 차례부터 (10/15)', 'Awaiting review, edit review, blocked; your turn first')} ui="지금" id="blocked"
-      allUi="확인할 것 모두 보기" groups={checkShown} fitKey={keyOf(checkShown)} onAll={openCheck} filters={checkGroups.length > 1} count={checkTotal} error={error} />,
-    todo: () => <NowPanel title={t('할 일', 'To-do')} ui="할 일 패널" titleUi="할 일 전체 버튼" allUi="할 일 모두 보기"
+    // 확인할 것 (12/6): 묶음을 고르는 알약은 묶음이 둘 이상일 때만 (NowPanel)
+    work: () => <NowPanel title={t('확인할 것', 'To check')} tip={t('모두 보기 · 검토 대기, 수정 검토, 멈춤', 'See all: awaiting review, edit review, blocked')} ui="지금" id="blocked"
+      groups={checkShown} fitKey={keyOf(checkShown)} onAll={openCheck} filters={checkGroups.length > 1} count={checkTotal} error={error} />,
+    todo: () => <NowPanel title={t('할 일', 'To-do')} tip={t('기록 화면에서 할 일 모두 보기', 'See all to-dos in Records')} ui="할 일 패널"
       groups={[todoGroup]} fitKey={keyOf([todoGroup])} onAll={openTodos} filters={false} count={todos.length} />,
     topics: (place) => <TopicsWidget rid={rid} project={projectName} pc={pc} view={place.view} onChanged={onChanged} onSaved={onSaved} />,
     notes: (place) => <NotesWidget rid={rid} rapi={rapi} notes={notes} period={place.period} amount={place.amount} view={place.view} onChanged={onChanged} onSaved={onSaved} />,
@@ -295,7 +294,7 @@ function useStored<T extends string>(key: string, initial: T, list: { id: T }[])
 /** 정렬 메뉴 (11/29 사용자 결정): 세그먼트 줄 대신 기록 칸 둘째 줄과 같은 ⇅ 아이콘 메뉴 하나. 처음 값이 아니면 불이 들어온다. 즐겨찾기는 늘 앞에.
  *  노트의 기간은 12/5부터 위젯 고르기(배치 고치기의 ⋯)로 옮겼다 */
 function SortMenu<T extends string>({ ui, tip, list, value, onPick }: { ui: string; tip: string; list: { id: T; label: string }[]; value: T; onPick(v: T): void }) {
-  return <MoreMenu small icon={Icon.sort} tip={tip} ui={ui} on={value !== list[0]!.id} items={list.map((x) => ({ label: x.label, checked: value === x.id, radio: { group: t('정렬', 'Sort') }, onClick: () => onPick(x.id) }))} />
+  return <MoreMenu icon={Icon.sort} tip={tip} ui={ui} on={value !== list[0]!.id} items={list.map((x) => ({ label: x.label, checked: value === x.id, radio: { group: t('정렬', 'Sort') }, onClick: () => onPick(x.id) }))} />
 }
 
 /** 접은 상자는 맨 위부터 보인다: 펼쳐 내린 자리에 남으면 앞쪽 카드가 가려진다 (12/6) */
@@ -328,7 +327,10 @@ function useCardFit(ratio: number, list = false, reserve?: string, frozen = fals
       const lift = el.closest('.ov-scroll')?.scrollTop ?? 0
       const keep = reserve ? el.parentElement?.querySelector(reserve) : null
       const kept = keep ? keep.getBoundingClientRect().height + (parseFloat(getComputedStyle(el.parentElement!).rowGap) || 0) : 0
-      const avail = body ? bottom - (el.getBoundingClientRect().top + lift) - kept : rowH
+      // 위젯 틀의 아래 여백과 선
+      const scroll = el.closest('.ov-scroll')
+      const foot = scroll ? parseFloat(getComputedStyle(scroll).paddingBottom) + 1 : 0
+      const avail = body ? bottom - foot - (el.getBoundingClientRect().top + lift) - kept : rowH
       const rowsIn = (h: number) => Math.max(1, Math.floor((h + gap) / (rowH + gap)))
       const rows = rowsIn(avail)
       // 펴서 위젯이 늘어난 동안(useWidgetGrow)은 줄 수를 다시 재지 않는다: 늘어난 칸으로 재면 모두 들어가 저절로 접혀 버린다
@@ -386,19 +388,17 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
   const editTopic = editing ? topics.find((x) => x.id === editing) : undefined
 
   return (
-    <section className="ov-sec ov-widget" data-ui="주제 섹션">
-      <div className="ov-head">
-        <h2 className="land-h">{t('주제', 'Topics')}</h2>
-        {(data?.loose.notes ?? 0) > 0 && (
-          <TagButton label line className="ov-loose" data-ui="노트들 묶음" title={t('주제 없는 노트 — 모아 보는 화면으로', 'Notes without a topic: open their page')} onClick={() => go({ page: 'topic', rid, tid: LOOSE_TOPIC_ID })}>
-            {LOOSE_NOTES_LABEL} {data!.loose.notes}</TagButton>
-        )}
-        <span className="sp" />
-        <MoreToggle more={more} open={expanded} noun={t('주제', 'topics')} ui="주제 더 보기" onToggle={() => setExpanded((v) => !v)} />
-        {topics.length > 0 && <TextButton sm muted data-ui="새 주제" onClick={() => void createTopic()}>{t('＋ 주제 만들기', '＋ New topic')}</TextButton>}
+    <WidgetBox className="ov-widget" folds ui="주제 섹션" title={t('주제', 'Topics')} note={topics.length || undefined}
+      pick={(data?.loose.notes ?? 0) > 0 && (
+        <TagButton label line className="ov-loose" data-ui="노트들 묶음" title={t('주제 없는 노트 — 모아 보는 화면으로', 'Notes without a topic: open their page')} onClick={() => go({ page: 'topic', rid, tid: LOOSE_TOPIC_ID })}>
+          {LOOSE_NOTES_LABEL} {data!.loose.notes}</TagButton>
+      )}
+      more={<MoreToggle more={more} open={expanded} ui="주제 더 보기" onToggle={() => setExpanded((v) => !v)} />}
+      actions={<>
         <SortMenu ui="주제 정렬" tip={t('주제 정렬 · 즐겨찾기는 늘 앞에', 'Sort topics · favorites first')} list={SORTS} value={topicSort} onPick={setTopicSort} />
-      </div>
-      <div ref={atTop(expanded)} className={`ov-scroll${expanded ? ' open' : ''}`}>
+        {topics.length > 0 && <IconButton className="tip-end" data-ui="새 주제" data-tip={t('주제 만들기', 'New topic')} aria-label={t('주제 만들기', 'New topic')} onClick={() => void createTopic()}>{Icon.plus}</IconButton>}
+      </>}>
+      <div ref={atTop(expanded)} className={`ov-scroll${expanded ? ' open' : ''}${list ? ' is-list' : ''}`}>
         {/* 주제를 받지 못했으면 빈 목록(주제 만들기만)으로 보이지 않게 이유를 적는다 (11/21) */}
         {overview.error && !data ? <p className="muted">{t(`주제를 읽지 못했습니다: ${overview.error.message}`, `Could not read the topics: ${overview.error.message}`)}</p>
         // 주제가 하나도 없으면 빈 칸에 만들기 안내 (읽는 중에는 비워 둔다)
@@ -429,7 +429,7 @@ function TopicsWidget({ rid, project, pc, view, onChanged, onSaved }: { rid: str
       </div>
       {editTopic && data && <TopicEditDialog rid={rid} topic={editTopic} hash={data.hash} pc={pc} project={project} onClose={() => setEditing(null)}
         onSaved={(m) => { setEditing(null); void refresh(); onChanged(); onSaved(m) }} />}
-    </section>
+    </WidgetBox>
   )
 }
 
@@ -478,17 +478,14 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
   }, [trashOpen])
 
   return (
-    <section className="ov-sec ov-widget" data-ui="노트 섹션">
-      <div className="ov-head">
-        <h2 className="land-h">{t('노트', 'Notes')}</h2>
-        {/* 고른 기간은 제목 옆 옅은 글로 */}
-        <span className="ov-period" data-ui="노트 기간">{PERIODS.find((p) => p.id === period)?.label} {recent.length}</span>
-        <span className="sp" />
-        <MoreToggle more={more} open={expanded} noun={t('노트', 'notes')} ui="노트 더 보기" onToggle={() => setExpanded((v) => !v)} />
-        {(notes.length > 0 || list) && <TextButton sm muted data-ui="새 노트" onClick={create}>{t('＋ 노트 만들기', '＋ New note')}</TextButton>}
+    // 고른 기간은 제목 옆 옅은 글로
+    <WidgetBox className="ov-widget" folds ui="노트 섹션" title={t('노트', 'Notes')} note={<span data-ui="노트 기간">{PERIODS.find((p) => p.id === period)?.label} {recent.length}</span>}
+      more={<MoreToggle more={more} open={expanded} ui="노트 더 보기" onToggle={() => setExpanded((v) => !v)} />}
+      actions={<>
         <SortMenu ui="노트 정렬" tip={t('노트 정렬 · 즐겨찾기는 늘 앞에', 'Sort notes · favorites first')} list={RECENT_SORTS} value={noteSort} onPick={setNoteSort} />
-      </div>
-      <div ref={(el) => { scrollBox.current = el; atTop(scrollable)(el) }} className={`ov-scroll${scrollable ? ' open' : ''}`}>
+        {(notes.length > 0 || list) && <IconButton className="tip-end" data-ui="새 노트" data-tip={t('노트 만들기', 'New note')} aria-label={t('노트 만들기', 'New note')} onClick={create}>{Icon.plus}</IconButton>}
+      </>}>
+      <div ref={(el) => { scrollBox.current = el; atTop(scrollable)(el) }} className={`ov-scroll${scrollable ? ' open' : ''}${list ? ' is-list' : ''}`}>
         {list ? (
           <div ref={gridRef} data-ui="최근 손댄 노트">
             <ul className="now-list ov-note-list">
@@ -508,7 +505,7 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
         {recent.length === 0 && period !== 'all' && <Empty className="ov-empty">{PERIOD_EMPTY[period]}</Empty>}
         <NoteTrash rapi={rapi} onChanged={onChanged} onSaved={onSaved} onOpen={setTrashOpen} />
       </div>
-    </section>
+    </WidgetBox>
   )
 }
 const PERIOD_EMPTY: Record<NotePeriod, string> = {

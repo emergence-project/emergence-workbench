@@ -8,14 +8,16 @@ import { obj, store } from './store'
 
 /**
  * 정보 · 기록 · 수정 검토 · 에이전트 (10/22 안 A: 에이전트 패널도 오른쪽 사이드바의 탭) · 터미널 (이 컴퓨터에서 연 화면만, TerminalPane.tsx).
- * 수정 검토(review, 12/1 사용자 결정 「정보 = 지금 상태와 지난 이력, 기록 = 대화, 아직 정하지 않은 고침은 따로」): 지금 연 문서의 기다리는 제안 · 에이전트 고침
+ * 수정 검토(review, 12/1 사용자 결정 「정보 = 지금 상태와 지난 이력, 기록 = 대화, 아직 정하지 않은 고침은 따로」): 지금 연 문서의 기다리는 제안 · 에이전트 고침.
+ * 링크(links) · 인용한 논문(cites): 노트에만 있는 칸 (12/28 사용자 결정, 그 전에는 정보 머리줄의 보기 단추, InfoViews.tsx)
  */
-export type RightMode = 'info' | 'records' | 'review' | 'agent' | 'terminal' | ExtMode
+const MODES = ['info', 'links', 'cites', 'records', 'review', 'agent', 'terminal'] as const
+export type RightMode = (typeof MODES)[number] | ExtMode
 /** 확장이 낸 칸 (plugins/index.tsx의 railPane): ext:<확장 id> */
 export type ExtMode = `ext:${string}`
 export const isExtMode = (x: string): x is ExtMode => x.startsWith('ext:')
 export const isRightMode = (x: unknown): x is RightMode =>
-  typeof x === 'string' && (x === 'info' || x === 'records' || x === 'review' || x === 'agent' || x === 'terminal' || isExtMode(x))
+  typeof x === 'string' && (MODES.some((m) => m === x) || isExtMode(x))
 
 /** 화면 종류. 이 안에서는 다른 화면으로 가도 열림과 칸이 그대로다 */
 const PLACES = ['project', 'chat', 'agent', 'library', 'docs', 'app'] as const
@@ -57,7 +59,7 @@ export function readSides(v: unknown): Sides {
 
 let sides: Sides = store.get<Sides>(RIGHT_KEY, {}, readSides)
 /** 화면마다 따로 기억하던 옛 키. 값은 옮기지 않는다: 업데이트 뒤 처음 한 번은 모두 닫고 시작한다 (12/27 사용자 결정) */
-for (const old of ['rw-global-right', 'rw-about-right', 'rw-agent-side', 'rw-agent-pane', 'rw-right-mode']) store.remove(old)
+for (const old of ['rw-global-right', 'rw-about-right', 'rw-agent-side', 'rw-agent-pane', 'rw-right-mode', 'rw-info-view']) store.remove(old)
 
 /** 폰 폭의 열림: 기억하지 않고, 넓은 창에 열어 둔 것을 지우지 않는다 */
 let phoneOpen = false

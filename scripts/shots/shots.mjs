@@ -1528,7 +1528,7 @@ try {
             if (!open) { if (el.scrollHeight > el.clientHeight + 1) out.push(`${widget}: ${el.tagName.toLowerCase()}.${el.className} 접힌 채 내림`); continue }
             opened++
             if (css.overscrollBehaviorY !== 'contain') out.push(`${widget}: ${el.className} 끝에서 페이지로 넘김`)
-            for (const head of el.querySelectorAll('.sec-head, .day-list-h, .kh-h, .ov-head, .wg-head, .wg-foot')) {
+            for (const head of el.querySelectorAll('.sec-head, .day-list-h, .kh-h, .wg-head, .wg-foot')) {
               if (head instanceof HTMLElement && getComputedStyle(head).position !== 'sticky' && !head.closest('.day-list')) out.push(`${widget}: ${head.className} 이(가) 내리는 상자 안`)
             }
           }
@@ -1663,8 +1663,8 @@ try {
       for (const o of shotOutputs) await fetch(`${base}api/researches/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(o.id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ baseHash: o.hash }) }).then((r) => { if (!r.ok) problems.push(`${name}: 건넨 작업물 ${o.id}를 지우지 못함 (${r.status})`) })
       shotOutputs = []
     }
-    // 링크 보기를 기억한 채 두면 뒤 화면의 정보 칸이 링크로 열린다: 두 화면의 보기를 잊고 새 문서로
-    if (name === 'agent-output-links' || name === 'agent-records' || name === 'note-related-chats') { await page.evaluate(() => { for (const k of ['rw-info-view', 'rw-agent-pane-tab']) localStorage.removeItem(k) }); await page.goto('about:blank') }
+    // 고른 칸(링크 · 인용한 논문 · 기록)은 기억된다: 뒤 화면이 처음 모습으로 열리게 잊고 새 문서로
+    if (['agent-output-links', 'agent-records', 'note-related-chats', 'concept-links', 'concept-cites'].includes(name) || name.startsWith('paper-note-')) { await page.evaluate(() => { for (const k of ['rw-right-side', 'rw-agent-pane-tab']) localStorage.removeItem(k) }); await page.goto('about:blank') }
     if (name === 'agent-records' && shotRecords) { await shotRecords.drop(page).catch((e) => problems.push(`${name}: ${e.message}`)); shotRecords = null }
     if (name === 'outputs-delete') dropOutputTask()
     if (name.startsWith('agent-overwritten')) { dropWriteCopies(sandbox, researches[0]); await page.goto('about:blank') }

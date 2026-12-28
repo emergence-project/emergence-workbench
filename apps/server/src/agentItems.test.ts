@@ -1,7 +1,7 @@
 // 명령으로 고친 파일 찾기 (12/26 피드백): 고치기 도구로 고친 파일을 「명령으로 고침」으로 다시 적지 않는다
 import { describe, expect, it } from 'vitest'
 import type { ChatItem } from '@rw/core/contract/agentChats'
-import { commandEdits } from './agentItems.js'
+import { changedAfterRewind, commandEdits, noteConcept } from './agentItems.js'
 import type { AppWork, FileDiff } from './appWorktree.js'
 
 const at = '2026-12-26T02:00:00Z'
@@ -20,5 +20,21 @@ describe('commandEdits', () => {
     const c = { items: [edit('a.ts'), { kind: 'result', at, ok: true } as ChatItem], changed: ['a.ts'], diffSeen: { 'a.ts': '1/0' } }
     await commandEdits(c, work(async () => [diff('a.ts', 3)]), '/w', new Set())
     expect(c.items.at(-1)).toMatchObject({ file: 'a.ts', added: 2, via: 'command' })
+  })
+})
+
+// 12/28: 개념노트의 「관련 대화」는 대화의 고친 파일에서 찾는데, note_edit만 적고 concept_edit는 적지 않았다
+describe('noteConcept', () => {
+  const run = (rid: string, tool: string, input: Record<string, unknown>) => { const c = { rid, changed: ['a.md'] }; noteConcept(c, tool, input); noteConcept(c, tool, input); return c.changed }
+  it('고친 개념노트를 한 번만 적는다: 지식의 대화는 파일만, 다른 대화는 앞에 라이브러리를', () => {
+    expect(run('_library', 'mcp__workbench__concept_edit', { id: 'planar-graph' })).toEqual(['a.md', 'concepts/planar-graph.md'])
+    expect(run('_central', 'mcp__workbench__concept_edit', { id: 'math/planar' })).toEqual(['a.md', '_library:concepts/math/planar.md'])
+  })
+  it('읽기와 노트 고치기는 적지 않는다', () => {
+    expect(run('_library', 'mcp__workbench__concept_read', { id: 'x' })).toEqual(['a.md'])
+    expect(run('p', 'mcp__workbench__note_edit', { file: 'b.md' })).toEqual(['a.md'])
+  })
+  it('대화를 되돌려도 고친 줄이 없는 개념노트는 남는다', () => {
+    expect(changedAfterRewind({ rid: '_library', items: [edit('a.ts')], changed: ['a.ts', 'gone.ts', 'concepts/x.md'] })).toEqual(['a.ts', 'concepts/x.md'])
   })
 })
