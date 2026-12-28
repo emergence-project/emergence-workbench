@@ -3,6 +3,7 @@ import type { Memo } from './api'
 import { monthDay } from './format'
 import { t } from './i18n'
 import { Icon } from './icons'
+import { memoByAgent } from './memoParts'
 import { ListArea } from './parts/ListArea'
 import { MoreMenu } from './parts/MoreMenu'
 import { go } from './router'
@@ -54,7 +55,7 @@ export function DayMemos() {
       </div>
     </li>
     : <li key={m.id} className={`memo-row${m.done ? ' done' : ''}`} data-ui="메모 줄">
-      <button className="memo-open" data-ui="메모 열기" title={m.text} onClick={() => go({ page: 'memos', id: m.id })}><span className="day-memo-text">{m.text}</span></button>
+      <button className="memo-open" data-ui="메모 열기" title={m.text} onClick={() => go({ page: 'memos', id: m.id })}><span className="day-memo-text">{m.text}</span>{m.agent && <span className="memo-by" data-ui="에이전트가 고친 메모">{memoByAgent(m)}</span>}</button>
       <span className="day-time" title={`${m.date} ${m.time}`}>{monthDay(m.date)}</span>
       <MoreMenu small items={items(m, () => startEdit(m))} tip={t('메모 메뉴', 'Memo menu')} ui="메모 메뉴" disabled={busy} />
     </li>

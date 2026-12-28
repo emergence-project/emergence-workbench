@@ -73,6 +73,9 @@ const ACTS: Names = {
   AskUserQuestion: ['질문하기', 'Ask question'],
 
   account_propose: ['계정 제안하기', 'Propose account'],
+  day_memo_add: ['달력 메모 적기', 'Add calendar memo'],
+  day_memo_edit: ['달력 메모 고치기', 'Edit calendar memo'],
+  day_memo_list: ['달력 메모 읽기', 'Read calendar memos'],
   journal_add: ['일지 적기', 'Add to journal'],
   output_add: ['작업물 넘기기', 'Hand over output'],
   record_add: ['기록 남기기', 'Add record'],

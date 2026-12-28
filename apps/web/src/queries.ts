@@ -210,7 +210,7 @@ export const qk = {
   googleStatus: ['google-status'] as const,
   /** 홈 한 일 달력의 날짜별 모아 보기 (12/1): 한 주 · 보이는 프로젝트마다. 일지 · 기록 · 피드백 알림에 다시 받는다 */
   days: ['days'] as const,
-  daysOf: (from: string, rids: string[]) => ['days', from, rids.join(',')] as const,
+  daysOf: (from: string, to: string, rids: string[]) => ['days', from, to, rids.join(',')] as const,
   /** 홈 달력 아래의 메모 (피드백 폴더 안이라 피드백 알림에 같이 다시 받는다: ['feedback', …]) */
   memos: ['feedback', 'memos'] as const,
   /** 시작 준비 (계정, 홈 카드) */
