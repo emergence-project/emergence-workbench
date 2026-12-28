@@ -52,7 +52,18 @@ describe.each(['note', 'concept'] as const)('빈 본문에 에이전트가 글�
   })
   afterEach(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }) })
 
-  it.each([['빈 본문', ''], ['공백뿐인 본문', '\n  \n\n']])('%s: 넣은 글이 수정 검토에 보이고, 거절하면 빈 본문으로 돌아간다', async (_, blank) => {
+  // 개념노트는 빈 본문의 글도 제안으로 남는다 (12/28 피드백 「개념노트 성질별 제안 카드」, conceptParts.test.ts)
+  it.runIf(kind === 'concept')('개념노트에서는 파일을 두고 제안으로 남긴다. small을 붙여도 같다', async () => {
+    for (const small of [false, true]) {
+      const r = await write([{ old: '', new: NEW, small, reason: '처음 씀' }])
+      expect(r.json()).toMatchObject({ ok: true, changes: 0, suggested: 1 })
+      expect(read()).toBe(HEAD)
+      expect(await suggestions()).toMatchObject([{ before: '', after: NEW.trim(), reason: '처음 씀' }])
+    }
+  })
+
+  const direct = it.runIf(kind === 'note')
+  direct.each([['빈 본문', ''], ['공백뿐인 본문', '\n  \n\n']])('%s: 넣은 글이 수정 검토에 보이고, 거절하면 빈 본문으로 돌아간다', async (_, blank) => {
     put(HEAD + blank)
     const r = await write([{ old: '', new: NEW, reason: '처음 씀' }])
     expect(r.json()).toMatchObject({ ok: true, changes: 2 })
@@ -72,7 +83,7 @@ describe.each(['note', 'concept'] as const)('빈 본문에 에이전트가 글�
     expect(bodyOf().trim()).toBe('')
   })
 
-  it('머리말 없는 빈 파일도 채우고 거절할 수 있다', async () => {
+  direct('머리말 없는 빈 파일도 채우고 거절할 수 있다', async () => {
     put('\n')
     const r = await write([{ old: '', new: NEW }])
     expect(r.json()).toMatchObject({ changes: 2 })
@@ -81,7 +92,7 @@ describe.each(['note', 'concept'] as const)('빈 본문에 에이전트가 글�
     expect(read().replace(/^---\n[\s\S]*?\n---\n/, '').trim()).toBe('')
   })
 
-  it('small을 붙여도 넣은 글은 바로 쓰고 검토에 올린다', async () => {
+  direct('small을 붙여도 넣은 글은 바로 쓰고 검토에 올린다', async () => {
     const r = await write([{ old: '', new: 'Tiny.', small: true, reason: '처음 씀' }])
     expect(r.json()).toMatchObject({ ok: true, changes: 1 })
     expect(r.json().suggested).toBeUndefined()
@@ -125,6 +136,12 @@ describe.each(['note', 'concept'] as const)('빈 본문에 에이전트가 글�
     expect((await post('/api/agent-edits/suggestions', { id: all[0]!.id, take: true })).statusCode).toBe(200)
     expect(read().startsWith(HEAD)).toBe(true)
     expect(bodyOf().trim()).toBe(NEW.trim())
+    if (kind === 'concept') {
+      // 개념노트의 기다리던 글은 방금 승인한 글 뒤로 자리를 옮긴다 (12/28)
+      expect((await post('/api/agent-edits/suggestions', { id: all[1]!.id, take: true })).statusCode).toBe(200)
+      expect(bodyOf().trim()).toBe(`${NEW.trim()}\n\nOther.`)
+      return
+    }
     const filled = read()
     expect((await post('/api/agent-edits/suggestions', { id: all[1]!.id, take: true })).statusCode).toBe(409)
     expect(read()).toBe(filled)

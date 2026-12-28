@@ -16,6 +16,7 @@ import path from 'node:path'
 import { splitNoteFixes } from '@rw/core'
 import { isInfo } from '@rw/core/contract/conceptInfo'
 import { takeInfo } from './agentEditsInfo.js'
+import { followTaken, inWrittenOrder, putPart, relocate } from './agentSuggestParts.js'
 
 /** 제안 하나: 사람이 쓴 문단(before)을 에이전트가 바꾸려는 글(after). after가 ''면 지우자는 제안 */
 export interface Suggestion {
@@ -34,6 +35,8 @@ export interface Suggestion {
   chat?: string
   /** 의견을 보낸 뒤부터 주고받은 말 (12/27): 첫 말은 처음 제안의 이유. 수정 검토의 댓글로 보인다 */
   talk?: SuggestionSay[]
+  /** 개념노트의 새 글 한 단위 (12/28, agentSuggestParts.ts): seq = 에이전트가 쓴 차례, side = before 문단의 어느 쪽에 넣나, in = 들어갈 절 */
+  add?: { seq: number; side: 'after' | 'before' | 'blank'; in?: string }
 }
 
 /** 제안 아래에 말 하나를 더한다. 처음이면 제안의 이유가 첫 말이 된다. at(제안의 시각)은 바꾸지 않는다: 그 시각이 바뀌면 새 글이 온 것으로 본다 */
@@ -176,7 +179,7 @@ export const replaces = (next: Pick<Suggestion, 'before' | 'after'> & { chat?: s
  * 글이 든 자리. 여러 곳이면 문단 전체가 같은 곳만, 그래도 여럿이면 그 절 안의 것만 본다: 「## 증명」이 「## 증명 (B)」에도 들어 있어
  * 승인할 수 없는 제안이 됐다 (12/27). 하나로 좁혀지지 않으면 -1
  */
-function placeOf(text: string, before: string, section: string | undefined): number {
+export function placeOf(text: string, before: string, section: string | undefined): number {
   let all: number[] = []
   for (let at = before ? text.indexOf(before) : -1; at >= 0; at = text.indexOf(before, at + 1)) all.push(at)
   if (all.length > 1) all = all.filter((at) => /(?:^|\n[ \t]*\r?\n|^---\r?\n[\s\S]*\n---[ \t]*\r?\n)$/.test(text.slice(0, at)) && /^[ \t]*(?:$|\r?\n[ \t]*(?:\r?\n|$))/.test(text.slice(at + before.length)))
@@ -201,7 +204,7 @@ export function takeInto(text: string, s: Pick<Suggestion, 'before' | 'after' | 
 export function listSuggestions(store: AgentEditStore, scope?: string): Suggestion[] {
   const all = store.read(true).suggestions ?? []
   const inScope = (s: Suggestion) => !scope || s.key === scope || (scope === 'library' ? s.target.kind === 'concept' : s.target.kind === 'note' && s.target.rid === scope)
-  return all.filter(inScope).sort((a, b) => a.at.localeCompare(b.at))
+  return inWrittenOrder(all.filter(inScope).sort((a, b) => a.at.localeCompare(b.at)))
 }
 
 /**
@@ -210,17 +213,22 @@ export function listSuggestions(store: AgentEditStore, scope?: string): Suggesti
  * edited = 사용자가 고친 글로 승인한다 (12/27). seen = 고치기 시작할 때 본 제안의 글: 그사이 에이전트가 다시 제안했으면 쓰지 않는다
  */
 export function decideSuggestion(io: TargetIo, store: AgentEditStore, id: string, take: boolean, edited?: { text: string; seen?: string | undefined }): { suggestion: Suggestion; hash?: string } {
-  const s = (store.read().suggestions ?? []).find((x) => x.id === id)
+  let s = (store.read().suggestions ?? []).find((x) => x.id === id)
   if (!s) throw new WorkbenchError(404, t('그 제안이 없습니다. 다시 열어 주세요', 'That suggestion is gone. Open it again'))
   let hash: string | undefined
+  /** 승인한 뒤, 같은 자리에 기다리는 개념노트의 새 글이 붙을 자리를 옮긴다 (agentSuggestParts.ts) */
+  let follow = (all: readonly Suggestion[]): readonly Suggestion[] => all
   if (take) {
+    const st = readTarget(io, s.target), key = s.key
+    s = relocate([s], key, st.text)[0]!
     if (edited?.seen !== undefined && edited.seen !== s.after) throw new WorkbenchError(409, t('고치는 사이 에이전트가 이 제안을 다시 썼습니다. 적던 글은 그대로 있으니 새 제안을 보고 정해 주세요', 'The agent rewrote this suggestion while you were editing. Your text is still here; look at the new suggestion and decide'))
-    const st = readTarget(io, s.target)
-    const next = takeInto(st.text, edited ? { ...s, after: edited.text.trim() } : s)
+    const put = edited ? { ...s, after: edited.text.trim() } : s, done = s
+    const next = s.add ? putPart(st.text, put) : takeInto(st.text, put)
     if (next === null) throw new WorkbenchError(409, t('그사이 그 문단이 바뀌어 승인하지 못했습니다. 거절하고 다시 고쳐 달라고 해 주세요', 'Not approved: that paragraph changed in the meantime. Reject it and ask again'))
     hash = writeTarget(io, s.target, next, st.hash)
+    follow = (all) => followTaken(relocate(all, key, st.text), done, put.after, next)
   }
-  store.update((d) => { d.suggestions = (d.suggestions ?? []).filter((x) => x.id !== id) })
+  store.update((d) => { d.suggestions = follow(d.suggestions ?? []).filter((x) => x.id !== id) })
   return { suggestion: s, ...(hash && { hash }) }
 }
 

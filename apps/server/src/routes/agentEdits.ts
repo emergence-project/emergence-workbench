@@ -75,7 +75,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     // 작은 실수를 먼저 따로 쓰고 커밋한다 (명세 136 5): 버전 기록의 카드 하나가 그 고침과 이유만 담아 그것만 되돌릴 수 있게
     const { result: small, writes: fixed } = collectWrites(() => writeSmall(io(), store(), { ...w, mine }))
     if (small?.fixes.length) commitFixes(w, top, fixed, small.fixes)
-    const left = { ...w, ...(small && { baseHash: small.hash, edits: small.rest }), mine: mine && small?.fixes.length ? new Set([...mine, ...small.fixes.filter((x) => mine.has(x.before)).map((x) => x.after)]) : mine }
+    const left = { ...w, ...(small && { baseHash: small.hash, edits: small.rest }), mine: mine && small?.fixes.length ? new Set([...mine, ...small.fixes.filter((x) => mine.has(x.before)).map((x) => x.after)]) : mine,
+      revising: [...revising].flatMap(([id, r]) => (w.chat && r.chat?.id === w.chat ? [id] : [])) }
     if (small && !small.rest.length && !w.info) return { ok: true as const, hash: small.hash, changes: store().pending(targetKey(w.target)) ? reviewOf(io(), store(), targetKey(w.target))?.hunks.length ?? 0 : 0, fixed: small.fixes.length }
     const { result: r, writes } = collectWrites(() => agentWrite(io(), store(), left))
     if (top && r.hash !== left.baseHash) {

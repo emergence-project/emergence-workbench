@@ -134,6 +134,8 @@ export const DEFAULT_SCREENS = [
   // 태그를 누르면 칸의 그 제안으로 간다. 지식의 수정 검토에 모인 카드, 첫 화면 점검의 수정 검토 줄 (다크는 --theme dark로).
   // 제안은 이 컴퓨터의 설정 폴더에 있어 예제 파일로 넣지 못하므로 목록 응답을 가로채 보인다 (fixtures/knowledge/agent-suggestions.json, shots.mjs)
   ['knowledge-suggestion-pane', '#/library/t/graphcoloring', '제안 표시', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '제안 표시']],
+  // 보고 있는 제안 하나만 펼치고 나머지는 제목 한 줄 (12/28): 끝의 성질 제안을 눌러 펼친 모습
+  ['knowledge-suggestion-parts', '#/library/t/graphcoloring', '접힌 제안', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '[data-ui="접힌 제안"][data-ui-item="Greedy bound"]']],
   ['knowledge-suggestion-review', '#/review', '제안'],
   ['knowledge-suggestion-check', '#/library', '점검 줄'],
   // 공부 (11/10, 안 A): 지식 사이드바의 「공부」 아래 책 · 강의 하나, 그 고치기 창

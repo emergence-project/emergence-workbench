@@ -1,4 +1,6 @@
 import type { EditBundle, EditHunk, EditReview, EditReviewRow, EditSuggestion, EditTarget } from './api'
+import { partName } from '@rw/core'
+import { isInfo } from '@rw/core/contract/conceptInfo'
 import { hunkKeys } from './hunkEdit'
 
 /**
@@ -70,7 +72,8 @@ export function groupsOf(items: readonly ReviewItem[]): ReviewGroup[] {
       if (b) { id = `${rv.key}|${b.id}`; turn = { rv, b } }
     } else if (x.s?.chat) {
       const { chat, at } = x.s
-      const same = [...turns].filter(([, v]) => v.b.kind === 'chat' && v.b.chat === chat && Date.parse(v.b.at) <= Date.parse(at)).sort((a, b) => Date.parse(a[1].b.at) - Date.parse(b[1].b.at)).at(-1)
+      // 개념노트의 기다리는 제안은 이미 들어간 고침(빈 틀 등)과 묶지 않는다: 하나씩 읽고 승인하는 묶음이다 (12/28)
+      const same = x.target.kind === 'concept' ? undefined : [...turns].filter(([, v]) => v.b.kind === 'chat' && v.b.chat === chat && Date.parse(v.b.at) <= Date.parse(at)).sort((a, b) => Date.parse(a[1].b.at) - Date.parse(b[1].b.at)).at(-1)
       id = same?.[0] ?? `chat|${chat}`
     }
     const g = out.get(id) ?? { id, items: [], bundles: [] }
@@ -82,6 +85,28 @@ export function groupsOf(items: readonly ReviewItem[]): ReviewGroup[] {
   }
   return [...out.values()]
 }
+
+/**
+ * 개념노트에서 접어 둘 제안 (12/28 사용자가 고른 시안): 기다리는 제안이 둘 이상이면 보고 있는 하나만 펼친다. 아직 고르지 않았으면 첫째를 펼친다.
+ * 패널은 접힌 것을 제목 한 줄로, 본문은 태그로만 보인다. list = 보이는 차례
+ */
+export function foldedOf(list: readonly ReviewItem[], focus: string | null): ReadonlySet<string> {
+  const waiting = list.filter((x) => x.s && x.target.kind === 'concept')
+  if (waiting.length < 2) return new Set()
+  const open = list.some((x) => x.id === focus) ? focus : waiting[0]!.id
+  return new Set(waiting.map((x) => x.id).filter((id) => id !== open))
+}
+
+/** 개념노트에 새로 넣는 글만 (붙을 자리의 문단은 뺀다). 새 글의 제안이 아니면 undefined */
+export function newText(s: Pick<EditSuggestion, 'before' | 'after' | 'add'> | undefined): string | undefined {
+  if (!s?.add) return undefined
+  const { before, after, add } = s
+  return (add.side === 'after' && after.startsWith(before) ? after.slice(before.length) : add.side === 'before' && after.endsWith(before) ? after.slice(0, after.length - before.length) : after).trim()
+}
+
+/** 접힌 제안의 이름: 넣는 글의 굵은 이름이나 제목. 정보의 고침은 「정보」 */
+export const foldName = (x: Pick<ReviewItem, 'before' | 'after' | 'section' | 'title' | 's'>): string =>
+  (isInfo(x.before) ? '' : partName(newText(x.s) ?? (x.after || x.before))) || x.section || x.title
 
 /** 정한 뒤 고를 제안: 목록에서 바로 뒤, 끝이었으면 바로 앞. 없으면 null */
 export function nextOf(flat: readonly { id: string }[], gone: readonly string[]): string | null {

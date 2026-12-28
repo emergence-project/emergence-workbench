@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { EditHunk, EditReview, EditSuggestion } from './api'
 import { pairBlocks, segmentsOf, weavable } from './diffWeave'
-import { countOf, groupsOf, heldKey, inOrder, itemsOf, nextOf, notesOf, openKeys } from './reviewItems'
+import { countOf, foldedOf, foldName, groupsOf, heldKey, inOrder, itemsOf, nextOf, notesOf, openKeys } from './reviewItems'
 
 const target = { kind: 'note' as const, rid: 'p', file: 'workbench/notes/n/note.md' }
 const hunk = (id: string, base: string, current: string): EditHunk => ({ id, b0: 0, b1: 1, c0: 0, c1: 1, base, current })
@@ -30,6 +30,24 @@ describe('제안 목록', () => {
     const items = itemsOf([held('a', 'c1', '2026-12-27T08:30:00.000Z'), held('b', 'c2', '2026-12-27T08:30:00.000Z'), held('c', 'c2', '2026-12-27T08:31:00.000Z'), held('d', undefined, '')], [rv])
     expect(groupsOf(items).map((g) => g.items.map((x) => x.after))).toEqual([['a 후', '가 고침', '새 문단'], ['b 후', 'c 후'], ['d 후'], ['나 고침']])
     expect(groupsOf(items)[0]).toMatchObject({ chat: 'c1', bundles: [{ b: { id: 'c1|1' } }] })
+  })
+  describe('개념노트의 제안은 하나만 펼친다 (12/28)', () => {
+    const concept = { kind: 'concept' as const, id: 'c' }
+    const part = (id: string, name: string): EditSuggestion => ({ ...held(id, 'c1', '2026-12-27T08:30:00.000Z'), target: concept, before: '## Properties', after: `## Properties\n\n1. **${name}.** Text.`, add: { seq: 0, side: 'after' } })
+    const three = itemsOf([part('a', 'One'), part('b', 'Two'), part('c', 'Three')], [])
+    it('고른 것, 고르지 않았으면 첫째만 펼친다. 하나뿐이거나 연구노트면 접지 않는다', () => {
+      expect([...foldedOf(three, null)]).toEqual(['b', 'c'])
+      expect([...foldedOf(three, 'c')]).toEqual(['a', 'b'])
+      expect(foldedOf(three.slice(0, 1), null).size).toBe(0)
+      expect(foldedOf(itemsOf([held('a', 'c1', ''), held('b', 'c1', '')], []), null).size).toBe(0)
+    })
+    it('접힌 제안의 이름은 새로 넣는 글의 것이다', () => {
+      expect(three.map(foldName)).toEqual(['One', 'Two', 'Three'])
+    })
+    it('같은 차례에 이미 들어간 고침(빈 틀)과 묶지 않는다', () => {
+      const made = { ...rv, target: concept }
+      expect(groupsOf(itemsOf([part('a', 'One')], [made])).map((g) => g.items.length)).toEqual([1, 2, 1])
+    })
   })
   it('정한 뒤에는 바로 뒤의 제안으로, 끝이었으면 앞의 제안으로 간다', () => {
     const flat = ['a', 'b', 'c'].map((id) => ({ id }))
