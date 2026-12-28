@@ -443,7 +443,7 @@ export const ChatRow = z.object({
 }).strict()
 
 /** always = 이 대화에서 늘 허락한 것(보일 이름), todos = 마지막 할 일 목록 */
-/** trimmed = 오래되어 잘린 앞 줄 수 (대화는 마지막 400줄만 둔다). older = 그 가운데 저장해 두어 펼쳐 볼 수 있는 줄 수 (12/26부터 잘린 것, GET /agent-chats/:id/older) */
+/** trimmed = 오래되어 잘린 앞 줄 수 (대화는 마지막 400줄만 둔다). older = 그 가운데 저장해 두어 펼쳐 볼 수 있는 줄 수 (12/26부터 잘린 것, GET /agent-chats/:id/older). cutCompacts = 잘린 앞줄에 있던 압축 수 (저장한 줄만): 전체 압축 횟수 = 이 수 + items의 압축 */
 /**
  * 대화의 백그라운드 일 하나 (11/30 피드백 「백그라운드 작업이 무엇인지 보이게」, 안 A): 하위 에이전트(Agent 도구) · 뒤에서 도는 명령 · 모니터.
  * 서버가 Claude Agent SDK의 task_started · task_updated · task_progress · task_notification · background_tasks_changed에서 만든다 (apps/server/src/agentJobs.ts).
@@ -465,7 +465,7 @@ export const ChatJob = z.object({
 }).strict()
 
 /** jobs = 백그라운드 일 (오른쪽 사이드바 작업 현황 「백그라운드 n」, 시작한 차례대로) */
-export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z.string()), todos: z.array(Todo), trimmed: z.number().optional(), older: z.number().optional(), jobs: z.array(ChatJob).optional(), checks: ChatChecks.optional() }).strict()
+export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z.string()), todos: z.array(Todo), trimmed: z.number().optional(), older: z.number().optional(), cutCompacts: z.number().optional(), jobs: z.array(ChatJob).optional(), checks: ChatChecks.optional() }).strict()
 
 /** GET /agent-chats?rid= */
 /** app = 이 맥에서 앱 고치기 대화를 열 수 있는지 (앱 저장소가 있을 때) */

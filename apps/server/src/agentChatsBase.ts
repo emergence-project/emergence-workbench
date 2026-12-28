@@ -21,7 +21,7 @@ import { accountOf, roleOf, syncAccount } from './claudeAccounts.js'
 import type { AgentRunner } from './agentRun.js'
 import { clip } from './agentPolicy.js'
 import { promptFor, turnOf } from './agentPrompts.js'
-import { appendOlder, olderFile } from './agentChatOlder.js'
+import { appendOlder, compactsIn, olderFile, savedCompacts } from './agentChatOlder.js'
 import { unpack } from './agentTidy.js'
 import { lastTouched } from './feedbackClaims.js'
 import { feedbackCloudTimezone } from './feedbackCloud.js'
@@ -96,6 +96,8 @@ export abstract class AgentChatsBase {
         delete c.compacting
         delete c.draft
         delete c.unsaved
+        const recount = c.olderFrom !== undefined && c.cutCompacts === undefined // 잘린 압축을 세기 전에 잘린 대화 (12/28 피드백 「요약 횟수」): 저장한 앞줄에서 한 번 세어 적는다
+        if (recount) c.cutCompacts = savedCompacts(olderFile(deps.dir, c.id))
         c.jobs = endJobs(c.jobs, now()) // 앱이 다시 켜지면 돌던 백그라운드 일은 함께 끝났다
         for (const it of c.items) if ((it.kind === 'side' && it.answer === undefined || (it.kind === 'review' || it.kind === 'member') && it.text === undefined) && !it.error) it.error = t('앱이 다시 켜져 답하지 못했습니다', 'Not answered because the app restarted')
         // 줄 선 대화는 저장해 둔 차례로 다시 줄을 선다 (예전엔 "이어서"만 받아 사용자의 새 지시를 잃고 "이미 답했다"고 끝났다, 11/19)
@@ -129,6 +131,7 @@ export abstract class AgentChatsBase {
         } else if (!c.archived && this.keepAsks(c)) { this.chats.set(c.id, c); this.write(c) } // 도는 차례 없이 닫힌 대화의 남은 카드
         reopenAccountCards(c, t('앱이 다시 켜져 계정을 바꾸지 않았습니다. 바꾸려면 다시 누르세요', 'Not changed: the app restarted. Press the button again to change the account'))
         this.chats.set(c.id, c)
+        if (recount && c.cutCompacts !== undefined) this.write(c)
       } catch { /* 형식이 맞지 않는 대화는 건너뛴다 */ }
     }
   }
@@ -236,7 +239,7 @@ export abstract class AgentChatsBase {
         this.olderFailed.add(c.id)
       }
       c.items.unshift(...(saved ? kept : cut))
-      if (saved && gone.length) { c.olderFrom ??= n; c.trimmed = n + gone.length; this.olderFailed.delete(c.id) }
+      if (saved && gone.length) { c.olderFrom ??= n; c.trimmed = n + gone.length; c.cutCompacts = (c.cutCompacts ?? 0) + compactsIn(gone); this.olderFailed.delete(c.id) }
     }
     const file = this.fileOf(c.id), text = JSON.stringify({ ...c, draft: undefined, unsaved: undefined }, null, 1)
     try { writeAtomic(file, text) } catch (e) {
@@ -579,6 +582,6 @@ export const wireOf = (c: Stored): Chat => {
   const jobs = jobsWire(c.jobs, c.items, !!c.live), checks = checksOf(c)
   // 저장하지 못하는 동안에만 보이는 줄: 대화 글에 넣지 않아 끊긴 명령 찾기 · 마지막 오류 읽기를 흐리지 않고, 저장되면 사라진다
   const unsaved: ChatItem[] = c.unsaved ? [{ kind: 'error', at: c.unsaved.at, text: t(`이 대화를 디스크에 저장하지 못했습니다. 대화는 이어지고, 앱이 저장을 다시 시도합니다. 저장되기 전에 앱이 꺼지면 그 뒤의 내용을 잃습니다 (${c.unsaved.why})`, `Could not save this conversation to disk. It goes on, and the app keeps trying to save it. If the app closes before that, what came after is lost (${c.unsaved.why})`) }] : []
-  return { ...rowOf(c), items: [...c.items.map((i) => wireItem(i, c.askMeta)), ...unsaved], always: [...(c.alwaysKeys ?? []).map((a) => a.label), ...ownLabels(c).map((x) => x.label)], todos: c.todos.map((x) => ({ ...x })), ...(c.trimmed && { trimmed: c.trimmed }), ...(c.trimmed && c.olderFrom !== undefined && c.trimmed > c.olderFrom && { older: c.trimmed - c.olderFrom }), ...(jobs && { jobs }), ...(checks && { checks }) }
+  return { ...rowOf(c), items: [...c.items.map((i) => wireItem(i, c.askMeta)), ...unsaved], always: [...(c.alwaysKeys ?? []).map((a) => a.label), ...ownLabels(c).map((x) => x.label)], todos: c.todos.map((x) => ({ ...x })), ...(c.trimmed && { trimmed: c.trimmed }), ...(c.cutCompacts && { cutCompacts: c.cutCompacts }),...(c.trimmed && c.olderFrom !== undefined && c.trimmed > c.olderFrom && { older: c.trimmed - c.olderFrom }), ...(jobs && { jobs }), ...(checks && { checks }) }
 }
 

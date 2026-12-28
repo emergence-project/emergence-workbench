@@ -1004,7 +1004,8 @@ try {
         if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(central)}`)) return route.fallback()
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
-        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...more] } } : body })
+        // cutCompacts: 잘린 앞줄에 있던 압축 셋까지 세어 「압축 5번」 (12/28 피드백 「요약 횟수」)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, cutCompacts: 3, items: [...body.chat.items, ...more] } } : body })
       })
     }
     if ((name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key') && central) {

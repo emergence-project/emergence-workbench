@@ -22,7 +22,7 @@ export function mainDraft(c: Stored, all: readonly Stored[]): string {
   const mine = others.filter((o) => o.state === 'waiting')
   const busy = others.filter((o) => LIVE.has(o.state) && o.state !== 'waiting')
   const last = [...c.items].reverse().find((i) => i.kind === 'text' && !i.sub)
-  const n = compactions(c.items).count
+  const n = compactions(c).count
   const d = new Date(c.created), day = `${d.getMonth() + 1}/${d.getDate()}`
   const none = t('- 없음', '- none')
   return [
