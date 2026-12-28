@@ -89,7 +89,7 @@ describe('말로 맡긴 고침', () => {
 it('여파: 물은 글의 해시를 함께 주어, 글을 또 고치면 다르다', async () => {
   const text = await f.text(a.docs, GOAL), body = text.replace('첫 글', '새 글')
   const r = await a.checker.start({ kind: 'impact', path: GOAL, hash: sha256(text), body })
-  expect(f.made[0]).toMatchObject({ write: 'read', text: expect.stringContaining('+ **비전.** 새 글') })
+  expect(f.made[0]).toMatchObject({ write: 'read', text: expect.stringContaining('+ **비전.** 새 글') }); expect(f.links).toEqual([{ openedBy: { kind: 'user' } }])
   f.answer(r.chat!, `IMPACT:\n결정 D1과 부딪힙니다.\nEND OF ANSWER`); await a.checker.collect()
   expect(a.checker.rows()[0]).toMatchObject({ state: 'done', hash: sha256(body), impact: '결정 D1과 부딪힙니다.' })
   expect(f.st.prs).toHaveLength(0)
@@ -171,6 +171,10 @@ describe('승인하기 전의 견줌', () => {
       wait(11); await a.checker.tick(); await settle(); await settle()
     }
     expect(put).toHaveBeenCalledTimes(1); expect(asks()).toBe(1)
+  })
+  it('앱이 보기 전에 사용자가 먼저 누른 견줌은 사용자가 연 것이다', async () => {
+    await a.checker.start({ kind: 'compare', path: SPEC })
+    expect(f.links).toEqual([{ openedBy: { kind: 'user' } }])
   })
   it('답을 받지 못한 견줌은 쉬었다가 두 번까지만 다시 하고, 그 뒤에는 사용자가 누를 때 한다', async () => {
     const bad = async () => { f.answer(`made-${f.made.length}`, '끝나지 않은 답'); await a.checker.collect() }

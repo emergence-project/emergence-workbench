@@ -194,7 +194,7 @@ export function appDocsChecker(d: CheckDeps) {
   }
   const wire = ({ from: _f, commit: _c, text: _t, tries: _n, key: _k, asked: _a, unread: _u, ...r }: Row): AppDocCheck => r
   const rowOf = (o: Pick<Row, 'kind' | 'path'> & Partial<Row>): Row => ({ id: crypto.randomUUID(), state: 'running', chat: null, at: now().toISOString(), words: null, hash: null, files: [], impact: null, error: null, from: null, commit: '', text: '', tries: 0, key: '', asked: { review: [], tries: [] }, unread: false, ...o })
-  /** by = 처음 연 쪽 (대화의 「연 곳」): 사용자가 눌렀나, 앱이 저절로 열었나. typed = 사용자가 직접 시킨 대화로 다룬다 (권한에 쓰인다. by와 따로다) */
+  /** by = 처음 연 쪽 (대화의 「연 곳」): 사용자가 눌렀나, 앱이 저절로 열었나. typed = 첫 말을 사용자가 직접 보낸 지시로 다룬다 (by와 따로다) */
   const ask = (o: Pick<Row, 'kind' | 'path'> & Partial<Row>, prompt: string, title: string, by: 'user' | 'app', typed = false): Row => {
     const chats = d.chats()
     if (!chats) throw new WorkbenchError(404, t('에이전트 대화를 쓸 수 없습니다', 'Agent conversations are not available'))
