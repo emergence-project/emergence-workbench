@@ -20,7 +20,7 @@ export function TurnEdits({ chatId, edits, onChanges, start = false }: { chatId:
     <div className="kcard-thread-row" data-ui="차례의 변경사항">
       {open
         ? <>
-          <div className="kcard-thread-head">{title} {sum} <TextButton type="button" aria-expanded onClick={() => setOpen(false)}>{t('접기', 'Collapse')}</TextButton></div>
+          <div className="kcard-thread-head">{title} {sum} <TextButton type="button" aria-expanded onClick={() => setOpen(false)}>{t('접기', 'Collapse')} ‹</TextButton></div>
           {edits.map((e) => (
             <div key={e.file} className="kcard-thread-say ac-edit-line">
               <span className="mono ac-file" title={e.file}>{e.file}</span>

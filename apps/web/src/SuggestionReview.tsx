@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { agentEditsApi, type EditSuggestion } from './api'
 import { paintChange } from './diffPaint'
 import { openChatInSidebar } from './agentPanelOpen'
-import { Card, CardAct, CardActions, CardLabel, CardTurn } from './parts/Card'
+import { Card, CardAct, CardActions, CardLabel, CardThread, CardTurn } from './parts/Card'
 import { bumpPending, load, noteTarget, type CommentTarget } from './Comments'
 import { conceptTarget } from './commentStore'
 import { ComposeBox } from './parts/Conversation'
@@ -44,10 +44,10 @@ const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.g
 
 /**
  * 제안의 판단 카드 (12/1 「카드 통일」 다 갈래, 시안 8절): 내가 쓴 문단을 에이전트가 바꾸자고 한 것 하나.
- * 상단줄 = 차례 점 · 「제안」 · 덧붙임(문단 · 내가 적은 정보) … 의견 보내기 · 승인 · ⋯(거절).
- * 본문줄 = 바뀐 줄 둘: − 바꿀 글(빨강 기호) · + 새 글(청록 기호). 바뀐 낱말이나 문장만 분홍 · 초록으로 칠하고, 모두 새로 쓴 글만 줄째 칠한다. 하단줄 = 쓴 에이전트 · 이유 · 시각.
+ * 상단줄 = 차례 점 · 「제안」 · 덧붙임(문단 · 내가 적은 정보) … 댓글 · 승인 · ⋯(거절).
+ * 본문줄 = 한 상자에 붙은 바뀐 줄 둘: − 바꿀 글(빨강 기호) · + 새 글(청록 기호). 기호 칸은 세로 선으로 나누고 기호는 칸 가운데 (12/28). 댓글 입력란은 상자 아래 「ㄴ」으로. 바뀐 낱말이나 문장만 분홍 · 초록으로 칠하고, 모두 새로 쓴 글만 줄째 칠한다. 하단줄 = 쓴 에이전트 · 이유 · 시각.
  * 승인을 눌러야 파일에 쓴다(내 이름 + 에이전트 Co-Authored-By로 커밋). 거절은 제안만 지운다(이력에 남지 않는다).
- * 의견 보내기(12/1 사용자 결정): 의견이 그 제안을 만든 에이전트 대화로 가고, 그 에이전트가 같은 문단의 새 제안으로 바꾼다(「대화 보기 ›」).
+ * 댓글(12/1 사용자 결정, 12/28에 「의견 보내기」에서 수정 검토와 같은 이름으로): 의견이 그 제안을 만든 에이전트 대화로 가고, 그 에이전트가 같은 문단의 새 제안으로 바꾼다(「대화 보기 ›」).
  * 그 대화가 없으면(앱 밖 에이전트 · 예전 제안) 의견이 그 문단의 질문 기록으로 남고 이 컴퓨터의 에이전트가 한 번 고쳐 쓴다(「기록 보기 ›」).
  * 그 대화가 만들 때 정한 시간(기본 30분) 안에 의견을 맡지 않으면 맡음이 풀려 같은 한 번짜리 실행이 맡는다(12/8 #928). 기다리는 동안 그 시각을 적는다.
  * 쓰는 동안 「다시 제안 중…」이 보이고 승인은 막힌다(거절은 된다). 못 바꿨으면 까닭이 카드에 남고 제안은 예전 글 그대로다.
@@ -118,8 +118,8 @@ export function SuggestionCard({ s, rid, options }: { s: EditSuggestion; rid: st
         <CardActions>
           {/* 정보의 제안은 본문에 자리가 없다 */}
           {!info && <CardAct icon={Icon.gotoSpot} label={t('노트에서 이 자리로', 'Go to this spot in the note')} data-ui="노트에서 이 자리로" onClick={() => showSuggestionSpot(s.id, s.target, s.before)} />}
-          {(place || s.chat) && <CardAct icon={Icon.comment} label={t('의견 보내기', 'Send comment')} data-ui="제안 의견" aria-expanded={opinion !== null} disabled={busy || revising}
-            tip={t('의견 보내기: 에이전트가 의견을 받아 다시 제안합니다', 'Send comment: the agent revises the suggestion')} onClick={() => setOpinion(opinion === null ? opinions.get(s.id) ?? '' : null)} />}
+          {(place || s.chat) && <CardAct icon={Icon.comment} label={t('댓글', 'Comment')} data-ui="제안 의견" aria-expanded={opinion !== null} disabled={busy || revising}
+            tip={t('댓글: 에이전트가 읽고 다시 제안합니다', 'Comment: the agent reads it and revises the suggestion')} onClick={() => setOpinion(opinion === null ? opinions.get(s.id) ?? '' : null)} />}
           <CardAct icon={Icon.approve} label={t('승인', 'Approve')} data-ui="제안 받기" disabled={busy || revising} tip={t('승인: 이 글을 파일에 씁니다', 'Approve: writes this text into the file')} onClick={() => void decide(true)} />
           <MoreMenu small items={[{ label: t('거절', 'Reject'), ui: '제안 버리기', disabled: busy, onClick: () => void decide(false) }]} />
         </CardActions>
@@ -140,10 +140,10 @@ export function SuggestionCard({ s, rid, options }: { s: EditSuggestion; rid: st
           : <p className="muted ns-none">{t('이 문단을 지우자는 제안', 'Suggests removing this paragraph')}</p>}
         </>}
       </div>
-      {opinion !== null && !revising && <div className="ns-opinion" data-ui="제안 의견 칸">
-        <ComposeBox value={opinion} onChange={(v) => write(v)} focus placeholder={t('이 제안에 대한 의견', 'Your comment on this suggestion')}
+      {opinion !== null && !revising && <CardThread><div className="kcard-thread-say rvp-reply" data-ui="제안 의견 칸"><div className="kcard-thread-head" />
+        <ComposeBox value={opinion} onChange={(v) => write(v)} focus placeholder={t('에이전트에게 답하기', 'Answer the agent')}
           send={{ onSend: () => void send(), disabled: busy || !opinion.trim() }} />
-      </div>}
+      </div></CardThread>}
       <ReviseLine s={now} rid={rid} />
       {fail && <p className="error-text">{fail}</p>}
     </Card>

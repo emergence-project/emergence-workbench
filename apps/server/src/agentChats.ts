@@ -460,21 +460,6 @@ export class AgentChats extends AgentChatsResume {
     return !!this.chats.get(id)?.wrote?.some((w) => w.rid === rec.rid && w.target === rec.target && w.id === rec.id && w.hash === rec.hash)
   }
 
-  /** 이 대화가 쓴 기록에 사용자가 단 글을 이 대화에 보낸다 (recordOrigin.ts). 그 글을 읽은 차례가 끝나면 답이 그 기록에 달린다. seen = 그 기록에 이미 있는 에이전트 답의 수 */
-  fromRecord(id: string, ask: { rid: string; target: string; id: string; seen: number }, m: { shown: string; prompt: string }): Chat {
-    return this.send(id, { text: m.shown, ask }, m.prompt)
-  }
-
-  /** 이 대화의 record_add가 기록을 썼다 (routes/agentChats.ts mcpFor만 부른다. HTTP로는 부를 수 없다) */
-  noteWrote(id: string, rec: Wrote): void {
-    const c = this.chats.get(id)
-    if (c) { c.wrote = [...(c.wrote ?? []), rec]; this.write(c) }
-  }
-  /** 이 대화가 그 기록을 썼고, 글이 쓴 때 그대로인가 */
-  wroteRecord(id: string, rec: Wrote): boolean {
-    return !!this.chats.get(id)?.wrote?.some((w) => w.rid === rec.rid && w.target === rec.target && w.id === rec.id && w.hash === rec.hash)
-  }
-
   /** 테스트 · 끄기: 도는 차례를 모두 멈춘다 */
   stopAll(): void {
     this.closing = true

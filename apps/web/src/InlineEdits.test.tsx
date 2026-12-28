@@ -54,6 +54,12 @@ describe('제안 카드에서 본문으로 (할 일 38)', () => {
   it('문단의 제안에 「노트에서 이 자리로」가 있다', () => {
     expect(card(s)).toContain('data-ui="노트에서 이 자리로"')
   })
+  // 12/28 사용자가 고른 시안: 「의견 보내기」를 다른 카드와 같은 「댓글」로
+  it('의견을 적는 단추의 이름은 「댓글」이다', () => {
+    const button = /<button[^>]*data-ui="제안 의견"[^>]*>/.exec(card(s))?.[0]
+    expect(button).toContain('댓글')
+    expect(card(s)).not.toContain('의견 보내기')
+  })
   it('LaTeX 노트의 제안은 원문 그대로 보인다', () => {
     const html = card({ ...s, target: { kind: 'note', rid: RID, file: 'workbench/topics/a/b/main.tex' }, before: '\\section{*가*}', after: '**나**' })
     expect(html).toContain('<pre class="ae-text">\\section{*가*}</pre>')

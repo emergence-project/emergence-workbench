@@ -4,7 +4,7 @@ import { ComposeBox } from './parts/Conversation'
 import { asksUser, feedbackBucket, stateOf } from './feedbackBuckets'
 import { approvableLines, centralUnconfirmed, confirmedInChat, isCentralAsk, partlyDone, waitingFor } from '@rw/core'
 import { t } from './i18n'
-import { useFeedbackAuto } from './FeedbackAgentLine'
+import { useFeedbackAuto, useFeedbackChat } from './FeedbackAgentLine'
 import { approvePartName, passedFirst, restName } from './feedbackRowState'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
@@ -128,6 +128,11 @@ const PILL_DESC: Record<Opinion, string> = {
   진행: t('이어서 더 하기', 'go on with more'), 코멘트: t('궁금한 것 묻기 · 처리는 그대로', 'just ask, nothing changes'),
   논의: t('고치기 전에 시안 · 물음', 'mockup or question before any change'), 반려: t('결과가 틀렸다', 'the result is wrong'), 중단: t('여기서 멈추기', 'stop here'),
 }
+/** 입력란 자리의 「기다리는 중 · 까닭」 (12/28). unhanded = 자동 처리를 꺼 두었고 맡은 대화도 일하지 않는다: 사용자가 맡겨야 답이 온다 */
+export const waitingText = (unhanded: boolean, agent: boolean): string => unhanded
+  ? t('기다리는 중 · 에이전트에게 맡기면 답합니다.', 'Waiting: the agent answers after you hand this off.')
+  : agent ? t('기다리는 중 · 에이전트의 차례가 끝나면 답합니다.', 'Waiting: the agent answers when its turn ends.')
+    : t('기다리는 중 · 관리자가 읽으면 답합니다.', 'Waiting: the maintainer answers after reading this.')
 /** pill: 피드백 화면의 한 줄 입력란. 종류 고르기는 상자 안 왼쪽 아래 작은 알약(위로 열리는 메뉴), 아니면(크게 보기 · 폰) 상자 위 세그먼트 */
 /** marks: 크게 본 그림 옆이면 그림에 모은 댓글 (칩은 글 칸 위, 보낼 때 위치와 말을 글 끝에, PictureChat.tsx) */
 /** start: 처음 골라 둘 의견 종류. 폰 카드의 「질문」으로 열면 「진행」이 골라져 있어, 물은 글이 진행으로 갔다 (12/22) */
@@ -142,7 +147,7 @@ export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: 
   const [picked, setPicked] = useState<Opinion | null>(start ?? null)
   // 중앙 대화가 남긴 글의 확인 물음(11/30)에는 진행 · 논의 · 중단만: 확인 전 코멘트는 답할 관리자가 없다 (규약 6절).
   // 확인 전에는 논의 뒤에도 반려 대신 중단 (12/1): 서버가 반려 · 승인을 받지 않으므로, 어떤 답이 적혀 있든 닫을 길을 둔다
-  const talks = useFeedbackAuto(e).on
+  const { on: talks, off } = useFeedbackAuto(e), { live } = useFeedbackChat(e)
   const choices: Opinion[] = talks ? ['코멘트'] : opinions(e)
   // 결정을 묻는 답은 「진행」이 골라진 채로 시작해 그대로 보내면 된다 (11/8 20:41 시안 코멘트). 나머지는 질문
   const choice = picked && choices.includes(picked) ? picked : choices.includes('진행') && asksUser(e) ? '진행' : '코멘트'
@@ -169,7 +174,7 @@ export function Compose({ e, focus, start, prefix, approve, pill, marks }: { e: 
       error={error} focus={focus} chips={<MarkChips kit={marks} />}
       start={pick || (approve && <ApproveButton e={e} inline />)}
       send={{ onSend: send, disabled: busy || !canSend, tip: canSend ? undefined : t('글을 적어야 보낼 수 있습니다', 'Write a reply to send') }}
-      waiting={feedbackBucket(e) === '대기' ? (pill ? t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer') : t('관리자의 답을 기다립니다', 'Waiting for the maintainer to answer')) : undefined}
+      waiting={feedbackBucket(e) === '대기' ? waitingText(off && !live, !!pill || talks || live) : undefined}
       lead={!pill && choices.length > 1 && (
         <Segmented className="fbp-opinion" role="radiogroup" data-ui="의견 종류" aria-label={t('의견 종류', 'Kind of reply')}>
           {choices.map((c) => <button key={c} type="button" role="radio" aria-checked={c === choice} className={c === choice ? 'on' : ''} title={REPLY_MEANING[c]} onClick={() => setPicked(c)}>{REPLY[c]}</button>)}

@@ -86,11 +86,21 @@ describe('피드백 화면의 대화와 크게 보기의 대화', () => {
     vi.stubGlobal('document', { activeElement: null })
     const talk = [['user', '첫 말'], ['text', '첫 답'], ['text', 'Merged PR #9. The app picks up the new version and restarts when idle.'], ['user', '질문']] as const
     const own = wrap(chatOf(talk.map(([kind, text], i) => ({ kind, at: at(i), text })) as ChatItem[]), <OwnTalk e={e} chat={chatOf([]) as never} />)
-    const off = renderToStaticMarkup(<FeedbackTalk e={e} chatLines={talk.map(([kind, text], i) => ({ kind: kind === 'user' ? 'me' : 'text', at: at(i), text })) as ChatLine[]} />)
+    const off = wrap(chatOf([]), <FeedbackTalk e={e} chatLines={talk.map(([kind, text], i) => ({ kind: kind === 'user' ? 'me' : 'text', at: at(i), text })) as ChatLine[]} />)
     for (const html of [own, off]) {
       expect(folded(html)).toBe(1)
       expect(html).not.toContain('첫 말')
       for (const s of ['첫 답', 'Merged PR #9', '질문']) expect(html).toContain(s)
     }
+  })
+  it('「변경사항」은 바뀐 칸과 PR만 세고, 기다린다는 글은 대화 줄기에 두지 않는다 (12/28)', () => {
+    const redone = { ...e, status: {
+      state: '반영', note: '수정 완료 (#2)', cause: '새 이유', commit: '#2', handled_at: '2026-12-23T12:00',
+      revised: [{ at: '2026-12-23T11:30', note: '수정 완료 (#1)', commit: '#1', handled_at: '2026-12-23T11:00' }],
+    } } as unknown as FeedbackItem
+    const html = wrap(chatOf([]), <FeedbackTalk e={redone} />)
+    expect(html).toMatch(/변경사항 \d+ ›/)
+    expect(html).not.toContain('기다리는 중')
+    expect(html).not.toContain('도구')
   })
 })

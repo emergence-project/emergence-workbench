@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { FeedbackItem } from './api'
-import { ApproveButton, JudgeButton } from './FeedbackAnswer'
+import { ApproveButton, JudgeButton, waitingText } from './FeedbackAnswer'
 
 const item = (status: object): FeedbackItem =>
   ({ key: 'k', date: '2026-12-23', time: '10:00', target: '피드백', n: 1, text: '', kind: '수정', status: { state: '반영', note: '', ...status } }) as unknown as FeedbackItem
@@ -24,6 +24,13 @@ describe('ApproveButton', () => {
     expect(renderToStaticMarkup(<ApproveButton e={e} inline />)).toBe('')
     expect(renderToStaticMarkup(<ApproveButton e={e} onOpinion={() => undefined} />)).toBe('')
   })
+})
+
+// 자동 처리를 꺼 두고 맡기지 않았으면 기다려도 답이 오지 않는다 (12/28)
+it('waitingText says who has to act before an answer comes', () => {
+  expect(waitingText(true, true)).toContain('맡기면 답합니다')
+  expect(waitingText(false, true)).toContain('차례가 끝나면')
+  expect(waitingText(false, false)).toContain('관리자가 읽으면')
 })
 
 // 일부 반영에서 통과한 것만 승인 (12/26 사용자 결정): 두 버튼이 무엇에 하는지 수로 말한다

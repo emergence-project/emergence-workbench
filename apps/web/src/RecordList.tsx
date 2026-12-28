@@ -362,7 +362,7 @@ function TodoTalk({ records, busy, actions }: { records: CommentEntry[]; busy: b
       </span>),
       ...threadOf(r.answers).map(({ item: a, notes }, i) => a.by === '앱' ? <div key={`${r.id}-${i}`} className="kcard-thread-line is-wait">{a.body}</div> : say(`${r.id}-${i}`, a.by === USER_ANSWER_BY, a.by, a.at, a.body, r, undefined, notes.map((x) => x.body))),
     ])}
-    {talkWaits(records) && <div className="kcard-thread-line is-wait">{t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer')}</div>}
+    {talkWaits(records) && <div className="kcard-thread-line is-wait">{t('기다리는 중 · 에이전트의 차례가 끝나면 답합니다.', 'Waiting: the agent answers when its turn ends.')}</div>}
   </CardThread>
 }
 

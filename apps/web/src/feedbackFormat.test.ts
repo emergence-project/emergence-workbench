@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { feedbackSummary, feedbackWhen, hideSecrets, ISSUE_URL_MAX, issueDraft, issueDraftUrl, issueUrl, shortRoute, type Hidden } from './feedbackFormat'
+import { feedbackSummary, feedbackWhen, hideSecrets, ISSUE_URL_MAX, issueDraft, issueDraftUrl, issueUrl, shortRoute, whenOf, type Hidden } from './feedbackFormat'
 
 describe('feedbackSummary', () => {
   it('separates every list item, including nested and numbered items', () => {
@@ -14,10 +14,16 @@ describe('feedbackSummary', () => {
 })
 
 describe('feedbackWhen', () => {
-  it('omits only the current year and keeps the same month-day and time form', () => {
-    expect(feedbackWhen('2026-10-04', '09:30', 2026)).toBe('10-04 09:30')
-    expect(feedbackWhen('2025-10-04', '09:30', 2026)).toBe('2025-10-04 09:30')
-    expect(feedbackWhen('2027-01-01', '00:00', 2026)).toBe('2027-01-01 00:00')
+  it('omits only the current year and keeps the same month/day and time form', () => {
+    expect(feedbackWhen('2026-10-04', '09:30', 2026)).toBe('10/4 09:30')
+    expect(feedbackWhen('2025-10-04', '09:30', 2026)).toBe('2025/10/4 09:30')
+    expect(feedbackWhen('2027-01-01', '00:00', 2026)).toBe('2027/1/1 00:00')
+  })
+
+  it('shows a stored stamp and a conversation time (ISO) in the same form', () => {
+    const y = new Date().getFullYear()
+    expect(whenOf(`${y}-10-04T09:05`)).toBe('10/4 09:05')
+    expect(whenOf(new Date(y, 9, 4, 9, 5).toISOString())).toBe('10/4 09:05')
   })
 })
 

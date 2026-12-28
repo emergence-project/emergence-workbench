@@ -219,7 +219,7 @@ export function ReviewItemRow({ x, n, label, page, scope, on, applied, draw, inB
             {s.me && s.chat && <p className="t-meta cr-wait" role="status">{t('답을 쓰는 중…', 'Answering…')} {toChat(s.chat, openIt, s.key)}</p>}
           </div>)}
         {open && !revising && <div className="kcard-thread-say rvp-reply"><div className="kcard-thread-head" />
-          {!x.s && talk.waiting ? <div data-ui="제안 의견 칸"><ComposeBox value={text} onChange={write} placeholder={t('답글', 'Reply')} waiting={t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer')} /></div>
+          {!x.s && talk.waiting ? <div data-ui="제안 의견 칸"><ComposeBox value={text} onChange={write} placeholder={t('에이전트에게 답하기', 'Answer the agent')} waiting={t('기다리는 중 · 에이전트의 차례가 끝나면 답합니다.', 'Waiting: the agent answers when its turn ends.')} /></div>
             : <ReplyBox scope={scope} editKey={x.s?.key ?? d.rv.key} target={x.target} value={text} onChange={write} focus={!replies.length} stop={stop} picked={picked} onPick={setPicked} onSend={(to) => void send(to)} />}
         </div>}
       </CardThread>}
