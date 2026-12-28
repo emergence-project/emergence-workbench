@@ -50,7 +50,7 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
     const label = d.label ?? d.name
     return { host, label, failed: t(`${label}에 접속하지 못했거나 연결이 끊겼습니다. 그 맥의 시스템 설정 › 일반 › 공유에서 「원격 로그인」이 켜져 있는지 보세요. Enter를 누르면 닫습니다.`, `Could not connect to ${label}, or the connection was lost. Check that Remote Login is on in System Settings › General › Sharing on that Mac. Press Enter to close.`) }
   }
-  const onlyHere =(req: FastifyRequest) => { if (!fromHere(req)) throw new WorkbenchError(403, remoteReason()) }
+  const onlyHere = (req: FastifyRequest) => { if (!fromHere(req)) throw new WorkbenchError(403, remoteReason()) }
 
   app.get('/api/terminal/shells', replies(C.TerminalShells), async (req): Promise<C.TerminalShells> => { onlyHere(req); return list() })
 
@@ -95,7 +95,7 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
 
   void app.register(async (scope) => {
     // open: 이을 셸의 id, 또는 new(새 셸. device면 그 기기에 ssh로). 없으면 그 프로젝트의 마지막 셸
-    scope.get<{ Querystring: { rid?: string; open?: string; device?: string;cols?: string; rows?: string } }>('/api/terminal/ws', {
+    scope.get<{ Querystring: { rid?: string; open?: string; device?: string; cols?: string; rows?: string } }>('/api/terminal/ws', {
       websocket: true,
       preValidation: async (req, reply) => { if (!fromHere(req)) await reply.status(403).send({ error: remoteReason() }) },
     }, async (socket, req) => {
