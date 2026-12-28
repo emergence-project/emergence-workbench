@@ -85,6 +85,16 @@ describe('main의 글', () => {
     expect((await r.file('AGENTS.md'))!.text).toBe('# 새 지침\n')
     run('update-ref', 'refs/remotes/origin/main', before)
   })
+  it('남긴 명세의 다시 볼 때를 main에 합친 PR과 이 컴퓨터의 날짜로 본다 (명세 142 C3)', async () => {
+    const other = path.join(tmp, 'later'), at = (n: number) => `.agents/specs/${n}-later.md`, day = new Date(2027, 0, 15, 0, 30).getTime()
+    const later = (when: string) => `---\nstatus: 작성 중\narea: 가\ngoal: 없음\nsummary: 가\n---\n# 나중\n\n**다시 볼 때.** ${when}\n`
+    fs.mkdirSync(other); g(other, 'init', '-q', '-b', 'main')
+    write(other, at(1), later('#7 합친 뒤')); write(other, at(2), later('#8 합친 뒤')); write(other, at(3), later('2027-01-15'))
+    g(other, 'add', '-A'); g(other, 'commit', '-qm', '가 (#7)'); g(other, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+    const due = async (now: number) => (await appDocsReader({ root: other, admin: true, now: () => now }).list()).docs.map((d) => [d.path, d.revisit?.due])
+    expect(await due(day)).toEqual([[at(1), true], [at(2), false], [at(3), true]])
+    expect(await due(day - 3_600_000)).toEqual([[at(1), true], [at(2), false], [at(3), false]])
+  })
   it('목록을 읽지 못하면 모든 글을 잠긴 것으로 보인다', async () => {
     const other = path.join(tmp, 'nolist')
     fs.mkdirSync(other); g(other, 'init', '-q', '-b', 'main'); write(other, SPEC, spec('x')); g(other, 'add', '-A'); g(other, 'commit', '-qm', 'a'); g(other, 'update-ref', 'refs/remotes/origin/main', 'HEAD')

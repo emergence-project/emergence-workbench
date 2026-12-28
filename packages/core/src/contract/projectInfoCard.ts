@@ -16,6 +16,8 @@ export const InfoPatch = z.object({
   image: z.string().max(1000).optional(),
   /** null이면 자동 */
   color: z.enum(PROJECT_COLORS).nullable().optional(),
+  /** 고유 폴더 전부 (12/28): 한 줄에 "폴더 — 설명" */
+  folders: z.array(z.string().max(300)).max(50).optional(),
 }).strict()
 export type InfoPatch = z.infer<typeof InfoPatch>
 
@@ -29,15 +31,15 @@ export type InfoAsked = z.infer<typeof InfoAsked>
 /**
  * 카드. answer가 없으면 기다리는 중이고 아무것도 바뀌지 않았다.
  * now = 카드를 열 때의 값, next = 제안한 값 (바꿀 칸만, 두 쪽의 칸은 같다). project = 그때의 프로젝트 이름
- * changed 바꿈(edited = 수정 창에서 고쳐 저장) · dropped 바꾸지 않음 · withdrawn 같은 대화의 새 카드가 대신함. told = 답을 대화에 전함
+ * changed 바꿈(edited = 수정 창에서 고쳐 저장) · dropped 바꾸지 않음 · withdrawn 같은 대화의 새 카드가 대신함 · said 의견만 보냄. told = 답을 대화에 전함, note = 답과 함께 보낸 의견
  */
 export const InfoCard = z.object({
   kind: z.literal('info'), at: z.string(), id: z.string(), rid: z.string(), project: z.string(),
   now: InfoPatch, next: InfoPatch, why: z.string(),
-  answer: z.enum(['changed', 'dropped', 'withdrawn']).optional(), answeredAt: z.string().optional(), edited: z.literal(true).optional(), told: z.literal(true).optional(),
+  answer: z.enum(['changed', 'dropped', 'withdrawn', 'said']).optional(), answeredAt: z.string().optional(), edited: z.literal(true).optional(), told: z.literal(true).optional(), note: z.string().optional(),
 }).strict()
 export type InfoCard = z.infer<typeof InfoCard>
 
-/** POST /api/agent-chats/:id/info-card: 카드의 답 (사용자만). changed는 화면이 저장을 마친 뒤에 보낸다 */
-export const InfoAnswerBody = z.object({ card: z.string().min(1), answer: z.enum(['changed', 'drop']), edited: z.literal(true).optional() }).strict()
+/** POST /api/agent-chats/:id/info-card: 카드의 답 (사용자만). changed는 화면이 저장을 마친 뒤에 보낸다. say = 의견만 보내기(note가 있어야 한다) */
+export const InfoAnswerBody = z.object({ card: z.string().min(1), answer: z.enum(['changed', 'drop', 'say']), edited: z.literal(true).optional(), note: z.string().trim().max(4000).optional() }).strict()
 export type InfoAnswerBody = z.infer<typeof InfoAnswerBody>

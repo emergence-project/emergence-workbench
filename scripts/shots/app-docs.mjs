@@ -6,6 +6,7 @@ import path from 'node:path'
 import { buildDevStatus, devStatusText, openTodos, readTodo, TODO_FILE, todoAsks } from '../../packages/core/src/dev-status.mjs'
 import { comparedSum, okKey, readSpecDoc } from '../../packages/core/src/spec-doc.mjs'
 import { joinJudged, judgedIn, specJudgments, specProgress } from '../../packages/core/src/spec-progress.mjs'
+import { revisitOf } from '../../packages/core/src/spec-revisit.mjs'
 import { LIST_FILE, protectedPaths } from '../ci/protected.mjs'
 
 const root = path.resolve(import.meta.dirname, '../..')
@@ -64,6 +65,9 @@ function sample(en) {
     '.agents/specs/15-list-keys.md': spec({ n: 15, area: [3, 5], goal: '2026-12-01-fast-lists', ok: '2026-12-15', title: w('자판으로 목록을 오르내린다', 'Move through lists with the keyboard'), text: w('마우스 없이 줄을 고른다.', 'Pick a row without the mouse.'), conds: [[w('화살표로 줄이 옮겨진다(시험).', 'Arrow keys move the row (test).')]] }),
     // 승인하기 전의 물음: 「4 정할 것」에서 바로 답한다
     '.agents/specs/10-one-counter.md': spec({ n: 10, area: [5], asks: ask(1, w('끝난 일도 셀까요?', 'Count finished work too?'), w('끝난 일을 세면 수가 줄지 않는다.', 'The number would not go down.'), [[w('기다리는 일만', 'Waiting only'), w('할 일이 없으면 수가 없다.', 'No number when nothing waits.')], [w('모두', 'Everything'), w('한 일도 보인다.', 'Shows finished work too.')]]),goal: '2026-12-10-clear-turns', title: w('기다리는 수를 한 자리에서 센다', 'Count what is waiting in one place'), text: w('같은 수가 화면마다 다르게 보이지 않는다.', 'The same number is shown everywhere.') }),
+    // 나중에 다시 볼 명세 (명세 142): 하나는 때가 되었고 하나는 기다린다
+    ...Object.fromEntries([[16, w('목록을 인쇄하기 좋게 한다', 'Print lists neatly'), '2026-12-24'], [17, w('목록 사이로 끌어 옮긴다', 'Drag rows between lists'), w('목록이 셋을 넘어 옮기기 불편해지면', 'When there are more than three lists')]].map(([n, title, when]) => [`.agents/specs/${n}-later.md`,
+      `---\nstatus: 작성 중\narea: ${pick(3)}\ngoal: 없음\nsummary: ${title}\n---\n# ${n} ${title}\n\n**하려는 것.** ${title}.\n\n**이유.** ${w('지금은 급하지 않다.', 'It is not urgent now.')}\n\n**다시 볼 때.** ${when}\n`])),
     '.agents/specs/archive/9-first-list.md': spec({ n: 9, area: [0], goal: '2026-12-01-fast-lists', ok: '2026-12-02', title: w('목록의 첫 모양을 정한다', 'Settle the first shape of lists'), text: w('목록이 한 모양이 된다.', 'Lists share one shape.'), conds: [[w('네 화면이 같은 부품을 쓴다(시험).', 'Four screens share one part (test).'), true, done]] }) + '\n끝: 2026-12-08, 이룸\n',
     '.agents/notes/README.md': `# ${w('작업 기록', 'Working notes')}\n`,
     '.agents/notes/2026-12-20-list-speed.md': `# ${w('목록이 열리는 시간을 잰 값', 'How long lists take to open')} (2026-12-20)\n\n| ${w('줄', 'Rows')} | ${w('시간', 'Time')} |\n|---|---|\n| 100 | 0.1 s |\n| 1000 | 0.8 s |\n`,
@@ -183,6 +187,7 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
   const okOn = (p) => Object.fromEntries(readSpecDoc(files[p], { file: p }).conditions.list.flatMap((c) => (c.review?.claimed ? [[okKey(c.id), { sum: c.sum, date: c.review.text.slice(0, 10) }]] : [])))
   const specOf = (p) => (/^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('README.md') ? readSpecDoc(files[p], { file: p, comparedText: files[p], prs, updated: updatedOf(p), pressed: okOn(p) }) : null)
   const courseOf = (/** @type {string} */ p, /** @type {ReturnType<typeof specOf>} */ s) => (s?.kind === 'spec' && s.approved ? { units: specProgress(files[p], { file: p, prs, approvedOn: s.approvedOn, left: s.state !== '완료' && s.state !== '확인 기다림' }), judgments: specJudgments(files[p], joinJudged(judgedIn('', files[p]))), lost: p.includes('/12-') ? ['J3'] : [], branches: p.includes('/12-') ? branches : [] } : null)
+  const laterOf = (/** @type {string} */ p) => revisitOf(files[p], { file: p, today: AT.slice(0, 10), merged: new Set() })
   const fm = (p, k) => new RegExp(`^${k}: (.+)$`, 'm').exec(files[p])?.[1]
   if (admin && (at === 'status' || at === 'search')) {
     const recent = paths.filter((p) => p.endsWith('.md')).sort((a, b) => updatedOf(b).localeCompare(updatedOf(a)))
@@ -191,7 +196,7 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
       return { json: { hits: recent.filter((p) => files[p].toLowerCase().includes(q)).map((p) => ({ path: p, line: files[p].split('\n').find((l) => !l.startsWith('# ') && l.toLowerCase().includes(q)) ?? null })), more: 0 } }
     }
     const status = buildDevStatus({
-      specs: paths.flatMap((p) => { const spec = specOf(p); return spec ? [{ spec, ...(p.includes('/12-') && { branches }) }] : [] }), todo: readTodo(files[TODO_FILE]), feedback: 6, version: 'v0.4.0', repo: 'https://github.com/example/example', at: AT, mainAt: AT, prsAt: AT,
+      specs: paths.flatMap((p) => { const spec = specOf(p); return spec ? [{ spec, revisit: laterOf(p), ...(p.includes('/12-') && { branches }) }] : [] }), todo: readTodo(files[TODO_FILE]), feedback: 6, version: 'v0.4.0', repo: 'https://github.com/example/example', at: AT, mainAt: AT, prsAt: AT,
       prs: [...prs.filter((p) => p.state === 'open').map((p) => ({ number: p.number, branch: p.branch, files: p.files, title: p.number === 44 ? (en ? 'Move through lists with the keyboard' : '자판으로 목록을 오르내리게 함') : (en ? 'Read lists in parts' : '목록을 나눠 읽게 함'), trusted: true, url: `https://github.com/example/example/pull/${p.number}`, updatedAt: p.number === 44 ? '2026-12-19T09:30:00.000Z' : AT, draft: true, ci: /** @type {const} */ ('run') })), { number: 45, branch: 'claude/tidy', files: ['apps/web/src/main.tsx'], title: en ? 'Tidy the list code' : '목록 코드를 정돈함', trusted: true, url: 'https://github.com/example/example/pull/45', updatedAt: AT, ci: 'fail' }],
       merged: (en ? ['Show why a list is empty', 'Open lists faster', 'Use one row shape'] : ['목록이 빈 까닭을 보이게 함', '목록을 더 빨리 열게 함', '줄의 모양을 하나로 맞춤']).map((title, i) => ({ number: 40 - i, title, date: `2026-12-2${3 - i}` })),
       chats: [{ id: 'sample-chat', title: en ? 'Read long lists in parts' : '긴 목록을 나눠 읽기', branch: 'claude/app-1a2b3c4d', state: 'waiting', live: false, question: en ? 'Keep the old order?' : '예전 차례를 그대로 둘까요?' }],
@@ -201,7 +206,7 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
   const todos = openTodos(readTodo(files[TODO_FILE]), paths.flatMap((p) => specOf(p) ?? []))
   const docs = paths.filter((p) => p.endsWith('.md')).map((p) => {
     const spec = specOf(p), s = spec?.summary ?? fm(p, 'description'), title = spec?.title ?? /^# (.+)$/m.exec(files[p])?.[1] ?? p
-    return { path: p, title: { ko: title, ...(en && { en: title }) }, summary: s ? { ko: s, ...(en && { en: s }) } : null, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), highRisk: p === '.agents/rules/development.md', spec, course: courseOf(p, spec), risk: spec && p.includes('10-one-counter') ? ['apps/server/src/highRisk.ts'] : [], chars: files[p].length }
+    return { path: p, title: { ko: title, ...(en && { en: title }) }, summary: s ? { ko: s, ...(en && { en: s }) } : null, updated: updatedOf(p), locked: LOCKS.some((l) => (l.endsWith('/') ? p.startsWith(l) : p === l)), highRisk: p === '.agents/rules/development.md', spec, course: courseOf(p, spec), ...(laterOf(p) && { revisit: laterOf(p) }), risk: spec && p.includes('10-one-counter') ? ['apps/server/src/highRisk.ts'] : [], chars: files[p].length }
   })
   if (!admin) return { json: { source: 'bundle', admin, commit: null, fetchedAt: null, locks: null, docs: [], drafts: [], todo: { mine: [], asks: [] }, prs: { at: null, error: null }, editable: false, writes: [], checks: [] } }
   return { json: {

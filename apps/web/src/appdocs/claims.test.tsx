@@ -48,6 +48,12 @@ describe('앱 문서의 내 차례 (C7)', () => {
     expect(docTurns({ ...list, drafts: [theirs] })).toHaveLength(5)
     expect(docTurns({ ...list, admin: false })).toEqual([])
   })
+  it('다시 볼 때가 된 명세만 한 줄로 세고, 누르면 그 명세가 열린다 (명세 142 C3)', () => {
+    const base = docs({ [S(5)]: text(5, { status: '작성 중' }), [S(6)]: text(6, { status: '작성 중' }) })
+    const later = { ...base, docs: base.docs.map((d) => ({ ...d, revisit: { when: '2027-01-15', due: d.path === S(5) } })) }
+    expect(docTurns(later)).toMatchObject([{ kind: 'revisit', path: S(5), why: '2027-01-15', n: 1, to: { page: 'docs', view: 'doc', id: S(5) } }])
+    expect(docTurns({ ...later, admin: false })).toEqual([])
+  })
   it('레일 · 왼쪽 목록 · 알림 종 · 폰의 「차례」의 수가 같고, 누르면 그 글이 열린다', () => {
     client.setQueryData(qk.appDocs, list); queryClient.setQueryData(qk.appDocs, list)
     const n = turnCount(docTurns(list))

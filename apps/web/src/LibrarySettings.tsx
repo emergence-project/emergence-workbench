@@ -5,6 +5,7 @@ import { api, conceptsApi, figuresApi, type FigureBrief, type LibraryInfo, type 
 import { LIBRARY_REPO_KEY, LibraryGitRow, type LibraryStopped } from './LibraryGitRow'
 import { PdfFolderSettings } from './PdfFolderSettings'
 import { plural, t } from './i18n'
+import { LibraryDocsSection } from './LibraryDocs'
 import { LibraryLink } from './LibraryLink'
 import { SetRow } from './parts/SetRow'
 import { Button } from './parts/Button'
@@ -14,7 +15,8 @@ import { SecHead } from './parts/PageHead'
 export const LIBRARY_SECTIONS = [
   { id: 'library-folder', label: t('라이브러리 폴더', 'Library folder') },
   { id: 'library-knowledge', label: t('지식', 'Knowledge') },
-  { id: 'library-papers', label: t('논문', 'Papers') },
+  { id: 'library-docs', label: t('운영 문서', 'Operating documents') },
+  { id: 'library-papers',label: t('논문', 'Papers') },
   { id: 'library-figures', label: t('그림', 'Figures') },
 ] as const
 
@@ -82,6 +84,8 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
           </SetRow>}
         </div>
       </section>
+
+      <LibraryDocsSection onSaved={onSaved} />
 
       <section id="library-papers" data-ui="논문 PDF 폴더 묶음">
         <SecHead><h2>{t('논문', 'Papers')}</h2></SecHead>

@@ -58,13 +58,13 @@ export function ChangeBox({ label, ui, before, after }: { label: string; ui: str
   )
 }
 
-/** 제안 카드의 답하기: 한 번에 하나, 저장이 부딪히면 카드에 알리고 나머지 오류는 대화에 알린다 */
-export function useProposal(chat: Chat, card: string, send: (answer: 'changed' | 'drop', edited: boolean) => Promise<Chat>, onError: (m: string) => void) {
+/** 제안 카드의 답하기: 한 번에 하나, 저장이 부딪히면 카드에 알리고 나머지 오류는 대화에 알린다. note = 답과 함께 보내는 의견 (AgentOpinion.tsx) */
+export function useProposal<A extends string = 'changed' | 'drop'>(chat: Chat, card: string, send: (answer: A, edited: boolean, note?: string) => Promise<Chat>, onError: (m: string) => void) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [warn, setWarn] = useState('')
-  const tell = async (answer: 'changed' | 'drop', edited = false) => {
-    client.setQueryData(qk.agentChat(chat.id), await send(answer, edited))
+  const tell = async (answer: A, edited = false, note?: string) => {
+    client.setQueryData(qk.agentChat(chat.id), await send(answer, edited, note))
     forgetKept(askScope(chat.id, card))
   }
   const run = (work: () => Promise<void>) => {

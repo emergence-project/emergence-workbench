@@ -40,6 +40,8 @@ export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, draft,
   const [question, setQuestion] = useKept(scope, 'question', v?.question ?? opened.question)
   const [started, setStarted] = useKept(scope, 'started', opened.started)
   const [image, setImage] = useKept(scope, 'image', v?.image ?? opened.image ?? '')
+  // 고유 폴더는 에이전트가 제안했을 때만 보이는 칸이다 (12/28): 한 줄에 하나
+  const [folders, setFolders] = useKept(scope, 'folders', (v?.folders ?? []).join('\n'))
   // 파일을 읽은 뒤 견줄 열 때의 값과 칸 설정 함수, 제안한 값 (처음 그린 때의 것으로 충분하다)
   const atOpen = useRef({ opened, v, setTitle, setQuestion, setStarted, setImage })
   const [pickingImage, setPickingImage] = useState(false)
@@ -81,7 +83,9 @@ export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, draft,
     saving.current = true
     setBusy(true); setError(null)
     try {
-      const info: { title?: string; question?: string; started?: string; image?: string } = {}
+      const info: { title?: string; question?: string; started?: string; image?: string; folders?: string[] } = {}
+      const lines = folders.split('\n').map((x) => x.trim()).filter(Boolean)
+      if (v?.folders && lines.join('\n') !== (base.current.folders ?? []).join('\n')) info.folders = lines
       if (trimmed !== base.current.title) info.title = trimmed
       if (question.trim() !== base.current.question) info.question = question.trim()
       if (started.trim() !== base.current.started) info.started = started.trim()
@@ -159,6 +163,10 @@ export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, draft,
           <div className="note-link-area"><ListArea grow rid={listed.id} className="td-in td-ta" rows={4} value={question} aria-label={t('설명', 'Description')} data-ui="프로젝트 설명" placeholder={t('이 프로젝트의 목표 · 범위 · 지금 단계. ‘- ’로 목록, $…$로 수식, @로 노트 링크. 홈 카드에는 한 줄로 보입니다.', 'The goal, scope and current stage of this project. ‘- ’ for a list, $…$ for math, @ for a note link. The home card shows one line.')}
             onText={setQuestion} /></div>
         </label>
+        {v?.folders && <label className="td-f">
+          <span className="td-lab"><span>{t('고유 폴더', 'Own folders')}</span></span>
+          <textarea className="td-in td-ta" rows={3} value={folders} aria-label={t('고유 폴더', 'Own folders')} data-ui="프로젝트 고유 폴더" placeholder={t('한 줄에 하나: 폴더 — 설명', 'One per line: folder — description')} onChange={(e) => setFolders(e.target.value)} />
+        </label>}
       </fieldset>
       {!baseHash && !error && <p className="td-help" role="status">{t('프로젝트 정보를 읽는 중…', 'Reading project info…')}</p>}
       {draft?.note && <p className="td-err" role="status" data-ui="제안과 달라진 칸">{draft.note}</p>}

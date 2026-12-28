@@ -41,7 +41,7 @@ function fitHeight(el: HTMLTextAreaElement): void {
 }
 
 /** 글이 바뀔 때, 그리고 폭이 바뀔 때(숨은 칸이 열릴 때도) 높이를 다시 잰다. 높이만 바뀐 것은 재지 않는다: 손으로 늘린 높이가 남는다 */
-function useFitHeight(ref: RefObject<HTMLTextAreaElement | null>, value: string, on: boolean): void {
+export function useFitHeight(ref: RefObject<HTMLTextAreaElement | null>, value: string, on: boolean): void {
   useLayoutEffect(() => { if (on && ref.current) fitHeight(ref.current) }, [ref, on, value])
   useLayoutEffect(() => {
     const el = ref.current

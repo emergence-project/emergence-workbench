@@ -45,8 +45,13 @@ const cut = (s: string, n: number) => {
 const flat = (s: string, n: number) => cut(s.replace(/\s*\n\s*/g, ' ⏎ '), n)
 const hm = (iso: string) => iso.slice(11, 16)
 
-/** 대화 항목 한 줄 (생각 · /usage는 뺀다). last = 대화의 마지막 에이전트 글이면 길게 */
-function itemLine(i: ChatItem, last: boolean): string | undefined {
+type Cut = (s: string, n: number) => string
+const SHORT: { flat: Cut; cut: Cut } = { flat, cut }
+/** 전문: 자르지 않고 줄바꿈도 둔다 (chat_read의 item) */
+const FULL: { flat: Cut; cut: Cut } = { flat: (s) => s.trim(), cut: (s) => s.trim() }
+
+/** 대화 항목 한 줄 (생각 · /usage는 뺀다). last = 대화의 마지막 에이전트 글이면 길게. how = FULL이면 글을 자르지 않는다 */
+function itemLine(i: ChatItem, last: boolean, { flat, cut } = SHORT): string | undefined {
   switch (i.kind) {
     case 'user': {
       const who = i.from ? `conversation ${i.from.id} (${i.from.what})` : i.relayed ? 'central (relayed)' : i.auto ? 'app (auto)' : i.nudge ? 'app (report request)' : i.resumed ? 'app (resumed)' : 'user'
@@ -109,8 +114,21 @@ function isolationLine(c: Chat): string {
   return `isolation: ${c.isolated ? 'isolated' : `not isolated${c.unboxed ? ` (${UNBOXED[c.unboxed]})` : ''}`}, as of the last start of its agent`
 }
 
-/** 대화 하나를 중앙이 읽을 몇 줄로 (머리 + 마지막 n 묶음). last 0 = 머리만 */
-export function chatDigest(c: Chat, last: number, now = new Date()): string {
+/**
+ * 항목 하나를 전문으로 (12/28 피드백: 앞 대화를 가리키는 피드백을 맡은 에이전트가 500자에서 잘린 글을 읽지 못했다).
+ * 번호 = 잘려 나간 앞줄 수(trimmed) + 몇째 줄. 새 줄이 붙거나 앞줄이 잘려도 뒤의 번호는 그대로다
+ */
+export function chatItemFull(c: Chat, n: number): string {
+  const first = (c.trimmed ?? 0) + 1, i = c.items[n - first]
+  if (!i) return `Not read: ${c.id} has no entry #${n}. ${c.items.length ? `Entries #${first} to #${first + c.items.length - 1} can be read` : 'It has no entries'}.`
+  const body = i.kind === 'step' ? `tool ${i.tool}: ${i.summary}`
+    : i.kind === 'ask' && i.plan !== undefined ? `${itemLine(i, false, FULL)}\n${i.plan}`
+      : itemLine(i, false, FULL)
+  return maskSecrets(`${c.id} · entry #${n} · ${i.at}\n${body ?? `(${i.kind}: not shown)`}`)
+}
+
+/** 대화 하나를 중앙이 읽을 몇 줄로 (머리 + 마지막 n 묶음). last 0 = 머리만. before = 이 번호보다 앞의 항목만 */
+export function chatDigest(c: Chat, last: number, now = new Date(), before?: number): string {
   const head = [
     `${c.id} · "${c.title}" · project ${c.rid}${c.scope.kind === 'app' ? ` (app fix${c.scope.app ? ` of ${c.scope.app}` : ''})` : ''} · ${c.agent} ${c.model}/${c.effort} · mode ${c.mode}`,
     `state ${c.state}${c.wait ? ` (waits on ${c.wait})` : ''}${c.archived ? ' · archived' : ''}${c.machine ? ` · on ${c.machine}` : ''} · updated ${ago(c.updated, now)}${c.since ? ` · working since ${ago(c.since, now)}` : ''}`,
@@ -129,8 +147,8 @@ export function chatDigest(c: Chat, last: number, now = new Date()): string {
   const result = results.at(-1)
   // 누적값(cost)은 다시 켜면 옛 값으로 돌아갈 수 있어 차례마다 쓴 값을 더한다. 기록이 길어 앞이 잘렸으면 남은 첫 차례 앞의 누적값부터
   const [first] = results
-  const before = first?.cost !== undefined && first.spent !== undefined ? Math.max(0, first.cost - first.spent) : 0
-  if (result?.context) head.push(`context ${Math.round(result.context.used / 1000)}k / ${Math.round(result.context.window / 1000)}k tokens${result.cost !== undefined ? ` · cost so far $${(before + costOf(results)).toFixed(2)}` : ''}`)
+  const spentBefore = first?.cost !== undefined && first.spent !== undefined ? Math.max(0, first.cost - first.spent) : 0
+  if (result?.context) head.push(`context ${Math.round(result.context.used / 1000)}k / ${Math.round(result.context.window / 1000)}k tokens${result.cost !== undefined ? ` · cost so far $${(spentBefore + costOf(results)).toFixed(2)}` : ''}`)
   const jobs = (c.jobs ?? []).filter((j) => j.state === 'running' || j.state === 'waiting')
   if (jobs.length) head.push(`background: ${jobs.map((j) => `${j.kind} "${flat(j.title, 60)}" ${j.state}`).join('; ')}`)
   for (const a of c.items) {
@@ -140,22 +158,35 @@ export function chatDigest(c: Chat, last: number, now = new Date()): string {
   if (c.summary) head.push(`summary: ${cut(c.summary, 800)}`)
   if (last <= 0) return maskSecrets(head.join('\n'))
   // 묶음: 도구 줄이 이어지면 한 묶음, 나머지는 항목 하나가 한 묶음
-  const groups: { at: string; line: string }[] = []
-  let run: Extract<ChatItem, { kind: 'step' }>[] = []
+  // 번호(n)는 chatItemFull과 같은 셈이고, 도구 묶음은 첫 줄의 번호다
+  const groups: { n: number; at: string; line: string }[] = []
+  let run: Extract<ChatItem, { kind: 'step' }>[] = [], runAt = 0
   const lastText = [...c.items].reverse().find((i) => i.kind === 'text')
-  const flush = () => { if (run.length) groups.push({ at: run[0]!.at, line: stepRun(run) }); run = [] }
-  for (const i of c.items) {
-    if (i.kind === 'step') { run.push(i); continue }
+  const flush = () => { if (run.length) groups.push({ n: runAt, at: run[0]!.at, line: stepRun(run) }); run = [] }
+  for (const [k, i] of c.items.entries()) {
+    const n = (c.trimmed ?? 0) + k + 1
+    if (i.kind === 'step') { if (!run.length) runAt = n; run.push(i); continue }
     const line = itemLine(i, i === lastText)
     if (!line) continue
     flush()
-    groups.push({ at: i.at, line })
+    groups.push({ n, at: i.at, line })
   }
   flush()
-  const shown = groups.slice(-last)
-  const older = groups.length - shown.length + (c.trimmed ?? 0)
-  return maskSecrets([...head, `--- last ${shown.length} of ${groups.length} entries${older ? ` (${older} older not shown)` : ''}`, ...shown.map((g) => `${hm(g.at)} ${g.line}`)].join('\n'))
+  const upTo = before === undefined ? groups : groups.filter((g) => g.n < before)
+  const shown = upTo.slice(-last)
+  const older = upTo.length - shown.length + (c.trimmed ?? 0)
+  return maskSecrets([...head, `--- last ${shown.length} of ${upTo.length} entries${before === undefined ? '' : ` before #${before}`}${older ? ` (${older} older not shown)` : ''}`, ...shown.map((g) => `#${g.n} ${hm(g.at)} ${g.line}`)].join('\n'))
 }
+
+/** chat_read의 인자 (모든 대화용과 프로젝트 대화용이 같이 쓴다) */
+const CHAT_PART = {
+  last: z.number().int().min(0).max(40).optional().describe('How many last entries (default 10, at most 40; 0 = head only)'),
+  before: z.number().int().positive().optional().describe('Only entries older than this entry number (the # of a line), to page back; use with last'),
+  item: z.number().int().positive().optional().describe('Entry number (the # of a line): returns only that entry, with its text in full'),
+}
+type ChatPart = { last?: number | undefined; before?: number | undefined; item?: number | undefined }
+const chatPart = (c: Chat, { last, before, item }: ChatPart): string =>
+  item === undefined ? chatDigest(c, last ?? 10, new Date(), before) : chatItemFull(c, item)
 
 /** chat_list의 찾기와 다음 쪽 (12/18 피드백: 60개 뒤의 대화에 닿을 길이 없었다). 세 입구(중앙 all · 앱 고치기와 피드백 · 프로젝트)가 같이 쓴다 */
 export const CHAT_FIND = {
@@ -249,17 +280,17 @@ export function registerCentralReadTools(server: McpServer, get: (url: string) =
 export function registerChatReadTool(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
   server.registerTool('chat_read', {
     title: 'Read one conversation',
-    description: 'Read one conversation instead of calling the app API with curl: its agent and model, its state, whether its commands are isolated (and why not), what it waits on (open permission, plan and mockup cards in full), branch, pull request, to-dos, context use, background jobs, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). Works for any conversation on this computer or synced from another (ids from chat_list all: true; in the central conversation also its sub-conversations from chat_list). last: 0 gives the head only. Long text is cut; keys, tokens and emails are hidden.',
+    description: 'Read one conversation instead of calling the app API with curl: its agent and model, its state, whether its commands are isolated (and why not), what it waits on (open permission, plan and mockup cards in full), branch, pull request, to-dos, context use, background jobs, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). Works for any conversation on this computer or synced from another (ids from chat_list all: true; in the central conversation also its sub-conversations from chat_list). last: 0 gives the head only. Long text is cut: item (the # of a line) reads that entry in full, before pages back to older entries. Keys, tokens and emails are hidden.',
     inputSchema: {
       id: z.string().describe('Conversation id (e.g. 2026-12-01-1a2b3c4d)'),
-      last: z.number().int().min(0).max(40).optional().describe('How many last entries (default 10, at most 40; 0 = head only)'),
+      ...CHAT_PART,
     },
     annotations: ro,
-  }, async ({ id, last }) => {
+  }, async ({ id, ...part }) => {
     const r = await get(`/api/agent-chats/${encodeURIComponent(id)}`)
     if (!r.ok) return r.error
     const b = ChatOne.safeParse(r.body)
-    return text(b.success ? chatDigest(b.data.chat, last ?? 10) : SHAPE)
+    return text(b.success ? chatPart(b.data.chat, part) : SHAPE)
   })
 }
 
@@ -289,13 +320,13 @@ export function registerProjectChatTools(server: McpServer, get: (url: string) =
   })
   server.registerTool('chat_read', {
     title: 'Read a conversation of this project',
-    description: 'Read one earlier conversation of this project by id from chat_list: its state, isolation, branch, to-dos and summary, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). last: 0 gives the head only. Conversations of other projects are refused. Long text is cut; keys, tokens and emails are hidden.',
+    description: 'Read one earlier conversation of this project by id from chat_list: its state, isolation, branch, to-dos and summary, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). last: 0 gives the head only. Conversations of other projects are refused. Long text is cut: item (the # of a line) reads that entry in full, before pages back to older entries. Keys, tokens and emails are hidden.',
     inputSchema: {
       id: z.string().describe('Conversation id from chat_list'),
-      last: z.number().int().min(0).max(40).optional().describe('How many last entries (default 10, at most 40; 0 = head only)'),
+      ...CHAT_PART,
     },
     annotations: ro,
-  }, async ({ id, last }) => {
+  }, async ({ id, ...part }) => {
     const rid = await ridOf()
     if (typeof rid !== 'string') return rid
     const r = await get(`/api/agent-chats/${encodeURIComponent(id)}`)
@@ -303,7 +334,7 @@ export function registerProjectChatTools(server: McpServer, get: (url: string) =
     const b = ChatOne.safeParse(r.body)
     if (!b.success) return text(SHAPE)
     if (b.data.chat.rid !== rid) return text(`Not read: ${id} is a conversation of another project. A project conversation reads only the conversations of its own project.`)
-    return text(chatDigest(b.data.chat, last ?? 10))
+    return text(chatPart(b.data.chat, part))
   })
 }
 
