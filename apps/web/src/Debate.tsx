@@ -12,6 +12,7 @@ import { EFFORT_NAME, effortLabel } from './ModelPick'
 import { Seg, TallyChip, tallyText, V_NAME, Who, type ComposerRoom } from './CentralRoom'
 import { Icon } from './icons'
 import { t } from './i18n'
+import { MemberError } from './MemberError'
 import { MemoText } from './memo'
 import { qk } from './queries'
 import { go } from './router'
@@ -55,7 +56,7 @@ export function DebateStrip({ chat }: { chat: Chat }) {
 export function DebateMember({ it }: { it: Extract<ChatItem, { kind: 'member' }> }) {
   const stage = it.stage!
   const tally = it.votes && it.votes.length >= 2 ? tallyText(it.votes) : undefined
-  const body = it.text ? <MemoText text={it.text} /> : it.error ? <span className="error-text">! {it.error}</span> : <span className="muted">{t('답하는 중…', 'Answering…')}</span>
+  const body = it.text ? <MemoText text={it.text} /> : it.error ? <MemberError agent={it.by} error={it.error} /> : <span className="muted">{t('답하는 중…', 'Answering…')}</span>
   return (
     <li className={`room-member debate-member ${stage}`} data-ui="토론 답" title={new Date(it.at).toLocaleString()}>
       <div className="room-member-h">
