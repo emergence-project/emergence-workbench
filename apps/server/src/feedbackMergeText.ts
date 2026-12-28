@@ -10,8 +10,3 @@ export const otherResultText = (pr: number, other: string): string => t(
 export const unreadText = (pr: number): string => t(
   `PR이 바꾼 파일을 읽지 못해 합치지 않았습니다 (#${pr}). 고위험 영역을 고쳤는지 알 수 없습니다. 1분마다 다시 읽는 중이고, 읽히면 이어 갑니다.`,
   `The files this pull request changes could not be read, so the app did not merge it (#${pr}). Whether it touches a high-risk area is unknown. The app reads again every minute and carries on once it can.`)
-
-/** PR이 main과 부딪혔다 */
-export const conflictText = (): string => t(
-  'PR이 main과 부딪혀 합치지 못했습니다. `app_sync`로 main을 병합해 충돌을 풀고 커밋한 뒤, 확인하고 다시 올려 주세요.',
-  'The PR conflicts with main, so it was not merged. Call `app_sync` to merge main, resolve and commit the conflicts, check and submit again.')

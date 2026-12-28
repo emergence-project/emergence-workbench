@@ -20,7 +20,7 @@ import { handOffPlan, keysOf } from './feedbackGroups.js'
 import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
 import { claimSince, claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
-import { conflictText, otherResultText, unreadText } from './feedbackMergeText.js'
+import { otherResultText, unreadText } from './feedbackMergeText.js'
 import { checkWait } from './feedbackWaits.js'
 import { currentPr, keepPr, resultNumber } from './feedbackResultPr.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
@@ -230,7 +230,7 @@ export class FeedbackChats extends FeedbackWaitChats {
     const sig = `conflict:${checks.map((x) => x.link ?? x.name).join('|')}`
     if (sig === c.ciSeen) return
     c.ciSeen = sig
-    this.send(c.id, { text: conflictText(), app: true })
+    this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `app_sync`로 main을 병합해 충돌을 풀고 커밋한 뒤, 확인하고 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Call `app_sync` to merge main, resolve and commit the conflicts, check and submit again.'), app: true })
   }
 
   /**
