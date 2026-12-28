@@ -9,15 +9,13 @@ import type { AgentRunner } from './agentRun.js'
 import { buildApp } from './app.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { CloudLink, type CloudPr } from './cloudLink.js'
-import { memorySecretStore } from './secretStore.js'
-import { passedPassword } from './testPassword.js'
 
-const CONNECT = { url: 'https://api.anthropic.com/v1/claude_code/routines/trig_abc123/fire', token: 'sample-token-value', account: 'a1' }
 const MIN = 60_000
 
 describe('클라우드에 맡긴 대화', () => {
-  let dir: string, sent: string[], said: string[][], prompts: { prompt: string; cwd: string }[], pr: CloudPr | undefined, asked: string[], answer: () => Promise<Response>, free: (() => void)[]
-  const fired = async () => Response.json({ claude_code_session_id: 'session_1', claude_code_session_url: 'https://claude.ai/code/session_1' })
+  let dir: string, login: boolean, said: string[][], prompts: { prompt: string; cwd: string }[], pr: CloudPr | undefined, asked: string[], free: (() => void)[]
+  /** 터미널의 명령이 읽을 글들 */
+  const waiting = () => { const at = path.join(dir, 'cloud-send'); return fs.existsSync(at) ? fs.readdirSync(at).map((f) => fs.readFileSync(path.join(at, f), 'utf8')) : [] }
   const runner: AgentRunner = async function* (input) {
     prompts.push({ prompt: input.prompt, cwd: input.cwd })
     yield { type: 'session', id: `s${prompts.length}` }
@@ -25,10 +23,10 @@ describe('클라우드에 맡긴 대화', () => {
     yield { type: 'text', text: 'ok' }
     yield { type: 'result', ok: true }
   }
-  const make = (o: { limit?: number; connect?: boolean } = {}) => {
+  const make = (o: { limit?: number } = {}) => {
     const link = new CloudLink({
-      configDir: dir, secrets, cli: () => '/bin/claude',
-      fetch: async (_u, init) => { sent.push(String(init?.body)); return answer() },
+      configDir: dir, root: path.join(dir, 'app'), platform: 'darwin', cli: () => '/bin/claude',
+      accounts: { state: () => ({ accounts: [{ id: 'default', login }] }), env: () => ({}) },
       say: async (_f, args) => { said.push(args); return JSON.stringify({ ok: true, session_id: 'session_1' }) },
     })
     // 이어받은 브랜치를 기억한다 (appWorktree.ts prepare의 takenRecord처럼)
@@ -42,83 +40,106 @@ describe('클라우드에 맡긴 대화', () => {
     chats.clouds = link
     chats.cloudPr = async (b) => { asked.push(b); return pr }
     chats.privateNames = () => ['sample-project']
-    return { chats, link }
+    return { chats }
   }
-  let secrets = memorySecretStore()
-  const start = async (text = '머리줄을 고쳐 줘') => {
-    const { chats, link } = make()
-    await link.connect('claude', CONNECT)
-    const { id } = chats.create({ rid: APP_RID, text, cloud: 'claude' }, { typed: true })
-    await vi.waitFor(() => expect(chats.get(id).cloud?.state).not.toBe('sending'))
-    return { chats, link, id }
+  const put = (text = '머리줄을 고쳐 줘') => {
+    const { chats } = make()
+    return { chats, id: chats.create({ rid: APP_RID, text, cloud: 'claude' }, { typed: true }).id }
+  }
+  /** 사용자가 Enter를 눌러 클라우드 대화가 열린 뒤 */
+  const start = () => {
+    const x = put()
+    x.chats.cloudOpened(x.id, 'session_1')
+    return x
   }
   const texts = (items: ChatItem[]) => items.flatMap((i) => (i.kind === 'text' || i.kind === 'error' ? [i.text] : []))
   const PR = (o: Partial<CloudPr> = {}): CloudPr => ({ number: 7, url: 'https://github.com/o/r/pull/7', body: '무엇을 고쳤나', head: 'h1', state: 'OPEN', ci: 'passed', failed: [], ...o })
 
-  beforeEach(() => { dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-cloud-chat-')); sent = []; said = []; prompts = []; asked = []; free = []; pr = undefined; answer = fired; secrets = memorySecretStore() })
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-cloud-chat-')); login = true; said = []; prompts = []; asked = []; free = []; pr = undefined })
   afterEach(() => { for (const f of free) f(); fs.rmSync(dir, { recursive: true, force: true }) })
 
   it('글과 정해 둔 지시만 보내고, 이 컴퓨터의 에이전트 · 자리 · 작업 폴더는 쓰지 않는다', async () => {
-    const { chats, id } = await start()
+    const { chats, id } = put()
+    expect(chats.get(id)).toMatchObject({ state: 'idle', cloud: { kind: 'claude', state: 'enter' } })
+    const { command, text } = chats.cloudSend(id)
+    expect(command).toContain(`cloud-send/${id}.txt`)
+    expect(text).toContain('머리줄을 고쳐 줘')
+    expect(text).toContain(`claude/cloud-${id}`)
+    expect(text).not.toContain(os.homedir())
+    expect(waiting()).toEqual([text])
+    chats.cloudOpened(id, 'session_1')
     const c = chats.get(id)
     expect(c).toMatchObject({ state: 'idle', cloud: { kind: 'claude', state: 'working', url: 'https://claude.ai/code/session_1' } })
-    expect(sent).toHaveLength(1)
-    expect(sent[0]).toContain('머리줄을 고쳐 줘')
-    expect(sent[0]).toContain(`claude/cloud-${id}`)
-    expect(sent[0]).not.toContain(os.homedir())
+    // 지난 명령을 다시 돌려도 보낼 글이 없다
+    expect(waiting()).toEqual([])
+    expect(() => chats.cloudSend(id)).toThrow()
     expect(prompts).toEqual([])
     expect(chats.loadNow().live).toBe(0)
     expect(fs.existsSync(path.join(dir, 'wt'))).toBe(false)
     expect(c.items.filter((i) => i.kind === 'user')).toHaveLength(1)
   })
 
-  it('연결하지 않았거나, 보내면 안 되는 글 · 첨부 · 다른 프로젝트면 보내지 않고 대화도 만들지 않는다', async () => {
-    const { chats, link } = make()
+  it('로그인이 없거나, 보내면 안 되는 글 · 첨부 · 다른 프로젝트면 보내지 않고 대화도 만들지 않는다', () => {
+    const { chats } = make()
     const add = (o: object) => () => chats.create({ rid: APP_RID, text: '고쳐 줘', cloud: 'claude', ...o }, { typed: true })
+    login = false
     expect(add({})).toThrow()
-    await link.connect('claude', CONNECT)
+    login = true
     for (const o of [{ text: 'name@example.com 을 고쳐' }, { text: 'Sample-Project 노트' }, { cloud: 'codex' as const }, { rid: 'r1' }, { scope: { kind: 'app', app: 'other' } }, { source: { todo: '할 일' } }, { attach: [{ kind: 'file', ref: 'a.ts', label: 'a.ts' }] }]) expect(add(o)).toThrow()
     expect(chats.list()).toEqual([])
-    expect(sent).toEqual([])
+    expect(waiting()).toEqual([])
   })
 
-  it('보내지 못하면 이 컴퓨터에서 이어 할 수 있고, 처음 지시를 함께 받는다', async () => {
-    answer = async () => new Response('{}', { status: 429 })
-    const { chats, id } = await start()
-    expect(chats.get(id)).toMatchObject({ state: 'error', cloud: { state: 'failed' } })
-    chats.resume(id, true)
+  it('Enter를 누르기 전에 이 컴퓨터에서 하기를 고르면, 쓴 글 그대로 첫 차례로 시작하고 보낼 글은 지운다', async () => {
+    const { chats, id } = put()
+    await chats.cloudCard(id, { answer: 'here' })
     await vi.waitFor(() => expect(prompts).toHaveLength(1))
     expect(prompts[0]!.prompt).toContain('머리줄을 고쳐 줘')
-    expect(sent).toHaveLength(1)
+    expect(prompts[0]!.prompt).not.toContain('cloud')
+    expect(chats.get(id).cloud).toBeUndefined()
+    expect(chats.get(id).items.filter((i) => i.kind === 'user')).toHaveLength(1)
+    expect(waiting()).toEqual([])
+    // 늦게 읽힌 주소는 붙이지 않는다
+    chats.cloudOpened(id, 'session_1')
+    expect(chats.get(id).cloud).toBeUndefined()
+    const opened = start()
+    await expect(opened.chats.cloudCard(opened.id, { answer: 'here' })).rejects.toMatchObject({ status: 409 })
   })
 
-  it('답을 받지 못하거나 보내는 도중 앱이 꺼지면 다시 보내지 않고, 결과는 기다린다', async () => {
-    answer = async () => { throw new Error('timeout') }
-    const { chats, id } = await start()
-    expect(chats.get(id).cloud?.state).toBe('unsure')
-    expect(chats.get(id).state).toBe('idle')
-    answer = () => new Promise<Response>(() => {})
-    const b = chats.create({ rid: APP_RID, text: '둘째', cloud: 'claude' }, { typed: true }).id
-    expect(chats.get(b).cloud?.state).toBe('sending')
-    await vi.waitFor(() => expect(sent).toHaveLength(2))
-    const { chats: again } = make()
-    expect(again.get(b).cloud?.state).toBe('unsure')
+  it('Enter를 기다리는 동안 앱을 다시 켜도 명령이 남고, 이어 말하기는 받지 않는다. 지우면 보낼 글도 지운다', () => {
+    const { id } = put(), { chats } = make()
+    expect(chats.get(id).cloud?.state).toBe('enter')
+    expect(chats.cloudSend(id).text).toContain('머리줄을 고쳐 줘')
+    expect(() => chats.send(id, Object.assign({ text: '더' }, { typed: true as const }))).toThrow('Enter')
+    expect(said).toEqual([])
+    chats.remove(id)
+    expect(waiting()).toEqual([])
+  })
+
+  it('앱이 대화 주소를 읽지 못했어도 PR이 오면 결과로 받고, 보낼 글을 지운다', async () => {
+    const { chats, id } = put()
     pr = PR()
-    await again.tickCloud()
-    expect(again.get(b).cloud?.state).toBe('ready')
-    expect(sent).toHaveLength(2)
+    await chats.tickCloud()
+    expect(chats.get(id)).toMatchObject({ cloud: { state: 'ready' }, pr: { number: 7 } })
+    expect(waiting()).toEqual([])
+  })
+
+  it('앞 판의 상태로 저장된 대화는 결과를 받지 않는 것으로 읽는다', () => {
+    const { chats, id } = put(), c = chats['chats'].get(id)!
+    Object.assign(c.cloud!, { state: 'sending' })
+    chats['write'](c)
+    expect(make().chats.get(id).cloud?.state).toBe('dropped')
   })
 
   it('줄 선 대화를 옮기면 줄에서 빠지고, 자리가 나도 이 컴퓨터에서 돌지 않는다', async () => {
-    const { chats, link } = make({ limit: 1 })
-    await link.connect('claude', CONNECT)
+    const { chats } = make({ limit: 1 })
     const a = chats.create({ rid: APP_RID, text: '[hold] 첫째' }, { typed: true }).id
     const b = chats.create({ rid: APP_RID, text: '둘째 일' }, { typed: true }).id
     expect(chats.get(b).state).toBe('queued')
     await expect(chats.cloudCard(a, { answer: 'start', kind: 'claude' })).rejects.toThrow()
     await chats.cloudCard(b, { answer: 'start', kind: 'claude' })
-    await vi.waitFor(() => expect(chats.get(b).cloud?.state).toBe('working'))
-    expect(sent[0]).toContain('둘째 일')
+    expect(chats.get(b).cloud?.state).toBe('enter')
+    expect(waiting()).toEqual([expect.stringContaining('둘째 일')])
     await vi.waitFor(() => expect(free).toHaveLength(1))
     free[0]!()
     await vi.waitFor(() => expect(chats.get(a).state).toBe('idle'))
@@ -128,8 +149,7 @@ describe('클라우드에 맡긴 대화', () => {
   })
 
   it('브랜치나 PR이 있는 줄 선 대화는 옮기지 않는다', async () => {
-    const { chats, link } = make({ limit: 1 })
-    await link.connect('claude', CONNECT)
+    const { chats } = make({ limit: 1 })
     chats.create({ rid: APP_RID, text: '[hold] 첫째' }, { typed: true })
     for (const had of [{ branch: 'claude/app-1' }, { pr: { number: 3, url: 'https://github.com/o/r/pull/3' } }]) {
       const { id } = chats.create({ rid: APP_RID, text: '둘째 일' }, { typed: true })
@@ -138,28 +158,27 @@ describe('클라우드에 맡긴 대화', () => {
       expect(chats.get(id)).toMatchObject({ state: 'queued', ...had })
       expect(chats.get(id).cloud).toBeUndefined()
     }
-    expect(sent).toEqual([])
+    expect(waiting()).toEqual([])
   })
 
   it.each([
     ['feedback', 'k1'], ['parent', 'central'], ['record', 'r1'], ['asked', { kind: 'meaning' }], ['screen', true], ['taken', true], ['entrust', { spec: '.agents/specs/1-x.md', unit: 'PR 1', run: '2026-12-27T00:00:00Z' }],
   ])('앱이나 중앙이 연 줄 선 대화는 옮기지 않는다: %s', async (field, value) => {
-    const { chats, link } = make({ limit: 1 })
-    await link.connect('claude', CONNECT)
+    const { chats } = make({ limit: 1 })
     chats.create({ rid: APP_RID, text: '[hold] 첫째' }, { typed: true })
     const { id } = chats.create({ rid: APP_RID, text: '둘째 일' }, { typed: true }), c = chats['chats'].get(id)!
     Object.assign(c, { [field]: value })
     await expect(chats.cloudCard(id, { answer: 'start', kind: 'claude' })).rejects.toThrow('이 대화는 클라우드로 옮길 수 없습니다')
     expect(c.state).toBe('queued')
-    expect(sent).toEqual([])
+    expect(waiting()).toEqual([])
     // 그 칸만 없으면 옮긴다: 막은 것이 그 칸이다
     Reflect.deleteProperty(c, field)
     await chats.cloudCard(id, { answer: 'start', kind: 'claude' })
-    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect(waiting()).toHaveLength(1)
   })
 
   it.each([['passed', [], 'CI가 모두 통과했습니다.'], ['failed', ['test'], 'CI가 실패했습니다: test']] as const)('오래 걸려 CI가 끝나기 전에 알린 커밋은 끝난 결과를 한 번만 더 알린다: %s', async (ci, failed, said) => {
-    const { chats, id } = await start(), t0 = Date.now(), lines = () => texts(chats.get(id).items)
+    const { chats, id } = start(), t0 = Date.now(), lines = () => texts(chats.get(id).items)
     pr = PR({ ci: 'pending' })
     await chats.tickCloud(t0)
     for (const m of [31, 32]) await chats.tickCloud(t0 + m * MIN)
@@ -180,7 +199,7 @@ describe('클라우드에 맡긴 대화', () => {
   })
 
   it('open 칸이 없는 저장된 기록은 그대로 읽고, 이미 알린 커밋을 다시 알리지 않는다', async () => {
-    const { chats, id } = await start(), t0 = Date.now()
+    const { chats, id } = start(), t0 = Date.now()
     pr = PR()
     await chats.tickCloud(t0)
     const file = path.join(dir, 'chats', `${id}.json`)
@@ -191,7 +210,7 @@ describe('클라우드에 맡긴 대화', () => {
   })
 
   it('CI가 끝난 PR을 한 번만 알리고, 새 커밋이 오면 다시 알린다', async () => {
-    const { chats, id } = await start(), t0 = Date.now()
+    const { chats, id } = start(), t0 = Date.now()
     await chats.tickCloud(t0)
     expect(asked).toEqual([`claude/cloud-${id}`])
     pr = PR({ ci: 'pending' })
@@ -212,7 +231,7 @@ describe('클라우드에 맡긴 대화', () => {
   })
 
   it('세 시간이 지나면 10분마다만 본다', async () => {
-    const { chats } = await start(), late = Date.now() + 4 * 60 * MIN
+    const { chats } = start(), late = Date.now() + 4 * 60 * MIN
     await chats.tickCloud(late)
     await chats.tickCloud(late + 5 * MIN)
     expect(asked).toHaveLength(1)
@@ -221,7 +240,7 @@ describe('클라우드에 맡긴 대화', () => {
   })
 
   it('이어 쓴 말은 클라우드의 그 대화로 간다. 앱 · 중앙의 말은 받지 않는다', async () => {
-    const { chats, id } = await start()
+    const { chats, id } = start()
     chats.send(id, Object.assign({ text: '글자도 키워 줘' }, { typed: true as const }))
     await vi.waitFor(() => expect(said).toHaveLength(1))
     expect(said[0]).toEqual(expect.arrayContaining(['글자도 키워 줘', 'session_1']))
@@ -231,7 +250,7 @@ describe('클라우드에 맡긴 대화', () => {
   })
 
   it('결과 받지 않기를 누르면 늦게 온 PR을 붙이지 않고, 다음 말은 이 컴퓨터에서 처음부터 한다', async () => {
-    const { chats, id } = await start()
+    const { chats, id } = start()
     await chats.cloudCard(id, { answer: 'drop' })
     pr = PR()
     await chats.tickCloud()
@@ -244,7 +263,7 @@ describe('클라우드에 맡긴 대화', () => {
   })
 
   it('확인하고 합치기는 그 브랜치의 작업 폴더를 열고 평소의 차례로 시작한다', async () => {
-    const { chats, id } = await start()
+    const { chats, id } = start()
     await expect(chats.cloudCard(id, { answer: 'check' })).rejects.toThrow()
     pr = PR()
     await chats.tickCloud()
@@ -261,7 +280,7 @@ describe('클라우드에 맡긴 대화', () => {
   })
 
   it('앱 밖에서 합쳐졌거나 닫힌 PR을 그대로 알린다', async () => {
-    const { chats, id } = await start()
+    const { chats, id } = start()
     pr = PR({ state: 'MERGED', sha: 'abc1234' })
     await chats.tickCloud()
     expect(chats.get(id)).toMatchObject({ merged: 'abc1234', cloud: { state: 'merged' } })
@@ -272,7 +291,6 @@ describe('클라우드에 맡긴 대화', () => {
     expect(prompts[0]!.prompt).toContain('글자도 키워 줘')
     expect(prompts[0]!.prompt).not.toContain('from the start')
     const other = chats.create({ rid: APP_RID, text: '둘째', cloud: 'claude' }, { typed: true }).id
-    await vi.waitFor(() => expect(chats.get(other).cloud?.state).toBe('working'))
     pr = PR({ state: 'CLOSED' })
     await chats.tickCloud()
     expect(chats.get(other)).toMatchObject({ state: 'stopped', cloud: { state: 'dropped' } })
@@ -280,25 +298,22 @@ describe('클라우드에 맡긴 대화', () => {
 })
 
 describe('누가 클라우드에 맡길 수 있나', () => {
-  it('맡기기 · 카드는 사용자의 화면에서만, 연결은 앱 비밀번호까지', async () => {
+  it('맡기기 · 카드는 사용자의 화면에서만', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-cloud-route-'))
     const runner: AgentRunner = async function* () { yield { type: 'result', ok: true } }
-    const app = buildApp({ configDir: dir, appPassword: passedPassword(dir), agentRunner: runner })
+    const app = buildApp({ configDir: dir, agentRunner: runner })
     try {
-      const call = async (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, headers: Record<string, string>, payload?: object) => app.inject({ method, url, headers, ...(payload && { payload }) })
+      const post = async (url: string, headers: Record<string, string>, payload: object) => app.inject({ method: 'POST', url, headers, payload })
       const USER = { 'x-rw-screen': '1' }
-      expect((await call('GET', '/api/agent-chats/cloud', {})).json().clouds.map((c: { state: string }) => c.state)).toEqual(['connect', 'off', 'off'])
+      // 앱 저장소가 없는 앱: 고를 수 없고 까닭을 준다
+      const { clouds } = (await app.inject({ url: '/api/agent-chats/cloud' })).json()
+      expect(clouds.map((c: { state: string }) => c.state)).toEqual(['off', 'off', 'off'])
+      for (const c of clouds) expect(c.why).toBeTruthy()
       const others: Record<string, string>[] = [{}, { 'x-rw-agent': 'claude-code' }, { ...USER, 'x-rw-agent': 'claude-code' }]
       for (const headers of others) {
-        expect((await call('POST', '/api/agent-chats', headers, { rid: APP_RID, text: 'x', cloud: 'claude' })).statusCode).toBe(403)
-        expect((await call('POST', '/api/agent-chats/x/cloud-card', headers, { answer: 'check' })).statusCode).toBe(403)
-        expect((await call('PUT', '/api/cloud-accounts/claude', headers, CONNECT)).statusCode).toBe(403)
-        expect((await call('DELETE', '/api/cloud-accounts/claude', headers)).statusCode).toBe(403)
+        expect((await post('/api/agent-chats', headers, { rid: APP_RID, text: 'x', cloud: 'claude' })).statusCode).toBe(403)
+        for (const answer of ['check', 'here']) expect((await post('/api/agent-chats/x/cloud-card', headers, { answer })).statusCode).toBe(403)
       }
-      const r = await call('PUT', '/api/cloud-accounts/claude', USER, { ...CONNECT, account: 'default' })
-      expect(r.statusCode, r.body).toBe(200)
-      expect(r.body).not.toContain(CONNECT.token)
-      expect(r.json().clouds[0]).toMatchObject({ kind: 'claude', state: 'ready' })
     } finally { await app.close(); fs.rmSync(dir, { recursive: true, force: true }) }
   })
 })

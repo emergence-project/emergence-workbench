@@ -15,7 +15,6 @@ import { ChatUploads, CROP } from '../chatUploads.js'
 import { registerAgentRoom } from './agentRoom.js'
 import { cloudOk, registerAgentCloud } from './agentCloud.js'
 import { CloudLink, cloudPrs, sampleCloud } from '../cloudLink.js'
-import { memorySecretStore, secretStore } from '../secretStore.js'
 import { publishPaths } from '../pathsync.js'
 import { assertPrivateRemote } from '../personalRepo.js'
 import { registerAgentCentral } from './agentCentral.js'
@@ -354,9 +353,10 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
 
 
   const device = fromDevice(ctx.opts)
-  // 클라우드 (명세 154). 예제 모드는 정해 둔 연결, 시험은 이 컴퓨터의 보안 저장소 · GitHub을 쓰지 않는다
+  ctx.cloudOpened = (chat, session) => chats.cloudOpened(chat, session)
+  // 클라우드 (명세 154). 예제 모드는 로그인한 척만 하고, 시험은 GitHub을 쓰지 않는다
   registerAgentCloud(app, chats, {
-    link: ctx.opts.sandbox ? sampleCloud(registry.configDir) : new CloudLink({ configDir: registry.configDir, accounts, secrets: runner ? memorySecretStore() : secretStore(registry.configDir) }),
+    link: ctx.opts.sandbox ? sampleCloud(registry.configDir) : new CloudLink({ configDir: registry.configDir, accounts, ...(ctx.opts.appRepo && { root: ctx.opts.appRepo.root }) }),
     pr: runner || !ctx.opts.appRepo ? async () => undefined : cloudPrs(realGh, ctx.opts.appRepo.root),
     names: () => registry.list().flatMap((r) => [r.id, r.title]), device,
   })

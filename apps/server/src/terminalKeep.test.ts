@@ -2,6 +2,7 @@
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { buildApp } from './app.js'
+import { sampleAppWork } from './appWorktree.js'
 import { foreground, sshHost, TermBack } from './terminal.js'
 import * as kit from './testkit.js'
 import { quietRunner, repo, tmp, useSampleApp } from './testkit.js'
@@ -68,6 +69,26 @@ describe('셸을 살려 두기', () => {
     await expect.poll(() => made[0]!.typed).toEqual(['ls\r'])
     made[0]!.out('after')
     await expect.poll(() => b.got.at(-1)).toEqual({ t: 'out', d: 'after' })
+  })
+
+  it('앱이 넣은 명령으로 클라우드 대화가 열리면 그 대화가 일하는 중으로 바뀐다 (명세 154)', async () => {
+    const work = sampleAppWork(path.join(tmp, 'config-cloud', 'wt'))
+    app = buildApp({ configDir: path.join(tmp, 'config-cloud'), sandbox: true, agentRunner: quietRunner, agentApp: { ...work, open: async (id, _ask, then) => then(await work.prepare(id)) } })
+    onTestFinished(async () => { await app.close(); app = kit.app })
+    await listen()
+    const made0 = await app.inject({ method: 'POST', url: '/api/agent-chats', headers: { ...host, 'x-rw-screen': '1' }, payload: { rid: '_app', text: '고쳐 줘', cloud: 'claude' } })
+    expect(made0.statusCode, made0.body).toBe(200)
+    const { id } = made0.json().chat, chat = async () => (await app.inject({ url: `/api/agent-chats/${id}`, headers: host })).json().chat
+    expect((await chat()).cloud.state).toBe('enter')
+    const { command } = (await app.inject({ url: `/api/agent-chats/${id}/cloud-send`, headers: host })).json()
+    const a = await open('rid=_app')
+    a.ws.send(JSON.stringify({ t: 'in', d: command }))
+    await expect.poll(() => made.at(-1)!.typed).toEqual([command])
+    // 되비친 명령과, 표시 없이 나온 주소(사용자가 직접 연 대화)는 이 대화의 것이 아니다
+    made.at(-1)!.out(`${command}\r\nView: https://claude.ai/code/session_0Other234567890?from=cli&m=0\r\n`)
+    expect((await chat()).cloud.state).toBe('enter')
+    made.at(-1)!.out(`\u001b]7154;${id}\u0007View: https://claude.ai/code/session_01Abc234567890?from=cli&m=0\r\n\u001b]7154;\u0007`)
+    expect((await chat()).cloud).toMatchObject({ state: 'working', url: 'https://claude.ai/code/session_01Abc234567890' })
   })
 
   it('다른 프로젝트의 셸에는 저절로 잇지 않고, 목록에서 고르면 잇는다. 새 터미널은 따로 연다', async () => {
