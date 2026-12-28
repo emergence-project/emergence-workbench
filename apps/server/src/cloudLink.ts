@@ -11,7 +11,7 @@ import { z } from 'zod'
 import type { CloudChoice, CloudKind, CloudSend } from '@rw/core/contract/agentCloud'
 import { DEFAULT_ACCOUNT } from '@rw/core/contract/claudeAccounts'
 import { claudeCli } from './claudeAccounts.js'
-import { SEND_DIR } from './cloudWatch.js'
+import { markCommand } from './cloudWatch.js'
 import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
 import { ciOf, type RepoGh } from './repoStatus.js'
@@ -68,7 +68,7 @@ export class CloudLink {
   }
   ready(kind: CloudKind): boolean { return this.choices().some((c) => c.kind === kind && c.state === 'ready') }
 
-  private fileOf(chat: string): string { return path.join(this.deps.configDir, SEND_DIR, `${chat}.txt`) }
+  private fileOf(chat: string): string { return path.join(this.deps.configDir, 'cloud-send',`${chat}.txt`) }
   /** 보낼 글을 둔다. 보내는 것은 사용자가 누르는 Enter다 */
   prepare(chat: string, text: string): void {
     const file = this.fileOf(chat)
@@ -77,13 +77,14 @@ export class CloudLink {
   }
   /**
    * 터미널에 넣을 명령과 그 명령이 보낼 글. 괄호 안에서 폴더를 옮겨, 사용자가 열어 둔 셸의 폴더는 그대로 둔다.
-   * 글이 없으면(이미 보냈거나 그만둠) 아무것도 열지 않는다: 지난 명령을 다시 불러 Enter를 눌러도 둘이 되지 않는다
+   * 글이 없으면(이미 보냈거나 그만둠) 아무것도 열지 않는다: 지난 명령을 다시 불러 Enter를 눌러도 둘이 되지 않는다.
+   * claude의 앞뒤에 보이지 않는 표시를 찍어 어느 대화의 주소인지 알린다 (cloudWatch.ts). trap은 Ctrl-C로 claude를 멈춰도 뒤 표시를 찍게 한다
    */
   sendOf(chat: string): CloudSend | undefined {
     const file = this.fileOf(chat)
     let text: string
     try { text = fs.readFileSync(file, 'utf8') } catch { return undefined }
-    return { command: `(cd ${quoted(this.deps.root ?? '')} && p=$(cat ${quoted(file)}) && claude --cloud "$p")`, text }
+    return { command: `(cd ${quoted(this.deps.root ?? '')} && p=$(cat ${quoted(file)}) && { trap : INT QUIT; ${markCommand(chat)}; claude --cloud "$p"; ${markCommand()}; })`, text }
   }
   clear(chat: string): void { fs.rmSync(this.fileOf(chat), { force: true }) }
 

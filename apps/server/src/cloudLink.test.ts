@@ -1,5 +1,5 @@
 // 클라우드와 이어지는 곳 (명세 154): 고를 수 있나 · 터미널에 넣을 명령 · 열린 대화 알아보기 · 이어 말하기 · 돌아온 PR · 보내면 안 되는 글
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -44,22 +44,70 @@ describe('클라우드에 맡기는 길', () => {
     expect(fs.readFileSync(log, 'utf8').match(/--cloud/g)).toHaveLength(1)
   })
 
-  it('앱이 넣은 명령의 셸에 나온 대화 주소만, 나뉘어 와도 한 번 알아본다', () => {
-    const { link } = make()
-    link.prepare('2026-12-28-0a1b2c3d', 'x')
-    const { command } = link.sendOf('2026-12-28-0a1b2c3d')!
-    const out = '\u001b[1mView:\u001b[0m https://claude.ai/code/session_01Abc234567890?from=cli&m=0\r\n'
-    const w = new CloudWatch()
-    expect(w.out(out)).toBeUndefined()
-    w.put(`\u001b[200~${command}\u001b[201~`)
-    w.put('\r')
-    expect(w.out('Created cloud session: x\r\nView: https://claude.ai/code/session_01Abc23')).toBeUndefined()
-    expect(w.out('4567890?from=cli&m=0\r\n')).toEqual({ chat: '2026-12-28-0a1b2c3d', session: 'session_01Abc234567890' })
-    expect(w.out(out)).toBeUndefined()
-    // 넣은 명령을 Ctrl-C로 버렸다: 그 뒤 직접 연 대화는 그 대화의 것이 아니다
-    w.put(command)
-    w.put('\u0003')
-    expect(w.out(out)).toBeUndefined()
+  describe('열린 대화 알아보기', () => {
+    const A = '2026-12-28-0a1b2c3d', B = '2026-12-28-4e5f6a7b', END = '\u001b]7154;\u0007'
+    const start = (id: string) => `\u001b]7154;${id}\u0007`
+    const view = (n: string) => `Created cloud session: x\r\n\u001b[1mView:\u001b[0m https://claude.ai/code/session_${n}?from=cli&m=0\r\nResume with: claude --teleport session_${n}\r\n`
+    const S1 = '01Abc234567890', S2 = '02Def234567890'
+    const commandOf = (id: string) => { const { link } = make(); link.prepare(id, 'x'); return link.sendOf(id)!.command }
+
+    it('명령이 도는 동안 나온 주소만 한 번 알아본다. 출력이 어디서 나뉘어도 같다', () => {
+      const all = `% ${commandOf(A)}\r\n${start(A)}${view(S1)}${view(S2)}${END}% ${view(S2)}`
+      for (let i = 0; i <= all.length; i++) {
+        const w = new CloudWatch()
+        expect([...w.out(all.slice(0, i)), ...w.out(all.slice(i))], `자른 곳 ${i}`).toEqual([{ chat: A, session: `session_${S1}` }])
+      }
+      const w = new CloudWatch()
+      expect([...all].flatMap((ch) => w.out(ch))).toEqual([{ chat: A, session: `session_${S1}` }])
+    })
+
+    it('한 대화의 명령이 도는 동안 다른 대화의 명령을 넣어도 주소가 바뀌지 않는다', () => {
+      const w = new CloudWatch(), b = commandOf(B)
+      expect(w.out(start(A))).toEqual([])
+      w.put(b); w.put('\r')
+      expect(w.out(`${b}\r\n`)).toEqual([])
+      expect(w.out(view(S1))).toEqual([{ chat: A, session: `session_${S1}` }])
+      expect(w.out(`${END}% ${b}\r\n${start(B)}${view(S2)}${END}`)).toEqual([{ chat: B, session: `session_${S2}` }])
+      // 둘의 출력이 한꺼번에 와도 저마다의 것이다
+      expect(new CloudWatch().out(`${start(A)}${view(S1)}${END}${start(B)}${view(S2)}${END}`).map((o) => o.chat)).toEqual([A, B])
+      // 앞의 것이 실패했으면 뒤의 주소가 앞에 붙지 않는다
+      expect(new CloudWatch().out(`${start(A)}Error\r\n${END}${start(B)}${view(S2)}${END}`)).toEqual([{ chat: B, session: `session_${S2}` }])
+    })
+
+    it('넣은 명령을 지웠거나 실패했거나 멈췄으면, 그 뒤 직접 연 클라우드 대화는 잇지 않는다', () => {
+      const w = new CloudWatch(), a = commandOf(A)
+      for (const drop of ['\u0015', '\u007f', '\u0003']) {
+        w.put(a); w.out(a); w.put(drop); w.put('claude --cloud "x"\r')
+        expect(w.out(view(S1))).toEqual([])
+      }
+      expect(w.out(`${start(A)}Error: not signed in\r\n${END}% claude --cloud x\r\n${view(S1)}`)).toEqual([])
+      // Ctrl-Z: 명령이 멈춘 채 프롬프트로 돌아와 뒤 표시가 없다
+      w.out(start(A)); w.put('\u001a')
+      expect(w.out(view(S1))).toEqual([])
+    })
+
+    // 진짜 셸로: 표시를 찍는 것은 셸이다. 맥의 기본 셸(zsh)은 CI의 리눅스에 없을 수 있다
+    const shells = ['/bin/sh', '/bin/bash', '/bin/zsh'].filter((s) => fs.existsSync(s))
+    it.skipIf(process.platform === 'win32').each(shells)('%s: 성공 · 실패 · Ctrl-C 뒤에 늘 뒤 표시가 온다', async (shell) => {
+      const { dir, link } = make()
+      link.prepare(A, 'x')
+      const { command } = link.sendOf(A)!
+      const run = (claude: string, stop: boolean) => new Promise<string>((resolve) => {
+        fs.writeFileSync(path.join(dir, 'claude'), `#!/bin/sh\n${claude}\n`, { mode: 0o755 })
+        // Ctrl-C는 앞에서 도는 묶음 전체에 간다
+        const p = spawn(shell, ['-c', command], { detached: true, env: { PATH: `${dir}:/usr/bin:/bin` }, stdio: ['ignore', 'pipe', 'ignore'] })
+        let out = '', sent = false
+        p.stdout.on('data', (d: Buffer) => { out += d.toString(); if (stop && !sent && out.includes('ready')) { sent = true; process.kill(-p.pid!, 'SIGINT') } })
+        p.on('close', () => resolve(out))
+      })
+      const ok = await run(`printf 'View: https://claude.ai/code/session_${S1}?from=cli\\n'`, false)
+      expect(ok.endsWith(END)).toBe(true)
+      expect(new CloudWatch().out(ok)).toEqual([{ chat: A, session: `session_${S1}` }])
+      for (const bad of [await run('exit 1', false), await run('echo ready; exec sleep 20', true)]) {
+        expect(bad.startsWith(start(A)) && bad.endsWith(END), bad).toBe(true)
+        expect(new CloudWatch().out(bad + view(S1))).toEqual([])
+      }
+    }, 15_000)
   })
 
   it('이어 말하기는 이 컴퓨터의 기본 로그인으로 빈 폴더에서 부르고, 같은 대화의 답일 때만 됐다고 본다', async () => {

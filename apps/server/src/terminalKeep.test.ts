@@ -84,7 +84,10 @@ describe('셸을 살려 두기', () => {
     const a = await open('rid=_app')
     a.ws.send(JSON.stringify({ t: 'in', d: command }))
     await expect.poll(() => made.at(-1)!.typed).toEqual([command])
-    made.at(-1)!.out('View: https://claude.ai/code/session_01Abc234567890?from=cli&m=0\r\n')
+    // 되비친 명령과, 표시 없이 나온 주소(사용자가 직접 연 대화)는 이 대화의 것이 아니다
+    made.at(-1)!.out(`${command}\r\nView: https://claude.ai/code/session_0Other234567890?from=cli&m=0\r\n`)
+    expect((await chat()).cloud.state).toBe('enter')
+    made.at(-1)!.out(`\u001b]7154;${id}\u0007View: https://claude.ai/code/session_01Abc234567890?from=cli&m=0\r\n\u001b]7154;\u0007`)
     expect((await chat()).cloud).toMatchObject({ state: 'working', url: 'https://claude.ai/code/session_01Abc234567890' })
   })
 

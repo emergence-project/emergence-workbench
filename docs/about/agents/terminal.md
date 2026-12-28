@@ -30,7 +30,7 @@ code:
 - **에이전트가 읽기**(12/14): 앱 안 대화의 에이전트는 그 프로젝트 터미널의 최근 출력(500줄까지 담아 둔 것 가운데 고른 줄 수)을 묻지 않고 읽습니다(MCP `terminal_read`). 열쇠 · 토큰 · 이메일 꼴은 가려서 받고, 대화 과정에 「터미널 출력 n줄 읽음 · 가린 줄 m」이 남습니다. 중앙 대화도 중앙 화면에서 연 터미널을 같은 방식으로 읽습니다(12/25). 이 컴퓨터에서 연 터미널만 읽고, 다른 컴퓨터에서 연 터미널은 읽지 못한다고 답합니다. 설정 › 에이전트 › 환경의 「도구」에서 환경마다 끕니다.
 - 폰 등 다른 기기에서 연 화면에는 터미널이 없고, 서버도 그 기기에서 오는 셸 요청을 막습니다.
 - **터미널에서 실행**: 대화 답의 코드 블록에는 「복사」가 붙고, 셸 명령 블록(sh · bash · zsh · console · 언어 표시 없음)에는 「터미널에서 실행」도 붙습니다. 명령을 터미널에 넣기만 하므로, 확인하고 Enter를 눌러야 실행됩니다. 여러 줄은 셸이 붙여 넣기 모드를 켰을 때만 넣고, 아니면 복사만 합니다.
-- **클라우드에 맡긴 대화의 명령**(12/28)도 같은 식으로 넣기만 합니다. 앱은 그 명령을 넣은 셸의 출력에서 클라우드 대화의 주소만 찾아 [그 대화](#/about/agents/conversations)에 잇습니다.
+- **클라우드에 맡긴 대화의 명령**(12/28)도 같은 식으로 넣기만 합니다. 명령은 시작과 끝에 화면에 보이지 않는 표시를 찍습니다. 앱은 셸의 출력에서 두 표시 사이에 나온 클라우드 대화의 주소만 찾아 [그 대화](#/about/agents/agent-conversations)에 잇습니다. 사용자가 터미널에서 직접 연 클라우드 대화는 잇지 않습니다.
 - 이미 열린 셸은 다른 대화 · 프로젝트로 옮겨도 그대로 두고 cd를 붙이지 않습니다(직접 옮긴 폴더를 바꾸지 않으려고). 셸이 연 폴더가 지금 대화의 것과 다르면 터미널 위에 그 폴더를 알리니, 확인하고 Enter를 누르거나 exit 뒤 「새 세션」으로 지금 폴더에서 새로 엽니다.
 ### 목적
 - 에이전트가 낸 명령을 앱 밖 터미널로 옮기지 않고, 대화 옆에서 확인하고 돌립니다.
@@ -77,7 +77,7 @@ code:
 - **Agents read it** (12/14): an agent in an in-app conversation reads the latest output of that project's terminal (a chosen number of lines from the last 500 kept) without asking (MCP `terminal_read`). Keys, tokens and emails come masked, and the conversation's process shows "Read n terminal lines · m masked". The central conversation reads the terminal opened on the central screen the same way (12/25). Only a terminal opened on this computer can be read; for one opened on another computer the agent is told it cannot read it. Turn it off per environment under Tools in Settings › Agents › Environments.
 - Pages opened on a phone or another device have no terminal, and the server blocks shell requests from that device.
 - **Run in terminal**: code blocks in answers get Copy, and shell blocks (sh, bash, zsh, console or no language) also get "Run in terminal". It only puts the command in the terminal; it runs only after the user checks it and presses Enter. Several lines are put in only when the shell has paste mode on; otherwise they are only copied.
-- **The command of a conversation handed to a cloud** (12/28) is put in the same way and never run by the app. In the output of the shell that got the command, the app looks only for the address of the cloud conversation and links it to [that conversation](#/about/agents/conversations).
+- **The command of a conversation handed to a cloud** (12/28) is put in the same way and never run by the app. The command prints a mark that the screen does not show at its start and at its end. In the shell output, the app looks only for the address of a cloud conversation between the two marks and links it to [that conversation](#/about/agents/agent-conversations). It does not link a cloud conversation that the user opens in the terminal themselves.
 - A shell that is already open stays as it is when the user moves to another conversation or project, with no cd added (so a folder the user moved to themselves is not changed). When the shell's folder differs from the current conversation's, the terminal says so above it; check and press Enter, or exit and open a new session in the current folder.
 ### Purpose
 - Check and run the commands an agent gives next to the conversation, without moving to a terminal outside the app.

@@ -137,8 +137,7 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
         proc.onData((d) => {
           s.log.add(d); s.back.add(d)
           for (const f of s.screens) f({ t: 'out', d })
-          const opened = s.cloud?.out(d)
-          if (opened) ctx.cloudOpened?.(opened.chat, opened.session)
+          for (const o of s.cloud?.out(d) ?? []) ctx.cloudOpened?.(o.chat, o.session)
         })
         proc.onExit(({ exitCode }) => { shells.delete(s.id); for (const f of s.screens) f({ t: 'exit', code: exitCode }) })
       }
