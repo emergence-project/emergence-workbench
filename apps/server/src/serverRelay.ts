@@ -108,7 +108,7 @@ export async function askServer(cfg: ServerConfig, path: string, init: { method?
 }
 
 /** 서버의 에이전트 설정을 읽기만 한다 (설정 화면 routes/settings.ts와 routes/settingsNow.ts가 함께 쓴다). got = 서버가 보내지 않은 칸은 이 맥 값(local)으로 채운 것 */
-export async function readServerSettings(cfg: ServerConfig, local: AgentSettings, init: { lang?: string | undefined } = {}, doFetch: typeof fetch = fetch): Promise<{ raw: unknown; got: AgentSettings }> {
+export async function readServerSettings(cfg: ServerConfig, local: AgentSettings, init: { lang?: string | undefined } = {}, doFetch: typeof fetch = freshFetch): Promise<{ raw: unknown; got: AgentSettings }> {
   const raw = await askServer(cfg, '/api/settings/agents', init.lang ? { lang: init.lang } : {}, doFetch)
   return { raw, got: normalizeAgentSettings(raw, local) }
 }

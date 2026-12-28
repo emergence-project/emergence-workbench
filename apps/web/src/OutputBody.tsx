@@ -19,6 +19,7 @@ import type { Anchor } from './menuPlace'
 import { AttachBox, PickActions } from './PickBox'
 import { paintPicked, placeOfPick, type Place } from './pickedRange'
 import { RecordMenu } from './RecordMenus'
+import { selectedText } from './selectedText'
 import type { ViewComments } from './ViewComments'
 import { circled } from './pictureMarks'
 import { cellsWhere, markSpot, shownCells, textWhere, type CellRange, type Spot, type ViewComment } from './viewSpots'
@@ -122,13 +123,15 @@ function TextBody({ rid, o, v, view, zoom, pick, look }: { rid: string; o: Outpu
 }
 
 /** 칸 안에서 지금 고른 글 (없으면 null) */
-function pickedText(box: Element | null, source: string): { spot: Spot; at: Anchor; range: Range } | null {
+function pickedText(box: Element | null, source: string): { text: string; spot: Spot; at: Anchor; range: Range } | null {
   const s = window.getSelection()
   if (!box || !s?.rangeCount || s.isCollapsed) return null
-  const range = s.getRangeAt(0), text = s.toString()
-  if (!text.trim() || !box.contains(range.commonAncestorContainer)) return null
+  const range = s.getRangeAt(0)
+  if (!box.contains(range.commonAncestorContainer)) return null
+  const text = selectedText(s)
+  if (!text) return null
   const { left, right, top, bottom } = range.getBoundingClientRect()
-  return { spot: { where: textWhere(source, text) }, at: { left, right, top, bottom }, range: range.cloneRange() }
+  return { text, spot: { where: textWhere(source, text) }, at: { left, right, top, bottom }, range: range.cloneRange() }
 }
 
 /** 댓글을 켜지 않고 고른 글: 「대화에 첨부」 하나가 뜬다 (12/26 사용자 결정). where = 에이전트가 받는 자리 */
@@ -140,7 +143,7 @@ function TextAttach({ box, rid, where, on }: { box: RefObject<HTMLElement | null
     let timer = 0
     const read = () => {
       const p = pickedText(box.current, '')
-      setGot(p && { text: window.getSelection()!.toString().trim(), at: p.at })
+      setGot(p && { text: p.text, at: p.at })
     }
     const up = (e: Event) => { if (!(e.target instanceof Element && e.target.closest('.record-menu, .popover'))) { window.clearTimeout(timer); timer = window.setTimeout(read, 0) } }
     const key = (e: KeyboardEvent) => { if (e.key === 'Shift' || e.key.startsWith('Arrow')) up(e) }

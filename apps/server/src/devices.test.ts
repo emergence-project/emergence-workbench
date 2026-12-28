@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { Device } from '@rw/core/contract/devices'
 import { buildApp } from './app.js'
 import { machineName } from './backup.js'
@@ -292,11 +292,11 @@ describe('서버 (2단계)', () => {
     fs.writeFileSync(path.join(backup, SERVER_FILE), 'machine: far-server\nurl: https://far-server.example\nsecret: s3cret\nat: "2026-11-20T00:00:00Z"\n')
     const calls: { url: string; key: string | null; body: unknown }[] = []
     let status = 200
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-      calls.push({ url, key: new Headers(init.headers).get('x-rw-device-key'), body: JSON.parse(String(init.body)) })
+    const server: typeof fetch = async (url, init) => {
+      calls.push({ url: String(url), key: new Headers(init?.headers).get('x-rw-device-key'), body: JSON.parse(String(init?.body)) })
       return new Response(JSON.stringify(status === 200 ? { ok: true } : { message: 'Route not found', error: 'Not Found', statusCode: 404 }), { status })
-    })
-    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    }
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone(), chatPlace: { fetch: server } })
     try {
       expect((await app.inject({ method: 'DELETE', url: '/api/devices/laptop/logout' })).statusCode).toBe(200)
       expect(calls).toEqual([{ url: 'https://far-server.example/api/devices/remote-logout-cancel', key: 's3cret', body: { name: 'laptop' } }])
@@ -304,7 +304,7 @@ describe('서버 (2단계)', () => {
       const old = await app.inject({ method: 'DELETE', url: '/api/devices/laptop/logout' })
       expect(old.statusCode).toBe(502)
       expect(old.json().error).toContain('옛 버전')
-    } finally { vi.unstubAllGlobals(); await app.close() }
+    } finally { await app.close() }
   })
 
   it('API: 걸어 둔 로그아웃은 서버를 다시 켜도 남아, 그 컴퓨터가 알릴 때 전한다', async () => {

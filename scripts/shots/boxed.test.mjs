@@ -62,6 +62,16 @@ test('every script here starts its server and its browser through boxed.mjs', ()
   assert.deepEqual(bad, [])
 })
 
+// A route.fetch still waiting when the browser closes throws outside every try and ends a check whose cases all passed (12/28)
+test('every check that opens a browser and uses route.fetch drops its routes before it closes', () => {
+  const dir = import.meta.dirname
+  const bad = fs.readdirSync(dir).filter((f) => f.endsWith('.mjs') && !f.startsWith('boxed.')).filter((f) => {
+    const text = fs.readFileSync(path.join(dir, f), 'utf8')
+    return text.includes("from 'playwright-core'") && text.includes('route.fetch(') && !text.includes("unrouteAll({ behavior: 'ignoreErrors' })")
+  })
+  assert.deepEqual(bad, [])
+})
+
 test('it finds the newest installed headless shell and skips a broken one', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-boxed-'))
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
