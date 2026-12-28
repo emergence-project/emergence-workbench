@@ -1,6 +1,6 @@
 /**
  * 앱 저장소의 다른 PR에 하는 MCP 도구 (앱 고치기 대화 · 중앙 대화).
- * pr_close: 허락은 판정이 카드로 묻고(agentPolicy.ts), 닫기는 서버가 한다(prClose.ts). doc_pr_retry: 앱 문서의 막힌 PR을 다시 시도한다(appDocsWrite.ts retryPr)
+ * pr_close: 허락은 판정이 카드로 묻고(agentPolicy.ts), 닫기는 서버가 한다(prClose.ts). doc_pr_retry: 앱 문서의 막힌 PR을 다시 시도한다(부르는 대화는 agentChatsAppPr.ts docRetry가 확인하고, appDocsWrite.ts retryPr가 한다)
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { PrCloseBody, PrClosed } from '@rw/core/contract/agentChats'
@@ -32,7 +32,7 @@ export function registerPrClose(server: McpServer, post: (url: string, payload: 
     inputSchema: { number: AppDocRetry.shape.number.describe('Pull request number') },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, async (a) => {
-    const r = await post('/api/app-docs/retry', a)
+    const r = await post(chat ? `/api/agent-chats/${encodeURIComponent(chat)}/doc-pr-retry` : '/api/agent-central/doc-pr-retry', a)
     if (!r.ok) return r.error
     const b = AppDocRetried.parse(r.body), at = `Pull request #${b.number} (${b.title})`
     const text = b.state === 'blocked' ? `${at} is still blocked: ${b.error ?? 'no reason given'}`

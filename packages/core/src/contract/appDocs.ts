@@ -110,7 +110,7 @@ export type AppDocWritten = z.infer<typeof AppDocWritten>
 export const AppDocWriteAct = z.object({ id: z.string().min(1).max(100), act: z.enum(['hand', 'drop', 'retry']) }).strict()
 export type AppDocWriteAct = z.infer<typeof AppDocWriteAct>
 
-/** 에이전트의 「다시 시도」 (POST /api/app-docs/retry, MCP doc_pr_retry). rerun = 떨어진 검사를 다시 돌렸다 */
+/** 에이전트의 「다시 시도」 (MCP doc_pr_retry: POST /api/agent-chats/:id/doc-pr-retry · /api/agent-central/doc-pr-retry). rerun = 떨어진 검사를 다시 돌렸다 */
 export const AppDocRetry = z.object({ number: z.number().int().positive() }).strict()
 export const AppDocRetried = z.object({ number: z.number(), title: z.string(), state: AppDocWrite.shape.state, error: nullable, rerun: z.boolean() }).strict()
 export type AppDocRetried = z.infer<typeof AppDocRetried>
