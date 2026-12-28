@@ -43,6 +43,7 @@ export { inList } from './agentChatsList.js'
 import { CLOSING, INTERRUPT_MS, LIVE, type SendBody, type Session, type Stored, keyOf, now, rowOf, userItem, wireOf } from './agentChatsBase.js'
 import { answerQuestions } from './agentChatsRun.js'
 import { refreshBranchFiles } from './branchFiles.js'
+import type { Wrote } from './recordOrigin.js'
 import { AgentChatsResume } from './agentChatsResume.js'
 
 /** 앱이 직접 받는 명령: 뒤에 아무 말도 없는 /usage */
@@ -113,6 +114,8 @@ export class AgentChats extends AgentChatsResume {
     if (this.deps.uploads) ({ m, prompt } = this.deps.uploads.take(id, m, prompt))
     // 하위 대화의 차례를 누가 시작했나 (12/28): 앱 · 중앙 · 사용자의 말이 모두 지나는 여기서만 적는다
     if (c.parent) c.turnFrom = turnFromOf(c, m, !!s?.inbox.size || !!s?.unread?.().length)
+    // 앱이 꺼져 답을 적지 못하고 끝난 기록 글: 새 차례의 다른 답이 달리지 않게 까닭을 적고 지운다 (agentOriginAsks.ts)
+    if (!LIVE.has(c.state)) this.settleOrigin(c, s, 'lost')
     // 보관한 대화에 보내면 보관에서 꺼낸다: 꺼내지 않으면 답을 기다려도 「내 차례」 · 알림에 보이지 않는다 (12/22)
     if (c.archived) c.archived = false
     // 쉬던 대화의 새 차례: 계정 규칙을 다시 맞춘다 (설정의 계정이 그사이 바뀌었으면 아래 keyOf가 달라져 에이전트를 다시 연다, 12/1)
@@ -120,13 +123,14 @@ export class AgentChats extends AgentChatsResume {
     // 가지 않은 시안 카드의 답(멈춤으로 거둔 것 등)은 이 지시와 함께 꼭 한 번 (열어 둔 에이전트로 가는 길도, agentMockupAsk.ts). 명령은 앞에 붙이지 않고 따로 새 말로
     const base = promptFor(c, m, prompt), command = CC_COMMAND.test(base.trim()), left = command ? [] : takeMockupAnswers(c)
     if (command) { deliverAfterCommand(c, this.mockupOps()); delete m.images } // 명령은 그림 없이 글 그대로
-    const p = { prompt: left.length ? [...left, base].join('\n\n') : base, ...(m.images?.length && { images: m.images }), ...(m.typed && { typed: m.typed }) }
+    const p = { prompt: left.length ? [...left, base].join('\n\n') : base, ...(m.images?.length && { images: m.images }), ...(m.typed && { typed: m.typed }), ...(m.ask && { apart: true as const }) }
+    if (m.ask) c.originAsks = [...(c.originAsks ?? []), { ...m.ask, prompt: p.prompt }]
     // 다시 시작을 기다리는 중 (11/29 결정 12): 쉬던 에이전트에 넘기면 새 차례가 시작되어 기다림이 늘어난다. 에이전트를 닫아 이 지시를 줄 선 차례로
     // 저장한다 (아래 「닫히면 이 지시로 다시 연다」 길 → begin이 줄을 세움). 줄 세우지 않는 말(중앙 · 입력란, holdsBack)과
     // 뒤에서 명령이 도는 대화(닫으면 그 계산이 끊긴다)는 평소처럼 넘긴다
     const held = !!s && !LIVE.has(c.state) && this.holdsBack(c, !!m.typed) && !(c.live && (c.tasks ?? 0) > 0)
-    // 댓글은 도는 차례에 섞지 않는다 (12/28): 답이 그 댓글의 것이고, 아직 읽지 않았으면 거둘 수 있게
-    if (s && !held && !((command || m.comment) && LIVE.has(c.state)) && s.key === keyOf(c) && this.sameFolders(c, s) && !(c.pending ?? []).length && this.pushNoted(c, s, p)) {
+    // 댓글(comment)과 기록에 단 글(ask)은 명령처럼 도는 차례에 섞지 않는다 (12/28): 그 차례의 답이 그 글의 것이고, 아직 읽지 않은 댓글은 거둘 수 있게
+    if (s && !held && !((command || m.comment || m.ask) && LIVE.has(c.state)) && s.key === keyOf(c) && this.sameFolders(c, s) && !(c.pending ?? []).length && this.pushNoted(c, s, p)) {
       if (s.idle) { clearTimeout(s.idle); s.idle = undefined }
       s.last = Date.now()
       // 쉬던 에이전트에 보낸 지시는 새 차례를 연다: 되돌릴 자리 (일하는 중에 섞여 읽힌 지시는 아니다)
@@ -151,7 +155,7 @@ export class AgentChats extends AgentChatsResume {
       // 다시 시작 기다림에 줄 선 대화에 입력란에서 보냈다 (12/1): 자리가 있으면 줄 선 차례와 이 말을 함께 바로 시작한다 (finish → begin)
       const at = m.typed && this.deps.holding?.() === true && (this.unlimited(c) || this.canStart(false)) ? this.queue.findIndex((q) => q.id === c.id) : -1
       const [q] = at >= 0 ? this.queue.splice(at, 1) : []
-      if (q) { c.pending.unshift({ prompt: q.prompt, ...(q.images && { images: q.images }) }); delete c.turn; this.finish(c, 'idle') }
+      if (q) { c.pending.unshift({ prompt: q.prompt, ...(q.images && { images: q.images }), ...(c.originAsks?.some((a) => a.prompt === q.prompt) && { apart: true as const }) }); delete c.turn; this.finish(c, 'idle') }
       return wireOf(c)
     }
     this.start(c, m, p.prompt)
@@ -274,6 +278,7 @@ export class AgentChats extends AgentChatsResume {
     undeliverDropped(c, gone?.prompt) // 뺀 지시에 실려 있던 시안 카드의 답은 다시 가지 않은 것으로
     const row = c.items.indexOf(waits[index]!)
     if (row >= 0) c.items.splice(row, 1)
+    this.settleOrigin(c, this.sessions.get(id), 'removed')
     this.touch(c)
     return { chat: wireOf(c), ...(gone?.images?.length && { images: gone.images }) }
   }
@@ -299,6 +304,7 @@ export class AgentChats extends AgentChatsResume {
     const left = new Set(c.items.flatMap((x) => (x.kind === 'user' && x.point ? [x.point] : [])))
     c.points = Object.fromEntries(Object.entries(c.points ?? {}).filter(([k]) => left.has(k)))
     c.pending = []
+    this.settleOrigin(c, s, 'removed')
     c.claims = []
     // 할 일도 그때의 것으로 (12/22): 남은 대화의 마지막 할 일, 없으면 비움
     c.todos = c.items.reduce<Todo[]>((last, x) => (x.kind === 'todos' ? x.todos : last), [])
@@ -389,6 +395,7 @@ export class AgentChats extends AgentChatsResume {
     if (LIVE.has(c.state)) throw new WorkbenchError(409, t('도는 대화는 지울 수 없습니다. 먼저 멈춰 주세요', 'Stop the conversation before deleting it'))
     this.aborts.get(id)?.abort()
     cancelMockupDelivery(c)
+    delete c.pending; this.settleOrigin(c, undefined, 'lost') // 읽지 못한 기록 글
     this.chats.delete(id)
     for (const f of [this.fileOf(id), packFile(this.deps.dir, id), olderFile(this.deps.dir, id)]) fs.rmSync(f, { force: true })
     this.deps.uploads?.remove(id)
@@ -436,6 +443,21 @@ export class AgentChats extends AgentChatsResume {
     c.recordSent = o.count
     c.recordTurn = true
     return o.reply ? this.send(c.id, { text: o.reply.shown }, o.reply.prompt) : this.send(c.id, { text: o.shown }, o.first)
+  }
+
+  /** 이 대화가 쓴 기록에 사용자가 단 글을 이 대화에 보낸다 (recordOrigin.ts). 그 글을 읽은 차례가 끝나면 답이 그 기록에 달린다. seen = 그 기록에 이미 있는 에이전트 답의 수 */
+  fromRecord(id: string, ask: { rid: string; target: string; id: string; seen: number }, m: { shown: string; prompt: string }): Chat {
+    return this.send(id, { text: m.shown, ask }, m.prompt)
+  }
+
+  /** 이 대화의 record_add가 기록을 썼다 (routes/agentChats.ts mcpFor만 부른다. HTTP로는 부를 수 없다) */
+  noteWrote(id: string, rec: Wrote): void {
+    const c = this.chats.get(id)
+    if (c) { c.wrote = [...(c.wrote ?? []), rec]; this.write(c) }
+  }
+  /** 이 대화가 그 기록을 썼고, 글이 쓴 때 그대로인가 */
+  wroteRecord(id: string, rec: Wrote): boolean {
+    return !!this.chats.get(id)?.wrote?.some((w) => w.rid === rec.rid && w.target === rec.target && w.id === rec.id && w.hash === rec.hash)
   }
 
   /** 테스트 · 끄기: 도는 차례를 모두 멈춘다 */

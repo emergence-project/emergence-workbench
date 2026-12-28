@@ -78,7 +78,13 @@ async function infoViewsCase(name, hash) {
       const at = side.locator(first).first()
       await at.waitFor()
       if (process.env.RW_TEST_PICTURES) await side.screenshot({ path: `${out}/${name}-${view}.png` })
-      return at.evaluate((el) => Math.round(el.getBoundingClientRect().x - (el.closest('[data-ui="오른쪽 사이드바"]')?.getBoundingClientRect().x ?? 0)))
+      // 노트 목록이 늦게 오면 칸이 다시 그려진다: 떨어져 나간 요소의 자리(0)를 재지 않게, 문서에 붙은 것을 찾을 때까지 다시 잰다
+      for (let i = 0; i < 50; i++) {
+        const x = await at.evaluate((el) => { const box = el.closest('[data-ui="오른쪽 사이드바"]'); return box?.isConnected ? Math.round(el.getBoundingClientRect().x - box.getBoundingClientRect().x) : null })
+        if (x) return x
+        await page.waitForTimeout(100)
+      }
+      return 0
     }
     const info = await leftOf('info', '[data-ui="기본정보"]')
     assert(info > 0)

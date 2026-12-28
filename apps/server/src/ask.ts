@@ -1,12 +1,12 @@
 import { spawn, spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { applyNoteFixes, parseNoteFixes } from '@rw/core'
+import { applyNoteFixes, isAgentMemo, parseNoteFixes } from '@rw/core'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { commentSourceFile, commentsFile, guardBody, isAgentKind, unguardBody, parseComments, readComments, type CommentFile } from './comments.js'
 import { answerHead, type CommentState } from './commentFormat.js'
-import { USER_ANSWER_BY } from '@rw/core/contract/comments'
+import { USER_ANSWER_BY, type CommentEntry } from '@rw/core/contract/comments'
 import { hashOf, writeAtomic } from './fsutil.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
 import { t } from './i18n.js'
@@ -236,6 +236,7 @@ export function recordChatPrompt(f: Omit<CommentFile, 'highlights'>, id: string,
   return [
     q.kind === '지시'
       ? t('연구자가 기록에 남긴 지시입니다. 할 수 있는 만큼 해 주세요.', 'An instruction the researcher left in the records. Do as much of it as you can.')
+      : isAgentMemo(q) ? t('에이전트가 남긴 메모에 연구자가 글을 달았습니다. 메모를 쓴 대화는 찾지 못했습니다. 아래 메모를 읽고 연구자의 마지막 글에 답해 주세요.', 'The researcher wrote under a memo an agent left. The conversation that wrote the memo was not found. Read the memo below and answer the researcher\'s last message.')
       : t('연구자가 기록에 남긴 질문입니다. 답해 주세요.', 'A question the researcher left in the records. Please answer it.'),
     '',
     t(`- 대상: ${f.title} (기록 ${f.target} · ${id})`, `- Target: ${f.title} (record ${f.target} · ${id})`),
@@ -253,13 +254,16 @@ export function recordChatPrompt(f: Omit<CommentFile, 'highlights'>, id: string,
       : q.kind === '지시'
       ? t('- 노트를 고치는 일이면 note_edit로 고칩니다(연구자가 수정 검토에서 문단마다 봅니다). 완료 조건과 보고가 필요한 큰 일이면 시작하지 말고 맡긴 일로 옮기자고 적습니다.', '- To change a note, use note_edit (the researcher reviews each paragraph in change review). If it is a large job that needs a done condition and a report, do not start it; suggest making it a delegated task.')
       : t('- 질문에는 답만 합니다. 파일과 노트는 고치지 않습니다.', '- Answer only; do not change files or notes.'),
-    q.kind === '질문' ? fixMarkRule() : null,
+    q.kind !== '지시' ? fixMarkRule() : null,
     t('- 모르면 모른다고 하고, 논문 · 노트에 없는 추론은 추론이라고 밝힙니다.', '- If you do not know, say so; mark reasoning that is not in the paper or note as your own inference.'),
   ].filter((l) => l !== null).join('\n')
 }
 
-/** 질문 아래(다음 코멘트 머리 앞)에 답을 덧붙이고 상태를 답함으로. 그사이 바뀐 파일도 덮어쓰지 않고 그 자리에만 끼운다 */
-export function appendAnswer(root: string, target: string, id: string, by: string, body: string, now = new Date(), state: CommentState = '답함'): CommentFile {
+/** 답을 달 수 있는 기록: 질문 · 지시와 에이전트가 남긴 메모 (12/28) */
+const takesAnswers = (c: Pick<CommentEntry, 'kind' | 'by'>) => isAgentKind(c.kind) || isAgentMemo(c)
+
+/** 질문 아래(다음 코멘트 머리 앞)에 답을 덧붙이고 상태를 답함으로. state가 null이면 상태를 적지 않는다(에이전트의 메모). 그사이 바뀐 파일도 덮어쓰지 않고 그 자리에만 끼운다 */
+export function appendAnswer(root: string, target: string, id: string, by: string, body: string, now = new Date(), state: CommentState | null = '답함'): CommentFile {
   const file = commentsFile(root, target)
   if (!fs.existsSync(file)) throw new WorkbenchError(404, t('코멘트 파일이 없음', 'No comment file'))
   const lines = fs.readFileSync(file, 'utf8').split('\n')
@@ -268,7 +272,7 @@ export function appendAnswer(root: string, target: string, id: string, by: strin
   let end = lines.findIndex((l, i) => i > head && /^## /.test(l))
   if (end === -1) end = lines.length
   while (end > head + 1 && !lines[end - 1]!.trim()) end--
-  const block = ['', answerHead(by, now), '', guardBody(body), '', `- 상태: ${state}`]
+  const block = ['', answerHead(by, now), '', guardBody(body), ...(state ? ['', `- 상태: ${state}`] : [])]
   lines.splice(end, 0, ...block)
   const text = lines.join('\n')
   writeAtomic(file, text.endsWith('\n') ? text : `${text}\n`)
@@ -281,23 +285,26 @@ export function appendAnswer(root: string, target: string, id: string, by: strin
  */
 export function agentAnswer(root: string, target: string, id: string, by: string, body: string, now = new Date()): CommentFile {
   const q = readComments(root, target).comments.find((c) => c.id === id)
-  if (!q || !isAgentKind(q.kind)) throw new WorkbenchError(404, t(`질문이나 지시가 없음: ${id}`, `No such question or instruction: ${id}`))
+  if (!q || !takesAnswers(q)) throw new WorkbenchError(404, t(`질문이나 지시가 없음: ${id}`, `No such question or instruction: ${id}`))
+  // 에이전트의 메모에는 사용자가 글을 단 뒤에만 답한다: 메모끼리 답을 잇지 않는다 (12/28)
+  if (isAgentMemo(q) && !q.answers.some((a) => a.by === USER_ANSWER_BY)) throw new WorkbenchError(409, t('사용자가 글을 달지 않은 메모에는 답하지 않습니다', 'A memo takes an answer only after the user wrote under it'))
   if (!body.trim()) throw new WorkbenchError(400, t('답이 비었음', 'The answer is empty'))
   if (body.length > 20000) throw new WorkbenchError(400, t('답이 너무 김 (2만 자까지)', 'The answer is too long (20,000 characters at most)'))
   const name = by.replace(/[\s·]+/g, ' ').trim().slice(0, 40) || 'agent'
-  return appendAnswer(root, target, id, name, body, now, q.by ? (q.state === '답함' ? '끝냄' : '대기') : '답함')
+  return appendAnswer(root, target, id, name, body, now, isAgentMemo(q) ? null : q.by ?(q.state === '답함' ? '끝냄' : '대기') : '답함')
 }
 
 /**
  * 사용자가 질문 · 지시 아래에 이어 쓴다 (10/15): `### 답 · 사용자 · <시각>`을 덧붙인다.
  * 에이전트가 쓴 기록(by)이면 사용자가 답한 것이라 답함, 사용자가 쓴 기록이면 다시 에이전트 차례라 대기.
+ * 에이전트가 남긴 메모에도 단다 (12/28). 쓴 대화로 보내는 것은 recordOrigin.ts.
  */
 export function replyToRecord(root: string, target: string, id: string, text: string, now = new Date()): CommentFile {
   const q = readComments(root, target).comments.find((c) => c.id === id)
-  if (!q || !isAgentKind(q.kind)) throw new WorkbenchError(404, t(`질문이나 지시가 없음: ${id}`, `No such question or instruction: ${id}`))
+  if (!q || !takesAnswers(q)) throw new WorkbenchError(404, t(`질문이나 지시가 없음: ${id}`, `No such question or instruction: ${id}`))
   if (!text.trim()) throw new WorkbenchError(400, t('글이 비었음', 'The text is empty'))
   if (text.length > 20000) throw new WorkbenchError(400, t('글이 너무 김 (2만 자까지)', 'The text is too long (20,000 characters at most)'))
-  return appendAnswer(root, target, id, USER_ANSWER_BY, text, now, q.by ? '답함' : '대기')
+  return appendAnswer(root, target, id, USER_ANSWER_BY, text, now, isAgentMemo(q) ? null : q.by ?'답함' : '대기')
 }
 
 /** 앱이 고침을 적용할 수 있는 대상: 연구 저장소의 Markdown 노트 (원고 · PDF는 아니다) */

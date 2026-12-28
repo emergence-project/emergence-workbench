@@ -27,6 +27,7 @@ import { ReviewState, useSummaryField } from './noteInfoParts'
 import { useDocTools } from './docTools'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { RecordHeadSlot } from './recordHeadSlot'
 
 /**
  * 오른쪽 사이드바: 정보 · 링크 · 인용한 논문(노트만, 12/28) · 기록 · 수정 검토 · 에이전트 (10/22 안 A, 수정 검토 칸은 12/1). 칸은 오른쪽 레일로 고른다(11/28, RightRail.tsx. 11/24~11/27에는 사이드바 맨 위 아이콘 줄). 칸을 바꿔도 적던 내용은 남긴다.
@@ -71,6 +72,7 @@ export function RightSidebar({ info, views = false, records, agent, terminalRid,
   const inHistory = mode === 'info' && tools.history && history.on
   // 링크 · 인용한 논문 칸으로 가면 버전 기록을 닫는다: 본문에 겹친 옛 판도 함께 걷는다
   useEffect(() => { if (infoViewOf(mode) !== 'info' && history.on) setNoteHistory(false) }, [mode, history.on])
+  const [recordSlot, setRecordSlot] = useState<HTMLElement | null>(null)
   return (
     <div className="rs" data-ui="오른쪽 사이드바">
       {(inInfo || mode === 'records' || mode === 'review') && <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{mode === 'review' ? <>{t('수정 검토', 'Edit review')}{waiting > 0 && <span className="rs-name-n">{waiting}</span>}</> : !inInfo ? t('기록', 'Records') : views ? <InfoViewName /> : t('정보', 'Info')}</span>
@@ -81,13 +83,15 @@ export function RightSidebar({ info, views = false, records, agent, terminalRid,
           data-tip={infoEditTip(editing)} aria-label={infoEditTip(false)} onClick={() => void toggleInfoEditing()}>{Icon.pencil}</IconButton>}
         {mode === 'review' && waiting > 0 && <IconButton data-ui="넓게 보기" data-tip={t('수정 검토 화면에서 넓게 보기', 'Open wide in Edit review')} aria-label={t('넓게 보기', 'Open wide')}
           onClick={() => go(reviewScope === LIBRARY_SCOPE ? { page: 'review', scope: reviewScope, ...(reviewKey && { key: reviewKey }) } : { page: 'edits', rid: reviewScope, ...(reviewKey && { key: reviewKey }) })}>{Icon.widen}</IconButton>}
+        {/* 기록 칸의 수 · 필터 · 정렬 · 선택 (12/28): 목록이 여기에 그린다 (RecordBoard.tsx) */}
+        {mode === 'records' && <div className="rs-records" ref={setRecordSlot} />}
         {/* 넓게 보기: 이 칸의 전체 화면(기록 화면)을 왼쪽에서 연다. 지식 라이브러리에는 기록 화면이 없다 */}
         {mode === 'records' && recordsWide && <IconButton data-ui="모두 보기" data-tip={t('기록 화면에서 넓게 보기', 'Open wide in Records')} aria-label={t('넓게 보기', 'Open wide')} onClick={recordsWide}>{Icon.widen}</IconButton>}
       </div>}
       {inInfo && <div className="rs-scroll">{info}</div>}
       {/* 수정 검토 칸은 다른 칸으로 가도 내려 두지 않는다: 적던 의견 칸 · 「다시 제안 중」이 남는다 */}
       {review && <div className="rs-col" hidden={mode !== 'review'}><SuggestionReviewPane /></div>}
-      <div className="rs-col" hidden={mode !== 'records'}>{records}</div>
+      <div className="rs-col" hidden={mode !== 'records'}><RecordHeadSlot.Provider value={recordSlot}>{records}</RecordHeadSlot.Provider></div>
       {mode === 'agent' && agent && <div className="rs-col">{agent}</div>}
       {ext && isExtMode(mode) && <div className="rs-col"><PluginRailPane mode={mode} {...ext} /></div>}
       {terminal && (termOpened || mode === 'terminal') && <div className="rs-col" hidden={mode !== 'terminal'}><TerminalPane key={terminalRid} rid={terminalRid} attach tools={<SideTerminalClose />} /></div>}
