@@ -138,8 +138,12 @@ function AttachChips({ chat, attach, images, names }: { chat: string; attach?: A
 type ResultItem = Extract<ChatItem, { kind: 'result' }>
 /** 차례 끝 줄의 툴팁: 컨텍스트 · 처리한 토큰 · 비용 */
 export const resultTip = (it: ResultItem) => [it.context && t('지금 에이전트가 들고 있는 앞 내용의 크기 / 압축 창 (끝의 버퍼에 닿으면 앞 내용을 압축합니다)', 'Earlier conversation the agent holds / the compaction window (earlier turns are compacted when it reaches the buffer at the end)'), it.tokens && t(`이번 차례에 처리한 토큰 ${tokensName(it.tokens.in + it.tokens.out)} (요청마다 앞 내용을 다시 읽은 몫까지 더한 값)`, `Tokens processed this turn ${tokensName(it.tokens.in + it.tokens.out)} (counts the earlier conversation re-read on every request)`), it.spent !== undefined ? costName(it.spent) : it.cost && costName(it.cost)].filter(Boolean).join('\n') || undefined
-/** 차례 끝 줄의 글: ✓ 이번 차례 끝 · 시간 · 컨텍스트. bare = 답 말풍선 아래 줄이라 ✓ 없이 (12/2 시안 E) */
-export const resultLine = (it: ResultItem, bare = false) => `${it.ok ? `${bare ? '' : '✓ '}${t('이번 차례 끝', 'Turn done')}` : t('이번 차례 실패', 'Turn failed')}${it.seconds !== undefined ? ` · ${secondsName(it.seconds)}` : ''}${it.context ? ` · ${t('컨텍스트', 'Context')} ${contextName(it.context, it.breakdown)}` : it.tokens ? ` · ${t('토큰', 'Tokens')} ${tokensName(it.tokens.in + it.tokens.out)}` : ''}`
+/** 차례 끝 줄의 글: ✓ 이번 차례 끝 · 시간 · 컨텍스트. bare = 답 말풍선 아래 정보 줄이라 잘 끝난 차례는 시간 · 컨텍스트만 (12/28) */
+export const resultLine = (it: ResultItem, bare = false) => {
+  const facts = [it.seconds !== undefined && secondsName(it.seconds), it.context ? `${t('컨텍스트', 'Context')} ${contextName(it.context, it.breakdown)}` : it.tokens && `${t('토큰', 'Tokens')} ${tokensName(it.tokens.in + it.tokens.out)}`]
+  const end = !it.ok ? t('이번 차례 실패', 'Turn failed') : !bare && `✓ ${t('이번 차례 끝', 'Turn done')}`
+  return [end, ...facts].filter(Boolean).join(' · ')
+}
 
 /** 끊긴 명령 한 줄의 글: 대화 줄과 끊긴 차례의 안내 말풍선(AgentStopped.tsx)이 함께 쓴다 */
 export function CutCommand({ it }: { it: Extract<ChatItem, { kind: 'interrupted' }> }) {

@@ -351,12 +351,8 @@ export const DEFAULT_SCREENS = [
   // 일하는 중인 대화 (12/26 시안 A): 입력란 위의 「작업 중」 줄. 대화를 위로 올린 모습 (shots.mjs가 대화 응답만 바꾼다)
   ['agent-panel-working', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '작업 중 줄', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   ['agent-panel-answer', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 패널"] [data-ui="에이전트 답"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
-  // 끝난 대화의 노트 고침 줄에서 「고친 곳 검토」를 편 모습 (12/8 사용자 결정 #925, 12/9 「진행 중 = 보관하지 않은 대화」): 그 노트에 내 문단 제안이 기다리면,
-  // 보관하지 않은 대화(쉬는 대화도)는 판단 카드를 그대로 두고, 보관한 대화는 카드 대신 「수정 검토에서 보기 ›」 한 줄 (shots.mjs가 그 노트의 제안 하나를 가로채 넣고, -archived · -open은 그 대화를 잠시 보관한다)
-  ['agent-panel-suggestion', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 패널"] [data-ui="기록 안 수정 검토"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="에이전트 패널"] [data-ui="노트 고침 줄"] [data-ui="바뀐 곳 보기"]']],
-  ['agent-panel-suggestion-archived', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 패널"] [data-ui="기록 안 수정 검토"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="에이전트 패널"] [data-ui="노트 고침 줄"] [data-ui="바뀐 곳 보기"]']],
-  // 그 한 줄을 누르면 그 노트를 열고 오른쪽 「수정 검토」 칸의 그 제안 카드로 간다
-  ['agent-panel-suggestion-open', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="제안"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="에이전트 패널"] [data-ui="노트 고침 줄"] [data-ui="바뀐 곳 보기"]', '대화 안 제안 열기']],
+  // 답 아래 「ㄴ 노트 n」의 링크를 에이전트 화면에서 누른 모습 (12/28 피드백): 가운데에 그 노트, 제안이 기다리므로 오른쪽에 「수정 검토」 칸 (shots.mjs가 그 노트의 제안 하나를 가로채 넣는다)
+  ['agent-note-open', '#/agent/{done}', '[data-ui="제안"]', '고친 노트 링크'],
   // 사이드바 대화의 검토 (11/30 화면 결정 2b A): 머리의 검토 아이콘을 누른 작은 메뉴(검토자 체크 · 검토하기 · 지난 검토 n)
   ['agent-panel-review', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="대화 헤더"] [data-ui="검토 버튼"]']],
   ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="오른쪽 사이드바 머리줄"] [data-ui="더 보기 메뉴"]', '대화 자리']],

@@ -44,7 +44,17 @@
 .ac-bubble .memo-text { color: var(--text); }
 /* 넓은 표는 말풍선 폭에 맞추고 칸 안에서 줄을 바꾼다 (memo.css) */
 .ac-bubble .memo-table:not(.many) { width: 100%; }
+/* 답 아래 「ㄴ」 줄 (12/28 사용자가 고른 시안 thread-final, AgentTurnEdits.tsx의 TurnThread): 선이 카드에 바로 닿고, 첫 줄은 정보 줄. 줄 높이는 복사 단추에 맞춘다 */
+.ac-thread { gap: var(--sp-1); margin: 0 0 0 var(--sp-4); padding-left: var(--sp-5); max-width: var(--chat-bubble-max); box-sizing: border-box; }
+.ac-thread > .kcard-thread-row::before { left: calc(-1 * var(--sp-5)); width: var(--sp-4); height: calc(var(--input-h-sm) / 2); }
+.ac-answer > .ac-thread > .kcard-thread-row:first-child::before { top: calc(-1 * var(--sp-1)); height: calc(var(--input-h-sm) / 2 + var(--sp-1)); }
+.ac-thread > .kcard-thread-row:not(:last-child)::after { left: calc(-1 * var(--sp-5)); bottom: calc(-1 * var(--sp-1)); }
+.ac-thread .kcard-thread-line { min-height: var(--input-h-sm); }
+.ac-turn-notes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
+.ac-turn-notes .kcard-thread-line { margin-right: var(--sp-1); }
+.ac-turn-notes .doc-chip { max-width: min(100%, 17em); }
 .ac-answer-foot { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; min-width: 0; font-size: var(--fs-xs); color: var(--text-3); }
+.ac-answer-foot > .ac-answer-copy { margin-left: calc(-1 * var(--sp-1)); }
 /* 부품 예외: 아이콘과 함께인 복사 단추. 굵기는 둘레 글(보통), 가리키면 밑줄 대신 배경 */
 .ac-answer-copy { display: inline-flex; align-items: center; gap: var(--sp-1); height: var(--input-h-sm); padding: 0 var(--sp-1); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
 /* 부품 예외: 위와 같은 복사 단추 */

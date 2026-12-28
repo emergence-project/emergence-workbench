@@ -248,7 +248,7 @@ function hubLines(o: Brief): BriefLine[] {
   lines.push(...busyLines(o))
   // 화면을 글로 안내하지 말고 링크로 (12/14 피드백 14:44): 등록 창은 칸을 채운 채 열린다. 누르는 것은 사용자.
   // 이 대화의 id(_central · _debate)는 프로젝트가 아니라서 주소에 넣지 않는다
-  lines.push(...L('answer', `To send the user to an app screen, write a Markdown link to its in-app address instead of describing the way there, e.g. [기록](#/r/<project id>/records), [작업 목록](#/r/<project id>/tasks), one task: #/r/<project id>/k/<task id>. [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens the registration form filled in (URL-encode the values; the user checks it and presses the button).`))
+  lines.push(...L('answer', `To send the user to an app screen, write a Markdown link to its in-app address instead of describing the way there, e.g. [기록](#/r/<project id>/records), [작업 목록](#/r/<project id>/tasks), one task: #/r/<project id>/k/<task id>, a concept note: #/library/t/<concept id>. [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens the registration form filled in (URL-encode the values; the user checks it and presses the button).`))
   lines.push(...L('answer', `${writeIn(o.lang)}, briefly: result first. Write math as $…$ inside a sentence and $$…$$ on its own lines; the conversation renders them.`))
   return lines
 }

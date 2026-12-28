@@ -141,8 +141,6 @@ const server = spawn(process.execPath, serverArgs(root), {
 })
 const problems = []
 const hangul = []
-/** 제안 한 줄 화면(agent-panel-suggestion-archived · -open)에서 잠시 보관한 예제 대화를 되돌린다 (아래에서 채운다). 어디서 끝나도 부른다 */
-let restoreArchived = async () => {}
 try {
   await waitUp(`${base}api/researches`)
   const { researches } = await (await fetch(`${base}api/researches`)).json()
@@ -196,16 +194,6 @@ try {
   }
   let chat = ''
   let done = ''
-  /** 잠시 보관한 예제 대화 (되돌릴 것) */
-  let archivedDone = ''
-  const archiveDone = async (archived) => {
-    const id = archived ? done : archivedDone
-    if (!id) return
-    const res = await fetch(`${base}api/agent-chats/${id}/archive`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ archived }) }).catch((e) => ({ ok: false, status: e.message }))
-    if (!res.ok) problems.push(`${current}: 예제 대화를 ${archived ? '보관' : '되돌리기'}하지 못함 (${res.status})`)
-    else archivedDone = archived ? id : ''
-  }
-  restoreArchived = () => archiveDone(false)
   /** 대화 안 작업물 카드 그림을 위해 건넨 작업물 (찍은 뒤 지운다) */
   let shotOutputs = []
   let appchat = ''
@@ -227,8 +215,6 @@ try {
   let wasAgain = false
   for (const [name, hash, ui, click] of SCREENS) {
     current = name
-    // 앞 화면이 되돌리지 못하고 끝났으면 여기서 되돌린다
-    if (archivedDone && !(name.startsWith('agent-panel-suggestion-'))) await archiveDone(false)
     const solo = name.endsWith('-solo')
     if (solo !== soloNow) {
       const r = await fetch(`${base}api/multi-device`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ on: !solo }) })
@@ -579,7 +565,7 @@ try {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem('rw-agent-panel-all') }, rid)
       await page.goto('about:blank')
     }
-    if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review' || name.startsWith('agent-panel-suggestion')) {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review') {
       // 나란히: 새 문서로 열어 패널을 닫힌 채 시작하고, 끝난 대화를 연 채로
       await page.goto('about:blank')
       await page.goto(base)
@@ -1112,17 +1098,15 @@ try {
       await page.goto('about:blank')
       await page.route(`${base}api/app/status*`, (route) => route.fulfill({ json: { enabled: true, status } }))
     }
-    if (name.startsWith('agent-panel-suggestion')) {
-      // 대화 칸의 노트 고침 줄 (12/8 #925): 끝난 대화가 고친 노트에 내 문단 제안 하나가 기다리는 것으로 프로젝트의 에이전트 고침 목록을 가로챈다
+    if (name === 'agent-note-open') {
+      // 답 아래 고친 노트의 링크 (12/28): 끝난 대화가 고친 노트에 내 문단 제안 하나가 기다리는 것으로 프로젝트의 에이전트 고침 목록을 가로챈다
+      await page.goto('about:blank')
       const en = options.lang === 'en', file = 'workbench/notes/kempe-recoloring/note.md'
       const suggestion = { id: 'shot-panel-1', key: `note:${rid}:${file}`, target: { kind: 'note', rid, file }, title: en ? 'Kempe recoloring' : 'Kempe 다시 칠하기',
         before: en ? 'Check: five colors remain in every case up to degree 4.' : '확인: 최대 차수 4까지 모든 경우에서 다섯 색이 남는다.',
         after: en ? 'Check: five colors remain in every case up to degree 5 (rerun 10/21).' : '확인: 최대 차수 5까지 모든 경우에서 다섯 색이 남는다 (10/21 다시 계산).',
         reason: en ? 'Result of the rerun up to degree 5' : '차수 5까지 다시 돌린 결과', by: 'claude', at: new Date().toISOString(), chat: done }
-      await page.route(new RegExp(`/api/agent-edits\\?scope=${rid}$`), (route) => route.fulfill({ json: { reviews: [], attempts: [], suggestions: [suggestion] } }))
-      // 보관하지 않은 대화(진행 중, 12/9)는 카드를 그대로 둔다: 한 줄 안내 화면은 그 대화를 잠시 보관한다 (뒤에서 되돌림)
-      if (name !== 'agent-panel-suggestion') await archiveDone(true)
-    }
+      await page.route(new RegExp(`/api/agent-edits\\?scope=${rid}$`), (route) => route.fulfill({ json: { reviews: [], attempts: [], suggestions: [suggestion] } }))    }
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) {
       // 개념노트의 내 문단에 대한 제안 (12/1): 지식의 에이전트 고침 목록을 예제 제안 하나가 든 답으로 가로챈다
       await page.goto('about:blank')
@@ -1295,7 +1279,7 @@ try {
     // 대화 화면: 왼쪽 목록은 대화보다 늦게 와서, 연 대화의 줄이 빠진 채 찍히곤 했다 (11/8)
     // 고르는 중(agent-pick-several · agent-archive-pick)에는 연 줄 표시 대신 고른 줄이 보이기를 기다린다
     if (name === 'agent-pick-several' || name === 'agent-archive-pick') await page.locator('[data-ui="대화 줄"].picked').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 고른 대화 줄 없음`))
-    else if (hash.startsWith('#/agent/') && name !== 'agent-central-other') await page.locator('[data-ui="대화 줄"].on, [data-ui="중앙 대화 줄"].on, [data-ui="작업물 받은편지함 줄"].on, [data-ui="대화 목록 줄"].on, [data-ui="저장소"].on').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 왼쪽 목록에 연 대화 줄 없음`))
+    else if (hash.startsWith('#/agent/') && name !== 'agent-central-other' && name !== 'agent-note-open') await page.locator('[data-ui="대화 줄"].on, [data-ui="중앙 대화 줄"].on, [data-ui="작업물 받은편지함 줄"].on, [data-ui="대화 목록 줄"].on, [data-ui="저장소"].on').filter({ visible: true }).first().waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 왼쪽 목록에 연 대화 줄 없음`))
     // 줄의 글과 오른쪽 링크가 겹치지 않는지 잰다 (12/27 피드백)
     if (name === 'agent-line-link') {
       const over = await page.locator('.ac-line-link').filter({ visible: true }).evaluateAll((links) => links.filter((a) => { const words = a.parentElement?.querySelector('.ac-line-words'); return !words || words.getBoundingClientRect().right > a.getBoundingClientRect().left }).map((a) => a.textContent))
@@ -1626,7 +1610,7 @@ try {
     // 피드백 모드를 켠 채 다음 화면으로 가면 누르기가 모두 피드백 창을 연다: 창을 닫고 모드를 끈다
     if (name === 'feedback-mode-pane') { await page.keyboard.press('Escape'); await page.keyboard.press('Escape') }
     // 패널 자리와 나란히 연 탭을 되돌려 뒤 화면이 같게
-    if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review' || name.startsWith('agent-panel-suggestion')) {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review') {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
@@ -1635,9 +1619,9 @@ try {
     // 열린 메뉴가 뒤 화면에 남지 않게 새 문서로
     if (name.endsWith('agent-review-pass')) await page.goto('about:blank')
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
-    if (name.startsWith('agent-panel-suggestion')) {
+    if (name === 'agent-note-open') {
       await page.unrouteAll({ behavior: 'ignoreErrors' })
-      await archiveDone(false)
+      await page.evaluate((rid) => localStorage.removeItem(`rw-ws-${rid}`), rid)
       await page.goto('about:blank')
     }
     if (name.startsWith('chat-older') || name === 'agent-app-stopped' || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -1748,7 +1732,6 @@ try {
   }
   await browser.close()
 } finally {
-  await restoreArchived().catch(() => {})
   server.kill()
 }
 // 바이트까지 같은 그림은 찍으려던 상태가 안 찍힌 것일 수 있다 (11/29 점검: 앞 화면의 시트 · 칸이 남아 세 쌍이 같았다). 실패가 아니라 알림

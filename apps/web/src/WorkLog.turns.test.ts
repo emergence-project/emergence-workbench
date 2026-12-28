@@ -36,8 +36,39 @@ describe('답 없이 끊긴 차례 (12/27 피드백)', () => {
       expect(names([user(), edit('a.ts'), user(more), edit('b.ts'), text, result]).at(-1)).toBe('answer:a.ts,b.ts')
     }
   })
-  it('끝난 차례 뒤의 오류 줄과 연구 대화는 그대로 둔다', () => {
+  it('끝난 차례 뒤의 오류 줄은 그대로 두고, 연구 대화는 안내를 묶지 않고 고친 노트만 모은다', () => {
     expect(names([user(), text, result, stopped, user(), text, result])).toEqual(['user', 'answer:', 'error', 'user', 'answer:'])
-    expect(names([user(), step, edit('a.md'), stopped], false, false)).toEqual(['user', 'proc', 'edit', 'error'])
+    const { blocks } = chatLog([user(), step, edit('a.md'), stopped], false, false)
+    expect(blocks.map((b) => (b.kind === 'one' ? b.item.kind : b.kind))).toEqual(['user', 'proc', 'error', 'edits'])
+    expect(blocks[3]).toEqual({ kind: 'edits', notes: [{ kind: 'note', file: 'a.md' }] })
+  })
+})
+
+describe('끝난 차례에 고친 노트 (12/28 피드백)', () => {
+  const at = '2026-12-28T02:00:00Z'
+  const user: ChatItem = { kind: 'user', at, text: '써 줘' }
+  const text: ChatItem = { kind: 'text', at, text: '썼습니다' }
+  const result: ChatItem = { kind: 'result', at, ok: true }
+  const edit = (file: string, more: { small?: true; via?: 'command' } = {}): ChatItem => ({ kind: 'edit', at, file, parts: [], added: 1, removed: 0, ...more })
+  const step = (tool: string, summary: string, call?: string): ChatItem => ({ kind: 'step', at, tool, summary, ...(call && { call }) })
+  const notes = (items: ChatItem[]) => chatLog(items).blocks.flatMap((b) => (b.kind === 'answer' ? [b.notes] : []))
+
+  it('연구노트와 개념노트를 하나씩, 차례마다 그 답에 모은다', () => {
+    const items = [user, step('mcp__workbench__concept_edit', 'planar-graph'), step('mcp__workbench__note_edit', 'n/a/note.md'), edit('n/a/note.md'), edit('n/a/note.md'), step('mcp__workbench__concept_edit', 'planar-graph'), text, result, user, text, result]
+    expect(notes(items)).toEqual([[{ kind: 'concept', id: 'planar-graph' }, { kind: 'note', file: 'n/a/note.md' }], undefined])
+    expect(chatLog(items).blocks.some((b) => b.kind === 'one' && b.item.kind === 'edit')).toBe(false)
+  })
+  it('다른 프로젝트의 노트는 도구 줄에서 프로젝트를 찾고, 전의 도구 이름도 센다', () => {
+    expect(notes([user, step('note_edit', 'other · n/b/note.md'), edit('n/b/note.md'), step('edit_concept', 'tree'), text, result]))
+      .toEqual([[{ kind: 'note', file: 'n/b/note.md', rid: 'other' }, { kind: 'concept', id: 'tree' }]])
+  })
+  it('막힌 고침은 세지 않고, 작은 실수와 명령으로 고친 파일은 줄 그대로 둔다', () => {
+    const blocked: ChatItem = { kind: 'blocked', at, tool: 'concept_edit', reason: '막힘', call: 'c1' } as ChatItem
+    expect(notes([user, step('mcp__workbench__concept_edit', 'tree', 'c1'), blocked, text, result])).toEqual([undefined])
+    const { blocks } = chatLog([user, edit('a.md', { small: true }), edit('b.py', { via: 'command' }), text, result])
+    expect(blocks.filter((b) => b.kind === 'one' && b.item.kind === 'edit')).toHaveLength(2)
+  })
+  it('도는 차례의 고침은 줄 그대로', () => {
+    expect(chatLog([user, edit('a.md')]).blocks.map((b) => (b.kind === 'one' ? b.item.kind : b.kind))).toEqual(['user', 'edit'])
   })
 })
