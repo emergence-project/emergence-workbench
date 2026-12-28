@@ -948,6 +948,10 @@ export const PHONE_SCREENS = [
   // 답할 것이 빈 두 화면 (12/28): 그 화면에 오는 것만 안내한다 (turns-empty.mjs)
   ['phone-turns-empty', '#/turns', '내 차례'],
   ['phone-feedback-turns-empty', '#/feedback', '내 차례', '[data-ui="폰 피드백 보기"] button:first-child'],
+  // 피드백과 기록을 읽지 못한 때 (12/28): 읽지 못함 알림도 그 화면에 오는 것만 말한다
+  ['phone-home-unread', '#/', '홈의 답할 것'],
+  ['phone-turns-unread', '#/turns', '내 차례'],
+  ['phone-feedback-turns-unread', '#/feedback', '내 차례', '[data-ui="폰 피드백 보기"] button:first-child'],
   // 저장소 쪽의 긴 파일 (12/15 피드백 21:43): 글은 아래 탭 위에서 끝나고 칸 안에서 스크롤한다
   ['phone-files', '#/r/{rid}/repo', '파일 미리 보기'],
   ['phone-knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
