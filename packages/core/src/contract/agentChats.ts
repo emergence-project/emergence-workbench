@@ -9,6 +9,7 @@ import { FEEDBACK_MISSES } from '../feedback-lessons.js'
 import { FEEDBACK_VERDICTS } from './feedback.js'
 import { WorkLinks } from './agentWork.js'
 import { CLOUDS } from './agentCloud.js'
+import { OPEN_PICK } from './openPick.js'
 export * from './agentChatsItems.js'
 import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, AgentId, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText, SendCardText } from './agentChatsItems.js'
 // ---------- 요청 ----------
@@ -415,6 +416,8 @@ export const CentralOpenBody = z.object({
   overlapOk: z.boolean().optional(),
   /** 중앙의 작업 목록에서 맡기는 줄의 id (12/27, 명세 127): 앱이 연 대화를 그 줄에 잇는다. 자리를 기다리면 열릴 때 잇는다 */
   work: z.string().trim().min(1).max(20).optional(),
+  /** 앱 고치기 · 프로젝트 작성만: 사용자가 지시한 에이전트 · 모델 · 노력 (12/28). 피드백은 앞서 맡은 대화에 이어 보낼 수 있어 받지 않는다 */
+  ...OPEN_PICK,
 }).strict()
 export const CentralSendBody = z.object({ id: z.string(), text: z.string().trim().min(1).max(20000) }).strict()
 export const CentralCloseBody = z.object({ id: z.string(), summary: z.string().trim().min(1).max(2000) }).strict()

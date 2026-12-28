@@ -8,6 +8,7 @@ import { FilesCommitted } from '@rw/core/contract/agentChats'
 import { InfoAsked, InfoPatch } from '@rw/core/contract/projectInfoCard'
 import { TopicAsked, TopicChange } from '@rw/core/contract/topicCard'
 import type { Text } from './mcp.js'
+import { PICK_INPUT } from './openPick.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
@@ -158,6 +159,7 @@ export function registerTalkTools(server: McpServer, post: (url: string, payload
       task: z.string().max(20000).optional().describe('What to do: the user\'s own words, then the context it needs. With taskId: only what you add to the task file; omit it when there is nothing to add'),
       taskId: z.string().optional().describe('Id of an existing task to hand over (task_list)'),
       work: z.string().max(20).optional().describe('Id of the item in your work list (work_note, e.g. w3) this hands over: the app links the conversation to it and shows its real state there'),
+      ...PICK_INPUT,
     },
     annotations,
   }, async (a) => {

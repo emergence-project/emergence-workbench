@@ -94,12 +94,28 @@ const stepRun = (steps: Extract<ChatItem, { kind: 'step' }>[]): string => {
   return `tools ×${steps.length} (${[...by].map(([t, n]) => `${t} ${n}`).join(', ')}); last: ${flat(last.summary, 160)}`
 }
 
+/** 격리하지 못한 까닭 (codexBox.ts). 화면의 기본정보(AgentChatInfo.tsx unboxedText)와 같은 뜻 */
+const UNBOXED: Record<NonNullable<Chat['unboxed']>, string> = {
+  version: 'this Codex version was not tested',
+  config: 'the work folder has Codex settings (.codex)',
+  login: 'the git settings hold a sign-in for a remote repository',
+  mcp: 'other MCP servers in the Codex settings could not be turned off',
+  check: 'the blocking could not be confirmed',
+}
+/** 기본정보의 「격리」 칸 (12/28 피드백). 값은 에이전트를 켤 때 정해져, 쉬는 대화의 것은 지금 앱의 결과가 아닐 수 있다 */
+function isolationLine(c: Chat): string {
+  if (c.cloud) return 'isolation: a separate computer in the cloud'
+  if (c.isolated === undefined) return `isolation: unknown (${c.machine ? 'another computer does not share it' : 'its agent has not started yet'})`
+  return `isolation: ${c.isolated ? 'isolated' : `not isolated${c.unboxed ? ` (${UNBOXED[c.unboxed]})` : ''}`}, as of the last start of its agent`
+}
+
 /** 대화 하나를 중앙이 읽을 몇 줄로 (머리 + 마지막 n 묶음). last 0 = 머리만 */
 export function chatDigest(c: Chat, last: number, now = new Date()): string {
   const head = [
     `${c.id} · "${c.title}" · project ${c.rid}${c.scope.kind === 'app' ? ` (app fix${c.scope.app ? ` of ${c.scope.app}` : ''})` : ''} · ${c.agent} ${c.model}/${c.effort} · mode ${c.mode}`,
     `state ${c.state}${c.wait ? ` (waits on ${c.wait})` : ''}${c.archived ? ' · archived' : ''}${c.machine ? ` · on ${c.machine}` : ''} · updated ${ago(c.updated, now)}${c.since ? ` · working since ${ago(c.since, now)}` : ''}`,
   ]
+  head.push(isolationLine(c))
   if (c.waiting) head.push(`waiting for: ${c.waiting.kind}: ${flat(c.waiting.text, 300)}`)
   if (c.branch || c.pr || c.merged) head.push(`branch ${c.branch ?? '-'}${c.pr ? ` · PR #${c.pr.number}` : ''}${c.merged ? ` · merged ${c.merged.slice(0, 7)}${c.shipped ? ' (in the running app)' : ''}` : ''}`)
   if (c.parent) head.push(`opened by central ${c.parent}`)
@@ -233,7 +249,7 @@ export function registerCentralReadTools(server: McpServer, get: (url: string) =
 export function registerChatReadTool(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
   server.registerTool('chat_read', {
     title: 'Read one conversation',
-    description: 'Read one conversation instead of calling the app API with curl: its state, what it waits on (open permission, plan and mockup cards in full), branch, pull request, to-dos, context use, background jobs, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). Works for any conversation on this computer or synced from another (ids from chat_list all: true; in the central conversation also its sub-conversations from chat_list). last: 0 gives the head only. Long text is cut; keys, tokens and emails are hidden.',
+    description: 'Read one conversation instead of calling the app API with curl: its agent and model, its state, whether its commands are isolated (and why not), what it waits on (open permission, plan and mockup cards in full), branch, pull request, to-dos, context use, background jobs, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). Works for any conversation on this computer or synced from another (ids from chat_list all: true; in the central conversation also its sub-conversations from chat_list). last: 0 gives the head only. Long text is cut; keys, tokens and emails are hidden.',
     inputSchema: {
       id: z.string().describe('Conversation id (e.g. 2026-12-01-1a2b3c4d)'),
       last: z.number().int().min(0).max(40).optional().describe('How many last entries (default 10, at most 40; 0 = head only)'),
@@ -273,7 +289,7 @@ export function registerProjectChatTools(server: McpServer, get: (url: string) =
   })
   server.registerTool('chat_read', {
     title: 'Read a conversation of this project',
-    description: 'Read one earlier conversation of this project by id from chat_list: its state, branch, to-dos and summary, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). last: 0 gives the head only. Conversations of other projects are refused. Long text is cut; keys, tokens and emails are hidden.',
+    description: 'Read one earlier conversation of this project by id from chat_list: its state, isolation, branch, to-dos and summary, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). last: 0 gives the head only. Conversations of other projects are refused. Long text is cut; keys, tokens and emails are hidden.',
     inputSchema: {
       id: z.string().describe('Conversation id from chat_list'),
       last: z.number().int().min(0).max(40).optional().describe('How many last entries (default 10, at most 40; 0 = head only)'),

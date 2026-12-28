@@ -16,6 +16,7 @@ import { oneLine } from './agentCentralDigest.js'
 import { AskedChats } from './agentAsked.js'
 import { CC_COMMAND } from './agentPrompts.js'
 import { t } from './i18n.js'
+import { pickOf } from './openPick.js'
 import { quietPost, TalkLedger, type TalkAsk, type TalkPost } from './talkLedger.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -160,7 +161,8 @@ export abstract class TalkChats extends AskedChats {
 
   /**
    * 주 대화의 chat_open: 그 대화의 프로젝트에 하위 대화를 연다. 하위 대화는 열지 못한다 (세 층이 생기지 않게).
-   * taskId면 있는 작업을 넘긴다 (12/26): 연 대화가 그 작업을 맡고, 목표 · 완료 조건 · 계획 · 참고 자료는 작업 파일에서 읽는다
+   * taskId면 있는 작업을 넘긴다 (12/26): 연 대화가 그 작업을 맡고, 목표 · 완료 조건 · 계획 · 참고 자료는 작업 파일에서 읽는다.
+   * agent · model · effort는 길(routes/agentCentral.ts)이 openPick으로 확인한 값이다 (12/28)
    */
   openByMain(id: string, b: KidOpenBody): KidOpened {
     const c = this.talker(id), l = this.ledgerOf()
@@ -169,12 +171,12 @@ export abstract class TalkChats extends AskedChats {
     const task = b.taskId ? this.kidTask?.(c.rid, b.taskId) : undefined
     if (b.taskId && !task) throw new WorkbenchError(409, t('이 앱에서는 작업을 넘길 수 없습니다', 'Tasks cannot be handed over in this app'))
     if (b.work) this.checkWork(c, b.work)
-    const title = b.title ?? task?.title ?? '', words = b.task ?? ''
+    const title = b.title ?? task?.title ?? '', words = b.task ?? '', pick = pickOf(b)
     const root = l.root(c.id)
-    if (!l.reserve(root, 1)) { this.limited(c, root, { from: c.id, title, text: words, ...(b.taskId && { taskId: b.taskId }), ...(b.work && { work: b.work }) }); return { result: 'limit', title } }
+    if (!l.reserve(root, 1)) { this.limited(c, root, { from: c.id, title, text: words, ...(b.taskId && { taskId: b.taskId }), ...(b.work && { work: b.work }), ...pick }); return { result: 'limit', title } }
     const prompt = task ? [task.prompt, ...(words ? [`The main conversation adds:\n\n${words}`] : [])].join('\n\n') : words
     let made: Chat
-    try { made = this.create({ rid: c.rid, text: [words, task?.shown].filter(Boolean).join('\n\n') || title, title, scope: { kind: 'project' }, write: 'notes' }, {}, openPrompt(c, prompt)) } catch (e) { l.refund(root, 1); throw e }
+    try { made = this.create({ rid: c.rid, text: [words, task?.shown].filter(Boolean).join('\n\n') || title, title, scope: { kind: 'project' }, write: 'notes', ...pick }, {}, openPrompt(c, prompt)) } catch (e) { l.refund(root, 1); throw e }
     task?.held(made.id, made.agent)
     const kid = this.must(made.id), first = kid.items.find((it): it is UserItem => it.kind === 'user')
     if (first) { first.relayed = true; first.from = { id: c.id, title: c.title, what: 'open' }; delete first.point }
@@ -214,7 +216,7 @@ export abstract class TalkChats extends AskedChats {
       const from = this.chats.get(x.from)
       if (!from || this.gone(from)) continue
       // 그사이 사용자가 그 대화에 말했으면 그 대화는 제 예산을 쓴다
-      try { if (x.to) this.message(x.from, { kind: 'ask', to: x.to, text: x.text }); else this.openByMain(x.from, { title: x.title, task: x.text, ...(x.taskId && { taskId: x.taskId }), ...(x.work && { work: x.work }) }) } catch { /* 하나가 안 되어도 나머지는 보낸다 */ }
+      try { if (x.to) this.message(x.from, { kind: 'ask', to: x.to, text: x.text }); else this.openByMain(x.from, { title: x.title, task: x.text, ...(x.taskId && { taskId: x.taskId }), ...(x.work && { work: x.work }), ...pickOf(x) }) } catch { /* 하나가 안 되어도 나머지는 보낸다 */ }
     }
     return wireOf(c)
   }
