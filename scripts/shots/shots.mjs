@@ -720,6 +720,7 @@ try {
       })
     }
     if (name === 'agent-handed' && done) await showHanded(page, done)
+    if (name === 'agent-origin-feedback' && appchat) await showFromFeedback(page, appchat)
     if ((name === 'agent-ask-dock' || name === 'agent-ask-protected') && done) {
       // 입력란 위 답할 카드 (11/30 시안 2절 안 A): 끝난 대화에 답할 허락 카드 3개(긴 명령 하나)가 있는 것처럼 대화 응답만 바꾼다. protected는 보호 경로 카드 하나 (12/27)
       await page.goto('about:blank') // 바로 앞 agent-background와 같은 주소라 새 문서로 열어야 대화를 다시 받는다
@@ -1693,7 +1694,7 @@ try {
     if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name.startsWith('agent-guide-card') || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('agent-cloud-') || name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-origin-feedback' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo' || name === 'note-heading-record') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
@@ -1837,6 +1838,18 @@ async function firstPageDrawn(page) {
     // A newly mounted or freshly sized canvas is still transparent; a white fill alone is not a page.
     return pixels?.some((alpha, i) => i % 4 === 3 && alpha > 0 && Math.min(pixels[i - 3] ?? 255, pixels[i - 2] ?? 255, pixels[i - 1] ?? 255) < 240)
   }, undefined, { timeout: 10_000, polling: 250 })
+}
+
+/** 피드백 대화의 기본정보 (12/28): 예제 앱 고치기 대화의 응답에 맡은 피드백(예제의 항목)과 중앙을 더한다. 연 곳은 피드백 하나만 보인다 */
+async function showFromFeedback(page, id) {
+  await page.goto('about:blank')
+  await page.route(/\/api\/agent-chats\//, async (route) => {
+    const url = new URL(route.request().url())
+    if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(id)}`)) return route.fallback()
+    const res = await route.fetch()
+    const body = await res.json().catch(() => null)
+    return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, feedback: '2026-10-04 14:30 홈 › 프로젝트 카드', parent: 'shot-central' } } : body })
+  })
 }
 
 /** 다른 에이전트에 넘긴 대화 (명세 137): 묻지 않고 남겨 둔 카드 · 넘긴 줄 · 상태. 끝난 대화의 응답만 바꾼다 */

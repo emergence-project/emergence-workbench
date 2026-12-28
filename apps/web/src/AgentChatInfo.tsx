@@ -7,7 +7,8 @@ import { go } from './router'
 import { inBackground, inCloud } from './agentSeen'
 import { cloudLine, cloudName } from './cloudName'
 import { useChatAccount } from './ClaudeAccountsSettings'
-import { ChatOrigin, hasRecords, useChatRecords } from './ChatRecords'
+import { chatKindName, ChatOpenedFrom } from './ChatOrigin'
+import { hasRecords, useChatRecords } from './ChatRecords'
 import { inProject } from './RelatedLinks'
 import { costName, stateName, useChat, useProjects } from './AgentChatParts'
 import { PlaceMark, placeName } from './PlaceMark'
@@ -39,7 +40,7 @@ import { IconButton, TextButton } from './parts/Button'
 
 /**
  * 「이 대화」 칸 맨 위 「기본정보」 (11/30 시안 chat-screen 1절 안 C: 대화 머리의 둘째 줄을 여기로, 문서 정보 칸과 같은 양식):
- * 담당 영역(12/1 피드백: 에이전트가 고칠 수 있는 곳과 읽기만 하는 곳) · 종류(직접 연 대화 · 기록의 질문 · 지시 · 중앙, 중앙의 하위 대화면 「중앙의 하위 대화 ›」) · 상태 · PR · CI(12/23, AgentChatCi.tsx) · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더 · 링크(12/28, copyChatLink.ts)
+ * 담당 영역(12/1 피드백: 에이전트가 고칠 수 있는 곳과 읽기만 하는 곳) · 종류 · 연 곳(12/28, ChatOrigin.tsx) · 상태 · PR · CI(12/23, AgentChatCi.tsx) · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더 · 링크(12/28, copyChatLink.ts)
  */
 export function ChatBasic({ chat }: { chat: Chat }) {
   const projects = useProjects()
@@ -53,8 +54,8 @@ export function ChatBasic({ chat }: { chat: Chat }) {
       <h3>{t('기본정보', 'Basic info')}</h3>
       <dl className="ac-info-list">
         <ChatArea chat={chat} projects={projects} topics={topics} />
-        <dt>{t('종류', 'Kind')}</dt><dd>{chat.rid === CENTRAL_RID ? t('중앙', 'Central') : <ChatOrigin chat={chat} />}
-          {chat.parent && <> · <TextButton data-ui="중앙 작업 현황으로" data-tip={t('중앙의 작업 현황에서 다른 작업과 함께 보기', 'See it with the other handed-off work in Central')} onClick={() => go({ page: 'agent', id: chat.parent })}>{t('중앙의 하위 대화 ›', 'Central sub-conversation ›')}</TextButton></>}</dd>
+        <dt>{t('종류', 'Kind')}</dt><dd data-ui="대화 종류">{chatKindName(chat)}</dd>
+        <ChatOpenedFrom chat={chat} />
         <dt>{t('상태', 'State')}</dt><dd>{cloud ? cloud.state === 'enter' ? t('터미널에서 Enter를 기다리는 중', 'Waiting for Enter in the terminal') : inCloud(chat) ? t('클라우드에서 일하는 중', 'Working in the cloud') : t('결과 확인 전', 'Result not checked yet') : stateName(chat)} · {relativeTime(Date.parse(chat.updated))}{inBackground(chat) && <span data-ui="대화 백그라운드 명령"> · {t(`백그라운드 명령 ${chat.tasks}개`, `${chat.tasks} background command${chat.tasks! > 1 ? 's' : ''}`)}</span>}{chat.archived && <span className="muted"> · {t('보관함', 'Archived')}</span>}{chat.handedTo && <> · <TextButton data-ui="넘겨받은 대화로" onClick={() => go({ page: 'agent', id: chat.handedTo })}>{t('이어서 하는 대화 ›', 'Conversation that continues ›')}</TextButton></>}</dd>
         {chat.spec && <><dt>{t('맡은 명세', 'Spec')}</dt><dd><SpecLink path={chat.spec} sm={false} /></dd></>}
         {chat.pr && <><dt>PR</dt><dd className="ac-info-out"><TextButton data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">#{chat.pr.number}</TextButton>
