@@ -12,6 +12,7 @@ import { writePlace } from './agentPlaces.js'
 import type { DocNow } from './appDocs.js'
 import { approvedLine, DOC_PR, savedLine, sha256 } from './approvedText.mjs'
 import type { AppWork } from './appWorktree.js'
+import { prView } from './ghRest.js'
 import { gitBuffer, git, GIT_TIMEOUT } from './git.js'
 import type { Gh } from './appWorktreeTidy.js'
 import { writeIn } from './gitBox.js'
@@ -47,6 +48,8 @@ export const Job = z.object({
   lock: z.object({ on: z.boolean(), paths: z.array(z.string()) }).nullable().default(null),
   /** PR을 보는 사이를 벌리는 데 쓴다: 이 상태가 된 때 · 마지막으로 본 때 · 이레가 지나 그만 봄 */
   since: z.string().default(''), looked: z.string().default(''), stopped: z.boolean().default(false),
+  /** 「다시 시도」: ask = 떨어진 검사가 있으면 다시 돌린다, 시각 = 그때 다시 돌렸다, no = 다시 돌리지 못했다 */
+  rerun: z.string().default(''),
 })
 export type Job = z.infer<typeof Job>
 export const Store = z.object({ jobs: z.array(Job), /** 할 일 · 답을 맡은 대화: 할 일 id나 글의 경로 → 대화 id */ takes: z.record(z.string(), z.string()), /** 명세 → main에서 마지막으로 본 승인 줄. 대화에서 말로 한 승인을 한 번만 알리는 데 쓴다 (appDocsWrite.ts spoken). 없으면 아직 본 적이 없다 */ approved: z.record(z.string(), z.string()).optional(), /** 대화의 초안에 한 승인: 글 → 누른 때 다섯 칸의 해시. 그 글이 main에 들어오면 앱이 기록을 적고 지운다 (appDocsWrite.ts recordTold) */ told: z.record(z.string(), z.string()).optional() })
@@ -64,7 +67,7 @@ export interface DocChats {
 export const jobTitle = (cur: DocNow): string => (cur.doc ? (typeof cur.doc.title === 'string' ? cur.doc.title : cur.doc.title.ko) : cur.path)
 /** 새로 한 일 하나. cur = 이름을 가져올 글 */
 export const newJob = (at: Pick<Job, 'id' | 'dir' | 'branch' | 'at'>, p: string, cur: DocNow | null, o: { locked: boolean; chat: string | null }): Job => ({
-  ...at, path: p, from: cur?.source?.id ?? null, title: cur ? jobTitle(cur) : p, locked: o.locked, files: {}, state: 'queued', did: [], lines: [], permits: [], notes: [], pushed: null, pr: null, error: null, chat: o.chat, landed: false, saved: [], approved: {}, pressed: {}, judged: {}, opened: null, lock: null, since: '', looked: '', stopped: false,
+  ...at, path: p, from: cur?.source?.id ?? null, title: cur ? jobTitle(cur) : p, locked: o.locked, files: {}, state: 'queued', did: [], lines: [], permits: [], notes: [], pushed: null, pr: null, error: null, chat: o.chat, landed: false, saved: [], approved: {}, pressed: {}, judged: {}, opened: null, lock: null, since: '', looked: '', stopped: false, rerun: '',
 })
 
 /** 앱이 견준 결과나 확인한 결과를 적는 일: 사용자가 한 것이 아니라 잃을 말이 없다 */
@@ -141,6 +144,8 @@ const gapOf = (age: number) => (age < 30 * MIN ? 0 : age < DAY ? 10 * MIN : HOUR
 export const STOP = 7 * DAY
 /** 화면을 열 때마다 GitHub에 묻지 않게 하는 사이 */
 export const LOOK_GAP = 15_000
+/** 검사를 다시 돌린 뒤 GitHub가 앞의 실패를 아직 답할 수 있는 동안: 그 답으로 다시 막지 않는다 */
+export const RERUN_WAIT = 2 * MIN
 export const sinceOf = (j: Job) => Date.parse(j.since || j.at)
 /** 지금 PR을 볼 때인가 */
 export const isDue = (j: Job, now: number) => !j.stopped && (!j.looked || now - Date.parse(j.looked) >= gapOf(now - sinceOf(j)))
@@ -405,7 +410,7 @@ export interface Keep { title: string; records: string[]; /** 잠금을 푸는 P
 /** 합친 커밋에 적을 제목과 글. keep이 있으면 PR의 설명에서 기록의 줄을 빼고 그 일의 기록만 다시 붙인다: 맡은 대화가 지웠거나 바꾼 기록을 믿지 않는다 */
 export async function keptWords(gh: Gh, root: string, number: number, title: string, keep?: Keep): Promise<{ title: string; body: string[] }> {
   if (!keep) return { title, body: [] }
-  const { body } = z.object({ body: z.string() }).parse(JSON.parse(await gh(root, ['pr', 'view', String(number), '--json', 'body'])))
+  const { body } = z.object({ body: z.string() }).parse(await prView(gh, root, number, 'body'))
   return { title: title.startsWith(DOC_PR) ? title : keep.title, body: ['--body', [...body.split(/\r?\n/).filter((l) => !isRecord(l)), '', ...keep.records].join('\n').trim()] }
 }
 export const keepOf = (j: Job): Keep => ({ title: titleOf(j), records: recordsOf(j), ...(j.lock && !j.lock.on && { byHand: true }) })

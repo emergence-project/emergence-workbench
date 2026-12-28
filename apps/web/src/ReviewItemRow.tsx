@@ -1,16 +1,20 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { claimLinks } from '@rw/core'
 import { isInfo } from '@rw/core/contract/conceptInfo'
 import { useEffect, useMemo, useState, type ReactNode, type Ref } from 'react'
-import { agentEditsApi, commentsApi, type EditSuggestion } from './api'
+import { agentEditsApi, commentsApi, type CommentTo, type EditSuggestion } from './api'
+import { useChatList } from './AgentChatParts'
 import { openChatInSidebar } from './agentPanelOpen'
 import { ClaimSources } from './ClaimSources'
+import { ReplyBox, WaitingLine } from './CommentReceiver'
+import { openCommentChat } from './commentSpot'
+import type { Receiver } from './commentTo'
 import { bumpPending, load } from './Comments'
 import { InfoEdit, InfoText } from './ConceptInfoDiff'
 import { onlySpacing } from './diffPaint'
 import { changedRuns } from './diffWeave'
 import { answerText, talksOf, talkTurn, talkWhen } from './editTalk'
-import { hunkAt, type ReviewItem } from './reviewItems'
+import { hunkAt, newText, type ReviewItem } from './reviewItems'
 import { useHunkDraft } from './hunkEdit'
 import { plural, t } from './i18n'
 import { Icon } from './icons'
@@ -18,6 +22,8 @@ import { MemoText } from './memo'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { CardThread } from './parts/Card'
 import { ComposeBox } from './parts/Conversation'
+import { AppNotes } from './RecordThread'
+import { withAppNotes } from './appNotes'
 import { AgentTag, UserTag } from './parts/NameTag'
 import { Tag } from './parts/Tag'
 import { qk } from './queries'
@@ -28,12 +34,13 @@ import { localStamp, shortStamp } from './taskView'
 
 const when = (iso: string) => shortStamp(localStamp(Date.parse(iso)))
 
-/** 제안 아래에 이어지는 말 하나. app = 앱이 남긴 알림 */
-interface Say { me?: boolean; by?: string; at: string; text: string; app?: boolean }
+/** 제안 아래에 이어지는 말 하나. app = 앱이 남긴 알림, chat = 답한 대화(id), key = 대화에서 그 댓글을 찾는 열쇠, waits = 아직 읽지 않은 댓글이 간 대화 */
+interface Say { me?: boolean; by?: string; at: string; text: string; app?: boolean; chat?: string; key?: string; waits?: string }
 
 /** 바뀐 낱말만. 절반 넘게 바뀌었거나 새로 넣은 · 지운 문단이면 두 글을 위아래로 보이고, 본문에서도 보이는 것은 몇 줄로 줄인다 */
 function ChangedWords({ x, draw, inBody }: { x: ReviewItem; draw: Draw; inBody: boolean }) {
-  const { before, after } = x, tex = x.target.kind === 'note' && x.target.file.endsWith('.tex')
+  // 개념노트의 새 글은 붙을 자리의 문단 없이 그 글만, 줄이지 않고 보인다: 여기서 읽고 승인한다 (12/28)
+  const added = newText(x.s), before = added === undefined ? x.before : '', after = added ?? x.after, tex = x.target.kind === 'note' && x.target.file.endsWith('.tex')
   const view = useMemo(() => {
     if (isInfo(before) || isInfo(after) || typeof document === 'undefined') return null
     const plain = (md: string) => { const el = document.createElement('pre'); el.textContent = md; return el }
@@ -50,7 +57,7 @@ function ChangedWords({ x, draw, inBody }: { x: ReviewItem; draw: Draw; inBody: 
     {r.ins && <span className="rv-ins" dangerouslySetInnerHTML={{ __html: r.ins }} />}
   </span>)}</div>
   if (view.runs) return <p className="ae-none">{onlySpacing(before, after) ? t('띄어쓰기 · 줄바꿈만 바뀜', 'Only spacing or line breaks changed') : t('글은 같고 모양만 바뀜', 'Same text, only the formatting changed')}</p>
-  return <div className={`rvp-both${inBody ? ' is-cut' : ''}`}>
+  return <div className={`rvp-both${inBody && added === undefined ? ' is-cut' : ''}`}>
     {view.del && <div className={`ob-md rvp-del${tex ? ' is-tex' : ''}`} dangerouslySetInnerHTML={{ __html: view.del }} />}
     {view.ins && <div className={`ob-md rvp-ins${tex ? ' is-tex' : ''}`} dangerouslySetInnerHTML={{ __html: view.ins }} />}
   </div>
@@ -62,16 +69,22 @@ function useEditTalk(x: ReviewItem): { says: Say[]; waiting: boolean; can: boole
   // 기록 파일이 아직 없으면(404) 물은 것이 없다
   const records = useQuery({ queryKey: qk.editTalk(rid, target), queryFn: () => commentsApi(rid).read(target).then((f) => f.comments.filter((c) => c.edit), () => []), enabled: !!rid && !!target }).data
   return useMemo(() => {
-    const talks = x.edit && records ? talksOf(x.edit.h, records) : []
+    const talks = x.edit && records ? talksOf(x.edit.h, records) : [], asked = new Map(x.edit?.rv.asked?.map((a) => [a.id, a]))
+    const last = talks.at(-1)
     return {
-      can: !!rid && !!target, waiting: talkTurn(talks) === 'agent',
-      says: talks.flatMap((c): Say[] => [{ me: true, at: talkWhen(c.id), text: c.body }, ...c.answers.map((a): Say => (a.by === '앱' ? { app: true, at: '', text: a.body }
-        : a.by === '사용자' ? { me: true, at: talkWhen(a.at), text: a.body } : { by: a.by, at: talkWhen(a.at), text: answerText(a.body) }))]),
+      // 고른 대화로 간 댓글은 답을 기다리는 동안에도 이어 쓸 수 있다: 그 대화의 다음 차례에 함께 읽힌다 (12/28)
+      can: !!rid && !!target, waiting: talkTurn(talks) === 'agent' && !(last && asked.has(last.id)),
+      says: talks.flatMap((c): Say[] => {
+        const to = asked.get(c.id), from = to && { chat: to.chat.id, key: c.id }
+        return [{ me: true, at: talkWhen(c.id), text: c.body, key: c.id, ...(c.state === '대기' && to && (to.waiting ? { waits: to.chat.id } : { chat: to.chat.id })) },
+          ...c.answers.map((a): Say => (a.by === '앱' ? { app: true, at: '', text: a.body }
+            : a.by === '사용자' ? { me: true, at: talkWhen(a.at), text: a.body } : { by: a.by, at: talkWhen(a.at), text: answerText(a.body), ...from }))]
+      }),
     }
   }, [x.edit, records, rid, target])
 }
 
-const SayHead = ({ s }: { s: Say }) => <div className="kcard-thread-head">{s.me ? <UserTag /> : <AgentTag by={s.by ?? t('에이전트', 'Agent')} />}<span>{s.at}</span></div>
+const SayHead = ({ s, link }: { s: Say; link?: ReactNode }) => <div className="kcard-thread-head">{s.me ? <UserTag /> : <AgentTag by={s.by ?? t('에이전트', 'Agent')} />}<span>{s.at}</span>{link}</div>
 
 /** 왼쪽 「수정 검토」 화면의 줄 (12/28 사용자가 고른 시안): 번호 대신 절 이름, 바뀐 낱말 대신 문단(body)이 왼쪽에, 이유와 단추는 오른쪽에 */
 export interface PageRow {
@@ -89,8 +102,8 @@ export interface PageRow {
  * 「수정 검토」 칸의 제안 하나 (12/27 사용자가 고른 시안): 번호 · 바뀐 낱말 · 에이전트의 이유가 첫 댓글이고, 주고받은 말은 「ㄴ」로 이어진다.
  * 단추는 어느 제안이나 같은 차례다: 댓글 · 수정 · 거절 · 승인. 누르면 본문의 그 자리로 간다. page를 주면 왼쪽 「수정 검토」 화면의 두 칸 줄이다
  */
-export function ReviewItemRow({ x, n, page, scope, on, applied, draw, inBody, bodyShown, busy, chat, onPick, onDecide, onSent, itemRef }: {
-  x: ReviewItem; n?: number; page?: PageRow; scope: string; on: boolean
+export function ReviewItemRow({ x, n, label, page, scope, on, applied, draw, inBody, bodyShown, busy, chat, onPick, onDecide, onSent, itemRef }: {
+  x: ReviewItem; n?: number; /** 번호 옆의 이름: 다른 제안이 이름만으로 접혀 있을 때 */ label?: string | undefined; page?: PageRow; scope: string; on: boolean
   /** 「노트에 반영됨」 태그를 여기에 둔다 (묶음 머리가 보이면 머리에) */
   applied: boolean
   draw: Draw
@@ -102,7 +115,7 @@ export function ReviewItemRow({ x, n, page, scope, on, applied, draw, inBody, bo
   /** onDecide가 돌려주는 글 = 정하지 못한 까닭 */
   onPick(): void; onDecide(take: boolean, text?: string): Promise<string | null>; onSent(): void; itemRef: Ref<HTMLElement>
 }) {
-  const d = hunkAt(x)
+  const d = hunkAt(x), client = useQueryClient()
   const edit = useHunkDraft(d.rv, d.h, 'edit'), ask = useHunkDraft(d.rv, d.h, 'ask'), talk = useEditTalk(x)
   const [opinion, setOpinion] = useState(() => (x.s && opinions.get(x.s.id)) ?? '')
   /** 의견을 보낸 뒤 목록이 revising을 알려 오기 전까지: 서버가 답한 그 제안 */
@@ -121,20 +134,41 @@ export function ReviewItemRow({ x, n, page, scope, on, applied, draw, inBody, bo
   const now = x.s && revisingNow(x.s, sent)
   const revising = !!now?.revising, stop = busy || sending
   const write = (v: string) => { if (!x.s) { ask.write(v); return } if (v) opinions.set(x.s.id, v); else opinions.delete(x.s.id); setOpinion(v) }
-  const send = async () => {
+  /** 이 댓글의 받을 대화로 고른 것 (12/28): 보내면 다시 처음 값으로 */
+  const [picked, setPicked] = useState<Receiver | null>(null)
+  const rows = useChatList().data?.chats
+  const chatOf = (id: string) => rows?.find((c) => c.id === id)
+  /** 받은 대화로 가는 링크: 그 대화의 이 댓글 자리를 연다 */
+  const toChat = (id: string, label: string, key?: string) => { const c = chatOf(id); return c && <TextButton type="button" sm data-ui="댓글의 대화" title={c.title} onClick={() => openCommentChat(c, key)}><span className="cr-name">{label || c.title}</span> ›</TextButton> }
+  const openIt = t('대화 보기', 'Open conversation')
+  /** 「새 대화로 바꾸기」: 아직 읽지 않은 댓글을 거두고 글을 입력란에 되돌려, 새 대화의 모델을 고르고 보내게 한다 */
+  const takeBack = async (which: { suggestion: string } | { key: string; record: string }) => {
+    setSending(true); setFail(null)
+    try {
+      const back = await agentEditsApi.withdrawComment(which)
+      setSent(null); setPicked('new'); setOpen(true)
+      write([back.text, text.trim()].filter(Boolean).join('\n\n'))
+      if (place) { void load(place.rid, place.target.target, true); bumpPending() }
+      onSent()
+    } catch (e) { setFail(e instanceof Error ? e.message : String(e)) } finally { setSending(false) }
+  }
+  const send = async (to?: CommentTo) => {
     const say = text.trim()
     if (!say) return
     setSending(true); setFail(null)
+    const more = { ...(to && { to }), ...(n && { n }) }
     try {
       if (x.s) {
-        const r = await agentEditsApi.sendOpinion(x.s.id, say)
+        const r = await agentEditsApi.sendOpinion(x.s.id, say, more)
         // 의견을 기록에도 남겼으면 다시 읽는다 (12/8 #928)
         if (r.file && place) { void load(place.rid, place.target.target, true); bumpPending() }
         write(''); setSent(r.suggestion)
       } else {
-        await agentEditsApi.discuss(d.rv.key, x.edit!.rv.hash, d.h.id, '수정', say)
+        await agentEditsApi.discuss(d.rv.key, x.edit!.rv.hash, d.h.id, '수정', say, more)
         ask.close()
       }
+      setPicked(null)
+      if (to && 'new' in to) void client.invalidateQueries({ queryKey: qk.agentChats })
       onSent()
     } catch (e) { setFail(e instanceof Error ? e.message : String(e)) } finally { setSending(false) }
   }
@@ -178,16 +212,20 @@ export function ReviewItemRow({ x, n, page, scope, on, applied, draw, inBody, bo
   const talks = <>
       {(open || replies.length > 0) && <CardThread>
         {!open && <button type="button" className="kcard-thread-line" data-ui="답변 펼치기" onClick={() => setOpen(true)}>{t(`답변 ${replies.length}`, plural(replies.length, 'reply', 'replies'))} ›</button>}
-        {open && replies.map((s, i) => s.app
+        {open && withAppNotes(replies, (s) => !!s.app, (s) => !s.app && !s.me).map(({ item: s, notes }, i) => s.app
           ? <div key={i} className="kcard-thread-line is-wait">{s.text}</div>
-          : <div key={i} className="kcard-thread-say" data-ui={s.me ? '사용자 글' : '에이전트 글'}><SayHead s={s} /><MemoText text={s.text} /></div>)}
+          : <div key={i} className="kcard-thread-say" data-ui={s.me ? '사용자 글' : '에이전트 글'}><SayHead s={s} link={s.chat && !s.me && toChat(s.chat, '', s.key)} /><MemoText text={s.text} /><AppNotes texts={notes.map((x) => x.text)} />
+            {s.waits && x.edit && <WaitingLine name={chatOf(s.waits)?.title} disabled={stop} onSwitch={() => void takeBack({ key: d.rv.key, record: s.key! })} link={toChat(s.waits, openIt, s.key)} />}
+            {s.me && s.chat && <p className="t-meta cr-wait" role="status">{t('답을 쓰는 중…', 'Answering…')} {toChat(s.chat, openIt, s.key)}</p>}
+          </div>)}
         {open && !revising && <div className="kcard-thread-say rvp-reply"><div className="kcard-thread-head" />
-          <div data-ui="제안 의견 칸"><ComposeBox value={text} onChange={write} focus={!replies.length} placeholder={t('답글', 'Reply')} waiting={!x.s && talk.waiting ? t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer') : undefined}
-            send={{ onSend: () => void send(), disabled: stop || !text.trim() }} /></div>
+          {!x.s && talk.waiting ? <div data-ui="제안 의견 칸"><ComposeBox value={text} onChange={write} placeholder={t('답글', 'Reply')} waiting={t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer')} /></div>
+            : <ReplyBox scope={scope} editKey={x.s?.key ?? d.rv.key} target={x.target} value={text} onChange={write} focus={!replies.length} stop={stop} picked={picked} onPick={setPicked} onSend={(to) => void send(to)} />}
         </div>}
       </CardThread>}
       {open && chat && !revising && <TextButton type="button" sm muted data-ui="대화 보기" onClick={() => openChatInSidebar(chat.rid, chat.id)}>{t('이 제안을 만든 대화 보기', 'Open the conversation that made this')} ›</TextButton>}
-      {now && <ReviseLine s={now} rid={scope} />}
+      {now && (now.revising && now.reviseWaiting && now.reviseChat
+        ? <WaitingLine name={chatOf(now.reviseChat.id)?.title} disabled={stop} onSwitch={() => void takeBack({ suggestion: now.id })} link={toChat(now.reviseChat.id, openIt, now.id)} /> : <ReviseLine s={now} rid={scope} />)}
       {fail && <p className="error-text">{fail}</p>}
   </>
   const root = { ref: itemRef, 'data-ui': '제안', 'data-ui-item': x.section ?? x.title, 'data-review-id': x.id, tabIndex: 0, 'aria-label': name, onClick: pick }
@@ -207,7 +245,7 @@ export function ReviewItemRow({ x, n, page, scope, on, applied, draw, inBody, bo
   )
   return (
     <article {...root} className={`rvp-item${on ? ' is-on' : ''}`}>
-      <div className="rvp-top"><b title={x.section}>{name}</b>{tag}{buttons}</div>
+      <div className="rvp-top"><b title={x.section}>{name}</b>{label && <span className="rvp-name">{label}</span>}{tag}{buttons}</div>
       <div data-ui="제안 바뀐 줄"><ChangedWords x={x} draw={draw} inBody={inBody} /></div>
       {bodyShown && !inBody && inBodyKind(x) && <p className="t-meta rvp-note">{t('본문에서 자리를 찾지 못했습니다.', 'Its place in the note was not found.')}</p>}
       {below}

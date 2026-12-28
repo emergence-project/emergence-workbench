@@ -17,6 +17,7 @@ import { ACTIVITY_KINDS } from '@rw/core/contract/appHistory'
 import { registerChatTools } from './mcpChats.js'
 import { registerGuideFor } from './mcpGuide.js'
 import { registerWorkFor } from './mcpWork.js'
+import { registerMemoTools } from './mcpMemos.js'
 import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
 import { EDIT_SUMMARY, NOTE_EDITS, registerConceptEdit, writtenText, type EditArgs } from './mcpConceptEdit.js'
 import { UnsummarizedCites } from '@rw/core/contract/papers'
@@ -31,9 +32,10 @@ import { registerAccountCard } from './mcpAccountCard.js'
 import { hideForAsked } from './agentAskedTools.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
+import type { CommentAdded } from '@rw/core/contract/comments'
 import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
 import { changesText } from './mcpChanges.js'
-import { registerTopicTools } from './mcpTopics.js'
+import { movedText, registerTopicTools } from './mcpTopics.js'
 import { formsDoc, moreRules, PART_HELP, proofreadDoc, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
 
 export { SAFETY, instructionsFor, INSTRUCTIONS } from './mcpInstructions.js'
@@ -309,8 +311,8 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     // 연구노트·계산 노트·원고 파일은 원고 API가 읽는다
     const r = await get(base, f, `/api/researches/${enc(rid)}/manuscript/part?file=${enc(file)}`)
     if (!r.ok) return r.error
-    const { content, hash } = r.body as { content: string; hash: string }
-    return text(`file: ${file}\nhash: ${hash}\n\n${content}`)
+    const { content, hash, movedTo } = r.body as { content: string; hash: string; movedTo?: string }
+    return text(`file: ${movedTo ?? file}\nhash: ${hash}\n${movedTo ? `${movedText(movedTo)}\n` : ''}\n${content}`)
   })
 
   server.registerTool('record_read', {
@@ -338,7 +340,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
   server.registerTool('record_answer', {
     title: 'Answer a question or instruction record',
-    description: 'Write your answer under a question (질문) or instruction (지시) record (from record_list or record_read). The answer is appended with your agent name and the record becomes answered (답함); the user reads it in the app. Lead with the result in the first line and keep it to a few lines; cite files as path:line. On a question you asked yourself (by set) that the user answered (record_list replied: true), act on the answer, then record_answer saying what you did: that closes the record (끝냄). For a question, answer only what was asked. For an instruction, do the small job first (change notes with note_edit so the user reviews them), then answer saying what you did and where; if it needs a done condition and a report, do not start it and answer suggesting a delegated task instead. For a question with edit: 수정 (the user asked to revise a changed paragraph), revise the paragraph with note_edit first, then answer saying what you changed.',
+    description: 'Write your answer under a question (질문) or instruction (지시) record (from record_list or record_read). The answer is appended with your agent name and the record becomes answered (답함); the user reads it in the app. Lead with the result in the first line and keep it to a few lines; cite files as path:line. On a question you asked yourself (by set) that the user answered (record_list replied: true), act on the answer, then record_answer saying what you did: that closes the record (끝냄). For a question, answer only what was asked. For an instruction, do the small job first (change notes with note_edit so the user reviews them), then answer saying what you did and where; if it needs a done condition and a report, do not start it and answer suggesting a delegated task instead. For a question with edit: 수정 (the user asked to revise a changed paragraph), revise the paragraph with note_edit first, then answer saying what you changed. A memo (메모) that an agent wrote takes an answer only after the user wrote under it.',
     inputSchema: {
       project: recordsProject,
       target: z.string().describe('The record\'s target (project, note-<folder>, topic-<id> …)'),
@@ -393,9 +395,10 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     if (rid === LIBRARY_RID && to?.startsWith('paper-')) title = `논문 ${to.slice('paper-'.length)}`
     if (!to) return fail('Pass file (a note from note_list) or target (project, topic-<id>, or concept-<id> / paper-<bib key> with project _library).')
     if (!file && /^(note|calc)-/.test(to)) return fail('For a note, pass file (from note_list) instead of target.')
-    const r = await post(base, f, `/api/researches/${enc(rid)}/comments/${enc(to)}`, { kind, title, ...(source && { source }), text: body, ...(quote && { quote }), ...(line && { line }), by: recordAuthor(server.server.getClientVersion()?.name) })
+    const r = await post(base, f, `/api/researches/${enc(rid)}/comments/${enc(to)}`, { kind, title, ...(source && { source }), text: body, ...(quote && { quote }), ...(line && { line }), by: recordAuthor(server.server.getClientVersion()?.name), ...((opts.chat ?? opts.appChat) && { chat: opts.chat ?? opts.appChat }) })
     if (!r.ok) return r.error
-    const b = r.body as { entry: { id: string }; hash: string }
+    const b = r.body as CommentAdded
+    opts.wroteRecord?.(rid, to, b.entry)
     return text(`Added ${kind} ${b.entry.id} on ${to}.${kind === '질문' ? ' It is now the user\'s turn; read their answer later with record_read.' : ''} Records file hash: ${b.hash}.`)
   })
 
@@ -465,13 +468,15 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   })
   // 논문 PDF 본문 읽기 · 노트 본문 찾기 (명세 87, mcpTextReads.ts)
   registerTextReads(server, { get: (url) => get(base, f, url), ro })
+  registerMemoTools(server, { get: (url) => get(base, f, url), send: (url, payload, method) => post(base, f, url, payload, method), by: () => recordAuthor(server.server.getClientVersion()?.name) })
 
   // 쓰기 도구 (10/8 에이전트 고침 검토): 앱이 기준판을 남기고 사용자가 문단마다 검토한다
   const w = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
   const write = async (target: unknown, a: EditArgs): Promise<Text> => {
     const r = await post(base, f, '/api/agent-edits/write', { target, baseHash: a.baseHash, edits: a.edits, info: a.info, infoReason: a.infoReason, summary: a.summary, agent: agentOf(server.server.getClientVersion()?.name), chat: opts.chat ?? opts.appChat })
     if (!r.ok) return r.error
-    return text(writtenText(r.body))
+    const { movedTo } = r.body as { movedTo?: string }
+    return text(`${writtenText(r.body)}${movedTo ? ` ${movedText(movedTo)}` : ''}`)
   }
 
   server.registerTool('note_edit', {
@@ -488,12 +493,13 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     description: 'Create an empty Markdown note (KaTeX math) in a project. Then note_read its path and fill it with note_edit: the user reviews the content. kind calc is a calculation note.',
     inputSchema: { project, name: z.string().trim().min(1).max(120).describe('Note title the user sees'), kind: z.enum(['note', 'calc']).default('note'), topics },
   }, async ({ project: rid, name, kind, topics: ids }) => {
-    const r = await post(base, f, `/api/researches/${enc(rid)}/notes`, { kind, name })
+    const r = await post(base, f, `/api/researches/${enc(rid)}/notes`, { kind, name, chat: opts.chat ?? opts.appChat })
     if (!r.ok) return r.error
     const made = r.body as { path: string }
     if (!ids?.length) return text(`Created: ${JSON.stringify(made)}`)
     const put = await setNoteTopics(rid, made.path, ids)
-    return put.ok ? text(`Created: ${JSON.stringify(made)} in topics ${ids.join(', ')}`) : text(`Created: ${JSON.stringify(made)}, but the topics were not set: ${put.error.content[0]?.text ?? ""}`)
+    // 주제에 넣으면 폴더가 옮겨 가므로 옮긴 뒤의 경로를 준다
+    return put.ok ? text(`Created: ${JSON.stringify({ ...made, path: put.file })} in topics ${ids.join(', ')}`) : text(`Created: ${JSON.stringify(made)}, but the topics were not set: ${put.error.content[0]?.text ?? ""}`)
   })
 
   registerConceptEdit(server, { post: (u, p) => post(base, f, u, p), write, w, agentOf, chat: opts.chat ?? opts.appChat })

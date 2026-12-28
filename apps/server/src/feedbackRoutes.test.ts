@@ -420,6 +420,25 @@ describe('승인·반려', () => {
     await fb.close()
   })
 
+  it('「내가 확인」만 남은 반영은 통과한 것만 승인하면 열려 있고, 전체를 승인하면 닫힌다 (12/28)', async () => {
+    const dir = path.join(tmp, 'feedback-review-user')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, '2026-10-04.md'), '## 13:54 · 수정 · 홈\n\n고쳐\n')
+    fs.writeFileSync(path.join(dir, 'status.yaml'), '"2026-10-04 13:54 홈":\n  state: 반영\n  commit: "#1"\n  handled_at: 2026-10-04T14:00\n  done_when:\n    - { text: ㄱ, pr: true }\n    - { text: ㄴ, user: true }\n')
+    const fb = buildApp({ configDir: path.join(tmp, 'config-fb-review-user'), feedbackDir: dir })
+    const key = '2026-10-04 13:54 홈'
+    const put = (body: object) => fb.inject({ method: 'PUT', url: '/api/feedback/review', payload: { key, verdict: '승인', ...body } })
+    const bucket = () => feedbackBucket(listAllFeedback(dir).find((e) => e.key === key)!)
+    expect((await put({ part: true })).json().review).toMatchObject({ approved: ['ㄱ'] })
+    expect(bucket()).toBe('확인 필요')
+    expect((await put({})).statusCode).toBe(200)
+    expect(bucket()).toBe('완료')
+    // 오래된 화면에서 통과한 것만 승인해도 닫힌 항목이 다시 열리지 않는다
+    expect((await put({ part: true })).statusCode).toBe(400)
+    expect(bucket()).toBe('완료')
+    await fb.close()
+  })
+
   it('새 승인·반려를 적으면 그 전의 것은 history에 남고, 위의 verdict·at·note는 늘 최신이다', () => {
     const dir = path.join(tmp, 'feedback-review-history')
     const key = '2026-10-04 13:52 사이드바 › 목차'

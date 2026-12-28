@@ -26,6 +26,8 @@ const ROUTES: Route[] = [
   { page: 'about', part: 'symbols', anchor: 'tags' },
   { page: 'memos' },
   { page: 'memos', id: 'm-20261201-091005-ab12cd' },
+  { page: 'memos', calendar: true },
+  { page: 'memos', calendar: true, id: 'm-20261201-091005-ab12cd' },
   { page: 'network' },
   { page: 'network', person: 'Ada Example' },
   { page: 'feedback' },
@@ -74,6 +76,11 @@ const ROUTES: Route[] = [
 describe('router', () => {
   it.each(ROUTES.map((r) => [href(r), r] as const))('%s 를 다시 읽으면 같은 화면', (h, r) => {
     expect(parseRoute(h)).toEqual(r)
+  })
+
+  it('에이전트가 받는 작업 주소와 같다 (apps/server/src/mcpTasks.ts · agentPrompts.ts · researchBrief.ts)', () => {
+    expect(href({ page: 'tasks', rid: 'alpha' })).toBe('#/r/alpha/tasks')
+    expect(href({ page: 'task', rid: 'alpha', task: '2026-12-22-fit' })).toBe('#/r/alpha/k/2026-12-22-fit')
   })
 
   it('#/register?…는 칸을 채운 등록 창이다 (12/14 피드백 14:44). 빈 값은 빼고 길이를 자른다', () => {

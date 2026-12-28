@@ -1,6 +1,7 @@
 /** 에이전트 대화 계약의 바탕: 대화 · 항목 · 범위 · 모델 · 목록 줄의 모양 (agentChats.ts에서 나눔, agentChats.ts가 모두 다시 내보낸다) */
 import { z } from 'zod'
 import { TalkFrom, TalkLine, TurnsCard } from './agentTalk.js'
+import { CommentMark } from './commentMark.js'
 import { ConfirmCard } from './agentConfirm.js'
 import { GuideCard } from './agentGuideCard.js'
 import { InfoCard } from './projectInfoCard.js'
@@ -112,6 +113,8 @@ export const Attach = z.object({
   note: z.string().max(4000).optional(),
   /** 사용자가 고르지 않고 앱이 붙인 지금 보는 문서: 에이전트에게 필요할 때만 읽으라고 알린다 (12/25) */
   onScreen: z.boolean().optional(),
+  /** 댓글로 고른 영역의 그림 (12/28, 서버 chatUploads.ts의 ref): 사용자가 대화에서 보는 것이고 에이전트에게 가는 글에는 없다 */
+  crop: z.string().max(300).optional(),
 }).strict()
 
 /** 맡길 내용 카드(12/23–12/26)로 보낸 작업 내용 (지난 대화의 첫 지시에만 남아 있다. 새로 붙이지 않는다): 그때 보낸 1절 · 참고 자료 · 전달하지 못했던 의견. 화면은 접힌 카드로 */
@@ -180,7 +183,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * from = 다른 대화가 전한 말 (명세 111, contract/agentTalk.ts). relayed와 함께 있다,
    * task = 이 말과 함께 맡긴 작업
    */
-  z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), task: HandedTask.optional(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional(), from: TalkFrom.optional() }).strict(),
+  z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), task: HandedTask.optional(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional(), from: TalkFrom.optional(), /** 「수정 검토」의 댓글로 온 말 (12/28) */ comment: CommentMark.optional(), /** 기록 카드에서 쓴 말 (12/28) */ record: z.boolean().optional() }).strict(),
   z.object({ kind: z.literal('text'), at: z.string(), text: z.string(), sub: z.boolean().optional() }).strict(),
   /**
    * 에이전트가 쓴 도구 한 번. outside = 범위 밖을 읽음, sub = 서브에이전트가 씀.
@@ -279,10 +282,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
    */
   z.object({ kind: z.literal('side'), at: z.string(), q: z.string(), answer: z.string().optional(), error: z.string().optional() }).strict(),
   /**
-   * /usage (11/30 사용자 승인 시안): 앱이 직접 받아 Claude 계정마다 5시간 · 주간 사용량을 읽어 보인다. 에이전트에게 보내지 않는다(차례 · 토큰을 쓰지 않음).
-   * rows가 없고 error도 없으면 읽는 중. 읽은 때의 값을 그대로 남긴다
+   * /usage (11/30 사용자 승인 시안): 앱이 직접 받아 계정마다 5시간 · 주간 사용량을 읽어 보인다. 에이전트에게 보내지 않는다(차례 · 토큰을 쓰지 않음).
+   * rows가 없고 error도 없으면 읽는 중. 읽은 때의 값을 그대로 남긴다. agent = Codex 대화의 카드라 Codex 계정이다 (12/28, 없으면 Claude 계정)
    */
-  z.object({ kind: z.literal('usage'), at: z.string(), rows: z.array(UsageRow).optional(), error: z.string().optional() }).strict(),
+  z.object({ kind: z.literal('usage'), at: z.string(), agent: z.literal('codex').optional(), rows: z.array(UsageRow).optional(), error: z.string().optional() }).strict(),
   /**
    * 다른 에이전트의 검토 (11/9 "Claude가 쓰고 Codex가 검토"): 읽기만 하는 Codex가 고친 곳 · 요청 · 마지막 답을 읽고 남긴 글.
    * edits = 본 고친 곳 수, text가 없고 error도 없으면 검토하는 중. auto = 저절로 검토. 넘기기 전에는 대화 에이전트의 맥락에 들지 않는다
@@ -354,6 +357,8 @@ export const ChatRow = z.object({
   claims: z.array(z.string()),
   /** 기록에서 부른 대화: 마지막 답이 고치는 일이라고 판단함. 기록의 답 아래에 「고치게 하기」를 보인다 (11/21) */
   needsEdit: z.boolean().optional(),
+  /** 이 대화가 쓴 기록 가운데 사용자가 단 글의 답을 기다리는 것 (12/28, 서버 agentOriginAsks.ts). waiting = 줄 서 있어 아직 읽지 않았다 */
+  originAsks: z.array(z.object({ rid: z.string(), target: z.string(), id: z.string(), waiting: z.literal(true).optional() })).optional(),
   /** 마지막으로 연 에이전트가 OS 격리 안에서 도는가 (명세 138). false면 화면에 「격리 없음」을 보인다. 없으면 아직 열지 않았다. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
   isolated: z.boolean().optional(),
   /** Codex 대화를 격리하지 못한 까닭. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
@@ -396,6 +401,8 @@ export const ChatRow = z.object({
   handedTo: z.string().optional(),
   /** 기록의 질문 · 지시가 연 대화 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ: 기록에는 결과만, 대화는 에이전트 탭에) */
   record: z.object({ target: z.string(), id: z.string() }).strict().optional(),
+  /** 「수정 검토」의 댓글로 시작한 대화 (12/28): 이름 옆의 「댓글」 태그. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  comment: z.boolean().optional(),
   /** 에이전트 제안을 검수하는 대화 (12/2, 앱이 하루 한 번 · 대기 8건이면 연다. 읽기만, 대화 종류 「피드백 검수」) */
   screen: z.boolean().optional(),
   /** 중앙 대화가 연 하위 대화면 중앙 대화 id, 중앙이 닫으며 남긴 결과 요약 (11/16) */

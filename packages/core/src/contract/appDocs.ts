@@ -110,6 +110,11 @@ export type AppDocWritten = z.infer<typeof AppDocWritten>
 export const AppDocWriteAct = z.object({ id: z.string().min(1).max(100), act: z.enum(['hand', 'drop', 'retry']) }).strict()
 export type AppDocWriteAct = z.infer<typeof AppDocWriteAct>
 
+/** 에이전트의 「다시 시도」 (MCP doc_pr_retry: POST /api/agent-chats/:id/doc-pr-retry · /api/agent-central/doc-pr-retry). rerun = 떨어진 검사를 다시 돌렸다 */
+export const AppDocRetry = z.object({ number: z.number().int().positive() }).strict()
+export const AppDocRetried = z.object({ number: z.number(), title: z.string(), state: AppDocWrite.shape.state, error: nullable, rerun: z.boolean() }).strict()
+export type AppDocRetried = z.infer<typeof AppDocRetried>
+
 /** chat = 맡긴 대화 */
 export const AppDocActed = AppDocWritten.extend({ chat: nullable })
 export type AppDocActed = z.infer<typeof AppDocActed>
@@ -194,6 +199,8 @@ export const AppDoc = z.object({
   spec: AppDocSpec.nullable(),
   /** 승인한 명세만 */
   course: AppDocCourse.nullable(),
+  /** 나중에 다시 볼 명세만 (core spec-revisit.mjs) */
+  revisit: z.object({ when: z.string(), due: z.boolean() }).strict().optional(),
   /** 「건드릴 영역」 가운데 고위험 · 잠긴 파일: 앱이 읽어 보인다 */
   risk: z.array(z.string()),
   /** 글자 수 (긴 글은 말로 먼저 고친다) */

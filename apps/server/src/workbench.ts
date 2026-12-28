@@ -144,6 +144,7 @@ export class Workbench {
       ...(this.repoPath(raw['latex-macros']) && { latexMacros: this.repoPath(raw['latex-macros'])! }),
       ...(typeof raw['latex-template'] === 'string' && raw['latex-template'].trim() && { latexTemplate: raw['latex-template'].trim() }),
       ...(image && { image }),
+      ...(Array.isArray(raw.folders) && raw.folders.length > 0 && { folders: raw.folders.map((x: unknown) => String(x).trim()) }),
       concepts: (Array.isArray(raw.concepts) ? raw.concepts : raw.concepts == null ? [] : [raw.concepts]).map((x: unknown) => String(x).trim()).filter(Boolean),
     }
   }

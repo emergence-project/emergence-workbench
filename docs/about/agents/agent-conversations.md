@@ -52,7 +52,7 @@ code:
   - apps/server/src/cloudLink.ts
   - apps/server/src/routes/agentCloud.ts
   - apps/web/src/CloudChat.tsx
-  - apps/web/src/CloudConnect.tsx
+  - apps/server/src/cloudWatch.ts
   - apps/web/src/cloudName.ts
 ---
 <!-- ko -->
@@ -61,7 +61,7 @@ code:
 - **고칠 프로젝트**(11/8, 11/19): 새 대화에서 고칠 프로젝트를 여럿 고를 수 있고, 하나는 늘 남습니다. 대화는 처음 고른 프로젝트에서 열리고 **고른 프로젝트만 고칩니다**. 다른 프로젝트 · 라이브러리(개념노트)는 필요할 때 읽기만 하고 대화에 「범위 밖」으로 보입니다. 예전의 「전체」 범위는 없앴고, 전에 연 전체 · 주제 · 노트 대화는 그대로입니다. 프로젝트 안에서 연 새 대화는 그 프로젝트만 고칩니다.
 - **중앙에 중재 요청**: 범위 밖을 고칠 일이나 대화 중에 만난 앱 버그는 에이전트가 `central_help`로 중앙 대화에 요청합니다. 중앙 대화는 그 대화가 도는 중에도 깨어나 맞는 하위 대화(그 프로젝트 · 앱 수정)를 엽니다. 같은 요청은 하나로 합치고, 중앙이 답하거나 사용자가 그 대화에 말하기 전에는 다른 요청을 받지 않습니다. 중앙은 자기가 열지 않은 대화에도 답합니다(12/23, 명세 111).
   - **요청의 결과**(12/23): 중앙이 요청을 맡거나, 맡은 대화의 일을 끝내 닫거나, 맡지 않으면 요청한 대화에 한 줄이 남습니다(「중앙이 요청을 맡음 · 맡은 대화 · 시각」). 맡은 대화의 이름은 링크입니다. 앱 고치기가 자리를 기다리면 맡음을 먼저 알리고, 대화가 열릴 때 링크를 알립니다. 이 줄은 요청한 대화를 깨우지 않고, 에이전트는 다음 차례에 함께 읽습니다. 보관한 대화에는 남기지 않습니다. 앱은 맡음 · 완료됨 · 맡지 않음을 중앙이 `chat_open` · `chat_send`에 요청한 대화를 적었을 때(`request`)와 `request_close`를 불렀을 때만 압니다. 중앙이 요청한 대화에 메시지로 답하면 그 답이 결과라 줄이 따로 없습니다. 그 어느 것도 없이 차례를 끝내면 「중앙이 요청을 읽음 · 아직 맡기지 않음」이, 합쳐지지 않은 맡은 대화를 사용자가 직접 보관하면 「요청을 맡은 대화를 보관함」이 남습니다. 맡은 대화의 PR이 합쳐졌거나 앱이 끝난 대화로 저절로 보관하면 중앙이 닫은 것과 같이 완료와 그 대화의 보고를 알립니다([중앙 대화](#/about/agents/central-conversation)의 저절로 깨어남).
-- **대화끼리 말하기**(12/23 사용자 승인, 명세 111): 프로젝트의 대화는 두 층입니다(주 대화 → 하위 대화). 주 대화의 에이전트만 그 프로젝트에 하위 대화를 엽니다(`chat_open`). 작업 번호를 함께 주면 연 대화가 그 작업을 맡습니다(12/26, [작업](#/about/common/instructions)). 같은 프로젝트의 대화끼리는 `chat_message`로 말합니다.
+- **대화끼리 말하기**(12/23 사용자 승인, 명세 111): 프로젝트의 대화는 두 층입니다(주 대화 → 하위 대화). 주 대화의 에이전트만 그 프로젝트에 하위 대화를 엽니다(`chat_open`). 작업 번호를 함께 주면 연 대화가 그 작업을 맡습니다(12/26, [작업](#/about/common/instructions)). 사용자가 에이전트 · 모델 · 노력을 지시하면 그것으로 엽니다(12/28, [중앙 대화](#/about/agents/central-conversation)와 같은 규칙). 같은 프로젝트의 대화끼리는 `chat_message`로 말합니다.
   - **부탁**은 받는 대화를 깨우고, 첫 답은 부탁한 대화를 깨웁니다. **알림**은 깨우지 않고 다음 차례에 읽히며 답을 받지 않습니다. 보낸 대화에는 한 줄(「○○에 부탁함 · 답을 기다림」)이, 받은 대화에는 보낸 대화의 이름이 붙은 말풍선이 남습니다. 전한 말은 사용자의 승인이 아닙니다.
   - 사용자의 말 하나로 대화끼리 10차례까지 주고받습니다. 부탁 하나는 두 차례를 씁니다. 다 쓰면 그 말을 한 대화에 카드가 떠서 사용자가 「10차례 더」나 「여기서 멈춤」을 고릅니다. 그 대화에 새로 말해도 이어집니다.
   - 30분 안에 답이 없으면 「답 없음」으로 닫고 부탁한 대화에 알립니다. 늦은 답은 보이기만 합니다.
@@ -96,11 +96,12 @@ code:
   - git · gh로 올리기 · PR · 합치기와 실사용 앱 서비스는 에이전트가 직접 하지 않습니다. GitHub CI가 한 번 더 돌고, 에이전트는 그 결과를 받아 다시 고칩니다. 마지막 커밋의 검사가 모두 초록이면 에이전트가 `app_merge`로 자기 PR을 squash로 합칩니다(11/19, 피드백 대화는 빼고). CI가 초록이 아니거나 main과 부딪히면 앱이 거절합니다.
   - 앱 수정 대화는 연구 프로젝트를 읽기만 합니다. 「기계 검증」의 「검사 설정」에서 수정 권한을 켠 프로젝트만, 그 검증 코드를 고칩니다. 이 컴퓨터의 `other-apps.yaml`에 다른 앱을 적어 두면 「<그 앱 이름>: 앱 수정」도 있어, 같은 길로 그 앱을 고칩니다(11/20).
 - **클라우드에서 하기**(12/27 사용자 시안 승인, 까닭은 [동시에 도는 대화와 대기](#/about/agents/run-queue)의 결정): 앱을 고치는 새 대화는 「대화 도는 곳」에서 클라우드를 골라 맡길 수 있습니다. 줄 선 대화는 「기다리는 중」 카드의 「클라우드에서 하기」로 옮깁니다. 클라우드의 대화는 이 컴퓨터의 동시 실행 수에 들지 않습니다.
-  - 지금은 Claude만 맡깁니다. Codex는 시험한 뒤에 켜고, Antigravity는 맡길 길을 찾지 못했습니다. 처음 한 번 claude.ai에서 정기 작업을 만들고, 그 API 트리거의 주소와 토큰을 연결 창에 넣습니다. 정기 작업을 만든 계정 하나의 한도를 씁니다.
+  - 지금은 Claude만 맡깁니다. Codex는 시험한 뒤에 켜고, Antigravity는 맡길 길을 찾지 못했습니다.
+  - 맡기면 앱이 터미널에 명령을 넣고, 사용자가 Enter를 누르면 Claude의 일반 클라우드 대화가 열립니다(12/28 사용자 시안 승인). 앱이 그 대화의 주소를 읽어 이은 뒤로는 앱에서 이어 말합니다. 누르기 전에는 「보낼 글 보기」로 보낼 글을 모두 보고, 「이 컴퓨터에서 하기」로 되돌립니다. 이 컴퓨터의 Claude Code 기본 로그인의 한도를 쓰고, 대화가 도는 컴퓨터의 화면에서만 맡깁니다.
   - 보내는 것은 사용자가 쓴 글과 정해 둔 지시뿐입니다. 이메일 · 열쇠 · 폴더 경로 · 연구 프로젝트의 이름이 든 글과 첨부가 있으면 보내지 않고 까닭을 적습니다. 줄 선 대화는 사용자가 직접 연 것만 옮깁니다.
   - 앱은 GitHub에서 그 대화의 브랜치를 보고, PR의 검사가 끝나면 결과를 대화에 적고 알립니다. 검사가 30분 넘게 걸리면 PR이 온 것을 먼저 알리고, 끝나면 그 결과를 한 번 더 적습니다. 중간 과정은 「클라우드에서 보기」로 봅니다. 「결과 받지 않기」를 눌러도 클라우드의 일은 계속되므로, 멈추려면 클라우드에서 멈춥니다.
   - 「확인하고 합치기」를 누르면 이 컴퓨터의 에이전트가 그 브랜치를 받아 바뀐 코드를 확인하고, 다른 앱 수정 대화와 같은 관문으로 합칩니다. 앱은 이 컴퓨터에서 확인했거나 올린 커밋만 합칩니다.
-  - 보냈다는 답을 받지 못하면 두 번 맡기지 않으려고 다시 보내지 않습니다.
+  - 대화가 열리면 보낼 글을 지우므로, 같은 명령을 다시 눌러도 두 번 맡기지 않습니다. 앱이 주소를 읽지 못했으면 이어 말하기는 클라우드에서 하고, 결과는 PR로 그대로 받습니다.
 ### 목적
 - 연구 일과 앱 고치기를 앱 밖의 터미널로 옮기지 않고, 그 프로젝트 옆에서 에이전트에게 맡기고 결과를 받습니다.
 ### 의도
@@ -151,7 +152,7 @@ code:
 - **Projects to edit** (11/8, 11/19): a new conversation can pick several projects to edit, and one always stays. The conversation opens in the first project picked and **edits only the picked projects**. Other projects and the library (concept notes) are read only when needed and show as "out of scope" in the conversation. The old "Everything" scope is gone; earlier Everything, topic and note conversations stay as they were. A new conversation opened inside a project edits only that project.
 - **Asking Central to mediate**: for an edit outside its scope, or an app bug met on the way, the agent asks the central conversation with `central_help`. Central wakes even while that conversation runs and opens the right sub-conversation (that project or an app fix). The same request is merged into one, and another is not taken until Central answers or the user speaks in that conversation. Central also answers conversations it did not open (12/23, spec 111).
   - **The result of a request** (12/23): when Central takes a request, closes the conversation that finished it, or declines it, one line stays in the conversation that asked ("Central took the request · the conversation · time"). The name of the conversation that took it is a link. When an app fix waits for room, the line first says it was taken, and the link comes when the conversation opens. The line does not wake the conversation that asked; its agent reads it in the next turn. An archived conversation gets no line. For taken, finished and declined, the app knows only what Central names: `request` on `chat_open` and `chat_send`, or a call to `request_close`. When Central answers the conversation with a message, that answer is the result and no line is added. When Central ends its turn with none of these, "Central read the request · not handed over yet" stays; when the user archives an unmerged conversation that took the request, "The conversation that took the request was archived" stays. When that conversation's pull request was merged, or the app archived it by itself as finished, the line says it is done and carries its report, as when Central closes it (Waking by itself in [Central](#/about/agents/central-conversation)).
-- **Conversations talking to each other** (12/23 user approval, spec 111): a project's conversations have two layers (main → sub-conversations). Only the main conversation's agent opens sub-conversations in that project (`chat_open`). With a task id, the opened conversation holds that task (12/26, [Tasks](#/about/common/instructions)). Conversations of the same project talk with `chat_message`.
+- **Conversations talking to each other** (12/23 user approval, spec 111): a project's conversations have two layers (main → sub-conversations). Only the main conversation's agent opens sub-conversations in that project (`chat_open`). With a task id, the opened conversation holds that task (12/26, [Tasks](#/about/common/instructions)). When the user names an agent, model or effort, it opens on that (12/28, the same rules as [Central conversation](#/about/agents/central-conversation)). Conversations of the same project talk with `chat_message`.
   - A **request** wakes the receiver, and its first answer wakes the asker. A **notice** wakes nobody: it is read in the next turn and takes no answer. The sender keeps one line ("asked · waiting for the answer"), and the receiver shows a bubble with the sender's name. A relayed message is never the user's approval.
   - One user message pays for 10 turns between conversations, and a request takes two. When they run out, a card appears in the conversation where the user spoke, with "10 more turns" and "Stop here". A new message there also lets them go on.
   - A request without an answer in 30 minutes closes as "No answer" and the asker is told. A late answer is only shown.
@@ -186,11 +187,12 @@ code:
   - The agent never pushes, opens or merges pull requests with git or gh, and never touches the live app service. GitHub CI runs once more and the agent fixes what it reports. When every check on the last commit is green, the agent merges its own pull request by squash with `app_merge` (11/19; not feedback conversations). The app refuses when CI is not green or there is a conflict with main.
   - An app fix only reads research projects. When another app is listed in this computer's `other-apps.yaml`, "<that app>: app fix" is also there and fixes that app the same way (11/20).
 - **Run in the cloud** (12/27, mockup approved by the user; the reason is in the decisions of [Conversations running at once and the queue](#/about/agents/run-queue)): a new conversation that fixes the app can go to a cloud picked under "Where the chat runs". A queued conversation moves with "Run in the cloud" on its "Waiting" card. Conversations in the cloud do not count toward the conversations at once on this computer.
-  - Only Claude takes work now. Codex is turned on after it is tested, and no way to hand work to Antigravity was found. Once, the user makes a routine on claude.ai and enters the address and token of its API trigger in the connection dialog. It uses the limit of the one account that made the routine.
+  - Only Claude takes work now. Codex is turned on after it is tested, and no way to hand work to Antigravity was found.
+  - The app puts a command in the terminal, and the user's Enter opens an ordinary Claude cloud conversation (12/28, mockup approved by the user). The app reads the address of that conversation, and from then on the user continues it in the app. Before Enter, "See the text to send" shows everything that will be sent, and "Run on this computer" takes it back. It uses the limit of the default Claude Code login of this computer, and works only on the screen of the computer that runs the conversation.
   - Only the text the user wrote and fixed instructions are sent. Text with an email address, a key, a folder path or a research project name, and any attachment, is not sent, and the reason shows. Only a queued conversation the user opened directly can move.
   - The app watches the conversation's branch on GitHub. When the checks of its pull request end, the result is written in the conversation with a notification. If the checks take more than 30 minutes, the app first says that the pull request came, and writes the check result once more when they end. "Open in the cloud" shows the steps. "Do not take the result" does not stop the work in the cloud: stop it there.
   - "Check and merge" lets an agent on this computer take that branch, check the changed code and merge it through the same gate as other app fixes. The app merges only a commit that was checked on or pushed from this computer.
-  - When no answer comes back after sending, it is not sent again, so that it does not run twice.
+  - The text to send is deleted once the conversation opens, so running the same command again does not hand it over twice. If the app could not read the address, the user continues in the cloud, and the result still comes back as a pull request.
 ### Purpose
 - Hand research work and app fixes to an agent next to the project, and get the results, without moving to a terminal outside the app.
 ### Intent

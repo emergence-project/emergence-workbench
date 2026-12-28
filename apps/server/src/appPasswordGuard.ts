@@ -50,9 +50,6 @@ export const PASSWORD_ROUTES: Readonly<Record<string, Guarded>> = {
   'POST /api/app-password/check': {},
   // 이어서 할 계정과 「여기까지 쓰기」
   'PUT /api/next-accounts': { relayed: true },
-  // 클라우드 연결: 그 계정의 한도를 쓰는 토큰을 넣고 뺀다 (명세 154)
-  'PUT /api/cloud-accounts/:kind': {},
-  'DELETE /api/cloud-accounts/:kind': {},
   // GitHub
   'POST /api/account/login': {},
   'POST /api/account/logout': {},
@@ -86,6 +83,9 @@ export const NOT_ASKED: Readonly<Record<string, string>> = {
   'POST /api/researches/:rid/verification/promote': IN_CHAT,
   'POST /api/researches/:rid/verification/meaning/start': IN_CHAT,
   'POST /api/researches/:rid/verification/hand-over': IN_CHAT,
+  // 「수정 검토」의 댓글을 새 대화로 보낼 때 (routes/noteComments.ts)
+  'POST /api/agent-edits/discuss': IN_CHAT,
+  'POST /api/agent-edits/suggestions/opinion': IN_CHAT,
   // 돈이 드는 계정을 제안하는 카드 (agentAccountCard.ts)
   'POST /api/agent-chats/:id/account-ask': '카드만 연다. 계정은 바꾸지 않는다',
   'POST /api/agent-central/account-ask': '카드만 연다. 계정은 바꾸지 않는다',

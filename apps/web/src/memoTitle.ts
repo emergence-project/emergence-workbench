@@ -16,3 +16,14 @@ export function memoTitle(text: string): string {
   }
   return lines[0] ?? ''
 }
+
+/**
+ * 메모를 크게 볼 때: 첫 줄을 제목으로, 그 줄의 태그를 알약으로 올리고 나머지를 본문으로 둔다 (12/28 시안 C). 줄 가운데의 태그는 본문에 그대로 둔다.
+ * 첫 줄이 목록 · 인용 · 코드 · 수식이거나 긴 문단이면 올리지 않는다(글이 갈라진다)
+ */
+export function splitMemo(text: string): { title?: string; tags: string[]; rest: string } {
+  const [first = '', ...rest] = text.trim().split('\n')
+  if (/^(?:[-*>|]|\d+\.\s|```|\$\$)/.test(first)) return { tags: [], rest: text }
+  const title = first.replace(TAG, '$1').replace(/^#{1,6}\s+/, '').replace(/\s+/g, ' ').trim()
+  return !title || title.length > 80 ? { tags: [], rest: text } : { title, tags: memoTags(first), rest: rest.join('\n').trim() }
+}

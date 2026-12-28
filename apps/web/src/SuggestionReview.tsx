@@ -18,6 +18,7 @@ import type { RenderOptions } from './ObsidianMarkdown'
 import { renderNote } from './noteRender'
 import { editAsset } from './editRender'
 import { qk } from './queries'
+import { newText } from './reviewItems'
 import { href } from './router'
 import { showSuggestionSpot } from './suggestionView'
 import { draftMap } from './unsent'
@@ -63,9 +64,11 @@ export function SuggestionCard({ s, rid, options }: { s: EditSuggestion; rid: st
   // LaTeX 노트는 수정 검토의 다른 곳처럼 원문 그대로 보인다: 마크다운으로 그리면 명령이 깨진다
   const tex = s.target.kind === 'note' && s.target.file.endsWith('.tex')
   const asset = editAsset(s.target)
-  const text = (md: string) => (tex ? <pre className="ae-text">{md}</pre> : <div className="ob-md ns-text" dangerouslySetInnerHTML={{ __html: renderNote(md, options, asset) }} />)
+  const text = (md: string) => (tex ? <pre className="ae-text">{md}</pre> : <div className="ob-md ns-text" dangerouslySetInnerHTML={{ __html: renderNote(md, options, asset, undefined, md, true) }} />)
   const before = useMemo(() => text(s.before), [s.before, options, tex]) // eslint-disable-line react-hooks/exhaustive-deps -- text는 이 셋과 바뀌지 않는 대상만 쓴다
-  const after = useMemo(() => text(s.after), [s.after, options, tex]) // eslint-disable-line react-hooks/exhaustive-deps -- 위와 같다
+  /** 개념노트의 새 글이면 붙을 자리의 문단 없이 그 글만 (12/28) */
+  const added = newText(s)
+  const after = useMemo(() => text(added ?? s.after), [added, s.after, options, tex]) // eslint-disable-line react-hooks/exhaustive-deps -- 위와 같다
   /** 개념노트의 정보 한 칸을 바꾸자는 제안 (12/23) */
   const info = isInfo(s.before)
   const diff = useRef<HTMLDivElement>(null)
@@ -131,7 +134,7 @@ export function SuggestionCard({ s, rid, options }: { s: EditSuggestion; rid: st
           <div className="kcard-diff-del"><span className="kcard-diff-sign" role="img" aria-label={t('바꿀 글', 'Text to replace')}>−</span><InfoText text={s.before} other={s.after} side="del" /></div>
           <div className="kcard-diff-add"><span className="kcard-diff-sign" role="img" aria-label={t('새 글', 'New text')}>+</span><InfoText text={s.after} other={s.before} side="add" /></div>
         </> : <>
-        {s.before && <div className="kcard-diff-del"><span className="kcard-diff-sign" role="img" aria-label={t('바꿀 글', 'Text to replace')}>−</span>{before}</div>}
+        {s.before && added === undefined && <div className="kcard-diff-del"><span className="kcard-diff-sign" role="img" aria-label={t('바꿀 글', 'Text to replace')}>−</span>{before}</div>}
         {s.after
           ? <div className="kcard-diff-add"><span className="kcard-diff-sign" role="img" aria-label={t('새 글', 'New text')}>+</span>{after}</div>
           : <p className="muted ns-none">{t('이 문단을 지우자는 제안', 'Suggests removing this paragraph')}</p>}
@@ -149,7 +152,7 @@ export function SuggestionCard({ s, rid, options }: { s: EditSuggestion; rid: st
 
 /** 의견을 보낸 뒤(sent = 서버가 답한 그 제안) 목록이 알려 오기 전까지도 다시 제안하는 중으로 본다 */
 export const revisingNow = (s: EditSuggestion, sent: EditSuggestion | null): EditSuggestion =>
-  (sent && sent.at === s.at && !s.revising && !s.reviseError ? { ...s, revising: true, ...(sent.reviseChat && { reviseChat: sent.reviseChat }), ...(sent.reviseUntil && { reviseUntil: sent.reviseUntil }) } : s)
+  (sent && sent.at === s.at && !s.revising && !s.reviseError ? { ...s, revising: true, ...(sent.reviseChat && { reviseChat: sent.reviseChat }), ...(sent.reviseUntil && { reviseUntil: sent.reviseUntil }), ...(sent.reviseWaiting && { reviseWaiting: true }) } : s)
 
 /** 의견을 보낸 제안의 지금: 「다시 제안 중…」이나 못 바꾼 까닭 한 줄 (판단 카드와 오른쪽 「수정 검토」 칸이 함께 쓴다) */
 export function ReviseLine({ s, rid }: { s: EditSuggestion; rid: string }) {
@@ -163,7 +166,10 @@ export function ReviseLine({ s, rid }: { s: EditSuggestion; rid: string }) {
   if (chatLink) return <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{s.reviseUntil
     // 그 대화가 아직 의견을 맡지 않았으면 이때까지 기다린다 (12/8 #928). 지나면 이 컴퓨터의 에이전트가 맡는다
     ? t(`다시 제안 중… 이 제안을 만든 대화에 의견을 보냈습니다. ${clock(s.reviseUntil)}까지 그 대화가 맡지 않으면 이 컴퓨터의 에이전트가 고칩니다.`, `Suggesting again… Your comment went to the conversation that made this suggestion. If it does not take the comment by ${clock(s.reviseUntil)}, an agent on this computer revises it.`)
-    : t('다시 제안 중… 이 제안을 만든 대화에 의견을 보냈습니다.', 'Suggesting again… Your comment went to the conversation that made this suggestion.')} {chatLink}</p>
+    : s.reviseWaiting ? t('기다리는 중 · 의견을 받은 대화의 차례가 끝나면 답합니다.', 'Waiting: the conversation that got your comment answers when its turn ends.')
+      // 「수정 검토」에서 다른 대화를 골라 보냈다 (12/28)
+      : chat.id !== s.chat ? t('답을 쓰는 중… 고른 대화에 의견을 보냈습니다.', 'Answering… Your comment went to the conversation you picked.')
+        : t('다시 제안 중… 이 제안을 만든 대화에 의견을 보냈습니다.', 'Suggesting again… Your comment went to the conversation that made this suggestion.')} {chatLink}</p>
   return <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{s.reviseReleased
     ? t('다시 제안 중… 이 제안을 만든 대화가 정한 시간 안에 의견을 맡지 않아 이 컴퓨터의 에이전트가 고칩니다. 의견은 이 문서의 기록에 남겼습니다.', 'Suggesting again… The conversation that made this suggestion did not take the comment in time, so an agent on this computer revises it. Your comment is saved in this document\'s records.')
     : t('다시 제안 중… 이 제안을 만든 대화가 없어 이 컴퓨터의 에이전트가 고칩니다. 의견은 이 문서의 기록에 남겼습니다.', 'Suggesting again… The conversation that made this suggestion is gone, so an agent on this computer revises it. Your comment is saved in this document\'s records.')} <TextButton type="button" onClick={() => openRight('records')}>{t('기록 보기', 'Open records')} ›</TextButton></p>

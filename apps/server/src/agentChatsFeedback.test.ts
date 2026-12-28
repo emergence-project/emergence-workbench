@@ -59,6 +59,18 @@ describe('처리 기록 쓰기 (writeFeedbackAnswer)', () => {
     expect(st.state).toBe('동의')
     expect(st.replies).toEqual([{ at: '2026-10-21T15:20', to: '2026-10-04T13:30', note: '네, 그렇게 합니다.', by: 'claude' }])
   })
+
+  it('그림만 보내면 지금 처리에 붙이고 다른 칸은 그대로 둔다. 처리가 없으면 거절한다 (12/28 피드백)', () => {
+    const before = statusOf(dir)[NEW]!
+    writeFeedbackAnswer(dir, NEW, { pictures: ['pictures/after.png'] })
+    expect(statusOf(dir)[NEW]).toEqual({ ...before, pictures: ['pictures/after.png'] })
+    const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-fbpic-'))
+    try {
+      fs.cpSync(FIX, fresh, { recursive: true })
+      expect(() => writeFeedbackAnswer(fresh, NEW, { pictures: ['pictures/after.png'] })).toThrow(/처리가 아직 없습니다/)
+      expect(statusOf(fresh)[NEW]).toBeUndefined()
+    } finally { fs.rmSync(fresh, { recursive: true, force: true }) }
+  })
 })
 
 describe('피드백 맡기기 API', () => {
@@ -107,7 +119,8 @@ describe('피드백 맡기기 API', () => {
     // 목록에서 대화와 피드백이 이어진다
     const list = (await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats as { id: string; feedback?: string }[]
     expect(list.find((c) => c.id === id)?.feedback).toBe(REWORK)
-    // 그림은 PR을 연 뒤에만
+    // 그림은 PR을 연 뒤에만 (after만 보낸 것도 계약은 지난다: 400이 아니라 409)
+    expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/feedback/answer`, payload: { after: 'sidebar' } })).statusCode).toBe(409)
     const early = await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/feedback/answer`, payload: { state: '반영', note: '수정 완료', after: 'sidebar' } })
     expect(early.statusCode).toBe(409)
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/app/submit`, payload: { title: '목차 너비', body: '' } })).statusCode).toBe(200)
@@ -115,9 +128,9 @@ describe('피드백 맡기기 API', () => {
     expect(r.statusCode, r.body).toBe(200)
     const st = statusOf(fb)[REWORK]!
     expect(st).toMatchObject({ state: '반영', commit: '#234', by: 'claude' })
-    // 이 항목은 남길 때 그림이 없어 전/후 두 장을 만들지 않는다 (후 그림만 그림 폴더에)
-    expect(st.pictures).toBeUndefined()
-    expect(fs.readdirSync(path.join(fb, 'pictures')).some((f) => f.endsWith('-sidebar-after.png'))).toBe(true)
+    // 이 항목은 남길 때 그림이 없어 후 한 장만 붙는다 (12/28 피드백)
+    expect(st.pictures).toEqual([expect.stringMatching(/^pictures\/.*-sidebar-after\.png$/)])
+    expect(fs.existsSync(path.join(fb, (st.pictures as string[])[0]!))).toBe(true)
     // 다시 처리했으니 더는 에이전트 차례가 아니다
     expect((await app.inject({ method: 'POST', url: '/api/feedback/hand-off', payload: { key: REWORK } })).statusCode).toBe(400)
   })
@@ -752,6 +765,8 @@ describe('앱 밖 처리의 완료 조건 app(✓) (12/2 사용자 결정 「바
     // 글 · pr 표시를 바꾸거나 다른 칸을 함께 보내면 받지 않는다
     await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다!', pr: true, app: true }, { text: '좁은 폭에서도 보인다.' }] })).rejects.toThrow(/app/)
     await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true, app: true }] })).rejects.toThrow(/app/)
+    // 남은 조건을 「내가 확인」으로 바꿔 닫히게 하는 것도 받지 않는다 (12/28)
+    await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true, app: true }, { text: '좁은 폭에서도 보인다.', user: true }] })).rejects.toThrow(/app/)
     await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', done_when: [{ text: '본문이 보인다.', pr: true, app: true }, { text: '좁은 폭에서도 보인다.', pr: true }] })).rejects.toThrow(/app/)
     await expect(chats.agentFeedbackAnswer({ key: NEW, me: 'outside', target: '본문', done_when: marked })).rejects.toThrow(/app/)
     expect(lines()).toEqual([{ text: '본문이 보인다.', pr: true }, { text: '좁은 폭에서도 보인다.' }])

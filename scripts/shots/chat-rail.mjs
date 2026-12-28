@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
 import { chromiumLaunch } from './boxed.mjs'
+import { seedChatRecords } from './chat-records.mjs'
 
 // 대화를 연 에이전트 화면의 오른쪽 레일 (피드백 12/26 23:06): 단추마다 그 패널이 열리고, 켜진 단추를 다시 누르면 사이드바만 닫히고 레일은 남는지,
 // 상단바의 사이드바 단추와 ⌥⌘\가 같은 사이드바를 여닫는지, 터미널을 가렸다 열어도 셸이 이어지는지, 900px 아래에서는 레일 없이 머리 단추가 시트를 여는지.
@@ -161,5 +162,42 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === everywhere) {
     await page.screenshot({ path: path.join(out, `${everywhere}.png`) }).catch(() => {})
     console.error(`FAIL ${everywhere}: ${e.stack ?? e}`)
   } finally { await browser.close() }
+}
+// 대화의 기록 칸 (12/28): 카드의 노트 이름을 누르면 노트가 가운데에 열리고 그 대화가 옆에 남는지, 여기서 쓴 댓글이 이 대화로 와 「기록에서」로 보이는지
+const records = 'chat-rail-records'
+if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === records) {
+  const rid = (await (await api.get('/api/researches')).json()).researches[0].id
+  const seeded = await seedChatRecords(base.href, rid, false)
+  const browser = await chromium.launch(chromiumLaunch([]))
+  const page = await (await browser.newContext({ viewport: { width: 1400, height: 860 }, reducedMotion: 'reduce' })).newPage()
+  try {
+    page.setDefaultTimeout(10000)
+    await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
+    await seeded.show(page)
+    await page.goto(new URL(`#/agent/${encodeURIComponent(seeded.chat)}`, base).href)
+    await page.locator('[data-ui="기록 칸 버튼"]').click()
+    const handled = page.locator('[data-ui="맡은 기록"]')
+    await handled.locator('[data-ui="기록 펼치기"]').click()
+    await handled.locator('[data-ui="이어 쓰기"] textarea, textarea[data-ui="이어 쓰기"]').first().fill('기록 칸에서 쓴 댓글')
+    await page.keyboard.press('ControlOrMeta+Enter')
+    await page.locator('[data-ui="기록에서 온 말"]', { hasText: '기록 칸에서 쓴 댓글' }).waitFor()
+    await page.locator('[data-ui="남긴 기록"] [data-ui="기록이 달린 곳 열기"]').first().click()
+    await page.locator('[data-ui="노트 본문"]').first().waitFor()
+    await page.locator('[data-ui="에이전트 패널"] [data-ui="기록에서 온 말"]').first().waitFor()
+    // 기본정보의 「종류」에서 노트 이름을 눌러도 같다
+    await page.goto(new URL(`#/agent/${encodeURIComponent(seeded.chat)}`, base).href)
+    await page.locator('[data-ui="이 대화 칸 버튼"]').click()
+    const basics = page.locator('[data-ui="이 대화 기본정보"]')
+    await basics.getByText('기록의 질문 ·').waitFor()
+    await basics.locator('[data-ui="대화가 시작된 기록"]').click()
+    await page.locator('[data-ui="노트 본문"]').first().waitFor()
+    assert(page.url().includes('kempe-recoloring'), `The kind row opened ${page.url()}`)
+    await page.locator('[data-ui="에이전트 패널"] [data-ui="기록에서 온 말"]').first().waitFor()
+    console.log(`PASS ${records}`)
+  } catch (e) {
+    process.exitCode = 1
+    await page.screenshot({ path: path.join(out, `${records}.png`) }).catch(() => {})
+    console.error(`FAIL ${records}: ${e.stack ?? e}`)
+  } finally { await seeded.drop(page).catch(() => {}); await browser.close() }
 }
 await api.dispose()

@@ -46,6 +46,15 @@ describe('JudgeButton on a partly done result', () => {
     expect(buttons(renderToStaticMarkup(<JudgeButton e={item({ done_when: [met, left] })} verdict="진행" hold="일하는 중" />))).toEqual({ '통과한 조건 승인': false, '이대로 진행': true })
     expect(buttons(renderToStaticMarkup(<JudgeButton e={item({ done_when: [met] })} verdict="승인" hold="일하는 중" />))).toEqual({ '처리 승인': false })
   })
+  // 「내가 확인」 조건만 남음 (12/28): 닫을 수 있고, 고침이 앱에 없으면 통과한 것부터 승인해 합치게 할 수 있다
+  it('closes when only my own checks are left, and offers the passed ones first while the fix is not in the app', () => {
+    const e = (inApp: boolean) => ({ ...item({ done_when: [met, { text: '맥 앱 창에서도 같다', user: true }] }), inApp }) as FeedbackItem
+    const html = (x: FeedbackItem) => renderToStaticMarkup(<JudgeButton e={x} verdict="승인" />)
+    expect(html(e(true))).toContain('확인 · 닫기')
+    expect(html(e(true))).not.toContain('통과한 조건 승인')
+    expect(html(e(false))).toContain('통과한 1개 승인')
+    expect(renderToStaticMarkup(<ApproveButton e={e(false)} />)).toContain('통과한 1개 승인')
+  })
   it('leaves an ordinary go-ahead alone', () => {
     expect(draw(item({ state: '확인 필요' }))).toContain('이대로 진행')
   })

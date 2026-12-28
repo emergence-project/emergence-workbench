@@ -127,6 +127,27 @@ describe('C8 · task_read와 도구 목록', () => {
     expect((await call(c, 'task_report', { title: 'No switch', summary: 'x' })).text).toContain('task-format: 2')
   })
 
+  // 주소가 없어 에이전트가 기록 화면을 「작업 목록」이라고 안내했다. 주소의 모양은 apps/web/src/router.test.ts가 같은 글로 지킨다
+  it('작업 도구의 답에 그 작업 문서의 앱 주소가 있다 (새 형식 · 옛 형식 · 읽기 전용)', async () => {
+    const c = await connect({ outside: true })
+    const screen = (id: string) => `#/r/${project}/k/${id}`
+    const read = async (id: string) => JSON.parse((await call(c, 'task_read', { id })).text)
+    const made = await call(c, 'task_report', { title: 'Linked task', summary: '결론' })
+    const id = /Reported on (\S+)\./.exec(made.text)![1]!
+    expect(made.text.endsWith(` ${screen(id)}`), made.text).toBe(true)
+    expect((await read(id)).screen).toBe(screen(id))
+    fs.writeFileSync(taskFile('2026-12-01-unknown'), '---\nformat: 9\ntitle: x\n---\n')
+    expect(await read('2026-12-01-unknown')).toMatchObject({ readOnly: {}, screen: screen('2026-12-01-unknown') })
+    fs.writeFileSync(yaml(), research)
+    const added = await call(c, 'task_add', { title: 'Old linked', task: 'Check', endCondition: 'Equal' })
+    const old = /Added task (\S+) /.exec(added.text)![1]!
+    expect(added.text.endsWith(` ${screen(old)}`), added.text).toBe(true)
+    const { hash, screen: at } = await read(old)
+    expect(at).toBe(screen(old))
+    const reported = await call(c, 'task_report', { id: old, baseHash: hash, kind: 'result', conclusion: '같다', endCheck: 'pass', summary: '요약', evidence: '근거' })
+    expect(reported.text.endsWith(` ${screen(old)}`), reported.text).toBe(true)
+  })
+
   it('저장소가 기본 브랜치가 아니면 보고가 어느 브랜치에 적혔는지 알린다 (두 형식 모두)', async () => {
     const { mine } = syncRepo(tmp, 'report-branch')
     const added = await app.inject({ method: 'POST', url: '/api/researches', payload: { path: mine } })
@@ -208,7 +229,7 @@ describe('C11 · 도구 설명과 작업 규칙 글', () => {
   it('task_report · task_run_add의 설명에 보고의 규칙과 「제목이 한국어면 slug」가 있다', async () => {
     const { tools } = await (await connect({ chat: 'c-1' })).listTools()
     const report = tools.find((t) => t.name === 'task_report')!.description!
-    for (const part of ['only the fields you send change', 'replaces the whole body of its section', 'claims.add', 'claims.update', 'run (ref = run id', 'lit (', 'reason (', 'user (', 'negative', 'near', 'rests', 'accepted once', 'section 5', 'closed', 'baseHash', 'userChanged', 'if the title is Korean also pass slug', 'rules part: "tasks"']) expect(report, part).toContain(part)
+    for (const part of ['only the fields you send change', 'replaces the whole body of its section', 'claims.add', 'claims.update', 'run (ref = run id', 'lit (', 'reason (', 'user (', 'negative', 'near', 'rests', 'accepted until the user confirms it','section 5', 'closed', 'baseHash', 'userChanged', 'if the title is Korean also pass slug', 'rules part: "tasks"']) expect(report, part).toContain(part)
     const run = tools.find((t) => t.name === 'task_run_add')!.description!
     for (const part of ['append-only', 'requestId', 'supersedes', 'checks', '40-character commit', '1,000 characters', '16 KiB', 'slug when the title is Korean', 'Literature searches are not runs']) expect(run, part).toContain(part)
     expect(tools.find((t) => t.name === 'task_read')!.description).toContain('opinion')

@@ -17,6 +17,7 @@ import { listNotes, type NoteRow } from './noteList.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 import { canonicalNoteFile, claimLinks, conceptFileOf, conceptRecordTarget, CONCEPT_TEMPLATE, LIBRARY_RID, noteRecordTarget, refKey, sameNoteFile } from '@rw/core'
 import { addsOnly, holdHumanEdits, replaces, talkOn, type Suggestion } from './agentSuggest.js'
+import { addParts, inWrittenOrder, relocate, splitNewParts } from './agentSuggestParts.js'
 import { assertUnlocked } from './docs.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 import { validateSubjects } from './subjects.js'
@@ -143,6 +144,8 @@ export interface WriteRequest {
    * 주지 않으면 가리지 않고 바로 쓴다
    */
   mine?: Set<string> | null
+  /** 의견을 받아 이 대화가 다시 쓰는 제안 (개념노트의 새 글은 이름이 바뀌어 와도 그 제안을 갈음한다) */
+  revising?: string[]
 }
 
 export interface WriteResult { ok: true; hash: string; changes: number; suggested?: number; replaced?: number }
@@ -233,13 +236,29 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
       const same = (x: Suggestion) => { const a = parseInfo(x.before), b = parseInfo(x.after); return x.key === key && !!a && !!b && changedFields(a, b).includes(h.field) }
       const was = (d.suggestions ?? []).find(same)
       d.suggestions = [...(d.suggestions ?? []).filter((x) => !same(x)),
-        { id: was?.id ?? `${Date.now().toString(36)}-i${k}`, key, target: req.target, title: st.title, before: at, after: infoText({ ...plan.write, [h.field]: h.values }), section: infoSection(), ...(infoReason && { reason: infoReason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }), ...talkOn(was, { reason: infoReason, by: req.agent, at: now }) }]
+        { id: was?.id ?? `${Date.now().toString(36)}-i${k}`, key, target: req.target, title: st.title, before: at, after: infoText({ ...plan.write, [h.field]: h.values }), section: infoSection(), ...(infoReason && { reason: infoReason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }), ...talkOn(was, { reason: infoReason, by: req.agent, chat: req.chat, at: now }) }]
     }
   })
+  // 개념노트의 새 글은 확인하지 않은 노트에서도 쓰지 않고, 읽는 단위(성질 하나)마다 제안으로 둔다 (12/28 사용자 결정, agentSuggestParts.ts)
+  const fresh = req.target.kind === 'concept' && !req.approved ? splitNewParts(st.text, next) : undefined
+  if (fresh?.parts.length) {
+    next = fresh.applied
+    const made = fresh.parts.map((p, k): Suggestion => {
+      const text = p.after.slice(p.add.side === 'after' ? p.before.length : 0).trim()
+      const reason = req.edits.find((e) => e.reason?.trim() && (e.new.includes(text) || (e.new.trim() && text.includes(e.new.trim()))))?.reason?.replace(/\s+/g, ' ').trim().slice(0, 300)
+      return { id: `${Date.now().toString(36)}-n${k}-${hashOf(text).slice(0, 6)}`, key, target: req.target, title: st.title, ...p, add: { ...p.add, seq: k }, ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) }
+    })
+    suggest.push((d) => {
+      const r = addParts(relocate(d.suggestions ?? [], key, st.text), made, req.revising ?? [], (was, s) => talkOn(was, { reason: s.reason, by: s.by, chat: s.chat, at: now }))
+      d.suggestions = r.all
+      replaced += r.replaced
+    })
+  }
   // git이 사람 것으로 본 문단에서도 수정 검토가 기다리는 에이전트 문단은 뺀다: 커밋하지 않은 고침이 있는 파일에서 에이전트가 자기 글을 다시 고치는 것까지 제안이 되지 않게 (12/1)
   const agentOwn = req.mine ? pendingAgentBlocks(st.text, before) : undefined
   const mine = req.mine === null ? unknownOwnerBlocks(st.text, before) : req.mine && agentOwn?.size ? new Set([...req.mine].filter((b) => !agentOwn.has(b))) : req.mine
   const forced = req.edits.some((e) => e.hold) ? heldBlocks(body, req.edits) : new Set<string>()
+  for (const b of fresh?.mixed ?? []) forced?.add(b)
   /** 견줄 앞의 글. 공백뿐인 본문은 빈 본문으로 본다: 빈 조각을 지운 곳이 검토에 따로 나오지 않게 */
   const from = body.trim() ? st.text : head
   const hold = settled || forced === null ? holdHumanEdits(st.text, next, null)
@@ -256,17 +275,17 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
     suggest.push((d) => {
       // 같은 문단에 다시 온 제안은 앞의 것을 갈음하되 id는 그대로 둔다 (12/1: 의견을 받은 대화가 같은 도구로 다시 써도 같은 카드가 새 글로 바뀐다)
       // 새 문단만 넣는 제안은 다른 대화의 제안과 서로 갈음하지 않는다 (12/27 사용자 결정, replaces)
-      const same = (x: Suggestion) => x.key === key && hold.held.some((h) => replaces({ ...h, chat: req.chat }, x))
+      const same = (x: Suggestion) => x.key === key && !x.add && hold.held.some((h) => replaces({ ...h, chat: req.chat }, x))
       const was = (d.suggestions ?? []).filter(same), kept = (d.suggestions ?? []).filter((x) => !same(x))
-      replaced = was.filter((x) => addsOnly(x) && !hold.held.some((h) => h.before === x.before && h.after === x.after)).length
+      replaced += was.filter((x) => addsOnly(x) && !hold.held.some((h) => h.before === x.before && h.after === x.after)).length
       // 같은 순간에 온 두 대화의 제안이 같은 id를 받지 않게 한다: 승인 · 거절은 id로 한다
       const stamp = Date.now().toString(36), used = new Set(kept.map((x) => x.id))
       const newId = (k: number) => { let id = `${stamp}-${k}`; for (let n = 1; used.has(id); n++) id = `${stamp}-${k}-${n}`; return id }
       d.suggestions = [...kept,
-        ...hold.held.map((h, k) => { const reason = reasonOf(h), old = was.find((x) => x.before === h.before); return { ...talkOn(old, { reason, by: req.agent, at: now }), id: old?.id ?? newId(k), key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
+        ...hold.held.map((h, k) => { const reason = reasonOf(h), old = was.find((x) => x.before === h.before); return { ...talkOn(old, { reason, by: req.agent, chat: req.chat, at: now }), id: old?.id ?? newId(k), key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
     })
   }
-  const heldCount = (hold?.held.length ?? 0) + (plan?.held.length ?? 0)
+  const heldCount = (hold?.held.length ?? 0) + (plan?.held.length ?? 0) + (fresh?.parts.length ?? 0)
   const suggested = () => ({ ...(heldCount && { suggested: heldCount }), ...(replaced && { replaced }) })
   const keepSuggestions = () => { if (suggest.length) store.update((d) => { for (const add of suggest) add(d) }) }
   if (next === st.text) { keepSuggestions(); return { ok: true, hash: st.hash, changes: before ? diffBlocks(splitBlocks(before.base), splitBlocks(st.text)).length : 0, ...suggested() } }
@@ -576,5 +595,10 @@ export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, r
   }
   // 읽기만 하는 목록은 기록을 한 번만 읽는다. 아니면 reviewOf가 기록을 고쳤을 수 있어 끝에 한 번 더 읽는다
   const d = readOnly ? first : store.read()
-  return { reviews: reviews.sort((a, b) => a.since.localeCompare(b.since)), attempts: d.attempts.filter((a) => inScope(a.target)).sort((a, b) => a.at.localeCompare(b.at)), suggestions: (d.suggestions ?? []).filter((x) => inScope(x.target)).sort((a, b) => a.at.localeCompare(b.at)) }
+  // 붙일 문단이 그사이 바뀐 새 글은 지금 붙을 자리로 보인다 (승인할 때와 같은 셈)
+  let suggestions = (d.suggestions ?? []).filter((x) => inScope(x.target)).sort((a, b) => a.at.localeCompare(b.at))
+  for (const x of new Map(suggestions.filter((s) => s.add).map((s) => [s.key, s])).values()) {
+    try { suggestions = relocate(suggestions, x.key, readTarget(io, x.target, false, true).text) } catch { /* 지워진 노트의 제안은 그대로 */ }
+  }
+  return { reviews: reviews.sort((a, b) => a.since.localeCompare(b.since)), attempts: d.attempts.filter((a) => inScope(a.target)).sort((a, b) => a.at.localeCompare(b.at)), suggestions: inWrittenOrder(suggestions) }
 }

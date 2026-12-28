@@ -18,6 +18,8 @@ export const HighlightColor = z.enum(HIGHLIGHT_COLORS)
 export const CommentAnswer = z.object({ by: z.string(), at: z.string(), body: z.string() }).strict()
 /** 기록을 쓴 에이전트 이름 (정보 줄의 by, 10/15). 없으면 사용자가 쓴 것 */
 export const RECORD_AUTHOR_RE = /^[a-z][a-z0-9-]{0,19}$/
+/** 기록을 쓴 대화의 id (정보 줄의 chat, 12/28) */
+export const RECORD_CHAT_RE = /^[\w-]{1,64}$/
 /** 쓴 이 칸이 꼭 있어야 하는 기록의 첫날 (10/21 결정 "기록의 쓴 이"): 이날부터 by도 src도 없는 기록은 앱 밖에서 쓴 것 */
 export const RECORD_AUTHOR_REQUIRED_FROM = '20261022'
 /** 사용자가 질문 · 지시 아래에 이어 쓴 답의 이름 (`### 답 · 사용자 · …`) */
@@ -55,6 +57,8 @@ const entry = {
   partText: z.string().optional(),
   /** 쓴 에이전트 (claude, codex …). 없으면 사용자. 에이전트가 쓴 질문이 대기면 사용자 차례다 (10/15) */
   by: z.string().optional(),
+  /** 이 기록을 쓴 앱의 대화 id (12/28, by와 함께만). 사용자가 단 글은 이 대화로 간다 (서버 recordOrigin.ts) */
+  chat: z.string().optional(),
   /** 앱이 적은 쓴 이 (10/21): user = 사용자가 앱에서, app = 앱이 저절로 (개념노트 초안의 할 일 등). 에이전트는 by */
   src: z.enum(['user', 'app']).optional(),
   /** by도 src도 없는 새 기록 (RECORD_AUTHOR_REQUIRED_FROM부터): 앱 · MCP를 거치지 않고 파일에 직접 쓴 것. 화면은 "작성자 없음" 오류 */
@@ -140,6 +144,8 @@ export const NewCommentBody = z.object({
   partText: z.string().optional(),
   /** 에이전트가 쓸 때 그 이름 (MCP record_add). 영어 소문자 · 숫자 · -, 20자까지 */
   by: z.string().regex(RECORD_AUTHOR_RE, 'by: lowercase letters, digits and -, up to 20').optional(),
+  /** 에이전트가 앱의 대화에서 쓸 때 그 대화 id (12/28) */
+  chat: z.string().regex(RECORD_CHAT_RE, 'chat: a conversation id').optional(),
   /** 질문 · 지시를 같은 파일의 할 일에 잇는다 (10/19): 할 일 id */
   todo: z.string().regex(/^c-[\w-]+$/, 'todo: a to-do record id').optional(),
   text: z.string(),

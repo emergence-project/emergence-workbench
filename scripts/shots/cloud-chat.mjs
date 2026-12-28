@@ -10,6 +10,7 @@ export async function showCloud(page, name, chat, en) {
     : `Claude 클라우드가 PR [#234](${pr.url})를 열었습니다. CI가 모두 통과했습니다.\n\n## PR 설명\n기다리는 대화의 줄에 기다린 시간을 보입니다.\n\n- 파일 2개를 고치고 시험을 더했습니다\n- 확인하지 못한 것: 맥 앱 창에서 보이는 모습` }
   const at = {
     'agent-cloud-queued': { state: 'queued', queue: 3, queueWhy: 'memory', items: [user] },
+    'agent-cloud-enter': { state: 'idle', cloud: { kind: 'claude', state: 'enter', since: ago(4) }, items: [user] },
     'agent-cloud-working': { state: 'idle', cloud: { kind: 'claude', state: 'working', since: ago(4), url }, items: [user] },
     'agent-cloud-result': { state: 'idle', cloud: { kind: 'claude', state: 'ready', since: ago(24), url }, pr, ci: 'passed', checks: { state: 'passed' }, items: [user, answer] },
   }[name]

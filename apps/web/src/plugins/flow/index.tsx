@@ -25,7 +25,7 @@ function FlowsWidget({ rid }: { rid: string }) {
         sub={p.next ? t(`다음: ${p.next.label}`, `Next: ${p.next.label}`) : undefined} />
     )),
   }
-  return <NowPanel title={t('흐름', 'Flows')} ui="흐름 패널" allUi="흐름 모두 보기" groups={[group]} fitKey={`flows${live.length}`} onAll={() => open()} filters={false} count={live.length} />
+  return <NowPanel title={t('흐름', 'Flows')} tip={t('흐름 화면에서 모두 보기', 'See all in Flows')} ui="흐름 패널" groups={[group]} fitKey={`flows${live.length}`} onAll={() => open()} filters={false} count={live.length} />
 }
 
 export const flowWeb: WebPlugin = {

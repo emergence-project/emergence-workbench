@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { docHunks, specApproval } from '@rw/core'
+import { docHunks, specApproval, specFrontMatter } from '@rw/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { docsRound, guardDocs, safeFile, tellSpoken } from './appDocsJob.js'
@@ -176,7 +176,10 @@ describe('승인', () => {
     const text = f.onMain(SPEC)
     expect(specApproval(text)).toMatchObject({ approved: true, date: DAY })
     expect(text).toContain(`${DAY} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\` · 칸 \`${sectionsSum(before).slice(0, 12)}\`.`)
-    expect(docHunks(before, text)).toHaveLength(1)
+    // 승인한 글에 status가 남으면 명세 파일 시험(specFiles.test.ts)이 앱의 PR을 떨어뜨린다
+    expect(specFrontMatter(before).fields.status).toBe('승인 기다림')
+    expect(specFrontMatter(text).fields).not.toHaveProperty('status')
+    expect(docHunks(before, text)).toHaveLength(2)
     expect(f.sent.map((s) => s.id)).toEqual(['holder'])
     await settle(); expect(f.sent).toHaveLength(1)
     // 대화의 말로 한 승인도 같은 칸에서 읽는다
@@ -594,6 +597,10 @@ describe('화면의 사용자만', () => {
       }
       expect((await app.inject({ method: 'DELETE', url: '/api/app-docs/check?id=x', headers: { 'x-rw-agent': 'claude' } })).statusCode).toBe(403)
       expect((await app.inject('/api/app-docs')).json()).toMatchObject({ editable: true, writes: [], checks: [] })
+      // 에이전트의 다시 시도는 대화의 길로만 온다: 앱 문서의 길에는 없고, 없는 대화와 없는 중앙은 거절하고, 번호 말고 다른 칸은 받지 않는다
+      const retry = (url: string, payload: object = { number: 1 }) => app.inject({ method: 'POST', url, headers: { 'x-rw-agent': 'claude' }, payload }).then((r) => r.statusCode)
+      expect(await retry('/api/app-docs/retry')).toBe(404); expect(await retry('/api/agent-chats/none/doc-pr-retry')).toBe(404); expect(await retry('/api/agent-central/doc-pr-retry')).toBe(409)
+      expect(await retry('/api/agent-chats/none/doc-pr-retry', { number: 1, act: 'drop' })).toBe(400)
       // 이유가 없는 「아님」은 보내지지 않는다 (명세 133 C25)
       for (const more of [{}, { words: '' }, { words: '  ' }]) expect((await app.inject({ method: 'POST', url: '/api/app-docs/write', headers: { 'x-rw-screen': '1' }, payload: { op: 'reject', path: SPEC, id: 'C1', sum: 'a'.repeat(14), ...more } })).statusCode).toBe(400)
       const ok = await app.inject({ method: 'POST', url: '/api/app-docs/write', headers: { 'x-rw-screen': '1' }, payload: { op: 'save', path: GOAL, hash, body: text.replace('첫 글', '새 글') } })

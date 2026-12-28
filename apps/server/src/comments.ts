@@ -113,7 +113,7 @@ function prepareComment(target: string, input: AppComment, now: Date, before: st
     ...(typeof input.partText === 'string' && input.partText.trim() && { partText: oneLine(input.partText).slice(0, 200) }),
     ...((input.edit === '질문' || input.edit === '수정') && kind === '질문' && { edit: input.edit, ...(typeof input.editBase === 'string' && input.editBase && { editBase: input.editBase.slice(0, 200) }) }),
     // 쓴 에이전트 (10/15). 없으면 사용자가 쓴 것
-    ...(typeof input.by === 'string' && RECORD_AUTHOR_RE.test(input.by) ? { by: input.by } : { src: input.src === 'app' ? 'app' : 'user' }),
+    ...(typeof input.by === 'string' && RECORD_AUTHOR_RE.test(input.by) ? { by: input.by, ...(input.chat && { chat: input.chat }) } : { src: input.src === 'app' ? 'app' : 'user' }),
     // 할 일에 대해 묻기 · 맡기기 (10/19): 같은 파일에 있는 할 일에만
     ...(input.todo && { todo: input.todo }),
   }
@@ -252,7 +252,7 @@ export async function classifyComments(root: string, target: string, baseHash: s
           const prepared = prepareComment(target, {
             kind: item.kind, text: item.text, title: current.title, source,
             quote: entry.quote, color: entry.color, line: entry.line, prefix: entry.prefix, suffix: entry.suffix,
-            page: entry.page, rects: entry.rects, part: entry.part, partText: entry.partText, by: entry.by,
+            page: entry.page, rects: entry.rects, part: entry.part, partText: entry.partText, by: entry.by, chat: entry.chat,
           }, now, text, { storedAnchors: true })
           out = (text + (text.endsWith('\n') ? '' : '\n') + prepared.chunk).split('\n')
         }

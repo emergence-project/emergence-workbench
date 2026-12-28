@@ -14,6 +14,8 @@ summary:
   en: When an agent tries to change a paragraph the user wrote, the file stays as it is and a suggestion is kept. Only a paragraph that the user approves goes into the file. The library's git history tells who wrote a paragraph.
 code:
   - apps/server/src/agentSuggest.ts
+  - apps/server/src/agentSuggestParts.ts
+  - packages/core/src/concept-parts.ts
   - apps/server/src/agentSuggestChat.ts
   - apps/server/src/agentSuggestRevise.ts
   - apps/server/src/agentCommit.ts
@@ -26,6 +28,10 @@ code:
   - apps/web/src/LibraryGitRow.tsx
 ---
 <!-- ko -->
+- 에이전트가 개념노트에 새로 쓰는 글은 확인하지 않은 노트와 빈 노트에서도 바로 들어가지 않고 제안으로 남습니다(12/28). 성질 하나의 이름 · 설명 · 식 · 증명이 제안 하나이고, 정의와 예도 저마다 하나입니다. 나누는 자리는 제목 줄, 성질의 번호, 굵은 이름입니다. 「에이전트에게 초안 맡기기」로 쓴 초안과 `concept_new`의 빈 틀은 지금처럼 바로 들어갑니다.
+- 기다리는 제안이 둘 이상이면 「수정 검토」 패널은 보고 있는 제안 하나만 펼칩니다. 나머지는 번호와 이름 한 줄이고, 본문에는 태그만 있습니다. 접힌 줄이나 태그를 누르면 그것이 펼쳐집니다. 하나를 승인하거나 거절하면 다음 제안이 펼쳐집니다. 접힌 제안이 있는 묶음에는 「모두 승인」이 없습니다.
+- 어떤 차례로 승인해도 본문에는 에이전트가 쓴 차례로 놓입니다. 빈 틀의 자리(글 없는 번호와 빈 증명)는 그 자리에 글이 들어가면 없어집니다. 붙을 자리의 문단을 그사이 고쳤으면 그 절의 끝에 붙입니다.
+- 같은 대화가 같은 이름의 성질을 다시 보내면 앞의 제안을 갈음합니다. 이름이 다르면 나눠 보내도 모두 남습니다.
 - 사용자의 문단은 라이브러리 git 기록에서 마지막으로 고친 이가 사용자인 문단입니다. 아직 올리지 않은 글도 사용자의 문단입니다.
 - 에이전트가 사용자의 문단을 고치려 하면 파일은 그대로입니다. 오른쪽 레일의 「수정 검토」 패널을 열면 읽기 화면에 뺀 글과 넣은 글이 제자리에 보이고 뒤에 「제안 n」 태그가 붙습니다. 바뀐 곳을 두 번 누르거나 「수정」을 누르면 그 문단을 본문에서 바로 고칩니다. 패널을 닫았거나 노트 전체를 고치는 중에는 제안 표시가 보이지 않습니다.
 - 작은 실수는 바로 고치고 버전 기록에 남깁니다. 확인한 노트와 잠긴 노트는 모두 제안으로 남습니다(12/26, 명세 136). 노트의 제안과 같습니다.
@@ -35,7 +41,7 @@ code:
 - 그 대화가 없으면(앱 밖 에이전트의 제안 등) 의견은 그 문단을 인용한 질문 기록으로 이 노트의 기록에 남고, 이 컴퓨터의 에이전트가 한 번 고쳐 씁니다.
 - 그 대화가 30분 안에 의견을 맡지 않으면 앱이 그 대화에서 의견을 거두고 같은 길로 넘깁니다. 거두지 못하면 넘기지 않고 기다립니다. 노트의 제안과 같습니다.
 - 에이전트가 쓴 문단의 고침은 바로 쓰이고 수정 검토에 오릅니다. 파일에 커밋하지 않은 고침이 있으면 git 기록은 커밋하지 않은 줄을 모두 내 것으로 봅니다. 그래도 에이전트가 쓴 뒤 수정 검토에서 승인을 기다리고, 사용자가 그 뒤 손대지 않은 문단은 에이전트 문단으로 알아 바로 고칩니다.
-- 라이브러리가 git 저장소가 아니거나 git 기록을 읽지 못하면, 앱은 있던 문단을 모두 사용자의 문단으로 보고 제안으로 올립니다. 그때도 에이전트가 새로 넣는 문단과, 에이전트가 쓴 뒤 승인을 기다리는 문단의 고침은 바로 쓰입니다.
+- 라이브러리가 git 저장소가 아니거나 git 기록을 읽지 못하면, 앱은 있던 문단을 모두 사용자의 문단으로 보고 제안으로 올립니다. 그때도 에이전트가 쓴 뒤 승인을 기다리는 문단의 고침은 바로 쓰입니다.
 - 설치 파일로 깐 앱이 처음 켤 때 만드는 라이브러리는 git 저장소로 시작합니다(틀의 파일을 담은 첫 커밋). 이 컴퓨터에 git이 없으면 git 없이 만듭니다. 이미 있는 폴더는 앱이 git 저장소로 바꾸지 않습니다.
 - git 저장소가 아닌 라이브러리는 설정 › 라이브러리 관리의 Git 줄에 「에이전트가 있던 문단을 고치면 제안으로 옵니다」를 보입니다. 사용자는 그 줄의 「git 저장소로 시작」으로 직접 git 저장소로 바꿉니다. 첫 커밋은 PDF와 1MB가 넘는 파일을 뺍니다.
 - 제안은 이 컴퓨터의 앱 설정 폴더에만 있어 다른 컴퓨터에는 보이지 않습니다.
@@ -56,6 +62,10 @@ code:
 - 누가 쓴 문단인지 알 수 없으면 사용자의 문단으로 봅니다.
 - 이미 있는 폴더는 앱이 git 저장소로 바꾸지 않습니다. 사용자가 누를 때만 바꿉니다.
 ### 결정
+- **개념노트의 새 글은 확인하지 않은 노트에서도 성질마다 제안 하나로 두고, 하나씩 펼쳐 읽고 승인한다.** (2026-12-28)
+  - 까닭: 한 번에 나오는 글이 많아 읽으면서 물을 수 없었다. 성질 넷이 문단마다 나뉘어 제안 11개로 보이기도 했다. 같은 날의 「본문이 빈 개념노트에는 바로 넣는다」를 바꿈. 연구노트는 그대로 둔다.
+  - 다시 볼 때: 성질을 하나씩 승인하는 일이 번거롭다고 사용자가 느낄 때.
+  - 출처: 피드백 2026-12-28 15:38, 사용자가 승인한 시안
 - **개념노트에서도 사용자가 쓴 문단을 에이전트가 고치면 본문은 그대로 두고 제안으로 남긴다.** (2026-12-01)
   - 출처: 「개념노트 초안 검토」, #888
 - **누가 쓴 문단인지 모르면 에이전트의 고침을 제안으로 남기고, 처음 만드는 라이브러리는 git 저장소로 시작한다.** (2026-12-01)
@@ -74,12 +84,14 @@ code:
   - 출처: #928
 - **대화로 보낸 의견을 기록에도 메모 종류로 남긴다.** (2026-12-08)
   - 출처: #928, 사용자 결정
-- **그 대화가 정한 시간 안에 의견을 맡지 않으면 맡음이 풀려 이 컴퓨터의 한 번짜리 실행이 맡는다.** (2026-12-08)
-  - 출처: #928, 사용자 결정
-- **맡을 시간은 늘 30분이다. 시간이 지나면 그 대화에서 의견을 거두고, 거두지 못하면 한 번짜리 실행을 시작하지 않는다.** (2026-12-09)
+- **그 대화가 30분 안에 의견을 맡지 않으면 의견을 거두어 이 컴퓨터의 한 번짜리 실행이 맡는다. 거두지 못하면 한 번짜리 실행을 시작하지 않는다.** (2026-12-09)
   - 출처: #928, 사용자 결정
 
 <!-- en -->
+- New text an agent writes in a concept note does not go in at once, not even in an unreviewed or empty note; it stays as suggestions (12/28). One property (its name, statement, equations and proof) is one suggestion, and so is each definition and example. The text is divided at headings, property numbers and bold names. A draft from "Delegate a draft to an agent" and the empty template of `concept_new` still go in at once.
+- When two or more suggestions wait, the "Edit review" panel opens only the one the user is looking at. The others are one line with the number and name, and the body has only their tags. Pressing a folded line or a tag opens it. After one is approved or rejected, the next one opens. A group with folded suggestions has no "Approve all".
+- Whatever the user approves first, the text stands in the order the agent wrote it. The empty slots of the template (a number without text, an empty proof) go away when text goes in there. If the paragraph it attaches to changed meanwhile, it goes to the end of that section.
+- When the same conversation sends a property with the same name again, it replaces the earlier suggestion. With different names all of them stay, also when sent separately.
 - The user's paragraph is a paragraph that, in the library's git history, the user changed last. Text that is not committed yet is also the user's.
 - When an agent tries to change the user's paragraph, the file stays as it is. When the "Edit review" pane of the right rail is open, the reading view shows removed and added text in place, followed by a "Suggestion n" tag. A double-click on changed text, or "Edit", lets the user edit that paragraph right in the body. The marks are hidden when the pane is closed and while the user edits the whole note.
 - Small mistakes are fixed at once and stay in the version history. In a reviewed or locked note every change stays as a suggestion (12/26, spec 136). This works as for note suggestions.
@@ -89,7 +101,7 @@ code:
 - When there is no such conversation (for example, a suggestion from an agent outside the app), the comment is kept as a question record that quotes the paragraph in this note's records, and an agent on this computer revises it once.
 - When that conversation does not take the comment within 30 minutes, the app withdraws the comment from that conversation and sends it the same way. If it cannot withdraw it, it does not send it and waits. This works as for note suggestions.
 - Edits to a paragraph that an agent wrote are written at once and go to edit review. When the file has uncommitted edits, git history counts every uncommitted line as the user's. But a paragraph that an agent wrote, that still waits for approval in edit review, and that the user did not touch since, is known as the agent's and is edited at once.
-- If the library is not a git repository, or its git history cannot be read, the app counts every existing paragraph as the user's and makes edits to it into suggestions. Even then, paragraphs that an agent adds, and edits to a paragraph that an agent wrote and that waits for approval, are written at once.
+- If the library is not a git repository, or its git history cannot be read, the app counts every existing paragraph as the user's and makes edits to it into suggestions. Even then, edits to a paragraph that an agent wrote and that waits for approval are written at once.
 - The library that an installed app makes on first launch starts as a git repository (a first commit with the template files). On a computer without git, it is made without git. The app never turns an existing folder into a git repository.
 - For a library that is not a git repository, the Git row in Settings › Library says "Agent edits to existing paragraphs come as suggestions". "Start Git repository" in that row lets the user make it a git repository themselves. The first commit leaves out PDFs and files over 1 MB.
 - Suggestions are only in this computer's app settings folder, so other computers do not show them.
@@ -110,6 +122,10 @@ code:
 - When the app cannot tell who wrote a paragraph, the paragraph counts as the user's.
 - The app never turns an existing folder into a git repository. It does so only when the user clicks.
 ### Decisions
+- **New text in a concept note stays as one suggestion per property, also in an unreviewed note, and the user opens, reads and approves them one at a time.** (2026-12-28)
+  - Why: too much text came at once to read and ask about. Four properties could show as 11 suggestions, one per paragraph. This changes the decision of the same day that text goes directly into an empty concept note. Research notes stay as they are.
+  - Revisit when: the user finds approving properties one by one a burden.
+  - Source: feedback 2026-12-28 15:38, the mockup the user approved
 - **In concept notes too, when an agent changes a paragraph the user wrote, the body stays and a suggestion is kept.** (2026-12-01)
   - Source: "Concept note draft review", #888
 - **When the writer of a paragraph is unknown, agent edits stay as suggestions, and a new library starts as a git repository.** (2026-12-01)
@@ -128,7 +144,5 @@ code:
   - Source: #928
 - **A comment sent to the conversation is also kept as a memo in the records.** (2026-12-08)
   - Source: #928, the user's decision
-- **If that conversation does not take the comment within the set time, the claim is released and a one-time run on this computer takes it.** (2026-12-08)
-  - Source: #928, the user's decision
-- **The time to take a comment is always 30 minutes. When it passes, the app withdraws the comment from that conversation, and if it cannot, it does not start the one-time run.** (2026-12-09)
+- **If that conversation does not take the comment within 30 minutes, the app withdraws it and a one-time run on this computer takes it. If the app cannot withdraw it, it does not start the one-time run.** (2026-12-09)
   - Source: #928, the user's decision

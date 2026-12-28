@@ -19,6 +19,9 @@ export const queryClient = new QueryClient({
 export const qk = {
   researches: ['researches'] as const,
   library: ['library'] as const,
+  /** 라이브러리 맨 위의 운영 문서: 목록과 글 하나 */
+  libraryDocs: ['library', 'docs'] as const,
+  libraryDoc: (file: string) => ['library', 'docs', file] as const,
   project: (rid: string) => ['project', rid] as const,
   summary: (rid: string) => ['project', rid, 'summary'] as const,
   notes: (rid: string) => ['project', rid, 'notes'] as const,
@@ -84,6 +87,8 @@ export const qk = {
   noteTrash: (rid: string) => ['project', rid, 'notes', 'trash'] as const,
   /** 에이전트 고침 검토 목록. scope = 프로젝트 id 또는 library */
   agentEdits: (scope: string) => ['agent-edits', scope] as const,
+  /** 노트를 만든 대화와 댓글로 연 대화 (댓글의 처음 받을 대화) */
+  noteChats: (scope: string, key: string) => ['agent-edits', scope, 'note-chats', key] as const,
   /** 노트 하나의 검토 (오른쪽 「수정 검토」 칸과 본문): 목록 키 아래라 목록과 함께 다시 받는다 */
   agentEditReview: (scope: string, key: string) => ['agent-edits', scope, 'review', key] as const,
   /** 검토하는 노트의 본문 (왼쪽 「수정 검토」 화면이 문단을 떼어 보인다): 목록 키 아래라 정하거나 노트가 바뀌면 함께 다시 받는다 */
@@ -111,8 +116,7 @@ export const qk = {
   /** 에이전트 대화 (앱 설정 폴더, 연구 저장소 밖). 지금 작업 상태(agentWork)는 모든 프로젝트 것 */
   /** 대화 서버 상태 (새 대화의 서버 | 이 맥 고르기) */
   chatPlace: ['chat-place'] as const,
-  /** 고를 수 있는 클라우드 (명세 154): 연결을 바꾸면 cloudLists로 모두 다시 받는다 */
-  cloudLists: ['chat-clouds'] as const,
+  /** 고를 수 있는 클라우드 (명세 154) */
   clouds: (here: boolean) => ['chat-clouds', here] as const,
   agentChats: ['agent-chats'] as const,
   /** 대화 목록 (rid가 없으면 모든 프로젝트) · 대화 하나 */
@@ -205,7 +209,7 @@ export const qk = {
   googleStatus: ['google-status'] as const,
   /** 홈 한 일 달력의 날짜별 모아 보기 (12/1): 한 주 · 보이는 프로젝트마다. 일지 · 기록 · 피드백 알림에 다시 받는다 */
   days: ['days'] as const,
-  daysOf: (from: string, rids: string[]) => ['days', from, rids.join(',')] as const,
+  daysOf: (from: string, to: string, rids: string[]) => ['days', from, to, rids.join(',')] as const,
   /** 홈 달력 아래의 메모 (피드백 폴더 안이라 피드백 알림에 같이 다시 받는다: ['feedback', …]) */
   memos: ['feedback', 'memos'] as const,
   /** 시작 준비 (계정, 홈 카드) */

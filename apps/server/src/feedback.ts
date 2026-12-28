@@ -8,7 +8,7 @@ import { CENTRAL_LINE, CHAT_LINE, dayBlocks, META_LABELS, reportLine } from './f
 import { t } from './i18n.js'
 import { fileCache } from './readCache.js'
 import { readMockups, readReplies, readRevisions } from './feedbackMockups.js'
-import { appWithStateError, carrySpec, freshAppMarks, hasSpec, newVersionAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
+import { appWithStateError, carrySpec, droppedMarks, freshAppMarks, hasSpec, newVersionAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
 import { unconfirmedAnswerError } from './feedbackGate.js'
 import { sameReport } from './feedbackSameReport.js'
 import { agentTurns, asksUser, stamp as coreStamp, withCentralAsk } from '@rw/core'
@@ -445,7 +445,7 @@ export interface FeedbackAnswer extends SpecIn {
   lesson?: string
   /** PR 번호 "#n" */
   commit?: string
-  /** feedback/ 기준 [전, 후] */
+  /** feedback/ 기준 [전, 후]. 남길 때 그림이 없던 항목은 [후] 한 장 (12/28) */
   pictures?: string[]
   /** 붙인 시안 (feedback/ 기준, feedbackMockups.ts). state가 없으면 지금 처리에 더한다 */
   mockups?: string[]
@@ -465,7 +465,7 @@ export interface FeedbackAnswer extends SpecIn {
  * - replies는 코멘트에 단 답으로 더한다 (처리는 그대로).
  * handled_at · replies.at은 이 컴퓨터의 시간대로 시간대 표기 없이 (규약 6절). 다른 항목과 칸은 그대로 둔다.
  */
-export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer, by = 'claude', now = new Date()): { state?: FeedbackState; replies: number } {
+export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer, by = 'claude', now = new Date()): { state?: FeedbackState; replies: number; dropped?: number } {
   const item = listAllFeedback(dir).find((e) => e.key === key)
   if (!item) throw new Error(t(`그 피드백을 찾지 못했습니다: ${key}`, `That feedback was not found: ${key}`))
   // 중앙 대화가 남긴 글은 사용자가 진행으로 확인하기 전에 처리하지 않는다 (11/30, 규약 6절 0). 사용자가 청한 논의에 묻는 답으로 답하는 것만 된다 (feedbackGate.ts)
@@ -474,6 +474,7 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
   const at = stamp(now)
   return editYamlFile(dir, STATUS_FILE, (doc) => {
     const raw = ((doc.toJS() ?? {}) as Record<string, Record<string, unknown> | undefined>)[key]
+    let dropped = 0
     if (a.state) {
       const appBad = appWithStateError(a)
       if (appBad) throw new Error(appBad)
@@ -489,6 +490,7 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
       }
       // 명세 칸: 보낸 칸이 앞서고, 보내지 않은 칸은 그 전 판에서 잇는다 (이어받는 완료 조건은 통과 표시를 떼고 글만)
       const spec = carrySpec(raw ?? undefined, specToWrite(a, now))
+      dropped = droppedMarks(raw ? readSpec(raw).done_when : undefined, spec.done_when)
       const next: Record<string, unknown> = {
         state: a.state,
         ...(raw?.theme != null && { theme: raw.theme }),
@@ -515,6 +517,9 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
       if (a.mockups?.length && !raw?.state) throw new Error(t('시안을 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach mockups to yet. Send them with a state'))
       if (hasSpec(a) && !raw?.state) throw new Error(t('명세(완료 조건 · 건드릴 영역 · 위치 · 검증)를 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach spec fields (done condition done_when, areas scope, location target, verification verify) to yet. Send them with a state'))
       if (!a.appChecked && freshAppMarks(item.status?.done_when, a.done_when)) throw new Error(t('완료 조건의 app(✓)은 앱이 그 처리의 PR이 지금 도는 앱에 들어 있음을 확인할 수 있을 때만 받습니다 (PR을 합친 뒤 앱이 업데이트되면). 있던 ✓는 그 시각 그대로 보내면 됩니다', 'A done-when app (✓) is taken only when the app can check that the PR of this handling is in the running app (after the PR is merged and the app updated). Send an existing ✓ with its time unchanged'))
+      if (a.pictures?.length && !raw?.state) throw new Error(t('고친 뒤 그림을 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach the after picture to yet. Send it with a state'))
+      // 고친 뒤 그림만 (12/28): 지금 판의 그림을 바꾼다. 전에는 버리면서 답은 붙였다고 했다
+      if (a.pictures?.length) doc.setIn([key, 'pictures'], doc.createNode(a.pictures))
       if (a.mockups?.length) doc.setIn([key, 'mockups'], doc.createNode([...(Array.isArray(raw!.mockups) ? raw!.mockups : []), ...a.mockups]))
       // 명세 칸만: 지금 판을 고친다 (판 번호 · 처리 시각은 그대로. 예: PR이 앱에 들어가 앱에서 확인한 완료 조건에 app을 단다)
       for (const [k, v] of Object.entries(specToWrite(a, now))) doc.setIn([key, k], doc.createNode(v))
@@ -525,7 +530,7 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
       if (!doc.has(key)) doc.set(key, doc.createNode({}))
       doc.setIn([key, 'replies'], doc.createNode([...before, ...replies.map((r) => ({ at, to: r.to, note: r.note, by, ...(r.mockups?.length && { mockups: r.mockups }) }))]))
     }
-    return { ...(a.state && { state: a.state }), replies: replies.length }
+    return { ...(a.state && { state: a.state }), ...(dropped && { dropped }), replies: replies.length }
   })
 }
 

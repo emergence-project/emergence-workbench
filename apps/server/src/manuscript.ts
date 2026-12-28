@@ -4,6 +4,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { buildFrontMatter, buildSettingTex, canonicalNoteFile, isBodyOnly, sameNoteFile, latexTitle, markdownToLatex, markRecords, resolveRecordMarks, PDF_RECORDS_PREAMBLE, type RecordMark, MD_PREAMBLE, parseLatexErrors, type Author, parseSynctexEdit, parseSynctexView, type LatexTemplate, type PdfBox, frontMatterLines } from '@rw/core'
 import { hashOf, writeAtomic, isInside } from './fsutil.js'
+import { holdWhile } from './inUse.js'
 import { hasFrontMatter, hasMaketitle, needsBodyOnly, NOTE_MACROS } from './noteBody.js'
 import { COMPILE_STOPPED, compileStopped, isCompletePdf, noLatexmk, spawnLatexmk, type CompileResult, type Engine } from './latex.js'
 import { placeTemplateFiles, SHARED_MACROS, templateFilePath } from './latexFiles.js'
@@ -187,13 +188,13 @@ export function allManuscripts(wb: Workbench): ManuscriptInfo[] {
  * 어느 메인 노트에 속한 파일만 (main.tex와 \input한 장·부록). 그 밖은 거절.
  * 주인 주제를 바꿔 노트 폴더가 옮겨 간 뒤의 옛 경로(열어 둔 화면)는 지금 자리의 같은 파일로 읽고 쓴다
  */
-function partOf(wb: Workbench, file: string): { abs: string; key: string } {
+function partOf(wb: Workbench, file: string): { abs: string; key: string; movedTo?: string } {
   const all = allManuscripts(wb)
   const exact = all.find((info) => file === info.main || info.parts.some((p) => p.file === file))
   if (exact) return { abs: path.join(wb.repo, file), key: exact.key }
   for (const info of all) {
     const now = [info.main, ...info.parts.map((p) => p.file)].find((f) => sameNoteFile(f, file))
-    if (now) return { abs: path.join(wb.repo, now), key: info.key }
+    if (now) return { abs: path.join(wb.repo, now), key: info.key, movedTo: now.split(path.sep).join('/') }
   }
   throw new WorkbenchError(400, notPart(file))
 }
@@ -219,10 +220,11 @@ export function noteAsset(wb: Workbench, file: string, name: string, outputs?: s
   return real
 }
 
-export function readPart(wb: Workbench, file: string): { content: string; hash: string } {
+export function readPart(wb: Workbench, file: string): { content: string; hash: string; movedTo?: string } {
+  const { abs, movedTo } = partOf(wb, file)
   // 링크를 따라간 실제 파일도 연구 저장소 안이어야 한다 (보안 검토 L1)
-  const content = fs.readFileSync(assertRealInside(wb.repo, partFile(wb, file), notPart(file)), 'utf8')
-  return { content, hash: hashOf(content) }
+  const content = fs.readFileSync(assertRealInside(wb.repo, abs, notPart(file)), 'utf8')
+  return { content, hash: hashOf(content), ...(movedTo && { movedTo }) }
 }
 
 export function writePart(wb: Workbench, file: string, content: string, baseHash: string): SaveResult {
@@ -401,8 +403,7 @@ export function compileManuscript(wb: Workbench, engine: Engine, key = '', templ
     // 기록 없이도 실패하면 기록 탓이 아니다: 노트의 오류를 그대로 보인다
     return again.ok ? { ...again, records: { added: 0, failed: true } } : again
   })
-  queues.set(q, next)
-  return next
+  queues.set(q, next); return holdWhile(buildDirOf(wb, key), next)
 }
 
 async function doCompile(wb: Workbench, key: string, readOptions: () => ManuscriptCompileOptions): Promise<ManuscriptCompiled> {

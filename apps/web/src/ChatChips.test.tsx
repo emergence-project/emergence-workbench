@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { AttachTile, ChipPeek, ImageCard, withNote } from './ChatChips'
+import { AttachTile, ChipPeek, ImageCard, imageSrc, peekPlace, withNote } from './ChatChips'
 import type { Attach, ImageIn } from './api'
 
 const im: ImageIn = { type: 'image/png', data: 'AAAA' }
@@ -28,8 +28,14 @@ describe('입력란의 첨부 타일 (12/25 시안 attach A)', () => {
   })
   it('글 타일과 그림 카드는 같은 첨부 칩 이름이고 같은 × 단추를 쓴다', () => {
     const tile = renderToStaticMarkup(<AttachTile kind="note" label="노트" title="a.md" open={false} onOpen={() => {}} onRemove={() => {}} />)
-    const card = renderToStaticMarkup(<ImageCard im={{ ...im, name: '그림' }} open={false} onOpen={() => {}} onRemove={() => {}} />)
+    const card = renderToStaticMarkup(<ImageCard src={imageSrc(im)} name="그림" open={false} onOpen={() => {}} onRemove={() => {}} />)
     for (const h of [tile, card]) { expect(h).toContain('data-ui="첨부 칩"'); expect(h).toContain('class="ac-thumb-x"') }
+    expect(card).not.toContain('ac-thumb-n')
+  })
+  it('그림에서 영역을 골라 모은 댓글은 그 영역의 그림과 번호로 보인다 (12/28)', () => {
+    const html = renderToStaticMarkup(<ImageCard src="data:x" name="a ①" n="①" open={false} onOpen={() => {}} onRemove={() => {}} />)
+    expect(html).toMatch(/ac-thumb-n"[^>]*>①</)
+    expect(html).toContain('<img src="data:x"')
   })
 })
 
@@ -47,6 +53,13 @@ describe('펼친 첨부 칩 (12/28)', () => {
     expect(html).toMatch(/class="ac-thumb-x tip-end"[^>]*aria-label="첨부 제거"/)
     expect(html).not.toContain('>첨부 제거<')
     expect(html).toContain('>그림 제거<')
+  })
+  it('입력란 위가 좁고 아래가 넓으면 아래로 열고, 남은 자리 안에 든다 (12/28 새 대화)', () => {
+    expect(peekPlace(74, 650, 958)).toEqual({ down: true, maxHeight: 479 })
+    expect(peekPlace(74, 300, 958)).toEqual({ down: true, maxHeight: 284 })
+    // 대화 아래에 붙은 입력란은 위로. 위가 좁아도 아래가 더 좁으면 그대로 위로
+    expect(peekPlace(700, 30, 958)).toEqual({ down: false, maxHeight: 479 })
+    expect(peekPlace(200, 30, 958)).toEqual({ down: false, maxHeight: 184 })
   })
   it('말을 고치거나 더하고, 모두 지우면 고른 글만 남는다', () => {
     expect(withNote({ ...quote, note: '앞' }, '뒤')).toEqual({ ...quote, note: '뒤' })

@@ -13,6 +13,7 @@ import { qk } from './queries'
 import { RecordMenu } from './RecordMenus'
 import { parseRoute, type Route } from './router'
 import { screenLine } from './screenView'
+import { selectedText } from './selectedText'
 
 const TYPING = 'input, textarea, [contenteditable="true"]'
 /** 자기 메뉴가 있거나 글을 고르는 뜻이 다른 곳 */
@@ -26,7 +27,7 @@ interface PagePicked { x: number; y: number; text: string; owner: HTMLElement; /
 /** 지금 고른 글. 자기 메뉴가 있는 곳 · 입력칸 · 피드백 모드면 null */
 export function readPagePick(): PagePicked | null {
   const s = window.getSelection()
-  const text = s?.toString().trim()
+  const text = s ? selectedText(s) : ''
   if (!s?.rangeCount || !text || document.body.classList.contains('feedback-on')) return null
   // 입력칸 안에서 고르면 크롬은 anchorNode로 그 칸의 바깥 요소를 준다. 초점이 있는 칸으로 가린다
   const active = document.activeElement

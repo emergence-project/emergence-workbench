@@ -6,7 +6,7 @@ import type { RenderOptions } from './ObsidianMarkdown'
 import { useDocItems } from './reviewData'
 import { BodyEdit } from './BodyEdit'
 import { useOpenEdits, writeHunkDraft } from './hunkEdit'
-import { hunkAt, inOrder, type ReviewItem } from './reviewItems'
+import { foldedOf, hunkAt, inOrder, type ReviewItem } from './reviewItems'
 import { drawer, placeOf, type Draw } from './reviewPlace'
 import { LIBRARY_SCOPE } from './SuggestionReview'
 import { beginBodyEdit, openSuggestionReview, publishReviewOrder, retractReviewOrder, sameReviewTarget, takeSpot, useReviewDrawOwner, useSuggestionReview, type ReviewTarget } from './suggestionView'
@@ -69,6 +69,10 @@ function PlacedItems({ items, draw, body, editor }: { items: ReviewItem[]; draw:
   const { focus, spot } = useSuggestionReview()
   const orderNow = useRef(order)
   orderNow.current = order
+  /** 접힌 제안 (개념노트, 칸과 같은 셈): 본문에는 태그만 있다 */
+  const folded = foldedOf(inOrder(items, order), focus), foldKey = [...folded].sort().join(' ')
+  const foldedNow = useRef(folded)
+  foldedNow.current = folded
   // 본문 요소의 ref는 이 컴포넌트의 레이아웃 효과보다 늦게 붙으므로(부모) 그린 뒤의 효과에서 끼운다
   useEffect(() => {
     const el = body.current
@@ -100,6 +104,18 @@ function PlacedItems({ items, draw, body, editor }: { items: ReviewItem[]; draw:
           host.className = 'ns-host is-edit'
           const after = spotAt.own[spotAt.own.length - 1] ?? spotAt.at?.after
           if (after) after.after(host); else if (spotAt.at?.before) spotAt.at.before.before(host); else continue
+          at.push(x.id)
+          continue
+        }
+        if (foldedNow.current.has(x.id)) {
+          // 접힌 제안: 바뀐 글 없이 태그만. 새 글이면 붙을 자리의 앞에 온 것들 뒤에 (showChange와 같은 차례)
+          const before = x.s?.add?.side === 'before', own = spotAt.own[before ? 0 : spotAt.own.length - 1]
+          if (!own) continue
+          let last: Element = own
+          if (x.s?.add && !before) while (last.nextElementSibling?.matches('.rv-foreign, .ns-host')) last = last.nextElementSibling
+          const inside = x.s?.add ? last.tagName === 'LI' : LINES.has(last.tagName)
+          host.className = inside ? 'ns-host' : 'ns-host is-line'
+          if (before) own.before(host); else if (inside) last.append(host); else last.after(host)
           at.push(x.id)
           continue
         }
@@ -150,7 +166,7 @@ function PlacedItems({ items, draw, body, editor }: { items: ReviewItem[]; draw:
     el.addEventListener('click', press)
     el.addEventListener('dblclick', twice)
     return () => { watch.disconnect(); el.removeEventListener('click', press); el.removeEventListener('dblclick', twice); clear() }
-  }, [hosts, items, draw, body, editKey])
+  }, [hosts, items, draw, body, editKey, foldKey])
   // 수정 검토 칸이 같은 차례로 보이게 알린다. 본문이 내려가면(다른 문서 · 고치기) 차례를 거둔다(칸은 온 차례로 보인다)
   useEffect(() => { publishReviewOrder(order) }, [order])
   useEffect(() => () => retractReviewOrder(orderNow.current), [])

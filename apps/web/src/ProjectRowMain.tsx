@@ -7,15 +7,17 @@ import type { ResearchListItem } from './api'
 import { oneLineText } from './docPreviewText'
 import { ProjectIntroLine } from './ProjectIntro'
 
-export function ProjectMain({ id, title, path, kind, question, avTip, drag, children }: {
+export function ProjectMain({ id, title, path, kind, question, avTip, drag, badge, children }: {
   /** 머리 글자 네모의 색을 정하는 id (아직 없는 프로젝트는 제목) */
   id: string; title: string; path?: string; kind: ResearchListItem['kind']; question?: string
   avTip?: string; drag?: HTMLAttributes<HTMLSpanElement>; children?: ReactNode
+  /** 머리 글자 네모 오른쪽 위의 수 (확인 필요, 12/28) */
+  badge?: ReactNode
 }) {
   return (
     <span className="hp-main">
       {/* 머리 글자 네모를 두 줄 높이로 키우고, 이름과 "성격 · 설명"을 그 오른쪽에 (10/7 작업 탭 시안 "홈") */}
-      <span className="card-av hp-av" style={{ background: projectColor(id) }} title={avTip} aria-hidden {...drag}>{initials(title)}</span>
+      <span className="card-av hp-av" style={{ background: projectColor(id) }} title={avTip} {...drag}><span aria-hidden>{initials(title)}</span>{badge}</span>
       <span className="hp-name" data-ui="프로젝트 이름">
         <span className="t-name" title={path?.replace(/^\/Users\/[^/]+/, '~')}>{title}</span>
       </span>

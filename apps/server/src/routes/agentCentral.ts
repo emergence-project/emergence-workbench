@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
 import { CENTRAL_RID } from '@rw/core/contract/agentChats'
 import * as T from '@rw/core/contract/agentTalk'
+import { AppDocRetried, AppDocRetry } from '@rw/core/contract/appDocs'
 import { AlarmBody, AlarmSet } from '@rw/core/contract/agentAlarm'
 import { ConfirmAnswerBody, ConfirmAskBody, ConfirmAsked } from '@rw/core/contract/agentConfirm'
 import { CentralMoveBody, CentralMoved } from '@rw/core/contract/nextAccounts'
@@ -94,7 +95,10 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
 
   /** 대화끼리 말하기 (명세 111, agentTalk.ts): chat_message · 주 대화의 chat_open. 프로젝트는 그 대화의 것으로 본다. 카드의 답은 사용자만 */
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/talk', replies(T.Talked), async (req): Promise<T.Talked> => chats.message(req.params.id, parseBody(T.TalkBody, req.body)))
-  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/kids', replies(T.KidOpened), async (req): Promise<T.KidOpened> => chats.openByMain(req.params.id, parseBody(T.KidOpenBody, req.body)))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/kids', replies(T.KidOpened), async (req): Promise<T.KidOpened> => {
+    const b = parseBody(T.KidOpenBody, req.body), { id } = req.params
+    return chats.openByMain(id, b.agent || b.model || b.effort ? { ...b, ...await chats.openPick(b, chats.get(id).rid, 'project') } : b)
+  })
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/turns', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
     userOnly(req.headers['x-rw-agent'], t('차례 카드의 답', 'Answering a turns card'))
     return { chat: chats.answerTurns(req.params.id, parseBody(T.TurnsAnswerBody, req.body)) }
@@ -184,6 +188,8 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
 
   /** 앱 저장소의 PR 닫기 (pr_close, 12/27): 중앙 대화의 카드에서 사용자가 허락한 PR만 (prClose.ts) */
   app.post('/api/agent-central/pr-close', replies(C.PrClosed), async (req): Promise<C.PrClosed> => chats.prCloseCentral(parseBody(C.PrCloseBody, req.body)))
+  /** 막힌 앱 문서 PR 다시 시도 (doc_pr_retry, 12/28) */
+  app.post('/api/agent-central/doc-pr-retry', replies(AppDocRetried), async (req): Promise<AppDocRetried> => chats.docRetryCentral(parseBody(AppDocRetry, req.body).number))
 
   /** 하위 대화가 아닌 대화를 보관한다 (chat_archive, 11/20): 다른 컴퓨터의 대화는 그 컴퓨터의 다음 맞추기 때 */
   app.post('/api/agent-central/archive', replies(C.CentralArchived), async (req): Promise<C.CentralArchived> => {

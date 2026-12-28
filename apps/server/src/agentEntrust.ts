@@ -53,6 +53,8 @@ export abstract class EntrustedChats extends ArchiveLaterChats {
   }
 
   private readonly unitReviews = new Map<string, { running: boolean; found: string[]; error?: string; unseen?: readonly string[]; doubt?: string }>()
+  /** 다시 켜진 뒤의 검토는 entrust.ts가 정한다: 대화 파일에 적어 다시 돌리지 않는다 (12/28) */
+  protected override unitReview(id: string): boolean { return !!this.unitReviews.get(id)?.running }
   /** 맡긴 조각의 독립 검토가 끝났나: 결과는 entrust.ts가 읽으므로 중앙을 깨우지 않는다 */
   protected takesReview(c: Stored, found: string[], error?: string, unseen: readonly string[] = [], d?: ReviewDoubt): boolean {
     if (!this.unitReviews.get(c.id)?.running) return false

@@ -71,11 +71,11 @@ export function AttachBox({ place, quote, source, rid, here, onAttach, onClose }
   return <PickPopover place={place} label={t('대화에 첨부', 'Attach to chat')} onClose={onClose}>
     <ComposeBox focus ui="고른 글 첨부 칸" maxLength={4000} value={draft.text} onChange={(text) => recordDrafts.write(key, { ...draft, text })} placeholder={t('이 글에 대해 할 말', 'What to say about this text')}
       lead={<div className="record-attached"><span title={quote}>{quote}</span></div>}
-      start={<PopButton ui="받을 대화" tip={name} pill down start label={<>{to ? <AgentLogo agent={agentOf(to.agent)} /> : Icon.plus}<span className="ac-pick-name">{chat.loading ? t('불러오는 중…', 'Loading…') : name}</span> ▾</>}>
+      start={<PopButton ui="받을 대화" tip={name} pill down start label={<>{to ? <AgentLogo agent={agentOf(to.agent)} /> : <span className="pick-chat-ico ico" aria-hidden>{Icon.plus}</span>}<span className="ac-pick-name">{chat.loading ? t('불러오는 중…', 'Loading…') : name}</span> ▾</>}>
         {(close) => <div className="pick-chats">
           {chat.list.map((c) => <button key={c.id} type="button" role="menuitemradio" aria-checked={c.id === to?.id} className={`ac-pop-item${c.id === to?.id ? ' on' : ''}`} title={c.title} onClick={() => { close(); setPicked(c.id) }}>
             <AgentLogo agent={agentOf(c.agent)} /><span className="pick-chat-t">{c.title}</span><span className="muted">{c.id === chat.open?.id ? t('열려 있음', 'Open') : relativeTime(Date.parse(c.updated))}</span></button>)}
-          {chat.canNew && <button type="button" role="menuitemradio" aria-checked={!to} className={`ac-pop-item pick-chat-new${to ? '' : ' on'}`} onClick={() => { close(); setPicked(null) }}><span className="pick-chat-ico" aria-hidden>{Icon.plus}</span><span className="pick-chat-t">{t('새 대화', 'New conversation')}</span></button>}
+          {chat.canNew && <button type="button" role="menuitemradio" aria-checked={!to} className={`ac-pop-item pick-chat-new${to ? '' : ' on'}`} onClick={() => { close(); setPicked(null) }}><span className="pick-chat-ico ico" aria-hidden>{Icon.plus}</span><span className="pick-chat-t">{t('새 대화', 'New conversation')}</span></button>}
         </div>}
       </PopButton>}
       send={{ onSend: attach, disabled: !ready, ui: '첨부하기', tip: t('첨부 (⌘↵)', 'Attach (⌘↵)'), icon: Icon.clip }} />

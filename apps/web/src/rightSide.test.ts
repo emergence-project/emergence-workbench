@@ -15,7 +15,7 @@ const load = () => import('./rightSide')
 
 describe('오른쪽 사이드바의 상태', () => {
   it('옛 키에 열어 둔 것이 있어도 처음에는 모두 닫혀 있고, 옛 키는 지운다', async () => {
-    for (const k of ['rw-global-right', 'rw-about-right', 'rw-agent-side', 'rw-agent-pane']) saved.set(k, 'true')
+    for (const k of ['rw-global-right', 'rw-about-right', 'rw-agent-side', 'rw-agent-pane', 'rw-info-view']) saved.set(k, 'true')
     const s = await load()
     for (const hash of ['#/', '#/settings', '#/library', '#/r/p1', '#/agent/c1', '#/agent', '#/about/f-common']) { at.hash = hash; expect(s.rightOpenNow(), hash).toBe(false) }
     expect([...saved.keys()]).toEqual([])

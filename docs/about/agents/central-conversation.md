@@ -21,12 +21,15 @@ code:
   - apps/web/src/AgentProjectCard.tsx
   - apps/server/src/agentCentral.ts
   - apps/server/src/agentCentralOpen.ts
+  - apps/server/src/openPick.ts
+  - packages/core/src/contract/openPick.ts
   - apps/server/src/agentCentralBase.ts
   - apps/server/src/agentCentralWake.ts
   - apps/server/src/stalledWork.ts
   - apps/server/src/agentCentralDigest.ts
   - apps/server/src/agentKid.ts
   - apps/server/src/agentKidReport.ts
+  - apps/server/src/agentKidTurn.ts
   - apps/server/src/agentCrash.ts
   - apps/server/src/agentHeld.ts
   - apps/server/src/agentTidy.ts
@@ -61,9 +64,15 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - 화면에 줄을 더해도 중앙 에이전트에게 주는 목록과 중앙을 깨우는 일은 바뀌지 않습니다.
 - **앱 고치기의 자리**(11/19): 앱 고치기 대화는 개수가 아니라 남은 메모리와 CPU로 엽니다(남은 메모리 25% · 6GB 이상, CPU 사용 80% 이하, 최소 1개 · 최대 이 컴퓨터의 상한, 12/26. 상한은 [동시에 도는 대화와 대기](#/about/agents/run-queue)). 모자라면 중앙 대화에 「기다리게 두었습니다 (몇 개 일함 · 남은 메모리 % · CPU 사용 %)」로 남기고, 여유가 돌아오거나(1분마다 확인) 하나가 끝나면 앱이 엽니다. 자리를 기다리는 앱 고치기의 여는 순서는 중앙이 바꿀 수 있습니다(`chat_priority`, 「자동: 순서 · …」).
 - **다른 계정으로 옮기기**(12/25, 명세 137): 대화가 사용량 한도에 걸렸고 「이어서 할 계정」에 쓸 수 있는 계정이 있으면 앱이 중앙을 깨웁니다. 중앙은 `chat_move`로 그 대화를 옮깁니다. 옮길 수 있는 계정은 앱이 정하므로, 쓴 만큼 돈을 내는 계정으로는 옮기지 못합니다. 중앙의 계정이 막혔으면 앱이 직접 옮깁니다(12/26). 자세한 것은 [대화가 도는 계정](#/about/agents/chat-accounts)에 있습니다.
+- **에이전트와 모델을 지시해 열기**(12/28 사용자 결정): 사용자가 「Codex로 열어」처럼 지시하면 중앙은 그 에이전트 · 모델 · 노력으로 앱 고치기나 프로젝트 대화를 엽니다(`chat_open`의 `agent` · `model` · `effort`).
+  - 지시가 없으면 Claude와 설정의 모델 · 노력으로 엽니다.
+  - 이 컴퓨터에서 쓸 수 없는 에이전트나 없는 모델이면 다른 것으로 바꾸지 않고 열지 않으며, 고를 수 있는 이름을 알립니다. 노력은 Claude 대화만 따로 정합니다.
+  - 계정은 고르지 않습니다. 계정은 [대화가 도는 계정](#/about/agents/chat-accounts)의 규칙을 따릅니다.
+  - 피드백을 맡길 때는 정할 수 없습니다. 앞서 맡은 대화에 이어 보낼 수 있고, 대화의 에이전트는 중간에 바꿀 수 없기 때문입니다.
 - **급한 앱 고치기**: 앱 버그나 앱이 멈춘 때만 중앙은 급한 앱 고치기(`chat_open` urgent)를 메모리 · 줄과 상관없이 바로 엽니다(한 번에 하나, 11/19).
 - 중앙은 하위 대화의 원문 대신 상태와 마지막 글 한 줄만 읽어 토큰을 아낍니다. 끝난 하위 대화는 중앙이 세 줄 요약을 남기고 닫고, 닫은 대화는 보관함에 들어갑니다.
 - **저절로 깨어남**(11/18): 하위 대화의 차례가 끝나거나(끝 · 오류 · 멈춤), 중앙이 답할 수 있는 허락을 기다리거나, 앱 고치기 PR의 CI가 실패하거나 합쳐지면 중앙이 저절로 깨어납니다.
+  - 사용자가 하위 대화에 직접 쓴 말로 시작된 차례가 끝나면 중앙을 깨우지 않습니다(12/28 사용자 결정: 할 일이 없는데 깨어나 토큰을 쓰지 않게). 그 끝은 버리지 않고 다음 깨움이나 사용자의 말에 함께 싣습니다. 다음은 그래도 깨웁니다: 중앙이나 앱이 시작했거나 중앙의 말이 섞인 차례, 오류나 한도로 멈춘 차례, 보고의 「남은 일」이 비어 있지 않거나 보고가 중앙을 부르는 차례, 새 PR이나 새 커밋이 생긴 차례(프로젝트 대화는 노트를 고친 차례도), 누가 시작했는지 모르는 차례. 앱이 보고를 다시 부탁한 차례는 원래 차례를 시작한 쪽을 따릅니다.
   - 10초 안의 일은 한 번에 묶고, 중앙이 일하는 중이면 끝난 뒤에, 그사이 사용자가 말하면 그 말 앞에 붙여 보냅니다. 깨운 글은 중앙 대화에 「자동 알림」 한 줄로만 보이고, 중앙의 답도 짧게 줄여 진행 상태는 작업 현황에서 봅니다(11/19).
   - 중앙은 CI 실패면 그 하위 대화에 고치라고 보내고, 합쳐졌으면 세 줄 요약으로 닫고, 앱 고치기 자리가 차 있으면 새 일을 기다리게 두었다가 자리가 나면 엽니다.
   - 아직 보내지 않은 깨움은 중앙 대화 파일에 남아, 앱을 다시 시작해도 사라지지 않고 다시 켜진 뒤 중앙을 깨웁니다(12/5).
@@ -73,7 +82,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - 다른 대화의 중재 요청(`central_help`)을 읽은 차례를 맡기거나 닫거나 답하지 않고 끝내면, 요청한 대화에 「중앙이 요청을 읽음 · 중앙 · 시각 · 아직 맡기지 않음」이 한 번 남습니다(12/23). 나중에 맡으면 맡음 줄이 이어집니다. 중앙의 차례가 실패하거나 멈추면 읽음으로 치지 않습니다. 요청을 맡은 대화를 중앙이 결과를 적어 닫지 않고 보관하면(사용자가 직접 보관할 때) 「요청을 맡은 대화를 보관함 · 맡은 대화 · 시각」이 남습니다. 이 줄들은 대화를 깨우지 않습니다. 읽음 줄은 중앙의 기억에 기대지 않으려고 앱이 차례 끝을 보고 남깁니다. 그래서 중앙이 `request`를 빠뜨리고 맡긴 요청에도 「아직 맡기지 않음」이 남습니다.
 - **허락 대신 답하기**: 크리티컬하지 않은 허락(일상적인 확인)은 중앙이 대신 답하고 중앙 대화에 「자동: …」 기록을 남깁니다. 기록 속의 명령은 코드로 적어 원문 그대로 보이고, 120자에서 자르면 끝에 …를 붙입니다(12/27). 중앙이 열지 않은 피드백 대화의 허락 기다림도 중앙을 깨우고, 중앙이 같은 기준으로 답합니다(11/23). 계획 · 시안 카드는 사용자만 답합니다(11/30).
   - 크리티컬한 것(squash가 아닌 PR 합치기 · main에 바로 푸시 · 앱 다시 시작 · 지우기 · 덮어쓰기 · 외부로 내보내기(네트워크 · 시스템 프로그램, 11/30) · git 내부 · 연구 노트 · 개념 노트 변경 확정 · 돈 · 계정)은 앱이 막아 사용자에게 남기고, 중앙은 「지금 확인할 것: …」 한 줄로 알립니다.
-- **어느 대화에나 보내기**(12/26): 중앙은 필요할 때 이 컴퓨터의 보관하지 않은 모든 대화에 말을 보냅니다(`chat_send`). 중앙이 열지 않은 앱 고치기 · 피드백 · 프로젝트 대화도 됩니다. 쉬거나 멈춘 대화는 그 말로 이어 갑니다. 보관한 대화와 토론 대화는 까닭을 밝히고 거절합니다. 전에는 중앙이 열지 않은 대화에 보낼 수 없어 사용자가 글을 손으로 옮겨야 했습니다.
+- **어느 대화에나 보내기**(12/26): 중앙은 필요할 때 이 컴퓨터의 보관하지 않은 모든 대화에 말을 보냅니다(`chat_send`). 중앙이 열지 않은 앱 고치기 · 피드백 · 프로젝트 대화도 됩니다. 쉬거나 멈춘 대화는 그 말로 이어 갑니다. 사용자가 아직 열지 않은 주 대화에는 그 말만 전하고, 기본 점검은 사용자가 처음 열 때 시작합니다(12/28 사용자 결정). 보관한 대화와 토론 대화는 까닭을 밝히고 거절합니다. 전에는 중앙이 열지 않은 대화에 보낼 수 없어 사용자가 글을 손으로 옮겨야 했습니다.
   - 받는 대화에는 「중앙이 전함」으로 보입니다. 사용자의 말이나 승인이 아니어서 허락 · 계획 · 시안 · 질문 카드의 답이 되지 않고, 고위험 PR의 합치기도 승인하지 않습니다.
   - 말을 받은 대화는 중앙의 하위 대화가 되지 않습니다. 중앙의 상태 목록에 실리지 않고, 차례가 끝나도 중앙을 깨우지 않습니다. 중앙이 결과를 물었을 때만 그 대화가 `central_help`로 한 번 답합니다.
   - 사용자가 말하기 전까지 한 대화에 자동으로 보내는 것은 두 번까지입니다.
@@ -160,9 +169,15 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - Rows added on the screen change neither the list the central agent receives nor what wakes it.
 - **Room for app fixes** (11/19): app fixes open by free memory and CPU, not by a fixed count (while at least 25% and 6 GB of memory stay free and the CPU is at most 80% busy, at least one and at most this computer's maximum, 12/26; see [Conversations running at once and the queue](#/about/agents/run-queue)). Otherwise Central's conversation says "Held (how many work · free memory % · CPU %)", and the app opens it when there is room (checked every minute) or one ends. Central can reorder app fixes waiting for room (`chat_priority`, 「자동: 순서 · …」).
 - **Moving to another account** (12/25, spec 137): when a conversation hits a usage limit and an account under Accounts to continue on can be used, the app wakes Central. Central moves the conversation with `chat_move`. The app decides which accounts are allowed, so Central cannot move work to an account billed by usage. When Central is blocked, the app moves the conversation itself (12/26). Details are in [Which account a conversation runs on](#/about/agents/chat-accounts).
+- **Opening on a named agent and model** (12/28 user decision): when the user says "open it with Codex", Central opens the app fix or project conversation on that agent, model and effort (`agent`, `model` and `effort` of `chat_open`).
+  - Without such an instruction it opens on Claude with the model and effort from the settings.
+  - When the agent cannot be used on this computer or the model does not exist, it does not pick another one: it does not open the conversation and lists the names that can be picked. Only Claude conversations take a separate effort.
+  - It does not pick an account. The account follows [Which account a conversation runs on](#/about/agents/chat-accounts).
+  - It cannot be set when handing over feedback: the item may go to the conversation that handled it before, and a conversation cannot change its agent.
 - **Urgent app fix**: only for an app bug or a stuck app, Central opens an urgent app fix (`chat_open` urgent) at once whatever the memory and queue (one at a time, 11/19).
 - Central reads only each sub-conversation's state and last line instead of its whole log, to save tokens. When a sub-conversation ends, Central closes it with a three-line summary, and the closed conversation goes to the archive.
 - **Waking by itself** (11/18): Central wakes when a sub-conversation's turn ends (done, error or stopped), when it waits for a permission Central can answer, or when an app fix's pull request fails CI or is merged.
+  - The end of a turn that the user started by writing in the sub-conversation does not wake Central (12/28, the user's decision: Central should not use tokens when it has nothing to do). It is not dropped: it goes with the next wake-up or the user's next message. These still wake Central: a turn that Central or the app started or that Central's words were mixed into, one stopped by an error or a limit, one whose report has something under what is left or calls on Central, one that made a new pull request or commit (in a project conversation also one that edited a note), and one whose starter is unknown. A turn in which the app asked again for the report follows whoever started the original turn.
   - Events within 10 seconds are bundled; if Central is working they wait until it finishes, and if the user speaks meanwhile they go in front of the user's message. The wake-up shows in the central conversation only as one "Auto notice" line, and Central keeps its reply short; follow progress in Work status (11/19).
   - On a CI failure Central tells that sub-conversation to fix it; on a merge it closes it with a three-line summary; if the app fix slots are full it holds new work and opens it when a slot frees.
   - Wake-ups not yet sent are kept in the central conversation's file, so they survive a restart and wake Central once the app is back (12/5).
@@ -172,7 +187,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - When Central ends the turn that read another conversation's request (`central_help`) without handing it over, closing it or answering, "Central read the request · Central · time · not handed over yet" stays once in the conversation that asked (12/23). The line that it was taken follows later. A turn of Central that fails or is stopped does not count as read. When the conversation that took the request is archived without Central closing it with a result (the user archives it), "The conversation that took the request was archived · the conversation · time" stays. These lines do not wake the conversation. The app leaves the "read" line from the end of the turn, so that it does not depend on what Central remembers. A request that Central handed over without `request` therefore also shows "not handed over yet".
 - **Answering permissions**: Central answers non-critical permissions (routine checks) itself and leaves an "Automatic: …" line in its conversation. The command in that line is written as code, so it shows exactly as it is, and ends with … when it is cut at 120 characters (12/27). A permission wait in a feedback conversation Central did not open also wakes Central, and Central answers it by the same rule (11/23). Plan and mockup cards are the user's alone (11/30).
   - Critical ones (merging a pull request other than by squash, pushing straight to main, restarting the app, deleting or overwriting, sending outside (network or system programs, 11/30), git internals, confirming changes to research or concept notes, money or accounts) the app refuses and leaves to the user, and Central says so in one line, "지금 확인할 것: …".
-- **Sending to any conversation** (12/26): when it is needed, Central sends a message to any conversation on this computer that is not archived (`chat_send`), also an app fix, feedback or project conversation it did not open. An idle or stopped conversation goes on with it. An archived conversation and a debate are refused with the reason. Before, a message could not reach a conversation Central did not open, so the user had to carry the text by hand.
+- **Sending to any conversation** (12/26): when it is needed, Central sends a message to any conversation on this computer that is not archived (`chat_send`), also an app fix, feedback or project conversation it did not open. An idle or stopped conversation goes on with it. A main conversation you have not opened yet gets only that message; its basic check starts when you first open it (12/28 user decision). An archived conversation and a debate are refused with the reason. Before, a message could not reach a conversation Central did not open, so the user had to carry the text by hand.
   - The receiving conversation shows it under "Relayed by Central". It is not the user's words or approval: it answers no permission, plan, mockup or question card, and does not approve the merge of a high-risk pull request.
   - The conversation does not become a sub-conversation. It is not in Central's status, and Central does not wake when its turn ends. Only when Central asked for a result does it answer once with `central_help`.
   - Until the user speaks, Central sends at most two automatic messages to one conversation.

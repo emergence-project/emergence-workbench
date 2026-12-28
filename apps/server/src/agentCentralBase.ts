@@ -7,6 +7,7 @@
  * 그 전에 보관한 옛 중앙은 지우지 않고 읽기만 하며, 거기 남은 하위 대화는 지금 중앙으로 옮긴다(앱을 켤 때, 중앙을 새로 열 때).
  */
 import { CENTRAL_RID, type CentralKid, type Chat, type PrCloseBody, type PrClosed } from '@rw/core/contract/agentChats'
+import type { AppDocRetried } from '@rw/core/contract/appDocs'
 import { rowOf, type AgentChatsDeps, type Stored } from './agentChats.js'
 import { ReviewChats, type LedgerDeps } from './agentCentralReview.js'
 import { kidOf } from './agentKid.js'
@@ -31,6 +32,12 @@ export abstract class CentralBaseChats extends ReviewChats {
     const c = this.central()
     if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
     return this.prClose(c.id, b)
+  }
+  /** 중앙 대화의 doc_pr_retry. 중앙은 늘 읽기만이라 그것은 보지 않는다 */
+  async docRetryCentral(number: number): Promise<AppDocRetried> {
+    const c = this.central()
+    if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
+    return this.retryDoc(c, number)
   }
 
   /** 중앙 말고 다른 데서 도는 일이 있는가 (방 사람이 답하는 중 등, agentRoom.ts가 덮어 씀). 있으면 새로 시작하지 않는다 */
