@@ -3,7 +3,8 @@ import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test } from 'vitest'
 import type { ChatItem } from '@rw/core/contract/agentChats'
-import { answerModel, answerPerm, RoomItem, RoomManage, roomOf, RoomStrip, useComposerRoom } from './CentralRoom'
+import { answerModel, answerPerm, MemberItem, RoomItem, RoomManage, roomOf, RoomStrip, useComposerRoom } from './CentralRoom'
+import { DebateMember } from './Debate'
 import { qk } from './queries'
 
 // 권한 이름과 설명 (12/26 피드백 「참가자 권한」): 방이 나오는 자리마다 이름이 같고, 마우스를 올리면 되는 일과 안 되는 일이 보인다
@@ -45,6 +46,28 @@ test('room news and the @ menu use the same permission names', () => {
 test('an answer shows the permission it was asked with, read from the answer itself', () => {
   expect(answerPerm({ fold: true })).toBe('read')
   expect(answerPerm({})).toBe('talk')
+})
+
+// 12/28 피드백 「이건 어떻게 고치지?」: Gemini가 키가 없어 답하지 못했는데, 그 줄에서 고치는 자리로 갈 길이 없었다
+test('an answer that failed for a missing setup links to the settings page that fixes it', () => {
+  const failed = (view: FunctionComponent<{ it: never }>, by: string, error: string, kind: object, more = {}) => {
+    const client = new QueryClient()
+    client.setQueryData(qk.agentKinds, [{ id: by, name: by, installed: true, login: true, ...kind }])
+    return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(view, { it: { kind: 'member', at: '2026-12-28T11:22:00', by, error, ...more } as never })))
+  }
+  const noKey = 'Gemini API key is missing or not configured.'
+  for (const [view, more] of [[MemberItem, {}], [DebateMember, { stage: 'answer' }]] as const) {
+    // 옛 구글 로그인 파일이 있어 로그인한 것으로 보여도, 답의 글로 안다
+    for (const kind of [{ login: false }, { login: true }]) {
+      const html = failed(view, 'gemini', noKey, kind, more)
+      expect(html).toContain(`! ${noKey}`)
+      expect(html).toMatch(/href="#\/settings\/agents\/accounts"[^>]*>API 키에서 키 넣기 ›</)
+    }
+    expect(failed(view, 'gemini', 'API key not valid', { key: true }, more)).toContain('API 키에서 관리 ›')
+    expect(failed(view, 'codex', 'exit 1', { login: false }, more)).toContain('로그인 안 됨 · 설정에서 고치기 ›')
+    // 설정 탓이 아니면 링크가 없다
+    expect(failed(view, 'gemini', 'timeout', { key: true }, more)).not.toContain('답 못 한 까닭 고치기')
+  }
 })
 
 test('an older server sends a room without a log: the screen fills it in', () => {

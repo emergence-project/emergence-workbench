@@ -380,6 +380,8 @@ export const DEFAULT_SCREENS = [
   ['agent-central-long', '#/agent/{central}', '중앙이 길어짐', '컨텍스트 보기'],
   // 중앙이 대신 답한 허락의 「자동: …」 줄 (12/27 피드백 01:44): $ · 백틱 · 대화 번호가 든 명령이 코드로 원문 그대로 보인다 (shots.mjs가 중앙 응답에 그 줄을 더함)
   ['agent-central-auto', '#/agent/{central}', '[data-ui="에이전트 글"] .memo-code:has-text("TMPDIR")'],
+  // 방에 부른 Gemini가 키가 없어 답하지 못한 줄과 「API 키에서 키 넣기 ›」 (12/28 피드백, shots.mjs가 중앙 응답에 그 줄을 더함)
+  ['agent-central-member-key', '#/agent/{central}', '답 못 한 까닭 고치기'],
   // 컨텍스트 항목별 (12/2 사용자 결정, 시안 J 안 a): 끝난 Claude 대화의 「이 대화」 › 모델 · 컨텍스트, MCP 도구 펼침 (예제 실행기의 항목별 몫, shots.mjs가 내리고 펼침)
   ['agent-context', '#/agent/{done}', '컨텍스트 항목별', '+이 대화 칸 버튼'],
   // Codex 대화는 쓴 양 / 창과 막대 하나만 (ACP usage_update뿐). 같은 대화를 Codex 대화처럼 바꿔 찍는다 (shots.mjs)

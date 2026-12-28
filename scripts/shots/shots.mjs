@@ -987,17 +987,20 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...more] } } : body })
       })
     }
-    if (name === 'agent-central-auto' && central) {
+    if ((name === 'agent-central-auto' || name === 'agent-central-member-key') && central) {
       // 중앙이 대신 답한 허락의 기록 (12/27 피드백 01:44): 서버(answerKid)가 적는 꼴 그대로 한 줄을 중앙 대화 응답에 더한다
       await page.goto('about:blank')
       const cmd = `\`\` mkdir -p \${TMPDIR:-/tmp}/tc; for f in a b; do grep -n ${kidapp} "$f/tc"; done; echo \`date\` && pnpm --filter @rw/server exec vitest… \`\``
       const text = options.lang === 'en' ? `Automatic: allowed ${cmd} in "Pictures missing in feedback"` : `자동: 「피드백 그림 안 보임」의 ${cmd} → 허락`
+      // 방에 부른 Gemini가 키가 없어 답하지 못한 줄 (12/28 피드백)
+      const q = options.lang === 'en' ? 'Read this proof as someone new to it' : '이 증명을 처음 보는 눈으로 읽어 주세요'
+      const item = name === 'agent-central-auto' ? { kind: 'text', text } : { kind: 'member', by: 'gemini', from: 'host', q, error: 'Gemini API key is missing or not configured.', seconds: 3 }
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
         if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(central)}`)) return route.fallback()
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
-        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, { kind: 'text', at: new Date().toISOString(), text }] } } : body })
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, { ...item, at: new Date().toISOString() }] } } : body })
       })
     }
     if (name.startsWith('agent-central-info')) {
@@ -1640,7 +1643,7 @@ try {
     if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name.startsWith('agent-guide-card') || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('agent-cloud-') || name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
