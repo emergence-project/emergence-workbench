@@ -179,6 +179,20 @@ describe('작업 폴더 치우기 (실제 git)', () => {
     expect(branches()).not.toContain(a.branch)
   })
 
+  it('app_sync는 합쳐진 PR의 끝 커밋이면 main에서 새로 시작하고, 합쳐진 것이 없으면 병합한다 (12/28)', async () => {
+    const a = await open()
+    const mine = commit(a.dir, 'app\nsync\n')
+    prs = { [a.branch]: [{ number: 21, state: 'OPEN', headRefOid: mine }] }
+    expect((await w.sync!(a.dir, a.branch)).merge).toEqual({ state: 'already', files: [] })
+    // squash로 합친 커밋 (글을 다르게: 같은 초에 같은 글이면 커밋 이름까지 같아진다)
+    commit(root, 'app\nsync\nmore\n')
+    g(root, 'push', 'origin', 'HEAD:main')
+    prs = { [a.branch]: [{ number: 21, state: 'MERGED', headRefOid: mine }] }
+    expect((await w.sync!(a.dir, a.branch)).merge).toEqual({ state: 'merged', files: [], fresh: true })
+    expect(g(a.dir, 'rev-parse', 'HEAD')).toBe(g(root, 'rev-parse', 'origin/main'))
+    expect(g(a.dir, 'branch', '--show-current')).toBe(a.branch)
+  })
+
   it('닫힌 PR에 들어 있어도 치우고, GitHub에서 main을 받아 PR의 끝이 더 나아갔으면 그 안에 들어 있는지 본다', async () => {
     const a = await open()
     const mine = commit(a.dir, 'closed\n')

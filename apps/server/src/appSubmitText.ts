@@ -8,10 +8,15 @@ import { AppSubmitted, type AppSynced } from '@rw/core/contract/agentChats'
 const NAMES = 10
 
 /** app_sync의 답 가운데 main을 병합한 결과 (12/26) */
-export function mergedText({ state, files, links = [], edited = [] }: AppSynced['merge']): string {
+export function mergedText(m: AppSynced['merge']): string {
+  // 병합하지 않은 때에도 맞춘 파일은 바뀌었다: 결과보다 먼저 알린다
+  return m.restored?.length ? `These protected files still had an older text of main, so the app set them to the text your branch has: ${m.restored.join(', ')}. ${stateText(m)}` : stateText(m)
+}
+
+function stateText({ state, files, links = [], edited = [], fresh }: AppSynced['merge']): string {
   const list = files.join(', ')
   switch (state) {
-    case 'merged': return 'main is merged into your branch and committed.'
+    case 'merged': return fresh ? 'Your earlier pull request is merged, so your branch now starts from the latest main.' : 'main is merged into your branch and committed.'
     case 'already': return 'Your branch already contains main.'
     case 'conflict': return `main conflicts with your branch in: ${list}. The merge is open in your folder with conflict markers: resolve these files, run git add -A and git commit --no-edit, then call app_sync again for the packages.`
     case 'open': return files.length
@@ -22,7 +27,7 @@ export function mergedText({ state, files, links = [], edited = [] }: AppSynced[
       : edited.length
         ? `main was NOT merged, because the folder has uncommitted changes: ${edited.slice(0, NAMES).join(', ')}${edited.length > NAMES ? ` and ${edited.length - NAMES} more (git status lists them)` : ''}. Commit them (git add -A, git commit), then call app_sync again.`
         : 'main was NOT merged, because the folder has uncommitted changes or the branch changed during the merge. Run git status, commit what it lists, then call app_sync again.'
-    case 'guarded': return ['main was NOT merged and nothing in your folder changed.',
+    case 'guarded': return ['main was NOT merged, and the merge changed nothing in your folder.',
       ...(files.length ? [`These protected files differ from main after the merge, and the app writes them only as they are in main: ${list}.`] : []),
       ...(links.length ? [`These protected paths are, or were, a symbolic link or a submodule, which the app does not write: ${links.join(', ')}.`] : []),
       'Tell the user which files these are; the user has to merge them.'].join(' ')

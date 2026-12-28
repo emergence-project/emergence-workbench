@@ -21,7 +21,7 @@ import { describePr, dropTaken, openPrs, openTaken, readyToMerge, takenRecord, w
 import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone.js'
 import { syncClone, type Synced } from './appInstall.js'
 import { markPushed, markTheirs, pushWork, worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
-import { clean, keepMockups, keptMockups, pushed, REMADE_HERE, restoreMockups } from './appWorktreeTidy.js'
+import { clean, keepMockups, keptMockups, landedHead, pushed, REMADE_HERE, restoreMockups } from './appWorktreeTidy.js'
 import { localChecks, LOCAL_CHECKS, type LocalCheck } from './appLocalChecks.js'
 import { failedRun } from './ciLog.js'
 import { ciShot, type Gh } from './ciShot.js'
@@ -80,7 +80,7 @@ export interface AppWork {
   /** 바뀐 것을 모두 커밋해 브랜치를 올리고, PR이 없으면 연다 */
   submit(dir: string, branch: string, o: { title: string; body: string; /** 격리 밖에서 도는 대화(Codex · Gemini): 올리기 전 검사를 앱이 돌린다 */ unboxed?: boolean }): Promise<AppPr>
   /** 최신 main을 브랜치에 병합하고(appSyncMerge.ts), 그 main의 꾸러미를 작업 폴더에 넣는다 (appInstall.ts). 격리 안의 대화가 스스로 받지 못하는 것 */
-  sync?(dir: string): Promise<Synced>
+  sync?(dir: string, branch: string): Promise<Synced>
   /** 그 브랜치 PR의 CI. 실패한 것이 있으면 실패 기록 끝부분 */
   checks(dir: string, branch: string): Promise<AppChecks>
   /** 떨어진 검사만 GitHub에서 다시 돌린다 (checks가 준 줄). 다시 돌릴 실행이 없으면 던진다 */
@@ -422,8 +422,9 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       }
       return { ...pr, created: !had, ...(notes.length && { notes }), ...(kept && { kept }) }
     },
-    async sync(dir) {
-      return atRoot(async () => { await git(root, ['fetch', 'origin', 'main']); return syncClone(root, dir) })
+    async sync(dir, branch) {
+      const landed = await landedHead(root, dir, branch, ghRun)
+      return atRoot(async () => { await git(root, ['fetch', 'origin', 'main']); return syncClone(root, dir, undefined, landed) })
     },
     async checks(dir, branch) {
       const pr = await prOf(dir, branch)

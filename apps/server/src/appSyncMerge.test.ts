@@ -244,6 +244,59 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       expect([g(dir, 'rev-parse', 'HEAD'), g(dir, 'status', '--porcelain'), refs()]).toEqual([head, '', ''])
     })
 
+    // 격리 안의 셸이 git checkout으로 main에 옮기면 보호 파일만 옛 글로 남는다 (12/28 피드백): 커밋은 옮기고 그 파일만 옛 모습으로 둔다
+    const leave = (files: Record<string, string | null>) => { g(dir, 'merge', '-q', '--ff-only', 'refs/remotes/origin/main'); put(dir, files) }
+
+    it('main과 같은 브랜치에 옛 main의 글로 남은 보호 파일을 main의 것으로 맞추고 이름을 알린다. 지워졌어야 할 파일 · 쓰지 못한 새 파일도 맞춘다', async () => {
+      const OLD = '.agents/skills/old/SKILL.md', NEW = '.agents/skills/new/SKILL.md'
+      main({ [OLD]: 'old\n' }); g(dir, 'merge', '-q', '--ff-only', 'refs/remotes/origin/main')
+      main({ [SKILL]: 'two\n', [OLD]: null, [NEW]: 'new\n' })
+      leave({ [SKILL]: 'one\n', [OLD]: 'old\n', [NEW]: null })
+      const r = await mergeMain(root, dir)
+      expect({ ...r, restored: [...r.restored ?? []].sort() }).toEqual({ state: 'already', files: [], restored: [SKILL, NEW, OLD] })
+      expect(mergedText(r)).toMatch(/older text of main[\s\S]*SKILL\.md[\s\S]*already contains main/)
+      expect([read(SKILL), read(NEW), fs.existsSync(path.join(dir, OLD)), g(dir, 'status', '--porcelain')]).toEqual(['two\n', 'new\n', false, ''])
+      expect(await mergeMain(root, dir)).toEqual({ state: 'already', files: [] })
+    })
+
+    it('옛 글이 남은 채 main이 더 나아갔어도, git add까지 했어도 맞추고 병합한다', async () => {
+      main({ [SKILL]: 'two\n' })
+      leave({ [SKILL]: 'one\n' })
+      g(dir, 'add', '-A')
+      main({ [SKILL]: 'three\n', 'a.txt': '1\n' })
+      expect(await mergeMain(root, dir)).toEqual({ state: 'merged', files: [], restored: [SKILL] })
+      expect([read(SKILL), read('a.txt'), g(dir, 'status', '--porcelain')]).toEqual(['three\n', '1\n', ''])
+    })
+
+    it('main의 이력에 없는 글은 고친 것이다: 보호 파일도, 다른 파일의 옛 글도 건드리지 않는다', async () => {
+      main({ [SKILL]: 'two\n', 'a.txt': 'new\n' })
+      leave({ [SKILL]: 'mine\n', 'a.txt': '1\n2\n3\n' })
+      expect(await mergeMain(root, dir)).toEqual({ state: 'already', files: [] })
+      expect([read(SKILL), read('a.txt')]).toEqual(['mine\n', '1\n2\n3\n'])
+    })
+
+    it('브랜치가 커밋으로 바꾼 보호 파일은 맞추지 않는다', async () => {
+      main({ [SKILL]: 'two\n' }); g(dir, 'merge', '-q', '--ff-only', 'refs/remotes/origin/main')
+      commit(dir, { [SKILL]: 'mine\n' })
+      put(dir, { [SKILL]: 'one\n' })
+      expect(await mergeMain(root, dir)).toEqual({ state: 'already', files: [] })
+      expect(read(SKILL)).toBe('one\n')
+    })
+
+    it('앞 PR이 squash로 합쳐졌으면 main에서 새로 시작한다. 그 뒤 커밋이 있으면 보통처럼 병합한다', async () => {
+      commit(dir, { 'a.txt': '1\nmine\n3\n' })
+      const landed = g(dir, 'rev-parse', 'HEAD')
+      // 다른 파일도 하나: 같은 초에 같은 글로 커밋하면 커밋 이름까지 같아진다
+      main({ 'a.txt': '1\nmine\n3\n', 'squash.txt': 's\n' }); main({ 'a.txt': '1\nlater\n3\n', [SKILL]: 'two\n' })
+      commit(dir, { 'more.txt': 'm\n' })
+      expect(await mergeMain(root, dir, landed)).toEqual({ state: 'conflict', files: ['a.txt'] })
+      g(dir, 'merge', '--abort'); g(dir, 'reset', '-q', '--hard', landed)
+      const r = await mergeMain(root, dir, landed)
+      expect(r).toEqual({ state: 'merged', files: [], fresh: true })
+      expect(mergedText(r)).toContain('starts from the latest main')
+      expect([g(dir, 'rev-parse', 'HEAD'), g(dir, 'branch', '--show-current'), read('a.txt'), read(SKILL), g(dir, 'status', '--porcelain')]).toEqual([g(root, 'rev-parse', 'HEAD'), 'claude/app-1', '1\nlater\n3\n', 'two\n', ''])
+    })
+
     it('작업 폴더의 객체를 바꿔 놓아도 설정에는 앱 저장소의 글을 쓴다', async () => {
       main({ [SET]: '{"v":2}\n' })
       const real = g(root, 'rev-parse', `HEAD:${SET}`)
