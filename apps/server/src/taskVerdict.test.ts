@@ -42,7 +42,7 @@ const text = (id: string) => fs.readFileSync(file(id), 'utf8')
 const front = (id: string) => YAML.parse(text(id).split('---\n')[1]!) as Record<string, unknown> & { claims?: Record<string, unknown>[] }
 const sha = (x: string | Buffer) => createHash('sha256').update(x).digest('hex')
 const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=R', '-c', 'user.email=r@example.com', ...args], { cwd: repo, stdio: 'pipe' }).toString()
-const send = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: Record<string, unknown>, headers = {}) => app.inject({ method, url: `${R}${url}`, headers, ...(payload ? { payload } : {}) })
+const send = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: Record<string, unknown>, headers = {}) => app.inject({ method, url: `${R}${url}`, headers, ...(payload ? { payload } : {}) })
 const report = async (payload: Record<string, unknown>) => { const r = await send('POST', '/task-reports', payload, AGENT); expect(r.statusCode, r.body).toBe(200); return r.json().taskId as string }
 const run = async (taskId: string, payload: Record<string, unknown> = {}) => {
   const r = await send('POST', '/task-runs', { taskId, requestId: String(Math.random()), cmd: 'python run.py', result: '0.23', ...payload }, AGENT)
@@ -599,6 +599,28 @@ describe('C8 · 확인과 닫기', () => {
     const c = await make()
     expect((await send('POST', `/tasks/${c}/end-confirm`, { baseHash: (await read(c)).v2!.reportHash })).statusCode).toBe(409)
   })
+  it('완료 조건 확인을 취소하면 확인한 때만 지우고 다시 내 차례가 된다. 확인하지 않았거나 닫은 작업은 거절한다 (12/28)', async () => {
+    const id = await report({ title: 'Cancel end', summary: 's' })
+    expect((await send('DELETE', `/tasks/${id}/end-confirm`)).statusCode).toBe(409)
+    await send('PUT', `/tasks/${id}/plan`, { text: '목표', baseHash: (await read(id)).v2!.reportHash })
+    const before = text(id)
+    await send('POST', `/tasks/${id}/end-confirm`, { baseHash: (await read(id)).v2!.reportHash })
+    const r = await send('DELETE', `/tasks/${id}/end-confirm`)
+    expect(r.json().task.v2.status).toMatchObject({ top: 'confirm', reasons: [{ kind: 'end-confirm' }] })
+    expect(text(id)).toBe(before)
+    await send('POST', `/tasks/${id}/end-confirm`, { baseHash: (await read(id)).v2!.reportHash })
+    await send('POST', `/tasks/${id}/close`, { kind: 'pause' })
+    const kept = text(id)
+    expect((await send('DELETE', `/tasks/${id}/end-confirm`)).statusCode).toBe(409)
+    expect(text(id)).toBe(kept)
+  })
+  it('닫은 작업을 다른 상태로 바로 바꿀 수 있다 (12/28 상태 메뉴)', async () => {
+    const id = await report({ title: 'Change kind', summary: 's' })
+    await send('POST', `/tasks/${id}/close`, { kind: 'pause', note: '잠시' })
+    const r = await send('POST', `/tasks/${id}/close`, { kind: 'drop' })
+    expect(r.json().task.v2.closed.kind).toBe('drop')
+    expect(r.json().task.v2.closed.note).toBeUndefined()
+  })
   it('닫기 셋과 다시 열기는 claims를 바꾸지 않고, 닫은 동안 판정을 거절하고, 열면 상태를 다시 계산한다', async () => {
     const id = await report({ title: 'Close', claims: { add: [claim(), claim()] } })
     await ok(judge(id, 'approve', { reason: 'ok' }))
@@ -618,7 +640,33 @@ describe('C8 · 확인과 닫기', () => {
     for (const [url, body] of [['end-confirm', { baseHash: (await read(id)).v2!.reportHash }], ['close', { kind: 'done' }], ['reopen', {}]] as const) {
       expect((await send('POST', `/tasks/${id}/${url}`, body, AGENT)).statusCode).toBe(403)
     }
+    expect((await send('DELETE', `/tasks/${id}/end-confirm`, undefined, AGENT)).statusCode).toBe(403)
+    expect((await send('PUT', `/tasks/${id}/title`, { title: '바꿈', was: 'Agent close' }, AGENT)).statusCode).toBe(403)
     expect(text(id)).toBe(kept)
+  })
+})
+
+describe('제목 고치기 (12/28)', () => {
+  const title = (id: string, next: string, was: string) => send('PUT', `/tasks/${id}/title`, { title: next, was })
+  it('머리말의 제목만 바꾸고 파일 이름과 id는 그대로다. 본 제목이 지금과 다르면 409이고 덮어쓰지 않는다', async () => {
+    const id = await report({ title: 'First title', summary: 's' })
+    const before = text(id)
+    const r = await title(id, '  고친\n 제목: 둘 ', 'First title')
+    expect(r.json().task).toMatchObject({ id, title: '고친 제목: 둘' })
+    expect({ ...front(id), title: 0 }).toEqual({ ...YAML.parse(before.split('---\n')[1]!), title: 0 })
+    expect(text(id).split('---\n').slice(2)).toEqual(before.split('---\n').slice(2))
+    const kept = text(id)
+    expect((await title(id, '늦은 제목', 'First title')).statusCode).toBe(409)
+    expect((await title(id, ' ', '고친 제목: 둘')).statusCode).toBe(400)
+    expect((await title(id, '가'.repeat(81), '고친 제목: 둘')).statusCode).toBe(400)
+    expect(text(id)).toBe(kept)
+  })
+  it('에이전트의 다음 보고는 사용자가 고친 제목을 되돌리지 않는다. 읽은 판이 옛 것이어도 보고를 막지 않는다', async () => {
+    const id = await report({ title: 'Agent title', summary: 's' })
+    const baseHash = (await read(id)).v2!.reportHash
+    await title(id, '사용자가 고친 제목', 'Agent title')
+    await report({ taskId: id, title: 'Agent title', summary: '새 결론', baseHash })
+    expect(await read(id)).toMatchObject({ title: '사용자가 고친 제목', v2: { sections: { summary: '새 결론' } } })
   })
 })
 

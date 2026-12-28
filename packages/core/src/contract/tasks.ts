@@ -489,6 +489,8 @@ export const PlanBody = z.object({ text: z.string().max(200_000).optional(), bas
 export const OpinionBody = z.object({ text: z.string().max(200_000), baseHash }).strict()
 /** 완료 조건 확인 (주장 없는 작업). baseHash = 읽은 reportHash */
 export const EndConfirmBody = z.object({ baseHash }).strict()
+/** 제목 고치기. was = 고치기 시작할 때 본 제목: 그사이 제목이 바뀌었으면 409다 (제목은 reportHash에 들지 않는다) */
+export const TitleBody = z.object({ title: z.string().max(1000), was: z.string() }).strict()
 export const CloseBody = z.object({ kind: z.enum(CLOSED_KINDS), note: z.string().max(1000).optional() }).strict()
 /** POST verdict · send-opinions의 답 */
 export const VerdictReply = z.object({ task: Task, delivery: z.enum(OPINION_DELIVERY) }).strict()
@@ -537,6 +539,7 @@ export type VerdictBody = z.input<typeof VerdictBody>
 export type PlanBody = z.input<typeof PlanBody>
 export type OpinionBody = z.input<typeof OpinionBody>
 export type EndConfirmBody = z.input<typeof EndConfirmBody>
+export type TitleBody = z.input<typeof TitleBody>
 export type CloseBody = z.input<typeof CloseBody>
 export type VerdictReply = z.infer<typeof VerdictReply>
 export type TaskDiagnostic = z.infer<typeof TaskDiagnostic>

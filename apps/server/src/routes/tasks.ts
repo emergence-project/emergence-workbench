@@ -15,7 +15,7 @@ import { startReview, withOld } from '../proofReview.js'
 import { TaskOpinions } from '../taskOpinions.js'
 import { holderOf, mainOf } from '../taskHolder.js'
 import { keepClaim, startTask } from '../taskStart.js'
-import { closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan } from '../taskVerdict.js'
+import { cancelEnd, closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan, saveTitle } from '../taskVerdict.js'
 import { checkedBody, lostCommits, material, startRunCheck } from '../runCheck.js'
 import { LIBRARY_RID } from '@rw/core'
 import { t } from '../i18n.js'
@@ -226,7 +226,17 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     userOnly(req)
     return { task: confirmEnd(wbOf(req.params.rid), req.params.id, parseBody(C.EndConfirmBody, req.body)) }
   })
-  /** 작업 멈추기 · 버리기 · 이대로 끝냄 */
+  /** 완료 조건 확인 취소 */
+  app.delete<{ Params: P }>('/api/researches/:rid/tasks/:id/end-confirm', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    return { task: cancelEnd(wbOf(req.params.rid), req.params.id) }
+  })
+  /** 제목 고치기 */
+  app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/title', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    return { task: saveTitle(wbOf(req.params.rid), req.params.id, parseBody(C.TitleBody, req.body)) }
+  })
+  /** 작업 멈추기 · 폐기 · 이대로 끝냄 */
   app.post<{ Params: P }>('/api/researches/:rid/tasks/:id/close', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
     userOnly(req)
     return { task: closeTask(wbOf(req.params.rid), req.params.id, parseBody(C.CloseBody, req.body)) }

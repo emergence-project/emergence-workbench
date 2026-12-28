@@ -1,6 +1,7 @@
 import { taskTurn, type BlockStatus } from '@rw/core'
 import type { Task } from './api/tasks'
 import { t } from './i18n'
+import { CLOSED_FACE } from './taskFacts'
 import { TASK_STATE_LABEL } from './taskView'
 
 /**
@@ -14,17 +15,17 @@ export type TaskListState = (typeof TASK_LIST_ORDER)[number]
 export const TASK_LIST_LABEL: Record<TaskListState, string> = {
   recheck: t('재확인 필요', 'Needs recheck'), judge: t('판정 대기', 'Awaiting verdict'), undelivered: t('의견 전달 못 함', 'Comment not delivered'),
   confirm: t('완료 조건 확인 대기', 'Awaiting done-condition check'), agent: t('에이전트 차례', "Agent's turn"), held: t('멈춘 주장 있음 · 모두 폐기됨', 'Paused claims · all dropped'),
-  done: t('끝남', 'Finished'), closed: t('닫음', 'Closed'), broken: t('모르는 형식 · 손상', 'Unknown format · damaged'),
+  done: t('해결', 'Solved'), closed: t('닫음', 'Closed'), broken: t('모르는 형식 · 손상', 'Unknown format · damaged'),
 }
-/** 접기 줄의 이름 「끝남 · 닫음」 (명세 108) */
+/** 접기 줄의 이름 「해결 · 닫음」 (명세 108) */
 export const TASK_CLOSED_LABEL = `${TASK_LIST_LABEL.done} · ${TASK_LIST_LABEL.closed}`
-/** 상태 점: 내 차례 주황 · 에이전트 차례 파랑 · 끝남 청록 · 닫음과 읽지 못하는 것은 고리 */
+/** 상태 점: 내 차례 주황 · 에이전트 차례 파랑 · 해결 청록 · 닫음은 고른 상태의 색(CLOSED_FACE) · 읽지 못하는 것은 고리 */
 const DOT: Record<TaskListState, BlockStatus> = {
   recheck: 'blocked', judge: 'blocked', undelivered: 'blocked', confirm: 'blocked', agent: 'in-progress', held: 'stopped', done: 'solved', closed: 'stopped', broken: 'stopped',
 }
 
 const NOTE: Record<NonNullable<NonNullable<Task['v2']>['status']['note']>, string> = {
-  pause: t('멈춤', 'Paused'), drop: t('버림', 'Dropped'), done: t('이대로 끝냄', 'Closed as is'),
+  pause: CLOSED_FACE.pause.name, drop: CLOSED_FACE.drop.name, done: CLOSED_FACE.done.name,
   rereport: t('재보고 대기', 'waiting for a new report'), 'first-report': t('첫 보고 대기', 'waiting for the first report'),
   'paused-claims': t('멈춘 주장 있음', 'Paused claims'), 'all-discarded': t('모두 폐기됨', 'All claims dropped'),
 }
@@ -51,10 +52,10 @@ export function taskListRow(task: Task): TaskListRow {
     const state = OLD_STATE[task.state], turn = taskTurn(task)
     return { task, state, text: turn === 'confirm' ? t('확인만', 'Confirm only') : TASK_STATE_LABEL[task.state], dot: DOT[state], turn: turn === 'decide' ? 'mine' : turn, cautions: 0 }
   }
-  const reasons = s.reasons.map((r) => r.kind === 'plan-confirm' ? t('1절 확인', 'Confirm section 1') : r.kind === 'end-confirm' ? t('완료 조건 확인', 'Confirm the done condition') : `${TASK_LIST_LABEL[r.kind]} ${r.count}`)
+  const reasons = s.reasons.map((r) => r.kind === 'plan-confirm' ? t('계획 승인', 'Approve the plan') : r.kind === 'end-confirm' ? t('완료 조건 확인', 'Confirm the done condition') : `${TASK_LIST_LABEL[r.kind]} ${r.count}`)
   const note = s.note && NOTE[s.note]
   const text = reasons.length ? reasons.join(' · ') : s.top === 'held' ? note ?? TASK_LIST_LABEL.held : [TASK_LIST_LABEL[s.top], note].filter(Boolean).join(' · ')
-  return { task, state: s.top, text, dot: DOT[s.top], turn: s.mine ? 'mine' : null, cautions: new Set(s.cautions.flatMap((c) => c.claims)).size }
+  return { task, state: s.top, text, dot: task.v2?.closed ? CLOSED_FACE[task.v2.closed.kind].dot : DOT[s.top], turn: s.mine ? 'mine' : null, cautions: new Set(s.cautions.flatMap((c) => c.claims)).size }
 }
 
 export type TaskListSort = 'state' | 'title' | 'topic' | 'agent' | 'mtime'

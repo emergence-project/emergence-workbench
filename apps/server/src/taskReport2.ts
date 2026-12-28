@@ -47,9 +47,9 @@ export function taskOfChat(wb: Workbench, chat: string): Task | undefined {
   return scanTasks(wb).tasks.find((t) => t.format === 2 && t.v2?.chat === chat)
 }
 
-const cleanTitle = (raw: string | undefined): string => {
+export const cleanTitle = (raw: string | undefined, empty = tl('작업을 새로 만들려면 title이 필요합니다(제목이 한국어면 slug도).', 'title is required to create the task (and slug when the title is Korean).')): string => {
   const title = (raw ?? '').replace(/\s+/g, ' ').trim()
-  if (!title) throw new WorkbenchError(400, tl('작업을 새로 만들려면 title이 필요합니다(제목이 한국어면 slug도).', 'title is required to create the task (and slug when the title is Korean).'))
+  if (!title) throw new WorkbenchError(400, empty)
   if ([...title].length > TITLE_MAX) throw new WorkbenchError(400, tl(`제목은 ${TITLE_MAX}자까지`, `Titles are up to ${TITLE_MAX} characters`))
   return title
 }
