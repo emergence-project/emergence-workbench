@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { splitNoteFixes } from '@rw/core'
 import { agentChatsApi, type ChatRow, type CommentEntry } from './api'
 import { AgentLogo } from './agentLogos'
+import { withAppNotes } from './appNotes'
 import { openChatInSidebar } from './agentPanelOpen'
 import { CardThread } from './parts/Card'
 import { ComposeBox } from './parts/Conversation'
@@ -18,6 +19,10 @@ import { IconButton, TextButton } from './parts/Button'
 type Answer = CommentEntry['answers'][number]
 /** 앱이 대화 사이에 적은 한 줄(기다림 안내 등): 답으로 세지 않는다 */
 const APP_BY = '앱'
+/** 답의 차례. 앱이 남긴 줄은 바로 위 에이전트의 답에 붙는다 */
+export const threadOf = (answers: Answer[]) => withAppNotes(answers, (a) => a.by === APP_BY, (a) => a.by !== APP_BY && a.by !== USER_ANSWER_BY)
+/** 답의 말풍선 안 맨 아래에 앱이 덧붙인 줄 (12/28). 수정 검토의 댓글도 같이 쓴다 */
+export const AppNotes = ({ texts }: { texts: string[] }) => <>{texts.map((text, i) => <div key={i} className="kcard-thread-note" data-ui="앱이 덧붙인 줄">{text}</div>)}</>
 
 /**
  * 기록 카드의 딸린 답 (12/1 사용자 결정 「카드 통일」): 내 글(또는 에이전트 물음) 바로 밑 「ㄴ」자 선.
@@ -46,11 +51,12 @@ export function RecordThread({ answers, open, onOpen, chat, waiting, fresh = fal
   return <CardThread data-ui="기록 대화">
     {said.length > 0 && !shown && <button type="button" className="kcard-thread-line" data-ui="대화 접기" aria-expanded={false} data-tip={`${fresh ? `${t('새 답', 'New answer')} · ` : ''}${tip} · ${t('펼치기', 'Expand')}`} onClick={() => onOpen(true)}>
       {fresh && dot}{Icon.comment}{fresh ? <b>{count}</b> : count} ›</button>}
-    {shown && answers.map((a, i) => a.by === APP_BY ? <div key={i} className="kcard-thread-line is-wait">{a.body}</div>
+    {shown && threadOf(answers).map(({ item: a, notes }, i) => a.by === APP_BY ?<div key={i} className="kcard-thread-line is-wait">{a.body}</div>
       : <div key={i} className="kcard-thread-say" data-ui={a.by === USER_ANSWER_BY ? '사용자 글' : '에이전트 글'}>
         <div className="kcard-thread-head">{fresh && a === said.at(-1) && dot}{a.by === USER_ANSWER_BY ? <UserTag /> : <AgentTag by={a.by} />}<span className="kcard-when" title={a.at}>{answerWhen(a.at)}</span>{a === said[0] && !full && fold}</div>
         {/* 긴 답은 12줄까지 보이고 「더 보기 ▾」 (12/14 피드백 14:50) */}
         {full && said.length === 1 ? <AnswerBody answer={a} /> : <Clamp lines={12} ui="답 더 보기"><AnswerBody answer={a} /></Clamp>}
+        <AppNotes texts={notes.map((x) => x.body)} />
       </div>)}
     {chat ? <RecordWorking chat={chat} /> : waiting && <div className="kcard-thread-line is-wait" role="status"><span className="name-tag"><AgentLogo agent="claude-code" /></span>{t('답변 중…', 'Answering…')}</div>}
   </CardThread>
