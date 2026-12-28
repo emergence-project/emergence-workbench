@@ -1,4 +1,4 @@
-import { centralConfirmation, isCentralAsk, partlyDone, waitingFor } from '@rw/core'
+import { approvableLines, centralConfirmation, isCentralAsk, partlyDone, userChecks, waitingFor } from '@rw/core'
 import type { FeedbackItem } from './api'
 import { resultOf } from './feedbackAnswerKind'
 import { stateOf, userTurn } from './feedbackBuckets'
@@ -8,7 +8,7 @@ import { t } from './i18n'
 /**
  * 피드백 표의 상태 칸과 펼친 보고서의 단계 줄 (12/2 사용자 결정 「이대로 만들기」, 시안 feedback-redesign 2 · 3절).
  * 상태는 「내가 할 일」을 말한다. 차례 계산(core feedback-buckets.ts)은 그대로 쓰고 이름만 붙인다.
- * - 사용자 차례(주황 점): 진행 승인(계획: 동의 · 확인 필요 · 보류) · 일부 반영(반영했지만 완료 조건이 남음, 뒤에 「PR 통과 n/m」, 12/23 · 12/25) · 반영 확인(반영, 뒤에 #PR) · 답 확인(답변 · 거절 · 나중에) · 답 필요(물음이 붙은 답변, 중앙 대화의 확인 물음)
+ * - 사용자 차례(주황 점): 진행 승인(계획: 동의 · 확인 필요 · 보류) · 일부 반영(반영했지만 완료 조건이 남음, 뒤에 「PR 통과 n/m」, 12/23 · 12/25) · 반영 확인(반영, 뒤에 #PR. 남은 것이 「내가 확인」 조건뿐일 때도, 12/28) · 답 확인(답변 · 거절 · 나중에) · 답 필요(물음이 붙은 답변, 중앙 대화의 확인 물음)
  * - 에이전트 차례(점 없이 흐림): 만드는 중(맡은 대화가 일하는 중) · 에이전트 차례
  * - 기다림(점 없이 흐림, 명세 145): 다른 PR이 합쳐지기를 기다린다. 누구의 차례도 아니다. 이름은 「#n을 기다림」(waitName)
  * - 끝남
@@ -64,6 +64,13 @@ export const waitName = (n: number): string => t(`#${n}을 기다림`, `Waiting 
 /** 일부 반영의 두 버튼 이름 (12/26): 피드백 화면 · 크게 본 창 · 폰이 함께 쓴다 */
 export const approvePartName = (n: number) => t(`통과한 ${n}개 승인`, `Approve ${n} passed`)
 export const restName = (n: number) => t(`남은 ${n}개 진행`, `Go ahead with ${n} left`)
+/**
+ * 「확인 · 닫기」 옆에 「통과한 n개 승인」을 함께 둘 조건들 (12/28): 「내가 확인」 조건이 남았는데 고침이 아직 앱에 없으면 볼 수 없다.
+ * 이 버튼은 항목을 닫지 않고 PR을 합치게 한다 (합치기 설정이 「승인 뒤」일 때 닫아야 합쳐지던 모순)
+ */
+export const passedFirst = (e: FeedbackItem): string[] => e.inApp === false && userChecks(e).length ? approvableLines(e) : []
+/** 완료 조건 줄의 「내가 확인」 표시 */
+export const userCheckName = (): string => t('내가 확인', 'I check')
 
 /**
  * 단계 줄에서 지난 단계에 ✓를 붙이나. 「앱에 반영」(3)은 고침이 지금 앱에 들어 있을 때(inApp === true)나 사용자가 승인했을 때만:
