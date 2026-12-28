@@ -5,8 +5,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const FILE = 'export-menu'
-/** 다시 그린 시안: 바탕은 희고 한 곳만 붉다. html의 붉은 칸과 같은 자리(쪽 폭 1440 = 그림 폭 480) */
-const redrawn = (h) => `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="${h}" viewBox="0 0 480 ${h}"><rect width="480" height="${h}" fill="#fff"/><rect x="48" y="100" width="96" height="100" fill="#f00"/></svg>`
+/** 다시 그린 시안: 바탕은 희고 한 곳만 붉다. 크기가 html의 쪽과 같으면 붉은 칸도 같은 자리다 */
+const redrawn = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#fff"/><rect x="144" y="300" width="288" height="300" fill="#f00"/></svg>`
 const HTML = '<!doctype html><body style="margin:0;height:3000px;position:relative;background:#fff"><div style="position:absolute;left:144px;top:300px;width:288px;height:300px;background:#f00"></div></body>'
 
 /** 그림의 픽셀: 가운데 색과, 전체를 견줄 값 */
@@ -98,24 +98,33 @@ export async function showCommentCrop(page, chat, en, mockups) {
   const svg = path.join(mockups, `${FILE}.svg`), html = path.join(mockups, `${FILE}.html`), first = fs.readFileSync(svg)
   try {
     // 3. 같은 이름으로 다시 그려도 보낸 그림은 그대로다
-    fs.writeFileSync(svg, redrawn(1000)); fs.writeFileSync(html, HTML)
+    fs.writeFileSync(svg, redrawn(1440, 3000)); fs.writeFileSync(html, HTML)
     await reopen()
     await count(3)
     for (const [i, p] of before.entries()) if ((await pixels(crops.nth(i))).all !== p.all) throw new Error(`redrawing the mockup changed picture ${i + 1}`)
     // 4. html 시안: 쪽과 비율이 같은 그림 파일의 같은 자리(붉은 칸)를 자른다. 비율이 다르면 칩만
-    // 틀이 먼저 붙고 쪽은 늦게 열린다: 쪽이 자리를 알릴 수 있을 때까지 기다린다 (느린 CI에서 칩만 갔다)
-    const red = async () => { await view.frameLocator('iframe').locator('body > div').waitFor({ timeout: 10_000 }); await comment(); await ask(0.12, 0.23, 0.28, 0.38, 'red', '댓글 보내기', true) }
-    await red()
+    const red = async (h) => {
+      // 틀이 먼저 붙고 쪽은 늦게 열린다: 쪽이 자리를 알릴 수 있을 때까지 기다린다
+      const cell = view.frameLocator('iframe').locator('body > div')
+      await cell.waitFor({ timeout: 10_000 })
+      // 앱이 주는 쪽의 폭은 1440이다. 2배 화면을 흉내 내는 CI의 크롬에서는 틀의 폭이 절반(720)이었다: 있는 폭에 맞춰 그린다
+      const { w, dpr } = await cell.evaluate(() => ({ w: innerWidth, dpr: devicePixelRatio }))
+      if (w !== 1440) console.log(`  시안 html의 폭 ${w} (화면 배율 ${dpr}, 앱 ${await page.evaluate(() => devicePixelRatio)})`)
+      fs.writeFileSync(svg, redrawn(w, h))
+      await comment()
+      await ask(180 / w, 320 / w, 400 / w, 480 / w, 'red', '댓글 보내기', true)
+      return `${w}x3000`
+    }
+    await red(3000)
     await count(4)
     const { mid } = await pixels(crops.nth(3))
     if (!(mid[0] > 200 && mid[1] < 60 && mid[2] < 60)) throw new Error(`the html area was cut elsewhere: ${mid}`)
-    fs.writeFileSync(svg, redrawn(700))
     await reopen()
     await count(4)
-    await red()
+    const size = await red(2100)
     await view.getByText('red', { exact: true }).nth(1).waitFor({ timeout: 10_000 })
     // 자리는 쪽 전체 기준으로 적혔는데(html이 답함) 그림만 없어야 한다
-    if (!said[3]?.attach[0].text.includes('1440x3000')) throw new Error('the html page did not tell its place')
+    if (!said[3]?.attach[0].text.includes(size)) throw new Error('the html page did not tell its place')
     if (said[3].attach[0].crop) throw new Error('an html page of another shape has a picture')
     await count(4)
   } finally { fs.writeFileSync(svg, first); fs.rmSync(html, { force: true }) }
