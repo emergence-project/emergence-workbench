@@ -33,7 +33,7 @@ export function cropPicture(img: HTMLImageElement, m: Area): string | undefined 
     const g = canvas.getContext('2d')
     if (!g) return undefined
     // JPEG에는 투명이 없어 검게 나온다: 앱이 그림을 놓는 흰 종이를 먼저 칠한다
-    g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height)
+    g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--paper').trim(); g.fillRect(0, 0, canvas.width, canvas.height)
     g.drawImage(img, b.x, b.y, b.w, b.h, 0, 0, canvas.width, canvas.height)
     return canvas.toDataURL('image/jpeg', 0.85)
   } catch { return undefined }
