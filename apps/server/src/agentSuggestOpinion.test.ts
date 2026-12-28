@@ -9,7 +9,7 @@ import { hashOf } from './fsutil.js'
 import { fixture } from './testkit.js'
 
 // 문단은 모두 사람이 쓴 것으로 둔다: 에이전트 쓰기가 모두 제안이 된다 (누구의 문단인지 가르는 것은 agentSuggest · conceptSuggest 시험이 본다)
-vi.mock('./agentSuggest.js', async (orig) => ({ ...(await orig<typeof import('./agentSuggest.js')>()), humanBlocks: async () => new Set(['Alpha.', 'Beta.', 'Gamma one. Gamma two.', '다섯 색이면 늘 됨.']) }))
+vi.mock('./agentSuggest.js', async (orig) => ({ ...(await orig<typeof import('./agentSuggest.js')>()), humanBlocks: async () => new Set(['Alpha.', 'Beta.', 'Beta, mine.','Gamma one. Gamma two.', '다섯 색이면 늘 됨.']) }))
 
 describe('새 제안 글 뽑기 (revisedAfter)', () => {
   const s = { before: 'Gamma one. Gamma two.' }
@@ -152,6 +152,23 @@ describe('제안에 의견 보내기', () => {
     await vi.waitFor(() => expect(records()).toContain('새 글로 바꾸지 않았습니다'))
     expect(await one('Beta.')).toBeUndefined()
     expect(noteText()).toContain('Beta.')
+  })
+
+  it('쓰는 사이 고친 글로 승인하면 노트에는 그 글이 있고, 늦은 답은 기록에 남는다 (12/28)', async () => {
+    for (const [old, late] of [['Beta.', 'Late reason.\n\n```before\nBeta.\n```\n```after\nBeta, late.\n```'], ['Beta, mine.', 'Only an answer.']] as const) {
+      const s = await suggest(old, `${old} More.`)
+      let release = () => {}
+      hold = new Promise((r) => { release = r })
+      answer = () => late
+      expect((await opinion(s.id, '왜?')).statusCode).toBe(200)
+      const mine = old === 'Beta.' ? 'Beta, mine.' : 'Beta.'
+      expect((await app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id: s.id, take: true, text: mine, seen: s.after } })).statusCode).toBe(200)
+      release()
+      await vi.waitFor(() => expect(records()).toContain(late.split('\n')[0]))
+      expect(noteText()).toContain(`\n\n${mine}\n\n`)
+      expect(noteText()).not.toContain('late')
+      expect(await one(old)).toBeUndefined()
+    }
   })
 
   it('문단의 일부만 고친 답도 같은 문단의 제안이 된다', async () => {

@@ -14,7 +14,7 @@ import { hashOf } from './fsutil.js'
 import { fixture } from './testkit.js'
 
 // 문단은 모두 사람이 쓴 것으로 둔다: 에이전트 쓰기가 모두 제안이 된다
-vi.mock('./agentSuggest.js', async (orig) => ({ ...(await orig<typeof import('./agentSuggest.js')>()), humanBlocks: async () => new Set(['Alpha.', 'Beta.', 'Gamma.']) }))
+vi.mock('./agentSuggest.js', async (orig) => ({ ...(await orig<typeof import('./agentSuggest.js')>()), humanBlocks: async () => new Set(['Alpha.', 'Alpha, mine.', 'Beta.', 'Gamma.']) }))
 
 describe('의견을 받을 대화', () => {
   it('일하는 중 · 허락을 기다림 · 줄 선 대화와 다음 차례에 읽을 지시가 남은 대화는 아직 끝나지 않았다', () => {
@@ -194,6 +194,21 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
     expect(made.revising).toBeUndefined()
     await vi.waitFor(async () => expect((await chatOf(s.chat!)).state).toBe('idle'))
     expect((await one('Alpha.')).reviseError).toBeUndefined()
+  })
+
+  it('다시 쓰는 사이 고친 글로 승인하면 노트에 그 글이 들어가고, 그 대화가 옛 문단을 고치려 해도 노트는 그대로다 (12/28)', async () => {
+    const s = await one('Alpha.')
+    release = undefined
+    expect((await opinion(s.id, '길게. do: Alpha. => Alpha, too late.')).statusCode).toBe(200)
+    await vi.waitFor(() => expect(release).toBeTruthy())
+    expect((await app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id: s.id, take: true, text: 'Alpha, mine.', seen: s.after } })).statusCode).toBe(200)
+    release!()
+    await vi.waitFor(async () => expect((await chatOf(s.chat!)).state).toBe('idle'))
+    expect(noteText()).toBe(NOTE.replace('Alpha.', 'Alpha, mine.'))
+    // 노트를 다시 읽고 고친 문단을 바꾸려 하면 새 제안이 된다
+    expect((await write(s.chat, 'Alpha, mine.', 'Alpha, agent again.', 'again')).json()).toMatchObject({ suggested: 1 })
+    expect(noteText()).toBe(NOTE.replace('Alpha.', 'Alpha, mine.'))
+    expect((await one('Alpha, mine.')).id).not.toBe(s.id)
   })
 
   it('대화를 보관했으면 한 번짜리 실행이 맡는다: 의견이 질문 기록으로 남고 대화에는 가지 않는다', async () => {

@@ -138,6 +138,8 @@ export const DEFAULT_SCREENS = [
   ['knowledge-suggestion-pane', '#/library/t/graphcoloring', '제안 표시', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '제안 표시']],
   // 보고 있는 제안 하나만 펼치고 나머지는 제목 한 줄 (12/28): 끝의 성질 제안을 눌러 펼친 모습
   ['knowledge-suggestion-parts', '#/library/t/graphcoloring', '접힌 제안', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '[data-ui="접힌 제안"][data-ui-item="Greedy bound"]']],
+  // 에이전트가 답을 쓰는 동안 본문에서 직접 고친 글 (12/28): 「저장하고 승인」이 켜져 있고 답을 볼 곳을 알린다 (shots.mjs가 글을 더 적는다)
+  ['knowledge-suggestion-answering', '#/library/t/graphcoloring', '본문에서 수정', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '고치기 버튼']],
   ['knowledge-suggestion-review', '#/review', '제안'],
   ['knowledge-suggestion-check', '#/library', '점검 줄'],
   // 공부 (11/10, 안 A): 지식 사이드바의 「공부」 아래 책 · 강의 하나, 그 고치기 창
