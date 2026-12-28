@@ -8,6 +8,8 @@ const KEY = 'rw-chat-places'
 const KEEP = 100
 /** 맨 아래에서 이만큼 안이면 맨 아래를 보는 것으로 친다 */
 const NEAR = 48
+/** 줄 안을 누른 뒤 이만큼(ms) 안에 길어지면 사용자가 펼친 것으로 친다 */
+const OPENING = 500
 
 /** 보던 줄(li의 data-at)과, 그 줄의 위 끝이 칸의 위 끝에서 떨어진 거리. 스크롤 값은 앞줄이 잘리거나 그림이 뜨면 다른 줄을 가리켜서 쓰지 않는다 */
 export interface ChatPlace { at: string; top: number }
@@ -25,8 +27,18 @@ export function placeOf(lines: readonly ChatPlace[]): ChatPlace | null {
   return lines.filter((l) => l.top <= 0).pop() ?? lines[0] ?? null
 }
 
+/**
+ * 남긴 자리를 지금 줄들(ats = data-at, 시각 차례)에서 찾는다. 그 줄이 차례가 끝나며 「과정」에 접혔으면 바로 뒤에 남은 줄의 위 끝.
+ * 남은 줄이 모두 그보다 뒤이거나(앞줄이 잘림) 앞이면 null(맨 아래)
+ */
+export function placeIn(ats: readonly string[], place: ChatPlace): ChatPlace | null {
+  if (ats.includes(place.at)) return place
+  const next = ats.findIndex((at) => at > place.at)
+  return next > 0 ? { at: ats[next]!, top: 0 } : null
+}
+
 const linesOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>(':scope > li[data-at]')]
-const topIn = (el: HTMLElement, li: HTMLElement) => li.getBoundingClientRect().top - el.getBoundingClientRect().top
+const topIn = (el: HTMLElement, li: Element) => li.getBoundingClientRect().top - el.getBoundingClientRect().top
 const nearEnd = (el: HTMLElement) => el.scrollHeight - el.scrollTop - el.clientHeight < NEAR
 /**
  * 칸의 위 끝에 걸친 요소들: 줄(li)부터 그 안의 문단까지. 긴 답은 줄 하나가 화면보다 길어 안쪽까지 본다.
@@ -54,7 +66,7 @@ function edgeOf(el: HTMLElement): { at: Element; top: number }[] {
  * 대화 줄들(ref)의 스크롤.
  * - 열 때: aim이 고른 줄(그림 링크가 있던 줄) → 보던 줄 → 맨 아래
  * - 사용자가 움직이거나 누르기 전까지는 줄의 크기가 바뀔 때마다 다시 맞춘다: 그림 · 시안은 늦게 뜨고, 숨은 칸에서는 높이가 0이라 한 번 맞추는 것으로는 위쪽에 남는다
- * - 그 뒤에는 맨 아래를 볼 때만 새 줄을 따라간다. behind면 「최신으로」를 보인다. 위쪽이 길어져도 보던 줄은 여기서 지킨다.
+ * - 그 뒤에는 맨 아래를 볼 때만 새 줄을 따라간다. 맨 아래를 보는지는 사용자가 움직일 때만 바뀐다: 입력란이 커지거나 마지막 줄이 길어지거나 숨은 사이 줄이 늘어도 맨 아래에 있는다 (12/28). behind면 「최신으로」를 보인다. 위쪽이 길어져도 보던 줄은 여기서 지킨다.
  *   브라우저의 기능(overflow-anchor)은 끈다: 맥 앱 창의 WebKit은 있다고 답하면서 스크롤한 뒤에는 지키지 않는다 (12/27에 재 봄)
  * lines = 그린 줄들(바뀌면 새 줄을 잰다), changed = 대화가 바뀐 시각
  */
@@ -75,25 +87,60 @@ export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, ch
     const el = ref.current
     if (!el || !el.clientHeight) return
     const aimed = aimRef.current?.(el)
-    const line = aimed ? null : place.current && linesOf(el).find((l) => l.dataset.at === place.current?.at)
+    const lines = aimed || !place.current ? [] : linesOf(el)
+    const kept = lines.length ? placeIn(lines.map((l) => l.dataset.at!), place.current!) : null
+    const line = kept && lines.find((l) => l.dataset.at === kept.at)
     if (aimed) el.scrollTop += topIn(el, aimed) - (el.clientHeight - aimed.offsetHeight) / 2
-    else if (line) el.scrollTop += topIn(el, line) - place.current!.top
+    else if (line) el.scrollTop += topIn(el, line) - kept.top
     else el.scrollTop = el.scrollHeight
     mine.current = el.scrollTop
     atEnd.current = nearEnd(el)
     setBehind(!atEnd.current)
   }
-  /** 사용자가 움직인 뒤 보던 곳과 그때의 전체 높이. data-at은 겹칠 수 있어 요소로 기억한다 */
-  const seen = useRef<{ path: { at: Element; top: number }[]; height: number }>({ path: [], height: 0 })
-  const look = (el: HTMLElement) => { seen.current = { path: edgeOf(el), height: el.scrollHeight } }
+  /**
+   * 사용자가 움직인 뒤 보던 곳(path)과 그때의 전체 높이 · 스크롤 값. data-at은 겹칠 수 있어 요소로 기억한다.
+   * lines = 그때의 모든 줄: 보던 줄이 없어지면(차례가 끝나 답으로 다시 그려지거나 「과정」에 접힘) 남은 가장 가까운 줄로 지킨다
+   */
+  const seen = useRef<{ path: { at: Element; top: number }[]; lines: { at: HTMLElement; top: number }[]; height: number; foot: number; scroll: number }>({ path: [], lines: [], height: 0, foot: 0, scroll: 0 })
+  /** foot = 맨 아래의 스크롤 값 */
+  const sizeOf = (el: HTMLElement) => ({ height: el.scrollHeight, foot: el.scrollHeight - el.clientHeight, scroll: el.scrollTop })
+  const look = (el: HTMLElement) => {
+    const edge = el.getBoundingClientRect().top
+    const lines = [...el.querySelectorAll<HTMLElement>(':scope > li')].map((at) => ({ at, top: at.getBoundingClientRect().top - edge }))
+    seen.current = { path: edgeOf(el), lines, ...sizeOf(el) }
+  }
   const hold = () => {
     const el = ref.current
     if (!el || !el.clientHeight) return
-    seen.current.height = el.scrollHeight
-    const s = seen.current.path.filter((x) => el.contains(x.at)).pop()
-    if (!s) return
-    const moved = s.at.getBoundingClientRect().top - el.getBoundingClientRect().top - s.top
-    if (Math.abs(moved) >= 1) el.scrollTop += moved
+    const old = seen.current
+    let s = old.path.filter((x) => el.contains(x.at)).pop()
+    if (!s && old.lines.length) {
+      const again = new Map(linesOf(el).map((l) => [l.dataset.at, l]))
+      for (const x of [...old.lines].sort((a, b) => Math.abs(a.top) - Math.abs(b.top))) {
+        const at = el.contains(x.at) ? x.at : x.at.dataset.at && again.get(x.at.dataset.at)
+        if (at) { s = { at, top: x.top }; break }
+      }
+    }
+    if (s) {
+      const moved = topIn(el, s.at) - s.top
+      if (Math.abs(moved) >= 1) el.scrollTop += moved
+    }
+    // 보던 줄이 그대로면 처음 잰 자리를 둔다 (지킬 때마다 다시 재면 1px 아래의 어긋남이 쌓인다)
+    if (el.contains(old.path[0]?.at ?? null)) seen.current = { ...old, ...sizeOf(el) }
+    else look(el)
+  }
+  const follow = (el: HTMLElement) => { el.scrollTop = el.scrollHeight; look(el) }
+  /** 사용자가 줄 안을 누른 때: 바로 뒤에 길어지는 것은 누른 것을 펼친 것이라 맨 아래로 내리지 않는다 */
+  const clicked = useRef(-Infinity)
+  const resized = () => {
+    const el = ref.current
+    if (settling.current) return alignRef.current()
+    if (!el || !el.clientHeight) return
+    if (!atEnd.current) return hold()
+    if (performance.now() - clicked.current > OPENING) return follow(el)
+    hold()
+    atEnd.current = nearEnd(el)
+    if (!atEnd.current) { setBehind(true); save(el) }
   }
   const settled = () => {
     if (settling.current && ref.current) look(ref.current)
@@ -120,18 +167,25 @@ export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, ch
     if (!el) return
     el.style.setProperty('overflow-anchor', 'none')
     if (settling.current) alignRef.current()
-    else if (atEnd.current) { el.scrollTop = el.scrollHeight; look(el) }
+    // 숨은 칸에서는 잴 수 없다: 다시 보일 때 아래의 resized가 맞춘다
+    else if (atEnd.current) { if (el.clientHeight) follow(el) }
     else setBehind(true)
-  }, [ref, id, changed])
+  }, [ref, id, changed]) // eslint-disable-line react-hooks/exhaustive-deps -- follow는 ref만 만진다
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const sizes = new ResizeObserver(() => { if (settling.current) alignRef.current(); else hold() })
-    for (const box of [el, ...el.children]) sizes.observe(box, { box: 'border-box' })
+    const sizes = new ResizeObserver(resized)
+    const watch = () => { for (const box of [el, ...el.children]) sizes.observe(box, { box: 'border-box' }) }
+    watch()
+    // 쓰는 중인 글(draft)은 lines가 그대로인 채 생긴다
+    const added = new MutationObserver(watch)
+    added.observe(el, { childList: true })
+    const click = () => { clicked.current = performance.now() }
     el.addEventListener('pointerdown', settled)
     el.addEventListener('keydown', settled)
-    return () => { sizes.disconnect(); el.removeEventListener('pointerdown', settled); el.removeEventListener('keydown', settled) }
-  }, [ref, id, lines]) // eslint-disable-line react-hooks/exhaustive-deps -- settled는 ref만 만진다
+    el.addEventListener('click', click, true)
+    return () => { sizes.disconnect(); added.disconnect(); el.removeEventListener('pointerdown', settled); el.removeEventListener('keydown', settled); el.removeEventListener('click', click, true) }
+  }, [ref, id, lines]) // eslint-disable-line react-hooks/exhaustive-deps -- settled · resized는 ref와 id만 만진다
 
   const save = (el: HTMLElement) => {
     look(el)
@@ -153,6 +207,8 @@ export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, ch
     if (!el || !el.clientHeight || (settling.current && Math.abs(el.scrollTop - mine.current) < 2)) return
     // 줄이 짧아져 브라우저가 맨 아래로 당긴 것은 사용자가 내린 것이 아니다: 보던 줄로 되돌린다
     if (!settling.current && !atEnd.current && el.scrollHeight < seen.current.height && nearEnd(el)) return hold()
+    // 맨 아래에서 줄이 막 길어져 떨어진 것은 사용자가 올린 것이 아니다
+    if (!settling.current && atEnd.current && el.scrollHeight - el.clientHeight > seen.current.foot && el.scrollTop >= seen.current.scroll - 1 && !nearEnd(el)) return resized()
     settled()
     atEnd.current = nearEnd(el)
     if (atEnd.current) setBehind(false)

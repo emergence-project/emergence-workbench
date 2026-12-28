@@ -23,12 +23,17 @@ export function texOf(formula: Element): string | null {
 export function selectedText(selection: Selection): string {
   const plain = selection.toString().trim()
   if (!plain || !selection.rangeCount) return plain
-  const range = selection.getRangeAt(0), top = range.commonAncestorContainer
+  return formulaText(selection.getRangeAt(0)) ?? plain
+}
+
+/** 범위에 수식이 들어 있으면 그 글(수식은 $TeX$). 없으면 null: 부르는 쪽이 브라우저가 준 글을 쓴다 */
+export function formulaText(range: Range): string | null {
+  const top = range.commonAncestorContainer
   const root = top instanceof Element ? top : top.parentElement
-  if (!root || !(root.closest('.katex') || root.querySelector('.katex'))) return plain
+  if (!root || !(root.closest('.katex') || root.querySelector('.katex'))) return null
   const from = root.closest('.katex') ?? root
   const formulas = from.matches('.katex') ? [from] : [...from.querySelectorAll('.katex')]
-  return formulas.some((x) => selectsTextOf(range, x)) ? readRange(range, from) : plain
+  return formulas.some((x) => selectsTextOf(range, x)) ? readRange(range, from) : null
 }
 
 function readRange(range: Range, root: Element): string {

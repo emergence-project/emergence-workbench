@@ -110,4 +110,24 @@ describe('개념노트의 새 글은 단위마다 제안 하나', () => {
     for (const s of [...all].reverse()) expect(await take(s.id)).toBe(200)
     expect(body().trim()).toBe('## Motivation\n\nWhy.\n\n## Definition\n\nOld.\n\n## Examples\n\n**Example 1.** x\n\n**Example 2.** y')
   })
+
+  // 정보 조각은 파일에 없는 글이라 새 문단을 붙일 자리가 아니다 (12/28 피드백 「수정 검토 › 제안 › 승인 (개념노트)」)
+  describe.each(['잠긴 노트', '확인하지 않은 노트'])('첫 문단 앞의 새 문단도 승인된다 (%s)', (kind) => {
+    const locked = kind === '잠긴 노트', head = locked ? HEAD.replace('\n---\n', '\nlocked: true\n---\n') : HEAD
+    it.each([
+      ['새 문단만', 'First.\n\nSecond.\n', 'First.', 'New.\n\nFirst.'],
+      ['새 문단 둘과 첫 문단의 고침', 'First words here.\n\nSecond.\n', 'First words here.', 'New.\n\nMore.\n\nFirst words here now.'],
+      ['첫 문단을 다른 글 둘로 바꿈', 'First.\n\nSecond.\n', 'First.', 'Alpha beta gamma\n\nDelta epsilon zeta'],
+      ['문단 하나뿐인 본문을 다른 글 둘로 바꿈', 'First.\n', 'First.', 'Alpha beta gamma\n\nDelta epsilon zeta'],
+      ['첫 문단과 같은 글이 또 있음', 'Same.\n\nSame.\n\nLast.\n', 'Same.\n\nSame.\n\nLast.', 'New.\n\nSame.\n\nSame.\n\nLast.'],
+    ])('%s', async (_, text, old, next) => {
+      fs.writeFileSync(file, head + text)
+      expect((await write([{ old, new: next }])).suggested).toBeGreaterThan(0)
+      expect(read()).toBe(head + text)
+      expect((await list()).filter((s) => s.before.includes('concept-info') || s.after.includes('concept-info'))).toEqual([])
+      if (locked) fs.writeFileSync(file, HEAD + text)
+      for (let s = (await list())[0]; s; s = (await list())[0]) expect(await take(s.id)).toBe(200)
+      expect(body().trim()).toBe(text.replace(old, next).trim())
+    })
+  })
 })

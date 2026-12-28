@@ -184,14 +184,13 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === records) {
     await page.locator('[data-ui="남긴 기록"] [data-ui="기록이 달린 곳 열기"]').first().click()
     await page.locator('[data-ui="노트 본문"]').first().waitFor()
     await page.locator('[data-ui="에이전트 패널"] [data-ui="기록에서 온 말"]').first().waitFor()
-    // 기본정보의 「종류」에서 노트 이름을 눌러도 같다
+    // 기본정보의 「연 곳」에서 그 질문을 눌러도 같다
     await page.goto(new URL(`#/agent/${encodeURIComponent(seeded.chat)}`, base).href)
     await page.locator('[data-ui="이 대화 칸 버튼"]').click()
     const basics = page.locator('[data-ui="이 대화 기본정보"]')
-    await basics.getByText('기록의 질문 ·').waitFor()
-    await basics.locator('[data-ui="대화가 시작된 기록"]').click()
+    await basics.locator('[data-ui="연 곳 열기"][data-tip^="기록의 질문 ·"]').click()
     await page.locator('[data-ui="노트 본문"]').first().waitFor()
-    assert(page.url().includes('kempe-recoloring'), `The kind row opened ${page.url()}`)
+    assert(page.url().includes('kempe-recoloring'), `The opened-from row opened ${page.url()}`)
     await page.locator('[data-ui="에이전트 패널"] [data-ui="기록에서 온 말"]').first().waitFor()
     console.log(`PASS ${records}`)
   } catch (e) {

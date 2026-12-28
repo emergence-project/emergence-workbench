@@ -14,7 +14,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { APP_RID, startModel } from '@rw/core/contract/agentChats'
-import type { AskAnswer, Attach, Chat, ChatItem, ChatMode, ChatRow, ChatSettings, ImageIn, NewChatBody, Todo } from '@rw/core/contract/agentChats'
+import type { AskAnswer, Attach, Chat, ChatItem, ChatMode, ChatRow, ChatSettings, ImageIn, NewChatBody, OpenedBy, Todo } from '@rw/core/contract/agentChats'
 export { appEnv } from './appWorktree.js'
 import { autoCustom, autoOf, convKindOf, heavySentence, heavyTyped } from '@rw/core'
 import { startOf } from './agentStartTrust.js'
@@ -49,9 +49,12 @@ import { AgentChatsResume } from './agentChatsResume.js'
 /** 앱이 직접 받는 명령: 뒤에 아무 말도 없는 /usage */
 const USAGE_COMMAND = /^\/usage$/
 type AnswerMore = { note?: string; mode?: ChatMode; typed?: string | undefined; pressed?: true } // typed: 무거운 카드에 친 문장, pressed: 화면에서 누름
+/** 여는 길이 따로 적지 않았을 때, 길의 표시로 아는 연 쪽 (12/28). 댓글 · 검산 · 검토 · 옮기기는 사용자만 연다. 모르면 적지 않는다 */
+const openerOf = (l: { typed?: boolean; screen?: boolean; screenBy?: 'user'; comment?: unknown; asked?: unknown; converts?: unknown }): OpenedBy | undefined =>
+  l.typed || l.screenBy || l.comment || l.asked || l.converts ? { kind: 'user' } : l.screen ? { kind: 'app' } : undefined
 
 export class AgentChats extends AgentChatsResume {
-  create(b: NewChatBody, link: { feedback?: string; bundle?: string[]; record?: { target: string; id: string }; parent?: string; urgent?: boolean; typed?: boolean; screen?: boolean; screenBy?: 'user'; hold?: boolean; comment?: SendBody['comment']; asked?: import('./agentAsked.js').Asked; /** 먼저 정한 id (runCheck.ts) */ id?: string; converts?: string[]; /** 명세를 맡으며 먼저 연 작업 폴더와 PR (agentTake.ts) */ opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } } = {}, prompt?: string): Chat {
+  create(b: NewChatBody, link: { feedback?: string; bundle?: string[]; record?: { target: string; id: string }; parent?: string; urgent?: boolean; typed?: boolean; screen?: boolean; screenBy?: 'user'; /** 처음 연 것 (12/28). null = 모른다 */ openedBy?: OpenedBy | null; hold?: boolean; comment?: SendBody['comment']; asked?: import('./agentAsked.js').Asked; /** 먼저 정한 id (runCheck.ts) */ id?: string; converts?: string[]; /** 명세를 맡으며 먼저 연 작업 폴더와 PR (agentTake.ts) */ opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } } = {}, prompt?: string): Chat {
     const app = b.rid === APP_RID
     if (app && !this.deps.app) throw new WorkbenchError(404, t(`${HERE.ko}에는 앱 저장소가 없어 앱 고치기 대화를 열 수 없습니다`, `No app repository on ${HERE.en}, so app conversations are not available`))
     const other = app ? b.scope?.app : undefined
@@ -67,6 +70,7 @@ export class AgentChats extends AgentChatsResume {
     const at = now()
     // 시작 권한 · 모델 · 노력: 직접 고른 것 > 설정 › 대화 기본 설정 > 코드 기본 (12/1, agentStartTrust.ts)
     const st = startOf(b, convKindOf({ rid: b.rid, ...link }), this.deps.settings?.(), this.claudeModels && this.effortsFor)
+    const openedBy = link.openedBy !== undefined ? link.openedBy : openerOf(link)
     const c: Stored = {
       id: link.opened?.id ?? link.id ?? this.newChatId(new Date(at)),
       rid: b.rid,
@@ -88,19 +92,22 @@ export class AgentChats extends AgentChatsResume {
       updated: at,
       items: [],
       ...(link.feedback && { feedback: link.feedback }), ...(link.bundle && link.bundle.length > 1 && { bundle: [...link.bundle] }),
-      ...(link.record && { record: { ...link.record } }), ...(link.comment && { comment: true }), ...(link.screen && { screen: true }), ...(link.screenBy && { screenBy: link.screenBy }), ...(link.asked && { asked: link.asked }), ...(link.converts && { converts: [...link.converts] }), ...(link.parent && { parent: link.parent }), ...(link.urgent && { urgent: true }),
+      ...(link.record && { record: { ...link.record } }), ...(link.comment && { comment: true }), ...(link.screen && { screen: true }), ...(link.screenBy && { screenBy: link.screenBy }), ...(link.asked && { asked: link.asked }), ...(link.converts && { converts: [...link.converts] }), ...(link.parent && { parent: link.parent }), ...(openedBy && { openedBy }), ...(link.urgent && { urgent: true }),
       ...(link.opened && { worktree: link.opened.dir, branch: link.opened.branch, ...(link.opened.pr && { pr: link.opened.pr }), diffSeen: link.opened.diffSeen }),
     }
     // 자동 허용(읽기 · 실행 · 웹)은 권한 이름의 기본값과 다를 때만 적어 둔다 (12/1 전에는 만들 때 받은 값을 버렸다)
     if (st.auto && autoCustom({ write: c.write, mode: c.mode, auto: st.auto })) c.auto = { ...st.auto }
     startAccount(c, b.account, this.deps.accounts)
     // 올린 파일을 이 대화의 것으로 (chatUploads.ts). 파일이 없으면 대화를 만들지 않는다
-    if (this.deps.uploads) ({ m: b, prompt } = this.deps.uploads.take(c.id, b, prompt))
+    if (this.deps.uploads) ({ m: b, prompt } = this.deps.uploads.take(c.id, this.withPictures(c, b, true), prompt))
     this.chats.set(c.id, c)
     // 중앙이 연 하위 대화의 첫 지시는 중앙의 말이다 (11/30 「중앙이 전함」, agentRelay.ts). 피드백 대화의 첫 지시는 앱이 쓴 피드백 안내라 빼고
     if (!link.hold) this.start(c, link.parent && !link.feedback ? { ...b, relayed: true } : link.comment ? { ...b, comment: link.comment } : link.record ? { ...b, record: true } : link.typed ? { ...b, typed: true } : b, prompt) // hold: 만들어만 둔다 (주 대화)
     return wireOf(c)
   }
+
+  /** 보내는 말에 든 앱 그림의 경로를 그 대화가 읽는 경로로 (feedbackWaitChats.ts가 채운다). first = 대화의 첫 지시 */
+  protected withPictures<T extends { text: string; attach?: Attach[] }>(_c: Stored, m: T, _first = false): T { return m }
 
   /**
    * 이어서 지시. 에이전트가 열려 있으면 바로 넘긴다: 일하는 중이면 그 차례에 섞어 읽고(Claude Code처럼), 쉬는 중이면 새 차례를 연다.
@@ -111,7 +118,7 @@ export class AgentChats extends AgentChatsResume {
     // /usage는 앱이 직접 받는다 (11/30): Claude Code가 낸 결과는 대화에 보이지 않아(local_command_output) 에이전트에게 보내지 않는다
     if (prompt === undefined && USAGE_COMMAND.test(m.text.trim()) && this.deps.accounts?.claude) return this.usage(id)
     const c = this.must(id), s = this.sessions.get(id)
-    if (this.deps.uploads) ({ m, prompt } = this.deps.uploads.take(id, m, prompt))
+    if (this.deps.uploads) ({ m, prompt } = this.deps.uploads.take(id, this.withPictures(c, m), prompt))
     // 하위 대화의 차례를 누가 시작했나 (12/28): 앱 · 중앙 · 사용자의 말이 모두 지나는 여기서만 적는다
     if (c.parent) c.turnFrom = turnFromOf(c, m, !!s?.inbox.size || !!s?.unread?.().length)
     // 앱이 꺼져 답을 적지 못하고 끝난 기록 글: 새 차례의 다른 답이 달리지 않게 까닭을 적고 지운다 (agentOriginAsks.ts)

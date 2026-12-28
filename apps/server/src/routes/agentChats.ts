@@ -23,7 +23,7 @@ import { registerAgentBoard } from './agentBoard.js'
 import { registerAgentGuideCard } from './agentGuideCard.js'
 import { registerAppSpecs } from './appSpecs.js'
 import { registerChatOutside } from './agentChatOutside.js'
-import { pickOk, registerClaudeAccounts } from './claudeAccounts.js'
+import { byUser, pickOk, registerClaudeAccounts } from './claudeAccounts.js'
 import { keepAccounts } from './appPassword.js'
 import { registerNextAccounts } from './nextAccounts.js'
 import { NextAccounts } from '../nextAccounts.js'
@@ -381,7 +381,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     if (!chats.hasAccount(b.agent ?? 'claude-code', b.account)) throw new WorkbenchError(404, t(`고른 계정이 ${HERE.ko}에 없습니다. 계정 목록을 다시 열어 고르세요.`, `The picked account is not on ${HERE.en}. Reopen the account list and pick again.`))
     pickOk(req, chats.costlyPick({ rid: b.rid, agent: b.agent }, b.account), device)
     cloudOk(req, b.cloud, device)
-    return { chat: chats.create(b, { typed: true }) }
+    // 화면의 누름이 아니면(스크립트 · 다른 도구) 누가 열었는지 적지 않는다
+    return { chat: chats.create(b, { typed: true, openedBy: byUser(req, { device }) ? { kind: 'user' } : null }) }
   })
 
   app.get<{ Params: { id: string } }>('/api/agent-chats/:id', replies(C.ChatOne), async (req): Promise<C.ChatOne> => ({ chat: chats.getAny(req.params.id) }))

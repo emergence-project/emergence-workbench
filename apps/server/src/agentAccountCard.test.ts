@@ -65,6 +65,13 @@ describe('돈이 드는 계정으로 바꾸자는 카드', () => {
   const answer = (id: string, card: string | undefined, a: string, note?: string, headers: Record<string, string> = USER) => call(`/api/agent-chats/${id}/account-card`, headers, { card, answer: a, ...(note && { note }) })
   const ran = () => seen.at(-1)!
 
+  it('화면에서 연 대화만 「직접 엶」으로 적는다. 다시 켜도 남는다 (12/28)', async () => {
+    const id = await chat(), other = (await call('/api/agent-chats', {}, { rid, text: '스크립트' })).body.chat.id as string
+    await state(other, 'idle')
+    await app.close(); open()
+    expect([(await chatOf(id)).openedBy, (await chatOf(other)).openedBy]).toEqual([{ kind: 'user' }, undefined])
+  })
+
   it('도구는 카드만 열고 바로 돌아온다. 계정은 그대로고, 앱을 다시 켜도 카드가 남으며, 새 제안이 옛 카드를 대신한다 (1 · 2)', async () => {
     const id = await chat(), first = await ask(id)
     expect(first.say).toContain('Nothing changed yet')

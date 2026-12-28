@@ -66,7 +66,7 @@ function openChat(chats: AgentChats | undefined, at: ChatAt, start: TaskStart, t
   if (!live.hasAccount(start.agent ?? 'claude-code', start.account)) throw new WorkbenchError(404, tl('고른 계정이 이 컴퓨터에 없습니다. 계정을 다시 고르세요.', 'The picked account is not on this computer. Pick one again.'))
   const m = firstMessage(t, more)
   const { rid, also } = typeof at === 'string' ? { rid: at, also: undefined } : at
-  return live.create({ rid, text: m.shown, title: t.title, ...(also && { scope: { kind: 'project' as const, also } }), ...start }, {}, m.prompt).id
+  return live.create({ rid, text: m.shown, title: t.title, ...(also && { scope: { kind: 'project' as const, also } }), ...start }, { openedBy: { kind: 'user' } }, m.prompt).id
 }
 
 /** 작업 추가 · 4절 「새 작업으로」 · 기록에서 전환이 함께 쓰는 만들기 */

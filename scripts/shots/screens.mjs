@@ -210,6 +210,8 @@ export const DEFAULT_SCREENS = [
   ['agent-restarted', '#/agent/{done}', '끊긴 명령'],
   // 한도에 걸려 다른 에이전트에 넘긴 대화 (명세 137): 넘김 상태 · 이어서 하는 대화 링크 · 묻지 않고 남겨 둔 카드 (shots.mjs)
   ['agent-handed', '#/agent/{done}', '넘겨받은 대화로', '이 대화 칸 버튼'],
+  // 피드백에서 시작한 대화의 기본정보 (12/28 피드백): 「연 곳」에 그 피드백의 기호와 제목. 앱 고치기 대화의 응답만 바꾼다 (shots.mjs)
+  ['agent-origin-feedback', '#/agent/{appchat}', '연 곳 열기', '이 대화 칸 버튼'],
   // 노트를 고치고 끝난 대화와 바뀐 곳 패널 (#232). 오른쪽 사이드바 머리줄의 변경사항 단추를 눌러 연다 (11/23, 11/29 머리줄)
   ['agent-changes', '#/agent/{done}', '바뀐 곳', '변경사항 칸 버튼'],
   // 덮어쓴 파일 (12/26): 앱이 남긴 사본 둘(write-copies.mjs)과 하나를 복원한 뒤(되돌리기 알림 · 「복원 전」 줄)
@@ -370,6 +372,8 @@ export const DEFAULT_SCREENS = [
   // 기록 칸에서 @를 친 목록 (12/27): 에이전트 | 글에 넣을 링크
   ['note-select-at', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '붙이기 메뉴'],
   ['note-select-record', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '부를 에이전트'],
+  // 오른쪽 사이드바를 가장 좁게 했을 때의 첨부 타일 (12/28 피드백): 입력란 안에서 줄어든다
+  ['note-select-narrow', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="첨부 칩"].has-note'],
   // 이름표가 붙은 제목에 단 기록 (12/28): 노란 표시는 그 제목에만 있다 (shots.mjs가 기록을 넣는다)
   ['note-heading-record', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-record-id="c-20261228-2128"]'],
   // 프로젝트의 대화에서 고른 글의 「기록」 칸 (12/26): 색 동그라미가 없다 (shots.mjs가 마지막 답을 끌어 고른다)

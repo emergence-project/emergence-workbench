@@ -11,7 +11,7 @@ import { CentralChats } from './agentCentral.js'
 import type { AgentRunner, RunEvent, Stored } from './agentChats.js'
 import type { Mem } from './appMemory.js'
 import { sampleAppWork } from './appWorktree.js'
-import { applyWorkNote, boardWork, newNote, specHeld, toldAsks, type WorkChat, type WorkHost } from './agentWork.js'
+import { applyWorkNote, boardWork, newNote, specHeld, toldAsks, workTell, type WorkChat, type WorkHost } from './agentWork.js'
 
 const T = (min: number) => new Date(Date.UTC(2026, 11, 27, 0, min)).toISOString()
 const user = (min: number, text: string, o: Partial<Extract<ChatItem, { kind: 'user' }>> = {}): ChatItem => ({ kind: 'user', at: T(min), text, ...o })
@@ -57,6 +57,32 @@ describe('작업에 이은 대화', () => {
     expect(why()).toBeUndefined()
     kids.get('a')!.state = 'running'
     expect(why()).toEqual([['chat', expect.stringMatching(/다시 일합니다|working again/)]])
+  })
+
+  it('검사 5: 끝난 뒤에 단계나 지금을 적어 열어 둔 작업은 그 대화의 상태가 또 바뀔 때까지 다시 알리지 않는다', () => {
+    const { kids, c, env, note, why } = setup(), a = kids.get('a')!, b = kids.get('b')!
+    const tell = () => workTell(c, c.work, env) ?? ''
+    note({ items: [{ id: 'w1', now: '맡긴 일을 기다린다' }] }, 3) // 끝나기 전에 적은 것은 세지 않는다
+    Object.assign(a, { state: 'idle', merged: 'abc', items: [user(1, '일')] }); Object.assign(b, { archived: true })
+    expect(tell()).toContain('write in now what it waits for')
+    // 바뀐 것 없음 · 다른 칸만 고친 것으로는 풀리지 않는다
+    expect(note({ unchanged: true }, 4)).toContain('Still behind')
+    expect(note({ items: [{ id: 'w1', brief: '요약' }] }, 5)).toContain('Still behind')
+    const first = note({ items: [{ id: 'w1', stage: 'todo', now: '다른 PR이 합쳐지면 시작' }] }, 6)
+    expect(first).toContain('you kept it open')
+    expect(first).toContain('up to date')
+    expect([why(), tell(), boardWork(c, env)!.stale]).toEqual([undefined, '', 0])
+    expect(note({ items: [{ id: 'w1', now: '아직 기다린다' }] }, 7)).not.toContain('Note:')
+    a.archived = true // 합친 뒤에 보관만 한 것은 바뀐 것이 아니다
+    expect(why()).toBeUndefined()
+    Object.assign(a, { state: 'running', items: [user(1, '일'), user(8, '하나 더')] })
+    expect(why()).toBeUndefined()
+    a.state = 'idle'
+    expect(why()).toEqual([['chat', expect.stringMatching(/모두 끝났는데|All its conversations ended/)]])
+    note({ items: [{ id: 'w1', stage: 'doing' }] }, 9)
+    expect(why()).toBeUndefined()
+    kids.clear()
+    expect(why()).toEqual([['chat', expect.stringMatching(/지웠습니다|deleted/)]])
   })
 
   it('검사 5: PR을 합치지 않고 닫은 것과 지운 대화를 따로 말한다', () => {

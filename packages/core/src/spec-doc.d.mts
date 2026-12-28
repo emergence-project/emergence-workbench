@@ -107,6 +107,8 @@ export declare const BRIEF_COUNT: number
 export function isReport(lines: readonly string[]): boolean
 export function reportRanges(lines: readonly string[], name: string | readonly string[]): [number, number][]
 export function approvalHead(lines: readonly string[]): RegExp
+/** 「승인」 칸에서 건너뛰는, 괄호로만 된 설명 줄인가 */
+export function approvalNote(line: string): boolean
 export const NO_GOAL: '없음'
 export function specFrontMatter(text: string): { fields: Record<string, string>; body: string }
 export function specSection(body: string, name: string): string | null
