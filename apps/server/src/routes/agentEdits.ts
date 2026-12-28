@@ -544,16 +544,19 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     ].join('\n')
     const answer = await (opts.ask ?? questionRunner(registry.configDir))({ cwd: repo, ...(source && { file: source }), prompt })
     const by = opts.ask ? 'claude' : answeredBy(registry.configDir)
+    // 답을 쓰는 사이 승인 · 거절했다: 제안은 끝났으니 답만 기록에 남긴다 (12/28)
+    if (!suggestionOf(s.id)) {
+      appendAnswer(place.root, place.target, id, by, answer)
+      appendAnswer(place.root, place.target, id, '앱', '그사이 제안을 승인하거나 거절해 새 글로 바꾸지 않았습니다.')
+      return
+    }
     const next = revisedAfter(s, answer)
     if (!next) {
       appendAnswer(place.root, place.target, id, by, answer)
       throw new WorkbenchError(502, t('답에 이 문단을 바꾼 새 글(before/after)이 없어 제안을 바꾸지 못했습니다', 'The answer had no new text (before/after) for this paragraph, so the suggestion was not replaced'))
     }
     const reason = (next.say || text).replace(/\s+/g, ' ').trim().slice(0, 300)
-    if (!reviseSuggestion(store(), s.id, { after: next.after, reason, by })) {
-      appendAnswer(place.root, place.target, id, '앱', '그사이 제안을 승인하거나 거절해 새 글로 바꾸지 않았습니다.')
-      return
-    }
+    reviseSuggestion(store(), s.id, { after: next.after, reason, by })
     appendAnswer(place.root, place.target, id, by, `${next.say ? `${next.say}\n\n` : ''}(제안을 새 글로 바꿨습니다. 수정 검토에서 승인하거나 거절합니다.)`)
   }
 

@@ -131,7 +131,7 @@ function PageItem({ x, above, at, by, spot, draw, raw, text, options, asset, ...
     </>,
     body: info ? <div className="rvp-info"><InfoText text={x.before} other={x.after} side="del" /><InfoText text={x.after} other={x.before} side="add" /></div> : <>
       {wide && prev && <Paragraph el={prev} />}
-      {(!editing || edit.moved) && <Woven x={x} spot={raw ? undefined : spot} draw={draw} onEdit={inPlace && !x.s?.revising ? (e) => { beginBodyEdit(x.id, { x: e.clientX, y: e.clientY }); edit.write(x.after) } : undefined} />}
+      {(!editing || edit.moved) && <Woven x={x} spot={raw ? undefined : spot} draw={draw} onEdit={inPlace ?(e) => { beginBodyEdit(x.id, { x: e.clientX, y: e.clientY }); edit.write(x.after) } : undefined} />}
       {editing && <div className="ob-md rvn-edit"><BodyEdit x={x} text={text} options={options} asset={asset} save={(written) => row.onDecide(true, written)} /></div>}
       {wide && next && <Paragraph el={next} />}
     </>,

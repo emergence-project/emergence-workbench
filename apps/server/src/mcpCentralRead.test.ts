@@ -200,6 +200,26 @@ describe('chat_read', () => {
     expect(maskSecrets('Authorization: Bearer abcdef0123456789xyz')).toBe('Authorization: Bearer <secret>')
   })
 
+  it('비밀 가림은 토막 가운데의 이메일 · JWT · 이름 붙은 값도 가린다', () => {
+    const jwt = 'eyJhbGciOiJI.eyJzdWIiOiIx.c2ln'
+    expect(maskSecrets('a@b.com1x@c.com')).toBe('<email><email>')
+    expect(maskSecrets(`x-eyJ-${jwt}`)).toBe('x-<secret>')
+    expect(maskSecrets('eyJ-aaaaaaaa-AKIAABCDEFGHIJKLMNOP')).toBe('eyJ-aaaaaaaa-<secret>')
+    expect(maskSecrets('my-api_key="abcdef123456" b')).toBe('my-api_key="<secret>" b')
+    // 앞 값이 가릴 것이 아니어도 그 끝에 걸친 이름의 값은 가린다
+    expect(maskSecrets('token=abcdefghijkey = realsecret1234')).toBe('token=abcdefghijkey = <secret>')
+  })
+
+  it('비밀 가림의 시간은 띄어쓰기 없는 긴 글에서도 길이에 비례한다', () => {
+    // 길이의 제곱이면 토막마다 1초를 크게 넘는다(고치기 전 8천 자에 0.3초)
+    for (const part of ['a', 'a-', 'a.', 'a+', 'a@', 'eyJ-', 'eyJaaaaaaaa.', 'key=', 'token-', 'key:"', 'sk-', '-----BEGIN ', 'Bearer ']) {
+      const long = part.repeat(Math.ceil(200_000 / part.length))
+      const t = performance.now()
+      maskSecrets(long)
+      expect(performance.now() - t, part).toBeLessThan(1000)
+    }
+  })
+
   it('도구는 GET /api/agent-chats/:id만 부르고, chat_list all은 모든 대화를 한 줄씩 (보관은 빼고)', async () => {
     const urls: string[] = []
     const rows = [chat(), chat({ id: '2026-11-01-dddddddd', title: '옛 대화', archived: true }), chat({ id: '2026-11-29-eeeeeeee', rid: 'p1', title: '노트', machine: 'mini', parent: undefined })]

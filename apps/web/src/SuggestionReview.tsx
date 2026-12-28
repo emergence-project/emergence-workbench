@@ -154,6 +154,18 @@ export function SuggestionCard({ s, rid, options }: { s: EditSuggestion; rid: st
 export const revisingNow = (s: EditSuggestion, sent: EditSuggestion | null): EditSuggestion =>
   (sent && sent.at === s.at && !s.revising && !s.reviseError ? { ...s, revising: true, ...(sent.reviseChat && { reviseChat: sent.reviseChat }), ...(sent.reviseUntil && { reviseUntil: sent.reviseUntil }), ...(sent.reviseWaiting && { reviseWaiting: true }) } : s)
 
+/** 에이전트가 답을 쓰는 동안에도 사용자가 고친 글은 저장한다. 제안 그대로인 글은 곧 바뀔 수 있어 승인처럼 막는다 (12/28) */
+export const canSaveNow = (s: EditSuggestion | null | undefined, text: string): boolean => !s?.revising || text.trim() !== s.after.trim()
+
+/** 답을 쓰는 동안 저장 단추 옆의 한 줄: 저장하면 제안이 끝나므로 답을 어디서 보는지 알린다 */
+export function SaveWhileAnswering({ s, text }: { s: EditSuggestion | null | undefined; text: string }) {
+  if (!s?.revising) return null
+  return <span className="t-meta" data-ui="답 쓰는 중 저장 안내" role="status">{!canSaveNow(s, text)
+    ? t('에이전트가 답을 쓰는 중입니다. 글을 고치면 저장할 수 있습니다.', 'The agent is answering. You can save once you change the text.')
+    : s.reviseChat ? t('저장하면 에이전트의 답은 대화에서 볼 수 있습니다.', 'After you save, the agent\'s answer is in the conversation.')
+      : t('저장하면 에이전트의 답은 이 문서의 기록에서 볼 수 있습니다.', 'After you save, the agent\'s answer is in this document\'s records.')}</span>
+}
+
 /** 의견을 보낸 제안의 지금: 「다시 제안 중…」이나 못 바꾼 까닭 한 줄 (판단 카드와 오른쪽 「수정 검토」 칸이 함께 쓴다) */
 export function ReviseLine({ s, rid }: { s: EditSuggestion; rid: string }) {
   /** 의견이 간 대화 (그 제안을 만든 대화). 없이 다시 쓰는 중이면 이 컴퓨터의 에이전트가 한 번 고쳐 쓴다 */

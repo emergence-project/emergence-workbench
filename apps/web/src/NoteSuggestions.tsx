@@ -153,10 +153,10 @@ function PlacedItems({ items, draw, body, editor }: { items: ReviewItem[]; draw:
       const id = markAt(e)
       if (id && window.getSelection()?.isCollapsed !== false) openSuggestionReview(id)
     }
-    // 두 번 누르면 그 자리에서 고친다 (12/27). 다시 제안 중인 것은 고치지 않는다
+    // 두 번 누르면 그 자리에서 고친다 (12/27). 에이전트가 답을 쓰는 중이어도 같다 (12/28)
     const twice = (e: MouseEvent) => {
       const id = markAt(e), x = items.find((v) => v.id === id)
-      if (!x || x.s?.revising) return
+      if (!x) return
       window.getSelection()?.removeAllRanges()
       openSuggestionReview(x.id)
       beginBodyEdit(x.id, { x: e.clientX, y: e.clientY })

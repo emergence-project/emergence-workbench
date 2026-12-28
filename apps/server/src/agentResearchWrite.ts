@@ -43,7 +43,7 @@ export function configPlace(rel: string): boolean {
 /** 다른 이름으로도 열리는 파일인가 (하드 링크) */
 const shared = (file: string): boolean => { const st = fs.lstatSync(file, { throwIfNoEntry: false }); return !!st && !st.isDirectory() && st.nlink > 1 }
 
-const APP_TOOLS = 'Change notes with the workbench MCP note tools (note_info for an empty kind or description), and records, tasks and the journal with their tools. Propose rules and new decisions with guide_propose, and folders: of research.yaml with project_info_propose.'
+const APP_TOOLS = 'Change notes with the workbench MCP note tools (note_info for an empty kind or description), and records, tasks and the journal with their tools. Link concept notes to the project (concepts: of research.yaml) with concept_link. Propose rules and new decisions with guide_propose, and folders: of research.yaml with project_info_propose.'
 
 /** 프로젝트의 대화인가: 중앙 · 토론 · 지식 라이브러리는 파일 쓰기 도구를 받지 않는다 */
 export const isProjectChat = (rid: string): boolean => rid !== LIBRARY_RID && rid !== CENTRAL_RID && rid !== DEBATE_RID
