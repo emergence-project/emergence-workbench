@@ -67,7 +67,15 @@ type Sdk = {
   total_cost_usd?: number; duration_ms?: number; errors?: string[]; result?: string; usage?: Usage; modelUsage?: Record<string, { contextWindow?: number }>
   event?: { type?: string; delta?: { type?: string; text?: string } }
   rate_limit_info?: unknown; status?: string | null; compact_metadata?: { trigger?: string; pre_tokens?: number; post_tokens?: number }; tasks?: { ambient?: boolean }[]
+  num_turns?: number; origin?: { kind?: string }
 }
+
+/**
+ * 백그라운드 일의 알림만 적고 모델을 부르지 않은 빈 결과: 차례의 끝이 아니다 (12/28 피드백).
+ * 뒤에서 명령이 돌던 중에 앱이 다시 켜지면, 이어 연 Claude Code가 그 명령이 끊겼다는 알림으로 이 결과를 먼저 내고 그 뒤에 넘긴 지시를 읽는다.
+ * 이것을 차례 끝으로 세면 지시를 읽기도 전에 쉬는 것으로 보여 앱이 보고를 부탁했다. queued_turn_count는 이때도 0이라 믿지 못한다
+ */
+export const noticeOnly = (m: Sdk): boolean => m.type === 'result' && m.subtype === 'success' && !m.is_error && m.num_turns === 0 && m.origin?.kind === 'task-notification'
 
 /** 도구 결과의 글(글 조각만 잇는다)과 실패 */
 function resultOf(b: Block): { text?: string; failed?: boolean } {
@@ -357,6 +365,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
       for await (const m of q) {
         if (m.type === 'system' && m.subtype === 'init' && m.session_id) live = m.session_id
         const msg = m as Parameters<typeof eventsOf>[0] & { message?: { usage?: Usage }; context_usage?: unknown; error?: unknown }
+        if (noticeOnly(msg)) continue
         // 계정마다 한도 (11/20 시안 4절): 이 계정 폴더의 값으로 적어 둔다 (설정 › 에이전트 › 에이전트 계정과 기기관리)
         if (msg.type === 'rate_limit_event') noteClaudeLimit(input.env?.CLAUDE_CONFIG_DIR, msg.rate_limit_info)
         // 콘솔 계정의 이번 달 추정 지출 (11/30): 이 계정 폴더의 값에 이 세션이 늘린 만큼 더한다 (agentSpend.ts)
