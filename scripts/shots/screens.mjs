@@ -881,6 +881,8 @@ export const DEFAULT_SCREENS = [
   ['task-doc-closed', '#/r/{rid}/k/{doc:closed}', '닫은 작업'],
   ['task-doc-plan', '#/r/{rid}/k/{doc:plan}', '1절 미확인'],
   ['task-doc-plan-edit', '#/r/{rid}/k/{doc:plan}', '1절 미확인', '[data-ui="목표 · 끝낼 조건 · 계획"] .sec-head .a'],
+  ['task-doc-status', '#/r/{rid}/k/{doc:end}', '작업 머리줄', '[data-ui="작업 상태"] button'],
+  ['task-doc-title', '#/r/{rid}/k/{doc:plan}', '작업 머리', '작업 제목 고치기'],
   ['task-doc-replaced', '#/r/{rid}/k/{doc:replaced}', '바뀐 주장'],
   ['task-doc-old', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '옛 형식 작업'],
   ['task-doc-info', '#/r/{rid}/k/{doc:judge}', '세 신호', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
@@ -890,7 +892,7 @@ export const DEFAULT_SCREENS = [
   ['task-doc-add', '#/r/{rid}/tasks', '[role="dialog"]', '작업 추가'],
   ['task-doc-agent', '#/r/{rid}/k/{doc:judge}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 맡은 대화가 없는 작업: 에이전트 칸에 주 대화가 열린다 (12/26 피드백). 주 대화를 처음 여므로(shots.mjs) 작업 문서의 맨 끝
-  ['task-doc-ask-main', '#/r/{rid}/k/{doc:end}', '대화 목록으로', '주 대화에 말하기'],
+  ['task-doc-ask-main', '#/r/{rid}/k/{doc:end}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 기계 검증의 모아 보는 화면 (명세 123, 시안-16): 할 일만 · 모두 · 맞는 것 없음. 노트와 작업을 넣고 확장을 켜므로 맨 끝 (verification.mjs)
   ['verification-todo', '#/r/{rid}/verification', '블록 줄'],
   ['verification-all', '#/r/{rid}/verification', '블록 줄', '[data-ui="상태 고르기"]=all'],
