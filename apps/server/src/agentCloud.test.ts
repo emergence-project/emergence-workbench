@@ -9,6 +9,7 @@ import type { AgentRunner } from './agentRun.js'
 import { buildApp } from './app.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { CloudLink, type CloudPr } from './cloudLink.js'
+import { newsOf, withoutNews } from './cloudNews.js'
 
 const MIN = 60_000
 
@@ -228,6 +229,80 @@ describe('클라우드에 맡긴 대화', () => {
     await chats.tickCloud(t0 + 5 * MIN)
     expect(chats.get(id).cloud?.state).toBe('ready')
     expect(texts(chats.get(id).items).at(-1)).toContain('test')
+  })
+
+  describe('초안 PR로 오는 소식', () => {
+    const news = (ask: string, more = '') => `## 진행\n\n- 한 일: 줄을 고쳤습니다.\n- 다음: 시험을 더합니다.\n- 물어볼 것: ${ask}\n${more}`
+    const row = (chats: CloudChats, id: string) => chats.list().find((c) => c.id === id)!
+
+    it('초안은 결과로 알리지 않고 소식만 보인다. 초안을 풀면 그때부터 CI를 기다려 결과로 알린다', async () => {
+      const { chats, id } = start(), t0 = Date.now()
+      pr = PR({ draft: true, body: news('없음') })
+      for (const m of [0, 1, 40]) await chats.tickCloud(t0 + m * MIN)
+      expect(chats.get(id)).toMatchObject({ pr: { number: 7 }, cloud: { state: 'working', news: { done: '줄을 고쳤습니다.', next: '시험을 더합니다.' } } })
+      expect(chats.get(id).cloud?.news).not.toHaveProperty('ask')
+      expect(texts(chats.get(id).items)).toEqual([])
+      expect(row(chats, id).asks).toBeUndefined()
+      pr = PR({ draft: false, ci: 'pending' })
+      await chats.tickCloud(t0 + 41 * MIN)
+      expect(chats.get(id).cloud).not.toHaveProperty('news')
+      expect(texts(chats.get(id).items)).toEqual([])
+      pr = PR({ draft: false })
+      await chats.tickCloud(t0 + 42 * MIN)
+      expect(chats.get(id).cloud?.state).toBe('ready')
+      expect(texts(chats.get(id).items)).toHaveLength(1)
+    })
+
+    it('초안을 풀 수 없으면 「상태: 끝」을 결과로 받고, 진행 칸은 설명에서 뺀다', async () => {
+      const { chats, id } = start()
+      pr = PR({ draft: true, body: '## 진행\n- 상태: 끝\n\n이유: 줄이 잘렸다' })
+      await chats.tickCloud()
+      expect(chats.get(id).cloud?.state).toBe('ready')
+      expect(texts(chats.get(id).items)[0]).toContain('이유: 줄이 잘렸다')
+      expect(texts(chats.get(id).items)[0]).not.toContain('상태: 끝')
+    })
+
+    it('새 물음만 한 번 알리고, 답하면 PR의 글이 바뀔 때까지 다시 보이지 않는다', async () => {
+      const { chats, id } = start(), asks = () => texts(chats.get(id).items).filter((x) => x.includes('묻습니다'))
+      pr = PR({ draft: true, body: news('둘 중 무엇? ![x](https://example.com/a.png)') })
+      for (const _ of [1, 2]) await chats.tickCloud()
+      expect(asks()).toEqual(['Claude 클라우드가 묻습니다: 둘 중 무엇? !\\[x](https://example.com/a.png)'])
+      expect(row(chats, id)).toMatchObject({ asks: true, waiting: { kind: 'question', text: expect.stringContaining('둘 중 무엇?') } })
+      chats.send(id, Object.assign({ text: '첫째로 해' }, { typed: true as const }))
+      await vi.waitFor(() => expect(said).toHaveLength(1))
+      await chats.tickCloud()
+      expect(chats.get(id).cloud?.news).toEqual({ done: '줄을 고쳤습니다.', next: '시험을 더합니다.' })
+      expect(row(chats, id).asks).toBeUndefined()
+      pr = PR({ draft: true, body: news('없음') })
+      await chats.tickCloud()
+      expect(asks()).toHaveLength(1)
+      pr = PR({ draft: true, body: news('이름은?') })
+      await chats.tickCloud()
+      expect(asks()).toHaveLength(2)
+      expect(row(chats, id).asks).toBe(true)
+      // 받지 않기로 하면 소식도 물음도 없다
+      await chats.cloudCard(id, { answer: 'drop' })
+      expect(chats.get(id).cloud).not.toHaveProperty('news')
+      expect(row(chats, id).asks).toBeUndefined()
+    })
+
+    it('답을 전하지 못했으면 물음을 다시 보인다', async () => {
+      const { chats, id } = start()
+      pr = PR({ draft: true, body: news('무엇?') })
+      await chats.tickCloud()
+      chats.clouds!.say = async () => { throw new Error('전하지 못했습니다') }
+      chats.send(id, Object.assign({ text: '첫째' }, { typed: true as const }))
+      await vi.waitFor(() => expect(texts(chats.get(id).items)).toContain('전하지 못했습니다'))
+      await chats.tickCloud()
+      expect(chats.get(id).cloud?.news?.ask).toBe('무엇?')
+      expect(texts(chats.get(id).items).filter((x) => x.includes('묻습니다'))).toHaveLength(1)
+    })
+
+    it('정해 둔 줄만 한 줄씩 잘라 읽고, 다른 칸의 글은 읽지 않는다', () => {
+      expect(newsOf(`설명\r\n\r\n## 진행\r\n* **한 일**: ${'가'.repeat(400)}\r\n- 다음: 없음.\r\n\r\n## 다른 칸\r\n- 물어볼 것: 아니다`)).toEqual({ news: { done: `${'가'.repeat(300)}…` }, over: false })
+      expect(newsOf('- 물어볼 것: 칸 밖')).toEqual({ news: {}, over: false })
+      expect(withoutNews('앞\n\n## 진행\n- 한 일: a\n\n이유: b\n- 다음: 설명의 줄').split(/\n+/)).toEqual(['앞', '이유: b', '- 다음: 설명의 줄'])
+    })
   })
 
   it('세 시간이 지나면 10분마다만 본다', async () => {

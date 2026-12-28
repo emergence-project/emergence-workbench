@@ -125,10 +125,10 @@ describe('클라우드에 맡기는 길', () => {
 })
 
 describe('돌아온 PR', () => {
-  const pr = (o: object) => ({ number: 5, url: 'https://github.com/o/r/pull/5', body: '설명', state: 'OPEN', isCrossRepository: false, headRefOid: 'h1', mergeCommit: null, statusCheckRollup: [], ...o })
+  const pr = (o: object) => ({ number: 5, url: 'https://github.com/o/r/pull/5', body: '설명', state: 'OPEN', isCrossRepository: false, headRefOid: 'h1', isDraft: true, mergeCommit: null, statusCheckRollup: [], ...o })
   it('열린 것을 먼저 고르고, fork의 같은 이름 브랜치는 뺀다', async () => {
     const gh = async () => JSON.stringify([pr({ number: 9, isCrossRepository: true }), pr({ number: 7, state: 'CLOSED' }), pr({ statusCheckRollup: [{ name: 'test', status: 'COMPLETED', conclusion: 'FAILURE' }, { name: 'lint', status: 'COMPLETED', conclusion: 'SUCCESS' }] })])
-    expect(await cloudPrs(gh, '/r')('claude/cloud-1')).toMatchObject({ number: 5, head: 'h1', state: 'OPEN', ci: 'failed', failed: ['test'] })
+    expect(await cloudPrs(gh, '/r')('claude/cloud-1')).toMatchObject({ number: 5, head: 'h1', state: 'OPEN', ci: 'failed', failed: ['test'], draft: true })
     expect(await cloudPrs(async () => JSON.stringify([pr({ isCrossRepository: true })]), '/r')('b')).toBeUndefined()
   })
 })

@@ -330,6 +330,9 @@ export const DEFAULT_SCREENS = [
   ['agent-cloud-enter', '#/agent/{appchat}', 'Enter 기다림 카드'],
   ['agent-cloud-queued', '#/agent/{appchat}', '클라우드에서 하기 항목', ['클라우드에서 하기']],
   ['agent-cloud-working', '#/agent/{appchat}', '클라우드 진행 카드', '이 대화 칸 버튼'],
+  // 클라우드가 물음 · 15분 넘게 PR이 없음 (12/28 시안 cloud-progress-2 · 3)
+  ['agent-cloud-question', '#/agent/{appchat}', '클라우드 소식'],
+  ['agent-cloud-no-pr', '#/agent/{appchat}', 'GitHub App 설치'],
   ['agent-cloud-result', '#/agent/{appchat}', '클라우드 결과 카드'],
   // 사이드바를 닫은 에이전트 화면 (같은 제안 안 A): 새 대화 아래 최근 대화 (shots.mjs가 찍기 전에 닫고 뒤에 되돌린다)
   ['agent-recent', '#/agent', '최근 대화'],
@@ -542,10 +545,12 @@ export const DEFAULT_SCREENS = [
   ['docs-lock-wait-stuck', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '잠금 PR'],
   ['docs-lock-stuck', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '다시 보내기'],
   ['docs-offline', '#/docs/specs', '받지 못함'],
-  // 관리자 앱이 아니면 앱 소개만 보인다
+  // 관리자 앱이 아니면 앱 소개와, 앱을 쓰는 대화의 지침만 보인다 (12/28)
   ['docs-reader', '#/docs', '앱 소개 묶음'],
-  // 에이전트 지침 탭이 없으니 같은 내용을 설명하는 소개의 글로 간다
-  ['docs-reader-guides', '#/docs/guides', '확인 전'],
+  ['docs-reader-guides', '#/docs/guides', '환경 central', '[data-ui="프로젝트 규칙 묶음"]'],
+  ['docs-reader-guide-env', '#/docs/guides/central', '내 글 수정'],
+  // 앱 개발의 지침 화면은 없으니 지침을 설명하는 소개의 글로 간다
+  ['docs-reader-guides-app', '#/docs/guides/rules', '확인 전'],
   ['about', '#/about', '앱 소개 묶음'],
   // 소개 쪽 하나의 글들 (옛 소개 목록의 절 자리)
   ['about-page', '#/docs/about/f-project', '글 상자'],
@@ -950,6 +955,10 @@ export const PHONE_SCREENS = [
   // 답할 것이 빈 두 화면 (12/28): 그 화면에 오는 것만 안내한다 (turns-empty.mjs)
   ['phone-turns-empty', '#/turns', '내 차례'],
   ['phone-feedback-turns-empty', '#/feedback', '내 차례', '[data-ui="폰 피드백 보기"] button:first-child'],
+  // 피드백과 기록을 읽지 못한 때 (12/28): 읽지 못함 알림도 그 화면에 오는 것만 말한다
+  ['phone-home-unread', '#/', '홈의 답할 것'],
+  ['phone-turns-unread', '#/turns', '내 차례'],
+  ['phone-feedback-turns-unread', '#/feedback', '내 차례', '[data-ui="폰 피드백 보기"] button:first-child'],
   // 저장소 쪽의 긴 파일 (12/15 피드백 21:43): 글은 아래 탭 위에서 끝나고 칸 안에서 스크롤한다
   ['phone-files', '#/r/{rid}/repo', '파일 미리 보기'],
   ['phone-knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],

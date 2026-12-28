@@ -39,15 +39,23 @@ describe('앱 문서 왼쪽 목록의 「피드백」 줄 (명세 142)', () => {
   })
   it('관리자 앱이 아니어도 있다', () => {
     client.setQueryData(qk.appDocs, docs(false))
-    expect(names(draw(<DocsSide route={{ page: 'docs' }} />))).toEqual(['피드백', '앱 소개'])
+    expect(names(draw(<DocsSide route={{ page: 'docs' }} />))).toEqual(['피드백', '에이전트 지침', '앱 소개'])
   })
-  it('라이브러리의 운영 문서가 맨 아래에 있고, 연 문서 하나만 켜진다 (12/28)', () => {
-    client.setQueryData(qk.appDocs, docs(false))
+  it('라이브러리의 운영 문서는 에이전트 지침의 하위 줄이고, 연 문서 하나만 켜진다. 관리자 앱이 아니어도 같다 (12/28)', () => {
     client.setQueryData(qk.libraryDocs, { docs: [{ file: 'README.md', fixed: true }, { file: 'INTERFACES.md', title: '약속', fixed: true }], others: [] })
-    expect(names(draw(<DocsSide route={{ page: 'docs' }} />))).toEqual(['피드백', '앱 소개', 'README.md', 'INTERFACES.md · 약속'])
-    const on = draw(<DocsSide route={parseRoute('#/docs/library/INTERFACES.md')} />)
-    expect(on.match(/aria-current="page"/g)).toHaveLength(1)
-    expect(on).toMatch(/aria-current="page" data-ui="앱 문서 라이브러리 줄" data-ui-item="INTERFACES.md"/)
+    const lines = (html: string) => [...html.matchAll(/data-ui="앱 문서 라이브러리 줄" data-ui-item="([^"]*)"/g)].map((m) => m[1])
+    for (const admin of [true, false]) {
+      client.setQueryData(qk.appDocs, docs(admin))
+      // 하위 줄은 그 탭을 열었을 때만 있다
+      expect(lines(draw(<DocsSide route={{ page: 'about' }} />))).toEqual([])
+      expect(lines(draw(<DocsSide route={parseRoute('#/docs/guides')} />))).toEqual(['README.md', 'INTERFACES.md'])
+      for (const [hash, file] of [['#/docs/library/INTERFACES.md', 'INTERFACES.md'], ['#/docs/library', 'README.md']] as const) {
+        const on = draw(<DocsSide route={parseRoute(hash)} />)
+        expect(lines(on)).toEqual(['README.md', 'INTERFACES.md'])
+        expect(on.match(/aria-current="page"/g)).toHaveLength(1)
+        expect(on).toContain(`aria-current="page" data-ui="앱 문서 라이브러리 줄" data-ui-item="${file}"`)
+      }
+    }
   })
   it('수는 레일의 피드백 수와 같고, 레일 「앱 문서」의 수에는 더하지 않는다', () => {
     const before = numberIn(draw(<DocsRailCount />))

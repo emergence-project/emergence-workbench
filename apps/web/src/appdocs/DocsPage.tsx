@@ -5,7 +5,7 @@ import { aboutPlaceOf } from '../about/places'
 import { INTRO_SUB } from '../AboutParts'
 import { AboutHeadCount, ReviewFlag, useUnchecked } from '../AboutPage'
 import { AgentGuideTab } from '../AgentEnvironments'
-import { guidePageName, guidePageOf, guideRoute } from '../agentGuideNames'
+import { guidePageName, guidePageOf, guideRoute, guideShown } from '../agentGuideNames'
 import { appDocsApi, type ChatRow } from '../api'
 import { monthDay } from '../format'
 import { t } from '../i18n'
@@ -53,8 +53,9 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
   const { query, list, model } = useDocs()
   const phone = usePhone(), talks = useAppChats(model.admin), claims = useSpecClaims(), chats = useChats(model.admin)
   const view = route.view ?? (model.admin ? HOME_TAB : ABOUT_TAB)
-  // 관리자 앱이 아니면 에이전트 지침 탭이 없다: 같은 내용을 설명하는 소개의 글로 간다
-  const elsewhere = view === GUIDES_TAB && !!query.data && !model.admin
+  // 관리자 앱이 아니면 앱 개발의 지침 화면이 없다: 지침을 설명하는 소개의 글로 간다
+  const asked = view === GUIDES_TAB && route.id ? guidePageOf(route.id) : undefined
+  const elsewhere = !!asked && !!query.data && !guideShown(asked, model.admin)
   useEffect(() => { const at = elsewhere && aboutPlaceOf(GUIDES_ABOUT); if (at) location.replace(href({ page: 'about', part: at.part, anchor: at.anchor })) }, [elsewhere])
   if (view === 'ask' && route.id) return <AskPage model={model} id={route.id} />
   if (view === LIBRARY_VIEW) return <LibraryDocPage file={route.id} onSaved={onSaved} />
@@ -70,7 +71,7 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
   const tab = model.tab(view), bundle = route.id ? model.bundle(view, route.id) : undefined, page = view === ABOUT_TAB && route.id ? model.aboutPage(route.id) : undefined
   const area = view === 'area' && route.id ? route.id : undefined
   // 에이전트 지침은 제목까지 스스로 그린다
-  const guide = view === GUIDES_TAB && route.id ? guidePageOf(route.id) : undefined, guides = view === GUIDES_TAB && !!tab && (!route.id || !!guide)
+  const guide = elsewhere ? undefined : asked, guides = view === GUIDES_TAB && !!tab && (!route.id || !!guide)
   const up = (id: string) => { const x = model.tab(id); return x && <><TextButton href={href(id === ABOUT_TAB ? { page: 'about' } : { page: 'docs', view: id })}>{x.name}</TextButton> / </> }
   // 관리자 앱인지 알기 전에는 어느 첫 화면인지 모른다: 이름만 보인다
   const waiting = query.isPending && !route.view
@@ -94,7 +95,7 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
               {view === HOME_TAB && list?.fetchedAt && !list.prs.error && <span className="muted" data-ui="받은 때"> · {t(`GitHub에서 받은 때 ${atTime(list.fetchedAt)}`, `Received from GitHub ${atTime(list.fetchedAt)}`)}</span>}</p></header>}
             {query.isPending ? <Reading />
               : query.isError && view !== ABOUT_TAB ? <EmptyBox data-ui="읽지 못함"><p>{t('글의 목록을 읽지 못했습니다', 'Could not read the list of docs')}: {query.error.message}</p><TextButton onClick={() => void query.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox>
-              : guides ? <AgentGuideTab at={guide} locked={model.locked} onOpen={(to) => go(to.kind === 'doc' ? model.routeOf(to.path) : guideRoute(to))} />
+              : guides ? <AgentGuideTab at={guide} admin={model.admin} locked={model.locked} onOpen={(to) => go(to.kind === 'doc' ? model.routeOf(to.path) : guideRoute(to))} />
               : area ? <AreaView model={model} area={area} tab={route.tab ?? SPECS} />
               : bundle ? <Boxes>{bundle.docs.map((d) => <DocBox key={d.path} card={d} />)}</Boxes>
               : page ? <PageDocs page={page} />

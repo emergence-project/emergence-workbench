@@ -8,10 +8,15 @@ export async function showCloud(page, name, chat, en) {
   const answer = { kind: 'text', at: ago(1), text: en
     ? `Claude cloud opened pull request [#234](${pr.url}). All checks passed.\n\n## Description\nThe queued line now shows how long the conversation has waited.\n\n- Changed 2 files and added a test\n- Not checked: how it looks in the Mac app window`
     : `Claude 클라우드가 PR [#234](${pr.url})를 열었습니다. CI가 모두 통과했습니다.\n\n## PR 설명\n기다리는 대화의 줄에 기다린 시간을 보입니다.\n\n- 파일 2개를 고치고 시험을 더했습니다\n- 확인하지 못한 것: 맥 앱 창에서 보이는 모습` }
+  const done = en ? 'Added the wait time to the line of the conversation list.' : '대화 목록의 줄에 기다린 시간을 더했습니다.'
+  const next = en ? 'Adding a test and running the type check.' : '시험을 더하고 타입 검사를 돌립니다.'
+  const ask = en ? 'Past one hour, should it say "1 h 20 min" or "80 min"?' : '1시간이 넘으면 「1시간 20분」으로 쓸까요, 「80분」으로 쓸까요?'
   const at = {
     'agent-cloud-queued': { state: 'queued', queue: 3, queueWhy: 'memory', items: [user] },
     'agent-cloud-enter': { state: 'idle', cloud: { kind: 'claude', state: 'enter', since: ago(4) }, items: [user] },
-    'agent-cloud-working': { state: 'idle', cloud: { kind: 'claude', state: 'working', since: ago(4), url }, items: [user] },
+    'agent-cloud-working': { state: 'idle', cloud: { kind: 'claude', state: 'working', since: ago(12), url, news: { done, next } }, pr, items: [user] },
+    'agent-cloud-question': { state: 'idle', cloud: { kind: 'claude', state: 'working', since: ago(18), url, news: { done, next, ask } }, pr, asks: true, waiting: { kind: 'question', text: ask }, items: [user, { kind: 'text', at: ago(1), text: en ? `Claude cloud asks: ${ask}` : `Claude 클라우드가 묻습니다: ${ask}` }] },
+    'agent-cloud-no-pr': { state: 'idle', cloud: { kind: 'claude', state: 'working', since: ago(16), url }, items: [user] },
     'agent-cloud-result': { state: 'idle', cloud: { kind: 'claude', state: 'ready', since: ago(24), url }, pr, ci: 'passed', checks: { state: 'passed' }, items: [user, answer] },
   }[name]
   // 예제 대화의 작업 폴더 · PR · 연 곳은 뺀다: 클라우드의 대화에는 이 컴퓨터의 폴더가 없다

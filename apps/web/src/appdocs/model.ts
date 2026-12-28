@@ -103,8 +103,8 @@ export function docsModel({ list, index, about, lang, paired, moved, chats }: Mo
   const say = (w: Words) => w[lang] ?? w.ko
   const docs = new Map((list?.docs ?? []).map((d) => [d.path, d]))
   const locked = (p: string) => (!admin ? false : list!.locks ? isProtected(p, list!.locks) : true)
-  // 관리자 앱이 아니면 앱 소개만 보인다
-  const shownTabs = index.tabs.filter((x) => admin || x.id === ABOUT_TAB)
+  // 관리자 앱이 아니면 앱 소개와 에이전트 지침만 보인다. 그 지침은 앱을 쓰는 대화의 것이라, 앱 개발의 글(묶음)은 뺀다: 그 소개 글은 앱 소개에 남는다
+  const shownTabs = admin ? index.tabs : index.tabs.filter((x) => x.id === ABOUT_TAB || x.id === GUIDES_TAB).map((x): DocTab => (x.id === GUIDES_TAB ? { ...x, groups: [] } : x))
   const groupsOf = (tab: DocTab) => tab.groups ?? []
 
   // ---------- 앱 소개의 글 ----------
