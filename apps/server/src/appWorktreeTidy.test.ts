@@ -10,6 +10,7 @@ import { buildApp } from './app.js'
 import { appWorktrees, sampleAppWork, type AppWork } from './appWorktree.js'
 import { keptMockups } from './appWorktreeTidy.js'
 import { copyMockups } from './feedbackMockups.js'
+import { setFallbackIdentity } from './git.js'
 import { withRepoLock } from './repoLock.js'
 
 const g = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString().trim()
@@ -206,7 +207,9 @@ describe('작업 폴더 치우기 (실제 git)', () => {
     await expect(send()).rejects.toThrow(KEEP)
     expect([g(a.dir, 'rev-parse', 'HEAD'), g(a.dir, 'diff', '--cached', '--name-only')]).toEqual([head, ''])
     g(a.dir, 'rm', '-q', '--cached', '--', KEEP)
-    await send()
+    // CI에는 git 이름이 없다
+    setFallbackIdentity({ name: 't', email: 't@example.invalid' })
+    try { await send() } finally { setFallbackIdentity(null) }
     expect(g(a.dir, 'show', '--name-status', '--format=', 'HEAD').split('\n').sort()).toEqual([`A\tmine.md`, `D\t${KEEP}`])
   })
 
