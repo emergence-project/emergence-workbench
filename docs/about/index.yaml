@@ -65,6 +65,7 @@ groups:
           - knowledge/suggestions
           - knowledge/records
           - knowledge/missing-notes
+          - knowledge/moving-notes
           - knowledge/map
           - reading/paper-library
           - reading/paper-search

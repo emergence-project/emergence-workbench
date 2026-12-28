@@ -444,6 +444,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
         onEdit: () => void startEdit(), editDisabled: busy || tools.busy || save === 'conflict', onDone: () => void finish(),
         menu: [reloadMenuItem(discardAndReload), ...tools.menu],
       }}>
+      {tools.dialog}
       <div ref={scroller} className={`scroll kn-read${editing ? ' cn-editing' : ''}${tocOwner ? ' cn-toc-scroll' : ''}`} onClick={editing ? undefined : follow}>
         <div className={`cn-layout${side === 'inline' && rightOpen ? ' with-side' : ''}`}>
         {/* 고른 글 하이라이트 · 기록은 읽기와 고치기 모두에서 (기록은 라이브러리 .workbench/comments/concept-<id>.md, 10/18) */}

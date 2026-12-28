@@ -127,6 +127,8 @@ export const DEFAULT_SCREENS = [
   // 오른쪽 사이드바의 경계를 끌어 넓힌 모습 (12/27): 넓은 창(1600)에서 실제로 끌고 두 번 눌러 폭을 재고, 다시 넓힌 채 찍는다(shots.mjs)
   ['knowledge-note-wide-side', '#/library/t/planargraph', '개념노트', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   ['knowledge-edit', '#/library/t/planargraph', '개념노트 편집기', '고치기'],
+  // 노트 옮기기 (12/28 안 B): ⋯ › 「옮기기…」에서 업무 프로젝트를 고른 모습. 다른 프로젝트에 있는 링크를 고칠 노트와 함께 옮기는 것이 보여야 한다
+  ['knowledge-move', '#/library/t/planargraph', '[data-ui="옮기면 바뀌는 것"] .mv-place', ['[data-ui="개념노트"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"]:has(:text-matches("센서|sensor", "i"))']],
   // 아직 없는 개념노트 (11/30 결정 2 B): 예제 Discharging method가 링크한 [[Planar map coloring]]. 제목 · 「아직 없는 노트」 · 가리키는 곳 · 만들기 · 비슷한 노트 (다크는 --theme dark로)
   ['knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 개념노트 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 개념노트만의 절(다크), 연필을 켜 확인 고르기 · 잠그기가 열린 모습. 앞 화면(knowledge-edit)의 편집기가 남지 않게 다른 주소 뒤에
@@ -362,6 +364,8 @@ export const DEFAULT_SCREENS = [
   // 기록 칸에서 @를 친 목록 (12/27): 에이전트 | 글에 넣을 링크
   ['note-select-at', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '붙이기 메뉴'],
   ['note-select-record', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '부를 에이전트'],
+  // 이름표가 붙은 제목에 단 기록 (12/28): 노란 표시는 그 제목에만 있다 (shots.mjs가 기록을 넣는다)
+  ['note-heading-record', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-record-id="c-20261228-2128"]'],
   // 프로젝트의 대화에서 고른 글의 「기록」 칸 (12/26): 색 동그라미가 없다 (shots.mjs가 마지막 답을 끌어 고른다)
   ['chat-select-record', '#/agent/{done}', '고른 글 기록 칸'],
   // 나란히 (#233): 끝난 대화를 연 패널의 머리줄에서 노트 옆 칸의 탭으로. 작업 화면 아래 자리는 11/28에 없앰
