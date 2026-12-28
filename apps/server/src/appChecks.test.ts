@@ -43,6 +43,22 @@ describe('app_checks', () => {
     expect(await work(fakeGh({ rows: [PROTECTED] }).gh, { ...PROFILE, testCheck: undefined }).checks(DIR, 'claude/x')).toMatchObject({ done: true, ok: true })
   })
 
+  it('시험 검사가 아직 없을 때 새 실행에 밀려 취소된 검사는 실패가 아니라 끝나지 않은 것으로 본다 (12/28 피드백)', async () => {
+    const dropped = { ...PROTECTED, state: 'CANCELLED' }, changes = { name: 'changes', state: 'SUCCESS' }
+    for (const rows of [[dropped], [dropped, changes]]) {
+      const f = fakeGh({ rows }), r = await work(f.gh).checks(DIR, 'claude/x')
+      expect(r).toMatchObject({ done: false, ok: false })
+      expect(r.log).toBeUndefined()
+      const c = { pr: { number: 7, url: 'u' } } as Stored
+      setCi(c, r)
+      expect(checksOf(c)?.state).not.toBe('failed')
+    }
+    // 부딪힌 PR, 진짜 실패, 시험 검사가 나온 뒤의 취소는 전처럼 알린다
+    expect(await work(fakeGh({ rows: [dropped], mergeable: 'CONFLICTING' }).gh).checks(DIR, 'claude/x')).toMatchObject({ done: true, ok: false, conflict: true })
+    expect(await work(fakeGh({ rows: [dropped, { name: 'changes', state: 'FAILURE' }] }).gh).checks(DIR, 'claude/x')).toMatchObject({ done: true, ok: false })
+    expect(await work(fakeGh({ rows: [dropped, { name: 'check', state: 'SUCCESS' }] }).gh).checks(DIR, 'claude/x')).toMatchObject({ done: true, ok: false })
+  })
+
   it('실패한 검사가 있으면 실패한 기록에서 실패한 줄을 앞에 싣는다', async () => {
     const log = ['check\tTest\t FAIL  src/a.test.ts > keeps the title', ...Array.from({ length: 3000 }, (_, i) => `check\tTest\tline ${i}`), 'check\tTest\t실패: 패키지 테스트'].join('\n')
     const f = fakeGh({ rows: [PROTECTED, { name: 'check', state: 'FAILURE', link: 'https://github.com/o/r/actions/runs/51309218939/job/2' }], log })

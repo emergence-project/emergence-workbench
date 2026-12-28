@@ -442,7 +442,9 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       let done = checks.length > 0 && checks.every((c) => DONE.has(c.state))
       let ok = done && checks.every((c) => OK.has(c.state))
       // 나온 검사가 모두 통과했어도(또는 아직 없어도) 시험 검사가 없으면 통과가 아니다 (12/25): main과 부딪혔으면 그렇다고 알리고(풀어야 CI가 시작한다), 아니면 CI가 아직 시작하지 않은 것으로 본다
-      if (profile.testCheck && (ok || !checks.length) && !checks.some((c) => c.name === profile.testCheck) && !(ok && await outside())) {
+      // 취소된 검사도 여기서는 실패로 보지 않는다 (12/28 피드백): PR을 연 직후 protected가 새 실행에 밀려 취소된 것이다. 시험 검사가 나온 뒤의 취소(시간 초과)는 전처럼 실패다
+      const noFail = done && checks.every((c) => OK.has(c.state) || c.state === 'CANCELLED')
+      if (profile.testCheck && (noFail || !checks.length) && !checks.some((c) => c.name === profile.testCheck) && !(ok && await outside())) {
         const v = await orRest(ghRun, d, async () => Mergeable.parse(JSON.parse(await ghRun(d, ['pr', 'view', String(pr.number), '--json', 'mergeable']))).mergeable, () => restMergeable(ghRun, d, pr.number)).catch(() => undefined)
         if (v === 'CONFLICTING') {
           return { pr: pr.number, checks, done: true, ok: false, conflict: true,
