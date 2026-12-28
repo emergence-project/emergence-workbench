@@ -80,6 +80,31 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
     expect((await chats()).filter((x) => x.record?.id === id)).toHaveLength(1)
   })
 
+  it('「직접 부탁」이어도 맡은 대화가 있으면 이어 쓴 글이 그 대화로 가고, 기록에서 온 말에만 표시가 있다', async () => {
+    const id = await add('차수 5의 경우는?', '질문')
+    await vi.waitFor(async () => expect((await record(id)).answers).toHaveLength(1))
+    const c = (await chats()).find((x) => x.record?.id === id)!
+    const idle = () => vi.waitFor(async () => expect((await chats()).find((x) => x.id === c.id)!.state).toBe('idle'))
+    await idle()
+    await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'manual', questions: 'manual' } })
+    try {
+      await a.inject({ method: 'POST', url: `${R}/${id}/reply`, payload: { text: '차수 6은?' } })
+      await vi.waitFor(async () => expect((await record(id)).answers).toHaveLength(3))
+      await idle()
+      await a.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '바로 쓴 말' } })
+      await idle()
+      // 대화에 바로 쓴 말의 답은 기록에 달리지 않는다
+      expect((await record(id)).answers).toHaveLength(3)
+      const said = ((await a.inject({ method: 'GET', url: `/api/agent-chats/${c.id}` })).json().chat.items as { kind: string; text?: string; record?: boolean }[]).filter((x) => x.kind === 'user')
+      expect(said.map((x) => [x.text, x.record])).toEqual([['차수 5의 경우는?', true], ['차수 6은?', true], ['바로 쓴 말', undefined]])
+      // 맡은 대화가 없는 새 질문은 설정대로 기다린다
+      const runs = seen.length, fresh = await add('새 질문', '질문')
+      await a.inject({ method: 'POST', url: `${R}/${fresh}/reply`, payload: { text: '덧붙임' } })
+      expect((await chats()).some((x) => x.record?.id === fresh)).toBe(false)
+      expect(seen.length).toBe(runs)
+    } finally { await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'instant', questions: 'instant' } }) }
+  })
+
   it('지시는 노트를 고칠 수 있는 대화를 열고, 고친 곳을 답 아래에 적는다', async () => {
     const id = await add('1절을 고쳐 줘', '지시')
     await vi.waitFor(async () => expect((await record(id)).answers).toHaveLength(1))
