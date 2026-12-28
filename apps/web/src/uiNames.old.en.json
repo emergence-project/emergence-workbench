@@ -244,5 +244,16 @@
   "자동 허용": "Allow without asking",
   "폰 기록 묶음": "Phone record group",
   "프로젝트 순서 안내": "Project order notice",
-  "답할 것 모두 보기": "See all to answer"
+  "답할 것 모두 보기": "See all to answer",
+  "프로젝트 머리 행동": "Project header actions",
+  "할 일 전체 버튼": "All to-dos button",
+  "기록 모두 보기": "See all records",
+  "흐름 모두 보기": "See all flows",
+  "수정 검토 모두 보기": "See all edit reviews",
+  "작업물 모두 보기": "See all outputs",
+  "판정 작업 모두 보기": "See all tasks from results to judge",
+  "확인할 것 모두 보기": "See all to check",
+  "할 일 모두 보기": "See all to-dos",
+  "대화 목록 열기": "Open conversations",
+  "작업 목록 열기": "Open tasks"
 }

@@ -29,11 +29,11 @@ const markdown = ({ name, to }: PastedLink) => `[${name.replace(/[[\]]/g, '')}](
 
 /**
  * 붙일 글: 링크 이름 자리에 [이름](#/…). 링크 이름과 같은 보통 글을 잘못 바꾸지 않게, 기호가 붙은 이름이거나 복사한 것이 그 링크 하나일 때만 바꾼다.
- * 「링크 복사」로 얻은 이 앱의 주소 하나면 화면 이름(nameOf)을 붙인다
+ * 이 앱의 주소 하나면 함께 복사된 이름(대화의 「링크 복사」, copyChatLink.ts)을, 없으면 화면 이름(nameOf)을 붙인다
  */
 export function pastedText(plain: string, links: PastedLink[], nameOf: (r: Route) => string | undefined, base = location.href): string {
   const only = /^\S+$/.test(plain.trim()) && /^https?:/.test(plain.trim()) ? appHash(plain.trim(), base) : undefined
-  if (only) return markdown({ name: nameOf(parseRoute(only)) ?? only, to: only })
+  if (only) return markdown(links.find((l) => l.to === only && !/^https?:/.test(l.name)) ?? { name: nameOf(parseRoute(only)) ?? only, to: only })
   if (links.length === 1 && bare(plain) === links[0]!.name) return markdown(links[0]!)
   let out = '', rest = plain
   for (const l of links) {
