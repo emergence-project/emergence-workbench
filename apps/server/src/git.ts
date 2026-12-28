@@ -47,11 +47,48 @@ export function getFallbackIdentity(): { name: string; email: string } | null { 
 let appIdentity = false
 export function setAppIdentity(id: { name: string; email: string } | null): void { fallbackIdentity = id; appIdentity = !!id }
 export const hasAppIdentity = (): boolean => appIdentity
-/** 앱 안 에이전트 대화가 하는 커밋에도 같은 이름을 (agentRunner · agentAcp의 env) */
-export const gitIdentityEnv = (): Record<string, string> => identityEnv()
-const identityEnv = (): Record<string, string> => fallbackIdentity
-  ? { GIT_AUTHOR_NAME: fallbackIdentity.name, GIT_AUTHOR_EMAIL: fallbackIdentity.email, GIT_COMMITTER_NAME: fallbackIdentity.name, GIT_COMMITTER_EMAIL: fallbackIdentity.email }
-  : {}
+/**
+ * 앱 저장소와 앱 고치기의 작업 폴더에서 하는 커밋의 이메일 (12/28 피드백 「PR 합치기」, appEmail.ts). 저장소가 공개이고, PR을 합치면 GitHub가 커밋의 이메일을 합친 글에 Co-authored-by로 적는다.
+ * 계정 › 커밋 이름과 git 설정의 이메일보다 앞선다. 이름은 그대로 둔다. file = 같은 이메일을 적은 git 설정 파일 (agentGitEnv가 가리킨다)
+ */
+let publicEmail: { roots: string[]; email: string; file?: string } | null = null
+export function setPublicEmail(v: { roots: string[]; email: string; file?: string } | null): void { publicEmail = v }
+/** 에이전트의 git이 읽어야 하는 그 파일. 대화의 벽이 이 파일 하나를 읽게 연다 (envFolders.ts wallForRun) */
+export const publicEmailFile = (): string[] => (publicEmail?.file ? [publicEmail.file] : [])
+const inPublic = (dir: string): boolean => !!publicEmail?.roots.some((r) => { const at = path.resolve(dir); return at === r || at.startsWith(r + path.sep) })
+/** 이 서버가 부르는 git의 이름 · 이메일. dir = 커밋하는 폴더 */
+export const gitIdentityEnv = (dir?: string): Record<string, string> => ({
+  ...(fallbackIdentity && { GIT_AUTHOR_NAME: fallbackIdentity.name, GIT_AUTHOR_EMAIL: fallbackIdentity.email, GIT_COMMITTER_NAME: fallbackIdentity.name, GIT_COMMITTER_EMAIL: fallbackIdentity.email }),
+  ...(publicEmail && dir !== undefined && inPublic(dir) && { GIT_AUTHOR_EMAIL: publicEmail.email, GIT_COMMITTER_EMAIL: publicEmail.email }),
+})
+
+const EMAIL_KEYS = ['user.email', 'author.email', 'committer.email']
+/** git의 조건 `gitdir:`에 적을 무늬: 폴더 이름의 무늬 글자는 글자 그대로 (윈도우의 \는 /로) */
+const under = (root: string) => `${(path.sep === '\\' ? root.replace(/\\/g, '/') : root).replace(/[\\*?[]/g, '\\$&')}/`
+/**
+ * 에이전트 프로세스에 주는 이름 · 이메일. 한 프로세스가 여러 저장소에 커밋하므로 이메일은 환경 변수로 고정하지 않는다 (환경 변수는 git 설정을 이긴다. 12/28 독립 검토):
+ * 계정 › 커밋 이름의 이메일을 git 설정으로 주고, 커밋하는 저장소가 앱 저장소 · 작업 폴더면 그 뒤에 읽는 파일(publicEmail.file)의 이메일이 이긴다.
+ * git은 커밋할 때마다 그 파일을 읽으므로, 띄운 뒤에 찾은 계정도 바로 쓴다.
+ * - count: GIT_CONFIG_COUNT. Claude Code의 격리는 이 뒤에 제 것을 이어 붙이고 GIT_CONFIG_PARAMETERS는 덮어쓴다
+ * - parameters: GIT_CONFIG_PARAMETERS. Codex · Gemini는 이름에 KEY가 든 변수를 뺄 수 있고, GIT_CONFIG_KEY_n이 빠지면 git이 모두 실패한다
+ */
+export function agentGitEnv(how: 'count' | 'parameters', base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  if (!publicEmail) return gitIdentityEnv()
+  const { file, email } = publicEmail
+  // 파일을 쓰지 못했으면 저장소를 가려 줄 길이 없다: 어디에 커밋하든 이 이메일로 고정한다. 연구 저장소에도 적히지만, 실제 이메일이 공개되는 것보다 낫다
+  if (!file) return { ...gitIdentityEnv(), GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_EMAIL: email }
+  const mine = fallbackIdentity, set = [
+    ...(mine ? EMAIL_KEYS.map((k) => [k, mine.email] as const) : []),
+    ...publicEmail.roots.map((r) => [`includeIf.gitdir${process.platform === 'linux' ? '' : '/i'}:${under(r)}.path`, file] as const),
+  ]
+  const who = { ...(mine && { GIT_AUTHOR_NAME: mine.name, GIT_COMMITTER_NAME: mine.name }), GIT_AUTHOR_EMAIL: undefined, GIT_COMMITTER_EMAIL: undefined }
+  if (how === 'parameters') {
+    const quote = (s: string) => `'${s.replace(/['!]/g, `'\\$&'`)}'`
+    return { ...who, GIT_CONFIG_PARAMETERS: [...(base.GIT_CONFIG_PARAMETERS ? [base.GIT_CONFIG_PARAMETERS] : []), ...set.map(([k, v]) => `${quote(k)}=${quote(v)}`)].join(' ') }
+  }
+  const had = Number(base.GIT_CONFIG_COUNT) || 0
+  return { ...who, GIT_CONFIG_COUNT: String(had + set.length), ...Object.fromEntries(set.flatMap(([k, v], i) => [[`GIT_CONFIG_KEY_${had + i}`, k], [`GIT_CONFIG_VALUE_${had + i}`, v]])) }
+}
 
 /**
  * 앱 안에서 GitHub로 로그인했으면 그 열쇠 (githubAccount.ts, 11/8). github.com과 주고받는 git이 이것으로 붙는다.
@@ -105,7 +142,7 @@ const plain = (args: string[], o: GitOptions) => ({
   file: 'git',
   timeout: o.timeout ?? GIT_TIMEOUT.remote,
   maxBuffer: o.maxBuffer ?? 64 * MB,
-  env: { ...(o.unsetEnv ? Object.fromEntries(Object.entries(process.env).filter(([k]) => !o.unsetEnv?.includes(k))) : process.env), GIT_TERMINAL_PROMPT: '0', ...identityEnv(), ...authEnv(), ...o.env },
+  env: { ...(o.unsetEnv ? Object.fromEntries(Object.entries(process.env).filter(([k]) => !o.unsetEnv?.includes(k))) : process.env), GIT_TERMINAL_PROMPT: '0', ...gitIdentityEnv(args[0] === '-C' ? args[1] : undefined), ...authEnv(), ...o.env },
   // 한글 · 비ASCII 경로를 따옴표 · 8진수로 감싸지 않고 그대로 받는다 (안정성 검토 #2): 감싼 이름으로는 파일을 찾지 못해
   // 기록 올리기에서 빠지거나(blobOf) 보호 검사를 지나쳐(existsSync) 덮어썼다. 모든 git 호출이 여기를 지나므로 한 곳에서 끈다
   args: ['-c', 'core.quotepath=false', ...args],

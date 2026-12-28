@@ -3,13 +3,21 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import Fastify from 'fastify'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppDocsReader } from '../appDocs.js'
 import { fixture, SPEC, specText } from '../appDocsWrite.fixture.js'
+import type { AppDocsWriter } from '../appDocsWrite.js'
 import { KEY_HEADER } from '../appKey.js'
 import { registerAppDocs } from './appDocs.js'
 import type { RouteContext } from './context.js'
 import { mainCi, registerAppEntrust, registerEntrust } from './entrust.js'
+
+// 길 안에서 만든 쓰기는 답한 뒤에도 뒤에서 PR을 연다(작업 폴더 복제): 임시 폴더를 지우기 전에 기다린다
+const writers: AppDocsWriter[] = []
+vi.mock('../appDocsWrite.js', async (orig) => {
+  const real = await orig<typeof import('../appDocsWrite.js')>()
+  return { ...real, appDocsWriter: (d: Parameters<typeof real.appDocsWriter>[0]) => { const w = real.appDocsWriter(d); writers.push(w); return w } }
+})
 
 let dir: string
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-entrust-route-')) })
@@ -58,6 +66,6 @@ describe('화면의 길', () => {
       const cancel = await app.inject({ method: 'POST', url: '/api/app-docs/write', headers: { 'x-rw-screen': '1' }, payload: { op: 'cancel', path: SPEC, hash: file.json().hash } })
       expect(cancel.statusCode, cancel.body).toBe(200)
       expect((await app.inject('/api/entrust')).json().list[0]).toMatchObject({ state: 'stop', why: expect.stringContaining('승인하지 않은'), open: [] })
-    } finally { await app.close(); f.clean() }
+    } finally { await app.close(); for (const w of writers.splice(0)) await w.idle(); f.clean() }
   }, 30_000)
 })

@@ -136,8 +136,8 @@ export function acpCommand(spec: AcpSpec, configDir?: string): AcpCommand | unde
   return bin ? { ...spawnTarget(bin), args: spec.args, ...(env && { env }) } : undefined
 }
 
-/** 에이전트 프로세스의 환경: PATH에 npm 전역 폴더까지 (codex-acp · gemini가 node를 찾게) */
-export function acpEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
+/** 에이전트 프로세스의 환경: PATH에 npm 전역 폴더까지 (codex-acp · gemini가 node를 찾게). 값이 undefined면 그 변수를 뺀다 */
+export function acpEnv(extra?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return { ...withPath(claudeEnv(), binDirs()), ...extra }
 }
 
