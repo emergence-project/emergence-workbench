@@ -2,6 +2,7 @@ import { LIBRARY_RID } from '@rw/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type RefObject } from 'react'
 import { api, APP_RID, CENTRAL_RID, DEBATE_RID, tasksApi, type Attach, type Chat } from './api'
+import { chatHash, chatLinkName } from './copyChatLink'
 import { flash } from './flash'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -35,9 +36,8 @@ function readPick(list: HTMLElement): Picked | null {
   return { x: last.right, y: last.bottom, text: text.slice(0, 4000), mine: item.matches('.ac-me, .ac-said'), ...(item.dataset.at && { at: item.dataset.at }) }
 }
 
-/** 기록의 끝에 붙이는 대화 링크. 제목의 [ ] · 수식 · 코드 기호는 링크를 깨뜨리므로 뺀다 */
-export const chatLink = (chat: Pick<Chat, 'id' | 'title'>) =>
-  `[${t('대화', 'Conversation')} · ${chat.title.replace(/[[\]\\`$<>*\s]+/g, ' ').trim() || chat.id}](#/agent/${chat.id})`
+/** 기록의 끝에 붙이는 대화 링크 */
+export const chatLink = (chat: Pick<Chat, 'id' | 'title'>) => `[${t('대화', 'Conversation')} · ${chatLinkName(chat)}](${chatHash(chat.id)})`
 
 /** 대화에서 고른 글을 그 프로젝트의 기록으로 남기는 칸. 「보기」는 기록 화면을 연다 (대화 화면의 오른쪽 칸에는 기록이 없다) */
 function ChatRecordBox({ rid, chat, picked, onClose }: { rid: string; chat: Pick<Chat, 'id' | 'title'>; picked: { pick: Picked; place: Place }; onClose(): void }) {

@@ -12,6 +12,7 @@ import { inProject } from './RelatedLinks'
 import { costName, stateName, useChat, useProjects } from './AgentChatParts'
 import { PlaceMark, placeName } from './PlaceMark'
 import { onWindows, revealLabel, t } from './i18n'
+import { chatHash, copyChatLink } from './copyChatLink'
 import { flash } from './flash'
 import { useTerminalAvailable } from './TerminalPane'
 import { Icon } from './icons'
@@ -38,7 +39,7 @@ import { IconButton, TextButton } from './parts/Button'
 
 /**
  * 「이 대화」 칸 맨 위 「기본정보」 (11/30 시안 chat-screen 1절 안 C: 대화 머리의 둘째 줄을 여기로, 문서 정보 칸과 같은 양식):
- * 담당 영역(12/1 피드백: 에이전트가 고칠 수 있는 곳과 읽기만 하는 곳) · 종류(직접 연 대화 · 기록의 질문 · 지시 · 중앙, 중앙의 하위 대화면 「중앙의 하위 대화 ›」) · 상태 · PR · CI(12/23, AgentChatCi.tsx) · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더
+ * 담당 영역(12/1 피드백: 에이전트가 고칠 수 있는 곳과 읽기만 하는 곳) · 종류(직접 연 대화 · 기록의 질문 · 지시 · 중앙, 중앙의 하위 대화면 「중앙의 하위 대화 ›」) · 상태 · PR · CI(12/23, AgentChatCi.tsx) · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더 · 링크(12/28, copyChatLink.ts)
  */
 export function ChatBasic({ chat }: { chat: Chat }) {
   const projects = useProjects()
@@ -69,6 +70,8 @@ export function ChatBasic({ chat }: { chat: Chat }) {
         {chat.branch && <><dt>{t('작업 폴더', 'Work folder')}</dt><dd className="ac-info-out"><span className="mono ac-file" title={chat.branch}>{chat.branch}</span>{here && <>
           <IconButton sm muted data-ui="작업 폴더 Finder에서 보기" data-tip={revealLabel()} aria-label={revealLabel()} onClick={() => outside(() => agentChatsApi.reveal(chat.id))}>{Icon.reveal}</IconButton>
           {onMac && <IconButton sm muted data-ui="터미널에서 이어 하기" data-tip={t('터미널에서 이어 하기', 'Continue in Terminal')} aria-label={t('터미널에서 이어 하기 (claude --resume)', 'Continue in Terminal (claude --resume)')} onClick={() => outside(() => agentChatsApi.terminal(chat.id))}>{Icon.terminal}</IconButton>}</>}</dd></>}
+        <dt>{t('링크', 'Link')}</dt><dd className="ac-info-out"><span className="mono ac-file" title={chatHash(chat.id)}>{chatHash(chat.id)}</span>
+          <IconButton sm muted data-ui="대화 링크 복사" data-tip={t('링크 복사', 'Copy link')} aria-label={t('링크 복사', 'Copy link')} onClick={() => void copyChatLink(chat)}>{Icon.copy}</IconButton></dd>
       </dl>
     </section>
   )
