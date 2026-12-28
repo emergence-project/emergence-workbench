@@ -28,7 +28,7 @@ import { ClaimCard, ClaimStateTag } from './TaskClaim'
 import { ReviewDialog } from './ProofReview'
 import { OngoingChecks, RunCheckButton, RunCheckDialog, RunCheckMenu } from './RunCheck'
 import { openRight } from './noteScreen'
-import { holderGone, taskMain } from './taskHolder'
+import { holderGone, taskMain, taskStarter } from './taskHolder'
 import { NextStart } from './TaskStart'
 import { useApplyTask, useTaskMarks, useTaskRuns, useZone, type Zone } from './taskDocData'
 import { CLOSED_FACE, claimState } from './taskFacts'
@@ -100,7 +100,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   const showRun = (id: string) => { setRun(id); to(`[data-ui="실행 줄"][data-ui-item="${CSS.escape(id)}"]`) }
   const showClaim = (id: string) => to(`[data-claim="${CSS.escape(id)}"]`)
 
-  const planZone = useZone(`${rid}/${t.id}/plan`, s?.plan ?? '', v2.reportHash, async (text, baseHash) => { void apply(await api.plan(t.id, { text, baseHash })) }, apply)
+  const planZone = useZone(`${rid}/${t.id}/plan`, s?.plan ?? '', v2.reportHash, async (text, baseHash) => { void apply((await api.plan(t.id, { text, baseHash })).task) }, apply)
   const opinionZone = useZone(`${rid}/${t.id}/opinion`, s?.opinion ?? '', v2.reportHash, async (text, baseHash) => { void apply(await api.opinion(t.id, { text, baseHash })) }, apply)
 
   const waiting = v2.claims.filter((c) => c.verdict === 'send-back' && !c.sentAt)
@@ -125,20 +125,27 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   // 맡은 대화, 없으면 주 대화. 주 대화를 아직 열지 않았으면 에이전트 칸의 대화 목록이 보인다: 여는 것은 사용자가 한다
   const openAgent = () => { const to = v2.chat && !gone ? v2.chat : main?.id; if (to) openChatInSidebar(rid, to); else openRight('agent') }
   const moves: TaskMoves = {
-    approvePlan: () => void approvePlan(),
+    approvePlan: (start) => void approvePlan(start),
     endConfirm: () => act(() => api.endConfirm(t.id, v2.reportHash), tr('완료 조건을 확인했습니다', 'Done condition confirmed')),
     endCancel: () => act(() => api.endCancel(t.id), tr('완료 조건 확인을 취소했습니다', 'Confirmation of the done condition cancelled')),
     close: (kind, note) => act(() => api.close(t.id, { kind, ...(note ? { note } : {}) }), tr(`작업의 상태를 「${CLOSED_FACE[kind].name}」${josa(CLOSED_FACE[kind].name, '로')} 바꿨습니다`, `Task set to "${CLOSED_FACE[kind].name}"`)),
     reopen: () => act(() => api.reopen(t.id), tr('다시 열었습니다', 'Reopened')),
   }
-  const approvePlan = async () => {
+  const canStart = !t.resultAt && !!taskStarter(v2.chat, list.data?.chats, rid)
+  const approvePlan = async (start: boolean) => {
     const baseHash = v2.reportHash
     // 이 화면을 연 뒤에 에이전트가 계획을 다시 냈으면, 본 적 없는 글일 수 있어 한 번 묻는다
     if (planSeen.moved()) {
       planSeen.look()
-      if (!await askConfirm({ title: tr('보는 사이 계획이 바뀌었습니다. 지금 계획을 승인할까요?', 'The plan changed while you were viewing it. Approve the plan as it is now?'), hint: tr('에이전트가 1절을 다시 냈습니다. 바뀐 글을 먼저 읽으려면 취소하세요.', 'The agent proposed section 1 again. Cancel to read the new text first.'), ok: tr('계획 승인', 'Approve the plan') })) return
+      if (!await askConfirm({ title: tr('보는 사이 계획이 바뀌었습니다. 지금 계획을 승인할까요?', 'The plan changed while you were viewing it. Approve the plan as it is now?'), hint: tr('에이전트가 1절을 다시 냈습니다. 바뀐 글을 먼저 읽으려면 취소하세요.', 'The agent proposed section 1 again. Cancel to read the new text first.'), ok: start ? tr('승인하고 시작', 'Approve and start') : tr('계획 승인', 'Approve the plan') })) return
     }
-    await act(() => api.plan(t.id, { baseHash }), ...approvedNotice(t, openAgent))
+    if (busy) return
+    setBusy(true)
+    try {
+      const r = await api.plan(t.id, { baseHash, ...(start && { start }) })
+      void apply(r.task)
+      onSaved(...approvedNotice(t, openAgent, r.started))
+    } catch (e) { await failed(e) } finally { setBusy(false) }
   }
   const saveTitle = async (title: string, was: string) => {
     try { void apply(await api.title(t.id, { title, was })); onSaved(tr('제목을 바꿨습니다', 'Title changed')) } catch (e) { if (e instanceof ConflictError) await apply(); throw e }
@@ -151,7 +158,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
       {checked && <RunCheckDialog rid={rid} task={t} claims={v2.claims} r={checked} onClose={() => setCheckId(null)} />}
       {reviewing && s && <ReviewDialog rid={rid} task={t} claims={v2.claims} sections={s} onClose={() => setReviewing(false)} />}
       <section className="pane">
-        <TaskHead task={t} v2={v2} status={status} delivery={delivery} canWrite={canWrite} busy={busy} canApprove={v2.planBy !== 'user' && !!s?.plan.trim() && !planZone.open} moves={moves}>
+        <TaskHead task={t} v2={v2} status={status} delivery={delivery} canWrite={canWrite} busy={busy} canApprove={v2.planBy !== 'user' && !!s?.plan.trim() && !planZone.open} canStart={canStart} moves={moves}>
           <ChatMark rid={rid} id={v2.chat} />
           {checking && !marks && <span className="muted" role="status">{tr('근거를 확인하는 중…', 'Checking the evidence…')}</span>}
         </TaskHead>
@@ -179,7 +186,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
               <ObsidianMarkdown text={t.body} />
             </Card>}
 
-            {s && <PlanSection rid={rid} plan={s.plan} v2={v2} zone={planZone} canWrite={canWrite && !closed} changed={planSeen.changed} reported={!!t.resultAt} onSaved={() => onSaved(tr('1절을 저장했습니다', 'Section 1 saved'))} />}
+            {s && <PlanSection rid={rid} plan={s.plan} v2={v2} zone={planZone} canWrite={canWrite && !closed} changed={planSeen.changed} reported={!!t.resultAt} canStart={canStart} onSaved={() => onSaved(tr('1절을 저장했습니다', 'Section 1 saved'))} />}
 
             <section className="td-sec" data-ui="결론">
               <Head n={2} title={tr('결론', 'Conclusion')} who={tr('에이전트가 쓰고, 사용자가 주장마다 판정', 'Written by the agent; you judge each claim')} />
@@ -266,7 +273,7 @@ function ChatMark({ rid, id }: { rid: string; id: string | undefined }) {
 }
 
 /** 1절: 사용자 구역. 저장하거나 머리줄의 「계획 승인」을 누르면 plan-by: user로 잠긴다. 그 전에는 에이전트가 다시 낼 수 있다. changed = 지난번에 본 계획과 다르다 */
-function PlanSection({ rid, plan, v2, zone, canWrite, changed, reported, onSaved }: { plan: string; v2: TaskV2; zone: Zone; canWrite: boolean; changed: boolean; reported: boolean; onSaved(): void; rid: string }) {
+function PlanSection({ rid, plan, v2, zone, canWrite, changed, reported, canStart, onSaved }: { plan: string; v2: TaskV2; zone: Zone; canWrite: boolean; changed: boolean; reported: boolean; canStart: boolean; onSaved(): void; rid: string }) {
   const editing = canWrite && zone.open
   return (
     <section className="td-sec" data-ui="목표 · 끝낼 조건 · 계획">
@@ -276,7 +283,7 @@ function PlanSection({ rid, plan, v2, zone, canWrite, changed, reported, onSaved
           {canWrite && !editing && <TextButton muted type="button" onClick={zone.start}>{tr('수정', 'Edit')}</TextButton>}
         </span>
       </Head>
-      {canWrite && !editing && v2.planBy !== 'user' && plan.trim() && <p className="muted td-next" data-ui="승인하면">{tr('승인하면 에이전트가 이 절을 더 고치지 못합니다.', 'Once you approve, the agent can no longer change this section.')}{!reported && ` ${tr('자동으로 시작하지는 않으니, 오른쪽 에이전트 칸에서 시작하라고 말해 주세요.', 'It does not start by itself: ask for the start in the agent panel on the right.')}`}</p>}
+      {canWrite && !editing && v2.planBy !== 'user' && plan.trim() && <p className="muted td-next" data-ui="승인하면">{tr('승인하면 에이전트가 이 절을 더 고치지 못합니다.', 'Once you approve, the agent can no longer change this section.')}{!reported && ` ${canStart ? tr('「승인하고 시작」을 누르면 대화가 바로 일을 시작합니다.', '"Approve and start" also starts the work in the conversation.') : tr('자동으로 시작하지는 않으니, 오른쪽 에이전트 칸에서 시작하라고 말해 주세요.', 'It does not start by itself: ask for the start in the agent panel on the right.')}`}</p>}
       {editing ? <ZoneArea zone={zone} rows={8} now={plan} label={tr('목표 · 완료 조건 · 계획 (Markdown)', 'Goal · done condition · plan (Markdown)')} onSaved={onSaved}
         hint={tr('저장하면 1절은 사용자가 승인한 것으로 잠깁니다. 에이전트는 다음에 작업을 읽거나 보고할 때 변경사항을 받습니다(따로 깨우지 않음).', 'Saving locks section 1 as approved by you. The agent gets the change the next time it reads the task or reports (it is not woken).')} />
         : plan.trim() ? <ObsidianMarkdown text={plan} />

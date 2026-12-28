@@ -23,7 +23,7 @@ export async function openMain(base, rid) {
   return id
 }
 
-/** 만든 작업의 id: { judge, recheck, end, closed, plan, replaced } */
+/** 만든 작업의 id: { judge, recheck, end, closed, plan, start, replaced } */
 export async function seedTaskDocs(base, rid, repo) {
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...WHO }, stdio: 'pipe' })
   const commit = (msg) => { git('add', '-A'); git('commit', '-q', '--allow-empty', '-m', msg) }
@@ -97,6 +97,8 @@ export async function seedTaskDocs(base, rid, repo) {
   await judge(closed, 'C-01', 'approve')
   await call('POST', `${R}/tasks/${closed}/close`, { kind: 'pause', note: '방전 규칙을 정한 뒤 다시' })
   const planId = (await report({ title: '방전 규칙의 형식 증명', slug: 'discharging-lean', plan: plan('방전 규칙 하나를 Lean으로 적는다.', '`#print axioms`에 허용 공리만 나온다'), summary: '정리문을 적고 증명을 반쯤 채웠습니다.' })).taskId
+  // 아직 보고가 없는 계획: 맡은 대화가 있어 「승인하고 시작」이 보인다
+  const start = (await report({ title: '차수 5 꼭짓점의 이웃 세기', slug: 'degree-five', chat: await open('차수 5 꼭짓점의 이웃을 세어 줘'), plan: plan('차수 5 꼭짓점마다 이웃의 차수를 센다.', '꼭짓점 12개까지의 표를 낸다') })).taskId
 
   // ⑧ 의견에 새 주장으로 답함: C-01의 의견은 받을 대화가 없어 전달하지 못했고, C-02는 C-03으로 바뀜
   const replaced = (await report({ title: '목록 색칠의 하한', slug: 'list-lower', plan: plan('목록 크기의 하한을 찾는다.', '하한과 예를 하나씩 낸다'), summary: '목록 크기 4로는 모자란 평면 그래프가 있습니다.', claims: { add: [
@@ -106,5 +108,5 @@ export async function seedTaskDocs(base, rid, repo) {
   await judge(replaced, 'C-01', 'send-back', '예의 꼭짓점 수를 적어 주세요')
   await judge(replaced, 'C-02', 'send-back', '반례가 알려져 있습니다. 문장을 다시 보세요')
   await more(replaced, { claims: { add: [{ replaces: 'C-02', statement: '목록 크기 4로는 칠할 수 없는 평면 그래프가 있다.', question: '반례가 맞는가', evidence: [{ kind: 'lit', ref: 'Voigt 1993', level: 'full' }] }] } })
-  return { judge: judgeId, recheck, end, closed, plan: planId, replaced }
+  return { judge: judgeId, recheck, end, closed, plan: planId, start, replaced }
 }

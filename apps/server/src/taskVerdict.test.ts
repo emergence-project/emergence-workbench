@@ -12,6 +12,7 @@ import type { AgentRunner, RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
 import { TaskOpinions } from './taskOpinions.js'
 import { fixture } from './testkit.js'
+import { savePlan } from './taskVerdict.js'
 import { Workbench } from './workbench.js'
 
 const RID = 'sample-research'; const R = `/api/researches/${RID}`
@@ -128,6 +129,56 @@ describe('C1 · 1절과 5절의 저장', () => {
     expect((await send('PUT', `/tasks/${id}/plan`, { baseHash: base })).json().task.v2).toMatchObject({ planBy: 'user' })
     expect(front(id)['plan-from']).toBeUndefined()
     expect((await send('POST', '/task-reports', { taskId: id, baseHash: base, plan }, AGENT)).statusCode).toBe(409)
+  })
+  describe('「승인하고 시작」 (12/28)', () => {
+    const plan = { goal: 'G', endCondition: ['E'], plan: 'P' }
+    const start = async (id: string, headers?: Record<string, string>) => send('PUT', `/tasks/${id}/plan`, { baseHash: (await read(id)).v2!.reportHash, start: true }, headers)
+    const asked = (n: number, id: string) => prompts.slice(n).filter((p) => p.includes('asks you to start the work now') && p.includes(id))
+    it('승인을 적고 맡은 대화에 한 번 보낸다. 이미 승인한 계획이면 다시 보내지 않고, 에이전트는 하지 못한다', async () => {
+      const chat = await openChat()
+      const id = await report({ chat, title: 'Start plan', plan })
+      const n = prompts.length, kept = text(id)
+      expect((await start(id, AGENT)).statusCode).toBe(403)
+      expect(text(id)).toBe(kept)
+      const r = await start(id)
+      expect(r.statusCode, r.body).toBe(200)
+      expect(r.json()).toMatchObject({ started: true, task: { v2: { planBy: 'user' } } })
+      await vi.waitFor(() => expect(asked(n, id)).toHaveLength(1))
+      expect((await start(id)).statusCode).toBe(409)
+      expect((await chatOf(chat)).items.filter((i) => i.kind === 'user' && i.text?.includes('시작해 주세요'))).toHaveLength(1)
+    })
+    it('받을 대화가 없거나, 읽은 뒤 계획이 바뀌었으면 승인도 적지 않고 보내지도 않는다', async () => {
+      const lone = await report({ title: 'Start alone', plan }), kept = text(lone)
+      expect((await start(lone)).statusCode).toBe(409)
+      expect(text(lone)).toBe(kept)
+      const id = await report({ chat: await openChat(), title: 'Start moved', plan })
+      const old = (await read(id)).v2!.reportHash
+      await report({ taskId: id, baseHash: old, plan: { ...plan, plan: 'P2' } })
+      const n = prompts.length
+      expect((await send('PUT', `/tasks/${id}/plan`, { baseHash: old, start: true })).statusCode).toBe(409)
+      await quiet()
+      expect(front(id)['plan-by']).toBe('agent')
+      expect(asked(n, id)).toHaveLength(0)
+    })
+    it('사용자가 멈춘 대화도 시작한다: 사용자가 그 대화에 말한 것과 같다', async () => {
+      const chat = await openChat('길게 생각해 주세요')
+      await vi.waitFor(() => expect(holds.has(chat)).toBe(true))
+      const id = await report({ chat, title: 'Start stopped', plan })
+      await app.inject({ method: 'POST', url: `/api/agent-chats/${chat}/stop` })
+      await vi.waitFor(async () => expect((await chatOf(chat)).state).toBe('stopped'))
+      const n = prompts.length
+      expect((await start(id)).json().started).toBe(true)
+      await vi.waitFor(() => expect(asked(n, id)).toHaveLength(1))
+    })
+    it('승인을 적은 뒤 보내지 못했으면 started: false로 알린다', async () => {
+      const chat = await openChat(), id = await report({ chat, title: 'Start fails', plan })
+      const rows = (await app.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      const wb = new Workbench(at('workbench')), before = (await read(id)).v2!.reportHash
+      const r =new TaskOpinions(() => ({ listAll: () => rows, send: () => { throw new Error('no') }, stoppedByUser: () => false }), () => wb, WAIT)
+        .startPlan(RID, id, () => savePlan(wb, id, { baseHash: before }))
+      expect(r).toMatchObject({ started: false, task: { v2: { planBy: 'user' } } })
+    })
   })
   it('에이전트가 그사이 보고해도 5절은 저장되고, 같은 절이 바뀌었으면 거절한다. 절을 깨는 글도 거절한다', async () => {
     const id = await report({ title: 'Opinion task', summary: 's' })
