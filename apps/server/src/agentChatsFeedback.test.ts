@@ -8,6 +8,7 @@ import { appBriefFor, feedbackPrompt, pictureImage, type AgentRunner, type RunEv
 import { CentralChats } from './agentCentral.js'
 import { buildApp } from './app.js'
 import { FeedbackChats } from './agentFeedbackTick.js'
+import { ChatUploads } from './chatUploads.js'
 import { DeviceHub } from './deviceServer.js'
 import { DEFAULT_AGENT_SETTINGS, agentTurns, type AgentSettings } from '@rw/core'
 import { FeedbackAnswerBody } from '@rw/core/contract/agentChats'
@@ -518,6 +519,39 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     chats.send(id, { text: '이 파일도', attach: [{ kind: 'file', ref: 'apps/web/src/pictures/a.png', label: 'a' }] })
     await idle(id)
     expect(prompts.at(-1)).toContain('file (Read): apps/web/src/pictures/a.png')
+  })
+
+  // 피드백 폴더는 앱 설정 폴더 안이라, 격리된 대화에서는 Claude Code의 읽기 거절 규칙이 그 경로를 막았다
+  it('피드백 그림은 첫 지시의 것도 붙인 것도 그 대화가 읽는 사본의 경로로 간다 (12/28 피드백 「붙인 그림」)', async () => {
+    const box = path.join(tmp, 'pics'), dir = path.join(box, 'feedback'), at = (c: string) => path.join(box, 'temp', c)
+    fs.cpSync(FIX, dir, { recursive: true })
+    const { picture } = appendFeedback(dir, { kind: '수정', target: '홈 › 할 일', text: '글자가 작아요', image: `data:image/png;base64,${Buffer.from('LEFT').toString('base64')}` })
+    const key = listAllFeedback(dir).find((e) => e.picture === picture)!.key
+    fs.writeFileSync(path.join(dir, 'pictures/marked.png'), 'MARKED')
+    fs.writeFileSync(path.join(box, 'secret.png'), 'SECRET')
+    fs.symlinkSync(path.join(box, 'secret.png'), path.join(dir, 'pictures/link.png'))
+    const uploads = new ChatUploads(path.join(box, 'up'), { make: (c) => { fs.mkdirSync(at(c), { recursive: true }); return at(c) }, at })
+    const own = new FeedbackChats({
+      dir: path.join(box, 'chats'), runner, limit: 2, uploads,
+      project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
+      app: sampleAppWork(path.join(box, 'wt')), feedback: { dir }, settings: () => ({ ...DEFAULT_AGENT_SETTINGS, feedback: 'manual' }),
+    })
+    const id = own.handOff(key).id, rested = () => vi.waitFor(() => expect(own.get(id).state).toBe('idle'))
+    await rested()
+    const copyOf = (prompt: string) => prompt.match(new RegExp(`${at(id)}/[0-9a-f]{16}/[^\\s)]+`))?.[0] ?? ''
+    expect(fs.readFileSync(copyOf(prompts.at(-1)!), 'utf8')).toBe('LEFT')
+    expect(prompts.at(-1)).not.toContain(path.join(dir, 'pictures'))
+    const send = async (ref: string) => { own.send(id, { text: '여기를 봐', attach: [{ kind: 'file', ref, label: '시안' }] }); await rested(); return prompts.at(-1)! }
+    const first = await send('pictures/marked.png')
+    expect(fs.readFileSync(copyOf(first), 'utf8')).toBe('MARKED')
+    expect(first).not.toContain(path.join(dir, 'pictures'))
+    // 다시 보내도 사본은 한 벌
+    expect(copyOf(await send('pictures/marked.png'))).toBe(copyOf(first))
+    expect(fs.readdirSync(at(id))).toHaveLength(2)
+    // 폴더 밖을 가리키는 링크는 복사하지 않는다
+    expect(copyOf(await send('pictures/link.png'))).toBe('')
+    expect(fs.readdirSync(at(id))).toHaveLength(2)
+    own.stopAll()
   })
 
   // 전에는 대화가 피드백을 맡았는지 보지 않아, 맨 위에 pictures/ 폴더가 있는 프로젝트의 그림을 붙이면 피드백 폴더의 경로로 바뀌었다 (12/23 검토 FB-3)

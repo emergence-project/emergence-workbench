@@ -4,7 +4,7 @@
  * 여기서는 합치지 않고 허락도 적지 않는다: 합치기의 관문은 agentFeedbackTick.ts · agentCentralReview.ts 그대로다
  */
 import { feedbackRests } from '@rw/core'
-import type { Chat } from '@rw/core/contract/agentChats'
+import type { Attach, Chat } from '@rw/core/contract/agentChats'
 import type { FeedbackWait } from '@rw/core/contract/feedback'
 import { RECHECK_MS } from './agentCi.js'
 import { LIVE, lastTouched, type Stored } from './agentChats.js'
@@ -13,6 +13,7 @@ import { SharedChats } from './agentShare.js'
 import { endFeedbackWait, listAllFeedback, type FeedbackListItem } from './feedback.js'
 import { claimSince } from './feedbackClaims.js'
 import { keysOf } from './feedbackGroups.js'
+import { readablePictures } from './feedbackPictureCopies.js'
 import { askMark, mergeAskText, waitOf, type WaitPr, type WaitPrs } from './feedbackWaits.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -26,6 +27,12 @@ export abstract class FeedbackWaitChats extends SharedChats {
   /** 저절로 맡긴 항목 → 그때의 글 표시 (마지막 손댄 분 · 코멘트 수: 같은 분에 단 새 코멘트는 다르게) */
   protected picked = new Map<string, string>()
   abstract handOff(keys: string | string[]): Chat
+
+  /** 피드백을 맡은 대화에 가는 피드백 그림은 그 대화가 읽는 사본의 경로로 (feedbackPictureCopies.ts). 글은 앱이 쓴 첫 지시에서만 바꾼다 */
+  protected override withPictures<T extends { text: string; attach?: Attach[] }>(c: Stored, m: T, first = false): T {
+    const dir = this.deps.feedback?.dir
+    return dir && this.deps.uploads && keysOf(c).length ? readablePictures(this.deps.uploads, c.id, dir, m, { text: first }) : m
+  }
 
   /** 기다리는 PR을 마지막으로 읽은 때와 그때 앱이 알던 것 (명세 145). 저장하지 않는다: 앱을 다시 켜면 바로 읽는다 */
   private waitAsked = new Map<number, { at: number; sig: string }>()
