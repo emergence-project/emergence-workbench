@@ -32,6 +32,8 @@ describe('기록 종류·상태 이름', () => {
     screen.lang = 'en'
     expect(recordTitleLabel('노트 Extending')).toBe('Note: Extending')
     expect(recordTitleLabel('개념노트 Planar graph')).toBe('Concept note: Planar graph')
+    // 논문 기록의 제목은 파일에 「논문 …」으로 적고(appRightPane.tsx · PapersPage.tsx) 보일 때만 바꾼다
+    expect(recordTitleLabel('논문 Planar graphs')).toBe('Paper: Planar graphs')
     expect(recordTitleLabel('원고 PDF')).toBe('Manuscript PDF')
     expect(recordTitleLabel('노트북 정리')).toBe('노트북 정리')
     expect(journalTextLabel('에이전트 고침 되돌림 · claude · "a…"')).toBe('Reverted an agent edit · claude · "a…"')

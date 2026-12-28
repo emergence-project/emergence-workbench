@@ -33,7 +33,7 @@ code:
   - 라이브러리의 「합치기」는 설정 › 라이브러리 관리의 Git 줄에 있고 조건은 같습니다([라이브러리 관리](#/about/settings/library-admin), 12/26).
   - 합치기 전 상태는 `refs/workbench/before-merge`에 남아 터미널에서 되돌릴 수 있습니다.
   - 커밋 안 한 변경은 커밋하지 않고 그대로 둡니다. 합치는 동안에도 치우지 않아, 그 사이에 쓴 글도 남습니다. 합치기가 그런 글을 덮게 되면 아무것도 바꾸지 않고 까닭을 알립니다.
-- 홈의 돌아가는 화살표는 받기만 합니다. 앱도 같은 조건으로 자동으로 받습니다. 간격은 처음 10분이고, 설정 › 동기화의 「연구 저장소 · 라이브러리 받기」에서 바꾸거나 수동으로 끕니다. 자동으로 받는 것은 진행 중인 프로젝트뿐이고, 멈춤 · 완료인 프로젝트는 버튼으로만 받습니다.
+- 홈에는 받기 단추가 없고, 앱이 저절로 받지 못할 때만 「받지 못함」과 까닭이 보입니다(12/28). 앱은 빨리 감기로 받을 수 있으면 자동으로 받습니다. 간격은 처음 10분이고, 설정 › 동기화의 「연구 저장소 · 라이브러리 받기」에서 바꾸거나 수동으로 끕니다. 자동으로 받는 것은 진행 중인 프로젝트뿐이고, 멈춤 · 완료인 프로젝트는 버튼으로만 받습니다.
 - 프로젝트의 저장소 쪽은 폴더 · 브랜치 · GitHub와 같은지 · 커밋 안 한 변경 수와, 원격 주소 · 마지막 커밋 · 새 파일 수를 보입니다. GitHub와 다르면 설정 › 저장소로 가는 길을 보입니다.
 - 폴더가 main이 아닌 브랜치(에이전트의 claude/… 등)에 있으면 「main 브랜치로 돌리기」가 있습니다. 커밋 안 한 변경이 없고 그 브랜치의 커밋이 모두 GitHub에 있을 때만 돌리고, 아니면 까닭을 적습니다.
 - 표의 「앱」 묶음에는 앱 저장소(12/23)와 개인 저장소(피드백 · 처리 기록 · 공통 규칙, 11/9) 줄이 있습니다. 앱 저장소 줄은 상태만 보이고, 받기는 설정 › 앱 기본정보의 업데이트가 합니다. 피드백 화면은 이 저장소에서 받은 처리 기록을 보이므로, 받지 못하면 그 줄에 「받지 못함」과 까닭이 뜨고, 동기화하기는 남은 피드백을 올리고 바로 받습니다. 설치 파일로 깐 앱(두 저장소 모두 없음)에는 이 묶음이 없습니다.
@@ -83,7 +83,7 @@ code:
   - "Merge" for the library is on the Git row of Settings › Library settings, under the same conditions ([Library settings](#/about/settings/library-admin), 12/26).
   - The state before merging stays in `refs/workbench/before-merge`, so a terminal can undo it.
   - Uncommitted changes are never committed; they stay as they are. Merging does not move them aside either, so text written meanwhile is kept. If merging would overwrite such text, nothing changes and the reason is shown.
-- The circular arrow on Home only pulls. The app also pulls on its own under the same conditions. The interval starts at 10 minutes; change it or set it to manual under "Pull research repositories and the library" in Settings › Sync. Only active projects pull on their own; paused or finished projects pull only with the button.
+- Home has no pull button; it shows "Not pulled" with the reason only when the app cannot pull on its own (12/28). The app pulls on its own when a fast-forward is possible. The interval starts at 10 minutes; change it or set it to manual under "Pull research repositories and the library" in Settings › Sync. Only active projects pull on their own; paused or finished projects pull only with the button.
 - A project's Repository page shows the folder, the branch, whether it matches GitHub and the count of uncommitted changes, plus the remote address, the last commit and the new-file count. When it differs from GitHub, it shows the way to Settings › Repositories.
 - When the folder is on a branch other than main (an agent's claude/… branch, say), "Switch to main" is there. It switches only when there are no uncommitted changes and every commit on that branch is on GitHub; otherwise it says why.
 - The "App" group of the table has rows for the app repository (12/23) and the personal repository (feedback, handling records, common rules, 11/9). The app repository row shows only the state; Update in Settings › About this app does the pulling. The feedback screen shows handling records pulled from this repository, so when a pull fails the row shows "Couldn't pull" with the reason, and Sync pushes remaining feedback and pulls right away. An app installed from the installer (neither repository) has no such group.

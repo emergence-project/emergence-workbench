@@ -1,5 +1,5 @@
 // 홈 「한 일 달력」의 날짜별 모아 보기 (12/1 사용자 결정 「홈 한 일 달력에 모아 보기」, 계약 @rw/core/contract/days).
-// 보이는 주의 날마다 한 일(일지 · 합쳐진 업데이트) · 피드백 · 기록 · 메모 · 다시 볼 것을 한 목록으로 모은다. 읽기만 하고 아무것도 쓰지 않는다:
+// 보이는 기간의 날마다 한 일(일지 · 합쳐진 업데이트) · 피드백 · 기록 · 메모 · 다시 볼 것을 한 목록으로 모은다. 읽기만 하고 아무것도 쓰지 않는다:
 // 기록은 기록 파일 캐시(commentsRead.ts), 피드백은 피드백 읽기(listAllFeedback, app.ts가 넘김), 다시 볼 것은 규칙 목록(ruleRegistry.ts)에서 읽는다.
 import path from 'node:path'
 import { stripDue, type JournalEntry } from '@rw/core'
@@ -13,8 +13,8 @@ import { git } from './git.js'
 import { ARCHIVE_DIR } from './recordArchive.js'
 import type { RecordPlace } from './recordSearch.js'
 
-/** 한 번에 모으는 날의 수 (달력의 한 주) */
-export const MAX_DAYS = 7
+/** 한 번에 모으는 날의 수 (달력 페이지의 한 달: 여섯 주까지. 홈은 한 주만 청한다) */
+export const MAX_DAYS = 42
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 /** from부터 to까지의 날 (둘 다 넣는다). 날짜가 아니거나 거꾸로면 빈 목록, 길면 MAX_DAYS까지 */

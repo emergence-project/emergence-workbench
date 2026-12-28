@@ -1,4 +1,4 @@
-// 홈 「한 일 달력」의 날짜별 모아 보기 (12/1, dayDigest.ts): 보이는 주의 날마다 한 일 · 피드백 · 기록 · 메모 · 다시 볼 것. 읽기만 한다
+// 홈 「한 일 달력」의 날짜별 모아 보기 (12/1, dayDigest.ts): 보이는 기간의 날마다 한 일 · 피드백 · 기록 · 메모 · 다시 볼 것. 읽기만 한다
 import fs from 'node:fs'
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'

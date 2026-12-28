@@ -18,6 +18,7 @@ import type { RenderOptions } from './ObsidianMarkdown'
 import { renderNote } from './noteRender'
 import { editAsset } from './editRender'
 import { qk } from './queries'
+import { newText } from './reviewItems'
 import { href } from './router'
 import { showSuggestionSpot } from './suggestionView'
 import { draftMap } from './unsent'
@@ -65,7 +66,9 @@ export function SuggestionCard({ s, rid, options }: { s: EditSuggestion; rid: st
   const asset = editAsset(s.target)
   const text = (md: string) => (tex ? <pre className="ae-text">{md}</pre> : <div className="ob-md ns-text" dangerouslySetInnerHTML={{ __html: renderNote(md, options, asset) }} />)
   const before = useMemo(() => text(s.before), [s.before, options, tex]) // eslint-disable-line react-hooks/exhaustive-deps -- text는 이 셋과 바뀌지 않는 대상만 쓴다
-  const after = useMemo(() => text(s.after), [s.after, options, tex]) // eslint-disable-line react-hooks/exhaustive-deps -- 위와 같다
+  /** 개념노트의 새 글이면 붙을 자리의 문단 없이 그 글만 (12/28) */
+  const added = newText(s)
+  const after = useMemo(() => text(added ?? s.after), [added, s.after, options, tex]) // eslint-disable-line react-hooks/exhaustive-deps -- 위와 같다
   /** 개념노트의 정보 한 칸을 바꾸자는 제안 (12/23) */
   const info = isInfo(s.before)
   const diff = useRef<HTMLDivElement>(null)
@@ -131,7 +134,7 @@ export function SuggestionCard({ s, rid, options }: { s: EditSuggestion; rid: st
           <div className="kcard-diff-del"><span className="kcard-diff-sign" role="img" aria-label={t('바꿀 글', 'Text to replace')}>−</span><InfoText text={s.before} other={s.after} side="del" /></div>
           <div className="kcard-diff-add"><span className="kcard-diff-sign" role="img" aria-label={t('새 글', 'New text')}>+</span><InfoText text={s.after} other={s.before} side="add" /></div>
         </> : <>
-        {s.before && <div className="kcard-diff-del"><span className="kcard-diff-sign" role="img" aria-label={t('바꿀 글', 'Text to replace')}>−</span>{before}</div>}
+        {s.before && added === undefined && <div className="kcard-diff-del"><span className="kcard-diff-sign" role="img" aria-label={t('바꿀 글', 'Text to replace')}>−</span>{before}</div>}
         {s.after
           ? <div className="kcard-diff-add"><span className="kcard-diff-sign" role="img" aria-label={t('새 글', 'New text')}>+</span>{after}</div>
           : <p className="muted ns-none">{t('이 문단을 지우자는 제안', 'Suggests removing this paragraph')}</p>}

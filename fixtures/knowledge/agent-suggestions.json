@@ -37,10 +37,26 @@
    },
    "title": "Graph coloring",
    "before": "평면이면 5색으로 충분함. 차수 낮은 v 빼고 칠한 다음 Kempe로 바꿔서 다시 넣으면 됨",
-   "after": "평면이면 5색으로 충분함. 차수 낮은 v 빼고 칠한 다음 Kempe로 바꿔서 다시 넣으면 됨\n\nFour colors are also enough, but the known proofs check many cases by computer.",
+   "after": "평면이면 5색으로 충분함. 차수 낮은 v 빼고 칠한 다음 Kempe로 바꿔서 다시 넣으면 됨\n\n1. **Four colors.** Every planar graph is 4-colorable. The known proofs check many cases by computer.",
    "reason": "4색 정리를 더함",
    "by": "codex",
-   "at": "2026-12-01T09:10:00.000Z"
+   "at": "2026-12-01T09:10:00.000Z",
+   "add": { "seq": 0, "side": "after" }
+  },
+  {
+   "id": "sample-4",
+   "key": "concept:graph-coloring",
+   "target": {
+    "kind": "concept",
+    "id": "graph-coloring"
+   },
+   "title": "Graph coloring",
+   "before": "평면이면 5색으로 충분함. 차수 낮은 v 빼고 칠한 다음 Kempe로 바꿔서 다시 넣으면 됨",
+   "after": "평면이면 5색으로 충분함. 차수 낮은 v 빼고 칠한 다음 Kempe로 바꿔서 다시 넣으면 됨\n\n2. **Greedy bound.** If every vertex has degree at most $d$, then\n\n$$\n\\chi(G) \\le d + 1.\n$$\n\n**Proof.** Color the vertices one by one; a vertex has at most $d$ colored neighbors. ∎",
+   "reason": "차수로 얻는 상한을 더함",
+   "by": "codex",
+   "at": "2026-12-01T09:10:00.000Z",
+   "add": { "seq": 1, "side": "after" }
   }
  ]
 }

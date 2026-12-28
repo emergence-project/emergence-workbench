@@ -15,16 +15,24 @@ export const Memo = z.object({
   done: z.boolean(),
   /** 고칠 때 baseHash로 보낸다 (이 메모의 지금 모습) */
   hash: z.string(),
+  /**
+   * 지금 글을 에이전트가 썼을 때만 (12/28): 누가 · 언제, before = 에이전트가 고치기 전의 글(에이전트가 새로 적은 메모면 없음).
+   * 사용자가 글을 고치거나 되돌리면 사라진다
+   */
+  agent: z.object({ by: z.string(), date: z.string(), time: z.string(), before: z.string().optional() }).strict().optional(),
 }).strict()
+
+/** 메모를 적고 고친 에이전트의 이름 (도구만 보낸다. 화면은 보내지 않는다) */
+const AgentName = z.string().regex(/^[a-z][a-z0-9-]{0,19}$/).optional()
 
 /** GET /api/memos: on = 메모를 둘 곳(피드백 폴더)이 있는지. 없으면 화면이 메모 칸을 숨긴다. 차례는 최근에 쓴 것부터 */
 export const Memos = z.object({ on: z.boolean(), memos: z.array(Memo) }).strict()
 
 /** POST /api/memos */
-export const NewMemoBody = z.object({ text: z.string() }).strict()
+export const NewMemoBody = z.object({ text: z.string(), agent: AgentName }).strict()
 
 /** PATCH /api/memos/:id: 글 고치기 또는 끝냄 · 다시 열기 */
-export const EditMemoBody = z.object({ baseHash: z.string(), text: z.string().optional(), done: z.boolean().optional() }).strict()
+export const EditMemoBody = z.object({ baseHash: z.string(), text: z.string().optional(), done: z.boolean().optional(), agent: AgentName }).strict()
 
 /** DELETE /api/memos/:id · POST /api/memos/:id/feedback */
 export const MemoBaseBody = z.object({ baseHash: z.string() }).strict()

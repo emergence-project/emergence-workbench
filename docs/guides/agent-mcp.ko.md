@@ -32,7 +32,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 도구 이름과 설명은 영어다(앱 화면 언어와 상관없이 에이전트가 읽는다). 이름은 「대상_동작」 순서다(12/27). 그 전의 이름(`read_note` 등)은 목록에 없지만 불러도 같은 도구가 돈다. 바뀐 이름의 표는 `packages/core/src/tool-names.ts`의 `OLD_TOOL_NAMES`다. Claude Code · Codex의 허락 목록에 옛 이름을 적어 두었으면 새 이름으로 고친다.
 
 
-## 도구 (note_new · topic_new · note_topics · note_info · note_edit · concept_edit · concept_new · record_answer · record_add · task_add · task_report · task_run_add · task_checkpoint · output_add · journal_add, 자기 기준만 옮기는 changes_since 말고는 읽기 전용)
+## 도구 (note_new · topic_new · note_topics · note_info · note_edit · concept_edit · concept_new · record_answer · record_add · task_add · task_report · task_run_add · task_checkpoint · output_add · journal_add · day_memo_add · day_memo_edit, 자기 기준만 옮기는 changes_since 말고는 읽기 전용)
 
 연결할 때 서버가 일의 갈래마다 어떤 도구를 어떤 순서로 쓰는지 알려 준다(`apps/server/src/mcp.ts`의 `INSTRUCTIONS`): `rules` → `overview` → `project_status` → `changes_since`로 시작한다. 도구를 더하거나 이름을 바꾸면 그 순서도 고친다. `mcp.test.ts`가 거기 적은 이름이 모두 실제 도구인지 본다.
 
@@ -59,6 +59,8 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 | `output_list` | 프로젝트의 작업물(`workbench/outputs/<날짜>-<이름>/`: 대화가 사용자에게 건넨, 노트와 원고를 뺀 파일): id · 파일 · 종류 · 상태(기다림 · 확인 · 쓰임 · 보관. 쓰임은 그 파일을 가리키는 노트 · 흐름 시도에서 계산) · 판 · 쓰인 곳 | `GET …/:rid/outputs` |
 | `output_add` | 만든 파일(계산 결과 · 데이터 · 그림 · 보고서 · 시안)을 대화 글 속 경로로만 남기지 않고 프로젝트의 작업물로 건넨다 `{ path, name?, description?, kind?, note? }`. 앱이 `workbench/outputs/<날짜>-<이름>/`에 두고(저장소 안의 파일은 커밋 전이어도 원본을 두고 복사, 임시 폴더의 파일은 옮김) `output.yaml`을 써서 기다림으로 보인다. 같은 대화 · 같은 이름이면 새 판. 10MB가 넘으면 git에서 뺀다. 보관 · 삭제는 사용자만(에이전트는 403). 형식: `docs/repo-format.md` §17 | `POST …/:rid/outputs` |
 | `journal_add` | 오늘 일지에 메모 한 줄 `{ text, target? }`(한 일과 고친 파일). `workbench/log/<날짜>.md`를 직접 쓰지 않는다 | `POST …/:rid/journal` |
+| `day_memo_list` | 어느 프로젝트에도 속하지 않는 사용자의 달력 메모 (`done: true`면 끝낸 것도) | `GET /api/memos` |
+| `day_memo_add` · `day_memo_edit` | 달력 메모를 적거나 `{ text }` 글을 바꾼다 `{ id, baseHash, text }`. 사용자에게 「Claude가 고침」으로 보이고 되돌릴 수 있다. 삭제 · 끝냄 · 옮기기 도구는 없다 | `POST · PATCH /api/memos` |
 | `library_search` | 개념노트 · 논문(`references.bib`와 문헌노트) 찾기 (이름 · 다른 이름 · bib 키 · 저자 · 연도 · arXiv 번호 · DOI). 대소문자 · 악센트를 가리지 않고, 개념노트를 먼저 준다. 개념노트는 본문으로도 찾고, 맞은 줄마다 `hits`(본문 줄 번호 · 그 줄의 절 제목 · 줄 글)를 붙인다. 노트 전체 대신 그 절만 보면 된다. 50개까지이고, 더 있으면 JSON 뒤 끝줄에 알린다. `[]`는 맞는 것이 없다는 뜻이고, 목록을 읽지 못하면 오류를 준다 | `GET /api/search/catalog?papers=1`, `GET /api/concepts/search` |
 | `concept_read` | 개념노트 머리말 · 본문 · hash와 확인 상태(ok · changed · none) | `GET /api/concepts/:id` |
 | `paper_read` | bib 키로 논문 PDF의 글을 `[page n]` 쪽 머리와 함께, 한 번에 6만 자까지. `from` · `to`로 쪽을 고르고, 일찍 끊기면 이어 읽을 쪽을 알린다. PDF가 없는 키는 까닭을 돌려준다(명세 87). `find`에 구절을 주면 글 대신 그 구절이 있는 쪽(PDF 파일의 첫 쪽부터 센 수)과 앞뒤 글을 돌려준다. 줄바꿈 · 줄 끝에서 나뉜 낱말 · 붙은 글자(ﬁ)의 차이만 같게 보고, 없으면 `Not found`다(명세 144) | `GET /api/papers/:key/text` |
@@ -70,7 +72,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 | `note_topics` | 노트의 주제 `{ project, file, topics }`를 정한다(첫째 = 주 주제, 비면 주제 없는 노트). 본문은 그대로. `note_new`도 `topics`를 받는다 | `GET /api/researches/:rid/notes` 뒤 그 줄의 hash로 `PATCH …/notes/head` |
 | `note_info` | 노트의 빈 성격이나 설명 `{ project, file, kind?, description? }`을 채운다(12/28). 이미 적힌 값과 잠긴 노트, 해결한 노트는 거절한다. 본문은 그대로 | `note_topics`와 같음 |
 | `note_edit` | 프로젝트 노트(원고 제외)를 글 바꾸기 `{ old, new, reason }`로 고친다. `reason`은 꼭 적는다: 왜 바꿨는지 한 줄로, 바뀐 문단 아래에 보인다. `note_read`의 hash를 보낸다. 바로 쓰고 사용자가 문단마다 검토한다. 한 항목에 `small: true`를 붙이면(12/26) 오타 · 띄어쓰기 · 깨진 링크처럼 한 문단 안의 작은 실수로 보고, 사용자가 쓴 문단이어도 바로 쓰고 버전 기록에 이유를 남긴다. 한 번에 보낸 작은 고침이 한 문단에서 바꾼 글자가 합쳐서 30자를 넘으면 그 문단의 작은 고침은 모두 제안이 된다(12/27). 상태가 해결인 노트와 잠긴 노트는 파일을 두고 모두 제안으로 남긴다. 결과의 `fixed`가 바로 고친 수, `suggested`가 제안의 수다 | `POST /api/agent-edits/write` |
-| `concept_edit` | 개념노트의 본문과 정보(`info`: `subjects` · `aliases` · `related` · `sources`, 12/23~)에 같은 일. 정보는 검토에 변경사항 하나로 칸마다 보인다. 분류 나무에 없는 분류는 거절하고, 있던 값을 지우거나 바꾸는 칸은 제안으로 남긴다. 다른 머리말은 그대로다. `small`도 같고, `checked: ok`인 노트와 잠긴 노트는 모두 제안으로 남긴다 | `POST /api/agent-edits/write` |
+| `concept_edit` | 개념노트의 본문과 정보(`info`: `subjects` · `aliases` · `related` · `sources`, 12/23~)에 같은 일. 정보는 검토에 변경사항 하나로 칸마다 보인다. 분류 나무에 없는 분류는 거절하고, 있던 값을 지우거나 바꾸는 칸은 제안으로 남긴다. 다른 머리말은 그대로다. `small`도 같고, `checked: ok`인 노트와 잠긴 노트는 모두 제안으로 남긴다. 새 글은 확인하지 않은 노트와 빈 노트에서도 쓰지 않고 성질 · 정의 · 예마다 제안 하나로 남긴다(12/28) | `POST /api/agent-edits/write` |
 | `concept_new` | 새 개념노트를 빈 틀로 만든다(12/25). 파일은 제목 그대로 `concepts/<제목>.md`이고, 틀도 수정 검토에 오른다. 내용은 `concept_edit`로 채운다. 그 제목을 제목 · 다른 이름으로 쓰는 노트가 있거나(대소문자 · 띄어쓰기 · 전각 같은 호환 글자는 같게 본다) 같은 이름의 파일이 있으면 만들지 않고 그 노트를 알린다(409). 파일 이름이 메모(`.memo`로 끝남)나 `README`가 되는 제목은 거절한다(400). 허락은 `concept_edit`와 같다 | `POST /api/agent-edits/new-concept` |
 | `problems` | 프로젝트의 흐름(`workbench/problems/`, `docs/repo-format.md` §16): id · 질문 · 상태(진행 = 사용자가 시작함, 쓰는 중, 제안, 종료) · 시도 수/한도 · 다음 후보 · 멈춘 이유. 흐름은 읽기만 한다(12/23, 명세 113). 새 일은 `task_add` · `task_report` · `task_run_add`로 한다. 이 경로의 쓰기 요청은 409로 거절하고 대신할 도구를 알린다 | `GET …/:rid/problems` |
 | `problem_brief` | 흐름 하나의 요약을 3KB 안에: 질문, 사용자의 메시지와 독자, 채점, 주장(번호 · 계산된 상태 · 진술 · 근거가 된 시도), 폐기 사유, 판정 대기, 다음 후보, 한도. 먼저 이것을 읽는다 | `GET …/:rid/problems/:id/brief` |

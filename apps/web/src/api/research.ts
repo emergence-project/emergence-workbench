@@ -76,7 +76,6 @@ export function researchApi(rid: string) {
     summary: () => req(base).then((r) => json<ResearchSummary>(r)),
     sync: (fetch = false) => req(`${base}/sync${fetch ? '?fetch=1' : ''}`).then((r) => json<SyncReply>(r)).then((r) => r.sync),
     repo: (fetch = false) => req(`${base}/repo${fetch ? '?fetch=1' : ''}`).then((r) => json<RepoReply>(r)).then((r) => r.repo),
-    update: () => req(`${base}/sync/update`, { method: 'POST' }).then((r) => json<SyncUpdated>(r)).then((r) => r.sync),
     /** 「동기화하기」: 받기 또는 올리기 (10/28) */
     syncNow: () => req(`${base}/sync/now`, { method: 'POST' }).then((r) => json<SyncUpdated>(r)).then((r) => r.sync),
     syncMerge: () => req(`${base}/sync/merge`, { method: 'POST' }).then((r) => json<SyncUpdated>(r)).then((r) => r.sync),

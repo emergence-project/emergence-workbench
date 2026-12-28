@@ -4,14 +4,17 @@
 
 > emergence-workbench의 `docs/ports/<이름>.md`와 거기 적힌 코드를 읽고, 이 앱에도 같은 기능을 만들어 줘.
 
+기능이 아니라 일하는 방식을 옮기려면 「개발 방식」부터 읽는다. 나머지 안내서를 어느 차례로 쓰는지가 거기에 있다.
+
 | 기능 | 안내서 | 핵심 코드 | 소개 절 (사용자가 보는 동작) |
 | --- | --- | --- | --- |
+| 개발 방식 (전체 순환) | [development-method.md](development-method.md) | `.agents/`, `scripts/ci/protected.mjs`, `apps/server/src/highRisk.ts` | 소개 › 코드 지도와 저장소 › 소개 쓰는 기준 |
 | 피드백 | [feedback.md](feedback.md) | `packages/core/src/feedback-buckets.ts`, `apps/server/src/feedback.ts`, `apps/web/src/FeedbackMode.tsx` | 소개 › 확장 기능 › 피드백 남기기부터 바깥 에이전트까지 아홉 절 |
-| 에이전트 대화 | [agent-chat.md](agent-chat.md) | `apps/server/src/agentChats.ts`, `agentRunner.ts`, `agentPolicy.ts` | 소개 › 에이전트와 안전 › 앱에서 맡기는 대화 |
-| 에이전트가 앱 고치기 | [app-fix.md](app-fix.md) | `apps/server/src/appWorktree.ts`, `appWorktreeTidy.ts`, `agentFeedbackTick.ts`, `feedbackClaims.ts` | 소개 › 에이전트와 안전 › 에이전트가 앱을 고치는 길 |
-| PDF 읽기와 코멘트 | [pdf-comments.md](pdf-comments.md) | `apps/server/src/comments.ts`, `apps/web/src/PdfView.tsx`, `apps/web/src/Comments.tsx` | 소개 › 읽기 › 읽으며 묻기 |
+| 에이전트 대화 | [agent-chat.md](agent-chat.md) | `apps/server/src/agentChats.ts`, `agentRunner.ts`, `agentPolicy.ts` | 소개 › 에이전트 기능 › 앱에서 맡기는 대화 |
+| 에이전트가 앱 고치기 | [app-fix.md](app-fix.md) | `apps/server/src/appWorktree.ts`, `appWorktreeTidy.ts`, `agentFeedbackTick.ts`, `feedbackClaims.ts` | 소개 › 앱 전체 기능 › 에이전트가 앱을 고치는 길 |
+| PDF 읽기와 코멘트 | [pdf-comments.md](pdf-comments.md) | `apps/server/src/comments.ts`, `apps/web/src/PdfView.tsx`, `apps/web/src/Comments.tsx` | 소개 › 라이브러리 기능 › 읽으며 묻기 |
 
-앱의 소개 › 단축키와 파일 위치 › 「다른 앱에 옮기기」가 같은 목록이다.
+앱의 소개 › 코드 지도와 저장소 › 「다른 앱에 옮기기」가 같은 목록이다.
 
 ## 안내서의 모양
 

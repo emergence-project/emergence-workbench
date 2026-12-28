@@ -21,6 +21,8 @@ type Answer = CommentEntry['answers'][number]
 const APP_BY = '앱'
 /** 답의 차례. 앱이 남긴 줄은 바로 위 에이전트의 답에 붙는다 */
 export const threadOf = (answers: Answer[]) => withAppNotes(answers, (a) => a.by === APP_BY, (a) => a.by !== APP_BY && a.by !== USER_ANSWER_BY)
+/** 댓글이 이보다 많으면 마지막 몇 개만 보이고 나머지는 「이전 댓글 n개 더 보기」 (12/28 사용자 결정) */
+const THREAD_MAX = 3, THREAD_LAST = 2
 /** 답의 말풍선 안 맨 아래에 앱이 덧붙인 줄 (12/28). 수정 검토의 댓글도 같이 쓴다 */
 export const AppNotes = ({ texts }: { texts: string[] }) => <>{texts.map((text, i) => <div key={i} className="kcard-thread-note" data-ui="앱이 덧붙인 줄">{text}</div>)}</>
 
@@ -46,9 +48,11 @@ export function RecordThread({ answers, open, onOpen, chat, waiting, waitNote, e
   /** 답하는 에이전트 */
   waitingBy?: string
 }) {
+  const [all, setAll] = useState(false)
   const said = answers.filter((a) => a.by !== APP_BY)
   if (!answers.length && !chat && !waiting) return null
   const shown = open || full
+  const says = shown ? threadOf(answers) : [], older = all || says.length <= THREAD_MAX ? 0 : says.length - THREAD_LAST
   const mine = said.filter((a) => a.by === USER_ANSWER_BY).length
   const tip = [said.length - mine > 0 && t(`에이전트 ${said.length - mine}`, `Agent ${said.length - mine}`), mine > 0 && t(`나 ${mine}`, `Me ${mine}`)].filter(Boolean).join(' · ')
   const count = t(`답변 ${said.length}`, `${said.length} ${said.length === 1 ? 'answer' : 'answers'}`)
@@ -57,7 +61,8 @@ export function RecordThread({ answers, open, onOpen, chat, waiting, waitNote, e
   return <CardThread data-ui="기록 대화">
     {said.length > 0 && !shown && <button type="button" className="kcard-thread-line" data-ui="대화 접기" aria-expanded={false} data-tip={`${fresh ? `${t('새 답', 'New answer')} · ` : ''}${tip} · ${t('펼치기', 'Expand')}`} onClick={() => onOpen(true)}>
       {fresh && dot}{Icon.comment}{fresh ? <b>{count}</b> : count}{ended && <> · {t('답을 받지 못함', 'No answer came')}</>} ›</button>}
-    {shown && threadOf(answers).map(({ item: a, notes }, i) => a.by === APP_BY ?<div key={i} className="kcard-thread-line is-wait">{a.body}</div>
+    {older > 0 && <div className="kcard-thread-line"><TextButton sm muted data-ui="이전 댓글 더 보기" onClick={() => setAll(true)}>{t(`이전 댓글 ${older}개 더 보기`, `Show ${older} earlier comments`)}</TextButton>{!full && <><span className="sp" />{fold}</>}</div>}
+    {says.slice(older).map(({ item: a, notes }, i) => a.by === APP_BY ? <div key={i} className="kcard-thread-line is-wait">{a.body}</div>
       : <div key={i} className="kcard-thread-say" data-ui={a.by === USER_ANSWER_BY ? '사용자 글' : '에이전트 글'}>
         <div className="kcard-thread-head">{fresh && a === said.at(-1) && dot}{a.by === USER_ANSWER_BY ? <UserTag /> : <AgentTag by={a.by} />}<span className="kcard-when" title={a.at}>{answerWhen(a.at)}</span>{a === said[0] && !full && fold}</div>
         {/* 긴 답은 12줄까지 보이고 「더 보기 ▾」 (12/14 피드백 14:50) */}

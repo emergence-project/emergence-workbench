@@ -1,15 +1,21 @@
-import { useCallback, useEffect, useState } from 'react'
-import { api, type LibraryInfo } from './api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { LIBRARY_RID } from '@rw/core'
+import { api, type LibraryInfo, type ResearchApi } from './api'
 import { reread, useAutosave } from './autosave'
 import { DraftOffer } from './DraftOffer'
 import { ConceptEditor } from './ConceptEditor'
-import { useConceptRender } from './conceptRender'
 import { STATUS_NAME } from './KnowledgeMap'
+import { useNoteSections } from './MarkdownNote'
+import { NoteCitedPapers } from './Materials'
+import { useCitesInView } from './NoteCites'
+import { NoteHistoryBody, pickedFor, useNoteHistory } from './NoteHistory'
+import { followLink, useNoteRender } from './noteReading'
+import { useRightSlot } from './noteScreen'
+import { PaperNoteSide, paperNoteFile } from './PaperNoteSide'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
 import { Icon } from './icons'
-import { go } from './router'
 import { t } from './i18n'
-import { LinkChip } from './parts/LinkChip'
 import { Tag } from './parts/Tag'
 import { Button, IconButton } from './parts/Button'
 import { Banner } from './parts/Banner'
@@ -31,15 +37,24 @@ export function setPaperStatus(fm: string, status: string): string {
 
 /**
  * Markdown 문헌노트 (papers/<키>.md, 11/5 피드백 10/31 23:39 진행): 개념노트처럼 읽기 화면이 기본이고, 연필로 같은 편집기를 연다.
+ * 오른쪽 사이드바는 연구노트 · 개념노트와 같다 (12/28 사용자 결정): 정보 · 링크는 PaperNoteSide.tsx, 인용한 논문은 여기서 그린다.
  * 옛 LaTeX 문헌노트(.tex)는 그대로 LibraryNoteEditor가 연다.
  */
-export function PaperNoteMd({ id, info, onChanged, onSaved }: { id: string; info: LibraryInfo | null; onChanged(): void; onSaved(msg: string): void }) {
+export function PaperNoteMd({ id, info, rid, rapi, tocOwner = null, onChanged, onSaved }: {
+  id: string; info: LibraryInfo | null; rid: string; rapi: ResearchApi
+  /** 이 노트가 지금 칸에 보이면 그 탭 key: 그때만 오른쪽 사이드바에 제 것을 그린다 */
+  tocOwner?: string | null
+  onChanged(): void; onSaved(msg: string): void
+}) {
   const note = info?.notes.find((n) => n.kind === 'paper' && n.id === id)
-  const uses = info?.usedBy[`paper:${id}`] ?? []
   const [loaded, setLoaded] = useState<{ fm: string; body: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
-  const render = useConceptRender()
+  const render = useNoteRender(loaded?.body ?? '', rapi, rid)
+  const slot = useRightSlot(), history = useNoteHistory()
+  const scroller = useRef<HTMLDivElement>(null)
+  useNoteSections(scroller, editing ? null : tocOwner, loaded?.body ?? '', '.cn-body .ob-md h2, .cn-body .ob-md h3')
+  useCitesInView(scroller, !!tocOwner && !editing)
   const { saver, state } = useAutosave(`paper/${id}`, {
     write: (text, hash) => api.saveLibraryNote('paper', id, text, hash),
     onSaved: () => onChanged(),
@@ -84,19 +99,17 @@ export function PaperNoteMd({ id, info, onChanged, onSaved }: { id: string; info
         )}
         <DraftOffer saver={saver} hidden={editing} onRestore={(d) => { saver.restore(d); setLoaded(splitPaperNote(d.text)); setEditing(true) }} />
         {error && <Banner danger>{error}</Banner>}
-        <div className="lib-meta" data-ui="쓰는 곳">
-          <span className="muted">{t('사용처', 'Used in')}</span>
-          {uses.length === 0 && <span className="muted">{t('아직 없음', 'None yet')}</span>}
-          {uses.map((u, i) => <LinkChip key={i} kind={u.file ? 'manuscript' : 'screen'} onClick={() => go(u.file ? { page: 'part', rid: u.rid, file: u.file } : { page: 'map', rid: u.rid })}>{u.project}{u.noteTitle ? ` · ${u.noteTitle}` : ''}</LinkChip>)}
-        </div>
-        <div className="scroll">
+        {/* 버전 기록에서 커밋을 고르면 본문 대신 그 버전과 바뀐 곳 (연구노트 · 개념노트와 같은 부품) */}
+        {!editing && pickedFor(history, `${LIBRARY_RID}/${paperNoteFile(id)}`).length > 0 ? <NoteHistoryBody rid={LIBRARY_RID} file={paperNoteFile(id)} options={render} /> : <div className="scroll" ref={scroller} onClick={editing ? undefined : (e) => followLink(rid, e)}>
           {!loaded && !error && <p className="muted page-body">{t('읽는 중…', 'Loading…')}</p>}
           {loaded && (editing
             ? <ConceptEditor initial={loaded.body} options={render} editView="live" onChange={edit} onSave={() => void saver.flush()} onCancel={() => void done()}
               label={t('문헌노트 본문', 'Literature note body')} hint={t('요약부터 적어 보세요.', 'Start with the summary.')} />
             : <div className="page-body cn-body"><ObsidianMarkdown text={loaded.body} options={render} /></div>)}
-        </div>
+        </div>}
+        {loaded && <NoteCitedPapers rid={rid} rapi={rapi} text={loaded.fm + loaded.body} library={info} onSaved={onSaved} onLibraryChanged={onChanged} root={scroller} active={!!tocOwner} />}
       </section>
+      {tocOwner && slot && loaded && createPortal(<PaperNoteSide id={id} rid={rid} info={info} status={status} body={loaded.body} />, slot)}
     </div>
   )
 }

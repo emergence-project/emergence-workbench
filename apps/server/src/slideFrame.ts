@@ -51,7 +51,8 @@ const kids = (e) => [...e.childNodes].flatMap((n) => {
 const pack = (e) => ({ n: Number(e.getAttribute('data-rw-n')), s: styleOf(e), c: kids(e) })
 const send = (e) => { const m = pack(e); rwPost({ edit: { ...m, same: JSON.stringify(m) === first.get(m.n), name: e.textContent.trim().replace(/\s+/g, ' ').slice(0, 30) } }) }
 function tell() {
-  if (!el) { rwPost({ state: null, undo: past.length }); return }
+  const picked = box ? Number(box.getAttribute('data-rw-b')) : null
+  if (!el) { rwPost({ state: null, undo: past.length, box: picked }); return }
   let at = el
   if (range && el.contains(range.startContainer)) {
     let c = range.startContainer
@@ -60,7 +61,7 @@ function tell() {
     at = c.nodeType === 1 ? c : c.parentElement
   }
   const s = getComputedStyle(at)
-  rwPost({ state: { color: s.color, size: Math.round(parseFloat(s.fontSize)), bold: Number(s.fontWeight) >= 600 }, undo: past.length })
+  rwPost({ state: { color: s.color, size: Math.round(parseFloat(s.fontSize)), bold: Number(s.fontWeight) >= 600 }, undo: past.length, box: picked })
 }
 function keep(e) { past.push({ e, html: e.innerHTML, s: e.getAttribute('data-rw-s'), style: e.getAttribute('style') }); if (past.length > 200) past.shift() }
 function undo() {
@@ -122,7 +123,12 @@ function place() {
   frame.style.cssText = 'left:' + (r.left - pad) + 'px;top:' + (r.top - pad) + 'px;width:' + (r.width + 2 * pad) + 'px;height:' + (r.height + 2 * pad) + 'px'
   if (!frame.isConnected) document.documentElement.append(frame)
 }
-setInterval(() => { if (box) place() }, 100)
+/** 다른 장으로 넘어가 보이지 않는 상자는 놓는다: 안 보이는 것을 지우거나 옮기지 않게 */
+function seen(b) {
+  const r = b.getBoundingClientRect()
+  return b.isConnected && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight && !!b.getClientRects().length && (!b.checkVisibility || b.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+}
+setInterval(() => { if (!box) return; if (!drag && !seen(box)) { pickBox(null); tell() } else place() }, 100)
 addEventListener('resize', place)
 function pickBox(b) { box = b && shift(b) ? b : null; place() }
 function moveTo(b, x, y) { b.style.translate = Math.round(x) + 'px ' + Math.round(y) + 'px' }
@@ -241,7 +247,9 @@ addEventListener('keydown', (e) => {
   if (!el && box) {
     // 고른 상자는 화살표로 1px(⇧ 10px)씩 옮긴다. 장은 넘어가지 않는다
     const by = e.shiftKey ? 10 : 1, d = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }[e.key]
-    if (e.key === 'Escape') { stop(e); pickBox(null) }
+    if (e.key === 'Escape') { stop(e); pickBox(null); tell() }
+    // 원본에서 빼는 일은 앱이 한다 (되돌리기도 앱의 것)
+    else if ((e.key === 'Backspace' || e.key === 'Delete') && !mod && !e.altKey) { e.preventDefault(); stop(e); if (!e.repeat && seen(box)) rwPost({ drop: Number(box.getAttribute('data-rw-b')) }) }
     else if (d && !mod && !e.altKey) { e.preventDefault(); stop(e); const at = shift(box); keepMove(box, box.style.translate); moveTo(box, at[0] + d[0], at[1] + d[1]); place(); sendMove(box); tell() }
     return
   }
@@ -295,7 +303,7 @@ addEventListener('message', (e) => {
   const at = Number(e.data.at), doctype = (DOCTYPE.exec(e.data.page) || [''])[0]
   const enter = Number(e.data.enter ?? -1)
   const go = '\x3cscript>' + (Number.isInteger(at) && at > 0 ? 'location.hash="#' + at + '";' : '') + (Number.isInteger(enter) && enter >= 0 ? 'window.rwEnter=' + enter + ';' : '') + 'document.currentScript.remove()\x3c/script>'
-  f.onload = enter >= 0 ? () => { f.blur(); f.focus() } : null
+  f.onload = enter >= 0 || e.data.held === true ?() => { f.blur(); f.focus() } : null
   f.srcdoc = doctype + HEAD + go + e.data.page.slice(doctype.length)
 })
 parent.postMessage({ slides: 1, ready: true }, '*')
