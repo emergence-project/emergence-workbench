@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { DocMovePlaces, DocMovePlan } from './api'
-import { becomes, libraryRows, MovePlanView, projectRows } from './MoveNote'
+import { libraryRows, MovePlanView, MoveRoute, projectRows } from './MoveNote'
 
 const places: DocMovePlaces = {
   here: { rid: '_library', group: 'math/graph' },
@@ -32,7 +32,7 @@ describe('노트 옮기기 창 (12/28 안 B)', () => {
       links: [{ rid: '_library', doc: 'a', title: 'Graph coloring' }, { rid: 'p', doc: 'b', title: '목록 색칠' }],
       pictures: [{ name: 'k4.svg', copy: true }], records: 2, breaks: [{ rid: '_library', doc: 'c', title: 'Euler formula', why: 'locked' }],
     }))
-    for (const s of ['Kempe 사슬', '개념노트가 이 프로젝트의 연구노트가 됩니다', '링크를 고칠 노트<span class="muted">2</span>', 'Graph coloring', '목록 색칠', 'k4.svg', '다른 노트도 써서 복사', '노트에 단 기록 2', 'Euler formula', '잠긴 노트라 고치지 않음']) expect(html).toContain(s)
+    for (const s of ['링크를 고칠 노트<span class="muted">2</span>', 'Graph coloring', '목록 색칠', 'k4.svg', '다른 노트도 써서 복사', '노트에 단 기록 2', 'Euler formula', '잠긴 노트라 고치지 않음']) expect(html).toContain(s)
   })
   it('옮기지 못하면 까닭만 보인다', () => {
     const html = draw(plan({ refuse: '같은 이름의 노트가 있습니다', records: 2 }))
@@ -40,8 +40,18 @@ describe('노트 옮기기 창 (12/28 안 B)', () => {
     expect(html).not.toContain('함께 옮기는 것')
   })
   it('같은 곳 안에서는 주제나 분류만 바뀐다고 알린다', () => {
-    expect(becomes('p', 'p')).toContain('주제만')
-    expect(becomes('_library', '_library')).toContain('분류만')
-    expect(becomes('p', '_library')).toContain('개념노트가 됩니다')
+    const within = (rid: string) => renderToStaticMarkup(<MovePlanView places={{ ...places, here: { rid, group: null } }} to={{ rid, group: 'x' }} plan={plan({})} />)
+    expect(within('p')).toContain('주제만')
+    expect(within('_library')).toContain('분류만')
+  })
+  it('맨 위에 어디의 무슨 노트가 어디의 무슨 노트가 되는지 두 방향 모두 보인다', () => {
+    const route = (from: string, to: string | null) => renderToStaticMarkup(<MoveRoute title="노트" places={{ ...places, here: { rid: from, group: null } }} to={to ? { rid: to, group: null } : null} />).split('mv-arrow')
+    const [now, after] = route('p', '_library')
+    expect(now).toContain('예제 프로젝트 › 주제 없음')
+    expect(now).toContain('연구노트 · 노트')
+    expect(after).toContain('지식 라이브러리 › 분류 없음')
+    expect(after).toContain('개념노트 · 노트')
+    expect(route('_library', 'p')[1]).toContain('연구노트 · 노트')
+    expect(route('_library', null)[1]).toContain('아래에서 옮길 곳을 고르세요')
   })
 })
