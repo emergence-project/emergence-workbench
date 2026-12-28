@@ -26,6 +26,7 @@ import { ownOutputs } from './agentOwnOutput.js'
 import { foldersAt, WallError, walls, type Wall } from './envFolders.js'
 import { AgentChatsFolders, codexEdited, codexSession } from './agentChatsFolders.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
+import { GhLimited } from './ghRest.js'
 import { RISK_KEY } from './highRisk.js'
 import { allowClose, closeFacts, PR_CLOSE, PR_CLOSE_KEY, type CloseFacts } from './prClose.js'
 import { unreadShape, weighCard } from './critical.js'
@@ -213,8 +214,11 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         // PR의 끝 커밋도 읽지 못하면(gh 오류) 허락할 커밋이 없으니 카드 없이 돌려보낸다 (합치지 않는다, 잠시 뒤 다시 부르게)
         let risk: ReturnType<NonNullable<PolicyCtx['mergeRisk']>>
         if (app?.risk && tool === `${MCP}${APP_MERGE}` && c.worktree && c.branch) {
-          try { risk = await app.risk(c.worktree, c.branch); if (risk) risk = { ...risk, clear: await this.specMerge(c, risk) } } catch {
-            this.push(c, { kind: 'blocked', at: now(), tool: APP_MERGE, reason: t('PR을 읽지 못해 합치지 않았습니다 (잠시 뒤 다시)', 'Could not read the pull request, so nothing was merged (try again in a moment)'), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
+          try { risk = await app.risk(c.worktree, c.branch); if (risk) risk = { ...risk, clear: await this.specMerge(c, risk) } } catch (e) {
+            // 호출 한도(REST도 참)면 그 까닭과 풀리는 때를 알린다 (12/28 피드백: 까닭이 없어 에이전트가 되풀이해 불렀다)
+            const limit = e instanceof GhLimited ? e.message : undefined
+            this.push(c, { kind: 'blocked', at: now(), tool: APP_MERGE, reason: limit ? t(`PR을 읽지 못해 합치지 않았습니다. ${limit}`, `Could not read the pull request, so nothing was merged. ${limit}`) : t('PR을 읽지 못해 합치지 않았습니다 (잠시 뒤 다시)', 'Could not read the pull request, so nothing was merged (try again in a moment)'),...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
+            if (limit) return { allow: false, message: `Nothing was merged: the app could not read this pull request, so it cannot tell whether it touches a high-risk area. ${limit}. Do not call app_merge again before that.` }
             return { allow: false, message: 'The app could not read this pull request from GitHub (gh failed), so it cannot tell whether it touches a high-risk area. Nothing was merged. Wait a moment and call app_merge again; if it keeps failing, tell the user.' }
           }
           if (off()) return { allow: false, message: 'The turn was stopped.' } // PR을 읽는 동안 멈췄다

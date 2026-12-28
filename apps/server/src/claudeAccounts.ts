@@ -348,7 +348,8 @@ export class ClaudeAccounts {
       if (code === 0) this.works(dir)
       // 만료된 계정은 이메일이 남아 있어 그것으로는 로그인됐는지 모른다
       if (code === 0 || (this.spec.read(this.home, dir).email && !this.read().accounts.find((a) => a.id === id)?.expired)) this.signing.delete(id)
-      else s.error = plain(out).trim().split('\n').at(-1)?.slice(0, 300) || t('로그인하지 못했습니다', 'Sign-in failed')
+      // 앱이 먼저 적은 까닭(10분 지남 · 실행 실패)은 CLI의 마지막 줄로 덮지 않는다
+      else s.error ??= plain(out).trim().split('\n').at(-1)?.slice(0, 300) || t('로그인하지 못했습니다', 'Sign-in failed')
     })
     // 10분 안에 끝나지 않으면 닫는다
     setTimeout(() => { if (this.signing.get(id) === s && proc.exitCode === null) { stopChild(proc); s.error = t('10분 안에 로그인하지 않아 닫았습니다', 'Closed after 10 minutes without sign-in') } }, 10 * 60_000).unref()

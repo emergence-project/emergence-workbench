@@ -103,6 +103,8 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 마지막으로 올린 시각 · 떨어진 검사 (화면에는 checksOf로) */
   ciSince?: string; ciFailed?: ChatChecks['failed']; /** 검사가 통과한 것을 본 때 (stalledWork.ts) */ ciPassed?: string
   /** 중앙 대화: 멈췄다고 이미 알린 것들 (stalledWork.ts Stall.sig). 앱을 다시 켜도 되풀이하지 않게 */ stallSeen?: string[]
+  /** 앱 고치기 대화: 마지막으로 판정까지 끝난 깊은 검토가 본 PR과 끝 커밋 (part = 전부 보지 못한 파일이 있음). 고위험 PR 알림의 글에만 쓴다: 합치기의 근거가 아니다 */
+  reviewed?: { pr: number; head: string; part?: true }
   /** 앱 고치기 · 피드백 대화: 끝나서 저절로 보관했는지 (한 번만. 사용자가 꺼내면 다시 넣지 않는다) */
   closed?: boolean
   /** 피드백 대화: 같은 항목을 이 대화에 다시 맡긴 시각 (코멘트마다 새 대화를 열지 않고 이어 쓴다. 이 시각 뒤의 글만 다시 맡긴다) */
