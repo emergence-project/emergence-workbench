@@ -3,7 +3,8 @@ import fs from 'node:fs'
 // 에이전트용 입구(MCP): 도구가 앱 서버 API를 거쳐 읽고, 서버가 꺼져 있으면 쓰지 않고 알린다
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import YAML from 'yaml'
 import { agentOf, claudeAccount, createMcpServer, INSTRUCTIONS, recordAuthor } from './mcp.js'
 import { app, R, repo, tmp, useSampleApp } from './testkit.js'
 import { buildApp } from './app.js'
@@ -108,6 +109,50 @@ describe('MCP 입구 (읽기)', () => {
     expect(await fill({ file: 'no/such.md', kind: 'theory' })).toContain('No note with file')
   })
 
+  it('concept_link는 개념노트 여러 개를 한 번에 잇고, 하나라도 없으면 아무것도 잇지 않는다 (12/28 피드백 21:39)', async () => {
+    // 예제 앱에는 라이브러리가 없어, 같은 저장소를 라이브러리와 함께 등록한 앱을 따로 띄운다
+    const lib = path.join(tmp, 'link-library'), configDir = path.join(tmp, 'link-config')
+    fs.mkdirSync(path.join(lib, 'concepts'), { recursive: true })
+    fs.mkdirSync(configDir)
+    fs.writeFileSync(path.join(configDir, 'config.yaml'), `library: ${lib}\nresearches: []\n`)
+    const own = buildApp({ configDir })
+    onTestFinished(() => own.close())
+    expect((await own.inject({ method: 'POST', url: '/api/researches', payload: { path: repo } })).statusCode).toBe(200)
+    const f = (async (input: string | URL, init?: RequestInit) => {
+      const u = new URL(String(input))
+      const res = await own.inject({ method: (init?.method ?? 'GET') as 'GET', url: u.pathname + u.search, ...(init?.body !== undefined && { payload: String(init.body), headers: { 'content-type': 'application/json' } }) })
+      return new Response(res.body, { status: res.statusCode, headers: { 'content-type': 'application/json' } })
+    }) as typeof fetch
+    const c = await connect(f)
+    const link = async (...ids: string[]) => textOf(await c.callTool({ name: 'concept_link', arguments: { project: 'sample-research', ids } }))
+    const make = async (title: string) => ((await own.inject({ method: 'POST', url: '/api/library/concepts', payload: { title } })).json() as { id: string }).id
+    const a = await make('Link alpha'), b = await make('Link beta')
+    const yaml = path.join(repo, 'workbench/research.yaml')
+    fs.appendFileSync(yaml, '# 남길 주석\n')
+    const before = fs.readFileSync(yaml, 'utf8')
+    const concepts = () => (YAML.parse(fs.readFileSync(yaml, 'utf8')) as { concepts?: string[] }).concepts ?? []
+    const was = concepts()
+
+    // 없는 것이 섞이면 있는 것도 잇지 않는다. 대소문자만 다른 이름도 없는 것이다
+    for (const bad of ['no-such-note', a.toLowerCase()]) {
+      const out = await link(a, bad)
+      expect(out).toContain(bad)
+      expect(fs.readFileSync(yaml, 'utf8')).toBe(before)
+    }
+    expect(await link(a, a)).toBe('Linked to the project: Link alpha')
+    expect(await link(a, b)).toBe('Linked to the project: Link beta\nAlready linked: Link alpha')
+    expect(concepts()).toEqual([...was, a, b])
+    const after = fs.readFileSync(yaml, 'utf8')
+    expect(after).toContain('# 남길 주석')
+    const rest = (s: string) => ({ ...(YAML.parse(s) as object), concepts: null })
+    expect(rest(after)).toEqual(rest(before))
+    // 이미 모두 이어져 있으면 파일을 쓰지 않는다
+    expect(await link(b)).toBe('Linked to the project: (none)\nAlready linked: Link beta')
+    expect(fs.readFileSync(yaml, 'utf8')).toBe(after)
+    const { uses } = (await own.inject({ url: `/api/concepts/${encodeURIComponent(b)}/usage` })).json() as { uses: { rid: string; linked: boolean }[] }
+    expect(uses).toEqual([expect.objectContaining({ rid: 'sample-research', linked: true })])
+  })
+
   it('주제에 넣어 폴더가 옮겨 가면 note_new · note_topics는 옮긴 뒤 경로를 주고, 옛 경로로 부른 note_read · note_edit는 지금 경로를 알린다 (피드백 12/28 02:22)', async () => {
     const f = (async (input: string | URL, init?: RequestInit) => {
       const u = new URL(String(input))
@@ -142,8 +187,8 @@ describe('MCP 입구 (읽기)', () => {
 
   it('쓰기 도구는 note_edit · note_new · concept_edit · concept_new · record_answer · record_add, 맡긴 일 task_add · task_report · task_checkpoint, 일지 journal_add, 달력 메모 day_memo_add · day_memo_edit, 작업물 output_add, 변경사항 기준을 옮기는 changes_since뿐이다 (피드백 도구는 앱 밖 입구 outside에만: mcpFeedback.test.ts)', async () => {
     const { tools } = await (await connect()).listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'app_version', 'changes_since', 'concept_edit', 'concept_new', 'concept_read', 'day_memo_add', 'day_memo_edit', 'day_memo_list', 'edit_review_list', 'journal_add', 'library_check', 'library_search', 'note_edit', 'note_info', 'note_list', 'note_new', 'note_read', 'note_search', 'note_topics', 'output_add', 'output_list', 'overview', 'paper_read', 'problem_brief', 'problem_exceptions', 'problem_read', 'problems', 'project_list', 'project_status', 'record_add', 'record_answer', 'record_list', 'record_read', 'rules', 'study_chapter', 'task_add', 'task_checkpoint', 'task_list', 'task_read', 'task_report', 'task_run_add', 'topic_new'])
-    for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['note_edit', 'note_new', 'topic_new', 'note_topics', 'note_info', 'concept_edit', 'concept_new', 'record_answer', 'record_add', 'output_add', 'task_add', 'task_report', 'task_run_add', 'task_checkpoint', 'journal_add', 'day_memo_add', 'day_memo_edit', 'changes_since', 'feedback_report'].includes(t.name))
+    expect(tools.map((t) => t.name).sort()).toEqual(['about', 'app_version', 'changes_since', 'concept_edit', 'concept_link', 'concept_new', 'concept_read', 'day_memo_add', 'day_memo_edit', 'day_memo_list', 'edit_review_list', 'journal_add', 'library_check', 'library_search', 'note_edit', 'note_info', 'note_list', 'note_new', 'note_read', 'note_search', 'note_topics', 'output_add', 'output_list', 'overview', 'paper_read', 'problem_brief', 'problem_exceptions', 'problem_read', 'problems', 'project_list', 'project_status', 'record_add', 'record_answer', 'record_list', 'record_read', 'rules', 'study_chapter', 'task_add', 'task_checkpoint', 'task_list', 'task_read', 'task_report', 'task_run_add', 'topic_new'])
+    for (const t of tools) expect(t.annotations?.readOnlyHint).toBe(!['note_edit', 'note_new', 'topic_new', 'note_topics', 'note_info', 'concept_link', 'concept_edit', 'concept_new', 'record_answer', 'record_add', 'output_add', 'task_add', 'task_report', 'task_run_add', 'task_checkpoint', 'journal_add', 'day_memo_add', 'day_memo_edit', 'changes_since', 'feedback_report'].includes(t.name))
   })
 
   it('output_add는 그림을 고치기 쉬운 tikz 원본으로 건네라고 알리고, output_list는 마지막 판을 누가 만들었는지 보인다 (명세 92 PR 3)', async () => {

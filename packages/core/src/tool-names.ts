@@ -118,6 +118,7 @@ const ACTS: Names = {
   memo_write: ['중앙 메모 적기', 'Write Central memo'],
   mockup_ask: ['시안 묻기', 'Ask about mockup'],
   concept_new: ['새 개념노트 만들기', 'Create concept note'],
+  concept_link: ['개념노트 연결하기', 'Link concept notes'],
   note_new: ['새 노트 만들기', 'Create note'],
   topic_new: ['새 주제 만들기', 'Create topic'],
   note_topics: ['노트 주제 정하기', 'Set note topics'],
