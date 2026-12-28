@@ -388,6 +388,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         session.last = Date.now()
         if (e.type === 'session') { this.sessionOpened(c, e, sandboxed && sandboxUp); continue }
         if (e.type === 'mark') { c.lastMark = e.uuid; continue }
+        if (e.type === 'notice') { this.push(c, { kind: 'notice', at: now(), text: e.text.slice(0, MAX_TEXT), ...(e.warn && { warn: true }) }); continue } // 답변도 차례도 아니다: 쉬는 대화를 도는 중으로 바꾸지 않는다
         // 도구 결과: 차례를 새로 열지 않는다 (차례가 끝난 뒤 오는 뒤의 결과도). 끊긴 뒤 다시 켜지면 done이 없는 명령만 「결과 모름」이다
         if (e.type === 'toolDone') { const s = running.get(e.id); if (s) { running.delete(e.id); s.done = true; if (logged.delete(e.id)) { Object.assign(s, boxedResult(e)); trimBoxed(c.items) } this.write(c) } continue }
         if (e.type === 'delta') { this.drafting(c, e.text); continue }

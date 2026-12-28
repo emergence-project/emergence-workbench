@@ -420,6 +420,8 @@ export const DEFAULT_SCREENS = [
   ['agent-codex-context', '#/agent/{done}', '컨텍스트 막대', '+이 대화 칸 버튼'],
   // Codex 대화의 /usage 카드 (12/28): Codex 계정의 요금제 · 한도 · 「이 대화」. 예제에는 Codex 로그인이 없어 shots.mjs가 카드를 더한다
   ['agent-codex-usage', '#/agent/{done}', '[data-ui="사용량"]:has-text("Codex")'],
+  // Codex 대화를 다시 열 때의 모델 경고 (12/28 피드백): 답변과 따로 옅은 한 줄. shots.mjs가 그 줄을 더한다
+  ['agent-codex-notice', '#/agent/{done}', '에이전트 프로그램 알림'],
   ['agent-central-more', '#/agent/{central}', '토론 기록 칸 버튼', '토론 기록 칸 버튼'],
   // 중앙 대화 머리줄 ⋯ (12/1 사용자 결정): 보관 대신 「새로 시작」 하나 (제목 바꾸기 · 새로 시작 · 삭제)
   ['agent-central-menu', '#/agent/{central}', '대화 더 보기 항목', '대화 더 보기'],

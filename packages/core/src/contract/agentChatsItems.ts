@@ -272,6 +272,11 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * trust · from = 좁힌 뒤 · 전의 권한 이름, off = 꺼진 자동 허용 칸. 화면은 옅은 한 줄로
    */
   z.object({ kind: z.literal('narrowed'), at: z.string(), trust: z.enum(['read', 'ask', 'plan', 'edit', 'auto']), from: z.enum(['read', 'ask', 'plan', 'edit', 'auto']), off: z.array(z.enum(['read', 'run', 'web'])).optional() }).strict(),
+  /**
+   * 에이전트 프로그램의 알림 (12/28 피드백: 다시 열 때의 모델 경고가 답변 첫 줄에 붙었다): 답변 글이 아니라 옅은 한 줄. 서버 agentAcp.ts가 낸다.
+   * warn = 경고 (없으면 알려 주는 말)
+   */
+  z.object({ kind: z.literal('notice'), at: z.string(), text: z.string(), warn: z.literal(true).optional() }).strict(),
   /** 앞 내용을 요약해 이어 감 (Claude Code의 맥락 줄이기). auto = 맥락이 커져 저절로, before · after = 줄이기 전후 맥락 토큰 */
   z.object({ kind: z.literal('compact'), at: z.string(), auto: z.boolean(), before: z.number(), after: z.number().optional() }).strict(),
   /** 에이전트가 생각한 것의 요약 (Claude Code의 생각 보기, 접어서 보인다) */

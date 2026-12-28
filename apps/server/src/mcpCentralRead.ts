@@ -101,6 +101,7 @@ function itemLine(i: ChatItem, last: boolean, { flat, cut } = SHORT): string | u
     case 'result': return `turn ${i.ok ? 'ended' : 'FAILED'}${i.seconds ? ` after ${Math.round(i.seconds / 60)}m` : ''}${i.spent !== undefined ? ` · $${i.spent.toFixed(2)}` : ''}`
     case 'interrupted': return `interrupted by app restart: ${i.tool} ${flat(i.command, 120)}`
     case 'error': return `error${i.crash ? ' (crash)' : ''}: ${flat(i.text, 400)}`
+    case 'notice': return `notice from the agent program${i.warn ? ' (warning)' : ''}: ${flat(i.text, 400)}`
     case 'compact': return `context compacted${i.auto ? ' (auto)' : ''}: ${i.before}${i.after ? ` → ${i.after}` : ''} tokens`
     case 'side': return `side question: ${flat(i.q, 200)}${i.answer ? ` → ${flat(i.answer, 300)}` : ''}`
     case 'review': return `review by ${i.by}: ${i.text ? flat(i.text, 600) : i.error ? `error ${flat(i.error, 200)}` : 'running'}`

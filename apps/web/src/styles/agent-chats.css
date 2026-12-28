@@ -93,6 +93,7 @@
 .ac-log-body.ac-think .memo-text { margin-top: 0; }
 
 .ac-note { display: flex; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-2); }
+.ac-note-lines { white-space: pre-line; min-width: 0; overflow-wrap: anywhere; }
 /* 부품 예외: 대부분 span · div 안내 글에 쓰는 클래스 */
 .ac-hint { font-size: var(--fs-xs); min-width: 0; }
 

@@ -201,6 +201,8 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'bypass': return <li className="ac-note" data-ui="우회 실행" title={when}><ToolName tool="Bash" /><span>{it.how === 'once' ? t('허락으로 우회 (한 번)', 'Bypassed with permission (once)') : t('허락으로 우회 (이 대화에서 늘)', 'Bypassed with permission (always in this conversation)')} · <code>{it.command}</code></span></li>
     case 'result': return <li className="ac-note muted" data-ui="차례 끝" title={resultTip(it)}>{resultLine(it)}</li>
     case 'error': return <li className="ac-note error-text" data-ui="대화 오류">! {it.text}</li>
+    // 에이전트 프로그램의 알림 (12/28): 답변과 따로 옅은 한 줄
+    case 'notice': return <li className="ac-note muted" data-ui="에이전트 프로그램 알림" title={when}><span className="ac-note-lines">{it.warn ? `${t('경고', 'Warning')} · ` : ''}{it.text}</span></li>
     // 앱이 다시 켜지며 결과 없이 끊긴 명령: 오류가 아니라 옅은 앱 줄 (11/30, 서버 agentInterrupted.ts)
     case 'interrupted': return <li className="ac-note muted" data-ui="끊긴 명령" title={when}><CutCommand it={it} /></li>
     case 'side': return (
