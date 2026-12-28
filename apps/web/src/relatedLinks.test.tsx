@@ -3,8 +3,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 vi.mock('./NoteHistory', () => ({ useNoteHistory: () => ({ on: false, picked: [] }), setNoteHistory: () => {} }))
+const seen = vi.hoisted(() => ({ asked: [] as unknown[][], chats: [] as unknown[], beside: [] as unknown[][], went: [] as unknown[] }))
+vi.mock('./AgentChatParts', async (orig) => ({ ...(await orig<object>()), useChatList: (...a: unknown[]) => { seen.asked.push(a); return { data: { chats: seen.chats } } } }))
+vi.mock('./agentPanelOpen', async (orig) => ({ ...(await orig<object>()), openChatInSidebar: (...a: unknown[]) => { seen.beside.push(a) } }))
+vi.mock('./router', async (orig) => ({ ...(await orig<object>()), go: (r: unknown) => { seen.went.push(r) } }))
 import type { Chat, ChatRow, NoteRow } from './api'
-import { changedIn, ChatLinksBody, chatsOfNote, notesOfChat, RelatedChats, type ChatLinks } from './RelatedLinks'
+import { changedIn, ChatLinksBody, chatsOfNote, notesOfChat, openRelatedChat, RelatedChats, useChatsOfNote, type ChatLinks } from './RelatedLinks'
 
 const note = (file: string, title: string) => ({ id: title, file, title }) as unknown as NoteRow
 const edit = (file: string, at: string) => ({ kind: 'edit', file, at, parts: [], added: 1, removed: 0 })
@@ -33,6 +37,34 @@ describe('이어진 것 찾기', () => {
     const file = 'concepts/planar-graph.md'
     const chats = [row('lib', '_library', [file], '2026-12-01'), row('central', '_central', [`_library:${file}`], '2026-12-02'), row('other', 'p', [file], '2026-12-03')]
     expect(chatsOfNote(chats, '_library', file).map((c) => c.id)).toEqual(['central', 'lib'])
+  })
+})
+
+describe('노트를 고친 대화를 찾고 여는 곳', () => {
+  const file = 'concepts/planar-graph.md'
+  const found = (rid: string, f: string) => {
+    let ids: string[] = []
+    const Probe = () => { ids = useChatsOfNote(rid, f).map((c) => c.id); return null }
+    renderToStaticMarkup(<Probe />)
+    return ids
+  }
+  it('라이브러리의 노트는 모든 곳의 대화에서, 프로젝트의 노트는 그 프로젝트의 대화에서 찾는다', () => {
+    seen.asked = []
+    seen.chats = [row('lib', '_library', [file], '2026-12-01'), row('central', '_central', [`_library:${file}`], '2026-12-02'), row('here', 'p', [A], '2026-12-03')]
+    expect(found('_library', file)).toEqual(['central', 'lib'])
+    expect(found('p', A)).toEqual(['here'])
+    expect(seen.asked).toEqual([[undefined, false], ['p', true]])
+  })
+  // rid = 옆에 있는 대화 칸의 프로젝트. 프로젝트에서 연 개념노트도 그 프로젝트다 (ConceptNoteSide.tsx)
+  it('그 칸이 보이는 프로젝트의 대화만 옆에서 열고, 다른 프로젝트 · 중앙 · 지식의 대화는 에이전트 화면에서 연다', () => {
+    seen.beside = []; seen.went = []
+    openRelatedChat('p', { id: 'mine', rid: 'p' })
+    openRelatedChat('_library', { id: 'lib', rid: '_library' })
+    expect(seen.beside).toEqual([['p', 'mine'], ['_library', 'lib']])
+    expect(seen.went).toEqual([])
+    for (const [here, rid] of [['p', 'q'], ['p', '_library'], ['p', '_central'], ['_library', 'p'], ['_library', '_central']] as const) openRelatedChat(here, { id: `${here}>${rid}`, rid })
+    expect(seen.beside).toHaveLength(2)
+    expect(seen.went).toEqual(['p>q', 'p>_library', 'p>_central', '_library>p', '_library>_central'].map((id) => ({ page: 'agent', id })))
   })
 })
 

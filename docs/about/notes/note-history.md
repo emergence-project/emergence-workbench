@@ -41,12 +41,13 @@ code:
 ### 지킬 것
 - 이력은 git 기록에서만 읽습니다. 따로 이력 파일을 쓰지 않습니다.
 ### 결정
-- **노트 이력에서 커밋을 고르면 바뀐 곳을 본문에 겹친다.** (2026-11-16)
+- **노트 이력을 시계로 열고, 커밋을 고르면 바뀐 곳을 본문에 겹친다.** (2026-11-16)
   - 출처: #442
 - **버전 기록은 「고친 때」를 눌러 열고, 시계 단추와 ⋯은 두지 않는다.** (2026-12-28)
   - 까닭: 날짜를 보고 「무엇이 바뀌었나」를 묻게 되므로 그 날짜가 여는 자리다. 노트의 이력은 버전 기록 하나면 된다.
   - 다시 볼 때: 「고친 때」가 눌리는 것인 줄 모를 때.
   - 출처: 피드백 2026-12-28 11:19, 사용자 대화
+  - 바꾼 것: 2026-11-16 결정의 여는 방법(시계). 커밋을 고르면 본문에 겹치는 것은 그대로입니다.
 - **노트 이력은 소개 이력과 같은 이력 카드를 쓴다.** (2026-12-01)
   - 출처: #913
 - **작은 실수는 에이전트가 바로 고치고 버전 기록에 이유를 남긴다. 확인한 노트와 잠긴 노트는 늘 제안만 한다.** (2026-12-25)
@@ -76,12 +77,13 @@ code:
 ### Keep
 - The history is read only from git. Do not write a separate history file.
 ### Decisions
-- **Selecting a commit in the note history paints its changes over the body.** (2026-11-16)
+- **Open the note history with the clock, and paint the changes of a selected commit over the body.** (2026-11-16)
   - Source: #442
 - **"Last changed" opens the version history; there is no clock button and no ⋯.** (2026-12-28)
   - Why: the date is where the user asks what changed, so the date opens it. The version history is the only history a note needs.
   - Revisit when: users do not notice that "Last changed" can be clicked.
   - Source: feedback 2026-12-28 11:19, conversation with the user
+  - Replaces: the way the 2026-11-16 decision opened it (the clock). Painting a selected commit over the body stays.
 - **The note history uses the same history cards as the About history.** (2026-12-01)
   - Source: #913
 - **An agent fixes a small mistake at once and leaves the reason in the version history. A reviewed or locked note only gets suggestions.** (2026-12-25)

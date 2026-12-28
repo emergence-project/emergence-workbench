@@ -25,10 +25,10 @@ import { Button, IconButton, TextButton } from './parts/Button'
  * 에이전트가 고친 곳은 진행 색을 옅게, 내가 고친 곳은 회색. 재료는 git 기록뿐이다(#419부터 에이전트 저장은 에이전트 이름으로 커밋).
  */
 
-/** 기본정보 「고친 때」의 값: 누르면 버전 기록이 열린다. 값이 없으면 undefined라 칸이 숨는다 */
+/** 기본정보 「고친 때」의 값: 누르면 버전 기록이 열린다. 마지막 고침을 모를 때(읽지 못함 · 아직 커밋 없음)도 여는 길은 남긴다 */
 export function changedLink(last: FileLastChange | null): ReactNode {
-  const text = lastChangeText(last)
-  return text && <TextButton inherit className="in-text" data-ui="버전 기록" data-tip={t('버전 기록', 'Version history')} onClick={() => setNoteHistory(true)}>{text}</TextButton>
+  const text = lastChangeText(last) ?? t('버전 기록 보기', 'View version history')
+  return <TextButton inherit className="in-text" data-ui="버전 기록" data-tip={t('버전 기록', 'Version history')} onClick={() => setNoteHistory(true)}>{text}</TextButton>
 }
 
 /** 버전 기록 단추: 시계 (소개의 정보 머리줄, AboutHistorySide.tsx) */

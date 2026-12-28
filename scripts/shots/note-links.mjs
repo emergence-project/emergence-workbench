@@ -90,6 +90,12 @@ async function infoViewsCase(name, hash) {
     assert(info > 0)
     assert.equal(await leftOf('links', '[data-ui="링크"] > *'), info, 'The links view starts at another left edge')
     assert.equal(await leftOf('cites', '[data-ui="인용한 논문"] > *'), info, 'The cited papers view starts at another left edge')
+    // 버전 기록은 「고친 때」로 열고 머리줄의 ×로 정보로 돌아간다 (12/28)
+    await leftOf('info', '[data-ui="기본정보"]')
+    await side.locator('[data-ui="고친 때"] [data-ui="버전 기록"]').click()
+    await side.locator('[data-ui="버전 기록 닫기"]').click()
+    await side.locator('[data-ui="기본정보"]').waitFor()
+    assert.equal(await side.locator('[data-ui="버전 기록 닫기"]').count(), 0, 'The version history stayed open')
     console.log(`PASS ${name}`)
   } catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
   finally { await context.close().catch(() => {}) }

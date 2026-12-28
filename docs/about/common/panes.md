@@ -90,7 +90,8 @@ code:
 - **노트의 링크와 인용한 논문을 레일의 단추로 두고, 연구노트 · 개념노트 · 문헌노트의 레일을 같게 한다.** (2026-12-28)
   - 까닭: 정보 머리줄 안의 보기 단추는 레일과 같은 일을 다른 자리에서 했다. 링크는 노트 사이를 오갈 때, 인용한 논문은 본문의 [1]을 누를 때 따로 쓰므로 둘로 나눈다.
   - 다시 볼 때: 레일의 단추가 많아 고르기 어려울 때.
-  - 출처: 피드백 2026-12-28 11:19, 사용자 결정 「나누자」
+  - 출처: 피드백 2026-12-28 11:19. 레일과 두 패널을 그린 시안(note-rail-cites)에서 「나. 나누기」를 고름(「나누자」)
+  - 바꾼 것: 2026-10-22 「오른쪽 사이드바를 정보 · 기록 · 에이전트 패널로 둔다」(#249)를 여기에 합쳤습니다. 세 패널은 그대로이고, 노트에는 링크와 인용한 논문 패널을 더했습니다.
 
 <!-- en -->
 - The middle can split in two: the **main pane** (the chosen screen) and the **side pane** (a PDF or paper to view alongside). The layout is remembered per project.
@@ -156,4 +157,5 @@ code:
 - **Links and Cited papers of a note are buttons on the rail, and the rail is the same for research notes, concept notes and literature notes.** (2026-12-28)
   - Why: the view buttons in the Info header did the same job as the rail in another place. Links are for moving between notes and cited papers are for a click on [1] in the body, so they are two panels.
   - Revisit when: the rail has too many buttons to choose from.
-  - Source: feedback 2026-12-28 11:19, the user's decision
+  - Source: feedback 2026-12-28 11:19. The user chose option B, "split", in the mockup that shows the rail and the two panels (note-rail-cites)
+  - Replaces: the 2026-10-22 decision "The right sidebar has Info, Records and Agent panels" (#249) is merged here. Those three panels stay, and notes get the Links and Cited papers panels too.
