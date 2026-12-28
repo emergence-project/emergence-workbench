@@ -99,12 +99,15 @@ export class AgentChats extends AgentChatsResume {
     if (st.auto && autoCustom({ write: c.write, mode: c.mode, auto: st.auto })) c.auto = { ...st.auto }
     startAccount(c, b.account, this.deps.accounts)
     // 올린 파일을 이 대화의 것으로 (chatUploads.ts). 파일이 없으면 대화를 만들지 않는다
-    if (this.deps.uploads) ({ m: b, prompt } = this.deps.uploads.take(c.id, b, prompt))
+    if (this.deps.uploads) ({ m: b, prompt } = this.deps.uploads.take(c.id, this.withPictures(c, b, true), prompt))
     this.chats.set(c.id, c)
     // 중앙이 연 하위 대화의 첫 지시는 중앙의 말이다 (11/30 「중앙이 전함」, agentRelay.ts). 피드백 대화의 첫 지시는 앱이 쓴 피드백 안내라 빼고
     if (!link.hold) this.start(c, link.parent && !link.feedback ? { ...b, relayed: true } : link.comment ? { ...b, comment: link.comment } : link.record ? { ...b, record: true } : link.typed ? { ...b, typed: true } : b, prompt) // hold: 만들어만 둔다 (주 대화)
     return wireOf(c)
   }
+
+  /** 보내는 말에 든 앱 그림의 경로를 그 대화가 읽는 경로로 (feedbackWaitChats.ts가 채운다). first = 대화의 첫 지시 */
+  protected withPictures<T extends { text: string; attach?: Attach[] }>(_c: Stored, m: T, _first = false): T { return m }
 
   /**
    * 이어서 지시. 에이전트가 열려 있으면 바로 넘긴다: 일하는 중이면 그 차례에 섞어 읽고(Claude Code처럼), 쉬는 중이면 새 차례를 연다.
@@ -115,7 +118,7 @@ export class AgentChats extends AgentChatsResume {
     // /usage는 앱이 직접 받는다 (11/30): Claude Code가 낸 결과는 대화에 보이지 않아(local_command_output) 에이전트에게 보내지 않는다
     if (prompt === undefined && USAGE_COMMAND.test(m.text.trim()) && this.deps.accounts?.claude) return this.usage(id)
     const c = this.must(id), s = this.sessions.get(id)
-    if (this.deps.uploads) ({ m, prompt } = this.deps.uploads.take(id, m, prompt))
+    if (this.deps.uploads) ({ m, prompt } = this.deps.uploads.take(id, this.withPictures(c, m), prompt))
     // 하위 대화의 차례를 누가 시작했나 (12/28): 앱 · 중앙 · 사용자의 말이 모두 지나는 여기서만 적는다
     if (c.parent) c.turnFrom = turnFromOf(c, m, !!s?.inbox.size || !!s?.unread?.().length)
     // 앱이 꺼져 답을 적지 못하고 끝난 기록 글: 새 차례의 다른 답이 달리지 않게 까닭을 적고 지운다 (agentOriginAsks.ts)
