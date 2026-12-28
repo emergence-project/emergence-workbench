@@ -9,15 +9,27 @@ const FILE = 'export-menu'
 const redrawn = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#fff"/><rect x="144" y="300" width="288" height="300" fill="#f00"/></svg>`
 const HTML = '<!doctype html><body style="margin:0;height:3000px;position:relative;background:#fff"><div style="position:absolute;left:144px;top:300px;width:288px;height:300px;background:#f00"></div></body>'
 
-/** 그림의 픽셀: 가운데 색과, 전체를 견줄 값 */
-const pixels = (img) => img.evaluate(async (el) => {
+/**
+ * 보이는 그림의 파일: 전체를 견줄 값. 화면에서 푼 픽셀로 견주지 않는다: CI에서 같은 그림의 픽셀이 열 때마다 달라
+ * 다시 그리지 않은 그림도 바뀌었다고 했다 (12/28)
+ */
+const fileOf = (img) => img.evaluate(async (el) => {
+  await el.decode()
+  const got = await fetch(el.currentSrc, { cache: 'no-store' })
+  if (!got.ok) throw new Error(`picture ${got.status}`)
+  const sum = await crypto.subtle.digest('SHA-256', await got.arrayBuffer())
+  return `${el.naturalWidth}x${el.naturalHeight} ${[...new Uint8Array(sum)].map((b) => b.toString(16).padStart(2, '0')).join('')}`
+})
+
+/** 그림 가운데의 색 */
+const middle = (img) => img.evaluate(async (el) => {
   await el.decode()
   const c = document.createElement('canvas')
   c.width = el.naturalWidth; c.height = el.naturalHeight
   const g = c.getContext('2d')
   if (!g) throw new Error('no canvas')
   g.drawImage(el, 0, 0)
-  return { mid: [...g.getImageData(c.width >> 1, c.height >> 1, 1, 1).data.slice(0, 3)], all: c.toDataURL() }
+  return [...g.getImageData(c.width >> 1, c.height >> 1, 1, 1).data.slice(0, 3)]
 })
 
 /**
@@ -92,8 +104,8 @@ export async function showCommentCrop(page, chat, en, mockups) {
   await count(3)
   const chips = await view.locator('.ac-crop').allInnerTexts()
   if (said.length !== 2 || !chips[1]?.includes('①') || !chips[2]?.includes('②')) throw new Error(`two areas in one message: ${JSON.stringify(chips)}`)
-  const before = await Promise.all([0, 1, 2].map((i) => pixels(crops.nth(i))))
-  if (new Set(before.map((p) => p.all)).size !== 3) throw new Error('different areas have the same picture')
+  const before = await Promise.all([0, 1, 2].map((i) => fileOf(crops.nth(i))))
+  if (new Set(before).size !== 3) throw new Error('different areas have the same picture')
 
   const svg = path.join(mockups, `${FILE}.svg`), html = path.join(mockups, `${FILE}.html`), first = fs.readFileSync(svg)
   try {
@@ -101,7 +113,10 @@ export async function showCommentCrop(page, chat, en, mockups) {
     fs.writeFileSync(svg, redrawn(1440, 3000)); fs.writeFileSync(html, HTML)
     await reopen()
     await count(3)
-    for (const [i, p] of before.entries()) if ((await pixels(crops.nth(i))).all !== p.all) throw new Error(`redrawing the mockup changed picture ${i + 1}`)
+    for (const [i, was] of before.entries()) {
+      const now = await fileOf(crops.nth(i))
+      if (now !== was) throw new Error(`redrawing the mockup changed picture ${i + 1}: ${was} → ${now}`)
+    }
     // 4. html 시안: 쪽과 비율이 같은 그림 파일의 같은 자리(붉은 칸)를 자른다. 비율이 다르면 칩만
     const red = async (h) => {
       // 틀이 먼저 붙고 쪽은 늦게 열린다: 쪽이 자리를 알릴 수 있을 때까지 기다린다
@@ -117,7 +132,7 @@ export async function showCommentCrop(page, chat, en, mockups) {
     }
     await red(3000)
     await count(4)
-    const { mid } = await pixels(crops.nth(3))
+    const mid = await middle(crops.nth(3))
     if (!(mid[0] > 200 && mid[1] < 60 && mid[2] < 60)) throw new Error(`the html area was cut elsewhere: ${mid}`)
     await reopen()
     await count(4)

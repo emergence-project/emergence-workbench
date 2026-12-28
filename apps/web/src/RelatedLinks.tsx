@@ -1,6 +1,6 @@
 /**
  * 대화와 노트를 서로 잇는 링크 목록 (12/28 사용자 승인 시안 related-notes 1안 「사슬 보기에」):
- * 노트의 링크 보기에는 그 노트를 고친 대화, 「이 대화」 칸의 링크 보기에는 그 대화가 고친 노트 · 그 대화의 작업 · 건넨 작업물.
+ * 노트의 링크 칸(LinkPane.tsx)에는 그 노트를 고친 대화, 「이 대화」 칸의 링크 보기에는 그 대화가 고친 노트 · 그 대화의 작업 · 건넨 작업물.
  * 새 기록을 두지 않는다: 고친 파일은 대화의 changed, 작업은 담당 대화(v2.chat), 작업물은 건넨 대화에서 찾는다.
  * 읽기만 한 노트는 적어 두는 곳이 없어 보이지 않는다
  */
@@ -22,6 +22,7 @@ import { LinkChip } from './parts/LinkChip'
 import { StatusDot } from './parts/StatusDot'
 import { scanTasks } from './projectQueries'
 import { qk } from './queries'
+import { go } from './router'
 import { store } from './store'
 import { TASK_DOT, TASK_STATE_LABEL } from './taskView'
 
@@ -60,15 +61,26 @@ export function notesOfChat(chat: Pick<Chat, 'rid' | 'changed' | 'items'>, notes
 
 // ---------- 노트 쪽 ----------
 
+/** 라이브러리의 글(개념노트)은 중앙 대화도 고친다: 모든 대화에서 찾는다 */
 export function useChatsOfNote(rid: string, file: string): ChatRow[] {
-  return chatsOfNote(useChatList(rid, true).data?.chats ?? [], rid, file)
+  const shared = rid === LIBRARY_RID
+  return chatsOfNote(useChatList(shared ? undefined : rid, !shared).data?.chats ?? [], rid, file)
 }
 
-/** 이 노트를 고친 대화. 누르면 노트 옆 오른쪽 사이드바에서 연다 */
+/**
+ * 이 노트를 고친 대화를 연다. rid = 노트 옆 오른쪽 사이드바에 있는 대화 칸의 프로젝트(프로젝트에서 연 개념노트면 그 프로젝트).
+ * 그 칸은 제 프로젝트의 대화만 보인다: 다른 프로젝트 · 중앙 · 지식의 대화는 에이전트 화면에서 연다
+ */
+export function openRelatedChat(rid: string, c: Pick<ChatRow, 'id' | 'rid'>): void {
+  if (c.rid === rid) openChatInSidebar(rid, c.id)
+  else go({ page: 'agent', id: c.id })
+}
+
+/** 이 노트를 고친 대화 목록 */
 export const RelatedChats = ({ rid, chats }: { rid: string; chats: ChatRow[] }) => <MoreList items={chats} empty={t('없음', 'None')} render={(c) => {
   const state = shownState(c)
   return <RelatedRow
-    chip={<LinkChip kind="agent" title={c.title} data-ui="관련 대화 링크" onClick={() => openChatInSidebar(rid, c.id)}>{c.title}</LinkChip>}
+    chip={<LinkChip kind="agent" title={c.title} data-ui="관련 대화 링크" onClick={(e) => { e.stopPropagation(); openRelatedChat(rid, c) }}>{c.title}</LinkChip>}
     meta={state === 'running' || state === 'waiting' || state === 'error' ? <ChatStateMark state={state} name={stateName(c)} label /> : relativeTime(Date.parse(c.updated))} />
 }} />
 export const RELATED_CHATS = { label: t('관련 대화', 'Related conversations'), hint: t('이 노트를 고친 대화', 'Conversations that changed this note'), ui: '관련 대화' }

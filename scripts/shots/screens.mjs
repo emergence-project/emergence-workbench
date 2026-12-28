@@ -242,9 +242,16 @@ export const DEFAULT_SCREENS = [
   ['agent-output-card', '#/agent/{done}', '대화 작업물'],
   // 카드를 누르면 화면을 옮기지 않고 그 대화를 옆에 둔 채 크게 (명세 124)
   ['agent-output-big', '#/agent/{done}', '크게 보기 본문', '[data-ui="대화 작업물"] [data-ui="작업물 카드"]'],
-  // 「이 대화」의 링크 보기 (12/28): 고친 노트와 건넨 작업물. 그 노트의 링크 보기에는 거꾸로 이 대화가 있다
+  // 「이 대화」의 링크 보기 (12/28): 고친 노트와 건넨 작업물. 그 노트의 링크 칸에는 거꾸로 이 대화가 있다
   ['agent-output-links', '#/agent/{done}', '관련 작업물', ['이 대화 칸 버튼', '이 대화 링크 보기']],
-  ['note-related-chats', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '관련 대화', ['[data-ui="오른쪽 레일"] button[data-mode="info"]', '링크 보기']],
+  ['note-related-chats', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '관련 대화', '[data-ui="오른쪽 레일"] button[data-mode="links"]'],
+  // 노트의 오른쪽 레일은 연구노트 · 개념노트 · 문헌노트가 같다 (12/28): 링크 칸과 인용한 논문 칸
+  ['concept-links', '#/r/{rid}/c/graph-coloring', '[data-ui="오른쪽 사이드바"] [data-ui="링크"]', '[data-ui="오른쪽 레일"] button[data-mode="links"]'],
+  ['concept-cites', '#/r/{rid}/c/graph-coloring', '[data-ui="오른쪽 사이드바"] [data-ui="인용한 논문"]', '[data-ui="오른쪽 레일"] button[data-mode="cites"]'],
+  ['paper-note-info', '#/r/{rid}/p/ipsumListColoringPlanar2015', '문헌노트 절', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
+  ['paper-note-links', '#/r/{rid}/p/ipsumListColoringPlanar2015', '[data-ui="오른쪽 사이드바"] [data-ui="링크"]', '[data-ui="오른쪽 레일"] button[data-mode="links"]'],
+  ['paper-note-cites', '#/r/{rid}/p/ipsumListColoringPlanar2015', '[data-ui="오른쪽 사이드바"] [data-ui="인용한 논문"]', '[data-ui="오른쪽 레일"] button[data-mode="cites"]'],
+  ['paper-note-records', '#/r/{rid}/p/ipsumListColoringPlanar2015', '문헌노트', '[data-ui="오른쪽 레일"] button[data-mode="records"]'],
   ['agent-answer-steps', '#/agent/{done}', '중간 보고', '과정 표시'],
   ['dark-agent-answer', '#/agent/{done}', '에이전트 답'],
   // 과정의 도구 줄까지 펼침: 도구가 하는 일의 이름 (12/27 시안 A, ToolName.tsx). 앞 그림이 펼쳐 둔 과정을 다시 접지 않게 닫힌 것만 누른다
@@ -852,8 +859,8 @@ export const DEFAULT_SCREENS = [
   ['figure-info-changed', '#/figures/open/{rid}%2Fwheel.svg', '그림 정보'],
   // 그 정리 하나의 버전 기록: 오른쪽 정보 칸에 이 블록을 고친 커밋만, 고른 커밋이 바꾼 글은 본문에
   ['note-blocks-history', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="이력 본문"] .nh-ins', ['[data-n="1"] [data-ui="블록 메뉴"]', '[data-ui="블록 버전 기록"]', '[data-ui="이력 커밋"]']],
-  // 노트 이력 (12/1 이력 카드): 정보 칸의 시계를 켜고 둘째 커밋(나와 에이전트가 두 절을 고침)을 고른 모습. 예제 노트를 이때 세 번 고쳐 커밋한다(changes.mjs)
-  ['note-history', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="노트 이력"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]', '+정보 칸 더 보기', '+버전 기록', '[data-ui="노트 이력"] [data-ui="이력 커밋"] >> nth=1']],
+  // 노트 이력 (12/1 이력 카드): 정보 칸의 「고친 때」를 누르고 둘째 커밋(나와 에이전트가 두 절을 고침)을 고른 모습. 예제 노트를 이때 세 번 고쳐 커밋한다(changes.mjs)
+  ['note-history', '#/r/{rid}/w/workbench%2Ftopics%2Fkempe%2Flist-coloring%2Fnote.md', '[data-ui="이력 본문"] .nh-ins', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]', '버전 기록', '[data-ui="노트 이력"] [data-ui="이력 커밋"] >> nth=1']],
   // 작업 문서 (명세 107): 형식 2 쓰기를 켠 예제의 작업들. 시안이 견주는 여덟 상태와 옛 형식의 읽기 화면, 정보 칸 · 맡은 대화 칸.
   // 스위치를 켜면 옛 형식 작업 화면이 바뀌므로 맨 끝에 둔다 (task-docs.mjs). 앞의 정보 칸은 끄고 시작한다
   ['task-doc-judge', '#/r/{rid}/k/{doc:judge}', '주장 카드'],

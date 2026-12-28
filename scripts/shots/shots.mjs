@@ -1654,8 +1654,8 @@ try {
       for (const o of shotOutputs) await fetch(`${base}api/researches/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(o.id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ baseHash: o.hash }) }).then((r) => { if (!r.ok) problems.push(`${name}: 건넨 작업물 ${o.id}를 지우지 못함 (${r.status})`) })
       shotOutputs = []
     }
-    // 링크 보기를 기억한 채 두면 뒤 화면의 정보 칸이 링크로 열린다: 두 화면의 보기를 잊고 새 문서로
-    if (name === 'agent-output-links' || name === 'note-related-chats') { await page.evaluate(() => { for (const k of ['rw-info-view', 'rw-chat-info-view']) localStorage.removeItem(k) }); await page.goto('about:blank') }
+    // 고른 칸(링크 · 인용한 논문 · 기록)과 「이 대화」의 보기는 기억된다: 뒤 화면이 처음 모습으로 열리게 잊고 새 문서로
+    if (['agent-output-links', 'note-related-chats', 'concept-links', 'concept-cites'].includes(name) || name.startsWith('paper-note-')) { await page.evaluate(() => { for (const k of ['rw-right-side', 'rw-chat-info-view']) localStorage.removeItem(k) }); await page.goto('about:blank') }
     if (name === 'outputs-delete') dropOutputTask()
     if (name.startsWith('agent-overwritten')) { dropWriteCopies(sandbox, researches[0]); await page.goto('about:blank') }
     // 누른 승인을 되돌린다 (뒤 화면의 피드백이 예제 그대로이게)

@@ -34,6 +34,7 @@ import { CC_COMMAND, promptFor, promptOf } from './agentPrompts.js'
 import { answerMockup, cancelMockupDelivery, closeMockups, deliverAfterCommand, takeMockupAnswers, undeliverDropped } from './agentMockupAsk.js'
 import { relayPrompt } from './agentRelay.js'
 import { turnFromOf } from './agentKidTurn.js'
+import { changedAfterRewind } from './agentItems.js'
 export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
 import { olderFile } from './agentChatOlder.js'
 import { packFile } from './agentTidy.js'
@@ -307,7 +308,7 @@ export class AgentChats extends AgentChatsResume {
     c.claims = []
     // 할 일도 그때의 것으로 (12/22): 남은 대화의 마지막 할 일, 없으면 비움
     c.todos = c.items.reduce<Todo[]>((last, x) => (x.kind === 'todos' ? x.todos : last), [])
-    c.changed = [...new Set(c.items.flatMap((x) => (x.kind === 'edit' ? [x.file] : [])))]
+    c.changed = changedAfterRewind(c)
     c.sessionId = pt.session
     c.resumeAt = pt.session ? pt.resumeAt : undefined
     c.lastMark = c.resumeAt
