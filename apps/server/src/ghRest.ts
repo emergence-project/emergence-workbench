@@ -92,6 +92,8 @@ export const prView = (gh: Gh, dir: string, number: number, fields: string): Pro
   })
 
 const Merged = z.object({ merged: z.literal(true), sha: z.string().min(1) })
+/** GitHub이 합칠 수 있는지 계산하는 중이라 REST로 합치지 않았다 */
+class Computing extends WorkbenchError {}
 const State = z.object({ head: z.object({ sha: z.string() }), mergeable_state: z.string().nullish() })
 /**
  * REST로 합치기 바로 앞: 합쳐도 되는 상태일 때만 지나간다. gh pr merge는 BLOCKED · BEHIND · DIRTY면 부르기 전에 스스로 멈추지만 REST의 PUT에는 그 멈춤이 없고,
@@ -102,7 +104,7 @@ async function restReady(gh: Gh, dir: string, number: number, head: string): Pro
   if (p.head.sha !== head) throw new WorkbenchError(409, t(`확인하는 사이에 PR이 바뀌어 합치지 않았습니다 (#${number}). 다시 부르세요`, `The pull request changed while it was being checked, so it was not merged (#${number}). Call again`))
   const s = p.mergeable_state ?? 'unknown'
   if (['clean', 'unstable', 'has_hooks'].includes(s)) return
-  if (s === 'unknown') throw new WorkbenchError(409, t(`GitHub이 PR을 합칠 수 있는지 아직 계산하는 중이라 합치지 않았습니다 (#${number}). 잠시 뒤 다시 부르세요`, `GitHub is still working out whether the pull request can be merged, so it was not merged (#${number}). Call again in a moment`))
+  if (s === 'unknown') throw new Computing(409, t(`GitHub이 PR을 합칠 수 있는지 아직 계산하는 중이라 합치지 않았습니다 (#${number}). 잠시 뒤 다시 부르세요`, `GitHub is still working out whether the pull request can be merged, so it was not merged (#${number}). Call again in a moment`))
   const why = s === 'blocked' ? t('main의 보호 규칙(필수 검사 · 검토)을 채우지 못함', 'the protection rules of main (required checks, reviews) are not met')
     : s === 'behind' ? t('브랜치가 main보다 뒤처짐', 'the branch is behind main')
       : s === 'dirty' ? t('main과 부딪힘', 'it conflicts with main')
@@ -125,24 +127,28 @@ export const squashMerge = (gh: Gh, dir: string, number: number, o: { subject: s
 const isBaseMoved = (e: unknown): boolean => /\bBase branch was modified\b/i.test(errText(e))
 /** 다시 합치기 전에 쉬는 시간(ms). 다 쓰면 GitHub의 오류를 그대로 던진다 */
 export const MERGE_WAITS: readonly number[] = [2000, 4000, 8000]
-const Again = z.object({ headRefOid: z.string(), mergeable: z.string() })
+const Again = z.object({ headRefOid: z.string(), mergeable: z.string(), mergeCommit: z.object({ oid: z.string() }).nullish() })
 /**
  * squashMerge와 같고, main이 바뀌었다는 거절에만 잠시 쉬고 다시 합친다 (12/28 피드백 「app_merge」: 충돌이 없어도 사용자가 같은 커밋의 카드에 다시 답해야 했다).
- * 다시 할 때마다 검사(ciOk)와 끝 커밋 · 충돌을 새로 읽는다. 하나라도 다르면 합치지 않는다. 허락한 커밋(head)만 합치는 것은 그대로다
+ * 다시 할 때마다 끝 커밋 · 충돌 · 검사(ciOk) · 보류와 승인 취소(still이 던진다)를 새로 본다. 하나라도 다르면 합치지 않는다. 허락한 커밋(head)만 합치는 것은 그대로다
  */
-export async function mergeSteady(gh: Gh, dir: string, number: number, o: Parameters<typeof squashMerge>[3], ciOk: () => Promise<boolean>): Promise<string | undefined> {
+export async function mergeSteady(gh: Gh, dir: string, number: number, o: Parameters<typeof squashMerge>[3], again: { ciOk: () => Promise<boolean>; still?: (() => void | Promise<void>) | undefined }): Promise<string | undefined> {
   for (let n = 0; ; n++) {
     try { return await squashMerge(gh, dir, number, o) } catch (e) {
       const wait = MERGE_WAITS[n]
-      if (!isBaseMoved(e) || wait === undefined) throw e
+      // 계산하는 중(Computing)은 main이 바뀐 뒤에 따라오는 것일 때만 더 기다린다
+      if (!(isBaseMoved(e) || (n > 0 && e instanceof Computing)) || wait === undefined) throw e
       await new Promise((r) => setTimeout(r, wait))
     }
     const stop = (ko: string, en: string) => new WorkbenchError(409, t(`합치는 순간 main이 바뀌었고, 다시 확인하니 ${ko} 합치지 않았습니다 (#${number})`, `main changed at the moment of the merge, and on checking again ${en}, so it was not merged (#${number})`))
-    if (!(await ciOk())) throw stop('CI가 통과한 상태가 아니라', 'CI is not green')
-    const v = Again.parse(await prView(gh, dir, number, 'headRefOid,mergeable'))
+    const v = Again.parse(await prView(gh, dir, number, 'headRefOid,mergeable,mergeCommit'))
     if (v.headRefOid !== o.head) throw stop('끝 커밋이 달라져', 'the last commit is different')
+    // 쉬는 사이 다른 곳(GitHub 화면)에서 같은 커밋을 이미 합쳤다
+    if (v.mergeCommit) return v.mergeCommit.oid
     // UNKNOWN은 main이 막 바뀌어 GitHub이 계산하는 중이다: 부딪히면 GitHub이 합치기를 거절한다
     if (v.mergeable === 'CONFLICTING') throw stop('main과 부딪혀', 'it conflicts with main')
+    if (!(await again.ciOk())) throw stop('CI가 통과한 상태가 아니라', 'CI is not green')
+    await again.still?.()
   }
 }
 

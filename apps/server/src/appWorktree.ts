@@ -90,7 +90,7 @@ export interface AppWork {
    * 앱이 연 초안은 풀고 합친다. 바뀐 파일이 없는 PR은 합치지 않는다 (명세 133 PR 4).
    * 고위험 영역을 고친 PR은 riskOk(사용자가 허락 카드에서 허락한 끝 커밋)가 지금 끝 커밋일 때만 합친다 (12/1, highRisk.ts mergeGuard): 합치는 모든 길이 여기를 지난다
    */
-  merge(dir: string, branch: string, o?: { riskOk?: string; keep?: Keep }): Promise<{ number: number; sha: string }>
+  merge(dir: string, branch: string, o?: { riskOk?: string; keep?: Keep; /** main이 바뀌어 다시 합치기 바로 앞마다 부른다. 그 사이 보류 · 승인 취소가 있으면 던진다 */ still?: () => void | Promise<void> }): Promise<{ number: number; sha: string }>
   /** 그 브랜치의 열린 PR이 사용자 승인이 있어야 합쳐지는 고위험 PR이면 그 까닭 (PR이 없거나 고위험이 아니면 없음). 묻는 카드와 알림이 쓴다 */
   risk?(dir: string, branch: string): Promise<MergeRisk | undefined>
   /** 그 브랜치의 PR이 main과 부딪혀 합칠 수 없는지 (모르면 false) */
@@ -472,7 +472,7 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       const lifted = (profile.highRisk || takenRecord(dir)) && await readyToMerge(ghRun, at(dir), dir, pr.number, v.head)
       // 확인한 뒤 누가 더 올렸으면 합치지 않는다 (--match-head-commit). 업데이트 이력은 커밋 제목을 읽으므로 한국어 제목 그대로
       let sha: string | undefined
-      try { sha = await mergeSteady(ghRun, at(dir), pr.number, { subject: `${words.title} (#${pr.number})`, body: words.body[1], head: v.head }, async () => (await this.checks(dir, branch)).ok) } catch (e) {
+      try { sha = await mergeSteady(ghRun, at(dir), pr.number, { subject: `${words.title} (#${pr.number})`, body: words.body[1], head: v.head }, { ciOk: async () => (await this.checks(dir, branch)).ok, still: o?.still }) } catch (e) {
         // 합치지 못했으면 푼 초안을 되돌린다: 다른 이가 다 된 것으로 보지 않게
         if (lifted) await ghRun(at(dir), ['pr', 'ready', String(pr.number), '--undo']).catch(() => undefined)
         throw e

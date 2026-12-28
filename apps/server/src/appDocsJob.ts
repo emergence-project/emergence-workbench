@@ -444,11 +444,15 @@ export function guardDocs(work: AppWork, held: (branch: string) => Promise<strin
     if (bad) throw new WorkbenchError(400, t(`앱만 적는 제목이나 기록이 있어 올리지 않았습니다: ${bad.slice(0, 200)}\n「앱 문서: 「」로 시작하는 제목과 「사용자가 확인한 조건」 · 「거둔 확인」 · 「맞음으로 확인된 조건」 · 「거둔 맞음」 · 「확인 못 함으로 남은 조건」 · 「거둔 확인 못 함」 · 「사용자가 저장한 칸」 · 「사용자가 승인한 칸」 · 「사용자가 바꾼 판단」 줄은 사용자가 앱에서 누른 것과 앱이 연 확인의 결과를 적는 자리입니다. 제목과 설명에서 빼고 다시 app_submit 하세요`, `Nothing was pushed, because the title or body has words only the app writes: ${bad.slice(0, 200)}\nA title that starts with "앱 문서: 「" and lines that start with "사용자가 확인한 조건", "거둔 확인", "맞음으로 확인된 조건", "거둔 맞음", "확인 못 함으로 남은 조건", "거둔 확인 못 함", "사용자가 저장한 칸", "사용자가 승인한 칸" or "사용자가 바꾼 판단" record what the user pressed in the app and the results of the checks the app opened. Remove them and call app_submit again`))
     return work.submit(dir, branch, o)
   }, async merge(dir, branch, o) {
-    const p = await held(branch)
-    if (p) throw new WorkbenchError(409, t(`사용자가 승인을 취소한 명세의 PR이라 합치지 않습니다: ${p}. 다시 승인한 뒤 합치세요`, `The user withdrew the approval of this spec, so its pull request is not merged: ${p}. Merge after it is approved again`))
+    const still = async () => {
+      const p = await held(branch)
+      if (p) throw new WorkbenchError(409, t(`사용자가 승인을 취소한 명세의 PR이라 합치지 않습니다: ${p}. 다시 승인한 뒤 합치세요`, `The user withdrew the approval of this spec, so its pull request is not merged: ${p}. Merge after it is approved again`))
+      await o?.still?.()
+    }
+    await still()
     const own = keep(branch)
     if (own?.byHand || (await work.openPrs?.() ?? []).some((x) => x.branch === branch && unlocks(x.title))) throw new WorkbenchError(409, t('잠금을 푸는 PR은 앱이 합치지 않습니다. 사용자가 GitHub에서 합칩니다', 'The app does not merge a pull request that unlocks a doc. The user merges it on GitHub'))
-    return work.merge(dir, branch, own ? { ...o, keep: own } : o)
+    return work.merge(dir, branch, { ...o, still, ...(own && { keep: own }) })
   } }
 }
 

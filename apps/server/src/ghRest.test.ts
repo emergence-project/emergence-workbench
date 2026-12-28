@@ -5,10 +5,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { writeTaken } from './appTake.js'
-import { appWorktrees, THIS_APP } from './appWorktree.js'
+import { guardDocs } from './appDocsJob.js'
+import { appWorktrees, sampleAppWork, THIS_APP } from './appWorktree.js'
 import { savedLine } from './approvedText.mjs'
 import { centralGh } from './centralGh.js'
-import { GhLimited, isGhLimit, MERGE_WAITS, orRest, prView, squashMerge } from './ghRest.js'
+import { GhLimited, isGhLimit, MERGE_WAITS, mergeSteady, orRest, prView, squashMerge } from './ghRest.js'
 
 const GRAPHQL = 'GraphQL: API rate limit already exceeded for user ID 1.'
 const REST = 'gh: API rate limit exceeded for user ID 1. (HTTP 403)'
@@ -166,8 +167,9 @@ describe('합치는 순간 main이 바뀌었을 때 (12/28 피드백 「app_merg
   beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout'] }) })
   afterEach(() => { vi.useRealTimers() })
   /** 가짜 gh: 합치기가 errors의 차례대로 실패하고 다 쓰면 합친다. after = 첫 합치기가 실패한 뒤의 PR */
-  function movedGh(errors: string[], after: { head?: string; mergeable?: string; check?: string } = {}) {
+  function movedGh(errors: string[], after: { head?: string; mergeable?: string; check?: string; merged?: boolean; still?: () => void } = {}) {
     const merges: string[][] = []
+    let merged = false
     const gh = async (_dir: string, args: string[]): Promise<string> => {
       const now = merges.length ? after : {}
       if (args[0] === 'api') return JSON.stringify([RISKY, null])
@@ -177,13 +179,14 @@ describe('합치는 순간 main이 바뀌었을 때 (12/28 피드백 「app_merg
         merges.push(args)
         const e = errors[merges.length - 1]
         if (e) throw fail(e)
+        merged = true
         return ''
       }
-      return JSON.stringify({ title: '고침', headRefOid: now.head ?? H1, changedFiles: 1, isDraft: false, isCrossRepository: false, mergeable: now.mergeable ?? 'MERGEABLE', mergeCommit: { oid: 'f'.repeat(40) } })
+      return JSON.stringify({ title: '고침', headRefOid: now.head ?? H1, changedFiles: 1, isDraft: false, isCrossRepository: false, mergeable: now.mergeable ?? 'MERGEABLE', mergeCommit: merged || now.merged ? { oid: 'f'.repeat(40) } : null })
     }
     const w = appWorktrees(none, none, undefined, { ...THIS_APP, ciPaths: undefined, testCheck: undefined }, gh)
     const merge = async () => {
-      const done = w.merge(none, 'claude/x', { riskOk: H1 }).catch((e: unknown) => e)
+      const done = w.merge(none, 'claude/x', { riskOk: H1, ...(after.still && { still: after.still }) }).catch((e: unknown) => e)
       await vi.runAllTimersAsync()
       return done
     }
@@ -205,6 +208,51 @@ describe('합치는 순간 main이 바뀌었을 때 (12/28 피드백 「app_merg
       expect(await f.merge(), why).toMatchObject({ status: 409, message: expect.stringContaining(why) })
       expect(f.merges, why).toHaveLength(1)
     }
+  })
+
+  it('쉬는 사이 보류 · 승인 취소가 걸리면 멈추고, 다른 곳에서 이미 합쳤으면 합친 것으로 답한다', async () => {
+    const f = movedGh([MOVED], { still: () => { throw new Error('보류함') } })
+    expect(await f.merge()).toMatchObject({ message: '보류함' })
+    expect(f.merges).toHaveLength(1)
+    const g = movedGh([MOVED], { merged: true })
+    expect(await g.merge()).toEqual({ number: 7, sha: 'f'.repeat(40) })
+    expect(g.merges).toHaveLength(1)
+    // 앱 문서의 관문: 처음에는 승인되어 있었고 다시 합치기 앞에 취소됨
+    let withdrawn: string | null = null
+    const asked = vi.fn()
+    const work = { ...sampleAppWork(none), merge: async (_d: string, _b: string, o?: { still?: () => void | Promise<void> }) => { await o?.still?.(); withdrawn = '명세'; await o?.still?.(); return { number: 7, sha: '' } } }
+    await expect(guardDocs(work, async () => withdrawn, () => undefined).merge('d', 'claude/x', { still: asked })).rejects.toThrow('승인을 취소한')
+    expect(asked).toHaveBeenCalled()
+  })
+
+  it('GraphQL 한도가 찬 REST의 길: 거절 뒤 GitHub이 계산하는 중(unknown)이면 더 기다렸다 합친다. 처음부터 unknown이면 전처럼 멈춘다', async () => {
+    const restGh = (states: string[]) => {
+      const puts: string[][] = []
+      const gh = async (_dir: string, args: string[]): Promise<string> => {
+        if (args[0] === 'pr') throw fail(GRAPHQL)
+        if (args.includes('PUT')) {
+          puts.push(args)
+          if (puts.length === 1) throw fail('gh: Base branch was modified. Review and try the merge again. (HTTP 405)')
+          return JSON.stringify({ sha: 'f'.repeat(40), merged: true })
+        }
+        // 다시 확인하는 읽기(prView)와 합치기 바로 앞의 읽기(restReady)가 같은 주소를 부른다
+        const state = states.length > 1 ? states.shift()! : states[0]!
+        return JSON.stringify({ title: '고침', body: null, draft: false, changed_files: 1, mergeable: null, mergeable_state: state, merged: false, merge_commit_sha: null, head: { sha: H1, repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } })
+      }
+      const run = async () => {
+        const done = mergeSteady(gh, none, 7, { subject: 's', head: H1 }, { ciOk: async () => true }).catch((e: unknown) => e)
+        await vi.runAllTimersAsync()
+        return done
+      }
+      return { puts, run }
+    }
+    const f = restGh(['clean', 'unknown', 'unknown', 'clean'])
+    expect(await f.run()).toBe('f'.repeat(40))
+    expect(f.puts).toHaveLength(2)
+    for (const p of f.puts) expect(p).toContain(`sha=${H1}`)
+    const g = restGh(['unknown'])
+    expect(await g.run()).toMatchObject({ status: 409, message: expect.stringContaining('잠시 뒤 다시') })
+    expect(g.puts).toEqual([])
   })
 
   it('계속 거절되면 세 번만 더 하고 GitHub의 오류를 던진다. 다른 거절은 다시 하지 않는다', async () => {

@@ -26,6 +26,8 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
   /** 합치기가 던지는 오류 */
   let refused: Error | undefined
   let checksDown = false
+  /** main이 바뀌어 다시 합치기 앞에서 쉬는 사이에 일어나는 일 */
+  let moved: (() => void) | undefined
   const said = (word: string) => chats.get(id).items.flatMap((i) => (i.kind === 'text' && i.text.includes(word) ? [i.text] : []))
   /** gh가 던지는 모양: message에는 명령 줄, stderr에는 GitHub의 말 */
   const ghError = (stderr: string) => Object.assign(new Error(`Command failed: gh pr merge 234 --squash\n${stderr}`), { stderr })
@@ -56,10 +58,10 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
       async prMerged() { asked.merged++; if (down) throw new Error('gh down'); return handMerged ? { number: 234, sha: 'byhand' } : undefined },
       async checks() { asked.checks++; if (checksDown) throw new Error('checks down'); return ci },
       async risk() { return risk },
-      async merge() { asked.merge++; if (refused) throw refused; return { number: 234, sha: 'abc1234def' } },
+      async merge(_d, _b, o) { asked.merge++; if (refused) throw refused; if (moved) { moved(); await o?.still?.() } return { number: 234, sha: 'abc1234def' } },
     }
     chats = new CentralChats({ dir: path.join(tmp, 'chats'), runner, limit: 2, project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {}, app, feedback: { dir: path.join(tmp, 'feedback'), claims: { taken: () => false, claim: async () => true, keep: async (keys) => { kept.push(keys); return keys.length } } }, settings: () => settings })
-    kept = []; work = undefined
+    kept = []; work = undefined; moved = undefined
     id =chats.handOff(NEW).id
     await idle()
   })
@@ -205,8 +207,14 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
     expect(asked.merge).toBe(0)
     expect(said('보류해')).toHaveLength(1)
     hold = undefined
+    // 합치는 사이(main이 바뀌어 다시 합치기 앞)에 보류가 걸리면 합치지 않는다 (12/28 독립 검토)
+    moved = () => { hold = '다시 봄' }
     await minutes(1)
     expect(asked.merge).toBe(1)
+    expect(chats.get(id).merged).toBeUndefined()
+    hold = undefined; moved = undefined
+    await minutes(1)
+    expect(chats.get(id).merged).toBe('abc1234def')
   })
 
   // 12/27 독립 검토: 앱이 저절로 합치지 않는 PR에 「합치지 못했습니다 · 직접 합쳐도 됩니다」가 가면 검토와 승인을 건너뛰라는 말이 된다
