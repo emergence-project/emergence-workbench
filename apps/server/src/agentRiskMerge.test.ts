@@ -432,6 +432,31 @@ describe('승인한 명세의 고위험 PR을 카드 없이 합치기 (12/26, sp
     expect(c.reviewed).toEqual({ pr: risk.number, head: H1 })
   })
 
+  // #1939와 함께: 끊긴 검토는 같은 볼 곳으로 startReview를 다시 지난다
+  it.each([[undefined, true], ['허락 판정', false]] as const)('앱이 다시 켜져 다시 돌린 검토도 끝나면 본 커밋을 적는다. 볼 곳을 정해 준 검토는 다시 돌려도 적지 않는다: %s', async (focus, written) => {
+    const { chats, id, dir } = await ready()
+    // 닫히는 중에 잘린 답이 와서 끊긴 검토로 파일에 남는다
+    answer = () => { chats.stopAll(); return '잘린 답' }
+    await chats.startReview({ id, ...(focus && { focus }) })
+    await new Promise((r) => setTimeout(r, 30))
+    answer = clean
+    move(H2)
+    const next = (await make(dir)).chats, inner = next as unknown as { reviews: Map<string, unknown> }
+    const c = raw(next, id) as unknown as { reviewed?: unknown }
+    expect(inner.reviews.has(id)).toBe(true)
+    expect(c.reviewed).toBeUndefined()
+    next.resumeRestarted()
+    await vi.waitFor(() => expect(inner.reviews.has(id)).toBe(false))
+    expect(c.reviewed).toEqual(written ? { pr: risk.number, head: H2 } : undefined)
+  })
+
+  it('검토하는 사이에 지운 대화의 파일을 되살리지 않는다', async () => {
+    const { chats, id, dir } = await ready()
+    answer = (o) => { chats.remove(id); return clean(o) }
+    await review(chats, id)
+    expect(fs.existsSync(path.join(dir, 'chats', `${id}.json`))).toBe(false)
+  })
+
   it('「묻기」 대화에서 카드로 허락한 합치기에는 카드로 묻지 않았다고 적지 않는다', async () => {
     const { chats, id } = await ready()
     await review(chats, id)
