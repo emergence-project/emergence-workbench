@@ -58,7 +58,8 @@ was: [project/suggestions]
 - 카드의 「노트에서 이 자리로」는 본문의 그 문단으로 갑니다. 그 노트가 열려 있지 않으면 엽니다. 본문에 자리가 없는 정보의 제안에는 이 버튼이 없습니다.
 - LaTeX 노트도 오른쪽 레일의 「수정 검토」 패널에서 같은 목록으로 정합니다. 바뀐 글은 LaTeX 원문 그대로 보이고, 본문(편집기)에는 표시를 두지 않습니다.
 - 기록 패널에는 제안 카드를 두지 않습니다. 그 고침을 한 대화의 기록에서 「고친 곳 검토」를 펼치면 기다리는 제안의 수와 수정 검토로 가는 링크가 보입니다.
-- 에이전트 패널의 대화에서 노트 고침 줄의 「고친 곳 검토」를 펼치면, 그 대화가 진행 중(보관하지 않은 대화. 쉬는 대화도 포함)일 때 판단 카드가 보여 대화에서 바로 답합니다. 보관한 대화(다른 컴퓨터의 대화 포함)에서는 카드 대신 「제안 n개가 기다립니다. 수정 검토에서 보기 ›」 한 줄이 보이고, 누르면 그 노트를 열고 오른쪽 「수정 검토」 칸의 그 제안으로 갑니다.
+- 차례가 끝난 고침은 답 아래 「노트 n」의 링크로 노트를 열어 정합니다(12/28, [에이전트 답 읽기](#/about/agents/chat-replies)). 도는 차례의 노트 고침 줄과 작은 실수의 제안 줄은 그대로 대화에 있습니다.
+- 에이전트 패널의 대화에서 그 노트 고침 줄의 「고친 곳 검토」를 펼치면, 그 대화가 진행 중(보관하지 않은 대화. 쉬는 대화도 포함)일 때 판단 카드가 보여 대화에서 바로 답합니다. 보관한 대화(다른 컴퓨터의 대화 포함)에서는 카드 대신 「제안 n개가 기다립니다. 수정 검토에서 보기 ›」 한 줄이 보이고, 누르면 그 노트를 열고 오른쪽 「수정 검토」 칸의 그 제안으로 갑니다.
 - 「승인」을 누르면 그때 파일에 들어갑니다(사용자의 커밋, 에이전트는 공동 작성자). 「거절」은 제안만 없애고, 파일은 그대로이며 이력에 남지 않습니다.
 - 여기부터는 에이전트 대화 안의 제안 카드에서 보낸 의견입니다. 「수정 검토」의 댓글은 위처럼 고른 대화가 받고, 맡을 시간의 한도가 없습니다(12/28).
 - 「의견 보내기」로 적어 보낸 의견은 그 제안을 만든 에이전트 대화로 갑니다. 입력란으로 보낸 말과 같은 길이라, 그 대화가 일하는 중이면 다음 차례에 읽고, 허락을 묻는 대화면 평소처럼 묻습니다.
@@ -122,6 +123,7 @@ was: [project/suggestions]
 - **「진행 중」은 보관하지 않은 대화다. 보관한 대화에서만 카드 대신 「수정 검토에서 보기 ›」 한 줄을 둔다.** (2026-12-09)
   - 까닭: 쉬는 대화도 이어 말할 수 있어 대화에서 바로 답하는 편이 낫다.
   - 출처: #925, 사용자 결정
+  - 바꾼 것: 12/28부터 끝난 차례의 노트 고침 줄은 답 아래 「노트 n」으로 모이므로, 이 결정은 남은 노트 고침 줄에만 쓰인다.
 - **맡을 시간은 늘 30분이다.** (2026-12-09)
   - 까닭: 제안마다 다른 시간을 정할 쓰임이 없었다.
   - 출처: #928, 사용자 결정
@@ -156,7 +158,8 @@ was: [project/suggestions]
 - "Go to this spot in the note" on a card goes to that paragraph in the body, and opens the note first when it is not open. The button is not there on a suggestion about note info, which has no place in the body.
 - LaTeX notes have the same list in the "Edit review" panel of the right rail. Changed text shows as LaTeX source, and the body (the editor) has no marks.
 - The Records panel has no suggestion cards. In the record of the conversation that made the change, "Review changes" shows how many suggestions wait and a link to edit review.
-- In a conversation in the agent panel, "Review changes" on a note-edit row shows the decision cards while that conversation is in progress (not archived, idle included), so the user answers right in the conversation. In an archived conversation (a conversation on another computer included) one line "Waiting: n suggestions. Open in edit review ›" replaces the cards, and it opens that note with the "Edit review" panel on the right at that suggestion.
+- Edits of a finished turn are decided in the note, opened from the "Notes n" links under the answer (12/28, [Reading agent answers](#/about/agents/chat-replies)). Note-edit rows of a running turn, and the row of a small fix that became a suggestion, stay in the conversation.
+- In a conversation in the agent panel, "Review changes" on such a note-edit row shows the decision cards while that conversation is in progress (not archived, idle included), so the user answers right in the conversation. In an archived conversation (a conversation on another computer included) one line "Waiting: n suggestions. Open in edit review ›" replaces the cards, and it opens that note with the "Edit review" panel on the right at that suggestion.
 - "Approve" puts the change into the file at that moment (the user's commit, with the agent as co-author). "Reject" removes only the suggestion. The file stays as it is, and nothing goes into the history.
 - From here on: comments sent from the suggestion card inside an agent conversation. A comment in "Edit review" goes to the picked conversation as above and has no time limit (12/28).
 - A comment the user writes with "Send comment" goes to the agent conversation that made the suggestion. It takes the same path as text sent from the input, so a conversation at work reads it on its next turn, and a conversation that asks permission asks as usual.
@@ -220,6 +223,7 @@ was: [project/suggestions]
 - **"In progress" means a conversation that is not archived. Only an archived conversation shows the line "Open in edit review ›" instead of cards.** (2026-12-09)
   - Why: an idle conversation can still be continued, so answering right there is better.
   - Source: #925, the user's decision
+  - Replaces: from 12/28 the note-edit rows of a finished turn gather into "Notes n" under the answer, so this decision covers only the rows that remain.
 - **The time to take a comment is always 30 minutes.** (2026-12-09)
   - Why: there was no use for a different time per suggestion.
   - Source: #928, the user's decision

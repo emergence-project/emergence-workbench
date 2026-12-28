@@ -91,9 +91,9 @@ export function CardAct({ icon, label, tip, className, ...rest }: Omit<ButtonHTM
   return <IconButton type="button" sm className={cx('kcard-do', className)} data-tip={tip ?? label} aria-label={label} {...rest}>{icon}<span className="kcard-do-name">{label}</span></IconButton>
 }
 
-/** 본문줄의 딸린 답: 글 바로 밑 「ㄴ」자 선 */
-export function CardThread({ children, ...rest }: HTMLAttributes<HTMLDivElement>) {
-  return <div className="kcard-thread" {...rest}>{children}</div>
+/** 본문줄의 딸린 답: 글 바로 밑 「ㄴ」자 선. 줄 하나가 여러 부품이면 .kcard-thread-row로 감싼다 */
+export function CardThread({ children, className, ...rest }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={cx('kcard-thread', className)} {...rest}>{children}</div>
 }
 
 /**

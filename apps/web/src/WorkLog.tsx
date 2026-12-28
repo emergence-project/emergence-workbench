@@ -3,7 +3,7 @@
 // 대화에는 그 자리에 작은 「과정 n」 한 줄만 남고, 누르면 로그의 그 줄로 간다(세부 패널이 없는 좁은 자리에서는 그 자리에서 펼친다).
 // 로그 줄의 번호를 누르면 대화의 그 자리로 돌아간다
 import { useState } from 'react'
-import { isReadTool } from '@rw/core'
+import { isReadTool, toolCode } from '@rw/core'
 import type { ChatItem } from './api'
 import { t } from './i18n'
 import { ToolName } from './ToolName'
@@ -23,10 +23,14 @@ export type LogEntry = { n: number; at: string; notes?: TextItem[] } & ({ kind: 
 export type EditItem = Extract<ChatItem, { kind: 'edit' }>
 /** 한 차례에 고친 파일 하나 (여러 번 고쳤으면 합친 것) */
 export type TurnEdit = { file: string; added: number; removed: number }
-/** 대화 본문의 줄: 과정(로그 from..to 번), 끝난 차례의 답 말풍선(마지막 도구 뒤의 글 모두 + 차례 끝 줄 + 고친 파일), 답 없이 끝난 차례의 고친 파일, 끊긴 차례의 안내 말풍선(stopped: 끊기기 전 과정 + 안내 + 고친 파일), 그 밖의 한 줄 */
+/** 한 차례에 고친 노트 하나 (12/28 피드백 「ㄴ 노트 n」). rid가 없으면 그 대화의 프로젝트 */
+export type TurnNote = { kind: 'note'; file: string; rid?: string } | { kind: 'concept'; id: string }
+/** 한 차례가 고친 것: 앱 고치기 대화는 파일(edits), 그 밖의 대화는 노트(notes) */
+type TurnWork = { edits?: TurnEdit[]; notes?: TurnNote[] }
+/** 대화 본문의 줄: 과정(로그 from..to 번), 끝난 차례의 답 말풍선(마지막 도구 뒤의 글 모두 + 차례 끝 줄 + 고친 것), 답 없이 끝난 차례의 고친 것, 끊긴 차례의 안내 말풍선(stopped: 끊기기 전 과정 + 안내 + 고친 파일), 그 밖의 한 줄 */
 export type Block = { kind: 'proc'; from: number; to: number }
-  | { kind: 'answer'; item: TextItem; texts: TextItem[]; result?: ResultItem; edits?: TurnEdit[] }
-  | { kind: 'edits'; edits: TurnEdit[] }
+  | { kind: 'answer'; item: TextItem; texts: TextItem[]; result?: ResultItem } & TurnWork
+  | { kind: 'edits' } & TurnWork
   | { kind: 'stopped'; notices: Notice[]; proc?: { from: number; to: number }; edits?: TurnEdit[] }
   | { kind: 'one'; item: Exclude<ChatItem, { kind: 'step' | 'think' }> }
 /** 차례를 끊은 안내: 멈춤 · 재시작 · 오류의 글과, 그때 끊긴 명령 */
@@ -66,6 +70,28 @@ function byFile(edits: EditItem[]): TurnEdit[] {
   return [...files.values()]
 }
 
+/** 대화 줄로 남길 고침: 작은 실수(명세 136)와 명령으로 고친 파일은 모으지 않는다 */
+const isNoteEdit = (it: ChatItem): it is EditItem => it.kind === 'edit' && !it.small && !it.via
+
+/**
+ * 한 차례에 고친 노트를 하나씩 (처음 고친 차례대로). 개념노트의 고침은 고친 줄이 없어 도구 줄(concept_edit)에서 찾고,
+ * 다른 프로젝트의 노트는 도구 줄의 「<프로젝트> · <파일>」에서 프로젝트를 찾는다 (서버 agentPolicy.ts의 describeStep)
+ */
+function notesOf(turn: ChatItem[], refused: ReadonlySet<string>): TurnNote[] {
+  const out = new Map<string, TurnNote>()
+  const homes = new Map<string, string>()
+  for (const it of turn) {
+    if (it.kind !== 'step' || toolCode(it.tool) !== 'note_edit') continue
+    const at = it.summary.indexOf(' · ')
+    if (at > 0 && !it.summary.slice(0, at).includes('/')) homes.set(it.summary.slice(at + 3), it.summary.slice(0, at))
+  }
+  for (const it of turn) {
+    if (isNoteEdit(it)) { const rid = homes.get(it.file); out.set(`n:${it.file}`, { kind: 'note', file: it.file, ...(rid && { rid }) }) }
+    else if (it.kind === 'step' && toolCode(it.tool) === 'concept_edit' && it.summary && !(it.call && refused.has(it.call))) out.set(`c:${it.summary}`, { kind: 'concept', id: it.summary })
+  }
+  return [...out.values()]
+}
+
 /**
  * 차례 끝 줄(result) 없이 끊긴 차례의 끝 자리(그 바로 뒤 줄의 번호)와 끊은 안내 (12/27 피드백: 끊긴 차례의 고침이 다음 차례의 답에 붙었다).
  * 끊겼다고 보는 때: 다음 차례의 말 바로 앞에 안내가 있거나, 그 말이 차례를 연 말(point)일 때, 그리고 쉬는 대화(live 아님)의 끝.
@@ -93,33 +119,44 @@ function stoppedTurns(items: ChatItem[], live: boolean): Map<number, Notice[]> {
  * 대화 줄을 본문(blocks)과 작업 로그(log)로 나눈다. 할 일 줄 · 기다리는 지시는 입력란 위에 따로 보이므로 둘 다에서 뺀다.
  * foldEdits(앱 고치기 대화, 12/26 사용자 결정): 끝난 차례의 고친 파일 줄을 본문에서 빼어 그 차례의 답 아래 「ㄴ 변경사항 n」 하나로 모은다.
  * 끊긴 차례는 끊기기 전 과정 · 안내 · 고친 파일을 안내 말풍선 하나로 묶는다 (12/27 사용자 결정).
- * 도는 차례(live)의 줄은 그대로 둔다. 연구 대화의 노트 고침 줄은 그 자리에서 검토하는 줄이라 모으지 않는다
+ * 그 밖의 대화는 끝난 차례의 노트 고침 줄을 그 차례의 답 아래 「ㄴ 노트 n」 하나로 모은다 (12/28 피드백, 검토는 노트에서).
+ * 도는 차례(live)의 줄은 그대로 둔다
  */
 export function chatLog(items: ChatItem[], foldEdits = false, live = true): { blocks: Block[]; log: LogEntry[] } {
   const blocks: Block[] = []
   const log: LogEntry[] = []
   const roles = textRoles(items)
-  const stops = foldEdits ? stoppedTurns(items, live) : new Map<number, Notice[]>()
+  // 끊긴 차례를 말풍선 하나로 묶는 것은 앱 고치기 대화만. 그 밖의 대화는 안내를 줄로 두고 고친 노트만 모은다
+  const stops = new Map([...stoppedTurns(items, live)].map(([end, notices]) => [end, foldEdits ? notices : []] as const))
   const cut = new Set<ChatItem>([...stops.values()].flat())
-  const lastEnd = foldEdits ? Math.max(items.map((x) => x.kind).lastIndexOf('result'), ...stops.keys()) : -1
+  const lastEnd = Math.max(items.map((x) => x.kind).lastIndexOf('result'), ...stops.keys())
+  const refused = new Set(items.flatMap((x) => (x.kind === 'blocked' && x.call ? [x.call] : [])))
   let edits: EditItem[] = []
+  let from = 0
+  /** items[from, end)의 차례가 고친 것을 꺼낸다 */
+  const take = (end: number): TurnWork | undefined => {
+    const files = byFile(edits), notes = foldEdits ? [] : notesOf(items.slice(from, end), refused)
+    edits = []; from = end
+    return files.length ? { edits: files } : notes.length ? { notes } : undefined
+  }
   let answer: Extract<Block, { kind: 'answer' }> | null = null
   const close = (at: string) => { const last = log[log.length - 1]; if (last?.kind === 'steps' && !last.until) last.until = at }
-  const stop = (notices: Notice[] | undefined) => {
+  const stop = (end: number) => {
+    const notices = stops.get(end)
     if (!notices) return
-    const turnEdits = edits.length ? byFile(edits) : undefined
-    edits = []
+    const work = take(end)
     if (notices[0]) {
       close(notices[0].at)
       const last = blocks[blocks.length - 1]
       if (last?.kind === 'proc') blocks.pop()
-      blocks.push({ kind: 'stopped', notices, ...(last?.kind === 'proc' && { proc: { from: last.from, to: last.to } }), ...(turnEdits && { edits: turnEdits }) })
-    } else if (turnEdits) blocks.push({ kind: 'edits', edits: turnEdits })
+      blocks.push({ kind: 'stopped', notices, ...(last?.kind === 'proc' && { proc: { from: last.from, to: last.to } }), ...(work?.edits && { edits: work.edits }) })
+    } else if (work) blocks.push({ kind: 'edits', ...work })
   }
   for (const [i, it] of items.entries()) {
-    stop(stops.get(i))
+    stop(i)
     if (it.kind === 'todos' || cut.has(it) || (it.kind === 'user' && it.queued)) continue
-    if (it.kind === 'edit' && i < lastEnd) { edits.push(it); continue }
+    if (it.kind === 'edit' && i < lastEnd && foldEdits) { edits.push(it); continue }
+    if (isNoteEdit(it) && i < lastEnd) continue
     const lastBlock = blocks[blocks.length - 1], lastLog = log[log.length - 1]
     const role = roles.get(it)
     if (it.kind === 'step' || it.kind === 'think' || role === 'note') {
@@ -143,14 +180,13 @@ export function chatLog(items: ChatItem[], foldEdits = false, live = true): { bl
       continue
     }
     // 차례 끝 줄은 그 차례의 답 말풍선 아래 한 줄로 합친다 (답이 없는 차례는 지금처럼 따로)
-    const turnEdits = it.kind === 'result' && edits.length ? byFile(edits) : undefined
-    if (it.kind === 'result') edits = []
-    if (it.kind === 'result' && answer) { answer.result = it; if (turnEdits) answer.edits = turnEdits; answer = null; continue }
+    const work = it.kind === 'result' ? take(i) : undefined
+    if (it.kind === 'result' && answer) { answer.result = it; Object.assign(answer, work); answer = null; continue }
     if (it.kind === 'result' || (it.kind === 'user' && !it.auto)) answer = null
     blocks.push({ kind: 'one', item: it })
-    if (turnEdits) blocks.push({ kind: 'edits', edits: turnEdits })
+    if (work) blocks.push({ kind: 'edits', ...work })
   }
-  stop(stops.get(items.length))
+  stop(items.length)
   return { blocks, log }
 }
 
