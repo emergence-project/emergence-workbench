@@ -753,6 +753,8 @@ export const DEFAULT_SCREENS = [
   // 연 논문 (11/29 「논문 정리를 기록으로」): 오른쪽 레일의 기록 칸에 11/28 기록 카드 (쪽은 카드의 「어디」), 정보는 레일의 ⓘ
   ['paper-open', '#/papers/open/doeStructurePlanar2004', '작은 기록 카드', '[data-ui="오른쪽 레일"] button[data-mode="records"]'],
   ['paper-open-info', '#/papers/open/doeStructurePlanar2004', '[data-ui="논문 열기 오른쪽"] .pl-rs-body', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
+  // PDF가 없는 논문을 열면 PDF 자리에 「받아서 보기」 (12/28 피드백)
+  ['paper-open-nopdf', '#/papers/open/ipsumListColoringPlanar2015', '논문 PDF 없음'],
   ['paper-read', '#/papers/read/0000.10001', 'PDF'],
   ['paper-read-doi', '#/papers/read/10.0000%2Fexample.2026.022', '넣기 전 논문'],
   ['paper-open-paint', '#/papers/open/doeStructurePlanar2004', '칠한 곳 메뉴', '![data-ui="PDF"] .pdf-paint'],

@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PaperRow } from './api'
 import { loadAbstract, WAIT, watchAbstract } from './abstractPeek'
-import { fetchAndRead, PaperAbstract, readAct } from './PaperAbstract'
+import { fetchAndRead, PaperAbstract, PaperNoPdf, readAct } from './PaperAbstract'
 
 const row = (x: Partial<PaperRow>): PaperRow => ({ key: 'k', subjects: [], subjectsHash: 'h', type: 'article', kind: 'paper', title: '예제', authors: [], projects: [], autoProjects: [], pdf: { where: 'none' }, comments: 0, waiting: 0, answered: 0, added: 0, ...x })
 const draw = (p: PaperRow, opened = false) => renderToStaticMarkup(<PaperAbstract paper={p} opened={opened} onSaved={() => undefined} onFetched={() => undefined} />)
@@ -57,6 +57,15 @@ describe('본문 버튼 (명세 153)', () => {
     expect(html.indexOf('읽을 초록')).toBeLessThan(html.indexOf('받아서 보기'))
     expect(draw(p, true)).toContain('읽을 초록')
     expect(draw(p, true)).not.toContain('본문 보기')
+  })
+  it('연 논문에 PDF가 없으면 PDF 자리에 「받아서 보기」, arXiv 번호가 없으면 PDF를 넣는 길 (12/28)', () => {
+    const empty = (p: PaperRow) => renderToStaticMarkup(<PaperNoPdf paper={p} onSaved={() => undefined} onFetched={() => undefined} />)
+    expect(empty(row({ eprint: '0000.00008' }))).toContain('>받아서 보기</button>')
+    const none = empty(row({}))
+    expect(none).not.toContain('<button')
+    expect(none).toContain('arXiv 찾기')
+    expect(none).toContain('<code>k.pdf</code>')
+    expect(empty(row({ kind: 'book' }))).not.toContain('arXiv 찾기')
   })
 
   const run = async (add: () => Promise<{ pdf?: string; pdfError?: string }>, here = true) => {
