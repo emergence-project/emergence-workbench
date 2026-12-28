@@ -27,6 +27,8 @@ import { texPackagesShot, texShot } from './tex.mjs'
 import { showOlder } from './chat-older.mjs'
 import { seedChatRecords } from './chat-records.mjs'
 import { showStopped } from './chat-stopped.mjs'
+import { bareIcons } from './icon-lines.mjs'
+import { seedPartRecord } from './record-part.mjs'
 import { showCommentCrop } from './comment-crop.mjs'
 import { showCloud } from './cloud-chat.mjs'
 import { emptyTurnLists, failTurnLists, unreadProblem, unreadRefusal } from './turns-empty.mjs'
@@ -440,6 +442,8 @@ try {
       }
     }
     // 대화 안 작업물 카드 (12/8): 끝난 대화({done})가 그림 · 표 둘을 건넨 것으로 한다. 예제 실행기는 output_add를 부르지 않아 앱 API로 그 대화 이름으로 건네고, 찍은 뒤 지운다(아래)
+    if (name === 'records-part' || name === 'feedback-gallery-folded') await page.goto('about:blank')
+    if (name === 'records-part') await seedPartRecord(base, rid, options.lang === 'en').catch((e) => problems.push(`${name}: ${e.message}`))
     if (name === 'agent-records') {
       shotRecords = await seedChatRecords(base, rid, options.lang === 'en').catch((e) => { problems.push(`${name}: ${e.message}`); return null })
       // 앞 화면이 받아 둔 기록 목록이 남지 않게 새로 연다
@@ -1515,6 +1519,7 @@ try {
       await page.locator('.tip-layer').filter({ visible: true }).waitFor({ timeout: 5_000 }).catch(() => problems.push(`${name}: 툴팁이 뜨지 않음`))
     }
     if (name === 'subjects-papers-cards-phone' && await page.evaluate(() => [...document.querySelectorAll('.pl-cards, .pl-cards *')].some((el) => el.getBoundingClientRect().right > window.innerWidth + 1))) problems.push(`${name}: 카드나 칩이 옆으로 넘친다`)
+    for (const at of await bareIcons(page)) problems.push(`${name}: 아이콘이 선 없이 검게 채워짐 (${at}의 svg에 fill · stroke가 없음)`)
     await page.screenshot({ path: path.join(out, `${name}.png`) })
     // 칸보다 긴 내용 (12/6 사용자 결정 「더 보기로 통일」): 접힌 위젯은 내리지 않고, 잘린 것이 있으면 머리줄에 「더 보기」가 있다.
     // 찍은 뒤에 본다(펴면 화면이 내려가 그림이 바뀐다). 첫 「더 보기」를 눌러 펴면 그 위젯만 칸 안에서 내리고(끝에서 페이지로 넘기지 않음) 머리줄은 내리는 상자 밖이다. 다시 눌러 접는다
@@ -1732,6 +1737,7 @@ try {
       if (name !== 'phone-app-link-page' && await phone.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)) problems.push(`${name}: 화면이 아래로 넘친다`)
       if (name.endsWith('-unread')) { const why = await unreadProblem(phone, name, options.lang === 'en'); if (why) problems.push(`${name}: ${why}`) }
       else if (refill) await phone.locator('.ph-empty').waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 빈 목록의 글이 없음`))
+      for (const at of await bareIcons(phone)) problems.push(`${name}: 아이콘이 선 없이 검게 채워짐 (${at}의 svg에 fill · stroke가 없음)`)
       await phone.screenshot({ path: path.join(out, `${name}.png`) })
       if (refill) await refill()
       if (name === 'phone-agent-handed' || name.startsWith('phone-app-link-')) { await phone.unrouteAll({ behavior: 'ignoreErrors' }); await phone.goto('about:blank') }
