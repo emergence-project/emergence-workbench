@@ -39,7 +39,7 @@ code:
 ### 중단 조건
 - 사용자가 노트 없는 링크를 손으로 고치는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 잠긴 노트와 프로젝트 노트는 그대로 둡니다.
+- 이 화면은 잠긴 노트와 프로젝트 노트를 고치지 않습니다. 노트를 옮기거나 프로젝트 노트의 제목을 바꿀 때는 앱이 프로젝트 노트의 링크도 고칩니다(「노트 옮기기」 절, 12/28).
 - 확인한 노트는 본문이 바뀌므로 다시 확인할 것이 됩니다.
 - 화면을 연 뒤 다른 곳에서 바뀐 노트가 있으면 아무것도 바꾸지 않습니다.
 ### 결정
@@ -69,7 +69,7 @@ code:
 ### Stop when
 - The user decides that it is better to fix links without a note by hand.
 ### Keep
-- Locked notes and project notes are left as they are.
+- This screen does not change locked notes or project notes. When a note moves or a project note gets a new title, the app also fixes the links in project notes (see "Moving notes", 12/28).
 - A reviewed note needs review again, because its body changes.
 - If a note changed elsewhere after the screen opened, nothing is changed.
 ### Decisions

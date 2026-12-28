@@ -144,7 +144,7 @@ export interface WriteRequest {
    * 주지 않으면 가리지 않고 바로 쓴다
    */
   mine?: Set<string> | null
-  /** 의견을 받아 이 대화가 다시 쓰는 제안 (개념노트의 새 글은 이름이 바뀌어 와도 그 제안을 갈음한다) */
+  /** 의견을 받아 이 대화가 다시 쓰는 제안: 다른 대화가 만든 것이어도 갈음한다 (개념노트의 새 글은 이름이 바뀌어 와도) */
   revising?: string[]
 }
 
@@ -275,7 +275,13 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
     suggest.push((d) => {
       // 같은 문단에 다시 온 제안은 앞의 것을 갈음하되 id는 그대로 둔다 (12/1: 의견을 받은 대화가 같은 도구로 다시 써도 같은 카드가 새 글로 바뀐다)
       // 새 문단만 넣는 제안은 다른 대화의 제안과 서로 갈음하지 않는다 (12/27 사용자 결정, replaces)
-      const same = (x: Suggestion) => x.key === key && !x.add && hold.held.some((h) => replaces({ ...h, chat: req.chat }, x))
+      // 이 대화가 댓글을 받아 다시 쓰는 제안은 다른 대화가 만들었어도 갈음한다 (12/28: 옛 제안과 새 제안이 함께 남아, 둘 다 승인하면 같은 글이 두 번 들어갔다)
+      const revised = (d.suggestions ?? []).filter((x) => x.key === key && !x.add && !!req.revising?.includes(x.id))
+      const same = (x: Suggestion) => x.key === key && !x.add && hold.held.some((h) => {
+        const asked = revised.filter((r) => r.before === h.before)
+        // 다시 쓰는 제안이 있으면 그것만 갈음한다: 같은 자리에 넣자고 한 다른 새 문단은 남는다
+        return asked.includes(x) || (!(asked.length && addsOnly(x)) && replaces({ ...h, chat: req.chat }, x))
+      })
       const was = (d.suggestions ?? []).filter(same), kept = (d.suggestions ?? []).filter((x) => !same(x))
       replaced += was.filter((x) => addsOnly(x) && !hold.held.some((h) => h.before === x.before && h.after === x.after)).length
       // 같은 순간에 온 두 대화의 제안이 같은 id를 받지 않게 한다: 승인 · 거절은 id로 한다

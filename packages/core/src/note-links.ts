@@ -3,6 +3,7 @@
  * 상대 경로는 그 노트의 폴더에서 풀고, 앱 주소(#/r/…)는 노트 · 작업 · 개념노트의 것만 읽는다.
  */
 import { sameNoteFile } from './comment-target.js'
+import { topicKey } from './topic-key.js'
 
 export type NoteLinkTarget =
   | { kind: 'note'; rid: string; file: string }
@@ -53,6 +54,52 @@ export function appLinkTarget(to: string): NoteLinkTarget | undefined {
 }
 
 const LINK = /(!?)\[(?:[^[\]\\]|\\.|\[[^[\]]*\])*\]\(\s*(?:<([^<>\n]*)>|((?:[^\s()\\]|\\.|\([^\s()]*\))+))(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)/g
+
+/** [[폴더/이름.md]]의 이름 */
+export const linkName = (name: string): string => (name.trim().split('/').pop() ?? '').replace(/\.md$/, '')
+/** 프로젝트 안에서 [[이름]]이 가리키는 노트: 제목이 폴더 이름(id)보다 먼저, 같으면 목록의 앞 노트 (서버 noteList.ts noteLinks와 같다) */
+export function nameMap<T extends { title: string; id: string }>(notes: readonly T[]): Map<string, T> {
+  const out = new Map<string, T>()
+  for (const key of [(n: T) => topicKey(n.title), (n: T) => topicKey(n.id)]) for (const n of notes) { const k = key(n); if (k && !out.has(k)) out.set(k, n) }
+  return out
+}
+/** 그 프로젝트에서 이 노트에 닿는 이름. 제목이 다른 노트에 가려지거나 링크에 쓸 수 없는 글자가 있으면 폴더 이름, 그것도 안 되면 null */
+export const nameOf = <T extends { title: string; id: string }>(names: Map<string, T>, note: T): string | null =>
+  [note.title, note.id].find((n) => !/[|#[\]\n/^]/.test(n) && names.get(topicKey(n)) === note) ?? null
+
+/** 링크로 읽지 않는 곳: 코드 블록 · 숨긴 메모 · `코드` */
+const SKIP = /^( {0,3})(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\2[`~]*[ \t]*$|(?![\s\S]))|<!--[\s\S]*?-->|(`+)(?!`)[^\n]*?[^`\n]\3(?!`)/gm
+const WIKI = /(!?)\[\[([^\]|#\n]+)(#[^\]|\n]*)?(?:\|([^\]\n]*))?\]\]/g
+const HREF = /(!?)(\[(?:[^[\]\\]|\\.|\[[^[\]]*\])*\]\(\s*)(?:<([^<>\n]*)>|((?:[^\s()\\]|\\.|\([^\s()]*\))+))/g
+
+/** 노트에 적힌 [[이름#절|보이는 글]] 하나. embed면 ![[…]] */
+export interface WikiLink { embed: boolean; name: string; section: string; alias?: string }
+/** 링크 하나를 바꿀 글. null이면 그대로 둔다 */
+export interface LinkRewrite {
+  wiki(link: WikiLink): string | null
+  /** 주소만 바꾼다. image면 ![설명](주소) */
+  href(to: string, image: boolean): string | null
+}
+
+/** 앱 주소의 한 칸. 괄호도 바꿔 [이름](주소) 안에서 끊기지 않게 한다 */
+const addressPart = (s: string) => encodeURIComponent(s).replace(/[()]/g, (c) => (c === '(' ? '%28' : '%29'))
+/** 노트 · 작업 · 파일의 앱 주소 (모양은 web router.ts의 href, 읽기는 appLinkTarget) */
+export const appAddressOf = (to: NoteLinkTarget): string => to.kind === 'concept' ? `#/library/t/${addressPart(to.id)}`
+  : `#/r/${addressPart(to.rid)}/${to.kind === 'note' ? `w/${addressPart(to.file)}` : to.kind === 'task' ? `k/${addressPart(to.task)}` : `f/${addressPart(to.path)}`}`
+
+/** Markdown 본문(머리말을 뺀 글)의 링크를 바꾼다. 나머지 글자는 그대로다. 코드와 숨긴 메모 안은 건드리지 않는다 */
+export function rewriteNoteLinks(body: string, to: LinkRewrite): string {
+  const part = (s: string) => s
+    .replace(WIKI, (all, bang: string, name: string, section: string | undefined, alias: string | undefined) =>
+      to.wiki({ embed: !!bang, name: name.trim(), section: section?.trim() ?? '', ...(alias?.trim() && { alias }) }) ?? all)
+    .replace(HREF, (all, bang: string, head: string, angled: string | undefined, plain: string | undefined) => {
+      const next = to.href(angled ?? plain ?? '', !!bang)
+      return next === null ? all : `${bang}${head}${/[\s()]/.test(next) ? `<${next}>` : next}`
+    })
+  let out = '', at = 0
+  for (const m of body.matchAll(SKIP)) { out += part(body.slice(at, m.index)) + m[0]; at = m.index + m[0].length }
+  return out + part(body.slice(at))
+}
 
 /** Markdown 글의 [이름](주소) 주소들, 나온 순서. 그림과 코드 · 숨긴 메모 안의 것은 뺀다 */
 export function markdownHrefs(text: string): string[] {

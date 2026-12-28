@@ -1,13 +1,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { conceptIdOfFile, LIBRARY_RID, topicKey } from '@rw/core'
-import type { DocReviewChoice, DocSearchHit, DocTrashed, NoteDoc } from '@rw/core/contract/docs'
+import type { DocHeadSaved, DocReviewChoice, DocSearchHit, DocTrashed, NoteDoc } from '@rw/core/contract/docs'
 import { bodyHits } from './bodyHits.js'
 import type { ConceptIndex } from './conceptIndex.js'
 import { libraryRel } from './conceptFiles.js'
 import { MEMO_SUFFIX, conceptTitleOf, isRecord, noteFile, patchFrontmatter, readConceptMd, retitleConcept, reviewOf, setReview, splitFrontmatter, writeConceptBody } from './conceptNotes.js'
 import { hashOf, writeAtomic } from './fsutil.js'
-import { listNotes, noteBodies, noteBody, noteLinks, notesLinkingName, writeNoteHead } from './noteList.js'
+import { changesOf, undoOfWrites } from './fileChanges.js'
+import { listNotes, lockedTitleLinks, noteBodies, noteBody, noteLinks, notesLinkingName, writeNoteHead } from './noteList.js'
+import { collectWrites } from './writeLog.js'
 import { listTrash, listTrashIn, restoreFiles, restoreNote, trashFiles, trashNote } from './noteTrash.js'
 import type { Registry } from './registry.js'
 import { ConflictError, WorkbenchError, assertRealInside, type Workbench } from './workbench.js'
@@ -123,6 +125,16 @@ export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: D
     ...(patch.review !== undefined && { review: patch.review }),
   }, baseHash)
   return readDoc(place, rid, next.file)
+}
+
+/** 프로젝트 노트의 제목 바꾸기: 그 제목으로 이은 링크도 함께 고치고(noteTitleLinks.ts), 고친 수와 되돌리기 표를 준다 */
+export function renameProjectNote(place: DocPlace, rid: string, doc: string, patch: DocHeadPatch & { title: string }, baseHash: string): DocHeadSaved {
+  const wb = place.wbOf(rid), { row } = mdNote(wb, doc)
+  const locked = lockedTitleLinks(wb, row.file, patch.title)
+  const { result, writes } = collectWrites(() => patchDocHead(place, rid, doc, patch, baseHash)), changes = changesOf(writes)
+  if (result.title === row.title || !changes) return result
+  const names = new Map(listNotes(wb).map((r) => [path.join(wb.repo, r.file), r.title]))
+  return { ...result, relinked: { changed: changes.filter((c) => c.file.endsWith('.md')).length, locked, undo: undoOfWrites(changes, { rid, doc }, result.title, names) } }
 }
 
 /** 이 노트를 [[링크]]한 노트 수: 개념노트는 다른 개념노트와 모든 프로젝트 노트, 프로젝트 노트는 그 프로젝트의 노트 (지우기 전에 보인다) */

@@ -25,6 +25,7 @@
 //   - side-chats.mjs: 오른쪽 에이전트 칸의 찾기가 모든 곳의 대화와 보관함을 제목과 글로 찾고, 다른 곳의 대화가 화면을 옮기지 않고 그 칸에서 열리는지 (12/28)
 //   - task-doc-check.mjs: 작업 문서(명세 107)에서 1절 확인 · 판정 · 의견 · 닫기가 저장되고, 부딪히면 적은 글이 남는지. 예제의 형식 2 쓰기를 켜므로 맨 끝에 둔다
 //   - verification-check.mjs: 기계 검증(명세 123)의 세부정보에서 한 판정과 작업에서 한 판정이 서로 보이는지, 노트의 블록 띠에 상태가 보이는지. 확장을 켜므로 맨 끝
+//   - paper-cards.mjs: 논문 카드의 「묶지 않음」이 다시 열어도 남고, 「＋ 분류」로 붙인 논문이 그 분야로 옮겨 가고, 폰 폭에서 카드와 칩이 넘치지 않는지 (명세 153, 12/28). 분류가 있는 예제로 서버를 따로 켠다
 //   실패한 사례는 그 순간의 그림을 shots/<검사 이름>/<사례>.png에 남긴다. 사례 하나만: RW_TEST_CASE=<사례 이름>.
 //   pnpm shots와 같게: 화면을 먼저 빌드하고(SHOTS_SKIP_BUILD=1이면 건너뜀), 브라우저는 CHROMIUM_PATH, 실제 저장소 · ~/.config는 쓰지 않는다.
 import { spawn } from 'node:child_process'
@@ -51,33 +52,40 @@ if (await fetch(base).then(() => true, () => false)) {
   process.exit(1)
 }
 if (!process.env.SHOTS_SKIP_BUILD && await run('pnpm', ['--filter', '@rw/web', 'build']) !== 0) process.exit(1)
-const sandbox = sampleDir(root, 'browser')
-fs.rmSync(sandbox, { recursive: true, force: true })
-const server = spawn(process.execPath, serverArgs(root), {
-  cwd: root, stdio: ['ignore', 'inherit', 'inherit'],
-  env: { ...process.env, ...launcherEnv(root), ...boxedServerEnv(isBoxed()),RW_SANDBOX: '1', RW_SANDBOX_DIR: sandbox, RW_STATIC: '1', RW_PORT: String(port) },
-})
-let code = 1
-try {
-  let up = false
-  for (let i = 0; i < 100 && !up; i++) {
-    up = await fetch(`${base}api/researches`).then((r) => r.ok, () => false)
-    if (!up) await new Promise((r) => setTimeout(r, 300))
-  }
-  if (!up) console.error(`${base} 이 30초 안에 켜지지 않았습니다`)
-  else {
-    // edit-groups는 승인한 글을 노트에 남기므로, 같은 고침을 넣는 comment-chat을 그 앞에 둔다.
-    // 앞 검사가 실패해도 뒤 검사까지 돌려 한 번에 다 본다. RW_TEST_CASE로 고른 사례가 없는 검사는 건너뛴다
-    code = 0
-    for (const name of ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'chat-links', 'first-run', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'side-chats', 'task-doc-check', 'verification-check']) {
-      const file = path.join(root, `scripts/shots/${name}.mjs`)
-      if (process.env.RW_TEST_CASE && !fs.readFileSync(file, 'utf8').includes(process.env.RW_TEST_CASE.replace(/^concept-/, ''))) continue
-      console.log(`\n▶ ${name}`)
-      if (await run(process.execPath, [file, base]) !== 0) code = 1
+
+/** 새 예제로 서버를 켜고 검사를 차례로 돌린 뒤 끈다. 모두 통과하면 true. 앞 검사가 실패해도 뒤 검사까지 돌려 한 번에 다 본다 */
+async function check(sample, env, names) {
+  const files = names.map((name) => ({ name, file: path.join(root, `scripts/shots/${name}.mjs`) }))
+    // RW_TEST_CASE로 고른 사례가 없는 검사는 건너뛴다. 남은 검사가 없으면 서버도 켜지 않는다
+    .filter(({ file }) => !process.env.RW_TEST_CASE || fs.readFileSync(file, 'utf8').includes(process.env.RW_TEST_CASE.replace(/^concept-/, '')))
+  if (!files.length) return true
+  const sandbox = sampleDir(root, sample)
+  fs.rmSync(sandbox, { recursive: true, force: true })
+  const server = spawn(process.execPath, serverArgs(root), {
+    cwd: root, stdio: ['ignore', 'inherit', 'inherit'],
+    env: { ...process.env, ...launcherEnv(root), ...boxedServerEnv(isBoxed()), RW_SANDBOX: '1', RW_SANDBOX_DIR: sandbox, RW_STATIC: '1', RW_PORT: String(port), ...env },
+  })
+  try {
+    let up = false
+    for (let i = 0; i < 100 && !up; i++) {
+      up = await fetch(`${base}api/researches`).then((r) => r.ok, () => false)
+      if (!up) await new Promise((r) => setTimeout(r, 300))
     }
+    if (!up) { console.error(`${base} 이 30초 안에 켜지지 않았습니다`); return false }
+    let ok = true
+    for (const { name, file } of files) {
+      console.log(`\n▶ ${name}`)
+      if (await run(process.execPath, [file, base]) !== 0) ok = false
+    }
+    return ok
+  } finally {
+    // 서버가 내려간 뒤에 끝낸다: 바로 다시 켤 때 "이미 서버가 떠 있습니다"에 걸리지 않게 (5초 넘게 버티면 그냥 끝낸다)
+    await new Promise((r) => { server.once('exit', r); server.kill(); setTimeout(r, 5000).unref() })
   }
-} finally {
-  // 서버가 내려간 뒤에 끝낸다: 바로 다시 돌릴 때 "이미 서버가 떠 있습니다"에 걸리지 않게 (5초 넘게 버티면 그냥 끝낸다)
-  await new Promise((r) => { server.once('exit', r); server.kill(); setTimeout(r, 5000).unref() })
 }
-process.exit(code)
+
+// edit-groups는 승인한 글을 노트에 남기므로, 같은 고침을 넣는 comment-chat을 그 앞에 둔다
+const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'chat-links', 'first-run', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'side-chats', 'task-doc-check', 'verification-check'])
+// 분류가 있는 라이브러리의 예제: 기본 예제에는 분류가 없다
+const subjects = await check('browser-subjects', { RW_SUBJECTS_FIXTURE: '1' }, ['paper-cards'])
+process.exit(main && subjects ? 0 : 1)

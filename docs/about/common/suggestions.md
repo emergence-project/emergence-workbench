@@ -42,7 +42,7 @@ was: [project/suggestions]
 - 오른쪽 레일의 「수정 검토」 패널은 그 문서에서 정할 것을 한 목록으로 보입니다. 아직 넣지 않은 제안과, 에이전트가 이미 노트에 쓴 고침이 모두 「제안 n」입니다. 이미 쓴 것에는 「노트에 반영됨」 태그가 붙습니다. 레일의 주황 수는 이 목록의 제안 수입니다.
 - 이 패널이 열려 있는 동안 읽는 본문에 뺀 글(분홍 취소선)과 넣은 글(초록)이 제자리에 보이고, 그 뒤에 「제안 n」 태그가 붙습니다. 절반 넘게 바뀐 문단은 이전 문단과 새 문단을 위아래로 보입니다. 지운 문단은 있던 자리에 취소선으로 보입니다. 패널을 닫으면 본문에는 지금 파일의 글만 있습니다.
 - 번호는 본문의 차례이고, 본문의 태그와 패널이 같습니다. 본문의 바뀐 글이나 태그를 누르면 패널의 그 제안으로 가고, 패널의 제안을 누르면 본문이 그 자리로 갑니다.
-- 패널의 제안에는 바뀐 낱말만 보입니다. 에이전트의 이유가 첫 댓글이고, 주고받은 말은 그 아래 「ㄴ」로 이어집니다. 끝의 「에이전트에게 답하기」에 묻거나 고칠 점을 적습니다. 본문에서 자리를 찾지 못한 제안은 그렇다고 적고 이전 글과 새 글을 모두 보입니다.
+- 패널의 제안에는 바뀐 낱말만 보입니다. 절반 넘게 바뀐 문단은 이전 글과 새 글을 위아래로 끝까지 보입니다. 길어도 자르지 않습니다(12/28). 에이전트의 이유가 첫 댓글이고, 주고받은 말은 그 아래 「ㄴ」로 이어집니다. 끝의 「에이전트에게 답하기」에 묻거나 고칠 점을 적습니다. 본문에서 자리를 찾지 못한 제안은 그렇다고 적고 이전 글과 새 글을 모두 보입니다.
 - 버튼은 어느 제안이나 댓글 · 수정 · 거절 · 승인 차례입니다. 「수정」은 새 글을 직접 고쳐 승인합니다. 이미 노트에 쓴 고침을 거절하면 그 부분이 수정 전 글로 돌아갑니다.
 - 「에이전트에게 답하기」 칸에는 댓글을 받을 대화가 늘 보입니다(12/28). 처음 값은 이 노트를 만든 대화입니다. 그 대화가 없거나 지워졌으면 이 노트의 댓글로 연 대화, 그것도 없으면 주 대화가 받습니다. 주 대화가 일하는 중이거나 아직 열지 않았으면 새 대화가 받습니다. 만든 대화가 보관돼 있을 때도 같습니다. 만든 대화가 아닌 까닭은 칸 아래 한 줄로 보입니다. 앱은 12/28부터 새 노트를 만든 대화를 이 컴퓨터의 앱 설정 폴더에 적습니다. 그 전의 노트는 만든 대화가 없는 노트로 다룹니다.
 - 받을 대화를 누르면 보관하지 않은 모든 대화에서 찾아 고릅니다. 「새 대화」를 고르면 모델도 고릅니다. 고른 것은 그 댓글 하나에만 쓰입니다. 앱 개발 대화처럼 다른 곳의 대화와 읽기만 하는 대화는 답만 하고 노트를 고치지 않습니다. 1시간 넘게 쉰 대화면 앞 내용을 다시 읽는다고 알리고, 앱이 받을 대화를 바꾸지는 않습니다.
@@ -51,6 +51,7 @@ was: [project/suggestions]
 - 이미 노트에 쓴 제안에 단 댓글은 그 노트의 기록에 질문으로 남고, 받은 대화의 답이 이어집니다. 고쳐 달라는 말이면 에이전트가 글을 다시 고치고, 그 글도 「수정 검토」에 남습니다. 개념노트도 같고, 그때 기록은 라이브러리에 있습니다(12/28). 기록을 붙일 수 없는 글(`main.tex` 등)에는 「댓글」이 없습니다.
 - 「수정」을 누르거나 본문의 바뀐 곳을 두 번 누르면 본문의 그 문단에 커서가 생겨 그 자리에서 고칩니다. 글자 모양과 자리는 읽을 때와 같고, 왼쪽 줄 하나가 고치는 문단을 알립니다. 수식과 인용은 커서가 들어갔을 때만 원문으로 보입니다. 패널의 그 제안에는 「본문에서 수정하는 중」이 보입니다. 본문에 자리가 없는 제안은 패널에서 고칩니다.
 - 「저장하고 승인」이나 ⌘↵를 누르면 고친 글이 노트에 들어가고 제안이 끝납니다. 「취소」나 Esc를 누르면 파일과 제안이 그대로입니다. 다른 곳을 눌러도 저장하지 않고, 적던 글은 다른 패널에 다녀와도 남습니다. 고치는 사이 그 문단이 바뀌었으면 저장하지 않고 지금 글을 위에 보입니다. 그때는 「적은 글로 바꾸기」를 눌러야 바뀝니다.
+- 에이전트가 댓글의 답을 쓰는 동안에도 직접 고친 글은 저장할 수 있습니다(12/28). 고치지 않은 제안의 「승인」과 「모두 승인」은 답이 끝날 때까지 막힙니다. 저장하면 제안이 끝나므로 답은 제안 아래가 아니라 대화에서 봅니다. 대화 없이 한 번짜리 실행이 쓴 답은 기록에 남습니다. 버튼 옆 한 줄이 어디서 보는지 알립니다. 그 뒤에 에이전트가 고친 문단을 또 고치려 하면 새 제안으로 옵니다.
 - 한 차례에 낸 제안이 둘 이상이면 한 줄 머리로 묶습니다. 머리에는 접기, 수, ⋯(대화 보기 · 모두 거절), 「모두 승인」이 있습니다. 접은 묶음에는 「모두 승인」이 없습니다.
 - 하나를 정하면 다음 제안으로 가고 본문도 그 자리로 갑니다. ↑ · ↓로 제안을 옮기고 ⌘↵로 승인합니다. 입력란 안에서는 이 단축키가 듣지 않습니다. 패널 머리줄의 「넓게 보기」는 왼쪽의 「수정 검토」 화면을 엽니다.
 - 왼쪽의 「수정 검토」 화면은 여러 노트의 제안을 같은 모양으로 모읍니다([수정 검토](#/about/common/edits)). 번호 대신 절 이름이 있고, 바뀐 낱말 대신 바뀐 문단이 보입니다(12/28).
@@ -79,7 +80,7 @@ was: [project/suggestions]
 - 개념노트도 같습니다. 다만 개념노트에서는 새 글도 성질마다 제안으로 남고 하나씩 펼쳐 읽습니다(12/28, [개념노트의 제안](#/about/f-library/suggestions)). 사용자가 쓴 개념노트 문단을 에이전트가 고치면(MCP `concept_edit`) 파일은 그대로이고, 같은 본문 표시 · 태그 · 「수정 검토」 패널이 있으며, 지식의 수정 검토에도 모입니다. 지식 첫 화면 점검의 「수정 검토」 수와 레일 · 알림 종의 지식 수는 이 제안이 있는 개념노트도 하나로 셉니다.
 - 에이전트가 개념노트의 정보(분류 · 다른 이름 · 관련 개념 · 출처)에 이미 있던 값을 지우거나 바꾸려 하면, 칸마다 제안 하나로 남습니다. 카드는 「내가 적은 정보」라고 적고 그 칸의 전 · 후를 보입니다. 승인하면 그 칸만 바뀝니다.
 - 같은 문단에 다시 온 제안은 앞의 것을 갈음합니다. 다만 새 문단을 넣는 제안은 다른 대화의 제안과 서로 갈음하지 않고 모두 남습니다. 본문에는 그 문단 뒤에 새 문단들이 저마다의 「제안 n」 태그와 함께 차례로 놓입니다. 모두 승인하면 연구노트에서는 나중에 승인한 문단이 앞에 놓입니다(개념노트는 쓴 차례, [개념노트의 제안](#/about/f-library/suggestions)). 앞 문단을 고치는 제안을 먼저 승인하면 남은 새 문단의 제안은 자리를 찾지 못해 승인되지 않습니다.
-- 같은 대화가 같은 자리에 새 문단을 다시 제안하면 앞의 것을 갈음하고, 갈음했다고 그 에이전트에게 알립니다. 어느 대화인지 모르는 제안(앱 밖 에이전트)은 글까지 같을 때만 갈음합니다.
+- 같은 대화가 같은 자리에 새 문단을 다시 제안하면 앞의 것을 갈음하고, 갈음했다고 그 에이전트에게 알립니다. 댓글을 받은 대화가 고쳐 쓴 제안은 다른 대화가 만든 것이어도 갈음합니다(12/28). 어느 대화인지 모르는 제안(앱 밖 에이전트)은 글까지 같을 때만 갈음합니다.
 - 고칠 문단은 본문에서 글이 똑같은 자리로 찾고, 없으면 글 앞머리로 찾습니다. 찾지 못한 제안은 본문에 표시가 없고 패널에만 있습니다.
 ### 목적
 - 에이전트가 사용자가 쓴 문단을 바로 바꾸면, 사용자의 글이 사용자가 모르는 사이에 달라집니다.
@@ -101,6 +102,10 @@ was: [project/suggestions]
 - 대화 안의 제안 카드에서 보낸 의견은 그 제안을 만든 에이전트 대화로 갑니다. 아직 넣지 않은 제안의 의견은 기록에 답을 기다리지 않는 메모로만 남깁니다(대화가 없을 때의 질문 기록은 빼고).
 - 제안을 만든 대화와 다시 제안 상태는 이 컴퓨터의 앱 설정 폴더에 적습니다. 연구 저장소의 파일은 바꾸지 않습니다.
 ### 결정
+- **에이전트가 답을 쓰는 동안에도 사용자가 직접 고친 글은 저장한다. 고치지 않은 제안의 「승인」은 막는다.** (2026-12-28)
+  - 까닭: 묻기만 한 댓글에도 저장이 막혀 답을 기다려야 했다. 직접 고친 글은 에이전트의 새 글과 상관없이 최종이다. 고치지 않은 제안은 곧 새 글로 바뀔 수 있다.
+  - 다시 볼 때: 저장한 문단에 필요 없는 새 제안이 자주 올 때.
+  - 출처: 피드백 2026-12-28 21:28, 사용자 결정
 - **대화 안 제안 카드는 「−」 글과 「+」 글을 붙인 상자 하나에 두고 기호 칸을 세로 선으로 나누며, 댓글 입력란은 그 상자에 「ㄴ」로 단다.** (2026-12-28)
   - 까닭: 상자 없는 글에 「ㄴ」을 바로 붙이니 무엇에 다는 답인지 보이지 않았다. 쓴 이 · 이유 · 시각은 카드 틀대로 맨 아래에 남긴다.
   - 다시 볼 때: 긴 문단에서 상자가 좁아 읽기 어렵다고 사용자가 느낄 때.
@@ -125,11 +130,8 @@ was: [project/suggestions]
   - 까닭: 끝난 대화에 남은 카드는 그 대화와 상관없이 정할 것이라 수정 검토에 모아 본다(12/8). 쉬는 대화는 이어 말할 수 있어 대화에서 바로 답하는 편이 낫다(12/9).
   - 출처: #925, 사용자 결정
   - 바꾼 것: 12/28부터 끝난 차례의 노트 고침 줄은 답 아래 「노트 n」으로 모이므로, 이 결정은 남은 노트 고침 줄에만 쓰인다.
-- **맡을 시간은 늘 30분이다.** (2026-12-09)
-  - 까닭: 제안마다 다른 시간을 정할 쓰임이 없었다.
-  - 출처: #928, 사용자 결정
-- **시간이 지나면 그 대화에서 의견을 거두고 거둔 까닭을 한 줄 남긴다. 거두지 못하면 한 번짜리 실행을 시작하지 않는다.** (2026-12-09)
-  - 까닭: 대화와 한 번짜리 실행이 같은 제안을 두 번 고치지 않게 한다.
+- **맡을 시간은 늘 30분이다. 시간이 지나면 그 대화에서 의견을 거두고 거둔 까닭을 한 줄 남긴다. 거두지 못하면 한 번짜리 실행을 시작하지 않는다.** (2026-12-09)
+  - 까닭: 제안마다 다른 시간을 정할 쓰임이 없었다. 대화와 한 번짜리 실행이 같은 제안을 두 번 고치지 않게 한다.
   - 출처: #928, 사용자 결정
 - **다른 대화가 같은 문단 뒤에 낸 새 문단의 제안은 모두 남긴다.** (2026-12-27)
   - 까닭: 새 문단은 서로 다른 글인데, 나중 제안이 먼저 온 제안을 말없이 지웠다.
@@ -143,7 +145,7 @@ was: [project/suggestions]
 - The "Edit review" panel of the right rail shows what to decide in that document as one list. Suggestions not in the note yet and changes an agent already wrote into the note are all "Suggestion n". Those already written have an "In the note" tag. The orange count on the rail is the number of suggestions in this list.
 - While this panel is open, the reading view shows removed text (pink, struck through) and added text (green) in place, followed by a "Suggestion n" tag. When more than half of a paragraph changed, the old and the new paragraph stand one above the other. A deleted paragraph shows struck through where it was. When the panel closes, the body has only the text of the file.
 - The numbers follow the order in the body and are the same on the tags and in the panel. Click changed text or a tag in the body to go to that suggestion in the panel, and click a suggestion in the panel to go to its place in the body.
-- A suggestion in the panel shows only the changed words. The agent's reason is the first comment, and replies follow under it. The user asks or says what to change in "Answer the agent" at the end. A suggestion whose place was not found in the body says so and shows the old and the new text in full.
+- A suggestion in the panel shows only the changed words. When more than half of a paragraph changed, the old and the new text stand one above the other in full. Long text is not cut (12/28). The agent's reason is the first comment, and replies follow under it. The user asks or says what to change in "Answer the agent" at the end. A suggestion whose place was not found in the body says so and shows the old and the new text in full.
 - Every suggestion has the same buttons in the same order: Comment, Edit, Reject, Approve. "Edit" lets the user change the new text and approve it. Rejecting a change already in the note puts back the text from before.
 - The "Answer the agent" box always shows which conversation takes the comment (12/28). At first it is the conversation that made this note. If that one is missing or deleted, it is the conversation opened by a comment on this note, and then the main conversation. If the main conversation is busy or not open yet, a new conversation takes it. The same order holds when the conversation that made the note is archived. One line under the box says why it is not the conversation that made the note. From 12/28 the app writes which conversation made a new note in the app settings folder of this computer. Older notes count as notes without one.
 - Pressing the receiving conversation finds and picks any conversation that is not archived. With "New conversation" the user also picks the model. The pick holds for that one comment only. A conversation from elsewhere, such as app development, and a conversation that only reads give an answer and do not change the note. If the conversation has been idle for over an hour, a line says that it reads its earlier content again. The app does not change the pick.
@@ -152,6 +154,7 @@ was: [project/suggestions]
 - A comment on a suggestion already in the note stays as a question in the records of that note, and the answer of the receiving conversation follows it. If the comment asks for a change, the agent changes the text again, and that text also waits in "Edit review". Concept notes work the same, with the record in the library (12/28). Text that cannot hold records (such as `main.tex`) has no "Comment".
 - "Edit", or a double-click on changed text in the body, puts the cursor in that paragraph of the body, and the user edits it in place. The text keeps the look and position it has when reading, and one line on the left marks the paragraph. Math and citations show their source only when the cursor is in them. The suggestion in the panel says "Editing in the note". A suggestion with no place in the body is edited in the panel.
 - "Save and approve" or ⌘↵ puts the edited text into the note and closes the suggestion. "Cancel" or Esc leaves the file and the suggestion as they are. A click elsewhere saves nothing, and the text stays when the user visits another panel. If the paragraph changed meanwhile, nothing is saved and the current text shows above. Then only "Replace with my text" replaces it.
+- While the agent writes its answer to a comment, the user can still save text the user edited (12/28). "Approve" on an unedited suggestion and "Approve all" stay blocked until the answer ends. Saving closes the suggestion, so the answer is in the conversation and not under the suggestion. An answer from a one-time run without a conversation stays in the records. One line beside the button says where to find it. If the agent then tries to change that paragraph again, the change comes as a new suggestion.
 - Two or more suggestions made in one turn are grouped under a one-line header with fold, the count, ⋯ (show the conversation, reject all) and "Approve all". A folded group has no "Approve all".
 - After one is decided, the next suggestion is selected and the body goes there. ↑ and ↓ move between suggestions and ⌘↵ approves. These keys do nothing inside a text box. "Wide view" in the panel header opens the "Edit review" screen of the left sidebar.
 - The "Edit review" screen of the left sidebar collects the suggestions of many notes in the same look ([Edit review](#/about/common/edits)). It has the section name instead of the number, and the changed paragraph instead of only the changed words (12/28).
@@ -180,7 +183,7 @@ was: [project/suggestions]
 - Concept notes work the same. But in a concept note new text also stays as one suggestion per property, opened one at a time, and approved text stands in the order it was written (12/28, [Concept note suggestions](#/about/f-library/suggestions)). When an agent changes a concept note paragraph the user wrote (MCP `concept_edit`), the file stays as it is. The concept note has the same marks in the body, tag and "Edit review" panel, and its suggestions also collect in the knowledge edit review. The "Edit review" count in the check of the knowledge home and the knowledge counts on the rail and the bell also count each concept note with such suggestions as one.
 - When an agent tries to remove or replace values already in the info of a concept note (subjects, other names, related concepts, sources), each field stays as one suggestion. The card says "Your info" and shows the before and after of that field. Approving it changes only that field.
 - A new suggestion for the same paragraph replaces the earlier one. But a suggestion that adds a new paragraph and a suggestion from another conversation do not replace each other: all of them stay. In the body the new paragraphs stand one after another after that paragraph, each with its own "Suggestion n" tag. When all are approved, the paragraph approved later stands first. When a suggestion that changes the paragraph before them is approved first, the remaining new-paragraph suggestions no longer find their place and cannot be approved.
-- When the same conversation suggests a new paragraph at the same place again, it replaces the earlier one, and the app tells the agent so. A suggestion whose conversation is unknown (an agent outside the app) replaces only one with the same text.
+- When the same conversation suggests a new paragraph at the same place again, it replaces the earlier one, and the app tells the agent so. When the conversation that got a comment rewrites the suggestion, it replaces that suggestion even if another conversation made it (12/28). A suggestion whose conversation is unknown (an agent outside the app) replaces only one with the same text.
 - The paragraph to change is found where the body has exactly the same text, or else by its first words. A suggestion that is not found has no mark in the body and shows only in the panel.
 ### Purpose
 - If an agent changes a paragraph the user wrote at once, the user's text changes without the user's knowing.
@@ -202,6 +205,10 @@ was: [project/suggestions]
 - A comment from the suggestion card inside a conversation goes to the agent conversation that made the suggestion. A comment on a suggestion not yet in the note is kept in the records only as a memo that waits for no answer (apart from the question record used when there is no conversation).
 - The conversation that made a suggestion and the state of a new suggestion are written in the app settings folder of this computer. Files in the research repository do not change.
 ### Decisions
+- **While the agent writes its answer, text the user edited can be saved. "Approve" on an unedited suggestion stays blocked.** (2026-12-28)
+  - Why: saving was blocked even after a comment that only asked, so the user had to wait for the answer. Text the user edited is final whatever the agent writes next. An unedited suggestion may soon get new text.
+  - Revisit when: needless new suggestions often come for a saved paragraph.
+  - Source: feedback 2026-12-28 21:28, the user's decision
 - **The suggestion card in a conversation keeps the "−" and "+" text in one joined box with a line beside the signs, and the comment input hangs from that box with a branch line.** (2026-12-28)
   - Why: a branch line on text without a box did not show what the answer belongs to. The writer, reason and time stay at the bottom, as the card frame says.
   - Revisit when: the user finds the box too narrow to read a long paragraph.
@@ -226,11 +233,8 @@ was: [project/suggestions]
   - Why: cards left in an ended conversation are decisions that no longer depend on it, so they are gathered in edit review (12/8). An idle conversation can still be continued, so answering right there is better (12/9).
   - Source: #925, the user's decision
   - Replaces: from 12/28 the note-edit rows of a finished turn gather into "Notes n" under the answer, so this decision covers only the rows that remain.
-- **The time to take a comment is always 30 minutes.** (2026-12-09)
-  - Why: there was no use for a different time per suggestion.
-  - Source: #928, the user's decision
-- **When the time passes, the app withdraws the comment from that conversation and leaves one line saying why. If it cannot withdraw it, it does not start the one-time run.** (2026-12-09)
-  - Why: the conversation and the one-time run must not revise the same suggestion twice.
+- **The time to take a comment is always 30 minutes. When the time passes, the app withdraws the comment from that conversation and leaves one line saying why. If it cannot withdraw it, it does not start the one-time run.** (2026-12-09)
+  - Why: there was no use for a different time per suggestion. The conversation and the one-time run must not revise the same suggestion twice.
   - Source: #928, the user's decision
 - **New-paragraph suggestions that different conversations make after the same paragraph all stay.** (2026-12-27)
   - Why: the new paragraphs are different texts, but the later suggestion silently removed the earlier one.

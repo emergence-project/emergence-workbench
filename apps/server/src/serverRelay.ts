@@ -113,10 +113,10 @@ export async function readServerSettings(cfg: ServerConfig, local: AgentSettings
   return { raw, got: normalizeAgentSettings(raw, local) }
 }
 
-/** 서버의 값 하나를 쓰는 설정 › 에이전트의 칸: 피드백을 언제 맡기나 · 언제 합치나 · 한 차례 한도 · 제안 검수를 저절로 여는 횟수(서버만 연다, 12/27) */
-export const FEEDBACK_KEYS = ['feedback', 'merge', 'minutes', 'screens'] as const
+/** 서버의 값 하나를 쓰는 설정 › 에이전트의 칸: 피드백을 언제 맡기나 · 언제 합치나 · 한 차례 한도 · 제안 검수의 반복주기와 수면시간(서버만 연다, 12/28) */
+export const FEEDBACK_KEYS = ['feedback', 'merge', 'minutes', 'screenEvery', 'sleepFrom', 'sleepTo'] as const
 type FeedbackPart = Pick<AgentSettings, (typeof FEEDBACK_KEYS)[number]>
-export const pickFeedback = (s: AgentSettings): FeedbackPart => ({ feedback: s.feedback, merge: s.merge, minutes: s.minutes, screens: s.screens })
+export const pickFeedback = (s: AgentSettings): FeedbackPart => ({ feedback: s.feedback, merge: s.merge, minutes: s.minutes, screenEvery: s.screenEvery, sleepFrom: s.sleepFrom, sleepTo: s.sleepTo })
 /** 바꿀 값을 서버로 보낼 것(shared)과 이 맥에 둘 것(rest)으로 나눈다. synced = 서버와 맞춘 맥이면 맞추는 칸(core SYNCED_KEYS)도 서버로 */
 export function splitFeedback<T extends object>(body: T, synced = false): { shared: Record<string, unknown>; rest: Record<string, unknown> } {
   const keys: readonly string[] = synced ? [...FEEDBACK_KEYS, ...SYNCED_KEYS] : FEEDBACK_KEYS

@@ -48,6 +48,21 @@ export async function seedAgentEdits(base, rid, lang, chat, { heading: withHeadi
   return null
 }
 
+/** 긴 문단 하나를 통째로 다시 쓴다 (12/28 피드백): 「수정 검토」 칸에서 이전 글과 새 글이 끝까지 보이는지 본다. 새 글은 LONG_END로 끝난다 */
+export const LONG_END = { ko: '여기까지가 이 노트의 범위다.', en: 'This is where the scope of the note ends.' }
+export async function seedLongEdit(base, rid, lang) {
+  const part = await call(base, `api/researches/${encodeURIComponent(rid)}/manuscript/part?file=${encodeURIComponent(FILE)}`)
+  if (part.status !== 200) return `읽지 못함 ${part.status}`
+  const { content, hash } = part.body
+  const old = content.split(/\n\s*\n/).map((p) => p.trim()).find((p) => /^[^#$!<*|\-\d]/.test(p) && p.length > 20)
+  if (!old) return '고칠 문단 없음'
+  const text = lang === 'en'
+    ? `**Definition.** A *Kempe chain* is a connected component of the subgraph spanned by two colors. Swapping the two colors on one chain gives another proper coloring, because no edge leaves the chain toward either color. **Scope.** We use this only at a vertex $v$ of degree five in a planar triangulation, where the five neighbors already carry a coloring of $G - v$. Two chains that start at $v_1$ and $v_2$ cannot cross in the plane, so at least one swap frees a color for $v$. The case of four colors needs two swaps at once, and the chains may tangle; that case is left open here. **Sources.** The argument follows the textbook proof, and the figure and the counting of charges were added in this note. ${LONG_END.en}`
+    : `**정의.** *Kempe 사슬*은 두 색만 남긴 부분그래프의 연결 성분이다. 사슬 하나에서 두 색을 맞바꾸어도 여전히 올바른 색칠이다. 사슬 밖으로 나가는 변의 끝에는 그 두 색이 없기 때문이다. **범위.** 이 노트는 평면 삼각분할에서 차수 5인 꼭짓점 $v$에만 이것을 쓴다. 이웃 다섯은 이미 $G - v$의 색칠을 갖고 있다. $v_1$과 $v_2$에서 나온 두 사슬은 평면에서 서로 가로지를 수 없으므로, 적어도 한 번의 바꾸기로 $v$에 쓸 색이 하나 남는다. 네 색의 경우는 바꾸기 둘을 함께 해야 하고 두 사슬이 엉킬 수 있어 여기서는 다루지 않는다. **출처.** 논증은 교과서의 증명을 따랐고, 그림과 전하의 셈은 이 노트에서 더했다. ${LONG_END.ko}`
+  const w = await post(base, 'api/agent-edits/write', { target: { kind: 'note', rid, file: FILE }, baseHash: hash, edits: [{ old, new: text, reason: lang === 'en' ? 'Put the definition and the scope first.' : '정의와 범위를 앞에 두었습니다.' }], agent: 'claude-code', summary: lang === 'en' ? 'Rewrite the goal' : '목표를 다시 씀' })
+  return w.status === 200 ? null : `쓰지 못함 ${w.status}`
+}
+
 /** 바뀐 곳에서 묻기 (10/14): 첫 바뀐 곳에 질문 하나와 에이전트의 답을 넣는다. 답은 기록 파일에 직접 덧붙인다 (앱이 Claude를 부르지 않게) */
 let talkFile = null
 export async function seedEditTalk(base, rid, lang) {

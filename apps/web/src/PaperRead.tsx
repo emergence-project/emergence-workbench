@@ -4,11 +4,14 @@ import { t } from './i18n'
 import { InfoOrAgent } from './AgentSide'
 import { PaperOutLinks } from './PdfElsewhere'
 import { PdfView } from './PdfView'
+import { carryPdfPlace } from './pdfPlace'
 import { PAPERS_CHANGED } from './PaperInfo'
 import { go } from './router'
 import { Empty } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
+import { PillOff } from './parts/PillBar'
+import { Icon } from './icons'
 import { PaneHead } from './parts/PageHead'
 import { LibraryAgent } from './LibraryAgent'
 
@@ -43,12 +46,15 @@ export function PaperRead({ id, rightOpen, onSaved }: { id: string; rightOpen: b
     setBusy(true)
     try {
       const r = await papersApi.add(id)
+      if (arxiv) carryPdfPlace(`read:${arxiv}`, r.key) // 추가한 논문을 읽던 쪽에서 잇는다 (12/28)
       window.dispatchEvent(new Event(PAPERS_CHANGED))
       onSaved(r.pdfError ? t(`더했습니다: ${r.key} (PDF는 받지 못했습니다: ${r.pdfError})`, `Added: ${r.key} (PDF not downloaded: ${r.pdfError})`)
         : r.existed ? t(`이미 있는 논문입니다: ${r.key}`, `Paper already exists: ${r.key}`) : t(`더했습니다: ${r.key}`, `Added: ${r.key}`))
       go({ page: 'shelf', open: r.key })
     } catch (e) { onSaved(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
+  // 넣기 전에는 기록을 둘 곳이 없다: 도구를 옅게 보이고 까닭은 가리킬 때 (12/28 피드백)
+  const addFirst = t('추가하면 기록 · 댓글을 씁니다', 'Add it to use Record and Ask')
   return (
     <main className={`stage full pl pl-open${rightOpen ? ' with-side' : ''}`} data-ui="넣기 전 논문">
       <section className="pane">
@@ -60,7 +66,11 @@ export function PaperRead({ id, rightOpen, onSaved }: { id: string; rightOpen: b
           <Button primary sm disabled={busy} onClick={() => void add()}>{busy ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</Button>
         </PaneHead>
         {arxiv
-          ? <PdfView url={papersApi.peekPdfUrl(arxiv)} highlight={NO_BOXES} onPick={() => undefined} sideToc={`read:${arxiv}`} />
+          ? <PdfView url={papersApi.peekPdfUrl(arxiv)} highlight={NO_BOXES} onPick={() => undefined} remember={`read:${arxiv}`} sideToc={`read:${arxiv}`}
+            askOff={addFirst} tools={() => <>
+              <PillOff ui="형광펜 단추" name={t('하이라이트', 'Highlight')} tip={addFirst}><span className="ico">{Icon.highlight}</span> <span className="pdf-tool-label">{t('하이라이트', 'Highlight')}</span></PillOff>
+              <PillOff ui="코멘트 단추" name={t('기록', 'Record')} tip={addFirst}><span className="ico">{Icon.comment}</span> <span className="pdf-tool-label">{t('기록', 'Record')}</span></PillOff>
+            </>} />
           : <div className="scroll pr-none"><Empty>{t('arXiv 논문이 아니어서 넣기 전에는 PDF를 받지 않습니다.', 'Not an arXiv paper, so no PDF before adding.')}</Empty></div>}
       </section>
       {/* 정보 칸은 오른쪽 사이드바의 정보 갈래 (11/24): 상단바 단추로 여닫고, 맨 위 아이콘 줄로 에이전트와 오간다 */}
@@ -73,9 +83,7 @@ export function PaperRead({ id, rightOpen, onSaved }: { id: string; rightOpen: b
           {!peek && !err && <p className="muted">{t('정보를 받는 중…', 'Getting details…')}</p>}
           {peek?.offline && <p className="muted">{t('인터넷에서 정보를 받지 못했습니다.', 'Could not get details from the internet.')}</p>}
           {peek?.abstract ? <p className="pr-abstract">{peek.abstract}</p> : peek && !peek.offline && <p className="muted">{t('초록이 없습니다.', 'No abstract.')}</p>}
-          <p className="muted">{[arxiv && `arXiv:${arxiv}`, peek?.doi && `doi:${peek.doi}`].filter(Boolean).join(' · ')}</p>
-          <p className="muted pr-hint">{t('하이라이트 · 메모는 「＋ 추가」로 넣은 뒤에 씁니다.', 'Highlights and memos work after "＋ Add".')}</p>
-        </div>
+          <p className="muted">{[arxiv && `arXiv:${arxiv}`, peek?.doi && `doi:${peek.doi}`].filter(Boolean).join(' · ')}</p>        </div>
       </InfoOrAgent>}
     </main>
   )

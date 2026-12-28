@@ -9,7 +9,8 @@ import { findInPage, readLinks, readOutline, type FindHit, type OutlineItem, typ
 import { PdfFind, PdfToc } from './PdfNavPanels'
 import { publishToc, showSideToc, useSideShown } from './noteScreen'
 import { useFindKey } from './useFindKey'
-import { obj, store } from './store'
+import { store } from './store'
+import { keepPdfPlace, pdfPlace } from './pdfPlace'
 import { stepZoom, ZOOM_MAX, ZOOM_MIN, ZOOMS } from './viewZoom'
 import { type Annotation, textAt, mergeLines, type PdfNote, NO_NOTES, NoteLayer, measureContext, TextLayer, serverReason } from './pdfLayers'
 import { Empty } from './parts/Empty'
@@ -42,6 +43,8 @@ interface Props {
   onMark?(id: string): void
   /** 에이전트에게 보내는 댓글 (명세 122). 없으면 막대에 댓글 자리가 없다. 댓글 칸(CommentBox)은 쓰는 곳이 그린다 */
   ask?: ViewComments
+  /** 댓글을 지금은 못 쓰는 까닭 (넣기 전 논문): 「댓글」을 옅게 두고 가리키면 이 글을 띄운다 */
+  askOff?: string
   /** 막대 끝의 ⋯ (작업물) */
   more?: MoreItem[]
   /** 막대의 셋째 자리에 넣을 단추들 (하이라이트 · 코멘트). 지금 쪽과 고른 글을 받는다 */
@@ -67,17 +70,13 @@ interface RenderedPage { page: number; widthPt: number; heightPt: number }
 
 const NO_TEXT: TextPiece[] = []
 const TOC_KEY = 'rw-pdf-toc'
-const PLACE_KEY = 'rw-pdf-place'
 /** 쪽으로 옮길 때 쪽 위에 남기는 틈 (px). 머리줄은 PDF 칸 위의 한 줄이라 가리지 않는다 (11/30, 전에는 떠 있던 막대 높이까지 56) */
 const PAGE_GAP = 16
-type Place = { page: number; zoom: number }
-/** 읽던 자리들: page · zoom이 수인 것만 */
-const readPlaces = () => store.get<Partial<Record<string, Place>>>(PLACE_KEY, {}, (v) => { const o = obj(v); return o && Object.fromEntries(Object.entries(o).flatMap(([k, x]) => { const p = obj(x); return typeof p?.page === 'number' && typeof p.zoom === 'number' ? [[k, { page: p.page, zoom: p.zoom }]] : [] })) })
 /**
  * PDF를 폭에 맞춰 그린다. 맨 위 한 줄: 왼쪽 목차 · 쪽, 가운데 알약 막대(댓글 | 확대/축소 | 하이라이트 · 코멘트), 오른쪽 찾기.
  * SyncTeX 좌표는 PDF 포인트(1/72인치)·왼쪽 위 원점이므로, 화면 좌표 = 포인트 × scale.
  */
-export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], onMark, tools, selectionMenu, onSelectionDefault, overlay, reveal, paints, paintMenu, remember, sideToc, ask, more }: Props) {
+export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], onMark, tools, selectionMenu, onSelectionDefault, overlay, reveal, paints, paintMenu, remember, sideToc, ask, askOff, more }: Props) {
   const wrap = useRef<HTMLDivElement>(null)
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [pages, setPages] = useState<RenderedPage[]>([])
@@ -318,7 +317,7 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
     const id = `${remember}|${url}`
     if (!remember || !pages.length || !width || restored.current === id) return
     restored.current = id
-    const place = readPlaces()[remember]
+    const place = pdfPlace(remember)
     if (!place || place.page > pages.length) return
     if (ZOOMS.includes(place.zoom)) setZoom(place.zoom)
     if (place.page <= 1) return
@@ -330,10 +329,7 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
   }, [remember, url, pages.length, width])
   useEffect(() => {
     if (!remember || restored.current !== `${remember}|${url}`) return
-    const all = readPlaces()
-    delete all[remember]
-    const keep = Object.entries(all).slice(-199)
-    store.set(PLACE_KEY, Object.fromEntries([...keep, [remember, { page: current, zoom }]]))
+    keepPdfPlace(remember, { page: current, zoom })
   }, [current, zoom]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 표시할 영역이 생기면 그 쪽의 해당 위치로 스크롤
@@ -441,7 +437,7 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
           </span>
           <IconButton data-ui="다음 쪽" title={t('다음 쪽', 'Next page')} aria-label={t('다음 쪽', 'Next page')} disabled={current >= pages.length} onClick={() => goPage(current + 1)}>{Icon.forward}</IconButton>
         </div>
-        <PillBar flat comment={pages.length ? ask?.pill : undefined} zoom={{ label: `${Math.round(scale * 100)}%`, canOut: zoom > ZOOM_MIN, canIn: zoom < ZOOM_MAX, onStep: zoomStep, onFit: () => setZoom(1) }} more={more}>
+        <PillBar flat comment={askOff ? { on: false, off: true, count: 0, tip: askOff, onToggle: () => undefined } : pages.length ? ask?.pill : undefined} zoom={{ label: `${Math.round(scale * 100)}%`, canOut: zoom > ZOOM_MIN, canIn: zoom < ZOOM_MAX, onStep: zoomStep, onFit: () => setZoom(1) }} more={more}>
           {tools?.({ page: current, sel, clearSel })}
         </PillBar>
         <div className="pdf-tools-act">
