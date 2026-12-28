@@ -1,6 +1,7 @@
 // 에이전트용 입구(mcp.ts)의 맡긴 일 도구: task_list · task_read · task_add · task_report · task_run_add(실행 기록, 명세 106) · task_checkpoint(지금 상태 한 줄, 10/30).
 // mcp.ts에서 떼어 냄 (10/30, 구조 래칫). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { LIBRARY_RID } from '@rw/core'
 import { z } from 'zod'
 import { registerOutputTools } from './mcpOutputs.js'
 import type { ChatAsked } from '@rw/core/contract/agentChats'
@@ -15,8 +16,9 @@ const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const fail = (s: string): Text => ({ content: [{ type: 'text', text: s }], isError: true })
 const enc = encodeURIComponent
 /** 작업 문서의 앱 주소 (apps/web/src/router.ts의 task): 에이전트가 사용자에게 링크로 건넨다. 주소를 스스로 조립하면 틀린 화면으로 보낸다 */
-const taskScreen = (rid: string, id: string) => `#/r/${enc(rid)}/k/${enc(id)}`
-const screenNote = (rid: string, id: string) => ` Link for the user: ${taskScreen(rid, id)}`
+/** 라이브러리의 작업은 여는 화면이 아직 없어 주소를 주지 않는다 (12/28 피드백) */
+const taskScreen = (rid: string, id: string) => (rid === LIBRARY_RID ? undefined : `#/r/${enc(rid)}/k/${enc(id)}`)
+const screenNote = (rid: string, id: string) => { const at = taskScreen(rid, id); return at ? ` Link for the user: ${at}` : '' }
 /** 앱 서버가 돌려준 맡긴 일 (답에 쓰는 칸만) */
 const TaskReply = z.object({ task: z.object({ id: z.string(), file: z.string(), state: z.string(), hash: z.string() }).passthrough() })
 const taskOf = (body: unknown) => TaskReply.parse(body).task

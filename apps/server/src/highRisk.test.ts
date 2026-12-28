@@ -25,6 +25,7 @@ function fakeGh(o: { files: [string, string | null][]; changedFiles?: number; he
     if (args[0] === 'pr' && args[1] === 'list') return JSON.stringify([{ number: 7, url: 'u', isCrossRepository: false }])
     if (args[0] === 'pr' && args[1] === 'view' && args.includes('mergeCommit')) return JSON.stringify({ mergeCommit: { oid: 'f'.repeat(40) } })
     if (args[0] === 'pr' && args[1] === 'view') return JSON.stringify({ title: '고침', headRefOid: head(), ...(args.at(-1)!.includes('changedFiles') && { changedFiles: o.changedFiles ?? o.files.length }), isDraft: false, isCrossRepository: false })
+    if (args.some((a) => a.includes('/pulls/7/commits'))) return JSON.stringify({ message: '고침\n\n설명', emails: [], merge: false })
     if (args[0] === 'api') {
       if (o.filesFail) throw new Error('HTTP 502')
       return o.raw ?? o.files.map((f) => JSON.stringify(f)).join('\n')
@@ -178,7 +179,7 @@ describe('관문 (appWorktree merge: 합치는 모든 길이 지난다)', () => 
   it('고위험이 아닌 PR은 전처럼 합친다 (승인 없이, 읽은 끝 커밋으로만)', async () => {
     const f = fakeGh({ files: [['apps/web/src/App.tsx', null]] })
     expect(await work(f.gh).merge(DIR, 'claude/app-x')).toEqual({ number: 7, sha: 'f'.repeat(40) })
-    expect(f.merged).toEqual([['pr', 'merge', '7', '--squash', '--subject', '고침 (#7)', '--match-head-commit', HEAD]])
+    expect(f.merged).toEqual([['pr', 'merge', '7', '--squash', '--subject', '고침 (#7)', '--body', '설명', '--match-head-commit', HEAD]])
   })
   it('고위험 PR은 사용자 승인 없이 합치지 않는다. 사용자가 허락한 커밋이 지금 끝 커밋일 때만 합친다', async () => {
     const f = fakeGh({ files: [['packages/core/src/chat-auto.ts', null], ['apps/web/src/App.tsx', null]] })
@@ -190,7 +191,7 @@ describe('관문 (appWorktree merge: 합치는 모든 길이 지난다)', () => 
     await expect(w.merge(DIR, 'claude/app-x', { riskOk: '' })).rejects.toMatchObject({ status: 409 })
     expect(f.merged).toEqual([])
     expect((await w.merge(DIR, 'claude/app-x', { riskOk: HEAD })).number).toBe(7)
-    expect(f.merged).toEqual([['pr', 'merge', '7', '--squash', '--subject', '고침 (#7)', '--match-head-commit', HEAD]])
+    expect(f.merged).toEqual([['pr', 'merge', '7', '--squash', '--subject', '고침 (#7)', '--body', '설명', '--match-head-commit', HEAD]])
     expect(await w.risk!(DIR, 'claude/app-x')).toEqual({ number: 7, head: HEAD, files: ['packages/core/src/chat-auto.ts'] })
   })
   it('파일 목록을 읽지 못하면 막는다', async () => {
@@ -206,11 +207,11 @@ describe('관문 (appWorktree merge: 합치는 모든 길이 지난다)', () => 
     expect(() => mergeGuard(r, undefined)).toThrow()
     expect(() => mergeGuard(undefined, undefined)).not.toThrow()
   })
-  it('관문이 없는 다른 앱은 전과 같은 gh 호출로 합친다 (파일 목록을 읽지 않는다)', async () => {
+  it('관문이 없는 다른 앱은 파일 목록을 읽지 않고 합친다 (커밋 글은 똑같이 앱이 넘긴다)', async () => {
     const f = fakeGh({ files: [['.github/workflows/x.yml', null]] })
     const other: AppProfile = { id: 'other', name: 'Other', checks: [], about: false }
     await work(f.gh, other).merge(DIR, 'claude/app-x')
-    expect(f.calls.map((c) => c.join(' '))).toEqual(['pr list --state open --head claude/app-x --json number,url,isCrossRepository', 'pr view 7 --json title,headRefOid', `pr merge 7 --squash --subject 고침 (#7) --match-head-commit ${HEAD}`, 'pr view 7 --json mergeCommit'])
+    expect(f.calls.map((c) => c.join(' '))).toEqual(['pr list --state open --head claude/app-x --json number,url,isCrossRepository', 'pr view 7 --json title,headRefOid', expect.stringContaining('/pulls/7/commits'), `pr merge 7 --squash --subject 고침 (#7) --body 설명 --match-head-commit ${HEAD}`, 'pr view 7 --json mergeCommit'])
     expect(await work(f.gh, other).risk!(DIR, 'claude/app-x')).toBeUndefined()
     expect(THIS_APP.highRisk).toBe(HIGH_RISK_AREAS)
     // 설정의 다른 앱은 고위험 칸을 가질 수 없다 (otherAppsConfig.ts OtherAppEntry가 모르는 칸을 버리고, otherApps가 칸을 골라 프로필을 만든다)

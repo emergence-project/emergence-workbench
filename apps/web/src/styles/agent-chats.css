@@ -539,6 +539,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-long-dot { flex: none; width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--text-3); }
 .ac-long .a { flex: none; }
 .ac-long .icon-btn { flex: none; }
+/* 라이브러리 대화의 올리기 · 합치기 띠 (12/28): 실패한 까닭은 줄이지 않고 다 보인다 */
+.ac-library-fail { display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-2); color: var(--danger); overflow-wrap: anywhere; }
+.ac-library-fail > span { flex: 1; min-width: 0; }
+.ac-library-fail .a, .ac-library-fail .icon-btn { flex: none; }
 /* 바뀐 곳 파일 줄 오른쪽 「수정 검토 ›」 (10/28 21:39: 버튼 둘이 다른 폭으로 쌓여 정렬이 깨지던 것) */
 .ac-change-review { flex: none; }
 .ac-info .ac-work-row { justify-content: space-between; }

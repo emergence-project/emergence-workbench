@@ -35,6 +35,7 @@ import { relayPrompt } from './agentRelay.js'
 import { openCards, keptPlan, expirePermissionCards, heavyRestored, type AskItem } from './agentChatCards.js'
 import { askedRow, chatId, DRAFT_MS, IDLE_MS, LIVE, MAX_ITEMS, MAX_TEXT, now, RESTART_RESUMES, SAVE_RETRY_MS, TASKS_MS, type AgentChatsDeps, type Answer, type Session, type Stored } from './agentChatsStored.js'
 import { type AskEnd, asksRow, type OriginAsk, settleAsks } from './agentOriginAsks.js'
+import { keepOpening, noteOpening, requeueOpening, takeOpening } from './agentOpening.js'
 import { readJsonKeepingCorrupt, writeAtomic } from './fsutil.js'
 import type { Cleared, MergeRisk } from './highRisk.js'
 export { openCards, keptPlan }
@@ -70,6 +71,8 @@ export abstract class AgentChatsBase {
   protected readonly draftTimers = new Map<string, NodeJS.Timeout>()
   /** 앱이 다시 켜질 때 돌고 있어 저절로 이어 갈 대화 (resumeRestarted) */
   protected readonly restarted: string[] = []
+  /** 돌고 있었지만 저절로 이어 가지 못해 멈춤으로 남은 대화: 중앙에 알린다 (agentCentral.ts resumeRestarted) */
+  protected readonly leftStopped: string[] = []
   /** 그 가운데 앱이 스스로 닫히며 끊은 대화: 이어 간 횟수(restarts)에 세지 않는다 (앱을 쓰러뜨린 대화가 아니다) */
   protected readonly orderly = new Set<string>()
   /** 그 가운데 명령이 끊긴 대화: 이어 가는 말에 붙일 끊긴 명령 (agentInterrupted.ts) */
@@ -105,15 +108,19 @@ export abstract class AgentChatsBase {
         if (c.atClose) this.orderly.add(c.id) // 에이전트가 닫히기 전에 서버가 꺼졌으면 상태는 아직 도는 중이다 (stopAll)
         delete c.atClose
         const byUser = c.stoppedBy === 'user' // 사용자가 멈춘 뒤 마무리되기 전에 꺼졌다: 멈춤 그대로 둔다 (새 차례는 이 표시를 지우고 시작한다)
+        const first = takeOpening(c) // 세션이 열리기 전에 끊긴 첫 차례의 지시 (agentOpening.ts)
         if (c.state === 'queued' && c.turn) this.queue.push({ id: c.id, ...c.turn })
+        else if (was === 'running' && first && requeueOpening(c, first, this.orderly.has(c.id))) { this.queue.push({ id: c.id, ...first }); this.chats.set(c.id, c); this.write(c) }
         else if (was) {
           // 차례를 저장하기 전에 줄 선 대화: 마지막 지시를 다음에 함께 읽는다
           const u = was === 'queued' ? [...c.items].reverse().find((it) => it.kind === 'user') : undefined
           if (u?.kind === 'user') (c.pending ??= []).push({ prompt: u.relayed ? relayPrompt(u.text) : u.text }) // 중앙이 전한 말은 그 머리 그대로
+          if (first) keepOpening(c, first)
           c.state = 'stopped'; c.claims = []
           // 일하던 대화만 저절로 이어 간다 (10/30). 사용자 답을 기다리던 대화는 깨우지 않는다 (11/19). 차례를 저장하기 전에 줄 선 대화는 세션이 없어도 그 지시로
-          const again = !byUser && was !== 'waiting' && (!!c.sessionId || !!u) && !c.archived && (c.restarts ?? 0) < RESTART_RESUMES
+          const again = !byUser && was !== 'waiting' && (!!c.sessionId || !!u || !!c.pending?.length) && !c.archived && (c.restarts ?? 0) < RESTART_RESUMES
           if (again) this.restarted.push(c.id)
+          else if (!byUser && was !== 'waiting' && !c.archived) this.leftStopped.push(c.id)
           if (again || byUser) expirePermissionCards(c) // 저절로 이어 가면 옛 허락 카드는 닫는다 (12/7)
           // 물을 때 적어 둔 것이 있는 카드는 남기고(다시 켠 뒤 답하면 이어 감, 11/28), 없는 옛 카드만 거절로 닫는다. 도는 동안 보낸 지시는 그대로 두었다가 다음 지시와 함께 읽는다
           const kept = this.keepAsks(c)
@@ -454,6 +461,7 @@ export abstract class AgentChatsBase {
 
   /** 차례를 띄운다. run 안에서 잡지 못한 오류로 서버가 꺼지지 않게, 그 대화만 오류로 끝낸다 (12/26) */
   private launch(c: Stored, prompt: string, images?: ImageIn[]): void {
+    noteOpening(c, prompt, images)
     const turn = this.run(c, prompt, images), mine = this.aborts.get(c.id)
     turn.catch((e: unknown) => {
       console.error(`[chat] ${c.id}: turn failed`, e)
@@ -472,6 +480,7 @@ export abstract class AgentChatsBase {
   protected finish(c: Stored, state: 'idle' | 'stopped' | 'error'): void {
     c.state = state
     c.claims = []
+    delete c.opening
     const pending = c.pending ?? []
     if (state !== 'idle') this.settleOrigin(c, undefined, state) // 줄 서다 멈췄거나 뜨지 못한 차례의 기록 글. 아직 기다리는 것은 남는다
     // 일하는 중에 받은 지시:차례가 잘 끝났으면 이어서 읽는다. 멈추거나 실패하면 "다음에 보냄"에 남아 다음 지시 · 이어 하기와 함께 읽는다
@@ -499,6 +508,7 @@ export abstract class AgentChatsBase {
   protected end(c: Stored, s: Session, signal: AbortSignal, ended: 'idle' | 'stopped' | 'error'): void {
     if (signal.reason !== CLOSING || s.stopping) { this.finish(c, ended); return }
     if (LIVE.has(c.state)) { c.atClose = c.state === 'waiting' ? 'waiting' : 'running'; c.state = 'stopped' }
+    if (c.pending?.some((p) => p.prompt === c.opening?.prompt)) delete c.opening // 읽지 못한 첫 지시가 이미 「다음에 보냄」에 있다
     c.claims = []
     this.touch(c)
   }

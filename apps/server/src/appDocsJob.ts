@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { answerSpec, answerTodo, approvalLine, approvalMarks, docHunks, docWay, hasChange, isRecord, joinJudged, judgedIn, judgedLines, lockOf, lockSettings, mergeDoc, oneLineWords, pressedLine, privateIn, PROTECTED_LIST_FILE, protectedPaths, readSpecDoc, readTodo, replayMarks, sameChanges, sameSpec, savedByUser, setFront, setLocked, TODO_FILE, withoutMarks, type JudgedOn, type SpecDoc } from '@rw/core'
-import type { Chat, NewChatBody } from '@rw/core/contract/agentChats'
+import type { Chat, NewChatBody, OpenedBy } from '@rw/core/contract/agentChats'
 import type { AppDocWrite, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { SpecClaims } from '@rw/core/contract/appSpecs'
 import { z } from 'zod'
@@ -60,7 +60,7 @@ export type DocChat = Pick<Chat, 'id' | 'state' | 'items' | 'merged'>
 export interface DocChats {
   get(id: string): DocChat
   send(id: string, m: { text: string }): unknown
-  create(b: NewChatBody, link?: { typed?: boolean; opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } }): DocChat
+  create(b: NewChatBody, link?: { typed?: boolean; openedBy?: OpenedBy; opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } }): DocChat
   specClaims(): Promise<SpecClaims>
 }
 

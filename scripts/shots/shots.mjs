@@ -179,6 +179,7 @@ try {
   // 못 그린 tikz는 그림 주소가 422로 답한다 (그림 화면의 TeX 묻는 줄 그림, 12/14)
   const expected = (m) => (/\/pdf(\?|$)/.test(m.location().url ?? '') && m.text().includes('404'))
     || expectedRefusal(m)
+    || (/\/api\/library\/repo\/merge$/.test(m.location().url ?? '') && m.text().includes('409')) // agent-library-untangle: 합치지 못한 답
     || unreadRefusal(current, m)
     || (current === 'concept-figure-missing' && /\/api\/concepts\/asset\?/.test(m.location().url ?? '') && m.text().includes('404'))
     // 경로만 적힌 주소는 main에서 먼저 찾고, 없으면 초안을 연다
@@ -1185,6 +1186,20 @@ try {
       if (name === 'knowledge-suggestion-answering') held.suggestions = held.suggestions.map((s) => ({ ...s, revising: true, reviseChat: { id: 'chat-made-it', rid: 'library' } }))
       await page.route(/\/api\/agent-edits\?scope=library$/, (route) => route.fulfill({ json: { reviews: [], attempts: [], ...held } }))
     }
+    if (name.startsWith('agent-library-') && kidplan) {
+      // 예제에는 라이브러리 대화도 GitHub에 이어진 라이브러리도 없다: 대화의 자리를 라이브러리로, 라이브러리 답을 올리지 않은 커밋 · 갈라짐으로 바꾼다
+      await page.goto('about:blank')
+      const split = name === 'agent-library-untangle'
+      const repo = { state: 'ok', branch: 'main', upstream: 'origin/main', remote: { name: 'origin', shown: 'github.com/example/library', web: null }, last: null, dirty: 0, untracked: 0, ahead: 3, behind: split ? 2 : 0, fetchedAt: Date.now() }
+      await page.route(/\/api\/library\/repo$/, (route) => route.fulfill({ json: { repo, ...(split ? { diverged: true } : { unpushed: true }) } }))
+      await page.route(/\/api\/library\/repo\/merge$/, (route) => route.fulfill({ status: 409, json: { error: options.lang === 'en' ? 'Not merged because this computer and GitHub changed the same files: concepts/graph-coloring.md.' : '이 컴퓨터와 GitHub가 같은 파일을 고쳐 합치지 않았습니다: concepts/graph-coloring.md.' } }))
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(kidplan)}`)) return route.fallback()
+        const res = await route.fetch(), body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, rid: '_library' } } : body })
+      })
+    }
     if (name === 'settings-library-diverged') {
       // 예제 라이브러리는 GitHub에 이어져 있지 않다: 양쪽에 새 커밋이 있는 답으로 가로챈다
       await page.goto('about:blank')
@@ -1711,7 +1726,7 @@ try {
     if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name.startsWith('agent-guide-card') || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('agent-cloud-') || name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-moved' || name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-origin-feedback' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-moved' || name.startsWith('agent-library-') || name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-origin-feedback' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo' || name === 'note-heading-record') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

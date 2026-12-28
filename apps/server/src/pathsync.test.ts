@@ -220,6 +220,97 @@ describe('정한 경로만 GitHub에 올리기', () => {
     expect(g(remote, 'log', '-1', '--format=%an', 'main')).toBe('Agent')
   })
 
+  it('올린 글을 곧바로 빼거나 새 파일을 지우면, 브랜치를 옮기지 못한 채여도 뺀 것이 올라간다', async () => {
+    const { remote, mac, cloud } = setup('undone')
+    const author = { name: 'Agent', email: 'agent@example.com' }
+    const a = 'workbench/comments/a.md', n = 'workbench/comments/new.md'
+    const send = () => publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true, author })
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside') // 올리지 않는 경로 밖 커밋
+    write(mac, a, '# a\n넣은 글\n'); write(mac, n, 'n\n')
+    expect(await send()).toMatchObject({ pushed: true, adopted: false })
+    write(mac, a, '# a\n'); fs.rmSync(path.join(mac, n))
+    expect((await pendingPaths(mac, PATHS)).sort()).toEqual([a, n])
+    const r = await send()
+    expect(r.pushed).toBe(true)
+    expect([...r.files].sort()).toEqual([a, n])
+    expect(g(remote, 'show', `main:${a}`)).toBe('# a')
+    expect(() => g(remote, 'show', `main:${n}`)).toThrow()
+    expect(g(remote, 'show', 'main:manuscript.tex')).toBe('v1')
+    expect(await pendingPaths(mac, PATHS)).toEqual([])
+    expect(await send()).toMatchObject({ pushed: false })
+
+    // 다른 곳에서 그 파일을 고쳤으면 되돌리지 않고, 어느 파일이 왜 올라가지 않았는지 알린다
+    write(mac, a, '# a\n또 넣음\n'); await send()
+    g(cloud, 'pull', '-q'); fs.appendFileSync(path.join(cloud, a), '클라우드\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    write(mac, a, '# a\n')
+    for (let i = 0; i < 2; i++) { // 되돌림을 커밋한 뒤에도 남은 것으로 센다
+      await expect(send()).rejects.toThrow(/뺀 글이 GitHub에 남아 있지만.*a\.md/)
+      expect(await pendingPaths(mac, PATHS)).toEqual([a])
+    }
+    expect(g(remote, 'show', `main:${a}`)).toContain('클라우드')
+    expect(fs.readFileSync(path.join(mac, a), 'utf8')).toBe('# a\n')
+  })
+
+  it('뺀 자리와 다른 줄을 다른 곳에서 고쳤으면, 뺀 글은 빼고 그 고침은 두고 합쳐 올린다', async () => {
+    const { remote, mac, cloud } = setup('undone-merge')
+    const a = 'workbench/comments/a.md', body = '1\n2\n3\n4\n5\n6\n'
+    const send = () => publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })
+    write(mac, a, body); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q')
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
+    write(mac, a, `넣은 글\n${body}`); await send()
+    g(cloud, 'pull', '-q'); fs.appendFileSync(path.join(cloud, a), '클라우드\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    write(mac, a, body)
+    expect(await send()).toMatchObject({ pushed: true, merged: [a] })
+    expect(g(remote, 'show', `main:${a}`)).toBe(`${body}클라우드`)
+    expect(fs.readFileSync(path.join(mac, a), 'utf8')).toBe(`${body}클라우드\n`)
+    expect(await pendingPaths(mac, PATHS)).toEqual([])
+    // 빼면서 다른 줄도 함께 고쳐도 뺀 글이 되살아나지 않는다
+    write(mac, a, `둘째\n${body}클라우드\n`); await send()
+    g(cloud, 'pull', '-q'); fs.appendFileSync(path.join(cloud, a), '클라우드 2\n'); g(cloud, 'commit', '-qam', 'cloud 2'); g(cloud, 'push', '-q')
+    write(mac, a, `${body.replace('2', '2 고침')}클라우드\n`)
+    expect(await send()).toMatchObject({ pushed: true, merged: [a] })
+    expect(g(remote, 'show', `main:${a}`)).toBe(`${body.replace('2', '2 고침')}클라우드\n클라우드 2`)
+    // GitHub에 간 적 없는 글을 넣었다 뺀 것은 올릴 것이 아니다: 다른 곳의 고침을 그대로 둔다
+    const now = fs.readFileSync(path.join(mac, a), 'utf8')
+    const b = 'workbench/comments/b.md'
+    write(mac, b, 'b\n'); g(mac, 'add', b); g(mac, 'commit', '-qm', 'b'); fs.rmSync(path.join(mac, b)); g(mac, 'commit', '-qam', 'no b')
+    g(cloud, 'pull', '-q'); write(cloud, b, 'theirs\n'); g(cloud, 'add', b); g(cloud, 'commit', '-qm', 'b'); g(cloud, 'push', '-q')
+    expect(await send()).toMatchObject({ pushed: false })
+    expect(g(remote, 'show', `main:${b}`)).toBe('theirs')
+    expect(fs.readFileSync(path.join(mac, a), 'utf8')).toBe(now)
+  })
+
+  it('다른 곳에서 옮긴 파일의 새 이름이 이 컴퓨터의 무시하는 파일과 같으면, 브랜치를 옮기지 않고 그 파일을 덮지 않는다', async () => {
+    const { remote, mac, cloud } = setup('moved-ignored')
+    g(cloud, 'mv', 'manuscript.tex', 'local.tex'); g(cloud, 'commit', '-qm', 'move'); g(cloud, 'push', '-q')
+    fs.appendFileSync(path.join(mac, '.git/info/exclude'), 'local.tex\n'); write(mac, 'local.tex', '내 글\n')
+    const head = g(mac, 'rev-parse', 'HEAD')
+    write(mac, 'workbench/comments/a.md', '# a\n새 줄\n')
+    expect(await publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })).toMatchObject({ pushed: true, adopted: false })
+    expect(fs.readFileSync(path.join(mac, 'local.tex'), 'utf8')).toBe('내 글\n')
+    expect(g(mac, 'rev-parse', 'HEAD~1')).toBe(head)
+    expect(g(remote, 'show', 'main:local.tex')).toBe('v1')
+  })
+
+  it('옮긴 것을 이미 커밋했어도 옛 이름과 새 이름을 모두 올릴 것으로 센다', async () => {
+    const { mac } = setup('moved-committed')
+    const from = 'workbench/comments/a.md', to = 'workbench/comments/archive/a.md'
+    fs.mkdirSync(path.join(mac, 'workbench/comments/archive')); g(mac, 'mv', from, to); g(mac, 'commit', '-qm', 'move')
+    expect(await pendingPaths(mac, PATHS)).toEqual([from, to])
+  })
+
+  it('파일을 옮기면 옛 자리에서 지운 것도 올라가고, 이 컴퓨터의 브랜치를 옮겨도 되살아나지 않는다', async () => {
+    const { remote, mac, cloud } = setup('moved')
+    write(cloud, 'manuscript.tex', 'cloud\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    const from = 'workbench/comments/a.md', to = 'workbench/comments/archive/a.md'
+    fs.mkdirSync(path.join(mac, 'workbench/comments/archive')); fs.renameSync(path.join(mac, from), path.join(mac, to))
+    expect(await pendingPaths(mac, PATHS)).toEqual([from, to])
+    const r = await publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })
+    expect(r).toMatchObject({ pushed: true, adopted: true })
+    expect(g(remote, 'ls-tree', '-r', '--name-only', 'main', 'workbench')).toBe(to)
+    expect(fs.existsSync(path.join(mac, from))).toBe(false)
+  })
+
   it('원격에서도 같은 파일이 이 컴퓨터가 모르는 내용으로 바뀌었으면 올리지 않고 멈춘다', async () => {
     const { remote, mac, cloud } = setup('conflict')
     write(cloud, 'workbench/comments/a.md', '# a\n- 클라우드\n'); g(cloud, 'commit', '-qam', 'cloud comment'); g(cloud, 'push', '-q')
@@ -238,6 +329,80 @@ describe('정한 경로만 GitHub에 올리기', () => {
     expect(g(remote, 'rev-parse', 'main')).toBe(g(mac, 'rev-parse', 'HEAD'))
     await expect(publishPaths(mac, ['../x'], opts)).rejects.toThrow(/상대 경로/)
     await expect(publishPaths(mac, ['.'], opts)).rejects.toThrow(/상대 경로/)
+  })
+
+  it.each(['다른 작업 폴더가 올린 판', '되돌린 HEAD가 모르는 판'])('이 브랜치의 이력에 없는 판은 이 컴퓨터가 올렸어도 덮지 않는다: %s', async (kind) => {
+    const other = kind.startsWith('다른'), { remote, mac } = setup(`unseen-${other}`)
+    const a = 'workbench/comments/a.md', from = other ? path.join(tmp, 'unseen-worktree') : mac
+    if (other) g(mac, 'worktree', 'add', '-q', '--track', '-b', 'side', from, 'origin/main')
+    write(from, 'manuscript.tex', 'draft\n'); g(from, 'commit', '-qam', 'outside')
+    const start = g(from, 'rev-parse', 'HEAD')
+    write(from, a, '# a\n본 적 없는 글\n')
+    expect(await publishPaths(from, PATHS, { ...opts, merge: true })).toMatchObject({ pushed: true })
+    if (!other) g(mac, 'reset', '-q', '--keep', start)
+    // 여기서는 넣었다 뺀 것뿐이다
+    write(mac, a, '# a\n넣음\n'); g(mac, 'commit', '-qam', 'in'); write(mac, a, '# a\n'); g(mac, 'commit', '-qam', 'out')
+    await publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true }).catch((e: unknown) => expect(e).toBeInstanceOf(PathSyncError))
+    expect(g(remote, 'show', `main:${a}`)).toBe('# a\n본 적 없는 글')
+  })
+
+  it('올린 기록이 없는 옛 올림 뒤에도 양쪽이 덧붙이기만 한 파일은 합쳐 올리고, 여기서 뺀 글이 있으면 멈춘다', async () => {
+    const { remote, mac, cloud } = setup('no-log')
+    const a = 'workbench/comments/a.md', body = '1\n2\n3\n4\n5\n6\n'
+    const send = () => publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })
+    const forget = () => fs.rmSync(path.join(mac, '.git/rw-pushed')) // 이 기록이 생기기 전에 올린 것처럼
+    const there = (text: string) => { g(cloud, 'pull', '-q'); fs.appendFileSync(path.join(cloud, a), text); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q') }
+    write(mac, a, body); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q')
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
+    write(mac, a, `맨 위\n${body}`); await send(); forget()
+    there('클라우드\n')
+    write(mac, a, `맨 위\n${body.replace('3\n', '3\n가운데\n')}`)
+    expect(await send()).toMatchObject({ pushed: true, merged: [a] })
+    const both = `맨 위\n${body.replace('3\n', '3\n가운데\n')}클라우드`
+    expect(g(remote, 'show', `main:${a}`)).toBe(both)
+    expect(fs.readFileSync(path.join(mac, a), 'utf8')).toBe(`${both}\n`)
+    // 여기서 뺀 글이 있으면, 다른 줄도 고쳤더라도 멈춘다: base를 조상으로 합치면 뺀 글이 되살아난다
+    forget(); there('클라우드 2\n')
+    write(mac, a, `${both.replace('맨 위\n', '').replace('5\n', '5\n더함\n')}\n`)
+    await expect(send()).rejects.toThrow('GitHub에서도 같은 파일이 바뀌어')
+    expect(g(remote, 'show', `main:${a}`)).toBe(`${both}\n클라우드 2`)
+  })
+
+  it('다른 곳의 고침과 합쳐 올린 뒤 처음 글이 다시 저장되면, 일부러 뺀 것인지 모르므로 GitHub의 글을 두고 알린다', async () => {
+    const { remote, mac, cloud } = setup('stale')
+    const a = 'workbench/comments/a.md', body = '1\n2\n3\n4\n5\n6\n'
+    const send = () => publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })
+    write(mac, a, body); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
+    fs.appendFileSync(path.join(cloud, a), '클라우드\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    write(mac, a, `넣은 글\n${body}`)
+    expect(await send()).toMatchObject({ pushed: true, merged: [a] })
+    write(mac, a, body)
+    await expect(send()).rejects.toThrow(/뺀 글이 GitHub에 남아 있지만.*a\.md/)
+    expect(g(remote, 'show', `main:${a}`)).toBe(`넣은 글\n${body}클라우드`)
+    expect(fs.readFileSync(path.join(mac, a), 'utf8')).toBe(body)
+  })
+
+  it('되돌린 파일을 합치지 못하면 그 파일만 빼고 나머지를 올리며, 뺀 파일을 알린다. 고친 파일이 겹치면 아무것도 올리지 않는다', async () => {
+    const { remote, mac, cloud } = setup('left')
+    const a = 'workbench/comments/a.md', c = 'workbench/comments/c.md', d = 'workbench/comments/d.md'
+    const send = () => publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })
+    const there = (f: string, text: string) => { g(cloud, 'pull', '-q'); write(cloud, f, text); g(cloud, 'add', '.'); g(cloud, 'commit', '-qm', 'cloud'); g(cloud, 'push', '-q') }
+    there('other.md', 'o\n')
+    write(mac, a, '# a\n넣은 글\n')
+    expect(await publishPaths(mac, PATHS, { ...opts, merge: true })).toMatchObject({ pushed: true }) // 브랜치를 옮기지 않고 올림
+    there(a, '# a\n넣은 글을 고침\n')
+    write(mac, a, '# a\n'); write(mac, c, 'c\n')
+    await expect(send()).rejects.toThrow(/뺀 글이 GitHub에 남아 있지만.*: workbench\/comments\/a\.md\. .*나머지 1개 파일은 올렸습니다/)
+    expect(g(remote, 'show', `main:${c}`)).toBe('c')
+    expect(g(remote, 'show', `main:${a}`)).toBe('# a\n넣은 글을 고침')
+    expect(fs.readFileSync(path.join(mac, a), 'utf8')).toBe('# a\n') // 브랜치를 옮기면 뺀 글이 되살아난다
+    expect(await pendingPaths(mac, PATHS)).toEqual([a])
+    await expect(send()).rejects.toThrow(/다시 빼 주세요$/) // 남은 것이 그것뿐일 때
+    // 이번에 고친 파일이 겹치면 다른 것도 올리지 않는다
+    there(c, 'theirs\n'); write(mac, c, 'mine\n'); write(mac, d, 'd\n')
+    await expect(send()).rejects.toThrow('GitHub에서도 같은 파일이 바뀌어')
+    expect(() => g(remote, 'show', `main:${d}`)).toThrow()
   })
 
   it('연구 저장소의 코멘트 기록을 앱 API로 확인하고 올린다 (records/unpublished · publish)', async () => {

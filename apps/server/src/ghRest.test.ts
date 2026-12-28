@@ -41,12 +41,13 @@ const checks = (gh: ReturnType<typeof fakeGh>['gh']) => appWorktrees(none, none,
 describe('호출 한도가 찼을 때의 합치기 (12/28 피드백 「app_merge」)', () => {
   const H1 = '1'.repeat(40), H2 = '2'.repeat(40), RISKY = 'apps/server/src/agentPolicy.ts'
   /** 가짜 gh: GraphQL 한도가 찼고(graphql: 'merge' = 읽기는 되고 합치기부터 참) REST로 PR #7을 읽고 합친다. GitHub처럼 끝 커밋이 sha와 다르면 합치지 않는다 */
-  function mergeGh(o: { file?: string; heads?: string[]; draft?: boolean; fork?: boolean | 'gone'; mergeable?: boolean; atMerge?: string; graphql?: 'merge'; state?: string | null; body?: string } = {}) {
+  function mergeGh(o: { file?: string; heads?: string[]; draft?: boolean; fork?: boolean | 'gone'; mergeable?: boolean; atMerge?: string; graphql?: 'merge'; state?: string | null; body?: string; commits?: object[]; mergeOk?: boolean } = {}) {
     const puts: string[][] = [], calls: string[][] = [], heads = [...(o.heads ?? [H1])]
     let merged = false
     const gh = async (_dir: string, args: string[]): Promise<string> => {
       calls.push(args)
       if (args[0] === 'pr') {
+        if (o.mergeOk && args[1] === 'merge') { merged = true; return '' }
         if (o.graphql !== 'merge' || args[1] === 'merge') throw fail(GRAPHQL)
         if (args[1] === 'list') return JSON.stringify([{ number: 7, url: 'u', isCrossRepository: false }])
         return JSON.stringify({ title: '고침', headRefOid: H1, changedFiles: 1, isDraft: false, isCrossRepository: false })
@@ -61,6 +62,7 @@ describe('호출 한도가 찼을 때의 합치기 (12/28 피드백 「app_merge
       const url = args.find((a) => a.startsWith('repos/'))!
       if (url.includes('/pulls?')) return JSON.stringify([{ number: 7, html_url: 'u', head: { ref: 'claude/x', repo: { full_name: 'o/r' } }, base: { repo: { full_name: 'o/r' } } }])
       if (url.includes('/pulls/7/files')) return JSON.stringify([o.file ?? 'docs/a.md', null])
+      if (url.includes('/pulls/7/commits')) return jsonl(o.commits ?? [{ message: '고침\n\n설명', emails: [], merge: false }])
       if (url.endsWith('/pulls/7')) {
         const sha = heads.length > 1 ? heads.shift()! : heads[0]!
         return JSON.stringify({ title: '고침', body: o.body ?? null, draft: o.draft ?? false, changed_files: 1, mergeable: o.mergeable ?? null, mergeable_state: o.state === undefined ? 'clean' : o.state, merged, merge_commit_sha: 'e'.repeat(40), head: { sha, repo: o.fork === 'gone' ? null : { full_name: o.fork ? 'x/r' : 'o/r' } }, base: { repo: { full_name: 'o/r' } } })
@@ -76,7 +78,28 @@ describe('호출 한도가 찼을 때의 합치기 (12/28 피드백 「app_merge
     for (const o of [undefined, { riskOk: H2 }]) await expect(f.w.merge(none, 'claude/x', o)).rejects.toMatchObject({ status: 409 })
     expect(f.puts).toEqual([])
     expect(await f.w.merge(none, 'claude/x', { riskOk: H1 })).toEqual({ number: 7, sha: 'f'.repeat(40) })
-    expect(f.puts).toEqual([['api', '--method', 'PUT', 'repos/{owner}/{repo}/pulls/7/merge', '-f', 'merge_method=squash', '-f', `sha=${H1}`, '-f', 'commit_title=고침 (#7)']])
+    expect(f.puts).toEqual([['api', '--method', 'PUT', 'repos/{owner}/{repo}/pulls/7/merge', '-f', 'merge_method=squash', '-f', `sha=${H1}`, '-f', 'commit_title=고침 (#7)', '-f', 'commit_message=설명']])
+  })
+
+  it('옛 커밋에 개인 이메일이 있어도 합친 커밋의 글에는 없다: gh로도 REST로도 앱이 글을 넘긴다 (12/29)', async () => {
+    const CLAUDE = 'Co-Authored-By: Claude <noreply@anthropic.com>', emails = ['Person@example.com', 'person@example.com']
+    const commits = [
+      { message: `첫 고침\n\n근본 원인: 까닭\n\n${CLAUDE}`, emails, merge: false },
+      { message: "Merge branch 'main'", emails, merge: true },
+      { message: `둘째 고침\n\nperson@example.com 을 씀\n\nSigned-off-by: P <person@example.com>\nCo-authored-by: Q <q@example.org>\n${CLAUDE}`, emails, merge: false },
+    ]
+    const want = `* 첫 고침\n\n근본 원인: 까닭\n\n* 둘째 고침\n\n(이메일) 을 씀\n\n---------\n\n${CLAUDE}`
+    const rest = mergeGh({ commits })
+    await rest.w.merge(none, 'claude/x')
+    expect(rest.puts[0]!.slice(-1)).toEqual([`commit_message=${want}`])
+    const cli = mergeGh({ commits, graphql: 'merge', mergeOk: true })
+    await cli.w.merge(none, 'claude/x').catch(() => undefined) // 합친 커밋을 읽는 가짜 gh는 없다
+    const sent = cli.calls.find((c) => c[0] === 'pr' && c[1] === 'merge')!
+    expect(sent[sent.indexOf('--body') + 1]).toBe(want)
+    // 빈 글이면 GitHub이 제 글을 쓸 수 있다: 설명이 없는 커밋 하나면 그 제목을 넘긴다
+    const bare = mergeGh({ commits: [{ message: '고침', emails, merge: false }] })
+    await bare.w.merge(none, 'claude/x')
+    expect(bare.puts[0]!.slice(-1)).toEqual(['commit_message=고침'])
   })
 
   it('확인한 뒤 끝 커밋이 바뀌면 REST로도 합치지 않는다', async () => {
