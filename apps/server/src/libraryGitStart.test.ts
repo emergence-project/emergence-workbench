@@ -624,6 +624,11 @@ describe('라이브러리 Git 길 (서버)', () => {
     expect(no.statusCode).toBe(409)
     expect(no.json().error).toContain('note.md')
     expect(fs.readFileSync(path.join(lib, 'note.md'), 'utf8')).toBe('mine\n')
+    // GitHub에 닿지 못한 것은 합치지 못한 것(409)과 가른다: 화면이 에이전트에게 맡기기를 보이지 않는다 (12/28)
+    fs.renameSync(remote, `${remote}.away`)
+    const away = await a.inject({ method: 'POST', url: `${url}/merge` })
+    expect(away.statusCode).toBe(502)
+    expect(away.json().error).toContain('GitHub를 확인하지 못했습니다')
     await a.close()
   })
   it.each([['같은 기록이 양쪽에 있어 합치기 커밋으로 이을 때', 'note.md'], ['서로 다른 파일이라 커밋을 옮길 때', 'theirs.md']])('합친 뒤 올리기만 실패하면 갈라짐이 아니라 올리지 못함으로 알리고, 다시 누르면 올린다: %s', async (_, theirs) => {

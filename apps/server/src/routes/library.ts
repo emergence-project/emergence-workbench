@@ -15,7 +15,7 @@ import { createConcept, createPaper, findStudyAsset, libraryNoteFile, readLibrar
 import { WorkbenchError, ConflictError } from '../workbench.js'
 import { setProjectConcept } from '../projectConcepts.js'
 import { checkCitations, citedKeys } from '../libraryBib.js'
-import { leftUnpushed, mergeDiverged,mergeNotPushed, repoInfo, SyncError } from '../gitsync.js'
+import { GitHubUnreachable, leftUnpushed, mergeDiverged, mergeNotPushed, repoInfo, SyncError } from '../gitsync.js'
 import { gitUsable } from '../git.js'
 import { previewStart, startLibraryGit } from '../libraryGitStart.js'
 import { sameComputer } from '../hostGuard.js'
@@ -51,7 +51,8 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
     if (!lib || !fs.existsSync(lib)) throw new WorkbenchError(404, t('라이브러리 폴더가 없습니다.', 'There is no library folder.'))
     if (registry.librarySync === 'folder') throw new WorkbenchError(409, t('동기화 폴더가 맞추는 라이브러리라 GitHub와 합치지 않습니다.', 'A sync folder keeps this library in step, so it is not merged with GitHub.'))
     try { await mergeDiverged(lib) } catch (e) {
-      if (e instanceof SyncError) throw new WorkbenchError(409, e.message)
+      // GitHub에 닿지 못함은 502: 화면이 「에이전트에게 맡기기」를 보이지 않는다
+      if (e instanceof SyncError) throw new WorkbenchError(e instanceof GitHubUnreachable ? 502 : 409, e.message)
       throw e
     }
     return libraryRepo(lib)

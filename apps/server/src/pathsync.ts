@@ -129,8 +129,8 @@ async function upstreamOf(root: string): Promise<{ remote: string; ref: string }
 /**
  * base 뒤에 고쳤다가 base의 글로 되돌렸는데(넣었다 뺀 글, 만들었다 지운 파일), GitHub에는 되돌리기 전의 판이 남은 파일.
  * 따로 얹어 올린 뒤 브랜치를 옮기지 못하면(adoptPushed) base가 옛 커밋에 머물러, base와 HEAD만 견주면 「안 바꿈」으로 보인다 (12/28).
- * own: GitHub의 판들이 모두 이 컴퓨터가 만든 판이고 차례도 같다. 이 컴퓨터의 지금 글을 올리면 된다.
- * clash: 올린 판 뒤에 다른 곳에서 그 파일을 또 고쳤다. 되돌리지 않고, 합치거나(merge) 알린다.
+ * own: GitHub에서 그 파일을 바꾼 커밋이 모두 이 컴퓨터가 올린 것이다(PUSHED_LOG). 이 컴퓨터의 지금 글을 올리면 된다.
+ * clash: 다른 곳에서도 그 파일을 고쳤거나, 누가 올렸는지 기록이 없다. 되돌리지 않고, 합치거나(merge) 알린다.
  * 이 컴퓨터의 판이 GitHub에 간 적이 없거나 마지막으로 함께 가진 판이 지금 글이면 올릴 것이 없다.
  * nowOf = 이 컴퓨터의 지금 글 (올릴 때는 HEAD, 올릴 것을 셀 때는 작업 트리)
  */
@@ -140,9 +140,9 @@ async function undoneSince(root: string, base: string, up: string, paths: string
   for (const f of touched) {
     const now = await nowOf(f)
     if (now !== await blobOf(root, base, f) || now === await blobOf(root, up, f)) continue
-    const mine = await versionsOf(root, base, 'HEAD', f), theirs = await versionsOf(root, base, up, f)
-    if (follows(mine, theirs)) { own.push(f); continue }
-    const shared = theirs.filter((v) => v === now || mine.includes(v)).at(-1)
+    if (await onlyOwnPushes(root, base, up, f)) { own.push(f); continue }
+    const mine = await versionsOf(root, base, 'HEAD', f)
+    const shared = (await versionsOf(root, base, up, f)).filter((v) => v === now || mine.includes(v)).at(-1)
     if (shared !== undefined && shared !== now) clash.add(f)
   }
   return { own, clash }
@@ -158,23 +158,49 @@ async function versionsOf(root: string, base: string, to: string, f: string): Pr
   return out
 }
 
-/** 두 쪽이 마지막으로 함께 가진 판 (base 뒤에 함께 가진 것이 없으면 base의 판). base를 조상으로 합치면, 올렸다가 이 컴퓨터가 뺀 글이 「GitHub가 더한 글」로 보여 되살아난다 */
-async function lastShared(root: string, base: string, up: string, f: string): Promise<string | null> {
+/**
+ * 이 저장소에서 GitHub 위에 따로 얹어 올린 커밋(2-b)의 해시, 한 줄에 하나. git 폴더 안에 두어 이 컴퓨터에만 있다.
+ * 글이 같은 것만으로는 이 컴퓨터가 올린 판인지 알 수 없다: 다른 컴퓨터도 같은 글을 쓰거나 같은 파일을 지운다 (12/28 독립 검토)
+ */
+const PUSHED_LOG = 'rw-pushed'
+/** 오래된 줄은 버린다. 버린 것은 기록이 없는 것과 같아 덮지 않고 멈춘다 */
+const PUSHED_KEEP = 5000
+
+const pushedLog = async (root: string) => path.resolve(root, await git(root, ['rev-parse', '--git-common-dir']), PUSHED_LOG)
+const readPushed = (file: string) => (fs.existsSync(file) ? lines(fs.readFileSync(file, 'utf8')) : [])
+
+/** 올리기 바로 전에 적는다: 올린 뒤 적지 못하면 내가 올린 것을 모르게 된다. 적고 올리지 못한 커밋은 GitHub에 없으니 해가 없다 */
+async function notePushed(root: string, commit: string): Promise<void> {
+  const file = await pushedLog(root)
+  writeAtomic(file, `${[...readPushed(file), commit].slice(-PUSHED_KEEP).join('\n')}\n`)
+}
+
+/** base 뒤에 GitHub에서 그 파일을 바꾼 커밋 가운데 이 컴퓨터가 올린 것. all = 모두 그렇다, last = 마지막으로 올린 판 (지웠으면 null, 올린 것이 없으면 undefined) */
+async function ownPushes(root: string, base: string, up: string, f: string): Promise<{ all: boolean; last: string | null | undefined }> {
+  const theirs = lines(await git(root, ['rev-list', '--reverse', '--topo-order', '--full-history', '--no-merges', `${base}..${up}`, '--', f]))
+  const pushed = new Set(readPushed(await pushedLog(root)))
+  const own = theirs.filter((c) => pushed.has(c))
+  if (!own.length) return { all: false, last: undefined }
+  const last = await blobOf(root, own.at(-1)!, f)
+  // 합치기 커밋은 세지 않으므로, 거기서 바뀐 것은 지금 글이 마지막으로 올린 판과 다른 것으로 안다
+  return { all: own.length === theirs.length && last === await blobOf(root, up, f), last }
+}
+
+/** base 뒤에 GitHub에서 그 파일을 바꾼 것이 모두 이 컴퓨터가 올린 것인가: 그러면 이 컴퓨터의 지금 글이 GitHub의 글 다음 판이다. 기록이 없으면 아니라고 본다 */
+export async function onlyOwnPushes(root: string, base: string, up: string, f: string): Promise<boolean> {
+  return (await ownPushes(root, base, up, f)).all
+}
+
+/**
+ * 세 갈래 합치기의 조상: 이 컴퓨터가 마지막으로 올린 판, 올린 적이 없으면 base의 판.
+ * base를 조상으로 합치면, 올렸다가 이 컴퓨터가 뺀 글이 「GitHub가 더한 글」로 보여 되살아난다.
+ * 올린 기록은 없는데 같은 판이 양쪽에 있으면 어느 것이 조상인지 가릴 수 없다: undefined (합치지 않고 멈춘다)
+ */
+async function ancestorOf(root: string, base: string, up: string, f: string): Promise<string | null | undefined> {
+  const { last } = await ownPushes(root, base, up, f)
+  if (last !== undefined) return last
   const mine = await versionsOf(root, base, 'HEAD', f)
-  const shared = (await versionsOf(root, base, up, f)).filter((v) => mine.includes(v)).at(-1)
-  return shared === undefined ? blobOf(root, base, f) : shared
-}
-
-/** theirs의 판이 모두 mine에 같은 차례로 있는가 */
-function follows(mine: (string | null)[], theirs: (string | null)[]): boolean {
-  let at = 0
-  for (const v of mine) if (at < theirs.length && v === theirs[at]) at++
-  return theirs.length > 0 && at === theirs.length
-}
-
-/** base 뒤에 GitHub에 생긴 그 파일의 판이 모두 이 컴퓨터가 만든 판이고 차례도 같은가: 그러면 이 컴퓨터의 지금 글이 GitHub의 글 다음 판이다 */
-export async function onlyOwnVersions(root: string, base: string, up: string, f: string): Promise<boolean> {
-  return follows(await versionsOf(root, base, 'HEAD', f), await versionsOf(root, base, up, f))
+  return (await versionsOf(root, base, up, f)).some((v) => mine.includes(v)) ? undefined : blobOf(root, base, f)
 }
 
 /** 이 파일들의 HEAD 글만 GitHub 최신 커밋 위에 얹어 올린다. 새로 커밋하지 않고 작업 트리도 바꾸지 않는다. 저장소 잠금 안에서 부른다 (gitsync.ts mergeDiverged) */
@@ -363,7 +389,8 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
       const bytes = new Map<string, Buffer>()
       for (const f of conflicts) {
         const ours = await blobOf(root, 'HEAD', f)
-        const text = await mergeFile(root, tmp, f, await lastShared(root, base, up, f), ours, await blobOf(root, up, f), opts.mergeText)
+        const from = await ancestorOf(root, base, up, f)
+        const text = from === undefined ? null : await mergeFile(root, tmp, f, from, ours, await blobOf(root, up, f), opts.mergeText)
         const disk = path.join(root, f)
         if (text === null || !fs.existsSync(disk)) { out.clear(); break }
         // 견주기 전에 읽어 둔다: 견준 뒤에 읽으면 견주는 사이에 저장한 글을 「견준 글」로 안다
@@ -390,7 +417,7 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
   if (conflicts.length) {
     const left = conflicts.filter((f) => undone.clash.has(f))
     // git pull은 뺀 글을 되살린다(base와 같아 「안 고침」으로 본다): 합친 뒤 다시 빼야 한다고 알린다
-    if (left.length) throw new PathSyncError(t(`이 컴퓨터에서 뺀 글이 GitHub에 남아 있지만, 다른 곳에서도 그 파일을 고쳐 올리지 않았습니다: ${conflicts.join(', ')}. ${commit ? '커밋은 이 컴퓨터에 남아 있습니다. ' : ''}git pull로 합치면 뺀 글이 다시 들어올 수 있으니, 합친 뒤 ${left.join(', ')}에서 다시 빼 주세요`, `Text removed on this computer is still on GitHub, but it was not pushed because the same files also changed elsewhere: ${conflicts.join(', ')}. ${commit ? 'The commit stays on this computer. ' : ''}Merging with git pull can bring the removed text back, so remove it again in ${left.join(', ')} after merging`), commit)
+    if (left.length) throw new PathSyncError(t(`이 컴퓨터에서 뺀 글이 GitHub에 남아 있지만, 다른 곳에서도 그 파일을 고쳤거나 어디서 올렸는지 가릴 수 없어 올리지 않았습니다: ${conflicts.join(', ')}. ${commit ? '커밋은 이 컴퓨터에 남아 있습니다. ' : ''}git pull로 합치면 뺀 글이 다시 들어올 수 있으니, 합친 뒤 ${left.join(', ')}에서 다시 빼 주세요`, `Text removed on this computer is still on GitHub, but it was not pushed because the same files also changed elsewhere, or it is unclear where they were pushed from: ${conflicts.join(', ')}. ${commit ? 'The commit stays on this computer. ' : ''}Merging with git pull can bring the removed text back, so remove it again in ${left.join(', ')} after merging`), commit)
     throw new PathSyncError(t(`GitHub에서도 같은 파일이 바뀌어 올리지 않았습니다: ${conflicts.join(', ')}. ${commit ? '커밋은 이 컴퓨터에 남아 있습니다. ' : ''}git pull로 합친 뒤 다시 눌러 주세요`, `Not pushed because the same files also changed on GitHub: ${conflicts.join(', ')}. ${commit ? 'The commit stays on this computer. ' : ''}Merge with git pull, then try again`), commit)
   }
 
@@ -411,6 +438,7 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
     }
     const tree = await git(root, ['write-tree'], idx)
     onTop = await git(root, ['commit-tree', tree, '-p', up, '-m', opts.message], who)
+    await notePushed(root, onTop)
     await push(onTop)
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true })

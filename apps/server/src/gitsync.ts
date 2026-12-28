@@ -5,7 +5,7 @@ import path from 'node:path'
 import { git as gitAt, gitIdentityEnv, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
 import { occupant } from './pathOccupant.js'
-import { onlyOwnVersions, PathSyncError, publishHeadLocked } from './pathsync.js'
+import { onlyOwnPushes, PathSyncError, publishHeadLocked } from './pathsync.js'
 import { withRepoLock } from './repoLock.js'
 import { syncCommands, syncChanges, workingChanges } from './gitSyncState.js'
 import type { RepoSync, RepoInfo } from '@rw/core/contract/research'
@@ -197,6 +197,8 @@ async function emptyCloneSync(root: string, opts: { fetch?: boolean; force?: boo
 }
 
 export class SyncError extends Error {}
+/** 합치기 전에 GitHub를 확인하지 못함 (인터넷 · 로그인): 이력이 꼬인 것이 아니라 에이전트에게 맡길 일이 아니다 (12/28) */
+export class GitHubUnreachable extends SyncError {}
 
 /**
  * 원격의 새 커밋을 받아온다. 빨리 감기(fast-forward)만 한다:
@@ -238,7 +240,7 @@ async function autoPullUnlocked(root: string): Promise<boolean> {
 async function syncNowUnlocked(root: string): Promise<RepoSync> {
   const s = await repoSync(root, { fetch: true, force: true })
   if (!s) throw new SyncError(t('GitHub 브랜치를 추적하는 git 저장소가 아닙니다', 'Not a git repository that tracks a GitHub branch'))
-  if (s.fetchError) throw new SyncError(t(`GitHub를 확인하지 못했습니다: ${fetchProblem(s.fetchError)}`, `Could not check GitHub: ${fetchProblem(s.fetchError)}`))
+  if (s.fetchError) throw new GitHubUnreachable(t(`GitHub를 확인하지 못했습니다: ${fetchProblem(s.fetchError)}`, `Could not check GitHub: ${fetchProblem(s.fetchError)}`))
   if (s.ahead > 0 && s.behind > 0) throw new SyncError(t(`이 컴퓨터에 커밋 ${s.ahead}개, GitHub에 새 커밋 ${s.behind}개가 따로 있어 합쳐야 합니다. 「합치기」를 눌러 주세요`, `This computer has ${s.ahead} commit(s) and GitHub has ${s.behind} new commit(s); they need merging. Press "Merge"`))
   if (s.behind > 0) return fastForwardUnlocked(root)
   if (s.ahead > 0) {
@@ -292,7 +294,7 @@ const fileList = (files: string[]) => {
 async function mergeDivergedUnlocked(root: string, settled = false): Promise<RepoSync> {
   const s = await repoSync(root, { fetch: true, force: true })
   if (!s) throw new SyncError(t('GitHub 브랜치를 추적하는 git 저장소가 아닙니다', 'Not a git repository that tracks a GitHub branch'))
-  if (s.fetchError) throw new SyncError(t(`GitHub를 확인하지 못했습니다: ${fetchProblem(s.fetchError)}`, `Could not check GitHub: ${fetchProblem(s.fetchError)}`))
+  if (s.fetchError) throw new GitHubUnreachable(t(`GitHub를 확인하지 못했습니다: ${fetchProblem(s.fetchError)}`, `Could not check GitHub: ${fetchProblem(s.fetchError)}`))
   if (!(s.ahead > 0 && s.behind > 0)) return syncNowUnlocked(root)
   const base = (await git(root, 'merge-base', 'HEAD', '@{upstream}')).trim()
   const changed = async (from: string, to: string) => new Set(listFiles(await git(root, 'diff', '--name-only', '--no-renames', '-z', from, to)))
@@ -316,9 +318,10 @@ async function mergeDivergedUnlocked(root: string, settled = false): Promise<Rep
   // 올리지 않은 합치기 커밋이 있으면(합친 뒤 올리지 못했을 때) rebase는 그것을 풀어 옛 커밋을 다시 얹으므로, 이미 푼 겹침에 또 부딪힌다
   const joined = Number(await git(root, 'rev-list', '--merges', '--count', '@{upstream}..HEAD')) > 0
   // GitHub에는 이 컴퓨터가 올린 앞의 판만 있고 이 컴퓨터가 그 뒤에 고치거나 뺀 파일은 겹침이 아니다 (12/28 사용자 결정: 넣어 올린 글을 뺀 커밋이 올라가지 못해 합치기가 막혔다).
-  // 그대로 합치면 뺀 글이 되살아나므로 이 컴퓨터의 글을 먼저 올리고 다시 본다. 올리지 않은 합치기 커밋이 있으면 어느 판이 합치기 전 것인지 가릴 수 없어 전처럼 거절한다
+  // 그대로 합치면 뺀 글이 되살아나므로 이 컴퓨터의 글을 먼저 올리고 다시 본다. 올린 것은 앱이 적어 둔 커밋으로만 안다(pathsync.ts PUSHED_LOG).
+  // 기록이 없거나 올리지 않은 합치기 커밋이 있으면 가릴 수 없어 전처럼 거절한다
   const ahead: string[] = []
-  if (!joined && !settled) for (const p of both) if (await onlyOwnVersions(root, base, '@{upstream}', p)) ahead.push(p)
+  if (!joined && !settled) for (const p of both) if (await onlyOwnPushes(root, base, '@{upstream}', p)) ahead.push(p)
   const clash = both.filter((p) => !ahead.includes(p))
   if (clash.length) {
     const f = fileList(clash)

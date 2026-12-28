@@ -260,6 +260,13 @@ await caseOf('library-unpushed', async (page) => {
   let sent = { rid: '', text: '' }
   await page.route(`${base.origin}/api/agent-chats`, (route) => { if (route.request().method() !== 'POST') return route.fallback(); sent = route.request().postDataJSON(); return route.fulfill({ status: 409, json: { error: '대화를 열지 못함' } }) })
   await page.reload()
+  // GitHub에 닿지 못한 것(502)은 에이전트가 풀 일이 아니라 까닭만 보인다
+  const offline = (route) => route.fulfill({ status: 502, json: { error: 'GitHub를 확인하지 못했습니다' } })
+  await page.route(`${base.origin}/api/library/repo/merge`, offline)
+  await page.locator('[data-ui="합치기"]').click()
+  await row.getByText('GitHub를 확인하지 못했습니다').waitFor()
+  assert.equal(await page.locator('[data-ui="에이전트에게 맡기기"]').count(), 0, 'Hand to agent is offered although GitHub could not be reached')
+  await page.unroute(`${base.origin}/api/library/repo/merge`, offline)
   await page.locator('[data-ui="합치기"]').click()
   await page.locator('[data-ui="에이전트에게 맡기기"]').click()
   await page.getByText('대화를 열지 못함').waitFor()
@@ -267,6 +274,44 @@ await caseOf('library-unpushed', async (page) => {
   assert(sent.text.includes(reason), 'The agent did not get the reason')
   await row.getByText(reason).waitFor()
   await page.screenshot({ path: `${out}/library-hand-over.png` })
+})
+
+// 라이브러리 대화의 입력란 위 띠: 「올리기」를 누르면 요청을 보내고 띠가 사라지고, 합치지 못한 까닭의 「에이전트에게 맡기기」는 그 대화에 까닭을 보내고 까닭 줄을 닫는다 (12/28).
+// 까닭은 ×로 닫히고, GitHub에 닿지 못한 것이면 맡기기가 없다
+await caseOf('library-chat-bar', async (page) => {
+  const id = (await (await api.post('/api/agent-chats', { data: { rid: '_library', text: '라이브러리 띠 사례', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+  const reason = '이 컴퓨터와 GitHub가 같은 파일을 고쳐 합치지 않았습니다: a.md', offline = 'GitHub를 확인하지 못했습니다'
+  let ahead = 2, behind = 0, pushes = 0, fail = { status: 502, json: { error: offline } }
+  /** @type {string[]} */ const sent = []
+  const answer = () => ({ repo: { state: 'ok', branch: 'main', upstream: 'origin/main', remote: { name: 'origin', shown: 'github.com/example/library', web: null }, last: null, dirty: 0, untracked: 0, ahead, behind, fetchedAt: Date.now() }, ...(ahead && (behind ? { diverged: true } : { unpushed: true })) })
+  await page.route(`${base.origin}/api/library/repo`, (route) => route.fulfill({ json: answer() }))
+  await page.route(`${base.origin}/api/library/repo/merge`, (route) => { if (behind) return route.fulfill(fail); pushes++; ahead = 0; return route.fulfill({ json: answer() }) })
+  await page.route(`${base.origin}/api/agent-chats/${encodeURIComponent(id)}/messages`, async (route) => {
+    sent.push(route.request().postDataJSON().text)
+    return route.fulfill({ json: await (await api.get(`/api/agent-chats/${encodeURIComponent(id)}`)).json() })
+  })
+  await page.goto(`${base.href}#/agent/${encodeURIComponent(id)}`)
+  const bar = page.locator('[data-ui="라이브러리 올리기 띠"]')
+  await bar.getByText('라이브러리 커밋 2개가 아직 GitHub에 없습니다').waitFor()
+  await bar.locator('[data-ui="올리기"]').click()
+  await bar.waitFor({ state: 'detached' })
+  assert.equal(pushes, 1, 'Push did not send exactly one request')
+
+  ahead = 2; behind = 1
+  await page.reload()
+  await bar.locator('[data-ui="합치기"]').click()
+  await bar.getByText(offline).waitFor()
+  assert.equal(await bar.locator('[data-ui="에이전트에게 맡기기"]').count(), 0, 'Hand to agent is offered although GitHub could not be reached')
+  await bar.locator('[data-ui="까닭 닫기"]').click()
+  await bar.getByText(offline).waitFor({ state: 'detached' })
+  fail = { status: 409, json: { error: reason } }
+  await bar.locator('[data-ui="합치기"]').click()
+  await bar.getByText(reason).waitFor()
+  await bar.locator('[data-ui="에이전트에게 맡기기"]').click()
+  await bar.getByText(reason).waitFor({ state: 'detached' })
+  assert.equal(sent.length, 1, 'The reason was not sent exactly once')
+  assert(sent[0].includes(reason), 'The agent did not get the reason')
+  await bar.locator('[data-ui="합치기"]').waitFor()
 })
 
 await browser.close()
