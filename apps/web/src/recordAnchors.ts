@@ -56,6 +56,10 @@ export function projectRecordSource(source: string, offset = 0): RecordProjectio
   const hidden = new Uint8Array(body.length)
   const hide = (from: number, to: number) => hidden.fill(1, from, to)
   const tree = markdownLanguage.parser.parse(body)
+  // \label{…}은 읽기 화면에 없다(noteNumbers.ts가 뺀다). 남겨 두면 제목 줄의 인용이 화면 글과 맞지 않아 끝을 먼 곳에서 찾는다 (12/28)
+  const code: RecordRange[] = []
+  tree.iterate({ enter: (node) => { if (['InlineCode', 'FencedCode', 'CodeBlock'].includes(node.name)) code.push({ from: node.from, to: node.to }) } })
+  for (const m of body.matchAll(/\\label\{[^{}]*\}/g)) if (!code.some((c) => c.from <= m.index && m.index < c.to)) hide(m.index, m.index + m[0].length)
   tree.iterate({ enter: (node) => {
     // Brackets with no address, such as the citation [@key], are not a link: the reader sees brackets there too
     if (node.name === 'LinkMark' && node.node.parent?.name === 'Link' && !node.node.parent.getChild('URL') && !node.node.parent.getChild('LinkLabel')) return
@@ -73,7 +77,6 @@ export function projectRecordSource(source: string, offset = 0): RecordProjectio
       const open = marks[0], close = marks[1]
       if (!open || !close || close.from < open.to) { hide(node.from, node.to); return false }
       hide(node.from, open.to); hide(close.from, node.to)
-      for (const m of body.slice(open.to, close.from).matchAll(/\\label\{[^}]*\}/g)) hide(open.to + m.index, open.to + m.index + m[0].length)
       return false
     }
     if (node.name === 'HorizontalRule') { hide(node.from, node.to); return false }
@@ -176,5 +179,9 @@ export function renderedRangeFromSource(source: string, rawRange: RecordRange, r
   let to = projection.starts.findIndex((start) => start >= rawRange.to)
   if (to < 0) to = projection.text.length
   if (from < 0 || from >= to) return null
-  return matchRecordText(projection.text, { from, to }, rendered)
+  const found = matchRecordText(projection.text, { from, to }, rendered)
+  // The two ends are searched apart, so an end can land on the same word far away. What the reader sees is about as long
+  // as its source; only an embedded block (![[…]]) shows more. Draw nothing rather than paint text that was not quoted.
+  const embeds = source.slice(rawRange.from, rawRange.to).includes('![[')
+  return found && !embeds && found.to - found.from > 2 * (to - from) + STEP ? null : found
 }
