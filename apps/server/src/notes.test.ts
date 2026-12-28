@@ -133,6 +133,26 @@ describe('링크 두 목록과 STATUS.md', () => {
     expect((await app.inject({ method: 'GET', url: `${R}/notes/links?file=x` })).statusCode).toBe(404)
   })
 
+  it('[[이름]] · 끼워 넣기 · 상대 경로 · 앱 주소로 가리킨 노트와 작업, 개념노트의 상태를 모으고 같은 방법으로 받는 링크도 센다', () => {
+    const rid = 'sample-research', at = (f: string) => `#/r/${rid}/w/${encodeURIComponent(f)}`
+    write('notes/lk-a/note.md', `# A\n\n[[lk-b]] ![[lk-c#^x3f9a]] ![[그림.png]] [d](../lk-d/note.md#절) [e](${at('workbench/notes/lk-e/note.md')}) [나](note.md) [없음](../none/note.md)\n[t](../../tasks/2026-12-01-lk.md) [t2](#/r/${rid}/k/2026-12-01-lk) [없는 작업](../../tasks/2026-12-01-no.md) [c](#/r/${rid}/c/euler) [밖](#/r/gone/w/x)\n[남](#/r/other/w/workbench%2Fnotes%2Flk-b%2Fnote.md) \`[코드](../lk-f/note.md)\`\n`)
+    for (const id of ['lk-b', 'lk-c', 'lk-d', 'lk-e', 'lk-f']) write(`notes/${id}/note.md`, `# ${id}\n\n본문.\n`)
+    write('tasks/2026-12-01-lk.md', '---\ntitle: 확인할 일\nstate: working\n---\n\n본문\n')
+    try {
+      const w = app.registry.get(rid)
+      const concept = { id: 'euler', title: 'Euler', checked: 'changed' as const, unfinished: ['빈 절'] }
+      const of = (id: string) => noteLinks(w, `workbench/notes/${id}/note.md`, { resolve: () => null, rows: (ids) => ids.includes('euler') ? [concept] : [] }, { rid, other: (x) => x === 'other' ? w : null })
+      const a = of('lk-a')
+      expect(a.notes.map((n) => [n.id, n.project?.rid])).toEqual([['lk-b', undefined], ['lk-c', undefined], ['lk-d', undefined], ['lk-e', undefined], ['lk-b', 'other']])
+      expect(a.tasks).toEqual([{ id: '2026-12-01-lk', title: '확인할 일' }])
+      expect(a.bodyConcepts).toEqual([{ id: 'euler', title: 'Euler', checked: 'changed', unfinished: true }])
+      expect(a.missing).toEqual([])
+      for (const id of ['lk-b', 'lk-c', 'lk-d', 'lk-e']) expect(of(id).citedBy.map((n) => n.id), id).toEqual(['lk-a'])
+      expect(of('lk-f').citedBy).toEqual([])
+      expect(of('lk-a').citedBy).toEqual([])
+    } finally { for (const id of ['a', 'b', 'c', 'd', 'e', 'f']) fs.rmSync(wb(`notes/lk-${id}`), { recursive: true }); fs.rmSync(wb('tasks/2026-12-01-lk.md')); outside() }
+  })
+
   it.each([
     { scope: '본문 전용', body: '[[body-only]] [[body-only]]', head: [], bodyIds: ['body-only'], allIds: ['body-only'] },
     { scope: '머리말 전용', body: '본문', head: ['head-only'], bodyIds: [], allIds: ['head-only'] },
@@ -147,7 +167,7 @@ describe('링크 두 목록과 STATUS.md', () => {
       const links = noteLinks(app.registry.get('sample-research'), `workbench/${file}`, {
         resolve: (name) => ['body-only', 'head-only', 'shared'].includes(name) ? concept(name) : null,
         rows: (ids) => ids.map(concept),
-      })
+      }, { rid: 'sample-research' })
       expect(links.bodyConcepts).toEqual(bodyIds.map(concept))
       expect(links.concepts).toEqual(allIds.map(concept))
       expect(fs.readFileSync(wb(file), 'utf8')).toBe(content)
