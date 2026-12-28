@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type FocusEvent, type KeyboardEvent, type Ref, type SyntheticEvent, type TextareaHTMLAttributes } from 'react'
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type FocusEvent, type KeyboardEvent, type Ref, type RefObject, type SyntheticEvent, type TextareaHTMLAttributes } from 'react'
 import { flushSync } from 'react-dom'
 import { bulletsToMarkdown, markdownToBullets } from '@rw/core'
 import { onListKey, onListPaste } from '../listInput'
@@ -30,7 +30,9 @@ export function useListText(value: string, setValue: (v: string) => void) {
 type AreaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'value' | 'onChange'> & { ref?: Ref<HTMLTextAreaElement> }
 
 /** 입력란 높이를 글에 맞춘다 (CSS의 min-height · max-height 안에서). 상자 크기 계산(border-box · content-box) 둘 다 */
-export function fitHeight(el: HTMLTextAreaElement): void {
+function fitHeight(el: HTMLTextAreaElement): void {
+  // 숨은 동안(display: none)은 잴 수 없다: 0으로 굳히지 않고 비워 두면, 보일 때 useFitHeight가 다시 잰다
+  if (!el.offsetWidth) { el.style.height = ''; return }
   const cs = getComputedStyle(el)
   const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom)
   const border = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
@@ -38,8 +40,25 @@ export function fitHeight(el: HTMLTextAreaElement): void {
   el.style.height = `${cs.boxSizing === 'border-box' ? el.scrollHeight + border : el.scrollHeight - pad}px`
 }
 
+/** 글이 바뀔 때, 그리고 폭이 바뀔 때(숨은 칸이 열릴 때도) 높이를 다시 잰다. 높이만 바뀐 것은 재지 않는다: 손으로 늘린 높이가 남는다 */
+export function useFitHeight(ref: RefObject<HTMLTextAreaElement | null>, value: string, on: boolean): void {
+  useLayoutEffect(() => { if (on && ref.current) fitHeight(ref.current) }, [ref, on, value])
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!on || !el) return
+    let width = el.offsetWidth
+    const watch = new ResizeObserver(() => {
+      if (el.offsetWidth === width) return
+      width = el.offsetWidth
+      if (width) fitHeight(el) // 숨을 때는 재지 않고 있던 높이를 둔다: 다시 열 때 줄었다 늘지 않는다
+    })
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [ref, on])
+}
+
 /**
- * 목록 쓰기를 하는 여러 줄 입력란. value · onText는 마크다운. onKeyDown(Esc 닫기 등)이 먼저 받고, 막지 않았으면 목록 쓰기.
+ * 목록 쓰기를 하는 여러 줄 입력란.value · onText는 마크다운. onKeyDown(Esc 닫기 등)이 먼저 받고, 막지 않았으면 목록 쓰기.
  * onSend를 주면 ⌘↵로 보내는 SendArea로 그린다.
  * @ · [[를 치면 노트 · 개념노트 · 문헌 · 파일을 찾는 목록이 뜨고, 고른 것은 글 속 링크로 들어간다 (12/23 사용자 결정 「기본 설정으로」).
  * grow: 높이를 글에 맞춘다 (12/2 피드백 「편집할 때 itemize/enumerate가 깨진다」: 저장된 글을 고치기로 열면 세 줄 상자에 갇혀 번호 · 글머리 목록이 보이지 않았다)
@@ -53,7 +72,7 @@ export function ListArea({ value, onText, onKeyDown, onSelect, onBlur, onPaste, 
 }) {
   const list = useListText(value, onText)
   const own = useRef<HTMLTextAreaElement | null>(null)
-  useLayoutEffect(() => { if (grow && own.current) fitHeight(own.current) }, [grow, list.value])
+  useFitHeight(own, list.value, !!grow)
   const setRef = (el: HTMLTextAreaElement | null) => {
     own.current = el
     if (typeof ref === 'function') ref(el)

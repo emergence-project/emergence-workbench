@@ -18,7 +18,7 @@ import { FileIcon } from './fileIcons'
 import { forgetKept, useKept } from './keptEdit'
 import { CardLabel } from './parts/Card'
 import { cx } from './parts/cx'
-import { fitHeight } from './parts/ListArea'
+import { useFitHeight } from './parts/ListArea'
 import { Tag } from './parts/Tag'
 
 export type GuideCardItem = Extract<ChatItem, { kind: 'guide' }>
@@ -68,7 +68,7 @@ function FileLine({ rid, guide: g }: { rid: string; guide: Guide }) {
 /** 고치는 글 칸: 보던 줄과 같은 왼쪽 자리 · 줄 사이. 목록 입력란(ListArea)은 「- 」를 「•」로 바꿔 보여 쓰지 않는다: 여기서는 파일에 들어갈 글자 그대로다 */
 function TextEdit({ value, onText, focus, label }: { value: string; onText(v: string): void; focus: boolean; label: string }) {
   const ref = useRef<HTMLTextAreaElement>(null), first = useRef(focus)
-  useLayoutEffect(() => { if (ref.current) fitHeight(ref.current) }, [value])
+  useFitHeight(ref, value, true)
   useLayoutEffect(() => { if (first.current) ref.current?.focus({ preventScroll: true }) }, [])
   return <textarea ref={ref} className="ac-guide-area" rows={1} value={value} aria-label={label} data-ui="제안한 글 고치기" onChange={(e) => onText(e.target.value)} />
 }

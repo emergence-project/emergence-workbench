@@ -255,6 +255,56 @@ await caseOf('pick-ends', async (page, posted) => {
   assert.equal(posted.at(-1).line, undefined)
 })
 
+/** 기록 종류 알약을 열어 종류를 고른다 */
+async function pickKind(page, box, kind) {
+  await box.locator('[data-ui="기록 종류 고르기"]').click()
+  await page.locator('[data-ui="기록 종류 고르기 항목"] button', { hasText: kind }).click()
+  await page.locator('[data-ui="기록 종류 고르기 항목"]').waitFor({ state: 'detached' })
+}
+
+// 오른쪽 기록 칸이 숨은 채로 그려진 뒤 열려도 글 칸은 두 줄이고, 좁아도 아랫줄이 겹치지 않는다 (12/28: 글 칸이 높이 0으로 굳고 종류가 겹쳤다)
+await caseOf('record-box-opened-late', async (page) => {
+  await page.goto(new URL(NOTE, base).href)
+  const rail = (mode) => page.locator(`[data-ui="오른쪽 레일"] button[data-mode="${mode}"]`)
+  await rail('agent').click()
+  await page.locator('[data-ui="에이전트 패널"]').waitFor()
+  await page.locator('[data-ui="적기 칸"]').waitFor({ state: 'attached' })
+  assert(!await page.locator('[data-ui="적기 칸"]').isVisible(), 'The record box is not hidden behind the agent panel')
+  await rail('records').click()
+  const box = page.locator('[data-ui="적기 칸"]'), area = box.locator('textarea')
+  await area.waitFor()
+  const look = () => box.evaluate((el) => {
+    const area = el.querySelector('textarea'), line = parseFloat(getComputedStyle(area).lineHeight)
+    const parts = [...el.querySelectorAll('.record-composer-actions > :not(.sp)')].map((x) => x.getBoundingClientRect())
+    const pill = el.querySelector('[data-ui="기록 종류 고르기"]')
+    return { lines: area.clientHeight / line, apart: parts.every((r, i) => !i || r.left >= parts[i - 1].right), cut: pill.scrollWidth > pill.clientWidth + 1 }
+  })
+  const check = async (when) => {
+    const now = await look()
+    assert(now.lines >= 2, `${when}: the text area shows ${now.lines} lines`)
+    assert(now.apart && !now.cut, `${when}: the row below overlaps or cuts the kind`)
+  }
+  await check('Opened after another panel')
+  await area.fill('하나\n둘\n셋\n넷')
+  assert((await look()).lines >= 4, 'The text area does not grow')
+  // 쓰던 글이 있는 채로 숨었다 열려도 높이가 남고, 비우면 두 줄로 돌아온다
+  await rail('agent').click()
+  await rail('records').click()
+  await area.waitFor()
+  assert((await look()).lines >= 4, 'The text area lost its height while hidden')
+  await area.fill('')
+  await check('Emptied')
+  await pickKind(page, box, '질문')
+  await box.locator('.record-agent-pill').waitFor()
+  await check('Question')
+  for (const width of [280, 322, 480]) {
+    await box.evaluate((el, w) => { el.style.width = `${w}px` }, width)
+    await check(`${width}px wide`)
+  }
+  await box.evaluate((el) => { el.style.width = '' })
+  await page.screenshot({ path: `${out}/record-box-opened-late.png` })
+})
+
 await caseOf('pick-record', async (page, posted) => {
   await page.goto(new URL(NOTE, base).href)
   // 오른쪽에 에이전트를 펼쳐 둔다: 기록을 남겨도 그대로여야 한다
@@ -272,21 +322,21 @@ await caseOf('pick-record', async (page, posted) => {
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
   assert.equal(await groups.nth(1).locator('[role="option"]').first().getAttribute('aria-selected'), 'true', 'The arrow did not cross into the links')
   await area.fill('')
-  await box.locator('[data-ui="기록 종류 고르기"] button', { hasText: '할 일' }).click()
+  await pickKind(page, box, '할 일')
   await area.pressSequentially('@')
   await page.locator('[data-ui="붙이기 메뉴"] [role="option"]').first().waitFor()
   assert.equal(await groups.count(), 0, 'A list of only links has group names')
   await area.fill('')
-  await box.locator('[data-ui="기록 종류 고르기"] button', { hasText: '메모' }).click()
+  await pickKind(page, box, '메모')
   await area.focus()
   await page.keyboard.type('@codex 왜 그런가?')
   await box.locator('.record-agent-pill', { hasText: 'Codex' }).waitFor()
   assert.equal(await area.inputValue(), '왜 그런가?', 'The call stayed in the text')
-  assert.equal(await box.locator('[data-ui="기록 종류 고르기"] button.on').innerText(), '질문')
+  assert.equal((await box.locator('[data-ui="기록 종류 고르기"]').innerText()).trim(), '질문')
   // 할 일로 바꾸면 알약이 빠지고, 질문으로 돌아오면 마지막에 부른 에이전트가 붙는다
-  await box.locator('[data-ui="기록 종류 고르기"] button', { hasText: '할 일' }).click()
+  await pickKind(page, box, '할 일')
   assert.equal(await box.locator('.record-agent-pill').count(), 0, 'A to-do still calls an agent')
-  await box.locator('[data-ui="기록 종류 고르기"] button', { hasText: '질문' }).click()
+  await pickKind(page, box, '질문')
   await box.locator('.record-agent-pill', { hasText: 'Codex' }).waitFor()
   await area.press('Meta+Enter')
   await page.getByText('기록에 남김').waitFor()
