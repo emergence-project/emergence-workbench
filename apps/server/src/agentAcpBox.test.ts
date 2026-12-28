@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { acpAgentRunner } from './agentAcp.js'
 import { ACP_AGENTS } from './agentKinds.js'
+import { AppHistory, setAppHistory } from './appHistory.js'
 import type { RunEvent, RunInput } from './agentRun.js'
 import { codexBoxFor, type CodexBox } from './codexBox.js'
 
@@ -70,6 +71,16 @@ it('묶음이 걸리지 않으면 격리가 없다고 알리고 전의 길로 �
   const again = await open({ sessionId: 'old', lastBox: '격리 안내', prompt: '짧게' })
   expect(again.events.find((e) => e.type === 'session')).toEqual({ type: 'session', id: 'old', unboxed: 'mcp' })
   expect(again.prompt).toMatch(/no longer isolated[\s\S]*---\n\n짧게$/)
+})
+it('아는 까닭이 없이 열지 못하면 오류의 글을 앱 이력에 남긴다. 까닭이 화면에 나오는 것은 적지 않는다', async () => {
+  const wall: CodexBox['wall'] = { closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [], write: [] }
+  const h = new AppHistory(dir); setAppHistory(h)
+  vi.mocked(codexBoxFor).mockResolvedValue({ box: { env: { CODEX_PATH: '/bad' }, wall, brief: '격리 안내' } })
+  await open()
+  expect(h.errors()).toEqual([])
+  fs.writeFileSync(path.join(dir, 'fake.mjs'), FAKE.replace('NOT-APPLIED', 'bad profile'))
+  expect((await open()).events.find((e) => e.type === 'session')).toMatchObject({ unboxed: 'check' })
+  expect(h.errors()).toMatchObject([{ count: 1, hits: [{ chat: 'c', text: expect.stringMatching(/^Codex isolation, open: .*Internal error.*bad profile/) }] }])
 })
 it('이은 대화: 격리 안내가 앞과 다르면 다음 지시 앞에 알리고, 같으면 알리지 않는다. 고친 파일은 모두 알린다', async () => {
   const wall: CodexBox['wall'] = { closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [], write: [] }

@@ -16,6 +16,7 @@ import type { ModelChoice } from '@rw/core/contract/agentChats'
 import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type ToolDecision, type Turn } from './agentChats.js'
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
 import { gitIdentityEnv } from './git.js'
+import { noteUnboxed } from './appHistory.js'
 import { ensureCodexAcp } from './codexAcp.js'
 import { ownChild, stopChildSurely } from './childStop.js'
 import { eachLine } from '../codexbox/lines.mjs'
@@ -310,7 +311,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     if (box) {
       input.onSandbox?.(true, true, box.wall)
       let opened = false
-      try { for await (const e of open(input, box)) { opened ||= e.type === 'session'; yield e } return } catch (e) { if (opened || input.signal.aborted || e instanceof AcpQuiet) throw e; why = unboxedWhy(acpError(e)) ?? 'check' }
+      try { for await (const e of open(input, box)) { opened ||= e.type === 'session'; yield e } return } catch (e) { if (opened || input.signal.aborted || e instanceof AcpQuiet) throw e; why = unboxedWhy(acpError(e)) ?? 'check'; if (why === 'check') noteUnboxed('open', acpError(e) || e, input.chat ?? input.appChat) }
       // 대화가 열리지 않았다(묶음이 걸리지 않음 등). 지시는 아직 보내지 않았다: 격리가 없다고 알리고 전의 길로 한 번 다시 연다. 묻는 정도는 격리 없는 대화와 같다
       input.onSandbox?.(false, false)
     }
