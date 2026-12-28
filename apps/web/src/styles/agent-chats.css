@@ -567,6 +567,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-mockup-name { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 댓글로 고른 영역 (12/28 시안, appFiles.tsx SentAttach): 시안과 같은 그림 틀, 그 아래 이름 칩. 말풍선이 길어지지 않게 시안보다 낮다 */
 .ac-crop { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); min-width: 0; max-width: 100%; margin-top: var(--sp-1); }
+.ac-chips:has(.ac-crop) { align-items: flex-end; }
 .ac-crop .ac-mockup-pic { max-width: 100%; }
 .ac-crop .ac-mockup-pic img { max-height: 160px; }
 /* 새 대화를 돌릴 곳 (서버 | 이 맥, 11/20) */
