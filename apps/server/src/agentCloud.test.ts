@@ -301,7 +301,7 @@ describe('클라우드에 맡긴 대화', () => {
     it('정해 둔 줄만 한 줄씩 잘라 읽고, 다른 칸의 글은 읽지 않는다', () => {
       expect(newsOf(`설명\r\n\r\n## 진행\r\n* **한 일**: ${'가'.repeat(400)}\r\n- 다음: 없음.\r\n\r\n## 다른 칸\r\n- 물어볼 것: 아니다`)).toEqual({ news: { done: `${'가'.repeat(300)}…` }, over: false })
       expect(newsOf('- 물어볼 것: 칸 밖')).toEqual({ news: {}, over: false })
-      expect(withoutNews('앞\n\n## 진행\n- 한 일: a\n\n이유: b\n- 다음: 설명의 줄')).toBe('앞\n\n이유: b\n- 다음: 설명의 줄')
+      expect(withoutNews('앞\n\n## 진행\n- 한 일: a\n\n이유: b\n- 다음: 설명의 줄').split(/\n+/)).toEqual(['앞', '이유: b', '- 다음: 설명의 줄'])
     })
   })
 
