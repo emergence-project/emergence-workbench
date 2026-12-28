@@ -11,6 +11,7 @@ import { Icon } from '../icons'
 import { RecordList } from '../RecordList'
 import { RECORD_KIND_ICON } from '../recordKindIcon'
 import { recordKind, recordRoute } from '../recordsPanelHelpers'
+import { fixPictures } from '../feedbackPictures'
 import { feedbackKindName, REPLY } from '../feedbackTags'
 import { passedLabel, userCheckName } from '../feedbackRowState'
 import { go, type Route } from '../router'
@@ -233,14 +234,14 @@ export function TurnSheet({ x, ask, onClose, onSaved }: { x: TurnItem; ask?: boo
   let head: ReactNode, inner: ReactNode
   if (x.kind === 'feedback') {
     const e = x.item
-    const pictures = (e.status?.pictures ?? []).slice(0, 2), checks = userChecks(e)
+    const pictures = fixPictures(e.status?.pictures), checks = userChecks(e)
     head = feedbackTitle(e)
     inner = <>
       <div className="ph-meta">{t('피드백', 'Feedback')}{e.kind && ` · ${feedbackKindName(e.kind)}`} · {e.date} {e.time}</div>
       {e.status?.note && <div className="ph-note">{e.status.note}</div>}
       {askText(e) && <div className="ph-ask">{askText(e)}</div>}
-      {pictures.length > 0 && <div className="ph-pics">{pictures.map((p, k) => (
-        <figure key={p}><img src={`/api/feedback/picture?path=${encodeURIComponent(p)}`} alt={k === 0 ? t('전', 'Before') : t('후', 'After')} /><figcaption>{k === 0 ? t('전', 'Before') : t('후', 'After')}</figcaption></figure>
+      {pictures.length > 0 && <div className="ph-pics">{pictures.map((p) => (
+        <figure key={p.path}><img src={`/api/feedback/picture?path=${encodeURIComponent(p.path)}`} alt={p.label} /><figcaption>{p.label}</figcaption></figure>
       ))}</div>}
       {checks.length > 0 && <div className="ph-ask" data-ui="내가 확인할 조건">{userCheckName()}{checks.map((d) => <div key={d.text}>☐ {d.text}</div>)}</div>}
       <ApproveButton e={e} />

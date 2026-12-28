@@ -107,7 +107,7 @@ function Picture({ src, name, wide, size, zoom, pick, backdrop = 'paper' }: { sr
   return <div className={`ob-scroll ob-image${backdrop === 'paper' ? '' : ` on-${backdrop}`}`}>
     <div className="ob-media" style={{ width }}>
       <img src={src} alt={name} draggable={false} onLoad={(e) => setLoaded(e.currentTarget.naturalWidth)} />
-      <MarkLayer marks={marks} on={pick.on} onAdd={(m, size, at) => pick.place(markSpot(m, size), at)} />
+      <MarkLayer marks={marks} on={pick.on} onAdd={(m, size, at, crop) => pick.place(markSpot(m, size, crop), at)} />
     </div>
   </div>
 }

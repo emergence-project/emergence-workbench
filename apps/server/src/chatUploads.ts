@@ -18,7 +18,9 @@ import { WorkbenchError } from './workbench.js'
 const NEW = 'new'
 /** 첨부의 ref: 보내기 전에는 upload:<번호>/<이름>, 보낸 뒤에는 에이전트가 읽는 절대 경로 (끝의 두 마디는 같다) */
 const REF = /(?:^upload:|\/)([0-9a-f]{16})\/([^/.][^/]*)$/
-const CHAT_ID = /^[\w-]+$/
+/** 댓글로 고른 영역의 그림의 파일 이름: 올린 다른 파일을 그림으로 내주지 않게 이 이름만 연다 */
+export const CROP = 'crop.jpg'
+const CHAT_ID =/^[\w-]+$/
 /** 보내지 않은 파일을 두는 동안. 지우기 전 한 시간부터는 다시 쓰지 않는다: 있다고 답한 파일이 보내는 사이에 지워지지 않게 */
 export const UNSENT_KEEP_MS = 24 * 60 * 60_000
 const UNSENT_REUSE_MS = UNSENT_KEEP_MS - 60 * 60_000
@@ -83,8 +85,32 @@ export class ChatUploads {
     }
   }
 
+  /** 올린 파일의 폴더를 그 대화의 것(own)으로 옮긴다 (이미 그 대화의 것이면 그대로) */
+  private move(f: { id: string; from: string }, own: string): void {
+    if (!fs.existsSync(f.from) || path.dirname(f.from) === own) return
+    fs.mkdirSync(own, { recursive: true, mode: 0o700 })
+    fs.renameSync(f.from, path.join(own, f.id))
+  }
+
+  /** 댓글로 고른 영역의 그림 (12/28, 웹의 attachCrop.ts): 사용자가 대화에서 볼 파일. 없으면 undefined */
+  crop(ref: string, chat?: string): string | undefined {
+    const f = ref.startsWith('upload:') && ref.endsWith(`/${CROP}`) ? this.find(ref, chat) : undefined
+    return f && path.join(f.from, f.name)
+  }
+
+  /** 영역 그림도 그 대화의 것으로. 보기 위한 것이라, 없으면 막지 않고 그림만 빼고 보낸다 */
+  private takeCrop(chat: string, a: Attach): Attach {
+    if (!a.crop) return a
+    const { crop, ...rest } = a
+    const f = this.crop(crop, chat) ? this.find(crop, chat) : undefined
+    if (!f) return rest
+    this.move(f, this.of(chat))
+    return a
+  }
+
   /** 보내는 말에 붙은 파일을 그 대화의 것으로 옮기고, 첨부와 이미 지은 글(prompt)의 ref를 에이전트가 읽을 경로로 바꾼다. 파일이 없으면 보내지 않는다 */
   take<T extends { attach?: Attach[] }>(chat: string, m: T, prompt?: string): { m: T; prompt?: string } {
+    if (m.attach?.some((a) => a.crop)) m = { ...m, attach: m.attach.map((a) => this.takeCrop(chat, a)) }
     if (!m.attach?.some((a) => a.kind === 'upload')) return { m, ...(prompt !== undefined && { prompt }) }
     const own = this.of(chat)
     const found = m.attach.map((a) => {
@@ -93,7 +119,7 @@ export class ChatUploads {
       if (!f) throw new WorkbenchError(404, t(`올린 파일 「${a.label}」을 찾을 수 없습니다. 첨부를 지우고 다시 붙여 주세요`, `The uploaded file "${a.label}" is missing. Remove it and attach it again`))
       return f
     })
-    for (const f of found) if (f && fs.existsSync(f.from) && path.dirname(f.from) !== own) { fs.mkdirSync(own, { recursive: true, mode: 0o700 }); fs.renameSync(f.from, path.join(own, f.id)) }
+    for (const f of found) if (f) this.move(f, own)
     const at = this.folder(chat)
     let text = prompt
     const attach = m.attach.map((a, i) => {
