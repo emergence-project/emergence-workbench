@@ -8,7 +8,7 @@ import { LinkChip } from './parts/LinkChip'
 import { RELATED_CHATS, RelatedChats, RelatedRow } from './RelatedLinks'
 import { go } from './router'
 
-/** 노트나 작업으로 가는 칩 하나. mark · state가 있으면 한 줄에 하나씩, 앞에 상태 기호 · 오른쪽 끝에 상태 이름 (noteLinkState.tsx) */
+/** 노트나 작업으로 가는 칩 하나. mark · state가 있으면 한 줄에 하나씩, 앞에 상태 기호 · 오른쪽 끝에 상태 이름 (noteLinkState.tsx). 작업의 사용처만 상태 이름 앞에 주장 번호를 더 적는다 (TaskLinks.tsx) */
 export interface NoteLink { key: string; title: string; kind?: 'concept' | 'manuscript' | 'task'; missing?: boolean; mark?: ReactNode; state?: ReactNode; onClick(): void }
 /** 참조한 노트를 나누는 종류와 차례 */
 const KINDS = [
