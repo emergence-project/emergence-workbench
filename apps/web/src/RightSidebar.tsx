@@ -10,6 +10,7 @@ import { infoViewOf, isExtMode, NOTE_VIEWS, setInfoEditing, setInfoLeave, toggle
 import { InfoSection } from './InfoSection'
 import { InfoViewName, InfoViews, MoreList, PhoneInfoTabs } from './InfoViews'
 import { LinkPane, linkPaneCount, type NoteLink } from './LinkPane'
+import { conceptLink, projectNoteLink, taskLink } from './noteLinkState'
 import { usePhone } from './phoneLayout'
 import { RELATED_CHATS, RelatedChats, useChatsOfNote } from './RelatedLinks'
 import { go, type Route } from './router'
@@ -217,8 +218,8 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
   // 링크 칸은 세 노트가 같은 부품 (LinkPane.tsx)
   const toConcept = (id: string) => go({ page: 'concept', rid, id })
   const linked = {
-    out: (links?.bodyConcepts ?? []).map((c): NoteLink => ({ key: c.id, title: c.title, kind: 'concept', onClick: () => toConcept(c.id) })),
-    back: (links?.citedBy ?? []).map((n): NoteLink => ({ key: n.file, title: n.title, onClick: () => go(routeOfNote(rid, n)) })),
+    out: [...(links?.bodyConcepts ?? []).map((c) => conceptLink(c, () => toConcept(c.id))), ...(links?.notes ?? []).map((n) => projectNoteLink(rid, n)), ...(links?.tasks ?? []).map((x) => taskLink(rid, x))],
+    back: (links?.citedBy ?? []).map((n) => projectNoteLink(rid, n)),
     missing: (links?.missing ?? []).map((n): NoteLink => ({ key: n, title: n, kind: 'concept', missing: true, onClick: () => toConcept(n) })),
     chats,
   }
