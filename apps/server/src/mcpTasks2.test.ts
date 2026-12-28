@@ -229,7 +229,7 @@ describe('C11 · 도구 설명과 작업 규칙 글', () => {
   it('task_report · task_run_add의 설명에 보고의 규칙과 「제목이 한국어면 slug」가 있다', async () => {
     const { tools } = await (await connect({ chat: 'c-1' })).listTools()
     const report = tools.find((t) => t.name === 'task_report')!.description!
-    for (const part of ['only the fields you send change', 'replaces the whole body of its section', 'claims.add', 'claims.update', 'run (ref = run id', 'lit (', 'reason (', 'user (', 'negative', 'near', 'rests', 'accepted once', 'section 5', 'closed', 'baseHash', 'userChanged', 'if the title is Korean also pass slug', 'rules part: "tasks"']) expect(report, part).toContain(part)
+    for (const part of ['only the fields you send change', 'replaces the whole body of its section', 'claims.add', 'claims.update', 'run (ref = run id', 'lit (', 'reason (', 'user (', 'negative', 'near', 'rests', 'accepted until the user confirms it','section 5', 'closed', 'baseHash', 'userChanged', 'if the title is Korean also pass slug', 'rules part: "tasks"']) expect(report, part).toContain(part)
     const run = tools.find((t) => t.name === 'task_run_add')!.description!
     for (const part of ['append-only', 'requestId', 'supersedes', 'checks', '40-character commit', '1,000 characters', '16 KiB', 'slug when the title is Korean', 'Literature searches are not runs']) expect(run, part).toContain(part)
     expect(tools.find((t) => t.name === 'task_read')!.description).toContain('opinion')

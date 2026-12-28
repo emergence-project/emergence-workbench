@@ -63,7 +63,7 @@ export function sameZones(t: Task2, baseHash: string, zones: readonly number[]):
 export function savePlan(wb: Workbench, id: string, body: z.output<typeof C.PlanBody>, now = new Date()): Task {
   const t = mine(wb, id)
   sameZones(t, body.baseHash, [1])
-  return edit(wb, t, (doc) => { doc.set('plan-by', 'user'); doc.set('plan-confirmed-at', stamp(now)) }, body.text === undefined ? undefined : { n: 1, text: body.text })
+  return edit(wb, t, (doc) => { doc.set('plan-by', 'user'); doc.set('plan-confirmed-at', stamp(now)); doc.delete('plan-from') }, body.text === undefined ? undefined : { n: 1, text: body.text })
 }
 
 /** 5절 저장 */

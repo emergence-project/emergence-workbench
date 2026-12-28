@@ -115,6 +115,20 @@ describe('C1 · 1절과 5절의 저장', () => {
     expect(text(id).split('---\n').slice(2).join('---\n')).toBe(body)
     expect((await send('POST', '/task-reports', { taskId: id, plan: { goal: 'G', endCondition: ['E'], plan: 'P' } }, AGENT)).statusCode).toBe(409)
   })
+  it('사용자가 읽은 뒤 에이전트가 1절을 다시 내면 「이대로 확인」과 저장을 거절하고, 바뀐 글을 읽은 해시로만 확인한다 (12/28)', async () => {
+    const plan = { goal: 'G', endCondition: ['E'], plan: 'P' }
+    const id = await report({ title: 'Plan moves', plan })
+    const read1 = (await read(id)).v2!.reportHash
+    await report({ taskId: id, baseHash: read1, plan: { ...plan, plan: 'P2' } })
+    const kept = text(id)
+    expect((await send('PUT', `/tasks/${id}/plan`, { baseHash: read1 })).statusCode).toBe(409)
+    expect((await send('PUT', `/tasks/${id}/plan`, { text: '내 글', baseHash: read1 })).statusCode).toBe(409)
+    expect(text(id)).toBe(kept)
+    const base = (await read(id)).v2!.reportHash
+    expect((await send('PUT', `/tasks/${id}/plan`, { baseHash: base })).json().task.v2).toMatchObject({ planBy: 'user' })
+    expect(front(id)['plan-from']).toBeUndefined()
+    expect((await send('POST', '/task-reports', { taskId: id, baseHash: base, plan }, AGENT)).statusCode).toBe(409)
+  })
   it('에이전트가 그사이 보고해도 5절은 저장되고, 같은 절이 바뀌었으면 거절한다. 절을 깨는 글도 거절한다', async () => {
     const id = await report({ title: 'Opinion task', summary: 's' })
     const base = (await read(id)).v2!.reportHash
