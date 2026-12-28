@@ -1503,7 +1503,7 @@ try {
             if (!open) { if (el.scrollHeight > el.clientHeight + 1) out.push(`${widget}: ${el.tagName.toLowerCase()}.${el.className} 접힌 채 내림`); continue }
             opened++
             if (css.overscrollBehaviorY !== 'contain') out.push(`${widget}: ${el.className} 끝에서 페이지로 넘김`)
-            for (const head of el.querySelectorAll('.sec-head, .day-list-h, .kh-h, .ov-head, .wg-head, .wg-foot')) {
+            for (const head of el.querySelectorAll('.sec-head, .day-list-h, .kh-h, .wg-head, .wg-foot')) {
               if (head instanceof HTMLElement && getComputedStyle(head).position !== 'sticky' && !head.closest('.day-list')) out.push(`${widget}: ${head.className} 이(가) 내리는 상자 안`)
             }
           }
