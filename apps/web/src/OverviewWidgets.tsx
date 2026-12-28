@@ -3,10 +3,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { t } from './i18n'
 import { go } from './router'
 import { Empty } from './parts/Empty'
-import { Segmented } from './parts/Segmented'
-import { Select } from './parts/Select'
+import { MoreMenu } from './parts/MoreMenu'
 import { Tag } from './parts/Tag'
 import { TextButton } from './parts/Button'
+import { WidgetBox } from './parts/WidgetBox'
 import { fitClass, MoreToggle } from './parts/WidgetGrid'
 import { useAgentEdits, useRecords } from './projectQueries'
 import { useOutputs, STATE_LABEL, formatLabel } from './outputsView'
@@ -15,7 +15,6 @@ import { chooseTaskFilter, sortTaskList, taskListRow } from './taskList'
 import { useTasks } from './WorkTasks'
 import { StatusDot } from './parts/StatusDot'
 import { monthDay } from './format'
-import { SecHead } from './parts/PageHead'
 import { editNotes, editNoteSub } from './turnCounts'
 
 /** 줄 목록 위젯의 한 묶음. rows는 줄을 그리는 함수: "전체"에서는 묶음 이름을 줄 오른쪽 태그로 넘긴다. onMore는 그 묶음의 화면(확인할 것의 「모두 보기」가 묶음 하나일 때 간다) */
@@ -28,21 +27,21 @@ export function rowsThatFit(bottoms: number[], end: number): number {
 }
 
 /**
- * 줄 목록 패널 (첫 화면의 한 위젯에서 시작, 12/5 위젯마다 씀): 위에 태그(전체 · 묶음마다 이름과 수)를 두고 고른 것의 목록만 보인다. 전체는 사용자 차례부터
- * 묶음 순서로 섞고 줄 오른쪽에 묶음 태그. 칸 높이는 위젯 크기로 정해져 들어가는 줄만 보이고, 못 보인 줄은 머리줄 「n개 더 보기 ▾」로 펴
+ * 줄 목록 패널 (첫 화면의 한 위젯에서 시작, 12/5 위젯마다 씀): 홈 위젯과 같은 틀과 머리줄(parts/WidgetBox.tsx, 12/28 사용자 결정). 제목을 누르면 그 목록의 화면이 열리고,
+ * 묶음이 여럿이면 제목 옆 알약으로 하나를 고른다. 전체는 사용자 차례부터 묶음 순서로 섞고 줄 오른쪽에 묶음 태그.
+ * 칸 높이는 위젯 크기로 정해져 들어가는 줄만 보이고, 못 보인 줄은 머리줄 「n개 더 보기 ▾」로 펴
  * 목록만 칸 안에서 내린다 (12/6 사용자 결정 「더 보기로 통일」. 그 전 10/15 결정은 목록 아래 "+n"을 누르면 그 화면으로 가고 칸 안 스크롤은 없었다).
  */
-export function NowPanel({ title, tip, ui, id, groups, fitKey, onAll, allUi, titleUi, error, filters = true, count: headCount, allLabel, onMore }: {
-  title: string; tip?: string; ui: string; id?: string; groups: NowGroupSpec[]; fitKey: string; onAll(): void
-  /** 「모두 보기 ›」 · 제목 단추의 부위 이름 */
-  allUi: string; titleUi?: string
+export function NowPanel({ title, tip, ui, id, groups, fitKey, onAll, error, filters = true, count: headCount, onMore }: {
+  title: string
+  /** 제목을 가리키면 보일 말 (어디로 가는지) */
+  tip: string
+  ui: string; id?: string; groups: NowGroupSpec[]; fitKey: string; onAll(): void
   error?: string | null
-  /** 묶음 고르기 줄 (확인할 것은 묶음이 둘 이상일 때만, 12/6) */
+  /** 묶음 고르기 (확인할 것은 묶음이 둘 이상일 때만, 12/6) */
   filters?: boolean
-  /** 제목 옆 옅은 수. onMore가 있으면 내 차례 수라 주황 알약 */
+  /** 제목 옆 옅은 수. 내 차례인 묶음(turn)이 있으면 그 수가 주황 알약으로 대신한다 */
   count?: number
-  /** 「모두 보기 ›」 대신 쓸 말 */
-  allLabel?: string
   /** 못 보인 줄을 칸 안에서 펴지 않고 그 목록을 연다 (결과 판정, 명세 114) */
   onMore?(): void
 }) {
@@ -93,41 +92,24 @@ export function NowPanel({ title, tip, ui, id, groups, fitKey, onAll, allUi, tit
   const empty = groups.length === 1 && groups[0]!.count === 0 ? groups[0]!.empty : undefined
   // 수는 사용자 차례인 칸에만 주황 알약, 나머지 수는 툴팁 (10/18 시안 3절)
   const turnTotal = groups.reduce((n, g) => n + (g.turn ? g.count : 0), 0)
-  const count = (g: NowGroupSpec) => g.turn ? <span className="rail-count" title={g.turn}>{g.count}</span> : null
+  const turns = groups.filter((g) => g.turn && g.count > 0)
+  const note = turnTotal > 0 ? <span className="rail-count" title={turns.map((g) => `${g.title} ${g.count} · ${g.turn}`).join('\n')}>{turnTotal}</span> : headCount || undefined
+  const choose = (next: string) => { setPick(next); setOpen(false) }
+  const radio = { group: t('묶음', 'Group') }
   return (
-    <aside className="now" id={id} data-ui={ui} ref={ref}>
-      <SecHead>
-        <h2 title={tip}><TextButton inherit data-ui={titleUi} onClick={onAll}>{title}</TextButton>{headCount !== undefined && headCount > 0 && (onMore ? <> <span className="rail-count">{headCount}</span></> : <span className="count"> {headCount}</span>)}</h2>
-        {onMore ? more > 0 && <TextButton sm muted className="wg-more" data-ui="작업 더 보기" onClick={onMore}>{t(`${more}개 더 보기 ›`, `${more} more ›`)}</TextButton> : <MoreToggle more={more} open={open} ui="작업 더 보기" onToggle={() => setOpen((v) => !v)} />}
-        <TextButton sm className="now-all" data-ui={allUi} onClick={onAll}>{allLabel ?? t('모두 보기 ›', 'See all ›')}</TextButton>
-      </SecHead>
-      {empty ? <Empty>{empty}</Empty> : <>
-        {/* 하나만 고르는 한 줄 선택 칸, 이름은 줄 태그와 같은 짧은 이름 (10/18 시안 3절). 넷 이상(전체 + 묶음 셋 이상)이면 고르기 상자,
-            사용자 차례의 수는 상자 옆 주황 알약 하나로 (11/29 사용자 결정 「넷 이상 버튼 묶음」) */}
-        {!filters ? null : groups.length + 1 >= 4 ? (
-          <div className="now-filters now-pick">
-            {/* 고른 묶음의 부위 이름을 피드백 부위에 덧붙인다 (세그먼트였을 때는 묶음 버튼마다 이름이 있었다, 11/30 #802 검토) */}
-            <Select mini aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터" data-ui-item={active?.title} value={active?.key ?? 'all'} onChange={(e) => { setPick(e.target.value); setOpen(false) }}>
-              <option value="all">{t(`전체 ${total}`, `All ${total}`)}</option>
-              {groups.map((g) => <option key={g.key} value={g.key}>{`${g.short ?? g.title} ${g.count}`}</option>)}
-            </Select>
-            {turnTotal > 0 && <span className="rail-count" title={groups.filter((g) => g.turn).map((g) => `${g.title} ${g.count}`).join(' · ')}>{turnTotal}</span>}
-          </div>
-        ) : (
-          <Segmented small full className="now-filters" role="group" aria-label={t('작업 필터', 'Work filter')} data-ui="작업 필터">
-            <button className={active ? '' : 'on'} aria-pressed={!active} title={t(`전체 ${total}`, `All ${total}`)} onClick={() => { setPick('all'); setOpen(false) }}>{t('전체', 'All')}</button>
-            {groups.map((g) => (
-              <button key={g.key} className={active === g ? 'on' : ''} data-ui={g.ui} aria-pressed={active === g} title={`${g.title} ${g.count}`} onClick={() => { setPick(g.key); setOpen(false) }}>{g.short ?? g.title}{count(g)}</button>
-            ))}
-          </Segmented>
-        )}
-        {/* 접은 상자는 맨 위부터 보인다 (펼쳐 내린 자리에 남으면 앞쪽 줄이 가려진다) */}
-        <div ref={(w) => { if (w && !open) w.scrollTop = 0 }} className={`now-list-wrap ${fitClass(open)}`}>
-          <ul className={"now-list"}>{items.slice(0, n)}</ul>
-        </div>
-      </>}
+    <WidgetBox className="now-box" id={id} ui={ui} ref={ref} folds={filters} title={title} onOpen={onAll} openTip={tip} note={note}
+      // 고르기는 홈의 상태 알약과 같은 알약 하나 (12/28). 그 전에는 셋 이하면 머리줄 아래 버튼 묶음, 넷 이상이면 고르기 상자였다
+      pick={filters && <MoreMenu pop align="start" ui="작업 필터" tip={t('묶음 필터', 'Group filter')} chip={{ label: `${active ? active.short ?? active.title : t('전체', 'All')} ${active ? active.count : total}` }}
+        items={[{ label: t('전체', 'All'), note: String(total), checked: !active, radio, onClick: () => choose('all') },
+          ...groups.map((g) => ({ label: g.title, id: g.key, ui: g.ui, note: String(g.count), checked: active === g, radio, onClick: () => choose(g.key) }))]} />}
+      more={onMore ? more > 0 && <TextButton sm muted className="wg-more" data-ui="작업 더 보기" onClick={onMore}>{t(`${more}개 더 보기 ›`, `${more} more ›`)}</TextButton>
+        : <MoreToggle more={more} open={open} ui="작업 더 보기" onToggle={() => setOpen((v) => !v)} />}>
+      {/* 접은 상자는 맨 위부터 보인다 (펼쳐 내린 자리에 남으면 앞쪽 줄이 가려진다) */}
+      {empty ? <Empty>{empty}</Empty> : <div ref={(w) => { if (w && !open) w.scrollTop = 0 }} className={`now-list-wrap ${fitClass(open)}`}>
+        <ul className="now-list">{items.slice(0, n)}</ul>
+      </div>}
       {error && <p className="error-text">{error}</p>}
-    </aside>
+    </WidgetBox>
   )
 }
 
@@ -157,15 +139,15 @@ export function JudgeWidget({ rid }: { rid: string }) {
   const mine = sortTaskList(tasks.map(taskListRow).filter((r) => r.turn === 'mine')).open
   const openTurn = () => { chooseTaskFilter('turn'); go({ page: 'tasks', rid }) }
   const group: NowGroupSpec = {
-    key: 'judge', title: t('결과 판정', 'Results to judge'), count: mine.length, ui: '판정할 작업',
+    key: 'judge', title: t('결과 판정', 'Results to judge'), count: mine.length, turn: t('내 차례인 작업', 'Tasks on your turn'), ui: '판정할 작업',
     empty: loaded || error ? t('판정할 작업이 없습니다.', 'Nothing to judge.') : t('읽는 중…', 'Loading…'),
     rows: mine.slice(0, JUDGE_ROWS).map((r) => () => (
       <NowRow key={r.task.id} ui="판정할 작업 줄" item={r.task.id} mark={<StatusDot s={r.dot} name={r.text} />} title={r.task.title} sub={r.text}
         full={`${r.task.title}\n${r.text}`} onOpen={() => go({ page: 'task', rid, task: r.task.id })} />
     )),
   }
-  return <NowPanel title={t('결과 판정', 'Results to judge')} ui="결과 판정 패널" allUi="판정 작업 모두 보기" allLabel={t('작업 ›', 'Tasks ›')} groups={[group]} fitKey={mine.map((r) => `${r.task.id}${r.text}`).join()}
-    onAll={() => { chooseTaskFilter('all'); go({ page: 'tasks', rid }) }} onMore={openTurn} filters={false} count={mine.length} error={error && t(`작업 파일을 읽지 못했습니다: ${error}`, `Task files could not be read: ${error}`)} />
+  return <NowPanel title={t('결과 판정', 'Results to judge')} tip={t('작업 목록에서 모두 보기', 'See all in Tasks')} ui="결과 판정 패널" groups={[group]} fitKey={mine.map((r) => `${r.task.id}${r.text}`).join()}
+    onAll={() => { chooseTaskFilter('all'); go({ page: 'tasks', rid }) }} onMore={openTurn} filters={false} error={error && t(`작업 파일을 읽지 못했습니다: ${error}`, `Task files could not be read: ${error}`)} />
 }
 
 /** 기록 (2 × 3): 내가 답할 것(에이전트가 물은 질문 · 판단할 지시)과 최근 기록 */
@@ -186,7 +168,7 @@ export function RecordsWidget({ rid }: { rid: string }) {
     { key: 'recent', title: t('최근', 'Recent'), count: recent.length, ui: '최근 기록', rows: recent.map((r) => row(r, '최근 기록 줄')) },
   ].filter((g) => g.count > 0)
   const shown = groups.length ? groups : [{ key: 'recent', title: t('최근', 'Recent'), count: 0, ui: '최근 기록', rows: [], empty: files ? t('기록이 없습니다.', 'No records yet.') : t('읽는 중…', 'Loading…') }]
-  return <NowPanel title={t('기록', 'Records')} ui="기록 패널" allUi="기록 모두 보기" groups={shown} fitKey={keyOf(shown)} onAll={open} filters={shown.length > 1} count={turn.length || undefined} />
+  return <NowPanel title={t('기록', 'Records')} tip={t('기록 화면에서 모두 보기', 'See all in Records')} ui="기록 패널" groups={shown} fitKey={keyOf(shown)} onAll={open} filters={shown.length > 1} />
 }
 
 /** 수정 검토 (1 × 2): 에이전트가 고친 노트와 수정 요청 */
@@ -199,7 +181,7 @@ export function ReviewsWidget({ rid }: { rid: string }) {
     empty: list ? t('검토할 수정이 없습니다.', 'Nothing to review.') : t('읽는 중…', 'Loading…'),
     rows: items.map((e) => () => <NowRow key={e.key} ui="검토할 고침 줄" item={e.title} title={e.title} sub={editNoteSub(e)} full={`${e.title}\n${editNoteSub(e)}`} onOpen={() => open(e.changes ? e.key : undefined)} />),
   }
-  return <NowPanel title={t('수정 검토', 'Edit review')} ui="수정 검토 패널" allUi="수정 검토 모두 보기" groups={[group]} fitKey={keyOf([group])} onAll={() => open()} filters={false} count={items.length} />
+  return <NowPanel title={t('수정 검토', 'Edit review')} tip={t('수정 검토 화면에서 모두 보기', 'See all in Edit review')} ui="수정 검토 패널" groups={[group]} fitKey={keyOf([group])} onAll={() => open()} filters={false} count={items.length} />
 }
 
 /** 작업물 (1 × 2): 최근 작업물, 보관한 것은 빼고 */
@@ -215,5 +197,5 @@ export function OutputsWidget({ rid }: { rid: string }) {
         sub={`${formatLabel(o)} · ${STATE_LABEL[o.state]()}`} end={<span className="due">{monthDay(o.updated.slice(0, 10), true)}</span>} />
     )),
   }
-  return <NowPanel title={t('작업물', 'Outputs')} ui="작업물 패널" allUi="작업물 모두 보기" groups={[group]} fitKey={keyOf([group])} onAll={open} filters={false} count={live.length} />
+  return <NowPanel title={t('작업물', 'Outputs')} tip={t('작업물 화면에서 모두 보기', 'See all in Outputs')} ui="작업물 패널" groups={[group]} fitKey={keyOf([group])} onAll={open} filters={false} count={live.length} />
 }

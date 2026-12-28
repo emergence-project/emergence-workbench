@@ -31,6 +31,8 @@ export interface PdfMark { id: string; page: number; rects: number[][]; kind: 'c
 interface Props {
   rootRef?: Ref<HTMLDivElement>
   url: string | null
+  /** url이 없을 때 보일 것. 없으면 컴파일하라는 안내 (원고) */
+  empty?: ReactNode
   /** 원고 → PDF 이동으로 표시할 영역 */
   highlight: PdfBox[]
   /** PDF를 눌렀을 때: 쪽 번호, 쪽 왼쪽 위 기준 좌표(PDF 포인트), 누른 곳의 글자 */
@@ -75,7 +77,7 @@ const readPlaces = () => store.get<Partial<Record<string, Place>>>(PLACE_KEY, {}
  * PDF를 폭에 맞춰 그린다. 맨 위 한 줄: 왼쪽 목차 · 쪽, 가운데 알약 막대(댓글 | 확대/축소 | 하이라이트 · 코멘트), 오른쪽 찾기.
  * SyncTeX 좌표는 PDF 포인트(1/72인치)·왼쪽 위 원점이므로, 화면 좌표 = 포인트 × scale.
  */
-export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, tools, selectionMenu, onSelectionDefault, overlay, reveal, paints, paintMenu, remember, sideToc, ask, more }: Props) {
+export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], onMark, tools, selectionMenu, onSelectionDefault, overlay, reveal, paints, paintMenu, remember, sideToc, ask, more }: Props) {
   const wrap = useRef<HTMLDivElement>(null)
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [pages, setPages] = useState<RenderedPage[]>([])
@@ -416,7 +418,7 @@ export function PdfView({ rootRef, url, highlight, onPick, marks = [], onMark, t
   const asked: { n: number; pdf: PdfPlace }[] = ask ? [...ask.kept, ...(ask.open ? [{ n: nextN(ask.kept), spot: ask.open.spot }] : [])].flatMap((c) => (c.spot?.pdf ? [{ n: c.n, pdf: c.spot.pdf }] : [])) : []
   const clearSel = () => { setSel(null); window.getSelection()?.removeAllRanges() }
 
-  if (!url) return <div className="pdf-area" data-ui="PDF" ref={wrap}><Empty center className="pdf-empty">{t('아직 컴파일하지 않았습니다. ', 'Not compiled yet. Press ')}<kbd>⌘↵</kbd>{t('로 컴파일하세요.', ' to compile.')}</Empty></div>
+  if (!url) return <div className="pdf-area" data-ui="PDF" ref={wrap}>{empty ?? <Empty center className="pdf-empty">{t('아직 컴파일하지 않았습니다. ', 'Not compiled yet. Press ')}<kbd>⌘↵</kbd>{t('로 컴파일하세요.', ' to compile.')}</Empty>}</div>
 
   const zoomStep = (dir: 1 | -1) => setZoom(stepZoom(zoom, dir))
   const goPage = (n: number) => { const p = Math.max(1, Math.min(pages.length, n)); setCurrent(p); scrollToPage(p) }

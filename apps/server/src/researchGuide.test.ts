@@ -149,11 +149,11 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     for (const o of [{ central: true }, { appChat: 'c', chat: 'c' }]) expect(instructions(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', ...o }))).toContain('note_edit with baseHash')
   })
 
-  it('화면 링크의 예시에 작업 목록과 작업의 주소가 있다. 중앙 · 토론은 제 id가 프로젝트가 아니라서 자리만 적는다', () => {
-    for (const at of ['#/r/trial/tasks', '#/r/trial/k/<task id>']) expect(got('trial')).toContain(at)
+  it('화면 링크의 예시에 작업 목록 · 작업 · 개념노트의 주소가 있다. 중앙 · 토론은 제 id가 프로젝트가 아니라서 자리만 적는다', () => {
+    for (const at of ['#/r/trial/tasks', '#/r/trial/k/<task id>', '#/r/trial/c/<concept id>']) expect(got('trial')).toContain(at)
     for (const rid of [CENTRAL_RID, DEBATE_RID]) {
       const brief = briefFor({ rid, title: 'T', scope: { kind: 'all' }, write: 'read', others: [] })
-      for (const at of ['#/r/<project id>/tasks', '#/r/<project id>/k/<task id>']) expect(brief).toContain(at)
+      for (const at of ['#/r/<project id>/tasks', '#/r/<project id>/k/<task id>', '#/library/t/<concept id>']) expect(brief).toContain(at)
       expect(brief).not.toContain(`#/r/${rid}/`)
     }
   })
@@ -184,6 +184,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // first: 고위험 목록(관문)에 합치기의 REST 길 ghRest.ts와 그 시험을 더함 (12/28 피드백)
   // central · debate: 화면 링크의 예시에 작업 목록과 작업의 주소를 더하고, 프로젝트가 아닌 제 id 대신 <project id>를 적음 (12/28 피드백)
   // first: 사용자가 에이전트 · 모델 · 노력을 지시하면 chat_open에 적는다는 한 문장을 더함 (12/28 사용자 결정)
+  // central · debate: 화면 링크의 예시에 개념노트의 주소 하나를 더함 (12/28 피드백)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
     const each = [true, false].flatMap((boxed) => (['read', 'notes'] as const).map((write) => ({ boxed, write, guide: 'G' })))
@@ -195,7 +196,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '54e68e5bbf00d701', debate: '342b3fe5b562695c', app: '259388f11457e6af', first: '928c30fd0669b03f',
+      central: '3be5d011c5bbb72e', debate: '97864cd83c76fd52', app: '259388f11457e6af', first: '928c30fd0669b03f',
       mcpCentral: 'ede11b67e6aa475a', mcpApp: 'b9ec818f0ac34559', mcpDebate: '14dafb74de091d61', safety: '50c139ba83e0f622',
     })
   })

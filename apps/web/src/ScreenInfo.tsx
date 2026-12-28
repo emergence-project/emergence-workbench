@@ -19,7 +19,7 @@ export const SCREENS: Record<Route['page'], [summary: string, about: string]> = 
   turns: [t('모든 프로젝트에서 나를 기다리는 것을 봅니다.', 'See what waits for you in every project.'), 'common/notices'],
   manage: [t('설정과 앱 수정으로 갑니다.', 'Go to settings and app fixes.'), 'settings/phone'],
   shelves: [t('지식 · 논문 · 작업물로 갑니다.', 'Go to knowledge, papers and outputs.'), 'settings/phone'],
-  memos: [t('프로젝트에 속하지 않는 메모를 읽고 고칩니다.', 'Read and edit memos that belong to no project.'), 'home/home-widgets'],
+  memos: [t('한 달의 일정 · 한 일과 프로젝트에 속하지 않는 메모를 봅니다.', 'See a month of events and activity, and the memos that belong to no project.'), 'home/calendar-memos'],
   start: [t('로그인 · 폴더 · 첫 질문까지 처음 준비를 합니다.', 'Get ready: sign in, folders and the first question.'), 'home/start-cards'],
   repos: [t('프로젝트의 저장소와 그 상태를 봅니다.', 'See the repositories of the projects and their state.'), 'project/sync'],
   projects: [t('프로젝트를 골라 주제와 기록을 봅니다.', 'Pick a project to see its topics and records.'), 'settings/phone'],

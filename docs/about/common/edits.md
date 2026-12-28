@@ -37,7 +37,7 @@ was: [project/edits]
 ---
 <!-- ko -->
 - 「수정 검토」 화면은 이 프로젝트에서 정할 제안을 노트마다 모읍니다. 맨 위 한 줄이 노트와 제안의 수입니다. 노트마다 한 줄 머리(제목 · 주제 · 제안 수 · ⋯)가 있고, 처음에는 첫 노트만 펼칩니다. 한 노트를 다 정하면 다음 노트가 펼쳐집니다(12/28).
-- 펼친 노트에는 바뀐 문단이 노트와 같은 모양으로 한 번만 보입니다. 뺀 글은 분홍 취소선, 넣은 글은 초록입니다. 문단 오른쪽에 에이전트 · 시각 · 이유 · 버튼이 있습니다. 화면이 좁으면 이유와 버튼이 문단 아래로 갑니다. 이유가 바로 위와 같으면 「위와 같은 이유」라고만 적고, 이유가 없으면 에이전트와 시각만 보입니다.
+- 펼친 노트에는 바뀐 문단이 노트와 같은 모양으로 한 번만 보입니다. 뺀 글은 분홍 취소선, 넣은 글은 초록입니다. 문단 오른쪽에 에이전트 · 시각 · 이유 · 버튼이 있습니다. 화면이 좁으면 이유와 버튼이 문단 아래로 갑니다. 이유가 바로 위와 같으면 「위와 같은 이유」라고만 적고, 이유가 없으면 에이전트와 시각만 보입니다. 노트에서 자리를 찾은 문단의 절 · 식 · 그림 번호는 노트와 같습니다. 따로 떼어 그린 문단(오른쪽 사이드바, 대화의 제안 카드, 자리를 찾지 못한 문단)에는 그 번호를 달지 않습니다(12/28).
 - 문단 위의 절 이름을 누르면 노트의 그 자리로 갑니다. 절 이름 옆 화살표는 앞뒤 문단을 옅게 펼칩니다. 노트의 ⋯에 있는 「원문」은 바뀐 문단을 Markdown 원문으로 보입니다. 바뀐 문단의 그림은 바로 보이고, PDF 그림은 파일 이름으로 보입니다.
 - 이미 노트에 쓴 고침과 아직 넣지 않은 제안을 나누지 않습니다. 이미 쓴 것에는 「노트에 반영됨」 태그가 붙습니다. 묶음의 제안이 모두 그러면 태그는 묶음 머리에 한 번만 있습니다. 이 화면에는 「제안 n」 번호를 두지 않습니다. 이을 본문이 옆에 없기 때문입니다.
 - 한 묶음은 대화의 한 차례가 이 노트에서 고친 곳 모두입니다. 변경사항 하나가 제안 하나입니다(12/27). 제안이 둘 이상인 묶음에만 머리가 있고, 거기에 「모두 승인」과 ⋯(대화 보기 · 기록 보기 · 모두 거절)이 있습니다. 「모두 승인」은 묶음을 펼쳤을 때만 보입니다. 노트 머리에는 없습니다. 「모두 거절」은 그 묶음의 변경사항을 모두 수정 전 글로 돌립니다. 사용자가 다시 고친 문단은 되돌리지 않고 남기며, 남은 수를 알립니다.
@@ -54,7 +54,7 @@ was: [project/edits]
 - 사용자가 작업의 승인한 주장을 「노트에 반영」으로 넣은 문단도 여기서 검토합니다. 문단 아래 「출처 링크」 줄이 그 문단의 출처(작업 · 주장)를 보입니다. 앱은 이 줄을 노트 본문의 링크에서 셉니다.
 - 사용자가 확인한 노트와 잠긴 노트는 에이전트가 고쳐도 파일이 그대로이고 모두 제안으로 남습니다(12/26, 명세 136). 잠긴 노트의 제안은 잠금을 푼 뒤 승인합니다. 그 전에 남은 「확인된 노트 수정 요청」은 지울 때까지 화면 맨 아래에 접은 한 줄로 있습니다.
 - 에이전트가 작은 실수를 바로 고친 것은 여기에 오르지 않고 [버전 기록](#/about/notes/note-history)에 이유와 함께 보입니다. 커밋할 수 없는 폴더나 올리지 않은 고침이 섞인 노트에서는 여기에 오릅니다.
-- 사용자가 쓴 문단을 에이전트가 고친 것은 바로 바뀌지 않고 제안으로 남습니다([내 문단에 대한 제안](#/about/common/suggestions)). 본문이 빈 노트와 개념노트에는 에이전트가 글을 바로 넣고, 「거절」하면 다시 빈 본문이 됩니다(12/28).
+- 사용자가 쓴 문단을 에이전트가 고친 것은 바로 바뀌지 않고 제안으로 남습니다([내 문단에 대한 제안](#/about/common/suggestions)). 본문이 빈 연구노트에는 에이전트가 글을 바로 넣고, 「거절」하면 다시 빈 본문이 됩니다(12/28). 개념노트의 새 글은 바로 넣지 않고 성질마다 제안 하나로 남습니다([개념노트의 제안](#/about/f-library/suggestions)).
 ### 목적
 - 에이전트가 노트를 고치면, 무엇을 왜 바꿨는지 사람이 확인해야 그 글을 믿고 쓸 수 있습니다.
 ### 의도
@@ -104,7 +104,7 @@ was: [project/edits]
 
 <!-- en -->
 - The "Edit review" screen collects, note by note, the suggestions to decide in this project. The first line gives the number of notes and suggestions. Each note has a one-line header (title, topic, number of suggestions, ⋯), and only the first note is open at first. When every suggestion in a note is decided, the next note opens (12/28).
-- An open note shows each changed paragraph once, in the look it has in the note. Removed text is pink and struck through; added text is green. The agent, the time, the reason and the buttons stand to the right of the paragraph. On a narrow screen the reason and the buttons go below it. When the reason is the same as the one above, it says only "Same reason as above". When there is no reason, only the agent and the time show.
+- An open note shows each changed paragraph once, in the look it has in the note. Removed text is pink and struck through; added text is green. The agent, the time, the reason and the buttons stand to the right of the paragraph. On a narrow screen the reason and the buttons go below it. When the reason is the same as the one above, it says only "Same reason as above". When there is no reason, only the agent and the time show. A paragraph found in the note keeps the note's section, equation and figure numbers. A paragraph drawn on its own (right sidebar, suggestion card in a conversation, or a paragraph whose place was not found) has none of these numbers (12/28).
 - Click the section name above a paragraph to go to that spot in the note. The arrow next to it unfolds the paragraphs before and after in a faded color. "Source" in the note's ⋯ shows the changed paragraphs as Markdown source. Pictures in a changed paragraph show in place; a PDF figure shows as its file name.
 - Changes already in the note and suggestions not in it yet are not kept apart. Those already written have an "In the note" tag. When that is true of every suggestion in a group, the tag shows once on the group header. This screen has no "Suggestion n" numbers, because there is no note beside it to link them to.
 - One group is everything that one turn of a conversation changed in this note. One change is one suggestion (12/27). Only a group of two or more has a header, with "Approve all" and ⋯ (show the conversation, show the record, reject all). "Approve all" appears only while the group is unfolded, and never on the note header. "Reject all" puts back the text from before for every change in that group. Paragraphs the user edited again are not reverted; the app says how many it left.
@@ -121,7 +121,7 @@ was: [project/edits]
 - Paragraphs the user added with "Put in a note" from an approved claim of a task are reviewed here too. The "Source link" line under the paragraph shows where it came from (task · claim). The app reads it from the link in the note's text.
 - In a note the user has reviewed or locked, an agent's change leaves the file as it is and stays as a suggestion (12/26, spec 136). Unlock a locked note before approving. "Requests to edit reviewed notes" left from before stay as one folded line at the bottom of the screen until the user dismisses them.
 - A small mistake an agent fixed at once does not come here. It shows in the [version history](#/about/notes/note-history) with its reason. It comes here when the folder cannot be committed or the note has edits not yet pushed.
-- When an agent changes a paragraph the user wrote, the paragraph does not change at once. The change stays as a suggestion ([Suggestions on your paragraphs](#/about/common/suggestions)). An agent puts text directly into a note or concept note whose body is empty, and "Reject" makes the body empty again (12/28).
+- When an agent changes a paragraph the user wrote, the paragraph does not change at once. The change stays as a suggestion ([Suggestions on your paragraphs](#/about/common/suggestions)). An agent puts text directly into a research note whose body is empty, and "Reject" makes the body empty again (12/28). New text in a concept note is not put in directly; it stays as one suggestion per property ([Concept note suggestions](#/about/f-library/suggestions)).
 ### Purpose
 - When an agent changes a note, a person must check what changed and why before trusting that text.
 ### Intent

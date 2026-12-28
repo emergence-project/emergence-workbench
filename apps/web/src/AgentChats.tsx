@@ -16,7 +16,8 @@ import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { useUpdateHolding } from './AppUpdate'
 import { openRight, toggleRight } from './rightSide'
 import { useTerminalAvailable } from './TerminalPane'
-import { ChatInfoTabs, ChatLinksBody, useChatLinks } from './RelatedLinks'
+import { ChatLinksBody, useChatLinks } from './RelatedLinks'
+import { ChatRecords, useChatRecords } from './ChatRecords'
 import { ChatBasic, ChatUsage, ChatViewRail, usePaneTab } from './AgentChatInfo'
 import { KidChanges, WorkSheetButton, WorkTab } from './AgentSidePanes'
 import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
@@ -29,7 +30,6 @@ import { todosNow, useMarkSeen } from './agentSeen'
 import { Overwritten } from './AgentOverwritten'
 import { Changes } from './AgentChanges'
 import { openRecordComposer } from './RecordContext'
-import { useRecords } from './projectQueries'
 import { agentPanelKey, NEW_CHAT_PICK, usePanelOpen, usePanelShows } from './agentPanelOpen'
 import { ForeignBar } from './AgentForeign'
 import { PermTable } from './AgentPermTable'
@@ -54,7 +54,7 @@ import { isLive, useChatList, useChat, useProjects, ChatLine, askNotify } from '
 import { TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatItems'
 import { AnswerView } from './AgentAnswer'
 import { StoppedView } from './AgentStopped'
-import { TurnEdits } from './AgentTurnEdits'
+import { TurnThread } from './AgentTurnEdits'
 import { appFilesRid } from './appFiles'
 import { RepoPathContext } from './repoPaths'
 import { ChatViewContext } from './PictureChat'
@@ -137,8 +137,8 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
     const { blocks, log } = chatLog(items, chat.rid === APP_RID, isLive(chat.state))
     const onChanges = onPane ? () => act.current.changes?.() : undefined
     return { ...chatFold(blocks), lines: blocks.map((b, i) => b.kind === 'proc' ? <ProcLine key={i} from={b.from} to={b.to} log={log} />
-      : b.kind === 'answer' ? <AnswerView key={i} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} onChanges={onChanges} /> : b.kind === 'edits' ? <li key={i}><TurnEdits chatId={chat.id} edits={b.edits} onChanges={onChanges} /></li>
-      : b.kind === 'stopped' ? <StoppedView key={i} chatId={chat.id} b={b} log={log} onChanges={onChanges} /> : <Fragment key={i}>
+      : b.kind === 'answer' ? <AnswerView key={i} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} onChanges={onChanges} /> : b.kind === 'edits' ? <li key={i}><TurnThread chat={chat} work={b} onChanges={onChanges} /></li>
+      : b.kind === 'stopped' ? <StoppedView key={i} chat={chat} b={b} log={log} onChanges={onChanges} /> : <Fragment key={i}>
         <ItemView chat={chat} it={b.item} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} docked={!chat.machine} onError={setFail} onChanges={onChanges} onRewind={(p) => act.current.rewind(p)} onPass={(text) => setFill({ text, n: Date.now() })} />
         {b.item.kind === 'user' && b.item.task && <HandedCard rid={chat.rid} task={b.item.task} />}
       </Fragment>) }
@@ -216,7 +216,6 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   return (
     <AppLinkProvider feedback={chat.rid === CENTRAL_RID || chat.rid === APP_RID}><RepoPathContext.Provider value={files}><ChatViewContext.Provider value={ChatView}><ChatOpenHost chat={chat.id}><div className="ac-chat" data-ui="에이전트 대화">
       {head && <ChatHead chat={chat} pane={pane} onPane={onPane} tools={tools} onBack={onBack} onDeleted={onDeleted} onSaved={onSaved} onError={setFail} />}{head && chat.rid === CENTRAL_RID && <RoomStrip />}{head && <DebateStrip chat={chat} />}
-      {chat.record && <RecordBanner rid={chat.rid} record={chat.record} />}
       <ol ref={listRef} className="ac-items" data-ui="대화 줄들" role="log" onScroll={onScroll}>
         {!(fold && !unfolded && view?.older) && <PastHead chat={chat} open={past} error={pastError} onToggle={togglePast} />}
         {fold && !!view?.older && <OlderToggle n={view.older} open={unfolded} onToggle={() => setUnfolded((v) => !v)} />}
@@ -302,7 +301,7 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   const [permOpen, setPermOpen] = useState(() => store.get<boolean>(PERM_OPEN_KEY, false))
   const setPerm = (v: boolean) => { setPermOpen(v); store.set(PERM_OPEN_KEY, v) }
   const chat = useChat(id).data
-  const links = useChatLinks(chat, tab === 'info') // 「이 대화」 칸의 링크 보기 (RelatedLinks.tsx)
+  const links = useChatLinks(chat, tab === 'links'), records = useChatRecords(tab === 'records' ? chat : undefined)
   const reviewers = useReviewers()
   const work = useQuery({ queryKey: qk.agentWork, queryFn: () => agentChatsApi.work() }).data
   if (!chat) return null
@@ -316,8 +315,8 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   const canReview = isClaude(chat.agent) && !chat.machine && reviewers.length > 0
   return (
     <WorkAside>
-      <SideName name={links ? <>{t('링크', 'Links')}<span className="rs-name-n">{links.count}</span></> : PANE_NAME[tab]}>{links !== null && <ChatInfoTabs />}</SideName>
-      {links ? <ChatLinksBody chat={chat} links={links} /> : tab === 'log' ? <VerdictLog />
+      <SideName name={<>{PANE_NAME[tab]}{(links ?? records) && <span className="rs-name-n">{(links ?? records)!.count}</span>}</>} />
+      {tab === 'links' ? links && <ChatLinksBody chat={chat} links={links} /> : tab === 'records' ? records && <ChatRecords chat={chat} found={records} /> : tab === 'log' ? <VerdictLog />
         : tab === 'work' ? <WorkTab chat={chat} onSaved={onSaved} />
           : tab === 'changes' ? (central ? <KidChanges chat={chat} /> : <>
             {hasEdits && !chat.machine && <Changes key={chat.id} chat={chat} onSaved={onSaved} />}
@@ -464,32 +463,6 @@ export function AgentPanel({ rid, note, onSaved, onBeside, terminal, recordTarge
         <SideChatList rid={rid} seen={seen} onOpen={setOpen} />
       </div></div>
       <div className="ac-compose ac-new-dock"><NewChat rid={rid} note={note} onCreated={(c) => setOpen(c.id)} /></div>
-    </div>
-  )
-}
-
-/** 기록에 딸린 대화의 맨 위 (10/28 시안 2절): 맡은 기록 하나와 「기록으로 가기 ›」. 답은 차례가 끝나면 앱이 그 기록에 적는다 */
-function RecordBanner({ rid, record }: { rid: string; record: { target: string; id: string } }) {
-  const files = useRecords(rid).data?.files
-  const file = files?.find((f) => f.target === record.target)
-  const c = file?.comments.find((x) => x.id === record.id)
-  // 기록 보기 (10/28 사용자 정정): 기록 화면으로 가지 않고 이 자리에서 기록의 답을 펼친다
-  const [open, setOpen] = useState(false)
-  return (
-    <div className="ac-record" data-ui="맡은 기록">
-      <div className="ac-record-h muted">{t('이 대화는 기록 하나를 맡았습니다. 차례가 끝나면 마지막 글이 그 기록의 답으로 붙습니다.', 'This conversation handles one record. When a turn ends, its last message is added to that record as the answer.')}</div>
-      <div className="ac-record-body">
-        <span className="ac-record-kind" aria-hidden>{c?.kind === '지시' ? Icon.send : Icon.ask}</span>
-        <span className="ac-record-text" title={c?.body}>{c ? c.body.split('\n')[0] : files ? t('기록을 찾지 못했습니다 (지웠을 수 있음)', 'Record not found (it may have been deleted)') : '…'}</span>
-      </div>
-      <div className="ac-record-foot muted">
-        <span>{file ? (file.target === 'project' ? t('이 프로젝트', 'This project') : file.title) : ''}</span>
-        <span className="sp" />
-        {c && c.answers.length > 0 && <TextButton data-ui="기록 보기" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? t('기록 접기', 'Hide the record') : t(`기록 보기 · 답 ${c.answers.length} ›`, `Show the record · ${c.answers.length} answers ›`)}</TextButton>}
-      </div>
-      {open && c && <div className="ac-record-answers">
-        {c.answers.map((a, i) => <div key={i} className="ac-record-answer"><div className="muted ac-record-who">{a.by === 'claude' ? 'Claude' : a.by} · {a.at}</div><MemoText text={a.body} /></div>)}
-      </div>}
     </div>
   )
 }

@@ -17,7 +17,8 @@ describe('수정 검토의 묶음', () => {
   const text = () => splitInfo(readTarget(io, target).text).body.trim()
   /** 에이전트가 문단 하나를 고친다 */
   const write = (old: string, next: string, from: { chat?: string; turn?: string } = {}, summary?: string) => {
-    const r = agentWrite(io, store, { target, baseHash: readTarget(io, target).hash, edits: [{ old, new: next }], agent: 'claude', ...from, ...(summary && { summary }) })
+    // approved: 개념노트의 새 문단도 바로 써서 묶음을 만든다 (에이전트의 요청이면 제안으로 남는다, conceptParts.test.ts)
+    const r = agentWrite(io, store, { approved: true, target, baseHash: readTarget(io, target).hash, edits: [{ old, new: next }], agent: 'claude', ...from, ...(summary && { summary }) })
     expect(r.ok).toBe(true)
   }
   /** 사용자가 파일을 직접 고친다 */

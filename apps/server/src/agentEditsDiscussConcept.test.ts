@@ -64,7 +64,7 @@ describe('개념노트의 바뀐 곳에서 묻기', () => {
   })
 
   it('그사이 사용자의 문단이 되었으면 바로 쓰지 않고 제안으로 남는다', async () => {
-    expect((await write({ edits: [{ old: 'Alpha, sharper.', new: 'Alpha, sharper.\n\nGamma.' }] })).statusCode).toBe(200)
+    expect((await write({ edits: [{ old: 'Alpha, sharper.', new: 'Alpha, sharper. Gamma.' }] })).statusCode).toBe(200)
     human.add('# Rough')
     answer = '```before\n# Rough\n```\n```after\n# Rough idea\n```'
     const before = text()

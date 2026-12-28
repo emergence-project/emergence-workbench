@@ -10,6 +10,14 @@ test('every conversation has the same views; central adds the debate log and a d
   expect(paneTabsFor({ central: true, debate: false, room: false })).toEqual(['info', 'work', 'changes'])
 })
 
+test('links and records come right after This conversation, where the conversation has them (12/28)', () => {
+  const project = paneTabsFor({ central: false, debate: false, links: true, records: true })
+  expect(project).toEqual(['info', 'links', 'records', 'work', 'changes'])
+  const library = paneTabsFor({ central: false, debate: false, records: true })
+  expect(library).toEqual(['info', 'records', 'work', 'changes'])
+  expect(paneTabIn('links', library)).toBe('info')
+})
+
 test('a remembered view this conversation does not have falls back to This conversation', () => {
   const plain = paneTabsFor({ central: false, debate: false })
   expect(paneTabIn('work', plain)).toBe('work')

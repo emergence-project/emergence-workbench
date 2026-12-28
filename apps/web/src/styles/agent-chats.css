@@ -44,7 +44,17 @@
 .ac-bubble .memo-text { color: var(--text); }
 /* 넓은 표는 말풍선 폭에 맞추고 칸 안에서 줄을 바꾼다 (memo.css) */
 .ac-bubble .memo-table:not(.many) { width: 100%; }
+/* 답 아래 「ㄴ」 줄 (12/28 사용자가 고른 시안 thread-final, AgentTurnEdits.tsx의 TurnThread): 선이 카드에 바로 닿고, 첫 줄은 정보 줄. 줄 높이는 복사 단추에 맞춘다 */
+.ac-thread { gap: var(--sp-1); margin: 0 0 0 var(--sp-4); padding-left: var(--sp-5); max-width: var(--chat-bubble-max); box-sizing: border-box; }
+.ac-thread > .kcard-thread-row::before { left: calc(-1 * var(--sp-5)); width: var(--sp-4); height: calc(var(--input-h-sm) / 2); }
+.ac-answer > .ac-thread > .kcard-thread-row:first-child::before { top: calc(-1 * var(--sp-1)); height: calc(var(--input-h-sm) / 2 + var(--sp-1)); }
+.ac-thread > .kcard-thread-row:not(:last-child)::after { left: calc(-1 * var(--sp-5)); bottom: calc(-1 * var(--sp-1)); }
+.ac-thread .kcard-thread-line { min-height: var(--input-h-sm); }
+.ac-turn-notes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
+.ac-turn-notes .kcard-thread-line { margin-right: var(--sp-1); }
+.ac-turn-notes .doc-chip { max-width: min(100%, 17em); }
 .ac-answer-foot { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; min-width: 0; font-size: var(--fs-xs); color: var(--text-3); }
+.ac-answer-foot > .ac-answer-copy { margin-left: calc(-1 * var(--sp-1)); }
 /* 부품 예외: 아이콘과 함께인 복사 단추. 굵기는 둘레 글(보통), 가리키면 밑줄 대신 배경 */
 .ac-answer-copy { display: inline-flex; align-items: center; gap: var(--sp-1); height: var(--input-h-sm); padding: 0 var(--sp-1); border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); font: inherit; font-size: var(--fs-xs); cursor: pointer; }
 /* 부품 예외: 위와 같은 복사 단추 */
@@ -228,6 +238,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-thumb-x:hover { background: var(--bg-hover); color: var(--text); }
 .ac-thumb-x svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
 .ac-chip-pop { position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: calc(100% + var(--sp-1)); z-index: var(--z-menu); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); font-size: var(--fs-sm); white-space: normal; }
+/* 입력란 위에 자리가 좁으면(새 대화는 입력란이 화면 위쪽) 아래로 연다 (ChatChips.tsx peekPlace) */
+.ac-chip-pop.down { bottom: auto; top: calc(100% + var(--sp-1)); }
 /* 긴 글은 안에서 굴린다: 오른쪽 위 모서리에 걸친 × 가 잘리거나 함께 구르지 않게 (12/28) */
 .ac-chip-pop-in { display: flex; flex-direction: column; gap: var(--sp-1); max-height: 50vh; box-sizing: border-box; overflow: auto; padding: var(--sp-2); }
 .ac-chip-pop-in .fbp-compose .ac-input textarea { max-height: 20vh; }
@@ -544,19 +556,9 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-sub-h { font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); padding: var(--sp-2) var(--sp-2) var(--sp-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-sub-h .n { margin-left: var(--sp-1); }
 .ac-panel-list .ac-sub-h { padding-left: 0; }
-/* 기록에 딸린 대화의 맨 위: 맡은 기록 하나와 「기록으로 가기 ›」 */
-.ac-record { flex: none; margin: var(--sp-2) var(--sp-3) 0; padding: var(--card-pad-y) var(--card-pad-x); border: 1px solid var(--card-line); border-radius: var(--card-r); background: var(--card-bg); font-size: var(--fs-sm); } /* 카드 틀 값 (12/1 「카드 통일」) */
-.ac-record-h { font-size: var(--fs-xs); }
-.ac-record-body { display: flex; align-items: baseline; gap: var(--sp-1); margin-top: var(--sp-1); color: var(--text); min-width: 0; }
-.ac-record-kind { flex: none; display: inline-flex; color: var(--text-2); }
-.ac-record-kind svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.ac-record-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ac-record-foot { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); font-size: var(--fs-xs); }
-.ac-record-foot .sp { flex: 1; }
-/* 패널 머리의 아래 줄 (안 A): 묶음 · 상태 · 시각을 한 줄로, 넘치면 줄임표 */
-/* 맡은 기록의 답 (기록 보기, 10/28 정정: 기록 화면으로 가지 않고 이 자리에서) */
-.ac-record-answers { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); padding-top: var(--sp-2); border-top: 1px solid var(--line); max-height: 40vh; overflow-y: auto; }
-.ac-record-who { font-size: var(--fs-xs); }
+/* 기록 칸 (12/28, ChatRecords.tsx): 남긴 기록 · 맡은 기록 · 완료한 기록 */
+.ac-records { display: flex; flex-direction: column; gap: var(--sp-4); }
+.ac-records h3 { margin-top: 0; }
 .ac-edit-inline { flex-basis: 100%; min-width: 0; font-size: var(--fs-sm); color: var(--text); }
 
 /* 시안 (11/19 Mockups.tsx): 글 아래 작은 그림 + 이름 · 새 창 링크. 누르면 그림 크게 보기 */
@@ -568,6 +570,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-mockup-name { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 댓글로 고른 영역 (12/28 시안, appFiles.tsx SentAttach): 시안과 같은 그림 틀, 그 아래 이름 칩. 말풍선이 길어지지 않게 시안보다 낮다 */
 .ac-crop { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); min-width: 0; max-width: 100%; margin-top: var(--sp-1); }
+.ac-chips:has(.ac-crop) { align-items: flex-end; }
 .ac-crop .ac-mockup-pic { max-width: 100%; }
 .ac-crop .ac-mockup-pic img { max-height: 160px; }
 /* 새 대화를 돌릴 곳 (서버 | 이 맥, 11/20) */

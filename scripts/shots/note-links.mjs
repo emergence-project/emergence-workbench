@@ -59,7 +59,7 @@ async function caseOf(name, link, hash, screen) {
   }
 }
 
-/** 정보 칸의 세 보기(정보 · 링크 · 인용한 논문)가 같은 왼쪽 여백에서 시작하는지 (12/28: 링크 · 인용 보기의 글이 사이드바 끝에 붙었다). 여백이 두 번 겹쳐도 어긋난다 */
+/** 노트의 세 칸(정보 · 링크 · 인용한 논문)이 같은 왼쪽 여백에서 시작하는지 (12/28: 링크 · 인용 보기의 글이 사이드바 끝에 붙었다). 여백이 두 번 겹쳐도 어긋난다 */
 async function infoViewsCase(name, hash) {
   if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
   const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' })
@@ -69,30 +69,78 @@ async function infoViewsCase(name, hash) {
   const side = page.locator('[data-ui="오른쪽 사이드바"]')
   try {
     await page.goto(new URL(project + hash, base).href)
-    // 레일의 정보 단추는 여닫는다: 이미 정보가 열렸으면(aria-pressed) 누르지 않는다
-    const rail = page.locator('[data-ui="오른쪽 레일"] button[data-mode="info"]')
-    await rail.waitFor()
-    if (await rail.getAttribute('aria-pressed') !== 'true') await rail.click()
-    /** @param {string} view @param {string} first 그 보기의 첫 덩어리 */
+    /** @param {string} view 레일 단추의 칸 @param {string} first 그 칸의 첫 덩어리 */
     const leftOf = async (view, first) => {
-      await side.locator(`[data-ui="${view} 보기"]`).click()
+      // 레일 단추는 여닫는다: 이미 그 칸이 열렸으면(aria-pressed) 누르지 않는다
+      const rail = page.locator(`[data-ui="오른쪽 레일"] button[data-mode="${view}"]`)
+      await rail.waitFor()
+      if (await rail.getAttribute('aria-pressed') !== 'true') await rail.click()
       const at = side.locator(first).first()
       await at.waitFor()
       if (process.env.RW_TEST_PICTURES) await side.screenshot({ path: `${out}/${name}-${view}.png` })
-      return at.evaluate((el) => Math.round(el.getBoundingClientRect().x - (el.closest('[data-ui="오른쪽 사이드바"]')?.getBoundingClientRect().x ?? 0)))
+      // 노트 목록이 늦게 오면 칸이 다시 그려진다: 떨어져 나간 요소의 자리(0)를 재지 않게, 문서에 붙은 것을 찾을 때까지 다시 잰다
+      for (let i = 0; i < 50; i++) {
+        const x = await at.evaluate((el) => { const box = el.closest('[data-ui="오른쪽 사이드바"]'); return box?.isConnected ? Math.round(el.getBoundingClientRect().x - box.getBoundingClientRect().x) : null })
+        if (x) return x
+        await page.waitForTimeout(100)
+      }
+      return 0
     }
-    const info = await leftOf('정보', '[data-ui="기본정보"]')
+    const info = await leftOf('info', '[data-ui="기본정보"]')
     assert(info > 0)
-    assert.equal(await leftOf('링크', '[data-ui="링크"] > *'), info, 'The links view starts at another left edge')
-    assert.equal(await leftOf('인용한 논문', '[data-ui="인용한 논문"] > *'), info, 'The cited papers view starts at another left edge')
+    assert.equal(await leftOf('links', '[data-ui="링크"] > *'), info, 'The links view starts at another left edge')
+    assert.equal(await leftOf('cites', '[data-ui="인용한 논문"] > *'), info, 'The cited papers view starts at another left edge')
+    // 버전 기록은 「고친 때」로 열고 머리줄의 ×로 정보로 돌아간다 (12/28)
+    await leftOf('info', '[data-ui="기본정보"]')
+    await side.locator('[data-ui="고친 때"] [data-ui="버전 기록"]').click()
+    await side.locator('[data-ui="버전 기록 닫기"]').click()
+    await side.locator('[data-ui="기본정보"]').waitFor()
+    assert.equal(await side.locator('[data-ui="버전 기록 닫기"]').count(), 0, 'The version history stayed open')
+    console.log(`PASS ${name}`)
+  } catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
+  finally { await context.close().catch(() => {}) }
+}
+
+/** 두 패널이 보이면 오른쪽 사이드바의 머리줄이 누른 쪽 문서의 이름을 붙인다 (12/28). 긴 이름은 …로 줄고 단추를 밀어내지 않는다 */
+async function sideNameCase(name) {
+  if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
+  const context = await browser.newContext({ viewport: { width: 1440, height: 800 }, reducedMotion: 'reduce' })
+  const page = await context.newPage()
+  page.setDefaultTimeout(10000)
+  await page.addInitScript(() => { try { localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
+  const head = page.locator('[data-ui="오른쪽 사이드바 머리줄"]'), doc = head.locator('[data-ui="사이드바 문서 이름"]')
+  try {
+    await page.goto(new URL(`${project}/w/${encodeURIComponent(NOTE)}`, base).href)
+    await page.locator('[data-ui="오른쪽 레일"] button[data-mode="links"]').click()
+    const chip = page.locator('[data-ui="참조한 노트 링크"]').first()
+    await chip.waitFor()
+    assert.equal(await doc.count(), 0, 'One pane needs no document name')
+    const title = await chip.innerText()
+    await page.locator('[data-ui="노트 본문"] .ob-link, [data-ui="노트 본문"] .doc-chip').first().click()
+    await page.locator('.ws-pane').nth(1).locator('.ob-md p').first().click({ position: { x: 3, y: 8 } })
+    await doc.waitFor()
+    const right = await doc.innerText()
+    assert(right.length > 2 && title.length > 0)
+    // 왼쪽의 노트를 누르면 그 노트의 이름
+    await page.locator('.ws-pane').nth(0).locator('[data-ui="노트 본문"] p').nth(1).click({ position: { x: 5, y: 5 } })
+    await page.waitForFunction((was) => { const n = document.querySelector('[data-ui="사이드바 문서 이름"]')?.textContent; return !!n && n !== was }, right)
+    // 기록 칸: 이름이 길어도 단추가 머리줄 안에 남는다
+    await page.locator('[data-ui="오른쪽 레일"] button[data-mode="records"]').click()
+    await head.locator('.rs-records button').first().waitFor()
+    await doc.evaluate((el) => { el.textContent = `· ${'아주 긴 문서 이름 '.repeat(12)}` })
+    const over = await head.evaluate((el) => { const box = el.getBoundingClientRect(); return [...el.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().right > box.right + 1).length })
+    assert.equal(over, 0, 'A long document name pushed the buttons out of the header')
+    if (process.env.RW_TEST_PICTURES) await page.screenshot({ path: `${out}/${name}.png` })
     console.log(`PASS ${name}`)
   } catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
   finally { await context.close().catch(() => {}) }
 }
 
 const e = encodeURIComponent
+await sideNameCase('side-name-two-panes')
 await infoViewsCase('info-views-note', `/w/${e(NOTE)}`)
 await infoViewsCase('info-views-concept', '/c/graph-coloring')
+await infoViewsCase('info-views-paper', '/p/ipsumListColoringPlanar2015')
 await caseOf('link-opens-note', '../../topics/kempe/list-coloring/note.md', `/w/${e('workbench/topics/kempe/list-coloring/note.md')}`, '[data-ui="노트 본문"] .nb[data-kind]')
 await caseOf('link-opens-task', '../../tasks/2026-10-06-kempe-swap-code.md', '/k/2026-10-06-kempe-swap-code', '[data-ui="보고서"]')
 await caseOf('link-opens-file', '../../../code/kempe_swap.py', `/f/${e('code/kempe_swap.py')}`, '[data-ui="파일 보기"]')

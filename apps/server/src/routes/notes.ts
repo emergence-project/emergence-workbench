@@ -19,11 +19,12 @@ export function registerNotes(app: FastifyInstance, ctx: RouteContext): void {
     const b = parseBody(C.NoteHeadBody, req.body)
     return { note: writeNoteHead(wbOf(req.params.rid), b.file, b.patch, requireHash(b.baseHash, t('노트 목록 줄의 hash', 'hash of the note list row'))) }
   })
-  /** 노트 링크에서 모은 두 목록: 쓰는 개념노트(본문에 처음 나온 순서), 이 노트를 인용한 노트(최근 고친 순) */
+  /** 노트의 링크: 가리키는 개념노트 · 노트 · 작업, 이 노트를 가리키는 노트(최근 고친 순) */
   app.get<{ Params: { rid: string }; Querystring: { file?: string } }>('/api/researches/:rid/notes/links', replies(C.NoteLinks), async (req): Promise<C.NoteLinks> => {
     if (typeof req.query.file !== 'string' || !req.query.file) throw new WorkbenchError(400, t('file이 필요함', 'file is required'))
     const ix = ctx.conceptIndex()
-    return noteLinks(wbOf(req.params.rid), req.query.file, ix && { resolve: (n) => resolveLink(ix, n), rows: (ids) => ix.rows(ids) })
+    return noteLinks(wbOf(req.params.rid), req.query.file, ix && { resolve: (n) => resolveLink(ix, n), rows: (ids) => ix.rows(ids) },
+      { rid: req.params.rid, other: (rid) => { try { return ctx.registry.get(rid) } catch { return null } } })
   })
   /** 노트 파일을 Finder에서 보인다 (맥, 노트 머리줄 ⋯ "Finder에서 보기"): { file } */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/notes/reveal', replies(C.NoteOk), async (req): Promise<C.NoteOk> => {

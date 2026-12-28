@@ -246,6 +246,14 @@ export function addToDeck(html: string, slides: Slide[], at: number, what: Slide
   return { html: `${head}${textBox(free(html, (k) => `box-${k}`), t('눌러서 글 입력', 'Click to add text'), `left: 30%; top: 45%; width: 40%; font-size: ${px(s, 0.02)}${ink}`)}\n${html.slice(s.close)}`, at, enter: head.length }
 }
 
+/** 상자 하나를 지운다. 장 안에 온전히 든 상자만: 장이나 장을 감싼 것이면 null. at = 그 상자가 있던 장 */
+export function removeBox(html: string, slides: Slide[], box: Tag | undefined): { html: string; at: number } | null {
+  if (!box) return null
+  const stop = VOID.has(box.name) || html.slice(box.start, box.end).endsWith('/>') ? box.end : closing(html, box)?.stop
+  const at = stop === undefined ? -1 : slides.findIndex((s) => box.start >= s.end && stop <= s.close)
+  return at < 0 ? null : { html: html.slice(0, box.start) + html.slice(stop).replace(/^[ \t]*\n/, ''), at: at + 1 }
+}
+
 /** 판의 한 줄에 적을 이름: 고치기 전의 글 앞부분 */
 export function slideTextName(html: string, x: SlideText): string {
   const s = html.slice(x.end, x.close).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()

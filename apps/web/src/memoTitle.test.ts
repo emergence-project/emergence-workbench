@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { memoTags, memoTitle } from './memoTitle'
+import { memoTags, memoTitle, splitMemo } from './memoTitle'
 
 describe('메모의 제목과 태그', () => {
   it('제목은 첫 줄이고, 태그와 목록 · 제목 표시는 뺀다', () => {
@@ -17,5 +17,9 @@ describe('메모의 제목과 태그', () => {
   })
   it('번호 · 제목 표시 · 주소 속 #은 태그가 아니다', () => {
     expect(memoTags('# 제목\n#123 확인\nhttps://example.com/a#part C#')).toEqual([])
+  })
+  it('크게 볼 때 첫 줄은 제목 · 태그로 올리고 나머지는 본문이다. 목록이나 긴 문단으로 시작하면 그대로 둔다', () => {
+    expect(splitMemo('회의 #세미나\n\n- 순서 #발표')).toEqual({ title: '회의', tags: ['세미나'], rest: '- 순서 #발표' })
+    for (const x of ['- 첫째\n- 둘째', '#세미나', '가'.repeat(81)]) expect(splitMemo(x)).toEqual({ tags: [], rest: x })
   })
 })

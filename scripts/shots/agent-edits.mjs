@@ -13,7 +13,7 @@ const post = (base, url, payload) => call(base, url, { method: 'POST', headers: 
  * 본문 문단 하나에 한 문장을 덧붙이고, 그 뒤에 새 문단 하나를 넣고, 다른 절 문단에 낱말 하나를 더한다. 확인된 노트(해결)가 있으면 쓰기 시도 하나.
  * chat을 주면 그 대화의 차례로 쓰고, 이어서 대화 밖의 고침 하나를 더 넣는다 (묶음 둘, 12/23)
  */
-export async function seedAgentEdits(base, rid, lang, chat) {
+export async function seedAgentEdits(base, rid, lang, chat, { heading: withHeading = false } = {}) {
   const part = await call(base, `api/researches/${encodeURIComponent(rid)}/manuscript/part?file=${encodeURIComponent(FILE)}`)
   if (part.status !== 200) return `읽지 못함 ${part.status}`
   const { content, hash } = part.body
@@ -27,6 +27,9 @@ export async function seedAgentEdits(base, rid, lang, chat) {
   // 첫 고침에는 이유 한 줄 (10/14: 후 칸 아래에 옅게 보인다)
   const reason = lang === 'en' ? 'The swap step was too terse to follow.' : '바꾸는 단계가 짧아 따라가기 어려워 풀어 썼습니다.'
   const edits = [{ old: para, new: `${para}${add}\n\n${extra}`, reason }, ...(content.split(word).length === 2 ? [{ old: word, new: worded }] : [])]
+  // heading(그림을 찍을 때): 마지막 절의 제목을 바꾼다. 떼어 보인 제목에 노트와 다른 번호(1)가 붙지 않는지 보인다 (12/28)
+  const heading = withHeading && content.split('\n').filter((l) => /^## /.test(l)).at(-1)
+  if (heading && content.split(heading).length === 2) edits.push({ old: heading, new: lang === 'en' ? '## Next steps' : '## 앞으로 할 일' })
   const w = await post(base, 'api/agent-edits/write', { target: { kind: 'note', rid, file: FILE }, baseHash: hash, edits, agent: 'claude-code', ...(chat && { chat }), summary: lang === 'en' ? 'Clarify the swap and note an open question' : '바꾸기를 풀어 쓰고 남은 질문을 적음' })
   if (w.status !== 200) return `쓰지 못함 ${w.status}`
   if (chat) {

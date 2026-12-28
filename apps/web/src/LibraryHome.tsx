@@ -21,6 +21,7 @@ import { Button, IconButton, TextButton } from './parts/Button'
 import { PickChip } from './parts/PickChip'
 import { Icon } from './icons'
 import { WidgetGrid } from './parts/WidgetGrid'
+import { WidgetBox } from './parts/WidgetBox'
 import { usePapers } from './projectQueries'
 import { libraryDefs } from './libraryLayouts'
 import { inPeriod, ListWidget, periodNote, StatWidget, useFit, type StatRow } from './LibraryWidgets'
@@ -198,9 +199,10 @@ export function RecommendPapers({ info, onSaved, home }: { info: LibraryInfo | n
   }
   const picks = rec?.picks ?? []
   const fit = useFit(picks.length, picks.map((p) => p.id).join(' '))
-  return (
-    <section className="kh-sec" data-ui="추천 논문">
-      <h2 className="kh-h">{t('추천 논문', 'Recommended papers')}{rec && rec.seeds > 0 && <span className="kh-h-n">{[chosen.length > 0 && t(`관심 분야 ${chosen.length}개`, plural(chosen.length, 'interest')), t(`내 논문 ${rec.seeds}편과 가까운 새 논문`, `New papers close to ${rec.seeds} of your papers`)].filter(Boolean).join(' · ')}</span>}<span className="sp" />{fit.toggle}</h2>
+  const title = t('추천 논문', 'Recommended papers')
+  const note = rec && rec.seeds > 0 ? [chosen.length > 0 && t(`관심 분야 ${chosen.length}개`, plural(chosen.length, 'interest')), t(`내 논문 ${rec.seeds}편과 가까운 새 논문`, `New papers close to ${rec.seeds} of your papers`)].filter(Boolean).join(' · ') : undefined
+  const body = (
+    <>
       {/* 관심 분야: 라이브러리 분류(맨 위 분류)를 켜고 끈다. 아무것도 켜지 않으면 최근 연 · 더한 논문이 기준 */}
       {rec?.interests && rec.interests.choices.length > 0 && (
         <div className="lh-interests" data-ui="관심 분야" role="group" aria-label={t('관심 분야', 'Interests')}>
@@ -234,6 +236,14 @@ export function RecommendPapers({ info, onSaved, home }: { info: LibraryInfo | n
         ))}
       </div>
       {picks.length > 0 && <p className="kh-hint lh-source">{t('Semantic Scholar 추천', 'From Semantic Scholar')}</p>}
+    </>
+  )
+  // 홈에서는 홈 위젯의 틀 (12/28): 제목이 논문 첫 화면을 연다
+  if (home) return <WidgetBox ui="추천 논문" title={title} note={note} onOpen={() => go({ page: 'shelf' })} openTip={t('논문 라이브러리 열기', 'Open the paper library')} more={fit.toggle}>{body}</WidgetBox>
+  return (
+    <section className="kh-sec" data-ui="추천 논문">
+      <h2 className="kh-h">{title}{note && <span className="kh-h-n">{note}</span>}<span className="sp" />{fit.toggle}</h2>
+      {body}
     </section>
   )
 }

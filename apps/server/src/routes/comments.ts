@@ -248,8 +248,9 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
       return f
     }
     // @로 부른 기록에 이어 쓰면 설정과 상관없이 바로 넘긴다 (11/21 안 A3)
-    if (calledAgent(f.comments.find((c) => c.id === req.params.id)?.body ?? '')) enqueue(req.params.rid, req.params.target, req.params.id)
-    instantFor(req.params.rid, req.params.target)
+    // 이 기록을 맡은 대화가 이미 있으면 그 대화가 잇는다: 설정은 새 기록을 누가 언제 맡는지만 정한다 (12/28)
+    if (calledAgent(q?.body ?? '') || ctx.agentChats?.recordChat(rid, target, id)) enqueue(rid, target, id)
+    instantFor(rid, target)
     return f
   })
   /** 답에 든 고침을 노트에 적용한다 (사용자가 "노트에 적용"을 누를 때). { answer: 답 번호, baseHash: 기록 파일 hash } */
