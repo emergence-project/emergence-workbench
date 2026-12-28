@@ -37,7 +37,8 @@ import { boxedCommand, boxedResult, trimBoxed } from './agentBoxedLog.js'
 import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
-import { type Answer, keptPlan, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, rowOf, STALE_MS, wireOf } from './agentChatsBase.js'
+import { type Answer, CLOSING, keptPlan, LIVE, MAX_TEXT, type Session, showQueued, type Stored, keyOf, now, rowOf, STALE_MS, wireOf } from './agentChatsBase.js'
+import { recordFailed, SELF_TURN } from './agentOriginAsks.js'
 import { type MessageState, messageStateOf, withdrawFrom } from './agentChatsWithdraw.js'
 import { limitLeft } from './agentMockupAsk.js'
 import { apiLimitNotice } from './agentApiLimit.js'
@@ -121,8 +122,8 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
     this.fitAccount(c)
     // 시작 권한도 여는 때에만 맞춘다 (설정이 좁아졌으면 낮춤, agentTrustNarrow.ts). 낮췄다는 안내는 이 차례의 첫 말 앞에
     this.fitTrust(c)
+    const session: Session = { inbox, key: keyOf(c), last: Date.now(), given: [prompt] }
     prompt = this.takeTrustNote(c, prompt)
-    const session: Session = { inbox, key: keyOf(c), last: Date.now() }
     this.sessions.set(c.id, session)
     abort.signal.addEventListener('abort', () => this.close(session), { once: true })
     c.state = 'running'
@@ -395,6 +396,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         // 쉬던 에이전트가 스스로 이어 감 (뒤에서 돌던 명령이 끝남 등) 또는 쉬는 동안 받은 지시
         if (!LIVE.has(c.state)) {
           c.state = 'running'; delete c.stoppedBy
+          if (!session.given?.length) session.given = [SELF_TURN]
           if (session.idle) { clearTimeout(session.idle); session.idle = undefined }
           turnStart()
           this.touch(c)
@@ -405,7 +407,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
           continue
         }
         if (e.type === 'text') {
-          if (!e.sub) this.undraft(c)
+          if (!e.sub) { this.undraft(c); if (e.text.trim()) session.said = e.text.slice(0, MAX_TEXT) }
           if (e.text.trim()) this.push(c, { kind: 'text', at: now(), text: e.text.slice(0, MAX_TEXT), ...(e.sub && { sub: true }) })
           continue
         }
@@ -454,6 +456,8 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       this.aborts.delete(c.id)
       this.close(session)
       if (this.sessions.get(c.id) === session) this.sessions.delete(c.id)
+      // 앱이 닫히며 끊은 차례는 다시 켜질 때 이어 가므로 두고, 그 밖에는 읽은 기록 글을 마무리한다 (잘 끝난 차례는 turnEnd가 이미 했다)
+      if (abort.signal.reason !== CLOSING || session.stopping) this.settleOrigin(c, session, ended)
       // 에이전트가 읽지 못하고 닫힌 지시(실행기가 가져갔지만 읽지 않은 것 · inbox에 남은 것)는 다음에 연 에이전트가 먼저 읽는다
       const left = [...(session.unread?.() ?? []), ...inbox.drain()]
       if (left.length) {
@@ -514,6 +518,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
   /** 열어 둔 에이전트에 지시를 넘긴다 (send). 닫혔으면 넘기지 않고 안내도 꺼내지 않는다 */
   protected pushNoted(c: Stored, s: Session, p: Turn): boolean {
     if (s.inbox.closed) return false
+    ;(s.given ??= []).push(p.prompt)
     return s.inbox.push(c.trustNote ? { ...p, prompt: this.takeTrustNote(c, p.prompt) } : p)
   }
   /**
@@ -544,6 +549,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       c.recordTurn = false
       if (state === 'idle') this.writeRecordAnswer(c)
     }
+    this.settleOrigin(c, s, state)
     // 저절로 검토 (설정 › 에이전트 › 권한과 자동화 범위): Claude가 이번 차례에 파일을 고쳤으면 「검토자」로 고른 에이전트(role이 검토 · 둘 다)가 검토한다 (12/1, 그 전에는 Codex만).
     // 검토자가 없거나 이 컴퓨터에서 쓸 수 없으면 건너뛰고, 끝난 차례는 여느 때처럼 사용자 차례로 남는다 (12/1 사용자 결정 「다른 에이전트가 없으면 나에게 묻는다」)
     const settings = this.deps.settings?.()
@@ -559,27 +565,36 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
     this.next()
   }
 
-  /** 환경이 바뀌어 기다리던 말인데 뒤에서 명령이 돌면, 닫지 않고 이 에이전트가 읽게 한다: 닫으면 그 명령이 끊긴다. 명령이 끝나면 닫는다 (stale) */
+  /**
+   * 기다리던 말인데 뒤에서 명령이 돌면, 닫지 않고 이 에이전트가 읽게 한다: 닫으면 그 명령이 끊긴다.
+   * 환경이 바뀌어 기다린 말(명령이 끝나면 닫는다, stale)과 제 차례를 기다린 기록 글(apart, 12/28)이다
+   */
   private passPending(c: Stored, s: Session): boolean {
-    if (!c.pending?.length || !this.jobsRun(c) || s.key !== keyOf(c) || !this.wallMoved(c, s)) return false
+    if (!c.pending?.length || !this.jobsRun(c) || s.key !== keyOf(c)) return false
+    const moved = this.wallMoved(c, s), apart = c.pending[0]!.apart
+    if (!moved && !apart) return false
     const { rest, prompt, images, typed } = turnOf(c.pending)
-    if (!this.pushNoted(c, s, { prompt, ...(images.length && { images }), ...(typed && { typed: true }) })) return false
-    Object.assign(c, { pending: rest, state: 'running' }); s.stale = true
-    if (!rest.length) { delete c.pending; for (const it of c.items) if (it.kind === 'user') delete it.queued }
+    if (!this.pushNoted(c, s, { prompt, ...(images.length && { images }), ...(typed && { typed: true }), ...(apart && { apart }) })) return false
+    Object.assign(c, { pending: rest, state: 'running' }); if (moved) s.stale = true
+    if (!rest.length) delete c.pending
+    showQueued(c, rest.length)
     this.touch(c); return true
   }
 
-  /** 기록 대화의 이번 차례(마지막 내 지시 뒤) 답: 주 에이전트의 마지막 글과 고친 곳 */
-  protected writeRecordAnswer(c: Stored): void {
-    if (!c.record || !this.deps.recordAnswer) return
+  /** 이번 차례(마지막 내 지시 뒤)의 것과 주 에이전트의 마지막 글 */
+  private lastTurn(c: Stored): { turn: ChatItem[]; text?: string } {
     let from = c.items.length; while (from > 0 && c.items[from - 1]!.kind !== 'user') from--
     const turn = c.items.slice(from)
-    const text = [...turn].reverse().find((it): it is Extract<ChatItem, { kind: 'text' }> => it.kind === 'text' && !it.sub)?.text.trim()
+    return { turn, text: [...turn].reverse().find((it): it is Extract<ChatItem, { kind: 'text' }> => it.kind === 'text' && !it.sub)?.text.trim() }
+  }
+
+  /** 기록 대화의 이번 차례 답: 주 에이전트의 마지막 글과 고친 곳 */
+  protected writeRecordAnswer(c: Stored): void {
+    if (!c.record || !this.deps.recordAnswer) return
+    const { turn, text } = this.lastTurn(c)
     const edits = turn.filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit').map((it) => ({ file: it.file, added: it.added, removed: it.removed }))
     if (!text && !edits.length) return
     const fix = splitFixMark(text ?? ''); c.needsEdit = (fix.needs && c.write === 'read') || undefined
-    try { this.deps.recordAnswer(c.rid, c.record, fix.text, edits) } catch (e) {
-      c.items.push({ kind: 'error', at: now(), text: t(`답을 기록에 적지 못했습니다: ${(e as Error).message}`, `Could not write the answer to the record: ${(e as Error).message}`).slice(0, MAX_TEXT) })
-    }
+    try { this.deps.recordAnswer(c.rid, c.record, fix.text, edits) } catch (e) { recordFailed(c, e) }
   }
 }
