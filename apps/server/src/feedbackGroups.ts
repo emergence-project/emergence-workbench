@@ -21,6 +21,18 @@ export function keysOf(c: { feedback?: string; bundle?: string[] }): string[] {
 export const approvedAll = (es: readonly (FeedbackListItem | undefined)[]): boolean =>
   es.length > 0 && es.every((e) => !!e?.review && e.review.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
 
+/** 처리들이 이 PR(pr) 말고 다른 PR만 결과로 적었으면(그 뒤에 연 PR 등) 그 PR: 그 승인은 이 PR의 승인이 아니다. 여러 항목 가운데 하나라도 이 PR을 적었으면 없음 (12/27 독립 검토) */
+export function otherResultOf(es: readonly (FeedbackListItem | undefined)[], pr: number | undefined): string | undefined {
+  const results = es.map((e) => e?.status?.commit)
+  return results.includes(`#${pr}`) ? undefined : results.find(Boolean)
+}
+
+/** 새로 읽은 항목들(all)에서 이 대화의 PR이 지금 승인되어 있나: 맡은 항목을 모두 승인했고 그 결과가 다른 PR이 아니다 */
+export function approvedFor(all: readonly FeedbackListItem[], c: { feedback?: string; bundle?: string[]; pr?: { number: number } }): boolean {
+  const es = keysOf(c).map((k) => all.find((e) => e.key === k))
+  return approvedAll(es) && !otherResultOf(es, c.pr?.number)
+}
+
 /**
  * 맡길 피드백 하나의 첫 지시 · 제목 · 그림.
  * busy = 그 키를 맡아 일하는 대화의 이름 (있으면 거절). 에이전트 차례가 아닌 항목 · 모르는 키도 거절

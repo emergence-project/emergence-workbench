@@ -238,6 +238,18 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
     expect(chats.get(id).merged).toBe('abc1234def')
   })
 
+  it('합치는 사이 처리의 결과가 다른 PR로 바뀌어 승인되면 다시 합치지 않는다 (12/29 독립 검토)', async () => {
+    const fb = path.join(tmp, 'feedback'), approve = (m: number) => setFeedbackReview(fb, NEW, '승인', undefined, new Date(clock + m * MIN))
+    settings = { ...settings, merge: 'approved' }
+    await submit()
+    approve(2)
+    ci = green()
+    moved = () => { writeFeedbackAnswer(fb, NEW, { state: '반영', note: '수정 완료 (#200)', commit: '#200' }); approve(4) }
+    await minutes(1)
+    expect(asked.merge).toBe(1)
+    expect(chats.get(id).merged).toBeUndefined()
+  })
+
   // 12/27 독립 검토: 앱이 저절로 합치지 않는 PR에 「합치지 못했습니다 · 직접 합쳐도 됩니다」가 가면 검토와 승인을 건너뛰라는 말이 된다
   type Inner = { held(id: string): string | undefined; mergeFailed(...a: unknown[]): void }
   const inner = () => chats as unknown as Inner
