@@ -9,7 +9,8 @@ import { findInPage, readLinks, readOutline, type FindHit, type OutlineItem, typ
 import { PdfFind, PdfToc } from './PdfNavPanels'
 import { publishToc, showSideToc, useSideShown } from './noteScreen'
 import { useFindKey } from './useFindKey'
-import { obj, store } from './store'
+import { store } from './store'
+import { keepPdfPlace, pdfPlace } from './pdfPlace'
 import { stepZoom, ZOOM_MAX, ZOOM_MIN, ZOOMS } from './viewZoom'
 import { type Annotation, textAt, mergeLines, type PdfNote, NO_NOTES, NoteLayer, measureContext, TextLayer, serverReason } from './pdfLayers'
 import { Empty } from './parts/Empty'
@@ -67,12 +68,8 @@ interface RenderedPage { page: number; widthPt: number; heightPt: number }
 
 const NO_TEXT: TextPiece[] = []
 const TOC_KEY = 'rw-pdf-toc'
-const PLACE_KEY = 'rw-pdf-place'
 /** 쪽으로 옮길 때 쪽 위에 남기는 틈 (px). 머리줄은 PDF 칸 위의 한 줄이라 가리지 않는다 (11/30, 전에는 떠 있던 막대 높이까지 56) */
 const PAGE_GAP = 16
-type Place = { page: number; zoom: number }
-/** 읽던 자리들: page · zoom이 수인 것만 */
-const readPlaces = () => store.get<Partial<Record<string, Place>>>(PLACE_KEY, {}, (v) => { const o = obj(v); return o && Object.fromEntries(Object.entries(o).flatMap(([k, x]) => { const p = obj(x); return typeof p?.page === 'number' && typeof p.zoom === 'number' ? [[k, { page: p.page, zoom: p.zoom }]] : [] })) })
 /**
  * PDF를 폭에 맞춰 그린다. 맨 위 한 줄: 왼쪽 목차 · 쪽, 가운데 알약 막대(댓글 | 확대/축소 | 하이라이트 · 코멘트), 오른쪽 찾기.
  * SyncTeX 좌표는 PDF 포인트(1/72인치)·왼쪽 위 원점이므로, 화면 좌표 = 포인트 × scale.
@@ -318,7 +315,7 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
     const id = `${remember}|${url}`
     if (!remember || !pages.length || !width || restored.current === id) return
     restored.current = id
-    const place = readPlaces()[remember]
+    const place = pdfPlace(remember)
     if (!place || place.page > pages.length) return
     if (ZOOMS.includes(place.zoom)) setZoom(place.zoom)
     if (place.page <= 1) return
@@ -330,10 +327,7 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
   }, [remember, url, pages.length, width])
   useEffect(() => {
     if (!remember || restored.current !== `${remember}|${url}`) return
-    const all = readPlaces()
-    delete all[remember]
-    const keep = Object.entries(all).slice(-199)
-    store.set(PLACE_KEY, Object.fromEntries([...keep, [remember, { page: current, zoom }]]))
+    keepPdfPlace(remember, { page: current, zoom })
   }, [current, zoom]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 표시할 영역이 생기면 그 쪽의 해당 위치로 스크롤
