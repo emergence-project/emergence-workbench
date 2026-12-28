@@ -6,7 +6,7 @@ import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
 import type { GuideCardAnswerBody, GuideCardAskBody } from '@rw/core/contract/agentGuideCard'
 import type { CentralFreshDraft, Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
-import { ensureMain, freshMain, freshMainDraft, followState, MAIN_TASK, isOldMain, openMain, setMain, unshelve, yieldMain, type MainHost } from './agentMainChat.js'
+import { ensureMain, freshMain, freshMainDraft, followState, MAIN_TASK, isOldMain, openMain, opensMain, relayedMain, setMain, unshelve, yieldMain, type MainHost } from './agentMainChat.js'
 import { rowOf, wireOf, type SendBody } from './agentChatsBase.js'
 import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
 import { answerProjectCard, firstTask, openProjectCard, openProjectCards, projectCardNote, tidyProject } from './agentProjectCard.js'
@@ -115,6 +115,7 @@ export class FeedbackCardChats extends CentralChats {
   private sendInto(id: string, rid: string, text: string, from: string): string {
     const k = this.chats.get(id)
     if (!k || k.rid !== rid || k.archived || k.machine) throw new WorkbenchError(409, t('받을 대화가 그 프로젝트의 열린 대화가 아닙니다. 카드에서 다시 고르세요', 'The receiving conversation is not an open conversation of that project. Pick again on the card'))
+    this.openMain(id) // 사용자가 고른 것: 열지 않은 주 대화면 기본 점검부터 (이미 열었으면 그대로)
     this.send(id, { text: sendText(text, from) }, sendTask(text, from))
     return id
   }
@@ -183,11 +184,12 @@ export class FeedbackCardChats extends CentralChats {
   /** 주 대화 새로 시작 (중앙과 같은 창: 넘길 요약을 고쳐 새 주 대화로) */
   freshMainDraft(id: string): CentralFreshDraft { return freshMainDraft(this.mainHost, id) }
   freshMain(id: string, text: string): Chat { return freshMain(this.mainHost, id, text) }
-  /** 열어 보지 않은 주 대화에 말이 오면(입력란 · 보내기 카드) 기본 점검을 먼저 시작하고, 그 말은 그 차례에 이어 읽는다 */
-  override send(id: string, m: ChatMessageBody, prompt?: string): Chat {
+  /** 열어 보지 않은 주 대화에 사용자의 말이 오면(입력란 · 보내기 카드) 기본 점검을 먼저 시작하고, 그 말은 그 차례에 이어 읽는다. 중앙이 전한 말은 점검 없이 간다 */
+  override send(id: string, m: SendBody, prompt?: string): Chat {
     const c = this.chats.get(id)
     if (c && isOldMain(c)) throw new WorkbenchError(409, t('옛 주 대화는 읽기만 합니다. 지금 주 대화에 말하세요', 'An earlier main conversation is read-only. Talk to the current main conversation'))
-    if (c?.unopened) this.openMain(id)
+    if (c && opensMain(c, m)) this.openMain(id)
+    else if (c?.unopened && !c.items.length) prompt = `${relayedMain(c.rid)}\n\n${prompt ?? promptOf(m.text, m.attach)}`
     // 답이 난 지침 제안 카드를 다음 말 앞에 한 번 알린다 (중앙은 reviewLine이 알린다). 명령과 일하는 중에 온 말에는 붙이지 않고 다음으로 미룬다
     if (!c || c.rid === CENTRAL_RID || LIVE.has(c.state) || CC_COMMAND.test(m.text.trim()) || m.text.trim() === '/usage') return super.send(id, m, prompt)
     const fresh = c.items.filter((it) => it.kind === 'guide' && it.answer && !it.told), note = guideCardNote(fresh, { app: c.rid === APP_RID })

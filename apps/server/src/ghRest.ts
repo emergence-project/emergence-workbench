@@ -2,7 +2,8 @@
  * GitHub의 GraphQL 호출 한도가 찼을 때 PR과 검사를 REST로 읽는다 (12/27 피드백 「app_checks」).
  * gh pr list · gh pr checks · gh pr view는 GraphQL이고, gh api repos/…는 REST다. 두 한도는 따로 센다: GraphQL이 차도 REST로는 읽힌다.
  * 평소에는 쓰지 않는다: 부르는 수가 더 많다. 둘 다 찼으면 풀리는 때를 적은 GhLimited(429)를 던진다.
- * 쓰는 곳: app_checks(appWorktree.ts), 중앙 github_read(centralGh.ts). 합치기 관문(highRisk.ts)은 쓰지 않는다
+ * 쓰는 곳: app_checks와 합치기(appWorktree.ts · appTake.ts · appDocsJob.ts), 합치기 관문(highRisk.ts), 중앙 github_read(centralGh.ts).
+ * 관문이 읽는 끝 커밋과 합치는 호출이 여기 있어 이 파일도 고위험이다 (highRisk.ts gate)
  */
 import { z } from 'zod'
 import { t } from './i18n.js'
@@ -69,6 +70,56 @@ export async function restMergeable(gh: Gh, dir: string, number: number): Promis
   const { mergeable: m } = await pull(gh, dir, number)
   return m === true ? 'MERGEABLE' : m === false ? 'CONFLICTING' : 'UNKNOWN'
 }
+
+const Whole = z.object({
+  title: z.string(), body: z.string().nullish(), draft: z.boolean(), changed_files: z.number(), mergeable: z.boolean().nullish(), merged: z.boolean(), merge_commit_sha: z.string().nullish(),
+  head: z.object({ sha: z.string().min(1), repo: Repo }), base: z.object({ repo: z.object({ full_name: z.string() }) }),
+})
+/**
+ * gh pr view --json <fields>. GraphQL 한도가 찼으면 REST의 같은 PR을 같은 이름의 칸으로 돌려준다 (12/28 피드백 「app_merge」: 합치기 관문이 읽는다).
+ * REST는 fields와 상관없이 아래 칸을 모두 준다. 모양이 다르면 던진다. 부르는 쪽이 제 모양으로 다시 읽는다
+ */
+export const prView = (gh: Gh, dir: string, number: number, fields: string): Promise<unknown> => orRest<unknown>(gh, dir,
+  async () => JSON.parse(await gh(dir, ['pr', 'view', String(number), '--json', fields])),
+  async () => {
+    const p = Whole.parse(JSON.parse(await gh(dir, ['api', `repos/{owner}/{repo}/pulls/${number}`])))
+    return {
+      title: p.title, body: p.body ?? '', headRefOid: p.head.sha, changedFiles: p.changed_files, isDraft: p.draft, isCrossRepository: p.head.repo?.full_name !== p.base.repo.full_name,
+      mergeable: p.mergeable === true ? 'MERGEABLE' : p.mergeable === false ? 'CONFLICTING' : 'UNKNOWN',
+      // 합치기 전의 merge_commit_sha는 GitHub이 시험 삼아 만든 커밋이다: 합친 PR의 것만
+      mergeCommit: p.merged && p.merge_commit_sha ? { oid: p.merge_commit_sha } : null,
+    }
+  })
+
+const Merged = z.object({ merged: z.literal(true), sha: z.string().min(1) })
+const State = z.object({ head: z.object({ sha: z.string() }), mergeable_state: z.string().nullish() })
+/**
+ * REST로 합치기 바로 앞: 합쳐도 되는 상태일 때만 지나간다. gh pr merge는 BLOCKED · BEHIND · DIRTY면 부르기 전에 스스로 멈추지만 REST의 PUT에는 그 멈춤이 없고,
+ * 관리자 토큰이면 GitHub이 필수 검사를 채우지 못한 PR도 합칠 수 있다 (12/28 독립 검토). 아는 상태만 지나가고 나머지는 막는다
+ */
+async function restReady(gh: Gh, dir: string, number: number, head: string): Promise<void> {
+  const p = State.parse(JSON.parse(await gh(dir, ['api', `repos/{owner}/{repo}/pulls/${number}`])))
+  if (p.head.sha !== head) throw new WorkbenchError(409, t(`확인하는 사이에 PR이 바뀌어 합치지 않았습니다 (#${number}). 다시 부르세요`, `The pull request changed while it was being checked, so it was not merged (#${number}). Call again`))
+  const s = p.mergeable_state ?? 'unknown'
+  if (['clean', 'unstable', 'has_hooks'].includes(s)) return
+  if (s === 'unknown') throw new WorkbenchError(409, t(`GitHub이 PR을 합칠 수 있는지 아직 계산하는 중이라 합치지 않았습니다 (#${number}). 잠시 뒤 다시 부르세요`, `GitHub is still working out whether the pull request can be merged, so it was not merged (#${number}). Call again in a moment`))
+  const why = s === 'blocked' ? t('main의 보호 규칙(필수 검사 · 검토)을 채우지 못함', 'the protection rules of main (required checks, reviews) are not met')
+    : s === 'behind' ? t('브랜치가 main보다 뒤처짐', 'the branch is behind main')
+      : s === 'dirty' ? t('main과 부딪힘', 'it conflicts with main')
+        : s === 'draft' ? t('초안임', 'it is a draft') : t('모르는 상태', 'unknown state')
+  throw new WorkbenchError(409, t(`GitHub이 합칠 수 없는 상태라고 해 합치지 않았습니다 (#${number}): ${why} (${s})`, `GitHub says the pull request is not ready to merge, so it was not merged (#${number}): ${why} (${s})`))
+}
+/**
+ * squash로 합친다. GraphQL 한도로 gh pr merge가 실패하면 REST로 합치고 그 커밋을 돌려준다 (gh로 합쳤으면 없음).
+ * 두 길 모두 끝 커밋이 head일 때만 합친다(--match-head-commit = sha). 필수 검사 · 뒤처짐 · 충돌은 gh의 길에서는 gh가, REST의 길에서는 restReady가 먼저 본다
+ */
+export const squashMerge = (gh: Gh, dir: string, number: number, o: { subject: string; body?: string | undefined; head: string }): Promise<string | undefined> => orRest<string | undefined>(gh, dir,
+  async () => { await gh(dir, ['pr', 'merge', String(number), '--squash', '--subject', o.subject, ...(o.body === undefined ? [] : ['--body', o.body]), '--match-head-commit', o.head]); return undefined },
+  async () => {
+    await restReady(gh, dir, number, o.head)
+    // -f는 값을 글자 그대로 보낸다 (-F는 @파일과 {owner}를 바꾼다)
+    return Merged.parse(JSON.parse(await gh(dir, ['api', '--method', 'PUT', `repos/{owner}/{repo}/pulls/${number}/merge`, '-f', 'merge_method=squash', '-f', `sha=${o.head}`, '-f', `commit_title=${o.subject}`, ...(o.body === undefined ? [] : ['-f', `commit_message=${o.body}`])]))).sha
+  })
 
 const Run = z.object({ name: z.string(), status: z.string(), conclusion: z.string().nullish(), started_at: z.string().nullish(), details_url: z.string().nullish(), suite: z.number().nullish() })
 const Flow = z.object({ suite: z.number(), workflow: z.number(), event: z.string() })
