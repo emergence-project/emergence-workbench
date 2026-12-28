@@ -9,8 +9,12 @@ const NAMES = 10
 
 /** app_sync의 답 가운데 main을 병합한 결과 (12/26) */
 export function mergedText(m: AppSynced['merge']): string {
-  // 병합하지 않은 때에도 맞춘 파일은 바뀌었다: 결과보다 먼저 알린다
-  return m.restored?.length ? `These protected files still had an older text of main, so the app set them to the text your branch has: ${m.restored.join(', ')}. ${stateText(m)}` : stateText(m)
+  // 병합하지 않은 때에도 맞춘 파일은 바뀌었다: 결과보다 먼저 알린다. 둔 파일은 「커밋하라」는 말 뒤에 조심할 것으로 적는다
+  return [
+    ...(m.restored?.length ? [`A git checkout could not write these protected files and left their old text, so the app set them right: ${m.restored.join(', ')}.`] : []),
+    stateText(m),
+    ...(m.kept?.length ? [`These protected files have changes that are not committed, and the app left them as they are: ${m.kept.join(', ')}. Commit them only if the change is meant; if you do not know where it came from, tell the user.`] : []),
+  ].join(' ')
 }
 
 function stateText({ state, files, links = [], edited = [], fresh }: AppSynced['merge']): string {

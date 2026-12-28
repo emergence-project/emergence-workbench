@@ -20,9 +20,9 @@ import { readIn, removeIn, writeIn } from './gitBox.js'
  * - open: 앞의 병합이 아직 열려 있다. files는 풀지 않은 파일
  * - dirty: 커밋하지 않은 고침이 있거나(edited: 그 이름. 비어 있으면 그사이 커밋이 바뀌었다), 병합이 커밋에 없는 것(files: 무시된 파일 · 시안)을 덮거나 지우게 되어 병합하지 않았다 · manual: 옛 worktree라 병합하지 않는다
  * - guarded: 보호하는 파일이 main과 다르게 합쳐지거나(files) 링크 · 하위 저장소라(links) 병합하지 않았다
- * fresh = 앞 PR이 합쳐져 병합 커밋 없이 main에서 새로 시작했다 · restored = 병합하기 전에 main의 글로 맞춘 보호 파일 (restoreOld)
+ * fresh = 앞 PR이 합쳐져 병합 커밋 없이 main에서 새로 시작했다 · restored = 병합하기 전에 main의 글로 맞춘 보호 파일 · kept = 커밋하지 않은 고침으로 보고 둔 보호 파일 (restoreOld)
  */
-export interface Merged { state: 'merged' | 'already' | 'conflict' | 'open' | 'dirty' | 'guarded' | 'manual'; files: string[]; links?: string[]; edited?: string[]; fresh?: boolean; restored?: string[] }
+export interface Merged { state: 'merged' | 'already' | 'conflict' | 'open' | 'dirty' | 'guarded' | 'manual'; files: string[]; links?: string[]; edited?: string[]; fresh?: boolean; restored?: string[]; kept?: string[] }
 
 /** 격리 안의 셸이 쓰지 못하는 자리 (agentSandbox.ts와 Claude Code가 스스로 막는 곳). 넓게 잡아도 main의 글은 그대로 들어온다. 맥의 파일 이름은 대소문자를 가리지 않는다 */
 const GUARDED = /^(?:\.claude|\.agents\/skills|\.codex|\.gemini|\.vscode|\.idea)(?:\/|$)|(?:^|\/)(?:\.mcp\.json|\.gitmodules|\.gitconfig|\.ripgreprc|\.(?:bash|zsh)rc|\.(?:bash_|z)?profile)$/iu
@@ -96,36 +96,54 @@ const checkout = (dir: string, files: string[]) => (files.length ? git(dir, ['ch
 /** 그 커밋에 있는 파일의 모드와 객체 이름 ("모드 blob 객체"). 없으면 빈 글 */
 const entryOf = async (root: string, commit: string, file: string) => (await git(root, ['ls-tree', commit, '--', `:(literal)${file}`])).split('\t')[0] ?? ''
 
-/** main이 지난날 그 자리에 두었던 글인가. 작업 폴더의 git은 에이전트가 고칠 수 있어, 객체 이름은 여기서 셈하고 이력은 앱 저장소에서 본다 */
-async function onceInMain(root: string, base: string, file: string, text: Buffer): Promise<boolean> {
-  const id = createHash(base.length === 64 ? 'sha256' : 'sha1').update(`blob ${text.length}\0`).update(text).digest('hex')
-  const log = await git(root, ['log', '--format=', '--raw', '--no-abbrev', '--no-renames', base, '--', `:(literal)${file}`])
-  return log.split('\n').some((l) => l.split(' ').slice(2, 4).includes(id))
+/** HEAD가 옮겨 간 기록 (새것부터): 옮기기 전과 뒤의 커밋, 때(초), 한 일 */
+interface Move { from: string; to: string; at: number; what: string }
+const MOVE = /^([0-9a-f]{40,64}) ([0-9a-f]{40,64}) .*> (\d+) [+-]\d{4}\t(.*)$/
+const movesOf = (dir: string): Move[] => (readIn(dir, '.git/logs/HEAD')?.toString('utf8') ?? '').split('\n')
+  .flatMap((l) => { const m = MOVE.exec(l); return m ? [{ from: m[1]!, to: m[2]!, at: Number(m[3]), what: m[4]! }] : [] }).reverse().slice(0, 50)
+
+/**
+ * git checkout이 쓰지 못해 남긴 파일인가. 이 파일을 바꾸는 마지막 옮기기가 checkout이고, 파일의 글이 옮기기 전 커밋의 것이고, 그 옮기기보다 먼저 바뀐 뒤로 그대로일 때만 그렇다.
+ * 그 뒤에 일부러 옛 글로 되돌렸거나 다시 만든 파일은 바뀐 때(ctime)가 옮긴 때보다 늦다. 수정 시각(mtime)은 마음대로 적을 수 있어 보지 않는다. 같은 초면 가를 수 없으니 아니라고 본다.
+ * 글이 커밋에 있으므로 맞춰도 잃는 글이 없다
+ */
+async function leftBehind(dir: string, moves: Move[], file: string, now: string): Promise<boolean> {
+  const s = fs.lstatSync(path.join(dir, file), { throwIfNoEntry: false }), text = s && readIn(dir, file)
+  if (!s || !text) return false
+  for (const m of moves) {
+    if (Math.floor(s.ctimeMs / 1000) >= m.at) return false
+    const [was, to] = await Promise.all([m.from, m.to].map((c) => entryOf(dir, c, file).catch(() => '')))
+    if (was === to) continue
+    const id = createHash(m.from.length === 64 ? 'sha256' : 'sha1').update(`blob ${text.length}\0`).update(text).digest('hex')
+    // 지금 브랜치에 checkout -B를 하면 「branch: Reset to」로 적힌다 (git branch -f는 지금 브랜치를 옮기지 못한다). git reset은 「reset: moving to」라 세지 않는다
+    return /^(?:checkout: moving from|branch: Reset to) /.test(m.what) && to === now && was?.split(' ')[2] === id
+  }
+  return false
 }
 
 /**
- * 보호하는 파일 가운데 옛 main의 글로 남은 것을, 브랜치가 갈라진 main 커밋의 글로 맞춘다 (12/28 피드백 「app_sync」).
+ * 보호하는 파일 가운데 git checkout이 옛 글로 남긴 것을, 브랜치가 갈라진 main 커밋의 글로 맞춘다 (12/28 피드백 「app_sync」).
  * 격리 안의 셸이 `git checkout`으로 커밋을 옮기면 git은 이 파일을 쓰지 못하고도 성공으로 끝나, 옛 글이 고친 파일로 남는다. 그대로 커밋하면 main의 변경을 되돌린다.
- * 사용자의 고침을 덮지 않게, 남은 글이 main의 이력에 그대로 있을 때만 쓴다. 브랜치가 커밋으로 바꾼 파일 · 링크 · 하위 저장소는 두고 본다. 맞춘 파일의 이름을 돌려준다
+ * 격리에 든 대화도 앱의 파일 도구와 되돌리기로 이 파일을 고칠 수 있어, 격리 여부가 아니라 파일마다의 증거(leftBehind)로 가른다. 증거가 없으면 고친 것이다: 두고 이름을 알린다(kept).
+ * 없는 파일 · git add로 올린 것 · 브랜치가 커밋으로 바꾼 파일 · 링크 · 하위 저장소도 둔다
  */
-async function restoreOld(root: string, dir: string, head: string, main: string): Promise<string[]> {
+async function restoreOld(root: string, dir: string, head: string, main: string): Promise<{ restored?: string[]; kept?: string[] }> {
   const seen = await git(dir, ['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all', '--', '.', ':(exclude,glob)**/.claude/.cc-writes/**'], { env: { GIT_OPTIONAL_LOCKS: '0' } })
-  const loose = seen.split('\0').map((l) => l.slice(3)).filter((f) => GUARDED.test(f))
-  if (!loose.length) return []
-  const base = await git(root, ['merge-base', main, head]), done: string[] = []
-  for (const f of loose) {
+  const loose = seen.split('\0').map((l) => ({ code: l.slice(0, 2), f: l.slice(3) })).filter(({ f }) => GUARDED.test(f))
+  if (!loose.length) return {}
+  const base = await git(root, ['merge-base', main, head]), moves = movesOf(dir), restored: string[] = [], kept = new Set<string>()
+  for (const { code, f } of loose) {
     const was = await entryOf(root, base, f), [mode = '', type] = was.split(' ')
-    if (was !== await entryOf(root, head, f) || (was && (type !== 'blob' || mode === LINK))) continue
+    // 색인이 HEAD와 같을 때만: 고쳐진 파일이거나, HEAD에 없는데 남은 파일
+    const plain = code === (was ? ' M' : '??') && was === await entryOf(root, head, f) && (!was || (type === 'blob' && mode !== LINK))
     // 윗폴더가 링크면 작업 폴더 밖에 쓰게 된다
-    if (f.split('/').some((_, i, all) => i > 0 && fs.lstatSync(path.join(dir, ...all.slice(0, i)), { throwIfNoEntry: false })?.isSymbolicLink())) continue
-    const there = fs.lstatSync(path.join(dir, f), { throwIfNoEntry: false }), text = readIn(dir, f)
-    if (there ? !text || !(await onceInMain(root, base, f, text)) : !was) continue
-    await git(dir, ['reset', '--quiet', 'HEAD', '--', `:(literal)${f}`])
+    const linked = f.split('/').some((_, i, all) => i > 0 && fs.lstatSync(path.join(dir, ...all.slice(0, i)), { throwIfNoEntry: false })?.isSymbolicLink())
+    if (!plain || linked || !(await leftBehind(dir, moves, f, was))) { kept.add(f); continue }
     if (was) await writeIn(dir, f, await gitBuffer(root, ['cat-file', 'blob', `${base}:${f}`]), modeOf(mode))
     else await removeIn(dir, [f])
-    done.push(f)
+    restored.push(f)
   }
-  return done
+  return { ...(restored.length && { restored }), ...(kept.size && { kept: [...kept] }) }
 }
 
 /**
@@ -141,9 +159,9 @@ export async function mergeMain(root: string, dir: string, landed?: string): Pro
     // 받으면서 git이 객체의 글과 이름이 맞는지 본다. 보내는 쪽은 그 폴더의 격리 안이다
     await git(root, ['-c', 'protocol.version=2', 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', ...sendBoxed(dir), dir, `${head}:${mine}`], { timeout: GIT_TIMEOUT.clone })
     const merging = await git(dir, ['rev-parse', '--verify', '--quiet', 'MERGE_HEAD']).catch(() => '')
-    const restored = merging ? [] : await restoreOld(root, dir, head, main)
+    const guard = merging ? {} : await restoreOld(root, dir, head, main)
     const r = await mergeInto(root, dir, { head, main, made, merging: !!merging, fresh: landed === head })
-    return { ...r, ...(restored.length && { restored }) }
+    return { ...r, ...guard }
   } finally {
     for (const r of [mine, made]) await git(root, ['update-ref', '-d', r]).catch(() => undefined)
     await git(dir, ['update-ref', '-d', TEMP]).catch(() => undefined)

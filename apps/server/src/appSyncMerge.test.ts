@@ -244,42 +244,73 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       expect([g(dir, 'rev-parse', 'HEAD'), g(dir, 'status', '--porcelain'), refs()]).toEqual([head, '', ''])
     })
 
-    // 격리 안의 셸이 git checkout으로 main에 옮기면 보호 파일만 옛 글로 남는다 (12/28 피드백): 커밋은 옮기고 그 파일만 옛 모습으로 둔다
-    const leave = (files: Record<string, string | null>) => { g(dir, 'merge', '-q', '--ff-only', 'refs/remotes/origin/main'); put(dir, files) }
+    // 격리 안의 셸이 git checkout으로 커밋을 옮기면 보호 파일만 옛 글로 남는다 (12/28 피드백). 폴더의 쓰기를 막고 실제 git checkout을 돌려 같은 모습을 만든다
+    const GONE = '.agents/skills/old/SKILL.md', real = process.platform !== 'win32' && process.getuid?.() !== 0
+    const older = () => new Promise((ok) => { setTimeout(ok, 1100) }) // 파일이 옮긴 때보다 먼저 바뀐 것이 초로 갈리게
+    const toMain = async (shut: boolean) => {
+      await older()
+      const dirs = shut ? [SKILL, GONE].map((f) => path.dirname(path.join(dir, f))) : []
+      for (const d of dirs) fs.chmodSync(d, 0o555)
+      try { g(dir, 'checkout', '-q', '-B', 'claude/app-1', 'refs/remotes/origin/main') } finally { for (const d of dirs) fs.chmodSync(d, 0o755) }
+    }
+    /** main: SKILL은 one → two, GONE은 있다가 지워짐. 작업 폴더는 그 앞 커밋에 있다 */
+    const behind = () => { main({ [GONE]: 'old\n' }); g(dir, 'merge', '-q', '--ff-only', 'refs/remotes/origin/main'); main({ [SKILL]: 'two\n', [GONE]: null }) }
 
-    it('main과 같은 브랜치에 옛 main의 글로 남은 보호 파일을 main의 것으로 맞추고 이름을 알린다. 지워졌어야 할 파일 · 쓰지 못한 새 파일도 맞춘다', async () => {
-      const OLD = '.agents/skills/old/SKILL.md', NEW = '.agents/skills/new/SKILL.md'
-      main({ [OLD]: 'old\n' }); g(dir, 'merge', '-q', '--ff-only', 'refs/remotes/origin/main')
-      main({ [SKILL]: 'two\n', [OLD]: null, [NEW]: 'new\n' })
-      leave({ [SKILL]: 'one\n', [OLD]: 'old\n', [NEW]: null })
+    it.skipIf(!real)('git checkout이 쓰지 못해 옛 글로 남은 보호 파일을 main의 것으로 맞추고 이름을 알린다. 지워졌어야 할 파일도 지운다', async () => {
+      behind(); await toMain(true)
+      expect([read(SKILL), read(GONE)]).toEqual(['one\n', 'old\n'])
       const r = await mergeMain(root, dir)
-      expect({ ...r, restored: [...r.restored ?? []].sort() }).toEqual({ state: 'already', files: [], restored: [SKILL, NEW, OLD] })
-      expect(mergedText(r)).toMatch(/older text of main[\s\S]*SKILL\.md[\s\S]*already contains main/)
-      expect([read(SKILL), read(NEW), fs.existsSync(path.join(dir, OLD)), g(dir, 'status', '--porcelain')]).toEqual(['two\n', 'new\n', false, ''])
+      expect({ ...r, restored: [...r.restored ?? []].sort() }).toEqual({ state: 'already', files: [], restored: [SKILL, GONE] })
+      expect(mergedText(r)).toMatch(/SKILL\.md[\s\S]*already contains main/)
+      expect([read(SKILL), fs.existsSync(path.join(dir, GONE)), g(dir, 'status', '--porcelain')]).toEqual(['two\n', false, ''])
       expect(await mergeMain(root, dir)).toEqual({ state: 'already', files: [] })
     })
 
-    it('옛 글이 남은 채 main이 더 나아갔어도, git add까지 했어도 맞추고 병합한다', async () => {
-      main({ [SKILL]: 'two\n' })
-      leave({ [SKILL]: 'one\n' })
-      g(dir, 'add', '-A')
+    it.skipIf(!real)('옛 글이 남은 채 main이 더 나아갔어도 맞추고 병합한다', async () => {
+      behind(); await toMain(true)
       main({ [SKILL]: 'three\n', 'a.txt': '1\n' })
-      expect(await mergeMain(root, dir)).toEqual({ state: 'merged', files: [], restored: [SKILL] })
+      const r = await mergeMain(root, dir)
+      expect({ ...r, restored: [...r.restored ?? []].sort() }).toEqual({ state: 'merged', files: [], restored: [SKILL, GONE] })
       expect([read(SKILL), read('a.txt'), g(dir, 'status', '--porcelain')]).toEqual(['three\n', '1\n', ''])
     })
 
-    it('main의 이력에 없는 글은 고친 것이다: 보호 파일도, 다른 파일의 옛 글도 건드리지 않는다', async () => {
-      main({ [SKILL]: 'two\n', 'a.txt': 'new\n' })
-      leave({ [SKILL]: 'mine\n', 'a.txt': '1\n2\n3\n' })
-      expect(await mergeMain(root, dir)).toEqual({ state: 'already', files: [] })
-      expect([read(SKILL), read('a.txt')]).toEqual(['mine\n', '1\n2\n3\n'])
+    it.skipIf(!real)('남은 옛 글이라도 git add로 올렸으면 두고, 이름을 알린다', async () => {
+      behind(); await toMain(true)
+      g(dir, 'add', SKILL)
+      expect(await mergeMain(root, dir)).toEqual({ state: 'already', files: [], restored: [GONE], kept: [SKILL] })
+      expect([read(SKILL), g(dir, 'status', '--porcelain')]).toEqual(['one\n', `M  ${SKILL}`])
+    })
+
+    // 일부러 한 미커밋 고침은 옛 main의 글과 같아도 checkout이 남긴 것이 아니다 (PR #2100 검토): 그대로 두고, 병합할 것이 있으면 전처럼 멈춘다
+    it.each<[string, string, () => void]>([
+      ['지움', SKILL, () => put(dir, { [SKILL]: null })],
+      ['git rm', SKILL, () => { g(dir, 'rm', '-q', SKILL) }],
+      ['git rm --cached', SKILL, () => { g(dir, 'rm', '-q', '--cached', SKILL) }],
+      ['옛 판으로 되돌림', SKILL, () => put(dir, { [SKILL]: 'one\n' })],
+      ['옛 판으로 되돌리고 수정 시각까지 옛것', SKILL, () => { put(dir, { [SKILL]: 'one\n' }); fs.utimesSync(path.join(dir, SKILL), 1, 1) }],
+      ['옛 판으로 되돌려 git add', SKILL, () => { put(dir, { [SKILL]: 'one\n' }); g(dir, 'add', SKILL) }],
+      ['main이 지운 파일을 다시 만듦', GONE, () => put(dir, { [GONE]: 'old\n' })],
+      ['main이 지운 파일을 다시 만들어 git add', GONE, () => { put(dir, { [GONE]: 'old\n' }); g(dir, 'add', GONE) }],
+      ['이력에 없는 글로 고침', SKILL, () => put(dir, { [SKILL]: 'mine\n' })],
+    ])('일부러 한 미커밋 고침은 건드리지 않는다: %s', async (_n, file, edit) => {
+      behind(); await toMain(false)
+      edit()
+      const look = () => [g(dir, 'status', '--porcelain', '-uall'), fs.existsSync(path.join(dir, file)) && read(file), g(dir, 'rev-parse', 'HEAD')]
+      const was = look()
+      const r = await mergeMain(root, dir)
+      expect(r).toEqual({ state: 'already', files: [], kept: [file] })
+      expect(mergedText(r)).toContain(file)
+      expect(look()).toEqual(was)
+      main({ 'a.txt': '1\n' })
+      expect(await mergeMain(root, dir)).toMatchObject({ state: 'dirty', kept: [file] })
+      expect(look()).toEqual(was)
     })
 
     it.skipIf(process.platform === 'win32')('보호 파일의 윗폴더를 밖으로 가는 링크로 바꿔 놓으면 폴더 밖에 쓰지 않는다', async () => {
       const out = path.join(base, 'outside')
       fs.mkdirSync(out)
       fs.rmSync(path.join(dir, '.agents/skills/a'), { recursive: true }); fs.symlinkSync(out, path.join(dir, '.agents/skills/a'))
-      expect(await mergeMain(root, dir)).toEqual({ state: 'already', files: [] })
+      expect(await mergeMain(root, dir)).toMatchObject({ state: 'already', files: [] })
       expect(fs.readdirSync(out)).toEqual([])
     })
 
@@ -287,7 +318,7 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       main({ [SKILL]: 'two\n' }); g(dir, 'merge', '-q', '--ff-only', 'refs/remotes/origin/main')
       commit(dir, { [SKILL]: 'mine\n' })
       put(dir, { [SKILL]: 'one\n' })
-      expect(await mergeMain(root, dir)).toEqual({ state: 'already', files: [] })
+      expect(await mergeMain(root, dir)).toEqual({ state: 'already', files: [], kept: [SKILL] })
       expect(read(SKILL)).toBe('one\n')
     })
 
