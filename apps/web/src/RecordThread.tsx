@@ -56,7 +56,7 @@ export function RecordThread({ answers, open, onOpen, chat, waiting, waitNote, e
   const fold = <TextButton data-ui="대화 접기" aria-expanded onClick={() => onOpen(false)}>{t('접기', 'Fold')} ‹</TextButton>
   return <CardThread data-ui="기록 대화">
     {said.length > 0 && !shown && <button type="button" className="kcard-thread-line" data-ui="대화 접기" aria-expanded={false} data-tip={`${fresh ? `${t('새 답', 'New answer')} · ` : ''}${tip} · ${t('펼치기', 'Expand')}`} onClick={() => onOpen(true)}>
-      {fresh && dot}{Icon.comment}{fresh ? <b>{count}</b> : count}{ended && <> · {t('답 없이 끝남', 'Ended with no answer')}</>} ›</button>}
+      {fresh && dot}{Icon.comment}{fresh ? <b>{count}</b> : count}{ended && <> · {t('답을 받지 못함', 'No answer came')}</>} ›</button>}
     {shown && threadOf(answers).map(({ item: a, notes }, i) => a.by === APP_BY ?<div key={i} className="kcard-thread-line is-wait">{a.body}</div>
       : <div key={i} className="kcard-thread-say" data-ui={a.by === USER_ANSWER_BY ? '사용자 글' : '에이전트 글'}>
         <div className="kcard-thread-head">{fresh && a === said.at(-1) && dot}{a.by === USER_ANSWER_BY ? <UserTag /> : <AgentTag by={a.by} />}<span className="kcard-when" title={a.at}>{answerWhen(a.at)}</span>{a === said[0] && !full && fold}</div>
