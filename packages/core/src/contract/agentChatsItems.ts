@@ -330,6 +330,13 @@ export const Debate = z.object({
   q: z.string(), seats: z.array(DebateSeat), judge: DebateSeat, rounds: z.number().int().min(0).max(2), skip: z.boolean(),
   step: z.enum([...DEBATE_STAGES, 'done']), round: z.number().int(), central: z.string().optional(), by: z.enum(['user', 'host']), ended: z.string().optional(),
 }).strict()
+/** 대화를 처음 연 것 (12/28 피드백): user = 사용자가 화면에서, app = 앱이 저절로(맡긴 명세면 그 명세), chat = 프로젝트의 주 대화. 피드백 · 기록 · 중앙은 feedback · record · parent 칸이 말한다 */
+export const OpenedBy = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('user') }),
+  z.object({ kind: z.literal('app'), spec: z.string().optional() }),
+  z.object({ kind: z.literal('chat'), id: z.string(), title: z.string() }),
+])
+export type OpenedBy = z.infer<typeof OpenedBy>
 export const ChatRow = z.object({
   id: z.string(),
   rid: z.string(),
@@ -407,6 +414,8 @@ export const ChatRow = z.object({
   screen: z.boolean().optional(),
   /** 중앙 대화가 연 하위 대화면 중앙 대화 id, 중앙이 닫으며 남긴 결과 요약 (11/16) */
   parent: z.string().optional(),
+  /** 처음 연 것. 없으면 모른다 (12/28 전의 대화). 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  openedBy: OpenedBy.optional(),
   summary: z.string().optional(),
   /** 일하는 중이면 이번 차례를 연 내 지시의 시각 (기록의 「Claude가 답을 쓰는 중 · 0:18」) */
   since: z.string().optional(),

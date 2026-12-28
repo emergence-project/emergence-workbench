@@ -66,7 +66,7 @@ describe('대화끼리 말하기 (명세 111)', () => {
       markMain(chats, main)
       const r = chats.openByMain(main, { title: '경계 조건', task: '경계를 확인', project: 'other', rid: 'other' } as { title: string; task: string })
       const kid = chats.get(r.id!)
-      expect(kid).toMatchObject({ rid: 'chiral', title: '경계 조건' })
+      expect(kid).toMatchObject({ rid: 'chiral', title: '경계 조건', openedBy: { kind: 'chat', id: main, title: '키랄' } })
       expect(kid.main).toBeUndefined()
       expect(users(chats, kid.id)[0]).toMatchObject({ relayed: true, from: { id: main, what: 'open' } })
       await vi.waitFor(() => expect(prompts('경계를 확인')[0]).toContain('never the user\'s approval'))

@@ -94,11 +94,6 @@ export const useProjects = () => useQuery({ queryKey: qk.researches, queryFn: ()
 /** 대화 목록 · 머리에 보일 프로젝트 이름 (앱 고치기 대화는 「앱」) */
 export const projectName = (rid: string, projects?: { id: string; title: string }[]) => (rid === APP_RID ? t('앱', 'App') : rid === CENTRAL_RID ? t('중앙', 'Central') : rid === DEBATE_RID ? t('토론', 'Debate') : rid === LIBRARY_RID ? t('지식', 'Knowledge') : projects?.find((p) => p.id === rid)?.title ?? rid)
 
-/**
- * 대화의 종류 이름 (「이 대화」 기본정보의 종류 칸): 기록의 질문 · 지시가 연 대화와 직접 연 대화.
- * 오른쪽 사이드바 대화 목록은 이 종류로 묶지 않고(12/2) 지금 보는 것으로 묶는다(12/28, sideChats.ts)
- */
-export const chatGroupName = (c: Pick<ChatRow, 'record'>) => c.record ? t('기록의 질문 · 지시', 'Record questions and instructions') : t('직접 연 대화', 'Conversations you opened')
 export const rank = (c: ChatRow) => (myTurn(c) ? 0 : isLive(c.state) || inBackground(c) || inCloud(c) ? 1 : 2)
 
 /** 줄의 상태 점: 사용자 차례 · 열어 보지 않은 끝은 주황 점, 그 밖은 ChatStateMark (작업 중 파랑 · 오류 빨강, 종료 · 대기는 없음) */
