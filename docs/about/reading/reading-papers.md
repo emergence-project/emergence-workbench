@@ -16,6 +16,7 @@ code:
   - apps/web/src/PdfView.tsx
   - apps/web/src/PdfNavPanels.tsx
   - apps/web/src/pdfNav.ts
+  - apps/web/src/pdfPlace.ts
   - apps/web/src/PaperRead.tsx
   - apps/web/src/PaperInfo.tsx
   - apps/web/src/PaperAbstract.tsx
@@ -32,7 +33,8 @@ code:
 - 목차는 PDF의 목차를 보이고, 지금 읽는 절을 표시합니다. 라이브러리에 넣기 전의 논문도 목차를 보입니다.
 - 사용자는 ⌘F로 PDF의 글을 찾습니다. Enter는 다음 결과로 가고, ⇧Enter는 이전 결과로 갑니다.
 - 사용자가 인용, 식, 그림 번호의 링크를 누르면 앱이 그 자리로 갑니다. 「돌아가기」는 앞에서 보던 자리로 갑니다.
-- 사용자가 논문을 다시 열면 앱이 마지막에 읽던 쪽과 비율로 엽니다. 이 브라우저가 쪽과 비율을 기억합니다.
+- 사용자가 논문을 다시 열면 앱이 마지막에 읽던 쪽과 비율로 엽니다. 이 브라우저가 쪽과 비율을 기억합니다. 라이브러리에 넣기 전의 논문도 같고, 「＋ 추가」를 누르면 읽던 쪽에서 이어집니다(12/28).
+- 라이브러리에 넣기 전의 논문은 PDF 머리줄에 「추가하면 기록 · 댓글을 씁니다」를 보입니다(12/28). 칸이 좁으면 앱이 이 글을 숨깁니다.
 - 정보 패널은 초록, 기본정보, 서지, 연결을 보입니다. 앱은 값이 없는 줄을 숨깁니다.
   - 초록은 여섯 줄까지 보이고 「더 보기」로 폅니다. 앱은 사용자가 논문을 고른 채 0.5초가 지나면 그 논문의 arXiv 번호나 DOI를 arXiv나 Crossref로 보내 초록을 받습니다. 앱은 초록을 파일로 저장하지 않습니다. 초록이 없으면 이 절을 숨깁니다.
   - 논문 목록에서는 초록 아래의 「본문 보기」가 PDF를 엽니다. PDF가 없고 arXiv 번호가 있으면 「받아서 보기」가 PDF를 받고 바로 엽니다. 둘 다 없으면 버튼이 없습니다.
@@ -72,6 +74,10 @@ code:
   - 까닭: 본문을 열기 전에 초록으로 무슨 논문인지 알고, 버튼 한 번으로 연다.
   - 다시 볼 때: 고른 논문의 번호를 arXiv나 Crossref로 보내는 것이 불편하다는 말이 나올 때.
   - 출처: 피드백 12/27 00:21, 명세 153
+- **넣기 전 논문의 PDF 머리줄에 추가하면 기록 · 댓글을 쓴다고 알리고, 추가하면 읽던 쪽에서 잇는다.** (2026-12-28)
+  - 까닭: 안내가 정보 패널 맨 아래에만 있어 기능이 사라진 것처럼 보였다.
+  - 다시 볼 때: 넣기 전 논문에서도 기록 · 댓글을 쓰게 할 때.
+  - 출처: 피드백 12/28 21:15
 
 <!-- en -->
 - When the user opens a paper, the app shows the PDF and the right sidebar. The right sidebar shows the info, the records and the agent conversation.
@@ -80,7 +86,8 @@ code:
 - The contents show the contents of the PDF and mark the section that the user is reading. A paper that is not in the library yet also shows its contents.
 - Press ⌘F to find text in the PDF. Enter goes to the next result. ⇧Enter goes to the previous result.
 - Click the link of a citation, an equation or a figure number to go to that place. "Back" returns the user to the place where they were.
-- When the user opens a paper again, the app opens it at the last page and ratio. This browser remembers them.
+- When the user opens a paper again, the app opens it at the last page and ratio. This browser remembers them. This is the same for a paper that is not in the library yet, and "＋ Add" continues at the page the user was reading (12/28).
+- A paper that is not in the library yet shows "Add it to use Record and Ask" in the header row of the PDF (12/28). The app hides this text when the pane is narrow.
 - The Info panel shows Abstract, Basic info, Citation and Connections. The app hides lines that have no value.
   - The abstract shows up to six lines, and "Show more" opens the rest. When a paper stays selected for half a second, the app sends its arXiv number or DOI to arXiv or Crossref to get the abstract. The app does not save the abstract to a file. When there is no abstract, the app hides this section.
   - In the list of papers, "Read paper" under the abstract opens the PDF. When there is no PDF but there is an arXiv number, "Download and read" downloads the PDF and opens it. When there is neither, there is no button.
@@ -120,3 +127,7 @@ code:
   - Why: the user learns from the abstract what the paper is before opening it, and opens it with one button.
   - Revisit when: someone objects to sending the number of a selected paper to arXiv or Crossref.
   - Source: feedback 12/27 00:21, spec 153
+- **The PDF header row of a paper not added yet says that Record and Ask work after adding, and adding continues at the page the user was reading.** (2026-12-28)
+  - Why: the hint was only at the bottom of the Info panel, so the features looked as if they were gone.
+  - Revisit when: Record and Ask become usable for a paper that is not added yet.
+  - Source: feedback 12/28 21:15

@@ -4,6 +4,7 @@ import { t } from './i18n'
 import { InfoOrAgent } from './AgentSide'
 import { PaperOutLinks } from './PdfElsewhere'
 import { PdfView } from './PdfView'
+import { carryPdfPlace } from './pdfPlace'
 import { PAPERS_CHANGED } from './PaperInfo'
 import { go } from './router'
 import { Empty } from './parts/Empty'
@@ -43,6 +44,7 @@ export function PaperRead({ id, rightOpen, onSaved }: { id: string; rightOpen: b
     setBusy(true)
     try {
       const r = await papersApi.add(id)
+      if (arxiv) carryPdfPlace(`read:${arxiv}`, r.key) // 추가한 논문을 읽던 쪽에서 잇는다 (12/28)
       window.dispatchEvent(new Event(PAPERS_CHANGED))
       onSaved(r.pdfError ? t(`더했습니다: ${r.key} (PDF는 받지 못했습니다: ${r.pdfError})`, `Added: ${r.key} (PDF not downloaded: ${r.pdfError})`)
         : r.existed ? t(`이미 있는 논문입니다: ${r.key}`, `Paper already exists: ${r.key}`) : t(`더했습니다: ${r.key}`, `Added: ${r.key}`))
@@ -60,7 +62,8 @@ export function PaperRead({ id, rightOpen, onSaved }: { id: string; rightOpen: b
           <Button primary sm disabled={busy} onClick={() => void add()}>{busy ? t('추가 중…', 'Adding…') : t('＋ 추가', '＋ Add')}</Button>
         </PaneHead>
         {arxiv
-          ? <PdfView url={papersApi.peekPdfUrl(arxiv)} highlight={NO_BOXES} onPick={() => undefined} sideToc={`read:${arxiv}`} />
+          ? <PdfView url={papersApi.peekPdfUrl(arxiv)} highlight={NO_BOXES} onPick={() => undefined} remember={`read:${arxiv}`} sideToc={`read:${arxiv}`}
+            tools={() => <span className="muted pdf-tool-label">{t('추가하면 기록 · 댓글을 씁니다', 'Add it to use Record and Ask')}</span>} />
           : <div className="scroll pr-none"><Empty>{t('arXiv 논문이 아니어서 넣기 전에는 PDF를 받지 않습니다.', 'Not an arXiv paper, so no PDF before adding.')}</Empty></div>}
       </section>
       {/* 정보 칸은 오른쪽 사이드바의 정보 갈래 (11/24): 상단바 단추로 여닫고, 맨 위 아이콘 줄로 에이전트와 오간다 */}
