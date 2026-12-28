@@ -30,6 +30,7 @@ import { ChatBasic } from './AgentChatInfo'
 import { FreshDialog, freshBlocked, freshTip } from './CentralFresh'
 import { CommentSaidHead } from './CommentSaid'
 import { commentKey } from './commentSpot'
+import { copyChatLink } from './copyChatLink'
 import { ARCHIVE_LATER, CommentTag, errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
 import { ChatMark } from './PlaceMark'
 import { ConfirmCard, ConfirmCardSpot, confirmCardPending } from './AgentConfirmCard'
@@ -316,6 +317,7 @@ function HeadMore({ chat, live, onRename, onArchive, onArchiveLater, onFresh, on
   const archived = !!chat.archived, main = !!chat.main, central = chat.rid === CENTRAL_RID || main || !!chat.oldMain, blocked = freshBlocked(chat)
   return <MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={[
     { label: t('제목 바꾸기', 'Rename'), ui: '대화 제목 바꾸기', onClick: onRename },
+    { label: t('링크 복사', 'Copy link'), ui: '대화 링크 복사', onClick: () => void copyChatLink(chat) },
     ...onRecord ? [{ label: t('기록으로 남기기', 'Keep as a record'), ui: '기록으로 남기기', onClick: onRecord }] : [],
     ...central
       ? archived ? [] : [{ label: t('새로 시작', 'Start fresh'), ui: main ? '주 대화 새로 시작 메뉴' : '중앙 새로 시작 메뉴', disabled: !!blocked, tip: blocked ?? freshTip(chat), onClick: onFresh }]
