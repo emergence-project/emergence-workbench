@@ -28,7 +28,9 @@ code:
 - 「노트」 절은 성격과 주제를 보입니다. 첫 번째 주제가 주 주제입니다. 주제는 알약이고, 누르면 그 주제 화면으로 갑니다. 읽을 때는 테두리만 있는 알약, 연필을 켜면 바탕을 칠한 알약에 빼기 ×가 붙습니다.
 - 그 아래 목록은 이 노트가 증명하는 진술입니다. LaTeX 노트는 본문에 쓴 개념노트 · 이 노트를 인용한 노트 · 관련 대화도 이 자리에 보입니다. 목록은 다섯 개까지 보이고 나머지는 펼쳐 봅니다.
 - Markdown 노트의 링크와 인용은 정보가 아니라 레일의 「링크」와 「인용한 논문」 패널에 있습니다(12/28). 개념노트와 문헌노트도 같은 패널을 씁니다.
-  - 「링크」는 참조한 노트(이 노트가 본문에서 가리키는 노트) · 사용처(이 노트를 가리키거나 쓰는 노트와 프로젝트) · 관련 대화 · 아직 없는 노트 차례입니다. 앱이 본문의 `[[링크]]`에서 계산하고, 비어 있는 묶음은 숨깁니다. 다른 프로젝트의 노트에는 프로젝트 이름이 붙습니다. 노트는 열 개까지 보이고 나머지는 펼쳐 봅니다.
+  - 「링크」는 참조한 노트(이 노트가 본문에서 가리키는 노트) · 사용처(이 노트를 가리키거나 쓰는 노트와 프로젝트) · 관련 대화 · 아직 없는 노트 차례입니다. 앱이 본문에서 계산하고, 비어 있는 묶음은 숨깁니다. 다른 프로젝트의 노트에는 프로젝트 이름이 붙습니다. 노트는 열 개까지 보이고 나머지는 펼쳐 봅니다.
+  - 참조한 노트는 개념노트 · 프로젝트 노트 · 작업으로 나눕니다. 줄 앞의 기호와 오른쪽 끝의 글이 상태입니다. 개념노트는 확인함 · 확인 전 · 확인 뒤 고침과 미완성, 노트는 진행 상태, 작업은 작업 목록의 상태입니다. 사용처의 노트에도 같은 상태가 붙습니다(개념노트 · 문헌노트를 쓰는 프로젝트의 노트는 빼고).
+  - 연구노트는 `[[이름]]`, 끼워 넣은 블록(`![[노트#…]]`), 상대 경로(`[이름](../다른-노트/note.md)`), 앱 주소(`#/r/…`)를 모두 링크로 셉니다. 사용처도 같습니다. 앱 주소면 다른 프로젝트의 노트와 작업도 참조한 노트에 보입니다. 없는 노트나 작업을 가리키는 주소는 세지 않습니다. 개념노트와 문헌노트는 `[[이름]]`만 셉니다.
   - 본문의 논문 번호 [1]을 누르면 「인용한 논문」이 그 논문을 고른 채 열립니다.
   - 휴대폰에는 레일이 없으므로 정보 머리줄의 단추로 정보 · 링크 · 인용한 논문을 오갑니다.
   - 관련 대화(12/28)는 이 노트를 고친 대화이고, 최근 것이 위입니다. 줄의 오른쪽 끝은 마지막으로 움직인 때이고, 일하는 중이거나 사용자를 기다리면 그 상태입니다. 누르면 노트 옆 오른쪽 사이드바에서 그 대화가 열립니다. 읽기만 한 대화는 보이지 않습니다. 대화에는 거꾸로 관련 노트가 있습니다(「이 대화」 패널의 링크 보기).
@@ -66,6 +68,9 @@ code:
   - 까닭: 「거는 링크 · 받는 링크」는 어느 쪽인지 바로 읽히지 않았다. 받는 링크와 사용처는 둘 다 이 노트를 쓰는 곳이라 하나로 합쳤다.
   - 다시 볼 때: 가리키기만 한 노트와 실제로 쓰는 프로젝트를 가려 보고 싶을 때.
   - 출처: 피드백 2026-12-28 11:19, 사용자 대화
+- **링크 칸의 노트와 작업에 상태 기호와 이름을 함께 적고, 참조한 노트를 종류별로 나눈다.** (2026-12-28)
+  - 까닭: 확인한 것인지 확인해야 하는 것인지 링크에서 바로 알고 싶다. 확인 전과 확인 뒤 고침은 기호가 같아 이름이 있어야 구분된다.
+  - 출처: 사용자 결정(시안 카드 2a)
 
 <!-- en -->
 - "Basic info" is the kind, the status and the reopen condition, the summary, the file name and "Last changed". The kind is note and its format (Markdown, LaTeX).
@@ -75,7 +80,9 @@ code:
 - The "Note" section shows the kind and the topics. The first topic is the main topic. A topic is a pill, and clicking it goes to that topic screen. While reading it is an outline pill, and with the pencil on it is a filled pill with a remove ×.
 - The list below is the statements that this note proves. A LaTeX note also shows the concept notes that the body uses, the notes that cite this note and the related conversations here. A list shows up to five items, and the user opens the rest.
 - The links and citations of a Markdown note are not in Info but in the "Links" and "Cited papers" panels of the rail (12/28). Concept notes and literature notes use the same panels.
-  - "Links" has, in order, the notes this note refers to, the places that use this note (notes and projects), the related conversations and the notes that do not exist yet. The app computes them from `[[links]]` in the body and hides empty groups. A note of another project carries the project name. Up to ten notes show, and the user opens the rest.
+  - "Links" has, in order, the notes this note refers to, the places that use this note (notes and projects), the related conversations and the notes that do not exist yet. The app computes them from the body and hides empty groups. A note of another project carries the project name. Up to ten notes show, and the user opens the rest.
+  - The notes this note refers to are split into concept notes, project notes and tasks. The symbol before a row and the text at its right end are the status: Reviewed, Not reviewed or Edited after review, and Unfinished, for a concept note; the progress status for a note; the status in the task list for a task. The notes under "Used in" carry the same status (except the notes of projects that use a concept note or a literature note).
+  - A project note counts `[[name]]`, an embedded block (`![[note#…]]`), a relative path (`[name](../other-note/note.md)`) and an app address (`#/r/…`) as links. "Used in" counts them the same way. With an app address, notes and tasks of another project also show. An address of a note or task that does not exist is not counted. Concept notes and literature notes count only `[[name]]`.
   - A click on a paper number [1] in the body opens "Cited papers" with that paper selected.
   - A phone has no rail, so buttons in the Info header switch between Info, Links and Cited papers.
   - Related conversations (12/28) are the conversations that changed this note, newest first. The right end of a row is when it last moved, or its state while it works or waits for the user. Clicking one opens it in the right sidebar next to the note. Conversations that only read the note do not show. In the other direction, a conversation has its related notes (the links view of the This conversation panel).
@@ -113,3 +120,6 @@ code:
   - Why: "links out" and "links in" did not read at once as one direction or the other. Links in and "Used in" are both places that use this note, so they became one group.
   - Revisit when: the user wants to tell a note that only points here from a project that really uses the note.
   - Source: feedback 2026-12-28 11:19, conversation with the user
+- **Notes and tasks in the Links panel show a status symbol with its name, and the notes referred to are split by kind.** (2026-12-28)
+  - Why: The user wants to know from the link whether a note is reviewed or needs review. Not reviewed and Edited after review share a symbol, so the name tells them apart.
+  - Source: the user's decision (mockup card 2a)
