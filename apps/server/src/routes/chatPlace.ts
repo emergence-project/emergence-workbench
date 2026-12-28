@@ -174,7 +174,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     // 「이 맥」을 고른 새 대화의 클라우드 목록 (명세 154): 연결은 컴퓨터마다다
     if (pathOnly === '/api/agent-chats/cloud' && new URL(req.url, 'http://x').searchParams.get('here') === '1') return
     // 올리는 파일(12/26)은 그 대화가 도는 컴퓨터로: 이 컴퓨터의 대화이거나 「이 맥」을 고른 새 대화면 여기서 받는다
-    if (pathOnly === '/api/agent-chats/files') { const q = new URL(req.url, 'http://x').searchParams; if (q.get('here') === '1' || local?.has(q.get('chat') ?? '')) return }
+    if (pathOnly === '/api/agent-chats/files' || pathOnly === '/api/agent-chats/files/crop') { const q = new URL(req.url, 'http://x').searchParams; if (q.get('here') === '1' || local?.has(q.get('chat') ?? '')) return }
     if ((hits(PICK_CARD) || (hits(PICKS) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정과 클라우드는 사용자가 화면에서만 고릅니다', 'Only you can pick the account or the cloud of a conversation, on the screen') })
     // 버전이 달라 읽기만: 고치는 요청은 서버에 보내지 않고 어느 쪽을 업데이트할지 알린다
     const g = req.method === 'GET' || req.method === 'HEAD' ? null : gap()

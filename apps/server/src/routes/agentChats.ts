@@ -11,7 +11,7 @@ import { freshFetch } from '../freshFetch.js'
 import fs from 'node:fs'
 import { handedAt, MCP_NAME, type AgentRunner, type OneShot } from '../agentChats.js'
 import { DebateChats } from '../agentDebate.js'
-import { ChatUploads } from '../chatUploads.js'
+import { ChatUploads, CROP } from '../chatUploads.js'
 import { registerAgentRoom } from './agentRoom.js'
 import { cloudOk, registerAgentCloud } from './agentCloud.js'
 import { CloudLink, cloudPrs, sampleCloud } from '../cloudLink.js'
@@ -361,6 +361,14 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   app.put<{ Querystring: { name?: string; chat?: string; here?: string }; Body: Buffer }>('/api/agent-chats/files', { bodyLimit: C.CHAT_FILE_MAX, ...replies(C.ChatFileUp) }, async (req): Promise<C.ChatFileUp> => uploads.add(req.query.name ?? '', Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)))
   /** 보내지 못해 다시 보낼 때: 전에 올린 파일(ref)을 다시 쓸 수 있는가. 올릴 때와 같은 컴퓨터가 답한다 */
   app.get<{ Querystring: { ref?: string; chat?: string; here?: string } }>('/api/agent-chats/files', replies(C.ChatFileHave), async (req): Promise<C.ChatFileHave> => ({ have: uploads.has(req.query.ref ?? '', req.query.chat) }))
+  /** 댓글로 고른 영역의 그림 (12/28, 웹의 attachCrop.ts): 올리기와 대화에서 보기. 앞 버전의 서버에는 이 길이 없어 404이고, 화면은 그림 없이 보낸다 */
+  app.put<{ Querystring: { chat?: string; here?: string }; Body: Buffer }>('/api/agent-chats/files/crop', { bodyLimit: 5 * 1024 * 1024, ...replies(C.ChatFileUp) }, async (req): Promise<C.ChatFileUp> => uploads.add(CROP, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)))
+  app.get<{ Querystring: { ref?: string; chat?: string } }>('/api/agent-chats/files/crop', async (req, reply) => {
+    const file = uploads.crop(req.query.ref ?? '', req.query.chat)
+    if (!file) throw new WorkbenchError(404, t('영역 그림이 없습니다', 'No picture of the area'))
+    // 번호마다 한 번만 쓰는 파일이라 다시 받지 않는다
+    return reply.type('image/jpeg').header('cache-control', 'private, max-age=86400, immutable').send(fs.createReadStream(file))
+  })
   uploads.sweep()
   app.post('/api/agent-chats', { bodyLimit: C.CHAT_BODY_MAX, ...replies(C.ChatOne) }, async (req): Promise<C.ChatOne> => {
     const b = parseBody(C.NewChatBody, req.body)

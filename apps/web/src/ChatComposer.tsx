@@ -12,7 +12,8 @@ import { RepoPathContext } from './repoPaths'
 import { qk } from './queries'
 import { href } from './router'
 import { useDismiss } from './useDismiss'
-import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, useInbox, withNote } from './ChatChips'
+import { cropSrc } from './attachCrop'
+import { ATTACH_NAME, AttachTile, attachKey, chatInbox, ChipPeek, ImageCard, imageSrc, useInbox, withNote } from './ChatChips'
 import { ElementPicker, elementAttach, PICK_TO_FEEDBACK, PickSendMenu, type Picked, type PickToFeedback } from './elementPicker'
 import { capturePart } from './screenCapture'
 import { placeOf, readableHash, screenLine } from './screenView'
@@ -385,9 +386,13 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const trustName = settings.custom ? CUSTOM_NAME : TRUST_NAME[settings.trust]
 
   /** 첨부 하나: 그림 카드와 같은 높이의 타일, 누르면 위에 펼쳐 보기(그림 · 경로 · 전문), × 는 오른쪽 위 (12/25 시안 attach A. 그 전에는 한 줄 칩, 11/30 시안 1절 안 B) */
-  const tile = (id: string, a: Attach, im: ImageIn | undefined, remove: () => void) => (
-    <AttachTile key={id} kind={a.kind} head={a.kind === 'upload' ? a.text : undefined} label={a.label} title={a.kind === 'upload' ? a.label : a.text ?? a.ref} note={a.note} im={im} open={openChip === id} onOpen={() => setOpenChip(openChip === id ? null : id)} onRemove={remove} />
-  )
+  const tile = (id: string, a: Attach, im: ImageIn | undefined, remove: () => void) => {
+    const at = { open: openChip === id, onOpen: () => setOpenChip(openChip === id ? null : id), onRemove: remove }
+    // 그림에서 영역을 골라 모은 댓글은 그 영역의 그림과 번호로 (12/28 시안). 번호는 이름의 끝에 있다 (viewSpots.ts commentMessage)
+    const crop = cropSrc(a, keep)
+    return crop ? <ImageCard key={id} src={crop} name={a.label} n={a.label.split(' ').at(-1)} {...at} />
+      : <AttachTile key={id} kind={a.kind} head={a.kind === 'upload' ? a.text : undefined} label={a.label} title={a.kind === 'upload' ? a.label : a.text ?? a.ref} note={a.note} im={im} {...at} />
+  }
   const pictureOf = (a: Attach) => images.find((x) => x.of === attachKey(a))
   const dropPicture = (a: Attach) => setImages((xs) => xs.filter((x) => x.of !== attachKey(a)))
   const removeAttach = (i: number) => {
@@ -402,7 +407,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     const i = Number(openChip.slice(2))
     if (openChip.startsWith('i:')) return <ChipPeek key={openChip} im={images[i]} onDone={closeChip} onDropImage={() => {}} onRemove={() => removeImage(i)} />
     const own = openChip !== 'auto', a = own ? attach[i] : auto
-    return a && <ChipPeek key={openChip} a={a} im={pictureOf(a)} onDone={closeChip} onDropImage={() => dropPicture(a)}
+    return a && <ChipPeek key={openChip} a={a} im={pictureOf(a)} crop={cropSrc(a, keep)} onDone={closeChip} onDropImage={() => dropPicture(a)}
       onNote={own && a.kind === 'selection' ? (note) => setAttach((xs) => xs.map((x, j) => (j === i ? withNote(x, note) : x))) : undefined}
       onRemove={() => { if (own) removeAttach(i); else { setOpenChip(null); setAutoOff(true) } }} />
   }
@@ -413,7 +418,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         <div className="ac-chips ac-tiles" ref={chips}>
           {auto && !autoOff && tile('auto', auto, undefined, () => setAutoOff(true))}
           {attach.map((a, i) => tile(`a:${i}`, a, pictureOf(a), () => removeAttach(i)))}
-          {images.map((im, i) => (im.of && attach.some((a) => attachKey(a) === im.of) ? null : <ImageCard key={`i:${i}`} im={im} open={openChip === `i:${i}`} onOpen={() => setOpenChip(openChip === `i:${i}` ? null : `i:${i}`)} onRemove={() => removeImage(i)} />))}
+          {images.map((im, i) => (im.of && attach.some((a) => attachKey(a) === im.of) ? null : <ImageCard key={`i:${i}`} src={imageSrc(im)} name={im.name} open={openChip === `i:${i}`} onOpen={() => setOpenChip(openChip === `i:${i}` ? null : `i:${i}`)} onRemove={() => removeImage(i)} />))}
           {peek()}
         </div>
       )}
