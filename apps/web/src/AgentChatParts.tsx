@@ -234,9 +234,10 @@ export function askNotify(): void {
 }
 
 /** 알릴 바뀜: 일하던(돌거나 기다리거나 줄 선) 대화가 내 차례(허락 · 계획) · 끝남 · 오류로. 알리지 않으면 null */
-export function notifyWhy(before: ChatState | undefined, c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'waiting' | 'cloud'>>): string | null {
-  // 클라우드로 옮긴 것은 끝난 것이 아니다. 결과가 오면 그때 알린다 (last가 도는 것으로 적는다)
-  if (!before || before === c.state || inCloud(c)) return null
+export function notifyWhy(before: ChatState | undefined, c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'waiting' | 'cloud'>>, asksNow = false): string | null {
+  // 클라우드로 옮긴 것은 끝난 것이 아니다. 새로 물었거나(asksNow) 결과가 오면 그때 알린다 (last가 도는 것으로 적는다)
+  if (before && inCloud(c)) return asksNow ? [stateName(c), waitLine(c.waiting)].filter(Boolean).join(' · ') : null
+  if (!before || before === c.state) return null
   if (c.state === 'waiting') return [stateName(c), waitLine(c.waiting)].filter(Boolean).join(' · ')
   if (!isLive(before)) return null
   if (c.state === 'idle') return t('답을 마쳤습니다', 'Finished its reply')
@@ -261,14 +262,14 @@ export function useAgentNotify(): void {
     askedBefore.current = asks
     const fresh = new Set(asked ? newlyAsks(asked, asks, isWatching) : [])
     const canShow = !!before && notifyOn() && notifyPermission() === 'granted' && !appInView()
-    const news = canShow ? list.flatMap((c) => { const why = notifyWhy(before.get(c.id), c); return why ? [{ c, why }] : [] }) : []
+    const news = canShow ? list.flatMap((c) => { const why = notifyWhy(before.get(c.id), c, fresh.has(c.id)); return why ? [{ c, why }] : [] }) : []
     const sound = soundPlan(fresh, news.map(({ c }) => c.id))
     if (sound.chime) void soundForUser()
     for (const { c, why } of news) {
       const silent = !(sound.loud.has(c.id) && claimSound())
       const show = (body: string) => { showOsNotice({ title: c.title, body, tag: `agent-${c.id}`, silent, onClick: () => go({ page: 'agent', id: c.id }) }) }
       // 답을 마쳤으면 마지막 글 앞부분을 함께
-      if (c.state !== 'idle') { show(why); continue }
+      if (c.state !== 'idle' || inCloud(c)) { show(why); continue }
       agentChatsApi.get(c.id).then((chat) => {
         const text = [...chat.items].reverse().find((i): i is Extract<ChatItem, { kind: 'text' }> => i.kind === 'text' && !i.sub)?.text
         show(text ? `${why} · ${text.replace(/\s+/g, ' ').slice(0, 140)}` : why)

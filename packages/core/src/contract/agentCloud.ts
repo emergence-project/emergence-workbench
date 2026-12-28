@@ -10,6 +10,9 @@ export type CloudKind = (typeof CLOUDS)[number]
  * local 이 컴퓨터의 에이전트가 이어 받음 · dropped 결과를 받지 않기로 함 · merged 앱 밖에서 합쳐짐
  */
 export const CLOUD_STATES = ['enter', 'working', 'ready', 'local', 'dropped', 'merged'] as const
+/** 일하는 동안의 소식: 초안 PR 설명의 「진행」 칸에서 읽은 한 줄씩 (바깥에서 온 글이라 글자 그대로만 보인다) */
+export const CloudNews = z.object({ done: z.string().optional(), next: z.string().optional(), ask: z.string().optional() }).strict()
+export type CloudNews = z.infer<typeof CloudNews>
 export const ChatCloud = z.object({
   kind: z.enum(CLOUDS),
   state: z.enum(CLOUD_STATES),
@@ -17,6 +20,8 @@ export const ChatCloud = z.object({
   since: z.string(),
   /** 클라우드에서 보는 주소 */
   url: z.string().optional(),
+  /** 초안 PR로 일하는 동안만 있다 */
+  news: CloudNews.optional(),
 }).strict()
 export type ChatCloud = z.infer<typeof ChatCloud>
 

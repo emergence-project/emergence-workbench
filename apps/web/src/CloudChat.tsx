@@ -1,6 +1,6 @@
-// 앱 고치기 대화를 클라우드에서 (명세 154, 12/27 승인 시안 cloud-1~4, 12/28 승인 시안 cloud-term-1~2): 고르는 줄 · 대화 끝의 카드(기다리는 중 · Enter 기다림 · 일하는 중 · 결과).
+// 앱 고치기 대화를 클라우드에서 (명세 154, 12/27 승인 시안 cloud-1~4, 12/28 승인 시안 cloud-term-1~2 · cloud-progress-1~4): 고르는 줄 · 대화 끝의 카드(기다리는 중 · Enter 기다림 · 일하는 중 · 결과).
 // 새 클라우드 대화는 사용자가 터미널에서 연다: 앱은 명령을 넣기만 하고 Enter는 사용자가 누른다 (서버 cloudLink.ts)
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, APP_RID, devicesApi, type Chat, type ChatRow, type CloudCardBody, type CloudChoice, type CloudKind, type CloudSend } from './api'
 import { AgentLogo } from './agentLogos'
@@ -11,6 +11,7 @@ import { Icon } from './icons'
 import { Button } from './parts/Button'
 import { Card } from './parts/Card'
 import { Dialog } from './parts/Dialog'
+import { Facts } from './parts/Facts'
 import { PopButton } from './parts/PopButton'
 import { queuedWhy } from './queuedHint'
 import { qk } from './queries'
@@ -22,6 +23,9 @@ export const putWhenShown = (id: string): void => { fresh.add(id) }
 
 /** 이만큼 지나도 결과가 없으면 클라우드에서 보라고 알린다 (서버도 그 뒤로는 10분마다만 본다) */
 const LONG_MIN = 180
+/** 클라우드는 시작하자마자 초안 PR을 연다: 이만큼 지나도 없으면 GitHub에 올리지 못하는 것일 수 있다 (12/28 첫 시험에서 그랬다) */
+const NO_PR_MIN = 15
+const GITHUB_APP = 'https://github.com/apps/claude/installations/new'
 
 export const useClouds = (here: boolean, enabled: boolean): CloudChoice[] =>
   useQuery({ queryKey: qk.clouds(here), queryFn: () => agentChatsApi.clouds(here), enabled }).data?.clouds ?? []
@@ -128,11 +132,20 @@ export function CloudCard({ chat, onError }: { chat: Chat; onError(m: string | n
   if (cloud.state === 'enter') return <EnterCard key={chat.id} chat={chat} away={away} busy={busy} onHere={() => void answer({ answer: 'here' })} onError={onError} />
   const name = cloudName(cloud.kind)
   const open = cloud.url && <Button sm data-ui="클라우드에서 보기" href={cloud.url} target="_blank" rel="noreferrer">{t('클라우드에서 보기', 'Open in the cloud')}<span className="ico" aria-hidden>{Icon.external}</span></Button>
+  const news = cloud.news, noPr = !chat.pr && min >= NO_PR_MIN
+  const facts = [[t('한 일', 'Done'), news?.done], [t('다음', 'Next'), news?.next], [t('물어볼 것', 'Question'), news?.ask]].filter(([, v]) => v)
   if (inCloud(chat)) return <li><Card className="ac-card" data-ui="클라우드 진행 카드">
-    <div className="ac-card-row"><span className="ac-pop-ico" aria-hidden>{Icon.cloud}</span><b>{t(`${name}에서 일하는 중`, `Working in ${name}`)}</b><span className="muted">{spent(min)}</span></div>
-    <span className="muted">{min >= LONG_MIN ? t('오래 걸립니다. 클라우드에서 멈추지 않았는지 보세요. PR이 오면 여기에 보입니다.', 'This is taking long. Check in the cloud that it has not stopped. The pull request shows here when it comes.')
+    <div className="ac-card-row"><span className="ac-pop-ico" aria-hidden>{Icon.cloud}</span><b>{news?.ask ? t(`${name}가 묻습니다`, `${name} has a question`) : t(`${name}에서 일하는 중`, `Working in ${name}`)}</b><span className="muted">{spent(min)}</span></div>
+    {facts.length > 0 && <Facts data-ui="클라우드 소식">{facts.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}</Facts>}
+    <span className="muted">{news?.ask ? t('아래 입력란에 답을 쓰면 클라우드로 갑니다.', 'Write the answer in the box below and it goes to the cloud.')
+      : noPr ? t('아직 PR이 없습니다. GitHub에 올릴 권한이 없으면 여기에 소식이 오지 않습니다. 클라우드에서 확인하고, 막혔으면 이 저장소에 Claude GitHub App을 설치하세요.', 'There is no pull request yet. Without permission to push to GitHub, no news comes here. Check in the cloud, and if it is blocked, install the Claude GitHub App on this repository.')
+      : min >= LONG_MIN ? t('오래 걸립니다. 클라우드에서 멈추지 않았는지 보세요.', 'This is taking long. Check in the cloud that it has not stopped.')
+      : facts.length ? t('끝나면 여기에 결과가 오고 알림이 갑니다.', 'When it is done, the result comes here with a notification.')
       : t('끝나면 여기에 PR과 결과가 오고 알림이 갑니다. 중간 과정은 클라우드에서 봅니다.', 'When it is done, the pull request and the result come here with a notification. See the steps in the cloud.')}</span>
-    <div className="ac-card-row"><Button sm disabled={busy} data-ui="클라우드 결과 받지 않기" data-tip={t('클라우드의 일은 계속됩니다. 멈추려면 클라우드에서 멈추세요', 'The work in the cloud goes on. Stop it there')} onClick={() => void answer({ answer: 'drop' })}>{t('결과 받지 않기', 'Do not take the result')}</Button><span className="sp" />{open}</div>
+    <div className="ac-card-row"><Button sm disabled={busy} data-ui="클라우드 결과 받지 않기" data-tip={t('클라우드의 일은 계속됩니다. 멈추려면 클라우드에서 멈추세요', 'The work in the cloud goes on. Stop it there')} onClick={() => void answer({ answer: 'drop' })}>{t('결과 받지 않기', 'Do not take the result')}</Button><span className="sp" />
+      {chat.pr && <Button sm data-ui="클라우드의 PR 보기" href={chat.pr.url} target="_blank" rel="noreferrer">PR #{chat.pr.number}<span className="ico" aria-hidden>{Icon.external}</span></Button>}
+      {noPr && <Button sm data-ui="GitHub App 설치" href={GITHUB_APP} target="_blank" rel="noreferrer">{t('GitHub App 설치', 'Install the GitHub App')}<span className="ico" aria-hidden>{Icon.external}</span></Button>}
+      {open}</div>
   </Card></li>
   if (cloud.state === 'ready') return <li><Card className="ac-card" data-ui="클라우드 결과 카드">
     <span className="muted">{t('누르면 이 컴퓨터의 에이전트가 바뀐 코드를 확인하고 합칩니다.', 'An agent on this computer checks the changed code and merges it.')}</span>
