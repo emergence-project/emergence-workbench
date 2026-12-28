@@ -271,6 +271,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
           {ex && <ExportLink rid={rid} ms={info} control={{ open: ex, setOpen: setEx }} />}
         </>,
       }}>
+        {tools.dialog}
         {problems.length > 0 && (
           <div className="problems"><div className="problems-head">{t(`PDF 오류 ${problems.length}`, `PDF errors ${problems.length}`)}</div>
             {problems.slice(0, 8).map((p, i) => <div key={i} className="problem"><span>{p.message}</span></div>)}

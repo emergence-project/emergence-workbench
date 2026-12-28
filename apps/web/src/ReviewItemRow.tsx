@@ -28,7 +28,7 @@ import { AgentTag, UserTag } from './parts/NameTag'
 import { Tag } from './parts/Tag'
 import { qk } from './queries'
 import { inBodyKind, type Draw } from './reviewPlace'
-import { opinions, recordPlace, ReviseLine, revisingNow } from './SuggestionReview'
+import { canSaveNow, opinions, recordPlace, ReviseLine, revisingNow, SaveWhileAnswering } from './SuggestionReview'
 import { beginBodyEdit } from './suggestionView'
 import { localStamp, shortStamp } from './taskView'
 
@@ -37,9 +37,9 @@ const when = (iso: string) => shortStamp(localStamp(Date.parse(iso)))
 /** 제안 아래에 이어지는 말 하나. app = 앱이 남긴 알림, chat = 답한 대화(id), key = 대화에서 그 댓글을 찾는 열쇠, waits = 아직 읽지 않은 댓글이 간 대화 */
 interface Say { me?: boolean; by?: string; at: string; text: string; app?: boolean; chat?: string; key?: string; waits?: string }
 
-/** 바뀐 낱말만. 절반 넘게 바뀌었거나 새로 넣은 · 지운 문단이면 두 글을 위아래로 보이고, 본문에서도 보이는 것은 몇 줄로 줄인다 */
+/** 바뀐 낱말만. 절반 넘게 바뀌었거나 새로 넣은 · 지운 문단이면 두 글을 위아래로 끝까지 보인다 (12/28 피드백: 네 줄에서 잘려 끝을 읽을 수 없었다) */
 function ChangedWords({ x, draw, inBody }: { x: ReviewItem; draw: Draw; inBody: boolean }) {
-  // 개념노트의 새 글은 붙을 자리의 문단 없이 그 글만, 줄이지 않고 보인다: 여기서 읽고 승인한다 (12/28)
+  // 개념노트의 새 글은 붙을 자리의 문단 없이 그 글만 보인다: 여기서 읽고 승인한다 (12/28)
   const added = newText(x.s), before = added === undefined ? x.before : '', after = added ?? x.after, tex = x.target.kind === 'note' && x.target.file.endsWith('.tex')
   const view = useMemo(() => {
     if (isInfo(before) || isInfo(after) || typeof document === 'undefined') return null
@@ -57,7 +57,7 @@ function ChangedWords({ x, draw, inBody }: { x: ReviewItem; draw: Draw; inBody: 
     {r.ins && <span className="rv-ins" dangerouslySetInnerHTML={{ __html: r.ins }} />}
   </span>)}</div>
   if (view.runs) return <p className="ae-none">{onlySpacing(before, after) ? t('띄어쓰기 · 줄바꿈만 바뀜', 'Only spacing or line breaks changed') : t('글은 같고 모양만 바뀜', 'Same text, only the formatting changed')}</p>
-  return <div className={`rvp-both${inBody && added === undefined ? ' is-cut' : ''}`}>
+  return <div className="rvp-both">
     {view.del && <div className={`ob-md rvp-del${tex ? ' is-tex' : ''}`} dangerouslySetInnerHTML={{ __html: view.del }} />}
     {view.ins && <div className={`ob-md rvp-ins${tex ? ' is-tex' : ''}`} dangerouslySetInnerHTML={{ __html: view.ins }} />}
   </div>
@@ -172,15 +172,15 @@ export function ReviewItemRow({ x, n, label, page, scope, on, applied, draw, inB
       onSent()
     } catch (e) { setFail(e instanceof Error ? e.message : String(e)) } finally { setSending(false) }
   }
-  /** 에이전트가 이 제안을 다시 고치는 중이면 저장하지 않는다 (승인 버튼 · 본문에서 수정과 같다). 적던 글은 그대로 둔다 */
-  const canSave = edit.text !== null && !stop && !revising
+  /** 에이전트가 답을 쓰는 중에도 고친 글은 저장한다 (본문에서 수정과 같다, 12/28) */
+  const canSave = edit.text !== null && !stop && canSaveNow(now, edit.text)
   const save = () => { if (canSave && edit.text !== null) void onDecide(true, edit.text).then((why) => { if (why === null) edit.close() }) }
   const pick = (e: React.MouseEvent) => {
     if (e.target instanceof Element && e.target.closest('button, a, textarea, input, summary') || window.getSelection()?.isCollapsed === false) return
     onPick()
   }
   const act = (icon: ReactNode, label: string, ui: string, onClick: () => void, tip = label, expanded?: boolean) =>
-    <IconButton type="button" sm data-ui={ui} data-tip={tip} aria-label={label} aria-expanded={expanded} disabled={stop || (revising && ui !== '제안 버리기' && ui !== '제안 의견')} onClick={onClick}>{icon}</IconButton>
+    <IconButton type="button" sm data-ui={ui} data-tip={tip} aria-label={label} aria-expanded={expanded} disabled={stop || (revising && ui === '제안 받기')} onClick={onClick}>{icon}</IconButton>
   const sources = x.target.kind === 'note' ? claimLinks(x.after) : []
   const name = page ? t(`제안 — ${x.section ?? x.title}`, `Suggestion: ${x.section ?? x.title}`) : t(`제안 ${n}`, `Suggestion ${n}`)
   const tag = applied && <Tag line>{t('노트에 반영됨', 'In the note')}</Tag>
@@ -203,6 +203,7 @@ export function ReviewItemRow({ x, n, label, page, scope, on, applied, draw, inB
           : <textarea className="ae-edit" aria-label={t('고칠 글', 'Text to edit')} value={edit.text} readOnly={stop} rows={Math.min(12, Math.max(3, edit.text.split('\n').length + 1))} onChange={(e) => edit.write(e.target.value)} autoFocus />}
         {edit.moved && <p className="error-text" role="alert">{t('적는 사이 이 제안이 바뀌었습니다. 저장하면 위의 지금 글 대신 적은 글이 들어갑니다.', 'This suggestion changed while you were writing. Saving puts your text in place of the current one above.')}</p>}
         <div className="ie-edit-acts">
+          <SaveWhileAnswering s={now} text={edit.text} />
           <Button sm disabled={stop} onClick={edit.close}>{t('취소', 'Cancel')}</Button>
           <Button sm primary disabled={!canSave} data-tip="⌘↵" onClick={save}>{t('저장하고 승인', 'Save and approve')}</Button>
         </div>

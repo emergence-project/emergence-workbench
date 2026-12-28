@@ -37,7 +37,7 @@ code:
 - 정보의 기본정보는 종류(개념노트) · 상태 · 요약 · 파일 · 고친 때입니다. 요약은 적은 것이 있을 때만 보이고, 연필을 켜면 적습니다(프로젝트 노트와 같은 칸). 「고친 때」는 라이브러리 저장소에서 이 파일의 마지막 커밋의 날짜와 고친 이이고, 커밋하지 않은 고침이 있으면 「올리기 전 고침 있음」을 보입니다. 이름은 본문 맨 위에 있어 정보에 두지 않습니다.
 - 정보의 「개념노트」 절은 분류 · 다른 이름 · 공부(Study에서 옮긴 노트)입니다. 사용자는 연필을 켜고 분류를 고릅니다.
 - 링크와 인용한 논문은 레일의 두 패널입니다. 프로젝트의 Markdown 노트와 같고, 묶음의 차례와 뜻은 「노트 정보 패널」에 있습니다(12/28). 개념노트의 「사용처」에는 이 노트를 가리키는 노트와 이 노트를 쓰는 프로젝트가 함께 보이고, 「＋ 연결」로 노트를 프로젝트에 연결합니다. 「인용한 논문」은 본문의 출처를 모읍니다. 문헌노트가 있으면 「문헌노트」 단추가 나옵니다. 프로젝트 탭에서 열었거나 그 문헌노트를 쓰는 프로젝트가 있으면 노트가 바로 열리고, 없으면 논문 라이브러리의 그 논문이 열려 거기서 노트를 엽니다.
-- 머리줄의 ⋯ 메뉴는 파일 다시 읽기 · 수정 잠그기 · Finder에서 보기 · 삭제입니다. 이 넷은 프로젝트 노트와 같은 항목이고, 같은 코드로 합니다. 프로젝트 노트에는 컴파일 항목(컴파일 서식 고르기 · PDF 보기 · 내보내기)이 더 있습니다.
+- 머리줄의 ⋯ 메뉴는 파일 다시 읽기 · 수정 잠그기 · Finder에서 보기 · 옮기기(「노트 옮기기」 절, 12/28) · 삭제입니다. 이 다섯은 프로젝트 노트와 같은 항목이고, 같은 코드로 합니다. 프로젝트 노트에는 컴파일 항목(컴파일 서식 고르기 · PDF 보기 · 내보내기)이 더 있습니다.
 - 다른 개념노트로 가는 `[[링크]]`는 읽기 화면과 바로 보기에서 초록 칩으로 보입니다(12/27). 「링크」 패널의 노트도 같은 칩이고, 아직 없는 노트는 바탕 없이 옅은 테두리입니다.
 - 출처는 `[@키]`로 적습니다. 본문에는 파랑 글자 [1]로 보이고, 누르면 「인용한 논문」 패널이 열려 그 논문을 고릅니다.
 ### 목적
@@ -77,7 +77,7 @@ code:
 - Basic info in Info is the kind (Concept note), status, summary, file and last change. The summary shows only when one is written, and the pencil writes it (the same field as project notes). The last change is the date and author of this file's last commit in the library repository; "Changes not yet committed" shows when there are uncommitted edits. The name is at the top of the body, so Info leaves it out.
 - The "Concept note" section in Info is the subject, aliases and study (notes moved from Study). Turn on the pencil to choose the subject.
 - Links and cited papers are two panels of the rail, the same as for Markdown notes in a project; "Note info panel" describes the groups and their order (12/28). "Used in" of a concept note shows the notes that point to it together with the projects that use it, and "+ Link" links the note to a project. "Cited papers" gathers the sources in the body. When a literature note exists, a "Literature note" button shows. If the note was opened in a project tab, or a project uses that literature note, the note opens at once; otherwise the paper opens in the paper library, and the user opens the note from there.
-- The ⋯ menu in the header row is Reload file, Lock editing, Show in Finder and Delete. These four are the same items as project notes, done by the same code. Project notes also have the compile items (choose compile template, view PDF, export).
+- The ⋯ menu in the header row is Reload file, Lock editing, Show in Finder, Move (see "Moving notes", 12/28) and Delete. These five are the same items as project notes, done by the same code. Project notes also have the compile items (choose compile template, view PDF, export).
 - A `[[link]]` to another concept note shows as a green chip in the reading view and in Live (12/27). Notes in the "Links" panel use the same chip, and a note not written yet is a faint outline without a fill.
 - Sources are written as `[@key]`. They show in the body as blue text [1], and a click opens the "Cited papers" panel with that paper selected.
 ### Purpose

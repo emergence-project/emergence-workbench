@@ -20,5 +20,6 @@
 .ie-base pre.ae-text, .ie-cur pre.ae-text { white-space: pre-wrap; }
 .ie .ae-md p { margin: 0 0 var(--sp-1); }
 .ie-cur .ae-edit { width: 100%; }
-.ie-edit-acts { display: flex; justify-content: flex-end; gap: var(--sp-1); margin-top: var(--sp-1); }
+.ie-edit-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-1); margin-top: var(--sp-1); }
+.ie-edit-acts > .t-meta { margin-right: auto; }
 

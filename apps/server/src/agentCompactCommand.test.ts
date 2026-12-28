@@ -71,7 +71,7 @@ describe('프로젝트 대화의 /compact', () => {
     await vi.waitFor(() => expect(prompts).toEqual(['wait', '/compact', '이어서']))
     // 명령은 그림 없이 글 그대로
     expect(seen.find((s) => s.prompt === '/compact')!.images).toBeUndefined()
-    expect(compactions(chats.get(c.id).items).count).toBe(1)
+    expect(compactions(chats.get(c.id)).count).toBe(1)
     chats.stopAll()
   })
 })
@@ -94,7 +94,7 @@ describe('중앙 대화의 /compact', () => {
     chats.send(c.id, { text: ' /compact ' })
     await vi.waitFor(() => expect(prompts.at(-1)).toBe('/compact'))
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
-    expect(compactions(chats.get(c.id).items).count).toBe(1)
+    expect(compactions(chats.get(c.id)).count).toBe(1)
     expect(chats.get(c.id).items.filter((i) => i.kind === 'user').at(-1)).toMatchObject({ text: ' /compact ' })
     // 다음 사용자 말에는 요약이 다시 붙는다
     chats.talk('다음')
