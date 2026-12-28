@@ -112,6 +112,8 @@ export const Attach = z.object({
   note: z.string().max(4000).optional(),
   /** 사용자가 고르지 않고 앱이 붙인 지금 보는 문서: 에이전트에게 필요할 때만 읽으라고 알린다 (12/25) */
   onScreen: z.boolean().optional(),
+  /** 댓글로 고른 영역의 그림 (12/28, 서버 chatUploads.ts의 ref): 사용자가 대화에서 보는 것이고 에이전트에게 가는 글에는 없다 */
+  crop: z.string().max(300).optional(),
 }).strict()
 
 /** 맡길 내용 카드(12/23–12/26)로 보낸 작업 내용 (지난 대화의 첫 지시에만 남아 있다. 새로 붙이지 않는다): 그때 보낸 1절 · 참고 자료 · 전달하지 못했던 의견. 화면은 접힌 카드로 */

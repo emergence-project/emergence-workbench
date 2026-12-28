@@ -19,10 +19,12 @@ export function withNote(a: Attach, note: string): Attach {
   return note.trim() ? { ...rest, note } : rest
 }
 
+export const imageSrc = (im: ImageIn) => `data:${im.type};base64,${im.data}`
+
 /** 펼친 첨부 칩: 그림 · 경로 · 전문, × 는 칩과 같은 단추로 오른쪽 위 (12/28, 그 전에는 아래 글 단추).
  * onNote: 고른 글에 적은 말을 여기서 고친다. 치는 대로 첨부에 들어가고, ⌘↵는 메시지를 보내지 않고 칸을 닫는다(onDone) */
-export function ChipPeek({ a, im, onNote, onDone, onDropImage, onRemove }: {
-  a?: Attach; im?: ImageIn & { name: string }; onNote?(note: string): void; onDone(): void; onDropImage(): void; onRemove(): void
+export function ChipPeek({ a, im, crop, onNote, onDone, onDropImage, onRemove }: {
+  a?: Attach; im?: ImageIn & { name: string }; /** 댓글로 고른 영역의 그림 주소 (attachCrop.ts) */ crop?: string; onNote?(note: string): void; onDone(): void; onDropImage(): void; onRemove(): void
 }) {
   const done = useCmdEnter(onDone)
   const inner = useRef<HTMLDivElement>(null)
@@ -40,7 +42,7 @@ export function ChipPeek({ a, im, onNote, onDone, onDropImage, onRemove }: {
   return (
     <div className="ac-chip-pop" role="dialog" data-ui="첨부 펼침" aria-label={a ? ATTACH_NAME[a.kind] : t('그림', 'Image')}>
       <div className="ac-chip-pop-in" ref={inner}>
-        {im && <img src={`data:${im.type};base64,${im.data}`} alt={im.name} />}
+        {im ? <img src={imageSrc(im)} alt={im.name} /> : crop && <img src={crop} alt={a?.label ?? ''} />}
         {a && <div className="ac-chip-pop-path">{a.kind === 'element' ? uiShown(head ?? a.label) : a.kind === 'upload' ? a.label : a.ref}</div>}
         {a && (a.kind === 'element' ? rest.join('\n') : a.text) && <div className="ac-chip-pop-text">{a.kind === 'element' ? rest.join('\n') : a.text}</div>}
         {a && onNote ? (
@@ -56,12 +58,13 @@ export function ChipPeek({ a, im, onNote, onDone, onDropImage, onRemove }: {
 }
 
 /** 그림만 붙인 첨부는 작은 그림 카드 (12/2 피드백 18:59 「그림 첨부가 너무 작다」, Claude 데스크톱처럼): 그림 비율대로, 이름은 툴팁, × 는 오른쪽 위. 누르면 위에 펼쳐 보기(ChipPeek).
- * 높이는 글 첨부 타일과 같은 --attach-thumb (12/25 시안 attach A) */
-export function ImageCard({ im, open, onOpen, onRemove }: { im: ImageIn & { name: string }; open: boolean; onOpen(): void; onRemove(): void }) {
+ * 높이는 글 첨부 타일과 같은 --attach-thumb (12/25 시안 attach A). n: 모은 댓글의 번호 ①② (12/28, 고른 영역의 그림) */
+export function ImageCard({ src, name, n, open, onOpen, onRemove }: { src: string; name: string; n?: string; open: boolean; onOpen(): void; onRemove(): void }) {
   return (
     <span className={`ac-thumb${open ? ' on' : ''}`} data-ui="첨부 칩">
-      <button type="button" className="ac-thumb-open tip-wrap" data-tip={im.name} aria-label={t(`그림 · ${im.name}`, `Image · ${im.name}`)} aria-expanded={open} onClick={onOpen}>
-        <img src={`data:${im.type};base64,${im.data}`} alt="" />
+      {n && <b className="pc-mark-n ac-thumb-n" aria-hidden>{n}</b>}
+      <button type="button" className="ac-thumb-open tip-wrap" data-tip={name} aria-label={t(`그림 · ${name}`, `Image · ${name}`)} aria-expanded={open} onClick={onOpen}>
+        <img src={src} alt="" />
       </button>
       <button type="button" className="ac-thumb-x" aria-label={t('제거', 'Remove')} onClick={onRemove}>{Icon.x}</button>
     </span>
@@ -78,7 +81,7 @@ export function AttachTile({ kind, head = ATTACH_NAME[kind], label, title, note,
     <span className={`ac-tile${note ? ' has-note' : ''}${open ? ' on' : ''}`} data-ui="첨부 칩">
       <button type="button" className="ac-tile-open" title={title} aria-label={`${head} · ${label}`} aria-expanded={open} onClick={onOpen}>
         <span className="ac-tile-head">
-          {im ? <img className="ac-tile-pic" src={`data:${im.type};base64,${im.data}`} alt="" /> : <span className="ac-tile-ico" aria-hidden>{ATTACH_ICON[kind]}</span>}
+          {im ? <img className="ac-tile-pic" src={imageSrc(im)} alt="" /> : <span className="ac-tile-ico" aria-hidden>{ATTACH_ICON[kind]}</span>}
           <span className="ac-tile-kind">{head}</span>
         </span>
         <span className="ac-tile-name">{label}</span>

@@ -1,11 +1,13 @@
 import { useRef, useState, type PointerEvent } from 'react'
 import { circled, type MarkOn, type PicMark } from './pictureMarks'
 import { toView, useMarkPage, type Area } from './markPage'
+import { cropPicture, cropStill } from './attachCrop'
 import type { Anchor } from './menuPlace'
 
 /** 그림 위 층: 찍은 위치를 그리고, 켜져 있으면 누르기(점) · 끌기(영역)를 받는다. 꺼져 있으면 그림(시안 html)을 그대로 누른다.
  * 시안 html은 틀 안에서 스크롤하므로 자리를 쪽 전체 기준으로 바꿔 적고, 스크롤하면 표시도 따라 움직인다 (markPage.ts) */
-export function MarkLayer({ marks, on, onAdd }: { marks: PicMark[]; on: boolean; onAdd(m: Area, size: MarkOn | undefined, at: Anchor): void }) {
+/** still: 시안 html과 같은 이름의 그림 파일. onAdd의 crop: 고른 영역을 자른 그림 (attachCrop.ts, 점이거나 자를 수 없으면 없음) */
+export function MarkLayer({ marks, on, still, onAdd }: { marks: PicMark[]; on: boolean; still?: string; onAdd(m: Area, size: MarkOn | undefined, at: Anchor, crop?: string): void }) {
   const [drag, setDrag] = useState<{ x0: number; y0: number; x: number; y: number } | null>(null)
   const layer = useRef<HTMLDivElement>(null)
   const page = useMarkPage(layer)
@@ -26,10 +28,11 @@ export function MarkLayer({ marks, on, onAdd }: { marks: PicMark[]; on: boolean;
     const at = { left: r.left + m.x * r.width - pad, right: r.left + (m.x + m.w) * r.width + pad, top: r.top + m.y * r.height - pad, bottom: r.top + (m.y + m.h) * r.height + pad }
     setDrag(null)
     const frame = page.frame()
-    if (!frame) return onAdd(m, size, at)
+    if (!frame) return onAdd(m, size, at, img ? cropPicture(img, m) : undefined)
     const found = await page.place(frame, m)
+    const crop = found && still ? await cropStill(still, found.mark, found.size) : undefined
     // 묻는 동안 다른 그림으로 넘겼으면 버린다
-    if (el.isConnected) onAdd(found?.mark ?? m, found?.size ?? 'part', at)
+    if (el.isConnected) onAdd(found?.mark ?? m, found?.size ?? 'part', at, crop)
   }
   const box = (m: Area) => ({ left: `${m.x * 100}%`, top: `${m.y * 100}%`, width: `${m.w * 100}%`, height: `${m.h * 100}%` })
   return (
