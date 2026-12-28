@@ -320,6 +320,7 @@ try {
       })
     }
     // 앞 그림에서 고른 글 · 열린 칸이 남지 않게 새로 연다 (고른 글 위를 다시 끌면 글 옮기기가 된다)
+    if (name === 'note-select-narrow') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-right-width', '200')) }
     if (name.startsWith('note-select')) await page.goto('about:blank')
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게
     if (name === 'project-layout' || name === 'project-layout-drag') await page.goto('about:blank')
@@ -1304,6 +1305,14 @@ try {
       await page.keyboard.type('. 필요하면 어느 단계에서 쓰이는지도 알려 줘')
       await page.mouse.move(0, 0)
     })().catch(() => problems.push(`${name}: 붙인 칩을 펼치지 못함`))
+    // 가장 좁은 오른쪽 사이드바 (12/28): 첨부 타일이 입력란 안에 남는다
+    if (name === 'note-select-narrow') await (async () => {
+      await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 })
+      await page.locator('[data-ui="고른 글 첨부 칸"] textarea').fill('이 가정이 꼭 필요한지 봐 줘')
+      await page.locator('[data-ui="첨부하기"]').click({ timeout: 10_000 })
+      await page.locator('[data-ui="첨부 칩"].has-note').filter({ visible: true }).first().waitFor({ timeout: 10_000 })
+      await page.mouse.move(0, 0)
+    })().catch((e) => problems.push(`${name}: 좁은 사이드바에 첨부하지 못함 (${e.message})`))
     if (name === 'note-select-at') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.mouse.move(0, 0)).then(() => page.keyboard.type('@')).then(() => page.locator('[data-ui="붙이기 메뉴"] [role="group"]').nth(1).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: @ 목록의 두 묶음이 뜨지 않음`))
     // 앞 화면이 적던 @가 남아 있으니 지우고 적는다
     if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.locator('[data-ui="고른 글 기록 칸"] textarea').fill('')).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))
@@ -1702,6 +1711,13 @@ try {
     // 누른 승인을 되돌린다 (뒤 화면의 피드백이 예제 그대로이게)
     if (name === 'feedback-partly-approved') await fetch(`${base}api/feedback/review`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: '2026-10-04 09:45 홈 › 최근 파일', verdict: null }) })
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }
+    // 좁힌 폭은 기억된다: 뒤 화면이 처음 폭으로 찍히게 잊고, 붙인 것도 뺀다
+    if (name === 'note-select-narrow') {
+      const x = page.locator('[data-ui="첨부 칩"].has-note .ac-thumb-x').filter({ visible: true })
+      for (let i = 0; i < 5 && await x.count(); i++) await x.first().click({ timeout: 5_000 }).catch(() => problems.push(`${name}: 첨부를 빼지 못함`))
+      await page.evaluate(() => localStorage.removeItem('rw-right-width'))
+      await page.goto('about:blank')
+    }
     if (name === 'agent-drop') await page.evaluate(() => window.dispatchEvent(new Event('dragend')))
     // 붙인 그림이 새 대화 초안으로 남아 뒤 화면에 찍히지 않게 뺀다
     if (name === 'agent-file-chip') for (let i = 0; i < 2; i++) await page.locator('[data-ui="첨부 칩"] .ac-thumb-x').filter({ visible: true }).first().click({ timeout: 5_000 }).catch(() => problems.push(`${name}: 파일을 빼지 못함`))
