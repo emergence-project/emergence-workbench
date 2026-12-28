@@ -24,6 +24,14 @@ const COPY_EXT = ['png', 'jpg', 'jpeg', 'webp', 'gif', 'html']
 const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', html: 'text/html; charset=utf-8' }
 export const mockupType = (file: string) => TYPES[path.extname(file).slice(1).toLowerCase()] ?? 'application/octet-stream'
 
+/** 고친 뒤 그림을 피드백 폴더에 두고 처리 기록의 pictures를 준다. 남길 때 그림이 없는 항목(에이전트 제안 등)은 후 한 장만 (12/28 피드백): 전에는 받아 저장만 하고 기록에 붙이지 않았다 */
+export function keepAfter(dir: string, screen: string, png: Buffer, before?: string): string[] {
+  const d = new Date(), name = `pictures/${localDate(d)}-${localTime(d).replace(':', '')}-${screen}-after.png`
+  fs.mkdirSync(path.join(dir, 'pictures'), { recursive: true })
+  fs.writeFileSync(path.join(dir, name), png)
+  return before && fs.existsSync(path.join(dir, before)) ? [before, name] : [name]
+}
+
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v : undefined)
 /** status.yaml의 mockups: feedback/ 기준 경로. 폴더 없이 이름만 적었으면 pictures/ 안 */
 export function readMockups(v: unknown): string[] | undefined {

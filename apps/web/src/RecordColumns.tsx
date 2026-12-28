@@ -8,7 +8,7 @@ import { lineParts, TodoDue } from './RecordLine'
 import { RecordPlaceChip } from './RecordPlaceChip'
 import { RECORD_KIND_ICON } from './recordKindIcon'
 import { kindLabel } from './recordLabels'
-import { isAgentAskTurn, lastConclusion, recordKind, recordWhen, turnsIn, type RecordAt, type SideKind } from './recordsPanelHelpers'
+import { endedUnanswered, isAgentAskTurn, lastConclusion, recordKind, recordWhen, turnsIn, type RecordAt, type SideKind } from './recordsPanelHelpers'
 
 /** 한 칸에 먼저 보이는 수. 넘는 것은 「나머지 n개」에 */
 const FIRST = 8
@@ -36,7 +36,7 @@ export function RecordTile({ rid, r, byPlace = false, mark = false, spot, workin
     {/* 아래 줄은 늘 한 줄: 왼쪽 상태 · 노트 칩(모자라면 줄임), 오른쪽 끝 날짜 */}
     <div className="record-tile-m">
       {/* 내가 물은 것에 답이 와서 내 차례면 그렇게 적는다: 무엇을 할 차례인지 보이게 (12/27) */}
-      {turn && <span className="turn">{isAgentAskTurn(c) ? t('내 차례', 'Your turn') : t('답이 왔습니다', 'Answer in')}</span>}
+      {turn && <span className="turn">{isAgentAskTurn(c) ? t('내 차례', 'Your turn') : endedUnanswered(c) ? t('답을 받지 못함', 'No answer came') : t('답이 왔습니다', 'Answer in')}</span>}
       {kind === '할 일' && <TodoDue c={c} done={false} />}
       {c.pinned && <span>{t('고정됨', 'Pinned')}</span>}
       {!byPlace && file.target !== 'project' && <RecordPlaceChip file={file} onOpen={onGo} />}
