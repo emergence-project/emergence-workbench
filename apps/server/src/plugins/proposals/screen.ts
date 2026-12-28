@@ -1,12 +1,11 @@
 // 에이전트 제안의 검수 (12/2 사용자 결정 「불필요한 기능을 slop으로 제시하지 않도록 모아서 단체로 점검하는 검수자」).
-// 보고한 대화가 아닌 검수 대화(대화 종류 「피드백 검수」, 기본 읽기만 · Opus)를 앱이 연다: 하루 한 번 22:00, 또는 검수 전 보고가 8건이면.
-// 기다리는 보고가 없으면 열지 않는다. 비용 · 실패: 저절로 여는 검수는 설정에서 고른 횟수까지(처음 하루 3번, 0 = 열지 않음), 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 연 검수는 앞 검수 1시간 뒤부터,
+// 보고한 대화가 아닌 검수 대화(대화 종류 「피드백 검수」, 기본 읽기만 · Opus)를 앱이 연다: 설정의 수면시간이 끝나는 때부터 반복주기마다 (12/28, 시각의 계산은 @rw/core plugins/proposals/schedule.ts).
+// 그 시각에 기다리는 보고가 없으면 건너뛴다. 비용 · 실패: 한 시각에 한 번만 열고(오류로 끝나도 다음 시각에), 수면시간에는 열지 않고, 도는 검수가 있으면 겹쳐 열지 않고,
 // 검수가 오류로 끝났으면 1시간 쉰다. 다른 컴퓨터가 서버면 저절로 열지 않고, 서버를 정하지 않았으면 맡은 한 컴퓨터만 연다(round.ts, 12/27). 「지금 검수」는 도는 검수가 없고 검수할 보고가 있으면 늘 연다 (12/27)
-import { localDate } from '@rw/core'
-import { PROPOSAL_CRITERIA, SCREEN_AT, SCREEN_WAITING, toScreen, unscreened, levelOf } from '@rw/core/plugins/proposals'
+import { PROPOSAL_CRITERIA, screenSlot, toScreen, levelOf, type ScreenPlan } from '@rw/core/plugins/proposals'
 import { SCREEN_BATCH, type Report } from '@rw/core/contract/proposals'
 
-/** 대기 수로 다시 열기 · 오류 뒤 쉬는 때 */
+/** 오류 뒤 쉬는 때 */
 export const SCREEN_GAP_MS = 60 * 60_000
 /** 이만큼 보류한 보고는 저절로 여는 검수의 까닭이 되지 않는다 */
 export const HOLD_MAX = 2
@@ -15,29 +14,29 @@ export const HOLD_MAX = 2
 export const userWrote = (items: readonly { kind: string; at: string; relayed?: boolean | undefined }[], since: number): boolean =>
   items.some((it) => it.kind === 'user' && !it.relayed && Date.parse(it.at) > since)
 
-/** byUser = 「지금 검수」로 열었다. 표시를 남기기 전(12/27)의 검수에는 없어 저절로 연 것으로 센다 */
+/** byUser = 「지금 검수」로 열었다 (판정 파일에 남기는 표시) */
 export interface ScreenRun { id: string; state: string; created: string; live: boolean; byUser?: boolean }
 
-/** 지금 검수 대화를 열지와 그 까닭. manual = 「지금 검수」, perDay = 하루에 저절로 여는 횟수 (설정 screens, 「지금 검수」로 연 것은 세지 않는다) */
-export function screenDue(o: { reports: Report[]; runs: ScreenRun[]; now: Date; perDay: number; manual?: boolean; elsewhere?: boolean }): { open: boolean; why: string } {
+/**
+ * 지금 검수 대화를 열지와 그 까닭. manual = 「지금 검수」, plan = 설정의 수면시간과 반복주기.
+ * 검수 시각이 지나고 아직 검수하지 않았으면 연다: 10분마다 보고 맡는 데 한 차례가 더 들어, 정각보다 늦게 열린다. 그 시각 뒤에 온 보고만 있으면 다음 시각까지 기다린다
+ */
+export function screenDue(o: { reports: Report[]; runs: ScreenRun[]; now: Date; plan: ScreenPlan; manual?: boolean; elsewhere?: boolean }): { open: boolean; why: string } {
   const { reports, runs, now } = o
   if (runs.some((r) => r.live)) return { open: false, why: 'running' }
   // 두 번 보류한 보고는 저절로 다시 열지 않는다 (같은 보고로 매일 검수가 열리지 않게). 「지금 검수」와 다른 보고의 검수에서는 다시 본다
   const pending = toScreen(reports).filter((r) => o.manual || (r.holds ?? 0) < HOLD_MAX)
   if (!pending.length) return { open: false, why: 'empty' }
   if (o.manual) return { open: true, why: 'manual' }
-  const today = localDate(now)
-  const todays = runs.filter((r) => !r.byUser && localDate(new Date(r.created)) === today)
-  if (todays.length >= o.perDay) return { open: false, why: 'limit' }
+  if (!o.plan.screenEvery) return { open: false, why: 'off' }
   if (o.elsewhere) return { open: false, why: 'elsewhere' }
   const last = runs.map((r) => Date.parse(r.created)).filter((n) => !Number.isNaN(n)).sort((a, b) => b - a)[0]
   const lastRun = runs.find((r) => Date.parse(r.created) === last)
   if (last !== undefined && lastRun?.state === 'error' && now.getTime() - last < SCREEN_GAP_MS) return { open: false, why: 'failed' }
-  const [h, m] = SCREEN_AT.split(':').map(Number)
-  const at = new Date(now); at.setHours(h!, m!, 0, 0)
-  if (now >= at && (last === undefined || last < at.getTime())) return { open: true, why: 'daily' }
-  if (unscreened(reports).length >= SCREEN_WAITING && (last === undefined || now.getTime() - last >= SCREEN_GAP_MS)) return { open: true, why: 'waiting' }
-  return { open: false, why: 'not-due' }
+  const slot = screenSlot(o.plan, now)?.getTime()
+  if (slot === undefined) return { open: false, why: 'asleep' }
+  if (last !== undefined && last >= slot) return { open: false, why: 'not-due' }
+  return pending.some((r) => Date.parse(r.at) <= slot) ? { open: true, why: 'slot' } : { open: false, why: 'not-due' }
 }
 
 /** 제안 기준(보내는 에이전트가 읽는 것과 같은 글)과, 어긋난 보고에 내릴 판정 */
