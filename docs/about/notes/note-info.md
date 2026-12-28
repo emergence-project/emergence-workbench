@@ -70,6 +70,7 @@ code:
   - 출처: 피드백 2026-12-28 11:19, 사용자 대화
 - **링크 칸의 노트와 작업에 상태 기호와 이름을 함께 적고, 참조한 노트를 종류별로 나눈다.** (2026-12-28)
   - 까닭: 확인한 것인지 확인해야 하는 것인지 링크에서 바로 알고 싶다. 확인 전과 확인 뒤 고침은 기호가 같아 이름이 있어야 구분된다.
+  - 다시 볼 때: 링크가 많은 노트에서 상태 이름 때문에 노트 이름이 잘려 읽기 어려우면.
   - 출처: 사용자 결정(시안 카드 2a)
 
 <!-- en -->
@@ -122,4 +123,5 @@ code:
   - Source: feedback 2026-12-28 11:19, conversation with the user
 - **Notes and tasks in the Links panel show a status symbol with its name, and the notes referred to are split by kind.** (2026-12-28)
   - Why: The user wants to know from the link whether a note is reviewed or needs review. Not reviewed and Edited after review share a symbol, so the name tells them apart.
+  - Revisit when: in notes with many links, the status names cut off the note names so they are hard to read
   - Source: the user's decision (mockup card 2a)
