@@ -247,7 +247,6 @@ button.fbp-spot:hover, a.fbp-spot:hover { color: var(--text); text-decoration-co
 .fbt-item .kcard-thread { margin-top: 0; }
 .fbt-item.me .kcard-thread { align-self: flex-end; }
 .fbt-older { align-self: center; font-size: var(--fs-xs); margin-bottom: var(--sp-1); }
-.fbt-wait { font-size: var(--fs-xs); }
 .fbt-edit { align-self: stretch; }
 @container (max-width: 540px) { .fbt-bub { max-width: 90%; } }
 

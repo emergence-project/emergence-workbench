@@ -37,7 +37,7 @@ code:
 - 작은 실수는 바로 고치고 버전 기록에 남깁니다. 확인한 노트와 잠긴 노트는 모두 제안으로 남습니다(12/26, 명세 136). 노트의 제안과 같습니다.
 - 패널은 이 노트의 제안을 본문과 같은 번호의 한 목록으로 보입니다. 본문의 바뀐 글이나 태그를 누르면 패널의 그 제안으로, 패널의 제안을 누르면 본문의 그 자리로 갑니다. 연구노트의 제안과 같은 부품입니다.
 - 「승인」한 문단만 파일에 들어갑니다(사용자의 커밋, 에이전트는 공동 작성자). 「거절」은 파일을 그대로 둡니다. 그사이 그 문단을 고쳤으면 승인되지 않고 제안은 남습니다.
-- 「의견 보내기」는 적은 글을 그 제안을 만든 에이전트 대화로 보내고, 이 개념노트의 기록에도 메모로 남깁니다(답을 기다리지 않음). 그 에이전트가 같은 문단의 새 제안으로 바꿉니다. 바꾸지 못하면 까닭이 카드에 남고 제안은 그대로입니다.
+- 대화 안 제안 카드의 「댓글」은 적은 글을 그 제안을 만든 에이전트 대화로 보내고, 이 개념노트의 기록에도 메모로 남깁니다(답을 기다리지 않음). 그 에이전트가 같은 문단의 새 제안으로 바꿉니다. 바꾸지 못하면 까닭이 카드에 남고 제안은 그대로입니다.
 - 그 대화가 없으면(앱 밖 에이전트의 제안 등) 의견은 그 문단을 인용한 질문 기록으로 이 노트의 기록에 남고, 이 컴퓨터의 에이전트가 한 번 고쳐 씁니다.
 - 그 대화가 30분 안에 의견을 맡지 않으면 앱이 그 대화에서 의견을 거두고 같은 길로 넘깁니다. 거두지 못하면 넘기지 않고 기다립니다. 노트의 제안과 같습니다.
 - 에이전트가 쓴 문단의 고침은 바로 쓰이고 수정 검토에 오릅니다. 파일에 커밋하지 않은 고침이 있으면 git 기록은 커밋하지 않은 줄을 모두 내 것으로 봅니다. 그래도 에이전트가 쓴 뒤 수정 검토에서 승인을 기다리고, 사용자가 그 뒤 손대지 않은 문단은 에이전트 문단으로 알아 바로 고칩니다.
@@ -97,7 +97,7 @@ code:
 - Small mistakes are fixed at once and stay in the version history. In a reviewed or locked note every change stays as a suggestion (12/26, spec 136). This works as for note suggestions.
 - The pane shows this note's suggestions as one list with the same numbers as the body. Click changed text or a tag in the body to go to that suggestion in the pane, and click a suggestion in the pane to go to its place in the body. It is the same part that research notes use.
 - Only a paragraph that the user approves with "Approve" goes into the file (the user's commit, with the agent as co-author). "Reject" leaves the file as it is. If the user changed the paragraph in the meantime, it is not approved and the suggestion stays.
-- "Send comment" sends what the user writes to the agent conversation that made the suggestion, and also keeps it as a memo in this concept note's records (it waits for no answer). That agent replaces the suggestion with a new one for the same paragraph. If it cannot, the reason stays on the card and the suggestion stays.
+- "Comment" on a suggestion card in a conversation sends what the user writes to the agent conversation that made the suggestion, and also keeps it as a memo in this concept note's records (it waits for no answer). That agent replaces the suggestion with a new one for the same paragraph. If it cannot, the reason stays on the card and the suggestion stays.
 - When there is no such conversation (for example, a suggestion from an agent outside the app), the comment is kept as a question record that quotes the paragraph in this note's records, and an agent on this computer revises it once.
 - When that conversation does not take the comment within 30 minutes, the app withdraws the comment from that conversation and sends it the same way. If it cannot withdraw it, it does not send it and waits. This works as for note suggestions.
 - Edits to a paragraph that an agent wrote are written at once and go to edit review. When the file has uncommitted edits, git history counts every uncommitted line as the user's. But a paragraph that an agent wrote, that still waits for approval in edit review, and that the user did not touch since, is known as the agent's and is edited at once.

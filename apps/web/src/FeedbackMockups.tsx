@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ComposeBox } from './parts/Conversation'
 import { api, type FeedbackItem } from './api'
+import { feedbackWhen, whenOf } from './feedbackFormat'
 import { REPLY } from './feedbackTags'
 import { feedbackConversation } from './feedbackThread'
 import { eulReul, josa, t } from './i18n'
@@ -69,7 +70,6 @@ export const threadCount = (e: FeedbackItem) => 1 + feedbackConversation(e).filt
  */
 export function MockupThread({ e }: { e: FeedbackItem }) {
   const steps = feedbackConversation(e).filter((s) => s.kind !== '대기')
-  const when = (at?: string) => (at ? at.replace('T', ' ').slice(5, 16) : '')
   const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = box.current, last = el?.querySelector('ol > li:last-child')
@@ -79,14 +79,14 @@ export function MockupThread({ e }: { e: FeedbackItem }) {
     <div ref={box} className="fbp-mockup-thread" data-ui="시안 옆 대화">
       <div className="muted fbp-mockup-thread-cap">{t('주고받은 대화', 'Conversation')}</div>
       <ol>
-        <li className="ac-me"><div className="fbp-mockup-thread-head"><b>{t('원문', 'Original')}</b><span className="muted">{`${e.date.slice(5)} ${e.time}`}</span></div><MemoText text={e.text} /></li>
+        <li className="ac-me"><div className="fbp-mockup-thread-head"><b>{t('원문', 'Original')}</b><span className="muted">{feedbackWhen(e.date, e.time)}</span></div><MemoText text={e.text} /></li>
         {steps.map((s, i) => {
           const me = s.who === '나'
           const head = (
             <div className="fbp-mockup-thread-head">
               <b>{me ? t('사용자', 'User') : t('관리자', 'Maintainer')}</b>
               <Tag>{me ? (REPLY[s.kind] ?? s.kind) : s.kind === '답' ? t('답', 'Reply') : s.kind === '다시 처리' ? t('다시 처리', 'Reworked') : t('처리', 'Handled')}</Tag>
-              <span className="muted">{when('at' in s ? s.at : undefined)}</span>
+              <span className="muted">{'at' in s && s.at && whenOf(s.at)}</span>
             </div>
           )
           const note = 'note' in s && s.note ? <MemoText text={s.note} /> : null

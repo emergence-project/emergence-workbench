@@ -18,7 +18,6 @@ import { qk } from './queries'
 import { agentChatsApi } from './api/agentChats'
 import { isLive } from './AgentChats'
 import { flash } from './flash'
-import { Account } from './FeedbackConversation'
 import { FeedbackEntry, kindOf, Spot, whoOf } from './FeedbackReport'
 import { usePluginFeedbackBranch } from './plugins'
 import { Segmented } from './parts/Segmented'
@@ -60,7 +59,6 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
   const entries = all.data?.entries ?? null
   const error = all.error?.message ?? null
   const statusError = all.data?.statusError ?? null
-  const user = all.data?.user ?? null
   // 차례 칩 (12/2): 처음 읽을 때 내 차례가 있으면 내 차례, 없으면 모두. 화면을 떠나면 처음으로
   const [picked, setPicked] = useState<TurnPick | null>(null)
   const pick = picked ?? (entries ? firstPick(entries) : 'all')
@@ -125,7 +123,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
 
   if (branch === 'agent' && ProposalsPage) return <ProposalsPage branches={branches} focus={proposals || undefined} />
   return (
-    <Account.Provider value={user}><FeedbackFocus.Provider value={focus}>
+    <FeedbackFocus.Provider value={focus}>
     <main className="stage full" data-ui="피드백">
       <section className="pane">
         <PaneHead className="bar3 fbp-toolbar" ui="머리줄">
@@ -159,7 +157,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
         </div>
       </section>
     </main>
-    </FeedbackFocus.Provider></Account.Provider>
+    </FeedbackFocus.Provider>
   )
 }
 

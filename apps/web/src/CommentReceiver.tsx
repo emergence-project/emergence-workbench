@@ -37,7 +37,7 @@ export function ReplyBox({ scope, editKey, target, value, onChange, focus, stop,
   const name = !ready ? t('불러오는 중…', 'Loading…') : chat ? chat.title : NEW()
   const send = () => onSend(list.isError ? undefined : chat ? { chat: chat.id } : { new: start })
   return <div>
-    <div data-ui="제안 의견 칸"><ComposeBox value={value} onChange={onChange} focus={focus} placeholder={t('답글', 'Reply')}
+    <div data-ui="제안 의견 칸"><ComposeBox value={value} onChange={onChange} focus={focus} placeholder={t('에이전트에게 답하기', 'Answer the agent')}
       start={list.isError ? undefined : <>
         <PopButton ui="받을 대화" tip={t(`받을 대화: ${name}`, `Goes to: ${name}`)} pill down start label={<>{!ready ? null : chat ? <AgentLogo agent={agentOf(chat.agent)} /> : <span className="pick-chat-ico ico" aria-hidden>{Icon.plus}</span>}<span className="ac-pick-name">{name}</span> ▾</>}>
           {(close) => <ChatMenu rows={rows} target={target} known={chats} localOnly={localOnly} projects={projects} now={chat?.id} onPick={(to) => { close(); onPick(to) }} />}

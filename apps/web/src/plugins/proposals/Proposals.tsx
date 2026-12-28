@@ -9,6 +9,7 @@ import { ComposeBox } from '../../parts/Conversation'
 import { api } from '../../api'
 import { qk } from '../../queries'
 import { showFeedbackAt, useFeedbackMoves } from '../../feedbackFocus'
+import { feedbackWhen } from '../../feedbackFormat'
 import { flash } from '../../flash'
 import { t } from '../../i18n'
 import { Icon } from '../../icons'
@@ -19,6 +20,7 @@ import { PictureGallery, type GalleryPicture } from '../../PictureGallery'
 import { KIND_NAME, LEVEL_NAME, TYPE_NAME } from '../../reportNames'
 import { go } from '../../router'
 import { PROPOSALS_KEY, proposalsApi, type Report, type Reports } from './api'
+import { AgentTag, UserTag } from '../../parts/NameTag'
 import { Tag } from '../../parts/Tag'
 import { Button, IconButton, TextButton } from '../../parts/Button'
 import { PaneHead } from '../../parts/PageHead'
@@ -31,8 +33,8 @@ const VERDICT_NAME: Record<ScreenVerdict, string> = { 올림: t('올림', 'Raise
 const ANSWER_NAME: Record<ReportAnswer, string> = { 받음: t('받음', 'Accepted'), 거절: t('거절', 'Rejected'), 되살림: t('되살림', 'Restored'), 의견: t('의견', 'Note') }
 const URGENCY_NAME: Record<ReportUrgency, string> = { 지금: t('지금', 'Now'), '이번 주': t('이번 주', 'This week'), 언젠가: t('언젠가', 'Someday') }
 const EVIDENCE_NAME: Record<EvidenceKind, string> = { 재현: t('재현', 'Repro'), 측정: t('측정', 'Measure'), 그림: t('그림', 'Picture'), '도구 기록': t('도구 기록', 'Tool log') }
-/** 피드백 표의 시각과 같은 꼴 (올해면 월-일 시:분, feedbackFormat.ts feedbackWhen) */
-const when = (at: string) => `${at.startsWith(`${new Date().getFullYear()}-`) ? at.slice(5, 10) : at.slice(0, 10)} ${at.slice(11, 16)}`
+/** 피드백 표의 시각과 같은 꼴 */
+const when = (at: string) => feedbackWhen(at.slice(0, 10), at.slice(11, 16))
 
 /** 에이전트 제안 자료 (피드백 화면의 갈래 단추도 올림 수를 읽는다) */
 export function useProposals(enabled = true) {
@@ -263,11 +265,11 @@ function ReportPictures({ paths }: { paths: string[] }) {
 /** 보고한 대화의 이름: 중앙은 대화 id 대신 central로 적힌다 (12/2) */
 const chatName = (chat: string) => (chat === CENTRAL_REPORTER ? t('중앙 대화', 'the central conversation') : chat)
 
-interface Say { key: string; me: boolean; who: string; at: string; text: ReactNode; tag?: string; changes?: string[] }
+interface Say { key: string; me: boolean; who: string; /** 이름 태그 옆의 말 (보고한 대화) */ from?: string; at: string; text: ReactNode; tag?: string; changes?: string[] }
 
 /** 대화: 에이전트가 먼저(보고), 검수 말풍선, 내 답. 상태가 바뀐 것은 말풍선 밖 「ㄴ」 줄 */
 function Talk({ r }: { r: Report }) {
-  const says: Say[] = [{ key: 'report', me: false, who: t(`${r.by ?? 'Claude'} · ${chatName(r.chat)}에서`, `${r.by ?? 'Claude'} · in ${chatName(r.chat)}`), at: r.at, text: t(`앱 문제를 보고했습니다: ${r.what}`, `Reported an app problem: ${r.what}`) }]
+  const says: Say[] = [{ key: 'report', me: false, who: r.by ?? 'Claude', from: t(`${chatName(r.chat)}에서`, `in ${chatName(r.chat)}`), at: r.at, text: t(`앱 문제를 보고했습니다: ${r.what}`, `Reported an app problem: ${r.what}`) }]
   if (r.screen) says.push({ key: 'screen', me: false, who: t('검수', 'Screening'), at: r.screen.at, text: r.screen.reasons.join(' '), changes: [r.screen.before ? t(`상태 — ${r.screen.before} → ${r.screen.verdict} (다시 판정)`, `Status — ${VERDICT_NAME[r.screen.before]} → ${VERDICT_NAME[r.screen.verdict]} (judged again)`) : t(`상태 — 검수 대기 → ${r.screen.verdict}`, `Status — waiting → ${VERDICT_NAME[r.screen.verdict]}`), t(`검수 — 근거 ${r.screen.reasons.length}줄을 적음`, `Screening — wrote ${r.screen.reasons.length} lines`)] })
   for (const [i, x] of (r.answers ?? []).entries()) says.push({ key: `a${i}`, me: true, who: t('나', 'Me'), at: x.at, tag: ANSWER_NAME[x.answer], text: x.note ?? (x.answer === '받음' ? t('피드백으로 옮김', 'Moved to feedback') : x.answer === '되살림' ? t('거른 것을 되살림', 'Restored') : t('거절함', 'Rejected')) })
   says.sort((a, b) => a.at.localeCompare(b.at))
@@ -275,7 +277,7 @@ function Talk({ r }: { r: Report }) {
     <ol className="fbt-list" data-ui="주고받은 기록">
       {says.map((s) => [
         <li key={s.key} className={`fbt-item${s.me ? ' me' : ''}`} data-ui={s.me ? '사용자 글' : '에이전트 글'}>
-          <div className="fbt-who">{s.who} · {when(s.at)}</div>
+          <div className="fbt-who">{s.me ? <UserTag /> : <AgentTag by={s.who} />}{s.from && <span>{s.from}</span>}<span>{when(s.at)}</span></div>
           <div className={s.me ? 'ac-me fbt-bub' : 'fbt-bub fbt-bub-ag'}>{s.tag && <Tag className="fbt-tag">{s.tag}</Tag>}{s.text}</div>
         </li>,
         s.changes && <li key={`${s.key}-c`} className="fbt-item"><Changes list={s.changes} /></li>,
@@ -289,6 +291,6 @@ function Changes({ list }: { list: string[] }) {
   const [open, setOpen] = useState(false)
   const title = t(`변경사항 ${list.length}`, `${list.length} changes`)
   return <div className="kcard-thread">{open
-    ? <><div className="kcard-thread-head">{title} <TextButton type="button" onClick={() => setOpen(false)}>{t('접기', 'Collapse')}</TextButton></div>{list.map((c) => <div key={c} className="kcard-thread-say">{c}</div>)}</>
+    ? <><div className="kcard-thread-head">{title} <TextButton type="button" onClick={() => setOpen(false)}>{t('접기', 'Collapse')} ‹</TextButton></div>{list.map((c) => <div key={c} className="kcard-thread-say">{c}</div>)}</>
     : <button type="button" className="kcard-thread-line" aria-expanded={false} onClick={() => setOpen(true)}>{title} ›</button>}</div>
 }

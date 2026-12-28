@@ -81,8 +81,13 @@ img.rv-del, canvas.rv-del { outline-color: var(--paint-pink); }
 
 /* 판단 카드 (SuggestionReview.tsx: 에이전트 대화). 카드 틀은 .kcard(parts/card.css)이고 여기에는 제안만의 자리만 둔다. 하단줄의 이유는 길면 줄을 바꾼다 (쓴 이 · 시각은 한 줄) */
 .kcard-bot > .ns-why { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-.ns-none { margin: 0; font-size: var(--fs-sm); }
-.ns-opinion { margin-top: var(--sp-2); }
+/* 바뀐 줄 둘은 붙인 상자 하나 (12/28 사용자 결정): 기호 칸은 세로 선으로 나누고, 기호는 칸 가운데 */
+.ns-card .kcard-diff { gap: 0; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); overflow: hidden; }
+.ns-card .kcard-diff > :is(.kcard-diff-del, .kcard-diff-add) { grid-template-columns: 28px minmax(0, 1fr); column-gap: 0; padding: 0; border-radius: 0; }
+.ns-card .kcard-diff > * + * { border-top: 1px solid var(--line-strong); }
+.ns-card .kcard-diff-sign { display: grid; place-items: center; border-right: 1px solid var(--line-strong); }
+.ns-card .kcard-diff-sign + * { padding: var(--sp-2) var(--sp-3); }
+.ns-none { margin: 0; padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); }
 /* 기록 안: 제안은 카드 대신 어디서 기다리는지 한 줄 (기록 = 대화) */
 .ie-held { margin: 0; font-size: var(--fs-xs); }
 

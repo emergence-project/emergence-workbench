@@ -582,7 +582,7 @@ try {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem('rw-agent-panel-all') }, rid)
       await page.goto('about:blank')
     }
-    if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review') {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review' || name === 'agent-panel-suggestion') {
       // 나란히: 새 문서로 열어 패널을 닫힌 채 시작하고, 끝난 대화를 연 채로
       await page.goto('about:blank')
       await page.goto(base)
@@ -1115,7 +1115,18 @@ try {
       await page.goto('about:blank')
       await page.route(`${base}api/app/status*`, (route) => route.fulfill({ json: { enabled: true, status } }))
     }
-    if (name === 'agent-note-open') {
+    if (name === 'agent-panel-suggestion' && done) {
+      // 도는 차례의 노트 고침 줄 (12/28): 끝난 차례의 줄은 답 아래 「노트 n」으로 모이므로, 그 대화가 노트를 고치고 아직 도는 것처럼 응답만 바꾼다
+      const at = new Date().toISOString()
+      const turn = [{ kind: 'user', at, text: options.lang === 'en' ? 'Put the rerun in the note' : '다시 계산한 결과를 노트에 적어 줘' }, { kind: 'edit', at, file: 'workbench/notes/kempe-recoloring/note.md', added: 1, removed: 1 }]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        if (route.request().method() !== 'GET' || !new URL(route.request().url()).pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, state: 'running', live: true, since: at, updated: at, items: [...body.chat.items, ...turn] } } : body })
+      })
+    }
+    if (name === 'agent-note-open' || name === 'agent-panel-suggestion') {
       // 답 아래 고친 노트의 링크 (12/28): 끝난 대화가 고친 노트에 내 문단 제안 하나가 기다리는 것으로 프로젝트의 에이전트 고침 목록을 가로챈다
       await page.goto('about:blank')
       const en = options.lang === 'en', file = 'workbench/notes/kempe-recoloring/note.md'
@@ -1637,9 +1648,9 @@ try {
     // 열린 메뉴가 뒤 화면에 남지 않게 새 문서로
     if (name.endsWith('agent-review-pass')) await page.goto('about:blank')
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
-    if (name === 'agent-note-open') {
+    if (name === 'agent-note-open' || name === 'agent-panel-suggestion') {
       await page.unrouteAll({ behavior: 'ignoreErrors' })
-      await page.evaluate((rid) => localStorage.removeItem(`rw-ws-${rid}`), rid)
+      await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
     if (name.startsWith('chat-older') || name === 'agent-app-stopped' || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
