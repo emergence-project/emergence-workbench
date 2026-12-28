@@ -89,11 +89,19 @@ describe('승인 칸', () => {
     expect(cancelDoc(back, day)).toBeNull()
     expect(specApproval(approveDoc(back, words)).approved).toBe(true)
   })
-  it.each(['**승인.** 없음. 2026-12-24 초안을 쓴다.', '**승인.**\n\n없음. 2026-12-24 초안을 쓴다.', '## 승인\n\n없음. 2026-12-24 초안을 쓴다.', '## 승인\n\n(없음)\n승인 전.'])('「없음」이라고 적은 칸도 승인하고 취소할 수 있다: %j', (a) => {
+  it.each(['**승인.** 없음. 2026-12-24 초안을 쓴다.', '**승인.**\n\n없음. 2026-12-24 초안을 쓴다.', '## 승인\n\n없음. 2026-12-24 초안을 쓴다.', '## 승인\n\n(없음)\n승인 전.', '## 승인\n\n(없음)\n\n2026-12-24 초안을 쓴다.', '**승인.**\n\n(없음)\n아직. 12/24에 묻는다.', '**승인.** (없음)\n2026-12-24 초안을 쓴다.', '## 승인\n\n(승인 전)\n승인 전.', '## 승인\n\n(이력 없음)\n승인 전.'])('「없음」이나 괄호 줄이 있는 칸도 승인하고 취소하고 다시 승인할 수 있다: %j', (a) => {
     expect(specApproval(spec(a)).approved).toBe(false)
-    const ok = approveDoc(spec(a), words)
+    const ok = approveDoc(spec(a), words), back = cancelDoc(ok, day)!
     expect(specApproval(ok)).toEqual({ approved: true, date: day })
-    expect(specApproval(cancelDoc(ok, day)!).approved).toBe(false)
+    expect(approvalCommit(ok)).toBe(SHA.slice(0, 12))
+    expect(specApproval(back).approved).toBe(false)
+    expect(back).toContain('취소한 승인: 2026-12-25 앱에서')
+    expect(approvalCommit(approveDoc(back, words))).toBe(SHA.slice(0, 12))
+  })
+  it('괄호 안에 날짜를 적은 승인을 취소하면 그 줄이 취소한 승인으로 남는다', () => {
+    const back = cancelDoc(spec('## 승인\n\n(2026-12-20 「가자」)\n이력이다.'), day)!
+    expect(specApproval(back).approved).toBe(false)
+    expect(back).toContain('취소한 승인: (2026-12-20 「가자」)\n이력이다.')
   })
   it('승인한 뒤 다섯 칸이 바뀌면 승인 기다림이고, 방법만 바뀌면 그대로다', () => {
     const ok = approveDoc(spec(), words), pr: SpecPr = { number: 1, branch: 'x', state: 'open', files: [file, 'apps/a.ts'] }

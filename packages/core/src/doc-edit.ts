@@ -6,7 +6,7 @@ import { approvalLine, APPROVED_SECTIONS, changedAfterApproval, specApproval, sp
 import { readTodo, TODO_FILE } from './dev-status.mjs'
 import { foldPath, protectedPaths } from './chat-protected.js'
 import { askRulesFor, denyWritePaths, FIXED_PROTECTED, okProtectedPath, protectedGroups } from './protected-edit.js'
-import { approvalHead, isReport, REPORT_PARTS, reportRanges, seenLines } from './spec-doc.mjs'
+import { approvalHead, approvalNote, isReport, REPORT_PARTS, reportRanges, seenLines } from './spec-doc.mjs'
 
 // ---------- 고치는 방식 ----------
 /** 직접 고치는 글의 길이 한도. 넘으면 말로 먼저 고친다 */
@@ -145,7 +145,7 @@ const addApproval = (seen: string[], raw: string[], words: string, ...more: stri
 /** 「승인」 칸의 첫 글이 있는 줄 (견줌 줄과 괄호뿐인 설명은 지나친다). 새 양식은 다음 `##` 제목 앞까지만 본다: 빈 「승인」 칸 뒤에 다른 칸이 있어도 그 칸에 적지 않게 */
 const firstIn = (seen: string[], at: number) => {
   const next = isReport(seen) ? seen.findIndex((l, i) => i > at && /^##[ \t]+\S/.test(l)) : -1
-  return seen.findIndex((l, i) => i > at && (next < 0 || i < next) && !!l.trim() && !/^[-*_(\s]*견줌:/.test(l) && !/^\([^()]*\)$/.test(l.trim()))
+  return seen.findIndex((l, i) => i > at && (next < 0 || i < next) && !!l.trim() && !/^[-*_(\s]*견줌:/.test(l) && !approvalNote(l))
 }
 /** 「승인」 칸의 머리가 제목 줄인가 (아니면 글이 이어 적힌 「**승인.** …」이다) */
 const isHeadLine = (l: string) => /^##[ \t]/.test(l)
@@ -195,7 +195,7 @@ export function cancelDoc(text: string, day: string): string | null {
   const out = edit(text, (seen, raw) => {
     const at = headAt(seen), inline = isHeadLine(raw[at]!) ? '' : raw[at]!.slice('**승인.**'.length).trim()
     if (inline) raw.splice(at, 1, `**승인.** ${words}`, '', `취소한 승인: ${inline}`)
-    // 괄호 안에 날짜를 적은 승인은 firstIn이 지나친다: 승인한 글이므로 승인 줄은 반드시 있다
+    // firstIn은 다음 `##` 제목 앞까지만 본다: 거기에 없어도 승인한 글이므로 승인 줄은 반드시 있다
     else { const found = firstIn(seen, at), first = found < 0 ? seen.indexOf(approvalLine(text), at) : found; raw[first] = `취소한 승인: ${raw[first]!.trim()}`; raw.splice(first, 0, words, '') }
     return true
   })!

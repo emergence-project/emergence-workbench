@@ -107,7 +107,7 @@ describe('승인', () => {
     expect(specApproval('# a\n```\n**승인.** 2026-12-24\n```\n').approved).toBe(false)
   })
   it('「없음」으로 시작하면 뒤에 날짜가 있어도 승인이 아니다', () => {
-    for (const a of ['없음', '없음. 2026-12-28 초안을 쓴다.', '- 없음 (12/28 초안)', '(없음. 2026-12-28 초안)']) expect(specApproval(doc({ approval: a })), a).toEqual({ approved: false, date: null })
+    for (const a of ['없음', '없음. 2026-12-28 초안을 쓴다.', '- 없음 (12/28 초안)', '(없음. 2026-12-28 초안)', '(없음)\n2026-12-28 초안을 쓴다.', '\n\n( 없음. )\n\n2026-12-28 초안을 쓴다.']) expect(specApproval(doc({ approval: a })), a).toEqual({ approved: false, date: null })
     const report = (approval: string) => `# 200 보기\n\n## 승인할 내용\n\n${REPORT_PARTS.map((n, i) => `## ${i + 1}. ${n}\n\n${n === '승인' ? approval : '글이다.'}\n`).join('\n')}`
     expect(readSpecDoc(report('없음. 2026-12-28 초안을 쓴다.'), { file })).toMatchObject({ state: '작성 중', approved: false, approvedOn: null })
     expect(readSpecDoc(report('2026-12-28 「승인」'), { file })).toMatchObject({ approved: true, approvedOn: '2026-12-28' })

@@ -95,15 +95,18 @@ function afterApproval(body) {
   return at < 0 ? null : [all[at].replace(head, ''), ...all.slice(at + 1)].join('\n')
 }
 
+/** 「승인」 칸에서 건너뛰는 설명 줄: 줄 전체가 괄호이고, 날짜도 승인 전이라는 말도 없고, 「없음」으로 시작하지 않는다. 읽는 쪽(specApproval)과 적는 쪽(doc-edit.ts firstIn)이 이것 하나로 첫 글을 고른다 */
+export const approvalNote = (line) => { const l = line.trim(); return /^\([^()]*\)$/.test(l) && !/\d{1,2}\/\d{1,2}|\d{4}-\d{2}|승인 전|미승인|아직|^\(\s*없음/.test(l) }
+
 /**
  * 승인: 「승인」 칸의 머리 뒤 첫 글에 승인한 날짜가 있고 「승인 전」 · 「미승인」 · 「아직」 · 「없음」으로 시작하지 않는다 (양식은 적을 것이 없는 칸에 「없음」을 적게 한다).
  * 날짜가 없으면 승인 전으로 본다: 모르는 말을 승인으로 보이지 않게. 「견줌:」 줄은 다른 에이전트가 견준 결과라 승인으로 읽지 않는다
- * 줄 전체가 괄호인 설명은 건너뛴다(날짜가 있거나 승인 전이라는 말이면 읽는다).
+ * 줄 전체가 괄호인 설명은 건너뛴다 (approvalNote).
  */
 export function specApproval(text, updated = null) {
   const after = afterApproval(specFrontMatter(text).body) ?? ''
   const first = after.split('\n').map((l) => l.trim())
-    .find((l) => l && !/^[-*_(\s]*견줌:/.test(l) && !(/^\([^()]*\)$/.test(l) && !/\d{1,2}\/\d{1,2}|\d{4}-\d{2}|승인 전|미승인|아직/.test(l))) ?? ''
+    .find((l) => l && !/^[-*_(\s]*견줌:/.test(l) && !approvalNote(l)) ?? ''
   const ok = /\d{4}-\d{2}-\d{2}|\b\d{1,2}\/\d{1,2}\b/.test(first) && !/^(?:#|\*\*(?!\d)|[-*_(\s]*(?:승인 전|미승인|아직|없음))/.test(first)
   return { approved: ok, date: ok ? dateIn(first, updated) : null }
 }
