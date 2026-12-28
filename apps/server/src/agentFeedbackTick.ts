@@ -342,7 +342,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       if (!e) throw new WorkbenchError(404, t('그 피드백을 찾지 못했습니다', 'That feedback was not found'))
       const reasons = agentTurnReasons(e, undefined, talks)
       if (!reasons.length) throw new WorkbenchError(400, t('에이전트 차례가 아닌 피드백입니다', 'This feedback is not the agent\'s turn'))
-      const merged = earlier.merged ? { ...(earlier.pr && { pr: earlier.pr.number }), ...(earlier.branch && { branch: earlier.branch }) } : undefined
+      const merged = earlier.merged ? { ...(earlier.pr && { pr: earlier.pr.number }) } : undefined
       // 합친 PR은 끝난 일: 새 PR · CI를 처음부터 본다. 합친 PR은 lastMerged로 남긴다: 새 PR 없이 처리 기록을 적으면 그 PR이 결과다 (12/25)
       if (merged) {
         keepPr(earlier)
