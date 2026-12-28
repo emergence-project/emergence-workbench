@@ -62,8 +62,6 @@ img.rv-del, canvas.rv-del { outline-color: var(--paint-pink); }
 .rvp-both > .ob-md > :last-child { margin-bottom: 0; }
 .rvp-del { background: var(--paint-pink); text-decoration: line-through; }
 .rvp-ins { background: var(--paint-green); }
-/* 본문에서 전문이 보이는 것은 네 줄까지 */
-.rvp-both.is-cut > .ob-md { max-height: calc(4 * 1.6em + 4px); overflow: hidden; }
 .rvp-info { display: grid; gap: var(--sp-2); }
 .rvp-note { margin: var(--sp-1) 0 0; }
 .rvp-edit { margin-top: var(--sp-2); cursor: default; }

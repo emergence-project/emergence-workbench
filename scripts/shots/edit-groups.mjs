@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
-import { clearAgentEdits, seedAgentEdits } from './agent-edits.mjs'
+import { clearAgentEdits, LONG_END, seedAgentEdits, seedLongEdit } from './agent-edits.mjs'
 import { chromiumLaunch } from './boxed.mjs'
 
 // 수정 검토의 묶음 (피드백 12/16 17:44, 12/23)과 본문에 이어진 사이드바 (12/27), 노트마다 모은 왼쪽 화면 (12/28): 둘 이상인 차례에만 묶음 머리가 있고, 오른쪽 사이드바의 수가 제안의 수이며,
@@ -282,6 +282,18 @@ try {
   await page.keyboard.press('ControlOrMeta+Enter')
   await page.locator(wide).waitFor({ state: 'detached' })
   assert.match(await noteText(), /세 번째로 고쳤다\. 넓은 화면에서 적음\./, 'the text edited on the wide screen is in the note')
+
+  // 8. 통째로 다시 쓴 긴 문단은 오른쪽 칸에서도 끝까지 보인다 (12/28 피드백): 자르는 상자가 없다
+  assert.equal(await seedLongEdit(base.href, rid, 'ko'), null)
+  await open(`#/r/${encodeURIComponent(rid)}/w/${encodeURIComponent(NOTE)}`)
+  await rail.waitFor()
+  if (await rail.getAttribute('aria-pressed') !== 'true') await rail.click()
+  const long = page.locator(`${side} .rvp-ins`).filter({ hasText: LONG_END.ko })
+  await long.waitFor()
+  await page.screenshot({ path: `${out}/side-long.png` })
+  const size = await long.evaluate((el) => ({ lines: el.clientHeight / parseFloat(getComputedStyle(el).lineHeight), hidden: el.scrollHeight - el.clientHeight }))
+  assert(size.lines > 5, `the sample is longer than the old four-line cut (${size.lines})`)
+  assert(size.hidden <= 1, `the whole paragraph shows in the panel (${size.hidden}px hidden)`)
   console.log('PASS edit-groups')
 } catch (e) { failed = true; console.error(`FAIL edit-groups: ${e.message}`) }
 finally { await browser.close().catch(() => {}); await clearAgentEdits(base.href) }
