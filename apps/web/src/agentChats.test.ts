@@ -96,9 +96,13 @@ describe('에이전트 입력란', () => {
     expect(notifyWhy(undefined, { state: 'idle' })).toBeNull()
   })
   it('클라우드로 옮긴 때는 알리지 않고, 결과가 오면 알린다 (명세 154)', () => {
-    const cloud = (state: 'sending' | 'working' | 'ready') => ({ cloud: { kind: 'claude' as const, state, since: '2026-12-27T10:00:00Z' } })
-    for (const s of ['sending', 'working'] as const) expect(notifyWhy('queued', { state: 'idle', ...cloud(s) })).toBeNull()
+    const cloud = (state: 'enter' | 'working' | 'ready') => ({ cloud: { kind: 'claude' as const, state, since: '2026-12-27T10:00:00Z' } })
+    for (const s of ['enter', 'working'] as const) expect(notifyWhy('queued', { state: 'idle', ...cloud(s) })).toBeNull()
     expect(notifyWhy('running', { state: 'idle', ...cloud('ready') })).toBe('답을 마쳤습니다')
+    // 클라우드가 새로 물은 때에만 한 번
+    const ask = { state: 'idle' as const, cloud: { ...cloud('working').cloud, news: { ask: '둘 중 무엇?' } }, waiting: { kind: 'question' as const, text: '둘 중 무엇?' } }
+    expect(notifyWhy('running', ask, true)).toBe('Claude 클라우드 · 물어볼 것 있음 · 질문: 둘 중 무엇?')
+    expect(notifyWhy('running', ask)).toBeNull()
   })
   it('토큰 수는 짧게', () => {
     expect(tokensName(950)).toBe('950')

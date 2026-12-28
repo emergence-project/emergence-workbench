@@ -29,7 +29,7 @@ import { seedChatRecords } from './chat-records.mjs'
 import { showStopped } from './chat-stopped.mjs'
 import { showCommentCrop } from './comment-crop.mjs'
 import { showCloud } from './cloud-chat.mjs'
-import { emptyTurnLists } from './turns-empty.mjs'
+import { emptyTurnLists, failTurnLists, unreadProblem, unreadRefusal } from './turns-empty.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
 const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion-pane', 'knowledge-suggestion-parts', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
@@ -180,6 +180,7 @@ try {
   // 못 그린 tikz는 그림 주소가 422로 답한다 (그림 화면의 TeX 묻는 줄 그림, 12/14)
   const expected = (m) => (/\/pdf(\?|$)/.test(m.location().url ?? '') && m.text().includes('404'))
     || expectedRefusal(m)
+    || unreadRefusal(current, m)
     || (current === 'concept-figure-missing' && /\/api\/concepts\/asset\?/.test(m.location().url ?? '') && m.text().includes('404'))
     // 경로만 적힌 주소는 main에서 먼저 찾고, 없으면 초안을 연다
     || (current === 'docs-spec-draft-link' && /\/api\/app-docs\/file\?/.test(m.location().url ?? '') && m.text().includes('404'))
@@ -582,7 +583,7 @@ try {
       await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem('rw-agent-panel-all') }, rid)
       await page.goto('about:blank')
     }
-    if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review') {
+    if (name === 'agent-beside' || name === 'agent-panel-chat' || name.endsWith('agent-panel-working') || name === 'agent-panel-answer' || name === 'agent-panel-review' || name === 'agent-panel-suggestion') {
       // 나란히: 새 문서로 열어 패널을 닫힌 채 시작하고, 끝난 대화를 연 채로
       await page.goto('about:blank')
       await page.goto(base)
@@ -1115,7 +1116,18 @@ try {
       await page.goto('about:blank')
       await page.route(`${base}api/app/status*`, (route) => route.fulfill({ json: { enabled: true, status } }))
     }
-    if (name === 'agent-note-open') {
+    if (name === 'agent-panel-suggestion' && done) {
+      // 도는 차례의 노트 고침 줄 (12/28): 끝난 차례의 줄은 답 아래 「노트 n」으로 모이므로, 그 대화가 노트를 고치고 아직 도는 것처럼 응답만 바꾼다
+      const at = new Date().toISOString()
+      const turn = [{ kind: 'user', at, text: options.lang === 'en' ? 'Put the rerun in the note' : '다시 계산한 결과를 노트에 적어 줘' }, { kind: 'edit', at, file: 'workbench/notes/kempe-recoloring/note.md', added: 1, removed: 1 }]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        if (route.request().method() !== 'GET' || !new URL(route.request().url()).pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, state: 'running', live: true, since: at, updated: at, items: [...body.chat.items, ...turn] } } : body })
+      })
+    }
+    if (name === 'agent-note-open' || name === 'agent-panel-suggestion') {
       // 답 아래 고친 노트의 링크 (12/28): 끝난 대화가 고친 노트에 내 문단 제안 하나가 기다리는 것으로 프로젝트의 에이전트 고침 목록을 가로챈다
       await page.goto('about:blank')
       const en = options.lang === 'en', file = 'workbench/notes/kempe-recoloring/note.md'
@@ -1637,9 +1649,9 @@ try {
     // 열린 메뉴가 뒤 화면에 남지 않게 새 문서로
     if (name.endsWith('agent-review-pass')) await page.goto('about:blank')
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
-    if (name === 'agent-note-open') {
+    if (name === 'agent-note-open' || name === 'agent-panel-suggestion') {
       await page.unrouteAll({ behavior: 'ignoreErrors' })
-      await page.evaluate((rid) => localStorage.removeItem(`rw-ws-${rid}`), rid)
+      await page.evaluate((rid) => { localStorage.removeItem(`rw-agent-panel-${rid}`); localStorage.removeItem(`rw-ws-${rid}`) }, rid)
       await page.goto('about:blank')
     }
     if (name.startsWith('chat-older') || name === 'agent-app-stopped' || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
@@ -1702,7 +1714,7 @@ try {
       if (name.startsWith('phone-env-')) { await phone.unroute(/\/api\/settings\/env-folders$/); await phone.goto('about:blank'); await phone.route(/\/api\/settings\/env-folders$/, (route) => route.fulfill({ json: name.startsWith('phone-env-long') ? envLongShot(options.lang === 'en') : envFoldersShot(options.lang === 'en', true) })) }
       if (name === 'phone-env-tools') await phone.route(/\/api\/mcp-servers$/, (route) => route.fulfill({ json: envToolsShot() }))
       if (name === 'phone-agent-handed' && done) await showHanded(phone, done)
-      const refill = name.endsWith('-turns-empty') ? await emptyTurnLists(phone) : null
+      const refill = name.endsWith('-turns-empty') ? await emptyTurnLists(phone) : name.endsWith('-unread') ? await failTurnLists(phone) : null
       const at = name.startsWith('phone-app-link-') ? await seedAppLink(phone, name, { base, lang: options.lang, root }) : base
       await phone.goto(at + hash.replace('{rid}', encodeURIComponent(rid)).replace('{done}', encodeURIComponent(done)))
       await phone.waitForLoadState('networkidle')
@@ -1718,7 +1730,8 @@ try {
       if (await phone.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) problems.push(`${name}: 화면이 옆으로 넘친다`)
       // 열쇠 없이 연 쪽은 앱의 틀이 아니라 긴 글이라 아래로 내려도 된다
       if (name !== 'phone-app-link-page' && await phone.evaluate(() => document.documentElement.scrollHeight > window.innerHeight)) problems.push(`${name}: 화면이 아래로 넘친다`)
-      if (refill) await phone.locator('.ph-empty').waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 빈 목록의 글이 없음`))
+      if (name.endsWith('-unread')) { const why = await unreadProblem(phone, name, options.lang === 'en'); if (why) problems.push(`${name}: ${why}`) }
+      else if (refill) await phone.locator('.ph-empty').waitFor({ timeout: 10_000 }).catch(() => problems.push(`${name}: 빈 목록의 글이 없음`))
       await phone.screenshot({ path: path.join(out, `${name}.png`) })
       if (refill) await refill()
       if (name === 'phone-agent-handed' || name.startsWith('phone-app-link-')) { await phone.unrouteAll({ behavior: 'ignoreErrors' }); await phone.goto('about:blank') }

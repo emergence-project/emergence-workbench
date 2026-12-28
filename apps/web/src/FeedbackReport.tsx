@@ -7,9 +7,9 @@ import { isLive } from './AgentChats'
 import { AgentLine, goHold, useFeedbackAuto, useFeedbackChat } from './FeedbackAgentLine'
 import { ClaimLine, Compose, JudgeButton } from './FeedbackAnswer'
 import { OwnTalk, TalkChatHead, useFeedbackTalkChat } from './FeedbackChat'
-import { FeedbackTalk, FIELD_NAME, handlingName, InApp, whenOf } from './FeedbackConversation'
+import { FeedbackTalk, FIELD_NAME, handlingName, InApp } from './FeedbackConversation'
 import { BeforeAfter, HandlingPictures } from './FeedbackViewer'
-import { feedbackWhen } from './feedbackFormat'
+import { feedbackWhen, whenOf } from './feedbackFormat'
 import { ChatNow, Clash, EdField, editFieldName, LegacyNote, MineMark, NewVersion, Row, SpecRows, WorkInfo } from './FeedbackSpecRows'
 import { draftChanged, draftEdit, draftOf, editProblem, isLegacy, reportView, versionOf, type EditField, type ReportDraft } from './feedbackSpec'
 import { canAsk, useFeedbackWait, WaitFoot, WaitLead, WaitRow } from './FeedbackWait'
@@ -266,7 +266,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
       {auto.chat
         ? <OwnTalk e={e} chat={auto.chat} />
         : <>
-          <FeedbackTalk e={e} chatLines={talk.lines} chatWaiting={talk.live} />
+          <FeedbackTalk e={e} chatLines={talk.lines} />
           <Compose e={e} pill />
         </>}
     </article>

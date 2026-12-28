@@ -15,6 +15,7 @@ function fakeGh(o: { rows: { name: string; state: string; link?: string }[]; mer
     if (args[0] === 'pr' && args[1] === 'checks') return JSON.stringify(o.rows)
     if (args[0] === 'pr' && args[1] === 'view' && args.includes('mergeable')) return JSON.stringify({ mergeable: o.mergeable ?? 'MERGEABLE' })
     if (args[0] === 'run' && args[1] === 'view') return (args.includes('--log-failed') ? o.log : o.summary) ?? ''
+    if (args[0] === 'run' && args[1] === 'rerun') return ''
     throw new Error(`unexpected gh ${args.join(' ')}`)
   }
   return { gh, calls }
@@ -64,5 +65,12 @@ describe('app_checks', () => {
     // 다른 작업이 시험에서도 실패했으면 그 기록도 함께
     const both = await work(fakeGh({ rows, summary, log: 'check\tTest\t FAIL  a.test.ts' }).gh).checks(DIR, 'claude/x')
     expect(both.log).toMatch(/^Timed out: shots[^]*FAIL {2}a\.test\.ts$/)
+  })
+
+  it('다시 돌리기는 떨어진 검사의 실행만 한 번씩 부르고, 부를 것이 없으면 까닭을 던진다', async () => {
+    const f = fakeGh({ rows: [] }), at = (run: number, job: number) => `https://github.com/o/r/actions/runs/${run}/job/${job}`
+    await work(f.gh).rerun!(DIR, [PROTECTED, { name: 'check', state: 'FAILURE', link: at(5, 1) }, { name: 'shots', state: 'CANCELLED', link: at(5, 2) }, { name: 'windows', state: 'FAILURE', link: at(6, 1) }])
+    expect(f.calls).toEqual([['run', 'rerun', '5', '--failed'], ['run', 'rerun', '6', '--failed']])
+    await expect(work(f.gh).rerun!(DIR, [PROTECTED, { name: 'x', state: 'FAILURE' }])).rejects.toThrow('다시 돌릴 검사')
   })
 })

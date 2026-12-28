@@ -324,12 +324,15 @@ export const DEFAULT_SCREENS = [
   ['agent-trust', '#/agent', '맡기는 정도 항목', ['맡기는 정도']],
   // 「대화 도는 곳」 (12/2 시안 c1): 여러 기기로 쓰기를 켜고 서버가 다른 맥이면 입력란 아이콘 줄의 모델 앞 단추 (답만 바꿔 찍는다). 좁은 패널은 아이콘만
   ['agent-new-place', '#/agent', '대화 도는 곳 고르기 항목', ['대화 도는 곳 고르기']],
-  // 앱을 고치는 새 대화의 「대화 도는 곳」에 있는 클라우드와 연결 창 (12/27 시안 cloud-1, 명세 154). 예제는 Claude를 연결해 둔 것으로 답한다
+  // 앱을 고치는 새 대화의 「대화 도는 곳」에 있는 클라우드 (12/28 시안 cloud-term-1, 명세 154). 예제는 Claude Code에 로그인한 것으로 답한다
   ['agent-cloud-place', '#/agent', '대화 도는 곳 고르기 항목', ['대화 프로젝트 고르기', '[data-ui="대화 프로젝트 고르기 항목"] button:text-matches("워크벤치 전체|Fix the app")', '대화 도는 곳 고르기']],
-  ['agent-cloud-connect', '#/agent', '클라우드 연결 순서', ['대화 프로젝트 고르기', '[data-ui="대화 프로젝트 고르기 항목"] button:text-matches("워크벤치 전체|Fix the app")', '대화 도는 곳 고르기', '클라우드 연결 바꾸기']],
-  // 기다리는 앱 고치기 대화의 카드, 클라우드에서 일하는 중, 결과가 온 뒤 (cloud-chat.mjs)
+  // 기다리는 앱 고치기 대화의 카드, 터미널에서 Enter를 기다림(12/28 시안 cloud-term-2), 클라우드에서 일하는 중, 결과가 온 뒤 (cloud-chat.mjs)
+  ['agent-cloud-enter', '#/agent/{appchat}', 'Enter 기다림 카드'],
   ['agent-cloud-queued', '#/agent/{appchat}', '클라우드에서 하기 항목', ['클라우드에서 하기']],
   ['agent-cloud-working', '#/agent/{appchat}', '클라우드 진행 카드', '이 대화 칸 버튼'],
+  // 클라우드가 물음 · 15분 넘게 PR이 없음 (12/28 시안 cloud-progress-2 · 3)
+  ['agent-cloud-question', '#/agent/{appchat}', '클라우드 소식'],
+  ['agent-cloud-no-pr', '#/agent/{appchat}', 'GitHub App 설치'],
   ['agent-cloud-result', '#/agent/{appchat}', '클라우드 결과 카드'],
   // 사이드바를 닫은 에이전트 화면 (같은 제안 안 A): 새 대화 아래 최근 대화 (shots.mjs가 찍기 전에 닫고 뒤에 되돌린다)
   ['agent-recent', '#/agent', '최근 대화'],
@@ -368,6 +371,8 @@ export const DEFAULT_SCREENS = [
   ['agent-panel-answer', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 패널"] [data-ui="에이전트 답"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 답 아래 「ㄴ 노트 n」의 링크를 에이전트 화면에서 누른 모습 (12/28 피드백): 가운데에 그 노트, 제안이 기다리므로 오른쪽에 「수정 검토」 칸 (shots.mjs가 그 노트의 제안 하나를 가로채 넣는다)
   ['agent-note-open', '#/agent/{done}', '[data-ui="제안"]', '고친 노트 링크'],
+  // 도는 차례의 제안 카드 (12/28): −/+ 글을 붙인 상자 하나와 그 아래 「ㄴ」로 달린 「댓글」 입력란 (shots.mjs가 도는 차례의 노트 고침 줄과 제안 하나를 가로채 넣는다)
+  ['agent-panel-suggestion', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '제안 의견 칸', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="에이전트 패널"] [data-ui="노트 고침 줄"] [data-ui="바뀐 곳 보기"]', '[data-ui="에이전트 패널"] [data-ui="제안 의견"]']],
   // 사이드바 대화의 검토 (11/30 화면 결정 2b A): 머리의 검토 아이콘을 누른 작은 메뉴(검토자 체크 · 검토하기 · 지난 검토 n)
   ['agent-panel-review', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="대화 헤더"] [data-ui="검토 버튼"]']],
   ['agent-beside', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="에이전트 대화"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="오른쪽 사이드바 머리줄"] [data-ui="더 보기 메뉴"]', '대화 자리']],
@@ -948,6 +953,10 @@ export const PHONE_SCREENS = [
   // 답할 것이 빈 두 화면 (12/28): 그 화면에 오는 것만 안내한다 (turns-empty.mjs)
   ['phone-turns-empty', '#/turns', '내 차례'],
   ['phone-feedback-turns-empty', '#/feedback', '내 차례', '[data-ui="폰 피드백 보기"] button:first-child'],
+  // 피드백과 기록을 읽지 못한 때 (12/28): 읽지 못함 알림도 그 화면에 오는 것만 말한다
+  ['phone-home-unread', '#/', '홈의 답할 것'],
+  ['phone-turns-unread', '#/turns', '내 차례'],
+  ['phone-feedback-turns-unread', '#/feedback', '내 차례', '[data-ui="폰 피드백 보기"] button:first-child'],
   // 저장소 쪽의 긴 파일 (12/15 피드백 21:43): 글은 아래 탭 위에서 끝나고 칸 안에서 스크롤한다
   ['phone-files', '#/r/{rid}/repo', '파일 미리 보기'],
   ['phone-knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],

@@ -25,7 +25,7 @@ import { appendOlder, olderFile } from './agentChatOlder.js'
 import { unpack } from './agentTidy.js'
 import { lastTouched } from './feedbackClaims.js'
 import { feedbackCloudTimezone } from './feedbackCloud.js'
-import { waitingOf, feedbackCardWaiting } from './chatWaiting.js'
+import { waitingOf, feedbackCardWaiting, WAITING_MAX } from './chatWaiting.js'
 import { endJobs, jobsWire } from './agentJobs.js'
 import { checksOf } from './agentCi.js'
 import { specHeld, toldAsks } from './agentWork.js'
@@ -551,13 +551,15 @@ export const rowOf = (c: Stored): ChatRow => {
   // 답하지 않은 피드백 카드(12/1, agentFeedbackCard.ts)도 사용자 차례다: 차례가 돌지 않는 대화(끝남 · 멈춤 · 오류)에서, 보관하기 전까지.
   // 새 wait 값을 만들지 않고 「에이전트가 묻고 끝냄」(asks)과 question 한 줄로 알린다: 옛 버전 기기가 모르는 값에 깨지지 않고, 멈춘 대화의 「이어 하기」도 그대로다
   const card2 = !shownWait && !c.archived && !LIVE.has(c.state) ? feedbackCardWaiting(c.items, c.rid) : undefined
-  const asks = !!card2 || (c.state === 'idle' && !c.tasks && !c.archived && toldAsks(c)) || (c.state === 'idle' && !c.tasks && agentAsks(c.items, c.prWait))
+  // 클라우드에서 도는 대화는 초안 PR에 적힌 물음만 본다 (agentCloud.ts): 앱이 대화에 적은 글의 물음표는 물음이 아니다
+  const cloudAsk = c.cloud?.state === 'working' && !c.archived ? c.cloud.news?.ask : undefined
+  const asks = c.cloud?.state === 'working' ? !!cloudAsk : !!card2 || (c.state === 'idle' && !c.tasks && !c.archived && toldAsks(c)) || (c.state === 'idle' && !c.tasks && agentAsks(c.items, c.prWait))
   const login = c.state === 'error' && !c.archived && !c.handedTo && needsLogin(lastError(c.items) ?? '')
-  const waiting = card2 ?? (shownWait || asks ? waitingOf(c.items, { wait: shownWait, asks }) : undefined)
+  const waiting = cloudAsk ? { kind: 'question' as const, text: cloudAsk.slice(0, WAITING_MAX) } : card2 ??(shownWait || asks ? waitingOf(c.items, { wait: shownWait, asks }) : undefined)
   return {
     id: c.id, rid: c.rid, title: c.title, agent: c.agent, scope: c.scope, write: c.write, state: c.state,
     mode: c.mode, model: c.model, effort: c.effort, ...(c.account && { account: c.account }), ...(c.accountBy && { accountBy: c.accountBy }), ...(c.modeBy && { modeBy: c.modeBy }), ...(c.modelBy && { modelBy: c.modelBy }), ...(c.auto && { auto: { ...c.auto } }), claims: [...c.claims], changed: [...c.changed], ...(c.isolated !== undefined && { isolated: c.isolated }), ...(c.unboxed && { unboxed: c.unboxed }), added, removed,
-    ...(shownWait && { wait: shownWait }), ...(waiting && { waiting }), archived: !!c.archived, ...(c.archiveLater && { archiveLater: true }), ...(c.main && { main: true, unopened: c.unopened }), ...(c.asked && { asked: askedRow(c.asked) }), ...(c.retired && c.rid !== CENTRAL_RID && { oldMain: true }), ...(c.branch && { branch: c.branch }), ...(c.pr && { pr: { ...c.pr } }), ...(spec && { spec }), ...(c.feedback && { feedback: c.feedback }), ...(c.handed && { handed: c.handed }), ...(c.handedTo && { handedTo: c.handedTo.id }), ...(c.bundle && { bundle: [...c.bundle] }), ...(c.record && { record: { ...c.record } }), ...(c.comment && { comment: true }), ...(c.screen && { screen: true }), ...(c.needsEdit && { needsEdit: true }), ...(c.originAsks && { originAsks: asksRow(c) }), ...(c.parent && { parent: c.parent }), ...(c.summary && { summary: c.summary }), ...(LIVE.has(c.state) && since && { since }), ...(c.merged && { merged: c.merged }), ...(c.shipped && { shipped: true }), ...(c.live && { live: true }), ...(c.tasks && { tasks: c.tasks }), ...(asks && { asks: true }), ...(login && { fix: 'login' as const }), ...(c.compacting && { compacting: true }), ...(c.draft && { draft: c.draft.slice(-MAX_TEXT) }), ...(c.debate && { debate: structuredClone(c.debate) }), ...(c.cloud && { cloud: { ...c.cloud } }), created: c.created, updated: c.updated,
+    ...(shownWait && { wait: shownWait }), ...(waiting && { waiting }), archived: !!c.archived, ...(c.archiveLater && { archiveLater: true }), ...(c.main && { main: true, unopened: c.unopened }), ...(c.asked && { asked: askedRow(c.asked) }), ...(c.retired && c.rid !== CENTRAL_RID && { oldMain: true }), ...(c.branch && { branch: c.branch }), ...(c.pr && { pr: { ...c.pr } }), ...(spec && { spec }), ...(c.feedback && { feedback: c.feedback }), ...(c.handed && { handed: c.handed }), ...(c.handedTo && { handedTo: c.handedTo.id }), ...(c.bundle && { bundle: [...c.bundle] }), ...(c.record && { record: { ...c.record } }), ...(c.comment && { comment: true }), ...(c.screen && { screen: true }), ...(c.needsEdit && { needsEdit: true }), ...(c.originAsks && { originAsks: asksRow(c) }), ...(c.parent && { parent: c.parent }), ...(c.summary && { summary: c.summary }), ...(LIVE.has(c.state) && since && { since }), ...(c.merged && { merged: c.merged }), ...(c.shipped && { shipped: true }), ...(c.live && { live: true }), ...(c.tasks && { tasks: c.tasks }), ...(asks && { asks: true }), ...(login && { fix: 'login' as const }), ...(c.compacting && { compacting: true }), ...(c.draft && { draft: c.draft.slice(-MAX_TEXT) }), ...(c.debate && { debate: structuredClone(c.debate) }), ...(c.cloud && { cloud: structuredClone(c.cloud) }), created: c.created, updated: c.updated,
   }
 }
 /** 「이 대화만」 허락한 폴더 · 사이트를 「늘 허락한 것」에 보이는 이름 */

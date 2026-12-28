@@ -52,7 +52,8 @@ code:
   - apps/server/src/cloudLink.ts
   - apps/server/src/routes/agentCloud.ts
   - apps/web/src/CloudChat.tsx
-  - apps/web/src/CloudConnect.tsx
+  - apps/server/src/cloudWatch.ts
+  - apps/server/src/cloudNews.ts
   - apps/web/src/cloudName.ts
 ---
 <!-- ko -->
@@ -96,11 +97,12 @@ code:
   - git · gh로 올리기 · PR · 합치기와 실사용 앱 서비스는 에이전트가 직접 하지 않습니다. GitHub CI가 한 번 더 돌고, 에이전트는 그 결과를 받아 다시 고칩니다. 마지막 커밋의 검사가 모두 초록이면 에이전트가 `app_merge`로 자기 PR을 squash로 합칩니다(11/19, 피드백 대화는 빼고). CI가 초록이 아니거나 main과 부딪히면 앱이 거절합니다.
   - 앱 수정 대화는 연구 프로젝트를 읽기만 합니다. 「기계 검증」의 「검사 설정」에서 수정 권한을 켠 프로젝트만, 그 검증 코드를 고칩니다. 이 컴퓨터의 `other-apps.yaml`에 다른 앱을 적어 두면 「<그 앱 이름>: 앱 수정」도 있어, 같은 길로 그 앱을 고칩니다(11/20).
 - **클라우드에서 하기**(12/27 사용자 시안 승인, 까닭은 [동시에 도는 대화와 대기](#/about/agents/run-queue)의 결정): 앱을 고치는 새 대화는 「대화 도는 곳」에서 클라우드를 골라 맡길 수 있습니다. 줄 선 대화는 「기다리는 중」 카드의 「클라우드에서 하기」로 옮깁니다. 클라우드의 대화는 이 컴퓨터의 동시 실행 수에 들지 않습니다.
-  - 지금은 Claude만 맡깁니다. Codex는 시험한 뒤에 켜고, Antigravity는 맡길 길을 찾지 못했습니다. 처음 한 번 claude.ai에서 정기 작업을 만들고, 그 API 트리거의 주소와 토큰을 연결 창에 넣습니다. 정기 작업을 만든 계정 하나의 한도를 씁니다.
+  - 지금은 Claude만 맡깁니다. Codex는 시험한 뒤에 켜고, Antigravity는 맡길 길을 찾지 못했습니다.
+  - 맡기면 앱이 터미널에 명령을 넣고, 사용자가 Enter를 누르면 Claude의 일반 클라우드 대화가 열립니다(12/28 사용자 시안 승인). 앱이 그 대화의 주소를 읽어 이은 뒤로는 앱에서 이어 말합니다. 누르기 전에는 「보낼 글 보기」로 보낼 글을 모두 보고, 「이 컴퓨터에서 하기」로 되돌립니다. 이 컴퓨터의 Claude Code 기본 로그인의 한도를 쓰고, 대화가 도는 컴퓨터의 화면에서만 맡깁니다.
   - 보내는 것은 사용자가 쓴 글과 정해 둔 지시뿐입니다. 이메일 · 열쇠 · 폴더 경로 · 연구 프로젝트의 이름이 든 글과 첨부가 있으면 보내지 않고 까닭을 적습니다. 줄 선 대화는 사용자가 직접 연 것만 옮깁니다.
-  - 앱은 GitHub에서 그 대화의 브랜치를 보고, PR의 검사가 끝나면 결과를 대화에 적고 알립니다. 검사가 30분 넘게 걸리면 PR이 온 것을 먼저 알리고, 끝나면 그 결과를 한 번 더 적습니다. 중간 과정은 「클라우드에서 보기」로 봅니다. 「결과 받지 않기」를 눌러도 클라우드의 일은 계속되므로, 멈추려면 클라우드에서 멈춥니다.
+  - 앱은 GitHub에서 그 대화의 브랜치를 보고, PR의 검사가 끝나면 결과를 대화에 적고 알립니다. 검사가 30분 넘게 걸리면 PR이 온 것을 먼저 알리고, 끝나면 그 결과를 한 번 더 적습니다. 일하는 동안에는 클라우드가 초안 PR을 먼저 열고 설명의 「진행」 칸에 한 일 · 다음 · 물어볼 것을 적습니다(12/28 사용자 시안 승인). 앱은 그 칸을 카드에 글자 그대로 보이고, 새 물음이 오면 사용자 차례로 한 번 알립니다. 답은 앱에서 이어 말합니다. 15분이 지나도 PR이 없으면 GitHub에 올릴 권한(Claude GitHub App)이 없을 수 있다고 알립니다. 자세한 과정은 「클라우드에서 보기」로 봅니다. 「결과 받지 않기」를 눌러도 클라우드의 일은 계속되므로, 멈추려면 클라우드에서 멈춥니다.
   - 「확인하고 합치기」를 누르면 이 컴퓨터의 에이전트가 그 브랜치를 받아 바뀐 코드를 확인하고, 다른 앱 수정 대화와 같은 관문으로 합칩니다. 앱은 이 컴퓨터에서 확인했거나 올린 커밋만 합칩니다.
-  - 보냈다는 답을 받지 못하면 두 번 맡기지 않으려고 다시 보내지 않습니다.
+  - 대화가 열리면 보낼 글을 지우므로, 같은 명령을 다시 눌러도 두 번 맡기지 않습니다. 앱이 주소를 읽지 못했으면 이어 말하기는 클라우드에서 하고, 결과는 PR로 그대로 받습니다.
 ### 목적
 - 연구 일과 앱 고치기를 앱 밖의 터미널로 옮기지 않고, 그 프로젝트 옆에서 에이전트에게 맡기고 결과를 받습니다.
 ### 의도
@@ -186,11 +188,12 @@ code:
   - The agent never pushes, opens or merges pull requests with git or gh, and never touches the live app service. GitHub CI runs once more and the agent fixes what it reports. When every check on the last commit is green, the agent merges its own pull request by squash with `app_merge` (11/19; not feedback conversations). The app refuses when CI is not green or there is a conflict with main.
   - An app fix only reads research projects. When another app is listed in this computer's `other-apps.yaml`, "<that app>: app fix" is also there and fixes that app the same way (11/20).
 - **Run in the cloud** (12/27, mockup approved by the user; the reason is in the decisions of [Conversations running at once and the queue](#/about/agents/run-queue)): a new conversation that fixes the app can go to a cloud picked under "Where the chat runs". A queued conversation moves with "Run in the cloud" on its "Waiting" card. Conversations in the cloud do not count toward the conversations at once on this computer.
-  - Only Claude takes work now. Codex is turned on after it is tested, and no way to hand work to Antigravity was found. Once, the user makes a routine on claude.ai and enters the address and token of its API trigger in the connection dialog. It uses the limit of the one account that made the routine.
+  - Only Claude takes work now. Codex is turned on after it is tested, and no way to hand work to Antigravity was found.
+  - The app puts a command in the terminal, and the user's Enter opens an ordinary Claude cloud conversation (12/28, mockup approved by the user). The app reads the address of that conversation, and from then on the user continues it in the app. Before Enter, "See the text to send" shows everything that will be sent, and "Run on this computer" takes it back. It uses the limit of the default Claude Code login of this computer, and works only on the screen of the computer that runs the conversation.
   - Only the text the user wrote and fixed instructions are sent. Text with an email address, a key, a folder path or a research project name, and any attachment, is not sent, and the reason shows. Only a queued conversation the user opened directly can move.
-  - The app watches the conversation's branch on GitHub. When the checks of its pull request end, the result is written in the conversation with a notification. If the checks take more than 30 minutes, the app first says that the pull request came, and writes the check result once more when they end. "Open in the cloud" shows the steps. "Do not take the result" does not stop the work in the cloud: stop it there.
+  - The app watches the conversation's branch on GitHub. When the checks of its pull request end, the result is written in the conversation with a notification. If the checks take more than 30 minutes, the app first says that the pull request came, and writes the check result once more when they end. While it works, the cloud first opens a draft pull request and writes what is done, what is next and any question in the 「진행」 (progress) section of its description (12/28, mockup approved by the user). The app shows that section on the card as plain text, and a new question becomes the user's turn with one notification. The user answers by continuing in the app. When there is no pull request after 15 minutes, the card says that permission to push to GitHub (the Claude GitHub App) may be missing. "Open in the cloud" shows the full steps. "Do not take the result" does not stop the work in the cloud: stop it there.
   - "Check and merge" lets an agent on this computer take that branch, check the changed code and merge it through the same gate as other app fixes. The app merges only a commit that was checked on or pushed from this computer.
-  - When no answer comes back after sending, it is not sent again, so that it does not run twice.
+  - The text to send is deleted once the conversation opens, so running the same command again does not hand it over twice. If the app could not read the address, the user continues in the cloud, and the result still comes back as a pull request.
 ### Purpose
 - Hand research work and app fixes to an agent next to the project, and get the results, without moving to a terminal outside the app.
 ### Intent

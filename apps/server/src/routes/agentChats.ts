@@ -2,6 +2,7 @@
 import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
+import { AppDocRetried, AppDocRetry } from '@rw/core/contract/appDocs'
 import { installedPlugins } from '../plugins/index.js'
 import { groupRoomOn, LIBRARY_RID } from '@rw/core'
 import { appActivity } from '../appActivity.js'
@@ -15,7 +16,6 @@ import { ChatUploads, CROP } from '../chatUploads.js'
 import { registerAgentRoom } from './agentRoom.js'
 import { cloudOk, registerAgentCloud } from './agentCloud.js'
 import { CloudLink, cloudPrs, sampleCloud } from '../cloudLink.js'
-import { memorySecretStore, secretStore } from '../secretStore.js'
 import { publishPaths } from '../pathsync.js'
 import { assertPrivateRemote } from '../personalRepo.js'
 import { registerAgentCentral } from './agentCentral.js'
@@ -265,6 +265,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 피드백이 기다리는 PR (명세 145). 예제 모드는 정해 둔 PR
   chats.waitPrs = ctx.opts.sandbox ? sampleWaitPrs : ctx.opts.appRepo && ghWaitPrs(ctx.opts.appRepo.root)
   chats.closePrs = ctx.opts.sandbox || !ctx.opts.appRepo ? undefined : ghClosePrs(ctx.opts.appRepo.root) // pr_close. 예제 모드는 닫지 않는다
+  chats.retryDocPr = ctx.docRetry // doc_pr_retry (routes/appDocs.ts)
   // 오래된 대화 정리 (11/16 시안 §6): 끝나고 7일 지난 대화를 보관하고 요약 · 압축한다. 1시간마다 (예제 · 시험은 돌리지 않는다)
   if (!runner) repeat(app, { name: '오래된 대화 정리', first: 5 * 60_000, every: 60 * 60_000, run: () => { chats.followState(); return chats.tidy() } })
   // 피드백 대화 돌보기 (CI 빨강 다시 보내기 · 합치기 · 반영됨 · 저절로 맡기기): 1분마다
@@ -354,9 +355,10 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
 
 
   const device = fromDevice(ctx.opts)
-  // 클라우드 (명세 154). 예제 모드는 정해 둔 연결, 시험은 이 컴퓨터의 보안 저장소 · GitHub을 쓰지 않는다
+  ctx.cloudOpened = (chat, session) => chats.cloudOpened(chat, session)
+  // 클라우드 (명세 154). 예제 모드는 로그인한 척만 하고, 시험은 GitHub을 쓰지 않는다
   registerAgentCloud(app, chats, {
-    link: ctx.opts.sandbox ? sampleCloud(registry.configDir) : new CloudLink({ configDir: registry.configDir, accounts, secrets: runner ? memorySecretStore() : secretStore(registry.configDir) }),
+    link: ctx.opts.sandbox ? sampleCloud(registry.configDir) : new CloudLink({ configDir: registry.configDir, accounts, ...(ctx.opts.appRepo && { root: ctx.opts.appRepo.root }) }),
     pr: runner || !ctx.opts.appRepo ? async () => undefined : cloudPrs(realGh, ctx.opts.appRepo.root),
     names: () => registry.list().flatMap((r) => [r.id, r.title]), device,
   })
@@ -482,6 +484,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/submit', replies(C.AppSubmitted), async (req): Promise<C.AppSubmitted> => chats.appSubmit(req.params.id, parseBody(C.AppSubmitBody, req.body)))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/sync', replies(C.AppSynced), async (req): Promise<C.AppSynced> => chats.appSync(req.params.id))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/pr-close', replies(C.PrClosed), async (req): Promise<C.PrClosed> => chats.prClose(req.params.id, parseBody(C.PrCloseBody, req.body)))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/doc-pr-retry', replies(AppDocRetried), async (req): Promise<AppDocRetried> => chats.docRetry(req.params.id, parseBody(AppDocRetry, req.body).number))
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/app/merge',replies(C.AppMerged), async (req): Promise<C.AppMerged> => {
     const m = await chats.appMerge(req.params.id)
     // 이 앱을 고친 대화면: 합친 커밋이 도는 앱에 들어 있는지와 도는 앱의 버전 한 줄을 함께 답한다 (11/29: 합쳤어도 다시 시작하기 전에는 옛 버전이 돈다).

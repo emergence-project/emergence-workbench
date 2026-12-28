@@ -1,23 +1,29 @@
 /**
  * 앱 고치기 대화를 클라우드에서 돌리기 (명세 154): 사용자가 새 대화의 「대화 도는 곳」이나 줄 선 대화의 카드에서 고른 것만 보낸다.
  * - 보내는 것은 사용자가 쓴 글과 정해 둔 지시뿐이다. 이메일 · 열쇠 · 폴더 경로 · 연구 프로젝트의 이름이 든 글과 첨부는 보내지 않는다 (cloudLink.ts privateIn).
+ * - 여는 것은 사용자다: 앱은 터미널에 넣을 명령을 만들고(cloudLink.ts), 사용자가 Enter를 누르면 일반 클라우드 대화가 열린다. 앱이 저절로 여는 공식 길은 없다.
  * - 도는 동안 이 컴퓨터의 차례는 돌지 않는다: 대화의 상태는 idle이고 cloud 칸이 지금을 적는다. 그래서 동시 실행 수에 들지 않는다.
- * - 결과는 정해 준 브랜치의 PR로 받는다. 클라우드의 대화를 읽거나 멈추는 공식 길이 없어 1분마다 GitHub을 본다.
+ * - 결과는 정해 준 브랜치의 PR로 받는다. 클라우드의 대화를 읽거나 멈추는 공식 길이 없어 1분마다 GitHub을 본다. 일하는 동안은 초안 PR이고, 그 설명의 「진행」 칸을 카드에 보인다 (cloudNews.ts).
  * - 합치기는 새 길을 만들지 않는다: 「확인하고 합치기」를 누르면 그 브랜치를 이어받은 작업 폴더(appTake.ts)에서 이 컴퓨터의 에이전트가 확인하고, 지금의 app_merge와 그 관문을 지난다.
  */
 import { APP_RID, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
-import type { CloudCardBody, CloudKind } from '@rw/core/contract/agentCloud'
+import { CLOUD_STATES, type CloudCardBody, type CloudKind, type CloudSend } from '@rw/core/contract/agentCloud'
 import { clip } from './agentPolicy.js'
 import { promptOf } from './agentPrompts.js'
 import { MAX_TEXT, now, type SendBody, type Stored } from './agentChatsBase.js'
 import { RoomChats } from './agentRoom.js'
-import { CloudError, privateIn, type CloudLink, type CloudPr } from './cloudLink.js'
+import { privateIn, type CloudLink, type CloudPr } from './cloudLink.js'
+import { NEWS_HEAD, newsOf, withoutNews } from './cloudNews.js'
 import { t } from './i18n.js'
 import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
 
 /** 서버만 아는 것 (화면에 보내지 않는다). head · seen = PR의 마지막 커밋과 그것을 처음 본 때, told = 결과로 알린 커밋, open = 그 커밋을 CI가 끝나기 전에 알렸다: 끝나면 결과를 한 번 더 알린다 */
-export interface CloudRun { branch: string; session?: string; head?: string; seen?: string; told?: string; open?: true }
+// draft = 초안 PR로 일하는 중, asked = 이미 알린 물음, answered = 사용자가 이어 말해 답한 물음(PR의 글이 바뀔 때까지 다시 보이지 않는다)
+export interface CloudRun { branch: string; session?: string; head?: string; seen?: string; told?: string; open?: true; draft?: true; asked?: string; answered?: string }
+
+/** 클라우드에 맡긴 채 결과를 기다리는 상태. enter도 넣는다: 앱이 주소를 읽지 못했어도 PR은 온다 */
+const AWAY = ['enter', 'working', 'ready']
 
 /** 처음 세 시간은 1분마다, 그 뒤에는 10분마다 PR을 본다 */
 const BUSY_MS = 3 * 60 * 60_000
@@ -33,11 +39,13 @@ export function cloudPrompt(branch: string, task: string): string {
   return [
     'You change this repository (Emergence Workbench) on your own in a cloud environment. Read AGENTS.md and .agents/rules/ first and follow them. The app tools they name (app_submit, app_merge, workbench MCP) are not available here: use git and the GitHub REST API instead.',
     `- Work only on the branch \`${branch}\`, made from origin/main. Push only that branch.`,
-    '- When the work is done and checked, open one pull request from it to main, with a Korean title and a body that follows .github/PULL_REQUEST_TEMPLATE.md. Say in the body what you could not check.',
+    '- Before you change anything, push an empty commit on that branch and open one draft pull request from it to main with a Korean title. If the push is refused, stop and say why. The user follows your work only through this pull request.',
+    `- While you work, keep this section at the top of the pull request body and edit it after each step. One short Korean sentence per line, 「없음」 when there is nothing:\n  ${NEWS_HEAD}\n  - 한 일: what you finished\n  - 다음: what you do next\n  - 물어볼 것: a question only the user can decide. Go on with what does not depend on it. The answer comes as a message here: then set the line back to 「없음」.`,
+    `- When the work is done and checked, replace the body with one that follows .github/PULL_REQUEST_TEMPLATE.md, without the ${NEWS_HEAD} section, and say in it what you could not check. Then mark the pull request ready for review. If you cannot mark it ready, keep it a draft and add at the top a section ${NEWS_HEAD} with the one line 「- 상태: 끝」.`,
     '- Do not merge any pull request, do not enable auto-merge, and do not change other branches, pull requests, issues or repository settings. An agent on the user\'s computer checks your change and merges it.',
-    '- Run `pnpm install --frozen-lockfile`, `pnpm type-check` and the tests of what you changed before you open the pull request. If a check in CI fails, fix it on the same branch.',
+    '- Run `pnpm install --frozen-lockfile`, `pnpm type-check` and the tests of what you changed before you mark the pull request ready. If a check in CI fails, fix it on the same branch.',
     '- The repository is public. Do not write personal emails, names of people or research projects, local paths, keys or a link to this session in commits, files or the pull request. If the commit email is not a noreply address, stop and say so.',
-    '- If the task needs a decision from the user, or a file that .agents/rules/development.md says is never changed without permission, do not guess: stop and say what is needed.',
+    '- If the task needs a decision from the user, or a file that .agents/rules/development.md says is never changed without permission, do not guess: write what is needed on the 「물어볼 것」 line.',
     '',
     'The task, as the user wrote it:',
     task,
@@ -72,17 +80,16 @@ export class CloudChats extends RoomChats {
 
   constructor(...a: ConstructorParameters<typeof RoomChats>) {
     super(...a)
-    // 보내는 도중에 앱이 꺼졌다: 갔는지 모르므로 다시 보내지 않는다
-    for (const c of this.chats.values()) if (c.cloud?.state === 'sending') { c.cloud.state = 'unsure'; this.write(c) }
+    // 앞 판의 상태(보내는 중 · 모름 · 보내지 못함)는 지금 없다
+    for (const c of this.chats.values()) if (c.cloud && !CLOUD_STATES.some((s) => s === c.cloud?.state)) { c.cloud.state = 'dropped'; this.write(c) }
   }
 
-  /** 클라우드에 맡긴 채 결과를 기다리는 대화 */
-  private away(c: Stored): boolean { return !!c.cloud && ['sending', 'unsure', 'working', 'ready'].includes(c.cloud.state) }
+  private away(c: Stored): boolean { return !!c.cloud && AWAY.includes(c.cloud.state) }
   /** 사용자가 이 대화에 쓴 글 (앱이 보낸 말은 뺀다) */
   private taskOf(c: Stored): string { return c.items.flatMap((it) => (it.kind === 'user' && !it.nudge && !it.resumed ? [it.text] : [])).join('\n\n') }
 
   private mustSend(kind: CloudKind, text: string, extra: boolean): void {
-    if (!this.clouds?.ready(kind) || !this.cloudPr || !this.deps.app?.open) throw new WorkbenchError(409, t(`${cloudName(kind)}가 연결되어 있지 않습니다`, `${cloudName(kind)} is not connected`))
+    if (!this.clouds?.ready(kind) || !this.cloudPr || !this.deps.app?.open) throw new WorkbenchError(409, t(`지금은 ${cloudName(kind)}에 맡길 수 없습니다`, `${cloudName(kind)} is not available now`))
     if (extra) throw new WorkbenchError(400, t('클라우드에는 글만 보냅니다. 첨부를 빼고 보내거나 이 컴퓨터에서 하세요', 'Only text goes to the cloud. Remove the attachments or run it on this computer'))
     if (!text.trim()) throw new WorkbenchError(400, t('맡길 일을 글로 쓰세요', 'Write what to do'))
     const found = privateIn(text, this.privateNames())
@@ -103,6 +110,7 @@ export class CloudChats extends RoomChats {
   async cloudCard(id: string, b: CloudCardBody): Promise<Chat> {
     const c = this.must(id)
     if (b.answer === 'start') return this.moveToCloud(c, b.kind)
+    if (b.answer === 'here') return this.runHere(c)
     if (b.answer === 'drop') {
       if (!this.away(c) || this.bringing.has(id)) throw new WorkbenchError(409, t('클라우드에 맡긴 일이 없습니다', 'Nothing is running in the cloud'))
       this.letGo(c)
@@ -126,34 +134,48 @@ export class CloudChats extends RoomChats {
     return this.sendOut(c, kind)
   }
 
-  /** 보낸다. 보내기 전에 「보내는 중」을 적어, 그 사이 앱이 꺼져도 두 번 보내지 않는다 */
+  /** 보낼 글을 두고 사용자의 Enter를 기다린다 */
   private sendOut(c: Stored, kind: CloudKind): Chat {
-    c.cloud = { kind, state: 'sending', since: now() }
-    c.cloudRun = { branch: `claude/cloud-${c.id}` }
+    const branch = `claude/cloud-${c.id}`
+    this.clouds!.prepare(c.id, cloudPrompt(branch, this.taskOf(c)))
+    c.cloud = { kind, state: 'enter', since: now() }
+    c.cloudRun = { branch }
     this.touch(c)
-    void this.fire(c, kind, cloudPrompt(c.cloudRun.branch, this.taskOf(c)))
     return this.get(c.id)
   }
 
-  private async fire(c: Stored, kind: CloudKind, text: string): Promise<void> {
-    try {
-      const s = await this.clouds!.start(kind, text)
-      if (!c.cloud || !c.cloudRun) return
-      if (s.id) c.cloudRun.session = s.id
-      if (s.url) c.cloud.url = s.url
-      // 보내는 사이에 「결과 받지 않기」를 눌렀으면 그대로 둔다
-      if (c.cloud.state === 'sending') c.cloud.state = 'working'
-    } catch (e) {
-      if (!c.cloud || c.cloud.state !== 'sending') return
-      const why = e instanceof CloudError ? e.message : t('알 수 없는 오류입니다', 'Unknown error')
-      const sent = !(e instanceof CloudError) || e.sent
-      c.cloud.state = sent ? 'unsure' : 'failed'
-      if (!sent) c.state = 'error'
-      c.items.push({ kind: 'error', at: now(), text: sent
-        ? t(`${why}. 보냈는지 알 수 없어 다시 보내지 않습니다. 갔으면 여기에 결과가 옵니다`, `${why}. It is not known whether it was sent, so it is not sent again. If it was, the result comes here`)
-        : t(`${cloudName(kind)}로 보내지 못했습니다: ${why}. 「이어 하기」를 누르면 이 컴퓨터에서 합니다`, `Not sent to ${cloudName(kind)}: ${why}. Press Continue to run it on this computer`) })
-    }
-    if (this.chats.get(c.id) === c) this.touch(c)
+  /** Enter를 기다리는 대화의 명령과 보낼 글 (화면이 터미널에 넣고, 「보낼 글 보기」로 보인다) */
+  cloudSend(id: string): CloudSend {
+    const send = this.must(id).cloud?.state === 'enter' ? this.clouds?.sendOf(id) : undefined
+    if (!send) throw new WorkbenchError(409, t('보낼 것이 없습니다', 'There is nothing to send'))
+    return send
+  }
+
+  /** 터미널에서 그 대화의 클라우드 대화가 열렸다 (routes/terminal.ts). 앱이 넣은 명령의 셸에서만 온다 */
+  cloudOpened(id: string, session: string): void {
+    const c = this.chats.get(id)
+    if (!c?.cloud || !c.cloudRun || c.cloudRun.session || !this.away(c)) return
+    c.cloudRun.session = session
+    c.cloud.url = `https://claude.ai/code/${session}`
+    if (c.cloud.state === 'enter') Object.assign(c.cloud, { state: 'working', since: now() })
+    this.clouds?.clear(id)
+    this.touch(c)
+  }
+
+  /** Enter를 누르기 전에 마음을 바꿨다: 쓴 글 그대로 이 컴퓨터에서 평소의 첫 차례로 시작한다 */
+  private runHere(c: Stored): Chat {
+    if (c.cloud?.state !== 'enter') throw new WorkbenchError(409, t('이미 클라우드에서 열렸습니다', 'It is already open in the cloud'))
+    const m: SendBody = { text: this.taskOf(c), typed: true }
+    this.clouds?.clear(c.id)
+    delete c.cloud
+    delete c.cloudRun
+    c.items = c.items.filter((it) => it.kind !== 'user') // send가 같은 글을 다시 적는다
+    return super.send(c.id, m)
+  }
+
+  override remove(id: string): void {
+    super.remove(id)
+    this.clouds?.clear(id)
   }
 
   override send(id: string, m: SendBody, prompt?: string): Chat {
@@ -175,10 +197,15 @@ export class CloudChats extends RoomChats {
     const kind = c.cloud!.kind, session = c.cloudRun?.session
     if (!m.typed || m.app) throw new WorkbenchError(409, t('클라우드에서 도는 대화라 사용자만 이어 말할 수 있습니다', 'This conversation runs in the cloud, so only the user can continue it'))
     if (this.bringing.has(c.id)) throw new WorkbenchError(409, t('이 컴퓨터로 가져오는 중입니다. 잠시 뒤 다시 보내세요', 'It is being brought to this computer. Send it again in a moment'))
+    if (c.cloud!.state === 'enter') throw new WorkbenchError(409, t('아직 클라우드 대화가 열리지 않았습니다. 터미널에서 Enter를 누른 뒤 이어 말하세요', 'The cloud conversation is not open yet. Press Enter in the terminal, then continue'))
     if (!session) throw new WorkbenchError(409, t('클라우드의 대화 번호를 몰라 앱에서 이어 말할 수 없습니다. 클라우드에서 이어 말하세요', 'The cloud session is not known, so continue it in the cloud'))
     this.mustSend(kind, m.text, !!m.attach?.length || !!m.images?.length)
+    // 물음에 답한 것으로 본다: 클라우드가 PR의 글을 고칠 때까지 같은 물음을 다시 보이지 않는다
+    const ask = c.cloud!.news?.ask
+    if (ask) { delete c.cloud!.news!.ask; c.cloudRun!.answered = ask }
     this.push(c, { kind: 'user', at: now(), text: m.text })
     void this.clouds!.say(kind, session, m.text).catch((e: unknown) => {
+      if (ask && c.cloudRun?.answered === ask) delete c.cloudRun.answered // 전하지 못했다: 다음에 볼 때 다시 보인다
       if (this.chats.get(c.id) === c) this.push(c, { kind: 'error', at: now(), text: e instanceof Error ? e.message : String(e) })
     })
     return this.get(c.id)
@@ -206,29 +233,52 @@ export class CloudChats extends RoomChats {
   async tickCloud(at = Date.now()): Promise<void> {
     if (!this.cloudPr) return
     for (const c of [...this.chats.values()]) {
-      if (!c.cloud || !c.cloudRun || c.archived || this.bringing.has(c.id) || !['unsure', 'working', 'ready'].includes(c.cloud.state)) continue
+      if (!c.cloud || !c.cloudRun || c.archived || this.bringing.has(c.id) || !this.away(c)) continue
       if (at - Date.parse(c.cloud.since) > BUSY_MS && at - (this.cloudAsked.get(c.id) ?? 0) < SLOW_MS) continue
       this.cloudAsked.set(c.id, at)
       let pr: CloudPr | undefined
       try { pr = await this.cloudPr(c.cloudRun.branch) } catch { continue } // gh 오류는 다음 차례에
       // 묻는 사이에 누른 것(받지 않기 · 확인하기 · 지우기)이 앞선다
-      if (pr && this.chats.get(c.id) === c && !this.bringing.has(c.id) && ['unsure', 'working', 'ready'].includes(c.cloud.state)) this.cameBack(c, pr, at)
+      if (pr && this.chats.get(c.id) === c && !this.bringing.has(c.id) && this.away(c)) this.cameBack(c, pr, at)
     }
     for (const id of [...this.cloudAsked.keys()]) { const c = this.chats.get(id); if (!c || !this.away(c)) this.cloudAsked.delete(id) }
   }
 
   /** 클라우드의 PR을 이 대화의 것으로 보지 않는다: 이 컴퓨터에서 다시 하면 새 PR을 연다 */
   private letGo(c: Stored): void {
+    this.clouds?.clear(c.id)
     c.cloud!.state = 'dropped'
+    delete c.cloud!.news
     c.state = 'stopped'
     delete c.pr; delete c.ci; delete c.ciSince; delete c.ciFailed
   }
 
+  /** 초안 PR로 일하는 중이면 그 소식을 적고 true. 물음은 새것만 한 번 대화에 적어 알린다 */
+  private working(c: Stored, pr: CloudPr): boolean {
+    const cloud = c.cloud!, run = c.cloudRun!, { news, over } = newsOf(pr.body)
+    if (!pr.draft || over || pr.state !== 'OPEN') {
+      delete cloud.news; delete run.asked; delete run.answered
+      if (run.draft) { delete run.draft; delete run.seen } // CI를 기다리는 시간은 초안을 푼 때부터 센다
+      return false
+    }
+    run.draft = true
+    cloud.state = 'working'
+    if (news.ask !== run.answered) delete run.answered; else delete news.ask
+    if (news.ask && news.ask !== run.asked) {
+      const plain = news.ask.replace(/[[<]/g, '\\$&') // 바깥에서 온 글이다: 링크 · 그림이 되지 않게
+      c.items.push({ kind: 'text', at: now(), text: t(`${cloudName(cloud.kind)}가 묻습니다: ${plain}`, `${cloudName(cloud.kind)} asks: ${plain}`) })
+      run.asked = news.ask
+    } else if (!news.ask && !run.answered) delete run.asked
+    if (Object.keys(news).length) cloud.news = news; else delete cloud.news
+    return true
+  }
+
   private cameBack(c: Stored, pr: CloudPr, at: number): void {
     const cloud = c.cloud!, run = c.cloudRun!, name = cloudName(cloud.kind), link = `[#${pr.number}](${pr.url})`
-    const state = () => JSON.stringify([c.pr, c.ci, c.ciFailed, cloud.state, run])
-    const was = state(), seen = run.head === pr.head && run.seen ? run.seen : new Date(at).toISOString()
+    const state = () => JSON.stringify([c.pr, c.ci, c.ciFailed, cloud.state, cloud.news, run])
+    const was = state(), working = this.working(c, pr), seen = run.head === pr.head && run.seen ? run.seen : new Date(at).toISOString()
     c.pr = { number: pr.number, url: pr.url }
+    if (cloud.state === 'enter') this.clouds?.clear(c.id) // 주소는 읽지 못했지만 이미 열려 일했다
     if (run.head !== pr.head) delete c.ciSince
     run.head = pr.head
     run.seen = seen
@@ -248,15 +298,17 @@ export class CloudChats extends RoomChats {
       const ended = pr.ci === 'passed' || pr.ci === 'failed', settled = ended || at - Date.parse(seen) > CI_WAIT_MS
       const ci = pr.ci === 'passed' ? t('CI가 모두 통과했습니다.', 'All checks passed.') : pr.ci === 'failed' ? t(`CI가 실패했습니다: ${pr.failed.join(' · ')}`, `Checks failed: ${pr.failed.join(', ')}`) : t('CI는 아직 끝나지 않았습니다.', 'The checks are not done yet.')
       // 알린 뒤에 새 커밋이 왔으면 클라우드가 아직 고치는 중이다: CI가 끝나면 다시 알린다
-      if (run.told !== pr.head) cloud.state = settled ? 'ready' : 'working'
-      if (run.told === pr.head && run.open && ended) {
+      if (!working) cloud.state = settled || run.told === pr.head ? 'ready' : 'working'
+      if (working) {
+        // 초안은 아직 결과가 아니다: 알리지 않는다
+      } else if (run.told === pr.head && run.open && ended) {
         delete run.open
         c.items.push({ kind: 'text', at: now(), text: `PR ${link}: ${ci}` })
       } else if (run.told !== pr.head && settled) {
-        const again = run.told !== undefined
+        const again = run.told !== undefined, body = withoutNews(pr.body)
         run.told = pr.head
         if (ended) delete run.open; else run.open = true
-        c.items.push({ kind: 'text', at: now(), text: `${again ? t(`${name}가 PR ${link}에 새 커밋을 올렸습니다.`, `${name} pushed new commits to pull request ${link}.`) : t(`${name}가 PR ${link}를 열었습니다.`, `${name} opened pull request ${link}.`)} ${ci}${!again && pr.body.trim() ? `\n\n## ${t('PR 설명', 'Description')}\n${clip(pr.body.trim(), MAX_TEXT - 500)}` : ''}` })
+        c.items.push({ kind: 'text', at: now(), text: `${again ? t(`${name}가 PR ${link}에 새 커밋을 올렸습니다.`, `${name} pushed new commits to pull request ${link}.`) : t(`${name}가 PR ${link}를 열었습니다.`, `${name} opened pull request ${link}.`)} ${ci}${!again && body ? `\n\n## ${t('PR 설명', 'Description')}\n${clip(body, MAX_TEXT - 500)}` : ''}` })
       }
     }
     if (was !== state()) this.touch(c)

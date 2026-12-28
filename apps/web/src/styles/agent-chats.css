@@ -296,12 +296,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-pop-menu button { align-items: flex-start; }
 .ac-pop-menu button:disabled { color: var(--text-3); cursor: default; background: transparent; }
 .ac-pop-h { padding: var(--sp-1) 10px 2px; font-size: var(--fs-2xs); color: var(--text-3); }
-/* 메뉴의 클라우드 묶음과 연결 창 (12/27, 명세 154) */
-.ac-cloud-h { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+/* 메뉴의 클라우드 묶음과 「보낼 글 보기」 창 (12/27, 명세 154) */
 .ac-cloud-h.divided { margin-top: 6px; border-top: 1px solid var(--line); padding-top: var(--sp-2); }
-.ac-pop-menu .ac-cloud-h button { flex: none; width: auto; padding: 0 var(--sp-1); font-size: var(--fs-2xs); color: var(--text-2); }
 .ac-pop-what .ag-name { display: inline-flex; align-items: center; gap: var(--sp-1); }
-.ac-cloud-steps { margin: 0; padding-left: 1.4em; display: grid; gap: var(--sp-1); font-size: var(--fs-sm); }
+.ac-cloud-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: inherit; font-size: var(--fs-sm); line-height: 1.55; }
 .ac-pop-check { flex: none; width: 14px; display: inline-flex; color: var(--text); }
 .ac-pop-check svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .ac-pop-what { display: flex; flex-direction: column; gap: 1px; min-width: 0; }

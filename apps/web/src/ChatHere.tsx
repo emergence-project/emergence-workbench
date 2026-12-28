@@ -7,7 +7,6 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { devicesApi, type CloudKind } from './api'
 import { CloudItems, useCloudAway, useClouds } from './CloudChat'
-import { CloudConnect } from './CloudConnect'
 import { cloudName } from './cloudName'
 import { PopButton } from './parts/PopButton'
 import { readOnlyText } from './DeviceList'
@@ -35,7 +34,6 @@ export function useChatHere() {
 export function ChatPlaceChip({ h, cloudOk = false }: { h: ReturnType<typeof useChatHere>; cloudOk?: boolean }) {
   const clouds = useClouds(h.here, cloudOk)
   const away = useCloudAway(h.here)
-  const [connecting, setConnecting] = useState(false)
   const withCloud = cloudOk && clouds.length > 0
   if (!h.show && !withCloud) return null
   // 서버를 고를 수 없는 까닭 (닿지 않음 · 읽기만): 서버 항목의 설명과 단추 툴팁에 적는다
@@ -48,7 +46,7 @@ export function ChatPlaceChip({ h, cloudOk = false }: { h: ReturnType<typeof use
     [true, t(HERE.ko, HERE.En), t(`${HERE.ko}의 계정 · 폴더로, ${HERE.ko}에서만 이어 씁니다`, `Uses the accounts and folders of ${HERE.en}; continue it on ${HERE.en} only`)],
   ] : [[h.here, t(HERE.ko, HERE.En), t(`${HERE.ko}의 계정과 폴더로 돌립니다`, `Uses the accounts and folders of ${HERE.en}`)]]
   const warn = !!why && !cloud
-  return (<>
+  return (
     <PopButton ui="대화 도는 곳 고르기" wide tip={(!cloud && why) || t(`대화 도는 곳: ${name}`, `Where the conversation runs: ${name}`)}
       label={<><span className="ac-pop-ico" aria-hidden>{cloud ? Icon.cloud : Icon.server}</span><span className={`ac-pop-text${warn ? ' error-text' : ''}`}>{name} ▾</span></>}>
       {(close) => <>
@@ -62,9 +60,8 @@ export function ChatPlaceChip({ h, cloudOk = false }: { h: ReturnType<typeof use
             </button>
           )
         })}
-        {withCloud && <CloudItems clouds={clouds} on={cloud} away={away} divided onPick={(k) => { close(); h.setCloud(k) }} onConnect={() => { close(); setConnecting(true) }} />}
+        {withCloud && <CloudItems clouds={clouds} on={cloud} away={away} divided onPick={(k) => { close(); h.setCloud(k) }} />}
       </>}
     </PopButton>
-    {connecting && <CloudConnect here={h.here} linked={clouds.some((c) => c.kind === 'claude' && c.state === 'ready')} onClose={() => setConnecting(false)} />}
-  </>)
+  )
 }
