@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { specLinkOf } from './contract/agentWork.js'
-import { branchAgent, changedAfterApproval, readSpecDoc, specApproval, okKey, type SpecPr } from './spec-doc.mjs'
+import { branchAgent, changedAfterApproval, readSpecDoc, REPORT_PARTS, specApproval, okKey, type SpecPr } from './spec-doc.mjs'
 import { realFrom } from './spec-evidence.mjs'
 import { linkSpecPrs } from './spec-progress.mjs'
 
@@ -105,6 +105,15 @@ describe('승인', () => {
   it('승인 전이라는 말, 날짜 없는 말, 코드 울타리 안의 보기는 승인이 아니다', () => {
     for (const a of ['승인 전 (12/24)', '(승인 전)', '아직. 12/24에 묻는다', '미승인 2026-12-24', '사용자가 좋다고 했다', '(설명이다)']) expect(specApproval(doc({ approval: a })).approved, a).toBe(false)
     expect(specApproval('# a\n```\n**승인.** 2026-12-24\n```\n').approved).toBe(false)
+  })
+  it('「없음」으로 시작하면 뒤에 날짜가 있어도 승인이 아니다', () => {
+    for (const a of ['없음', '없음. 2026-12-28 초안을 쓴다.', '- 없음 (12/28 초안)', '(없음. 2026-12-28 초안)', '(없음)\n2026-12-28 초안을 쓴다.']) expect(specApproval(doc({ approval: a })), a).toEqual({ approved: false, date: null })
+    const report = (approval: string) => `# 200 보기\n\n## 승인할 내용\n\n${REPORT_PARTS.map((n, i) => `## ${i + 1}. ${n}\n\n${n === '승인' ? approval : '글이다.'}\n`).join('\n')}`
+    expect(readSpecDoc(report('없음. 2026-12-28 초안을 쓴다.'), { file })).toMatchObject({ state: '작성 중', approved: false, approvedOn: null })
+    expect(readSpecDoc(report('2026-12-28 「승인」'), { file })).toMatchObject({ approved: true, approvedOn: '2026-12-28' })
+    // 첫 글에 「없음」이 들어 있기만 한 승인은 그대로 승인이다
+    expect(specApproval(doc({ approval: '2026-12-28 「승인」. 고칠 것 없음.' })).approved).toBe(true)
+    expect(specApproval(doc({ approval: '(이력 없음)\n2026-12-28 「승인」' })).approved).toBe(true)
   })
   it('괄호로만 된 설명 줄은 건너뛰고, 해가 없는 날짜는 고친 날에 가까운 해로 읽는다', () => {
     expect(specApproval(doc({ approval: '(이력이다.)\n- 2026-12-16 「가자」' })).date).toBe('2026-12-16')

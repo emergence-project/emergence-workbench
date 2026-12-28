@@ -96,15 +96,15 @@ function afterApproval(body) {
 }
 
 /**
- * 승인: 「승인」 칸의 머리 뒤 첫 글에 승인한 날짜가 있고 「승인 전」 · 「미승인」 · 「아직」으로 시작하지 않는다.
+ * 승인: 「승인」 칸의 머리 뒤 첫 글에 승인한 날짜가 있고 「승인 전」 · 「미승인」 · 「아직」 · 「없음」으로 시작하지 않는다 (양식은 적을 것이 없는 칸에 「없음」을 적게 한다).
  * 날짜가 없으면 승인 전으로 본다: 모르는 말을 승인으로 보이지 않게. 「견줌:」 줄은 다른 에이전트가 견준 결과라 승인으로 읽지 않는다
  * 줄 전체가 괄호인 설명은 건너뛴다(날짜가 있거나 승인 전이라는 말이면 읽는다).
  */
 export function specApproval(text, updated = null) {
   const after = afterApproval(specFrontMatter(text).body) ?? ''
   const first = after.split('\n').map((l) => l.trim())
-    .find((l) => l && !/^[-*_(\s]*견줌:/.test(l) && !(/^\([^()]*\)$/.test(l) && !/\d{1,2}\/\d{1,2}|\d{4}-\d{2}|승인 전|미승인|아직/.test(l))) ?? ''
-  const ok = /\d{4}-\d{2}-\d{2}|\b\d{1,2}\/\d{1,2}\b/.test(first) && !/^(?:#|\*\*(?!\d)|[-*_(\s]*(?:승인 전|미승인|아직))/.test(first)
+    .find((l) => l && !/^[-*_(\s]*견줌:/.test(l) && !(/^\([^()]*\)$/.test(l) && !/\d{1,2}\/\d{1,2}|\d{4}-\d{2}|승인 전|미승인|아직|^\(\s*없음/.test(l))) ?? ''
+  const ok = /\d{4}-\d{2}-\d{2}|\b\d{1,2}\/\d{1,2}\b/.test(first) && !/^(?:#|\*\*(?!\d)|[-*_(\s]*(?:승인 전|미승인|아직|없음))/.test(first)
   return { approved: ok, date: ok ? dateIn(first, updated) : null }
 }
 
