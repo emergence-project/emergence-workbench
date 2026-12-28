@@ -41,6 +41,11 @@ describe('줄 선 지시의 차례 (turnOf)', () => {
     expect(turnOf([{ prompt: 'a' }, { prompt: '/context' }, { prompt: 'b' }])).toMatchObject({ prompt: 'a', rest: [{ prompt: '/context' }, { prompt: 'b' }] })
     expect(turnOf([{ prompt: '/compactly' }, { prompt: 'b' }]).rest).toEqual([])
   })
+  it('기록에 단 글(apart)도 홀로 한 차례 (12/28)', () => {
+    const one = { prompt: 'm1', apart: true as const }, two = { prompt: 'm2', apart: true as const }
+    expect(turnOf([one, two, { prompt: 'b' }])).toMatchObject({ prompt: 'm1', rest: [two, { prompt: 'b' }] })
+    expect(turnOf([{ prompt: 'a' }, { prompt: 'b' }, one])).toMatchObject({ prompt: 'a\n\nb', rest: [one] })
+  })
   it('Codex · Gemini 대화에 입력란이 보낸 /compact · /context는 까닭과 함께 거절한다', () => {
     expect(() => refuseCommand('codex', ' /compact ')).toThrow(/Claude/)
     expect(() => refuseCommand('gemini', '/context')).toThrow(/Claude/)

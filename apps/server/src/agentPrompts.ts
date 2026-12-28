@@ -256,11 +256,12 @@ function hubLines(o: Brief): BriefLine[] {
 export const CC_COMMAND = /^\/(compact|context)(\s|$)/
 // 입력란의 명령을 명령으로 넘기기 (12/2 피드백 19:24: 중앙에서 /compact가 글로 갔다). Claude Code는 말 전체가 명령일 때만 명령으로 읽는다:
 // 다른 지시와 이어 붙이거나 앞에 무엇을 붙이면 에이전트에게 글로 간다
-type Queued = { prompt: string; images?: ImageIn[]; typed?: true }
+/** apart = 명령처럼 홀로 한 차례: 기록에 단 글. 그 차례의 답이 그 기록에 달린다 (agentOriginAsks.ts) */
+type Queued = { prompt: string; images?: ImageIn[]; typed?: true; apart?: true }
 
-/** 줄 선 지시 가운데 이번 차례에 함께 넘길 앞쪽: 명령은 홀로 한 차례, 그 앞의 지시들은 함께. rest = 그 차례가 끝난 뒤에 넘길 것 */
+/** 줄 선 지시 가운데 이번 차례에 함께 넘길 앞쪽: 명령과 apart는 홀로 한 차례, 그 앞의 지시들은 함께. rest = 그 차례가 끝난 뒤에 넘길 것 */
 export function turnOf(queued: readonly Queued[]): { prompt: string; images: ImageIn[]; typed: boolean; rest: Queued[] } {
-  const i = queued.findIndex((p) => CC_COMMAND.test(p.prompt.trim()))
+  const i = queued.findIndex((p) => p.apart || CC_COMMAND.test(p.prompt.trim()))
   const now = i < 0 ? [...queued] : queued.slice(0, Math.max(1, i))
   return { prompt: now.map((p) => p.prompt).join('\n\n'), images: now.flatMap((p) => p.images ?? []).slice(0, 4), typed: now.some((p) => p.typed), rest: queued.slice(now.length) }
 }

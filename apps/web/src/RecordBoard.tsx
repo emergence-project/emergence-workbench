@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { RecordHeadSlot } from './recordHeadSlot'
-import { originWorks, useOriginOf } from './recordOrigin'
+import { originState, useOriginOf } from './recordOrigin'
 import { unsentReplies } from './RecordThread'
 import { agentChatsApi, type CommentEntry, type CommentFile, type RecordFile } from './api'
 import { asking, askKey, useAskTick } from './Comments'
@@ -110,7 +110,7 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   useAskTick()
   const chats = useQuery({ queryKey: qk.agentChatList(rid), queryFn: () => agentChatsApi.list(rid) }).data?.chats
   const originOf = useOriginOf(useMemo(() => files.flatMap((f) => f.comments), [files]))
-  const working = ({ file, c }: RecordAt) => asking.has(askKey(rid, file.target, c.id)) || originWorks(c, originOf(c)) || liveChat(chats?.find((x) => x.record?.target === file.target && x.record.id === c.id))
+  const working = ({ file, c }: RecordAt) => asking.has(askKey(rid, file.target, c.id)) || originState(rid, file.target, c, originOf(c)) === 'works' || liveChat(chats?.find((x) => x.record?.target === file.target && x.record.id === c.id))
   const { setPlace } = state
   // 받은 목록에 없는 곳은 모든 노트로 본다
   const place = wide && isRecordPlace(files, state.place) ? state.place : null

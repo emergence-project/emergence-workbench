@@ -8,7 +8,7 @@ import { fixPrompt } from '../recordFix.js'
 import { archivePlan, tidyHint } from '../recordArchive.js'
 import * as C from '@rw/core/contract/comments'
 import { calledAgent, LIBRARY_RID, memoWaits } from '@rw/core'
-import { originChat, originMessage } from '../recordOrigin.js'
+import { agentAnswers, originChat, originMessage } from '../recordOrigin.js'
 import { parseBody, replies } from '../contract.js'
 import { forgetRecordsOutside } from '../commentsRead.js'
 import { addComment, classifyComments, isAgentKind, isUserTurnRecord, lastAnsweringAgent, commentSourceFile, checkTextEditable, deleteComment, listComments, listRecords, pendingQuestions, readComments, updateComment } from '../comments.js'
@@ -231,7 +231,7 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
   function toOrigin(rid: string, f: C.CommentFile, q: C.CommentEntry, text: string): boolean {
     const chats = ctx.agentChats, origin = originChat(chats, q)
     if (!chats || !origin || chats.recordChat(rid, f.target, q.id)) return false
-    try { chats.fromRecord(origin.id, { rid, target: f.target, id: q.id }, originMessage(origin, rid, f, q, text)); return true } catch (e) {
+    try { chats.fromRecord(origin.id, { rid, target: f.target, id: q.id, seen: agentAnswers(q) },originMessage(origin, rid, f, q, text)); return true } catch (e) {
       app.log.warn(e, '기록에 단 글을 그 기록을 쓴 대화에 보내지 못함')
       return false
     }

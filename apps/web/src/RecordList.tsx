@@ -13,7 +13,7 @@ import { askConfirm } from './askText'
 import { Clamp } from './parts/Clamp'
 import { ListArea } from './parts/ListArea'
 import { go } from './router'
-import { answerWhen, filterByStatus, filterRecords, hasMemoAnswer, hasNewAnswer, isAgentAskTurn, isAgentMemo, isTalkKind, recordDue, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoParts, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
+import { answerWhen, endedUnanswered, filterByStatus, filterRecords, hasMemoAnswer, hasNewAnswer, isAgentAskTurn, isAgentMemo, isTalkKind, recordDue, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoParts, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
 import { kindLabel, recordTitleLabel, stateLabel } from './recordLabels'
 import { t } from './i18n'
 import { uiShown } from './uiNames'
@@ -22,7 +22,7 @@ import { recordOpenKey, useRecordOpen } from './recordFold'
 import { useQuery } from '@tanstack/react-query'
 import { qk } from './queries'
 import { liveChat } from './recordChat'
-import { openRecordChat, originWorks, useOriginOf } from './recordOrigin'
+import { openRecordChat, originState, originWaitNote, useOriginOf } from './recordOrigin'
 import { InlineEdits } from './InlineEdits'
 import { Card, CardActions, CardAct, CardLabel, CardThread, CardTurn, type CardKind } from './parts/Card'
 import { AgentTag, UserTag } from './parts/NameTag'
@@ -200,9 +200,9 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   const live = liveChat(chat)
   // 에이전트가 남긴 메모에도 답하거나 묻는다 (12/28 피드백): 그 글은 메모를 쓴 대화로 간다. 내 메모에는 없다
   const canReply = Boolean(onReply) && (talk || isAgentMemo(c)) && !done && !live && !unanswered
-  const memoAnswer = hasMemoAnswer(c), opens = chat ?? origin
-  // 차례를 끝내는 ✓: 질문 · 할 일은 늘, 메모는 물은 것에 답이 왔을 때
-  const closes = talk || kind === '할 일' || memoAnswer
+  const memoAnswer = hasMemoAnswer(c), opens = chat ?? origin, asked = originState(rid, file.target, c, origin), ended = endedUnanswered(c)
+  // 차례를 끝내는 ✓: 질문 · 할 일은 늘, 메모는 물은 것에 답이 왔거나 답 없이 끝났을 때
+  const closes = talk || kind === '할 일' || memoAnswer || ended
   // 할 일도 질문처럼 ↩로 에이전트에게 묻는다 (12/26). 답을 기다리는 동안에는 숨긴다
   const canAsk = !!todoTalk && !done && !talkWaits(todoTalk.records)
   // 고칠 때 종류 바꾸기 (10/21): 내가 쓰고 답이 없는 메모 · 할 일 · 질문 · 지시만. 할 일 · 바뀐 곳에 이은 질문과 일지 줄은 그대로
@@ -324,7 +324,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   </Card>
     {/* 주고받은 글과 답하기 입력란은 카드 상자 바깥에 (12/26 사용자 「ㄴ로 달리는 댓글은 카드 바깥이 낫지 않아?」): 상자는 내가 남긴 것, 그 아래는 받은 답 */}
     {/* 답이 달린 메모도 답을 보인다 (12/14 피드백 15:09): 답이 있으면 고치기가 잠기는데, 답이 안 보이면 왜 잠겼는지 알 수 없다 */}
-    {(talk || said.length > 0) && <RecordThread answers={said} open={open} onOpen={setOpen} full={!!onFold} fresh={talk && hasNewAnswer(c) || memoAnswer} chat={live ? chat : undefined} waiting={asking_ || originWorks(c, origin)} waitingBy={origin?.agent} />}
+    {(talk || said.length > 0) && <RecordThread answers={said} open={open} onOpen={setOpen} full={!!onFold} fresh={talk && hasNewAnswer(c) || memoAnswer} chat={live ? chat : undefined} waiting={asking_ || asked === 'works'} waitNote={originWaitNote(asked)} ended={ended} waitingBy={origin?.agent} />}
     {canReply && writing && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await sending(() => onReply(text)); if (ok) setReplying(false); return ok }}
       onCancel={onFold ? undefined : () => setReplying(false)} />}
     {!!todoTalk?.records.length && <TodoTalk records={todoTalk.records} busy={busy} actions={todoTalk} />}

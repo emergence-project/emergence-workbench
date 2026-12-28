@@ -17,7 +17,7 @@ import type { Wake } from './agentCentralWake.js'
 import type { ChatFolders, Wall } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
 
-export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./mergeStuck.js').MergeSeen & import('./prClose.js').CloseMarks &import('./reviewerModel.js').MadeBy & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
+export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo' | 'originAsks'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./mergeStuck.js').MergeSeen & import('./prClose.js').CloseMarks &import('./reviewerModel.js').MadeBy & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
   /** 잘린 앞줄을 저장하기 시작했을 때의 trimmed (agentChatOlder.ts): 그 앞의 줄은 저장하지 않아 되살리지 못한다 */ olderFrom?: number
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
   jobs?: StoredJob[]
@@ -40,7 +40,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 사용자가 카드에서 거절한 폴더 · 사이트 (agentEnvAsk.ts): 이 대화에서 다시 청하지 못한다 */
   refused?: { want: import('@rw/core/contract/envAsk').EnvWant; place: string }[]
   /** 일하는 중에 받은 지시 (다음 차례에 함께 읽는다) */
-  pending?: { prompt: string; images?: ImageIn[]; typed?: true }[]
+  pending?: { prompt: string; images?: ImageIn[]; typed?: true; apart?: true }[]
   /** 이번 차례의 계획을 승인했는지 */
   planOk?: boolean
   /** 격리된 Codex 대화에 마지막으로 준 격리 안내 (codexBox.ts). 다시 이을 때 달라졌으면 알린다. 격리 없이 열면 지운다 */
@@ -87,8 +87,8 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 기록 대화: 마지막으로 넘긴 기록 글의 수 (같은 글을 두 번 넘기지 않게), 지금 차례가 기록에서 왔는지 (끝나면 답을 기록에 적는다) */
   recordSent?: number
   recordTurn?: boolean; /** 기록 대화: 마지막 답이 고치는 일이라고 표시함 (recordFix.ts) */ needsEdit?: boolean
-  /** 이 대화가 쓴 기록 가운데 사용자가 글을 달아 답을 기다리는 것 (recordOrigin.ts). 차례가 잘 끝나면 비운다 */
-  originAsks?: { rid: string; target: string; id: string }[]
+  /** 이 대화가 쓴 기록 가운데 사용자가 글을 달아 답을 기다리는 것 (agentOriginAsks.ts). 그 글을 읽은 차례가 끝나면 뺀다. 화면에는 asksRow로 */
+  originAsks?: import('./agentOriginAsks.js').OriginAsk[]
   /** 중앙 대화: 남은 메모리가 모자라 기다리는 앱 고치기 (appMemory.ts). 메모리가 풀리거나 하나가 끝나면 agentCentral.ts가 차례로 연다 */
   held?: (CentralOpenBody & { at?: string; request?: string })[]
   /** 중앙 대화: 새로 시작으로 물러난 옛 중앙이면 이어 받은 새 중앙의 id (11/30). 보관함에서 다시 꺼내도 「그 중앙」이 되지 않는다 */
@@ -141,6 +141,8 @@ export interface Session {
   granted?: { want: import('@rw/core/contract/envAsk').EnvWant; place: string }[]
   /** 멈춤을 눌러 차례를 끊는 중: 다음 result는 오류가 아니라 멈춤이다 */
   stopping?: boolean
+  /** 이번 차례에 넘긴 글과 주 에이전트의 마지막 글: 기록에 단 글의 답을 그 글을 읽은 차례에서만 고른다 (agentOriginAsks.ts) */
+  given?: string[]; said?: string
 }
 
 /** 멈춤 뒤 이만큼 기다려도 차례가 끝나지 않으면 에이전트를 닫는다 */
@@ -237,8 +239,8 @@ export interface AgentChatsDeps extends OtherRunners {
   holding?: () => boolean | 'closing'
   /** 기록 대화의 차례가 잘 끝나면 마지막 답 글과 이번 차례에 고친 곳을 그 기록에 적는다 (routes/comments.ts) */
   recordAnswer?: (rid: string, record: { target: string; id: string }, text: string, edits: { file: string; added: number; removed: number }[]) => void
-  /** 대화가 쓴 기록에 사용자가 단 글의 답 (recordOrigin.ts): 에이전트가 record_answer로 이미 답했으면 적지 않는다 */
-  originAnswer?: (record: { rid: string; target: string; id: string }, by: string, text: string) => void
+  /** 대화가 쓴 기록에 사용자가 단 글의 답이나 답을 적지 못한 까닭 (recordOrigin.ts writeOrigin). 에이전트 답이 seen보다 늘었으면 스스로 답한 것이라 적지 않는다. 적은 뒤의 에이전트 답 수를 돌려준다 */
+  originAnswer?: (record: { rid: string; target: string; id: string }, by: string, seen: number, a: { text: string } | { why: import('./agentOriginAsks.js').Unsaid }) => number
   /** 다른 에이전트의 검토 (11/9): 읽기만 하는 Codex에게 묻는다 (codexCli.ts의 codexAsk). 없으면 검토를 쓸 수 없다 */
   review?: (o: OneShot) => Promise<string>
   /** 이어서 할 계정 (명세 137, nextAccounts.ts). 없으면 한도가 풀릴 때 같은 계정으로만 잇는다 */ next?: import('./nextAccounts.js').NextAccounts
