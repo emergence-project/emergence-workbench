@@ -4,7 +4,7 @@ import { hashOf, isBackupCopy } from './fsutil.js'
 import { ANSWER_RE, COMMENT_STATES, HIGHLIGHT_COLORS } from './commentFormat.js'
 import { WorkbenchError } from './workbench.js'
 import { hasNewAnswer, isTalkKind, isUserTurnRecord, lastAnsweringAgent } from '@rw/core'
-import { RECORD_AUTHOR_RE, RECORD_AUTHOR_REQUIRED_FROM, USER_ANSWER_BY, type CommentAnswer, type CommentEntry, type CommentFile, type CommentKind, type NoteHighlight, type PendingQuestion, type RecordFile as RecordGroup } from '@rw/core/contract/comments'
+import { RECORD_AUTHOR_RE, RECORD_AUTHOR_REQUIRED_FROM, RECORD_CHAT_RE, USER_ANSWER_BY, type CommentAnswer, type CommentEntry, type CommentFile, type CommentKind, type NoteHighlight, type PendingQuestion, type RecordFile as RecordGroup } from '@rw/core/contract/comments'
 import { t } from './i18n.js'
 import { fileCache, settledStamp, settling, statStamp } from './readCache.js'
 
@@ -116,6 +116,7 @@ export function parseComments(target: string, text: string): CommentFile {
           if (typeof m.part === 'string' && m.part) cur.part = m.part
           if (typeof m.partText === 'string' && m.partText) cur.partText = m.partText
           if (typeof m.by === 'string' && RECORD_AUTHOR_RE.test(m.by)) cur.by = m.by
+          if (cur.by && typeof m.chat === 'string' && RECORD_CHAT_RE.test(m.chat)) cur.chat = m.chat
           if (m.src === 'user' || m.src === 'app') cur.src = m.src
           if (typeof m.todo === 'string' && /^c-[\w-]+$/.test(m.todo)) cur.todo = m.todo
         } catch { /* 깨진 숨은 줄은 무시 */ }
