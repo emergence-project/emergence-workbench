@@ -18,7 +18,7 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/HomePage.tsx, apps/web/src/hom
 - 홈은 위젯 격자입니다. 프로젝트 · 라이브러리 첫 화면과 같은 부품 · 같은 배치 고치기 · 같은 접기를 씁니다([프로젝트 첫 화면](#/about/project)). 배치는 설정 `config.yaml`의 `ui.layouts.home` 하나입니다.
 - 기본 배치는 그 전 홈과 같은 차례입니다: **프로젝트** 4 × 3([프로젝트 목록](#/about/home/project-list)) 아래 **한 일 달력** 3 × 4와 그 오른쪽 **달력 메모** 1 × 4.
 - 모든 홈 위젯은 같은 틀과 같은 머리줄을 씁니다(12/28).
-  - 왼쪽은 제목입니다. 넓게 보는 화면이 있으면 제목 끝에 「›」가 있고, 누르면 그 화면이 열립니다: 달력 메모 → 메모 페이지, 답할 것 → 내 차례, 추천 논문 → 논문 첫 화면. 넓은 화면이 없는 위젯(프로젝트 · 한 일 달력 · 최근 노트)의 제목은 글입니다.
+  - 왼쪽은 제목입니다. 넓게 보는 화면이 있으면 제목 끝에 「›」가 있고, 누르면 그 화면이 열립니다: 한 일 달력과 달력 메모 → 달력 · 메모 페이지의 달력 탭과 메모 탭, 답할 것 → 내 차례, 추천 논문 → 논문 첫 화면. 넓은 화면이 없는 위젯(프로젝트 · 최근 노트)의 제목은 글입니다.
   - 오른쪽은 동작이고 차례가 늘 같습니다: 「n개 더 보기」 → 주 넘기기나 필터 → ＋ → ⋯.
   - 위젯의 폭이 좁으면 프로젝트와 한 일 달력의 머리줄은 두 줄이 됩니다. 단추를 자르지 않습니다.
 - 「+ 위젯」으로 더하는 것:
@@ -60,14 +60,14 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/HomePage.tsx, apps/web/src/hom
   - 출처: #1298
 - **홈 위젯은 모두 같은 틀과 머리줄을 쓴다. 왼쪽 제목은 넓은 화면을 열고, 오른쪽은 동작이다. 프로젝트 등록은 머리줄 ＋로 옮긴다(12/6 「등록 줄 위까지만 내린다」를 바꿈).** (2026-12-28)
   - 까닭: 위젯마다 틀 · 제목 크기 · 단추 자리가 달랐다.
-  - 다시 볼 때: 프로젝트 현황판과 라이브러리 첫 화면의 위젯도 이 틀로 옮길 때.
+  - 다시 볼 때: 라이브러리 첫 화면의 위젯도 이 틀로 옮길 때.
   - 출처: 사용자 결정 (12/28, 피드백 「홈 위젯의 디자인 시스템을 통일하자」)
 
 <!-- en -->
 - Home is a widget grid. It uses the same part, Edit layout and folding as the project and library homes ([Project home](#/about/project)). Its layout is the one `ui.layouts.home` in the settings file `config.yaml`.
 - The default layout keeps the order of the earlier Home: **Projects** 4 × 3 ([Project list](#/about/home/project-list)) above the **Activity calendar** 3 × 4, with **Memos** 1 × 4 to its right.
 - Every Home widget uses the same frame and the same header row (12/28).
-  - The title is on the left. When a wider screen exists, the title ends with "›" and opens it: Memos → the memos page, To answer → Your turn, Recommended papers → the papers home. The title of a widget without one (Projects, Activity calendar, Recent notes) is plain text.
+  - The title is on the left. When a wider screen exists, the title ends with "›" and opens it: Activity calendar and Memos → the Calendar and Memos tabs of the calendar and memos page, To answer → Your turn, Recommended papers → the papers home. The title of a widget without one (Projects, Recent notes) is plain text.
   - Actions are on the right, always in the same order: "Show n more" → week buttons or filter → ＋ → ⋯.
   - In a narrow widget the header of Projects and of the activity calendar takes two rows. No button is cut off.
 - What the user can add with "+ Widget":
@@ -109,5 +109,5 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/HomePage.tsx, apps/web/src/hom
   - Source: #1298
 - **All Home widgets use one frame and one header row: the title on the left opens the wider screen, actions are on the right. Register project moves to ＋ in the header (this replaces the 12/6 decision "scroll only down to above the register row").** (2026-12-28)
   - Why: each widget had its own frame, title size and button places.
-  - Revisit when: the widgets of the project overview and the library homes move to this frame.
+  - Revisit when: the widgets of the library homes move to this frame.
   - Source: user decision (12/28, feedback "let's unify the design system of the Home widgets")

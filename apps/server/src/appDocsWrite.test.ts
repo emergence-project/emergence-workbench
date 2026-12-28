@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { docHunks, specApproval } from '@rw/core'
+import { docHunks, specApproval, specFrontMatter } from '@rw/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { docsRound, guardDocs, safeFile, tellSpoken } from './appDocsJob.js'
@@ -176,7 +176,10 @@ describe('승인', () => {
     const text = f.onMain(SPEC)
     expect(specApproval(text)).toMatchObject({ approved: true, date: DAY })
     expect(text).toContain(`${DAY} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\` · 칸 \`${sectionsSum(before).slice(0, 12)}\`.`)
-    expect(docHunks(before, text)).toHaveLength(1)
+    // 승인한 글에 status가 남으면 명세 파일 시험(specFiles.test.ts)이 앱의 PR을 떨어뜨린다
+    expect(specFrontMatter(before).fields.status).toBe('승인 기다림')
+    expect(specFrontMatter(text).fields).not.toHaveProperty('status')
+    expect(docHunks(before, text)).toHaveLength(2)
     expect(f.sent.map((s) => s.id)).toEqual(['holder'])
     await settle(); expect(f.sent).toHaveLength(1)
     // 대화의 말로 한 승인도 같은 칸에서 읽는다

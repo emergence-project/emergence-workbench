@@ -6,6 +6,7 @@ import { PaperTitle } from './PaperTitle'
 import { openPdf } from './PaperTable'
 import { Button } from './parts/Button'
 import { Clamp } from './parts/Clamp'
+import { EmptyBox } from './parts/Empty'
 import { go } from './router'
 
 /** 정보 칸 맨 위: 초록 여섯 줄과 그 아래 「본문 보기」 하나 (명세 153). 초록이 없으면 버튼만, 이미 연 논문(opened)은 초록만 */
@@ -26,6 +27,19 @@ export function PaperAbstract({ paper, opened, onSaved, onFetched }: { paper: Pa
 
 /** 본문 버튼이 할 일: PDF가 있으면 열기, 없고 arXiv 번호가 있으면 받아서 열기, 둘 다 없으면 버튼 없음 */
 export const readAct = (p: Pick<PaperRow, 'pdf' | 'eprint'>): 'open' | 'fetch' | null => (p.pdf.where !== 'none' ? 'open' : p.eprint ? 'fetch' : null)
+
+/** 연 논문에 PDF가 없을 때 PDF 자리 (12/28): 정보 칸과 같은 「받아서 보기」. arXiv 번호가 없으면 PDF를 넣는 길을 알린다 */
+export function PaperNoPdf({ paper, onSaved, onFetched }: { paper: PaperRow; onSaved(m: string): void; onFetched(): void }) {
+  const act = readAct(paper)
+  return (
+    <EmptyBox center className="pdf-empty" data-ui="논문 PDF 없음">
+      <p>{t('이 논문의 PDF가 아직 없습니다.', 'There is no PDF of this paper yet.')}</p>
+      {act ? <ReadButton key={paper.key} act={act} paper={paper} onSaved={onSaved} onFetched={onFetched} />
+        : <p>{paper.kind === 'paper' && t('정보의 「arXiv 찾기」로 arXiv 번호를 적으면 여기서 받을 수 있습니다. ', 'Add its arXiv number with "Find on arXiv" in Info to download it here. ')}
+          {t('PDF 폴더에 ', 'You can also put ')}<code>{paper.key}.pdf</code>{t('를 넣어도 열립니다.', ' in the PDF folder.')}</p>}
+    </EmptyBox>
+  )
+}
 
 /** 다른 논문을 고르거나 칸을 떠나면 사라진다(key): 그동안 받은 PDF는 열지 않고 받았다고만 알린다 */
 function ReadButton({ act, paper, onSaved, onFetched }: { act: 'open' | 'fetch'; paper: PaperRow; onSaved(m: string): void; onFetched(): void }) {

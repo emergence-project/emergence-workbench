@@ -444,6 +444,7 @@ workbench/notes/
 | `topic`, `agent`, `created`, `chat`, `checkpoint`, `checkpoint-at`, `plan-confirmed-at`, `result-at`, `end-confirmed-at` | 글자 또는 비움. `chat` = 담당 대화 id |
 | `priority`, `references`, `outputs` | 옛 형식과 같다 |
 | `plan-by` | `none` · `agent` · `user` (1절을 누가 채웠나). 칸이 없으면 `user`로 읽는다 |
+| `plan-from` | 1절에서 에이전트의 제안이 시작하는 줄(첫 글줄이 0, 2026-12-28~). 다시 제안할 때 그 위의 글을 남긴다. 사용자가 1절을 확인하면 지운다. 없거나 그 줄이 소제목이 아니면 앱이 적은 「완료 조건 / 계획」 꼴의 마지막 자리를 쓰고, 그것도 없으면 있는 글을 모두 남긴다 |
 | `closed` | `{kind: pause|drop|done, at, note?}` (사용자가 닫음) |
 | `next` | 글자 또는 `{task, end-condition?, started?, dropped?, near?, gap?, rests?: [주장 id], first?}`. 뒤의 넷은 주제 탐색 후보의 칸 |
 | `claims` | 주장 목록. 아래 |
@@ -465,17 +466,17 @@ workbench/notes/
   - `uses`는 `{theorem, conditions: [{condition, holds, why}]}`로 보내고, `holds`가 거짓인 조건이 하나라도 있으면 보고 전체를 거절한다. `tried`는 더하기만 한다: 앞의 것은 바뀌거나 빠지지 않고, `tried`만 보낸 `update`는 주장의 판정과 상태를 바꾸지 않는다.
   - 판정한 주장을 고칠 때: `verdict: send-back`인 주장을 고치면 판정 칸(`verdict` · `reason` · `judged-at` · `sent-at` · `mark`)이 `history`로 내려가고(`by: rereport`) 판정 대기가 된다. 다른 판정은 판정과 `mark`를 그대로 둔다. `add`의 `replaces`는 옛 주장에 `replaced-by`를 적고, 옛 판정이 `send-back`이면 `history`로 내린다(`by: replaced`).
   - 아직 전달하지 못한 의견(`send-back`인데 `sent-at` 없음)이 있는 주장을 에이전트가 그 의견을 읽지 않은 채 고치거나 바꾸면 409이고 아무것도 쓰지 않는다. 답의 `error`에 의견의 글과 다시 보낼 `baseHash`가 있다. 그 `baseHash`(또는 `task_read`의 `v2.reportHash`)로 다시 보내면 받고, 그때를 `sent-at`으로 적어 `history`로 내린다. 의견의 글 없이 돌려주는 해시(보고의 응답 · 다른 409의 `currentHash`)는 판정 마디가 지금 값이 아니어서 의견을 읽은 것으로 치지 않는다(2026-12-22~).
-  - `plan`은 `plan-by: none`일 때 한 번만 받는다: 1절에 「목표 / 완료 조건 / 계획」 소제목으로 적고 `plan-by: agent`로 바꾼다. 그 밖에는 409다.
+  - `plan`은 사용자가 확인하기 전(`plan-by: none` · `agent`)에만 받는다(2026-12-28~, 그 전에는 `none`일 때 한 번): 1절에 「목표 / 완료 조건 / 계획」 소제목으로 적고 `plan-by: agent`로 바꾼다. 다시 보내면 앞의 제안만 바꾸고, 그 위에 사용자가 적은 글은 남긴다. `plan-by: user`면 409다.
   - `next`는 에이전트의 제안 목록을 통째로 바꾼다. 사용자가 시작하거나 뺀 항목(`started` · `dropped`)은 남는다.
   - `result-at`은 에이전트 구역(2–4절 · 주장의 에이전트 칸 · `next` · `outputs`)이 바뀌어 저장될 때만 적는다. `plan`만 보낸 보고와 실행 기록은 적지 않는다.
-  - `baseHash`는 작업의 `v2.reportHash`다(파일 해시가 아니다). 네 마디를 점으로 이은 글이고 첫 마디가 에이전트 구역, 뒤 셋이 1절 · 5절 · 판정이다. 서버는 첫 마디만 충돌로 본다(409, 지금 값을 `currentHash`로 돌려준다). 뒤 마디가 다르면 저장하고 응답의 `userChanged`(`plan` · `opinion` · `verdicts`)로 알린다. `baseHash` 없이는 빈 절 · 빈 `next` · `outputs` 채우기와 `claims.add` · `plan`만 된다.
+  - `baseHash`는 작업의 `v2.reportHash`다(파일 해시가 아니다). 네 마디를 점으로 이은 글이고 첫 마디가 에이전트 구역, 뒤 셋이 1절 · 5절 · 판정이다. 서버는 첫 마디만 충돌로 본다(409, 지금 값을 `currentHash`로 돌려준다). 뒤 마디가 다르면 저장하고 응답의 `userChanged`(`plan` · `opinion` · `verdicts`)로 알린다. `baseHash` 없이는 빈 절 · 빈 `next` · `outputs` 채우기와 `claims.add` · 첫 `plan`만 된다.
   - 닫은 작업(`closed`)의 보고는 409 「사용자가 닫음」이다.
   - 응답: `{taskId, hash, claimIds[], userChanged?}`.
 - **사용자가 쓰는 것 (명세 107).** 에이전트 이름표(`x-rw-agent`)가 붙은 요청은 모두 403이다. `task-format: 2`를 켠 저장소의 형식 2 작업에만 쓴다(그 밖에는 409). 앞은 모두 `/api/researches/:rid/tasks/:id`다.
   - `GET …/marks` → `{hash, status, claims: [{id, seen, result?, text?, items[], drift?[]}], delivery}`. `seen`은 지금 주장과 근거의 지문 하나다. `result`(`match` · `changed` · `unable`)와 항목의 `now` · `why` · `text`는 승인한 주장에만 있다. `drift`(2026-12-22~)는 계산 근거의 실행이 `out` · `in`에 적은 해시와 지금 파일이 다른 것 `{run, text}`이다. 판정과 상관없이 알리고 상태와 판정에 쓰지 않는다. 해시가 없는 것 · 짧은 `in` 해시 · 폴더 · 이 기기에 없는 파일 · 같은 번호의 실행이 둘인 것은 견주지 않는다. `status`는 이 비교까지 본 상태다(`GET …/tasks/:id`의 상태는 지문을 보지 않는다). 파일에 아무것도 쓰지 않는다.
   - `POST …/claims/:cid/verdict` `{verdict, reason?, seen}` → `{task, delivery}`. `seen`이 지금과 다르거나 해시하는 동안 그 주장 · 근거가 바뀌면 409다. `send-back`은 `reason`이 꼭 있어야 한다. 앞 판정이 있으면 `history`로 내린다(`by: rejudge`). 닫은 작업은 409다.
-  - `PUT …/plan` `{text?, baseHash}` → `{task}`. `plan-by: user`와 `plan-confirmed-at`을 적는다. `text`가 없으면 「이대로 확인」이고 본문은 그대로다. `PUT …/opinion` `{text, baseHash}` → `{task}`(5절). `baseHash`는 `v2.reportHash`이고 그 절의 마디만 견준다.
-  - `POST …/end-confirm` `{baseHash}`(주장이 없고 보고가 있는 작업) · `POST …/close` `{kind: pause|drop|done, note?}` · `POST …/reopen` → `{task}`. 주장의 판정 칸은 바뀌지 않는다.
+  - `PUT …/plan` `{text?, baseHash}` → `{task}`. `plan-by: user`와 `plan-confirmed-at`을 적는다. `text`가 없으면 「계획 승인」이고 본문은 그대로다. `PUT …/opinion` `{text, baseHash}` → `{task}`(5절). `baseHash`는 `v2.reportHash`이고 그 절의 마디만 견준다.
+  - `POST …/end-confirm` `{baseHash}`(주장이 없고 보고가 있는 작업) · `DELETE …/end-confirm`(확인 취소: `end-confirmed-at`을 지운다) · `POST …/close` `{kind: pause|drop|done, note?}`(닫은 작업은 다른 `kind`로 바꿀 때만) · `POST …/reopen` · `PUT …/title` `{title, was}`(머리말의 `title`만. `was` = 고치기 시작할 때 본 제목, 지금과 다르면 409) → `{task}`. 주장의 판정 칸은 바뀌지 않는다.
   - 노트에 반영 (명세 109, 2026-12-23~): `POST …/to-note` `{file, baseHash, section?, claims: [{id, mark}]}` · `POST …/to-note-again` `{file, baseHash, claim: {id, mark}}` → `{hash, key}`. `file` = 노트 파일, `baseHash` = 그 파일의 해시, `section` = `GET /api/researches/:rid/note-sections?file=`이 준 차례(없으면 노트 끝), `mark` = 화면이 본 지문의 해시, `key` = 수정 검토의 이름. `format: md` 노트에만 쓴다. 쓰기 직전에 지문과 노트를 다시 견주고 하나라도 다르면 아무것도 쓰지 않는다(409). `GET …/notes` → 이 작업의 주장이 든 노트, `GET /api/researches/:rid/note-claims?file=` → 그 노트의 출처 링크와 상태. 둘 다 노트 본문에서 계산하고 저장하지 않는다.
   - 의견 전달: `send-back`의 의견을 10초 모아 담당 대화에 한 번에 넣고, 넣은 뒤에만 `sent-at`을 적는다. 대화가 일하는 중이면 차례가 끝난 뒤에 넣는다. 맡은 대화가 없거나 보관했거나 이 컴퓨터의 이 프로젝트에 없으면 넣지 않고 새 대화도 열지 않는다. `POST …/send-opinions` → `{task, delivery}`는 남은 의견을 지금 보낸다. `delivery`는 `none`(보낼 것 없음) · `waiting`(모으는 중이거나 차례가 끝나기를 기다림) · `unsent`(남음) · `no-chat`(받을 대화 없음)이다.
 - **옛 형식 작업 옮기기 (명세 113, 2026-12-23~).** `POST /api/researches/:rid/task-converts` `{tasks[], start}` → `{chat}`(사용자만, 새 대화를 연다) · `POST …/tasks/:id/convert` `{chat}` → `{taskId, archived?, task}`(그 대화가 연 때 고른 작업만, 그 밖에는 403. MCP `task_convert`). `task-format: 2`가 없는 저장소와 끝남 · 중단은 409, 읽기 전용은 422다.

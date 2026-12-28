@@ -34,6 +34,7 @@ import { CC_COMMAND, promptFor, promptOf } from './agentPrompts.js'
 import { answerMockup, cancelMockupDelivery, closeMockups, deliverAfterCommand, takeMockupAnswers, undeliverDropped } from './agentMockupAsk.js'
 import { relayPrompt } from './agentRelay.js'
 import { turnFromOf } from './agentKidTurn.js'
+import { changedAfterRewind } from './agentItems.js'
 export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
 import { olderFile } from './agentChatOlder.js'
 import { packFile } from './agentTidy.js'
@@ -97,7 +98,7 @@ export class AgentChats extends AgentChatsResume {
     if (this.deps.uploads) ({ m: b, prompt } = this.deps.uploads.take(c.id, b, prompt))
     this.chats.set(c.id, c)
     // 중앙이 연 하위 대화의 첫 지시는 중앙의 말이다 (11/30 「중앙이 전함」, agentRelay.ts). 피드백 대화의 첫 지시는 앱이 쓴 피드백 안내라 빼고
-    if (!link.hold) this.start(c, link.parent && !link.feedback ? { ...b, relayed: true } : link.comment ? { ...b, comment: link.comment } : link.typed ? { ...b, typed: true } : b, prompt) // hold: 만들어만 둔다 (주 대화)
+    if (!link.hold) this.start(c, link.parent && !link.feedback ? { ...b, relayed: true } : link.comment ? { ...b, comment: link.comment } : link.record ? { ...b, record: true } : link.typed ? { ...b, typed: true } : b, prompt) // hold: 만들어만 둔다 (주 대화)
     return wireOf(c)
   }
 
@@ -307,7 +308,7 @@ export class AgentChats extends AgentChatsResume {
     c.claims = []
     // 할 일도 그때의 것으로 (12/22): 남은 대화의 마지막 할 일, 없으면 비움
     c.todos = c.items.reduce<Todo[]>((last, x) => (x.kind === 'todos' ? x.todos : last), [])
-    c.changed = [...new Set(c.items.flatMap((x) => (x.kind === 'edit' ? [x.file] : [])))]
+    c.changed = changedAfterRewind(c)
     c.sessionId = pt.session
     c.resumeAt = pt.session ? pt.resumeAt : undefined
     c.lastMark = c.resumeAt
@@ -441,7 +442,7 @@ export class AgentChats extends AgentChatsResume {
     }
     c.recordSent = o.count
     c.recordTurn = true
-    return o.reply ? this.send(c.id, { text: o.reply.shown }, o.reply.prompt) : this.send(c.id, { text: o.shown }, o.first)
+    return o.reply ? this.send(c.id, { text: o.reply.shown, record: true }, o.reply.prompt) : this.send(c.id, { text: o.shown, record: true }, o.first)
   }
 
   /** 이 대화가 쓴 기록에 사용자가 단 글을 이 대화에 보낸다 (recordOrigin.ts). 그 글을 읽은 차례가 끝나면 답이 그 기록에 달린다. seen = 그 기록에 이미 있는 에이전트 답의 수 */

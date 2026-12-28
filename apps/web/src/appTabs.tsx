@@ -14,7 +14,7 @@ import { NotesPage } from './NotesPage'
 import { StatementTab } from './StatementTab'
 import { DocTab } from './Materials'
 import { FileTab } from './GuideFile'
-import { LibraryNote } from './Library'
+import { PaperNote } from './Library'
 import { OutputsPage } from './OutputsPage'
 import { OutputTab } from './OutputTab'
 import { docAttach, type AutoDoc } from './ChatChips'
@@ -68,10 +68,10 @@ export function renderAppTab(t: Tab, context: TabRenderContext | undefined, { ri
       row={notes.find((n) => n.file === t.file) ?? null} tocOwner={context?.focused ? tabKey(t) : null} onChanged={() => { changed(); notesChanged() }}
       onShowPdf={() => setLayout((l) => showBeside(l, manuscriptPdfTab(msOfFile(t.file)?.key ?? ''), tabKey(t)))} />
     case 'concept': return <ProjectConceptTab id={t.id} library={library} rid={rid} project={summary.research.title} tocOwner={context?.focused ? tabKey(t) : null} onChanged={libraryChanged} onSaved={flash} />
-    case 'paper': return <LibraryNote key={`${t.k}/${t.id}`} kind={t.k} id={t.id} info={library} rid={rid} project={summary.research.title} onChanged={libraryChanged} onSaved={flash} />
+    case 'paper': return <PaperNote key={`${t.k}/${t.id}`} id={t.id} info={library} rid={rid} rapi={rapi} project={summary.research.title} tocOwner={context?.focused ? tabKey(t) : null} onChanged={libraryChanged} onSaved={flash} />
     case 'mspdf': return <ManuscriptPdfTab key={msKeyOfTab(t)} rid={rid} info={manuscripts.find((m) => m.key === msKeyOfTab(t)) ?? null} rapi={rapi} onSaved={flash} version={version}
       active={context?.active ?? false} pairedEditor={hasVisibleManuscriptEditor(context?.visibleTabs ?? [], msKeyOfTab(t), (file) => msOfFile(file)?.key)} />
-    // 기록의 두 하위 줄 (명세 108). 옛 작업 탭(todo) · 작업 일지(log) 주소는 메모 화면을 연다
+    // 옛 작업 탭(todo) · 작업 일지(log) 주소는 기록 화면을 연다
     case 'agent-home': return <ProjectAgentPage key={rid} rid={rid} onFoldRight={() => setRightOpen(false)} />
     case 'agent-chats': return <ProjectChatsPage key={rid} rid={rid} />
     case 'tasks': return <TaskListPage key={rid} rid={rid} topics={topics} onSaved={flash} />

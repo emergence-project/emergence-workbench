@@ -148,6 +148,31 @@ await caseOf('pick-edit-note', async (page) => {
   assert(body.attach.some((a) => a.kind === 'selection' && a.note === '보낼 말'), JSON.stringify(body.attach))
 })
 
+// 새 대화 화면은 입력란이 위쪽이라 펼친 칩이 아래로 열린다: 긴 말을 적어도 칸과 ×가 화면 안에 남는다 (12/28 피드백 「박스가 영역 밖으로 나가 버렸어」)
+await caseOf('pick-peek-new-chat', async (page) => {
+  await page.goto(new URL(NOTE, base).href)
+  await pickText(page)
+  await page.locator('[data-ui="대화에 첨부"]').click()
+  await page.locator('[data-ui="고른 글 첨부 칸"] textarea').fill('하나')
+  await page.locator('[data-ui="고른 글 첨부 칸"] textarea').press('Meta+Enter')
+  await page.locator('[data-ui="에이전트 패널"] .ac-tile.has-note').waitFor()
+  await page.goto(new URL('#/agent', base).href)
+  const composer = page.locator('[data-ui="에이전트 입력란"]').filter({ visible: true }).first(), peek = composer.locator('[data-ui="첨부 펼침"]')
+  await composer.locator('.ac-tile-open').click()
+  await peek.locator('textarea').waitFor()
+  const inside = async (when) => {
+    const cut = await peek.evaluate((el) => [el, el.querySelector('.ac-thumb-x')].some((x) => {
+      const r = x.getBoundingClientRect()
+      return [r.top + 4, r.bottom - 4].some((y) => !el.contains(document.elementFromPoint(r.left + r.width / 2, y)))
+    }))
+    assert(!cut, `${when}: the opened attachment goes out of the page`)
+  }
+  await inside('Opened')
+  await page.screenshot({ path: `${out}/pick-peek-new-chat.png` })
+  await peek.locator('textarea').fill(Array.from({ length: 60 }, (_, i) => `줄 ${i}`).join('\n'))
+  await inside('With a long text')
+})
+
 await caseOf('pick-on-other-pages', async (page) => {
   // 자기 메뉴가 없는 화면(소개)의 글도 고르면 「대화에 첨부」가 뜨고, 누르기 전에는 아무것도 붙지 않는다 (12/26, PagePick.tsx). 예제에는 대화가 없어 받을 대화를 하나 만든다
   const made = await api.post('/api/agent-chats', { data: { rid, text: '고른 글을 받을 대화', scope: { kind: 'project' }, mode: 'edit' } })

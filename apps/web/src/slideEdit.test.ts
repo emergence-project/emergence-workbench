@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addToDeck, applyChanges, readChange, readDeck, readMove, scanSlides, slideColors, slideTextName, slideTexts, stampSlides, styleTag, type SlideChange } from './slideEdit'
+import { addToDeck, applyChanges, readChange, readDeck, readMove, removeBox, scanSlides, slideColors, slideTextName, slideTexts, stampSlides, styleTag, type SlideChange } from './slideEdit'
 
 const DECK = `<!doctype html>
 <html><head><meta name="hz:slide-selector" content=".slide"><style>.a > b { color: red }</style></head><body>
@@ -119,6 +119,13 @@ describe('상자 옮기기와 장 더하기 (12/28)', () => {
     const one = addToDeck(TWO, deck(TWO), 1, 'remove', undefined)!
     expect(one).toEqual({ html: '<body>\n<section class="slide" id="b">둘</section>\n</body>', at: 1 })
     expect(addToDeck(one.html, deck(one.html), 1, 'remove', undefined)).toBeNull()
+  })
+  it('상자 삭제는 그 상자만 빼고, 장이나 장을 감싼 것은 지우지 않는다', () => {
+    const html = '<body><main>\n<section class="slide"><div data-text-path="0">하나 <div>안</div></div>\n<img src="a.png"><p>둘</p></section>\n<section class="slide">셋</section></main></body>'
+    const all = scanSlides(html).boxes, box = (name: string) => all.find((x) => x.name === name)
+    expect(removeBox(html, deck(html), box('div'))).toEqual({ html: html.replace('<div data-text-path="0">하나 <div>안</div></div>\n', ''), at: 1 })
+    expect(removeBox(html, deck(html), box('img'))?.html).toBe(html.replace('<img src="a.png">', ''))
+    for (const b of [box('section'), box('main'), undefined]) expect(removeBox(html, deck(html), b)).toBeNull()
   })
   it('텍스트 상자는 보던 장의 끝에 들어가고, 흐름에 놓인 장은 자리를 정할 수 있게 한다', () => {
     const r = addToDeck(TWO, deck(TWO, true), 2, 'text', undefined)!

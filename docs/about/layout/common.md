@@ -23,7 +23,7 @@ summary:
 - **검색** — 노트 · 기록 · 라이브러리를 한 번에 찾는 전역 검색. 상단바 › 검색에서 엽니다.
 - **알림** — 사용자가 답할 것과 새 소식을 모으는 알림 종. 상단바 › 알림 종에서 엽니다.
 ### 지킬 것
-- 글 · 기록 · 수정 검토는 프로젝트와 라이브러리에서 같은 형식과 같은 동작입니다. 한쪽만 바꾸지 않습니다.
+- 글 · 기록 · 수정 검토는 프로젝트와 라이브러리에서 같은 형식과 같은 동작입니다. 한쪽만 바꾸지 않습니다. 사용자가 정한 예외 하나: 개념노트의 새 글은 성질마다 제안으로 남고, 오른쪽 패널에 하나씩 펼칩니다(12/28).
 - 기록의 정본은 기록 파일(`workbench/comments/`)입니다. 앱은 그 위에 지우면 다시 만들 수 있는 것만 둡니다.
 - 에이전트는 사용자가 쓴 문단을 바로 바꾸지 않습니다. 고침은 제안으로 남고, 승인은 사용자만 합니다.
 ### 결정
@@ -51,7 +51,7 @@ summary:
 - **Search** — the global search that finds notes, records and library items at once. Opened from Top bar › Search.
 - **Notices** — the bell that collects what the user must answer and the news. Opened from Top bar › Bell.
 ### Keep
-- Writing, records and edit review have the same format and behavior in projects and in the library. Do not change only one side.
+- Writing, records and edit review have the same format and behavior in projects and in the library. Do not change only one side. One exception the user decided: new text in a concept note stays as one suggestion per property, and the right panel opens them one at a time (12/28).
 - The record files (`workbench/comments/`) are the source of truth for records. The app keeps on top of them only things it can rebuild.
 - An agent does not change a paragraph the user wrote at once. The change stays as a suggestion, and only the user approves it.
 ### Decisions

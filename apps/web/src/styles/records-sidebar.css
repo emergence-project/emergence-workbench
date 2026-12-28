@@ -13,11 +13,15 @@
 /* 오른쪽 사이드바에서는 이 줄이 머리줄 안에 있다 (12/28): 이름 바로 뒤에 수, 단추는 「넓게 보기」 옆에 */
 .rs-head > .rs-name-t:has(+ .rs-records) { flex: none; }
 .rs-records { flex: 1; display: flex; min-width: 0; margin-left: var(--sp-2); }
+/* 두 패널이 보일 때 이름 뒤에 붙는 문서 이름 (12/28): 길면 …로 줄고, 기록의 수와 단추는 줄지 않는다 */
+.rs-name-doc { margin-left: var(--sp-2); color: var(--text-3); font-weight: var(--fw-normal); }
+.rs-head > .rs-name-t:has(.rs-name-doc):has(+ .rs-records) { flex: 0 1 auto; }
+.rs-name-t:has(.rs-name-doc) + .rs-records { flex: 1 0 auto; }
 .rs-records > .records-second { flex: 1; height: auto; padding: 0; background: none; }
 /* 이 줄이 머리줄로 올라가 맨 앞에 온 것은 머리줄 아래 금에서 띄운다 */
 .records-panel > .records-list:first-child { padding-top: var(--sp-3); }
 .records-panel > .records-other-turns:first-child, .records-panel > .records-classify:first-child { margin-top: var(--sp-3); }
-/* 넓은 메모 화면: 여럿 선택 중의 줄만 이 높이로 선다. 평소의 머릿줄은 목록 페이지의 PageHead (명세 108) */
+/* 기록 화면: 여럿 선택 중의 줄만 이 높이로 선다. 평소의 머릿줄은 목록 페이지의 PageHead (명세 108) */
 .records-second.wide { height: var(--head-h); padding: 0 var(--sp-4); border-bottom: 1px solid var(--line); }
 /* 작업 목록 (명세 108): 머릿줄 왼쪽의 수와 「보기」, 카드 격자 · 표의 칸, 끝남 · 닫음 접기 줄 */
 .task-list { display: flex; flex-direction: column; min-height: 0; }

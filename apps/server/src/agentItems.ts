@@ -2,8 +2,9 @@
  * 에이전트 대화의 줄로 보일 것 (agentChats.ts에서 나눔, 10/30): 노트 · 파일 고침의 앞뒤 글, git diff 덩어리, 명령으로 고친 파일, 할 일 목록.
  */
 import type { ChatItem, Todo } from '@rw/core/contract/agentChats'
+import { LIBRARY_RID } from '@rw/core'
 import type { AppWork, FileDiff } from './appWorktree.js'
-import { clip, str } from './agentPolicy.js'
+import { clip, MCP, str } from './agentPolicy.js'
 import { refreshBranchFiles, type BranchFiles } from './branchFiles.js'
 
 /** 노트 고침 입력에서 보일 것 (앞뒤 글은 줄여서) */
@@ -17,6 +18,21 @@ export function editOf(input: Record<string, unknown>): { parts: { old: string; 
   const reason = str(input.summary) || str(edits[0]?.reason)
   return { parts, added, removed, ...(reason && { reason: clip(reason, 300) }), ...(edits.length > 0 && edits.every((e) => e.small === true) && { small: true as const }) }
 }
+
+const conceptDir = (rid: string) => `${rid === LIBRARY_RID ? '' : `${LIBRARY_RID}:`}concepts/`
+/**
+ * 고친 개념노트를 대화의 고친 파일에 적는다 (12/28): 그 노트의 「관련 대화」와 대화 안의 수정 검토가 이 목록으로 찾는다.
+ * 라이브러리 대화는 concepts/<id>.md, 다른 대화는 note_edit처럼 「<프로젝트>:<파일>」. 고친 줄(edit)은 만들지 않는다: 개념노트의 고친 줄은 수정 검토가 보인다
+ */
+export function noteConcept(c: { rid: string; changed: string[] }, tool: string, input: Record<string, unknown>): void {
+  const id = tool === `${MCP}concept_edit` ? str(input.id).trim() : ''
+  if (!id) return
+  const file = `${conceptDir(c.rid)}${id}.md`
+  if (!c.changed.includes(file)) c.changed.push(file)
+}
+/** 되돌린 대화의 고친 파일: 남은 고친 줄의 파일과, 고친 줄이 없는 개념노트 */
+export const changedAfterRewind = (c: { rid: string; items: ChatItem[]; changed: string[] }): string[] =>
+  [...new Set([...c.items.flatMap((x) => (x.kind === 'edit' ? [x.file] : [])), ...c.changed.filter((f) => f.startsWith(conceptDir(c.rid)))])]
 
 /** 파일 고침(Edit · MultiEdit · Write) 입력에서 보일 것 (앱 고치기 대화) */
 export function fileEditOf(tool: string, input: Record<string, unknown>): { parts: { old: string; new: string }[]; added: number; removed: number } {

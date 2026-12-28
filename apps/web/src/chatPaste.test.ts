@@ -23,6 +23,12 @@ describe('pasting a copied in-app link into the agent input', () => {
     expect(paste('보통 글 https://example.org')).toBe('보통 글 https://example.org')
   })
 
+  it('names a copied address by the title copied with it, not by an address used as the name', () => {
+    const url = 'http://127.0.0.1:5174/#/r/demo/outputs'
+    expect(paste(url, [{ name: '메뉴 잘림 수정', to: link.to }])).toBe('[메뉴 잘림 수정](#/r/demo/outputs)')
+    expect(paste(url, [{ name: url, to: link.to }])).toBe('[작업물](#/r/demo/outputs)')
+  })
+
   it('drops the invisible joiner and keeps the markdown whole', () => {
     expect(paste('\u2060a.md')).toBe('a.md')
     expect(paste('\u2060그림 [1]', [{ name: '그림 [1]', to: '#/r/demo/f/a(1).png' }])).toBe('[그림 1](#/r/demo/f/a%281%29.png)')

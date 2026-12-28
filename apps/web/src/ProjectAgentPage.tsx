@@ -59,8 +59,8 @@ export function ProjectAgentPage({ rid, onFoldRight }: { rid: string; onFoldRigh
         <h1 className="ac-h">{t('새 대화', 'New conversation')}</h1>
         <NewChat rid={rid} onCreated={(c) => openChatInSidebar(rid, c.id)} />
         <div className="ac-home-two">
-          <NowPanel title={chatGroup.title} ui="최근 대화 패널" allUi="대화 목록 열기" allLabel={t('대화 목록 ›', 'Conversations ›')} groups={[chatGroup]} fitKey={keyOf([chatGroup])} filters={false} onAll={() => go({ page: 'agent-chats', rid })} error={failed(chatList.error?.message)} />
-          <NowPanel title={workGroup.title} ui="최근 작업 · 작업물 패널" allUi="작업 목록 열기" allLabel={t('작업 ›', 'Tasks ›')} groups={[workGroup]} fitKey={keyOf([workGroup])} filters={false} onAll={() => go({ page: 'tasks', rid })} error={failed(tasks.error ?? outputList.error?.message)} />
+          <NowPanel title={chatGroup.title} tip={t('대화 목록에서 모두 보기', 'See all in Conversations')} ui="최근 대화 패널" groups={[chatGroup]} fitKey={keyOf([chatGroup])} filters={false} onAll={() => go({ page: 'agent-chats', rid })} error={failed(chatList.error?.message)} />
+          <NowPanel title={workGroup.title} tip={t('작업 목록에서 작업 모두 보기', 'See all tasks in Tasks')} ui="최근 작업 · 작업물 패널" groups={[workGroup]} fitKey={keyOf([workGroup])} filters={false} onAll={() => go({ page: 'tasks', rid })} error={failed(tasks.error ?? outputList.error?.message)} />
         </div>
       </div></div></section>
     </div>

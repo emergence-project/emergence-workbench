@@ -27,17 +27,17 @@ import { StarIcon } from './marks'
 
 /**
  * 왼쪽 사이드바 = 지금 프로젝트에서 어디로 갈지 (10/5 시안 S2 "주제 › 노트 나무").
- * 프로젝트 정보 · 작업 · 주제(주제 › 노트, 지금 연 노트의 주제만 펼침, 노트마다 상태 점) · 주제 없는 노트 · 자료(원고 · 참고 자료).
+ * 프로젝트 정보 · 에이전트 · 작업 · 기록 · 주제(주제 › 노트, 지금 연 노트의 주제만 펼침, 노트마다 상태 점) · 주제 없는 노트 · 자료(원고 · 참고 자료).
  * 머리줄의 보기 단추 「목록 · 목차」와 ⋯ › 「파일」(SectionToc.tsx, 11/30)로 이 목록과 지금 연 노트의 절 목차를 바꿔 본다. 개념노트 · 문헌노트는 레일 "지식", 지도는 원고의 보기로 둔다.
- * 수는 사용자 차례만 주황 알약(기록 = 에이전트가 물은 기록, 수정 검토 = 검토할 노트, 12/28)이다.
+ * 수는 사용자 차례만 주황 알약(작업 = 판단할 작업, 기록 = 에이전트가 물은 기록과 검토할 문서, 수정 검토 = 검토할 노트, 12/28)이다.
  */
 type Group = string
 const LOOSE = LOOSE_TOPIC_ID
 /** 목차에 펼쳐 두는 주제 수 (12/8 사용자 「다섯」) */
 const TOPIC_MAX = 5
 
-/** 「기록」의 하위 줄 가운데 지금 화면이 속한 것. 옛 주소 todo · log는 메모 화면을 연다 */
-export function recordsSubOf(route: Route): 'tasks' | 'records' | null {
+/** 「작업」과 「기록」 가운데 지금 화면이 속한 줄 (작업 문서는 「작업」). 옛 주소 todo · log는 기록 화면을 연다 */
+export function workRowOf(route: Route): 'tasks' | 'records' | null {
   if (route.page === 'tasks' || route.page === 'task') return 'tasks'
   return route.page === 'records' || route.page === 'todo' || route.page === 'log' ? 'records' : null
 }
@@ -57,7 +57,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   kind?: ProjectKind
   /** 에이전트가 물어 사용자 답을 기다리는 기록 수 (10/15, 사용자 차례 주황 알약) */
   askCount?: number; taskCount?: number
-  /** 완료 조건을 통과해 승인만 남은 맡긴 일 (11/23): 결정할 것이 없을 때만 기록 줄에 옅은 수로 */
+  /** 완료 조건을 통과해 승인만 남은 맡긴 일 (11/23): 판단할 작업이 없을 때만 작업 줄에 옅은 수로 */
   confirmCount?: number; manuscripts: ManuscriptInfo[]; topics: Topic[]; notes: NoteRow[]
 }) {
   const current = noteOfRoute(route, notes)
@@ -88,8 +88,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   // 확장이 내는 차례 (plugins/index.tsx useTurns). 흐름이 읽기 전용이 된 뒤(명세 113) 내는 확장이 없어 0이다
   const pluginTurns = usePluginTurns(rid)
   const judgeCount = pluginTurns.reduce((n, x) => n + x.count, 0)
-  // 한 가지는 한 줄에서만 센다 (11/26): 기록 줄은 흐름 결정을 더하지 않는다. 줄의 합이 탭 머리의 수와 같다
-  // 검토할 문서도 기록 줄에서 센다 (명세 59: 내 차례 = 물은 기록 + 판단할 지시 + 검토할 문서, 기록 화면 · 현황과 같은 셈)
+  // 한 가지는 한 줄에서만 센다 (11/26): 판단할 작업은 작업 줄, 물은 기록과 검토할 문서는 기록 줄(12/28). 줄의 합이 탭 머리의 수와 같다
   const reviewCount = (useProjectInfo(rid).data?.reviews ?? []).filter((r) => awaitsUserReview(r.status)).length
   const turns = turnParts({ ask: askCount, task: taskCount, flow: judgeCount, edit: editCount, review: reviewCount })
 
@@ -146,13 +145,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   const repoCurrent = useRepoCurrent()
   const currentFile = repoOn ? (repoCurrent?.rid === rid ? repoCurrent.path : null) : route.page === 'part' ? route.file : route.page === 'file' ? route.path : null
   const openFile = (path: string) => { wantRepoFile(rid, path); if (!repoOn) go({ page: 'repo', rid }) }
-  // 기록의 하위 줄: 지금 화면이 속한 줄(작업 문서는 「작업」), 부모 줄을 눌러 돌아갈 마지막 하위 줄(처음은 작업)
-  const recordsSub = recordsSubOf(route)
-  const [recordsOpen, setRecordsOpen] = useState(recordsSub !== null)
-  const [lastRecords, setLastRecords] = useState<'tasks' | 'records'>(recordsSub ?? 'tasks')
-  useEffect(() => { if (recordsSub) { setRecordsOpen(true); setLastRecords(recordsSub) } }, [recordsSub])
-  const memoTip = t(`에이전트가 물은 기록 ${askCount}개${reviewCount ? ` · 검토할 문서 ${reviewCount}개` : ''}`, `${plural(askCount, 'agent question')}${reviewCount ? `, ${plural(reviewCount, 'document to review')}` : ''}`)
-  const confirmBadge = confirmCount > 0 && <span className="rail-count pale" data-ui="확인만 수" title={t(`확인만: 완료 조건을 통과한 작업 ${confirmCount}개`, `Confirm only: ${plural(confirmCount, 'task')} passed the done condition`)}>{confirmCount}</span>
+  const workRow = workRowOf(route)
   return (
     <div className="project-toc" data-ui="프로젝트 목차">
       <SideTabs label={t('프로젝트', 'Project')} turn={turns.total} home={{ icon: Icon.layers, tip: t('프로젝트 홈', 'Project home'), onClick: () => go({ page: 'overview', rid }) }}
@@ -160,7 +153,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
         show={!!current || route.page === 'part' || route.page === 'task' || route.page === 'concept' || route.page === 'output'}
         files={<FileTree rid={rid} current={currentFile} onOpen={openFile} />}>
       <div className="project-nav">
-        {/* 목차 (12/8 시안 「프로젝트 목차」 안 3): 프로젝트 정보 · 에이전트 · 기록 | 문서(수정 검토 · 원고 · 주제) | 자료(참고 자료 · 작업물) | 확장.
+        {/* 목차 (12/8 시안 「프로젝트 목차」 안 3): 프로젝트 정보 · 에이전트 · 작업 · 기록 | 문서(수정 검토 · 원고 · 주제) | 자료(참고 자료 · 작업물) | 확장.
             프로젝트 정보의 하위 줄은 언제나 접어 두고 그 줄을 누를 때 펼친다 (12/8 「하위탭은 언제나 접어 두자」) */}
         <div className="side-quick" data-ui="빠른 이동">
           <button className={`nav side-row${route.page === 'info' ? ' on' : ''}`} aria-current={route.page === 'info' ? 'page' : undefined} aria-expanded={infoOpen} data-ui="프로젝트 정보 블록" title={t('개요: 설명 · 시작일 · 성격과 분야 · 들어 있는 것. 현황 · 변경사항 · 규칙을 아래에 펼칩니다', 'Overview: description, start date, kind and fields, contents. Shows Status, Changes and Rules below')} onClick={() => { go({ page: 'info', rid }); setInfoOpen((v) => route.page !== 'info' || !v) }}>
@@ -183,19 +176,14 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
             <button className={`nav tree-note${agentSub === 'chats' ? ' on' : ''}`} aria-current={agentSub === 'chats' ? 'page' : undefined} data-ui="대화 목록 블록" title={t('이 프로젝트의 모든 대화: 보관 · 복원 · 삭제', "All of this project's conversations: archive, restore, delete")} onClick={() => go({ page: 'agent-chats', rid })}>
               <span className="label">{t('대화 목록', 'Conversations')}</span>{liveChats > 0 && <span className="n">{liveChats}</span>}</button>
           </div>}
-          {/* 기록 (명세 108): 하위 줄 「작업」 · 「메모 · 할 일 · 질문」. 갈래에 들어가면 펼치고, 그 안에서 다시 누르면 접는다. 수는 하위 줄에 두고 접었을 때만 부모 줄에 합계 */}
-          <button className="nav side-row" aria-expanded={recordsOpen} data-ui="기록 블록" title={t('작업과 메모 · 할 일 · 질문', 'Tasks, and memos, to-dos and questions')}
-            onClick={() => { if (recordsSub) setRecordsOpen((v) => !v); else { setRecordsOpen(true); go({ page: lastRecords, rid }) } }}>
+          {/* 작업과 기록은 따로 된 줄이고 수도 따로 센다 (12/28, 명세 108의 하위 줄 둘을 바꿈) */}
+          <button className={`nav side-row${workRow === 'tasks' ? ' on' : ''}`} aria-current={workRow === 'tasks' ? 'page' : undefined} data-ui="작업 블록" title={t('에이전트에게 맡긴 작업: 내 차례가 맨 위', 'Work given to agents, your turn on top')} onClick={() => go({ page: 'tasks', rid })}>
+            <span className="q-ico" aria-hidden>{Icon.block}</span><span className="label">{t('작업', 'Tasks')}</span>
+            {turns.tasks > 0 ? <span className="rail-count" data-ui="내 차례 작업 수" title={t(`내 차례 작업 ${turns.tasks}개${confirmCount ? ` · 확인만 ${confirmCount}개` : ''}`, `${plural(turns.tasks, 'task')} on your turn${confirmCount ? `, ${confirmCount} to confirm` : ''}`)}>{turns.tasks}</span>
+              : confirmCount > 0 && <span className="rail-count pale" data-ui="확인만 수" title={t(`확인만: 완료 조건을 통과한 작업 ${confirmCount}개`, `Confirm only: ${plural(confirmCount, 'task')} passed the done condition`)}>{confirmCount}</span>}</button>
+          <button className={`nav side-row${workRow === 'records' ? ' on' : ''}`} aria-current={workRow === 'records' ? 'page' : undefined} data-ui="기록 블록" title={t('노트와 프로젝트에 남긴 메모 · 할 일 · 질문', 'Memos, to-dos and questions left on notes and the project')} onClick={() => go({ page: 'records', rid })}>
             <span className="q-ico" aria-hidden>{Icon.comment}</span><span className="label">{t('기록', 'Records')}</span>
-              {!recordsOpen && (turns.records > 0 ? <span className="rail-count" data-ui="물은 기록 수" title={t(`내 차례 작업 ${turns.tasks}개 · ${memoTip}`, `${plural(turns.tasks, 'task')} on your turn, ${memoTip}`)}>{turns.records}</span> : confirmBadge)}</button>
-          {recordsOpen && <div className="tree-notes side-sub" data-ui="기록 하위 줄">
-            <button className={`nav tree-note${recordsSub === 'tasks' ? ' on' : ''}`} aria-current={recordsSub === 'tasks' ? 'page' : undefined} data-ui="작업 블록" title={t('에이전트에게 맡긴 작업: 내 차례가 맨 위', 'Work given to agents, your turn on top')} onClick={() => go({ page: 'tasks', rid })}>
-              <span className="q-ico" aria-hidden>{Icon.block}</span><span className="label">{t('작업', 'Tasks')}</span>
-              {turns.tasks > 0 ? <span className="rail-count" data-ui="내 차례 작업 수" title={t(`내 차례 작업 ${turns.tasks}개${confirmCount ? ` · 확인만 ${confirmCount}개` : ''}`, `${plural(turns.tasks, 'task')} on your turn${confirmCount ? `, ${confirmCount} to confirm` : ''}`)}>{turns.tasks}</span> : confirmBadge}</button>
-            <button className={`nav tree-note${recordsSub === 'records' ? ' on' : ''}`} aria-current={recordsSub === 'records' ? 'page' : undefined} data-ui="메모 블록" title={t('노트와 프로젝트에 남긴 메모 · 할 일 · 질문', 'Memos, to-dos and questions left on notes and the project')} onClick={() => go({ page: 'records', rid })}>
-              <span className="q-ico" aria-hidden>{Icon.list}</span><span className="label">{t('메모 · 할 일 · 질문', 'Memos · to-dos · questions')}</span>
-              {turns.memo > 0 && <span className="rail-count" data-ui="메모 내 차례 수" title={memoTip}>{turns.memo}</span>}</button>
-          </div>}
+            {turns.records > 0 && <span className="rail-count" data-ui="물은 기록 수" title={t(`에이전트가 물은 기록 ${askCount}개${reviewCount ? ` · 검토할 문서 ${reviewCount}개` : ''}`, `${plural(askCount, 'agent question')}${reviewCount ? `, ${plural(reviewCount, 'document to review')}` : ''}`)}>{turns.records}</span>}</button>
         </div>
 
         <div className="side-label">{t('문서', 'Documents')}</div>

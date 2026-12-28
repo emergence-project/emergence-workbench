@@ -23,7 +23,7 @@ import { commentsChanged, manuscriptTarget, OPEN_CONTEXT } from './Comments'
 import { libraryRecordOf } from './commentStore'
 import { figuresMaybeChanged } from './figureEmbed'
 import { QuickMemo } from './memo'
-import { openRight, rightModeNow, setRightMode, type RightMode } from './noteScreen'
+import { NOTE_VIEWS, openRight, rightModeNow, setRightMode, type RightMode } from './noteScreen'
 import { RightRail } from './RightRail'
 import { recordPdfTab, recordRoute } from './recordsPanelHelpers'
 import { useFormat2Task } from './taskSide'
@@ -59,6 +59,7 @@ import { usePageH1 } from './usePageH1'
 import { useRailOrder } from './useRailOrder'
 import { renderAppTab } from './appTabs'
 import { renderRightPane } from './appRightPane'
+import { hasNoteViews } from './topicOf'
 import type { AutoDoc } from './ChatChips'
 import { useOutputs } from './outputsView'
 import { useProjectRemove } from './projectRemove'
@@ -245,7 +246,7 @@ export function App() {
   // 맡긴 일 보고서도 정보 칸이 있다 (11/30 8c, TaskInfo.tsx). 작업물 화면은 고른 작업물의 정보 (12/2 「작업물 · Outputs」)
   const outputsHere = homeShown(layout, route.page) && route.page === 'outputs'
   // 오른쪽 레일에서 에이전트 · 정보 말고 이 화면에 더 있는 칸 (사이드바가 닫혀 있을 때. 열려 있으면 사이드바가 알린다, noteScreen.ts의 useRightSlotsOwner)
-  const rightFallback: RightMode[] = route.page === 'agent' ? (terminalHere && agentSideAble ? ['terminal'] : []) : globalPage || (route.page === 'records' && !focusTab) ? [] : ['records']
+  const rightFallback: RightMode[] = route.page === 'agent' ? (terminalHere && agentSideAble ? ['terminal'] : []) : globalPage || (route.page === 'records' && !focusTab) ? [] : hasNoteViews(focusTab, { notes, library }) ? [...NOTE_VIEWS, 'records'] : docTask ? ['links', 'records'] : ['records']
   const sideW = useSideWidth('left'), rightW = useSideWidth('right')
 
   useAppKeys({ dialog, quickMemo, feedback, search, rid, setSideOpen, setSearch, setQuickMemo })

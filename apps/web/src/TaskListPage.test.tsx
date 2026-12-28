@@ -24,11 +24,11 @@ describe('작업 목록 화면 (명세 108 C3)', () => {
     expect(h).toContain('본문 judge')
     expect(h).not.toContain('<table')
   })
-  it('「끝남 · 닫음 N」 접기 줄은 열린 작업 아래, 손상 작업 위이고 처음에 접혀 있다', () => {
+  it('「해결 · 닫음 N」 접기 줄은 열린 작업 아래, 손상 작업 위이고 처음에 접혀 있다', () => {
     const h = html(), fold = h.indexOf('data-ui="끝난 작업"')
     expect(h.indexOf('data-ui-item="old"')).toBeLessThan(fold)
     expect(h.indexOf('data-ui-item="broken"')).toBeGreaterThan(fold)
-    expect(h).toContain('끝남 · 닫음 <span class="n">1</span>')
+    expect(h).toContain('해결 · 닫음 <span class="n">1</span>')
     expect(h).not.toContain('data-ui-item="closed"')
     expect(html({ filter: 'closed' })).toContain('data-ui-item="closed"')
   })

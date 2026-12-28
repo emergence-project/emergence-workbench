@@ -182,7 +182,7 @@ describe('에이전트 입력란', () => {
     // 아직 도는 차례의 글은 말풍선 없이 지금처럼
     expect(blocks[5]).toMatchObject({ kind: 'one', item: { kind: 'text', text: '도는 중' } })
   })
-  it('앱 고치기 대화: 끝난 차례의 고친 파일은 답 아래 하나로 모으고(같은 파일은 합침), 도는 차례와 연구 대화는 줄 그대로 (12/26)', () => {
+  it('앱 고치기 대화: 끝난 차례의 고친 파일은 답 아래 하나로 모으고(같은 파일은 합침), 도는 차례는 줄 그대로 (12/26)', () => {
     const at = '2026-12-26T02:00:00Z'
     const step = { kind: 'step' as const, at, tool: 'Bash', summary: 'b' }
     const edit = (file: string, added: number, via?: 'command') => ({ kind: 'edit' as const, at, file, parts: [], added, removed: 1, ...(via && { via }) })
@@ -193,7 +193,10 @@ describe('에이전트 입력란', () => {
     expect(blocks.map((b) => (b.kind === 'one' ? b.item.kind : b.kind))).toEqual(['user', 'proc', 'answer', 'user', 'proc', 'result', 'edits', 'user', 'edit'])
     expect(blocks[2]).toMatchObject({ edits: [{ file: 'a.ts', added: 5, removed: 2 }, { file: 'b.ts', added: 2, removed: 1 }] })
     expect(blocks[6]).toEqual({ kind: 'edits', edits: [{ file: 'c.ts', added: 1, removed: 1 }] })
-    expect(chatLog(items).blocks.filter((b) => b.kind === 'one' && b.item.kind === 'edit')).toHaveLength(5)
+    // 연구 대화: 끝난 차례의 노트는 답 아래 「노트 n」으로 모으고(12/28), 명령으로 고친 파일과 도는 차례만 줄 그대로
+    const talk = chatLog(items).blocks
+    expect(talk.flatMap((b) => (b.kind === 'one' && b.item.kind === 'edit' ? [b.item.file] : []))).toEqual(['a.ts', 'd.ts'])
+    expect(talk.find((b) => b.kind === 'answer')).toMatchObject({ notes: [{ kind: 'note', file: 'a.ts' }, { kind: 'note', file: 'b.ts' }] })
   })
 })
 

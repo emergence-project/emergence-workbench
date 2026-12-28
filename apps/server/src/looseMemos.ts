@@ -9,6 +9,8 @@
 //  - 지우기만 그 메모의 항목을 모두 뺀다(한쪽이 뺀 항목은 합칠 때 빠진다). 그새 다른 맥이 덧붙인 고침은 남아 메모가 다시 보인다(잃지 않는 쪽).
 //  - 파일은 지우지 않는다(비어도 둔다): 한쪽이 지운 파일에 다른 쪽이 덧붙이면 git이 항목 단위로 합치지 못하고 멈춘다.
 // 같은 메모를 두 맥이 따로 고치면 나중에 고친 글이 보이고, 앞의 글은 파일에 남는다.
+//
+// 에이전트가 적거나 고친 항목(12/28, mcpMemos.ts)은 머리 줄 끝의 덧붙인 글자 앞에 이름을 붙인다(claudecode3f2a1b). 옛 앱도 같은 항목으로 읽는다.
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -24,7 +26,7 @@ const ID_RE = /^m-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-[a-z0-9]+$/
 const ACTIONS = ['메모', '고침', '끝냄', '다시 엶', '옮김'] as const
 type Action = typeof ACTIONS[number]
 /** 「## 2026-12-01 09:10:05 · 메모 · m-… (· 덧붙인 글자)」 */
-const HEAD_RE = new RegExp(`^## (\\d{4}-\\d{2}-\\d{2}) (\\d{2}:\\d{2}:\\d{2}) · (${ACTIONS.join('|')}) · (m-[a-z0-9-]+)(?: · [a-z0-9]+)?$`)
+const HEAD_RE = new RegExp(`^## (\\d{4}-\\d{2}-\\d{2}) (\\d{2}:\\d{2}:\\d{2}) · (${ACTIONS.join('|')}) · (m-[a-z0-9-]+)(?: · ([a-z0-9]+))?$`)
 /** 글 안의 「## 」 줄은 새 항목으로 읽히지 않게 적을 때 앞에 \를 붙이고 읽을 때 뗀다 (피드백 글과 같은 규칙) */
 const escape = (text: string) => text.split('\n').map((l) => l.replace(/^(\\*## )/, '\\$1')).join('\n')
 const unescape = (text: string) => text.split('\n').map((l) => l.replace(/^\\(\\*## )/, '$1')).join('\n')
@@ -32,9 +34,15 @@ const unescape = (text: string) => text.split('\n').map((l) => l.replace(/^\\(\\
 const MAX_TEXT = 4000
 const pad = (n: number) => String(n).padStart(2, '0')
 const stamp = (d: Date) => ({ date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` })
-const nonce = () => crypto.randomBytes(3).toString('hex')
+/** 머리 줄의 덧붙인 글자: 새 글자 여섯, 에이전트가 쓴 것이면 그 앞에 이름(영문 · 숫자만) */
+const nonce = (agent?: string) => `${agent?.replace(/[^a-z0-9]/g, '') ?? ''}${crypto.randomBytes(3).toString('hex')}`
+/** 덧붙인 글자에서 에이전트 이름. 사용자가 쓴 것은 없음 */
+function agentIn(tail: string | undefined): string | undefined {
+  const name = /^([a-z][a-z0-9]*)[0-9a-f]{6}$/.exec(tail ?? '')?.[1]
+  return name === 'claudecode' ? 'claude-code' : name
+}
 
-interface Event { date: string; time: string; action: Action; id: string; body: string; order: number }
+interface Event { date: string; time: string; action: Action; id: string; body: string; order: number; agent?: string | undefined }
 
 /** 메모 id가 적힌 파일 (메모를 쓴 날) */
 function fileOf(dir: string, id: string): string {
@@ -54,13 +62,22 @@ export function parseMemoFile(text: string, start = 0): Event[] {
       flush()
       const m = HEAD_RE.exec(l)
       const action = ACTIONS.find((a) => a === m?.[3])
-      cur = m && action ? { date: m[1]!, time: m[2]!, action, id: m[4]!, body: '', order: start + out.length } : null
+      cur = m && action ? { date: m[1]!, time: m[2]!, action, id: m[4]!, body: '', order: start + out.length, agent: agentIn(m[5]) } : null
       continue
     }
     if (cur) lines.push(l)
   }
   flush()
   return out
+}
+
+/** 지금 글을 에이전트가 썼으면 누가 · 언제와 그 전의 글. 에이전트가 잇달아 고쳤으면 처음 고치기 전의 글이다 */
+function agentMark(texts: Event[]): Memo['agent'] {
+  const last = texts.at(-1)
+  if (!last?.agent) return undefined
+  const before = texts.filter((e) => !e.agent).at(-1)?.body
+  if (before === last.body) return undefined // 제자리로 돌아왔다
+  return { by: last.agent, date: last.date, time: last.time.slice(0, 5), ...(before !== undefined && { before }) }
 }
 
 /** 항목들을 메모로: 쓴 항목(없으면 남은 고침)부터 시각 차례로 따라간다. 옮긴 메모는 목록에서 빠진다 */
@@ -81,7 +98,8 @@ export function replayMemos(events: Event[]): Memo[] {
     const last = list.at(-1)!
     // 지금 모습: 글 · 끝냄 · 항목 수 · 마지막 항목 (다른 메모가 바뀌어도 이 메모의 hash는 그대로)
     const hash = hashOf(JSON.stringify({ id, text, done, n: list.length, last: `${last.date} ${last.time} ${last.action}` }))
-    memos.push({ id, date: m ? `${m[1]}-${m[2]}-${m[3]}` : last.date, time: m ? `${m[4]}:${m[5]}` : last.time.slice(0, 5), text, done, hash, at: id })
+    const agent = agentMark([...(made ? [made] : []), ...edits])
+    memos.push({ ...(agent && { agent }), id, date: m ? `${m[1]}-${m[2]}-${m[3]}` : last.date, time: m ? `${m[4]}:${m[5]}` : last.time.slice(0, 5), text, done, hash, at: id })
   }
   return memos.sort((a, b) => b.at.localeCompare(a.at)).map(({ at: _at, ...m }) => m)
 }
@@ -107,13 +125,13 @@ function append(file: string, block: string): void {
   writeAtomic(file, `${before.trim() ? `${before.replace(/\n*$/, '\n')}\n` : ''}${block.replace(/\n*$/, '\n')}`)
 }
 
-/** 새 메모. 쓴 날의 파일 끝에 덧붙인다 */
-export function addMemo(dir: string, text: string, now = new Date()): Memo {
+/** 새 메모. 쓴 날의 파일 끝에 덧붙인다. agent = 에이전트가 적을 때 그 이름 */
+export function addMemo(dir: string, text: string, now = new Date(), agent?: string): Memo {
   const body = clean(text)
   if (!body) throw new WorkbenchError(400, t('메모 글이 필요합니다', 'Memo text is required'))
   const { date, time } = stamp(now)
   const id = `m-${date.replace(/-/g, '')}-${time.replace(/:/g, '')}-${nonce()}`
-  append(fileOf(dir, id), `## ${date} ${time} · 메모 · ${id}\n${escape(body)}`)
+  append(fileOf(dir, id), `## ${date} ${time} · 메모 · ${id}${agent ? ` · ${nonce(agent)}` : ''}\n${escape(body)}`)
   return listMemos(dir).find((m) => m.id === id)!
 }
 
@@ -125,18 +143,18 @@ export function readMemo(dir: string, id: string, baseHash: string): Memo {
   return memo
 }
 
-function event(dir: string, id: string, action: Exclude<Action, '메모'>, body: string, now: Date): void {
+function event(dir: string, id: string, action: Exclude<Action, '메모'>, body: string, now: Date, agent?: string): void {
   const { date, time } = stamp(now)
-  append(fileOf(dir, id), `## ${date} ${time} · ${action} · ${id} · ${nonce()}${body ? `\n${escape(body)}` : ''}`)
+  append(fileOf(dir, id), `## ${date} ${time} · ${action} · ${id} · ${nonce(agent)}${body ? `\n${escape(body)}` : ''}`)
 }
 
 /** 글 고치기 · 끝냄 · 다시 열기. 바뀐 것만 덧붙인다 */
-export function editMemo(dir: string, id: string, change: { baseHash: string; text?: string; done?: boolean }, now = new Date()): void {
+export function editMemo(dir: string, id: string, change: { baseHash: string; text?: string; done?: boolean; agent?: string }, now = new Date()): void {
   const memo = readMemo(dir, id, change.baseHash)
   if (change.text !== undefined) {
     const body = clean(change.text)
     if (!body) throw new WorkbenchError(400, t('메모 글이 필요합니다. 지우려면 삭제를 쓰세요', 'Memo text is required. Use Delete to remove it'))
-    if (body !== memo.text) event(dir, id, '고침', body, now)
+    if (body !== memo.text) event(dir, id, '고침', body, now, change.agent)
   }
   if (change.done !== undefined && change.done !== memo.done) event(dir, id, change.done ? '끝냄' : '다시 엶', '', now)
 }

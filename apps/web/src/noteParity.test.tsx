@@ -81,10 +81,10 @@ const MENU_ONLY_PROJECT = ['컴파일 설정', 'PDF 보기', '노트 내보내�
 const MENU_TEX_FALLBACK = ['Finder에서 보기', '노트 지우기']
 
 /** 정보 칸: 두 노트가 같이 가진 절 · 칸의 이름 (기본정보 · 정보 고치기 · 확인 상태는 아래 부품 검사가 본다) */
-const INFO = ['노트 정보', '확장 정보 절', '거는 링크', '받는 링크', '노트 없는 링크 절', '노트 없는 링크']
+const INFO = ['노트 정보', '확장 정보 절']
 /** 정보 칸: 한쪽만 가진 절과 까닭 (명세 70 「하지 않을 것」의 종류 고유 기능) */
 const INFO_ONLY: Record<'concept' | 'project', Record<string, string>> = {
-  concept: { '개념노트 절': '분류 · 다른 이름 · 공부', '쓰는 곳': '사용처', '개념 연결': '사용처', '개념 연결 끊기': '사용처' },
+  concept: { '개념노트 절': '분류 · 다른 이름 · 공부', '개념 연결': '사용처', '개념 연결 끊기': '사용처' },
   project: {
     '노트 절': '성격 · 주제', '주제 이름표': '주제',
     '증명하는 진술': '증명한 명제',
@@ -139,11 +139,15 @@ describe('concept and project notes have the same tools (spec 70 ④)', () => {
   })
 
   it('builds the info panel from the same common sections', () => {
-    const concept = ['ConceptDocInfo', 'ConceptSidePanel', 'ConceptUses'].map((n) => fn(CONCEPT_SIDE, n)).join('\n')
+    const concept = ['ConceptDocInfo', 'ConceptSidePanel', 'useConceptUses'].map((n) => fn(CONCEPT_SIDE, n)).join('\n')
     const project = fn(SIDEBAR, 'NoteInfoBody')
     for (const code of [concept, project]) {
-      // 기본정보(종류 · 확인 상태와 잠금 · 요약 · 파일 · 고친 때) · 확장 정보 · 정보와 링크 보기
-      for (const part of ['<BasicInfo', '<ReviewState', 'useSummaryField(', '<InfoEditButton', '<PluginInfoSections', '<InfoViews', '<NoLinks']) expect(code, part).toContain(part)
+      // 기본정보(종류 · 확인 상태와 잠금 · 요약 · 파일) · 확장 정보
+      for (const part of ['useSummaryField(', '<InfoEditButton', '<PluginInfoSections']) expect(code, part).toContain(part)
+    }
+    // 문헌노트도 같은 기본정보 · 「고친 때」(버전 기록) · 링크 칸 (12/28 사용자 결정 「노트들의 레일과 오른쪽 사이드바를 같게」)
+    for (const code of [concept, project, fn(read('PaperNoteSide.tsx'), 'PaperNoteSide')]) {
+      for (const part of ['<BasicInfo', '<ReviewState', 'changedLink(', '<InfoViews', '<LinkPane']) expect(code, part).toContain(part)
     }
     const c = uiNames(concept)
     const p = uiNames(project)
@@ -155,7 +159,8 @@ describe('concept and project notes have the same tools (spec 70 ④)', () => {
     }
   })
 
-  it('lists the same cited papers part in both notes', () => {
+  it('lists the same cited papers part in every note', () => {
+    for (const file of ['Manuscript.tsx', 'PaperNoteMd.tsx']) expect(read(file), file).toContain('<NoteCitedPapers ')
     expect(fn(CONCEPT_SIDE, 'ConceptCites')).toContain('<NoteCites ')
     expect(read('Materials.tsx')).toMatch(/export function NoteCitedPapers[\s\S]*?<NoteCites /)
   })
