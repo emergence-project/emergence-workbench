@@ -28,7 +28,7 @@
 .wg-head { padding: 0 var(--sp-2) 0 var(--sp-4); }
 .wg-head > * { flex: none; }
 .wg-head > .sp { flex: 1; min-width: 0; }
-.wg-head h2 { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin: 0; font-size: var(--fs-md); font-weight: var(--fw-title); color: var(--text); white-space: nowrap; }
+.wg-head > .wg-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin: 0; font-size: var(--fs-md); font-weight: var(--fw-title); color: var(--text); white-space: nowrap; }
 .wg-go { color: var(--text-3); font-weight: var(--fw-normal); }
 .wg-note { flex: 0 99 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .wg-head > .wg-more { flex: 0 1 auto; min-width: 4em; overflow: hidden; text-overflow: ellipsis; }
@@ -48,8 +48,7 @@
 .wg.is-editing .wg-body { order: 1; padding: var(--sp-3) var(--sp-4) var(--sp-4); max-height: none; overflow: hidden; opacity: .45; pointer-events: none; }
 /* 4 · 5칸에서는 내용이 보던 높이를 지키고 아래만 잘린다: 이름 줄만큼 좁아져 줄이 사라지거나 「n개 더 보기」가 새로 생기지 않게 */
 .wg.is-editing .wg-grid:is([data-cols="4"], [data-cols="5"]) .wg-body { position: absolute; inset: 41px 0 auto; height: calc(100% + var(--sp-3) + var(--sp-4)); clip-path: inset(0 0 calc(48px + var(--sp-3) + var(--sp-4))); }
-/* 카드 모양 위젯은 틀 안에 상자를 또 그리지 않는다 */
-.wg.is-editing .wg-body > .now { padding: 0; border-color: transparent; }
+/* 고치는 틀 안에 상자를 또 그리지 않는다 */
 .wg.is-editing .wg-box { border-color: transparent; }
 .wg.is-editing .wg-item.is-drag { border-color: var(--text); border-style: solid; z-index: 2; }
 .wg.is-dragging { user-select: none; }
@@ -77,4 +76,5 @@
 .wg-more { flex: none; white-space: nowrap; }
 /* 펼쳐 늘어난 위젯 (useWidgetGrow, 12/12 22:44 피드백): 칸 안에서 굴리지 않고 내용을 다 보인다. 걸친 격자 줄이 내용 높이가 되어 아래 위젯이 밀린다 */
 .wg-item.is-grown { min-height: auto; }
-.wg-item.is-grown > .wg-body { flex: none; overflow: visible; max-height: none; }
+.wg-item.is-grown > .wg-body { flex: 1 0 auto; overflow: visible; max-height: none; } /* 옆 위젯이 더 크면 틀도 그만큼 */
+.wg-item.is-grown .wg-box { flex: 1 0 auto; }

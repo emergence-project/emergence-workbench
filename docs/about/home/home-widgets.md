@@ -60,7 +60,7 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/HomePage.tsx, apps/web/src/hom
   - 출처: #1298
 - **홈 위젯은 모두 같은 틀과 머리줄을 쓴다. 왼쪽 제목은 넓은 화면을 열고, 오른쪽은 동작이다. 프로젝트 등록은 머리줄 ＋로 옮긴다(12/6 「등록 줄 위까지만 내린다」를 바꿈).** (2026-12-28)
   - 까닭: 위젯마다 틀 · 제목 크기 · 단추 자리가 달랐다.
-  - 다시 볼 때: 프로젝트 현황판과 라이브러리 첫 화면의 위젯도 이 틀로 옮길 때.
+  - 다시 볼 때: 라이브러리 첫 화면의 위젯도 이 틀로 옮길 때.
   - 출처: 사용자 결정 (12/28, 피드백 「홈 위젯의 디자인 시스템을 통일하자」)
 
 <!-- en -->
@@ -109,5 +109,5 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/HomePage.tsx, apps/web/src/hom
   - Source: #1298
 - **All Home widgets use one frame and one header row: the title on the left opens the wider screen, actions are on the right. Register project moves to ＋ in the header (this replaces the 12/6 decision "scroll only down to above the register row").** (2026-12-28)
   - Why: each widget had its own frame, title size and button places.
-  - Revisit when: the widgets of the project overview and the library homes move to this frame.
+  - Revisit when: the widgets of the library homes move to this frame.
   - Source: user decision (12/28, feedback "let's unify the design system of the Home widgets")
