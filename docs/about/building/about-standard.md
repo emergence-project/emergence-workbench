@@ -1,5 +1,6 @@
 ---
 id: about-standard
+port: development-method
 code:
   - docs/about/index.yaml
   - docs/about/*/*.md

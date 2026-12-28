@@ -32,8 +32,9 @@ code:
   - packages/core/src/turn-cost.ts
 ---
 <!-- ko -->
-- 중요한 것부터 **기본정보**(담당 영역 · 종류 · 상태 · 맡은 명세 · PR · CI · 받는 지침 · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더) · 참가와 권한(이 대화의 권한, 중앙은 방 사람과 권한, 토론은 토론 설정) · 사용 중인 파일 · 하위 에이전트 · **모델 · 컨텍스트**(아래) 차례입니다(11/30). 좁은 패널에서는 대화 머리의 ⓘ가 기본정보를 펼칩니다.
+- 중요한 것부터 **기본정보**(담당 영역 · 종류 · 상태 · 맡은 명세 · PR · CI · 받는 지침 · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더 · 링크) · 참가와 권한(이 대화의 권한, 중앙은 방 사람과 권한, 토론은 토론 설정) · 사용 중인 파일 · 하위 에이전트 · **모델 · 컨텍스트**(아래) 차례입니다(11/30). 좁은 패널에서는 대화 머리의 ⓘ가 기본정보를 펼칩니다.
 - **링크 보기**(12/28): 연구 프로젝트의 대화에서는 머리줄 오른쪽에 ⓘ와 사슬 단추가 있습니다. 사슬을 누르면 이 대화가 고친 노트(관련 노트) · 이 대화가 맡은 작업 · 건넨 작업물이 링크로 모입니다. 줄의 오른쪽 끝은 고치거나 건넨 때, 작업은 상태입니다. 누르면 그것이 가운데에 열리고 이 대화는 오른쪽 사이드바에 남습니다. 묶음마다 다섯 개까지 보이고, 마지막에 본 보기를 기억합니다. 읽기만 한 노트와 개념노트는 고친 파일로 적히지 않아 보이지 않습니다. 앱 고치기 · 지식 · 중앙 · 토론 대화에는 이 보기가 없습니다.
+- **링크 복사**(12/28): 기본정보 맨 아래 「링크」 줄의 복사 단추와 대화 머리줄 ⋯ 메뉴의 「링크 복사」가 이 대화의 링크를 복사합니다. [대화 입력란](#/about/agents/chat-input)에 붙이면 대화 제목이 이름인 링크가 되고, 글만 받는 곳에는 주소가 들어갑니다. 그 주소는 이 앱에 연결된 브라우저에서만 열립니다. 다른 컴퓨터의 대화는 ⋯ 메뉴가 없어 기본정보에서 복사합니다.
 - **담당 영역**(12/1): 에이전트가 고칠 수 있는 곳입니다. 연구 프로젝트면 왼쪽 레일과 같은 머리글자 정사각형(같은 색)과 프로젝트 이름(누르면 그 프로젝트 개요), 함께 고르게 한 프로젝트가 있으면 그것도 나란히, 주제 · 노트 범위면 그 이름이 붙습니다. 지식 라이브러리면 레일의 지식 아이콘과 「지식 라이브러리」, 앱 고치기면 「이 앱의 저장소」(다른 앱이면 그 앱 이름)입니다. 아래 옅은 줄이 읽기만 하는 곳입니다: 「다른 프로젝트와 개념노트는 읽기만」, 지식 라이브러리는 「개념노트를 고칩니다 · 연구 프로젝트는 읽기만」, 주제 · 노트 범위는 「노트는 이 범위만, 코드는 이 프로젝트 안에서 · 다른 프로젝트와 개념노트는 읽기만」, 앱 고치기는 「작업 폴더에서만 고칩니다 · 연구 프로젝트는 읽기만」. 서버가 막는 범위(고칠 수 있는 프로젝트 = 이 대화의 프로젝트와 함께 고른 프로젝트, 주제 · 노트면 그 폴더)와 같은 말입니다. 중앙 · 토론은 참가와 권한 패널이 따로 있어 이 줄이 없습니다. 종류 줄은 직접 연 대화 · 기록의 질문 · 지시 · 중앙만 적습니다(프로젝트와 범위는 담당 영역으로 옮김). 넓은 에이전트 화면의 대화 머리줄에도 제목 앞에 대화 줄과 같은 표지가 있습니다(12/8. 좁은 패널은 패널 머리줄 앞의 표시로 봅니다).
 - **값 옆 바깥 단추**(11/30 안 A): PR 번호를 누르거나 그 옆 상자 밖 화살표(「GitHub에서 열기」)를 누르면 브라우저에서 PR이 열립니다. 작업 폴더 옆에는 열린 폴더(「Finder에서 보기」, 그 폴더를 Finder에서 고른 채로)와 `>_`(「터미널에서 이어 하기」)가 있습니다. 터미널에서 이어 하기는 맥 터미널 앱을 새 창으로 열어 그 폴더로 가서, 그 대화의 Claude Code 세션을 `claude --resume <세션>`으로 잇습니다(더한 Claude 계정의 대화면 그 계정 폴더로). 값이 있는 단추만 보입니다.
   - Finder · 터미널 단추는 이 컴퓨터에서 연 화면, 이 컴퓨터의 대화에만 있습니다(폰 · 다른 기기의 화면, 다른 컴퓨터의 대화에는 없음). 터미널은 맥에서만, Claude 대화만, 첫 차례가 끝나 세션이 생긴 뒤에, 대화가 일하는 중이 아닐 때 됩니다. 안 되면 까닭이 알림으로 뜹니다.
@@ -73,8 +74,6 @@ code:
 ### 결정
 - **콘솔 계정(API 키 1단계, 사용자 선택 (라) 「콘솔 계정 로그인」)의 대화는 이번 달 추정 / 적은 월 한도 막대를 보이고, 80%를 넘으면 계정 단추에 주황 점, 비용은 「API로 청구됨」으로 적는다.** (2026-11-30)
   - 출처: #876
-- **「이 대화」 기본정보의 바깥 단추는 값 옆 작은 아이콘(안 A)으로 둔다: PR → GitHub, 작업 폴더 → Finder · 터미널에서 이어 하기.** (2026-11-30)
-  - 출처: #865
 - **중앙 대화를 새로 시작한다: 모델 · 컨텍스트에 요약 횟수와 「새로 시작」, 넘길 요약은 앱이 가진 자료로 모은 초안을 사용자가 고침, 옛 중앙은 보관, 길어지면 입력란 위 띠.** (2026-11-30)
   - 까닭: 피드백 10:38.
   - 출처: #866
@@ -100,10 +99,15 @@ code:
   - 까닭: 대화에서 고친 노트를 찾아 열 길이 없었다. 레일에 단추를 더하는 안은 「모든 대화는 같은 세 패널」과 어긋나고, 기본정보 아래에 두는 안은 노트와 자리가 달라 고르지 않았다.
   - 다시 볼 때: 읽기만 한 노트도 찾고 싶어 하면(새 기록이 필요하다)
   - 출처: 사용자 결정(시안 카드)
+- **대화 링크 복사는 기본정보의 「링크」 줄과 머리줄 ⋯ 메뉴에 두고, 머리줄에 늘 보이는 단추는 더하지 않는다.** (2026-12-28)
+  - 까닭: 한 번에 복사하는 단추가 기본정보에 있고, 좁은 패널의 머리줄에는 단추가 이미 여럿이다. 머리줄의 복사 단추는 대화 내용을 복사하는 것으로 읽힐 수 있다.
+  - 다시 볼 때: 사용자가 머리줄에서 링크를 자주 복사해 메뉴를 여는 것이 번거롭다고 할 때.
+  - 출처: 12/28 피드백의 사용자 진행(시안 안 A)
 
 <!-- en -->
-- From the most important: **Basics** (works in · kind · state · its spec · PR · CI · guidance it receives · computer · account · started and last · work folder) · members and permissions (this conversation's, Central's room, a debate's settings) · claimed files · subagents · **Model · context** (below) (11/30). In a narrow panel the ⓘ in the conversation header opens the basics.
+- From the most important: **Basics** (works in · kind · state · its spec · PR · CI · guidance it receives · computer · account · started and last · work folder · link) · members and permissions (this conversation's, Central's room, a debate's settings) · claimed files · subagents · **Model · context** (below) (11/30). In a narrow panel the ⓘ in the conversation header opens the basics.
 - **Links view** (12/28): in a conversation of a research project the header has ⓘ and a chain button on the right. The chain gathers, as links, the notes this conversation changed (related notes), the tasks it works on and the outputs it handed over. The right end of a row is when it was changed or handed over, or the state of a task. Clicking one opens it in the center and keeps this conversation in the right sidebar. Each group shows up to five, and the last view is remembered. Notes it only read and concept notes are not recorded as changed files, so they do not show. App-fixing, knowledge, Central and debate conversations do not have this view.
+- **Copy link** (12/28): the copy button in the "Link" row at the end of the basics, and "Copy link" in the ⋯ menu of the conversation header, copy the link of this conversation. Pasted into the [conversation input](#/about/agents/chat-input) it becomes a link named by the conversation title; a place that takes only text gets the address. That address opens only in a browser connected to this app. Another computer's conversation has no ⋯ menu, so copy it from the basics.
 - **Works in** (12/1): where the agent may make changes. For a research project it is the same initials square as on the left rail (same color) and the project name (click to open its overview), any projects chosen to change along with it beside it, and the topic or note name for a topic or note scope. For the knowledge library it is the rail's Knowledge icon and "Knowledge library"; for an app fix, "This app's repository" (or the other app's name). The faint line below says what is read-only: "Other projects and concept notes are read-only", for the library "Edits concept notes · research projects are read-only", for a topic or note scope "Notes only in this scope, code inside this project · other projects and concept notes are read-only", for an app fix "Edits only in its work folder · research projects are read-only". It says the same as the scope the server enforces (the changeable projects are this conversation's project and the ones chosen with it; a topic or note scope is that folder). Central and debates have their own members-and-permissions panel and no such row. The Kind row now only says Conversations you opened, Record questions and instructions, or Central (the project and scope moved to Works in). In the wide agent screen the conversation header also shows the same mark as the conversation row before the title (12/8; a narrow panel shows it before the panel header).
 - **Outside buttons next to values** (11/30 option A): the PR number, or the arrow-out-of-a-box next to it ("Open on GitHub"), opens the PR in the browser. Next to the work folder are an open folder ("Show in Finder", selecting that folder in Finder) and `>_` ("Continue in Terminal"). Continue in Terminal opens a new window of the Mac Terminal app in that folder and resumes the conversation's Claude Code session with `claude --resume <session>` (for a conversation on an added Claude account, with that account's folder). Only buttons whose value exists are shown.
   - The Finder and Terminal buttons appear only in a window opened on this computer, for a conversation on this computer (not on a phone or another device, not for another computer's conversation). Terminal works only on a Mac, only for Claude conversations, once the first turn has made a session, and not while the conversation is working. If it cannot, a notice says why.
@@ -143,8 +147,6 @@ code:
 ### Decisions
 - **Conversations on a Console account (API key stage 1, the user chose option D "Console account sign-in") show an estimated-this-month / entered-monthly-limit bar, an orange dot on the account button above 80%, and the cost reads "billed to the API".** (2026-11-30)
   - Source: #876
-- **The outside buttons in This conversation's basics are small icons next to the values (option A): PR → GitHub, work folder → Finder and Continue in Terminal.** (2026-11-30)
-  - Source: #865
 - **Central can start fresh: summary count and "Start fresh" in Model · context, a draft gathered from the app's data that the user edits, the old Central archived, and a band above the input once it gets long.** (2026-11-30)
   - Why: feedback 10:38.
   - Source: #866
@@ -170,3 +172,7 @@ code:
   - Why: There was no way to find and open the notes a conversation had changed. Another rail button would break "every conversation has the same three panels", and a place under the basics would differ from notes.
   - Revisit when: the user also wants to find notes it only read (that needs a new record)
   - Source: user decision (mockup card)
+- **Copying a conversation link sits in the "Link" row of the basics and in the header's ⋯ menu; the header gets no always-visible button.** (2026-12-28)
+  - Why: the basics already have a one-click button, and the header of a narrow panel already holds several buttons. A copy button in the header could be read as copying the conversation's text.
+  - Revisit when: the user copies links from the header often and finds opening the menu a bother.
+  - Source: the user's go-ahead on 12/28 feedback (mockup option A)

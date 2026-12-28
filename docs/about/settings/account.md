@@ -17,7 +17,7 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
 <!-- ko -->
 - 계정은 설정의 한 부분이 아니라 레일 아래 **계정 단추**가 여는 한 페이지입니다. 옛 주소 `#/settings/google`도 여기로 옵니다.
 - 계정 단추에는 빨간 점이 붙을 때가 있습니다: 더한 Claude · Codex 계정의 로그인이 풀렸을 때, 이 컴퓨터에 Claude Code가 깔렸는데 로그인이 없을 때, 계정 동기화에 오류가 있을 때.
-- **에이전트 계정**(Claude · Codex 계정, API 키)은 설정 › 에이전트 › 에이전트 계정과 기기관리에서 더하고 고릅니다. 계정 페이지에는 「에이전트 계정」 줄 하나가 남아 계정 수(Claude 2 · Codex 1 꼴)를 보이고 그 쪽을 엽니다. 계정 단추의 점이 에이전트 계정 때문이면 이 줄에 같은 점(빨강 로그인 풀림 · 회색 콘솔 한도 80%)과 까닭 한마디가 보입니다.
+- **에이전트 계정**(Claude · Codex 계정, API 키)은 설정 › 에이전트 › 에이전트 계정(여러 기기로 쓰기를 켜면 이름이 「에이전트 계정과 기기관리」)에서 더하고 고릅니다. 계정 페이지에는 「에이전트 계정」 줄 하나가 남아 계정 수(Claude 2 · Codex 1 꼴)를 보이고 그 쪽을 엽니다. 계정 단추의 점이 에이전트 계정 때문이면 이 줄에 같은 점(빨강 로그인 풀림 · 회색 콘솔 한도 80%)과 까닭 한마디가 보입니다.
 - **시작 준비**는 앱을 처음 받은 사람이 이 화면 하나로 쓸 준비를 마치는 목록입니다. 「시작 준비 n / 4」와 줄마다 상태(됨 · 할 차례 · 선택)를 보입니다. 꼭 할 것은 넷입니다.
   - **커밋에 적힐 이름 · 이메일** — 앱 설정에 적고, 이 앱의 커밋과 앱 안 에이전트 대화의 커밋에만 씁니다. git 전체 설정은 바꾸지 않습니다. 비어 있으면 이 컴퓨터가 로그인한 GitHub 계정(앱 로그인 · gh · 키체인)으로 「GitHub 계정으로 채우기」를 한 번 누릅니다(계정 이름과 GitHub noreply 이메일). 구글에 연결했으면 「구글 계정으로 채우기」도 있습니다. 비어 있으면 앱이 연구 저장소에 올리지 못합니다.
   - **내 이름 · 소속** — 원고 저자 · 코멘트 작성자 · 네트워킹 「내 페이지」가 함께 씁니다.
@@ -79,7 +79,7 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
 <!-- en -->
 - The account is not a part of Settings but one page opened by the **account button** low on the rail. The old address `#/settings/google` also comes here.
 - The account button sometimes gets a red dot: when an added Claude or Codex account is signed out, when Claude Code is installed on this computer without a sign-in, or when account sync has an error.
-- **Agent accounts** (Claude and Codex accounts, API keys) are added and chosen in Settings › Agents › Agent accounts and devices. The Account page keeps one "Agent accounts" row that shows the count (such as Claude 2 · Codex 1) and opens that page. When the account button's dot comes from agent accounts, this row shows the same dot (red signed out, gray Console limit 80%) and a short reason.
+- **Agent accounts** (Claude and Codex accounts, API keys) are added and chosen in Settings › Agents › Agent accounts (named "Agent accounts and devices" when several devices are on). The Account page keeps one "Agent accounts" row that shows the count (such as Claude 2 · Codex 1) and opens that page. When the account button's dot comes from agent accounts, this row shows the same dot (red signed out, gray Console limit 80%) and a short reason.
 - **Getting started** is the list with which a person who just got the app gets ready on this one screen. It shows "Getting started n / 4" and each row's state (done, to do, optional). There are four required steps.
   - **Name and email on commits** — written in the app settings and used only for this app's commits and for commits of agent conversations inside the app. The global git settings do not change. When it is empty, press "Fill from GitHub account" once to use the GitHub account this computer is signed in to (app sign-in, gh or the keychain): the account name and the GitHub noreply email. If Google is connected, "Fill from Google account" is there too. While it is empty, the app cannot push to research repositories.
   - **Your name and affiliation** — shared by manuscript authors, comment authors and "My page" in Networking.

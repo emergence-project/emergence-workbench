@@ -40,6 +40,12 @@ describe('다른 컴퓨터의 대화', () => {
     await vi.waitFor(() => expect(mini.get(c.id).state).toBe('idle'))
     const files = mini.sharedFiles()
     expect(Object.keys(files)).toEqual([c.id])
+    // 기록에 단 글을 기다리는 표시는 이 컴퓨터의 지금 일이라 올리지 않는다 (12/28): 다른 컴퓨터에 끝난 기다림이 남는다
+    const other = make(tmp()), w = other.create({ rid: 'p', text: '질문' })
+    await vi.waitFor(() => expect(other.get(w.id).state).toBe('idle'))
+    expect(other.send(w.id, { text: '기록 글', ask: { rid: 'p', target: 'project', id: 'm-1', seen: 0 } }).originAsks).toHaveLength(1)
+    expect(other.sharedFiles()[w.id]).not.toContain('originAsks')
+    await vi.waitFor(() => expect(other.get(w.id).state).toBe('idle'))
 
     // 맥북: 개인 저장소 사본에 그 파일이 받아져 있다
     const personal = tmp()

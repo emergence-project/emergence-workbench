@@ -5,6 +5,7 @@ import { periodStart } from './topicNotes'
 import { fitClass, MoreToggle, PERIOD_LABEL } from './parts/WidgetGrid'
 import { Empty } from './parts/Empty'
 import { TextButton } from './parts/Button'
+import { WidgetBox } from './parts/WidgetBox'
 import { t } from './i18n'
 
 /** 기간 안의 것인가 (오늘 0시 · 이번 주 월요일 · 이번 달 1일부터). 때를 모르면 전체에서만 */
@@ -45,6 +46,8 @@ export function useFit(total: number, key: string, lead = 0, ui?: string): Fit {
     const box = body.getBoundingClientRect()
     // 목록 뒤의 글(출처 한 줄 등)은 보이게 그만큼 남긴다
     let after = 0
+    // 위젯 틀(.wg-box)의 아래 선도 목록 자리가 아니다
+    if (el.parentElement?.matches('.wg-box')) after += parseFloat(getComputedStyle(el.parentElement).borderBottomWidth || '0')
     for (let sib = el.nextElementSibling; sib; sib = sib.nextElementSibling) after += sib.getBoundingClientRect().height + parseFloat(getComputedStyle(sib).marginTop || '0')
     const bottom = box.top + (Number.isFinite(cap) ? cap : box.height) - after + 0.5
     // 보이지 않는 칸(파일 고르기 input 등)은 세지 않는다
@@ -121,21 +124,19 @@ export interface ListRow { key: string; title: ReactNode; item: string; sub?: st
  * 더할 수 있는 작은 위젯 (분류 · 지도 미리 보기 · 프로젝트별 논문 · 쓰는 노트 없는 그림): 제목과 수, 칸에 들어가는 줄, 제목 줄 오른쪽 「모두 보기 ›」.
  * 이미 받아 둔 자료로만 그린다
  */
-export function ListWidget({ ui, rowUi, title, note, rows, empty, onAll, allUi }: {
+export function ListWidget({ ui, rowUi, title, note, rows, empty, onAll, allUi, allTip, boxed }: {
   ui: string; rowUi: string; title: string; note?: string
   /** null이면 읽는 중 */
   rows: ListRow[] | null
   /** 없으면 제목은 글로만 두고 「모두 보기」를 그리지 않는다 (모아 보는 화면이 없는 위젯, 12/8) */
-  empty: string; onAll?: () => void; allUi?: string
+  empty: string; onAll?: () => void; allUi?: string; allTip?: string
+  /** 홈의 위젯 틀(WidgetBox)로 그린다 (12/28): 제목이 「›」로 넓은 화면을 열고 「모두 보기」는 없다. 라이브러리 첫 화면은 아직 틀 없이 */
+  boxed?: boolean
 }) {
   const list = rows ?? []
   const fit = useFit(list.length, list.map((r) => r.key).join(' '))
-  return (
-    <section className="kh-sec" data-ui={ui}>
-      <h2 className="kh-h">
-        {onAll ? <TextButton inherit className="lh-h-link" onClick={onAll}>{title}</TextButton> : title}{note && <span className="kh-h-n">{note}</span>}
-        <span className="sp" />{fit.toggle}{onAll && <TextButton sm data-ui={allUi} onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</TextButton>}
-      </h2>
+  const body = (
+    <>
       {!rows && <Empty className="kh-empty">{t('읽는 중…', 'Loading…')}</Empty>}
       {rows && list.length === 0 && <Empty className="kh-empty">{empty}</Empty>}
       <div ref={fit.ref} className={`kh-rows ${fit.cls}`}>
@@ -146,6 +147,16 @@ export function ListWidget({ ui, rowUi, title, note, rows, empty, onAll, allUi }
           </button>
         ))}
       </div>
+    </>
+  )
+  if (boxed) return <WidgetBox ui={ui} title={title} note={note} onOpen={onAll} openTip={allTip} more={fit.toggle}>{body}</WidgetBox>
+  return (
+    <section className="kh-sec" data-ui={ui}>
+      <h2 className="kh-h">
+        {onAll ? <TextButton inherit className="lh-h-link" onClick={onAll}>{title}</TextButton> : title}{note && <span className="kh-h-n">{note}</span>}
+        <span className="sp" />{fit.toggle}{onAll && <TextButton sm data-ui={allUi} onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</TextButton>}
+      </h2>
+      {body}
     </section>
   )
 }

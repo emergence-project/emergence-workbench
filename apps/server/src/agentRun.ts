@@ -102,8 +102,8 @@ export type RunEvent =
   /** 주 에이전트의 메시지 하나가 끝남 (되돌리기: 다음 지시 앞에서 대화를 가를 자리) */
   | { type: 'mark'; uuid: string }
 
-/** 지시 하나 (글과 붙인 그림) */
-export type Turn = { prompt: string; images?: ImageIn[] }
+/** 지시 하나 (글과 붙인 그림). apart = 읽지 못하고 돌아와도 홀로 한 차례 (agentPrompts.ts turnOf) */
+export type Turn = { prompt: string; images?: ImageIn[]; apart?: true }
 
 /**
  * 실행기. models = 고를 수 있는 모델 (맥의 Claude Code에게 묻는다, 모르면 없음),

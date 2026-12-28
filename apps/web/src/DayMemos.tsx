@@ -7,15 +7,15 @@ import { ListArea } from './parts/ListArea'
 import { MoreMenu } from './parts/MoreMenu'
 import { go } from './router'
 import { Empty } from './parts/Empty'
-import { Tag } from './parts/Tag'
-import { Button } from './parts/Button'
+import { Button, IconButton } from './parts/Button'
+import { WidgetBox } from './parts/WidgetBox'
 import { MoreToggle, useClip } from './parts/WidgetGrid'
 import { keepMemoDraft, memoDrafts, NEW_MEMO, useMemos } from './useMemos'
 
 /**
  * 홈 「한 일 달력」 아래의 메모 (12/1 사용자 결정 「어디에도 속하지 않는 메모 한 목록」). 프로젝트에 속한 메모는 그 프로젝트의 기록에 있으니,
  * 여기는 어디에도 속하지 않는 잡다한 앱 메모만 둔다. 서버는 피드백 폴더 안 memos/에 적어 개인 저장소로 맥 사이에 함께 보인다(looseMemos.ts).
- * 입력란은 평소 닫혀 있고 「메모 적기」를 눌러야 열린다. 메모를 누르면 메모 페이지(MemoPage.tsx, 12/26)에서 크게 읽고 고친다. 줄의 ⋯ 안에 수정 · 피드백 제안으로 옮기기 · 끝냄 · 삭제.
+ * 입력란은 평소 닫혀 있고 머리줄 ＋(메모 적기)를 눌러야 열린다. 제목을 누르면 메모 페이지. 메모를 누르면 메모 페이지(MemoPage.tsx, 12/26)에서 크게 읽고 고친다. 줄의 ⋯ 안에 수정 · 피드백 제안으로 옮기기 · 끝냄 · 삭제.
  * 끝낸 메모는 아래 접힌 「끝냄 n」에 모인다(목록 규칙: 묶음 없이 하나, 완료는 접힘). 피드백 폴더가 없는 앱에서는 보이지 않는다.
  */
 export function DayMemos() {
@@ -62,11 +62,10 @@ export function DayMemos() {
   const open = data.memos.filter((m) => !m.done)
   const done = data.memos.filter((m) => m.done)
   return (
-    <div className="day-list day-memos" data-ui="달력 메모">
-      <h3 className="day-list-h">{t('메모', 'Memos')}<Tag>{open.length}</Tag><span className="sp" />
-        <MoreToggle more={fit.more} cut={fit.cut} open={fit.open} noun={t('메모', 'memos')} ui="메모 더 보기" onToggle={fit.toggle} />
-        {!writing && <Button sm data-ui="메모 적기" onClick={() => setWriting(true)}>{Icon.plus}{t('메모 적기', 'Write a memo')}</Button>}
-      </h3>
+    <WidgetBox className="day-memos" ui="달력 메모" title={t('달력 메모', 'Memos')} note={open.length > 0 ? open.length : undefined}
+      onOpen={() => go({ page: 'memos' })} openTip={t('메모 페이지에서 크게 보기', 'Open the memos page')}
+      more={<MoreToggle more={fit.more} cut={fit.cut} open={fit.open} ui="메모 더 보기" onToggle={fit.toggle} />}
+      actions={<IconButton className="tip-end" data-ui="메모 적기" data-tip={t('메모 적기', 'Write a memo')} aria-label={t('메모 적기', 'Write a memo')} disabled={writing} onClick={() => setWriting(true)}>{Icon.plus}</IconButton>}>
       {/* 머리줄 아래만 자르고, 펴면 그 아래만 내린다 (12/6) */}
       <div ref={fit.ref} className={`day-memos-body ${fit.cls}`}>
       {writing && <div className="memo-edit memo-new">
@@ -86,6 +85,6 @@ export function DayMemos() {
         <ul className="day-rows memo-rows">{done.map(row)}</ul>
       </details>}
       </div>
-    </div>
+    </WidgetBox>
   )
 }

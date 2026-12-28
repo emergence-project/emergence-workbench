@@ -46,10 +46,15 @@ export const sameShape = (a: { w: number; h: number }, b: { w: number; h: number
 /** 시안 html은 출처 없는 틀이라 찍을 수 없다: 같은 이름의 그림 파일이 그 쪽과 비율이 같으면 거기서 자른다. m은 쪽 전체의 자리 */
 export async function cropStill(src: string, m: Area, page: { w: number; h: number }): Promise<string | undefined> {
   if (!m.w || !m.h) return undefined
-  const img = new Image()
-  img.src = src
-  try { await img.decode() } catch { return undefined }
-  return sameShape(page, { w: img.naturalWidth, h: img.naturalHeight }) ? cropPicture(img, m) : undefined
+  // 주소를 그대로 열면 이 화면이 들고 있던, 다시 그리기 전의 그림이 나온다: 파일을 새로 받는다
+  const file = await fetch(src, { cache: 'no-store' }).then((r) => (r.ok ? r.blob() : undefined), () => undefined)
+  if (!file) return undefined
+  const img = new Image(), url = URL.createObjectURL(file)
+  img.src = url
+  try {
+    await img.decode()
+    return sameShape(page, { w: img.naturalWidth, h: img.naturalHeight }) ? cropPicture(img, m) : undefined
+  } catch { return undefined } finally { URL.revokeObjectURL(url) }
 }
 
 const blobOf = (src: string): Blob => new Blob([Uint8Array.from(atob(src.split(',')[1] ?? ''), (c) => c.charCodeAt(0))], { type: 'image/jpeg' })
