@@ -21,6 +21,7 @@ import { AppSynced, CentralHelped } from '@rw/core/contract/agentChats'
 import { HELP_FAILED, helpReply, REQUEST } from './centralHelp.js'
 import { cleanTitle, TITLE_RULE, TITLE_TOOL } from './agentChatTitle.js'
 import { mergedText, submittedText } from './appSubmitText.js'
+import { PICK_INPUT } from './openPick.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
@@ -137,8 +138,8 @@ export function registerChatTools(server: McpServer, o: {
     }, async (a) => {
       const r = await post(`/api/agent-chats/${chat}/feedback/answer`, a)
       if (!r.ok) return r.error
-      const b = z.object({ state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), later: z.number().optional(), replies: z.number() }).parse(r.body)
-      return text(`Recorded${b.verdict ? ` the user's ${b.verdict}` : ''}${b.state ? ` ${b.state}` : ''}${b.pictures ? ` with pictures ${b.pictures.join(', ')}` : ''}${b.replies ? `, ${b.replies} replies` : ''}. The feedback screen shows it now.${b.later ? ` 「앱에 들어온 뒤 확인」: PR #${b.later} is merged but the running app does not contain it yet. app (✓) is refused until the app updates, so do not send it now or retry. Tell the user this and end your turn; check in the app and send app after the update.` : ''}`)
+      const b = z.object({ state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), later: z.number().optional(), dropped: z.number().optional(), replies: z.number() }).parse(r.body)
+      return text(`Recorded${b.verdict ? ` the user's ${b.verdict}` : ''}${b.state ? ` ${b.state}` : ''}${b.pictures ? ` with pictures ${b.pictures.join(', ')}` : ''}${b.replies ? `, ${b.replies} replies` : ''}. The feedback screen shows it now.${droppedNote(b.dropped)}${b.dropped ? ' Send done_when alone (no state) with the full list and pr: true on the lines that pass in the PR.' : ''}${b.later ? ` 「앱에 들어온 뒤 확인」: PR #${b.later} is merged but the running app does not contain it yet. app (✓) is refused until the app updates, so do not send it now or retry. Tell the user this and end your turn; check in the app and send app after the update.` : ''}`)
     })
     // 12/2 (12/1 21:57 피드백 「허락 카드」 ①): 앱 고치기 · 피드백 대화도 다른 대화를 셸(curl) 없이 읽는다. 연구 프로젝트 대화는 같은 프로젝트만 (아래 registerProjectChatTools)
     if (get) {
@@ -286,7 +287,7 @@ export function registerChatTools(server: McpServer, o: {
     })
     server.registerTool('chat_open', {
       title: 'Open sub-conversation',
-      description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory and CPU are free, otherwise held and opened by the app when there is room; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation changes them (chat_send to it, or ask the user and only then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. Pull requests merged in the last 3 days that changed them do not block: the answer and the first message name them, so do not ask the user about those. Other work on those files (stopped without a pull request, or outside the app) does not block: the answer names it. It starts working right away.',
+      description: 'Hand work to a new sub-conversation. role app = fix or build in the app repository (own work folder and pull request; pass app = an id from chat_list apps, e.g. qcad, to fix that other app instead of this one; opened while memory and CPU are free, otherwise held and opened by the app when there is room; urgent: true opens one at once for an app bug or a stuck app). role project = write or edit in one research project (pass project; edits go to the user\'s edit review). role feedback = handle app feedback (pass feedback = one key: one sub-conversation per feedback item; refused if another computer or the cloud routine claimed it). task = the user\'s words verbatim plus the context needed. For role app pass files = the repository files you expect it to change: the app refuses when an open conversation changes them (chat_send to it, or ask the user and only then call again with overlapOk: true), and adds the About sections and ledger entries for them to its first message. Pull requests merged in the last 3 days that changed them do not block: the answer and the first message name them, so do not ask the user about those. Other work on those files (stopped without a pull request, or outside the app) does not block: the answer names it. When the user names an agent, model or effort for it, pass agent, model, effort (role app and project only). It starts working right away.',
       inputSchema: {
         role: z.enum(['app', 'project', 'feedback']), request: z.string().optional().describe(REQUEST),
         title: z.string().max(60).describe(`The title the user sees in the conversation list: ${TITLE_RULE}`),
@@ -297,6 +298,7 @@ export function registerChatTools(server: McpServer, o: {
         files: z.array(z.string()).max(40).optional().describe('role app only: repository paths you expect it to change (e.g. apps/web/src/CentralChat.tsx), for the overlap check and its About sections'),
         overlapOk: z.boolean().optional().describe('role app only: open even though the app refused because an open conversation changes the same files. Only after the user said so'),
         work: z.string().max(20).optional().describe('Id of the item in your work list (work_note, e.g. w3) this hands over: the app links the conversation to it and shows its real state there'),
+        ...PICK_INPUT, // role feedback에는 서버가 거절한다
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     }, async (a) => {
@@ -355,9 +357,11 @@ export const feedbackAgentName = (env: NodeJS.ProcessEnv = process.env, host = o
  * 보고서를 작업 명세로 (12/2 PR1b, docs/feedback/agent.md 9절): feedback_answer 두 입구가 함께 받는 명세 칸과 그 규칙.
  * 앱이 status.yaml에 적고, 피드백 화면의 보고서가 완료 조건 · 범위 · 작업 정보로 보인다
  */
-export const SPEC_RULES = ' A new handling is a work spec the user approves: write understood (one sentence: what changes), done_when (checkable sentences, one fact each), scope (change / keep, one item per line), target (screen route, data-ui name, files) and verify (how to check). Short plain sentences, one fact per sentence. Do not start building while the handling has an open ask. A comment with edit is the user\'s edit of the report: put it into the next version (state + the edited fields) and answer that comment in replies. Mark a done_when line pr: true when it passes in the PR. Never send app with state: a new handling is not in the app yet (refused). Mark app (true = now) only with spec fields alone (no state), after you checked the line in the app: the app takes it only when it can check that this handling\'s PR is merged and in the running app, otherwise it refuses and says why. Spec fields without state replace only those fields of the current version, each field whole: send the full done_when list (keep the pr and app values of lines you do not change). A new handling (state) always starts a new version and drops the pr and app marks of done_when lines it carries over.'
+export const SPEC_RULES = ' A new handling is a work spec the user approves: write understood (one sentence: what changes), done_when (checkable sentences, one fact each), scope (change / keep, one item per line), target (screen route, data-ui name, files) and verify (how to check). Short plain sentences, one fact per sentence. Do not start building while the handling has an open ask. A comment with edit is the user\'s edit of the report: put it into the next version (state + the edited fields) and answer that comment in replies. Mark a done_when line pr: true when it passes in the PR. Never send app with state: a new handling is not in the app yet (refused). Mark app (true = now) only with spec fields alone (no state), after you checked the line in the app: the app takes it only when it can check that this handling\'s PR is merged and in the running app, otherwise it refuses and says why. Spec fields without state replace only those fields of the current version, each field whole: send the full done_when list (keep the pr and app values of lines you do not change). A new handling (state) always starts a new version and drops the pr and app marks of done_when lines it carries over. Mark a line user: true only when you cannot check it yourself (for example the installed Mac app window): the user checks it in the app, and closing the item is that check. Never use user for work that is left or that you could check. Keep the user marks when you resend done_when.'
+/** 새 처리가 통과 표시를 뗐다는 말 (12/28): 말없이 떨어지면 7/8이 0/8이 된 것을 에이전트가 모른다 */
+const droppedNote = (n: number | undefined) => n ? ` ${n} done_when line${n > 1 ? 's' : ''} lost the pr or app mark in this new version.` : ''
 const specArgs = {
-  done_when: z.array(z.object({ text: z.string(), pr: z.boolean().optional(), app: z.union([z.literal(true), z.string()]).optional() })).optional().describe('Done-when conditions, one checkable sentence each; pr: true = passes in the PR; app: true = checked in the app version that contains the PR (the app writes the time)'),
+  done_when: z.array(z.object({ text: z.string(), pr: z.boolean().optional(), app: z.union([z.literal(true), z.string()]).optional(), user: z.boolean().optional() })).optional().describe('Done-when conditions, one checkable sentence each; pr: true = passes in the PR; app: true = checked in the app version that contains the PR (the app writes the time); user: true = only the user can check it'),
   scope: z.object({ change: z.array(z.string()), keep: z.array(z.string()) }).optional().describe('What this changes and what it keeps, one item per line'),
   target: z.string().optional().describe('Where: screen route, data-ui name and files'),
   verify: z.string().optional().describe('How to check it: tests, screen pictures, browser checks'),
@@ -460,7 +464,7 @@ function registerFeedbackTools(server: McpServer, o: Parameters<typeof registerC
   }, async ({ me: name, ...a }) => {
     const r = await post('/api/agent-feedback/answer', { ...a, me: name ?? me })
     if (!r.ok) return r.error
-    const b = z.object({ state: z.string().optional(), replies: z.number() }).parse(r.body)
-    return text(`Recorded${b.state ? ` ${b.state}` : ''}${b.replies ? `, ${b.replies} replies` : ''} on ${a.key}. The feedback screen shows it now.`)
+    const b = z.object({ state: z.string().optional(), dropped: z.number().optional(), replies: z.number() }).parse(r.body)
+    return text(`Recorded${b.state ? ` ${b.state}` : ''}${b.replies ? `, ${b.replies} replies` : ''} on ${a.key}. The feedback screen shows it now.${droppedNote(b.dropped)}${b.dropped ? ' Next time send done_when with state, with pr: true on the lines that pass in the PR.' : ''}`)
   })
 }

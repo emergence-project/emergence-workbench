@@ -153,6 +153,8 @@ export const ResearchInfo = z.object({
   latexMacros: z.string().optional(),
   /** 프로젝트 카드 그림 (figure:<그림 id> 또는 예전 저장소 기준 경로) */
   image: z.string().optional(),
+  /** 고유 폴더 folders: 의 줄 그대로 ("폴더 — 설명"). 없으면 칸이 없다 */
+  folders: z.array(z.string()).optional(),
 }).strict()
 /** 끝내지 않은 할 일 하나: 기록 파일(comments/<대상>.md)의 할 일 기록 */
 export const OpenTodo = z.object({
@@ -320,7 +322,8 @@ export const ManuscriptView = ManuscriptInfo.extend(ManuscriptPdfStatus.shape).s
 export const ManuscriptList = z.array(ManuscriptInfo)
 /** POST /manuscript/compile. template: 노트를 감싼 LaTeX 서식의 id (자기 머리가 있는 원고면 없음) */
 export const ManuscriptCompileResult = CompileResult.extend(ManuscriptPdfStatus.shape).extend({ template: z.string().optional() }).strict()
-export const PartDoc = z.object({ content: z.string(), hash: z.string() }).strict()
+/** GET /manuscript/part. movedTo = 옛 경로(주제를 바꿔 폴더가 옮겨 간 노트)로 불렀을 때 지금 경로 */
+export const PartDoc = z.object({ content: z.string(), hash: z.string(), movedTo: z.string().optional() }).strict()
 /** 메인 노트로 고를 수 있는 .tex와 지금 research.yaml의 해시 */
 export const MainNoteCandidate = z.object({ path: z.string(), title: z.string() }).strict()
 export const MainNoteCandidates = z.object({ candidates: z.array(MainNoteCandidate), hash: z.string() }).strict()
@@ -414,7 +417,7 @@ export const ContentBody = z.object({ content: z.string(), baseHash: z.string() 
 export const JournalAddBody = z.object({ kind: z.enum(['memo']), text: z.string(), target: z.string().optional() })
 /** 할 일 끝냄(done) 또는 글 고치기(text). was·link: 읽을 때의 글과 연결 (그새 바뀌었으면 409) */
 export const JournalPatchBody = z.object({ was: z.string(), done: z.boolean().optional(), text: z.string().optional(), link: z.string().optional() })
-export const InfoBody = z.object({ title: z.string().optional(), question: z.string().optional(), started: z.string().optional(), image: z.string().optional(), baseHash: z.string().optional() })
+export const InfoBody = z.object({ title: z.string().optional(), question: z.string().optional(), started: z.string().optional(), image: z.string().optional(), folders: z.array(z.string()).optional(), baseHash: z.string().optional() })
 export const PartSaveBody = z.object({ file: z.string(), content: z.string(), baseHash: z.string() })
 export const MainNoteBody = z.object({ path: z.string(), name: z.string().optional(), baseHash: z.string().optional() })
 /** 연구노트·계산 노트의 note.yaml 정보. baseHash: 노트 목록 줄의 hash */

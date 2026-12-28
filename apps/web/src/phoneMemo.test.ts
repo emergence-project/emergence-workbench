@@ -6,7 +6,7 @@ import { APP_SELF } from './noticeCounts'
 import { memoProject, memoProjects } from './phone/MakeSheet'
 import { chatGroups } from './phone/PhoneChats'
 import { isRoot, routeProject, tabOf, TAB_ROOT, upOf, type TabKey } from './phone/screen'
-import { feedbackTurns, isAppNotice, noticeTurns, researchTurns, turnSum, type TurnItem } from './phone/turns'
+import { emptyTurns, failedIn, feedbackTurns, isAppNotice, noticeTurns, researchTurns, turnSum, type TurnItem } from './phone/turns'
 import { href, parseRoute } from './router'
 
 const p = (id: string, state = 'active', available = true) => ({ id, state, available })
@@ -65,6 +65,17 @@ describe('앱의 일은 폰의 앞자리에 오지 않는다 (12/26 「앱을 �
     const items: TurnItem[] = [...noticeTurns(list), { kind: 'feedback', key: 'f', at: '', item: {} as never, turn: 'answer' }]
     expect(turnSum(researchTurns(items))).toBe(4)
     expect(feedbackTurns(items).map((x) => x.key)).toEqual(['chat:2', 'update:1', 'f'])
+  })
+  it('빈 목록의 글과 읽지 못함 알림은 그 범위에 오는 것만 말한다 (12/28)', () => {
+    expect(emptyTurns('research')).toContain('피드백의 답은 관리 › 피드백에 있습니다')
+    expect(emptyTurns('research')).not.toMatch(/피드백의 답,/)
+    expect(emptyTurns('feedback')).toContain('피드백의 답, 에이전트 제안')
+    expect(emptyTurns('feedback')).not.toMatch(/작업의 결과|수정 검토/)
+    expect(emptyTurns(undefined)).toMatch(/피드백의 답.*작업의 결과/)
+    const failed = { research: ['기록'], feedback: ['피드백'] }
+    expect(failedIn(failed, 'research')).toEqual(['기록'])
+    expect(failedIn(failed, 'feedback')).toEqual(['피드백'])
+    expect(failedIn(failed, undefined)).toEqual(['피드백', '기록'])
   })
   it('에이전트 탭은 답을 기다림 · 일하는 중 · 최근으로 묶고 앱 고치기 · 중앙 · 보관한 대화를 뺀다', () => {
     const c = (id: string, state: string, more: object = {}) => ({ id, title: id, rid: 'p1', state, archived: false, updated: `2026-12-26T0${id.length}:00:00Z`, ...more }) as ChatRow

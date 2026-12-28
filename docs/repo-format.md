@@ -581,7 +581,7 @@ euler-check.svg:
 노트로 읽는 범위(12/12, 명세 86 PR 2): 라이브러리 안의 모든 `.md`가 개념노트다. 그래서 옵시디언 볼트의 하위 폴더 · 한글 · 공백 이름 노트도 그대로 노트가 된다.
 
 - id: `concepts/` 바로 아래의 영문 · 숫자 이름(`[A-Za-z0-9][A-Za-z0-9._-]*`)은 예전처럼 파일 이름이 id다. 그 밖은 라이브러리 안 경로에서 `.md`를 뺀 것(`topology/Lie group`)이다. 맨 위의 영문 · 숫자 이름 노트는 `concepts/`에 같은 이름이 없을 때만 읽는다.
-- 빼는 것: 점으로 시작하는 폴더 · 파일, 맨 위와 `concepts/`의 `README.md`, 맨 위의 `AGENTS.md` · `CLAUDE.md`, 앱 폴더 `preamble/` · `study/` · `figures/` · `pdfs/` · `papers/` · `comments/` · `workbench/`, `concepts/attachments/`, 옆 메모 `*.memo.md`, 다른 git 저장소(`.git`이 든 폴더), 앱에 등록한 프로젝트 폴더.
+- 빼는 것: 점으로 시작하는 폴더 · 파일, 맨 위와 `concepts/`의 `README.md`, 맨 위의 `AGENTS.md` · `CLAUDE.md` · `INTERFACES.md`, `.workbench/docs.yaml`의 `docs: [이름.md]`에 적힌 맨 위의 글(사용자가 운영 문서로 정한 것, 12/28~), 앱 폴더 `preamble/` · `study/` · `figures/` · `pdfs/` · `papers/` · `comments/` · `workbench/`, `concepts/attachments/`, 옆 메모 `*.memo.md`, 다른 git 저장소(`.git`이 든 폴더), 앱에 등록한 프로젝트 폴더.
 - 읽지 않은 노트 꼴 파일(id가 겹치거나 id가 될 수 없는 이름)은 지식 화면이 알린다.
 
 옵시디언 볼트로 쓸 때의 권장 배치: 작업 폴더(`<문서>/EmergenceWorkbench/`)를 볼트로 열고, 그 안에 라이브러리와 프로젝트 폴더를 나란히 둔다. 라이브러리와 프로젝트는 저마다 git 저장소이고, 작업 폴더는 git 저장소가 아니다. 다른 배치도 된다: 앱은 볼트의 뿌리를 가정하지 않는다. 볼트에 든 프로젝트의 `workbench/`는 옵시디언 설정의 Excluded files로 숨긴다.
@@ -706,6 +706,7 @@ chapters:
 | `figure-cache/` | tikz 그림 캐시, 이름은 `<원본 해시>-<엔진 · 서식 해시>.svg` (지워도 됨) |
 | `agent-edits/edits-*.json` | 에이전트 고침 기록. 깨지면 `.broken-<시각>`으로 옮기고 새로 시작 |
 | `papers-opened.json` | 논문을 연 시각 |
+| `trash/<id>/` | 앱 휴지통(명세 93). 저장 공간을 정리하며 옮긴, 다시 만들지 못하는 것. `trash.yaml`(`kind`, `name`, `place?`, `at`, `files: [{as, from}]`)과 `files/<as>`. `from`은 원래 경로다. 15일 뒤 목록을 읽을 때 비운다. `trash.yaml`을 읽지 못하는 항목은 저절로 비우지 않는다. 연구 저장소의 노트 휴지통(§4.3)과 다르다 |
 | `personal/`, `backup/` | 개인 저장소·백업 사본 |
 | `agent-chats/<id>.json` | 에이전트 대화 (보관하며 압축한 원문은 `<id>.items.json.gz`). `titleBy`는 누가 정한 제목인지다(12/2): `line` = 첫 말의 첫 줄이나 피드백 대화의 자른 원문(12/23)(첫 답을 마칠 때 에이전트가 `chat_title`로 한 번 짓는다) · `agent` = 에이전트가 지음 · `user` = 사용자가 바꿈(에이전트가 덮지 않는다). 없으면 앱 · 중앙이 주고 연 제목이나 12/2 전 대화라 그대로 둔다. `jobs`는 백그라운드 일(하위 에이전트 · 뒤에서 도는 명령 · 모니터: id = SDK task_id · 종류 · 이름 · 상태 · 시각 · 결과 한 줄 · 물은 허락 카드 id, 대화마다 30개까지, `agentJobs.ts`, 11/30)이고 앱이 다시 켜지면 돌던 일은 멈춤으로 적는다. 맞추기가 개인 저장소의 `_chats/<컴퓨터>/<id>.json`으로 줄인 사본(`{row, items}`: 내 지시 · 에이전트 글 · 고친 파일 이름 · 오류)을 올리고, 다른 컴퓨터는 그것을 보관함에서 읽기만 한다(`agentShare.ts`, 11/20) |
 | `account-sync.json` | 설치판 계정 동기화(`accountSync.ts`)가 다른 컴퓨터의 프로젝트를 모두 받은 계정 (`restored: [로그인]`). 계정마다 한 번만 받으므로, 뒤에 프로젝트를 빼도 다시 받지 않는다 |
@@ -742,7 +743,7 @@ workbench/
 - `STATUS.md` 정본 위치에 두 폴더의 수가, "프로젝트 규칙" 절에 규칙 목록이 보인다(§9). `agent:check`는 이름 모양, 머리말·YAML, `status`, 제목을 본다.
 - 규칙과 맨 위 `AGENTS.md` · `CLAUDE.md`는 사용자가 프로젝트 정보 › 규칙에서 고치고 잠근다(명세 126, `guideFiles.ts`). 앱은 본문만 쓰고 머리말은 그대로 둔다. 잠금은 머리말의 `locked: true`이고, 잠긴 파일은 423, 그 사이 바뀐 파일은 409, 에이전트의 요청은 403으로 거절한다. 프로젝트 대화의 셸과 쓰기 도구도 잠긴 파일을 쓰지 못한다(`guideLocks.ts`). `agent:check`는 잠긴 파일이 바뀐 것을 알린다.
 - 에이전트는 이 파일들을 바꿀 글을 `guide_propose`로 카드에 낸다(명세 126, `agentGuideCard.ts`). 사용자가 카드에서 승인할 때만 앱이 본문에 쓴다. 카드를 연 뒤 파일이 바뀌었으면 쓰지 않는다. 잠긴 파일은 승인한 그 한 번만 쓰고 `locked: true`는 남긴다.
-- 앱은 `decisions/`를 쓰지 않는다(파일이 바뀌면 작업 탭이 다시 읽기만 한다).
+- 새 결정과 새 규칙도 `guide_propose`로 낸다(12/28, `createGuide`). 사용자가 카드에서 승인할 때만 앱이 `status: accepted` 머리말을 붙여 파일을 만든다. 같은 이름이 있으면 쓰지 않는다. 옛 결정을 대신하는 결정이면 옛 결정의 머리말 `status`만 `superseded`로 바꾼다. 앱은 그 밖에는 `decisions/`를 쓰지 않는다.
 
 ## 14. 옛 연구 흐름 없앰 (2026-11-11)
 

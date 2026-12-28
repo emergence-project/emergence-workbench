@@ -1,0 +1,53 @@
+// 대화의 관련 노트 · 노트의 관련 대화 (12/28 사용자 승인 시안 related-notes)
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+vi.mock('./NoteHistory', () => ({ useNoteHistory: () => ({ on: false, picked: [] }), setNoteHistory: () => {} }))
+import type { Chat, ChatRow, NoteRow } from './api'
+import { changedIn, ChatLinksBody, chatsOfNote, notesOfChat, RelatedChats, type ChatLinks } from './RelatedLinks'
+
+const note = (file: string, title: string) => ({ id: title, file, title }) as unknown as NoteRow
+const edit = (file: string, at: string) => ({ kind: 'edit', file, at, parts: [], added: 1, removed: 0 })
+const row = (id: string, rid: string, changed: string[], updated: string, state = 'idle') => ({ id, title: id, rid, changed, updated, state }) as unknown as ChatRow
+const A = 'workbench/topics/t/one/note.md', B = 'workbench/topics/t/two/note.md'
+
+describe('이어진 것 찾기', () => {
+  it('다른 프로젝트의 파일은 앞에 프로젝트가 붙어 있다', () => {
+    expect(changedIn({ rid: 'p', changed: [A, `q:${B}`, 'code/a:b.py'] })).toEqual([{ rid: 'p', file: A }, { rid: 'q', file: B }, { rid: 'p', file: 'code/a:b.py' }])
+  })
+  it('고친 노트만 마지막에 고친 것부터, 코드 파일과 지운 노트는 뺀다', () => {
+    const chat = { rid: 'p', changed: [A, 'code/run.py', B, 'workbench/notes/gone/note.md'], items: [edit(B, '2026-12-01T00:00:00Z'), edit(A, '2026-12-02T00:00:00Z'), edit(B, '2026-12-03T00:00:00Z')] } as unknown as Chat
+    const found = notesOfChat(chat, () => [note(A, '하나'), note(B, '둘')])
+    expect(found.map((x) => [x.note.title, x.at])).toEqual([['둘', '2026-12-03T00:00:00Z'], ['하나', '2026-12-02T00:00:00Z']])
+  })
+  it('주제를 옮긴 노트도 잇고, 고침 줄이 잘려 때를 모르면 때 없이 보인다', () => {
+    const chat = { rid: 'p', changed: ['workbench/notes/one/note.md'], items: [] } as unknown as Chat
+    expect(notesOfChat(chat, () => [note(A, '하나')])).toEqual([{ rid: 'p', note: note(A, '하나') }])
+  })
+  it('노트를 고친 대화는 최근 것부터, 다른 프로젝트의 같은 이름은 잇지 않는다', () => {
+    const chats = [row('old', 'p', [A], '2026-12-01'), row('new', 'q', [`p:${A}`], '2026-12-05'), row('other', 'q', [A], '2026-12-06'), row('b', 'p', [B], '2026-12-07')]
+    expect(chatsOfNote(chats, 'p', A).map((c) => c.id)).toEqual(['new', 'old'])
+  })
+})
+
+describe('목록', () => {
+  const draw = (n: React.ReactNode) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{n}</QueryClientProvider>)
+  const chat = { id: 'c', rid: 'p' } as unknown as Chat
+  const links = (over: Partial<ChatLinks>): ChatLinks => ({ notes: [], tasks: [], outputs: [], count: 0, ...over })
+  it('노트는 누르는 초록 링크 칩이고, 빈 묶음은 숨는다', () => {
+    const html = draw(<ChatLinksBody chat={chat} links={links({ notes: [{ rid: 'p', note: note(A, '하나') }], count: 1 })} />)
+    expect(html).toMatch(/<button[^>]*data-ui="관련 노트 링크"[^>]*class="doc-chip link-chip lc-research"/)
+    expect(html).not.toContain('관련 작업')
+  })
+  it('다섯을 넘으면 접고, 하나도 없으면 까닭을 알린다', () => {
+    const notes = Array.from({ length: 7 }, (_, i) => ({ rid: 'p', note: note(`${i}/note.md`, `n${i}`) }))
+    expect(draw(<ChatLinksBody chat={chat} links={links({ notes, count: 7 })} />)).toContain('2개 더 보기')
+    expect(draw(<ChatLinksBody chat={chat} links={links({})} />)).toContain('이 대화 링크 없음')
+  })
+  it('관련 대화는 도는 중이면 상태, 아니면 때를 보인다', () => {
+    const html = draw(<RelatedChats rid="p" chats={[row('run', 'p', [A], new Date().toISOString(), 'running'), row('rest', 'p', [A], new Date().toISOString())]} />)
+    expect(html).toContain('작업 중')
+    expect(html).toContain('방금')
+    expect(html).toContain('lc-talk')
+  })
+})

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { commentMessage } from './AgentChanges'
 import { effortsOf, notifyWhy, fitEffort, modelName } from './AgentChats'
-import { answerCount } from './AgentChatParts'
+import { answerCount, stateName, USER_WAIT } from './AgentChatParts'
 import { tokensName } from './agentTokens'
 import { answerText, chatLog, procName, procSummary, stepsSummary } from './WorkLog'
 import { trustChoices } from '@rw/core'
@@ -10,6 +10,18 @@ import { menuAt } from './parts/CaretMenu'
 import { trustOf } from './chatTrust'
 import { menuPlace } from './menuPlace'
 import { chatIsolated, familyName, familyOf, modelFamilies, pickFamily, readyAgent } from './AgentPick'
+
+describe('열지 않은 주 대화의 상태 이름', () => {
+  it('쉴 때만 「열면 기본 점검 시작」, 중앙의 말로 일하거나 물을 때는 그 상태를 보인다 (12/28 피드백)', () => {
+    const c = { state: 'idle' as const, unopened: true }
+    const rest = stateName(c)
+    expect(rest).toContain('기본 점검')
+    expect(stateName({ ...c, state: 'running' })).toBe(stateName({ state: 'running' }))
+    expect(stateName({ ...c, state: 'error' })).toBe(stateName({ state: 'error' }))
+    expect(stateName({ ...c, state: 'waiting' })).toBe(stateName({ state: 'waiting' }))
+    expect(stateName({ ...c, asks: true })).toBe(USER_WAIT())
+  })
+})
 
 describe('에이전트 입력란', () => {
   it('곁 질문은 /곁 · /btw 뒤의 글, 빈 질문 · 다른 명령은 아니다', () => {

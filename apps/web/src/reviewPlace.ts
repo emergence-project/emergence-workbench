@@ -3,7 +3,7 @@
  * 본문과 같은 방법으로 떼어 그려, 글이 똑같은 덩어리가 이어진 자리를 찾는다. 그렇게 못 찾으면 앞머리 글로 문단 하나를 찾는다(suggestionText.ts)
  */
 import { isInfo } from '@rw/core/contract/conceptInfo'
-import { partsOf, squash, type Side } from './diffWeave'
+import { partsOf, showChange, squash, type Side } from './diffWeave'
 import type { Around } from './notePreview'
 import type { ReviewItem } from './reviewItems'
 import { placeKey, shownHas } from './suggestionText'
@@ -93,4 +93,59 @@ export function placeOf(root: Element, x: ReviewItem, draw: Draw, taken: Readonl
   if (after) return at(after, 'after')
   const before = beside(h.next) ?? beside(rv.hunks[i + 1]?.current)
   return before ? at(before, 'before') : null
+}
+
+// ── 문단만 떼어 보이기: 왼쪽 「수정 검토」 화면 (ReviewNote.tsx, 12/28) ──
+
+/** 노트 전체를 그린 글에서 이 제안의 자리와 앞뒤 문단 (제목은 문단이 아니다) */
+export interface Spot { place: Place; prev?: Element; next?: Element }
+
+const paragraph = (el: Element | null | undefined) => (el && !el.matches('h1, h2, h3, h4, h5, h6, .md-fns, summary') ? el : undefined)
+
+/** 제안마다의 자리와, 노트의 차례로 놓은 id. 자리를 찾지 못한 것은 둘 다에 없다 */
+export function spotsOf(root: Element, items: readonly ReviewItem[], draw: Draw): { spots: ReadonlyMap<string, Spot>; order: string[] } {
+  const taken = new Set<Element>(), spots = new Map<string, Spot>(), anchors: { id: string; el: Element }[] = []
+  for (const x of items) {
+    const place = placeOf(root, x, draw, taken)
+    if (!place) continue
+    if (x.edit) place.own.forEach((b) => taken.add(b))
+    const { own, at } = place, first = own[0], last = own[own.length - 1]
+    const prev = paragraph(first ? first.previousElementSibling : at?.after ?? at?.before?.previousElementSibling)
+    const next = paragraph(last ? last.nextElementSibling : at?.before ?? at?.after?.nextElementSibling)
+    spots.set(x.id, { place, ...(prev && { prev }), ...(next && { next }) })
+    const el = first ?? at?.after ?? at?.before
+    if (el) anchors.push({ id: x.id, el })
+  }
+  anchors.sort((a, b) => (a.el === b.el ? 0 : a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+  return { spots, order: anchors.map((a) => a.id) }
+}
+
+/** 베낀 덩어리들. 목록의 항목이면 그 목록의 틀에 담는다(글머리표와 번호가 남게). 앵커와 기록 표시는 원래 자리의 것이라 뺀다 */
+function copyInto(box: Element, els: readonly Element[]): Element[] {
+  const copies = els.map((el) => document.importNode(el, true)), from = els[0]?.parentElement
+  for (const c of copies) for (const x of [c, ...c.querySelectorAll('[id], [data-record-id]')]) { x.removeAttribute('id'); x.removeAttribute('data-record-id') }
+  if (from?.matches('ul, ol')) {
+    const list = document.importNode(from, false)
+    if (list instanceof HTMLOListElement) list.start = from instanceof HTMLOListElement ? from.start + [...from.children].indexOf(els[0]!) : 1
+    list.append(...copies)
+    box.replaceChildren(list)
+  } else box.replaceChildren(...copies)
+  return copies
+}
+
+/** 문단 하나를 그대로 */
+export const showParagraph = (box: Element, el: Element) => void copyInto(box, [el])
+
+/** 바뀐 문단을 본문과 같은 모양으로 한 번만: 뺀 글과 넣은 글이 제자리에. 돌려주는 값 = 보이는 글에 바뀐 것이 있다 */
+export function showWoven(box: Element, x: Pick<ReviewItem, 'before' | 'after'>, place: Place | undefined, draw: Draw): boolean {
+  if (place?.own.length) return showChange(copyInto(box, place.own), place.other, place.side).els.length > 0
+  const side: Side = x.after.trim() ? 'new' : 'old', [own, other] = side === 'new' ? [x.after, x.before] : [x.before, x.after]
+  return showChange(copyInto(box, partsOf(draw(own))), partsOf(draw(other)), side).els.length > 0
+}
+
+/** 원문 그대로 그리기 (LaTeX 노트 · 「원문」 보기) */
+export const rawDraw: Draw = (md) => {
+  const box = document.createElement('div')
+  if (md.trim()) { const p = document.createElement('p'); p.className = 'is-raw'; p.textContent = md; box.append(p) }
+  return box
 }

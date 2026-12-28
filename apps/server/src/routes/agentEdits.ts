@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentEdits'
 import * as H from '@rw/core/contract/history'
 import { parseBody, replies } from '../contract.js'
+import fs from 'node:fs'
 import path from 'node:path'
 import { conceptFileNameOf, conceptFileOf, conceptIdOfFile, LIBRARY_RID, parseNoteFixes } from '@rw/core'
 import { changedFields, isInfo, parseInfo, plainInfo, readPlainInfo } from '@rw/core/contract/conceptInfo'
@@ -330,8 +331,16 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const r = await writeAsAgent({ ...b, target, turn: b.chat ? turnStart(b.chat) : undefined })
     settleRevised()
     await notify(target)
-    return { ...r, key: targetKey(target) }
+    const movedTo = target.kind === 'note' ? movedNote(target) : undefined
+    return { ...r, key: targetKey(target), ...(movedTo && { movedTo }) }
   })
+  /** 옛 경로로 부른 노트의 지금 경로 (주제를 바꿔 폴더가 옮겨 감). 부른 자리에 그대로 있으면 없음 */
+  const movedNote = (tg: Extract<EditTarget, { kind: 'note' }>): string | undefined => {
+    const { repo } = wbOf(tg.rid)
+    if (fs.existsSync(path.join(repo, tg.file))) return undefined
+    const now = targetFileOrNull(tg)
+    return now ? path.relative(repo, now).split(path.sep).join('/') : undefined
+  }
 
   /**
    * 에이전트가 만드는 새 개념노트 (MCP concept_new, 12/25 피드백 「MCP concept_edit」): 제목을 파일 이름으로 쓰는 빈 틀(createConceptMd)을 만들고,

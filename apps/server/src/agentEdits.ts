@@ -20,7 +20,7 @@ import { addsOnly, holdHumanEdits, replaces, talkOn, type Suggestion } from './a
 import { assertUnlocked } from './docs.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 import { validateSubjects } from './subjects.js'
-import { infoSection, splitBlocks, type Hunk, withSections, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
+import { fillBlank, infoSection, splitBlocks, type Hunk, withSections, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 
 // 응답 모양은 API 계약(@rw/core/contract/agentEdits)에 있다
 export type { EditTarget, EditAttempt } from '@rw/core/contract/agentEdits'
@@ -150,7 +150,14 @@ export interface WriteResult { ok: true; hash: string; changes: number; suggeste
 export function applyEdits(text: string, edits: WriteRequest['edits']): string {
   let out = text
   edits.forEach((e, k) => {
-    if (typeof e?.old !== 'string' || typeof e?.new !== 'string' || !e.old) throw new WorkbenchError(400, t(`edits[${k}]: old와 new가 필요함`, `edits[${k}]: old and new are required`))
+    if (typeof e?.old !== 'string' || typeof e?.new !== 'string') throw new WorkbenchError(400, t(`edits[${k}]: old와 new가 필요함`, `edits[${k}]: old and new are required`))
+    if (!e.old) {
+      // 빈 old는 처음부터 본문이 빈 노트를 채울 때만 (한 번 채우면 본문이 있으므로 둘째는 거절된다)
+      const filled = e.new.trim() && fillBlank(text, e.new) !== null ? fillBlank(out, e.new) : null
+      if (filled === null) throw new WorkbenchError(400, t(`edits[${k}]: 빈 old는 본문이 빈 노트에 글을 넣을 때 하나만 쓸 수 있음. 본문이 있으면 바꿀 글을 old에 적으세요`, `edits[${k}]: an empty old is allowed only once, to put text into a note whose body is empty. Otherwise put the text to replace in old`))
+      out = filled
+      return
+    }
     const at = out.indexOf(e.old)
     if (at < 0) throw new WorkbenchError(400, t(`edits[${k}]: 바꿀 글이 지금 글에 없음`, `edits[${k}]: old text is not in the current text`))
     if (out.indexOf(e.old, at + 1) >= 0) throw new WorkbenchError(400, t(`edits[${k}]: 바꿀 글이 여러 곳에 있음. 앞뒤 글을 더 넣어 한 곳만 가리키세요`, `edits[${k}]: old text appears more than once. Include more surrounding text`))
@@ -233,8 +240,10 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
   const agentOwn = req.mine ? pendingAgentBlocks(st.text, before) : undefined
   const mine = req.mine === null ? unknownOwnerBlocks(st.text, before) : req.mine && agentOwn?.size ? new Set([...req.mine].filter((b) => !agentOwn.has(b))) : req.mine
   const forced = req.edits.some((e) => e.hold) ? heldBlocks(body, req.edits) : new Set<string>()
-  const hold = settled ? holdHumanEdits(st.text, next, null)
-    : mine?.size || forced?.size !== 0 ? holdHumanEdits(st.text, next, forced && new Set([...(mine ?? []), ...forced])) : null
+  /** 견줄 앞의 글. 공백뿐인 본문은 빈 본문으로 본다: 빈 조각을 지운 곳이 검토에 따로 나오지 않게 */
+  const from = body.trim() ? st.text : head
+  const hold = settled || forced === null ? holdHumanEdits(st.text, next, null)
+    : mine?.size || forced.size ? holdHumanEdits(from, next, new Set([...(mine ?? []), ...forced])) : null
   if (hold?.held.length) {
     next = hold.applied
     // 카드의 이유: 바꾸기 전 글과 바꾼 글이 모두 맞는 고침, 없으면(앞 고침이 만든 글을 다시 고침) 바꾼 글만 맞는 고침. 빈 글(지움)은 어느 글에나 들어 있으므로 바꾼 글만으로는 견주지 않는다
@@ -266,7 +275,7 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
   const reasons = req.edits.filter((e) => typeof e.reason === 'string' && e.reason.trim() && e.new.trim())
     .map((e) => ({ text: e.new.trim(), reason: e.reason!.replace(/\s+/g, ' ').trim().slice(0, 300), ...(req.agent && { by: req.agent }), at: now }))
   if (plan && infoReason && infoText(plan.write) !== head.trim()) reasons.push({ text: infoText(plan.write), reason: infoReason, ...(req.agent && { by: req.agent }), at: now })
-  const changes = keepForReview(store, { key, target: req.target, title: st.title, before: st.text, after: next, now, agent: req.agent, summary: req.summary, reasons, source: { chat: req.chat, turn: req.turn } })
+  const changes = keepForReview(store, { key, target: req.target, title: st.title, before: from, after: next, now, agent: req.agent, summary: req.summary, reasons, source: { chat: req.chat, turn: req.turn } })
   return { ok: true, hash, changes, ...suggested() }
 }
 
@@ -274,7 +283,7 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
 function heldBlocks(body: string, edits: WriteRequest['edits']): Set<string> | null {
   const out = new Set<string>()
   for (const e of edits) {
-    if (!e.hold) continue
+    if (!e.hold || !e.old) continue // 빈 본문을 채우는 글(빈 old)은 건드리는 문단이 없다
     let next: string
     try { next = applyEdits(body, [e]) } catch { return null }
     for (const h of diffBlocks(splitBlocks(body), splitBlocks(next))) out.add(h.base || h.current)

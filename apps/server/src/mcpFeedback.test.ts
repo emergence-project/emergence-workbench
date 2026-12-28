@@ -99,8 +99,14 @@ describe('앱 밖 에이전트의 피드백 도구 (12/1)', () => {
     expect(status()[key]).toBeUndefined()
     expect(claims()[key]?.machine).toBe('agent-other')
     // 같은 이름이면 이어서 맡고 적는다 (commit은 pr에서)
-    expect(textOf(await c.callTool({ name: 'feedback_answer', arguments: { key, state: '반영', note: '수정 완료 (#9)', pr: 9, me: 'agent-other' } }))).toContain('Recorded 반영')
+    expect(textOf(await c.callTool({ name: 'feedback_answer', arguments: { key, state: '반영', note: '수정 완료 (#9)', pr: 9, me: 'agent-other', done_when: [{ text: '칸이 넓다.', pr: true }, { text: '맥 앱 창에서도 같다.', user: true }] } }))).toBe(`Recorded 반영 on ${key}. The feedback screen shows it now.`)
     expect(status()[key]).toMatchObject({ state: '반영', commit: '#9', by: 'agent-other' })
+    // 새 판이 통과 표시를 떼면 답이 그 수를 알린다 (12/28): 전에는 「Recorded 반영」뿐이라 7/8이 0/8이 된 것을 몰랐다
+    const redo = () => fb.inject({ method: 'PUT', url: '/api/feedback/review', payload: { key, verdict: '반려', note: '다시' } })
+    const answer = async (extra: object) => textOf(await c.callTool({ name: 'feedback_answer', arguments: { key, state: '반영', note: '수정 완료 (#9)', pr: 9, me: 'agent-other', ...extra } }))
+    expect((await redo()).statusCode).toBe(200)
+    expect(await answer({})).toContain('1 done_when line lost the pr or app mark')
+    expect(status()[key]).toMatchObject({ done_when: [{ text: '칸이 넓다.' }, { text: '맥 앱 창에서도 같다.', user: true }] })
 
     // 앱의 피드백 대화가 맡은 항목
     const k2 = await add('질문', '달력은 몇 주를 보이나요?')
@@ -207,6 +213,33 @@ describe('앱 밖 에이전트의 피드백 도구 (12/1)', () => {
     expect(turns.every((x) => x.group === undefined)).toBe(true)
     // 프로젝트 대화에는 없다
     expect((await (await other({ chat: 'p-1' })).listTools()).tools.some((x) => x.name === 'feedback_list')).toBe(false)
+    await fb.close()
+  })
+
+  it('앱의 피드백 대화도 새 판이 통과 표시를 떼면 그 수와 다시 다는 길을 듣는다 (12/28)', async () => {
+    const { fb, add, other, status } = await setup('mcp-app-dropped')
+    const key = await add('수정', '달력 칸이 좁다')
+    const ho = await fb.inject({ method: 'POST', url: '/api/feedback/hand-off', payload: { key } })
+    expect(ho.statusCode, ho.body).toBe(200)
+    const id = ho.json().chat.id as string
+    const idle = () => vi.waitFor(async () => expect((await fb.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json().chat.state).toBe('idle'))
+    await idle()
+    expect((await fb.inject({ method: 'POST', url: `/api/agent-chats/${id}/app/submit`, payload: { title: '달력 칸', body: '' } })).statusCode).toBe(200)
+    const app = await other({ appChat: id, chat: id })
+    const answer = async (extra: object) => textOf(await app.callTool({ name: 'feedback_answer', arguments: { state: '반영', note: '수정 완료 (#234)', ...extra } }))
+    const lines = [{ text: '칸이 넓다.', pr: true }, { text: '글이 다 보인다.', pr: true }, { text: '맥 앱 창에서도 같다.', user: true }]
+    // 떨어진 것이 없으면 말하지 않는다
+    expect(await answer({ done_when: lines })).not.toContain('lost the pr or app mark')
+    const redo = async () => expect((await fb.inject({ method: 'PUT', url: '/api/feedback/review', payload: { key, verdict: '반려', note: '다시' } })).statusCode).toBe(200)
+    await redo()
+    // done_when을 빼면 글만 이어진다. 「내가 확인」은 통과 표시가 아니라 남고, 떨어진 수에도 들지 않는다
+    const out = await answer({})
+    expect(out).toContain('2 done_when lines lost the pr or app mark in this new version.')
+    expect(out).toContain('Send done_when alone (no state)')
+    expect(status()[key]!.done_when).toEqual([{ text: '칸이 넓다.' }, { text: '글이 다 보인다.' }, { text: '맥 앱 창에서도 같다.', user: true }])
+    // 안내대로 명세만 보내면 표시가 돌아오고 더 말하지 않는다
+    expect(textOf(await app.callTool({ name: 'feedback_answer', arguments: { done_when: lines } }))).not.toContain('lost the pr or app mark')
+    expect(status()[key]!.done_when).toEqual(lines)
     await fb.close()
   })
 

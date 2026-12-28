@@ -142,7 +142,7 @@ export function appBriefLines(o: Omit<AppBrief, 'other'>): BriefLine[] {
 }
 
 /** 격리 안에서 도는 앱 고치기 대화의 안내 (명세 58). 위 줄들과 다르면 이 줄이 맞다 */
-const appBoxBrief = (other?: boolean): string => `Your commands run inside an OS sandbox, so the app does not stop to ask about them. This replaces what is said above where they differ. You can write only this folder and $TMPDIR (use mktemp -d "$TMPDIR/x.XXXXXX"), and local ports are open for tests and pictures. pnpm install, gh, git push and git repositories nested in this folder do not work here: packages and the latest main come from ${APP_SYNC} (it merges main too), ${other ? '' : 'GitHub is read with github_read, '}and a new dependency is for the user to decide. ${APP_SUBMIT} does not run the checks for you: run pnpm type-check, the tests${other ? '' : ' of what you changed'} and ${other ? 'the checks this app\'s guidance names' : 'node scripts/ci/check-about.mjs, check-ports.mjs and check-ratchet.mjs'} before it. When something is blocked, do not try to get around it: use the tool named here or tell the user.`
+const appBoxBrief = (other?: boolean): string => `Your commands run inside an OS sandbox, so the app does not stop to ask about them. This replaces what is said above where they differ. You can write only this folder and $TMPDIR (use mktemp -d "$TMPDIR/x.XXXXXX"; write there with shell commands, heredocs included, because Edit and Write refuse it, and keep scratch files there, not in this folder), and local ports are open for tests and pictures. pnpm install, gh, git push and git repositories nested in this folder do not work here: packages and the latest main come from ${APP_SYNC} (it merges main too), ${other ? '' : 'GitHub is read with github_read, '}and a new dependency is for the user to decide. ${APP_SUBMIT} does not run the checks for you: run pnpm type-check, the tests${other ? '' : ' of what you changed'} and ${other ? 'the checks this app\'s guidance names' : 'node scripts/ci/check-about.mjs, check-ports.mjs and check-ratchet.mjs'} before it. When something is blocked, do not try to get around it: use the tool named here or tell the user.`
 
 /**
  * 다른 앱을 고치는 대화의 안내 (11/20, 퀀텀캐드): 올리기 · CI · 합치기 도구와 막는 명령은 같고,
@@ -246,8 +246,9 @@ function hubLines(o: Brief): BriefLine[] {
   lines.push(...L('answer', claude ? `${TALK_BRIEF} Collect the claims of your own subagents yourself before you report them.` : TALK_BRIEF))
   if (proposalsOn()) lines.push(...L('answer', PROPOSAL_BRIEF))
   lines.push(...busyLines(o))
-  // 화면을 글로 안내하지 말고 링크로 (12/14 피드백 14:44): 등록 창은 칸을 채운 채 열린다. 누르는 것은 사용자
-  lines.push(...L('answer', `To send the user to an app screen, write a Markdown link to its in-app address instead of describing the way there, e.g. [기록](#/r/${o.rid}/records). [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens the registration form filled in (URL-encode the values; the user checks it and presses the button).`))
+  // 화면을 글로 안내하지 말고 링크로 (12/14 피드백 14:44): 등록 창은 칸을 채운 채 열린다. 누르는 것은 사용자.
+  // 이 대화의 id(_central · _debate)는 프로젝트가 아니라서 주소에 넣지 않는다
+  lines.push(...L('answer', `To send the user to an app screen, write a Markdown link to its in-app address instead of describing the way there, e.g. [기록](#/r/<project id>/records), [작업 목록](#/r/<project id>/tasks), one task: #/r/<project id>/k/<task id>. [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens the registration form filled in (URL-encode the values; the user checks it and presses the button).`))
   lines.push(...L('answer', `${writeIn(o.lang)}, briefly: result first. Write math as $…$ inside a sentence and $$…$$ on its own lines; the conversation renders them.`))
   return lines
 }

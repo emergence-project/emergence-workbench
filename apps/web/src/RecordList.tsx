@@ -26,8 +26,9 @@ import { openChatInSidebar } from './agentPanelOpen'
 import { InlineEdits } from './InlineEdits'
 import { Card, CardActions, CardAct, CardLabel, CardThread, CardTurn, type CardKind } from './parts/Card'
 import { AgentTag, UserTag } from './parts/NameTag'
-import { RecordReply, RecordThread, unsentReplies } from './RecordThread'
+import { AppNotes, RecordReply, RecordThread, threadOf, unsentReplies } from './RecordThread'
 import { draftMap } from './unsent'
+import { useShowSent } from './useShowSent'
 import { usePhone } from './phoneLayout'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Empty } from './parts/Empty'
@@ -167,6 +168,7 @@ export interface RecordRowProps {
  */
 export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo, onFold, byPlace = false, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat }: RecordRowProps) {
   const row = useRef<HTMLElement>(null)
+  const { unit, sending } = useShowSent((todoTalk?.records ?? []).reduce((n, r) => n + 1 + r.answers.length, c.answers.length))
   useEffect(() => { if (active) row.current?.scrollIntoView({ block: 'nearest' }) }, [active])
   const editKey = `${rid}:${file.target}:${c.id}`
   const [edit, setEdit] = useState<RecordEdit | null>(() => unsavedEdits.get(editKey)?.edit ?? null)
@@ -285,7 +287,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
       {(talk || kind === '할 일') && <Button data-ui="기록 완료" disabled={busy} onClick={() => void onState(done ? '대기' : '끝냄')}>{closeLabel}</Button>}
     </div>}
   </>
-  return <RepoPathContext.Provider value={paths}><div className="record-unit"><Card ref={row} kind={CARD_KIND[kind] ?? 'memo'} on={active} link={opensTodo} wide={work && !onFold} data-ui="기록 줄" data-ui-item={c.id}
+  return <RepoPathContext.Provider value={paths}><div className="record-unit" ref={unit}><Card ref={row} kind={CARD_KIND[kind] ?? 'memo'} on={active} link={opensTodo} wide={work && !onFold} data-ui="기록 줄" data-ui-item={c.id}
     className={`record-row${turn ? ' turn' : ''}${done ? ' done' : ''}${c.split ? ' split' : ''}`} top={top} bottom={bottom}
     onClick={(e) => {
       const at = e.target as Element
@@ -316,11 +318,11 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {/* 주고받은 글과 답하기 입력란은 카드 상자 바깥에 (12/26 사용자 「ㄴ로 달리는 댓글은 카드 바깥이 낫지 않아?」): 상자는 내가 남긴 것, 그 아래는 받은 답 */}
     {/* 답이 달린 메모도 답을 보인다 (12/14 피드백 15:09): 답이 있으면 고치기가 잠기는데, 답이 안 보이면 왜 잠겼는지 알 수 없다 */}
     {(talk || said.length > 0) && <RecordThread answers={said} open={open} onOpen={setOpen} full={!!onFold} fresh={talk && hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
-    {canReply && writing && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await onReply(text); if (ok) setReplying(false); return ok }}
+    {canReply && writing && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await sending(() => onReply(text)); if (ok) setReplying(false); return ok }}
       onCancel={onFold ? undefined : () => setReplying(false)} />}
     {!!todoTalk?.records.length && <TodoTalk records={todoTalk.records} busy={busy} actions={todoTalk} />}
     {canAsk && writing && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={false} label={todoTalk.records.length ? undefined : t('이 할 일에 대해 에이전트에게 묻기', 'Ask the agent about this to-do')}
-      onReply={async (text) => { const last = todoTalk.records.at(-1), ok = await todoTalk.send(last?.kind === '지시' && last.state !== '끝냄' ? '지시' : '질문', text); if (ok) setReplying(false); return ok }} onCancel={onFold ? undefined : () => setReplying(false)} />}
+      onReply={async (text) => { const last = todoTalk.records.at(-1), ok = await sending(() => todoTalk.send(last?.kind === '지시' && last.state !== '끝냄' ? '지시' : '질문', text)); if (ok) setReplying(false); return ok }} onCancel={onFold ? undefined : () => setReplying(false)} />}
   </div></RepoPathContext.Provider>
 }
 
@@ -337,9 +339,10 @@ function talkWaits(records: CommentEntry[]): boolean {
 
 /** 할 일에 대해 주고받은 글 (10/19). 질문 카드의 딸린 답과 같은 「ㄴ」자 선이다 (12/26 사용자 「댓글 방식을 유사하게」, 말풍선을 바꿈) */
 function TodoTalk({ records, busy, actions }: { records: CommentEntry[]; busy: boolean; actions: TodoTalkActions }) {
-  const say = (key: string, mine: boolean, by: string, when: string, text: string, r: CommentEntry, end?: ReactNode) => <div key={key} className="kcard-thread-say" data-ui={mine ? '사용자 글' : '에이전트 글'}>
+  const say = (key: string, mine: boolean, by: string, when: string, text: string, r: CommentEntry, end?: ReactNode, notes: string[] = []) => <div key={key} className="kcard-thread-say" data-ui={mine ? '사용자 글' : '에이전트 글'}>
     <div className="kcard-thread-head">{!mine && r.answers.at(-1)?.body === text && hasNewAnswer(r) && <span className="turn-dot" role="img" aria-label={t('새 답', 'New answer')} />}{mine ? <UserTag /> : <AgentTag by={by} />}<span className="kcard-when" title={when}>{answerWhen(when)}</span>{end}</div>
     <MemoText text={text} />
+    <AppNotes texts={notes} />
   </div>
   return <CardThread data-ui="할 일 대화">
     {records.flatMap((r) => [
@@ -348,7 +351,7 @@ function TodoTalk({ records, busy, actions }: { records: CommentEntry[]; busy: b
         <IconButton sm muted data-tip={r.state === '끝냄' ? t('질문 다시 열기', 'Reopen the question') : t('질문 완료', 'Close the question')} aria-label={r.state === '끝냄' ? t('질문 다시 열기', 'Reopen the question') : t('질문 완료', 'Close the question')} disabled={busy} onClick={() => void actions.onState(r, r.state === '끝냄' ? '대기' : '끝냄')}>{r.state === '끝냄' ? Icon.reopen : Icon.check}</IconButton>
         <IconButton sm muted className="tip-end" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={busy} onClick={() => void actions.onDelete(r)}>{Icon.trash}</IconButton>
       </span>),
-      ...r.answers.map((a, i) => a.by === '앱' ? <div key={`${r.id}-${i}`} className="kcard-thread-line is-wait">{a.body}</div> : say(`${r.id}-${i}`, a.by === USER_ANSWER_BY, a.by, a.at, a.body, r)),
+      ...threadOf(r.answers).map(({ item: a, notes }, i) => a.by === '앱' ? <div key={`${r.id}-${i}`} className="kcard-thread-line is-wait">{a.body}</div> : say(`${r.id}-${i}`, a.by === USER_ANSWER_BY, a.by, a.at, a.body, r, undefined, notes.map((x) => x.body))),
     ])}
     {talkWaits(records) && <div className="kcard-thread-line is-wait">{t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer')}</div>}
   </CardThread>

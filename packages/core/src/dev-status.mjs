@@ -168,7 +168,9 @@ export function buildDevStatus({ specs, prs, merged, todo, feedback = null, chat
   const area = (s) => s.spec.area
 
   // 하는 중
-  const doing = state('진행 중'), held = doing.filter((s) => s.spec.agents.length > 0), free = doing.filter((s) => !s.spec.agents.length), writing = state('작성 중')
+  const doing = state('진행 중'), held = doing.filter((s) => s.spec.agents.length > 0), free = doing.filter((s) => !s.spec.agents.length), writing = state('작성 중').filter((s) => !s.revisit)
+  // 나중에 볼 명세 (명세 142): 때가 된 것은 사용자 차례, 나머지는 기다리는 일이다
+  const kept = live.filter((s) => s.revisit), revisitRow = (s) => ({ title: s.spec.title, area: area(s), sub: w(`다시 볼 때: ${s.revisit.when}`, `look again: ${s.revisit.when}`), to: doc(s) })
   const shown = new Set([...live.flatMap((s) => s.spec.agents.map((a) => a.pr)), ...specs.flatMap((s) => s.prs ?? [])])
   /** main과 부딪히는데 맞출 대화가 없는 PR (명세 135). 대화를 모으지 않았으면 앱 고치기 대화의 PR은 맡은 대화가 있는지 모른다 */
   const stuck = (p) => !!local.get(p.number)?.main?.length && (chats === null ? !p.branch.startsWith('claude/app-') : !chatOf(p.branch))
@@ -275,6 +277,7 @@ w('이 컴퓨터의 작업 폴더와 GitHub에 올린 브랜치에서 찾았습�
         group('approve', w('승인할 글', 'To approve'), approve.map((s) => ({ title: s.spec.title, area: area(s), sub: join([s.spec.kind === 'goal' ? w('목표', 'goal') : w('명세', 'spec'), s.from && from(s), s.spec.changedSections.length > 0 && w('승인한 뒤 바뀜', 'changed after approval')]), to: doc(s) }))),
         group('ask', w('정할 것', 'To decide'), [...chatAsks, ...questions.map((q) => ({ title: q.title, area: [], sub: q.source, to: { kind: 'ask', id: q.id } }))]),
         group('check', w('확인할 것', 'To check'), check.map(checkRow), { count: checks, unit: w('명세', 'specs') }),
+        group('revisit', w('다시 볼 명세', 'Specs to look at again'), kept.filter((s) => s.revisit.due).map(revisitRow), { note: w('다시 볼 때가 되었습니다. 지금 할지 사용자에게 묻습니다.', 'Their time has come. Ask the user whether to do them now.') }),
         group('mine', w('사용자가 할 일', "User's to-dos"), todos.mine.map((x) => todoRow(x, w('에이전트가 대신할 수 없음', 'agents cannot do it')))),
       ]),
       section('ready', w('시작할 수 있는 일', 'Ready to start'), w('맡으면 명세 줄이 든 초안 PR을 먼저 엽니다.', 'Open a draft PR with the spec line first.'), [
@@ -285,6 +288,7 @@ w('이 컴퓨터의 작업 폴더와 GitHub에 올린 브랜치에서 찾았습�
       ]),
       section('waiting', w('기다리는 일', 'Waiting'), w('앞의 일이 끝나거나 답이 오면 시작합니다.', 'Starts when the earlier work ends or the answer comes.'), [
         group('blocked', w('할 일', 'To-dos'), waiting.map((x) => todoRow(x, join(waitsFor(x))))),
+        group('kept', w('나중에 볼 명세', 'Specs kept for later'), kept.filter((s) => !s.revisit.due).map(revisitRow), { note: w('날짜나 PR로 시작하는 때는 앱이 알립니다. 말로 적은 때가 되었으면 중앙 대화가 지금 할지 사용자에게 묻습니다.', 'The app tells the user when a date or PR comes. When a time written in words has come, Central asks the user whether to do it now.') }),
         group('stalled', w('멈춘 PR', 'Stalled PRs'), stopped.map(prRow), { note: w('사흘 넘게 바뀌지 않았거나, main과 부딪히는데 맞출 대화가 없는 PR입니다. 이어서 할지 먼저 봅니다.', 'Unchanged for over three days, or in conflict with main with no conversation to fix it. First decide whether to continue.') }),
         group('idle', w('멈춘 일', 'Stalled work'), loners.filter((x) => x.idle).map(workRow), { note: w('사흘 넘게 고치지 않았고 PR도 없는 일입니다.', 'Unchanged for over three days, with no PR.') }),
       ]),

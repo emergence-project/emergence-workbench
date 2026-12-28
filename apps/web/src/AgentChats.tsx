@@ -16,6 +16,7 @@ import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { useUpdateHolding } from './AppUpdate'
 import { openRight, toggleRight } from './rightSide'
 import { useTerminalAvailable } from './TerminalPane'
+import { ChatInfoTabs, ChatLinksBody, useChatLinks } from './RelatedLinks'
 import { ChatBasic, ChatUsage, ChatViewRail, usePaneTab } from './AgentChatInfo'
 import { KidChanges, WorkSheetButton, WorkTab } from './AgentSidePanes'
 import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
@@ -294,11 +295,12 @@ export function NewChat({ rid: fixed, note, onCreated, lead: before }: { rid?: s
 
 const PERM_OPEN_KEY = 'rw-agent-perm-open'
 /** 세부 패널: 이 대화(맥락 창 · 기본 정보) · 바뀐 곳(있으면) · 잡은 파일(다른 대화 것도) · 이 대화의 허락 · 하위 에이전트 */
-export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; onSaved(m: string): void; tab?: PaneTab; tabs?: ReactNode }) {
+export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(m: string): void; tab?: PaneTab }) {
   const client = useQueryClient()
   const [permOpen, setPermOpen] = useState(() => store.get<boolean>(PERM_OPEN_KEY, false))
   const setPerm = (v: boolean) => { setPermOpen(v); store.set(PERM_OPEN_KEY, v) }
   const chat = useChat(id).data
+  const links = useChatLinks(chat, tab === 'info') // 「이 대화」 칸의 링크 보기 (RelatedLinks.tsx)
   const reviewers = useReviewers()
   const work = useQuery({ queryKey: qk.agentWork, queryFn: () => agentChatsApi.work() }).data
   if (!chat) return null
@@ -312,8 +314,8 @@ export function WorkColumn({ id, onSaved, tab = 'info', tabs }: { id: string; on
   const canReview = isClaude(chat.agent) && !chat.machine && reviewers.length > 0
   return (
     <WorkAside>
-      {tabs}
-      {tab === 'log' ? <VerdictLog />
+      <SideName name={links ? <>{t('링크', 'Links')}<span className="rs-name-n">{links.count}</span></> : PANE_NAME[tab]}>{links !== null && <ChatInfoTabs />}</SideName>
+      {links ? <ChatLinksBody chat={chat} links={links} /> : tab === 'log' ? <VerdictLog />
         : tab === 'work' ? <WorkTab chat={chat} onSaved={onSaved} />
           : tab === 'changes' ? (central ? <KidChanges chat={chat} /> : <>
             {hasEdits && !chat.machine && <Changes key={chat.id} chat={chat} onSaved={onSaved} />}
@@ -375,7 +377,7 @@ export function AgentPage({ id, onSaved, side, agent }: { id?: string; onSaved(m
           ? <div className="ac-page">
             <ChatView key={id} id={id} pane={col.work} onPane={toggleRight} onChanges={() => col.show('changes')} tools={narrow && chat && <WorkSheetButton chat={chat} onSaved={onSaved} />} onDeleted={() => go({ page: 'agent' })} onSaved={onSaved} />
             {col.work && paneTab === 'agent' && <WorkAside key={`agent:${id}`} ui="에이전트 사이드바" className="ac-side-agent">{agent}</WorkAside>}
-            {col.work && paneTab !== 'agent' && /* 칸도 대화마다 새로(쓰던 코멘트 초안이 다른 대화로 넘어가지 않게). 키가 위 대화 칸과 같으면 앞 대화가 화면에 남는다 */ <WorkColumn key={`work:${id}`} id={id} onSaved={onSaved} tab={paneTab ?? 'info'} tabs={<SideName name={PANE_NAME[paneTab ?? 'info']} />} />}{col.terminal}<ChatViewRail chat={chat} col={col} />
+            {col.work && paneTab !== 'agent' && /* 칸도 대화마다 새로(쓰던 코멘트 초안이 다른 대화로 넘어가지 않게). 키가 위 대화 칸과 같으면 앞 대화가 화면에 남는다 */ <WorkColumn key={`work:${id}`} id={id} onSaved={onSaved} tab={paneTab ?? 'info'} />}{col.terminal}<ChatViewRail chat={chat} col={col} />
           </div>
           : <div className="scroll"><div className="page-body ac-start">
             <h1 className="ac-h">{t('새 대화', 'New conversation')}</h1>

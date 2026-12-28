@@ -2,7 +2,7 @@ import path from 'node:path'
 import chokidar, { type FSWatcher } from 'chokidar'
 import fs from 'node:fs'
 import { LIBRARY_RECORDS_DIR, OLD_LIBRARY_RECORDS_DIR } from './libraryRecordsDir.js'
-import { MAX_DEPTH, SKIP_ROOT_FILES } from './conceptFiles.js'
+import { DOCS_FILE, docsFile, MAX_DEPTH, SKIP_ROOT_FILES } from './conceptFiles.js'
 
 /**
  * 공용 라이브러리를 앱 밖에서 바꿨을 때의 알림.
@@ -21,6 +21,8 @@ export const isPaperRecord = (file: string): boolean => /^\.?workbench\/comments
 export function libraryPart(lib: string, file: string): LibraryPart | null {
   const rel = path.relative(lib, file).split(path.sep)
   if (!rel[0] || rel[0] === '..') return null
+  // 운영 문서의 목록이 바뀌면 개념노트의 목록도 바뀐다
+  if (path.relative(docsFile(lib), file) === '') return 'concepts'
   if (isRecordsTop(rel[0])) return rel.slice(1).some((p) => p.startsWith('.')) ? null : rel[1] === 'comments' ? 'records' : rel[1] === 'tasks' ? 'tasks' : null
   if (rel.some((p) => p.startsWith('.'))) return null
   const [top] = rel
@@ -48,7 +50,7 @@ function watched(lib: string, file: string): boolean {
   if (rel === '') return true
   const [top] = rel.split(path.sep)
   if (!top) return false
-  if (isRecordsTop(top)) return !rel.split(path.sep)[1] || ['comments', 'tasks'].includes(rel.split(path.sep)[1]!)
+  if (isRecordsTop(top)) return !rel.split(path.sep)[1] || ['comments', 'tasks', DOCS_FILE].includes(rel.split(path.sep)[1]!)
   if (top.startsWith('.') || UNWATCHED_TOP.has(top)) return false
   if (rel.split(path.sep).some((p) => p.startsWith('.') || p === 'node_modules')) return false
   // 라이브러리 안의 다른 git 저장소(프로젝트)는 노트로 읽지 않으므로 보지 않는다 (conceptFiles.ts scanConceptFiles)

@@ -240,11 +240,11 @@ export class ClaudeAccounts {
   }
 
   /**
-   * /usage (11/30): 로그인한 계정마다 Claude Code에 사용량을 물어(read, 계정 폴더를 CLAUDE_CONFIG_DIR로 못 박은 환경) 적어 두고, 계정 줄을 돌려준다.
+   * /usage (11/30): 로그인한 계정마다 Claude Code나 Codex(12/28)에 사용량을 물어(read, 계정 폴더를 못 박은 환경) 적어 두고, 계정 줄을 돌려준다.
    * read가 없거나 못 읽은 계정은 적어 둔 값 그대로. here = 이 대화의 계정 id
    */
   async usage(read: ((env: Record<string, string>) => Promise<Limits | undefined>) | undefined, here: string): Promise<UsageRow[]> {
-    if (read && this.kind === 'claude') {
+    if (read) {
       await Promise.all(this.state().accounts.filter((a) => a.login).map(async (a) => {
         const dir = this.dirOf(a.id) ?? this.spec.defaultDir(this.opts.home)
         const got = await read(this.usageEnv(a.id)).catch(() => undefined)
@@ -348,7 +348,8 @@ export class ClaudeAccounts {
       if (code === 0) this.works(dir)
       // 만료된 계정은 이메일이 남아 있어 그것으로는 로그인됐는지 모른다
       if (code === 0 || (this.spec.read(this.home, dir).email && !this.read().accounts.find((a) => a.id === id)?.expired)) this.signing.delete(id)
-      else s.error = plain(out).trim().split('\n').at(-1)?.slice(0, 300) || t('로그인하지 못했습니다', 'Sign-in failed')
+      // 앱이 먼저 적은 까닭(10분 지남 · 실행 실패)은 CLI의 마지막 줄로 덮지 않는다
+      else s.error ??= plain(out).trim().split('\n').at(-1)?.slice(0, 300) || t('로그인하지 못했습니다', 'Sign-in failed')
     })
     // 10분 안에 끝나지 않으면 닫는다
     setTimeout(() => { if (this.signing.get(id) === s && proc.exitCode === null) { stopChild(proc); s.error = t('10분 안에 로그인하지 않아 닫았습니다', 'Closed after 10 minutes without sign-in') } }, 10 * 60_000).unref()

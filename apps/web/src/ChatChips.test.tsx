@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { AttachTile, ChipPeek, ImageCard, withNote } from './ChatChips'
+import { AttachTile, ChipPeek, ImageCard, imageSrc, withNote } from './ChatChips'
 import type { Attach, ImageIn } from './api'
 
 const im: ImageIn = { type: 'image/png', data: 'AAAA' }
@@ -28,8 +28,14 @@ describe('입력란의 첨부 타일 (12/25 시안 attach A)', () => {
   })
   it('글 타일과 그림 카드는 같은 첨부 칩 이름이고 같은 × 단추를 쓴다', () => {
     const tile = renderToStaticMarkup(<AttachTile kind="note" label="노트" title="a.md" open={false} onOpen={() => {}} onRemove={() => {}} />)
-    const card = renderToStaticMarkup(<ImageCard im={{ ...im, name: '그림' }} open={false} onOpen={() => {}} onRemove={() => {}} />)
+    const card = renderToStaticMarkup(<ImageCard src={imageSrc(im)} name="그림" open={false} onOpen={() => {}} onRemove={() => {}} />)
     for (const h of [tile, card]) { expect(h).toContain('data-ui="첨부 칩"'); expect(h).toContain('class="ac-thumb-x"') }
+    expect(card).not.toContain('ac-thumb-n')
+  })
+  it('그림에서 영역을 골라 모은 댓글은 그 영역의 그림과 번호로 보인다 (12/28)', () => {
+    const html = renderToStaticMarkup(<ImageCard src="data:x" name="a ①" n="①" open={false} onOpen={() => {}} onRemove={() => {}} />)
+    expect(html).toMatch(/ac-thumb-n"[^>]*>①</)
+    expect(html).toContain('<img src="data:x"')
   })
 })
 

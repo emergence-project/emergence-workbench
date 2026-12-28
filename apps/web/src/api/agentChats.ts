@@ -29,6 +29,8 @@ export interface UploadTo { chat?: string; here?: boolean }
 const toOf = (to: UploadTo) => `${to.chat ? `&chat=${enc(to.chat)}` : ''}${to.here ? '&here=1' : ''}`
 /** 시안 파일 하나의 주소 (그림 · 새 창) */
 export const mockupUrl = (dir: string, file: string) => `/api/agent-mockups/${enc(dir)}/${enc(file)}`
+/** 보낸 댓글의 영역 그림 (attachCrop.ts) */
+export const cropUrl = (ref: string, chat?: string) => `${base}/files/crop?ref=${enc(ref)}${toOf({ chat })}`
 
 export const agentChatsApi = {
   /** 앱 고치기 대화 작업 폴더의 mockups/ 파일 이름 (11/19 시안을 화면에서 바로). dir은 작업 폴더 이름(대화 id) */
@@ -55,6 +57,8 @@ export const agentChatsApi = {
   disconnectCloud: (kind: CloudKind, password: string) => req(`/api/cloud-accounts/${kind}`, sendSecured('DELETE', {}, password)).then((r) => json<CloudChoices>(r)),
   /** 입력란에 붙인 파일 하나를 대화가 도는 컴퓨터로 올린다 (12/26, chatFiles.ts) */
   upload: (file: File, to: UploadTo) => req(`${base}/files?name=${enc(file.name)}${toOf(to)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: file }).then((r) => json<ChatFileUp>(r)),
+  /** 댓글로 고른 영역의 그림 (attachCrop.ts) */
+  uploadCrop: (jpeg: Blob, to: UploadTo) => req(`${base}/files/crop?${toOf(to).slice(1)}`, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: jpeg }).then((r) => json<ChatFileUp>(r)),
   /** 전에 올린 파일(ref)이 지금 받을 컴퓨터에 있어 다시 쓸 수 있는가 */
   uploaded: (ref: string, to: UploadTo) => req(`${base}/files?ref=${enc(ref)}${toOf(to)}`).then((r) => json<ChatFileHave>(r)).then((x) => x.have),
   /** 맡길 에이전트 (12/14): 사람이 더하고 지우고 연결을 확인한다. found = 이 컴퓨터에서 찾은 알려진 ACP CLI */
@@ -113,7 +117,8 @@ export const agentChatsApi = {
   accountCard: (id: string, card: string, answer: 'switch' | 'refuse' | 'cancel', more: { note?: string; account?: string } = {}) => req(`${base}/${enc(id)}/account-card`, send('POST', { card, answer, ...more })).then(one),
   /** 검수 대화의 받기 카드에 답한다 (12/27) */
   acceptCard: (id: string, b: AcceptAnswerBody) => req(`${base}/${enc(id)}/accept-card`, send('POST', b)).then(one),
-  infoCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/info-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
+  /** say = 의견만(note가 있어야 한다). note는 다른 답과도 함께 간다 (12/28) */
+  infoCard: (id: string, card: string, answer: 'changed' | 'drop' | 'say', edited = false, note?: string) => req(`${base}/${enc(id)}/info-card`, send('POST', { card, answer, ...(edited && { edited }), ...(note && { note }) })).then(one),
   /** 주제 제안 카드에 답한다 (12/26). 뜻은 infoCard와 같다 */
   topicCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/topic-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */

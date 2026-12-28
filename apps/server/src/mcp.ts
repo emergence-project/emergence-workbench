@@ -33,7 +33,7 @@ import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
 import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
 import { changesText } from './mcpChanges.js'
-import { registerTopicTools } from './mcpTopics.js'
+import { movedText, registerTopicTools } from './mcpTopics.js'
 import { formsDoc, moreRules, PART_HELP, proofreadDoc, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
 
 export { SAFETY, instructionsFor, INSTRUCTIONS } from './mcpInstructions.js'
@@ -309,8 +309,8 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     // 연구노트·계산 노트·원고 파일은 원고 API가 읽는다
     const r = await get(base, f, `/api/researches/${enc(rid)}/manuscript/part?file=${enc(file)}`)
     if (!r.ok) return r.error
-    const { content, hash } = r.body as { content: string; hash: string }
-    return text(`file: ${file}\nhash: ${hash}\n\n${content}`)
+    const { content, hash, movedTo } = r.body as { content: string; hash: string; movedTo?: string }
+    return text(`file: ${movedTo ?? file}\nhash: ${hash}\n${movedTo ? `${movedText(movedTo)}\n` : ''}\n${content}`)
   })
 
   server.registerTool('record_read', {
@@ -471,7 +471,8 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   const write = async (target: unknown, a: EditArgs): Promise<Text> => {
     const r = await post(base, f, '/api/agent-edits/write', { target, baseHash: a.baseHash, edits: a.edits, info: a.info, infoReason: a.infoReason, summary: a.summary, agent: agentOf(server.server.getClientVersion()?.name), chat: opts.chat ?? opts.appChat })
     if (!r.ok) return r.error
-    return text(writtenText(r.body))
+    const { movedTo } = r.body as { movedTo?: string }
+    return text(`${writtenText(r.body)}${movedTo ? ` ${movedText(movedTo)}` : ''}`)
   }
 
   server.registerTool('note_edit', {
@@ -493,7 +494,8 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     const made = r.body as { path: string }
     if (!ids?.length) return text(`Created: ${JSON.stringify(made)}`)
     const put = await setNoteTopics(rid, made.path, ids)
-    return put.ok ? text(`Created: ${JSON.stringify(made)} in topics ${ids.join(', ')}`) : text(`Created: ${JSON.stringify(made)}, but the topics were not set: ${put.error.content[0]?.text ?? ""}`)
+    // 주제에 넣으면 폴더가 옮겨 가므로 옮긴 뒤의 경로를 준다
+    return put.ok ? text(`Created: ${JSON.stringify({ ...made, path: put.file })} in topics ${ids.join(', ')}`) : text(`Created: ${JSON.stringify(made)}, but the topics were not set: ${put.error.content[0]?.text ?? ""}`)
   })
 
   registerConceptEdit(server, { post: (u, p) => post(base, f, u, p), write, w, agentOf, chat: opts.chat ?? opts.appChat })

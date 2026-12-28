@@ -14,6 +14,7 @@ import { listNotes } from './noteList.js'
 import { scanConceptFiles } from './conceptFiles.js'
 import type { Registry } from './registry.js'
 import { hashOf, writeAtomic, isInside } from './fsutil.js'
+import { holdWhile } from './inUse.js'
 import { ConflictError, WorkbenchError, assertRealInside } from './workbench.js'
 import { t as tl } from './i18n.js'
 import { listLibraryPreambles } from './library.js'
@@ -514,7 +515,7 @@ export function tikzSvg(configDir: string, abs: string, setup: TikzSetup): Promi
     }
   })()
   making.set(hash, p)
-  return p
+  return holdWhile(cache, p)
 }
 
 // ---------- 그림 첫 화면 (라이브러리 L2, requirements §8.1 "라이브러리 첫 화면") ----------

@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { CommentEntry, RecordFile } from './api/comments'
 import { INSTRUCTION_KIND, matchView, RecordBoard, useBoardState, type RecordView } from './RecordBoard'
-import { lineParts } from './RecordLine'
+import { asking, askKey } from './commentStore'
+import { lineParts, RecordLine } from './RecordLine'
 import { answerConclusion, SIDE_KINDS } from './recordsPanelHelpers'
 import { pickOrder } from './RecordPlacePick'
 import { OtherTurnsLine } from './RecordsPanelTurns'
@@ -129,6 +130,15 @@ describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
 })
 
 describe('한 줄 기록', () => {
+  it('답변 수는 작은 카드와 같다: 앱의 안내 줄은 빼고, 할 일은 그 할 일에 대해 물은 질문의 답을 센다 (12/28)', () => {
+    const say = (by: string) => ({ by, at: '2026-10-02 09:00', body: '글' })
+    const line = (c: CommentEntry, rest: CommentEntry[] = []) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><RecordLine rid="sample" file={file('project', '연구', [c, ...rest])} c={c} source={false} working={false} busy={false} onOpen={() => undefined} onDone={() => undefined} /></QueryClientProvider>)
+    expect(line(ask('c-20261002-0900', { state: '답함', answers: [say('앱')] }))).not.toContain('답변')
+    expect(line(ask('c-20261002-0900', { state: '답함', answers: [say('claude'), say('앱')] }))).toContain('답변 1<')
+    const todo = entry('c-20261001-0900', { kind: '할 일', state: '끝냄' })
+    expect(line(todo, [ask('c-20261002-0900', { todo: todo.id, answers: [say('앱')] })])).not.toContain('답변')
+    expect(line(todo, [ask('c-20261002-0900', { todo: todo.id, answers: [say('claude'), say('사용자')] })])).toContain('답변 2<')
+  })
   it('할 일은 첫 줄이 제목, 마감 글은 빼고 나머지는 이어서', () => {
     expect(lineParts(entry('c-20261012-0900', { kind: '할 일', body: '10/20까지 — 그림 다시 그리기\n번호를\n맞춘다' }))).toEqual({ title: '그림 다시 그리기', rest: '번호를 맞춘다' })
     expect(lineParts(entry('c-20261012-0900', { body: '', quote: '고른 글' }))).toEqual({ title: '고른 글', rest: '' })
@@ -153,6 +163,23 @@ describe('메모 화면의 보기', () => {
     expect(is(ask('c-20261012-0900'), 'working')).toBe(false)
     expect(is(ask('c-20261012-0900', { kind: '지시' }), 'kind:질문')).toBe(true)
     expect(is(entry('c-20261012-0900'), 'kind:질문')).toBe(false)
+  })
+  it('할 일 카드 안의 질문에 에이전트가 답하는 동안 그 할 일이 「일하는 중」에 나오고 센다 (12/28)', () => {
+    const todo = entry('c-20261001-0900', { kind: '할 일', state: '대기' }), other = entry('c-20261001-1000', { kind: '할 일', state: '대기' })
+    const mine = ask('c-20261002-0900', { todo: todo.id }), key = askKey('sample', 'project', mine.id)
+    const list = [file('project', '연구', [todo, other, mine])]
+    expect(html({ view: 'working', list })).not.toContain('data-ui="작은 기록 카드"')
+    asking.add(key)
+    try {
+      const h = html({ view: 'working', list })
+      expect([...h.matchAll(/data-ui="작은 기록 카드" data-ui-item="([^"]*)"/g)].map((m) => m[1])).toEqual([todo.id])
+    } finally { asking.delete(key) }
+  })
+  it('에이전트가 먼저 물어 따로 카드가 있는 질문은 할 일로 한 번 더 세지 않는다', () => {
+    const todo = entry('c-20261001-0900', { kind: '할 일', state: '대기' }), asked = ask('c-20261002-0900', { todo: todo.id, by: 'claude' })
+    const f = file('project', '연구', [todo, asked]), working = (r: { c: CommentEntry }) => r.c.id === asked.id
+    expect(matchView({ file: f, c: asked }, 'working', working, now)).toBe(true)
+    expect(matchView({ file: f, c: todo }, 'working', working, now)).toBe(false)
   })
 })
 

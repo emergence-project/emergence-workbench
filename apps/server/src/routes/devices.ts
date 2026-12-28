@@ -9,6 +9,7 @@ import { machineName } from '../backup.js'
 import { deviceAdded, deviceSigning, logoutDevice, runDeviceJob, otherDevices, removeDeviceAccountNow, removeDeviceAccounts, setDeviceAccounts, setDeviceLogout, thisDevice } from '../devices.js'
 import { BEAT_MS, FAST_BEAT_MS, DEVICE_KEY_HEADER, beatFromOther, deviceKeyOk, hubOf, markJob, markLogout, markRemove, markUpdate, mergeDevices, readServerConfig, replyFromServer, writeServerConfig, type ServerConfig } from '../deviceServer.js'
 import { deviceBuild } from '../deviceBuild.js'
+import { freshFetch } from '../freshFetch.js'
 import { t } from '../i18n.js'
 import type { PhoneStatus } from '@rw/core/contract/phone'
 import type { Phone } from '../phone.js'
@@ -305,7 +306,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
   // ── 다른 컴퓨터 쪽: 1분마다 서버에 알린다 ──
   /** old = 서버의 앱이 옛 버전이라 그 주소가 없을 때(404) 보일 말 */
   async function callServer(cfg: ServerConfig, p: string, body: unknown, old?: string): Promise<unknown> {
-    const r = await fetch(`${cfg.url}${p}`, { method: 'POST', headers: { 'content-type': 'application/json', [DEVICE_KEY_HEADER]: cfg.secret, ...contractHeader() }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) })
+    const r = await (opts.chatPlace?.fetch ?? freshFetch)(`${cfg.url}${p}`, { method: 'POST', headers: { 'content-type': 'application/json', [DEVICE_KEY_HEADER]: cfg.secret, ...contractHeader() }, body: JSON.stringify(body), signal: AbortSignal.timeout(15_000) })
     const j: unknown = await r.json().catch(() => null)
     if (!r.ok) {
       if (r.status === 404 && old) throw new WorkbenchError(502, old)

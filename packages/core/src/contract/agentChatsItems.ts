@@ -112,6 +112,8 @@ export const Attach = z.object({
   note: z.string().max(4000).optional(),
   /** 사용자가 고르지 않고 앱이 붙인 지금 보는 문서: 에이전트에게 필요할 때만 읽으라고 알린다 (12/25) */
   onScreen: z.boolean().optional(),
+  /** 댓글로 고른 영역의 그림 (12/28, 서버 chatUploads.ts의 ref): 사용자가 대화에서 보는 것이고 에이전트에게 가는 글에는 없다 */
+  crop: z.string().max(300).optional(),
 }).strict()
 
 /** 맡길 내용 카드(12/23–12/26)로 보낸 작업 내용 (지난 대화의 첫 지시에만 남아 있다. 새로 붙이지 않는다): 그때 보낸 1절 · 참고 자료 · 전달하지 못했던 의견. 화면은 접힌 카드로 */
@@ -279,10 +281,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
    */
   z.object({ kind: z.literal('side'), at: z.string(), q: z.string(), answer: z.string().optional(), error: z.string().optional() }).strict(),
   /**
-   * /usage (11/30 사용자 승인 시안): 앱이 직접 받아 Claude 계정마다 5시간 · 주간 사용량을 읽어 보인다. 에이전트에게 보내지 않는다(차례 · 토큰을 쓰지 않음).
-   * rows가 없고 error도 없으면 읽는 중. 읽은 때의 값을 그대로 남긴다
+   * /usage (11/30 사용자 승인 시안): 앱이 직접 받아 계정마다 5시간 · 주간 사용량을 읽어 보인다. 에이전트에게 보내지 않는다(차례 · 토큰을 쓰지 않음).
+   * rows가 없고 error도 없으면 읽는 중. 읽은 때의 값을 그대로 남긴다. agent = Codex 대화의 카드라 Codex 계정이다 (12/28, 없으면 Claude 계정)
    */
-  z.object({ kind: z.literal('usage'), at: z.string(), rows: z.array(UsageRow).optional(), error: z.string().optional() }).strict(),
+  z.object({ kind: z.literal('usage'), at: z.string(), agent: z.literal('codex').optional(), rows: z.array(UsageRow).optional(), error: z.string().optional() }).strict(),
   /**
    * 다른 에이전트의 검토 (11/9 "Claude가 쓰고 Codex가 검토"): 읽기만 하는 Codex가 고친 곳 · 요청 · 마지막 답을 읽고 남긴 글.
    * edits = 본 고친 곳 수, text가 없고 error도 없으면 검토하는 중. auto = 저절로 검토. 넘기기 전에는 대화 에이전트의 맥락에 들지 않는다

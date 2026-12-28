@@ -10,7 +10,8 @@ import { t } from './i18n'
 import { Banner } from './parts/Banner'
 import { Button } from './parts/Button'
 import { Empty } from './parts/Empty'
-import { PillBar, PillButton, type PillComment } from './parts/PillBar'
+import { HeadBar } from './parts/HeadBar'
+import { PillButton, type PillComment } from './parts/PillBar'
 import { RepoFileBody } from './RepoFileTab'
 import { pillZoom } from './viewZoom'
 
@@ -28,13 +29,13 @@ export function FileViewer({ rid, path, comment, onEdit }: { rid: string; path: 
   useEffect(() => group?.register({ get pending() { return latest.current.dirty() }, flush: () => latest.current.stop() }), [group])
   const where = rid.startsWith('_app:') ? t('이 대화의 작업 폴더에 저장합니다. 다음 PR에 함께 올라갑니다 (⌘S)', 'Save to the work folder of this conversation. It goes up with the next pull request (⌘S)') : t('저장소의 파일에 저장합니다. 커밋하지 않습니다 (⌘S)', 'Save to the file in the repository, without a commit (⌘S)')
   return <>
-    <PillBar comment={draft ? undefined : comment} zoom={draft || /\.html?$/i.test(path) ? undefined : pillZoom(zoom, setZoom)}>
+    <HeadBar comment={draft ? undefined : comment} zoom={draft || /\.html?$/i.test(path) ? undefined : pillZoom(zoom, setZoom)}>
       {(draft || data?.hash !== undefined) && <>
         <PillButton ui="파일 글 보기" on={!draft} tip={t('보기만 합니다. 손으로 고쳐지지 않습니다', 'Look only: nothing changes by hand')} onClick={() => void stop()}>{t('보기', 'View')}</PillButton>
         <PillButton ui="파일 글 수정" on={!!draft} tip={t('이 파일을 여기서 고칩니다', 'Edit this file here')} disabled={e.busy && !draft} onClick={() => { if (!draft) { onEdit(); void e.start() } }}>{t('수정', 'Edit')}</PillButton>
         {draft && <PillButton ui="파일 글 저장" strong tip={where} disabled={!e.dirty || e.busy || !!e.failed?.stale} onClick={() => void e.save(true)}>{e.busy ? t('저장 중…', 'Saving…') : t('저장', 'Save')}</PillButton>}
       </>}
-    </PillBar>
+    </HeadBar>
     {draft && e.failed && <Banner danger data-ui="파일 저장 알림">
       <span>{e.failed.stale ? t('고치는 사이 파일이 바뀌어 저장하지 않았습니다. 고친 글은 그대로 있습니다.', 'The file changed while you were editing, so nothing was saved. Your edits are still here.') : e.failed.why}</span>
       {e.failed.stale && <>

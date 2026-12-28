@@ -137,8 +137,8 @@ describe('검토 2차에서 나온 꼴', () => {
     for (const c of ['bash scripts/x.sh a', 'bash -e scripts/x.sh', 'bash -o pipefail -c "ls"', 'zsh -lc "pnpm test"']) expect(unreadWhy(c), c).toBeUndefined()
   })
   it('git: 줄인 긴 옵션 · 묶은 짧은 옵션 · config 쓰기', () => {
-    for (const c of ["git grep --open-files='x' y", "git config core.fsmonitor 'x' --get", "git grep -iO'x' y", 'git log -p --ext-dif', 'git --exec-path=/x status', 'git --paginate log']) expect(why(c), c).toBe('syntax')
-    for (const c of ['git config --get user.name', 'git config --list', 'git config user.email', 'git --no-pager log -5', 'git -C sub diff --stat', 'git grep -n x', 'git log --oneline -5']) expect(unreadWhy(c), c).toBeUndefined()
+    for (const c of ["git grep --open-files='x' y", "git config core.fsmonitor 'x' --get", "git grep -iO'x' y", "git grep -5O'x' y", "git grep '-(Ox' -e y '-)'", 'git grep -\\(Ox -e y -\\)','git log -p --ext-dif', 'git --exec-path=/x status', 'git --paginate log']) expect(why(c), c).toBe('syntax')
+    for (const c of ['git config --get user.name', 'git config --list', 'git config user.email', 'git --no-pager log -5', 'git -C sub diff --stat', 'git grep -n x', 'git grep -5 TODO', "git grep '-(' -e a --or -e b '-)'", 'git log --oneline -5']) expect(unreadWhy(c), c).toBeUndefined()
   })
   it('env · awk · 이름 바꾸기 · sort · 경로', () => {
     for (const c of ['env -i -C /x tee y < f', 'env -u X -C /x tee y', 'env --ch=/x tee y', `awk 'BEGIN{print "}" > "/x/y"}'`, `awk 'BEGIN{print ";" | "sh"}'`, "awk -f p.awk f", "awk -i inplace '{print}' f", `awk '@f("x")'`, 'sort --compress=sh -S 1 f', 'sort --compress-prog=sh f']) expect(why(c), c).toBe('syntax')

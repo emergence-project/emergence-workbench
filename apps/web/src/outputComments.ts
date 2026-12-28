@@ -2,6 +2,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { askNotify } from './AgentChatParts'
 import { agentChatsApi, type Chat, type ChatRow, type OutputRow } from './api'
+import { uploadFiles } from './chatFiles'
 import { flash } from './flash'
 import { t } from './i18n'
 import { agentPanelKey, openChatInSidebar } from './agentPanelOpen'
@@ -32,7 +33,8 @@ function useCommentTo(rid: string, pick: (chats: readonly ChatRow[]) => ChatRow 
       // 목록을 아직 못 읽었으면 읽은 뒤에 정한다: 받을 대화가 있는데 새 대화를 만들지 않게
       const to = chat ?? (list.data ? undefined : pick((await agentChatsApi.list()).chats))
       askNotify()
-      const c = await (to ? agentChatsApi.send(to.id, m) : agentChatsApi.create({ rid, ...m, scope: { kind: 'project' } }))
+      const said = { ...m, attach: await uploadFiles(m.attach ?? [], to && { chat: to.id }) }
+      const c = await (to ? agentChatsApi.send(to.id, said) : agentChatsApi.create({ rid, ...said, scope: { kind: 'project' } }))
       if (!to) made?.(c)
       client.setQueryData(qk.agentChat(c.id), c)
       void client.invalidateQueries({ queryKey: qk.agentChatLists })

@@ -6,10 +6,11 @@ import { pagePickRid, readPagePick } from './PagePick'
 afterEach(() => vi.unstubAllGlobals())
 
 /** inside: 그 요소를 둘러싼 것의 선택자 */
-class FakeElement { private inside: string[]; constructor(...inside: string[]) { this.inside = inside } closest(q: string) { return q.split(', ').some((x) => this.inside.includes(x)) ? this : null } }
+class FakeElement { private inside: string[]; constructor(...inside: string[]) { this.inside = inside } closest(q: string) { return q.split(', ').some((x) => this.inside.includes(x)) ? this : null } querySelector() { return null } }
 
 function screen(start: FakeElement, { end = start, active = new FakeElement('body'), feedback = false } = {}) {
   vi.stubGlobal('HTMLElement', FakeElement)
+  vi.stubGlobal('Element', FakeElement)
   vi.stubGlobal('location', { hash: '#/feedback' })
   const range = { startContainer: start, endContainer: end, commonAncestorContainer: start, getBoundingClientRect: () => ({ left: 10, bottom: 20 }) }
   vi.stubGlobal('window', { getSelection: () => ({ rangeCount: 1, toString: () => ' 고른 말 ', getRangeAt: () => range }) })

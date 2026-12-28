@@ -11,7 +11,6 @@ import { Banner } from './parts/Banner'
 import { IconButton } from './parts/Button'
 import { ListArea } from './parts/ListArea'
 import { PopButton } from './parts/PopButton'
-import { Segmented } from './parts/Segmented'
 import { chooseAgent, chooseKind, hasSaid, readSaid, writeBody, type Said } from './recordAgent'
 import { clearRecordComposerRequest, useRecordComposerRequest, type RecordDraft } from './RecordContext'
 import { attachRecordDraft, RECORD_KINDS, recordDrafts, type ComposerDraft } from './recordDrafts'
@@ -163,9 +162,11 @@ export function RecordComposer({ rid, target, compact = false, pick, origin, onS
       <div className="fbp-compose-row record-composer-actions" hidden={small}>
         {/* 아랫줄 왼쪽: 가리키기 · 종류 · 남길 곳, 오른쪽: 저장 */}
         {!pick && <IconButton on={pointing} data-ui="가리키기" data-tip={t('가리키기: 이 기록이 화면 어디에 대한 것인지 고릅니다', 'Point: choose the part of the screen this record is about')} aria-label={t('가리키기', 'Point')} aria-pressed={pointing} disabled={busy} onClick={() => setPointing((v) => !v)}>{Icon.point}</IconButton>}
-        <Segmented small role="group" aria-label={t('기록 종류', 'Record kind')} data-ui="기록 종류 고르기">
-          {RECORD_KINDS.map((k) => <button key={k} type="button" className={said.kind === k ? 'on' : ''} aria-pressed={said.kind === k} data-tip={KIND_TIP[k]} disabled={busy} onClick={() => say(chooseKind(draft, k, lastAgent()))}><span className="record-kind-ico" aria-hidden>{RECORD_KIND_ICON[k]}</span>{kindLabel(k)}</button>)}
-        </Segmented>
+        {/* 종류는 알약 하나에 지금 것만 (12/28 안 A): 좁아도 겹치지 않고 「남길 곳」이 읽힌다 */}
+        <PopButton ui="기록 종류 고르기" tip={KIND_TIP[said.kind]} pill start label={<><span className="record-kind-ico" aria-hidden>{RECORD_KIND_ICON[said.kind]}</span><span>{kindLabel(said.kind)}</span><span className="record-kind-ico" aria-hidden>{Icon.caret}</span></>}>
+          {(close) => RECORD_KINDS.map((k) => <button key={k} type="button" role="menuitemradio" aria-checked={said.kind === k} className={`ac-pop-item${said.kind === k ? ' on' : ''}`} title={KIND_TIP[k]} disabled={busy} onClick={() => { close(); say(chooseKind(draft, k, lastAgent())) }}>
+            <span className="ac-pop-check" aria-hidden>{said.kind === k ? Icon.check : null}</span><span className="record-kind-ico" aria-hidden>{RECORD_KIND_ICON[k]}</span><span>{kindLabel(k)}</span></button>)}
+        </PopButton>
         {!pick && <span className="record-where" data-ui="남길 곳" title={target.source}>{t('남길 곳', 'Saved to')} <b>{where}</b></span>}
         <span className="sp" /><button type="button" className="ac-send tip-end" data-ui="기록 보내기" data-tip={busy ? (sends ? t('보내는 중…', 'Sending…') : t('저장 중…', 'Saving…')) : sends ? t('보내기 (⌘↵)', 'Send (⌘↵)') : t('저장 (⌘↵)', 'Save (⌘↵)')} aria-label={sends ? t('보내기', 'Send') : t('저장', 'Save')} disabled={!ready} onClick={() => void save()}>{Icon.up}</button></div>
     </div>

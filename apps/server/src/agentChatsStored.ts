@@ -29,6 +29,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 진척 없이 이어 가기만 되풀이한 수와 그때의 작업 폴더 (agentNextChats.ts stuckNow). 다른 에이전트로 넘기면 일과 함께 간다 */ stuck?: { n: number; at?: string }
   /** 저절로 다른 계정으로 옮기기 전의 계정 (agentNextChats.ts): 목록에 없어도 돌아갈 수 있다. 사용자가 그 뒤 계정을 바꿨으면 쓰지 않는다 */ movedFrom?: import('./claudeAccounts.js').MovedFrom
   /** 지금 차례에 사용자가 직접 친 말이 있다 (agentNextChats.ts): 정리하고 옮기라고 끼어들지 않는다 */ typedTurn?: true
+  /** 중앙의 하위 대화: 마지막 차례를 누가 시작했나 (agentKidTurn.ts). 없으면 모르는 것이라 그 끝은 중앙을 깨운다 */ turnFrom?: import('./agentKidTurn.js').TurnFrom | undefined
   /** 사용자가 「지금 검수」로 연 검수 대화 (12/27, plugins/proposals). 화면과 다른 컴퓨터에는 보내지 않는다 */ screenBy?: 'user'
   sessionId?: string; /** 앱이 시킨 일 (명세 110) */ asked?: import('./agentAsked.js').Asked
   /** 옮기라고 고른 옛 형식 작업 (명세 113): 이 대화만, 이 작업만 task_convert로 옮긴다 */ converts?: string[]
@@ -94,10 +95,14 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   wakes?: Record<string, Wake[]>
   /** 중앙의 하위 대화: 하위 에이전트가 도는 채 보고 없이 차례가 끝나, 보고 부탁과 중앙 깨우기를 미뤄 둠 (agentKidReport.ts ReportLater) */
   reportLater?: true
+  /** 도는 깊은 검토 (12/28, agentCentralReview.ts): 앱이 다시 켜지면 보류를 잇고 검토를 처음부터 다시 돌린다. 끝나면 지운다. 검토의 결과는 적지 않는다 */
+  review?: import('./agentCentralReview.js').Review
   ci?: ChatChecks['state'] // PR 검사 (올리면 pending. 중앙의 하위 대화는 tickCentral, 그 밖은 tickCi가 1분마다 고친다. agentCi.ts)
   /** 마지막으로 올린 시각 · 떨어진 검사 (화면에는 checksOf로) */
   ciSince?: string; ciFailed?: ChatChecks['failed']; /** 검사가 통과한 것을 본 때 (stalledWork.ts) */ ciPassed?: string
   /** 중앙 대화: 멈췄다고 이미 알린 것들 (stalledWork.ts Stall.sig). 앱을 다시 켜도 되풀이하지 않게 */ stallSeen?: string[]
+  /** 앱 고치기 대화: 마지막으로 판정까지 끝난 깊은 검토가 본 PR과 끝 커밋 (part = 전부 보지 못한 파일이 있음). 고위험 PR 알림의 글에만 쓴다: 합치기의 근거가 아니다 */
+  reviewed?: { pr: number; head: string; part?: true }
   /** 앱 고치기 · 피드백 대화: 끝나서 저절로 보관했는지 (한 번만. 사용자가 꺼내면 다시 넣지 않는다) */
   closed?: boolean
   /** 피드백 대화: 같은 항목을 이 대화에 다시 맡긴 시각 (코멘트마다 새 대화를 열지 않고 이어 쓴다. 이 시각 뒤의 글만 다시 맡긴다) */
