@@ -545,10 +545,12 @@ export const DEFAULT_SCREENS = [
   ['docs-lock-wait-stuck', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '잠금 PR'],
   ['docs-lock-stuck', '#/docs/doc/.agents%2Fforms%2Fanswer.md', '다시 보내기'],
   ['docs-offline', '#/docs/specs', '받지 못함'],
-  // 관리자 앱이 아니면 앱 소개만 보인다
+  // 관리자 앱이 아니면 앱 소개와, 앱을 쓰는 대화의 지침만 보인다 (12/28)
   ['docs-reader', '#/docs', '앱 소개 묶음'],
-  // 에이전트 지침 탭이 없으니 같은 내용을 설명하는 소개의 글로 간다
-  ['docs-reader-guides', '#/docs/guides', '확인 전'],
+  ['docs-reader-guides', '#/docs/guides', '환경 central', '[data-ui="프로젝트 규칙 묶음"]'],
+  ['docs-reader-guide-env', '#/docs/guides/central', '내 글 수정'],
+  // 앱 개발의 지침 화면은 없으니 지침을 설명하는 소개의 글로 간다
+  ['docs-reader-guides-app', '#/docs/guides/rules', '확인 전'],
   ['about', '#/about', '앱 소개 묶음'],
   // 소개 쪽 하나의 글들 (옛 소개 목록의 절 자리)
   ['about-page', '#/docs/about/f-project', '글 상자'],

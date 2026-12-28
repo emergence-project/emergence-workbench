@@ -59,6 +59,10 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - 실패해도 라이브러리의 파일 · `.gitignore` · 다른 쪽의 `.git`은 건드리지 않고, 사용자의 git 훅 · 템플릿 · 필터 프로그램은 돌리지 않습니다.
 - 큰 폴더와 위험한 폴더(파일 2만 개 초과 · 링크 `.gitignore` · filter가 있는 `.gitattributes`)는 거절합니다.
 ### 결정
+- **앱 문서에서는 라이브러리의 운영 문서를 「에이전트 지침」 아래에 둔다. 관리자 앱이 아니어도 「에이전트 지침」을 보이고, 앱 개발의 글만 뺀다.** (2026-12-28)
+  - 까닭: 이 문서들도 에이전트가 따르는 지침이다. 관리자가 아닌 사용자도 중앙 · 프로젝트 · 라이브러리의 지침은 고칠 수 있어야 한다. 앞서(#1997)는 앱의 글이 아니라 사용자의 라이브러리라서 맨 아래에 따로 묶었고, 그 자리는 에이전트가 골랐다.
+  - 다시 볼 때: 앱에 든 글도 내 글로 바꾸게 할 때(명세 157).
+  - 출처: 12/28 사용자 「라이브러리 지침들 다 에이전트 지침 하위 아니야?」 · 「옮겨」 · 「앱개발 대화말고, 나머지는 다 바꿀 수 있어야하지 않아?」(시안 library-guides · library-not-admin)
 - **PDF 폴더를 하나도 적지 않으면 라이브러리 안의 pdfs 폴더를 기본으로 쓰고, 다른 컴퓨터에 적어 둔 폴더는 ＋ 추가 한 번으로 더한다.** (2026-11-20)
 - **라이브러리 관리의 절마다 설명 한 줄과 줄 카드 하나로 맞춘다.** (2026-11-29)
 - **git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 미리 보고 「시작」을 눌러야 로컬 저장소를 만든다. Git 줄에 에이전트가 고친 문단이 제안으로 온다는 것을 적는다.** (2026-12-01)
@@ -112,6 +116,10 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - Even on failure, the library's files, `.gitignore` and the other `.git` are not touched, and the user's git hooks, templates and filter programs are not run.
 - Broad and risky folders (more than 20,000 files, a linked `.gitignore`, a `.gitattributes` with a filter) are refused.
 ### Decisions
+- **In App docs, the library's operating documents are under Agent guides. An app that is not the admin app shows Agent guides too, without the texts for app development.** (2026-12-28)
+  - Why: these documents are also guidance that agents follow. A user who is not the admin must be able to edit the guides of Central, projects and the library. Before (#1997) they were a separate group at the bottom because they belong to the user's library and not to the app, and an agent had chosen that place.
+  - Revisit when: the user can also replace the texts that come with the app (spec 157).
+  - Source: user, 12/28 (mockups library-guides, library-not-admin)
 - **With no PDF folder set, the pdfs folder inside the library is the default, and folders set on other computers are added with one ＋ Add.** (2026-11-20)
 - **Each Library settings section has one line of description and one row card.** (2026-11-29)
 - **A library that is not a git repository is previewed with Start Git repository, and a local repository is made only when the user presses Start. The Git row says that agent edits to existing paragraphs come as suggestions.** (2026-12-01)
