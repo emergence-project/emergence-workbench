@@ -77,6 +77,13 @@ describe('목록', () => {
     expect(html).toMatch(/<button[^>]*data-ui="관련 노트 링크"[^>]*class="doc-chip link-chip lc-research"/)
     expect(html).not.toContain('관련 작업')
   })
+  it('맡은 작업 · 고친 노트 · 건넨 작업물 차례다 (12/28)', () => {
+    const tasks = [{ id: 't1', title: '확인', state: '진행' }] as unknown as ChatLinks['tasks']
+    const outputs = [{ id: 'o1', name: '표.csv', updated: '2026-12-28T00:00:00Z' }] as unknown as ChatLinks['outputs']
+    const html = draw(<ChatLinksBody chat={chat} links={links({ tasks, outputs, notes: [{ rid: 'p', note: note(A, '하나') }], count: 3 })} />)
+    expect([...html.matchAll(/<section[^>]*data-ui="([^"]+)"/g)].map((m) => m[1])).toEqual(['관련 작업', '관련 노트', '관련 작업물'])
+    for (const name of ['맡은 작업', '고친 노트', '건넨 작업물']) expect(html).toContain(name)
+  })
   it('다섯을 넘으면 접고, 하나도 없으면 까닭을 알린다', () => {
     const notes = Array.from({ length: 7 }, (_, i) => ({ rid: 'p', note: note(`${i}/note.md`, `n${i}`) }))
     expect(draw(<ChatLinksBody chat={chat} links={links({ notes, count: 7 })} />)).toContain('2개 더 보기')

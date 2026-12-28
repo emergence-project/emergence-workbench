@@ -345,7 +345,8 @@ export function ScreenAreasFigure() {
         <b>{t('왼쪽 사이드바', 'Left sidebar')}</b>
         <a href={toPart('project')}>{t('머리줄', 'Header row')}<small>{t('프로젝트 아이콘 · 이동 목록 | 파일 | 목차', 'Project icon · Navigation | Files | Contents')}</small></a>
         <a href={toPart('project')}>{t('프로젝트 정보', 'Project info')}<small>{t('현황 · 변경사항 · 규칙', 'Status · Changes · Rules')}</small></a>
-        <a href={toPart('project')}>{t('기록', 'Records')}<small>{t('작업 | 메모 · 할 일 · 질문', 'Tasks | Memos · to-dos · questions')}</small></a>
+        <a href={toPart('project')}>{t('작업', 'Tasks')}<small>{t('에이전트에게 맡긴 작업', 'Work given to agents')}</small></a>
+        <a href={toPart('project')}>{t('기록', 'Records')}<small>{t('메모 · 할 일 · 질문', 'Memos · to-dos · questions')}</small></a>
         <a href={toPart('notes')}>{t('문서', 'Documents')}<small>{t('수정 검토 · 원고 · 주제 › 노트', 'Edit review · Manuscript · Topic › note')}</small></a>
         <a href={toPart('reading')}>{t('자료', 'Materials')}<small>{t('참고 자료 · 작업물', 'Reference materials · Outputs')}</small></a>
         <a href={href({ page: 'about', part: 'project', anchor: 'flow' })}>{t('확장', 'Extensions')}<small>{t('켠 것만. 예: 흐름', 'Only those turned on, such as Flow')}</small></a>
