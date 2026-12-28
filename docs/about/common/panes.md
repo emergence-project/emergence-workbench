@@ -38,7 +38,7 @@ code:
 - 사이드바나 링크로 무엇을 열면 지금 탭이 그 화면으로 바뀝니다(브라우저처럼). ⌘/Ctrl+클릭하면 새 탭으로 열립니다.
 - 오른쪽 레일은 가운데에 열린 것의 면을 골라 오른쪽 사이드바만 바꿉니다. 켜진 패널을 다시 고르면 사이드바가 닫힙니다. 모든 화면에서 같습니다(12/27).
   - 구분선 위에는 모든 화면에 늘 있는 단추 둘이 있습니다. 첫째가 에이전트 대화, 둘째가 정보입니다. 고른 것이 없는 화면(홈 · 설정 등)의 정보는 그 화면의 설명입니다.
-  - 구분선 아래에는 지금 연 것에 따라 달라지는 단추가 있습니다. 노트 · 개념노트는 기록 · 수정 검토, 논문은 기록, 대화는 작업 현황 · 변경사항 · 터미널입니다. 중앙 대화에서 단체방이나 토론을 켜면 토론 기록도 있습니다. 아래에 둘 단추가 없으면 구분선도 없습니다.
+  - 구분선 아래에는 지금 연 것에 따라 달라지는 단추가 있습니다. Markdown으로 쓴 노트와 개념노트는 링크 · 인용한 논문 · 기록 · 수정 검토, 문헌노트는 링크 · 인용한 논문 · 기록입니다(12/28). LaTeX 노트는 기록 · 수정 검토, 논문은 기록, 대화는 작업 현황 · 변경사항 · 터미널입니다. 중앙 대화에서 단체방이나 토론을 켜면 토론 기록도 있습니다. 아래에 둘 단추가 없으면 구분선도 없습니다.
   - 켠 확장의 단추는 그 아래에 구분선을 하나 더 두고 놓습니다.
   - 화면에 없는 패널은 흐리게 두지 않고 단추를 뺍니다.
   - 처음에는 어느 화면에서나 사이드바가 닫혀 있습니다. 그 뒤로는 화면 종류(프로젝트 · 라이브러리 · 앱 문서 · 대화 · 대화를 열지 않은 에이전트 화면 · 그 밖)마다 열림과 마지막 패널을 이 컴퓨터에 기억합니다. 터미널은 기억하지 않습니다.
@@ -65,8 +65,6 @@ code:
 - 오른쪽 레일의 첫째는 에이전트 대화, 둘째는 정보입니다. 화면마다 자리와 여닫는 방식을 다르게 두지 않습니다.
 ### 결정
 - **갈래 화면은 열어 두는 탭이 되지 않는다.** (2026-10-03)
-- **오른쪽 사이드바를 정보 · 기록 · 에이전트 패널로 둔다.** (2026-10-22)
-  - 출처: #249
 - **왼쪽 사이드바 폭을 끌어 바꾼다.** (2026-10-29)
   - 출처: #313
 - **오른쪽 레일이 오른쪽 사이드바의 패널을 고른다.** (2026-11-28)
@@ -89,6 +87,10 @@ code:
   - 까닭: 단추의 차례, 처음 열림, 폭과 바탕이 화면마다 달라, 쓰는 기능에 따라 화면이 다시 배치됐다.
   - 다시 볼 때: 모든 화면에 두고 싶은 단추가 하나 더 생길 때.
   - 출처: 사용자 대화 2026-12-27, 사용자 승인 시안
+- **노트의 링크와 인용한 논문을 레일의 단추로 두고, 연구노트 · 개념노트 · 문헌노트의 레일을 같게 한다.** (2026-12-28)
+  - 까닭: 정보 머리줄 안의 보기 단추는 레일과 같은 일을 다른 자리에서 했다. 링크는 노트 사이를 오갈 때, 인용한 논문은 본문의 [1]을 누를 때 따로 쓰므로 둘로 나눈다.
+  - 다시 볼 때: 레일의 단추가 많아 고르기 어려울 때.
+  - 출처: 피드백 2026-12-28 11:19, 사용자 결정 「나누자」
 
 <!-- en -->
 - The middle can split in two: the **main pane** (the chosen screen) and the **side pane** (a PDF or paper to view alongside). The layout is remembered per project.
@@ -102,7 +104,7 @@ code:
 - When the user opens something from a sidebar or a link, the current tab changes to it (like a browser). ⌘/Ctrl+click opens it in a new tab.
 - The right rail picks a view of what is open in the middle and changes only the right sidebar. Picking the lit panel again closes the sidebar. It works the same on every screen (12/27).
   - Above the divider are the two buttons that every screen always has: the agent conversation first, Info second. On a screen with nothing selected (Home, Settings and so on), Info describes that screen.
-  - Below the divider are the buttons that depend on what is open: Records and Edit review for a note or a concept note, Records for a paper, and Work status, Changes and Terminal for a conversation. When a group room or a debate is on in Central, the debate log is there too. With no button to put below, there is no divider.
+  - Below the divider are the buttons that depend on what is open: Links, Cited papers, Records and Edit review for a Markdown note or a concept note; Links, Cited papers and Records for a literature note (12/28); Records and Edit review for a LaTeX note; Records for a paper; and Work status, Changes and Terminal for a conversation. When a group room or a debate is on in Central, the debate log is there too. With no button to put below, there is no divider.
   - Buttons of extensions that are on sit under one more divider below those.
   - A panel the screen does not have is left out, not dimmed.
   - At first the sidebar is closed on every screen. After that, this computer remembers whether it is open and the last panel for each kind of screen (project, library, app docs, conversation, agent screens with no conversation open, others). The terminal is not remembered.
@@ -129,8 +131,6 @@ code:
 - The first button of the right rail is the agent conversation and the second is Info. Screens do not differ in button places or in how the sidebar opens and closes.
 ### Decisions
 - **Section screens do not stay as tabs.** (2026-10-03)
-- **The right sidebar has Info, Records and Agent panels.** (2026-10-22)
-  - Source: #249
 - **The user drags the left sidebar to change its width.** (2026-10-29)
   - Source: #313
 - **The right rail picks the panel of the right sidebar.** (2026-11-28)
@@ -153,3 +153,7 @@ code:
   - Why: the order of the buttons, whether the sidebar started open, its width and its background differed between screens, so the layout shifted with the feature in use.
   - Revisit when: one more button is wanted on every screen.
   - Source: conversation with the user 2026-12-27, mockup approved by the user
+- **Links and Cited papers of a note are buttons on the rail, and the rail is the same for research notes, concept notes and literature notes.** (2026-12-28)
+  - Why: the view buttons in the Info header did the same job as the rail in another place. Links are for moving between notes and cited papers are for a click on [1] in the body, so they are two panels.
+  - Revisit when: the rail has too many buttons to choose from.
+  - Source: feedback 2026-12-28 11:19, the user's decision

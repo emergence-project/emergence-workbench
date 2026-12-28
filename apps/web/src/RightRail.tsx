@@ -12,8 +12,8 @@ import { useReviewHere } from './suggestionView'
 
 /** 위젯 배치를 고치는 상태를 켜고 끄는 단추의 이름 (12/5부터 쓰던 이름 그대로) */
 const LAYOUT_LABEL = t('배치 고치기', 'Edit layout')
-/** 구분선 아래: 지금 연 것에 따라 있거나 없는 단추의 차례 */
-const OWN = ['records', 'review', 'terminal'] as const
+/** 구분선 아래: 지금 연 것에 따라 있거나 없는 단추의 차례. 링크 · 인용한 논문은 노트에만 (12/28 사용자 결정) */
+const OWN = ['links', 'cites', 'records', 'review', 'terminal'] as const
 
 /** 지금 보이는 칸: 고른 갈래가 이 화면에 없으면 정보, 정보도 없으면 첫 칸. 터미널은 단추가 없는 화면에서도 코드 블록이 열 수 있어 아무 단추도 켜지 않는다 */
 export function shownSlot(slots: RightMode[], chosen: RightMode): RightMode | null {
@@ -24,7 +24,7 @@ export function shownSlot(slots: RightMode[], chosen: RightMode): RightMode | nu
 /**
  * 오른쪽 레일 (11/28 사용자 결정 「왼쪽은 어디, 오른쪽은 열린 것의 어느 면」): 버튼 하나가 오른쪽 사이드바의 칸 하나다.
  * 왼쪽 레일은 장소를 고르고 왼쪽 사이드바 · 가운데만 바꾼다. 오른쪽 레일은 오른쪽 사이드바만 바꾼다.
- * 구분선 위는 모든 화면에 늘 있는 에이전트 대화 · 정보, 아래는 지금 연 것에 따라 달라지는 기록 · 수정 검토(12/1) · 터미널이다 (12/27 사용자 승인 시안 right-rail-v3, railButtons.tsx).
+ * 구분선 위는 모든 화면에 늘 있는 에이전트 대화 · 정보, 아래는 지금 연 것에 따라 달라지는 링크 · 인용한 논문(노트만, 12/28) · 기록 · 수정 검토(12/1) · 터미널이다 (12/27 사용자 승인 시안 right-rail-v3, railButtons.tsx).
  * 켜진 칸을 다시 누르면 사이드바가 닫힌다. 이 화면에 없는 칸은 버튼이 없다(fallback은 사이드바가 닫혀 있을 때 화면 종류로 정한 칸).
  * 켜진 확장은 본체 아이콘 아래 구분선 밑에 버튼 하나씩을 둔다(12/22, .agents/design/design-system.md 6절 「확장의 자리」). 프로젝트 화면(rid)과 개념노트에 있다
  * 맨 아래의 「배치 고치기」는 사이드바가 아니라 가운데의 위젯 격자를 고치는 예외다(12/26 사용자 승인). 격자가 있는 첫 화면에서만 보인다
@@ -46,6 +46,8 @@ export function RightRail({ rid, fallback, open }: { rid?: string | null; fallba
     return { key, icon, label, tip: label, on, onClick: () => (on ? setRightOpen(false) : openRight(key)), ...more }
   }
   const own: Record<(typeof OWN)[number], RailItem> = {
+    links: item('links', Icon.link, t('링크', 'Links')),
+    cites: item('cites', Icon.quote, t('인용한 논문', 'Cited papers')),
     records: item('records', Icon.comment, t('기록', 'Records'), { count: turns, countLabel: t(`내 차례 ${turns}`, `Your turn: ${turns}`) }),
     review: item('review', Icon.review, t('수정 검토', 'Edit review'), { count: waiting, countLabel: t(`정할 것 ${waiting}`, `To decide: ${waiting}`) }),
     terminal: item('terminal', Icon.terminal, t('터미널', 'Terminal')),

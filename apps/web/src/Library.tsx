@@ -33,11 +33,12 @@ export const KIND_NAME: Record<LibraryKind, string> = { concept: t('개념노트
 /** 피드백 모드 부위 이름 (언어와 상관없이 한국어) */
 const KIND_UI: Record<LibraryKind, string> = { concept: '개념노트', paper: '문헌노트' }
 
-/** 라이브러리 노트 탭: Markdown 문헌노트(papers/<키>.md, 11/5)는 읽기 화면, 그 밖(LaTeX)은 편집기 */
-export function LibraryNote(props: Parameters<typeof LibraryNoteEditor>[0]) {
-  const md = props.kind === 'paper' && props.info?.notes.find((n) => n.kind === 'paper' && n.id === props.id)?.format === 'md'
-  return md ? <PaperNoteMd id={props.id} info={props.info} onChanged={props.onChanged} onSaved={props.onSaved} /> : <LibraryNoteEditor {...props} />
-}
+/** 읽기 화면으로 여는 Markdown 문헌노트(papers/<키>.md, 11/5)인가 */
+export const isPaperMd = (info: LibraryInfo | null, id: string): boolean => info?.notes.find((n) => n.kind === 'paper' && n.id === id)?.format === 'md'
+/** 문헌노트 탭: Markdown은 읽기 화면, 옛 LaTeX은 편집기 */
+export const PaperNote = ({ rapi, tocOwner, ...props }: Omit<Parameters<typeof LibraryNoteEditor>[0], 'kind' | 'rid'> & Pick<Parameters<typeof PaperNoteMd>[0], 'rid' | 'rapi' | 'tocOwner'>) =>
+  isPaperMd(props.info, props.id) ? <PaperNoteMd id={props.id} info={props.info} rid={props.rid} rapi={rapi} tocOwner={tocOwner} onChanged={props.onChanged} onSaved={props.onSaved} />
+    : <LibraryNoteEditor kind="paper" {...props} />
 
 /**
  * 공유 라이브러리 노트 하나 (개념노트·문헌노트): 머리 정보(상태·쓰는 곳·Study 출처) + LaTeX 원문.

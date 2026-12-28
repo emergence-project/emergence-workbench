@@ -24,7 +24,7 @@ import { NoteScreen } from './NoteScreenFrame'
 import { RightSidebar } from './RightSidebar'
 import { AgentPanel } from './AgentChats'
 import { findBlock, LIBRARY_RID } from '@rw/core'
-import { openCite, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
+import { NOTE_VIEWS, openCite, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { showKnowledgeList } from './knowledgeListState'
 import { subjectTree, type SubjNode } from './knowledgeSubjects'
 import { isListRoute } from './router'
@@ -213,7 +213,7 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
  * 제목 아래: 다른 이름 · 분류 · 쓰는 곳 · 미완성인 이유.
  * rid를 주면 (프로젝트 탭) 그 프로젝트 전체를 이 개념에 잇거나 끊을 수 있고, 본문의 [[링크]]도 프로젝트 탭으로 연다.
  */
-const CONCEPT_SLOTS: RightMode[] = ['info', 'records', 'agent']
+const CONCEPT_SLOTS: RightMode[] = ['info', ...NOTE_VIEWS, 'records', 'agent']
 
 export function ConceptNoteView({ id, info, rid, project, side = 'inline', rightOpen = true, tocOwner = null, onChanged, onSaved }: {
   id: string; info: LibraryInfo | null; rid?: string; project?: string
@@ -399,7 +399,7 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
   /** 본문의 [[링크]]를 누르면 그 개념으로(프로젝트 탭이면 프로젝트 안에서), [@인용]을 누르면 출처로 */
   const follow = (e: React.MouseEvent) => {
     if (followEmbed(e, openRef)) return
-    // [1]을 누르면 오른쪽 정보 칸의 「인용한 논문」을 열고 그 논문을 고른다 (명세 70 정보 패널. 문헌은 거기서 연다)
+    // [1]을 누르면 오른쪽 「인용한 논문」 칸을 열고 그 논문을 고른다 (문헌은 거기서 연다)
     const cite = (e.target as HTMLElement).closest('.ob-cite')?.getAttribute('data-keys')?.split(' ')[0]
     if (cite) { e.preventDefault(); openCite(cite); return }
     const link = (e.target as HTMLElement).closest('.ob-link')?.getAttribute('title')
@@ -459,9 +459,9 @@ export function ConceptNoteView({ id, info, rid, project, side = 'inline', right
           {/* 수정 검토 칸이 열려 있는 동안 바뀐 글과 「제안 n」 태그 (연구노트와 같은 부품, 12/1 · 12/27) */}
           <ConceptSuggestions id={id} body={bodyEl} text={shownBody} options={readOptions} asset={conceptsApi.assetUrl} />
         </div>}
-        {/* 인용한 논문은 정보 칸의 「인용한 논문」 보기에 (지금 칸에서 보이는 노트만, 고치는 중에도) */}
+        {/* 인용한 논문은 오른쪽 「인용한 논문」 칸에 (지금 칸에서 보이는 노트만, 고치는 중에도) */}
         <NoteCitesPortal active={citesActive} count={srcs?.sources.length ?? 0}><ConceptCites note={note} srcs={srcs} root={bodyEl} info={info} rid={rid} /></NoteCitesPortal>
-        {side === 'inline' && rightOpen && <aside className="cn-side-col"><RevealSide /><RightSidebar ownSlots={false} ext={{ rid: LIBRARY_RID, file: id }} info={<div className="rs-pad"><ConceptSidePanel id={id} info={info} rid={rid} project={project} doc={doc} onChanged={onChanged} onSaved={onSaved} /></div>}
+        {side === 'inline' && rightOpen && <aside className="cn-side-col"><RevealSide /><RightSidebar ownSlots={false} views ext={{ rid: LIBRARY_RID, file: id }} info={<div className="rs-pad"><ConceptSidePanel id={id} info={info} rid={rid} project={project} doc={doc} onChanged={onChanged} onSaved={onSaved} /></div>}
           records={<ConceptRecordsPanel id={id} title={m.title} />} agent={<AgentPanel rid={LIBRARY_RID} onSaved={onSaved} />} /><SideResize edge="right" /></aside>}
         </div>
       </div>
