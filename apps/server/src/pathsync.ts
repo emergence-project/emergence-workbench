@@ -201,13 +201,25 @@ export async function onlyOwnPushes(root: string, base: string, up: string, f: s
 /**
  * 세 갈래 합치기의 조상: 이 컴퓨터가 마지막으로 올린 판, 올린 적이 없으면 base의 판.
  * base를 조상으로 합치면, 올렸다가 이 컴퓨터가 뺀 글이 「GitHub가 더한 글」로 보여 되살아난다.
- * 올린 기록은 없는데 같은 판이 양쪽에 있으면 어느 것이 조상인지 가릴 수 없다: undefined (합치지 않고 멈춘다)
+ * 올린 기록은 없는데 같은 판이 양쪽에 있으면 어느 것이 조상인지 가릴 수 없다. 이 컴퓨터가 덧붙이기만 했으면 되살아날 글이 없으니 base를 쓰고,
+ * 뺀 글이 있거나 모르면 undefined (합치지 않고 멈춘다)
  */
 async function ancestorOf(root: string, base: string, up: string, f: string): Promise<string | null | undefined> {
   const { last } = await ownPushes(root, base, up, f)
   if (last !== undefined) return last
-  const mine = await versionsOf(root, base, 'HEAD', f)
-  return (await versionsOf(root, base, up, f)).some((v) => mine.includes(v)) ? undefined : blobOf(root, base, f)
+  const from = await blobOf(root, base, f), mine = await versionsOf(root, base, 'HEAD', f)
+  if (!(await versionsOf(root, base, up, f)).some((v) => mine.includes(v))) return from
+  return await onlyAdded(root, [from, ...mine, await blobOf(root, 'HEAD', f)]) ? from : undefined
+}
+
+/** 판이 바뀔 때마다 줄을 덧붙이기만 했는가 (고친 줄도 뺀 것으로 센다). 지운 판이 있거나 글이 아니면 아니다 */
+async function onlyAdded(root: string, versions: (string | null)[]): Promise<boolean> {
+  for (const [i, to] of versions.entries()) {
+    const from = versions[i - 1]
+    if (i && !to) return false
+    if (from && to && from !== to && (await git(root, ['diff', '--numstat', from, to])).split('\t')[1] !== '0') return false
+  }
+  return true
 }
 
 /** 이 파일들의 HEAD 글만 GitHub 최신 커밋 위에 얹어 올린다. 새로 커밋하지 않고 작업 트리도 바꾸지 않는다. 저장소 잠금 안에서 부른다 (gitsync.ts mergeDiverged) */

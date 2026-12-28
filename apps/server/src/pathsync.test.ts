@@ -346,6 +346,28 @@ describe('정한 경로만 GitHub에 올리기', () => {
     expect(g(remote, 'show', `main:${a}`)).toBe('# a\n본 적 없는 글')
   })
 
+  it('올린 기록이 없는 옛 올림 뒤에도 양쪽이 덧붙이기만 한 파일은 합쳐 올리고, 여기서 뺀 글이 있으면 멈춘다', async () => {
+    const { remote, mac, cloud } = setup('no-log')
+    const a = 'workbench/comments/a.md', body = '1\n2\n3\n4\n5\n6\n'
+    const send = () => publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })
+    const forget = () => fs.rmSync(path.join(mac, '.git/rw-pushed')) // 이 기록이 생기기 전에 올린 것처럼
+    const there = (text: string) => { g(cloud, 'pull', '-q'); fs.appendFileSync(path.join(cloud, a), text); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q') }
+    write(mac, a, body); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q')
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
+    write(mac, a, `맨 위\n${body}`); await send(); forget()
+    there('클라우드\n')
+    write(mac, a, `맨 위\n${body.replace('3\n', '3\n가운데\n')}`)
+    expect(await send()).toMatchObject({ pushed: true, merged: [a] })
+    const both = `맨 위\n${body.replace('3\n', '3\n가운데\n')}클라우드`
+    expect(g(remote, 'show', `main:${a}`)).toBe(both)
+    expect(fs.readFileSync(path.join(mac, a), 'utf8')).toBe(`${both}\n`)
+    // 여기서 뺀 글이 있으면, 다른 줄도 고쳤더라도 멈춘다: base를 조상으로 합치면 뺀 글이 되살아난다
+    forget(); there('클라우드 2\n')
+    write(mac, a, `${both.replace('맨 위\n', '').replace('5\n', '5\n더함\n')}\n`)
+    await expect(send()).rejects.toThrow('GitHub에서도 같은 파일이 바뀌어')
+    expect(g(remote, 'show', `main:${a}`)).toBe(`${both}\n클라우드 2`)
+  })
+
   it('다른 곳의 고침과 합쳐 올린 뒤 처음 글이 다시 저장되면, 일부러 뺀 것인지 모르므로 GitHub의 글을 두고 알린다', async () => {
     const { remote, mac, cloud } = setup('stale')
     const a = 'workbench/comments/a.md', body = '1\n2\n3\n4\n5\n6\n'
