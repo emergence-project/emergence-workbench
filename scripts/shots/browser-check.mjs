@@ -33,11 +33,10 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { boxedServerEnv, isBoxed, launcherEnv, serverArgs } from './boxed.mjs'
+import { freePort } from './free-port.mjs'
 import { sampleDir } from './sample-dir.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const port = Number(process.env.BROWSER_CHECK_PORT ?? 8141)
-const base = `http://127.0.0.1:${port}/`
 
 /** 명령을 돌리고 끝난 코드를 돌려준다 */
 function run(cmd, args) {
@@ -46,11 +45,6 @@ function run(cmd, args) {
   })
 }
 
-// 이미 떠 있는 서버(지난 실행의 남은 것 등)에 대고 돌리지 않게, 포트가 비어 있어야 시작한다
-if (await fetch(base).then(() => true, () => false)) {
-  console.error(`${base} 에 이미 서버가 떠 있습니다. 끄거나 BROWSER_CHECK_PORT로 다른 포트를 쓰세요`)
-  process.exit(1)
-}
 if (!process.env.SHOTS_SKIP_BUILD && await run('pnpm', ['--filter', '@rw/web', 'build']) !== 0) process.exit(1)
 
 /** 새 예제로 서버를 켜고 검사를 차례로 돌린 뒤 끈다. 모두 통과하면 true. 앞 검사가 실패해도 뒤 검사까지 돌려 한 번에 다 본다 */
@@ -61,6 +55,9 @@ async function check(sample, env, names) {
   if (!files.length) return true
   const sandbox = sampleDir(root, sample)
   fs.rmSync(sandbox, { recursive: true, force: true })
+  // 이미 떠 있는 서버(다른 대화의 것 등)에 대고 돌리지 않게, 쓰이는 포트면 빈 포트로 옮긴다 (12/28)
+  const port = await freePort(Number(process.env.BROWSER_CHECK_PORT ?? 8141))
+  const base = `http://127.0.0.1:${port}/`
   const server = spawn(process.execPath, serverArgs(root), {
     cwd: root, stdio: ['ignore', 'inherit', 'inherit'],
     env: { ...process.env, ...launcherEnv(root), ...boxedServerEnv(isBoxed()), RW_SANDBOX: '1', RW_SANDBOX_DIR: sandbox, RW_STATIC: '1', RW_PORT: String(port), ...env },
@@ -79,7 +76,7 @@ async function check(sample, env, names) {
     }
     return ok
   } finally {
-    // 서버가 내려간 뒤에 끝낸다: 바로 다시 켤 때 "이미 서버가 떠 있습니다"에 걸리지 않게 (5초 넘게 버티면 그냥 끝낸다)
+    // 서버가 내려간 뒤에 끝낸다: 바로 다시 켤 때 같은 포트를 쓰게 (5초 넘게 버티면 그냥 끝낸다)
     await new Promise((r) => { server.once('exit', r); server.kill(); setTimeout(r, 5000).unref() })
   }
 }

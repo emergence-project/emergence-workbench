@@ -14,6 +14,7 @@ import { chromium, webkit } from 'playwright-core'
 import { asMacWindow, expectedRefusal, macWindow, seedAppLink } from './app-link.mjs'
 import { dropWriteCopies, seedWriteCopies } from './write-copies.mjs'
 import { boxedServerEnv, chromiumLaunch, isBoxed, serverArgs } from './boxed.mjs'
+import { freePort } from './free-port.mjs'
 import { parseShotOptions, screenScheme, SHOTS_HELP } from './options.mjs'
 import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { sampleDir } from './sample-dir.mjs'
@@ -39,8 +40,6 @@ const conceptSuggestions = (lang) => JSON.parse(fs.readFileSync(new URL(`../../f
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const out = path.resolve(process.env.SHOTS_DIR ?? path.join(root, 'shots'))
-const port = Number(process.env.SHOTS_PORT ?? 8139)
-const base = `http://127.0.0.1:${port}/`
 
 const options = parseShotOptions(process.argv.slice(2))
 if (options.help) { console.log(SHOTS_HELP); process.exit(0) }
@@ -127,17 +126,15 @@ async function waitUp(url, ms = 30_000) {
   throw new Error(`${url} 이 ${ms / 1000}초 안에 켜지지 않았습니다`)
 }
 
-// 이미 떠 있는 서버(지난 실행의 남은 것 등)를 찍지 않게, 포트가 비어 있어야 시작한다
-if (await fetch(base).then(() => true, () => false)) {
-  console.error(`${base} 에 이미 서버가 떠 있습니다. 끄거나 SHOTS_PORT로 다른 포트를 쓰세요`)
-  process.exit(1)
-}
 const boxed = isBoxed()
 if (boxed && process.env.SHOTS_BROWSER !== 'webkit') chromiumLaunch([]) // 헤드리스 셸이 없으면 빌드하기 전에 알린다
 if (!process.env.SHOTS_SKIP_BUILD) await run('pnpm', ['--filter', '@rw/web', 'build'])
 // 예제는 매번 fixtures에서 새로 만든다. 개발용 .sandbox/는 처음 한 번만 복사해서, fixtures가 바뀐 뒤에는 낡은 예제를 찍게 된다
 const sandbox = sampleDir(root, options.lang === 'en' ? 'shots-en' : 'shots')
 fs.rmSync(sandbox, { recursive: true, force: true })
+// 이미 떠 있는 서버(다른 대화의 것 등)를 찍지 않게, 쓰이는 포트면 빈 포트로 옮긴다. 빌드하는 사이 쓰일 수 있어 켜기 바로 전에 본다 (12/28)
+const port = await freePort(Number(process.env.SHOTS_PORT ?? 8139))
+const base = `http://127.0.0.1:${port}/`
 const server = spawn(process.execPath, serverArgs(root), {
   cwd: root, stdio: ['ignore', 'inherit', 'inherit'],
   env: { ...process.env, ...boxedServerEnv(boxed), RW_SANDBOX: '1', RW_SANDBOX_DIR: sandbox, RW_SUBJECTS_FIXTURE: options.sample === 'subjects' ? '1' : '', RW_STATIC: '1', RW_PORT: String(port), RW_SAMPLE_LANG: options.lang === 'en' ? 'en' : '' },
