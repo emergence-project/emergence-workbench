@@ -5,18 +5,26 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('./NoteHistory', () => ({ useNoteHistory: () => ({ on: false, picked: [] }), setNoteHistory: () => {} }))
 import { InfoViewName, InfoViews, LinkGroup, PhoneInfoTabs } from './InfoViews'
 import { NoteCites, citeLines, watchCites, followCites, type CiteItem, type CiteWatch } from './NoteCites'
-import { openCite, rightModeNow, setRightMode } from './noteScreen'
+import { infoViewOf, openCite, rightModeNow, setRightMode } from './noteScreen'
 
 const item = (key: string, num: number, label: string, year?: string): CiteItem => ({ key, num, label, sortAuthor: label, year, title: `Title of ${key}` })
 const render = (items: CiteItem[]) => renderToStaticMarkup(<NoteCites items={items} lines={() => [3, 9]} detail={() => null} />)
 
 describe('노트의 정보 · 링크 · 인용한 논문 칸', () => {
   it('레일이 없는 폰은 머리줄에서 세 칸을 고른다', () => {
-    const html = renderToStaticMarkup(<PhoneInfoTabs />)
+    const html = renderToStaticMarkup(<PhoneInfoTabs on="info" cites />)
     for (const ui of ['정보 보기', '링크 보기', '인용한 논문 보기']) expect(html).toContain(`data-ui="${ui}"`)
+    // 작업 문서에는 인용한 논문 칸이 없다
+    const task = renderToStaticMarkup(<PhoneInfoTabs on="info" cites={false} />)
+    expect(task).toContain('data-ui="링크 보기"')
+    expect(task).not.toContain('인용한 논문 보기')
+  })
+  it('인용한 논문 칸이 없는 문서(작업)는 그 칸을 고르고 와도 정보를 보인다', () => {
+    setRightMode('cites')
+    expect(renderToStaticMarkup(<InfoViews cites={false} links={0} info={<p>INFO</p>} linksBody={<p>LINKS</p>} />)).toBe('<p>INFO</p>')
   })
   it('레일에서 고른 칸의 내용과 이름만 그린다', () => {
-    const views = () => renderToStaticMarkup(<><InfoViewName /><InfoViews links={2} info={<p>INFO</p>} linksBody={<p>LINKS</p>} /></>)
+    const views = () => renderToStaticMarkup(<><InfoViewName view={infoViewOf(rightModeNow())} history={false} /><InfoViews links={2} info={<p>INFO</p>} linksBody={<p>LINKS</p>} /></>)
     setRightMode('info')
     expect(views()).toMatch(/^정보<p>INFO/)
     setRightMode('links')
