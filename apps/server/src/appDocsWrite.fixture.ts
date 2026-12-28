@@ -98,6 +98,7 @@ export function fixture(files: Record<string, string> = {}) {
     const after = (k: string) => args[args.indexOf(k) + 1]!
     const isBranch = (p: FakePr) => { try { head(p); return true } catch { return false } }
     for (const p of st.prs) if (p.state === 'open' && !isBranch(p)) p.state = 'closed'
+    if (args.some((a) => a.includes('/commits?'))) return JSON.stringify({ message: '글\n\n설명', emails: [], merge: false })
     if (args[0] === 'api') { const p = st.prs.find((x) => x.number === Number(/pulls\/(\d+)\//.exec(args.join(' '))?.[1]))!; return changed(p).map((f) => JSON.stringify([f, null])).join('\n') }
     if (args[1] === 'list') { const p = st.prs.filter((x) => (!args.includes('--head') || x.branch === after('--head')) && x.state === after('--state')); return JSON.stringify(p.map((x) => ({ number: x.number, url: `https://example.com/pull/${x.number}`, isCrossRepository: false, mergeCommit: x.sha ? { oid: x.sha } : null, title: x.title, body: x.body, headRefName: x.branch, isDraft: false, createdAt: x.at ?? DAY, updatedAt: x.touched ?? x.at ?? DAY, files: x.state === 'open' ? changed(x).map((p) => ({ path: p })) : [] }))) }
     if (args[1] === 'create') { st.prs.push({ number: 100 + st.prs.length, branch: after('--head'), title: after('--title'), body: after('--body'), state: 'open', at: new Date(Date.parse(`${DAY}T12:00:00`) + st.later).toISOString() }); return '' }
