@@ -174,7 +174,7 @@ export function reportHashOf(t: { sections?: TaskSections | undefined; claims: r
 export const KNOWN_KEYS = new Set(['format', 'title', 'topic', 'priority', 'agent', 'created', 'state', 'task', 'end-condition', 'references', 'avoid', 'checkpoint', 'checkpoint-at',
   'result-at', 'conclusion', 'end-check', 'ask', 'issues', 'next', 'outputs', 'check', 'proposal', 'answers', 'judged'])
 export const KNOWN_KEYS2 = new Set(['format', 'title', 'topic', 'priority', 'agent', 'created', 'chat', 'references', 'outputs', 'checkpoint', 'checkpoint-at',
-  'plan-by', 'plan-confirmed-at', 'result-at', 'end-confirmed-at', 'closed', 'next', 'claims'])
+  'plan-by', 'plan-from', 'plan-confirmed-at', 'result-at', 'end-confirmed-at', 'closed', 'next', 'claims'])
 
 /** 저장소의 스위치 (명세 102 절 11 ②): workbench/research.yaml에 `task-format: 2`가 있으면 새 작업을 형식 2로 만든다. 읽지 못하면 옛 형식 */
 export function writesFormat2(wb: Workbench): boolean {

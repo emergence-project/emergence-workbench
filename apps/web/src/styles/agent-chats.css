@@ -238,6 +238,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-thumb-x:hover { background: var(--bg-hover); color: var(--text); }
 .ac-thumb-x svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
 .ac-chip-pop { position: absolute; left: var(--sp-2); right: var(--sp-2); bottom: calc(100% + var(--sp-1)); z-index: var(--z-menu); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); font-size: var(--fs-sm); white-space: normal; }
+/* 입력란 위에 자리가 좁으면(새 대화는 입력란이 화면 위쪽) 아래로 연다 (ChatChips.tsx peekPlace) */
+.ac-chip-pop.down { bottom: auto; top: calc(100% + var(--sp-1)); }
 /* 긴 글은 안에서 굴린다: 오른쪽 위 모서리에 걸친 × 가 잘리거나 함께 구르지 않게 (12/28) */
 .ac-chip-pop-in { display: flex; flex-direction: column; gap: var(--sp-1); max-height: 50vh; box-sizing: border-box; overflow: auto; padding: var(--sp-2); }
 .ac-chip-pop-in .fbp-compose .ac-input textarea { max-height: 20vh; }

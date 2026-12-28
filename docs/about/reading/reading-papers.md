@@ -28,6 +28,7 @@ code:
 <!-- ko -->
 - 사용자가 논문을 열면 앱이 PDF와 오른쪽 사이드바를 보입니다. 오른쪽 사이드바는 정보, 기록, 에이전트 대화를 보입니다.
 - 논문 화면 머리줄의 「arXiv ↗」와 「출판사 ↗」는 그 논문의 외부 페이지를 엽니다(12/23). 앱은 있는 것만 보이고, 둘 다 있으면 둘 다 보입니다. 라이브러리에 넣기 전의 논문에도 같은 자리에 있습니다.
+- 연 논문에 PDF가 없으면 PDF 자리에 「받아서 보기」가 있습니다(12/28). 누르면 앱이 arXiv에서 PDF를 PDF 폴더에 받고 그 자리에 보입니다. arXiv 번호가 없으면 버튼 대신 PDF를 넣는 방법을 보입니다.
 - 목차는 PDF의 목차를 보이고, 지금 읽는 절을 표시합니다. 라이브러리에 넣기 전의 논문도 목차를 보입니다.
 - 사용자는 ⌘F로 PDF의 글을 찾습니다. Enter는 다음 결과로 가고, ⇧Enter는 이전 결과로 갑니다.
 - 사용자가 인용, 식, 그림 번호의 링크를 누르면 앱이 그 자리로 갑니다. 「돌아가기」는 앞에서 보던 자리로 갑니다.
@@ -75,6 +76,7 @@ code:
 <!-- en -->
 - When the user opens a paper, the app shows the PDF and the right sidebar. The right sidebar shows the info, the records and the agent conversation.
 - "arXiv ↗" and "Publisher ↗" in the header row of the paper screen open the outside pages of the paper (12/23). The app shows only the ones that exist, and both when there are both. A paper that is not in the library yet has them in the same place.
+- When an open paper has no PDF, "Download and read" is in the place of the PDF (12/28). It downloads the PDF from arXiv into the PDF folder and shows it there. When there is no arXiv number, the app shows how to add a PDF instead of the button.
 - The contents show the contents of the PDF and mark the section that the user is reading. A paper that is not in the library yet also shows its contents.
 - Press ⌘F to find text in the PDF. Enter goes to the next result. ⇧Enter goes to the previous result.
 - Click the link of a citation, an equation or a figure number to go to that place. "Back" returns the user to the place where they were.

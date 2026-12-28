@@ -1,7 +1,7 @@
 // 작업 문서의 계산 (명세 107 C2 · C5 · C10 · C16): 주장의 상태, 근거의 사실, 사유의 글
 import { describe, expect, it } from 'vitest'
 import type { Claim, ClaimMarks, RunRecord, TaskRuns } from '@rw/core/contract/tasks'
-import { axiomsOf, claimMine, claimSignals, claimState, evidenceGroups, markTexts, otherChat, statusFace, turnReasons } from './taskFacts'
+import { axiomsOf, claimMine, claimSignals, claimState, evidenceGroups, markTexts, otherChat, pickedStatus, statusFace, turnReasons } from './taskFacts'
 
 const claim = (x: Partial<Claim> = {}): Claim => ({ id: 'C-01', statement: 's', evidence: [], history: [], ...x })
 const run = (x: Partial<RunRecord> = {}): RunRecord => ({ id: 'R1', kind: 'calc', at: '2026-12-20 10:00', agent: 'claude-code', cmd: 'python a.py', env: { host: 'mac', locks: [] }, ...x }) as RunRecord
@@ -29,6 +29,16 @@ describe('주장의 상태', () => {
     expect(turnReasons(s, 'no-chat')).toEqual(['의견 전달 못 함', '판정 대기 2'])
     expect(turnReasons(s, 'waiting')).toEqual(['판정 대기 2'])
     expect(statusFace(s, 'waiting').dot).toBe('in-progress')
+  })
+  it('고른 상태는 노트와 같은 이름과 색이고, 계산한 이름은 메뉴에서 진행이다 (12/28)', () => {
+    const at = (top: string, note?: string, reasons: object[] = []) => { const s = { top, note, reasons } as never; return [statusFace(s).name, statusFace(s).dot, pickedStatus(s)] }
+    expect(at('closed', 'pause')).toEqual(['멈춤', 'blocked', 'blocked'])
+    expect(at('closed', 'drop')).toEqual(['폐기', 'stopped', 'stopped'])
+    expect(at('closed', 'done')).toEqual(['해결', 'solved', 'solved'])
+    expect(at('done')).toEqual(['해결', 'solved', 'solved'])
+    expect(at('confirm', undefined, [{ kind: 'plan-confirm', count: 1 }])).toEqual(['계획 승인 대기', 'blocked', 'in-progress'])
+    expect(at('confirm', undefined, [{ kind: 'end-confirm', count: 1 }])).toEqual(['완료 조건 확인 대기', 'blocked', 'in-progress'])
+    expect(at('judge')[2]).toBe('in-progress')
   })
 })
 

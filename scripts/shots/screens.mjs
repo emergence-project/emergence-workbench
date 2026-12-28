@@ -343,6 +343,8 @@ export const DEFAULT_SCREENS = [
   ['agent-drop', '#/agent', '파일 놓을 곳'],
   // 그림 첨부 카드 (12/2 피드백 「그림 첨부가 너무 작다」): 입력란에 그림을 놓은 뒤의 정사각 작은 그림 · 오른쪽 위 ×
   ['agent-image-chip', '#/agent', '[data-ui="첨부 칩"] img'],
+  // 새 대화에서 펼친 첨부 칩 (12/28 피드백 「박스가 영역 밖으로」): 입력란 위에 자리가 없어 아래로 열린다
+  ['agent-image-peek', '#/agent', '[data-ui="첨부 펼침"] img'],
   // 이 컴퓨터의 파일 첨부 (12/26): 종류 · 크기와 이름이 보이는 타일 둘
   ['agent-file-chip', '#/agent', '[data-ui="첨부 칩"] .ac-tile-kind'],
   // 화면 요소 하나 = 칩 하나(작은 그림 + 이름), 칩을 누르면 위에 그림 · 경로 · 전문 (11/30 시안 1절 안 B)
@@ -753,6 +755,8 @@ export const DEFAULT_SCREENS = [
   // 연 논문 (11/29 「논문 정리를 기록으로」): 오른쪽 레일의 기록 칸에 11/28 기록 카드 (쪽은 카드의 「어디」), 정보는 레일의 ⓘ
   ['paper-open', '#/papers/open/doeStructurePlanar2004', '작은 기록 카드', '[data-ui="오른쪽 레일"] button[data-mode="records"]'],
   ['paper-open-info', '#/papers/open/doeStructurePlanar2004', '[data-ui="논문 열기 오른쪽"] .pl-rs-body', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
+  // PDF가 없는 논문을 열면 PDF 자리에 「받아서 보기」 (12/28 피드백)
+  ['paper-open-nopdf', '#/papers/open/ipsumListColoringPlanar2015', '논문 PDF 없음'],
   ['paper-read', '#/papers/read/0000.10001', 'PDF'],
   ['paper-read-doi', '#/papers/read/10.0000%2Fexample.2026.022', '넣기 전 논문'],
   ['paper-open-paint', '#/papers/open/doeStructurePlanar2004', '칠한 곳 메뉴', '![data-ui="PDF"] .pdf-paint'],
@@ -877,6 +881,8 @@ export const DEFAULT_SCREENS = [
   ['task-doc-closed', '#/r/{rid}/k/{doc:closed}', '닫은 작업'],
   ['task-doc-plan', '#/r/{rid}/k/{doc:plan}', '1절 미확인'],
   ['task-doc-plan-edit', '#/r/{rid}/k/{doc:plan}', '1절 미확인', '[data-ui="목표 · 끝낼 조건 · 계획"] .sec-head .a'],
+  ['task-doc-status', '#/r/{rid}/k/{doc:end}', '작업 머리줄', '[data-ui="작업 상태"] button'],
+  ['task-doc-title', '#/r/{rid}/k/{doc:plan}', '작업 머리', '작업 제목 고치기'],
   ['task-doc-replaced', '#/r/{rid}/k/{doc:replaced}', '바뀐 주장'],
   ['task-doc-old', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '옛 형식 작업'],
   ['task-doc-info', '#/r/{rid}/k/{doc:judge}', '세 신호', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
@@ -886,7 +892,7 @@ export const DEFAULT_SCREENS = [
   ['task-doc-add', '#/r/{rid}/tasks', '[role="dialog"]', '작업 추가'],
   ['task-doc-agent', '#/r/{rid}/k/{doc:judge}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 맡은 대화가 없는 작업: 에이전트 칸에 주 대화가 열린다 (12/26 피드백). 주 대화를 처음 여므로(shots.mjs) 작업 문서의 맨 끝
-  ['task-doc-ask-main', '#/r/{rid}/k/{doc:end}', '대화 목록으로', '주 대화에 말하기'],
+  ['task-doc-ask-main', '#/r/{rid}/k/{doc:end}', '에이전트 패널', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]']],
   // 기계 검증의 모아 보는 화면 (명세 123, 시안-16): 할 일만 · 모두 · 맞는 것 없음. 노트와 작업을 넣고 확장을 켜므로 맨 끝 (verification.mjs)
   ['verification-todo', '#/r/{rid}/verification', '블록 줄'],
   ['verification-all', '#/r/{rid}/verification', '블록 줄', '[data-ui="상태 고르기"]=all'],

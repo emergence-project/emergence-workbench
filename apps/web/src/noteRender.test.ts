@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { renderNote, renderNoteFigure } from './noteRender'
+import { pieceRenderer, renderNote, renderNoteFigure } from './noteRender'
 
 describe('shared read and split note renderer', () => {
   it('uses whole-document numbering with resolved references and no KaTeX label error', () => {
@@ -19,6 +19,20 @@ $$\begin{equation}b=2\label{b}\end{equation}$$`, {})
     expect(html).toMatch(/<h2[^>]*><span class="md-secno">1<\/span> Notation and Conventions<\/h2>/)
     expect(html).toMatch(/<h2[^>]*>3\. Own number<\/h2>/)
     expect(html).toMatch(/<h3[^>]*><span class="md-secno">2\.1<\/span> Sub<\/h3>/)
+  })
+
+  it('gives a paragraph drawn on its own no section, equation or figure number, since it does not know its place in the note', () => {
+    const eq = String.raw`$$\begin{equation}b=2\label{b}\end{equation}$$`, sub = String.raw`$$\begin{subequations}\begin{align}c&=3\\d&=4\end{align}\end{subequations}$$`
+    const note = `## One\n\n## Two\n\n## Three\n\n${eq}\n\n${sub}\n\n![caption](a.svg)`, draw = pieceRenderer(note, {})
+    expect(draw('## Three')).toMatch(/<h2[^>]*>Three<\/h2>/)
+    expect(draw(eq)).not.toContain('katex-tag')
+    expect(draw(eq)).not.toContain('katex-error')
+    expect(draw(sub)).not.toContain('katex-tag')
+    expect(draw('![caption](a.svg)')).toContain('<figcaption>caption</figcaption>')
+    // References still use the numbers of the whole note, and the whole note keeps its numbers
+    expect(draw(String.raw`See \eqref{b}.`)).toContain('See (1).')
+    expect(draw(note)).toBe(renderNote(note, {}))
+    expect(draw(note)).toContain('<span class="md-secno">3</span> Three')
   })
 
   it('keeps wrapping later section numbers after a heading inside a quote', () => {

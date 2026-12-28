@@ -27,8 +27,8 @@ import { CommentBox, useViewComments, type CommentTo } from './ViewComments'
 import type { CommentFile as AskFile } from './viewSpots'
 
 /** 코멘트를 달 수 있는 PDF. PdfTab·원고 PDF·자료 보기가 PdfView 대신 쓴다 */
-export function CommentablePdf({ rid, target, url, file, to, highlight, onPick, remember, sideToc }: {
-  rid: string; target: CommentTarget; url: string | null; /** 댓글(에이전트에게 하는 말)이 가리킬 파일과 받는 곳. 기록에는 남지 않는다 */ file: AskFile; to: CommentTo; highlight: PdfBox[]; onPick(page: number, x: number, y: number, text: string): void; remember?: string; sideToc?: string
+export function CommentablePdf({ rid, target, url, empty, file, to, highlight, onPick, remember, sideToc }: {
+  rid: string; target: CommentTarget; url: string | null; /** url이 없을 때 보일 것 (PdfView) */ empty?: ReactNode;/** 댓글(에이전트에게 하는 말)이 가리킬 파일과 받는 곳. 기록에는 남지 않는다 */ file: AskFile; to: CommentTo; highlight: PdfBox[]; onPick(page: number, x: number, y: number, text: string): void; remember?: string; sideToc?: string
 }) {
   const key = keyOf(rid, target.target)
   const slot = useSlot(rid, target.target)
@@ -54,7 +54,7 @@ export function CommentablePdf({ rid, target, url, file, to, highlight, onPick, 
   // 이 PDF 기록 중 내 차례 수: 오른쪽 레일 기록 버튼의 주황 배지 (11/30 시안 코멘트 안 A, 머리줄의 「전체 · 답 기다림」 단추를 뺌)
   useRecordsTurnOwner(comments.filter(isUserTurnRecord).length)
   return <>
-    <PdfView rootRef={owner} ask={ask} url={url} highlight={highlight} onPick={onPick} marks={marks} reveal={reveal} remember={remember} sideToc={sideToc}
+    <PdfView rootRef={owner} ask={ask} url={url} empty={empty}highlight={highlight} onPick={onPick} marks={marks} reveal={reveal} remember={remember} sideToc={sideToc}
       onMark={(id) => { patch(key, { active: id }); openRecordsSidebar() }}
       paints={paint.paints} paintMenu={paint.menu}
       onSelectionDefault={(sel, clear) => { void paint.add(sel, color); clear() }}

@@ -21,6 +21,13 @@ export function withNote(a: Attach, note: string): Attach {
 
 export const imageSrc = (im: ImageIn) => `data:${im.type};base64,${im.data}`
 
+/** 펼친 칩을 열 쪽과 높이. above · below: 입력란 위 · 아래에 남은 자리. 위가 처음이고, 위가 좁고 아래가 더 넓으면(새 대화는 입력란이 화면 위쪽) 아래로 연다 (12/28 피드백).
+ * 내용의 높이가 아니라 자리로 정한다: 말을 치는 동안 칸이 위아래로 옮겨 다니지 않는다. 320은 / · @ 메뉴(CaretMenu.tsx)와 같은 값, 16은 입력란과의 틈과 모서리의 × */
+export function peekPlace(above: number, below: number, view: number): { down: boolean; maxHeight: number } {
+  const down = above < 320 && below > above
+  return { down, maxHeight: Math.max(96, Math.min(view / 2, (down ? below : above) - 16)) }
+}
+
 /** 펼친 첨부 칩: 그림 · 경로 · 전문, × 는 칩과 같은 단추로 오른쪽 위 (12/28, 그 전에는 아래 글 단추).
  * onNote: 고른 글에 적은 말을 여기서 고친다. 치는 대로 첨부에 들어가고, ⌘↵는 메시지를 보내지 않고 칸을 닫는다(onDone) */
 export function ChipPeek({ a, im, crop, onNote, onDone, onDropImage, onRemove }: {
@@ -28,14 +35,16 @@ export function ChipPeek({ a, im, crop, onNote, onDone, onDropImage, onRemove }:
 }) {
   const done = useCmdEnter(onDone)
   const inner = useRef<HTMLDivElement>(null)
-  // 입력란이 높으면(첨부 여럿) 위에 남은 자리가 좁다: 넘친 것을 자르는 패널 안에 × 까지 들어오게 높이를 줄인다. 말을 고칠 때마다 다시 잰다
+  // 넘친 것을 자르는 패널 안에 × 까지 들어오게 여는 쪽과 높이를 정한다 (peekPlace). 말을 고칠 때마다 다시 잰다
   useLayoutEffect(() => {
-    const el = inner.current
-    if (!el) return
-    let clip = el.parentElement?.parentElement ?? null
+    const el = inner.current, pop = el?.parentElement, composer = pop?.offsetParent
+    if (!el || !pop || !composer) return
+    let clip = pop.parentElement
     while (clip && getComputedStyle(clip).overflowY === 'visible') clip = clip.parentElement
-    const room = el.getBoundingClientRect().bottom - (clip?.getBoundingClientRect().top ?? 0) - 12
-    el.style.maxHeight = `${Math.max(96, Math.min(window.innerHeight / 2, room))}px`
+    const box = composer.getBoundingClientRect(), area = clip?.getBoundingClientRect()
+    const at = peekPlace(box.top - Math.max(0, area?.top ?? 0), Math.min(window.innerHeight, area?.bottom ?? window.innerHeight) - box.bottom, window.innerHeight)
+    pop.classList.toggle('down', at.down)
+    el.style.maxHeight = `${at.maxHeight}px`
   })
   if (!a && !im) return null
   const [head, ...rest] = (a?.text ?? '').split('\n')
