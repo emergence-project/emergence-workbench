@@ -115,4 +115,48 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === name) {
     console.error(`FAIL ${name}: ${e.stack ?? e}`)
   } finally { await browser.close() }
 }
+
+// 방장이 긴 물음으로 부른 답 (피드백 12/28): 머리줄의 이름 · 권한 · 모델이 물음에 밀려 찌부러지거나 겹치지 않고, 물음만 줄어드는지. 넓은 창과 좁은 창에서 본다
+const longAsk = 'room-member-long-question'
+if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === longAsk) {
+  const chat = (await (await api.post('/api/agent-central/messages', { data: { text: '안녕' } })).json()).chat.id
+  const q = '당신은 이 앱을 처음 보는 연구자입니다. 아래 화면 설명을 읽고 헷갈리는 곳과 고칠 곳을 우선순위대로 적어 주세요. '.repeat(12)
+  const answer = { kind: 'member', at: new Date().toISOString(), by: 'codex', from: 'host', q, used: { model: 'gpt-6.3-astra', effort: 'medium' }, verdict: 'yes', text: '첫 화면의 목적이 먼저 보여야 합니다.\n\n- 이름을 하나로 맞춥니다.\n- 다음에 할 일을 위에 둡니다.' }
+  const browser = await chromium.launch(chromiumLaunch([]))
+  const page = await (await browser.newContext({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'reduce' })).newPage()
+  try {
+    page.setDefaultTimeout(10000)
+    await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
+    await page.route((url) => url.pathname === `/api/agent-chats/${chat}`, async (route) => {
+      const response = await route.fetch(), body = await response.json()
+      body.chat.items.push(answer)
+      await route.fulfill({ response, json: body })
+    })
+    await page.goto(new URL(`#/agent/${encodeURIComponent(chat)}`, base).href)
+    const head = page.locator('[data-ui="방 사람 답"] .room-member-h').last()
+    for (const width of [1920, 1200, 480]) {
+      await page.setViewportSize({ width, height: 1080 })
+      await head.waitFor()
+      await head.scrollIntoViewIfNeeded()
+      await page.screenshot({ path: path.join(out, `long-question-${width}.png`) })
+      const bad = await head.evaluate((el) => {
+        const found = [], box = el.getBoundingClientRect(), kids = [...el.children]
+        for (const [what, part] of [['name', el.querySelector('.room-who')], ['model', el.querySelector('[data-ui="답한 모델"]')]]) {
+          if (!(part instanceof HTMLElement)) found.push(`${what} is missing`)
+          else if (part.scrollWidth > part.clientWidth + 1) found.push(`${what} ${part.scrollWidth} > ${part.clientWidth}`)
+        }
+        const asked = el.querySelector('[data-ui="방장의 물음"]')
+        if (!asked || asked.clientWidth < 60) found.push('question is not readable')
+        for (const kid of kids) { const r = kid.getBoundingClientRect(); if (r.right > box.right + 1) found.push(`${kid.className} leaves the header`) }
+        return found
+      })
+      assert.deepEqual(bad, [], `The header of the answer is broken at ${width}px`)
+    }
+    assert.equal(await head.locator('[data-ui="방장의 물음"]').getAttribute('title'), q.trim(), 'The cut question cannot be read in full')
+    console.log(`PASS ${longAsk}`)
+  } catch (e) {
+    process.exitCode = 1
+    console.error(`FAIL ${longAsk}: ${e.stack ?? e}`)
+  } finally { await browser.close() }
+}
 await api.dispose()
