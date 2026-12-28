@@ -99,7 +99,8 @@ export async function showCommentCrop(page, chat, en, mockups) {
     await count(3)
     for (const [i, p] of before.entries()) if ((await pixels(crops.nth(i))).all !== p.all) throw new Error(`redrawing the mockup changed picture ${i + 1}`)
     // 4. html 시안: 쪽과 비율이 같은 그림 파일의 같은 자리(붉은 칸)를 자른다. 비율이 다르면 칩만
-    const red = async () => { await view.locator('iframe').waitFor({ timeout: 10_000 }); await comment(); await ask(0.12, 0.23, 0.28, 0.38, 'red', '댓글 보내기', true) }
+    // 틀이 먼저 붙고 쪽은 늦게 열린다: 쪽이 자리를 알릴 수 있을 때까지 기다린다 (느린 CI에서 칩만 갔다)
+    const red = async () => { await view.frameLocator('iframe').locator('body > div').waitFor({ timeout: 10_000 }); await comment(); await ask(0.12, 0.23, 0.28, 0.38, 'red', '댓글 보내기', true) }
     await red()
     await count(4)
     const { mid } = await pixels(crops.nth(3))
@@ -109,7 +110,9 @@ export async function showCommentCrop(page, chat, en, mockups) {
     await count(4)
     await red()
     await view.getByText('red', { exact: true }).nth(1).waitFor({ timeout: 10_000 })
-    if (!said[3] || said[3].attach[0].crop) throw new Error('an html page of another shape has a picture')
+    // 자리는 쪽 전체 기준으로 적혔는데(html이 답함) 그림만 없어야 한다
+    if (!said[3]?.attach[0].text.includes('1440x3000')) throw new Error('the html page did not tell its place')
+    if (said[3].attach[0].crop) throw new Error('an html page of another shape has a picture')
     await count(4)
   } finally { fs.writeFileSync(svg, first); fs.rmSync(html, { force: true }) }
 
