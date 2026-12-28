@@ -14,7 +14,9 @@ import { SetRow } from './parts/SetRow'
 import { qk } from './queries'
 import { TextEditDialog } from './TextEditDialog'
 
-export const useLibraryDocs = () => useQuery({ queryKey: qk.libraryDocs, queryFn: api.libraryDocs, staleTime: 30_000 })
+/** 앱 문서의 주소 #/docs/library/<파일>. 왼쪽 목록과 화면이 서로 불러오지 않게 여기 둔다 */
+export const LIBRARY_VIEW = 'library'
+export const useLibraryDocs =() => useQuery({ queryKey: qk.libraryDocs, queryFn: api.libraryDocs, staleTime: 30_000 })
 
 /** 운영 문서 하나를 고치는 창. 저장하면 라이브러리의 그 파일이 바뀐다 */
 export function LibraryDocEdit({ file, onSaved, onClose }: { file: string; onSaved(m: string): void; onClose(): void }) {

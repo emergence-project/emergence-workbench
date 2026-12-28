@@ -16,8 +16,6 @@ import { href } from '../router'
 import { Reading } from './DocView'
 import { docText } from './text'
 
-/** 앱 문서의 주소 #/docs/library/<파일> */
-export const LIBRARY_VIEW = 'library'
 const OPTS = { href: () => undefined, image: () => undefined }
 
 export function LibraryDocPage({ file: asked, onSaved }: { file?: string; onSaved(m: string): void }) {
