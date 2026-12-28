@@ -156,6 +156,8 @@ export const DEFAULT_SCREENS = [
   ['review-side', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '제안 표시', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '답변 펼치기', '제안 표시']],
   // 본문에서 바로 고치기 (12/27): 칸의 「수정」을 누르면 그 문단이 제자리에서 편집기가 된다
   ['review-side-edit', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '본문에서 수정', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '고치기 버튼']],
+  // 통째로 다시 쓴 긴 문단 (12/28 피드백): 칸에서도 이전 글과 새 글이 끝까지 보인다
+  ['review-side-long', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '제안 표시', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '제안 표시']],
   // 개념노트에 이미 들어간 제안의 댓글 (12/28): 물음과 답을 「ㄴ」로 펼친 모습
   ['review-side-concept', '#/r/{rid}/c/graph-coloring', '제안 표시', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '답변 펼치기', '제안 표시']],
   // 피드백 모드로 제안의 답을 누른 모습 (11/23 15:21): 위치가 「작업 화면 › 패널 › …」(예전에는 사이드바로 보였다)

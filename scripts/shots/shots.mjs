@@ -17,7 +17,7 @@ import { boxedServerEnv, chromiumLaunch, isBoxed, serverArgs } from './boxed.mjs
 import { parseShotOptions, screenScheme, SHOTS_HELP } from './options.mjs'
 import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { sampleDir } from './sample-dir.mjs'
-import { clearAgentEdits, seedAgentEdits, seedConceptTalk, seedEditTalk } from './agent-edits.mjs'
+import { clearAgentEdits, seedAgentEdits, seedConceptTalk, seedEditTalk, seedLongEdit } from './agent-edits.mjs'
 import { seedChanges, seedBlockHistory, seedNoteHistory } from './changes.mjs'
 import { endTaskDocs, openMain, seedTaskDocs } from './task-docs.mjs'
 import { seedOutputTask, seedTaskList } from './task-list.mjs'
@@ -241,6 +241,7 @@ try {
       // review와 주소가 같아 주소만 바꾸면 화면이 그대로라, 새로 연다
       if (talk || name === 'review-more') await page.goto('about:blank')
       const why = name === 'review-side-concept' ? await seedConceptTalk(base, options.lang)
+        : name === 'review-side-long' ? await seedLongEdit(base, rid, options.lang)
         : await seedAgentEdits(base, rid, options.lang, undefined, { heading: true }) ?? (talk ? await seedEditTalk(base, rid, options.lang) : null)
       if (why) problems.push(`${name}: 예제 고침을 넣지 못함 (${why})`)
     }
