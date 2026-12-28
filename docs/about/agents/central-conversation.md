@@ -21,6 +21,8 @@ code:
   - apps/web/src/AgentProjectCard.tsx
   - apps/server/src/agentCentral.ts
   - apps/server/src/agentCentralOpen.ts
+  - apps/server/src/openPick.ts
+  - packages/core/src/contract/openPick.ts
   - apps/server/src/agentCentralBase.ts
   - apps/server/src/agentCentralWake.ts
   - apps/server/src/stalledWork.ts
@@ -62,6 +64,11 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - 화면에 줄을 더해도 중앙 에이전트에게 주는 목록과 중앙을 깨우는 일은 바뀌지 않습니다.
 - **앱 고치기의 자리**(11/19): 앱 고치기 대화는 개수가 아니라 남은 메모리와 CPU로 엽니다(남은 메모리 25% · 6GB 이상, CPU 사용 80% 이하, 최소 1개 · 최대 이 컴퓨터의 상한, 12/26. 상한은 [동시에 도는 대화와 대기](#/about/agents/run-queue)). 모자라면 중앙 대화에 「기다리게 두었습니다 (몇 개 일함 · 남은 메모리 % · CPU 사용 %)」로 남기고, 여유가 돌아오거나(1분마다 확인) 하나가 끝나면 앱이 엽니다. 자리를 기다리는 앱 고치기의 여는 순서는 중앙이 바꿀 수 있습니다(`chat_priority`, 「자동: 순서 · …」).
 - **다른 계정으로 옮기기**(12/25, 명세 137): 대화가 사용량 한도에 걸렸고 「이어서 할 계정」에 쓸 수 있는 계정이 있으면 앱이 중앙을 깨웁니다. 중앙은 `chat_move`로 그 대화를 옮깁니다. 옮길 수 있는 계정은 앱이 정하므로, 쓴 만큼 돈을 내는 계정으로는 옮기지 못합니다. 중앙의 계정이 막혔으면 앱이 직접 옮깁니다(12/26). 자세한 것은 [대화가 도는 계정](#/about/agents/chat-accounts)에 있습니다.
+- **에이전트와 모델을 지시해 열기**(12/28 사용자 결정): 사용자가 「Codex로 열어」처럼 지시하면 중앙은 그 에이전트 · 모델 · 노력으로 앱 고치기나 프로젝트 대화를 엽니다(`chat_open`의 `agent` · `model` · `effort`).
+  - 지시가 없으면 Claude와 설정의 모델 · 노력으로 엽니다.
+  - 이 컴퓨터에서 쓸 수 없는 에이전트나 없는 모델이면 다른 것으로 바꾸지 않고 열지 않으며, 고를 수 있는 이름을 알립니다. 노력은 Claude 대화만 따로 정합니다.
+  - 계정은 고르지 않습니다. 계정은 [대화가 도는 계정](#/about/agents/chat-accounts)의 규칙을 따릅니다.
+  - 피드백을 맡길 때는 정할 수 없습니다. 앞서 맡은 대화에 이어 보낼 수 있고, 대화의 에이전트는 중간에 바꿀 수 없기 때문입니다.
 - **급한 앱 고치기**: 앱 버그나 앱이 멈춘 때만 중앙은 급한 앱 고치기(`chat_open` urgent)를 메모리 · 줄과 상관없이 바로 엽니다(한 번에 하나, 11/19).
 - 중앙은 하위 대화의 원문 대신 상태와 마지막 글 한 줄만 읽어 토큰을 아낍니다. 끝난 하위 대화는 중앙이 세 줄 요약을 남기고 닫고, 닫은 대화는 보관함에 들어갑니다.
 - **저절로 깨어남**(11/18): 하위 대화의 차례가 끝나거나(끝 · 오류 · 멈춤), 중앙이 답할 수 있는 허락을 기다리거나, 앱 고치기 PR의 CI가 실패하거나 합쳐지면 중앙이 저절로 깨어납니다.
@@ -162,6 +169,11 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - Rows added on the screen change neither the list the central agent receives nor what wakes it.
 - **Room for app fixes** (11/19): app fixes open by free memory and CPU, not by a fixed count (while at least 25% and 6 GB of memory stay free and the CPU is at most 80% busy, at least one and at most this computer's maximum, 12/26; see [Conversations running at once and the queue](#/about/agents/run-queue)). Otherwise Central's conversation says "Held (how many work · free memory % · CPU %)", and the app opens it when there is room (checked every minute) or one ends. Central can reorder app fixes waiting for room (`chat_priority`, 「자동: 순서 · …」).
 - **Moving to another account** (12/25, spec 137): when a conversation hits a usage limit and an account under Accounts to continue on can be used, the app wakes Central. Central moves the conversation with `chat_move`. The app decides which accounts are allowed, so Central cannot move work to an account billed by usage. When Central is blocked, the app moves the conversation itself (12/26). Details are in [Which account a conversation runs on](#/about/agents/chat-accounts).
+- **Opening on a named agent and model** (12/28 user decision): when the user says "open it with Codex", Central opens the app fix or project conversation on that agent, model and effort (`agent`, `model` and `effort` of `chat_open`).
+  - Without such an instruction it opens on Claude with the model and effort from the settings.
+  - When the agent cannot be used on this computer or the model does not exist, it does not pick another one: it does not open the conversation and lists the names that can be picked. Only Claude conversations take a separate effort.
+  - It does not pick an account. The account follows [Which account a conversation runs on](#/about/agents/chat-accounts).
+  - It cannot be set when handing over feedback: the item may go to the conversation that handled it before, and a conversation cannot change its agent.
 - **Urgent app fix**: only for an app bug or a stuck app, Central opens an urgent app fix (`chat_open` urgent) at once whatever the memory and queue (one at a time, 11/19).
 - Central reads only each sub-conversation's state and last line instead of its whole log, to save tokens. When a sub-conversation ends, Central closes it with a three-line summary, and the closed conversation goes to the archive.
 - **Waking by itself** (11/18): Central wakes when a sub-conversation's turn ends (done, error or stopped), when it waits for a permission Central can answer, or when an app fix's pull request fails CI or is merged.

@@ -422,8 +422,8 @@ export const PartSaveBody = z.object({ file: z.string(), content: z.string(), ba
 export const MainNoteBody = z.object({ path: z.string(), name: z.string().optional(), baseHash: z.string().optional() })
 /** 연구노트·계산 노트의 note.yaml 정보. baseHash: 노트 목록 줄의 hash */
 export const NoteMetaBody = z.object({ summary: z.string().optional(), done: z.boolean().optional(), state: z.enum(NOTE_STATES).optional(), resume: z.string().optional(), baseHash: z.string().optional() })
-/** from: 복사할 원고 key (없으면 빈 노트) */
-export const CreateNoteBody = z.object({ kind: z.enum(['note', 'calc']), name: z.string(), from: z.string().optional() })
+/** from: 복사할 원고 key (없으면 빈 노트). chat: 앱 안 에이전트 대화가 만들면 그 대화 (12/28, 이 노트의 댓글을 먼저 받는다) */
+export const CreateNoteBody = z.object({ kind: z.enum(['note', 'calc']), name: z.string(), from: z.string().optional(), chat: z.string().max(200).optional() })
 
 export type LatexProblem = z.infer<typeof LatexProblem>
 export type CompileResult = z.infer<typeof CompileResult>

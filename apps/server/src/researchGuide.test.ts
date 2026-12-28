@@ -183,6 +183,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // first: 명세 93이 고위험 목록에 저장 공간을 정리하며 지우는 파일을 더함 (12/28)
   // first: 고위험 목록(관문)에 합치기의 REST 길 ghRest.ts와 그 시험을 더함 (12/28 피드백)
   // central · debate: 화면 링크의 예시에 작업 목록과 작업의 주소를 더하고, 프로젝트가 아닌 제 id 대신 <project id>를 적음 (12/28 피드백)
+  // first: 사용자가 에이전트 · 모델 · 노력을 지시하면 chat_open에 적는다는 한 문장을 더함 (12/28 사용자 결정)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
     const each = [true, false].flatMap((boxed) => (['read', 'notes'] as const).map((write) => ({ boxed, write, guide: 'G' })))
@@ -194,7 +195,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '54e68e5bbf00d701', debate: '342b3fe5b562695c', app: '259388f11457e6af', first: '17fa651edb4ee3db',
+      central: '54e68e5bbf00d701', debate: '342b3fe5b562695c', app: '259388f11457e6af', first: '928c30fd0669b03f',
       mcpCentral: 'ede11b67e6aa475a', mcpApp: 'b9ec818f0ac34559', mcpDebate: '14dafb74de091d61', safety: '50c139ba83e0f622',
     })
   })

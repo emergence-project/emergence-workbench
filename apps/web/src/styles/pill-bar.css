@@ -48,8 +48,8 @@
 .menu.pick-box .record-paint-pick > .record-swatch { width: var(--fs-md); height: var(--fs-md); padding: 0; border-radius: 50%; }
 .menu.pick-box .record-colors .record-swatch { width: var(--fs-lg); height: var(--fs-lg); padding: 0; border-radius: 50%; }
 .menu.pick-box .record-paint-pop { bottom: auto; top: calc(100% + var(--sp-1)); }
-.menu.pick-box .ac-pop-btn.pill { min-width: 0; padding: 0 var(--sp-2) 0 var(--sp-1); border-radius: var(--r-pill); font-size: var(--fs-xs); }
-.menu.pick-box .fbp-compose-line { padding-bottom: var(--sp-1); }
+:is(.menu.pick-box, .rvp-reply) .ac-pop-btn.pill { min-width: 0; padding: 0 var(--sp-2) 0 var(--sp-1); border-radius: var(--r-pill); font-size: var(--fs-xs); }
+:is(.menu.pick-box, .rvp-reply) .fbp-compose-line { padding-bottom: var(--sp-1); }
 /* 받을 대화 고르기 */
 .pick-chats { width: min(300px, calc(100vw - 4 * var(--sp-2))); max-height: 280px; overflow-y: auto; }
 .pick-chat-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

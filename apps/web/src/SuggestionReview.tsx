@@ -149,7 +149,7 @@ export function SuggestionCard({ s, rid, options }: { s: EditSuggestion; rid: st
 
 /** 의견을 보낸 뒤(sent = 서버가 답한 그 제안) 목록이 알려 오기 전까지도 다시 제안하는 중으로 본다 */
 export const revisingNow = (s: EditSuggestion, sent: EditSuggestion | null): EditSuggestion =>
-  (sent && sent.at === s.at && !s.revising && !s.reviseError ? { ...s, revising: true, ...(sent.reviseChat && { reviseChat: sent.reviseChat }), ...(sent.reviseUntil && { reviseUntil: sent.reviseUntil }) } : s)
+  (sent && sent.at === s.at && !s.revising && !s.reviseError ? { ...s, revising: true, ...(sent.reviseChat && { reviseChat: sent.reviseChat }), ...(sent.reviseUntil && { reviseUntil: sent.reviseUntil }), ...(sent.reviseWaiting && { reviseWaiting: true }) } : s)
 
 /** 의견을 보낸 제안의 지금: 「다시 제안 중…」이나 못 바꾼 까닭 한 줄 (판단 카드와 오른쪽 「수정 검토」 칸이 함께 쓴다) */
 export function ReviseLine({ s, rid }: { s: EditSuggestion; rid: string }) {
@@ -163,7 +163,10 @@ export function ReviseLine({ s, rid }: { s: EditSuggestion; rid: string }) {
   if (chatLink) return <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{s.reviseUntil
     // 그 대화가 아직 의견을 맡지 않았으면 이때까지 기다린다 (12/8 #928). 지나면 이 컴퓨터의 에이전트가 맡는다
     ? t(`다시 제안 중… 이 제안을 만든 대화에 의견을 보냈습니다. ${clock(s.reviseUntil)}까지 그 대화가 맡지 않으면 이 컴퓨터의 에이전트가 고칩니다.`, `Suggesting again… Your comment went to the conversation that made this suggestion. If it does not take the comment by ${clock(s.reviseUntil)}, an agent on this computer revises it.`)
-    : t('다시 제안 중… 이 제안을 만든 대화에 의견을 보냈습니다.', 'Suggesting again… Your comment went to the conversation that made this suggestion.')} {chatLink}</p>
+    : s.reviseWaiting ? t('기다리는 중 · 의견을 받은 대화의 차례가 끝나면 답합니다.', 'Waiting: the conversation that got your comment answers when its turn ends.')
+      // 「수정 검토」에서 다른 대화를 골라 보냈다 (12/28)
+      : chat.id !== s.chat ? t('답을 쓰는 중… 고른 대화에 의견을 보냈습니다.', 'Answering… Your comment went to the conversation you picked.')
+        : t('다시 제안 중… 이 제안을 만든 대화에 의견을 보냈습니다.', 'Suggesting again… Your comment went to the conversation that made this suggestion.')} {chatLink}</p>
   return <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{s.reviseReleased
     ? t('다시 제안 중… 이 제안을 만든 대화가 정한 시간 안에 의견을 맡지 않아 이 컴퓨터의 에이전트가 고칩니다. 의견은 이 문서의 기록에 남겼습니다.', 'Suggesting again… The conversation that made this suggestion did not take the comment in time, so an agent on this computer revises it. Your comment is saved in this document\'s records.')
     : t('다시 제안 중… 이 제안을 만든 대화가 없어 이 컴퓨터의 에이전트가 고칩니다. 의견은 이 문서의 기록에 남겼습니다.', 'Suggesting again… The conversation that made this suggestion is gone, so an agent on this computer revises it. Your comment is saved in this document\'s records.')} <TextButton type="button" onClick={() => openRight('records')}>{t('기록 보기', 'Open records')} ›</TextButton></p>
