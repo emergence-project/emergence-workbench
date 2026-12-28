@@ -489,7 +489,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     description: 'Create an empty Markdown note (KaTeX math) in a project. Then note_read its path and fill it with note_edit: the user reviews the content. kind calc is a calculation note.',
     inputSchema: { project, name: z.string().trim().min(1).max(120).describe('Note title the user sees'), kind: z.enum(['note', 'calc']).default('note'), topics },
   }, async ({ project: rid, name, kind, topics: ids }) => {
-    const r = await post(base, f, `/api/researches/${enc(rid)}/notes`, { kind, name })
+    const r = await post(base, f, `/api/researches/${enc(rid)}/notes`, { kind, name, chat: opts.chat ?? opts.appChat })
     if (!r.ok) return r.error
     const made = r.body as { path: string }
     if (!ids?.length) return text(`Created: ${JSON.stringify(made)}`)

@@ -28,7 +28,9 @@ import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
 import { ChatBasic } from './AgentChatInfo'
 import { FreshDialog, freshBlocked, freshTip } from './CentralFresh'
-import { ARCHIVE_LATER, errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
+import { CommentSaidHead } from './CommentSaid'
+import { commentKey } from './commentSpot'
+import { ARCHIVE_LATER, CommentTag, errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
 import { ChatMark } from './PlaceMark'
 import { ConfirmCard, ConfirmCardSpot, confirmCardPending } from './AgentConfirmCard'
 import { AcceptCard, AcceptCardSpot, acceptCardPending } from './AgentAcceptCard'
@@ -154,15 +156,20 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
         <div className="ac-relay-head">{it.from ? <TalkHead from={it.from} at={it.at} /> : <>{t('중앙이 전함', 'Relayed by Central')} · {hm(it.at)}</>}</div>
         <div className="ac-me relayed"><MemoText text={it.text} /><AttachChips attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></div>
       </li>
-    ) : (
-      <li className="ac-me" data-ui="내 지시" title={when}>
+    ) : (() => {
+      const said = <>
         <MemoText text={it.text} />
         <AttachChips attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} />
         {it.point && onRewind && !isLive(chat.state) && (
           <IconButton sm muted className="ac-rewind" data-ui="여기로 되돌리기" data-tip={t('여기로 되돌리기', 'Rewind to here')} aria-label={t('여기로 되돌리기', 'Rewind to here')} onClick={() => onRewind(it.point!)}>{Icon.revert}</IconButton>
         )}
-      </li>
-    )
+      </>
+      // 「수정 검토」의 댓글로 온 말 (12/28 시안 comment-receiver-3): 말풍선 위에 어느 노트의 댓글인지와 돌아가는 링크, 안에 그 문단
+      return it.comment ? <li className="ac-said" data-ui="댓글로 온 말" data-comment={commentKey(it.comment)} title={when}>
+        <CommentSaidHead mark={it.comment} at={it.at} />
+        <div className="ac-me">{it.comment.quote && <div className="kcard-quote"><MemoText text={it.comment.quote} /></div>}{said}</div>
+      </li> : <li className="ac-me" data-ui="내 지시" title={when}>{said}</li>
+    })()
     case 'text': return <li className={`ac-text${it.sub ? ' sub' : ''}`} data-ui="에이전트 글" data-at={it.sub ? undefined : it.at} title={when}>{who && <HostWho votes={who} />}{it.sub && <span className="muted ac-hint">{t('하위 에이전트', 'Subagent')}</span>}<MemoText text={it.text} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></li>
     // 답할 카드는 입력란 위(AgentAskDock.tsx)에서 답하고, 이 자리에는 한 줄만 (11/30 시안 2절 안 A)
     case 'ask': return docked && askPending(it) ? <AskSpot it={it} /> : it.questions ? <QuestionCard chat={chat} it={it} onError={onError} /> : it.mockup ? <MockupCard chat={chat} it={it} onError={onError} /> : it.plan !== undefined ? <PlanCard chat={chat} it={it} onError={onError} /> : <AskCard chat={chat} it={it} onError={onError} />
@@ -276,6 +283,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
           {!compact && <ChatMark rid={chat.rid} projects={projects} />}
           {renaming ? <TitleInput value={chat.title} onDone={(v) => { setRenaming(false); if (v !== null) void actions.rename(v) }} />
             : <div className="ac-title" title={chat.title}>{chat.title}</div>}
+          {chat.comment && !renaming && <CommentTag />}
           {/* 맡은 명세, 없으면 PR (명세 133). 좁은 패널에서는 ⓘ의 기본정보에 */}
           {!compact && !renaming && <WorkLink c={chat} className="ac-title-link" />}
         </div>

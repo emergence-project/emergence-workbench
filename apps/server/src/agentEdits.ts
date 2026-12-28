@@ -233,7 +233,7 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
       const same = (x: Suggestion) => { const a = parseInfo(x.before), b = parseInfo(x.after); return x.key === key && !!a && !!b && changedFields(a, b).includes(h.field) }
       const was = (d.suggestions ?? []).find(same)
       d.suggestions = [...(d.suggestions ?? []).filter((x) => !same(x)),
-        { id: was?.id ?? `${Date.now().toString(36)}-i${k}`, key, target: req.target, title: st.title, before: at, after: infoText({ ...plan.write, [h.field]: h.values }), section: infoSection(), ...(infoReason && { reason: infoReason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }), ...talkOn(was, { reason: infoReason, by: req.agent, at: now }) }]
+        { id: was?.id ?? `${Date.now().toString(36)}-i${k}`, key, target: req.target, title: st.title, before: at, after: infoText({ ...plan.write, [h.field]: h.values }), section: infoSection(), ...(infoReason && { reason: infoReason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }), ...talkOn(was, { reason: infoReason, by: req.agent, chat: req.chat, at: now }) }]
     }
   })
   // git이 사람 것으로 본 문단에서도 수정 검토가 기다리는 에이전트 문단은 뺀다: 커밋하지 않은 고침이 있는 파일에서 에이전트가 자기 글을 다시 고치는 것까지 제안이 되지 않게 (12/1)
@@ -263,7 +263,7 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
       const stamp = Date.now().toString(36), used = new Set(kept.map((x) => x.id))
       const newId = (k: number) => { let id = `${stamp}-${k}`; for (let n = 1; used.has(id); n++) id = `${stamp}-${k}-${n}`; return id }
       d.suggestions = [...kept,
-        ...hold.held.map((h, k) => { const reason = reasonOf(h), old = was.find((x) => x.before === h.before); return { ...talkOn(old, { reason, by: req.agent, at: now }), id: old?.id ?? newId(k), key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
+        ...hold.held.map((h, k) => { const reason = reasonOf(h), old = was.find((x) => x.before === h.before); return { ...talkOn(old, { reason, by: req.agent, chat: req.chat, at: now }), id: old?.id ?? newId(k), key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
     })
   }
   const heldCount = (hold?.held.length ?? 0) + (plan?.held.length ?? 0)
