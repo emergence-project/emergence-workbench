@@ -217,6 +217,8 @@ export const DEFAULT_SCREENS = [
   ['agent-mockup-crop', '#/agent/{appchat}', '댓글의 영역', ['[data-ui="시안"] .ac-mockup-pic']],
   // 정보 칸에서 크게 본 작업물의 「수정」 (12/27 피드백): 막대에 보기 · 수정 · 저장, 글이 창 가장자리까지
   ['output-viewer-edit', '#/r/{rid}/outputs/2026-11-30-kempe-sec2', '작업물 원본 글', ['[data-ui="오른쪽 레일"] button[data-mode="info"]', '작업물 크게 보기', '[data-ui="그림 크게 보기"] [data-ui="작업물 편집"]']],
+  // 정보 칸에서 크게 본 그림의 「댓글」 (12/28 피드백): 그림 한 곳을 눌러 댓글 칸을 연 모습
+  ['output-viewer-comment', '#/r/{rid}/outputs/2026-11-27-euler-check', '댓글 칸', ['[data-ui="오른쪽 레일"] button[data-mode="info"]', '작업물 크게 보기', '[data-ui="그림 크게 보기"] [data-ui="댓글"]', '[data-ui="그림 크게 보기"] [data-ui="찍은 위치"]']],
   // 대화에서 크게 본 코드 파일 (12/27 피드백 "창이 딱 안맞아"): 바탕이 창 가장자리까지 찬다
   ['agent-file-view', '#/agent/{appchat}', '코드 보기', ['[data-pic$="menu.css"]']],
   // 크게 본 피드백 시안 (11/23 피드백 "논의는 오른쪽에 그림은 왼쪽"): (앞 화면과 주소가 달라야 새로 열린다) 결정을 묻는 항목의 시안을 눌러 「논의」 글칸을 연 모습. 전후 그림과 같은 창
