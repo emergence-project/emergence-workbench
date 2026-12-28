@@ -92,6 +92,9 @@ export function keepUndo(item: UndoItem): string {
   return token
 }
 
+/** 아직 되돌릴 수 있는 표인가: 이미 되돌렸거나, 앱을 다시 켰거나, 오래되어 버렸으면 아니다 */
+export const canUndo = (token: string): boolean => store.has(token)
+
 /** 노트 하나의 머리말 · 폴더를 바꾼 쓰기의 되돌리기 표. 폴더를 옮겼으면 새 본문 파일이 그사이 바뀌었을 때 멈춘다 */
 export function undoOfWrites(changes: readonly FileChange[], back: UndoItem['back'], title: string, names: ReadonlyMap<string, string> = new Map()): string {
   const made = changes.filter((c) => c.before === null)

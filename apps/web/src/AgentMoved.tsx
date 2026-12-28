@@ -20,7 +20,6 @@ export function MovedNote({ chat, it, onError }: { chat: Chat; it: MovedLine; on
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const undone = it.answer === 'undone', at = undone ? it.from : it.to
   const undo = async () => {
     setBusy(true)
     try {
@@ -29,16 +28,23 @@ export function MovedNote({ chat, it, onError }: { chat: Chat; it: MovedLine; on
       flash(undoneText(r.skipped))
     } catch (e) { onError((e as Error).message) } finally { setBusy(false) }
   }
+  return <MovedRow it={it} here={!chat.machine} busy={busy} open={open} onToggle={() => setOpen(!open)} onUndo={() => void undo()} />
+}
+
+/** 줄의 모양. here = 이 컴퓨터의 대화 (다른 컴퓨터의 것은 되돌리지 못한다) */
+export function MovedRow({ it, here, busy, open, onToggle, onUndo }: { it: MovedLine; here: boolean; busy: boolean; open: boolean; onToggle(): void; onUndo(): void }) {
+  const undone = it.answer === 'undone', at = undone ? it.from : it.to
   const more = it.links.length + it.breaks.length
   return (
     <li className="ac-moved" data-ui="옮긴 노트" title={new Date(it.at).toLocaleString()}>
       <div className="ac-moved-top">
         <span className="ac-moved-what">{undone ? t('옮긴 것을 되돌림', 'Move undone') : t('노트 옮김', 'Moved note')}</span>
         <LinkChip kind={kindOf(at.rid)} title={it.title} onClick={() => openDoc(at.rid, at.doc)}>{it.title}</LinkChip>
-        {!undone && !chat.machine && <Button sm className="ac-moved-undo" data-ui="옮긴 노트 되돌리기" disabled={busy} onClick={() => void undo()}>{busy ? t('되돌리는 중…', 'Undoing…') : t('되돌리기', 'Undo')}</Button>}
+        {!undone && here && it.stale && <span className="muted">{t('되돌릴 기록이 남아 있지 않음', 'Can no longer be undone')}</span>}
+        {!undone && here && !it.stale && <Button sm className="ac-moved-undo" data-ui="옮긴 노트 되돌리기" disabled={busy} onClick={onUndo}>{busy ? t('되돌리는 중…', 'Undoing…') : t('되돌리기', 'Undo')}</Button>}
       </div>
       <div className="ac-moved-route">{undone ? it.from.place : <><span>{it.from.place}</span><span aria-label={t('에서', 'to')}>→</span><b>{it.to.place}</b></>}</div>
-      {!undone && more > 0 && <TextButton sm data-ui="옮기며 바뀐 노트" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {!undone && more > 0 && <TextButton sm data-ui="옮기며 바뀐 노트" aria-expanded={open} onClick={onToggle}>
         {[it.links.length && t(`링크를 고친 노트 ${it.links.length}`, `Links changed in ${plural(it.links.length, 'note')}`), it.breaks.length && t(`끊긴 링크 ${it.breaks.length}`, plural(it.breaks.length, 'broken link'))].filter(Boolean).join(' · ')} {open ? '⌄' : '›'}
       </TextButton>}
       {!undone && open && <div className="ac-moved-list">

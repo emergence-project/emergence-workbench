@@ -28,6 +28,8 @@ export const MovedLine = z.object({
   kind: z.literal('moved'), at: z.string(), id: z.string(), title: z.string(), from: Place, to: Place,
   links: z.array(Note), breaks: z.array(Note.extend({ why: DocMoveBreak }).strict()), undo: z.string(),
   answer: z.literal('undone').optional(), answeredAt: z.string().optional(), told: z.literal(true).optional(),
+  /** 되돌릴 기록이 없어졌다 (앱을 다시 켰거나 오래됨). 화면에 건넬 때만 붙고 저장하지 않는다 (서버 agentAskFull.ts wireItem) */
+  stale: z.literal(true).optional(),
 }).strict()
 export const MovedUndoBody = z.object({ line: z.string().min(1) }).strict()
 

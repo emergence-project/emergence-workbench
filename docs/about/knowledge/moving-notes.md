@@ -40,7 +40,9 @@ code:
 - 알림의 「되돌리기」는 옮긴 것과 고친 링크를 모두 되돌립니다. 그사이 바뀐 노트는 그대로 두고 이름을 알립니다. 옮긴 노트를 고쳤으면 되돌리지 않습니다. 앱을 다시 시작하면 「되돌리기」는 없어집니다.
 - 작업과 기록의 글에 적은 링크는 고치지 않습니다. 버전 기록은 원래 저장소에 남습니다. 폰에는 이 메뉴가 없습니다.
 - 에이전트에게 노트를 옮겨 달라고 하면 에이전트가 앱 도구 `note_move`로 옮깁니다. 화면의 「옮기기…」와 같은 일을 하고, 카드로 묻지 않습니다. 「묻기」 권한의 대화에서는 카드로 묻습니다.
-  - 대화에 한 줄이 남습니다: 어디에서 어디로 옮겼는지, 링크가 바뀐 노트, 함께 옮긴 그림과 기록. 그 줄의 「되돌리기」는 사용자만 누릅니다. 되돌리면 에이전트가 다음 차례에 압니다.
+  - 대화에 한 줄이 남습니다: 어디에서 어디로 옮겼는지, 링크를 고친 노트, 끊긴 링크. 그 줄의 「되돌리기」는 사용자만 누릅니다. 되돌리면 에이전트가 다음 차례에 압니다.
+  - 되돌리기는 최근 100번, 모두 합쳐 300MB까지 남습니다. 앱을 다시 시작했거나 오래되어 기록이 없어지면 단추 대신 「되돌릴 기록이 남아 있지 않음」이 보입니다.
+  - 주제나 노트 하나로 좁힌 대화는 옮길 곳도 그 범위 안이어야 옮깁니다.
   - 끊기는 링크가 있으면 에이전트는 옮기지 않고 먼저 알립니다. 사용자가 그래도 좋다고 하면 옮깁니다.
   - 프로젝트 대화는 고치기로 고른 프로젝트 사이에서만 옮깁니다. 지식 라이브러리의 노트를 옮기거나 라이브러리로 옮기는 일은 라이브러리의 대화가 합니다.
   - 같은 프로젝트나 라이브러리 안에서 옮긴 것은 에이전트 이름으로 커밋합니다. 그 노트에 커밋하지 않은 고침이 있으면 커밋하지 않습니다.
@@ -95,7 +97,9 @@ code:
 - "Undo" in the notice takes back the move and the changed links. Notes that changed in the meantime stay as they are, and the app names them. If the moved note itself was edited, nothing is undone. Undo is gone after the app restarts.
 - Links written in tasks and records are not changed. The version history stays in the original repository. The menu is not on the phone.
 - When you ask an agent to move a note, it moves the note with the app tool `note_move`. This does the same as "Move…" on the screen and shows no card. A conversation with the "Ask" permission does ask with a card.
-  - The conversation keeps one line: from where to where, the notes whose links changed, and the figures and records that moved. Only the user presses "Undo" on that line. The agent learns of it on its next turn.
+  - The conversation keeps one line: from where to where, the notes whose links changed, and the broken links. Only the user presses "Undo" on that line. The agent learns of it on its next turn.
+  - Undo is kept for the last 100 moves, up to 300 MB in total. When the record is gone, because the app restarted or the move is old, the line shows "Can no longer be undone" instead of the button.
+  - In a conversation limited to one topic or one note, the destination must also be inside that scope.
   - When links would break, the agent does not move the note and tells you first. It moves the note once you agree.
   - A project conversation moves notes only between the projects chosen for it to change. A conversation of the knowledge library moves notes out of or into the library.
   - A move inside the same project or the library is committed under the agent's name. If the note has edits you have not committed, the move is not committed.

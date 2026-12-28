@@ -3,6 +3,7 @@
  * 옮기기는 두 곳을 고치므로 떠나는 곳과 옮길 곳을 모두 본다. 어느 쪽이든 이 대화가 고치는 곳이 아니면 note_edit · concept_edit와 같게 막거나(전체 범위면) 묻는다.
  * 다른 노트의 링크는 앱이 가리키는 곳만 고친다: 에이전트가 글을 정하지 않으므로 그 노트의 프로젝트는 보지 않는다.
  */
+import path from 'node:path'
 import { LIBRARY_RID } from '@rw/core'
 import type { PolicyCtx, Verdict } from './agentPolicy.js'
 import { t } from './i18n.js'
@@ -15,6 +16,9 @@ export interface MoveScope { projects: readonly string[]; dir: string; holds: (f
 
 /** 도구 입력에서 떠나는 곳과 옮길 곳 (to_project가 없으면 같은 곳) */
 export const moveEnds = (input: Record<string, unknown>) => { const from = str(input.project); return { from, to: str(input.to_project) || from, file: str(input.file) } }
+
+/** 같은 프로젝트에서 옮긴 뒤의 자리: 주제의 폴더나, 주제가 없으면 notes 폴더. 노트 폴더의 이름은 그대로다. `..`은 풀어서 본다 */
+const landsAt = (file: string, group: string) => path.posix.normalize(`workbench/${group ? `topics/${group}` : 'notes'}/${path.posix.basename(path.posix.dirname(file))}/${path.posix.basename(file)}`)
 
 /** 지식 라이브러리는 라이브러리의 대화만, 프로젝트는 제 프로젝트와 함께 고른 것만 */
 const canMoveIn = (ctx: PolicyCtx, scope: MoveScope, place: string) => (place === LIBRARY_RID ? ctx.rid === LIBRARY_RID : scope.projects.includes(place))
@@ -38,6 +42,14 @@ export function judgeNoteMove(ctx: PolicyCtx, input: Record<string, unknown>, sc
       kind: 'deny',
       reason: t(`범위 밖 노트라 옮기지 않습니다: ${file}`, `Note outside this conversation's scope: ${file}`),
       message: `${file} is outside this conversation's scope (${scope.dir}). Do not move it; tell the user what should move and why.`,
+    }
+  }
+  const lands = landsAt(file, str(input.to_group))
+  if (to === ctx.rid && to !== LIBRARY_RID && !scope.holds(lands)) {
+    return {
+      kind: 'deny',
+      reason: t('옮길 곳이 이 대화의 범위 밖이라 옮기지 않습니다', "Not moved: the destination is outside this conversation's scope"),
+      message: `The destination (${path.posix.dirname(lands)}) is outside this conversation's scope (${scope.dir}). Nothing was moved. Tell the user what should move and where; they can move it themselves with "Move…" in the ⋯ menu of the note.`,
     }
   }
   const outside = [...new Set([from, to])].filter((p) => !canMoveIn(ctx, scope, p))

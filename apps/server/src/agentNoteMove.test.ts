@@ -53,9 +53,20 @@ describe('note_move의 허락 판정', () => {
     }
   })
 
+  it('주제 · 노트 범위의 대화는 옮긴 뒤의 자리도 그 범위 안이어야 한다', () => {
+    const kinds = (scope: ChatScope, o: Partial<PolicyCtx> = {}) => ['gauge', 'other', 'gauge2', 'gauge/../other', null, undefined, ''].map((to_group) => move({ scope, ...o }, { to_group }).kind)
+    const own = ['allow', 'deny', 'deny', 'deny', 'deny', 'deny', 'deny']
+    expect(kinds({ kind: 'topic', target: 'gauge' })).toEqual(own)
+    expect(kinds({ kind: 'note', target: file })).toEqual(own)
+    expect(kinds({ kind: 'topic', target: 'gauge' }, { mode: 'ask' })).toEqual(['ask', ...own.slice(1)])
+    // 제 프로젝트를 적어 불러도 같다. 프로젝트 전체 범위의 대화는 카드 없이 옮긴다
+    expect(move({ scope: { kind: 'topic', target: 'gauge' } }, { to_project: 'proj', to_group: 'other' }).kind).toBe('deny')
+    for (const scope of [{ kind: 'project' }, also, all] satisfies ChatScope[]) expect(move({ scope }, { to_group: 'other' }).kind).toBe('allow')
+  })
+
   it('주제 · 노트 범위의 대화는 그 안의 노트만, 다른 대화가 고치는 중인 노트는 옮기지 않는다', () => {
     const topic: ChatScope = { kind: 'topic', target: 'gauge' }
-    expect(move({ scope: topic }).kind).toBe('allow')
+    expect(move({ scope: topic }, { to_group: 'gauge' }).kind).toBe('allow')
     expect(move({ scope: topic }, { file: 'workbench/notes/x/note.md' }).kind).toBe('deny')
     expect(move({ scope: topic }, { to_project: 'two' }).kind).toBe('deny')
     const taken = move({ claimedBy: (f, r) => (f === file && r === undefined ? '다른 일' : undefined) })

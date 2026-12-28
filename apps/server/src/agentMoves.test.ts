@@ -97,6 +97,14 @@ describe('대화에 보이고 되돌린다', () => {
     expect((await lines())[0]!.answer).toBeUndefined()
   })
 
+  it('되돌릴 기록이 없어지면 줄에 그 표시가 붙는다', async () => {
+    await move({ rid: A, doc: file('lemma'), to: { rid: B, group: null }, chat })
+    const [line] = await lines()
+    expect(line!.stale).toBeUndefined()
+    expect((await post('/api/docs/undo', { undo: line!.undo })).statusCode).toBe(200)
+    expect((await lines())[0]!.stale).toBe(true)
+  })
+
   it('없는 대화면 아무것도 옮기지 않는다', async () => {
     const before = snapshot(a)
     const body = { rid: A, doc: file('lemma'), to: { rid: B, group: null } }
@@ -118,6 +126,8 @@ describe('도구를 거치지 않고 불러도 대화의 권한을 넘지 못한
     await move({ ...body, to: { rid: B, group: null }, chat: alone }, 403)
     await move({ ...body, rid: B, chat: alone }, 403)
     await move({ ...body, to: { rid: '_library', group: null }, chat }, 403)
+    // 노트 하나로 좁힌 대화: 옮길 곳도 범위로 본다
+    await move({ ...body, chat: await open({ rid: A, scope: { kind: 'note', target: file('lemma') } }) }, 403)
     await move({ rid: '_library', doc: 'concepts/Main idea', to: { rid: A, group: null }, chat }, 403)
     // 대소문자를 다르게 적은 id는 없는 노트다
     await move({ rid: '_library', doc: 'concepts/MAIN IDEA', to: { rid: '_library', group: 'graph' }, chat: await open({ rid: '_library' }) }, 404)
