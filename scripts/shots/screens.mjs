@@ -33,7 +33,7 @@ export const DEFAULT_SCREENS = [
   // 저자의 이름으로 라이브러리의 논문 찾기 (12/26): shots.mjs가 찾을 말을 적는다
   ['search-papers', '#/', '검색 창', '검색 버튼'],
   ['project', '#/r/{rid}', '최근 손댄 노트'],
-  // 왼쪽 목차 (12/8 시안 「프로젝트 목차」 안 3): 프로젝트 정보 · 에이전트 · 기록 | 문서 | 자료 | 확장. 프로젝트 정보를 누르면 하위 줄을 펼친다
+  // 왼쪽 목차 (12/8 시안 「프로젝트 목차」 안 3): 프로젝트 정보 · 에이전트 · 작업 · 기록 | 문서 | 자료 | 확장. 프로젝트 정보를 누르면 하위 줄을 펼친다
   ['project-toc', '#/r/{rid}', '프로젝트 목차'],
   ['project-toc-info', '#/r/{rid}', '프로젝트 목차', '프로젝트 정보 블록'],
   // 첫 화면 머리의 연필: 이름 · 설명 · 성격 · 분야 · 진행 상태 고치기 (5단계)
@@ -58,9 +58,9 @@ export const DEFAULT_SCREENS = [
   ['topic-edit', '#/r/{rid}/t/coloring', '주제 고치기 창', '주제 고치기'],
   ['loose-notes', '#/r/{rid}/t/__loose', '노트 카드 목록'],
   ['notes', '#/r/{rid}/notes', '원고 목록'],
-  // 메모 · 할 일 · 질문 화면 (명세 108): 왼쪽 목차 「기록」의 하위 줄. 머릿줄(수 · 보기 · 묶기 · 선택), 검토할 문서, 문서별 묶음(완료 접기 줄과 같은 머리), 접힌 완료, 입력란. 옛 주소 todo · log도 같은 화면을 연다
+  // 기록 화면 (명세 108, 12/28 카드 격자 하나): 머릿줄(노트 고르기 · 모두 · 내 차례 · 필터 · 선택), 검토할 문서, 카드 격자, 접힌 완료, 입력란. 옛 주소 todo · log도 같은 화면을 연다
   ['records', '#/r/{rid}/records', '작업 기록 목록'],
-  // 묶기를 「최근 것 먼저」로 바꾼 한 목록
+  // 내 차례만 고른 모습
   ['records-turn', '#/r/{rid}/records', '작업 기록 목록', '[data-ui="기록 탭"][data-ui-item="turn"]'],
   // 프로젝트 정보의 네 쪽 (10/16): 개요 · 현황 · 규칙 · 저장소
   ['info', '#/r/{rid}/info', '노트 정보'],
@@ -847,7 +847,7 @@ export const DEFAULT_SCREENS = [
   ['task-list-states', '#/r/{rid}/tasks', '작업 카드'],
   ['task-list-table', '#/r/{rid}/tasks', '작업 줄', ['[data-ui="작업 목록 머리"] .segmented button:first-child', '[data-ui="끝난 작업"] summary']],
   ['task-list-turn', '#/r/{rid}/tasks', '작업 카드', '[data-ui="작업 보기"]=turn'],
-  // 접은 모습 (명세 108 C10의 ④ · ⑤): 왼쪽 목차 「기록」을 접으면 부모 줄에 합계, 문서별 묶음 하나를 접은 메모 화면. 왼쪽 목차를 접은 채로 남지만 뒤 화면은 그 줄에 기대지 않는다
+  // 기록 화면의 「완료」를 편 모습: 한 줄 기록
   ['records-done', '#/r/{rid}/records', '한 줄 기록', '[data-ui="완료한 기록"] > summary'],
   // 프로젝트의 개념노트 탭으로 연 없는 이름 (11/30 결정 2 B): 탭이 늘어 앞 화면의 기억을 바꾸지 않게 맨 끝
   ['concept-tab-missing', '#/r/{rid}/c/Planar%20map%20coloring', '비슷한 노트 줄'],

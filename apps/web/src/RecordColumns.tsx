@@ -3,19 +3,20 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { useSlot } from './Comments'
 import { cardClass } from './parts/Card'
+import { CardGrid } from './parts/CardGrid'
 import { IconButton, TextButton } from './parts/Button'
 import { lineParts, TodoDue } from './RecordLine'
 import { RecordPlaceChip } from './RecordPlaceChip'
 import { RECORD_KIND_ICON } from './recordKindIcon'
 import { kindLabel } from './recordLabels'
-import { endedUnanswered, isAgentAskTurn, lastConclusion, recordKind, recordWhen, turnsIn, type RecordAt, type SideKind } from './recordsPanelHelpers'
+import { endedUnanswered, isAgentAskTurn, lastConclusion, recordKind, recordWhen, turnsIn, type RecordAt } from './recordsPanelHelpers'
 
-/** 한 칸에 먼저 보이는 수. 넘는 것은 「나머지 n개」에 */
-const FIRST = 8
+/** 격자에 먼저 보이는 수. 넘는 것은 「나머지 n개」에. 한 줄이 둘 · 셋 · 넷이어도 끝줄이 찬다 */
+const FIRST = 24
 
-/** 칸 속 작은 카드 (12/26): 제목 두 줄 · 본문 두 줄 · 곳과 날짜. 누르면 그 자리에서 기록 카드로 펼친다 */
-export function RecordTile({ rid, r, byPlace = false, mark = false, spot, working, busy, picked, onPick, onOpen, onDone, onGo }: {
-  rid: string; r: RecordAt; /** 노트 하나를 골랐다: 이름이 머릿줄에 있어 칩을 두지 않는다 */ byPlace?: boolean; /** 칸 머리가 없는 목록(오른쪽 사이드바): 제목 앞에 종류 아이콘 */ mark?: boolean; /** 문서 안의 자리. 누르면 그 자리로 간다 */ spot?: string; onGo(): void; working: boolean; busy: boolean; picked?: boolean; onPick?(): void; onOpen(): void; onDone(): void
+/** 작은 기록 카드 (12/26): 제목 두 줄 · 본문 두 줄 · 곳과 날짜. 누르면 그 자리에서 기록 카드로 펼친다 */
+export function RecordTile({ rid, r, byPlace = false, spot, working, busy, picked, onPick, onOpen, onDone, onGo }: {
+  rid: string; r: RecordAt; /** 노트 하나를 골랐다: 이름이 머릿줄에 있어 칩을 두지 않는다 */ byPlace?: boolean; /** 문서 안의 자리. 누르면 그 자리로 간다 */ spot?: string; onGo(): void; working: boolean; busy: boolean; picked?: boolean; onPick?(): void; onOpen(): void; onDone(): void
 }) {
   const { file, c } = r
   // 다른 화면이 이 기록을 가리키면(알림 · 검색 · 오른쪽 칸) 펼쳐 보인다
@@ -26,7 +27,7 @@ export function RecordTile({ rid, r, byPlace = false, mark = false, spot, workin
   return <div className={cardClass({ link: true, className: `record-tile${picked ? ' on' : ''}` })} data-ui="작은 기록 카드" data-ui-item={c.id}>
     <div className="record-tile-top">
       {onPick && <input type="checkbox" className="record-pick" data-ui="기록 선택" aria-label={t(`${title} 선택`, `Select ${title}`)} checked={picked ?? false} onChange={onPick} />}
-      {mark && <span className="record-item-kind" title={kindLabel(kind)} role="img" aria-label={kindLabel(kind)}>{RECORD_KIND_ICON[kind] ?? Icon.memo}</span>}
+      <span className="record-item-kind" title={kindLabel(kind)} role="img" aria-label={kindLabel(kind)}>{RECORD_KIND_ICON[kind] ?? Icon.memo}</span>
       <button type="button" className="record-tile-text" data-ui="기록 펼치기" aria-expanded={onPick ? undefined : false} onClick={onPick ?? onOpen}>
         <b>{title}</b>{rest && <span>{rest}</span>}
       </button>
@@ -48,25 +49,18 @@ export function RecordTile({ rid, r, byPlace = false, mark = false, spot, workin
   </div>
 }
 
-interface ColumnRows { rows: RecordAt[]; isOpen(r: RecordAt): boolean; render(r: RecordAt): ReactNode }
-/** 칸 속 카드들: 먼저 FIRST개, 넘는 것은 「나머지 n개」에. isOpen인 것은 뒤쪽에 있어도 보이게 나머지까지 편다 */
-function ColumnCards({ rows, isOpen, render }: ColumnRows) {
+/**
+ * 넓은 기록 화면의 카드 격자 (12/28 시안 「가」): 종류를 가리지 않은 한 목록을 왼쪽 위부터 놓는다. 펼친 카드는 한 줄 전체를 쓴다.
+ * 먼저 FIRST개, 넘는 것은 「나머지 n개」에. isOpen인 것은 뒤쪽에 있어도 보이게 나머지까지 편다
+ */
+export function RecordCards({ rows, isOpen, render }: { rows: RecordAt[]; isOpen(r: RecordAt): boolean; render(r: RecordAt): ReactNode }) {
   const [all, setAll] = useState(false)
-  const showAll = all || rows.slice(FIRST).some(isOpen), left = rows.length - FIRST
+  const rest = rows.slice(FIRST), showAll = all || rest.some(isOpen)
+  const grid = (list: RecordAt[], hidden = false) => <CardGrid min="min(280px, 100%)" className="record-cards" data-ui="기록 카드 격자" hidden={hidden}>{list.map(render)}</CardGrid>
   return <>
-    {rows.slice(0, FIRST).map(render)}
+    {grid(rows.slice(0, FIRST))}
     {/* 접힌 것도 그려 둔다: 알림 · 검색이 가리킨 기록이면 스스로 펼친다 */}
-    {left > 0 && <div className="record-col-rest" hidden={!showAll}>{rows.slice(FIRST).map(render)}</div>}
-    {left > 0 && !showAll && <TextButton sm muted data-ui="기록 나머지" onClick={() => setAll(true)}>{t(`나머지 ${left}개`, `${left} more`)}</TextButton>}
+    {rest.length > 0 && grid(rest, !showAll)}
+    {rest.length > 0 && !showAll && <TextButton sm muted className="record-cards-more" data-ui="기록 나머지" onClick={() => setAll(true)}>{t(`나머지 ${rest.length}개`, `${rest.length} more`)}</TextButton>}
   </>
-}
-
-/** 종류 하나의 칸: 이름 · 수 · 더하기, 그 아래 작은 카드 */
-export function RecordColumn({ kind, rows, onAdd, ...cards }: ColumnRows & { kind: SideKind; onAdd(): void }) {
-  return <section className="record-col" data-ui="기록 종류 칸" data-ui-item={kind} aria-label={kindLabel(kind)}>
-    <h3 className="record-col-h"><span className="record-item-kind" aria-hidden>{RECORD_KIND_ICON[kind]}</span>{kindLabel(kind)} <span className="n">{rows.length}</span>
-      <IconButton sm className="tip-end" data-ui="이 종류로 적기" data-tip={t(`${kindLabel(kind)} 적기`, `New ${kindLabel(kind)}`)} aria-label={t(`${kindLabel(kind)} 적기`, `New ${kindLabel(kind)}`)} onClick={onAdd}>{Icon.plus}</IconButton></h3>
-    <ColumnCards rows={rows} {...cards} />
-    {!rows.length && <p className="record-col-none">{t('없음', 'None')}</p>}
-  </section>
 }
