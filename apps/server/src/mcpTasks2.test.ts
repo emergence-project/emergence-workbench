@@ -127,6 +127,27 @@ describe('C8 · task_read와 도구 목록', () => {
     expect((await call(c, 'task_report', { title: 'No switch', summary: 'x' })).text).toContain('task-format: 2')
   })
 
+  // 주소가 없어 에이전트가 기록 화면을 「작업 목록」이라고 안내했다. 주소의 모양은 apps/web/src/router.test.ts가 같은 글로 지킨다
+  it('작업 도구의 답에 그 작업 문서의 앱 주소가 있다 (새 형식 · 옛 형식 · 읽기 전용)', async () => {
+    const c = await connect({ outside: true })
+    const screen = (id: string) => `#/r/${project}/k/${id}`
+    const read = async (id: string) => JSON.parse((await call(c, 'task_read', { id })).text)
+    const made = await call(c, 'task_report', { title: 'Linked task', summary: '결론' })
+    const id = /Reported on (\S+)\./.exec(made.text)![1]!
+    expect(made.text.endsWith(` ${screen(id)}`), made.text).toBe(true)
+    expect((await read(id)).screen).toBe(screen(id))
+    fs.writeFileSync(taskFile('2026-12-01-unknown'), '---\nformat: 9\ntitle: x\n---\n')
+    expect(await read('2026-12-01-unknown')).toMatchObject({ readOnly: {}, screen: screen('2026-12-01-unknown') })
+    fs.writeFileSync(yaml(), research)
+    const added = await call(c, 'task_add', { title: 'Old linked', task: 'Check', endCondition: 'Equal' })
+    const old = /Added task (\S+) /.exec(added.text)![1]!
+    expect(added.text.endsWith(` ${screen(old)}`), added.text).toBe(true)
+    const { hash, screen: at } = await read(old)
+    expect(at).toBe(screen(old))
+    const reported = await call(c, 'task_report', { id: old, baseHash: hash, kind: 'result', conclusion: '같다', endCheck: 'pass', summary: '요약', evidence: '근거' })
+    expect(reported.text.endsWith(` ${screen(old)}`), reported.text).toBe(true)
+  })
+
   it('저장소가 기본 브랜치가 아니면 보고가 어느 브랜치에 적혔는지 알린다 (두 형식 모두)', async () => {
     const { mine } = syncRepo(tmp, 'report-branch')
     const added = await app.inject({ method: 'POST', url: '/api/researches', payload: { path: mine } })

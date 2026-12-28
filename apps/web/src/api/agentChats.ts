@@ -113,7 +113,8 @@ export const agentChatsApi = {
   accountCard: (id: string, card: string, answer: 'switch' | 'refuse' | 'cancel', more: { note?: string; account?: string } = {}) => req(`${base}/${enc(id)}/account-card`, send('POST', { card, answer, ...more })).then(one),
   /** 검수 대화의 받기 카드에 답한다 (12/27) */
   acceptCard: (id: string, b: AcceptAnswerBody) => req(`${base}/${enc(id)}/accept-card`, send('POST', b)).then(one),
-  infoCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/info-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
+  /** say = 의견만(note가 있어야 한다). note는 다른 답과도 함께 간다 (12/28) */
+  infoCard: (id: string, card: string, answer: 'changed' | 'drop' | 'say', edited = false, note?: string) => req(`${base}/${enc(id)}/info-card`, send('POST', { card, answer, ...(edited && { edited }), ...(note && { note }) })).then(one),
   /** 주제 제안 카드에 답한다 (12/26). 뜻은 infoCard와 같다 */
   topicCard: (id: string, card: string, answer: 'changed' | 'drop', edited = false) => req(`${base}/${enc(id)}/topic-card`, send('POST', { card, answer, ...(edited && { edited }) })).then(one),
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */

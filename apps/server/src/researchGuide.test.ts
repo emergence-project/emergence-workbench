@@ -149,6 +149,15 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     for (const o of [{ central: true }, { appChat: 'c', chat: 'c' }]) expect(instructions(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', ...o }))).toContain('note_edit with baseHash')
   })
 
+  it('화면 링크의 예시에 작업 목록과 작업의 주소가 있다. 중앙 · 토론은 제 id가 프로젝트가 아니라서 자리만 적는다', () => {
+    for (const at of ['#/r/trial/tasks', '#/r/trial/k/<task id>']) expect(got('trial')).toContain(at)
+    for (const rid of [CENTRAL_RID, DEBATE_RID]) {
+      const brief = briefFor({ rid, title: 'T', scope: { kind: 'all' }, write: 'read', others: [] })
+      for (const at of ['#/r/<project id>/tasks', '#/r/<project id>/k/<task id>']) expect(brief).toContain(at)
+      expect(brief).not.toContain(`#/r/${rid}/`)
+    }
+  })
+
   // 줄이기 전(d730074f)의 코드에서 뽑은 해시. 중앙 · 토론 · 앱 개발의 글을 뜻하고 바꿨으면 새 값으로 고친다
   // first: #1598이 고위험 목록에 앱 문서 파일을 더해 중앙의 첫 안내가 바뀜 (12/25)
   // first: 명세 133 PR 7이 중앙의 첫 안내에 「판단」 한 줄을, 고위험 목록에 파일을 더함 (12/25)
@@ -173,6 +182,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // app: 격리 안에서 임시 폴더에는 파일 쓰기 도구가 아니라 셸로 쓴다는 말을 더함 (12/28 피드백)
   // first: 명세 93이 고위험 목록에 저장 공간을 정리하며 지우는 파일을 더함 (12/28)
   // first: 고위험 목록(관문)에 합치기의 REST 길 ghRest.ts와 그 시험을 더함 (12/28 피드백)
+  // central · debate: 화면 링크의 예시에 작업 목록과 작업의 주소를 더하고, 프로젝트가 아닌 제 id 대신 <project id>를 적음 (12/28 피드백)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
     const each = [true, false].flatMap((boxed) => (['read', 'notes'] as const).map((write) => ({ boxed, write, guide: 'G' })))
@@ -184,7 +194,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '227b8bb9a19c9a71', debate: 'ff428c34d0e7e730', app: '259388f11457e6af', first: '17fa651edb4ee3db',
+      central: '54e68e5bbf00d701', debate: '342b3fe5b562695c', app: '259388f11457e6af', first: '17fa651edb4ee3db',
       mcpCentral: 'ede11b67e6aa475a', mcpApp: 'b9ec818f0ac34559', mcpDebate: '14dafb74de091d61', safety: '50c139ba83e0f622',
     })
   })

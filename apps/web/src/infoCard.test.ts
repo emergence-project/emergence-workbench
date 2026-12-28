@@ -41,6 +41,13 @@ describe('프로젝트 정보 카드의 바꾸기', () => {
     expect(s.setProfile).toHaveBeenCalledOnce()
   })
 
+  it('고유 폴더는 research.yaml 쪽 길로 쓴다 (12/28)', async () => {
+    const s = setup()
+    expect(await applyInfo({ now: { folders: [] }, next: { folders: ['talks — 발표'] } }, s.store)).toEqual([])
+    expect(s.setInfo).toHaveBeenCalledExactlyOnceWith({ folders: ['talks — 발표'] }, 'h1')
+    expect(s.setProfile).not.toHaveBeenCalled()
+  })
+
   it('자동 색(null)과 그림 빼기(빈 글)도 쓴다', async () => {
     const s = setup({ listed: { color: 'teal' } })
     expect(await applyInfo({ now: { color: 'teal' }, next: { color: null } }, s.store)).toEqual([])

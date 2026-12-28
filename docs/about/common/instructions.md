@@ -71,6 +71,7 @@ was: [project/instructions]
 - 예전 작업 파일은 그 자리(`workbench/tasks/*.md`)에서 그대로 읽고, 새 작업도 같은 파일 형식으로 만듭니다. 에이전트 도구(`pnpm agent:*`, MCP `task_list` · `task_read` · `task_report` 등)는 그대로 씁니다.
 - 옛 형식으로 만드는 저장소에서는 작업 목록의 「＋ 작업 추가」가 여는 「맡기기」 창에서 제목 · 주제 · 맡을 에이전트(Claude Code · Codex) · 작업 내용 · 완료 조건(에이전트가 먼저 제안 / 직접 적기) · 참고 자료 · 하지 않을 것을 적습니다.
 - 작업 하나가 `workbench/tasks/<날짜>-<이름>.md` 파일 하나이고, 그 파일이 보고서입니다. 이름은 제목의 영문 낱말이고, 영문이 없는 한국어 제목이면 `task-<짧은 해시>`라 겹치지 않습니다. 에이전트의 `task_add`는 영어 이름 `slug`도 받습니다.
+- 에이전트가 작업을 만들거나 읽거나 보고하면 도구의 답에 그 작업의 앱 주소가 함께 옵니다. 에이전트는 그 주소를 사용자에게 링크로 건넵니다.
 - 옛 형식 작업의 실행은 앱 밖(맥의 Claude Code · Codex)이고, 「에이전트에게 줄 말 복사」로 넘깁니다.
 - 작업의 상태는 진행 · 완료 조건 승인 대기 · 판정 대기 · 멈춤 · 해결 · 폐기입니다.
 - 판단할 작업의 보고서에는 「의견 보내기」 · 「승인」이 있고, ⋯ 안에 「고쳐서 승인」(완료 조건 제안) · 「멈춤으로 두기」 · 「폐기」가 있습니다. 의견 보내기는 고칠 것 한 줄을 받고, 작업 파일에는 전처럼 돌려보냄으로 적힙니다. 목록에서는 판단하지 않습니다.
@@ -170,6 +171,7 @@ was: [project/instructions]
 - Old task files are read where they are (`workbench/tasks/*.md`), and a new task uses the same file format. The agent tools (`pnpm agent:*`, MCP `task_list` · `task_read` · `task_report` and so on) work as before.
 - In a repository that creates old-format tasks, "+ Add task" in the list of tasks opens the "Delegate" dialog, where the user writes the title, topic, agent (Claude Code · Codex), task description, done condition (the agent proposes first / the user writes it), reference materials and what the task won't do.
 - Each task is one file, `workbench/tasks/<date>-<name>.md`, and that file is the report. The name is the English words of the title. A Korean title with no English words gets `task-<short hash>`, so names do not collide. An agent's `task_add` also takes an English name, `slug`.
+- When an agent creates, reads or reports on a task, the tool's answer includes the in-app address of that task. The agent gives that address to the user as a link.
 - The work of an old-format task runs outside the app (Claude Code or Codex on the Mac). Hand it over with "Copy prompt for agent".
 - The status of a task is In progress, Awaiting done-condition approval, Awaiting verdict, Blocked, Solved or Dropped.
 - The report of a task to decide has "Send comment" and "Approve", and inside ⋯ "Edit and approve" (for proposed criteria), "Leave as blocked" and "Drop". Send comment takes one line on what to change, and the task file records it as a send-back, as before. Nothing is decided in the list.

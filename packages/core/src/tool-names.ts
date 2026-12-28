@@ -117,6 +117,7 @@ const ACTS: Names = {
   note_new: ['새 노트 만들기', 'Create note'],
   topic_new: ['새 주제 만들기', 'Create topic'],
   note_topics: ['노트 주제 정하기', 'Set note topics'],
+  note_info: ['노트 정보 채우기', 'Fill note info'],
   pr_hold: ['PR 합치기 멈추기 · 풀기', 'Hold or release PR'],
   project_info_propose: ['프로젝트 정보 제안하기', 'Propose project info'],
   project_propose: ['새 프로젝트 제안하기', 'Propose project'],

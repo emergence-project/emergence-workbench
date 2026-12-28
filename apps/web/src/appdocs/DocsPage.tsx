@@ -25,6 +25,8 @@ import { DocsHome } from './DocsHome'
 import { atTime } from './docTime'
 import { AskPage, StatusPage, TodoPage } from './StatusPages'
 import { HistoryPage } from './HistoryPage'
+import { LIBRARY_VIEW } from '../LibraryDocs'
+import { LibraryDocPage } from './LibraryDocPage'
 import { ABOUT_TAB, attachments, GUIDES_TAB, HISTORY_TAB, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, STATUS_TAB, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
 import { docText, readVision, type Vision } from './text'
 import { askEdit } from './drafts'
@@ -55,6 +57,7 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
   const elsewhere = view === GUIDES_TAB && !!query.data && !model.admin
   useEffect(() => { const at = elsewhere && aboutPlaceOf(GUIDES_ABOUT); if (at) location.replace(href({ page: 'about', part: at.part, anchor: at.anchor })) }, [elsewhere])
   if (view === 'ask' && route.id) return <AskPage model={model} id={route.id} />
+  if (view === LIBRARY_VIEW) return <LibraryDocPage file={route.id} onSaved={onSaved} />
   if (view === 'todo') return <TodoPage model={model} id={route.id} />
   if (view === 'doc' && route.id) {
     // 「맡은 명세」 같은 링크는 경로만 안다: main에 없는 글이면 그 초안을 연다 (12/28 피드백: 명세가 사라진 것처럼 보였다)

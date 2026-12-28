@@ -10,14 +10,15 @@ goal:
   ko: 사용자는 라이브러리 폴더 · 지식 · 논문 · 그림의 자리와 상태를 한 쪽에서 보고, git 저장소가 아닌 라이브러리를 무엇이 담기는지 보고 나서 로컬 git 저장소로 시작한다.
   en: The user sees where the library folder, knowledge, papers and figures live and how they stand on one page, and starts a library that is not a git repository as a local one after seeing what it will hold.
 summary:
-  ko: 라이브러리 폴더(경로 · Git), 지식(개념노트 수 · Obsidian Study), 논문(PDF 폴더 추가 · 제거), 그림(보관한 그림 수) 네 절입니다. git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 커밋할 것과 빼는 것을 미리 보고, 「시작」을 눌러야 로컬 저장소를 만들어 첫 커밋을 합니다.
-  en: Four sections: Library folder (path, Git), Knowledge (concept note count, Obsidian Study), Papers (add or remove PDF folders) and Figures (stored figure count). For a library that is not a git repository, Start Git repository previews what will be committed and left out, and only Start makes a local repository with a first commit.
-code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/web/src/PdfFolderSettings.tsx, apps/web/src/LibraryLink.tsx, apps/server/src/libraryGitPlan.ts, apps/server/src/libraryGitStart.ts, apps/server/src/routes/library.ts]
+  ko: 라이브러리 폴더(경로 · Git), 지식(개념노트 수 · Obsidian Study), 논문(PDF 폴더 추가 · 제거), 그림(보관한 그림 수)과 운영 문서(라이브러리 맨 위의 규칙과 약속), 모두 다섯 절입니다. git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 커밋할 것과 빼는 것을 미리 보고, 「시작」을 눌러야 로컬 저장소를 만들어 첫 커밋을 합니다.
+  en: Five sections: Library folder (path, Git), Knowledge (concept note count, Obsidian Study), Operating documents (rules and agreements at the top of the library), Papers (add or remove PDF folders) and Figures (stored figure count). For a library that is not a git repository, Start Git repository previews what will be committed and left out, and only Start makes a local repository with a first commit.
+code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/web/src/PdfFolderSettings.tsx, apps/web/src/LibraryLink.tsx, apps/web/src/LibraryDocs.tsx, apps/server/src/libraryDocs.ts, apps/server/src/libraryGitPlan.ts, apps/server/src/libraryGitStart.ts, apps/server/src/routes/library.ts]
 ---
 <!-- ko -->
-- 라이브러리 관리는 네 절이고, 절마다 설명 한 줄과 줄 카드 하나입니다(11/29).
+- 라이브러리 관리는 다섯 절이고, 절마다 설명 한 줄과 줄 카드 하나입니다(11/29).
   - **라이브러리 폴더**: 경로 · Git 줄. 경로는 계정 › 공용 라이브러리에서 정하고 앱 설정 파일 `config.yaml`의 `library:`에 적힙니다. 경로에 공백이나 특수문자가 있어도 됩니다(iCloud Drive의 볼트 등). 그런 경로에서는 [노트 PDF](#/about/settings/latex)만 만들지 못합니다.
   - **지식**: 개념노트 수 · Obsidian Study 원본 줄.
+  - **운영 문서**: 라이브러리 맨 위의 규칙과 약속(`README.md` · `AGENTS.md` · `CLAUDE.md` · `INTERFACES.md`). 「열기」는 글을 고치는 창을 엽니다. 읽은 뒤 다른 곳에서 바뀌었으면 저장하지 않습니다. 맨 위의 다른 글도 「＋ 추가」로 운영 문서로 정합니다. 그러면 지식 목록에서 빠지고, ✕로 다시 개념노트가 됩니다. 정한 이름은 라이브러리의 `.workbench/docs.yaml`에 있습니다. 같은 문서를 [앱 문서](#/about/settings/app-docs)에서도 읽습니다(12/28).
   - **논문**: PDF 폴더 추가 · 제거, iCloud · Google Drive · 이 컴퓨터 표시. 하나도 적지 않으면 라이브러리 안의 pdfs 폴더를 「기본」으로 씁니다. 다른 컴퓨터에 적어 둔 폴더 가운데 이 컴퓨터에도 있는 것은 「다른 컴퓨터에서 쓰는 폴더」에서 ＋ 추가 한 번으로 더합니다(11/20).
   - **그림**: Git에 보관한 그림 수 · iCloud · Google Drive 줄. 사진 · 스캔 폴더 연결은 나중에 지원해 「연결하기」가 흐립니다(자리만).
 - 라이브러리 폴더가 git 저장소가 아니면 Git 줄에 「에이전트가 있던 문단을 고치면 제안으로 옵니다」를 함께 적습니다(12/1).
@@ -61,11 +62,16 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - **PDF 폴더를 하나도 적지 않으면 라이브러리 안의 pdfs 폴더를 기본으로 쓰고, 다른 컴퓨터에 적어 둔 폴더는 ＋ 추가 한 번으로 더한다.** (2026-11-20)
 - **라이브러리 관리의 절마다 설명 한 줄과 줄 카드 하나로 맞춘다.** (2026-11-29)
 - **git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 미리 보고 「시작」을 눌러야 로컬 저장소를 만든다. Git 줄에 에이전트가 고친 문단이 제안으로 온다는 것을 적는다.** (2026-12-01)
+- **라이브러리의 운영 문서는 라이브러리 관리에서 관리하고, 앱 문서에서도 볼 수 있게 한다.** (2026-12-28)
+  - 까닭: 운영 문서를 개념노트에서 빼자 앱에서 볼 자리가 없어졌다.
+  - 다시 볼 때: 두 곳 가운데 한 곳만 쓰일 때.
+  - 출처: 12/28 사용자 「라이브러리 관리도 맞는데 동시에 앱문서에서도 볼 수 있게해줘」
 
 <!-- en -->
-- Library settings has four sections, each with one line of description and one row card (11/29).
+- Library settings has five sections, each with one line of description and one row card (11/29).
   - **Library folder**: Path and Git rows. The path is set in Account › Shared library and kept under `library:` in the app settings file `config.yaml`. The path may have spaces or special characters (a vault in iCloud Drive, for example). On such a path only [note PDFs](#/about/settings/latex) cannot be made.
   - **Knowledge**: concept note count and Obsidian Study source rows.
+  - **Operating documents**: the rules and agreements at the top of the library (`README.md`, `AGENTS.md`, `CLAUDE.md`, `INTERFACES.md`). Open shows a window that edits the text. If the file changed elsewhere after it was read, it is not saved. ＋ Add makes another file at the top an operating document. It then leaves the Knowledge list, and ✕ makes it a concept note again. The chosen names are in `.workbench/docs.yaml` in the library. The same documents can be read in [App docs](#/about/settings/app-docs) (12/28).
   - **Papers**: add or remove PDF folders, marked iCloud, Google Drive or this computer. With no folder set, the pdfs folder inside the library is used as the Default. Folders set on the user's other computers that also exist here appear under Folders used on your other computers and are added with one ＋ Add (11/20).
   - **Figures**: the count of figures stored in Git and iCloud and Google Drive rows. Linking photo and scan folders is coming later, so Link is dimmed (a placeholder).
 - When the library folder is not a git repository, the Git row also says "Agent edits to existing paragraphs come as suggestions" (12/1).
@@ -109,3 +115,7 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - **With no PDF folder set, the pdfs folder inside the library is the default, and folders set on other computers are added with one ＋ Add.** (2026-11-20)
 - **Each Library settings section has one line of description and one row card.** (2026-11-29)
 - **A library that is not a git repository is previewed with Start Git repository, and a local repository is made only when the user presses Start. The Git row says that agent edits to existing paragraphs come as suggestions.** (2026-12-01)
+- **The library's operating documents are managed in Library settings and can also be read in App docs.** (2026-12-28)
+  - Why: when operating documents stopped being concept notes, the app had no place to show them.
+  - Revisit when: only one of the two places is used.
+  - Source: the user on 12/28, "Library settings is right, but let me see them in App docs too"
