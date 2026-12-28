@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, CENTRAL_RID, DEBATE_RID, type Chat } from './api'
 import type { CommentEntry, RecordFile } from './api/comments'
-import { ChatOrigin, ChatRecords, hasRecords, recordsOfChat } from './ChatRecords'
+import { ChatRecords, hasRecords, recordsOfChat } from './ChatRecords'
 import { qk } from './queries'
 import { RecordThread } from './RecordThread'
 
@@ -49,13 +49,6 @@ describe('기록 칸', () => {
     expect(pane(chat(), Array.from({ length: 7 }, () => mine()))).toContain('2개 더 보기')
     expect(pane(chat(), [])).toContain('이 대화 기록 없음')
     expect(pane(chat({ record: { target: 'note-a', id: 'gone' } }), [])).toContain('기록을 찾지 못했습니다')
-  })
-  it('기본정보의 종류는 시작한 기록과 그 노트다', () => {
-    const q = entry({ kind: '지시' }), client = new QueryClient()
-    client.setQueryData(qk.records('p'), { files: [file([q])] })
-    const html = draw(<ChatOrigin chat={chat({ record: { target: 'note-a', id: q.id } })} />, client)
-    expect(html).toContain('기록의 지시 · ')
-    expect(html).toMatch(/data-ui="대화가 시작된 기록"[^>]*>예제</)
   })
 })
 

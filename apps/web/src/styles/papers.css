@@ -118,7 +118,6 @@
 .pr-info p { margin: 0; }
 .pr-title { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-title); line-height: 1.4; }
 .pr-abstract { line-height: 1.7; font-size: var(--fs-sm); }
-.pr-hint { font-size: var(--fs-xs); }
 .pr-none { display: grid; place-items: center; padding: var(--sp-6); }
 /* 좁은 창: 정보 · 기록 창을 옆에 두면 본문(PDF · 목록)이 몇 px만 남는다. 본문을 위에, 창을 아래에 쌓는다.
    연 논문은 창이 380px라 태블릿 폭(1000px 아래)부터, 목록은 폰 폭부터 */

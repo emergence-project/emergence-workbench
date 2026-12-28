@@ -148,6 +148,32 @@ await caseOf('pick-edit-note', async (page) => {
   assert(body.attach.some((a) => a.kind === 'selection' && a.note === '보낼 말'), JSON.stringify(body.attach))
 })
 
+// 오른쪽 사이드바를 가장 좁게(200px) 해도 첨부가 입력란 밖으로 나가지 않는다 (12/28 피드백 「첨부 칩이 대화 창을 뚫고 밖으로 나간다」): 말이 붙은 타일 · 타일 · 넓은 그림
+await caseOf('pick-narrow-side', async (page) => {
+  await page.addInitScript(() => localStorage.setItem('rw-right-width', '200'))
+  await page.goto(new URL(NOTE, base).href)
+  const panel = page.locator('[data-ui="에이전트 패널"]'), chips = panel.locator('[data-ui="첨부 칩"]')
+  for (const note of ['이 가정이 꼭 필요한지 봐 줘', '']) {
+    const had = await chips.count()
+    await pickText(page)
+    await page.locator('[data-ui="대화에 첨부"]').click()
+    await page.locator('[data-ui="고른 글 첨부 칸"] textarea').fill(note)
+    await page.locator('[data-ui="고른 글 첨부 칸"] textarea').press('Meta+Enter')
+    await chips.nth(had).waitFor()
+  }
+  const wide = await page.evaluate(() => Object.assign(document.createElement('canvas'), { width: 900, height: 100 }).toDataURL('image/png').split(',')[1])
+  await panel.locator('input[type="file"]').first().setInputFiles({ name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(wide, 'base64') })
+  await panel.locator('.ac-thumb img').waitFor()
+  const boxes = await panel.locator('.ac-tiles').evaluate((row) => {
+    const inner = row.closest('[data-ui="에이전트 입력란"]').getBoundingClientRect()
+    return { side: row.closest('[data-ui="에이전트 패널"]').getBoundingClientRect().width, right: inner.right,
+      parts: [...row.querySelectorAll('.ac-tile, .ac-tile-open, .ac-thumb, .ac-thumb-open, .ac-thumb-open img, .ac-thumb-x')].map((el) => ({ name: el.className || el.tagName, right: el.getBoundingClientRect().right })) }
+  })
+  await page.screenshot({ path: `${out}/pick-narrow-side.png` })
+  assert(boxes.side <= 201, `The sidebar is not at its narrowest: ${boxes.side}`)
+  assert.deepEqual(boxes.parts.filter((p) => p.right > boxes.right), [], `An attachment goes out of the input (right edge ${boxes.right})`)
+})
+
 // 새 대화 화면은 입력란이 위쪽이라 펼친 칩이 아래로 열린다: 긴 말을 적어도 칸과 ×가 화면 안에 남는다 (12/28 피드백 「박스가 영역 밖으로 나가 버렸어」)
 await caseOf('pick-peek-new-chat', async (page) => {
   await page.goto(new URL(NOTE, base).href)

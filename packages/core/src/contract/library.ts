@@ -89,6 +89,9 @@ export const ConceptCreated = z.object({ id: z.string(), existed: z.literal(true
 export const LibraryPaperCreated = z.object({ id: z.string(), created: z.boolean() }).strict()
 /** POST /researches/:rid/concepts: 프로젝트 전체가 기대는 개념노트 (research.yaml의 concepts:) */
 export const ProjectConcepts = z.object({ concepts: z.array(z.string()) }).strict()
+/** POST /researches/:rid/concepts/link: 여러 개를 한 번에 잇기 (에이전트 도구 concept_link). 하나라도 없으면 404로 아무것도 잇지 않는다 */
+export const LinkedConcept = z.object({ id: z.string(), title: z.string() }).strict()
+export const ConceptsLinked = z.object({ added: z.array(LinkedConcept), already: z.array(LinkedConcept) }).strict()
 /** GET /study/note: 머리말을 뗀 본문 */
 export const StudyText = z.object({ title: z.string(), text: z.string() }).strict()
 
@@ -108,6 +111,7 @@ export const NewConceptBody = z.object({ title: z.string().optional(), study: z.
 /** rid가 있으면 그 프로젝트 bib에서 먼저 찾고, 없으면 공유 라이브러리 references.bib에서 찾는다 (문헌 라이브러리의 정보 칸은 rid 없이) */
 export const NewLibraryPaperBody = z.object({ rid: z.string().optional(), key: z.string() })
 export const LinkConceptBody = z.object({ id: z.string(), on: z.boolean() })
+export const LinkConceptsBody = z.object({ ids: z.array(z.string().min(1)).min(1).max(50) }).strict()
 
 export type LibraryUse = z.infer<typeof LibraryUse>
 export type LibraryKind = (typeof LIBRARY_KINDS)[number]
@@ -126,6 +130,8 @@ export type LibraryCompiled = z.infer<typeof LibraryCompiled>
 export type ConceptCreated = z.infer<typeof ConceptCreated>
 export type LibraryPaperCreated = z.infer<typeof LibraryPaperCreated>
 export type ProjectConcepts = z.infer<typeof ProjectConcepts>
+export type LinkedConcept = z.infer<typeof LinkedConcept>
+export type ConceptsLinked = z.infer<typeof ConceptsLinked>
 export type StudyText = z.infer<typeof StudyText>
 export type SaveLibraryNoteBody = z.input<typeof SaveLibraryNoteBody>
 export type CompileLibraryNoteBody = z.input<typeof CompileLibraryNoteBody>

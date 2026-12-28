@@ -9,12 +9,13 @@ goal:
   ko: 사용자는 에이전트가 일하다 겪은 앱의 문제를 검수가 거른 것만 받아 보고, 받을 것만 피드백으로 올린다.
   en: The user sees only the agent reports of app problems that passed the screening, and turns only the ones they accept into feedback.
 summary:
-  ko: 에이전트가 일하다 겪은 앱의 버그 · 토큰 낭비 · 작업 환경 · 디자인 문제와 필요했던 도구 · 기능을 정해진 양식으로 보고하고(제안 기준 다섯에 맞으면 수 한도 없이), 검수 대화가 하루 한 번 모아 걸러 기준에 맞는 것을 모두 올립니다. 보고한 쪽은 검수 결과를 읽습니다. 받기 전의 보고는 피드백이 아니고, 받은 것만 피드백 항목이 됩니다.
-  en: Agents report bugs, token waste, work environment and design problems they meet in the app, and tools or features they needed, in a fixed form (any number that meets the five proposal criteria). A screening conversation collects and filters them once a day and raises every one that meets the criteria. Reporters can read the screening results. A report is not feedback until the user accepts it.
+  ko: 에이전트가 일하다 겪은 앱의 버그 · 토큰 낭비 · 작업 환경 · 디자인 문제와 필요했던 도구 · 기능을 정해진 양식으로 보고하고(제안 기준 다섯에 맞으면 수 한도 없이), 검수 대화가 정한 시각마다 모아 걸러 기준에 맞는 것을 모두 올립니다. 보고한 쪽은 검수 결과를 읽습니다. 받기 전의 보고는 피드백이 아니고, 받은 것만 피드백 항목이 됩니다.
+  en: Agents report bugs, token waste, work environment and design problems they meet in the app, and tools or features they needed, in a fixed form (any number that meets the five proposal criteria). A screening conversation collects and filters them at set times and raises every one that meets the criteria. Reporters can read the screening results. A report is not feedback until the user accepts it.
 code:
   - apps/server/src/plugins/proposals/*.ts
   - apps/web/src/plugins/proposals/*.tsx
   - packages/core/src/plugins/proposals/*.ts
+  - packages/core/src/screen-schedule.ts
   - packages/core/src/contract/proposals.ts
   - packages/core/src/contract/acceptCard.ts
   - apps/server/src/agentAcceptCard.ts
@@ -33,19 +34,19 @@ code:
   - 목록에는 번호 · 무엇 · 상태 · 판정 · 기준 번호 · 합친 곳만 있습니다. 근거와 검수 까닭, 사용자의 의견은 보고 번호(`id`)를 줄 때 그 보고 것만 줍니다(12/27).
 - **양식:** 분야 · 유형 · 무엇(한 문장) · 근거(재현 차례 · 측정값 · 그림 · 도구 기록 중 하나 이상, 번호 목록) · 중요도(높음 · 중간 · 낮음) · 긴급(지금 · 이번 주 · 언젠가)이 필수이고, 영향 · 제안 · 관련 파일 · 부위는 있으면 적습니다. 빠지면 앱이 거절합니다. 보고한 대화 · 에이전트 · 시각과 그 대화의 모델(12/2, 앱 안 대화만)은 앱이 적습니다. 글은 짧은 평서문, 한 문장 한 사실, 화면의 이름으로 씁니다(ASD-STE100 원칙).
 - **그림 · 시안:** 앱 고치기 대화는 작업 폴더 `mockups/`의 그림 · 시안(`pnpm shots` 그림을 옮겨 둔 것도)을 보고에 붙이고, 보고서에서 크게 봅니다.
-- **검수:** 보고한 대화가 아닌 「피드백 검수」 대화가 모아서 봅니다. 앱이 하루 한 번 22:00, 또는 검수 전 보고가 8건이면 엽니다. 기다리는 보고가 없으면 열지 않습니다.
+- **검수:** 보고한 대화가 아닌 「피드백 검수」 대화가 모아서 봅니다. 앱이 수면시간이 끝나는 때부터 반복주기마다 엽니다(12/28). 처음 값은 수면시간 00:00~11:00 · 6시간마다라 11:00 · 17:00 · 23:00입니다. 그 시각에 기다리는 보고가 없으면 건너뛰고, 그 뒤에 온 보고는 다음 시각에 봅니다.
   - 위의 제안 기준으로 거릅니다. ① · ④에 어긋나면 거름, ②는 직접 확인해 근거가 없으면 거름이고 확인하지 못하면 보류, ③에 어긋나면 합침(열린 PR 목록은 앱이 검수 글에 넣어 줍니다), ⑤에 어긋나면 중요도를 낮추거나 거름입니다.
   - 검수 대화는 기다리는 보고를 오래된 것부터 30건씩 읽습니다. 남은 것이 있으면 판정한 뒤 다시 읽습니다. 그 검수에서 보류한 것은 다음 검수가 봅니다.
   - 12/25 전의 판정은 옛 기준 번호로 적혀 있어, 앱이 지금 번호로 바꿔 보여 줍니다.
   - 판정마다 근거를 번호 목록으로 보고서의 「검수」 칸에 남깁니다.
   - 올림의 수에는 한도가 없습니다(12/28). 기준에 맞으면 모두 올리고, 수 때문에 보류하지 않습니다. 전에 수가 넘쳐 보류된 보고도 다음 검수가 다시 읽고 올릴 수 있습니다.
   - 대화 종류 「피드백 검수」의 권한은 읽기만이고, 계정 · 모델 · 노력은 대화 기본 설정의 기본값을 따릅니다(12/26).
-  - 비용과 실패: 앱이 저절로 여는 검수는 하루 3번까지입니다. 이 횟수는 설정 › 에이전트 › 권한과 자동화 범위의 「에이전트 제안 검수」에서 끔 · 1 · 2 · 3 · 5 · 10번 가운데 고릅니다(12/27). 서버를 정했으면 서버만 저절로 열고, 서버의 값을 씁니다. 도는 검수가 있으면 겹쳐 열지 않고, 대기 수로 여는 검수는 앞 검수 1시간 뒤부터, 검수가 오류로 끝나면 1시간 쉽니다. 다른 컴퓨터를 서버로 쓰면 이 컴퓨터는 저절로 열지 않습니다.
-  - 저절로 여는 검수는 한 컴퓨터만 엽니다(12/27). 서버를 정하지 않아도 같습니다. 열기 전에 개인 저장소의 `feedback/handoff.yaml`에 맡는다고 적어 올리고, 10분 뒤 다음 차례에 이 컴퓨터가 맡고 있으면 엽니다. 그래서 22:00 검수는 20분쯤 늦게 열릴 수 있습니다.
+  - 비용과 실패: 앱은 한 검수 시각에 한 번만 저절로 엽니다. 반복주기는 설정 › 에이전트 › 권한과 자동화 범위의 「에이전트 제안 검수」에서 끔 · 2 · 3 · 4 · 6 · 8 · 12 · 24시간 가운데 고르고, 수면시간은 그 아래 「검수 수면시간」에서 고릅니다(12/28). 수면시간의 시작과 끝이 같으면 하루 내내 엽니다. 전의 하루 검수 횟수는 끔만 이어받고, 나머지는 처음 값으로 읽습니다. 서버를 정했으면 서버만 저절로 열고, 서버의 값을 씁니다. 도는 검수가 있으면 겹쳐 열지 않습니다. 검수가 오류로 끝나면 1시간 쉬고, 그 컴퓨터는 다음 검수 시각에 다시 엽니다. 다른 컴퓨터를 서버로 쓰면 이 컴퓨터는 저절로 열지 않습니다.
+  - 저절로 여는 검수는 한 컴퓨터만 엽니다(12/27). 서버를 정하지 않아도 같습니다. 열기 전에 개인 저장소의 `feedback/handoff.yaml`에 맡는다고 적어 올리고, 10분 뒤 다음 차례에 이 컴퓨터가 맡고 있으면 엽니다. 그래서 검수는 정한 시각보다 20분쯤 늦게 열릴 수 있습니다. 그 시각에 꺼져 있던 컴퓨터는 켜진 뒤에 열고, 수면시간이 되었으면 열지 않습니다.
     - 검수가 오류로 끝나면 바로 풀고, 컴퓨터가 꺼지면 3시간 안에 풀려 다른 컴퓨터가 이어받습니다. 개인 저장소에 닿지 않는 동안에는 저절로 열지 않습니다. 개인 저장소가 없으면 맡지 않고 바로 엽니다.
-    - 하루 횟수와 쉬는 시간에는 다른 컴퓨터의 검수도 셉니다. 판정 기록으로 알므로, 판정을 하나도 남기지 못한 검수는 다른 컴퓨터에서 세지 못합니다.
+    - 다른 컴퓨터가 그 시각 뒤에 검수했으면 열지 않습니다. 판정 기록으로 알므로, 판정을 하나도 남기지 못한 검수는 다른 컴퓨터에서 세지 못합니다.
     - 「지금 검수」는 다른 컴퓨터가 맡았어도 바로 엽니다.
-  - 「지금 검수」에는 횟수 제한이 없습니다(12/27). 도는 검수가 있거나 검수할 보고가 없을 때만 열지 않습니다. 이렇게 연 검수는 대화 기록에 표시해 저절로 여는 횟수에 세지 않습니다. 표시가 없는 12/27 전의 검수는 저절로 연 것으로 셉니다. 저절로 여는 것을 끄면 머리줄에 「다음 검수」 대신 「자동 검수 끔」이 보입니다.
+  - 「지금 검수」에는 횟수 제한이 없습니다(12/27). 도는 검수가 있거나 검수할 보고가 없을 때만 열지 않습니다. 수면시간에도 엽니다. 이렇게 연 검수도 그 검수 시각의 검수로 셉니다: 다음 저절로 여는 검수는 다음 시각입니다(12/28). 저절로 여는 것을 끄면 머리줄에 「다음 검수」 대신 「자동 검수 끔」이 보입니다.
 - **사용자:** 피드백 화면의 「에이전트 제안」 갈래에서 검수가 올린 보고를 보고서로 읽습니다. 「승인 · 피드백으로」로 받으면 피드백 원문에 그 유형의 항목 하나가 생기고 남긴 이는 「에이전트」입니다. 그 뒤는 여느 피드백과 같습니다.
   - 받을 때 앱은 GitHub의 새 답을 먼저 받아 옵니다. 다른 컴퓨터에서 이미 받은 보고면 새 피드백을 만들지 않고 처음 만든 피드백을 잇습니다. 새 답을 이 컴퓨터에 합치지 못했으면 이미 받은 보고라고 알립니다. GitHub에 닿지 못하면 이 컴퓨터의 기록만 보고 받습니다(12/27).
   - 검수 대화에서도 받을 수 있습니다(12/27). 받을 보고를 말하면 검수 대화가 `feedback_accept`로 카드 「피드백으로 받을까요?」를 띄웁니다. 카드는 보고의 목록을 모두 고른 채로 보이고, 줄을 눌러 뺄 수 있습니다. 「n건 받기」를 누르면 고른 보고가 한꺼번에 피드백이 됩니다. 누르기 전에는 아무것도 받아지지 않습니다.
@@ -93,10 +94,10 @@ code:
   - 까닭: 수 한도는 쓸모와 상관없이 제안을 막는다. 거르는 일은 검수가 한다.
   - 다시 볼 때: 검수가 거르는 보고가 올리는 보고보다 훨씬 많아지거나, 검수할 보고가 밀릴 때.
   - 출처: 사용자 결정 12/25
-- **「지금 검수」의 횟수 제한을 없애고, 앱이 저절로 여는 검수만 하루 3번으로 둔다. 그 횟수는 설정에서 바꾼다. 사용자 결정 「추천대로 하자」, 「검수 횟수도 설정에서 변경할 수 있게해줘」.** (2026-12-27)
-  - 까닭: 사용자가 직접 누른 것은 막을 까닭이 없다. 자동 검수의 제한은 토큰이 계속 쓰이는 것을 막는다. 버린 안은 둘이다. 「지금 검수」까지 함께 하루 3번으로 세면(전의 동작) 손으로 연 검수가 자동 검수의 몫을 쓰고, 세 번 뒤에는 눌러도 열리지 않는다. 자동 검수에 「제한 없음」을 두면 토큰을 막는 제한이 없어진다.
-  - 다시 볼 때: 「지금 검수」로 쓰는 토큰이 부담이 되거나, 하루 10번으로도 보고가 밀릴 때.
-  - 출처: 사용자 결정 12/27
+- **앱은 수면시간이 끝나는 때부터 반복주기마다 검수를 열고, 둘은 설정에서 고른다. 12/27에 정한 하루 검수 횟수와 「대기 8건이면 열기」를 대신한다. 「지금 검수」에는 12/27에 정한 대로 횟수 제한이 없다. 사용자 결정 「정기적으로 검수하는 게 어때? 11:00, 17:00, 23:00 어때? … 수면시간과 반복주기를 정하자」.** (2026-12-28)
+  - 까닭: 대기 수로 여는 검수는 언제 열릴지 알 수 없었다. 정한 시각이면 사용자가 결과를 볼 때를 안다. 토큰을 막는 일은 주기의 가장 짧은 값(2시간)과 수면시간이 한다. 수면시간의 처음 값 00:00~11:00은 사용자가 말한 세 시각에 맞춰 에이전트가 골랐다. 사용자가 직접 누른 「지금 검수」는 막을 까닭이 없다.
+  - 다시 볼 때: 급한 보고가 다음 시각까지 기다려 늦거나, 검수에 쓰는 토큰이 부담이 될 때.
+  - 출처: 사용자 결정 12/27 · 12/28
 - **검수 대화가 받을 보고를 카드로 묻고, 사용자가 누르면 받는다. 사용자 결정 「피드백을 검수한 대화는 사용자가 허락하면 피드백을 올릴 수 있어야할 것 같아」.** (2026-12-27)
   - 까닭: 사용자가 검수 대화에서 받을 보고를 정해도, 피드백 화면에서 하나씩 다시 눌러야 했다. 대화의 말만 듣고 에이전트가 바로 받는 안은 버렸다. 잘못 알아들은 보고까지 피드백이 될 수 있다.
   - 다시 볼 때: 카드를 한 번 더 누르는 것이 번거롭다고 사용자가 말할 때.
@@ -118,19 +119,19 @@ code:
   - The list has only the id, the problem, the state, the verdict, the criterion number and the merge target. The evidence, the screening reasons and the user's notes come for one report, when its `id` is given (12/27).
 - **Form:** area, type, what (one sentence), evidence (one or more of steps to reproduce, a measured value, a picture, a tool record; a numbered list), importance (high, medium, low) and urgency (now, this week, some time) are required; impact, proposal, related files and screen part are optional. The app refuses a report with a missing field. The app adds the conversation, agent and time, and the conversation's model (12/2, conversations inside the app only). Text uses short plain sentences, one fact each, with the names on the screen (ASD-STE100).
 - **Pictures and mockups:** an app-fix conversation attaches pictures or mockups from `mockups/` of its work folder (a `pnpm shots` picture copied there too), and the user sees them large in the report.
-- **Screening:** a "Feedback screening" conversation, not the one that reported, looks at them together. The app opens it once a day at 22:00, or when 8 unscreened reports wait, and not when nothing waits.
+- **Screening:** a "Feedback screening" conversation, not the one that reported, looks at them together. The app opens it at an interval counted from the end of the sleep hours (12/28). At first the sleep hours are 00:00 to 11:00 and the interval is 6 hours, so it opens at 11:00, 17:00 and 23:00. It skips a time when no report waits, and a report that comes later waits for the next time.
   - It filters by the proposal criteria above. Failing ① or ④ is a drop. ② is checked at first hand: no evidence is a drop, and evidence it could not check is a hold. Failing ③ is a merge (the app puts the list of open pull requests in the screening text). Failing ⑤ lowers the importance or is a drop.
   - The screening reads the waiting reports 30 at a time, the oldest first. When more wait, it judges those and reads again. What it held is left to the next screening.
   - Verdicts from before 12/25 were written with the old criterion numbers; the app shows them as the current numbers.
   - Each verdict leaves its reasons as a numbered list in the report's Screening row.
   - The number of raised reports has no limit (12/28). Every report that meets the criteria is raised, and none is held because of the number. The next screening also reads again the reports that were held earlier because of the number, and can raise them.
   - The conversation kind "Feedback screening" is read only, and its account, model and effort follow Conversation defaults (12/26).
-  - Cost and failure: the app opens at most three a day by itself. Agent proposal screening in Settings › Agents › Permissions and automation sets this number: off, 1, 2, 3, 5 or 10 (12/27). When a server is set, only the server opens them by itself, with the server's value; never two at once; one opened by the waiting count only an hour after the previous; an hour's pause after one ends in an error. When another computer is the server, this one does not open it by itself.
-  - Only one computer opens the automatic screening (12/27), also when no server is set. Before opening, it writes a claim to `feedback/handoff.yaml` in the personal repository and pushes it. It opens in the next round 10 minutes later if it still holds the claim, so the 22:00 screening can open about 20 minutes late.
+  - Cost and failure: the app opens one screening by itself at each screening time. Agent proposal screening in Settings › Agents › Permissions and automation sets the interval: off, or 2, 3, 4, 6, 8, 12 or 24 hours. Screening sleep hours below it sets the hours when none opens (12/28). When they start and end at the same time, there are no sleep hours. Of the earlier number of screenings a day, only off is kept; other numbers are read as the first values. When a server is set, only the server opens them by itself, with the server's values. Two never run at once. After one ends in an error there is an hour's pause, and that computer opens the next one at the next screening time. When another computer is the server, this one does not open it by itself.
+  - Only one computer opens the automatic screening (12/27), also when no server is set. Before opening, it writes a claim to `feedback/handoff.yaml` in the personal repository and pushes it. It opens in the next round 10 minutes later if it still holds the claim, so a screening can open about 20 minutes after its time. A computer that was off at that time opens it once it is on, unless the sleep hours have started.
     - A screening that ends in an error releases the claim at once. When the computer goes off, the claim ends within three hours. Then another computer takes over. While the personal repository cannot be reached, no screening opens by itself. Without a personal repository, it opens at once without a claim.
-    - The daily number and the pauses count screenings of other computers too. They are known from the recorded verdicts, so another computer cannot count a screening that left no verdict.
+    - None opens when another computer already screened after that time. Those screenings are known from the recorded verdicts, so another computer cannot count a screening that left no verdict.
     - "Screen now" opens at once even when another computer holds the claim.
-  - "Screen now" has no daily limit (12/27). It does not open only while a screening runs or when no report waits. A screening opened this way is marked in the conversation record and does not count toward the ones the app opens by itself. Screenings from before 12/27 have no mark and count as opened by the app. When automatic screening is off, the header shows "Automatic screening off" instead of "Next screening".
+  - "Screen now" has no daily limit (12/27). It does not open only while a screening runs or when no report waits. It also opens in the sleep hours. A screening opened this way counts as the one for that screening time, so the app opens the next one at the next time (12/28). When automatic screening is off, the header shows "Automatic screening off" instead of "Next screening".
 - **The user:** reads the reports the screening raised in the "Agent proposals" branch of the Feedback screen. "Accept · to feedback" adds one item of that type to the feedback file, left by "Agent"; from there it is ordinary feedback.
   - On accepting, the app first gets the new answers from GitHub. If another computer already accepted the report, it makes no new feedback and links the first one. If the new answers could not be merged on this computer, it says the report is already accepted. If GitHub cannot be reached, it accepts from this computer's records alone (12/27).
   - Reports can also be accepted in the screening conversation (12/27). When the user says which reports to accept, that conversation opens the card "Accept as feedback?" with `feedback_accept`. The card lists the reports, all selected, and the user can leave some out. "Accept n" turns the selected reports into feedback at once. Nothing is accepted before the press.
@@ -178,10 +179,10 @@ code:
   - Why: a limit on the number stops proposals whether they are useful or not. Filtering is the job of the screening.
   - Revisit when: the screening drops far more reports than it raises, or reports pile up waiting for screening.
   - Source: user decision 12/25
-- **Remove the daily limit from "Screen now" and keep three a day only for the screenings the app opens by itself; that number can be changed in Settings. The user's decision: go with the recommendation, and make the number of screenings changeable in Settings.** (2026-12-27)
-  - Why: there is no reason to stop what the user pressed. The limit on automatic screenings keeps tokens from being spent on and on. Two options were rejected. Counting "Screen now" in the same three a day (the earlier behavior) let screenings opened by hand use up the automatic ones, and after three the button did not open one. A "no limit" choice for automatic screening would remove the limit on tokens.
-  - Revisit when: the tokens spent through "Screen now" become a burden, or reports pile up even at ten a day.
-  - Source: user decision 12/27
+- **The app opens a screening at an interval counted from the end of the sleep hours, and both are picked in Settings. This replaces the number of screenings a day set on 12/27 and opening when 8 reports wait. "Screen now" still has no daily limit, as decided on 12/27. The user's decision: screen regularly, at 11:00, 17:00 and 23:00, and set sleep hours and an interval.** (2026-12-28)
+  - Why: nobody could tell when a screening opened by the waiting count would come. With set times the user knows when to look at the results. The shortest interval (2 hours) and the sleep hours keep tokens in check. The agent picked the first sleep hours, 00:00 to 11:00, to match the three times the user named. There is no reason to stop "Screen now", which the user presses.
+  - Revisit when: urgent reports wait too long for the next time, or the tokens spent on screening become a burden.
+  - Source: user decisions 12/27 and 12/28
 - **The screening conversation asks with a card which reports to accept, and the user's press accepts them. The user's decision: a conversation that screened feedback should be able to file it when the user allows it.** (2026-12-27)
   - Why: even after the user chose reports in the screening conversation, they had to press each one again on the Feedback screen. Letting the agent accept straight from the user's words was rejected: a report it misunderstood could become feedback.
   - Revisit when: the user finds the extra press on the card a burden.

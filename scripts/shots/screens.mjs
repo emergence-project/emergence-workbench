@@ -129,6 +129,8 @@ export const DEFAULT_SCREENS = [
   ['knowledge-edit', '#/library/t/planargraph', '개념노트 편집기', '고치기'],
   // 노트 옮기기 (12/28 안 B): ⋯ › 「옮기기…」에서 업무 프로젝트를 고른 모습. 다른 프로젝트에 있는 링크를 고칠 노트와 함께 옮기는 것이 보여야 한다
   ['knowledge-move', '#/library/t/planargraph', '[data-ui="옮기면 바뀌는 것"] .mv-place', ['[data-ui="개념노트"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"]:has(:text-matches("센서|sensor", "i"))']],
+  // 반대로 연구노트를 지식 라이브러리로 (12/28): 맨 위 「지금 → 옮긴 뒤」가 두 방향 모두 읽혀야 한다
+  ['note-move', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="옮기면 바뀌는 것"] .mv-sec', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"][data-ui-item="s:"]']],
   // 아직 없는 개념노트 (11/30 결정 2 B): 예제 Discharging method가 링크한 [[Planar map coloring]]. 제목 · 「아직 없는 노트」 · 가리키는 곳 · 만들기 · 비슷한 노트 (다크는 --theme dark로)
   ['knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 개념노트 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 개념노트만의 절(다크), 연필을 켜 확인 고르기 · 잠그기가 열린 모습. 앞 화면(knowledge-edit)의 편집기가 남지 않게 다른 주소 뒤에
@@ -140,6 +142,8 @@ export const DEFAULT_SCREENS = [
   ['knowledge-suggestion-pane', '#/library/t/graphcoloring', '제안 표시', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '제안 표시']],
   // 보고 있는 제안 하나만 펼치고 나머지는 제목 한 줄 (12/28): 끝의 성질 제안을 눌러 펼친 모습
   ['knowledge-suggestion-parts', '#/library/t/graphcoloring', '접힌 제안', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '[data-ui="접힌 제안"][data-ui-item="Greedy bound"]']],
+  // 에이전트가 답을 쓰는 동안 본문에서 직접 고친 글 (12/28): 「저장하고 승인」이 켜져 있고 답을 볼 곳을 알린다 (shots.mjs가 글을 더 적는다)
+  ['knowledge-suggestion-answering', '#/library/t/graphcoloring', '본문에서 수정', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '고치기 버튼']],
   ['knowledge-suggestion-review', '#/review', '제안'],
   ['knowledge-suggestion-check', '#/library', '점검 줄'],
   // 공부 (11/10, 안 A): 지식 사이드바의 「공부」 아래 책 · 강의 하나, 그 고치기 창
@@ -206,6 +210,8 @@ export const DEFAULT_SCREENS = [
   ['agent-restarted', '#/agent/{done}', '끊긴 명령'],
   // 한도에 걸려 다른 에이전트에 넘긴 대화 (명세 137): 넘김 상태 · 이어서 하는 대화 링크 · 묻지 않고 남겨 둔 카드 (shots.mjs)
   ['agent-handed', '#/agent/{done}', '넘겨받은 대화로', '이 대화 칸 버튼'],
+  // 피드백에서 시작한 대화의 기본정보 (12/28 피드백): 「연 곳」에 그 피드백의 기호와 제목. 앱 고치기 대화의 응답만 바꾼다 (shots.mjs)
+  ['agent-origin-feedback', '#/agent/{appchat}', '연 곳 열기', '이 대화 칸 버튼'],
   // 노트를 고치고 끝난 대화와 바뀐 곳 패널 (#232). 오른쪽 사이드바 머리줄의 변경사항 단추를 눌러 연다 (11/23, 11/29 머리줄)
   ['agent-changes', '#/agent/{done}', '바뀐 곳', '변경사항 칸 버튼'],
   // 덮어쓴 파일 (12/26): 앱이 남긴 사본 둘(write-copies.mjs)과 하나를 복원한 뒤(되돌리기 알림 · 「복원 전」 줄)
@@ -366,6 +372,8 @@ export const DEFAULT_SCREENS = [
   // 기록 칸에서 @를 친 목록 (12/27): 에이전트 | 글에 넣을 링크
   ['note-select-at', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '붙이기 메뉴'],
   ['note-select-record', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '부를 에이전트'],
+  // 오른쪽 사이드바를 가장 좁게 했을 때의 첨부 타일 (12/28 피드백): 입력란 안에서 줄어든다
+  ['note-select-narrow', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="첨부 칩"].has-note'],
   // 이름표가 붙은 제목에 단 기록 (12/28): 노란 표시는 그 제목에만 있다 (shots.mjs가 기록을 넣는다)
   ['note-heading-record', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-record-id="c-20261228-2128"]'],
   // 프로젝트의 대화에서 고른 글의 「기록」 칸 (12/26): 색 동그라미가 없다 (shots.mjs가 마지막 답을 끌어 고른다)
@@ -419,6 +427,8 @@ export const DEFAULT_SCREENS = [
   ['agent-codex-context', '#/agent/{done}', '컨텍스트 막대', '+이 대화 칸 버튼'],
   // Codex 대화의 /usage 카드 (12/28): Codex 계정의 요금제 · 한도 · 「이 대화」. 예제에는 Codex 로그인이 없어 shots.mjs가 카드를 더한다
   ['agent-codex-usage', '#/agent/{done}', '[data-ui="사용량"]:has-text("Codex")'],
+  // Codex 대화를 다시 열 때의 모델 경고 (12/28 피드백): 답변과 따로 옅은 한 줄. shots.mjs가 그 줄을 더한다
+  ['agent-codex-notice', '#/agent/{done}', '에이전트 프로그램 알림'],
   ['agent-central-more', '#/agent/{central}', '토론 기록 칸 버튼', '토론 기록 칸 버튼'],
   // 중앙 대화 머리줄 ⋯ (12/1 사용자 결정): 보관 대신 「새로 시작」 하나 (제목 바꾸기 · 새로 시작 · 삭제)
   ['agent-central-menu', '#/agent/{central}', '대화 더 보기 항목', '대화 더 보기'],
@@ -711,7 +721,7 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-list', '#/settings/agents/permissions', '대화 에이전트 묶음'],
   // 자동 검토 줄: 검토자 ▾ + 스위치. 예제 맥에는 Codex · Gemini가 없어 「검토할 다른 에이전트가 없어 나에게 묻습니다」
   ['settings-agent-auto-review', '#/settings/agents/permissions', '자동 검토'],
-  // 앱 피드백 묶음의 맨 아래 줄: 제안 검수를 하루에 저절로 여는 횟수 (12/27)
+  // 앱 피드백 묶음의 맨 아래 두 줄: 제안 검수의 반복주기와 검수 시각, 수면시간 (12/28)
   ['settings-agent-screens', '#/settings/agents/permissions', '에이전트 제안 검수'],
   // 앱이 정하는 값 (12/2): 동시 실행 수 「자동 (최대 3)」 · 자동 압축 기준 167k(처음 값)
   ['settings-agent-limits', '#/settings/agents/permissions', '앱이 정하는 값'],

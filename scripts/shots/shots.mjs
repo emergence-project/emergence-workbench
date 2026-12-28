@@ -34,7 +34,7 @@ import { showCloud } from './cloud-chat.mjs'
 import { emptyTurnLists, failTurnLists, unreadProblem, unreadRefusal } from './turns-empty.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
-const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion-pane', 'knowledge-suggestion-parts', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
+const CONCEPT_SUGGESTION_SHOTS = ['knowledge-suggestion-pane', 'knowledge-suggestion-parts', 'knowledge-suggestion-answering', 'knowledge-suggestion-review', 'knowledge-suggestion-check']
 const conceptSuggestions = (lang) => JSON.parse(fs.readFileSync(new URL(`../../fixtures/${lang === 'en' ? 'en/' : ''}knowledge/agent-suggestions.json`, import.meta.url), 'utf8'))
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
@@ -321,6 +321,7 @@ try {
       })
     }
     // 앞 그림에서 고른 글 · 열린 칸이 남지 않게 새로 연다 (고른 글 위를 다시 끌면 글 옮기기가 된다)
+    if (name === 'note-select-narrow') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-right-width', '200')) }
     if (name.startsWith('note-select')) await page.goto('about:blank')
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게
     if (name === 'project-layout' || name === 'project-layout-drag') await page.goto('about:blank')
@@ -720,6 +721,7 @@ try {
       })
     }
     if (name === 'agent-handed' && done) await showHanded(page, done)
+    if (name === 'agent-origin-feedback' && appchat) await showFromFeedback(page, appchat)
     if ((name === 'agent-ask-dock' || name === 'agent-ask-protected') && done) {
       // 입력란 위 답할 카드 (11/30 시안 2절 안 A): 끝난 대화에 답할 허락 카드 3개(긴 명령 하나)가 있는 것처럼 대화 응답만 바꾼다. protected는 보호 경로 카드 하나 (12/27)
       await page.goto('about:blank') // 바로 앞 agent-background와 같은 주소라 새 문서로 열어야 대화를 다시 받는다
@@ -1005,7 +1007,8 @@ try {
         if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(central)}`)) return route.fallback()
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
-        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...more] } } : body })
+        // cutCompacts: 잘린 앞줄에 있던 압축 셋까지 세어 「압축 5번」 (12/28 피드백 「요약 횟수」)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, cutCompacts: 3, items: [...body.chat.items, ...more] } } : body })
       })
     }
     if ((name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key') && central) {
@@ -1025,12 +1028,12 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, { ...item, at: new Date().toISOString() }] } } : body })
       })
     }
-    if (name.startsWith('agent-central-info')) {
-      // 참가자의 모델 알약 (12/26): 예제에는 Codex가 없어 모델 목록만 실제와 같은 꼴로 준다
+    if (name.startsWith('agent-central-info') || name === 'agent-codex-notice') {
+      // 참가자 · 고른 모델의 알약 (12/26): 예제에는 Codex가 없어 모델 목록만 실제와 같은 꼴로 준다
       await page.goto('about:blank')
       await page.route(/\/api\/agent-chats\/models\?agent=codex/, (route) => route.fulfill({ json: { models: [{ value: 'default', name: '기본 모델', desc: '', resolved: 'gpt-6.3-astra[high]' }, ...['low', 'medium', 'high'].map((d) => ({ value: `gpt-6.3-astra[${d}]`, name: `GPT-6.3 Astra (${d})`, desc: '' }))] } }))
     }
-    if ((name === 'agent-codex-context' || name === 'agent-codex-usage') && done) {
+    if ((name === 'agent-codex-context' || name === 'agent-codex-usage' || name === 'agent-codex-notice') && done) {
       // Codex 대화 (12/2): ACP가 알려 주는 쓴 양 · 창만 있고 항목별 몫 · 압축 선 · 압축 기록이 없다. 같은 대화를 그렇게 바꿔 보인다
       await page.goto('about:blank')
       await page.route(/\/api\/agent-chats\//, async (route) => {
@@ -1046,7 +1049,13 @@ try {
             { name: en ? 'Second account' : '둘째 계정', roles: [] },
           ] })
         }
-        return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, agent: 'codex', isolated: true, model: 'default', items } } : body })
+        if (items && name === 'agent-codex-notice') {
+          // 마지막 지시 바로 뒤: 다시 열 때의 경고 (서버 agentAcp.ts가 내는 글과 같은 꼴)
+          items.splice(0, items.length, ...items.filter((x) => !['side', 'usage', 'review'].includes(x.kind))) // 답 아래의 카드에 밀려 그 줄이 화면 밖으로 나가지 않게
+          const last = items.findLastIndex((x) => x.kind === 'user')
+          items.splice(last + 1, 0, { kind: 'notice', at: items[last].at, text: `This session was recorded with model \`gpt-6.3-astra\` but is resuming with \`gpt-6.1-sol\`.\n${options.lang === 'en' ? 'The selected model was applied after that. Answering model' : '그 뒤 고른 모델을 적용했습니다. 답하는 모델'}: gpt-6.3-astra[high]` })
+        }
+        return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, agent: 'codex', isolated: true, model: name === 'agent-codex-notice' ? 'gpt-6.3-astra[high]' : 'default', items } } : body })
       })
     }
     // 설정 › LaTeX 「TeX」 절 · 서식 설정의 묻는 줄 · 계정 › TeX 줄 (명세 84, 12/12 고친 시안): TeX 상태와 설치된 목록은 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
@@ -1156,7 +1165,9 @@ try {
     if (CONCEPT_SUGGESTION_SHOTS.includes(name)) {
       // 개념노트의 내 문단에 대한 제안 (12/1): 지식의 에이전트 고침 목록을 예제 제안 하나가 든 답으로 가로챈다
       await page.goto('about:blank')
-      await page.route(/\/api\/agent-edits\?scope=library$/, (route) => route.fulfill({ json: { reviews: [], attempts: [], ...conceptSuggestions(options.lang) } }))
+      const held = conceptSuggestions(options.lang)
+      if (name === 'knowledge-suggestion-answering') held.suggestions = held.suggestions.map((s) => ({ ...s, revising: true, reviseChat: { id: 'chat-made-it', rid: 'library' } }))
+      await page.route(/\/api\/agent-edits\?scope=library$/, (route) => route.fulfill({ json: { reviews: [], attempts: [], ...held } }))
     }
     if (name.startsWith('agent-library-') && kidplan) {
       // 예제에는 라이브러리 대화도 GitHub에 이어진 라이브러리도 없다: 대화의 자리를 라이브러리로, 라이브러리 답을 올리지 않은 커밋 · 갈라짐으로 바꾼다
@@ -1244,6 +1255,7 @@ try {
     if (name.startsWith('chat-older')) await page.locator('[data-ui="대화 줄들"]').first().evaluate((el) => { el.scrollTop = 0 }).catch(() => {})
     if (name === 'chat-find') await page.locator('[data-ui="대화 찾기"]').first().fill(options.lang === 'en' ? 'five color' : '다섯 색', { timeout: 10_000 }).then(() => page.locator('[data-ui="찾은 줄"]').first().waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 글에서 찾은 줄이 없음`))
     // 앱 문서의 편집기: 고친 줄이 사이드바의 「수정 검토」에 보이는 모습 (12/27)
+    if (name === 'knowledge-suggestion-answering') await page.locator('[data-ui="본문에서 수정"] .cm-content').first().press('ControlOrMeta+End').then(() => page.keyboard.type(options.lang === 'en' ? ' My words.' : ' 내가 더한 글.')).catch(() => problems.push(`${name}: 본문에 적지 못함`))
     if (name === 'docs-spec-whole' || name === 'docs-spec-edit') await page.locator('.cn-edit .cm-content').filter({ visible: true }).first().press('End').then(() => page.keyboard.type(options.lang === 'en' ? ' Added words.' : ' 더한 말.')).catch(() => problems.push(`${name}: 편집기에 적지 못함`))
     // 질문 카드: 직접 쓴 답이 있어 「보내기」가 켜진 모습
     if (name === 'agent-ask-question') await page.locator('[data-ui="질문 카드"] textarea').first().fill(options.lang === 'en' ? 'Leave it in both places' : '두 곳에 모두 남겨 주세요', { timeout: 10_000 }).catch(() => problems.push(`${name}: 직접 쓰기 칸에 적지 못함`))
@@ -1309,6 +1321,14 @@ try {
       await page.keyboard.type('. 필요하면 어느 단계에서 쓰이는지도 알려 줘')
       await page.mouse.move(0, 0)
     })().catch(() => problems.push(`${name}: 붙인 칩을 펼치지 못함`))
+    // 가장 좁은 오른쪽 사이드바 (12/28): 첨부 타일이 입력란 안에 남는다
+    if (name === 'note-select-narrow') await (async () => {
+      await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 })
+      await page.locator('[data-ui="고른 글 첨부 칸"] textarea').fill('이 가정이 꼭 필요한지 봐 줘')
+      await page.locator('[data-ui="첨부하기"]').click({ timeout: 10_000 })
+      await page.locator('[data-ui="첨부 칩"].has-note').filter({ visible: true }).first().waitFor({ timeout: 10_000 })
+      await page.mouse.move(0, 0)
+    })().catch((e) => problems.push(`${name}: 좁은 사이드바에 첨부하지 못함 (${e.message})`))
     if (name === 'note-select-at') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.mouse.move(0, 0)).then(() => page.keyboard.type('@')).then(() => page.locator('[data-ui="붙이기 메뉴"] [role="group"]').nth(1).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: @ 목록의 두 묶음이 뜨지 않음`))
     // 앞 화면이 적던 @가 남아 있으니 지우고 적는다
     if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.locator('[data-ui="고른 글 기록 칸"] textarea').fill('')).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))
@@ -1539,6 +1559,11 @@ try {
       await page.locator('[data-ui="방 관리 사람"][data-ui-item="Codex"] [data-ui="방 사람 권한"]').hover({ timeout: 10_000 }).catch(() => problems.push(`${name}: 권한 알약에 마우스를 올리지 못함`))
       await page.locator('.tip-layer').filter({ visible: true }).waitFor({ timeout: 5_000 }).catch(() => problems.push(`${name}: 툴팁이 뜨지 않음`))
     }
+    // 넣기 전 논문의 옅은 도구에 마우스를 올린 모습 (12/28): 쓸 수 없는 까닭이 툴팁으로 보인다
+    if (name === 'paper-read') {
+      await page.locator('[data-ui="PDF 도구 막대"] [data-ui="코멘트 단추"][aria-disabled="true"]').hover({ timeout: 10_000 }).catch(() => problems.push(`${name}: 옅은 「기록」에 마우스를 올리지 못함`))
+      await page.locator('.tip-layer').filter({ visible: true }).waitFor({ timeout: 5_000 }).catch(() => problems.push(`${name}: 툴팁이 뜨지 않음`))
+    }
     if (name === 'subjects-papers-cards-phone' && await page.evaluate(() => [...document.querySelectorAll('.pl-cards, .pl-cards *')].some((el) => el.getBoundingClientRect().right > window.innerWidth + 1))) problems.push(`${name}: 카드나 칩이 옆으로 넘친다`)
     for (const at of await bareIcons(page)) problems.push(`${name}: 아이콘이 선 없이 검게 채워짐 (${at}의 svg에 fill · stroke가 없음)`)
     await page.screenshot({ path: path.join(out, `${name}.png`) })
@@ -1684,7 +1709,7 @@ try {
     if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name.startsWith('agent-guide-card') || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('agent-cloud-') || name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name.startsWith('agent-library-') || name === 'agent-jobs' ||name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name.startsWith('agent-library-') || name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-origin-feedback' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo' || name === 'note-heading-record') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
@@ -1702,6 +1727,13 @@ try {
     // 누른 승인을 되돌린다 (뒤 화면의 피드백이 예제 그대로이게)
     if (name === 'feedback-partly-approved') await fetch(`${base}api/feedback/review`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: '2026-10-04 09:45 홈 › 최근 파일', verdict: null }) })
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }
+    // 좁힌 폭은 기억된다: 뒤 화면이 처음 폭으로 찍히게 잊고, 붙인 것도 뺀다
+    if (name === 'note-select-narrow') {
+      const x = page.locator('[data-ui="첨부 칩"].has-note .ac-thumb-x').filter({ visible: true })
+      for (let i = 0; i < 5 && await x.count(); i++) await x.first().click({ timeout: 5_000 }).catch(() => problems.push(`${name}: 첨부를 빼지 못함`))
+      await page.evaluate(() => localStorage.removeItem('rw-right-width'))
+      await page.goto('about:blank')
+    }
     if (name === 'agent-drop') await page.evaluate(() => window.dispatchEvent(new Event('dragend')))
     // 붙인 그림이 새 대화 초안으로 남아 뒤 화면에 찍히지 않게 뺀다
     if (name === 'agent-file-chip') for (let i = 0; i < 2; i++) await page.locator('[data-ui="첨부 칩"] .ac-thumb-x').filter({ visible: true }).first().click({ timeout: 5_000 }).catch(() => problems.push(`${name}: 파일을 빼지 못함`))
@@ -1821,6 +1853,18 @@ async function firstPageDrawn(page) {
     // A newly mounted or freshly sized canvas is still transparent; a white fill alone is not a page.
     return pixels?.some((alpha, i) => i % 4 === 3 && alpha > 0 && Math.min(pixels[i - 3] ?? 255, pixels[i - 2] ?? 255, pixels[i - 1] ?? 255) < 240)
   }, undefined, { timeout: 10_000, polling: 250 })
+}
+
+/** 피드백 대화의 기본정보 (12/28): 예제 앱 고치기 대화의 응답에 맡은 피드백(예제의 항목)과 중앙을 더한다. 연 곳은 피드백 하나만 보인다 */
+async function showFromFeedback(page, id) {
+  await page.goto('about:blank')
+  await page.route(/\/api\/agent-chats\//, async (route) => {
+    const url = new URL(route.request().url())
+    if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(id)}`)) return route.fallback()
+    const res = await route.fetch()
+    const body = await res.json().catch(() => null)
+    return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, feedback: '2026-10-04 14:30 홈 › 프로젝트 카드', parent: 'shot-central' } } : body })
+  })
 }
 
 /** 다른 에이전트에 넘긴 대화 (명세 137): 묻지 않고 남겨 둔 카드 · 넘긴 줄 · 상태. 끝난 대화의 응답만 바꾼다 */

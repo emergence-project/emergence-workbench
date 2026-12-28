@@ -57,6 +57,17 @@ describe('개념노트의 새 글은 단위마다 제안 하나', () => {
     expect(body().trim()).toBe(P.join('\n\n'))
   })
 
+  it('답을 쓰는 사이 고친 글로 승인한 뒤 같은 성질이 늦게 와도 본문은 그대로이고 제안으로만 남는다 (12/28)', async () => {
+    await fill()
+    const [s] = await list(), mine = '1. **Monotone.** My words.\n\n**Proof.** pa ∎'
+    expect(await take(s!.id, { text: `## Properties\n\n${mine}`, seen: s!.after })).toBe(200)
+    const saved = read()
+    expect(saved).toContain(mine)
+    expect(await write([{ old: mine, new: `${mine}\n\n1. **Monotone.** Late.\n\n**Proof.** late ∎` }])).toMatchObject({ suggested: 1 })
+    expect(await write([{ old: 'My words.', new: 'Late words.' }])).toMatchObject({ suggested: 1 })
+    expect(read()).toBe(saved)
+  })
+
   it('나눠 보내도 앞의 제안이 남고, 같은 이름을 다시 보내면 갈음한다', async () => {
     for (const p of P) await write([{ old: '## Properties', new: `## Properties\n\n${p}` }])
     expect((await list()).map((s) => s.after.slice('## Properties\n\n'.length))).toEqual(P)
@@ -98,5 +109,25 @@ describe('개념노트의 새 글은 단위마다 제안 하나', () => {
     expect(all).toHaveLength(3)
     for (const s of [...all].reverse()) expect(await take(s.id)).toBe(200)
     expect(body().trim()).toBe('## Motivation\n\nWhy.\n\n## Definition\n\nOld.\n\n## Examples\n\n**Example 1.** x\n\n**Example 2.** y')
+  })
+
+  // 정보 조각은 파일에 없는 글이라 새 문단을 붙일 자리가 아니다 (12/28 피드백 「수정 검토 › 제안 › 승인 (개념노트)」)
+  describe.each(['잠긴 노트', '확인하지 않은 노트'])('첫 문단 앞의 새 문단도 승인된다 (%s)', (kind) => {
+    const locked = kind === '잠긴 노트', head = locked ? HEAD.replace('\n---\n', '\nlocked: true\n---\n') : HEAD
+    it.each([
+      ['새 문단만', 'First.\n\nSecond.\n', 'First.', 'New.\n\nFirst.'],
+      ['새 문단 둘과 첫 문단의 고침', 'First words here.\n\nSecond.\n', 'First words here.', 'New.\n\nMore.\n\nFirst words here now.'],
+      ['첫 문단을 다른 글 둘로 바꿈', 'First.\n\nSecond.\n', 'First.', 'Alpha beta gamma\n\nDelta epsilon zeta'],
+      ['문단 하나뿐인 본문을 다른 글 둘로 바꿈', 'First.\n', 'First.', 'Alpha beta gamma\n\nDelta epsilon zeta'],
+      ['첫 문단과 같은 글이 또 있음', 'Same.\n\nSame.\n\nLast.\n', 'Same.\n\nSame.\n\nLast.', 'New.\n\nSame.\n\nSame.\n\nLast.'],
+    ])('%s', async (_, text, old, next) => {
+      fs.writeFileSync(file, head + text)
+      expect((await write([{ old, new: next }])).suggested).toBeGreaterThan(0)
+      expect(read()).toBe(head + text)
+      expect((await list()).filter((s) => s.before.includes('concept-info') || s.after.includes('concept-info'))).toEqual([])
+      if (locked) fs.writeFileSync(file, HEAD + text)
+      for (let s = (await list())[0]; s; s = (await list())[0]) expect(await take(s.id)).toBe(200)
+      expect(body().trim()).toBe(text.replace(old, next).trim())
+    })
   })
 })

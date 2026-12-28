@@ -4,6 +4,7 @@
 // 대화가 맡을 시간(until)과 보낸 의견(text)도 함께 남아, 다시 켠 뒤에도 그 시간이 지나면 맡음이 풀린다 (12/8 #928).
 import fs from 'node:fs'
 import path from 'node:path'
+import type { Landed } from './agentSuggestLanded.js'
 import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
 
@@ -42,6 +43,8 @@ const chatOf = (v: unknown): InChat | undefined => {
 export class ReviseState {
   readonly revising: SavedMap<Revising>
   readonly failed: SavedMap<ReviseFailure>
+  /** 다시 쓰는 사이 승인해 노트에 들어간 새 문단 (승인한 제안의 id, agentSuggestLanded.ts). 그 대화의 차례가 끝나면 지운다 */
+  readonly landed: SavedMap<Landed>
   private loading = true
 
   /** file = 남길 파일, live = 지금 있는 제안 id (없어진 제안의 줄은 읽을 때 버린다) */
@@ -49,6 +52,7 @@ export class ReviseState {
     const save = () => { if (!this.loading) this.save() }
     this.revising = new SavedMap(save)
     this.failed = new SavedMap(save)
+    this.landed = new SavedMap(save)
     let raw: Record<string, unknown> = {}
     try { raw = rec(JSON.parse(fs.readFileSync(file, 'utf8'))) } catch { /* 없거나 깨졌으면 빈 상태로 시작한다: 잃는 것은 카드의 알림 글뿐이다 */ }
     let dropped = false
@@ -66,6 +70,10 @@ export class ReviseState {
         ...(typeof o.prompt === 'string' && { prompt: o.prompt }), ...(typeof o.line === 'string' && { line: o.line }), ...(o.picked === true && { picked: true as const }), ...(typeof o.memo === 'string' && { memo: o.memo }), ...(typeof o.before === 'number' && { before: o.before }) })
       else { this.failed.load(id, { why: RESTART_WHY() }); dropped = true } // 한 번짜리 실행은 앱과 함께 끝났다
     }
+    for (const [id, v] of Object.entries(rec(raw.landed))) {
+      const { key, chat, before, text, used } = rec(v)
+      if (typeof key === 'string' && typeof chat === 'string' && typeof before === 'string' && typeof text === 'string' && text) this.landed.load(id, { key, chat, before, text, ...(used === true && { used }) })
+    }
     this.loading = false
     if (dropped) this.save()
   }
@@ -76,9 +84,9 @@ export class ReviseState {
   }
 
   private save(): void {
-    const data = { revising: Object.fromEntries(this.revising), failed: Object.fromEntries(this.failed) }
+    const data = { revising: Object.fromEntries(this.revising), failed: Object.fromEntries(this.failed), ...(this.landed.size && { landed: Object.fromEntries(this.landed) }) }
     try {
-      if (!this.revising.size && !this.failed.size) { fs.rmSync(this.file, { force: true }); return }
+      if (!this.revising.size && !this.failed.size && !this.landed.size) { fs.rmSync(this.file, { force: true }); return }
       fs.mkdirSync(path.dirname(this.file), { recursive: true })
       writeAtomic(this.file, `${JSON.stringify(data, null, 1)}\n`)
     } catch (e) { console.warn('[agent-edits] 다시 제안 상태를 남기지 못함', e) }

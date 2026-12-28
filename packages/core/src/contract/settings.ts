@@ -5,7 +5,7 @@
 import { z } from 'zod'
 import { UI_OPTIONS, type UiPatch, type UiSettings as UiSettingsType } from '../ui-settings.js'
 import { GRID_MAX_H, layoutCols, LAYOUT_WIDGETS, WIDGET_AMOUNTS, WIDGET_PERIODS, WIDGET_VIEWS, type LayoutKind } from '../home-layout.js'
-import { AGENT_PREF_KINDS, AGENT_ROLES, AGENT_TRUSTS, CHAT_PICK_MAX, COMPACT_PCTS, KIND_EFFORTS, FEEDBACK_HELPERS, FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_MODES, SCREENS_PER_DAY, SERVER_SYNCS, type AgentPrefKind, type AgentRole, type AgentTrust, type KindEffort, type KindRow } from '../agent-settings.js'
+import { AGENT_PREF_KINDS, AGENT_ROLES, AGENT_TRUSTS, CHAT_PICK_MAX, COMPACT_PCTS, KIND_EFFORTS, FEEDBACK_HELPERS, FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_MODES, SCREEN_EVERY, SERVER_SYNCS, type AgentPrefKind, type AgentRole, type AgentTrust, type KindEffort, type KindRow } from '../agent-settings.js'
 import { CHAT_ENVS, CONV_KINDS, type ChatEnv } from '../agent-kinds.js'
 import { SYNC_MODES } from '../sync-settings.js'
 
@@ -84,8 +84,10 @@ export const AgentSettings = z.object({
   feedback: z.enum(FEEDBACK_PICKS),
   merge: z.enum(FEEDBACK_MERGES),
   minutes: z.custom<number>((v) => (FEEDBACK_MINUTES as readonly unknown[]).includes(v), { message: 'Expected 10, 20, 30 or 60' }),
-  /** 에이전트 제안의 검수를 하루에 저절로 여는 최대 횟수 (12/27). 0 = 끔 */
-  screens: z.custom<number>((v) => SCREENS_PER_DAY.some((n) => n === v), { message: 'Expected 0, 1, 2, 3, 5 or 10' }),
+  /** 에이전트 제안의 검수를 저절로 여는 반복주기(시간, 0 = 끔)와, 열지 않는 수면시간 (12/28) */
+  screenEvery: z.custom<number>((v) => SCREEN_EVERY.some((n) => n === v), { message: 'Expected 0, 2, 3, 4, 6, 8, 12 or 24' }),
+  sleepFrom: z.custom<string>((v) => INSTRUCTION_HOURS.some((h) => h === v), { message: 'Expected HH:00' }),
+  sleepTo: z.custom<string>((v) => INSTRUCTION_HOURS.some((h) => h === v), { message: 'Expected HH:00' }),
   /** 피드백 돕기 (11/23): 서버가 넘칠 때 이 맥이 한 번에 맡는 수, 0 = 끔. 이 맥의 값 (서버로 보내지 않는다) */
   helper: z.custom<number>((v) => (FEEDBACK_HELPERS as readonly unknown[]).includes(v), { message: 'Expected 0 to 3' }),
   /** 에이전트마다 새 대화의 시작 권한 · 자동 허용 · 하는 일 (11/9) */

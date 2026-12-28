@@ -23,7 +23,7 @@ describe('바뀐 설정', () => {
   it('뜻이 정해진 값은 앞과 뒤를 적는다', () => {
     expect(texts({ sync: { pull: { mode: 'auto', every: 300 } }, ui: { theme: 'system' } }, { sync: { pull: { mode: 'manual', every: 300 } }, ui: { theme: 'dark' } })).toEqual(['받는 간격: 5분 → 수동', '테마: system → dark'])
     expect(texts({ sync: {} }, { sync: { pull: { mode: 'auto', every: 600 } }, multiDevice: true })).toEqual(['받는 간격: 기본값 → 10분', '여러 기기로 쓰기: 기본값 → 켬'])
-    expect(texts({ agents: { screens: 3 } }, { agents: { screens: 5 } })).toEqual(['하루 검수 횟수: 3 → 5'])
+    expect(texts({ agents: { screenEvery: 6, sleepFrom: '00:00' } }, { agents: { screenEvery: 0, sleepFrom: '02:00' } })).toEqual(['제안 검수 반복주기: 6시간 → 끔', '수면시간 시작: 00:00 → 02:00'])
   })
   it('이름 · 이메일 · 경로 · 주소 · 계정이 든 칸은 「바뀜」만 적는다', () => {
     const secret = { gitIdentity: { name: 'Kim', email: 'kim@example.org' }, library: '/Users/kim/lib', personalRepo: 'https://github.com/kim/x', people: [{ name: 'Kim' }], agents: { per: { claude: { account: 'kim-work' } } }, somethingNew: 'kim-secret-value' }

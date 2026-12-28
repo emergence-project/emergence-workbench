@@ -170,6 +170,12 @@ describe('chat_read', () => {
       expect(chatItemFull(chat({ items: [plan] }), 1)).toContain('계획 전문')
     })
 
+    it('에이전트 프로그램의 알림은 에이전트의 글과 다른 줄로, 경고면 그렇게 적는다 (12/28)', () => {
+      const out = chatDigest(chat({ items: [{ kind: 'notice', at: at(1), text: 'resuming with m0', warn: true }, { kind: 'notice', at: at(2), text: 'compacted' }] }), 10, NOW)
+      expect(out).toContain('notice from the agent program (warning): resuming with m0')
+      expect(out).toContain('notice from the agent program: compacted')
+    })
+
     it('before는 그 번호보다 앞의 항목을 last만큼 보인다', () => {
       const out = chatDigest(chat({ items }), 1, NOW, 4)
       expect(out).toContain('--- last 1 of 2 entries before #4 (1 older not shown)')
@@ -198,6 +204,26 @@ describe('chat_read', () => {
     expect(m).toContain('2026-12-01-1a2b3c4d')
     expect(m).not.toContain('ghp_')
     expect(maskSecrets('Authorization: Bearer abcdef0123456789xyz')).toBe('Authorization: Bearer <secret>')
+  })
+
+  it('비밀 가림은 토막 가운데의 이메일 · JWT · 이름 붙은 값도 가린다', () => {
+    const jwt = 'eyJhbGciOiJI.eyJzdWIiOiIx.c2ln'
+    expect(maskSecrets('a@b.com1x@c.com')).toBe('<email><email>')
+    expect(maskSecrets(`x-eyJ-${jwt}`)).toBe('x-<secret>')
+    expect(maskSecrets('eyJ-aaaaaaaa-AKIAABCDEFGHIJKLMNOP')).toBe('eyJ-aaaaaaaa-<secret>')
+    expect(maskSecrets('my-api_key="abcdef123456" b')).toBe('my-api_key="<secret>" b')
+    // 앞 값이 가릴 것이 아니어도 그 끝에 걸친 이름의 값은 가린다
+    expect(maskSecrets('token=abcdefghijkey = realsecret1234')).toBe('token=abcdefghijkey = <secret>')
+  })
+
+  it('비밀 가림의 시간은 띄어쓰기 없는 긴 글에서도 길이에 비례한다', () => {
+    // 길이의 제곱이면 토막마다 1초를 크게 넘는다(고치기 전 8천 자에 0.3초)
+    for (const part of ['a', 'a-', 'a.', 'a+', 'a@', 'eyJ-', 'eyJaaaaaaaa.', 'key=', 'token-', 'key:"', 'sk-', '-----BEGIN ', 'Bearer ']) {
+      const long = part.repeat(Math.ceil(200_000 / part.length))
+      const t = performance.now()
+      maskSecrets(long)
+      expect(performance.now() - t, part).toBeLessThan(1000)
+    }
   })
 
   it('도구는 GET /api/agent-chats/:id만 부르고, chat_list all은 모든 대화를 한 줄씩 (보관은 빼고)', async () => {

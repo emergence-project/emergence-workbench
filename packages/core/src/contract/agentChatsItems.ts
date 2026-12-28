@@ -272,6 +272,11 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * trust · from = 좁힌 뒤 · 전의 권한 이름, off = 꺼진 자동 허용 칸. 화면은 옅은 한 줄로
    */
   z.object({ kind: z.literal('narrowed'), at: z.string(), trust: z.enum(['read', 'ask', 'plan', 'edit', 'auto']), from: z.enum(['read', 'ask', 'plan', 'edit', 'auto']), off: z.array(z.enum(['read', 'run', 'web'])).optional() }).strict(),
+  /**
+   * 에이전트 프로그램의 알림 (12/28 피드백: 다시 열 때의 모델 경고가 답변 첫 줄에 붙었다): 답변 글이 아니라 옅은 한 줄. 서버 agentAcp.ts가 낸다.
+   * warn = 경고 (없으면 알려 주는 말)
+   */
+  z.object({ kind: z.literal('notice'), at: z.string(), text: z.string(), warn: z.literal(true).optional() }).strict(),
   /** 앞 내용을 요약해 이어 감 (Claude Code의 맥락 줄이기). auto = 맥락이 커져 저절로, before · after = 줄이기 전후 맥락 토큰 */
   z.object({ kind: z.literal('compact'), at: z.string(), auto: z.boolean(), before: z.number(), after: z.number().optional() }).strict(),
   /** 에이전트가 생각한 것의 요약 (Claude Code의 생각 보기, 접어서 보인다) */
@@ -330,6 +335,13 @@ export const Debate = z.object({
   q: z.string(), seats: z.array(DebateSeat), judge: DebateSeat, rounds: z.number().int().min(0).max(2), skip: z.boolean(),
   step: z.enum([...DEBATE_STAGES, 'done']), round: z.number().int(), central: z.string().optional(), by: z.enum(['user', 'host']), ended: z.string().optional(),
 }).strict()
+/** 대화를 처음 연 것 (12/28 피드백): user = 사용자가 화면에서, app = 앱이 저절로(맡긴 명세면 그 명세), chat = 프로젝트의 주 대화. 피드백 · 기록 · 중앙은 feedback · record · parent 칸이 말한다 */
+export const OpenedBy = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('user') }),
+  z.object({ kind: z.literal('app'), spec: z.string().optional() }),
+  z.object({ kind: z.literal('chat'), id: z.string(), title: z.string() }),
+])
+export type OpenedBy = z.infer<typeof OpenedBy>
 export const ChatRow = z.object({
   id: z.string(),
   rid: z.string(),
@@ -403,10 +415,12 @@ export const ChatRow = z.object({
   record: z.object({ target: z.string(), id: z.string() }).strict().optional(),
   /** 「수정 검토」의 댓글로 시작한 대화 (12/28): 이름 옆의 「댓글」 태그. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
   comment: z.boolean().optional(),
-  /** 에이전트 제안을 검수하는 대화 (12/2, 앱이 하루 한 번 · 대기 8건이면 연다. 읽기만, 대화 종류 「피드백 검수」) */
+  /** 에이전트 제안을 검수하는 대화 (12/2, 앱이 설정의 검수 시각마다 연다. 읽기만, 대화 종류 「피드백 검수」) */
   screen: z.boolean().optional(),
   /** 중앙 대화가 연 하위 대화면 중앙 대화 id, 중앙이 닫으며 남긴 결과 요약 (11/16) */
   parent: z.string().optional(),
+  /** 처음 연 것. 없으면 모른다 (12/28 전의 대화). 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  openedBy: OpenedBy.optional(),
   summary: z.string().optional(),
   /** 일하는 중이면 이번 차례를 연 내 지시의 시각 (기록의 「Claude가 답을 쓰는 중 · 0:18」) */
   since: z.string().optional(),
@@ -443,7 +457,7 @@ export const ChatRow = z.object({
 }).strict()
 
 /** always = 이 대화에서 늘 허락한 것(보일 이름), todos = 마지막 할 일 목록 */
-/** trimmed = 오래되어 잘린 앞 줄 수 (대화는 마지막 400줄만 둔다). older = 그 가운데 저장해 두어 펼쳐 볼 수 있는 줄 수 (12/26부터 잘린 것, GET /agent-chats/:id/older) */
+/** trimmed = 오래되어 잘린 앞 줄 수 (대화는 마지막 400줄만 둔다). older = 그 가운데 저장해 두어 펼쳐 볼 수 있는 줄 수 (12/26부터 잘린 것, GET /agent-chats/:id/older). cutCompacts = 잘린 앞줄에 있던 압축 수 (저장한 줄만): 전체 압축 횟수 = 이 수 + items의 압축 */
 /**
  * 대화의 백그라운드 일 하나 (11/30 피드백 「백그라운드 작업이 무엇인지 보이게」, 안 A): 하위 에이전트(Agent 도구) · 뒤에서 도는 명령 · 모니터.
  * 서버가 Claude Agent SDK의 task_started · task_updated · task_progress · task_notification · background_tasks_changed에서 만든다 (apps/server/src/agentJobs.ts).
@@ -465,7 +479,7 @@ export const ChatJob = z.object({
 }).strict()
 
 /** jobs = 백그라운드 일 (오른쪽 사이드바 작업 현황 「백그라운드 n」, 시작한 차례대로) */
-export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z.string()), todos: z.array(Todo), trimmed: z.number().optional(), older: z.number().optional(), jobs: z.array(ChatJob).optional(), checks: ChatChecks.optional() }).strict()
+export const Chat = ChatRow.extend({ items: z.array(ChatItem), always: z.array(z.string()), todos: z.array(Todo), trimmed: z.number().optional(), older: z.number().optional(), cutCompacts: z.number().optional(), jobs: z.array(ChatJob).optional(), checks: ChatChecks.optional() }).strict()
 
 /** GET /agent-chats?rid= */
 /** app = 이 맥에서 앱 고치기 대화를 열 수 있는지 (앱 저장소가 있을 때) */

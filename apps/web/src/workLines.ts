@@ -89,6 +89,8 @@ function itemLine(r: WorkRow, kids: ReadonlyMap<string, BoardKid>, held: BoardRo
   if (live.length) return { ...chatsLine(r.id, r.title, chats), ...base, late }
   if (held) return line(r.id, r.title, 'todo', { ...base, chats, late, now: waits })
   if (r.chats?.length) {
+    // 맡은 대화가 끝난 것을 알고 에이전트가 열어 둔 작업(서버가 걸지 않는다): 무엇을 기다리는지(지금)를 보인다. 아무도 일하지 않으니 진행 중이 아니다
+    if (!late && (chats.length || (r.now && r.chats.every((k) => k.gone)))) return line(r.id, r.title, r.stage === 'todo' ? 'todo' : 'stop', { ...base, chats, now: r.now ?? t('맡은 대화는 끝났고 남은 일이 있습니다', 'Its conversations ended, and work is left') })
     if (!chats.length) return r.chats.every((k) => k.gone) ? line(r.id, r.title, 'stop', { ...base, now: t('맡은 대화를 지웠습니다. 다시 맡겨야 합니다', 'Its conversation was deleted; hand it over again') }) : line(r.id, r.title, r.stage === 'todo' ? 'todo' : 'run', { ...base, late, now: r.now })
     if (chats.some((c) => c.row.pr && !kids.get(c.id)?.merged)) return line(r.id, r.title, 'stop', { ...base, chats, late, now: t('PR을 합치지 않고 대화를 닫았습니다', 'The conversation was closed without merging the pull request') })
     const who = whoName(self.who)

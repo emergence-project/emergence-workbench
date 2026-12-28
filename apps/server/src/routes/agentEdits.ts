@@ -16,6 +16,7 @@ import { repoRelative } from '../repoFiles.js'
 import { collectWrites, type FileWrite } from '../writeLog.js'
 import { addTalk, CLAIM_MIN, dropTalk, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
 import { lastSaid, OPINION_QUIET_MS, opinionChat, opinionMemo, opinionMessage, turnOver } from '../agentSuggestChat.js'
+import { landedOf, onLanded } from '../agentSuggestLanded.js'
 import { ReviseState, type Revising } from '../agentSuggestRevise.js'
 import { lineKeyOf } from '../agentChatsWithdraw.js'
 import { answeredBy, appendAnswer, askPrompt, claudeRunner, questionRunner } from '../ask.js'
@@ -65,7 +66,11 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
    * 에이전트 쓰기. 쓰기 전에 그 파일이 깨끗했으면(사람의 커밋 안 한 고침이 없었으면) 에이전트가 쓴 글만 에이전트 이름으로 커밋해 올린다
    * (11/8 15:16 진행 ①, agentCommit.ts). 올리지 못해도 쓰기는 그대로이고, 다음에 사람이 올릴 때 함께 올라간다
    */
-  const writeAsAgent = async (w: Parameters<typeof agentWrite>[2]) => {
+  const writeAsAgent = async (asked: Parameters<typeof agentWrite>[2]) => {
+    // 다시 쓰는 사이 승인해 이미 들어간 새 문단이면, 뒤에 온 새 글은 그 문단을 바꾸는 제안으로 (12/28, agentSuggestLanded.ts)
+    const landed = new Map([...revise.landed].filter(([, x]) => x.chat === asked.chat && x.key === targetKey(asked.target)))
+    const again = landed.size ? onLanded(readTarget(io(), asked.target, true, true).text, asked.edits, landed) : undefined
+    const w = again ? { ...asked, edits: again.edits } : asked
     const top = opts.agentCommits === false ? null : await repoTopOf(targetFileOrNull(w.target), baseOf(w.target))
     // 사람이 마지막에 쓴 문단은 제안으로 (11/16 시안 2절 ②). 개념노트도 같다 (12/1 「개념노트 초안 검토」 시안 ③): 본문만 본다(정보 네 칸은 칸마다 따로 가른다, agentEditsInfo.ts planInfo)
     // 주인을 모르면(null: git 밖 · 이력을 읽지 못함) 모든 문단을 사람 것으로 보아 제안으로 올린다 (12/1, agentEdits.ts unknownOwnerBlocks).
@@ -79,6 +84,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
       revising: [...revising].flatMap(([id, r]) => (w.chat && r.chat?.id === w.chat ? [id] : [])) }
     if (small && !small.rest.length && !w.info) return { ok: true as const, hash: small.hash, changes: store().pending(targetKey(w.target)) ? reviewOf(io(), store(), targetKey(w.target))?.hunks.length ?? 0 : 0, fixed: small.fixes.length }
     const { result: r, writes } = collectWrites(() => agentWrite(io(), store(), left))
+    for (const id of again?.used ?? []) revise.landed.set(id, { ...landed.get(id)!, used: true })
     if (top && r.hash !== left.baseHash) {
       void commitAgentWrite(top, writes, w.agent, w.summary).catch((e: unknown) => app.log.warn(e, '에이전트 저장 커밋 실패'))
     }
@@ -122,13 +128,14 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     comments.changed(c.id)
     clearTimeout(quiet.get(c.id))
     quiet.delete(c.id)
-    if (![...revising.values()].some((r) => r.chat?.id === c.id)) return
+    if (![...revising.values()].some((r) => r.chat?.id === c.id) && ![...revise.landed.values()].some((x) => x.chat === c.id)) return
     noteTaken(c.id)
     quiet.set(c.id, setTimeout(() => {
       quiet.delete(c.id)
       try {
         const chat = ctx.agentChats?.list().some((x) => x.id === c.id) ? ctx.agentChats.get(c.id) : undefined
         if (chat && !turnOver(chat)) return
+        for (const [id, x] of revise.landed) if (x.chat === c.id) revise.landed.delete(id)
         settleRevised()
         const left = [...revising].filter(([, r]) => r.chat?.id === c.id)
         if (!left.length) return
@@ -150,7 +157,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   app.addHook('onReady', async () => {
     // 맡을 시간이 남은 의견은 그 시간에 다시 보고, 이미 지났으면 바로 푼다 (12/8 #928)
     for (const [id, r] of revising) if (r.chat && !r.taken && r.until) armClaim(id, r.until)
-    for (const id of new Set([...revising.values()].flatMap((r) => (r.chat ? [r.chat.id] : [])))) ctx.chatChanged?.({ id })
+    for (const id of new Set([...[...revising.values()].flatMap((r) => (r.chat ? [r.chat.id] : [])), ...[...revise.landed.values()].map((x) => x.chat)])) ctx.chatChanged?.({ id })
   })
 
   /**
@@ -422,7 +429,9 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const top = b.take && found && opts.agentCommits !== false ? await repoTopOf(targetFileOrNull(found.target), baseOf(found.target)) : null
     const { result: r, writes } = collectWrites(() => decideSuggestion(io(), s, b.id, b.take, b.text === undefined ? undefined : { text: b.text, seen: b.seen }))
     reviseFailed.delete(b.id)
-    if (revising.get(b.id)?.chat) revising.delete(b.id) // 대화에 맡긴 것: 그 대화가 뒤에 다시 써도 없어진 제안은 되살아나지 않는다 (새 제안이 된다)
+    const writer = revising.get(b.id)?.chat, put = writer && found && b.take ? landedOf(found, r.suggestion, b.text ?? r.suggestion.after, writer.id) : undefined
+    if (put) revise.landed.set(b.id, put)
+    if (writer) revising.delete(b.id) // 대화에 맡긴 것: 그 대화가 뒤에 다시 써도 없어진 제안은 되살아나지 않는다 (새 제안이 된다)
     if (r.hash && top) void commitTakenSuggestion(top, writes, b.text !== undefined && b.text.trim() !== r.suggestion.after.trim() ? null : r.suggestion.by, r.suggestion.title).catch((e: unknown) => app.log.warn(e, '받은 제안 커밋 실패'))
     await notify(r.suggestion.target)
     return { ok: true, ...(r.hash && { hash: r.hash }) }
@@ -544,16 +553,19 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     ].join('\n')
     const answer = await (opts.ask ?? questionRunner(registry.configDir))({ cwd: repo, ...(source && { file: source }), prompt })
     const by = opts.ask ? 'claude' : answeredBy(registry.configDir)
+    // 답을 쓰는 사이 승인 · 거절했다: 제안은 끝났으니 답만 기록에 남긴다 (12/28)
+    if (!suggestionOf(s.id)) {
+      appendAnswer(place.root, place.target, id, by, answer)
+      appendAnswer(place.root, place.target, id, '앱', '그사이 제안을 승인하거나 거절해 새 글로 바꾸지 않았습니다.')
+      return
+    }
     const next = revisedAfter(s, answer)
     if (!next) {
       appendAnswer(place.root, place.target, id, by, answer)
       throw new WorkbenchError(502, t('답에 이 문단을 바꾼 새 글(before/after)이 없어 제안을 바꾸지 못했습니다', 'The answer had no new text (before/after) for this paragraph, so the suggestion was not replaced'))
     }
     const reason = (next.say || text).replace(/\s+/g, ' ').trim().slice(0, 300)
-    if (!reviseSuggestion(store(), s.id, { after: next.after, reason, by })) {
-      appendAnswer(place.root, place.target, id, '앱', '그사이 제안을 승인하거나 거절해 새 글로 바꾸지 않았습니다.')
-      return
-    }
+    reviseSuggestion(store(), s.id, { after: next.after, reason, by })
     appendAnswer(place.root, place.target, id, by, `${next.say ? `${next.say}\n\n` : ''}(제안을 새 글로 바꿨습니다. 수정 검토에서 승인하거나 거절합니다.)`)
   }
 

@@ -5,8 +5,8 @@
 .pill-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1); height: var(--input-h); padding: 0 var(--sp-3); border: 0; border-radius: var(--r-pill); background: none; color: var(--text); font: inherit; cursor: pointer; }
 .pill-btn.icon { width: var(--input-h); padding: 0; color: var(--text-2); }
 .pill-btn.icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.pill-btn:hover:not(:disabled), .pill-btn.on { background: var(--bg-hover); }
-.pill-btn:disabled { opacity: .4; cursor: default; }
+.pill-btn:hover:not(:disabled, [aria-disabled="true"]), .pill-btn.on { background: var(--bg-hover); }
+.pill-btn:is(:disabled, [aria-disabled="true"]) { opacity: .4; cursor: default; }
 .pill-btn:focus-visible { outline: 2px solid var(--focus-line); outline-offset: -2px; }
 .pill-btn.strong:not(:disabled) { background: var(--accent-plum); color: var(--on-primary); }
 .pill-comment.on { color: var(--accent-plum); }

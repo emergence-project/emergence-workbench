@@ -14,7 +14,7 @@ import { hashOf } from './fsutil.js'
 import { fixture } from './testkit.js'
 
 // 문단은 모두 사람이 쓴 것으로 둔다: 에이전트 쓰기가 모두 제안이 된다
-vi.mock('./agentSuggest.js', async (orig) => ({ ...(await orig<typeof import('./agentSuggest.js')>()), humanBlocks: async () => new Set(['Alpha.', 'Beta.', 'Gamma.']) }))
+vi.mock('./agentSuggest.js', async (orig) => ({ ...(await orig<typeof import('./agentSuggest.js')>()), humanBlocks: async () => new Set(['Alpha.', 'Alpha, mine.', 'Beta.', 'Gamma.']) }))
 
 describe('의견을 받을 대화', () => {
   it('일하는 중 · 허락을 기다림 · 줄 선 대화와 다음 차례에 읽을 지시가 남은 대화는 아직 끝나지 않았다', () => {
@@ -196,6 +196,21 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
     expect((await one('Alpha.')).reviseError).toBeUndefined()
   })
 
+  it('다시 쓰는 사이 고친 글로 승인하면 노트에 그 글이 들어가고, 그 대화가 옛 문단을 고치려 해도 노트는 그대로다 (12/28)', async () => {
+    const s = await one('Alpha.')
+    release = undefined
+    expect((await opinion(s.id, '길게. do: Alpha. => Alpha, too late.')).statusCode).toBe(200)
+    await vi.waitFor(() => expect(release).toBeTruthy())
+    expect((await app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id: s.id, take: true, text: 'Alpha, mine.', seen: s.after } })).statusCode).toBe(200)
+    release!()
+    await vi.waitFor(async () => expect((await chatOf(s.chat!)).state).toBe('idle'))
+    expect(noteText()).toBe(NOTE.replace('Alpha.', 'Alpha, mine.'))
+    // 노트를 다시 읽고 고친 문단을 바꾸려 하면 새 제안이 된다
+    expect((await write(s.chat, 'Alpha, mine.', 'Alpha, agent again.', 'again')).json()).toMatchObject({ suggested: 1 })
+    expect(noteText()).toBe(NOTE.replace('Alpha.', 'Alpha, mine.'))
+    expect((await one('Alpha, mine.')).id).not.toBe(s.id)
+  })
+
   it('대화를 보관했으면 한 번짜리 실행이 맡는다: 의견이 질문 기록으로 남고 대화에는 가지 않는다', async () => {
     const chat = await open('do: Gamma. => Gamma, first.')
     const s = await one('Gamma.')
@@ -259,5 +274,27 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
     expect((await app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id: s.id, take: true } })).statusCode).toBe(200)
     expect(noteText().match(/Definition\./g)).toHaveLength(1)
     expect(noteText()).not.toContain('Extra.')
+  })
+
+  it('새 문단의 제안을 다시 쓰는 사이 승인하면, 뒤에 온 새 글은 넣은 문단을 바꾸는 제안이 되어 글이 겹치지 않는다 (12/28)', async () => {
+    fs.writeFileSync(path.join(repo, noteFile), '# Talk\n\n## Results\n\nLast.\n')
+    const maker = await open('do: ## Results => ## Results⏎⏎Definition of the gap. Extra.'), s = await one('## Results')
+    const take = (id: string) => app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id, take: true } })
+    release = undefined
+    expect((await opinion(s.id, '끝 문장을 빼 주세요. 길게. do: ## Results => ## Results⏎⏎Definition of the gap.')).statusCode).toBe(200)
+    await vi.waitFor(() => expect(release).toBeTruthy())
+    expect((await take(s.id)).statusCode).toBe(200)
+    release!()
+    await vi.waitFor(async () => expect(await one('Definition of the gap. Extra.')).toMatchObject({ after: 'Definition of the gap.', chat: maker }))
+    expect(await one('## Results')).toBeUndefined()
+    // 승인하기 전에는 넣은 글이 그대로다
+    expect(noteText()).toBe('# Talk\n\n## Results\n\nDefinition of the gap. Extra.\n\nLast.\n')
+    expect((await take((await one('Definition of the gap. Extra.')).id)).statusCode).toBe(200)
+    expect(noteText()).toBe('# Talk\n\n## Results\n\nDefinition of the gap.\n\nLast.\n')
+    // 그 차례가 끝난 뒤 같은 자리에 넣는 글은 별개의 새 문단이다
+    await vi.waitFor(async () => expect((await chatOf(maker)).state).toBe('idle'))
+    await new Promise((r) => setTimeout(r, OPINION_QUIET_MS + 300))
+    await write(maker, '## Results', '## Results\n\nAnother paragraph.', 'new')
+    expect((await one('## Results')).after).toBe('## Results\n\nAnother paragraph.')
   })
 })

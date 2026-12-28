@@ -17,7 +17,25 @@ export function appendOlder(file: string, items: readonly ChatItem[], from: numb
   fs.appendFileSync(file, `\n${items.map((it, i) => JSON.stringify({ n: from + i, it })).join('\n')}`)
 }
 
-/** 저장해 둔 앞줄을 차례대로. 파일이 없거나 읽지 못하는 줄은 건너뛴다. 되돌리기 점은 뺀다 (지금 줄에만 되돌릴 수 있다) */
+/** 압축 기록의 수 (대화 파일의 cutCompacts: 잘린 앞줄에 있던 압축) */
+export const compactsIn = (items: readonly ChatItem[]): number => items.filter((i) => i.kind === 'compact').length
+
+/** 저장해 둔 앞줄의 압축 수: cutCompacts를 적기 전에 잘린 대화에 앱을 켤 때 한 번 센다. 읽지 못하면 undefined (다음에 켤 때 다시) */
+export function savedCompacts(file: string): number | undefined {
+  let text: string
+  try { text = fs.readFileSync(file, 'utf8') } catch (e) { return e instanceof Error && 'code' in e && e.code === 'ENOENT' ? 0 : undefined }
+  const seen = new Set<number>() // 같은 줄을 두 번 덧붙였을 수 있다
+  for (const line of text.split('\n')) {
+    if (!line.includes('"kind":"compact"')) continue
+    try {
+      const v: { n?: unknown; it?: { kind?: unknown } } = JSON.parse(line)
+      if (typeof v.n === 'number' && v.it?.kind === 'compact') seen.add(v.n)
+    } catch { /* 반쪽으로 쓰인 줄 */ }
+  }
+  return seen.size
+}
+
+/** 저장해 둔 앞줄을 차례대로.파일이 없거나 읽지 못하는 줄은 건너뛴다. 되돌리기 점은 뺀다 (지금 줄에만 되돌릴 수 있다) */
 export async function readOlder(file: string): Promise<ChatItem[]> {
   let text: string
   try { text = await fs.promises.readFile(file, 'utf8') } catch (e) {

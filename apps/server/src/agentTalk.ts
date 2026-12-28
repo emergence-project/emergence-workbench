@@ -176,7 +176,7 @@ export abstract class TalkChats extends AskedChats {
     if (!l.reserve(root, 1)) { this.limited(c, root, { from: c.id, title, text: words, ...(b.taskId && { taskId: b.taskId }), ...(b.work && { work: b.work }), ...pick }); return { result: 'limit', title } }
     const prompt = task ? [task.prompt, ...(words ? [`The main conversation adds:\n\n${words}`] : [])].join('\n\n') : words
     let made: Chat
-    try { made = this.create({ rid: c.rid, text: [words, task?.shown].filter(Boolean).join('\n\n') || title, title, scope: { kind: 'project' }, write: 'notes', ...pick }, {}, openPrompt(c, prompt)) } catch (e) { l.refund(root, 1); throw e }
+    try { made = this.create({ rid: c.rid, text: [words, task?.shown].filter(Boolean).join('\n\n') || title, title, scope: { kind: 'project' }, write: 'notes', ...pick }, { openedBy: { kind: 'chat', id: c.id, title: c.title } }, openPrompt(c, prompt)) } catch (e) { l.refund(root, 1); throw e }
     task?.held(made.id, made.agent)
     const kid = this.must(made.id), first = kid.items.find((it): it is UserItem => it.kind === 'user')
     if (first) { first.relayed = true; first.from = { id: c.id, title: c.title, what: 'open' }; delete first.point }

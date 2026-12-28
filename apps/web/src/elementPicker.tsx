@@ -7,6 +7,7 @@ import type { Attach } from './api'
 import { Button } from './parts/Button'
 import { letterKey } from './letterKey'
 import { readableHash } from './screenView'
+import { formulaText, texOf } from './selectedText'
 
 /**
  * 화면 부위 고르기: 피드백 모드, 기록의 가리키기, 대화에 화면 요소 붙이기가 함께 쓴다 (한 곳을 고치면 셋 다 바뀌게).
@@ -29,12 +30,18 @@ export function uiPath(el: Element | null): string {
   return names.reverse().join(' › ')
 }
 
-/** 가리킨 부위의 글자. 요소 사이 글자가 붙지 않게(<b>다음</b>Prop → 다음 Prop) 글자 조각마다 띄운다 */
+/** 가리킨 부위의 글자. 요소 사이 글자가 붙지 않게(<b>다음</b>Prop → 다음 Prop) 글자 조각마다 띄운다. 수식은 겹쳐 그린 글자 대신 $TeX$ 한 조각으로 읽는다 (12/28) */
 export function snippetOf(el: Element): string {
   if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) return clip(el.value.trim(), 80)
   const parts: string[] = []
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-  for (let n = walker.nextNode(); n && parts.join(' ').length < 120; n = walker.nextNode()) parts.push(n.textContent ?? '')
+  let read: Element | null = null // 이미 읽은 수식
+  for (let n = walker.nextNode(); n && parts.join(' ').length < 120; n = walker.nextNode()) {
+    const formula = n.parentElement?.closest('.katex') ?? null, tex = formula && texOf(formula)
+    if (tex && formula === read) continue
+    if (tex) read = formula
+    parts.push(tex || (n.textContent ?? ''))
+  }
   return clip(parts.join(' ').replace(/\s+/g, ' ').trim(), 80)
 }
 
@@ -151,8 +158,9 @@ export function usePickElement(o: { skip: string; bodyClass: string; onPick(p: P
     let swallowClick = false
     const drag = () => {
       const range = rangeBetween(down?.caret ?? null, last, skip)
-      const text = range?.toString().replace(/\s+/g, ' ').trim() ?? ''
-      if (!range || !text) return
+      if (!range) return
+      const text = (formulaText(range) ?? range.toString()).replace(/\s+/g, ' ').trim()
+      if (!text) return
       dragged = { range, text }
       const sel = getSelection()
       // 복사본을 준다: 선택에 넣은 범위는 메뉴를 누르거나 입력란으로 갈 때 브라우저가 시작 · 끝을 바꾼다 (12/26 반려)

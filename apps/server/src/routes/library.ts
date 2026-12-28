@@ -13,7 +13,7 @@ import { nameOwner } from '../conceptNames.js'
 import { listLibraryDocs, readLibraryDoc, saveLibraryDoc, setLibraryDoc } from '../libraryDocs.js'
 import { createConcept, createPaper, findStudyAsset, libraryNoteFile, readLibraryNote, readStudy, writeLibraryNote } from '../libraryNotes.js'
 import { WorkbenchError, ConflictError } from '../workbench.js'
-import { setProjectConcept } from '../projectConcepts.js'
+import { linkProjectConcepts, setProjectConcept } from '../projectConcepts.js'
 import { checkCitations, citedKeys } from '../libraryBib.js'
 import { GitHubUnreachable, leftUnpushed, mergeDiverged, mergeNotPushed, repoInfo, SyncError } from '../gitsync.js'
 import { gitUsable } from '../git.js'
@@ -84,6 +84,14 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/concepts', replies(C.ProjectConcepts), async (req): Promise<C.ProjectConcepts> => {
     const b = parseBody(C.LinkConceptBody, req.body)
     return setProjectConcept(wbOf(req.params.rid), b.id, b.on)
+  })
+  /** 여러 개를 한 번에 잇기만 한다 (에이전트 도구 concept_link). 있는 노트인지는 색인으로 본다: 파일 이름으로 보면 맥은 대소문자가 다른 이름도 있다고 한다 */
+  app.post<{ Params: { rid: string } }>('/api/researches/:rid/concepts/link', replies(C.ConceptsLinked), async (req): Promise<C.ConceptsLinked> => {
+    const { ids } = parseBody(C.LinkConceptsBody, req.body)
+    const wb = wbOf(req.params.rid), index = ctx.conceptIndex()
+    if (!index) throw new WorkbenchError(404, t('공유 라이브러리가 설정되지 않았음', 'No shared library is set'))
+    await index.ready()
+    return linkProjectConcepts(wb, ids, (id) => { const row = index.rows([id])[0]; return row && { id: row.id, title: row.title } })
   })
   app.get<{ Params: { kind: string; id: string } }>('/api/library/notes/:kind/:id', replies(C.LibraryNoteText), async (req): Promise<C.LibraryNoteText> => readLibraryNote(registry.libraryPath, req.params.kind, req.params.id))
   app.put<{ Params: { kind: string; id: string } }>('/api/library/notes/:kind/:id', replies(C.LibraryNoteSaved), async (req, reply): Promise<C.LibraryNoteSaved> => {
