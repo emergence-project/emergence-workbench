@@ -65,7 +65,11 @@ export async function showCommentCrop(page, chat, en, mockups) {
   }
   const count = async (n) => {
     await page.waitForFunction((want) => document.querySelectorAll('[data-ui="그림 크게 보기"] [data-ui="댓글의 영역"] img').length === want, n, { timeout: 10_000 })
-      .catch(async () => { throw new Error(`pictures of areas: ${await crops.count()}, not ${n}`) })
+      .catch(async () => {
+        // CI에서만 나는 실패를 글로 가릴 수 있게: 마지막으로 보낸 자리와, 지금 받는 그림 파일의 크기
+        const still = await page.evaluate(async (src) => { const i = new Image(); i.src = src; return i.decode().then(() => `${i.naturalWidth}x${i.naturalHeight}`, String) }, `/api/agent-mockups/${chat}/${FILE}.svg`)
+        throw new Error(`pictures of areas: ${await crops.count()}, not ${n} · sent ${said.length} · last ${JSON.stringify(said.at(-1)?.attach)} · picture file ${still}`)
+      })
   }
 
   // 1. 영역 하나를 바로 보낸다
