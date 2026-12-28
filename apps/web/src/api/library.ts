@@ -1,6 +1,6 @@
 // ---------- 라이브러리 (개념노트·문헌노트·Study, 서버 libraryNotes.ts) ----------
 import type {
-  ConceptCreated, LibraryCompiled, LibraryInfo, LibraryKind, LibraryNoteSaved, LibraryNoteText, LibraryPaperCreated, NewConceptBody, ProjectConcepts,
+  ConceptCreated, LibraryCompiled, LibraryDocs, LibraryDocText,LibraryInfo, LibraryKind, LibraryNoteSaved, LibraryNoteText, LibraryPaperCreated, NewConceptBody, ProjectConcepts,
   StudyText,
 } from '@rw/core/contract/library'
 import { ConflictError, enc, json, req, send } from './http'
@@ -15,6 +15,11 @@ export const libraryCalls = {
     if (r.status === 409) throw new ConflictError(((await r.json()) as { currentHash: string }).currentHash)
     return (await json<LibraryNoteSaved>(r)).hash
   },
+  /** 맨 위의 운영 문서: 목록 · 정하기 · 읽기 · 저장 (다른 곳에서 바뀌었으면 ConflictError) */
+  libraryDocs: () => req('/api/library/docs').then((r) => json<LibraryDocs>(r)),
+  setLibraryDoc: (file: string, on: boolean) => req('/api/library/docs', send('PUT', { file, on })).then((r) => json<LibraryDocs>(r)),
+  readLibraryDoc: (file: string) => req(`/api/library/docs/${enc(file)}`).then((r) => json<LibraryDocText>(r)),
+  saveLibraryDoc: (file: string, text: string, baseHash: string) => req(`/api/library/docs/${enc(file)}`, send('PUT', { text, baseHash })).then((r) => json<LibraryNoteSaved>(r)),
   createConcept: (input: Omit<NewConceptBody, 'format'>) => req('/api/library/concepts', send('POST', input)).then((r) => json<ConceptCreated>(r)),
   /** 라이브러리 노트를 PDF로 (서버 앱 설정 폴더에서 빌드) */
   /** template: 설정의 LaTeX 서식 id. 비우면 예전처럼 article */

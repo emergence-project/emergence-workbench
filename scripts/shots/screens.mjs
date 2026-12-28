@@ -725,6 +725,9 @@ export const DEFAULT_SCREENS = [
   ['paper-info-edit', '#/papers/list', '논문 정보', ['[data-ui="논문 카드"][data-ui-item="doeStructurePlanar2004"] .kcard-title', '[data-ui="논문 정보"] [data-ui="정보 고치기"]']],
   ['papers-read', '#/papers/list', 'PDF', ['[data-ui="논문 카드"][data-ui-item="readerGraph2010"] .kcard-title', '[data-ui="본문 보기"]']],
   ['settings-papers', '#/settings/library', 'PDF 폴더 줄'],
+  // 라이브러리의 운영 문서 (12/28): 라이브러리 관리의 절과, 앱 문서에서 읽는 같은 문서
+  ['settings-library-docs', '#/settings/library', '운영 문서 줄', '[data-ui="운영 문서 더하기"] .set-name'],
+  ['docs-library', '#/docs/library', '운영 문서 본문'],
   // 라이브러리가 GitHub와 갈라짐 (12/26): Git 줄의 안내와 「합치기」 (shots.mjs가 그 답을 가로챈다)
   ['settings-library-diverged', '#/settings/library', '라이브러리 갈라짐'],
   // 논문 하나 열기 (3단계): 하이라이트 두 색, 고른 글에 단 질문, 오른쪽 코멘트 칸. 칠한 곳을 누른 메뉴(색 · 지우기)
