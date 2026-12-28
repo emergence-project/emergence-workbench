@@ -987,9 +987,11 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...more] } } : body })
       })
     }
-    if (name === 'agent-central-auto' && central) {
-      // 중앙이 대신 답한 허락의 기록 (12/27 피드백 01:44): 서버(answerKid)가 적는 꼴 그대로 한 줄을 중앙 대화 응답에 더한다
+    if ((name === 'agent-central-auto' || name === 'agent-central-asked') && central) {
+      // 중앙이 대신 답한 허락의 기록 (12/27 피드백 01:44): 서버(answerKid)가 적는 꼴 그대로 한 줄을 중앙 대화 응답에 더한다. asked는 방장이 긴 물음으로 부른 참가자의 답 (12/28)
       await page.goto('about:blank')
+      const q = options.lang === 'en' ? 'You are a researcher who sees this app for the first time. Read the screen and list what confuses you, most important first. '.repeat(4) : '당신은 이 앱을 처음 보는 연구자입니다. 화면을 읽고 헷갈리는 곳을 중요한 차례로 적어 주세요. '.repeat(6)
+      const asked = { kind: 'member', by: 'codex', from: 'host', q, used: { model: 'gpt-6.3-astra', effort: 'medium' }, text: options.lang === 'en' ? 'The first screen should show its purpose first.' : '첫 화면에서 목적이 먼저 보여야 합니다.' }
       const cmd = `\`\` mkdir -p \${TMPDIR:-/tmp}/tc; for f in a b; do grep -n ${kidapp} "$f/tc"; done; echo \`date\` && pnpm --filter @rw/server exec vitest… \`\``
       const text = options.lang === 'en' ? `Automatic: allowed ${cmd} in "Pictures missing in feedback"` : `자동: 「피드백 그림 안 보임」의 ${cmd} → 허락`
       await page.route(/\/api\/agent-chats\//, async (route) => {
@@ -997,7 +999,7 @@ try {
         if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(central)}`)) return route.fallback()
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
-        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, { kind: 'text', at: new Date().toISOString(), text }] } } : body })
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, { at: new Date().toISOString(), ...(name === 'agent-central-asked' ? asked : { kind: 'text', text }) }] } } : body })
       })
     }
     if (name.startsWith('agent-central-info')) {
@@ -1269,7 +1271,7 @@ try {
     if (name === 'note-select-at') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.mouse.move(0, 0)).then(() => page.keyboard.type('@')).then(() => page.locator('[data-ui="붙이기 메뉴"] [role="group"]').nth(1).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: @ 목록의 두 묶음이 뜨지 않음`))
     // 앞 화면이 적던 @가 남아 있으니 지우고 적는다
     if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.locator('[data-ui="고른 글 기록 칸"] textarea').fill('')).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))
-    if (name === 'agent-mockup-crop') await showCommentCrop(page, appchat, options.lang === 'en').catch((e) => problems.push(`${name}: 고른 영역의 그림이 대화에 보이지 않음 (${e.message})`))
+    if (name === 'agent-mockup-crop') await showCommentCrop(page, appchat, options.lang === 'en', path.join(sandbox, 'config', 'agent-worktrees', appchat, 'mockups')).catch((e) => problems.push(`${name}: 고른 영역의 그림이 대화에 보이지 않음 (${e.message})`))
     if (name === 'chat-select-record' || name === 'agent-mockup-select') await (async () => {
       const answer = page.locator(`${name === 'agent-mockup-select' ? '[data-ui="그림 대화"] ' : ''}[data-ui="에이전트 답"] p`).filter({ visible: true }).last()
       await answer.waitFor({ timeout: 10_000 })
@@ -1515,8 +1517,8 @@ try {
             if (!open) { if (el.scrollHeight > el.clientHeight + 1) out.push(`${widget}: ${el.tagName.toLowerCase()}.${el.className} 접힌 채 내림`); continue }
             opened++
             if (css.overscrollBehaviorY !== 'contain') out.push(`${widget}: ${el.className} 끝에서 페이지로 넘김`)
-            for (const head of el.querySelectorAll('.sec-head, .day-list-h, .kh-h, .ov-head, .hp-th, .hp-legend')) {
-              if (head instanceof HTMLElement && getComputedStyle(head).position !== 'sticky' && !head.closest('.day-list:not(.day-memos)')) out.push(`${widget}: ${head.className} 이(가) 내리는 상자 안`)
+            for (const head of el.querySelectorAll('.sec-head, .day-list-h, .kh-h, .ov-head, .wg-head, .wg-foot')) {
+              if (head instanceof HTMLElement && getComputedStyle(head).position !== 'sticky' && !head.closest('.day-list')) out.push(`${widget}: ${head.className} 이(가) 내리는 상자 안`)
             }
           }
           if (el.matches('.wg-fit:not(.open), .ov-scroll:not(.open)') && el.scrollHeight > el.clientHeight + 1) {
@@ -1640,7 +1642,7 @@ try {
     if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name.startsWith('agent-guide-card') || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('agent-cloud-') || name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }

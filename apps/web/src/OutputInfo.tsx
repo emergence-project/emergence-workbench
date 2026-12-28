@@ -14,9 +14,7 @@ import { Button, IconButton, TextButton } from './parts/Button'
 import { useState } from 'react'
 import { canEditText, openOutputEdit } from './outputEdit'
 import { canLook, viewOf } from './OutputBody'
-import { OutputViewer } from './OutputViewer'
-import { PictureGallery } from './PictureGallery'
-import { outputPicture } from './chatOpen'
+import { OutputGallery } from './OutputViewer'
 import { usePhone } from './phoneLayout'
 
 /** id: 지금 앞에 있는 작업물 탭의 작업물(없으면 카드로 고른 것). 탭에 이미 전부 보이므로 작은 미리보기는 뺀다. 「수정」도 뺀다: 탭의 막대에 같은 단추가 있다 (12/23 사용자). place: 받은편지함(에이전트 › 작업물)에서 연 것이면 그 프로젝트 이름 — 「곳」 줄과 그 작업물 화면으로 가는 단추 */
@@ -101,8 +99,7 @@ export function OutputDetail({ rid, o, place, inTab }: { rid: string; o: OutputR
         <Button data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{t('폴더에서 보기', 'Show in folder')}</Button>
         {!o.missing && <Button data-ui="작업물 열기" title={t('이 컴퓨터에서 그 형식에 연결된 앱(VSCode 등)으로 엽니다', 'Opens in the app this computer uses for the format, such as VSCode')} onClick={() => void a.open(o)}>{openElsewhereLabel()}</Button>}
       </div>
-      {big && <PictureGallery pictures={[outputPicture(rid, o)]} start={0} onClose={() => setBig(false)}
-        own={() => <OutputViewer rid={rid} o={o} />} />}
+      {big && <OutputGallery rid={rid} o={o} onClose={() => setBig(false)} />}
     </div>
   )
 }

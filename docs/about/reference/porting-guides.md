@@ -8,6 +8,7 @@ summary:
 ---
 <!-- ko -->
 - 이 앱의 기능을 다른 앱에도 만들 때 쓰는 이식 안내서가 저장소 `docs/ports/`에 있습니다(11/19). 다른 앱의 에이전트에게 "이 안내서와 관련 코드를 읽고 이 앱에도 같게 만들어 줘"라고 맡기면 됩니다. 안내서마다 무엇 · 핵심 파일 · 저장 모양 · 단계 · 점검 목록이 있고, 맨 위에 그 기능을 설명하는 소개 절과 구현 파일 목록이 있습니다.
+- 개발 방식 (피드백에서 기록까지의 전체 순환 · 작게 시작하는 순서): [docs/ports/development-method.md](https://github.com/emergence-project/emergence-workbench/blob/main/docs/ports/development-method.md)
 - 피드백 (남기기 · 처리 기록 · 답 · 모아 보기): [docs/ports/feedback.md](https://github.com/emergence-project/emergence-workbench/blob/main/docs/ports/feedback.md)
 - 에이전트 대화 (차례 · 허락 · 기록 · 이어 하기): [docs/ports/agent-chat.md](https://github.com/emergence-project/emergence-workbench/blob/main/docs/ports/agent-chat.md)
 - 에이전트가 앱 고치기 (작업 폴더 · 앱이 올리고 합치기 · 피드백 맡기): [docs/ports/app-fix.md](https://github.com/emergence-project/emergence-workbench/blob/main/docs/ports/app-fix.md)
@@ -16,6 +17,7 @@ summary:
 
 <!-- en -->
 - Porting guides for building this app's features in another app are in the repository's `docs/ports/` (11/19). Ask that app's agent to "read this guide and the code it names, and build the same here". Each guide has what it is · key files · stored shape · steps · checklist, and starts with the about sections that describe the feature and the list of files that implement it.
+- Development method (the whole loop from feedback to records · how to start small): [docs/ports/development-method.md](https://github.com/emergence-project/emergence-workbench/blob/main/docs/ports/development-method.md)
 - Feedback (leaving · handling record · answers · overview): [docs/ports/feedback.md](https://github.com/emergence-project/emergence-workbench/blob/main/docs/ports/feedback.md)
 - Agent conversations (turns · permissions · record · resume): [docs/ports/agent-chat.md](https://github.com/emergence-project/emergence-workbench/blob/main/docs/ports/agent-chat.md)
 - Agents fixing the app (work folder · the app pushes and merges · feedback claims): [docs/ports/app-fix.md](https://github.com/emergence-project/emergence-workbench/blob/main/docs/ports/app-fix.md)

@@ -2,39 +2,41 @@
 
 [![CI](https://github.com/emergence-project/emergence-workbench/actions/workflows/ci.yml/badge.svg)](https://github.com/emergence-project/emergence-workbench/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Agents carry the research forward on their own; you check every step, its evidence and its history at a glance.**
+**Research with agents. The judgment stays with the researcher.**
 
-[한국어](#한국어)
+[한국어](#한국어) · [At a glance](docs/overview.md) · [How it is developed](docs/development-method.md) · [llms.txt](llms.txt) for agents
 
 An experimental project that gives theoretical researchers a convenient and efficient workspace for working with multiple AI agents.
 
 ## Key features
 
-1. **Every research activity on one screen.**
-   - Write research notes and LaTeX documents.
-   - Read papers in your paper library.
-   - Follow your research network: people and their new papers
-2. **A personal research wiki that agents search and grow.**
-   - Concept notes, papers, figures and research notes in one searchable library.
-   - Agents build on it; their additions wait for your review.
-   - Plain files in your own git, hash-checked writes, OS-sandboxed commands.
-3. **Delegated work that ends in your verdict.**
-   - You set the completion criteria; the agent fills in the result as a report.
+1. **A library that outlives a project.**
+   - Concept notes, papers and figures that all your projects share, search and link.
+   - Agents read it too. A note you reviewed is marked again when its text changes.
+2. **Outputs that do not get lost.**
+   - Results, data, figures and reports from conversations gather in one place, with versions.
+   - The app shows which ones wait for you and which ones your notes use.
+3. **Ask where you are reading.**
+   - Select a sentence in a paper or a note and ask; the answer stays at that spot.
+4. **Delegated work that ends in your verdict.**
+   - A central conversation splits work over several agents. You set the end condition.
    - You accept the report or send it back with an opinion. An agent never closes its own work.
-4. **Many agents that check each other.**
-   - A main agent hands work to project agents.
-   - Codex and Gemini join through ACP and review Claude's work.
-   - Their reviews cover research work in project conversations.
+5. **Agents that review each other.**
+   - Codex and Gemini review Claude's work in project conversations, read-only.
+6. **Edits you approve paragraph by paragraph.**
+   - Before and after side by side, with the reason. Everything stays plain files in your own git.
+
+Pictures and details of each: [docs/overview.md](docs/overview.md).
 
 **In development, not in the public app yet:** research flows (question → claims → attempts, with a chart of what holds and why) and a debate room for costly verdicts. Settings › Features lists them as coming later.
 
-Emergence Workbench runs locally on your Mac and works with Claude Code, and optionally Codex and Gemini.
+Emergence Workbench runs locally on your Mac or Windows PC and works with Claude Code, Codex or Gemini. One of them is enough.
 
 ![Home](docs/images/home.png)
 
 ## Built with agents, under human approval
 
-Coding agents wrote most of the changes; a person set the goals and rules and approved the results.
+Coding agents wrote most of the changes; a person set the goals and rules and approved the results. The loop, its reasons and what did not work are in [the development method](docs/development-method.md). To use it in another project, give your agent [the porting guide](docs/ports/development-method.md).
 
 The agent system is code, not just prompts:
 
@@ -52,6 +54,7 @@ Agent rules live in [AGENTS.md](AGENTS.md) and [`.agents/`](.agents).
 
 - **Projects, topics and notes** in your repository's own structure; app data stays in `workbench/`.
 - **Delegated tasks** with completion criteria, ending in reports you accept or send back.
+- **Outputs** of conversations with their versions and where your notes use them; figures can move to the shared library.
 - **Papers:** PDF reading with records, `[@key]` citations into a shared `references.bib`, new and recommended papers.
 - **Knowledge map** of concept notes, and study plans for books and lectures.
 - **LaTeX** templates (article, PRL, PRB, beamer) with SyncTeX.
@@ -61,7 +64,7 @@ Agent rules live in [AGENTS.md](AGENTS.md) and [`.agents/`](.agents).
 ## What you need
 
 - **A Mac** running macOS (Apple silicon or Intel). One Mac is enough: the features for using several computers together (a home server over Tailscale, device management) are optional, and you can leave them alone.
-- **One AI account** for the agent conversations. Any one of these is enough, and you connect it inside the app (Settings › Agents › Agent accounts and devices):
+- **One AI account** for the agent conversations. Any one of these is enough, and you connect it inside the app (Settings › Agents › Agent accounts):
   - a **ChatGPT** account: "Connect ChatGPT" downloads Codex and signs you in through the browser;
   - a **Gemini API key** from Google AI Studio, pasted in under API keys;
   - a **Claude** API key or Anthropic Console account (＋ Add account), or the Claude Code sign-in this Mac already has if you use [Claude Code](https://claude.com/claude-code).
@@ -113,7 +116,7 @@ The app reads your settings from `~/.config/research-workspace/` (created on fir
 
 1. **Getting started.** The Account page (the account button at the bottom of the left rail; Home shows a Getting started card while something is left) lists four steps: the name and email for commits, your name and affiliation, an AI connection, and a first project.
 2. **A first project.** "＋ Register project" on Home starts a new research repository, clones one from GitHub, or registers a folder already on this Mac. The app adds `workbench/` and leaves the rest of the repository as it is.
-3. **Agents.** The AI connection step links to Settings › Agents › Agent accounts and devices, which shows each agent and whether it is signed in. Connect one there (ChatGPT, a Gemini API key, or a Claude account), and pick the agent new conversations start with under Settings › Agents › Conversation defaults. Then open a note, select a passage and leave a question, or start a conversation on the Agents screen.
+3. **Agents.** The AI connection step links to Settings › Agents › Agent accounts, which shows each agent and whether it is signed in. Connect one there (ChatGPT, a Gemini API key, or a Claude account), and pick the agent new conversations start with under Settings › Agents › Conversation defaults. Then open a note, select a passage and leave a question, or start a conversation on the Agents screen.
 
 The app sends nothing to the maintainers. To tell them something, use **Send as GitHub issue** on the Feedback screen, which opens an issue draft you send yourself on GitHub ([PRIVACY.md](PRIVACY.md)). A new install follows your system language (Korean or English); change it in Settings › Display › Language.
 
@@ -135,6 +138,11 @@ Download [`EmergenceWorkbench_x64-setup.exe`](https://github.com/emergence-proje
 
 | Document | What it covers |
 | --- | --- |
+| [docs/overview.md](docs/overview.md) | The app at a glance: values, main features with pictures, design principles, what is not in the release |
+| [docs/about/index.yaml](docs/about/index.yaml) | Table of contents of the About pages, one file for each feature |
+| [docs/development-method.md](docs/development-method.md) | How the app is developed with agents, and what did not work |
+| [docs/ports/README.md](docs/ports/README.md) | Porting guides: the development method and four features (Korean) |
+| [Vision](.agents/goals/2026-12-24-vision.md) | What the user wants from this app (Korean) |
 | [docs/guides/mac-setup.md](docs/guides/mac-setup.md) | Running it every day on a Mac: service, app icon, updates, app folder and work folder |
 | [docs/guides/agent-mcp.md](docs/guides/agent-mcp.md) | The MCP entry point Claude Code and Codex use, and its tools |
 | [docs/repo-format.md](docs/repo-format.md) | The files the app reads and writes in research and library repositories |
@@ -157,7 +165,7 @@ The app also explains itself: the About screen (the ⓘ button on the rail) desc
 | `templates/` | Starting templates for a shared library and LaTeX formats |
 | `docs/` | Formats, setup, design system and working rules; `docs/ports/` guides for building a feature in another app |
 
-Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md).
+Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.md](CLAUDE.md). Agents that want to know what the app is, or to borrow how it is built, start from [llms.txt](llms.txt).
 
 ## License
 
@@ -167,34 +175,39 @@ Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.
 
 ## 한국어
 
-**에이전트가 연구를 스스로 밀고 나가고, 나는 모든 단계와 그 근거 · 이력을 한눈에 확인합니다.**
+**연구는 에이전트와 함께, 판단은 연구자가.**
+
+[앱 한눈에](docs/overview.ko.md) · [개발 방식](docs/development-method.ko.md) · 에이전트의 입구 [llms.txt](llms.txt)
 
 여러 AI 에이전트와 함께 일하는 이론 연구자에게 편하고 효율적인 연구 작업 공간을 주는 실험적 프로젝트입니다.
 
 ### 주요 기능
 
-1. **모든 연구 활동을 한 화면에서.**
-   - 논문 읽기, 노트에서 유도, LaTeX 컴파일.
-   - 문단을 골라 에이전트에게 묻고, 결과를 승인하거나 돌려보냄.
-2. **에이전트가 찾고 키워 가는 개인 연구 위키.**
-   - 개념노트 · 논문 · 그림 · 연구노트를 찾을 수 있는 라이브러리 하나로.
-   - 에이전트는 그 위에서 일하고, 더한 것은 내 검토를 기다림.
-   - 내 git의 평범한 파일, hash로 확인하는 쓰기, OS가 가두는 명령.
-3. **내 판정으로 끝나는 맡긴 일.**
-   - 끝난 조건은 내가 정하고, 에이전트는 결과를 보고서로 채움.
+1. **연구가 끝나도 남는 라이브러리.**
+   - 모든 프로젝트가 함께 쓰고, 찾고, 잇는 개념노트 · 논문 · 그림.
+   - 에이전트도 같은 라이브러리를 읽음. 확인한 노트가 바뀌면 다시 확인할 것으로 표시.
+2. **잃어버리지 않는 작업물.**
+   - 대화가 만든 결과 · 데이터 · 그림 · 보고서가 버전과 함께 한곳에 모임.
+   - 내가 볼 것과 노트가 쓰는 것을 구별해 보임.
+3. **읽던 자리에서 묻기.**
+   - 논문이나 노트의 문장을 골라 물으면, 답이 그 자리에 남음.
+4. **내 판정으로 끝나는 맡긴 일.**
+   - 중앙 대화가 여러 에이전트에게 일을 나눔. 끝낼 조건은 내가 정함.
    - 보고서를 받아들이거나 의견을 적어 돌려보냄. 에이전트는 자기 일을 스스로 닫지 못함.
-4. **서로 검토하는 여러 에이전트.**
-   - 중앙 에이전트가 프로젝트 에이전트에게 일을 맡김.
-   - Codex · Gemini가 ACP로 들어와 Claude의 작업을 검토.
-   - 검토 범위는 프로젝트 대화의 연구 일.
+5. **서로 검토하는 에이전트.**
+   - 프로젝트 대화에서 Codex · Gemini가 Claude의 작업을 읽기만 하며 검토.
+6. **문단마다 승인하는 고침.**
+   - 전과 후를 까닭과 함께 견줌. 모두 내 git의 평범한 파일로 남음.
+
+기능마다의 그림과 설명: [docs/overview.ko.md](docs/overview.ko.md).
 
 **만드는 중(공개판에는 아직 없음):** 흐름(질문 → 주장 → 시도, 무엇이 왜 성립하는지 보이는 차트)과 틀리면 비싼 판정을 위한 토론 방. 설정 › 기능에 「추후 배포 예정」으로 보입니다.
 
-Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원하면 Codex · Gemini)와 함께 일합니다.
+Emergence Workbench(연구 작업대)는 내 맥이나 윈도우 PC에서 돌고, Claude Code · Codex · Gemini와 함께 일합니다. 하나만 있어도 됩니다.
 
 ### 에이전트와 만든 방식
 
-변경의 대부분은 코딩 에이전트가 쓰고, 사람은 목표와 규칙을 정하고 결과를 승인했습니다.
+변경의 대부분은 코딩 에이전트가 쓰고, 사람은 목표와 규칙을 정하고 결과를 승인했습니다. 일하는 순환과 까닭, 잘 안 된 점은 [개발 방식](docs/development-method.ko.md)에 있습니다. 다른 프로젝트에 옮기려면 에이전트에게 [이식 안내서](docs/ports/development-method.md)를 읽게 합니다.
 
 에이전트 시스템은 프롬프트만이 아니라 코드입니다.
 
@@ -212,6 +225,7 @@ Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원�
 
 - **프로젝트 · 주제 · 노트**를 저장소의 구조 그대로. 앱의 자료는 `workbench/`에.
 - **맡긴 일**은 끝난 조건과 함께, 내가 받아들이거나 돌려보내는 보고서로 끝남.
+- **작업물**은 버전, 노트의 사용처와 함께. 그림은 공용 라이브러리로 가져옴.
 - **논문:** 기록을 남기며 PDF 읽기, 공유 `references.bib`로 `[@key]` 인용, 새 논문과 추천 논문.
 - **지식 지도**와 책 · 강의 학습 계획.
 - **LaTeX** 서식(article · PRL · PRB · beamer)과 SyncTeX.
@@ -219,7 +233,7 @@ Emergence Workbench(연구 작업대)는 내 맥에서 돌고, Claude Code(원�
 ### 필요한 것
 
 - **맥** (macOS, 애플 실리콘 · 인텔). 맥 한 대면 됩니다. 여러 컴퓨터를 함께 쓰는 기능(Tailscale로 잇는 집 서버, 기기 관리)은 선택이고 건드리지 않아도 됩니다.
-- **AI 계정 하나**: 에이전트 대화에 씁니다. 아래 가운데 하나면 되고, 앱 안에서 잇습니다(설정 › 에이전트 › 에이전트 계정과 기기관리).
+- **AI 계정 하나**: 에이전트 대화에 씁니다. 아래 가운데 하나면 되고, 앱 안에서 잇습니다(설정 › 에이전트 › 에이전트 계정).
   - **ChatGPT** 계정: 「ChatGPT로 연결」이 Codex를 받고 브라우저로 로그인합니다.
   - **Gemini API 키**: Google AI Studio에서 받은 키를 API 키 칸에 넣습니다.
   - **Claude** API 키나 Anthropic Console 계정(＋ 계정 추가). [Claude Code](https://claude.com/claude-code)를 이미 쓰고 있으면 이 맥의 로그인을 그대로 씁니다.
@@ -271,7 +285,7 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 
 1. **시작 준비.** 계정 화면(왼쪽 레일 아래 계정 단추. 남은 것이 있으면 홈에도 시작 준비 카드)에 네 단계가 있습니다: 커밋에 적힐 이름 · 이메일, 내 이름 · 소속, AI 연결, 첫 프로젝트.
 2. **첫 프로젝트.** 홈의 「＋ 프로젝트 등록」에서 새 연구 저장소를 만들거나, GitHub에서 받거나, 이 맥에 있는 폴더를 등록합니다. 앱은 `workbench/`만 더하고 나머지는 그대로 둡니다.
-3. **에이전트.** 「AI 연결」 단계가 설정 › 에이전트 › 에이전트 계정과 기기관리로 데려가고, 거기서 에이전트마다 로그인했는지 보입니다. 하나를 잇고(ChatGPT · Gemini API 키 · Claude 계정), 새 대화를 어느 에이전트로 시작할지는 설정 › 에이전트 › 대화 기본 설정에서 고릅니다. 그다음 노트를 열어 글을 골라 질문을 남기거나, 에이전트 화면에서 대화를 시작합니다.
+3. **에이전트.** 「AI 연결」 단계가 설정 › 에이전트 › 에이전트 계정으로 데려가고, 거기서 에이전트마다 로그인했는지 보입니다. 하나를 잇고(ChatGPT · Gemini API 키 · Claude 계정), 새 대화를 어느 에이전트로 시작할지는 설정 › 에이전트 › 대화 기본 설정에서 고릅니다. 그다음 노트를 열어 글을 골라 질문을 남기거나, 에이전트 화면에서 대화를 시작합니다.
 
 앱은 관리자에게 아무것도 보내지 않습니다. 알리고 싶은 것은 피드백 화면의 「GitHub 이슈로 보내기」로 이슈 초안을 열어 GitHub에서 직접 보냅니다([PRIVACY.md](PRIVACY.md#한국어)). 새로 설치한 앱은 시스템 언어(한국어 또는 영어)를 따르고, 설정 › 화면 › 언어에서 바꿉니다.
 
@@ -285,6 +299,6 @@ pnpm start          # 화면을 빌드하고 http://127.0.0.1:5174 에서 앱을
 
 ### 문서
 
-[맥에서 늘 쓰기](docs/guides/mac-setup.ko.md) · [에이전트 MCP 입구](docs/guides/agent-mcp.ko.md) · [파일 형식](docs/repo-format.md) · [내려받는 앱의 계약](.agents/reference/release-contract.md#한국어) · [화면 기준](.agents/design/design-system.md) · [개인정보](PRIVACY.md#한국어) · [보안](SECURITY.md#한국어) · [기여](CONTRIBUTING.md#한국어). 앱의 소개 화면(레일의 ⓘ 단추)이 화면마다 무엇을 하고 왜 그렇게 정했고 어느 파일로 되어 있는지를 적습니다.
+[앱 한눈에](docs/overview.ko.md) · [소개의 목차](docs/about/index.yaml) · [개발 방식](docs/development-method.ko.md) · [이식 안내서](docs/ports/README.md) · [비전](.agents/goals/2026-12-24-vision.md) · [맥에서 늘 쓰기](docs/guides/mac-setup.ko.md) · [에이전트 MCP 입구](docs/guides/agent-mcp.ko.md) · [파일 형식](docs/repo-format.md) · [내려받는 앱의 계약](.agents/reference/release-contract.md#한국어) · [화면 기준](.agents/design/design-system.md) · [개인정보](PRIVACY.md#한국어) · [보안](SECURITY.md#한국어) · [기여](CONTRIBUTING.md#한국어). 앱의 소개 화면(레일의 ⓘ 단추)이 화면마다 무엇을 하고 왜 그렇게 정했고 어느 파일로 되어 있는지를 적습니다.
 
 라이선스: [MIT](LICENSE).

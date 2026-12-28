@@ -242,5 +242,7 @@
   "권한 상한": "Permission limit",
   "자동 허용 기본으로": "Allow without asking: use default",
   "자동 허용": "Allow without asking",
-  "폰 기록 묶음": "Phone record group"
+  "폰 기록 묶음": "Phone record group",
+  "프로젝트 순서 안내": "Project order notice",
+  "답할 것 모두 보기": "See all to answer"
 }

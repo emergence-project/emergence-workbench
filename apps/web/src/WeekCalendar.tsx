@@ -10,9 +10,10 @@ import { qk } from './queries'
 import { go } from './router'
 import { focusTodo } from './workRecords'
 import { t } from './i18n'
-import { Button, IconButton, TextButton } from './parts/Button'
+import { IconButton, TextButton } from './parts/Button'
+import { MoreMenu, type MoreItem } from './parts/MoreMenu'
+import { WidgetBox } from './parts/WidgetBox'
 import { MoreToggle, useClip } from './parts/WidgetGrid'
-import { SecHead } from './parts/PageHead'
 
 /**
  * 하루 칸의 구글 일정. 여러 날에 걸친 일정은 시작한 날(이 주보다 먼저 시작했으면 이 주 첫날)에만 시각 · 끝나는 날과 함께 보이고,
@@ -65,25 +66,45 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
     navigator.clipboard.writeText(text).then(() => onCopied(t('이 주의 한 일을 복사했습니다', "Copied this week's activity")), () => onCopied(t('복사하지 못했습니다', 'Could not copy')))
   }
 
+  // 메뉴 항목은 링크가 아니라서, 받기 링크를 만들어 누른다 (12/28 머리줄 ⋯, 그 전에는 받기 링크 단추)
+  const exportDues = () => {
+    const a = document.createElement('a')
+    a.href = `/api/deadlines.ics?rids=${rids.map(encodeURIComponent).join(',')}`
+    a.download = ''
+    document.body.append(a)
+    a.click()
+    a.remove()
+    onCopied(t(`마감 ${deadlines.length}개를 내보냈습니다. 구글 캘린더 › 설정 › 가져오기 및 내보내기에서 가져오세요.`, `Exported ${deadlines.length} deadlines. Import them in Google Calendar › Settings › Import & export.`))
+  }
+  const menu: MoreItem[] = [
+    { label: t('브리핑 복사', 'Copy briefing'), ui: '브리핑 복사', tip: t('이 주의 한 일을 연구별로 묶어 글로 복사', "Copy this week's activity as text, grouped by project"), onClick: copy },
+    { label: t('마감 내보내기', 'Export deadlines'), ui: '마감 내보내기', disabled: !deadlines.length, onClick: exportDues,
+      tip: deadlines.length ? t('할 일 마감을 달력 파일(.ics)로 받습니다. 구글 캘린더 › 설정 › 가져오기 및 내보내기 › 가져오기에서 넣습니다.', 'Download to-do deadlines as a calendar file (.ics). Add it in Google Calendar › Settings › Import & export › Import.') : t('마감이 있는 할 일이 없습니다', 'No to-dos with a deadline') },
+    { label: t('구글 캘린더 주소', 'Google Calendar addresses'), ui: '구글 캘린더 주소', divider: true, tip: t('겹쳐 볼 달력의 주소를 넣고 고칩니다 (계정 › 구글 캘린더)', 'Add or change the calendars shown here (Account › Google Calendar)'), onClick: () => { location.hash = CALENDAR_HASH } },
+  ]
+  // 기호 뜻과 달력 알림: 틀 맨 아래 한 줄 (12/28)
+  const foot = <>
+    <span><MarkIcon k="done" /> {t('끝낸 할 일', 'Done to-do')}</span><span><MarkIcon k="edit" /> {t('노트 고침', 'Note edited')}</span><span><MarkIcon k="status" /> {t('상태 바꿈', 'Status changed')}</span><span><MarkIcon k="memo" /> {t('메모', 'Memo')}</span><span><MarkIcon k="due" /> {t('마감 (앞으로의 날)', 'Due (upcoming days)')}</span>
+    {gcal && gcal.feeds > 0 && <span>{t('시각 · 구글 캘린더 일정', 'Time · Google Calendar event')}</span>}
+    {gcal?.failed?.length ? <span className="week-gnote" data-ui="달력 받지 못함">{t(`받지 못한 달력: ${gcal.failed.map((f) => f.label).join(' · ')}`, `Could not load: ${gcal.failed.map((f) => f.label).join(', ')}`)} · <a href={CALENDAR_HASH} title={gcal.failed.map((f) => `${f.label}: ${f.error}`).join('\n')}>{t('주소 확인', 'Check address')}</a></span> : null}
+    {gcal && gcal.feeds === 0 && (gcal.googleConnected
+      // 예전에 구글 계정 연결로 캘린더를 보던 사람: 이제는 주소를 넣어야 보인다
+      ? <span className="week-gnote" data-ui="캘린더 연결 바뀜">{t('구글 캘린더는 이제 비공개 주소로 봅니다', 'Google Calendar now uses a secret address')} · <a href={CALENDAR_HASH}>{t('주소 추가', 'Add address')}</a></span>
+      : <span className="week-gnote"><a href={CALENDAR_HASH}>{t('구글 캘린더 연결', 'Connect Google Calendar')}</a></span>)}
+  </>
+
   return (
-    <section className="week" data-ui="한 일 달력">
-      <SecHead>
-        <h2>{t('한 일 달력', 'Activity calendar')}</h2>
-        <span className="muted today-sub">{monthDay(days[0]!)} – {monthDay(days[6]!)}</span>
-        <span className="sp" />
-        <MoreToggle more={fit.more} cut={fit.cut} open={fit.open} ui="달력 더 보기" onToggle={fit.toggle} />
+    <WidgetBox className="week" folds ui="한 일 달력" title={t('한 일 달력', 'Activity calendar')} note={`${monthDay(days[0]!)} – ${monthDay(days[6]!)}`} foot={foot}
+      more={<MoreToggle more={fit.more} cut={fit.cut} open={fit.open} ui="달력 더 보기" onToggle={fit.toggle} />}
+      actions={<>
         <span className="week-nav">
           <IconButton aria-label={t('지난주', 'Last week')} onClick={() => shift(-1)}>‹</IconButton>
           <TextButton onClick={() => { setStart(weekStartOf(now)); setPicked(today) }}>{t('이번 주', 'This week')}</TextButton>
           <IconButton aria-label={t('다음 주', 'Next week')} onClick={() => shift(1)}>›</IconButton>
         </span>
-        <Button className={deadlines.length ? '' : 'disabled'} data-ui="마감 내보내기" aria-disabled={!deadlines.length} download
-          href={deadlines.length ? `/api/deadlines.ics?rids=${rids.map(encodeURIComponent).join(',')}` : undefined}
-          title={deadlines.length ? t('할 일 마감을 달력 파일(.ics)로 받습니다. 구글 캘린더 › 설정 › 가져오기 및 내보내기 › 가져오기에서 넣습니다.', 'Download to-do deadlines as a calendar file (.ics). Add it in Google Calendar › Settings › Import & export › Import.') : t('마감이 있는 할 일이 없습니다', 'No to-dos with a deadline')}
-          onClick={() => { if (deadlines.length) onCopied(t(`마감 ${deadlines.length}개를 내보냈습니다. 구글 캘린더 › 설정 › 가져오기 및 내보내기에서 가져오세요.`, `Exported ${deadlines.length} deadlines. Import them in Google Calendar › Settings › Import & export.`)) }}>{t('마감 내보내기', 'Export deadlines')}</Button>
-        <Button data-ui="브리핑 복사" onClick={copy} title={t('이 주의 한 일을 연구별로 묶어 글로 복사', "Copy this week's activity as text, grouped by project")}>{t('브리핑 복사', 'Copy briefing')}</Button>
-      </SecHead>
-      {/* 머리줄 아래만 자르고, 펴면 그 아래만 내린다 (12/6: 머리는 고정) */}
+        <MoreMenu ui="달력 메뉴" tip={t('달력 메뉴', 'Calendar menu')} items={menu} />
+      </>}>
+      {/* 머리줄과 맨 아래 줄 사이만 자르고, 펴면 그 안만 내린다 (12/6: 머리는 고정) */}
       <div ref={fit.ref} className={`week-body ${fit.cls}`}>
       <div className="week-grid" data-ui="주 칸">
         {days.map((iso, i) => {
@@ -115,15 +136,8 @@ export function WeekCalendar({ byDay, deadlines, rids, now = new Date(), onCopie
           )
         })}
       </div>
-      <div className="legend-row week-legend"><span><MarkIcon k="done" /> {t('끝낸 할 일', 'Done to-do')}</span><span><MarkIcon k="edit" /> {t('노트 고침', 'Note edited')}</span><span><MarkIcon k="status" /> {t('상태 바꿈', 'Status changed')}</span><span><MarkIcon k="memo" /> {t('메모', 'Memo')}</span><span><MarkIcon k="due" /> {t('마감 (앞으로의 날)', 'Due (upcoming days)')}</span>
-        {gcal && gcal.feeds > 0 && <span>{t('시각 · 구글 캘린더 일정', 'Time · Google Calendar event')}</span>}
-        {gcal?.failed?.length ? <span className="week-gnote" data-ui="달력 받지 못함">{t(`받지 못한 달력: ${gcal.failed.map((f) => f.label).join(' · ')}`, `Could not load: ${gcal.failed.map((f) => f.label).join(', ')}`)} · <a href={CALENDAR_HASH} title={gcal.failed.map((f) => `${f.label}: ${f.error}`).join('\n')}>{t('주소 확인', 'Check address')}</a></span> : null}
-        {gcal && gcal.feeds === 0 && (gcal.googleConnected
-          // 예전에 구글 계정 연결로 캘린더를 보던 사람: 이제는 주소를 넣어야 보인다
-          ? <span className="week-gnote" data-ui="캘린더 연결 바뀜">{t('구글 캘린더는 이제 비공개 주소로 봅니다', 'Google Calendar now uses a secret address')} · <a href={CALENDAR_HASH}>{t('주소 추가', 'Add address')}</a></span>
-          : <span className="week-gnote"><a href={CALENDAR_HASH}>{t('구글 캘린더 연결', 'Connect Google Calendar')}</a></span>)}</div>
       {pickedDay && <DayList day={pickedDay} weekday={WEEK_DAYS[days.indexOf(pickedDay.date)] ?? ''} />}
       </div>
-    </section>
+    </WidgetBox>
   )
 }
