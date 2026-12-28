@@ -60,6 +60,8 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
     check: (_, p, body, seen) => writer.proposed(p, seen, body, 'try'),
     write: async (_, p, body, seen) => { await writer.proposed(p, seen, body, 'approve'); return {} },
   }
+  // 에이전트의 「다시 시도」 (doc_pr_retry): 부르는 대화는 대화 쪽이 확인한다 (agentChatsAppPr.ts docRetry). 이 파일의 길은 열지 않는다
+  if (writer) ctx.docRetry = (number) => writer.retryPr(number)
   /** 쓰는 길은 화면의 사용자만: 에이전트의 요청은 거절한다 */
   const user = (req: FastifyRequest) => {
     if (!fromScreen(req)) throw new WorkbenchError(403, t('앱 문서는 사용자가 화면에서만 고치고 승인합니다', 'Only you can edit and approve the app documents, on the screen'))

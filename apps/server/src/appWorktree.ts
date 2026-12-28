@@ -83,6 +83,8 @@ export interface AppWork {
   sync?(dir: string): Promise<Synced>
   /** 그 브랜치 PR의 CI. 실패한 것이 있으면 실패 기록 끝부분 */
   checks(dir: string, branch: string): Promise<AppChecks>
+  /** 떨어진 검사만 GitHub에서 다시 돌린다 (checks가 준 줄). 다시 돌릴 실행이 없으면 던진다 */
+  rerun?(dir: string, checks: readonly AppCheck[]): Promise<void>
   /**
    * 그 브랜치의 PR을 합친다 (squash, 제목 "<PR 제목> (#n)"). 합친 커밋을 돌려준다.
    * 앱이 연 초안은 풀고 합친다. 바뀐 파일이 없는 PR은 합치지 않는다 (명세 133 PR 4).
@@ -454,6 +456,11 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       const run = failed?.link?.match(/\/actions\/runs\/(\d+)/)?.[1]
       if (run) log = await failedRun((args) => ghRun(at(dir), args), run)
       return { pr: pr.number, checks, done, ok, ...(log && { log }) }
+    },
+    async rerun(dir, checks) {
+      const runs = [...new Set(checks.filter((c) => !OK.has(c.state)).flatMap((c) => c.link?.match(/\/actions\/runs\/(\d+)/)?.[1] ?? []))]
+      if (!runs.length) throw new WorkbenchError(409, t('다시 돌릴 검사를 찾지 못했습니다', 'No check to run again was found'))
+      for (const run of runs) await ghRun(at(dir), ['run', 'rerun', run, '--failed'])
     },
     async merge(dir, branch, o) {
       const pr = await prOf(dir, branch)

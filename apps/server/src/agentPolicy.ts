@@ -230,6 +230,9 @@ function bypassAsk(ctx: PolicyCtx, cmd: string, reason: string): Verdict {
   return mergeAsk<Extract<Verdict, { kind: 'ask' }>>({ kind: 'ask', summary, key: `bypass:${cmd}`, label, bypass: cmd })
 }
 
+/** 막힌 앱 문서 PR의 다시 시도는 이 앱을 고치는 대화와 중앙만 한다. 서버도 부르는 대화를 확인한다 (agentChatsAppPr.ts docRetry) */
+const DOC_RETRY = 'doc_pr_retry'
+const notDocRetry = (): Verdict => ({ kind: 'deny', reason: t('이 대화에서는 앱 문서 PR을 다시 시도하지 않습니다', 'This conversation does not retry app document pull requests'), message: 'App document pull requests cannot be retried from this conversation. Tell the user which one is blocked.' })
 /** PR 닫기: 어느 권한에서나 카드로 묻는다. 닫을 PR을 읽지 못했으면 막는다 (카드에 보일 것이 없다) */
 function judgeClose(ctx: PolicyCtx): Verdict {
   const f = ctx.prClose?.()
@@ -278,7 +281,8 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
   if (tool.startsWith(MCP)) {
     const name = tool.slice(MCP.length)
     if (name === APP_CHECKS) return { kind: 'allow' }
-    if (name === APP_SUBMIT || name === APP_SYNC) {
+    if (name === APP_SUBMIT || name === APP_SYNC || name === DOC_RETRY) {
+      if (name === DOC_RETRY && ctx.scope.kind === 'app' && ctx.scope.app) return notDocRetry()
       if (ctx.write === 'read') return readOnly
       if (gated) return notYet
       if (ctx.mode === 'ask' && name === APP_SUBMIT) return { kind: 'ask', summary: t(`PR 올리기: ${clip(str(input.title), 120)}`, `Open PR: ${clip(str(input.title), 120)}`), key: APP_SUBMIT, label: t('PR 올리기', 'Open PR') }
@@ -359,6 +363,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
     return { kind: 'ask', summary: outsideRead(ctx.scope.kind === 'app', abs), key: `${tool}:${abs}`, label: t(`읽기 · ${abs}`, `Read · ${abs}`) }
   }
   if (ctx.scope.kind === 'app') return judgeApp(ctx, tool, input)
+  if (tool === `${MCP}${DOC_RETRY}` && ctx.rid !== CENTRAL_RID) return notDocRetry()
   if (tool === `${MCP}${PR_CLOSE}`) return judgeClose(ctx) // 중앙 대화의 PR 닫기. 프로젝트 대화는 닫을 PR을 받지 못해 막힌다
   const boxed = tool === 'Bash' ? boxedBash(ctx, str(input.command)) : undefined; if (boxed) return boxed // 격리가 걸린 대화의 명령 (12/2)
   if (ctx.rid === CENTRAL_RID) { const v = centralBoxed(ctx, tool, input) ?? judgeCentral(ctx, tool, input); if (v) return v }
