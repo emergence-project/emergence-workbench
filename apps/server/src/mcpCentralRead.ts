@@ -16,16 +16,37 @@ const SHAPE = 'The app server answered in a shape this entrance does not know (t
 /**
  * 답에서 가리는 것: 이메일, 흔한 열쇠 꼴(Anthropic · OpenAI · GitHub · Slack · Google · AWS), JWT, 개인 열쇠 묶음, Bearer 머리글, 「…key/token/secret/password = 값」의 값.
  * 커밋 해시처럼 이름 없는 16진 글은 둔다 (가려도 얻는 것이 없고 읽기만 나빠진다)
+ *
+ * 걸리는 시간은 글 길이에 비례해야 한다: 띄어쓰기 없는 긴 글(base64 · 한 줄로 압축한 글)에서 서버가 멈추지 않게, 이어진 토막을 시작 자리마다 다시 훑지 않는다.
+ * 그래서 이메일과 JWT는 토막을 통째로 먹고 뒤가 맞을 때만 가린다
  */
 export function maskSecrets(s: string): string {
-  return s
-    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/gi, '<email>')
+  return maskNamed(s
+    .replace(/[\w.+-]+(@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,})?/gi, (run: string, domain?: string) => (domain ? '<email>' : run))
     .replace(/\b(?:sk-(?:ant-)?[\w-]{16,}|gh[pousr]_\w{20,}|github_pat_\w{20,}|xox[abposr]-[\w-]{10,}|AIza[\w-]{30,}|ya29\.[\w-]{20,})/g, '<secret>')
     .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '<secret>')
-    .replace(/\b(?:(?:AKIA|ASIA)[A-Z0-9]{16}|eyJ[\w-]{8,}\.eyJ[\w-]{8,}\.[\w-]*)/g, '<secret>')
-    .replace(/\b(Bearer|Basic)\s+[\w.~+/=-]{12,}/gi, '$1 <secret>')
-    // 값은 글자와 숫자가 섞인 12자 이상만 (feedback key: 2026-11-30 … 같은 날짜는 둔다)
-    .replace(/\b([\w-]*(?:key|token|secret|password|passwd))(["']?\s*[:=]\s*["']?)(?=[^\s"',;]*\d)(?=[^\s"',;]*[a-z])[^\s"',;]{12,}/gi, '$1$2<secret>')
+    .replace(/\beyJ[\w-]{8,}(\.eyJ[\w-]{8,}\.[\w-]*)?/g, (run: string, rest?: string) => (rest ? '<secret>' : run))
+    .replace(/\b(?:AKIA|ASIA)[A-Z0-9]{16}/g, '<secret>')
+    .replace(/\b(Bearer|Basic)\s+[\w.~+/=-]{12,}/gi, '$1 <secret>'))
+}
+
+/** 「…key/token/secret/password = 값」의 값. 글자와 숫자가 섞인 12자 이상만 (feedback key: 2026-11-30 … 같은 날짜는 둔다) */
+function maskNamed(s: string): string {
+  const value = /[^\s"',;]+/y
+  let out = ''
+  let done = 0 // 여기까지 out에 옮겼다
+  let seen = 0 // 여기까지는 본 값이다: 가리지 않은 값의 뒷부분도 가릴 것이 아니라 다시 훑지 않는다
+  for (const m of s.matchAll(/(?:key|token|secret|password|passwd)["']?\s*[:=]\s*["']?(?=[^\s"',;]{12})/gi)) {
+    const from = m.index + m[0].length
+    if (m.index < done || from < seen) continue
+    value.lastIndex = from
+    const v = value.exec(s)?.[0] ?? ''
+    seen = from + v.length
+    if (!/\d/.test(v) || !/[a-z]/i.test(v)) continue
+    out += `${s.slice(done, from)}<secret>`
+    done = seen
+  }
+  return out + s.slice(done)
 }
 
 /** 지난 시간 한 낱말 (12m · 3h 5m · 2d) */

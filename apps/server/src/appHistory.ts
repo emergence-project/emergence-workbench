@@ -44,7 +44,7 @@ export interface ErrorInput { kind: ErrorKind; title: string; text?: string; cha
 
 const home = os.homedir()
 /**
- * 가리는 정규식은 띄어쓰기 없이 이어진 글의 길이의 제곱으로 느려진다(8천 자에 0.3초). 그래서 먼저 앞의 8천 자만 보고, 300자 넘게 이어진 토막은 뺀다.
+ * 이력에 남길 만큼만 본다: 앞의 8천 자만 두고, 300자 넘게 이어진 토막은 뺀다.
  * 자른 끝의 토막은 버린다: 열쇠의 앞부분만 남으면 가리지 못한다
  */
 const bounded = (s: string) => (s.length > TEXT * 2 ? s.slice(0, TEXT * 2) : s).replace(/\S{300,}/g, '<long>').replace(/\S+$/, (last) => (s.length > TEXT * 2 ? '…' : last))
