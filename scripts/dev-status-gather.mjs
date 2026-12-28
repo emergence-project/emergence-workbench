@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process'
 import { branchAgent, historyRow, PRESSED_GREP, readPressed, readSpecDoc, sameSpec, specApproval, specHistory, specLines, specLinkOf } from '../packages/core/src/spec-doc.mjs'
 import { realFrom } from '../packages/core/src/spec-evidence.mjs'
 import { branchOnly, linkSpecPrs, nameStatus } from '../packages/core/src/spec-progress.mjs'
+import { revisitOf } from '../packages/core/src/spec-revisit.mjs'
 import { buildDevStatus, ciOf, readTodo, repoWeb, STALLED_DAYS, TODO_FILE } from '../packages/core/src/dev-status.mjs'
 import { gatherWork } from '../apps/server/src/devWork.mjs'
 import { seenTexts } from '../apps/server/src/approvedText.mjs'
@@ -203,7 +204,8 @@ export async function gather({ run, root, chats, feedback, until, at = new Date(
   await Promise.all([...m.texts].filter(([p]) => p !== TODO_FILE && !p.includes('/archive/')).map(async ([p, t]) => { seen.set(p, await seenOf(p, t, m.updated.get(p) ?? null)) }))
   // 근거가 진짜인지는 앱과 같이 main의 git 기록과 파일 목록으로 본다
   const real = realFrom(m.merged.map((p) => p.number), m.files, remote)
-  const specs = [...[...m.texts].filter(([p]) => p !== TODO_FILE).map(([p, t]) => ({ spec: readSpecDoc(t, { file: p, prs: linked, updated: m.updated.get(p) ?? null, pressed: m.pressed(p), real, ...seen.get(p) }), text: t, commit, ...(branches.has(p) && { branches: branches.get(p) }) })), ...drafts.values()]
+  const when = { today: new Date(at).toLocaleDateString('sv-SE'), merged: new Set(m.merged.map((p) => p.number)) }
+  const specs = [...[...m.texts].filter(([p]) => p !== TODO_FILE).map(([p, t]) => ({ revisit: revisitOf(t, { file: p, ...when }), spec: readSpecDoc(t, { file: p, prs: linked, updated: m.updated.get(p) ?? null, pressed: m.pressed(p), real, ...seen.get(p) }), text: t, commit, ...(branches.has(p) && { branches: branches.get(p) }) })), ...drafts.values()]
   const status = buildDevStatus({
     specs, prs, work, workWhy, merged: m.merged, todo: readTodo(m.texts.get(TODO_FILE) ?? ''), feedback, chats: null, version: tags.split('\n')[0] || null, repo: repoWeb(remote), at,
     mainAt: main && last ? new Date(last).toISOString() : null, prsAt: open.ok ? at : null, prsError: open.why ?? null,
