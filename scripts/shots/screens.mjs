@@ -242,8 +242,10 @@ export const DEFAULT_SCREENS = [
   ['agent-output-card', '#/agent/{done}', '대화 작업물'],
   // 카드를 누르면 화면을 옮기지 않고 그 대화를 옆에 둔 채 크게 (명세 124)
   ['agent-output-big', '#/agent/{done}', '크게 보기 본문', '[data-ui="대화 작업물"] [data-ui="작업물 카드"]'],
-  // 「이 대화」의 링크 보기 (12/28): 고친 노트와 건넨 작업물. 그 노트의 링크 칸에는 거꾸로 이 대화가 있다
-  ['agent-output-links', '#/agent/{done}', '관련 작업물', ['이 대화 칸 버튼', '이 대화 링크 보기']],
+  // 레일의 링크 칸 (12/28): 고친 노트와 건넨 작업물. 그 노트의 링크 칸에는 거꾸로 이 대화가 있다
+  ['agent-output-links', '#/agent/{done}', '관련 작업물', '링크 칸 버튼'],
+  // 레일의 기록 칸 (12/28): 기록의 질문에서 시작한 대화가 남긴 기록(내 차례 먼저)과 맡은 기록. 맡은 기록은 펼쳐 이전 댓글 접기를, 대화에는 「기록에서」를 보인다 (shots.mjs가 기록을 넣고 지운다)
+  ['agent-records', '#/agent/{recordchat}', '이전 댓글 더 보기', ['기록 칸 버튼', '[data-ui="맡은 기록"] [data-ui="기록 펼치기"]']],
   ['note-related-chats', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '관련 대화', '[data-ui="오른쪽 레일"] button[data-mode="links"]'],
   // 노트의 오른쪽 레일은 연구노트 · 개념노트 · 문헌노트가 같다 (12/28): 링크 칸과 인용한 논문 칸
   ['concept-links', '#/r/{rid}/c/graph-coloring', '[data-ui="오른쪽 사이드바"] [data-ui="링크"]', '[data-ui="오른쪽 레일"] button[data-mode="links"]'],

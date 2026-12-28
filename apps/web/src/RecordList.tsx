@@ -46,8 +46,10 @@ import { Banner } from './parts/Banner'
 /** 붙은 곳의 이름과 툴팁 (주면 줄 번호 대신). 없으면 줄 · 쪽 번호 */
 export type RecordPlaceOf = (c: CommentEntry) => { label: string; tip: string } | undefined
 
-export function RecordList({ rid, file, filter, status, onGo, items: suppliedItems, work = false, showSource = work, placeOf, pick, liftTurns = false, onFold, byPlace = false }: {
+export function RecordList({ rid, file, filter, status, onGo, items: suppliedItems, work = false, showSource = work, placeOf, pick, liftTurns = false, onFold, byPlace = false, inChat }: {
   rid: string; file: RecordFile; filter: PanelFilter
+  /** 이 대화의 기록 칸 안 (12/28): 이미 보고 있는 대화라 「대화 보기」를 두지 않는다 */
+  inChat?: string
   /** 오른쪽 사이드바의 상태 고르기 (10/18): 진행 중 | 완료. 주면 그 상태만, 내 차례 먼저 · 최근 것 먼저로 */
   status?: StatusFilter
   onGo(c: CommentEntry): void
@@ -95,7 +97,7 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
     {(error ?? askError) && <Banner danger>{error ?? askError}</Banner>}
     {!items.length && suppliedItems === undefined && <Empty className="records-empty">{kindItems.length && status ? (status === '완료' ? t('완료한 기록이 없습니다.', 'No done records.') : t('진행 중인 기록이 없습니다.', 'No records in progress.'))
       : filter === '전체' ? t('아직 기록이 없습니다. 아래에서 적어 보세요.', 'No records yet. Write one below.') : t(`${filter} 기록이 없습니다.`, `No ${kindLabel(filter).toLowerCase()} records.`)}</Empty>}
-    {items.map((c) => <RecordRow key={c.id} active={active === c.id} c={c} hash={file.hash} busy={busy} onGo={() => onGo(c)} onFold={onFold && (() => onFold(c))} byPlace={byPlace} chat={chatOf(c.id)} origin={originOf(c)}
+    {items.map((c) => <RecordRow key={c.id} active={active === c.id} c={c} hash={file.hash} busy={busy} onGo={() => onGo(c)} onFold={onFold && (() => onFold(c))} byPlace={byPlace} inChat={inChat} chat={chatOf(c.id)} origin={originOf(c)}
       asking={asking.has(askKey(rid, file.target, c.id))} onAsk={() => void askClaude(rid, file.target, c.id)}
       onState={(state) => act((w) => w.setState(file.target, c.id, state, file.hash))}
       onPin={(pinned) => act((w) => w.update(file.target, c.id, { pinned, baseHash: file.hash }))}
@@ -139,7 +141,7 @@ const unsavedEdits = draftMap<{ edit: RecordEdit; kind: CommentKind }>()
 export interface RecordRowProps {
   c: CommentEntry; active: boolean; hash: string; busy: boolean; asking: boolean; onAsk(): void; onGo(): void
   /** 작은 카드로 접기 */
-  onFold?(): void; byPlace?: boolean
+  onFold?(): void; byPlace?: boolean; inChat?: string
   onState(state: '대기' | '끝냄'): Promise<boolean>
   /** 위에 고정 · 풀기 (없으면 메뉴에 두지 않는다: 일지 줄) */
   onPin?(pinned: boolean): Promise<boolean>
@@ -169,7 +171,7 @@ export interface RecordRowProps {
  * 본문줄은 종류마다 다르고 딸린 답은 「ㄴ」자 선(RecordThread.tsx), 하단줄은 쓴 이 · 시각 · 상태 글 · 딸린 것 ›(행동 단추 없음).
  * 좁은 기록 칸과 넓은 기록 화면(work)이 같은 자리이고, 넓으면 주요 행동에 이름이 붙는다
  */
-export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo, onFold, byPlace = false, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat, origin }: RecordRowProps) {
+export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo, onFold, byPlace = false, inChat, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat, origin }: RecordRowProps) {
   const row = useRef<HTMLElement>(null)
   const { unit, sending } = useShowSent((todoTalk?.records ?? []).reduce((n, r) => n + 1 + r.answers.length, c.answers.length))
   useEffect(() => { if (active) row.current?.scrollIntoView({ block: 'nearest' }) }, [active])
@@ -287,7 +289,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {/* 이 기록의 대화가 노트를 고쳤으면 고친 곳을 이 자리에 펼친다 (10/28 정정: 페이지를 옮기지 않고, 넓게 볼 때만 수정 검토로) */}
     {chat && chat.changed.length > 0 && <TextButton data-ui="수정 검토에서 보기" aria-expanded={editsOpen} onClick={() => setEditsOpen(!editsOpen)}>{editsOpen ? t('고친 곳 접기', 'Hide changes') : t('고친 곳 검토 ›', 'Review changes ›')}</TextButton>}
     {/* 대화 보기 (10/28 시안): 기록에는 결과만, 풀어 쓴 대화는 오른쪽 사이드바 에이전트 칸에서 연다 */}
-    {opens && <TextButton data-ui="대화 보기" onClick={() => openRecordChat(rid, opens)}>{t('대화 보기', 'View conversation')} ›</TextButton>}
+    {opens && opens.id !== inChat && <TextButton data-ui="대화 보기" onClick={() => openRecordChat(rid, opens)}>{t('대화 보기', 'View conversation')} ›</TextButton>}
     {/* 폰은 카드의 단추를 카드 맨 아래 줄에, 이름과 함께 둔다 (12/26): 위 줄의 작은 그림 단추는 누르기 어렵다 */}
     {phone && !onPick && !edit && <div className="ph-btns" data-ui="폰 기록 단추">
       {(canReply || canAsk) && !replying && !onFold && <Button data-ui="답하기" disabled={busy} onClick={() => setReplying(true)}>{canAsk ? t('에이전트에게 묻기', 'Ask the agent') : t('답하기', 'Reply')}</Button>}

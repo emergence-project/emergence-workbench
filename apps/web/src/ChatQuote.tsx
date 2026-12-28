@@ -33,7 +33,7 @@ function readPick(list: HTMLElement): Picked | null {
   const text = selectedText(s)
   if (!text) return null
   const last = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0).at(-1) ?? range.getBoundingClientRect()
-  return { x: last.right, y: last.bottom, text: text.slice(0, 4000), mine: item.classList.contains('ac-me'), ...(item.dataset.at && { at: item.dataset.at }) }
+  return { x: last.right, y: last.bottom, text: text.slice(0, 4000), mine: item.matches('.ac-me, .ac-said'), ...(item.dataset.at && { at: item.dataset.at }) }
 }
 
 /** 기록의 끝에 붙이는 대화 링크 */
