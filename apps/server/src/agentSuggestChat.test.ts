@@ -84,7 +84,7 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
     seen.push(prompt)
     if (prompt.includes('길게')) await new Promise<void>((r) => { release = r })
     const m = /do: (.+?) => (.+)/.exec(prompt)
-    if (m) { await write(input.chat, m[1]!, m[2]!, 'as asked'); yield { type: 'text', text: '고쳤습니다.' } } else yield { type: 'text', text: '그대로 두겠습니다.' }
+    if (m) { await write(input.chat, m[1]!, m[2]!.replaceAll('⏎', '\n'), 'as asked'); yield { type: 'text', text: '고쳤습니다.' } } else yield { type: 'text', text: '그대로 두겠습니다.' }
     yield { type: 'result', ok: true }
   }
   const runner: AgentRunner = async function* (input) {
@@ -240,5 +240,24 @@ describe('제안에 보낸 의견은 그 제안을 만든 대화로', () => {
     expect((await take(s.after)).statusCode).toBe(200)
     expect(noteText()).toContain('\n\nBeta, my words.\n\nGamma.')
     expect(await one('Beta.')).toBeUndefined()
+  })
+
+  it('다른 대화에 보낸 댓글로 새 문단의 제안을 고쳐도 하나만 남고, 승인하면 글이 한 번만 들어간다 (12/28)', async () => {
+    // 확인한 노트에서는 새 문단도 제안으로 남는다
+    fs.writeFileSync(path.join(repo, noteFile), '# Talk\n\n## Summary\n\nLast.\n')
+    fs.writeFileSync(path.join(repo, path.dirname(noteFile), 'note.yaml'), 'state: done\n')
+    const maker = await open('do: ## Summary => ## Summary⏎⏎Definition. Extra.'), s = await one('## Summary')
+    expect(s).toMatchObject({ chat: maker, after: '## Summary\n\nDefinition. Extra.' })
+    // 같은 자리에 넣자는 또 다른 대화의 새 문단은 그대로 남는다
+    const other = await open('do: ## Summary => ## Summary⏎⏎Another paragraph.')
+    const picked = await open('안녕')
+    const res = await app.inject({ method: 'POST', url: '/api/agent-edits/suggestions/opinion', payload: { id: s.id, text: '빼줘. do: ## Summary => ## Summary⏎⏎Definition.', to: { chat: picked } } })
+    expect(res.statusCode, res.body).toBe(200)
+    await vi.waitFor(async () => expect((await held()).find((x) => x.id === s.id)).toMatchObject({ after: '## Summary\n\nDefinition.', chat: picked }))
+    const left = (await held()).filter((x) => x.before === '## Summary')
+    expect(left.map((x) => [x.chat, x.after]).sort()).toEqual([[other, '## Summary\n\nAnother paragraph.'], [picked, '## Summary\n\nDefinition.']].sort())
+    expect((await app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id: s.id, take: true } })).statusCode).toBe(200)
+    expect(noteText().match(/Definition\./g)).toHaveLength(1)
+    expect(noteText()).not.toContain('Extra.')
   })
 })
