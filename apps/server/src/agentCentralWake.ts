@@ -25,6 +25,9 @@ export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 
 /** 같은 까닭이 와도 앞의 것을 바꾸지 않고 쌓는 것 */
 export const stacks = (e: Wake): boolean => e.kind === 'help' || e.kind === 'stalled'
 
+/** 대화를 닫거나 보관해도 버리지 않는 까닭: 깊은 검토의 결과 (12/28) */
+export const reviewsOf = (evs: readonly Wake[] = []): Wake[] => evs.filter((e) => e.kind === 'review')
+
 /** 혼자서 중앙을 깨울 까닭이 있는가 (quiet만 있으면 아니다) */
 export const loudWakes = (w: Pick<WakeState, 'events'>): boolean => [...w.events.values()].some((evs) => evs.some((e) => !e.quiet))
 /** digested: 중앙 대화 id별로 마지막으로 넘긴 하위 대화마다의 kidSig */ export type WakeState = { prev: Map<string, Stored['state']>; events: Map<string, Wake[]>; seen: Set<string>; timer?: ReturnType<typeof setTimeout>; auto: boolean; sends: Map<string, number>; digested: Map<string, Map<string, string>> }
@@ -39,12 +42,14 @@ export function keepWakes(w: Pick<WakeState, 'events'>): () => void {
   return () => { w.events = before }
 }
 
-/** 앱이 다시 켜진 뒤 파일의 깨우기를 되살린다. 없거나 보관한 대화는 버리고, 그사이 새로 적힌 같은 까닭은 새것을 둔다 (중재 요청 · 멈춘 일은 쌓는다) */
+/** 앱이 다시 켜진 뒤 파일의 깨우기를 되살린다. 없거나 보관한 대화는 버리고(깊은 검토의 결과만 둔다), 그사이 새로 적힌 같은 까닭은 새것을 둔다 (중재 요청 · 멈춘 일은 쌓는다) */
 export function restoreWakes(w: Pick<WakeState, 'events'>, saved: NonNullable<Stored['wakes']>, alive: (id: string) => boolean): void {
   for (const [id, evs] of Object.entries(saved)) {
-    if ((id !== STALLED_KEY && !alive(id)) || !Array.isArray(evs)) continue
+    if (!Array.isArray(evs)) continue
+    const old = id === STALLED_KEY || alive(id) ? evs : reviewsOf(evs)
+    if (!old.length) continue
     const now = w.events.get(id) ?? []
-    w.events.set(id, [...evs.filter((e) => stacks(e) || !now.some((x) => x.kind === e.kind)), ...now])
+    w.events.set(id, [...old.filter((e) => stacks(e) || !now.some((x) => x.kind === e.kind)), ...now])
   }
 }
 
@@ -66,7 +71,8 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
     const later = busy ? evs.filter((e) => e.kind !== 'help') : []
     if (later.length) w.events.set(id, later)
     else w.events.delete(id)
-    if (!k || k.archived) continue
+    // 보관한 대화는 깊은 검토의 결과만 알린다 (12/28): 버리면 중앙이 되살린 뒤 깨끗한 검토로 읽는다
+    if (!k || k.archived && !reviewsOf(evs).length) continue
     const head = `- ${k.id} · ${k.rid === APP_RID ? (k.scope.app ? `app:${k.scope.app}` : 'app') : k.rid} · "${k.title}"${k.pr ? ` · PR #${k.pr.number}` : ''}`
     // 보고 절이 있으면 그것을 줄바꿈 그대로, 없으면 마지막 글 (보고를 빠뜨린 대화)
     const own = kidReport(k.items)
@@ -76,7 +82,7 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
     const lines: string[] = []
     const crashed = evs.some((e) => e.kind === 'crash')
     for (const e of evs) {
-      if (busy && e.kind !== 'help') continue
+      if (busy && e.kind !== 'help' || k.archived && e.kind !== 'review') continue
       if (e.kind === 'crash') {
         const x = lastCrash(k.items)
         if (!x) continue
@@ -114,6 +120,7 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
         lines.push(user ? 'only the user answers this card (chat_answer refuses it): tell the user in one "지금 확인할 것" line' : crit ? `critical (${crit.en}): leave it to the user, do not answer it` : 'not critical: answer it yourself with chat_answer, from what the user asked')
       } else if (e.kind === 'review') {
         ko.push(`「${k.title}」 깊은 검토 ${e.log ? '실패' : e.text ? '찾음' : e.unread ? '판정을 읽지 못함' : e.dropped ? '심각한 지적이 확인에서 빠짐' : e.unseen ? '찾은 것 없음' : '이상 없음'}${e.unseen ? ' (전부 보지 못한 파일 있음)' : ''}`)
+        if (k.archived) lines.push('this conversation is archived: if this result needs work there, take it out first with chat_unarchive.')
         if (e.log) lines.push(`deep review failed: ${cut(e.log, 500)}. The hold is released.`)
         else if (e.text) lines.push(`deep review confirmed (hold released):\n${e.text}`, `버그/규칙: chat_send the fix to it. 의도: ask the user ("지금 확인할 것"), never block it yourself.`)
         else if (e.unread || e.dropped) lines.push('deep review ended without a confirmed finding, but it is NOT clean; the hold is released. Until you settled the points below, do not tell its conversation to merge.')
