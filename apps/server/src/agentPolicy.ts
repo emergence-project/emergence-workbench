@@ -278,7 +278,7 @@ function judgeApp(ctx: PolicyCtx, tool: string, input: Record<string, unknown>):
   if (tool.startsWith(MCP)) {
     const name = tool.slice(MCP.length)
     if (name === APP_CHECKS) return { kind: 'allow' }
-    if (name === APP_SUBMIT || name === APP_SYNC) {
+    if (name === APP_SUBMIT || name === APP_SYNC || name === 'doc_pr_retry') {
       if (ctx.write === 'read') return readOnly
       if (gated) return notYet
       if (ctx.mode === 'ask' && name === APP_SUBMIT) return { kind: 'ask', summary: t(`PR 올리기: ${clip(str(input.title), 120)}`, `Open PR: ${clip(str(input.title), 120)}`), key: APP_SUBMIT, label: t('PR 올리기', 'Open PR') }

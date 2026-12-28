@@ -597,6 +597,9 @@ describe('화면의 사용자만', () => {
       }
       expect((await app.inject({ method: 'DELETE', url: '/api/app-docs/check?id=x', headers: { 'x-rw-agent': 'claude' } })).statusCode).toBe(403)
       expect((await app.inject('/api/app-docs')).json()).toMatchObject({ editable: true, writes: [], checks: [] })
+      // 막힌 PR의 다시 시도만 에이전트에게도 열려 있다: 없는 PR이라 404, 다른 칸(act)은 받지 않는다
+      const retry = (payload: object) => app.inject({ method: 'POST', url: '/api/app-docs/retry', headers: { 'x-rw-agent': 'claude' }, payload })
+      expect((await retry({ number: 1 })).statusCode).toBe(404); expect((await retry({ number: 1, act: 'drop' })).statusCode).toBe(400)
       // 이유가 없는 「아님」은 보내지지 않는다 (명세 133 C25)
       for (const more of [{}, { words: '' }, { words: '  ' }]) expect((await app.inject({ method: 'POST', url: '/api/app-docs/write', headers: { 'x-rw-screen': '1' }, payload: { op: 'reject', path: SPEC, id: 'C1', sum: 'a'.repeat(14), ...more } })).statusCode).toBe(400)
       const ok = await app.inject({ method: 'POST', url: '/api/app-docs/write', headers: { 'x-rw-screen': '1' }, payload: { op: 'save', path: GOAL, hash, body: text.replace('첫 글', '새 글') } })

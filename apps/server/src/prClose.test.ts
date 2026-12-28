@@ -137,6 +137,36 @@ describe('MCP 도구', () => {
   })
 })
 
+describe('doc_pr_retry: 앱 문서의 막힌 PR 다시 시도 (12/28)', () => {
+  const RETRY = 'mcp__workbench__doc_pr_retry'
+  it('앱 고치기 대화와 중앙에만 있고, 결과를 그대로 알린다', async () => {
+    const use = async (o: Parameters<typeof createMcpServer>[0], body: object) => {
+      const sent: string[] = []
+      const f: typeof fetch = async (input) => { sent.push(new URL(String(input)).pathname); return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }) }
+      const [a, b] = InMemoryTransport.createLinkedPair()
+      await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: f, ...o }).connect(a)
+      const c = new Client({ name: 'test', version: '0' })
+      await c.connect(b)
+      if (!(await c.listTools()).tools.some((x) => x.name === 'doc_pr_retry')) return null
+      return { sent, out: JSON.stringify(await c.callTool({ name: 'doc_pr_retry', arguments: { number: 3 } })) }
+    }
+    const row = { number: 3, title: '보기', state: 'waiting', error: null, rerun: true }
+    for (const o of [{ appChat: 'c-1' }, { central: true }]) {
+      const r = await use(o, row)
+      expect(r?.sent).toEqual(['/api/app-docs/retry']); expect(r?.out).toContain('running again')
+    }
+    expect((await use({ central: true }, { ...row, state: 'blocked', error: 'run too old', rerun: false }))?.out).toContain('still blocked: run too old')
+    for (const o of [{ chat: 'c-1' }, { outside: true }]) expect(await use(o, row)).toBeNull()
+  })
+  it('묻지 않고 부르고, 읽기만인 대화와 연구 대화에서는 막는다', () => {
+    const base: PolicyCtx = { rid: '_central', write: 'read', mode: 'auto', planOk: false, scope: { kind: 'all' }, repo: '/w/app', readable: [], claimedBy: () => undefined }
+    const app: PolicyCtx = { ...base, rid: '_app', write: 'notes', scope: { kind: 'app' } }
+    for (const ctx of [base, app]) expect(judge(ctx, RETRY, { number: 3 }).kind).toBe('allow')
+    expect(judge({ ...app, write: 'read' }, RETRY, { number: 3 }).kind).toBe('deny')
+    expect(judge({ ...app, mode: 'plan' }, RETRY, { number: 3 }).kind).toBe('deny')
+  })
+})
+
 describe('대화에서', () => {
   const dirs: string[] = []
   const seen: RunInput[] = []

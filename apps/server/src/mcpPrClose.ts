@@ -1,6 +1,10 @@
-/** MCP pr_close (앱 고치기 대화 · 중앙 대화): 허락은 판정이 카드로 묻고(agentPolicy.ts), 닫기는 서버가 한다(prClose.ts) */
+/**
+ * 앱 저장소의 다른 PR에 하는 MCP 도구 (앱 고치기 대화 · 중앙 대화).
+ * pr_close: 허락은 판정이 카드로 묻고(agentPolicy.ts), 닫기는 서버가 한다(prClose.ts). doc_pr_retry: 앱 문서의 막힌 PR을 다시 시도한다(appDocsWrite.ts retryPr)
+ */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { PrCloseBody, PrClosed } from '@rw/core/contract/agentChats'
+import { AppDocRetried, AppDocRetry } from '@rw/core/contract/appDocs'
 import type { Text } from './mcp.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
@@ -21,5 +25,19 @@ export function registerPrClose(server: McpServer, post: (url: string, payload: 
     if (!r.ok) return r.error
     const b = PrClosed.parse(r.body)
     return { content: [{ type: 'text', text: `Closed pull request #${b.number} (${b.title}). Its branch is kept.` }] }
+  })
+  server.registerTool('doc_pr_retry', {
+    title: 'Retry a blocked app document pull request',
+    description: 'Retry a pull request that the app opened from the app documents screen (its title starts with "앱 문서:") and that is blocked, the same as the button 다시 시도 (Try again) there. It runs the failed checks again; the app then merges it by its usual rules, and a high-risk document still waits for the user. Read the failed log first with github_read: a retry helps when the failure was by chance or outside the text, not when the text itself breaks a check. The text does not change. Refused when the pull request is not blocked, when another conversation has it, and when it changes a lock. Approving and discarding stay with the user. For your own pull request use app_submit.',
+    inputSchema: { number: AppDocRetry.shape.number.describe('Pull request number') },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  }, async (a) => {
+    const r = await post('/api/app-docs/retry', a)
+    if (!r.ok) return r.error
+    const b = AppDocRetried.parse(r.body), at = `Pull request #${b.number} (${b.title})`
+    const text = b.state === 'blocked' ? `${at} is still blocked: ${b.error ?? 'no reason given'}`
+      : b.state === 'merged' ? `${at} is merged.`
+      : b.rerun ? `${at}: the failed checks are running again. The app merges it by its usual rules when they pass.` : `${at} is being tried again (state: ${b.state}).`
+    return { content: [{ type: 'text', text }] }
   })
 }

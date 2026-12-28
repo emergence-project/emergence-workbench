@@ -126,7 +126,12 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
     const on = user(req), { chat = null, ...r } = await on.writer.choose(parseBody(C.AppDocWriteAct, req.body))
     return { ...r, chat }
   })
-  app.post('/api/app-docs/check', replies(C.AppDocCheck), async (req): Promise<C.AppDocCheck> => {
+  // 쓰는 길 가운데 에이전트도 부르는 하나: 사용자가 이미 누른 것을 그대로 다시 보낸다. 승인 · 저장 · 버리기 · 맡기기는 위의 user()가 막는다
+  app.post('/api/app-docs/retry', replies(C.AppDocRetried), async (req): Promise<C.AppDocRetried> => {
+    if (!writer) throw new WorkbenchError(404, t('이 앱은 앱 저장소에 PR을 열지 않습니다', 'This app does not open PRs in the app repository'))
+    return writer.retryPr(parseBody(C.AppDocRetry, req.body).number)
+  })
+  app.post('/api/app-docs/check',replies(C.AppDocCheck), async (req): Promise<C.AppDocCheck> => {
     const on = user(req)
     return on.checker.start(parseBody(C.AppDocCheckBody, req.body))
   })

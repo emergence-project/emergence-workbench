@@ -80,6 +80,7 @@ const ACTS: Names = {
   record_answer: ['기록에 답하기', 'Answer record'],
   app_merge: ['PR 합치기', 'Merge PR'],
   pr_close: ['PR 닫기', 'Close PR'],
+  doc_pr_retry: ['앱 문서 PR 다시 시도', 'Retry app doc PR'],
   app_submit: ['PR 올리기', 'Submit PR'],
   app_sync: ['최신 main 받기', 'Sync with main'],
   central_help: ['중앙에 묻기', 'Ask Central'],

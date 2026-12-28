@@ -13,9 +13,9 @@ import { addTodo, approveIdea, cancelDoc, changedAfterApproval, doneTodo, hasCha
   mergeDoc, newPrivate, PROTECTED_LIST_FILE, readTodo, sameSpec, TODO_FILE, withBody, type Reviewed, type Tried,
 } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
-import type { AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
+import type { AppDocRetried, AppDocWriteAct, AppDocWriteBody, AppDocWritten } from '@rw/core/contract/appDocs'
 import type { z } from 'zod'
-import { alreadyMerged, answerStep, approvedFile, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentNote, commentTold, commentWait, postComment, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Answered, type Did, type DocChats, type Note } from './appDocsJob.js'
+import { alreadyMerged, answerStep, approvedFile, bodyOf, byApp, byComment, cancelText, canUndo, chatOnBranch, closePr, commentNote, commentTold, commentWait, postComment, digest, directStep, dropText, editable, front, handText, hasDir, holderIn, isDue, Job, judgedBy, judgedOn, keepIn, keepOf, lockAgain, lockFiles, lockHead, lockJob, LOOK_GAP, mainText, messageOf, mineOf, missing, newJob, notFitting, notPublic, notPutYet, onlyMarks, onto, otherPr, outsideDraft, overlay, quoted, readStore, RERUN_WAIT, sameHead, SETTINGS_FILE, sinceOf, specOf, stale, STOP, stoppedWhy, strayFiles, taken, tellSpoken, tellText, titleOf, todosIn, wasPushed, wireOf, words, writeOut, type Answered, type Did, type DocChats, type Note } from './appDocsJob.js'
 import { isMark, marksOn, markStep, reviewedStep, type Said } from './appDocsMarks.js'
 import { comparedStep, isIn, mustWait, rewrite, told } from './appDocsCheck.js'
 import { chatId } from './agentChatsStored.js'
@@ -363,6 +363,17 @@ export function appDocsWriter(d: WriteDeps) {
       if (chats && !exists(j.chat)) { j.chat = null; block(j, t('맡긴 대화가 없어졌습니다', 'The conversation that had it is gone')) }
       return
     }
+    if (c.ok || !c.done) j.rerun = ''
+    else if (j.rerun === 'ask' && !c.conflict && d.work.rerun) {
+      try { await d.work.rerun(j.dir, c.checks) } catch (e) {
+        if (!await online()) throw e // 연결되면 다시 한다
+        j.rerun = 'no'
+        return block(j, `${t('떨어진 검사를 다시 돌리지 못했습니다', 'The failed checks could not be run again')}: ${messageOf(e)}`)
+      }
+      j.rerun = now().toISOString()
+      return
+    } else if (j.rerun === 'no' && j.state === 'blocked') return // 다시 볼 때 까닭을 덮지 않는다
+    else if (j.rerun && now().getTime() - Date.parse(j.rerun) < RERUN_WAIT) return
     if (!c.done) { if (await d.work.conflicted?.(j.dir, j.branch)) block(j, t('다른 PR과 부딪혀 합치지 못합니다', 'It conflicts with another pull request')); return }
     if (!c.ok) return block(j, `${t('검사가 떨어졌습니다', 'Checks failed')}: ${c.checks.filter((x) => !['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(x.state)).map((x) => x.name).join(', ')}`)
     if (await d.work.conflicted?.(j.dir, j.branch)) return block(j, t('다른 PR과 부딪혀 합치지 못합니다', 'It conflicts with another pull request'))
@@ -489,7 +500,7 @@ export function appDocsWriter(d: WriteDeps) {
       // GitHub에서 합치기를 기다리는 잠금: 글을 열면 화면이 부른다. 합쳤으면 바로 끝난다
       if (j.lock && j.state === 'briefing') { if (now().getTime() - Date.parse(j.looked || j.since) >= LOOK_GAP) { j.looked = ''; await pump() } }
       else {
-        if (j.state === 'blocked' && (!j.chat || j.stopped)) { j.state = j.pushed ? 'waiting' : 'opening'; j.error = null; j.since = now().toISOString(); j.looked = ''; j.stopped = false; save() } void pump()
+        if (j.state === 'blocked' && (!j.chat || j.stopped)) { j.state = j.pushed ? 'waiting' : 'opening'; j.error = null; j.since = now().toISOString(); j.looked = ''; j.stopped = false; j.rerun = 'ask'; save() } void pump()
       }
       return { write: wireOf(j, store.jobs), changed: null }
     }
@@ -509,6 +520,22 @@ export function appDocsWriter(d: WriteDeps) {
     const mine = mineOf(j, f), back = stale(cur, mergeDoc(f.before, mine, cur.text).text)
     return { ...back, changed: back.changed && { ...back.changed, mine: { base: f.before, text: mine } } }
   }
+  /** 에이전트의 「다시 시도」 (MCP doc_pr_retry): 막힌 PR을 번호로만. 글과 합치는 조건은 그대로다. 잠금은 PR을 새로 여는 일이라 사용자만 한다 */
+  async function retryPr(number: number): Promise<AppDocRetried> {
+    const find = () => store.jobs.find((x) => x.pr?.number === number)
+    await queue(async () => {
+      const j = find()
+      if (!j) throw new WorkbenchError(404, t(`앱 문서에서 연 PR이 아닙니다: #${number}`, `Not a pull request that the app documents opened: #${number}`))
+      if (j.lock) throw new WorkbenchError(403, t('잠금을 바꾸는 PR은 사용자가 화면에서만 다시 시도합니다', 'Only the user can retry a pull request that changes a lock, on the screen'))
+      if (j.chat) throw new WorkbenchError(409, t('다른 대화가 맡은 PR입니다', 'Another conversation has this pull request'))
+      if (j.state !== 'blocked') throw new WorkbenchError(409, t(`막힌 PR이 아닙니다 (${j.state})`, `This pull request is not blocked (${j.state})`))
+      await choose({ id: j.id, act: 'retry' })
+    })
+    await pump()
+    const j = find()
+    if (!j) throw new WorkbenchError(404, t('그 고침을 찾지 못했습니다', 'That change was not found'))
+    return { number, title: j.title, state: j.state, error: j.error, rerun: Date.parse(j.rerun) > 0 }
+  }
   /** 할 일 하나를 맡은 대화 하나 */
   async function takeTodo(id: string): Promise<{ chat: string }> {
     const chats = d.chats?.(), had = store.takes[id]
@@ -526,7 +553,7 @@ export function appDocsWriter(d: WriteDeps) {
   let turn: Promise<unknown> = Promise.resolve()
   const queue = <T>(f: () => Promise<T>): Promise<T> => { const r = turn.then(f); turn = r.catch(() => undefined); return r }
   return {
-    pending, pump,
+    pending, pump, retryPr,
     do: (b: Exclude<AppDocWriteBody, { op: 'words' }>) => queue(() => act(b)),
     /** 말로 맡겨 에이전트가 낸 글을 사용자가 승인했다. 견준 때의 글과 지금 글이 같아야 한다 */
     approveWords: (said: string, files: { path: string; before: string; after: string }[]) => queue(async () => {
