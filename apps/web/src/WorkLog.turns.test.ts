@@ -1,7 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatItem } from './api'
 import { chatFold } from './talkFold'
-import { chatLog } from './WorkLog'
+import { blockKeys, chatLog } from './WorkLog'
+
+it('줄의 이름은 앞줄이 잘려도 그대로이고, 같은 시각의 줄도 겹치지 않는다 (12/28, 보던 줄 지키기)', () => {
+  const at = (n: number) => `2026-12-28T02:00:0${n}Z`
+  const items: ChatItem[] = [
+    { kind: 'user', at: at(0), text: '말' }, { kind: 'step', at: at(1), tool: 'Bash', summary: 'b' }, { kind: 'text', at: at(2), text: '답' }, { kind: 'result', at: at(3), ok: true },
+    { kind: 'user', at: at(4), text: '말' }, { kind: 'step', at: at(5), tool: 'Bash', summary: 'b' }, { kind: 'text', at: at(6), text: '글' }, { kind: 'text', at: at(6), text: '글' },
+  ]
+  const keys = (list: ChatItem[]) => { const { blocks, log } = chatLog(list); return blockKeys(blocks, log) }
+  const all = keys(items)
+  expect(new Set(all).size).toBe(all.length)
+  expect(keys(items.slice(4))).toEqual(all.slice(-4))
+})
 
 describe('답 없이 끊긴 차례 (12/27 피드백)', () => {
   const at = '2026-12-27T02:00:00Z'
