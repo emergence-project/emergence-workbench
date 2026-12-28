@@ -137,4 +137,63 @@ await caseOf('viewer-file-edit', async (page) => {
   } finally { if ((await read()).text !== start) await write(start) }
 })
 
+/** 막대가 어느 줄에 있고, 단추가 머리줄 안에 다 보이는가. 본문은 머리줄 바로 아래에서 시작한다 */
+async function barOf(root, head, body) {
+  return root.evaluate((el, [head, body]) => {
+    const h = el.querySelector(head), box = h.getBoundingClientRect(), groups = [...h.querySelectorAll('.pill-bar > .pill-group')].filter((g) => g.offsetWidth)
+    const first = groups[0].getBoundingClientRect(), name = h.querySelector('[data-fit="name"]').getBoundingClientRect(), slot = h.querySelector('.head-bar')
+    const shown = [...h.querySelectorAll('button')].filter((b) => b.offsetWidth).map((b) => b.getBoundingClientRect())
+    const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1
+    return {
+      low: first.top >= name.bottom, name: Math.round(name.width), wants: h.querySelector('[data-fit="name"]').scrollWidth, line: getComputedStyle(slot).borderTopWidth, gap: Math.round(el.querySelector(body).getBoundingClientRect().top - box.bottom),
+      cut: shown.filter((b) => b.left < box.left - 1 || b.right > box.right + 1 || b.bottom > box.bottom + 1).length,
+      over: shown.filter((a, i) => shown.some((b, k) => k > i && hit(a, b)) || hit(a, name)).length,
+    }
+  }, [head, body])
+}
+
+// 막대는 이름 줄 안에 있고, 들어가지 않을 때만 선으로 나뉜 둘째 줄로 간다 (12/28 「툴바때문에 영역이 내려가는건가」)
+await caseOf('bar-in-head', async (page) => {
+  const tab = page.locator('[data-ui="작업물 탭"]'), HEAD = '[data-ui="작업물 탭 머리줄"]', BODY = '[data-ui="본문"]'
+  const at = async (width, name, root = tab, head = HEAD, body = BODY) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.waitForTimeout(400)
+    const b = await barOf(root, head, body)
+    await page.screenshot({ path: `${out}/bar-${name}.png` })
+    assert.deepEqual([b.gap, b.cut, b.over], [0, 0, 0], `${name}: a gap under the head, or a cut or covered button ${JSON.stringify(b)}`)
+    assert.equal(b.line, b.low ? '1px' : '0px', `${name}: the line between the two rows`)
+    return b
+  }
+  await page.goto(new URL(`#/r/${rid}/outputs/${OUTPUT}`, base).href)
+  await tab.locator('.pill-bar').waitFor()
+  assert.equal((await at(1440, 'tab-wide')).low, false, 'The bar is not in the name row of a wide tab')
+  // 한 줄인 동안 이름은 120px(짧으면 제 폭)까지만 준다
+  for (const width of [1100, 1000, 940, 880]) { const b = await at(width, `tab-${width}`); assert(b.low || b.name >= Math.min(119, b.wants), `${width}: the name shrank to ${b.name}px in one row`) }
+  assert.equal((await at(760, 'tab-narrow')).low, true, 'The bar did not go to a second row in a narrow tab')
+  assert.equal((await at(390, 'tab-phone')).low, true, 'The bar did not go to a second row on a phone')
+  // 단추가 늘면(슬라이드 글 도구) 그때 다시 정한다
+  await page.setViewportSize({ width: 1000, height: 900 })
+  await page.goto(new URL(`#/r/${rid}/outputs/2026-12-02-recolor-mockup`, base).href)
+  await tab.locator('[data-ui="작업물 편집"]').click()
+  await tab.locator('[data-ui="슬라이드 글 색"]').waitFor()
+  assert.equal((await at(1000, 'slides')).low, true, 'The slide tools did not go to a second row')
+  // 둘째 줄보다도 길면 글 도구만 옆으로 구르고, 나머지 단추는 머리줄 안에 남는다
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.waitForTimeout(400)
+  const phone = await tab.locator(HEAD).evaluate((h) => {
+    const r = h.getBoundingClientRect(), tools = h.querySelector('.pill-tools')
+    return { rolls: tools.scrollWidth > tools.clientWidth, out: [...h.querySelectorAll('.head-bar button')].filter((b) => b.offsetWidth && !tools.contains(b)).filter((b) => b.getBoundingClientRect().right > r.right + 1).length }
+  })
+  await page.screenshot({ path: `${out}/bar-slides-phone.png` })
+  assert.deepEqual(phone, { rolls: true, out: 0 }, 'The slide tools on a phone')
+  // 크게 보기 창
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await openFile(page, 'code/kempe_swap.py', rid)
+  const view = page.locator('[data-ui="그림 크게 보기"]')
+  await view.locator('[data-ui="파일 글 수정"]').click()
+  await view.locator('[data-ui="파일 고치는 칸"]').waitFor()
+  assert.equal((await at(1440, 'viewer-wide', view, '.gallery-head', '.gallery-own-file')).low, false, 'The bar is not in the name row of the viewer')
+  await at(390, 'viewer-phone', view, '.gallery-head', '.gallery-own-file')
+})
+
 process.exit(failed ? 1 : 0)

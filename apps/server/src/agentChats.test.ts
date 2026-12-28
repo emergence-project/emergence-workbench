@@ -892,6 +892,37 @@ describe('쓰는 중인 글 · 생각 · 곁 질문', () => {
     chats.stopAll()
     fs.rmSync(dir, { recursive: true, force: true })
   })
+  // 12/28 피드백 「/usage」: Codex 대화에서도 Claude 계정만 나왔다
+  it('Codex 대화의 /usage는 Codex 계정을 Codex에 묻고, 에이전트 차례를 열지 않는다', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-usage-'))
+    const home = path.join(dir, 'home'), opts = { cli: () => undefined, home }
+    // 이 컴퓨터의 Codex 로그인 (가짜 id_token의 이메일 · 요금제)
+    const token = ['{}', JSON.stringify({ email: 'me@example.com', 'https://api.openai.com/auth': { chatgpt_plan_type: 'plus' } }), ''].map((x) => Buffer.from(x).toString('base64url')).join('.')
+    vi.stubEnv('CODEX_HOME', path.join(home, '.codex'))
+    fs.mkdirSync(path.join(home, '.codex'), { recursive: true })
+    fs.writeFileSync(path.join(home, '.codex', 'auth.json'), JSON.stringify({ tokens: { id_token: token } }))
+    const accounts = { claude: new ClaudeAccounts(path.join(dir, 'config'), opts), codex: new ClaudeAccounts(path.join(dir, 'config'), { ...opts, kind: 'codex' }) }
+    const claudeAsked = vi.fn(async () => undefined), codexAsked = vi.fn(async () => ({ at: new Date().toISOString(), five: { used: 18 }, week: { used: 41 } }))
+    let runs = 0
+    const codex: AgentRunner = Object.assign((input: Parameters<AgentRunner>[0]) => { runs++; return fake(input) }, { usage: codexAsked })
+    const runner: AgentRunner = Object.assign((input: Parameters<AgentRunner>[0]) => fake(input), { usage: claudeAsked })
+    const chats = new AgentChats({ dir, runner, others: { codex }, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, accounts })
+    try {
+      const c = chats.create({ rid: 'p', text: 'hi', agent: 'codex' })
+      await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'), SLOW)
+      const before = runs
+      chats.send(c.id, { text: '/usage' })
+      await vi.waitFor(() => expect(chats.get(c.id).items.find((i) => i.kind === 'usage')).toMatchObject({ agent: 'codex', rows: [{ plan: expect.stringMatching(/plus/i), here: true, limits: { five: { used: 18 }, week: { used: 41 } } }] }), SLOW)
+      expect(codexAsked).toHaveBeenCalledTimes(1)
+      expect(claudeAsked).not.toHaveBeenCalled()
+      expect(runs).toBe(before)
+      expect(chats.get(c.id).items.some((i) => i.kind === 'user' && i.text.includes('/usage'))).toBe(false)
+    } finally {
+      chats.stopAll()
+      vi.unstubAllEnvs()
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
   it('곁 질문 글: 뒤에서부터 지시 · 에이전트 글을 정한 길이 안으로', () => {
     const items = Array.from({ length: 50 }, (_, i) => ({ kind: 'text' as const, at: '', text: `글 ${i} ${'x'.repeat(500)}` }))
     const p = sidePrompt({ title: 'T', scope: { kind: 'project' }, items, todos: [{ text: '시험', state: 'in_progress' }], changed: ['a.ts'] }, '뭐 해?')

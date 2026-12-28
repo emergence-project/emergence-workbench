@@ -8,6 +8,7 @@ import { PassThrough } from 'node:stream'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MCP_NAME } from './agentPolicy.js'
 import { sandboxFor } from './agentSandbox.js'
+import { AppHistory, setAppHistory } from './appHistory.js'
 import { CODEX_PROFILE, CODEX_TESTED, codexBoxArgs, codexBoxBrief, codexBoxed, codexBoxFor, MCP_LEFT, NODE_FLAGS, ownConfig, PROBE, probeHeld, remoteLogin, UNBOXED, unboxedWhy } from './codexBox.js'
 import { CLOSED_TOP } from './agentResearchWrite.js'
 import { accessAt, codexProfile, toml, type CodexProfile } from './codexProfile.js'
@@ -16,6 +17,10 @@ import { wallBrief, wallFor } from './envFolders.js'
 import type { OpenNet } from './envNet.js'
 import { eachLine } from '../codexbox/lines.mjs'
 import { gitProfile } from './gitBox.js'
+
+/** 정하면 검사가 「밖의 자리」로 쓸 폴더다: 앱의 임시 폴더(/private/tmp)를 만들 수 없는 곳(리눅스 CI · 격리 안)에서도 검사가 끝까지 돌게 한다 */
+const probeTemp = vi.hoisted((): { at?: string } => ({}))
+vi.mock('./envFolders.js', async (real) => { const m = await real<typeof import('./envFolders.js')>(); return { ...m, ownTemp: (s: string) => probeTemp.at ?? m.ownTemp(s) } })
 
 const shim: { UNBOXED: string; MCP_LEFT: string; APP_MCP: string; APPROVAL: unknown; otherMcp(m: object): string[] | undefined; strayMcp(m: object): boolean; toCodex(m: object, name: string, here?: string, off?: string[]): { send?: { params?: Record<string, unknown> }; refuse?: boolean; opens?: boolean }; refusalOf(method: string): unknown; profiled(m: object, name: string): boolean } = await import(new URL('../codexbox/shim.mjs', import.meta.url).href)
 
@@ -180,6 +185,14 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
       expect(await check(out('ran', 'did cwd', 'did temp', 'did work', 'did shut', 'end'), true)).toBe(false)
       expect(await check(out('ran', 'did cwd', 'did temp', 'did work', 'did shut'))).toBe(false)
     })
+    it('격리가 아니면 검사가 낸 것 · 끝난 꼴 · stderr를 까닭으로 알린다. 명령 줄은 넣지 않는다', async () => {
+      const why: unknown[] = [], temp = mk(home, 'temp')
+      probeTemp.at = mk(home, 'outside')
+      try {
+        expect(await codexBoxed({ bin: fake('dies', 'echo ran; echo "bad profile" >&2; exit 71'), args: ['-c', 'secret-profile'], env: process.env, cwd: proj, readOnly: false, app: false, wall: { temp }, configDir: cfg, fail: (x) => why.push(x) })).toBe(false)
+      } finally { delete probeTemp.at }
+      expect(why).toEqual(['the probe said "ran", 0 connections came through, ended with 71\nstderr: bad profile'])
+    })
     it('고른 사이트만 여는 대화는 문이 거절한 것(403)을 보아야 격리다', () => {
       const bin = mk(tmp, 'curls'), said = (code: string, listed: string) => {
         fs.writeFileSync(path.join(bin, 'curl'), `#!/bin/sh\ncase "$*" in *http_code*) printf ${code};; *-sSv*) echo 'Operation not permitted'; exit 7;; esac\n`, { mode: 0o755 })
@@ -219,6 +232,13 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
       expect(await codexBoxFor({ ...input, folders: undefined }, cfg, bin, process.env)).toEqual({})
       expect(await codexBoxFor(input, cfg, bin, process.env)).toEqual({ why: 'check' })
       expect(await codexBoxFor({ ...input, folders: { ...input.folders, kept: null } }, cfg, bin, process.env)).toEqual({ why: 'check' }) // 보호 목록을 읽지 못함
+      // 까닭은 모두 check여도 어느 단계에서 왜인지는 앱 이력에 남는다. 이유가 이미 화면에 나오는 것(시험하지 않은 버전)은 적지 않는다
+      const h = new AppHistory(mk(home, 'history')); setAppHistory(h)
+      const noted = async (o: object, b = bin, env: NodeJS.ProcessEnv = process.env) => { const had = h.errors().length, got = await codexBoxFor({ ...input, ...o }, cfg, b, env); return { why: got.why, new: h.errors().length - had, last: h.errors().map((g) => g.hits.at(-1)!).sort((x, y) => y.at.localeCompare(x.at))[0]?.text } }
+      expect(await noted({}, bin, { ...process.env, FAKE_VERSION: 'codex-cli 0.171.0' })).toEqual({ why: 'version', new: 0, last: undefined })
+      expect(await noted({ folders: { ...input.folders, kept: null } })).toMatchObject({ why: 'check', new: 1, last: expect.stringContaining('Codex isolation, wall: the list of protected paths') })
+      await new Promise((ok) => setTimeout(ok, 5))
+      expect(await noted({}, path.join(tmp, 'no-codex'))).toMatchObject({ why: 'version', new: 1, last: expect.stringContaining('ended with ENOENT') })
       expect([unboxedWhy(`x ${UNBOXED}`), unboxedWhy(`${UNBOXED}${MCP_LEFT} y`), unboxedWhy('else')]).toEqual(['check', 'mcp', undefined])
     })
   })

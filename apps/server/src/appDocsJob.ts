@@ -12,6 +12,7 @@ import { writePlace } from './agentPlaces.js'
 import type { DocNow } from './appDocs.js'
 import { approvedLine, DOC_PR, savedLine, sha256 } from './approvedText.mjs'
 import type { AppWork } from './appWorktree.js'
+import { prView } from './ghRest.js'
 import { gitBuffer, git, GIT_TIMEOUT } from './git.js'
 import type { Gh } from './appWorktreeTidy.js'
 import { writeIn } from './gitBox.js'
@@ -405,7 +406,7 @@ export interface Keep { title: string; records: string[]; /** 잠금을 푸는 P
 /** 합친 커밋에 적을 제목과 글. keep이 있으면 PR의 설명에서 기록의 줄을 빼고 그 일의 기록만 다시 붙인다: 맡은 대화가 지웠거나 바꾼 기록을 믿지 않는다 */
 export async function keptWords(gh: Gh, root: string, number: number, title: string, keep?: Keep): Promise<{ title: string; body: string[] }> {
   if (!keep) return { title, body: [] }
-  const { body } = z.object({ body: z.string() }).parse(JSON.parse(await gh(root, ['pr', 'view', String(number), '--json', 'body'])))
+  const { body } = z.object({ body: z.string() }).parse(await prView(gh, root, number, 'body'))
   return { title: title.startsWith(DOC_PR) ? title : keep.title, body: ['--body', [...body.split(/\r?\n/).filter((l) => !isRecord(l)), '', ...keep.records].join('\n').trim()] }
 }
 export const keepOf = (j: Job): Keep => ({ title: titleOf(j), records: recordsOf(j), ...(j.lock && !j.lock.on && { byHand: true }) })

@@ -13,6 +13,7 @@ import path from 'node:path'
 import { promisify } from 'node:util'
 import { z } from 'zod'
 import { t } from '../../i18n.js'
+import { wipe } from '../../wipe.js'
 import { elanHome, type Box } from './checkBox.js'
 import type { CheckSetup } from './checkConfig.js'
 import { runBoxed, type Job } from './boxedRun.js'
@@ -88,14 +89,6 @@ function bareProject(tree: string, lib: Library): void {
   fs.writeFileSync(path.join(tree, 'lake-manifest.json'), JSON.stringify({ version: '1.1.0', packagesDir: '.lake/packages', packages: [...packages, ...inside], name: 'library', lakeDir: '.lake' }))
 }
 
-/** 지우기. 받거나 검사하던 코드가 잠가 둔 폴더(chmod 000 등)면 풀고 다시 지운다 */
-async function wipe(p: string): Promise<void> {
-  const rm = () => fs.promises.rm(p, { recursive: true, force: true })
-  try { await rm() } catch {
-    for (const c of [['/usr/bin/chflags', '-R', 'nouchg'], ['/bin/chmod', '-R', 'u+rwX']]) await run(c[0]!, [...c.slice(1), p]).catch(() => {})
-    await rm()
-  }
-}
 const isDir = (p: string) => !!fs.lstatSync(p, { throwIfNoEntry: false })?.isDirectory()
 const copyDir = (from: string, to: string) => run('/bin/cp', [...(process.platform === 'darwin' ? ['-c'] : []), '-R', from, to])
 /** 받기: 받는 폴더에서 다 끝낸 뒤 이름을 바꿔 제자리에 둔다. 도중에 멈추면 아무것도 남기지 않는다 */

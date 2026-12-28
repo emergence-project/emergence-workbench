@@ -5,7 +5,7 @@
  * ok = 묻지 않고, sensitive = 비밀이 든 곳(~/.ssh · .env …)을 보니 한 번 묻고, no = 막는다
  */
 import { sureEnd } from './chat-sure.js'
-import { bare, joinLines, longOpt, own, segments, substitutions, unmask, words } from './chat-shell.js'
+import { bare, grepOpens, joinLines, longOpt, own, segments, substitutions, unmask, words } from './chat-shell.js'
 import { gitOutside } from './chat-place.js'
 import { printsEnvironment } from './chat-envdump.js'
 import { builtinSafe, loopNameSafe, subscriptEvaluates } from './chat-evaluates.js'
@@ -48,7 +48,7 @@ const GIT: Record<string, Rule> = {
   worktree: (a) => a[0] === 'list',
   submodule: (a) => a.length === 0 || a[0] === 'status',
   // -O · --open-files-in-pager는 지정한 프로그램을 돌린다
-  grep: (a) => !a.some((x) => /^-[a-zA-Z]*O/.test(x) || longOpt('--open-files-in-pager')(x)),
+  grep: (a) => !a.some((x) => grepOpens(x) || longOpt('--open-files-in-pager')(x)),
   branch: (a) => a.every((x) => /^(-a|-r|-v|-vv|--all|--remotes|--list|-l|--show-current|--verbose)$/.test(x)),
   remote: (a) => (a.length === 0 || a.every((x) => x === '-v') || /^(show|get-url)$/.test(a[0] ?? '')) && !gitOutside('remote', a),
   reflog: (a) => a.length === 0 || a[0] === 'show' || a[0]!.startsWith('-'),
