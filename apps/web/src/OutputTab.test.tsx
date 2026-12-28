@@ -9,6 +9,8 @@ import { pageWidth } from './WebPage'
 import { OutputDetail } from './OutputInfo'
 import { canLook } from './OutputBody'
 import { OutputSheet, OutputTab } from './OutputTab'
+import { OutputGallery } from './OutputViewer'
+import { watchKept, writeKept } from './viewSpots'
 import { handedBy, openedBy } from './outputComments'
 import { outputBarMenu, outputMenu, outputPress, type useOutputActions } from './outputActions'
 import { dropSecondPress, keepOutputOrder, keptState, outputName, outputOrder } from './outputsView'
@@ -124,7 +126,16 @@ describe('작업물 탭', () => {
     expect(html(<OutputDetail rid="p" o={row()} />)).toContain('out-info-pv')
     expect(html(<OutputDetail rid="p" o={row()} inTab />)).not.toContain('out-info-pv')
   })
-  it('앞 판의 「보기」: 웹 쪽은 가둔 틀로(스크립트가 돈다), 나머지는 파일 그대로', () => {
+  it('정보 칸의 「크게 보기」 창에도 탭과 같은 「댓글」이 있다: 그림 · 표 · 글 · 웹 쪽 (12/28 피드백)', () => {
+    for (const ext of ['svg', 'png', 'csv', 'md', 'html']) expect(html(<OutputGallery rid="p" o={row({ ext, name: `a.${ext}` })} onClose={() => {}} />)).toContain('data-ui="댓글"')
+  })
+  it('모은 댓글은 탭과 크게 보기 창이 함께 안다: 한쪽에서 보내면 다른 쪽에서도 빠진다', () => {
+    const got: [string, number][] = [], stop = watchKept((k, list) => got.push([k, list.length]))
+    writeKept('output:p/a', [{ n: 1, note: '글자를 크게' }]); writeKept('output:p/a', [])
+    stop(); writeKept('output:p/a', [])
+    expect(got).toEqual([['output:p/a', 1], ['output:p/a', 0]])
+  })
+  it('앞 판의 「보기」:웹 쪽은 가둔 틀로(스크립트가 돈다), 나머지는 파일 그대로', () => {
     expect(html(<OutputDetail rid="p" o={row({ ext: 'html' })} />)).toContain('/file?view=frame&amp;v=1&amp;')
     const svg = html(<OutputDetail rid="p" o={row()} />)
     expect(svg).toContain('/file?v=1')

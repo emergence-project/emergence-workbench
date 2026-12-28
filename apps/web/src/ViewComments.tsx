@@ -11,7 +11,7 @@ import { Button, IconButton } from './parts/Button'
 import type { PillComment } from './parts/PillBar'
 import { Popover } from './parts/Popover'
 import { ComposeBox } from './parts/Conversation'
-import { COMMENTS_MAX, commentMessage, nextN, readKept, writeKept, type CommentFile, type Spot, type ViewComment } from './viewSpots'
+import { COMMENTS_MAX, commentMessage, nextN, readKept, watchKept, writeKept, type CommentFile, type Spot, type ViewComment } from './viewSpots'
 
 /** 댓글을 받는 곳. name = 「대화 이름」 또는 「새 대화」 */
 export interface CommentTo { name: string; send(m: Pick<ChatMessageBody, 'text' | 'attach'>): Promise<void> }
@@ -44,6 +44,7 @@ export function useViewComments({ keep: key, into, file, to, whole = false }: { 
   const [open, setOpen] = useState<ViewComments['open']>(null)
   const [busy, setBusy] = useState(false)
   const save = (list: ViewComment[]) => { setKept(list); if (key) writeKept(key, list) }
+  useEffect(() => (key ? watchKept((k, list) => { if (k === key) setKept([...list]) }) : undefined), [key])
   const collected = into?.list ?? kept
   const full = collected.length >= COMMENTS_MAX - 1
   const typed = (): ViewComment[] => (note.trim() ? [{ n: nextN(collected), note: note.trim(), ...(open?.spot && { spot: open.spot }) }] : [])

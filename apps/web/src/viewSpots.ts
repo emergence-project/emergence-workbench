@@ -125,4 +125,12 @@ export const readKept = (key: string): ViewComment[] => store.get<Kept>(KEPT_KEY
 export function writeKept(key: string, list: readonly ViewComment[]): void {
   const { [key]: _old, ...rest } = store.get<Kept>(KEPT_KEY, {}, parseKept)
   store.set(KEPT_KEY, list.length ? { ...rest, [key]: list } : rest)
+  for (const f of keptWatchers) f(key, list)
+}
+type KeptWatcher = (key: string, list: readonly ViewComment[]) => void
+const keptWatchers = new Set<KeptWatcher>()
+/** 같은 파일을 두 곳(탭과 그 위의 크게 보기 창)에서 볼 때: 한쪽에서 모으거나 보낸 것을 다른 쪽도 안다. 모르면 이미 보낸 댓글이 다시 간다 */
+export function watchKept(f: KeptWatcher): () => void {
+  keptWatchers.add(f)
+  return () => { keptWatchers.delete(f) }
 }

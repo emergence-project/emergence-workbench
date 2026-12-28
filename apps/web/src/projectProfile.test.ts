@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { noteKindChoices } from './noteKinds'
-import { attentionOf, filterProjects, issueTip, lastWorkMs, moveId, railFit, railProjects, stateCounts } from './projectProfile'
+import { filterProjects, issueTip, lastWorkMs, moveId, pullStuck, railFit, railProjects, stateCounts } from './projectProfile'
 
 const P = (id: string, kind: 'research' | 'work', state: 'active' | 'paused' | 'done') => ({ id, kind, state })
 const list = [P('alpha', 'research', 'active'), P('ops', 'work', 'active'), P('ns', 'research', 'paused'), P('old', 'research', 'done')]
@@ -30,12 +30,20 @@ describe('끌어서 순서 바꾸기', () => {
   })
 })
 
-describe('상태 기호와 최근 시각', () => {
-  it('확인 필요 · 업데이트 필요 · 둘 다', () => {
-    expect(attentionOf(0, 0)).toBeNull()
-    expect(attentionOf(2, 0)).toBe('check')
-    expect(attentionOf(0, 3)).toBe('update')
-    expect(attentionOf(1, 1)).toBe('both')
+describe('확인 필요 · 받지 못함과 최근 시각', () => {
+  const S = { branch: 'main', ahead: 0, behind: 0, conflicts: [] as string[], conflictCount: 0, canUpdate: false }
+  it('저절로 받을 수 있거나 받을 것이 없으면 「받지 못함」이 없다', () => {
+    expect(pullStuck(null)).toBeNull()
+    expect(pullStuck(S)).toBeNull()
+    expect(pullStuck({ ...S, ahead: 2 })).toBeNull()
+    expect(pullStuck({ ...S, behind: 3, canUpdate: true })).toBeNull()
+  })
+  it('저절로 받지 못하면 까닭을 말한다: 양쪽 커밋 · 겹치는 파일 · 다른 브랜치', () => {
+    expect(pullStuck({ ...S, ahead: 1, behind: 3 })).toMatch(/새 커밋 3개 · 이 컴퓨터에도 올리지 않은 커밋/)
+    expect(pullStuck({ ...S, behind: 1, conflicts: ['a.md'], conflictCount: 3 })).toMatch(/겹치는 파일: a\.md 외 2개/)
+    expect(pullStuck({ ...S, branch: 'draft', defaultBranch: 'main' })).toMatch(/main 브랜치가 아니라 draft 브랜치/)
+  })
+  it('확인 필요의 내역', () => {
     expect(issueTip(0)).toBe('확인할 것 없음')
     expect(issueTip(1)).toBe('판단할 작업 1개')
     expect(issueTip(3, 1)).toBe('판단할 작업 3개 · 검토할 노트 1개')

@@ -14,8 +14,10 @@ export const DEFAULT_SCREENS = [
   ['home-memos', '#/', '달력 메모', '메모 적기'],
   // 메모 페이지 (12/26): 태그가 있는 긴 메모를 더해(shots.mjs) 목록과 글 전체, 수정하는 모습
   ['memos-page', '#/memos', '메모 본문'],
+  // 프로젝트 줄의 ⋯에서 진행 상태 고르기 (12/28). 열린 메뉴가 다음 홈 그림에 남지 않게 메모 페이지 사이에 둔다
+  ['home-state', '#/', '더 보기 항목', '프로젝트 메뉴'],
   ['memos-page-edit', '#/memos', '메모 본문', '[data-ui="메모 수정"]'],
-  ['home-cards', '#/', '프로젝트 카드', '[data-ui="보기 고르기"] button:text-matches("^(카드|Cards)")'],
+  ['home-cards', '#/', '프로젝트 카드', ['보기 고르기', '[role="menuitemradio"] :text-matches("^(카드|Cards)$")']],
   // 홈의 격자 위젯 (12/6): 배치 고치기를 켠 모습과 「+ 위젯」 목록, 실제로 더하고 끌고 키보드로 고쳐 본다(shots.mjs)
   ['home-layout', '#/', '위젯 고치기 줄', '배치 고치기'],
   ['home-layout-add', '#/', '위젯 더하기 목록', ['배치 고치기', '위젯 더하기']],
@@ -215,6 +217,8 @@ export const DEFAULT_SCREENS = [
   ['agent-mockup-crop', '#/agent/{appchat}', '댓글의 영역', ['[data-ui="시안"] .ac-mockup-pic']],
   // 정보 칸에서 크게 본 작업물의 「수정」 (12/27 피드백): 막대에 보기 · 수정 · 저장, 글이 창 가장자리까지
   ['output-viewer-edit', '#/r/{rid}/outputs/2026-11-30-kempe-sec2', '작업물 원본 글', ['[data-ui="오른쪽 레일"] button[data-mode="info"]', '작업물 크게 보기', '[data-ui="그림 크게 보기"] [data-ui="작업물 편집"]']],
+  // 정보 칸에서 크게 본 그림의 「댓글」 (12/28 피드백): 그림 한 곳을 눌러 댓글 칸을 연 모습
+  ['output-viewer-comment', '#/r/{rid}/outputs/2026-11-27-euler-check', '댓글 칸', ['[data-ui="오른쪽 레일"] button[data-mode="info"]', '작업물 크게 보기', '[data-ui="그림 크게 보기"] [data-ui="댓글"]', '[data-ui="그림 크게 보기"] [data-ui="찍은 위치"]']],
   // 대화에서 크게 본 코드 파일 (12/27 피드백 "창이 딱 안맞아"): 바탕이 창 가장자리까지 찬다
   ['agent-file-view', '#/agent/{appchat}', '코드 보기', ['[data-pic$="menu.css"]']],
   // 크게 본 피드백 시안 (11/23 피드백 "논의는 오른쪽에 그림은 왼쪽"): (앞 화면과 주소가 달라야 새로 열린다) 결정을 묻는 항목의 시안을 눌러 「논의」 글칸을 연 모습. 전후 그림과 같은 창
@@ -380,6 +384,10 @@ export const DEFAULT_SCREENS = [
   ['agent-central-long', '#/agent/{central}', '중앙이 길어짐', '컨텍스트 보기'],
   // 중앙이 대신 답한 허락의 「자동: …」 줄 (12/27 피드백 01:44): $ · 백틱 · 대화 번호가 든 명령이 코드로 원문 그대로 보인다 (shots.mjs가 중앙 응답에 그 줄을 더함)
   ['agent-central-auto', '#/agent/{central}', '[data-ui="에이전트 글"] .memo-code:has-text("TMPDIR")'],
+  // 방에 부른 Gemini가 키가 없어 답하지 못한 줄과 「API 키에서 키 넣기 ›」 (12/28 피드백, shots.mjs가 중앙 응답에 그 줄을 더함)
+  ['agent-central-member-key', '#/agent/{central}', '답 못 한 까닭 고치기'],
+  // 방장이 긴 물음으로 부른 참가자의 답 (12/28 피드백): 머리줄에서 물음만 줄고 이름 · 권한 · 모델은 겹치지 않는다 (shots.mjs가 중앙 응답에 답을 더함)
+  ['agent-central-asked', '#/agent/{central}', '방장의 물음'],
   // 컨텍스트 항목별 (12/2 사용자 결정, 시안 J 안 a): 끝난 Claude 대화의 「이 대화」 › 모델 · 컨텍스트, MCP 도구 펼침 (예제 실행기의 항목별 몫, shots.mjs가 내리고 펼침)
   ['agent-context', '#/agent/{done}', '컨텍스트 항목별', '+이 대화 칸 버튼'],
   // Codex 대화는 쓴 양 / 창과 막대 하나만 (ACP usage_update뿐). 같은 대화를 Codex 대화처럼 바꿔 찍는다 (shots.mjs)
