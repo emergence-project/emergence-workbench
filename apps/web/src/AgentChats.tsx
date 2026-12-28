@@ -59,6 +59,7 @@ import { appFilesRid } from './appFiles'
 import { RepoPathContext } from './repoPaths'
 import { ChatViewContext } from './PictureChat'
 import { BesideContext } from './chatOpen'
+import { commentLine, useCommentSpot } from './commentSpot'
 import { ChatOpenHost } from './ChatOpenHost'
 import { LongBand, OldCentralBar } from './CentralFresh'
 import { AskDock } from './AgentAskDock'
@@ -142,8 +143,9 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
         {b.item.kind === 'user' && b.item.task && <HandedCard rid={chat.rid} task={b.item.task} />}
       </Fragment>) }
   }, [id, items, chat?.state, chat?.updated, chat?.rid, chat?.machine, !!onPane]) // eslint-disable-line react-hooks/exhaustive-deps -- 쓰는 중인 글(draft)만 바뀐 chat은 줄을 다시 그리지 않는다
-  // 열면 마지막으로 보던 자리에서 (chatPlace.ts). at이 있으면 그 그림 링크가 있던 줄을 가운데에
-  const { behind, onScroll, toEnd } = useChatPlace(listRef, { id, lines: view, changed, aim: at ? (el) => {
+  // 열면 마지막으로 보던 자리에서 (chatPlace.ts). at이 있으면 그 그림 링크가 있던 줄을, 「수정 검토」의 댓글에서 왔으면 그 댓글 줄을 가운데에
+  const said = useCommentSpot(id)
+  const { behind, onScroll, toEnd } = useChatPlace(listRef, { id, lines: view, changed, again: said?.n, aim: said ? (el) => commentLine(el, said.comment) : at ? (el) => {
     const hit = [...el.querySelectorAll<HTMLElement>('[data-pic]')].filter((x) => x.dataset.pic === at).pop()?.closest('li')
     hit?.classList.add('ac-aimed')
     return hit

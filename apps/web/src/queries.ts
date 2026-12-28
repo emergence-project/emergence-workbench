@@ -87,6 +87,8 @@ export const qk = {
   noteTrash: (rid: string) => ['project', rid, 'notes', 'trash'] as const,
   /** 에이전트 고침 검토 목록. scope = 프로젝트 id 또는 library */
   agentEdits: (scope: string) => ['agent-edits', scope] as const,
+  /** 노트를 만든 대화와 댓글로 연 대화 (댓글의 처음 받을 대화) */
+  noteChats: (scope: string, key: string) => ['agent-edits', scope, 'note-chats', key] as const,
   /** 노트 하나의 검토 (오른쪽 「수정 검토」 칸과 본문): 목록 키 아래라 목록과 함께 다시 받는다 */
   agentEditReview: (scope: string, key: string) => ['agent-edits', scope, 'review', key] as const,
   /** 검토하는 노트의 본문 (왼쪽 「수정 검토」 화면이 문단을 떼어 보인다): 목록 키 아래라 정하거나 노트가 바뀌면 함께 다시 받는다 */

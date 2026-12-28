@@ -44,9 +44,13 @@ const talkWith = (s: Suggestion, say: SuggestionSay): SuggestionSay[] => {
 export function addTalk(store: AgentEditStore, id: string, say: SuggestionSay): void {
   store.update((d) => { d.suggestions = (d.suggestions ?? []).map((x) => (x.id === id ? { ...x, talk: talkWith(x, say) } : x)) })
 }
+/** 거둔 의견을 말에서 뺀다 (12/28): 마지막 말이 그 의견일 때만 */
+export function dropTalk(store: AgentEditStore, id: string, text: string): void {
+  store.update((d) => { d.suggestions = (d.suggestions ?? []).map((x) => { const last = x.talk?.at(-1); return x.id === id && last?.me && last.text === text.slice(0, 4000) ? { ...x, talk: x.talk!.slice(0, -1) } : x }) })
+}
 /** 의견을 받아 다시 쓴 제안이 이어받는 말: 새 글의 이유가 에이전트의 답이 된다. 주고받은 말이 없던 제안이면 없음 */
-export const talkOn = (was: Suggestion | undefined, next: { reason?: string | undefined; by?: string | undefined; at: string }): { talk?: SuggestionSay[] } =>
-  (was?.talk ? { talk: talkWith(was, { ...(next.by && { by: next.by }), at: next.at, text: next.reason ?? t('의견을 반영해 다시 제안했습니다', 'Suggested again with your comment') }) } : {})
+export const talkOn = (was: Suggestion | undefined, next: { reason?: string | undefined; by?: string | undefined; at: string; chat?: string | undefined }): { talk?: SuggestionSay[] } =>
+  (was?.talk ? { talk: talkWith(was, { ...(next.by && { by: next.by }), ...(next.chat && { chat: next.chat }), at: next.at, text: next.reason ?? t('의견을 반영해 다시 제안했습니다', 'Suggested again with your comment') }) } : {})
 
 /**
  * 제안을 만든 대화가 의견을 맡을 시간 (분). 12/8 사용자 결정 #928: 「그 제안을 만든 대화가 고친다. 일정 시간 안에 맡지 않으면 맡음이 풀려
