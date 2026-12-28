@@ -1,34 +1,45 @@
-// 작업 문서(형식 2)의 「링크」 칸 (12/28 사용자 승인 시안): 노트와 같은 부품(LinkPane.tsx) · 같은 묶음 이름. 저장하지 않고 작업 파일과 노트의 출처 링크에서 센다
+// 작업 문서(형식 2)의 「링크」 칸 (12/28 사용자 승인 시안): 노트와 같은 부품(LinkPane.tsx) · 같은 묶음 · 같은 상태 표시. 저장하지 않고 작업 파일과 노트의 출처 링크에서 센다
 import { useQuery } from '@tanstack/react-query'
-import { sameNoteFile } from '@rw/core'
+import { appLinkTarget, markdownHrefs, pathLinkTarget, type NoteLinkTarget } from '@rw/core'
 import type { ClaimNotes } from '@rw/core/contract/claimNotes'
 import type { TaskV2 } from '@rw/core/contract/tasks'
 import { ChatStateMark, stateName, useChatList } from './AgentChatParts'
 import { shownState } from './agentSeen'
-import { notesApi, type NoteRow, type Task } from './api'
+import { notesApi, type Task } from './api'
 import { t as tr } from './i18n'
 import type { LinkPaneProps, NoteLink } from './LinkPane'
-import { noteLinkRoute } from './noteLinks'
+import { projectNoteLink, taskLink } from './noteLinkState'
 import { LinkChip } from './parts/LinkChip'
 import { qk } from './queries'
 import { openRelatedChat, RelatedRow } from './RelatedLinks'
 import { go } from './router'
 import { useClaimNotesQuery } from './taskDocData'
 import { useWikiLinks } from './wikiLinks'
+import { useTasks } from './WorkTasks'
 
-/** 작업 글의 [이름](경로) 링크와 그대로 적은 파일 경로가 가리키는 이 프로젝트의 노트, 처음 나온 차례. 이름만 적은 것과 없는 노트는 세지 않는다 */
-export function notesInTask<N extends Pick<NoteRow, 'file'>>(rid: string, file: string, text: string, notes: readonly N[]): N[] {
-  const files = notes.map((n) => n.file), found = new Set<string>()
-  for (const [, link, bare] of text.matchAll(/\]\(\s*<?([^()<>\s]+)|([^\s`'"()<>[\],;:#]+\/[^\s`'"()<>[\],;:#]+\.(?:md|tex))/g)) {
-    const to = link && noteLinkRoute(rid, file, link, files)
-    // 그대로 적은 경로와, 저장소 맨 위에서 적은 링크도 받는다
-    const at = to && to.page === 'part' ? to.file : files.find((f) => sameNoteFile(f, (link ?? bare!).replace(/#.*$/, '')))
-    if (at) found.add(at)
+/** 글에 그대로 적은 파일 경로 (코드 표시 안의 것도). 저장소 맨 위 기준으로 읽는다 */
+const BARE = /[^\s`'"()<>[\],;:#]+\/[^\s`'"()<>[\],;:#]+\.(?:md|tex)/g
+
+/**
+ * 작업 글이 가리키는 이 프로젝트의 노트 파일과 작업 id: 링크가 먼저, 그다음 그대로 적은 경로. 링크를 푸는 규칙은 노트와 같은 core note-links.ts이고, 작업은 경로를 그대로 적는 일이 많아 그것도 센다.
+ * 없는 노트, 다른 프로젝트의 것, 이 작업 자신은 세지 않는다
+ */
+export function taskRefs(rid: string, task: Pick<Task, 'id' | 'file'>, text: string, notes: readonly string[]): { notes: string[]; tasks: string[] } {
+  const found = { notes: new Set<string>(), tasks: new Set<string>() }
+  const add = (at: NoteLinkTarget | null | undefined) => {
+    if (at?.kind === 'note' && at.rid === rid && notes.includes(at.file)) found.notes.add(at.file)
+    if (at?.kind === 'task' && at.rid === rid && at.task !== task.id) found.tasks.add(at.task)
   }
-  return [...found].map((f) => notes.find((n) => n.file === f)!)
+  const top = (path: string) => pathLinkTarget(rid, '', path, notes)
+  for (const to of markdownHrefs(text)) {
+    const at = appLinkTarget(to) ?? pathLinkTarget(rid, task.file, to, notes)
+    add(at?.kind === 'file' ? top(to) : at)
+  }
+  for (const [path] of text.matchAll(BARE)) if (!path.startsWith('.') && !path.startsWith('//')) add(top(path))
+  return { notes: [...found.notes], tasks: [...found.tasks] }
 }
 
-/** 주장이 든 노트마다 한 줄, 오른쪽 끝에 그 주장들의 번호 */
+/** 주장이 든 노트마다 한 줄과 그 주장들의 번호 */
 export function claimsByNote(rows: readonly Pick<ClaimNotes['notes'][number], 'file' | 'title' | 'claim'>[]): { file: string; title: string; claims: string[] }[] {
   const by = new Map<string, { file: string; title: string; claims: string[] }>()
   for (const { file, title, claim } of rows) {
@@ -55,14 +66,22 @@ function Holder({ rid, id }: { rid: string; id: string }) {
 export function useTaskLinks(rid: string, t: Task, v2: TaskV2): LinkPaneProps {
   const s = v2.sections
   const text = [s?.plan, s?.summary, s?.process, s?.issues, s?.opinion, ...t.references].filter(Boolean).join('\n\n')
-  const notes = useQuery({ queryKey: qk.notes(rid), queryFn: () => notesApi(rid).list() })
+  const notes = useQuery({ queryKey: qk.notes(rid), queryFn: () => notesApi(rid).list() }).data ?? []
+  const tasks = useTasks(rid).tasks
   const claims = useClaimNotesQuery(rid, t.id)
   const wiki = useWikiLinks(rid, text, null)
-  const link = (file: string, title: string, state?: string): NoteLink => ({ key: file, title, state, onClick: () => go({ page: 'part', rid, file }) })
+  const refs = taskRefs(rid, t, text, notes.map((n) => n.file))
+  /** 주장 번호를 노트의 상태 이름 앞에 적는다. 노트 목록을 아직 읽지 못했으면 번호만 */
+  const usedIn = ({ file, title, claims }: { file: string; title: string; claims: string[] }): NoteLink => {
+    const row = notes.find((n) => n.file === file), link = row && projectNoteLink(rid, row)
+    const text = [...claims, link?.state].filter(Boolean).join(' · ')
+    return { key: file, title, onClick: () => go({ page: 'part', rid, file }), ...link, state: <span title={text}>{text}</span> }
+  }
   return {
     rid,
-    out: [...wiki.out, ...notesInTask(rid, t.file, text, notes.data ?? []).map((n) => link(n.file, n.title))],
-    back: claimsByNote(claims.data ?? []).map((n) => link(n.file, n.title, n.claims.join(' · '))),
+    out: [...wiki.out, ...refs.notes.flatMap((f) => notes.filter((n) => n.file === f)).map((n) => projectNoteLink(rid, n)),
+      ...refs.tasks.flatMap((id) => tasks.filter((x) => x.id === id)).map((x) => taskLink(rid, { id: x.id, title: x.title }))],
+    back: claimsByNote(claims.data ?? []).map(usedIn),
     error: claims.error?.message,
     missing: wiki.missing,
     task: { holder: v2.chat ? <Holder rid={rid} id={v2.chat} /> : null },

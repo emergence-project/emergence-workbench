@@ -11,7 +11,7 @@ import { setRightMode } from './noteScreen'
 import { qk } from './queries'
 import { TaskDoc } from './TaskDoc'
 import { TaskDocInfo } from './TaskDocInfo'
-import { notesInTask } from './TaskLinks'
+import { taskRefs } from './TaskLinks'
 import { ConvertBanner } from './TaskConvert'
 import { HandedCard } from './TaskHandOver'
 import { holderGone, taskMain } from './taskHolder'
@@ -235,32 +235,37 @@ describe('C10 · C16 부록과 정보 칸', () => {
 const inNote = (claim: string, file: string) => ({ claim, file, title: file, mark: 'm', hash: 'h', line: 1, reviewing: false })
 
 describe('작업의 링크 칸 (12/28)', () => {
-  const NOTES = ['workbench/notes/a/note.md', 'workbench/notes/b/note.md', 'workbench/notes/c/note.md'].map((file, i) => ({ file, title: `노트 ${'가나다'[i]}` }))
+  const NOTES = ['workbench/notes/a/note.md', 'workbench/notes/b/note.md', 'workbench/notes/c/note.md'].map((file, i) => ({ file, title: `노트 ${'가나다'[i]}`, status: 'blocked' }))
   const panel = (t: ReturnType<typeof task>, chats: object[] = [{ id: 'c-1', rid: 'r', title: '맡은 대화 제목', state: 'idle' }]) => {
     setRightMode('links')
     const h = wrap(<TaskDocInfo rid="r" t={t} v2={t.v2} changed="" />, (q) => {
       q.setQueryData(qk.notes('r'), NOTES); q.setQueryData(qk.agentChatList('r'), { chats })
-      q.setQueryData(qk.claimNotes('r', 't'), [inNote('C-02', 'x.md'), inNote('C-01', 'x.md'), inNote('C-01', 'y.md')])
+      q.setQueryData(qk.tasks('r'), { tasks: [t, { ...task({ status: { top: 'judge', reasons: [], cautions: [] } as unknown as TaskV2['status'] }), id: 'other', title: '앞선 작업' }], diagnostics: [] })
+      q.setQueryData(qk.claimNotes('r', 't'), [inNote('C-02', NOTES[0]!.file), inNote('C-01', NOTES[0]!.file), inNote('C-01', 'y.md')])
     })
     setRightMode('info')
     return h
   }
-  it('참조한 노트 · 사용처 · 관련 대화를 노트와 같은 차례로 보인다. 사용처의 오른쪽 끝은 주장 번호다', () => {
-    const h = panel(task({}, { references: ['workbench/notes/b/note.md'] }))
+  it('참조한 노트 · 사용처 · 관련 대화를 노트와 같은 차례로 보인다. 참조한 노트는 종류로 나누고, 사용처의 오른쪽 끝은 주장 번호와 노트의 상태다', () => {
+    const h = panel(task({}, { references: ['workbench/notes/b/note.md', 'workbench/tasks/other.md'] }))
     const at = ['참조한 노트', '사용처', '관련 대화'].map((x) => h.indexOf(`data-ui="${x}"`))
     expect(at.every((x) => x > 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
-    expect(h).toContain('노트 나')
-    expect(h).not.toContain('노트 가')
-    expect(h).toMatch(/x\.md[\s\S]*C-01 · C-02[\s\S]*y\.md[\s\S]*C-01/)
+    expect(h).toMatch(/프로젝트 노트 1[\s\S]*노트 나[\s\S]*멈춤[\s\S]*작업 1[\s\S]*앞선 작업[\s\S]*data-ui="사용처"/)
+    expect(h).not.toContain('노트 다')
+    // 목록에 없는 노트는 번호만
+    expect([...h.slice(h.indexOf('data-ui="사용처"')).matchAll(/class="iv-state"><span title="([^"]+)"/g)].map((m) => m[1])).toEqual(['C-01 · C-02 · 멈춤', 'C-01'])
     expect(h).toMatch(/맡은 대화 제목[\s\S]*담당/)
   })
   it('이 컴퓨터에 없는 대화는 그렇다고 알리고, 맡은 대화가 없으면 묶음이 숨는다', () => {
     expect(panel(task(), [])).toContain('이 컴퓨터에 없음')
     expect(panel(task({ chat: undefined }))).not.toContain('관련 대화')
   })
-  it('글 속의 링크와 그대로 적은 경로가 가리키는 노트를 처음 나온 차례로 하나씩 센다', () => {
-    const files = (text: string) => notesInTask('r', 'workbench/tasks/t.md', text, NOTES).map((n) => n.file.split('/')[2])
+  it('글 속의 링크와 그대로 적은 경로가 가리키는 노트와 작업을 하나씩 센다', () => {
+    const refs = (text: string) => taskRefs('r', { id: 't', file: 'workbench/tasks/t.md' }, text, NOTES.map((n) => n.file))
+    const files = (text: string) => refs(text).notes.map((f) => f.split('/')[2])
+    // 이 작업 자신과 다른 프로젝트의 것은 세지 않는다
+    expect(refs('[앞](other.md) [나](t.md) [딴 곳](#/r/q/k/far) [주소](#/r/r/k/near) workbench/tasks/third.md').tasks).toEqual(['other', 'near', 'third'])
     expect(files('[다](../notes/c/note.md#절) 그리고 `workbench/notes/a/note.md`, 다시 workbench/notes/c/note.md')).toEqual(['c', 'a'])
     // 주제 폴더로 옮긴 뒤의 경로도 같은 노트다. 웹 주소와 없는 노트는 세지 않는다
     expect(files('workbench/topics/t1/b/note.md https://example.org/workbench/notes/a/note.md workbench/notes/z/note.md')).toEqual(['b'])

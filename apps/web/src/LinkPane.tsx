@@ -8,8 +8,12 @@ import { LinkChip } from './parts/LinkChip'
 import { RELATED_CHATS, RelatedChats, RelatedRow } from './RelatedLinks'
 import { go } from './router'
 
-/** 노트로 가는 칩 하나. state가 있으면 한 줄에 하나씩, 오른쪽 끝에 그 글을 보인다 (작업의 주장 번호) */
-export interface NoteLink { key: string; title: string; kind?: 'concept'; missing?: boolean; state?: ReactNode; onClick(): void }
+/** 노트나 작업으로 가는 칩 하나. mark · state가 있으면 한 줄에 하나씩, 앞에 상태 기호 · 오른쪽 끝에 상태 이름 (noteLinkState.tsx) */
+export interface NoteLink { key: string; title: string; kind?: 'concept' | 'manuscript' | 'task'; missing?: boolean; mark?: ReactNode; state?: ReactNode; onClick(): void }
+/** 참조한 노트를 나누는 종류와 차례 */
+const KINDS = [
+  { kind: 'concept', label: t('개념노트', 'Concept notes') }, { kind: 'manuscript', label: t('프로젝트 노트', 'Project notes') }, { kind: 'task', label: t('작업', 'Tasks') },
+] as const
 
 /** 이 노트를 쓰는 프로젝트 하나와 그 노트들. notes가 비면 프로젝트 전체가 기댄다 */
 export interface ProjectUse {
@@ -32,15 +36,17 @@ function LinkChips({ items, ui }: { items: NoteLink[]; ui: string }) {
   const shown = all ? items : items.slice(0, SHOWN)
   const chip = (x: NoteLink) => <LinkChip key={x.key} kind={x.kind} missing={x.missing} data-ui={ui} title={x.missing ? undefined : x.title}
     data-tip={x.missing ? t('이 이름의 개념노트가 아직 없습니다', 'No concept note with this name yet') : undefined} onClick={(e) => { e.stopPropagation(); x.onClick() }}>{x.title}</LinkChip>
-  const more = items.length > shown.length && <TextButton sm muted className="rs-more" onClick={() => setAll(true)}>{t(`${items.length - shown.length}개 더 보기`, `Show ${items.length - shown.length} more`)}</TextButton>
-  if (items.some((x) => x.state)) return <>{shown.map((x) => <RelatedRow key={x.key} chip={chip(x)} meta={x.state} />)}{more}</>
-  return <div className="cn-facts">{shown.map(chip)}{more}</div>
+  const rows = items.some((x) => x.mark || x.state)
+  return <div className={rows ? 'iv-rows' : 'cn-facts'}>
+    {shown.map((x) => rows ? <RelatedRow key={x.key} chip={<><span className="iv-mark">{x.mark}</span>{chip(x)}</>} meta={<span className="iv-state">{x.state}</span>} /> : chip(x))}
+    {items.length > shown.length && <TextButton sm muted className="rs-more" onClick={() => setAll(true)}>{t(`${items.length - shown.length}개 더 보기`, `Show ${items.length - shown.length} more`)}</TextButton>}
+  </div>
 }
 
 export interface LinkPaneProps {
   /** 이 사이드바의 에이전트 칸이 보이는 프로젝트: 관련 대화를 거기서 연다 */
   rid: string
-  /** 본문의 [[링크]]가 가리키는 노트 */
+  /** 본문이 가리키는 노트와 작업 */
   out: NoteLink[]
   /** 이 노트로 링크를 건 노트: 개념노트끼리, 또는 같은 프로젝트의 노트 */
   back: NoteLink[]
@@ -61,7 +67,12 @@ export function LinkPane({ rid, out, back, projects = [], error, chats = [], mis
   const used = usedCount(back, projects)
   return <>
     {!linkPaneCount({ out, back, projects, chats, missing, task }) && !error && <NoLinks task={!!task} />}
-    <LinkGroup label={t('참조한 노트', 'Linked notes')} count={out.length} hint={task ? t('이 작업이 링크나 경로로 가리키는 노트', 'Notes this task points to with a link or a path') : t('이 노트가 [[링크]]로 가리키는 노트', 'Notes this note links to with [[links]]')} ui="참조한 노트"><LinkChips items={out} ui="참조한 노트 링크" /></LinkGroup>
+    <LinkGroup label={t('참조한 노트', 'Linked notes')} count={out.length} hint={task ? t('이 작업이 링크나 경로로 가리키는 노트와 작업', 'Notes and tasks this task points to with a link or a path') : t('이 노트가 본문에서 가리키는 노트와 작업', 'Notes and tasks this note links to in its text')} ui="참조한 노트">
+      {KINDS.map(({ kind, label }) => {
+        const items = out.filter((x) => (x.kind ?? 'manuscript') === kind)
+        return items.length > 0 && <div key={kind} className="iv-kind" data-ui="참조한 노트의 종류" data-ui-item={kind}><span className="iv-kind-h">{label} {items.length}</span><LinkChips items={items} ui="참조한 노트 링크" /></div>
+      })}
+    </LinkGroup>
     {error && <p className="error-text">{t(`사용처를 읽지 못했습니다: ${error}`, `Could not read where this is used: ${error}`)}</p>}
     <LinkGroup label={t('사용처', 'Used in')} count={used} hint={task ? t('이 작업의 주장이 들어간 노트', 'Notes that hold a claim of this task') : t('이 노트로 링크를 걸거나 이 노트에 기대는 노트', 'Notes that link to this note or rely on it')} ui="사용처">
       {back.length > 0 && <LinkChips items={back} ui="사용처 링크" />}

@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { ChatRow, LibraryInfo, NoteRow } from './api'
 import { LinkPane, linkPaneCount, usedCount, type NoteLink } from './LinkPane'
+import { conceptLink, projectNoteLink, taskLink } from './noteLinkState'
 import { firstParagraph, usesByProject } from './PaperNoteSide'
 import { hasNoteViews } from './topicOf'
 import { wikiNames } from './wikiLinks'
@@ -31,6 +32,16 @@ describe('링크 칸', () => {
     const projects = [{ rid: 'q', project: 'Q', notes: [{ file: 'a', title: 'a' }, { file: 'b', title: 'b' }] }, { rid: 'r', project: 'R', notes: [] }]
     expect(usedCount([1], projects)).toBe(4)
     expect(linkPaneCount({ out: [link('a')], back: [link('b')], projects, chats: [chat], missing: [link('c')] })).toBe(7)
+  })
+  it('참조한 노트를 개념노트 · 프로젝트 노트 · 작업으로 나누고, 줄마다 상태의 이름을 적는다', () => {
+    const note = { id: 'a', type: 'note' as const, file: 'workbench/notes/a/note.md', title: '목록 색칠', status: 'blocked' as const, mtime: 1 }
+    const html = draw({ out: [taskLink('p', { id: '2026-12-01-x', title: '확인할 일' }), projectNoteLink('p', note), projectNoteLink('p', { ...note, project: { rid: 'q', title: '다른 연구' } }),
+      conceptLink({ id: 'e', title: 'Euler', checked: 'changed', unfinished: ['빈 절'] }, () => {}), conceptLink({ id: 'k', title: 'Kempe', checked: 'ok', unfinished: [] }, () => {})] })
+    const at = ['개념노트 2', 'Euler', 'Kempe', '프로젝트 노트 2', '목록 색칠', '작업 1', '확인할 일'].map((x) => html.indexOf(x))
+    expect(at.every((x) => x >= 0)).toBe(true)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+    expect([...html.matchAll(/class="iv-state">([^<]+)/g)].map((m) => m[1])).toEqual(['확인 뒤 고침 · 미완성', '확인함', '멈춤', '다른 연구 · 멈춤'])
+    expect(draw({ out: [link('Euler')] })).not.toContain('프로젝트 노트')
   })
   it('열 개가 넘으면 접는다', () => {
     const html = draw({ out: Array.from({ length: 13 }, (_, i) => link(`n${i}`)) })
