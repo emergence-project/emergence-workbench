@@ -28,6 +28,8 @@ const commit = async (dir: string) => { await git(dir, ['commit', '--quiet', '--
 const both = (email: string) => `${email} ${email}`
 
 beforeEach(async () => {
+  // 시험을 돌리는 쪽이 정한 이름 · 이메일은 물려받지 않는다
+  for (const k of ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL']) vi.stubEnv(k, undefined)
   tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-email-'))
   // 폴더 이름의 빈칸 · 따옴표 · 무늬 글자도 글자 그대로 견준다
   root = path.join(tmp, "app [1]'s"); config = path.join(tmp, 'config'); research = path.join(tmp, 'research'); file = path.join(tmp, 'share', 'email.gitconfig')
