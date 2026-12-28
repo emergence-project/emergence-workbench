@@ -17,6 +17,10 @@ export function keysOf(c: { feedback?: string; bundle?: string[] }): string[] {
   return c.bundle?.length ? c.bundle : c.feedback ? [c.feedback] : []
 }
 
+/** 사용자가 이 항목들의 지금 처리를 모두 승인했나 */
+export const approvedAll = (es: readonly (FeedbackListItem | undefined)[]): boolean =>
+  es.length > 0 && es.every((e) => !!e?.review && e.review.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
+
 /**
  * 맡길 피드백 하나의 첫 지시 · 제목 · 그림.
  * busy = 그 키를 맡아 일하는 대화의 이름 (있으면 거절). 에이전트 차례가 아닌 항목 · 모르는 키도 거절

@@ -7,7 +7,6 @@
  */
 import type { AgentSettings } from '@rw/core'
 import { errorTitle } from './appHistory.js'
-import type { FeedbackListItem } from './feedback.js'
 import { errText } from './ghRest.js'
 import { t } from './i18n.js'
 import { maskSecrets } from './mcpCentralRead.js'
@@ -32,10 +31,6 @@ function first(c: StuckChat, why: string): boolean {
   c.mergeSeen = [...seen, sig]
   return true
 }
-
-/** 사용자가 이 항목들의 지금 처리를 모두 승인했나 */
-export const approvedAll = (es: readonly (Pick<FeedbackListItem, 'review' | 'status'> | undefined)[]): boolean =>
-  es.length > 0 && es.every((e) => !!e?.review && e.review.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
 
 /** 저절로 합치기가 main이 바뀌어 다시 합치기 바로 앞에: 그 사이 보류 · 설정 · 승인이 바뀌었으면 던진다 (12/28 독립 검토). approved = 지금 파일에서 새로 읽은 승인 */
 export function stillWanted(hold: string | undefined, mode: AgentSettings['merge'] | undefined, approved: () => boolean): void {
