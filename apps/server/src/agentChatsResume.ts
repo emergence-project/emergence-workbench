@@ -43,7 +43,7 @@ export abstract class AgentChatsResume extends AgentChatsAppPr {
         const r = [...c.items].reverse().find((it) => it.kind === 'user')
         if (r?.kind === 'user') { r.resumed = true; this.write(c) }
         n++
-      } catch { /* 이어 가지 못하면 멈춤 그대로 (사용자가 이어서 지시한다) */ }
+      } catch { this.leftStopped.push(id) /* 이어 가지 못하면 멈춤 그대로 (사용자나 중앙이 이어서 지시한다) */ }
     }
     this.drain()
     return n
