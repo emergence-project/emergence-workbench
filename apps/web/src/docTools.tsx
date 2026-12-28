@@ -1,8 +1,9 @@
 import { LIBRARY_RID, parseNoteBlocks } from '@rw/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ConflictError, docsApi, type DocReviewChoice, type NoteDoc } from './api'
+import { ConflictError, docsApi, type DocHeadSaved, type DocReviewChoice, type NoteDoc } from './api'
 import { askConfirm } from './askText'
 import type { FlashAction } from './flash'
+import { MoveNoteDialog, openDoc, undoAction } from './MoveNote'
 import type { ToolbarItem } from './NoteToolbar'
 import { go } from './router'
 import { Tag } from './parts/Tag'
@@ -15,7 +16,7 @@ const labelsOf = (body: string) => parseNoteBlocks(body).flatMap((b) => b.label 
 
 /**
  * 노트 문서 도구 (명세 70): 개념노트와 프로젝트 마크다운 노트가 같은 코드로 하는 일.
- * 잠금(연필을 누르면 고치는 동안만 풀림) · 이름 바꾸기 · Finder에서 보기 · 지우기(링크한 노트 수를 먼저 보이고, 되돌리기).
+ * 잠금(연필을 누르면 고치는 동안만 풀림) · 이름 바꾸기 · Finder에서 보기 · 옮기기(MoveNote.tsx) · 지우기(링크한 노트 수를 먼저 보이고, 되돌리기).
  * 서버의 한 경로(/api/researches/:rid/docs/*)를 부른다. stamp가 바뀌면(노트 파일 · 머리말이 바뀜) 다시 읽는다.
  */
 export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove, onGone, onBack }: {
@@ -47,7 +48,7 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove,
   useEffect(() => { void reload() }, [reload, stamp])
   useEffect(() => { relock.current = false }, [rid, doc])
 
-  const head = async (patch: Parameters<typeof api.setHead>[1], base = d): Promise<NoteDoc | null> => {
+  const head = async (patch: Parameters<typeof api.setHead>[1], base = d): Promise<DocHeadSaved | null> => {
     if (!doc || !base) return null
     setBusy(true)
     try {
@@ -120,7 +121,12 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove,
     // 그사이 다른 곳에서 이름을 바꿨으면 화면이 가진 것으로 보내 충돌로 알린다
     const now = await reload()
     const next = await head({ title: name }, now?.title === d.title ? now : d)
-    if (next) onSaved(t(`이름을 "${name}"${josa(name, '로')} 바꿨습니다`, `Renamed to "${name}"`))
+    if (!next) return next
+    const renamed = t(`이름을 "${name}"${josa(name, '로')} 바꿨습니다`, `Renamed to "${name}"`), { relinked } = next
+    // 프로젝트 노트: 옛 제목으로 적은 링크를 서버가 함께 고쳤다 (12/28 사용자 결정). 개념노트는 옛 제목이 별칭으로 남는다 (ConceptTitle.tsx)
+    if (!relinked) { onSaved(renamed); return next }
+    const say = [renamed, relinked.changed > 0 ? t(`노트 ${relinked.changed}개의 링크를 고쳤습니다`, `Fixed the links in ${plural(relinked.changed, 'note')}`) : '', relinked.locked > 0 ? t(`${relinked.locked}개는 잠겨 그대로입니다`, `${relinked.locked} locked, left as is`) : ''].filter(Boolean).join(' · ')
+    onSaved(say, undoAction(relinked.undo, () => onChanged?.()))
     return next
   }
 
@@ -148,19 +154,32 @@ export function useDocTools({ rid, doc, stamp, onSaved, onChanged, beforeRemove,
     } catch (e) { onSaved((e as Error).message) }
   }
 
-  /** ⋯ 메뉴의 공통 항목: 잠그기 · Finder에서 보기 · 지우기 */
+  /** 옮기기 창 (12/28). 고치던 글을 먼저 저장해 미리 보이는 것이 저장된 글과 같게 한다 */
+  const [moving, setMoving] = useState<NoteDoc | null>(null)
+  const startMove = async () => {
+    if (beforeRemove && !(await beforeRemove())) return onSaved(t('저장하지 못한 글이 있어 옮기지 않았습니다. 저장 상태를 확인해 주세요.', 'Not moved: some text is not saved. Check the save status.'))
+    await relockNote()
+    setMoving(await reload())
+  }
+  /** 노트 화면이 그리는 창 (열었을 때만) */
+  const dialog = moving && <MoveNoteDialog rid={rid} note={moving} onClose={() => setMoving(null)}
+    onMoved={(at, other) => { if (other) { onGone?.(); openDoc(at.rid, at.doc) } onChanged?.() }}
+    onUndone={(at, other) => { onChanged?.(); if (other) { if (onBack) onBack(at.doc); else openDoc(at.rid, at.doc) } }} />
+
+  /** ⋯ 메뉴의 공통 항목: 잠그기 · Finder에서 보기 · 옮기기 · 지우기 */
   const menu: ToolbarItem[] = d ? [
     d.locked
       ? { label: t('잠금 풀기', 'Unlock'), ui: '잠금 풀기', disabled: busy, tip: t('앱과 에이전트가 이 노트를 다시 고칠 수 있습니다', 'The app and agents can edit this note again'), onClick: () => void setLocked(false) }
       : { label: t('수정 잠그기', 'Lock editing'), ui: '수정 잠그기', disabled: busy, tip: t('앱과 에이전트가 고치지 않습니다. 연필을 누르면 고치는 동안만 풀립니다', 'The app and agents do not edit it. The pencil unlocks it while you edit'), onClick: () => void setLocked(true) },
     { label: revealLabel(), ui: 'Finder에서 보기', onClick: () => { api.reveal(d.doc).catch((e: Error) => onSaved(e.message)) } },
+    { label: t('옮기기…', 'Move…'), ui: '노트 옮기기', disabled: busy, tip: t('다른 주제 · 프로젝트나 지식 라이브러리로 옮기고 링크와 그림을 함께 고칩니다', 'Moves it to another topic, project or the knowledge library, and updates links and figures'), onClick: () => void startMove() },
     { label: t('삭제', 'Delete'), ui: '노트 지우기', danger: true, tip: t(`${TRASH_DAYS}일 보관 뒤 지웁니다`, `Kept for ${TRASH_DAYS} days, then deleted`), onClick: () => void remove() },
   ] : []
 
   /** 머리줄 상태 칸의 「잠김」 표시 */
   const lockTag = d?.locked ? <Tag title={t('잠긴 노트는 앱과 에이전트가 고치지 않습니다. 연필을 누르면 고치는 동안만 풀립니다', 'The app and agents do not edit locked notes. The pencil unlocks it while you edit')}>{t('잠김', 'Locked')}</Tag> : null
 
-  return { doc: d, busy, reload, beginEdit, endEdit, rename, setLocked, setReview, setSummary, menu, lockTag }
+  return { doc: d, busy, reload, beginEdit, endEdit, rename, setLocked, setReview, setSummary, menu, lockTag, dialog }
 }
 
 export const NOT_DELETED = () => t('저장하지 못한 글이 있어 지우지 않았습니다. 저장 상태를 확인해 주세요.', 'Not deleted: some text is not saved. Check the save status.')
