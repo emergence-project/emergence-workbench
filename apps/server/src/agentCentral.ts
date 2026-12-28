@@ -39,7 +39,7 @@ import { clip } from './agentPolicy.js'
 import { answerHead, type ReviewDoubt } from './agentCentralReview.js'
 import { unseenNames } from './specMerge.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
-import { keepWakes, loudWakes, restoreWakes, wakeTextOf, wakesOf, stacks, type Wake, type WakeState } from './agentCentralWake.js'
+import { keepWakes, loudWakes, restoreWakes, reviewsOf, wakeTextOf, wakesOf, stacks, type Wake, type WakeState } from './agentCentralWake.js'
 import { findStalled, passedSig, STALLED_KEY, stalledText } from './stalledWork.js'
 import { compactions, freshDraft } from './centralFresh.js'
 import { helpStatus } from './centralHelp.js'
@@ -522,7 +522,8 @@ export class CentralChats extends TalkChats {
     this.touch(k)
     this.closingKid = id
     try { this.archive(id, true) } finally { this.closingKid = undefined }
-    this.w().events.delete(id)
+    const w = this.w(), left = reviewsOf(w.events.get(id)) // 아직 보지 못한 깊은 검토의 결과는 닫아도 알린다 (12/28)
+    if (left.length) w.events.set(id, left); else w.events.delete(id)
     this.saveWakes()
     return kidOf(this.must(id))
   }

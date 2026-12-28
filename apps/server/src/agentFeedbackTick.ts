@@ -432,7 +432,7 @@ export class FeedbackChats extends FeedbackWaitChats {
     // 여러 항목을 맡은 옛 대화는 다른 항목을 물을 수 있어 글의 끝말로 본다
     if (b.state) c.prWait = b.waits_pr && keysOf(c).length === 1 ? turnStart(c.items) : undefined
     this.touch(c)
-    return { key, ...(r.state && { state: r.state }), ...(b.verdict && { verdict: b.verdict }), ...(pictures && { pictures }), ...(later && { later }), replies: r.replies }
+    return { key, ...(r.state && { state: r.state }), ...(b.verdict && { verdict: b.verdict }), ...(pictures && { pictures }), ...(later && { later }), ...(r.dropped && { dropped: r.dropped }), replies: r.replies }
   }
 
   /** 완료 조건의 app(✓) 앞에: 지금 처리의 결과(commit "#n")가 지금 도는 앱에 있는가. 이 대화의 PR은 합친 커밋으로, 다른 대화의 PR은 번호로 본다 (12/26) */
@@ -550,7 +550,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       ...(appChecked && { appChecked }),
     }, b.me)
     fb.written?.()
-    return { key: b.key, ...(r.state && { state: r.state }), replies: r.replies }
+    return { key: b.key, ...(r.state && { state: r.state }), ...(r.dropped && { dropped: r.dropped }), replies: r.replies }
   }
 
   /** 사용자 차례(반영 뒤)에 앱 밖 에이전트가 ✓만 단다: 다른 칸은 받지 않고, 완료 조건은 글 · 차례 · pr 표시와 있던 app 시각이 그대로여야 한다 */
@@ -562,8 +562,8 @@ export class FeedbackChats extends FeedbackWaitChats {
     const old = e.status?.done_when ?? []
     const sent = b.done_when ?? []
     // 새 ✓는 app: true로만 (앱이 지금 시각을 적는다. 시각을 보내 앞당겨 적지 못하게)
-    const same = sent.length === old.length && sent.every((d, i) => d.text.trim() === old[i]!.text && !!d.pr === !!old[i]!.pr && (old[i]!.app ? d.app === old[i]!.app : !d.app || d.app === true))
-    if (extra || !same) throw new WorkbenchError(409, t('사용자 차례(반영 뒤)에는 완료 조건의 app(✓)만 더할 수 있습니다: 완료 조건 전체를 글 · 차례 · pr 표시 · 있던 ✓ 그대로 보내고 새 app만 더하세요', 'In the user\'s turn (after 반영) only app (✓) marks can be added: send the whole done_when list with its text, order, pr marks and existing ✓ unchanged, adding only new app marks'))
+    const same = sent.length === old.length && sent.every((d, i) => d.text.trim() === old[i]!.text && !!d.pr === !!old[i]!.pr && !!d.user === !!old[i]!.user && (old[i]!.app ? d.app === old[i]!.app : !d.app || d.app === true))
+    if (extra || !same) throw new WorkbenchError(409, t('사용자 차례(반영 뒤)에는 완료 조건의 app(✓)만 더할 수 있습니다: 완료 조건 전체를 글 · 차례 · pr · user 표시 · 있던 ✓ 그대로 보내고 새 app만 더하세요', 'In the user\'s turn (after 반영) only app (✓) marks can be added: send the whole done_when list with its text, order, pr and user marks and existing ✓ unchanged, adding only new app marks'))
     writeFeedbackAnswer(fb.dir, b.key, { done_when: sent, appChecked: true }, b.me)
     fb.written?.()
     return { key: b.key, replies: 0 }

@@ -21,9 +21,10 @@ import { describePr, dropTaken, openPrs, openTaken, readyToMerge, takenRecord, w
 import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone.js'
 import { syncClone, type Synced } from './appInstall.js'
 import { markPushed, markTheirs, pushWork, worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
-import { clean, keepMockups, keptMockups, pushed, REMADE_HERE, restoreMockups, type Gh } from './appWorktreeTidy.js'
+import { clean, keepMockups, keptMockups, pushed, REMADE_HERE, restoreMockups } from './appWorktreeTidy.js'
 import { localChecks, LOCAL_CHECKS, type LocalCheck } from './appLocalChecks.js'
 import { failedRun } from './ciLog.js'
+import { ciShot, type Gh } from './ciShot.js'
 import { orRest, prView, restChecks, restMergeable, restPrs, squashMerge } from './ghRest.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
@@ -95,7 +96,7 @@ export interface AppWork {
   /** 그 브랜치의 PR을 누가(사용자 · 다른 대화) 이미 합쳤으면 그 번호와 합친 커밋 (중앙이 하위 대화를 닫으려고). 아니면 없음 */
   /** number: 그 대화가 지금 연 PR. 같은 브랜치로 PR을 다시 열면(합친 뒤 다시 맡긴 대화) 옛 합쳐진 PR이 먼저 나오므로 번호로 가린다 */
   prMerged?(dir: string, branch: string, number?: number): Promise<{ number: number; sha: string } | undefined>
-  /** 그 브랜치의 마지막 CI가 찍은 화면 그림 하나 (산출물 shots의 <name>.png). 없으면 null */
+  /** 그 브랜치의 마지막 CI가 찍은 화면 그림 하나 (산출물 shots의 <name>.png, ciShot.ts). 받지 못하면 까닭을 던진다. null은 예제에 그 그림이 없을 때 */
   shot(dir: string, branch: string, name: string): Promise<Buffer | null>
   /** 개인 저장소 사본의 폴더 (피드백 대화가 공개용 자리를 묻지 않고 읽는다, personalReadable). 12/4 D3 전에는 그 안의 개인 규칙 파일이었다 */
   personal?: string
@@ -111,8 +112,8 @@ export interface AppWork {
 export const appBranch = (id: string) => `claude/app-${id.replace(/[^\w-]/g, '').slice(-8)}`
 
 /** gh를 정해 둔 인자로만 부른다 (셸 없이) */
-async function gh(dir: string, args: string[]): Promise<string> {
-  const r = await exec('gh', args, { cwd: dir, timeout: GIT_TIMEOUT.remote, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' } })
+async function gh(dir: string, args: string[], timeout: number = GIT_TIMEOUT.remote): Promise<string> {
+  const r = await exec('gh', args, { cwd: dir, timeout, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' } })
   return r.stdout
 }
 
@@ -493,17 +494,8 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       return m && { number: m.number, sha: m.mergeCommit?.oid ?? '' }
     },
     async shot(dir, branch, name) {
-      if (!/^[\w-]+$/.test(name) || !profile.shotsWorkflow) return null
-      const runs = JSON.parse(await ghRun(at(dir), ['run', 'list', '--branch', branch, '--workflow', profile.shotsWorkflow, '--limit', '1', '--json', 'databaseId,status'])) as { databaseId: number; status: string }[]
-      const run = runs[0]
-      if (!run || run.status !== 'completed') return null
-      fs.mkdirSync(base, { recursive: true })
-      const tmp = fs.mkdtempSync(path.join(base, '.shots-'))
-      try {
-        await ghRun(at(dir), ['run', 'download', String(run.databaseId), '--name', 'shots', '--dir', tmp])
-        const file = path.join(tmp, `${name}.png`)
-        return fs.existsSync(file) ? fs.readFileSync(file) : null
-      } catch { return null } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
+      if (!profile.shotsWorkflow) throw new WorkbenchError(409, t('이 앱의 CI는 화면 그림을 찍지 않습니다. after 없이 보내세요', 'The CI of this app takes no screen pictures. Send without after'))
+      return ciShot(ghRun, at(dir), base, { branch, workflow: profile.shotsWorkflow, name })
     },
   }
 }

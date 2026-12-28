@@ -32,7 +32,7 @@ mcp: [history_read]
   - 깃과 실행은 적어 두지 않고 읽을 때 가져옵니다. 깃은 앱 저장소의 main에 합쳐진 PR, 실행은 앱이 일을 맡겨 연 대화(피드백 · 검수 · 앱이 시킨 일)입니다.
   - 앱 비밀번호와 Claude · Codex 계정을 바꾼 것, 연구 저장소의 올리기와 받기는 아직 보이지 않습니다.
 - 「오류」 표의 칸은 번호 · 오류 · 횟수 · 마지막 · 상태입니다. 화면은 보기만 합니다. 줄을 누르면 에이전트가 받는 글이 그대로 보입니다.
-- 적는 것은 에이전트 대화의 비정상 종료, 서버의 500 오류, 저절로 도는 일의 실패, 서버를 끝낸 오류입니다. 이어지는 같은 실패는 풀릴 때까지 한 번으로 셉니다.
+- 적는 것은 에이전트 대화의 비정상 종료, 서버의 500 오류, 저절로 도는 일의 실패, 서버를 끝낸 오류, Codex 대화의 격리를 확인하지 못한 단계와 까닭입니다. 저절로 도는 일의 이어지는 같은 실패는 풀릴 때까지 한 번으로 셉니다.
 - 같은 오류는 한 줄로 묶습니다. 시각 · id · 경로를 빼고 견줍니다. 번호(`e-3fa9c1`)는 어느 컴퓨터에서나 같습니다.
 - 상태는 재발 · 수정 · 보고함 · 피드백 후보입니다.
   - 수정: PR 설명에 「고친 오류: e-3fa9c1」이 있는 PR이 main에 합쳐졌습니다. PR 기록은 git에서 읽고 복사하지 않습니다.
@@ -80,7 +80,7 @@ mcp: [history_read]
   - Git and Runs are not written down but read when shown. Git is the pull requests merged into main of the app repository. Runs are the conversations the app opened for a job (feedback, screening, jobs of the app).
   - Changes of the app password and of Claude and Codex accounts, and pushes and pulls of research repositories, are not shown yet.
 - The Errors table shows ID, error, count, last time and state. The screen is view-only. Pressing a row shows the text the agent receives.
-- It records crashed agent conversations, 500 errors of the server, failed automatic jobs and errors that end the server. The same failure in a row counts once until it clears.
+- It records crashed agent conversations, 500 errors of the server, failed automatic jobs, errors that end the server, and the step and reason when the isolation of a Codex conversation could not be confirmed. The same failure of an automatic job in a row counts once until it clears.
 - Equal errors share one row. Times, ids and paths are left out of the comparison. The ID (`e-3fa9c1`) is the same on every computer.
 - The states are Again, Fixed, Reported and Feedback candidate.
   - Fixed: a pull request whose description has 「고친 오류: e-3fa9c1」 is merged into main. Pull request records are read from git, not copied.

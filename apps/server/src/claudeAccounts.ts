@@ -240,11 +240,11 @@ export class ClaudeAccounts {
   }
 
   /**
-   * /usage (11/30): 로그인한 계정마다 Claude Code에 사용량을 물어(read, 계정 폴더를 CLAUDE_CONFIG_DIR로 못 박은 환경) 적어 두고, 계정 줄을 돌려준다.
+   * /usage (11/30): 로그인한 계정마다 Claude Code나 Codex(12/28)에 사용량을 물어(read, 계정 폴더를 못 박은 환경) 적어 두고, 계정 줄을 돌려준다.
    * read가 없거나 못 읽은 계정은 적어 둔 값 그대로. here = 이 대화의 계정 id
    */
   async usage(read: ((env: Record<string, string>) => Promise<Limits | undefined>) | undefined, here: string): Promise<UsageRow[]> {
-    if (read && this.kind === 'claude') {
+    if (read) {
       await Promise.all(this.state().accounts.filter((a) => a.login).map(async (a) => {
         const dir = this.dirOf(a.id) ?? this.spec.defaultDir(this.opts.home)
         const got = await read(this.usageEnv(a.id)).catch(() => undefined)

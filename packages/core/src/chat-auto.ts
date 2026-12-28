@@ -4,7 +4,7 @@
  * 서버의 허락 판정(agentChats.ts judge)과 화면의 토글(AgentChats.tsx)이 함께 쓴다.
  */
 import { sureEnd } from './chat-sure.js'
-import { alternatives, certainHeredoc, evalFlags, expandBraces, expandWords, hasBraces, longOpt, qualifierRuns, qualifiers, reallyTemp, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
+import { alternatives, certainHeredoc, evalFlags, expandBraces, expandWords, grepOpens, hasBraces, longOpt, qualifierRuns, qualifiers, reallyTemp, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
 import { GAP_PROGRAM, readings, reclosed, variants } from './chat-readings.js'
 import { ghReadRemoved } from './chat-gh.js'
 import { askInside, once, perLine, xargsLift } from './chat-once.js'
@@ -449,7 +449,7 @@ function kindOf(prog: string, args: string[], W = WEIGHT): ChatKind {
     if (sub === 'config' && !rest.some((a) => /^(--get|--get-all|--get-regexp|--list|-l|--show-origin|--show-scope)$/.test(a)) && (named.length > 1 || rest.some((a) => /^--(unset|add|replace-all|remove-section|rename-section|edit)|^-e$/.test(a)))) return 'edit'
     if (sub === 'remote' && /^(remove|rm|rename|set-head|set-branches|prune|update)$/.test(named[0] ?? '')) return 'edit'
     // 다른 프로그램을 돌리는 옵션: grep -O<명령> · --ext-diff
-    if (rest.some((a) => /^--(open-files-in-pager|ext-diff)(=|$)/.test(a)) || (sub === 'grep' && rest.some((a) => /^-[a-zA-Z]*O/.test(a)))) return 'run'
+    if (rest.some((a) => /^--(open-files-in-pager|ext-diff)(=|$)/.test(a)) || (sub === 'grep' && rest.some(grepOpens))) return 'run'
     if (rest.some((a) => /^--output(=|$)/.test(a))) return 'edit'
     if (sub === 'reflog' && /^(expire|delete)$/.test(named[0] ?? '')) return 'delete'
     // ref 를 지우거나 작업 트리를 덮어쓰는 배관 명령 (명세 57): update-ref -d · --stdin(지우기 줄을 받는다), symbolic-ref -d, read-tree -u(-um · -u --reset)
