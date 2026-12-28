@@ -128,6 +128,19 @@ describe.skipIf(process.platform === 'win32').each([
     expect(await git(research, ['log', '-1', '--format=%an %cn'])).toBe('Kim Kim')
   })
 
+  it('이메일 파일을 쓰지 못해도 앱 저장소 · 작업 폴더에 실제 이메일로 커밋하지 않는다', async () => {
+    setAppIdentity({ name: 'Kim', email: ACCOUNT })
+    fs.writeFileSync(path.dirname(file), '') // 폴더 자리에 파일이 있어 쓰지 못한다
+    const said = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    await keep(known())()
+    expect(said).toHaveBeenCalled()
+    for (const cwd of [clone, research]) {
+      await talk(runner, cwd)
+      expect([await emails(root), await emails(clone)], cwd).toEqual([both(NOREPLY), both(NOREPLY)])
+    }
+    expect(await git(clone, ['log', '-1', '--format=%an %cn'])).toBe('Kim Kim')
+  })
+
   it('띄운 뒤에 계정을 찾으면 같은 프로세스의 다음 커밋부터 그 주소를 쓴다', async () => {
     const find = keep(known()), first: string[] = []
     await talk(runner, research, async () => { first.push(await emails(root), await emails(clone)); await find() })

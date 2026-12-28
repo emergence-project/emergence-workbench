@@ -73,8 +73,10 @@ const under = (root: string) => `${(path.sep === '\\' ? root.replace(/\\/g, '/')
  * - parameters: GIT_CONFIG_PARAMETERS. Codex · Gemini는 이름에 KEY가 든 변수를 뺄 수 있고, GIT_CONFIG_KEY_n이 빠지면 git이 모두 실패한다
  */
 export function agentGitEnv(how: 'count' | 'parameters', base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  const file = publicEmail?.file
-  if (!publicEmail || !file) return gitIdentityEnv()
+  if (!publicEmail) return gitIdentityEnv()
+  const { file, email } = publicEmail
+  // 파일을 쓰지 못했으면 저장소를 가려 줄 길이 없다: 어디에 커밋하든 이 이메일로 고정한다. 연구 저장소에도 적히지만, 실제 이메일이 공개되는 것보다 낫다
+  if (!file) return { ...gitIdentityEnv(), GIT_AUTHOR_EMAIL: email, GIT_COMMITTER_EMAIL: email }
   const mine = fallbackIdentity, set = [
     ...(mine ? EMAIL_KEYS.map((k) => [k, mine.email] as const) : []),
     ...publicEmail.roots.map((r) => [`includeIf.gitdir${process.platform === 'linux' ? '' : '/i'}:${under(r)}.path`, file] as const),
