@@ -63,9 +63,10 @@ try {
   }
   if (!up) console.error(`${base} 이 30초 안에 켜지지 않았습니다`)
   else {
+    // edit-groups는 승인한 글을 노트에 남기므로, 같은 고침을 넣는 comment-chat을 그 앞에 둔다.
     // 앞 검사가 실패해도 뒤 검사까지 돌려 한 번에 다 본다. RW_TEST_CASE로 고른 사례가 없는 검사는 건너뛴다
     code = 0
-    for (const name of ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'first-run', 'edit-groups', 'comment-chat', 'viewer-edit', 'side-chats', 'task-doc-check', 'verification-check']) {
+    for (const name of ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'first-run', 'comment-chat', 'edit-groups', 'viewer-edit', 'side-chats', 'task-doc-check', 'verification-check']) {
       const file = path.join(root, `scripts/shots/${name}.mjs`)
       if (process.env.RW_TEST_CASE && !fs.readFileSync(file, 'utf8').includes(process.env.RW_TEST_CASE.replace(/^concept-/, ''))) continue
       console.log(`\n▶ ${name}`)

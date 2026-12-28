@@ -29,6 +29,18 @@ async function chatOf(title, text, state, more = {}) {
   return id
 }
 
+/** 이 검사가 만든 대화를 모두 멈추고 지운다: 일하는 중으로 남은 대화의 제목은 뒤 검사가 여는 대화의 지시문에 들어가, 예제 에이전트의 답을 바꾼다 */
+const chatIds = async () => (await get('api/agent-chats')).chats.map((c) => c.id)
+const before = new Set(await chatIds())
+async function clearChats() {
+  for (const id of (await chatIds()).filter((x) => !before.has(x))) {
+    const url = new URL(`api/agent-chats/${encodeURIComponent(id)}`, base).href
+    if ((await stateOf(id)) !== 'idle') await fetch(`${url}/stop`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+    const res = await fetch(url, { method: 'DELETE' })
+    if (!res.ok) throw new Error(`Could not delete the conversation ${id}: ${res.status}`)
+  }
+}
+
 const browser = await chromium.launch(chromiumLaunch([]))
 let failed = false, page
 try {
@@ -112,5 +124,6 @@ try {
 } finally {
   await clearAgentEdits(base.href).catch(() => {})
   await browser.close().catch(() => {})
+  await clearChats().catch((e) => { failed = true; console.error(`FAIL comment-chat: ${e.message}`) })
 }
 process.exit(failed ? 1 : 0)
