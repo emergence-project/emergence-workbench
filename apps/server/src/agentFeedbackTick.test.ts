@@ -217,6 +217,27 @@ describe('피드백 대화 돌보기가 GitHub을 확인하는 간격', () => {
     expect(chats.get(id).merged).toBe('abc1234def')
   })
 
+  it('합치는 사이 합치기 설정을 끄거나 승인을 거두면 다시 합치지 않는다. 그대로면 합친다 (12/28 독립 검토)', async () => {
+    const fb = path.join(tmp, 'feedback'), verdict = (v: '승인' | '반려', m: number) => setFeedbackReview(fb, NEW, v, v === '반려' ? '다시' : undefined, new Date(clock + m * MIN))
+    settings = { ...settings, merge: 'green' }
+    await submit()
+    ci = green()
+    moved = () => { settings = { ...settings, merge: 'never' } }
+    await minutes(1)
+    expect(asked.merge).toBe(1)
+    expect(chats.get(id).merged).toBeUndefined()
+    settings = { ...settings, merge: 'approved' }
+    verdict('승인', 2)
+    moved = () => { verdict('반려', 3) }
+    await minutes(1)
+    expect(asked.merge).toBe(2)
+    expect(chats.get(id).merged).toBeUndefined()
+    verdict('승인', 4)
+    moved = () => {}
+    await minutes(1)
+    expect(chats.get(id).merged).toBe('abc1234def')
+  })
+
   // 12/27 독립 검토: 앱이 저절로 합치지 않는 PR에 「합치지 못했습니다 · 직접 합쳐도 됩니다」가 가면 검토와 승인을 건너뛰라는 말이 된다
   type Inner = { held(id: string): string | undefined; mergeFailed(...a: unknown[]): void }
   const inner = () => chats as unknown as Inner

@@ -5,7 +5,9 @@
  * - 같은 PR의 같은 까닭은 한 번만 알린다. 알린 것은 대화에 적어 앱을 다시 켜도 되풀이하지 않는다 (mergeSeen).
  * 알리기만 한다: 합칠지 말지와 다시 해 보는 간격은 바꾸지 않는다
  */
+import type { AgentSettings } from '@rw/core'
 import { errorTitle } from './appHistory.js'
+import type { FeedbackListItem } from './feedback.js'
 import { errText } from './ghRest.js'
 import { t } from './i18n.js'
 import { maskSecrets } from './mcpCentralRead.js'
@@ -29,6 +31,17 @@ function first(c: StuckChat, why: string): boolean {
   if (seen.includes(sig)) return false
   c.mergeSeen = [...seen, sig]
   return true
+}
+
+/** 사용자가 이 항목들의 지금 처리를 모두 승인했나 */
+export const approvedAll = (es: readonly (Pick<FeedbackListItem, 'review' | 'status'> | undefined)[]): boolean =>
+  es.length > 0 && es.every((e) => !!e?.review && e.review.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
+
+/** 저절로 합치기가 main이 바뀌어 다시 합치기 바로 앞에: 그 사이 보류 · 설정 · 승인이 바뀌었으면 던진다 (12/28 독립 검토). approved = 지금 파일에서 새로 읽은 승인 */
+export function stillWanted(hold: string | undefined, mode: AgentSettings['merge'] | undefined, approved: () => boolean): void {
+  if (hold) throw new WorkbenchError(409, t(`합치는 사이 PR이 보류되어 합치지 않았습니다 (${hold})`, `The pull request was put on hold during the merge, so it was not merged (${hold})`))
+  if (mode === 'green' || (mode === 'approved' && approved())) return
+  throw new WorkbenchError(409, t('합치는 사이 합치기 설정이나 답의 승인이 바뀌어 합치지 않았습니다', 'The merge setting or the approval of the answer changed during the merge, so it was not merged'))
 }
 
 export class MergeStuck {

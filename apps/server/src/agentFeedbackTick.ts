@@ -25,7 +25,7 @@ import { currentPr, keepPr, resultNumber } from './feedbackResultPr.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
 import { noteError } from './appHistory.js'
-import { MergeStuck } from './mergeStuck.js'
+import { approvedAll, MergeStuck, stillWanted } from './mergeStuck.js'
 import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
 import { fixedByPr, prInAppOrThrow, resultsInApp } from './feedbackFixedBy.js'
@@ -142,7 +142,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       const live = LIVE.has(c.state)
       // 옛 묶음 대화(11/19 ~ 12/2)는 모든 항목을 승인해야 승인으로 본다
       const es = keysOf(c).map((k) => items.get(k))
-      const approved = es.length > 0 && es.every((e) => !!e?.review && e.review.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
+      const approved = approvedAll(es)
       const approvedAt = approved ? es.map((e) => e!.review!.at).sort().at(-1) : undefined
       // 승인한 처리가 다른 PR만 결과로 적었으면(그 뒤에 연 PR 등) 이 PR의 승인이 아니다. 여러 항목 가운데 하나라도 이 PR을 적었으면 승인이다 (12/27 독립 검토)
       const results = es.map((e) => e?.status?.commit), other = results.includes(`#${c.pr?.number}`) ? undefined : results.find(Boolean)
@@ -196,7 +196,9 @@ export class FeedbackChats extends FeedbackWaitChats {
         this.riskMiss.delete(c.id)
         ours = true
         if (app.conflicted && (await app.conflicted(c.worktree, c.branch))) { this.conflictNote(c, ck.checks); continue }
-        const m = await app.merge(c.worktree, c.branch, { still: () => { const h = this.held(c.id); if (h) throw new WorkbenchError(409, t(`합치는 사이 PR이 보류되어 합치지 않았습니다 (${h})`, `The pull request was put on hold during the merge, so it was not merged (${h})`)) } })
+        // 다시 합치기 앞마다 보류 · 합치기 설정 · 승인을 새로 읽는다 (12/28 독립 검토)
+        const still = () => stillWanted(this.held(c.id), this.deps.settings?.().merge, () => { const all = listAllFeedback(fb.dir); return !other && approvedAll(keysOf(c).map((k) => all.find((e) => e.key === k))) })
+        const m = await app.merge(c.worktree, c.branch, { still })
         prLanded(c, m.sha)
         // 보관하며 압축한 대화면 먼저 푼다 (must): 빈 줄 목록에 적으면 다음에 풀 때 이 줄이 덮여 사라진다
         this.must(c.id).items.push({ kind: 'text', at: now(), text: t(`PR을 합쳤습니다(#${m.number}). 앱이 새 버전을 받아 쓰지 않는 틈에 다시 시작합니다.`, `Merged PR #${m.number}. The app picks up the new version and restarts when idle.`) })
