@@ -278,7 +278,9 @@ describe('옮기는 길 (C1 · C3 · C4)', () => {
     expect((await tools(plain)).names).not.toContain('task_convert')
     const mine = await tools(chat)
     for (const x of ['task_convert', 'task_read', 'task_report']) expect(mine.names).toContain(x)
-    expect(JSON.stringify((await mine.client.callTool({ name: 'task_convert', arguments: { project: RID, taskId: id } })).content)).toContain('is format 2')
+    const converted = JSON.stringify((await mine.client.callTool({ name: 'task_convert', arguments: { project: RID, taskId: id } })).content)
+    expect(converted).toContain('is format 2')
+    expect(converted).toContain(`#/r/${RID}/k/${id}`)
   })
 
   it('끝남 · 중단 · 읽기 전용 · 형식 2를 켜지 않은 저장소는 옮기지 않고 파일이 그대로다', async () => {

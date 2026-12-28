@@ -71,6 +71,12 @@ export const LibraryGitPlan = z.object({
 export const StartLibraryGitBody = z.object({ hash: z.string().min(1) }).strict()
 /** POST /library/repo/start: 커밋한 파일 수. ignoreWritten이 거짓이면 그사이 .gitignore가 바뀌어 고치지 않았다 (빼는 줄은 git 폴더의 info/exclude에 남음) */
 export const LibraryGitStarted = z.object({ files: z.number(), ignoreWritten: z.boolean() }).strict()
+/** 라이브러리 맨 위의 글 하나. title: 첫 제목, fixed: 늘 운영 문서라 뺄 수 없다 */
+export const LibraryDoc = z.object({ file: z.string(), title: z.string().optional(), fixed: z.literal(true).optional() }).strict()
+/** GET /library/docs · PUT /library/docs. docs: 운영 문서, others: 운영 문서로 정할 수 있는 맨 위의 다른 글(지금은 개념노트) */
+export const LibraryDocs = z.object({ docs: z.array(LibraryDoc), others: z.array(LibraryDoc) }).strict()
+/** GET /library/docs/:file */
+export const LibraryDocText = z.object({ text: z.string(), hash: z.string() }).strict()
 /** GET /library/notes/:kind/:id */
 export const LibraryNoteText = z.object({ content: z.string(), hash: z.string() }).strict()
 /** PUT /library/notes/:kind/:id (바뀌었으면 409와 currentHash) */
@@ -89,7 +95,11 @@ export const StudyText = z.object({ title: z.string(), text: z.string() }).stric
 // ---------- 요청 ----------
 // 종류 · id 모양, 있는 서식 · 키 · Study 노트인지는 서버가 본다.
 
-export const SaveLibraryNoteBody = z.object({ content: z.string(), baseHash: z.string() })
+/** PUT /library/docs: 맨 위의 글 하나를 운영 문서로 정하거나(on) 개념노트로 돌린다 */
+export const SetLibraryDocBody = z.object({ file: z.string().min(1), on: z.boolean() }).strict()
+/** PUT /library/docs/:file (바뀌었으면 409) */
+export const SaveLibraryDocBody = z.object({ text: z.string(), baseHash: z.string() }).strict()
+export const SaveLibraryNoteBody =z.object({ content: z.string(), baseHash: z.string() })
 /** template: 설정의 LaTeX 서식 id. 비우면 article */
 export const CompileLibraryNoteBody = z.object({ template: z.string().optional() })
 /** format: 'tex'면 옛 LaTeX (없으면 Markdown). study를 주면 그 Study 노트 원문을 재료로 붙인다 */
@@ -107,7 +117,10 @@ export type LibraryInfo = z.infer<typeof LibraryInfo>
 export type LibraryRepo = z.infer<typeof LibraryRepo>
 export type LibraryGitPlan = z.infer<typeof LibraryGitPlan>
 export type LibraryGitStarted = z.infer<typeof LibraryGitStarted>
-export type LibraryNoteText = z.infer<typeof LibraryNoteText>
+export type LibraryDoc = z.infer<typeof LibraryDoc>
+export type LibraryDocs = z.infer<typeof LibraryDocs>
+export type LibraryDocText = z.infer<typeof LibraryDocText>
+export type LibraryNoteText =z.infer<typeof LibraryNoteText>
 export type LibraryNoteSaved = z.infer<typeof LibraryNoteSaved>
 export type LibraryCompiled = z.infer<typeof LibraryCompiled>
 export type ConceptCreated = z.infer<typeof ConceptCreated>

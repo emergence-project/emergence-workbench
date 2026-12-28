@@ -14,6 +14,9 @@ type WriteHints = { readonly readOnlyHint: false; readonly openWorldHint: false;
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const fail = (s: string): Text => ({ content: [{ type: 'text', text: s }], isError: true })
 const enc = encodeURIComponent
+/** 작업 문서의 앱 주소 (apps/web/src/router.ts의 task): 에이전트가 사용자에게 링크로 건넨다. 주소를 스스로 조립하면 틀린 화면으로 보낸다 */
+const taskScreen = (rid: string, id: string) => `#/r/${enc(rid)}/k/${enc(id)}`
+const screenNote = (rid: string, id: string) => ` Link for the user: ${taskScreen(rid, id)}`
 /** 앱 서버가 돌려준 맡긴 일 (답에 쓰는 칸만) */
 const TaskReply = z.object({ task: z.object({ id: z.string(), file: z.string(), state: z.string(), hash: z.string() }).passthrough() })
 const taskOf = (body: unknown) => TaskReply.parse(body).task
@@ -62,7 +65,7 @@ export function registerTaskTools(server: McpServer, o: {
     title: 'Read delegated task',
     description: 'All fields of one delegated task and its body. Old format: task, done condition, references, things to avoid, results, user answers, judgments; the result format is in rules. '
       + 'Format 2 (format: 2): v2.sections (plan = section 1, summary, process, issues, opinion = section 5, the user\'s opinion: read it before you go on), v2.claims (each with the user\'s verdict and reason; a claim with verdict send-back carries the user\'s comment in reason and is yours to fix), v2.status (computed), v2.reportHash (pass it as baseHash to task_report) and runs (the run records of <id>.runs.jsonl). '
-      + 'Without id it returns the task of this conversation (inside the app only), or task: null when the conversation has none yet. A read-only task (unknown format or front matter errors) returns only id, file, title and readOnly with the error positions.',
+      + 'Without id it returns the task of this conversation (inside the app only), or task: null when the conversation has none yet. A read-only task (unknown format or front matter errors) returns only id, file, title and readOnly with the error positions. screen is the in-app address of the task: link the user to it.',
     inputSchema: { project, id: z.string().optional().describe('Task id from task_list. Omit inside the app to read this conversation\'s task') },
     annotations: ro,
   }, async ({ project: rid, id }) => {
@@ -79,10 +82,11 @@ export function registerTaskTools(server: McpServer, o: {
       task = z.object({ task: z.record(z.string(), z.unknown()).optional() }).parse(r.body).task
       if (!task) return text(JSON.stringify({ task: null, note: 'This conversation has no task yet. The first task_report or task_run_add creates it (pass title, and slug when the title is Korean).' }))
     }
-    if (task.readOnly) return text(JSON.stringify(pick(task, ['id', 'file', 'title', 'hash', 'readOnly'])))
-    if (task.format !== 2) return text(JSON.stringify(task))
+    const screen = taskScreen(rid, String(task.id))
+    if (task.readOnly) return text(JSON.stringify({ ...pick(task, ['id', 'file', 'title', 'hash', 'readOnly']), screen }))
+    if (task.format !== 2) return text(JSON.stringify({ ...task, screen }))
     const runs = await read(`/api/researches/${enc(rid)}/tasks/${enc(String(task.id))}/runs`)
-    return text(JSON.stringify({ ...task, ...(runs.ok ? { runs: runs.body } : {}) }))
+    return text(JSON.stringify({ ...task, screen,...(runs.ok ? { runs: runs.body } : {}) }))
   })
 
   // 앱 안 연구 대화는 task_add를 쓰지 않는다 (명세 102 절 5): 다음 일은 보고의 next에 적고, task_add는 앱 밖 에이전트의 인계 용도로만 남는다
@@ -106,7 +110,7 @@ export function registerTaskTools(server: McpServer, o: {
     if (!r.ok) return r.error
     const { task: t } = C.TaskCreated.parse(r.body)
     // A format 2 task made by an agent waits for the user to confirm section 1; its legacy state reads "result", which would say the new task is already reported
-    return text(`Added task ${t.id} (${t.file}, ${t.format === 2 ? 'format 2: the user confirms section 1 first' : t.state}). Hash: ${t.hash}.`)
+    return text(`Added task ${t.id} (${t.file}, ${t.format === 2 ? 'format 2: the user confirms section 1 first' : t.state}). Hash: ${t.hash}.${screenNote(rid, t.id)}`)
   })
   if (taskChat) addTask.disable()
 
@@ -168,7 +172,7 @@ export function registerTaskTools(server: McpServer, o: {
       const r = await write(`/api/researches/${enc(rid)}/task-reports`, payload)
       if (!r.ok) return r.error
       const done = C.Report2Reply.parse(r.body)
-      return text(`Reported on ${done.taskId}.${done.claimIds.length ? ` New claims: ${done.claimIds.join(', ')}.` : ''} reportHash: ${done.hash}.${done.userChanged ? ` The user changed ${done.userChanged.join(', ')} since you read it: task_read again.` : ''}${branchNote(done.otherBranch)}`)
+      return text(`Reported on ${done.taskId}.${done.claimIds.length ? ` New claims: ${done.claimIds.join(', ')}.` : ''} reportHash: ${done.hash}.${done.userChanged ? ` The user changed ${done.userChanged.join(', ')} since you read it: task_read again.` : ''}${branchNote(done.otherBranch)}${screenNote(rid, done.taskId)}`)
     }
     const taskId = id ?? rest.taskId
     if (!taskId || !rest.baseHash) return fail('kind (old format) needs id and baseHash.')
@@ -182,7 +186,7 @@ export function registerTaskTools(server: McpServer, o: {
     if (!r.ok) return r.error
     const t = taskOf(r.body)
     const { otherBranch } = C.Report2Reply.pick({ otherBranch: true }).strip().parse(r.body)
-    return text(`Reported. The task is now ${t.state}${t.state === 'result' || t.state === 'proposed' ? ' (the user\'s turn)' : ''}. Hash: ${t.hash}. Run agent:check-tasks only if you also edited task files directly.${branchNote(otherBranch)}`)
+    return text(`Reported. The task is now ${t.state}${t.state === 'result' || t.state === 'proposed' ? ' (the user\'s turn)' : ''}. Hash: ${t.hash}. Run agent:check-tasks only if you also edited task files directly.${branchNote(otherBranch)}${screenNote(rid, t.id)}`)
   })
 
   server.registerTool('task_run_add', {
@@ -231,7 +235,7 @@ export function registerTaskTools(server: McpServer, o: {
     const r = await write(`/api/researches/${enc(rid)}/tasks/${enc(taskId)}/convert`, { chat: taskChat })
     if (!r.ok) return r.error
     const done = C.ConvertReply.parse(r.body)
-    return text(`${done.taskId} is format 2.${done.archived ? ` Original: ${done.archived}.` : ''} It has ${done.task.v2?.claims.length ?? 0} claims. reportHash: ${done.task.v2?.reportHash ?? ''}. Read it with task_read, then add its claims with task_report.`)
+    return text(`${done.taskId} is format 2.${done.archived ? ` Original: ${done.archived}.` : ''} It has ${done.task.v2?.claims.length ?? 0} claims. reportHash: ${done.task.v2?.reportHash ?? ''}. Read it with task_read, then add its claims with task_report.${screenNote(rid, done.taskId)}`)
   })
 
   // 증명 검토를 시켜 연 대화에만 있다 (명세 110): 무엇을 검토했는지는 앱이 연 때 적어 두었으므로 받지 않는다

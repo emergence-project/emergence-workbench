@@ -9,7 +9,7 @@ import { appendAnswer } from '../ask.js'
 import { deleteComment, readComments } from '../comments.js'
 import { parseBody, replies } from '../contract.js'
 import { t } from '../i18n.js'
-import { answerTo, deliver, discussPrompt, NoteChatStore, placeOf, readPlace, receiverOf, unanswered, type ChatDoor } from '../noteComments.js'
+import { answerTo, deliver, discussPrompt, NoteChatStore, placeOf, readPlace, receiverOf, saidBefore, unanswered, type ChatDoor } from '../noteComments.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
 
@@ -58,7 +58,7 @@ export function registerNoteComments(app: FastifyInstance, ctx: RouteContext, h:
         const root = ctx.recordsRoot(rec.rid), q = readComments(root, rec.target).comments.find((x) => x.id === rec.id)
         // 그사이 다른 에이전트가 답했거나 사용자가 기록을 지웠으면 덧붙이지 않는다
         if (q?.state === '대기') {
-          const said = c && c.state !== 'error' ? answerTo(c.items, a.line, rec.id) : undefined
+          const said = c && c.state !== 'error' ? answerTo(c.items, a.line, rec.id, a.before) : undefined
           appendAnswer(root, rec.target, rec.id, said && c ? c.agent : '앱', said ?? unanswered(c, st === 'removed'))
         }
       } catch (e) { app.log.warn(e, '댓글의 답을 기록에 붙이지 못함') }
@@ -71,7 +71,10 @@ export function registerNoteComments(app: FastifyInstance, ctx: RouteContext, h:
     if (!open.has(chat)) return
     clearTimeout(quiet.get(chat))
     for (const [place, a] of left(chat)) {
-      const read = ctx.agentChats?.messageState(chat, a.prompt, a.line) === 'taken'
+      const st = ctx.agentChats?.messageState(chat, a.prompt, a.line), read = st === 'taken'
+      // 기다리는 동안 앞 차례가 쓴 글을 세어 둔다: 읽은 뒤에는 어디까지가 앞 차례의 것인지 알 수 없다
+      const before = st === 'waiting' ? saidBefore(ctx.agentChats?.get(chat).items ?? [], a.line) : undefined
+      if (before !== undefined && before !== (a.before ?? 0)) store().update((d) => { const x = d.asked[place]; if (x) x.before = before })
       if (read === !!a.read) continue
       store().update((d) => { const x = d.asked[place]; if (!x) return; if (read) x.read = true; else delete x.read })
       notifyKey(a.key)
@@ -88,7 +91,9 @@ export function registerNoteComments(app: FastifyInstance, ctx: RouteContext, h:
 
   app.get<{ Querystring: { key?: string } }>('/api/agent-edits/note-chats', replies(C.NoteChats), async (req): Promise<C.NoteChats> => {
     if (!req.query.key) throw new WorkbenchError(400, t('key가 필요함', 'key is required'))
-    return store().chatsOf(req.query.key)
+    // 주제 폴더로 옮긴 노트의 경로로 물어도 같은 노트다: 적을 때와 같은 열쇠로 찾는다
+    const tg = targetOf(req.query.key)
+    return store().chatsOf(tg ? targetKey(tg) : req.query.key)
   })
 
   /** 「새 대화로 바꾸기」: 아직 읽지 않은 댓글을 대화와 기록에서 거두고 글을 돌려준다. 읽기 시작했으면 거두지 않는다 */

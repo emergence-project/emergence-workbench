@@ -13,6 +13,7 @@ import { qk } from '../queries'
 import { useRuleAsks } from '../ResearchTables'
 import { go, type Route } from '../router'
 import { SideTabs } from '../SectionToc'
+import { LIBRARY_VIEW, useLibraryDocs } from '../LibraryDocs'
 import { filesShown, LockMark } from './docParts'
 import { useDrafts } from './drafts'
 import { ABOUT_TAB, aboutPath, GUIDES_TAB, HISTORY_TAB, HOME_TAB, STATUS_TAB, type AboutEntry, type AboutGroup, type DocsModel, type Place } from './model'
@@ -77,10 +78,25 @@ export function DocsSide({ route, feedbackCount }: { route: Route; feedbackCount
           </>}
           {model.admin && <div className="side-label" title={t('에이전트가 묻지 않고 고칩니다', 'Agents change these without asking')}>{t('에이전트가 고치는 글', 'Agents edit')}</div>}
           <div className="side-quick">{open.map((x) => row(x.id))}</div>
+          <LibraryRows at={route.page === 'docs' && route.view === LIBRARY_VIEW ? route.id ?? '' : undefined} />
         </>}
       </nav>
     </SideTabs>
   )
+}
+
+/** 라이브러리의 운영 문서 (설정 › 라이브러리 관리와 같은 목록). 앱 저장소의 글이 아니라 따로 묶고, 관리자 앱이 아니어도 있다.
+ *  at = 연 파일, ''면 첫 문서, undefined면 다른 화면 */
+function LibraryRows({ at }: { at?: string }) {
+  const docs = useLibraryDocs().data?.docs ?? [], on = at === '' ? docs[0]?.file : at
+  if (!docs.length) return null
+  return <>
+    <div className="side-label" title={t('공유 라이브러리의 운영 문서', 'Operating documents of the shared library')}>{t('라이브러리', 'Library')}</div>
+    <div className="side-quick">{docs.map(({ file, title }) => <button key={file} className={`nav side-row${on === file ? ' on' : ''}`} aria-current={on === file ? 'page' : undefined} data-ui="앱 문서 라이브러리 줄" data-ui-item={file} title={title ? `${file} · ${title}` : file}
+      onClick={() => go({ page: 'docs', view: LIBRARY_VIEW, id: file })}>
+      <span className="q-ico" aria-hidden>{Icon.manuscript}</span><span className="label">{file}</span>
+    </button>)}</div>
+  </>
 }
 
 function TabRow({ id, model, at }: { id: string; model: DocsModel; at: Place | undefined }) {

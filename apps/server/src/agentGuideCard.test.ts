@@ -6,10 +6,12 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import type { AgentRunner, RunEvent } from './agentChats.js'
+import { checkWorkbench } from './agentCheck.js'
 import { applyGuideEdits } from './agentGuideCard.js'
 import { commonRulesPath } from './agentRules.js'
 import { buildApp } from './app.js'
 import { isResearchWrite } from './mcpToolKinds.js'
+import { Workbench } from './workbench.js'
 
 const tmp: string[] = []
 const apps: ReturnType<typeof buildApp>[] = []
@@ -48,10 +50,10 @@ async function setup() {
   const central = (await app.inject({ method: 'POST', url: '/api/agent-central/messages', payload: { text: '안녕' } })).json().chat.id as string
   await idle(chat); await idle(central)
   const propose = (payload: Record<string, unknown>) => app.inject({ method: 'POST', url: '/api/agent-central/guide/add', payload })
-  const answer = (id: string, card: string, a: 'approve' | 'reject', headers?: Record<string, string>) => app.inject({ method: 'POST', url: `/api/agent-chats/${id}/guide-card`, payload: { card, answer: a }, ...(headers && { headers }) })
+  const answer = (id: string, card: string, a: 'approve' | 'reject' | 'say', headers?: Record<string, string>, more: { texts?: string[]; note?: string } = {}) => app.inject({ method: 'POST', url: `/api/agent-chats/${id}/guide-card`, payload: { card, answer: a, ...more }, ...(headers && { headers }) })
   const cards = async (id: string): Promise<Card[]> => (await chatOf(id)).items.filter((it): it is Card => it.kind === 'guide')
   const say = async (id: string, text: string) => { expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/messages`, payload: { text } })).statusCode).toBe(200); await idle(id) }
-  return { app, configDir, rid, other, chat, central, agents, rule, propose, answer, cards, chatOf, say, prompts }
+  return { app, configDir, dir, rid, other, chat, central, agents, rule, propose, answer, cards, chatOf, say, prompts }
 }
 const EDIT = { old: 'PNG', new: 'PDF(벡터)' }
 
@@ -119,6 +121,82 @@ describe('지침 제안 카드', () => {
     expect(s.prompts[0]).toContain('the file had changed since the proposal')
     expect(s.prompts[0]).toContain('the user rejected it')
     expect(s.prompts[1]).not.toContain('guidance card')
+  })
+
+  it('새 결정: 「새 파일」 카드만 열고, 승인하면 형식에 맞는 파일이 생긴다. 옛 결정은 상태만 superseded로 바뀐다 (12/28)', async () => {
+    const s = await setup(), at = (f: string) => path.join(s.dir, f)
+    const OLD = 'workbench/decisions/2026-01-02-png.md', NEW = 'workbench/decisions/2026-12-28-figure-format.md'
+    fs.mkdirSync(path.dirname(at(OLD)), { recursive: true })
+    fs.writeFileSync(at(OLD), '---\nstatus: accepted\n---\n\n# 그림은 PNG로\n\n옛 까닭.\n')
+    const text = '# 그림은 PDF로 저장한다\n\n작은 글자가 흐려진다.'
+    // 머리말 · 제목 없는 글 · 이름 꼴 · 이미 있는 결정 · 결정이 아닌 replaces는 카드를 열지 않는다
+    for (const [file, body, more, code] of [[NEW, `---\nstatus: accepted\n---\n${text}`, {}, 400], [NEW, '제목 없음', {}, 400], ['workbench/decisions/Figure Format.md', text, {}, 404], [OLD, text, {}, 409], [NEW, text, { replaces: 'AGENTS.md' }, 404], ['workbench/rules/figures.md', text, { replaces: OLD }, 400]] as const) {
+      expect((await s.propose({ chat: s.chat, file, edits: [{ old: '', new: body }], ...more })).statusCode, `${file} ${body}`).toBe(code)
+    }
+    const r = await s.propose({ chat: s.chat, file: NEW, edits: [{ old: '', new: text }], replaces: OLD })
+    expect(r.statusCode, r.body).toBe(200)
+    expect(fs.existsSync(at(NEW))).toBe(false)
+    expect((await s.cards(s.chat))[0]).toMatchObject({ guide: { fresh: 'decision', replaces: { file: OLD, title: '그림은 PNG로' }, parts: [{ old: '', new: text }] } })
+    const row = ((await s.app.inject({ method: 'GET', url: '/api/agent-chats' })).json().chats as { id: string }[]).find((c) => c.id === s.chat)
+    expect(row).toMatchObject({ waiting: { text: `새 결정을 남길까요? · ${NEW}` } })
+    expect((await s.answer(s.chat, r.json().card, 'approve')).statusCode).toBe(200)
+    expect(fs.readFileSync(at(NEW), 'utf8')).toBe(`---\nstatus: accepted\n---\n\n${text}\n`)
+    expect(fs.readFileSync(at(OLD), 'utf8')).toBe('---\nstatus: superseded\n---\n\n# 그림은 PNG로\n\n옛 까닭.\n')
+    s.prompts.length = 0
+    await s.say(s.chat, '이어서')
+    expect(s.prompts[0]).toContain('the app created the file with status: accepted')
+    expect(s.prompts[0]).toContain(`${OLD} is now status: superseded`)
+    // 만든 파일은 형식 점검에 걸리지 않는다
+    expect(checkWorkbench(new Workbench(path.join(s.dir, 'workbench'))).diagnostics.filter((x) => x.file.includes('decisions/'))).toEqual([])
+  })
+
+  it('새 파일의 승인: 그새 같은 이름이 생겼거나 옛 결정이 바뀌었으면 아무것도 쓰지 않는다', async () => {
+    const s = await setup(), at = (f: string) => path.join(s.dir, f), RULE = 'workbench/rules/figures.md', OLD = 'workbench/decisions/2026-01-02-png.md', NEW = 'workbench/decisions/2026-12-28-pdf.md'
+    fs.mkdirSync(path.dirname(at(OLD)), { recursive: true })
+    fs.writeFileSync(at(OLD), '---\nstatus: accepted\n---\n\n# 옛\n')
+    const rule = (await s.propose({ chat: s.chat, file: RULE, edits: [{ old: '', new: '# 그림\n\n- PDF로.' }] })).json().card
+    const dec = (await s.propose({ chat: s.chat, file: NEW, edits: [{ old: '', new: '# 새' }], replaces: OLD })).json().card
+    fs.writeFileSync(at(RULE), '# 남이 만든 규칙\n')
+    fs.appendFileSync(at(OLD), '\n덧붙임.\n')
+    await s.answer(s.chat, rule, 'approve'); await s.answer(s.chat, dec, 'approve')
+    expect((await s.cards(s.chat)).map((c) => c.answer)).toEqual(['stale', 'stale'])
+    expect(fs.readFileSync(at(RULE), 'utf8')).toBe('# 남이 만든 규칙\n')
+    expect(fs.existsSync(at(NEW))).toBe(false)
+    expect(fs.readFileSync(at(OLD), 'utf8')).toContain('status: accepted')
+  })
+
+  it('고친 글로 승인하면 고친 글이 들어가고, 에이전트가 그 글과 의견을 바로 받는다 (12/28)', async () => {
+    const s = await setup()
+    const card = (await s.propose({ chat: s.chat, file: 'AGENTS.md', edits: [EDIT, { old: '', new: '- 캡션을 적는다.' }] })).json().card
+    s.prompts.length = 0
+    const texts = ['- 그림은 PDF로 저장한다. 사진은 PNG로 둔다.', '- 캡션을 적는다.']
+    expect((await s.answer(s.chat, card, 'approve', { 'x-rw-agent': 'claude' }, { texts })).statusCode).toBe(403)
+    expect((await s.answer(s.chat, card, 'approve', undefined, { texts: ['하나'] })).statusCode).toBe(400)
+    expect((await s.answer(s.chat, card, 'approve', undefined, { texts, note: '사진은 예외입니다' })).statusCode).toBe(200)
+    expect(fs.readFileSync(s.agents, 'utf8')).toBe(`# 지침\n\n${texts[0]}\n- 단위를 적는다.\n${texts[1]}\n`)
+    expect((await s.cards(s.chat))[0]).toMatchObject({ answer: 'applied', texts, note: '사진은 예외입니다' })
+    await vi.waitFor(() => expect(s.prompts).toHaveLength(1))
+    for (const x of ['The user edited your text', '사진은 PNG로 둔다', '사진은 예외입니다', 'the user approved it']) expect(s.prompts[0]).toContain(x)
+    expect(s.prompts[0]).not.toContain('> - 캡션을 적는다')
+  })
+
+  it('의견만 보내면 파일은 그대로이고 카드가 닫히며, 에이전트가 바로 이어서 일한다 (12/28)', async () => {
+    const s = await setup(), before = fs.readFileSync(s.agents, 'utf8')
+    const card = (await s.propose({ chat: s.chat, file: 'AGENTS.md', edits: [EDIT] })).json().card
+    s.prompts.length = 0
+    expect((await s.answer(s.chat, card, 'say')).statusCode).toBe(400)
+    expect((await s.answer(s.chat, card, 'say', { 'x-rw-agent': 'claude' }, { note: '몰래' })).statusCode).toBe(403)
+    expect((await s.answer(s.chat, card, 'say', undefined, { note: '왜 PDF인가요?' })).statusCode).toBe(200)
+    expect(fs.readFileSync(s.agents, 'utf8')).toBe(before)
+    expect((await s.cards(s.chat))[0]).toMatchObject({ answer: 'said', note: '왜 PDF인가요?' })
+    await vi.waitFor(() => expect(s.prompts).toHaveLength(1))
+    for (const x of ['sent a comment instead', '왜 PDF인가요?']) expect(s.prompts[0]).toContain(x)
+    // 거절에도 의견이 함께 간다
+    await vi.waitFor(async () => expect((await s.chatOf(s.chat)).state).toBe('idle'))
+    const next = (await s.propose({ chat: s.chat, file: 'AGENTS.md', edits: [EDIT] })).json().card
+    await s.answer(s.chat, next, 'reject', undefined, { note: '그대로 둡니다' })
+    await vi.waitFor(() => expect(s.prompts).toHaveLength(2))
+    for (const x of ['the user rejected it', '그대로 둡니다']) expect(s.prompts[1]).toContain(x)
   })
 
   it('옛 글이 없거나 여러 번 나오거나 바뀌는 것이 없으면 거절하고, 줄바꿈이 다른 파일도 맞춘다', () => {

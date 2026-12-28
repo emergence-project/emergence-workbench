@@ -18,12 +18,16 @@ export function openCommentChat(chat: { id: string; rid: string }, comment?: str
   if (panel === null) go({ page: 'agent', id: chat.id })
   else openChatInSidebar(panel, chat.id)
 }
+/** 지금 대화에서 지킬 부름. kept = 지금까지 지키던 것(다른 대화의 것이면 잊는다), s = 마지막 부름 */
+export function keepSpot(kept: CommentSpot | null, s: CommentSpot | null, chat: string, now: number): CommentSpot | null {
+  if (s?.chat === chat && s !== kept && now - s.at < SPOT_MS) return s
+  return kept?.chat === chat ? kept : null
+}
 /** 대화 화면이 부른다: 이 대화에서 맞출 댓글. 한 번 받으면 그 대화를 보는 동안 지킨다(줄이 늦게 그려져도 다시 맞춘다) */
 export function useCommentSpot(chat: string): CommentSpot | null {
   const s = useSyncExternalStore(spot.subscribe, spot.get, spot.get)
   const kept = useRef<CommentSpot | null>(null)
-  if (s?.chat === chat && s !== kept.current && Date.now() - s.at < SPOT_MS) kept.current = s
-  return kept.current?.chat === chat ? kept.current : null
+  return kept.current = keepSpot(kept.current, s, chat, Date.now())
 }
 /** 그 댓글의 줄 */
 export function commentLine(list: HTMLElement, comment: string): HTMLElement | undefined {

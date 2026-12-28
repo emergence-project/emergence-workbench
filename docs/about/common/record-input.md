@@ -25,7 +25,8 @@ was: [project/record-input]
 <!-- ko -->
 - 프로젝트의 것은 기록과 흐름 둘입니다. 기록은 메모 · 할 일 · 질문 · 지시이고, 흐름은 질문 › 주장 › 시도입니다.
 - 종류는 누가 움직이는지로 나눕니다. 메모는 아무도 하지 않고, 할 일은 사용자가 하고, 질문은 에이전트가 답하고, 지시는 에이전트가 하고 나서 답합니다(수정 · 검산 · 찾기 · 그리기처럼 답 하나로 끝나는 부탁).
-- 입력란 아랫줄에서 할 일 · 메모 · 질문을 고릅니다(12/26). 처음은 메모입니다.
+- 입력란 아랫줄의 알약이 지금 종류를 보입니다. 누르면 할 일 · 메모 · 질문에서 고릅니다(12/28). 처음은 메모입니다.
+- 오른쪽 기록 칸의 입력란은 비어 있어도 두 줄입니다. 좁으면 「남길 곳」의 제목만 줄어듭니다(12/28).
 - 글에 @claude(또는 @codex · @gemini)를 적으면 글 맨 앞의 알약이 되고, 그 에이전트에게 가는 질문이 됩니다. 이름 없는 @(「10 @ 5 K」)와 @모두는 부르지 않고 글로 남습니다(12/27). 「질문」을 누르면 마지막에 부른 에이전트의 알약이 붙습니다. 알약을 누르면 다른 에이전트로 바꿉니다.
   - 알약을 지운 질문은 질문으로 남고, 에이전트에게 바로 가지 않습니다. 할 일이나 메모로 바꾸면 알약이 빠집니다.
   - 남은 기록의 카드에서도 부른 에이전트가 알약으로 보입니다. 파일에는 `@codex …`로 적힙니다.
@@ -74,11 +75,16 @@ was: [project/record-input]
   - 까닭: 입력란은 이름을 적은 @만 알약으로 보이는데 서버는 이름 없는 @도 Claude를 부른 것으로 읽어, 측정값에 @를 쓴 메모가 Claude에게 갔다. 11/21에 정한 「이름 없는 @는 기본 에이전트」를 바꾼다.
   - 다시 볼 때: 이름을 적지 않고 바로 묻고 싶은 일이 잦을 때.
   - 출처: 피드백 12/27 11:26
+- **기록 종류는 알약 하나에 지금 것만 보이고, 누르면 셋에서 고른다(사용자 승인, 시안 record-box-a).** (2026-12-28)
+  - 까닭: 세 종류를 늘 보이면 노트 제목이 긴 좁은 칸에서 단추가 겹치고 「남길 곳」이 읽히지 않았다. 12/26에 정한 「할 일 | 메모 | 질문」 줄을 바꾼다. 부른 에이전트의 알약과 제목 칸이 없는 것은 그대로다.
+  - 다시 볼 때: 종류를 자주 바꿔 한 번 더 누르는 것이 번거로울 때.
+  - 출처: 피드백 12/28 08:54
 
 <!-- en -->
 - A project holds two kinds of things: records and flows. Records are memos, to-dos, questions and instructions. A flow is question › claims › attempts.
 - Kinds differ by who acts. Nobody acts on a memo, the user does a to-do, an agent answers a question, and an agent does an instruction and then answers (a request closed by one answer, such as fixing, checking, finding or drawing).
-- The row below the input sets to-do, memo or question (12/26). It starts as a memo.
+- The pill in the row below the input shows the kind. Press it to choose to-do, memo or question (12/28). It starts as a memo.
+- The input in the right Records panel keeps two lines even when empty. When space is short, only the title in "Saved to" gets shorter (12/28).
 - Write @claude (or @codex, @gemini) in the text and it turns into a pill at the start, and the record becomes a question to that agent. A bare @ ("10 @ 5 K") and @all call no one and stay as text (12/27). "Question" adds the pill of the agent called last. Press the pill to change the agent.
   - A question without a pill stays a question and does not go to an agent right away. Changing to a to-do or a memo removes the pill.
   - The card of a saved record also shows the called agent as a pill. The file keeps `@codex …`.
@@ -127,3 +133,7 @@ was: [project/record-input]
   - Why: the input shows a pill only for an @ with a name, but the server read a bare @ as a call to Claude, so a memo with @ in a measured value went to Claude. This changes the 11/21 rule that a bare @ means the default agent.
   - Revisit when: the user often wants to ask right away without writing a name.
   - Source: feedback 12/27 11:26
+- **One pill shows the current record kind, and pressing it offers the three (approved by the user, mockup record-box-a).** (2026-12-28)
+  - Why: with all three always shown, the buttons overlapped in a narrow panel with a long note title, and "Saved to" could not be read. This changes the "To-do | Memo | Question" row of 12/26. The pill of the called agent and the missing title field stay.
+  - Revisit when: the user changes the kind often and the extra press gets in the way.
+  - Source: feedback 12/28 08:54

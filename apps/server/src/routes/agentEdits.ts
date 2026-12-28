@@ -20,7 +20,7 @@ import { ReviseState, type Revising } from '../agentSuggestRevise.js'
 import { lineKeyOf } from '../agentChatsWithdraw.js'
 import { answeredBy, appendAnswer, askPrompt, claudeRunner, questionRunner } from '../ask.js'
 import { addComment, commentSourceFile, deleteComment, readComments } from '../comments.js'
-import { answerTo, deliver } from '../noteComments.js'
+import { answerTo, deliver, saidBefore } from '../noteComments.js'
 import { alreadyRead, noteMadeBy, registerNoteComments, withdrawnNote } from './noteComments.js'
 import { assertConceptTitleFree, createConceptMd, noteFile, readConceptMd } from '../conceptNotes.js'
 import { newConceptMdId, slugOf } from '../libraryNotes.js'
@@ -135,7 +135,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
         for (const [id, r] of left) {
           revising.delete(id)
           // 고른 대화의 답은 그 댓글을 읽은 차례의 것이다. 묻기만 한 댓글이면 제안을 바꾸지 않아도 답한 것이라 실패로 적지 않는다 (12/28)
-          const s = all.find((x) => x.id === id), said = chat && (r.picked && r.line ? (chat.state === 'error' ? undefined : answerTo(chat.items, r.line, id)) : lastSaid(chat))
+          const s = all.find((x) => x.id === id), said = chat && (r.picked && r.line ? (chat.state === 'error' ? undefined : answerTo(chat.items, r.line, id, r.before)) : lastSaid(chat))
           if (!r.picked || !said) reviseFailed.set(id, { why: t('대화가 이 제안을 바꾸지 않고 끝났습니다. 까닭은 대화에서 봅니다', 'The conversation ended without changing this suggestion. See the conversation for why'), ...(r.chat && { chat: r.chat }), at: r.at })
           // 바꾸지 않은 까닭을 제안 아래의 답으로도 남긴다 (12/27)
           const by = r.picked ? chat?.agent : s?.by
@@ -183,7 +183,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
   function noteTaken(chatId: string): void {
     for (const [id, r] of revising) {
       if (r.chat?.id !== chatId || !(r.until || r.picked) || !r.line) continue
-      const st = stateOf(r)
+      const st = stateOf(r), before = r.picked && st === 'waiting' ? saidBefore(ctx.agentChats?.get(chatId).items ?? [], r.line) : undefined
+      if (before !== undefined && before !== (r.before ?? 0)) { revising.set(id, { ...r, before }); continue }
       if (st === 'taken' && !r.taken) { revising.set(id, { ...r, taken: true }); unarm(id) }
       else if (st === 'removed' && !r.taken) cancelRemoved(id, r)
       else if (st === 'waiting' && r.taken) { const { taken: _, ...rest } = r; revising.set(id, rest); if (r.until) armClaim(id, r.until) }
@@ -205,8 +206,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     await notify(s.target)
     return r.text
   }
-  /** 거둔 의견 줄 대신 대화에 남기는 한 줄 */
-  const withdrawnNote = () => t(`정한 시간(${CLAIM_MIN}분) 안에 맡지 않아 이 의견을 거뒀습니다. 이 컴퓨터의 에이전트가 고칩니다`, `Withdrew this comment because it was not taken within the set time (${CLAIM_MIN} minutes). An agent on this computer will revise the suggestion`)
+  /** 맡을 시간이 지나 앱이 거둔 의견 줄 대신 대화에 남기는 한 줄. 사용자가 거둔 것은 withdrawnNote (routes/noteComments.ts) */
+  const lateNote = () => t(`정한 시간(${CLAIM_MIN}분) 안에 맡지 않아 이 의견을 거뒀습니다. 이 컴퓨터의 에이전트가 고칩니다`, `Withdrew this comment because it was not taken within the set time (${CLAIM_MIN} minutes). An agent on this computer will revise the suggestion`)
   async function releaseLate(id: string): Promise<void> {
     const r = revising.get(id)
     if (!r?.chat || r.taken) return
@@ -216,7 +217,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     if (st === 'taken') { revising.set(id, { ...r, taken: true }); await notify(s.target); return } // 늦게 맡았다: 카드의 「…까지」를 지운다
     if (st === 'removed') { cancelRemoved(id, r); await notify(s.target); return } // 한 번짜리 실행은 대화 자체가 없어졌을 때만
     // 아직 읽지 않은 의견은 거둔다. 거두지 못하면(에이전트가 가져갔지만 아직 읽지 않음) 한 번짜리 실행을 시작하지 않고 조금 뒤 다시 본다
-    if (st === 'waiting' && !(r.prompt && r.line && ctx.agentChats?.withdraw(r.chat.id, r.prompt, r.line, withdrawnNote()))) {
+    if (st === 'waiting' && !(r.prompt && r.line && ctx.agentChats?.withdraw(r.chat.id, r.prompt, r.line, lateNote()))) {
       // 카드의 「HH:MM까지」가 지난 시각으로 남지 않게 다시 볼 시각을 적는다
       const until = new Date(Date.now() + Math.min(60_000, claimMs())).toISOString()
       revising.set(id, { ...r, until })

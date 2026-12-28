@@ -41,6 +41,14 @@ describe('앱 문서 왼쪽 목록의 「피드백」 줄 (명세 142)', () => {
     client.setQueryData(qk.appDocs, docs(false))
     expect(names(draw(<DocsSide route={{ page: 'docs' }} />))).toEqual(['피드백', '앱 소개'])
   })
+  it('라이브러리의 운영 문서가 맨 아래에 있고, 연 문서 하나만 켜진다 (12/28)', () => {
+    client.setQueryData(qk.appDocs, docs(false))
+    client.setQueryData(qk.libraryDocs, { docs: [{ file: 'README.md', fixed: true }, { file: 'INTERFACES.md', title: '약속', fixed: true }], others: [] })
+    expect(names(draw(<DocsSide route={{ page: 'docs' }} />))).toEqual(['피드백', '앱 소개', 'README.md', 'INTERFACES.md · 약속'])
+    const on = draw(<DocsSide route={parseRoute('#/docs/library/INTERFACES.md')} />)
+    expect(on.match(/aria-current="page"/g)).toHaveLength(1)
+    expect(on).toMatch(/aria-current="page" data-ui="앱 문서 라이브러리 줄" data-ui-item="INTERFACES.md"/)
+  })
   it('수는 레일의 피드백 수와 같고, 레일 「앱 문서」의 수에는 더하지 않는다', () => {
     const before = numberIn(draw(<DocsRailCount />))
     client.setQueryData(qk.feedbackAll, { entries: [entry('2026-10-04 09:30 가', ASK), entry('2026-10-04 09:31 나', ASK)] })

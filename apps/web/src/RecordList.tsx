@@ -28,6 +28,7 @@ import { Card, CardActions, CardAct, CardLabel, CardThread, CardTurn, type CardK
 import { AgentTag, UserTag } from './parts/NameTag'
 import { AppNotes, RecordReply, RecordThread, threadOf, unsentReplies } from './RecordThread'
 import { draftMap } from './unsent'
+import { useShowSent } from './useShowSent'
 import { usePhone } from './phoneLayout'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Empty } from './parts/Empty'
@@ -167,6 +168,7 @@ export interface RecordRowProps {
  */
 export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo, onFold, byPlace = false, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat }: RecordRowProps) {
   const row = useRef<HTMLElement>(null)
+  const { unit, sending } = useShowSent((todoTalk?.records ?? []).reduce((n, r) => n + 1 + r.answers.length, c.answers.length))
   useEffect(() => { if (active) row.current?.scrollIntoView({ block: 'nearest' }) }, [active])
   const editKey = `${rid}:${file.target}:${c.id}`
   const [edit, setEdit] = useState<RecordEdit | null>(() => unsavedEdits.get(editKey)?.edit ?? null)
@@ -285,7 +287,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
       {(talk || kind === '할 일') && <Button data-ui="기록 완료" disabled={busy} onClick={() => void onState(done ? '대기' : '끝냄')}>{closeLabel}</Button>}
     </div>}
   </>
-  return <RepoPathContext.Provider value={paths}><div className="record-unit"><Card ref={row} kind={CARD_KIND[kind] ?? 'memo'} on={active} link={opensTodo} wide={work && !onFold} data-ui="기록 줄" data-ui-item={c.id}
+  return <RepoPathContext.Provider value={paths}><div className="record-unit" ref={unit}><Card ref={row} kind={CARD_KIND[kind] ?? 'memo'} on={active} link={opensTodo} wide={work && !onFold} data-ui="기록 줄" data-ui-item={c.id}
     className={`record-row${turn ? ' turn' : ''}${done ? ' done' : ''}${c.split ? ' split' : ''}`} top={top} bottom={bottom}
     onClick={(e) => {
       const at = e.target as Element
@@ -316,11 +318,11 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {/* 주고받은 글과 답하기 입력란은 카드 상자 바깥에 (12/26 사용자 「ㄴ로 달리는 댓글은 카드 바깥이 낫지 않아?」): 상자는 내가 남긴 것, 그 아래는 받은 답 */}
     {/* 답이 달린 메모도 답을 보인다 (12/14 피드백 15:09): 답이 있으면 고치기가 잠기는데, 답이 안 보이면 왜 잠겼는지 알 수 없다 */}
     {(talk || said.length > 0) && <RecordThread answers={said} open={open} onOpen={setOpen} full={!!onFold} fresh={talk && hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
-    {canReply && writing && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await onReply(text); if (ok) setReplying(false); return ok }}
+    {canReply && writing && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await sending(() => onReply(text)); if (ok) setReplying(false); return ok }}
       onCancel={onFold ? undefined : () => setReplying(false)} />}
     {!!todoTalk?.records.length && <TodoTalk records={todoTalk.records} busy={busy} actions={todoTalk} />}
     {canAsk && writing && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={false} label={todoTalk.records.length ? undefined : t('이 할 일에 대해 에이전트에게 묻기', 'Ask the agent about this to-do')}
-      onReply={async (text) => { const last = todoTalk.records.at(-1), ok = await todoTalk.send(last?.kind === '지시' && last.state !== '끝냄' ? '지시' : '질문', text); if (ok) setReplying(false); return ok }} onCancel={onFold ? undefined : () => setReplying(false)} />}
+      onReply={async (text) => { const last = todoTalk.records.at(-1), ok = await sending(() => todoTalk.send(last?.kind === '지시' && last.state !== '끝냄' ? '지시' : '질문', text)); if (ok) setReplying(false); return ok }} onCancel={onFold ? undefined : () => setReplying(false)} />}
   </div></RepoPathContext.Provider>
 }
 

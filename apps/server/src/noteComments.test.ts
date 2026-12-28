@@ -7,7 +7,7 @@ import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { lineKeyOf } from './agentChatsWithdraw.js'
 import { buildApp } from './app.js'
 import { hashOf } from './fsutil.js'
-import { answerPart, answerTo, readPlace } from './noteComments.js'
+import { answerPart, answerTo, readPlace, saidBefore } from './noteComments.js'
 import { fixture } from './testkit.js'
 
 /** 사람이 쓴 문단: Beta만. 그 고침은 제안이 되고 나머지는 바로 들어간다 */
@@ -22,6 +22,14 @@ describe('댓글의 답', () => {
     const items = [user('1', '긴 일'), user('2', '왜죠?'), said('긴 일의 답'), said('짧아서요.')]
     expect(answerTo(items, line, 'c-1')).toBe('짧아서요.')
     expect(answerTo([user('2', '왜죠?'), said('짧아서요.'), user('3', '그럼 다음은?'), said('다음은 이것')], line, 'c-1')).toBe('짧아서요.')
+    // 기다리는 동안 앞 차례가 쓴 글은 답이 아니다. 세는 것은 줄 서 있는 동안뿐이다
+    const waits = [user('1', '긴 일'), user('2', '왜죠?', { queued: true }), said('긴 일의 답')]
+    expect(saidBefore(waits, line)).toBe(1)
+    expect(saidBefore(items, line)).toBeUndefined()
+    expect(answerTo(items, line, 'c-1', 1)).toBe('짧아서요.')
+    expect(answerTo(items.slice(0, 3), line, 'c-1', 1)).toBeUndefined()
+    // 멈춘 차례의 글 뒤에 사용자가 이어 써서 함께 읽힌 댓글
+    expect(answerTo([user('2', '왜죠?'), said('멈춘 글'), user('3', '계속'), said('함께 답')], line, 'c-1', 1)).toBe('함께 답')
     expect(answerTo([user('2', '왜죠?')], line, 'c-1')).toBeUndefined()
     expect(answerTo([said('다른 말')], line, 'c-1')).toBeUndefined()
   })
@@ -55,6 +63,8 @@ describe('고른 대화로 댓글 보내기', () => {
   async function* turn(input: RunInput, prompt: string): AsyncGenerator<RunEvent> {
     seen.push(prompt)
     if (prompt.includes('길게')) await new Promise<void>((r) => { release = r })
+    // 「말없이」면 고치지도 말하지도 않고 끝낸다
+    if (prompt.includes('말없이')) { yield { type: 'result', ok: true }; return }
     const m = /do: (.+?) => (.+)/.exec(prompt)
     if (m) await write(input.chat, m[1]!, m[2]!)
     yield { type: 'text', text: `답: ${prompt.includes('comment') ? '댓글' : '지시'}` }
@@ -119,6 +129,15 @@ describe('고른 대화로 댓글 보내기', () => {
     expect((await post('/api/agent-edits/comment/withdraw', { key, record: kept })).statusCode).toBe(404)
   })
 
+  it('줄 선 댓글의 차례가 글 없이 끝나면 앞 차례의 답을 붙이지 않고, 답을 쓰지 않았다고 적는다', async () => {
+    release = undefined
+    const chat = await open('길게 일해 주세요')
+    await vi.waitFor(() => expect(release).toBeTruthy())
+    expect((await discuss('말없이 끝낼 댓글', { chat })).statusCode).toBe(200)
+    release!()
+    expect((await answered('말없이 끝낼 댓글')).answers[0]).toMatchObject({ by: '앱', body: expect.stringContaining('답을 쓰지 않고 끝났습니다') })
+  })
+
   it('새 대화는 노트 이름과 「댓글」 표시를 갖고, 그 노트의 다음 댓글을 받을 대화로 적힌다', async () => {
     expect(await get(`/api/agent-edits/note-chats?key=${encodeURIComponent(key)}`)).toEqual({})
     expect((await discuss('새 대화에 묻기', { new: { agent: 'claude-code' } })).statusCode).toBe(200)
@@ -159,7 +178,13 @@ describe('고른 대화로 댓글 보내기', () => {
     expect((await post('/api/agent-edits/comment/withdraw', { suggestion: s.id })).json()).toEqual({ ok: true, text: '기다릴 의견' })
     expect((await one()).revising).toBeUndefined()
     expect([(await talks()).length, (await one()).talk?.length]).toEqual([memos, says])
+    // 거둔 자리에는 사용자가 거뒀다고 적는다: 맡을 시간이 지나 앱이 거둔 때의 글이 아니다
+    expect((await chatOf(busy)).items.at(-1)?.text).toBe('사용자가 이 댓글을 거뒀습니다. 다른 대화에 보냅니다')
+    // 줄 선 의견의 차례가 글 없이 끝나면 앞 차례의 답을 그 의견의 답으로 붙이지 않는다
+    expect((await opinion('말없이 끝낼 의견', { chat: busy })).statusCode).toBe(200)
     release!()
+    await vi.waitFor(async () => expect((await one()).reviseError).toContain('바꾸지 않고 끝났습니다'), { timeout: 6000, interval: 100 })
+    expect((await one()).talk?.at(-1)).toMatchObject({ me: true, text: '말없이 끝낼 의견' })
   })
 
   it('에이전트 대화가 만든 노트는 그 대화를 적는다. 주제로 옮겨도 같은 노트다', async () => {
@@ -168,5 +193,13 @@ describe('고른 대화로 댓글 보내기', () => {
     expect(await chats(made.path)).toEqual({ made: 'c-9' })
     const own = (await post(`/api/researches/${RID}/notes`, { kind: 'note', name: 'Mine' })).json() as { path: string }
     expect(await chats(own.path)).toEqual({})
+    // 주제 폴더를 쓰는 프로젝트에서 주제를 달면 노트 폴더가 주제 아래로 옮겨 간다
+    fs.mkdirSync(path.join(repo, 'workbench/topics'), { recursive: true })
+    const base = `/api/researches/${RID}`
+    const topic = (await post(`${base}/topics`, { title: 'Moved', baseHash: (await get(`${base}/topics`)).hash })).json() as { topic: { id: string } }
+    const hash = ((await get(`${base}/notes`)).notes as { file: string; hash: string }[]).find((n) => n.file === made.path)!.hash
+    const moved = (await app.inject({ method: 'PATCH', url: `${base}/notes/head`, payload: { file: made.path, patch: { topics: [topic.topic.id] }, baseHash: hash } })).json() as { note: { file: string } }
+    expect(moved.note.file).toMatch(/^workbench\/topics\//)
+    expect(await chats(moved.note.file)).toEqual({ made: 'c-9' })
   })
 })
