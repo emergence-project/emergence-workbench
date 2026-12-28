@@ -436,6 +436,18 @@ describe('올리기 전 (11/20 토큰 아끼기)', () => {
     expect(notes).toEqual(['소개 확인: about/project/flow.tsx'])
     fs.rmSync(dir, { recursive: true, force: true })
   })
+  // 격리에 든 대화는 앱 대신 에이전트가 검사를 돌린다: 안내 글에 빠진 검사는 CI에서야 떨어진다 (12/28 화면 문구)
+  it('빠른 검사: 화면 문구가 들고, 표의 검사는 격리 안내와 app_submit 설명에 모두 적혀 있다', () => {
+    const scripts = THIS_APP.checks.filter((c) => c.cmd === 'node').map((c) => path.basename(c.needs))
+    expect(scripts).toContain('check-wording.mjs')
+    const src = (file: string, line: string) => fs.readFileSync(new URL(file, import.meta.url), 'utf8').split('\n').find((l) => l.includes(line)) ?? ''
+    const box = src('./agentPrompts.ts', 'const appBoxBrief =')
+    const submit = src('./mcpChats.ts', 'Before pushing, the app runs')
+    for (const s of scripts) {
+      expect(box, s).toContain(s)
+      expect(submit, s).toContain(s)
+    }
+  })
   it('소개 번호 조각: 고친 절 파일만 "<쪽>/<절>"로, 없거나 "소개: 그대로"면 없음', () => {
     const files = ['apps/web/src/FlowView.tsx', 'apps/web/src/about/project/flow.md', 'apps/web/src/about/agents/app.tsx', 'apps/web/src/about/project.tsx', 'apps/web/src/about/prs/7.json']
     expect(aboutFragment(files, '흐름 고침', 501)).toEqual({ file: 'apps/web/src/about/prs/501.json', text: '["agents/app","project/flow"]\n' })
