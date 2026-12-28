@@ -1002,7 +1002,7 @@ try {
       await page.goto('about:blank')
       await page.route(/\/api\/agent-chats\/models\?agent=codex/, (route) => route.fulfill({ json: { models: [{ value: 'default', name: '기본 모델', desc: '', resolved: 'gpt-6.3-astra[high]' }, ...['low', 'medium', 'high'].map((d) => ({ value: `gpt-6.3-astra[${d}]`, name: `GPT-6.3 Astra (${d})`, desc: '' }))] } }))
     }
-    if (name === 'agent-codex-context' && done) {
+    if ((name === 'agent-codex-context' || name === 'agent-codex-usage') && done) {
       // Codex 대화 (12/2): ACP가 알려 주는 쓴 양 · 창만 있고 항목별 몫 · 압축 선 · 압축 기록이 없다. 같은 대화를 그렇게 바꿔 보인다
       await page.goto('about:blank')
       await page.route(/\/api\/agent-chats\//, async (route) => {
@@ -1011,6 +1011,13 @@ try {
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
         const items = body?.chat?.items.filter((x) => x.kind !== 'compact').map((x) => (x.kind === 'result' ? { kind: 'result', at: x.at, ok: x.ok, seconds: x.seconds, tokens: x.tokens, ...(x.context && { context: { used: 48_000, window: 272_000 } }) } : x))
+        if (items && name === 'agent-codex-usage') {
+          const at = new Date().toISOString(), en = options.lang === 'en', later = (h) => new Date(Date.parse(at) + h * 3_600_000).toISOString() // 다시 차는 때는 늘 읽은 때보다 뒤
+          items.push({ kind: 'usage', at, agent: 'codex', rows: [
+            { name: en ? 'This computer' : '이 컴퓨터', plan: 'Plus', roles: ['feedback', 'app', 'project', 'sub', 'record'], here: true, limits: { at, five: { used: 18, resetsAt: later(3) }, week: { used: 41, resetsAt: later(120) } } },
+            { name: en ? 'Second account' : '둘째 계정', roles: [] },
+          ] })
+        }
         return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, agent: 'codex', isolated: true, model: 'default', items } } : body })
       })
     }
@@ -1628,7 +1635,7 @@ try {
     if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name === 'agent-guide-card' || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('agent-cloud-') || name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
-    if (name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name.startsWith('agent-central-info') || name === 'agent-codex-context' || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
