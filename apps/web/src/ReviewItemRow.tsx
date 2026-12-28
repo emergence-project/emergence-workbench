@@ -18,6 +18,8 @@ import { MemoText } from './memo'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { CardThread } from './parts/Card'
 import { ComposeBox } from './parts/Conversation'
+import { AppNotes } from './RecordThread'
+import { withAppNotes } from './appNotes'
 import { AgentTag, UserTag } from './parts/NameTag'
 import { Tag } from './parts/Tag'
 import { qk } from './queries'
@@ -178,9 +180,9 @@ export function ReviewItemRow({ x, n, page, scope, on, applied, draw, inBody, bo
   const talks = <>
       {(open || replies.length > 0) && <CardThread>
         {!open && <button type="button" className="kcard-thread-line" data-ui="답변 펼치기" onClick={() => setOpen(true)}>{t(`답변 ${replies.length}`, plural(replies.length, 'reply', 'replies'))} ›</button>}
-        {open && replies.map((s, i) => s.app
+        {open && withAppNotes(replies, (s) => !!s.app, (s) => !s.app && !s.me).map(({ item: s, notes }, i) => s.app
           ? <div key={i} className="kcard-thread-line is-wait">{s.text}</div>
-          : <div key={i} className="kcard-thread-say" data-ui={s.me ? '사용자 글' : '에이전트 글'}><SayHead s={s} /><MemoText text={s.text} /></div>)}
+          : <div key={i} className="kcard-thread-say" data-ui={s.me ? '사용자 글' : '에이전트 글'}><SayHead s={s} /><MemoText text={s.text} /><AppNotes texts={notes.map((x) => x.text)} /></div>)}
         {open && !revising && <div className="kcard-thread-say rvp-reply"><div className="kcard-thread-head" />
           <div data-ui="제안 의견 칸"><ComposeBox value={text} onChange={write} focus={!replies.length} placeholder={t('답글', 'Reply')} waiting={!x.s && talk.waiting ? t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer') : undefined}
             send={{ onSend: () => void send(), disabled: stop || !text.trim() }} /></div>

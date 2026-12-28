@@ -172,6 +172,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // 모두: 도구의 코드 이름을 「대상_동작」으로 맞춤 (12/27 사용자 결정, packages/core/src/tool-names.ts OLD_TOOL_NAMES)
   // app: 격리 안에서 임시 폴더에는 파일 쓰기 도구가 아니라 셸로 쓴다는 말을 더함 (12/28 피드백)
   // first: 명세 93이 고위험 목록에 저장 공간을 정리하며 지우는 파일을 더함 (12/28)
+  // first: 고위험 목록(관문)에 합치기의 REST 길 ghRest.ts와 그 시험을 더함 (12/28 피드백)
   // first: 사용자가 에이전트 · 모델 · 노력을 지시하면 chat_open에 적는다는 한 문장을 더함 (12/28 사용자 결정)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
@@ -184,7 +185,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '227b8bb9a19c9a71', debate: 'ff428c34d0e7e730', app: '259388f11457e6af', first: 'e75be68ca5a6be45',
+      central: '227b8bb9a19c9a71', debate: 'ff428c34d0e7e730', app: '259388f11457e6af', first: '928c30fd0669b03f',
       mcpCentral: 'ede11b67e6aa475a', mcpApp: 'b9ec818f0ac34559', mcpDebate: '14dafb74de091d61', safety: '50c139ba83e0f622',
     })
   })

@@ -26,7 +26,7 @@ import { openChatInSidebar } from './agentPanelOpen'
 import { InlineEdits } from './InlineEdits'
 import { Card, CardActions, CardAct, CardLabel, CardThread, CardTurn, type CardKind } from './parts/Card'
 import { AgentTag, UserTag } from './parts/NameTag'
-import { RecordReply, RecordThread, unsentReplies } from './RecordThread'
+import { AppNotes, RecordReply, RecordThread, threadOf, unsentReplies } from './RecordThread'
 import { draftMap } from './unsent'
 import { usePhone } from './phoneLayout'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
@@ -337,9 +337,10 @@ function talkWaits(records: CommentEntry[]): boolean {
 
 /** 할 일에 대해 주고받은 글 (10/19). 질문 카드의 딸린 답과 같은 「ㄴ」자 선이다 (12/26 사용자 「댓글 방식을 유사하게」, 말풍선을 바꿈) */
 function TodoTalk({ records, busy, actions }: { records: CommentEntry[]; busy: boolean; actions: TodoTalkActions }) {
-  const say = (key: string, mine: boolean, by: string, when: string, text: string, r: CommentEntry, end?: ReactNode) => <div key={key} className="kcard-thread-say" data-ui={mine ? '사용자 글' : '에이전트 글'}>
+  const say = (key: string, mine: boolean, by: string, when: string, text: string, r: CommentEntry, end?: ReactNode, notes: string[] = []) => <div key={key} className="kcard-thread-say" data-ui={mine ? '사용자 글' : '에이전트 글'}>
     <div className="kcard-thread-head">{!mine && r.answers.at(-1)?.body === text && hasNewAnswer(r) && <span className="turn-dot" role="img" aria-label={t('새 답', 'New answer')} />}{mine ? <UserTag /> : <AgentTag by={by} />}<span className="kcard-when" title={when}>{answerWhen(when)}</span>{end}</div>
     <MemoText text={text} />
+    <AppNotes texts={notes} />
   </div>
   return <CardThread data-ui="할 일 대화">
     {records.flatMap((r) => [
@@ -348,7 +349,7 @@ function TodoTalk({ records, busy, actions }: { records: CommentEntry[]; busy: b
         <IconButton sm muted data-tip={r.state === '끝냄' ? t('질문 다시 열기', 'Reopen the question') : t('질문 완료', 'Close the question')} aria-label={r.state === '끝냄' ? t('질문 다시 열기', 'Reopen the question') : t('질문 완료', 'Close the question')} disabled={busy} onClick={() => void actions.onState(r, r.state === '끝냄' ? '대기' : '끝냄')}>{r.state === '끝냄' ? Icon.reopen : Icon.check}</IconButton>
         <IconButton sm muted className="tip-end" data-tip={t('삭제', 'Delete')} aria-label={t('삭제', 'Delete')} disabled={busy} onClick={() => void actions.onDelete(r)}>{Icon.trash}</IconButton>
       </span>),
-      ...r.answers.map((a, i) => a.by === '앱' ? <div key={`${r.id}-${i}`} className="kcard-thread-line is-wait">{a.body}</div> : say(`${r.id}-${i}`, a.by === USER_ANSWER_BY, a.by, a.at, a.body, r)),
+      ...threadOf(r.answers).map(({ item: a, notes }, i) => a.by === '앱' ? <div key={`${r.id}-${i}`} className="kcard-thread-line is-wait">{a.body}</div> : say(`${r.id}-${i}`, a.by === USER_ANSWER_BY, a.by, a.at, a.body, r, undefined, notes.map((x) => x.body))),
     ])}
     {talkWaits(records) && <div className="kcard-thread-line is-wait">{t('에이전트의 답을 기다립니다', 'Waiting for the agent to answer')}</div>}
   </CardThread>
