@@ -188,7 +188,7 @@ const ANSWER_STATES = ['반영', '거절', '확인 필요', '답변', '동의', 
 /**
  * 대화가 맡은 피드백의 처리 기록 (에이전트의 MCP feedback_answer). 앱이 status.yaml에 YAML로 적는다.
  * 수정 요청 · 진행 · 논의로 다시 처리하면 앱이 그 전 처리(전후 그림까지)를 revised로 옮기고 rework를 적는다(miss · lesson은 그 revised에).
- * after = 고친 뒤 화면: 그 PR의 CI가 찍은 그림 이름(shots의 파일 이름, .png 없이). 앱이 받아 그림 폴더에 두고 pictures: [전, 후].
+ * after = 고친 뒤 화면: 그 PR의 CI가 찍은 그림 이름(shots의 파일 이름, .png 없이). 앱이 받아 그림 폴더에 두고 pictures: [전, 후], 남길 때 그림이 없으면 [후]. state 없이 보내면 지금 처리에 붙인다 (12/28).
  * replies = 답 없는 코멘트에 단 답 (to = 그 코멘트의 at). state 없이 replies만 보내면 처리는 그대로 두고 답만 더한다.
  * verdict = 사용자가 이 대화에서 말한 판정 (verdictNote = 그 말). 피드백 화면에서 고른 것처럼 reviews.yaml에 적고, state가 함께 오면 판정을 먼저 적는다 (11/20).
  * mockups = 이 대화 작업 폴더 mockups/의 시안 이름 (확장자 없이도). 앱이 그림과 같은 이름의 .html을 피드백 그림 폴더에 옮겨 적는다:
@@ -233,7 +233,7 @@ export const FeedbackAnswerBody = z.object({
   verdictNote: z.string().trim().max(4000).optional(),
   ...WaitArg,
   ...SpecArgs,
-}).strict().refine(waitOk, WAIT_NEEDS).refine((b) => b.state ? !!b.note : !!b.replies?.length || !!b.mockups?.length || !!b.dropMockups?.length || !!b.verdict || specSent(b), { message: 'state needs note; without state send replies, mockups, dropMockups, verdict or spec fields (done_when, scope, target, verify)' })
+}).strict().refine(waitOk, WAIT_NEEDS).refine((b) => b.state ? !!b.note : !!b.replies?.length || !!b.mockups?.length || !!b.dropMockups?.length || !!b.verdict || !!b.after || specSent(b), { message: 'state needs note; without state send replies, mockups, dropMockups, verdict, after or spec fields (done_when, scope, target, verify)' })
   .refine((b) => !b.pr || (b.state === '반영' && !b.after), { message: 'pr goes only with state 반영 and without after (after is a picture of this conversation\'s own pull request)' })
   .refine((b) => !b.pr || b.pr !== b.waits_pr, { message: 'pr is a merged pull request that fixed this; waits_pr is another one that is still open' })
 /** later = 결과로 적은 다른 대화의 PR 번호: 합쳐졌지만 도는 앱에 아직 없어, 앱에 들어온 뒤에야 app(✓)을 받는다 (12/26). dropped = 새 처리가 통과 표시를 뗀 완료 조건 수 (12/28) */

@@ -397,6 +397,7 @@ export class FeedbackChats extends FeedbackWaitChats {
     const done = currentPr(c), fixedBy = b.state === '반영' ? b.pr ?? resultNumber(c, e.status, b.note) : undefined
     if (b.after) {
       if (!this.deps.app || !c.worktree || !c.branch || !done) throw new WorkbenchError(409, t('PR을 연 뒤에 고친 뒤 그림을 받을 수 있습니다', 'Open the PR before asking for the after picture'))
+      if (!b.state && !e.status?.state) throw new WorkbenchError(409, t('고친 뒤 그림을 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach the after picture to yet. Send it with a state'))
       const png = await this.deps.app.shot(c.worktree, c.branch, b.after)
       // 그림을 기다리는 동안 사용자가 화면에서 확인(진행)을 되돌렸을 수 있다 (12/1 검토): 다시 읽어 본 뒤에 적는다. 이 뒤로는 기다림이 없다
       check()
@@ -405,7 +406,8 @@ export class FeedbackChats extends FeedbackWaitChats {
       const name = `pictures/${localDate(d)}-${localTime(d).replace(':', '')}-${b.after}-after.png`
       fs.mkdirSync(path.join(fb.dir, 'pictures'), { recursive: true })
       fs.writeFileSync(path.join(fb.dir, name), png)
-      pictures = e.picture && fs.existsSync(path.join(fb.dir, e.picture)) ? [e.picture, name] : undefined
+      // 남길 때 그림이 없는 항목(에이전트 제안 등)은 후 한 장만 (12/28 피드백): 전에는 받아 저장만 하고 기록에 붙이지 않았다
+      pictures = e.picture && fs.existsSync(path.join(fb.dir, e.picture)) ? [e.picture, name] : [name]
     }
     // 던질 수 있는 것(시안 모으기 · 빼기)을 판정보다 먼저 한다 (11/26): 전에는 판정을 적은 뒤에 시안 빼기가 실패하면(없는 이름 · 아직 답이 없는 항목)
     // 사용자의 판정만 적히고 처리는 빠졌다
