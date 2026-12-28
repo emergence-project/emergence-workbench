@@ -20,9 +20,9 @@ import { readIn, removeIn, writeIn } from './gitBox.js'
  * - open: 앞의 병합이 아직 열려 있다. files는 풀지 않은 파일
  * - dirty: 커밋하지 않은 고침이 있거나(edited: 그 이름. 비어 있으면 그사이 커밋이 바뀌었다), 병합이 커밋에 없는 것(files: 무시된 파일 · 시안)을 덮거나 지우게 되어 병합하지 않았다 · manual: 옛 worktree라 병합하지 않는다
  * - guarded: 보호하는 파일이 main과 다르게 합쳐지거나(files) 링크 · 하위 저장소라(links) 병합하지 않았다
- * fresh = 앞 PR이 합쳐져 병합 커밋 없이 main에서 새로 시작했다 · restored = 병합하기 전에 main의 글로 맞춘 보호 파일 · kept = 커밋하지 않은 고침으로 보고 둔 보호 파일 (restoreOld)
+ * fresh = 앞 PR이 합쳐져 병합 커밋 없이 main에서 새로 시작했다 · restored = 병합하기 전에 main의 글로 맞춘 보호 파일 · kept = 커밋하지 않은 고침으로 보고 둔 보호 파일 (restoreOld) · missing = kept 가운데 폴더에 없는 것 (checkout이 만들지 못했을 수도, 지웠을 수도 있다)
  */
-export interface Merged { state: 'merged' | 'already' | 'conflict' | 'open' | 'dirty' | 'guarded' | 'manual'; files: string[]; links?: string[]; edited?: string[]; fresh?: boolean; restored?: string[]; kept?: string[] }
+export interface Merged { state: 'merged' | 'already' | 'conflict' | 'open' | 'dirty' | 'guarded' | 'manual'; files: string[]; links?: string[]; edited?: string[]; fresh?: boolean; restored?: string[]; kept?: string[]; missing?: string[] }
 
 /** 격리 안의 셸이 쓰지 못하는 자리 (agentSandbox.ts와 Claude Code가 스스로 막는 곳). 넓게 잡아도 main의 글은 그대로 들어온다. 맥의 파일 이름은 대소문자를 가리지 않는다 */
 const GUARDED = /^(?:\.claude|\.agents\/skills|\.codex|\.gemini|\.vscode|\.idea)(?:\/|$)|(?:^|\/)(?:\.mcp\.json|\.gitmodules|\.gitconfig|\.ripgreprc|\.(?:bash|zsh)rc|\.(?:bash_|z)?profile)$/iu
@@ -122,12 +122,20 @@ async function leftBehind(dir: string, moves: Move[], file: string, now: string)
 }
 
 /**
+ * 색인에 올리지 않은, 보호하는 파일의 삭제 (app_submit이 모두 담기 전에 본다). 격리 안의 checkout이 새 파일을 만들지 못한 모습과 일부러 지운 모습이 같다.
+ * 일부러 지웠으면 git rm --cached로 올린다: 격리 안에서도 된다
+ */
+export async function missingGuarded(dir: string): Promise<string[]> {
+  return (await git(dir, ['diff', '--name-only', '--no-renames', '--no-ext-diff', '--diff-filter=D', '-z'])).split('\0').filter((f) => GUARDED.test(f))
+}
+
+/**
  * 보호하는 파일 가운데 git checkout이 옛 글로 남긴 것을, 브랜치가 갈라진 main 커밋의 글로 맞춘다 (12/28 피드백 「app_sync」).
  * 격리 안의 셸이 `git checkout`으로 커밋을 옮기면 git은 이 파일을 쓰지 못하고도 성공으로 끝나, 옛 글이 고친 파일로 남는다. 그대로 커밋하면 main의 변경을 되돌린다.
  * 격리에 든 대화도 앱의 파일 도구와 되돌리기로 이 파일을 고칠 수 있어, 격리 여부가 아니라 파일마다의 증거(leftBehind)로 가른다. 증거가 없으면 고친 것이다: 두고 이름을 알린다(kept).
  * 없는 파일 · git add로 올린 것 · 브랜치가 커밋으로 바꾼 파일 · 링크 · 하위 저장소도 둔다
  */
-async function restoreOld(root: string, dir: string, head: string, main: string): Promise<{ restored?: string[]; kept?: string[] }> {
+async function restoreOld(root: string, dir: string, head: string, main: string): Promise<Pick<Merged, 'restored' | 'kept' | 'missing'>> {
   const seen = await git(dir, ['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all', '--', '.', ':(exclude,glob)**/.claude/.cc-writes/**'], { env: { GIT_OPTIONAL_LOCKS: '0' } })
   const loose = seen.split('\0').map((l) => ({ code: l.slice(0, 2), f: l.slice(3) })).filter(({ f }) => GUARDED.test(f))
   if (!loose.length) return {}
@@ -143,7 +151,8 @@ async function restoreOld(root: string, dir: string, head: string, main: string)
     else await removeIn(dir, [f])
     restored.push(f)
   }
-  return { ...(restored.length && { restored }), ...(kept.size && { kept: [...kept] }) }
+  const missing = loose.filter(({ code }) => code === ' D').map(({ f }) => f)
+  return { ...(restored.length && { restored }), ...(kept.size && { kept: [...kept] }), ...(missing.length && { missing }) }
 }
 
 /**

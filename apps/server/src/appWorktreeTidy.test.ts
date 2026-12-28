@@ -193,6 +193,23 @@ describe('작업 폴더 치우기 (실제 git)', () => {
     expect(g(a.dir, 'branch', '--show-current')).toBe(a.branch)
   })
 
+  it('app_submit은 색인에 올리지 않은 보호 파일의 삭제를 담지 않고 멈춘다. git rm --cached로 올린 삭제는 담는다', async () => {
+    const pr = { number: 31, url: 'https://example.invalid/31', isCrossRepository: false }
+    const other = appWorktrees(root, path.join(tmp, 'submit-config', 'agent-worktrees'), undefined, { name: 'Other', checks: [], about: false }, async (_d, args) => (args[1] === 'list' ? JSON.stringify([pr]) : ''))
+    const a = await other.prepare('2026-12-29-submit01'), KEEP = '.agents/skills/a/SKILL.md'
+    fs.mkdirSync(path.join(a.dir, path.dirname(KEEP)), { recursive: true })
+    fs.writeFileSync(path.join(a.dir, KEEP), 'skill\n')
+    g(a.dir, 'add', '-A'); g(a.dir, 'commit', '-m', 'skill')
+    fs.rmSync(path.join(a.dir, KEEP))
+    fs.writeFileSync(path.join(a.dir, 'mine.md'), 'mine\n')
+    const head = g(a.dir, 'rev-parse', 'HEAD'), send = () => other.submit(a.dir, a.branch, { title: 't', body: '' })
+    await expect(send()).rejects.toThrow(KEEP)
+    expect([g(a.dir, 'rev-parse', 'HEAD'), g(a.dir, 'diff', '--cached', '--name-only')]).toEqual([head, ''])
+    g(a.dir, 'rm', '-q', '--cached', '--', KEEP)
+    await send()
+    expect(g(a.dir, 'show', '--name-status', '--format=', 'HEAD').split('\n').sort()).toEqual([`A\tmine.md`, `D\t${KEEP}`])
+  })
+
   it('닫힌 PR에 들어 있어도 치우고, GitHub에서 main을 받아 PR의 끝이 더 나아갔으면 그 안에 들어 있는지 본다', async () => {
     const a = await open()
     const mine = commit(a.dir, 'closed\n')

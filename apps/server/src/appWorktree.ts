@@ -20,6 +20,8 @@ import { writePlace } from './agentPlaces.js'
 import { describePr, dropTaken, openPrs, openTaken, readyToMerge, takenRecord, writeTaken, type OpenAsk, type Opened, type OpenPr } from './appTake.js'
 import { dropClone, handOver, isClone, makeClone, sweepHalves } from './appClone.js'
 import { syncClone, type Synced } from './appInstall.js'
+import { missingText } from './appSubmitText.js'
+import { missingGuarded } from './appSyncMerge.js'
 import { markPushed, markTheirs, pushWork, worktreeRestore, worktreeSnapshot } from './appWorktreeRewind.js'
 import { clean, keepMockups, keptMockups, landedHead, pushed, REMADE_HERE, restoreMockups } from './appWorktreeTidy.js'
 import { localChecks, LOCAL_CHECKS, type LocalCheck } from './appLocalChecks.js'
@@ -369,6 +371,9 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       })
     },
     async submit(dir, branch, o) {
+      // 모두 담기 전에: 격리 안의 checkout이 만들지 못한 보호 파일을 지운 것으로 커밋하지 않게 (12/29)
+      const missing = await missingGuarded(dir)
+      if (missing.length) throw new WorkbenchError(409, `${t('보호하는 파일이 작업 폴더에 없어 올리지 않았습니다', 'Nothing was pushed, because protected files are missing from the work folder')}. ${missingText(missing)}`)
       await git(dir, ['add', '-A'])
       const staged = (await git(dir, ['diff', '--cached', '--name-only'])).trim()
       if (staged) await git(dir, ['commit', '-m', `${o.title}\n\n${o.body}`.trim()])

@@ -249,7 +249,7 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
     const older = () => new Promise((ok) => { setTimeout(ok, 1100) }) // 파일이 옮긴 때보다 먼저 바뀐 것이 초로 갈리게
     const toMain = async (shut: boolean) => {
       await older()
-      const dirs = shut ? [SKILL, GONE].map((f) => path.dirname(path.join(dir, f))) : []
+      const dirs = shut ? [SKILL, GONE].map((f) => path.dirname(path.join(dir, f))).filter((d) => fs.existsSync(d)) : []
       for (const d of dirs) fs.chmodSync(d, 0o555)
       try { g(dir, 'checkout', '-q', '-B', 'claude/app-1', 'refs/remotes/origin/main') } finally { for (const d of dirs) fs.chmodSync(d, 0o755) }
     }
@@ -281,6 +281,42 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       expect([read(SKILL), g(dir, 'status', '--porcelain')]).toEqual(['one\n', `M  ${SKILL}`])
     })
 
+    it.skipIf(!real)('checkout이 만들지 못한 새 보호 파일은 되살리지 않고, 그 삭제를 커밋하지 않게 알린다. 그 글로 다시 만들면 병합한다', async () => {
+      const NEW = '.agents/skills/a/more.md'
+      main({ [NEW]: 'new\n' }); await toMain(true)
+      expect(g(dir, 'status', '--porcelain', '--', NEW)).toBe(`D ${NEW}`) // 앞 빈칸은 g가 뗀다: 색인에 올리지 않은 삭제
+      const still = await mergeMain(root, dir)
+      expect(still).toEqual({ state: 'already', files: [], kept: [NEW], missing: [NEW] })
+      expect(mergedText(still)).toMatch(/more\.md[\s\S]*git show HEAD:/)
+      put(dir, { 'gone.txt': 'edit\n' })
+      main({ 'a.txt': '1\n' })
+      const r = await mergeMain(root, dir)
+      expect(r).toMatchObject({ state: 'dirty', kept: [NEW], missing: [NEW] })
+      expect(mergedText(r)).not.toMatch(/add -A/)
+      expect(mergedText(r)).toMatch(/git add -- gone\.txt/)
+      g(dir, 'add', '--', 'gone.txt'); g(dir, 'commit', '-qm', 'mine')
+      expect(g(dir, 'show', '--name-status', '--format=', 'HEAD')).toBe('M\tgone.txt')
+      put(dir, { [NEW]: `${g(dir, 'show', `HEAD:${NEW}`)}\n` })
+      expect((await mergeMain(root, dir)).state).toBe('merged')
+      expect([read(NEW), g(dir, 'status', '--porcelain')]).toEqual(['new\n', ''])
+    })
+
+    it('둔 보호 파일이 있으면 dirty의 어느 답도 한꺼번에 커밋하라고 하지 않는다', () => {
+      const kept = ['.agents/skills/a/SKILL.md', '.agents/skills/b/SKILL.md']
+      const say = (m: { edited?: string[]; files?: string[]; missing?: string[] }) => mergedText({ state: 'dirty', kept, files: [], ...m })
+      const mixed = say({ edited: ['a.txt', kept[0]!, '.agents/skills/b/'] })
+      expect(mixed).toMatch(/git add -- a\.txt[,. ]/)
+      for (const text of [mixed, say({ edited: [kept[0]!, '.agents/skills/b/'] }), say({ edited: [] }), say({}), say({ files: ['x.log'] })]) {
+        expect(text).not.toMatch(/add -A|commit what it lists/)
+        for (const f of kept) expect(text).toContain(f)
+      }
+      expect(say({ edited: [kept[0]!] })).not.toContain('Commit your own files')
+      // 지워진 것이 없으면 되살리는 길을 말하지 않는다
+      expect(mixed).not.toContain('git show')
+      // 둔 것이 없으면 전과 같다
+      expect(mergedText({ state: 'dirty', files: [], edited: ['a.txt'] })).toContain('git add -A')
+    })
+
     // 일부러 한 미커밋 고침은 옛 main의 글과 같아도 checkout이 남긴 것이 아니다 (PR #2100 검토): 그대로 두고, 병합할 것이 있으면 전처럼 멈춘다
     it.each<[string, string, () => void]>([
       ['지움', SKILL, () => put(dir, { [SKILL]: null })],
@@ -298,7 +334,8 @@ describe.each([['격리 없이', false], ['격리에 든 작업 폴더', true]] 
       const look = () => [g(dir, 'status', '--porcelain', '-uall'), fs.existsSync(path.join(dir, file)) && read(file), g(dir, 'rev-parse', 'HEAD')]
       const was = look()
       const r = await mergeMain(root, dir)
-      expect(r).toEqual({ state: 'already', files: [], kept: [file] })
+      expect(r).toMatchObject({ state: 'already', files: [], kept: [file] })
+      expect(r.missing).toEqual(_n === '지움' ? [file] : undefined)
       expect(mergedText(r)).toContain(file)
       expect(look()).toEqual(was)
       main({ 'a.txt': '1\n' })
