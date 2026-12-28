@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { addComment, isUserTurnRecord, parseComments, pendingQuestions, readComments, userTurnRecords } from './comments.js'
-import { replyToRecord } from './ask.js'
+import { agentAnswer, replyToRecord } from './ask.js'
 import { app, R, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -64,7 +64,19 @@ describe('이어 쓰기', () => {
     expect(userTurnRecords(root)).toBe(0)
   })
 
-  it('메모에는 이어 쓰지 않고, 빈 글은 받지 않는다', () => {
+  it('에이전트가 남긴 메모에 달면 글만 덧붙고 상태 줄은 적지 않는다. 답은 내가 글을 단 뒤에만 (12/28)', () => {
+    const { entry } = addComment(root, 'project', { kind: '메모', title: '프로젝트', text: '확인함', by: 'claude', chat: '2026-10-15-abc' }, at)
+    expect(file('project')).toContain('"chat":"2026-10-15-abc"')
+    expect(() => agentAnswer(root, 'project', entry.id, 'claude', '덧붙임')).toThrow()
+    replyToRecord(root, 'project', entry.id, '왜?')
+    const m = agentAnswer(root, 'project', entry.id, 'claude', '이래서').comments[0]!
+    expect(m).toMatchObject({ kind: '메모', chat: '2026-10-15-abc', answers: [{ by: '사용자' }, { by: 'claude' }] })
+    expect(m.state).toBeNull()
+    expect(file('project')).not.toMatch(/^- 상태:/m)
+    expect(userTurnRecords(root)).toBe(1)
+  })
+
+  it('내 메모에는 이어 쓰지 않고, 빈 글은 받지 않는다', () => {
     const memo = addComment(root, 'project', { kind: '메모', title: '프로젝트', text: '메모' }, at).entry
     expect(() => replyToRecord(root, 'project', memo.id, '더')).toThrow(/질문이나 지시가 없음|No such question/)
     const q = addComment(root, 'project', { kind: '지시', title: '프로젝트', text: '그림 그려 줘' }, at).entry

@@ -31,6 +31,7 @@ import { registerAccountCard } from './mcpAccountCard.js'
 import { hideForAsked } from './agentAskedTools.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
+import type { CommentAdded } from '@rw/core/contract/comments'
 import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
 import { changesText } from './mcpChanges.js'
 import { movedText, registerTopicTools } from './mcpTopics.js'
@@ -338,7 +339,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
   server.registerTool('record_answer', {
     title: 'Answer a question or instruction record',
-    description: 'Write your answer under a question (질문) or instruction (지시) record (from record_list or record_read). The answer is appended with your agent name and the record becomes answered (답함); the user reads it in the app. Lead with the result in the first line and keep it to a few lines; cite files as path:line. On a question you asked yourself (by set) that the user answered (record_list replied: true), act on the answer, then record_answer saying what you did: that closes the record (끝냄). For a question, answer only what was asked. For an instruction, do the small job first (change notes with note_edit so the user reviews them), then answer saying what you did and where; if it needs a done condition and a report, do not start it and answer suggesting a delegated task instead. For a question with edit: 수정 (the user asked to revise a changed paragraph), revise the paragraph with note_edit first, then answer saying what you changed.',
+    description: 'Write your answer under a question (질문) or instruction (지시) record (from record_list or record_read). The answer is appended with your agent name and the record becomes answered (답함); the user reads it in the app. Lead with the result in the first line and keep it to a few lines; cite files as path:line. On a question you asked yourself (by set) that the user answered (record_list replied: true), act on the answer, then record_answer saying what you did: that closes the record (끝냄). For a question, answer only what was asked. For an instruction, do the small job first (change notes with note_edit so the user reviews them), then answer saying what you did and where; if it needs a done condition and a report, do not start it and answer suggesting a delegated task instead. For a question with edit: 수정 (the user asked to revise a changed paragraph), revise the paragraph with note_edit first, then answer saying what you changed. A memo (메모) that an agent wrote takes an answer only after the user wrote under it.',
     inputSchema: {
       project: recordsProject,
       target: z.string().describe('The record\'s target (project, note-<folder>, topic-<id> …)'),
@@ -393,9 +394,10 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     if (rid === LIBRARY_RID && to?.startsWith('paper-')) title = `논문 ${to.slice('paper-'.length)}`
     if (!to) return fail('Pass file (a note from note_list) or target (project, topic-<id>, or concept-<id> / paper-<bib key> with project _library).')
     if (!file && /^(note|calc)-/.test(to)) return fail('For a note, pass file (from note_list) instead of target.')
-    const r = await post(base, f, `/api/researches/${enc(rid)}/comments/${enc(to)}`, { kind, title, ...(source && { source }), text: body, ...(quote && { quote }), ...(line && { line }), by: recordAuthor(server.server.getClientVersion()?.name) })
+    const r = await post(base, f, `/api/researches/${enc(rid)}/comments/${enc(to)}`, { kind, title, ...(source && { source }), text: body, ...(quote && { quote }), ...(line && { line }), by: recordAuthor(server.server.getClientVersion()?.name), ...((opts.chat ?? opts.appChat) && { chat: opts.chat ?? opts.appChat }) })
     if (!r.ok) return r.error
-    const b = r.body as { entry: { id: string }; hash: string }
+    const b = r.body as CommentAdded
+    opts.wroteRecord?.(rid, to, b.entry)
     return text(`Added ${kind} ${b.entry.id} on ${to}.${kind === '질문' ? ' It is now the user\'s turn; read their answer later with record_read.' : ''} Records file hash: ${b.hash}.`)
   })
 

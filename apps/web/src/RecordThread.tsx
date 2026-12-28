@@ -29,7 +29,7 @@ export const AppNotes = ({ texts }: { texts: string[] }) => <>{texts.map((text, 
  * 넘긴 직후 「ㄴ (로고) 답변 중…」 → 답이 오면 「ㄴ 답변 n ›」 한 줄 → 누르면 같은 선 아래로 답이 펼쳐진다(로고 · 이름 · 시각 · 접기 ‹).
  * 좁은 기록 칸과 넓은 기록 화면이 같은 모양이다. 펼친 것은 기록마다 이 브라우저에 기억한다(recordFold.ts)
  */
-export function RecordThread({ answers, open, onOpen, chat, waiting, fresh = false, full = false }: {
+export function RecordThread({ answers, open, onOpen, chat, waiting, waitNote, ended = false, waitingBy = 'claude', fresh = false, full = false }: {
   answers: Answer[]; open: boolean; onOpen(open: boolean): void
   /** 닫기 전까지 점 (12/1): 내 기록의 마지막 글이 에이전트의 답이고 아직 답하지도 닫지도 않았다. 펼쳐도 그대로다 */
   fresh?: boolean
@@ -37,8 +37,14 @@ export function RecordThread({ answers, open, onOpen, chat, waiting, fresh = fal
   full?: boolean
   /** 일하는 중인 대화: 맨 아래 「답변 중…」 줄과 멈추기 */
   chat?: ChatRow
-  /** 대화가 아직 없지만 에이전트에게 보내는 중 */
+  /** 대화가 아직 없지만 에이전트에게 보내는 중. 또는 이 기록을 쓴 대화가 답하는 중 (12/28): 다른 일도 하는 대화라 여기에 멈추기를 두지 않는다 */
   waiting?: boolean
+  /** 아직 읽지 않은 글이 무엇을 기다리는지 한 줄 (12/28, recordOrigin.ts originWaitNote) */
+  waitNote?: string
+  /** 내 글에 답 없이 끝났다 (12/28): 접은 줄에도 그렇게 적는다. 까닭은 펼치면 앱이 남긴 줄에 있다 */
+  ended?: boolean
+  /** 답하는 에이전트 */
+  waitingBy?: string
 }) {
   const said = answers.filter((a) => a.by !== APP_BY)
   if (!answers.length && !chat && !waiting) return null
@@ -50,7 +56,7 @@ export function RecordThread({ answers, open, onOpen, chat, waiting, fresh = fal
   const fold = <TextButton data-ui="대화 접기" aria-expanded onClick={() => onOpen(false)}>{t('접기', 'Fold')} ‹</TextButton>
   return <CardThread data-ui="기록 대화">
     {said.length > 0 && !shown && <button type="button" className="kcard-thread-line" data-ui="대화 접기" aria-expanded={false} data-tip={`${fresh ? `${t('새 답', 'New answer')} · ` : ''}${tip} · ${t('펼치기', 'Expand')}`} onClick={() => onOpen(true)}>
-      {fresh && dot}{Icon.comment}{fresh ? <b>{count}</b> : count} ›</button>}
+      {fresh && dot}{Icon.comment}{fresh ? <b>{count}</b> : count}{ended && <> · {t('답을 받지 못함', 'No answer came')}</>} ›</button>}
     {shown && threadOf(answers).map(({ item: a, notes }, i) => a.by === APP_BY ?<div key={i} className="kcard-thread-line is-wait">{a.body}</div>
       : <div key={i} className="kcard-thread-say" data-ui={a.by === USER_ANSWER_BY ? '사용자 글' : '에이전트 글'}>
         <div className="kcard-thread-head">{fresh && a === said.at(-1) && dot}{a.by === USER_ANSWER_BY ? <UserTag /> : <AgentTag by={a.by} />}<span className="kcard-when" title={a.at}>{answerWhen(a.at)}</span>{a === said[0] && !full && fold}</div>
@@ -58,7 +64,8 @@ export function RecordThread({ answers, open, onOpen, chat, waiting, fresh = fal
         {full && said.length === 1 ? <AnswerBody answer={a} /> : <Clamp lines={12} ui="답 더 보기"><AnswerBody answer={a} /></Clamp>}
         <AppNotes texts={notes.map((x) => x.body)} />
       </div>)}
-    {chat ? <RecordWorking chat={chat} /> : waiting && <div className="kcard-thread-line is-wait" role="status"><span className="name-tag"><AgentLogo agent="claude-code" /></span>{t('답변 중…', 'Answering…')}</div>}
+    {chat ? <RecordWorking chat={chat} /> : waiting && <div className="kcard-thread-line is-wait" role="status"><span className="name-tag"><AgentLogo agent={agentFace(waitingBy).kind ?? 'claude-code'} /></span>{t('답변 중…', 'Answering…')}</div>}
+    {waitNote && !waiting && !chat && <div className="kcard-thread-line is-wait" role="status">{waitNote}</div>}
   </CardThread>
 }
 

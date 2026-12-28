@@ -59,6 +59,9 @@
 .record-unit > .kcard-thread .kcard-thread-head > .turn-dot { order: 1; }
 .record-unit > .kcard-thread .kcard-thread-head > .record-actions { order: 2; }
 .record-unit > .kcard-thread:has(+ .record-reply) { margin-bottom: 0; }
+/* 입력란도 「ㄴ」으로 카드에 달린다 (12/28, 수정 검토의 .rvp-reply와 같게). 붙는 자리(sticky)라 .kcard-thread 바깥에 있어 선을 따로 긋고, 마지막 답의 선을 입력란까지 잇는다 */
+.record-unit > .record-reply::before { content: ''; position: absolute; left: calc(-1 * var(--sp-4)); top: calc(-1 * var(--sp-1)); box-sizing: border-box; width: var(--sp-4); height: calc(18px + 2 * var(--sp-1)); border-left: 1.5px solid var(--card-thread-line); border-bottom: 1.5px solid var(--card-thread-line); border-bottom-left-radius: var(--r-sm); }
+.record-unit > .kcard-thread:has(+ .record-reply) > :is(.kcard-thread-say, .kcard-thread-line):last-child::after { content: ''; position: absolute; left: calc(-1 * var(--sp-4)); top: 0; bottom: 0; border-left: 1.5px solid var(--card-thread-line); }
 .record-col > .a { align-self: flex-start; padding: var(--sp-1); }
 .record-col-h { display: flex; align-items: center; gap: var(--sp-1); margin: 0; padding-left: var(--sp-1); font-size: var(--fs-sm); font-weight: var(--fw-strong); }
 .record-col-h .n { color: var(--text-3); font-weight: var(--fw-normal); font-variant-numeric: tabular-nums; }

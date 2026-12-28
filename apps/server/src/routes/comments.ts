@@ -7,7 +7,8 @@ import { repeat } from '../scheduler.js'
 import { fixPrompt } from '../recordFix.js'
 import { archivePlan, tidyHint } from '../recordArchive.js'
 import * as C from '@rw/core/contract/comments'
-import { calledAgent, LIBRARY_RID } from '@rw/core'
+import { calledAgent, LIBRARY_RID, memoWaits } from '@rw/core'
+import { agentAnswers, knownOrigin, originChat, originMessage } from '../recordOrigin.js'
 import { parseBody, replies } from '../contract.js'
 import { forgetRecordsOutside } from '../commentsRead.js'
 import { addComment, classifyComments, isAgentKind, isUserTurnRecord, lastAnsweringAgent, commentSourceFile, checkTextEditable, deleteComment, listComments, listRecords, pendingQuestions, readComments, updateComment } from '../comments.js'
@@ -54,10 +55,10 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
   })
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/records', replies(C.RecordList), async (req): Promise<C.RecordList> => {
     const rid = req.params.rid
-    return { files: listRecords(recordsRoot(rid), rid === LIBRARY_RID ? null : wbOf(rid).readResearch().title) }
+    return { files: listRecords(recordsRoot(rid), rid === LIBRARY_RID ? null : wbOf(rid).readResearch().title).map((f) => knownOrigin(ctx.agentChats, rid, f)) }
   })
   app.get<{ Params: { rid: string; target: string } }>('/api/researches/:rid/comments/:target', replies(C.CommentFile), async (req): Promise<C.CommentFile> =>
-    readComments(recordsRoot(req.params.rid), req.params.target))
+    knownOrigin(ctx.agentChats, req.params.rid, readComments(recordsRoot(req.params.rid), req.params.target)))
   app.post<{ Params: { rid: string; target: string } }>('/api/researches/:rid/comments/:target', replies(C.CommentAdded), async (req): Promise<C.CommentAdded> => {
     const body = parseBody(C.NewCommentBody, req.body)
     // 메모에 @로 에이전트를 부르면 질문이 되고, 설정의 「질문 처리」와 상관없이 바로 넘긴다 (11/21 안 A3). 부르지 않은 메모는 그대로 남는다
@@ -106,7 +107,9 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
     let q = f.comments.find((c) => c.id === id)
     // 그냥 남긴 메모의 「답 요청」(11/21 안 A3): 사용자가 쓴 메모를 질문으로 바꾸고 넘긴다
     if (q && q.kind === '메모' && !q.by) { f = updateComment(root, target, id, { kind: '질문' }, f.hash); q = f.comments.find((c) => c.id === id) }
-    if (!q || !isAgentKind(q.kind)) throw new WorkbenchError(404, t(`질문이나 지시가 없음: ${id}`, `No such question or instruction: ${id}`))
+    // 에이전트의 메모는 사용자가 글을 달았을 때만 (쓴 대화를 찾지 못한 메모, 12/28): 종류는 메모 그대로 둔다
+    const memo = !!q && memoWaits(q)
+    if (!q || !isAgentKind(q.kind) && !memo) throw new WorkbenchError(404, t(`질문이나 지시가 없음: ${id}`, `No such question or instruction: ${id}`))
     // 기록은 그 기록의 에이전트 대화로 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ): 기록에는 결과만, 대화는 에이전트 탭에. 기다리지 않는다.
     // 지식 라이브러리(개념노트)의 기록도 대화로 (11/8 14:17 제안 진행). 시험(opts.ask)은 예전처럼 claude -p 한 번
     const chats = ctx.agentChats
@@ -118,9 +121,9 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
       const last = q.answers.at(-1)
       const called = calledAgent(q.body ?? '')
       chats.forRecord(rid, { target, id }, {
-        kind: q.kind as '질문' | '지시',
-        title: (q.body || q.quote || f.title).split('\n')[0]!.slice(0, 60),
-        shown: q.body || q.quote || f.title,
+        kind: q.kind === '지시' ? '지시' : '질문',
+        title: (memo && last?.body || q.body || q.quote || f.title).split('\n')[0]!.slice(0, 60),
+        shown: memo && last?.body || q.body || q.quote || f.title,
         first: recordChatPrompt(f, id, pdf ?? (source ? path.relative(repo, source) : undefined)),
         ...(last?.by === C.USER_ANSWER_BY && { reply: { shown: last.body, prompt: t(`연구자가 기록에 이어 썼습니다:\n${last.body}`, `The researcher wrote more in the record:\n${last.body}`) } }),
         count: q.answers.length,
@@ -181,7 +184,7 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
   function enqueue(rid: string, target: string, id: string): void {
     queue.add(`${rid}/${target}/${id}`, async () => {
       const q = readComments(recordsRoot(rid), target).comments.find((c) => c.id === id)
-      if (q && isAgentKind(q.kind) && q.state === '대기' && !q.by && !asking.has(`${rid}/${target}/${id}`)) await answerWithClaude(rid, target, id)
+      if (q && (isAgentKind(q.kind) && q.state === '대기' && !q.by || memoWaits(q)) && !asking.has(`${rid}/${target}/${id}`)) await answerWithClaude(rid, target, id)
     })
   }
   /** 질문 · 지시마다 따로 고른 때 (10/29 "질문 따로 지시 따로") */
@@ -224,10 +227,26 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
     const { by, body } = parseBody(C.AgentAnswerBody, req.body)
     return agentAnswer(recordsRoot(req.params.rid), req.params.target, req.params.id, by, body)
   })
+  /** 기록을 쓴 대화에 보낸다. 이미 새 대화가 이 기록을 맡았으면(쓴 대화를 찾지 못했던 메모) 그 대화가 잇는다. 보내지 못하면 false */
+  function toOrigin(rid: string, f: C.CommentFile, q: C.CommentEntry, text: string): boolean {
+    const chats = ctx.agentChats, origin = originChat(chats, rid, f.target, q)
+    if (!chats || !origin || chats.recordChat(rid, f.target, q.id)) return false
+    try { chats.fromRecord(origin.id, { rid, target: f.target, id: q.id, seen: agentAnswers(q) },originMessage(origin, rid, f, q, text)); return true } catch (e) {
+      app.log.warn(e, '기록에 단 글을 그 기록을 쓴 대화에 보내지 못함')
+      return false
+    }
+  }
   /** 사용자가 질문 · 지시 아래에 이어 쓴다 (10/15). 사용자가 쓴 기록은 다시 대기(에이전트 차례), 에이전트가 쓴 기록은 답함 */
   app.post<{ Params: { rid: string; target: string; id: string } }>('/api/researches/:rid/comments/:target/:id/reply', replies(C.CommentFile), async (req): Promise<C.CommentFile> => {
     const { text } = parseBody(C.ReplyBody, req.body)
-    const f = replyToRecord(recordsRoot(req.params.rid), req.params.target, req.params.id, text)
+    const { rid, target, id } = req.params
+    const f = replyToRecord(recordsRoot(rid), target, id, text)
+    const q = f.comments.find((c) => c.id === id)
+    // 에이전트가 쓴 기록이면 그것을 쓴 대화로 (12/28, recordOrigin.ts). 대화가 없으면 메모는 새 대화가 답하고, 질문은 예전처럼 다음에 일하는 에이전트가 읽는다
+    if (q?.by) {
+      if (!toOrigin(rid, f, q, text) && memoWaits(q)) enqueue(rid, target, id)
+      return f
+    }
     // @로 부른 기록에 이어 쓰면 설정과 상관없이 바로 넘긴다 (11/21 안 A3)
     if (calledAgent(f.comments.find((c) => c.id === req.params.id)?.body ?? '')) enqueue(req.params.rid, req.params.target, req.params.id)
     instantFor(req.params.rid, req.params.target)
