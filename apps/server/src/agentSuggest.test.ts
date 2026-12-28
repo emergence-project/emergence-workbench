@@ -3,7 +3,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { holdHumanEdits, humanBlocks, takeInto } from './agentSuggest.js'
+import { infoText } from '@rw/core/contract/conceptInfo'
+import { holdHumanEdits,humanBlocks, takeInto } from './agentSuggest.js'
 
 let dir: string
 const file = () => path.join(dir, 'workbench/notes/a/note.md')
@@ -51,6 +52,18 @@ describe('내 문단은 제안으로 (11/16 시안 2절 ②)', () => {
     const r = holdHumanEdits(text, next, new Set(['## Setup', '내 문단.']))
     expect(r.applied).toBe('## Setup\n\n내 문단.\n\n에이전트 문단 고침.\n\n새 문단.\n')
     expect(r.held).toEqual([{ before: '내 문단.', after: '내 문단을 고침.', section: 'Setup' }])
+  })
+
+  it('개념노트의 첫 문단 앞에 넣는 새 문단은 정보 조각이 아니라 뒤 문단과 묶여, 바뀌지 않은 글에서 승인된다 (12/28)', () => {
+    const info = `${infoText({ subjects: ['x'], aliases: [], related: [], sources: [] })}\n\n`
+    const text = `${info}첫 문단.\n\n둘째 문단.\n`, next = `${info}새 문단이다.\n\n첫 문단.\n\n둘째 문단.\n`
+    const r = holdHumanEdits(text, next, null)
+    expect(r).toEqual({ applied: text, held: [{ before: '첫 문단.', after: '새 문단이다.\n\n첫 문단.' }] })
+    expect(takeInto(text, r.held[0]!)).toBe(next)
+    // 에이전트의 첫 문단을 지우고 새 문단 둘을 넣음: 새 문단만 제안으로 둘 때도 정보 조각은 그대로 남는다
+    const swap = `${info}하나.\n\n둘.\n\n둘째 문단.\n`, s = holdHumanEdits(text, swap, new Set(['하나.', '둘.']))
+    expect(s).toEqual({ applied: text, held: [{ before: '첫 문단.', after: '하나.\n\n둘.' }] })
+    expect(takeInto(text, s.held[0]!)).toBe(swap)
   })
 
   it('받기는 지금 글에서 한 곳을 찾아 바꾸고, 못 찾으면 null. 지우는 제안은 뒤 빈 줄도', () => {

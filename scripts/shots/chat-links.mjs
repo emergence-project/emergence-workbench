@@ -93,6 +93,14 @@ await caseOf('link-opens-screen', async (page) => {
   assert.equal(new URL(page.url()).hash, outputs)
 })
 
+await caseOf('old-library-link-opens-note', async (page) => {
+  // 라이브러리 대화가 예전에 적은 #/r/_library/c/<id>: 불러오는 중에 머물지 않고 그 개념노트를 연다 (12/28 피드백)
+  await page.goto(new URL(`#/agent/${id}`, base).href)
+  await page.locator('[data-ui="에이전트 답"] [data-ui="앱 안 링크"]').first().click()
+  await page.locator('.cn-body').waitFor()
+  await page.screenshot({ path: `${out}/old-library-link.png` })
+}, { items: () => [{ kind: 'user', at: now(), text: '링크' }, { kind: 'text', at: now(), text: `[평면 그래프](#/r/_library/c/${concept})` }, { kind: 'result', at: now(), ok: true, seconds: 1 }] })
+
 await caseOf('link-opens-covered-screen', async (page) => {
   // 주소는 작업물 화면인데 주소가 없는 대화 탭이 그 화면을 가린 때: 링크를 누르면 다시 보인다
   await openSide(page, outputs)

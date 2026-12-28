@@ -39,7 +39,7 @@ import { clip } from './agentPolicy.js'
 import { answerHead, type ReviewDoubt } from './agentCentralReview.js'
 import { unseenNames } from './specMerge.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
-import { keepWakes, loudWakes, restoreWakes, reviewsOf, wakeTextOf, wakesOf, stacks, type Wake, type WakeState } from './agentCentralWake.js'
+import { keepWakes, LEFT_STOPPED, loudWakes, restoreWakes, reviewsOf, wakeTextOf, wakesOf, stacks, type Wake, type WakeState } from './agentCentralWake.js'
 import { findStalled, passedSig, STALLED_KEY, stalledText } from './stalledWork.js'
 import { compactions, freshDraft } from './centralFresh.js'
 import { helpStatus } from './centralHelp.js'
@@ -316,7 +316,13 @@ export class CentralChats extends TalkChats {
     if (c?.wakes) { restoreWakes(w, c.wakes, (id) => { const k = this.chats.get(id); return !!k && !k.archived }); this.saveWakes(); if (loudWakes(w)) this.wakeLater() }
     // 하위 에이전트를 기다리던 하위 대화: 그 하위 에이전트는 앱과 함께 끝났다. 보고만 부탁하면 일이 끊기므로 중앙이 보고 이어 가게 한다 (12/26)
     for (const k of this.chats.values()) if (k.reportLater) { delete k.reportLater; this.write(k); if (!k.archived && k.parent === c?.id) this.noteEnd(k, false) }
-    return super.resumeRestarted()
+    const n = super.resumeRestarted()
+    // 저절로 이어 가지 못한 하위 대화 · 피드백 대화: 아무도 보지 않으면 멈춘 채로 있으니 중앙에 알린다 (12/28 피드백 「대화 목록」)
+    for (const id of this.leftStopped.splice(0)) {
+      const k = this.chats.get(id)
+      if (c && k && k.id !== c.id && k.state === 'stopped' && !k.archived && (k.parent === c.id || k.feedback)) this.note(id, { kind: 'end', text: LEFT_STOPPED }, `left:${id}:${(k.trimmed ?? 0) + k.items.length}`)
+    }
+    return n
   }
 
   /**

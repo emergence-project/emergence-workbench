@@ -55,6 +55,7 @@ export abstract class AgentChatsFolders extends AgentChatsBase {
   protected sessionOpened(c: Stored, e: { id: string; box?: string; unboxed?: Unboxed }, isolated: boolean): void {
     if (c.isolated !== isolated || c.unboxed !== e.unboxed) { c.isolated = isolated; if (e.unboxed) c.unboxed = e.unboxed; else delete c.unboxed; this.touch(c) }
     c.sessionId = e.id
+    delete c.opening // 이제 다시 켜지면 이 세션으로 이어 간다
     if (e.box) c.box = e.box; else delete c.box
     delete c.resumeAt
     this.write(c)

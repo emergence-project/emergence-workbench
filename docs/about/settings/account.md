@@ -48,7 +48,7 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
 ### 중단 조건
 - 사용자가 계정과 연결을 터미널과 각 서비스에서 따로 정하는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 커밋 이름은 이 앱의 커밋과 앱 안 에이전트 대화의 커밋에만 씁니다. git 전체 설정은 바꾸지 않습니다.
+- 커밋 이름은 이 앱의 커밋과 앱 안 에이전트 대화의 커밋에만 씁니다. git 전체 설정은 바꾸지 않습니다. 앱을 고치는 커밋에는 여기 적은 이메일 대신 GitHub noreply 주소를 씁니다(12/28).
 - 로그인 열쇠는 이 컴퓨터의 보안 저장소에만 둡니다.
 - 개인 저장소로 공개 저장소는 받지 않습니다.
 - 사용자의 이름 · 소속과 커밋 이름은 더 늦게 고친 컴퓨터를 따릅니다.
@@ -110,7 +110,7 @@ code: [apps/web/src/AccountPage.tsx, apps/web/src/SetupChecklist.tsx, apps/serve
 ### Stop when
 - The user decides it is better to set the account and links separately in the terminal and in each service.
 ### Keep
-- The commit name is used only for this app's commits and for commits of agent conversations inside the app. The global git settings do not change.
+- The commit name is used only for this app's commits and for commits of agent conversations inside the app. The global git settings do not change. Commits that change the app use the GitHub noreply address instead of the email written here (12/28).
 - Sign-in keys stay only in this computer's secure storage.
 - A public repository is not accepted as the personal repository.
 - The user's name, affiliation and commit name follow the computer that edited them last.

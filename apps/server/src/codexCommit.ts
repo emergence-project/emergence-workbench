@@ -46,7 +46,7 @@ export async function commitInBox(repo: string, configDir: string, files: string
   const wrap = process.platform === 'darwin' && process.env.SANDBOX_RUNTIME !== '1' ? { file: '/usr/bin/sandbox-exec', args: ['-p', gitProfile(repo, configDir, { wall, ...(body && { body }) }), gitHere().git] } : { file: gitHere().git, args: [] }
   const who = agentAuthor('codex')
   const run = (args: string[], input = '') => new Promise<void>((ok, no) => {
-    execFile(wrap.file, [...wrap.args, ...QUIET, '-c', 'rerere.enabled=false' /* 커밋한 뒤 본체에 rr-cache를 만들다 막히면 된 커밋을 실패로 알린다 */, '-C', repo, ...args], { cwd: '/', timeout: 120_000, env: { ...process.env, ...gitIdentityEnv(), GIT_LITERAL_PATHSPECS: '1' } }, (e, _out, err) => (e ? no(new WorkbenchError(409, `${t('커밋하지 못했습니다', 'Could not commit')}: ${(err || e.message).trim().slice(-500)}`)) : ok())).stdin?.on('error', () => undefined).end(input)
+    execFile(wrap.file, [...wrap.args, ...QUIET, '-c', 'rerere.enabled=false' /* 커밋한 뒤 본체에 rr-cache를 만들다 막히면 된 커밋을 실패로 알린다 */, '-C', repo, ...args], { cwd: '/', timeout: 120_000, env: { ...process.env, ...gitIdentityEnv(repo), GIT_LITERAL_PATHSPECS: '1' } }, (e, _out, err) => (e ? no(new WorkbenchError(409, `${t('커밋하지 못했습니다', 'Could not commit')}: ${(err || e.message).trim().slice(-500)}`)) : ok())).stdin?.on('error', () => undefined).end(input)
   })
   return withRepoLock(top, async () => {
     // 이 경로들의 인덱스 칸(모드 · 글 · 단계 · 저장소 기준 이름). 맥에서는 대소문자가 다른 이름도 같은 파일이다

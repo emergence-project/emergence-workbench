@@ -42,6 +42,7 @@ const state = (id: string, s: string) => vi.waitFor(async () => expect((await ch
 describe('조각의 대화', () => {
   it('새 대화로 열고, 같은 조각은 그 대화를 준다. 끝난 차례는 쉬는 것이고 앱의 말은 사용자의 말로 세지 않는다', async () => {
     const id = await open()
+    expect(chats.get(id).openedBy).toMatchObject({ kind: 'app', spec: SPEC }) // 사용자가 직접 맡긴 것과 가른다
     expect(await chats.entrust.open({ spec: SPEC, unit: 'PR 1' }, 'x', 'default', 'r2')).toEqual({ chat: id, opened: false })
     // 이번 실행이 만든 대화만 제 것으로 본다
     const u = { spec: SPEC, unit: 'PR 1' }

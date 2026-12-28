@@ -31,8 +31,8 @@ export interface WorkHost {
   screen?: boolean
   debate?: unknown
 }
-/** 맡은 대화의 지금: 그 일을 넘겼으면 넘겨받은 대화의 것 */
-export interface WorkChat { id: string; title: string; state: string; archived?: unknown; merged?: unknown; pr?: unknown }
+/** 맡은 대화의 지금: 그 일을 넘겼으면 넘겨받은 대화의 것. items = 끝난 뒤에 다시 일했는지 본다 (endedMark) */
+export interface WorkChat { id: string; title: string; state: string; archived?: unknown; merged?: unknown; pr?: unknown; items?: readonly ChatItem[] }
 /**
  * dir = 그 대화의 작업 폴더 (명세 · 작업 노트 파일을 읽는다. 없으면 검사 2를 건너뛴다).
  * chat = 맡은 대화를 찾는다 (없는 대화면 undefined. 이 칸이 없으면 검사 5를 건너뛴다).
@@ -134,14 +134,27 @@ export function seenOf(x: Pick<WorkItem, 'links'>, env: WorkEnv): NonNullable<Wo
 /** 이 작업을 맡은 대화가 있는가 */
 export const handedOut = (x: Pick<WorkItem, 'chats'>): boolean => !!x.chats?.length
 
-/** 검사 5: 적힌 단계와 맡은 대화의 상태가 다른가 */
-function chatStale(x: WorkItem, env: WorkEnv): string | undefined {
-  if (!env.chat || !x.chats?.length) return undefined
-  const now = x.chats.map((k) => env.chat!(k.id)), live = now.filter((k) => k !== undefined)
-  if (x.stage === 'done') return live.some(chatWorking) ? t('완료한 작업인데 맡은 대화가 다시 일합니다', 'The item is done, but its conversation is working again') : undefined
-  if (!live.length) return t('맡은 대화를 지웠습니다. 다시 맡겨야 합니다', 'Its conversation was deleted; hand it over again')
+/** 그 작업에 이은 대화 가운데 지금 있는 것 */
+const liveChats = (x: WorkItem, env: WorkEnv): WorkChat[] => (x.chats ?? []).flatMap((k) => env.chat?.(k.id) ?? [])
+/**
+ * 열린 작업의 맡은 대화가 모두 끝난 지금의 표시 (끝나지 않았으면 없음): 끝난 까닭 · 대화마다 마지막으로 말을 받은 때.
+ * 대화는 말을 받아야 다시 일하므로, 다시 일했다 끝나면 표시가 달라진다. 합친 뒤에 보관만 한 것은 같은 표시다
+ */
+function endedMark(x: WorkItem, env: WorkEnv): string | undefined {
+  if (!env.chat || !x.chats?.length || !open(x)) return undefined
+  const live = liveChats(x, env)
+  if (!live.length) return 'gone'
   if (!live.every(chatEnded)) return undefined
-  return live.some((k) => k.pr && !k.merged) ? t('PR을 합치지 않고 맡은 대화를 닫았습니다', 'Its conversation was closed without merging the pull request') : t('맡은 대화가 모두 끝났는데 작업이 열려 있습니다', 'All its conversations ended, but the item is still open')
+  return [live.some((k) => k.pr && !k.merged) ? 'closed' : 'ended', ...live.map((k) => `${k.id}@${[...(k.items ?? [])].reverse().find((it) => it.kind === 'user')?.at ?? ''}`)].join(' ')
+}
+
+/** 검사 5: 적힌 단계와 맡은 대화의 상태가 다른가. 끝난 것을 보고도 에이전트가 단계나 지금을 적어 열어 둔 작업(told)은 그 대화의 상태가 또 바뀔 때까지 걸리지 않는다 */
+function chatStale(x: WorkItem, env: WorkEnv): string | undefined {
+  if (x.stage === 'done') return liveChats(x, env).some(chatWorking) ? t('완료한 작업인데 맡은 대화가 다시 일합니다', 'The item is done, but its conversation is working again') : undefined
+  const mark = endedMark(x, env)
+  if (!mark || mark === x.told) return undefined
+  if (mark === 'gone') return t('맡은 대화를 지웠습니다. 다시 맡겨야 합니다', 'Its conversation was deleted; hand it over again')
+  return mark.startsWith('closed') ? t('PR을 합치지 않고 맡은 대화를 닫았습니다', 'Its conversation was closed without merging the pull request') : t('맡은 대화가 모두 끝났는데 작업이 열려 있습니다', 'All its conversations ended, but the item is still open')
 }
 
 type Stale = NonNullable<WorkRow['stale']>
@@ -261,7 +274,7 @@ const clip = (s: string, n: number) => { const one = s.replace(/\s+/g, ' ').trim
 function staleLines(c: WorkHost, w: WorkNote, env: WorkEnv): string[] {
   const loose = looseRead(c, w), at = new Set(looseOf(c, w).map((it) => it.at))
   const turns = openTurns(c, w).filter((said) => !said.some((s) => at.has(s))).length
-  const items = orderedItems(w).flatMap((x) => itemStale(x, c, env).map((s) => `${x.id} "${clip(x.title, 40)}": ${s.kind === 'source' ? 'its spec or task note changed after you confirmed it; read it again' : s.why}`))
+  const items = orderedItems(w).flatMap((x) => itemStale(x, c, env).map((s) => `${x.id} "${clip(x.title, 40)}": ${s.kind === 'source' ? 'its spec or task note changed after you confirmed it; read it again' : s.kind === 'chat' && x.stage !== 'done' ? `${s.why}. Set it done, or write in now what it waits for` : s.why}`))
   return [
     ...(loose.length ? [`In no work item yet: ${loose.slice(-8).map((it) => `${refOf(it.at)} "${clip(it.text, 60)}"`).join('; ')}${loose.length > 8 ? ` (and ${loose.length - 8} earlier)` : ''}`] : []),
     ...items,
@@ -332,6 +345,13 @@ export function applyWorkNote(c: WorkHost, w: WorkNote, b: WorkNoteBody, env: Wo
     // 원본은 하나다: 명세 · 작업 노트 · 피드백 · PR이 있으면 자세한 것은 거기에 두고 여기는 요약과 링크만
     if (sourced(item) && (item.change || item.done || item.areas)) { delete item.change; delete item.done; delete item.areas; notes.push(`${item.id}: it links to a source, so change, done and areas are not kept here; the source holds them`) }
     item.checked = at
+    // 맡은 대화가 끝난 뒤에 단계나 지금을 적으면 알고 열어 둔 것이다: 같은 까닭으로 다시 알리지 않는다. 끝난 줄 모르고 적었을 수 있어 처음 한 번은 답에 알린다
+    const mark = endedMark(item, env)
+    if (!mark) delete item.told
+    else if ((x.now || x.stage) && item.told !== mark) {
+      item.told = mark
+      notes.push(`${item.id}: its conversations ended or were deleted, and you kept it open. The app will not list it again until their state changes; set it done if nothing is left`)
+    }
     const seen = seenOf(item, env)
     if (seen) item.seen = seen; else delete item.seen
   })

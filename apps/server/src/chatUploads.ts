@@ -132,6 +132,16 @@ export class ChatUploads {
     return { m: { ...m, attach }, ...(text !== undefined && { prompt: text }) }
   }
 
+  /** 앱이 가진 파일 하나(피드백 그림, feedbackPictureCopies.ts)를 이 대화의 것으로 복사하고 에이전트가 읽을 경로를 답한다. 폴더 이름은 내용의 해시라, 같은 그림을 다시 보내도 한 벌이다 */
+  keep(chat: string, name: string, file: string): string {
+    const bytes = fs.readFileSync(file), id = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 16), own = path.join(this.of(chat), id)
+    if (!fs.existsSync(path.join(own, name))) {
+      fs.mkdirSync(own, { recursive: true, mode: 0o700 })
+      fs.writeFileSync(path.join(own, name), bytes, { mode: 0o600 })
+    }
+    return path.join(this.folder(chat), id, name)
+  }
+
   /**
    * 에이전트가 읽을 이 대화의 폴더. 올린 파일이 없어도 빈 폴더를 만들어 늘 같은 자리를 답한다: 벽은 에이전트를 열 때 정해지고 뒤에서 명령이 돌면
    * 다시 열지 않으므로, 첫 파일을 올린 뒤에야 답하면 그 파일이 벽 밖에 남는다 (12/27 피드백). 없거나 크기가 다른 사본은 원본에서 다시 만든다

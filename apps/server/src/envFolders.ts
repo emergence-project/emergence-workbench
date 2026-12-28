@@ -21,7 +21,7 @@ import { homeDenied, ownGitDirs } from './agentSandbox.js'
 import { appBoxOn, boxedClone } from './appBox.js'
 import { isClone } from './appClone.js'
 import { isInside } from './fsutil.js'
-import { git } from './git.js'
+import { git, publicEmailFile } from './git.js'
 import { GIT_WRAPPER } from './gitBox.js'
 import { t } from './i18n.js'
 import { processTexEnv, withTinyTex } from './texTools.js'
@@ -328,7 +328,7 @@ export async function wallForRun(input: Pick<RunInput, 'cwd' | 'folders' | 'appC
   const temp = ownTemp(session), account = input.env?.CLAUDE_CONFIG_DIR
   if (!temp) throw new WallError(409, t(`이 대화의 임시 폴더를 만들지 못해 열지 않았습니다. ${ownTemps()} 폴더가 내 것이고 나만 쓸 수 있는지 확인하세요`, `Could not make this conversation's temporary folder, so it was not opened. Check that ${ownTemps()} belongs to you and only you can use it`))
   const cwd = realAt(input.cwd), others = [cwd, ...input.folders.read, ...(input.folders.more ?? []), ...input.folders.write, ...(input.folders.roots ?? []), ...(cache ? [realAt(cache)] : [])]
-  const wall = wallFor({ cwd: input.cwd, configDir, folders: input.folders, tools: await toolFolders({ configDir, appRoots: [appFile('')] }), readOnly: input.write === 'read' || !!input.central, gits: await gitFiles(input.cwd, others), temp, ...(cache && { cache }), ...(account && { account }) })
+  const wall = wallFor({ cwd: input.cwd, configDir, folders: input.folders, tools: await toolFolders({ configDir, appRoots: [appFile('')] }), readOnly: input.write === 'read' || !!input.central, gits: [...await gitFiles(input.cwd, others), ...publicEmailFile().flatMap((p) => [p, real(p)])], temp, ...(cache && { cache }), ...(account && { account }) })
   return wall && { ...wall, denyWrite: [...new Set([...wall.denyWrite, ...await hooksOf([cwd, ...wall.write])])] }
 }
 
