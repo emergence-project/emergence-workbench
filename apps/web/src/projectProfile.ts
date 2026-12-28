@@ -1,6 +1,6 @@
 // 프로젝트 성격 · 분야 · 진행 상태 · 순서 (10/5 시안 "홈", "프로젝트 성격 · 분야"). 화면 이름은 이 파일에서만 정한다
 import type { JournalEntry } from '@rw/core'
-import type { ProjectKind, ProjectState, ResearchListItem } from './api'
+import type { ProjectKind, ProjectState, RepoSync, ResearchListItem } from './api'
 import { t, plural } from './i18n'
 
 export const PROJECT_KIND_LABEL: Record<ProjectKind, string> = { research: t('연구', 'Research'), work: t('업무', 'Work') }
@@ -52,18 +52,27 @@ export function lastWorkMs(entries: Pick<JournalEntry, 'date' | 'time'>[], noteT
   return times.length ? Math.max(...times) : undefined
 }
 
-/** 상태 기호 (홈): 확인 필요(빨간 점) · 업데이트 필요(돌아가는 화살표) · 둘 다(화살표 오른쪽 위 빨간 점) */
-export type AttentionMark = 'check' | 'update' | 'both' | null
-/** "확인 필요"의 내역 (왼쪽 띠의 수와 첫 화면 점의 툴팁): 판단할 맡긴 일(결과 · 완료 조건 제안, 10/7) + 에이전트 고침 + 에이전트가 물은 기록 + 결정을 기다리는 흐름 + 검토할 문서(12/12) */
-export function issueTip(tasks: number, edits = 0, records = 0, problems = 0, reviews = 0): string {
-  const parts = [tasks > 0 && t(`판단할 작업 ${tasks}개`, `${plural(tasks, 'task')} to decide`), edits > 0 && t(`에이전트 고침 ${edits}개`, `${plural(edits, 'agent edit')} to review`), records > 0 && t(`에이전트가 물은 기록 ${records}개`, `${plural(records, 'agent question')} to answer`), problems > 0 && t(`결정할 흐름 ${problems}개`, `${plural(problems, 'flow')} to decide`), reviews > 0 && t(`검토할 문서 ${reviews}개`, `${plural(reviews, 'document')} to review`)].filter(Boolean)
-  return parts.join(' · ') || t('확인할 것 없음', 'Nothing to review')
+/**
+ * 홈의 「받지 못함」 (12/28 사용자 결정): 새 커밋을 앱이 저절로 받을 수 없는 까닭. 받을 수 있거나(다음 간격에 받는다) 받을 것이 없으면 null.
+ * 기본 브랜치가 아닌 폴더는 새 커밋이 없어도 알린다 (저절로 받기 · 기록 올리기가 멈춤, 10/22)
+ */
+export function pullStuck(sync: Pick<RepoSync, 'branch' | 'defaultBranch' | 'ahead' | 'behind' | 'conflicts' | 'conflictCount' | 'canUpdate'> | null): string | null {
+  if (!sync) return null
+  if (sync.defaultBranch) return t(`이 폴더가 ${sync.defaultBranch} 브랜치가 아니라 ${sync.branch} 브랜치에 있어 자동으로 받기와 기록 올리기를 멈췄습니다 (터미널에서 git switch ${sync.defaultBranch})`, `This folder is on the ${sync.branch} branch, not ${sync.defaultBranch}, so automatic pulls and record pushes are paused (run git switch ${sync.defaultBranch} in a terminal)`)
+  if (sync.behind <= 0 || sync.canUpdate) return null
+  const news = t(`GitHub에 새 커밋 ${sync.behind}개`, `${plural(sync.behind, 'new commit')} on GitHub`)
+  if (sync.ahead) return news + t(' · 이 컴퓨터에도 올리지 않은 커밋이 있어 터미널에서 git pull', ' · this computer also has commits that are not pushed, so run git pull in a terminal')
+  if (sync.conflictCount) {
+    const rest = sync.conflictCount - sync.conflicts.length
+    const files = sync.conflicts.join(', ')
+    return news + t(` · 이 컴퓨터의 변경과 겹치는 파일: ${files}${rest > 0 ? ` 외 ${rest}개` : ''} (터미널에서 합치기)`, ` · Files overlapping with changes on this computer: ${files}${rest > 0 ? ` and ${rest} more` : ''} (merge in a terminal)`)
+  }
+  return news
 }
-export function attentionOf(issues: number, behind: number): AttentionMark {
-  if (issues > 0 && behind > 0) return 'both'
-  if (issues > 0) return 'check'
-  if (behind > 0) return 'update'
-  return null
+/** "확인 필요"의 내역 (왼쪽 띠와 홈의 수의 툴팁): 판단할 맡긴 일(결과 · 완료 조건 제안, 10/7) + 검토할 노트(에이전트의 고침 · 제안이 있는 것, 12/28) + 에이전트가 물은 기록 + 결정을 기다리는 흐름 + 검토할 문서(12/12) */
+export function issueTip(tasks: number, edits = 0, records = 0, problems = 0, reviews = 0): string {
+  const parts = [tasks > 0 && t(`판단할 작업 ${tasks}개`, `${plural(tasks, 'task')} to decide`), edits > 0 && t(`검토할 노트 ${edits}개`, `${plural(edits, 'note')} to review`), records > 0 && t(`에이전트가 물은 기록 ${records}개`, `${plural(records, 'agent question')} to answer`), problems > 0 && t(`결정할 흐름 ${problems}개`, `${plural(problems, 'flow')} to decide`), reviews > 0 && t(`검토할 문서 ${reviews}개`, `${plural(reviews, 'document')} to review`)].filter(Boolean)
+  return parts.join(' · ') || t('확인할 것 없음', 'Nothing to review')
 }
 
 /**

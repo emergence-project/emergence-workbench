@@ -1,5 +1,5 @@
 // 어느 화면에서나 오른쪽 사이드바로 에이전트와 대화 (11/16 사용자 "모든 페이지에서 오른쪽 사이드바를 통해서 메인 에이전트 또는 에이전트와 대화").
-// 프로젝트 밖 화면(홈 · 피드백 · 소개 · 설정 …)의 오른쪽 사이드바: 맨 위에 「중앙」, 그 아래 모든 프로젝트의 최근 대화, 아래 입력란은 중앙에게 말한다.
+// 프로젝트 밖 화면(홈 · 피드백 · 소개 · 설정 …)의 오른쪽 사이드바: 맨 위에 찾기와 「중앙」, 그 아래 보는 것과 관련된 대화(없으면 모든 곳의 최근 대화, SideChatList.tsx), 아래 입력란은 중앙에게 말한다.
 // 대화를 누르면 이 사이드바 안에서 연다(페이지를 옮기지 않음). 프로젝트 화면은 원래의 오른쪽 사이드바 에이전트 탭을 쓰고, 그 목록 맨 위에도 「중앙」이 있다
 import { useEffect, useState, type ReactNode } from 'react'
 import { Composer } from './ChatComposer'
@@ -9,8 +9,10 @@ import { kindStart } from '@rw/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, CENTRAL_RID, CLAUDE_START_MODEL, devicesApi, type ChatEffort, type ChatMessageBody } from './api'
 import { readOnlyText, serverSkew } from './DeviceList'
-import { ChatLine, NewChat, PanelChat, rank, useChatList } from './AgentChats'
-import { CENTRAL_PAGE, CentralLine, ChatListError } from './CentralChat'
+import { NewChat, PanelChat, useChatList } from './AgentChats'
+import { CENTRAL_PAGE } from './CentralChat'
+import { SideChatList } from './SideChatList'
+import { firstPlace, RECENT, type Seen } from './sideChats'
 import { agentPanelKey, ANYWHERE, usePanelOpen, usePanelShows } from './agentPanelOpen'
 import { t } from './i18n'
 import { screenLine } from './screenView'
@@ -18,7 +20,7 @@ import { Icon } from './icons'
 import { useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { usePhone } from './phoneLayout'
 import { qk } from './queries'
-import { go } from './router'
+import { go, parseRoute } from './router'
 import { store, str } from './store'
 import { SideResize } from './sideWidth'
 import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './TerminalPane'
@@ -26,11 +28,10 @@ import { IconButton } from './parts/Button'
 export { useTerminalAvailable } from './TerminalPane'
 
 const KEY = agentPanelKey(ANYWHERE)
-/** 사이드바 목록에 보일 최근 대화 수 (나머지는 에이전트 화면에서) */
-const RECENT = 12
 
-/** 프로젝트 밖 화면의 오른쪽 사이드바 에이전트. except = 가운데에 이미 연 대화 (에이전트 화면, 12/27): 같은 대화가 둘이 되지 않게 목록 · 연 대화 · 중앙 줄과 입력란에서 뺀다 */
-export function GlobalAgentPanel({ except, onSaved }: { except?: string; onSaved(m: string): void }) {
+/** 프로젝트 밖 화면의 오른쪽 사이드바 에이전트. except = 가운데에 이미 연 대화 (에이전트 화면, 12/27): 같은 대화가 둘이 되지 않게 목록 · 연 대화 · 중앙 줄과 입력란에서 뺀다.
+ *  seen = 지금 보는 것 (작업물 받은편지함에서 고른 작업물, 12/28): 관련된 대화가 먼저 */
+export function GlobalAgentPanel({ except, seen, onSaved }: { except?: string; seen?: Seen; onSaved(m: string): void }) {
   const [open, setOpenState] = useState<string | null>(() => store.get<string | null>(KEY, null, str))
   const setOpen = (v: string | null) => { setOpenState(v); store.set(KEY, v) }
   usePanelOpen(ANYWHERE, setOpenState)
@@ -47,7 +48,6 @@ export function GlobalAgentPanel({ except, onSaved }: { except?: string; onSaved
       <PanelChat key={current} id={current} onBack={() => setOpen(null)} onDeleted={() => setOpen(null)} onSaved={onSaved} tools={wide(current)} />
     </div>
   )
-  const recent = (list ?? []).filter((c) => !c.archived && c.rid !== CENTRAL_RID && c.id !== except).sort((a, b) => rank(a) - rank(b) || b.updated.localeCompare(a.updated)).slice(0, RECENT)
   return (
     <div className="rs ac-panel" data-ui="에이전트 패널">
       {/* 머리줄은 다른 사이드바와 같은 부품(.rs-head.rs-name, 높이 36px로 왼쪽 사이드바 머리줄 · 탭 바와 같은 선, 11/30) */}
@@ -56,13 +56,8 @@ export function GlobalAgentPanel({ except, onSaved }: { except?: string; onSaved
         {!centralHere && wide(central?.id ?? CENTRAL_PAGE)}
       </div>
       <div className="rs-scroll ac-panel-list">
-        <div className="set-side">
-          <ChatPlaceNote />
-          <ChatListError />
-          {!centralHere && <CentralLine row={central} on={false} onOpen={setOpen} />}
-          {!!recent.length && <div className="ac-sub-h">{t('최근 대화', 'Recent conversations')}</div>}
-          {recent.map((c) => <ChatLine key={c.id} c={c} on={false} onOpen={() => setOpen(c.id)} />)}
-        </div>
+        <ChatPlaceNote />
+        <div className="ac-panel-chats"><SideChatList first={firstPlace(parseRoute(location.hash).page)} limit={RECENT} seen={seen} except={except} onOpen={setOpen} /></div>
       </div>
       {!centralHere && <div className="ac-compose ac-new-dock"><TalkToCentral onOpened={setOpen} /></div>}
     </div>

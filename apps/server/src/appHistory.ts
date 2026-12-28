@@ -197,6 +197,15 @@ export function noteCrash(text: string, chat: string): void {
   if (!text.includes('platform.claude.com')) noteError({ kind: 'chat', title: crashTitle(text), text, chat })
 }
 
+/** Codex 대화를 격리하지 못한 것 (12/28 피드백, codexBox.ts · agentAcp.ts): 화면의 까닭은 「확인하지 못함」 하나라서, 실패한 단계와 오류의 글을 여기에 남긴다. 적기만 하고 던지지 않는다 */
+export function noteUnboxed(step: string, e: unknown, chat?: string): void {
+  try {
+    // 오류 안에 든 JSON 글의 \" 와 \n을 푼다: 풀지 않으면 「"token":"…"」 꼴을 가리지 못한다
+    const why = `${e instanceof Error ? e.message : e}`.replace(/\\+(["n])/g, (_, c) => (c === 'n' ? '\n' : '"')).trim()
+    noteError({ kind: 'chat', title: `Codex isolation, ${step}: ${why}`, text: `Codex isolation, ${step}: ${why}${e instanceof Error && e.stack ? `\n${e.stack.split('\n').filter((l) => /^\s+at /.test(l)).slice(0, 5).join('\n')}` : ''}`, ...(chat && { chat }) })
+  } catch { /* 글로 바꿀 수 없는 값: 적지 못해도 대화는 연다 */ }
+}
+
 /** 저절로 도는 일의 실패. 이어지는 같은 실패는 풀릴 때까지 한 번으로 센다 (scheduler.ts) */
 export function noteJobError(name: string, e: unknown): void {
   const message = e instanceof Error ? e.message : String(e)

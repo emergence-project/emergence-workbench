@@ -23,12 +23,15 @@ import { CentralBoardButton } from './CentralChat'
 import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
 import { DebateEnd, DebateLine, DebateMember } from './Debate'
 import { TRUST_NAME, type Fill } from './ChatComposer'
-import { AttachChip } from './appFiles'
+import { SentAttach } from './appFiles'
 import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
 import { ChatBasic } from './AgentChatInfo'
 import { FreshDialog, freshBlocked, freshTip } from './CentralFresh'
-import { ARCHIVE_LATER, errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
+import { CommentSaidHead } from './CommentSaid'
+import { commentKey } from './commentSpot'
+import { copyChatLink } from './copyChatLink'
+import { ARCHIVE_LATER, CommentTag, errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
 import { ChatMark } from './PlaceMark'
 import { ConfirmCard, ConfirmCardSpot, confirmCardPending } from './AgentConfirmCard'
 import { AcceptCard, AcceptCardSpot, acceptCardPending } from './AgentAcceptCard'
@@ -123,11 +126,11 @@ function SmallEditLine(p: Parameters<typeof EditLine>[0]) {
   return held?.some((s) => s.chat === p.chat.id && s.target.kind === 'note' && s.target.file === p.it.file) ? <EditLine {...p} /> : null
 }
 
-function AttachChips({ attach, images, names }: { attach?: Attach[]; images?: number; names?: string[] }) { // 그림은 파일 이름으로 (11/20: 「그림 1」이 이름처럼 읽혔다), 이름 없던 지시는 장수로
+function AttachChips({ chat, attach, images, names }: { chat: string; attach?: Attach[]; images?: number; names?: string[] }) { // 그림은 파일 이름으로 (11/20: 「그림 1」이 이름처럼 읽혔다), 이름 없던 지시는 장수로
   if (!attach?.length && !images) return null
   return (
     <div className="ac-chips">
-      {attach?.map((a, i) => <AttachChip key={i} a={a} />)}
+      {attach?.map((a, i) => <SentAttach key={i} a={a} chat={chat} />)}
       {names?.length ? names.map((n, i) => <Tag key={`i${i}`} title={n}>{t('그림', 'Image')} · {n || i + 1}</Tag>) : !!images && <Tag>{t(`그림 ${images}장`, `${images} image${images > 1 ? 's' : ''}`)}</Tag>}
     </div>
   )
@@ -136,8 +139,12 @@ function AttachChips({ attach, images, names }: { attach?: Attach[]; images?: nu
 type ResultItem = Extract<ChatItem, { kind: 'result' }>
 /** 차례 끝 줄의 툴팁: 컨텍스트 · 처리한 토큰 · 비용 */
 export const resultTip = (it: ResultItem) => [it.context && t('지금 에이전트가 들고 있는 앞 내용의 크기 / 압축 창 (끝의 버퍼에 닿으면 앞 내용을 압축합니다)', 'Earlier conversation the agent holds / the compaction window (earlier turns are compacted when it reaches the buffer at the end)'), it.tokens && t(`이번 차례에 처리한 토큰 ${tokensName(it.tokens.in + it.tokens.out)} (요청마다 앞 내용을 다시 읽은 몫까지 더한 값)`, `Tokens processed this turn ${tokensName(it.tokens.in + it.tokens.out)} (counts the earlier conversation re-read on every request)`), it.spent !== undefined ? costName(it.spent) : it.cost && costName(it.cost)].filter(Boolean).join('\n') || undefined
-/** 차례 끝 줄의 글: ✓ 이번 차례 끝 · 시간 · 컨텍스트. bare = 답 말풍선 아래 줄이라 ✓ 없이 (12/2 시안 E) */
-export const resultLine = (it: ResultItem, bare = false) => `${it.ok ? `${bare ? '' : '✓ '}${t('이번 차례 끝', 'Turn done')}` : t('이번 차례 실패', 'Turn failed')}${it.seconds !== undefined ? ` · ${secondsName(it.seconds)}` : ''}${it.context ? ` · ${t('컨텍스트', 'Context')} ${contextName(it.context, it.breakdown)}` : it.tokens ? ` · ${t('토큰', 'Tokens')} ${tokensName(it.tokens.in + it.tokens.out)}` : ''}`
+/** 차례 끝 줄의 글: ✓ 이번 차례 끝 · 시간 · 컨텍스트. bare = 답 말풍선 아래 정보 줄이라 잘 끝난 차례는 시간 · 컨텍스트만 (12/28) */
+export const resultLine = (it: ResultItem, bare = false) => {
+  const facts = [it.seconds !== undefined && secondsName(it.seconds), it.context ? `${t('컨텍스트', 'Context')} ${contextName(it.context, it.breakdown)}` : it.tokens && `${t('토큰', 'Tokens')} ${tokensName(it.tokens.in + it.tokens.out)}`]
+  const end = !it.ok ? t('이번 차례 실패', 'Turn failed') : !bare && `✓ ${t('이번 차례 끝', 'Turn done')}`
+  return [end, ...facts].filter(Boolean).join(' · ')
+}
 
 /** 끊긴 명령 한 줄의 글: 대화 줄과 끊긴 차례의 안내 말풍선(AgentStopped.tsx)이 함께 쓴다 */
 export function CutCommand({ it }: { it: Extract<ChatItem, { kind: 'interrupted' }> }) {
@@ -152,17 +159,22 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
       // 중앙이 전한 말 (11/30 사용자 결정 시안 C-B-B 1절): 내 말풍선과 같은 부품을 왼쪽에, 머리 「중앙이 전함 · 시각」. 되돌리기는 없다
       <li className="ac-relayed" data-ui={it.from ? '다른 대화가 전함' : '중앙이 전함'} title={when}>
         <div className="ac-relay-head">{it.from ? <TalkHead from={it.from} at={it.at} /> : <>{t('중앙이 전함', 'Relayed by Central')} · {hm(it.at)}</>}</div>
-        <div className="ac-me relayed"><MemoText text={it.text} /><AttachChips attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></div>
+        <div className="ac-me relayed"><MemoText text={it.text} /><AttachChips chat={chat.id} attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></div>
       </li>
-    ) : (
-      <li className="ac-me" data-ui="내 지시" title={when}>
+    ) : (() => {
+      const said = <>
         <MemoText text={it.text} />
-        <AttachChips attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} />
+        <AttachChips chat={chat.id} attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} />
         {it.point && onRewind && !isLive(chat.state) && (
           <IconButton sm muted className="ac-rewind" data-ui="여기로 되돌리기" data-tip={t('여기로 되돌리기', 'Rewind to here')} aria-label={t('여기로 되돌리기', 'Rewind to here')} onClick={() => onRewind(it.point!)}>{Icon.revert}</IconButton>
         )}
-      </li>
-    )
+      </>
+      // 「수정 검토」의 댓글로 온 말 (12/28 시안 comment-receiver-3): 말풍선 위에 어느 노트의 댓글인지와 돌아가는 링크, 안에 그 문단
+      return it.comment ? <li className="ac-said" data-ui="댓글로 온 말" data-comment={commentKey(it.comment)} title={when}>
+        <CommentSaidHead mark={it.comment} at={it.at} />
+        <div className="ac-me">{it.comment.quote && <div className="kcard-quote"><MemoText text={it.comment.quote} /></div>}{said}</div>
+      </li> : <li className="ac-me" data-ui="내 지시" title={when}>{said}</li>
+    })()
     case 'text': return <li className={`ac-text${it.sub ? ' sub' : ''}`} data-ui="에이전트 글" data-at={it.sub ? undefined : it.at} title={when}>{who && <HostWho votes={who} />}{it.sub && <span className="muted ac-hint">{t('하위 에이전트', 'Subagent')}</span>}<MemoText text={it.text} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></li>
     // 답할 카드는 입력란 위(AgentAskDock.tsx)에서 답하고, 이 자리에는 한 줄만 (11/30 시안 2절 안 A)
     case 'ask': return docked && askPending(it) ? <AskSpot it={it} /> : it.questions ? <QuestionCard chat={chat} it={it} onError={onError} /> : it.mockup ? <MockupCard chat={chat} it={it} onError={onError} /> : it.plan !== undefined ? <PlanCard chat={chat} it={it} onError={onError} /> : <AskCard chat={chat} it={it} onError={onError} />
@@ -276,6 +288,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
           {!compact && <ChatMark rid={chat.rid} projects={projects} />}
           {renaming ? <TitleInput value={chat.title} onDone={(v) => { setRenaming(false); if (v !== null) void actions.rename(v) }} />
             : <div className="ac-title" title={chat.title}>{chat.title}</div>}
+          {chat.comment && !renaming && <CommentTag />}
           {/* 맡은 명세, 없으면 PR (명세 133). 좁은 패널에서는 ⓘ의 기본정보에 */}
           {!compact && !renaming && <WorkLink c={chat} className="ac-title-link" />}
         </div>
@@ -308,6 +321,7 @@ function HeadMore({ chat, live, onRename, onArchive, onArchiveLater, onFresh, on
   const archived = !!chat.archived, main = !!chat.main, central = chat.rid === CENTRAL_RID || main || !!chat.oldMain, blocked = freshBlocked(chat)
   return <MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={[
     { label: t('제목 바꾸기', 'Rename'), ui: '대화 제목 바꾸기', onClick: onRename },
+    { label: t('링크 복사', 'Copy link'), ui: '대화 링크 복사', onClick: () => void copyChatLink(chat) },
     ...onRecord ? [{ label: t('기록으로 남기기', 'Keep as a record'), ui: '기록으로 남기기', onClick: onRecord }] : [],
     ...central
       ? archived ? [] : [{ label: t('새로 시작', 'Start fresh'), ui: main ? '주 대화 새로 시작 메뉴' : '중앙 새로 시작 메뉴', disabled: !!blocked, tip: blocked ?? freshTip(chat), onClick: onFresh }]

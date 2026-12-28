@@ -100,6 +100,36 @@ describe('프로젝트 정보 제안 카드', () => {
     expect(told).toEqual([true, false])
   })
 
+  it('고유 폴더를 제안할 수 있고, 형식 점검이 막는 줄은 거절한다. 저장은 사용자가 누른 화면의 길로만 된다 (12/28)', async () => {
+    const s = await setup(), next = ['biz-space — 사업 자료', 'talks — 발표']
+    for (const folders of [['docs — 표준'], ['a/b — 하위'], ['.git — 숨김'], ['talks — 하나', 'talks — 둘']]) expect((await s.ask({ folders })).statusCode, folders.join()).toBe(400)
+    expect((await s.ask({ folders: next.map((x) => ` ${x} `) })).statusCode).toBe(200)
+    expect((await s.cards())[0]).toMatchObject({ now: { folders: [] }, next: { folders: next } })
+    expect((await s.saved()).research.folders).toBeUndefined()
+    const hash = (await s.app.inject({ method: 'GET', url: `/api/researches/${s.rid}/project` })).json().hash as string
+    const saved = await s.app.inject({ method: 'PATCH', url: `/api/researches/${s.rid}/info`, payload: { folders: next, baseHash: hash } })
+    expect(saved.statusCode, saved.body).toBe(200)
+    expect((await s.saved()).research.folders).toEqual(next)
+  })
+
+  it('의견을 함께 보내면 답과 함께 바로 에이전트에게 간다. 의견만이면 바뀌는 것 없이 카드가 닫힌다 (12/28)', async () => {
+    const s = await setup(), before = await s.saved()
+    const a = (await s.ask({ question: '새 설명' })).json().card
+    expect((await s.answer({ card: a, answer: 'say' })).statusCode).toBe(400)
+    expect((await s.answer({ card: a, answer: 'say', note: '몰래' }, { 'x-rw-agent': 'claude-code' })).statusCode).toBe(403)
+    let n = seen.length
+    expect((await s.answer({ card: a, answer: 'say', note: '더 짧게' })).statusCode).toBe(200)
+    expect((await s.cards())[0]).toMatchObject({ answer: 'said', note: '더 짧게' })
+    expect(await s.saved()).toEqual(before)
+    await vi.waitFor(() => expect(seen).toHaveLength(n + 1)); await s.idle()
+    for (const x of ['sent a comment instead', '더 짧게']) expect(JSON.stringify(seen[n])).toContain(x)
+    const b = (await s.ask({ question: '짧은 설명' })).json().card
+    n = seen.length
+    await s.answer({ card: b, answer: 'drop', note: '지금이 낫습니다' })
+    await vi.waitFor(() => expect(seen).toHaveLength(n + 1))
+    for (const x of ['chose not to change it', '지금이 낫습니다']) expect(JSON.stringify(seen[n])).toContain(x)
+  })
+
   it('중앙 대화는 이 카드를 열지 못한다', async () => {
     const s = await setup()
     const central = (await s.app.inject({ method: 'POST', url: '/api/agent-central/messages', payload: { text: '안녕' } })).json().chat.id

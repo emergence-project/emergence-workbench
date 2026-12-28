@@ -25,6 +25,8 @@ import { DocsHome } from './DocsHome'
 import { atTime } from './docTime'
 import { AskPage, StatusPage, TodoPage } from './StatusPages'
 import { HistoryPage } from './HistoryPage'
+import { LIBRARY_VIEW } from '../LibraryDocs'
+import { LibraryDocPage } from './LibraryDocPage'
 import { ABOUT_TAB, attachments, GUIDES_TAB, HISTORY_TAB, HOME_TAB, matches, notesByMonth, sortSpecs, splitSpecs, STATUS_TAB, type AboutEntry, type DocCard, type DocsModel, type SpecRow, type SpecSort } from './model'
 import { docText, readVision, type Vision } from './text'
 import { askEdit } from './drafts'
@@ -55,8 +57,13 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
   const elsewhere = view === GUIDES_TAB && !!query.data && !model.admin
   useEffect(() => { const at = elsewhere && aboutPlaceOf(GUIDES_ABOUT); if (at) location.replace(href({ page: 'about', part: at.part, anchor: at.anchor })) }, [elsewhere])
   if (view === 'ask' && route.id) return <AskPage model={model} id={route.id} />
+  if (view === LIBRARY_VIEW) return <LibraryDocPage file={route.id} onSaved={onSaved} />
   if (view === 'todo') return <TodoPage model={model} id={route.id} />
-  if (view === 'doc' && route.id) return <DocView key={`${route.id}\0${route.from ?? ''}`} model={model} path={route.id} from={route.from} at={route.at} rightOpen={rightOpen} onSaved={onSaved} />
+  if (view === 'doc' && route.id) {
+    // 「맡은 명세」 같은 링크는 경로만 안다: main에 없는 글이면 그 초안을 연다 (12/28 피드백: 명세가 사라진 것처럼 보였다)
+    const from = route.from ?? model.draftAt(route.id)
+    return <DocView key={`${route.id}\0${from ?? ''}`} model={model} path={route.id} from={from} at={route.at} list={query} rightOpen={rightOpen} onSaved={onSaved} />
+  }
   // 글 하나인 탭(결정 기록)은 그 글을 바로 연다: 연필과 정보가 다른 글과 같은 자리에 있다
   const only = route.id ? undefined : model.raw(view)?.file
   if (only) return <DocView key={only} model={model} path={only} rightOpen={rightOpen} onSaved={onSaved} />

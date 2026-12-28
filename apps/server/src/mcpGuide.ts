@@ -7,10 +7,11 @@ import type { Text } from './mcp.js'
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 
 /** 그 대화가 제안하는 글. path = 도구가 받는 file의 설명 (중앙은 공통 규칙 하나라 받지 않는다) */
-interface What { text: string; read: string; path?: string }
+interface What { text: string; read: string; path?: string; replaces?: true }
 const PROJECT: What = {
-  text: 'the guidance files of this project: AGENTS.md, CLAUDE.md or workbench/rules/<name>.md. Other projects and the common rules are refused. Use this instead of editing the file',
-  read: 'Read the file first and copy each old text exactly.', path: 'AGENTS.md, CLAUDE.md or workbench/rules/<name>.md',
+  text: 'the guidance files of this project (AGENTS.md, CLAUDE.md or workbench/rules/<name>.md), or a new decision of the user (workbench/decisions/<YYYY-MM-DD-name>.md) or a new rule. Other projects and the common rules are refused. Use this instead of editing or creating the file',
+  read: 'Read the file first and copy each old text exactly. For a new file send one edit with an empty old and the whole text in new: it starts with "# Title" and has no front matter (the app writes status: accepted). An existing decision is not edited: propose a new one with replaces.',
+  path: 'AGENTS.md, CLAUDE.md, workbench/rules/<name>.md, or a new workbench/decisions/<YYYY-MM-DD-name>.md. Names: lowercase letters, digits, hyphens', replaces: true,
 }
 const CENTRAL: What = {
   text: `the common rules of every research project (file: "${COMMON_GUIDE}"). Guidance of one project is refused: hand that to the project with project_send. Use this instead of editing the file`,
@@ -34,11 +35,12 @@ export function registerGuideFor(server: McpServer, post: (url: string, payload:
 function registerGuideTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, what: What, chat?: string): void {
   server.registerTool('guide_propose', {
     title: 'Propose a guidance change',
-    description: `Propose a change to ${what.text}. It changes nothing: it opens a card in this conversation that shows the changed lines, and only the user's approval writes them. ${what.read} A locked file can be proposed too; the lock stays. If the file changes before the user answers, nothing is written and you are told.`,
+    description: `Propose a change to ${what.text}. It changes nothing: it opens a card in this conversation that shows the changed lines, and only the user's approval writes them. The user can edit your text on the card or send a comment back; you are told what went in. ${what.read} A locked file can be proposed too; the lock stays. If the file changes before the user answers, nothing is written and you are told.`,
     inputSchema: {
       ...(what.path && { file: GuideCardAskBody.shape.file.describe(what.path) }),
       edits: GuideCardAskBody.shape.edits.describe('Changes in order. old = text that appears exactly once in the file (without the front matter), new = its replacement. An empty old adds new at the end of the file'),
       why: GuideCardAskBody.shape.why.describe('One line on why, in the user\'s language'),
+      ...(what.replaces && { replaces: GuideCardAskBody.shape.replaces.describe('Only for a new decision that reverses an old one: path of the old decision. On approval its status becomes superseded') }),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   }, async (a) => {

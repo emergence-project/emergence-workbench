@@ -2,7 +2,7 @@ import type { CommentEntry, RecordFile } from './api/comments'
 import type { Route } from './router'
 import type { Tab } from './Workspace'
 import type { RecordFilter } from './recordLabels'
-import { hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, localDate, todoDue } from '@rw/core'
+import { endedUnanswered, hasMemoAnswer,hasNewAnswer, isAgentMemo, isDoneRecord, isTalkKind, isUserTurnRecord, localDate, todoDue, writtenAnswers } from '@rw/core'
 import { monthDay, recordDay } from './format'
 
 /** 오른쪽 기록 패널의 필터: 전체와 기록 종류 */
@@ -16,7 +16,7 @@ export { USER_ANSWER_BY }
  * isTalkKind: 에이전트가 하거나 답하는 종류(이어 쓰기가 있다). isUserTurnRecord: 사용자 차례. 목록의 「내 차례 n」 · 맨 위 정렬 · 레일과 사이드바의 주황 수가 쓴다.
  * hasNewAnswer: 닫기 전까지 점 (12/1). isDoneRecord: 완료(끝냄, 에이전트가 물은 것에 답함). 답했으면 「완료 n」으로 접는다 (11/23 시안 코멘트)
  */
-export { hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord }
+export { endedUnanswered, hasMemoAnswer,hasNewAnswer, isAgentMemo, isDoneRecord, isTalkKind, isUserTurnRecord }
 /** 에이전트가 물어 내 답을 기다리는 기록 (10/15): 에이전트가 쓴(by) 질문 · 지시가 대기. 카드 상단줄의 차례 점은 이것에만 붙는다 */
 export const isAgentAskTurn = (c: Pick<CommentEntry, 'kind' | 'by' | 'state'>) => isTalkKind(c.kind) && Boolean(c.by) && c.state === '대기'
 export const filterRecords = (items: CommentEntry[], filter: PanelFilter) => items.filter((c) => c.kind !== '하이라이트' && (filter === '전체' || recordKind(c) === filter))
@@ -121,9 +121,14 @@ export function answerConclusion(body: string): string {
   const end = firstSentenceEnd(line)
   return end < 0 ? line : line.slice(0, end)
 }
-/** 접힌 카드에 보일 에이전트의 마지막 답 (12/26 「결론 한 줄, 과정은 접기」). 할 일은 그 할 일에 대해 물은 질문의 답까지 본다. count = 사람과 에이전트가 쓴 답의 수 */
+/** 할 일 카드 안에만 있는 질문 · 지시: 차례와 상관없이 모두. 에이전트가 물어 내 차례인 것은 따로 카드가 있어 뺀다 */
+export const talksInTodo = (comments: CommentEntry[], c: CommentEntry): CommentEntry[] =>
+  c.kind === '할 일' ? comments.filter((x) => x.todo === c.id && !(x.by && isUserTurnRecord(x))) : []
+/** 접힌 기록에 세어 보일 답. 할 일은 그 할 일에 대해 물은 질문의 답까지 본다. 작은 카드와 한 줄 기록이 같이 쓴다 (12/28) */
+export const shownAnswers = (comments: CommentEntry[], c: CommentEntry) => [c, ...talksInTodo(comments, c)].flatMap((x) => writtenAnswers(x))
+/** 접힌 카드에 보일 에이전트의 마지막 답 (12/26 「결론 한 줄, 과정은 접기」). count = 사람과 에이전트가 쓴 답의 수 */
 export function lastConclusion(comments: CommentEntry[], c: CommentEntry): { by: string; text: string; count: number } | null {
-  const said = [c, ...comments.filter((x) => c.kind === '할 일' && x.todo === c.id && !(x.by && isUserTurnRecord(x)))].flatMap((x) => x.answers).filter((a) => a.by !== '앱')
+  const said = shownAnswers(comments, c)
   const last = said.filter((a) => a.by !== USER_ANSWER_BY).reduce<(typeof said)[number] | null>((best, a) => !best || a.at >= best.at ? a : best, null)
   return last && { by: last.by, text: answerConclusion(last.body), count: said.length }
 }

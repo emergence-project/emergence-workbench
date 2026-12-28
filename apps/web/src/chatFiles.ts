@@ -1,6 +1,7 @@
 import { CHAT_FILE_MAX, CHAT_FILES_MAX } from '@rw/core/contract/agentChats'
 import { agentChatsApi, type Attach } from './api'
 import type { UploadTo } from './api/agentChats'
+import { uploadCrop } from './attachCrop'
 import { imageType } from './chatDrop'
 import { fileSize } from './fileSize'
 import { t } from './i18n'
@@ -54,10 +55,11 @@ const sent = new WeakMap<Attach, Promise<string>>()
 /**
  * 보내기 직전: 아직 올리지 않은 파일을 올리고 ref를 서버가 준 것으로 바꾼다.
  * 전에 올린 파일은 지금 받을 컴퓨터에 그대로 있을 때만 다시 쓴다: 그사이 받을 컴퓨터가 바뀌었거나 서버가 지웠으면 새로 올린다
+ * 댓글로 고른 영역의 그림도 여기서 함께 올린다 (attachCrop.ts)
  */
 export const uploadFiles = (attach: Attach[], to: UploadTo = {}): Promise<Attach[]> => Promise.all(attach.map(async (a) => {
   const f = held.get(a)
-  if (!f) return a
+  if (!f) return uploadCrop(a, to)
   const before = await sent.get(a)?.catch(() => undefined)
   if (before && await agentChatsApi.uploaded(before, to).catch(() => false)) return { ...a, ref: before }
   const up = agentChatsApi.upload(f, to).then((r) => r.ref)

@@ -1,4 +1,4 @@
-import type { EditBundle, EditHunk, EditReview, EditSuggestion, EditTarget } from './api'
+import type { EditBundle, EditHunk, EditReview, EditReviewRow, EditSuggestion, EditTarget } from './api'
 import { hunkKeys } from './hunkEdit'
 
 /**
@@ -91,6 +91,23 @@ export function nextOf(flat: readonly { id: string }[], gone: readonly string[])
 
 /** 정할 것의 수: 제안마다 하나 (12/27, 그 전에는 고침은 묶음마다 하나) */
 export const countOf = (suggestions: readonly unknown[], rows: readonly { changes: number }[]): number => suggestions.length + rows.reduce((n, r) => n + r.changes, 0)
+
+/** 왼쪽 「수정 검토」 화면의 노트 하나 (12/28): rows = 이미 들어간 고침의 목록 줄, held = 아직 넣지 않은 제안, count = 정할 제안의 수 */
+export interface NoteToReview { key: string; title: string; target: EditTarget; rows: EditReviewRow[]; held: EditSuggestion[]; count: number }
+
+/** 들어간 고침과 기다리는 제안을 노트마다 모은다 (서버가 준 차례, 제안만 있는 노트는 뒤에) */
+export function notesOf(list: { reviews: readonly EditReviewRow[]; suggestions: readonly EditSuggestion[] }): NoteToReview[] {
+  const out = new Map<string, NoteToReview>()
+  const at = ({ key, title, target }: Pick<NoteToReview, 'key' | 'title' | 'target'>) => {
+    const n = out.get(key) ?? { key, title, target, rows: [], held: [], count: 0 }
+    out.set(key, n)
+    return n
+  }
+  for (const r of list.reviews) at(r).rows.push(r)
+  for (const s of list.suggestions) at(s).held.push(s)
+  for (const n of out.values()) n.count = countOf(n.held, n.rows)
+  return [...out.values()]
+}
 
 /** 아직 넣지 않은 제안에 고쳐 쓰던 글을 쥘 때의 이름과 꼴 (hunkEdit.ts는 검토 하나와 그 변경사항으로 쥔다) */
 export const heldKey = (s: Pick<EditSuggestion, 'id'>) => `held:${s.id}`

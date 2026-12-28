@@ -1,6 +1,6 @@
 /**
  * 프로젝트 정보 제안 카드 「프로젝트 정보를 바꿀까요?」 (12/23 피드백 09:12, 사용자 승인 시안 project-edit-propose, 서버 agentInfoCard.ts).
- * 프로젝트 대화가 project_info_propose로 연다. 바꿀 칸을 「변경 전 | 변경 후」로 보인다(ChangeBox.tsx, 12/26): 1 바꾸기 · 2 수정 · 3 바꾸지 않기. 에이전트와 중앙은 답하지 못한다.
+ * 프로젝트 대화가 project_info_propose로 연다. 바꿀 칸을 「변경 전 | 변경 후」로 보인다(ChangeBox.tsx, 12/26): 1 바꾸기 · 2 수정 · 3 바꾸지 않기 · 4 의견 쓰기(12/28, AgentOpinion.tsx). 에이전트와 중앙은 답하지 못한다.
  * 저장은 누른 뒤 이 화면이 프로젝트 수정 창과 같은 길로 한다(infoCard.ts). 카드가 열린 뒤 다른 곳에서 바뀐 칸이 있으면 쓰지 않고 카드에 알린다.
  */
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -8,8 +8,9 @@ import { createPortal } from 'react-dom'
 import type { InfoCard as InfoCardItem, InfoPatch } from '@rw/core/contract/projectInfoCard'
 import { infoFieldsOf, infoLeft, infoMoved, type InfoField } from '@rw/core/contract/projectInfoValues'
 import { agentChatsApi, api, type Chat, type ChatItem, type ResearchListItem, type ResearchSummary } from './api'
-import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
+import { ASK_FOCUS, AskFrame, askScope, Choices } from './AgentAskFrame'
 import { AskHead, AskWhy } from './AgentAskParts'
+import { useOpinion } from './AgentOpinion'
 import { cardFigurePreview } from './cardImageReference'
 import { Changed, ChangeBox, useProposal } from './ChangeBox'
 import { PROJECT_COLOR_LABEL, projectColor } from './format'
@@ -53,6 +54,7 @@ function value(p: InfoPatch, f: InfoField): ReactNode {
     case 'image': return p.image ? cardFigurePreview(p.image)?.name ?? p.image.split('/').pop() : none()
     case 'color': return p.color ? PROJECT_COLOR_LABEL[p.color] : t('자동', 'Auto')
     case 'question': return p.question
+    case 'folders': return p.folders?.length ? <span className="ac-info-lines">{p.folders.map((x) => <span key={x}>{x}</span>)}</span> : none()
   }
 }
 
@@ -70,7 +72,11 @@ function Pane({ it, v }: { it: InfoCardItem; v: InfoPatch }) {
 interface Editing { summary: ResearchSummary; listed: ResearchListItem; all: ResearchListItem[]; note?: string }
 
 export function InfoCard({ chat, it, onError, dock, pager }: { chat: Chat; it: InfoCardItem; onError(m: string): void; dock?: boolean; pager?: ReactNode }) {
-  const { client, busy, warn, setWarn, run, tell } = useProposal(chat, it.id, (answer, edited) => agentChatsApi.infoCard(chat.id, it.id, answer, edited), onError)
+  const { client, busy, warn, setWarn, run, tell } = useProposal<'changed' | 'drop' | 'say'>(chat, it.id, (answer, edited, note) => agentChatsApi.infoCard(chat.id, it.id, answer, edited, note), onError)
+  const opinion = useOpinion({
+    scope: askScope(chat.id, it.id), busy, send: (note) => run(() => tell('say', false, note)),
+    hint: t('↑는 의견만 보냅니다. 프로젝트 정보는 그대로이고 에이전트가 다시 제안합니다. 바꾸기나 바꾸지 않기를 누르면 의견도 함께 갑니다.', '↑ sends only the comment. The project info stays the same and the agent proposes again. Change or Do not change sends the comment with it.'),
+  })
   const [editing, setEditing] = useState<Editing | null>(null)
   const saved = useRef(false)
   // 수정 창이 rapi가 바뀔 때마다 다시 읽으므로 한 번만 만든다
@@ -87,7 +93,7 @@ export function InfoCard({ chat, it, onError, dock, pager }: { chat: Chat; it: I
       const moved = await applyInfo(it, store)
       if (moved.length) { setWarn(t(`${movedText(moved)}. 덮어쓰지 않았습니다. 「수정」에서 확인하고 저장해 주세요`, `${movedText(moved)}. Nothing was overwritten. Check it in Edit and save`)); return }
     } finally { refresh() } // 한쪽만 저장된 채 멈춰도 화면은 새 값으로
-    await tell('changed')
+    await tell('changed', false, opinion.note)
   })
   /** 「수정」: 프로젝트 수정 창을 제안한 값으로 채워 연다 */
   const edit = () => run(async () => {
@@ -103,12 +109,12 @@ export function InfoCard({ chat, it, onError, dock, pager }: { chat: Chat; it: I
     setEditing(null)
     if (!saved.current) return
     refresh()
-    run(async () => { const { cur } = await readInfo(store); await tell('changed', infoFieldsOf(infoLeft(it.next, cur)).length > 0) })
+    run(async () => { const { cur } = await readInfo(store); await tell('changed', infoFieldsOf(infoLeft(it.next, cur)).length > 0, opinion.note) })
   }
 
   if (it.answer) {
     return <AskFrame dock={dock} kind="permit" done ui="프로젝트 정보 카드" className="ac-fbcard" top={<>
-      <CardLabel>{it.answer === 'changed' ? (it.edited ? t('고쳐서 프로젝트 정보를 바꿈', 'Edited and changed the project info') : t('프로젝트 정보를 바꿈', 'Changed the project info')) : it.answer === 'withdrawn' ? t('새 카드로 바뀜', 'Replaced by a newer card') : t('프로젝트 정보를 바꾸지 않음', 'Did not change the project info')}</CardLabel>
+      <CardLabel>{it.answer === 'changed' ? (it.edited ? t('고쳐서 프로젝트 정보를 바꿈', 'Edited and changed the project info') : t('프로젝트 정보를 바꿈', 'Changed the project info')) : it.answer === 'withdrawn' ? t('새 카드로 바뀜', 'Replaced by a newer card') : it.answer === 'said' ? t('의견을 보냄', 'Sent a comment') : t('프로젝트 정보를 바꾸지 않음', 'Did not change the project info')}</CardLabel>
       <a className="kcard-m" data-ui="바꾼 프로젝트 보기" title={it.why} href={href({ page: 'overview', rid: it.rid })}>{it.project} · {names(it)}</a>
     </>} />
   }
@@ -117,11 +123,13 @@ export function InfoCard({ chat, it, onError, dock, pager }: { chat: Chat; it: I
       <AskWhy>{it.why}</AskWhy>
       <ChangeBox label={`${t('홈', 'Home')} › ${it.project}`} ui="바꿀 프로젝트 정보" before={<Pane it={it} v={it.now} />} after={<Pane it={it} v={it.next} />} />
       {warn && <p className="error-text ac-info-warn" role="alert" data-ui="프로젝트 정보 카드 알림">{warn}</p>}
+      {opinion.box}
       <Choices busy={busy}
         choices={[
           { label: t('바꾸기', 'Change'), ui: '프로젝트 정보 바꾸기 버튼', run: change },
           { label: t('수정', 'Edit'), ui: '프로젝트 정보 수정하기 버튼', left: true, run: edit },
-          { label: t('바꾸지 않기', 'Do not change'), ui: '프로젝트 정보 바꾸지 않기 버튼', run: () => run(() => tell('drop')) },
+          { label: t('바꾸지 않기', 'Do not change'), ui: '프로젝트 정보 바꾸지 않기 버튼', run: () => run(() => tell('drop', false, opinion.note)) },
+          opinion.choice,
         ]} />
       {/* 카드는 떠 있는 상자 안이라 창은 body에 (위치가 카드에 묶이지 않게) */}
       {editing && createPortal(

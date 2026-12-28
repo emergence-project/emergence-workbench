@@ -19,13 +19,22 @@
 .pill-bar.flat { max-width: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
 .pill-bar.flat .pill-btn { border-radius: var(--r-sm); }
 .pill-bar.flat .pill-btn svg { width: 16px; height: 16px; }
+/* 머리줄 안의 막대 자리 (parts/HeadBar.tsx, 12/28): 들어가면 이름과 같은 줄(bar-in), 아니면 선으로 나뉜 둘째 줄(bar-low). 둘째 줄은 머리줄 아래에 붙여, 첫 줄이 줄어드는 차례는 그대로다 */
+.head-bar { flex: none; display: flex; align-items: center; min-width: 0; }
+.head-bar:not(:has(.pill-group)) { display: none; }
+.bar-low { --bar-row: calc(var(--input-h) + 2 * var(--sp-1)); position: relative; }
+.pane-head.bar-low { height: calc(var(--head-h) + var(--bar-row)); padding-bottom: var(--bar-row); }
+.bar-low > .head-bar { position: absolute; inset: auto 0 0; height: var(--bar-row); padding: 0 var(--sp-2); border-top: 1px solid var(--line); }
+.bar-low > .head-bar > .pill-bar { flex: 0 1 auto; min-width: 0; }
 .pill-size { min-width: 28px; text-align: center; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .pill-colors { gap: var(--sp-2); padding: 0 var(--sp-1); }
 .pill-color { flex: none; width: var(--fs-lg); height: var(--fs-lg); padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; cursor: pointer; }
 .pill-color[aria-pressed="true"], .pill-color:focus-visible { outline: 2px solid var(--focus-line); outline-offset: 2px; }
 .pill-color:disabled { opacity: .4; cursor: default; }
 /* 폰: 확대는 두 손가락으로 */
-@media (max-width: 600px) { .pill-zoom { display: none; } .pill-zoom:first-child + .pill-group { margin-left: 0; padding-left: 0; border-left: 0; } }
+@media (max-width: 600px) { .pill-zoom { display: none; } .pill-zoom:first-child + .pill-group { margin-left: 0; padding-left: 0; border-left: 0; }
+  /* 확대 단추가 빠지면 남는 것이 없는 막대는 두지 않는다 */
+  .head-bar:has(> .pill-bar > .pill-zoom:only-child) { display: none; } }
 
 /* 댓글 칸: 고른 곳 옆에 뜬다 */
 .menu.view-comment { width: min(320px, calc(100vw - 2 * var(--sp-2))); display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); }
@@ -39,8 +48,8 @@
 .menu.pick-box .record-paint-pick > .record-swatch { width: var(--fs-md); height: var(--fs-md); padding: 0; border-radius: 50%; }
 .menu.pick-box .record-colors .record-swatch { width: var(--fs-lg); height: var(--fs-lg); padding: 0; border-radius: 50%; }
 .menu.pick-box .record-paint-pop { bottom: auto; top: calc(100% + var(--sp-1)); }
-.menu.pick-box .ac-pop-btn.pill { min-width: 0; padding: 0 var(--sp-2) 0 var(--sp-1); border-radius: var(--r-pill); font-size: var(--fs-xs); }
-.menu.pick-box .fbp-compose-line { padding-bottom: var(--sp-1); }
+:is(.menu.pick-box, .rvp-reply) .ac-pop-btn.pill { min-width: 0; padding: 0 var(--sp-2) 0 var(--sp-1); border-radius: var(--r-pill); font-size: var(--fs-xs); }
+:is(.menu.pick-box, .rvp-reply) .fbp-compose-line { padding-bottom: var(--sp-1); }
 /* 받을 대화 고르기 */
 .pick-chats { width: min(300px, calc(100vw - 4 * var(--sp-2))); max-height: 280px; overflow-y: auto; }
 .pick-chat-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

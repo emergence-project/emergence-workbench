@@ -68,14 +68,32 @@ img.rv-del, canvas.rv-del { outline-color: var(--paint-pink); }
 .rvp-item :is(.rvp-say, .kcard-thread) .name-tag { color: var(--text); font-weight: var(--fw-medium); }
 .rvp-item :is(.rvp-say, .kcard-thread) :is(p, .memo-text) { margin: 0; }
 .rvp-reply { cursor: default; }
-.rvp-reply > .kcard-thread-head { height: 9px; }
+/* 답글 입력란도 상자라 「ㄴ」이 상자 왼쪽 변까지 닿는다 (12/28) */
+.rvp-reply > .kcard-thread-head { height: 0; }
+.kcard-thread > .kcard-thread-say.rvp-reply::before { width: var(--sp-4); height: 18px; }
 .rvp-fail { margin: var(--sp-1) var(--sp-2); }
 .ns-sent { margin: var(--sp-1) 0 0; }
 .ns-empty { margin: var(--sp-2); }
 
-/* 판단 카드 (SuggestionReview.tsx: 수정 검토 화면 · 에이전트 대화). 카드 틀은 .kcard(parts/card.css)이고 여기에는 제안만의 자리만 둔다. 하단줄의 이유는 길면 줄을 바꾼다 (쓴 이 · 시각은 한 줄) */
+/* 판단 카드 (SuggestionReview.tsx: 에이전트 대화). 카드 틀은 .kcard(parts/card.css)이고 여기에는 제안만의 자리만 둔다. 하단줄의 이유는 길면 줄을 바꾼다 (쓴 이 · 시각은 한 줄) */
 .kcard-bot > .ns-why { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .ns-none { margin: 0; font-size: var(--fs-sm); }
 .ns-opinion { margin-top: var(--sp-2); }
 /* 기록 안: 제안은 카드 대신 어디서 기다리는지 한 줄 (기록 = 대화) */
 .ie-held { margin: 0; font-size: var(--fs-xs); }
+
+/* 답글의 받을 대화 (CommentReceiver.tsx, 12/28). 알약은 고른 글의 첨부 칸과 같은 모양 (pill-bar.css) */
+.rvp-reply .fbp-compose-row { gap: var(--sp-1); min-width: 0; }
+.rvp-reply .fbp-compose-row > .ac-send { flex: none; }
+.rvp-reply .fbp-compose-row > .ac-pop:first-child { flex: none; }
+/* 새 대화면 모델 알약이 옆에 온다: 좁으면 그 계정 이름을 줄인다 */
+.rvp-reply .ac-pop-acct { min-width: 0; flex-shrink: 1; }
+.rvp-reply .ac-pick-name { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rvp-item :is(.cr-under, .cr-wait) { margin: var(--sp-1) 0 0; }
+.cr-wait > .text-btn + .text-btn { margin-left: var(--sp-1); }
+.cr-menu { width: min(300px, calc(100vw - 4 * var(--sp-2))); }
+.cr-menu > .pf-box { margin: 2px 2px var(--sp-1); }
+.cr-menu > .pick-chats { width: auto; }
+.cr-none { margin: var(--sp-2); }
+/* 말 머리의 대화 링크: 긴 제목은 줄인다 */
+.cr-name { display: inline-block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }

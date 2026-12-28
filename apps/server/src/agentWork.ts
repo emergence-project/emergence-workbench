@@ -214,11 +214,13 @@ export function linkChat(w: WorkNote, item: string, chat: { id: string; title: s
 }
 
 /** 에이전트가 「사용자의 답을 기다린다」고 적고 차례를 끝낸 대화인가 (work_note asks). 그 뒤에 새 말이 오면 풀린다. 목록을 그릴 때마다 부르므로 칸 하나만 읽는다 */
-export function toldAsks(c: Pick<WorkHost, 'items' | 'work'>): boolean {
+export const toldAsks = (c: Pick<WorkHost, 'items' | 'work'>): boolean => toldAsksAt(c) !== undefined
+/** 그렇게 적은 때 (agentDoneWait.ts) */
+export function toldAsksAt(c: Pick<WorkHost, 'items' | 'work'>): string | undefined {
   const at = c.work && typeof c.work === 'object' && 'asks' in c.work ? c.work.asks : undefined
-  if (typeof at !== 'string') return false
-  for (let i = c.items.length - 1; i >= 0; i--) { const it = c.items[i]!; if (it.kind === 'user' && !it.auto) return it.at <= at }
-  return true
+  if (typeof at !== 'string') return undefined
+  for (let i = c.items.length - 1; i >= 0; i--) { const it = c.items[i]!; if (it.kind === 'user' && !it.auto) return it.at <= at ? at : undefined }
+  return at
 }
 
 function rowOf(x: Shown, c: WorkHost, env: WorkEnv): WorkRow {

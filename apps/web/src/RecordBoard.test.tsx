@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { CommentEntry, RecordFile } from './api/comments'
 import { INSTRUCTION_KIND, matchView, RecordBoard, useBoardState, type RecordView } from './RecordBoard'
-import { lineParts } from './RecordLine'
-import { answerConclusion, SIDE_KINDS } from './recordsPanelHelpers'
+import { asking, askKey } from './commentStore'
+import { lineParts, RecordLine } from './RecordLine'
+import { answerConclusion, isUserTurnRecord, SIDE_KINDS } from './recordsPanelHelpers'
 import { pickOrder } from './RecordPlacePick'
 import { OtherTurnsLine } from './RecordsPanelTurns'
 
@@ -31,6 +32,21 @@ describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
     const h = html()
     for (const x of [['all', '모두', 3], ['turn', '내 차례', 1]] as const) expect(h).toMatch(new RegExp(`data-ui-item="${x[0]}">${x[1]} <span class="n[^"]*">${x[2]}</span>`))
     for (const ui of ['기록 필터', '기록 선택 켜기']) expect(h).toContain(`data-ui="${ui}"`)
+  })
+  it('답했는데 그 대화가 답 없이 끝난 질문은 완료에 접지 않고 내 차례로 센다. 수는 서버(홈)가 쓰는 규칙과 같다 (12/28)', () => {
+    const at = '2026-10-11 09:10', mine = { by: '사용자', at, body: '맞아요' }, ended = { by: '앱', at, body: '그 대화가 멈췄습니다' }, said = { by: 'claude', at, body: '답' }
+    const list = [file('note-a', '노트 가', [
+      ask('c-20261011-0901', { by: 'claude', state: '답함', answers: [mine, ended] }), ask('c-20261011-0902', { by: 'claude', state: '답함', answers: [mine] }),
+      ask('c-20261011-0903', { by: 'claude' }), ask('c-20261011-0904', { state: '답함', answers: [said] }),
+      entry('c-20261011-0905', { by: 'claude', answers: [mine, ended] }), entry('c-20261011-0906', { by: 'claude', answers: [mine] }),
+      entry('c-20261011-0907', { kind: '할 일', state: '대기' }), ask('c-20261011-0908', { by: 'claude', state: '답함', todo: 'c-20261011-0907', answers: [mine, ended] }),
+    ])]
+    const n = list[0]!.comments.filter(isUserTurnRecord).length, h = html({ list })
+    expect(n).toBe(5)
+    expect(h).toMatch(new RegExp(`data-ui-item="turn">내 차례 <span class="n[^"]*">${n}</span>`))
+    const turn = html({ list, view: 'turn' })
+    for (const id of ['0901', '0908']) expect(turn).toContain(`data-ui-item="c-20261011-${id}"`)
+    expect(turn).toContain('답을 받지 못함')
   })
   it('질문 · 할 일 · 메모를 세 칸에 나란히, 빈 칸도 자리를 지킨다', () => {
     const h = html()
@@ -121,7 +137,7 @@ describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
     expect(html({ view: 'kind:할 일' })).toContain('고른 기록이 없습니다.')
     expect(html({ list: [] })).toContain('아직 기록이 없습니다.')
   })
-  it('오른쪽 기록 칸은 예전 둘째 줄과 한 목록 그대로', () => {
+  it('오른쪽 기록 칸은 한 목록이고, 머리줄의 자리가 없으면 수 · 필터 줄을 목록 위에 그린다', () => {
     const h = html({ wide: false })
     expect(h).toContain('class="records-second"')
     expect(h).not.toContain('data-ui="기록 종류 칸"')
@@ -129,6 +145,15 @@ describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
 })
 
 describe('한 줄 기록', () => {
+  it('답변 수는 작은 카드와 같다: 앱의 안내 줄은 빼고, 할 일은 그 할 일에 대해 물은 질문의 답을 센다 (12/28)', () => {
+    const say = (by: string) => ({ by, at: '2026-10-02 09:00', body: '글' })
+    const line = (c: CommentEntry, rest: CommentEntry[] = []) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><RecordLine rid="sample" file={file('project', '연구', [c, ...rest])} c={c} source={false} working={false} busy={false} onOpen={() => undefined} onDone={() => undefined} /></QueryClientProvider>)
+    expect(line(ask('c-20261002-0900', { state: '답함', answers: [say('앱')] }))).not.toContain('답변')
+    expect(line(ask('c-20261002-0900', { state: '답함', answers: [say('claude'), say('앱')] }))).toContain('답변 1<')
+    const todo = entry('c-20261001-0900', { kind: '할 일', state: '끝냄' })
+    expect(line(todo, [ask('c-20261002-0900', { todo: todo.id, answers: [say('앱')] })])).not.toContain('답변')
+    expect(line(todo, [ask('c-20261002-0900', { todo: todo.id, answers: [say('claude'), say('사용자')] })])).toContain('답변 2<')
+  })
   it('할 일은 첫 줄이 제목, 마감 글은 빼고 나머지는 이어서', () => {
     expect(lineParts(entry('c-20261012-0900', { kind: '할 일', body: '10/20까지 — 그림 다시 그리기\n번호를\n맞춘다' }))).toEqual({ title: '그림 다시 그리기', rest: '번호를 맞춘다' })
     expect(lineParts(entry('c-20261012-0900', { body: '', quote: '고른 글' }))).toEqual({ title: '고른 글', rest: '' })
@@ -153,6 +178,23 @@ describe('메모 화면의 보기', () => {
     expect(is(ask('c-20261012-0900'), 'working')).toBe(false)
     expect(is(ask('c-20261012-0900', { kind: '지시' }), 'kind:질문')).toBe(true)
     expect(is(entry('c-20261012-0900'), 'kind:질문')).toBe(false)
+  })
+  it('할 일 카드 안의 질문에 에이전트가 답하는 동안 그 할 일이 「일하는 중」에 나오고 센다 (12/28)', () => {
+    const todo = entry('c-20261001-0900', { kind: '할 일', state: '대기' }), other = entry('c-20261001-1000', { kind: '할 일', state: '대기' })
+    const mine = ask('c-20261002-0900', { todo: todo.id }), key = askKey('sample', 'project', mine.id)
+    const list = [file('project', '연구', [todo, other, mine])]
+    expect(html({ view: 'working', list })).not.toContain('data-ui="작은 기록 카드"')
+    asking.add(key)
+    try {
+      const h = html({ view: 'working', list })
+      expect([...h.matchAll(/data-ui="작은 기록 카드" data-ui-item="([^"]*)"/g)].map((m) => m[1])).toEqual([todo.id])
+    } finally { asking.delete(key) }
+  })
+  it('에이전트가 먼저 물어 따로 카드가 있는 질문은 할 일로 한 번 더 세지 않는다', () => {
+    const todo = entry('c-20261001-0900', { kind: '할 일', state: '대기' }), asked = ask('c-20261002-0900', { todo: todo.id, by: 'claude' })
+    const f = file('project', '연구', [todo, asked]), working = (r: { c: CommentEntry }) => r.c.id === asked.id
+    expect(matchView({ file: f, c: asked }, 'working', working, now)).toBe(true)
+    expect(matchView({ file: f, c: todo }, 'working', working, now)).toBe(false)
   })
 })
 

@@ -8,6 +8,8 @@ import { PROJECT_DESCRIPTION_MAX } from '../char-count.js'
 import { FEEDBACK_MISSES } from '../feedback-lessons.js'
 import { FEEDBACK_VERDICTS } from './feedback.js'
 import { WorkLinks } from './agentWork.js'
+import { CLOUDS } from './agentCloud.js'
+import { OPEN_PICK } from './openPick.js'
 export * from './agentChatsItems.js'
 import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, AgentId, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText, SendCardText } from './agentChatsItems.js'
 // ---------- 요청 ----------
@@ -53,6 +55,8 @@ export const NewChatBody = z.object({
   here: z.boolean().optional(),
   /** 시작한 곳 (명세 133 PR 4): 명세 · 할 일 · 피드백 · 답한 물음의 글. 앱이 첫 말에 출처를 붙이고 첫 작업의 링크를 채운다. 명세를 맡는 것(초안 PR)은 POST /api/agent-work/specs/take */
   source: ChatSource.optional(),
+  /** 이 컴퓨터가 아니라 고른 클라우드에서 한다 (12/27, 앱 개발 대화만, 화면에서 누른 요청만) */
+  cloud: z.enum(CLOUDS).optional(),
   ...ChatSettings.shape,
 }).strict().refine(hasContent, EMPTY)
 /** 이어서 지시. 일하는 중이면 다음 차례에 읽는다 */
@@ -185,7 +189,7 @@ const ANSWER_STATES = ['반영', '거절', '확인 필요', '답변', '동의', 
 /**
  * 대화가 맡은 피드백의 처리 기록 (에이전트의 MCP feedback_answer). 앱이 status.yaml에 YAML로 적는다.
  * 수정 요청 · 진행 · 논의로 다시 처리하면 앱이 그 전 처리(전후 그림까지)를 revised로 옮기고 rework를 적는다(miss · lesson은 그 revised에).
- * after = 고친 뒤 화면: 그 PR의 CI가 찍은 그림 이름(shots의 파일 이름, .png 없이). 앱이 받아 그림 폴더에 두고 pictures: [전, 후].
+ * after = 고친 뒤 화면: 그 PR의 CI가 찍은 그림 이름(shots의 파일 이름, .png 없이). 앱이 받아 그림 폴더에 두고 pictures: [전, 후], 남길 때 그림이 없으면 [후]. state 없이 보내면 지금 처리에 붙인다 (12/28).
  * replies = 답 없는 코멘트에 단 답 (to = 그 코멘트의 at). state 없이 replies만 보내면 처리는 그대로 두고 답만 더한다.
  * verdict = 사용자가 이 대화에서 말한 판정 (verdictNote = 그 말). 피드백 화면에서 고른 것처럼 reviews.yaml에 적고, state가 함께 오면 판정을 먼저 적는다 (11/20).
  * mockups = 이 대화 작업 폴더 mockups/의 시안 이름 (확장자 없이도). 앱이 그림과 같은 이름의 .html을 피드백 그림 폴더에 옮겨 적는다:
@@ -194,11 +198,11 @@ const ANSWER_STATES = ['반영', '거절', '확인 필요', '답변', '동의', 
 const MockupNames = z.array(z.string().regex(/^[\w.-]+$/).max(120)).max(12)
 /**
  * 보고서의 명세 칸 (12/2 PR1b, 규약 4절): done_when = 완료 조건(확인 가능한 문장 한 줄씩. pr = PR에서 통과, app = 지금 앱에 들어가 앱에서 확인함:
- * true면 앱이 지금 시각을 적는다), scope = 바꾼다 · 바꾸지 않는다, target = 대상(화면 주소 · data-ui · 파일), verify = 확인 방법.
+ * true면 앱이 지금 시각을 적는다. user = 에이전트가 확인할 수 없어 사용자가 앱에서 볼 조건, 12/28), scope = 바꾼다 · 바꾸지 않는다, target = 대상(화면 주소 · data-ui · 파일), verify = 확인 방법.
  * state와 함께면 새 판에, state 없이 보내면 지금 판의 그 칸만 고친다(판 번호는 그대로)
  */
 const SpecArgs = {
-  done_when: z.array(z.object({ text: z.string().trim().min(1).max(500), pr: z.boolean().optional(), app: z.union([z.literal(true), z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)]).optional() }).strict()).max(20).optional(),
+  done_when: z.array(z.object({ text: z.string().trim().min(1).max(500), pr: z.boolean().optional(), app: z.union([z.literal(true), z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)]).optional(), user: z.boolean().optional() }).strict()).max(20).optional(),
   scope: z.object({ change: z.array(z.string().trim().min(1).max(300)).max(20), keep: z.array(z.string().trim().min(1).max(300)).max(20) }).strict().optional(),
   target: z.string().trim().min(1).max(1000).optional(),
   verify: z.string().trim().min(1).max(1000).optional(),
@@ -230,11 +234,11 @@ export const FeedbackAnswerBody = z.object({
   verdictNote: z.string().trim().max(4000).optional(),
   ...WaitArg,
   ...SpecArgs,
-}).strict().refine(waitOk, WAIT_NEEDS).refine((b) => b.state ? !!b.note : !!b.replies?.length || !!b.mockups?.length || !!b.dropMockups?.length || !!b.verdict || specSent(b), { message: 'state needs note; without state send replies, mockups, dropMockups, verdict or spec fields (done_when, scope, target, verify)' })
+}).strict().refine(waitOk, WAIT_NEEDS).refine((b) => b.state ? !!b.note : !!b.replies?.length || !!b.mockups?.length || !!b.dropMockups?.length || !!b.verdict || !!b.after || specSent(b), { message: 'state needs note; without state send replies, mockups, dropMockups, verdict, after or spec fields (done_when, scope, target, verify)' })
   .refine((b) => !b.pr || (b.state === '반영' && !b.after), { message: 'pr goes only with state 반영 and without after (after is a picture of this conversation\'s own pull request)' })
   .refine((b) => !b.pr || b.pr !== b.waits_pr, { message: 'pr is a merged pull request that fixed this; waits_pr is another one that is still open' })
-/** later = 결과로 적은 다른 대화의 PR 번호: 합쳐졌지만 도는 앱에 아직 없어, 앱에 들어온 뒤에야 app(✓)을 받는다 (12/26) */
-export const FeedbackAnswered = z.object({ key: z.string(), state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), later: z.number().optional(), replies: z.number() }).strict()
+/** later = 결과로 적은 다른 대화의 PR 번호: 합쳐졌지만 도는 앱에 아직 없어, 앱에 들어온 뒤에야 app(✓)을 받는다 (12/26). dropped = 새 처리가 통과 표시를 뗀 완료 조건 수 (12/28) */
+export const FeedbackAnswered = z.object({ key: z.string(), state: z.string().optional(), verdict: z.string().optional(), pictures: z.array(z.string()).optional(), later: z.number().optional(), dropped: z.number().optional(),replies: z.number() }).strict()
 /**
  * 앱 밖 에이전트(pnpm mcp로 붙은 터미널 세션 등)의 피드백 처리 (12/1 사용자 결정 「자주 쓰는 피드백 일은 셸 명령 대신 MCP 도구로」).
  * 대화에 묶이지 않아 key가 꼭 있고, me = 맡는 이름(handoff.yaml, pnpm agent:feedback --me와 같은 이름). 판정 · 시안 · 고친 뒤 그림은
@@ -412,6 +416,8 @@ export const CentralOpenBody = z.object({
   overlapOk: z.boolean().optional(),
   /** 중앙의 작업 목록에서 맡기는 줄의 id (12/27, 명세 127): 앱이 연 대화를 그 줄에 잇는다. 자리를 기다리면 열릴 때 잇는다 */
   work: z.string().trim().min(1).max(20).optional(),
+  /** 앱 고치기 · 프로젝트 작성만: 사용자가 지시한 에이전트 · 모델 · 노력 (12/28). 피드백은 앞서 맡은 대화에 이어 보낼 수 있어 받지 않는다 */
+  ...OPEN_PICK,
 }).strict()
 export const CentralSendBody = z.object({ id: z.string(), text: z.string().trim().min(1).max(20000) }).strict()
 export const CentralCloseBody = z.object({ id: z.string(), summary: z.string().trim().min(1).max(2000) }).strict()

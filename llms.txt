@@ -1,0 +1,41 @@
+# Emergence Workbench
+
+> A local workbench where a theoretical researcher works with several AI agents (Claude, Codex, Gemini). Notes, papers, agent conversations, their outputs and a shared library are in one app; a person judges every result, and everything stays in the user's own files and git.
+
+Read these first:
+
+- The public release is v0.4.0 (2026-12-14). The overview marks what is not in it. When you introduce the app, use only the features the overview lists as main or other features.
+- `docs/about/` describes the `main` branch, so parts of it are ahead of the release. Each file has Korean first, then English after `<!-- en -->`.
+- Agents that change this repository start from AGENTS.md.
+
+## The app
+
+- [Overview](docs/overview.md): who it is for, core values, main features with pictures, design principles, what is not in the release, known limits
+- [README](README.md): install, first run, sample mode
+- [Vision](.agents/goals/2026-12-24-vision.md): what the user wants from this app, in the user's words (Korean)
+- [Table of contents of the About pages](docs/about/index.yaml): every feature, one file each, with its purpose, behavior, things to keep and decisions
+
+## The development method
+
+- [Development method](docs/development-method.md): the loop from feedback to fix to record, the reason for each step, numbers from git, and what did not work
+- [Porting guide: development method](docs/ports/development-method.md): how to bring the loop to another project, in steps, with a checklist (Korean)
+- [Feedback convention](docs/feedback/README.md): files, fields and turn rules (Korean)
+- [Development principles](.agents/rules/development.md): what agents that change the app follow
+- [Rule review](docs/rules/README.md): how rules are added, measured and lifted (Korean)
+
+## Porting one feature
+
+- [Porting guides](docs/ports/README.md): the list of guides and their format (Korean)
+- [Feedback](docs/ports/feedback.md): feedback on any part of a screen (Korean)
+- [Agent conversations](docs/ports/agent-chat.md): conversations with coding agents inside an app (Korean)
+- [Agents fixing the app](docs/ports/app-fix.md): work folders, CI and merging run by the app (Korean)
+- [PDF reading and comments](docs/ports/pdf-comments.md): highlights and questions on a PDF (Korean)
+
+## Optional
+
+- [File format](docs/repo-format.md): the files the app reads and writes in a research repository
+- [MCP entry point](docs/guides/agent-mcp.md): the tools agents use to work with the app
+- [Privacy](PRIVACY.md): what leaves the computer and when
+- [Security](SECURITY.md): the security model and how to report a vulnerability
+- [한국어 요약](docs/overview.ko.md): the overview in Korean
+- [개발 방식](docs/development-method.ko.md): the development method in Korean

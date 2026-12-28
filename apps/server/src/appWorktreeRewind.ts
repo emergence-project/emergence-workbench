@@ -107,6 +107,12 @@ export async function markTheirs(dir: string, branch: string): Promise<void> {
 
 export const markPushed = (dir: string, branch: string) => git(dir, ['update-ref', `${PUSHED}/${branch}`, 'HEAD'])
 
+/** 이 작업 폴더의 지금 커밋이거나 여기서 마지막으로 올린 커밋인가 (appTake.ts readyToMerge). 읽지 못하면 아니다 */
+export async function isOurs(dir: string, branch: string, sha: string): Promise<boolean> {
+  for (const ref of ['HEAD', `${PUSHED}/${branch}`]) if (await git(dir, ['rev-parse', '--verify', '-q', ref], { timeout: GIT_TIMEOUT.read }).catch(() => '') === sha) return true
+  return false
+}
+
 /**
  * 올린 커밋보다 앞으로 되돌린 브랜치의 다음 올리기: 보통 push는 거절되므로, 그 대화의 브랜치만 바꿔 올리는 인자를 돌려준다.
  * GitHub의 끝 커밋이 앱이 마지막으로 올린 것(refs/pushed)이고 refs/rewound에 남아 있을 때만이다. 그 밖(남이 더 올림)은 빈 배열이라 전처럼 거절된다

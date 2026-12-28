@@ -68,7 +68,7 @@ export interface HandFields {
 /** 작업 폴더 안의 고치기를 묻지 않는 권한 */
 const AUTO_MODES: ReadonlySet<ChatMode> = new Set(['edit', 'auto'])
 /** 일과 함께 옮기는 칸 */
-const WORK = ['worktree', 'branch', 'pr', 'ci', 'ciSince', 'ciFailed', 'ciSeen', 'ciRetries', 'merged', 'shipped', 'feedback', 'bundle', 'handed', 'taken', 'entrust', 'diffSeen', 'branchFiles', 'snap', 'work', 'stuck', 'boxed'] as const
+const WORK = ['worktree', 'branch', 'pr', 'ci', 'ciSince', 'ciFailed', 'ciPassed', 'ciSeen', 'ciRetries', 'merged', 'shipped', 'feedback', 'bundle', 'handed', 'taken', 'entrust', 'diffSeen', 'branchFiles', 'snap', 'work', 'stuck', 'boxed'] as const
 const LEFT_MAX = 20
 const FILES_MAX = 60
 const LAST_MAX = 4000
@@ -237,6 +237,7 @@ export abstract class HandChats extends NextChats {
         : t(`${name}가 사용량 한도에 닿아 이 일을 넘겼습니다. 같은 작업 폴더에서 이어서 해 주세요.`, `${name} reached its usage limit and handed this over. Please continue in the same work folder.`)
       super.send(r.id, { text, app: true, ...(images.length && { images }) }, prompt)
       this.markApp(r)
+      if (c.originAsks) { this.settleOrigin(c, undefined, 'lost'); this.write(c) } // 이 대화가 읽지 못한 기록 글: 이은 대화의 답은 어느 글의 답인지 가릴 수 없다
       return r.id
     } catch (e) {
       for (const f of undo) f()

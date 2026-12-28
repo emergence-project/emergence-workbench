@@ -110,19 +110,6 @@ describe('앱 피드백', () => {
     await fb.close()
   })
 
-  it('클라우드 처리 스위치는 cloud.yaml에 적고, 없으면 꺼짐으로 읽는다 (11/4)', async () => {
-    const dir = path.join(tmp, 'feedback-cloud')
-    const fb = buildApp({ configDir: path.join(tmp, 'config-fb-cloud'), feedbackDir: dir })
-    expect((await fb.inject({ method: 'GET', url: '/api/feedback/cloud' })).json()).toEqual({ enabled: false, at: null })
-    const on = await fb.inject({ method: 'PUT', url: '/api/feedback/cloud', payload: { enabled: true } })
-    expect(on.statusCode).toBe(200)
-    expect(on.json().enabled).toBe(true)
-    expect(fs.readFileSync(path.join(dir, 'cloud.yaml'), 'utf8')).toMatch(/^enabled: true$/m)
-    expect((await fb.inject({ method: 'GET', url: '/api/feedback/cloud' })).json().enabled).toBe(true)
-    expect((await fb.inject({ method: 'PUT', url: '/api/feedback/cloud', payload: { enabled: 'yes' } })).statusCode).toBe(400)
-    await fb.close()
-  })
-
   it('화면 그림을 함께 보내면 pictures/에 파일로 두고 항목에는 경로만 적는다', async () => {
     const dir = path.join(tmp, 'feedback-pic')
     const fb = buildApp({ configDir: path.join(tmp, 'config-fb-pic'), feedbackDir: dir })
@@ -430,6 +417,25 @@ describe('승인·반려', () => {
     expect((await put({ key, verdict: '진행' })).statusCode).toBe(200)
     expect(read().review!.history!.at(-1)).toMatchObject({ verdict: '승인', approved: ['ㄱ'] })
     expect(feedbackBucket(read())).toBe('대기')
+    await fb.close()
+  })
+
+  it('「내가 확인」만 남은 반영은 통과한 것만 승인하면 열려 있고, 전체를 승인하면 닫힌다 (12/28)', async () => {
+    const dir = path.join(tmp, 'feedback-review-user')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, '2026-10-04.md'), '## 13:54 · 수정 · 홈\n\n고쳐\n')
+    fs.writeFileSync(path.join(dir, 'status.yaml'), '"2026-10-04 13:54 홈":\n  state: 반영\n  commit: "#1"\n  handled_at: 2026-10-04T14:00\n  done_when:\n    - { text: ㄱ, pr: true }\n    - { text: ㄴ, user: true }\n')
+    const fb = buildApp({ configDir: path.join(tmp, 'config-fb-review-user'), feedbackDir: dir })
+    const key = '2026-10-04 13:54 홈'
+    const put = (body: object) => fb.inject({ method: 'PUT', url: '/api/feedback/review', payload: { key, verdict: '승인', ...body } })
+    const bucket = () => feedbackBucket(listAllFeedback(dir).find((e) => e.key === key)!)
+    expect((await put({ part: true })).json().review).toMatchObject({ approved: ['ㄱ'] })
+    expect(bucket()).toBe('확인 필요')
+    expect((await put({})).statusCode).toBe(200)
+    expect(bucket()).toBe('완료')
+    // 오래된 화면에서 통과한 것만 승인해도 닫힌 항목이 다시 열리지 않는다
+    expect((await put({ part: true })).statusCode).toBe(400)
+    expect(bucket()).toBe('완료')
     await fb.close()
   })
 

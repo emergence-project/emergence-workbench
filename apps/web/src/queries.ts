@@ -19,6 +19,9 @@ export const queryClient = new QueryClient({
 export const qk = {
   researches: ['researches'] as const,
   library: ['library'] as const,
+  /** 라이브러리 맨 위의 운영 문서: 목록과 글 하나 */
+  libraryDocs: ['library', 'docs'] as const,
+  libraryDoc: (file: string) => ['library', 'docs', file] as const,
   project: (rid: string) => ['project', rid] as const,
   summary: (rid: string) => ['project', rid, 'summary'] as const,
   notes: (rid: string) => ['project', rid, 'notes'] as const,
@@ -84,8 +87,12 @@ export const qk = {
   noteTrash: (rid: string) => ['project', rid, 'notes', 'trash'] as const,
   /** 에이전트 고침 검토 목록. scope = 프로젝트 id 또는 library */
   agentEdits: (scope: string) => ['agent-edits', scope] as const,
+  /** 노트를 만든 대화와 댓글로 연 대화 (댓글의 처음 받을 대화) */
+  noteChats: (scope: string, key: string) => ['agent-edits', scope, 'note-chats', key] as const,
   /** 노트 하나의 검토 (오른쪽 「수정 검토」 칸과 본문): 목록 키 아래라 목록과 함께 다시 받는다 */
   agentEditReview: (scope: string, key: string) => ['agent-edits', scope, 'review', key] as const,
+  /** 검토하는 노트의 본문 (왼쪽 「수정 검토」 화면이 문단을 떼어 보인다): 목록 키 아래라 정하거나 노트가 바뀌면 함께 다시 받는다 */
+  agentEditText: (scope: string, key: string) => ['agent-edits', scope, 'text', key] as const,
   /** 바뀐 곳에서 주고받은 말이 든 노트 기록: 기록 키 아래라 기록이 바뀌면 함께 다시 받는다 */
   editTalk: (rid: string, target: string) => ['project', rid, 'records', 'edit-talk', target] as const,
   /** 문제와 시도 나무 (workbench/problems/). 문제 하나는 그 아래 키 */
@@ -109,6 +116,9 @@ export const qk = {
   /** 에이전트 대화 (앱 설정 폴더, 연구 저장소 밖). 지금 작업 상태(agentWork)는 모든 프로젝트 것 */
   /** 대화 서버 상태 (새 대화의 서버 | 이 맥 고르기) */
   chatPlace: ['chat-place'] as const,
+  /** 고를 수 있는 클라우드 (명세 154): 연결을 바꾸면 cloudLists로 모두 다시 받는다 */
+  cloudLists: ['chat-clouds'] as const,
+  clouds: (here: boolean) => ['chat-clouds', here] as const,
   agentChats: ['agent-chats'] as const,
   /** 대화 목록 (rid가 없으면 모든 프로젝트) · 대화 하나 */
   agentChatLists: ['agent-chats', 'list'] as const,
@@ -147,8 +157,6 @@ export const qk = {
   agentExtras: (rid: string) => ['agent-extras', rid] as const,
   /** 앱 피드백 (설정 폴더의 개인 저장소 사본. 프로젝트 알림과 상관없다) */
   feedback: ['feedback'] as const,
-  /** 클라우드 피드백 처리 스위치: 피드백 알림에 같이 다시 받는다 (['feedback', …]) */
-  feedbackCloud: ['feedback', 'cloud'] as const,
   /** 소개 절 확인 기록 (about.yaml, 11/11 안 C′): 피드백 알림에 같이 다시 받는다 */
   aboutChecks: ['feedback', 'about'] as const,
   /** 규칙 · 실험 목록과 사용자 답 (소개 › 실험, rules.yaml): 피드백 알림에 같이 다시 받는다 */

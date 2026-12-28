@@ -45,7 +45,7 @@ const call = (route: string, headers: Record<string, string>, extra: object = {}
 const why = (r: { json(): { password?: { why: string } } }) => r.json().password?.why
 
 /** 계정 · 키 · 로그인 · 돈 · 접속의 라우트로 볼 낱말. 이 낱말이 든 고치는 라우트는 표나 NOT_ASKED에 있어야 한다 */
-const ACCOUNT_WORDS = /account|password|login|logout|sign-?(in|out)|oauth|auth\b|credential|secret|token|\bkeys?\b|billing|payment|\bpay\b|limit|spend|credit|google|codex|claude|gemini|openai|anthropic|devices?\b|calendar|phone|chat-place|mcp|acp|\/setup\/(agents|personal)|agent-chats(\/+settings)?$|agent-central\/(messages|move)$|specs\/take$|\/tasks$|hand-over|tasks\/+next$|runs\/+check$|task-converts$|tasks\/+review$|verification\/promote|meaning\/start/i
+const ACCOUNT_WORDS = /account|password|login|logout|sign-?(in|out)|oauth|auth\b|credential|secret|token|\bkeys?\b|billing|payment|\bpay\b|limit|spend|credit|google|codex|claude|gemini|openai|anthropic|devices?\b|calendar|phone|chat-place|mcp|acp|\/setup\/(agents|personal)|agent-chats(\/+settings)?$|agent-central\/(messages|move)$|specs\/take$|\/tasks$|hand-over|tasks\/+next$|runs\/+check$|task-converts$|tasks\/+review$|verification\/promote|meaning\/start|agent-edits\/(discuss|suggestions\/opinion)$/i
 /** 주소의 이름 붙은 자리(:key 등)는 낱말로 보지 않는다 */
 const about = (route: string) => ACCOUNT_WORDS.test(route.replace(/:\w+/g, ''))
 

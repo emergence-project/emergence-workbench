@@ -10,6 +10,7 @@ import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { appBriefFor } from './agentPrompts.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { RISK_MERGE } from './centralRules.js'
+import { GhLimited } from './ghRest.js'
 import { mergeGuard, type MergeRisk } from './highRisk.js'
 import { writeTaken } from './appTake.js'
 import type { HeadDiff, MergeFacts } from './specMerge.js'
@@ -23,6 +24,8 @@ const RISK: MergeRisk = { number: 234, head: H1, files: ['apps/server/src/agentP
 describe('고위험 PR 합치기', () => {
   const dirs: string[] = []
   const seen: RunInput[] = []
+  /** 거절된 app_merge가 에이전트에게 준 글 */
+  const declined: string[] = []
   /** 지금 PR의 까닭 (없으면 고위험이 아님) · 관문을 지난 합치기가 받은 허락 */
   let risk: MergeRisk | undefined
   let merged: (string | undefined)[] = []
@@ -34,12 +37,13 @@ describe('고위험 PR 합치기', () => {
     // 다시 켠 뒤 남은 카드에 답하면 앱이 같은 호출을 다시 하라고 이어 간다 (「The app restarted while …」)
     if (input.prompt.includes('[merge]') || input.prompt.includes('The app restarted while')) {
       const d = await input.canUseTool('mcp__workbench__app_merge', {})
+      if (!d.allow) declined.push(d.message)
       yield { type: 'text', text: d.allow ? 'merge allowed' : 'merge declined' }
     } else yield { type: 'text', text: '고쳤습니다.\n\n## 보고\n- 바꾼 것: 판정\n- 위치: PR\n- 판단: 고위험이라 합치지 않음\n- 남은 일: 검토' }
     yield { type: 'result', ok: true }
   }
   /** PR의 끝 커밋도 읽지 못함 (gh 오류) */
-  let ghDown = false
+  let ghDown: boolean | Error = false
   /** again = 앞서 쓰던 폴더로 다시 연다 (앱을 다시 켠 것처럼) */
   const make = async (again?: string) => {
     const dir = again ?? fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-risk-merge-'))
@@ -47,7 +51,7 @@ describe('고위험 PR 합치기', () => {
     if (!again) { dirs.push(dir); fs.cpSync(FIX, fb, { recursive: true }) }
     const base = sampleAppWork(path.join(dir, 'wt'))
     // 진짜 관문(mergeGuard)을 지나는 가짜 합치기: appWorktree.ts merge와 같은 차례
-    const app: AppWork = { ...base, async risk() { if (ghDown) throw new Error('gh down'); return risk }, async merge(_d, _b, o) { mergeGuard(risk, o?.riskOk); merged.push(o?.riskOk); return { number: 234, sha: 'abc1234def' } } }
+    const app: AppWork = { ...base, async risk() { if (ghDown) throw ghDown === true ? new Error('gh down') : ghDown; return risk }, async merge(_d, _b, o) { mergeGuard(risk, o?.riskOk); merged.push(o?.riskOk); return { number: 234, sha: 'abc1234def' } } }
     const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app, feedback: { dir: fb }, settings: () => settings })
     chats.wakeMs = 5
     chats.memory = async () => ({ free: 0.9, total: 32 * GB })
@@ -298,6 +302,14 @@ describe('고위험 PR 합치기', () => {
     await idle(chats, kid.id)
     expect(chats.get(kid.id).items.some((i) => i.kind === 'ask')).toBe(false)
     expect(chats.get(kid.id).items.filter((i) => i.kind === 'blocked').at(-1)).toMatchObject({ tool: 'app_merge', reason: expect.stringContaining('PR을 읽지 못해 합치지 않았습니다') })
+    // 호출 한도 때문이면 그 까닭과 풀리는 때를 화면과 에이전트에게 알린다 (12/28 피드백)
+    ghDown = new GhLimited(new Date(2026, 11, 28, 9, 5).getTime())
+    chats.send(kid.id, { text: '[merge]' })
+    await vi.waitFor(() => expect(declined.at(-1)).toContain('09:05'))
+    expect(declined.at(-1)).toContain('Do not call app_merge again before that')
+    await idle(chats, kid.id)
+    expect(chats.get(kid.id).items.some((i) => i.kind === 'ask')).toBe(false)
+    expect(chats.get(kid.id).items.filter((i) => i.kind === 'blocked').at(-1)).toMatchObject({ tool: 'app_merge', reason: expect.stringMatching(/호출 한도가 찼습니다\. 09:05에 풀립니다/) })
     expect(merged).toEqual([])
     chats.stopAll()
   })
@@ -319,7 +331,10 @@ describe('승인한 명세의 고위험 PR을 카드 없이 합치기 (12/26, sp
   const key = (prompt: string) => /판정 · ([0-9a-f]+) · 심각 N/.exec(prompt)![1]!
   const clean = (o: { prompt: string }) => `없음\n판정 · ${key(o.prompt)} · 심각 0`
   const move = (head: string, text = pr.text) => { pr = { ...pr, head, text }; risk = { ...risk, head } }
+  /** 중앙이 받은 글 */
+  const woke: string[] = []
   const runner: AgentRunner = Object.assign(async function* (input: RunInput): AsyncIterable<RunEvent> {
+    if (input.central) woke.push(input.prompt)
     yield { type: 'session', id: 's' }
     if (input.prompt.includes('[sub]')) yield { type: 'tool', tool: 'Agent', input: {}, id: 't1' }
     if (input.prompt.includes('[merge]')) yield { type: 'text', text: (await input.canUseTool('mcp__workbench__app_merge', {})).allow ? 'merge allowed' : 'merge declined' }
@@ -380,6 +395,78 @@ describe('승인한 명세의 고위험 PR을 카드 없이 합치기 (12/26, sp
     await chats.appMerge(id)
     expect(merged).toEqual([H1])
     expect(chats.get(id).items.some((i) => i.kind === 'text' && i.text.startsWith('고위험 PR이지만 카드로 묻지 않았습니다'))).toBe(true)
+  })
+
+  // 12/28 피드백: 검토를 마치고 고친 PR에도 늘 「검토를 시작하라」고 알려, 중앙이 비싼 검토를 한 번 더 돌리게 했다
+  it('고위험 PR 알림: 앞서 끝난 깊은 검토가 있으면 다시 시작하라고 하지 않는다. 앱을 다시 켜도 같고, 다른 PR이나 판정을 읽지 못한 검토는 세지 않는다', async () => {
+    const START = 'row: start chat_review (hold: true, no focus)'
+    const { chats, id, dir } = await ready()
+    const told = async (on: CentralChats) => {
+      const n = woke.length
+      ;(on as unknown as { riskHeld(c: unknown, r: MergeRisk): void }).riskHeld(raw(on, id), risk)
+      return vi.waitFor(() => { const p = woke.slice(n).find((x) => x.includes('touches a high-risk area')); if (!p) throw new Error('not told yet'); return p })
+    }
+    // 알림은 끝 커밋마다 한 번이라 부를 때마다 새 커밋으로 부른다
+    answer = () => '모르겠습니다'
+    await review(chats, id)
+    expect(await told(chats)).toContain(START)
+    answer = clean
+    move(H2)
+    await review(chats, id)
+    const same = await told(chats)
+    expect(same).toContain(`this same commit (${H2.slice(0, 10)}) already ended: do not start another one`)
+    expect(same).not.toContain(START)
+    const H3 = '3'.repeat(40), H4 = '4'.repeat(40)
+    move(H3)
+    const later = await told(chats)
+    expect(later).toContain(`git log --first-parent --cc ${H2}..${H3}`)
+    expect(later).toContain('first read only what changed since')
+    expect(later).not.toContain(START)
+    await vi.waitFor(() => expect(chats.list().every((c) => c.state === 'idle')).toBe(true))
+    chats.stopAll()
+    const again = (await make(dir)).chats
+    move(H4)
+    expect(await told(again)).toContain(`git log --first-parent --cc ${H2}..${H4}`)
+    raw(again, id).pr = { ...raw(again, id).pr, number: 999 }
+    move('5'.repeat(40))
+    expect(await told(again)).toContain(START)
+  })
+
+  it('볼 곳을 정해 준 검토(focus)는 알림이 보는 검토로 적지 않고, 앞서 적은 전체 검토의 기록도 덮거나 지우지 않는다', async () => {
+    const { chats, id } = await ready()
+    const c = raw(chats, id) as unknown as { reviewed?: { pr: number; head: string } }
+    await review(chats, id, { focus: '허락 판정' })
+    expect(c.reviewed).toBeUndefined()
+    await review(chats, id)
+    expect(c.reviewed).toEqual({ pr: risk.number, head: H1 })
+    move(H2)
+    await review(chats, id, { focus: '허락 판정' })
+    expect(c.reviewed).toEqual({ pr: risk.number, head: H1 })
+  })
+
+  // #1939와 함께: 끊긴 검토는 같은 볼 곳으로 startReview를 다시 지난다
+  it.each([[undefined, true], ['허락 판정', false]] as const)('앱이 다시 켜져 다시 돌린 검토도 끝나면 본 커밋을 적는다. 볼 곳을 정해 준 검토는 다시 돌려도 적지 않는다: %s', async (focus, written) => {
+    const { chats, id, dir } = await ready()
+    // 닫히는 중에 잘린 답이 와서 끊긴 검토로 파일에 남는다
+    answer = () => { chats.stopAll(); return '잘린 답' }
+    await chats.startReview({ id, ...(focus && { focus }) })
+    await new Promise((r) => setTimeout(r, 30))
+    answer = clean
+    move(H2)
+    const next = (await make(dir)).chats, inner = next as unknown as { reviews: Map<string, unknown> }
+    const c = raw(next, id) as unknown as { reviewed?: unknown }
+    expect(inner.reviews.has(id)).toBe(true)
+    expect(c.reviewed).toBeUndefined()
+    next.resumeRestarted()
+    await vi.waitFor(() => expect(inner.reviews.has(id)).toBe(false))
+    expect(c.reviewed).toEqual(written ? { pr: risk.number, head: H2 } : undefined)
+  })
+
+  it('검토하는 사이에 지운 대화의 파일을 되살리지 않는다', async () => {
+    const { chats, id, dir } = await ready()
+    answer = (o) => { chats.remove(id); return clean(o) }
+    await review(chats, id)
+    expect(fs.existsSync(path.join(dir, 'chats', `${id}.json`))).toBe(false)
   })
 
   it('「묻기」 대화에서 카드로 허락한 합치기에는 카드로 묻지 않았다고 적지 않는다', async () => {

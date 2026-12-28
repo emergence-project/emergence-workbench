@@ -5,7 +5,7 @@ import { asksUser, feedbackBucket, stateOf } from './feedbackBuckets'
 import { approvableLines, centralUnconfirmed, confirmedInChat, isCentralAsk, partlyDone, waitingFor } from '@rw/core'
 import { t } from './i18n'
 import { useFeedbackAuto } from './FeedbackAgentLine'
-import { approvePartName, restName } from './feedbackRowState'
+import { approvePartName, passedFirst, restName } from './feedbackRowState'
 import { REPLY, REPLY_MEANING } from './feedbackTags'
 import { Icon } from './icons'
 import { fillDraft } from './ChatComposer'
@@ -17,6 +17,9 @@ import { Segmented } from './parts/Segmented'
 import { Button, IconButton } from './parts/Button'
 
 // 피드백 항목에 답하는 부품 (11/8 처리와 대화 나누기, 시안 N7ik 3절): 지금 처리 카드의 승인 · 전후 그림, 대화 아래 입력란. 피드백 화면과 폰 내 차례가 함께 쓴다
+
+/** 「통과한 n개 승인」이 하는 일 */
+const PASSED_ONLY = t('통과한 조건만 승인합니다. 남은 조건은 이 피드백에 남습니다', 'Approve only the conditions that passed. The rest stay on this feedback')
 
 /** 결과를 알린 답이나 묻는 답에 사용자가 답할 수 있는 때 (승인 · 중단으로 끝났거나 관리자 차례면 아니다) */
 export const answerable = (e: FeedbackItem) => {
@@ -41,14 +44,16 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
     setBusy(true)
     api.reviewFeedback(e.key, '승인').then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false))
   }
+  const passed = passedFirst(e).length
+  const first = passed > 0 && <Button data-ui="통과한 조건 승인" disabled={busy} title={PASSED_ONLY} onClick={() => { setBusy(true); api.approveFeedbackPart(e.key).then(() => setError(null), (err: Error) => setError(err.message)).finally(() => setBusy(false)) }}>{approvePartName(passed)}</Button>
   const approve = <Button primary={!inline} data-ui="처리 승인" disabled={busy} title={t('이 처리를 그대로 끝냅니다', 'Accept this handling as is')} onClick={send}>{t('승인', 'Approve')}</Button>
   // inline: 크게 본 창 옆 입력란 상자 안 아래 줄 왼쪽에 (보내기 ↑와 같은 줄, 11/23 피드백 "승인 버튼 위치가 이상해")
-  if (inline) return <>{approve}{error && <span className="error-text">{error}</span>}</>
+  if (inline) return <>{first}{approve}{error && <span className="error-text">{error}</span>}</>
   return (
     <div className="fbp-now-act">
       {error && <span className="error-text">{error}</span>}
       {onOpinion && <Button data-ui="의견 남기기" title={closed ? t('진행 · 질문 · 논의 · 재처리를 적습니다', 'Go ahead, ask, discuss or redo') : t('승인하기 전에 진행 · 질문 · 논의 · 재처리를 적습니다', 'Go ahead, ask, discuss or redo before approving')} onClick={onOpinion}>{t('의견 남기기', 'Leave a reply')}</Button>}
-      {!closed && approve}
+      {!closed && <>{first}{approve}</>}
     </div>
   )
 }
@@ -57,6 +62,7 @@ export function ApproveButton({ e, onOpinion, inline }: { e: FeedbackItem; onOpi
  * 주 버튼 하나 (primaryOf): 이대로 진행 · 확인 · 닫기. 보고서의 행동 줄과 크게 본 창의 위 줄이 함께 쓴다.
  * 승인은 결과를 알린 답에만 (확인 전인 중앙 대화의 글 · 대화에서 함께 끝낸 처리는 빼고, 12/1).
  * 일부 반영이면 버튼이 무엇에 하는지 수로 말한다 (12/26): 「통과한 2개 승인」은 그 조건만 승인하고, 「남은 1개 진행」은 나머지를 시킨다.
+ * 「내가 확인」 조건만 남았는데 고침이 앱에 없으면 확인 · 닫기 옆에 「통과한 n개 승인」을 함께 둔다 (passedFirst, 12/28).
  * stale: 보던 판보다 새 판이 있으면 그 판을 보기 전에는 누르지 못한다. note: 진행과 함께 적을 말 (크게 본 시안의 이름)
  * hold: 맡은 대화가 일하는 중이면 그 까닭 (goHold). 진행만 막는다: 확인 · 닫기와 통과한 조건 승인은 에이전트에게 일을 시키지 않는다 (12/26)
  */
@@ -71,11 +77,11 @@ export function JudgeButton({ e, verdict, stale, hold, note }: { e: FeedbackItem
   const send = () => run(api.reviewFeedback(e.key, verdict, note))
   const go = verdict === '진행'
   const part = go ? partlyDone(e) : undefined
-  const passed = part ? approvableLines(e).length : 0
+  const passed = (part ? approvableLines(e) : go ? [] : passedFirst(e)).length
   const old = stale ? t('새 판을 먼저 보세요', 'See the new version first') : undefined
   return <>
     {error && <span className="error-text">{error}</span>}
-    {passed > 0 && <Button type="button" data-ui="통과한 조건 승인" disabled={busy || stale} title={old ?? t('통과한 조건만 승인합니다. 남은 조건은 이 피드백에 남습니다', 'Approve only the conditions that passed. The rest stay on this feedback')}
+    {passed > 0 && <Button type="button" data-ui="통과한 조건 승인" disabled={busy || stale} title={old ?? PASSED_ONLY}
       onClick={() => run(api.approveFeedbackPart(e.key))}>{approvePartName(passed)}</Button>}
     <Button type="button" primary data-ui={go ? '이대로 진행' : '처리 승인'} disabled={busy || stale || (go && !!hold)} onClick={send}
       title={old ?? (go ? hold ??t('이 보고서대로 만들게 합니다', 'Have it built as this report says') : t('이 처리를 그대로 끝냅니다', 'Accept this handling as is'))}>{part ? restName(part.total - part.met) : go ? t('이대로 진행', 'Go ahead') : t('확인 · 닫기', 'Confirm · close')}</Button>

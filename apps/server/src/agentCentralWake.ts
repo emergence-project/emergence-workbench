@@ -8,6 +8,7 @@ import { appHistory, crashErrorId } from './appHistory.js'
 import { sameError } from './appHistoryRead.js'
 import { criticalOf, waitingCard } from './agentKid.js'
 import { pendingWait } from './agentJobs.js'
+import { STALLED_KEY } from './stalledWork.js'
 
 /** 중앙을 저절로 깨울 때 넘기는 마지막 글 · CI 기록 길이 (11/18) */
 const REPORT_FULL = 4000
@@ -17,8 +18,29 @@ const LOG_TAIL = 3000
  * 깨울 까닭 하나. quiet = 그것만으로는 깨우지 않고 다음 깨우기 · 사용자의 말에 함께 실린다 (12/1 피드백 「중앙 대화」):
  * 차례 중간에 뜬 사용자만 답하는 카드(계획 승인 · 질문 · 크리티컬 허락)는 중앙이 할 일이 없고, 사용자는 작업 현황의 내 차례에서 본다
  * unseen = 깊은 검토의 검토자가 전부 보지 못한 파일들의 이름, unread = 판정을 읽지 못한 답의 앞부분, dropped = 찾기가 심각이라 했는데 확인이 그대로 남기지 않은 줄들
+ * stalled = 앱이 찾은 멈춘 일들 (stalledWork.ts): 대화가 아니라 STALLED_KEY 아래에 쌓는다. log = 화면의 한 줄, text = 중앙에게 줄 글
  */
-export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 'review' | 'risk' | 'stuck' | 'move'; log?: string; text?: string; quiet?: boolean; unseen?: string; unread?: string; dropped?: string }
+export type Wake = { kind: 'end' | 'ask' | 'ci' | 'merged' | 'help' | 'crash' | 'review' | 'risk' | 'stuck' | 'move' | 'stalled'; log?: string; text?: string; quiet?: boolean; unseen?: string; unread?: string; dropped?: string; /** risk: 알린 끝 커밋 */ head?: string }
+
+/**
+ * 고위험 PR에서 중앙이 할 일 (12/28 피드백: 검토를 마치고 고친 PR에도 늘 「검토를 시작하라」고 적어, 비싼 검토를 한 번 더 돌리게 했다).
+ * 앞서 끝난 깊은 검토가 이 PR의 것이면 처음부터 다시 시키지 않는다: 같은 커밋이면 브리핑만, 새 커밋이면 그 뒤에 바뀐 것부터 읽게 한다.
+ * 보낼 때 만든다: 적어 둔 뒤 보내기 전에 끝난 검토도 센다
+ */
+function riskNext(k: Stored, head: string | undefined): string {
+  const r = k.reviewed
+  if (!r || !head || r.pr !== k.pr?.number) return 'start chat_review (hold: true, no focus), then brief the user in four points ("지금 확인할 것").'
+  const brief = 'brief the user in four points ("지금 확인할 것"), or only what is new if you already did.'
+  const part = r.part ? ' That review did not see every changed file in full: read those files yourself, or name them to the user as not reviewed.' : ''
+  if (r.head === head) return `A deep review of this same commit (${head.slice(0, 10)}) already ended: do not start another one.${part} Settle its findings if any are open, then ${brief}`
+  return `A deep review of an earlier commit (${r.head.slice(0, 10)}) already ended; the last commit is now ${head.slice(0, 10)}. Do not start a new review right away: first read only what changed since${k.worktree ? ` (in ${k.worktree}: git log --first-parent --cc ${r.head}..${head}; for a merge of main it shows only the resolved conflicts)` : ''}.${part} If it only fixes the findings, ${brief} If it goes beyond them, or you cannot read or judge it, start chat_review (hold: true, no focus) first.`
+}
+
+/** 같은 까닭이 와도 앞의 것을 바꾸지 않고 쌓는 것 */
+export const stacks = (e: Wake): boolean => e.kind === 'help' || e.kind === 'stalled'
+
+/** 대화를 닫거나 보관해도 버리지 않는 까닭: 깊은 검토의 결과 (12/28) */
+export const reviewsOf = (evs: readonly Wake[] = []): Wake[] => evs.filter((e) => e.kind === 'review')
 
 /** 혼자서 중앙을 깨울 까닭이 있는가 (quiet만 있으면 아니다) */
 export const loudWakes = (w: Pick<WakeState, 'events'>): boolean => [...w.events.values()].some((evs) => evs.some((e) => !e.quiet))
@@ -34,12 +56,14 @@ export function keepWakes(w: Pick<WakeState, 'events'>): () => void {
   return () => { w.events = before }
 }
 
-/** 앱이 다시 켜진 뒤 파일의 깨우기를 되살린다. 없거나 보관한 대화는 버리고, 그사이 새로 적힌 같은 까닭은 새것을 둔다 (중재 요청은 쌓는다) */
+/** 앱이 다시 켜진 뒤 파일의 깨우기를 되살린다. 없거나 보관한 대화는 버리고(깊은 검토의 결과만 둔다), 그사이 새로 적힌 같은 까닭은 새것을 둔다 (중재 요청 · 멈춘 일은 쌓는다) */
 export function restoreWakes(w: Pick<WakeState, 'events'>, saved: NonNullable<Stored['wakes']>, alive: (id: string) => boolean): void {
   for (const [id, evs] of Object.entries(saved)) {
-    if (!alive(id) || !Array.isArray(evs)) continue
+    if (!Array.isArray(evs)) continue
+    const old = id === STALLED_KEY || alive(id) ? evs : reviewsOf(evs)
+    if (!old.length) continue
     const now = w.events.get(id) ?? []
-    w.events.set(id, [...evs.filter((e) => e.kind === 'help' || !now.some((x) => x.kind === e.kind)), ...now])
+    w.events.set(id, [...old.filter((e) => stacks(e) || !now.some((x) => x.kind === e.kind)), ...now])
   }
 }
 
@@ -49,6 +73,11 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
   const ko: string[] = []
   const en: string[] = []
   for (const [id, evs] of w.events) {
+    if (id === STALLED_KEY) {
+      w.events.delete(id)
+      for (const e of evs) { ko.push(e.log ?? ''); en.push(`- ${e.text ?? ''}`) }
+      continue
+    }
     const k = chats.get(id)
     // 다시 일하는 대화는 끝날 때 다시 알린다. 중재 요청은 일하는 중에 보낸 것이라 바로
     const busy = !!k && (k.state === 'running' || k.state === 'queued')
@@ -56,7 +85,8 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
     const later = busy ? evs.filter((e) => e.kind !== 'help') : []
     if (later.length) w.events.set(id, later)
     else w.events.delete(id)
-    if (!k || k.archived) continue
+    // 보관한 대화는 깊은 검토의 결과만 알린다 (12/28): 버리면 중앙이 되살린 뒤 깨끗한 검토로 읽는다
+    if (!k || k.archived && !reviewsOf(evs).length) continue
     const head = `- ${k.id} · ${k.rid === APP_RID ? (k.scope.app ? `app:${k.scope.app}` : 'app') : k.rid} · "${k.title}"${k.pr ? ` · PR #${k.pr.number}` : ''}`
     // 보고 절이 있으면 그것을 줄바꿈 그대로, 없으면 마지막 글 (보고를 빠뜨린 대화)
     const own = kidReport(k.items)
@@ -66,7 +96,7 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
     const lines: string[] = []
     const crashed = evs.some((e) => e.kind === 'crash')
     for (const e of evs) {
-      if (busy && e.kind !== 'help') continue
+      if (busy && e.kind !== 'help' || k.archived && e.kind !== 'review') continue
       if (e.kind === 'crash') {
         const x = lastCrash(k.items)
         if (!x) continue
@@ -104,6 +134,7 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
         lines.push(user ? 'only the user answers this card (chat_answer refuses it): tell the user in one "지금 확인할 것" line' : crit ? `critical (${crit.en}): leave it to the user, do not answer it` : 'not critical: answer it yourself with chat_answer, from what the user asked')
       } else if (e.kind === 'review') {
         ko.push(`「${k.title}」 깊은 검토 ${e.log ? '실패' : e.text ? '찾음' : e.unread ? '판정을 읽지 못함' : e.dropped ? '심각한 지적이 확인에서 빠짐' : e.unseen ? '찾은 것 없음' : '이상 없음'}${e.unseen ? ' (전부 보지 못한 파일 있음)' : ''}`)
+        if (k.archived) lines.push('this conversation is archived: if this result needs work there, take it out first with chat_unarchive.')
         if (e.log) lines.push(`deep review failed: ${cut(e.log, 500)}. The hold is released.`)
         else if (e.text) lines.push(`deep review confirmed (hold released):\n${e.text}`, `버그/규칙: chat_send the fix to it. 의도: ask the user ("지금 확인할 것"), never block it yourself.`)
         else if (e.unread || e.dropped) lines.push('deep review ended without a confirmed finding, but it is NOT clean; the hold is released. Until you settled the points below, do not tell its conversation to merge.')
@@ -122,7 +153,7 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
           continue
         }
         ko.push(`「${k.title}」 고위험 PR: 검토 · 승인 대기`)
-        lines.push(`its pull request touches a high-risk area (${e.text ?? ''}), so the app did not merge it by itself and never will. Follow the "Merging a pull request" row: start chat_review (hold: true, no focus), then brief the user in four points ("지금 확인할 것"). After the user approves in their own words, chat_send it to call app_merge: that call opens a card only the user answers, and the app merges only the commit allowed there.`)
+        lines.push(`its pull request touches a high-risk area (${e.text ?? ''}), so the app did not merge it by itself and never will. Follow the "Merging a pull request" row: ${riskNext(k, e.head)} After the user approves in their own words, chat_send it to call app_merge: that call opens a card only the user answers, and the app merges only the commit allowed there.`)
       } else if (e.kind === 'stuck') {
         if (k.merged) continue // 그새 합쳤다
         // 저절로 합치기가 잇달아 실패했다 (12/27, mergeStuck.ts)

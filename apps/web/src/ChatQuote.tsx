@@ -2,6 +2,7 @@ import { LIBRARY_RID } from '@rw/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type RefObject } from 'react'
 import { api, APP_RID, CENTRAL_RID, DEBATE_RID, tasksApi, type Attach, type Chat } from './api'
+import { chatHash, chatLinkName } from './copyChatLink'
 import { flash } from './flash'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -12,6 +13,7 @@ import { useTaskScan } from './projectQueries'
 import { qk } from './queries'
 import { RecordMenu } from './RecordMenus'
 import { go } from './router'
+import { selectedText } from './selectedText'
 
 /** 대화 줄에서 끌어 고른 글 (뷰포트 좌표 x · y는 메뉴 자리) */
 interface Picked { x: number; y: number; text: string; mine: boolean; /** 에이전트의 답이면 그 답의 시각 (주장의 출처) */ at?: string }
@@ -28,15 +30,14 @@ function readPick(list: HTMLElement): Picked | null {
   const start = at(range.startContainer)
   const item = start?.closest('li')
   if (!item || start?.closest('.ac-items, .gallery') !== list || start.closest('button, input, textarea, [contenteditable="true"]')) return null
-  const text = s.toString().trim()
+  const text = selectedText(s)
   if (!text) return null
   const last = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0).at(-1) ?? range.getBoundingClientRect()
   return { x: last.right, y: last.bottom, text: text.slice(0, 4000), mine: item.classList.contains('ac-me'), ...(item.dataset.at && { at: item.dataset.at }) }
 }
 
-/** 기록의 끝에 붙이는 대화 링크. 제목의 [ ] · 수식 · 코드 기호는 링크를 깨뜨리므로 뺀다 */
-export const chatLink = (chat: Pick<Chat, 'id' | 'title'>) =>
-  `[${t('대화', 'Conversation')} · ${chat.title.replace(/[[\]\\`$<>*\s]+/g, ' ').trim() || chat.id}](#/agent/${chat.id})`
+/** 기록의 끝에 붙이는 대화 링크 */
+export const chatLink = (chat: Pick<Chat, 'id' | 'title'>) => `[${t('대화', 'Conversation')} · ${chatLinkName(chat)}](${chatHash(chat.id)})`
 
 /** 대화에서 고른 글을 그 프로젝트의 기록으로 남기는 칸. 「보기」는 기록 화면을 연다 (대화 화면의 오른쪽 칸에는 기록이 없다) */
 function ChatRecordBox({ rid, chat, picked, onClose }: { rid: string; chat: Pick<Chat, 'id' | 'title'>; picked: { pick: Picked; place: Place }; onClose(): void }) {

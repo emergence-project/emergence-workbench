@@ -6,6 +6,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CentralChats, CENTRAL_BRIEF } from './agentCentral.js'
 import { addLedger, droppedSevere, endedFile, ledgerText, overlapsOf, readLedger } from './agentCentralReview.js'
+import { restoreWakes, type Wake } from './agentCentralWake.js'
 import { z } from 'zod'
 import type { AgentRunner, RunEvent, RunInput, Stored } from './agentChats.js'
 import { CentralDecisionBody } from '@rw/core/contract/agentChats'
@@ -108,10 +109,15 @@ describe('깊은 검토와 보류', () => {
     dirs.push(dir)
     const base = sampleAppWork(path.join(dir, 'wt'))
     const app: AppWork = { ...base, async diff() { return o.local ?? [{ file: 'apps/server/src/a.ts', added: 1, removed: 0, patch: '+const x = 1' }] } }
-    const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app, ...(o.mergeFacts && { mergeFacts: o.mergeFacts }) },
-      { file: path.join(dir, 'memo.md'), where: 'local', decisions: { file: path.join(dir, 'decisions.json'), where: 'local' } })
-    chats.wakeMs = 5
-    chats.memory = async () => ({ free: 0.9, total: 32 * GB })
+    // 같은 폴더로 한 번 더 부르면 앱이 다시 켜진 것과 같다
+    const again = () => {
+      const chats = new CentralChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app, ...(o.mergeFacts && { mergeFacts: o.mergeFacts }) },
+        { file: path.join(dir, 'memo.md'), where: 'local', decisions: { file: path.join(dir, 'decisions.json'), where: 'local' } })
+      chats.wakeMs = 5
+      chats.memory = async () => ({ free: 0.9, total: 32 * GB })
+      return chats
+    }
+    const chats = again()
     const c = chats.talk('시작')
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
     const kid = await chats.openKid({ role: 'app', title: '고침', task: '고쳐' })
@@ -120,7 +126,7 @@ describe('깊은 검토와 보류', () => {
     // 전에는 중앙이 그 깨우기 전에 잠깐 쉬는 것을 보고 넘어가, 시험 도중에 깨우기가 닿아 「중앙을 깨우지 않는다」가 가끔 깨졌다 (11/30)
     await vi.waitFor(() => expect(seen.filter((s) => s.central)).toHaveLength(2))
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
-    return { chats, c, kid }
+    return { chats, c, kid, again, app, dir: path.join(dir, 'chats') }
   }
   const centralPrompts = () => seen.filter((s) => s.central).map((s) => s.prompt)
   afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); seen.length = 0; asked.length = 0; models.length = 0; down.clear(); answers = []; gate = Promise.resolve() })
@@ -353,5 +359,163 @@ describe('깊은 검토와 보류', () => {
     await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('app_merge again'))
     expect((await chats.appMerge(kid.id)).number).toBe(234)
     chats.stopAll()
+  })
+
+  // 12/28 피드백: 도는 검토와 보류가 메모리에만 있어, 앱이 다시 켜지면 말없이 사라졌다
+  describe('앱이 다시 켜짐', () => {
+    /** 보류한 검토가 도는 중에 앱을 닫는다. 닫히며 검토의 답도 실패한다 */
+    const cutReview = async () => {
+      const made = await make()
+      await made.chats.appSubmit(made.kid.id, { title: '고침', body: '' })
+      let fail!: (e: Error) => void
+      gate = new Promise<void>((_, no) => { fail = no })
+      await made.chats.startReview({ id: made.kid.id, focus: '권한', hold: true })
+      await expect(made.chats.appMerge(made.kid.id)).rejects.toThrow(/보류|holds/)
+      const close = async (c = made.chats) => { c.stopAll(); fail(new Error('killed')); await new Promise((r) => setTimeout(r, 20)); gate = Promise.resolve() }
+      return { ...made, close }
+    }
+    const saved = (dir: string, id: string) => (JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8')) as Stored).review
+
+    it('보류는 켜자마자 이어지고, 검토는 같은 볼 곳으로 저절로 다시 돌아 결과를 중앙에 알린다', async () => {
+      const { kid, close, again, dir } = await cutReview()
+      await close()
+      expect(saved(dir, kid.id)).toEqual({ hold: expect.any(String), blocked: true, focus: '권한' })
+      expect(centralPrompts().at(-1)).not.toContain('deep review failed')
+      const next = again()
+      await expect(next.appMerge(kid.id)).rejects.toThrow(/보류|holds/)
+      asked.length = 0
+      next.resumeRestarted()
+      await expect(next.appMerge(kid.id)).rejects.toThrow(/보류|holds/)
+      await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('app_merge again'))
+      expect(asked[0]).toContain('Look especially at: 권한')
+      expect(saved(dir, kid.id)).toBeUndefined()
+      next.stopAll()
+    })
+
+    it('잇달아 끊기면 다시 돌리지 않고 중앙에 실패로 알리고 보류를 푼다', async () => {
+      const { kid, close, again, dir } = await cutReview()
+      await close()
+      const f = path.join(dir, `${kid.id}.json`), c = JSON.parse(fs.readFileSync(f, 'utf8')) as Stored
+      fs.writeFileSync(f, JSON.stringify({ ...c, review: { ...c.review, cuts: 2 } }))
+      asked.length = 0
+      const next = again()
+      next.resumeRestarted()
+      await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('deep review failed'))
+      expect(asked).toHaveLength(0)
+      expect(saved(dir, kid.id)).toBeUndefined()
+      expect((await next.appMerge(kid.id)).number).toBe(234)
+      next.stopAll()
+    })
+
+    // 아래는 #1939 독립 검토의 지적
+    it.each([
+      ['바뀐 코드를 읽지 못함', async (): Promise<FileDiff[]> => { throw new Error('git killed') }],
+      ['바뀐 코드가 없음', async (): Promise<FileDiff[]> => []],
+    ])('닫히는 중에 시작하지 못한 검토도 파일에 남는다. 닫히는 중이 아니면 지운다: %s', async (_n, end) => {
+      const { chats, kid, dir, app } = await make()
+      let go = () => {}
+      app.diff = async () => { await new Promise<void>((r) => { go = r }); return end() }
+      for (const closing of [false, true]) {
+        const started = chats.startReview({ id: kid.id, hold: true })
+        const refused = expect(started).rejects.toThrow()
+        await vi.waitFor(() => expect(saved(dir, kid.id)).toBeDefined())
+        await new Promise((r) => setTimeout(r, 5))
+        if (closing) chats.stopAll()
+        go()
+        await refused
+        expect(saved(dir, kid.id)).toEqual(closing ? { hold: expect.any(String) } : undefined)
+      }
+    })
+
+    it('닫히는 중에 온 읽지 못한 답은 결과로 치지 않고, 다시 켜진 뒤 다시 돌린다', async () => {
+      const { chats, kid, again, dir } = await make()
+      let open = () => {}
+      gate = new Promise<void>((r) => { open = r })
+      answers = ['잘린 답']
+      await chats.startReview({ id: kid.id, hold: true })
+      await vi.waitFor(() => expect(asked).toHaveLength(1))
+      chats.stopAll(); open()
+      await new Promise((r) => setTimeout(r, 20))
+      expect(saved(dir, kid.id)).toEqual({ hold: expect.any(String) })
+      const next = again()
+      next.resumeRestarted()
+      await vi.waitFor(() => expect(asked).toHaveLength(2))
+      await vi.waitFor(() => expect(saved(dir, kid.id)).toBeUndefined())
+      expect(centralPrompts().at(-1)).not.toContain('verdict could not be read')
+      next.stopAll()
+    })
+
+    it('중앙이 푼 보류는 다시 켜도 풀린 채이고, 다시 건 보류는 까닭이 그대로다', async () => {
+      const { chats, kid, close, again, dir } = await cutReview()
+      chats.hold(kid.id, false)
+      expect(saved(dir, kid.id)).toEqual({ blocked: true, focus: '권한' })
+      const free = again()
+      expect((await free.appMerge(kid.id)).number).toBe(234)
+      free.stopAll()
+      chats.hold(kid.id, true, '지우기 확인') // 앞의 앱이 다시 쓴다: 합치기 전의 파일로 돌아간다
+      await close()
+      const next = again()
+      await expect(next.appMerge(kid.id)).rejects.toThrow('지우기 확인')
+      next.stopAll()
+    })
+
+    it('다시 켠 뒤 시작하지 못하면 보류를 풀고 중앙에 실패로 알린다', async () => {
+      const { kid, close, again, dir, app } = await cutReview()
+      await close()
+      app.diff = async () => { throw new Error('작업 폴더 없음') }
+      const next = again()
+      next.resumeRestarted()
+      await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('deep review failed: 작업 폴더 없음'))
+      expect(saved(dir, kid.id)).toBeUndefined()
+      expect((await next.appMerge(kid.id)).number).toBe(234)
+      next.stopAll()
+    })
+
+    it('보관한 대화의 끊긴 검토도 보류를 잇고 다시 돌아, 보관한 채로도 결과가 중앙에 간다', async () => {
+      const { chats, kid, close, again, dir } = await cutReview()
+      chats.archive(kid.id, true)
+      await close()
+      const next = again()
+      await expect(next.appMerge(kid.id)).rejects.toThrow(/보류|holds/)
+      answers = ['버그 · 심각 · a.ts:1 · 큰 것\n판정 · KEY · 심각 1', '버그 · 심각 · a.ts:1 · 큰 것\n판정 · KEY · 심각 1']
+      next.resumeRestarted()
+      await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('큰 것'))
+      expect(centralPrompts().at(-1)).toContain('chat_unarchive')
+      expect(next.get(kid.id).archived).toBe(true)
+      expect(saved(dir, kid.id)).toBeUndefined()
+      next.stopAll()
+    })
+
+    it('아직 보내지 않은 검토 결과는 중앙이 그 대화를 닫아도 간다', async () => {
+      const { chats, kid } = await make()
+      chats.wakeMs = 100
+      answers = ['버그 · 심각 · a.ts:1 · 큰 것\n판정 · KEY · 심각 1', '버그 · 심각 · a.ts:1 · 큰 것\n판정 · KEY · 심각 1']
+      await chats.startReview({ id: kid.id })
+      const w = (chats as unknown as { w(): { events: Map<string, Wake[]> } }).w()
+      await vi.waitFor(() => expect(w.events.get(kid.id)?.some((e) => e.kind === 'review')).toBe(true), { interval: 5 })
+      chats.closeKid(kid.id, '끝')
+      await vi.waitFor(() => expect(centralPrompts().at(-1)).toContain('큰 것'))
+      chats.stopAll()
+    })
+
+    it('보관한 대화의 보내지 못한 검토 결과도 다시 켜진 뒤 중앙에 간다. 다른 알림은 전처럼 버린다', () => {
+      const w = { events: new Map<string, Wake[]>() }
+      restoreWakes(w, { a: [{ kind: 'end' }, { kind: 'review', log: 'x' }], b: [{ kind: 'end' }] }, () => false)
+      expect([...w.events]).toEqual([['a', [{ kind: 'review', log: 'x' }]]])
+    })
+
+    it('그새 합친 PR의 검토는 다시 돌리지 않는다', async () => {
+      const { kid, close, again, dir } = await cutReview()
+      await close()
+      const f = path.join(dir, `${kid.id}.json`), c = JSON.parse(fs.readFileSync(f, 'utf8')) as Stored
+      fs.writeFileSync(f, JSON.stringify({ ...c, merged: 'abc' }))
+      asked.length = 0
+      const next = again()
+      next.resumeRestarted()
+      await new Promise((r) => setTimeout(r, 50))
+      expect(asked).toHaveLength(0)
+      expect(saved(dir, kid.id)).toBeUndefined()
+      next.stopAll()
+    })
   })
 })

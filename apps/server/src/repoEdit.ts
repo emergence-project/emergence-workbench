@@ -12,7 +12,17 @@ import { MAX_TEXT, repoFileKind, repoRelative } from './repoFiles.js'
 import { assertRealInside, ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 
 const RESEARCH = 'workbench/research.yaml'
-const refuse = (status: number, ko: string, en: string): never => { throw new WorkbenchError(status, t(ko, en)) }
+export const refuse = (status: number, ko: string, en: string): never => { throw new WorkbenchError(status, t(ko, en)) }
+
+/** 앱에서 고칠 수 있는 글이면 그 글: 1MB까지 · UTF-8 · 잠기지 않음. 앱 고치기 대화의 파일(appChatEdit.ts)도 쓴다 */
+export function plainText(abs: string): string {
+  const buf = fs.readFileSync(abs)
+  if (buf.length > MAX_TEXT) refuse(413, '1MB가 넘는 파일은 앱에서 고치지 않습니다', 'Files over 1 MB are not edited in the app')
+  const raw = buf.toString('utf8')
+  if (raw.includes('\0') || !Buffer.from(raw, 'utf8').equals(buf)) refuse(415, 'UTF-8 글이 아니라 고치지 않습니다', 'Not edited: the file is not UTF-8 text')
+  if (isLocked(raw)) refuse(423, '잠긴 파일은 고치지 않습니다 (머리말 locked: true)', 'Locked files are not edited (locked: true in the front matter)')
+  return raw
+}
 
 /** 고칠 수 있는 글 파일이면 실제 자리와 지금 글. 아니면 까닭과 함께 던진다. 판정은 링크를 따라간 실제 경로로 한다 */
 function editable(wb: Workbench, asked: string): { abs: string; file: string; raw: string } {
@@ -25,11 +35,7 @@ function editable(wb: Workbench, asked: string): { abs: string; file: string; ra
   if (kind !== 'text' && kind !== 'markdown') refuse(415, `글 파일만 고칩니다: ${file}`, `Only text files are edited here: ${file}`)
   if (file.split('/')[0]!.toLowerCase() === 'workbench' && file !== RESEARCH) refuse(403, `앱이 쓰는 파일이라 여기서 고치지 않습니다: ${file}`, `The app writes this file, so it is not edited here: ${file}`)
   if (TOP_GUIDES.includes(file)) refuse(403, `지침 파일은 지침 탭에서 고칩니다: ${file}`, `Edit guidance files in their own tab: ${file}`)
-  const buf = fs.readFileSync(abs)
-  if (buf.length > MAX_TEXT) refuse(413, '1MB가 넘는 파일은 앱에서 고치지 않습니다', 'Files over 1 MB are not edited in the app')
-  const raw = buf.toString('utf8')
-  if (raw.includes('\0') || !Buffer.from(raw, 'utf8').equals(buf)) refuse(415, 'UTF-8 글이 아니라 고치지 않습니다', 'Not edited: the file is not UTF-8 text')
-  if (isLocked(raw)) refuse(423, '잠긴 파일은 고치지 않습니다 (머리말 locked: true)', 'Locked files are not edited (locked: true in the front matter)')
+  const raw = plainText(abs)
   // 노트 · 원고는 그 편집기에서 고친다. LaTeX · Markdown일 때만 목록을 읽는다
   if (/\.(tex|md|markdown)$/i.test(file)) {
     const real = (f: string) => { try { return fs.realpathSync.native(path.join(wb.repo, f)) } catch { return '' } }
@@ -57,11 +63,14 @@ function checkYaml(file: string, text: string): void {
 
 /** 글을 저장한다. 읽은 뒤 바깥에서 바뀌었으면 쓰지 않는다(409). 파일의 권한(실행 표시)은 그대로 둔다. 커밋하지 않는다 */
 export function writeRepoText(wb: Workbench, asked: string, text: string, baseHash: string): RepoFile {
-  const { abs, file, raw } = editable(wb, asked)
+  return savePlain(editable(wb, asked), repoRelative(wb.repo, asked), text, baseHash)
+}
+
+/** 고칠 수 있다고 본 파일에 쓴다. shown = 화면에 보인 경로 */
+export function savePlain({ abs, file, raw }: { abs: string; file: string; raw: string }, shown: string, text: string, baseHash: string): RepoFile {
   if (hashOf(raw) !== baseHash) throw new ConflictError(t('다른 곳에서 파일이 바뀌어 저장하지 않았음. 다시 읽어 주세요', 'Not saved: the file was changed elsewhere. Read it again'), hashOf(raw))
   if (Buffer.byteLength(text, 'utf8') > MAX_TEXT) refuse(413, '1MB가 넘는 글은 저장하지 않습니다', 'Text over 1 MB is not saved')
   checkYaml(file, text)
   if (text !== raw) writeAtomic(abs, text, { mode: fs.statSync(abs).mode & 0o777 })
-  const rel = repoRelative(wb.repo, asked)
-  return { asked: rel, path: rel, status: 'here', kind: repoFileKind(rel), text, truncated: false, hash: hashOf(text) }
+  return { asked: shown, path: shown, status: 'here', kind: repoFileKind(shown), text, truncated: false, hash: hashOf(text) }
 }

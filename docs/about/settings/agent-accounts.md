@@ -18,7 +18,7 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
 - 이 쪽은 **기기별 계정** · **API 키** · **맡길 에이전트** 세 절입니다. 맡길 에이전트(12/14)는 대화 · 단체방에서 부를 수 있는 에이전트와 이 컴퓨터의 설치 · 연결을 보이고 ACP 에이전트를 더하고 삭제하는 절입니다([Codex · Gemini 대화](#/about/agents/other-agents)).
   - 여러 기기로 쓰기가 꺼진 컴퓨터(새 설치의 기본, 12/2)에서는 쪽 이름이 **에이전트 계정**, 첫 절이 **이 컴퓨터의 계정**입니다. 같은 표에 기기 고르기 · 다른 기기의 계정 줄 · 다른 기기에 더하기가 없습니다.
 - 맨 위의 **앱 비밀번호**(12/26)는 로그인 · 키 · 돈이 드는 설정을 바꿀 때 넣습니다. 서버가 그 요청마다 확인하고 그 일 하나만 합니다.
-  - 묻는 일: AI 키 넣기 · 바꾸기 · 지우기, Claude · Codex 계정 추가 · 로그인 · 로그아웃 · 제거와 콘솔의 월 한도, 터미널에서 로그인, ChatGPT로 연결, GitHub · 구글 로그인과 로그아웃, 구글 클라이언트, 비공개 달력 주소 추가 · 제거, 서버 정하기, 다른 기기의 로그인 · 로그아웃 · 계정 제거, 이어서 할 계정과 「여기까지 쓰기」. 기본 계정 · 중앙이 쓸 계정 · 질문에 답할 AI는 쓴 만큼 돈을 낼 수 있는 것을 고를 때만 묻습니다.
+  - 묻는 일: AI 키 넣기 · 바꾸기 · 지우기, Claude · Codex 계정 추가 · 로그인 · 로그아웃 · 제거와 콘솔의 월 한도, 터미널에서 로그인, ChatGPT로 연결, GitHub · 구글 로그인과 로그아웃, 구글 클라이언트, 비공개 달력 주소 추가 · 제거, 서버 정하기, 다른 기기의 로그인 · 로그아웃 · 계정 제거, 이어서 할 계정과 「여기까지 쓰기」, Claude 클라우드 연결과 끊기(12/27). 기본 계정 · 중앙이 쓸 계정 · 질문에 답할 AI는 쓴 만큼 돈을 낼 수 있는 것을 고를 때만 묻습니다.
   - 계정 이름 보기와 수정, 로그인 취소, 로그인 도중의 코드 넣기, 대화에서 계정 고르기에는 묻지 않습니다(12/26).
   - 다른 기기의 일은 누른 컴퓨터가 제 비밀번호로 확인하고 넘깁니다. 비밀번호는 넘기지 않습니다.
   - 정하지 않았으면 그 일을 누를 때 정하는 창이 먼저 뜹니다. 여덟 자 이상으로, 앱이 도는 컴퓨터의 화면에서만 정합니다. 바꾸기는 지금 비밀번호를 넣고 합니다.
@@ -49,7 +49,8 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
   - 이름 앞에 그 회사 로고가 붙습니다. ChatGPT · Codex가 나오는 고르기 · 「ChatGPT로 연결」 · 계정 줄에는 OpenAI 로고입니다(11/10).
 - **ChatGPT로 연결**은 키 대신 OpenAI의 Codex를 처음 한 번 받고(약 180MB, 맥에 ChatGPT 앱이나 npm으로 깐 codex가 있으면 그것을 씀), 브라우저에서 ChatGPT 유료 계정으로 로그인하면 그 요금제 안에서 답합니다. 같은 `~/.codex` 로그인이라 Codex 기기 기본 로그인 줄과 한 줄이고, Codex가 없거나 로그인 전이면 그 줄 아래에 보입니다(11/20부터 12/1 전까지는 계정 페이지).
 - 계정마다 얼마나 썼는지는 대화 입력란의 `/usage`로 봅니다(11/30). 앱이 받아 에이전트에게 보내지 않고, 대화에 **계정별 사용량** 카드(계정마다 이름 · 요금제 · 맡은 대화(기본 · 중앙) · 이 대화의 계정 표시, 5시간 · 이번 주 막대와 다시 차는 때, 기본 계정을 고르는 대화 기본 설정으로 가는 줄)를 붙입니다.
-  - 로그인한 계정마다 그 계정 폴더로 Claude Code에 사용량을 물어 읽고, 읽은 값은 이 쪽의 막대에도 남습니다. 전에는 한도가 바뀔 때 오는 알림의 창 하나만 적어, 그 알림이 오지 않은 계정은 막대가 비어 있었습니다.
+  - Codex 대화의 카드는 Codex 계정을, 그 밖의 대화는 Claude 계정을 보입니다(12/28). 두 에이전트의 계정을 한 카드에 섞지 않습니다. Codex 카드의 제목은 「계정별 사용량 · Codex」입니다.
+  - 로그인한 계정마다 그 계정 폴더로 Claude Code나 Codex에 사용량을 물어 읽고, 읽은 값은 이 쪽의 막대에도 남습니다. 전에는 한도가 바뀔 때 오는 알림의 창 하나만 적어, 그 알림이 오지 않은 계정은 막대가 비어 있었습니다.
   - `/usage`를 치지 않아도 화면에서 계정 목록을 열 때, 값이 없거나 30분보다 오래된 계정만 앱이 뒤에서 한 계정씩 차례로 물어 채우고 목록을 바로 다시 그립니다. 못 받은 계정은 30분부터 두 배씩 6시간까지 쉬었다 다시 묻고, 앱을 닫으면 멈춥니다(11/30). 에이전트 대화가 같은 목록을 읽을 때는 채우지 않습니다.
 ### 목적
 - 에이전트 계정은 기기마다 로그인이 다르고, 구독 · 콘솔 · API 키마다 한도와 청구가 다릅니다.
@@ -92,7 +93,7 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
 
 <!-- en -->
 - The **App password** at the top (12/26) is entered to change sign-ins, keys and settings that cost money. The server checks it with each request and does only that one thing.
-  - It is asked for adding, changing or removing an AI key; adding, signing in to, signing out of or removing a Claude or Codex account and a Console monthly limit; Sign in in terminal; Connect ChatGPT; signing in to or out of GitHub and Google; the Google client; adding or removing a secret calendar address; setting the server; signing in, signing out or removing an account on another device; and the accounts to continue on with "Use up to". The default account, the account for Central and the AI for questions ask only when the choice may be billed by usage.
+  - It is asked for adding, changing or removing an AI key; adding, signing in to, signing out of or removing a Claude or Codex account and a Console monthly limit; Sign in in terminal; Connect ChatGPT; signing in to or out of GitHub and Google; the Google client; adding or removing a secret calendar address; setting the server; signing in, signing out or removing an account on another device; the accounts to continue on with "Use up to"; and connecting or disconnecting the Claude cloud (12/27). The default account, the account for Central and the AI for questions ask only when the choice may be billed by usage.
   - Viewing and editing account names, cancelling a sign-in, entering the code during a sign-in and choosing an account in a conversation do not ask (12/26).
   - For work on another device, the computer where it was pressed checks its own password and passes the work on. The password is not passed on.
   - If no password is set, pressing one of those opens the dialog to set it first. It needs at least eight characters and can be set only on the screen of the computer the app runs on. Changing it asks for the current password.
@@ -125,7 +126,8 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
   - Each name has its company's logo. The OpenAI logo goes with ChatGPT and Codex in the picker, Connect ChatGPT and the account row (11/10).
 - **Connect ChatGPT** needs no key: it downloads OpenAI's Codex once (about 180 MB; on a Mac, a codex from the ChatGPT app or npm is used if present), then the user signs in with a paid ChatGPT account in the browser and answers come out of that plan. It is the same `~/.codex` sign-in, so it is part of the Codex default sign-in row, shown under it when Codex is missing or signed out (from 11/20 until 12/1 on the Account page).
 - How much each account has used is shown by `/usage` in a conversation's input box (11/30). The app handles it without sending it to the agent and adds a **Usage per account** card to the conversation (each account's name, plan, what it serves (Default, Central), a mark on this conversation's account, the 5-hour and weekly bars with when they refill, and a line leading to Conversation defaults, where the default account is chosen).
-  - It asks Claude Code for the usage of each signed-in account through that account's folder, and what it reads also fills the bars on this page. Before, only the one window in the notice sent when a limit changed was kept, so an account that never got that notice had empty bars.
+  - In a Codex conversation the card shows the Codex accounts, and in any other conversation the Claude accounts (12/28). One card never mixes the accounts of the two agents. The title of the Codex card is "Usage per account · Codex".
+  - It asks Claude Code or Codex for the usage of each signed-in account through that account's folder, and what it reads also fills the bars on this page. Before, only the one window in the notice sent when a limit changed was kept, so an account that never got that notice had empty bars.
   - Even without `/usage`, when the account list opens on the screen the app asks in the background, one account after another, only for accounts with no value or one older than 30 minutes, and redraws the list at once. An account that could not be read waits 30 minutes, then twice as long each time up to 6 hours, and it stops when the app closes (11/30). When an agent conversation reads the same list, nothing is asked.
 ### Purpose
 - Agent accounts are signed in differently on each device, and subscriptions, Console accounts and API keys each have their own limits and billing.

@@ -16,7 +16,7 @@ const Written = z.object({ hash: z.string(), changes: z.number(), suggested: z.n
 
 /** note_edit · concept_edit가 함께 쓰는 고침 칸 */
 export const NOTE_EDITS = z.array(z.object({
-  old: z.string().min(1).describe('Exact text to replace; must occur exactly once in the current text'),
+  old: z.string().describe('Exact text to replace; must occur exactly once in the current text. Only when the body of the note is empty: send one edit with an empty old, and new becomes the body'),
   new: z.string().describe('Replacement text'),
   reason: z.string().trim().min(1).describe('One line: why this change (shown under the changed paragraph in the review, so the user rarely needs to ask)'),
   small: z.boolean().optional().describe(`true only for a small, certain fix inside one paragraph. The small fixes you send together may change at most ${SMALL_CHARS} characters per paragraph in total (removed plus added); beyond that, all small fixes in that paragraph become suggestions. Small means a typo, spacing, a broken link or number, or a wrong sign, index or unit that another equation or definition in the same note confirms. It is written at once, also in a paragraph the user wrote, and the version history of the note shows the reason. Leave it out when a conclusion, claim, definition, assumption or condition changes, when you write, delete or move a paragraph, or when you are not sure`),

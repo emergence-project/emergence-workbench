@@ -11,8 +11,11 @@ import { freshFetch } from '../freshFetch.js'
 import fs from 'node:fs'
 import { handedAt, MCP_NAME, type AgentRunner, type OneShot } from '../agentChats.js'
 import { DebateChats } from '../agentDebate.js'
-import { ChatUploads } from '../chatUploads.js'
+import { ChatUploads, CROP } from '../chatUploads.js'
 import { registerAgentRoom } from './agentRoom.js'
+import { cloudOk, registerAgentCloud } from './agentCloud.js'
+import { CloudLink, cloudPrs, sampleCloud } from '../cloudLink.js'
+import { memorySecretStore, secretStore } from '../secretStore.js'
 import { publishPaths } from '../pathsync.js'
 import { assertPrivateRemote } from '../personalRepo.js'
 import { registerAgentCentral } from './agentCentral.js'
@@ -65,6 +68,7 @@ import { keysOf } from '../feedbackGroups.js'
 import { otherDevices } from '../devices.js'
 import { hubOf } from '../deviceServer.js'
 import { agentAnswer } from '../ask.js'
+import { writeOrigin, wroteOf } from '../recordOrigin.js'
 import { agentLang, t, HERE } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import { setLocalChats } from './chatPlace.js'
@@ -151,7 +155,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const wbs = () => rids.flatMap((r) => { try { return [ctx.taskWbOf(r)] } catch { return [] } })
     return { library: c?.rid === LIBRARY_RID, ...(ctx.agentChats?.noteToolsOff(id) ?? { notesOff: true }),...(!debating(id) && keptTools(id, () => fieldTools(wbs(), registry.libraryPath))) }
   }
-  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, otherApp: otherApp(appChat), central, chat, debate: debating(chat), naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), commits: !!chat && !!ctx.agentChats?.commits(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), ...(!appChat && !central && chat && researchTools(chat)), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central) })
+  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, otherApp: otherApp(appChat), central, chat, debate: debating(chat), naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), commits: !!chat && !!ctx.agentChats?.commits(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), ...(!appChat && !central && chat && researchTools(chat)), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central),
+    wroteRecord: (rid, target, entry) => { const id = chat ?? appChat; if (id) ctx.agentChats?.noteWrote(id, wroteOf(rid, target, entry)) } })
   // Codex · Gemini (10/30, ACP): 대화마다 앱 MCP를 HTTP 입구로 연다 (agentMcpHttp.ts)
   const chatMcp = registerChatMcp(app, mcpFor)
   // 중앙 대화의 작업 폴더 (11/16): 앱 저장소가 있으면 그것을 읽기로, 없으면 설정 폴더 안 빈 폴더.
@@ -249,6 +254,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
       const changed = edits.length ? [t('고친 곳 (아래 「고친 곳 검토」에서 승인. 내가 쓴 문단은 제안으로 남아, 받아야 노트에 씁니다):', 'Changed (approve under "Review changes" below; paragraphs you wrote stay as suggestions until you take them):'), ...edits.map((e) => `- ${e.file} +${e.added} −${e.removed}`)].join('\n') : ''
       agentAnswer(ctx.recordsRoot(rid), rec.target, rec.id, 'claude', [text, changed].filter(Boolean).join('\n\n'))
     },
+    originAnswer: (rec, by, seen, a) => writeOrigin(ctx.recordsRoot(rec.rid), rec, by, seen, a),
   }, centralMemo())
   ctx.agentChats = chats
   chats.kidTask = (rid, id) => kidTask(ctx.taskWbOf(rid), rid, id, chats.listAll())
@@ -265,6 +271,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   if (appWork && ctx.opts.feedbackDir) repeat(app, { name: '피드백 대화 돌보기', first: 60_000, every: 60_000, run: () => chats.tickFeedback() })
   // 올린 PR의 CI 상태 (「이 대화」 기본정보의 CI 줄, 12/23): 도는 동안만 1분마다
   if (appWork) repeat(app, { name: 'CI 상태 보기', first: 60_000, every: 60_000, run: () => chats.tickCi() })
+  // 멈춘 일(통과했는데 합쳐지지 않은 PR · 맡은 대화가 없는 PR · 사라진 합치기 카드)을 중앙에 한 번 알리기 (12/28): 10분마다
+  if (appWork) repeat(app, { name: '멈춘 일 찾기', first: 3 * 60_000, every: 10 * 60_000, run: () => chats.tickStalled() })
   // 끝난 대화(PR을 합쳤거나 보관한 것)의 작업 폴더 치우기 (11/25): 10분마다. 잃을 것이 있는 폴더는 두고, 시안은 남긴다
   if (appWork) repeat(app, { name: '작업 폴더 치우기', first: 2 * 60_000, every: 10 * 60_000, run: async () => { const n = await chats.tidyWorktrees(); if (n) appActivity()?.did({ what: 'tidy', n }) } })
   if (appWork && ctx.opts.feedbackDir) ctx.feedbackSaved = () => void chats.pickFeedback().catch(() => undefined)
@@ -334,6 +342,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   app.get<{ Querystring: { agent?: string } }>('/api/agent-chats/models', replies(C.ChatModels), async (req): Promise<C.ChatModels> => ({ models: await chats.models(isAcp(req.query.agent) ? req.query.agent : undefined) }))
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인했는지 · 깔 명령 */
   registerAcpAgents(app, registry.configDir, !!runner)
+  chats.agentsHere = () => agentsHere(undefined, registry.configDir) // chat_open의 에이전트 칸
   app.get('/api/agent-chats/agents', replies(C.ChatAgents), async (): Promise<C.ChatAgents> => {
     // codex는 있는데 연결부가 없으면 뒤에서 받는다 (다음에 읽을 때 Codex가 깔린 것으로 보인다)
     if (!process.env.VITEST) void ensureCodexAcp(registry.configDir)
@@ -345,16 +354,31 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
 
 
   const device = fromDevice(ctx.opts)
+  // 클라우드 (명세 154). 예제 모드는 정해 둔 연결, 시험은 이 컴퓨터의 보안 저장소 · GitHub을 쓰지 않는다
+  registerAgentCloud(app, chats, {
+    link: ctx.opts.sandbox ? sampleCloud(registry.configDir) : new CloudLink({ configDir: registry.configDir, accounts, secrets: runner ? memorySecretStore() : secretStore(registry.configDir) }),
+    pr: runner || !ctx.opts.appRepo ? async () => undefined : cloudPrs(realGh, ctx.opts.appRepo.root),
+    names: () => registry.list().flatMap((r) => [r.id, r.title]), device,
+  })
   /** 입력란에 올린 파일 하나 (12/26, chatUploads.ts). 보내기 직전에 올리고, 돌려준 ref를 첨부로 보낸다. chat · here는 어느 컴퓨터가 받을지 정한다 (chatPlace.ts) */
   app.put<{ Querystring: { name?: string; chat?: string; here?: string }; Body: Buffer }>('/api/agent-chats/files', { bodyLimit: C.CHAT_FILE_MAX, ...replies(C.ChatFileUp) }, async (req): Promise<C.ChatFileUp> => uploads.add(req.query.name ?? '', Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)))
   /** 보내지 못해 다시 보낼 때: 전에 올린 파일(ref)을 다시 쓸 수 있는가. 올릴 때와 같은 컴퓨터가 답한다 */
   app.get<{ Querystring: { ref?: string; chat?: string; here?: string } }>('/api/agent-chats/files', replies(C.ChatFileHave), async (req): Promise<C.ChatFileHave> => ({ have: uploads.has(req.query.ref ?? '', req.query.chat) }))
+  /** 댓글로 고른 영역의 그림 (12/28, 웹의 attachCrop.ts): 올리기와 대화에서 보기. 앞 버전의 서버에는 이 길이 없어 404이고, 화면은 그림 없이 보낸다 */
+  app.put<{ Querystring: { chat?: string; here?: string }; Body: Buffer }>('/api/agent-chats/files/crop', { bodyLimit: 5 * 1024 * 1024, ...replies(C.ChatFileUp) }, async (req): Promise<C.ChatFileUp> => uploads.add(CROP, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)))
+  app.get<{ Querystring: { ref?: string; chat?: string } }>('/api/agent-chats/files/crop', async (req, reply) => {
+    const file = uploads.crop(req.query.ref ?? '', req.query.chat)
+    if (!file) throw new WorkbenchError(404, t('영역 그림이 없습니다', 'No picture of the area'))
+    // 번호마다 한 번만 쓰는 파일이라 다시 받지 않는다
+    return reply.type('image/jpeg').header('cache-control', 'private, max-age=86400, immutable').send(fs.createReadStream(file))
+  })
   uploads.sweep()
   app.post('/api/agent-chats', { bodyLimit: C.CHAT_BODY_MAX, ...replies(C.ChatOne) }, async (req): Promise<C.ChatOne> => {
     const b = parseBody(C.NewChatBody, req.body)
     // 고른 계정이 이 컴퓨터(대화가 도는 곳)에 없으면 조용히 바꾸지 않고 알린다 (12/1)
     if (!chats.hasAccount(b.agent ?? 'claude-code', b.account)) throw new WorkbenchError(404, t(`고른 계정이 ${HERE.ko}에 없습니다. 계정 목록을 다시 열어 고르세요.`, `The picked account is not on ${HERE.en}. Reopen the account list and pick again.`))
     pickOk(req, chats.costlyPick({ rid: b.rid, agent: b.agent }, b.account), device)
+    cloudOk(req, b.cloud, device)
     return { chat: chats.create(b, { typed: true }) }
   })
 

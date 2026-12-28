@@ -5,16 +5,17 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { agentTurnReasons, agentTurns, feedbackRests, localDate, localTime, turnStart } from '@rw/core'
+import { agentTurnReasons, agentTurns, feedbackRests, turnStart } from '@rw/core'
 import { APP_RID, type AgentFeedbackAnswerBody, type AgentFeedbackTaken, type Chat, type FeedbackAnswerBody, type FeedbackAnswered } from '@rw/core/contract/agentChats'
 import { RECHECK_MS } from './agentCi.js'
+import { waitsForUser } from './agentDoneWait.js'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
 import type { AgentChatsDeps, SendBody } from './agentChatsBase.js'
 import { FeedbackWaitChats, mark } from './feedbackWaitChats.js'
 import { refreshBranchFiles } from './branchFiles.js'
 import { feedbackAgainPrompt } from './agentPrompts.js'
 import { answerMockups, listAllFeedback, setFeedbackReview, writeFeedbackAnswer, type FeedbackListItem } from './feedback.js'
-import { MOCKUP_FILE, dropMockups } from './feedbackMockups.js'
+import { MOCKUP_FILE, dropMockups, keepAfter } from './feedbackMockups.js'
 import { handOffPlan, keysOf } from './feedbackGroups.js'
 import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
@@ -27,7 +28,7 @@ import { noteError } from './appHistory.js'
 import { MergeStuck } from './mergeStuck.js'
 import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
-import { fixedByPr, prInAppOrThrow } from './feedbackFixedBy.js'
+import { fixedByPr, prInAppOrThrow, resultsInApp } from './feedbackFixedBy.js'
 import { appWithStateError, freshAppMarks, pickSpec } from './feedbackSpec.js'
 
 /** 화면이 아는 피드백 그림 경로 (feedback/ 기준) */
@@ -124,7 +125,8 @@ export class FeedbackChats extends FeedbackWaitChats {
    *    main과 부딪혀 합치지 못하면 그 대화에 main을 받아 풀라고 한 번 보낸다.
    * 4. 저절로 맡기기(instant)면 pickFeedback.
    * 5. 끝난 대화는 저절로 보관한다 (closeDone): 합친 커밋이 앱에 들어왔고(shipped) 사용자가 확인했을 때.
-   *    앱 고치기 대화는 사용자가 PR을 합친 것이, 피드백 대화는 그 답을 승인한 것이 확인이다 (PR 없이 끝난 답은 승인만으로)
+   *    앱 고치기 대화는 사용자가 PR을 합친 것이, 피드백 대화는 그 답을 승인한 것이 확인이다
+   *    (PR 없이 끝난 답은 승인만으로, 다른 대화의 PR로 반영한 답은 그 PR이 앱에 들어온 뒤)
    */
   async tickFeedback(): Promise<void> {
     const app = this.deps.app
@@ -141,6 +143,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       // 옛 묶음 대화(11/19 ~ 12/2)는 모든 항목을 승인해야 승인으로 본다
       const es = keysOf(c).map((k) => items.get(k))
       const approved = es.length > 0 && es.every((e) => !!e?.review && e.review.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
+      const approvedAt = approved ? es.map((e) => e!.review!.at).sort().at(-1) : undefined
       // 승인한 처리가 다른 PR만 결과로 적었으면(그 뒤에 연 PR 등) 이 PR의 승인이 아니다. 여러 항목 가운데 하나라도 이 PR을 적었으면 승인이다 (12/27 독립 검토)
       const results = es.map((e) => e?.status?.commit), other = results.includes(`#${c.pr?.number}`) ? undefined : results.find(Boolean)
       // passed = 검사가 통과했다 (지난 차례에 본 것도), ours = 보류 · 고위험 · 다른 결과 · 설정을 모두 지나 앱이 저절로 합치려는 PR
@@ -162,10 +165,11 @@ export class FeedbackChats extends FeedbackWaitChats {
           // 다른 앱(11/20)은 이 앱이 다시 켜지는 것과 상관없다: 합치면 끝
           if (!c.shipped && c.scope.app) { c.shipped = true; save() }
           if (!c.shipped && this.deps.inApp && (await this.deps.inApp(c.merged))) { c.shipped = true; save() }
-          if (c.shipped && (!c.feedback || approved || s.merge === 'approved')) this.closeDone(c)
+          if (c.shipped && (!c.feedback || approved || s.merge === 'approved')) this.closeDone(c, approvedAt)
           continue
         }
-        if (c.feedback && !c.pr && approved && es.every((e) => e?.status?.state !== '반영')) { this.closeDone(c); continue }
+        // PR 없이 끝난 대화: 다른 대화의 PR로 반영했으면 그 PR이 앱에 들어온 뒤에 (12/28)
+        if (c.feedback && !c.pr && approved && !c.closed && !c.archived && (await resultsInApp(this.deps, es.map((e) => e?.status)))) { this.closeDone(c, approvedAt); continue }
         if (!ask || !c.feedback || !c.pr || !c.worktree || !c.branch) continue
         const ck = await app.checks(c.worktree, c.branch)
         // GitHub에서 다시 돌린 검사처럼 앱이 아직 모르는 도는 검사도 1분 뒤에 다시 본다
@@ -261,7 +265,6 @@ export class FeedbackChats extends FeedbackWaitChats {
     const fb = this.deps.feedback
     const s = this.deps.settings?.()
     if (!this.deps.app || !fb || !s) return false
-    // 클라우드에서 처리가 켜져 있어도 쉬지 않는다: 클라우드 루틴이 맡은(handoff.yaml) 항목만 건너뛴다 (11/20 사용자 "클라우드가 잡은 것 외에는 로컬이")
     // 서버로 정한 컴퓨터가 따로 있으면 저절로 맡기는 것은 그 서버만 (11/20: 여러 맥이 저마다 맡지 않게)
     if (this.deps.feedback?.elsewhere?.()) return false
     if (s.feedback !== 'instant') return false
@@ -398,15 +401,12 @@ export class FeedbackChats extends FeedbackWaitChats {
     const done = currentPr(c), fixedBy = b.state === '반영' ? b.pr ?? resultNumber(c, e.status, b.note) : undefined
     if (b.after) {
       if (!this.deps.app || !c.worktree || !c.branch || !done) throw new WorkbenchError(409, t('PR을 연 뒤에 고친 뒤 그림을 받을 수 있습니다', 'Open the PR before asking for the after picture'))
+      if (!b.state && !e.status?.state) throw new WorkbenchError(409, t('고친 뒤 그림을 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach the after picture to yet. Send it with a state'))
       const png = await this.deps.app.shot(c.worktree, c.branch, b.after)
       // 그림을 기다리는 동안 사용자가 화면에서 확인(진행)을 되돌렸을 수 있다 (12/1 검토): 다시 읽어 본 뒤에 적는다. 이 뒤로는 기다림이 없다
       check()
       if (!png) throw new WorkbenchError(409, t(`CI 그림 ${b.after}을 받지 못했습니다. CI가 끝났는지, 그 화면 이름이 맞는지 확인하세요`, `Could not get the CI picture ${b.after}. Check that CI finished and the screen name is right`))
-      const d = new Date()
-      const name = `pictures/${localDate(d)}-${localTime(d).replace(':', '')}-${b.after}-after.png`
-      fs.mkdirSync(path.join(fb.dir, 'pictures'), { recursive: true })
-      fs.writeFileSync(path.join(fb.dir, name), png)
-      pictures = e.picture && fs.existsSync(path.join(fb.dir, e.picture)) ? [e.picture, name] : undefined
+      pictures = keepAfter(fb.dir, b.after, png, e.picture)
     }
     // 던질 수 있는 것(시안 모으기 · 빼기)을 판정보다 먼저 한다 (11/26): 전에는 판정을 적은 뒤에 시안 빼기가 실패하면(없는 이름 · 아직 답이 없는 항목)
     // 사용자의 판정만 적히고 처리는 빠졌다
@@ -433,7 +433,7 @@ export class FeedbackChats extends FeedbackWaitChats {
     // 여러 항목을 맡은 옛 대화는 다른 항목을 물을 수 있어 글의 끝말로 본다
     if (b.state) c.prWait = b.waits_pr && keysOf(c).length === 1 ? turnStart(c.items) : undefined
     this.touch(c)
-    return { key, ...(r.state && { state: r.state }), ...(b.verdict && { verdict: b.verdict }), ...(pictures && { pictures }), ...(later && { later }), replies: r.replies }
+    return { key, ...(r.state && { state: r.state }), ...(b.verdict && { verdict: b.verdict }), ...(pictures && { pictures }), ...(later && { later }), ...(r.dropped && { dropped: r.dropped }), replies: r.replies }
   }
 
   /** 완료 조건의 app(✓) 앞에: 지금 처리의 결과(commit "#n")가 지금 도는 앱에 있는가. 이 대화의 PR은 합친 커밋으로, 다른 대화의 PR은 번호로 본다 (12/26) */
@@ -551,7 +551,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       ...(appChecked && { appChecked }),
     }, b.me)
     fb.written?.()
-    return { key: b.key, ...(r.state && { state: r.state }), replies: r.replies }
+    return { key: b.key, ...(r.state && { state: r.state }), ...(r.dropped && { dropped: r.dropped }), replies: r.replies }
   }
 
   /** 사용자 차례(반영 뒤)에 앱 밖 에이전트가 ✓만 단다: 다른 칸은 받지 않고, 완료 조건은 글 · 차례 · pr 표시와 있던 app 시각이 그대로여야 한다 */
@@ -563,8 +563,8 @@ export class FeedbackChats extends FeedbackWaitChats {
     const old = e.status?.done_when ?? []
     const sent = b.done_when ?? []
     // 새 ✓는 app: true로만 (앱이 지금 시각을 적는다. 시각을 보내 앞당겨 적지 못하게)
-    const same = sent.length === old.length && sent.every((d, i) => d.text.trim() === old[i]!.text && !!d.pr === !!old[i]!.pr && (old[i]!.app ? d.app === old[i]!.app : !d.app || d.app === true))
-    if (extra || !same) throw new WorkbenchError(409, t('사용자 차례(반영 뒤)에는 완료 조건의 app(✓)만 더할 수 있습니다: 완료 조건 전체를 글 · 차례 · pr 표시 · 있던 ✓ 그대로 보내고 새 app만 더하세요', 'In the user\'s turn (after 반영) only app (✓) marks can be added: send the whole done_when list with its text, order, pr marks and existing ✓ unchanged, adding only new app marks'))
+    const same = sent.length === old.length && sent.every((d, i) => d.text.trim() === old[i]!.text && !!d.pr === !!old[i]!.pr && !!d.user === !!old[i]!.user && (old[i]!.app ? d.app === old[i]!.app : !d.app || d.app === true))
+    if (extra || !same) throw new WorkbenchError(409, t('사용자 차례(반영 뒤)에는 완료 조건의 app(✓)만 더할 수 있습니다: 완료 조건 전체를 글 · 차례 · pr · user 표시 · 있던 ✓ 그대로 보내고 새 app만 더하세요', 'In the user\'s turn (after 반영) only app (✓) marks can be added: send the whole done_when list with its text, order, pr and user marks and existing ✓ unchanged, adding only new app marks'))
     writeFeedbackAnswer(fb.dir, b.key, { done_when: sent, appChecked: true }, b.me)
     fb.written?.()
     return { key: b.key, replies: 0 }
@@ -601,10 +601,12 @@ export class FeedbackChats extends FeedbackWaitChats {
     return n
   }
 
-  /** 목표를 이루고 확인을 받은 대화를 보관한다 (한 번만: 사용자가 꺼내면 다시 넣지 않는다) */
-  protected closeDone(c: Stored): void {
+  /** 목표를 이루고 확인을 받은 대화를 보관한다 (한 번만: 사용자가 꺼내면 다시 넣지 않는다). approvedAt = 맡은 피드백을 승인한 때 */
+  protected closeDone(c: Stored, approvedAt?: string): void {
     // 마지막 차례가 오류로 끝난 대화는 목표를 이룬 것이 아니다 (11/20: 크레딧 오류로 멈춘 대화가 보관된 적이 있다)
     if (c.closed || c.archived || LIVE.has(c.state) || c.state === 'error') return
+    // 묻고 끝냈거나 답하지 않은 카드가 있으면 답을 받고 끝난 뒤에 (12/28: 시안 카드가 열린 대화가 보관됐다)
+    if (waitsForUser(c, approvedAt)) return
     c.closed = true
     c.items.push({ kind: 'text', at: now(), text: t('목표를 이루고 확인을 받아 이 대화를 보관했습니다. 보관함에서 다시 꺼낼 수 있습니다.', 'The goal is met and confirmed, so this conversation was archived. You can take it out of the archive again.') })
     this.archive(c.id, true)

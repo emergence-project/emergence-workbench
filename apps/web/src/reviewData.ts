@@ -1,7 +1,7 @@
-// 수정 검토 칸(ReviewPane.tsx)과 본문의 표시(NoteSuggestions.tsx)가 함께 쓰는 자료: 지금 연 문서의 「제안 n」 목록과, 하나나 묶음을 정하는 일 (12/27)
+// 수정 검토 칸(ReviewPane.tsx) · 본문의 표시(NoteSuggestions.tsx) · 왼쪽 「수정 검토」 화면(ReviewNote.tsx)이 함께 쓰는 자료: 문서의 제안 목록과, 하나나 묶음을 정하는 일 (12/27)
 import { useQueries, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useRef } from 'react'
-import { agentEditsApi, ConflictError, type EditReview } from './api'
+import { agentEditsApi, ConflictError, type EditReview, type EditSuggestion } from './api'
 import { t } from './i18n'
 import { useAgentEdits } from './projectQueries'
 import { qk } from './queries'
@@ -26,15 +26,22 @@ function useSame<T>(list: readonly T[]): readonly T[] {
   return kept.current
 }
 
+/** 목록의 줄(rows)과 기다리는 제안(held)의 내용. on: 보일 때만 고침의 내용을 받는다 */
+export function useReviewItems(scope: string, rows: readonly { key: string }[], held: readonly EditSuggestion[], on = true): { items: ReviewItem[]; reviews: readonly EditReview[]; loading: boolean } {
+  const got = useQueries({ queries: on ? rows.map((r) => ({ queryKey: qk.agentEditReview(scope, r.key), queryFn: () => agentEditsApi.review(r.key).then((x) => x.review) })) : [] })
+  const reviews = useSame(got.flatMap((q) => (q.data ? [q.data] : [])))
+  const items = useMemo(() => itemsOf(held, reviews), [held, reviews])
+  return { items, reviews, loading: got.some((q) => q.isPending) }
+}
+
 /** 지금 연 문서의 제안들. on: 칸이 보일 때만 고침의 내용을 받는다 */
-export function useDocItems(on: boolean): { items: ReviewItem[]; reviews: readonly EditReview[]; loading: boolean } {
+export function useDocItems(on: boolean): ReturnType<typeof useReviewItems> {
   const { target } = useSuggestionReview(), scope = target?.scope ?? ''
   const data = useAgentEdits(scope, !!target).data
   const rows = useMemo(() => (target && data ? data.reviews.filter((r) => inReviewTarget(target, r.target)) : []), [target, data])
-  const got = useQueries({ queries: on ? rows.map((r) => ({ queryKey: qk.agentEditReview(scope, r.key), queryFn: () => agentEditsApi.review(r.key).then((x) => x.review) })) : [] })
-  const reviews = useSame(got.flatMap((q) => (q.data ? [q.data] : [])))
-  const items = useMemo(() => (target && data ? itemsOf(data.suggestions.filter((s) => inReviewTarget(target, s.target)), reviews) : []), [target, data, reviews])
-  return { items, reviews, loading: !!target && (!data || got.some((q) => q.isPending)) }
+  const held = useMemo(() => (target && data ? data.suggestions.filter((s) => inReviewTarget(target, s.target)) : []), [target, data])
+  const got = useReviewItems(scope, rows, held, on)
+  return { ...got, loading: !!target && (!data || got.loading) }
 }
 
 const changed = () => t('그사이 노트가 바뀌었습니다. 다시 읽었습니다.', 'The note changed in the meantime. Read it again.')

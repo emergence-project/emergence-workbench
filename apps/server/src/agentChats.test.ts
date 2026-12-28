@@ -784,6 +784,27 @@ describe('대화 API', () => {
     expect(fs.existsSync(at)).toBe(false)
   })
 
+  it('댓글로 고른 영역의 그림(12/28)은 대화에 남아 사용자가 보고, 에이전트에게 가는 글에는 없다. 대화를 지우면 함께 지운다', async () => {
+    const put = async (bytes: string) => (await app.inject({ method: 'PUT', url: '/api/agent-chats/files/crop?', headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.from(bytes) })).json().ref as string
+    const see = (ref: string, chat = '') => app.inject({ method: 'GET', url: `/api/agent-chats/files/crop?ref=${encodeURIComponent(ref)}&chat=${chat}` })
+    const crop = await put('jpeg'), lost = 'upload:0123456789abcdef/crop.jpg'
+    const at = { kind: 'file', ref: 'mockups/a.png', text: 'box x 10-40%' }
+    const c = await create({ text: '여기를 고쳐 줘', attach: [{ ...at, label: 'a ①', crop }, { ...at, label: 'a ②', crop: lost }] })
+    await settle(c.id)
+    expect(seen.at(-1)!.prompt).toContain('box x 10-40%')
+    expect(seen.at(-1)!.prompt).not.toContain('crop.jpg')
+    // 없는 그림은 막지 않고 빼고 보낸다
+    expect((await get(c.id)).items[0]).toMatchObject({ kind: 'user', attach: [{ ...at, label: 'a ①', crop }, { ...at, label: 'a ②' }] })
+    expect((await get(c.id)).items[0]).not.toHaveProperty('attach.1.crop')
+    const r = await see(crop, c.id)
+    expect([r.statusCode, r.headers['content-type'], r.body]).toEqual([200, 'image/jpeg', 'jpeg'])
+    // 다른 대화에서도, 영역 그림이 아닌 올린 파일도 내주지 않는다
+    const pdf = (await app.inject({ method: 'PUT', url: '/api/agent-chats/files?name=a.pdf', headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.from('%PDF') })).json().ref
+    expect([(await see(crop)).statusCode, (await see(pdf)).statusCode, (await see('../../x/crop.jpg', c.id)).statusCode]).toEqual([404, 404, 404])
+    await app.inject({ method: 'DELETE', url: `/api/agent-chats/${c.id}` })
+    expect((await see(crop, c.id)).statusCode).toBe(404)
+  })
+
   it('5MB 그림 넷을 한 번에 보낼 수 있다 (전에는 앱의 본문 한도 5MB에 걸려 413)', async () => {
     const c = await create({ text: '그림' })
     await settle(c.id)
@@ -891,6 +912,37 @@ describe('쓰는 중인 글 · 생각 · 곁 질문', () => {
     expect(chats.get(c.id).items.some((i) => i.kind === 'user' && i.text.includes('/usage'))).toBe(false)
     chats.stopAll()
     fs.rmSync(dir, { recursive: true, force: true })
+  })
+  // 12/28 피드백 「/usage」: Codex 대화에서도 Claude 계정만 나왔다
+  it('Codex 대화의 /usage는 Codex 계정을 Codex에 묻고, 에이전트 차례를 열지 않는다', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-usage-'))
+    const home = path.join(dir, 'home'), opts = { cli: () => undefined, home }
+    // 이 컴퓨터의 Codex 로그인 (가짜 id_token의 이메일 · 요금제)
+    const token = ['{}', JSON.stringify({ email: 'me@example.com', 'https://api.openai.com/auth': { chatgpt_plan_type: 'plus' } }), ''].map((x) => Buffer.from(x).toString('base64url')).join('.')
+    vi.stubEnv('CODEX_HOME', path.join(home, '.codex'))
+    fs.mkdirSync(path.join(home, '.codex'), { recursive: true })
+    fs.writeFileSync(path.join(home, '.codex', 'auth.json'), JSON.stringify({ tokens: { id_token: token } }))
+    const accounts = { claude: new ClaudeAccounts(path.join(dir, 'config'), opts), codex: new ClaudeAccounts(path.join(dir, 'config'), { ...opts, kind: 'codex' }) }
+    const claudeAsked = vi.fn(async () => undefined), codexAsked = vi.fn(async () => ({ at: new Date().toISOString(), five: { used: 18 }, week: { used: 41 } }))
+    let runs = 0
+    const codex: AgentRunner = Object.assign((input: Parameters<AgentRunner>[0]) => { runs++; return fake(input) }, { usage: codexAsked })
+    const runner: AgentRunner = Object.assign((input: Parameters<AgentRunner>[0]) => fake(input), { usage: claudeAsked })
+    const chats = new AgentChats({ dir, runner, others: { codex }, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, accounts })
+    try {
+      const c = chats.create({ rid: 'p', text: 'hi', agent: 'codex' })
+      await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'), SLOW)
+      const before = runs
+      chats.send(c.id, { text: '/usage' })
+      await vi.waitFor(() => expect(chats.get(c.id).items.find((i) => i.kind === 'usage')).toMatchObject({ agent: 'codex', rows: [{ plan: expect.stringMatching(/plus/i), here: true, limits: { five: { used: 18 }, week: { used: 41 } } }] }), SLOW)
+      expect(codexAsked).toHaveBeenCalledTimes(1)
+      expect(claudeAsked).not.toHaveBeenCalled()
+      expect(runs).toBe(before)
+      expect(chats.get(c.id).items.some((i) => i.kind === 'user' && i.text.includes('/usage'))).toBe(false)
+    } finally {
+      chats.stopAll()
+      vi.unstubAllEnvs()
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
   it('곁 질문 글: 뒤에서부터 지시 · 에이전트 글을 정한 길이 안으로', () => {
     const items = Array.from({ length: 50 }, (_, i) => ({ kind: 'text' as const, at: '', text: `글 ${i} ${'x'.repeat(500)}` }))

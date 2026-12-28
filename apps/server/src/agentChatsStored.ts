@@ -17,7 +17,7 @@ import type { Wake } from './agentCentralWake.js'
 import type { ChatFolders, Wall } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
 
-export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./mergeStuck.js').MergeSeen & import('./prClose.js').CloseMarks &import('./reviewerModel.js').MadeBy & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
+export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo' | 'originAsks'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./mergeStuck.js').MergeSeen & import('./prClose.js').CloseMarks &import('./reviewerModel.js').MadeBy & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
   /** 잘린 앞줄을 저장하기 시작했을 때의 trimmed (agentChatOlder.ts): 그 앞의 줄은 저장하지 않아 되살리지 못한다 */ olderFrom?: number
   /** 백그라운드 일 (하위 에이전트 · 뒤에서 도는 명령, agentJobs.ts). 화면에는 jobsWire로 */
   jobs?: StoredJob[]
@@ -29,6 +29,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 진척 없이 이어 가기만 되풀이한 수와 그때의 작업 폴더 (agentNextChats.ts stuckNow). 다른 에이전트로 넘기면 일과 함께 간다 */ stuck?: { n: number; at?: string }
   /** 저절로 다른 계정으로 옮기기 전의 계정 (agentNextChats.ts): 목록에 없어도 돌아갈 수 있다. 사용자가 그 뒤 계정을 바꿨으면 쓰지 않는다 */ movedFrom?: import('./claudeAccounts.js').MovedFrom
   /** 지금 차례에 사용자가 직접 친 말이 있다 (agentNextChats.ts): 정리하고 옮기라고 끼어들지 않는다 */ typedTurn?: true
+  /** 중앙의 하위 대화: 마지막 차례를 누가 시작했나 (agentKidTurn.ts). 없으면 모르는 것이라 그 끝은 중앙을 깨운다 */ turnFrom?: import('./agentKidTurn.js').TurnFrom | undefined
   /** 사용자가 「지금 검수」로 연 검수 대화 (12/27, plugins/proposals). 화면과 다른 컴퓨터에는 보내지 않는다 */ screenBy?: 'user'
   sessionId?: string; /** 앱이 시킨 일 (명세 110) */ asked?: import('./agentAsked.js').Asked
   /** 옮기라고 고른 옛 형식 작업 (명세 113): 이 대화만, 이 작업만 task_convert로 옮긴다 */ converts?: string[]
@@ -39,7 +40,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 사용자가 카드에서 거절한 폴더 · 사이트 (agentEnvAsk.ts): 이 대화에서 다시 청하지 못한다 */
   refused?: { want: import('@rw/core/contract/envAsk').EnvWant; place: string }[]
   /** 일하는 중에 받은 지시 (다음 차례에 함께 읽는다) */
-  pending?: { prompt: string; images?: ImageIn[]; typed?: true }[]
+  pending?: { prompt: string; images?: ImageIn[]; typed?: true; apart?: true }[]
   /** 이번 차례의 계획을 승인했는지 */
   planOk?: boolean
   /** 격리된 Codex 대화에 마지막으로 준 격리 안내 (codexBox.ts). 다시 이을 때 달라졌으면 알린다. 격리 없이 열면 지운다 */
@@ -65,6 +66,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   diffSeen?: Record<string, string>
   /** 앱 고치기 대화: 지금 브랜치에서 아직 합치지 않은 고친 파일 (branchFiles.ts). 겹침 · 파일 잠금이 본다. 없으면 changed로 본다 */
   branchFiles?: string[]
+  /** 클라우드에 맡긴 대화의 브랜치 · 클라우드 대화 (agentCloud.ts) */ cloudRun?: import('./agentCloud.js').CloudRun
   /** 디스크에 쓰지 못했다 (처음 실패한 때와 까닭, agentChatsBase.ts write). 메모리에만 두고 파일에는 적지 않는다 */ unsaved?: { at: string; why: string }
   /** 되돌릴 자리: 차례를 시작한 내 지시(point)마다 그 앞 대화의 끝과 작업 폴더 */
   points?: Record<string, Point>
@@ -85,6 +87,10 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 기록 대화: 마지막으로 넘긴 기록 글의 수 (같은 글을 두 번 넘기지 않게), 지금 차례가 기록에서 왔는지 (끝나면 답을 기록에 적는다) */
   recordSent?: number
   recordTurn?: boolean; /** 기록 대화: 마지막 답이 고치는 일이라고 표시함 (recordFix.ts) */ needsEdit?: boolean
+  /** 이 대화가 쓴 기록 가운데 사용자가 글을 달아 답을 기다리는 것 (agentOriginAsks.ts). 그 글을 읽은 차례가 끝나면 뺀다. 화면에는 asksRow로 */
+  originAsks?: import('./agentOriginAsks.js').OriginAsk[]
+  /** 이 대화가 record_add로 쓴 기록 (12/28, recordOrigin.ts): 기록 파일의 chat이 맞는지 이것으로 확인한다. 화면에는 주지 않는다 */
+  wrote?: import('./recordOrigin.js').Wrote[]
   /** 중앙 대화: 남은 메모리가 모자라 기다리는 앱 고치기 (appMemory.ts). 메모리가 풀리거나 하나가 끝나면 agentCentral.ts가 차례로 연다 */
   held?: (CentralOpenBody & { at?: string; request?: string })[]
   /** 중앙 대화: 새로 시작으로 물러난 옛 중앙이면 이어 받은 새 중앙의 id (11/30). 보관함에서 다시 꺼내도 「그 중앙」이 되지 않는다 */
@@ -93,9 +99,14 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   wakes?: Record<string, Wake[]>
   /** 중앙의 하위 대화: 하위 에이전트가 도는 채 보고 없이 차례가 끝나, 보고 부탁과 중앙 깨우기를 미뤄 둠 (agentKidReport.ts ReportLater) */
   reportLater?: true
+  /** 도는 깊은 검토 (12/28, agentCentralReview.ts): 앱이 다시 켜지면 보류를 잇고 검토를 처음부터 다시 돌린다. 끝나면 지운다. 검토의 결과는 적지 않는다 */
+  review?: import('./agentCentralReview.js').Review
   ci?: ChatChecks['state'] // PR 검사 (올리면 pending. 중앙의 하위 대화는 tickCentral, 그 밖은 tickCi가 1분마다 고친다. agentCi.ts)
   /** 마지막으로 올린 시각 · 떨어진 검사 (화면에는 checksOf로) */
-  ciSince?: string; ciFailed?: ChatChecks['failed']
+  ciSince?: string; ciFailed?: ChatChecks['failed']; /** 검사가 통과한 것을 본 때 (stalledWork.ts) */ ciPassed?: string
+  /** 중앙 대화: 멈췄다고 이미 알린 것들 (stalledWork.ts Stall.sig). 앱을 다시 켜도 되풀이하지 않게 */ stallSeen?: string[]
+  /** 앱 고치기 대화: 마지막으로 판정까지 끝난 깊은 검토가 본 PR과 끝 커밋 (part = 전부 보지 못한 파일이 있음). 고위험 PR 알림의 글에만 쓴다: 합치기의 근거가 아니다 */
+  reviewed?: { pr: number; head: string; part?: true }
   /** 앱 고치기 · 피드백 대화: 끝나서 저절로 보관했는지 (한 번만. 사용자가 꺼내면 다시 넣지 않는다) */
   closed?: boolean
   /** 피드백 대화: 같은 항목을 이 대화에 다시 맡긴 시각 (코멘트마다 새 대화를 열지 않고 이어 쓴다. 이 시각 뒤의 글만 다시 맡긴다) */
@@ -132,6 +143,8 @@ export interface Session {
   granted?: { want: import('@rw/core/contract/envAsk').EnvWant; place: string }[]
   /** 멈춤을 눌러 차례를 끊는 중: 다음 result는 오류가 아니라 멈춤이다 */
   stopping?: boolean
+  /** 이번 차례에 넘긴 글과 주 에이전트의 마지막 글: 기록에 단 글의 답을 그 글을 읽은 차례에서만 고른다 (agentOriginAsks.ts) */
+  given?: string[]; said?: string
 }
 
 /** 멈춤 뒤 이만큼 기다려도 차례가 끝나지 않으면 에이전트를 닫는다 */
@@ -228,6 +241,8 @@ export interface AgentChatsDeps extends OtherRunners {
   holding?: () => boolean | 'closing'
   /** 기록 대화의 차례가 잘 끝나면 마지막 답 글과 이번 차례에 고친 곳을 그 기록에 적는다 (routes/comments.ts) */
   recordAnswer?: (rid: string, record: { target: string; id: string }, text: string, edits: { file: string; added: number; removed: number }[]) => void
+  /** 대화가 쓴 기록에 사용자가 단 글의 답이나 답을 적지 못한 까닭 (recordOrigin.ts writeOrigin). 에이전트 답이 seen보다 늘었으면 스스로 답한 것이라 적지 않는다. 적은 뒤의 에이전트 답 수를 돌려준다 */
+  originAnswer?: (record: { rid: string; target: string; id: string }, by: string, seen: number, a: { text: string } | { why: import('./agentOriginAsks.js').Unsaid }) => number
   /** 다른 에이전트의 검토 (11/9): 읽기만 하는 Codex에게 묻는다 (codexCli.ts의 codexAsk). 없으면 검토를 쓸 수 없다 */
   review?: (o: OneShot) => Promise<string>
   /** 이어서 할 계정 (명세 137, nextAccounts.ts). 없으면 한도가 풀릴 때 같은 계정으로만 잇는다 */ next?: import('./nextAccounts.js').NextAccounts

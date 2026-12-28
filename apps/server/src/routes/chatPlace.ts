@@ -11,6 +11,7 @@ import { TICKET_PATH } from '../appKey.js'
 import { parseBody, replies } from '../contract.js'
 import { machineName } from '../backup.js'
 import { DEVICE_KEY_HEADER, readServerConfig, type ServerConfig } from '../deviceServer.js'
+import { freshFetch } from '../freshFetch.js'
 import { remoteServer } from '../serverRelay.js'
 import { contractHeader, readOnlyNote } from '../sharedContract.js'
 import { t } from '../i18n.js'
@@ -47,12 +48,12 @@ const SCREEN_READ = ['/api/agent-chats/find', '/api/agent-chats/:id/older']
 
 /**
  * 대화의 계정을 지정할 수 있는 길. 돈이 들 수 있는 계정은 사용자만 고르는데(12/25), 서버의 계정이 그런지는 여기서 모르고 서버는 넘긴 요청의 표시를 보지 못한다:
- * 화면의 요청이 아니면 계정을 지정한 채로 넘기지 않는다
+ * 화면의 요청이 아니면 계정을 지정한 채로 넘기지 않는다. 클라우드를 고른 요청도 같다 (명세 154)
  */
 const PICKS = /^\/api\/(?:agent-chats(?:\/[^/]+\/settings)?|agent-central\/messages|agent-work\/specs\/take)$/
-/** 돈이 드는 계정 카드의 답 (명세 140): 계정을 바꾸는 일이라 위와 같이 화면의 요청만 넘긴다. 표시 없는 요청도 여기서 거절한다 */
-const ACCOUNT_CARD = /^\/api\/agent-chats\/[^/]+\/account-card$/
-const picks = (b: unknown): boolean => !!b && typeof b === 'object' && (('account' in b && b.account !== undefined) || ('start' in b && picks(b.start)))
+/** 돈이 드는 계정 카드의 답 (명세 140)과 클라우드 카드의 답 (명세 154): 위와 같이 화면의 요청만 넘긴다. 표시 없는 요청도 여기서 거절한다 */
+const PICK_CARD = /^\/api\/agent-chats\/[^/]+\/(?:account|cloud)-card$/
+const picks = (b: unknown): boolean => !!b && typeof b === 'object' && (('account' in b && b.account !== undefined) || ('cloud' in b && b.cloud !== undefined) || ('start' in b && picks(b.start)))
 
 export const isChatPath = (url: string): boolean => {
   const p = url.split('?')[0] ?? ''
@@ -105,7 +106,7 @@ export const RECONNECT_GRACE_MS = 60_000
  * 서버 화면이 다른 컴퓨터의 창에서 열리는가 (9c 추천안, 사용자 결정 대기): 서버의 첫 화면(`/`)을 열쇠 없이 한 번 물어 200이면 예.
  * 401이면(열쇠를 요구하는 서버, appKey.ts) 기기 열쇠로 한 번만 쓰는 번호를 받을 수 있는지 본다. 둘 다 아니면 상단바에 서버 화면 열기를 보이지 않는다
  */
-export async function serverPageOpens(url: string, doFetch: typeof fetch = fetch, secret?: string): Promise<boolean> {
+export async function serverPageOpens(url: string, doFetch: typeof fetch = freshFetch, secret?: string): Promise<boolean> {
   try {
     const r = await doFetch(`${url}/`, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(10_000) })
     await r.arrayBuffer().catch(() => undefined)
@@ -114,7 +115,7 @@ export async function serverPageOpens(url: string, doFetch: typeof fetch = fetch
 }
 
 /** 서버 화면을 여는 한 번만 쓰는 경로 (`/__open?t=…`). 서버가 열쇠를 쓰지 않거나(옛 판 · 예제) 닿지 않으면 null */
-export async function serverOpenPath(url: string, secret: string, doFetch: typeof fetch = fetch): Promise<string | null> {
+export async function serverOpenPath(url: string, secret: string, doFetch: typeof fetch = freshFetch): Promise<string | null> {
   try {
     const r = await doFetch(`${url}${TICKET_PATH}`, { method: 'POST', headers: { [DEVICE_KEY_HEADER]: secret }, redirect: 'manual', signal: AbortSignal.timeout(10_000) })
     if (r.status !== 200) { await r.arrayBuffer().catch(() => undefined); return null }
@@ -130,7 +131,7 @@ export async function serverOpenPath(url: string, secret: string, doFetch: typeo
  */
 export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 'opts' | 'broadcast' | 'serverContract' | 'registry'>, deps: ChatPlaceDeps = {}): void {
   const { opts, broadcast } = ctx
-  const doFetch = deps.fetch ?? fetch
+  const doFetch = deps.fetch ?? freshFetch
   // 잇기 한도 10초 (11/30 재검토): 서버 맥이 잠들어 패킷이 버려지면 OS 한도(~75초)까지 「모름」으로 남았다
   const openSocket = deps.socket ?? ((url: string, headers: Record<string, string>) => new WebSocket(url, { headers, handshakeTimeout: 10_000 }))
   const retryMs = deps.retryMs ?? RETRY_MS
@@ -170,9 +171,11 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     if (req.method === 'POST' && CARD_ADDS.includes(pathOnly) && localChatIn(req.body, local)) return
     // 새 대화에서 「이 맥」을 고른 것
     if (req.method === 'POST' && pathOnly === '/api/agent-chats' && req.body && typeof req.body === 'object' && 'here' in req.body && req.body.here === true) return
+    // 「이 맥」을 고른 새 대화의 클라우드 목록 (명세 154): 연결은 컴퓨터마다다
+    if (pathOnly === '/api/agent-chats/cloud' && new URL(req.url, 'http://x').searchParams.get('here') === '1') return
     // 올리는 파일(12/26)은 그 대화가 도는 컴퓨터로: 이 컴퓨터의 대화이거나 「이 맥」을 고른 새 대화면 여기서 받는다
-    if (pathOnly === '/api/agent-chats/files') { const q = new URL(req.url, 'http://x').searchParams; if (q.get('here') === '1' || local?.has(q.get('chat') ?? '')) return }
-    if ((hits(ACCOUNT_CARD) || (hits(PICKS) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정은 사용자가 화면에서만 고릅니다', 'Only you can pick the account of a conversation, on the screen') })
+    if (pathOnly === '/api/agent-chats/files' || pathOnly === '/api/agent-chats/files/crop') { const q = new URL(req.url, 'http://x').searchParams; if (q.get('here') === '1' || local?.has(q.get('chat') ?? '')) return }
+    if ((hits(PICK_CARD) || (hits(PICKS) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정과 클라우드는 사용자가 화면에서만 고릅니다', 'Only you can pick the account or the cloud of a conversation, on the screen') })
     // 버전이 달라 읽기만: 고치는 요청은 서버에 보내지 않고 어느 쪽을 업데이트할지 알린다
     const g = req.method === 'GET' || req.method === 'HEAD' ? null : gap()
     if (g) return reply.status(409).send({ error: readOnlyNote(g, 'here', cfg.label ?? cfg.machine) })

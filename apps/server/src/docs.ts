@@ -142,7 +142,7 @@ export function docBacklinks(place: DocPlace, registry: Registry, index: Concept
   }
   const wb = place.wbOf(rid)
   const { row } = mdNote(wb, doc)
-  return noteLinks(wb, row.file, null).citedBy.length
+  return noteLinks(wb, row.file, null, { rid }).citedBy.length
 }
 
 /** 지우기: 15일 보관 뒤 지운다. 개념노트는 본문과 옛 메모 파일을 <라이브러리>/workbench/.trash로 */

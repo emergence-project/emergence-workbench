@@ -63,14 +63,11 @@ export function registerSettingsNow(app: FastifyInstance, ctx: RouteContext): vo
       } catch (e) { unread.feedback = `could not read them from the server: ${reason(e)}` }
     }
 
-    const cloud = ctx.feedbackCloudOn?.()
-    if (cloud === undefined) unread.cloud = 'this app has no feedback folder'
     const load = ctx.agentChats?.loadView()
     if (!load || !ctx.chatCap) unread.chats = 'conversations are not ready'
     return {
       server, ...(devices && { devices }), ...(seen && !seen.shared && { alone: true as const }),
       ...(feedback && { feedback }), appFixes: !!ctx.agentChats?.app,
-      ...(cloud !== undefined && { cloud }),
       ...(load && ctx.chatCap && { chats: { ...(mine.limits?.chats && { picked: mine.limits.chats }), cap: ctx.chatCap, ...load } }),
       compact: { central: compactPctOf(mine.limits, true), other: compactPctOf(mine.limits, false) },
       answers: { questions: mine.questions, instructions: mine.instructions, at: mine.at },

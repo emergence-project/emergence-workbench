@@ -1,5 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { RecordHeadSlot } from './recordHeadSlot'
+import { originState, useOriginOf } from './recordOrigin'
 import { unsentReplies } from './RecordThread'
 import { agentChatsApi, type CommentEntry, type CommentFile, type RecordFile } from './api'
 import { asking, askKey, useAskTick } from './Comments'
@@ -17,7 +20,7 @@ import { RecordHead } from './RecordHead'
 import { RECORD_KIND_ICON } from './recordKindIcon'
 import { cardClass, CardLabel } from './parts/Card'
 import { useRecordActions, type RecordWrites } from './useRecordActions'
-import { flatRecords, hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, turnsIn, foldedTurns, recordDue, recordKind, recordWhen, SIDE_KINDS, sideKindOf, wideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
+import { flatRecords, hasMemoAnswer, hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, talksInTodo, turnsIn, foldedTurns, recordDue, recordKind, recordWhen, SIDE_KINDS, sideKindOf, wideKindOf, type RecordAt, type SideKind, type SideOrder } from './recordsPanelHelpers'
 import { kindLabel, recordTitleLabel } from './recordLabels'
 import { placesOf } from './workRecords'
 import { qk } from './queries'
@@ -44,8 +47,9 @@ export function matchView({ file, c }: RecordAt, view: RecordView, working: (r: 
   if (view === 'turn') return !isDoneRecord(c) && isUserTurnRecord(c)
   // 질문을 고르면 옛 지시도 함께 (오른쪽 칸의 「질문」과 같게)
   if (view.startsWith('kind:')) return wideKindOf(c) === view.slice(5) || (view === 'kind:질문' && wideKindOf(c) === INSTRUCTION_KIND)
-  if (view === 'fresh') return isTalkKind(c.kind) && hasNewAnswer(c)
-  if (view === 'working') return working({ file, c })
+  if (view === 'fresh') return isTalkKind(c.kind) && hasNewAnswer(c) || hasMemoAnswer(c)
+  // 에이전트가 답하는 중인 질문은 아직 내 차례가 아니라 foldedTurns에 없다: 할 일에 딸린 질문을 모두 본다 (12/28)
+  if (view === 'working') return [c, ...talksInTodo(file.comments, c)].some((x) => working({ file, c: x }))
   if (view === 'due') return !isDoneRecord(c) && recordDue(c) !== null
   const day = recordDay(c.id)
   return isTalkKind(c.kind) && !isDoneRecord(c) && day !== '' && day < isoDay(new Date(now.getTime() - OLD_DAYS * 86_400_000))
@@ -72,7 +76,7 @@ export type BoardState = ReturnType<typeof useBoardState>
 
 /**
  * 기록 목록 (11/28 결정 「목록 하나」): 내가 답할 것, 고정한 것, 나머지, 맨 아래 접힌 완료.
- * 오른쪽 사이드바 기록 칸은 둘째 줄(수 · 필터 · 정렬 · 선택)과 한 목록, 넓은 메모 화면(wide, 명세 108)은 목록 페이지 머릿줄(PageHead: 보기 · 필터 · 선택)과 종류별 세 칸(RecordColumns)이다
+ * 오른쪽 사이드바 기록 칸은 머리줄 안의 수 · 필터 · 정렬 · 선택(12/28)과 한 목록, 넓은 메모 화면(wide, 명세 108)은 목록 페이지 머릿줄(PageHead: 보기 · 필터 · 선택)과 종류별 세 칸(RecordColumns)이다
  */
 /**
  * 필터의 「곳」으로 쓸 수 있는 곳인가: 메모 · 할 일 · 질문 기록이 있는 곳 (하이라이트만 있는 노트는 아님).
@@ -105,7 +109,8 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   // 일하는 중인 기록 (기록 카드의 「답변 중…」과 같은 셈, RecordList)
   useAskTick()
   const chats = useQuery({ queryKey: qk.agentChatList(rid), queryFn: () => agentChatsApi.list(rid) }).data?.chats
-  const working = ({ file, c }: RecordAt) => asking.has(askKey(rid, file.target, c.id)) || liveChat(chats?.find((x) => x.record?.target === file.target && x.record.id === c.id))
+  const originOf = useOriginOf(useMemo(() => files.flatMap((f) => f.comments), [files]))
+  const working = ({ file, c }: RecordAt) => asking.has(askKey(rid, file.target, c.id)) || originState(rid, file.target, c, originOf(c)) === 'works' || liveChat(chats?.find((x) => x.record?.target === file.target && x.record.id === c.id))
   const { setPlace } = state
   // 받은 목록에 없는 곳은 모든 노트로 본다
   const place = wide && isRecordPlace(files, state.place) ? state.place : null
@@ -198,8 +203,9 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
   const pickButton = <IconButton sm className="tip-end" data-ui="기록 선택 켜기" data-tip={t('선택: 여럿을 골라 한꺼번에', 'Select several at once')} aria-label={t('선택', 'Select')} disabled={!flat.open.length && !flat.done.length} onClick={() => setPicked(new Set())}>{Icon.pick}</IconButton>
   const turnText = turns > 0 && <> · <b className="turn">{t(`내 차례 ${turns}`, `Your turn ${turns}`)}</b></>
   const second = wide ? ' wide' : ''
-  return <>
-    {picked ? <div className={`records-second picking${second}`} data-ui="기록 여럿 선택" role="toolbar" aria-label={t('고른 기록에 할 일', 'Actions for the selected records')}>
+  // 오른쪽 사이드바에서는 이 줄이 머리줄 안에 선다 (12/28). 그 자리가 없으면(폰 · 넓은 화면) 목록 위에
+  const slot = useContext(RecordHeadSlot)
+  const headRow = picked ? <div className={`records-second picking${second}`} data-ui="기록 여럿 선택" role="toolbar" aria-label={t('고른 기록에 할 일', 'Actions for the selected records')}>
       <span className="records-count">{t(`${picked.size}개 선택`, `${picked.size} selected`)}</span>
       <span className="sp" />
       <IconButton sm data-ui="선택 완료" data-tip={t('완료로 넘기기', 'Move to done')} aria-label={t('완료로 넘기기', 'Move to done')} disabled={!picked.size || bulk.busy} onClick={() => void bulkDone()}>{Icon.check}</IconButton>
@@ -220,7 +226,9 @@ export function RecordBoard({ rid, state, files, allKinds, showSource, placeOf, 
         { label: t('마감 순', 'By deadline'), checked: order === 'due', radio: { group: t('정렬', 'Sort') }, onClick: () => setOrder('due') },
       ]} />
       {pickButton}
-    </div>}
+    </div>
+  return <>
+    {slot && !wide ? createPortal(headRow, slot) : headRow}
     {between}
     <div className={`records-list${second}`} data-ui={listUi}>
       {head}

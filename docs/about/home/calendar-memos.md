@@ -19,7 +19,7 @@ code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/useMem
 - 위젯이나 달력의 그날 목록에서 메모를 누르면 메모 페이지(`#/memos/<메모>`)가 열립니다. 왼쪽은 메모 목록, 오른쪽은 고른 메모의 글 전체입니다. 「수정」을 누르면 그 자리가 넓은 입력란이 됩니다. 좁은 화면에서는 목록과 메모를 한 번에 하나씩 보입니다.
 - 메모 페이지의 목록은 제목과 태그만 보입니다. 제목은 글의 첫 줄이고, 태그는 글에 적은 `#말`입니다. 둘 다 글에서 읽으므로 따로 저장하지 않습니다. `#123` 같은 번호는 태그가 아닙니다.
 - 프로젝트에 속한 메모는 그 프로젝트의 기록에 있으니, 여기에는 잡다한 앱 메모만 둡니다.
-- 「＋ 메모 적기」를 눌러야 입력란이 열립니다(⌘↵ 저장, 내용 없이 Esc는 닫기). 적던 글은 홈을 떠났다 와도 남습니다.
+- 위젯의 제목을 누르면 메모 페이지가 열립니다. 머리줄의 ＋(메모 적기)를 눌러야 입력란이 열립니다(⌘↵ 저장, 내용 없이 Esc는 닫기). 적던 글은 홈을 떠났다 와도 남습니다.
 - 메모마다 수정 · 피드백 제안으로 옮기기 · 끝냄 · 삭제가 있습니다. 끝낸 메모는 「끝냄 n」에 모이고 거기서 다시 열 수 있습니다. 삭제는 되돌릴 수 없어 한 번 묻습니다. 그 메모만 지우고, 지우기 전 글은 개인 저장소의 git 이력에만 남습니다.
 - 메모가 할 일이 되면 「피드백 제안으로 옮기기」를 누릅니다. 메모는 피드백의 「제안」(부위 「홈 › 한 일 달력 › 달력 메모」)이 되고, 목록에서 빠지며, 「피드백에서 보기」 링크가 잠깐 뜹니다. 사용자가 직접 누른 것이라 피드백 화면에서 남긴 것과 같이 적히고 다시 확인을 묻지 않습니다.
 - 메모는 피드백 폴더 안 `memos/`에 날짜 파일로 둡니다. 그래서 개인 저장소로 맥 사이에 함께 보이고, 두 컴퓨터가 따로 더하거나 고쳐도 합칠 때 잃지 않습니다(형식과 합치는 까닭은 `docs/feedback/README.md` 8절). 개인 저장소가 없는 앱은 이 컴퓨터에만 두고, 관리자에게 보내기에는 넣지 않습니다.
@@ -56,7 +56,7 @@ code: [apps/web/src/DayMemos.tsx, apps/web/src/MemoPage.tsx, apps/web/src/useMem
 - Clicking a memo in the widget or in a day's list of the calendar opens the memos page (`#/memos/<memo>`). The list is on the left and the full text of the picked memo is on the right. "Edit" turns that place into a wide input. On a narrow screen the list and the memo show one at a time.
 - The list on the memos page shows only titles and tags. The title is the first line of the text, and a tag is a `#word` written in the text. Both are read from the text, so nothing extra is saved. A number such as `#123` is not a tag.
 - A project's memos already live in that project's records, so this list holds only loose app memos.
-- The input opens only when the user presses "＋ Write a memo" (⌘↵ saves; Esc closes it when empty). What the user was writing stays even if they leave Home.
+- Clicking the widget's title opens the memos page. The input opens only when the user presses ＋ (Write a memo) in the header (⌘↵ saves; Esc closes it when empty). What the user was writing stays even if they leave Home.
 - Each memo has Edit · Move to a feedback suggestion · Mark done · Delete. Done memos gather in "Done n", where the user can reopen them. Delete cannot be undone, so it asks once. Only that memo goes; its text stays only in the git history of the user's personal repository.
 - When a memo becomes a to-do, press "Move to a feedback suggestion". The memo becomes a feedback "Suggestion" (part "Home › Activity calendar › Calendar memos"), leaves the list, and a "View in Feedback" link shows for a moment. Because the user pressed it themselves, it is written the same way as feedback left on the Feedback screen and is not asked about again.
 - Memos are kept as dated files in `memos/` inside the feedback folder. So they show on every Mac through the user's personal repository, and nothing is lost when two computers add or edit memos separately (the format and why it merges safely: `docs/feedback/README.md` section 8). Without a personal repository they stay on this computer only, and they are never sent to the administrator.

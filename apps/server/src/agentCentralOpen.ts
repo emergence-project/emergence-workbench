@@ -6,6 +6,7 @@ import { agentTurnReasons, agentTurns, userTurn } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type CentralFeedback, type CentralHeldOrder, type CentralPriorityBody, type CentralKid, type CentralOpenBody, type CentralOpened, type QueueWhy } from '@rw/core/contract/agentChats'
 import type { ChatBoard } from '@rw/core/contract/agentBoard'
 import type { HelpResult } from '@rw/core/contract/agentTalk'
+import type { OpenPick } from '@rw/core/contract/openPick'
 import { boardOf, type BoardMore } from './agentBoard.js'
 import type { TalkAsk } from './talkLedger.js'
 import type { OpenForBody } from './centralHelp.js'
@@ -22,10 +23,18 @@ import { oneLine } from './agentCentralDigest.js'
 import type { UserFeedback } from './centralFresh.js'
 import { moveHeld } from './agentHeld.js'
 import { kidOf } from './agentKid.js'
+import { startOf } from './agentStartTrust.js'
+import { checkPick, pickOf, type Picked, type PickHost } from './openPick.js'
 
 export abstract class CentralOpenChats extends CentralBaseChats {
   /** 이 컴퓨터의 여유(메모리 · CPU) 읽기 (시험은 값을 넣는다) */
   memory: () => Promise<Mem> = readMemory
+  /** 이 컴퓨터에서 대화를 맡길 수 있는 에이전트 (길이 정한다, routes/agentChats.ts) */
+  agentsHere: PickHost['agents'] = () => []
+  /** chat_open에 적은 에이전트 · 모델 · 노력을 확인한다 (openPick.ts). kind = 열 대화의 종류: 모델을 비우면 그 종류의 설정이 정한다 */
+  openPick(b: OpenPick, rid: string, kind: 'sub' | 'project'): Promise<Picked> {
+    return checkPick(b, { agents: () => this.agentsHere(), models: (a) => this.models(a), startModel: () => startOf({ rid, text: '' }, kind, this.deps.settings?.()).model })
+  }
   private opening?: Promise<void>
   /** 중앙에 보낸 요청의 확인 · 결과 한 줄 (agentTalk.ts가 채운다) */
   protected checkRequest(_from: string): void { /* agentTalk.ts */ }
@@ -63,7 +72,7 @@ export abstract class CentralOpenChats extends CentralBaseChats {
   protected checkWork(_c: Stored, _work: string): void { /* agentWorkChats.ts */ }
   protected linkWork(_c: Stored, _work: string, _kid: { id: string; title: string }): void { /* agentWorkChats.ts */ }
 
-  protected boardMore(): BoardMore { return { why: this.queueWhy(), asks: this.waitingAsks() } }
+  protected boardMore(): BoardMore { return { why: this.waitWhy(), asks: this.waitingAsks() } }
   /** 화면의 작업 현황에 쓰는 대화의 줄 (agentBoard.ts, 12/23 명세 127). 다른 컴퓨터의 대화는 줄이 없다. 중앙이 읽는 kidsOf와 따로 둔다 */
   board(id: string): ChatBoard {
     const c = this.chats.get(id)
@@ -112,7 +121,7 @@ export abstract class CentralOpenChats extends CentralBaseChats {
       if (c.held[0] !== next) continue // 읽는 사이 순서가 바뀌었다 (chat_priority)
       const b = c.held.shift()!
       try {
-        const kid = this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b, merged))
+        const kid = this.create({ rid: APP_RID, text: b.task, title: b.title, ...pickOf(b), ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b, merged))
         c.items.push({ kind: 'text', at: new Date().toISOString(), text: t(`자동: 기다리던 「${b.title}」을 열었습니다 (${kid.id}, ${this.roomWhy(r)})`, `Automatic: opened the held "${b.title}" (${kid.id}, ${this.roomWhy(r)})`) })
         if (b.work) this.linkWork(c, b.work, kid)
         if (b.request) this.helped(b.request, 'taken', kid)
@@ -122,10 +131,15 @@ export abstract class CentralOpenChats extends CentralBaseChats {
   }
 
   /** 중앙이 하위 대화를 연다 (chat_open). 남은 메모리가 모자라면 기다리게 두고(held) 그 순서를 돌려준다 */
-  async openOrHold(b: OpenForBody): Promise<CentralOpened> {
+  async openOrHold(body: OpenForBody): Promise<CentralOpened> {
+    let b = body
     if (b.request) this.checkRequest(b.request)
     const c = this.central()
     if (c && b.work) this.checkWork(c, b.work)
+    if (b.agent || b.model || b.effort) {
+      if (b.role === 'feedback') throw new WorkbenchError(400, t('피드백을 맡길 때는 에이전트 · 모델 · 노력을 정할 수 없습니다. 앞서 맡은 대화에 이어 보낼 수 있기 때문입니다. 세 칸을 빼고 여세요', 'Agent, model and effort cannot be set for role feedback: the item may go to the conversation that handled it before. Open it without them'))
+      b = { ...b, ...await this.openPick(b, b.role === 'app' ? APP_RID : b.project ?? '', 'sub') } // 자리를 기다리게 두기 전에 확인한다
+    }
     const merged = await this.mergedFor(b), told = merged.length ? { merged: mergedLines(merged) } : {}
     this.checkOpen(b, merged) // 열기 전 겹침 (centralOpen.ts, 11/30): 열린 대화와 겹치면 409로 중앙이 먼저 묻는다. 합친 PR은 알리기만 한다 (told)
     if (c && b.role === 'app' && !b.urgent) {
@@ -154,7 +168,7 @@ export abstract class CentralOpenChats extends CentralBaseChats {
       // 앱 버그 · 앱이 멈춘 때만: 메모리 · 줄과 상관없이 바로 연다. 한 번에 하나
       const busy = [...this.chats.values()].find((k) => k.urgent && LIVE.has(k.state))
       if (busy) throw new WorkbenchError(409, t(`급한 앱 고치기는 한 번에 하나입니다 (「${busy.title}」 ${busy.id}). 그 대화에 이어 보내세요`, `Only one urgent app conversation at a time ("${busy.title}" ${busy.id}). Send to it with chat_send`))
-      return kidOf(this.must(this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id, urgent: true }, this.firstPrompt(b, merged)).id))
+      return kidOf(this.must(this.create({ rid: APP_RID, text: b.task, title: b.title, ...pickOf(b), ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id, urgent: true }, this.firstPrompt(b, merged)).id))
     }
     if (b.role === 'app') {
       const r = await this.room()
@@ -165,12 +179,12 @@ export abstract class CentralOpenChats extends CentralBaseChats {
           `No room for another app conversation (${this.roomWhy(r)}: ${names}). Wait for one to finish or send to it with chat_send`,
         ))
       }
-      return kidOf(this.must(this.create({ rid: APP_RID, text: b.task, title: b.title, ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b, merged)).id))
+      return kidOf(this.must(this.create({ rid: APP_RID, text: b.task, title: b.title, ...pickOf(b), ...(b.app && { scope: { kind: 'app', app: b.app } }) }, { parent: c.id }, this.firstPrompt(b, merged)).id))
     }
     if (b.role === 'project') {
       if (!b.project) throw new WorkbenchError(400, t('프로젝트 작성에는 project(프로젝트 id)가 필요합니다', 'role project needs project (a project id from project_list)'))
       if (b.project === APP_RID || b.project === CENTRAL_RID) throw new WorkbenchError(400, t('연구 프로젝트 id가 아닙니다', 'Not a research project id'))
-      return kidOf(this.must(this.create({ rid: b.project, text: b.task, title: b.title, scope: { kind: 'project' }, write: 'notes' }, { parent: c.id }).id))
+      return kidOf(this.must(this.create({ rid: b.project, text: b.task, title: b.title, scope: { kind: 'project' }, write: 'notes', ...pickOf(b) }, { parent: c.id }).id))
     }
     // 피드백: 다른 컴퓨터 · 클라우드 루틴이 이번 차례에 맡았으면 열지 않고, 맡기를 적어 올린 뒤에 연다.
     // 피드백 하나에 대화 하나 (12/2 사용자 결정, 11/19의 묶기를 없앰): 여러 키(feedbacks, 옛 중앙)는 받지 않고 하나씩 열게 한다

@@ -27,8 +27,8 @@ const render = (x: ReactNode, list?: EditList) => {
 }
 
 describe('묶음 머리', () => {
-  function Heads({ small }: { small?: boolean }) {
-    return <>{useBundles(rv).map((x) => <BundleHead key={x.b.id} x={x} small={!!small} busy={false} onAct={() => {}} />)}</>
+  function Heads() {
+    return <>{useBundles(rv).map((x) => <BundleHead key={x.b.id} x={x} busy={false} onAct={() => {}} />)}</>
   }
   /** 머리마다의 글: [첫 묶음(펼침), 둘째 묶음(접힘)] */
   const heads = (html: string) => html.split('<div class="eb-head').slice(1)
@@ -40,8 +40,8 @@ describe('묶음 머리', () => {
     expect(html.match(/aria-expanded="true"[^>]*aria-label="묶음 접기/g)).toHaveLength(1)
     expect(html.match(/aria-label="묶음 펼치기/g)).toHaveLength(1)
   })
-  it.each([false, true])('승인은 펼친 묶음에만 있다: 접힌 묶음은 보지 않고 승인할 수 없다 (좁은 칸 %s)', (small) => {
-    const [open, folded] = heads(render(<Heads small={small} />))
+  it('승인은 펼친 묶음에만 있다: 접힌 묶음은 보지 않고 승인할 수 없다', () => {
+    const [open, folded] = heads(render(<Heads />))
     expect(open).toContain('data-ui="승인 버튼"')
     expect(folded).not.toContain('data-ui="승인 버튼"')
   })

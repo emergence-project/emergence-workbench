@@ -10,6 +10,7 @@ import type { MarkKit } from './MarkChips'
 import { Decide, MockupThread, MockupThumbs, goWith, groupMockups, mockupUrl, threadCount } from './FeedbackMockups'
 import { Compose, JudgeButton, answerable, askOpinion, moveUnsent } from './FeedbackAnswer'
 import { feedbackBucket } from './feedbackBuckets'
+import { fixPictures } from './feedbackPictures'
 import { marksSuffix } from './pictureMarks'
 import type { CommentTo } from './ViewComments'
 import { latestReply } from './feedbackThread'
@@ -27,14 +28,7 @@ type Shown = GalleryPicture & { kind: 'before' | 'after' | 'mockup' }
 const picUrl = mockupUrl
 
 function beforeAfter(pictures?: string[]): Shown[] {
-  return (pictures ?? []).slice(0, 2).map((p, k) => ({
-    kind: k ? 'after' : 'before',
-    src: picUrl(p),
-    path: p,
-    label: k ? t('후', 'After') : t('전', 'Before'),
-    tab: k ? t('후', 'After') : t('전', 'Before'),
-    alt: k ? t('고친 뒤 화면', 'Screen after the fix') : t('수정 전 화면', 'Screen before the fix'),
-  }))
+  return fixPictures(pictures).map((p) => ({ ...p, src: picUrl(p.path), tab: p.label }))
 }
 
 function mockupPictures(paths?: string[]): Shown[] {
