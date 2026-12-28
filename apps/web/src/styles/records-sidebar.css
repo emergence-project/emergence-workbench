@@ -21,7 +21,7 @@
 /* 이 줄이 머리줄로 올라가 맨 앞에 온 것은 머리줄 아래 금에서 띄운다 */
 .records-panel > .records-list:first-child { padding-top: var(--sp-3); }
 .records-panel > .records-other-turns:first-child, .records-panel > .records-classify:first-child { margin-top: var(--sp-3); }
-/* 넓은 메모 화면: 여럿 선택 중의 줄만 이 높이로 선다. 평소의 머릿줄은 목록 페이지의 PageHead (명세 108) */
+/* 기록 화면: 여럿 선택 중의 줄만 이 높이로 선다. 평소의 머릿줄은 목록 페이지의 PageHead (명세 108) */
 .records-second.wide { height: var(--head-h); padding: 0 var(--sp-4); border-bottom: 1px solid var(--line); }
 /* 작업 목록 (명세 108): 머릿줄 왼쪽의 수와 「보기」, 카드 격자 · 표의 칸, 끝남 · 닫음 접기 줄 */
 .task-list { display: flex; flex-direction: column; min-height: 0; }
