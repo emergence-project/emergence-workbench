@@ -12,8 +12,10 @@ export const DEFAULT_SCREENS = [
   ['home-calendar', '#/', '한 일 달력'],
   // 달력 메모 (12/1, 12/6부터 더하는 위젯): 달력 오른쪽에 달력 메모 위젯을 둔 배치를 넣고(shots.mjs), 오늘 쓴 메모 하나를 더해 메모 목록까지 내리고 「메모 적기」로 입력란을 연다
   ['home-memos', '#/', '달력 메모', '메모 적기'],
-  // 메모 페이지 (12/26): 태그가 있는 긴 메모를 더해(shots.mjs) 목록과 글 전체, 수정하는 모습
+  // 달력 · 메모 페이지 (12/26, 12/28 달력 탭): 태그가 있는 긴 메모를 에이전트가 고친 채로 더해(shots.mjs) 메모 탭, 달력 탭, 달력 옆에 연 메모, 수정하는 모습
   ['memos-page', '#/memos', '메모 본문'],
+  ['calendar-page', '#/memos/calendar', '한 달 달력'],
+  ['calendar-page-memo', '#/memos/calendar', '메모 본문', '[data-ui="그날과 메모"] [data-ui="메모 줄"]'],
   // 프로젝트 줄의 ⋯에서 진행 상태 고르기 (12/28). 열린 메뉴가 다음 홈 그림에 남지 않게 메모 페이지 사이에 둔다
   ['home-state', '#/', '더 보기 항목', '프로젝트 메뉴'],
   ['memos-page-edit', '#/memos', '메모 본문', '[data-ui="메모 수정"]'],
@@ -242,8 +244,10 @@ export const DEFAULT_SCREENS = [
   ['agent-output-card', '#/agent/{done}', '대화 작업물'],
   // 카드를 누르면 화면을 옮기지 않고 그 대화를 옆에 둔 채 크게 (명세 124)
   ['agent-output-big', '#/agent/{done}', '크게 보기 본문', '[data-ui="대화 작업물"] [data-ui="작업물 카드"]'],
-  // 「이 대화」의 링크 보기 (12/28): 고친 노트와 건넨 작업물. 그 노트의 링크 칸에는 거꾸로 이 대화가 있다
-  ['agent-output-links', '#/agent/{done}', '관련 작업물', ['이 대화 칸 버튼', '이 대화 링크 보기']],
+  // 레일의 링크 칸 (12/28): 고친 노트와 건넨 작업물. 그 노트의 링크 칸에는 거꾸로 이 대화가 있다
+  ['agent-output-links', '#/agent/{done}', '관련 작업물', '링크 칸 버튼'],
+  // 레일의 기록 칸 (12/28): 기록의 질문에서 시작한 대화가 남긴 기록(내 차례 먼저)과 맡은 기록. 맡은 기록은 펼쳐 이전 댓글 접기를, 대화에는 「기록에서」를 보인다 (shots.mjs가 기록을 넣고 지운다)
+  ['agent-records', '#/agent/{recordchat}', '이전 댓글 더 보기', ['기록 칸 버튼', '[data-ui="맡은 기록"] [data-ui="기록 펼치기"]']],
   ['note-related-chats', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '관련 대화', '[data-ui="오른쪽 레일"] button[data-mode="links"]'],
   // 노트의 오른쪽 레일은 연구노트 · 개념노트 · 문헌노트가 같다 (12/28): 링크 칸과 인용한 논문 칸
   ['concept-links', '#/r/{rid}/c/graph-coloring', '[data-ui="오른쪽 사이드바"] [data-ui="링크"]', '[data-ui="오른쪽 레일"] button[data-mode="links"]'],
@@ -985,6 +989,7 @@ export const PHONE_SCREENS = [
   ['phone-docs-approve', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '승인'],
   ['phone-docs-words', '#/docs/doc/AGENTS.md', '무엇을 바꿀까요', ['[data-ui="폰 더 보기"]', '[data-ui="고치기"]']],
   // 메모 페이지: 폰에서는 목록과 메모가 한 번에 하나씩
+  ['phone-calendar', '#/memos/calendar', '작은 달력'],
   ['phone-memos', '#/memos', '메모 목록'],
   ['phone-memos-open', '#/memos', '메모 본문', '[data-ui="메모 줄"]'],
   // 메모 시트는 주소만 바꿔서는 닫히지 않아 뒤 화면을 덮는다: 맨 끝에 둔다

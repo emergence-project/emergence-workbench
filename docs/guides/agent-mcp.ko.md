@@ -32,7 +32,7 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 도구 이름과 설명은 영어다(앱 화면 언어와 상관없이 에이전트가 읽는다). 이름은 「대상_동작」 순서다(12/27). 그 전의 이름(`read_note` 등)은 목록에 없지만 불러도 같은 도구가 돈다. 바뀐 이름의 표는 `packages/core/src/tool-names.ts`의 `OLD_TOOL_NAMES`다. Claude Code · Codex의 허락 목록에 옛 이름을 적어 두었으면 새 이름으로 고친다.
 
 
-## 도구 (note_new · topic_new · note_topics · note_info · note_edit · concept_edit · concept_new · record_answer · record_add · task_add · task_report · task_run_add · task_checkpoint · output_add · journal_add, 자기 기준만 옮기는 changes_since 말고는 읽기 전용)
+## 도구 (note_new · topic_new · note_topics · note_info · note_edit · concept_edit · concept_new · record_answer · record_add · task_add · task_report · task_run_add · task_checkpoint · output_add · journal_add · day_memo_add · day_memo_edit, 자기 기준만 옮기는 changes_since 말고는 읽기 전용)
 
 연결할 때 서버가 일의 갈래마다 어떤 도구를 어떤 순서로 쓰는지 알려 준다(`apps/server/src/mcp.ts`의 `INSTRUCTIONS`): `rules` → `overview` → `project_status` → `changes_since`로 시작한다. 도구를 더하거나 이름을 바꾸면 그 순서도 고친다. `mcp.test.ts`가 거기 적은 이름이 모두 실제 도구인지 본다.
 
@@ -59,6 +59,8 @@ args = ["<앱 폴더>/scripts/mcp.mjs"]
 | `output_list` | 프로젝트의 작업물(`workbench/outputs/<날짜>-<이름>/`: 대화가 사용자에게 건넨, 노트와 원고를 뺀 파일): id · 파일 · 종류 · 상태(기다림 · 확인 · 쓰임 · 보관. 쓰임은 그 파일을 가리키는 노트 · 흐름 시도에서 계산) · 판 · 쓰인 곳 | `GET …/:rid/outputs` |
 | `output_add` | 만든 파일(계산 결과 · 데이터 · 그림 · 보고서 · 시안)을 대화 글 속 경로로만 남기지 않고 프로젝트의 작업물로 건넨다 `{ path, name?, description?, kind?, note? }`. 앱이 `workbench/outputs/<날짜>-<이름>/`에 두고(저장소 안의 파일은 커밋 전이어도 원본을 두고 복사, 임시 폴더의 파일은 옮김) `output.yaml`을 써서 기다림으로 보인다. 같은 대화 · 같은 이름이면 새 판. 10MB가 넘으면 git에서 뺀다. 보관 · 삭제는 사용자만(에이전트는 403). 형식: `docs/repo-format.md` §17 | `POST …/:rid/outputs` |
 | `journal_add` | 오늘 일지에 메모 한 줄 `{ text, target? }`(한 일과 고친 파일). `workbench/log/<날짜>.md`를 직접 쓰지 않는다 | `POST …/:rid/journal` |
+| `day_memo_list` | 어느 프로젝트에도 속하지 않는 사용자의 달력 메모 (`done: true`면 끝낸 것도) | `GET /api/memos` |
+| `day_memo_add` · `day_memo_edit` | 달력 메모를 적거나 `{ text }` 글을 바꾼다 `{ id, baseHash, text }`. 사용자에게 「Claude가 고침」으로 보이고 되돌릴 수 있다. 삭제 · 끝냄 · 옮기기 도구는 없다 | `POST · PATCH /api/memos` |
 | `library_search` | 개념노트 · 논문(`references.bib`와 문헌노트) 찾기 (이름 · 다른 이름 · bib 키 · 저자 · 연도 · arXiv 번호 · DOI). 대소문자 · 악센트를 가리지 않고, 개념노트를 먼저 준다. 개념노트는 본문으로도 찾고, 맞은 줄마다 `hits`(본문 줄 번호 · 그 줄의 절 제목 · 줄 글)를 붙인다. 노트 전체 대신 그 절만 보면 된다. 50개까지이고, 더 있으면 JSON 뒤 끝줄에 알린다. `[]`는 맞는 것이 없다는 뜻이고, 목록을 읽지 못하면 오류를 준다 | `GET /api/search/catalog?papers=1`, `GET /api/concepts/search` |
 | `concept_read` | 개념노트 머리말 · 본문 · hash와 확인 상태(ok · changed · none) | `GET /api/concepts/:id` |
 | `paper_read` | bib 키로 논문 PDF의 글을 `[page n]` 쪽 머리와 함께, 한 번에 6만 자까지. `from` · `to`로 쪽을 고르고, 일찍 끊기면 이어 읽을 쪽을 알린다. PDF가 없는 키는 까닭을 돌려준다(명세 87). `find`에 구절을 주면 글 대신 그 구절이 있는 쪽(PDF 파일의 첫 쪽부터 센 수)과 앞뒤 글을 돌려준다. 줄바꿈 · 줄 끝에서 나뉜 낱말 · 붙은 글자(ﬁ)의 차이만 같게 보고, 없으면 `Not found`다(명세 144) | `GET /api/papers/:key/text` |

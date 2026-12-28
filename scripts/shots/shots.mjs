@@ -25,6 +25,7 @@ import { seedVerification } from './verification.mjs'
 import { appDocsReply, entrustReply, historyReply, specClaimsReply } from './app-docs.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 import { showOlder } from './chat-older.mjs'
+import { seedChatRecords } from './chat-records.mjs'
 import { showStopped } from './chat-stopped.mjs'
 import { showCommentCrop } from './comment-crop.mjs'
 import { showCloud } from './cloud-chat.mjs'
@@ -196,6 +197,8 @@ try {
   let done = ''
   /** 대화 안 작업물 카드 그림을 위해 건넨 작업물 (찍은 뒤 지운다) */
   let shotOutputs = []
+  /** 대화의 기록 칸 그림을 위해 만든 대화와 기록 (찍은 뒤 지운다, chat-records.mjs) */
+  let shotRecords = null
   let appchat = ''
   let feedbackHanded = false
   let central = ''
@@ -374,8 +377,16 @@ try {
       const text = options.lang === 'en'
         ? 'Topics for the group meeting #seminar #talk\n\n- Decide the order of talks for next week\n- Book the room: Tuesday afternoon is taken, so ask about Thursday morning\n- Show the new coloring proof from the winter school in ten minutes\n\nReuse the last slides. Two figures need to be redrawn.'
         : '그룹 미팅에서 이야기할 것 #세미나 #발표\n\n- 다음 주 발표 순서를 정한다\n- 세미나실 예약: 화요일 오후는 이미 찼다. 목요일 오전을 물어본다\n- 겨울 학교에서 들은 색칠 문제의 새 증명을 10분 안에 소개한다\n\n발표 자료는 지난번 것을 고쳐 쓴다. 그림 두 장은 새로 그려야 한다.'
-      const res = await fetch(`${base}api/memos`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })
+      const headers = { 'content-type': 'application/json' }
+      const res = await fetch(`${base}api/memos`, { method: 'POST', headers, body: JSON.stringify({ text }) })
       if (!res.ok) problems.push(`${name}: 예제 메모를 넣지 못함 (${res.status})`)
+      else {
+        // 에이전트가 한 줄을 더한 모습 (12/28): 도구가 보내는 것과 같은 요청
+        const made = (await res.json()).memos.find((m) => m.text === text)
+        const more = text.replace(options.lang === 'en' ? 'in ten minutes' : '안에 소개한다', (s) => `${s}\n- ${options.lang === 'en' ? 'Left over from last time: the axis names of figure 2' : '지난 미팅에서 미룬 것: 그림 2의 축 이름'}`)
+        const edit = await fetch(`${base}api/memos/${made.id}`, { method: 'PATCH', headers, body: JSON.stringify({ baseHash: made.hash, text: more, agent: 'claude-code' }) })
+        if (!edit.ok) problems.push(`${name}: 예제 메모를 고치지 못함 (${edit.status})`)
+      }
       await page.goto('about:blank')
     }
     if (hash.includes('{chat}') && !chat) {
@@ -428,6 +439,12 @@ try {
       }
     }
     // 대화 안 작업물 카드 (12/8): 끝난 대화({done})가 그림 · 표 둘을 건넨 것으로 한다. 예제 실행기는 output_add를 부르지 않아 앱 API로 그 대화 이름으로 건네고, 찍은 뒤 지운다(아래)
+    if (name === 'agent-records') {
+      shotRecords = await seedChatRecords(base, rid, options.lang === 'en').catch((e) => { problems.push(`${name}: ${e.message}`); return null })
+      // 앞 화면이 받아 둔 기록 목록이 남지 않게 새로 연다
+      await page.goto('about:blank')
+      await shotRecords?.show(page)
+    }
     if (name.startsWith('agent-output-') && done) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-shot-out-'))
       const en = options.lang === 'en'
@@ -1138,7 +1155,7 @@ try {
       try { seedWriteCopies(sandbox, researches[0], done) } catch (e) { problems.push(`${name}: 예제 사본을 넣지 못함 (${e.message})`) }
       await page.goto('about:blank')
     }
-    await page.goto(at + hash.replace(/\{doc:(\w+)\}/, (_, k) => encodeURIComponent(taskDocs?.[k] ?? '')).replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
+    await page.goto(at + hash.replace(/\{doc:(\w+)\}/, (_, k) => encodeURIComponent(taskDocs?.[k] ?? '')).replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{recordchat}', encodeURIComponent(shotRecords?.chat ?? '')).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
     await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' })
     await page.waitForLoadState('networkidle')
     if (name === 'paper-open' || name === 'paper-open-paint') {
@@ -1638,8 +1655,9 @@ try {
       for (const o of shotOutputs) await fetch(`${base}api/researches/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(o.id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ baseHash: o.hash }) }).then((r) => { if (!r.ok) problems.push(`${name}: 건넨 작업물 ${o.id}를 지우지 못함 (${r.status})`) })
       shotOutputs = []
     }
-    // 고른 칸(링크 · 인용한 논문 · 기록)과 「이 대화」의 보기는 기억된다: 뒤 화면이 처음 모습으로 열리게 잊고 새 문서로
-    if (['agent-output-links', 'note-related-chats', 'concept-links', 'concept-cites'].includes(name) || name.startsWith('paper-note-')) { await page.evaluate(() => { for (const k of ['rw-right-side', 'rw-chat-info-view']) localStorage.removeItem(k) }); await page.goto('about:blank') }
+    // 고른 칸(링크 · 인용한 논문 · 기록)은 기억된다: 뒤 화면이 처음 모습으로 열리게 잊고 새 문서로
+    if (['agent-output-links', 'agent-records', 'note-related-chats', 'concept-links', 'concept-cites'].includes(name) || name.startsWith('paper-note-')) { await page.evaluate(() => { for (const k of ['rw-right-side', 'rw-agent-pane-tab']) localStorage.removeItem(k) }); await page.goto('about:blank') }
+    if (name === 'agent-records' && shotRecords) { await shotRecords.drop(page).catch((e) => problems.push(`${name}: ${e.message}`)); shotRecords = null }
     if (name === 'outputs-delete') dropOutputTask()
     if (name.startsWith('agent-overwritten')) { dropWriteCopies(sandbox, researches[0]); await page.goto('about:blank') }
     // 누른 승인을 되돌린다 (뒤 화면의 피드백이 예제 그대로이게)
