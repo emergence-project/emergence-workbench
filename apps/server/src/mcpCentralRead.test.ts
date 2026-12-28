@@ -5,7 +5,7 @@ import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { describe, expect, it } from 'vitest'
-import { ChatRow, type Chat } from '@rw/core/contract/agentChats'
+import { ChatRow, Unboxed, type Chat } from '@rw/core/contract/agentChats'
 import { CENTRAL_BRIEF, CENTRAL_READS } from './centralBrief.js'
 import { GH_TOOL } from './centralGuide.js'
 import { createMcpServer } from './mcp.js'
@@ -103,6 +103,17 @@ describe('chat_read', () => {
     const r = (cost: number, spent: number) => ({ kind: 'result' as const, at, ok: true, cost, spent, context: { used: 47_000, window: 200_000 } })
     const c = chat()
     expect(chatDigest({ ...c, items: [r(8.5, 8.5), r(13.5, 5), r(8.5, 0)] }, 0, NOW)).toContain('cost so far $13.50')
+  })
+  it('머리에 격리 여부와 까닭을 한 줄로 보인다. 켜지 않은 대화와 다른 컴퓨터의 대화는 모름이다 (12/28 피드백)', () => {
+    const line = (over: Partial<Chat>) => chatDigest(chat(over), 0, NOW).split('\n').find((l) => l.startsWith('isolation: '))
+    expect(line({ isolated: true })).toBe('isolation: isolated, as of the last start of its agent')
+    expect(line({ isolated: false })).toBe('isolation: not isolated, as of the last start of its agent')
+    const why = Unboxed.options.map((unboxed) => line({ agent: 'codex', isolated: false, unboxed }))
+    for (const l of why) expect(l).toMatch(/^isolation: not isolated \(.{10,}\), as of the last start/)
+    expect(new Set(why).size).toBe(Unboxed.options.length)
+    expect(line({})).toContain('unknown (its agent has not started yet)')
+    expect(line({ machine: '다른 맥' })).toContain('unknown (another computer')
+    expect(line({ cloud: { kind: 'claude', state: 'working', since: at(0) } })).toBe('isolation: a separate computer in the cloud')
   })
   it('머리(상태 · 기다리는 카드 전문 · PR · 할 일 · 맥락)와 마지막 항목을 줄여 보이고, 이메일 · 열쇠를 가린다', () => {
     const out = chatDigest(chat(), 10, NOW)

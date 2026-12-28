@@ -5,6 +5,7 @@ import { agentChatsApi, CENTRAL_RID, type Attach } from './api'
 import type { ChatView } from './AgentChats'
 import { MarkLayer } from './MarkLayer'
 import { syncDraft, type Fill } from './ChatComposer'
+import { uploadFiles } from './chatFiles'
 import { AutosaveGroup } from './autosave'
 import { leaveEdits, PictureGallery, type GalleryFold, type GalleryPicture } from './PictureGallery'
 import type { MarkKit } from './MarkChips'
@@ -72,8 +73,8 @@ export function PictureTalk({ pictures, start, onClose, tools, fold, to, onColle
   const at = shown.pictures[shown.start]?.path
   return (
     <PictureChatContext.Provider value={{ show: (ps, s) => leaveEdits(edits, () => { c.close(); setShown((o) => ({ pictures: ps, start: s, n: o.n + 1 })) }) }}>
-      <PictureGallery key={shown.n} pictures={shown.pictures} start={shown.start} onClose={onClose} tools={tools} fold={fold} edits={edits} comment={to && c.pill}
-        layer={(p) => <MarkLayer key={p.src} marks={marks(p)} on={!!to && c.on} onAdd={(m, size, box) => { setOn(p); c.place(markSpot(m, size), box) }} />}
+      <PictureGallery key={shown.n} pictures={shown.pictures} start={shown.start} onClose={onClose} tools={tools} fold={fold} edits={edits} comment={to && !on?.crop ? c.pill : undefined}
+        layer={(p) => <MarkLayer key={p.src} marks={marks(p)} on={!!to && !p.crop && c.on} still={p.html && p.src} onAdd={(m, size, box, crop) => { setOn(p); c.place(markSpot(m, size, crop), box) }} />}
         own={(p) => chatItemBody(p, { ...c, kept: placed.filter((x) => x.src === p.src), place: (spot, box) => { setOn(p); c.place(spot, box) } }, to && c.pill)}
         onShow={(p) => { if (p.src === on?.src) return; if (wholeOnly(p) || wholeOnly(on)) c.off(); else c.close(); setOn(p) }}
         foot={(p) => side(p, kit, at)} />
@@ -95,7 +96,7 @@ export function PictureChat({ pictures, start, chat, onClose, tools, fold }: { p
   const takes = !!data && !data.machine && !data.oldMain && !(data.rid === CENTRAL_RID && data.archived)
   const to: CommentTo = {
     name: t('이 대화', 'this conversation'),
-    send: async (m) => { askNotify(); client.setQueryData(qk.agentChat(chat), await agentChatsApi.send(chat, m)) },
+    send: async (m) => { askNotify(); client.setQueryData(qk.agentChat(chat), await agentChatsApi.send(chat, { ...m, attach: await uploadFiles(m.attach ?? [], { chat }) })) },
   }
   return (
     <PictureTalk pictures={pictures} start={start} onClose={close} tools={tools} fold={fold ? { count: data?.items.filter((x) => x.kind === 'user' || x.kind === 'text').length ?? 0 } : undefined} to={takes ? () => to : undefined}
@@ -103,7 +104,7 @@ export function PictureChat({ pictures, start, chat, onClose, tools, fold }: { p
       side={(p, kit, at) => (
         <div className="pc-chat" data-ui="그림 대화">
           <View id={chat} head={false} at={at} fillIn={fill} onSent={kit.clear} onDeleted={close} onSaved={() => undefined}
-            auto={{ kind: 'file', ref: p.path ?? p.src, label: p.alt }} />
+            auto={p.crop ? undefined : { kind: 'file', ref: p.path ?? p.src, label: p.alt }} />
         </div>
       )} />
   )

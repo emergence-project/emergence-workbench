@@ -86,6 +86,11 @@ describe('대화를 서버에서', () => {
     expect(calls).toHaveLength(before)
     await app.inject({ method: 'GET', url: `/api/agent-chats/files?ref=${encodeURIComponent(mine)}&chat=s1` })
     expect(calls.at(-1)).toMatchObject({ method: 'GET', url: `https://studio.example.ts.net/api/agent-chats/files?ref=${encodeURIComponent(mine)}&chat=s1` })
+    // 댓글로 고른 영역의 그림(12/28)도 같다
+    const crop = (chat: string) => app.inject({ method: 'PUT', url: `/api/agent-chats/files/crop?chat=${chat}`, headers: { 'content-type': 'application/octet-stream' }, payload: Buffer.from('jpeg') })
+    expect((await crop('here1')).json()).toMatchObject({ name: 'crop.jpg', bytes: 4 })
+    await crop('s1')
+    expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/files/crop?chat=s1')
     await app.inject({ method: 'GET', url: '/api/agent-chats/s1' })
     expect(calls.at(-1)!.url).toBe('https://studio.example.ts.net/api/agent-chats/s1')
     // 이 컴퓨터에서 도는 대화가 중앙에게 청하는 중재(central_help): 중앙은 서버에서 돌고 서버는 이 대화를 모른다.

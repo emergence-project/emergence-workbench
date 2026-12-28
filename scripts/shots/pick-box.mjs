@@ -305,6 +305,35 @@ await caseOf('record-box-opened-late', async (page) => {
   await page.screenshot({ path: `${out}/record-box-opened-late.png` })
 })
 
+// 댓글을 적다가 다른 칸을 열고 다른 노트에 다녀오면 댓글 입력란이 숨은 채로 그려진다. 그 뒤에 열어도 적던 글이 다 보인다 (12/28: 같은 까닭으로 높이 0이 되었다)
+await caseOf('reply-box-opened-late', async (page) => {
+  const there = new URL(`#/r/${rid}/w/${encodeURIComponent('workbench/topics/kempe/list-coloring/note.md')}`, base).href
+  await page.goto(there)
+  const rail = (mode) => page.locator(`[data-ui="오른쪽 레일"] button[data-mode="${mode}"]`)
+  const reply = page.locator('[data-ui="적기 목록"] [data-ui="이어 쓰기"]'), area = reply.locator('textarea')
+  await rail('records').click()
+  await page.locator('[data-ui="적기 목록"] [data-ui="기록 펼치기"]').first().click()
+  await area.waitFor()
+  const lines = () => area.evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))
+  assert(await lines() >= 1, 'The empty reply box shows less than one line')
+  await area.fill('하나\n둘\n셋')
+  await rail('agent').click()
+  await page.locator('[data-ui="에이전트 패널"]').waitFor()
+  await page.goto(new URL(NOTE, base).href)
+  await reply.waitFor({ state: 'detached' })
+  await page.goto(there)
+  await reply.waitFor({ state: 'attached' })
+  assert(!await reply.isVisible(), 'The reply box is not hidden behind the agent panel')
+  await rail('records').click()
+  await reply.waitFor()
+  await page.waitForTimeout(100) // 보인 뒤 다시 재는 것은 다음 그리기 때
+  assert.equal(await area.inputValue(), '하나\n둘\n셋', 'The unsent reply was lost')
+  assert(await lines() >= 3, `The reply box shows ${await lines()} of 3 lines`)
+  await area.fill('')
+  assert(await lines() >= 1, 'The emptied reply box shows less than one line')
+  await page.screenshot({ path: `${out}/reply-box-opened-late.png` })
+})
+
 await caseOf('pick-record', async (page, posted) => {
   await page.goto(new URL(NOTE, base).href)
   // 오른쪽에 에이전트를 펼쳐 둔다: 기록을 남겨도 그대로여야 한다

@@ -194,6 +194,8 @@ export const AppDoc = z.object({
   spec: AppDocSpec.nullable(),
   /** 승인한 명세만 */
   course: AppDocCourse.nullable(),
+  /** 나중에 다시 볼 명세만 (core spec-revisit.mjs) */
+  revisit: z.object({ when: z.string(), due: z.boolean() }).strict().optional(),
   /** 「건드릴 영역」 가운데 고위험 · 잠긴 파일: 앱이 읽어 보인다 */
   risk: z.array(z.string()),
   /** 글자 수 (긴 글은 말로 먼저 고친다) */
