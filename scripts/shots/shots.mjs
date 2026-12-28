@@ -25,6 +25,7 @@ import { seedVerification } from './verification.mjs'
 import { appDocsReply, entrustReply, historyReply, specClaimsReply } from './app-docs.mjs'
 import { texPackagesShot, texShot } from './tex.mjs'
 import { showOlder } from './chat-older.mjs'
+import { seedChatRecords } from './chat-records.mjs'
 import { showStopped } from './chat-stopped.mjs'
 import { showCommentCrop } from './comment-crop.mjs'
 import { showCloud } from './cloud-chat.mjs'
@@ -208,6 +209,8 @@ try {
   restoreArchived = () => archiveDone(false)
   /** 대화 안 작업물 카드 그림을 위해 건넨 작업물 (찍은 뒤 지운다) */
   let shotOutputs = []
+  /** 대화의 기록 칸 그림을 위해 만든 대화와 기록 (찍은 뒤 지운다, chat-records.mjs) */
+  let shotRecords = null
   let appchat = ''
   let feedbackHanded = false
   let central = ''
@@ -442,6 +445,12 @@ try {
       }
     }
     // 대화 안 작업물 카드 (12/8): 끝난 대화({done})가 그림 · 표 둘을 건넨 것으로 한다. 예제 실행기는 output_add를 부르지 않아 앱 API로 그 대화 이름으로 건네고, 찍은 뒤 지운다(아래)
+    if (name === 'agent-records') {
+      shotRecords = await seedChatRecords(base, rid, options.lang === 'en').catch((e) => { problems.push(`${name}: ${e.message}`); return null })
+      // 앞 화면이 받아 둔 기록 목록이 남지 않게 새로 연다
+      await page.goto('about:blank')
+      await shotRecords?.show(page)
+    }
     if (name.startsWith('agent-output-') && done) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-shot-out-'))
       const en = options.lang === 'en'
@@ -1154,7 +1163,7 @@ try {
       try { seedWriteCopies(sandbox, researches[0], done) } catch (e) { problems.push(`${name}: 예제 사본을 넣지 못함 (${e.message})`) }
       await page.goto('about:blank')
     }
-    await page.goto(at + hash.replace(/\{doc:(\w+)\}/, (_, k) => encodeURIComponent(taskDocs?.[k] ?? '')).replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
+    await page.goto(at + hash.replace(/\{doc:(\w+)\}/, (_, k) => encodeURIComponent(taskDocs?.[k] ?? '')).replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{recordchat}', encodeURIComponent(shotRecords?.chat ?? '')).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
     await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' })
     await page.waitForLoadState('networkidle')
     if (name === 'paper-open' || name === 'paper-open-paint') {
@@ -1655,7 +1664,8 @@ try {
       shotOutputs = []
     }
     // 링크 보기를 기억한 채 두면 뒤 화면의 정보 칸이 링크로 열린다: 두 화면의 보기를 잊고 새 문서로
-    if (name === 'agent-output-links' || name === 'note-related-chats') { await page.evaluate(() => { for (const k of ['rw-info-view', 'rw-chat-info-view']) localStorage.removeItem(k) }); await page.goto('about:blank') }
+    if (name === 'agent-output-links' || name === 'agent-records' || name === 'note-related-chats') { await page.evaluate(() => { for (const k of ['rw-info-view', 'rw-agent-pane-tab']) localStorage.removeItem(k) }); await page.goto('about:blank') }
+    if (name === 'agent-records' && shotRecords) { await shotRecords.drop(page).catch((e) => problems.push(`${name}: ${e.message}`)); shotRecords = null }
     if (name === 'outputs-delete') dropOutputTask()
     if (name.startsWith('agent-overwritten')) { dropWriteCopies(sandbox, researches[0]); await page.goto('about:blank') }
     // 누른 승인을 되돌린다 (뒤 화면의 피드백이 예제 그대로이게)

@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 대화 옆에서 그 대화가 진행 중인 것과 고친 곳을 보고, 고친 문단에 코멘트를 달아 에이전트에게 돌려보낸다.
   en: The user sees, next to a conversation, what it is working on and what it changed, and sends comments on changed paragraphs back to the agent.
 summary:
-  ko: 모든 대화의 오른쪽 사이드바는 같은 세 패널(이 대화 · 작업 현황 · 변경사항)이고, 패널 안의 내용만 대화 종류마다 다릅니다. 변경사항은 파일마다 접혀 있고, 펼친 파일의 고친 문단에 코멘트를 달아 한꺼번에 에이전트에게 보냅니다.
-  en: Every conversation's right sidebar has the same three panels (This conversation, Work status, Changes); only their contents differ by kind of conversation. Changes are folded per file, and the user comments on changed paragraphs of an opened file and send the comments to the agent at once.
+  ko: 모든 대화의 오른쪽 사이드바는 같은 패널(이 대화 · 작업 현황 · 변경사항)을 쓰고, 연구 프로젝트의 대화에는 링크와 기록이 더 있습니다. 변경사항은 파일마다 접혀 있고, 펼친 파일의 고친 문단에 코멘트를 달아 한꺼번에 에이전트에게 보냅니다.
+  en: Every conversation's right sidebar has the same panels (This conversation, Work status, Changes), and conversations of a research project also have Links and Records. Changes are folded per file, and the user comments on changed paragraphs of an opened file and send the comments to the agent at once.
 code:
   - apps/web/src/AgentChanges.tsx
   - apps/web/src/AgentOverwritten.tsx
@@ -30,7 +30,7 @@ code:
 ---
 <!-- ko -->
 - 노트를 고치면 대화에 한 줄(파일 · +n −n)이 남고, 그 대화의 「변경사항」 패널에 모입니다. 프로젝트 안의 대화에서는 노트 고침 줄의 「고친 곳 검토 ›」로 변경사항을 그 자리에 펼쳐 검토합니다.
-- **같은 세 패널**(11/30): 모든 대화가 「이 대화」 · 「작업 현황」 · 「변경사항」 세 패널을 갖고(토론에는 변경사항이 없습니다), 패널 안만 대화 종류마다 다릅니다. 다른 화면과 같은 에이전트 패널도 레일 맨 위에 있습니다(12/27). 패널은 [오른쪽 레일](#/about/common/panes)에서 고르고, 켜진 단추를 다시 누르면 닫힙니다(12/27).
+- **같은 패널**(11/30): 모든 대화가 「이 대화」 · 「작업 현황」 · 「변경사항」 패널을 갖고(토론에는 변경사항이 없습니다), 패널 안만 대화 종류마다 다릅니다. 연구 프로젝트의 대화에는 [링크 · 기록](#/about/agents/this-conversation)이, 지식의 대화에는 기록이 「이 대화」 다음에 있습니다(12/28). 다른 화면과 같은 에이전트 패널도 레일 맨 위에 있습니다(12/27). 패널은 [오른쪽 레일](#/about/common/panes)에서 고르고, 켜진 단추를 다시 누르면 닫힙니다(12/27).
   - 작업 현황은 보통 대화가 내 차례(답할 카드) · 작업 목록 · 관련 대화 · 할 일 · 승인한 계획 · [백그라운드 일](#/about/agents/background-work), 중앙이 [내 차례 · 작업 목록](#/about/agents/central-conversation), 토론이 단계와 판정입니다. 없는 절은 숨깁니다. 폰처럼 패널을 둘 자리가 없는 폭에서는 대화 머리의 단추가 작업 현황을 시트로 엽니다(12/24).
   - **작업 목록**(12/24, 명세 127. 12/25 「작업 설명」에서 이름을 바꿈): 그 대화가 직접 하는 일과 다른 대화에 맡긴 일의 목록입니다(12/27). 에이전트가 도구 `work_note`로 적고, 앱은 요약을 만들려고 모델을 따로 부르지 않습니다.
     - 시작한 작업은 모두 보이고, 시작 전 작업은 사용자가 정한 차례의 첫 하나만 보입니다. 나머지 시작 전 작업은 「나머지 n개 ›」에 접고, 펼치면 끝나지 않은 작업이 모두 차례대로 보이고 단추는 「접기 ⌄」로 바뀝니다(12/26). 「정리 전 n개 더 ›」도 같습니다. 머리줄의 수는 끝나지 않은 작업 모두입니다.
@@ -87,7 +87,7 @@ code:
 ### 중단 조건
 - 사용자가 대화 종류마다 다른 패널이 낫다고 판단할 때.
 ### 지킬 것
-- 모든 대화는 같은 세 패널을 씁니다. 대화 종류마다 패널을 더하지 않고, 패널 안의 내용만 바꿉니다.
+- 모든 대화는 이 대화 · 작업 현황 · 변경사항을 같은 이름과 차례로 씁니다. 노트의 레일에도 있는 링크 · 기록만 그것이 있는 대화에 더합니다(12/28). 그 밖에는 대화 종류마다 패널을 더하지 않고, 패널 안의 내용만 바꿉니다.
 - 승인 · 되돌리기는 수정 검토 한 곳에서 합니다. 변경사항 패널은 보고 코멘트를 보내는 곳입니다.
 - 코멘트를 단 파일은 접지 않습니다.
 ### 결정
@@ -98,8 +98,10 @@ code:
 - **변경사항은 파일마다 접어 두고 눌러서 펼친다.** (2026-11-24)
   - 까닭: 11/23 제안 「기본은 파일별로 접어 두자 · 일관되게」.
   - 출처: #673
-- **모든 대화의 오른쪽 사이드바를 같은 세 패널(이 대화 · 작업 현황 · 변경사항)로 한다.** (2026-11-30)
-  - 출처: #854
+- **모든 대화의 오른쪽 사이드바를 같은 패널(이 대화 · 작업 현황 · 변경사항)로 한다. 연구 프로젝트의 대화에는 노트의 레일처럼 링크 · 기록을 더한다(2026-12-28에 바꿈).** (2026-11-30)
+  - 까닭: 대화가 남기고 맡은 기록을 볼 자리가 없었다. 「이 대화」 안에 두면 기록이 쌓일 때 기본정보가 밀린다.
+  - 다시 볼 때: 레일의 단추가 많아 고르기 어려울 때
+  - 출처: #854, 사용자 결정
 - **작업 현황을 내 차례와 관리하는 대화로 나누고, 관리하는 대화마다 요청 · 단계 · 지금을 보인다. 맡은 대화가 없는 피드백 질문은 피드백 화면에, 중앙이 맡기지 않은 대화의 비정상 종료는 대화 목록에만 둔다.** (2026-12-23)
   - 까닭: 피드백 「오른쪽 사이드바의 작업 현황이 제대로 작동하지 않는다 · 관리하는 에이전트의 소개와 진행 단계가 늘 최신이어야 한다」. 작업 현황은 그 대화에서 하는 일만 나타낸다.
   - 다시 볼 때: 사용자가 여기서 뺀 것(대화 없는 피드백 질문, 중앙이 맡기지 않은 대화의 비정상 종료)을 놓치면
@@ -131,7 +133,7 @@ code:
 
 <!-- en -->
 - Editing a note leaves one line in the conversation (file · +n −n), and the edits gather in that conversation's Changes panel. In a conversation inside a project, "Review edits ›" on a note-edit line opens the changes in place for review.
-- **The same three panels** (11/30): every conversation has This conversation, Work status and Changes (a debate has no Changes); only the contents differ by kind of conversation. The same agent panel as on other screens is at the top of the rail (12/27). The user picks a panel on the [right rail](#/about/common/panes) and closes it by picking the lit button again (12/27).
+- **The same panels** (11/30): every conversation has This conversation, Work status and Changes (a debate has no Changes); only the contents differ by kind of conversation. After This conversation, conversations of a research project have [Links and Records](#/about/agents/this-conversation), and knowledge conversations have Records (12/28). The same agent panel as on other screens is at the top of the rail (12/27). The user picks a panel on the [right rail](#/about/common/panes) and closes it by picking the lit button again (12/27).
   - Work status holds, for an ordinary conversation, Your turn (cards to answer), the work list, related conversations, to-dos, the approved plan and [Background work](#/about/agents/background-work); for Central, [Your turn and the work list](#/about/agents/central-conversation); for a debate, the steps and verdicts. A section with nothing in it hides. Where there is no room for the panel, as on a phone, a button in the conversation header opens Work status as a sheet (12/24).
   - **Work list** (12/24, spec 127; renamed from Work description on 12/25): the list of what this conversation does itself and what it handed to other conversations (12/27). The agent writes it with the `work_note` tool, and the app calls no model to make a summary.
     - Every started item shows, and of the items not started only the first in the user's order. The other items not started fold under "n more ›"; opening it shows every unfinished item in order, and the button changes to "Hide ⌄" (12/26). "n more not sorted ›" works the same way. The count in the header covers every unfinished item.
@@ -188,7 +190,7 @@ code:
 ### Stop when
 - The user decides that different panels for each kind of conversation are better.
 ### Keep
-- Every conversation uses the same three panels. Kinds of conversation do not add panels; they change only the contents.
+- Every conversation uses This conversation, Work status and Changes with the same names and order. Only Links and Records, which the rail of a note also has, are added where a conversation has them (12/28). Otherwise kinds of conversation do not add panels; they change only the contents.
 - Approve and revert happen in one place, edit review. The Changes panel is for seeing and sending comments.
 - A file with comments is never folded.
 ### Decisions
@@ -199,8 +201,10 @@ code:
 - **Changes are folded per file and open on click.** (2026-11-24)
   - Why: the 11/23 proposal "fold per file by default, consistently".
   - Source: #673
-- **Every conversation's right sidebar has the same three panels (This conversation, Work status, Changes).** (2026-11-30)
-  - Source: #854
+- **Every conversation's right sidebar has the same panels (This conversation, Work status, Changes). Conversations of a research project add Links and Records, as on the rail of a note (changed 2026-12-28).** (2026-11-30)
+  - Why: there was no place to see the records a conversation wrote or handles. Inside This conversation, records that pile up would push the basics down.
+  - Revisit when: the rail has too many buttons to pick from
+  - Source: #854, user decision
 - **Work status splits into Your turn and Managed conversations, and each managed conversation shows its request, stage and what it does now. Feedback questions without a conversation stay on the Feedback screen, and crashes of conversations Central did not hand off stay in the conversation list.** (2026-12-23)
   - Why: feedback "Work status in the right sidebar does not work properly; the introduction and stage of each managed agent must always be current". Work status shows only the work of that conversation.
   - Revisit when: the user misses what was taken out of it (feedback questions with no conversation, crashes of conversations Central did not hand off)

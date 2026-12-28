@@ -168,6 +168,10 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
       return it.comment ? <li className="ac-said" data-ui="댓글로 온 말" data-comment={commentKey(it.comment)} title={when}>
         <CommentSaidHead mark={it.comment} at={it.at} />
         <div className="ac-me">{it.comment.quote && <div className="kcard-quote"><MemoText text={it.comment.quote} /></div>}{said}</div>
+      </li> : it.record ? <li className="ac-said" data-ui="기록에서 온 말" title={when}>
+        {/* 기록 카드에서 쓴 말 (12/28): 답이 그 기록에도 달린다. 대화에 바로 쓴 말의 답은 달리지 않아 갈라 보인다 */}
+        <div className="ac-relay-head"><span className="ico" aria-hidden>{Icon.comment}</span><span>{t('기록에서', 'From a record')} · {hm(it.at)}</span></div>
+        <div className="ac-me">{said}</div>
       </li> : <li className="ac-me" data-ui="내 지시" title={when}>{said}</li>
     })()
     case 'text': return <li className={`ac-text${it.sub ? ' sub' : ''}`} data-ui="에이전트 글" data-at={it.sub ? undefined : it.at} title={when}>{who && <HostWho votes={who} />}{it.sub && <span className="muted ac-hint">{t('하위 에이전트', 'Subagent')}</span>}<MemoText text={it.text} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></li>
