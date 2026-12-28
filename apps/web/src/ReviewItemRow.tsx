@@ -37,9 +37,9 @@ const when = (iso: string) => shortStamp(localStamp(Date.parse(iso)))
 /** 제안 아래에 이어지는 말 하나. app = 앱이 남긴 알림, chat = 답한 대화(id), key = 대화에서 그 댓글을 찾는 열쇠, waits = 아직 읽지 않은 댓글이 간 대화 */
 interface Say { me?: boolean; by?: string; at: string; text: string; app?: boolean; chat?: string; key?: string; waits?: string }
 
-/** 바뀐 낱말만. 절반 넘게 바뀌었거나 새로 넣은 · 지운 문단이면 두 글을 위아래로 보이고, 본문에서도 보이는 것은 몇 줄로 줄인다 */
+/** 바뀐 낱말만. 절반 넘게 바뀌었거나 새로 넣은 · 지운 문단이면 두 글을 위아래로 끝까지 보인다 (12/28 피드백: 네 줄에서 잘려 끝을 읽을 수 없었다) */
 function ChangedWords({ x, draw, inBody }: { x: ReviewItem; draw: Draw; inBody: boolean }) {
-  // 개념노트의 새 글은 붙을 자리의 문단 없이 그 글만, 줄이지 않고 보인다: 여기서 읽고 승인한다 (12/28)
+  // 개념노트의 새 글은 붙을 자리의 문단 없이 그 글만 보인다: 여기서 읽고 승인한다 (12/28)
   const added = newText(x.s), before = added === undefined ? x.before : '', after = added ?? x.after, tex = x.target.kind === 'note' && x.target.file.endsWith('.tex')
   const view = useMemo(() => {
     if (isInfo(before) || isInfo(after) || typeof document === 'undefined') return null
@@ -57,7 +57,7 @@ function ChangedWords({ x, draw, inBody }: { x: ReviewItem; draw: Draw; inBody: 
     {r.ins && <span className="rv-ins" dangerouslySetInnerHTML={{ __html: r.ins }} />}
   </span>)}</div>
   if (view.runs) return <p className="ae-none">{onlySpacing(before, after) ? t('띄어쓰기 · 줄바꿈만 바뀜', 'Only spacing or line breaks changed') : t('글은 같고 모양만 바뀜', 'Same text, only the formatting changed')}</p>
-  return <div className={`rvp-both${inBody && added === undefined ? ' is-cut' : ''}`}>
+  return <div className="rvp-both">
     {view.del && <div className={`ob-md rvp-del${tex ? ' is-tex' : ''}`} dangerouslySetInnerHTML={{ __html: view.del }} />}
     {view.ins && <div className={`ob-md rvp-ins${tex ? ' is-tex' : ''}`} dangerouslySetInnerHTML={{ __html: view.ins }} />}
   </div>
