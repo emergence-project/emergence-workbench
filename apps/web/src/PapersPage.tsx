@@ -13,6 +13,7 @@ import { useSideCommentTo } from './outputComments'
 import { AddRow } from './parts/AddRow'
 import { HeadPick, PageHead, type ListView, PaneHead } from './parts/PageHead'
 import { Icon } from './icons'
+import { PaperNoPdf } from './PaperAbstract'
 import { PaperCards } from './PaperCards'
 import { go } from './router'
 import { obj, store } from './store'
@@ -331,7 +332,7 @@ function PaperOpen({ paper, data, ctx, rightOpen, onSaved }: { paper: PaperRow; 
           <span className="muted">{paper.pdf.where === 'none' ? t('PDF 없음', 'No PDF') : paper.pdf.where === 'cloud' ?t('클라우드 (여는 동안 받아 옵니다)', 'Cloud (downloads while opening)') : t(`${HERE.ko}에 있음`, `On ${HERE.en}`)}</span>
           <PaperOutLinks eprint={paper.eprint} doi={paper.doi} />
         </PaneHead>
-        <CommentablePdf rid={LIBRARY_RID} target={target} url={paper.pdf.where === 'none' ? null : papersApi.pdfUrl(paper.key)} file={{ ref: paper.key, name: paper.title, paper: true, read: true }} to={to} highlight={NO_BOXES} onPick={() => undefined} remember={paper.key} sideToc={`paper:${paper.key}`} />
+        <CommentablePdf rid={LIBRARY_RID} target={target} url={paper.pdf.where === 'none' ? null : papersApi.pdfUrl(paper.key)} empty={<PaperNoPdf paper={paper} onSaved={onSaved} onFetched={announce} />} file={{ ref: paper.key, name: paper.title, paper: true, read: true }} to={to} highlight={NO_BOXES} onPick={() => undefined} remember={paper.key} sideToc={`paper:${paper.key}`} />
       </section>
       {/* 오른쪽 사이드바 (11/24, 11/29): 상단바 단추로 여닫고, 오른쪽 레일로 정보 · 기록 · 에이전트를 오간다 */}
       {rightOpen && <InfoOrAgent ui="논문 열기 오른쪽" infoClass="pl-rs" onSaved={onSaved} agent={<LibraryAgent onSaved={onSaved} />}
