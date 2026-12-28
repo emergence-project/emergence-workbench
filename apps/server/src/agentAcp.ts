@@ -230,6 +230,10 @@ async function ready(spec: AcpSpec, configDir?: string): Promise<void> {
 }
 
 const INIT = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'emergence-workbench', version: '1' } }
+/** 대화를 여는 Codex에게만: 알림(session/update의 notice)을 받을 수 있다고 알린다. 알리지 않으면 연결부가 경고를 답변 글(agent_message_chunk)로 보낸다 (12/28 피드백) */
+const INIT_NOTICES = { ...INIT, clientCapabilities: { ...INIT.clientCapabilities, session: { notices: {} } } }
+/** 세션을 다시 열 때 Codex가 내는 「X로 기록한 세션을 Y로 이어 간다」. Y는 그 컴퓨터의 Codex 기본 모델이고, 앱이 고른 모델은 그 뒤에 정한다 */
+const RESUME_MODEL = /\bresuming with\b/i
 
 /** session/new · load 응답의 모델 목록 (ACP의 models, 아직 시험 단계라 없을 수 있다) */
 export function modelsOf(r: unknown): ModelChoice[] {
@@ -335,10 +339,22 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       thought = ''
       text = ''
     }
+    /** 고른 모델을 정하기 전에 온 알림: 어느 모델로 답하는지 안 뒤에 보인다. 정한 뒤에는 undefined */
+    let early: Json[] | undefined = []
+    /** 에이전트가 받아들인 고른 모델 (기본 모델이거나 실패했으면 없음) */
+    let applied: string | undefined
+    const notice = (u: Json) => {
+      if (early) { early.push(u); return }
+      const said = [str(u.title), str(u.description)].map((x) => x.trim()).filter(Boolean).join('\n')
+      if (!said) return
+      const now = applied && RESUME_MODEL.test(said) ? `\n${t(`그 뒤 고른 모델을 적용했습니다. 답하는 모델: ${applied}`, `The selected model was applied after that. Answering model: ${applied}`)}` : ''
+      out.push({ type: 'notice', text: said + now, ...(u.severity !== 'info' && !now && { warn: true }) })
+    }
     const onNotify = (method: string, params: Json) => {
-      if (method !== 'session/update' || loading) return
       const u = rec(params.update)
       const kind = str(u.sessionUpdate)
+      if (method === 'session/update' && kind === 'notice') { notice(u); return }
+      if (method !== 'session/update' || loading) return
       const chunk = str(rec(u.content).text)
       if (kind === 'agent_message_chunk' && chunk) {
         if (thought) { out.push({ type: 'think', text: thought }); thought = '' }
@@ -387,7 +403,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     const optional = (e: unknown) => { if (e instanceof AcpQuiet) throw e }
     let failure: Error | undefined
     const work = (async () => {
-      const init = rec(await conn.request('initialize', INIT, quietMs))
+      const init = rec(await conn.request('initialize', spec.id === 'codex' ? INIT_NOTICES : INIT, quietMs))
       const caps = rec(init.agentCapabilities)
       const images = rec(caps.promptCapabilities).image === true
       const mcpServers = server && rec(caps.mcpCapabilities).http === true ? [{ type: 'http', name: MCP_NAME, url: server.url, headers: [] }] : []
@@ -409,7 +425,18 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       const modes = list(rec(rec(opened).modes).availableModes).map((m) => str(rec(m).id))
       const want = spec.modeFor({ app: !!input.appChat, write: input.write }).find((m) => modes.includes(m))
       if (want) await conn.request('session/set_mode', { sessionId, modeId: want }, quietMs).catch(optional)
-      if (input.model !== 'default') await conn.request('session/set_model', { sessionId, modelId: input.model }, quietMs).catch(optional)
+      if (input.model !== 'default') {
+        try { await conn.request('session/set_model', { sessionId, modelId: input.model }, quietMs); applied = input.model } catch (e) {
+          optional(e)
+          // 고른 모델이 아닌 모델로 답하게 된다: 조용히 넘기지 않는다
+          const cur = modelsOf(opened)[0]?.resolved
+          const cause = e instanceof Error ? str(rec(rec(e.cause).data).details) || e.message : '' // 연결부는 까닭을 data.details에 싣고 message는 「Internal error」다
+          out.push({ type: 'notice', warn: true, text: `${t('고른 모델을 적용하지 못했습니다', 'Could not apply the selected model')}: ${input.model}${cause ? ` (${cause.slice(0, 200)})` : ''}${cur ? `\n${t('답하는 모델', 'Answering model')}: ${cur}` : ''}` })
+        }
+      }
+      const held = early
+      early = undefined
+      held?.forEach(notice)
       let stopping = false
       input.control?.({ interrupt: async () => { stopping = true; conn.notify('session/cancel', { sessionId }); return true } })
       // 새 세션이면 첫 지시 앞에 안내를 붙인다 (Claude는 시스템 프롬프트에 붙이는 것)

@@ -91,6 +91,8 @@ export type RunEvent =
   | { type: 'compact'; auto: boolean; before: number; after?: number }
   /** 요약하는 중 */
   | { type: 'status'; compacting: boolean }
+  /** 에이전트 프로그램의 알림 (답변이 아니다, agentAcp.ts) */
+  | { type: 'notice'; text: string; warn?: true }
   /** 뒤에서 도는 명령 수가 바뀜 */
   | { type: 'tasks'; count: number }
   /** 백그라운드 일(하위 에이전트 · 뒤에서 도는 명령 · 모니터) 하나가 시작 · 바뀜 · 끝남 (agentJobs.ts) */

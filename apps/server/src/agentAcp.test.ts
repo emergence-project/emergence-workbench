@@ -91,10 +91,12 @@ require('readline').createInterface({ input: process.stdin }).on('line', async (
   if (m.method === 'session/new') return reply({ sessionId: 's-new', modes: { currentModeId: 'auto', availableModes: [{ id: 'read-only' }, { id: 'auto' }] }, models: { currentModelId: 'm1', availableModels: [{ modelId: 'm1', name: 'M one' }] } })
   if (m.method === 'session/load') { update(m.params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OLD' } }); return reply({}) }
   if (m.method === 'session/cancel') return
+  if (m.method === 'session/set_model' && m.params.modelId === 'gone') return send({ id: m.id, error: { code: -32603, message: 'Internal error', data: { details: 'Unknown model gone' } } })
   if (m.method !== 'session/prompt') return reply({})
   const sid = m.params.sessionId
   const text = m.params.prompt[0].text
   if (text.includes('did not run')) { update(sid, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'went on: ' + text.split('\n')[0] } }); return reply({ stopReason: 'end_turn' }) }
+  if (text.includes('RESUMED')) update(sid, { sessionUpdate: 'notice', severity: 'warning', title: 'This session was recorded with model m1 but is resuming with m0.' })
   if (text.includes('PUSH')) {
     const r = await ask({ sessionId: sid, toolCall: { toolCallId: 't3', kind: 'execute', title: 'git push', rawInput: { command: ['bash', '-lc', 'git push'] } }, options: [{ optionId: 'allow_once', kind: 'allow_once' }, { optionId: 'cancel', kind: 'reject_once' }] })
     return reply({ stopReason: r.outcome.optionId === 'cancel' ? 'cancelled' : 'end_turn' })
@@ -310,6 +312,23 @@ describe('ACP 실행기 (가짜 에이전트)', () => {
     const prompts = log.filter((m) => m.method === 'session/prompt').map((m) => JSON.stringify(m.params.prompt))
     expect(prompts).toHaveLength(2)
     expect(prompts[0]).not.toContain('BRIEF')
+  })
+
+  it('다시 열 때의 모델 경고는 답변이 아니라 알림으로, 적용된 모델은 확인한 때만 함께 알린다 (12/28)', async () => {
+    fs.rmSync(logFile, { force: true })
+    const run = acpAgentRunner(ACP_AGENTS.codex, () => undefined)
+    const go = async (o: Partial<RunInput>) => { const ev = await collect(run(input({ sessionId: 's-old', prompt: 'RESUMED', ...o }))); return { notices: ev.filter((e) => e.type === 'notice'), texts: ev.filter((e) => e.type === 'text') } }
+    const WARN = 'This session was recorded with model m1 but is resuming with m0.'
+    // 고른 모델을 적용했다: 경고 표시 없이, 답하는 모델을 함께
+    const ok = await go({ model: 'm1' })
+    expect(ok.texts).toEqual([{ type: 'text', text: 'hello world' }])
+    expect(ok.notices).toEqual([{ type: 'notice', text: `${WARN}\n그 뒤 고른 모델을 적용했습니다. 답하는 모델: m1` }])
+    expect(logged().find((m) => m.method === 'initialize')!.params.clientCapabilities).toMatchObject({ session: { notices: {} } })
+    // 적용하지 못했다: 그 까닭과 경고를 그대로
+    const bad = await go({ model: 'gone' })
+    expect(bad.notices).toEqual([{ type: 'notice', warn: true, text: '고른 모델을 적용하지 못했습니다: gone (Unknown model gone)' }, { type: 'notice', warn: true, text: WARN }])
+    // 기본 모델: 앱이 바꾸지 않았으니 경고가 맞다
+    expect((await go({})).notices).toEqual([{ type: 'notice', warn: true, text: WARN }])
   })
 
   it('실행 파일이 없으면 깔 명령을 알린다', async () => {
