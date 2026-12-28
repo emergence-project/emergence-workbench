@@ -1,7 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { blockKindName, matchBlock, parseNoteBlocks, type BlockMark } from '@rw/core'
-import { fileChange, fileHistory, fileVersions, revertFix, type FileChangePlace, type FileCommit } from './api'
+import { fileChange, fileHistory, fileVersions, revertFix, type FileChangePlace, type FileCommit, type FileLastChange } from './api'
+import { lastChangeText } from './DocInfo'
 import { Card, CardAct, CardActions, CardNum, CardTitle } from './parts/Card'
 import { useSeen } from './DocCard'
 import { AgentTag, UserTag } from './parts/NameTag'
@@ -9,7 +10,7 @@ import { paintHistory } from './historyPaint'
 import type { RenderOptions } from './ObsidianMarkdown'
 import { renderNote } from './noteRender'
 import { dropNoteTitle } from './noteNumbers'
-import { openRight, setInfoView } from './noteScreen'
+import { openRight } from './noteScreen'
 import { t } from './i18n'
 import { store } from './store'
 import { Icon } from './icons'
@@ -17,14 +18,20 @@ import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 노트 버전 기록 (11/8 15:16 논의 → 11/16 「시안은 다 추천대로」, 시안 N7ik 2절 ③′, Overleaf 방식).
- * 오른쪽 사이드바 「정보」 머리줄의 시계로 켜고 끈다(기본 끔. 11/28에 노트 머리줄에서 옮김). 켜면 오른쪽 사이드바 「정보」가 이 노트 파일을 고친 커밋 목록이 된다:
+ * 기본정보의 「고친 때」를 누르면 열리고 머리줄의 ×로 닫는다(기본 끔. 12/28 사용자 결정, 그 전에는 정보 머리줄의 시계 · ⋯). 켜면 오른쪽 사이드바 「정보」가 이 노트 파일을 고친 커밋 목록이 된다:
  * 커밋마다 이력 카드 하나(12/1 카드 통일 가-2b, 소개 이력과 같은 틀): 상단줄 커밋 제목(끝의 PR 번호는 뺌), 본문줄 바뀐 절 두세 줄과 늘고 준 줄 수,
  * 하단줄 고친 이(작성자와 Co-Authored-By) · 시각 · 커밋 일곱 자. 최근이 위. 지난 일이라 고치기 · 승인은 없고 카드 전체가 고르기다. 하나를 고르면 그 커밋의 git diff를,
  * Shift를 누르고 하나 더 고르면 그 사이 diff 전체를 본문에 겹친다: 더한 글은 밑줄 바탕, 지운 글은 줄 그음.
  * 에이전트가 고친 곳은 진행 색을 옅게, 내가 고친 곳은 회색. 재료는 git 기록뿐이다(#419부터 에이전트 저장은 에이전트 이름으로 커밋).
  */
 
-/** 버전 기록 단추: 시계 (정보 머리줄, 11/11 안 C′) */
+/** 기본정보 「고친 때」의 값: 누르면 버전 기록이 열린다. 값이 없으면 undefined라 칸이 숨는다 */
+export function changedLink(last: FileLastChange | null): ReactNode {
+  const text = lastChangeText(last)
+  return text && <TextButton inherit className="in-text" data-ui="버전 기록" data-tip={t('버전 기록', 'Version history')} onClick={() => setNoteHistory(true)}>{text}</TextButton>
+}
+
+/** 버전 기록 단추: 시계 (소개의 정보 머리줄, AboutHistorySide.tsx) */
 export function HistoryButton({ on, onChange }: { on: boolean; onChange(v: boolean): void }) {
   return (
     <IconButton on={on} data-ui="버전 기록" data-tip={on ? t('버전 기록 닫기', 'Close version history') : t('버전 기록', 'Version history')} aria-pressed={on}
@@ -47,17 +54,17 @@ export const useNoteHistory = () => useSyncExternalStore(subscribe, () => state,
 
 export function setNoteHistory(on: boolean) {
   store.set(KEY, on) // 기억하지 못해도 지금 화면은 바뀐다
-  set({ on, key: '', picked: [] })
+  // 먼저 정보 칸으로: 링크 · 인용한 논문 칸은 버전 기록을 끈다 (RightSidebar.tsx)
   if (on) openRight('info')
+  set({ on, key: '', picked: [] })
 }
 /** 고른 커밋: 노트(rid/file)마다. 다른 노트로 가면 풀린다 */
 export const pickedFor = (s: HistoryState, key: string) => (s.on && s.key === key ? s.picked : [])
 const pick = (key: string, picked: string[]) => set({ on: state.on, key, picked, ...(state.block && state.key === key && { block: state.block }) })
 /** 이 노트에서 골라 보는 블록 */
 export const blockFor = (s: HistoryState, key: string) => (s.on && s.key === key ? s.block : undefined)
-/** 블록의 ⋯ 메뉴 「버전 기록」: 정보 칸을 이 블록을 고친 커밋만으로 연다. 시계로 끄면 함께 풀린다 */
+/** 블록의 ⋯ 메뉴 「버전 기록」: 정보 칸을 이 블록을 고친 커밋만으로 연다. 버전 기록을 닫으면 함께 풀린다 */
 export function openBlockHistory(rid: string, file: string, block: BlockMark) {
-  setInfoView('info')
   setNoteHistory(true)
   set({ on: true, key: `${rid}/${file}`, picked: [], block })
 }
@@ -154,7 +161,7 @@ export function NoteHistorySide({ rid, file }: { rid: string; file: string }) {
   }
   return (
     <div className="nh-side" data-ui="노트 이력">
-      <div className="nh-side-head"><span className="rs-label">{t('버전 기록', 'Version history')}</span><span className="muted small">{t('커밋 · 최근이 위', 'Commits · newest first')}</span></div>
+      <div className="nh-side-head"><span className="muted small">{t('커밋 · 최근이 위', 'Commits · newest first')}</span></div>
       {block && <div className="nh-side-head" data-ui="버전 기록의 블록"><span className="nh-block" title={block.title}>{[blockKindName(block.kind), block.title].filter(Boolean).join(' · ')}</span><span className="sp" /><TextButton sm onClick={() => setNoteHistory(true)}>{t('노트 전체 보기', 'Show whole note')}</TextButton></div>}
       {q.isLoading && <p className="muted">{t('불러오는 중…', 'Loading…')}</p>}
       {q.error && <p className="muted">{t('버전 기록을 읽지 못했습니다', 'Could not read the version history')}: {(q.error).message}</p>}

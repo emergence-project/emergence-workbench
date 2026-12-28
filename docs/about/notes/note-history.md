@@ -20,7 +20,7 @@ code:
   - apps/web/src/api/history.ts
 ---
 <!-- ko -->
-- 버전 기록은 Markdown 노트를 고친 커밋을 보입니다. 사용자는 정보 패널의 시계로 버전 기록을 켜고 끕니다.
+- 버전 기록은 Markdown 노트를 고친 커밋을 보입니다. 사용자는 정보 패널의 「고친 때」를 눌러 버전 기록을 열고, 머리줄의 ×로 정보로 돌아갑니다(12/28). 개념노트와 문헌노트도 같습니다.
 - 정보 패널은 커밋마다 이력 카드 하나를 최근 커밋부터 보입니다. 카드는 커밋 제목, 바뀐 절, 늘고 준 줄 수, 수정한 사람, 시각, 커밋 번호를 보입니다. 이력 카드는 소개 이력과 같은 카드입니다(12/1).
 - 사용자가 커밋 하나를 고르면 앱이 그 커밋의 변경을 본문에 겹쳐 보입니다. 더한 글은 밑줄 바탕입니다. 에이전트만 고친 글은 옅은 파랑이고, 사용자가 고친 글과 함께 고친 글은 회색입니다. 지운 글은 줄을 그어 보입니다. 본문은 처음 바뀐 곳으로 내려갑니다(12/26).
 - Shift를 누르고 커밋을 하나 더 고르면 두 커밋 사이의 변경을 모두 보입니다.
@@ -41,8 +41,12 @@ code:
 ### 지킬 것
 - 이력은 git 기록에서만 읽습니다. 따로 이력 파일을 쓰지 않습니다.
 ### 결정
-- **노트 이력을 시계로 열고, 커밋을 고르면 바뀐 곳을 본문에 겹친다.** (2026-11-16)
+- **노트 이력에서 커밋을 고르면 바뀐 곳을 본문에 겹친다.** (2026-11-16)
   - 출처: #442
+- **버전 기록은 「고친 때」를 눌러 열고, 시계 단추와 ⋯은 두지 않는다.** (2026-12-28)
+  - 까닭: 날짜를 보고 「무엇이 바뀌었나」를 묻게 되므로 그 날짜가 여는 자리다. 노트의 이력은 버전 기록 하나면 된다.
+  - 다시 볼 때: 「고친 때」가 눌리는 것인 줄 모를 때.
+  - 출처: 피드백 2026-12-28 11:19, 사용자 대화
 - **노트 이력은 소개 이력과 같은 이력 카드를 쓴다.** (2026-12-01)
   - 출처: #913
 - **작은 실수는 에이전트가 바로 고치고 버전 기록에 이유를 남긴다. 확인한 노트와 잠긴 노트는 늘 제안만 한다.** (2026-12-25)
@@ -51,7 +55,7 @@ code:
   - 출처: 12/25 사용자 「추천대로 승인」 (명세 136 Q1)
 
 <!-- en -->
-- The version history shows the commits that edited a Markdown note. Turn it on and off with the clock in the Info panel.
+- The version history shows the commits that edited a Markdown note. Click "Last changed" in the Info panel to open it, and × in the header to go back to Info (12/28). Concept notes and literature notes work the same way.
 - The Info panel shows one history card for each commit, newest first. A card shows the commit title, the changed sections, the numbers of added and removed lines, the person who edited, the time and the commit number. History cards are the same cards as the About history (12/1).
 - When the user selects one commit, the app paints the changes of that commit over the body. Added text has an underlined background. Text that only an agent edited is light blue, and text that the user edited, alone or with an agent, is grey. Deleted text shows with a line through it. The body scrolls to the first change (12/26).
 - When the user holds Shift and selects one more commit, the app shows all changes between the two commits.
@@ -72,8 +76,12 @@ code:
 ### Keep
 - The history is read only from git. Do not write a separate history file.
 ### Decisions
-- **Open the note history with the clock, and paint the changes of a selected commit over the body.** (2026-11-16)
+- **Selecting a commit in the note history paints its changes over the body.** (2026-11-16)
   - Source: #442
+- **"Last changed" opens the version history; there is no clock button and no ⋯.** (2026-12-28)
+  - Why: the date is where the user asks what changed, so the date opens it. The version history is the only history a note needs.
+  - Revisit when: users do not notice that "Last changed" can be clicked.
+  - Source: feedback 2026-12-28 11:19, conversation with the user
 - **The note history uses the same history cards as the About history.** (2026-12-01)
   - Source: #913
 - **An agent fixes a small mistake at once and leaves the reason in the version history. A reviewed or locked note only gets suggestions.** (2026-12-25)

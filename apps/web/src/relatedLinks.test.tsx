@@ -28,6 +28,12 @@ describe('이어진 것 찾기', () => {
     const chats = [row('old', 'p', [A], '2026-12-01'), row('new', 'q', [`p:${A}`], '2026-12-05'), row('other', 'q', [A], '2026-12-06'), row('b', 'p', [B], '2026-12-07')]
     expect(chatsOfNote(chats, 'p', A).map((c) => c.id)).toEqual(['new', 'old'])
   })
+  // 서버가 적는 꼴 (agentItems.ts noteConcept): 지식의 대화는 파일만, 중앙은 앞에 라이브러리를 붙인다
+  it('개념노트를 고친 대화는 지식의 대화와 중앙 대화 모두 잇는다', () => {
+    const file = 'concepts/planar-graph.md'
+    const chats = [row('lib', '_library', [file], '2026-12-01'), row('central', '_central', [`_library:${file}`], '2026-12-02'), row('other', 'p', [file], '2026-12-03')]
+    expect(chatsOfNote(chats, '_library', file).map((c) => c.id)).toEqual(['central', 'lib'])
+  })
 })
 
 describe('목록', () => {

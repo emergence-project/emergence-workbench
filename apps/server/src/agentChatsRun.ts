@@ -34,7 +34,7 @@ import { appBriefFor, briefFor, CC_COMMAND, reviewPrompt, turnOf } from './agent
 import { nameByAgent, needsTitle, TITLE_BRIEF } from './agentChatTitle.js'
 import { applyNarrow, keepOn, lowerMode, narrowNote, noteChange, pickPerm } from './agentTrustNarrow.js'
 import { boxedCommand, boxedResult, trimBoxed } from './agentBoxedLog.js'
-import { commandEdits, editOf, fileEditOf, todosOf } from './agentItems.js'
+import { commandEdits, editOf, fileEditOf, noteConcept, todosOf } from './agentItems.js'
 import { splitFixMark } from './recordFix.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
 import { type Answer, keptPlan, LIVE, MAX_TEXT, type Session, type Stored, keyOf, now, rowOf, STALE_MS, wireOf } from './agentChatsBase.js'
@@ -199,6 +199,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
           if (e.added || e.removed) { touched.add(file); this.push(c, { kind: 'edit', at: now(), file, ...e }) }
           return
         }
+        noteConcept(c, tool, input)
         if (tool !== `${MCP}note_edit`) return
         this.push(c, { kind: 'edit', at: now(), file: str(input.file), ...editOf(input) })
       }
@@ -240,7 +241,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         if (risky) { delete c.riskOk; delete c.noCard }
         if ((risky || closes) && c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed
         if (v.kind === 'allow') {
-          if (risk) { c.riskOk = risk.head; c.noCard = true } if (v.claim) { claim(v.claim, holds(tool)); edited(tool, input, v.claim) }
+          if (risk) { c.riskOk = risk.head; c.noCard = true } if (v.claim) { claim(v.claim, holds(tool)); edited(tool, input, v.claim) } else noteConcept(c, tool, input)
           return { allow: true, ...(v.note && { note: v.note }) }
         }
         if (v.kind === 'deny') {

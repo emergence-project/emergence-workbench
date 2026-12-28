@@ -3,34 +3,38 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 // 버전 기록 상태는 이 시험에서 늘 꺼 둔다 (서버 그리기에는 그 저장소의 서버 값이 없다)
 vi.mock('./NoteHistory', () => ({ useNoteHistory: () => ({ on: false, picked: [] }), setNoteHistory: () => {} }))
-import { InfoViewTabs, InfoViews, LinkGroup } from './InfoViews'
+import { InfoViewName, InfoViews, LinkGroup, PhoneInfoTabs } from './InfoViews'
 import { NoteCites, citeLines, watchCites, followCites, type CiteItem, type CiteWatch } from './NoteCites'
-import { setInfoView } from './noteScreen'
+import { openCite, rightModeNow, setRightMode } from './noteScreen'
 
 const item = (key: string, num: number, label: string, year?: string): CiteItem => ({ key, num, label, sortAuthor: label, year, title: `Title of ${key}` })
 const render = (items: CiteItem[]) => renderToStaticMarkup(<NoteCites items={items} lines={() => [3, 9]} detail={() => null} />)
 
-describe('정보 칸 보기', () => {
-  it('보기 단추 셋을 두고, 이력이 있는 문서만 ⋯을 둔다', () => {
-    const html = renderToStaticMarkup(<InfoViewTabs history={false} />)
+describe('노트의 정보 · 링크 · 인용한 논문 칸', () => {
+  it('레일이 없는 폰은 머리줄에서 세 칸을 고른다', () => {
+    const html = renderToStaticMarkup(<PhoneInfoTabs />)
     for (const ui of ['정보 보기', '링크 보기', '인용한 논문 보기']) expect(html).toContain(`data-ui="${ui}"`)
-    expect(html).not.toContain('정보 칸 더 보기')
-    expect(renderToStaticMarkup(<InfoViewTabs history />)).toContain('정보 칸 더 보기')
   })
-  it('고른 보기의 내용만 그린다', () => {
-    const views = () => renderToStaticMarkup(<InfoViews links={2} info={<p>INFO</p>} linksBody={<p>LINKS</p>} />)
-    setInfoView('info')
-    expect(views()).toContain('INFO')
-    setInfoView('links')
-    expect(views()).toContain('LINKS')
+  it('레일에서 고른 칸의 내용과 이름만 그린다', () => {
+    const views = () => renderToStaticMarkup(<><InfoViewName /><InfoViews links={2} info={<p>INFO</p>} linksBody={<p>LINKS</p>} /></>)
+    setRightMode('info')
+    expect(views()).toMatch(/^정보<p>INFO/)
+    setRightMode('links')
+    expect(views()).toMatch(/^링크.*LINKS/)
     expect(views()).not.toContain('INFO')
-    setInfoView('cites')
-    expect(views()).toContain('nc-slot')
-    setInfoView('info')
+    setRightMode('cites')
+    expect(views()).toMatch(/^인용한 논문.*nc-slot/)
+    // 노트의 칸이 아닌 것을 고르고 온 화면은 정보를 보인다
+    setRightMode('records')
+    expect(views()).toContain('INFO')
+  })
+  it('본문의 [n]을 누르면 인용한 논문 칸이 열린다', () => {
+    openCite('kim2021')
+    expect(rightModeNow()).toBe('cites')
   })
   it('빈 링크 묶음은 숨는다', () => {
-    expect(renderToStaticMarkup(<LinkGroup label="거는 링크" count={0} ui="거는 링크"><span /></LinkGroup>)).toBe('')
-    expect(renderToStaticMarkup(<LinkGroup label="거는 링크" count={2} ui="거는 링크"><span /></LinkGroup>)).toContain('· 2')
+    expect(renderToStaticMarkup(<LinkGroup label="참조한 노트" count={0} ui="참조한 노트"><span /></LinkGroup>)).toBe('')
+    expect(renderToStaticMarkup(<LinkGroup label="참조한 노트" count={2} ui="참조한 노트"><span /></LinkGroup>)).toContain('· 2')
   })
 })
 
