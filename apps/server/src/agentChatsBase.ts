@@ -34,6 +34,7 @@ import { lastError, needsLogin } from './agentLastError.js'
 import { relayPrompt } from './agentRelay.js'
 import { openCards, keptPlan, expirePermissionCards, heavyRestored, type AskItem } from './agentChatCards.js'
 import { askedRow, chatId, DRAFT_MS, IDLE_MS, LIVE, MAX_ITEMS, MAX_TEXT, now, RESTART_RESUMES, SAVE_RETRY_MS, TASKS_MS, type AgentChatsDeps, type Answer, type Session, type Stored } from './agentChatsStored.js'
+import { type AskEnd, asksRow, type OriginAsk, settleAsks } from './agentOriginAsks.js'
 import { readJsonKeepingCorrupt, writeAtomic } from './fsutil.js'
 import type { Cleared, MergeRisk } from './highRisk.js'
 export { openCards, keptPlan }
@@ -410,8 +411,9 @@ export abstract class AgentChatsBase {
 
   protected start(c: Stored, m: SendBody, prompt?: string): void {
     // 멈추거나 실패해 읽지 못한 지시가 있으면 먼저 읽는다. 명령(/compact)은 홀로 한 차례라 그 뒤의 것은 다음 차례에 (turnOf)
-    const pending = c.pending?.splice(0) ?? [], n = turnOf([...pending, { prompt: promptFor(c, m, prompt), images: m.images, typed: m.typed }])
-    if (n.rest.length) c.pending = n.rest; else for (const it of c.items) if (it.kind === 'user' && it.queued) delete it.queued
+    const pending = c.pending?.splice(0) ?? [], n = turnOf([...pending, { prompt: promptFor(c, m, prompt), images: m.images, typed: m.typed, ...(m.ask && { apart: true as const }) }])
+    if (n.rest.length) c.pending = n.rest
+    showQueued(c, n.rest.length - 1) // 이 지시의 줄은 바로 아래에서
     c.items.push(userItem(m, !!n.rest.length, pending.length || n.rest.length ? undefined : this.point(c)))
     this.begin(c, n.prompt, n.images, !!m.typed || n.typed)
   }
@@ -451,11 +453,12 @@ export abstract class AgentChatsBase {
     c.state = state
     c.claims = []
     const pending = c.pending ?? []
-    // 일하는 중에 받은 지시: 차례가 잘 끝났으면 이어서 읽는다. 멈추거나 실패하면 "다음에 보냄"에 남아 다음 지시 · 이어 하기와 함께 읽는다
+    if (state !== 'idle') this.settleOrigin(c, undefined, state) // 줄 서다 멈췄거나 뜨지 못한 차례의 기록 글. 아직 기다리는 것은 남는다
+    // 일하는 중에 받은 지시:차례가 잘 끝났으면 이어서 읽는다. 멈추거나 실패하면 "다음에 보냄"에 남아 다음 지시 · 이어 하기와 함께 읽는다
     if (state === 'idle' && pending.length) {
       const n = turnOf(pending) // 명령(/compact)은 홀로 한 차례: 남은 지시는 그 차례가 끝나면 다시 여기로
       c.pending = n.rest
-      if (!n.rest.length) for (const it of c.items) if (it.kind === 'user' && it.queued) delete it.queued
+      showQueued(c, n.rest.length)
       this.touch(c)
       this.begin(c, n.prompt, n.images, n.typed)
       return
@@ -463,6 +466,9 @@ export abstract class AgentChatsBase {
     this.touch(c)
     this.next()
   }
+
+  /** 이 대화가 쓴 기록에 사용자가 단 글을 마무리한다: 읽은 차례의 답이나 답 없이 끝난 까닭 (agentOriginAsks.ts) */
+  protected settleOrigin(c: Stored, s: Session | undefined, end: AskEnd): void { settleAsks(c, s, end, this.deps.originAnswer) }
 
   /** 카드 하나에 답이 왔다: 나란히 연 다른 카드가 아직 답을 기다리면 대화도 기다리는 채로 둔다 */
   protected runAfterAnswer(c: Stored): void {
@@ -505,8 +511,14 @@ export abstract class AgentChatsBase {
 /** mid = 일하는 중에 보내 그 차례에 섞여 읽힌 지시 (agentInterrupted.ts가 건너뛴다) */
 /** 지시 한 줄의 글: relayed = 중앙이 하위 대화에 보낸 말, typed = 사용자가 입력란에서 보낸 말 (holdsBack). 둘 다 서버(라우트)만 붙인다 (agentRelay.ts) */
 /** app = 앱이 쓴 글 (이어 하기 버튼 · 다시 켠 뒤의 카드 답 · 주 대화의 첫 점검): 작업 설명이 내 말로 세지 않는다 (agentWorkChats.ts). 서버 코드만 붙인다 */
+/** ask = 이 대화가 쓴 기록에 사용자가 단 글 (agentOriginAsks.ts): 홀로 한 차례를 갖고, 그 차례의 답이 그 기록에 달린다 */
 /** comment = 「수정 검토」의 댓글로 온 말 (12/28, noteComments.ts): 일하는 중이면 그 차례에 섞지 않고 다음 차례에 읽힌다 */
-export type SendBody = ChatMessageBody & { relayed?: true; typed?: true; app?: true; comment?: CommentMark }
+export type SendBody = ChatMessageBody & { relayed?: true; typed?: true; app?: true; ask?: Omit<OriginAsk, 'prompt'>; comment?: CommentMark }
+/** 「다음에 보냄」 표시를 뒤의 n개만 남긴다: 앞의 것은 이번 차례에 넘겼다. 빼기(unqueue)가 줄 선 지시를 이 표시의 순번으로 찾는다 */
+export function showQueued(c: Stored, n: number): void {
+  const waits = c.items.flatMap((it) => (it.kind === 'user' && it.queued ? [it] : []))
+  for (const it of waits.slice(0, waits.length - Math.max(n, 0))) delete it.queued
+}
 export const userItem = (m: SendBody, queued?: boolean, point?: string, mid?: boolean): ChatItem => ({
   kind: 'user', at: now(), text: m.text, ...(point && { point }), ...(m.relayed && { relayed: true }),
   ...(m.attach?.length && { attach: m.attach.map((a) => ({ ...a, ...(a.text && { text: clip(a.text, 600) }) })) }),
@@ -545,7 +557,7 @@ export const rowOf = (c: Stored): ChatRow => {
   return {
     id: c.id, rid: c.rid, title: c.title, agent: c.agent, scope: c.scope, write: c.write, state: c.state,
     mode: c.mode, model: c.model, effort: c.effort, ...(c.account && { account: c.account }), ...(c.accountBy && { accountBy: c.accountBy }), ...(c.modeBy && { modeBy: c.modeBy }), ...(c.modelBy && { modelBy: c.modelBy }), ...(c.auto && { auto: { ...c.auto } }), claims: [...c.claims], changed: [...c.changed], ...(c.isolated !== undefined && { isolated: c.isolated }), ...(c.unboxed && { unboxed: c.unboxed }), added, removed,
-    ...(shownWait && { wait: shownWait }), ...(waiting && { waiting }), archived: !!c.archived, ...(c.archiveLater && { archiveLater: true }), ...(c.main && { main: true, unopened: c.unopened }), ...(c.asked && { asked: askedRow(c.asked) }), ...(c.retired && c.rid !== CENTRAL_RID && { oldMain: true }), ...(c.branch && { branch: c.branch }), ...(c.pr && { pr: { ...c.pr } }), ...(spec && { spec }), ...(c.feedback && { feedback: c.feedback }), ...(c.handed && { handed: c.handed }), ...(c.handedTo && { handedTo: c.handedTo.id }), ...(c.bundle && { bundle: [...c.bundle] }), ...(c.record && { record: { ...c.record } }), ...(c.comment && { comment: true }), ...(c.screen && { screen: true }), ...(c.needsEdit && { needsEdit: true }), ...(c.parent && { parent: c.parent }), ...(c.summary && { summary: c.summary }), ...(LIVE.has(c.state) && since && { since }), ...(c.merged && { merged: c.merged }), ...(c.shipped && { shipped: true }), ...(c.live && { live: true }), ...(c.tasks && { tasks: c.tasks }), ...(asks && { asks: true }), ...(login && { fix: 'login' as const }), ...(c.compacting && { compacting: true }), ...(c.draft && { draft: c.draft.slice(-MAX_TEXT) }), ...(c.debate && { debate: structuredClone(c.debate) }), ...(c.cloud && { cloud: { ...c.cloud } }), created: c.created, updated: c.updated,
+    ...(shownWait && { wait: shownWait }), ...(waiting && { waiting }), archived: !!c.archived, ...(c.archiveLater && { archiveLater: true }), ...(c.main && { main: true, unopened: c.unopened }), ...(c.asked && { asked: askedRow(c.asked) }), ...(c.retired && c.rid !== CENTRAL_RID && { oldMain: true }), ...(c.branch && { branch: c.branch }), ...(c.pr && { pr: { ...c.pr } }), ...(spec && { spec }), ...(c.feedback && { feedback: c.feedback }), ...(c.handed && { handed: c.handed }), ...(c.handedTo && { handedTo: c.handedTo.id }), ...(c.bundle && { bundle: [...c.bundle] }), ...(c.record && { record: { ...c.record } }), ...(c.comment && { comment: true }), ...(c.screen && { screen: true }), ...(c.needsEdit && { needsEdit: true }), ...(c.originAsks && { originAsks: asksRow(c) }), ...(c.parent && { parent: c.parent }), ...(c.summary && { summary: c.summary }), ...(LIVE.has(c.state) && since && { since }), ...(c.merged && { merged: c.merged }), ...(c.shipped && { shipped: true }), ...(c.live && { live: true }), ...(c.tasks && { tasks: c.tasks }), ...(asks && { asks: true }), ...(login && { fix: 'login' as const }), ...(c.compacting && { compacting: true }), ...(c.draft && { draft: c.draft.slice(-MAX_TEXT) }), ...(c.debate && { debate: structuredClone(c.debate) }), ...(c.cloud && { cloud: { ...c.cloud } }), created: c.created, updated: c.updated,
   }
 }
 /** 「이 대화만」 허락한 폴더 · 사이트를 「늘 허락한 것」에 보이는 이름 */

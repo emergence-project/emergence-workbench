@@ -8,8 +8,10 @@ import { lineKeyOf } from './agentChatsWithdraw.js'
 import { buildApp } from './app.js'
 import { hashOf } from './fsutil.js'
 import { answerPart, answerTo, readPlace, saidBefore } from './noteComments.js'
+import { recordAdd } from './recordMcpTestkit.js'
 import { fixture } from './testkit.js'
 
+vi.mock('./agentMcpHttp.js', async (orig) => (await import('./recordMcpTestkit.js')).catchMcp(await orig()))
 /** 사람이 쓴 문단: Beta만. 그 고침은 제안이 되고 나머지는 바로 들어간다 */
 vi.mock('./agentSuggest.js', async (orig) => ({ ...(await orig<typeof import('./agentSuggest.js')>()), humanBlocks: async () => new Set(['Beta.']) }))
 
@@ -155,6 +157,25 @@ describe('고른 대화로 댓글 보내기', () => {
     expect((await answered('say: 둘째')).answers[0]!.body).toBe('답: 둘째')
     expect((await answered('길게 say: 첫째')).answers[0]!.body).toBe('답: 첫째')
   })
+
+  it('댓글과 기록에 단 글이 함께 줄 서도 저마다 제 차례의 답이 붙고, 글 없이 끝난 댓글에 기록의 답을 붙이지 않는다', async () => {
+    const records = `/api/researches/${RID}/comments/project`
+    const memoOf = async (id: string) => ((await get(records)).comments as Talk[]).find((x) => x.id === id)!
+    for (const [k, first, comment] of [[1, 'comment', 'say: 댓글 답'], [2, 'memo', 'say: 댓글 답'], [3, 'memo', '말없이'], [4, 'comment', '말없이']] as const) {
+      release = undefined
+      const chat = await open('길게 일해 주세요'), body = `${comment} ${k}`
+      await vi.waitFor(() => expect(release).toBeTruthy())
+      const memo = await recordAdd(chat, RID)
+      const sends = [async () => expect((await discuss(body, { chat })).statusCode).toBe(200), async () => expect((await post(`${records}/${memo}/reply`, { text: `say: 기록 답 ${k}` })).statusCode).toBe(200)]
+      for (const send of first === 'comment' ? sends : [...sends].reverse()) await send()
+      // 둘 다 도는 차례에 섞이지 않고 기다린다
+      expect((await chatOf(chat)).items.filter((x) => x.queued)).toHaveLength(2)
+      release!()
+      expect((await answered(body)).answers[0]).toMatchObject(comment === '말없이' ? { by: '앱', body: expect.stringContaining('답을 쓰지 않고 끝났습니다') } : { by: 'claude-code', body: `답: 댓글 답 ${k}` })
+      await idle(chat)
+      expect((await memoOf(memo)).answers.filter((x) => x.by !== '사용자').map((x) => x.body)).toEqual([`답: 기록 답 ${k}`])
+    }
+  }, 40_000)
 
   it('새 대화는 노트 이름과 「댓글」 표시를 갖고, 그 노트의 다음 댓글을 받을 대화로 적힌다', async () => {
     expect(await get(`/api/agent-edits/note-chats?key=${encodeURIComponent(key)}`)).toEqual({})

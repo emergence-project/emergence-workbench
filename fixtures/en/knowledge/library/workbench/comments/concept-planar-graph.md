@@ -22,6 +22,19 @@ A vertex of degree at most 5 always exists by the Euler formula
 
 The list version needs a proof. Is this the right direction?
 
+## c-20261009-1100 · 메모 · 전체
+<!-- rw: {"by":"claude-code"} -->
+
+Checked the degree-5 case again with the definition in this note. The definition needs no change.
+
+### 답 · 사용자 · 2026-10-09 11:20
+
+Does the same definition cover degree 4?
+
+### 답 · claude-code · 2026-10-09 11:24
+
+Yes. At degree 4 the neighbors use at most four colors, so one color is always free.
+
 ## c-20261007-1500 · 할 일 · 전체
 - 상태: 끝냄
 
