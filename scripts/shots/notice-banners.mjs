@@ -310,7 +310,7 @@ await caseOf('library-chat-bar', async (page) => {
   await bar.locator('[data-ui="에이전트에게 맡기기"]').click()
   await bar.getByText(reason).waitFor({ state: 'detached' })
   assert.equal(sent.length, 1, 'The reason was not sent exactly once')
-  assert(sent[0].includes(reason), 'The agent did not get the reason')
+  assert(sent[0]?.includes(reason),'The agent did not get the reason')
   await bar.locator('[data-ui="합치기"]').waitFor()
 })
 
