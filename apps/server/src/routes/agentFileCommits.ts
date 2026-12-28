@@ -22,7 +22,7 @@ export const WRITES: Record<string, string> = {
   'POST /api/researches/:rid/task-reports': 'report task',
   'POST /api/researches/:rid/task-runs': 'record run',
   'POST /api/researches/:rid/topics': 'new topic',
-  'PATCH /api/researches/:rid/notes/head': 'set note topics',
+  'PATCH /api/researches/:rid/notes/head': 'set note info',
 }
 
 interface Pending { top: string; log: WriteLog; what: string; agent: string }
