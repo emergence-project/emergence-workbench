@@ -170,6 +170,12 @@ describe('chat_read', () => {
       expect(chatItemFull(chat({ items: [plan] }), 1)).toContain('계획 전문')
     })
 
+    it('에이전트 프로그램의 알림은 에이전트의 글과 다른 줄로, 경고면 그렇게 적는다 (12/28)', () => {
+      const out = chatDigest(chat({ items: [{ kind: 'notice', at: at(1), text: 'resuming with m0', warn: true }, { kind: 'notice', at: at(2), text: 'compacted' }] }), 10, NOW)
+      expect(out).toContain('notice from the agent program (warning): resuming with m0')
+      expect(out).toContain('notice from the agent program: compacted')
+    })
+
     it('before는 그 번호보다 앞의 항목을 last만큼 보인다', () => {
       const out = chatDigest(chat({ items }), 1, NOW, 4)
       expect(out).toContain('--- last 1 of 2 entries before #4 (1 older not shown)')

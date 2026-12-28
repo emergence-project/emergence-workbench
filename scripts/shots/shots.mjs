@@ -1008,8 +1008,8 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, { ...item, at: new Date().toISOString() }] } } : body })
       })
     }
-    if (name.startsWith('agent-central-info')) {
-      // 참가자의 모델 알약 (12/26): 예제에는 Codex가 없어 모델 목록만 실제와 같은 꼴로 준다
+    if (name.startsWith('agent-central-info') || name === 'agent-codex-notice') {
+      // 참가자 · 고른 모델의 알약 (12/26): 예제에는 Codex가 없어 모델 목록만 실제와 같은 꼴로 준다
       await page.goto('about:blank')
       await page.route(/\/api\/agent-chats\/models\?agent=codex/, (route) => route.fulfill({ json: { models: [{ value: 'default', name: '기본 모델', desc: '', resolved: 'gpt-6.3-astra[high]' }, ...['low', 'medium', 'high'].map((d) => ({ value: `gpt-6.3-astra[${d}]`, name: `GPT-6.3 Astra (${d})`, desc: '' }))] } }))
     }
@@ -1035,7 +1035,7 @@ try {
           const last = items.findLastIndex((x) => x.kind === 'user')
           items.splice(last + 1, 0, { kind: 'notice', at: items[last].at, text: `This session was recorded with model \`gpt-6.3-astra\` but is resuming with \`gpt-6.1-sol\`.\n${options.lang === 'en' ? 'The selected model was applied after that. Answering model' : '그 뒤 고른 모델을 적용했습니다. 답하는 모델'}: gpt-6.3-astra[high]` })
         }
-        return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, agent: 'codex', isolated: true, model: 'default', items } } : body })
+        return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, agent: 'codex', isolated: true, model: name === 'agent-codex-notice' ? 'gpt-6.3-astra[high]' : 'default', items } } : body })
       })
     }
     // 설정 › LaTeX 「TeX」 절 · 서식 설정의 묻는 줄 · 계정 › TeX 줄 (명세 84, 12/12 고친 시안): TeX 상태와 설치된 목록은 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)

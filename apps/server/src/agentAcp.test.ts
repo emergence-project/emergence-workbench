@@ -89,7 +89,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', async (
   const reply = (result) => send({ id: m.id, result })
   if (m.method === 'initialize') return reply({ protocolVersion: 1, agentCapabilities: { loadSession: true, promptCapabilities: { image: true }, mcpCapabilities: { http: true } } })
   if (m.method === 'session/new') return reply({ sessionId: 's-new', modes: { currentModeId: 'auto', availableModes: [{ id: 'read-only' }, { id: 'auto' }] }, models: { currentModelId: 'm1', availableModels: [{ modelId: 'm1', name: 'M one' }] } })
-  if (m.method === 'session/load') { update(m.params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OLD' } }); return reply({}) }
+  if (m.method === 'session/load') { update(m.params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OLD' } }); if (m.params.sessionId === 's-warn') update('s-warn', { sessionUpdate: 'notice', severity: 'warning', title: 'This session was recorded with model m1 but is resuming with m0.' }); return reply({}) }
   if (m.method === 'session/cancel') return
   if (m.method === 'session/set_model' && m.params.modelId === 'gone') return send({ id: m.id, error: { code: -32603, message: 'Internal error', data: { details: 'Unknown model gone' } } })
   if (m.method !== 'session/prompt') return reply({})
@@ -324,6 +324,8 @@ describe('ACP 실행기 (가짜 에이전트)', () => {
     expect(ok.texts).toEqual([{ type: 'text', text: 'hello world' }])
     expect(ok.notices).toEqual([{ type: 'notice', text: `${WARN}\n그 뒤 고른 모델을 적용했습니다. 답하는 모델: m1` }])
     expect(logged().find((m) => m.method === 'initialize')!.params.clientCapabilities).toMatchObject({ session: { notices: {} } })
+    // 세션을 여는 중(session/load)에 온 경고도 모델을 정한 뒤에 한 번, 답하는 모델과 함께
+    expect((await go({ model: 'm1', sessionId: 's-warn', prompt: 'hi' })).notices).toEqual(ok.notices)
     // 적용하지 못했다: 그 까닭과 경고를 그대로
     const bad = await go({ model: 'gone' })
     expect(bad.notices).toEqual([{ type: 'notice', warn: true, text: '고른 모델을 적용하지 못했습니다: gone (Unknown model gone)' }, { type: 'notice', warn: true, text: WARN }])
@@ -372,6 +374,33 @@ describe('앱 MCP HTTP 입구', () => {
 })
 
 describe('대화의 에이전트', () => {
+  it('에이전트 프로그램의 알림: 줄로 남기고(길면 자름, 경고 표시 그대로), 쉬는 대화를 도는 중으로 바꾸지 않는다 (12/28)', async () => {
+    const { AgentChats } = await import('./agentChats.js')
+    const { MAX_TEXT } = await import('./agentChatsStored.js')
+    const { vi } = await import('vitest')
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-notice-'))
+    let late = () => {}
+    const rest = new Promise<void>((ok) => { late = ok })
+    const codex = async function* (input: RunInput): AsyncIterable<RunEvent> {
+      yield { type: 'session', id: 's' }
+      yield { type: 'notice', text: 'x'.repeat(MAX_TEXT + 5), warn: true }
+      yield { type: 'result', ok: true }
+      await rest
+      yield { type: 'notice', text: 'late' }
+      await new Promise<void>((ok) => { if (input.signal.aborted) ok(); else input.signal.addEventListener('abort', () => ok(), { once: true }) })
+    }
+    const chats = new AgentChats({ dir, runner: codex, others: { codex }, limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
+    try {
+      const c = chats.create({ rid: 'p', text: '봐 줘', agent: 'codex' })
+      const notices = () => chats.get(c.id).items.filter((x) => x.kind === 'notice')
+      await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+      late()
+      await vi.waitFor(() => expect(notices()).toHaveLength(2))
+      expect(chats.get(c.id).state).toBe('idle')
+      expect(notices()).toEqual([{ kind: 'notice', at: expect.any(String), text: 'x'.repeat(MAX_TEXT), warn: true }, { kind: 'notice', at: expect.any(String), text: 'late' }])
+    } finally { chats.stopAll(); fs.rmSync(dir, { recursive: true, force: true }) }
+  })
+
   it('Codex 대화는 Codex 실행기로, 계획은 수동으로, 안내에서 Claude만의 줄은 뺀다', async () => {
     const { AgentChats } = await import('./agentChats.js')
     const { vi } = await import('vitest')

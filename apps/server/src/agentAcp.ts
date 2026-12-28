@@ -315,7 +315,9 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     if (box) {
       input.onSandbox?.(true, true, box.wall)
       let opened = false
-      try { for await (const e of open(input, box)) { opened ||= e.type === 'session'; yield e } return } catch (e) { if (opened || input.signal.aborted || e instanceof AcpQuiet) throw e; why = unboxedWhy(acpError(e)) ?? 'check'; if (why === 'check') noteUnboxed('open', acpError(e) || e, input.chat ?? input.appChat) }
+      /** 열리지 않은 대화의 알림: 오류로 끝날 때만 보인다. 다시 열면 Codex가 다시 알리므로 버린다 (두 번 보이지 않게) */
+      const unopened: RunEvent[] = []
+      try { for await (const e of open(input, box)) { opened ||= e.type === 'session'; if (!opened && e.type === 'notice') unopened.push(e); else yield e } return } catch (e) { if (opened || input.signal.aborted || e instanceof AcpQuiet) { yield* unopened; throw e } why = unboxedWhy(acpError(e)) ?? 'check'; if (why === 'check') noteUnboxed('open', acpError(e) || e, input.chat ?? input.appChat) }
       // 대화가 열리지 않았다(묶음이 걸리지 않음 등). 지시는 아직 보내지 않았다: 격리가 없다고 알리고 전의 길로 한 번 다시 연다. 묻는 정도는 격리 없는 대화와 같다
       input.onSandbox?.(false, false)
     }
@@ -350,6 +352,8 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       const now = applied && RESUME_MODEL.test(said) ? `\n${t(`그 뒤 고른 모델을 적용했습니다. 답하는 모델: ${applied}`, `The selected model was applied after that. Answering model: ${applied}`)}` : ''
       out.push({ type: 'notice', text: said + now, ...(u.severity !== 'info' && !now && { warn: true }) })
     }
+    /** 보류한 알림을 내보낸다 (한 번만): 모델을 정한 뒤, 또는 여는 과정이 실패해 오류로 끝나기 앞에 */
+    const release = () => { const held = early; early = undefined; held?.forEach(notice) }
     const onNotify = (method: string, params: Json) => {
       const u = rec(params.update)
       const kind = str(u.sessionUpdate)
@@ -434,9 +438,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
           out.push({ type: 'notice', warn: true, text: `${t('고른 모델을 적용하지 못했습니다', 'Could not apply the selected model')}: ${input.model}${cause ? ` (${cause.slice(0, 200)})` : ''}${cur ? `\n${t('답하는 모델', 'Answering model')}: ${cur}` : ''}` })
         }
       }
-      const held = early
-      early = undefined
-      held?.forEach(notice)
+      release()
       let stopping = false
       input.control?.({ interrupt: async () => { stopping = true; conn.notify('session/cancel', { sessionId }); return true } })
       // 새 세션이면 첫 지시 앞에 안내를 붙인다 (Claude는 시스템 프롬프트에 붙이는 것)
@@ -467,7 +469,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       }
       await turn(input, true)
       if (input.inbox) for await (const x of input.inbox) await turn(x, false)
-    })().catch((e: Error) => { if (!input.signal.aborted) failure = e }).finally(() => out.close())
+    })().catch((e: Error) => { if (!input.signal.aborted) { failure = e; release() } }).finally(() => out.close())
     try {
       for await (const e of out) yield e
       await work
