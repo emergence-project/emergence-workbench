@@ -64,7 +64,7 @@ export function SuggestionCard({ s, rid, options }: { s: EditSuggestion; rid: st
   // LaTeX 노트는 수정 검토의 다른 곳처럼 원문 그대로 보인다: 마크다운으로 그리면 명령이 깨진다
   const tex = s.target.kind === 'note' && s.target.file.endsWith('.tex')
   const asset = editAsset(s.target)
-  const text = (md: string) => (tex ? <pre className="ae-text">{md}</pre> : <div className="ob-md ns-text" dangerouslySetInnerHTML={{ __html: renderNote(md, options, asset) }} />)
+  const text = (md: string) => (tex ? <pre className="ae-text">{md}</pre> : <div className="ob-md ns-text" dangerouslySetInnerHTML={{ __html: renderNote(md, options, asset, undefined, md, true) }} />)
   const before = useMemo(() => text(s.before), [s.before, options, tex]) // eslint-disable-line react-hooks/exhaustive-deps -- text는 이 셋과 바뀌지 않는 대상만 쓴다
   /** 개념노트의 새 글이면 붙을 자리의 문단 없이 그 글만 (12/28) */
   const added = newText(s)

@@ -27,6 +27,9 @@ export async function seedAgentEdits(base, rid, lang, chat) {
   // 첫 고침에는 이유 한 줄 (10/14: 후 칸 아래에 옅게 보인다)
   const reason = lang === 'en' ? 'The swap step was too terse to follow.' : '바꾸는 단계가 짧아 따라가기 어려워 풀어 썼습니다.'
   const edits = [{ old: para, new: `${para}${add}\n\n${extra}`, reason }, ...(content.split(word).length === 2 ? [{ old: word, new: worded }] : [])]
+  // 마지막 절의 제목을 바꾼다: 떼어 보인 제목에 노트와 다른 번호(1)가 붙지 않는지 보인다 (12/28)
+  const heading = content.split('\n').filter((l) => /^## /.test(l)).at(-1)
+  if (heading && content.split(heading).length === 2) edits.push({ old: heading, new: lang === 'en' ? '## Next steps' : '## 앞으로 할 일' })
   const w = await post(base, 'api/agent-edits/write', { target: { kind: 'note', rid, file: FILE }, baseHash: hash, edits, agent: 'claude-code', ...(chat && { chat }), summary: lang === 'en' ? 'Clarify the swap and note an open question' : '바꾸기를 풀어 쓰고 남은 질문을 적음' })
   if (w.status !== 200) return `쓰지 못함 ${w.status}`
   if (chat) {
