@@ -30,7 +30,8 @@ summary: "앱을 고치는 대화를 앱 화면에서 클라우드에 맡기고,
 - 클라우드는 고른 계정의 한도를 쓴다. 자리는 늘지만 한도는 늘지 않는다.
 - 앱은 클라우드의 일을 멈추지 못하고, 클라우드가 스스로 합치는 것을 미리 막지 못한다. 합쳐졌으면 알린다.
 - 고위험 파일 `apps/server/src/appPasswordGuard.ts`를 고친다(연결과 끊기에 앱 비밀번호를 묻는다).
-- 고위험 파일 `apps/server/src/appTake.ts`를 고친다(C9). 클라우드의 결과만이 아니라 이어받은 브랜치 모두에 적용된다.
+- 고위험 파일 `apps/server/src/appTake.ts`를 고친다(C9). 클라우드의 결과만이 아니라 이어받은 브랜치 모두에 적용된다. 고위험 파일 `apps/server/src/appWorktreeRewind.ts`에는 C9가 쓰는 확인(이 컴퓨터의 커밋인가)을 더하고, `apps/server/src/appTake.test.ts`에는 C9의 시험을 더한다.
+- 고위험 파일 `apps/server/src/agentFeedbackTick.ts`는 주석 한 줄만 지운다. 동작은 바뀌지 않는다.
 
 ## 6. 확인할 것
 
