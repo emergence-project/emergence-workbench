@@ -8,6 +8,7 @@ import path from 'node:path'
 import { agentTurnReasons, agentTurns, feedbackRests, localDate, localTime, turnStart } from '@rw/core'
 import { APP_RID, type AgentFeedbackAnswerBody, type AgentFeedbackTaken, type Chat, type FeedbackAnswerBody, type FeedbackAnswered } from '@rw/core/contract/agentChats'
 import { RECHECK_MS } from './agentCi.js'
+import { waitsForUser } from './agentDoneWait.js'
 import { LIVE, handedAt, lastTouched, type Stored } from './agentChats.js'
 import type { AgentChatsDeps, SendBody } from './agentChatsBase.js'
 import { FeedbackWaitChats, mark } from './feedbackWaitChats.js'
@@ -142,6 +143,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       // 옛 묶음 대화(11/19 ~ 12/2)는 모든 항목을 승인해야 승인으로 본다
       const es = keysOf(c).map((k) => items.get(k))
       const approved = es.length > 0 && es.every((e) => !!e?.review && e.review.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
+      const approvedAt = approved ? es.map((e) => e!.review!.at).sort().at(-1) : undefined
       // 승인한 처리가 다른 PR만 결과로 적었으면(그 뒤에 연 PR 등) 이 PR의 승인이 아니다. 여러 항목 가운데 하나라도 이 PR을 적었으면 승인이다 (12/27 독립 검토)
       const results = es.map((e) => e?.status?.commit), other = results.includes(`#${c.pr?.number}`) ? undefined : results.find(Boolean)
       // passed = 검사가 통과했다 (지난 차례에 본 것도), ours = 보류 · 고위험 · 다른 결과 · 설정을 모두 지나 앱이 저절로 합치려는 PR
@@ -163,11 +165,11 @@ export class FeedbackChats extends FeedbackWaitChats {
           // 다른 앱(11/20)은 이 앱이 다시 켜지는 것과 상관없다: 합치면 끝
           if (!c.shipped && c.scope.app) { c.shipped = true; save() }
           if (!c.shipped && this.deps.inApp && (await this.deps.inApp(c.merged))) { c.shipped = true; save() }
-          if (c.shipped && (!c.feedback || approved || s.merge === 'approved')) this.closeDone(c)
+          if (c.shipped && (!c.feedback || approved || s.merge === 'approved')) this.closeDone(c, approvedAt)
           continue
         }
         // PR 없이 끝난 대화: 다른 대화의 PR로 반영했으면 그 PR이 앱에 들어온 뒤에 (12/28)
-        if (c.feedback && !c.pr && approved && !c.closed && !c.archived && (await resultsInApp(this.deps, es.map((e) => e?.status)))) { this.closeDone(c); continue }
+        if (c.feedback && !c.pr && approved && !c.closed && !c.archived && (await resultsInApp(this.deps, es.map((e) => e?.status)))) { this.closeDone(c, approvedAt); continue }
         if (!ask || !c.feedback || !c.pr || !c.worktree || !c.branch) continue
         const ck = await app.checks(c.worktree, c.branch)
         // GitHub에서 다시 돌린 검사처럼 앱이 아직 모르는 도는 검사도 1분 뒤에 다시 본다
@@ -602,10 +604,12 @@ export class FeedbackChats extends FeedbackWaitChats {
     return n
   }
 
-  /** 목표를 이루고 확인을 받은 대화를 보관한다 (한 번만: 사용자가 꺼내면 다시 넣지 않는다) */
-  protected closeDone(c: Stored): void {
+  /** 목표를 이루고 확인을 받은 대화를 보관한다 (한 번만: 사용자가 꺼내면 다시 넣지 않는다). approvedAt = 맡은 피드백을 승인한 때 */
+  protected closeDone(c: Stored, approvedAt?: string): void {
     // 마지막 차례가 오류로 끝난 대화는 목표를 이룬 것이 아니다 (11/20: 크레딧 오류로 멈춘 대화가 보관된 적이 있다)
     if (c.closed || c.archived || LIVE.has(c.state) || c.state === 'error') return
+    // 묻고 끝냈거나 답하지 않은 카드가 있으면 답을 받고 끝난 뒤에 (12/28: 시안 카드가 열린 대화가 보관됐다)
+    if (waitsForUser(c, approvedAt)) return
     c.closed = true
     c.items.push({ kind: 'text', at: now(), text: t('목표를 이루고 확인을 받아 이 대화를 보관했습니다. 보관함에서 다시 꺼낼 수 있습니다.', 'The goal is met and confirmed, so this conversation was archived. You can take it out of the archive again.') })
     this.archive(c.id, true)

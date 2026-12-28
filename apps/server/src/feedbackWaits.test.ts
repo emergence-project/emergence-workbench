@@ -106,6 +106,64 @@ describe('다른 PR을 기다리는 피드백', () => {
     expect(chats.get(id).archived).toBe(false)
   })
 
+  // 12/28: 승인한 뒤 다시 이어진 대화가 묻고 끝나면 답하기 전에 보관됐다 (독립 검토). 앞의 시험은 물음이 없는 대화다
+  it('승인한 뒤에 묻고 끝낸 대화는 답을 받고 끝나야 보관하고, 물은 뒤의 승인은 그 답이다', async () => {
+    const stored = (id: string) => (chats as unknown as { chats: Map<string, Stored> }).chats.get(id)!
+    const say = (id: string, text: string) => stored(id).items.push({ kind: 'text', at: new Date(clock).toISOString(), text })
+    const approve = () => setFeedbackReview(fb, NEW, '승인', undefined, new Date(clock))
+    const id = chats.handOff(NEW).id
+    await idle(id)
+    await chats.feedbackAnswer(id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704 })
+    clock += 2 * MIN
+    approve()
+    clock += 2 * MIN
+    say(id, '두 안 가운데 어느 것으로 할까요?')
+    expect(rowOf(stored(id)).asks).toBe(true)
+    await minutes(2)
+    expect(chats.get(id).archived).toBeFalsy()
+    // 글은 물음이 아닌데 답을 기다린다고 적은 차례(work_note asks)도 같다
+    say(id, '두 안을 적었습니다.')
+    stored(id).work = { items: [], asks: new Date(clock).toISOString() } as unknown as Stored['work']
+    expect(rowOf(stored(id)).asks).toBe(true)
+    await minutes(2)
+    expect(chats.get(id).archived).toBeFalsy()
+    // 답을 받고 끝남
+    chats.send(id, { text: '첫째로' })
+    await idle(id)
+    const answer = stored(id).items.findIndex((i) => i.kind === 'user' && i.text === '첫째로')
+    expect(answer).toBeGreaterThan(0)
+    stored(id).items[answer] = { ...stored(id).items[answer]!, at: new Date(clock).toISOString() } // 글의 시각은 시험의 시계를 따르지 않는다
+    await minutes(1)
+    expect(chats.get(id).archived).toBe(true)
+
+    // 묻고 끝낸 뒤 피드백 화면에서 승인했다: 그 승인이 답이다
+    chats.archive(id, false)
+    delete stored(id).closed
+    say(id, '맞으면 피드백 화면에서 승인을 눌러 주세요.')
+    expect(rowOf(stored(id)).asks).toBe(true)
+    await minutes(2)
+    expect(chats.get(id).archived).toBe(false)
+    approve()
+    await minutes(1)
+    expect(chats.get(id).archived).toBe(true)
+  })
+
+  it('PR이 합쳐져 앱에 들어온 대화도 답하지 않은 시안 카드가 있으면, 멈췄든 승인했든 답할 때까지 보관하지 않는다', async () => {
+    const id = await maker()
+    const c = (chats as unknown as { chats: Map<string, Stored> }).chats.get(id)!
+    Object.assign(c, { merged: 'abc1234def', shipped: true, state: 'stopped' })
+    const card = { kind: 'ask' as const, at: new Date(clock).toISOString(), id: 'm', tool: 'mockup_ask', summary: '시안', mockup: { files: ['a.png', 'b.png'], options: ['A', 'B'] } }
+    c.items.push(card)
+    expect(rowOf(c).wait).toBe('mockup')
+    await minutes(2)
+    expect(chats.get(id).archived).toBeFalsy()
+    ;(chats as unknown as { closeDone(c: Stored, at?: string): void }).closeDone(c, '2099-01-01T00:00') // 승인은 카드의 답이 아니다
+    expect(chats.get(id).archived).toBeFalsy()
+    c.items[c.items.length - 1] = { ...card, answer: 'allow' }
+    await minutes(1)
+    expect(chats.get(id).archived).toBe(true)
+  })
+
   it('다른 PR을 기다린다고 적은 차례는 글의 끝말로 「사용자 대기」가 되지 않고, 다시 켜도 그대로다. 기다림 없는 처리를 적으면 끝말로 본다 (12/27)', async () => {
     const id = chats.handOff(NEW).id
     await idle(id)
