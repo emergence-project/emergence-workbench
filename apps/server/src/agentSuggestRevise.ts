@@ -16,7 +16,8 @@ export type InChat = { id: string; rid: string }
  * 12/9: 보낸 지시를 다시 그려 찾지 않고 보낸 그대로 찾는다. prompt = 에이전트에게 넘긴 글, line = 대화에 남은 의견 줄의 열쇠(시각과 글, agentChatsWithdraw.ts lineKeyOf).
  * 맡은 뒤에도 until을 남긴다: 그 차례가 읽지 못하고 끝나 의견이 다시 다음 차례를 기다리면 맡음을 거두고 그 시간을 다시 건다
  */
-export type Revising = { chat?: InChat; at: string; until?: string; taken?: true; text?: string; prompt?: string; line?: string; released?: true }
+/** picked (12/28) = 사용자가 고른 대화: 맡을 시간(until) 없이 그 대화의 차례를 기다린다. 사용자가 「새 대화로 바꾸기」로 거둔다. memo = 의견을 남긴 메모 기록의 id (거두면 함께 지운다). before = 읽기 전에 앞 차례가 남긴 것의 수 (noteComments.ts saidBefore) */
+export type Revising = { chat?: InChat; at: string; until?: string; taken?: true; text?: string; prompt?: string; line?: string; released?: true; picked?: true; memo?: string; before?: number }
 /** 마지막 다시 제안이 실패한 까닭 */
 export type ReviseFailure = { why: string; chat?: InChat; at?: string }
 
@@ -62,7 +63,7 @@ export class ReviseState {
       if ((live && !live.has(id)) || typeof o.at !== 'string') { dropped = true; continue }
       const chat = chatOf(o.chat)
       if (chat) this.revising.load(id, { chat, at: o.at, ...(typeof o.until === 'string' && { until: o.until }), ...(o.taken === true && { taken: true as const }), ...(typeof o.text === 'string' && { text: o.text }),
-        ...(typeof o.prompt === 'string' && { prompt: o.prompt }), ...(typeof o.line === 'string' && { line: o.line }) })
+        ...(typeof o.prompt === 'string' && { prompt: o.prompt }), ...(typeof o.line === 'string' && { line: o.line }), ...(o.picked === true && { picked: true as const }), ...(typeof o.memo === 'string' && { memo: o.memo }), ...(typeof o.before === 'number' && { before: o.before }) })
       else { this.failed.load(id, { why: RESTART_WHY() }); dropped = true } // 한 번짜리 실행은 앱과 함께 끝났다
     }
     this.loading = false

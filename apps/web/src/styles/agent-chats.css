@@ -20,6 +20,7 @@
 .ac-title-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-title-row > .ac-title { flex: 0 1 auto; min-width: 0; }
 .ac-title-row > .ac-title-input { flex: 1; }
+.ac-title-row > .tag { flex: none; }
 .ac-review-menu { display: inline-flex; flex: none; }
 .ac-state { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; font-size: var(--fs-xs); white-space: nowrap; }
 
@@ -699,3 +700,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-info-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1); font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .ac-info-lines { display: grid; }
 .ac-info-warn { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }
+/* 「수정 검토」의 댓글로 온 말 (12/28 시안 comment-receiver-3): 내 말풍선 위에 어느 노트의 댓글인지, 안에 그 문단 */
+.ac-said { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; }
+.ac-said > .ac-relay-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--sp-1); }
+.ac-said.ac-aimed > .ac-me { background: var(--bg-hover); outline: 1px solid var(--line-strong); }

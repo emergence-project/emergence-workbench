@@ -73,7 +73,7 @@
 | state | 유형별 답: 수정 → `반영` · `거절` · `확인 필요`, 질문 → `답변`, 제안 → `동의` · `나중에` · `거절`. 옛 기록은 `보류` · `승인` |
 | ask | 사용자에게 묻는 것 한 문장. 붙으면 결정을 묻는 답이 된다 |
 | clean · understood · cause · note | 문법을 고친 원문, 읽어 낸 요구, 원인, 처리(답). note 첫 줄은 [agent.md](agent.md) 3의 정한 말 |
-| commit · version · pictures | 고친 곳, 그 고침이 들어간 앱 버전, 전후 그림 `[전, 후]` |
+| commit · version · pictures | 고친 곳, 그 고침이 들어간 앱 버전, 전후 그림 `[전, 후]`. 남길 때 그림이 없던 항목은 `[후]` 한 장 |
 | mockups | 시안 그림 · html 경로 (그림 폴더 안, 같은 이름은 한 시안). 다시 처리하면 `revised`로 함께 옮긴다 |
 | handled_at · by | 처리한 시각과 에이전트(`claude` · `codex`) |
 | rework | 다시 처리한 사용자 답의 시각(그 답의 `at`과 같은 글자) |

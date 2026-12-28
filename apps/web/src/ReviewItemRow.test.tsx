@@ -69,6 +69,26 @@ describe('개념노트에 이미 들어간 제안의 댓글 (12/28)', () => {
     expect(labels.slice(0, 4)).toEqual(['Comment', 'Edit', 'Reject', 'Approve'])
     expect(html).toContain('2 replies ›')
   })
+  const made = { id: 'c-1', rid: LIBRARY_RID, title: 'Coloring notes', agent: 'claude-code', scope: { kind: 'project' }, write: 'review', state: 'running', archived: false, updated: at }
+  const talked = (c: Partial<CommentEntry>, waiting?: true) => {
+    const client = new QueryClient(), x = applied(place)
+    client.setQueryData(qk.agentChatList(), { chats: [made] })
+    client.setQueryData(qk.editTalk(LIBRARY_RID, 'concept-rough'), [{ id: 'c-20261228-0214', kind: '질문', where: '전체', rects: [], body: 'Why?', state: '대기', edit: '수정', quote: 'New text', answers: [], ...c }])
+    x.edit!.rv.asked = [{ id: 'c-20261228-0214', chat: { id: 'c-1', rid: LIBRARY_RID }, ...(waiting && { waiting }) }]
+    writeHunkDraft(x.edit!.rv, h, 'ask', 'And this?')
+    return row(x, client)
+  }
+  it('일하는 중인 대화가 아직 읽지 않은 댓글은 기다린다고 알리고, 새 대화로 바꾸기와 이어 쓰는 입력란이 있다', () => {
+    const html = talked({}, true)
+    expect(html).toContain('Waiting: “Coloring notes” answers when its turn ends.')
+    expect(html).toContain('data-ui="새 대화로 바꾸기"')
+    expect(html).toContain('And this?</textarea>')
+  })
+  it('답에는 답한 대화의 이름이 링크로 붙는다', () => {
+    const html = talked({ state: '답함', answers: [{ by: 'claude-code', at: '2026-12-28 02:15', body: 'Because.' }] })
+    expect(html).toMatch(/data-ui="댓글의 대화"[^>]*>.*Coloring notes/)
+    expect(html).not.toContain('Waiting:')
+  })
   it('기록을 붙일 수 없으면 「댓글」이 없다', () => {
     expect(row(applied())).not.toContain('data-ui="제안 의견"')
   })

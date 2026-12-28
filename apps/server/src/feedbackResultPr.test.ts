@@ -126,6 +126,10 @@ describe('피드백 대화가 PR을 둘 이상 연 뒤의 처리 기록', () => 
     await chats.feedbackAnswer(id, { done_when: [{ ...done[0]!, app: true }] })
     await chats.feedbackAnswer(id, { done_when: done, after: 'sidebar' })
     expect(status().commit).toBe('#10')
+    // 이 항목에는 남길 때 그림이 없다: 후 한 장만 붙는다 (12/28 피드백). 전에는 저장만 하고 붙이지 않았다
+    const shots = status().pictures as string[]
+    expect(shots).toEqual([expect.stringMatching(/^pictures\/.*-sidebar-after\.png$/)])
+    expect(fs.readFileSync(path.join(fb, shots[0]!), 'utf8')).toBe('png')
 
     // 「승인한 뒤」 합치기: #10의 승인은 상관없는 #20의 승인이 아니다. 합치지 않고 한 번 알린다
     approve()

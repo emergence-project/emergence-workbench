@@ -14,6 +14,7 @@ import { exportNotes } from '../noteExport.js'
 import { sharedMacrosTex } from '../latexFiles.js'
 import { requireHash, WorkbenchError, ConflictError } from '../workbench.js'
 import type { RouteContext } from './context.js'
+import { noteMadeBy } from './noteComments.js'
 import { latexChoices, queryList as list, type LatexChoiceQuery as Pick } from './latexChoice.js'
 import { figureEmbedResolver } from '../figureEmbeds.js'
 import { assertUnlocked, noteFileLocked } from '../docs.js'
@@ -122,8 +123,13 @@ export function registerManuscript(app: FastifyInstance, ctx: RouteContext): voi
     writeNoteMeta(path.join(wb.repo, info.main), patch, requireHash(baseHash, t('노트 목록 줄의 hash', 'the hash of the note list line')))
     return manuscriptInfo(wb, msq(req.query))
   })
-  app.post<{ Params: { rid: string } }>('/api/researches/:rid/notes', replies(C.CreatedNote), async (req): Promise<C.CreatedNote> =>
-    createNote(wbOf(req.params.rid), parseBody(C.CreateNoteBody, req.body), { setup: registry.template(registry.latexDefault), authors: registry.authors }, registry.latexTemplates))
+  app.post<{ Params: { rid: string } }>('/api/researches/:rid/notes', replies(C.CreatedNote), async (req): Promise<C.CreatedNote> => {
+    const { chat, ...input } = parseBody(C.CreateNoteBody, req.body)
+    const made = createNote(wbOf(req.params.rid), input, { setup: registry.template(registry.latexDefault), authors: registry.authors }, registry.latexTemplates)
+    // 이 노트를 만든 대화 (12/28): 「수정 검토」의 댓글을 먼저 받는다
+    if (chat) noteMadeBy(registry, { kind: 'note', rid: req.params.rid, file: made.path }, chat)
+    return made
+  })
 
   /** 연구노트·계산 노트를 본문만 남긴 노트로: 머리와 제목·저자 줄을 뗀다 (원고는 거절) */
   app.post<{ Params: { rid: string }; Querystring: { ms?: string } }>('/api/researches/:rid/manuscript/body-only', replies(C.BodyOnlyResult), async (req): Promise<C.BodyOnlyResult> => makeBodyOnly(wbOf(req.params.rid), msq(req.query), registry.latexTemplates))
