@@ -3,9 +3,8 @@
 // 설정 화면의 GET /api/settings/agents는 서버와 맞춘 맥에서 서버 값을 이 맥 설정에 적으므로 부르지 않는다.
 // 주소가 /api/agent-central 아래가 아닌 까닭: 그 아래는 서버로 넘어가(chatPlace.ts) 서버에 닿지 않을 때 아무것도 읽지 못한다
 import type { FastifyInstance } from 'fastify'
-import { compactPctOf } from '@rw/core'
+import { compactPctOf, screenTimes, type ScreenPlan } from '@rw/core'
 import * as C from '@rw/core/contract/settingsNow'
-import { screenTimes, type ScreenPlan } from '@rw/core/plugins/proposals'
 import { isolationHere } from '../agentIsolation.js'
 import { replies } from '../contract.js'
 import { readServerConfig, type ServerConfig } from '../deviceServer.js'

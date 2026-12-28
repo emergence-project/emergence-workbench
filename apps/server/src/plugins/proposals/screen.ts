@@ -1,8 +1,9 @@
 // 에이전트 제안의 검수 (12/2 사용자 결정 「불필요한 기능을 slop으로 제시하지 않도록 모아서 단체로 점검하는 검수자」).
-// 보고한 대화가 아닌 검수 대화(대화 종류 「피드백 검수」, 기본 읽기만 · Opus)를 앱이 연다: 설정의 수면시간이 끝나는 때부터 반복주기마다 (12/28, 시각의 계산은 @rw/core plugins/proposals/schedule.ts).
+// 보고한 대화가 아닌 검수 대화(대화 종류 「피드백 검수」, 기본 읽기만 · Opus)를 앱이 연다: 설정의 수면시간이 끝나는 때부터 반복주기마다 (12/28, 시각의 계산은 @rw/core screen-schedule.ts).
 // 그 시각에 기다리는 보고가 없으면 건너뛴다. 비용 · 실패: 한 시각에 한 번만 열고(오류로 끝나도 다음 시각에), 수면시간에는 열지 않고, 도는 검수가 있으면 겹쳐 열지 않고,
 // 검수가 오류로 끝났으면 1시간 쉰다. 다른 컴퓨터가 서버면 저절로 열지 않고, 서버를 정하지 않았으면 맡은 한 컴퓨터만 연다(round.ts, 12/27). 「지금 검수」는 도는 검수가 없고 검수할 보고가 있으면 늘 연다 (12/27)
-import { PROPOSAL_CRITERIA, screenSlot, toScreen, levelOf, type ScreenPlan } from '@rw/core/plugins/proposals'
+import { screenSlot, type ScreenPlan } from '@rw/core'
+import { PROPOSAL_CRITERIA, toScreen, levelOf } from '@rw/core/plugins/proposals'
 import { SCREEN_BATCH, type Report } from '@rw/core/contract/proposals'
 
 /** 오류 뒤 쉬는 때 */

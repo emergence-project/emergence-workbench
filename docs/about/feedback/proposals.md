@@ -15,6 +15,7 @@ code:
   - apps/server/src/plugins/proposals/*.ts
   - apps/web/src/plugins/proposals/*.tsx
   - packages/core/src/plugins/proposals/*.ts
+  - packages/core/src/screen-schedule.ts
   - packages/core/src/contract/proposals.ts
   - packages/core/src/contract/acceptCard.ts
   - apps/server/src/agentAcceptCard.ts

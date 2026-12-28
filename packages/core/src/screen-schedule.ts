@@ -2,7 +2,7 @@
  * 정기 검수의 시각 (12/28 피드백 「정기적으로 검수하자. 수면시간과 반복주기를 정하자」): 수면시간이 끝나는 때부터 반복주기마다, 다음 수면시간 전까지.
  * 처음 값(수면 00:00~11:00, 6시간)이면 11:00 · 17:00 · 23:00. 서버(여는 조건)와 화면(설정 · 피드백 머리줄)이 같은 계산을 쓴다. 시각은 부르는 컴퓨터의 시간대다
  */
-import type { AgentSettings } from '../../agent-settings.js'
+import type { AgentSettings } from './agent-settings.js'
 
 export type ScreenPlan = Pick<AgentSettings, 'screenEvery' | 'sleepFrom' | 'sleepTo'>
 

@@ -24,4 +24,3 @@ export const PROPOSALS_MANIFEST: PluginManifest = {
 }
 
 export * from './reports.js'
-export * from './schedule.js'

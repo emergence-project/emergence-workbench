@@ -3,7 +3,8 @@
 // 거른 것은 표 아래 「검수에서 거른 것」, 줄마다 까닭 한 줄 + 「되살리기」. 부품 · 모양은 사용자 피드백 표 · 보고서와 같은 것을 쓴다 (feedback.css)
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { levelOf, nextScreen, REPORT_ID } from '@rw/core/plugins/proposals'
+import { nextScreen } from '@rw/core'
+import { levelOf, REPORT_ID } from '@rw/core/plugins/proposals'
 import { CENTRAL_REPORTER, REPORT_KINDS, REPORT_TYPES, type EvidenceKind, type ReportAnswer, type ReportKind, type ReportLevel, type ReportState, type ReportType, type ReportUrgency, type Screened, type ScreenVerdict } from '@rw/core/contract/proposals'
 import { ComposeBox } from '../../parts/Conversation'
 import { api } from '../../api'

@@ -27,7 +27,7 @@ export type FeedbackPick = (typeof FEEDBACK_PICKS)[number]
 export const FEEDBACK_MERGES = ['green', 'approved', 'never'] as const
 export type FeedbackMerge = (typeof FEEDBACK_MERGES)[number]
 export const FEEDBACK_MINUTES = [10, 20, 30, 60] as const
-/** 에이전트 제안의 검수를 앱이 저절로 여는 반복주기 (시간, 12/28 하루 검수 횟수를 대신함). 0 = 끔, 처음 값 6. 시각의 계산은 plugins/proposals/schedule.ts. 서버를 정했으면 서버의 값 */
+/** 에이전트 제안의 검수를 앱이 저절로 여는 반복주기 (시간, 12/28 하루 검수 횟수를 대신함). 0 = 끔, 처음 값 6. 시각의 계산은 screen-schedule.ts. 서버를 정했으면 서버의 값 */
 export const SCREEN_EVERY = [0, 2, 3, 4, 6, 8, 12, 24] as const
 /**
  * 피드백 돕기 (11/23 피드백 "이 맥에서도 에이전트가 피드백을 처리하게", 안 A): 서버가 아닌 맥이 서버의 자리가 찼을 때 넘치는 피드백을

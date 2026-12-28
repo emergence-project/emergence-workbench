@@ -123,7 +123,7 @@ export const Report = z.object({
 }).strict()
 export type Report = z.infer<typeof Report>
 
-/** GET /api/proposals/reports: 보고 목록(새것부터)과 도는 검수. 다음 검수 시각은 화면이 설정에서 계산한다 (서버를 정했으면 서버의 값이라, plugins/proposals/schedule.ts) */
+/** GET /api/proposals/reports: 보고 목록(새것부터)과 도는 검수. 다음 검수 시각은 화면이 설정에서 계산한다 (서버를 정했으면 서버의 값이라, screen-schedule.ts) */
 export const Reports = z.object({
   on: z.boolean(),
   reports: z.array(Report),
