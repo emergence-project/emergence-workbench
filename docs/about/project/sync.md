@@ -30,6 +30,7 @@ code:
 - 동기화하기는 그때 GitHub를 확인하고(git fetch), GitHub에 새 커밋이 있으면 받고, 이 컴퓨터에만 있는 커밋이 있으면 올립니다.
   - 받기는 빨리 감기만 합니다. 커밋 안 한 변경이 새 커밋과 같은 파일을 고쳤으면 받지 않습니다.
   - 양쪽에 새 커밋이 다 있으면 동기화하기 대신 「합치기」를 합니다(11/5). 두 쪽이 서로 다른 파일만 고쳤으면 이 컴퓨터의 커밋을 GitHub 커밋 뒤로 옮겨(rebase) 올립니다. 같은 파일을 고쳤어도 지금 내용이 같으면 합치기 커밋으로 이어 올립니다(12/26). 합친 뒤 올리지 못한 합치기 커밋이 있을 때도 다시 합치기 커밋으로 잇습니다. 같은 파일을 다르게 고쳤거나 커밋 안 한 변경이 받아서 바뀔 파일에 있으면 아무것도 바꾸지 않고 그 파일을 알립니다. 양쪽이 고친 파일을 한쪽이 나중에 지우거나 되돌린 것도 다르게 고친 것으로 봅니다.
+  - 다만 GitHub에서 그 파일을 바꾼 것이 모두 이 컴퓨터의 앱이 올린 것이고 이 컴퓨터가 그 뒤에 고치거나 뺐으면, 이 컴퓨터의 글을 먼저 올리고 합칩니다(12/28). 그래서 뺀 글이 되살아나지 않습니다. 앱은 올린 커밋을 이 컴퓨터의 git 폴더(`rw-pushed`)에 적어 두고, 그 글을 가져온 커밋이 지금 브랜치의 이력에 있을 때만 이 컴퓨터가 올린 것으로 봅니다. 글이 같아도 기록이 없으면(12/28 전에 올린 것, 다른 컴퓨터나 다른 작업 폴더가 올린 것) 덮지 않고 알립니다. 합친 뒤 올리지 못한 합치기 커밋이 있으면 전처럼 알리기만 합니다.
   - 라이브러리의 「합치기」는 설정 › 라이브러리 관리의 Git 줄에 있고 조건은 같습니다([라이브러리 관리](#/about/settings/library-admin), 12/26).
   - 합치기 전 상태는 `refs/workbench/before-merge`에 남아 터미널에서 되돌릴 수 있습니다.
   - 커밋 안 한 변경은 커밋하지 않고 그대로 둡니다. 합치는 동안에도 치우지 않아, 그 사이에 쓴 글도 남습니다. 합치기가 그런 글을 덮게 되면 아무것도 바꾸지 않고 까닭을 알립니다.
@@ -57,7 +58,7 @@ code:
 - 받기는 빨리 감기만 합니다. 양쪽이 같은 파일을 다르게 고쳤으면 아무것도 바꾸지 않고 알립니다.
 - 커밋 안 한 변경은 커밋하지 않습니다.
 - 합치기 전 상태를 `refs/workbench/before-merge`에 남깁니다.
-- 프로젝트의 동기화하기는 저장소 표의 줄(에이전트 › 저장소, 설정 › 저장소)에만 둡니다. 라이브러리의 「합치기」만 라이브러리 관리의 Git 줄에 둡니다.
+- 프로젝트의 동기화하기는 저장소 표의 줄(에이전트 › 저장소, 설정 › 저장소)에만 둡니다. 라이브러리의 「합치기」 · 「올리기」만 라이브러리 관리의 Git 줄과 라이브러리 대화의 입력란 위에 둡니다(12/28).
 ### 결정
 - **저장소 쪽에서 버튼 하나로 동기화하고 main 브랜치로 돌린다.** (2026-10-28)
   - 출처: #282
@@ -80,6 +81,7 @@ code:
 - Sync checks GitHub right then (git fetch), pulls new commits from GitHub, and pushes commits that are only on this computer.
   - Pulling only fast-forwards. It does not pull when uncommitted changes touch the same files as the new commits.
   - When both sides have new commits, "Merge" takes the place of Sync (11/5). If the two sides changed different files, it moves this computer's commits after the GitHub commits (rebase) and pushes. If they changed the same files but the contents are now the same, it joins the two sides with a merge commit and pushes (12/26). It also uses a merge commit when an earlier merge commit could not be pushed. If they changed the same file differently, or uncommitted changes touch files that the merge would change, nothing changes and those files are listed. A file that both sides changed and one side later deleted or put back also counts as changed differently.
+  - But when every change to that file on GitHub was pushed by the app on this computer, and this computer edited or removed the text after that, the app first pushes this computer's text and then merges (12/28). So removed text does not come back. The app notes the commits it pushed in this computer's git folder (`rw-pushed`), and counts one as its own only when the commit the text came from is in the current branch's history. Without such a note (pushed before 12/28, or from another computer or work folder) it does not overwrite the file, even when the text is the same, and tells the user. With a merge commit that could not be pushed yet, the app only lists the files, as before.
   - "Merge" for the library is on the Git row of Settings › Library settings, under the same conditions ([Library settings](#/about/settings/library-admin), 12/26).
   - The state before merging stays in `refs/workbench/before-merge`, so a terminal can undo it.
   - Uncommitted changes are never committed; they stay as they are. Merging does not move them aside either, so text written meanwhile is kept. If merging would overwrite such text, nothing changes and the reason is shown.
@@ -107,7 +109,7 @@ code:
 - Pulling only fast-forwards. When both sides changed the same file differently, nothing changes and the app tells the user.
 - Uncommitted changes are never committed.
 - Keep the state before merging in `refs/workbench/before-merge`.
-- Sync for projects stays only on the rows of the repository tables (Agents › Repository and Settings › Repositories). Only "Merge" for the library is on the Git row of Library settings.
+- Sync for projects stays only on the rows of the repository tables (Agents › Repository and Settings › Repositories). Only "Merge" and "Push" for the library are on the Git row of Library settings and above the input of library conversations (12/28).
 ### Decisions
 - **Sync and switching back to main with one button on the Repository page.** (2026-10-28)
   - Source: #282

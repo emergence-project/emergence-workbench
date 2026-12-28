@@ -12,7 +12,7 @@ goal:
 summary:
   ko: 라이브러리 폴더(경로 · Git), 지식(개념노트 수 · Obsidian Study), 논문(PDF 폴더 추가 · 제거), 그림(보관한 그림 수)과 운영 문서(라이브러리 맨 위의 규칙과 약속), 모두 다섯 절입니다. git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 커밋할 것과 빼는 것을 미리 보고, 「시작」을 눌러야 로컬 저장소를 만들어 첫 커밋을 합니다.
   en: Five sections: Library folder (path, Git), Knowledge (concept note count, Obsidian Study), Operating documents (rules and agreements at the top of the library), Papers (add or remove PDF folders) and Figures (stored figure count). For a library that is not a git repository, Start Git repository previews what will be committed and left out, and only Start makes a local repository with a first commit.
-code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/web/src/PdfFolderSettings.tsx, apps/web/src/LibraryLink.tsx, apps/web/src/LibraryDocs.tsx, apps/server/src/libraryDocs.ts, apps/server/src/libraryGitPlan.ts, apps/server/src/libraryGitStart.ts, apps/server/src/routes/library.ts]
+code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/web/src/LibraryPushBar.tsx, apps/web/src/librarySync.ts, apps/web/src/PdfFolderSettings.tsx, apps/web/src/LibraryLink.tsx, apps/web/src/LibraryDocs.tsx, apps/server/src/libraryDocs.ts, apps/server/src/libraryGitPlan.ts, apps/server/src/libraryGitStart.ts, apps/server/src/routes/library.ts]
 ---
 <!-- ko -->
 - 라이브러리 관리는 다섯 절이고, 절마다 설명 한 줄과 줄 카드 하나입니다(11/29).
@@ -24,7 +24,10 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - 라이브러리 폴더가 git 저장소가 아니면 Git 줄에 「에이전트가 있던 문단을 고치면 제안으로 옵니다」를 함께 적습니다(12/1).
 - 이 컴퓨터와 GitHub 양쪽에 새 커밋이 있으면 라이브러리의 자동 받기가 멈춥니다. 그때 Git 줄에 멈췄다는 안내와 **합치기**가 보이고, 알림 종에도 한 줄이 뜹니다(12/26).
   - 합치기는 양쪽 커밋을 합쳐 GitHub에 올립니다. 같은 파일을 다르게 고쳤으면 아무것도 바꾸지 않고 그 파일을 알립니다. 조건은 프로젝트의 「합치기」와 같습니다([저장소와 동기화](#/about/project/sync)).
-  - 합친 뒤 GitHub에 올리지 못했으면 안내와 알림 종의 줄이 그 까닭으로 바뀌고, 단추는 **올리기**가 됩니다. 올리기를 누르면 합친 커밋을 올립니다. 합치기나 올리기가 실패하면 까닭이 그 줄에 남습니다. 합치기와 상관없이 올리지 않은 커밋만 있을 때는 알리지 않습니다.
+  - 합친 뒤 GitHub에 올리지 못했으면 안내와 알림 종의 줄이 그 까닭으로 바뀌고, 단추는 **올리기**가 됩니다. 올리기를 누르면 합친 커밋을 올립니다. 합치기나 올리기가 실패하면 까닭이 그 줄에 남습니다.
+  - 올리지 않은 커밋만 있어도 같은 안내와 **올리기**, 알림 종의 한 줄이 보입니다(12/28). 에이전트가 셸로 만든 커밋은 앱이 올리지 않기 때문입니다. 앱의 커밋은 곧 올라가므로 만든 지 2분이 지난 커밋부터 알립니다.
+  - 라이브러리 대화에는 입력란 위에 같은 상태가 한 줄로 보이고, 거기서 바로 올리거나 합칩니다(12/28).
+  - 갈라진 것을 앱이 합치지 못하면 까닭 옆에 **에이전트에게 맡기기**가 보입니다(12/28). 누르면 에이전트가 까닭을 받아 이 컴퓨터에서 합칩니다. 설정에서 누르면 새 라이브러리 대화가 열립니다. 에이전트는 올리지 않고, 사용자가 「올리기」를 누릅니다. 인터넷이 끊기거나 GitHub에 닿지 못해 실패했으면 까닭만 보입니다.
   - 동기화 폴더가 맞추는 라이브러리에는 보이지 않습니다.
 - git 저장소가 아닐 때 **git 저장소로 시작**을 누르면 무엇을 커밋하는지가 펼쳐집니다.
   - 커밋할 파일 수.
@@ -48,7 +51,7 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - 사용자는 미리보기를 보고 라이브러리를 로컬 git 저장소로 시작한다.
 - 사용자는 PDF 폴더를 더하고 지운다.
 ### 범위 밖
-- 원격 저장소를 만들지 않습니다. 올리는 것은 사용자가 누르는 「합치기」(갈라졌을 때)와 「올리기」(합친 것을 올리지 못했을 때)뿐입니다.
+- 원격 저장소를 만들지 않습니다. 올리는 것은 사용자가 누르는 「합치기」(갈라졌을 때)와 「올리기」(올리지 않은 커밋이 있을 때)뿐입니다.
 - 사진 · 스캔 폴더 연결은 아직 없습니다.
 ### 중단 조건
 - 사용자가 라이브러리를 git 밖에서만 다루는 편이 낫다고 판단할 때.
@@ -70,6 +73,10 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
   - 까닭: 운영 문서를 개념노트에서 빼자 앱에서 볼 자리가 없어졌다.
   - 다시 볼 때: 두 곳 가운데 한 곳만 쓰일 때.
   - 출처: 12/28 사용자 「라이브러리 관리도 맞는데 동시에 앱문서에서도 볼 수 있게해줘」
+- **라이브러리에 올리지 않은 커밋만 있어도 알리고, 라이브러리 대화에서 바로 올린다. 앱이 풀지 못하는 갈라짐은 에이전트에게 맡긴다.** (2026-12-28)
+  - 까닭: 셸로 만든 커밋이 알려지지 않아 라이브러리가 사용자가 모르는 사이에 GitHub와 갈라졌다. 앞서(12/26)는 합치기와 상관없는 커밋을 알리지 않았다.
+  - 다시 볼 때: 알림이 너무 자주 떠 사용자가 보지 않고 넘길 때.
+  - 출처: 12/28 사용자 「추천대로 해줘」 · 「복잡한 깃 꼬임은 그냥 에이전트보고 해결하라고해」
 
 <!-- en -->
 - Library settings has five sections, each with one line of description and one row card (11/29).
@@ -81,7 +88,10 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - When the library folder is not a git repository, the Git row also says "Agent edits to existing paragraphs come as suggestions" (12/1).
 - When this computer and GitHub both have new commits, automatic pulls of the library stop. The Git row then shows a notice and **Merge**, and the bell shows one line (12/26).
   - Merge combines the commits of both sides and pushes to GitHub. If the two sides changed the same file differently, nothing changes and those files are listed. The conditions are the same as "Merge" for a project ([Repositories and sync](#/about/project/sync)).
-  - If the merged commits could not be pushed to GitHub, the notice and the bell line give that reason instead, and the button becomes **Push**. Push pushes the merged commits. When Merge or Push fails, the reason stays on the row. Unpushed commits that did not come from a merge show no notice.
+  - If the merged commits could not be pushed to GitHub, the notice and the bell line give that reason instead, and the button becomes **Push**. Push pushes the merged commits. When Merge or Push fails, the reason stays on the row.
+  - Unpushed commits alone also show the notice, **Push** and one bell line (12/28), because the app does not push commits that an agent made in the shell. The app's own commits go up soon, so only commits older than 2 minutes count.
+  - A library conversation shows the same state in one line above the input, and the user pushes or merges right there (12/28).
+  - When the app cannot merge the two sides, **Hand to agent** appears next to the reason (12/28). The agent gets the reason and merges on this computer. From Settings it opens a new library conversation. The agent does not push; the user presses "Push".
   - It does not show for a library that a sync folder keeps in step.
 - When the folder is not a Git repository, **Start Git repository** shows what will be committed.
   - The file count.
@@ -105,7 +115,7 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - The user sees the preview and starts the library as a local git repository.
 - The user adds and removes PDF folders.
 ### Out of scope
-- No remote repository is made. The only pushes are "Merge" (when the two sides have diverged) and "Push" (when merged commits could not be pushed), and only when the user presses them.
+- No remote repository is made. The only pushes are "Merge" (when the two sides have diverged) and "Push" (when there are unpushed commits), and only when the user presses them.
 - Linking photo and scan folders does not exist yet.
 ### Stop when
 - The user decides it is better to keep the library outside git only.
@@ -127,3 +137,7 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
   - Why: when operating documents stopped being concept notes, the app had no place to show them.
   - Revisit when: only one of the two places is used.
   - Source: the user on 12/28, "Library settings is right, but let me see them in App docs too"
+- **Unpushed library commits are shown even without a merge, and pushed right from a library conversation. A divergence the app cannot resolve goes to an agent.** (2026-12-28)
+  - Why: commits made in the shell were not shown, so the library diverged from GitHub without the user knowing. Before (12/26) commits that did not come from a merge were not shown.
+  - Revisit when: the notice shows so often that the user skips it.
+  - Source: the user on 12/28, "do what you recommend" and "have an agent sort out complicated git tangles"
