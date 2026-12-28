@@ -8,6 +8,7 @@ import { caseBrowser } from './boxed.mjs'
 // 프로젝트의 오른쪽 사이드바 대화에서 [작업물](#/r/<연구>/outputs)을 누르면 작업물 화면이 보이는지 — 주소가 이미 그 화면인데 대화 탭이 가린 때도.
 // 링크를 복사해 입력란에 붙이면 이름만이 아니라 [작업물](#/…)로 들어가는지.
 // 답 아래 「ㄴ 노트 n」의 링크가 노트를 가운데에 열고 오른쪽 대화를 남기는지, 대화가 오른쪽에 없으면 「수정 검토」 칸을 함께 여는지 (12/28).
+// 「링크 복사」(12/28): 대화 머리줄 ⋯와 「이 대화」 기본정보에서 복사해 입력란에 붙이면 [대화 제목](#/agent/…)로, 글로는 주소로 들어가는지.
 // 대화 하나를 예제 서버 API로 만들고, 그 대화를 읽는 답에 링크가 든 글을 끼운다. 그 밖의 쓰기 요청은 막는다.
 // 떠 있는 예제 서버에 대고 돌린다:node scripts/shots/chat-links.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/chat-links.mjs <loopback-sandbox-url> [output-directory]')
@@ -61,7 +62,7 @@ async function caseOf(name, run, { layout, items, suggestions } = {}) {
     const response = await route.fetch()
     const body = await response.json()
     if (items) body.chat.items = items()
-    else body.chat.items.push({ kind: 'text', at: new Date().toISOString(), text: `바로 가는 링크는 [작업물](${outputs})입니다.` })
+    else body.chat.items.push({ kind: 'text', at: new Date().toISOString(), text: `바로 가는 링크는 [작업물](${outputs})입니다. 이 대화는 [링크 사례](#/agent/${id})입니다.` })
     return route.fulfill({ response, json: body })
   })
   try { await run(page); assert.deepEqual(errors, [], 'Application threw during the browser regression'); console.log(`PASS ${name}`) }
@@ -157,6 +158,38 @@ await caseOf('turn-notes-nothing-to-review', async (page) => {
   await page.waitForTimeout(700)
   assert.equal(await reviewPane(page).count(), 0)
 }, { items: edited, suggestions: [] })
+
+await caseOf('copy-conversation-link', async (page) => {
+  await page.goto(new URL(`#/agent/${id}`, base).href)
+  const head = page.locator('[data-ui="대화 헤더"]'), info = page.locator('[data-ui="이 대화 기본정보"]')
+  const input = page.locator('[data-ui="에이전트 입력란"] textarea').last()
+  await head.waitFor()
+  if (!await info.count()) await page.locator('[data-ui="이 대화 칸 버튼"]').click()
+  const copies = {
+    menu: async () => { await head.locator('[data-ui="대화 더 보기"]').click(); await page.locator('[role="menu"] [data-ui="대화 링크 복사"], [role="menuitem"][data-ui="대화 링크 복사"]').first().click() },
+    info: () => info.locator('[data-ui="대화 링크 복사"]').click(),
+  }
+  for (const [where, copy] of Object.entries(copies)) {
+    await page.evaluate(() => navigator.clipboard.writeText('-'))
+    await copy()
+    await page.getByText('링크를 복사했습니다').first().waitFor()
+    // 앞 복사의 알림이 아직 떠 있을 수 있어, 클립보드가 바뀌는 것을 기다린다
+    await page.waitForFunction(async () => await navigator.clipboard.readText() !== '-')
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), new URL(`#/agent/${id}`, base).href, where)
+    await input.fill('')
+    await input.click()
+    await page.keyboard.press('ControlOrMeta+v')
+    await page.waitForTimeout(200)
+    assert.equal(await input.inputValue(), `[링크 사례](#/agent/${id})`, where)
+  }
+})
+
+await caseOf('conversation-link-opens', async (page) => {
+  await openSide(page, `#/r/${encodeURIComponent(rid)}/records`)
+  await page.locator('[data-ui="앱 안 링크"]', { hasText: '링크 사례' }).last().click()
+  await page.locator('[data-ui="이 대화 칸 버튼"]').waitFor()
+  assert.equal(new URL(page.url()).hash, `#/agent/${id}`)
+})
 
 await browser.close()
 await api.dispose()
