@@ -26,7 +26,7 @@ vi.mock('./agentMcpHttp.js', async (orig) => {
   return { ...real, registerChatMcp: (app: Parameters<typeof real.registerChatMcp>[0], make: Make) => { got.make = make; return real.registerChatMcp(app, make) } }
 })
 
-const NOTE_WRITES = ['note_edit', 'note_new', 'concept_edit', 'concept_new']
+const NOTE_WRITES = ['note_edit', 'note_new', 'note_move', 'concept_edit', 'concept_new']
 const FLOW = ['problems', 'problem_brief', 'problem_read', 'problem_exceptions']
 const RID = 'sample-research'
 const FILE = 'workbench/notes/talk/note.md'
@@ -84,7 +84,7 @@ describe('연구 대화의 도구 목록 (명세 136)', () => {
   it('프로젝트의 주 대화와 하위 대화는 스위치 없이 노트를 쓴다. 판정이 늘 거절하는 개념노트 쓰기는 목록에도 없다', async () => {
     const main = await mainId()
     for (const id of [await open(), main]) {
-      expect(await writes(undefined, undefined, id)).toEqual(['note_edit', 'note_new'])
+      expect(await writes(undefined, undefined, id)).toEqual(['note_edit', 'note_move', 'note_new'])
       const c = await client(undefined, undefined, id)
       expect(c.getInstructions()).toContain('note_edit with baseHash')
       expect(c.getInstructions()).not.toMatch(/concept_edit|Allow note writing/)
@@ -92,7 +92,7 @@ describe('연구 대화의 도구 목록 (명세 136)', () => {
     }
     expect((await (await client(undefined, undefined, main)).callTool({ name: 'chat_open', arguments: { title: '하위', task: '일' } })).isError).toBeFalsy()
     const list = (await app.inject({ method: 'GET', url: `/api/agent-chats?rid=${RID}` })).json().chats as Chat[]
-    expect(await writes(undefined, undefined, list.find((c) => c.title === '하위')!.id)).toEqual(['note_edit', 'note_new'])
+    expect(await writes(undefined, undefined, list.find((c) => c.title === '하위')!.id)).toEqual(['note_edit', 'note_move', 'note_new'])
   })
 
   it('「읽기만」 대화와 모르는 대화에는 노트 쓰기 도구가 없고, 불러도 거절한다', async () => {
@@ -103,12 +103,13 @@ describe('연구 대화의 도구 목록 (명세 136)', () => {
     expect(c.getInstructions()).toContain('This conversation is read-only')
     // 고치게 바꾸면 다음 차례부터 받는다
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/settings`, payload: { write: 'notes' } })).statusCode).toBe(200)
-    expect(await writes(undefined, undefined, id)).toEqual(['note_edit', 'note_new'])
+    expect(await writes(undefined, undefined, id)).toEqual(['note_edit', 'note_move', 'note_new'])
     expect(await writes(undefined, undefined, '2026-01-01-none')).toEqual([])
   })
 
   it('앱 밖 입구 · 토론 대화의 목록은 그대로다', async () => {
-    expect(await writes()).toEqual([...NOTE_WRITES].sort())
+    // 노트 옮기기는 옮긴 줄과 「되돌리기」가 남는 대화에만 있다 (12/28)
+    expect(await writes()).toEqual(NOTE_WRITES.filter((n) => n !== 'note_move').sort())
     expect(await writes(undefined, undefined, '2026-12-25-debate')).toEqual([...NOTE_WRITES].sort())
     for (const n of FLOW) { expect(await names()).toContain(n); expect(await names(undefined, undefined, '2026-12-25-debate')).toContain(n) }
   })

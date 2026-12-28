@@ -277,7 +277,7 @@ export function previewMove(ctx: MoveCtx, rid: string, doc: string, to: DocMoveT
   try {
     if (to.rid === rid) return { plan: groupPlan(ctx, rid, doc, to).plan, ...none }
     const p = planMove(ctx, rid, doc, to)
-    return { plan: planId(p, to), links: p.links.map(({ rid, doc, title }) => ({ rid, doc, title })), pictures: p.pictures, records: p.records, breaks: p.breaks }
+    return { plan: planId(p, to), links: p.links.map(({ rid, doc, title }) => ({ rid, doc, title })), pictures: p.pictures, records: p.records, breaks: p.breaks, ...(p.world.unread.length && { unread: p.world.unread }) }
   } catch (e) {
     // 없는 노트(404)는 오류로, 옮기지 못하는 까닭은 창에 보인다
     if (e instanceof WorkbenchError && e.status !== 404) return { plan: '', refuse: e.message, ...none }

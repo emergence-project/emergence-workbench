@@ -132,6 +132,8 @@ export const DocMovePlan = z.object({
   pictures: z.array(z.object({ name: z.string(), copy: z.boolean() }).strict()),
   records: z.number(),
   breaks: z.array(MoveNote.extend({ why: DocMoveBreak }).strict()),
+  /** 지금 읽지 못해(폴더가 없음 등) 그 안의 링크를 확인하지 못한 프로젝트의 이름 */
+  unread: z.array(z.string()).optional(),
 }).strict()
 export const DocMovePreviewBody = z.object({ doc: z.string().min(1), to: DocMoveTo }).strict()
 /** POST /researches/:rid/docs/move */

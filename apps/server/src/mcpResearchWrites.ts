@@ -8,7 +8,7 @@ import { currentCode } from '@rw/core'
 
 /** 노트를 쓰는 도구와 개념노트를 쓰는 도구: 어느 대화에서 빼는지는 agentNoteTools.ts */
 const CONCEPT_WRITES = ['concept_edit', 'concept_new']
-const NOTE_WRITES = ['note_edit', 'note_new', ...CONCEPT_WRITES]
+const NOTE_WRITES = ['note_edit', 'note_new', 'note_move', ...CONCEPT_WRITES]
 /** 이름으로 도구를 목록에서 뺀다 */
 function hideTools(server: McpServer, names: readonly string[]): void {
   for (const x of registeredTools(server)) if (names.includes(x.name)) x.disable()

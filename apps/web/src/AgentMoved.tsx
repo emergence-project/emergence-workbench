@@ -1,0 +1,50 @@
+/**
+ * 에이전트가 옮긴 노트의 줄 (12/28, 서버 agentMoveLine.ts): 어디서 어디로 갔는지, 링크를 고친 노트, 「되돌리기」.
+ * 카드로 묻지 않고 옮기므로, 사용자는 이 줄에서 확인하고 되돌린다.
+ */
+import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { LIBRARY_RID } from '@rw/core'
+import type { MovedLine } from '@rw/core/contract/agentMove'
+import { agentChatsApi, type Chat } from './api'
+import { flash } from './flash'
+import { plural, t } from './i18n'
+import { openDoc, undoneText, WHY } from './MoveNote'
+import { Button, TextButton } from './parts/Button'
+import { LinkChip } from './parts/LinkChip'
+import { qk } from './queries'
+
+const kindOf = (rid: string) => (rid === LIBRARY_RID ? 'concept' as const : 'manuscript' as const)
+
+export function MovedNote({ chat, it, onError }: { chat: Chat; it: MovedLine; onError(m: string): void }) {
+  const client = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const undone = it.answer === 'undone', at = undone ? it.from : it.to
+  const undo = async () => {
+    setBusy(true)
+    try {
+      const r = await agentChatsApi.undoMoved(chat.id, it.id)
+      client.setQueryData(qk.agentChat(chat.id), r.chat)
+      flash(undoneText(r.skipped))
+    } catch (e) { onError((e as Error).message) } finally { setBusy(false) }
+  }
+  const more = it.links.length + it.breaks.length
+  return (
+    <li className="ac-moved" data-ui="옮긴 노트" title={new Date(it.at).toLocaleString()}>
+      <div className="ac-moved-top">
+        <span className="ac-moved-what">{undone ? t('옮긴 것을 되돌림', 'Move undone') : t('노트 옮김', 'Moved note')}</span>
+        <LinkChip kind={kindOf(at.rid)} title={it.title} onClick={() => openDoc(at.rid, at.doc)}>{it.title}</LinkChip>
+        {!undone && !chat.machine && <Button sm className="ac-moved-undo" data-ui="옮긴 노트 되돌리기" disabled={busy} onClick={() => void undo()}>{busy ? t('되돌리는 중…', 'Undoing…') : t('되돌리기', 'Undo')}</Button>}
+      </div>
+      <div className="ac-moved-route">{undone ? it.from.place : <><span>{it.from.place}</span><span aria-label={t('에서', 'to')}>→</span><b>{it.to.place}</b></>}</div>
+      {!undone && more > 0 && <TextButton sm data-ui="옮기며 바뀐 노트" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {[it.links.length && t(`링크를 고친 노트 ${it.links.length}`, `Links changed in ${plural(it.links.length, 'note')}`), it.breaks.length && t(`끊긴 링크 ${it.breaks.length}`, plural(it.breaks.length, 'broken link'))].filter(Boolean).join(' · ')} {open ? '⌄' : '›'}
+      </TextButton>}
+      {!undone && open && <div className="ac-moved-list">
+        {it.links.map((l) => <LinkChip key={`${l.rid}:${l.doc}`} kind={kindOf(l.rid)} title={l.title} onClick={() => openDoc(l.rid, l.doc)}>{l.title}</LinkChip>)}
+        {it.breaks.map((b, i) => <span key={i} className="muted">{b.title} · {WHY[b.why]()}</span>)}
+      </div>}
+    </li>
+  )
+}

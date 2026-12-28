@@ -20,6 +20,7 @@ import { registerWorkFor } from './mcpWork.js'
 import { registerMemoTools } from './mcpMemos.js'
 import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
 import { EDIT_SUMMARY, NOTE_EDITS, registerConceptEdit, writtenText, type EditArgs } from './mcpConceptEdit.js'
+import { registerNoteMove } from './mcpNoteMove.js'
 import { UnsummarizedCites } from '@rw/core/contract/papers'
 import { serverLine } from './mcpCentralRead.js'
 import { PluginsView } from '@rw/core/contract/plugins'
@@ -487,6 +488,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   }, async ({ project: rid, file, ...a }) => write({ kind: 'note', rid, file }, a))
 
   const { topics, setNoteTopics } = registerTopicTools(server, { project, read: (url) => get(base, f, url), write: (url, payload, method) => post(base, f, url, payload, method), w })
+  registerNoteMove(server, { project, w, write: (url, payload) => post(base, f, url, payload), agent: () => agentOf(server.server.getClientVersion()?.name), chat: opts.chat })
   // 노트 만들기 (11/8 "친구도 에이전트에게 노트 제작을"): 빈 Markdown 노트를 만들고, 내용은 note_edit로 채워 수정 검토를 거친다
   server.registerTool('note_new', {
     title: 'Create note', annotations: w,

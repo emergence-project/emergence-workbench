@@ -57,6 +57,7 @@ export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
     return moveNote(await move(), req.params.rid, doc, to, plan)
   })
   app.post('/api/docs/undo', replies(D.DocUndone), async (req): Promise<D.DocUndone> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('옮긴 노트는 사용자만 되돌립니다. 에이전트 도구로는 하지 못합니다', 'Only the user undoes a move. An agent tool cannot'))
     const { back, skipped } = undoChanges(parseBody(D.DocUndoBody, req.body).undo)
     ctx.conceptIndex()?.invalidate()
     return { ...back, skipped }

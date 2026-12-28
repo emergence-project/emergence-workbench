@@ -87,6 +87,7 @@ import { registerNetwork } from './routes/network.js'
 import { registerNoteTrash } from './routes/noteTrash.js'
 import { registerWriteCopies } from './routes/writeCopies.js'
 import { registerDocs } from './routes/docs.js'
+import { registerAgentMoves } from './routes/agentMoves.js'
 import { registerSearch } from './routes/search.js'
 import { registerLearn } from './routes/learn.js'
 import { registerNotes } from './routes/notes.js'
@@ -564,6 +565,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerNoteTrash(app, ctx)
   registerWriteCopies(app, ctx)
   registerDocs(app, ctx)
+  registerAgentMoves(app, ctx)
   registerSearch(app, ctx)
   registerLearn(app, ctx)
   registerNotes(app, ctx)
