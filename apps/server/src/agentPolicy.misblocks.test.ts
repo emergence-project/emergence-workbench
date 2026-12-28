@@ -61,7 +61,10 @@ describe('앱 저장소의 예제 workbench/ (12/28 피드백)', () => {
     return v.kind === 'deny' ? v.message : ''
   }
   it('앱 고치기 대화의 셸 쓰기는 전처럼 막고, 파일 도구로 고치라고 알린다', () => {
-    for (const c of [`printf 'x\\n' >> ${example} && pnpm test`, `cd fixtures/sandbox-extra && touch workbench/a.md`]) expect(message(app, c), c).toContain('with the Edit or Write tool')
+    for (const c of [`printf 'x\\n' >> ${example} && pnpm test`, `cd fixtures/sandbox-extra && touch workbench/a.md`]) {
+      expect(message(app, c), c).toContain('with the Edit or Write tool')
+      expect(message(app, c).startsWith(message(project, c)), c).toBe(true) // 막는 말은 그대로 두고 뒤에 더하기만 한다
+    }
   })
   it('다른 대화와 다른 막힘에는 그 말이 없다', () => {
     expect(message(project, `printf x >> ${example}`)).not.toContain('Edit or Write tool')
