@@ -171,7 +171,7 @@ export class CentralChats extends TalkChats {
     if (!c) throw new WorkbenchError(404, t('중앙 대화가 아직 없습니다', 'There is no central conversation yet'))
     const last = [...c.items].reverse().find((i) => i.kind === 'text' && !i.sub)
     return { id: c.id, text: freshDraft({ kids: this.kidsOf(c.id), decisions: this.decisions().items, feedback: this.userFeedback(), held: (c.held ?? []).map((h) => h.title),
-      ...(last?.kind === 'text' && { last: last.text }), started: c.created, compacted: compactions(c.items).count }) }
+      ...(last?.kind === 'text' && { last: last.text }), started: c.created, compacted: compactions(c).count }) }
   }
 
   /**

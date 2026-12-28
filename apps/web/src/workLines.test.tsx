@@ -54,6 +54,13 @@ describe('맡긴 작업의 상태', () => {
     expect(l).toMatchObject({ stage: '반영 전', mark: 'merged', group: 'on', now: '맡은 대화가 모두 끝났습니다. 중앙이 다음 차례에 확인합니다' })
     expect(one(board([item('w1', ['a'], late())], [kid('a', { state: 'idle', archived: true })]), 'main').now).toContain('주 대화가 다음 차례에')
   })
+
+  it('끝난 것을 알고 열어 둔 작업은 「반영 전」이 아니라 적힌 단계와 기다리는 까닭을 보인다', () => {
+    const now = '다른 PR이 합쳐지면 시작', kids = [kid('a', { state: 'idle', merged: 'abc', pr })]
+    expect(one(board([item('w1', ['a'], { stage: 'todo', now })], kids))).toMatchObject({ stage: '시작 전', group: 'todo', now })
+    expect(one(board([item('w1', ['a'], { now })], kids))).toMatchObject({ stage: '멈춤', group: 'on', now })
+    expect(one(board([item('w1', [], { now, chats: [{ id: 'z', title: '지운 대화', gone: true }] })]))).toMatchObject({ stage: '멈춤', now })
+  })
 })
 
 describe('상태를 잘못 보이기 쉬운 경우', () => {

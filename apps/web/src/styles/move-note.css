@@ -1,7 +1,16 @@
 /* 노트 옮기기 창 (12/28 사용자 결정 안 B, MoveNote.tsx): 왼쪽 받는 곳 목록 · 오른쪽 바뀌는 것. 줄 모양은 검색 창의 .sr-row를 쓴다 */
 .dialog.mv-dialog { width: min(860px, 94vw); }
-.mv-from { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); font-size: var(--fs-sm); }
-.mv-two { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); height: min(460px, 56vh); min-height: 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+/* 맨 위 「지금 → 옮긴 뒤」 */
+.mv-route { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: var(--sp-3); flex: none; }
+.mv-stop { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); min-width: 0; padding: var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-md); font-size: var(--fs-sm); }
+.mv-stop.unset { border-style: dashed; }
+.mv-stop > .doc-chip { max-width: 100%; }
+.mv-stop-l { font-size: var(--fs-xs); color: var(--text-3); }
+.mv-stop-p { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; max-width: 100%; font-size: var(--fs-md); }
+.mv-stop-p > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-arrow { display: grid; place-items: center; }
+.mv-arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mv-two { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); height: min(420px, 48vh); min-height: 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
 .mv-left { display: flex; flex-direction: column; gap: var(--sp-2); min-height: 0; padding: var(--sp-3) var(--sp-3) 0; background: var(--bg-side); border-right: 1px solid var(--line); }
 .mv-left .pf-box { flex: none; }
 .mv-list { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--sp-3); }
@@ -11,8 +20,6 @@
 .mv-list .sr-row[style*='--mv-depth: 1'] .sr-title, .mv-list .sr-row[style*='--mv-depth: 2'] .sr-title { font-weight: var(--fw-normal); }
 .mv-tile { flex: none; width: 18px; height: 18px; border-radius: var(--r-xs); display: grid; place-items: center; background: var(--pc); color: var(--on-color); font-size: var(--fs-2xs); font-weight: var(--fw-strong); }
 .mv-right { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 0; overflow: auto; padding: var(--sp-4) var(--sp-5); }
-.mv-to { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); font-size: var(--fs-md); }
-.mv-kind { font-size: var(--fs-sm); margin-top: calc(-1 * var(--sp-2)); }
 .mv-wait { margin: 0; font-size: var(--fs-sm); }
 .mv-list .mv-wait { padding: var(--sp-2); }
 .mv-refuse { margin: 0; font-size: var(--fs-sm); color: var(--danger); }

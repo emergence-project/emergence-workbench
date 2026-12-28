@@ -20,7 +20,7 @@ import { ChatLinksBody, useChatLinks } from './RelatedLinks'
 import { ChatRecords, useChatRecords } from './ChatRecords'
 import { ChatBasic, ChatUsage, ChatViewRail, usePaneTab } from './AgentChatInfo'
 import { KidChanges, WorkSheetButton, WorkTab } from './AgentSidePanes'
-import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
+import { blockKeys, chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
 import { ChatWorking } from './ChatWorking'
 import { chatFold } from './talkFold'
 import { OlderToggle, PastHead } from './OlderToggle'
@@ -136,20 +136,17 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
     if (!chat || !items) return null
     const { blocks, log } = chatLog(items, chat.rid === APP_RID, isLive(chat.state))
     const onChanges = onPane ? () => act.current.changes?.() : undefined
-    return { ...chatFold(blocks), lines: blocks.map((b, i) => b.kind === 'proc' ? <ProcLine key={i} from={b.from} to={b.to} log={log} />
-      : b.kind === 'answer' ? <AnswerView key={i} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} onChanges={onChanges} /> : b.kind === 'edits' ? <li key={i}><TurnThread chat={chat} work={b} onChanges={onChanges} /></li>
-      : b.kind === 'stopped' ? <StoppedView key={i} chat={chat} b={b} log={log} onChanges={onChanges} /> : <Fragment key={i}>
+    const keys = blockKeys(blocks, log)
+    return { ...chatFold(blocks), lines: blocks.map((b, i) => b.kind === 'proc' ? <ProcLine key={keys[i]} from={b.from} to={b.to} log={log} />
+      : b.kind === 'answer' ? <AnswerView key={keys[i]} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} onChanges={onChanges} /> : b.kind === 'edits' ? <li key={keys[i]}><TurnThread chat={chat} work={b} onChanges={onChanges} /></li>
+      : b.kind === 'stopped' ? <StoppedView key={keys[i]} chat={chat} b={b} log={log} onChanges={onChanges} /> : <Fragment key={keys[i]}>
         <ItemView chat={chat} it={b.item} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} docked={!chat.machine} onError={setFail} onChanges={onChanges} onRewind={(p) => act.current.rewind(p)} onPass={(text) => setFill({ text, n: Date.now() })} />
         {b.item.kind === 'user' && b.item.task && <HandedCard rid={chat.rid} task={b.item.task} />}
       </Fragment>) }
   }, [id, items, chat?.state, chat?.updated, chat?.rid, chat?.machine, !!onPane]) // eslint-disable-line react-hooks/exhaustive-deps -- 쓰는 중인 글(draft)만 바뀐 chat은 줄을 다시 그리지 않는다
   // 열면 마지막으로 보던 자리에서 (chatPlace.ts). at이 있으면 그 그림 링크가 있던 줄을, 「수정 검토」의 댓글에서 왔으면 그 댓글 줄을 가운데에
   const said = useCommentSpot(id)
-  const { behind, onScroll, toEnd } = useChatPlace(listRef, { id, lines: view, changed, again: said?.n, aim: said ? (el) => commentLine(el, said.comment) : at ? (el) => {
-    const hit = [...el.querySelectorAll<HTMLElement>('[data-pic]')].filter((x) => x.dataset.pic === at).pop()?.closest('li')
-    hit?.classList.add('ac-aimed')
-    return hit
-  } : undefined })
+  const { behind, onScroll, toEnd } = useChatPlace(listRef, { id, lines: view, changed, again: said?.n, aim: said ? (el) => commentLine(el, said.comment) : at ? (el) => [...el.querySelectorAll<HTMLElement>('[data-pic]')].filter((x) => x.dataset.pic === at).pop()?.closest('li') : undefined })
   if (!chat) return <EmptyBox center>{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</EmptyBox>
   const live = isLive(chat.state)
   const settings: Settings = { ...(chatIsolated(chat, prefs) && { isolated: true }), trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }

@@ -10,10 +10,10 @@ type Value = string | number | boolean | null
 export interface SettingChange { key: string; from?: Value; to?: Value }
 
 /** 앱이 스스로 적는 표식이라 설정이 아니다 */
-const SKIP = new Set(['firstRun', 'meAt', 'peopleAt', 'tutorial', 'removedResearches', 'latexBuiltins', 'ui.layoutKnown', 'agents.mergeSeen', 'agents.terminalRead', 'agents.start'])
+const SKIP = new Set(['firstRun', 'meAt', 'peopleAt', 'tutorial', 'removedResearches', 'latexBuiltins', 'ui.layoutKnown', 'agents.mergeSeen', 'agents.terminalRead', 'agents.start', 'agents.screens'])
 /** 안의 칸마다 견주는 묶음 */
 const OPEN = new Set(['ui', 'sync', 'agents', 'agents.limits', 'plugins'])
-const SHOWN = /^(?:engine|multiDevice|openServer|librarySync|ui\.\w+|sync\.\w+|plugins\.[\w-]+|agents\.(?:instructions|questions|at|feedback|merge|minutes|screens|helper|review|agent|devReport|limits\.\w+))$/
+const SHOWN = /^(?:engine|multiDevice|openServer|librarySync|ui\.\w+|sync\.\w+|plugins\.[\w-]+|agents\.(?:instructions|questions|at|feedback|merge|minutes|screenEvery|sleepFrom|sleepTo|helper|review|agent|devReport|limits\.\w+))$/
 /** 한 번에 이보다 많이 바뀌면(설정 옮기기 · 맞추기) 묶음마다 한 줄 */
 const MANY = 6
 
@@ -52,7 +52,7 @@ const NAMES = (): Record<string, string> => ({
   aiKey: t('AI 키', 'AI key'), aiUse: t('앱이 묻는 AI', 'AI the app asks'),
   ui: t('화면', 'Display'), 'ui.language': t('언어', 'Language'), 'ui.theme': t('테마', 'Theme'), 'ui.fontSize': t('글자 크기', 'Font size'), 'ui.density': t('간격', 'Density'), 'ui.accent': t('강조 색', 'Accent color'), 'ui.layouts': t('위젯 배치', 'Widget layout'),
   sync: t('동기화', 'Sync'), 'sync.publish': t('올리는 간격', 'Push interval'), 'sync.pull': t('받는 간격', 'Pull interval'), 'sync.update': t('새 버전 확인 간격', 'Update check interval'),
-  agents: t('에이전트', 'Agents'), 'agents.feedback': t('피드백 맡기기', 'Feedback pickup'), 'agents.merge': t('피드백 PR 합치기', 'Feedback pull request merge'), 'agents.screens': t('하루 검수 횟수', 'Screenings per day'), 'agents.kinds': t('대화 종류별 설정', 'Settings by conversation kind'), 'agents.limits.chats': t('동시 실행 수', 'Conversations at once'),
+  agents: t('에이전트', 'Agents'), 'agents.feedback': t('피드백 맡기기', 'Feedback pickup'), 'agents.merge': t('피드백 PR 합치기', 'Feedback pull request merge'), 'agents.screenEvery': t('제안 검수 반복주기', 'Proposal screening interval'), 'agents.sleepFrom': t('수면시간 시작', 'Sleep hours start'), 'agents.sleepTo': t('수면시간 끝', 'Sleep hours end'), 'agents.kinds': t('대화 종류별 설정', 'Settings by conversation kind'), 'agents.limits.chats': t('동시 실행 수', 'Conversations at once'),
   plugins: t('기능', 'Features'),
 })
 
@@ -60,6 +60,7 @@ const shown = (key: string, v: Value): string => {
   if (v === null) return t('기본값', 'default')
   if (typeof v === 'boolean') return v ? t('켬', 'on') : t('끔', 'off')
   if (key.startsWith('sync.')) return v === 'manual' ? t('수동', 'manual') : typeof v === 'number' ? syncEveryLabel(v, t('ko', 'en') === 'ko') : v
+  if (key === 'agents.screenEvery') return v === 0 ? t('끔', 'off') : t(`${v}시간`, `${v} h`)
   return String(v)
 }
 

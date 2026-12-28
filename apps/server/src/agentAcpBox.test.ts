@@ -72,6 +72,14 @@ it('묶음이 걸리지 않으면 격리가 없다고 알리고 전의 길로 �
   expect(again.events.find((e) => e.type === 'session')).toEqual({ type: 'session', id: 'old', unboxed: 'mcp' })
   expect(again.prompt).toMatch(/no longer isolated[\s\S]*---\n\n짧게$/)
 })
+it('격리 없이 다시 열어도 여는 중에 온 경고는 한 번만 나온다 (12/28)', async () => {
+  const wall: CodexBox['wall'] = { closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [], write: [] }
+  vi.mocked(codexBoxFor).mockResolvedValue({ box: { env: { CODEX_PATH: '/bad' }, wall, brief: '격리 안내' } })
+  fs.writeFileSync(path.join(dir, 'fake.mjs'), FAKE.replace("  if (m.method === 'session/load')", "  if (m.method === 'session/load') out({ method: 'session/update', params: { sessionId: 's', update: { sessionUpdate: 'notice', severity: 'warning', title: 'early warning' } } })\n  if (m.method === 'session/load')"))
+  const r = await open({ sessionId: 'old', prompt: '짧게' })
+  expect(r.order).toEqual(['sandbox true true', 'sandbox false false', 'session'])
+  expect(r.events.filter((e) => e.type === 'notice')).toEqual([{ type: 'notice', text: 'early warning', warn: true }])
+})
 it('아는 까닭이 없이 열지 못하면 오류의 글을 앱 이력에 남긴다. 까닭이 화면에 나오는 것은 적지 않는다', async () => {
   const wall: CodexBox['wall'] = { closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [], write: [] }
   const h = new AppHistory(dir); setAppHistory(h)

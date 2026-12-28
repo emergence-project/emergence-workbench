@@ -15,9 +15,6 @@ import { foldText } from '../../find-text.js'
 export const REPORT_DIR = 'reports'
 export const SCREEN_DIR = 'screening'
 export const ANSWER_DIR = 'report-answers'
-/** 정기 검수 시각, 그리고 기다리지 않고 검수하는 대기 수 */
-export const SCREEN_AT = '22:00'
-export const SCREEN_WAITING = 8
 /**
  * 제안 기준의 정본 (12/25 사용자 결정 「한도만 풀고, 단 제안하는 기준만 명확하게 알려주자」). 보내는 쪽(도구 feedback_report의 설명)과
  * 거르는 쪽(검수 대화의 첫 지시 · feedback_reports)이 이 글을 그대로 읽는다. 다른 글은 이곳을 가리키기만 한다.

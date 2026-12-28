@@ -418,10 +418,11 @@ describe('대화를 서버에서', () => {
     const saved = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { feedback: 'manual', review: 'edits' } })).json()
     expect(calls.at(-2)).toMatchObject({ method: 'PUT', body: { feedback: 'manual' } })
     expect(saved).toMatchObject({ feedback: 'manual', review: 'edits', place: { server: 'Mac Studio' } })
-    // 제안 검수를 저절로 여는 횟수도 서버의 값: 서버만 저절로 연다 (12/27)
-    const screens = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { screens: 5 } })).json()
-    expect(calls.at(-2)).toMatchObject({ method: 'PUT', body: { screens: 5 } })
-    expect(screens).toMatchObject({ screens: 5, place: { server: 'Mac Studio' } })
+    // 제안 검수의 반복주기와 수면시간도 서버의 값: 서버만 저절로 연다 (12/28)
+    const plan = { screenEvery: 8, sleepFrom: '23:00', sleepTo: '07:00' }
+    const screening = (await app.inject({ method: 'PUT', url: '/api/settings/agents', payload: plan })).json()
+    expect(calls.at(-2)).toMatchObject({ method: 'PUT', body: plan })
+    expect(screening).toMatchObject({ ...plan, place: { server: 'Mac Studio' } })
     // 서버에서 온 요청(기기 열쇠)은 이 컴퓨터의 값으로 답한다
     const own = (await app.inject({ method: 'GET', url: '/api/settings/agents', headers: { 'x-rw-device-key': 'k' } })).json()
     expect(own.place).toBeUndefined()
