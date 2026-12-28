@@ -84,6 +84,8 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   restarts?: number; /** 마지막 차례를 사용자가 멈춤 (agentChatsRun.ts stoppedByUser) */ stoppedBy?: 'user' | undefined; /** 앱이 닫히며 끊긴 차례의 상태: 다시 켜지면 돌던 대화로 보고 이어 간다 (agentChatsBase.ts end) */ atClose?: 'running' | 'waiting'
   /** 줄 서서 기다리는 차례 (앱이 다시 켜져도 사용자의 지시가 사라지지 않게 파일에 둔다, 11/19) · 중앙이 급히 연 앱 고치기 (줄 · 메모리와 상관없이 연다) */
   turn?: { prompt: string; images?: ImageIn[] }; urgent?: boolean
+  /** 세션이 아직 없는 대화가 시작한 첫 차례의 지시 (12/28): 세션이 열리기 전에 앱이 꺼지면 이것으로 다시 줄을 선다. 세션이 열리거나 차례가 끝나면 지운다 */
+  opening?: { prompt: string; images?: ImageIn[] }
   /** 기록 대화: 마지막으로 넘긴 기록 글의 수 (같은 글을 두 번 넘기지 않게), 지금 차례가 기록에서 왔는지 (끝나면 답을 기록에 적는다) */
   recordSent?: number
   recordTurn?: boolean; /** 기록 대화: 마지막 답이 고치는 일이라고 표시함 (recordFix.ts) */ needsEdit?: boolean

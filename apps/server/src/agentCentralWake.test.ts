@@ -527,6 +527,28 @@ describe('중앙을 저절로 깨우기', () => {
     again.stopAll()
   })
 
+  it('앱이 다시 켜진 뒤 저절로 이어 가지 못한 하위 대화 · 피드백 대화는 중앙에 알리고, 그 밖의 대화는 알리지 않는다 (12/28)', async () => {
+    const { chats, c } = await make(5)
+    chats.stopAll()
+    const dir = dirs.at(-1)!, at = new Date().toISOString()
+    const put = (id: string, more: object) => fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ id, rid: 'chiral', title: `제목-${id}`, agent: 'claude-code', scope: { kind: 'project' }, write: 'notes', state: 'running', claims: [], created: at, updated: at, items: [{ kind: 'user', at, text: '일' }], opening: { prompt: '일' }, restarts: 2, ...more }))
+    put('fb', { feedback: '2026-12-28 10:00 홈' })
+    put('kid', { parent: c.id })
+    put('mine', {})
+    const again = new CentralChats({ dir, runner: fake, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, app: sampleAppWork(path.join(os.tmpdir(), 'rw-wake-wt')) })
+    again.wakeMs = 5
+    again.memory = async () => mem
+    const before = centralPrompts().length
+    again.resumeRestarted()
+    await vi.waitFor(() => expect(centralPrompts()).toHaveLength(before + 1))
+    const p = centralPrompts().at(-1)!
+    expect(p).toContain('제목-fb')
+    expect(p).toContain('제목-kid')
+    expect(p).toContain('did not continue it by itself')
+    expect(p).not.toContain('제목-mine')
+    again.stopAll()
+  })
+
   it('부탁한 차례가 앱이 다시 켜져 끊기면: 끊긴 동안은 「보고 없음」이 아니고, 이어 간 말은 부탁 글이 아닌 마지막 지시를 싣고, 이어 간 차례는 다시 부탁하지 않는다', async () => {
     nudge.hold = true
     const { chats, c } = await make(5)

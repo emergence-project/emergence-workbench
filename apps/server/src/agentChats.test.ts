@@ -1058,6 +1058,53 @@ describe('앱이 다시 켜지면', () => {
     fs.rmSync(dir, { recursive: true, force: true })
   })
 
+  it('첫 차례의 세션이 열리기 전에 앱이 꺼진 대화는 받은 지시 그대로 다시 줄을 서서 시작한다 (12/28)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-opening-'))
+    const read = (id: string) => JSON.parse(fs.readFileSync(path.join(dir, `${id}.json`), 'utf8')) as { state: string; opening?: { prompt: string }; restarts?: number }
+    // 세션을 열지 못한 채 닫힐 때까지 기다리는 에이전트
+    const slow: AgentRunner = async function* (input): AsyncIterable<RunEvent> { await new Promise<void>((r) => input.signal.addEventListener('abort', () => r(), { once: true })); yield* [] }
+    const open = (runner: AgentRunner) => new AgentChats({ dir, runner, limit: 3, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {} })
+    const long = `맡긴 일 ${'가'.repeat(3000)} 끝`
+    const one = open(slow)
+    const { id } = one.create({ rid: 'p', text: long })
+    expect(read(id)).toMatchObject({ state: 'running', opening: { prompt: expect.stringContaining(long) } })
+    const crashed = fs.readFileSync(path.join(dir, `${id}.json`), 'utf8') // 갑자기 꺼졌을 때의 파일
+    one.stopAll()
+    await vi.waitFor(() => expect(read(id).state).toBe('stopped'))
+
+    // 정리하고 닫힘: 횟수에 세지 않는다
+    const two = open(fake)
+    expect(two.get(id).state).toBe('queued')
+    expect(read(id).restarts).toBeUndefined()
+    const before = seen.length
+    two.resumeRestarted()
+    await vi.waitFor(() => expect(two.get(id).state).toBe('idle'))
+    expect(seen.slice(before)).toHaveLength(1)
+    expect(seen.at(-1)!.prompt).toContain(long) // 자르지 않은 지시
+    expect(two.get(id).items.filter((it) => it.kind === 'user')).toHaveLength(1)
+    expect(read(id).opening).toBeUndefined()
+    two.stopAll()
+
+    // 갑자기 꺼짐: 한 번 센다. 두 번을 넘으면 멈추고 지시는 「다음에 보냄」에 남아 다음 말과 함께 읽힌다
+    fs.writeFileSync(path.join(dir, `${id}.json`), crashed)
+    expect(open(fake).get(id).state).toBe('queued')
+    expect(read(id).restarts).toBe(1)
+    fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ ...JSON.parse(crashed), restarts: 2 }))
+    const three = open(fake)
+    expect(three.get(id).state).toBe('stopped')
+    expect(three.get(id).items.find((it) => it.kind === 'user')).toMatchObject({ queued: true })
+    expect(three.resumeRestarted()).toBe(0)
+    three.send(id, { text: '이어서' })
+    await vi.waitFor(() => expect(three.get(id).state).toBe('idle'))
+    expect(seen.at(-1)!.prompt).toContain(long)
+    three.stopAll()
+
+    // 사용자가 멈춘 것은 다시 시작하지 않는다
+    fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ ...JSON.parse(crashed), stoppedBy: 'user' }))
+    expect(open(fake).get(id).state).toBe('stopped')
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
   it('끝난 대화 · 사용자 답을 기다리던 대화는 깨우지 않는다', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-chat-quiet-'))
     const at = new Date().toISOString()
