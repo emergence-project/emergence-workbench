@@ -157,6 +157,9 @@ if (!process.env.RW_TEST_CASE || process.env.RW_TEST_CASE === longAsk) {
   } catch (e) {
     process.exitCode = 1
     console.error(`FAIL ${longAsk}: ${e.stack ?? e}`)
-  } finally { await browser.close() }
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await browser.close()
+  }
 }
 await api.dispose()
