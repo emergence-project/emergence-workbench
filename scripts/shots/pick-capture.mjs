@@ -308,6 +308,51 @@ await caseOf('pick-capture-send', async (page) => {
   await page.locator(CHIP).first().waitFor({ state: 'detached' })
 })
 
+// 수식이 든 글을 끌거나 눌러 고르면 수식은 $TeX$로 한 번만 실린다 (12/28 피드백): KaTeX가 겹쳐 그린 글자까지 읽어 같은 식이 세 번 들어갔다
+for (const drag of [true, false]) await caseOf(drag ? 'pick-math-drag' : 'pick-math-click', async (page, name) => {
+  const text = '간선은 $e \\le 3n-6$개를 넘지 않는다.'
+  await page.route((u) => /^\/api\/agent-chats\/[^/]+$/.test(u.pathname), async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const res = await route.fetch(), body = await res.json()
+    return route.fulfill({ response: res, json: body.chat ? { ...body, chat: { ...body.chat, state: 'idle', items: [{ kind: 'user', at: at(0), text: '물음' }, { kind: 'text', at: at(1), text }] } } : body })
+  })
+  /** @type {any} */
+  let sent
+  await page.route(/\/api\/agent-chats\/[^/]+\/[a-z]+$/, (route) => {
+    const body = route.request().method() === 'POST' ? route.request().postDataJSON() : null
+    if (body?.text === '이 식을 봐 줘') sent ??= body
+    return route.fallback()
+  })
+  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+  const line = page.locator('[data-ui="대화 줄들"] p', { hasText: '간선은' }).filter({ visible: true }).first()
+  await line.locator('.katex').waitFor()
+  const input = page.locator('.ac-composer textarea').filter({ visible: true }).first()
+  await input.fill('이 식을 봐 줘')
+  await page.waitForTimeout(800)
+  // 첫 글자의 왼쪽 끝과 마지막 글자의 오른쪽 끝
+  const spot = await line.evaluate((p) => {
+    const r = document.createRange()
+    r.selectNodeContents(p)
+    const all = [...r.getClientRects()].filter((x) => x.width > 0), a = all[0], b = all[all.length - 1]
+    return a && b && { from: { x: a.left + 1, y: a.top + a.height / 2 }, to: { x: b.right - 1, y: b.top + b.height / 2 } }
+  })
+  assert(spot)
+  await page.locator('[data-ui="화면 고르기"]').filter({ visible: true }).last().click()
+  await page.mouse.move(spot.from.x, spot.from.y)
+  if (drag) {
+    await page.mouse.down()
+    await page.mouse.move(spot.to.x, spot.to.y, { steps: 6 })
+    await page.screenshot({ path: `${out}/${name}.png` })
+    await page.mouse.up()
+  } else await page.mouse.click(spot.from.x, spot.from.y)
+  await page.locator('[data-ui="보낼 곳 메뉴"] [role="menuitem"]').first().click()
+  await input.press('Meta+Enter')
+  for (let i = 0; i < 100 && !sent; i++) await page.waitForTimeout(100)
+  const got = sent?.attach?.[0]?.text ?? ''
+  if (drag) assert.equal(got.split('\n')[1], text)
+  else assert(got.split('$e \\le 3n-6$').length === 2 && !got.includes('≤'), `The formula is not read once as TeX: ${got}`)
+})
+
 // 피드백 표 안에 펼친 대화에서 끌기 (반려한 화면): 목록이 아니라 바깥 화면이 내려간다
 await caseOf('pick-capture-feedback', async (page, name) => {
   const res = await api.post('/api/feedback/hand-off', { data: { key: '2026-10-04 10:15 사이드바 › 목차' } })
