@@ -786,6 +786,8 @@ export const DEFAULT_SCREENS = [
   ['knowledge-records', '#/library/t/planargraph', '적기', '[data-ui="오른쪽 레일"] button[data-mode="records"]'],
   // 프로젝트의 오른쪽 사이드바 기록: 카드 위 「기록 밖의 내 차례」 한 줄 (12/27)
   ['project-records', '#/r/{rid}', '기록 밖의 내 차례', '[data-ui="오른쪽 레일"] button[data-mode="records"]'],
+  // 다른 칸을 보다가 연 노트의 기록 칸 (12/28): 글 칸은 두 줄, 종류는 알약 하나
+  ['note-record-box', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '적기 칸', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="agent"]', '[data-ui="오른쪽 레일"] button[data-mode="records"]']],
   // 기록 카드의 ⋯ 메뉴와 여럿 선택 (11/28 기록 칸): 맨 위 카드의 ⋯를 연 모습, 선택을 켜고 카드 하나를 고른 둘째 줄
   ['project-records-more', '#/r/{rid}', '더 보기 항목', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="records"]', '[data-ui="적기 목록"] [data-ui="기록 펼치기"]', '[data-ui="적기 목록"] [data-ui="더 보기 메뉴"]']],
   // 끝난 기록은 한 줄 카드로 (11/28 틀 ③): 접힌 「완료」를 편 모습. 여럿 선택 그림보다 앞에 둔다(선택 중에는 카드로 보인다)
