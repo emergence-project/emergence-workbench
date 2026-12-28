@@ -13,7 +13,7 @@ goal:
 summary:
   ko: 앱을 고치는 일은 언제나 앱 고치기 대화 하나가 맡습니다. 대화는 앱 저장소의 따로 둔 작업 폴더에서 고치고 스스로 시험하고, 올리기 · PR · 합치기는 앱의 정해 둔 코드가 하며, 새 버전으로 다시 시작하는 것은 앱이 쉬는 틈이나 사람이 합니다. 차례는 들어옴 → 작업 폴더 → 스스로 확인 → PR과 CI → 합치기와 반영입니다.
   en: Fixing the app is always the job of one app-fix conversation. It edits and tests in a separate work folder of the app repository, the app's fixed code pushes, opens the PR and merges, and a restart into the new version happens while the app is idle or by a person. The order is intake → work folder → self-check → PR and CI → merge and ship.
-code: [apps/server/src/appWorktree.ts, apps/server/src/prClose.ts, apps/server/src/worktreeDiff.ts, apps/server/src/appClone.ts, apps/server/src/appTake.ts, apps/server/src/agentTake.ts, apps/server/src/appWorktreeRewind.ts, apps/server/src/otherAppsConfig.ts, apps/server/src/appWorktreeTidy.ts, apps/server/src/agentFeedbackTick.ts, apps/server/src/feedbackClaims.ts, apps/server/src/agentVersionHead.ts, apps/server/src/appVersion.ts, apps/server/src/appEmail.ts]
+code: [apps/server/src/appWorktree.ts, apps/server/src/prClose.ts, apps/server/src/worktreeDiff.ts, apps/server/src/appClone.ts, apps/server/src/appTake.ts, apps/server/src/agentTake.ts, apps/server/src/appWorktreeRewind.ts, apps/server/src/otherAppsConfig.ts, apps/server/src/appWorktreeTidy.ts, apps/server/src/agentFeedbackTick.ts, apps/server/src/feedbackClaims.ts, apps/server/src/agentVersionHead.ts, apps/server/src/appVersion.ts, apps/server/src/appEmail.ts, apps/server/src/squashText.ts]
 was: [agents/how-agents-fix-the-app]
 ---
 <!-- ko -->
@@ -55,6 +55,7 @@ was: [agents/how-agents-fix-the-app]
 ### 지킬 것
 - 앱 고치기 대화는 origin/main에서 연 따로 둔 작업 폴더에서만 고칩니다. 실사용 앱이 도는 폴더와 사람이 고치던 파일은 건드리지 않습니다.
 - 앱 저장소와 앱 고치기 작업 폴더(다른 앱의 것도)에서 앱과 대화가 하는 커밋에는 사용자의 이메일을 쓰지 않습니다. GitHub noreply 주소를 쓰고, 계정을 찾지 못하면 `workbench@localhost`를 씁니다. 계정에 적은 커밋 이메일보다 앞섭니다. 대화를 어디에서 열었는지가 아니라 커밋하는 저장소로 정합니다. 저장소가 공개이고, 합칠 때 GitHub이 커밋의 이메일을 합친 글에 옮겨 적기 때문입니다(12/28).
+- 합친 커밋의 글은 늘 앱이 넘깁니다. 브랜치 커밋의 글을 잇고, 공동 작성자는 noreply 주소만 남기고, 커밋한 이의 이메일은 지웁니다. 앞서 실제 이메일로 만든 커밋이 든 PR도 이렇게 합칩니다(12/29).
 - 에이전트의 `git push` · `gh pr` · `gh api` · 서비스 명령 · `git worktree`는 막고, 올리기 · CI 기다리기 · 합치기는 앱 도구(`app_submit` · `app_checks` · `app_merge`)가 합니다.
 - 합치기는 마지막 커밋의 CI가 모두 끝나 초록이고 main과 부딪히지 않을 때만 squash로 합니다. 고위험 영역을 고친 PR은 사용자가 그 커밋의 합치기를 허락한 뒤에만 합칩니다.
 - 아직 합치지 않은 다른 앱 PR이 고친 파일은 고치지 못합니다. 예외는 셋입니다. 이 앱의 `uiNames.en.json` · `screens.mjs`는 화면 PR마다 고치고, 대부분 git이 합칩니다. git이 무시하는 파일은 PR에 들지 않습니다. 격리가 실제로 걸린 대화는 고치게 두고 알리기만 합니다.
@@ -149,6 +150,7 @@ was: [agents/how-agents-fix-the-app]
 ### Keep
 - An app-fix conversation edits only in its own work folder opened from origin/main. It never touches the folder the live app runs from or files a person was editing.
 - Commits the app and its conversations make in the app repository and in app-fix work folders (those of other apps too) never carry the user's email. They use the GitHub noreply address, or `workbench@localhost` when the account cannot be found, ahead of the commit email written on the Account page. The repository that receives the commit decides, not the folder the conversation was opened in. The repository is public, and on merge GitHub copies the commit email into the merged message (12/28).
+- The app always passes the message of the merged commit. It joins the messages of the branch commits, keeps only co-authors with a noreply address and removes the committers' emails. A PR that still has commits made with the real email merges this way too (12/29).
 - The agent's `git push`, `gh pr`, `gh api`, service commands and `git worktree` are blocked; the app tools (`app_submit`, `app_checks`, `app_merge`) push, wait for CI and merge.
 - A merge happens only with squash, when every CI check on the last commit has finished green and there is no conflict with main. A PR that touches a high-risk area merges only after the user allows the merge of that commit.
 - Files changed by another app PR that is not merged yet cannot be edited. There are three exemptions. Screen PRs keep changing this app's `uiNames.en.json` and `screens.mjs`, and git merges most of those changes. Files git ignores never enter a PR. A conversation that really runs inside the isolation may edit and is only told.

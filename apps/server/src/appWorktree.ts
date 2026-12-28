@@ -30,6 +30,7 @@ import { git, GIT_TIMEOUT } from './git.js'
 import { HIGH_RISK_AREAS, mergeGuard, prRisk, type MergeRisk, type RiskArea } from './highRisk.js'
 import { t } from './i18n.js'
 import { withRepoLock } from './repoLock.js'
+import { squashText } from './squashText.js'
 import type { OtherAppEntry, Warn } from './otherAppsConfig.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -469,10 +470,12 @@ export function appWorktrees(root: string, base: string, personal?: string, prof
       const v = profile.highRisk ? await prRisk(ghRun, at(dir), pr.number, profile.highRisk) : await headOf(dir, pr.number)
       mergeGuard(v.risk, o?.riskOk)
       const words = await keptWords(ghRun, at(dir), pr.number, v.title, o?.keep)
+      // 글은 늘 앱이 넘긴다: GitHub이 지으면 브랜치 커밋의 이메일이 공개 글에 남는다 (squashText.ts, 12/29)
+      const body = words.body[1] ?? await squashText(ghRun, at(dir), pr.number)
       const lifted = (profile.highRisk || takenRecord(dir)) && await readyToMerge(ghRun, at(dir), dir, pr.number, v.head)
       // 확인한 뒤 누가 더 올렸으면 합치지 않는다 (--match-head-commit). 업데이트 이력은 커밋 제목을 읽으므로 한국어 제목 그대로
       let sha: string | undefined
-      try { sha = await squashMerge(ghRun, at(dir), pr.number, { subject: `${words.title} (#${pr.number})`, body: words.body[1], head: v.head }) } catch (e) {
+      try { sha = await squashMerge(ghRun, at(dir), pr.number, { subject: `${words.title} (#${pr.number})`, body, head: v.head }) } catch (e) {
         // 합치지 못했으면 푼 초안을 되돌린다: 다른 이가 다 된 것으로 보지 않게
         if (lifted) await ghRun(at(dir), ['pr', 'ready', String(pr.number), '--undo']).catch(() => undefined)
         throw e

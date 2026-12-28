@@ -47,6 +47,7 @@ describe('맡기 · 이어받기 (실제 git)', () => {
       for (const f of a) { if (f.startsWith('title=')) p.title = f.slice(6); if (f.startsWith('body=')) p.body = f.slice(5) }
       return ''
     }
+    if (a.some((x) => x.includes('/commits?'))) return JSON.stringify({ message: '표\n\n설명', emails: ['t@t'], merge: false })
     if (a[0] === 'api') return filesOf(prs.find((x) => a[2]!.includes(`/${x.number}/`))!).map((f) => JSON.stringify([f, null])).join('\n')
     throw new Error(`unexpected gh ${a.join(' ')}`)
   }
@@ -175,7 +176,7 @@ describe('맡기 · 이어받기 (실제 git)', () => {
     const order = calls.map((c) => c.slice(0, 2).join(' '))
     expect(order.indexOf('pr ready')).toBeGreaterThan(-1)
     expect(order.indexOf('pr ready')).toBeLessThan(order.indexOf('pr merge'))
-    expect(used('pr', 'merge')[0]).toEqual(['pr', 'merge', '11', '--squash', '--subject', '표를 고침 (#11)', '--match-head-commit', head])
+    expect(used('pr', 'merge')[0]).toEqual(['pr', 'merge', '11', '--squash', '--subject', '표를 고침 (#11)', '--body', '설명', '--match-head-commit', head])
     expect(takenRecord(r.dir)).toEqual({ branch: r.branch, taken: false })
   })
 
