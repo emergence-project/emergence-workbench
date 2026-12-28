@@ -93,7 +93,7 @@ function ChatRecordCard({ chat, r: { rid, file, c } }: { chat: Chat; r: ChatReco
   const working = asking.has(askKey(rid, file.target, c.id)) || (handles ? liveChat(chat) : originState(rid, file.target, c, chat) === 'works')
   const go = () => openRecordBeside(rid, file, c.id, chat.id)
   if (open) return <RecordList rid={rid} file={file} filter="전체" items={[c]} inChat={chat.id} showSource onGo={go} liftTurns="asked" onFold={() => setOpen(false)} />
-  return <RecordTile rid={rid} r={{ file, c }} mark working={working} busy={quick.busy} onOpen={() => setOpen(true)} onGo={go}
+  return <RecordTile rid={rid} r={{ file, c }} working={working} busy={quick.busy} onOpen={() => setOpen(true)} onGo={go}
     onDone={() => void quick.run(file.target, (w) => w.setState(file.target, c.id, isDoneRecord(c) ? '대기' : '끝냄', file.hash))} />
 }
 

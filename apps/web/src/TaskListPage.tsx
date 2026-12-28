@@ -72,7 +72,7 @@ function TaskDocCard({ rid, row, mark, onOpen }: { rid: string; row: TaskListRow
 }
 
 /**
- * 작업 목록 (명세 108 C3, 시안 「기록 › 작업」): 왼쪽 목차 「기록」의 하위 줄 「작업」이 연다. 작업 파일(workbench/tasks)을 문서 카드나 표로 보이고, 누르면 작업 문서가 열린다.
+ * 작업 목록 (명세 108 C3): 왼쪽 목차의 「작업」이 연다. 작업 파일(workbench/tasks)을 문서 카드나 표로 보이고, 누르면 작업 문서가 열린다.
  * 열린 작업은 내 차례부터(taskList.ts), 끝남 · 닫음은 그 아래 접기 줄 하나, 앱이 풀지 못하는 파일은 맨 아래에 펼쳐 둔다. 판정은 여기서 하지 않고 작업 문서에서 한다.
  */
 export function TaskListPage({ rid, topics, onSaved }: { rid: string; topics: Topic[]; onSaved(message: string, action?: FlashAction): void }) {

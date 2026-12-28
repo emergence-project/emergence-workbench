@@ -10,7 +10,9 @@ import { kindLabel } from './recordLabels'
 import { RecordPlacePick } from './RecordPlacePick'
 import type { RecordPlace } from './workRecords'
 
-/** 필터 메뉴의 넷 (명세 108 C4). 수가 0이면 두지 않는다 */
+/** 필터 메뉴의 종류 셋 (12/28: 종류별 칸을 없앤 뒤 종류는 여기서 고른다). 수가 0이면 두지 않는다 */
+const KINDS = ['질문', '할 일', '메모'] as const
+/** 그 아래의 넷 (명세 108 C4). 수가 0이면 두지 않는다 */
 const MORE: [RecordView, string, string][] = [
   ['fresh', '답이 온 질문', 'Answered questions'],
   ['working', '에이전트가 일하는 중', 'Agent working'],
@@ -19,7 +21,7 @@ const MORE: [RecordView, string, string][] = [
 ]
 
 /**
- * 메모 · 할 일 · 질문 화면의 머릿줄 (12/26): 모두 · 내 차례는 수와 함께 탭으로, 나머지 거르기는 오른쪽 기록 칸과 같은 아이콘 메뉴에 둔다. 맨 왼쪽에서 노트를 고르면 세 칸은 그대로이고 그 노트의 기록만 남는다. 탭의 수도 그 노트의 것이다.
+ * 기록 화면의 머릿줄 (12/26): 모두 · 내 차례는 수와 함께 탭으로, 종류와 나머지 거르기는 오른쪽 기록 칸과 같은 아이콘 메뉴에 둔다. 맨 왼쪽에서 노트를 고르면 그 노트의 기록만 남는다. 탭의 수도 그 노트의 것이다.
  * 메뉴에서 고른 거르기는 탭 옆에 이름과 ×로 보인다
  */
 export function RecordHead({ state, view, total, turns, count, place, places, onOpenPlace, doneCount, children }: {
@@ -28,9 +30,11 @@ export function RecordHead({ state, view, total, turns, count, place, places, on
   const { setView } = state, all = () => setView('all')
   const tabs: [RecordView, string, number][] = [['all', t('모두', 'All'), total], ['turn', t('내 차례', 'Your turn'), turns]]
   const more = MORE.find(([v]) => v === view), named = tabs.some(([v]) => v === view) ? null : more ? t(more[1], more[2]) : view.startsWith('kind:') ? kindLabel(view.slice(5)) : null
+  const pick = (list: { v: RecordView; label: string }[], divider = false) => list.map((x) => ({ ...x, n: count(x.v) })).filter((x) => x.n > 0 || x.v === view)
+    .map((x, i): MoreItem => ({ label: x.label, note: String(x.n), checked: view === x.v, divider: divider && i === 0, radio: { group: t('필터', 'Filter') }, onClick: () => setView(view === x.v ? 'all' : x.v) }))
+  const kinds = pick(KINDS.map((k) => ({ v: `kind:${k}`, label: kindLabel(k) })))
   const items: MoreItem[] = [
-    ...MORE.map(([v, ko, en]) => ({ v, label: t(ko, en), n: count(v) })).filter((x) => x.n > 0 || x.v === view)
-      .map((x): MoreItem => ({ label: x.label, note: String(x.n), checked: view === x.v, radio: { group: t('필터', 'Filter') }, onClick: () => setView(view === x.v ? 'all' : x.v) })),
+    ...kinds, ...pick(MORE.map(([v, ko, en]) => ({ v, label: t(ko, en) })), kinds.length > 0),
     { label: t('완료한 것도 보기', 'Show done too'), checked: state.doneOpen, note: String(doneCount), divider: true, onClick: () => state.setDoneOpen((v) => !v) },
   ]
   return <PageHead ui="기록 둘째 줄" className="record-head" title={<>
