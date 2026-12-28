@@ -35,7 +35,20 @@ export async function fixedByPr(d: FixedByDeps, pr: number): Promise<'app' | 'la
   return onMain ? 'later' : refuseReverted(pr)
 }
 
-/** 완료 조건의 app(✓) 앞에: 지금 처리의 결과(commit)가 PR 번호(#n)이고 그 PR이 지금 도는 앱에 들어 있는가. 아니면 까닭과 함께 던진다 */
+/**
+ * PR을 열지 않은 피드백 대화의 결과가 모두 지금 도는 앱에 있는가 (12/28 피드백 「끝난 피드백의 대화는 보관」).
+ * 고친 것이 없는 답은 기다릴 것이 없다. 반영은 다른 대화의 PR(#n)이 앱에 들어와야 하고, 확인할 수 없으면 아니라고 본다
+ */
+export async function resultsInApp(d: FixedByDeps, handlings: readonly ({ state?: string; commit?: string } | undefined)[]): Promise<boolean> {
+  for (const s of handlings) {
+    if (s?.state !== '반영') continue
+    const m = /^#(\d+)$/.exec(s.commit ?? '')
+    if (!m || (await d.prInApp?.(Number(m[1]))) !== true) return false
+  }
+  return true
+}
+
+/** 완료 조건의 app(✓) 앞에:지금 처리의 결과(commit)가 PR 번호(#n)이고 그 PR이 지금 도는 앱에 들어 있는가. 아니면 까닭과 함께 던진다 */
 export async function prInAppOrThrow(d: FixedByDeps, commit: string | undefined): Promise<true> {
   const m = /^#(\d+)$/.exec(commit ?? '')
   if (!m) return refuse(`지금 처리의 결과(${commit ?? '없음'})가 PR 번호(#n)가 아니라 app(✓)을 받지 않습니다. 이 대화에서 고쳤으면 PR을 올린 뒤 반영을 다시 적고, 다른 대화의 합쳐진 PR이 고쳤으면 그 번호를 pr로 함께 적으세요`, `The result of this handling (${commit ?? 'none'}) is not a PR number (#n), so app (✓) is not taken. If this conversation fixed it, open its pull request and record 반영 again; if a merged pull request of another conversation fixed it, record 반영 with that number as pr`)

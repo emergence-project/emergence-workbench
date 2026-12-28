@@ -27,7 +27,7 @@ import { noteError } from './appHistory.js'
 import { MergeStuck } from './mergeStuck.js'
 import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
-import { fixedByPr, prInAppOrThrow } from './feedbackFixedBy.js'
+import { fixedByPr, prInAppOrThrow, resultsInApp } from './feedbackFixedBy.js'
 import { appWithStateError, freshAppMarks, pickSpec } from './feedbackSpec.js'
 
 /** 화면이 아는 피드백 그림 경로 (feedback/ 기준) */
@@ -124,7 +124,8 @@ export class FeedbackChats extends FeedbackWaitChats {
    *    main과 부딪혀 합치지 못하면 그 대화에 main을 받아 풀라고 한 번 보낸다.
    * 4. 저절로 맡기기(instant)면 pickFeedback.
    * 5. 끝난 대화는 저절로 보관한다 (closeDone): 합친 커밋이 앱에 들어왔고(shipped) 사용자가 확인했을 때.
-   *    앱 고치기 대화는 사용자가 PR을 합친 것이, 피드백 대화는 그 답을 승인한 것이 확인이다 (PR 없이 끝난 답은 승인만으로)
+   *    앱 고치기 대화는 사용자가 PR을 합친 것이, 피드백 대화는 그 답을 승인한 것이 확인이다
+   *    (PR 없이 끝난 답은 승인만으로, 다른 대화의 PR로 반영한 답은 그 PR이 앱에 들어온 뒤)
    */
   async tickFeedback(): Promise<void> {
     const app = this.deps.app
@@ -165,7 +166,8 @@ export class FeedbackChats extends FeedbackWaitChats {
           if (c.shipped && (!c.feedback || approved || s.merge === 'approved')) this.closeDone(c)
           continue
         }
-        if (c.feedback && !c.pr && approved && es.every((e) => e?.status?.state !== '반영')) { this.closeDone(c); continue }
+        // PR 없이 끝난 대화: 다른 대화의 PR로 반영했으면 그 PR이 앱에 들어온 뒤에 (12/28)
+        if (c.feedback && !c.pr && approved && !c.closed && !c.archived && (await resultsInApp(this.deps, es.map((e) => e?.status)))) { this.closeDone(c); continue }
         if (!ask || !c.feedback || !c.pr || !c.worktree || !c.branch) continue
         const ck = await app.checks(c.worktree, c.branch)
         // GitHub에서 다시 돌린 검사처럼 앱이 아직 모르는 도는 검사도 1분 뒤에 다시 본다

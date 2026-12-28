@@ -81,6 +81,31 @@ describe('다른 PR을 기다리는 피드백', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe(before)
   })
 
+  // 12/28 피드백: 구현을 다른 대화에 맡긴 피드백은 승인해도 대화가 남았다 (반영인데 이 대화의 PR이 없어 어느 보관 조건에도 들지 않았다)
+  it('다른 대화의 PR로 반영한 피드백 대화는 승인하고 그 PR이 앱에 들어온 뒤에 보관하고, 꺼내면 다시 넣지 않는다', async () => {
+    let shipped: boolean | undefined = true
+    const deps = (chats as unknown as { deps: { prInApp?: (n: number) => Promise<boolean | undefined> } }).deps
+    deps.prInApp = async (n) => (n === 1704 ? shipped : false)
+    const id = chats.handOff(NEW).id
+    await idle(id)
+    await chats.feedbackAnswer(id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704 })
+    await minutes(1)
+    expect(chats.get(id).archived).toBeFalsy() // 승인 전
+    setFeedbackReview(fb, NEW, '승인', undefined, new Date(clock + 2 * MIN))
+    for (const v of [false, undefined]) {
+      shipped = v
+      await minutes(1)
+      expect(chats.get(id).archived).toBeFalsy() // 앱에 없거나 확인하지 못함
+    }
+    shipped = true
+    await minutes(1)
+    expect(chats.get(id)).toMatchObject({ archived: true })
+    expect(chats.get(id).pr).toBeUndefined()
+    chats.archive(id, false)
+    await minutes(1)
+    expect(chats.get(id).archived).toBe(false)
+  })
+
   it('다른 PR을 기다린다고 적은 차례는 글의 끝말로 「사용자 대기」가 되지 않고, 다시 켜도 그대로다. 기다림 없는 처리를 적으면 끝말로 본다 (12/27)', async () => {
     const id = chats.handOff(NEW).id
     await idle(id)
