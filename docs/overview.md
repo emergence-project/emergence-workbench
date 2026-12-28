@@ -21,7 +21,7 @@ Emergence Workbench is a local workbench where a theoretical researcher works wi
 
 ## Core values
 
-1. **A person judges.** What an agent produces is kept as a record only after a person approves it. People review the physics and the mathematics.
+1. **A person judges.** Files that agents make and text that they edit are saved, but they are marked as waiting or to be reviewed until a person looks. Only what a person approved counts as checked knowledge or finished work. People review the physics and the mathematics.
 2. **Your material is yours.** Notes are plain files and their history is in your own git. Paper PDFs can live in a Google Drive or iCloud folder. The app does not reshape a research repository; it adds one folder, `workbench/`.
 3. **Use the AI you already have.** The app does not build its own AI. It calls Claude, Codex and Gemini, and takes care of showing results so they are easy to read and of managing the material. When the AI gets better, the work you do in the app gets better too.
 

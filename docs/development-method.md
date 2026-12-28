@@ -30,8 +30,10 @@ There is one more loop around this one: **rules and documents are reviewed too.*
 
 ## The person approves twice
 
-- **Approve to build.** Before code changes, the person reads the spec and answers "Build it like this?". Approving a spec also approves the changes within it and their merge.
-- **Check the result.** After the merge, the person looks at the running app and answers "Is it right?".
+- **Approve to build.** Before code changes, the person reads the spec and answers "Build it like this?". Approving a spec also approves the changes within it and their merge (for high-risk PRs, see below).
+- **Check the result.** After the merge, the person looks at the running app and answers "Is it right?". A reported result with no answer for 7 days counts as done.
+
+**A high-risk PR has one more.** When another model has finished its review and CI is green, the user allows the merge of that commit on a card. No card opens when the approved spec names those high-risk files and the review found nothing of high severity. A PR that changes permission checks, isolation, the merge gate or CI always asks.
 
 In between, the agent does not ask, except for four things: the goal or done conditions change; the work cannot be undone with git; the work is not in the spec; or the result did not finish as the spec said. A PR that is not high-risk merges when CI is green. Details: [core principles](../.agents/rules/working.md), [the spec of a feedback item](about/feedback/work-spec.md)
 
