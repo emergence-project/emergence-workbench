@@ -1173,15 +1173,7 @@ try {
     if (name === 'paper-open' || name === 'paper-open-paint') {
       // Wait before opening the paint menu, too: its overlay can appear before the page is drawn.
       // pdf.js may be unavailable in the capture environment, so this bounded wait is non-fatal.
-      await page.waitForFunction(() => {
-        const first = [...document.querySelectorAll('[data-ui="PDF"] .pdf-page[data-page="1"]')]
-          .find((el) => el.getClientRects().length > 0)
-        const canvas = first?.querySelector('canvas')
-        if (!canvas || !first?.querySelector('.pdf-text span') || !canvas.width || !canvas.height) return false
-        const pixels = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data
-        // A newly mounted or freshly sized canvas is still transparent; a white fill alone is not a page.
-        return pixels?.some((alpha, i) => i % 4 === 3 && alpha > 0 && Math.min(pixels[i - 3] ?? 255, pixels[i - 2] ?? 255, pixels[i - 1] ?? 255) < 240)
-      }, undefined, { timeout: 10_000, polling: 250 }).catch(() => {})
+      await firstPageDrawn(page).catch(() => {})
     }
     // 누를 부위는 하나 또는 차례로 여럿. '['로 시작하면 그대로 선택자로 쓴다. '!'로 시작하면 다른 것에 가려 있어도 그 자리를 누른다.
     // 켜고 끄는 단추(aria-pressed)는 이미 켜져 있으면 누르지 않는다: 주소만 같은 앞 화면에서 켠 채로 이어지면 다시 눌러 꺼 버린다(갈래 아이콘, 11/21).
@@ -1207,6 +1199,8 @@ try {
       if (await target.evaluate((el, asked) => (asked || !!el.closest('.rail-r[data-ui="오른쪽 레일"]')) && (el.getAttribute('aria-pressed') === 'true' || el.getAttribute('aria-selected') === 'true'), on || sel.includes('data-mode='), { timeout: 10_000 }).catch(() => false)) continue
       await target.click({ timeout: 10_000, force, clickCount: pick ? 3 : 1 }).catch(() => problems.push(`${name}: ${sel}를 누르지 못함`))
     }
+    // 「본문 보기」로 연 본문 (명세 153 C4): 쪽의 글이 그려진 뒤에 찍는다. 빈 쪽은 본문이 열렸다는 그림이 아니다
+    if (name === 'papers-read') await firstPageDrawn(page).catch(() => problems.push(`${name}: PDF의 첫 쪽이 그려지지 않음`))
     // 셸이 끝난 빈 터미널 (12/28): 셸이 열리면 exit로 끝낸다. 셸을 열 수 없는 곳(격리된 대화)에서는 처음부터 같은 빈 화면이다
     if (name === 'agent-terminal-ended') {
       const pane = page.locator('[data-ui="터미널 칸"]').filter({ visible: true }), ended = pane.locator('[data-ui="터미널 끝남"]')
@@ -1782,6 +1776,19 @@ if (problems.length) {
   process.exit(1)
 }
 console.log(`\n화면 ${SCREENS.length + (options.sample === 'subjects' ? 0 : PHONES.length) + taken.length}개를 찍었습니다: ${path.relative(root, out)}/`)
+
+/** PDF의 첫 쪽에 글이 그려질 때까지 기다린다 (10초). 그려지지 않으면 던진다 */
+async function firstPageDrawn(page) {
+  await page.waitForFunction(() => {
+    const first = [...document.querySelectorAll('[data-ui="PDF"] .pdf-page[data-page="1"]')]
+      .find((el) => el.getClientRects().length > 0)
+    const canvas = first?.querySelector('canvas')
+    if (!canvas || !first?.querySelector('.pdf-text span') || !canvas.width || !canvas.height) return false
+    const pixels = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data
+    // A newly mounted or freshly sized canvas is still transparent; a white fill alone is not a page.
+    return pixels?.some((alpha, i) => i % 4 === 3 && alpha > 0 && Math.min(pixels[i - 3] ?? 255, pixels[i - 2] ?? 255, pixels[i - 1] ?? 255) < 240)
+  }, undefined, { timeout: 10_000, polling: 250 })
+}
 
 /** 다른 에이전트에 넘긴 대화 (명세 137): 묻지 않고 남겨 둔 카드 · 넘긴 줄 · 상태. 끝난 대화의 응답만 바꾼다 */
 async function showHanded(page, done) {

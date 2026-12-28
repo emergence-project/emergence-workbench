@@ -74,8 +74,8 @@ n편 더 보기 ▾
 
 **완료 조건.**
 
-- [ ] C1. 초록을 찾은 논문을 고르면 정보 칸 맨 위에 초록이 여섯 줄까지 보이고, 「더 보기」로 모두 펴진다. (시험 · 그림)
-  - 근거: `scripts/shots/screens.mjs`의 papers-abstract · papers-abstract-open 그림
+- [x] C1. 초록을 찾은 논문을 고르면 정보 칸 맨 위에 초록이 여섯 줄까지 보이고, 「더 보기」로 모두 펴진다. (시험 · 그림)
+  - 근거: `scripts/shots/screens.mjs`의 papers-abstract(접힌 여섯 줄) · papers-abstract-open(「더 보기」를 눌러 모두 편 것) 그림
   - 확인: 2026-12-27 · 어긋남 · 적힌 근거인 papers-abstract 그림은 접힌 초록만 찍고, 「더 보기」를 눌러 모두 펴지는 것을 보는 시험이나 그림이 없다. · 앱이 연 확인 대화
 - [x] C2. 번호가 없거나 초록을 받지 못하면 초록 절이 보이지 않고, 정보 칸의 나머지는 그대로 보인다. (시험)
   - 근거: `apps/web/src/PaperAbstract.test.tsx`
@@ -83,8 +83,8 @@ n편 더 보기 ▾
 - [x] C3. 논문을 빨리 바꿔 골라도 앞 논문의 초록이 뒤 논문에 보이지 않는다. (시험)
   - 근거: `apps/web/src/PaperAbstract.test.tsx`
   - 확인: 2026-12-27 · 맞음 · 앱이 연 확인 대화
-- [ ] C4. PDF가 있는 논문은 「본문 보기」를 한 번 누르면 본문이 열린다. (시험)
-  - 근거: `apps/web/src/PaperAbstract.test.tsx`, 버튼을 눌러 여는 것은 `scripts/shots/screens.mjs`의 papers-read 그림
+- [x] C4. PDF가 있는 논문은 「본문 보기」를 한 번 누르면 본문이 열린다. (시험)
+  - 근거: `apps/web/src/PaperAbstract.test.tsx`, 버튼을 눌러 여는 것은 `scripts/shots/screens.mjs`의 papers-read 그림. 첫 쪽의 글이 그려지지 않으면 `scripts/shots/shots.mjs`가 실패한다
   - 확인: 2026-12-27 · 어긋남 · 시험은 「본문 보기」 글자가 있는지만 보고, 버튼을 눌러 본문이 열리는지는 보지 않는다. · 앱이 연 확인 대화
 - [x] C5. PDF가 없고 arXiv 번호가 있는 논문은 「받아서 보기」를 한 번 누르면 PDF를 받고 본문이 열린다. (시험)
   - 근거: `apps/web/src/PaperAbstract.test.tsx`
@@ -98,8 +98,8 @@ n편 더 보기 ▾
 - [x] C8. 카드가 표지를 왼쪽에 두고, 긴 제목도 생략 없이 보인다. (그림)
   - 근거: `scripts/shots/screens.mjs`의 papers-cards 그림
   - 확인: 2026-12-27 · 맞음 · 앱이 연 확인 대화
-- [ ] C9. 폰 폭에서 카드와 칩이 화면 밖으로 넘치지 않는다. (그림)
-  - 근거: `scripts/shots/screens.mjs`의 phone-papers-cards · subjects-papers-cards-phone 그림
+- [x] C9. 폰 폭에서 카드와 칩이 화면 밖으로 넘치지 않는다. (그림)
+  - 근거: `scripts/shots/screens.mjs`의 phone-papers-cards · subjects-papers-cards-phone(분류가 있는 예제) 그림, 모든 카드와 칩의 자리를 재는 `scripts/shots/paper-cards.mjs`의 phone-fits
   - 확인: 2026-12-27 · 어긋남 · phone-papers-cards 그림은 분류 나무가 없는 기본 예제로만 찍어, 분야 칩과 분류 칩이 폰 폭에서 넘치지 않는지 보이지 않는다. · 앱이 연 확인 대화
 - [x] C10. 전체 문헌은 가장 위 분야로, 고른 분야는 하위 분야로 묶인다. 분류가 둘 이상인 논문, 분류 없는 논문, 고른 분야에 바로 붙은 논문도 위의 규칙대로 나온다. (시험)
   - 근거: `apps/web/src/paperGroups.test.ts`
@@ -111,14 +111,14 @@ n편 더 보기 ▾
   - 근거: `apps/web/src/PaperCards.test.tsx`
   - 확인: 2026-12-27 · 맞음 · 앱이 연 확인 대화
 - [x] C13. 「묶지 않음」을 고르면 한 목록으로 보이고, 다시 열어도 그 값이 남는다. (시험)
-  - 근거: `apps/web/src/PaperCards.test.tsx`, 다시 열어도 남는 것은 예제 앱의 브라우저에서 확인
+  - 근거: `apps/web/src/PaperCards.test.tsx`, 다시 열어도 남는 것은 브라우저 검사 `scripts/shots/paper-cards.mjs`의 ungrouped-stays
   - 확인: 2026-12-27 · 확인 못 함 · 값을 브라우저에 저장하고 읽는 코드는 맞지만, 다시 열어도 남는지는 시험에 없고 여기서 브라우저를 켤 수 없었다. · 앱이 연 확인 대화
   - 해 보기 (초안): 카드 보기의 「묶기」에서 「묶지 않음」을 고르고 앱을 새로 고치면, 카드가 여전히 한 목록으로 보인다.
 - [x] C14. 카드의 분류 칩은 그 분야를, 태그 칩은 그 개념노트를 연다. 카드가 함께 골라지지 않는다. (시험)
   - 근거: `apps/web/src/PaperCards.test.tsx`
   - 확인: 2026-12-27 · 맞음 · 앱이 연 확인 대화
 - [x] C15. 분류 없는 논문의 「＋ 분류」로 분류를 붙이면 그 논문이 그 분야로 옮겨 보인다. (시험)
-  - 근거: `apps/web/src/paperGroups.test.ts`, 저장은 예제 앱의 브라우저에서 확인
+  - 근거: `apps/web/src/paperGroups.test.ts`, 저장하고 옮겨 보이는 것은 브라우저 검사 `scripts/shots/paper-cards.mjs`의 classify-moves-card
   - 확인: 2026-12-27 · 확인 못 함 · 묶음이 옮겨 가는 계산은 시험에 있지만, 「＋ 분류」로 저장한 뒤 화면이 바뀌는 것은 여기서 브라우저를 켤 수 없어 보지 못했다. · 앱이 연 확인 대화
   - 해 보기 (초안): 분류 없는 논문 카드에서 「＋ 분류」를 눌러 분야를 고르면, 그 논문이 「분류 없음」에서 빠지고 고른 분야의 묶음에 보인다.
 - [x] C16. 논문 첫 화면의 카드와 표 보기는 전과 같다. (그림)
