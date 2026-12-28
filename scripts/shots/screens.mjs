@@ -343,6 +343,8 @@ export const DEFAULT_SCREENS = [
   ['agent-drop', '#/agent', '파일 놓을 곳'],
   // 그림 첨부 카드 (12/2 피드백 「그림 첨부가 너무 작다」): 입력란에 그림을 놓은 뒤의 정사각 작은 그림 · 오른쪽 위 ×
   ['agent-image-chip', '#/agent', '[data-ui="첨부 칩"] img'],
+  // 새 대화에서 펼친 첨부 칩 (12/28 피드백 「박스가 영역 밖으로」): 입력란 위에 자리가 없어 아래로 열린다
+  ['agent-image-peek', '#/agent', '[data-ui="첨부 펼침"] img'],
   // 이 컴퓨터의 파일 첨부 (12/26): 종류 · 크기와 이름이 보이는 타일 둘
   ['agent-file-chip', '#/agent', '[data-ui="첨부 칩"] .ac-tile-kind'],
   // 화면 요소 하나 = 칩 하나(작은 그림 + 이름), 칩을 누르면 위에 그림 · 경로 · 전문 (11/30 시안 1절 안 B)

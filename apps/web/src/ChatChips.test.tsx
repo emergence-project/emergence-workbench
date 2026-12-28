@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { AttachTile, ChipPeek, ImageCard, imageSrc, withNote } from './ChatChips'
+import { AttachTile, ChipPeek, ImageCard, imageSrc, peekPlace, withNote } from './ChatChips'
 import type { Attach, ImageIn } from './api'
 
 const im: ImageIn = { type: 'image/png', data: 'AAAA' }
@@ -53,6 +53,13 @@ describe('펼친 첨부 칩 (12/28)', () => {
     expect(html).toMatch(/class="ac-thumb-x tip-end"[^>]*aria-label="첨부 제거"/)
     expect(html).not.toContain('>첨부 제거<')
     expect(html).toContain('>그림 제거<')
+  })
+  it('입력란 위가 좁고 아래가 넓으면 아래로 열고, 남은 자리 안에 든다 (12/28 새 대화)', () => {
+    expect(peekPlace(74, 650, 958)).toEqual({ down: true, maxHeight: 479 })
+    expect(peekPlace(74, 300, 958)).toEqual({ down: true, maxHeight: 284 })
+    // 대화 아래에 붙은 입력란은 위로. 위가 좁아도 아래가 더 좁으면 그대로 위로
+    expect(peekPlace(700, 30, 958)).toEqual({ down: false, maxHeight: 479 })
+    expect(peekPlace(200, 30, 958)).toEqual({ down: false, maxHeight: 184 })
   })
   it('말을 고치거나 더하고, 모두 지우면 고른 글만 남는다', () => {
     expect(withNote({ ...quote, note: '앞' }, '뒤')).toEqual({ ...quote, note: '뒤' })
