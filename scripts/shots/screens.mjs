@@ -330,6 +330,9 @@ export const DEFAULT_SCREENS = [
   ['agent-cloud-enter', '#/agent/{appchat}', 'Enter 기다림 카드'],
   ['agent-cloud-queued', '#/agent/{appchat}', '클라우드에서 하기 항목', ['클라우드에서 하기']],
   ['agent-cloud-working', '#/agent/{appchat}', '클라우드 진행 카드', '이 대화 칸 버튼'],
+  // 클라우드가 물음 · 15분 넘게 PR이 없음 (12/28 시안 cloud-progress-2 · 3)
+  ['agent-cloud-question', '#/agent/{appchat}', '클라우드 소식'],
+  ['agent-cloud-no-pr', '#/agent/{appchat}', 'GitHub App 설치'],
   ['agent-cloud-result', '#/agent/{appchat}', '클라우드 결과 카드'],
   // 사이드바를 닫은 에이전트 화면 (같은 제안 안 A): 새 대화 아래 최근 대화 (shots.mjs가 찍기 전에 닫고 뒤에 되돌린다)
   ['agent-recent', '#/agent', '최근 대화'],

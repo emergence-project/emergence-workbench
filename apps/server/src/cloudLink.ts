@@ -24,7 +24,7 @@ const Said = z.object({ ok: z.literal(true), session_id: z.string() })
 const quoted = (s: string): string => `'${s.replaceAll('\'', '\'\\\'\'')}'`
 
 /** 돌아온 PR 하나. failed = 떨어진 검사의 이름, sha = 합친 커밋 */
-export interface CloudPr { number: number; url: string; body: string; /** 마지막 커밋 */ head: string; state: 'OPEN' | 'CLOSED' | 'MERGED'; ci: ReturnType<typeof ciOf>; failed: string[]; sha?: string }
+export interface CloudPr { number: number; url: string; body: string; /** 마지막 커밋 */ head: string; state: 'OPEN' | 'CLOSED' | 'MERGED'; ci: ReturnType<typeof ciOf>; failed: string[]; sha?: string; draft?: boolean }
 
 export type SayRun = (file: string, args: string[], o: { cwd: string; env: NodeJS.ProcessEnv }) => Promise<string>
 const sayRun: SayRun = (file, args, o) => new Promise((resolve, reject) => {
@@ -120,17 +120,17 @@ export function sampleCloud(configDir: string): CloudLink {
 
 const PrCheck = z.object({ name: z.string().optional(), context: z.string().optional(), status: z.string().optional(), conclusion: z.string().nullish(), state: z.string().optional() })
 const Prs = z.array(z.object({
-  number: z.number().int(), url: z.string(), body: z.string(), state: z.enum(['OPEN', 'CLOSED', 'MERGED']), isCrossRepository: z.boolean(), headRefOid: z.string(),
+  number: z.number().int(), url: z.string(), body: z.string(), state: z.enum(['OPEN', 'CLOSED', 'MERGED']), isCrossRepository: z.boolean(), headRefOid: z.string(), isDraft: z.boolean(),
   mergeCommit: z.object({ oid: z.string() }).nullish(), statusCheckRollup: z.array(PrCheck).nullish(),
 }))
 /** 그 브랜치의 PR (열린 것 먼저, 없으면 가장 새것). fork의 같은 이름 브랜치는 뺀다: 공개 저장소라 누구나 열 수 있다 */
 export const cloudPrs = (gh: RepoGh, root: string) => async (branch: string): Promise<CloudPr | undefined> => {
-  const all = Prs.parse(JSON.parse(await gh(root, ['pr', 'list', '--state', 'all', '--head', branch, '--json', 'number,url,body,state,isCrossRepository,headRefOid,mergeCommit,statusCheckRollup'])))
+  const all = Prs.parse(JSON.parse(await gh(root, ['pr', 'list', '--state', 'all', '--head', branch, '--json', 'number,url,body,state,isCrossRepository,headRefOid,isDraft,mergeCommit,statusCheckRollup'])))
     .filter((p) => !p.isCrossRepository).sort((a, b) => b.number - a.number)
   const p = all.find((x) => x.state === 'OPEN') ?? all[0]
   if (!p) return undefined
   const checks = p.statusCheckRollup ?? []
-  return { number: p.number, url: p.url, body: p.body, head: p.headRefOid, state: p.state, ci: ciOf(checks), failed: checks.filter((c) => ciOf([c]) === 'failed').map((c) => c.name ?? c.context ?? '?'), ...(p.mergeCommit && { sha: p.mergeCommit.oid }) }
+  return { number: p.number, url: p.url, body: p.body, head: p.headRefOid, state: p.state, ci: ciOf(checks), failed: checks.filter((c) => ciOf([c]) === 'failed').map((c) => c.name ?? c.context ?? '?'), draft: p.isDraft, ...(p.mergeCommit && { sha: p.mergeCommit.oid }) }
 }
 
 /** 열쇠로 보이는 글 */

@@ -50,6 +50,7 @@ describe('클라우드에서 도는 대화 (명세 154)', () => {
     expect(cloudLine(at('working'), after(4))).toBe('Claude 클라우드 · 4분째')
     expect(cloudLine(at('working'), after(130))).toBe('Claude 클라우드 · 2시간째')
     expect(cloudLine(at('enter'), after(130))).toBe('Claude 클라우드 · Enter 기다림')
+    expect(cloudLine({ cloud: { ...at('working').cloud, news: { ask: '무엇?' } } }, after(4))).toBe('Claude 클라우드 · 물어볼 것 있음')
     expect(cloudLine(at('ready'), after(130))).toBe('Claude 클라우드')
     for (const s of ['local', 'dropped', 'merged'] as const) expect(cloudLine(at(s), after(4))).toBeNull()
     expect(cloudLine({}, after(4))).toBeNull()
