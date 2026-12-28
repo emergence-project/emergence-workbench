@@ -96,8 +96,8 @@ describe('에이전트 입력란', () => {
     expect(notifyWhy(undefined, { state: 'idle' })).toBeNull()
   })
   it('클라우드로 옮긴 때는 알리지 않고, 결과가 오면 알린다 (명세 154)', () => {
-    const cloud = (state: 'sending' | 'working' | 'ready') => ({ cloud: { kind: 'claude' as const, state, since: '2026-12-27T10:00:00Z' } })
-    for (const s of ['sending', 'working'] as const) expect(notifyWhy('queued', { state: 'idle', ...cloud(s) })).toBeNull()
+    const cloud = (state: 'enter' | 'working' | 'ready') => ({ cloud: { kind: 'claude' as const, state, since: '2026-12-27T10:00:00Z' } })
+    for (const s of ['enter', 'working'] as const) expect(notifyWhy('queued', { state: 'idle', ...cloud(s) })).toBeNull()
     expect(notifyWhy('running', { state: 'idle', ...cloud('ready') })).toBe('답을 마쳤습니다')
   })
   it('토큰 수는 짧게', () => {

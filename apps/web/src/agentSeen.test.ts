@@ -36,7 +36,7 @@ describe('클라우드에서 도는 대화 (명세 154)', () => {
   const since = '2026-12-27T10:00:00Z', after = (min: number) => Date.parse(since) + min * 60_000
   const at = (state: NonNullable<ChatRow['cloud']>['state']) => ({ cloud: { kind: 'claude' as const, state, since } })
   it('결과가 오기 전에는 작업 중이고 확인할 것으로 세지 않는다. 결과가 오면 센다', () => {
-    for (const s of ['sending', 'unsure', 'working'] as const) {
+    for (const s of ['enter', 'working'] as const) {
       expect(shownState({ state: 'idle', ...at(s) })).toBe('running')
       expect(isUnseenIn(base, { ...chat(), ...at(s) })).toBe(false)
     }
@@ -48,9 +48,10 @@ describe('클라우드에서 도는 대화 (명세 154)', () => {
   it('목록 줄에는 클라우드의 이름과 지난 시간을, 결과가 왔으면 이름만 보인다', () => {
     expect(cloudLine(at('working'), after(0.5))).toBe('Claude 클라우드')
     expect(cloudLine(at('working'), after(4))).toBe('Claude 클라우드 · 4분째')
-    expect(cloudLine(at('unsure'), after(130))).toBe('Claude 클라우드 · 2시간째')
+    expect(cloudLine(at('working'), after(130))).toBe('Claude 클라우드 · 2시간째')
+    expect(cloudLine(at('enter'), after(130))).toBe('Claude 클라우드 · Enter 기다림')
     expect(cloudLine(at('ready'), after(130))).toBe('Claude 클라우드')
-    for (const s of ['local', 'failed', 'dropped', 'merged'] as const) expect(cloudLine(at(s), after(4))).toBeNull()
+    for (const s of ['local', 'dropped', 'merged'] as const) expect(cloudLine(at(s), after(4))).toBeNull()
     expect(cloudLine({}, after(4))).toBeNull()
   })
 })
