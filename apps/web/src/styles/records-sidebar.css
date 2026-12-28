@@ -10,6 +10,13 @@
 .records-count .turn { color: var(--s-blocked); font-weight: var(--fw-strong); }
 .records-second.picking { background: var(--bg-hover); }
 .records-second.picking .records-count { color: var(--text); font-weight: var(--fw-strong); }
+/* 오른쪽 사이드바에서는 이 줄이 머리줄 안에 있다 (12/28): 이름 바로 뒤에 수, 단추는 「넓게 보기」 옆에 */
+.rs-head > .rs-name-t:has(+ .rs-records) { flex: none; }
+.rs-records { flex: 1; display: flex; min-width: 0; margin-left: var(--sp-2); }
+.rs-records > .records-second { flex: 1; height: auto; padding: 0; background: none; }
+/* 이 줄이 머리줄로 올라가 맨 앞에 온 것은 머리줄 아래 금에서 띄운다 */
+.records-panel > .records-list:first-child { padding-top: var(--sp-3); }
+.records-panel > .records-other-turns:first-child, .records-panel > .records-classify:first-child { margin-top: var(--sp-3); }
 /* 넓은 메모 화면: 여럿 선택 중의 줄만 이 높이로 선다. 평소의 머릿줄은 목록 페이지의 PageHead (명세 108) */
 .records-second.wide { height: var(--head-h); padding: 0 var(--sp-4); border-bottom: 1px solid var(--line); }
 /* 작업 목록 (명세 108): 머릿줄 왼쪽의 수와 「보기」, 카드 격자 · 표의 칸, 끝남 · 닫음 접기 줄 */

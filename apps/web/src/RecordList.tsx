@@ -13,7 +13,7 @@ import { askConfirm } from './askText'
 import { Clamp } from './parts/Clamp'
 import { ListArea } from './parts/ListArea'
 import { go } from './router'
-import { answerWhen, filterByStatus, filterRecords, hasNewAnswer, isAgentAskTurn, isTalkKind, recordDue, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoParts, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
+import { answerWhen, endedUnanswered, filterByStatus, filterRecords, hasMemoAnswer, hasNewAnswer, isAgentAskTurn, isAgentMemo, isTalkKind, recordDue, recordKind, recordWhen, rebaseRecordEdit, sortRecords, todoParts, todoTalks, USER_ANSWER_BY, type PanelFilter, type RecordEdit, type StatusFilter } from './recordsPanelHelpers'
 import { kindLabel, recordTitleLabel, stateLabel } from './recordLabels'
 import { t } from './i18n'
 import { uiShown } from './uiNames'
@@ -22,7 +22,7 @@ import { recordOpenKey, useRecordOpen } from './recordFold'
 import { useQuery } from '@tanstack/react-query'
 import { qk } from './queries'
 import { liveChat } from './recordChat'
-import { openChatInSidebar } from './agentPanelOpen'
+import { openRecordChat, originState, originWaitNote, useOriginOf } from './recordOrigin'
 import { InlineEdits } from './InlineEdits'
 import { Card, CardActions, CardAct, CardLabel, CardThread, CardTurn, type CardKind } from './parts/Card'
 import { AgentTag, UserTag } from './parts/NameTag'
@@ -89,12 +89,13 @@ export function RecordList({ rid, file, filter, status, onGo, items: suppliedIte
   // 기록마다 에이전트 대화 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ): 일하는 중 줄 · 「대화 보기」. 대화는 이 맥의 앱 설정 폴더에 있다
   const chats = useQuery({ queryKey: qk.agentChatList(rid), queryFn: () => agentChatsApi.list(rid) }).data?.chats
   const chatOf = (id: string) => chats?.find((x) => x.record?.target === file.target && x.record.id === id)
+  const originOf = useOriginOf(items)
   const askError = (suppliedItems ?? file.comments).map((c) => askErrors.get(askKey(rid, file.target, c.id))).find(Boolean)
   return <>
     {(error ?? askError) && <Banner danger>{error ?? askError}</Banner>}
     {!items.length && suppliedItems === undefined && <Empty className="records-empty">{kindItems.length && status ? (status === '완료' ? t('완료한 기록이 없습니다.', 'No done records.') : t('진행 중인 기록이 없습니다.', 'No records in progress.'))
       : filter === '전체' ? t('아직 기록이 없습니다. 아래에서 적어 보세요.', 'No records yet. Write one below.') : t(`${filter} 기록이 없습니다.`, `No ${kindLabel(filter).toLowerCase()} records.`)}</Empty>}
-    {items.map((c) => <RecordRow key={c.id} active={active === c.id} c={c} hash={file.hash} busy={busy} onGo={() => onGo(c)} onFold={onFold && (() => onFold(c))} byPlace={byPlace} chat={chatOf(c.id)}
+    {items.map((c) => <RecordRow key={c.id} active={active === c.id} c={c} hash={file.hash} busy={busy} onGo={() => onGo(c)} onFold={onFold && (() => onFold(c))} byPlace={byPlace} chat={chatOf(c.id)} origin={originOf(c)}
       asking={asking.has(askKey(rid, file.target, c.id))} onAsk={() => void askClaude(rid, file.target, c.id)}
       onState={(state) => act((w) => w.setState(file.target, c.id, state, file.hash))}
       onPin={(pinned) => act((w) => w.update(file.target, c.id, { pinned, baseHash: file.hash }))}
@@ -158,15 +159,17 @@ export interface RecordRowProps {
   todoText?: string
   /** 이 기록의 에이전트 대화 (있으면 「대화 보기」, 일하는 중이면 「답변 중…」 줄과 멈추기) */
   chat?: ChatRow
+  /** 에이전트가 남긴 이 기록을 쓴 대화 (12/28): 내가 단 글이 그리로 간다. 위 chat이 있으면 그것이 답한다 */
+  origin?: ChatRow
 }
 
 /**
  * 기록 카드 (12/1 사용자 결정 「카드 통일」, 틀은 Card.tsx): 상단줄 왼쪽 차례 점 · 종류 아이콘과 이름 · 상태 태그 · 덧붙임(고정됨 · 붙은 곳),
- * 오른쪽 주요 행동(질문 = 답하기 · ✓, 할 일 = ✓, 메모 = 없음)과 ⋯(수정 · 고정 · 답 요청 · 에이전트에게 보내기 · 종류 바꾸기 · 완료로 넘기기 · 삭제).
+ * 오른쪽 주요 행동(질문 = 답하기 · ✓, 할 일 = ✓, 메모 = 없음, 에이전트의 메모 = 답하기, 답이 오면 ✓)과 ⋯(수정 · 고정 · 답 요청 · 에이전트에게 보내기 · 종류 바꾸기 · 완료로 넘기기 · 삭제).
  * 본문줄은 종류마다 다르고 딸린 답은 「ㄴ」자 선(RecordThread.tsx), 하단줄은 쓴 이 · 시각 · 상태 글 · 딸린 것 ›(행동 단추 없음).
  * 좁은 기록 칸과 넓은 기록 화면(work)이 같은 자리이고, 넓으면 주요 행동에 이름이 붙는다
  */
-export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo, onFold, byPlace = false, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat }: RecordRowProps) {
+export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo, onFold, byPlace = false, onState, onPin, picked, onPick, onEdit, onDelete, onReply, rid, file, work = false, showSource = work, dateLabel, journal = false, place, talk: todoTalk, todoText, chat, origin }: RecordRowProps) {
   const row = useRef<HTMLElement>(null)
   const { unit, sending } = useShowSent((todoTalk?.records ?? []).reduce((n, r) => n + 1 + r.answers.length, c.answers.length))
   useEffect(() => { if (active) row.current?.scrollIntoView({ block: 'nearest' }) }, [active])
@@ -195,7 +198,11 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   const unanswered = !c.by && c.answers.length === 0
   // 대화가 일하는 동안은 답하기를 숨긴다 (멈추기는 「답변 중…」 줄의 멈추기)
   const live = liveChat(chat)
-  const canReply = Boolean(onReply) && talk && !done && !live && !unanswered
+  // 에이전트가 남긴 메모에도 답하거나 묻는다 (12/28 피드백): 그 글은 메모를 쓴 대화로 간다. 내 메모에는 없다
+  const canReply = Boolean(onReply) && (talk || isAgentMemo(c)) && !done && !live && !unanswered
+  const memoAnswer = hasMemoAnswer(c), opens = chat ?? origin, asked = originState(rid, file.target, c, origin), ended = endedUnanswered(c)
+  // 차례를 끝내는 ✓: 질문 · 할 일은 늘, 메모는 물은 것에 답이 왔거나 답 없이 끝났을 때
+  const closes = talk || kind === '할 일' || memoAnswer || ended
   // 할 일도 질문처럼 ↩로 에이전트에게 묻는다 (12/26). 답을 기다리는 동안에는 숨긴다
   const canAsk = !!todoTalk && !done && !talkWaits(todoTalk.records)
   // 고칠 때 종류 바꾸기 (10/21): 내가 쓰고 답이 없는 메모 · 할 일 · 질문 · 지시만. 할 일 · 바뀐 곳에 이은 질문과 일지 줄은 그대로
@@ -259,7 +266,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {/* 오른쪽: 차례를 끝내는 행동 둘까지와 ⋯. 여럿 선택 · 고치는 중에는 숨긴다 */}
     {!onPick && !edit && <CardActions data-ui="고치기·지우기">
       {!phone && (canReply || canAsk) && !replying && !onFold && <CardAct icon={Icon.reply} label={canAsk ? t('에이전트에게 묻기', 'Ask the agent') : t('답하기', 'Reply')} data-ui="답하기" disabled={busy} onClick={() => setReplying(true)} />}
-      {!phone && (talk || kind === '할 일') && <CardAct icon={done ? Icon.reopen : Icon.check} label={closeLabel} data-ui="기록 완료" disabled={busy} onClick={() => void onState(done ? '대기' : '끝냄')} />}
+      {!phone && closes && <CardAct icon={done ? Icon.reopen : Icon.check} label={closeLabel} data-ui="기록 완료" disabled={busy} onClick={() => void onState(done ? '대기' : '끝냄')} />}
       <MoreMenu small items={moreItems} disabled={busy} />
       {onFold && <IconButton sm data-ui="기록 접기" className="tip-end record-fold" data-tip={t('접기', 'Collapse')} aria-label={t('접기', 'Collapse')} aria-expanded onClick={onFold}>{Icon.caret}</IconButton>}
     </CardActions>}
@@ -280,11 +287,11 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
     {/* 이 기록의 대화가 노트를 고쳤으면 고친 곳을 이 자리에 펼친다 (10/28 정정: 페이지를 옮기지 않고, 넓게 볼 때만 수정 검토로) */}
     {chat && chat.changed.length > 0 && <TextButton data-ui="수정 검토에서 보기" aria-expanded={editsOpen} onClick={() => setEditsOpen(!editsOpen)}>{editsOpen ? t('고친 곳 접기', 'Hide changes') : t('고친 곳 검토 ›', 'Review changes ›')}</TextButton>}
     {/* 대화 보기 (10/28 시안): 기록에는 결과만, 풀어 쓴 대화는 오른쪽 사이드바 에이전트 칸에서 연다 */}
-    {chat && <TextButton data-ui="대화 보기" onClick={() => openChatInSidebar(rid, chat.id)}>{t('대화 보기', 'View conversation')} ›</TextButton>}
+    {opens && <TextButton data-ui="대화 보기" onClick={() => openRecordChat(rid, opens)}>{t('대화 보기', 'View conversation')} ›</TextButton>}
     {/* 폰은 카드의 단추를 카드 맨 아래 줄에, 이름과 함께 둔다 (12/26): 위 줄의 작은 그림 단추는 누르기 어렵다 */}
     {phone && !onPick && !edit && <div className="ph-btns" data-ui="폰 기록 단추">
       {(canReply || canAsk) && !replying && !onFold && <Button data-ui="답하기" disabled={busy} onClick={() => setReplying(true)}>{canAsk ? t('에이전트에게 묻기', 'Ask the agent') : t('답하기', 'Reply')}</Button>}
-      {(talk || kind === '할 일') && <Button data-ui="기록 완료" disabled={busy} onClick={() => void onState(done ? '대기' : '끝냄')}>{closeLabel}</Button>}
+      {closes && <Button data-ui="기록 완료" disabled={busy} onClick={() => void onState(done ? '대기' : '끝냄')}>{closeLabel}</Button>}
     </div>}
   </>
   return <RepoPathContext.Provider value={paths}><div className="record-unit" ref={unit}><Card ref={row} kind={CARD_KIND[kind] ?? 'memo'} on={active} link={opensTodo} wide={work && !onFold} data-ui="기록 줄" data-ui-item={c.id}
@@ -317,7 +324,7 @@ export function RecordRow({ c, active, hash, busy, asking: asking_, onAsk, onGo,
   </Card>
     {/* 주고받은 글과 답하기 입력란은 카드 상자 바깥에 (12/26 사용자 「ㄴ로 달리는 댓글은 카드 바깥이 낫지 않아?」): 상자는 내가 남긴 것, 그 아래는 받은 답 */}
     {/* 답이 달린 메모도 답을 보인다 (12/14 피드백 15:09): 답이 있으면 고치기가 잠기는데, 답이 안 보이면 왜 잠겼는지 알 수 없다 */}
-    {(talk || said.length > 0) && <RecordThread answers={said} open={open} onOpen={setOpen} full={!!onFold} fresh={talk && hasNewAnswer(c)} chat={live ? chat : undefined} waiting={asking_} />}
+    {(talk || said.length > 0) && <RecordThread answers={said} open={open} onOpen={setOpen} full={!!onFold} fresh={talk && hasNewAnswer(c) || memoAnswer} chat={live ? chat : undefined} waiting={asking_ || asked === 'works'} waitNote={originWaitNote(asked)} ended={ended} waitingBy={origin?.agent} />}
     {canReply && writing && onReply && <RecordReply keep={`${rid}:${c.id}`} busy={busy} asked={Boolean(c.by)} onReply={async (text) => { const ok = await sending(() => onReply(text)); if (ok) setReplying(false); return ok }}
       onCancel={onFold ? undefined : () => setReplying(false)} />}
     {!!todoTalk?.records.length && <TodoTalk records={todoTalk.records} busy={busy} actions={todoTalk} />}

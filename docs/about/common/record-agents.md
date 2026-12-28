@@ -17,6 +17,9 @@ code:
   - apps/web/src/useRecordActions.ts
   - apps/server/src/ask.ts
   - apps/server/src/recordFix.ts
+  - apps/server/src/recordOrigin.ts
+  - apps/server/src/agentOriginAsks.ts
+  - apps/web/src/recordOrigin.ts
   - apps/server/src/recordRows.ts
   - apps/server/src/instructions.ts
   - packages/core/src/note-fix.ts
@@ -34,6 +37,10 @@ was: [project/record-agents]
 - 메모에서 부른 에이전트는 읽기만 합니다. 고쳐 달라는 부탁이었으면 고치지 않고 무엇을 어떻게 고칠지 답하고, 그 기록에 「고치게 하기」가 생깁니다. 누르면 같은 대화가 노트를 고칠 권한으로 이어 하고, 고친 것은 수정 검토에서 문단마다 승인합니다.
 - 기록에 실수로 지시를 써도 「고치게 하기」로 그 프로젝트의 대화가 처리합니다.
 - 에이전트는 노트를 쓰다가 확인할 것이 있으면 MCP `record_add`로 질문 기록을 남깁니다.
+- 에이전트가 남긴 메모 · 질문은 그것을 쓴 대화를 기억합니다. 메모를 펼쳐 답하거나 물으면 그 글이 그 대화로 가고, 답은 메모 아래에 달립니다. 메모는 질문으로 바뀌지 않습니다. 「대화 보기」로 그 대화를 엽니다(12/28).
+- 그 대화는 원래 권한 그대로 일합니다. 일하는 중이면 하던 차례에 섞지 않고, 그 차례가 끝난 뒤 글 하나에 한 차례씩 읽습니다. 그동안 기록에 「기다리는 중」이 보입니다.
+- 기록에는 그 글을 읽은 차례의 답만 달립니다. 대화에서 따로 주고받은 말은 적지 않습니다. 멈춤 · 오류로 끝나거나 다른 말과 한꺼번에 답해 가릴 수 없으면, 답 대신 까닭이 달리고 그 기록은 사용자의 차례(「답을 받지 못함」)가 됩니다. 에이전트의 질문에 답한 것도 같아서, 이때는 완료로 접지 않습니다.
+- 앱은 쓴 대화를 스스로 적어 둔 기록으로 확인합니다. 쓴 대화가 이 컴퓨터에 없거나, 앱이 확인할 수 없거나(예전 메모, 쓴 뒤에 글이 바뀐 메모), 적혀 있지 않으면, 메모의 글을 받은 새 대화가 읽기만 하고 답합니다. 에이전트의 질문에 답한 글은 이때 기록에만 남고, 다음에 일하는 에이전트가 읽습니다.
 ### 목적
 - 메모 한 줄이 허락 없이 노트를 고치거나, 적어 둔 메모마다 에이전트가 답하면 기록을 믿고 쓸 수 없습니다.
 ### 의도
@@ -47,7 +54,7 @@ was: [project/record-agents]
 ### 중단 조건
 - 사용자가 기록에서 에이전트를 부르지 않고 에이전트 입력란만 쓰는 편이 낫다고 판단할 때.
 ### 지킬 것
-- 부르지 않은 메모에는 에이전트가 답하지 않습니다.
+- 부르지 않은 메모에는 에이전트가 답하지 않습니다. 에이전트가 남긴 메모에는 사용자가 글을 단 뒤에만 답합니다.
 - 메모에서 부른 에이전트는 읽기만 합니다. 고치기는 「고치게 하기」를 누른 뒤에만 합니다.
 - 기록에는 결론과 고친 곳만 답으로 붙고, 풀어 쓴 대화는 에이전트 대화에 있습니다.
 - 멈추기는 그 차례만 끊고 대화의 맥락은 남깁니다.
@@ -60,6 +67,10 @@ was: [project/record-agents]
 - **부른 에이전트가 고치는 일이라고 답하면 「고치게 하기」를 보인다.** (2026-11-21)
   - 까닭: 메모 한 줄이 허락 없이 노트를 고치지 않게 한다.
   - 출처: #631
+- **에이전트가 남긴 메모 · 질문에 단 글은 그것을 쓴 대화로 보내고, 메모는 메모 그대로 둔다.** (2026-12-28)
+  - 까닭: 새 대화는 메모를 쓴 맥락을 모른다. 질문으로 바꾸면 에이전트가 알린 것이 사용자의 물음처럼 보인다.
+  - 다시 볼 때: 메모에 단 짧은 글 때문에 길어진 대화를 다시 여는 비용이 클 때.
+  - 출처: 12/28 사용자 피드백
 
 <!-- en -->
 - A memo with @claude (or @codex, @gemini) in its text goes to that agent. The agent only reads and answers under the memo. A memo that calls an agent goes at once, whatever Settings › Agents › question handling says.
@@ -72,6 +83,10 @@ was: [project/record-agents]
 - An agent called from a memo only reads. If the user asked for a change, it does not make the change. It answers what it would change and how, and "Have it changed" appears on that record. Press it and the same conversation continues with permission to change the note. The user approves the changes paragraph by paragraph in edit review.
 - If the user writes an instruction in a record by mistake, "Have it changed" lets that project's conversation handle it.
 - When an agent writing a note needs the user to check something, it leaves a question record with the MCP tool `record_add`.
+- A memo or question that an agent left remembers the conversation that wrote it. When the user opens the memo and replies or asks, the text goes to that conversation and the answer hangs under the memo. The memo does not turn into a question. "View conversation" opens that conversation (12/28).
+- That conversation works with the permissions it already had. If it is busy, the text does not join the running turn: the conversation reads it after that turn, one turn for each text. Until then the record shows "Waiting".
+- The record gets only the answer of the turn that read the text. What is said in the conversation itself is not written there. When the turn stops, fails, or answers other messages at the same time so that the answer cannot be told apart, the record gets the reason instead, and the record becomes the user's turn ("No answer came"). The same holds for the user's answer to an agent's question: it does not fold into done then.
+- The app checks which conversation wrote a record against its own notes. When the conversation is not on this computer, or the app cannot confirm it (an older memo, or a memo whose text changed later), or none is named, a new conversation gets the memo's text and answers, reading only. In that case, the user's answer to an agent's question stays in the record, and the next agent that works reads it.
 ### Purpose
 - If one line of memo changes a note without the user's say, or an agent answers every memo the user leaves, the user cannot trust the user's records.
 ### Intent
@@ -85,7 +100,7 @@ was: [project/record-agents]
 ### Stop when
 - The user decides it is better to use only the agent input and not call agents from records.
 ### Keep
-- Agents do not answer a memo that calls no one.
+- Agents do not answer a memo that calls no one. They answer under a memo an agent left only after the user wrote there.
 - An agent called from a memo only reads. It changes notes only after the user presses "Have it changed".
 - The record gets only the conclusion and the changed places. The full conversation stays in the agent conversation.
 - Stop ends only that turn and keeps the context of the conversation.
@@ -98,3 +113,7 @@ was: [project/record-agents]
 - **When a called agent answers that the request is a change, show "Have it changed".** (2026-11-21)
   - Why: one line of memo must not change a note without the user's say.
   - Source: #631
+- **What the user writes under a memo or question an agent left goes to the conversation that wrote it, and a memo stays a memo.** (2026-12-28)
+  - Why: a new conversation does not know the context of the memo. Turned into a question, something an agent reported would look like the user's own question.
+  - Revisit when: reopening a long conversation for a short reply costs too much.
+  - Source: 12/28 user feedback
