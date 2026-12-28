@@ -30,16 +30,16 @@ export abstract class AgentChatsSide extends AgentChatsView {
   }
 
   /**
-   * /usage (11/30 사용자 승인 시안): Claude 계정마다 5시간 · 주간 사용량을 읽어 이 대화에 카드로 남긴다.
+   * /usage (11/30 사용자 승인 시안): 계정마다 5시간 · 주간 사용량을 읽어 이 대화에 카드로 남긴다. Codex 대화는 Codex 계정, 그 밖은 Claude 계정 (12/28).
    * 에이전트에게 보내지 않아 일하는 중에도 바로 보이고 차례 · 토큰을 쓰지 않는다
    */
   usage(id: string): Chat {
-    const c = this.must(id)
-    const book = this.deps.accounts?.claude
+    const c = this.must(id), codex = c.agent === 'codex'
+    const book = codex ? this.deps.accounts?.codex : this.deps.accounts?.claude
     if (!book) throw new WorkbenchError(404, t(`${HERE.ko}에서는 계정 사용량을 볼 수 없습니다`, `Account usage is not available on ${HERE.en}`))
-    const it: Extract<ChatItem, { kind: 'usage' }> = { kind: 'usage', at: now() }
+    const it: Extract<ChatItem, { kind: 'usage' }> = { kind: 'usage', at: now(), ...(codex && { agent: 'codex' as const }) }
     this.push(c, it)
-    void book.usage(this.deps.runner.usage, c.agent === 'claude-code' ? c.account ?? DEFAULT_ACCOUNT : '')
+    void book.usage(codex ? this.deps.others?.codex?.usage : this.deps.runner.usage, codex || c.agent === 'claude-code' ? c.account ?? DEFAULT_ACCOUNT : '')
       .then((rows) => { it.rows = rows })
       .catch((e: Error) => { it.error = clip(e.message, 500) })
       .finally(() => this.touch(c))

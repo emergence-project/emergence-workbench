@@ -6,7 +6,7 @@ import { DEFAULT_AGENT_SETTINGS, normalizeAgentSettings, type AgentSettings } fr
 import { AgentDefaults, pickedChats } from './AgentDefaults'
 import { accountNotice, settingsNotice } from './AgentMergeNotice'
 import { OutsideCap } from './AgentPrefs'
-import { usageUses } from './AgentUsageCard'
+import { UsageCard, usageUses } from './AgentUsageCard'
 import type { ClaudeAccounts } from './api'
 import { usesOf } from './ClaudeAccountsSettings'
 import { qk } from './queries'
@@ -82,5 +82,17 @@ describe('계정이 쓰이는 곳', () => {
     expect(usageUses(['feedback', 'app', 'project'])).toEqual(['기본'])
     expect(usageUses(['central', 'feedback', 'app', 'project'])).toEqual(['기본', '중앙'])
     expect(usageUses(['app'])).toHaveLength(1)
+  })
+  it('/usage 카드: Codex 대화의 카드는 Codex를 적고, 옛 카드는 Claude 그대로 (12/28)', () => {
+    const at = '2026-12-28T00:00:00.000Z', rows = [{ name: '이 컴퓨터', plan: 'Plus', roles: [], here: true, limits: { at, week: { used: 41 } } }, { name: '둘째', roles: [] }]
+    const codex = renderToStaticMarkup(<UsageCard it={{ kind: 'usage', at, agent: 'codex', rows }} />)
+    expect(codex).toContain('계정별 사용량 · Codex')
+    expect(codex).toContain('이 컴퓨터 · Plus')
+    expect(codex).toContain('Codex가 답하지 않았습니다')
+    expect(codex).not.toContain('Claude')
+    const old = renderToStaticMarkup(<UsageCard it={{ kind: 'usage', at, rows }} />)
+    expect(old).toContain('<b>계정별 사용량</b>')
+    expect(old).toContain('Claude Code가 답하지 않았습니다')
+    expect(old).toContain('Claude가 알려 주지 않음')
   })
 })

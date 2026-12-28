@@ -20,7 +20,7 @@ const uniq = (xs: string[]) => [...new Set(xs)]
 /**
  * 같은 글의 완료 조건 줄을 하나로 (12/2 사용자 「중첩은 분리」): 두 컴퓨터가 같은 항목의 명세를 따로 고치면
  * 두 컴퓨터 합치기(feedbackMerge.ts)가 목록을 합집합으로 두어 같은 조건이 ✓ 있는 줄 · 없는 줄로 겹친다.
- * 합치기 코드는 그대로 두고 읽을 때 글이 같은 줄을 처음 자리에 하나로 모은다: pr은 어느 줄이든 있으면, app은 가장 늦은 시각.
+ * 합치기 코드는 그대로 두고 읽을 때 글이 같은 줄을 처음 자리에 하나로 모은다: pr · user는 어느 줄이든 있으면, app은 가장 늦은 시각.
  */
 export function mergeDone(done: readonly FeedbackDoneWhen[]): FeedbackDoneWhen[] {
   const out = new Map<string, FeedbackDoneWhen>()
@@ -28,7 +28,7 @@ export function mergeDone(done: readonly FeedbackDoneWhen[]): FeedbackDoneWhen[]
     const was = out.get(d.text)
     if (!was) { out.set(d.text, d); continue }
     const app = [was.app, d.app].filter((x): x is string => !!x).sort().at(-1)
-    out.set(d.text, { text: d.text, ...((was.pr || d.pr) && { pr: true as const }), ...(app && { app }) })
+    out.set(d.text, { text: d.text, ...((was.pr || d.pr) && { pr: true as const }), ...(app && { app }), ...((was.user || d.user) && { user: true as const }) })
   }
   return [...out.values()]
 }
@@ -41,7 +41,7 @@ export function readSpec(r: Record<string, unknown>): FeedbackSpec {
       const s = d && text(d.text)
       if (!d || !s) return []
       const app = d.app != null && LOCAL_AT.test(String(d.app)) ? String(d.app) : undefined
-      return [{ text: s, ...(d.pr === true && { pr: true as const }), ...(app && { app }) }]
+      return [{ text: s, ...(d.pr === true && { pr: true as const }), ...(app && { app }), ...(d.user === true && { user: true as const }) }]
     })
     : []
   const scope = isRec(r.scope) ? { change: uniq(lines(r.scope.change)), keep: uniq(lines(r.scope.keep)) } : undefined
@@ -55,15 +55,15 @@ export function readSpec(r: Record<string, unknown>): FeedbackSpec {
   }
 }
 
-/** 에이전트가 보내는 완료 조건 한 줄: app은 시각, 또는 true(앱이 지금 시각을 적는다. 시간대를 틀리게 적지 않게) */
-export interface DoneWhenIn { text: string; pr?: boolean; app?: string | boolean }
+/** 에이전트가 보내는 완료 조건 한 줄: app은 시각, 또는 true(앱이 지금 시각을 적는다. 시간대를 틀리게 적지 않게). user = 사용자가 앱에서 볼 조건 */
+export interface DoneWhenIn { text: string; pr?: boolean; app?: string | boolean; user?: boolean }
 export interface SpecIn { done_when?: DoneWhenIn[]; scope?: FeedbackScope; target?: string; verify?: string }
 
 /** 보낸 명세 칸을 처리 기록에 적을 모양으로 (보내지 않은 칸은 빠진다) */
 export function specToWrite(a: SpecIn, now = new Date()): FeedbackSpec {
   return {
     ...(a.done_when && {
-      done_when: a.done_when.map((d) => ({ text: d.text.trim(), ...(d.pr && { pr: true as const }), ...(d.app && { app: d.app === true ? stamp('t', now) : String(d.app) }) })),
+      done_when: a.done_when.map((d) => ({ text: d.text.trim(), ...(d.pr && { pr: true as const }), ...(d.app && { app: d.app === true ? stamp('t', now) : String(d.app) }), ...(d.user && { user: true as const }) })),
     }),
     ...(a.scope && { scope: { change: a.scope.change.map((x) => x.trim()).filter(Boolean), keep: a.scope.keep.map((x) => x.trim()).filter(Boolean) } }),
     ...(a.target?.trim() && { target: a.target.trim() }),
@@ -78,12 +78,17 @@ export const pickSpec = (b: SpecIn): SpecIn => ({
 
 /**
  * 새 처리(새 판)를 적을 때 그 전 판의 명세를 잇는다 (새로 보낸 칸이 앞선다). 이어받는 완료 조건의 통과 표시(pr · app)는 언제나 떼고 글만 잇는다:
- * 지난 판의 확인은 새 판의 확인이 아니다. 표시를 이어 가려면 state 없이 명세만 보낸다 (검토 12/2)
+ * 지난 판의 확인은 새 판의 확인이 아니다. 표시를 이어 가려면 state 없이 명세만 보낸다 (검토 12/2).
+ * user(「내가 확인」)는 통과 표시가 아니라 누가 볼 조건인지라 잇는다 (12/28)
  */
 export function carrySpec(raw: Record<string, unknown> | undefined, sent: FeedbackSpec): FeedbackSpec {
   const old = raw ? readSpec(raw) : {}
-  const done = sent.done_when ?? old.done_when?.map((d) => ({ text: d.text }))
+  const done = sent.done_when ?? old.done_when?.map((d) => ({ text: d.text, ...(d.user && { user: true as const }) }))
   return { ...old, ...sent, ...(done && { done_when: done }) }
+}
+/** 새 판에서 통과 표시(pr · app)가 떨어진 완료 조건 수 (12/28): 전에는 말없이 떨어져 7/8이 0/8이 된 것을 에이전트가 몰랐다 */
+export function droppedMarks(old: readonly FeedbackDoneWhen[] | undefined, next: readonly FeedbackDoneWhen[] | undefined): number {
+  return (old ?? []).filter((o) => (o.pr || o.app) && next?.some((d) => d.text === o.text && !d.pr && !d.app)).length
 }
 
 /**

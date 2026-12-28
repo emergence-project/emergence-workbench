@@ -124,6 +124,19 @@ describe('조각의 대화', () => {
     expect(wakes).not.toHaveBeenCalled()
   })
 
+  it('도는 독립 검토는 대화 파일에 적지 않는다: 앱이 다시 켜지면 맡긴 명세가 다시 부른다 (12/28)', async () => {
+    const id = await open()
+    await state(id, 'idle')
+    let free = (_: string) => {}
+    try {
+      runner.side = () => new Promise<string>((r) => { free = r })
+      await chats.entrust.review(id)
+      expect(chats.entrust.reviewed(id)).toMatchObject({ running: true })
+      expect(JSON.parse(fs.readFileSync(path.join(dir, 'chats', `${id}.json`), 'utf8'))).not.toHaveProperty('review')
+      await vi.waitFor(() => { free('[]'); expect(chats.entrust.reviewed(id)).toMatchObject({ running: false }) })
+    } finally { runner.side = async () => answers.shift() ?? '[]' }
+  })
+
   it('검토의 두 번째 물음 앞에서도 돈을 본다: 그사이 과금될 수 있게 됐으면 묻지 않고 실패로 남긴다', async () => {
     const id = await open()
     await state(id, 'idle')

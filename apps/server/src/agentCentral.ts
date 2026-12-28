@@ -39,7 +39,7 @@ import { clip } from './agentPolicy.js'
 import { answerHead, type ReviewDoubt } from './agentCentralReview.js'
 import { unseenNames } from './specMerge.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
-import { keepWakes, loudWakes, restoreWakes, wakeTextOf, wakesOf, stacks, type Wake, type WakeState } from './agentCentralWake.js'
+import { keepWakes, loudWakes, restoreWakes, reviewsOf, wakeTextOf, wakesOf, stacks, type Wake, type WakeState } from './agentCentralWake.js'
 import { findStalled, passedSig, STALLED_KEY, stalledText } from './stalledWork.js'
 import { compactions, freshDraft } from './centralFresh.js'
 import { helpStatus } from './centralHelp.js'
@@ -365,7 +365,7 @@ export class CentralChats extends TalkChats {
   protected override riskHeld(c: Stored, risk: MergeRisk): void {
     // log = 걸린 파일 없이 목록만 읽지 못함 (다른 글로 알린다, agentCentralWake.ts)
     const unread = unreadOnly(risk)
-    this.note(c.id, { kind: 'risk', text: `#${risk.number}${unread ? '' : `: ${riskFilesLine(risk)}`}`, ...(unread && { log: 'unread' }) }, `risk:${c.id}:${unread ? 'unread:' : ''}${risk.head}`)
+    this.note(c.id, { kind: 'risk', text: `#${risk.number}${unread ? '' : `: ${riskFilesLine(risk)}`}`, head: risk.head, ...(unread && { log: 'unread' }) }, `risk:${c.id}:${unread ? 'unread:' : ''}${risk.head}`)
     if (!unread) this.stallTold(c)
   }
   /** 저절로 합치기가 잇달아 실패했다 (mergeStuck.ts, 12/27): 같은 PR의 같은 까닭은 부르는 쪽이 한 번만 부른다 */
@@ -522,7 +522,8 @@ export class CentralChats extends TalkChats {
     this.touch(k)
     this.closingKid = id
     try { this.archive(id, true) } finally { this.closingKid = undefined }
-    this.w().events.delete(id)
+    const w = this.w(), left = reviewsOf(w.events.get(id)) // 아직 보지 못한 깊은 검토의 결과는 닫아도 알린다 (12/28)
+    if (left.length) w.events.set(id, left); else w.events.delete(id)
     this.saveWakes()
     return kidOf(this.must(id))
   }

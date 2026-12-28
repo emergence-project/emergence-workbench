@@ -1,10 +1,14 @@
 /** 대화를 바꾸지 않고 읽는 것 (agentChats.ts에서 나눔): 목록 · 하나 · 앱 밖에서 이어 보기 · 일하는 대화 · 다시 시작이 기다릴 대화 */
 import fs from 'node:fs'
 import type { Chat, ChatRow, QueueWhy, WorkState } from '@rw/core/contract/agentChats'
+import { canShelve, chatBusy, type ChatHeld } from './chatShelf.js'
 import { accountEnv } from './claudeAccounts.js'
 import { inList } from './agentChatsList.js'
+import { olderFile } from './agentChatOlder.js'
+import { packFile } from './agentTidy.js'
 import { interruptedCommands } from './agentInterrupted.js'
-import { LIVE, rowOf, wireOf } from './agentChatsBase.js'
+import { readJsonKeepingCorrupt } from './fsutil.js'
+import { LIVE, rowOf, wireOf, type Stored } from './agentChatsBase.js'
 import { AgentChatsRun } from './agentChatsRun.js'
 
 export abstract class AgentChatsView extends AgentChatsRun {
@@ -51,6 +55,35 @@ export abstract class AgentChatsView extends AgentChatsRun {
 
   work(): WorkState {
     return { chats: [...this.chats.values()].filter((c) => LIVE.has(c.state)).map((c) => ({ id: c.id, rid: c.rid, title: c.title, state: c.state, scope: c.scope, claims: c.claims })) }
+  }
+
+  // ---------- 저장 공간 정리 (명세 93, storageTidy.ts) ----------
+
+  /** 지워도 되는지의 조건은 chatShelf.ts에 있다 (고위험 목록). 여기서는 대화 줄 밖의 것만 알려 준다 */
+  private heldOf(c: Stored): ChatHeld { return { session: this.sessions.has(c.id), queued: this.queue.some((q) => q.id === c.id) } }
+  /** 휴지통으로 보내도 되는 대화와 그 파일들 */
+  shelved(): { id: string; title: string; files: string[] }[] {
+    return [...this.chats.values()].filter((c) => canShelve(c, this.heldOf(c))).map((c) => ({ id: c.id, title: c.title, files: [this.fileOf(c.id), packFile(this.deps.dir, c.id), olderFile(this.deps.dir, c.id)].filter((f) => fs.existsSync(f)) }))
+  }
+  /** 목록에서 뺀다 (파일은 부르는 쪽이 옮긴다). 돌려준 함수는 다시 넣는다. 그 사이 쓰게 된 대화면 없음 */
+  unlist(id: string): (() => void) | undefined {
+    const c = this.chats.get(id)
+    if (!c || !canShelve(c, this.heldOf(c))) return undefined
+    this.chats.delete(id)
+    return () => { if (!this.chats.has(id)) this.chats.set(id, c) }
+  }
+  /** 되살린 파일의 대화를 목록에 다시 넣는다. 보관하며 압축한 대화의 파일만 받는다 */
+  takeBack(id: string): boolean {
+    if (this.chats.has(id)) return false
+    const c = readJsonKeepingCorrupt<Stored>(this.fileOf(id))
+    if (!c || c.id !== id || !c.archived || !c.packed) return false
+    this.chats.set(id, c)
+    this.deps.notify(rowOf(c))
+    return true
+  }
+  /** 에이전트가 열려 있거나 도는 대화들의 작업 폴더 (그 꾸러미는 쓰는 중이다) */
+  busyFolders(): string[] {
+    return [...new Set([...this.chats.values()].filter((c) => chatBusy(c, this.heldOf(c))).map((c) => this.cwdOf(c)))]
   }
 
   /**

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { buildExportMainTex, buildSettingTex, type Author, type LatexTemplate } from '@rw/core'
 import { hashOf } from './fsutil.js'
+import { holdWhile } from './inUse.js'
 import { isCompletePdf, runLatexmk, type Engine } from './latex.js'
 import { placeTemplateFiles, templateFilePath } from './latexFiles.js'
 import { t as tx } from './i18n.js'
@@ -69,5 +70,5 @@ export function templatePreview(configDir: string, t: LatexTemplate, engine: Eng
     return { ok: true, pdf }
   })().finally(() => running.delete(dir))
   running.set(dir, job)
-  return job
+  return holdWhile(dir, job)
 }
