@@ -14,6 +14,9 @@ export function agentTrouble(k: { id: AgentKind; installed: boolean; login?: boo
   return k.login === false ? (k.id === 'gemini' ? 'key' : 'login') : undefined
 }
 
+/** 답하지 못한 글에서 읽은 까닭: Gemini는 터미널의 옛 구글 로그인 파일만 있어도 로그인한 것으로 보여, 실제로는 키가 없다는 답이 온다 (12/28) */
+export const answerTrouble = (a: AgentKind, error: string): AgentTrouble | undefined => (a === 'gemini' && /API[ _]?(key|키)/i.test(error) ? 'key' : undefined)
+
 export const TROUBLE_NAME: Record<AgentTrouble, string> = { install: t('설치 안 됨', 'Not installed'), login: t('로그인 안 됨', 'Not signed in'), key: t('키 없음', 'No key'), connect: t('연결 실패', 'Could not connect') }
 
 /** Gemini를 까는 명령만 「권한」의 에이전트 자세히에 있고, 나머지는 계정 화면에서 고친다 */
