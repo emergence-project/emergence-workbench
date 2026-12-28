@@ -406,7 +406,7 @@ export abstract class AgentChatsBase {
       const c = this.chats.get(q.id)
       if (c && !this.unlimited(c) && !this.canStart(false)) continue
       this.queue.splice(this.queue.indexOf(q), 1)
-      if (c) { delete c.turn; this.launch(c, q.prompt, q.images); n++ }
+      if (c) { this.launchQueued(c, q); n++ }
     }
     for (; this.queue.length && this.canStart(); n++) this.next()
     return n
@@ -433,6 +433,23 @@ export abstract class AgentChatsBase {
       return
     }
     this.launch(c, prompt, images)
+  }
+
+  /**
+   * 줄 선 차례를 시작한다. 기다리는 동안 더 보낸 말도 이 차례에 함께 넘긴다 (12/28): 남겨 두면 대화가 도는데도 첫 차례가 끝날 때까지 「다음에 보냄」에 묶이고,
+   * 도는 동안 보낸 말까지 그 뒤에 줄 선다. 제 차례의 답을 받아야 하는 것(명령 · 기록 글 · 「수정 검토」의 댓글)은 섞지 않는다
+   */
+  private launchQueued(c: Stored, q: { prompt: string; images?: ImageIn[] }): void {
+    delete c.turn
+    const pending = c.pending ?? [], said = c.items.flatMap((it) => (it.kind === 'user' ? [it] : []))
+    const own = !!said.filter((it) => !it.queued).at(-1)?.comment || !!c.originAsks?.some((a) => q.prompt.includes(a.prompt))
+    const note = said.filter((it) => it.queued).findIndex((it) => it.comment) // 줄 선 줄과 pending은 같은 순서다 (unqueue)
+    const upTo = own ? 0 : note < 0 ? pending.length : note
+    if (!upTo) { this.launch(c, q.prompt, q.images); return }
+    const n = turnOf([q, ...pending.slice(0, upTo)])
+    c.pending = [...n.rest, ...pending.slice(upTo)]
+    showQueued(c, c.pending.length)
+    this.launch(c, n.prompt, n.images)
   }
 
   /** 차례를 띄운다. run 안에서 잡지 못한 오류로 서버가 꺼지지 않게, 그 대화만 오류로 끝낸다 (12/26) */
@@ -492,7 +509,7 @@ export abstract class AgentChatsBase {
     const next = this.queue.shift()
     if (next) {
       const n = this.chats.get(next.id)
-      if (n) { delete n.turn; this.launch(n, next.prompt, next.images) }
+      if (n) this.launchQueued(n, next)
     }
   }
 

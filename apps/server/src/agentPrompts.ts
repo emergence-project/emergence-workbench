@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { Attach, Chat, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
-import { APP_RID, CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
+import { APP_RID, CENTRAL_RID, CHAT_IMAGES_MAX, DEBATE_RID } from '@rw/core/contract/agentChats'
 import { alwaysAskBrief, LIBRARY_RID } from '@rw/core'
 import { APP_CHECKS, APP_MERGE, APP_SUBMIT, APP_SYNC, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
@@ -260,11 +260,15 @@ export const CC_COMMAND = /^\/(compact|context)(\s|$)/
 /** apart = 명령처럼 홀로 한 차례: 기록에 단 글. 그 차례의 답이 그 기록에 달린다 (agentOriginAsks.ts) */
 type Queued = { prompt: string; images?: ImageIn[]; typed?: true; apart?: true }
 
-/** 줄 선 지시 가운데 이번 차례에 함께 넘길 앞쪽: 명령과 apart는 홀로 한 차례, 그 앞의 지시들은 함께. rest = 그 차례가 끝난 뒤에 넘길 것 */
+/**
+ * 줄 선 지시 가운데 이번 차례에 함께 넘길 앞쪽: 명령과 apart는 홀로 한 차례, 그 앞의 지시들은 함께. rest = 그 차례가 끝난 뒤에 넘길 것.
+ * 한 차례의 그림은 CHAT_IMAGES_MAX장까지라, 넘치게 하는 지시부터는 다음 차례로 (그림을 버리지 않는다, 12/28)
+ */
 export function turnOf(queued: readonly Queued[]): { prompt: string; images: ImageIn[]; typed: boolean; rest: Queued[] } {
-  const i = queued.findIndex((p) => p.apart || CC_COMMAND.test(p.prompt.trim()))
+  let pics = 0
+  const i = queued.findIndex((p) => p.apart || CC_COMMAND.test(p.prompt.trim()) || (pics += p.images?.length ?? 0) > CHAT_IMAGES_MAX)
   const now = i < 0 ? [...queued] : queued.slice(0, Math.max(1, i))
-  return { prompt: now.map((p) => p.prompt).join('\n\n'), images: now.flatMap((p) => p.images ?? []).slice(0, 4), typed: now.some((p) => p.typed), rest: queued.slice(now.length) }
+  return { prompt: now.map((p) => p.prompt).join('\n\n'), images: now.flatMap((p) => p.images ?? []).slice(0, CHAT_IMAGES_MAX), typed: now.some((p) => p.typed), rest: queued.slice(now.length) }
 }
 
 /** Codex · Gemini는 이 명령을 모른다: 보내지 않고 입력란에 까닭을 돌려준다 (입력란이 보낸 말만, routes/agentChats.ts) */
