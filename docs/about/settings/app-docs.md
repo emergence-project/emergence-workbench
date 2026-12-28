@@ -11,8 +11,8 @@ goal:
   ko: 사용자는 앱의 목표 · 명세 · 지침 · 기준 · 소개 · 작업 기록을 한 화면에서 찾아 읽고, 어떤 글이 자기 승인을 기다리는지 알고, 그 자리에서 고치고 승인하고 답한다.
   en: The user finds and reads the app's goals, specs, guides, standards, About and work notes on one screen, knows which of them wait for approval, and edits, approves and answers there.
 summary:
-  ko: 앱을 만드는 글을 레일의 「앱 문서」 한 화면에서 봅니다. 글은 GitHub의 main에서 받은 것이고, 아직 합치지 않은 명세 · 목표의 초안도 함께 보입니다. 사용자가 고치거나 승인하거나 답하면 앱이 PR로 올립니다. 관리자 앱이 아니면 앱 소개만 보입니다.
-  en: Shows the documents the app is built from on one screen, App docs on the rail. The documents come from main on GitHub, together with drafts of specs and goals that are not merged yet. When the user edits, approves or answers, the app opens a pull request. An app that is not the admin app shows only the About.
+  ko: 앱을 만드는 글을 레일의 「앱 문서」 한 화면에서 봅니다. 글은 GitHub의 main에서 받은 것이고, 아직 합치지 않은 명세 · 목표의 초안도 함께 보입니다. 사용자가 고치거나 승인하거나 답하면 앱이 PR로 올립니다. 관리자 앱이 아니면 앱 소개와, 앱을 쓰는 대화의 지침만 보입니다.
+  en: Shows the documents the app is built from on one screen, App docs on the rail. The documents come from main on GitHub, together with drafts of specs and goals that are not merged yet. When the user edits, approves or answers, the app opens a pull request. An app that is not the admin app shows only the About and the guides of the conversations that use the app.
 code:
   - apps/web/src/appdocs/*.ts
   - apps/web/src/appdocs/*.tsx
@@ -51,7 +51,7 @@ code:
 - 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 홈의 ⚙ 관리나 설정으로 들어갑니다.
 - **왼쪽 목록**은 문서 홈 · 개발 현황과 두 묶음입니다: 「잠긴 글」(목표 · 결정 기록 · 에이전트 지침)과 「에이전트가 고치는 글」(명세 · 기준 · 앱 소개 · 작업 기록). 글이 늘어도 줄은 늘지 않습니다. 머리줄의 단추로 「모든 파일」을 고르면 main의 파일 전체가 나무로 보입니다. 아직 합치지 않은 변경이 있는 글과 폴더에는 점이 붙고, 그동안 글 머리에는 파일의 경로가 보입니다.
   - 문서 홈 바로 아래의 「피드백」 줄은 레일의 「피드백」과 같은 [피드백 화면](#/about/feedback/overview)을 이 목록과 함께 엽니다. 줄의 수는 레일의 피드백 수와 같고, 문서 홈과 레일 「앱 문서」의 수에는 더하지 않습니다. 관리자 앱이 아니어도 이 줄이 있습니다.
-  - 맨 아래 「라이브러리」 묶음은 공유 라이브러리의 운영 문서입니다. [라이브러리 관리](#/about/settings/library-admin)와 같은 목록이고, 관리자 앱이 아니어도 있습니다. 이 글의 정본은 GitHub의 main이 아니라 라이브러리의 파일입니다. 연필로 고치면 PR 없이 그 파일이 바뀝니다(12/28).
+  - 「에이전트 지침」을 열면 「환경」 다음에 「라이브러리」 묶음이 있습니다(12/28에 맨 아래에서 옮김). 공유 라이브러리의 운영 문서이고, [라이브러리 관리](#/about/settings/library-admin)와 같은 목록입니다. 에이전트 지침은 「잠긴 글」이지만 이 문서들은 잠겨 있지 않아, 묶음 이름 옆에 「바로 수정」이라고 적습니다. 이 글의 정본은 GitHub의 main이 아니라 라이브러리의 파일입니다. 연필로 고치면 PR 없이 그 파일이 바뀝니다(12/28).
   - 소개 글의 「확인 전」 수는 사용자의 차례가 아니어서 왼쪽 목록에 적지 않고, 「앱 소개」 화면의 머리줄과 상자에만 보입니다.
 - **문서 홈**은 사용자의 차례를 「승인할 글」 · 「막힌 PR」 · 「정할 것」 · 「확인할 것」 · 「다시 볼 명세」 · 「내가 할 일」로 나눠 모읍니다. 레일 · 왼쪽 목록 · 알림 종 · 폰의 관리 › 「앱 문서」 줄은 같은 목록(`docTurns`)에서 셉니다. 레일의 수는 문서 홈의 수와 같습니다. 내 차례가 없으면 레일에는 수가 없습니다. 결정을 기다리는 규칙과 실험은 왼쪽 「앱 소개」 줄과 알림 종에서 셉니다.
   - 「정할 것」은 물음마다 한 줄이고, 누르면 그 글의 물음을 모두 한 화면에 보이며 누른 물음을 펼칩니다. 물음은 한 번에 하나만 펼칩니다. 선택지에는 글에 적힌 장점 · 단점 · 영향이 보입니다. 선택지가 셋 이상이거나 여럿을 고르는 물음이면 마지막에 고른 것의 장점 · 단점 · 영향만 보입니다.
@@ -157,6 +157,8 @@ code:
   - 모든 조건이 확인을 지나고 열린 PR이 없으면 앱이 「완료」로 보입니다. 완료한 명세의 「다시 열기」에서 모자란 조건을 고르면 그 확인을 지우고 「진행 중」으로 돌아옵니다. `archive/`에 있는 글은 꺼냅니다.
   - 근거 줄의 PR 번호와 파일은 링크입니다.
 - **에이전트 지침**은 환경 넷마다 에이전트가 실제로 받는 글과, 규칙 · 스킬 · 디자인 원칙 · 배포와 관리, 지침을 다루는 법을 보입니다([지침이 전달되는 길](#/about/agents/agent-guides)). 화면마다 주소가 하나입니다(`#/docs/guides/<환경 · 묶음 · locks>`).
+  - 첫 화면의 「내 규칙」은 사용자가 바로 고치는 공통 규칙과 프로젝트 규칙이고, 그 아래에 라이브러리의 문서가 있습니다(12/28). 누르면 고치는 화면이 열립니다. 환경 화면에서도 사용자의 글에는 줄에 「수정」이 있습니다.
+  - 관리자 앱이 아니면 환경 둘(중앙, 프로젝트 · 라이브러리)과 「내 규칙」 · 「라이브러리」만 보입니다. 앱에 든 글은 읽기만 하고, 줄에 그렇게 적습니다. 앱 개발의 글(앱 개발 환경 둘 · 양식 · 규칙 · 스킬 등)은 보이지 않고, 그 주소는 지침을 설명하는 소개의 글을 엽니다.
   - 소개에 같은 글이 있던 규칙과 스킬(머리말 `source:`)은 지침 글 하나로만 보입니다. 그 소개 글의 결정은 지침 글의 끝에 잇고, 옛 소개 주소는 그 글로 엽니다. 이 글들은 승인해야 바뀌므로 「확인 전」으로 세지 않습니다.
 - **맡은 에이전트**는 열린 PR 설명의 `명세:` 줄에서 읽습니다. 앱 안 대화는 이름으로 보이고 누르면 그 대화가 열립니다. 앱 밖 에이전트는 「앱 밖」으로 보입니다. 바뀐 파일이 없는 초안 PR도 「진행 중」으로 셉니다.
   - 맡은 이가 없는 승인한 명세에는 「에이전트에게 맡기기」가 있고, 사흘 멈춘 명세에만 「이어받기」가 있습니다. 명세에 조각이 적혀 있으면 PR이 없는 조각을 맡기고, 그런 조각이 둘 이상이면 고릅니다(처음 것이 기본). 다른 조각에 열린 PR이 있어도 남은 조각은 맡길 수 있습니다. 조각을 적지 않은 PR이 있으면 명세 전체를 맡은 것으로 봅니다. 누가 맡았는지 모르면(GitHub에 닿지 않을 때) 둘 다 보이지 않습니다.
@@ -188,7 +190,7 @@ code:
 ### 지킬 것
 - 글의 정본은 GitHub의 main입니다. 작업 폴더의 고치는 중인 글은 초안으로만 보입니다.
 - 왼쪽 목록 · 영역 · 묶음은 `docs/about/index.yaml` 한 곳에서 읽습니다. 화면 코드에 이름을 적지 않습니다.
-- 관리자 앱이 아니면 앱 문서의 글은 앱 소개만 보입니다.
+- 관리자 앱이 아니면 앱 문서의 글은 앱 소개와, 앱을 쓰는 대화(중앙 · 프로젝트 · 라이브러리)의 지침만 보입니다. 앱 개발의 글은 보이지 않습니다.
 - 다른 계정의 PR에서 온 글은 본문을 보이지 않고 세지 않습니다.
 - 저장 · 승인 · 답 · 확인 · 다시 열기 · 되돌리기는 화면의 사용자만 합니다. 에이전트의 요청은 거절합니다.
 - PR 하나는 고친 글만 바꿉니다. 고치지 않은 줄과 머리말은 그대로 둡니다.
@@ -239,7 +241,7 @@ code:
 - App docs opens from App docs low on the rail and from the App docs row in Settings › About the app. On the phone it opens from Manage behind ⚙ on Home, or through Settings.
 - **The left list** holds Docs home, Development status and two groups: Locked (Goals, Decisions, Agent guides) and Agents edit (Specs, Standards, About this app, Work notes). More documents do not add rows. The header button All files shows every file of main as a tree. Files and folders with a change that is not merged yet have a dot, and meanwhile the document header shows the file path.
   - The Feedback row right under Docs home opens the same [Feedback screen](#/about/feedback/overview) as Feedback on the rail, together with this list. Its number equals the feedback number on the rail and is not added to Docs home or to App docs on the rail. An app that is not the admin app has this row too.
-  - The Library group at the bottom holds the operating documents of the shared library. It is the same list as in [Library settings](#/about/settings/library-admin), and an app that is not the admin app has it too. The source of truth of these documents is the file in the library, not main on GitHub. Editing with the pencil changes that file without a pull request (12/28).
+  - Opening Agent guides shows a Library group after Environments (moved from the bottom of the list on 12/28). It holds the operating documents of the shared library and is the same list as in [Library settings](#/about/settings/library-admin). Agent guides is under Locked, but these documents are not locked, so the group name has "Edit directly" beside it. The source of truth of these documents is the file in the library, not main on GitHub. Editing with the pencil changes that file without a pull request (12/28).
   - The number of About texts not reviewed is not the user's turn, so the left list does not show it. It shows only in the header and the boxes of About this app.
 - **Docs home** gathers what waits for the user in six groups: To approve, Stuck pull requests, To decide, To check, Specs to look at again and My to-dos. The rail, the left list, the notice bell and the App docs row in Manage on the phone count from the same list (`docTurns`). The number on the rail equals the number on Docs home. With nothing waiting, the rail shows no number. Rules and experiments that wait for a decision are counted on the About row on the left and in the notice bell.
   - To decide has one row per question. A click shows all questions of that document on one page, with the clicked one open. Only one question is open at a time. Options show the pros, cons and effect written in the document. With three or more options, or when several can be picked, only the option picked last shows them.
@@ -343,6 +345,8 @@ code:
   - When every condition has passed and no pull request is open, the app shows the spec as Done. Open again on a finished spec asks which conditions fall short, removes their checks and returns it to In progress. A document in `archive/` is taken out.
   - Pull request numbers and files on evidence lines are links.
 - **Agent guides** shows the texts agents really receive in each of four environments, then the rules, skills, design principles, release and administration, and how the guides are handled ([How guidance reaches agents](#/about/agents/agent-guides)). Each screen has one address (`#/docs/guides/<environment, bundle or locks>`).
+  - My rules on the first screen holds the common rules and the project rules, which the user edits directly, and the library documents follow below it (12/28). A click opens the screen that edits them. On an environment screen, the user's own texts also have Edit on their row.
+  - An app that is not the admin app shows only two environments (Central, and Projects and library), My rules and Library. Texts that come with the app are read only, and their rows say so. The texts for app development (its two environments, forms, rules, skills and so on) are not shown, and their addresses open the About section that explains the guidance.
   - A rule or skill that the About also carried (front matter `source:`) shows once, as the guide. The decisions of that About section follow at the end of the guide, and its old About address opens the guide. These texts change only with approval, so they are not counted as not reviewed.
 - **The agent in charge** is read from the `명세:` line in the description of an open PR. A conversation in the app shows by name, and a click opens it. An agent outside the app shows as "Outside the app". A draft PR with no changed files also counts as In progress.
   - An approved spec that nobody holds has "Give to an agent". Only a spec stalled for three days has "Take over". When the spec lists parts, the button gives a part that has no pull request, and the user picks when two or more are left (the first is the default). Parts that are left can be given while another part has an open pull request. A pull request that names no part counts as holding the whole spec. When the app does not know who holds it (GitHub cannot be reached), neither shows.
@@ -374,7 +378,7 @@ code:
 ### Keep
 - The source of truth is main on GitHub. Text being edited in a work folder shows only as a draft.
 - The left list, areas and bundles are read from one place, `docs/about/index.yaml`. Screen code holds no names.
-- Of the documents, an app that is not the admin app shows only the About.
+- Of the documents, an app that is not the admin app shows only the About and the guides of the conversations that use the app (Central, projects and the library). It does not show the texts for app development.
 - Text from another account's PR is not shown and not counted.
 - Only the user on the screen saves, approves, answers, checks, opens again and undoes. Requests from agents are refused.
 - One pull request changes only the edited document. Other lines and the front matter stay as they are.

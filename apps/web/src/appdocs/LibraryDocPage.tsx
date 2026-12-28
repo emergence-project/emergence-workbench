@@ -14,6 +14,7 @@ import { usePhone } from '../phoneLayout'
 import { qk } from '../queries'
 import { href } from '../router'
 import { Reading } from './DocView'
+import { GUIDES_TAB } from './model'
 import { docText } from './text'
 
 const OPTS = { href: () => undefined, image: () => undefined }
@@ -30,7 +31,7 @@ export function LibraryDocPage({ file: asked, onSaved }: { file?: string; onSave
     <main className="stage full" data-ui="라이브러리 운영 문서">
       <section className="pane file-tab">
         <PaneHead className="about-tools" ui="머리줄">
-          <span className="crumb">{t('라이브러리', 'Library')} / <b>{file ?? title}</b></span>
+          <span className="crumb"><TextButton href={href({ page: 'docs', view: GUIDES_TAB })}>{t('에이전트 지침', 'Agent guides')}</TextButton> / {t('라이브러리', 'Library')} / <b>{file ?? title}</b></span>
           {!phone && text && <span className="ad-acts"><IconButton data-ui="운영 문서 수정" className="tip-wrap tip-end" data-tip={t('수정 · 저장하면 라이브러리의 이 파일이 바뀝니다', 'Edit · saving changes this file in the library')} aria-label={t('수정', 'Edit')} onClick={edit}>{Icon.pencil}</IconButton></span>}
         </PaneHead>
         <div className="scroll">

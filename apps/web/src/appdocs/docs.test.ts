@@ -10,7 +10,7 @@ import { ABOUT_INDEX } from '../about/pages'
 import { ABOUT_PARTS } from '../aboutContent'
 import { ABOUT_MD, GUIDE_OF } from '../about/md'
 import { aboutPlaceOf } from '../about/places'
-import { guidePageOf, guideRoute, guideSubs } from '../agentGuideNames'
+import { guidePageOf, guideRoute, guideShown, guideSubs } from '../agentGuideNames'
 import { href, parseRoute } from '../router'
 import { renderObsidian } from '../ObsidianMarkdown'
 import { conditionItem } from './DocView'
@@ -104,9 +104,11 @@ describe('앱 문서의 탭과 상자 (명세 133 PR 2a)', () => {
       expect(placeOfRoute(model, model.routeOf(p)!), p).toMatchObject({ tab: 'guides', row: 'forms' })
     }
   })
-  it('C3 관리자 앱이 아니면 앱 소개만 보인다', () => {
+  it('C3 관리자 앱이 아니면 앱 소개와, 앱을 쓰는 대화의 지침만 보인다 (12/28)', () => {
     const m = docsModel({ list: { ...list, source: 'bundle', admin: false, locks: null, docs: [] }, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko', moved: GUIDE_OF })
-    expect(m.tabs.map((x) => x.id)).toEqual(['about'])
+    expect(m.tabs.map((x) => [x.id, x.locked])).toEqual([['guides', false], ['about', false]])
+    expect(m.groups('guides')).toEqual([])
+    for (const id of ['central', 'project', 'app', 'outside', 'forms', 'rules', 'skills', 'manage', 'locks']) expect(guideShown(guidePageOf(id)!, false), id).toBe(id === 'central' || id === 'project')
     // 그때는 다른 탭이 맡던 소개의 글도 앱 소개에 남는다
     const shown = m.aboutGroups.flatMap((g) => g.pages).flatMap((p) => p.docs.map((d) => d.card.path))
     const lead = new Set(m.tabPages('about').map((x) => x.part.id))
