@@ -129,6 +129,8 @@ export const DEFAULT_SCREENS = [
   ['knowledge-edit', '#/library/t/planargraph', '개념노트 편집기', '고치기'],
   // 노트 옮기기 (12/28 안 B): ⋯ › 「옮기기…」에서 업무 프로젝트를 고른 모습. 다른 프로젝트에 있는 링크를 고칠 노트와 함께 옮기는 것이 보여야 한다
   ['knowledge-move', '#/library/t/planargraph', '[data-ui="옮기면 바뀌는 것"] .mv-place', ['[data-ui="개념노트"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"]:has(:text-matches("센서|sensor", "i"))']],
+  // 반대로 연구노트를 지식 라이브러리로 (12/28): 맨 위 「지금 → 옮긴 뒤」가 두 방향 모두 읽혀야 한다
+  ['note-move', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="옮기면 바뀌는 것"] .mv-sec', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"][data-ui-item="s:"]']],
   // 아직 없는 개념노트 (11/30 결정 2 B): 예제 Discharging method가 링크한 [[Planar map coloring]]. 제목 · 「아직 없는 노트」 · 가리키는 곳 · 만들기 · 비슷한 노트 (다크는 --theme dark로)
   ['knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],
   // 개념노트 정보 칸 (11/30 문서 정보 칸 한 양식): 기본정보와 개념노트만의 절(다크), 연필을 켜 확인 고르기 · 잠그기가 열린 모습. 앞 화면(knowledge-edit)의 편집기가 남지 않게 다른 주소 뒤에
