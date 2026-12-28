@@ -108,9 +108,10 @@ describe('연구 대화의 도구 목록 (명세 136)', () => {
   })
 
   it('앱 밖 입구 · 토론 대화의 목록은 그대로다', async () => {
-    // 노트 옮기기는 옮긴 줄과 「되돌리기」가 남는 대화에만 있다 (12/28)
-    expect(await writes()).toEqual(NOTE_WRITES.filter((n) => n !== 'note_move').sort())
-    expect(await writes(undefined, undefined, '2026-12-25-debate')).toEqual([...NOTE_WRITES].sort())
+    // 노트 옮기기는 옮긴 줄과 「되돌리기」가 남는 연구 대화에만 있다 (12/28)
+    const rest = NOTE_WRITES.filter((n) => n !== 'note_move').sort()
+    expect(await writes()).toEqual(rest)
+    expect(await writes(undefined, undefined, '2026-12-25-debate')).toEqual(rest)
     for (const n of FLOW) { expect(await names()).toContain(n); expect(await names(undefined, undefined, '2026-12-25-debate')).toContain(n) }
   })
 

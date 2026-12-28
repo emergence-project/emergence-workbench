@@ -120,6 +120,8 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   // 설치된 플러그인만 도구와 안내를 낸다. 앱 서버 안의 대화는 이 컴퓨터의 설정을, 따로 뜬 입구(pnpm mcp)는 서버에 물은 것을 쓴다
   const plugins = opts.plugins ?? installedPlugins()
   const target = opts.baseUrl ? { url: opts.baseUrl, key: opts.key } : serverTarget()
+  /** 노트를 옮기는 도구를 받는 대화: 앱 안의 연구 대화만 (12/28, mcpNoteMove.ts) */
+  const moves = opts.appChat || opts.central || opts.debate ? undefined : opts.chat
   // 앱 안 대화 (12/4 D1): 사용자 원칙 · 그 대화 저장소의 규칙은 앱이 프롬프트에 넣었다 (agentGuide.ts)
   const inApp = opts.guided ?? !!(opts.appChat || opts.chat || opts.central)
   const base = target.url.replace(/\/$/, '')
@@ -138,7 +140,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     return r.ok ? json(shape(r.body as never)) : r.error
   }
   const server = new McpServer({ name: 'emergence-workbench', version: '0.1.0' }, {
-    instructions: instructionsFor(plugins, { ...opts, asked: !!opts.asked, chat: !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, confirms: !!opts.chat && !opts.appChat && !opts.central && !opts.asked, taskChat: !!opts.chat, appDocs: !!opts.appChat && !opts.otherApp && !opts.screen }),
+    instructions: instructionsFor(plugins, { ...opts, asked: !!opts.asked, chat: !!(opts.appChat || opts.chat || opts.central || opts.outside) && !opts.screen, inApp, confirms: !!opts.chat && !opts.appChat && !opts.central && !opts.asked, taskChat: !!opts.chat, moves: !!moves, appDocs: !!opts.appChat && !opts.otherApp && !opts.screen }),
   })
   const ro = { readOnlyHint: true, openWorldHint: false } as const
   const project = z.string().describe('Project id (from project_list)')
@@ -488,7 +490,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   }, async ({ project: rid, file, ...a }) => write({ kind: 'note', rid, file }, a))
 
   const { topics, setNoteTopics } = registerTopicTools(server, { project, read: (url) => get(base, f, url), write: (url, payload, method) => post(base, f, url, payload, method), w })
-  registerNoteMove(server, { project, w, write: (url, payload) => post(base, f, url, payload), agent: () => agentOf(server.server.getClientVersion()?.name), chat: opts.chat })
+  registerNoteMove(server, { project, w, write: (url, payload) => post(base, f, url, payload), agent: () => agentOf(server.server.getClientVersion()?.name), chat: moves })
   // 노트 만들기 (11/8 "친구도 에이전트에게 노트 제작을"): 빈 Markdown 노트를 만들고, 내용은 note_edit로 채워 수정 검토를 거친다
   server.registerTool('note_new', {
     title: 'Create note', annotations: w,
