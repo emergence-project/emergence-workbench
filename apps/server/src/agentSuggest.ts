@@ -148,14 +148,18 @@ export function holdHumanEdits(text: string, next: string, hold: Set<string> | n
 }
 
 type Span = Pick<Hunk, 'b0' | 'b1' | 'c0' | 'c1'>
-/** 새 문단만 넣는 곳은 승인할 때 자리를 찾을 수 있게 앞 문단(맨 앞이면 뒤 문단)과 묶는다. 묶어서 겹치거나 맞닿은 새 문단은 하나로 합친다 */
+/**
+ * 새 문단만 넣는 곳은 승인할 때 자리를 찾을 수 있게 앞 문단(맨 앞이면 뒤 문단)과 묶는다. 묶어서 겹치거나 맞닿은 새 문단은 하나로 합친다.
+ * 개념노트의 정보 조각은 파일에 없는 글이라 묶지 않는다: 묶으면 정보의 고침으로 읽혀 승인할 수 없다 (12/28)
+ */
 function anchored(hunks: Hunk[], base: string[], cur: string[]): Span[] {
   const out: Span[] = []
   for (const h of hunks) {
     const s: Span = { b0: h.b0, b1: h.b1, c0: h.c0, c1: h.c1 }, last = out[out.length - 1]
     if (h.b0 === h.b1) {
       if (last && last.b1 === h.b0 && last.c1 === h.c0) { last.c1 = h.c1; continue }
-      if (h.b0 > 0 && h.c0 > 0) { s.b0--; s.c0-- } else if (h.b1 < base.length && h.c1 < cur.length) { s.b1++; s.c1++ }
+      // 지금 글 쪽만 정보 조각이면 그 사이의 첫 문단이 지워진 것이다: 그 문단을 새 글로 바꾸는 제안이 된다
+      if (h.b0 > 0 && h.c0 > 0 && !isInfo(base[h.b0 - 1])) { s.b0--; if (!isInfo(cur[h.c0 - 1])) s.c0-- } else if (h.b1 < base.length && h.c1 < cur.length) { s.b1++; s.c1++ }
     }
     if (last && (s.b0 < last.b1 || s.c0 < last.c1)) { last.b1 = Math.max(last.b1, s.b1); last.c1 = Math.max(last.c1, s.c1) } else out.push(s)
   }

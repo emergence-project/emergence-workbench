@@ -190,6 +190,21 @@ export function chatLog(items: ChatItem[], foldEdits = false, live = true): { bl
   return { blocks, log }
 }
 
+/**
+ * 줄마다 바뀌지 않는 이름(React key). 순서 번호를 쓰면 앞줄이 잘리거나 묶일 때 요소가 다른 줄의 글로 바뀌어, 보던 줄을 지키지 못한다 (12/28, chatPlace.ts)
+ */
+export function blockKeys(blocks: Block[], log: LogEntry[]): string[] {
+  const used = new Map<string, number>()
+  let last = ''
+  return blocks.map((b) => {
+    const at = b.kind === 'proc' ? log[b.from - 1]?.at : b.kind === 'stopped' ? b.notices[0]?.at : b.kind === 'edits' ? last : b.item.at
+    const name = `${b.kind === 'one' ? b.item.kind : b.kind} ${at ?? ''}`
+    const n = used.get(name) ?? 0
+    used.set(name, n + 1)
+    return (last = n ? `${name} ${n}` : name)
+  })
+}
+
 /** 답 말풍선의 원문 Markdown (복사 단추가 옮기는 글) */
 export const answerText = (b: Extract<Block, { kind: 'answer' }>) => b.texts.map((x) => x.text.trim()).join('\n\n')
 

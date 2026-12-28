@@ -220,6 +220,92 @@ await caseOf('chat-shown-after-hidden',async (page) => {
   assert((await where(page)).left < 2, 'A conversation drawn while hidden started at the top')
 })
 
+// 12/28 피드백 「새 글이 오면 이상한 위치여서 최신으로를 눌러야 한다」: 이미 만진 대화에서 자리를 잃던 경우들
+/** 서버의 대화를 items로 바꾸고 화면이 다시 받게 한다 (창이 다시 앞에 올 때처럼) */
+async function serve(page, next, extra = {}) {
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await page.route((u) => u.pathname === `/api/agent-chats/${encodeURIComponent(id)}`, async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const res = await route.fetch(), body = await res.json()
+    return route.fulfill({ response: res, json: { ...body, chat: { ...body.chat, state: 'idle', updated: at(200 + next.length), items: next, ...extra } } })
+  })
+  const got = page.waitForResponse((r) => new URL(r.url()).pathname === `/api/agent-chats/${encodeURIComponent(id)}`)
+  // 이벤트 하나로 대화를 다시 받게 한다: 같은 서버의 진짜 대화에 제목을 다시 적는다
+  await api.post(`/api/agent-chats/${id}/title`, { data: { title: `스크롤 사례 ${next.length} ${Date.now()}` } })
+  await got
+  await settle(page)
+}
+const more = (n) => ({ kind: 'text', at: at(100 + n), text: `새 답 ${n}\n\n${body(1)}` })
+/** 맨 아래에서 살짝 움직여, 앱이 처음 맞추는 때를 끝낸다 */
+const touchEnd = async (page) => {
+  await page.locator(LIST).hover()
+  await page.mouse.wheel(0, -400); await settle(page)
+  await page.mouse.wheel(0, 9000); await settle(page)
+  assert((await where(page)).left < 2, 'The wheel did not reach the end')
+}
+
+await caseOf('chat-end-stays-when-sizes-change', async (page) => {
+  await open(page); await touchEnd(page)
+  // 입력란이 커지거나 「작업 중」 줄이 생겨 칸이 줄어든다
+  await page.addStyleTag({ content: '.ac-compose { padding-top: 120px !important }' })
+  await settle(page)
+  assert((await where(page)).left < 2, 'The end was lost when the space for the lines became smaller')
+  // 마지막 답의 그림이 늦게 뜬다
+  await page.addStyleTag({ content: `${LIST} > li:last-child { padding-bottom: 300px }` })
+  await settle(page)
+  assert((await where(page)).left < 2, 'The end was lost when the last line grew')
+  await serve(page, [...items, more(1)])
+  assert.match(await page.locator(LIST).textContent(), /새 답 1/)
+  assert((await where(page)).left < 2, 'The new line was not followed')
+  assert.equal(await page.locator('[data-ui="최신으로"]').count(), 0, 'Latest shows at the end')
+})
+
+await caseOf('chat-end-follows-draft-not-opened-steps', async (page) => {
+  // 마지막 줄은 과정: 펼치면 길어진다
+  const steps = [...items, ...Array.from({ length: 40 }, (_, i) => ({ kind: i % 2 ? 'think' : 'step', at: at(90), tool: 'Bash', summary: `명령 ${i}`, text: '생각' }))]
+  await open(page); await touchEnd(page)
+  await serve(page, steps)
+  for (const n of [1, 30]) {
+    await serve(page, steps, { draft: '쓰는 중인 글 '.repeat(100 * n) })
+    assert((await where(page)).left < 2, 'The draft being written was not followed')
+  }
+  await serve(page, steps)
+  const toggle = page.locator(`${LIST} [data-ui="과정 표시"]`).last()
+  const top = async () => Math.round((await toggle.boundingBox()).y)
+  const before = await top()
+  await toggle.click()
+  await settle(page)
+  assert(Math.abs(await top() - before) < 2, 'Opening the steps at the end moved the line that was pressed')
+  await page.locator('[data-ui="최신으로"]').waitFor()
+})
+
+await caseOf('chat-end-stays-after-hidden', async (page) => {
+  await open(page); await touchEnd(page)
+  await page.evaluate(() => { const s = document.createElement('style'); s.id = 'hide'; s.textContent = '.ac-chat { display: none !important }'; document.head.append(s) })
+  await settle(page)
+  await serve(page, [...items, more(1), more(2)])
+  await page.evaluate(() => document.getElementById('hide')?.remove())
+  await settle(page)
+  assert((await where(page)).left < 2, 'A conversation that got new lines while hidden came back somewhere else')
+})
+
+await caseOf('chat-keeps-line-when-lines-cut-or-folded', async (page) => {
+  await open(page)
+  await page.locator(LIST).hover()
+  await page.mouse.wheel(0, -5000); await settle(page)
+  const read = await where(page)
+  // 긴 대화는 새 줄이 오면 앞줄이 잘린다 (마지막 400줄만 둔다)
+  await serve(page, [...items.slice(6), more(1), more(2)])
+  let now = await where(page)
+  assert.deepEqual([now.line, now.off], [read.line, read.off], 'Another line came up when the first lines were cut')
+  // 차례가 끝나 답이 말풍선으로 묶인다
+  await serve(page, [...items.slice(6).flatMap((x) => (x.kind === 'text' ? [x, { kind: 'result', at: x.at, ok: true, turns: 1 }] : [x])), more(1), more(2)])
+  now = await where(page)
+  assert.equal(now.line, read.line, 'Another line came up when the turn was folded')
+  assert(Math.abs(now.off - read.off) < 40, `The line moved ${now.off - read.off}px when the turn was folded`)
+  await page.locator('[data-ui="최신으로"]').waitFor()
+})
+
 await api.post(`/api/agent-chats/${id}/stop`, { data: {} }).catch(() => {})
 await api.dispose()
 process.exit(failed ? 1 : 0)

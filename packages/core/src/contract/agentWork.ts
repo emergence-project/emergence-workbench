@@ -60,7 +60,8 @@ const WorkSaidKept = z.object({ at: z.string(), text: z.string() })
 /**
  * 작업 하나. brief = 요청 요약, now = 지금 하는 일, change = 바꿀 것, done = 완료 조건, areas = 건드릴 영역, place = 둔 곳(브랜치 · 폴더).
  * checked = 에이전트가 이 작업을 마지막으로 확인한 때, seen = 그때 원본(spec · task)의 지문 (그 뒤에 원본이 바뀌었는지 견준다),
- * chats = 맡은 대화 (title은 이을 때의 이름: 그 대화를 지운 뒤에도 무엇이었는지 보이게)
+ * chats = 맡은 대화 (title은 이을 때의 이름: 그 대화를 지운 뒤에도 무엇이었는지 보이게),
+ * told = 맡은 대화가 모두 끝난 뒤에 에이전트가 단계나 지금을 적어 열어 둔 때의 표시 (서버 endedMark. 지금 표시와 같으면 다시 알리지 않는다)
  */
 export const WorkItem = z.object({
   id: z.string(),
@@ -77,8 +78,9 @@ export const WorkItem = z.object({
   chats: z.array(z.object({ id: z.string(), title: z.string() })).optional(),
   checked: z.string(),
   seen: z.object({ spec: z.string().optional(), task: z.string().optional() }).optional(),
+  told: z.string().optional(),
 })
-export type WorkItem = z.infer<typeof WorkItem>
+export type WorkItem= z.infer<typeof WorkItem>
 
 /**
  * 대화 기록의 work 칸. since = 이 대화에서 작업 설명을 쓰기 시작한 때 (그 전의 말은 세지 않는다),

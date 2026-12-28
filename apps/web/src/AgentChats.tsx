@@ -20,7 +20,7 @@ import { ChatLinksBody, useChatLinks } from './RelatedLinks'
 import { ChatRecords, useChatRecords } from './ChatRecords'
 import { ChatBasic, ChatUsage, ChatViewRail, usePaneTab } from './AgentChatInfo'
 import { KidChanges, WorkSheetButton, WorkTab } from './AgentSidePanes'
-import { chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
+import { blockKeys, chatLog, isAgentStep, ProcLine, type Step } from './WorkLog'
 import { ChatWorking } from './ChatWorking'
 import { chatFold } from './talkFold'
 import { OlderToggle, PastHead } from './OlderToggle'
@@ -49,7 +49,7 @@ import { DebatePanel, DebateStrip, debateComposer } from './Debate'
 import { APP_HINT, ChatQuoteMenu, Composer, CUSTOM_NAME, sideQuestion, TRUST_NAME, type Fill, type Settings } from './ChatComposer'
 import { useKeepClaim } from './ChatQuote'
 import { settingsOf, trustOf } from './chatTrust'
-export { isLive, stateName, waitLine, USER_WAIT, ChatStateMark, Delta, costName, useChatList, chatTitles, useChat, useProjects, projectName, chatGroupName, rank, ChatLine, useBulkChats, notifyOn, setNotifyOn, notifyPermission, inDesktopWindow, askNotify, notifyWhy, useAgentNotify, AgentRailCount } from './AgentChatParts'
+export { isLive, stateName, waitLine, USER_WAIT, ChatStateMark, Delta, costName, useChatList, chatTitles, useChat, useProjects, projectName, rank, ChatLine, useBulkChats, notifyOn, setNotifyOn, notifyPermission, inDesktopWindow, askNotify, notifyWhy, useAgentNotify, AgentRailCount } from './AgentChatParts'
 import { isLive, useChatList, useChat, useProjects, ChatLine, askNotify } from './AgentChatParts'
 import { TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatItems'
 import { AnswerView } from './AgentAnswer'
@@ -136,9 +136,10 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
     if (!chat || !items) return null
     const { blocks, log } = chatLog(items, chat.rid === APP_RID, isLive(chat.state))
     const onChanges = onPane ? () => act.current.changes?.() : undefined
-    return { ...chatFold(blocks), lines: blocks.map((b, i) => b.kind === 'proc' ? <ProcLine key={i} from={b.from} to={b.to} log={log} />
-      : b.kind === 'answer' ? <AnswerView key={i} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} onChanges={onChanges} /> : b.kind === 'edits' ? <li key={i}><TurnThread chat={chat} work={b} onChanges={onChanges} /></li>
-      : b.kind === 'stopped' ? <StoppedView key={i} chat={chat} b={b} log={log} onChanges={onChanges} /> : <Fragment key={i}>
+    const keys = blockKeys(blocks, log)
+    return { ...chatFold(blocks), lines: blocks.map((b, i) => b.kind === 'proc' ? <ProcLine key={keys[i]} from={b.from} to={b.to} log={log} />
+      : b.kind === 'answer' ? <AnswerView key={keys[i]} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} onChanges={onChanges} /> : b.kind === 'edits' ? <li key={keys[i]}><TurnThread chat={chat} work={b} onChanges={onChanges} /></li>
+      : b.kind === 'stopped' ? <StoppedView key={keys[i]} chat={chat} b={b} log={log} onChanges={onChanges} /> : <Fragment key={keys[i]}>
         <ItemView chat={chat} it={b.item} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} docked={!chat.machine} onError={setFail} onChanges={onChanges} onRewind={(p) => act.current.rewind(p)} onPass={(text) => setFill({ text, n: Date.now() })} />
         {b.item.kind === 'user' && b.item.task && <HandedCard rid={chat.rid} task={b.item.task} />}
       </Fragment>) }

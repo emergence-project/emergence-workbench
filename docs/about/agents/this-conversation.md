@@ -17,6 +17,7 @@ code:
   - apps/web/src/AgentChatCi.tsx
   - apps/web/src/RelatedLinks.tsx
   - apps/web/src/ChatRecords.tsx
+  - apps/web/src/ChatOrigin.tsx
   - apps/server/src/agentCi.ts
   - apps/web/src/AgentChatContext.tsx
   - apps/web/src/chatContext.ts
@@ -33,7 +34,7 @@ code:
   - packages/core/src/turn-cost.ts
 ---
 <!-- ko -->
-- 중요한 것부터 **기본정보**(담당 영역 · 종류 · 상태 · 맡은 명세 · PR · CI · 받는 지침 · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더 · 링크) · 참가와 권한(이 대화의 권한, 중앙은 방 사람과 권한, 토론은 토론 설정) · 사용 중인 파일 · 하위 에이전트 · **모델 · 컨텍스트**(아래) 차례입니다(11/30). 좁은 패널에서는 대화 머리의 ⓘ가 기본정보를 펼칩니다.
+- 중요한 것부터 **기본정보**(담당 영역 · 종류 · 연 곳 · 상태 · 맡은 명세 · PR · CI · 받는 지침 · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더 · 링크) · 참가와 권한(이 대화의 권한, 중앙은 방 사람과 권한, 토론은 토론 설정) · 사용 중인 파일 · 하위 에이전트 · **모델 · 컨텍스트**(아래) 차례입니다(11/30). 좁은 패널에서는 대화 머리의 ⓘ가 기본정보를 펼칩니다.
 - **링크 패널**(12/28): 연구 프로젝트의 대화에서는 레일에 사슬 단추가 있습니다. 누르면 맡은 작업 · 고친 노트 · 건넨 작업물이 링크로 모입니다. 줄의 오른쪽 끝은 고치거나 건넨 때, 작업은 상태입니다. 누르면 그것이 가운데에 열리고 이 대화는 오른쪽 사이드바에 남습니다. 묶음마다 다섯 개까지 보입니다. 읽기만 한 노트와 개념노트는 고친 파일로 적히지 않아 보이지 않습니다. 앱 고치기 · 지식 · 중앙 · 토론 대화에는 이 패널이 없습니다.
 - **기록 패널**(12/28): 연구 프로젝트와 지식의 대화에서는 레일에 말풍선 단추가 있습니다. 이 대화의 기록을 [노트와 같은 카드](#/about/common/record-cards)로 보입니다.
   - 위부터 **남긴 기록**(이 대화의 에이전트가 쓴 것. 내 차례가 먼저, 다섯 개까지 보이고 나머지는 「n개 더 보기」), **맡은 기록**(기록의 질문 · 지시에서 시작한 대화면 그 기록), 접힌 「완료한 기록」입니다.
@@ -41,9 +42,15 @@ code:
   - 단추의 주황 수는 이 대화의 기록 가운데 내 차례인 것입니다.
   - 어느 대화가 썼는지 적히지 않은 예전 기록은 남긴 기록에 보이지 않습니다.
 - **기록에서 온 말**(12/28): 기록 카드에서 쓴 말은 대화에서 말풍선 위에 「기록에서 · 시각」이 붙습니다. 대화 입력란에 바로 쓴 말의 답은 기록에 달리지 않습니다.
-- **종류**(12/28): 기록에서 시작한 대화는 「기록의 질문 · 노트 이름」으로 보이고, 노트 이름을 누르면 그 기록이 있는 곳이 열립니다.
+- **종류**(12/28): 무슨 대화인지입니다. 피드백 처리 · 피드백 검수 · 독립 검산 · 증명 검토 · 뜻 점검 · 프로젝트의 주 대화 · 프로젝트 대화 · 지식 대화 · 앱 수정 대화 · 중앙 · 토론 가운데 하나입니다.
+- **연 곳**(12/28): 이 대화를 처음 연 곳 하나입니다. 기호와 이름을 보이고, 종류와 때는 마우스를 올리면 보입니다. 누르면 그곳이 열립니다.
+  - 피드백에서 시작했으면 그 피드백의 글입니다. 중앙이 맡긴 피드백 대화도 피드백만 보입니다. 기록의 질문 · 지시에서 시작했으면 그 기록의 글입니다.
+  - 중앙이 열었으면 「중앙 대화」, 프로젝트의 주 대화가 열었으면 그 대화의 제목입니다.
+  - 앱이 저절로 열었으면 「맡긴 명세」의 그 명세나 「에이전트 제안」입니다. 갈 곳이 없으면 「앱이 엶」입니다. 앱 문서가 저절로 여는 확인 대화(승인 전 견줌 · 완료 확인)는 아직 적지 않아 줄이 없습니다.
+  - 사용자가 화면에서 열었으면 「직접 엶」이고 링크가 없습니다.
+  - 연 쪽은 12/28부터 저장합니다. 그 전의 대화는 피드백 · 기록 · 중앙 · 주 대화처럼 이미 적혀 있던 것만 보이고, 모르면 줄이 없습니다. 중앙과 토론, 다른 컴퓨터에서 이어 온 대화에도 모르면 없습니다.
 - **링크 복사**(12/28): 기본정보 맨 아래 「링크」 줄의 복사 단추와 대화 머리줄 ⋯ 메뉴의 「링크 복사」가 이 대화의 링크를 복사합니다. [대화 입력란](#/about/agents/chat-input)에 붙이면 대화 제목이 이름인 링크가 되고, 글만 받는 곳에는 주소가 들어갑니다. 그 주소는 이 앱에 연결된 브라우저에서만 열립니다. 다른 컴퓨터의 대화는 ⋯ 메뉴가 없어 기본정보에서 복사합니다.
-- **담당 영역**(12/1): 에이전트가 고칠 수 있는 곳입니다. 연구 프로젝트면 왼쪽 레일과 같은 머리글자 정사각형(같은 색)과 프로젝트 이름(누르면 그 프로젝트 개요), 함께 고르게 한 프로젝트가 있으면 그것도 나란히, 주제 · 노트 범위면 그 이름이 붙습니다. 지식 라이브러리면 레일의 지식 아이콘과 「지식 라이브러리」, 앱 고치기면 「이 앱의 저장소」(다른 앱이면 그 앱 이름)입니다. 아래 옅은 줄이 읽기만 하는 곳입니다: 「다른 프로젝트와 개념노트는 읽기만」, 지식 라이브러리는 「개념노트를 고칩니다 · 연구 프로젝트는 읽기만」, 주제 · 노트 범위는 「노트는 이 범위만, 코드는 이 프로젝트 안에서 · 다른 프로젝트와 개념노트는 읽기만」, 앱 고치기는 「작업 폴더에서만 고칩니다 · 연구 프로젝트는 읽기만」. 서버가 막는 범위(고칠 수 있는 프로젝트 = 이 대화의 프로젝트와 함께 고른 프로젝트, 주제 · 노트면 그 폴더)와 같은 말입니다. 중앙 · 토론은 참가와 권한 패널이 따로 있어 이 줄이 없습니다. 종류 줄은 직접 연 대화 · 기록의 질문 · 지시 · 중앙만 적습니다(프로젝트와 범위는 담당 영역으로 옮김). 넓은 에이전트 화면의 대화 머리줄에도 제목 앞에 대화 줄과 같은 표지가 있습니다(12/8. 좁은 패널은 패널 머리줄 앞의 표시로 봅니다).
+- **담당 영역**(12/1): 에이전트가 고칠 수 있는 곳입니다. 연구 프로젝트면 왼쪽 레일과 같은 머리글자 정사각형(같은 색)과 프로젝트 이름(누르면 그 프로젝트 개요), 함께 고르게 한 프로젝트가 있으면 그것도 나란히, 주제 · 노트 범위면 그 이름이 붙습니다. 지식 라이브러리면 레일의 지식 아이콘과 「지식 라이브러리」, 앱 고치기면 「이 앱의 저장소」(다른 앱이면 그 앱 이름)입니다. 아래 옅은 줄이 읽기만 하는 곳입니다: 「다른 프로젝트와 개념노트는 읽기만」, 지식 라이브러리는 「개념노트를 고칩니다 · 연구 프로젝트는 읽기만」, 주제 · 노트 범위는 「노트는 이 범위만, 코드는 이 프로젝트 안에서 · 다른 프로젝트와 개념노트는 읽기만」, 앱 고치기는 「작업 폴더에서만 고칩니다 · 연구 프로젝트는 읽기만」. 서버가 막는 범위(고칠 수 있는 프로젝트 = 이 대화의 프로젝트와 함께 고른 프로젝트, 주제 · 노트면 그 폴더)와 같은 말입니다. 중앙 · 토론은 참가와 권한 패널이 따로 있어 이 줄이 없습니다. 프로젝트 이름과 범위는 여기에만 적고 종류 줄에는 적지 않습니다. 넓은 에이전트 화면의 대화 머리줄에도 제목 앞에 대화 줄과 같은 표지가 있습니다(12/8. 좁은 패널은 패널 머리줄 앞의 표시로 봅니다).
 - **값 옆 바깥 단추**(11/30 안 A): PR 번호를 누르거나 그 옆 상자 밖 화살표(「GitHub에서 열기」)를 누르면 브라우저에서 PR이 열립니다. 작업 폴더 옆에는 열린 폴더(「Finder에서 보기」, 그 폴더를 Finder에서 고른 채로)와 `>_`(「터미널에서 이어 하기」)가 있습니다. 터미널에서 이어 하기는 맥 터미널 앱을 새 창으로 열어 그 폴더로 가서, 그 대화의 Claude Code 세션을 `claude --resume <세션>`으로 잇습니다(더한 Claude 계정의 대화면 그 계정 폴더로). 값이 있는 단추만 보입니다.
   - Finder · 터미널 단추는 이 컴퓨터에서 연 화면, 이 컴퓨터의 대화에만 있습니다(폰 · 다른 기기의 화면, 다른 컴퓨터의 대화에는 없음). 터미널은 맥에서만, Claude 대화만, 첫 차례가 끝나 세션이 생긴 뒤에, 대화가 일하는 중이 아닐 때 됩니다. 안 되면 까닭이 알림으로 뜹니다.
 - **CI**(12/23 피드백): PR을 올린 대화의 PR 아래 한 줄입니다. 「도는 중 · 4분」(마지막으로 올린 때부터) · 「통과」 · 「실패」와 떨어진 검사 이름(셋까지, 누르면 GitHub의 그 기록)입니다. 에이전트의 차례가 끝나도 바뀝니다. 앱은 CI가 도는 동안 1분마다 GitHub에 묻고, 끝난 CI는 PR이 열려 있는 동안 10분마다 다시 묻습니다. 그래서 GitHub에서 다시 돌린 검사와 늦게 걸린 검사도 줄에 들어옵니다. PR을 합치거나 닫으면 줄이 사라집니다. 올린 뒤 30분이 지나도 걸린 검사가 하나도 없으면 줄을 거두고 더 묻지 않습니다.
@@ -94,9 +101,6 @@ code:
   - 출처: #942
 - **모델 · 컨텍스트를 Claude Code의 컨텍스트 절처럼(시안 J 안 a) 쓴 양 / 압축 창, 항목별 막대와 목록, 지금 압축, 압축 기록으로 두고, 자동 압축 기준은 보기만 한다. 항목은 색으로 가르고(「색은 상태에만」의 예외), 말은 「요약」 대신 「압축」, Codex · Gemini는 아는 것(쓴 양 / 창)만 보인다.** (2026-12-02)
   - 출처: #984
-- **/compact · /context는 모든 Claude 대화에서 글 그대로 홀로 한 차례로 보내고(일하는 중이면 다음 차례), 모르는 에이전트에는 보내지 않고 입력란에 까닭을 보인다.** (2026-12-02)
-  - 까닭: 중앙에서 앱이 말 앞에 하위 대화 요약 · 안내를 붙여 /compact가 압축되지 않고 글로 갔습니다(피드백 19:24).
-  - 출처: #992
 - **넓은 에이전트 화면의 대화 머리줄 제목 앞에 대화 줄과 같은 대상 표지를 두고, 좁은 폭의 작업 현황 팝오버는 지금대로 둔다.** (2026-12-08)
   - 까닭: 오른쪽 패널에는 표시가 있었는데 넓은 화면 머리줄에만 없었습니다.
   - 출처: 사용자 결정, #938 · #916
@@ -112,9 +116,13 @@ code:
   - 까닭: 한 번에 복사하는 단추가 기본정보에 있고, 좁은 패널의 머리줄에는 단추가 이미 여럿이다. 머리줄의 복사 단추는 대화 내용을 복사하는 것으로 읽힐 수 있다.
   - 다시 볼 때: 사용자가 머리줄에서 링크를 자주 복사해 메뉴를 여는 것이 번거롭다고 할 때.
   - 출처: 12/28 피드백의 사용자 진행(시안 안 A)
+- **「종류」는 무슨 대화인지만 적고, 어디서 왔는지는 「연 곳」 줄에 기호와 이름으로 하나만 보인다.** (2026-12-28)
+  - 까닭: 한 줄에 섞으면 종류와 출처가 구분되지 않았습니다. 글로 종류와 때를 적는 안(A)과 두 줄 안(B)은 고르지 않았습니다.
+  - 다시 볼 때: 중앙이 맡긴 피드백 대화에서 중앙으로 가는 길을 자주 찾을 때. 전에 있던 「중앙의 하위 대화 ›」는 피드백 대화에서 빠졌습니다.
+  - 출처: 12/28 피드백의 사용자 결정(시안 카드 안 C)
 
 <!-- en -->
-- From the most important: **Basics** (works in · kind · state · its spec · PR · CI · guidance it receives · computer · account · started and last · work folder · link) · members and permissions (this conversation's, Central's room, a debate's settings) · claimed files · subagents · **Model · context** (below) (11/30). In a narrow panel the ⓘ in the conversation header opens the basics.
+- From the most important: **Basics** (works in · kind · opened from · state · its spec · PR · CI · guidance it receives · computer · account · started and last · work folder · link) · members and permissions (this conversation's, Central's room, a debate's settings) · claimed files · subagents · **Model · context** (below) (11/30). In a narrow panel the ⓘ in the conversation header opens the basics.
 - **Links panel** (12/28): in a conversation of a research project the rail has a chain button. It gathers, as links, the tasks this conversation works on, the notes it changed and the outputs it handed over. The right end of a row is when it was changed or handed over, or the state of a task. Clicking one opens it in the center and keeps this conversation in the right sidebar. Each group shows up to five. Notes it only read and concept notes are not recorded as changed files, so they do not show. App-fixing, knowledge, Central and debate conversations do not have this panel.
 - **Records panel** (12/28): in conversations of a research project and of knowledge the rail has a speech bubble button. It shows the records of this conversation on [the same cards as in a note](#/about/common/record-cards).
   - From the top: **Records it wrote** (by the agent of this conversation; your turn first, up to five and then "Show n more"), **Record it handles** (the record, when the conversation started from a record's question or instruction) and the folded "Done records".
@@ -122,9 +130,15 @@ code:
   - The orange number on the button counts the records of this conversation that are the user's turn.
   - Older records that do not say which conversation wrote them do not show under Records it wrote.
 - **Messages from a record** (12/28): a message written on a record card has "From a record · time" above its bubble in the conversation. The answer to a message typed straight into the conversation is not added to the record.
-- **Kind** (12/28): a conversation that started from a record shows "Record question · note name", and the note name opens the place of that record.
+- **Kind** (12/28): what conversation this is: feedback handling, feedback screening, independent check, proof review, meaning check, main conversation of the project, project conversation, knowledge conversation, app-fixing conversation, Central or debate.
+- **Opened from** (12/28): the one place this conversation was first opened from. It shows a symbol and a name; the kind and time are in the tooltip. Clicking opens that place.
+  - Started from feedback: the text of that feedback. A feedback conversation that Central handed out also shows only the feedback. Started from a record's question or instruction: the text of that record.
+  - Opened by Central: "Central conversation". Opened by a project's main conversation: the title of that conversation.
+  - Opened by the app on its own: the spec that was handed over, or "Agent proposals". With nowhere to go it says "Opened by the app". The checks App docs opens by itself (before approval, completion) are not recorded yet, so they have no line.
+  - Opened by the user on the screen: "Opened by you", without a link.
+  - Who opened it is stored since 12/28. An earlier conversation shows only what was already recorded (feedback, record, Central, main conversation), and has no line when it is not known. The same holds for Central, debates and conversations continued from another computer.
 - **Copy link** (12/28): the copy button in the "Link" row at the end of the basics, and "Copy link" in the ⋯ menu of the conversation header, copy the link of this conversation. Pasted into the [conversation input](#/about/agents/chat-input) it becomes a link named by the conversation title; a place that takes only text gets the address. That address opens only in a browser connected to this app. Another computer's conversation has no ⋯ menu, so copy it from the basics.
-- **Works in** (12/1): where the agent may make changes. For a research project it is the same initials square as on the left rail (same color) and the project name (click to open its overview), any projects chosen to change along with it beside it, and the topic or note name for a topic or note scope. For the knowledge library it is the rail's Knowledge icon and "Knowledge library"; for an app fix, "This app's repository" (or the other app's name). The faint line below says what is read-only: "Other projects and concept notes are read-only", for the library "Edits concept notes · research projects are read-only", for a topic or note scope "Notes only in this scope, code inside this project · other projects and concept notes are read-only", for an app fix "Edits only in its work folder · research projects are read-only". It says the same as the scope the server enforces (the changeable projects are this conversation's project and the ones chosen with it; a topic or note scope is that folder). Central and debates have their own members-and-permissions panel and no such row. The Kind row now only says Conversations you opened, Record questions and instructions, or Central (the project and scope moved to Works in). In the wide agent screen the conversation header also shows the same mark as the conversation row before the title (12/8; a narrow panel shows it before the panel header).
+- **Works in** (12/1): where the agent may make changes. For a research project it is the same initials square as on the left rail (same color) and the project name (click to open its overview), any projects chosen to change along with it beside it, and the topic or note name for a topic or note scope. For the knowledge library it is the rail's Knowledge icon and "Knowledge library"; for an app fix, "This app's repository" (or the other app's name). The faint line below says what is read-only: "Other projects and concept notes are read-only", for the library "Edits concept notes · research projects are read-only", for a topic or note scope "Notes only in this scope, code inside this project · other projects and concept notes are read-only", for an app fix "Edits only in its work folder · research projects are read-only". It says the same as the scope the server enforces (the changeable projects are this conversation's project and the ones chosen with it; a topic or note scope is that folder). Central and debates have their own members-and-permissions panel and no such row. The project name and scope are shown only here, not in the Kind row. In the wide agent screen the conversation header also shows the same mark as the conversation row before the title (12/8; a narrow panel shows it before the panel header).
 - **Outside buttons next to values** (11/30 option A): the PR number, or the arrow-out-of-a-box next to it ("Open on GitHub"), opens the PR in the browser. Next to the work folder are an open folder ("Show in Finder", selecting that folder in Finder) and `>_` ("Continue in Terminal"). Continue in Terminal opens a new window of the Mac Terminal app in that folder and resumes the conversation's Claude Code session with `claude --resume <session>` (for a conversation on an added Claude account, with that account's folder). Only buttons whose value exists are shown.
   - The Finder and Terminal buttons appear only in a window opened on this computer, for a conversation on this computer (not on a phone or another device, not for another computer's conversation). Terminal works only on a Mac, only for Claude conversations, once the first turn has made a session, and not while the conversation is working. If it cannot, a notice says why.
 - **CI** (12/23 feedback): one line under the PR of a conversation that opened one: "Running · 4 min" (since the last push), "Passed", or "Failed" with the names of the failed checks (up to three; click one to open its log on GitHub). It keeps changing after the agent's turn ends. The app asks GitHub once a minute while CI runs, and asks again about finished CI every 10 minutes while the PR is open. So a check that was run again on GitHub, or one that started late, also reaches the line. The line goes away when the PR is merged or closed. If no check at all has started 30 minutes after the push, the app removes the line and stops asking.
@@ -175,9 +189,6 @@ code:
   - Source: #942
 - **Model · context works like Claude Code's context section (mockup J option a): used / compaction window, a bar and list by category, Compact now and compaction history, with the auto-compact threshold shown only. Categories are told apart by color (an exception to "color only for state"), the words say "compact" instead of "summarize", and Codex and Gemini show only what they report (used / window).** (2026-12-02)
   - Source: #984
-- **/compact and /context go as they are, as a turn of their own, in every Claude conversation (the next turn if one is running), and agents that do not know them never get them: the input shows why.** (2026-12-02)
-  - Why: in Central the app put the sub-conversation digest and instructions in front, so /compact reached the agent as text and did not compact (feedback 19:24).
-  - Source: #992
 - **The wide agent screen's conversation header shows the same mark as the conversation row before the title, and the narrow-width work status popover stays as it is.** (2026-12-08)
   - Why: the right panel had the mark but the wide header did not.
   - Source: user decision, #938 · #916
@@ -193,3 +204,7 @@ code:
   - Why: the basics already have a one-click button, and the header of a narrow panel already holds several buttons. A copy button in the header could be read as copying the conversation's text.
   - Revisit when: the user copies links from the header often and finds opening the menu a bother.
   - Source: the user's go-ahead on 12/28 feedback (mockup option A)
+- **"Kind" says only what conversation it is; where it came from is one symbol and name in the "Opened from" row.** (2026-12-28)
+  - Why: mixed in one row, the kind and the source could not be told apart. Writing the kind and time as text (option A) and two lines (option B) were not chosen.
+  - Revisit when: the user often looks for the way to Central from a feedback conversation that Central handed out. The earlier "Central sub-conversation ›" link is gone from feedback conversations.
+  - Source: the user's decision on 12/28 feedback (mockup card, option C)

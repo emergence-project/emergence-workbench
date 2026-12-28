@@ -3,20 +3,17 @@ import { useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { isDoneRecord, LIBRARY_RID } from '@rw/core'
 import { commentsApi, type Chat, type RecordFile } from './api'
-import { chatGroupName } from './AgentChatParts'
 import { asking, askKey, useAskTick } from './Comments'
 import { t } from './i18n'
 import { openRecordBeside } from './openRecord'
 import { TextButton } from './parts/Button'
-import { useRecords } from './projectQueries'
 import { qk } from './queries'
 import { liveChat } from './recordChat'
 import { RecordTile } from './RecordColumns'
-import { recordTitleLabel } from './recordLabels'
 import { RecordList } from './RecordList'
 import { originState } from './recordOrigin'
 import { unsentReplies } from './RecordThread'
-import { flatRecords, recordKind, SIDE_KINDS, turnsIn, type RecordAt } from './recordsPanelHelpers'
+import { flatRecords, SIDE_KINDS, turnsIn, type RecordAt } from './recordsPanelHelpers'
 import { inProject } from './RelatedLinks'
 import { useRecordActions } from './useRecordActions'
 
@@ -95,14 +92,4 @@ function ChatRecordCard({ chat, r: { rid, file, c } }: { chat: Chat; r: ChatReco
   if (open) return <RecordList rid={rid} file={file} filter="전체" items={[c]} inChat={chat.id} showSource onGo={go} liftTurns="asked" onFold={() => setOpen(false)} />
   return <RecordTile rid={rid} r={{ file, c }} working={working} busy={quick.busy} onOpen={() => setOpen(true)} onGo={go}
     onDone={() => void quick.run(file.target, (w) => w.setState(file.target, c.id, isDoneRecord(c) ? '대기' : '끝냄', file.hash))} />
-}
-
-/** 기본정보의 「종류」: 기록에서 시작한 대화면 그 기록이 있는 곳. 누르면 대화를 옆에 두고 연다 */
-export function ChatOrigin({ chat }: { chat: Chat }) {
-  const record = chat.record
-  const file = useRecords(chat.rid, !!record).data?.files.find((f) => f.target === record?.target)
-  const c = file?.comments.find((x) => x.id === record?.id)
-  if (!record || !file || !c) return <>{chatGroupName(chat)}</>
-  const place = file.target === 'project' ? t('이 프로젝트', 'This project') : recordTitleLabel(file.title).replace(/^(노트 |Note: )/, '')
-  return <>{recordKind(c) === '지시' ? t('기록의 지시', 'Record instruction') : t('기록의 질문', 'Record question')} · <TextButton data-ui="대화가 시작된 기록" data-tip={t('이 대화가 맡은 기록이 있는 곳', 'Where the record this conversation handles is')} onClick={() => openRecordBeside(chat.rid, file, c.id, chat.id)}>{place}</TextButton></>
 }

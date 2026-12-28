@@ -194,7 +194,7 @@ export abstract class HandChats extends NextChats {
   private heir(c: Stored, agent: HandAgent, account: string): Stored {
     const p = this.permsFor(c, agent)
     const made = super.create({ rid: c.rid, text: c.title, title: c.title, agent, write: p.write, mode: p.mode, auto: p.auto, scope: { ...c.scope } },
-      { hold: true, ...(c.parent && { parent: c.parent }), ...(c.urgent && { urgent: true }), ...(c.feedback && { feedback: c.feedback }), ...(c.bundle && { bundle: c.bundle }) })
+      { hold: true, openedBy: c.openedBy ?? null, ...(c.parent && { parent: c.parent }), ...(c.urgent && { urgent: true }), ...(c.feedback && { feedback: c.feedback }), ...(c.bundle && { bundle: c.bundle }) })
     const r = this.must(made.id)
     if (c.titleBy) r.titleBy = c.titleBy; else delete r.titleBy
     if (c.modeBy) r.modeBy = c.modeBy // 설정이 좁아지면 앞 대화처럼 따라 좁아진다

@@ -525,6 +525,11 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-info-area { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--sp-2); }
 .ac-info-place { display: inline-flex; align-items: center; gap: var(--sp-1); min-width: 0; }
 .ac-info-sub { display: block; font-size: var(--fs-sm); }
+/* 연 곳 (12/28): 기호와 이름 한 줄. 긴 이름은 줄여 쓴다 */
+.ac-origin { display: inline-flex; align-items: center; gap: var(--sp-1); max-width: 100%; }
+.ac-origin-mark { flex: none; display: inline-flex; }
+.ac-origin-mark > svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.ac-origin-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ac-info-out > .a, .ac-info-out > .ac-file { min-width: 0; margin-right: var(--sp-1); }
 .ac-info-out .icon-btn { flex: none; }
 /* 중앙 새로 시작 (11/30): 모델 · 컨텍스트 막대 아래 「새로 시작」, 넘길 요약 창, 입력란 위 「길어졌어요」 띠(무채색 점) */
