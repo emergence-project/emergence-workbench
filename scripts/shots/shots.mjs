@@ -240,7 +240,7 @@ try {
       // review와 주소가 같아 주소만 바꾸면 화면이 그대로라, 새로 연다
       if (talk || name === 'review-more') await page.goto('about:blank')
       const why = name === 'review-side-concept' ? await seedConceptTalk(base, options.lang)
-        : await seedAgentEdits(base, rid, options.lang) ?? (talk ? await seedEditTalk(base, rid, options.lang) : null)
+        : await seedAgentEdits(base, rid, options.lang, undefined, { heading: true }) ?? (talk ? await seedEditTalk(base, rid, options.lang) : null)
       if (why) problems.push(`${name}: 예제 고침을 넣지 못함 (${why})`)
     }
     // 변경사항 (10/27): 이때만 예제를 git 저장소로 만든다 (맨 끝 두 화면)
