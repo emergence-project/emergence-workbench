@@ -3,8 +3,10 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
+import { recordAdd } from './recordMcpTestkit.js'
 import { makeRepo, tmp, useSampleApp } from './testkit.js'
 
+vi.mock('./agentMcpHttp.js', async (orig) => (await import('./recordMcpTestkit.js')).catchMcp(await orig()))
 useSampleApp()
 
 describe('기록의 질문 · 지시와 에이전트 대화', () => {
@@ -19,7 +21,10 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
       yield { type: 'result', ok: false, error: 'error_during_execution' }
       return
     }
-    if (input.write === 'notes') {
+    // 에이전트가 record_answer로 스스로 적는 차례
+    const self = /직접 적어[\s\S]*id (c-[\w-]+)/.exec(prompt)
+    if (self) await a.inject({ method: 'POST', url: `${R}/${self[1]}/answers`, payload: { by: 'claude', body: '스스로 적은 답' } })
+    if (input.write === 'notes' && !prompt.includes('메모를 남겨 줘') && !prompt.includes('you left in the records')) {
       const e = { project: rid, file: 'workbench/notes/a/note.md', old: 'x', new: 'y' }
       const d = await input.canUseTool('mcp__workbench__note_edit', e)
       if (d.allow) yield { type: 'tool', tool: 'mcp__workbench__note_edit', input: e }
@@ -100,6 +105,68 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
     await add('다른 질문', '질문')
     await vi.waitFor(async () => expect(seen.length).toBe(runs + 1))
     expect((await chats()).find((x) => x.id === c.id)!.state).toBe('stopped')
+  })
+
+  // 에이전트가 남긴 메모 · 질문에 단 글은 그것을 쓴 대화로 (12/28 피드백, recordOrigin.ts)
+  const reply = (id: string, text: string) => a.inject({ method: 'POST', url: `${R}/${id}/reply`, payload: { text } })
+  const left = async (chat: string | undefined, kind = '메모', text = '차수 5까지 확인함') =>
+    chat && !chat.includes('gone') ? recordAdd(chat, rid, { kind: kind as '메모' | '질문', text })
+      : (await a.inject({ method: 'POST', url: R, payload: { kind, title: '프로젝트', text, by: 'claude', ...(chat && { chat }) } })).json().entry.id as string
+  const origin = async () => {
+    const id = (await a.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid, text: '메모를 남겨 줘' } })).json().chat.id as string
+    await vi.waitFor(async () => expect((await chats()).find((x) => x.id === id)!.state).toBe('idle'))
+    return id
+  }
+  const items = async (id: string) => (await a.inject({ method: 'GET', url: `/api/agent-chats/${id}` })).json().chat.items as { kind: string; text?: string }[]
+
+  it('에이전트의 메모에 단 글은 메모를 쓴 대화가 답하고, 물은 메모에만 답이 달리며 종류와 상태는 그대로다', async () => {
+    const chat = await origin(), memo = await left(chat), other = await left(chat)
+    expect(await record(memo)).toMatchObject({ by: 'claude-code', chat })
+    const before = (await chats()).length
+    expect((await reply(memo, '차수 6은 어때?')).statusCode).toBe(200)
+    await vi.waitFor(async () => expect((await record(memo)).answers).toHaveLength(2))
+    const r = await record(memo)
+    expect(r).toMatchObject({ kind: '메모', answers: [{ by: '사용자', body: '차수 6은 어때?' }, { body: '결론: 첫 답' }] })
+    expect(r.state ?? null).toBeNull()
+    expect((await record(other)).answers).toHaveLength(0)
+    expect((await chats()).length).toBe(before)
+    expect((await items(chat)).some((x) => x.kind === 'user' && x.text?.includes('차수 6은 어때?'))).toBe(true)
+    // 그 뒤에 대화에서 따로 한 말은 메모에 적지 않는다
+    await vi.waitFor(async () => expect((await chats()).find((x) => x.id === chat)!.state).toBe('idle'))
+    await a.inject({ method: 'POST', url: `/api/agent-chats/${chat}/messages`, payload: { text: '다른 이야기' } })
+    await new Promise((x) => setTimeout(x, 150))
+    expect((await record(memo)).answers).toHaveLength(2)
+  })
+
+  it('에이전트가 record_answer로 적었으면 마지막 글을 또 적지 않는다', async () => {
+    const chat = await origin(), memo = await left(chat)
+    await a.inject({ method: 'POST', url: `${R}/${memo}/reply`, payload: { text: `직접 적어 줘 id ${memo}` } })
+    await vi.waitFor(async () => expect((await record(memo)).answers).toHaveLength(2))
+    await vi.waitFor(async () => expect((await chats()).find((x) => x.id === chat)!.state).toBe('idle'))
+    expect((await record(memo)).answers.at(-1).body).toBe('스스로 적은 답')
+  })
+
+  it('쓴 대화가 없는 메모는 메모의 글을 읽은 새 대화가 답하고, 이어 물으면 같은 대화가 답한다', async () => {
+    for (const chat of [undefined, '2026-01-01-gone0000']) {
+      const memo = await left(chat)
+      await reply(memo, '근거가 뭐야?')
+      await vi.waitFor(async () => expect((await record(memo)).answers).toHaveLength(2))
+      expect(await record(memo)).toMatchObject({ kind: '메모' })
+      expect(seen.at(-1)!.prompt).toContain('차수 5까지 확인함')
+      expect((await chats()).filter((x) => x.record?.id === memo)).toMatchObject([{ write: 'read' }])
+      await vi.waitFor(async () => expect((await chats()).find((x) => x.record?.id === memo)!.state).toBe('idle'))
+      await reply(memo, '더 설명해 줘')
+      await vi.waitFor(async () => expect((await record(memo)).answers).toHaveLength(4))
+      expect((await chats()).filter((x) => x.record?.id === memo)).toHaveLength(1)
+    }
+  })
+
+  it('에이전트가 물은 것에 답하면 물은 대화로 가고, 그 대화가 답하면 끝낸다. 쓴 대화가 없으면 예전처럼 기록에만 남는다', async () => {
+    const chat = await origin(), asked = await left(chat, '질문', '이 부호가 맞나요?'), alone = await left(undefined, '질문', '이 정의가 맞나요?')
+    await reply(asked, '맞아요'); await reply(alone, '맞아요')
+    await vi.waitFor(async () => expect((await record(asked)).answers).toHaveLength(2))
+    expect((await record(asked)).state).toBe('끝냄')
+    expect((await record(alone)).answers).toHaveLength(1)
   })
 })
 
