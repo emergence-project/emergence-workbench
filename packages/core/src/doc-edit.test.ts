@@ -51,7 +51,14 @@ describe('승인 칸', () => {
     expect(specApproval(after)).toMatchObject({ approved: true, date: day })
     expect(approvalCommit(after)).toBe(SHA.slice(0, 12))
     expect(changedAfterApproval(before, after)).toEqual([])
-    expect(lines(before, after).length).toBe(1)
+    // 바뀐 곳은 둘이다: 지운 머리말의 status 줄과 승인 줄
+    expect(docHunks(before, after)[0]).toMatchObject({ del: ['status: 승인 기다림'], add: [] })
+    expect(lines(before, after).length).toBe(2)
+  })
+  it('머리말에 status만 있던 글도 승인과 취소를 오갈 수 있다', () => {
+    const only = '---\nstatus: 승인 기다림\n---\n# 목표\n\n**승인.** 승인 전.\n', ok = approveDoc(only, words)
+    expect(ok.startsWith('# 목표\n')).toBe(true)
+    expect(cancelDoc(ok, day)!.startsWith('---\nstatus: 승인 기다림\n---\n# 목표\n')).toBe(true)
   })
   it('다시 승인하면 앞의 승인 말을 아래에 남긴다', () => {
     const again = approveDoc(spec('**승인.** 2026-12-20 사용자: 「승인」'), words)
