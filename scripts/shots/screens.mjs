@@ -408,6 +408,9 @@ export const DEFAULT_SCREENS = [
   ['agent-central-member-key', '#/agent/{central}', '답 못 한 까닭 고치기'],
   // 방장이 긴 물음으로 부른 참가자의 답 (12/28 피드백): 머리줄에서 물음만 줄고 이름 · 권한 · 모델은 겹치지 않는다 (shots.mjs가 중앙 응답에 답을 더함)
   ['agent-central-asked', '#/agent/{central}', '방장의 물음'],
+  // 라이브러리 대화의 입력란 위 띠 (12/28 피드백): 올리지 않은 커밋과 「올리기」, 합치지 못한 까닭과 「에이전트에게 맡기기」 (shots.mjs가 대화의 자리와 라이브러리 답을 가로챈다)
+  ['agent-library-push', '#/agent/{kidplan}', '라이브러리 올리기 띠'],
+  ['agent-library-untangle', '#/agent/{kidplan}', '에이전트에게 맡기기', '[data-ui="라이브러리 올리기 띠"] [data-ui="합치기"]'],
   // 컨텍스트 항목별 (12/2 사용자 결정, 시안 J 안 a): 끝난 Claude 대화의 「이 대화」 › 모델 · 컨텍스트, MCP 도구 펼침 (예제 실행기의 항목별 몫, shots.mjs가 내리고 펼침)
   ['agent-context', '#/agent/{done}', '컨텍스트 항목별', '+이 대화 칸 버튼'],
   // Codex 대화는 쓴 양 / 창과 막대 하나만 (ACP usage_update뿐). 같은 대화를 Codex 대화처럼 바꿔 찍는다 (shots.mjs)

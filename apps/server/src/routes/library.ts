@@ -15,7 +15,7 @@ import { createConcept, createPaper, findStudyAsset, libraryNoteFile, readLibrar
 import { WorkbenchError, ConflictError } from '../workbench.js'
 import { setProjectConcept } from '../projectConcepts.js'
 import { checkCitations, citedKeys } from '../libraryBib.js'
-import { mergeDiverged, mergeNotPushed, repoInfo, SyncError } from '../gitsync.js'
+import { leftUnpushed, mergeDiverged,mergeNotPushed, repoInfo, SyncError } from '../gitsync.js'
 import { gitUsable } from '../git.js'
 import { previewStart, startLibraryGit } from '../libraryGitStart.js'
 import { sameComputer } from '../hostGuard.js'
@@ -41,7 +41,9 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
     if (registry.librarySync === 'folder' || repo.state !== 'ok' || !repo.ahead) return { repo }
     if (repo.behind) return { repo, diverged: true }
     // 합친 뒤 올리지 못했으면 받을 것이 없어도 알린다: 같은 요청(merge)을 다시 보내면 올린다
-    return { repo, ...(await mergeNotPushed(lib) && { notPushed: true }) }
+    if (await mergeNotPushed(lib)) return { repo, notPushed: true }
+    // 셸로 만든 커밋은 앱이 올리지 않는다: 갈라지기 전에 알려 같은 요청으로 올리게 한다 (12/28 사용자 결정)
+    return { repo, ...(await leftUnpushed(lib) && { unpushed: true }) }
   }
   /** Git 줄의 「합치기」 (12/26): 라이브러리가 GitHub와 갈라져 저절로 받기가 멈췄을 때. 조건은 프로젝트의 「합치기」와 같다 (gitsync.ts mergeDiverged) */
   app.post('/api/library/repo/merge', replies(C.LibraryRepo), async (): Promise<C.LibraryRepo> => {

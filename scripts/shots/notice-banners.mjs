@@ -239,5 +239,35 @@ await caseOf('library-merge-reason', async (page) => {
   await page.screenshot({ path: `${out}/library-merge-reason.png` })
 })
 
+// 올리지 않은 커밋만 있어도 종이 알리고 Git 줄의 「올리기」로 올린다. 갈라진 것을 합치지 못하면 그 까닭을 에이전트에게 보낸다 (12/28)
+await caseOf('library-unpushed', async (page) => {
+  let ahead = 2, behind = 0
+  const line = '라이브러리에 GitHub에 올리지 않은 커밋이 있음', reason = '이 컴퓨터와 GitHub가 같은 파일을 고쳐 합치지 않았습니다: a.md'
+  const answer = () => ({ repo: { state: 'ok', branch: 'main', upstream: 'origin/main', remote: { name: 'origin', shown: 'github.com/example/library', web: null }, last: null, dirty: 0, untracked: 0, ahead, behind, fetchedAt: Date.now() }, ...(ahead && (behind ? { diverged: true } : { unpushed: true })) })
+  await page.route(`${base.origin}/api/library/repo`, (route) => route.fulfill({ json: answer() }))
+  await page.route(`${base.origin}/api/library/repo/merge`, (route) => { if (behind) return route.fulfill({ status: 409, json: { error: reason } }); ahead = 0; return route.fulfill({ json: answer() }) })
+  await page.goto(`${base.href}#/`)
+  const bell = page.locator('[data-ui="알림 종"]'), list = page.locator('[data-ui="알림 목록"]'), row = page.locator('[data-ui="라이브러리 갈라짐"]')
+  await bell.click()
+  await list.getByText(line).click()
+  await row.getByText('이 컴퓨터에만 있는 커밋').waitFor()
+  await page.locator('[data-ui="올리기"]').click()
+  await row.waitFor({ state: 'detached' })
+  await bell.click()
+  await list.getByText(line).waitFor({ state: 'detached' })
+
+  ahead = 2; behind = 1
+  let sent = { rid: '', text: '' }
+  await page.route(`${base.origin}/api/agent-chats`, (route) => { if (route.request().method() !== 'POST') return route.fallback(); sent = route.request().postDataJSON(); return route.fulfill({ status: 409, json: { error: '대화를 열지 못함' } }) })
+  await page.reload()
+  await page.locator('[data-ui="합치기"]').click()
+  await page.locator('[data-ui="에이전트에게 맡기기"]').click()
+  await page.getByText('대화를 열지 못함').waitFor()
+  assert.equal(sent.rid, '_library')
+  assert(sent.text.includes(reason), 'The agent did not get the reason')
+  await row.getByText(reason).waitFor()
+  await page.screenshot({ path: `${out}/library-hand-over.png` })
+})
+
 await browser.close()
 process.exit(failed ? 1 : 0)

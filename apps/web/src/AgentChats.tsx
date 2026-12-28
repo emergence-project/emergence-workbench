@@ -62,6 +62,7 @@ import { BesideContext } from './chatOpen'
 import { commentLine, useCommentSpot } from './commentSpot'
 import { ChatOpenHost } from './ChatOpenHost'
 import { LongBand, OldCentralBar } from './CentralFresh'
+import { LibraryPushBar } from './LibraryPushBar'
 import { AskDock } from './AgentAskDock'
 import { HandedCard } from './TaskHandOver'
 import { PlaceMark } from './PlaceMark'
@@ -231,6 +232,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
         <AskDock chat={chat} onError={setFail} />
         <QueuedBar chat={chat} onEdit={(f) => setFill({ ...f, n: Date.now() })} onError={setFail} />
         {(chat.rid === CENTRAL_RID || chat.main) && <LongBand chat={chat} />}
+        {chat.rid === LIBRARY_RID && <LibraryPushBar key={`library-${chat.id}`} chat={chat} />}
         {working}
         <Composer rid={chat.rid} keep={chat.id} upTo={{ chat: chat.id }} auto={auto} settings={settings} agentFixed onSettings={(s) => void change(s)} onSubmit={send} onStop={live ? () => void stop() : undefined}
           cloud={!!cloud} placeholder={placeholder} fail={fail} fill={fill} room={debateComposer(chat) ?? room} />

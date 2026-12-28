@@ -5,6 +5,7 @@ import path from 'node:path'
 import { git as gitAt, gitIdentityEnv, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
 import { occupant } from './pathOccupant.js'
+import { onlyOwnVersions, PathSyncError, publishHeadLocked } from './pathsync.js'
 import { withRepoLock } from './repoLock.js'
 import { syncCommands, syncChanges, workingChanges } from './gitSyncState.js'
 import type { RepoSync, RepoInfo } from '@rw/core/contract/research'
@@ -256,7 +257,16 @@ export const BEFORE_MERGE_REF = 'refs/workbench/before-merge'
 /** 「합치기」가 만든 커밋. 브랜치와 함께 바뀐다. 이 커밋이 GitHub에 없으면 합친 뒤 올리지 못한 것이다 */
 const MERGED_REF = 'refs/workbench/merged'
 
-/** 합친 것을 GitHub에 올리지 못한 채 남아 있는지 (12/26). 합치기와 상관없이 올리지 않은 커밋은 세지 않는다 */
+/** 이보다 오래 올라가지 않은 커밋이 있으면 알린다: 앱의 커밋은 만든 뒤 곧 올라가므로 그동안은 알리지 않는다 */
+const UNPUSHED_AFTER_S = 2 * 60
+
+/** 받을 것은 없고 이 컴퓨터에만 있는 커밋이 남아 있는지 (12/28 사용자 결정: 셸로 만든 커밋은 앱이 올리지 않는다) */
+export async function leftUnpushed(root: string): Promise<boolean> {
+  const times = (await git(root, 'log', '--format=%ct', '@{upstream}..HEAD').catch(() => '')).split('\n').filter(Boolean).map(Number)
+  return times.some((s) => Date.now() / 1000 - s > UNPUSHED_AFTER_S)
+}
+
+/** 합친 것을 GitHub에 올리지 못한 채 남아 있는지 (12/26). 합치기와 상관없이 올리지 않은 커밋은 leftUnpushed가 본다 */
 export async function mergeNotPushed(root: string): Promise<boolean> {
   const inside = (ref: string) => git(root, 'merge-base', '--is-ancestor', MERGED_REF, ref).then(() => true, () => false)
   return await inside('HEAD') && !await inside('@{upstream}')
@@ -277,8 +287,9 @@ const fileList = (files: string[]) => {
  * 그때는 커밋을 하나씩 옮기면 도중의 판끼리 부딪힐 수 있어, 옮기지 않고 합치기 커밋으로 잇는다.
  * 올리지 않은 합치기 커밋이 이미 있을 때도 합치기 커밋으로 잇는다.
  * 커밋 안 한 다른 변경은 치우지 않고 그 자리에 둔다(rebaseAside). 합치기 전 HEAD는 BEFORE_MERGE_REF에 남긴다
+ * settled: 이 컴퓨터의 나중 판을 이미 올리고 다시 부른 것 (한 번만 한다)
  */
-async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
+async function mergeDivergedUnlocked(root: string, settled = false): Promise<RepoSync> {
   const s = await repoSync(root, { fetch: true, force: true })
   if (!s) throw new SyncError(t('GitHub 브랜치를 추적하는 git 저장소가 아닙니다', 'Not a git repository that tracks a GitHub branch'))
   if (s.fetchError) throw new SyncError(t(`GitHub를 확인하지 못했습니다: ${fetchProblem(s.fetchError)}`, `Could not check GitHub: ${fetchProblem(s.fetchError)}`))
@@ -304,8 +315,13 @@ async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
   const both = shared.filter((p) => differ.has(p)).sort()
   // 올리지 않은 합치기 커밋이 있으면(합친 뒤 올리지 못했을 때) rebase는 그것을 풀어 옛 커밋을 다시 얹으므로, 이미 푼 겹침에 또 부딪힌다
   const joined = Number(await git(root, 'rev-list', '--merges', '--count', '@{upstream}..HEAD')) > 0
-  if (both.length) {
-    const f = fileList(both)
+  // GitHub에는 이 컴퓨터가 올린 앞의 판만 있고 이 컴퓨터가 그 뒤에 고치거나 뺀 파일은 겹침이 아니다 (12/28 사용자 결정: 넣어 올린 글을 뺀 커밋이 올라가지 못해 합치기가 막혔다).
+  // 그대로 합치면 뺀 글이 되살아나므로 이 컴퓨터의 글을 먼저 올리고 다시 본다. 올리지 않은 합치기 커밋이 있으면 어느 판이 합치기 전 것인지 가릴 수 없어 전처럼 거절한다
+  const ahead: string[] = []
+  if (!joined && !settled) for (const p of both) if (await onlyOwnVersions(root, base, '@{upstream}', p)) ahead.push(p)
+  const clash = both.filter((p) => !ahead.includes(p))
+  if (clash.length) {
+    const f = fileList(clash)
     const pull = `git pull ${joined ? '--no-rebase' : '--rebase'}`
     throw new SyncError(t(`이 컴퓨터와 GitHub가 같은 파일을 고쳐 합치지 않았습니다: ${f.ko}. 어느 쪽을 남길지 정해야 하니 터미널에서 ${pull}로 합쳐 주세요`, `Not merged because this computer and GitHub changed the same files: ${f.en}. Choosing which version to keep needs ${pull} in a terminal`))
   }
@@ -315,6 +331,12 @@ async function mergeDivergedUnlocked(root: string): Promise<RepoSync> {
   if (touched.length) {
     const f = fileList(touched)
     throw new SyncError(t(`커밋 안 한 변경이 GitHub가 고친 파일에 있어 합치지 않았습니다: ${f.ko}. 먼저 커밋해 주세요`, `Not merged because uncommitted changes touch files GitHub changed: ${f.en}. Commit them first`))
+  }
+  if (ahead.length) {
+    try { await publishHeadLocked(root, ahead, 'Push later edits of files already on GitHub') } catch (e) {
+      throw e instanceof PathSyncError ? new SyncError(e.message) : e
+    }
+    return mergeDivergedUnlocked(root, true)
   }
   try { await rebaseAside(root, '@{upstream}', BEFORE_MERGE_REF, joined || shared.length > 0) } catch (e) {
     throw new SyncError(t(`합치지 못해 그대로 두었습니다: ${firstLine(e)}`, `Could not merge, so nothing was changed: ${firstLine(e)}`))

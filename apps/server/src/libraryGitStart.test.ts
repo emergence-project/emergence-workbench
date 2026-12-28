@@ -641,8 +641,9 @@ describe('라이브러리 Git 길 (서버)', () => {
     const a = appWith(lib)
     const state = async () => (await a.inject({ method: 'GET', url })).json()
     commit(lib, { 'papers.yaml': 'mine\n', 'note.md': 'same\n' })
-    // 합치기와 상관없이 올리지 않은 커밋만 있으면 알리지 않는다
+    // 막 만든 커밋은 아직 알리지 않는다 (앱의 커밋은 곧 올라간다)
     expect(await state()).toMatchObject({ repo: { ahead: 1, behind: 0 } })
+    expect(await state()).not.toHaveProperty('unpushed')
     expect(await state()).not.toHaveProperty('diverged')
     expect(await state()).not.toHaveProperty('notPushed')
     commit(other, { [theirs]: 'same\n' }); gitOut(other, 'push', '-q')
@@ -672,10 +673,15 @@ describe('라이브러리 Git 길 (서버)', () => {
     expect(again.json()).not.toHaveProperty('notPushed')
     gitOut(other, 'pull', '-q', '--ff-only')
     expect(['papers.yaml', 'note.md', theirs].map((f) => fs.readFileSync(path.join(other, f), 'utf8'))).toEqual(['more\n', 'same\n', 'same\n'])
-    // 올린 뒤의 새 커밋은 다시 알리지 않는다
-    commit(lib, { 'papers.yaml': 'later\n' })
+    // 올린 뒤의 커밋이 올라가지 않고 남으면 알리고, 같은 요청으로 올린다 (12/28)
+    fs.writeFileSync(path.join(lib, 'papers.yaml'), 'later\n')
+    execFileSync('git', ['commit', '-qam', 'Old'], { cwd: lib, env: { ...process.env, GIT_COMMITTER_DATE: new Date(Date.now() - 10 * 60_000).toISOString() } })
+    expect(await state()).toMatchObject({ unpushed: true, repo: { ahead: 1, behind: 0 } })
     expect(await state()).not.toHaveProperty('diverged')
     expect(await state()).not.toHaveProperty('notPushed')
+    const sent = await a.inject({ method: 'POST', url: `${url}/merge` })
+    expect(sent.json()).toMatchObject({ repo: { ahead: 0, behind: 0 } })
+    expect(sent.json()).not.toHaveProperty('unpushed')
     await a.close()
   })
   it('다른 기기 · 프록시를 거친 요청으로는 만들지 않는다', async () => {
