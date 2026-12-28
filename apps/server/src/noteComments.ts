@@ -16,7 +16,7 @@ import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
 const InChat = z.object({ id: z.string(), rid: z.string() })
-/** 대화로 보낸 댓글 하나: prompt · line = 그 대화에서 이 말을 찾는 열쇠(agentChatsWithdraw.ts), before = 읽기 전에 앞 차례가 쓴 글의 수(saidBefore), read = 그 대화가 읽었다, done = 답이 붙었거나 끝났다 */
+/** 대화로 보낸 댓글 하나: prompt · line = 그 대화에서 이 말을 찾는 열쇠(agentChatsWithdraw.ts), before = 읽기 전에 앞 차례가 남긴 것의 수(saidBefore), read = 그 대화가 읽었다, done = 답이 붙었거나 끝났다 */
 const Asked = z.object({ chat: InChat, key: z.string(), at: z.string(), prompt: z.string(), line: z.string(), before: z.number().optional(), read: z.literal(true).optional(), done: z.literal(true).optional() })
 export type Asked = z.infer<typeof Asked>
 /** made = 노트를 만든 대화, talk = 그 노트의 댓글로 연 대화 (targetKey → 대화 id), asked = 기록 자리(placeOf) → 댓글 */
@@ -99,20 +99,26 @@ export function answerPart(text: string, id: string): string {
 }
 const lineAt = (items: readonly ChatItem[], line: string) => items.findIndex((it) => it.kind === 'user' && lineKeyOf(it) === line)
 const isSaid = (it: ChatItem): it is Extract<ChatItem, { kind: 'text' }> => it.kind === 'text' && !it.sub && !!it.text.trim()
-/** 다음 차례를 기다리는 댓글 줄 뒤에 지금까지 쌓인 글의 수: 앞 차례가 쓴 것이라 이 댓글의 답이 아니다. 기다리지 않으면 없음 */
+/** 다음 차례를 기다리는 댓글 줄 뒤에 지금까지 쌓인 글과 차례 끝(result)의 수: 앞 차례의 것이라 이 댓글의 답이 아니다. 기다리지 않으면 없음 */
 export function saidBefore(items: readonly ChatItem[], line: string): number | undefined {
   const at = lineAt(items, line), it = items[at]
-  return it?.kind === 'user' && it.queued ? items.slice(at + 1).filter(isSaid).length : undefined
+  return it?.kind === 'user' && it.queued ? items.slice(at + 1).filter((x) => isSaid(x) || x.kind === 'result').length : undefined
 }
-/** 그 댓글을 읽은 차례에서 에이전트가 마지막에 한 말. before = 읽기 전에 앞 차례가 쓴 글의 수(saidBefore). 그 뒤에 사용자가 대화에서 이어 쓴 말의 답은 아니다 */
-export function answerTo(items: readonly ChatItem[], line: string, id: string, before = 0): string | undefined {
+/**
+ * 그 댓글을 읽은 차례에서 에이전트가 마지막에 한 말. before = 읽기 전에 앞 차례가 남긴 것의 수(saidBefore).
+ * 차례가 잘 끝난 자리까지만 본다: 그 뒤는 줄 서 있던 다른 말이나 사용자가 이어 쓴 말의 답이다. 멈춘 차례는 이어 하면 그 답까지 본다.
+ * failed = 대화가 오류로 끝남: 그 차례를 다 마치지 못했으면 쓰다 만 글을 답으로 삼지 않는다
+ */
+export function answerTo(items: readonly ChatItem[], line: string, id: string, before = 0, failed = false): string | undefined {
   const at = lineAt(items, line)
-  let said: string | undefined, skip = before
+  let said: string | undefined, skip = before, whole = false
   for (const it of at < 0 ? [] : items.slice(at + 1)) {
-    if (it.kind === 'user' && !it.mid && !it.queued && !it.auto && said !== undefined) break
-    if (isSaid(it) && skip-- <= 0) said = it.text.trim()
+    if (!isSaid(it) && it.kind !== 'result') continue
+    if (skip-- > 0) continue
+    if (it.kind === 'text') said = it.text.trim()
+    else if (it.ok) { whole = true; break }
   }
-  return said === undefined ? undefined : answerPart(said, id) || undefined
+  return said === undefined || (failed && !whole) ? undefined : answerPart(said, id) || undefined
 }
 
 /** 답하는 법: 고칠 수 있으면 도구로 고쳐 수정 검토로, 아니면 답만. 넘기는 글은 도구 안내처럼 영어다 */

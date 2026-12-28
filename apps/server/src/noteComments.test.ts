@@ -15,23 +15,27 @@ vi.mock('./agentSuggest.js', async (orig) => ({ ...(await orig<typeof import('./
 
 const user = (at: string, text: string, more = {}) => ({ kind: 'user' as const, at, text, ...more })
 const said = (text: string) => ({ kind: 'text' as const, at: 'x', text })
+const end = (ok = true) => ({ kind: 'result' as const, at: 'x', ok })
 
 describe('댓글의 답', () => {
   it('일하는 중에 온 댓글의 답은 그 차례가 아니라 다음 차례의 마지막 말이고, 뒤에 이어 쓴 말의 답은 아니다', () => {
     const line = lineKeyOf({ at: '2', text: '왜죠?' })
-    const items = [user('1', '긴 일'), user('2', '왜죠?'), said('긴 일의 답'), said('짧아서요.')]
-    expect(answerTo(items, line, 'c-1')).toBe('짧아서요.')
-    expect(answerTo([user('2', '왜죠?'), said('짧아서요.'), user('3', '그럼 다음은?'), said('다음은 이것')], line, 'c-1')).toBe('짧아서요.')
-    // 기다리는 동안 앞 차례가 쓴 글은 답이 아니다. 세는 것은 줄 서 있는 동안뿐이다
-    const waits = [user('1', '긴 일'), user('2', '왜죠?', { queued: true }), said('긴 일의 답')]
-    expect(saidBefore(waits, line)).toBe(1)
+    const items = [user('1', '긴 일'), user('2', '왜죠?'), said('긴 일의 답'), end(), said('찾는 중'), said('짧아서요.'), end()]
+    // 기다리는 동안 앞 차례가 남긴 것은 답이 아니다. 세는 것은 줄 서 있는 동안뿐이다
+    expect(saidBefore([user('1', '긴 일'), user('2', '왜죠?', { queued: true }), said('긴 일의 답'), end()], line)).toBe(2)
     expect(saidBefore(items, line)).toBeUndefined()
-    expect(answerTo(items, line, 'c-1', 1)).toBe('짧아서요.')
-    expect(answerTo(items.slice(0, 3), line, 'c-1', 1)).toBeUndefined()
-    // 멈춘 차례의 글 뒤에 사용자가 이어 써서 함께 읽힌 댓글
-    expect(answerTo([user('2', '왜죠?'), said('멈춘 글'), user('3', '계속'), said('함께 답')], line, 'c-1', 1)).toBe('함께 답')
+    expect(answerTo(items, line, 'c-1', 2)).toBe('짧아서요.')
+    expect(answerTo([...items.slice(0, 4), end()], line, 'c-1', 2)).toBeUndefined()
+    expect(answerTo([user('2', '왜죠?'), said('짧아서요.'), end(), user('3', '그럼 다음은?'), said('다음은 이것'), end()], line, 'c-1')).toBe('짧아서요.')
     expect(answerTo([user('2', '왜죠?')], line, 'c-1')).toBeUndefined()
     expect(answerTo([said('다른 말')], line, 'c-1')).toBeUndefined()
+  })
+  it('멈춘 차례는 이어 하면 그 답까지 보고, 오류로 끝난 차례가 쓰다 만 글은 답이 아니다', () => {
+    const line = lineKeyOf({ at: '2', text: '왜죠?' }), cut = [user('2', '왜죠?'), said('쓰다 만 글'), end(false)]
+    expect(answerTo([...cut, user('3', '계속'), said('짧아서요.'), end()], line, 'c-1')).toBe('짧아서요.')
+    expect(answerTo(cut, line, 'c-1', 0, true)).toBeUndefined()
+    // 답을 마친 뒤 다른 차례가 오류로 끝나도 그 답은 남는다
+    expect(answerTo([user('2', '왜죠?'), said('짧아서요.'), end(), user('3', '다음'), end(false)], line, 'c-1', 0, true)).toBe('짧아서요.')
   })
   it('한 차례에 댓글이 여럿이면 줄 머리로 나눈다. 머리가 없으면 답 전체다', () => {
     const both = '[#c-1] 첫 답\n이어서\n\n[#c-2]\n둘째 답'
@@ -62,12 +66,14 @@ describe('고른 대화로 댓글 보내기', () => {
   /** 「길게」면 풀 때까지 붙잡고, 그 밖에는 바로 답한다 */
   async function* turn(input: RunInput, prompt: string): AsyncGenerator<RunEvent> {
     seen.push(prompt)
-    if (prompt.includes('길게')) await new Promise<void>((r) => { release = r })
+    // 넘긴 글에는 앞서 주고받은 말도 있다: 이번 댓글만 본다
+    const own = prompt.split("The user's comment:\n").at(-1)!
+    if (own.includes('길게')) await new Promise<void>((r) => { release = r })
     // 「말없이」면 고치지도 말하지도 않고 끝낸다
-    if (prompt.includes('말없이')) { yield { type: 'result', ok: true }; return }
-    const m = /do: (.+?) => (.+)/.exec(prompt)
+    if (own.includes('말없이')) { yield { type: 'result', ok: true }; return }
+    const m = /do: (.+?) => (.+)/.exec(own)
     if (m) await write(input.chat, m[1]!, m[2]!)
-    yield { type: 'text', text: `답: ${prompt.includes('comment') ? '댓글' : '지시'}` }
+    yield { type: 'text', text: `답: ${/say: (.+)/.exec(own)?.[1] ?? (prompt.includes('comment') ? '댓글' : '지시')}` }
     yield { type: 'result', ok: true }
   }
   const runner: AgentRunner = async function* (input) {
@@ -136,6 +142,18 @@ describe('고른 대화로 댓글 보내기', () => {
     expect((await discuss('말없이 끝낼 댓글', { chat })).statusCode).toBe(200)
     release!()
     expect((await answered('말없이 끝낼 댓글')).answers[0]).toMatchObject({ by: '앱', body: expect.stringContaining('답을 쓰지 않고 끝났습니다') })
+  })
+
+  it('댓글에 답하는 중에 댓글이 하나 더 오면 저마다 제 차례의 답이 붙는다', async () => {
+    const chat = await open('안녕')
+    await idle(chat)
+    release = undefined
+    expect((await discuss('길게 say: 첫째', { chat })).statusCode).toBe(200)
+    await vi.waitFor(() => expect(release).toBeTruthy())
+    expect((await discuss('say: 둘째', { chat })).statusCode).toBe(200)
+    release!()
+    expect((await answered('say: 둘째')).answers[0]!.body).toBe('답: 둘째')
+    expect((await answered('길게 say: 첫째')).answers[0]!.body).toBe('답: 첫째')
   })
 
   it('새 대화는 노트 이름과 「댓글」 표시를 갖고, 그 노트의 다음 댓글을 받을 대화로 적힌다', async () => {

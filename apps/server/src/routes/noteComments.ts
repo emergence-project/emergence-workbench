@@ -58,7 +58,7 @@ export function registerNoteComments(app: FastifyInstance, ctx: RouteContext, h:
         const root = ctx.recordsRoot(rec.rid), q = readComments(root, rec.target).comments.find((x) => x.id === rec.id)
         // 그사이 다른 에이전트가 답했거나 사용자가 기록을 지웠으면 덧붙이지 않는다
         if (q?.state === '대기') {
-          const said = c && c.state !== 'error' ? answerTo(c.items, a.line, rec.id, a.before) : undefined
+          const said = c && answerTo(c.items, a.line, rec.id, a.before, c.state === 'error')
           appendAnswer(root, rec.target, rec.id, said && c ? c.agent : '앱', said ?? unanswered(c, st === 'removed'))
         }
       } catch (e) { app.log.warn(e, '댓글의 답을 기록에 붙이지 못함') }

@@ -135,7 +135,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
         for (const [id, r] of left) {
           revising.delete(id)
           // 고른 대화의 답은 그 댓글을 읽은 차례의 것이다. 묻기만 한 댓글이면 제안을 바꾸지 않아도 답한 것이라 실패로 적지 않는다 (12/28)
-          const s = all.find((x) => x.id === id), said = chat && (r.picked && r.line ? (chat.state === 'error' ? undefined : answerTo(chat.items, r.line, id, r.before)) : lastSaid(chat))
+          const s = all.find((x) => x.id === id), said = chat && (r.picked && r.line ? answerTo(chat.items, r.line, id, r.before, chat.state === 'error') : lastSaid(chat))
           if (!r.picked || !said) reviseFailed.set(id, { why: t('대화가 이 제안을 바꾸지 않고 끝났습니다. 까닭은 대화에서 봅니다', 'The conversation ended without changing this suggestion. See the conversation for why'), ...(r.chat && { chat: r.chat }), at: r.at })
           // 바꾸지 않은 까닭을 제안 아래의 답으로도 남긴다 (12/27)
           const by = r.picked ? chat?.agent : s?.by
