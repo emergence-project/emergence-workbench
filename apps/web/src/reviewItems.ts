@@ -1,5 +1,5 @@
 import type { EditBundle, EditHunk, EditReview, EditReviewRow, EditSuggestion, EditTarget } from './api'
-import { partName } from '@rw/core'
+import { ownName, partName } from '@rw/core'
 import { isInfo } from '@rw/core/contract/conceptInfo'
 import { hunkKeys } from './hunkEdit'
 
@@ -107,6 +107,10 @@ export function newText(s: Pick<EditSuggestion, 'before' | 'after' | 'add'> | un
 /** 접힌 제안의 이름: 넣는 글의 굵은 이름이나 제목. 정보의 고침은 「정보」 */
 export const foldName = (x: Pick<ReviewItem, 'before' | 'after' | 'section' | 'title' | 's'>): string =>
   (isInfo(x.before) ? '' : partName(newText(x.s) ?? (x.after || x.before))) || x.section || x.title
+
+/** 펼친 제안의 번호 옆 이름. 이름이 없는 글은 첫머리가 바로 아래에 있으므로 되풀이하지 않는다 */
+export const openName = (x: Pick<ReviewItem, 'before' | 'after' | 's'>): string | undefined =>
+  (isInfo(x.before) ? '' : ownName(newText(x.s) ?? (x.after || x.before))) || undefined
 
 /** 정한 뒤 고를 제안: 목록에서 바로 뒤, 끝이었으면 바로 앞. 없으면 null */
 export function nextOf(flat: readonly { id: string }[], gone: readonly string[]): string | null {

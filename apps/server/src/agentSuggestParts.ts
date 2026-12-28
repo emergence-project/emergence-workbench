@@ -3,8 +3,8 @@
 // 어떤 차례로 승인해도 에이전트가 쓴 차례(seq)대로 놓인다: 하나를 승인하면 같은 자리에 기다리던 다른 단위의 붙일 자리(before)를 옮긴다.
 import { conceptParts, isBlankSlot, partName } from '@rw/core'
 import { isInfo } from '@rw/core/contract/conceptInfo'
-import { diffBlocks, fillBlank, headOf, joinBlocks, sectionAt, splitBlocks, type Hunk } from './agentEditsDiff.js'
-import { placeOf, type Suggestion } from './agentSuggest.js'
+import { diffBlocks, fillBlank, headOf, joinBlocks, placeOf, sectionAt, splitBlocks, type Hunk } from './agentEditsDiff.js'
+import type { Suggestion } from './agentSuggest.js'
 
 /** after = 앞 문단(before) 뒤에, before = 뒤 문단(before) 앞에, blank = 빈 본문에 넣는다 */
 type Side = NonNullable<Suggestion['add']>['side']

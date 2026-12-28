@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { EditHunk, EditReview, EditSuggestion } from './api'
 import { pairBlocks, segmentsOf, weavable } from './diffWeave'
-import { countOf, foldedOf, foldName, groupsOf, heldKey, inOrder, itemsOf, nextOf, notesOf, openKeys } from './reviewItems'
+import { countOf, foldedOf, foldName, groupsOf, heldKey, inOrder, itemsOf, nextOf, notesOf, openKeys, openName } from './reviewItems'
 
 const target = { kind: 'note' as const, rid: 'p', file: 'workbench/notes/n/note.md' }
 const hunk = (id: string, base: string, current: string): EditHunk => ({ id, b0: 0, b1: 1, c0: 0, c1: 1, base, current })
@@ -43,6 +43,11 @@ describe('제안 목록', () => {
     })
     it('접힌 제안의 이름은 새로 넣는 글의 것이다', () => {
       expect(three.map(foldName)).toEqual(['One', 'Two', 'Three'])
+    })
+    it('펼친 제안은 이름이 있을 때만 번호 옆에 보인다: 첫머리를 되풀이하지 않는다', () => {
+      const plain = itemsOf([{ ...held('p', 'c1', ''), target: concept, before: 'Old text.', after: 'New text.' }], [])[0]!
+      expect(foldName(plain)).toBe('New text.')
+      expect([openName(plain), openName(three[0]!)]).toEqual([undefined, 'One'])
     })
     it('같은 차례에 이미 들어간 고침(빈 틀)과 묶지 않는다', () => {
       const made = { ...rv, target: concept }

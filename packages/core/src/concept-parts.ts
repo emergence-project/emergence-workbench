@@ -47,16 +47,23 @@ export function conceptParts(blocks: readonly string[], section = ''): string[][
   return out
 }
 
-/** 접힌 제안에 보이는 이름: 굵은 이름, 없으면 제목 줄, 그것도 없으면 글의 첫머리 */
-export function partName(md: string): string {
-  // 이름은 글자로만 보이므로 LaTeX 명령이 든 수식은 …로 줄인다
-  const clean = (s: string) => s.replace(/\$[^$]*\\[^$]*\$/g, '…').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/\s*\[@[^\]]*\]/g, '').replace(/[*`$]/g, '').replace(/\s+/g, ' ').trim()
-  const lines = md.split('\n').map((l) => l.trim()).filter(Boolean)
+// 이름은 글자로만 보이므로 LaTeX 명령이 든 수식은 …로 줄인다
+const clean = (s: string) => s.replace(/\$[^$]*\\[^$]*\$/g, '…').replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1').replace(/\s*\[@[^\]]*\]/g, '').replace(/[*`$]/g, '').replace(/\s+/g, ' ').trim()
+const linesOf = (md: string) => md.split('\n').map((l) => l.trim()).filter(Boolean)
+
+/** 글에 붙은 이름: 굵은 이름, 없으면 제목 줄. 둘 다 없으면 '' */
+export function ownName(md: string): string {
+  const lines = linesOf(md)
   const bold = lines.map((l) => /^(?:\d+[.)]\s+|[-*+]\s+)?\*\*([^*]+)\*\*/.exec(l)?.[1]).find((x) => x && !/^(?:Proof|증명)/i.test(x))
   if (bold) return clean(bold).replace(/[.:]$/, '')
-  const text = lines.find((l) => !HEADING.test(l) && !isBlankSlot(l)) ?? ''
-  const heading = lines.find((l) => HEADING.test(l))
-  if (heading) return clean(heading.replace(/^#+\s+/, ''))
+  return clean((lines.find((l) => HEADING.test(l)) ?? '').replace(/^#+\s+/, ''))
+}
+
+/** 접힌 제안에 보이는 이름: 글에 붙은 이름, 없으면 글의 첫머리 */
+export function partName(md: string): string {
+  const own = ownName(md)
+  if (own) return own
+  const text = linesOf(md).find((l) => !isBlankSlot(l)) ?? ''
   const plain = clean(text.replace(/^(?:\d+[.)]|[-*+])\s+/, ''))
   return plain.length > 60 ? `${plain.slice(0, 60).trimEnd()}…` : plain
 }

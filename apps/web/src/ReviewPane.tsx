@@ -17,7 +17,7 @@ import { Tag } from './parts/Tag'
 import { qk } from './queries'
 import { ReviewItemRow } from './ReviewItemRow'
 import { useDocItems, useReviewActions, useReviewCount } from './reviewData'
-import { foldedOf, foldName, groupsOf, inOrder, openKeys, type ReviewGroup, type ReviewItem } from './reviewItems'
+import { foldedOf, foldName, groupsOf, inOrder, openKeys, openName, type ReviewGroup, type ReviewItem } from './reviewItems'
 import { useReviewList } from './reviewList'
 import { drawer } from './reviewPlace'
 import { LIBRARY_SCOPE } from './SuggestionReview'
@@ -64,7 +64,7 @@ export function SuggestionReviewPane() {
           <section key={g.id} className="rvp-group" data-ui="제안 묶음">
             {many && <GroupHead g={g} open={open} applied={applied === g.items.length} chat={chat} busy={busy} folds={folds} onToggle={() => toggle(g)} onAll={(take) => void decideAll(g, take)} />}
             {open && g.items.map((x) => folded.has(x.id) ? <FoldedRow key={x.id} x={x} n={numberOf.get(x.id)!} onOpen={() => pick(x)} itemRef={refOf(x.id)} />
-              : <ReviewItemRow key={x.id} x={x} n={numberOf.get(x.id)!} label={folded.size > 0 && x.s ? foldName(x) : undefined} scope={scope} on={x.id === focus || (folded.size > 0 && !!x.s)} applied={!!x.edit && !(many && applied === g.items.length)} draw={draw}
+              : <ReviewItemRow key={x.id} x={x} n={numberOf.get(x.id)!} label={folded.size > 0 && x.s ? openName(x) : undefined} scope={scope} on={x.id === focus || (folded.size > 0 && !!x.s)} applied={!!x.edit && !(many && applied === g.items.length)} draw={draw}
               inBody={order.includes(x.id)} bodyShown={!!bodyDraw} busy={busy} chat={many || !chat ? undefined : { rid: chat.rid, id: chat.id }} onPick={() => pick(x)} onDecide={(take, text) => decide(x, take, text)} onSent={() => void acts.refresh()}
               itemRef={refOf(x.id)} />)}
           </section>
