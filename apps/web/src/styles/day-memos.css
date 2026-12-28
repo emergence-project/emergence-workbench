@@ -1,21 +1,19 @@
-/* 홈 「한 일 달력」 아래의 메모 (DayMemos.tsx, 12/1). 줄 글은 .day-memo-text: 대화 · 기록 글의 .memo-text(MemoText)에 3줄 자름이 번져 대화가 잘렸다 (12/1 21:25 피드백). 그날 목록(.day-list, home.css)과 같은 틀에 줄 · 접힌 끝냄 · 여는 입력란 */
-.day-memos .day-list-h { align-items: center; }
-.day-memos .day-list-h .sp { flex: 1; }
-.day-memos .day-list-h .btn svg { width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } /* 선 아이콘은 선 모양을 줘야 보인다 (12/12 22:43: ＋가 빈칸으로 보였다) */
-.memo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--sp-2); align-items: center; padding: 2px 0 2px var(--sp-2); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+/* 홈 「한 일 달력」 아래의 메모 (DayMemos.tsx, 12/1). 줄 글은 .day-memo-text: 대화 · 기록 글의 .memo-text(MemoText)에 3줄 자름이 번져 대화가 잘렸다 (12/1 21:25 피드백). 틀과 머리줄은 위젯 틀(.wg-box), 그 안에 줄 · 접힌 끝냄 · 여는 입력란 */
+.memo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--sp-2); align-items: center; padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); font-size: var(--fs-sm); }
 .memo-row:hover { background: var(--bg-hover); }
 /* 여백은 누르는 줄에: 자르는 글 상자에 두면 넷째 줄 윗부분이 여백에 비쳤다 (12/26) */
 .memo-open { min-width: 0; padding: var(--sp-1) 0; text-align: left; font: inherit; color: inherit; }
 .day-memo-text { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .memo-row.done .day-memo-text { color: var(--text-3); }
-.memo-edit { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2) var(--sp-2); }
+.memo-edit { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-4); }
+.memo-new + .memo-rows { border-top: 1px solid var(--line); }
 .memo-edit textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-2); resize: vertical; }
 .memo-edit textarea:focus { border-color: var(--line-strong); outline: none; }
 .memo-actions { display: flex; align-items: center; gap: var(--sp-2); }
 .memo-actions .sp { flex: 1; }
 .memo-actions .muted { font-size: var(--fs-xs); }
-.memo-done { margin: var(--sp-1) 0 0; }
-.memo-done > summary { cursor: pointer; padding: var(--sp-1) var(--sp-2); color: var(--text-3); font-size: var(--fs-xs); }
+.memo-done { border-top: 1px solid var(--line); }
+.memo-done > summary { cursor: pointer; padding: var(--sp-2) var(--sp-4); color: var(--text-3); font-size: var(--fs-xs); }
 .memo-done > summary:hover { color: var(--text); }
 
 /* 메모 페이지 (MemoPage.tsx, 12/26): 왼쪽 목록은 제목과 태그, 오른쪽은 글 전체 */

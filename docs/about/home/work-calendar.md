@@ -25,7 +25,7 @@ code: [apps/web/src/WeekCalendar.tsx, apps/server/src/routes/days.ts, apps/serve
   - **다시 볼 것** — 소개 › 실험에서 그날이 다시 볼 날인 줄.
 - 이 목록은 보여 주기만 합니다. 줄을 누르면 원래 자리(그 프로젝트의 일지, 설정 › 업데이트 이력의 그 줄, 피드백 화면의 그 항목, 그 기록, 소개 › 실험의 그 줄)로 가고, 고치기와 저장은 그곳에서 합니다.
 - 수와 목록은 서버가 보이는 주만 계산하고(`GET /api/days`), 새로 저장하는 파일은 없습니다. 업데이트는 앱 저장소가 있는 앱에서만, 피드백은 피드백 폴더가 있을 때만 셉니다.
-- 「브리핑 복사」는 이 주의 한 일을 연구별로 묶어 글로 복사합니다.
+- 머리줄의 ⋯에 브리핑 복사 · 마감 내보내기 · 구글 캘린더 주소가 있습니다. 「브리핑 복사」는 이 주의 한 일을 연구별로 묶어 글로 복사합니다. 기호의 뜻은 위젯 맨 아래 한 줄에 있습니다(12/28).
 - 달력은 앱 자기 일정(한 일 · 마감)이 기본입니다. 구글 캘린더 일정은 비공개 주소를 넣은 사람에게만 겹쳐 보입니다([구글 캘린더 일정](#/about/home/google-calendar)).
 ### 목적
 - 한 주 동안 여러 프로젝트에서 무엇을 했는지 모으려면 프로젝트마다 일지를 열어야 합니다.
@@ -58,7 +58,7 @@ code: [apps/web/src/WeekCalendar.tsx, apps/server/src/routes/days.ts, apps/serve
   - **Revisit** — rows in About › Experiments whose review day is that day.
 - The list only shows things. Clicking a row goes to where it lives (the project's journal, that row in Settings › Update history, that item on the Feedback screen, that record, that row in About › Experiments), and the user edits and saves there.
 - The server counts only the week on screen (`GET /api/days`), and nothing new is saved. Updates are counted only in an app with its app repository, and feedback only when there is a feedback folder.
-- "Copy briefing" copies this week's work as text, grouped by project.
+- The ⋯ in the header holds Copy briefing, Export deadlines and Google Calendar addresses. "Copy briefing" copies this week's work as text, grouped by project. One line at the bottom of the widget says what the symbols mean (12/28).
 - The calendar shows the app's own items (work done, deadlines) by default. Google Calendar events are overlaid only for people who added a secret address ([Google Calendar events](#/about/home/google-calendar)).
 ### Purpose
 - To gather what the user did in several projects over a week, they have to open each project's journal.
