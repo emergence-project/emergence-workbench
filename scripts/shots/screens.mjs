@@ -14,8 +14,10 @@ export const DEFAULT_SCREENS = [
   ['home-memos', '#/', '달력 메모', '메모 적기'],
   // 메모 페이지 (12/26): 태그가 있는 긴 메모를 더해(shots.mjs) 목록과 글 전체, 수정하는 모습
   ['memos-page', '#/memos', '메모 본문'],
+  // 프로젝트 줄의 ⋯에서 진행 상태 고르기 (12/28). 열린 메뉴가 다음 홈 그림에 남지 않게 메모 페이지 사이에 둔다
+  ['home-state', '#/', '더 보기 항목', '프로젝트 메뉴'],
   ['memos-page-edit', '#/memos', '메모 본문', '[data-ui="메모 수정"]'],
-  ['home-cards', '#/', '프로젝트 카드', '[data-ui="보기 고르기"] button:text-matches("^(카드|Cards)")'],
+  ['home-cards', '#/', '프로젝트 카드', ['보기 고르기', '[role="menuitemradio"] :text-matches("^(카드|Cards)$")']],
   // 홈의 격자 위젯 (12/6): 배치 고치기를 켠 모습과 「+ 위젯」 목록, 실제로 더하고 끌고 키보드로 고쳐 본다(shots.mjs)
   ['home-layout', '#/', '위젯 고치기 줄', '배치 고치기'],
   ['home-layout-add', '#/', '위젯 더하기 목록', ['배치 고치기', '위젯 더하기']],
