@@ -25,7 +25,7 @@ import { usePhone } from '../phoneLayout'
 import { MakeSheet } from './MakeSheet'
 import { useScreenBar } from './screen'
 import { Sheet } from './Sheet'
-import { feedbackTurns, isConfirm, researchTurns, TURN_GROUPS, turnSum, useTurns, type TurnItem } from './turns'
+import { emptyTurns, failedIn, feedbackTurns, isConfirm, researchTurns, TURN_GROUPS, turnSum, useTurns, type TurnItem } from './turns'
 import { Empty } from '../parts/Empty'
 import { Tag } from '../parts/Tag'
 import { Button, TextButton } from '../parts/Button'
@@ -38,8 +38,9 @@ import { Banner } from '../parts/Banner'
  * 글이 필요한 답(질문 · 반려)과 기록 · 맡긴 일은 카드를 눌러 아래에서 올라오는 시트에서 한다. 시트 안은 맥 화면과 같은 부품이다.
  */
 export function PhoneTurns({ scope: given, max, onSaved }: { scope?: 'research' | 'feedback'; /** 홈: 이만큼의 카드만 보이고 나머지는 「모두 n ›」 */ max?: number; onSaved(m: string): void }) {
-  const phone = usePhone(), { items: all, loading, failed } = useTurns()
+  const phone = usePhone(), { items: all, loading, failed: unread } = useTurns()
   const scope = given ?? (phone ? 'research' : undefined), [memo, setMemo] = useState(false)
+  const failed = failedIn(unread, scope)
   const items = scope === 'research' ? researchTurns(all) : scope === 'feedback' ? feedbackTurns(all) : all
   const count = turnSum(items)
   useScreenBar(phone && scope === 'research' && !max ? { title: count ? t(`답할 것 ${count}`, `${count} to answer`) : t('답할 것', 'To answer') } : null)
@@ -90,7 +91,7 @@ export function PhoneTurns({ scope: given, max, onSaved }: { scope?: 'research' 
         {cards.map(card)}
         {confirm.map((x) => <ConfirmLine key={x.key} x={x} onOpen={() => { setAsking(false); setOpen(x.key) }} busy={busy === x.key} onApprove={() => act(x.key, () => approve(x))} />)}
       </section>}
-      {!items.length && <Empty className="ph-empty">{loading ? t('불러오는 중…', 'Loading…') : t('지금 내 차례인 것이 없습니다. 피드백의 답, 에이전트의 질문, 작업의 결과, 흐름의 방향 보고가 오면 여기에 보입니다.', 'Nothing is waiting for you. Feedback answers, agent questions, task results and flow direction reports show up here.')}</Empty>}
+      {!items.length && <Empty className="ph-empty">{loading ? t('불러오는 중…', 'Loading…') : emptyTurns(scope)}</Empty>}
       {answering}
       {memo && <MakeSheet first="메모" onClose={() => setMemo(false)} />}
     </main>

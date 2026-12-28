@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { CENTRAL_RID, type ChatMode, type ChatWrite } from '@rw/core/contract/agentChats'
 import { LIBRARY_RID, type ChatAutoValues } from '@rw/core'
 import { judge, type PolicyCtx } from './agentPolicy.js'
-import { briefFor, SANDBOX_BRIEF } from './agentPrompts.js'
+import { appBriefFor, briefFor, SANDBOX_BRIEF } from './agentPrompts.js'
 import { sandboxBrief } from './agentSandbox.js'
 import { centralBrief, CENTRAL_BRIEF } from './centralBrief.js'
 
@@ -144,6 +144,14 @@ describe('첫 안내', () => {
     expect(briefFor(o)).toContain(SANDBOX_BRIEF)
     expect(briefFor({ ...o, agent: 'codex', boxed: true })).not.toContain(sandboxBrief())
     expect(boxed.length).toBeLessThan(briefFor(o).length)
+  })
+  it('앱 고치기: 임시 폴더에는 셸로 쓰라고 알리고, 판정도 그렇다 (12/28 피드백: 쓸 수 있다고만 알려 쓰기 도구가 거절됐다)', () => {
+    const app: PolicyCtx = { ...ctxOf({ rid: '_app', mode: 'auto' }), ...up, scope: { kind: 'app' }, wall: () => ({ open: ['/w/p', '/tmp/rw-x'], write: [], denyWrite: [] }) }
+    for (const tool of ['Write', 'Edit']) expect(judge(app, tool, { file_path: '/tmp/rw-x/brief.md' }).kind, tool).toBe('deny')
+    expect(bash(app, 'cat > "$TMPDIR/brief.md" <<\'EOF\'\nmemo\nEOF').kind).toBe('allow')
+    const said = 'write there with shell commands, heredocs included, because Edit and Write refuse it'
+    expect(appBriefFor({ branch: 'b', write: 'notes', boxed: true })).toContain(said)
+    expect(appBriefFor({ branch: 'b', write: 'notes' })).not.toContain(said)
   })
   it('중앙: 격리가 걸리면 읽기 명령 목록 · git 표 없이 짧게', () => {
     const boxed = centralBrief(true)

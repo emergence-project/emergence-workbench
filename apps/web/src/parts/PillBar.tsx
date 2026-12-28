@@ -6,7 +6,7 @@ import { MoreMenu, type MoreItem } from './MoreMenu'
 
 /**
  * 알약 막대 (명세 122): 그림 · 표 · 글 · PDF를 보는 곳마다 같은 막대. 자리는 늘 「댓글 | 확대/축소 | 그곳의 것 | ⋯」 차례이고, 쓰지 않는 자리는 뺀다.
- * 막대는 자리를 따로 차지해 보는 것을 가리지 않는다. 무엇을 하는지는 쓰는 곳이 준다: 여기에는 모양과 차례만 둔다
+ * 막대는 머리줄 안에 두어(flat, HeadBar.tsx) 보는 것을 가리거나 내리지 않는다. 무엇을 하는지는 쓰는 곳이 준다: 여기에는 모양과 차례만 둔다
  */
 export interface PillComment { on: boolean; count: number; tip: string; onToggle(at: Element): void }
 export interface PillZoom { label: string; canOut: boolean; canIn: boolean; onStep(d: 1 | -1): void; onFit(): void; fitTip?: string }

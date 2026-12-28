@@ -375,6 +375,8 @@ export const DEFAULT_SCREENS = [
   ['agent-context', '#/agent/{done}', '컨텍스트 항목별', '+이 대화 칸 버튼'],
   // Codex 대화는 쓴 양 / 창과 막대 하나만 (ACP usage_update뿐). 같은 대화를 Codex 대화처럼 바꿔 찍는다 (shots.mjs)
   ['agent-codex-context', '#/agent/{done}', '컨텍스트 막대', '+이 대화 칸 버튼'],
+  // Codex 대화의 /usage 카드 (12/28): Codex 계정의 요금제 · 한도 · 「이 대화」. 예제에는 Codex 로그인이 없어 shots.mjs가 카드를 더한다
+  ['agent-codex-usage', '#/agent/{done}', '[data-ui="사용량"]:has-text("Codex")'],
   ['agent-central-more', '#/agent/{central}', '토론 기록 칸 버튼', '토론 기록 칸 버튼'],
   // 중앙 대화 머리줄 ⋯ (12/1 사용자 결정): 보관 대신 「새로 시작」 하나 (제목 바꾸기 · 새로 시작 · 삭제)
   ['agent-central-menu', '#/agent/{central}', '대화 더 보기 항목', '대화 더 보기'],
@@ -478,7 +480,9 @@ export const DEFAULT_SCREENS = [
   ['docs-spec-chat', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   ['docs-spec-new', '#/docs/doc/.agents%2Fspecs%2F14-list-export.md', '새 대화', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   ['docs-spec-outside', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '앱 밖이 맡음', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
-  ['docs-about-chat', '#/about/settings/app-docs', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
+  // 「맡은 명세」 링크처럼 경로만 적힌 주소: main에 없으면 PR의 초안이 열린다 (12/28)
+  ['docs-spec-draft-link', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '초안 알림'],
+  ['docs-about-chat','#/about/settings/app-docs', '에이전트 패널', '[data-ui="오른쪽 레일"] button[data-mode="agent"]'],
   // 오른쪽 칸의 보기는 기억된다: 뒤 화면을 위해 「정보」로 되돌리며 끝낸다
   ['docs-spec-info', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '속성', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   // 고치기와 승인 (명세 133 PR 5): 승인할 명세, 직접 고치기, 속성, 말로 먼저, 잠긴 글을 직접
@@ -891,9 +895,14 @@ export const PHONE_SCREENS = [
   ['phone-agent-handed', '#/agent/{done}', '대화에 보낸 말'],
   ['phone-project', '#/r/{rid}', '작업 화면'],
   ['phone-note', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '노트 본문'],
-  ['phone-feedback', '#/feedback', '피드백 표', '[data-ui="폰 피드백 보기"] button:last-child'],
+  // 막대가 이름 줄에 들어가지 않아 선으로 나뉜 둘째 줄로 간 작업물 탭 (12/28)
+  ['phone-output', '#/r/{rid}/outputs/2026-11-30-kempe-sec2', '작업물 탭 머리줄'],
+  ['phone-feedback', '#/feedback', '피드백 표','[data-ui="폰 피드백 보기"] button:last-child'],
   ['phone-feedback-turns', '#/feedback', '폰 피드백 보기', '[data-ui="폰 피드백 보기"] button:first-child'],
   ['phone-feedback-new', '#/feedback', '새 피드백 시트', '[data-ui="새 피드백"]'],
+  // 답할 것이 빈 두 화면 (12/28): 그 화면에 오는 것만 안내한다 (turns-empty.mjs)
+  ['phone-turns-empty', '#/turns', '내 차례'],
+  ['phone-feedback-turns-empty', '#/feedback', '내 차례', '[data-ui="폰 피드백 보기"] button:first-child'],
   // 저장소 쪽의 긴 파일 (12/15 피드백 21:43): 글은 아래 탭 위에서 끝나고 칸 안에서 스크롤한다
   ['phone-files', '#/r/{rid}/repo', '파일 미리 보기'],
   ['phone-knowledge-missing', '#/library/t/Planar%20map%20coloring', '비슷한 노트 줄'],

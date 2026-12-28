@@ -134,16 +134,18 @@ describe('API: 지금 업데이트', () => {
     const calls: { url: string; contract: string | null; body: Record<string, unknown> }[] = []
     let status = 200
     let serverContract = N
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-      calls.push({ url, contract: new Headers(init.headers).get(CONTRACT_HEADER), body: JSON.parse(String(init.body)) })
+    const devices: typeof fetch = async (input, init) => {
+      const url = String(input)
+      calls.push({ url, contract: new Headers(init?.headers).get(CONTRACT_HEADER), body: JSON.parse(String(init?.body)) })
       if (status !== 200) return new Response(JSON.stringify({ message: 'Route not found', error: 'Not Found', statusCode: 404 }), { status })
       return new Response(JSON.stringify(url.endsWith('/beat') ? { devices: [{ ...rec('far-server'), this: false, online: true, live: true, server: true, contract: serverContract }], logout: false, update: true, contract: serverContract } : { ok: true }), { status: 200 })
-    })
+    }
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     let ran = 0
     const relayed: string[] = []
     let refuse: string | null = null
     const relay: typeof fetch = async (input, init) => {
+      if (new URL(String(input)).pathname.startsWith('/api/devices/')) return devices(input, init)
       relayed.push(`${init?.method ?? 'GET'} ${new URL(String(input)).pathname} ${new Headers(init?.headers).get(CONTRACT_HEADER)}`)
       return refuse ? new Response(JSON.stringify({ error: refuse }), { status: 409, headers: { 'content-type': 'application/json' } }) : new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } })
     }

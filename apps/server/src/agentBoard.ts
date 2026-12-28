@@ -58,7 +58,7 @@ function lastText(items: readonly ChatItem[]): string | undefined {
 }
 
 /** 「지금」: 앞에 있는 것이 이긴다 */
-function nowOf(c: Stored, row: ReturnType<typeof rowOf>, error: string | undefined, limit: { until?: string } | undefined, why?: QueueWhy, goes?: string): string | undefined {
+function nowOf(c: Stored, row: ReturnType<typeof rowOf>, error: string | undefined, limit: { until?: string } | undefined, why?: BoardMore['why'], goes?: string): string | undefined {
   if (row.waiting) return firstLine(row.waiting.text, NOW_CHARS)
   if (c.handedTo) return t(`${AGENT_NAME[c.handedTo.agent]}에 넘김`, `Handed over to ${AGENT_NAME[c.handedTo.agent]}`)
   const wait = limit && pendingWait(c)
@@ -76,7 +76,7 @@ function nowOf(c: Stored, row: ReturnType<typeof rowOf>, error: string | undefin
 }
 
 /** 화면의 한 줄. central = 중앙이 허락에 답할 수 있는 대화 (중앙의 하위 대화 · 피드백 대화), why = 줄 선 까닭, goes = 쉬지만 다시 깨어날 까닭 (goesOf), from = 이 대화에 일을 넘긴 대화 */
-export function boardKid(c: Stored, o: { central: boolean; loose?: boolean; feedback?: ReadonlyMap<string, string>; why?: QueueWhy; goes?: string; from?: Stored }): BoardKid {
+export function boardKid(c: Stored, o: { central: boolean; loose?: boolean; feedback?: ReadonlyMap<string, string>; why?: BoardMore['why']; goes?: string; from?: Stored }): BoardKid {
   const { bundle: _b, summary: _s, report: _r, reported: _d, ...all } = kidOf(c)
   // 질문 카드는 허락 카드처럼 줄 아래에 펼치지 않고 「답하기 ›」로 그 대화에 가서 답한다 (12/27)
   const { wait: _w, ask: _a, ...bare } = all
@@ -157,9 +157,9 @@ function areaOf(k: Stored, main: Stored): 'work' | 'ask' | undefined {
   return k.merged ? undefined : 'ask'
 }
 
-export interface BoardMore { why?: QueueWhy; /** 답을 기다리는 부탁 모두 (talkLedger.ts) */ asks?: readonly TalkAsk[] }
+export interface BoardMore { /** 줄 선 까닭. restart = 업데이트 기다림 */ why?: QueueWhy | 'restart'; /** 답을 기다리는 부탁 모두 (talkLedger.ts) */ asks?: readonly TalkAsk[] }
 
-/** 대화 하나의 작업 현황. feedback = 피드백 키마다 본문, why = 줄 선 까닭 (agentChatsBase.ts queueWhy) */
+/** 대화 하나의 작업 현황. feedback = 피드백 키마다 본문, why = 줄 선 까닭 (agentChatsView.ts waitWhy) */
 export function boardOf(c: Stored, all: Iterable<Stored>, feedback: ReadonlyMap<string, string>, { why, asks = [] }: BoardMore = {}): ChatBoard {
   const central = c.rid === CENTRAL_RID, byId = new Map([...all].map((k) => [k.id, k]))
   const opened = c.main ? openedTest(c) : () => false

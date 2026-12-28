@@ -3,6 +3,7 @@ import type { Chat } from '@rw/core/contract/agentChats'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { interruptedPrompt } from './agentInterrupted.js'
+import { cardAnswersAfter } from './agentCardAnswers.js'
 import { nudgedLast } from './agentCentralDigest.js'
 import { relayTag } from './agentRelay.js'
 import { LIVE, type SendBody, type Stored } from './agentChatsBase.js'
@@ -14,13 +15,16 @@ export abstract class AgentChatsResume extends AgentChatsAppPr {
   /**
    * 멈춘 차례를 잇는 말: 멈춘 차례의 마지막 지시를 함께 넘긴다 (세션을 잃었어도 무엇을 하던 중인지 안다). 줄 선 지시로 남았으면 그것을 읽으니 붙이지 않는다.
    * 앱이 보낸 말(보고 부탁 · 앞서 이어 간 말)은 지시가 아니라 건너뛴다. 멈춘 차례가 보고 부탁 차례였으면 보고만 쓰라고 덧붙인다 (11/30).
+   * 그 지시 뒤에 사용자가 시안 · 질문 · 계획 카드에 한 답도 붙인다: 카드의 답은 사용자 말로 남지 않아, 지시만 붙이면 옛 지시가 가장 새 말로 읽힌다 (12/28, agentCardAnswers.ts).
    * cut = 끊긴 명령이 있으면: 결과를 모르니 먼저 상태를 보고, 바꾸는 명령은 그냥 다시 돌리지 않게 (agentInterrupted.ts)
    */
   protected againPrompt(c: Stored, text: string, cut: string): string {
     const nudged = nudgedLast(c.items)
     const u = (c.pending ?? []).length ? undefined : [...c.items].reverse().find((it) => it.kind === 'user' && !it.nudge && !it.resumed), q = u?.kind === 'user' && u.text.trim() ? `\n> ${relayTag(u)}${u.text.slice(0, 2000).replace(/\n/g, '\n> ')}` : ''
     const ask = nudged ? t('\n\n멈춘 차례는 앱이 보고(「## 보고」 절)만 부탁한 차례였습니다. 일을 다시 하지 말고 보고만 써 주세요.', '\n\nThe stopped turn was the app asking only for your report (the "## 보고" section). Do not redo the work; write only the report.') : ''
-    return (q ? text + t(`\n\n멈춘 차례의 마지막 지시:${q}`, `\n\nThe last instruction of the stopped turn:${q}`) : text) + ask + cut
+    const cards = (c.pending ?? []).length ? [] : cardAnswersAfter(c.items, u), list = cards.map((x) => `\n> - ${x.replace(/\n/g, '\n>   ')}`).join('')
+    const said = list && t(`\n\n그 지시 뒤에 사용자가 카드에 한 답 (지시와 다르면 이 답을 따릅니다. 맨 아래가 가장 나중 답입니다):${list}`, `\n\nThe user's answers on cards after that instruction (where they differ from it, follow the answers; the last line is the newest):${list}`)
+    return (q ? text + t(`\n\n멈춘 차례의 마지막 지시:${q}`, `\n\nThe last instruction of the stopped turn:${q}`) : text) + said + ask + cut
   }
 
   /** 앱이 다시 켜질 때 돌던 대화를 같은 세션으로 이어 간다 (그 사이 사용자가 손댄 대화는 그대로). 이어 간 대화 수 */

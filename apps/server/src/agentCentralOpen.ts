@@ -63,7 +63,7 @@ export abstract class CentralOpenChats extends CentralBaseChats {
   protected checkWork(_c: Stored, _work: string): void { /* agentWorkChats.ts */ }
   protected linkWork(_c: Stored, _work: string, _kid: { id: string; title: string }): void { /* agentWorkChats.ts */ }
 
-  protected boardMore(): BoardMore { return { why: this.queueWhy(), asks: this.waitingAsks() } }
+  protected boardMore(): BoardMore { return { why: this.waitWhy(), asks: this.waitingAsks() } }
   /** 화면의 작업 현황에 쓰는 대화의 줄 (agentBoard.ts, 12/23 명세 127). 다른 컴퓨터의 대화는 줄이 없다. 중앙이 읽는 kidsOf와 따로 둔다 */
   board(id: string): ChatBoard {
     const c = this.chats.get(id)

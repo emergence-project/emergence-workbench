@@ -236,6 +236,8 @@ export function docsModel({ list, index, about, lang, paired, moved, chats }: Mo
     /** 지침 글과 짝인 소개 절의 키: 결정과 이유를 글 끝에 잇는다 */
     pairedAbout: (path: string) => [...(moved ?? [])].find(([, to]) => to === path)?.[0],
     row: (path: string, from?: string) => allRows.find((r) => r.path === path && (from ? r.sources.some((s) => s.id === from) : r.sources.length === 0)),
+    /** 경로만 아는 링크(「맡은 명세」 등)로 연 글이 main에 없으면 그 초안이 있는 곳. 남이 연 PR의 초안은 고르지 않는다 */
+    draftAt: (path: string): string | undefined => (docs.has(path) ? undefined : allRows.find((r) => r.path === path && r.trusted)?.sources[0]?.id),
     /** 이 영역을 적은 목표와 명세 */
     inArea: (area: string) => allRows.filter((r) => r.area.includes(area) && !heads.has(r.path)),
     /** 사용자가 그 글을 고치는 방식 (서버와 같은 core docWay). 고칠 수 없는 앱이면 undefined */
