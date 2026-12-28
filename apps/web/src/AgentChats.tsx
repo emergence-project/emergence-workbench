@@ -54,7 +54,7 @@ import { isLive, useChatList, useChat, useProjects, ChatLine, askNotify } from '
 import { TodoBar, ItemView, ChatHead, QueuedBar } from './AgentChatItems'
 import { AnswerView } from './AgentAnswer'
 import { StoppedView } from './AgentStopped'
-import { TurnEdits } from './AgentTurnEdits'
+import { TurnThread } from './AgentTurnEdits'
 import { appFilesRid } from './appFiles'
 import { RepoPathContext } from './repoPaths'
 import { ChatViewContext } from './PictureChat'
@@ -137,8 +137,8 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
     const { blocks, log } = chatLog(items, chat.rid === APP_RID, isLive(chat.state))
     const onChanges = onPane ? () => act.current.changes?.() : undefined
     return { ...chatFold(blocks), lines: blocks.map((b, i) => b.kind === 'proc' ? <ProcLine key={i} from={b.from} to={b.to} log={log} />
-      : b.kind === 'answer' ? <AnswerView key={i} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} onChanges={onChanges} /> : b.kind === 'edits' ? <li key={i}><TurnEdits chatId={chat.id} edits={b.edits} onChanges={onChanges} /></li>
-      : b.kind === 'stopped' ? <StoppedView key={i} chatId={chat.id} b={b} log={log} onChanges={onChanges} /> : <Fragment key={i}>
+      : b.kind === 'answer' ? <AnswerView key={i} chat={chat} b={b} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} onChanges={onChanges} /> : b.kind === 'edits' ? <li key={i}><TurnThread chat={chat} work={b} onChanges={onChanges} /></li>
+      : b.kind === 'stopped' ? <StoppedView key={i} chat={chat} b={b} log={log} onChanges={onChanges} /> : <Fragment key={i}>
         <ItemView chat={chat} it={b.item} who={chat.rid === CENTRAL_RID && hostWhoAt(blocks, i)} docked={!chat.machine} onError={setFail} onChanges={onChanges} onRewind={(p) => act.current.rewind(p)} onPass={(text) => setFill({ text, n: Date.now() })} />
         {b.item.kind === 'user' && b.item.task && <HandedCard rid={chat.rid} task={b.item.task} />}
       </Fragment>) }
