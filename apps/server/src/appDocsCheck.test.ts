@@ -21,7 +21,7 @@ describe('말로 맡긴 고침', () => {
   const one = () => a.checker.rows().find((r) => r.kind === 'words')
   it('읽기만인 대화에 묻고, 승인하기 전에는 파일도 PR도 생기지 않는다', async () => {
     const before = tip(), r = await ask()
-    expect(f.made[0]).toMatchObject({ rid: '_app', write: 'read' })
+    expect(f.made[0]).toMatchObject({ rid: '_app', write: 'read' }); expect(f.links).toEqual([{ openedBy: { kind: 'user' } }])
     expect(r).toMatchObject({ state: 'running', words: '「한 줄」을 「두 줄」로' })
     f.answer(r.chat!, `${block('AGENTS.md', '한 줄', '두 줄')}${IMPACT}`)
     await a.checker.collect(); await settle()
@@ -180,6 +180,9 @@ describe('승인하기 전의 견줌', () => {
     expect(rows()).toHaveLength(1); expect(rows()[0]!.state).toBe('failed')
     await a.checker.start({ kind: 'compare', path: SPEC }); await a.checker.start({ kind: 'compare', path: SPEC })
     expect(f.made).toHaveLength(4)
+    // 대화의 「연 곳」: 저절로 연 것과 다시 연 것은 앱과 그 명세, 누른 것은 사용자. 견줌은 눌러도 typed가 아니다
+    const byApp = { openedBy: { kind: 'app', spec: SPEC } }
+    expect(f.links).toEqual([byApp, byApp, byApp, { openedBy: { kind: 'user' } }])
     f.answer('made-4', DONE); await a.checker.collect()
     expect((await spec()).state).toBe('승인 기다림')
   })

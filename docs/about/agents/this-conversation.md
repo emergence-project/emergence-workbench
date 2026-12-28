@@ -46,7 +46,7 @@ code:
 - **연 곳**(12/28): 이 대화를 처음 연 곳 하나입니다. 기호와 이름을 보이고, 종류와 때는 마우스를 올리면 보입니다. 누르면 그곳이 열립니다.
   - 피드백에서 시작했으면 그 피드백의 글입니다. 중앙이 맡긴 피드백 대화도 피드백만 보입니다. 기록의 질문 · 지시에서 시작했으면 그 기록의 글입니다.
   - 중앙이 열었으면 「중앙 대화」, 프로젝트의 주 대화가 열었으면 그 대화의 제목입니다.
-  - 앱이 저절로 열었으면 「맡긴 명세」의 그 명세나 「에이전트 제안」입니다. 갈 곳이 없으면 「앱이 엶」입니다. 앱 문서가 저절로 여는 확인 대화(승인 전 견줌 · 완료 확인)는 아직 적지 않아 줄이 없습니다.
+  - 앱이 저절로 열었으면 「맡긴 명세」의 그 명세나 「에이전트 제안」입니다. 갈 곳이 없으면 「앱이 엶」입니다. 앱 문서가 저절로 연 확인 대화(승인 전 견줌 · 완료 확인)는 확인하는 그 명세이고, 사용자가 「다시 확인」처럼 눌러서 연 것은 「직접 엶」입니다.
   - 사용자가 화면에서 열었으면 「직접 엶」이고 링크가 없습니다.
   - 연 쪽은 12/28부터 저장합니다. 그 전의 대화는 피드백 · 기록 · 중앙 · 주 대화처럼 이미 적혀 있던 것만 보이고, 모르면 줄이 없습니다. 중앙과 토론, 다른 컴퓨터에서 이어 온 대화에도 모르면 없습니다.
 - **링크 복사**(12/28): 기본정보 맨 아래 「링크」 줄의 복사 단추와 대화 머리줄 ⋯ 메뉴의 「링크 복사」가 이 대화의 링크를 복사합니다. [대화 입력란](#/about/agents/chat-input)에 붙이면 대화 제목이 이름인 링크가 되고, 글만 받는 곳에는 주소가 들어갑니다. 그 주소는 이 앱에 연결된 브라우저에서만 열립니다. 다른 컴퓨터의 대화는 ⋯ 메뉴가 없어 기본정보에서 복사합니다.
@@ -134,7 +134,7 @@ code:
 - **Opened from** (12/28): the one place this conversation was first opened from. It shows a symbol and a name; the kind and time are in the tooltip. Clicking opens that place.
   - Started from feedback: the text of that feedback. A feedback conversation that Central handed out also shows only the feedback. Started from a record's question or instruction: the text of that record.
   - Opened by Central: "Central conversation". Opened by a project's main conversation: the title of that conversation.
-  - Opened by the app on its own: the spec that was handed over, or "Agent proposals". With nowhere to go it says "Opened by the app". The checks App docs opens by itself (before approval, completion) are not recorded yet, so they have no line.
+  - Opened by the app on its own: the spec that was handed over, or "Agent proposals". With nowhere to go it says "Opened by the app". A check that App docs opened by itself (before approval, completion) shows the spec it checks. One the user opened with a button, such as "Check again", says "Opened by you".
   - Opened by the user on the screen: "Opened by you", without a link.
   - Who opened it is stored since 12/28. An earlier conversation shows only what was already recorded (feedback, record, Central, main conversation), and has no line when it is not known. The same holds for Central, debates and conversations continued from another computer.
 - **Copy link** (12/28): the copy button in the "Link" row at the end of the basics, and "Copy link" in the ⋯ menu of the conversation header, copy the link of this conversation. Pasted into the [conversation input](#/about/agents/chat-input) it becomes a link named by the conversation title; a place that takes only text gets the address. That address opens only in a browser connected to this app. Another computer's conversation has no ⋯ menu, so copy it from the basics.
