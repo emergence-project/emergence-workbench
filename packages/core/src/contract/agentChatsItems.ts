@@ -1,6 +1,7 @@
 /** 에이전트 대화 계약의 바탕: 대화 · 항목 · 범위 · 모델 · 목록 줄의 모양 (agentChats.ts에서 나눔, agentChats.ts가 모두 다시 내보낸다) */
 import { z } from 'zod'
 import { TalkFrom, TalkLine, TurnsCard } from './agentTalk.js'
+import { CommentMark } from './commentMark.js'
 import { ConfirmCard } from './agentConfirm.js'
 import { GuideCard } from './agentGuideCard.js'
 import { InfoCard } from './projectInfoCard.js'
@@ -182,7 +183,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
    * from = 다른 대화가 전한 말 (명세 111, contract/agentTalk.ts). relayed와 함께 있다,
    * task = 이 말과 함께 맡긴 작업
    */
-  z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), task: HandedTask.optional(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional(), from: TalkFrom.optional() }).strict(),
+  z.object({ kind: z.literal('user'), at: z.string(), text: z.string(), task: HandedTask.optional(), attach: z.array(Attach).optional(), images: z.number().optional(), imageNames: z.array(z.string()).optional(), queued: z.boolean().optional(), point: z.string().optional(), auto: z.boolean().optional(), mid: z.boolean().optional(), nudge: z.boolean().optional(), resumed: z.boolean().optional(), relayed: z.boolean().optional(), from: TalkFrom.optional(), /** 「수정 검토」의 댓글로 온 말 (12/28) */ comment: CommentMark.optional() }).strict(),
   z.object({ kind: z.literal('text'), at: z.string(), text: z.string(), sub: z.boolean().optional() }).strict(),
   /**
    * 에이전트가 쓴 도구 한 번. outside = 범위 밖을 읽음, sub = 서브에이전트가 씀.
@@ -400,6 +401,8 @@ export const ChatRow = z.object({
   handedTo: z.string().optional(),
   /** 기록의 질문 · 지시가 연 대화 (10/28 시안 QHNCb6oYYUN4FtFLkqh2bJ: 기록에는 결과만, 대화는 에이전트 탭에) */
   record: z.object({ target: z.string(), id: z.string() }).strict().optional(),
+  /** 「수정 검토」의 댓글로 시작한 대화 (12/28): 이름 옆의 「댓글」 태그. 다른 컴퓨터에 올리는 줄에서는 뺀다 */
+  comment: z.boolean().optional(),
   /** 에이전트 제안을 검수하는 대화 (12/2, 앱이 하루 한 번 · 대기 8건이면 연다. 읽기만, 대화 종류 「피드백 검수」) */
   screen: z.boolean().optional(),
   /** 중앙 대화가 연 하위 대화면 중앙 대화 id, 중앙이 닫으며 남긴 결과 요약 (11/16) */

@@ -49,7 +49,7 @@ const USAGE_COMMAND = /^\/usage$/
 type AnswerMore = { note?: string; mode?: ChatMode; typed?: string | undefined; pressed?: true } // typed: 무거운 카드에 친 문장, pressed: 화면에서 누름
 
 export class AgentChats extends AgentChatsResume {
-  create(b: NewChatBody, link: { feedback?: string; bundle?: string[]; record?: { target: string; id: string }; parent?: string; urgent?: boolean; typed?: boolean; screen?: boolean; screenBy?: 'user'; hold?: boolean; asked?: import('./agentAsked.js').Asked; /** 먼저 정한 id (runCheck.ts) */ id?: string; converts?: string[]; /** 명세를 맡으며 먼저 연 작업 폴더와 PR (agentTake.ts) */ opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } } = {}, prompt?: string): Chat {
+  create(b: NewChatBody, link: { feedback?: string; bundle?: string[]; record?: { target: string; id: string }; parent?: string; urgent?: boolean; typed?: boolean; screen?: boolean; screenBy?: 'user'; hold?: boolean; comment?: SendBody['comment']; asked?: import('./agentAsked.js').Asked; /** 먼저 정한 id (runCheck.ts) */ id?: string; converts?: string[]; /** 명세를 맡으며 먼저 연 작업 폴더와 PR (agentTake.ts) */ opened?: { id: string; dir: string; branch: string; pr?: { number: number; url: string }; diffSeen: Record<string, string> } } = {}, prompt?: string): Chat {
     const app = b.rid === APP_RID
     if (app && !this.deps.app) throw new WorkbenchError(404, t(`${HERE.ko}에는 앱 저장소가 없어 앱 고치기 대화를 열 수 없습니다`, `No app repository on ${HERE.en}, so app conversations are not available`))
     const other = app ? b.scope?.app : undefined
@@ -86,7 +86,7 @@ export class AgentChats extends AgentChatsResume {
       updated: at,
       items: [],
       ...(link.feedback && { feedback: link.feedback }), ...(link.bundle && link.bundle.length > 1 && { bundle: [...link.bundle] }),
-      ...(link.record && { record: { ...link.record } }), ...(link.screen && { screen: true }), ...(link.screenBy && { screenBy: link.screenBy }), ...(link.asked && { asked: link.asked }), ...(link.converts && { converts: [...link.converts] }), ...(link.parent && { parent: link.parent }), ...(link.urgent && { urgent: true }),
+      ...(link.record && { record: { ...link.record } }), ...(link.comment && { comment: true }), ...(link.screen && { screen: true }), ...(link.screenBy && { screenBy: link.screenBy }), ...(link.asked && { asked: link.asked }), ...(link.converts && { converts: [...link.converts] }), ...(link.parent && { parent: link.parent }), ...(link.urgent && { urgent: true }),
       ...(link.opened && { worktree: link.opened.dir, branch: link.opened.branch, ...(link.opened.pr && { pr: link.opened.pr }), diffSeen: link.opened.diffSeen }),
     }
     // 자동 허용(읽기 · 실행 · 웹)은 권한 이름의 기본값과 다를 때만 적어 둔다 (12/1 전에는 만들 때 받은 값을 버렸다)
@@ -96,7 +96,7 @@ export class AgentChats extends AgentChatsResume {
     if (this.deps.uploads) ({ m: b, prompt } = this.deps.uploads.take(c.id, b, prompt))
     this.chats.set(c.id, c)
     // 중앙이 연 하위 대화의 첫 지시는 중앙의 말이다 (11/30 「중앙이 전함」, agentRelay.ts). 피드백 대화의 첫 지시는 앱이 쓴 피드백 안내라 빼고
-    if (!link.hold) this.start(c, link.parent && !link.feedback ? { ...b, relayed: true } : link.typed ? { ...b, typed: true } : b, prompt) // hold: 만들어만 둔다 (주 대화)
+    if (!link.hold) this.start(c, link.parent && !link.feedback ? { ...b, relayed: true } : link.comment ? { ...b, comment: link.comment } : link.typed ? { ...b, typed: true } : b, prompt) // hold: 만들어만 둔다 (주 대화)
     return wireOf(c)
   }
 
@@ -127,8 +127,8 @@ export class AgentChats extends AgentChatsResume {
     // 저장한다 (아래 「닫히면 이 지시로 다시 연다」 길 → begin이 줄을 세움). 줄 세우지 않는 말(중앙 · 입력란, holdsBack)과
     // 뒤에서 명령이 도는 대화(닫으면 그 계산이 끊긴다)는 평소처럼 넘긴다
     const held = !!s && !LIVE.has(c.state) && this.holdsBack(c, !!m.typed) && !(c.live && (c.tasks ?? 0) > 0)
-    // 기록에 단 글은 명령처럼 도는 차례에 섞지 않는다: 그 글만 읽은 차례라야 그 답을 기록에 적는다 (12/28)
-    if (s && !held && !((command || m.ask) && LIVE.has(c.state)) && s.key === keyOf(c) && this.sameFolders(c, s) && !(c.pending ?? []).length && this.pushNoted(c, s, p)) {
+    // 댓글(comment)과 기록에 단 글(ask)은 명령처럼 도는 차례에 섞지 않는다 (12/28): 그 차례의 답이 그 글의 것이고, 아직 읽지 않은 댓글은 거둘 수 있게
+    if (s && !held && !((command || m.comment || m.ask) && LIVE.has(c.state)) && s.key === keyOf(c) && this.sameFolders(c, s) && !(c.pending ?? []).length && this.pushNoted(c, s, p)) {
       if (s.idle) { clearTimeout(s.idle); s.idle = undefined }
       s.last = Date.now()
       // 쉬던 에이전트에 보낸 지시는 새 차례를 연다: 되돌릴 자리 (일하는 중에 섞여 읽힌 지시는 아니다)
