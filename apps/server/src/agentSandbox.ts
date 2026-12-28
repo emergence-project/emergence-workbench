@@ -384,6 +384,8 @@ export function neverVerdict(why: NeverBypass, who = 'the central conversation')
 }
 /** $TMPDIR 로 적은 workbench/ 쓰기를 막을 때 더하는 말 (명세 125): 판정은 격리 안의 $TMPDIR 값을 모른다. 실제 경로로 적으면 그 자리를 보고 다시 판정한다 */
 const TEMP_COPY_HINT = 'One exception: if every workbench/ path this command writes is a copy inside the temp folder, run echo "$TMPDIR" first, then write the command again with that literal path instead of $TMPDIR, without a double slash (the app cannot see where $TMPDIR points). This is only for temp copies, never for the workbench/ of a repository.'
+/** 앱 고치기 대화에서 workbench/ 쓰기를 막을 때 더하는 말 (12/28 피드백): 앱 저장소의 예제(fixtures/…/workbench/)는 파일 도구로 고친다. 셸 판정은 그대로다 */
+const APP_EXAMPLE_HINT = 'For a workbench/ file inside this conversation\'s own work folder (such as the examples under fixtures/) the way that is allowed is this: change or create it with the Edit or Write tool, not a shell command, then run the rest of this command without that write (none of it ran). To delete or move one, tell the user. This is never for the workbench/ of a research repository.'
 /** $TMPDIR 자리에 임시 폴더의 실제 경로를 넣으면 막히지 않는 줄인가. 안내를 붙일지만 정한다: 판정은 원래 줄로 이미 났다 */
 function literalPasses(cmd: string): boolean {
   const literal = cmd.replace(/\$(?:TMPDIR(?![A-Za-z0-9_])|\{TMPDIR\})/g, '/tmp/copy')
@@ -405,7 +407,8 @@ export function boxedBash(ctx: PolicyCtx, cmd: string): Verdict | undefined {
   const never = neverBypassBoxed(cmd)
   if (never) {
     const v = neverVerdict(never, 'this conversation')
-    return never === 'workbench-write' && v.kind === 'deny' && literalPasses(cmd) ? { ...v, message: `${v.message} ${TEMP_COPY_HINT}` } : v
+    if (never !== 'workbench-write' || v.kind !== 'deny') return v
+    return { ...v, message: [v.message, ...(literalPasses(cmd) ? [TEMP_COPY_HINT] : []), ...(ctx.scope.kind === 'app' ? [APP_EXAMPLE_HINT] : [])].join(' ') }
   }
   if (ctx.mode === 'plan' && !ctx.planOk && commandKind(cmd, { cwd: ctx.repo, home: os.homedir(), inside: () => true }) !== 'read') return undefined
   return { kind: 'allow' }
