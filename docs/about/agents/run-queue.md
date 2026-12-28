@@ -58,9 +58,9 @@ code:
   - 다시 볼 때: 여유가 있는데도 자주 줄을 서거나, 여럿이 돌 때 컴퓨터가 다시 느려질 때.
   - 출처: 사용자 결정 12/26
 - **앱을 고치는 대화를 앱 화면에서 클라우드에 맡기고, 결과는 PR로 받아 이 컴퓨터에서 확인하고 합친다.** (2026-12-27)
-  - 까닭: 대화가 많으면 이 컴퓨터의 자리가 모자란다. 버린 안: 피드백을 앱이 저절로 클라우드에 넘기기(사용자 「앱 피드백 시험 말고, 앱 수정을 claude cloude에서 할 수 있으면 되.」).
-  - 다시 볼 때: Codex나 Antigravity에 프로그램으로 맡기는 길이 확인되거나, 클라우드의 대화를 읽고 멈추는 공식 길이 생길 때.
-  - 출처: #1863, 사용자 시안 승인 12/27
+  - 까닭: 대화가 많으면 이 컴퓨터의 자리가 모자란다. 버린 안: 피드백을 앱이 저절로 클라우드에 넘기기(사용자 「앱 피드백 시험 말고, 앱 수정을 claude cloude에서 할 수 있으면 되.」). claude.ai의 정기 작업을 앱이 부르기(12/27에 만들었다가 12/28에 바꿈): 사용자가 원한 것은 「정기 작업이 아니라 클라우드에서 일반 대화」다. 가짜 터미널로 앱이 혼자 열기: 사람이 쓰는 터미널에서만 되게 한 제한을 피해 가는 것이라, Enter는 사용자가 누른다.
+  - 다시 볼 때: 프로그램이 일반 클라우드 대화를 여는 공식 길이 생기거나, Codex나 Antigravity에 맡기는 길이 확인되거나, 클라우드의 대화를 읽고 멈추는 공식 길이 생길 때.
+  - 출처: #1863 · #2028, 사용자 시안 승인 12/27 · 12/28
 
 <!-- en -->
 - A new conversation starts while this computer has room (memory 11/19, CPU 12/26). Room means that at least 25% and 6 GB of memory are free and the CPU was at most 80% busy over the last minute. Up to 3 always run, whatever the room. Running conversations are never stopped.
@@ -101,6 +101,6 @@ code:
   - Revisit when: conversations often queue although there is room, or the computer gets slow again with several running.
   - Source: user decision 12/26
 - **A conversation that fixes the app goes to a cloud from the app screen, and its result comes back as a pull request that is checked and merged on this computer.** (2026-12-27)
-  - Why: with many conversations this computer runs out of room. Rejected: the app hands feedback to the cloud by itself (the user wants app fixes in the cloud, not a feedback trial).
-  - Revisit when: a way for a program to hand work to Codex or Antigravity is confirmed, or an official way to read and stop cloud conversations appears.
-  - Source: #1863, the user's mockup approval 12/27
+  - Why: with many conversations this computer runs out of room. Rejected: the app hands feedback to the cloud by itself (the user wants app fixes in the cloud, not a feedback trial); the app calls a routine on claude.ai (built 12/27, replaced 12/28), because the user wants an ordinary cloud conversation, not a routine; the app opens it alone through a fake terminal, which gets around the rule that the command works only in a person's terminal, so the user presses Enter.
+  - Revisit when: an official way for a program to open an ordinary cloud conversation appears, a way to hand work to Codex or Antigravity is confirmed, or an official way to read and stop cloud conversations appears.
+  - Source: #1863 · #2028, the user's mockup approvals 12/27 and 12/28

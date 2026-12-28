@@ -50,9 +50,6 @@ export const PASSWORD_ROUTES: Readonly<Record<string, Guarded>> = {
   'POST /api/app-password/check': {},
   // 이어서 할 계정과 「여기까지 쓰기」
   'PUT /api/next-accounts': { relayed: true },
-  // 클라우드 연결: 그 계정의 한도를 쓰는 토큰을 넣고 뺀다 (명세 154)
-  'PUT /api/cloud-accounts/:kind': {},
-  'DELETE /api/cloud-accounts/:kind': {},
   // GitHub
   'POST /api/account/login': {},
   'POST /api/account/logout': {},

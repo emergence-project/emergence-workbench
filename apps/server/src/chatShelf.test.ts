@@ -34,7 +34,7 @@ describe('휴지통으로 보내도 되는 대화', () => {
     expect(canShelve(chat(), { session: false, queued: true })).toBe(false)
   })
   it('클라우드의 결과를 기다리는 대화는 보내지 않는다', () => {
-    expect(CLOUD_STATES.filter((s) => !canShelve(chat(cloud(s)), FREE))).toEqual(['sending', 'unsure', 'working', 'ready'])
+    expect(CLOUD_STATES.filter((s) => !canShelve(chat(cloud(s)), FREE))).toEqual(['enter', 'working', 'ready'])
   })
 })
 

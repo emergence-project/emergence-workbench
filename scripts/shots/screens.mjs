@@ -324,10 +324,10 @@ export const DEFAULT_SCREENS = [
   ['agent-trust', '#/agent', '맡기는 정도 항목', ['맡기는 정도']],
   // 「대화 도는 곳」 (12/2 시안 c1): 여러 기기로 쓰기를 켜고 서버가 다른 맥이면 입력란 아이콘 줄의 모델 앞 단추 (답만 바꿔 찍는다). 좁은 패널은 아이콘만
   ['agent-new-place', '#/agent', '대화 도는 곳 고르기 항목', ['대화 도는 곳 고르기']],
-  // 앱을 고치는 새 대화의 「대화 도는 곳」에 있는 클라우드와 연결 창 (12/27 시안 cloud-1, 명세 154). 예제는 Claude를 연결해 둔 것으로 답한다
+  // 앱을 고치는 새 대화의 「대화 도는 곳」에 있는 클라우드 (12/28 시안 cloud-term-1, 명세 154). 예제는 Claude Code에 로그인한 것으로 답한다
   ['agent-cloud-place', '#/agent', '대화 도는 곳 고르기 항목', ['대화 프로젝트 고르기', '[data-ui="대화 프로젝트 고르기 항목"] button:text-matches("워크벤치 전체|Fix the app")', '대화 도는 곳 고르기']],
-  ['agent-cloud-connect', '#/agent', '클라우드 연결 순서', ['대화 프로젝트 고르기', '[data-ui="대화 프로젝트 고르기 항목"] button:text-matches("워크벤치 전체|Fix the app")', '대화 도는 곳 고르기', '클라우드 연결 바꾸기']],
-  // 기다리는 앱 고치기 대화의 카드, 클라우드에서 일하는 중, 결과가 온 뒤 (cloud-chat.mjs)
+  // 기다리는 앱 고치기 대화의 카드, 터미널에서 Enter를 기다림(12/28 시안 cloud-term-2), 클라우드에서 일하는 중, 결과가 온 뒤 (cloud-chat.mjs)
+  ['agent-cloud-enter', '#/agent/{appchat}', 'Enter 기다림 카드'],
   ['agent-cloud-queued', '#/agent/{appchat}', '클라우드에서 하기 항목', ['클라우드에서 하기']],
   ['agent-cloud-working', '#/agent/{appchat}', '클라우드 진행 카드', '이 대화 칸 버튼'],
   ['agent-cloud-result', '#/agent/{appchat}', '클라우드 결과 카드'],

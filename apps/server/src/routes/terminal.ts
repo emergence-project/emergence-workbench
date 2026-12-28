@@ -5,6 +5,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { envOf, readsTerminal } from '@rw/core'
 import * as C from '@rw/core/contract/terminal'
 import type { IPty } from '@lydell/node-pty'
+import { CloudWatch } from '../cloudWatch.js'
 import { replies } from '../contract.js'
 import { readServerConfig } from '../deviceServer.js'
 import { sameComputer } from '../hostGuard.js'
@@ -24,7 +25,7 @@ const fromHere = (req: FastifyRequest) => sameComputer({ headers: req.headers, r
 const remoteReason = () => t('터미널은 이 컴퓨터에서 연 화면에서만 씁니다', 'The terminal works only in a window opened on this computer')
 
 /** 살아 있는 셸 하나. 화면(웹소켓)은 여럿이 이을 수 있고, 하나도 없어도 셸은 남는다 */
-type Kept = { id: string; rid?: string; /** ssh로 들어간 다른 기기의 이름 */ device?: string; cwd: string; shell: string; started: string; proc: IPty; log: TermLog; back: TermBack; screens: Set<(m: C.TerminalOutput) => void> }
+type Kept = { id: string; rid?: string; /** ssh로 들어간 다른 기기의 이름 */ device?: string; cwd: string; shell: string; started: string; proc: IPty; log: TermLog; back: TermBack; /** 앱이 넣은 명령으로 클라우드 대화가 열리는지 (다른 기기의 셸에는 없다) */ cloud?: CloudWatch; screens: Set<(m: C.TerminalOutput) => void> }
 
 /**
  * 셸은 화면이 아니라 앱 서버가 가진다 (12/27 피드백 「돌렸던 터미널을 앱 내에서 못 찾겠어」): 다른 화면으로 가거나 새로 고쳐 웹소켓이 끊겨도 셸을 끄지 않는다.
@@ -118,7 +119,7 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
       else {
         const cwd = startDir(folderFor(rid, { appRoot: startRoot(ctx.opts.appRepo?.root, ctx.registry.workFolder), repoPath: ctx.repoPath }))
         try {
-          s = { id: randomUUID(), ...(rid && { rid }), ...(far && { device: far.label }), cwd: far ? os.homedir() : cwd, ...(far ? openSsh(pty, far.host, far.failed, size) : openShell(pty, cwd, size)), started: new Date().toISOString(), log: new TermLog(), back: new TermBack(), screens: new Set() }
+          s = { id: randomUUID(), ...(rid && { rid }), ...(far && { device: far.label }), cwd: far ? os.homedir() : cwd, ...(far ? openSsh(pty, far.host, far.failed, size) : openShell(pty, cwd, size)), started: new Date().toISOString(), log: new TermLog(), back: new TermBack(), ...(!far && { cloud: new CloudWatch() }), screens: new Set() }
         } catch (e) {
           return fail(t(`셸을 열지 못했습니다: ${messageOf(e)}`, `Could not start the shell: ${messageOf(e)}`))
         }
@@ -133,7 +134,12 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
       s.screens.add(screen)
       if (kept) proc.resize(size.cols, size.rows)
       else {
-        proc.onData((d) => { s.log.add(d); s.back.add(d); for (const f of s.screens) f({ t: 'out', d }) })
+        proc.onData((d) => {
+          s.log.add(d); s.back.add(d)
+          for (const f of s.screens) f({ t: 'out', d })
+          const opened = s.cloud?.out(d)
+          if (opened) ctx.cloudOpened?.(opened.chat, opened.session)
+        })
         proc.onExit(({ exitCode }) => { shells.delete(s.id); for (const f of s.screens) f({ t: 'exit', code: exitCode }) })
       }
       socket.on('message', (raw: Buffer) => {
@@ -144,7 +150,7 @@ export function registerTerminal(app: FastifyInstance, ctx: RouteContext): void 
           if (!r.success) return
           m = r.data
         } catch { return }
-        if (m.t === 'in') proc.write(m.d)
+        if (m.t === 'in') { s.cloud?.put(m.d); proc.write(m.d) }
         else proc.resize(m.cols, m.rows)
       })
       socket.on('close', () => { s.screens.delete(screen) })

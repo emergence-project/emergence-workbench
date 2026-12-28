@@ -116,8 +116,7 @@ export const qk = {
   /** 에이전트 대화 (앱 설정 폴더, 연구 저장소 밖). 지금 작업 상태(agentWork)는 모든 프로젝트 것 */
   /** 대화 서버 상태 (새 대화의 서버 | 이 맥 고르기) */
   chatPlace: ['chat-place'] as const,
-  /** 고를 수 있는 클라우드 (명세 154): 연결을 바꾸면 cloudLists로 모두 다시 받는다 */
-  cloudLists: ['chat-clouds'] as const,
+  /** 고를 수 있는 클라우드 (명세 154) */
   clouds: (here: boolean) => ['chat-clouds', here] as const,
   agentChats: ['agent-chats'] as const,
   /** 대화 목록 (rid가 없으면 모든 프로젝트) · 대화 하나 */

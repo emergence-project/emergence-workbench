@@ -1,23 +1,27 @@
 /**
  * 앱 고치기 대화를 클라우드에서 돌리기 (명세 154): 사용자가 새 대화의 「대화 도는 곳」이나 줄 선 대화의 카드에서 고른 것만 보낸다.
  * - 보내는 것은 사용자가 쓴 글과 정해 둔 지시뿐이다. 이메일 · 열쇠 · 폴더 경로 · 연구 프로젝트의 이름이 든 글과 첨부는 보내지 않는다 (cloudLink.ts privateIn).
+ * - 여는 것은 사용자다: 앱은 터미널에 넣을 명령을 만들고(cloudLink.ts), 사용자가 Enter를 누르면 일반 클라우드 대화가 열린다. 앱이 저절로 여는 공식 길은 없다.
  * - 도는 동안 이 컴퓨터의 차례는 돌지 않는다: 대화의 상태는 idle이고 cloud 칸이 지금을 적는다. 그래서 동시 실행 수에 들지 않는다.
  * - 결과는 정해 준 브랜치의 PR로 받는다. 클라우드의 대화를 읽거나 멈추는 공식 길이 없어 1분마다 GitHub을 본다.
  * - 합치기는 새 길을 만들지 않는다: 「확인하고 합치기」를 누르면 그 브랜치를 이어받은 작업 폴더(appTake.ts)에서 이 컴퓨터의 에이전트가 확인하고, 지금의 app_merge와 그 관문을 지난다.
  */
 import { APP_RID, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
-import type { CloudCardBody, CloudKind } from '@rw/core/contract/agentCloud'
+import { CLOUD_STATES, type CloudCardBody, type CloudKind, type CloudSend } from '@rw/core/contract/agentCloud'
 import { clip } from './agentPolicy.js'
 import { promptOf } from './agentPrompts.js'
 import { MAX_TEXT, now, type SendBody, type Stored } from './agentChatsBase.js'
 import { RoomChats } from './agentRoom.js'
-import { CloudError, privateIn, type CloudLink, type CloudPr } from './cloudLink.js'
+import { privateIn, type CloudLink, type CloudPr } from './cloudLink.js'
 import { t } from './i18n.js'
 import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
 
 /** 서버만 아는 것 (화면에 보내지 않는다). head · seen = PR의 마지막 커밋과 그것을 처음 본 때, told = 결과로 알린 커밋, open = 그 커밋을 CI가 끝나기 전에 알렸다: 끝나면 결과를 한 번 더 알린다 */
 export interface CloudRun { branch: string; session?: string; head?: string; seen?: string; told?: string; open?: true }
+
+/** 클라우드에 맡긴 채 결과를 기다리는 상태. enter도 넣는다: 앱이 주소를 읽지 못했어도 PR은 온다 */
+const AWAY = ['enter', 'working', 'ready']
 
 /** 처음 세 시간은 1분마다, 그 뒤에는 10분마다 PR을 본다 */
 const BUSY_MS = 3 * 60 * 60_000
@@ -72,17 +76,16 @@ export class CloudChats extends RoomChats {
 
   constructor(...a: ConstructorParameters<typeof RoomChats>) {
     super(...a)
-    // 보내는 도중에 앱이 꺼졌다: 갔는지 모르므로 다시 보내지 않는다
-    for (const c of this.chats.values()) if (c.cloud?.state === 'sending') { c.cloud.state = 'unsure'; this.write(c) }
+    // 앞 판의 상태(보내는 중 · 모름 · 보내지 못함)는 지금 없다
+    for (const c of this.chats.values()) if (c.cloud && !CLOUD_STATES.some((s) => s === c.cloud?.state)) { c.cloud.state = 'dropped'; this.write(c) }
   }
 
-  /** 클라우드에 맡긴 채 결과를 기다리는 대화 */
-  private away(c: Stored): boolean { return !!c.cloud && ['sending', 'unsure', 'working', 'ready'].includes(c.cloud.state) }
+  private away(c: Stored): boolean { return !!c.cloud && AWAY.includes(c.cloud.state) }
   /** 사용자가 이 대화에 쓴 글 (앱이 보낸 말은 뺀다) */
   private taskOf(c: Stored): string { return c.items.flatMap((it) => (it.kind === 'user' && !it.nudge && !it.resumed ? [it.text] : [])).join('\n\n') }
 
   private mustSend(kind: CloudKind, text: string, extra: boolean): void {
-    if (!this.clouds?.ready(kind) || !this.cloudPr || !this.deps.app?.open) throw new WorkbenchError(409, t(`${cloudName(kind)}가 연결되어 있지 않습니다`, `${cloudName(kind)} is not connected`))
+    if (!this.clouds?.ready(kind) || !this.cloudPr || !this.deps.app?.open) throw new WorkbenchError(409, t(`지금은 ${cloudName(kind)}에 맡길 수 없습니다`, `${cloudName(kind)} is not available now`))
     if (extra) throw new WorkbenchError(400, t('클라우드에는 글만 보냅니다. 첨부를 빼고 보내거나 이 컴퓨터에서 하세요', 'Only text goes to the cloud. Remove the attachments or run it on this computer'))
     if (!text.trim()) throw new WorkbenchError(400, t('맡길 일을 글로 쓰세요', 'Write what to do'))
     const found = privateIn(text, this.privateNames())
@@ -103,6 +106,7 @@ export class CloudChats extends RoomChats {
   async cloudCard(id: string, b: CloudCardBody): Promise<Chat> {
     const c = this.must(id)
     if (b.answer === 'start') return this.moveToCloud(c, b.kind)
+    if (b.answer === 'here') return this.runHere(c)
     if (b.answer === 'drop') {
       if (!this.away(c) || this.bringing.has(id)) throw new WorkbenchError(409, t('클라우드에 맡긴 일이 없습니다', 'Nothing is running in the cloud'))
       this.letGo(c)
@@ -126,34 +130,48 @@ export class CloudChats extends RoomChats {
     return this.sendOut(c, kind)
   }
 
-  /** 보낸다. 보내기 전에 「보내는 중」을 적어, 그 사이 앱이 꺼져도 두 번 보내지 않는다 */
+  /** 보낼 글을 두고 사용자의 Enter를 기다린다 */
   private sendOut(c: Stored, kind: CloudKind): Chat {
-    c.cloud = { kind, state: 'sending', since: now() }
-    c.cloudRun = { branch: `claude/cloud-${c.id}` }
+    const branch = `claude/cloud-${c.id}`
+    this.clouds!.prepare(c.id, cloudPrompt(branch, this.taskOf(c)))
+    c.cloud = { kind, state: 'enter', since: now() }
+    c.cloudRun = { branch }
     this.touch(c)
-    void this.fire(c, kind, cloudPrompt(c.cloudRun.branch, this.taskOf(c)))
     return this.get(c.id)
   }
 
-  private async fire(c: Stored, kind: CloudKind, text: string): Promise<void> {
-    try {
-      const s = await this.clouds!.start(kind, text)
-      if (!c.cloud || !c.cloudRun) return
-      if (s.id) c.cloudRun.session = s.id
-      if (s.url) c.cloud.url = s.url
-      // 보내는 사이에 「결과 받지 않기」를 눌렀으면 그대로 둔다
-      if (c.cloud.state === 'sending') c.cloud.state = 'working'
-    } catch (e) {
-      if (!c.cloud || c.cloud.state !== 'sending') return
-      const why = e instanceof CloudError ? e.message : t('알 수 없는 오류입니다', 'Unknown error')
-      const sent = !(e instanceof CloudError) || e.sent
-      c.cloud.state = sent ? 'unsure' : 'failed'
-      if (!sent) c.state = 'error'
-      c.items.push({ kind: 'error', at: now(), text: sent
-        ? t(`${why}. 보냈는지 알 수 없어 다시 보내지 않습니다. 갔으면 여기에 결과가 옵니다`, `${why}. It is not known whether it was sent, so it is not sent again. If it was, the result comes here`)
-        : t(`${cloudName(kind)}로 보내지 못했습니다: ${why}. 「이어 하기」를 누르면 이 컴퓨터에서 합니다`, `Not sent to ${cloudName(kind)}: ${why}. Press Continue to run it on this computer`) })
-    }
-    if (this.chats.get(c.id) === c) this.touch(c)
+  /** Enter를 기다리는 대화의 명령과 보낼 글 (화면이 터미널에 넣고, 「보낼 글 보기」로 보인다) */
+  cloudSend(id: string): CloudSend {
+    const send = this.must(id).cloud?.state === 'enter' ? this.clouds?.sendOf(id) : undefined
+    if (!send) throw new WorkbenchError(409, t('보낼 것이 없습니다', 'There is nothing to send'))
+    return send
+  }
+
+  /** 터미널에서 그 대화의 클라우드 대화가 열렸다 (routes/terminal.ts). 앱이 넣은 명령의 셸에서만 온다 */
+  cloudOpened(id: string, session: string): void {
+    const c = this.chats.get(id)
+    if (!c?.cloud || !c.cloudRun || c.cloudRun.session || !this.away(c)) return
+    c.cloudRun.session = session
+    c.cloud.url = `https://claude.ai/code/${session}`
+    if (c.cloud.state === 'enter') Object.assign(c.cloud, { state: 'working', since: now() })
+    this.clouds?.clear(id)
+    this.touch(c)
+  }
+
+  /** Enter를 누르기 전에 마음을 바꿨다: 쓴 글 그대로 이 컴퓨터에서 평소의 첫 차례로 시작한다 */
+  private runHere(c: Stored): Chat {
+    if (c.cloud?.state !== 'enter') throw new WorkbenchError(409, t('이미 클라우드에서 열렸습니다', 'It is already open in the cloud'))
+    const m: SendBody = { text: this.taskOf(c), typed: true }
+    this.clouds?.clear(c.id)
+    delete c.cloud
+    delete c.cloudRun
+    c.items = c.items.filter((it) => it.kind !== 'user') // send가 같은 글을 다시 적는다
+    return super.send(c.id, m)
+  }
+
+  override remove(id: string): void {
+    super.remove(id)
+    this.clouds?.clear(id)
   }
 
   override send(id: string, m: SendBody, prompt?: string): Chat {
@@ -175,6 +193,7 @@ export class CloudChats extends RoomChats {
     const kind = c.cloud!.kind, session = c.cloudRun?.session
     if (!m.typed || m.app) throw new WorkbenchError(409, t('클라우드에서 도는 대화라 사용자만 이어 말할 수 있습니다', 'This conversation runs in the cloud, so only the user can continue it'))
     if (this.bringing.has(c.id)) throw new WorkbenchError(409, t('이 컴퓨터로 가져오는 중입니다. 잠시 뒤 다시 보내세요', 'It is being brought to this computer. Send it again in a moment'))
+    if (c.cloud!.state === 'enter') throw new WorkbenchError(409, t('아직 클라우드 대화가 열리지 않았습니다. 터미널에서 Enter를 누른 뒤 이어 말하세요', 'The cloud conversation is not open yet. Press Enter in the terminal, then continue'))
     if (!session) throw new WorkbenchError(409, t('클라우드의 대화 번호를 몰라 앱에서 이어 말할 수 없습니다. 클라우드에서 이어 말하세요', 'The cloud session is not known, so continue it in the cloud'))
     this.mustSend(kind, m.text, !!m.attach?.length || !!m.images?.length)
     this.push(c, { kind: 'user', at: now(), text: m.text })
@@ -206,19 +225,20 @@ export class CloudChats extends RoomChats {
   async tickCloud(at = Date.now()): Promise<void> {
     if (!this.cloudPr) return
     for (const c of [...this.chats.values()]) {
-      if (!c.cloud || !c.cloudRun || c.archived || this.bringing.has(c.id) || !['unsure', 'working', 'ready'].includes(c.cloud.state)) continue
+      if (!c.cloud || !c.cloudRun || c.archived || this.bringing.has(c.id) || !this.away(c)) continue
       if (at - Date.parse(c.cloud.since) > BUSY_MS && at - (this.cloudAsked.get(c.id) ?? 0) < SLOW_MS) continue
       this.cloudAsked.set(c.id, at)
       let pr: CloudPr | undefined
       try { pr = await this.cloudPr(c.cloudRun.branch) } catch { continue } // gh 오류는 다음 차례에
       // 묻는 사이에 누른 것(받지 않기 · 확인하기 · 지우기)이 앞선다
-      if (pr && this.chats.get(c.id) === c && !this.bringing.has(c.id) && ['unsure', 'working', 'ready'].includes(c.cloud.state)) this.cameBack(c, pr, at)
+      if (pr && this.chats.get(c.id) === c && !this.bringing.has(c.id) && this.away(c)) this.cameBack(c, pr, at)
     }
     for (const id of [...this.cloudAsked.keys()]) { const c = this.chats.get(id); if (!c || !this.away(c)) this.cloudAsked.delete(id) }
   }
 
   /** 클라우드의 PR을 이 대화의 것으로 보지 않는다: 이 컴퓨터에서 다시 하면 새 PR을 연다 */
   private letGo(c: Stored): void {
+    this.clouds?.clear(c.id)
     c.cloud!.state = 'dropped'
     c.state = 'stopped'
     delete c.pr; delete c.ci; delete c.ciSince; delete c.ciFailed
@@ -229,6 +249,7 @@ export class CloudChats extends RoomChats {
     const state = () => JSON.stringify([c.pr, c.ci, c.ciFailed, cloud.state, run])
     const was = state(), seen = run.head === pr.head && run.seen ? run.seen : new Date(at).toISOString()
     c.pr = { number: pr.number, url: pr.url }
+    if (cloud.state === 'enter') this.clouds?.clear(c.id) // 주소는 읽지 못했지만 이미 열려 일했다
     if (run.head !== pr.head) delete c.ciSince
     run.head = pr.head
     run.seen = seen

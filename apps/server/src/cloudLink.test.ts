@@ -1,93 +1,75 @@
-// 클라우드와 이어지는 곳 (명세 154): 연결 · 보내기의 답마다 다시 보내도 되는지 · 이어 말하기 · 돌아온 PR · 보내면 안 되는 글
+// 클라우드와 이어지는 곳 (명세 154): 고를 수 있나 · 터미널에 넣을 명령 · 열린 대화 알아보기 · 이어 말하기 · 돌아온 PR · 보내면 안 되는 글
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CloudError, CloudLink, cloudPrs, privateIn, type CloudDeps } from './cloudLink.js'
-import { memorySecretStore } from './secretStore.js'
+import { CloudLink, cloudPrs, privateIn, type CloudDeps } from './cloudLink.js'
+import { CloudWatch } from './cloudWatch.js'
 
-const URL_OK = 'https://api.anthropic.com/v1/claude_code/routines/trig_abc123/fire'
-const TOKEN = 'sample-token-value'
-const FIRED = { claude_code_session_id: 'session_1', claude_code_session_url: 'https://claude.ai/code/session_1' }
-
-describe('클라우드 연결', () => {
+describe('클라우드에 맡기는 길', () => {
   const dirs: string[] = []
   afterEach(() => { for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })
   const make = (more: Partial<CloudDeps> = {}) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-cloud-'))
     dirs.push(dir)
-    const accounts = { state: () => ({ accounts: [{ id: 'a1', name: 'Max', limits: { week: { used: 38.4 } } }] }), env: (id: string) => ({ CLAUDE_CONFIG_DIR: `/accounts/${id}` }) }
-    return { dir, link: new CloudLink({ configDir: dir, secrets: memorySecretStore(), accounts, ...more }) }
-  }
-  const connected = async (more: Partial<CloudDeps> = {}) => {
-    const x = make(more)
-    await x.link.connect('claude', { url: URL_OK, token: TOKEN, account: 'a1' })
-    return x
-  }
-  const failed = async (p: Promise<unknown>): Promise<CloudError> => {
-    const e: unknown = await p.then(() => undefined, (x: unknown) => x)
-    if (!(e instanceof CloudError)) throw new Error('CloudError가 아님')
-    return e
+    const accounts: CloudDeps['accounts'] = { state: () => ({ accounts: [{ id: 'a1', login: true }, { id: 'default', login: true, limits: { week: { used: 38.4 } } }] }), env: (id) => ({ CLAUDE_CONFIG_DIR: id === 'default' ? '' : `/accounts/${id}` }) }
+    return { dir, link: new CloudLink({ configDir: dir, root: dir, platform: 'darwin', accounts, ...more }) }
   }
 
-  it('처음에는 Claude를 연결해야 하고, 연결하면 계정과 남은 한도를 준다. 토큰은 파일에 적지 않는다', async () => {
-    const { link, dir } = make()
-    expect(link.choices().map((c) => c.state)).toEqual(['connect', 'off', 'off'])
-    await link.connect('claude', { url: URL_OK, token: TOKEN, account: 'a1' })
-    expect(link.choices()[0]).toEqual({ kind: 'claude', state: 'ready', account: 'Max', left: 62 })
-    for (const f of fs.readdirSync(dir)) expect(fs.readFileSync(path.join(dir, f), 'utf8')).not.toContain(TOKEN)
-    await link.disconnect('claude')
-    expect(link.ready('claude')).toBe(false)
+  it('이 컴퓨터의 기본 로그인이 있으면 Claude를 고를 수 있고, 없으면 까닭을 준다', () => {
+    expect(make().link.choices()[0]).toEqual({ kind: 'claude', state: 'ready', left: 62 })
+    const out = { state: () => ({ accounts: [{ id: 'a1', login: true }, { id: 'default', login: false }] }), env: () => ({}) }
+    for (const more of [{ accounts: out }, { platform: 'win32' as const }]) expect(make(more).link.choices()[0]).toMatchObject({ state: 'off', why: expect.any(String) })
+    const { root: _root, ...noRepo } = make().link['deps']
+    expect(new CloudLink(noRepo).ready('claude')).toBe(false)
+    expect(make().link.ready('codex')).toBe(false)
   })
 
-  it('다른 곳의 주소 · 없는 계정 · 아직 없는 클라우드는 받지 않는다', async () => {
+  it.skipIf(process.platform === 'win32')('명령은 앱 저장소에서 쓴 글 그대로를 넘기고, 글을 지운 뒤에 다시 돌리면 아무것도 열지 않는다', () => {
+    const bin = make().dir, log = path.join(bin, 'log')
+    fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\npwd >> '${log}'\nprintf '%s|' "$@" >> '${log}'\n`, { mode: 0o755 })
+    const root = path.join(make().dir, 'it\'s $HOME')
+    fs.mkdirSync(root)
+    const { link } = make({ root }), text = '첫 줄 "따옴표" $(touch x) `ls` \'\n둘째 줄 \\n'
+    expect(link.sendOf('c1')).toBeUndefined()
+    link.prepare('c1', text)
+    const send = link.sendOf('c1')!
+    expect(send.text).toBe(text)
+    const run = () => { try { execFileSync('/bin/sh', ['-c', send.command], { env: { PATH: `${bin}:/usr/bin:/bin` }, stdio: 'ignore' }) } catch { return false } return true }
+    expect(run()).toBe(true)
+    expect(fs.readFileSync(log, 'utf8')).toBe(`${fs.realpathSync(root)}\n--cloud|${text}|`)
+    link.clear('c1')
+    expect(run()).toBe(false)
+    expect(fs.readFileSync(log, 'utf8').match(/--cloud/g)).toHaveLength(1)
+  })
+
+  it('앱이 넣은 명령의 셸에 나온 대화 주소만, 나뉘어 와도 한 번 알아본다', () => {
     const { link } = make()
-    for (const url of ['https://example.com/v1/claude_code/routines/trig_a/fire', `${URL_OK}?to=x`, 'http://api.anthropic.com/v1/claude_code/routines/trig_a/fire', 'https://api.anthropic.com/v1/claude_code/routines/../fire'])
-      await expect(link.connect('claude', { url, token: TOKEN, account: 'a1' })).rejects.toThrow()
-    await expect(link.connect('claude', { url: URL_OK, token: TOKEN, account: 'none' })).rejects.toThrow()
-    await expect(link.connect('codex', { url: URL_OK, token: TOKEN, account: 'a1' })).rejects.toThrow()
-    expect(link.ready('claude')).toBe(false)
+    link.prepare('2026-12-28-0a1b2c3d', 'x')
+    const { command } = link.sendOf('2026-12-28-0a1b2c3d')!
+    const out = '\u001b[1mView:\u001b[0m https://claude.ai/code/session_01Abc234567890?from=cli&m=0\r\n'
+    const w = new CloudWatch()
+    expect(w.out(out)).toBeUndefined()
+    w.put(`\u001b[200~${command}\u001b[201~`)
+    w.put('\r')
+    expect(w.out('Created cloud session: x\r\nView: https://claude.ai/code/session_01Abc23')).toBeUndefined()
+    expect(w.out('4567890?from=cli&m=0\r\n')).toEqual({ chat: '2026-12-28-0a1b2c3d', session: 'session_01Abc234567890' })
+    expect(w.out(out)).toBeUndefined()
+    // 넣은 명령을 Ctrl-C로 버렸다: 그 뒤 직접 연 대화는 그 대화의 것이 아니다
+    w.put(command)
+    w.put('\u0003')
+    expect(w.out(out)).toBeUndefined()
   })
 
-  it('글을 한 번 보내고 클라우드의 대화를 돌려준다', async () => {
-    const calls: { url: unknown; init: RequestInit | undefined }[] = []
-    const { link } = await connected({ fetch: async (url, init) => { calls.push({ url, init }); return Response.json(FIRED) } })
-    expect(await link.start('claude', '고쳐 줘')).toEqual({ id: 'session_1', url: 'https://claude.ai/code/session_1' })
-    expect(calls).toHaveLength(1)
-    expect(calls[0]!.url).toBe(URL_OK)
-    expect(calls[0]!.init).toMatchObject({ method: 'POST', redirect: 'error', body: JSON.stringify({ text: '고쳐 줘' }), headers: { authorization: `Bearer ${TOKEN}` } })
-  })
-
-  it('받지 않은 답은 보내지 않은 것, 오류 · 끊긴 답은 보냈는지 모르는 것으로 가른다', async () => {
-    for (const status of [400, 401, 404, 429]) {
-      const { link } = await connected({ fetch: async () => new Response('{}', { status }) })
-      const e = await failed(link.start('claude', 'x'))
-      expect(e.sent).toBe(false)
-      expect(e.message).not.toContain(TOKEN)
-    }
-    const { link: broken } = await connected({ fetch: async () => new Response('', { status: 502 }) })
-    expect((await failed(broken.start('claude', 'x'))).sent).toBe(true)
-    const { link: slow } = await connected({ fetch: async () => { throw new Error('timeout') } })
-    expect((await failed(slow.start('claude', 'x'))).sent).toBe(true)
-    const { link: offline } = await connected({ fetch: async () => { throw new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } }) } })
-    expect((await failed(offline.start('claude', 'x'))).sent).toBe(false)
-  })
-
-  it('받았다는 답의 모양이 다르면 보낸 것으로 두고, 다른 곳의 링크는 쓰지 않는다', async () => {
-    const { link } = await connected({ fetch: async () => new Response('ok') })
-    expect(await link.start('claude', 'x')).toEqual({})
-    const { link: odd } = await connected({ fetch: async () => Response.json({ ...FIRED, claude_code_session_url: 'https://example.com/x' }) })
-    expect(await odd.start('claude', 'x')).toEqual({ id: 'session_1' })
-  })
-
-  it('이어 말하기는 연결한 계정으로 빈 폴더에서 부르고, 같은 대화의 답일 때만 됐다고 본다', async () => {
+  it('이어 말하기는 이 컴퓨터의 기본 로그인으로 빈 폴더에서 부르고, 같은 대화의 답일 때만 됐다고 본다', async () => {
     const say = vi.fn(async (_f: string, _a: string[], _o: { cwd: string; env: NodeJS.ProcessEnv }) => JSON.stringify({ ok: true, session_id: 'session_1', url: 'x' }))
-    const { link, dir } = await connected({ say, cli: () => '/bin/claude' })
+    const { link, dir } = make({ say, cli: () => '/bin/claude' })
     await link.say('claude', 'session_1', '--help 를 고쳐')
     const [file, args, o] = say.mock.calls[0]!
     expect(file).toBe('/bin/claude')
     expect(args).toEqual(['-p', ' --help 를 고쳐', '--cloud', 'session_1', '--output-format', 'json'])
-    expect(o.env.CLAUDE_CONFIG_DIR).toBe('/accounts/a1')
+    expect(o.env).not.toHaveProperty('CLAUDE_CONFIG_DIR')
     expect(o.cwd).toBe(path.join(dir, 'cloud-say'))
     await expect(link.say('claude', 'session_2', 'x')).rejects.toThrow()
     await expect(link.say('claude', '--bad id', 'x')).rejects.toThrow()
