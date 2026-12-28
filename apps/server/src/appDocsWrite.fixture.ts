@@ -89,7 +89,7 @@ export function fixture(files: Record<string, string> = {}) {
     const lines = readSpecDoc(onMain(f), { file: f }).conditions.list.flatMap((c) => (c.review?.claimed ? [pressedLine(f, okKey(c.id), { sum: c.sum, date: c.review.text.slice(0, 10) })] : []))
     mainChanged(f, `${onMain(f)}\n`, `${DOC_PR}5 보기 명세」 확인한 결과를 적음 (#7)\n\n${lines.join('\n')}`); g(root, 'fetch', '-q', 'origin')
   }
-  const st: { prs: FakePr[]; checks: string; conflict: boolean; down: boolean; calls: string[][]; failMerge: string; /** 합친 main을 받지 못한다 */ stale: boolean; /** 시험의 시계를 이만큼 앞으로 (ms) */ later: number; /** 도는 앱의 잠긴 글 목록. 없으면 main과 같다 */ running?: string[] } = { prs: [], checks: 'SUCCESS', conflict: false, down: false, calls: [], failMerge: '', stale: false, later: 0 }
+  const st: { prs: FakePr[]; checks: string; conflict: boolean; down: boolean; calls: string[][]; failMerge: string; /** 합친 main을 받지 못한다 */ stale: boolean; /** 시험의 시계를 이만큼 앞으로 (ms) */ later: number; /** 도는 앱의 잠긴 글 목록. 없으면 main과 같다 */ running?: string[]; /** 검사를 다시 돌리지 못하는 까닭 */ noRerun?: string } = { prs: [], checks: 'SUCCESS', conflict: false, down: false, calls: [], failMerge: '', stale: false, later: 0 }
   const head = (p: FakePr) => g(origin, 'rev-parse', p.branch).trim()
   const changed = (p: FakePr) => g(origin, 'diff', '--name-only', `main...${p.branch}`).split('\n').filter(Boolean)
   const gh = async (_dir: string, args: string[]): Promise<string> => {
@@ -101,8 +101,9 @@ export function fixture(files: Record<string, string> = {}) {
     if (args[0] === 'api') { const p = st.prs.find((x) => x.number === Number(/pulls\/(\d+)\//.exec(args.join(' '))?.[1]))!; return changed(p).map((f) => JSON.stringify([f, null])).join('\n') }
     if (args[1] === 'list') { const p = st.prs.filter((x) => (!args.includes('--head') || x.branch === after('--head')) && x.state === after('--state')); return JSON.stringify(p.map((x) => ({ number: x.number, url: `https://example.com/pull/${x.number}`, isCrossRepository: false, mergeCommit: x.sha ? { oid: x.sha } : null, title: x.title, body: x.body, headRefName: x.branch, isDraft: false, createdAt: x.at ?? DAY, updatedAt: x.touched ?? x.at ?? DAY, files: x.state === 'open' ? changed(x).map((p) => ({ path: p })) : [] }))) }
     if (args[1] === 'create') { st.prs.push({ number: 100 + st.prs.length, branch: after('--head'), title: after('--title'), body: after('--body'), state: 'open', at: new Date(Date.parse(`${DAY}T12:00:00`) + st.later).toISOString() }); return '' }
+    if (args[0] === 'run') { if (args[1] === 'rerun' && st.noRerun) throw new Error(st.noRerun); return '' }
     const p = st.prs.find((x) => x.number === Number(args[2]))!
-    if (args[1] === 'checks') return JSON.stringify([{ name: 'check', state: st.checks }])
+    if (args[1] === 'checks') return JSON.stringify([{ name: 'check', state: st.checks, link: 'https://example.com/o/r/actions/runs/55/job/1' }])
     if (args[1] === 'merge') {
       if (st.failMerge) throw new Error(st.failMerge)
       if (after('--match-head-commit') !== head(p)) throw new Error('head changed')

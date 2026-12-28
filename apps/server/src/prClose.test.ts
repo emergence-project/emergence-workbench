@@ -14,6 +14,7 @@ import { sampleAppWork } from './appWorktree.js'
 import { criticalCard } from './critical.js'
 import { createMcpServer } from './mcp.js'
 import { allowClose, closeAsk, closeFacts, closeNow, ghClosePrs, type CloseMarks, type ClosePr, type ClosePrs } from './prClose.js'
+import { WorkbenchError } from './workbench.js'
 
 const H1 = '1'.repeat(40), H2 = '2'.repeat(40)
 const TOOL = 'mcp__workbench__pr_close'
@@ -137,6 +138,38 @@ describe('MCP 도구', () => {
   })
 })
 
+describe('doc_pr_retry: 앱 문서의 막힌 PR 다시 시도 (12/28)', () => {
+  const RETRY = 'mcp__workbench__doc_pr_retry'
+  it('앱 고치기 대화와 중앙에만 있고, 결과를 그대로 알린다', async () => {
+    const use = async (o: Parameters<typeof createMcpServer>[0], body: object) => {
+      const sent: string[] = []
+      const f: typeof fetch = async (input) => { sent.push(new URL(String(input)).pathname); return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }) }
+      const [a, b] = InMemoryTransport.createLinkedPair()
+      await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: f, ...o }).connect(a)
+      const c = new Client({ name: 'test', version: '0' })
+      await c.connect(b)
+      if (!(await c.listTools()).tools.some((x) => x.name === 'doc_pr_retry')) return null
+      return { sent, out: JSON.stringify(await c.callTool({ name: 'doc_pr_retry', arguments: { number: 3 } })) }
+    }
+    const row = { number: 3, title: '보기', state: 'waiting', error: null, rerun: true }
+    for (const [o, url] of [[{ appChat: 'c-1' }, '/api/agent-chats/c-1/doc-pr-retry'], [{ central: true }, '/api/agent-central/doc-pr-retry']] as const) {
+      const r = await use(o, row)
+      expect(r?.sent).toEqual([url]); expect(r?.out).toContain('running again')
+    }
+    expect((await use({ central: true }, { ...row, state: 'blocked', error: 'run too old', rerun: false }))?.out).toContain('still blocked: run too old')
+    for (const o of [{ chat: 'c-1' }, { outside: true }]) expect(await use(o, row)).toBeNull()
+  })
+  it('묻지 않고 부르고, 읽기만인 대화와 연구 대화에서는 막는다', () => {
+    const base: PolicyCtx = { rid: '_central', write: 'read', mode: 'auto', planOk: false, scope: { kind: 'all' }, repo: '/w/app', readable: [], claimedBy: () => undefined }
+    const app: PolicyCtx = { ...base, rid: '_app', write: 'notes', scope: { kind: 'app' } }
+    for (const ctx of [base, app]) expect(judge(ctx, RETRY, { number: 3 }).kind).toBe('allow')
+    expect(judge({ ...app, write: 'read' }, RETRY, { number: 3 }).kind).toBe('deny')
+    expect(judge({ ...app, mode: 'plan' }, RETRY, { number: 3 }).kind).toBe('deny')
+    expect(judge({ ...app, scope: { kind: 'app', app: 'other' } }, RETRY, { number: 3 }).kind).toBe('deny')
+    for (const write of ['notes', 'read'] as const) expect(judge({ ...base, rid: 'p', write }, RETRY, { number: 3 }).kind).toBe('deny')
+  })
+})
+
 describe('대화에서', () => {
   const dirs: string[] = []
   const seen: RunInput[] = []
@@ -244,6 +277,26 @@ describe('대화에서', () => {
     await vi.waitFor(() => expect(texts(kid.id).some((x) => x.startsWith('declined'))).toBe(true))
     expect(chats.get(kid.id).items.some((i) => i.kind === 'ask')).toBe(false)
     expect(closed).toEqual([])
+    chats.stopAll()
+  })
+
+  it('doc_pr_retry: 서버가 부르는 대화를 확인한다. 이 앱을 고치는 대화와 중앙만 되고, 거절하면 다시 시도하지 않는다', async () => {
+    const { chats, central, idle, change } = await make([pr()])
+    const kid = await chats.openKid({ role: 'app', title: '정리', task: '정리해' })
+    await idle(kid.id)
+    await expect(chats.docRetry(kid.id, 3)).rejects.toThrow('PR을 열지 않습니다') // 앱 문서를 쓰지 않는 앱
+    const tried: number[] = []
+    chats.retryDocPr = async (number) => { tried.push(number); return { number, title: '보기', state: 'waiting', error: null, rerun: true } }
+    expect(await chats.docRetry(kid.id, 3)).toMatchObject({ number: 3, rerun: true }); expect(await chats.docRetryCentral(4)).toMatchObject({ number: 4 })
+    expect(tried.splice(0)).toEqual([3, 4])
+    const ok: Partial<Chat> = { rid: '_app', scope: { kind: 'app' }, write: 'notes', mode: 'edit', archived: false }
+    const refused: [string, Partial<Chat>][] = [['연구 대화', { rid: 'p', scope: { kind: 'all' } }], ['다른 앱', { scope: { kind: 'app', app: 'other' } }], ['읽기만', { write: 'read' }], ['계획 모드', { mode: 'plan' }], ['보관', { archived: true }]]
+    for (const [name, o] of refused) { change(kid.id, { ...ok, ...o }); await expect(chats.docRetry(kid.id, 3), name).rejects.toThrow(WorkbenchError) }
+    await expect(chats.docRetry('none', 3)).rejects.toThrow(WorkbenchError)
+    await expect(chats.docRetry(central.id, 3)).rejects.toThrow(WorkbenchError) // 중앙은 자기 길로만
+    change(central.id, { mode: 'plan' }); await expect(chats.docRetryCentral(3)).rejects.toThrow('계획을 승인하기 전')
+    expect(tried).toEqual([])
+    change(kid.id, { ...ok, mode: 'plan', planOk: true } as Partial<Chat>); await chats.docRetry(kid.id, 5); expect(tried).toEqual([5])
     chats.stopAll()
   })
 
