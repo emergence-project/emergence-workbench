@@ -64,6 +64,8 @@ export function setFront(text: string, fields: Partial<Record<FrontField, string
     if (at >= 0) lines.splice(at, 1, ...(v ? [line] : []))
     else if (v) lines.splice(lines.length - 1, 0, line)
   }
+  // 칸이 하나도 남지 않으면 머리말도 없다: 빈 머리말(---만 두 줄)은 읽는 쪽이 본문으로 읽는다
+  if (lines.length === 2) return body
   return lines.join(eol) + eol + body
 }
 
@@ -168,9 +170,9 @@ export function writtenFiles(text: string): string[] {
 export const approvableAgain = (spec: SpecDoc, text: string): boolean =>
   spec.kind === 'spec' && !spec.design && spec.approved && !spec.archived && spec.state !== '완료' && !spec.changedSections.length
   && !spec.gaps.length && !!spec.compare?.ok && !spec.compare.stale && !pressedInApp(text) && writtenFiles(text).length > 0
-/** 「승인」 칸의 첫 줄에 승인을 적는다. 앞의 승인과 사용자의 말은 그 아래에 남긴다. 칸이 없으면 글 끝에 만든다 */
+/** 「승인」 칸의 첫 줄에 승인을 적는다. 앞의 승인과 사용자의 말은 그 아래에 남긴다. 칸이 없으면 글 끝에 만든다. 승인한 글에는 머리말의 status를 두지 않는다 (.agents/specs/README.md 「꼴」). 취소하면 cancelDoc이 다시 적는다 */
 export function approveDoc(text: string, words: string): string {
-  return edit(text, (seen, raw) => {
+  return edit(setFront(text, { status: '' }), (seen, raw) => {
     const at = headAt(seen)
     if (at < 0) { addApproval(seen, raw, words); return true }
     const inline = isHeadLine(raw[at]!) ? null : raw[at]!.slice('**승인.**'.length)

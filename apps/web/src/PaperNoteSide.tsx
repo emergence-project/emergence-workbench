@@ -1,12 +1,10 @@
 // Markdown 문헌노트의 정보 · 링크 칸 (12/28 사용자 결정 「노트들의 레일과 오른쪽 사이드바를 같게」). 인용한 논문은 본문 화면(PaperNoteMd.tsx)이 그린다
-import { useEffect, useState } from 'react'
 import { LIBRARY_RID } from '@rw/core'
-import { conceptsApi, fileLastChange, type ConceptRow, type LibraryInfo, type LibraryUse } from './api'
+import { fileLastChange, type LibraryInfo, type LibraryUse } from './api'
 import { BasicInfo, InfoFacts, useLastChange } from './DocInfo'
 import { t } from './i18n'
 import { InfoViews } from './InfoViews'
-import { LinkPane, linkPaneCount, type NoteLink, type ProjectUse } from './LinkPane'
-import { conceptLink } from './noteLinkState'
+import { LinkPane, linkPaneCount, type ProjectUse } from './LinkPane'
 import { shortAuthors } from './Materials'
 import { changedLink, NoteHistorySide, useNoteHistory } from './NoteHistory'
 import { DescriptionText, ReviewState } from './noteInfoParts'
@@ -15,15 +13,10 @@ import { TextButton } from './parts/Button'
 import { usePapers } from './projectQueries'
 import { go } from './router'
 import { SubjectNames, useSubjects } from './SubjectPicker'
+import { useWikiLinks } from './wikiLinks'
 
 /** 문헌노트 본문 파일 (라이브러리 저장소 기준) */
 export const paperNoteFile = (id: string) => `papers/${id}.md`
-
-/** 본문의 [[링크]] 이름, 처음 나온 차례 (수식 · 코드 · 그림은 뺀다) */
-export function wikiNames(text: string): string[] {
-  const plain = text.replace(/```[\s\S]*?```|`[^`\n]*`|\$\$[\s\S]*?\$\$|\$[^$\n]*\$|!\[\[[^\]\n]*\]\]/g, ' ')
-  return [...new Set([...plain.matchAll(/\[\[([^\]|#\n]+)/g)].map((m) => m[1]!.split('/').pop()!.trim()).filter(Boolean))]
-}
 
 /** 요약 칸의 글: 본문의 첫 문단. 문헌노트는 「요약」 절로 시작한다 (서버 libraryNotes.ts의 PAPER_TEMPLATE) */
 export const firstParagraph = (body: string): string =>
@@ -38,21 +31,6 @@ export function usesByProject(uses: readonly LibraryUse[]): ProjectUse[] {
     out.set(u.rid, p)
   }
   return [...out.values()]
-}
-
-/** 본문의 [[링크]]가 가리키는 개념노트와 아직 없는 이름 */
-function useWikiLinks(rid: string, body: string, info: LibraryInfo | null): { out: NoteLink[]; missing: NoteLink[] } {
-  const names = wikiNames(body), key = names.join('\n')
-  const [found, setFound] = useState<{ name: string; note: ConceptRow | null }[]>([])
-  useEffect(() => {
-    let live = true
-    void Promise.all((key ? key.split('\n') : []).map((name) => conceptsApi.resolve(name).then((note) => ({ name, note: note ?? null })).catch(() => null)))
-      .then((all) => { if (live) setFound(all.filter((x) => x !== null)) })
-    return () => { live = false }
-  }, [key, info])
-  const open = (id: string) => () => go({ page: 'concept', rid, id })
-  const notes = new Map(found.flatMap((x) => (x.note ? [[x.note.id, x.note] as const] : [])))
-  return { out: [...notes.values()].map((c) => conceptLink(c, open(c.id))), missing: found.filter((x) => !x.note).map((x) => ({ key: x.name, title: x.name, kind: 'concept', missing: true, onClick: open(x.name) })) }
 }
 
 export function PaperNoteSide({ id, rid, info, status, body }: {

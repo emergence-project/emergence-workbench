@@ -19,6 +19,8 @@ code:
   - apps/web/src/LinkPane.tsx
   - apps/web/src/InfoViews.tsx
   - apps/web/src/PaperNoteSide.tsx
+  - apps/web/src/TaskLinks.tsx
+  - apps/web/src/wikiLinks.ts
 ---
 <!-- ko -->
 - 「기본정보」는 종류, 상태와 다시 열 조건, 요약, 파일 이름, 「고친 때」입니다. 종류는 노트와 그 형식(Markdown, LaTeX)입니다.
@@ -34,6 +36,7 @@ code:
   - 본문의 논문 번호 [1]을 누르면 「인용한 논문」이 그 논문을 고른 채 열립니다.
   - 휴대폰에는 레일이 없으므로 정보 머리줄의 단추로 정보 · 링크 · 인용한 논문을 오갑니다.
   - 관련 대화(12/28)는 이 노트를 고친 대화이고, 최근 것이 위입니다. 줄의 오른쪽 끝은 마지막으로 움직인 때이고, 일하는 중이거나 사용자를 기다리면 그 상태입니다. 누르면 노트 옆 오른쪽 사이드바에서 그 대화가 열립니다. 읽기만 한 대화는 보이지 않습니다. 대화에는 거꾸로 관련 노트가 있습니다(「이 대화」 패널의 링크 보기).
+  - 형식 2 작업도 같은 「링크」 패널을 씁니다(12/28). 참조한 노트는 작업의 글이 링크나 파일 경로로 가리키는 개념노트와 이 프로젝트의 노트 · 작업, 사용처는 이 작업의 주장이 들어간 노트(줄의 오른쪽 끝은 주장 번호와 노트의 상태), 관련 대화는 이 작업을 맡은 대화입니다.
 - 정보 패널은 값이 있는 줄만 보입니다. 이름은 본문 맨 위에 있으므로 정보 패널에 없습니다.
 - 정보 패널의 연필을 켜면 요약, 성격, 주제와 (Markdown 노트는) 확인 · 잠금을 고칩니다. 그때는 빈 칸도 보입니다. 앱이 계산하는 목록은 비면 계속 숨습니다.
 - 앱은 연필을 끌 때 요약을 저장합니다. 저장하지 못하면 정보 패널은 수정 상태로 남고 적던 글도 남습니다.
@@ -68,6 +71,10 @@ code:
   - 까닭: 「거는 링크 · 받는 링크」는 어느 쪽인지 바로 읽히지 않았다. 받는 링크와 사용처는 둘 다 이 노트를 쓰는 곳이라 하나로 합쳤다.
   - 다시 볼 때: 가리키기만 한 노트와 실제로 쓰는 프로젝트를 가려 보고 싶을 때.
   - 출처: 피드백 2026-12-28 11:19, 사용자 대화
+- **작업 문서(형식 2)에도 노트와 같은 「링크」 패널을 두고, 담당 대화를 그 안의 「관련 대화」로 옮긴다.** (2026-12-28)
+  - 까닭: 작업이 어느 노트를 보고 어느 노트에 쓰였는지 볼 곳이 없었고, 담당 대화는 정보에 있어 노트와 자리가 달랐다.
+  - 다시 볼 때: 담당 대화를 링크에서 찾지 못하면
+  - 출처: 피드백 2026-12-28 11:19, 사용자 결정(시안 카드)
 - **링크 칸의 노트와 작업에 상태 기호와 이름을 함께 적고, 참조한 노트를 종류별로 나눈다.** (2026-12-28)
   - 까닭: 확인한 것인지 확인해야 하는 것인지 링크에서 바로 알고 싶다. 확인 전과 확인 뒤 고침은 기호가 같아 이름이 있어야 구분된다.
   - 다시 볼 때: 링크가 많은 노트에서 상태 이름 때문에 노트 이름이 잘려 읽기 어려우면.
@@ -87,6 +94,7 @@ code:
   - A click on a paper number [1] in the body opens "Cited papers" with that paper selected.
   - A phone has no rail, so buttons in the Info header switch between Info, Links and Cited papers.
   - Related conversations (12/28) are the conversations that changed this note, newest first. The right end of a row is when it last moved, or its state while it works or waits for the user. Clicking one opens it in the right sidebar next to the note. Conversations that only read the note do not show. In the other direction, a conversation has its related notes (the links view of the This conversation panel).
+  - A format 2 task uses the same "Links" panel (12/28). The notes it refers to are the concept notes, and the notes and tasks of this project, that the task's text points to with a link or a file path. "Used in" is the notes that hold a claim of this task (the right end of a row is the claim ids and the note's status), and the related conversation is the one that holds this task.
 - The Info panel shows only lines that have a value. The name is at the top of the body, so it is not in the Info panel.
 - When the user turns on the pencil of the Info panel, the user edits the summary, the kind, the topics and (for a Markdown note) the review status and the lock. Then empty fields also show. Lists that the app computes stay hidden when they are empty.
 - The app saves the summary when the user turns off the pencil. If the save fails, the Info panel stays in edit mode and the text that the user wrote stays.
@@ -121,6 +129,10 @@ code:
   - Why: "links out" and "links in" did not read at once as one direction or the other. Links in and "Used in" are both places that use this note, so they became one group.
   - Revisit when: the user wants to tell a note that only points here from a project that really uses the note.
   - Source: feedback 2026-12-28 11:19, conversation with the user
+- **A task document (format 2) also has the "Links" panel of the notes, and the conversation that holds the task moves into its "Related conversations".** (2026-12-28)
+  - Why: nothing showed which notes a task used and which notes use the task, and the holding conversation was in Info, a different place from notes.
+  - Revisit when: the user does not find the holding conversation in Links
+  - Source: feedback 2026-12-28 11:19, user decision (mockup card)
 - **Notes and tasks in the Links panel show a status symbol with its name, and the notes referred to are split by kind.** (2026-12-28)
   - Why: The user wants to know from the link whether a note is reviewed or needs review. Not reviewed and Edited after review share a symbol, so the name tells them apart.
   - Revisit when: in notes with many links, the status names cut off the note names so they are hard to read
