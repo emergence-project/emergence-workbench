@@ -30,9 +30,10 @@ export function LibraryGitRow({ loaded, repo, gitMissing, stopped, onStarted, on
     setMerging(true); setMergeError(null)
     conceptsApi.mergeLibrary().then(onMerged, (e: Error) => { setMergeError(e.message); onMergeFailed() }).finally(() => setMerging(false))
   }
+  const [handing, setHanding] = useState(false)
   const hand = () => {
-    setMerging(true)
-    agentChatsApi.create({ rid: LIBRARY_RID, text: untangleText(mergeError!), scope: { kind: 'project' } }).then((c) => go({ page: 'agent', id: c.id }), (e: Error) => flash(e.message, undefined, { error: true })).finally(() => setMerging(false))
+    setHanding(true)
+    agentChatsApi.create({ rid: LIBRARY_RID, text: untangleText(mergeError!), scope: { kind: 'project' } }).then((c) => go({ page: 'agent', id: c.id }), (e: Error) => flash(e.message, undefined, { error: true })).finally(() => setHanding(false))
   }
   const [open, setOpen] = useState(false)
   const [plan, setPlan] = useState<LibraryGitPlan | null>(null)
@@ -88,7 +89,7 @@ export function LibraryGitRow({ loaded, repo, gitMissing, stopped, onStarted, on
       {stopped && <Banner>{stopped === 'unpushed' ? t('이 컴퓨터에만 있는 커밋이 있어 다른 컴퓨터와 클라우드가 받지 못합니다. 「올리기」를 누르면 GitHub에 올립니다.', 'Some commits are only on this computer, so other computers and the cloud cannot get them. Press "Push" to push them to GitHub.')
         : push ? t('합친 커밋을 아직 GitHub에 올리지 못해 자동 받기가 멈췄습니다. 「올리기」를 누르면 올리고 다시 받습니다.', 'The merged commits are not on GitHub yet, so automatic pulls stopped. Press "Push" to push them and resume.')
         : t('이 컴퓨터와 GitHub에 서로 다른 커밋이 있어 자동 받기가 멈췄습니다. 「합치기」를 누르면 다시 받습니다.', 'This computer and GitHub have different commits, so automatic pulls stopped. Press "Merge" to resume them.')}</Banner>}
-      {mergeError && <Banner danger>{mergeError}{stopped === 'diverged' && <> <TextButton data-ui="에이전트에게 맡기기" disabled={merging} onClick={hand}>{t('에이전트에게 맡기기', 'Hand to agent')}</TextButton></>}</Banner>}
+      {mergeError && <Banner danger>{mergeError}{stopped === 'diverged' && <> <TextButton data-ui="에이전트에게 맡기기" disabled={merging || handing} onClick={hand}>{t('에이전트에게 맡기기', 'Hand to agent')}</TextButton></>}</Banner>}
     </div>
   )
   return (

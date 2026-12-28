@@ -339,6 +339,7 @@ async function mergeDivergedUnlocked(root: string, settled = false): Promise<Rep
     return mergeDivergedUnlocked(root, true)
   }
   try { await rebaseAside(root, '@{upstream}', BEFORE_MERGE_REF, joined || shared.length > 0) } catch (e) {
+    if (settled) throw new SyncError(t(`이 컴퓨터에서 나중에 고친 파일은 GitHub에 올렸지만, 합치지 못해 이 컴퓨터는 그대로 두었습니다: ${firstLine(e)}`, `This computer's later edits were pushed to GitHub, but the merge failed and this computer was left unchanged: ${firstLine(e)}`))
     throw new SyncError(t(`합치지 못해 그대로 두었습니다: ${firstLine(e)}`, `Could not merge, so nothing was changed: ${firstLine(e)}`))
   }
   return syncNowUnlocked(root)

@@ -130,20 +130,20 @@ async function upstreamOf(root: string): Promise<{ remote: string; ref: string }
  * base 뒤에 고쳤다가 base의 글로 되돌렸는데(넣었다 뺀 글, 만들었다 지운 파일), GitHub에는 되돌리기 전의 판이 남은 파일.
  * 따로 얹어 올린 뒤 브랜치를 옮기지 못하면(adoptPushed) base가 옛 커밋에 머물러, base와 HEAD만 견주면 「안 바꿈」으로 보인다 (12/28).
  * own: GitHub의 판들이 모두 이 컴퓨터가 만든 판이고 차례도 같다. 이 컴퓨터의 지금 글을 올리면 된다.
- * clash: 올린 판 뒤에 다른 곳에서 그 파일을 또 고쳤다. 되돌리지 않고 알린다 (값 = 두 쪽이 마지막으로 함께 가진 판: 세 갈래로 합칠 때의 공통 조상).
+ * clash: 올린 판 뒤에 다른 곳에서 그 파일을 또 고쳤다. 되돌리지 않고, 합치거나(merge) 알린다.
  * 이 컴퓨터의 판이 GitHub에 간 적이 없거나 마지막으로 함께 가진 판이 지금 글이면 올릴 것이 없다.
  * nowOf = 이 컴퓨터의 지금 글 (올릴 때는 HEAD, 올릴 것을 셀 때는 작업 트리)
  */
-async function undoneSince(root: string, base: string, up: string, paths: string[], nowOf: (f: string) => Promise<string | null>): Promise<{ own: string[]; clash: Map<string, string | null> }> {
+async function undoneSince(root: string, base: string, up: string, paths: string[], nowOf: (f: string) => Promise<string | null>): Promise<{ own: string[]; clash: Set<string> }> {
   const touched = new Set(names(await git(root, ['log', '--format=', '--name-only', '--no-renames', '--full-history', '-z', `${base}..HEAD`, '--', ...paths])))
-  const own: string[] = [], clash = new Map<string, string | null>()
+  const own: string[] = [], clash = new Set<string>()
   for (const f of touched) {
     const now = await nowOf(f)
     if (now !== await blobOf(root, base, f) || now === await blobOf(root, up, f)) continue
     const mine = await versionsOf(root, base, 'HEAD', f), theirs = await versionsOf(root, base, up, f)
     if (follows(mine, theirs)) { own.push(f); continue }
     const shared = theirs.filter((v) => v === now || mine.includes(v)).at(-1)
-    if (shared !== undefined && shared !== now) clash.set(f, shared)
+    if (shared !== undefined && shared !== now) clash.add(f)
   }
   return { own, clash }
 }
@@ -151,8 +151,18 @@ async function undoneSince(root: string, base: string, up: string, paths: string
 /** base 뒤에 to까지 그 파일의 판 (옛 것부터, 지웠으면 null) */
 async function versionsOf(root: string, base: string, to: string, f: string): Promise<(string | null)[]> {
   const out: (string | null)[] = []
-  for (const c of lines(await git(root, ['rev-list', '--reverse', '--topo-order', '--full-history', `${base}..${to}`, '--', f]))) out.push(await blobOf(root, c, f))
+  for (const c of lines(await git(root, ['rev-list', '--reverse', '--topo-order', '--full-history', `${base}..${to}`, '--', f]))) {
+    const v = await blobOf(root, c, f)
+    if (!out.length || v !== out.at(-1)) out.push(v) // 합치기 커밋은 앞 판을 한 번 더 내놓는다
+  }
   return out
+}
+
+/** 두 쪽이 마지막으로 함께 가진 판 (base 뒤에 함께 가진 것이 없으면 base의 판). base를 조상으로 합치면, 올렸다가 이 컴퓨터가 뺀 글이 「GitHub가 더한 글」로 보여 되살아난다 */
+async function lastShared(root: string, base: string, up: string, f: string): Promise<string | null> {
+  const mine = await versionsOf(root, base, 'HEAD', f)
+  const shared = (await versionsOf(root, base, up, f)).filter((v) => mine.includes(v)).at(-1)
+  return shared === undefined ? blobOf(root, base, f) : shared
 }
 
 /** theirs의 판이 모두 mine에 같은 차례로 있는가 */
@@ -183,7 +193,7 @@ export async function pendingPaths(root: string, paths: string[]): Promise<strin
   const touched = new Set([
     ...names(await git(root, ['diff', '--name-only', '--no-renames', '-z', base, '--', ...paths])),
     ...names(await git(root, ['ls-files', '-z', '--others', '--exclude-standard', '--', ...paths])),
-    ...undone.own, ...undone.clash.keys(),
+    ...undone.own, ...undone.clash,
   ])
   const out: string[] = []
   for (const f of touched) {
@@ -315,7 +325,7 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
     if (await blobOf(root, 'HEAD', f) !== await blobOf(root, up, f)) files.push(f)
   }
   const undone = await undoneSince(root, base, up, paths, (f) => blobOf(root, 'HEAD', f))
-  files.push(...undone.own, ...undone.clash.keys())
+  files.push(...undone.own, ...undone.clash)
   if (!files.length) return { commit, pushed: false, files, message: t('올릴 것이 없습니다. 이미 GitHub에 있습니다', 'Nothing to push. It is already on GitHub') }
 
   const push = async (rev: string) => {
@@ -353,9 +363,7 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
       const bytes = new Map<string, Buffer>()
       for (const f of conflicts) {
         const ours = await blobOf(root, 'HEAD', f)
-        // 뺀 글은 base와 같아, base를 조상으로 합치면 「안 고침」으로 보여 되살아난다: 두 쪽이 마지막으로 함께 가진 판을 조상으로 쓴다
-        const shared = undone.clash.get(f)
-        const text = await mergeFile(root, tmp, f, shared === undefined ? await blobOf(root, base, f) : shared, ours, await blobOf(root, up, f), opts.mergeText)
+        const text = await mergeFile(root, tmp, f, await lastShared(root, base, up, f), ours, await blobOf(root, up, f), opts.mergeText)
         const disk = path.join(root, f)
         if (text === null || !fs.existsSync(disk)) { out.clear(); break }
         // 견주기 전에 읽어 둔다: 견준 뒤에 읽으면 견주는 사이에 저장한 글을 「견준 글」로 안다

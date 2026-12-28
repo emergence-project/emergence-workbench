@@ -8,7 +8,8 @@ import { flash } from './flash'
 import { plural, t } from './i18n'
 import { LIBRARY_REPO_KEY, stoppedOf, untangleText } from './librarySync'
 import { MERGE_TIP } from './mergeTip'
-import { TextButton } from './parts/Button'
+import { Icon } from './icons'
+import { IconButton, TextButton } from './parts/Button'
 import { qk } from './queries'
 
 export function LibraryPushBar({ chat }: { chat: Chat }) {
@@ -49,6 +50,7 @@ export function LibraryPushBar({ chat }: { chat: Chat }) {
       {error && <div className="ac-library-fail" role="alert">
         <span>{error}</span>
         {stopped === 'diverged' && <TextButton sm data-ui="에이전트에게 맡기기" disabled={busy} onClick={() => void hand()}>{t('에이전트에게 맡기기', 'Hand to agent')}</TextButton>}
+        <IconButton sm data-ui="까닭 닫기" data-tip={t('닫기', 'Close')} aria-label={t('닫기', 'Close')} onClick={() => setError(null)}>{Icon.x}</IconButton>
       </div>}
     </div>
   )

@@ -264,6 +264,12 @@ describe('정한 경로만 GitHub에 올리기', () => {
     expect(g(remote, 'show', `main:${a}`)).toBe(`${body}클라우드`)
     expect(fs.readFileSync(path.join(mac, a), 'utf8')).toBe(`${body}클라우드\n`)
     expect(await pendingPaths(mac, PATHS)).toEqual([])
+    // 빼면서 다른 줄도 함께 고쳐도 뺀 글이 되살아나지 않는다
+    write(mac, a, `둘째\n${body}클라우드\n`); await send()
+    g(cloud, 'pull', '-q'); fs.appendFileSync(path.join(cloud, a), '클라우드 2\n'); g(cloud, 'commit', '-qam', 'cloud 2'); g(cloud, 'push', '-q')
+    write(mac, a, `${body.replace('2', '2 고침')}클라우드\n`)
+    expect(await send()).toMatchObject({ pushed: true, merged: [a] })
+    expect(g(remote, 'show', `main:${a}`)).toBe(`${body.replace('2', '2 고침')}클라우드\n클라우드 2`)
     // GitHub에 간 적 없는 글을 넣었다 뺀 것은 올릴 것이 아니다: 다른 곳의 고침을 그대로 둔다
     const now = fs.readFileSync(path.join(mac, a), 'utf8')
     const b = 'workbench/comments/b.md'

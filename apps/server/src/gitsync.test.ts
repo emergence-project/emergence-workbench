@@ -412,6 +412,17 @@ describe('sync button', () => {
     expect(fs.existsSync(path.join(mine, 'new.md'))).toBe(false)
     expect(g(remote, 'rev-parse', 'main')).toBe(g(mine, 'rev-parse', 'HEAD'))
     expect(g(mine, 'rev-parse', BEFORE_MERGE_REF)).toBe(old)
+    // GitHub got this computer's version through a merge commit (another computer's "Merge"): still only this computer's versions
+    commit({ 'b.md': 'z\n' })
+    const other = path.join(tmp, 'sync-undone-other')
+    execFileSync('git', ['clone', '-q', remote, other])
+    g(other, 'config', 'user.name', 't'); g(other, 'config', 'user.email', 't@t')
+    g(other, 'switch', '-qc', 'side'); fs.writeFileSync(path.join(other, 'b.md'), 'z\n'); g(other, 'commit', '-qam', 'b')
+    g(other, 'switch', '-q', 'main'); fs.writeFileSync(path.join(other, 'theirs.md'), 't2\n'); g(other, 'commit', '-qam', 't')
+    g(other, 'merge', '-q', '--no-ff', '-m', 'join', 'side'); g(other, 'push', '-q', 'origin', 'main')
+    commit({ 'b.md': 'x\n' })
+    expect(await mergeDiverged(mine)).toMatchObject({ ahead: 0, behind: 0 })
+    expect(['b.md', 'theirs.md'].map(read)).toEqual(['x\n', 't2\n'])
   })
 
   it('switches back to main only when nothing would be lost', async () => {
