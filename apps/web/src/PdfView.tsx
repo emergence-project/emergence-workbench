@@ -43,6 +43,8 @@ interface Props {
   onMark?(id: string): void
   /** 에이전트에게 보내는 댓글 (명세 122). 없으면 막대에 댓글 자리가 없다. 댓글 칸(CommentBox)은 쓰는 곳이 그린다 */
   ask?: ViewComments
+  /** 댓글을 지금은 못 쓰는 까닭 (넣기 전 논문): 「댓글」을 옅게 두고 가리키면 이 글을 띄운다 */
+  askOff?: string
   /** 막대 끝의 ⋯ (작업물) */
   more?: MoreItem[]
   /** 막대의 셋째 자리에 넣을 단추들 (하이라이트 · 코멘트). 지금 쪽과 고른 글을 받는다 */
@@ -74,7 +76,7 @@ const PAGE_GAP = 16
  * PDF를 폭에 맞춰 그린다. 맨 위 한 줄: 왼쪽 목차 · 쪽, 가운데 알약 막대(댓글 | 확대/축소 | 하이라이트 · 코멘트), 오른쪽 찾기.
  * SyncTeX 좌표는 PDF 포인트(1/72인치)·왼쪽 위 원점이므로, 화면 좌표 = 포인트 × scale.
  */
-export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], onMark, tools, selectionMenu, onSelectionDefault, overlay, reveal, paints, paintMenu, remember, sideToc, ask, more }: Props) {
+export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], onMark, tools, selectionMenu, onSelectionDefault, overlay, reveal, paints, paintMenu, remember, sideToc, ask, askOff, more }: Props) {
   const wrap = useRef<HTMLDivElement>(null)
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null)
   const [pages, setPages] = useState<RenderedPage[]>([])
@@ -435,7 +437,7 @@ export function PdfView({ rootRef, url, empty, highlight, onPick, marks = [], on
           </span>
           <IconButton data-ui="다음 쪽" title={t('다음 쪽', 'Next page')} aria-label={t('다음 쪽', 'Next page')} disabled={current >= pages.length} onClick={() => goPage(current + 1)}>{Icon.forward}</IconButton>
         </div>
-        <PillBar flat comment={pages.length ? ask?.pill : undefined} zoom={{ label: `${Math.round(scale * 100)}%`, canOut: zoom > ZOOM_MIN, canIn: zoom < ZOOM_MAX, onStep: zoomStep, onFit: () => setZoom(1) }} more={more}>
+        <PillBar flat comment={askOff ? { on: false, off: true, count: 0, tip: askOff, onToggle: () => undefined } : pages.length ? ask?.pill : undefined} zoom={{ label: `${Math.round(scale * 100)}%`, canOut: zoom > ZOOM_MIN, canIn: zoom < ZOOM_MAX, onStep: zoomStep, onFit: () => setZoom(1) }} more={more}>
           {tools?.({ page: current, sel, clearSel })}
         </PillBar>
         <div className="pdf-tools-act">
