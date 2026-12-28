@@ -126,20 +126,45 @@ async function upstreamOf(root: string): Promise<{ remote: string; ref: string }
   return { remote, ref }
 }
 
+/**
+ * base 뒤에 고쳤다가 base의 글로 되돌렸는데(넣었다 뺀 글, 만들었다 지운 파일), GitHub에는 되돌리기 전의 판이 남은 파일.
+ * 따로 얹어 올린 뒤 브랜치를 옮기지 못하면(adoptPushed) base가 옛 커밋에 머물러, base와 HEAD만 견주면 「안 바꿈」으로 보인다 (12/28).
+ * GitHub의 판들이 모두 이 컴퓨터가 만든 판이고 차례도 같을 때만: 다른 곳에서 고친 글을 되돌리지 않는다.
+ * nowOf = 이 컴퓨터의 지금 글 (올릴 때는 HEAD, 올릴 것을 셀 때는 작업 트리)
+ */
+async function undoneSince(root: string, base: string, up: string, paths: string[], nowOf: (f: string) => Promise<string | null>): Promise<string[]> {
+  const touched = new Set(names(await git(root, ['log', '--format=', '--name-only', '--no-renames', '--full-history', '-z', `${base}..HEAD`, '--', ...paths])))
+  const versions = async (to: string, f: string) => {
+    const out: (string | null)[] = []
+    for (const c of lines(await git(root, ['rev-list', '--reverse', '--topo-order', `${base}..${to}`, '--', f]))) out.push(await blobOf(root, c, f))
+    return out
+  }
+  const out: string[] = []
+  for (const f of touched) {
+    const now = await nowOf(f)
+    if (now !== await blobOf(root, base, f) || now === await blobOf(root, up, f)) continue
+    const mine = await versions('HEAD', f), theirs = await versions(up, f)
+    let at = 0
+    for (const v of mine) if (at < theirs.length && v === theirs[at]) at++
+    if (theirs.length && at === theirs.length) out.push(f)
+  }
+  return out
+}
+
 /** 이 컴퓨터에서 바꿨지만 아직 GitHub(마지막으로 확인한 상태)에 없는 파일. 원격은 확인하지 않는다 */
 export async function pendingPaths(root: string, paths: string[]): Promise<string[]> {
   checkPaths(paths)
   let base: string
   try { base = await git(root, ['merge-base', 'HEAD', '@{upstream}']) } catch { return [] }
+  const onDisk = async (f: string) => (fs.existsSync(path.join(root, f)) ? await git(root, ['hash-object', '--', f]) : null)
   const touched = new Set([
-    ...names(await git(root, ['diff', '--name-only', '-z', base, '--', ...paths])),
+    ...names(await git(root, ['diff', '--name-only', '--no-renames', '-z', base, '--', ...paths])),
     ...names(await git(root, ['ls-files', '-z', '--others', '--exclude-standard', '--', ...paths])),
+    ...await undoneSince(root, base, '@{upstream}', paths, onDisk),
   ])
   const out: string[] = []
   for (const f of touched) {
-    const up = await blobOf(root, '@{upstream}', f)
-    const local = fs.existsSync(path.join(root, f)) ? await git(root, ['hash-object', '--', f]) : null
-    if (up !== local) out.push(f)
+    if (await blobOf(root, '@{upstream}', f) !== await onDisk(f)) out.push(f)
   }
   return out.sort()
 }
@@ -225,7 +250,7 @@ async function othersUnpublished(root: string, base: string, up: string, files: 
 async function adoptPushed(root: string, paths: string[], onTop: string): Promise<boolean> {
   if (!await commitsInPaths(root, paths, await git(root, ['merge-base', 'HEAD', onTop]))) return false
   // reset --keep은 git이 무시하는 파일을 덮어쓰므로, 새로 생기는 파일과 이름이 같은 파일이 있으면 옮기지 않는다
-  for (const f of names(await git(root, ['diff', '--name-only', '-z', '--diff-filter=A', 'HEAD', onTop]))) {
+  for (const f of names(await git(root, ['diff', '--name-only', '--no-renames', '-z', '--diff-filter=A', 'HEAD', onTop]))) {
     if (fs.existsSync(path.join(root, f))) return false
   }
   try { await git(root, ['reset', '--quiet', '--keep', onTop]); return true } catch { return false }
@@ -262,9 +287,11 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
   const up = await git(root, ['rev-parse', '@{upstream}'])
   const base = await git(root, ['merge-base', 'HEAD', up])
   const files: string[] = []
-  for (const f of names(await git(root, ['diff', '--name-only', '-z', base, 'HEAD', '--', ...paths]))) {
+  // --no-renames: 옮긴 파일은 새 이름만 나와, 옛 이름을 지운 것이 올라가지 않는다
+  for (const f of names(await git(root, ['diff', '--name-only', '--no-renames', '-z', base, 'HEAD', '--', ...paths]))) {
     if (await blobOf(root, 'HEAD', f) !== await blobOf(root, up, f)) files.push(f)
   }
+  files.push(...await undoneSince(root, base, up, paths, (f) => blobOf(root, 'HEAD', f)))
   if (!files.length) return { commit, pushed: false, files, message: t('올릴 것이 없습니다. 이미 GitHub에 있습니다', 'Nothing to push. It is already on GitHub') }
 
   const push = async (rev: string) => {

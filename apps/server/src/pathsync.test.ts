@@ -220,6 +220,45 @@ describe('정한 경로만 GitHub에 올리기', () => {
     expect(g(remote, 'log', '-1', '--format=%an', 'main')).toBe('Agent')
   })
 
+  it('올린 글을 곧바로 빼거나 새 파일을 지우면, 브랜치를 옮기지 못한 채여도 뺀 것이 올라간다', async () => {
+    const { remote, mac, cloud } = setup('undone')
+    const author = { name: 'Agent', email: 'agent@example.com' }
+    const a = 'workbench/comments/a.md', n = 'workbench/comments/new.md'
+    const send = () => publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true, author })
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside') // 올리지 않는 경로 밖 커밋
+    write(mac, a, '# a\n넣은 글\n'); write(mac, n, 'n\n')
+    expect(await send()).toMatchObject({ pushed: true, adopted: false })
+    write(mac, a, '# a\n'); fs.rmSync(path.join(mac, n))
+    expect((await pendingPaths(mac, PATHS)).sort()).toEqual([a, n])
+    const r = await send()
+    expect(r.pushed).toBe(true)
+    expect([...r.files].sort()).toEqual([a, n])
+    expect(g(remote, 'show', `main:${a}`)).toBe('# a')
+    expect(() => g(remote, 'show', `main:${n}`)).toThrow()
+    expect(g(remote, 'show', 'main:manuscript.tex')).toBe('v1')
+    expect(await pendingPaths(mac, PATHS)).toEqual([])
+    expect(await send()).toMatchObject({ pushed: false })
+
+    // 다른 곳에서 그 파일을 고쳤으면 되돌리지 않는다
+    write(mac, a, '# a\n또 넣음\n'); await send()
+    g(cloud, 'pull', '-q'); fs.appendFileSync(path.join(cloud, a), '클라우드\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    write(mac, a, '# a\n')
+    expect(await send()).toMatchObject({ pushed: false })
+    expect(g(remote, 'show', `main:${a}`)).toContain('클라우드')
+  })
+
+  it('파일을 옮기면 옛 자리에서 지운 것도 올라가고, 이 컴퓨터의 브랜치를 옮겨도 되살아나지 않는다', async () => {
+    const { remote, mac, cloud } = setup('moved')
+    write(cloud, 'manuscript.tex', 'cloud\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    const from = 'workbench/comments/a.md', to = 'workbench/comments/archive/a.md'
+    fs.mkdirSync(path.join(mac, 'workbench/comments/archive')); fs.renameSync(path.join(mac, from), path.join(mac, to))
+    expect(await pendingPaths(mac, PATHS)).toEqual([from, to])
+    const r = await publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })
+    expect(r).toMatchObject({ pushed: true, adopted: true })
+    expect(g(remote, 'ls-tree', '-r', '--name-only', 'main', 'workbench')).toBe(to)
+    expect(fs.existsSync(path.join(mac, from))).toBe(false)
+  })
+
   it('원격에서도 같은 파일이 이 컴퓨터가 모르는 내용으로 바뀌었으면 올리지 않고 멈춘다', async () => {
     const { remote, mac, cloud } = setup('conflict')
     write(cloud, 'workbench/comments/a.md', '# a\n- 클라우드\n'); g(cloud, 'commit', '-qam', 'cloud comment'); g(cloud, 'push', '-q')
