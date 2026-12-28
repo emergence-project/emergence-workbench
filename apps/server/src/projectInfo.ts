@@ -4,10 +4,11 @@ import YAML from 'yaml'
 import { parseCardFigureRef } from '@rw/core'
 import { WorkbenchError, type Workbench } from './workbench.js'
 import { t } from './i18n.js'
+import { STANDARD_FOLDERS } from './projectFolders.js'
 import { editResearchYaml, researchHash } from './researchYaml.js'
 
 /** 앱에서 바로 고칠 수 있는 프로젝트 정보 (workbench/research.yaml의 맨 위 칸) */
-export interface InfoPatch { title?: unknown; question?: unknown; started?: unknown; image?: unknown }
+export interface InfoPatch { title?: unknown; question?: unknown; started?: unknown; image?: unknown; folders?: unknown }
 
 /** 프로젝트 카드 그림으로 쓸 수 있는 파일 */
 export const PROJECT_IMAGE_EXT = /\.(svg|png|jpe?g|webp|gif)$/i
@@ -24,12 +25,25 @@ export function projectImage(repo: string, image: string): string {
   return rel
 }
 
+/** 고유 폴더 줄 ("폴더 — 설명"). agent:check(agentCheck.ts)가 오류로 보는 꼴은 받지 않는다. 저장과 에이전트의 제안이 함께 쓴다 */
+export function ownFolders(v: unknown): string[] {
+  if (!Array.isArray(v) || !v.every((x) => typeof x === 'string')) throw new WorkbenchError(400, t('고유 폴더는 글의 목록이어야 함', 'folders must be a list of text'))
+  const lines = v.map(oneLine).filter(Boolean), names = lines.map((l) => l.split(/\s+[—-]\s+/)[0]!.trim().replace(/\/+$/, ''))
+  for (const n of names) {
+    if (!n || n.includes('/') || n.startsWith('.')) throw new WorkbenchError(400, t(`고유 폴더에는 맨 위 폴더 이름만 적습니다: ${n}`, `folders takes top-level folder names only, as "folder — description": ${n}`))
+    if (STANDARD_FOLDERS.some((f) => f.name === n)) throw new WorkbenchError(400, t(`표준 폴더는 적지 않습니다: ${n}`, `Standard folders are not listed in folders: ${n}`))
+  }
+  const twice = names.find((n, i) => names.indexOf(n) !== i)
+  if (twice) throw new WorkbenchError(400, t(`같은 폴더가 두 번 있습니다: ${twice}`, `The folder is listed twice: ${twice}`))
+  return lines
+}
+
 /**
- * research.yaml의 title·question·started·image만 바꾼다. 다른 칸(sources 등)과 주석은 그대로 둔다.
+ * research.yaml의 title·question·started·image·folders만 바꾼다. 다른 칸(sources 등)과 주석은 그대로 둔다.
  * workbench/ 안 파일만 쓰므로 저장소의 원고·문서는 건드리지 않는다.
  */
 export function setResearchInfo(wb: Workbench, patch: InfoPatch, baseHash: unknown): { ok: true; hash: string } | { ok: false; currentHash: string } {
-  const next: Record<string, string> = {}
+  const next: Record<string, string | string[]> = {}
   if (patch.title !== undefined) {
     if (typeof patch.title !== 'string' || !oneLine(patch.title)) throw new WorkbenchError(400, t('제목이 비어 있음', 'The title is empty'))
     next.title = oneLine(patch.title)
@@ -47,6 +61,7 @@ export function setResearchInfo(wb: Workbench, patch: InfoPatch, baseHash: unkno
     if (typeof patch.image !== 'string') throw new WorkbenchError(400, t('그림은 라이브러리 참조 또는 저장소 기준 경로', 'The picture must be a library reference or a path in the repository'))
     next.image = projectImage(wb.repo, patch.image)
   }
+  if (patch.folders !== undefined) next.folders = ownFolders(patch.folders)
   if (!Object.keys(next).length) throw new WorkbenchError(400, t('바꿀 칸이 없음', 'Nothing to change'))
 
   const current = researchHash(wb)
@@ -57,12 +72,12 @@ export function setResearchInfo(wb: Workbench, patch: InfoPatch, baseHash: unkno
   editResearchYaml(wb, (doc) => {
     const before = (doc.toJS() ?? {}) as Record<string, unknown>
     for (const [k, v] of Object.entries(next)) {
-      if (k === 'image' && !v) doc.delete(k)
-      else doc.set(k, v)
+      if ((k === 'image' || k === 'folders') && !v.length) doc.delete(k)
+      else doc.set(k, typeof v === 'string' ? v : doc.createNode(v))
     }
     // 고친 칸 말고는 그대로인지 확인 (쓰기 전에)
     const after = (YAML.parse(doc.toString(toString)) ?? {}) as Record<string, unknown>
-    if (rest(after) !== rest(before) || Object.entries(next).some(([k, v]) => String(after[k] ?? '') !== v)) {
+    if (rest(after) !== rest(before) || Object.entries(next).some(([k, v]) => typeof v === 'string' ? String(after[k] ?? '') !== v : JSON.stringify(after[k] ?? []) !== JSON.stringify(v))) {
       throw new WorkbenchError(409, t('research.yaml을 안전하게 고치지 못해 그대로 둠', 'Left as is: research.yaml could not be changed safely'))
     }
   }, toString)

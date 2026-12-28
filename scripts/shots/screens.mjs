@@ -260,6 +260,11 @@ export const DEFAULT_SCREENS = [
   ['agent-ask-dock', '#/agent/{done}', '답할 카드'],
   // 지침 제안 카드 (명세 126): 에이전트가 바꾸자는 잠긴 지침의 바뀐 줄 · 거절 · 승인 (shots.mjs가 대화 응답만 바꾼다)
   ['agent-guide-card', '#/agent/{done}', '지침 제안 카드'],
+  // 같은 카드 (12/28 시안 guide-card-plain-edit): 「수정」으로 고치는 중 · 「의견 쓰기」를 연 것 · 옛 결정을 대신하는 새 결정 · 새 결정을 고치는 중
+  ['agent-guide-card-edit', '#/agent/{done}', '제안한 글 고치기', ['제안한 글 수정']],
+  ['agent-guide-card-say', '#/agent/{done}', '카드 의견 글', ['의견 쓰기']],
+  ['agent-guide-card-new', '#/agent/{done}', '대체할 결정'],
+  ['agent-guide-card-new-edit', '#/agent/{done}', '제안한 글 고치기', ['제안한 글 수정']],
   // 앱 고치기 대화의 같은 카드 (12/27): 에이전트가 바꾸자는 앱 문서의 줄
   ['agent-guide-doc', '#/agent/{appchat}', '지침 제안 카드'],
   // 질문 카드 (피드백 12/23 17:00): 첫 질문을 고르고 둘째 질문에 직접 쓴 모습. 머리줄의 닫기 ×, 아래의 건너뛰기 · 켜진 보내기. 위에는 하나를 건너뛴 답한 카드 (shots.mjs)
@@ -720,6 +725,9 @@ export const DEFAULT_SCREENS = [
   ['paper-info-edit', '#/papers/list', '논문 정보', ['[data-ui="논문 카드"][data-ui-item="doeStructurePlanar2004"] .kcard-title', '[data-ui="논문 정보"] [data-ui="정보 고치기"]']],
   ['papers-read', '#/papers/list', 'PDF', ['[data-ui="논문 카드"][data-ui-item="readerGraph2010"] .kcard-title', '[data-ui="본문 보기"]']],
   ['settings-papers', '#/settings/library', 'PDF 폴더 줄'],
+  // 라이브러리의 운영 문서 (12/28): 라이브러리 관리의 절과, 앱 문서에서 읽는 같은 문서
+  ['settings-library-docs', '#/settings/library', '운영 문서 줄', '[data-ui="운영 문서 더하기"] .set-name'],
+  ['docs-library', '#/docs/library', '운영 문서 본문'],
   // 라이브러리가 GitHub와 갈라짐 (12/26): Git 줄의 안내와 「합치기」 (shots.mjs가 그 답을 가로챈다)
   ['settings-library-diverged', '#/settings/library', '라이브러리 갈라짐'],
   // 논문 하나 열기 (3단계): 하이라이트 두 색, 고른 글에 단 질문, 오른쪽 코멘트 칸. 칠한 곳을 누른 메뉴(색 · 지우기)

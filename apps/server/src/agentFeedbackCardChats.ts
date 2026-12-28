@@ -3,7 +3,7 @@
  * agentCentral.ts가 줄 수 한도에 닿아 있어 MockupChats처럼 따로 둔다
  */
 import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
-import type { GuideCardAnswerBody, GuideCardAskBody } from '@rw/core/contract/agentGuideCard'
+import type { GuideCard, GuideCardAnswerBody, GuideCardAskBody } from '@rw/core/contract/agentGuideCard'
 import type { CentralFreshDraft, Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
 import { ensureMain, freshMain, freshMainDraft, followState, MAIN_TASK, isOldMain, openMain, opensMain, relayedMain, setMain, unshelve, yieldMain, type MainHost } from './agentMainChat.js'
@@ -134,28 +134,36 @@ export class FeedbackCardChats extends CentralChats {
     guideScope(c.rid, b.file, !!c.scope.app)
     const doc = await door.read(c.rid, b.file)
     await door.check?.(c.rid, b.file, applyGuideEdits(doc.body, b.edits).body, doc.hash)
-    const { card, opened } = openGuideCard(c, b, doc)
+    if (b.replaces && doc.fresh !== 'decision') throw new WorkbenchError(400, t('replaces는 새 결정을 낼 때만 씁니다', 'replaces is only for a new decision'))
+    const { card, opened } = openGuideCard(c, b, doc, b.replaces ? await door.replaced?.(c.rid, b.replaces) : undefined)
     if (opened) this.touch(c)
     return { card: card.id, chat: c.id }
   }
 
-  /** 사용자가 지침 제안 카드에 답한다 (화면의 길만). 승인이면 파일에 넣고, 제안한 뒤 파일이 바뀌었거나 없어졌으면 넣지 않고 그렇게 적는다 */
+  /**
+   * 사용자가 지침 제안 카드에 답한다 (화면의 길만). 승인이면 파일에 넣고, 제안한 뒤 파일이 바뀌었거나 없어졌으면 넣지 않고 그렇게 적는다.
+   * 의견(note)이 있으면 어느 답이든 그 결과와 함께 바로 대화에 보낸다 (12/28). 없으면 전처럼 다음 말 앞에 붙는다
+   */
   async guideCardAnswer(id: string, b: GuideCardAnswerBody, door: GuideDoor): Promise<Chat> {
     const c = this.must(id), card = guideCardOf(c, b.card), busy = (this.guidesBusy ??= new Set())
+    if (b.answer === 'say' && !b.note) throw new WorkbenchError(400, t('보낼 의견이 없습니다', 'A comment is required'))
     if (busy.has(card.id)) throw new WorkbenchError(409, t('이미 넣는 중입니다', 'It is already being written'))
     busy.add(card.id)
     try {
       if (b.answer === 'reject') card.answer = 'rejected'
+      else if (b.answer === 'say') card.answer = 'said'
       else {
-        const { file, hash, edits } = card.guide
+        const { file, hash, edits, replaces } = card.guide
         guideScope(c.rid, file, !!c.scope.app)
         try {
           const doc = await door.read(c.rid, file)
           if (doc.hash !== hash) card.answer = 'stale'
           else {
-            const { unpushed } = await door.write(c.rid, file, applyGuideEdits(doc.body, edits).body, hash)
+            const { body, parts } = applyGuideEdits(doc.body, edits, b.texts)
+            const { unpushed } = await door.write(c.rid, file, body, hash, replaces)
             card.answer = 'applied'
             if (unpushed) card.unpushed = true
+            if (b.texts?.some((x, i) => x !== parts[i]?.new)) card.texts = b.texts
           }
         } catch (e) {
           if (!(e instanceof ConflictError) && !(e instanceof WorkbenchError && e.status === 404)) throw e
@@ -163,9 +171,23 @@ export class FeedbackCardChats extends CentralChats {
         }
       }
       card.answeredAt = new Date().toISOString()
+      if (b.note) card.note = b.note
       this.touch(c)
+      if (b.note) return this.guideNoteSend(c.id, card, b.note, c.rid === APP_RID)
     } finally { busy.delete(card.id) }
     return wireOf(c)
+  }
+
+  /** 의견을 카드의 결과와 함께 보낸다. 못 보내면: 의견만이면 카드를 다시 열고 까닭을 알리고, 파일에 답이 난 뒤면 다음 말 앞에 붙게 둔다 */
+  private guideNoteSend(id: string, card: GuideCard, note: string, app: boolean): Chat {
+    const say: SendBody = { text: note, typed: true }
+    try { return this.send(id, say, guideCardNote([card], { app })) } catch (e) {
+      const c = this.must(id)
+      delete card.told
+      if (card.answer === 'said') { delete card.answer; delete card.answeredAt; delete card.note; this.touch(c); throw e }
+      this.touch(c)
+      return wireOf(c)
+    }
   }
 
   /** 프로젝트의 주 대화 (agentMainChat.ts, 12/15 사용자): 정하기 · 프로젝트를 처음 열 때 만들기 */
