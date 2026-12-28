@@ -13,6 +13,8 @@ import { STALLED_KEY } from './stalledWork.js'
 /** 중앙을 저절로 깨울 때 넘기는 마지막 글 · CI 기록 길이 (11/18) */
 const REPORT_FULL = 4000
 const LOG_TAIL = 3000
+/** 앱이 다시 켜진 뒤 저절로 이어 가지 못한 대화의 end 깨우기에 붙이는 글 (agentCentral.ts resumeRestarted) */
+export const LEFT_STOPPED = 'the app restarted while it worked and did not continue it by itself (it was already restarted twice before finishing a turn, or it could not be started). Nobody else is told: look at it, then chat_send it one line to continue, or tell the user why not.'
 
 /**
  * 깨울 까닭 하나. quiet = 그것만으로는 깨우지 않고 다음 깨우기 · 사용자의 말에 함께 실린다 (12/1 피드백 「중앙 대화」):
@@ -120,6 +122,7 @@ export function wakeTextOf(w: WakeState, chats: ReadonlyMap<string, Stored>, cen
         if (k.state === 'waiting' || crashed || waitingCard(k)) continue // 카드를 남기고 끝난 차례는 「기다림」으로 알린다
         ko.push(`「${k.title}」 ${k.state === 'error' ? '실패' : k.state === 'stopped' ? '멈춤' : '차례 끝남'}${missing ? ' · 보고 없음' : ''}`)
         lines.push(`ended its turn (${stateWord[k.state] ?? k.state})`)
+        if (e.text && k.state === 'stopped') lines.push(e.text)
         if (missing) lines.push('report missing: no report section, also after the app asked it once. Its last text is below; the app does not ask again.')
       } else if (e.kind === 'ask') {
         const a = waitingCard(k)
