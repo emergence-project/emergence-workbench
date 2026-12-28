@@ -123,6 +123,29 @@ describe('record mark ranges', () => {
     expect(renderedRangeFromSource(source, { from, to: from + 2 }, 'A 반복 B 반복')).toEqual({ from: 7, to: 9 })
   })
 
+  it('keeps the mark of a labelled heading on that heading when an accepted edit adds the same word later (12/28 21:33)', () => {
+    const heading = '## Summary \\label{sec: pp summary}'
+    const before = `${heading}\n\n**Question.** What is $n$?\n\n## Statement \\label{sec: pp statement}\n\nFor an invertible bulk, see Fig. \\ref{fig: n}.`
+    const after = `${before}\n\nThis assumes **A1** exactly (see *Scope* in the Summary, and Open).`
+    const shown = 'Summary Question. What is $n$? Statement For an invertible bulk, see Fig. 3.'
+    const shownAfter = `${shown} This assumes A1 exactly (see Scope in the Summary, and Open).`
+    for (const [source, rendered] of [[before, shown], [after, shownAfter]] as const) {
+      const raw = findRecordRange(source, { quote: heading, line: 1 })!
+      expect(renderedRangeFromSource(source, raw, rendered)).toEqual({ from: 0, to: 'Summary'.length })
+    }
+  })
+
+  it('hides labels that the reader does not see, but keeps them in code', () => {
+    expect(projectRecordSource('## 증명 \\label{sec: p}\n\n**표.** 기호 \\label{tab: t}\n\n`\\label{x}`').text).toBe('증명 표. 기호 \\label{x}')
+  })
+
+  it('draws nothing rather than a range much longer than the quote', () => {
+    const source = '처음 낱말 <u>x</u> 마지막 낱말\n\n끝'
+    const raw = { from: 0, to: source.indexOf('\n') }
+    const rendered = `처음 낱말 ${'사이의 다른 글 '.repeat(40)}마지막 낱말 끝`
+    expect(renderedRangeFromSource(source, raw, rendered)).toBeNull()
+  })
+
   it('retains visible link labels, wiki aliases, escaped punctuation and native Markdown highlights', () => {
     expect(projectRecordSource('## 제목\n- **굵게**와 *기울임*, `코드`, [링크](https://example.com), [[노트|별칭]], ==칠함==, \\*별').text)
       .toBe('제목 굵게와 기울임, 코드, 링크, 별칭, 칠함, *별')
