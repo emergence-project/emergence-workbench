@@ -28,11 +28,11 @@ export type { LibraryUse as KnowledgeUse } from '@rw/core/contract/library'
 export { topicKey }
 
 const WIKILINK = /!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g
-/** 본문의 [[링크]] 대상 이름 (그림 embed는 뺀다) */
-export function wikiTargets(text: string): string[] {
+/** 본문의 [[링크]] 대상 이름. 끼워 넣은 ![[…]]는 빼고, embeds면 그것만 (그림 이름도 든다) */
+export function wikiTargets(text: string, embeds = false): string[] {
   const out: string[] = []
   for (const m of text.replace(/```[\s\S]*?```/g, '').matchAll(WIKILINK)) {
-    if (m[0].startsWith('!')) continue
+    if (m[0].startsWith('!') !== embeds) continue
     const t = m[1]!.trim().split('/').pop()!.replace(/\.md$/, '')
     if (t) out.push(t)
   }

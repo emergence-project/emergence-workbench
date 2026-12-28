@@ -37,10 +37,26 @@
    },
    "title": "Graph coloring",
    "before": "planar => 5 colors enough. take out a low-degree v, color the rest, Kempe swap, put v back",
-   "after": "planar => 5 colors enough. take out a low-degree v, color the rest, Kempe swap, put v back\n\nFour colors are also enough, but the known proofs check many cases by computer.",
+   "after": "planar => 5 colors enough. take out a low-degree v, color the rest, Kempe swap, put v back\n\n1. **Four colors.** Every planar graph is 4-colorable. The known proofs check many cases by computer.",
    "reason": "Adds the four color theorem",
    "by": "codex",
-   "at": "2026-12-01T09:10:00.000Z"
+   "at": "2026-12-01T09:10:00.000Z",
+   "add": { "seq": 0, "side": "after" }
+  },
+  {
+   "id": "sample-4",
+   "key": "concept:graph-coloring",
+   "target": {
+    "kind": "concept",
+    "id": "graph-coloring"
+   },
+   "title": "Graph coloring",
+   "before": "planar => 5 colors enough. take out a low-degree v, color the rest, Kempe swap, put v back",
+   "after": "planar => 5 colors enough. take out a low-degree v, color the rest, Kempe swap, put v back\n\n2. **Greedy bound.** If every vertex has degree at most $d$, then\n\n$$\n\\chi(G) \\le d + 1.\n$$\n\n**Proof.** Color the vertices one by one; a vertex has at most $d$ colored neighbors. ∎",
+   "reason": "Adds the bound from the degree",
+   "by": "codex",
+   "at": "2026-12-01T09:10:00.000Z",
+   "add": { "seq": 1, "side": "after" }
   }
  ]
 }

@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { outputsApi, type OutputRow } from './api'
 import type { OutputEdit } from './outputEdit'
 import { qk } from './queries'
-import { addToDeck, applyChanges, readChange, readDeck, readMove, readStyle, scanSlides, SIZE_MAX, SIZE_MIN, slideColors, slideTextName, stampSlides, type Slide, type SlideAdd, type SlideChange, type SlideMove, type SlideStyle } from './slideEdit'
+import { addToDeck, applyChanges, readChange, readDeck, readMove, readStyle, removeBox, scanSlides, SIZE_MAX, SIZE_MIN, slideColors, slideTextName, stampSlides, type Slide, type SlideAdd, type SlideChange, type SlideMove, type SlideStyle, type Tag } from './slideEdit'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { IconButton } from './parts/Button'
@@ -81,7 +81,7 @@ function SlideStrip({ html, at, onGo }: { html: string; at: number; onGo(n: numb
 }
 
 /** 막대의 도구가 쓰는 것: 지금 누른 글의 모양(없으면 null)과 되돌릴 수. add가 없으면 장을 더할 수 없는 쪽이다 */
-export interface SlideNow { style: SlideStyle | null; undo: number; colors: string[]; one: boolean; set(style: SlideStyle): void; back(): void; add?: ((what: SlideAdd) => void) | undefined }
+export interface SlideNow { style: SlideStyle | null; undo: number; colors: string[]; one: boolean; set(style: SlideStyle): void; back(): void; add?: ((what: SlideAdd) => void) | undefined; /** 고른 상자를 지운다. 고른 것이 없으면 없다 */ drop?: (() => void) | undefined }
 
 const readDoc = (html: string) => { const { texts, boxes } = scanSlides(html); return { html, texts, boxes, colors: slideColors(html, texts) } }
 
@@ -90,7 +90,7 @@ export function SlideEditor({ rid, o, e, zoom, onNow }: { rid: string; o: Output
   const frame = useRef<HTMLIFrameElement>(null)
   const [at, setAt] = useState(() => places.get(key) ?? 1)
   // 처음 연 글을 바탕으로 고친 글들만 갈아 끼운다: 틀은 고치는 동안 다시 읽지 않는다. 장이나 상자를 더하고 뺄 때만 새 바탕으로 다시 연다
-  const [doc, setDoc] = useState(() => ({ ...readDoc(e.text), enter: undefined as number | undefined }))
+  const [doc, setDoc] = useState(() => ({ ...readDoc(e.text), enter: undefined as number | undefined, held: false }))
   /** 장 · 상자를 더하고 빼기 전의 원본들 (되돌리기) */
   const past = useRef<{ html: string; at: number }[]>([])
   const ready = useRef(false)
@@ -100,32 +100,39 @@ export function SlideEditor({ rid, o, e, zoom, onNow }: { rid: string; o: Output
   const go = (n: number) => { places.set(key, n); setAt(n); send({ go: n }) }
   useEffect(() => {
     const changes = new Map<number, SlideChange>(), moves = new Map<number, SlideMove>()
-    let slides: Slide[] | null = null, style: SlideStyle | null = null, undo = 0
+    let slides: Slide[] | null = null, style: SlideStyle | null = null, undo = 0, box: number | null = null
     const open = () => {
       // 더한 글을 바로 적게: 초점은 바깥 틀부터 차례로 넘어가야 안쪽 글까지 간다 (서버 slideFrame.ts의 감싼 쪽이 이어 넘긴다)
       if (doc.enter !== undefined) frame.current?.focus()
-      send({ page: stampSlides(doc.html, doc.texts, doc.boxes), at: places.get(key) ?? 0, enter: doc.enter })
+      send({ page: stampSlides(doc.html, doc.texts, doc.boxes), at: places.get(key) ?? 0, enter: doc.enter, held: doc.held })
     }
     const turn = (html: string, n: number, enter?: number) => {
       places.set(key, n); setAt(n)
       const next = readDoc(html), i = next.texts.findIndex((x) => x.start === enter)
       latest.current.e.change(html)
-      setDoc({ ...next, enter: i < 0 ? undefined : i })
+      // 틀 안에서 키로 지우거나 되돌렸으면 다시 그린 뒤에도 키를 받는다 (⌫ 다음의 ⌘Z)
+      setDoc({ ...next, enter: i < 0 ? undefined : i, held: !!frame.current && document.activeElement === frame.current })
     }
     const now = () => applyChanges(doc.html, doc.texts, changes, doc.boxes, moves)
-    const add = (what: SlideAdd) => {
+    /** 장 · 상자의 수가 바뀌는 일: 지금까지 고친 원본에서 하고, 하기 전의 것을 되돌리기에 둔다 */
+    const redo = (name: string, work: (html: string, slides: Slide[], boxes: Tag[], cur: number) => { html: string; at: number; enter?: number } | null) => {
       if (!slides) return
       // 고친 글이 든 원본에서는 장의 자리가 밀려 있다: 같은 번호의 상자로 다시 찾는다
       const html = now(), boxes = scanSlides(html).boxes, moved = readDeck(slides.map((s) => ({ b: doc.boxes.findIndex((b) => b.start === s.start), flow: s.flow, w: s.w })), html, boxes)
-      const cur = latest.current.at, r = moved && addToDeck(html, moved, cur, what, doc.colors[0])
+      const cur = latest.current.at, r = moved && work(html, moved, boxes, cur)
       if (!r) return
       past.current.push({ html, at: cur })
       if (past.current.length > 50) past.current.shift()
-      latest.current.e.moved({ text: t('텍스트 상자 추가', 'text box added'), slide: t('슬라이드 추가', 'slide added'), copy: t('슬라이드 복제', 'slide duplicated'), remove: t('슬라이드 삭제', 'slide deleted') }[what])
+      latest.current.e.moved(name)
       turn(r.html, r.at, r.enter)
     }
+    const add = (what: SlideAdd) => redo({ text: t('텍스트 상자 추가', 'text box added'), slide: t('슬라이드 추가', 'slide added'), copy: t('슬라이드 복제', 'slide duplicated'), remove: t('슬라이드 삭제', 'slide deleted') }[what], (html, all, _, cur) => addToDeck(html, all, cur, what, doc.colors[0]))
+    const drop = (b: number) => redo(t('상자 삭제', 'box deleted'), (html, all, boxes) => removeBox(html, all, boxes[b]))
     const back = () => { const p = past.current.pop(); if (p) turn(p.html, p.at) }
-    const tell = () => latest.current.onNow({ style, undo: undo + past.current.length, colors: doc.colors, one: (slides?.length ?? 0) < 2, set: (s) => send({ set: s }), back: () => send({ undo: true }), add: slides ? add : undefined })
+    const tell = () => {
+      const picked = box
+      latest.current.onNow({ style, undo: undo + past.current.length, colors: doc.colors, one: (slides?.length ?? 0) < 2, set: (s) => send({ set: s }), back: () => send({ undo: true }), add: slides ? add : undefined, drop: slides && picked !== null ? () => drop(picked) : undefined })
+    }
     const hear = (ev: MessageEvent<unknown>) => {
       if (!frame.current || ev.source !== frame.current.contentWindow) return
       const m = said(ev.data), edit = latest.current.e
@@ -134,7 +141,8 @@ export function SlideEditor({ rid, o, e, zoom, onNow }: { rid: string; o: Output
       if (keepPlace(key, m.at)) setAt(places.get(key) ?? 1)
       if (m.back) { back(); return }
       if (m.deck) { slides = readDeck(m.deck, doc.html, doc.boxes); tell() }
-      if ('undo' in m) { style = m.state ? readStyle(m.state) : null; undo = typeof m.undo === 'number' ? m.undo : 0; tell() }
+      if (typeof m.drop === 'number') { drop(m.drop); return }
+      if ('undo' in m) { box = typeof m.box === 'number' && doc.boxes[m.box] ? m.box : null; style = m.state ? readStyle(m.state) : null; undo = typeof m.undo === 'number' ? m.undo : 0; tell() }
       const move = readMove(m.move, doc.boxes)
       if (move) {
         if (move.same) moves.delete(move.b)
@@ -174,6 +182,7 @@ export function SlideTools({ now }: { now: SlideNow | null }) {
         { label: t('텍스트 상자', 'Text box'), ui: '텍스트 상자 추가', onClick: () => add?.('text') },
         { label: t('새 슬라이드', 'New slide'), ui: '새 슬라이드 추가', onClick: () => add?.('slide') },
         { label: t('이 슬라이드 복제', 'Duplicate this slide'), ui: '슬라이드 복제', divider: true, onClick: () => add?.('copy') },
+        { label: t('고른 상자 삭제 (⌫)', 'Delete selected box (⌫)'), ui: '상자 삭제', divider: true, danger: true, disabled: !now?.drop, onClick: () => now?.drop?.() },
         { label: t('이 슬라이드 삭제', 'Delete this slide'), ui: '슬라이드 삭제', danger: true, disabled: now?.one, onClick: () => add?.('remove') },
       ]} /></div>
     <div className="pill-group"><PillButton ui="슬라이드 글 굵게" on={!!s?.bold} disabled={!s} tip={s ? t('굵게 (⌘B)', 'Bold (⌘B)') : wait} onClick={() => set({ bold: !s?.bold })}>{t('굵게', 'Bold')}</PillButton></div>

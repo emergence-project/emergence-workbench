@@ -1,6 +1,6 @@
 import type { LibraryInfo } from './api'
 import { ConceptNoteView } from './ConceptNotes'
-import { LibraryNote } from './Library'
+import { LibraryNoteEditor } from './Library'
 import { MissingConcept } from './MissingConcept'
 import { isTexConcept } from './topicOf'
 import { t } from './i18n'
@@ -15,7 +15,7 @@ export function ProjectConceptTab({ id, library, rid, project, tocOwner, onChang
   id: string; library: LibraryInfo | null; rid: string; project: string; tocOwner: string | null; onChanged(): void; onSaved(msg: string): void
 }) {
   const note = (x: string) => isTexConcept(library, x)
-    ? <LibraryNote key={`concept/${x}`} kind="concept" id={x} info={library} rid={rid} project={project} onChanged={onChanged} onSaved={onSaved} />
+    ? <LibraryNoteEditor key={`concept/${x}`} kind="concept" id={x} info={library} rid={rid} project={project} onChanged={onChanged} onSaved={onSaved} />
     : <ConceptNoteView key={`md/${x}`} id={x} info={library} rid={rid} project={project} side="external" tocOwner={tocOwner} onChanged={onChanged} onSaved={onSaved} />
   // 라이브러리 목록을 받아야 어느 편집기인지 안다: 그 전에 예전 편집기를 띄우면 Markdown 노트를 LaTeX로 읽고 컴파일하려 든다
   if (!library) return <div className="ws-doc"><section className="pane"><EmptyBox center>{t('읽는 중…', 'Loading…')}</EmptyBox></section></div>

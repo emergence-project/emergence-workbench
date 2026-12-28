@@ -4,11 +4,14 @@ import { BasicInfo, InfoEditButton, InfoFacts, infoEditTip, lastChangeText, useL
 import { Icon } from './icons'
 import { shortLabel } from './notes'
 import { LOOSE_NOTES_LABEL, NO_KIND_LABEL, NOTE_KIND_LABEL, noteKindChoices } from './noteKinds'
-import { HistoryButton, NoteHistorySide, setNoteHistory, useNoteHistory } from './NoteHistory'
+import { changedLink, NoteHistorySide, setNoteHistory, useNoteHistory } from './NoteHistory'
 import { PluginInfoSections, PluginRailPane, usePluginRailModes } from './plugins'
-import { isExtMode, setInfoEditing, setInfoLeave, toggleInfoEditing, useInfoEditing, useInfoTools, useInfoToolsOwner, useRecordsWide, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
+import { infoViewOf, isExtMode, NOTE_VIEWS, setInfoEditing, setInfoLeave, toggleInfoEditing, useInfoEditing, useInfoTools, useInfoToolsOwner, useInfoView, useRecordsWide, useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
 import { InfoSection } from './InfoSection'
-import { InfoViewTabs, InfoViews, LinkGroup, MoreList, NoLinks, useInfoViewHead } from './InfoViews'
+import { InfoViewName, InfoViews, MoreList, PhoneInfoTabs } from './InfoViews'
+import { LinkPane, linkPaneCount, type NoteLink } from './LinkPane'
+import { conceptLink, projectNoteLink, taskLink } from './noteLinkState'
+import { usePhone } from './phoneLayout'
 import { RELATED_CHATS, RelatedChats, useChatsOfNote } from './RelatedLinks'
 import { go, type Route } from './router'
 import { StatusDot } from './parts/StatusDot'
@@ -28,14 +31,16 @@ import { Button, IconButton, TextButton } from './parts/Button'
 import { RecordHeadSlot } from './recordHeadSlot'
 
 /**
- * 오른쪽 사이드바: 정보 · 기록 · 수정 검토 · 에이전트 (10/22 안 A, 수정 검토 칸은 12/1). 칸은 오른쪽 레일로 고른다(11/28, RightRail.tsx. 11/24~11/27에는 사이드바 맨 위 아이콘 줄). 칸을 바꿔도 적던 내용은 남긴다.
+ * 오른쪽 사이드바: 정보 · 기록 · 수정 검토 · 링크 · 인용한 논문(노트만, 12/28) · 에이전트 (10/22 안 A, 수정 검토 칸은 12/1). 칸은 오른쪽 레일로 고른다(11/28, RightRail.tsx. 11/24~11/27에는 사이드바 맨 위 아이콘 줄). 칸을 바꿔도 적던 내용은 남긴다.
  * 맨 위는 머리줄(칸 이름, 탭 바와 같은 높이)이다. 에이전트 칸은 대화 머리가 그 자리를 쓴다.
  * 에이전트 탭은 이 프로젝트의 대화(레일 › 에이전트와 같은 목록)이고, 패널 자리를 작업 화면 아래로 옮겼으면 그 자리를 알린다.
  * 터미널 칸(terminalRid가 있고 이 컴퓨터에서 연 화면일 때)은 그 프로젝트 폴더의 셸로, 코드 블록 「터미널에서 실행」만 연다(상단바 아이콘은 11/23에 뺌). 한 번 열면 다른 갈래로 가도 셸을 그대로 둔다
  */
-export function RightSidebar({ info, records, agent, terminalRid, ext, ownSlots = true }: {
+export function RightSidebar({ info, views = false, records, agent, terminalRid, ext, ownSlots = true }: {
   /** 열린 것의 정보. null이면 정보 칸이 없다(레일에 버튼도 없다) */
   info: ReactNode | null
+  /** 노트 문서(hasNoteViews): 링크 · 인용한 논문 칸이 더 있다. info가 InfoViews로 그 내용도 그린다 (12/28) */
+  views?: boolean
   /** null이면 기록 칸이 없다: 가운데가 넓은 기록 화면이라 같은 목록이 둘이 된다 (12/26) */
   records: ReactNode | null; agent?: ReactNode; terminalRid?: string
   /** 확장의 칸이 받는 것: 프로젝트와 지금 연 노트. 없으면 확장의 칸이 없다 */
@@ -49,13 +54,13 @@ export function RightSidebar({ info, records, agent, terminalRid, ext, ownSlots 
   const terminal = useTerminalAvailable() && !!terminalRid
   // 에이전트 · 터미널 탭이 없는 사이드바(개념노트 화면 안 등)에서는 정보를 보인다
   const exts = usePluginRailModes(!!ext)
-  const wanted = (isExtMode(chosen) && !exts.includes(chosen)) || (chosen === 'agent' && !agent) || (chosen === 'terminal' && !terminal) || (chosen === 'review' && !review) ? 'info' : chosen
+  const wanted = (infoViewOf(chosen) !== 'info' && !views) || (isExtMode(chosen) && !exts.includes(chosen)) || (chosen === 'agent' && !agent) || (chosen === 'terminal' && !terminal) || (chosen === 'review' && !review) ? 'info' : chosen
   const bare = wanted === 'info' && info === null ? 'records' : wanted
   const mode = bare === 'records' && records === null ? 'agent' : bare
   const [termOpened, setTermOpened] = useState(false)
   useEffect(() => { if (mode === 'terminal') setTermOpened(true) }, [mode])
   // 터미널은 레일에 두지 않는다(11/23: 터미널은 에이전트 대화 창 안). 코드 블록 「터미널에서 실행」(openRight)만 이 칸을 연다
-  const modes: RightMode[] = [...(info === null ? [] : ['info' as const]), ...(records === null ? [] : ['records' as const]), ...(review ? ['review' as const] : []), ...(agent ? ['agent' as const] : []), ...exts]
+  const modes: RightMode[] = [...(info === null ? [] : ['info' as const]), ...(views ? NOTE_VIEWS : []), ...(records === null ? [] : ['records' as const]), ...(review ? ['review' as const] : []), ...(agent ? ['agent' as const] : []), ...exts]
   useRightSlotsOwner(ownSlots ? modes : null)
   const tools = useInfoTools()
   const history = useNoteHistory()
@@ -63,15 +68,19 @@ export function RightSidebar({ info, records, agent, terminalRid, ext, ownSlots 
   const recordsWide = useRecordsWide()
   // 「수정 검토」 칸 (12/1 시안 11절 나): 지금 문서의 기다리는 제안 · 에이전트 고침. 머리줄의 수는 정할 것의 수(레일의 주황 수와 같다)
   const { count: waiting, scope: reviewScope, key: reviewKey } = useReviewCount()
-  const viewHead = useInfoViewHead()
+  const phone = usePhone()
+  const inInfo = mode === 'info' || infoViewOf(mode) !== 'info'
+  const inHistory = mode === 'info' && tools.history && history.on
+  // 링크 · 인용한 논문 칸으로 가면 버전 기록을 닫는다: 본문에 겹친 옛 판도 함께 걷는다
+  useEffect(() => { if (infoViewOf(mode) !== 'info' && history.on) setNoteHistory(false) }, [mode, history.on])
   const [recordSlot, setRecordSlot] = useState<HTMLElement | null>(null)
   return (
     <div className="rs" data-ui="오른쪽 사이드바">
-      {(mode === 'info' || mode === 'records' || mode === 'review') && <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{mode === 'review' ? <>{t('수정 검토', 'Edit review')}{waiting > 0 && <span className="rs-name-n">{waiting}</span>}</> : mode === 'info' ? viewHead ?? t('정보', 'Info') : t('기록', 'Records')}</span>
-        {/* 노트 문서는 보기 단추 셋(정보 · 링크 · 인용한 논문)과 ⋯(버전 기록), 연필은 기본정보 줄 끝 (명세 70 정보 패널, InfoViews.tsx) */}
-        {mode === 'info' && viewHead && <InfoViewTabs history={tools.history} />}
-        {mode === 'info' && !viewHead && tools.history && <HistoryButton on={history.on} onChange={setNoteHistory} />}
-        {mode === 'info' && !viewHead && tools.edit && !(tools.history && history.on) && <IconButton on={editing} data-ui="정보 고치기" aria-pressed={editing}
+      {(inInfo || mode === 'records' || mode === 'review') && <div className="rs-head rs-name" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{mode === 'review' ? <>{t('수정 검토', 'Edit review')}{waiting > 0 && <span className="rs-name-n">{waiting}</span>}</> : !inInfo ? t('기록', 'Records') : views ? <InfoViewName /> : t('정보', 'Info')}</span>
+        {/* 버전 기록은 기본정보의 「고친 때」로 열고 여기서 닫는다 (12/28). 노트 문서의 연필은 기본정보 줄 끝 (InfoViews.tsx) */}
+        {inHistory && <IconButton data-ui="버전 기록 닫기" data-tip={t('버전 기록 닫기', 'Close version history')} aria-label={t('버전 기록 닫기', 'Close version history')} onClick={() => setNoteHistory(false)}>{Icon.x}</IconButton>}
+        {inInfo && views && phone && !inHistory && <PhoneInfoTabs />}
+        {mode === 'info' && !views && tools.edit && <IconButton on={editing} data-ui="정보 고치기" aria-pressed={editing}
           data-tip={infoEditTip(editing)} aria-label={infoEditTip(false)} onClick={() => void toggleInfoEditing()}>{Icon.pencil}</IconButton>}
         {mode === 'review' && waiting > 0 && <IconButton data-ui="넓게 보기" data-tip={t('수정 검토 화면에서 넓게 보기', 'Open wide in Edit review')} aria-label={t('넓게 보기', 'Open wide')}
           onClick={() => go(reviewScope === LIBRARY_SCOPE ? { page: 'review', scope: reviewScope, ...(reviewKey && { key: reviewKey }) } : { page: 'edits', rid: reviewScope, ...(reviewKey && { key: reviewKey }) })}>{Icon.widen}</IconButton>}
@@ -80,7 +89,7 @@ export function RightSidebar({ info, records, agent, terminalRid, ext, ownSlots 
         {/* 넓게 보기: 이 칸의 전체 화면(기록 화면)을 왼쪽에서 연다. 지식 라이브러리에는 기록 화면이 없다 */}
         {mode === 'records' && recordsWide && <IconButton data-ui="모두 보기" data-tip={t('기록 화면에서 넓게 보기', 'Open wide in Records')} aria-label={t('넓게 보기', 'Open wide')} onClick={recordsWide}>{Icon.widen}</IconButton>}
       </div>}
-      {mode === 'info' && <div className="rs-scroll">{info}</div>}
+      {inInfo && <div className="rs-scroll">{info}</div>}
       {/* 수정 검토 칸은 다른 칸으로 가도 내려 두지 않는다: 적던 의견 칸 · 「다시 제안 중」이 남는다 */}
       {review && <div className="rs-col" hidden={mode !== 'review'}><SuggestionReviewPane /></div>}
       <div className="rs-col" hidden={mode !== 'records'}><RecordHeadSlot.Provider value={recordSlot}>{records}</RecordHeadSlot.Provider></div>
@@ -97,13 +106,13 @@ export const routeOfNote = (rid: string, n: Pick<NoteRow, 'type' | 'id' | 'file'
 /** 소개 정보 칸(AboutInfo.tsx)도 같은 접는 칸을 쓴다 (11/30 문서 정보 칸 한 양식) */
 export { InfoSection }
 
-/** 정보 갈래. 머리줄의 시계(버전 기록)가 켜져 있으면 Markdown 노트는 그 파일을 고친 커밋 목록 (11/16 시안 2절 ③′, 시계는 11/28에 노트 머리줄에서 정보 머리줄로) */
+/** 정보 갈래. 버전 기록이 켜져 있으면 Markdown 노트는 그 파일을 고친 커밋 목록 (11/16 시안 2절 ③′). 링크 · 인용한 논문 칸은 그대로다 */
 export function NoteInfo(props: Parameters<typeof NoteInfoBody>[0]) {
   const history = useNoteHistory()
   const md = props.row.file.endsWith('.md')
   useInfoToolsOwner({ history: md, edit: true })
   useEffect(() => () => { setInfoEditing(false); setInfoLeave(null) }, [])
-  return history.on && md ? <NoteHistorySide key={props.row.file} rid={props.rid} file={props.row.file} /> : <NoteInfoBody {...props} />
+  return useInfoView() === 'info' && history.on && md ? <NoteHistorySide key={props.row.file} rid={props.rid} file={props.row.file} /> : <NoteInfoBody {...props} />
 }
 
 /**
@@ -185,7 +194,7 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
         summary={sum.field}
         wide={[...(editing && md ? ['state' as const] : []), ...(sum.open ? ['summary' as const] : [])]}
         file={<code title={row.file}>{row.file.split('/').filter(Boolean).pop() ?? row.file}</code>}
-        changed={lastChangeText(last)}
+        changed={md ? changedLink(last) : lastChangeText(last)}
         act={md ? <InfoEditButton /> : undefined}
       />
       {/* 노트만의 한 줄 값 (접지 않음, 8d). 연필을 켜면 비어 있어도 고르기가 보인다 (8f ②) */}
@@ -193,7 +202,7 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
         ['성격', t('성격', 'Kind'), (editing || row.kind) && kindField],
         ['주제', t('주제', 'Topics'), (editing || row.topics.length > 0) && topicsField],
       ]} />
-      {/* Markdown 노트의 링크는 「링크」 보기로 (명세 70 정보 패널). .tex 노트는 보기를 나누지 않는다 */}
+      {/* Markdown 노트의 링크는 「링크」 칸으로. .tex 노트는 칸을 나누지 않는다 */}
       {!md && !!links?.bodyConcepts.length && <InfoSection label={t('본문에 쓴 개념노트', 'Concept notes used')} count={links.bodyConcepts.length} hint={usedHint} ui="쓰는 개념노트">{usedList}</InfoSection>}
       {!md && !!links?.citedBy.length && <InfoSection label={t('이 노트를 인용한 노트', 'Cited by')} count={links.citedBy.length} hint={citedByHint} ui="이 노트를 인용한 노트">{citedByList}</InfoSection>}
       {!md && chats.length > 0 && <InfoSection label={RELATED_CHATS.label} count={chats.length} hint={RELATED_CHATS.hint} ui={RELATED_CHATS.ui}><RelatedChats rid={rid} chats={chats} /></InfoSection>}
@@ -206,21 +215,15 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
     </div>
   )
   if (!md) return info
-  // 링크 보기 (명세 70 정보 패널, 개념노트와 같은 묶음): 거는 링크 · 받는 링크 · 노트 없는 링크
-  const used = links?.bodyConcepts.length ?? 0
-  const by = links?.citedBy.length ?? 0
-  const missing = links?.missing ?? []
-  const linksBody = <>
-    {!used && !by && !missing.length && !chats.length && <NoLinks />}
-    <LinkGroup label={t('거는 링크', 'Links out')} count={used} hint={usedHint} ui="거는 링크">{usedList}</LinkGroup>
-    <LinkGroup label={t('받는 링크', 'Links in')} count={by} hint={citedByHint} ui="받는 링크">{citedByList}</LinkGroup>
-    {/* 이름을 누르면 「아직 없는 노트」 화면 (11/30 결정 2 B) */}
-    <LinkGroup label={t('노트 없는 링크', 'Links without a note')} count={missing.length} hint={t('본문의 [[링크]] 가운데 그 이름의 개념노트가 아직 없는 것', '[[Links]] in the text with no concept note of that name yet')} ui="노트 없는 링크 절">
-      <div className="cn-facts">{missing.map((n) => <TextButton key={n} data-ui="노트 없는 링크" data-tip={t('이 이름의 개념노트가 아직 없습니다', 'No concept note with this name yet')} onClick={() => go({ page: 'concept', rid, id: n })}>{n}</TextButton>)}</div>
-    </LinkGroup>
-    <LinkGroup label={RELATED_CHATS.label} count={chats.length} hint={RELATED_CHATS.hint} ui={RELATED_CHATS.ui}><RelatedChats rid={rid} chats={chats} /></LinkGroup>
-  </>
-  return <InfoViews links={used + by + missing.length + chats.length} info={info} linksBody={linksBody} />
+  // 링크 칸은 세 노트가 같은 부품 (LinkPane.tsx)
+  const toConcept = (id: string) => go({ page: 'concept', rid, id })
+  const linked = {
+    out: [...(links?.bodyConcepts ?? []).map((c) => conceptLink(c, () => toConcept(c.id))), ...(links?.notes ?? []).map((n) => projectNoteLink(rid, n)), ...(links?.tasks ?? []).map((x) => taskLink(rid, x))],
+    back: (links?.citedBy ?? []).map((n) => projectNoteLink(rid, n)),
+    missing: (links?.missing ?? []).map((n): NoteLink => ({ key: n, title: n, kind: 'concept', missing: true, onClick: () => toConcept(n) })),
+    chats,
+  }
+  return <InfoViews links={linkPaneCount(linked)} info={info} linksBody={<LinkPane rid={rid} {...linked} />} />
 }
 
 /** 지금 연 것이 노트가 아닐 때 */

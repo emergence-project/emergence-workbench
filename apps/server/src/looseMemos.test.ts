@@ -74,6 +74,43 @@ describe('메모 파일', () => {
   })
 })
 
+describe('에이전트가 적고 고친 메모 (12/28)', () => {
+  const start = () => { const dir = path.join(root, MEMO_DIR); return { dir, m: addMemo(dir, '처음 글', at('2026-12-28T09:00:00')) } }
+  const now = (dir: string) => listMemos(dir)[0]!
+
+  it('누가 · 언제 고쳤는지와 고치기 전 글이 보이고, 잇달아 고치면 전의 글은 사용자의 마지막 글이다', () => {
+    const { dir, m } = start()
+    expect(m.agent).toBeUndefined()
+    editMemo(dir, m.id, { baseHash: m.hash, text: '에이전트 글', agent: 'claude-code' }, at('2026-12-28T15:10:00'))
+    expect(now(dir)).toMatchObject({ text: '에이전트 글', agent: { by: 'claude-code', date: '2026-12-28', time: '15:10', before: '처음 글' } })
+    editMemo(dir, m.id, { baseHash: now(dir).hash, text: '또 고친 글', agent: 'codex' }, at('2026-12-28T15:20:00'))
+    expect(now(dir).agent).toEqual({ by: 'codex', date: '2026-12-28', time: '15:20', before: '처음 글' })
+  })
+
+  it('사용자가 고치거나 고치기 전 글로 되돌리면 표시가 사라지고, 에이전트의 글은 파일에 남는다', () => {
+    const { dir, m } = start()
+    editMemo(dir, m.id, { baseHash: m.hash, text: '에이전트 글', agent: 'claude-code' }, at('2026-12-28T15:10:00'))
+    editMemo(dir, m.id, { baseHash: now(dir).hash, text: now(dir).agent!.before! }, at('2026-12-28T15:30:00'))
+    expect(now(dir)).toMatchObject({ text: '처음 글' })
+    expect(now(dir).agent).toBeUndefined()
+    expect(file(dir, '2026-12-28')).toContain('에이전트 글')
+  })
+
+  it('에이전트가 새로 적은 메모에는 고치기 전 글이 없고, 끝냄은 표시를 바꾸지 않는다', () => {
+    const { dir } = start()
+    const made = addMemo(dir, '에이전트의 메모', at('2026-12-28T10:00:00'), 'claude-code')
+    expect(made.agent).toEqual({ by: 'claude-code', date: '2026-12-28', time: '10:00' })
+    editMemo(dir, made.id, { baseHash: made.hash, done: true }, at('2026-12-28T11:00:00'))
+    expect(now(dir)).toMatchObject({ done: true, agent: { by: 'claude-code' } })
+  })
+
+  it('머리 줄은 옛 앱이 읽는 꼴이다: 이름은 덧붙인 글자(영문 · 숫자) 안에 있다', () => {
+    const { dir, m } = start()
+    editMemo(dir, m.id, { baseHash: m.hash, text: '에이전트 글', agent: 'claude-code' }, at('2026-12-28T15:10:00'))
+    expect(file(dir, '2026-12-28')).toMatch(/^## 2026-12-28 15:10:00 · 고침 · m-[a-z0-9-]+ · claudecode[0-9a-f]{6}$/m)
+  })
+})
+
 describe('두 맥이 따로 고친 메모 파일 합치기 (개인 저장소의 피드백 합치기 그대로)', () => {
   // 공통 조상에서 두 맥이 각자 고친 뒤 개인 저장소가 합칠 때 쓰는 규칙 (personalRepo.ts · feedbackPublish.ts가 같은 것을 부른다)
   const merge = feedbackMergeFor(`feedback/${MEMO_DIR}/2026-12-01.md`)!

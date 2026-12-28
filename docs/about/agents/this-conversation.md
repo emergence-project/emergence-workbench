@@ -16,6 +16,7 @@ code:
   - apps/web/src/AgentChatInfo.tsx
   - apps/web/src/AgentChatCi.tsx
   - apps/web/src/RelatedLinks.tsx
+  - apps/web/src/ChatRecords.tsx
   - apps/server/src/agentCi.ts
   - apps/web/src/AgentChatContext.tsx
   - apps/web/src/chatContext.ts
@@ -33,7 +34,14 @@ code:
 ---
 <!-- ko -->
 - 중요한 것부터 **기본정보**(담당 영역 · 종류 · 상태 · 맡은 명세 · PR · CI · 받는 지침 · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더 · 링크) · 참가와 권한(이 대화의 권한, 중앙은 방 사람과 권한, 토론은 토론 설정) · 사용 중인 파일 · 하위 에이전트 · **모델 · 컨텍스트**(아래) 차례입니다(11/30). 좁은 패널에서는 대화 머리의 ⓘ가 기본정보를 펼칩니다.
-- **링크 보기**(12/28): 연구 프로젝트의 대화에서는 머리줄 오른쪽에 ⓘ와 사슬 단추가 있습니다. 사슬을 누르면 이 대화가 고친 노트(관련 노트) · 이 대화가 맡은 작업 · 건넨 작업물이 링크로 모입니다. 줄의 오른쪽 끝은 고치거나 건넨 때, 작업은 상태입니다. 누르면 그것이 가운데에 열리고 이 대화는 오른쪽 사이드바에 남습니다. 묶음마다 다섯 개까지 보이고, 마지막에 본 보기를 기억합니다. 읽기만 한 노트와 개념노트는 고친 파일로 적히지 않아 보이지 않습니다. 앱 고치기 · 지식 · 중앙 · 토론 대화에는 이 보기가 없습니다.
+- **링크 패널**(12/28): 연구 프로젝트의 대화에서는 레일에 사슬 단추가 있습니다. 누르면 맡은 작업 · 고친 노트 · 건넨 작업물이 링크로 모입니다. 줄의 오른쪽 끝은 고치거나 건넨 때, 작업은 상태입니다. 누르면 그것이 가운데에 열리고 이 대화는 오른쪽 사이드바에 남습니다. 묶음마다 다섯 개까지 보입니다. 읽기만 한 노트와 개념노트는 고친 파일로 적히지 않아 보이지 않습니다. 앱 고치기 · 지식 · 중앙 · 토론 대화에는 이 패널이 없습니다.
+- **기록 패널**(12/28): 연구 프로젝트와 지식의 대화에서는 레일에 말풍선 단추가 있습니다. 이 대화의 기록을 [노트와 같은 카드](#/about/common/record-cards)로 보입니다.
+  - 위부터 **남긴 기록**(이 대화의 에이전트가 쓴 것. 내 차례가 먼저, 다섯 개까지 보이고 나머지는 「n개 더 보기」), **맡은 기록**(기록의 질문 · 지시에서 시작한 대화면 그 기록), 접힌 「완료한 기록」입니다.
+  - 카드를 누르면 댓글과 입력란이 펼쳐집니다. 여기서 쓴 댓글은 이 대화로 오고, 답은 그 기록에도 달립니다. 노트 이름을 누르면 노트가 가운데에 열리고 이 대화는 오른쪽 사이드바에 남습니다.
+  - 단추의 주황 수는 이 대화의 기록 가운데 내 차례인 것입니다.
+  - 어느 대화가 썼는지 적히지 않은 예전 기록은 남긴 기록에 보이지 않습니다.
+- **기록에서 온 말**(12/28): 기록 카드에서 쓴 말은 대화에서 말풍선 위에 「기록에서 · 시각」이 붙습니다. 대화 입력란에 바로 쓴 말의 답은 기록에 달리지 않습니다.
+- **종류**(12/28): 기록에서 시작한 대화는 「기록의 질문 · 노트 이름」으로 보이고, 노트 이름을 누르면 그 기록이 있는 곳이 열립니다.
 - **링크 복사**(12/28): 기본정보 맨 아래 「링크」 줄의 복사 단추와 대화 머리줄 ⋯ 메뉴의 「링크 복사」가 이 대화의 링크를 복사합니다. [대화 입력란](#/about/agents/chat-input)에 붙이면 대화 제목이 이름인 링크가 되고, 글만 받는 곳에는 주소가 들어갑니다. 그 주소는 이 앱에 연결된 브라우저에서만 열립니다. 다른 컴퓨터의 대화는 ⋯ 메뉴가 없어 기본정보에서 복사합니다.
 - **담당 영역**(12/1): 에이전트가 고칠 수 있는 곳입니다. 연구 프로젝트면 왼쪽 레일과 같은 머리글자 정사각형(같은 색)과 프로젝트 이름(누르면 그 프로젝트 개요), 함께 고르게 한 프로젝트가 있으면 그것도 나란히, 주제 · 노트 범위면 그 이름이 붙습니다. 지식 라이브러리면 레일의 지식 아이콘과 「지식 라이브러리」, 앱 고치기면 「이 앱의 저장소」(다른 앱이면 그 앱 이름)입니다. 아래 옅은 줄이 읽기만 하는 곳입니다: 「다른 프로젝트와 개념노트는 읽기만」, 지식 라이브러리는 「개념노트를 고칩니다 · 연구 프로젝트는 읽기만」, 주제 · 노트 범위는 「노트는 이 범위만, 코드는 이 프로젝트 안에서 · 다른 프로젝트와 개념노트는 읽기만」, 앱 고치기는 「작업 폴더에서만 고칩니다 · 연구 프로젝트는 읽기만」. 서버가 막는 범위(고칠 수 있는 프로젝트 = 이 대화의 프로젝트와 함께 고른 프로젝트, 주제 · 노트면 그 폴더)와 같은 말입니다. 중앙 · 토론은 참가와 권한 패널이 따로 있어 이 줄이 없습니다. 종류 줄은 직접 연 대화 · 기록의 질문 · 지시 · 중앙만 적습니다(프로젝트와 범위는 담당 영역으로 옮김). 넓은 에이전트 화면의 대화 머리줄에도 제목 앞에 대화 줄과 같은 표지가 있습니다(12/8. 좁은 패널은 패널 머리줄 앞의 표시로 봅니다).
 - **값 옆 바깥 단추**(11/30 안 A): PR 번호를 누르거나 그 옆 상자 밖 화살표(「GitHub에서 열기」)를 누르면 브라우저에서 PR이 열립니다. 작업 폴더 옆에는 열린 폴더(「Finder에서 보기」, 그 폴더를 Finder에서 고른 채로)와 `>_`(「터미널에서 이어 하기」)가 있습니다. 터미널에서 이어 하기는 맥 터미널 앱을 새 창으로 열어 그 폴더로 가서, 그 대화의 Claude Code 세션을 `claude --resume <세션>`으로 잇습니다(더한 Claude 계정의 대화면 그 계정 폴더로). 값이 있는 단추만 보입니다.
@@ -95,9 +103,9 @@ code:
   - 까닭: 대화가 CI를 기다리는지 멈췄는지 알 수 없었습니다. CI는 에이전트가 기다리기를 멈춰도 돕니다. 작업 현황은 따로 다시 짜는 중입니다.
   - 다시 볼 때: 다시 짠 작업 현황이 들어온 뒤에도 사용자가 CI가 도는지 되물을 때.
   - 출처: 12/23 피드백의 사용자 진행
-- **「이 대화」에 노트와 같은 링크(사슬) 보기를 두고, 관련 노트 · 작업 · 작업물을 모은다.** (2026-12-28)
-  - 까닭: 대화에서 고친 노트를 찾아 열 길이 없었다. 레일에 단추를 더하는 안은 「모든 대화는 같은 세 패널」과 어긋나고, 기본정보 아래에 두는 안은 노트와 자리가 달라 고르지 않았다.
-  - 다시 볼 때: 읽기만 한 노트도 찾고 싶어 하면(새 기록이 필요하다)
+- **대화의 레일에 링크(사슬)와 기록(말풍선) 단추를 둔다. 링크에는 맡은 작업 · 고친 노트 · 건넨 작업물, 기록에는 남긴 기록과 맡은 기록을 모은다.** (2026-12-28)
+  - 까닭: 대화에서 고친 노트를 찾아 열 길이 없었고, 대화 맨 위의 「맡은 기록」 상자는 무엇인지 알기 어려웠다. 같은 날 「이 대화」 머리줄에 두었던 사슬을 노트처럼 레일로 옮겼다. 기록을 링크나 기본정보 안에 두는 안은 기록이 쌓이면 다른 것이 밀려 고르지 않았다.
+  - 다시 볼 때: 읽기만 한 노트도 찾고 싶어 하면(새 기록이 필요하다). 레일의 단추가 많아 고르기 어려우면
   - 출처: 사용자 결정(시안 카드)
 - **대화 링크 복사는 기본정보의 「링크」 줄과 머리줄 ⋯ 메뉴에 두고, 머리줄에 늘 보이는 단추는 더하지 않는다.** (2026-12-28)
   - 까닭: 한 번에 복사하는 단추가 기본정보에 있고, 좁은 패널의 머리줄에는 단추가 이미 여럿이다. 머리줄의 복사 단추는 대화 내용을 복사하는 것으로 읽힐 수 있다.
@@ -106,7 +114,14 @@ code:
 
 <!-- en -->
 - From the most important: **Basics** (works in · kind · state · its spec · PR · CI · guidance it receives · computer · account · started and last · work folder · link) · members and permissions (this conversation's, Central's room, a debate's settings) · claimed files · subagents · **Model · context** (below) (11/30). In a narrow panel the ⓘ in the conversation header opens the basics.
-- **Links view** (12/28): in a conversation of a research project the header has ⓘ and a chain button on the right. The chain gathers, as links, the notes this conversation changed (related notes), the tasks it works on and the outputs it handed over. The right end of a row is when it was changed or handed over, or the state of a task. Clicking one opens it in the center and keeps this conversation in the right sidebar. Each group shows up to five, and the last view is remembered. Notes it only read and concept notes are not recorded as changed files, so they do not show. App-fixing, knowledge, Central and debate conversations do not have this view.
+- **Links panel** (12/28): in a conversation of a research project the rail has a chain button. It gathers, as links, the tasks this conversation works on, the notes it changed and the outputs it handed over. The right end of a row is when it was changed or handed over, or the state of a task. Clicking one opens it in the center and keeps this conversation in the right sidebar. Each group shows up to five. Notes it only read and concept notes are not recorded as changed files, so they do not show. App-fixing, knowledge, Central and debate conversations do not have this panel.
+- **Records panel** (12/28): in conversations of a research project and of knowledge the rail has a speech bubble button. It shows the records of this conversation on [the same cards as in a note](#/about/common/record-cards).
+  - From the top: **Records it wrote** (by the agent of this conversation; your turn first, up to five and then "Show n more"), **Record it handles** (the record, when the conversation started from a record's question or instruction) and the folded "Done records".
+  - Clicking a card opens its comments and an input. A comment written here comes to this conversation, and the answer is added to that record too. Clicking the note name opens the note in the center and keeps this conversation in the right sidebar.
+  - The orange number on the button counts the records of this conversation that are the user's turn.
+  - Older records that do not say which conversation wrote them do not show under Records it wrote.
+- **Messages from a record** (12/28): a message written on a record card has "From a record · time" above its bubble in the conversation. The answer to a message typed straight into the conversation is not added to the record.
+- **Kind** (12/28): a conversation that started from a record shows "Record question · note name", and the note name opens the place of that record.
 - **Copy link** (12/28): the copy button in the "Link" row at the end of the basics, and "Copy link" in the ⋯ menu of the conversation header, copy the link of this conversation. Pasted into the [conversation input](#/about/agents/chat-input) it becomes a link named by the conversation title; a place that takes only text gets the address. That address opens only in a browser connected to this app. Another computer's conversation has no ⋯ menu, so copy it from the basics.
 - **Works in** (12/1): where the agent may make changes. For a research project it is the same initials square as on the left rail (same color) and the project name (click to open its overview), any projects chosen to change along with it beside it, and the topic or note name for a topic or note scope. For the knowledge library it is the rail's Knowledge icon and "Knowledge library"; for an app fix, "This app's repository" (or the other app's name). The faint line below says what is read-only: "Other projects and concept notes are read-only", for the library "Edits concept notes · research projects are read-only", for a topic or note scope "Notes only in this scope, code inside this project · other projects and concept notes are read-only", for an app fix "Edits only in its work folder · research projects are read-only". It says the same as the scope the server enforces (the changeable projects are this conversation's project and the ones chosen with it; a topic or note scope is that folder). Central and debates have their own members-and-permissions panel and no such row. The Kind row now only says Conversations you opened, Record questions and instructions, or Central (the project and scope moved to Works in). In the wide agent screen the conversation header also shows the same mark as the conversation row before the title (12/8; a narrow panel shows it before the panel header).
 - **Outside buttons next to values** (11/30 option A): the PR number, or the arrow-out-of-a-box next to it ("Open on GitHub"), opens the PR in the browser. Next to the work folder are an open folder ("Show in Finder", selecting that folder in Finder) and `>_` ("Continue in Terminal"). Continue in Terminal opens a new window of the Mac Terminal app in that folder and resumes the conversation's Claude Code session with `claude --resume <session>` (for a conversation on an added Claude account, with that account's folder). Only buttons whose value exists are shown.
@@ -168,9 +183,9 @@ code:
   - Why: the user could not tell a conversation waiting for CI from a stopped one. CI keeps running when the agent stops waiting. Work status is being redesigned separately.
   - Revisit when: the user still asks whether CI is running after the redesigned work status is in.
   - Source: the user's go-ahead on 12/23 feedback
-- **This conversation has the same Links (chain) view as a note and gathers its related notes, tasks and outputs.** (2026-12-28)
-  - Why: There was no way to find and open the notes a conversation had changed. Another rail button would break "every conversation has the same three panels", and a place under the basics would differ from notes.
-  - Revisit when: the user also wants to find notes it only read (that needs a new record)
+- **The rail of a conversation has Links (chain) and Records (speech bubble). Links gathers its tasks, changed notes and outputs; Records gathers the records it wrote and the one it handles.** (2026-12-28)
+  - Why: There was no way to find and open the notes a conversation had changed, and the "record it handles" box at the top of a conversation was hard to understand. The chain, first placed in the header of This conversation the same day, moved to the rail as in notes. Records inside Links or the basics would push the rest down as they pile up.
+  - Revisit when: the user also wants to find notes it only read (that needs a new record), or the rail has too many buttons to pick from
   - Source: user decision (mockup card)
 - **Copying a conversation link sits in the "Link" row of the basics and in the header's ⋯ menu; the header gets no always-visible button.** (2026-12-28)
   - Why: the basics already have a one-click button, and the header of a narrow panel already holds several buttons. A copy button in the header could be read as copying the conversation's text.

@@ -14,7 +14,7 @@ import { InfoEdit, InfoText } from './ConceptInfoDiff'
 import { onlySpacing } from './diffPaint'
 import { changedRuns } from './diffWeave'
 import { answerText, talksOf, talkTurn, talkWhen } from './editTalk'
-import { hunkAt, type ReviewItem } from './reviewItems'
+import { hunkAt, newText, type ReviewItem } from './reviewItems'
 import { useHunkDraft } from './hunkEdit'
 import { plural, t } from './i18n'
 import { Icon } from './icons'
@@ -39,7 +39,8 @@ interface Say { me?: boolean; by?: string; at: string; text: string; app?: boole
 
 /** 바뀐 낱말만. 절반 넘게 바뀌었거나 새로 넣은 · 지운 문단이면 두 글을 위아래로 보이고, 본문에서도 보이는 것은 몇 줄로 줄인다 */
 function ChangedWords({ x, draw, inBody }: { x: ReviewItem; draw: Draw; inBody: boolean }) {
-  const { before, after } = x, tex = x.target.kind === 'note' && x.target.file.endsWith('.tex')
+  // 개념노트의 새 글은 붙을 자리의 문단 없이 그 글만, 줄이지 않고 보인다: 여기서 읽고 승인한다 (12/28)
+  const added = newText(x.s), before = added === undefined ? x.before : '', after = added ?? x.after, tex = x.target.kind === 'note' && x.target.file.endsWith('.tex')
   const view = useMemo(() => {
     if (isInfo(before) || isInfo(after) || typeof document === 'undefined') return null
     const plain = (md: string) => { const el = document.createElement('pre'); el.textContent = md; return el }
@@ -56,7 +57,7 @@ function ChangedWords({ x, draw, inBody }: { x: ReviewItem; draw: Draw; inBody: 
     {r.ins && <span className="rv-ins" dangerouslySetInnerHTML={{ __html: r.ins }} />}
   </span>)}</div>
   if (view.runs) return <p className="ae-none">{onlySpacing(before, after) ? t('띄어쓰기 · 줄바꿈만 바뀜', 'Only spacing or line breaks changed') : t('글은 같고 모양만 바뀜', 'Same text, only the formatting changed')}</p>
-  return <div className={`rvp-both${inBody ? ' is-cut' : ''}`}>
+  return <div className={`rvp-both${inBody && added === undefined ? ' is-cut' : ''}`}>
     {view.del && <div className={`ob-md rvp-del${tex ? ' is-tex' : ''}`} dangerouslySetInnerHTML={{ __html: view.del }} />}
     {view.ins && <div className={`ob-md rvp-ins${tex ? ' is-tex' : ''}`} dangerouslySetInnerHTML={{ __html: view.ins }} />}
   </div>
@@ -101,8 +102,8 @@ export interface PageRow {
  * 「수정 검토」 칸의 제안 하나 (12/27 사용자가 고른 시안): 번호 · 바뀐 낱말 · 에이전트의 이유가 첫 댓글이고, 주고받은 말은 「ㄴ」로 이어진다.
  * 단추는 어느 제안이나 같은 차례다: 댓글 · 수정 · 거절 · 승인. 누르면 본문의 그 자리로 간다. page를 주면 왼쪽 「수정 검토」 화면의 두 칸 줄이다
  */
-export function ReviewItemRow({ x, n, page, scope, on, applied, draw, inBody, bodyShown, busy, chat, onPick, onDecide, onSent, itemRef }: {
-  x: ReviewItem; n?: number; page?: PageRow; scope: string; on: boolean
+export function ReviewItemRow({ x, n, label, page, scope, on, applied, draw, inBody, bodyShown, busy, chat, onPick, onDecide, onSent, itemRef }: {
+  x: ReviewItem; n?: number; /** 번호 옆의 이름: 다른 제안이 이름만으로 접혀 있을 때 */ label?: string | undefined; page?: PageRow; scope: string; on: boolean
   /** 「노트에 반영됨」 태그를 여기에 둔다 (묶음 머리가 보이면 머리에) */
   applied: boolean
   draw: Draw
@@ -244,7 +245,7 @@ export function ReviewItemRow({ x, n, page, scope, on, applied, draw, inBody, bo
   )
   return (
     <article {...root} className={`rvp-item${on ? ' is-on' : ''}`}>
-      <div className="rvp-top"><b title={x.section}>{name}</b>{tag}{buttons}</div>
+      <div className="rvp-top"><b title={x.section}>{name}</b>{label && <span className="rvp-name">{label}</span>}{tag}{buttons}</div>
       <div data-ui="제안 바뀐 줄"><ChangedWords x={x} draw={draw} inBody={inBody} /></div>
       {bodyShown && !inBody && inBodyKind(x) && <p className="t-meta rvp-note">{t('본문에서 자리를 찾지 못했습니다.', 'Its place in the note was not found.')}</p>}
       {below}

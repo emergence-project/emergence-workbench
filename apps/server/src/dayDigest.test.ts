@@ -12,9 +12,9 @@ import { makeRepo, tmp, useSampleApp } from './testkit.js'
 
 // 홈 「한 일 달력」의 날짜별 모아 보기 (12/1)
 describe('날짜별 모아 보기 계산', () => {
-  it('daysBetween: 두 날 사이 (둘 다 넣고, 7일까지, 거꾸로 · 날짜 아님은 빈 목록)', () => {
+  it('daysBetween: 두 날 사이 (둘 다 넣고, 여섯 주까지, 거꾸로 · 날짜 아님은 빈 목록)', () => {
     expect(daysBetween('2026-11-29', '2026-12-05')).toEqual(['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05'])
-    expect(daysBetween('2026-11-01', '2026-12-31')).toHaveLength(7)
+    expect(daysBetween('2026-11-01', '2026-12-31')).toHaveLength(42)
     expect(daysBetween('2026-12-05', '2026-11-29')).toEqual([])
     expect(daysBetween('어제', '2026-11-29')).toEqual([])
   })

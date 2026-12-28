@@ -1,4 +1,12 @@
 {
+  "이 대화 정보 보기": "This conversation info view",
+  "이 대화 링크 보기": "This conversation links view",
+  "기록으로 가기": "Go to the record",
+  "거는 링크": "Outgoing links",
+  "받는 링크": "Incoming links",
+  "노트 없는 링크": "Link without a note",
+  "노트 없는 링크 절": "Links without a note section",
+  "정보 칸 더 보기": "Info panel more menu",
   "검토할 노트 줄": "Note to review",
   "검토할 노트 표": "Notes to review table",
   "고침 대화": "Edit conversation",
