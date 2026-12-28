@@ -2,7 +2,8 @@ import { useQueries } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
 import { api, changesApi, type ChangesCount, type ProjectState, type RepoSync, type ResearchListItem } from './api'
 import { SetupHomeCard } from './SetupChecklist'
-import { deadlines, doneByDay, type Loaded } from './homeData'
+import { useLoaded } from './calendarData'
+import { deadlines, doneByDay } from './homeData'
 import { ProjectCard, ProjectRow, type ProjectRowData } from './HomeProjectCard'
 import { Icon } from './icons'
 import { filterProjects, KIND_FILTERS, kindFilterLabel, lastWorkMs, moveId, PROJECT_KIND_LABEL, PROJECT_STATE_LABEL, PROJECT_STATES, stateCounts, type KindFilter } from './projectProfile'
@@ -68,22 +69,11 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
   // 프로젝트마다 요약 · 일지 · GitHub 상태를 화면 캐시(queries.ts)에서 받는다: 파일 알림은 그 프로젝트의 것만 다시 받고(invalidationKeys),
   // 순서만 바뀐 것(카드 끌기)으로는 다시 받지 않는다. GitHub 상태는 원격을 확인하므로(서버가 1분에 한 번까지) 1분이 지난 것만 다시 받는다
   const available = all.filter((x) => x.available)
-  const summaryQs = useQueries({ queries: available.map((r) => ({ queryKey: qk.summary(r.id), queryFn: () => api.research(r.id).summary() })) })
-  const journalQs = useQueries({ queries: available.map((r) => ({ queryKey: qk.journal(r.id, 365), queryFn: () => api.research(r.id).journal(365) })) })
+  const loaded = useLoaded(available)
   const syncQs = useQueries({ queries: available.map((r) => ({ queryKey: qk.sync(r.id), queryFn: () => api.research(r.id).sync(true).catch(() => null), staleTime: 60_000 })) })
   // 카드 바닥 줄 "변경사항 N": 내가 그 프로젝트의 변경사항 쪽을 마지막으로 연 뒤 바뀐 것 (10/27)
   const changeQs = useQueries({ queries: available.map((r) => ({ queryKey: qk.changesCount(r.id), queryFn: () => changesApi(r.id).count().catch(() => null) })) })
   const changes: Record<string, ChangesCount | null | undefined> = Object.fromEntries(available.map((r, i) => [r.id, changeQs[i]!.data]))
-  const stamp = [...summaryQs, ...journalQs].map((q) => `${q.dataUpdatedAt}:${q.errorUpdatedAt}`).join() + available.map((r) => r.id).join()
-  const loaded = useMemo(() => {
-    const out: Record<string, Loaded | Error> = {}
-    available.forEach((r, i) => {
-      const s = summaryQs[i]!, j = journalQs[i]!
-      if (s.error || j.error) out[r.id] = (s.error ?? j.error) as Error
-      else if (s.data && j.data) out[r.id] = { summary: s.data, entries: j.data.entries }
-    })
-    return out
-  }, [stamp]) // eslint-disable-line react-hooks/exhaustive-deps
   const syncs: Record<string, RepoSync | null> = Object.fromEntries(available.flatMap((r, i) => syncQs[i]!.data !== undefined ? [[r.id, syncQs[i]!.data ?? null]] : []))
 
   const counts = useMemo(() => stateCounts(all, kind), [all, kind])

@@ -36,7 +36,8 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/turns               내 차례 (10/31: 모든 프로젝트의 에이전트 질문 · 맡긴 일 결과 · 흐름 결정 · 수정 검토. 폰은 연구의 것만, 12/26)
  *   #/manage              관리 (폰, 12/26: 설정과 앱 고치기)
  *   #/shelves             라이브러리 첫 화면 (폰, 12/26: 지식 · 논문 · 작업물과 이어 보기)
- *   #/memos[/<메모>]        메모 페이지 (12/26: 홈의 달력 메모를 크게 읽고 고친다. new = 새 메모)
+ *   #/memos[/<메모>]        달력 · 메모 페이지의 메모 탭 (12/26: 홈의 달력 메모를 크게 읽고 고친다. new = 새 메모)
+ *   #/memos/calendar[/<메모>]  같은 페이지의 달력 탭 (12/28: 한 달 달력, 메모는 달력 옆에 연다)
  *   #/review[?key=]      개념노트의 에이전트 고침 검토 (key = concept:<id>, 그 노트를 연 채). scope=<연구>는 그 프로젝트의 고침 검토 탭으로 간다
  *   #/papers              논문 라이브러리 첫 화면 (최근 더한 논문 · 점검 · 통계)
  *   #/papers/list         논문 목록 (표 · 카드)
@@ -72,7 +73,7 @@ export type Route =
   /** 폰의 관리 (홈의 ⚙, 12/26)와 라이브러리 첫 화면 */
   | { page: 'manage' }
   | { page: 'shelves' }
-  | { page: 'memos'; /** 메모 id, 새 메모는 'new' */ id?: string }
+  | { page: 'memos'; /** 메모 id, 새 메모는 'new' */ id?: string; /** 달력 탭 */ calendar?: true }
   /** 시작하기 (12/2): ① Claude 로그인 ② 폴더 고르기 ③ 질문 남기기 */
   | { page: 'start' }
   /** 옛 레일의 저장소: 설정 › 저장소로 연다 (12/23). 현황과 저장소 쪽의 「저장소에서 동기화 ›」가 아직 쓴다 */
@@ -217,6 +218,7 @@ export function parseRoute(hash: string): Route {
   if (parts[0] === 'turns') return { page: 'turns' }
   if (parts[0] === 'manage') return { page: 'manage' }
   if (parts[0] === 'shelves') return { page: 'shelves' }
+  if (parts[0] === 'memos' && parts[1] === 'calendar') return { page: 'memos', calendar: true, ...(parts[2] && { id: parts[2] }) }
   if (parts[0] === 'memos') return parts[1] ? { page: 'memos', id: parts[1] } : { page: 'memos' }
   if (parts[0] === 'start') return { page: 'start' }
   if (parts[0] === 'register') {
@@ -292,7 +294,7 @@ export function href(r: Route): string {
     case 'turns': return '#/turns'
     case 'manage': return '#/manage'
     case 'shelves': return '#/shelves'
-    case 'memos': return `#/memos${r.id ? `/${e(r.id)}` : ''}`
+    case 'memos': return `#/memos${r.calendar ? '/calendar' : ''}${r.id ? `/${e(r.id)}` : ''}`
     case 'start': return '#/start'
     case 'repos': return '#/settings/repos'
     case 'projects': return `#/projects${r.project ? `/${e(r.project)}${r.tid ? `/t/${e(r.tid)}` : r.view ? `/${r.view}` : ''}` : ''}`

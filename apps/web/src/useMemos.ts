@@ -37,7 +37,13 @@ export function useMemos() {
 
   const add = (text: string) => run(() => memosApi.add(text))
   const edit = (m: Memo, text: string) => run(() => memosApi.edit(m.id, m.hash, { text }))
-  const toggle = (m: Memo) => run(() => memosApi.edit(m.id, m.hash, { done: !m.done }))
+  /** 에이전트가 고치기 전의 글로 되돌린다. 그 글로 새로 고치는 것이라 알림에서 다시 돌릴 수 있다 */
+  const undo = async (m: Memo) => {
+    if (m.agent?.before === undefined) return
+    const now = (await edit(m, m.agent.before))?.memos.find((x) => x.id === m.id)
+    if (now) flash(t('수정 전 글로 되돌렸습니다', 'Restored the text before the edit'), { label: t('되돌리기 취소', 'Cancel undo'), run: () => void edit(now, m.text) })
+  }
+  const toggle =(m: Memo) => run(() => memosApi.edit(m.id, m.hash, { done: !m.done }))
   const move = (m: Memo) => run(async () => {
     const r = await memosApi.toFeedback(m.id, m.hash)
     void qc.invalidateQueries({ queryKey: qk.feedback })
@@ -65,5 +71,5 @@ export function useMemos() {
     ]
   }
 
-  return { data: q.data, error: q.error, busy, add, edit, toggle, items }
+  return { data: q.data, error: q.error, busy, add, edit, undo, toggle, items }
 }

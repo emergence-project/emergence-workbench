@@ -12,8 +12,10 @@ export const DEFAULT_SCREENS = [
   ['home-calendar', '#/', '한 일 달력'],
   // 달력 메모 (12/1, 12/6부터 더하는 위젯): 달력 오른쪽에 달력 메모 위젯을 둔 배치를 넣고(shots.mjs), 오늘 쓴 메모 하나를 더해 메모 목록까지 내리고 「메모 적기」로 입력란을 연다
   ['home-memos', '#/', '달력 메모', '메모 적기'],
-  // 메모 페이지 (12/26): 태그가 있는 긴 메모를 더해(shots.mjs) 목록과 글 전체, 수정하는 모습
+  // 달력 · 메모 페이지 (12/26, 12/28 달력 탭): 태그가 있는 긴 메모를 에이전트가 고친 채로 더해(shots.mjs) 메모 탭, 달력 탭, 달력 옆에 연 메모, 수정하는 모습
   ['memos-page', '#/memos', '메모 본문'],
+  ['calendar-page', '#/memos/calendar', '한 달 달력'],
+  ['calendar-page-memo', '#/memos/calendar', '메모 본문', '[data-ui="그날과 메모"] [data-ui="메모 줄"]'],
   // 프로젝트 줄의 ⋯에서 진행 상태 고르기 (12/28). 열린 메뉴가 다음 홈 그림에 남지 않게 메모 페이지 사이에 둔다
   ['home-state', '#/', '더 보기 항목', '프로젝트 메뉴'],
   ['memos-page-edit', '#/memos', '메모 본문', '[data-ui="메모 수정"]'],
@@ -987,6 +989,7 @@ export const PHONE_SCREENS = [
   ['phone-docs-approve', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '승인'],
   ['phone-docs-words', '#/docs/doc/AGENTS.md', '무엇을 바꿀까요', ['[data-ui="폰 더 보기"]', '[data-ui="고치기"]']],
   // 메모 페이지: 폰에서는 목록과 메모가 한 번에 하나씩
+  ['phone-calendar', '#/memos/calendar', '작은 달력'],
   ['phone-memos', '#/memos', '메모 목록'],
   ['phone-memos-open', '#/memos', '메모 본문', '[data-ui="메모 줄"]'],
   // 메모 시트는 주소만 바꿔서는 닫히지 않아 뒤 화면을 덮는다: 맨 끝에 둔다

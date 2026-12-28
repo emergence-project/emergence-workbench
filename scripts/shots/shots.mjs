@@ -377,8 +377,16 @@ try {
       const text = options.lang === 'en'
         ? 'Topics for the group meeting #seminar #talk\n\n- Decide the order of talks for next week\n- Book the room: Tuesday afternoon is taken, so ask about Thursday morning\n- Show the new coloring proof from the winter school in ten minutes\n\nReuse the last slides. Two figures need to be redrawn.'
         : '그룹 미팅에서 이야기할 것 #세미나 #발표\n\n- 다음 주 발표 순서를 정한다\n- 세미나실 예약: 화요일 오후는 이미 찼다. 목요일 오전을 물어본다\n- 겨울 학교에서 들은 색칠 문제의 새 증명을 10분 안에 소개한다\n\n발표 자료는 지난번 것을 고쳐 쓴다. 그림 두 장은 새로 그려야 한다.'
-      const res = await fetch(`${base}api/memos`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text }) })
+      const headers = { 'content-type': 'application/json' }
+      const res = await fetch(`${base}api/memos`, { method: 'POST', headers, body: JSON.stringify({ text }) })
       if (!res.ok) problems.push(`${name}: 예제 메모를 넣지 못함 (${res.status})`)
+      else {
+        // 에이전트가 한 줄을 더한 모습 (12/28): 도구가 보내는 것과 같은 요청
+        const made = (await res.json()).memos.find((m) => m.text === text)
+        const more = text.replace(options.lang === 'en' ? 'in ten minutes' : '안에 소개한다', (s) => `${s}\n- ${options.lang === 'en' ? 'Left over from last time: the axis names of figure 2' : '지난 미팅에서 미룬 것: 그림 2의 축 이름'}`)
+        const edit = await fetch(`${base}api/memos/${made.id}`, { method: 'PATCH', headers, body: JSON.stringify({ baseHash: made.hash, text: more, agent: 'claude-code' }) })
+        if (!edit.ok) problems.push(`${name}: 예제 메모를 고치지 못함 (${edit.status})`)
+      }
       await page.goto('about:blank')
     }
     if (hash.includes('{chat}') && !chat) {

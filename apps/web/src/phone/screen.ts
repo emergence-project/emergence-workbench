@@ -30,7 +30,7 @@ export const isRoot = (r: Route): boolean =>
 export function upOf(r: Route): Route {
   switch (r.page) {
     case 'projects': return r.tid && r.project ? { page: 'projects', project: r.project } : { page: 'projects' }
-    case 'memos': return r.id ? { page: 'memos' } : { page: 'home' }
+    case 'memos': return r.id ? { page: 'memos', ...(r.calendar && { calendar: true }) } : { page: 'home' }
     case 'settings': return r.part ? { page: 'settings' } : { page: 'manage' }
     case 'docs': return r.view ? { page: 'docs' } : { page: 'manage' }
     case 'about': return { page: 'docs' }

@@ -17,6 +17,7 @@ import { ACTIVITY_KINDS } from '@rw/core/contract/appHistory'
 import { registerChatTools } from './mcpChats.js'
 import { registerGuideFor } from './mcpGuide.js'
 import { registerWorkFor } from './mcpWork.js'
+import { registerMemoTools } from './mcpMemos.js'
 import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
 import { EDIT_SUMMARY, NOTE_EDITS, registerConceptEdit, writtenText, type EditArgs } from './mcpConceptEdit.js'
 import { UnsummarizedCites } from '@rw/core/contract/papers'
@@ -467,6 +468,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   })
   // 논문 PDF 본문 읽기 · 노트 본문 찾기 (명세 87, mcpTextReads.ts)
   registerTextReads(server, { get: (url) => get(base, f, url), ro })
+  registerMemoTools(server, { get: (url) => get(base, f, url), send: (url, payload, method) => post(base, f, url, payload, method), by: () => recordAuthor(server.server.getClientVersion()?.name) })
 
   // 쓰기 도구 (10/8 에이전트 고침 검토): 앱이 기준판을 남기고 사용자가 문단마다 검토한다
   const w = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const

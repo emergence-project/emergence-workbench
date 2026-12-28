@@ -28,7 +28,7 @@ export function registerMemos(app: FastifyInstance, ctx: RouteContext, feedback?
 
   app.post('/api/memos', replies(C.MemoSaved), async (req): Promise<C.Memos> => {
     const b = parseBody(C.NewMemoBody, req.body)
-    addMemo(need(), b.text)
+    addMemo(need(), b.text, undefined, b.agent)
     return saved()
   })
 
