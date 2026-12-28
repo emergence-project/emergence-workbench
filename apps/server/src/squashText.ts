@@ -14,7 +14,8 @@ export async function squashText(gh: Gh, dir: string, number: number): Promise<s
   const out = await gh(dir, ['api', '--paginate', `repos/{owner}/{repo}/pulls/${number}/commits?per_page=100`, '--jq',
     '.[] | {message: .commit.message, emails: [.commit.author.email, .commit.committer.email], merge: ((.parents | length) > 1)} | @json'])
   const rows = out.split('\n').filter((l) => l.trim()).map((l) => Row.parse(JSON.parse(l)))
-  const hidden = [...new Set(rows.flatMap((r) => r.emails).filter((e): e is string => !!e?.trim() && !open(e)).map((e) => e.toLowerCase()))]
+  // 긴 주소부터 지운다: 짧은 주소가 긴 주소의 뒷부분이면 긴 주소의 앞부분이 남는다
+  const hidden = [...new Set(rows.flatMap((r) => r.emails).filter((e): e is string => !!e?.trim() && !open(e)).map((e) => e.toLowerCase()))].sort((a, b) => b.length - a.length)
   const by = new Map<string, string>()
   const clean = (message: string) => {
     const kept = message.split(/\r?\n/).filter((line) => {
