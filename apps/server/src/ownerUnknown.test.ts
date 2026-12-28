@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AgentEditStore, agentWrite, pendingAgentBlocks, readTarget, unknownOwnerBlocks, type EditTarget, type TargetIo } from './agentEdits.js'
 import { buildApp } from './app.js'
 
@@ -163,5 +163,32 @@ describe('git 저장소에서 커밋하지 않은 고침이 있는 개념노트'
     const r = await write([{ old: '에이전트 새 문단.', new: '승인 뒤에 또 고침.' }])
     expect(r.json()).toMatchObject({ ok: true, changes: 0, suggested: 1 })
     expect(text()).toBe(before)
+  })
+})
+
+// 답을 쓰는 동안 고친 글로 승인할 수 있다 (12/28): 그 뒤에 늦게 온 에이전트의 고침이 사용자의 글을 바로 바꾸면 안 된다
+describe('고친 글로 승인한 문단 (git에 커밋됨)', () => {
+  it('승인 직후에도, 커밋된 뒤에도 그 문단의 고침은 제안이다', async () => {
+    const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-owner-taken-')), lib = path.join(tmp, 'library'), file = path.join(lib, 'concepts', 'taken.md')
+    const g = (...a: string[]) => execFileSync('git', a, { cwd: lib, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.mkdirSync(path.join(tmp, 'config'), { recursive: true })
+    fs.writeFileSync(path.join(tmp, 'config', 'config.yaml'), `library: ${lib}\nresearches: []\n`)
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', path.join(tmp, 'remote.git')])
+    g('init', '-q', '-b', 'main'); g('config', 'user.name', 'Researcher'); g('config', 'user.email', 'me@example.com'); g('config', 'commit.gpgsign', 'false')
+    fs.writeFileSync(file, '---\ntitle: Taken\n---\n# Taken\n\n첫 문단.\n\n둘째 문단.\n')
+    g('add', '-A'); g('commit', '-qm', 'x'); g('remote', 'add', 'origin', path.join(tmp, 'remote.git')); g('push', '-q', '-u', 'origin', 'main')
+    const app = buildApp({ configDir: path.join(tmp, 'config') })
+    try {
+      const hash = async () => (await app.inject({ method: 'GET', url: '/api/concepts/taken' })).json().hash as string
+      const write = async (old: string, next: string) => (await app.inject({ method: 'POST', url: '/api/agent-edits/write', payload: { target: { kind: 'concept', id: 'taken' }, baseHash: await hash(), edits: [{ old, new: next }], agent: 'claude' } })).json()
+      expect(await write('첫 문단.', '에이전트의 첫 문단.')).toMatchObject({ suggested: 1 })
+      const s = (await app.inject({ method: 'GET', url: '/api/agent-edits/suggestions?scope=library' })).json().suggestions[0] as { id: string; after: string }
+      expect((await app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id: s.id, take: true, text: '내가 고친 첫 문단.', seen: s.after } })).statusCode).toBe(200)
+      expect(await write('내가 고친 첫 문단.', '늦게 온 글.')).toMatchObject({ suggested: 1 })
+      await vi.waitFor(() => expect(g('log', '-1', '--format=%an|%s')).toBe('Researcher|제안 받기: Taken'), { timeout: 10_000 })
+      expect(await write('내가 고친 첫 문단.', '더 늦게 온 글.')).toMatchObject({ suggested: 1 })
+      expect(fs.readFileSync(file, 'utf8')).toContain('\n\n내가 고친 첫 문단.\n\n둘째 문단.\n')
+    } finally { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
   })
 })

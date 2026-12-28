@@ -1,4 +1,4 @@
-// 「수정 검토」 칸의 제안 하나: 에이전트가 다시 고치는 중에는 적던 글을 저장하지 못한다 (12/27 #1914 검토)
+// 「수정 검토」 칸의 제안 하나: 에이전트가 답을 쓰는 중에도 고친 글은 저장한다 (12/28 피드백)
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -42,13 +42,26 @@ describe('「저장하고 승인」', () => {
     seen.save!()
     expect(onDecide).toHaveBeenCalledWith(true, 'My text')
   })
-  it('에이전트가 다시 고치는 중이면 단추도 ⌘↵의 저장도 듣지 않고, 적던 글은 남는다', () => {
-    const x = item({ revising: true }), html = row(x)
+  it('에이전트가 답을 쓰는 중이어도 고친 글은 저장하고, 답을 볼 곳을 알린다 (12/28)', () => {
+    const html = row(item({ revising: true, reviseChat: { id: 'c1', rid: 'p' } }))
+    expect(saveTag(html)).not.toContain('disabled')
+    expect(html).toContain('answer is in the conversation')
+    // 고치지 않은 제안의 승인은 그대로 막는다. 거절과 수정은 된다
+    const off = [...html.matchAll(/<button[^>]*>/g)].map((m) => m[0]).filter((b) => b.includes('disabled=""')).map((b) => /aria-label="([^"]+)"/.exec(b)?.[1])
+    expect(off).toEqual(['Approve'])
+    seen.save!()
+    expect(onDecide).toHaveBeenCalledWith(true, 'My text')
+    expect(row(item({ revising: true }))).toContain('records')
+  })
+  it('답을 쓰는 중에 고치지 않은 글이면 단추도 ⌘↵의 저장도 듣지 않는다', () => {
+    const x = item({ revising: true }), d = hunkAt(x)
+    writeHunkDraft(d.rv, d.h, 'edit', 'New text\n')
+    const html = row(x)
     expect(saveTag(html)).toContain('disabled')
+    expect(html).toContain('once you change the text')
     seen.save!()
     expect(onDecide).not.toHaveBeenCalled()
-    expect(html).toContain('My text</textarea>')
-    expect(typed(x)).toBe('My text')
+    expect(typed(x)).toBe('New text\n')
   })
 })
 
