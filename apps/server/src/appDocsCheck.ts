@@ -194,12 +194,12 @@ export function appDocsChecker(d: CheckDeps) {
   }
   const wire = ({ from: _f, commit: _c, text: _t, tries: _n, key: _k, asked: _a, unread: _u, ...r }: Row): AppDocCheck => r
   const rowOf = (o: Pick<Row, 'kind' | 'path'> & Partial<Row>): Row => ({ id: crypto.randomUUID(), state: 'running', chat: null, at: now().toISOString(), words: null, hash: null, files: [], impact: null, error: null, from: null, commit: '', text: '', tries: 0, key: '', asked: { review: [], tries: [] }, unread: false, ...o })
-  /** typed = 사용자가 화면에서 직접 시켰다 */
-  const ask = (o: Pick<Row, 'kind' | 'path'> & Partial<Row>, prompt: string, title: string, typed = false): Row => {
+  /** by = 처음 연 쪽 (대화의 「연 곳」): 사용자가 눌렀나, 앱이 저절로 열었나. typed = 첫 말을 사용자가 직접 보낸 지시로 다룬다 (by와 따로다) */
+  const ask = (o: Pick<Row, 'kind' | 'path'> & Partial<Row>, prompt: string, title: string, by: 'user' | 'app', typed = false): Row => {
     const chats = d.chats()
     if (!chats) throw new WorkbenchError(404, t('에이전트 대화를 쓸 수 없습니다', 'Agent conversations are not available'))
     const r = rowOf(o)
-    r.chat = chats.create({ rid: APP_RID, text: prompt, title: title.slice(0, 120), write: 'read' }, ...(typed ? [{ typed }] : [])).id
+    r.chat = chats.create({ rid: APP_RID, text: prompt, title: title.slice(0, 120), write: 'read' }, { ...(typed && { typed }), openedBy: by === 'user' ? { kind: 'user' } : { kind: 'app', spec: o.path } }).id
     store.rows.push(r)
     save()
     return r
@@ -231,9 +231,9 @@ export function appDocsChecker(d: CheckDeps) {
     return cur
   }
 
-  const compareAsk = (r: Pick<Row, 'path' | 'from' | 'commit' | 'text' | 'tries'>): Row => {
+  const compareAsk = (r: Pick<Row, 'path' | 'from' | 'commit' | 'text' | 'tries'>, by: 'user' | 'app'): Row => {
     const { path: p, from, commit, text, tries } = r, name = path.posix.basename(p, '.md')
-    return ask({ kind: 'compare', path: p, from, commit, text, tries }, comparePrompt(from ? `${p} (draft; read this text)\n-----\n${text}\n-----\n` : p, commit), t(`승인 전 견줌: ${name}`, `Check before approval: ${name}`))
+    return ask({ kind: 'compare', path: p, from, commit, text, tries }, comparePrompt(from ? `${p} (draft; read this text)\n-----\n${text}\n-----\n` : p, commit), t(`승인 전 견줌: ${name}`, `Check before approval: ${name}`), by)
   }
   /** 견준 결과를 글에 적는다. 견주는 사이 글이 바뀌었으면 적지 않는다: 새 글로 다시 견준다. 적지 못하면 실패로 남겨 다른 명세가 이어진다 */
   async function record(r: Row): Promise<void> {
@@ -246,9 +246,9 @@ export function appDocsChecker(d: CheckDeps) {
     save()
   }
   /** 실패한 견줌을 다시: 답을 받았으면 적기만 다시 하고, 아니면 새 대화에 묻는다 */
-  async function again(r: Row, tries: number): Promise<Row> {
+  async function again(r: Row, tries: number, by: 'user' | 'app'): Promise<Row> {
     if (r.impact !== null) { r.tries = tries; r.at = now().toISOString(); await record(r); return r }
-    const next = compareAsk({ ...r, tries })
+    const next = compareAsk({ ...r, tries }, by)
     store.rows = store.rows.filter((x) => x !== r); save()
     return next
   }
@@ -259,8 +259,8 @@ export function appDocsChecker(d: CheckDeps) {
     if (!cur?.commit || s?.kind !== 'spec' || !s.asks || s.gaps.length) throw new WorkbenchError(409, t('견줄 수 있는 글이 아닙니다', 'This doc cannot be compared now'))
     const r = compareRow(p, cur.text)
     if (r?.state === 'running') return wire(r)
-    if (r?.state === 'failed') return wire(await again(r, 0))
-    const next = compareAsk({ path: p, from: from ?? null, commit: cur.commit, text: cur.text, tries: 0 })
+    if (r?.state === 'failed') return wire(await again(r, 0, 'user'))
+    const next = compareAsk({ path: p, from: from ?? null, commit: cur.commit, text: cur.text, tries: 0 }, 'user')
     store.rows = store.rows.filter((x) => x !== r); save()
     return wire(next)
   }
@@ -282,7 +282,7 @@ export function appDocsChecker(d: CheckDeps) {
   const onlyDone = (r: Row) => { store.rows = store.rows.filter((x) => x === r || x.kind !== 'done' || x.path !== r.path || x.state === 'running'); save() }
   const doneAsk = (p: string, spec: SpecDoc, commit: string, typed: boolean): Row => {
     const asked = askedOf(spec), name = path.posix.basename(p, '.md')
-    const r = ask({ kind: 'done', path: p, commit, asked, key: doneKey(spec, asked) }, donePrompt(spec, asked, commit, RULES), asked.review.length ? t(`완료 확인: ${name}`, `Completion check: ${name}`) : t(`해 볼 방법: ${name}`, `How to try: ${name}`), typed)
+    const r = ask({ kind: 'done', path: p, commit, asked, key: doneKey(spec, asked) }, donePrompt(spec, asked, commit, RULES), asked.review.length ? t(`완료 확인: ${name}`, `Completion check: ${name}`) : t(`해 볼 방법: ${name}`, `How to try: ${name}`), typed ? 'user' : 'app', typed)
     onlyDone(r)
     return r
   }
@@ -346,11 +346,11 @@ export function appDocsChecker(d: CheckDeps) {
     if (b.kind === 'words') {
       const bad = privateIn(b.words)
       if (bad) throw new WorkbenchError(400, t(`공개 저장소에 올리지 않는 글이 있습니다: ${bad}`, `Some text must not go to the public repository: ${bad}`))
-      return wire(ask({ kind: 'words', path: b.path, words: b.words, text: cur.text }, wordsPrompt(b.path, b.words), t(`고칠 글 만들기: ${name}`, `Draft a change: ${name}`)))
+      return wire(ask({ kind: 'words', path: b.path, words: b.words, text: cur.text }, wordsPrompt(b.path, b.words), t(`고칠 글 만들기: ${name}`, `Draft a change: ${name}`), 'user'))
     }
     if (sha256(cur.text) !== b.hash) throw new WorkbenchError(409, t('그새 글이 바뀌었습니다. 저장하면 바뀐 글을 보입니다', 'The doc changed meanwhile. Saving shows the new text'))
     const next = withBody(cur.text, b.body), diff = docHunks(cur.text, next).map((h) => [`@@ line ${h.at + 1}`, ...h.del.map((l) => `- ${l}`), ...h.add.map((l) => `+ ${l}`)].join('\n')).join('\n')
-    return wire(ask({ kind: 'impact', path: b.path, hash: sha256(next), text: cur.text }, impactPrompt(b.path, diff.slice(0, 40_000)), t(`여파 물어보기: ${name}`, `Ask about the impact: ${name}`)))
+    return wire(ask({ kind: 'impact', path: b.path, hash: sha256(next), text: cur.text }, impactPrompt(b.path, diff.slice(0, 40_000)), t(`여파 물어보기: ${name}`, `Ask about the impact: ${name}`), 'user'))
   }
 
   /** 끝난 대화의 마지막 글. 아직 도는 중이면 undefined */
@@ -441,7 +441,7 @@ export function appDocsChecker(d: CheckDeps) {
         const held = had.impact === null ? await claim(claimOf(had)) : null
         if (held?.skip) { wake = Math.min(wake, held.at); continue }
         if (held) return held.at
-        await again(had, had.tries + 1)
+        await again(had, had.tries + 1, 'app')
         return wake
       }
       // 다른 컴퓨터의 앱이 견준 결과를 이미 올렸다
@@ -452,7 +452,7 @@ export function appDocsChecker(d: CheckDeps) {
       const held = await claim(x.from ? null : claimKey('compare', x.path))
       if (held?.skip) { wake = Math.min(wake, held.at); continue }
       if (held) return held.at
-      compareAsk(o)
+      compareAsk(o, 'app')
       return wake
     }
     // 거절한 뒤에는 새로 읽기를 처음부터 기다린다
