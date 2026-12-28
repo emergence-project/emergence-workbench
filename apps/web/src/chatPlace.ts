@@ -170,7 +170,7 @@ export function useChatPlace(ref: RefObject<HTMLElement | null>, { id, lines, ch
     // 숨은 칸에서는 잴 수 없다: 다시 보일 때 아래의 resized가 맞춘다
     else if (atEnd.current) { if (el.clientHeight) follow(el) }
     else setBehind(true)
-  }, [ref, id, changed])
+  }, [ref, id, changed]) // eslint-disable-line react-hooks/exhaustive-deps -- follow는 ref만 만진다
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
