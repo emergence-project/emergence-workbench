@@ -305,6 +305,17 @@ try {
         await route.fulfill({ response, json: { ...json, content: `![${options.lang === 'en' ? 'A figure in another folder' : '다른 폴더의 그림'}](../../figures/project.svg)\n\n${json.content}` } })
       })
     }
+    // 이름표(\label)가 붙은 제목에 단 기록 (12/28): 제목 한 줄만 칠한다. 수정 검토의 의견처럼 줄 없이 고른 글만 있다
+    if (name === 'note-heading-record') {
+      await page.goto('about:blank')
+      await page.route(/\/comments\/note-kempe-recoloring$/, async (route) => {
+        if (route.request().method() !== 'GET') return route.continue()
+        const response = await route.fetch(), json = await response.json(), en = options.lang === 'en'
+        const quote = en ? '## Progress \\label{sec: progress}' : '## 진행 \\label{sec: progress}'
+        const memo = { id: 'c-20261228-2128', kind: '메모', state: null, at: '2026-12-28 21:28', body: en ? 'Shorten this section.' : '이 절을 줄입니다.', quote, line: 7, rects: [], answers: [] }
+        await route.fulfill({ response, json: { ...json, comments: [...json.comments, memo] } })
+      })
+    }
     // 앞 그림에서 고른 글 · 열린 칸이 남지 않게 새로 연다 (고른 글 위를 다시 끌면 글 옮기기가 된다)
     if (name.startsWith('note-select')) await page.goto('about:blank')
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게
@@ -1662,7 +1673,7 @@ try {
     if (name.startsWith('agent-cloud-') || name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
-    if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo' || name === 'note-heading-record') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('latex-tex-') || name.startsWith('settings-app-box') || name.startsWith('app-link-') || name.includes('settings-env-') || name === 'settings-account-tex') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
