@@ -34,7 +34,7 @@ describe('list widgets on the project home share the Home header (12/28)', () =>
     groups={[group('review', 3, turn), group('blocked', 2)]} />)
   it('opens the full list from the title and picks a group from one chip', () => {
     const h = panel(true, '내 차례')
-    expect(h).toMatch(/<h2 class="wg-title"><button[^>]*>확인할 것/)
+    expect(h).toMatch(/<h2 class="wg-title"><button[^>]*><span class="wg-name">확인할 것/)
     expect(h).toContain('data-ui="작업 필터"')
     expect(h).toContain('전체 5')
     expect(panel(false)).not.toContain('작업 필터')

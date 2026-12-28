@@ -31,6 +31,10 @@
 .wg-head > .wg-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; margin: 0; font-size: var(--fs-md); font-weight: var(--fw-title); color: var(--text); white-space: nowrap; }
 .wg-go { color: var(--text-3); font-weight: var(--fw-normal); }
 .wg-note { flex: 0 99 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
+/* 긴 제목은 이름만 …로 줄고 「›」는 남는다 */
+.wg-title > button.a { display: flex; align-items: baseline; gap: var(--sp-1); max-width: 100%; }
+.wg-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wg-go { flex: none; }
 .wg-head > .wg-more { flex: 0 1 auto; min-width: 4em; overflow: hidden; text-overflow: ellipsis; }
 /* 2칸으로 접은 화면의 한 칸(351px까지)에는 고르기 · 넘기기가 있는 머리줄이 한 줄에 다 들어가지 않는다: 단추를 자르지 않고 오른쪽 것을 둘째 줄로 내린다 */
 .wg-box { container-type: inline-size; }

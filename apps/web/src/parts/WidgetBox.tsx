@@ -34,7 +34,7 @@ export function WidgetBox({ title, h1, note, onOpen, openTip, pick, more, action
   return (
     <section className={cx('wg-box', className)} data-ui={ui} id={id} ref={ref}>
       <PaneHead className={cx('wg-head', folds && 'folds')} ui="위젯 머리줄">
-        <Title className="wg-title">{onOpen ? <TextButton inherit data-ui="위젯 넓게 보기" title={openTip} onClick={onOpen}>{title} <span className="wg-go" aria-hidden>›</span></TextButton> : title}</Title>
+        <Title className="wg-title">{onOpen ? <TextButton inherit data-ui="위젯 넓게 보기" title={openTip} onClick={onOpen}><span className="wg-name">{title}</span> <span className="wg-go" aria-hidden>›</span></TextButton> : title}</Title>
         {note !== undefined && note !== '' && <span className="wg-note">{note}</span>}
         {pick}
         <span className="sp" />
