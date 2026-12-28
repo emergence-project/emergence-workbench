@@ -33,7 +33,7 @@ beforeEach(() => { vi.mocked(answerGuideCard).mockClear() })
 describe('지침 제안 카드', () => {
   it('앱 고치기 대화의 카드는 앱 문서를 바꿀지 묻고, 바뀐 줄을 보이고, 그 앱 문서를 연다', () => {
     const html = draw(APP_RID, card(DOC, {}, true))
-    for (const x of ['앱 문서를 바꿀까요?', '바뀔 글', '잠긴 글', '숫자로 적습니다', '목록이 빨리 열린다.', '목록이 1초 안에 열린다.', `href="#/docs/doc/${encodeURIComponent(DOC)}"`]) expect(html).toContain(x)
+    for (const x of ['앱 문서를 바꿀까요?', '<b>12-split-list.md</b>', '.agents/specs/</span>', '잠긴 글', '숫자로 적습니다', '목록이 빨리 열린다.', '목록이 1초 안에 열린다.', `href="#/docs/doc/${encodeURIComponent(DOC)}"`]) expect(html).toContain(x)
     for (const x of ['지침을 바꿀까요?', '바뀔 지침</', '잠긴 지침']) expect(html).not.toContain(x)
     expect(renderToStaticMarkup(<GuideCardSpot rid={APP_RID} it={card(DOC)} />)).toContain(`앱 문서를 바꿀까요? · ${DOC}`)
   })
@@ -50,9 +50,26 @@ describe('지침 제안 카드', () => {
   })
   it('승인하면 앱 문서를 새로 읽고, 거절하면 읽지 않는다. 프로젝트 대화는 그 지침을 읽는다', async () => {
     expect(await reads(APP_RID, DOC, '지침 제안 승인')).toEqual([qk.appDocs])
-    expect(answerGuideCard).toHaveBeenLastCalledWith('c1', 'g1', 'approve')
+    expect(answerGuideCard).toHaveBeenLastCalledWith('c1', 'g1', 'approve', {})
     expect(await reads(APP_RID, DOC, '지침 제안 거절')).toEqual([])
-    expect(answerGuideCard).toHaveBeenLastCalledWith('c1', 'g1', 'reject')
+    expect(answerGuideCard).toHaveBeenLastCalledWith('c1', 'g1', 'reject', {})
     expect(await reads('p', 'AGENTS.md', '지침 제안 승인')).toEqual([qk.guide('p', 'AGENTS.md')])
+  })
+
+  const NEW = 'workbench/decisions/2026-12-28-figure-format.md'
+  const fresh = (more: Partial<GuideCardItem> = {}) => card(NEW, { guide: { file: NEW, hash: 'h', fresh: 'decision', edits: [{ old: '', new: '# 그림은 PDF로' }], parts: [{ old: '', new: '# 그림은 PDF로' }], replaces: { file: 'workbench/decisions/2026-01-02-png.md', title: '그림은 PNG로', hash: 'o' } }, ...more })
+  it('새 결정: 파일은 아직 없어 링크가 아니고, 대체될 옛 결정을 보인다. 만든 뒤에는 연다 (12/28)', () => {
+    const html = draw('p', fresh())
+    for (const x of ['새 결정을 남길까요?', '새 파일', '<b>2026-12-28-figure-format.md</b>', '그림은 PNG로', '# 그림은 PDF로']) expect(html).toContain(x)
+    expect(html).not.toContain(encodeURIComponent(NEW)); expect(html).not.toContain('−')
+    expect(draw('p', fresh({ answer: 'stale' }))).not.toContain(encodeURIComponent(NEW))
+    const done = draw('p', fresh({ answer: 'applied', texts: ['# 고침'] }))
+    expect(done).toContain('고쳐서 결정을 남김'); expect(done).toContain(encodeURIComponent(NEW))
+    expect(draw('p', fresh({ answer: 'said', note: '왜?' }))).toContain('의견을 보냄')
+  })
+  it('단추: 처음에는 수정 · 의견 쓰기 · 거절 · 승인이고, 글 상자에 이름이나 되돌리기가 없다 (12/28)', () => {
+    const html = draw('p', fresh())
+    expect(shown.choices.map((c) => c.ui)).toEqual(['지침 제안 승인', '지침 제안 거절', '제안한 글 수정', '의견 쓰기'])
+    for (const x of ['들어갈 글', '고치는 중', '처음 글로', '<textarea']) expect(html).not.toContain(x)
   })
 })
