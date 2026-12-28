@@ -90,6 +90,8 @@ await caseOf('side-chats-open-elsewhere', async (page) => {
   await openPanel(page, NOTE)
   const url = page.url()
   const tabs = () => page.locator('[role="tab"]').allInnerTexts()
+  // 탭은 원고 목록이 오기 전에 파일 이름(note.md)으로 보인다: 제목이 온 뒤의 탭을 기준으로 삼는다 (12/28 CI)
+  await page.locator('[role="tab"]', { hasText: 'Kempe 사슬로 다시 칠하기' }).first().waitFor()
   const before = await tabs()
   const opened = async (title) => {
     await panel(page).locator('[data-ui="에이전트 답"], [data-ui="대화 줄들"]').first().waitFor()
