@@ -39,10 +39,12 @@ import { clip } from './agentPolicy.js'
 import { answerHead, type ReviewDoubt } from './agentCentralReview.js'
 import { unseenNames } from './specMerge.js'
 import { criticalOf, kidOf, waitingCard, type Ask } from './agentKid.js'
-import { keepWakes, loudWakes, restoreWakes, wakeTextOf, wakesOf, type Wake, type WakeState } from './agentCentralWake.js'
+import { keepWakes, loudWakes, restoreWakes, reviewsOf, wakeTextOf, wakesOf, stacks, type Wake, type WakeState } from './agentCentralWake.js'
+import { findStalled, passedSig, STALLED_KEY, stalledText } from './stalledWork.js'
 import { compactions, freshDraft } from './centralFresh.js'
 import { helpStatus } from './centralHelp.js'
 import { kidTurnEnded, REPORT_WAIT_MS, ReportLater } from './agentKidReport.js' // 차례 끝: 보고가 없으면 깨우기 전에 한 번 다시 부탁 (11/30)
+import { quietEnd } from './agentKidTurn.js'
 export { criticalOf, kidOf } from './agentKid.js'
 
 /** 아직 세션이 없는 중앙에 /compact · /context */
@@ -191,6 +193,7 @@ export class CentralChats extends TalkChats {
       this.adopt(old, c, moved)
       closeAccountCards(old) // 보관하면 원문을 압축하므로 그 앞에서
       this.archive(old.id, true)
+      c.stallSeen = old.stallSeen // 이미 알린 멈춘 일은 새 중앙에 다시 알리지 않는다
       if (old.wakes) { old.wakes = undefined; this.write(old) } // 남은 깨우기는 새 중앙의 파일로 (12/5)
       this.saveWakes()
     } catch (e) {
@@ -269,14 +272,19 @@ export class CentralChats extends TalkChats {
   /** 하위 대화의 차례가 끝남: 보고를 부탁하거나 중앙을 깨운다 (agentKidReport.ts) */
   private kidEnded(c: Stored): void {
     kidTurnEnded(c, {
-      note: () => this.noteEnd(c), send: (m, p) => this.send(c.id, m, p),
+      // 보고 부탁은 부탁한 차례를 시작한 쪽을 따른다 (12/28, agentKidTurn.ts)
+      note: () => this.noteEnd(c), send: (m, p) => { const from = c.turnFrom; this.send(c.id, m, p); c.turnFrom = from },
       // 읽지 않은 지시: inbox에 남은 것과, 실행기가 가져갔지만 에이전트가 아직 읽지 않은 것 (12/26 피드백)
       unread: () => { const s = this.sessions.get(c.id); return !!s?.inbox.size || !!s?.unread?.().length },
       later: () => { c.reportLater = true; this.write(c) },
       save: () => { this.write(c); this.deps.notify(rowOf(c)) }, open: () => !this.closing && this.chats.get(c.id) === c,
     })
   }
-  private noteEnd(c: Stored): void { this.note(c.id, { kind: 'end' }, `end:${c.id}:${(c.trimmed ?? 0) + c.items.length}`) }
+  /** 사용자가 직접 시작한 차례의 끝은 조용히 싣는다 (12/28, agentKidTurn.ts). 아직 보내지 않은 깨우는 끝이 있으면 그것을 조용한 것으로 바꾸지 않는다 */
+  private noteEnd(c: Stored, quiet = quietEnd(c)): void {
+    const loud = this.w().events.get(c.id)?.some((e) => e.kind === 'end' && !e.quiet)
+    this.note(c.id, { kind: 'end', ...(quiet && !loud && { quiet }) }, `end:${c.id}:${(c.trimmed ?? 0) + c.items.length}`)
+  }
   /** 하위 에이전트가 끝난 뒤 이어 가기를 기다리는 시간 (시험은 줄인다) */
   reportWaitMs = REPORT_WAIT_MS
   // wakeState처럼 처음 쓸 때 만든다
@@ -288,12 +296,12 @@ export class CentralChats extends TalkChats {
     }))
   }
 
-  /** 깨울 까닭 하나를 적는다 (같은 것은 한 번만. 중재 요청은 쌓는다) */
+  /** 깨울 까닭 하나를 적는다 (같은 것은 한 번만. 중재 요청 · 멈춘 일은 쌓는다) */
   private note(id: string, e: Wake, sig: string): void {
     const w = this.w()
     if (w.seen.has(sig)) return
     w.seen.add(sig)
-    w.events.set(id, [...(w.events.get(id) ?? []).filter((x) => x.kind === 'help' || x.kind !== e.kind), e])
+    w.events.set(id, [...(w.events.get(id) ?? []).filter((x) => stacks(x) || x.kind !== e.kind), e])
     this.saveWakes()
     if (!e.quiet) this.wakeLater()
   }
@@ -307,7 +315,7 @@ export class CentralChats extends TalkChats {
     const c = this.central(), w = this.w()
     if (c?.wakes) { restoreWakes(w, c.wakes, (id) => { const k = this.chats.get(id); return !!k && !k.archived }); this.saveWakes(); if (loudWakes(w)) this.wakeLater() }
     // 하위 에이전트를 기다리던 하위 대화: 그 하위 에이전트는 앱과 함께 끝났다. 보고만 부탁하면 일이 끊기므로 중앙이 보고 이어 가게 한다 (12/26)
-    for (const k of this.chats.values()) if (k.reportLater) { delete k.reportLater; this.write(k); if (!k.archived && k.parent === c?.id) this.noteEnd(k) }
+    for (const k of this.chats.values()) if (k.reportLater) { delete k.reportLater; this.write(k); if (!k.archived && k.parent === c?.id) this.noteEnd(k, false) }
     return super.resumeRestarted()
   }
 
@@ -357,10 +365,11 @@ export class CentralChats extends TalkChats {
   protected override riskHeld(c: Stored, risk: MergeRisk): void {
     // log = 걸린 파일 없이 목록만 읽지 못함 (다른 글로 알린다, agentCentralWake.ts)
     const unread = unreadOnly(risk)
-    this.note(c.id, { kind: 'risk', text: `#${risk.number}${unread ? '' : `: ${riskFilesLine(risk)}`}`, ...(unread && { log: 'unread' }) }, `risk:${c.id}:${unread ? 'unread:' : ''}${risk.head}`)
+    this.note(c.id, { kind: 'risk', text: `#${risk.number}${unread ? '' : `: ${riskFilesLine(risk)}`}`, head: risk.head, ...(unread && { log: 'unread' }) }, `risk:${c.id}:${unread ? 'unread:' : ''}${risk.head}`)
+    if (!unread) this.stallTold(c)
   }
   /** 저절로 합치기가 잇달아 실패했다 (mergeStuck.ts, 12/27): 같은 PR의 같은 까닭은 부르는 쪽이 한 번만 부른다 */
-  protected override mergeFailed(c: Stored, why: string, refused: boolean): void { this.note(c.id, { kind: 'stuck', text: why, ...(refused && { log: 'refused' }) }, `stuck:${c.id}:${c.pr?.number}:${why}`) }
+  protected override mergeFailed(c: Stored, why: string, refused: boolean): void { this.stallTold(c); this.note(c.id, { kind: 'stuck', text: why, ...(refused && { log: 'refused' }) }, `stuck:${c.id}:${c.pr?.number}:${why}`) }
 
   protected override centralKey(): AccountKey | undefined {
     const c = this.central()
@@ -438,6 +447,25 @@ export class CentralChats extends TalkChats {
     }
   }
 
+  /** 합치지 못하는 까닭(고위험 · 합치기 실패)을 중앙이 이미 들었다: 이번에 올린 것을 「통과했는데 합쳐지지 않음」으로 또 알리지 않는다 */
+  private stallTold(c: Stored): void {
+    const central = this.central(), sig = passedSig(c)
+    if (central && !central.stallSeen?.includes(sig)) { central.stallSeen = [...(central.stallSeen ?? []), sig]; this.write(central) }
+  }
+
+  /** 10분마다 (12/28 피드백): 아무도 움직이지 않는 PR을 찾아 중앙에 한 번 알린다 (stalledWork.ts). 중앙이 없거나 GitHub을 읽지 못하면 다음에 본다 */
+  async tickStalled(): Promise<void> {
+    if (!this.central()) return
+    const prs = await this.openPrList(), c = this.central()
+    if (!prs || !c || this.closing) return
+    const at = Date.now(), had = c.stallSeen ?? []
+    const { found, seen } = findStalled(prs, had, { now: at, keeperOf: (b) => this.keeperOf(b), waits: (k) => !!this.held(k.id) || this.mergeWaitsUser(k), elsewhere: !!this.deps.feedback?.elsewhere?.() })
+    if (seen.join('\n') !== had.join('\n')) { c.stallSeen = seen.length ? seen : undefined; this.write(c) }
+    if (!found.length) return
+    const { ko, en } = stalledText(found, at)
+    this.note(STALLED_KEY, { kind: 'stalled', log: ko, text: en }, `stalled:${at}:${found.map((s) => s.sig).join('|')}`)
+  }
+
   /** 중앙이 다른 대화에 말을 보낸다 (chat_send, 12/26부터 중앙이 열지 않은 대화에도). 저절로 깨어난 차례에는 사용자가 다시 말할 때까지 대화마다 AUTO_SEND_MAX번까지 */
   sendKid(id: string, text: string, request?: string): CentralKid {
     if (request) this.checkRequest(request)
@@ -494,7 +522,8 @@ export class CentralChats extends TalkChats {
     this.touch(k)
     this.closingKid = id
     try { this.archive(id, true) } finally { this.closingKid = undefined }
-    this.w().events.delete(id)
+    const w = this.w(), left = reviewsOf(w.events.get(id)) // 아직 보지 못한 깊은 검토의 결과는 닫아도 알린다 (12/28)
+    if (left.length) w.events.set(id, left); else w.events.delete(id)
     this.saveWakes()
     return kidOf(this.must(id))
   }

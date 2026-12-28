@@ -48,7 +48,8 @@ was: [project/work-and-records]
 - 남은 할 일은 사용자가 적은 일이라 사용자의 차례에 넣지 않습니다. 에이전트가 물은 질문에 사용자가 답하면 그 기록은 완료입니다.
 - 사용자가 쓰고 답을 기다리는 질문은 따로 묶지 않고 카드의 「대기」로만 알립니다.
 - 수정 검토는 이 목록에 두지 않습니다. 「수정 검토」에서 엽니다.
-- 메모 화면의 머릿줄에는 「모두」와 「내 차례」가 수와 함께 있습니다. 필터에는 답이 온 질문 · 에이전트가 일하는 중 · 마감 있는 할 일 · 7일 넘게 열린 질문이 있습니다. 수가 0인 것은 보이지 않습니다.
+- 메모 화면의 머릿줄에는 「모두」와 「내 차례」가 수와 함께 있습니다. 필터에는 답이 온 질문 · 에이전트가 일하는 중 · 마감 있는 할 일 · 7일 넘게 열린 질문이 있습니다. 수가 0인 것은 보이지 않습니다. 할 일 카드 안에서 물은 질문에 에이전트가 답하는 동안에는 그 할 일이 「에이전트가 일하는 중」에 나옵니다(12/28).
+- 오른쪽 패널의 수와 필터 · 정렬 · 선택은 패널 제목 「기록」과 같은 줄에 있습니다(12/28).
 - 오른쪽 패널의 필터는 종류(메모 · 할 일 · 질문)마다 수와 함께 거릅니다. 패널에는 지시 종류가 없어 옛 지시 기록이 질문에 듭니다.
 - 오른쪽 패널의 「넓게 보기」는 지금 보던 곳이나 고른 종류를 고른 채로 메모 화면을 엽니다.
 - 오른쪽 패널의 할 일을 메모 화면에서 보려면 펼친 카드의 ⋯ 「할 일 목록에서 보기」를 누릅니다. 지식 라이브러리에는 메모 화면이 없어 이 동작이 없습니다.
@@ -80,11 +81,10 @@ was: [project/work-and-records]
 - **할 일은 기록 한 곳을 정본으로 두고, 모든 화면과 STATUS가 같은 목록을 본다.** (2026-10-16)
 - **따로 있던 작업 탭을 왼쪽 사이드바 「기록」에 합친다.** (2026-10-21)
 - **에이전트가 물은 질문에 사용자가 답한 것도 완료로 본다.** (2026-11-23)
+  - 바꾼 것: 그 답을 받은 대화가 답 없이 끝났으면 완료가 아니라 사용자의 차례다(12/28).
 - **사이드바의 기록 · 수정 검토 · 흐름 수를 더하면 레일의 프로젝트 수가 되게 맞춘다.** (2026-11-26)
   - 까닭: 사이드바가 같은 흐름을 두 번 세고, 기록의 내 차례가 할 일까지 셌다.
   - 출처: #715
-- **기록 패널을 묶음 없는 목록 하나로 하고 고정 · 필터 · 정렬 · 여럿 선택을 더한다.** (2026-11-28)
-  - 출처: #785
 - **내 차례는 한 목록이고, 확인만은 확인 창 없이 한꺼번에 승인한다.** (2026-11-30)
   - 출처: #823, 사용자 결정 「내 차례는 한 목록」
 - **「기록」을 하위 줄 「작업」과 「메모 · 할 일 · 질문」으로 나누고, 작업 일지 영역을 화면에서 뺀다. 2026-11-29의 「기록 화면도 목록 하나로」(#809)를 이 화면에서 바꿨다.** (2026-12-18)
@@ -103,6 +103,10 @@ was: [project/work-and-records]
   - 까닭: 작업과 문서의 제목이 쌓여 기록 카드를 밀어냈고, 이름이 「기록」인데 기록이 아닌 것이 먼저 보였다.
   - 다시 볼 때: 사용자가 이 패널에서 작업과 문서의 제목을 바로 보고 싶어 할 때.
   - 출처: 12/27 사용자 결정
+- **오른쪽 기록 패널은 묶음 없는 목록 하나로 두고(2026-11-28, #785), 수와 필터 · 정렬 · 선택을 제목 줄로 올린다. 제목 아래에 따로 두던 줄을 바꿨다.** (2026-12-28)
+  - 까닭: 정보 · 수정 검토 패널은 단추가 제목 줄에 있는데 기록 패널만 줄이 하나 더 있어 머리줄이 맞지 않았다.
+  - 다시 볼 때: 패널을 좁게 쓸 때 수가 자주 잘릴 때.
+  - 출처: 12/28 사용자 결정
 
 <!-- en -->
 - "Records" in the left sidebar has two sub-lines, "Tasks" and "Memos · to-dos · questions". Entering Records unfolds them, and clicking "Records" again inside folds them. The list of tasks is described in the section "Instructions with a done condition".
@@ -118,6 +122,7 @@ was: [project/work-and-records]
 - The user's own questions that wait for an answer are not grouped apart; the card only says "Waiting".
 - Edit review is not in this list. Open it from "Edit review".
 - The head of the memos screen has "All" and "Your turn" with their counts. The filter has answered questions, agent working, to-dos with a deadline and questions open over 7 days. Choices with nothing in them are hidden.
+- In the right panel, the counts and the filter, sort and select buttons are on the same line as the panel title "Records" (12/28).
 - The filter in the right panel selects each kind (memo · to-do · question) with its count. The panel has no Instruction kind, so old instruction records count as Question there.
 - "Open wide" in the right panel opens the memos screen with the place the user was on, or the kind the user selected, already selected.
 - To see a to-do of the right panel on the memos screen, open the card and choose ⋯ "See in the to-do list". The knowledge library has no memos screen, so it does not have this action.
@@ -149,11 +154,10 @@ was: [project/work-and-records]
 - **Records are the one source of to-dos, and every screen and STATUS show the same list.** (2026-10-16)
 - **Merge the separate Work tab into "Records" in the left sidebar.** (2026-10-21)
 - **A question an agent asked counts as done when the user has answered it.** (2026-11-23)
+  - Replaces: if the conversation that got the answer ended without a reply, the question is not done but the user's turn (12/28).
 - **Make Records + Edit review + Flow in the sidebar add up to the project's number on the rail.** (2026-11-26)
   - Why: the sidebar counted the same flow twice, and Your turn in Records also counted to-dos.
   - Source: #715
-- **Make the Records panel one list with no groups, and add pin, filter, sort and multi-select.** (2026-11-28)
-  - Source: #785
 - **Your turn is one list, and Confirm only is approved all at once with no confirmation dialog.** (2026-11-30)
   - Source: #823, the user's decision "your turn is one list"
 - **Split "Records" into the sub-lines "Tasks" and "Memos · to-dos · questions", and take the work journal area off the screen. This replaces the 2026-11-29 decision "one list on the Records screen too" (#809) on this screen.** (2026-12-18)
@@ -172,3 +176,7 @@ was: [project/work-and-records]
   - Why: the titles of tasks and documents piled up and pushed the record cards down, so a panel named "Records" showed other things first.
   - Revisit when: the user wants to see the titles of tasks and documents right in this panel.
   - Source: 12/27 user decision
+- **The right Records panel stays one list with no groups (2026-11-28, #785), and its counts and filter, sort and select buttons move up to the title line. This replaces the separate line under the title.** (2026-12-28)
+  - Why: the Info and Edit review panels have their buttons on the title line, and only the Records panel had one more line, so the heads did not line up.
+  - Revisit when: the counts are often cut off in a narrow panel.
+  - Source: 12/28 user decision

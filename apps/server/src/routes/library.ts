@@ -10,6 +10,7 @@ import { listLibraryPreambles } from '../library.js'
 import { contentTypeOf, listMaterials } from '../materials.js'
 import { libraryBibEntries } from '../papers.js'
 import { nameOwner } from '../conceptNames.js'
+import { listLibraryDocs, readLibraryDoc, saveLibraryDoc, setLibraryDoc } from '../libraryDocs.js'
 import { createConcept, createPaper, findStudyAsset, libraryNoteFile, readLibraryNote, readStudy, writeLibraryNote } from '../libraryNotes.js'
 import { WorkbenchError, ConflictError } from '../workbench.js'
 import { setProjectConcept } from '../projectConcepts.js'
@@ -64,6 +65,17 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
     if (ctx.opts.sandbox) throw new WorkbenchError(409, t('개발용 예제 모드에서는 git 저장소를 만들지 않습니다.', 'Sample mode does not make a Git repository.'))
     if (!sameComputer({ headers: req.headers, remoteAddress: req.socket?.remoteAddress })) throw new WorkbenchError(403, t('git 저장소로 시작하기는 라이브러리가 있는 컴퓨터의 화면에서만 합니다.', 'Starting the Git repository is done only from the screen of the computer that holds the library.'))
     return startLibraryGit(registry.libraryPath, hash, { pdfFolders: registry.pdfFoldersSet })
+  })
+  /** 맨 위의 운영 문서 (설정 › 라이브러리 관리 · 앱 문서). 개념노트가 아니라 지식 목록에 없다 */
+  app.get('/api/library/docs', replies(C.LibraryDocs), async (): Promise<C.LibraryDocs> => listLibraryDocs(registry.libraryPath))
+  app.put('/api/library/docs', replies(C.LibraryDocs), async (req): Promise<C.LibraryDocs> => {
+    const { file, on } = parseBody(C.SetLibraryDocBody, req.body)
+    return setLibraryDoc(registry.libraryPath, file, on)
+  })
+  app.get<{ Params: { file: string } }>('/api/library/docs/:file', replies(C.LibraryDocText), async (req): Promise<C.LibraryDocText> => readLibraryDoc(registry.libraryPath, req.params.file))
+  app.put<{ Params: { file: string } }>('/api/library/docs/:file', replies(C.LibraryNoteSaved), async (req): Promise<C.LibraryNoteSaved> => {
+    const { text, baseHash } = parseBody(C.SaveLibraryDocBody, req.body)
+    return saveLibraryDoc(registry.libraryPath, req.params.file, text, baseHash)
   })
   /** 프로젝트 전체를 개념노트에 잇거나 끊는다 (research.yaml의 concepts:). 노트 없이 메인 노트만 있는 프로젝트용 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/concepts', replies(C.ProjectConcepts), async (req): Promise<C.ProjectConcepts> => {

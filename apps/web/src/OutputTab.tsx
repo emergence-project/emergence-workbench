@@ -9,7 +9,7 @@ import { Icon } from './icons'
 import { t } from './i18n'
 import { go } from './router'
 import { useOutputCommentTo } from './outputComments'
-import { canEditText, takeWantedEdit, useOutputEdit, useWantsEdit } from './outputEdit'
+import { askOutputName, canEditText, canRename, takeWantedEdit, useNaming, useOutputEdit, useWantsEdit } from './outputEdit'
 import { OutputEditButtons, OutputEditor } from './OutputEditor'
 import { SlideTools, type SlideNow } from './SlideEditor'
 import { OutputToNote,putInOpenNote } from './OutputToNote'
@@ -21,7 +21,7 @@ import { Button, IconButton, TextButton } from './parts/Button'
 import { CardTurn } from './parts/Card'
 import { Empty, EmptyBox } from './parts/Empty'
 import { PaneHead } from './parts/PageHead'
-import { PillBar } from './parts/PillBar'
+import { HeadBar, HeadBarAt, useHeadBar } from './parts/HeadBar'
 import { Tag } from './parts/Tag'
 
 /** focused: 지금 칸의 탭. 삭제 확인 창은 지금 칸의 탭만 그린다 (작업물 화면이 옆 칸에 있어도 두 번 뜨지 않게) */
@@ -37,26 +37,29 @@ export function OutputTab({ rid, id, focused }: { rid: string; id: string; focus
   </div>
 }
 
-/** 작업물 하나의 탭 (테스트가 바로 그린다). 머리줄은 늘 한 줄: 좁으면 시각 → 판 → 이름 → 상태 태그 차례로 줄고, 단추는 줄지 않는다 (styles/output-tab.css) */
+/** 작업물 하나의 탭 (테스트가 바로 그린다). 머리줄에 막대까지 한 줄: 좁으면 시각 → 판 → 이름 차례로 줄고, 그래도 막대가 들어가지 않으면 막대만 둘째 줄로 (parts/HeadBar.tsx). 단추는 줄지 않는다 (styles/output-tab.css) */
 export function OutputSheet({ rid, o, focused }: { rid: string; o: OutputRow; focused: boolean }) {
   const a = useOutputActions(rid)
   const asking = useAskingDelete()
+  const naming = useNaming(rid, o.id) && canRename(o)
+  const head = useHeadBar()
   const n = o.versions.at(-1)?.n ?? 1
   const all = useOutputs(rid).data?.outputs
   const order = all ? outputOrder(rid, all, o.id) : [], at = order.indexOf(o.id)
   const to = (d: number) => order[(at + d + order.length) % order.length]
   const step = at >= 0 && order.length > 1 ? (d: number) => { const id = to(d); if (id) openOutputTab(rid, id) } : undefined
   return <div className="ws-doc output-tab" data-ui="작업물 탭" data-ui-item={o.name}>
-    <PaneHead ui="작업물 탭 머리줄">
+    <PaneHead ui="작업물 탭 머리줄" className={head.className}>
       {o.state === 'waiting' && <CardTurn tip={t('기다림: 아직 보지 않음', 'Waiting: not looked at yet')} />}
-      <b className="output-name" title={o.name}>{o.name}</b>
+      {naming ? <OutputNameInput name={o.name} onDone={(name) => { askOutputName(rid, null); if (name && name !== o.name) void a.rename(o, name) }} /> : <b className="output-name" data-fit="name" title={o.name}>{o.name}</b>}
       {/* 거꾸로 놓은 줄이라 좁으면 상태 태그가 먼저 가려진다: 기다림은 앞의 점도 알린다 */}
       <span className="output-tags">
         {viewOf(o.ext) === 'html' && !o.missing && <Tag line title={t('가둔 틀에서 그립니다. 바깥 주소의 그림 · 글꼴 · 자료는 불러오지 않고, 앱의 자료도 읽지 못합니다', 'Drawn in a closed frame: pictures, fonts and data from outside are not loaded, and the page cannot read the app')}>{t('바깥 연결 막음', 'Outside blocked')}</Tag>}
         <Tag title={STATE_TIP[o.state]()}>{STATE_LABEL[o.state]()}</Tag>
       </span>
-      <span className="output-when" title={`${t(`판 ${n}`, `v${n}`)} · ${whenLong(o.updated)}`}><span>{t(`판 ${n}`, `v${n}`)}</span><span>&nbsp;· {whenLong(o.updated)}</span></span>
+      <span className="output-when" data-fit="drop" title={`${t(`판 ${n}`, `v${n}`)} · ${whenLong(o.updated)}`}><span>{t(`판 ${n}`, `v${n}`)}</span><span>&nbsp;· {whenLong(o.updated)}</span></span>
       <span className="sp" />
+      {head.slot()}
       {step && <>
         <span className="muted output-at">{at + 1}/{order.length}</span>
         <IconButton data-tip={t('이전 작업물 (←)', 'Previous output (←)')} aria-label={t('이전 작업물', 'Previous output')} onClick={() => step(-1)}>{Icon.back}</IconButton>
@@ -65,9 +68,20 @@ export function OutputSheet({ rid, o, focused }: { rid: string; o: OutputRow; fo
       <OutputCheck rid={rid} o={o} />
       <IconButton sm className="tip-end" data-ui="작업물 열기" disabled={!!o.missing} data-tip={openElsewhereLabel()} aria-label={openElsewhereLabel()} onClick={() => void a.open(o)}>{Icon.external}</IconButton>
     </PaneHead>
-    <OutputView key={o.id} rid={rid} o={o} focused={focused} step={step} />
+    <HeadBarAt value={head.at}><OutputView key={o.id} rid={rid} o={o} focused={focused} step={step} /></HeadBarAt>
     {focused && asking?.includes(o.id) && <OutputDeleteDialog list={[o]} onDone={() => askDelete(null)} onDelete={a.remove} />}
   </div>
+}
+
+/** 이름 칸 (12/28 시안 A): 새 슬라이드는 이 칸이 골라진 채 열린다. 확장자는 적지 않고 그대로 붙는다. Enter나 다른 곳을 누르면 정하고, Esc면 그대로 둔다 */
+function OutputNameInput({ name, onDone }: { name: string; onDone(name: string | null): void }) {
+  const dot = name.lastIndexOf('.'), base = dot > 0 ? name.slice(0, dot) : name, ext = name.slice(base.length)
+  const [value, setValue] = useState(base)
+  const input = useRef<HTMLInputElement>(null), done = useRef(false)
+  const end = (v: string | null) => { if (done.current) return; done.current = true; onDone(v?.trim() ? `${v.trim()}${ext}` : null) }
+  useEffect(() => { input.current?.focus(); input.current?.select() }, [])
+  return <input ref={input} className="output-name-input" data-fit="name" data-ui="작업물 이름" aria-label={t('작업물 이름', 'Output name')} maxLength={100} value={value} onChange={(e) => setValue(e.target.value)} onBlur={() => end(value)}
+    onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); end(value) } else if (e.key === 'Escape') { e.preventDefault(); end(null) } }} />
 }
 
 /** 키보드 ← →로 앞뒤 작업물. 글을 쓰는 중 · 메뉴와 탭 줄 안 · 창이 떠 있을 때는 그쪽의 키다 */
@@ -102,7 +116,7 @@ function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focu
   const c = useViewComments({ keep: `output:${rid}/${o.id}`, file: { ref: `${o.folder}${o.name}`, name: o.name, v: v ?? last }, to: useOutputCommentTo(rid, o), whole: viewOf(o.ext) === 'html' })
   const view = viewOf(o.ext), look = canLook(o)
   const l = useOutputLook(rid, o, { v, on: look && !e.on, focused })
-  const more = outputBarMenu(o, a, { v, top: l.items, onVersion: (x) => void e.stop().then((ok) => { if (ok) { c.off(); setSeen(x) } }), onNote: () => { if (!putInOpenNote(rid, o)) setToNote(true) } })
+  const more = outputBarMenu(o, a, { v, top: l.items, onRename: () => askOutputName(rid, o.id), onVersion: (x) => void e.stop().then((ok) => { if (ok) { c.off(); setSeen(x) } }), onNote: () => { if (!putInOpenNote(rid, o)) setToNote(true) } })
   const bar = view !== 'pdf' || o.missing
   // 정보 칸의 「수정」: 앞 판을 보고 있었으면 지금 판으로 돌아와 고친다
   const wants = useWantsEdit(rid, o.id)
@@ -111,11 +125,11 @@ function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focu
     c.off(); setSeen(undefined); e.start()
   }, [wants, focused]) // eslint-disable-line react-hooks/exhaustive-deps -- 부탁이 온 때만
   return <>
-    {bar && <PillBar comment={look && !e.on ? c.pill : undefined} more={more} moreTip={t('노트에 넣기 · 판 · 보관 · 삭제', 'Add to a note, versions, archive, delete')}
+    {bar && <HeadBar comment={look && !e.on ? c.pill : undefined} more={more} moreTip={t('노트에 넣기 · 판 · 보관 · 삭제', 'Add to a note, versions, archive, delete')}
       zoom={look && (!e.on || view === 'table') ? pillZoom(zoom, setZoom) : undefined}
       tools={e.on && o.slides ? <SlideTools now={slide} /> : undefined}>
       {canEditText(o) && !v && <OutputEditButtons o={o} e={e} onStart={c.off} />}
-    </PillBar>}
+    </HeadBar>}
     {v !== undefined && <Banner data-ui="작업물 앞 판 알림"><span>{t(`앞 판(판 ${v})을 보고 있습니다`, `You are looking at an earlier version (v${v})`)}</span><Button sm onClick={() => { c.off(); setSeen(undefined) }}>{t('지금 판으로', 'Go to the current version')}</Button></Banner>}
     <section className="pane" data-ui="본문" ref={l.pane}>{l.bar}{e.on ? <OutputEditor rid={rid} o={o} e={e} zoom={zoom} onSlide={setSlide} />
       : <OutputBody rid={rid} o={o} v={v} zoom={zoom} pick={{ on: c.on, now: c.open?.spot, kept: v ? [] : c.kept, place: c.place }} look={l.look} ask={c} more={more} />}</section>

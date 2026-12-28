@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { Icon } from '../icons'
 import { IconButton } from './Button'
@@ -46,14 +46,13 @@ export function ComposeBox({ value, onChange, placeholder, error, waiting, lead,
   ui?: string; fieldUi?: string; maxLength?: number; disabled?: boolean
 }) {
   const ref = useRef<HTMLTextAreaElement>(null)
-  // focus: 처음 그릴 때 글 칸에 커서를 둔다 (피드백 「의견 남기기」로 연 입력란)
-  useEffect(() => { if (focus) ref.current?.focus() }, [focus])
-  useLayoutEffect(() => {
+  // focus: 처음 그릴 때 글 칸에 커서를 둔다 (피드백 「의견 남기기」로 연 입력란). 적어 둔 글이 있으면 그 끝에 (12/28)
+  useEffect(() => {
     const el = ref.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight}px`
-  }, [value])
+    if (!focus || !el) return
+    el.focus()
+    el.setSelectionRange(el.value.length, el.value.length)
+  }, [focus])
   if (waiting) return <div className="ac-composer ac-composer-sm fbp-compose" data-ui={ui}><span className="muted">{waiting}</span></div>
   // 버튼으로 옮겨 간 뒤의 ⌘↵는 버튼이 받는다. 글 칸의 키는 바깥 카드(접기 · 목록 단축키)로 올리지 않는다
   const end = <>
@@ -67,7 +66,7 @@ export function ComposeBox({ value, onChange, placeholder, error, waiting, lead,
         {chips}
         <div className="fbp-compose-line">
           <div className="ac-input">
-            <ListArea ref={ref} rows={1} data-ui={fieldUi} value={value} placeholder={placeholder} aria-label={placeholder} maxLength={maxLength} disabled={disabled} onText={onChange}
+            <ListArea ref={ref} grow rows={1} data-ui={fieldUi} value={value} placeholder={placeholder} aria-label={placeholder} maxLength={maxLength} disabled={disabled} onText={onChange}
               onSend={send ? () => { if (!send.disabled) send.onSend() } : undefined}
               onKeyDown={onCancel && ((e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); onCancel() } })} />
           </div>

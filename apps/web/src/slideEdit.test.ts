@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyChanges, readChange, slideColors, slideTextName, slideTexts, stampSlides, styleTag, type SlideChange } from './slideEdit'
+import { addToDeck, applyChanges, readChange, readDeck, readMove, scanSlides, slideColors, slideTextName, slideTexts, stampSlides, styleTag, type SlideChange } from './slideEdit'
 
 const DECK = `<!doctype html>
 <html><head><meta name="hz:slide-selector" content=".slide"><style>.a > b { color: red }</style></head><body>
@@ -76,4 +76,53 @@ it('색은 이 슬라이드의 글이 쓰는 것에서 많이 쓴 차례로 (비
 })
 it('판의 한 줄에는 고치기 전의 글을 적는다', () => {
   expect(slideTextName(DECK, texts[0]!)).toBe('첫 글 굵게2 끝 & 뒤')
+})
+
+describe('상자 옮기기와 장 더하기 (12/28)', () => {
+  const { boxes } = scanSlides(DECK)
+  const b = (part: string) => boxes.findIndex((x) => DECK.slice(x.start, x.end).includes(part))
+  const deck = (html: string, flow = false) => { const all = scanSlides(html).boxes; return readDeck(all.flatMap((x, i) => (/class="slide"/.test(html.slice(x.start, x.end)) ? [{ b: i, flow, w: 1280 }] : [])), html, all)! }
+
+  it('상자는 글 · 그림 · 바깥 상자다. 글 속의 태그, 스크립트 · 주석 속의 글, 쪽의 머리는 아니다', () => {
+    expect(boxes.map((x) => x.name)).toEqual(['section', 'div', 'div', 'div', 'img', 'p', 'div', 'div'])
+    expect(scanSlides('<body><svg><g><path/></g></svg><p>a</p></body>').boxes.map((x) => x.name)).toEqual(['svg', 'p'])
+    const s = stampSlides(DECK, texts, boxes)
+    expect(s).toContain('<div data-rw-b="1" data-rw-n="0" data-text-path="0"')
+    expect(s.replace(/ data-rw-[ntb]="\d+"/g, '')).toBe(DECK)
+  })
+  it('옮긴 상자는 translate만 바뀌고, 같은 글을 고친 것과 함께 들어간다', () => {
+    const img = b('<img'), first = b('data-text-path="0"')
+    const moves = new Map([img, first].map((n) => [n, readMove({ b: n, x: 10.4, y: -3, same: false }, boxes)!]))
+    const change = readChange({ n: 0, c: ['새 글'] }, texts)!
+    const out = applyChanges(DECK, texts, new Map([[0, change]]), boxes, moves)
+    expect(out).toContain('<img src="data:image/png;base64,AAAA" style="translate: 10px -3px">')
+    expect(out).toContain('color: rgb(75, 85, 99); translate: 10px -3px">새 글</div>')
+    expect(applyChanges(out, slideTexts(out), new Map(), scanSlides(out).boxes, new Map([[img, { b: img, x: 1, y: 2, same: false }]]))).toContain('AAAA" style="translate: 1px 2px">')
+  })
+  it('틀의 말을 믿지 않는다: 없는 상자 · 숫자가 아닌 자리 · 어긋난 장은 받지 않는다', () => {
+    for (const m of [null, { b: 99, x: 0, y: 0 }, { b: 0, x: '1px;color:red', y: 0 }, { b: 0, x: Infinity, y: 0 }, { b: 0, x: 1e9, y: 0 }]) expect(readMove(m, boxes)).toBeNull()
+    for (const d of [[], 'x', [{ b: -1 }], [{ b: 0 }, { b: 1 }], [{ b: 1 }, { b: 0 }]]) expect(readDeck(d, DECK, boxes)).toBeNull()
+  })
+  const TWO = '<body>\n<section class="slide" id="a"><h1 data-text-path="0">하나</h1><section>안</section></section>\n<section class="slide" id="b">둘</section>\n</body>'
+  it('새 장은 보던 장 뒤에, 옆 장의 태그와 겹치지 않는 id로 들어가고 제목을 바로 고친다', () => {
+    const r = addToDeck(TWO, deck(TWO), 1, 'slide', 'rgb(1, 2, 3)')!
+    expect(r.at).toBe(2)
+    expect(r.html).toContain('</section></section>\n<section class="slide" id="slide-1">\n<div data-text-path="title"')
+    expect(r.html).toContain('color: rgb(1, 2, 3)')
+    expect(slideTexts(r.html).find((x) => x.start === r.enter)).toBeTruthy()
+    expect(deck(r.html)).toHaveLength(3)
+  })
+  it('복제 · 삭제는 그 장만 바꾸고, 마지막 장은 지우지 않는다', () => {
+    const copy = addToDeck(TWO, deck(TWO), 1, 'copy', undefined)!
+    expect(copy.html.match(/하나/g)).toHaveLength(2)
+    expect(copy.html).toContain('id="slide-1"')
+    const one = addToDeck(TWO, deck(TWO), 1, 'remove', undefined)!
+    expect(one).toEqual({ html: '<body>\n<section class="slide" id="b">둘</section>\n</body>', at: 1 })
+    expect(addToDeck(one.html, deck(one.html), 1, 'remove', undefined)).toBeNull()
+  })
+  it('텍스트 상자는 보던 장의 끝에 들어가고, 흐름에 놓인 장은 자리를 정할 수 있게 한다', () => {
+    const r = addToDeck(TWO, deck(TWO, true), 2, 'text', undefined)!
+    expect(r.html).toContain('<section class="slide" id="b" style="position: relative">둘<div data-text-path="box-1"')
+    expect(r.html.slice(r.enter)).toMatch(/^<div data-text-path="box-1"/)
+  })
 })

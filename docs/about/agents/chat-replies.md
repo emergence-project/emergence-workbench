@@ -17,6 +17,7 @@ code:
   - apps/web/src/AgentAskCards.tsx
   - apps/web/src/AgentAskFrame.tsx
   - apps/web/src/AgentAnswer.tsx
+  - apps/web/src/AgentTurnNotes.tsx
   - apps/web/src/ChatWorking.tsx
   - apps/web/src/ToolName.tsx
   - packages/core/src/tool-names.ts
@@ -35,8 +36,10 @@ code:
   - apps/web/src/chatPlace.ts
 ---
 <!-- ko -->
-- **한 차례에 답 하나**(12/2): 한 차례가 끝나면 마지막 도구 뒤의 글을 모두 카드 하나에 묶습니다. 카드에는 늘 「복사」(카드의 원문 Markdown, 폰에서도)와 「이번 차례 끝 · 시간 · 컨텍스트」가 따릅니다. 그 앞 도구 사이에 쓴 짧은 글은 「과정」 줄 안에 「중간 보고」로 접히고, 과정 요약에 「중간 보고 n」이 붙습니다. 아직 도는 차례의 글은 쓰는 대로 보이다가 차례가 끝나면 묶입니다.
+- **한 차례에 답 하나**(12/2): 한 차례가 끝나면 마지막 도구 뒤의 글을 모두 카드 하나에 묶습니다. 카드 아래 첫 줄에는 늘 「복사」(카드의 원문 Markdown, 폰에서도)와 걸린 시간 · 컨텍스트가 있습니다. 그 앞 도구 사이에 쓴 짧은 글은 「과정」 줄 안에 「중간 보고」로 접히고, 과정 요약에 「중간 보고 n」이 붙습니다. 아직 도는 차례의 글은 쓰는 대로 보이다가 차례가 끝나면 묶입니다.
+- **고친 노트로 가기**(12/28): 그 차례에 노트를 고쳤으면 답 아래 둘째 줄에 「노트 n」과 고친 노트의 링크가 있습니다. 연구노트와 개념노트가 같습니다. 앱이 대화의 기록에서 찾아 붙이므로 에이전트는 따로 적지 않습니다. 본문에 이미 링크된 노트도 빠지지 않습니다. 줄은 펼친 채 시작하고 그 자리에서 접습니다. 링크를 누르면 가운데에 노트가 열립니다. 대화가 오른쪽 사이드바에 있으면 대화는 그대로 있습니다. 다른 자리의 대화면, 검토할 고침이 남은 노트는 오른쪽에 「수정 검토」 칸을 함께 엽니다. 막힌 고침은 세지 않습니다. 앱 고치기 대화에는 그 자리에 「변경사항 n」이 있습니다.
 - **중앙이 전한 말**(11/30): 중앙이 하위 대화에 보낸 말은 사용자의 지시와 같은 모양에 「중앙이 전함 · 시각」을 달아, 사용자가 한 말과 구별됩니다.
+- **댓글로 온 말**(12/28): 「수정 검토」의 댓글로 온 말에는 위에 노트 이름과 제안 번호, 그 제안으로 가는 링크가 있고, 말풍선 안에 그 문단이 있습니다([내 문단에 대한 제안](#/about/common/suggestions)).
 - **과정**(11/20): 에이전트가 생각하고 도구를 쓴 과정은 「과정 3–5 · 12초 동안 일함 · 읽기 3번 ›」 한 줄로 접혀 있습니다. 펼치면 그 자리에서 시각과 함께 한 줄씩 보이고, 줄을 다시 누르면 도구 내용이나 생각이 보입니다.
 - **도구 이름**(12/27): 과정, 「작업 중」 줄, 허락 카드, 백그라운드 일에는 도구가 하는 일이 화면의 말로 보입니다(「노트 읽기」, 「저장소 상태 보기」, 「명령」). 가리키면 코드 이름이 보입니다. 다른 MCP 서버의 도구는 코드 이름으로 보입니다. 과정 요약의 「읽기 n번」은 읽기만 하는 도구를 모두 셉니다. 에이전트가 부르는 코드 이름은 「대상_동작」 순서입니다(`note_read`, `repo_status`). 전의 이름(`read_note`)은 도구 목록에 없지만, 그 이름으로 불러도 같은 도구가 돌고 허락 판정도 같습니다. 지난 대화에 남은 전의 이름도 같은 화면 이름으로 보입니다.
 - **「작업 중」 줄**(12/26): 에이전트가 일하는 동안 입력란 바로 위에 「작업 중 · 지금 하는 일 · 걸린 시간」 한 줄이 있습니다. 대화를 위로 올려 읽어도 보입니다. 하는 일은 지금 도는 도구와 그 요약, 「답 쓰는 중」, 「생각하는 중」, 「앞 내용을 압축하는 중」 가운데 하나입니다. 1분 넘게 바뀐 것이 없으면 「마지막 변화 3분 전」이 붙습니다. 오래 걸리는 명령은 도는 동안 소식이 없으므로 이 글은 고장이라는 뜻이 아닙니다. 점은 천천히 깜박이고, 컴퓨터에서 움직임 줄이기를 켜면 깜박이지 않습니다.
@@ -73,8 +76,6 @@ code:
   - 출처: #531
 - **피드백 항목 옆에 맡은 에이전트 대화를 붙인다.** (2026-11-23)
   - 출처: #663
-- **중앙이 전한 말은 사용자의 지시와 같은 모양에 「중앙이 전함」을 단다.** (2026-11-30)
-  - 출처: #877
 - **답을 한 차례에 카드 하나로 묶고, 늘 보이는 복사 · 인용 · 넓은 표 · 앱 안 링크를 둔다.** (2026-12-02)
   - 출처: #980
 - **글 속 링크를 갈 곳의 색 가족 칩으로 한다: 소통 보라 · 연구 글 초록 · 일 호박 · 그 밖 무채색, 앱 밖은 파랑 밑줄.** (2026-12-22)
@@ -103,10 +104,16 @@ code:
   - 까닭: 코드 이름만으로는 무엇을 하는지 알기 어려웠다. 「대화 목록에 뜰때도 쉽게 알 수 있도록 도구 이름이 직관적이고 정돈 되면 좋겠어」
   - 다시 볼 때: 이름만으로 어느 도구인지 알기 어렵다는 말이 나올 때.
   - 출처: 사용자 결정(12/27 시안 카드에서 A를 고름)
+- **고친 노트의 링크는 앱이 답 아래에 붙인다. 첫 줄은 늘 보이는 정보이고, 나머지 줄은 접고 펼친다.** (2026-12-28)
+  - 까닭: 답이 「노트를 썼습니다」라고만 하면 그 노트를 찾아가야 했다. 「앱이 이러면 링크로 잡거나, 링크추천을 해주면 편할 것 같아」 「에이전트는 토큰을 최대한 안쓰면 좋겠어」 「사용자가 관심있는 것은 노트지 수정검토 페이지는 아닌 것 같아」
+  - 다시 볼 때: 노트를 많이 고친 차례에서 줄이 너무 길다는 말이 나올 때.
+  - 출처: 피드백 12/28 10:47 (시안을 보고 진행)
 
 <!-- en -->
-- **One answer per turn** (12/2): when a turn ends, all text after the last tool is gathered in one card. The card always has Copy (the card's Markdown source, on a phone too) and "End of this turn · time · context". Short text written between earlier tools folds into the Process line as "Interim notes", and the process summary gets "Interim notes n". Text of a turn still running shows as it is written and is gathered when the turn ends.
+- **One answer per turn** (12/2): when a turn ends, all text after the last tool is gathered in one card. The first line under the card always has Copy (the card's Markdown source, on a phone too) with the time taken and the context. Short text written between earlier tools folds into the Process line as "Interim notes", and the process summary gets "Interim notes n". Text of a turn still running shows as it is written and is gathered when the turn ends.
+- **Going to the edited notes** (12/28): when the turn edited notes, the second line under the answer has "Notes n" and links to those notes. Research notes and concept notes work the same. The app finds them in the conversation's record, so the agent writes nothing extra. A note already linked in the text is listed too. The line starts open and folds in place. A link opens the note in the center. A conversation in the right sidebar stays where it is. From a conversation anywhere else, a note with edits left to review also opens the "Edit review" panel on the right. A refused edit is not counted. A conversation that changes the app has "Changes n" there instead.
 - **Messages passed on by Central** (11/30): a message Central sent to a sub-conversation looks like the user's own message and carries "Passed on by Central · time", so it is told apart from what the user said.
+- **Messages that came as comments** (12/28): a message from a comment in "Edit review" has the note name, the suggestion number and a link to that suggestion above it, and the paragraph inside the bubble ([Suggestions on your paragraphs](#/about/common/suggestions)).
 - **Process** (11/20): the agent's thinking and tool steps fold into one line, "Process 3–5 · worked 12 s · read 3 times ›". Opened, it shows one line per step with the time, and clicking a line again shows the tool content or the thinking.
 - **Tool names** (12/27): the process, the working line, permission cards and background work show what a tool does in the words of the screen ("Read note", "View repository status", "Command"). Hovering shows the code name. Tools of other MCP servers show their code name. "n reads" in the process summary counts every tool that only reads. The code names that agents call put the object first and the action second (`note_read`, `repo_status`). The earlier names (`read_note`) are not in the tool list, but a call with one runs the same tool under the same permission checks. Earlier names in past conversations show the same screen name.
 - **Working line** (12/26): while the agent works, one line right above the input shows "Working · what it does now · time taken". It stays in view when you scroll up. What it does now is the running tool with its summary, "Writing the answer", "Thinking" or "Compacting earlier messages". After a minute with no change, "last change 3 min ago" is added. A long command sends no news while it runs, so this does not mean a fault. The dot pulses slowly, and stays still when the computer asks for reduced motion.
@@ -143,8 +150,6 @@ code:
   - Source: #531
 - **The agent conversation that handled a feedback item is shown next to it.** (2026-11-23)
   - Source: #663
-- **A message passed on by Central looks like the user's message and carries "Passed on by Central".** (2026-11-30)
-  - Source: #877
 - **An answer is one card per turn, with Copy always shown, quotes, wide tables and in-app links.** (2026-12-02)
   - Source: #980
 - **Links in text become color-family chips for where they go: talk violet, research writing green, work amber, others neutral; links that leave the app are blue underlined.** (2026-12-22)
@@ -173,3 +178,7 @@ code:
   - Why: the code name alone did not tell what the tool does. "I want the tool names to be intuitive and tidy, so they are easy to understand in the conversation too"
   - Revisit when: someone finds it hard to tell which tool a name stands for.
   - Source: user decision (picked A on the mockup card, 12/27)
+- **The app puts links to the edited notes under the answer. The first line is information that always shows, and every other line folds and unfolds.** (2026-12-28)
+  - Why: when an answer only said "I wrote the note", the user had to go and find it. "It would be handy if the app caught this as a link or suggested one", "I want the agent to use as few tokens as possible", "What the user cares about is the note, not the edit review page"
+  - Revisit when: someone finds the line too long after a turn that edits many notes.
+  - Source: feedback 12/28 10:47 (approved from the mockups)

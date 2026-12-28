@@ -43,7 +43,7 @@ const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.g
 
 /**
  * 제안의 판단 카드 (12/1 「카드 통일」 다 갈래, 시안 8절): 내가 쓴 문단을 에이전트가 바꾸자고 한 것 하나.
- * 상단줄 = 차례 점 · 「제안 n」 · 덧붙임(내 문단, 모아 보는 화면에서는 문서 › 절) … 의견 보내기 · 승인 · ⋯(거절).
+ * 상단줄 = 차례 점 · 「제안」 · 덧붙임(문단 · 내가 적은 정보) … 의견 보내기 · 승인 · ⋯(거절).
  * 본문줄 = 바뀐 줄 둘: − 바꿀 글(빨강 기호) · + 새 글(청록 기호). 바뀐 낱말이나 문장만 분홍 · 초록으로 칠하고, 모두 새로 쓴 글만 줄째 칠한다. 하단줄 = 쓴 에이전트 · 이유 · 시각.
  * 승인을 눌러야 파일에 쓴다(내 이름 + 에이전트 Co-Authored-By로 커밋). 거절은 제안만 지운다(이력에 남지 않는다).
  * 의견 보내기(12/1 사용자 결정): 의견이 그 제안을 만든 에이전트 대화로 가고, 그 에이전트가 같은 문단의 새 제안으로 바꾼다(「대화 보기 ›」).
@@ -51,9 +51,9 @@ const when = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.g
  * 그 대화가 만들 때 정한 시간(기본 30분) 안에 의견을 맡지 않으면 맡음이 풀려 같은 한 번짜리 실행이 맡는다(12/8 #928). 기다리는 동안 그 시각을 적는다.
  * 쓰는 동안 「다시 제안 중…」이 보이고 승인은 막힌다(거절은 된다). 못 바꿨으면 까닭이 카드에 남고 제안은 예전 글 그대로다.
  * 이름은 12/1에 「받기 · 버리기」에서 「승인 · 거절」로 바꿨다(보이는 말만. data-ui와 API의 take는 그대로).
- * 본문과 떨어진 곳(수정 검토 화면 · 에이전트 대화)의 카드라 번호가 없다. 번호는 문서 옆의 「수정 검토」 칸(ReviewPane.tsx)과 본문에 있다 (12/27)
+ * 본문과 떨어진 에이전트 대화의 카드라 번호가 없다. 번호는 문서 옆의 「수정 검토」 칸(ReviewPane.tsx)과 본문에 있다 (12/27). 왼쪽 「수정 검토」 화면은 카드 대신 ReviewNote.tsx의 줄을 쓴다 (12/28)
  */
-export function SuggestionCard({ s, rid, options, where, wide }: { s: EditSuggestion; rid: string; options: RenderOptions; where?: boolean; wide?: boolean }) {
+export function SuggestionCard({ s, rid, options }: { s: EditSuggestion; rid: string; options: RenderOptions }) {
   const client = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState<string | null>(null)
@@ -107,13 +107,11 @@ export function SuggestionCard({ s, rid, options, where, wide }: { s: EditSugges
   useEffect(() => { if (s.revising || s.reviseError) setSent(null) }, [s.revising, s.reviseError])
   const now = revisingNow(s, sent), revising = !!now.revising
   return (
-    <Card kind="suggest" wide={wide} className="ns-card" data-ui="제안" data-ui-item={s.section ?? s.title}
+    <Card kind="suggest" className="ns-card" data-ui="제안" data-ui-item={s.section ?? s.title}
       top={<>
         <CardTurn />
         <CardLabel>{t('제안', 'Suggestion')}</CardLabel>
-        {where
-          ? <span className="kcard-m" title={s.target.kind === 'note' ? s.target.file : undefined}>{s.title}{s.section ? ` › ${s.section}` : ''}</span>
-          : <span className="kcard-m">{info ? t('내가 적은 정보', 'Your info') : t('문단', 'Paragraph')}</span>}
+        <span className="kcard-m">{info ? t('내가 적은 정보', 'Your info') : t('문단', 'Paragraph')}</span>
         <CardActions>
           {/* 정보의 제안은 본문에 자리가 없다 */}
           {!info && <CardAct icon={Icon.gotoSpot} label={t('노트에서 이 자리로', 'Go to this spot in the note')} data-ui="노트에서 이 자리로" onClick={() => showSuggestionSpot(s.id, s.target, s.before)} />}
@@ -151,7 +149,7 @@ export function SuggestionCard({ s, rid, options, where, wide }: { s: EditSugges
 
 /** 의견을 보낸 뒤(sent = 서버가 답한 그 제안) 목록이 알려 오기 전까지도 다시 제안하는 중으로 본다 */
 export const revisingNow = (s: EditSuggestion, sent: EditSuggestion | null): EditSuggestion =>
-  (sent && sent.at === s.at && !s.revising && !s.reviseError ? { ...s, revising: true, ...(sent.reviseChat && { reviseChat: sent.reviseChat }), ...(sent.reviseUntil && { reviseUntil: sent.reviseUntil }) } : s)
+  (sent && sent.at === s.at && !s.revising && !s.reviseError ? { ...s, revising: true, ...(sent.reviseChat && { reviseChat: sent.reviseChat }), ...(sent.reviseUntil && { reviseUntil: sent.reviseUntil }), ...(sent.reviseWaiting && { reviseWaiting: true }) } : s)
 
 /** 의견을 보낸 제안의 지금: 「다시 제안 중…」이나 못 바꾼 까닭 한 줄 (판단 카드와 오른쪽 「수정 검토」 칸이 함께 쓴다) */
 export function ReviseLine({ s, rid }: { s: EditSuggestion; rid: string }) {
@@ -165,7 +163,10 @@ export function ReviseLine({ s, rid }: { s: EditSuggestion; rid: string }) {
   if (chatLink) return <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{s.reviseUntil
     // 그 대화가 아직 의견을 맡지 않았으면 이때까지 기다린다 (12/8 #928). 지나면 이 컴퓨터의 에이전트가 맡는다
     ? t(`다시 제안 중… 이 제안을 만든 대화에 의견을 보냈습니다. ${clock(s.reviseUntil)}까지 그 대화가 맡지 않으면 이 컴퓨터의 에이전트가 고칩니다.`, `Suggesting again… Your comment went to the conversation that made this suggestion. If it does not take the comment by ${clock(s.reviseUntil)}, an agent on this computer revises it.`)
-    : t('다시 제안 중… 이 제안을 만든 대화에 의견을 보냈습니다.', 'Suggesting again… Your comment went to the conversation that made this suggestion.')} {chatLink}</p>
+    : s.reviseWaiting ? t('기다리는 중 · 의견을 받은 대화의 차례가 끝나면 답합니다.', 'Waiting: the conversation that got your comment answers when its turn ends.')
+      // 「수정 검토」에서 다른 대화를 골라 보냈다 (12/28)
+      : chat.id !== s.chat ? t('답을 쓰는 중… 고른 대화에 의견을 보냈습니다.', 'Answering… Your comment went to the conversation you picked.')
+        : t('다시 제안 중… 이 제안을 만든 대화에 의견을 보냈습니다.', 'Suggesting again… Your comment went to the conversation that made this suggestion.')} {chatLink}</p>
   return <p className="t-meta ns-sent" data-ui="제안 다시 쓰는 중" role="status">{s.reviseReleased
     ? t('다시 제안 중… 이 제안을 만든 대화가 정한 시간 안에 의견을 맡지 않아 이 컴퓨터의 에이전트가 고칩니다. 의견은 이 문서의 기록에 남겼습니다.', 'Suggesting again… The conversation that made this suggestion did not take the comment in time, so an agent on this computer revises it. Your comment is saved in this document\'s records.')
     : t('다시 제안 중… 이 제안을 만든 대화가 없어 이 컴퓨터의 에이전트가 고칩니다. 의견은 이 문서의 기록에 남겼습니다.', 'Suggesting again… The conversation that made this suggestion is gone, so an agent on this computer revises it. Your comment is saved in this document\'s records.')} <TextButton type="button" onClick={() => openRight('records')}>{t('기록 보기', 'Open records')} ›</TextButton></p>

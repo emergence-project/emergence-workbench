@@ -30,7 +30,8 @@ summary: "앱을 고치는 대화를 앱 화면에서 클라우드에 맡기고,
 - 클라우드는 고른 계정의 한도를 쓴다. 자리는 늘지만 한도는 늘지 않는다.
 - 앱은 클라우드의 일을 멈추지 못하고, 클라우드가 스스로 합치는 것을 미리 막지 못한다. 합쳐졌으면 알린다.
 - 고위험 파일 `apps/server/src/appPasswordGuard.ts`를 고친다(연결과 끊기에 앱 비밀번호를 묻는다).
-- 고위험 파일 `apps/server/src/appTake.ts`를 고친다(C9). 클라우드의 결과만이 아니라 이어받은 브랜치 모두에 적용된다.
+- 고위험 파일 `apps/server/src/appTake.ts`를 고친다(C9). 클라우드의 결과만이 아니라 이어받은 브랜치 모두에 적용된다. 고위험 파일 `apps/server/src/appWorktreeRewind.ts`에는 C9가 쓰는 확인(이 컴퓨터의 커밋인가)을 더하고, `apps/server/src/appTake.test.ts`에는 C9의 시험을 더한다.
+- 고위험 파일 `apps/server/src/agentFeedbackTick.ts`는 주석 한 줄만 지운다. 동작은 바뀌지 않는다.
 
 ## 6. 확인할 것
 
@@ -108,6 +109,8 @@ PR 하나(#1863).
 ## 12. 승인
 
 없음
+
+견줌: 2026-12-28 · 7e2b6446aa4c78eea8671f719c6d23aa0e68606a · 글 `1f76c1aa245b4a` · 빠짐 — 「건드릴 영역」의 고위험 파일 다섯 가운데 `appWorktreeRewind.ts`(C9의 막는 확인을 더함) · `agentFeedbackTick.ts`(주석만) · `appTake.test.ts` 셋이 「위험」에 없다.
 
 고침: 2026-12-28 · 위험 · 완료 조건 · 건드릴 영역에 C9(이어받은 브랜치의 합치기 앞 확인)와 고위험 파일 셋(`appTake.ts` · `appTake.test.ts` · `appWorktreeRewind.ts`)을 더함 · 첫 독립 검토의 고침(#1863)
 고침: 2026-12-28 · 완료 조건 C5에 검사가 30분 넘게 걸릴 때의 알림을 더함 · 둘째 독립 검토의 고침(#1863)

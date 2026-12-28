@@ -29,6 +29,11 @@ export function parseInfo(text: string): ConceptInfo | null {
   return out
 }
 
+/** 정보 조각에서 표시 줄을 뺀 네 줄 (기록과 에이전트에게 보일 글). 본문 문단이면 그대로 */
+export const plainInfo = (text: string): string => (isInfo(text) ? text.slice(MARK.length).trimStart() : text)
+/** 에이전트가 적은 네 줄을 네 칸으로 (표시 줄은 있어도 없어도 된다). 꼴이 깨졌으면 null */
+export const readPlainInfo = (text: string): ConceptInfo | null => parseInfo(isInfo(text.trim()) ? text : `${MARK}\n${text.trim()}`)
+
 /** 앞의 정보 조각(뒤 빈 줄까지)과 나머지로 나눈다. 없으면 head가 '' */
 export function splitInfo(text: string): { head: string; body: string } {
   if (!isInfo(text)) return { head: '', body: text }

@@ -48,7 +48,8 @@ code:
   - 「바꾸기」를 누르면 앱이 그 칸만 저장합니다. 「수정」은 제안한 값으로 채운 프로젝트 수정 창을 엽니다. 「바꾸지 않기」는 카드를 닫습니다. 누르기 전에는 아무 값도 바뀌지 않습니다.
   - 카드가 열린 뒤 그 칸이 다른 곳에서 바뀌었으면 저장하지 않고 바뀐 칸을 알립니다.
   - 시작일과 「레일에 보이기」는 제안할 수 없습니다. 중앙 대화는 이 카드를 열지 못합니다.
-  - 사용자의 답은 대화를 깨우지 않고, 다음에 보내는 말과 함께 에이전트에게 갑니다.
+  - 고유 폴더(`research.yaml`의 `folders`, 표준 밖 맨 위 폴더와 설명)도 제안할 수 있습니다(12/28). 제안에 이 칸이 있을 때만 「수정」 창에 한 줄에 하나씩 고치는 칸이 보입니다.
+  - 사용자의 답은 대화를 깨우지 않고, 다음에 보내는 말과 함께 에이전트에게 갑니다. 「의견 쓰기」로 의견을 적으면 답과 함께 바로 가고, ↑로 의견만 보내면 아무 값도 바뀌지 않고 카드가 닫힙니다(12/28).
 - 「목록에서 제거」는 이 프로젝트를 이 컴퓨터의 프로젝트 목록에서 뺍니다(11/9). 확인 창 없이 바로 빼고, 알림의 「되돌리기」로 되돌립니다(12/2). 폴더 · 파일 · GitHub 저장소는 그대로 남습니다.
   - 알림이 사라지거나 앱을 다시 켠 뒤에도 「＋ 프로젝트 등록」 창의 「최근에 목록에서 뺀 프로젝트」에서 되돌립니다(12/2).
 ### 목적
@@ -64,7 +65,7 @@ code:
 - 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 목록에서 제거는 되돌릴 수 있어야 합니다. 되돌릴 수 없게 되면 확인 창을 다시 둡니다.
-- 이름 · 설명 · 시작일 · 카드 그림만 연구 저장소에 씁니다.
+- 이름 · 설명 · 시작일 · 카드 그림과, 사용자가 카드에서 받은 고유 폴더만 연구 저장소에 씁니다.
 - 프로젝트 정보 카드는 사용자만 답합니다. 에이전트와 중앙은 답하지 못합니다.
 ### 결정
 - **프로젝트 제거를 프로젝트 정보 아래 칸으로 옮긴다.** (2026-11-09)
@@ -102,7 +103,8 @@ code:
   - "Change" saves only those fields. "Edit" opens the Edit project dialog filled with the proposed values. "Do not change" closes the card. Nothing changes before the user clicks.
   - If one of those fields changed elsewhere after the card opened, the app saves nothing and names the changed fields.
   - The start date and "Show in the rail" cannot be proposed. The Central conversation cannot open this card.
-  - The user's answer does not wake the conversation. The agent gets it with the next message.
+  - Own folders (`folders` in `research.yaml`: top-level folders outside the standard ones, with a description) can be proposed too (12/28). Only when the proposal has this field, the "Edit" dialog shows an input with one folder per line.
+  - The user's answer does not wake the conversation. The agent gets it with the next message. A comment written with "Write a comment" goes at once with the answer. Sending only the comment with ↑ changes no value and closes the card (12/28).
 - "Remove from list" takes this project off this computer's project list (11/9). It removes it at once with no confirmation dialog, and "Undo" in the notice brings it back (12/2). The folder, files and GitHub repository stay.
   - Even after the notice is gone or the app restarts, bring it back from "Recently removed from the list" in the "＋ Register project" dialog (12/2).
 ### Purpose
@@ -118,7 +120,7 @@ code:
 - Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
 - Remove from list must stay undoable. If it ever cannot be undone, bring the confirmation dialog back.
-- Only the name, description, start date and card image are written to the research repository.
+- Only the name, description, start date and card image, and the own folders that the user accepts on a card, are written to the research repository.
 - Only the user answers project info cards. Agents and Central cannot.
 ### Decisions
 - **Move removing a project to a section under Project info.** (2026-11-09)

@@ -15,10 +15,14 @@ export function outputsApi(rid: string) {
     frameUrl: (id: string, at: string, v?: number) => `${base}/${enc(id)}/file?view=frame${v ? `&v=${v}` : ''}&t=${enc(at)}`,
     /** HTML 슬라이드의 글을 고치는 가둔 틀 (서버 slideFrame.ts) */
     slideFrameUrl: '/api/outputs/slide-frame',
+    /** 이전 · 이후 슬라이드의 줄을 그리는 가둔 틀 */
+    slideStripUrl: '/api/outputs/slide-strip',
+    /** 새 HTML 슬라이드. from = 사본을 만들 슬라이드 */
+    newSlides: (from?: string) => req(`${base}/slides`, send('POST', from ? { from } : {})).then((r) => json<OutputOne>(r)),
     /** svg의 레전드 · 글을 끄는 가둔 틀 */
     svgFrameUrl: '/api/outputs/svg-frame',
-    /** 상태(확인함 · 보관 · 되돌리기)와 설명 */
-    patch: (id: string, baseHash: string, patch: { state?: OutputStored; description?: string }) => req(`${base}/${enc(id)}`, send('PATCH', { baseHash, ...patch })).then((r) => json<OutputOne>(r)),
+    /** 상태(확인함 · 보관 · 되돌리기)와 설명, 앱에서 만든 작업물의 이름 */
+    patch: (id: string, baseHash: string, patch: { state?: OutputStored; description?: string; name?: string }) => req(`${base}/${enc(id)}`, send('PATCH', { baseHash, ...patch })).then((r) => json<OutputOne>(r)),
     /** 앱 안 편집기로 지금 판 고치기: 「나」의 새 판 (명세 92) */
     editText: (id: string, baseHash: string, text: string, note?: string) => req(`${base}/${enc(id)}/text`, send('PUT', { baseHash, text, ...(note && { note }) })).then((r) => json<OutputOne>(r)),
     /** 판 하나의 글 (없으면 지금 판) */

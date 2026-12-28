@@ -29,3 +29,20 @@ describe('서버와 맞춤: 묻지 않게 바꾼 환경', () => {
     expect(html(ask)).not.toContain('서버와 설정이 다릅니다')
   })
 })
+
+describe('서버와 맞춤: 앱이 정하는 값 (동시 실행 수 · 자동 압축 기준)', () => {
+  const mine = normalizeAgentSettings({ limits: { chats: 3, compactCentralPct: 20 } }, ask)
+  const server = normalizeAgentSettings({ limits: { chats: 8, compactOtherPct: 50 } }, ask)
+  it('「이 컴퓨터 값을 서버에」를 누르면 서버가 이 컴퓨터의 값과 같아지고, 고르지 않은 칸은 지워진다', () => {
+    const after = normalizeAgentSettings(pushBody(mine), server)
+    expect(after.limits).toEqual({ chats: 3, compactCentralPct: 20 })
+    expect(differences(mine, after)).toEqual([])
+    expect(normalizeAgentSettings(pushBody(ask), server).limits).toBeUndefined()
+  })
+  it('이것만 달라도 다르다고 보고, 묻는 줄이 그 이름을 보인다', () => {
+    expect(differences(mine, server)).toEqual(['앱이 정하는 값'])
+    const { per, review, kinds, limits } = server
+    const html = renderToStaticMarkup(<ServerBand s={{ ...mine, place: { server: '서버', theirs: { per, review, kinds, ...(limits && { limits }) } } }} save={() => undefined} />)
+    expect(html).toContain('다른 것: 앱이 정하는 값.')
+  })
+})

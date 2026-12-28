@@ -1,6 +1,7 @@
 /** dev-status.mjs의 타입. 설명은 그 파일에 있다 */
 import type { AskOption, SpecDoc, SpecQuestion } from './spec-doc.mjs'
 import type { SpecBranch } from './spec-progress.mjs'
+import type { SpecRevisit } from './spec-revisit.mjs'
 
 export interface Words { ko: string; en: string }
 /** 줄을 누르면 가는 곳 */
@@ -111,7 +112,7 @@ export interface FileWorks {
 export interface SpecOverlaps { mine: Words[]; rows: { name: Words; files: string[] }[] }
 export interface DevStatusInput {
   /** main의 명세 · 목표와 믿는 초안. from · where · prs는 초안이 있는 곳 */
-  specs: { spec: SpecDoc; from?: string; where?: Words; prs?: number[]; /** 맡은 브랜치에만 있는 것 */ branches?: readonly SpecBranch[] }[]
+  specs: { spec: SpecDoc; from?: string; where?: Words; prs?: number[]; /** 맡은 브랜치에만 있는 것 */ branches?: readonly SpecBranch[]; /** 나중에 다시 볼 명세 (spec-revisit.mjs) */ revisit?: SpecRevisit | null | undefined }[]
   prs: StatusPr[]
   /** 새것부터 */
   merged: { number: number; title: string; date: string }[]

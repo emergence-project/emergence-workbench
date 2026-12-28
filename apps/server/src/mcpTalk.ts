@@ -8,6 +8,7 @@ import { FilesCommitted } from '@rw/core/contract/agentChats'
 import { InfoAsked, InfoPatch } from '@rw/core/contract/projectInfoCard'
 import { TopicAsked, TopicChange } from '@rw/core/contract/topicCard'
 import type { Text } from './mcp.js'
+import { PICK_INPUT } from './openPick.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
@@ -119,9 +120,9 @@ function registerInfoTool(server: McpServer, post: (url: string, payload: unknow
   registerTopicTool(server, post, chat)
   server.registerTool('project_info_propose', {
     title: 'Propose project info',
-    description: 'Propose a change to this project\'s info, for example when its goal, scope or stage no longer matches the description. It only opens a card in this conversation that shows the changed fields; nothing changes until the user presses Change on the card. The user can also edit your values first, or refuse. This is the only way for you to change project info: do not edit workbench/research.yaml for it. The start date and "Show in the rail" cannot be proposed. Read the values now with project_status first. End your turn after the call: the answer comes with the user\'s next message. A new call replaces the unanswered card, so send every field you want changed.',
+    description: 'Propose a change to this project\'s info, for example when its goal, scope or stage no longer matches the description. It only opens a card in this conversation that shows the changed fields; nothing changes until the user presses Change on the card. The user can also edit your values first, refuse, or send a comment. This is the only way for you to change project info: do not edit workbench/research.yaml for it. The start date and "Show in the rail" cannot be proposed. Read the values now with project_status first. End your turn after the call: the answer comes with the user\'s next message. A new call replaces the unanswered card, so send every field you want changed.',
     inputSchema: {
-      changes: InfoPatch.describe('Only the fields to change, with their whole new value. title: up to 80 characters. question: the description, the basic intro of the project, up to 600 characters; lines that start with "- " are a list, $…$ is math, [note name](path in the repository) links a note. kind: research or work. fields: all fields, not only the new ones. state: active, paused or done (done archives the main conversation). image: figure:<figure id>, or empty to remove it. color: null is automatic'),
+      changes: InfoPatch.describe('Only the fields to change, with their whole new value. title: up to 80 characters. question: the description, the basic intro of the project, up to 600 characters; lines that start with "- " are a list, $…$ is math, [note name](path in the repository) links a note. kind: research or work. fields: all fields, not only the new ones. state: active, paused or done (done archives the main conversation). image: figure:<figure id>, or empty to remove it. color: null is automatic. folders: every top-level folder outside the standard ones (folders: of research.yaml), one "folder — description" line each'),
       why: z.string().max(300).describe('One sentence the user reads on the card: why change it now. In the language of the conversation'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -158,6 +159,7 @@ export function registerTalkTools(server: McpServer, post: (url: string, payload
       task: z.string().max(20000).optional().describe('What to do: the user\'s own words, then the context it needs. With taskId: only what you add to the task file; omit it when there is nothing to add'),
       taskId: z.string().optional().describe('Id of an existing task to hand over (task_list)'),
       work: z.string().max(20).optional().describe('Id of the item in your work list (work_note, e.g. w3) this hands over: the app links the conversation to it and shows its real state there'),
+      ...PICK_INPUT,
     },
     annotations,
   }, async (a) => {

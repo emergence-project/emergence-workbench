@@ -1,11 +1,13 @@
 /* 작업물 탭 (OutputTab.tsx)과 본문 (OutputBody.tsx, 「크게 보기」도 함께 쓴다) */
 .ws-doc.output-tab { flex-direction: column; }
-/* 머리줄은 늘 한 줄. 좁으면 시각이 먼저 빠지고(둘째 줄로 넘어가 가려진다) 그다음 판, 그다음 이름이 5글자쯤까지, 그래도 모자라면 상태 태그가 가려진다 */
+/* 막대가 이름 줄에 있으면(bar-in) 이름이 120px까지만 줄고 태그는 줄지 않는다: 그보다 좁으면 막대가 둘째 줄로 간다 (parts/HeadBar.tsx) */
+.output-tab > .pane-head.bar-in > .output-tags { flex-shrink: 0; }
+/* 첫 줄은 늘 한 줄. 좁으면 시각이 먼저 빠지고(둘째 줄로 넘어가 가려진다) 그다음 판, 그다음 이름이 5글자쯤까지, 그래도 모자라면 상태 태그가 가려진다 */
 .output-tab > .pane-head > * { flex-shrink: 0; }
 .output-tab > .pane-head > .output-name { flex-shrink: 20; min-width: 5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: var(--fw-strong); }
 .output-tab > .pane-head > .output-tags { flex-shrink: 1; min-width: 0; height: 20px; display: flex; flex-flow: row-reverse wrap; justify-content: flex-end; align-items: center; gap: var(--sp-2); overflow: hidden; }
 .output-tags > .tag { margin: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.output-tab > .pane-head > .output-when { flex-shrink: 1000; min-width: 0; height: 1lh; display: flex; flex-wrap: wrap; overflow: hidden; white-space: nowrap; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.output-tab > .pane-head > .output-when { flex-shrink: 1000000; min-width: 0; height: 1lh; display: flex; flex-wrap: wrap; overflow: hidden; white-space: nowrap; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .output-tab > .pane-head > .output-at { font-variant-numeric: tabular-nums; }
 
 .ob-scroll { flex: 1; min-height: 0; overflow: auto; }
@@ -54,8 +56,17 @@
   .ob-web { margin: 0; border: 0; border-radius: 0; }
 }
 
+/* 이전 · 이후 슬라이드의 줄 (SlideEditor.tsx SlideStrip): 웹 쪽의 바로 아래에 이어 붙는다. 작은 그림은 틀 안에서 그린다 */
+.slide-strip { flex: none; display: flex; align-items: center; gap: var(--sp-1); height: 76px; margin: calc(-1 * var(--sp-3)) var(--sp-3) var(--sp-3); padding: 0 var(--sp-1); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--r-md) var(--r-md); background: var(--bg); }
+.slide-strip iframe { flex: 1; min-width: 0; height: 100%; border: 0; color-scheme: light; }
+.ob-web:has(+ .slide-strip) { border-radius: var(--r-md) var(--r-md) 0 0; }
+@media (max-width: 600px) { .slide-strip { margin: 0; border-width: 1px 0 0; border-radius: 0; } }
+/* 이름을 정하는 칸 (OutputTab.tsx OutputNameInput) */
+.output-name-input { width: 220px; height: 26px; padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: inherit; font-weight: var(--fw-strong); }
+.output-tab > .pane-head > .output-name-input { flex-shrink: 20; min-width: 8em; }
+
 /* 편집 (OutputEditor.tsx, 명세 122): 글은 원본, 표는 누른 칸 위의 입력란 */
-.text-edit.in-tab { flex: 1; min-height: 0; height: auto; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.text-edit.in-tab { flex: 1; min-height: 0; height: auto; border: 0; border-radius: 0; }
 .text-edit-pv.svg-pv { flex-direction: column; padding: 0; }
 .svg-pv iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: var(--paper); }
 .svg-pv .tikz-note { padding: var(--sp-2) var(--sp-3); }

@@ -3,13 +3,14 @@
  * 그 차례에 고친 파일은 답과 같이 그 아래 「ㄴ 변경사항 n」으로. 어느 줄을 묶는지는 WorkLog.tsx의 chatLog
  */
 import { CutCommand } from './AgentChatItems'
-import { TurnEdits } from './AgentTurnEdits'
+import { TurnThread } from './AgentTurnEdits'
+import type { Chat } from './api'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { cx } from './parts/cx'
 import { ProcSteps, type Block, type LogEntry } from './WorkLog'
 
-export function StoppedView({ chatId, b, log, onChanges }: { chatId: string; b: Extract<Block, { kind: 'stopped' }>; log: LogEntry[]; onChanges?(): void }) {
+export function StoppedView({ chat, b, log, onChanges }: { chat: Pick<Chat, 'id' | 'rid'>; b: Extract<Block, { kind: 'stopped' }>; log: LogEntry[]; onChanges?(): void }) {
   return (
     <li className="ac-answer" data-ui="끊긴 차례">
       <div className="ac-bubble ac-stopped">
@@ -22,7 +23,7 @@ export function StoppedView({ chatId, b, log, onChanges }: { chatId: string; b: 
             <span>{it.text}</span>
           </div>)}
       </div>
-      {b.edits && <TurnEdits chatId={chatId} edits={b.edits} onChanges={onChanges} />}
+      <TurnThread chat={chat} work={b} onChanges={onChanges} />
     </li>
   )
 }

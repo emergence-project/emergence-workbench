@@ -261,11 +261,11 @@ function AskGuide({ route, tut }: { route: Route; tut: TutorialView }) {
     </>
   }
   return <>
-    <GuideMark selectors={called ? ['[data-ui="고른 글 기록 칸"] .record-composer-actions .ac-send'] : boxed ? ['[data-ui="고른 글 기록 칸"] [data-ui="기록 종류 고르기"] button:last-child'] : ['[data-ui="기록 남기기"]']} tip={called ? t('눌러 보내기', 'Press to send') : undefined} />
+    <GuideMark selectors={called ? ['[data-ui="고른 글 기록 칸"] .record-composer-actions .ac-send'] : boxed ? ['[data-ui="기록 종류 고르기 항목"] button:last-child', '[data-ui="고른 글 기록 칸"] [data-ui="기록 종류 고르기"]'] : ['[data-ui="기록 남기기"]']} tip={called ? t('눌러 보내기', 'Press to send') : undefined} />
     <GuideCard at={2} title={t('질문 남기기', 'Leave a question')} onSkip={skip}>
       {called
         ? t('에이전트가 붙었습니다. 물을 것을 적고 보내기를 누르세요. 에이전트가 받아 답합니다.', 'The agent is attached. Write your question and press Send. The agent takes it and answers.')
-        : boxed ? t('「질문」을 누르세요. 부를 에이전트가 글 앞에 붙습니다.', 'Press Question. The agent to call is attached in front of your text.')
+        : boxed ? t('「메모」를 눌러 「질문」으로 바꾸세요. 부를 에이전트가 글 앞에 붙습니다.', 'Press Memo and change it to Question. The agent to call is attached in front of your text.')
         : t('노트에서 궁금한 글을 끌어 고른 뒤, 뜨는 메뉴의 「기록」을 누르세요.', 'Select some text you are curious about in the note, then press Record in the menu that appears.')}
     </GuideCard>
   </>

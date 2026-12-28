@@ -12,7 +12,7 @@ import { IconButton } from './parts/Button'
 import { Tag } from './parts/Tag'
 import { RECORD_KIND_ICON } from './recordKindIcon'
 import { kindLabel, recordTitleLabel } from './recordLabels'
-import { isDoneRecord, isTalkKind, recordDue, recordKind, recordWhen, todoParts, todoTalks } from './recordsPanelHelpers'
+import { isDoneRecord, recordDue, recordKind, recordWhen, shownAnswers, todoParts } from './recordsPanelHelpers'
 
 /** 접힌 카드의 글: 카드 전체가 펼치는 버튼이라 링크를 그리지 않는다. 앱 안 · 웹 링크의 원문([이름](주소)) 대신 이름만 한 줄로 */
 export const previewText = (s: string) => s.replace(/(?<!!)\[([^\]\n]+)\]\((?:#\/|https?:\/\/)[^\s)]*\)/g, '$1').replace(/\s+/g, ' ').trim()
@@ -53,7 +53,7 @@ export function RecordLine({ rid, file, c, source, working, picked, busy, onPick
   const active = useSlot(rid, file.target, false).active === c.id
   useEffect(() => { if (active) onOpen() }, [active]) // eslint-disable-line react-hooks/exhaustive-deps
   const kind = recordKind(c), done = isDoneRecord(c), { title, rest, agent } = lineParts(c), when = recordWhen(c.id)
-  const answers = isTalkKind(kind) ? c.answers.length : todoTalks(file.comments, true).get(c.id)?.records.length ?? 0
+  const answers = shownAnswers(file.comments, c).length
   return <div className={`record-item${done ? ' done' : ''}${picked ? ' on' : ''}`} data-ui="한 줄 기록" data-ui-item={c.id}>
     {onPick && <input type="checkbox" className="record-pick" data-ui="기록 선택" aria-label={t(`${title} 선택`, `Select ${title}`)} checked={picked ?? false} onChange={onPick} />}
     <span className="record-item-kind" title={kindLabel(kind)} role="img" aria-label={kindLabel(kind)}>{RECORD_KIND_ICON[kind] ?? Icon.memo}</span>

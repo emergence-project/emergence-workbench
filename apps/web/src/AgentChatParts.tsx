@@ -50,7 +50,7 @@ export const waitLine = (w: ChatRow['waiting']) => (w ? `${WAIT_HEAD[w.kind]()}:
 export const REST_NAME = () => t('쉼', 'Idle')
 /** 로그인이 풀려 멈춘 대화: 사용자가 로그인해야 이어 간다 (할 일 104) */
 const LOGIN_NAME = () => t('오류 · 로그인 필요', 'Error · sign-in needed')
-export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived' | 'feedback' | 'unopened' | 'handedTo' | 'fix' | 'cloud'>>) => cloudLine(c) ?? (c.unopened ? t('열면 기본 점검 시작', 'Starts its check when opened') : c.wait || asksMe(c) ? USER_WAIT() : fixesMe(c) ? LOGIN_NAME() : c.handedTo ? t('넘김', 'Handed over') : c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : c.state === 'idle' && c.feedback && !c.archived ? REST_NAME() : STATE_NAME[c.state])
+export const stateName = (c: Pick<ChatRow, 'state' | 'wait'> & Partial<Pick<ChatRow, 'queue' | 'tasks' | 'asks' | 'archived' | 'feedback' | 'unopened' | 'handedTo' | 'fix' | 'cloud'>>) => cloudLine(c) ?? (c.unopened && c.state === 'idle' && !c.wait && !asksMe(c) && !c.tasks ? t('열면 기본 점검 시작', 'Starts its check when opened') : c.wait || asksMe(c) ? USER_WAIT() : fixesMe(c) ? LOGIN_NAME() : c.handedTo ? t('넘김', 'Handed over') : c.state === 'queued' && c.queue ? t(`대기 ${c.queue}번째`, `Queued #${c.queue}`) : inBackground(c) ? t(`작업 중 · 백그라운드 명령 ${c.tasks}개`, `Working · ${c.tasks} background command${c.tasks! > 1 ? 's' : ''}`) : c.state === 'idle' && c.feedback && !c.archived ? REST_NAME() : STATE_NAME[c.state])
 
 /** 대화 상태: 작업 중은 진행 점, 사용자 차례(허락 · 계획)는 주황 점, 오류는 위험 색 글자, 나머지는 옅은 이름 */
 export function ChatStateMark({ state, label, name: given }: { state: ChatState; label?: boolean; name?: string }) {
@@ -96,7 +96,7 @@ export const projectName = (rid: string, projects?: { id: string; title: string 
 
 /**
  * 대화의 종류 이름 (「이 대화」 기본정보의 종류 칸): 기록의 질문 · 지시가 연 대화와 직접 연 대화.
- * 오른쪽 사이드바 대화 목록은 12/2부터 이 종류로 묶지 않고 하나의 목록이다(디자인 기준 「목록은 묶음 없이 하나」, 예외는 상태 묶음뿐)
+ * 오른쪽 사이드바 대화 목록은 이 종류로 묶지 않고(12/2) 지금 보는 것으로 묶는다(12/28, sideChats.ts)
  */
 export const chatGroupName = (c: Pick<ChatRow, 'record'>) => c.record ? t('기록의 질문 · 지시', 'Record questions and instructions') : t('직접 연 대화', 'Conversations you opened')
 export const rank = (c: ChatRow) => (myTurn(c) ? 0 : isLive(c.state) || inBackground(c) || inCloud(c) ? 1 : 2)
@@ -117,6 +117,9 @@ export function ChatLineMark({ rid, projects, dot }: { rid: string; projects?: {
 /** 일하는 중에 보관을 고른 대화 (할 일 101) */
 export const ARCHIVE_LATER = () => t('끝나면 보관', 'Archives when done')
 
+/** 「수정 검토」의 댓글로 시작한 대화 (12/28): 제목이 노트 이름이라 직접 연 대화와 갈리게. 대화 머리와 목록 줄이 함께 쓴다 */
+export const CommentTag = () => <Tag line data-ui="댓글 태그" title={t('「수정 검토」의 댓글로 시작한 대화', 'Started by a comment in edit review')}>{t('댓글', 'Comment')}</Tag>
+
 /** 목록 한 줄: 대상 표지(모서리에 상태 점) · 이름, 아래 줄에 무엇을 기다리는지(상태) · +n −n · 시각. 대상 이름은 표지의 툴팁 (12/2, 그 전에는 「전체」 보기에서 상태 글 뒤에 적었다) */
 /** withRid: 그 프로젝트의 목록에 함께 보는 대화(scope.also)로 들어온 줄이면 「함께 봄」을 단다 (명세 59) */
 /** task: 이 대화가 맡은 작업 (명세 114, 프로젝트의 대화 목록): 상태를 아래 줄에, 「작업 열기 ›」를 오른쪽에 */
@@ -134,7 +137,7 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task, 
       <span className="ac-line-top">{pick && <span className={`ac-pick${pick.on ? ' on' : ''}`} aria-hidden />}<ChatLineMark rid={c.rid} projects={projects} dot={<ChatLineDot c={c} />} />
         <span className={`label${editing ? ' hide' : ''}`}>{c.title}</span></span>
       <LineMeta link={linked ? workName(c) : null}>
-        <span className="ac-line-state">{withRid && c.rid !== withRid && <><Tag dim data-ui="함께 봄 태그" title={t(`${projectName(c.rid, projects)}의 대화가 이 프로젝트를 함께 봅니다`, `A ${projectName(c.rid, projects)} conversation that also covers this project`)}>{t('함께 봄', 'Also here')}</Tag> </>}
+        <span className="ac-line-state">{c.comment && <><CommentTag /> </>}{withRid && c.rid !== withRid && <><Tag dim data-ui="함께 봄 태그" title={t(`${projectName(c.rid, projects)}의 대화가 이 프로젝트를 함께 봅니다`, `A ${projectName(c.rid, projects)} conversation that also covers this project`)}>{t('함께 봄', 'Also here')}</Tag> </>}
         {c.local && <><Tag className="ac-here" data-ui="이 컴퓨터 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</Tag> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{said && `${said} · `}{c.machine ?? stateName(c)}{c.archiveLater && ` · ${ARCHIVE_LATER()}`}</span>
         {(c.added > 0 || c.removed > 0) && <span> · <Delta added={c.added} removed={c.removed} /></span>}
         <span className="ac-line-time">{` · ${relativeTime(Date.parse(c.updated))}`}</span>

@@ -1,16 +1,17 @@
 /* 그림 크게 보기 (PictureGallery): 화면 위에 그림 하나, 위에 이름 · 닫기, 양옆에 넘기기 */
-.overlay.gallery { --gallery-h: calc(100vh - 2 * 56px); --gallery-in: calc(var(--gallery-h) - 72px - 52px); align-items: center; padding: var(--sp-4); }
+.overlay.gallery { --gallery-h: calc(100vh - 2 * 56px); --gallery-in: calc(var(--gallery-h) - 72px - var(--gallery-low, 0px)); align-items: center; padding: var(--sp-4); }
+/* 막대가 위 줄의 둘째 줄로 내려가면 그만큼 그림이 낮다 */
+.overlay.gallery:has(.gallery-head.bar-low) { --gallery-low: calc(var(--input-h) + 2 * var(--sp-2)); }
 .gallery-box { display: flex; flex-direction: column; gap: var(--sp-2); width: min(1400px, 94vw); max-height: var(--gallery-h); padding: var(--sp-2) var(--sp-3) var(--sp-3); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-lg); box-shadow: var(--shadow); }
 .gallery-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 /* 이름(또는 고르는 줄)은 왼쪽, 나머지 단추는 오른쪽 */
 .gallery-head > :first-child { margin-right: auto; }
 .gallery-tabs { flex-wrap: wrap; }
-.gallery-label { font-size: var(--fs-sm); font-weight: var(--fw-strong); }
-/* 알약 막대와 그 아래 그림 칸. --gallery-in = 막대 아래에 남는 높이 */
+.gallery-head > :not(:first-child) { flex-shrink: 0; }
+.gallery-label { display: flex; gap: var(--sp-1); min-width: 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); white-space: nowrap; }
+.gallery-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 위 줄 아래의 그림 칸. --gallery-in = 위 줄 아래에 남는 높이 */
 .gallery-view { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.gallery-view > .pill-bar { margin: 0 auto var(--sp-2); }
-/* 폰에서 확대 단추가 빠지면 남는 것이 없는 막대는 두지 않는다 */
-@media (max-width: 600px) { .gallery-view .pill-bar:has(> .pill-zoom:only-child) { display: none; } }
 .gallery-scroll { display: flex; min-width: 0; max-width: 100%; max-height: 100%; }
 .gallery-scroll:has(> .wide) { width: 100%; }
 .gallery-scroll.gallery-zoomed { width: 100%; height: var(--gallery-in); overflow: auto; }
@@ -50,7 +51,7 @@
 .gallery-rail-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); }
 @media (max-width: 720px) {
   /* 대화가 그림 아래로 가도 위 줄은 그림 쪽 왼쪽, 접기 · 닫기 오른쪽. 그림 쪽의 단추가 많으면 줄을 바꾼다 (접기에 가리지 않게) */
-  .gallery-box.with-foot > .gallery-head:not(.gallery-head-side) { flex-wrap: wrap; }
+  .gallery-box.with-foot > .gallery-head:not(.gallery-head-side, .bar-in) { flex-wrap: wrap; }
   .gallery-head-side { align-items: flex-start; }
   .gallery-box.with-foot, .gallery-box.with-foot.folded { grid-template-columns: minmax(0, 1fr) auto; }
   .gallery-box.with-foot { grid-template-rows: auto auto minmax(0, 1fr); }
@@ -59,7 +60,7 @@
   .gallery-box.with-foot > .gallery-foot { border-top: 1px solid var(--line); }
   .gallery-head-side > .gallery-label { display: none; }
   .gallery-rail { flex-direction: row; justify-content: center; border-left: 0; border-top: 1px solid var(--line); }
-  .gallery-box.with-foot .gallery-view { --gallery-in: calc(var(--gallery-h) - 72px - 52px - 140px); }
+  .gallery-box.with-foot .gallery-view { --gallery-in: calc(var(--gallery-h) - 72px - var(--gallery-low, 0px) - 140px); }
   /* 대화가 그림 아래에 있으면 그림을 줄여 입력란과 보내기가 창 안에 남게 한다 */
   .gallery-box.with-foot:not(.folded):has(.pc-chat) .gallery-view { --gallery-in: 34vh; }
 }
@@ -89,15 +90,19 @@
 .gallery-own { align-self: stretch; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .gallery-own.paged { padding: 0 calc(var(--sp-6) + var(--sp-4)); }
 .gallery-view:has(.gallery-own) { flex: 1; }
-.gallery-own > .pill-bar { margin: 0 auto var(--sp-2); }
-/* 코드 · 글 파일과 수정 칸은 제 바탕색이 있다: 칸 둘레의 여백을 없애고 막대 자리까지 같은 바탕으로, 창 가장자리까지 채운다 (12/27 피드백 "창이 딱 안맞아") */
+/* 코드 · 글 파일과 수정 칸은 제 바탕색이 있다: 칸 둘레의 여백을 없애고 위 줄 바로 아래부터 창 가장자리까지 채운다 (12/27 피드백 "창이 딱 안맞아") */
 .gallery-view:has(.gallery-own :is(.code-view, .text-edit)) { background: var(--code-bg); }
 /* 옆 칸이 없는 창(정보 칸의 「크게 보기」)도 같은 틀: 창 높이를 채우고 위 줄 아래에 선. 글 길이를 따라 줄면 「수정」을 켤 때 창이 움직인다 */
 .gallery-box:not(.with-foot):has(.gallery-own) { height: var(--gallery-h); padding: 0; gap: 0; overflow: hidden; }
 .gallery-box:not(.with-foot):has(.gallery-own) > .gallery-head { padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); }
 .gallery-box:not(.with-foot) > .gallery-view:has(.gallery-own) { padding: var(--sp-2) var(--sp-3) var(--sp-3); }
-.gallery-box > .gallery-view.gallery-view:has(.gallery-own :is(.code-view, .text-edit)) { padding: var(--sp-2) 0 0; }
-.gallery-own .text-edit.in-tab { border-top: 0; }
+.gallery-box > .gallery-view.gallery-view:has(.gallery-own :is(.code-view, .text-edit)) { padding: 0; }
+/* 막대가 들어가지 않아 위 줄이 둘째 줄로 자란 모습 (styles/pill-bar.css): 옆의 대화 쪽 이름과 단추는 첫 줄에 남는다 */
+.gallery-box > .gallery-head.gallery-head.bar-low { padding-bottom: calc(var(--bar-row) + var(--sp-2)); }
+.gallery-head.bar-low { box-sizing: border-box; min-height: calc(var(--input-h) + 2 * var(--sp-2) + var(--bar-row) + 1px); }
+.gallery-head.bar-low + .gallery-head-side { align-items: flex-start; }
+/* 세로로 쌓인 창에서는 닫기 단추가 같은 머리줄의 오른쪽 끝이다: 두 줄을 나누는 선을 그 아래까지 잇는다 */
+@media (max-width: 720px) { .gallery-head.bar-low + .gallery-head-side { --bar-row: calc(var(--input-h) + 2 * var(--sp-1)); background: linear-gradient(var(--line), var(--line)) left bottom calc(var(--bar-row) - 1px) / 100% 1px no-repeat; } }
 .gallery-own .ob-media img { max-height: none; border: 0; border-radius: 0; background: var(--paper); }
 /* 대화가 아래로 가면 줄 높이가 본문을 따르므로 본문의 높이를 정한다 */
 @media (max-width: 720px) { .gallery-own { height: min(var(--gallery-in), 48vh); } .gallery-own.paged { padding: 0; } }

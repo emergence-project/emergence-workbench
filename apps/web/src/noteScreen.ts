@@ -1,7 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { store } from './store'
 import { t } from './i18n'
-import { isRightMode, openRight, type RightMode } from './rightSide'
+import { isRightMode, openRight, useRightMode, type RightMode } from './rightSide'
 
 /**
  * 노트 화면(10/5 시안 "노트 화면")이 여러 부품에 걸쳐 함께 쓰는 작은 상태:
@@ -160,16 +159,14 @@ export const setRightSlot = (el: HTMLElement | null) => slot.set(el)
 export const useRightSlot = () => useSyncExternalStore(slot.subscribe, slot.get)
 
 
-// ---------- 정보 칸의 보기 단추: 정보 · 링크 · 인용한 논문 (명세 70 정보 패널, 12/12 시안 2판 「오른쪽 단추로」) ----------
+// ---------- 노트의 정보 · 링크 · 인용한 논문 칸 (명세 70 정보 패널, 12/28 사용자 결정: 보기 단추를 오른쪽 레일로) ----------
 
-/** 노트 문서(개념노트 · 프로젝트 Markdown 노트)의 정보 칸은 세 보기로 나뉜다. 마지막에 본 보기를 기억한다 */
-export type InfoView = 'info' | 'links' | 'cites'
-const VIEW_KEY = 'rw-info-view'
-const isInfoView = (v: string): v is InfoView => v === 'info' || v === 'links' || v === 'cites'
-const infoView = tiny<InfoView>(((v) => (isInfoView(v) ? v : 'info'))(store.get<string>(VIEW_KEY, 'info')))
-export const useInfoView = () => useSyncExternalStore(infoView.subscribe, infoView.get, infoView.get)
-export function setInfoView(v: InfoView) { infoView.set(v); store.set(VIEW_KEY, v) }
-/** 지금 정보 칸이 보기 단추를 쓰면 링크 수(0 이상), 아니면 -1. 정보 칸의 내용이 알린다 */
+/** 노트 문서(개념노트 · 프로젝트 Markdown 노트 · Markdown 문헌노트)에는 정보 옆에 링크 · 인용한 논문 칸이 있다. 어느 칸인지는 레일이 정한다 (rightSide.ts) */
+export type InfoView = Extract<RightMode, 'info' | 'links' | 'cites'>
+export const NOTE_VIEWS: RightMode[] = ['links', 'cites']
+export const infoViewOf =(m: RightMode): InfoView => (m === 'links' || m === 'cites' ? m : 'info')
+export const useInfoView = () => infoViewOf(useRightMode())
+/** 지금 열린 것이 노트 문서면 링크 수(0 이상), 아니면 -1. 칸의 내용이 알린다 */
 const viewLinks = tiny<number>(-1)
 export const useInfoViews = (): number | null => { const n = useSyncExternalStore(viewLinks.subscribe, viewLinks.get, viewLinks.get); return n < 0 ? null : n }
 export function useInfoViewsOwner(links: number | null) {
@@ -182,7 +179,7 @@ export const useCiteCount = () => useSyncExternalStore(citeCount.subscribe, cite
 export function useCiteCountOwner(n: number | null) {
   useEffect(() => { if (n === null) return; citeCount.set(n); return () => citeCount.set(0) }, [n])
 }
-/** 인용 목록이 그려질 자리: 「인용한 논문」 보기가 두고, 노트 본문이 그 안에 목록을 그린다 (createPortal) */
+/** 인용 목록이 그려질 자리: 「인용한 논문」 칸이 두고, 노트 본문이 그 안에 목록을 그린다 (createPortal) */
 const citesSlot = tiny<HTMLElement | null>(null)
 export const setCitesSlot = (el: HTMLElement | null) => citesSlot.set(el)
 export const useCitesSlot = () => useSyncExternalStore(citesSlot.subscribe, citesSlot.get, citesSlot.get)
@@ -190,8 +187,8 @@ export const useCitesSlot = () => useSyncExternalStore(citesSlot.subscribe, cite
 const citePick = tiny<{ key: string; n: number } | null>(null)
 export const useCitePick = () => useSyncExternalStore(citePick.subscribe, citePick.get, citePick.get)
 export function pickCite(key: string | null) { citePick.set(key === null ? null : { key, n: (citePick.get()?.n ?? 0) + 1 }) }
-/** 본문의 [n]을 눌렀을 때: 오른쪽 정보 칸의 「인용한 논문」을 열고 그 논문을 고른다 */
-export function openCite(key: string) { pickCite(key); setInfoView('cites'); openRight('info') }
+/** 본문의 [n]을 눌렀을 때: 오른쪽 「인용한 논문」 칸을 열고 그 논문을 고른다 */
+export function openCite(key: string) { pickCite(key); openRight('cites') }
 /** 지금 본문 화면에 보이는 인용 키 (인용 목록의 파란 점) */
 const visibleCites = tiny<string>('')
 export const useVisibleCites = () => useSyncExternalStore(visibleCites.subscribe, visibleCites.get, visibleCites.get)

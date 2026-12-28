@@ -6,7 +6,7 @@
 import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type CentralFreshDraft, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
 import type { ProjectState } from '@rw/core/contract/research'
-import { closeAccountCards, LIVE, wireOf, type Stored } from './agentChatsBase.js'
+import { closeAccountCards, LIVE, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
 import { mainDraft } from './mainFresh.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -81,13 +81,13 @@ export function setMain(h: MainHost, id: string, main: boolean): Chat {
     for (const o of [...h.chats.values()]) {
       if (o.id === c.id || o.rid !== c.rid || !o.main) continue
       if (o.unopened && !o.items.length) { h.remove(o.id); continue } // 열어 보지도 않은 옛 주 대화는 빈 대화로 남기지 않는다
-      delete o.main; h.touch(o)
+      delete o.main; delete o.unopened; h.touch(o) // 보통 대화가 되면 기본 점검을 기다리지 않는다
     }
     c.main = true
     c.seen = stateOf(h, c.rid) // 지금 상태를 기준으로: 완료한 프로젝트의 대화를 정해도 곧바로 보관하지 않는다
     const title = h.title(c.rid)
     if (title) { c.title = title.slice(0, 60); delete c.titleBy }
-  } else delete c.main
+  } else { delete c.main; delete c.unopened }
   h.touch(c)
   return wireOf(c)
 }
@@ -149,6 +149,7 @@ export function yieldMain(h: MainHost, c: Stored): boolean {
   if (!c.main || c.archived) return false
   if (![...h.chats.values()].some((o) => o.id !== c.id && o.rid === c.rid && o.main && !o.archived && !o.machine)) return false
   delete c.main
+  delete c.unopened
   return true
 }
 
@@ -159,6 +160,17 @@ export function openMain(h: MainHost, id: string): Chat {
   delete c.unopened
   return c.rid === LIBRARY_RID ? h.send(id, LIBRARY_TEXT, LIBRARY_TASK) : h.send(id, MAIN_TEXT, MAIN_TASK)
 }
+
+/**
+ * 열어 보지 않은 주 대화에 온 이 말이 기본 점검을 시작시키나 (12/28 피드백): 사용자의 말만. 중앙이 전한 말(relayed)은 그 말만 전하고
+ * 점검은 사용자가 처음 열 때로 남긴다. 중앙의 말로 이미 일한 뒤에는 앱이 저절로 보내는 말(다시 켠 뒤 이어 가기 등)도 점검을 시작시키지 않는다
+ */
+export const opensMain = (c: Stored, m: SendBody): boolean => !!c.unopened && !m.relayed && (!c.items.length || (!!m.typed && !m.app))
+
+/** 열지 않은 주 대화가 중앙의 말을 처음 받을 때 앞에 붙이는 역할 안내 (기본 점검 지시 없이) */
+export const relayedMain = (rid: string): string => [roleOf(rid),
+  'The user has not opened this conversation yet. Do only what the message below asks. Do not run the basic check now: the app starts it when the user first opens this conversation.',
+  ...MAIN_RULES].join('\n')
 
 /** 대화 파일에만 두는 표시 (화면 줄에는 없다): shelved = 앱이 프로젝트 완료 때 보관함, seen = 마지막으로 따른 프로젝트 상태 */
 type Followed = Stored & { shelved?: boolean; seen?: ProjectState }

@@ -87,6 +87,67 @@ await caseOf('pick-attach', async (page) => {
   await page.waitForFunction(() => document.querySelectorAll('[data-ui="에이전트 패널"] .ac-tile.has-note').length === 2)
 })
 
+// 붙인 칩을 눌러 적은 말을 고친다 (12/28): 치는 대로 칩에 들어가고 칸은 닫히지 않는다. 같은 글을 둘 붙여 말이 같아져도 누른 것만 바뀐다. ⌘↵는 보내지 않고 닫고, ×는 그 첨부를 뺀다
+await caseOf('pick-edit-note', async (page) => {
+  await page.goto(new URL(NOTE, base).href)
+  const panel = page.locator('[data-ui="에이전트 패널"]'), tiles = panel.locator('[data-ui="첨부 칩"]', { hasText: '바꾸기' })
+  const attached = page.locator('[data-ui="고른 글 첨부 칸"] textarea')
+  for (const [i, note] of ['하나', ''].entries()) {
+    await pickText(page)
+    await page.locator('[data-ui="대화에 첨부"]').click()
+    await attached.fill(note)
+    await attached.press('Meta+Enter')
+    await tiles.nth(i).waitFor()
+  }
+  const sent = []
+  page.on('request', (r) => { if (r.method() === 'POST' && /agent-chats/.test(r.url())) sent.push(r.url()) })
+  const peek = panel.locator('[data-ui="첨부 펼침"]'), area = peek.locator('textarea'), main = panel.locator('.ac-input textarea').last()
+  // 말 없이 붙인 둘째에 말을 더한다. 첫째와 같은 말을 거쳐도 첫째는 그대로
+  await tiles.nth(1).locator('.ac-tile-open').click()
+  await area.waitFor()
+  await page.keyboard.type('하나 더')
+  assert.equal(await area.inputValue(), '하나 더', 'The box closed or lost focus while typing')
+  assert.match(await tiles.nth(1).innerText(), /하나 더$/)
+  assert.match(await tiles.nth(0).innerText(), /하나$/, 'Editing one attachment changed the other')
+  await page.keyboard.press('Escape')
+  await peek.waitFor({ state: 'detached' })
+  assert.match(await tiles.nth(1).innerText(), /하나 더$/, 'Esc threw the words away')
+  assert(await main.evaluate((el) => el === document.activeElement), 'The cursor did not go back to the input')
+  // 커서는 적은 말의 끝에. ⌘↵는 보내지 않고 닫는다
+  await tiles.nth(0).locator('.ac-tile-open').click()
+  await area.waitFor()
+  await page.keyboard.type(' 고침')
+  assert.equal(await area.inputValue(), '하나 고침', 'The cursor does not start at the end')
+  await page.keyboard.press('Meta+Enter')
+  await peek.waitFor({ state: 'detached' })
+  assert.deepEqual(sent, [], '⌘↵ in the box sent the message')
+  assert.match(await tiles.nth(0).innerText(), /하나 고침$/)
+  // 모두 지우면 고른 글만 남는다
+  await tiles.nth(0).locator('.ac-tile-open').click()
+  await area.fill('')
+  assert.equal(await tiles.count(), 2)
+  assert.equal(await panel.locator('.ac-tile.has-note').count(), 1, 'Clearing the words did not leave only the text')
+  // 긴 말은 안에서 구르고 ×는 모서리에 걸친 채 잘리지 않는다
+  await area.fill(Array.from({ length: 60 }, (_, i) => `줄 ${i}`).join('\n'))
+  const x = peek.locator('.ac-thumb-x')
+  const [xb, pb] = [await x.boundingBox(), await peek.boundingBox()]
+  assert(xb && pb && xb.y < pb.y && xb.x + xb.width > pb.x + pb.width, 'The × is not on the corner')
+  assert(await x.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.right - 5, r.top + 5)) }), 'The × is cut off')
+  await page.screenshot({ path: `${out}/pick-edit-note.png` })
+  await x.click()
+  await peek.waitFor({ state: 'detached' })
+  assert.equal(await tiles.count(), 1, 'The × did not remove one attachment')
+  assert.match(await tiles.nth(0).innerText(), /하나 더$/, 'The × removed the wrong attachment')
+  // 고친 말이 메시지에 실려 나간다
+  await tiles.nth(0).locator('.ac-tile-open').click()
+  await area.fill('보낼 말')
+  await page.keyboard.press('Escape')
+  const post = page.waitForRequest((r) => r.method() === 'POST' && /agent-chats/.test(r.url()))
+  await main.press('Meta+Enter')
+  const body = (await post).postDataJSON()
+  assert(body.attach.some((a) => a.kind === 'selection' && a.note === '보낼 말'), JSON.stringify(body.attach))
+})
+
 await caseOf('pick-on-other-pages', async (page) => {
   // 자기 메뉴가 없는 화면(소개)의 글도 고르면 「대화에 첨부」가 뜨고, 누르기 전에는 아무것도 붙지 않는다 (12/26, PagePick.tsx). 예제에는 대화가 없어 받을 대화를 하나 만든다
   const made = await api.post('/api/agent-chats', { data: { rid, text: '고른 글을 받을 대화', scope: { kind: 'project' }, mode: 'edit' } })
@@ -194,6 +255,85 @@ await caseOf('pick-ends', async (page, posted) => {
   assert.equal(posted.at(-1).line, undefined)
 })
 
+/** 기록 종류 알약을 열어 종류를 고른다 */
+async function pickKind(page, box, kind) {
+  await box.locator('[data-ui="기록 종류 고르기"]').click()
+  await page.locator('[data-ui="기록 종류 고르기 항목"] button', { hasText: kind }).click()
+  await page.locator('[data-ui="기록 종류 고르기 항목"]').waitFor({ state: 'detached' })
+}
+
+// 오른쪽 기록 칸이 숨은 채로 그려진 뒤 열려도 글 칸은 두 줄이고, 좁아도 아랫줄이 겹치지 않는다 (12/28: 글 칸이 높이 0으로 굳고 종류가 겹쳤다)
+await caseOf('record-box-opened-late', async (page) => {
+  await page.goto(new URL(NOTE, base).href)
+  const rail = (mode) => page.locator(`[data-ui="오른쪽 레일"] button[data-mode="${mode}"]`)
+  await rail('agent').click()
+  await page.locator('[data-ui="에이전트 패널"]').waitFor()
+  await page.locator('[data-ui="적기 칸"]').waitFor({ state: 'attached' })
+  assert(!await page.locator('[data-ui="적기 칸"]').isVisible(), 'The record box is not hidden behind the agent panel')
+  await rail('records').click()
+  const box = page.locator('[data-ui="적기 칸"]'), area = box.locator('textarea')
+  await area.waitFor()
+  const look = () => box.evaluate((el) => {
+    const area = el.querySelector('textarea'), line = parseFloat(getComputedStyle(area).lineHeight)
+    const parts = [...el.querySelectorAll('.record-composer-actions > :not(.sp)')].map((x) => x.getBoundingClientRect())
+    const pill = el.querySelector('[data-ui="기록 종류 고르기"]')
+    return { lines: area.clientHeight / line, apart: parts.every((r, i) => !i || r.left >= parts[i - 1].right), cut: pill.scrollWidth > pill.clientWidth + 1 }
+  })
+  const check = async (when) => {
+    const now = await look()
+    assert(now.lines >= 2, `${when}: the text area shows ${now.lines} lines`)
+    assert(now.apart && !now.cut, `${when}: the row below overlaps or cuts the kind`)
+  }
+  await check('Opened after another panel')
+  await area.fill('하나\n둘\n셋\n넷')
+  assert((await look()).lines >= 4, 'The text area does not grow')
+  // 쓰던 글이 있는 채로 숨었다 열려도 높이가 남고, 비우면 두 줄로 돌아온다
+  await rail('agent').click()
+  await rail('records').click()
+  await area.waitFor()
+  assert((await look()).lines >= 4, 'The text area lost its height while hidden')
+  await area.fill('')
+  await check('Emptied')
+  await pickKind(page, box, '질문')
+  await box.locator('.record-agent-pill').waitFor()
+  await check('Question')
+  for (const width of [280, 322, 480]) {
+    await box.evaluate((el, w) => { el.style.width = `${w}px` }, width)
+    await check(`${width}px wide`)
+  }
+  await box.evaluate((el) => { el.style.width = '' })
+  await page.screenshot({ path: `${out}/record-box-opened-late.png` })
+})
+
+// 댓글을 적다가 다른 칸을 열고 다른 노트에 다녀오면 댓글 입력란이 숨은 채로 그려진다. 그 뒤에 열어도 적던 글이 다 보인다 (12/28: 같은 까닭으로 높이 0이 되었다)
+await caseOf('reply-box-opened-late', async (page) => {
+  const there = new URL(`#/r/${rid}/w/${encodeURIComponent('workbench/topics/kempe/list-coloring/note.md')}`, base).href
+  await page.goto(there)
+  const rail = (mode) => page.locator(`[data-ui="오른쪽 레일"] button[data-mode="${mode}"]`)
+  const reply = page.locator('[data-ui="적기 목록"] [data-ui="이어 쓰기"]'), area = reply.locator('textarea')
+  await rail('records').click()
+  await page.locator('[data-ui="적기 목록"] [data-ui="기록 펼치기"]').first().click()
+  await area.waitFor()
+  const lines = () => area.evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight))
+  assert(await lines() >= 1, 'The empty reply box shows less than one line')
+  await area.fill('하나\n둘\n셋')
+  await rail('agent').click()
+  await page.locator('[data-ui="에이전트 패널"]').waitFor()
+  await page.goto(new URL(NOTE, base).href)
+  await reply.waitFor({ state: 'detached' })
+  await page.goto(there)
+  await reply.waitFor({ state: 'attached' })
+  assert(!await reply.isVisible(), 'The reply box is not hidden behind the agent panel')
+  await rail('records').click()
+  await reply.waitFor()
+  await page.waitForTimeout(100) // 보인 뒤 다시 재는 것은 다음 그리기 때
+  assert.equal(await area.inputValue(), '하나\n둘\n셋', 'The unsent reply was lost')
+  assert(await lines() >= 3, `The reply box shows ${await lines()} of 3 lines`)
+  await area.fill('')
+  assert(await lines() >= 1, 'The emptied reply box shows less than one line')
+  await page.screenshot({ path: `${out}/reply-box-opened-late.png` })
+})
+
 await caseOf('pick-record', async (page, posted) => {
   await page.goto(new URL(NOTE, base).href)
   // 오른쪽에 에이전트를 펼쳐 둔다: 기록을 남겨도 그대로여야 한다
@@ -211,21 +351,21 @@ await caseOf('pick-record', async (page, posted) => {
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowDown')
   assert.equal(await groups.nth(1).locator('[role="option"]').first().getAttribute('aria-selected'), 'true', 'The arrow did not cross into the links')
   await area.fill('')
-  await box.locator('[data-ui="기록 종류 고르기"] button', { hasText: '할 일' }).click()
+  await pickKind(page, box, '할 일')
   await area.pressSequentially('@')
   await page.locator('[data-ui="붙이기 메뉴"] [role="option"]').first().waitFor()
   assert.equal(await groups.count(), 0, 'A list of only links has group names')
   await area.fill('')
-  await box.locator('[data-ui="기록 종류 고르기"] button', { hasText: '메모' }).click()
+  await pickKind(page, box, '메모')
   await area.focus()
   await page.keyboard.type('@codex 왜 그런가?')
   await box.locator('.record-agent-pill', { hasText: 'Codex' }).waitFor()
   assert.equal(await area.inputValue(), '왜 그런가?', 'The call stayed in the text')
-  assert.equal(await box.locator('[data-ui="기록 종류 고르기"] button.on').innerText(), '질문')
+  assert.equal((await box.locator('[data-ui="기록 종류 고르기"]').innerText()).trim(), '질문')
   // 할 일로 바꾸면 알약이 빠지고, 질문으로 돌아오면 마지막에 부른 에이전트가 붙는다
-  await box.locator('[data-ui="기록 종류 고르기"] button', { hasText: '할 일' }).click()
+  await pickKind(page, box, '할 일')
   assert.equal(await box.locator('.record-agent-pill').count(), 0, 'A to-do still calls an agent')
-  await box.locator('[data-ui="기록 종류 고르기"] button', { hasText: '질문' }).click()
+  await pickKind(page, box, '질문')
   await box.locator('.record-agent-pill', { hasText: 'Codex' }).waitFor()
   await area.press('Meta+Enter')
   await page.getByText('기록에 남김').waitFor()

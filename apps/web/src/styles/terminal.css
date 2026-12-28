@@ -13,6 +13,6 @@
 .term-empty .muted { font-size: var(--fs-xs); }
 .term-empty .btn { margin-top: var(--sp-2); }
 .term-empty-icon { display: inline-flex; color: var(--text-2); }
-.term-empty-icon svg { width: 22px; height: 22px; }
+.term-empty-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 /* 에이전트 화면 오른쪽 칸을 바꾼 터미널 (WorkAside.tsx의 TerminalColumn): 칸 안을 다 채운다 */
 .ac-work.ac-term-col { padding: 0; gap: 0; background: var(--bg-sunken); }

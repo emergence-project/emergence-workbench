@@ -1167,6 +1167,67 @@ try {
     await page.goBack()
     await eventually(async () => (await box.count()) === 1 && (await box.inputValue()) === '적다 만 답', 'The typed reply was not kept open after visiting another screen')
   })
+  // 답이 칸보다 길어도 댓글 입력란이 보인다 (12/28 피드백: 입력란이 답 끝에 있어 화면 밖으로 밀렸다). 「ㄴ」의 가로선은 말풍선에 닿는다
+  await caseOf('record-reply-stays-in-view-under-long-answer', async (page) => {
+    const id = 'c-20261014-1010'
+    await page.route(`${base.origin}/api/researches/${encodeURIComponent(rid)}/comments/project`, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      const res = await route.fetch(), body = await res.json()
+      body.comments.find((c) => c.id === id).answers = [{ by: 'claude', at: '2026-10-14 10:40', body: Array.from({ length: 60 }, (_, i) => `- 긴 답의 ${i + 1}번째 줄`).join('\n') }]
+      return route.fulfill({ response: res, json: body })
+    })
+    await page.route(`${base.origin}/api/researches/${encodeURIComponent(rid)}/records`, async (route) => {
+      const res = await route.fetch(), body = await res.json()
+      for (const f of body.files) for (const c of f.comments) if (c.id === id) c.answers = [{ by: 'claude', at: '2026-10-14 10:40', body: Array.from({ length: 60 }, (_, i) => `- 긴 답의 ${i + 1}번째 줄`).join('\n') }]
+      return route.fulfill({ response: res, json: body })
+    })
+    await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}`)
+    const list = page.locator('[data-ui="적기 목록"]')
+    if (!await list.isVisible()) await page.locator('[data-ui="오른쪽 레일"] button[data-mode="records"]').click()
+    await list.locator(`[data-ui="작은 기록 카드"][data-ui-item="${id}"] [data-ui="기록 펼치기"]`).click()
+    const reply = list.locator('[data-ui="이어 쓰기"]')
+    await reply.waitFor()
+    await list.evaluate((el) => { el.scrollTop = 0 })
+    const at = await list.evaluate((el) => {
+      const box = (/** @type {string} */ s) => { const e = el.querySelector(s); if (!e) throw new Error(`No ${s}`); return e.getBoundingClientRect() }
+      const say = el.querySelector('.kcard-thread-say'), l = getComputedStyle(say ?? el, '::before'), seen = el.getBoundingClientRect()
+      return { answer: box('.kcard-thread-say').bottom, top: box('[data-ui="이어 쓰기"]').top, bottom: box('[data-ui="이어 쓰기"]').bottom, listTop: seen.top, listBottom: seen.bottom, gap: -(parseFloat(l.left) + parseFloat(l.width)) }
+    })
+    assert(at.answer > at.listBottom, `The answer is not longer than the list, so this case checks nothing: ${JSON.stringify(at)}`)
+    assert(at.top >= at.listTop && at.bottom <= at.listBottom, `The reply box is out of view under a long answer: ${JSON.stringify(at)}`)
+    assert(Math.abs(at.gap) <= 0.5, `The thread line does not reach the bubble: ${JSON.stringify(at)}`)
+    await page.screenshot({ path: `${out}/record-reply-stays-in-view.png` })
+  })
+  // 보낸 댓글이 기록에 남고 화면에 보인다 (12/28): 차례가 바뀌어 카드가 아래로 옮겨 가면 방금 쓴 댓글이 화면 밖에 남았다. 이 사례만 예제에 질문 하나를 만들고 지운다
+  await caseOf('record-reply-shows-the-sent-comment', async (page) => {
+    const comments = `/api/researches/${encodeURIComponent(rid)}/comments/project`
+    const id = (await (await api.post(comments, { data: { kind: '질문', title: '예제', text: '긴 답을 받을 질문' } })).json()).entry.id
+    const saved = async () => (await (await api.get(comments)).json()).comments.find((c) => c.id === id)
+    try {
+      await api.post(`${comments}/${id}/answers`, { data: { by: 'claude', body: Array.from({ length: 60 }, (_, i) => `- 긴 답의 ${i + 1}번째 줄`).join('\n') } })
+      await page.route(`${base.origin}${comments}/${id}/reply`, (route) => route.continue())
+      await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}`)
+      const list = page.locator('[data-ui="적기 목록"]')
+      if (!await list.isVisible()) await page.locator('[data-ui="오른쪽 레일"] button[data-mode="records"]').click()
+      await list.locator(`[data-ui="작은 기록 카드"][data-ui-item="${id}"] [data-ui="기록 펼치기"]`).click()
+      const reply = list.locator('[data-ui="이어 쓰기"] textarea')
+      await reply.fill('이어서 묻는 댓글')
+      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter')
+      await eventually(async () => (await saved()).answers.some((a) => a.by === '사용자' && a.body === '이어서 묻는 댓글'), 'The comment was not saved under the question')
+      const mine = list.locator('[data-ui="사용자 글"]').filter({ hasText: '이어서 묻는 댓글' })
+      const seen = async () => {
+        const m = await mine.boundingBox(), l = await list.boundingBox(), r = await list.locator('[data-ui="이어 쓰기"]').boundingBox().catch(() => null)
+        return !!m && !!l && m.y >= l.y && m.y + m.height <= (r ? r.y : l.y + l.height)
+      }
+      await mine.waitFor()
+      await eventually(seen, 'The comment that was just sent is out of view')
+      await page.screenshot({ path: `${out}/record-reply-shows-the-sent-comment.png` })
+    } finally {
+      const { hash } = await (await api.get(comments)).json()
+      const gone = await api.delete(`${comments}/${id}?baseHash=${encodeURIComponent(hash)}&answers=true`)
+      assert(gone.ok(), 'The question of this case was not removed')
+    }
+  })
   // 홈 달력 아래 메모 (12/1): 입력란은 「메모 적기」를 눌러야 열리고, 적던 메모는 다른 화면을 보고 와도 열린 채로 남으며
   // 그동안 서버가 새 버전으로 다시 켜져도 창이 저절로 새로 고치지 않는다. 저장이 실패하면 글이 그대로 남는다
   await caseOf('home-memo-draft-survives-leaving', async (page) => {
@@ -1649,7 +1710,10 @@ try {
     assert.equal(await card.locator('[data-ui="제안 의견 칸"] textarea').inputValue(), draft, 'The comment draft was lost when another pane was shown')
     await card.locator('[data-ui="제안 의견 칸"] button[aria-label="보내기"]').click()
     await eventually(() => sent.length === 1, 'The comment was not sent to the agent')
-    assert.deepEqual(sent[0], { id: 'sample-2', text: draft }, 'The comment did not go to the first suggestion in the note')
+    // 만든 대화를 모르고 주 대화를 아직 열지 않았으므로 새 대화가 받는다 (12/28)
+    const { to, ...comment } = sent[0]
+    assert.deepEqual(comment, { id: 'sample-2', text: draft, n: 1 }, 'The comment did not go to the first suggestion in the note')
+    assert.deepEqual(Object.keys(to), ['new'], 'The comment does not go to a new conversation')
     await card.locator('[data-ui="제안 다시 쓰는 중"]').waitFor()
     assert.equal(await card.locator('[data-ui="제안 다시 쓰는 중"] [data-ui="대화 보기"]').getAttribute('href'), '#/agent/chat-made-it', 'The card does not link to the conversation that made the suggestion')
     await card.locator('[data-ui="제안 의견 칸"]').waitFor({ state: 'detached' })

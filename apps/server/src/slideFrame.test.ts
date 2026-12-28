@@ -64,3 +64,56 @@ describe('슬라이드의 저장', () => {
     expect((await put(o, { baseHash: o.hash, text: big })).statusCode).toBe(409)
   })
 })
+
+describe('앱에서 만드는 슬라이드 (12/28)', () => {
+  type Full = Row & { name: string; folder: string; state: string; versions: { n: number; by: string; kept: boolean }[] }
+  const agent = { 'x-rw-agent': 'claude-code' }
+  const make = (payload: object = {}, headers: Record<string, string> = {}) => app.inject({ method: 'POST', url: `${R}/outputs/slides`, headers, payload })
+  const patch = (o: Row, payload: object, headers: Record<string, string> = {}) => app.inject({ method: 'PATCH', url: `${R}/outputs/${o.id}`, headers, payload: { baseHash: o.hash, ...payload } })
+  const hand = (payload: object) => app.inject({ method: 'POST', url: `${R}/outputs`, headers: agent, payload })
+  const one = (r: { json<T>(): T }) => r.json<{ output: Full }>().output
+
+  it('빈 슬라이드는 「나」의 판 1이고 확인함이다. 에이전트는 만들지 못한다', async () => {
+    const o = one(await make())
+    expect(o).toMatchObject({ name: '제목 없는 슬라이드.html', state: 'checked', slides: true, versions: [{ n: 1, by: 'me', kept: true }] })
+    const html = fs.readFileSync(path.join(repo, o.folder, o.name), 'utf8')
+    expect(html).toContain('data-placeholder="눌러서 제목 입력"')
+    expect(() => new Function(/<script>([\s\S]*)<\/script>/.exec(html)![1]!)).not.toThrow()
+    expect((await make({}, agent)).statusCode).toBe(403)
+  })
+  it('사본은 지금 판의 내용이고 원래 것은 그대로다. 슬라이드가 아니면 거절한다', async () => {
+    const src = await add('src.html', DECK), o = one(await make({ from: src.id }))
+    expect(o.name).toBe('src 사본.html')
+    expect(fs.readFileSync(path.join(repo, o.folder, o.name), 'utf8')).toBe(DECK)
+    expect((await make({ from: (await add('plain.html', '<p>글</p>')).id })).statusCode).toBe(400)
+  })
+  it('이름을 바꾸면 판 사본까지 함께 바뀐다. 다른 확장자 · 경로 · 에이전트가 건넨 것은 거절한다', async () => {
+    const o = one(await make()), two = one(await put(o, { baseHash: o.hash, text: DECK }))
+    const r = one(await patch(two, { name: '발표.html' }))
+    expect(r).toMatchObject({ name: '발표.html', versions: [{ n: 1, kept: true }, { n: 2, kept: true }] })
+    expect((await app.inject({ method: 'GET', url: `${R}/outputs/${o.id}/file?v=1` })).body).toContain('data-placeholder')
+    for (const name of ['발표.md', '../밖.html', 'output.yaml']) expect((await patch(r, { name })).statusCode).toBe(400)
+    expect((await patch(r, { name: '다른.html' }, agent)).statusCode).toBe(403)
+    expect((await patch(await add('theirs.html', DECK), { name: 'mine.html' })).statusCode).toBe(400)
+  })
+  it('에이전트는 사용자가 만든 작업물에 새 판을 건네고, 다른 대화의 작업물에는 붙이지 못한다', async () => {
+    const o = one(await make())
+    fs.writeFileSync(path.join(repo, 'next.html'), DECK)
+    const next = one(await hand({ path: 'next.html', output: o.id, chat: 'c1' }))
+    expect(next).toMatchObject({ id: o.id, name: o.name, state: 'waiting', versions: [{ by: 'me' }, { by: 'c1' }] })
+    const theirs = one(await hand({ path: 'next.html', name: 'theirs2.html', chat: 'c1' }))
+    expect((await hand({ path: 'next.html', output: theirs.id, chat: 'c2' })).statusCode).toBe(403)
+    expect((await hand({ path: 'next.html', output: theirs.id, chat: 'c1' })).statusCode).toBe(200)
+    fs.writeFileSync(path.join(repo, 'next.md'), '글')
+    expect((await hand({ path: 'next.md', output: o.id, chat: 'c1' })).statusCode).toBe(400)
+  })
+  it('슬라이드 줄의 틀도 같은 벽 안이고, 스크립트가 끝까지 읽힌다', async () => {
+    const r = await app.inject({ method: 'GET', url: '/api/outputs/slide-strip' })
+    expect(r.headers['content-security-policy']).toBe(OUTPUT_FRAME_CSP)
+    const scripts = [...r.body.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]!)
+    expect(scripts).toHaveLength(1)
+    expect(() => new Function(scripts[0]!)).not.toThrow()
+    const tail = new Function(`${scripts[0]!.split('\n')[0]}; return TAIL`)() as string
+    expect(() => new Function(/^<script>([\s\S]*)<\/script>$/.exec(tail)![1]!)).not.toThrow()
+  })
+})

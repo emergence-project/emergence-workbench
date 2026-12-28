@@ -36,7 +36,10 @@ mcp: [rules, guide_propose]
 - 지침 파일의 탭에서 연필을 누르면 원문을 고칩니다. 머리말은 보이지 않고 그대로 남습니다. 그 사이 바깥에서 파일이 바뀌었으면 저장하지 않고 알립니다. 저장하지 않은 글은 앱을 새로 고치기 전까지 남습니다.
 - 「잠그기」를 켜면 파일 머리말에 `locked: true`를 적고, 풀기 전에는 앱에서 고치지 않습니다. 고치기와 잠금은 사용자만 합니다. 에이전트의 요청은 거절합니다.
 - 에이전트는 지침을 바꾸자고 「지침 제안」 카드로 청합니다(`guide_propose`). 카드는 바뀔 파일과 바뀐 줄을 보이고, 사용자가 「승인」을 눌러야 파일에 들어갑니다. 「거절」하면 파일은 그대로입니다. 그 사이 파일이 바뀌었으면 넣지 않고 알립니다. 답은 사용자의 다음 말과 함께 에이전트에게 전합니다.
-- 프로젝트 대화는 그 프로젝트의 지침 파일만, 중앙 대화는 공통 규칙만 제안합니다. 앱 고치기 대화는 같은 카드로 [앱 문서](#/about/settings/app-docs)의 글을 제안합니다. 잠긴 지침의 카드에는 「잠긴 지침」이 보이고, 승인하면 그 한 번만 들어가고 잠금은 남습니다.
+  - 프로젝트 대화는 같은 카드로 새 결정과 새 규칙도 제안합니다(12/28). 카드에 「새 파일」이 보이고, 승인해야 파일이 생깁니다. 머리말(`status: accepted`)은 앱이 씁니다. 같은 이름의 파일이 있으면 덮어쓰지 않습니다. 옛 결정을 대신하는 결정이면 카드에 옛 결정을 보이고, 승인하면 옛 결정의 상태만 `superseded`로 바꿉니다.
+  - 파일 이름과 폴더는 글 상자 밖에 보이고 카드에서 고치지 않습니다. 「수정」을 누르면 글 상자가 입력란이 되고, 「고친 글로 승인」하면 고친 글이 들어갑니다. 지울 줄은 고치는 동안에도 보입니다. 「취소」하면 제안한 글로 돌아갑니다(12/28).
+  - 「의견 쓰기」의 ↑는 의견만 보냅니다. 파일은 그대로이고 카드는 닫히며, 에이전트가 바로 이어서 일합니다. 의견을 적고 승인이나 거절을 누르면 의견도 그 답과 함께 바로 갑니다. 에이전트는 사용자가 고친 글도 받습니다. 고치던 글과 적던 의견은 다른 화면을 보고 와도 남습니다(12/28).
+- 프로젝트 대화는 그 프로젝트의 지침 파일과 새 결정만, 중앙 대화는 공통 규칙만 제안합니다. 앱 고치기 대화는 같은 카드로 [앱 문서](#/about/settings/app-docs)의 글을 제안합니다. 잠긴 지침의 카드에는 「잠긴 지침」이 보이고, 승인하면 그 한 번만 들어가고 잠금은 남습니다.
 - 프로젝트 대화는 지침 파일을 이 카드로만 바꾸라는 안내를 받습니다. 노트 도구로 지침 파일을 열거나 고치려 하면 거절하고 이 카드를 알립니다(12/26).
 - 프로젝트 대화는 잠긴 지침을 쓰기 도구로도 셸 명령으로도 고치지 못합니다. 격리된 대화는 OS 격리가, 격리가 없는 대화는 명령 판정이 막습니다. 거절된 에이전트는 바꿀 글을 사용자에게 보이라는 안내를 받습니다. 새로 만드는 규칙과 잠기지 않은 규칙은 막지 않습니다. 있는 지침을 읽지 못하면 잠긴 것으로 봅니다.
 - 잠그거나 풀면 격리가 없는 대화에는 바로 듣습니다. 격리된 대화의 셸에는 다음 지시부터 듣습니다(뒤에서 도는 명령이 있으면 그것이 끝난 뒤).
@@ -51,8 +54,8 @@ mcp: [rules, guide_propose]
 - 사용자는 규칙 쪽을 실제 연구에 쓴다.
 - 사용자는 에이전트가 읽는 규칙과 결정을 한 쪽에서 확인한다.
 ### 범위 밖
-- 결정과 `STATUS.md`의 규칙 절은 고치지 않습니다. 결정을 뒤집을 때는 새 결정을 씁니다.
-- 지침 파일을 만들거나 옮기거나 지우지 않습니다.
+- 있는 결정의 본문과 `STATUS.md`의 규칙 절은 고치지 않습니다. 결정을 뒤집을 때는 새 결정을 씁니다.
+- 지침 파일을 옮기거나 지우지 않습니다. 새 파일은 사용자가 카드에서 승인한 결정과 규칙만 만듭니다.
 ### 중단 조건
 - 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
@@ -76,6 +79,10 @@ mcp: [rules, guide_propose]
   - 까닭: 사용자가 바뀔 글을 읽고 승인해야 지침이 모르는 사이에 바뀌지 않는다. 바뀐 줄을 버튼 뒤에 접는 안과 견주어 사용자가 골랐다.
   - 다시 볼 때: 바뀐 줄이 길어 카드가 대화를 자주 가릴 때.
   - 출처: 피드백 12/13 19:34, 명세 126
+- **새 결정과 새 규칙도 같은 카드로 받는다. 카드에서 글을 고쳐 승인하고 의견을 보낼 수 있다. 파일 이름은 글 상자 밖에 두고, 글 상자에는 바뀌는 글만 둔다.** (2026-12-28)
+  - 까닭: 프로젝트 대화는 `workbench/`를 직접 쓰지 못해, 사용자가 정한 것을 결정으로 남길 길이 없었다. 글 상자에 이름과 「처음 글로 되돌리기」를 두는 안과 견주어 사용자가 골랐다.
+  - 다시 볼 때: 사용자가 카드의 글을 매번 많이 고칠 때.
+  - 출처: 피드백 12/28 02:21
 
 <!-- en -->
 - Rules is what agents read in this repository. From the top it shows guidance files, decisions, and text gathered by the app. Long text is folded, so the first screen shows what there is (12/23).
@@ -85,7 +92,10 @@ mcp: [rules, guide_propose]
 - The pencil in a guidance file's tab edits the source. The front matter is not shown and stays as it is. If the file changed elsewhere in the meantime, the app does not save and says so. Unsaved text stays until the app is reloaded.
 - "Lock" writes `locked: true` in the front matter, and the app does not edit the file until it is unlocked. Only the user edits and locks. Requests from agents are refused.
 - An agent asks to change guidance with a "Guidance proposal" card (`guide_propose`). The card shows the file and the changed lines, and the text goes into the file only when the user presses "Approve". "Decline" leaves the file as it is. If the file changed in the meantime, the app does not write and says so. The answer reaches the agent with the user's next message.
-- A project's conversation proposes only that project's guidance files, and Central proposes only the common rules. A conversation that fixes the app proposes text of the [App docs](#/about/settings/app-docs) with the same card. The card of a locked file says "Locked guidance"; approval writes that one time only, and the lock stays.
+  - A project's conversation also proposes new decisions and new rules with this card (12/28). The card says "New file", and the file is made only on approval. The app writes the front matter (`status: accepted`). A file with the same name is not overwritten. When the decision replaces an old one, the card shows the old one, and approval changes only its status to `superseded`.
+  - The file name and folder are outside the text box and cannot be changed on the card. "Edit" turns the text box into an input, and "Approve the edited text" writes the edited text. The lines to remove stay visible while editing. "Cancel" returns to the proposed text (12/28).
+  - In "Write a comment", ↑ sends only the comment. The file stays the same, the card closes, and the agent goes on at once. If the user writes a comment and presses Approve or Decline, the comment goes at once with that answer. The agent also gets the text that the user edited. Edited text and an unsent comment stay when the user looks at another screen (12/28).
+- A project's conversation proposes only that project's guidance files and new decisions, and Central proposes only the common rules. A conversation that fixes the app proposes text of the [App docs](#/about/settings/app-docs) with the same card. The card of a locked file says "Locked guidance"; approval writes that one time only, and the lock stays.
 - Project conversations are told to change guidance files only with this card. When an agent opens or edits a guidance file with the note tools, the app refuses and points to the card (12/26).
 - Project conversations cannot change locked guidance, neither with the write tools nor with shell commands. The OS isolation blocks it in isolated conversations, and the command check refuses it in conversations without isolation. A refused agent is told to show the user the new text. New rules and rules that are not locked are not blocked. Guidance that exists but cannot be read counts as locked.
 - Locking or unlocking takes effect at once in conversations without isolation. In the shell of an isolated conversation it takes effect from the next instruction (after background commands finish, if any run).
@@ -100,8 +110,8 @@ mcp: [rules, guide_propose]
 - The user actually uses the Rules page in the user's research.
 - The user checks the rules and decisions that agents read on one page.
 ### Out of scope
-- Decisions and the rule sections of `STATUS.md` are not edited here. To reverse a decision, write a new one.
-- The app does not create, move or delete guidance files.
+- The text of an existing decision and the rule sections of `STATUS.md` are not edited here. To reverse a decision, write a new one.
+- The app does not move or delete guidance files. It creates only the decisions and rules that the user approves on a card.
 ### Stop when
 - Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
@@ -125,3 +135,7 @@ mcp: [rules, guide_propose]
   - Why: guidance does not change unnoticed when the user reads the new text before approving. The user chose this over folding the changed lines behind a button.
   - Revisit when: long changes often make the card cover the conversation.
   - Source: feedback 12/13 19:34, spec 126
+- **New decisions and new rules come on the same card. The user can edit the text on the card before approving it and can send a comment. The file name is outside the text box, and the box holds only the text that changes.** (2026-12-28)
+  - Why: a project's conversation cannot write in `workbench/`, so there was no way to record what the user decided. The user chose this over a labeled box with "Back to the first text".
+  - Revisit when: the user rewrites much of the text on most cards.
+  - Source: feedback 12/28 02:21

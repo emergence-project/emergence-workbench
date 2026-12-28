@@ -23,17 +23,18 @@ was: [project/record-cards]
 ---
 <!-- ko -->
 - 기록 카드는 줄마다 뜻이 하나입니다. 상단줄은 무엇이고 지금 무엇을 할 수 있는지, 본문줄은 무슨 내용인지, 하단줄은 쓴 이 · 시각 · 딸린 것입니다. 오른쪽 기록 패널과 왼쪽 기록 화면이 같은 카드를 씁니다.
-- 카드 겉에는 하면 사용자의 차례가 끝나는 행동만 둡니다. 질문 · 지시는 「답하기」와 끝내기, 할 일은 끝내기이고, 메모는 처리할 것이 없습니다. 그 밖의 행동은 ⋯ 안에 있습니다.
+- 카드 겉에는 하면 사용자의 차례가 끝나는 행동만 둡니다. 질문 · 지시는 「답하기」와 끝내기, 할 일은 끝내기이고, 메모는 처리할 것이 없습니다. 에이전트가 남긴 메모에는 「답하기」가 있고, 물은 것에 답이 오면 끝내기도 있습니다(12/28). 그 밖의 행동은 ⋯ 안에 있습니다.
 - 에이전트가 한 질문도 이름은 「질문」 하나입니다. 누가 물었는지는 쓴 이 · 주황 점 · 본문(가리킨 부분 인용이 앞)으로 갈립니다.
 - 하단줄의 쓴 이는 이렇습니다. 에이전트는 로고와 이름이고, 사용자가 쓴 질문 · 지시는 「나」이고, 메모 · 할 일은 쓴 이를 적지 않습니다. 앱이 저절로 남긴 것은 「앱」이고, 앱이나 MCP를 거치지 않고 파일에 직접 쓴 기록은 빨간 「작성자 없음」입니다.
 - 시각은 오늘 쓴 것이면 시각, 그 전이면 날짜입니다. 상태 글은 「에이전트 대기」와 「답함」입니다. 작은 카드에는 에이전트가 물은 것이면 「내 차례」, 사용자가 물은 것에 답이 왔으면 「답이 왔습니다」가 주황으로 보입니다(12/27).
-- 답은 평소에 접혀 있고, 작은 카드에는 말풍선과 답의 수만 보입니다. 말풍선에 마우스를 올리면 마지막 답의 결론이 보입니다. 카드를 펼치면 답이 카드 상자 아래에 「ㄴ」자 선으로 달리고, 답마다 말풍선 하나입니다.
-- 닫기 전까지 점: 사용자가 쓴 기록에 에이전트의 답이 달리고 그 뒤로 사용자가 답하지도 닫지도 않았으면 그 답 줄 앞에 주황 점이 붙습니다. 읽음을 따로 적지 않아 펼쳐 보기만 해서는 사라지지 않고, 답하거나 끝내면 사라집니다.
+- 답은 평소에 접혀 있고, 작은 카드에는 말풍선과 답의 수만 보입니다. 말풍선에 마우스를 올리면 마지막 답의 결론이 보입니다. 카드를 펼치면 답이 카드 상자 아래에 「ㄴ」자 선으로 달리고, 답마다 말풍선 하나입니다. 앱이 에이전트의 답에 덧붙인 줄(예: 노트를 고치지 않은 까닭)은 그 답의 말풍선 안 맨 아래에 있습니다(12/28).
+- 작은 카드 · 한 줄 기록 · 지우기 전에 묻는 창의 답 수는 사람과 에이전트가 쓴 답만 셉니다. 「작업으로 전환했습니다」처럼 앱이 남긴 줄은 세지 않습니다(12/28).
+- 닫기 전까지 점: 사용자가 쓴 기록이나 사용자가 글을 단 에이전트의 메모에 에이전트의 답이 달리고 그 뒤로 사용자가 답하지도 닫지도 않았으면 그 답 줄 앞에 주황 점이 붙습니다. 읽음을 따로 적지 않아 펼쳐 보기만 해서는 사라지지 않고, 답하거나 끝내면 사라집니다.
 - 이 기록은 사용자의 차례로 셉니다. 목록 맨 위 「사용자가 답할 것」으로 올라가고(할 일에 딸린 사용자의 질문은 오른쪽 기록 패널에서는 그 할 일 아래에서 빠져 위로 올라가고, 넓은 기록 화면에서는 할 일 카드 안에 그대로 있음), 「내 차례 n」 · 레일과 사이드바 기록의 주황 수 · 알림 종의 「답할 것」 · 프로젝트 정보의 내 차례 · 폰의 차례에 듭니다. 노트 본문의 그 자리도 주황으로 칠해집니다.
 - 에이전트가 물은 질문은 상단줄의 차례 점만 씁니다. 에이전트가 노트를 쓰다가 확인을 부탁하면 질문(MCP `record_add`)이 남고, 이것은 사용자의 차례라 기록 줄과 노트 본문의 그 자리가 주황입니다. 「답하기」로 답하면 답함이 됩니다.
 - 고른 글이 붙은 진행 중 기록은 노트 본문에 하이라이트로 늘 칠해지고, 완료하면 칠이 사라집니다. 기록을 고르면 그 칠에 테두리가 둘러집니다.
 - 기록이 달린 곳의 이름(이 프로젝트 · 노트 · 주제)을 누르면 그 화면으로 갑니다.
-- 펼친 질문 · 할 일의 맨 아래에는 입력란이 늘 있습니다. 더 묻거나 덧붙이면 다시 에이전트 차례가 됩니다. 적던 답이 있는 카드는 다른 화면에 다녀와도 펼쳐져 있습니다.
+- 펼친 질문 · 할 일과 에이전트가 남긴 메모의 맨 아래에는 입력란이 늘 있고, 답처럼 「ㄴ」자 선으로 달립니다. 답이 길어 끝이 보이지 않는 동안에는 입력란이 목록 아래쪽에 붙어 보입니다(12/28). 보내면 카드의 차례가 바뀌어 자리를 옮겨도 방금 쓴 댓글이 보입니다. 더 묻거나 덧붙이면 다시 에이전트 차례가 됩니다. 적던 답이 있는 카드는 다른 화면에 다녀와도 펼쳐져 있습니다.
 - 사용자가 쓴 질문 · 지시에 아직 답이 없으면 답하기 대신 「수정」으로 글을 고칩니다. 고치는 중에는 종류(메모 · 할 일 · 질문)도 바꿀 수 있고, 다른 곳에서 같은 기록을 고쳤으면 충돌 안내가 나옵니다.
 - 「종류 바꾸기」는 글은 두고 종류만 바꿉니다. 사용자가 쓰고 아직 답이 없는 기록만 바꿀 수 있고, 「분류 전」 기록은 종류를 고르면 분류가 끝납니다.
 - 고치는 중에 인용을 떼거나 그림 · 파일을 붙이고 떼는 것은 아직 없습니다. 기록 파일에 붙인 것을 적는 자리가 없습니다.
@@ -72,17 +73,18 @@ was: [project/record-cards]
 
 <!-- en -->
 - Each row of a record card has one meaning. The top row says what it is and what the user can do now, the body says what it contains, and the bottom row says who wrote it, when, and what hangs off it. The right Records panel and the left Records screen use the same card.
-- The card shows only the actions that end the user's turn. A question or an instruction has "Reply" and Finish, a to-do has Finish, and a memo has nothing to process. Other actions are inside ⋯.
+- The card shows only the actions that end the user's turn. A question or an instruction has "Reply" and Finish, a to-do has Finish, and a memo has nothing to process. A memo that an agent left has "Reply", and also Finish once an answer came to what the user asked there (12/28). Other actions are inside ⋯.
 - A question an agent asked is also labelled "Question". Who asked shows in the author, the orange dot and the body (the quoted part comes first).
 - The author on the bottom row works like this. An agent gets its logo and name, the user's own questions and instructions get "Me", and memos and to-dos name no one. Records the app left by itself say "App". A record written straight into the file, not through the app or MCP, shows a red "No author".
 - The time is the time for today and the date before today. The status words are "Waiting for agent" and "Answered". A small card shows "Your turn" in orange when an agent asked, and "Answer in" when an answer came to what the user asked (12/27).
-- Answers are folded by default, and the small card shows only a speech bubble with the number of answers. Hovering the bubble shows the conclusion of the last answer. When the card is open, the answers hang under the card on a connector line, one bubble for each answer.
-- A dot until the user closes it: when a record the user wrote has an agent's answer and after it the user has neither replied nor closed the record, an orange dot sits before that answer line. Nothing records reading, so unfolding alone does not clear it. Replying or finishing clears it.
+- Answers are folded by default, and the small card shows only a speech bubble with the number of answers. Hovering the bubble shows the conclusion of the last answer. When the card is open, the answers hang under the card on a connector line, one bubble for each answer. A line that the app adds to an agent's answer (for example, why the note was not changed) is at the bottom of that answer's bubble (12/28).
+- The number of answers on a small card, on a one-line record and in the delete question counts only what people and agents wrote. Lines the app left, such as the note that a record was turned into a task, do not count (12/28).
+- A dot until the user closes it: when a record the user wrote, or an agent's memo the user wrote under, has an agent's answer and after it the user has neither replied nor closed the record, an orange dot sits before that answer line. Nothing records reading, so unfolding alone does not clear it. Replying or finishing clears it.
 - Such a record counts as the user's turn. It rises to "what the user must answer" at the top of the list (in the right Records panel the user's question under a to-do leaves that to-do and rises too; on the wide Records screen it stays inside the to-do card), and it counts in "Your turn n", the orange numbers on the rail and the sidebar's Records, "To answer" in the bell, Your turn in project info and the phone's turns. Its place in the note is painted orange too.
 - A question an agent asked uses only the turn dot on the top row. When an agent writing a note wants the user to check something, it leaves a question (MCP `record_add`). That is the user's turn, so the record row and its place in the note body are orange. Answer with "Reply" and it becomes answered.
 - An open record with selected text keeps that text painted in the note like a highlighter. The paint goes when the record is done. Choosing the record outlines the paint.
 - Click the name of the place a record is attached to (this project, a note, a topic) to go to that screen.
-- An open question or to-do always has an input at the bottom. Asking more or adding to it makes it the agent's turn again. A card with a draft stays open when the user comes back from another screen.
+- An open question, to-do or memo that an agent left always has an input at the bottom, joined to the card by the same line as the answers. While the end of a long answer is out of view, the input stays visible at the bottom of the list (12/28). After sending, the new comment is in view even when the card moves in the list. Asking more or adding to it makes it the agent's turn again. A card with a draft stays open when the user comes back from another screen.
 - While the user's own question or instruction has no answer yet, change its text with "Edit" instead of replying. While the user edits, the user can also change the kind (memo · to-do · question). If the same record was changed elsewhere, a conflict notice appears.
 - "Change kind" keeps the text and changes only the kind. It works only on records the user wrote that have no answer yet. Picking a kind for an "Unsorted" record sorts it.
 - Detaching the quote and attaching or removing pictures and files while the user edits are not there yet. The record file has no place for attachments.

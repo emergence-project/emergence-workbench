@@ -1,11 +1,11 @@
 // 보고서를 작업 명세로 (12/2 PR1b, 시안 feedback-redesign 3절): 완료 조건 · 범위 · 정한 것 · 작업 정보 줄, 고치기, 새 판 알림, 옛 양식. FeedbackReport.tsx가 길어 나눴다 (순수 계산은 feedbackSpec.ts)
-import { centralConfirmation, doneLineChecked, doneLineMark, feedbackRests, lineApproved, partlyDone } from '@rw/core'
+import { centralConfirmation, doneLineChecked, doneLineMark, feedbackRests, lineApproved, partlyDone, userChecks } from '@rw/core'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { FeedbackItem } from './api'
 import type { ChatRow } from './api/agentChats'
 import { confirmName, sayName, whenOf } from './FeedbackConversation'
 import { SinceReport } from './FeedbackSince'
-import { approvePartName } from './feedbackRowState'
+import { approvePartName, userCheckName } from './feedbackRowState'
 import { type EditField, type ReportDraft, type ReportView } from './feedbackSpec'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -67,7 +67,8 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
     setFocus(-1)
   }, [focus])
   const said = decisions(e)
-  const part = !!partlyDone(e)
+  // 아직 닫을 수 없거나 볼 것이 남은 반영: 줄마다 어디까지인지(승인함 · 남음) 보인다
+  const part = !!partlyDone(e) || userChecks(e).length > 0
   const ed = draft
   const setDone = (done: string[], at = -1) => { if (ed) { setDraft({ ...ed, done }); setFocus(at) } }
   return <>
@@ -93,7 +94,8 @@ export function SpecRows({ e, view, draft, setDraft, conflicts }: { e: FeedbackI
               return <li key={i} className={`fbp-done-line${ok ? ' ok' : ''}`}>
                 <span className="fbp-done-box" aria-label={ok ? why[ok] : t('아직', 'Not yet')}>{ok ? '✓' : '☐'}</span>
                 <span className="fbp-done-text"><LinkText text={d.text} /></span>
-                {d.app ? <span className="fbp-done-at" title={t('지금 앱에 들어가 앱에서 확인한 시각', 'When it was checked in the app that contains the fix')}>{whenOf(d.app)}</span>
+                {d.app && !d.user ? <span className="fbp-done-at" title={t('지금 앱에 들어가 앱에서 확인한 시각', 'When it was checked in the app that contains the fix')}>{whenOf(d.app)}</span>
+                  : d.user ?<span className="fbp-done-pr" title={t('에이전트가 확인할 수 없어 내가 앱에서 볼 조건입니다. 이 피드백을 닫으면 확인한 것이 됩니다', 'The agent cannot check this one, so you check it in the app. Closing this feedback counts as your check')}>{userCheckName()}</span>
                   : part && mark === 'approved' ? <span className="fbp-done-pr" title={t('이 조건은 승인했습니다', 'You approved this condition')}>{why.approved}</span>
                   : part && mark === 'none' ? <span className="fbp-done-pr" title={t('아직 하지 않은 조건입니다', 'This condition is not done yet')}>{t('남음', 'Left')}</span>
                   : d.pr && <span className="fbp-done-pr" title={ok === 'shipped' ? why.shipped : t('PR의 시험에서 통과했습니다. 변경사항이 앱에 들어가면 ✓가 붙습니다', 'Passed in the pull request. It gets a ✓ once the fix is in the app')}>{t('PR에서 통과', 'Passed in PR')}</span>}

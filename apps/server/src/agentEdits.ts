@@ -15,12 +15,12 @@ import { guideNotNote } from './guideLocks.js'
 import { t } from './i18n.js'
 import { listNotes, type NoteRow } from './noteList.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
-import { canonicalNoteFile, claimLinks, CONCEPT_TEMPLATE, noteRecordTarget, refKey, sameNoteFile } from '@rw/core'
+import { canonicalNoteFile, claimLinks, conceptFileOf, conceptRecordTarget, CONCEPT_TEMPLATE, LIBRARY_RID, noteRecordTarget, refKey, sameNoteFile } from '@rw/core'
 import { addsOnly, holdHumanEdits, replaces, talkOn, type Suggestion } from './agentSuggest.js'
 import { assertUnlocked } from './docs.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 import { validateSubjects } from './subjects.js'
-import { infoSection, splitBlocks, type Hunk, withSections, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
+import { fillBlank, infoSection, splitBlocks, type Hunk, withSections, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 
 // 응답 모양은 API 계약(@rw/core/contract/agentEdits)에 있다
 export type { EditTarget, EditAttempt } from '@rw/core/contract/agentEdits'
@@ -150,7 +150,14 @@ export interface WriteResult { ok: true; hash: string; changes: number; suggeste
 export function applyEdits(text: string, edits: WriteRequest['edits']): string {
   let out = text
   edits.forEach((e, k) => {
-    if (typeof e?.old !== 'string' || typeof e?.new !== 'string' || !e.old) throw new WorkbenchError(400, t(`edits[${k}]: old와 new가 필요함`, `edits[${k}]: old and new are required`))
+    if (typeof e?.old !== 'string' || typeof e?.new !== 'string') throw new WorkbenchError(400, t(`edits[${k}]: old와 new가 필요함`, `edits[${k}]: old and new are required`))
+    if (!e.old) {
+      // 빈 old는 처음부터 본문이 빈 노트를 채울 때만 (한 번 채우면 본문이 있으므로 둘째는 거절된다)
+      const filled = e.new.trim() && fillBlank(text, e.new) !== null ? fillBlank(out, e.new) : null
+      if (filled === null) throw new WorkbenchError(400, t(`edits[${k}]: 빈 old는 본문이 빈 노트에 글을 넣을 때 하나만 쓸 수 있음. 본문이 있으면 바꿀 글을 old에 적으세요`, `edits[${k}]: an empty old is allowed only once, to put text into a note whose body is empty. Otherwise put the text to replace in old`))
+      out = filled
+      return
+    }
     const at = out.indexOf(e.old)
     if (at < 0) throw new WorkbenchError(400, t(`edits[${k}]: 바꿀 글이 지금 글에 없음`, `edits[${k}]: old text is not in the current text`))
     if (out.indexOf(e.old, at + 1) >= 0) throw new WorkbenchError(400, t(`edits[${k}]: 바꿀 글이 여러 곳에 있음. 앞뒤 글을 더 넣어 한 곳만 가리키세요`, `edits[${k}]: old text appears more than once. Include more surrounding text`))
@@ -226,15 +233,17 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
       const same = (x: Suggestion) => { const a = parseInfo(x.before), b = parseInfo(x.after); return x.key === key && !!a && !!b && changedFields(a, b).includes(h.field) }
       const was = (d.suggestions ?? []).find(same)
       d.suggestions = [...(d.suggestions ?? []).filter((x) => !same(x)),
-        { id: was?.id ?? `${Date.now().toString(36)}-i${k}`, key, target: req.target, title: st.title, before: at, after: infoText({ ...plan.write, [h.field]: h.values }), section: infoSection(), ...(infoReason && { reason: infoReason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }), ...talkOn(was, { reason: infoReason, by: req.agent, at: now }) }]
+        { id: was?.id ?? `${Date.now().toString(36)}-i${k}`, key, target: req.target, title: st.title, before: at, after: infoText({ ...plan.write, [h.field]: h.values }), section: infoSection(), ...(infoReason && { reason: infoReason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }), ...talkOn(was, { reason: infoReason, by: req.agent, chat: req.chat, at: now }) }]
     }
   })
   // git이 사람 것으로 본 문단에서도 수정 검토가 기다리는 에이전트 문단은 뺀다: 커밋하지 않은 고침이 있는 파일에서 에이전트가 자기 글을 다시 고치는 것까지 제안이 되지 않게 (12/1)
   const agentOwn = req.mine ? pendingAgentBlocks(st.text, before) : undefined
   const mine = req.mine === null ? unknownOwnerBlocks(st.text, before) : req.mine && agentOwn?.size ? new Set([...req.mine].filter((b) => !agentOwn.has(b))) : req.mine
   const forced = req.edits.some((e) => e.hold) ? heldBlocks(body, req.edits) : new Set<string>()
-  const hold = settled ? holdHumanEdits(st.text, next, null)
-    : mine?.size || forced?.size !== 0 ? holdHumanEdits(st.text, next, forced && new Set([...(mine ?? []), ...forced])) : null
+  /** 견줄 앞의 글. 공백뿐인 본문은 빈 본문으로 본다: 빈 조각을 지운 곳이 검토에 따로 나오지 않게 */
+  const from = body.trim() ? st.text : head
+  const hold = settled || forced === null ? holdHumanEdits(st.text, next, null)
+    : mine?.size || forced.size ? holdHumanEdits(from, next, new Set([...(mine ?? []), ...forced])) : null
   if (hold?.held.length) {
     next = hold.applied
     // 카드의 이유: 바꾸기 전 글과 바꾼 글이 모두 맞는 고침, 없으면(앞 고침이 만든 글을 다시 고침) 바꾼 글만 맞는 고침. 빈 글(지움)은 어느 글에나 들어 있으므로 바꾼 글만으로는 견주지 않는다
@@ -254,7 +263,7 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
       const stamp = Date.now().toString(36), used = new Set(kept.map((x) => x.id))
       const newId = (k: number) => { let id = `${stamp}-${k}`; for (let n = 1; used.has(id); n++) id = `${stamp}-${k}-${n}`; return id }
       d.suggestions = [...kept,
-        ...hold.held.map((h, k) => { const reason = reasonOf(h), old = was.find((x) => x.before === h.before); return { ...talkOn(old, { reason, by: req.agent, at: now }), id: old?.id ?? newId(k), key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
+        ...hold.held.map((h, k) => { const reason = reasonOf(h), old = was.find((x) => x.before === h.before); return { ...talkOn(old, { reason, by: req.agent, chat: req.chat, at: now }), id: old?.id ?? newId(k), key, target: req.target, title: st.title, before: h.before, after: h.after, ...(h.section && { section: h.section }), ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) } })]
     })
   }
   const heldCount = (hold?.held.length ?? 0) + (plan?.held.length ?? 0)
@@ -266,7 +275,7 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
   const reasons = req.edits.filter((e) => typeof e.reason === 'string' && e.reason.trim() && e.new.trim())
     .map((e) => ({ text: e.new.trim(), reason: e.reason!.replace(/\s+/g, ' ').trim().slice(0, 300), ...(req.agent && { by: req.agent }), at: now }))
   if (plan && infoReason && infoText(plan.write) !== head.trim()) reasons.push({ text: infoText(plan.write), reason: infoReason, ...(req.agent && { by: req.agent }), at: now })
-  const changes = keepForReview(store, { key, target: req.target, title: st.title, before: st.text, after: next, now, agent: req.agent, summary: req.summary, reasons, source: { chat: req.chat, turn: req.turn } })
+  const changes = keepForReview(store, { key, target: req.target, title: st.title, before: from, after: next, now, agent: req.agent, summary: req.summary, reasons, source: { chat: req.chat, turn: req.turn } })
   return { ok: true, hash, changes, ...suggested() }
 }
 
@@ -274,7 +283,7 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
 function heldBlocks(body: string, edits: WriteRequest['edits']): Set<string> | null {
   const out = new Set<string>()
   for (const e of edits) {
-    if (!e.hold) continue
+    if (!e.hold || !e.old) continue // 빈 본문을 채우는 글(빈 old)은 건드리는 문단이 없다
     let next: string
     try { next = applyEdits(body, [e]) } catch { return null }
     for (const h of diffBlocks(splitBlocks(body), splitBlocks(next))) out.add(h.base || h.current)
@@ -408,8 +417,11 @@ export interface ReviewView {
   notes: string[]
   hunks: Hunk[]
   bundles: EditBundle[]
-  record?: { target: string; title: string; source: string }
+  record?: RecordPlace
 }
+
+/** 노트의 기록이 있는 곳: rid의 comments/<target>.md. 개념노트면 rid는 LIBRARY_RID */
+export interface RecordPlace { rid: string; target: string; title: string; source: string }
 
 /** 검토 화면: 기준판과 지금 글의 다른 곳. 다른 곳이 없으면(바깥에서 되돌림 등) 검토를 닫고 null */
 export function reviewOf(io: TargetIo, store: AgentEditStore, key: string): ReviewView | null {
@@ -426,7 +438,7 @@ export function reviewOf(io: TargetIo, store: AgentEditStore, key: string): Revi
   const [baseBlocks, curBlocks] = [splitBlocks(p.base), splitBlocks(st.text)]
   const hunks = diffBlocks(baseBlocks, curBlocks)
   if (!hunks.length) { store.update((d) => { d.pending = d.pending.filter((x) => x.key !== key) }); return null }
-  const record = recordOf(io, p.target)
+  const record = recordOf(io, p.target, st.title)
   return { key, target: p.target, title: st.title, hash: st.hash, since: p.since, updated: p.updated, agents: agentsOf(p), notes: p.notes, hunks: withReasons(withContext(withSections(hunks, baseBlocks, curBlocks), curBlocks), p.reasons), bundles: bundlesOf(p, hunks), ...(record && { record }) }
 }
 
@@ -440,14 +452,14 @@ export function withReasons(hunks: Hunk[], reasons: PendingEdit['reasons']): Hun
   })
 }
 
-/** 노트의 기록 대상 (바뀐 곳에서 묻기). 개념노트와 기록을 붙이지 않는 노트(main.tex 등)는 없음 */
-export function recordOf(io: TargetIo, t0: EditTarget): { target: string; title: string; source: string } | undefined {
-  if (t0.kind !== 'note') return undefined
+/** 바뀐 곳과 제안에 붙는 기록 자리: 개념노트는 라이브러리의 concept-<id>, 노트는 그 프로젝트의 노트 기록. 기록을 붙이지 않는 노트(main.tex 등)는 없음 */
+export function recordOf(io: TargetIo, t0: EditTarget, title: string): RecordPlace | undefined {
+  if (t0.kind === 'concept') return { rid: LIBRARY_RID, target: conceptRecordTarget(t0.id), title: `개념노트 ${title}`, source: conceptFileOf(t0.id) }
   let row: ReturnType<typeof noteRow>
   try { row = noteRow(io, t0) } catch { return undefined }
   const target = noteRecordTarget(row)
   if (!target) return undefined
-  return { target, title: `노트 ${row.title}`, source: row.file }
+  return { rid: t0.rid, target, title: `노트 ${row.title}`, source: row.file }
 }
 
 export type DecideRequest = DecideBody

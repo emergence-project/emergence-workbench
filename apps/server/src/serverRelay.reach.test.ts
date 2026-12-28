@@ -2,14 +2,18 @@
 // 읽기만 한 번 더 묻고, 닿지 못함과 서버의 오류 답을 가르고, 까닭을 주소 없이 앱 이력에 남긴다
 import fs from 'node:fs'
 import http from 'node:http'
+import https from 'node:https'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { normalizeAgentSettings } from '@rw/core'
 import { buildApp } from './app.js'
 import { AppHistory, setAppHistory } from './appHistory.js'
 import { writeServerConfig, type ServerConfig } from './deviceServer.js'
-import { ServerRefused, ServerUnreachable, askServer, failedHow } from './serverRelay.js'
+import { freshFetch } from './freshFetch.js'
+import { ServerRefused, ServerUnreachable, askServer, failedHow, readServerSettings } from './serverRelay.js'
+import { passedPassword } from './testPassword.js'
 
 const HOST = 'studio.example.ts.net'
 const cfg: ServerConfig = { machine: 'studio', url: `https://${HOST}`, secret: 'device-secret', at: '2026-12-28T00:00:00.000Z' }
@@ -40,36 +44,78 @@ function answers(...list: (Response | Error)[]): { fetch: typeof fetch; methods:
 }
 const refused = () => new TypeError('fetch failed', { cause: Object.assign(new Error(`connect ECONNREFUSED ${HOST}:443`), { code: 'ECONNREFUSED' }) })
 
+/** 받은 것을 그대로 답하는 서버. 앞서 fetch가 남겨 둔 연결은 끊지 않고 버리기만 한다: 잠든 노트북의 연결과 같다 */
+async function withDeadLinks(run: (url: string) => Promise<void>): Promise<void> {
+  const back = http.createServer((req, res) => {
+    const parts: Buffer[] = []
+    req.on('data', (d: Buffer) => parts.push(d))
+    req.on('end', () => {
+      const body = Buffer.concat(parts)
+      res.setHeader('content-type', 'application/json')
+      res.end(JSON.stringify({ method: req.method, key: req.headers['x-rw-device-key'], body: body.toString('utf8'), hex: body.toString('hex') }))
+    })
+  })
+  await listen(back)
+  const links: { dead: boolean }[] = []
+  const open = new Set<net.Socket>()
+  const front = net.createServer((c) => {
+    const link = { dead: false }
+    links.push(link)
+    const up = net.connect(portOf(back), '127.0.0.1')
+    for (const s of [c, up]) { open.add(s); s.on('error', () => undefined) }
+    c.on('data', (d) => { if (!link.dead) up.write(d) })
+    up.on('data', (d) => { if (!link.dead) c.write(d) })
+    c.on('close', () => up.destroy())
+  })
+  await listen(front)
+  const url = `http://127.0.0.1:${portOf(front)}`
+  try {
+    await Promise.all([1, 2, 3].map(async () => (await fetch(url)).text()))
+    for (const l of links) l.dead = true
+    await run(url)
+  } finally {
+    for (const s of open) s.destroy()
+    front.close()
+    back.close()
+  }
+}
+
 describe('서버에 묻기', () => {
   it('남아 있던 연결이 모두 죽었어도 새 연결로 물어 바로 답을 받는다', async () => {
-    const back = http.createServer((req, res) => { let b = ''; req.on('data', (d) => { b += String(d) }); req.on('end', () => res.end(JSON.stringify({ method: req.method, key: req.headers['x-rw-device-key'], body: b }))) })
-    await listen(back)
-    // 앞의 연결은 끊지 않고 버리기만 한다: 잠든 노트북의 연결과 같다
-    const links: { dead: boolean }[] = []
-    const open = new Set<net.Socket>()
-    const front = net.createServer((c) => {
-      const link = { dead: false }
-      links.push(link)
-      const up = net.connect(portOf(back), '127.0.0.1')
-      for (const s of [c, up]) { open.add(s); s.on('error', () => undefined) }
-      c.on('data', (d) => { if (!link.dead) up.write(d) })
-      up.on('data', (d) => { if (!link.dead) c.write(d) })
-      c.on('close', () => up.destroy())
-    })
-    await listen(front)
-    const here = { ...cfg, url: `http://127.0.0.1:${portOf(front)}` }
-    try {
-      await Promise.all([1, 2, 3].map(async () => (await fetch(here.url)).text()))
-      for (const l of links) l.dead = true
+    await withDeadLinks(async (url) => {
+      const here = { ...cfg, url }
       const t = Date.now()
-      expect(await askServer(here, '/x')).toEqual({ method: 'GET', key: 'device-secret', body: '' })
+      expect(await askServer(here, '/x')).toMatchObject({ method: 'GET', key: 'device-secret', body: '' })
       expect(await askServer(here, '/x', { method: 'PUT', body: { a: '가' } })).toMatchObject({ method: 'PUT', body: '{"a":"가"}' })
+      expect((await readServerSettings(here, normalizeAgentSettings({}))).raw).toMatchObject({ method: 'GET' })
       expect(Date.now() - t).toBeLessThan(4_000)
-    } finally {
-      for (const s of open) s.destroy()
-      front.close()
-      back.close()
-    }
+    })
+  })
+
+  it('대화를 넘기는 요청 · 올리는 파일 · 기기 알림도 죽은 연결을 다시 쓰지 않는다', async () => {
+    await withDeadLinks(async (url) => {
+      const backup = path.join(dir, 'backup')
+      writeServerConfig(backup, { machine: 'studio', url: cfg.url })
+      // server.yaml은 https 주소만 받는다: 시험 서버의 주소로 바꿔 보낸다. 연결을 여는 것은 앱이 쓰는 freshFetch 그대로다
+      const real = https.request
+      const spy = vi.spyOn(https, 'request').mockImplementation(((u: URL, o: http.RequestOptions, cb: (r: http.IncomingMessage) => void) =>
+        http.request(new URL(u.pathname + u.search, url), o, cb)) as typeof real)
+      const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, chatPlace: { socket: () => ({ on: () => {}, close: () => {} }) } })
+      try {
+        const t = Date.now()
+        expect((await app.inject({ method: 'GET', url: '/api/agent-chats/s1' })).json()).toMatchObject({ method: 'GET' })
+        expect((await app.inject({ method: 'POST', url: '/api/agent-central/messages', payload: { text: '안녕' } })).json()).toMatchObject({ method: 'POST', body: '{"text":"안녕"}' })
+        const file = Buffer.from([0x25, 0x50, 0x00, 0xff, 0xfe])
+        expect((await app.inject({ method: 'PUT', url: '/api/agent-chats/files?name=a.pdf&chat=s1', headers: { 'content-type': 'application/octet-stream' }, payload: file })).json()).toMatchObject({ method: 'PUT', hex: file.toString('hex') })
+        expect((await app.inject({ method: 'DELETE', url: '/api/devices/laptop/logout' })).statusCode).toBe(200)
+        expect(spy).toHaveBeenCalledTimes(4)
+        expect(Date.now() - t).toBeLessThan(8_000)
+      } finally { spy.mockRestore(); await app.close() }
+    })
+  })
+
+  it('보낼 수 없는 몸은 빈 채로 보내지 않고 거절한다', async () => {
+    await expect(freshFetch('http://127.0.0.1:9/', { method: 'POST', body: new URLSearchParams({ a: '1' }) })).rejects.toThrow('only text or bytes')
   })
 
   it('닿지 못한 읽기는 한 번만 더 묻고, 바꾸는 요청은 되풀이하지 않는다', async () => {

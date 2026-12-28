@@ -12,6 +12,7 @@ import { specLinkOf, withSpecLine, type SpecLink } from '@rw/core/contract/agent
 import { dropClone, isClone, makeClone, sweepHalves } from './appClone.js'
 import { isOurs, markPushed } from './appWorktreeRewind.js'
 import type { Gh } from './appWorktreeTidy.js'
+import { orRest, prView } from './ghRest.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
 import { withRepoLock } from './repoLock.js'
@@ -171,7 +172,7 @@ const Ready = z.object({ headRefOid: z.string(), isDraft: z.boolean(), changedFi
  * 돌려주는 것 = 여기서 초안을 풀었나
  */
 export async function readyToMerge(gh: Gh, root: string, dir: string, number: number, head: string): Promise<boolean> {
-  const v = Ready.parse(JSON.parse(await gh(root, ['pr', 'view', String(number), '--json', 'headRefOid,isDraft,isCrossRepository,changedFiles'])))
+  const v = Ready.parse(await prView(gh, root, number, 'headRefOid,isDraft,isCrossRepository,changedFiles'))
   if (v.headRefOid !== head) throw new WorkbenchError(409, t(`확인하는 사이에 PR이 바뀌어 합치지 않았습니다 (#${number}). 다시 부르세요`, `The pull request changed while it was being checked, so it was not merged (#${number}). Call again`))
   const r = takenRecord(dir)
   if (r?.taken && !(await isOurs(dir, r.branch, head))) throw new WorkbenchError(409, t(`PR #${number}의 끝 커밋(${head.slice(0, 8)})이 이 작업 폴더에서 확인한 커밋이 아니라 합치지 않았습니다. 이 폴더에만 있는 커밋은 app_submit으로 올리세요. 다른 곳에서 올린 커밋이면 git fetch origin ${r.branch} 뒤 git merge FETCH_HEAD로 가져와, 바뀐 코드를 읽고 시험한 다음 다시 부르세요`, `The last commit of pull request #${number} (${head.slice(0, 8)}) is not the one checked in this work folder, so it was not merged. If this folder has commits of its own, push them with app_submit. If the commit was pushed elsewhere, bring it with git fetch origin ${r.branch} and git merge FETCH_HEAD, read and test the change, and call again`))
@@ -179,7 +180,8 @@ export async function readyToMerge(gh: Gh, root: string, dir: string, number: nu
   if (!v.changedFiles) throw new WorkbenchError(409, t(`바뀐 파일이 없는 PR은 합치지 않습니다 (#${number})`, `A pull request with no changed files is not merged (#${number})`))
   if (!v.isDraft) return false
   if (r?.pr !== number) throw new WorkbenchError(409, t(`초안 PR이라 합치지 않았습니다 (#${number}). GitHub에서 초안을 푼 뒤 다시 부르세요`, `This pull request is a draft, so it was not merged (#${number}). Mark it ready on GitHub and call again`))
-  await gh(root, ['pr', 'ready', String(number)])
+  // 초안을 푸는 것은 GraphQL에만 있다: 한도가 찼으면 풀리는 때를 알린다
+  await orRest(gh, root, () => gh(root, ['pr', 'ready', String(number)]))
   return true
 }
 

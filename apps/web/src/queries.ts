@@ -19,6 +19,9 @@ export const queryClient = new QueryClient({
 export const qk = {
   researches: ['researches'] as const,
   library: ['library'] as const,
+  /** 라이브러리 맨 위의 운영 문서: 목록과 글 하나 */
+  libraryDocs: ['library', 'docs'] as const,
+  libraryDoc: (file: string) => ['library', 'docs', file] as const,
   project: (rid: string) => ['project', rid] as const,
   summary: (rid: string) => ['project', rid, 'summary'] as const,
   notes: (rid: string) => ['project', rid, 'notes'] as const,
@@ -84,8 +87,12 @@ export const qk = {
   noteTrash: (rid: string) => ['project', rid, 'notes', 'trash'] as const,
   /** 에이전트 고침 검토 목록. scope = 프로젝트 id 또는 library */
   agentEdits: (scope: string) => ['agent-edits', scope] as const,
+  /** 노트를 만든 대화와 댓글로 연 대화 (댓글의 처음 받을 대화) */
+  noteChats: (scope: string, key: string) => ['agent-edits', scope, 'note-chats', key] as const,
   /** 노트 하나의 검토 (오른쪽 「수정 검토」 칸과 본문): 목록 키 아래라 목록과 함께 다시 받는다 */
   agentEditReview: (scope: string, key: string) => ['agent-edits', scope, 'review', key] as const,
+  /** 검토하는 노트의 본문 (왼쪽 「수정 검토」 화면이 문단을 떼어 보인다): 목록 키 아래라 정하거나 노트가 바뀌면 함께 다시 받는다 */
+  agentEditText: (scope: string, key: string) => ['agent-edits', scope, 'text', key] as const,
   /** 바뀐 곳에서 주고받은 말이 든 노트 기록: 기록 키 아래라 기록이 바뀌면 함께 다시 받는다 */
   editTalk: (rid: string, target: string) => ['project', rid, 'records', 'edit-talk', target] as const,
   /** 문제와 시도 나무 (workbench/problems/). 문제 하나는 그 아래 키 */

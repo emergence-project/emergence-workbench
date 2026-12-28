@@ -55,6 +55,24 @@
   clean: Please make the width of the contents column adjustable.
   understood: Drag the border between the sidebar and the body to change the width of the contents column.
   note: Dragging the right border of the sidebar changes its width.
+2026-10-04 10:50 작업 화면 › 머리줄: # "I check" (12/28): only a line the user checks is left, so it is Check result and can be closed
+  state: 반영
+  commit: "#105"
+  area: Workspace
+  kind: 수정
+  clean: Long file names are cut off in the header row.
+  understood: Shorten long file names in the middle so the start and the extension show.
+  cause: The name was cut at the end.
+  note: 수정 완료 (#105). Long names are shortened in the middle.
+  done_when:
+    - { text: The start and the extension of a long name show., pr: true }
+    - { text: Short names stay as they are., pr: true }
+    - { text: It looks the same in the installed Mac app window., user: true }
+  scope:
+    change: [The file name in the header row]
+    keep: [File names in the sidebar]
+  handled_at: 2026-10-04T11:05
+  by: claude
 2026-10-04 11:40 작업 화면 › 머리줄 › 컴파일:
   state: 답변
   area: Workspace

@@ -10,6 +10,7 @@
  */
 import path from 'node:path'
 import { z } from 'zod'
+import { prView } from './ghRest.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -30,6 +31,10 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
   { key: 'judge', ko: '권한 · 명령 판정', en: 'permission and command judging',
     paths: ['packages/core/src/chat-*.ts', 'apps/server/src/agentPolicy.ts', 'apps/server/src/critical.ts', 'apps/server/src/agentLoopback.ts', 'apps/server/src/agentSandbox.ts'] },
   { key: 'delete', ko: '파일이나 브랜치를 저절로 지우는 코드', en: 'code that deletes files or branches by itself', paths: ['agentTidy.ts', 'appWorktreeTidy.ts'], also: 'and new code that does so' },
+  // 저장 공간 정리 (명세 93, 12/26 독립 검토): 빠져 있으면 지울 것을 넓히거나 사용자만 누르는 문을 푸는 PR이 저절로 합쳐진다
+  { key: 'tidy', ko: '저장 공간을 정리하며 파일을 지우는 코드 · 그 시험', en: 'code that deletes files when storage is tidied, and its tests', extra: true,
+    paths: ['apps/server/src/storageUnits.ts', 'apps/server/src/storageTidy.ts', 'apps/server/src/appTrash.ts', 'apps/server/src/wipe.ts', 'apps/server/src/realBelow.ts', 'apps/server/src/inUse.ts', 'apps/server/src/chatShelf.ts', 'apps/server/src/routes/storage.ts',
+      'apps/server/src/storageTidy.test.ts', 'apps/server/src/appTrash.test.ts', 'apps/server/src/storageTidyRemake.test.ts', 'apps/server/src/storageTidyCheck.test.ts', 'apps/server/src/chatShelf.test.ts'] },
   { key: 'sync', ko: '두 컴퓨터의 파일을 합치는 코드', en: 'code that merges files between two computers', paths: ['feedbackMerge.ts', 'gitsync.ts', 'gitSyncState.ts'] },
   { key: 'secret', ko: '비밀값', en: 'secrets', paths: ['secretStore.ts'] },
   // 로그인 · 키 · 돈이 드는 계정을 바꾸는 일의 문 (명세 140): 비밀번호 저장과 확인, 묻는 일의 표, 정하기 · 잊었을 때의 라우트와 그 시험
@@ -46,6 +51,8 @@ export const HIGH_RISK_AREAS: readonly RiskArea[] = [
   { key: 'gate', ko: '합치기 관문과 관문을 거는 곳 · 그 시험', en: 'the merge gate, the code that applies it, and its tests', extra: true,
     paths: ['apps/server/src/highRisk.ts', 'apps/server/src/appWorktree.ts', 'apps/server/src/appLocalChecks.ts', 'apps/server/src/agentChatsRun.ts', 'apps/server/src/agentCentralReview.ts', 'apps/server/src/agentFeedbackTick.ts',
       'apps/server/src/highRisk.test.ts', 'apps/server/src/agentRiskMerge.test.ts', 'apps/server/src/appTake.ts', 'apps/server/src/appTake.test.ts',
+      // 관문이 읽는 끝 커밋과 합치는 호출 (12/28): 한도가 찼을 때의 길이 느슨해지면 허락하지 않은 커밋이 합쳐진다
+      'apps/server/src/ghRest.ts', 'apps/server/src/ghRest.test.ts',
       // 카드 없이 합쳐도 되는지 판단하는 코드와, 그 근거인 검토의 모델을 고르는 코드 (12/26): 빠져 있으면 조건을 푸는 PR이 저절로 합쳐진다
       'apps/server/src/specMerge.ts', 'apps/server/src/specMerge.test.ts', 'apps/server/src/reviewerModel.ts', 'apps/server/src/reviewerModel.test.ts',
       // 사용자가 허락한 PR만 닫는 코드 (12/27): 허락한 번호와 커밋을 견주는 곳이 느슨해지면 묻지 않은 PR이 닫힌다
@@ -119,7 +126,7 @@ export const highRiskFiles = (files: readonly string[], areas: readonly RiskArea
 export interface MergeRisk { number: number; head: string; files: string[]; unread?: true }
 
 type Gh = (dir: string, args: string[]) => Promise<string>
-/** gh pr view --json title,headRefOid,changedFiles (모양이 다르면 던진다: 합치지 않는다) */
+/** gh pr view --json title,headRefOid,changedFiles (모양이 다르면 던진다: 합치지 않는다). GraphQL 한도가 찼으면 REST로 읽고, 그것도 찼으면 GhLimited를 던진다 (ghRest.ts) */
 const PrHead = z.object({ title: z.string(), headRefOid: z.string().min(1), changedFiles: z.number().optional() })
 
 /**
@@ -132,14 +139,14 @@ export async function prRisk(gh: Gh, dir: string, number: number, areas: readonl
   // 달라졌으면 한 번 다시 읽고, 또 달라졌으면 다 읽지 못한 것으로 본다
   for (let n = 0; ; n++) {
     const r = await readOnce(gh, dir, number, areas)
-    const after = PrHead.pick({ headRefOid: true }).parse(JSON.parse(await gh(dir, ['pr', 'view', String(number), '--json', 'headRefOid']))).headRefOid
+    const after = PrHead.pick({ headRefOid: true }).parse(await prView(gh, dir, number, 'headRefOid')).headRefOid
     if (after === r.head) return r
     if (n >= 1) return { title: r.title, head: after, risk: { number, head: after, files: r.risk?.files ?? [], unread: true } }
   }
 }
 
 async function readOnce(gh: Gh, dir: string, number: number, areas: readonly RiskArea[]): Promise<{ title: string; head: string; risk?: MergeRisk }> {
-  const v = PrHead.parse(JSON.parse(await gh(dir, ['pr', 'view', String(number), '--json', 'title,headRefOid,changedFiles'])))
+  const v = PrHead.parse(await prView(gh, dir, number, 'title,headRefOid,changedFiles'))
   const names: string[] = []
   let unread = typeof v.changedFiles !== 'number'
   try {

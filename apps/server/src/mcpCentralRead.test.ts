@@ -5,11 +5,11 @@ import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { describe, expect, it } from 'vitest'
-import { ChatRow, type Chat } from '@rw/core/contract/agentChats'
+import { ChatRow, Unboxed, type Chat } from '@rw/core/contract/agentChats'
 import { CENTRAL_BRIEF, CENTRAL_READS } from './centralBrief.js'
 import { GH_TOOL } from './centralGuide.js'
 import { createMcpServer } from './mcp.js'
-import { chatDigest, maskSecrets, reposText } from './mcpCentralRead.js'
+import { chatDigest, chatItemFull, maskSecrets, reposText } from './mcpCentralRead.js'
 import { isResearchWrite, mcpToolKinds } from './mcpToolKinds.js'
 import { ciOf, parseWorktrees, repoState, type RepoGh, type RepoTarget } from './repoStatus.js'
 import { centralGh, ghArgs, ghTarget } from './centralGh.js'
@@ -104,6 +104,17 @@ describe('chat_read', () => {
     const c = chat()
     expect(chatDigest({ ...c, items: [r(8.5, 8.5), r(13.5, 5), r(8.5, 0)] }, 0, NOW)).toContain('cost so far $13.50')
   })
+  it('머리에 격리 여부와 까닭을 한 줄로 보인다. 켜지 않은 대화와 다른 컴퓨터의 대화는 모름이다 (12/28 피드백)', () => {
+    const line = (over: Partial<Chat>) => chatDigest(chat(over), 0, NOW).split('\n').find((l) => l.startsWith('isolation: '))
+    expect(line({ isolated: true })).toBe('isolation: isolated, as of the last start of its agent')
+    expect(line({ isolated: false })).toBe('isolation: not isolated, as of the last start of its agent')
+    const why = Unboxed.options.map((unboxed) => line({ agent: 'codex', isolated: false, unboxed }))
+    for (const l of why) expect(l).toMatch(/^isolation: not isolated \(.{10,}\), as of the last start/)
+    expect(new Set(why).size).toBe(Unboxed.options.length)
+    expect(line({})).toContain('unknown (its agent has not started yet)')
+    expect(line({ machine: '다른 맥' })).toContain('unknown (another computer')
+    expect(line({ cloud: { kind: 'claude', state: 'working', since: at(0) } })).toBe('isolation: a separate computer in the cloud')
+  })
   it('머리(상태 · 기다리는 카드 전문 · PR · 할 일 · 맥락)와 마지막 항목을 줄여 보이고, 이메일 · 열쇠를 가린다', () => {
     const out = chatDigest(chat(), 10, NOW)
     expect(out).toContain('state waiting (waits on ask)')
@@ -124,6 +135,59 @@ describe('chat_read', () => {
     // last: 묶음 수만큼, 0이면 머리만
     expect(chatDigest(chat(), 2, NOW)).toContain('--- last 2 of 5 entries (3 older not shown)')
     expect(chatDigest(chat(), 0, NOW)).not.toContain('--- last')
+  })
+
+  describe('번호로 전문과 앞 항목 읽기 (12/28 피드백: 앞 대화의 글이 500자에서 잘려 읽지 못했다)', () => {
+    const long = `첫 줄\n${'가'.repeat(900)}\n메일 someone@example.com 열쇠 sk-ant-${'a1'.repeat(20)}\n끝 줄`
+    const items: Chat['items'] = [
+      { kind: 'user', at: at(1), text: '보고해 주세요' },
+      { kind: 'step', at: at(2), tool: 'Read', summary: '읽기 1' },
+      { kind: 'step', at: at(3), tool: 'Read', summary: '읽기 2' },
+      { kind: 'text', at: at(4), text: long },
+      { kind: 'text', at: at(5), text: '마지막' },
+    ]
+
+    it('줄마다 번호가 있고, 새 항목이 붙거나 앞줄이 잘려도 같은 항목의 번호는 그대로다', () => {
+      const out = chatDigest(chat({ items }), 10, NOW)
+      expect(out).toContain('#1 09:01 user: 보고해 주세요')
+      expect(out).toContain('#2 09:02 tools ×2')
+      expect(out).toMatch(/#4 09:04 agent: .*… \(\+\d+ chars\)/)
+      expect(chatDigest(chat({ items: [...items, { kind: 'text', at: at(6), text: '더' }] }), 10, NOW)).toContain('#4 09:04 agent')
+      const trimmed = chat({ items: items.slice(3), trimmed: 3 })
+      expect(chatDigest(trimmed, 10, NOW)).toContain('#4 09:04 agent')
+      expect(chatItemFull(trimmed, 4)).toContain('끝 줄')
+      expect(chatItemFull(trimmed, 3)).toContain('has no entry #3. Entries #4 to #5 can be read')
+    })
+
+    it('item은 중간 글을 줄바꿈까지 전문으로 보이고, 이메일 · 열쇠는 가린다. 없는 번호면 범위를 알린다', () => {
+      const out = chatItemFull(chat({ items }), 4)
+      expect(out).toContain(`agent: 첫 줄\n${'가'.repeat(900)}\n메일 <email>`)
+      expect(out).toContain('끝 줄')
+      expect(out).not.toMatch(/chars\)|someone@|sk-ant-a1/)
+      expect(chatItemFull(chat({ items }), 3)).toContain('tool Read: 읽기 2')
+      expect(chatItemFull(chat({ items }), 6)).toContain('Entries #1 to #5 can be read')
+      const plan = { kind: 'ask' as const, at: at(1), id: 'k2', tool: 'ExitPlanMode', summary: '계획', plan: '계획 전문', answer: 'allow' as const }
+      expect(chatItemFull(chat({ items: [plan] }), 1)).toContain('계획 전문')
+    })
+
+    it('before는 그 번호보다 앞의 항목을 last만큼 보인다', () => {
+      const out = chatDigest(chat({ items }), 1, NOW, 4)
+      expect(out).toContain('--- last 1 of 2 entries before #4 (1 older not shown)')
+      expect(out).toContain('#2 09:02 tools ×2')
+      expect(out).not.toMatch(/^#(1|4|5) /m)
+    })
+
+    it('도구 인자로도 되고, 프로젝트 대화는 다른 프로젝트의 대화를 item · before로도 읽지 못한다', async () => {
+      const rows = [chat({ id: 'p-1', rid: 'proj' }), chat({ id: 'p-0', rid: 'proj', items }), chat({ id: 'q-0', rid: 'other', items })]
+      const f = (async (u: string | URL) => json({ chat: rows.find((x) => new URL(String(u)).pathname.endsWith(`/${x.id}`)) })) as typeof fetch
+      for (const opts of [{ central: true, chat: 'c0', fetch: f }, { chat: 'p-1', fetch: f }]) {
+        const c = await connect(opts)
+        expect(textOf(await c.callTool({ name: 'chat_read', arguments: { id: 'p-0', item: 4 } }))).toContain('끝 줄')
+        expect(textOf(await c.callTool({ name: 'chat_read', arguments: { id: 'p-0', before: 4 } }))).toContain('before #4')
+      }
+      const c = await connect({ chat: 'p-1', fetch: f })
+      for (const part of [{ item: 4 }, { before: 4 }]) expect(textOf(await c.callTool({ name: 'chat_read', arguments: { id: 'q-0', ...part } }))).toMatch(/^Not read: q-0 is a conversation of another project/)
+    })
   })
 
   it('비밀 가림은 날짜 · 커밋 해시 · 대화 id를 둔다', () => {
@@ -317,8 +381,7 @@ describe('github_read (12/2): 중앙의 셸은 OS 격리 안이라 gh 읽기를 
     // 12/25 피드백 「run-log」: 긴 로그의 실패한 줄은 끝에 없어도 앞에 싣는다
     const buried: RepoGh = async () => ['test\tstep\t FAIL  src/a.test.ts > keeps the title', ...Array.from({ length: 2000 }, (_, i) => `test\tstep\tline ${i} ${'.'.repeat(20)}`), 'END'].join('\n')
     const b = await centralGh(targets, { what: 'run-log', number: 9 }, buried)
-    expect(b.text.startsWith('Failing lines')).toBe(true)
-    expect(b.text).toContain('FAIL  src/a.test.ts > keeps the title')
+    expect(b.text.startsWith('Failures (1):\nFAIL src/a.test.ts > keeps the title\n')).toBe(true)
     expect(b.text.endsWith('END')).toBe(true)
     expect(b.text.length).toBeLessThanOrEqual(12_000)
   })
