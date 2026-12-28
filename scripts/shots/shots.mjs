@@ -320,6 +320,7 @@ try {
       })
     }
     // 앞 그림에서 고른 글 · 열린 칸이 남지 않게 새로 연다 (고른 글 위를 다시 끌면 글 옮기기가 된다)
+    if (name === 'note-select-narrow') { await page.goto(base); await page.evaluate(() => localStorage.setItem('rw-right-width', '200')) }
     if (name.startsWith('note-select')) await page.goto('about:blank')
     // 앞 화면(project-edit)의 프로젝트 고치기 창이 「배치 고치기」를 가리지 않게
     if (name === 'project-layout' || name === 'project-layout-drag') await page.goto('about:blank')
@@ -1024,7 +1025,8 @@ try {
         if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(central)}`)) return route.fallback()
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
-        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...more] } } : body })
+        // cutCompacts: 잘린 앞줄에 있던 압축 셋까지 세어 「압축 5번」 (12/28 피드백 「요약 횟수」)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, cutCompacts: 3, items: [...body.chat.items, ...more] } } : body })
       })
     }
     if ((name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key') && central) {
@@ -1044,12 +1046,12 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, { ...item, at: new Date().toISOString() }] } } : body })
       })
     }
-    if (name.startsWith('agent-central-info')) {
-      // 참가자의 모델 알약 (12/26): 예제에는 Codex가 없어 모델 목록만 실제와 같은 꼴로 준다
+    if (name.startsWith('agent-central-info') || name === 'agent-codex-notice') {
+      // 참가자 · 고른 모델의 알약 (12/26): 예제에는 Codex가 없어 모델 목록만 실제와 같은 꼴로 준다
       await page.goto('about:blank')
       await page.route(/\/api\/agent-chats\/models\?agent=codex/, (route) => route.fulfill({ json: { models: [{ value: 'default', name: '기본 모델', desc: '', resolved: 'gpt-6.3-astra[high]' }, ...['low', 'medium', 'high'].map((d) => ({ value: `gpt-6.3-astra[${d}]`, name: `GPT-6.3 Astra (${d})`, desc: '' }))] } }))
     }
-    if ((name === 'agent-codex-context' || name === 'agent-codex-usage') && done) {
+    if ((name === 'agent-codex-context' || name === 'agent-codex-usage' || name === 'agent-codex-notice') && done) {
       // Codex 대화 (12/2): ACP가 알려 주는 쓴 양 · 창만 있고 항목별 몫 · 압축 선 · 압축 기록이 없다. 같은 대화를 그렇게 바꿔 보인다
       await page.goto('about:blank')
       await page.route(/\/api\/agent-chats\//, async (route) => {
@@ -1065,7 +1067,13 @@ try {
             { name: en ? 'Second account' : '둘째 계정', roles: [] },
           ] })
         }
-        return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, agent: 'codex', isolated: true, model: 'default', items } } : body })
+        if (items && name === 'agent-codex-notice') {
+          // 마지막 지시 바로 뒤: 다시 열 때의 경고 (서버 agentAcp.ts가 내는 글과 같은 꼴)
+          items.splice(0, items.length, ...items.filter((x) => !['side', 'usage', 'review'].includes(x.kind))) // 답 아래의 카드에 밀려 그 줄이 화면 밖으로 나가지 않게
+          const last = items.findLastIndex((x) => x.kind === 'user')
+          items.splice(last + 1, 0, { kind: 'notice', at: items[last].at, text: `This session was recorded with model \`gpt-6.3-astra\` but is resuming with \`gpt-6.1-sol\`.\n${options.lang === 'en' ? 'The selected model was applied after that. Answering model' : '그 뒤 고른 모델을 적용했습니다. 답하는 모델'}: gpt-6.3-astra[high]` })
+        }
+        return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, agent: 'codex', isolated: true, model: name === 'agent-codex-notice' ? 'gpt-6.3-astra[high]' : 'default', items } } : body })
       })
     }
     // 설정 › LaTeX 「TeX」 절 · 서식 설정의 묻는 줄 · 계정 › TeX 줄 (명세 84, 12/12 고친 시안): TeX 상태와 설치된 목록은 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
@@ -1317,6 +1325,14 @@ try {
       await page.keyboard.type('. 필요하면 어느 단계에서 쓰이는지도 알려 줘')
       await page.mouse.move(0, 0)
     })().catch(() => problems.push(`${name}: 붙인 칩을 펼치지 못함`))
+    // 가장 좁은 오른쪽 사이드바 (12/28): 첨부 타일이 입력란 안에 남는다
+    if (name === 'note-select-narrow') await (async () => {
+      await page.locator('[data-ui="대화에 첨부"]').click({ timeout: 10_000 })
+      await page.locator('[data-ui="고른 글 첨부 칸"] textarea').fill('이 가정이 꼭 필요한지 봐 줘')
+      await page.locator('[data-ui="첨부하기"]').click({ timeout: 10_000 })
+      await page.locator('[data-ui="첨부 칩"].has-note').filter({ visible: true }).first().waitFor({ timeout: 10_000 })
+      await page.mouse.move(0, 0)
+    })().catch((e) => problems.push(`${name}: 좁은 사이드바에 첨부하지 못함 (${e.message})`))
     if (name === 'note-select-at') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.mouse.move(0, 0)).then(() => page.keyboard.type('@')).then(() => page.locator('[data-ui="붙이기 메뉴"] [role="group"]').nth(1).waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: @ 목록의 두 묶음이 뜨지 않음`))
     // 앞 화면이 적던 @가 남아 있으니 지우고 적는다
     if (name === 'note-select-record') await page.locator('[data-ui="기록 남기기"]').click({ timeout: 10_000 }).then(() => page.locator('[data-ui="고른 글 기록 칸"] textarea').fill('')).then(() => page.keyboard.type('@codex 이 가정이 꼭 필요한가? 필요하면 어느 단계에서 쓰이는지 알려 줘')).catch(() => problems.push(`${name}: 기록 칸을 열지 못함`))
@@ -1715,6 +1731,13 @@ try {
     // 누른 승인을 되돌린다 (뒤 화면의 피드백이 예제 그대로이게)
     if (name === 'feedback-partly-approved') await fetch(`${base}api/feedback/review`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: '2026-10-04 09:45 홈 › 최근 파일', verdict: null }) })
     if (name === 'agent-recent') { await page.evaluate(() => localStorage.removeItem('rw-side-agent')); await page.goto('about:blank') }
+    // 좁힌 폭은 기억된다: 뒤 화면이 처음 폭으로 찍히게 잊고, 붙인 것도 뺀다
+    if (name === 'note-select-narrow') {
+      const x = page.locator('[data-ui="첨부 칩"].has-note .ac-thumb-x').filter({ visible: true })
+      for (let i = 0; i < 5 && await x.count(); i++) await x.first().click({ timeout: 5_000 }).catch(() => problems.push(`${name}: 첨부를 빼지 못함`))
+      await page.evaluate(() => localStorage.removeItem('rw-right-width'))
+      await page.goto('about:blank')
+    }
     if (name === 'agent-drop') await page.evaluate(() => window.dispatchEvent(new Event('dragend')))
     // 붙인 그림이 새 대화 초안으로 남아 뒤 화면에 찍히지 않게 뺀다
     if (name === 'agent-file-chip') for (let i = 0; i < 2; i++) await page.locator('[data-ui="첨부 칩"] .ac-thumb-x').filter({ visible: true }).first().click({ timeout: 5_000 }).catch(() => problems.push(`${name}: 파일을 빼지 못함`))

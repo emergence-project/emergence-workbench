@@ -372,6 +372,8 @@ export const DEFAULT_SCREENS = [
   // 기록 칸에서 @를 친 목록 (12/27): 에이전트 | 글에 넣을 링크
   ['note-select-at', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '붙이기 메뉴'],
   ['note-select-record', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '부를 에이전트'],
+  // 오른쪽 사이드바를 가장 좁게 했을 때의 첨부 타일 (12/28 피드백): 입력란 안에서 줄어든다
+  ['note-select-narrow', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-ui="첨부 칩"].has-note'],
   // 이름표가 붙은 제목에 단 기록 (12/28): 노란 표시는 그 제목에만 있다 (shots.mjs가 기록을 넣는다)
   ['note-heading-record', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '[data-record-id="c-20261228-2128"]'],
   // 프로젝트의 대화에서 고른 글의 「기록」 칸 (12/26): 색 동그라미가 없다 (shots.mjs가 마지막 답을 끌어 고른다)
@@ -422,6 +424,8 @@ export const DEFAULT_SCREENS = [
   ['agent-codex-context', '#/agent/{done}', '컨텍스트 막대', '+이 대화 칸 버튼'],
   // Codex 대화의 /usage 카드 (12/28): Codex 계정의 요금제 · 한도 · 「이 대화」. 예제에는 Codex 로그인이 없어 shots.mjs가 카드를 더한다
   ['agent-codex-usage', '#/agent/{done}', '[data-ui="사용량"]:has-text("Codex")'],
+  // Codex 대화를 다시 열 때의 모델 경고 (12/28 피드백): 답변과 따로 옅은 한 줄. shots.mjs가 그 줄을 더한다
+  ['agent-codex-notice', '#/agent/{done}', '에이전트 프로그램 알림'],
   ['agent-central-more', '#/agent/{central}', '토론 기록 칸 버튼', '토론 기록 칸 버튼'],
   // 중앙 대화 머리줄 ⋯ (12/1 사용자 결정): 보관 대신 「새로 시작」 하나 (제목 바꾸기 · 새로 시작 · 삭제)
   ['agent-central-menu', '#/agent/{central}', '대화 더 보기 항목', '대화 더 보기'],

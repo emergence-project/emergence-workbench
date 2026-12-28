@@ -81,8 +81,6 @@
 .pc-chat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pc-chat .ac-items { padding: var(--sp-2) var(--sp-3); }
 .pc-chat .ac-compose { padding: 0 var(--sp-3) var(--sp-3); }
-/* 링크를 눌러 연 줄 (처음에 가운데로 맞춘 줄) */
-.pc-chat .ac-aimed { border-radius: var(--r-sm); background: var(--bg-hover); }
 /* 댓글의 자리 (MarkLayer): 그림 칸을 그림 크기에 맞춘 틀, 그 위 층에 ①② (그림 · pdf · 시안 html 모두) */
 .gallery-media { position: relative; display: flex; min-width: 0; max-width: 100%; }
 .gallery-media.wide { width: 100%; }
