@@ -2,7 +2,7 @@ import type { CommentEntry, RecordFile } from './api/comments'
 import type { Route } from './router'
 import type { Tab } from './Workspace'
 import type { RecordFilter } from './recordLabels'
-import { hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, localDate, todoDue, writtenAnswers } from '@rw/core'
+import { hasMemoAnswer, hasNewAnswer, isAgentMemo, isDoneRecord, isTalkKind, isUserTurnRecord, localDate, todoDue, writtenAnswers } from '@rw/core'
 import { monthDay, recordDay } from './format'
 
 /** 오른쪽 기록 패널의 필터: 전체와 기록 종류 */
@@ -16,7 +16,7 @@ export { USER_ANSWER_BY }
  * isTalkKind: 에이전트가 하거나 답하는 종류(이어 쓰기가 있다). isUserTurnRecord: 사용자 차례. 목록의 「내 차례 n」 · 맨 위 정렬 · 레일과 사이드바의 주황 수가 쓴다.
  * hasNewAnswer: 닫기 전까지 점 (12/1). isDoneRecord: 완료(끝냄, 에이전트가 물은 것에 답함). 답했으면 「완료 n」으로 접는다 (11/23 시안 코멘트)
  */
-export { hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord }
+export { hasMemoAnswer, hasNewAnswer, isAgentMemo, isDoneRecord, isTalkKind, isUserTurnRecord }
 /** 에이전트가 물어 내 답을 기다리는 기록 (10/15): 에이전트가 쓴(by) 질문 · 지시가 대기. 카드 상단줄의 차례 점은 이것에만 붙는다 */
 export const isAgentAskTurn = (c: Pick<CommentEntry, 'kind' | 'by' | 'state'>) => isTalkKind(c.kind) && Boolean(c.by) && c.state === '대기'
 export const filterRecords = (items: CommentEntry[], filter: PanelFilter) => items.filter((c) => c.kind !== '하이라이트' && (filter === '전체' || recordKind(c) === filter))

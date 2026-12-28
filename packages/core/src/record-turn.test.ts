@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { convertedText } from './record-task.js'
-import { hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, lastAnsweringAgent } from './record-turn.js'
+import { hasNewAnswer, isDoneRecord, isTalkKind, isUserTurnRecord, lastAnsweringAgent, memoWaits } from './record-turn.js'
 
 const said = (by: string, body = '글') => ({ by, at: '2026-10-14 10:40', body })
 
@@ -33,6 +33,18 @@ describe('기록의 차례 규칙 (화면과 서버가 함께 쓴다)', () => {
     // 에이전트가 물은 질문은 상단줄의 차례 점이 맡는다 (점 둘을 두지 않는다)
     expect(hasNewAnswer({ by: 'claude', state: '대기', answers: [said('사용자'), said('claude')] })).toBe(false)
     expect(isUserTurnRecord({ kind: '메모', by: 'claude', state: null, answers: [] })).toBe(false)
+  })
+
+  it('에이전트가 남긴 메모는 내가 단 글에 답이 왔을 때만 사용자 차례 (12/28)', () => {
+    const memo = (...answers: ReturnType<typeof said>[]) => ({ kind: '메모' as const, by: 'claude', state: null, answers })
+    expect(isUserTurnRecord(memo(said('사용자')))).toBe(false)
+    expect(memoWaits(memo(said('사용자')))).toBe(true)
+    expect(isUserTurnRecord(memo(said('사용자'), said('claude')))).toBe(true)
+    expect(memoWaits(memo(said('사용자'), said('claude')))).toBe(false)
+    expect(isUserTurnRecord({ ...memo(said('사용자'), said('claude')), state: '끝냄' })).toBe(false)
+    // 내 메모와, 내가 말한 적 없는 메모는 아니다
+    expect(memoWaits({ kind: '메모', state: null, answers: [said('사용자')] })).toBe(false)
+    expect(isUserTurnRecord(memo(said('codex')))).toBe(false)
   })
 
   it('작업으로 전환한 것이 마지막 글이면 그 앞의 답은 세지 않고, 그 뒤로 에이전트가 이어 쓰면 다시 센다', () => {

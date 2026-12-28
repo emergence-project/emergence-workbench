@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
 import { installedPlugins } from '../plugins/index.js'
-import { groupRoomOn, LIBRARY_RID } from '@rw/core'
+import { groupRoomOn, LIBRARY_RID, writtenAnswers } from '@rw/core'
 import { appActivity } from '../appActivity.js'
 import { projectContextBrief } from '../projectContext.js'
 import { useProjectContext } from '../agentPrompts.js'
@@ -68,6 +68,8 @@ import { keysOf } from '../feedbackGroups.js'
 import { otherDevices } from '../devices.js'
 import { hubOf } from '../deviceServer.js'
 import { agentAnswer } from '../ask.js'
+import { readComments } from '../commentsRead.js'
+import { USER_ANSWER_BY } from '@rw/core/contract/comments'
 import { agentLang, t, HERE } from '../i18n.js'
 import { WorkbenchError } from '../workbench.js'
 import { setLocalChats } from './chatPlace.js'
@@ -251,6 +253,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     recordAnswer: (rid, rec, text, edits) => {
       const changed = edits.length ? [t('고친 곳 (아래 「고친 곳 검토」에서 승인. 내가 쓴 문단은 제안으로 남아, 받아야 노트에 씁니다):', 'Changed (approve under "Review changes" below; paragraphs you wrote stay as suggestions until you take them):'), ...edits.map((e) => `- ${e.file} +${e.added} −${e.removed}`)].join('\n') : ''
       agentAnswer(ctx.recordsRoot(rid), rec.target, rec.id, 'claude', [text, changed].filter(Boolean).join('\n\n'))
+    },
+    originAnswer: (rec, by, text) => {
+      const root = ctx.recordsRoot(rec.rid)
+      const c = readComments(root, rec.target).comments.find((x) => x.id === rec.id)
+      if (c && c.state !== '끝냄' && writtenAnswers(c).at(-1)?.by === USER_ANSWER_BY) agentAnswer(root, rec.target, rec.id, by, text)
     },
   }, centralMemo())
   ctx.agentChats = chats

@@ -540,6 +540,11 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       c.recordTurn = false
       if (state === 'idle') this.writeRecordAnswer(c)
     }
+    // 쓴 기록에 사용자가 단 글 (recordOrigin.ts): 아직 읽지 않은 지시가 남았으면 그것까지 읽은 차례가 적는다
+    if (c.originAsks && (state !== 'idle' || !c.pending?.length && !s.inbox.size && !s.unread?.().length)) {
+      if (state === 'idle') this.writeOriginAnswers(c)
+      delete c.originAsks
+    }
     // 저절로 검토 (설정 › 에이전트 › 권한과 자동화 범위): Claude가 이번 차례에 파일을 고쳤으면 「검토자」로 고른 에이전트(role이 검토 · 둘 다)가 검토한다 (12/1, 그 전에는 Codex만).
     // 검토자가 없거나 이 컴퓨터에서 쓸 수 없으면 건너뛰고, 끝난 차례는 여느 때처럼 사용자 차례로 남는다 (12/1 사용자 결정 「다른 에이전트가 없으면 나에게 묻는다」)
     const settings = this.deps.settings?.()
@@ -565,17 +570,31 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
     this.touch(c); return true
   }
 
-  /** 기록 대화의 이번 차례(마지막 내 지시 뒤) 답: 주 에이전트의 마지막 글과 고친 곳 */
-  protected writeRecordAnswer(c: Stored): void {
-    if (!c.record || !this.deps.recordAnswer) return
+  /** 이번 차례(마지막 내 지시 뒤)의 것과 주 에이전트의 마지막 글 */
+  private lastTurn(c: Stored): { turn: ChatItem[]; text?: string } {
     let from = c.items.length; while (from > 0 && c.items[from - 1]!.kind !== 'user') from--
     const turn = c.items.slice(from)
-    const text = [...turn].reverse().find((it): it is Extract<ChatItem, { kind: 'text' }> => it.kind === 'text' && !it.sub)?.text.trim()
+    return { turn, text: [...turn].reverse().find((it): it is Extract<ChatItem, { kind: 'text' }> => it.kind === 'text' && !it.sub)?.text.trim() }
+  }
+
+  /** 이 대화가 쓴 기록에 사용자가 단 글의 답: 에이전트가 record_answer로 적지 않은 것에만 마지막 글을 적는다 */
+  private writeOriginAnswers(c: Stored): void {
+    const { text } = this.lastTurn(c)
+    if (!text || !this.deps.originAnswer) return
+    for (const r of c.originAsks ?? []) try { this.deps.originAnswer(r, c.agent, text) } catch (e) { this.recordFailed(c, e) }
+  }
+
+  private recordFailed(c: Stored, e: unknown): void {
+    c.items.push({ kind: 'error', at: now(), text: t(`답을 기록에 적지 못했습니다: ${(e as Error).message}`, `Could not write the answer to the record: ${(e as Error).message}`).slice(0, MAX_TEXT) })
+  }
+
+  /** 기록 대화의 이번 차례 답: 주 에이전트의 마지막 글과 고친 곳 */
+  protected writeRecordAnswer(c: Stored): void {
+    if (!c.record || !this.deps.recordAnswer) return
+    const { turn, text } = this.lastTurn(c)
     const edits = turn.filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit').map((it) => ({ file: it.file, added: it.added, removed: it.removed }))
     if (!text && !edits.length) return
     const fix = splitFixMark(text ?? ''); c.needsEdit = (fix.needs && c.write === 'read') || undefined
-    try { this.deps.recordAnswer(c.rid, c.record, fix.text, edits) } catch (e) {
-      c.items.push({ kind: 'error', at: now(), text: t(`답을 기록에 적지 못했습니다: ${(e as Error).message}`, `Could not write the answer to the record: ${(e as Error).message}`).slice(0, MAX_TEXT) })
-    }
+    try { this.deps.recordAnswer(c.rid, c.record, fix.text, edits) } catch (e) { this.recordFailed(c, e) }
   }
 }

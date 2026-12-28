@@ -122,7 +122,7 @@ describe('메모 · 할 일 · 질문 화면 (명세 108 C4)', () => {
     expect(html({ view: 'kind:할 일' })).toContain('고른 기록이 없습니다.')
     expect(html({ list: [] })).toContain('아직 기록이 없습니다.')
   })
-  it('오른쪽 기록 칸은 예전 둘째 줄과 한 목록 그대로', () => {
+  it('오른쪽 기록 칸은 한 목록이고, 머리줄의 자리가 없으면 수 · 필터 줄을 목록 위에 그린다', () => {
     const h = html({ wide: false })
     expect(h).toContain('class="records-second"')
     expect(h).not.toContain('data-ui="기록 종류 칸"')

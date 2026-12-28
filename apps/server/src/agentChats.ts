@@ -112,6 +112,8 @@ export class AgentChats extends AgentChatsResume {
     if (this.deps.uploads) ({ m, prompt } = this.deps.uploads.take(id, m, prompt))
     // 하위 대화의 차례를 누가 시작했나 (12/28): 앱 · 중앙 · 사용자의 말이 모두 지나는 여기서만 적는다
     if (c.parent) c.turnFrom = turnFromOf(c, m, !!s?.inbox.size || !!s?.unread?.().length)
+    // 앱이 꺼지는 등으로 답을 적지 못하고 끝난 기록 글: 새 차례의 다른 답이 그 기록에 달리지 않게 잊는다 (recordOrigin.ts)
+    if (!LIVE.has(c.state)) delete c.originAsks
     // 보관한 대화에 보내면 보관에서 꺼낸다: 꺼내지 않으면 답을 기다려도 「내 차례」 · 알림에 보이지 않는다 (12/22)
     if (c.archived) c.archived = false
     // 쉬던 대화의 새 차례: 계정 규칙을 다시 맞춘다 (설정의 계정이 그사이 바뀌었으면 아래 keyOf가 달라져 에이전트를 다시 연다, 12/1)
@@ -434,6 +436,14 @@ export class AgentChats extends AgentChatsResume {
     c.recordSent = o.count
     c.recordTurn = true
     return o.reply ? this.send(c.id, { text: o.reply.shown }, o.reply.prompt) : this.send(c.id, { text: o.shown }, o.first)
+  }
+
+  /** 이 대화가 쓴 기록에 사용자가 단 글을 이 대화에 보낸다 (recordOrigin.ts). 차례가 끝나면 답이 그 기록에 달린다 */
+  fromRecord(id: string, record: { rid: string; target: string; id: string }, m: { shown: string; prompt: string }): Chat {
+    const sent = this.send(id, { text: m.shown }, m.prompt), c = this.must(id)
+    c.originAsks = [...(c.originAsks ?? []).filter((r) => r.rid !== record.rid || r.target !== record.target || r.id !== record.id), record]
+    this.write(c)
+    return sent
   }
 
   /** 테스트 · 끄기: 도는 차례를 모두 멈춘다 */

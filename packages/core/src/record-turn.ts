@@ -25,11 +25,22 @@ export const lastAnsweringAgent = (c: Pick<CommentEntry, 'answers'>): string | u
  */
 export const hasNewAnswer = (c: Pick<CommentEntry, 'by' | 'state' | 'answers'>): boolean => !c.by && c.state !== '끝냄' && lastAnsweringAgent(c) !== undefined
 
+/** 에이전트가 남긴 메모 (12/28): 사용자가 답하거나 물을 수 있고, 그 글은 메모를 쓴 대화로 간다. 종류는 메모 그대로이고 상태도 적지 않는다 */
+export const isAgentMemo = (c: Pick<CommentEntry, 'kind' | 'by'>): boolean => c.kind === '메모' && Boolean(c.by)
+
+/** 에이전트의 메모에 사용자가 단 글이 마지막이라 에이전트의 답을 기다린다 */
+export const memoWaits = (c: Pick<CommentEntry, 'kind' | 'by' | 'state' | 'answers'>): boolean => isAgentMemo(c) && c.state !== '끝냄' && writtenAnswers(c).at(-1)?.by === USER_ANSWER_BY
+
+/** 에이전트의 메모에 사용자가 단 글에 답이 왔고, 아직 답하지도 닫지도 않았다 (hasNewAnswer와 같은 「닫기 전까지」) */
+export const hasMemoAnswer = (c: Pick<CommentEntry, 'kind' | 'by' | 'state' | 'answers'>): boolean =>
+  isAgentMemo(c) && c.state !== '끝냄' && lastAnsweringAgent(c) !== undefined && c.answers.some((a) => a.by === USER_ANSWER_BY)
+
 /**
  * 사용자 차례인 기록: 에이전트가 쓴(by) 질문 · 지시가 대기(10/15. 사용자가 이어 쓰면 답함이 된다), 또는 사용자가 쓴 질문 · 지시에
- * 에이전트가 답했고 아직 답하지도 닫지도 않은 것(hasNewAnswer). 사용자가 쓴 질문 · 지시의 대기는 에이전트 차례다.
+ * 에이전트가 답했고 아직 답하지도 닫지도 않은 것(hasNewAnswer), 또는 에이전트의 메모에 물은 것에 답이 온 것(hasMemoAnswer).
+ * 사용자가 쓴 질문 · 지시의 대기는 에이전트 차례다.
  */
-export const isUserTurnRecord = (c: Pick<CommentEntry, 'kind' | 'by' | 'state' | 'answers'>): boolean => isTalkKind(c.kind) && (c.by ? c.state === '대기' : hasNewAnswer(c))
+export const isUserTurnRecord = (c: Pick<CommentEntry, 'kind' | 'by' | 'state' | 'answers'>): boolean => hasMemoAnswer(c) || isTalkKind(c.kind) && (c.by ? c.state === '대기' : hasNewAnswer(c))
 
 /** 완료: 끝냄, 그리고 에이전트가 물은 것에 사용자가 답한 것(답함). 답했으면 사용자의 일은 끝났다 (11/23) */
 export const isDoneRecord = (c: Pick<CommentEntry, 'state' | 'kind' | 'by'>): boolean => c.state === '끝냄' || (isTalkKind(c.kind) && Boolean(c.by) && c.state === '답함')

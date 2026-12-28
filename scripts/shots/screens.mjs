@@ -782,6 +782,8 @@ export const DEFAULT_SCREENS = [
   ['concept-title-edit', '#/r/{rid}/c/planar-graph', '개념노트 제목', '[data-ui="개념노트 제목"]'],
   // 개념노트의 오른쪽 사이드바 "기록" = 프로젝트 기록과 같은 패널 (10/18, 라이브러리 .workbench/comments/concept-<id>.md). 말풍선이 기록으로 바꾼다. 갈래가 기억되므로 맨 끝
   ['knowledge-records', '#/library/t/planargraph', '적기', '[data-ui="오른쪽 레일"] button[data-mode="records"]'],
+  // 에이전트가 남긴 메모를 펼친 모습 (12/28): 내가 단 글과 답, 맨 아래 답하기 입력란. 수 · 필터 · 정렬 · 선택은 머리줄에
+  ['knowledge-records-memo', '#/library/t/planargraph', '[data-ui="적기 목록"] [data-ui="기록 줄"][data-ui-item="c-20261009-1100"]', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="records"]', '[data-ui="적기 목록"] [data-ui-item="c-20261009-1100"] [data-ui="기록 펼치기"]']],
   // 프로젝트의 오른쪽 사이드바 기록: 카드 위 「기록 밖의 내 차례」 한 줄 (12/27)
   ['project-records', '#/r/{rid}', '기록 밖의 내 차례', '[data-ui="오른쪽 레일"] button[data-mode="records"]'],
   // 기록 카드의 ⋯ 메뉴와 여럿 선택 (11/28 기록 칸): 맨 위 카드의 ⋯를 연 모습, 선택을 켜고 카드 하나를 고른 둘째 줄
