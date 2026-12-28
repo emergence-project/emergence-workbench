@@ -7,8 +7,11 @@ import { canEditText, useOutputEdit } from './outputEdit'
 import { OutputEditButtons, OutputEditor } from './OutputEditor'
 import { HeadBar } from './parts/HeadBar'
 import type { PillComment } from './parts/PillBar'
+import { outputPicture } from './chatOpen'
+import { useOutputCommentTo } from './outputComments'
+import { PictureGallery } from './PictureGallery'
 import { SlideTools, type SlideNow } from './SlideEditor'
-import type { ViewComments } from './ViewComments'
+import { CommentBox, useViewComments, type ViewComments } from './ViewComments'
 import { pillZoom } from './viewZoom'
 
 export function OutputViewer({ rid, o, comment, pick, ask }: { rid: string; o: OutputRow; /** 댓글을 받는 곳이 있을 때만 */ comment?: PillComment; pick?: BodyPick; ask?: ViewComments }) {
@@ -21,5 +24,16 @@ export function OutputViewer({ rid, o, comment, pick, ask }: { rid: string; o: O
       {canEditText(o) && <OutputEditButtons o={o} e={e} onStart={() => ask?.off()} />}
     </HeadBar>}
     {e.on ? <OutputEditor rid={rid} o={o} e={e} zoom={zoom} onSlide={setSlide} /> : <OutputBody rid={rid} o={o} zoom={zoom} pick={pick} ask={ask} />}
+  </>
+}
+
+/** 대화 밖(정보 칸)에서 연 크게 보기 창: 탭과 같은 「댓글」로 고칠 곳을 골라, 그 작업물을 건넨 대화에 보낸다 (12/28 피드백). 모은 댓글도 탭과 같은 것이다 */
+export function OutputGallery({ rid, o, onClose }: { rid: string; o: OutputRow; onClose(): void }) {
+  const p = outputPicture(rid, o)
+  const c = useViewComments({ keep: p.src, file: { ref: `${o.folder}${o.name}`, name: o.name, v: o.versions.at(-1)?.n }, to: useOutputCommentTo(rid, o), whole: viewOf(o.ext) === 'html' })
+  return <>
+    <PictureGallery pictures={[p]} start={0} onClose={onClose}
+      own={() => <OutputViewer rid={rid} o={o} comment={c.pill} pick={{ on: c.on, now: c.open?.spot, kept: c.kept, place: c.place }} ask={c} />} />
+    <CommentBox c={c} />
   </>
 }
