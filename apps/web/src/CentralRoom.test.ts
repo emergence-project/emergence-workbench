@@ -64,7 +64,7 @@ test('an answer that failed for a missing setup links to the settings page that 
       expect(html).toMatch(/href="#\/settings\/agents\/accounts"[^>]*>API 키에서 키 넣기 ›</)
     }
     expect(failed(view, 'gemini', 'API key not valid', { key: true }, more)).toContain('API 키에서 관리 ›')
-    expect(failed(view, 'codex', 'exit 1', { login: false }, more)).toContain('로그인 안 됨 · 설정에서 고치기 ›')
+    expect(failed(view, 'codex', 'exit 1', { login: false }, more)).toContain('로그인 안 됨 · 설정 열기 ›')
     // 설정 탓이 아니면 링크가 없다
     expect(failed(view, 'gemini', 'timeout', { key: true }, more)).not.toContain('답 못 한 까닭 고치기')
   }
