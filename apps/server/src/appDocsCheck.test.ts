@@ -21,7 +21,7 @@ describe('말로 맡긴 고침', () => {
   const one = () => a.checker.rows().find((r) => r.kind === 'words')
   it('읽기만인 대화에 묻고, 승인하기 전에는 파일도 PR도 생기지 않는다', async () => {
     const before = tip(), r = await ask()
-    expect(f.made[0]).toMatchObject({ rid: '_app', write: 'read' })
+    expect(f.made[0]).toMatchObject({ rid: '_app', write: 'read' }); expect(f.links).toEqual([{ openedBy: { kind: 'user' } }])
     expect(r).toMatchObject({ state: 'running', words: '「한 줄」을 「두 줄」로' })
     f.answer(r.chat!, `${block('AGENTS.md', '한 줄', '두 줄')}${IMPACT}`)
     await a.checker.collect(); await settle()
@@ -89,7 +89,7 @@ describe('말로 맡긴 고침', () => {
 it('여파: 물은 글의 해시를 함께 주어, 글을 또 고치면 다르다', async () => {
   const text = await f.text(a.docs, GOAL), body = text.replace('첫 글', '새 글')
   const r = await a.checker.start({ kind: 'impact', path: GOAL, hash: sha256(text), body })
-  expect(f.made[0]).toMatchObject({ write: 'read', text: expect.stringContaining('+ **비전.** 새 글') })
+  expect(f.made[0]).toMatchObject({ write: 'read', text: expect.stringContaining('+ **비전.** 새 글') }); expect(f.links).toEqual([{ openedBy: { kind: 'user' } }])
   f.answer(r.chat!, `IMPACT:\n결정 D1과 부딪힙니다.\nEND OF ANSWER`); await a.checker.collect()
   expect(a.checker.rows()[0]).toMatchObject({ state: 'done', hash: sha256(body), impact: '결정 D1과 부딪힙니다.' })
   expect(f.st.prs).toHaveLength(0)
@@ -172,6 +172,10 @@ describe('승인하기 전의 견줌', () => {
     }
     expect(put).toHaveBeenCalledTimes(1); expect(asks()).toBe(1)
   })
+  it('앱이 보기 전에 사용자가 먼저 누른 견줌은 사용자가 연 것이다', async () => {
+    await a.checker.start({ kind: 'compare', path: SPEC })
+    expect(f.links).toEqual([{ openedBy: { kind: 'user' } }])
+  })
   it('답을 받지 못한 견줌은 쉬었다가 두 번까지만 다시 하고, 그 뒤에는 사용자가 누를 때 한다', async () => {
     const bad = async () => { f.answer(`made-${f.made.length}`, '끝나지 않은 답'); await a.checker.collect() }
     await a.checker.tick(); await bad(); await a.checker.tick(); expect(f.made).toHaveLength(1)
@@ -180,6 +184,9 @@ describe('승인하기 전의 견줌', () => {
     expect(rows()).toHaveLength(1); expect(rows()[0]!.state).toBe('failed')
     await a.checker.start({ kind: 'compare', path: SPEC }); await a.checker.start({ kind: 'compare', path: SPEC })
     expect(f.made).toHaveLength(4)
+    // 대화의 「연 곳」: 저절로 연 것과 다시 연 것은 앱과 그 명세, 누른 것은 사용자. 견줌은 눌러도 typed가 아니다
+    const byApp = { openedBy: { kind: 'app', spec: SPEC } }
+    expect(f.links).toEqual([byApp, byApp, byApp, { openedBy: { kind: 'user' } }])
     f.answer('made-4', DONE); await a.checker.collect()
     expect((await spec()).state).toBe('승인 기다림')
   })

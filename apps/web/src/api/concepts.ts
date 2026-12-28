@@ -8,6 +8,9 @@ export type { CheckState, ConceptMd, ConceptSource, ConceptSources, ConceptRow, 
 
 export type { LibraryGitPlan } from '@rw/core/contract/library'
 
+/** 앱이 GitHub에 닿았지만 합치지 못함: 에이전트에게 맡길 수 있다 (12/28) */
+export class MergeRefused extends Error {}
+
 export const conceptsApi = {
   read: (id: string) => req(`/api/concepts/${enc(id)}`).then((r) => json<ConceptMd>(r)),
   sources: (id: string) => req(`/api/concepts/${enc(id)}/sources`).then((r) => json<ConceptSources>(r)),
@@ -33,8 +36,8 @@ export const conceptsApi = {
   libraryRepo: () => req('/api/library/repo').then((r) => json<LibraryRepo>(r)).then((r) => r.repo),
   /** 같은 것과 git을 쓸 수 없는 컴퓨터인지 (설정 › 라이브러리 관리의 Git 줄) */
   libraryRepoState: () => req('/api/library/repo').then((r) => json<LibraryRepo>(r)),
-  /** 라이브러리가 GitHub와 갈라졌을 때 「합치기」 (12/26). 합치지 못하면 까닭과 함께 409 */
-  mergeLibrary: () => req('/api/library/repo/merge', { method: 'POST' }).then((r) => json<LibraryRepo>(r)),
+  /** 라이브러리가 GitHub와 갈라졌을 때 「합치기」 (12/26). 앱이 합치지 못했으면(409) MergeRefused, 서버나 GitHub에 닿지 못했으면 그냥 Error */
+  mergeLibrary: () => req('/api/library/repo/merge', { method: 'POST' }).then((r) => json<LibraryRepo>(r).catch((e: Error) => { throw r.status === 409 ? new MergeRefused(e.message) : e })),
   /** 「git 저장소로 시작」: 미리보기(무엇이 커밋되고 무엇이 빠지는지)와 만들기 (12/1) */
   libraryGitPlan: () => req('/api/library/repo/start').then((r) => json<LibraryGitPlan>(r)),
   startLibraryGit: (hash: string) => req('/api/library/repo/start', send('POST', { hash })).then((r) => json<LibraryGitStarted>(r)),

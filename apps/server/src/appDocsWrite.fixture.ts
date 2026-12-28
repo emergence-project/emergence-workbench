@@ -98,6 +98,7 @@ export function fixture(files: Record<string, string> = {}) {
     const after = (k: string) => args[args.indexOf(k) + 1]!
     const isBranch = (p: FakePr) => { try { head(p); return true } catch { return false } }
     for (const p of st.prs) if (p.state === 'open' && !isBranch(p)) p.state = 'closed'
+    if (args.some((a) => a.includes('/commits?'))) return JSON.stringify({ message: '글\n\n설명', emails: [], merge: false })
     if (args[0] === 'api') { const p = st.prs.find((x) => x.number === Number(/pulls\/(\d+)\//.exec(args.join(' '))?.[1]))!; return changed(p).map((f) => JSON.stringify([f, null])).join('\n') }
     if (args[1] === 'list') { const p = st.prs.filter((x) => (!args.includes('--head') || x.branch === after('--head')) && x.state === after('--state')); return JSON.stringify(p.map((x) => ({ number: x.number, url: `https://example.com/pull/${x.number}`, isCrossRepository: false, mergeCommit: x.sha ? { oid: x.sha } : null, title: x.title, body: x.body, headRefName: x.branch, isDraft: false, createdAt: x.at ?? DAY, updatedAt: x.touched ?? x.at ?? DAY, files: x.state === 'open' ? changed(x).map((p) => ({ path: p })) : [] }))) }
     if (args[1] === 'create') { st.prs.push({ number: 100 + st.prs.length, branch: after('--head'), title: after('--title'), body: after('--body'), state: 'open', at: new Date(Date.parse(`${DAY}T12:00:00`) + st.later).toISOString() }); return '' }
@@ -116,12 +117,12 @@ export function fixture(files: Record<string, string> = {}) {
   }
   const work = appWorktrees(root, base, undefined, { ...THIS_APP, checks: [] }, gh)
   // 대화
-  const claims: SpecClaim[] = [], sent: { id: string; text: string }[] = [], made: NewChatBody[] = [], rows = new Map<string, DocChat>()
+  const claims: SpecClaim[] = [], sent: { id: string; text: string }[] = [], made: NewChatBody[] = [], links: Parameters<DocChats['create']>[1][] = [], rows = new Map<string, DocChat>()
   const say: { error: string | null; /** 대화가 말을 받지 못한다 */ deaf: boolean } = { error: null, deaf: false }
   const chats: DocChats = {
     get: (id) => { const c = rows.get(id); if (!c) throw new Error('no chat'); return c },
     send: (id, m) => { if (say.deaf) throw new Error('busy'); sent.push({ id, text: m.text }) },
-    create: (b, link) => { made.push(b); const c: DocChat = { id: link?.opened?.id ?? `made-${made.length}`, state: 'running', items: [] }; rows.set(c.id, c); return c },
+    create: (b, link) => { made.push(b); links.push(link); const c: DocChat = { id: link?.opened?.id ?? `made-${made.length}`, state: 'running', items: [] }; rows.set(c.id, c); return c },
     specClaims: async () => ({ claims, at: null, error: say.error }),
   }
   /** 대화가 글로 답하고 끝났다 */
@@ -150,6 +151,6 @@ export function fixture(files: Record<string, string> = {}) {
   const stopped: number[] = []
   const text = async (docs: { file(p: string): Promise<{ text: string | null } | null> }, p: string) => (await docs.file(p))!.text!
   const hash = async (docs: { file(p: string): Promise<{ text: string | null } | null> }, p: string) => sha256(await text(docs, p))
-  return { tmp, root, origin, base, config, st, work, claims, claim, sent, made, rows, say, answer, start, computer, stopped, mainChanged, recorded, onMain, text, hash, g, put, clean: () => fs.rmSync(tmp, { recursive: true, force: true }) }
+  return { tmp, root, origin, base, config, st, work, claims, claim, sent, made, links, rows, say, answer, start, computer, stopped, mainChanged, recorded, onMain, text, hash, g, put, clean: () => fs.rmSync(tmp, { recursive: true, force: true }) }
 }
 export type Fixture = ReturnType<typeof fixture>
