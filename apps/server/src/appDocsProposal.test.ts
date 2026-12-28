@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent } from './agentChats.js'
 import { buildApp } from './app.js'
 import { fixture, GOAL, SPEC, specText, type Fixture } from './appDocsWrite.fixture.js'
+import type { AppDocsWriter } from './appDocsWrite.js'
 import { createMcpServer } from './mcp.js'
 import { DOC_BRIEF, GUIDE_BRIEF } from './mcpInstructions.js'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
@@ -15,6 +16,12 @@ const got: { make?: Make } = {}
 vi.mock('./agentMcpHttp.js', async (orig) => {
   const real = await orig<typeof import('./agentMcpHttp.js')>()
   return { ...real, registerChatMcp: (a: Parameters<typeof real.registerChatMcp>[0], make: Make) => { got.make = make; return real.registerChatMcp(a, make) } }
+})
+// 앱 안에서 만든 쓰기는 답한 뒤에도 뒤에서 PR을 열고 본다: 임시 폴더를 지우기 전에 기다린다
+const writers: AppDocsWriter[] = []
+vi.mock('./appDocsWrite.js', async (orig) => {
+  const real = await orig<typeof import('./appDocsWrite.js')>()
+  return { ...real, appDocsWriter: (d: Parameters<typeof real.appDocsWriter>[0]) => { const w = real.appDocsWriter(d); writers.push(w); return w } }
 })
 /** 그 연결이 받는 guide_propose와 안내 */
 const guideOf = async (server: ReturnType<typeof createMcpServer>) => {
@@ -27,7 +34,7 @@ vi.setConfig({ testTimeout: 30_000 })
 type Card = Extract<ChatItem, { kind: 'guide' }>
 let f: Fixture
 beforeEach(() => { f = fixture() })
-afterEach(() => f.clean())
+afterEach(async () => { for (const w of writers.splice(0)) await w.idle(); f.clean() })
 
 describe('제안한 글을 넣는 길', () => {
   it('try는 아무것도 적지 않고, approve는 그 글만 바꾼 PR을 연다. 허락은 단추로 적고 에이전트의 까닭을 사용자의 말로 적지 않는다', async () => {
