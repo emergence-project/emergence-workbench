@@ -15,6 +15,7 @@ summary:
 code:
   - apps/server/src/agentFeedbackTick.ts
   - apps/server/src/ciShot.ts
+  - apps/server/src/zipPick.ts
   - apps/server/src/feedbackClaims.ts
   - apps/server/src/feedbackCloud.ts
   - apps/server/src/feedbackGroups.ts
@@ -30,7 +31,7 @@ code:
 ---
 <!-- ko -->
 - 앱 저장소가 있는 맥에서는 에이전트 차례인 항목을 에이전트에게 맡깁니다. 맡기면 그 피드백을 맡은 앱 고치기 대화가 열려, 따로 둔 작업 폴더에서 고치고 시험한 뒤 PR을 엽니다.
-  - 대화의 첫 지시에는 피드백 글 · 짚은 부위 · 남길 때 그림이 붙어 갑니다. 처리 기록은 그 대화가 앱을 거쳐 적고, 고친 화면이면 CI가 찍은 그림을 남길 때 그림과 함께 전후로 붙입니다. 남길 때 그림이 없으면 「후」 한 장만 붙입니다(12/28). 그 그림을 받지 못하면 처리 기록을 적지 않고 까닭을 나누어 알립니다: CI가 끝나지 않음 · 그림 묶음을 내려받지 못함(GitHub의 오류를 함께) · 묶음에 그 이름의 그림이 없음(12/28).
+  - 대화의 첫 지시에는 피드백 글 · 짚은 부위 · 남길 때 그림이 붙어 갑니다. 처리 기록은 그 대화가 앱을 거쳐 적고, 고친 화면이면 CI가 찍은 그림을 남길 때 그림과 함께 전후로 붙입니다. 남길 때 그림이 없으면 「후」 한 장만 붙입니다(12/28). 그 그림을 받지 못하면 처리 기록을 적지 않고 까닭을 나누어 알립니다: CI가 끝나지 않음 · 그림을 내려받지 못함(GitHub의 오류를 함께) · 묶음에 그 이름의 그림이 없음(12/28). CI의 그림 묶음(180MB 남짓)을 통째로 받지 않고 그 그림 한 장의 자리만 읽습니다(12/28: 전에는 묶음을 5분 안에 받지 못해 그림을 붙일 수 없었습니다).
   - 맡긴 뒤에는 그 대화의 글이 항목의 대화에 주고받은 글과 함께 시각순으로 보입니다(12/2).
   - 자동 처리를 켰으면 항목의 화면이 그 대화를 그대로 보이고, 사용자는 종류를 고르지 않고 거기에 말합니다. 아직 대화가 없으면 첫 글이 대화를 엽니다(12/23). 답을 쓰는 중에 대화가 생기면 쓰던 글은 그 대화의 입력란으로 옮겨집니다.
 - 피드백 하나에 대화 하나입니다(12/2). 자동 처리 · 중앙 대화 · 직접 맡기기 모두 항목마다 대화를 하나 열고, 처리 기록이 그 항목의 보고서, 대화가 작업 기록입니다. 같은 항목에 코멘트 · 반려 · 진행이 오면 새 대화를 열지 않고 그 항목의 대화가 이어 받습니다.
@@ -93,7 +94,7 @@ code:
 
 <!-- en -->
 - On a Mac with the app repository, an item on the agent's turn is handed to an agent. Handing it off opens an app-fix conversation for that feedback, which fixes and tests it in a separate work folder and opens a pull request.
-  - The conversation's first message carries the feedback text, the part the user pointed at and the picture left with it. That conversation writes the handling record through the app, and for a screen fix it attaches the picture CI took next to the one left with the feedback, as before and after. When no picture was left with the feedback, only the "After" picture is attached (12/28). When the picture cannot be fetched, the app does not write the record and says which it was: CI has not finished, the set of pictures could not be downloaded (with GitHub's error), or the set has no picture of that name (12/28).
+  - The conversation's first message carries the feedback text, the part the user pointed at and the picture left with it. That conversation writes the handling record through the app, and for a screen fix it attaches the picture CI took next to the one left with the feedback, as before and after. When no picture was left with the feedback, only the "After" picture is attached (12/28). When the picture cannot be fetched, the app does not write the record and says which it was: CI has not finished, the picture could not be downloaded (with GitHub's error), or the set has no picture of that name (12/28). The app reads only the part of CI's picture set (about 180 MB) that holds that one picture, not the whole set (12/28: before, the set did not arrive within 5 minutes and no picture could be attached).
   - Once handed off, what that conversation writes shows in the item's conversation, in time order with the replies (12/2).
   - With auto handling on, the item's screen shows that conversation as it is, and the user talks there without picking a kind. When there is no conversation yet, the first message opens one (12/23). When a conversation opens while the user writes a reply, the text moves to that conversation's input.
 - One conversation per feedback item (12/2). Auto handling, the central conversation and a direct hand-off all open one conversation per item; the handling record is that item's report and the conversation is the work log. When a comment, a revise or a go-ahead comes in on the same item, its conversation picks it up instead of a new one.

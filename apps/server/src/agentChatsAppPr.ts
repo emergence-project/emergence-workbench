@@ -1,5 +1,6 @@
 /** 앱 고치기 대화의 PR 올리기와 CI 보기 (agentChats.ts에서 나눔). 에이전트의 app_submit · app_checks가 부른다. 합치기(app_merge)는 agentCentralReview.ts에 있다 */
-import type { AppChecks, AppSubmitBody, AppSubmitted, AppSynced, PrCloseBody, PrClosed } from '@rw/core/contract/agentChats'
+import { APP_RID, type AppChecks, type AppSubmitBody, type AppSubmitted, type AppSynced, type PrCloseBody, type PrClosed } from '@rw/core/contract/agentChats'
+import type { AppDocRetried } from '@rw/core/contract/appDocs'
 import { SPEC_PATH, specLinkOf, withSpecLine } from '@rw/core/contract/agentWork'
 import { specHeld } from './agentWork.js'
 import { newPrRound, notStarted, type AppWork } from './appWorktree.js'
@@ -96,6 +97,22 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
   async prClose(id: string, b: PrCloseBody): Promise<PrClosed> {
     const c = this.must(id)
     try { return await closeNow(c, this.closePrs, b) } finally { this.touch(c) }
+  }
+
+  /** 막힌 앱 문서 PR의 다시 시도 (길이 정한다). 앱 저장소에 PR을 열지 않는 앱에는 없다 */
+  retryDocPr?: (number: number) => Promise<AppDocRetried>
+  /** 에이전트의 doc_pr_retry: 이 앱을 고치는 대화만, 읽기만이거나 계획을 승인하기 전이면 거절한다. 중앙은 agentCentralBase.ts docRetryCentral */
+  async docRetry(id: string, number: number): Promise<AppDocRetried> {
+    const c = this.must(id)
+    if (c.rid !== APP_RID || c.scope.kind !== 'app' || c.scope.app) throw new WorkbenchError(403, t('이 앱을 고치는 대화와 중앙만 다시 시도합니다', 'Only a conversation that fixes this app, or Central, can retry it'))
+    if (c.archived) throw new WorkbenchError(409, t('보관한 대화입니다', 'This conversation is archived'))
+    if (c.write === 'read') throw new WorkbenchError(403, t('읽기만 하는 대화라 다시 시도하지 않습니다', 'This conversation is read-only, so it cannot retry'))
+    return this.retryDoc(c, number)
+  }
+  protected async retryDoc(c: Stored, number: number): Promise<AppDocRetried> {
+    if (c.mode === 'plan' && !c.planOk) throw new WorkbenchError(403, t('계획을 승인하기 전이라 다시 시도하지 않습니다', 'Not retried before the plan is approved'))
+    if (!this.retryDocPr) throw new WorkbenchError(404, t('이 앱은 앱 저장소에 PR을 열지 않습니다', 'This app does not open PRs in the app repository'))
+    return this.retryDocPr(number)
   }
 
   /**
