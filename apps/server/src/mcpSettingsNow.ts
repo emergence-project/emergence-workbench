@@ -1,21 +1,30 @@
 // 중앙 대화의 settings_read (12/27): 지금 켜진 설정을 짧은 영어 몇 줄로. 읽지 못한 값은 「not read」와 까닭을 적는다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { SettingsNow } from '@rw/core/contract/settingsNow'
+import { SettingRows } from '@rw/core/contract/agentSettingCard'
 import type { Text } from './mcp.js'
 import { ago, maskSecrets } from './mcpCentralRead.js'
+import { settingLines } from './mcpSettings.js'
 
 /** 중앙에만 붙인다: 다른 대화에는 기기 이름과 설정을 주지 않는다 */
 export function registerSettingsRead(server: McpServer, get: (url: string) => Promise<{ ok: true; body: unknown } | { ok: false; error: Text }>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
   server.registerTool('settings_read', {
     title: 'Read current settings',
-    description: 'The settings that are on now: the server computer and whether it is reached, each device (on or off, app version, feedback help running / slots), app feedback handling, merging, turn limit and proposal screening, conversations at once with the running and queued counts, auto-compact, when questions and instructions are answered, and isolation. Read only; no accounts, keys or addresses. For the running app version use app_version.',
+    description: 'The settings that are on now: the server computer and whether it is reached, each device (on or off, app version, feedback help running / slots), app feedback handling, merging, turn limit and proposal screening, conversations at once with the running and queued counts, auto-compact, when questions and instructions are answered, and isolation. Then the settings you can propose to change with setting_propose: key, value now, and the values the user can choose (for an account its name, plan, limits used and warnings). Read only; no emails, sign-ins, keys or addresses. For the running app version use app_version.',
     annotations: ro,
   }, async () => {
-    const r = await get('/api/settings/now')
+    const [r, p] = await Promise.all([get('/api/settings/now'), get('/api/agent-central/settings')])
     if (!r.ok) return r.error
     const s = SettingsNow.safeParse(r.body)
-    return { content: [{ type: 'text', text: s.success ? settingsText(s.data) : 'The app server answered in a shape this entrance does not know (the entrance and the running app are different versions).' }] }
+    return { content: [{ type: 'text', text: s.success ? `${settingsText(s.data)}\n${proposableText(p)}` : 'The app server answered in a shape this entrance does not know (the entrance and the running app are different versions).' }] }
   })
+}
+
+/** 카드로 제안할 수 있는 설정 (명세 139). 대화가 서버에서 돌면 서버의 값이다 */
+function proposableText(p: { ok: true; body: unknown } | { ok: false; error: Text }): string {
+  const rows = p.ok ? SettingRows.safeParse(p.body) : undefined
+  if (rows?.success) return maskSecrets(`Settings you can propose to change with setting_propose (key · name · place · value now; values):\n${settingLines(rows.data)}`)
+  return `Settings you can propose to change: not read (${p.ok ? 'the server app is another version' : maskSecrets(p.error.content.map((x) => x.text).join(' ')).slice(0, 200)})`
 }
 
 const PICK = { off: 'off', manual: 'only when the user presses', instant: 'automatic' } as const

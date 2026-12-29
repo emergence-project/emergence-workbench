@@ -46,6 +46,7 @@ import { FeedbackCard,FeedbackCardSpot, feedbackCardPending } from './AgentFeedb
 import { GuideCard, GuideCardSpot, guideCardPending } from './AgentGuideCard'
 import { ProjectCard, ProjectCardSpot, projectCardPending } from './AgentProjectCard'
 import { SendCard, SendCardSpot, sendCardPending } from './AgentSendCard'
+import { SettingCard, SettingCardSpot, settingCardPending } from './AgentSettingCard'
 import { TalkHead, TalkNote, TurnsCard, TurnsCardSpot, turnsCardPending } from './AgentTalk'
 import { TaskCard, TaskCardSpot, taskCardPending } from './AgentTaskCard'
 import { CanonCard, CanonCardSpot, canonCardPending } from './AgentCanonCard'
@@ -204,6 +205,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'topic': return docked && topicCardPending(it) ? <TopicCardSpot it={it} /> : <TopicCard chat={chat} it={it} onError={onError} />
     case 'canon': return docked && canonCardPending(it) ? <CanonCardSpot it={it} /> : <CanonCard chat={chat.id} it={it} />
     case 'newtask': return docked && taskCardPending(it) ? <TaskCardSpot it={it} /> : <TaskCard chat={chat} it={it} />
+    case 'setting': return docked && settingCardPending(it) ? <SettingCardSpot it={it} /> : <SettingCard chat={chat} it={it} onError={onError} />
     case 'screen': return <li className="ac-text" data-ui="조립한 카드 줄" title={when}><ScreenCard chat={chat.id} it={it} /></li>
     case 'moved': return <MovedNote chat={chat} it={it} onError={onError} />
     case 'todos': return null
