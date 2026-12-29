@@ -200,6 +200,8 @@ export interface AgentChatsDeps extends OtherRunners {
   room?: (live: number, fresh: number) => Room
   /** 프로젝트의 저장소와 이름. appRoot = 도는 앱의 저장소 폴더 (중앙 대화에만, 앱 저장소가 있는 컴퓨터에서만: 판정이 그 폴더를 바꾸는 git 을 막는다) */
   project: (rid: string) => { repo: string; title: string; appRoot?: string; state?: import('@rw/core/contract/research').ProjectState }
+  /** 그 프로젝트의 새 대화가 시작하는 값 (명세 171). 정하지 않았으면 undefined */
+  chatStart?: (rid: string) => import('@rw/core/contract/research').ProjectChatStart | undefined
   /** 묻지 않고 읽는 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: () => string[]
   /** 이 앱을 고치는 대화가 고칠 수 있는 연구 프로젝트의 자리 (사용자가 켠 것만, agentLent.ts) */
@@ -233,6 +235,8 @@ export interface AgentChatsDeps extends OtherRunners {
   report?: () => FormField[]
   /** 에이전트가 사용자에게 쓸 말 (설정 › 대화 언어, agentLang) */
   lang?: () => 'ko' | 'en'
+  /** 지침 · 노트 · 작업이 아직 없는 프로젝트인가 (projectBare.ts, 명세 171). 없으면 아니라고 본다 */
+  bare?: (rid: string) => boolean
   /** 설정 › 에이전트 (피드백을 언제 맡기고 언제 합치나 · 한 차례 한도) */
   settings?: () => AgentSettings; groupRoom?: () => boolean // groupRoom = 단체방 · 토론 (12/2 새 설치는 꺼짐, 없으면 켜짐)
   inApp?: (sha: string) => Promise<boolean | undefined> // 합친 커밋이 지금 도는 앱에 들어 있는가 (모르면 undefined)

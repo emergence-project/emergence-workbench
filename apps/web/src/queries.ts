@@ -233,6 +233,8 @@ export const qk = {
   codex: ['settings', 'codex'] as const,
   /** GitHub 로그인으로 읽은 저장소 목록 (계정, 홈의 시작 준비, 프로젝트 등록) */
   githubRepos: ['github-repos'] as const,
+  projectKinds: ['project-kinds'] as const,
+  removedProjects: ['removed-projects'] as const,
 }
 
 /**

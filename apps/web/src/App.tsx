@@ -45,7 +45,7 @@ import { setFeedbackNote } from './feedbackNote'
 import type { ProfilePatch } from './ProjectProfileFields'
 import { go, type Route } from './router'
 import { useProjectData } from './projectData'
-import { useLibraryMain } from './projectMain'
+import { afterMade, useLibraryMain } from './projectMain'
 import { batchInvalidation, fileNotice, invalidationKeys, qk, rareCall, slowInvalidationKeys } from './queries'
 import { recordWrites } from './useRecordActions'
 import { noteOfRoute, ResearchNav } from './Sidebar'
@@ -283,7 +283,7 @@ export function App() {
       onClick={() => go(g.railTo?.() ?? ({ page: g.page } as Route))}>{g.icon}{g.badge?.(version)}</button>
   )
 
-  /** 프로젝트 성격 · 분야 · 진행 상태 (이 컴퓨터의 설정에만) */
+  /** 프로젝트 유형 · 분야 · 진행 상태 (이 컴퓨터의 설정에만) */
   const setProfile = (patch: ProfilePatch, message: string): Promise<void> => {
     if (!rid) return Promise.resolve()
     return api.setProfile(rid, patch).then(() => loadResearches()).then(() => flash(message)).catch((e: Error) => { flash(e.message); throw e })
@@ -421,9 +421,9 @@ export function App() {
       <TutorialHost />
       <Toast toast={toast} onClose={closeToast} />
       {(dialog === 'register' || regDraft) && (
-        <RegisterDialog sandbox={sandbox} all={researches ?? []} draft={regDraft} onClose={() => { setDialog(null); if (regDraft) go({ page: 'home' }) }} onRegistered={(id) => {
+        <RegisterDialog sandbox={sandbox} draft={regDraft} onClose={() => { setDialog(null); if (regDraft) go({ page: 'home' }) }} onRegistered={(id, how) => {
           setDialog(null)
-          void loadResearches().then(() => go({ page: 'overview', rid: id }))
+          void loadResearches().then(() => afterMade(id, how))
         }} />
       )}
     </div>

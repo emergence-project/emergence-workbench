@@ -6,7 +6,7 @@ import { Select } from './parts/Select'
 import { currentUi } from './ui'
 
 export const madeName = (k: MadeKey, v: string): string => (v === 'auto' ? t('자동', 'Automatic') : k === 'makeSlides' && v === 'tex' ? 'tex (beamer)' : v)
-const LABEL: Record<MadeKey, string> = {
+export const MADE_LABEL: Record<MadeKey, string> = {
   makeReport: t('보고서', 'Reports'), makeTable: t('표', 'Tables'), makeFigure: t('그림', 'Figures'), makeSlides: t('슬라이드', 'Slides'),
 }
 
@@ -25,8 +25,8 @@ export function ProjectFormatFields({ value, onChange }: { value: ProjectFormats
   const app = currentUi()
   return <div data-ui="프로젝트 작업물 형식"><span className="td-lab">{t('에이전트가 만드는 형식', 'Formats agents make')}</span><dl className="pp-fields made-fields">
     {MADE_KEYS.map((k) => { const n = MADE_NAMES[k]; return [
-      <dt key={k}>{LABEL[k]}</dt>,
-      <dd key={`${k}-pick`}><Select data-ui="만드는 형식 고르기" data-ui-item={n} aria-label={t(`${LABEL[k]} 형식`, `${LABEL[k]} format`)} value={value[n] ?? ''}
+      <dt key={k}>{MADE_LABEL[k]}</dt>,
+      <dd key={`${k}-pick`}><Select data-ui="만드는 형식 고르기" data-ui-item={n} aria-label={t(`${MADE_LABEL[k]} 형식`, `${MADE_LABEL[k]} format`)} value={value[n] ?? ''}
         onChange={(e) => { const { [n]: _, ...rest } = value; onChange(e.target.value ? { ...rest, [n]: e.target.value } : rest) }}>
         <option value="">{t(`앱 설정을 따름 (${madeName(k, app[k])})`, `As in app settings (${madeName(k, app[k])})`)}</option>
         {MADE_FORMATS[k].map((v) => <option key={v} value={v}>{madeName(k, v)}</option>)}

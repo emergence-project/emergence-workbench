@@ -7,18 +7,17 @@ definition: layout/common
 component: 글
 title: { ko: 컴파일과 내보내기, en: Compile and export }
 goal:
-  ko: 사용자는 노트 파일에 본문만 두고, 앱이 프로젝트의 LaTeX 서식으로 만든 PDF를 받는다.
-  en: The user keeps only the body in a note file, and gets a PDF that the app makes with the LaTeX template of the project.
+  ko: 사용자는 노트 파일에 본문만 두고, 앱이 프로젝트의 PDF 서식으로 만든 PDF를 받는다.
+  en: The user keeps only the body in a note file, and gets a PDF that the app makes with the PDF template of the project.
 summary:
-  ko: 컴파일과 내보내기 때 앱이 프로젝트의 LaTeX 서식 · 저자 · 기호를 붙여 PDF를 만듭니다. 노트 파일은 바뀌지 않습니다.
-  en: At compile and export, the app adds the LaTeX template, authors and symbols of the project and makes the PDF. The note file does not change.
+  ko: 컴파일과 내보내기 때 앱이 프로젝트의 PDF 서식 · 저자 · 기호를 붙여 PDF를 만듭니다. 노트 파일은 바뀌지 않습니다.
+  en: At compile and export, the app adds the PDF template, authors and symbols of the project and makes the PDF. The note file does not change.
 code:
   - apps/web/src/NoteExport.tsx
   - apps/server/src/noteExport.ts
   - apps/server/src/latex.ts
   - apps/web/src/api/noteExport.ts
   - apps/server/src/zip.ts
-  - apps/web/src/dialogs.tsx
   - apps/server/src/latexFiles.ts
   - apps/server/src/latexPreview.ts
   - apps/server/src/routes/latexChoice.ts
@@ -28,7 +27,7 @@ code:
 was: [notes/export]
 ---
 <!-- ko -->
-- 앱은 컴파일과 내보내기 때 프로젝트의 LaTeX 서식으로 PDF를 만듭니다. 노트 파일은 바뀌지 않습니다.
+- 앱은 컴파일과 내보내기 때 프로젝트의 PDF 서식으로 PDF를 만듭니다. 노트 파일은 바뀌지 않습니다.
 - 사용자는 LaTeX 노트 파일에 본문만 둡니다. 앱이 `\documentclass` · 패키지 · 제목 · 저자를 붙입니다. 서식은 설정 › 문서의 서식에서 오고, 저자 순서는 네트워킹에서 옵니다.
 - 사용자는 프로젝트 전용 기호를 `workbench/macros.tex` 하나에 둡니다.
 - 머리말이 이미 붙은 노트는 「모두 본문만 남기기」가 머리말을 뗍니다.
@@ -52,7 +51,7 @@ was: [notes/export]
   - 출처: #30
 
 <!-- en -->
-- At compile and export, the app makes the PDF with the LaTeX template of the project. The note file does not change.
+- At compile and export, the app makes the PDF with the PDF template of the project. The note file does not change.
 - A LaTeX note file holds only the body. The app adds `\documentclass`, packages, title and authors. The template comes from the templates in Settings › Documents, and the author order comes from Networking.
 - Project-specific symbols are in one file, `workbench/macros.tex`.
 - For notes that already have a preamble, "Keep only the body in all" removes the preamble.

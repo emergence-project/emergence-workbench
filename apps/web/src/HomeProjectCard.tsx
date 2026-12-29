@@ -8,7 +8,7 @@ import { projectColor } from './format'
 import { ProjectMain } from './ProjectRowMain'
 import { ProjectIntroLine } from './ProjectIntro'
 import { oneLineText } from './docPreviewText'
-import { issueTip, PROJECT_KIND_LABEL, PROJECT_STATE_LABEL, PROJECT_STATES, pullStuck } from './projectProfile'
+import { issueTip, kindName, PROJECT_STATE_LABEL, PROJECT_STATES, pullStuck } from './projectProfile'
 import { ProjectStateDot } from './ProjectProfileFields'
 import { go } from './router'
 import { t } from './i18n'
@@ -17,6 +17,7 @@ import { MoreMenu } from './parts/MoreMenu'
 
 export interface ProjectRowData {
   r: ResearchListItem
+  /** 카드의 한 줄: 짧은 설명, 없으면 설명 */
   question: string
   image?: string
   last?: number
@@ -51,12 +52,12 @@ const linkProps = (r: ResearchListItem) => ({
 })
 const DRAG_TIP = t('끌어서 순서 바꾸기', 'Drag to reorder')
 
-/** 목록의 한 줄: 머리 글자 네모(확인 필요의 수)와 이름 · "성격 · 설명" · 분야 · 받지 못함 · 최근 작업 · ⋯ (12/28 안 B) */
+/** 목록의 한 줄: 머리 글자 네모(확인 필요의 수)와 이름 · "유형 · 설명" · 분야 · 받지 못함 · 최근 작업 · ⋯ (12/28 안 B) */
 export function ProjectRow(p: ProjectRowData) {
   const { r } = p
   return (
     <div className={`hp-row${r.available ? '' : ' off'}${p.dragging ? ' dragging' : ''}${p.over ? ' over' : ''}`} data-ui="프로젝트 카드" data-ui-item={r.title} {...linkProps(r)} {...p.dropTarget}>
-      <ProjectMain id={r.id} title={r.title} path={r.path} kind={r.kind} question={p.question} avTip={DRAG_TIP} drag={p.drag} badge={<IssueCount {...p} />}>
+      <ProjectMain id={r.id} title={r.title} path={r.path} kind={kindName(r)} question={p.question} avTip={DRAG_TIP} drag={p.drag} badge={<IssueCount {...p} />}>
         {p.error && <span className="error-text">{p.error}</span>}
       </ProjectMain>
       <span className="hp-fields"><TagLine tags={r.fields.map((f) => ({ key: f, label: f, cls: 'tag label' }))} /></span>
@@ -69,7 +70,7 @@ export function ProjectRow(p: ProjectRowData) {
 
 /**
  * 프로젝트 카드 (10/5 시안 "프로젝트 카드"): 왼쪽 위에서 아래까지 프로젝트 색 영역 + 가운데 그림(없으면 색만, 머리 글자 없음).
- * 색 영역을 잡아 끌어 순서를 바꾼다. 확인 필요의 수 · 제목 · [성격] · ⋯, 한 줄 설명, 분야 한 줄, 바닥 줄 최근 시각 · 받지 못함.
+ * 색 영역을 잡아 끌어 순서를 바꾼다. 확인 필요의 수 · 제목 · [유형] · ⋯, 한 줄 설명, 분야 한 줄, 바닥 줄 최근 시각 · 받지 못함.
  */
 type ProjectCardProps = (ProjectRowData & { preview?: false }) | (
   Pick<ProjectRowData, 'r' | 'question' | 'image' | 'last' | 'error'> & { preview: true; pc?: string }
@@ -78,7 +79,7 @@ type ProjectCardProps = (ProjectRowData & { preview?: false }) | (
 export function ProjectCard(p: ProjectCardProps) {
   const { r } = p
   const fields = r.fields.map((f) => ({ key: f, label: f, cls: 'tag label' }))
-  // 카드 틀 (12/1 「카드 통일」 가 여는 카드, 미리보기 왼쪽): 왼쪽 프로젝트 색 칸과 그림(끌어 순서 바꾸기) · 상단줄 [확인 필요 수] 이름 [성격] … ⋯ ·
+  // 카드 틀 (12/1 「카드 통일」 가 여는 카드, 미리보기 왼쪽): 왼쪽 프로젝트 색 칸과 그림(끌어 순서 바꾸기) · 상단줄 [확인 필요 수] 이름 [유형] … ⋯ ·
   // 본문줄 한 줄 설명과 분야 태그 · 하단줄 최근 시각(또는 변경사항 수) · 진행 상태 · 받지 못함
   return (
     <Card link={r.available && !p.preview} pvLeft className={`pcard${r.available ? '' : ' off'}${p.preview ? ' preview' : ''}${!p.preview && p.dragging ? ' dragging' : ''}${!p.preview && p.over ? ' over' : ''}`} data-ui={p.preview ? '프로젝트 카드 미리보기' : '프로젝트 카드'} data-ui-item={r.title}
@@ -89,7 +90,7 @@ export function ProjectCard(p: ProjectCardProps) {
       top={<>
         {!p.preview && <IssueCount {...p} />}
         <span className="kcard-title pcard-title" data-ui="프로젝트 이름" title={r.path.replace(/^\/Users\/[^/]+/, '~')}>{r.title}</span>
-        <Tag line>{PROJECT_KIND_LABEL[r.kind]}</Tag>
+        <Tag line>{kindName(r)}</Tag>
         {!p.preview && <CardActions><StateMenu r={r} onState={p.onState} /></CardActions>}
       </>}
       bottom={<>

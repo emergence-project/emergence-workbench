@@ -4,7 +4,7 @@ import { cx } from './parts/cx'
 import type { ResearchListItem } from './api'
 import { initials, projectColor, countBadge } from './format'
 import { t } from './i18n'
-import { PROJECT_KIND_LABEL, railFit } from './projectProfile'
+import { kindName, railFit } from './projectProfile'
 import { ProjectRailCount, type useProjectIssues } from './projectIssues'
 
 type Issues = ReturnType<typeof useProjectIssues>
@@ -72,7 +72,7 @@ export function RailProjects({ box, ids, order, researches, rid, issues, draggin
   const inOrder = (list: string[]) => order.filter((id) => list.includes(id)).map((id) => byId.get(id)).filter((r) => !!r)
   const aim = (id: string, side: string[]) => (over === id && dragging && !side.includes(dragging) ? ' drop-aim' : '')
   const count = (id: string) => <ProjectRailCount n={issues.counts[id]} tasks={issues.tasks[id]} edits={issues.edits[id]} records={issues.records[id]} problems={issues.problems[id]} confirm={issues.confirm[id]} reviews={issues.reviews[id]} />
-  const tip = (r: ResearchListItem) => `${r.title}  ${PROJECT_KIND_LABEL[r.kind]}${r.fields.length ? ` ${r.fields.map((f) => `#${f}`).join(' ')}` : ''}`
+  const tip = (r: ResearchListItem) => `${r.title}  ${kindName(r)}${r.fields.length ? ` ${r.fields.map((f) => `#${f}`).join(' ')}` : ''}`
   return (
       <div ref={box} className="rail-projects" data-ui="프로젝트 버튼들" {...dropProps}>
         {inOrder(shown).map((r) => (

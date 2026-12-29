@@ -1,6 +1,7 @@
 // 논문 찾기의 낱말 맞추기와 고른 논문을 목록에 열기 (PapersPage.tsx에서 나눔: PaperFind.tsx도 써서 서로 불러오지 않게)
 import { barePaperIds, foldText, mathless } from '@rw/core'
-import type { PaperRow } from './api'
+import type { PaperRow, PaperSearch } from './api'
+import { t } from './i18n'
 import { go } from './router'
 
 /** 찾는 말의 낱말이 글에 모두 있는가. 대소문자와 악센트는 가리지 않는다 */
@@ -19,3 +20,8 @@ export const matchPaper = (p: PaperRow, q: string): boolean =>
 let pendingPick: string | null = null
 export function showPaper(key: string) { pendingPick = key; go({ page: 'shelf', list: true }) }
 export function takePendingPick(): string | null { const k = pendingPick; pendingPick = null; return k }
+
+/** 인터넷에서 찾은 곳의 이름 */
+export const SOURCE: Record<PaperSearch['web'][number]['source'], string> = { arxiv: 'arXiv', s2: 'Semantic Scholar', crossref: 'Crossref' }
+/** 저자 둘까지, 그 뒤는 "외" (논문 첫 화면도 쓴다) */
+export const shortAuthors = (authors: string[]) => (authors.length > 2 ? `${authors.slice(0, 2).join(', ')}${t(' 외', ' et al.')}` : authors.join(', '))

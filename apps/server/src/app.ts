@@ -373,7 +373,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     } catch { /* 없는 연구 */ }
   }
   app.addHook('onClose', async () => { await Promise.all([...sourceWatchers.values()].map((w) => w.close())) })
-  // research.yaml에 agent-status: true인 프로젝트는 바뀔 때마다 workbench/STATUS.md를 다시 쓴다 (잠시 모아서)
+  // research.yaml에 agent-status: false를 적지 않은 프로젝트는 바뀔 때마다 workbench/STATUS.md를 다시 쓴다 (잠시 모아서)
   const statusTimers = new Map<string, ReturnType<typeof setTimeout>>()
   function scheduleStatus(rid: string) {
     clearTimeout(statusTimers.get(rid))

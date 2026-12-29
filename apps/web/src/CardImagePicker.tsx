@@ -14,8 +14,10 @@ import { Segmented } from './parts/Segmented'
 import { Button, IconButton } from './parts/Button'
 
 /** 고치기 창의 값은 부모가 보관한다. 여기서는 고르기와 빼기로 초안만 바꾼다. */
-export function CardImageField({ value, legacyUrl, ui, previewUi = ui, disabled, onOpen, onChange }: {
+export function CardImageField({ value, name: fileName, legacyUrl, ui, previewUi = ui, disabled, onOpen, onChange }: {
   value: string
+  /** 그림 이름을 아는 때 (아직 올리지 않은 파일) */
+  name?: string
   legacyUrl?: string
   ui: string
   previewUi?: string
@@ -25,7 +27,7 @@ export function CardImageField({ value, legacyUrl, ui, previewUi = ui, disabled,
 }) {
   const { data } = useFigureListState()
   const ref = parseCardFigureRef(value)
-  const name = data?.figures.find((f) => f.id === ref?.id)?.name ?? value.split('/').pop()
+  const name = fileName ?? data?.figures.find((f) => f.id === ref?.id)?.name ?? value.split('/').pop()
   return value ? <span className="cip-field on" data-ui={previewUi}>
     <button type="button" className="cip-picked" disabled={disabled} onClick={onOpen} aria-label={t(`그림 고르기 — ${name}`, `Choose figure: ${name}`)} title={name}>
       <span className="cip-thumb"><CardImage image={value} legacyUrl={legacyUrl} /></span>
@@ -36,12 +38,14 @@ export function CardImageField({ value, legacyUrl, ui, previewUi = ui, disabled,
 }
 
 /** 부모 고치기 창과 나란히 두어 탭을 숨겨도 찾는 글과 초안을 보존한다. */
-export function CardImagePicker({ rid, project, pc, value, onChange, onClose }: {
+export function CardImagePicker({ rid, project, pc, value, onChange, onFile, onClose }: {
   rid: string
   project: string
   pc: string
   value: string
   onChange(value: string): void
+  /** 아직 없는 프로젝트(새 프로젝트 창): 컴퓨터의 파일을 올리지 않고 돌려준다. 만든 뒤에 부르는 쪽이 올린다 */
+  onFile?(file: File): void
   onClose(): void
 }) {
   const host = useRef<HTMLSpanElement>(null)
@@ -87,6 +91,7 @@ export function CardImagePicker({ rid, project, pc, value, onChange, onClose }: 
     if (uploading.current) return
     const invalid = cardImageFileError(files)
     if (invalid) { setUploadError(invalid); return }
+    if (onFile) { onFile(files[0]!); onClose(); return }
     uploading.current = true; setBusy(true); setUploadError(null)
     try {
       const added = await figuresApi.upload(files[0]!, rid)
@@ -124,7 +129,7 @@ export function CardImagePicker({ rid, project, pc, value, onChange, onClose }: 
             </Segmented>
             {source === 'library' ? <>
               <input className="td-in cip-search" type="search" aria-label={t('그림 찾기', 'Search figures')} placeholder={t('이름 · 파일 이름 · 설명으로 찾기', 'Search by name · file name · description')} data-ui="카드 그림 찾기" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(6) }} />
-              <p className="cip-help">{t('이 프로젝트 · 공용 그림', 'This project · shared figures')}{query ? '' : t(' · 최근 순', ' · most recent first')}</p>
+              <p className="cip-help">{onFile ? t('공용 그림', 'Shared figures') : t('이 프로젝트 · 공용 그림', 'This project · shared figures')}{query ? '' : t(' · 최근 순', ' · most recent first')}</p>
               {error && <p className="td-err" role="alert">{t('그림 목록을 읽지 못했습니다: ', 'Could not read the figure list: ')}{error} <Button type="button" sm onClick={forgetFigures}>{t('다시 읽기', 'Reload')}</Button></p>}
               {!data && !error && <p className="cip-help" role="status">{t('그림을 읽는 중…', 'Loading figures…')}</p>}
               {data && !rows.length && <p className="cip-help">{query ? t('맞는 그림이 없습니다.', 'No matching figures.') : t('아직 그림이 없습니다. 이 컴퓨터에서 그림을 골라 주세요.', 'No figures yet. Choose one from this computer.')}</p>}
@@ -144,7 +149,7 @@ export function CardImagePicker({ rid, project, pc, value, onChange, onClose }: 
                 <span className="cip-help">{t('SVG · PNG · JPG · PDF · PDF는 첫 쪽을 씁니다.', 'SVG · PNG · JPG · PDF · PDFs use the first page.')}</span>
                 <input ref={input} type="file" accept="image/*,.svg,.pdf" hidden disabled={busy} onChange={(e) => { if (e.target.files?.length) void add([...e.target.files]); e.target.value = '' }} />
               </div>
-              <p className="cip-help">{t('이 프로젝트의 그림 라이브러리에 둡니다. 수정을 취소해도 올린 그림은 남습니다.', 'Saved to this project\'s figure library. Uploaded figures stay even if you cancel editing.')}</p>
+              <p className="cip-help">{onFile ? t('프로젝트를 만들 때 그 프로젝트의 그림 라이브러리에 둡니다.', 'Saved to the project\'s figure library when the project is created.') : t('이 프로젝트의 그림 라이브러리에 둡니다. 수정을 취소해도 올린 그림은 남습니다.', 'Saved to this project\'s figure library. Uploaded figures stay even if you cancel editing.')}</p>
               {uploadError && <p className="td-err" role="alert">{uploadError}</p>}
             </>}
           </div>

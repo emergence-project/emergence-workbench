@@ -17,7 +17,7 @@ import { APP_RID, startModel } from '@rw/core/contract/agentChats'
 import type { AskAnswer, Attach, Chat, ChatItem, ChatMode, ChatRow, ChatSettings, ImageIn, NewChatBody, OpenedBy, Todo } from '@rw/core/contract/agentChats'
 export { appEnv } from './appWorktree.js'
 import { autoCustom, autoOf, convKindOf, heavySentence, heavyTyped } from '@rw/core'
-import { startOf } from './agentStartTrust.js'
+import { startOf, withProjectStart } from './agentStartTrust.js'
 import { AUTO_CELLS, keepOn, pickPerm } from './agentTrustNarrow.js'
 import { expirePermissionCards } from './agentChatCards.js'
 import { nothingChanged, restoredPrompt } from './agentAskRestore.js'
@@ -68,6 +68,8 @@ export class AgentChats extends AgentChatsResume {
     if ((scope.kind === 'topic' || scope.kind === 'note') && !scope.target) throw new WorkbenchError(400, t('주제 · 노트 범위에는 대상이 필요합니다', 'A topic or note scope needs a target'))
     if (scope.target && (scope.target.includes('..') || path.isAbsolute(scope.target))) throw new WorkbenchError(400, t('범위 대상이 맞지 않음', 'Invalid scope target'))
     const at = now()
+    // 프로젝트에 정해 둔 시작 값 (명세 171). hold = 앱이 만드는 주 대화라 에이전트도 프로젝트의 것으로
+    b = withProjectStart(b, convKindOf({ rid: b.rid, ...link }), app ? undefined : this.deps.chatStart?.(b.rid), { own: !!link.hold, settings: this.deps.settings?.() })
     // 시작 권한 · 모델 · 노력: 직접 고른 것 > 설정 › 대화 기본 설정 > 코드 기본 (12/1, agentStartTrust.ts)
     const st = startOf(b, convKindOf({ rid: b.rid, ...link }), this.deps.settings?.(), this.claudeModels && this.effortsFor)
     const openedBy = link.openedBy !== undefined ? link.openedBy : openerOf(link)

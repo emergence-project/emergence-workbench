@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { PaperTitle } from './PaperTitle'
 import { papersApi, type PaperProject, type PaperRow, type PaperSearch } from './api'
 import { t } from './i18n'
-import { PAPERS_CHANGED } from './PaperInfo'
-import { hasWords, matchPaper, showPaper } from './paperPick'
+import { PAPERS_CHANGED } from './papersChanged'
+import { hasWords, matchPaper, shortAuthors, showPaper, SOURCE } from './paperPick'
 import { go } from './router'
 import { useSubjects } from './SubjectPicker'
 import { readPaper } from './PaperRead'
@@ -26,9 +26,6 @@ const SCOPES: [Scope, string][] = [['all', t('모두', 'All')], ['library', t('�
 
 const EACH = 5
 const WAIT = 450
-const SOURCE: Record<PaperSearch['web'][number]['source'], string> = { arxiv: 'arXiv', s2: 'Semantic Scholar', crossref: 'Crossref' }
-/** 저자 둘까지, 그 뒤는 "외" (논문 첫 화면도 쓴다) */
-export const shortAuthors = (authors: string[]) => (authors.length > 2 ? `${authors.slice(0, 2).join(', ')}${t(' 외', ' et al.')}` : authors.join(', '))
 
 export function PaperFind({ value, onChange, papers, projects, onSaved }: {
   value: string; onChange(q: string): void
