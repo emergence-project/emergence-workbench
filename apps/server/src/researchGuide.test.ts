@@ -54,11 +54,20 @@ const rulesOf = async (o: Partial<McpOptions>): Promise<string> => {
 }
 
 describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
-  it.each(IDS)('C2 5,000자를 넘지 않는다: %s', (id) => {
+  it.each(IDS.flatMap(([id]) => [[id, true], [id, false]] as const))('C2 5,000자를 넘지 않는다: %s, 격리 %s', (id, boxed) => {
     // 프로젝트의 제목과 id는 앱의 글이 아니라서 빼고 잰다: 길이가 그 이름에 따라 달라지지 않는다
-    const own = received('project', { configDir, boxed: true, appBoxed: false, devReport: false, project: { id: id === LIBRARY_RID ? id : 'pqzid', title: 'QZTITLE', repo } }).system.replaceAll('QZTITLE', '').replaceAll('pqzid', '')
+    const own = received('project', { configDir, boxed, appBoxed: false, devReport: false, project: { id: id === LIBRARY_RID ? id : 'pqzid', title: 'QZTITLE', repo } }).system.replaceAll('QZTITLE', '').replaceAll('pqzid', '')
     expect(own).toContain('##### 물음') // 답 · 물음 양식도 넣어서 잰다
     expect([...own].length).toBeLessThanOrEqual(5000)
+  })
+
+  it.each(['claude-code', 'codex', 'gemini'])('C2 범위를 주제로 좁힌 대화와 맥의 파이썬 프로젝트도 5,000자를 넘지 않는다: %s', (agent) => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    Object.defineProperty(process, 'platform', { value: 'darwin' })
+    onTestFinished(() => { Object.defineProperty(process, 'platform', platform) })
+    const guide = agentGuide({ kind: 'project', configDir })
+    for (const boxed of [true, false]) for (const scope of [{ kind: 'project' as const }, { kind: 'topic' as const, target: 'x' }])
+      expect([...briefFor({ rid: 'pqzid', title: '', scope, write: 'notes', others: [], guide, agent, boxed, python: true }).replaceAll('pqzid', '')].length, `${boxed} ${scope.kind}`).toBeLessThanOrEqual(5000)
   })
 
   it.each(IDS)('격리된 대화에는 다른 프로젝트 · 앱 코드를 경로 목록 없이 한 문장으로만 알린다: %s', (id) => {
@@ -87,13 +96,24 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     expect(instructions(s).includes('note_edit with baseHash')).toBe(have.includes('note_edit'))
   })
 
+  it.each(['run-check', 'meaning', 'review'] as const)('C3 앱이 한 가지만 시켜 연 대화의 여는 줄도 받지 않은 도구를 말하지 않는다: %s', (asked) => {
+    const have = names(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', chat: 'c', asked }))
+    const o = { rid: 'trial', title: 'T', scope: { kind: 'project' as const }, others: [], guide: 'G', asked }
+    for (const agent of ['claude-code', 'codex']) for (const boxed of [true, false]) for (const write of ['read', 'notes'] as const) {
+      const text = briefFor({ ...o, agent, boxed, write })
+      expect(named(text).filter((n) => !have.includes(n)), `${agent} ${boxed} ${write}`).toEqual([])
+      expect(text.includes('wake_later')).toBe(asked === 'run-check')
+    }
+    expect(named(briefFor({ ...o, asked: undefined, write: 'notes' }))).toEqual(expect.arrayContaining(['central_help', 'work_note', 'chat_message']))
+  })
+
   // 12/26 피드백: 라이브러리 대화에 confirm_ask를 부르라고 안내하고 서버가 403으로 거절했다
   it('라이브러리 대화는 서버가 거절하는 카드 도구를 받지 않고, 올릴 도구가 없다고 안내받는다', async () => {
-    const cards = ['confirm_ask', 'project_info_propose', 'guide_propose'], shown = async (id: string) => (await agentEnvironment('project', { configDir, boxed: true, appBoxed: false, project: { id, title: 'T', repo } })).tools
+    const cards = ['confirm_ask', 'project_info_propose'], shown = async (id: string) => (await agentEnvironment(id === LIBRARY_RID ? 'library' : 'project', { configDir, boxed: true, appBoxed: false, project: { id, title: 'T', repo } })).tools
     const lib = server(LIBRARY_RID), project = server('trial')
     expect(names(project)).toEqual(expect.arrayContaining(cards)); expect(await shown('trial')).toEqual(expect.arrayContaining(cards))
     expect(instructions(project)).toContain(CONFIRM_BRIEF); expect(instructions(project)).not.toContain(LIBRARY_PUSH_BRIEF)
-    for (const have of [names(lib), await shown(LIBRARY_RID)]) { expect(have.filter((n) => cards.includes(n))).toEqual([]); expect(have).toContain('chat_message') }
+    for (const have of [names(lib), await shown(LIBRARY_RID)]) { expect(have.filter((n) => cards.includes(n))).toEqual([]); expect(have).toContain('chat_message'); expect(have).toContain('guide_propose') }
     expect(instructions(lib)).toContain(LIBRARY_PUSH_BRIEF); expect(instructions(lib)).not.toContain('confirm_ask')
   })
 
@@ -190,6 +210,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // central · debate: 화면 링크의 예시에 개념노트의 주소 하나를 더함 (12/28 피드백)
   // app: 예제 서버를 손으로 띄울 때 빈 포트를 받는 명령 한 문장을 더함 (12/28 피드백)
   // app: 격리에 든 대화가 올리기 전에 돌릴 검사에 화면 문구(check-wording.mjs)를 더함 (12/28 피드백)
+  // first: 토론을 사회자가 조율하게 되어, 토론의 차례를 말한 한 문장을 바꿈 (12/29 사용자 결정, 명세 168)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
     const each = [true, false].flatMap((boxed) => (['read', 'notes'] as const).map((write) => ({ boxed, write, guide: 'G' })))
@@ -201,7 +222,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '3be5d011c5bbb72e', debate: '97864cd83c76fd52', app: 'cebc1c4d77738218', first: '928c30fd0669b03f',
+      central: '3be5d011c5bbb72e', debate: '97864cd83c76fd52', app: 'cebc1c4d77738218', first: '8639194796642c17',
       mcpCentral: 'ede11b67e6aa475a', mcpApp: 'b9ec818f0ac34559', mcpDebate: '14dafb74de091d61', safety: '50c139ba83e0f622',
     })
   })

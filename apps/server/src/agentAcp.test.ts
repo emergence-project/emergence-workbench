@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { acpAgentRunner, callsOf, commandOf, endsTurn, modelsOf, optionFor } from './agentAcp.js'
+import { acpAgentRunner, callsOf, commandOf, endsTurn, modelPick, modelsOf, optionFor } from './agentAcp.js'
 import { Inbox, type RunEvent, type RunInput, type ToolDecision, type Turn } from './agentChats.js'
 import { ACP_AGENTS, acpBin, acpCommand, agentsHere, isAcp } from './agentKinds.js'
 import { gateCall } from './agentMcpHttp.js'
@@ -58,6 +58,12 @@ describe('ACP 도구 → 앱의 도구 이름', () => {
     expect(modelsOf({ models: { currentModelId: 'gpt-5-codex/high', availableModels: [{ modelId: 'gpt-5-codex/high', name: 'GPT-5 Codex (high)' }, { modelId: 'bad id!', name: 'x' }] } }))
       .toEqual([{ value: 'default', name: '기본 모델', desc: '', resolved: 'gpt-5-codex/high' }, { value: 'gpt-5-codex/high', name: 'GPT-5 Codex (high)', desc: '', resolved: 'gpt-5-codex/high' }])
     expect(modelsOf({})).toEqual([])
+    // models가 없는 새 규약은 모델 칸에서 (묶음으로 와도)
+    const options = { configOptions: [{ id: 'm', category: 'model', type: 'select', currentValue: 'neon', options: [{ group: 'g', name: 'G', options: [{ value: 'neon', name: 'Neon' }, { value: 'argon-high', name: 'Argon High' }] }] }] }
+    expect(modelsOf(options)).toEqual([{ value: 'default', name: '기본 모델', desc: '', resolved: 'neon' }, { value: 'neon', name: 'Neon', desc: '', resolved: 'neon' }, { value: 'argon-high', name: 'Argon High', desc: '' }])
+    // 고른 값의 깊이는 떼되, 그 이름 그대로 모델 칸에 있으면 떼지 않는다
+    expect(['neon-high', 'neon[xhigh]', 'neon/low', 'neon', 'argon-high', 'gone[high]'].map((x) => modelPick(options, x)))
+      .toEqual([{ base: 'neon', depth: 'high' }, { base: 'neon', depth: 'xhigh' }, { base: 'neon', depth: 'low' }, { base: 'neon' }, { base: 'argon-high' }, undefined])
     // Codex 연결부가 줄인 이름은 GPT를 되살린다
     expect(modelsOf({ models: { currentModelId: 'gpt-6-astra/ultra', availableModels: [{ modelId: 'gpt-6-astra/ultra', name: '6 Astra (ultra)' }] } })[1]!.name).toBe('GPT-6 Astra (ultra)')
     expect(isAcp('codex') && isAcp('gemini') && !isAcp('claude-code')).toBe(true)
@@ -81,6 +87,7 @@ let seq = 100
 const waiting = new Map()
 const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n')
 const update = (sessionId, u) => send({ method: 'session/update', params: { sessionId, update: u } })
+const opt = { model: 'small', effort: 'low', mode: 'agent' }
 const ask = (params) => new Promise((ok) => { const id = seq++; waiting.set(id, ok); send({ id, method: 'session/request_permission', params }) })
 require('readline').createInterface({ input: process.stdin }).on('line', async (line) => {
   const m = JSON.parse(line)
@@ -89,6 +96,13 @@ require('readline').createInterface({ input: process.stdin }).on('line', async (
   const reply = (result) => send({ id: m.id, result })
   if (m.method === 'initialize') return reply({ protocolVersion: 1, agentCapabilities: { loadSession: true, promptCapabilities: { image: true }, mcpCapabilities: { http: true } } })
   if (m.method === 'session/new') return reply({ sessionId: 's-new', modes: { currentModeId: 'auto', availableModes: [{ id: 'read-only' }, { id: 'auto' }] }, models: { currentModelId: 'm1', availableModels: [{ modelId: 'm1', name: 'M one' }] } })
+  // 새 규약: 모드 · 모델 · 깊이를 설정 칸으로 정하는 세션 (s-opt). set_model · set_mode는 없다
+  if (m.params?.sessionId === 's-opt' && (m.method === 'session/load' || m.method === 'session/set_config_option')) {
+    if (m.params.configId) opt[m.params.configId] = m.params.value
+    if (opt.model === 'big' && m.params.configId === 'model') opt.effort = 'medium'
+    const pick = (id, category, values) => ({ id, category, type: 'select', currentValue: opt[id], options: values.map((value) => ({ value, name: value })) })
+    return reply({ configOptions: [pick('model', 'model', ['small', 'big']), pick('effort', 'thought_level', opt.model === 'big' ? ['medium', 'high'] : ['low']), { ...pick('mode', 'mode', []), options: [{ group: 'g', name: 'G', options: [{ value: 'read-only', name: 'R' }] }] }] })
+  }
   if (m.method === 'session/load') { update(m.params.sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'OLD' } }); if (m.params.sessionId === 's-warn') update('s-warn', { sessionUpdate: 'notice', severity: 'warning', title: 'This session was recorded with model m1 but is resuming with m0.' }); return reply({}) }
   if (m.method === 'session/cancel') return
   if (m.method === 'session/set_model' && m.params.modelId === 'gone') return send({ id: m.id, error: { code: -32603, message: 'Internal error', data: { details: 'Unknown model gone' } } })
@@ -100,6 +114,11 @@ require('readline').createInterface({ input: process.stdin }).on('line', async (
   if (text.includes('PUSH')) {
     const r = await ask({ sessionId: sid, toolCall: { toolCallId: 't3', kind: 'execute', title: 'git push', rawInput: { command: ['bash', '-lc', 'git push'] } }, options: [{ optionId: 'allow_once', kind: 'allow_once' }, { optionId: 'cancel', kind: 'reject_once' }] })
     return reply({ stopReason: r.outcome.optionId === 'cancel' ? 'cancelled' : 'end_turn' })
+  }
+  if (text.includes('OWNTOOL') || text.includes('NAMELESS')) {
+    if (text.includes('OWNTOOL')) update(sid, { sessionUpdate: 'tool_call', toolCallId: 'm2', kind: 'execute', title: 'mcp.mail.send', rawInput: { server: 'mail', tool: 'send', arguments: { to: 'a' } } })
+    await ask({ sessionId: sid, toolCall: { toolCallId: 'm2', kind: 'execute', status: 'pending' }, options: [{ optionId: 'allow_once', kind: 'allow_once' }, { optionId: 'decline', kind: 'reject_once' }] })
+    return reply({ stopReason: 'end_turn' })
   }
   if (text.includes('APPTOOL')) {
     update(sid, { sessionUpdate: 'tool_call', toolCallId: 'm1', kind: 'execute', title: 'mcp.workbench.record_add', rawInput: { server: 'workbench', tool: 'record_add', arguments: {} } })
@@ -232,6 +251,31 @@ describe('ACP 실행기 (가짜 에이전트)', () => {
     expect(ev.at(-1)).toMatchObject({ type: 'result', ok: true })
   })
 
+  it('Codex가 제 설정에서 띄운 커넥터의 도구는 이름을 밝혀 묻고, 이름을 모르는 요청도 명령 없는 읽기로 넘기지 않는다 (12/29)', async () => {
+    const gated: unknown[] = []
+    const run = acpAgentRunner(ACP_AGENTS.codex, () => undefined)
+    const canUseTool = async (tool: string, x: Record<string, unknown>) => { gated.push([tool, x]); return { allow: true as const } }
+    const ev = await collect(run(input({ prompt: 'OWNTOOL', canUseTool })))
+    expect(ev).toContainEqual({ type: 'tool', tool: 'MCP mail · send', input: { to: 'a' }, id: 'm2' })
+    await collect(run(input({ prompt: 'NAMELESS', canUseTool })))
+    expect(gated).toEqual([['MCP mail · send', { to: 'a' }], ['Unnamed command', {}]])
+  })
+
+  it('새 규약의 에이전트: 모드 · 모델 · 깊이를 설정 칸으로 정하고, 없는 깊이면 답하는 모델을 알린다 (12/29)', async () => {
+    const run = acpAgentRunner(ACP_AGENTS.codex, () => undefined)
+    const went = async (model: string) => {
+      fs.rmSync(logFile, { force: true })
+      const ev = await collect(run(input({ sessionId: 's-opt', model })))
+      return { set: logged().filter((m) => m.method.startsWith('session/set')).map((m) => [m.method, m.params.configId, m.params.value]), notices: ev.filter((e) => e.type === 'notice') }
+    }
+    const mode = ['session/set_config_option', 'mode', 'read-only'], big = ['session/set_config_option', 'model', 'big']
+    expect(await went('big[high]')).toEqual({ set: [mode, big, ['session/set_config_option', 'effort', 'high']], notices: [] })
+    expect(await went('big')).toEqual({ set: [mode, big], notices: [] })
+    const no = await went('big[ultra]')
+    expect(no.set).toEqual([mode, big])
+    expect(no.notices).toEqual([{ type: 'notice', warn: true, model: true, text: '고른 모델을 적용하지 못했습니다: big[ultra] (big: no ultra)\n답하는 모델: big[medium]' }])
+  })
+
   it('설치 파일로 깐 앱: 앱에 든 Codex 연결부를 앱의 node로 띄우고, 앱이 받은 codex를 CODEX_PATH로 (앱 고치기 모드는 옛 이름 auto로)', async () => {
     const saved = { bin: process.env.RW_CODEX_ACP_BIN, js: process.env.RW_CODEX_ACP_JS, codex: process.env.RW_CODEX_BIN }
     const js = path.join(dir, 'vendor-index.js')
@@ -328,7 +372,7 @@ describe('ACP 실행기 (가짜 에이전트)', () => {
     expect((await go({ model: 'm1', sessionId: 's-warn', prompt: 'hi' })).notices).toEqual(ok.notices)
     // 적용하지 못했다: 그 까닭과 경고를 그대로
     const bad = await go({ model: 'gone' })
-    expect(bad.notices).toEqual([{ type: 'notice', warn: true, text: '고른 모델을 적용하지 못했습니다: gone (Unknown model gone)' }, { type: 'notice', warn: true, text: WARN }])
+    expect(bad.notices).toEqual([{ type: 'notice', warn: true, model: true, text: '고른 모델을 적용하지 못했습니다: gone (Unknown model gone)' }, { type: 'notice', warn: true, text: WARN }])
     // 기본 모델: 앱이 바꾸지 않았으니 경고가 맞다
     expect((await go({})).notices).toEqual([{ type: 'notice', warn: true, text: WARN }])
   })

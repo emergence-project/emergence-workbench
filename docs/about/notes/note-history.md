@@ -13,6 +13,7 @@ summary:
   ko: 버전 기록은 Markdown 노트를 고친 커밋을 이력 카드로 보이고, 고른 커밋(또는 두 커밋 사이)의 변경을 본문에 겹쳐 보입니다. 에이전트만 고친 글과 사용자가 고친 글을 색으로 가릅니다.
   en: The version history lists the commits that edited a Markdown note as history cards, and paints the changes of a selected commit (or between two commits) over the body. Text only an agent edited and text the user edited have different colors.
 code:
+  - apps/server/src/routes/noteRestore.ts
   - apps/web/src/NoteHistory.tsx
   - apps/web/src/historyPaint.ts
   - apps/server/src/fileHistory.ts
@@ -26,6 +27,8 @@ code:
 - Shift를 누르고 커밋을 하나 더 고르면 두 커밋 사이의 변경을 모두 보입니다.
 - 블록(정리 · 정의)의 ⋯ 메뉴에서 「버전 기록」을 고르면 그 블록을 고친 커밋만 보입니다. 카드는 그 블록에서 바뀐 글과 줄 수를 보입니다. 커밋을 고르면 본문이 그 블록으로 내려갑니다. 「노트 전체 보기」를 누르면 노트의 모든 커밋을 보입니다.
 - 에이전트가 오타 · 띄어쓰기 · 깨진 링크 같은 작은 실수를 바로 고친 커밋(12/26, 명세 136)은 카드에 이유와 「되돌리기」를 보입니다. 되돌리면 그 문단만 고치기 전 글이 되고, 그 뒤에 바뀐 문단은 되돌리지 않고 알립니다. 지금 글에서 그 문단이 이미 고치기 전 글이면 「되돌림」을 보입니다. 올리지 않은 고침이 섞여 되돌리기를 커밋하지 못한 노트도 같습니다. 되돌리기는 사용자만 합니다.
+- 작업 노트의 제목 아래 줄은 나온 작업과 고친 횟수를 보이고, 거기의 「버전 기록」도 이 기록을 엽니다(12/29, 명세 156).
+- 작업 노트에서는 커밋을 고르고 「되돌리기」를 누르면 노트 전체가 그 커밋 때의 글로 돌아갑니다(12/29, 명세 156). 되돌린 것도 커밋으로 남으므로 다시 되돌릴 수 있습니다. 되돌리기는 사용자만 합니다. 올리지 않은 고침이 있으면 되돌리지 않고 알립니다. 잠긴 노트와 휴대폰에는 이 버튼이 없습니다.
 - 앱은 이력을 git 기록에서만 읽습니다. 그래서 앱을 거치지 않고 파일을 고친 에이전트는 「나」로 보일 수 있습니다.
 ### 목적
 - 에이전트와 함께 쓰는 노트에서 어느 글을 누가 언제 바꿨는지 알고 싶습니다.
@@ -62,6 +65,8 @@ code:
 - When the user holds Shift and selects one more commit, the app shows all changes between the two commits.
 - "Version history" in the ⋯ menu of a block (theorem or definition) shows only the commits that changed that block. The cards show the changed text and line counts of the block. When the user selects a commit, the body scrolls to the block. "Show whole note" shows all commits of the note.
 - A commit in which an agent fixed a small mistake at once, such as a typo, spacing or a broken link (12/26, spec 136), shows the reason and "Revert" on its card. Revert puts only that paragraph back to the text before the fix; a paragraph that changed after the fix is not reverted, and the card says so. When the paragraph in the current text is already back to the text before the fix, the card shows "Reverted", also in a note where the revert was not committed because of other unpushed edits. Only the user reverts.
+- In a task note, the line under the title shows the task it came from and the number of edits, and its "Version history" opens this history too (12/29, spec 156).
+- In a task note, select a commit and press "Restore" to put the whole note back to the text of that commit (12/29, spec 156). The restore is a commit too, so it can be undone the same way. Only the user restores. When the note has changes that are not published, the app does not restore and says so. A locked note and a phone do not have this button.
 - The app reads the history only from git. So an agent that edited the file outside the app can show as "Me".
 ### Purpose
 - In notes the user writes with agents, the user wants to know who changed which text and when.

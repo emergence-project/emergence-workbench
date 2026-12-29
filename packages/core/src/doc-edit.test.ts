@@ -147,6 +147,12 @@ describe('물음과 할 일', () => {
     expect(readSpecDoc(one, { file }).questions.map((q) => !!q.answer)).toEqual([true, false])
     expect(answerSpec(one, 'Q1', day, '나')).toBeNull()
     expect(answerSpec(spec(), 'Q9', day, '나')).toBeNull()
+    // 바꾸기: 읽은 답이 그대로일 때만 그 줄을 바꾼다 (명세 177)
+    const was = readSpecDoc(one, { file: '.agents/specs/1-a.md' }).questions.find((q) => q.id === 'Q1')!.answer!
+    const two = answerSpec(one, 'Q1', '2026-12-26', '나', was)!
+    expect(two).toBe(one.replace(was, '2026-12-26 · 나'))
+    expect(answerSpec(two, 'Q1', day, '다', was)).toBeNull()
+    expect(answerSpec(spec(), 'Q1', day, '다', was)).toBeNull()
   })
   it('번호 없는 물음의 답은 「내가 읽을 것」의 그 칸 아래에 적는다', () => {
     const t = spec().replace(/\*\*정할 것\.\*\*\n- Q1[\s\S]*?(?=## 방법)/, ''), one = answerSpec(t, 'Q', day, '파랑')!

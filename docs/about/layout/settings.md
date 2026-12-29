@@ -19,7 +19,7 @@ summary:
 - **한 일 달력** — 한 주의 한 일 · 마감 · 일정과 어디에도 속하지 않는 메모. 홈의 위젯에서 봅니다.
 - **내 차례** — 모든 프로젝트에서 사용자의 판단을 기다리는 것. 레일의 내 차례와 폰의 첫 화면에서 봅니다.
 - **계정** — 앱에 로그인한 사용자와 그 작업 정보(이름 · 소속 · GitHub · 구글)의 연결. 레일 아래 계정 단추에서 봅니다.
-- **설정** — 앱 기본정보와 화면 · 부품 모양처럼 앱 전체에 걸리는 값. 레일 맨 아래 톱니바퀴에서 봅니다. 목록은 네 묶음입니다: 일반(화면 · 알림 · 에이전트), 연구(확장 기능 · 문서 · 라이브러리), 저장과 기기(동기화 · 백업 · 저장 공간 · 여러 기기로 쓰기), 앱(앱 기본정보, 관리자 앱이면 관리자 · 개발자).
+- **설정** — 앱 기본정보와 화면 · 부품 모양처럼 앱 전체에 걸리는 값. 레일 맨 아래 톱니바퀴에서 봅니다. 목록은 네 묶음입니다: 일반(화면 · 알림 · 에이전트), 연구(확장 기능 · 문서 · 작업물 · 라이브러리), 저장과 기기(동기화 · 백업 · 저장 공간 · 여러 기기로 쓰기), 앱(앱 기본정보, 관리자 앱이면 관리자 · 개발자).
 - **동기화와 백업** — 기록 · 피드백 올리기, 저장소 받기, `workbench/`와 앱 설정의 백업. 설정 › 동기화와 설정 › 백업에서 봅니다.
 - **앱 업데이트** — 새 버전 받기, 쉴 때 다시 시작하기, 막힘 알림. 설정 › 앱 기본정보와 알림 종에서 봅니다.
 - **여러 기기와 폰** — 서버 컴퓨터, 기기 목록, 폰에서 보기. 설정 › 여러 기기로 쓰기에서 봅니다.
@@ -63,7 +63,7 @@ summary:
 - **Activity calendar** — the week's work, deadlines and events, and memos that belong nowhere. Seen in the Home widgets.
 - **Your turn** — what waits for the user's decision in all projects. Seen in Your turn on the rail and on the first phone screen.
 - **Account** — the user, signed in, and the links to their work information (name, affiliation, GitHub, Google). Seen from the account button low on the rail.
-- **Settings** — values for the whole app, such as About the app, Display and Component look. Seen from the gear at the bottom of the rail. The list has four groups: General (Display, Notifications, Agents), Research (Extensions, Documents, Library), Storage and devices (Sync, Backup, Storage, Use on several devices) and App (About this app, and Admin and developer on an admin app).
+- **Settings** — values for the whole app, such as About the app, Display and Component look. Seen from the gear at the bottom of the rail. The list has four groups: General (Display, Notifications, Agents), Research (Extensions, Documents, Outputs, Library), Storage and devices (Sync, Backup, Storage, Use on several devices) and App (About this app, and Admin and developer on an admin app).
 - **Sync and backup** — pushing records and feedback, pulling repositories, and backing up `workbench/` and the app settings. Seen in Settings › Sync and Settings › Backup.
 - **App updates** — getting new versions, restarting while idle, and the blocked-update notice. Seen in Settings › About the app and the notice bell.
 - **Several devices and phone** — the server computer, the device list and On your phone. Seen in Settings › Use on several devices.

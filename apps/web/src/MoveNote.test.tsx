@@ -4,6 +4,7 @@ import type { DocMovePlaces, DocMovePlan } from './api'
 import { libraryRows, MovePlanView, MoveRoute, projectRows } from './MoveNote'
 
 const places: DocMovePlaces = {
+  tasks: [],
   here: { rid: '_library', group: 'math/graph' },
   projects: [
     { rid: 'p', title: '예제 프로젝트', notes: 4, loose: 1, topics: [{ id: 'kempe', title: 'Kempe 사슬', notes: 2 }, { id: 'planar', title: '평면 그래프', notes: 1 }] },

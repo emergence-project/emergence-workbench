@@ -3,11 +3,21 @@ import { go } from './router'
 import { obj, store } from './store'
 import { t } from './i18n'
 
-export const KNOWLEDGE_LAYOUT_KEY = 'rw-knowledge-columns'
+export const KNOWLEDGE_LAYOUT_KEY = 'rw-knowledge-columns-2' // 2: 기본 열이 바뀌었다 (명세 165)
+/** 1: 사용자가 고친 옛 열 설정은 이어받는다. 손대지 않은 옛 기본값이면 새 기본 열로 시작한다 */
+const OLD_LAYOUT_KEY = 'rw-knowledge-columns', OLD_HIDDEN = 'aliases,checked', OLD_ORDER = 'title,subject,projects,sources,links,issues,mtime,aliases,checked'
+export function savedKnowledgeLayout(): Record<string, unknown> | null {
+  const now = store.get(KNOWLEDGE_LAYOUT_KEY, null, obj)
+  if (now) return now
+  const old = store.get(OLD_LAYOUT_KEY, null, obj)
+  if (!old || !Array.isArray(old.order) || !Array.isArray(old.hidden)) return null
+  const untouched = old.order.join() === OLD_ORDER && [...old.hidden].sort().join() === OLD_HIDDEN && !(Array.isArray(old.shown) && old.shown.length)
+  return untouched ? null : old
+}
 export const KNOWLEDGE_SORT_KEY = 'rw-knowledge-sort'
 export const ISSUE_NAMES: Record<ConceptIssue, string> = { empty: t('비어 있음', 'Empty'), emptySection: t('빈 절', 'Empty section'), todo: 'TODO', brokenLink: t('끊긴 링크', 'Broken link'), noSource: t('출처 없음', 'No source'), unknownCite: t('bib에 없는 키', 'Key not in bib') }
 export const CHECK_NAMES: Record<ConceptCheck, string> = { unchecked: t('확인 전', 'Not reviewed'), changedAfterCheck: t('확인 뒤 바뀜', 'Changed after review'), draftsToReview: t('초안 검토', 'Drafts to review'), nonEnglishTitles: t('영어가 아닌 제목', 'Titles not in English') }
-export type KnowledgeFilters = { subjectPrefix?: string; issue?: ConceptIssue; check?: ConceptCheck; showEmpty?: boolean }
+export type KnowledgeFilters = { subjectPrefix?: string; issue?: ConceptIssue; check?: ConceptCheck; showEmpty?: boolean; scope?: 'shared' }
 export type KnowledgeSort = { col: ConceptSort; dir: 'asc' | 'desc' }
 
 /** 목록 맨 위 찾기 칸의 글 (이름 · 다른 이름): 목록을 다시 열어도 남는다 (논문 · 그림 목록과 같게, #1060) */
@@ -22,7 +32,7 @@ export function showKnowledgeList(filters: KnowledgeFilters = {}, { recent = fal
   if (fresh) listQuery = ''
   if (recent) {
     store.set(KNOWLEDGE_SORT_KEY, { col: 'mtime', dir: 'desc' })
-    const layout = store.get(KNOWLEDGE_LAYOUT_KEY, null, obj)
+    const layout = savedKnowledgeLayout()
     if (Array.isArray(layout?.hidden)) store.set(KNOWLEDGE_LAYOUT_KEY, { ...layout, hidden: layout.hidden.filter((c) => c !== 'mtime') })
   }
   go({ page: 'library', list: true, ...filters })

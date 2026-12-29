@@ -107,6 +107,18 @@ describe('Claude Code skills and connectors in app chats', () => {
     expect(chatExtras('workbench').skills).toEqual([{ name: 'report', description: 'my report' }])
   })
 
+  it('another agent gets only what it reads by itself: the .agents/skills of the work folder, no user skills or connectors (12/29)', () => {
+    const repo = path.join(home, 'repo')
+    for (const [at, id] of [['.claude', 'for-claude'], ['.agents', 'shared']] as const) {
+      fs.mkdirSync(path.join(repo, at, 'skills', id), { recursive: true })
+      fs.writeFileSync(path.join(repo, at, 'skills', id, 'SKILL.md'), `---\nname: ${id}\ndescription: d\n---\n`)
+    }
+    skill('report', '---\nname: report\ndescription: my report\n---')
+    fs.writeFileSync(path.join(home, '.claude.json'), JSON.stringify({ mcpServers: { zotero: { command: 'npx' } } }))
+    expect(chatExtras('workbench', repo, true)).toEqual({ skills: [{ name: 'shared', description: 'd', repo: true }], connectors: [] })
+    expect(chatExtras('workbench', undefined, true)).toEqual({ skills: [], connectors: [] })
+  })
+
   it('tells the agent how to use an attached connector', () => {
     expect(promptOf('찾아 줘', [{ kind: 'connector', ref: 'zotero', label: 'zotero' }])).toContain('connector (MCP server; its tools are mcp__<name>__*, use them for this): zotero')
   })

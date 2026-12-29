@@ -12,7 +12,7 @@ const papers = [row('a', 'cs'), row('b', 'math/graph', 'cs'), row('c', 'math/gra
 const brief = (within?: string, rows = papers) => groupPapers(rows, fields, within, '없음')?.map((g) => [g.id, g.rows.map((p) => p.key).join('')])
 
 describe('논문 카드의 분야별 묶음 (명세 153)', () => {
-  it('전체 문헌은 가장 위 분야로 많은 것부터, 분류 없는 논문은 맨 끝', () => {
+  it('전체 목록은 가장 위 분야로 많은 것부터, 분류 없는 논문은 맨 끝', () => {
     expect(brief()).toEqual([['math', 'bcd'], ['cs', 'ab'], ['', 'e']])
   })
   it('한 분야는 하위 분야로, 바로 붙은 논문은 그 분야 이름으로 맨 앞에', () => {

@@ -9,7 +9,7 @@ import { ChatRow, Unboxed, type Chat } from '@rw/core/contract/agentChats'
 import { CENTRAL_BRIEF, CENTRAL_READS } from './centralBrief.js'
 import { GH_TOOL } from './centralGuide.js'
 import { createMcpServer } from './mcp.js'
-import { chatDigest, chatItemFull, maskSecrets, reposText } from './mcpCentralRead.js'
+import { chatDigest, chatItemFull, countsOnly, maskSecrets, reposText } from './mcpCentralRead.js'
 import { isResearchWrite, mcpToolKinds } from './mcpToolKinds.js'
 import { ciOf, parseWorktrees, repoState, type RepoGh, type RepoTarget } from './repoStatus.js'
 import { centralGh, ghArgs, ghTarget } from './centralGh.js'
@@ -45,6 +45,15 @@ const chat = (over: Partial<Chat> = {}): Chat => ({
     { kind: 'ask', at: at(11), id: 'k1', tool: 'Bash', summary: 'gh pr merge 12 --squash', critical: 'merge' },
   ],
   ...over,
+})
+
+describe('프로젝트 대화가 읽는 검토 (명세 168)', () => {
+  it('검토 글 대신 수만 보인다: 줄로 읽어도 항목 하나를 읽어도 같다', () => {
+    const c = countsOnly(chat({ items: [{ kind: 'review', at: at(1), by: 'codex', edits: 1, text: '고칠 것: 비밀 부호\n볼 것: 가정' }, { kind: 'review', at: at(2), by: 'gemini', edits: 1, text: '비밀 부호가 틀렸습니다' }, { kind: 'review', at: at(3), by: 'gemini', edits: 1, error: '끊김\n끊기기 전까지 쓴 글: 비밀 부호' }] }))
+    for (const out of [chatDigest(c, 10, NOW), chatItemFull(c, 1), chatItemFull(c, 2), chatItemFull(c, 3)]) expect(out).not.toContain('비밀 부호')
+    expect(chatDigest(c, 10, NOW)).toContain('review by codex: 1 to fix, 1 to double-check')
+    expect(chatItemFull(c, 2)).toContain('could not be counted')
+  })
 })
 
 describe('중앙의 읽기 도구는 중앙에게만 (12/1)', () => {
@@ -94,6 +103,26 @@ describe('프로젝트 대화의 chat_list · chat_read (명세 87 PR 2)', () =>
     expect(list).not.toContain('p-1 ·')
     expect(textOf(await client.callTool({ name: 'chat_read', arguments: { id: 'p-0' } }))).toContain('게이지 고정을 정하자')
     expect(textOf(await client.callTool({ name: 'chat_read', arguments: { id: 'q-0' } }))).toMatch(/^Not read: q-0 is a conversation of another project/)
+  })
+})
+
+describe('앱 고치기 대화의 chat_read (명세 168)', () => {
+  it('검토 글과 토론의 결론은 중앙만 읽는다. 다른 대화에서 연 토론은 읽기를 거절하고, 중앙에서 연 토론은 읽는다', async () => {
+    const debate = { q: '맞나', seats: [], judge: { agent: 'claude-code' as const }, rounds: 1, skip: true, step: 'done' as const, round: 0, by: 'user' as const }
+    const said = { kind: 'text' as const, at: at(3), text: '비밀 결론' }
+    const all = [
+      chat({ id: 'a-1', items: [{ kind: 'review', at: at(1), by: 'codex', edits: 1, text: '고칠 것: 비밀 부호' }, { kind: 'debate', at: at(2), chat: 'd-1', q: '맞나', by: 'user', state: 'ended', line: '비밀 결론', sum: '고른 안: 비밀 결론' }] }),
+      chat({ id: 'd-1', rid: '_debate', debate: { ...debate, from: { id: 'a-1', title: '고치기', rid: '_app' } }, items: [said] }),
+      chat({ id: 'd-2', rid: '_debate', debate, items: [said] }),
+    ]
+    const fetch = async (u: string | URL | Request) => json({ chat: all.find((x) => new URL(String(u)).pathname === `/api/agent-chats/${x.id}`) })
+    const read = async (opts: Parameters<typeof createMcpServer>[0], id: string) => textOf(await (await connect({ ...opts, fetch: fetch as typeof globalThis.fetch })).callTool({ name: 'chat_read', arguments: { id } }))
+    const app = { appChat: 'a-1', chat: 'a-1' }, central = { central: true, chat: 'c0' }
+    expect(await read(app, 'a-1')).toContain('debate d-1')
+    expect(await read(app, 'a-1')).not.toContain('비밀')
+    expect(await read(app, 'd-1')).toMatch(/^Not read: d-1 is a debate/)
+    expect(await read(app, 'd-2')).toContain('비밀 결론')
+    for (const id of ['a-1', 'd-1']) expect(await read(central, id)).toContain('비밀 결론')
   })
 })
 

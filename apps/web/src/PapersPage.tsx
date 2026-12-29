@@ -21,7 +21,6 @@ import { tableHiddenColumns } from './tableColumns'
 import { colOf, COMPACT, PaperTable, readWidths, sortPapers, TABLE, type ColId, type Ctx, type Sort, type Widths } from './PaperTable'
 import { t, HERE } from './i18n'
 import { NoLibraryActions } from './LibraryLink'
-import { SideTabs } from './SectionToc'
 import { CHANGED, announce, PaperSide, PaperInfoPane } from './PaperInfo'
 import { PaperOutLinks } from './PdfElsewhere'
 import { openRight, useRightSlotsOwner, type RightMode } from './noteScreen'
@@ -30,6 +29,7 @@ import { Button, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
 import { matchPaper, takePendingPick } from './paperPick'
 import { LibraryAgent } from './LibraryAgent'
+import { LibrarySide, type LibraryRow } from './LibrarySide'
 
 /**
  * 논문 라이브러리 (10/6 L2: 첫 화면은 LibraryHome.tsx, 이 파일은 "목록").
@@ -37,7 +37,7 @@ import { LibraryAgent } from './LibraryAgent'
  *   열은 정해 둔다: 제목 · 저자 · 연도 · 분류 · 태그 · 프로젝트 · PDF (10/31 시안 1절, 열 고르기 뺌). 분류 머리는 누를 때마다 맨 앞에 올 분류를 돌린다.
  *   카드(PaperCards.tsx)는 가로 카드를 분야마다 묶고, 목록 위에 분야 칩을 둔다 (명세 153).
  * - 찾기는 본문 맨 위 가운데. 머리줄 왼쪽 「보기」 상자: 모두 · 프로젝트에 안 묶임 · 코멘트 있음 · 답 기다리는 질문 (사이드바에서 고른 것 안에서 거름).
- * - 왼쪽 사이드바: 맨 위 "논문 라이브러리"(첫 화면) · "전체 문헌 n"과 그 아래 들인 논문 · 책, 분류, 접어 둔 프로젝트.
+ * - 왼쪽 사이드바: 맨 위 "논문 라이브러리"(첫 화면) · "목록 n"과 그 아래 들인 논문 · 책, 분류, 접어 둔 프로젝트.
  *   첫 화면 통계 · 점검에서 오는 거르기(PDF 없음 · arXiv로 받을 수 있음 · 답이 온 질문)는 사이드바에 줄을 두지 않고 머리줄에 이름을 보인다.
  * - 오른쪽 사이드바: 고른 논문의 정보. 앱 오른쪽 사이드바의 「정보」 칸이다(11/29 틀: 오른쪽 레일 · 상단바 단추로 여닫고, 닫기 ×는 뺌). 논문을 고르면 열린다.
  * - 더하기: 표 맨 위 점선 줄(카드 보기는 묶음 위 점선 줄, 새로 더한 것이 가장 최근이라는 뜻)에 arXiv 번호 · DOI를 적거나 PDF를 끌어다 놓는다.
@@ -100,36 +100,14 @@ const filterTest = (f: PaperFilter | undefined): ((p: PaperRow) => boolean) => {
 export function PapersSide({ filter, list }: { filter?: PaperFilter; list: boolean }) {
   const [data] = usePapers()
   const papers = data?.papers ?? []
-  const nav = (id: PaperFilter, label: ReactNode, n: number, title?: string, ui?: string, cls = '') => (
-    <button key={id} className={`nav${cls}${filter === id ? ' on' : ''}`} data-ui="논문 거르기" data-ui-item={ui ?? (typeof label === 'string' ? label : id)} title={title}
-      onClick={() => go({ page: 'shelf', filter: id })}>
-      <span className="label">{label}</span>{data && <span className="meta">{n}</span>}
-    </button>
-  )
-  const all = list && (!filter || isShow(filter))
-  const inProject = !!filter?.startsWith('project:')
+  const row = (id: PaperFilter, label: string, n: number, title?: string, ui = label): LibraryRow => ({ key: id, label, n: data ? n : undefined, on: filter === id, title, ui: '논문 거르기', item: ui, go: () => go({ page: 'shelf', filter: id }) })
   return (
-    <SideTabs label={t('논문', 'Papers')}>
-      <div className="set-side pl-side" data-ui="논문 목록 거르기">
-        <div className="side-quick" data-ui="빠른 이동">
-          <button className={`nav side-row${!list ? ' on' : ''}`} aria-current={!list ? 'page' : undefined} data-ui="논문 라이브러리 줄" title={t('최근 더한 논문 · 점검 · 통계', 'Recently added papers · checks · stats')} onClick={() => go({ page: 'shelf' })}>
-            <span className="q-ico" aria-hidden>{Icon.papers}</span><span className="label">{t('논문 라이브러리', 'Paper library')}</span></button>
-          <button className={`nav side-row${all ? ' on' : ''}`} aria-current={all ? 'page' : undefined} data-ui="목록 줄" title={t('논문과 책 모두 (표 · 카드)', 'All papers and books (table · cards)')} onClick={() => go({ page: 'shelf', list: true })}>
-            <span className="q-ico" aria-hidden>{Icon.list}</span><span className="label">{t('전체 문헌', 'All literature')}</span>{data && <span className="meta">{papers.length}</span>}</button>
-          {/* 논문 · 책은 전체 문헌의 하위: 프로젝트 목차의 현황 · 변경사항처럼 들이고 왼쪽 선 (10/31 시안 1절) */}
-          <div className="tree-notes side-sub">
-            {FILTERS.filter((f) => f.side).map((f) => nav(f.id, f.label, papers.filter(f.test).length, undefined, f.ko, ' tree-note'))}
-          </div>
-        </div>
-        <LibrarySubjectSide kind="papers" filter={filter} />
-        {data && data.projects.length > 0 && (
-          <details className="side-grp pl-side-projects" data-ui="논문 프로젝트" open={inProject || undefined}>
-            <summary><span className="chev" aria-hidden>›</span><span className="label">{t('프로젝트', 'Projects')}</span><span className="n">{data.projects.length}</span></summary>
-            <div className="side-grp-body">{data.projects.map((p) => nav(`project:${p.id}`, p.title, papers.filter((x) => x.projects.includes(p.id)).length, p.id))}</div>
-          </details>
-        )}
-      </div>
-    </SideTabs>
+    <LibrarySide title={t('논문', 'Papers')} ui="논문 목록 거르기"
+      home={{ key: 'home', icon: Icon.papers, label: t('논문 라이브러리', 'Paper library'), on: !list, ui: '논문 라이브러리 줄', title: t('최근 더한 논문 · 점검 · 통계', 'Recently added papers · checks · stats'), go: () => go({ page: 'shelf' }) }}
+      list={{ key: 'list', label: t('목록', 'List'), n: data ? papers.length : undefined, on: list && (!filter || isShow(filter)), ui: '목록 줄', title: t('논문과 책 모두 (표 · 카드)', 'All papers and books (table · cards)'), go: () => go({ page: 'shelf', list: true }) }}
+      kinds={FILTERS.filter((f) => f.side).map((f) => row(f.id, f.label, papers.filter(f.test).length, undefined, f.ko))}
+      subjects={<LibrarySubjectSide kind="papers" filter={filter} />}
+      projects={data?.projects.map((p) => row(`project:${p.id}`, p.title, papers.filter((x) => x.projects.includes(p.id)).length, p.id))} />
   )
 }
 
@@ -163,7 +141,7 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
   const setWidths = (w: Widths) => { setWidthsState(w); store.set(LAYOUT_KEY, { width: w }) }
   const [sort, setSortState] = useState<Sort>(() => store.get<Sort>(SORT_KEY, { col: 'year', dir: -1 }, sortOf))
   const setSort = (s: Sort) => { setSortState(s); store.set(SORT_KEY, s) }
-  // 주소로 온 안 묶임 · 코멘트 · 질문 거르기(#/papers/none 등)는 「보기」 상자의 값으로 연다 (사이드바는 전체 문헌)
+  // 주소로 온 안 묶임 · 코멘트 · 질문 거르기(#/papers/none 등)는 「보기」 상자의 값으로 연다 (사이드바는 목록)
   const filter = isShow(routeFilter) ? undefined : routeFilter
   const [show, setShowState] = useState<Show>(isShow(routeFilter) ? routeFilter : 'all')
   useEffect(() => { if (isShow(routeFilter)) setShowState(routeFilter) }, [routeFilter])
@@ -227,7 +205,7 @@ export function PapersPage({ filter: routeFilter, open, rightOpen = true, onSave
         {/* 찾기는 본문 맨 위 가운데 (10/31 시안 1절, 사이드바의 찾기를 옮김). 세 구역: 왼쪽 무엇(거르기 · 수 · 보기) · 가운데 표 · 카드 · 오른쪽 카드 정렬 (디자인 시스템 6절) */}
         <PageHead find={<PaperFind value={q} onChange={setQuery} projects={data?.projects ?? []} onSaved={onSaved} />} titleClass="pl-head-left" view={view} onView={setView}
           title={<>
-            <span className="crumb">{filterLabel ?? t('전체 문헌', 'All literature')} · {t(`${rows.length}편`, `${rows.length}`)}{sortNote ? ` · ${sortNote} ${sort.dir === 1 ? '↑' : '↓'}` : ''}</span>
+            <span className="crumb">{filterLabel ?? t('목록', 'List')} · {t(`${rows.length}편`, `${rows.length}`)}{sortNote ? ` · ${sortNote} ${sort.dir === 1 ? '↑' : '↓'}` : ''}</span>
             <HeadPick label={t('보기', 'Show')} ui="논문 보기" value={show} onChange={(e) => setShow(e.target.value === 'all' ? 'all' : SHOWS.find((x) => x === e.target.value) ?? 'all')}>
               <option value="all">{t('모두', 'All')}</option>
               {SHOWS.map((id) => { const f = FILTERS.find((x) => x.id === id)!; return <option key={id} value={id}>{f.label} {(data?.papers ?? []).filter(filterTest(filter)).filter(f.test).length}</option> })}

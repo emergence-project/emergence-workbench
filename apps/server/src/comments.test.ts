@@ -8,6 +8,7 @@ import { buildApp } from './app.js'
 import { appendAnswer, type AskRunner } from './ask.js'
 import { classify } from './watcher.js'
 import { app, fixture, R, repo, useSampleApp } from './testkit.js'
+import { SCREEN } from './testPassword.js'
 import { Workbench } from './workbench.js'
 
 let root: string
@@ -611,7 +612,7 @@ describe('기록 API', () => {
     const url = `${R}/comments/note-api-answered`
     const added = await app.inject({ method: 'POST', url, payload: { kind: '질문', title: '노트', text: '왜?' } })
     const id = added.json().entry.id
-    const replied = await app.inject({ method: 'POST', url: `${url}/${id}/reply`, payload: { text: '이어서' } })
+    const replied = await app.inject({ method: 'POST', url: `${url}/${id}/reply`, headers: SCREEN, payload: { text: '이어서' } })
     expect(replied.statusCode).toBe(200)
     const q = `${url}/${id}?baseHash=${replied.json().hash}`
     expect((await app.inject({ method: 'DELETE', url: q })).statusCode).toBe(409)

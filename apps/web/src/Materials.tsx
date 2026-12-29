@@ -18,6 +18,7 @@ import { t, HERE, onWindows } from './i18n'
 import { Button, TextButton } from './parts/Button'
 import { Tag } from './parts/Tag'
 import { PaneHead } from './parts/PageHead'
+import { SideLabel, SideRow } from './parts/SideRow'
 
 /**
  * 사이드바의 "논문·파일": 실제로 가진 PDF·파일(workbench/materials/)만.
@@ -74,22 +75,15 @@ export function MaterialsNav({ rid, rapi, route, onSaved, library, onLibraryChan
       onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true) } }}
       onDragLeave={() => setOver(false)} onDrop={(e) => void drop(e)}>
       {/* 두 묶음: 논문(라이브러리 · 가진 논문 PDF)과 원자료(바깥에서 받은 파일), 10/29 시안 2절 */}
-      {(papers?.library || owned.length > 0) && others.length > 0 && <div className="side-label">{t('논문', 'Papers')}</div>}
+      {(papers?.library || owned.length > 0) && others.length > 0 && <SideLabel>{t('논문', 'Papers')}</SideLabel>}
       {papers?.library && (
-        <button className="nav mat" data-ui="논문 라이브러리로" title={t('논문 라이브러리에서 이 프로젝트에 표시된 논문', 'Papers marked for this project in the paper library')} onClick={() => go({ page: 'shelf', filter: `project:${rid}` })}>
-          <span className="mat-ico ico" aria-hidden>{Icon.papers}</span>
-          <span className="label">{t(`논문${mine > 0 ? ` ${mine}편` : ''}`, `Papers${mine > 0 ? ` ${mine}` : ''}`)} <span className="muted">· {t('논문 라이브러리', 'Paper library')}</span></span>
-        </button>
+        <SideRow className="mat" icon={Icon.papers} label={<>{t(`논문${mine > 0 ? ` ${mine}편` : ''}`, `Papers${mine > 0 ? ` ${mine}` : ''}`)} <span className="muted">· {t('논문 라이브러리', 'Paper library')}</span></>} data-ui="논문 라이브러리로" title={t('논문 라이브러리에서 이 프로젝트에 표시된 논문', 'Papers marked for this project in the paper library')} onClick={() => go({ page: 'shelf', filter: `project:${rid}` })} />
       )}
+      {/* 부품 예외: 누르지 않는 안내라 SideRow(단추)가 아니다 */}
       {data && !papers?.library && owned.length === 0 && others.length === 0 && <div className="nav muted"><span className="label">{t('가진 PDF·파일이 없습니다. 파일을 여기로 끌어다 놓으세요', 'No PDFs or files yet. Drag files here')}</span></div>}
       {owned.map((e) => (
         <div key={e.key} className="mat-row">
-          <button className={`nav mat${on(e.file!) ? ' on' : ''}`} data-ui="논문" data-ui-item={e.key}
-            title={[e.title, e.author, [e.journal, e.year].filter(Boolean).join(' '), e.eprint && `arXiv:${e.eprint}`, `@${e.key}`].filter(Boolean).join('\n')}
-            onClick={() => openDoc(e.file!)}>
-            <span className="mat-ico ico" aria-hidden>{Icon.pdf}</span>
-            <span className="label">{shortAuthors(e.author)}{e.year ? ` ${e.year}` : ''} <span className="muted">· {e.title ?? e.key}</span></span>
-          </button>
+          <SideRow className="mat" on={on(e.file!)} icon={Icon.pdf} label={<>{shortAuthors(e.author)}{e.year ? ` ${e.year}` : ''} <span className="muted">· {e.title ?? e.key}</span></>} data-ui="논문" data-ui-item={e.key} title={[e.title, e.author, [e.journal, e.year].filter(Boolean).join(' '), e.eprint && `arXiv:${e.eprint}`, `@${e.key}`].filter(Boolean).join('\n')} onClick={() => openDoc(e.file!)} />
           {library?.path && (
             <button className="mat-act" title={library.notes.some((n) => n.kind === 'paper' && n.id === e.key) ? t('문헌노트 열기 (공유 라이브러리)', 'Open literature note (shared library)') : t('문헌노트 만들기 — 요약·핵심 주장·방법·질문 (공유 라이브러리)', 'Create literature note: summary, key claims, method, questions (shared library)')}
               onClick={() => {
@@ -98,14 +92,10 @@ export function MaterialsNav({ rid, rapi, route, onSaved, library, onLibraryChan
           )}
         </div>
       ))}
-      {others.length > 0 && (papers?.library || owned.length > 0) && <div className="side-label">{t('원자료', 'Source files')}</div>}
+      {others.length > 0 && (papers?.library || owned.length > 0) && <SideLabel>{t('원자료', 'Source files')}</SideLabel>}
       {others.map((f) => (
-        <button key={f.name} className={`nav mat${on(f.name) ? ' on' : ''}`} data-ui="자료 파일" data-ui-item={f.name} title={`${f.name} · ${(f.size / 1024 / 1024).toFixed(1)}MB${f.kind === 'slides' ? `\n${t('누르면 맥 앱(Keynote·PowerPoint)으로 엽니다', 'Click to open in the Mac app (Keynote, PowerPoint)')}` : ''}`}
-          onClick={() => openFile(f)}>
-          <span className="mat-ico ico" aria-hidden>{f.kind === 'slides' ? Icon.slides : f.kind === 'image' ? Icon.image : Icon.pdf}</span>
-          <span className="label">{f.name}</span>
-          {f.kind === 'slides' && <span className="meta">{t(HERE.onKo, HERE.onEn)}</span>}
-        </button>
+        <SideRow key={f.name} className="mat" on={on(f.name)} icon={f.kind === 'slides' ? Icon.slides : f.kind === 'image' ? Icon.image : Icon.pdf} label={f.name} data-ui="자료 파일" data-ui-item={f.name} title={`${f.name} · ${(f.size / 1024 / 1024).toFixed(1)}MB${f.kind === 'slides' ? `\n${t('누르면 맥 앱(Keynote·PowerPoint)으로 엽니다', 'Click to open in the Mac app (Keynote, PowerPoint)')}` : ''}`} onClick={() => openFile(f)}>
+          {f.kind === 'slides' && <span className="meta">{t(HERE.onKo, HERE.onEn)}</span>}</SideRow>
       ))}
     </div>
   )

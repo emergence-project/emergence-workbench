@@ -7,6 +7,7 @@
 import { commitExact } from './exactCommit.js'
 import { FIX_REVERT, SMALL_FIX } from './fileHistory.js'
 import { offDefaultBranch } from './gitsync.js'
+import { git } from './git.js'
 import { locate, locateFile, publishPaths, type PathPublishResult } from './pathsync.js'
 import type { FileWrite } from './writeLog.js'
 import path from 'node:path'
@@ -52,6 +53,18 @@ export function commitAgentWrite(top: string, writes: FileWrite[], agent: string
 export const commitFixRevert = (top: string, writes: FileWrite[], commit: string): Promise<PathPublishResult> =>
   publishWrites(top, writes, (rels) => `작은 고침 되돌리기: ${path.basename(path.dirname(rels[0] ?? '')) || path.basename(rels[0] ?? '')}\n\n${FIX_REVERT}: ${commit}`)
 
+/** 사용자가 옮긴 운영 문서 (명세 158): 내 이름으로 커밋한다 */
+export const commitUserMove = (top: string, writes: FileWrite[], what: string): Promise<PathPublishResult> =>
+  publishWrites(top, writes, () => what.replace(/\s+/g, ' ').trim().slice(0, 100))
+
+/**
+ * 작업 노트를 앞의 글로 되돌린 것 (명세 156): 내 이름으로 커밋한다. agent = 되돌린 글을 쓴 에이전트. 함께 적지 않으면
+ * 에이전트의 문단이 사람 문단으로 보여 다음 고침이 모두 제안이 된다
+ */
+export function commitRestore(top: string, writes: FileWrite[], commit: string, agent: { name: string; email: string } | null): Promise<PathPublishResult> {
+  return publishWrites(top, writes, (rels) => `앞의 글로 되돌리기: ${/\/operations\//.test(rels[0] ?? '') ? path.basename(rels[0]!) : path.basename(path.dirname(rels[0] ?? ''))}\n\nRestores: ${commit}${agent ? `\n\nCo-Authored-By: ${agent.name} <${agent.email}>` : ''}`)
+}
+
 /**
  * 받은 제안(11/16 시안 2절 ②)은 내 이름으로 커밋하고 그 에이전트를 Co-Authored-By로 함께 적는다.
  * 내 이름만 남기면 에이전트 문장이 사람 문단으로 보여 다음 에이전트 고침이 제안으로 막힌다.
@@ -62,3 +75,9 @@ export function commitTakenSuggestion(top: string, writes: FileWrite[], agent: s
   const what = title.replace(/\s+/g, ' ').trim().slice(0, 60)
   return publishWrites(top, writes, (rels) => `제안 받기: ${what || path.basename(rels[0] ?? '')}${co ? `\n\nCo-Authored-By: ${co.name} <${co.email}>` : ''}`)
 }
+
+/** 에이전트의 쓰기가 커밋으로 남았나. 올리기(push)만 실패했으면 커밋은 남아 있다 */
+export const wasCommitted = (file: string, commit: Promise<PathPublishResult>, failed: (e: unknown) => void): Promise<boolean> => commit.then((r) => !!r.commit, async (e: unknown) => {
+  failed(e)
+  return !(await git(path.dirname(file), ['status', '--porcelain', '--', file]).catch(() => 'unknown'))
+})

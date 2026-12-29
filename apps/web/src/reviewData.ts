@@ -67,6 +67,12 @@ export function useReviewActions(scope: string) {
   return {
     refresh,
     decide: (x: ReviewItem, take: boolean, text?: string) => run(() => one(x, take, text)),
+    /** 화면에 보인 제안을 하나씩 승인한다 (명세 156 PR 4). 그사이 바뀐 것은 두고, 돌려주는 수 = 승인하지 못한 제안 */
+    acceptSeen: (items: readonly ReviewItem[]) => run(async () => {
+      let left = 0
+      for (const x of items) try { await one(x, true, x.s?.after) } catch { left++ }
+      return left
+    }),
     /** 묶음을 모두 승인하거나 거절한다. 돌려주는 수 = 사용자가 다시 고친 글이라 되돌리지 않고 남긴 곳 */
     decideAll: (g: ReviewGroup, take: boolean) => run(async () => {
       let kept = 0

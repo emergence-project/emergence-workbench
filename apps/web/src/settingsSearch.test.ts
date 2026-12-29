@@ -20,6 +20,9 @@ describe('전역 검색의 설정 쪽', () => {
     expect(find('개인 저장소')).toEqual(['#/settings/backup'])
     expect(find('라이브러리 폴더')).toEqual(['#/settings/library'])
   })
+  it('형식 이름으로 작업물 쪽을 찾는다 (명세 163)', () => {
+    for (const q of ['csv', 'html', '형식']) expect(find(q), q).toContain('#/settings/formats')
+  })
   it('사이드바에 없는 쪽은 찾지 않는다', () => {
     expect(find('폰에서 보기')).toEqual([])
     expect(find('폰에서 보기', true)).toEqual(['#/settings/devices'])
@@ -35,7 +38,7 @@ describe('설정의 네 묶음 (명세 161)', () => {
   it('묶음의 차례와 줄', () => {
     expect(SETTINGS_GROUPS.map((g) => [g.key, g.parts.map((p) => p.key)])).toEqual([
       ['general', ['screen', 'alerts', 'agents']],
-      ['research', ['features', 'latex', 'library']],
+      ['research', ['features', 'latex', 'formats', 'library']],
       ['keep', ['sync', 'backup', 'storage', 'devices']],
       ['app', ['update', 'admin']],
     ])

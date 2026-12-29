@@ -86,18 +86,29 @@ PR마다 그 화면의 소개를 함께 고친다(작업물 · 문헌 · 대화 
 
 ## 완료 조건
 
-- C1. 형식마다 위 표의 막대가 보인다. 나눈 화면과 폭 375에서 막대가 한 줄이다(화면 그림).
-- C2. 문헌 PDF · 대화 속 그림 · 피드백 시안에서 같은 부품의 막대가 보인다. 「위치 찍기」 단추는 앱에 남지 않는다(시험 · 화면 그림).
-- C3. 문헌 PDF에서 고른 글에 단 댓글은 열린 대화로 쪽 번호와 함께 가고, 논문의 기록 파일은 바뀌지 않는다. 하이라이트 · 코멘트 · 질문은 지금처럼 기록에 남는다(시험).
-- C4. 피드백 시안에 단 댓글은 그 피드백의 대화에 남고, 승인으로 적히지 않는다(시험).
-- C5. 그림의 영역, 표의 여러 칸, 글의 문장, PDF의 글에 댓글을 달아 둘을 모아 보내면, 건넨 대화에 두 위치와 말이 한 번에 간다(시험).
-- C6. 「보기」에서는 글자를 쳐도, 칸을 눌러도, 그림을 끌어도 파일이 바뀌지 않는다(시험).
-- C7. md · tex · csv · tsv를 탭에서 고쳐 저장하면 「나」의 새 판이 하나 생기고 앞 판이 남는다. csv는 고치지 않은 칸의 글자가 그대로다(시험).
-- C8. 고치는 사이 새 판이 생기면 저장이 막히고, 내가 고친 글은 사라지지 않는다(시험).
+- [x] C1. 형식마다 위 표의 막대가 보인다. 나눈 화면과 폭 375에서 막대가 한 줄이다(화면 그림).
+  - 근거: #1413 · #2138 · `scripts/shots/output-edits.mjs`의 `output-bar-one-line`. 형식 여덟(md · csv · svg · html · tikz · json · png · pdf)의 그림을 넓은 화면 · 나눈 화면 · 폭 375에서 찍어 보았다.
+- [x] C2. 문헌 PDF · 대화 속 그림 · 피드백 시안에서 같은 부품의 막대가 보인다. 「위치 찍기」 단추는 앱에 남지 않는다(시험 · 화면 그림).
+  - 근거: #1414 · #1417 · #2138 · `scripts/shots/output-edits.mjs` · `scripts/shots/input-drafts.mjs`의 `mockup-instruction-draft-survives-leaving` · `feedback-mockup-mark-sends-position`. 「위치 찍기」라는 글은 `apps/web/src`에 없다.
+- [x] C3. 문헌 PDF에서 고른 글에 단 댓글은 열린 대화로 쪽 번호와 함께 가고, 논문의 기록 파일은 바뀌지 않는다. 하이라이트 · 코멘트 · 질문은 지금처럼 기록에 남는다(시험).
+  - 근거: #1417 · #2138 · `scripts/shots/output-edits.mjs`의 `paper-comment-leaves-no-record`
+- [x] C4. 피드백 시안에 단 댓글은 그 피드백의 대화에 남고, 승인으로 적히지 않는다(시험).
+  - 근거: #1414 · `apps/web/src/FeedbackViewer.test.ts` · `scripts/shots/input-drafts.mjs`의 `feedback-mockup-mark-sends-position`
+- [x] C5. 그림의 영역, 표의 여러 칸, 글의 문장, PDF의 글에 댓글을 달아 둘을 모아 보내면, 건넨 대화에 두 위치와 말이 한 번에 간다(시험).
+  - 근거: #1413 · #1417 · #2138 · `apps/web/src/viewSpots.test.ts` · `scripts/shots/output-edits.mjs`의 `output-comments-go-together`
+- [x] C6. 「보기」에서는 글자를 쳐도, 칸을 눌러도, 그림을 끌어도 파일이 바뀌지 않는다(시험).
+  - 근거: #1421 · #2138 · `scripts/shots/output-edits.mjs`의 `output-view-is-locked`
+- [x] C7. md · tex · csv · tsv를 탭에서 고쳐 저장하면 「나」의 새 판이 하나 생기고 앞 판이 남는다. csv는 고치지 않은 칸의 글자가 그대로다(시험).
+  - 근거: #1421 · #2138 · `apps/server/src/outputs.test.ts` · `scripts/shots/output-edits.mjs`의 `output-table-changes-one-cell`
+- [x] C8. 고치는 사이 새 판이 생기면 저장이 막히고, 내가 고친 글은 사라지지 않는다(시험).
+  - 근거: #1421 · #2120 · `apps/web/src/outputEdit.test.ts` · `scripts/shots/figure-source.mjs`의 `output-conflict-reads-again`
 - C9. 원판을 B · C · D로 나눈 tikz 그림에서 경계점과 글자를 끌면 원본에서 그 좌표의 숫자만 바뀌고, 그림이 다시 그려진다(PDF로 그린 화면에서 확인).
-- C10. matplotlib svg의 레전드와 제목을 끌어 저장하고 다시 열면 옮긴 자리에 있다. 옮긴 묶음 말고는 파일이 그대로다(시험).
-- C11. svg 안의 스크립트가 앱의 자료를 읽지 못한다(시험).
-- C12. 「노트에 넣기」로 넣은 그림이 노트에 보인다(시험 · 화면 그림).
+- [x] C10. matplotlib svg의 레전드와 제목을 끌어 저장하고 다시 열면 옮긴 자리에 있다. 옮긴 묶음 말고는 파일이 그대로다(시험).
+  - 근거: #1421 · #2138 · `apps/web/src/svgEdit.test.ts` · `scripts/shots/output-edits.mjs`의 `output-svg-drag-stays`
+- [x] C11. svg 안의 스크립트가 앱의 자료를 읽지 못한다(시험).
+  - 근거: #1421 · #2138 · `apps/server/src/svgFrame.test.ts` · `scripts/shots/output-edits.mjs`의 `output-svg-drag-stays`
+- [x] C12. 「노트에 넣기」로 넣은 그림이 노트에 보인다(시험 · 화면 그림).
+  - 근거: #1421 · #2138 · `scripts/shots/output-edits.mjs`의 `output-into-note`. 노트에 넣은 그림을 찍어 보았다.
 - C13. 사용자가 실제 그림 하나를 끌어 고치고 「쓸 만하다」고 말한다(사용자).
 
 ## 하지 않을 것
@@ -116,4 +127,4 @@ PR마다 그 화면의 소개를 함께 고친다(작업물 · 문헌 · 대화 
 
 **승인.** 12/22 사용자: 전체 글을 본 뒤 「승인, 올려」(작업물 탭의 막대까지). 12/22 사용자: 공통 막대로 넓힌 글을 본 뒤 「승인, 시작해」.
 
-**남은 일.** PR 일곱을 합쳤다(#1413 · #1414 · #1417 · #1421 등). 남은 것은 완료 조건을 하나씩 다시 보고 `[x]`와 근거를 적는 일과 사용자 확인 C13이다. (2026-12-24에 할 일 목록에서 옮김)
+**남은 일.** PR 일곱을 합쳤고(#1413 · #1414 · #1417 · #1421 등), 완료 조건을 다시 보아 근거를 적었다(#2138). 남은 것은 TeX가 있는 컴퓨터에서 볼 C9와 사용자 확인 C13이다.

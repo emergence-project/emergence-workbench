@@ -16,7 +16,7 @@ import { SecHead } from './parts/PageHead'
 export const LIBRARY_SECTIONS = [
   { id: 'library-folder', label: t('라이브러리 폴더', 'Library folder') },
   { id: 'library-knowledge', label: t('지식', 'Knowledge') },
-  { id: 'library-docs', label: t('운영 문서', 'Operating documents') },
+  { id: 'library-docs', label: t('라이브러리 지침', 'Library guidance') },
   { id: 'library-papers',label: t('논문', 'Papers') },
   { id: 'library-figures', label: t('그림', 'Figures') },
 ] as const

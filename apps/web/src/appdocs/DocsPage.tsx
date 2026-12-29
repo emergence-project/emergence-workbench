@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import type { MyGuideView } from '@rw/core/contract/settings'
 import { SPEC_STATES, TODO_FILE, type SpecState } from '@rw/core'
 import { aboutPlaceOf } from '../about/places'
 import { INTRO_SUB } from '../AboutParts'
 import { AboutHeadCount, ReviewFlag, useUnchecked } from '../AboutPage'
 import { AgentGuideTab } from '../AgentEnvironments'
+import { DefaultsBeside, DefaultsPane } from '../MyGuides'
 import { guidePageName, guidePageOf, guideRoute, guideShown } from '../agentGuideNames'
 import { appDocsApi, type ChatRow } from '../api'
 import { monthDay } from '../format'
@@ -15,12 +17,13 @@ import { Empty, EmptyBox } from '../parts/Empty'
 import { FindBox } from '../parts/FindBox'
 import { HeadPick, PaneHead } from '../parts/PageHead'
 import { usePhone } from '../phoneLayout'
+import { useSplit } from '../SplitPane'
 import { qk } from '../queries'
 import { go, href, type Route } from '../router'
-import { BundleBox, Boxes, bundleBox, DocBox, Fold, LockMark, Meter, Sec, sourceName, SpecBox, SpecLine, StateTags, stateName, UnreadBar, useChats } from './docParts'
+import { BundleBox, Boxes, bundleBox, DocBox, Fold, LockMark, Meter, Sec, sourceName, SpecBox, SpecLine, StateTags, stateName, UnreadBar, useChats, docLinks } from './docParts'
 import { AgentGroups, agentGroups } from './AgentGroups'
 import { claimKey, useDocTalk, useAppChats, useSpecClaims } from './claims'
-import { DocView, docLinks, QuoteFold, Reading } from './DocView'
+import { DocView, QuoteFold, Reading } from './DocView'
 import { DocsHome } from './DocsHome'
 import { atTime } from './docTime'
 import { AskPage, StatusPage, TodoPage } from './StatusPages'
@@ -52,6 +55,8 @@ function DocsBar({ title, talk, claims, chats }: { title: string; talk: boolean;
 export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; rightOpen: boolean; onSaved(m: string): void }) {
   const { query, list, model } = useDocs()
   const phone = usePhone(), talks = useAppChats(model.admin), claims = useSpecClaims(), chats = useChats(model.admin)
+  const [beside, setBeside] = useState<{ at?: string; guides: readonly MyGuideView[] }>()
+  const box = useRef<HTMLElement>(null), split = useSplit('rw-docs-split', box)
   const view = route.view ?? (model.admin ? HOME_TAB : ABOUT_TAB)
   // 관리자 앱이 아니면 앱 개발의 지침 화면이 없다: 지침을 설명하는 소개의 글로 간다
   const asked = view === GUIDES_TAB && route.id ? guidePageOf(route.id) : undefined
@@ -72,13 +77,14 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
   const area = view === 'area' && route.id ? route.id : undefined
   // 에이전트 지침은 제목까지 스스로 그린다
   const guide = elsewhere ? undefined : asked, guides = view === GUIDES_TAB && !!tab && (!route.id || !!guide)
+  const defaults = guides && !phone && beside?.at === route.id ? beside?.guides : undefined
   const up = (id: string) => { const x = model.tab(id); return x && <><TextButton href={href(id === ABOUT_TAB ? { page: 'about' } : { page: 'docs', view: id })}>{x.name}</TextButton> / </> }
   // 관리자 앱인지 알기 전에는 어느 첫 화면인지 모른다: 이름만 보인다
   const waiting = query.isPending && !route.view
   const title = waiting ? t('앱 문서', 'App docs') : area ? model.areaName(area) : (guide && guidePageName(guide)) ?? bundle?.name ?? page?.name ?? tab?.name ?? t('앱 문서', 'App docs')
   const sub = area ? model.area(area)?.summary : undefined
   return (
-    <main className="stage full" data-ui="앱 문서">
+    <main ref={box} className={defaults ? 'ws' : 'stage full'} style={defaults && { gridTemplateColumns: split.columns }} data-ui="앱 문서">
       <section className="pane file-tab">
         <PaneHead className="about-tools" ui="머리줄">
           <span className="crumb">{area ? route.tab && up(route.tab) : (guide || bundle || page) && up(view)}<b>{title}</b></span>
@@ -95,7 +101,7 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
               {view === HOME_TAB && list?.fetchedAt && !list.prs.error && <span className="muted" data-ui="받은 때"> · {t(`GitHub에서 받은 때 ${atTime(list.fetchedAt)}`, `Received from GitHub ${atTime(list.fetchedAt)}`)}</span>}</p></header>}
             {query.isPending ? <Reading />
               : query.isError && view !== ABOUT_TAB ? <EmptyBox data-ui="읽지 못함"><p>{t('글의 목록을 읽지 못했습니다', 'Could not read the list of docs')}: {query.error.message}</p><TextButton onClick={() => void query.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox>
-              : guides ? <AgentGuideTab at={guide} admin={model.admin} locked={model.locked} onOpen={(to) => go(to.kind === 'doc' ? model.routeOf(to.path) : guideRoute(to))} />
+              : guides ? <DefaultsBeside.Provider value={phone ? null : (x) => setBeside({ at: route.id, guides: x })}><AgentGuideTab at={guide} admin={model.admin} onSaved={onSaved} locked={model.locked} onOpen={(to) => go(to.kind === 'doc' ? model.routeOf(to.path) : guideRoute(to))} /></DefaultsBeside.Provider>
               : area ? <AreaView model={model} area={area} tab={route.tab ?? SPECS} />
               : bundle ? <Boxes>{bundle.docs.map((d) => <DocBox key={d.path} card={d} />)}</Boxes>
               : page ? <PageDocs page={page} />
@@ -104,6 +110,8 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
           </article>
         </div>
       </section>
+      {/* 지침의 기본 설정을 앱의 분할 보기로 오른쪽 패널에 (명세 157). 다른 화면으로 가면 닫힌다 */}
+      {defaults && <DefaultsPane guides={defaults} onDrag={split.drag} onClose={() => setBeside(undefined)} />}
     </main>
   )
 }

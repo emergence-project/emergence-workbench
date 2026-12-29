@@ -2,10 +2,13 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ConflictError } from './api'
 import type { GuideDoc } from './api'
+import { useDocFolderActions } from './docFolderActions'
 import { flash } from './flash'
+import { keepTitles } from './operatingDocs'
 import { Icon } from './icons'
 import { openAppLabel, t } from './i18n'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { MoreMenu } from './parts/MoreMenu'
 import { Empty } from './parts/Empty'
 import { PaneHead } from './parts/PageHead'
 import { Tag } from './parts/Tag'
@@ -15,41 +18,22 @@ import { go, type Route } from './router'
 
 /**
  * 프로젝트의 지침 파일 (명세 126): 맨 위 AGENTS.md · CLAUDE.md와 workbench/rules/의 규칙.
- * 규칙 쪽 맨 위의 목록과 가운데 탭(읽기 · 연필로 고치기 · 잠그기)이 같은 목록을 읽는다.
+ * 「규칙과 운영」의 왼쪽 단(RulesAndOps.tsx)과 가운데 탭(읽기 · 연필로 고치기 · 잠그기)이 같은 목록을 읽는다.
  * 고치기와 잠금은 사용자만 한다(서버가 에이전트의 요청을 거절한다). 공통 규칙은 설정 › 에이전트 › 공통 규칙에서 고친다.
  */
 
+/** 규칙의 제목은 탭 이름과 상단바도 쓴다. AGENTS.md · CLAUDE.md는 파일 이름으로 부른다 */
+const readGuides = async (rid: string) => { const got = await api.research(rid).guides(); keepTitles(got.files.filter((f) => RULE_FILE.test(f.file))); return got }
+
 /** AGENTS.md는 파일 알림이 없어 화면을 열 때마다 다시 받는다. 받는 동안은 앞의 것을 보인다 */
-export const useGuides = (rid: string) => useQuery({ queryKey: qk.guides(rid), queryFn: () => api.research(rid).guides(), staleTime: 0 })
+export const useGuides = (rid: string, enabled = true) => useQuery({ queryKey: qk.guides(rid), enabled, queryFn: () => readGuides(rid), staleTime: 0 })
 
-/** 지금 화면이 지침 파일 탭인가: 왼쪽 목록의 「규칙」 줄을 켠다 */
-export const isGuideRoute = (r: Route): boolean => r.page === 'file' && /^(AGENTS|CLAUDE)\.md$|^workbench\/rules\/[^/]+\.md$/.test(r.path)
+/** 지금 화면이 지침 파일 탭인가: 왼쪽 목록의 「규칙과 운영」 줄을 켠다 */
+export const isGuideRoute = (r: Route): boolean => r.page === 'file' && /^(AGENTS|CLAUDE)\.md$|^workbench\/rules\/(?:[^/]+\/)?[^/]+\.md$/.test(r.path)
 
-const RULES = 'workbench/rules/'
-const LockedTag = () => <Tag title={t('사용자가 잠근 지침입니다. 잠금을 풀기 전에는 앱에서 고치지 않습니다', 'You locked this guidance. The app does not edit it until you unlock it')}>{t('잠김', 'Locked')}</Tag>
-
-/** 규칙 쪽 맨 위의 지침 파일 목록 (12/23 사용자가 고른 시안 B): 누르면 가운데 탭으로 연다. 공통 규칙 줄은 설정으로 간다 */
-export function GuideSection({ rid }: { rid: string }) {
-  const { data, error } = useGuides(rid)
-  const files = data?.files
-  return <section className="info-sec" data-ui="지침 파일 목록">
-    <h2>{t('지침 파일', 'Guidance files')} <span className="muted">{files ? files.length : '…'}</span></h2>
-    {error && <p className="error-text">{t(`지침을 읽지 못했습니다: ${error.message}`, `Could not read the guidance: ${error.message}`)}</p>}
-    {files && !files.some((f) => f.file === 'AGENTS.md') && <p className="muted info-note">{t('저장소 맨 위에 AGENTS.md가 없습니다', 'No AGENTS.md at the top of the repository')}</p>}
-    <ul className="info-list">
-      {files?.map((f) => {
-        const rule = f.file.startsWith(RULES)
-        return <li key={f.file}><button className="info-row" data-ui="지침 파일 줄" data-ui-item={f.file} title={f.file} onClick={() => go({ page: 'file', rid, path: f.file })}>
-          <span className="info-row-title">{rule ? f.title : <code>{f.file}</code>}</span>{f.locked && <LockedTag />}
-          <span className="muted info-row-meta">{rule ? `${f.file.slice(RULES.length)} · ${t('필요할 때 읽음', 'Read when needed')}` : t('늘 읽음', 'Always read')}</span>
-        </button></li>
-      })}
-      <li><button className="info-row" data-ui="공통 규칙 줄" title={t('모든 연구 저장소의 에이전트가 먼저 읽는 규칙. 설정에서 고칩니다', 'Rules agents in every research repository read first. Edited in Settings')} onClick={() => go({ page: 'settings', part: 'agents', sub: 'rules' })}>
-        <span className="info-row-title">{t('공통 규칙 ›', 'Common rules ›')}</span><span className="muted info-row-meta">{t('모든 프로젝트 · 설정에서 수정', 'All projects · edited in Settings')}</span>
-      </button></li>
-    </ul>
-  </section>
-}
+/** workbench/rules/의 규칙: 잡힌 말은 폴더 이름 */
+const RULE_FILE = /^workbench\/rules\/(?:([^/]+)\/)?[^/]+\.md$/
+export const LockedTag = () => <Tag title={t('사용자가 잠근 지침입니다. 잠금을 풀기 전에는 앱에서 고치지 않습니다', 'You locked this guidance. The app does not edit it until you unlock it')}>{t('잠김', 'Locked')}</Tag>
 
 /** 저장하지 않은 글: 탭을 닫거나 다른 프로젝트에 다녀와도 남는다 (앱을 새로 고치면 사라진다) */
 const drafts = new Map<string, { text: string; base: string }>()
@@ -57,7 +41,7 @@ const drafts = new Map<string, { text: string; base: string }>()
 /** 파일 탭: 지침 파일이면 잠글 수 있는 지침 탭, 아니면 저장소 파일 탭 */
 export function FileTab({ rid, path }: { rid: string; path: string }) {
   const maybe = isGuideRoute({ page: 'file', rid, path })
-  const guides = useQuery({ queryKey: qk.guides(rid), queryFn: () => api.research(rid).guides(), staleTime: 0, enabled: maybe })
+  const guides = useQuery({ queryKey: qk.guides(rid), queryFn: () => readGuides(rid), staleTime: 0, enabled: maybe })
   if (maybe && guides.isLoading) return <div className="ws-doc" />
   return maybe && guides.data?.files.some((f) => f.file === path) ? <GuideTab rid={rid} path={path} /> : <RepoFileTab key={`${rid}/${path}`} rid={rid} path={path} />
 }
@@ -67,6 +51,8 @@ function GuideTab({ rid, path }: { rid: string; path: string }) {
   const rapi = api.research(rid)
   const { data, error, refetch } = useQuery({ queryKey: qk.guide(rid, path), queryFn: () => rapi.guide(path), staleTime: 0 })
   const key = `${rid}/${path}`
+  const act = useDocFolderActions(rid), title = useGuides(rid).data?.files.find((f) => f.file === path)?.title ?? path
+  const where = { file: path, title, folder: RULE_FILE.exec(path)?.[1] ?? null }
   const [draft, setDraftState] = useState(() => drafts.get(key) ?? null)
   const [stale, setStale] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -100,7 +86,7 @@ function GuideTab({ rid, path }: { rid: string; path: string }) {
   return (
     <div className="ws-doc file-tab" data-ui="지침 파일 보기">
       <PaneHead ui="머리줄">
-        <span className="crumb" title={path}>{t('규칙', 'Rules')} · <b>{path}</b></span>
+        <span className="crumb" title={path}>{t('규칙과 운영', 'Rules and operations')} · <b>{RULE_FILE.test(path) ? title : path}</b></span>
         <span className="sp" />
         {draft ? <>
           <Button sm disabled={busy} onClick={() => { setDraft(null); setStale(false) }}>{t('취소', 'Cancel')}</Button>
@@ -111,6 +97,10 @@ function GuideTab({ rid, path }: { rid: string; path: string }) {
             <input type="checkbox" checked={data.locked} disabled={busy} onChange={(e) => void lock(e.target.checked)} />{t('잠그기', 'Lock')}</label>
           <IconButton data-ui="지침 고치기" disabled={busy || data.locked} title={data.locked ? t('잠긴 지침입니다. 잠금을 먼저 풀어 주세요', 'This guidance is locked. Unlock it first') : t('수정 — 파일의 원문을 고칩니다', 'Edit the source of this file')} aria-label={t('수정', 'Edit')} onClick={() => open(data)}>{Icon.pencil}</IconButton>
         </>}
+        {!draft && RULE_FILE.test(path) && <MoreMenu ui="지침 메뉴" items={[
+          { label: t('운영 문서로 옮기기', 'Move to operating documents'), ui: '운영 문서로 옮기기', disabled: data.locked, tip: data.locked ? t('잠긴 지침입니다. 잠금을 먼저 풀어 주세요', 'This guidance is locked. Unlock it first') : t('옮기면 에이전트가 승인 없이 고칩니다', 'After the move agents edit it without approval'), onClick: () => void act.switchDoc(where, 'operations') },
+          { label: t('삭제', 'Delete'), ui: '지침 지우기', danger: true, disabled: data.locked, tip: t('15일 보관 뒤 지웁니다', 'Kept for 15 days, then deleted'), onClick: () => void act.removeDoc(path, where.title) },
+        ]} />}
       </PaneHead>
       <section className="pane" data-ui="본문">
         <div className="scroll">

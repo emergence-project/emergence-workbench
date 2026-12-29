@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 라이브러리 › 작업물에서 프로젝트의 그림 형식 작업물 가운데 다시 쓸 것을 공용 그림으로 가져오고, 새 판이 나오면 바꾼다.
   en: In Library › Outputs, the user imports the figure outputs of a project that they will use again as shared figures, and replaces them when a newer version comes.
 summary:
-  ko: 라이브러리 › 작업물 › 프로젝트별의 작업물 카드에서 「공용으로 가져오기」를 고르면, 지금 판의 사본이 공용 그림이 되고 `figures.yaml`이 그 작업물을 가리킵니다. 작업물은 프로젝트에 그대로 남습니다.
-  en: Choose "Import to shared" on an output card in Library › Outputs › By project, and a copy of the current version becomes a shared figure whose `figures.yaml` entry points to the output. The output stays in its project.
+  ko: 라이브러리 › 작업물 › 프로젝트의 작업물 카드에서 「공용으로 가져오기」를 고르면, 지금 판의 사본이 공용 그림이 되고 `figures.yaml`이 그 작업물을 가리킵니다. 작업물은 프로젝트에 그대로 남습니다.
+  en: Choose "Import to shared" on an output card in Library › Outputs › Projects, and a copy of the current version becomes a shared figure whose `figures.yaml` entry points to the output. The output stays in its project.
 code:
   - apps/web/src/FigureOutputs.tsx
   - apps/server/src/figureImports.ts
@@ -19,7 +19,7 @@ code:
 ---
 <!-- ko -->
 - 가져오기는 라이브러리 쪽에서 합니다. 프로젝트의 작업물 화면 · 정보 패널 · 받은편지함에는 라이브러리로 보내는 메뉴가 없습니다.
-- 라이브러리 › 작업물 › 프로젝트별의 작업물 카드 ⋯ 메뉴에는 「공용으로 가져오기」와 「프로젝트에서 열기」가 있습니다.
+- 라이브러리 › 작업물 › 프로젝트의 작업물 카드 ⋯ 메뉴에는 「공용으로 가져오기」와 「프로젝트에서 열기」가 있습니다.
 - 「공용으로 가져오기」 창은 그림 이름(기본: 확장자를 뗀 파일 이름) · 설명 · 파일 이름(기본: 작업물의 파일 이름)을 받습니다. 앱은 지금 판의 파일을 공유 라이브러리의 `figures/`에 복사하고, `figures.yaml`의 그 그림 항목에 이름 · 설명과 `from: { project, output, v }`(가져온 프로젝트 · 작업물 · 판)를 적습니다.
 - 그림 형식(tikz · svg · png · jpg · pdf)만 가져옵니다. gif · webp와 데이터는 가져오지 않습니다.
 - 같은 파일 이름의 공용 그림이 다른 곳에서 왔거나 가져온 곳이 없으면, 앱은 가져오지 않고 다른 파일 이름을 고르게 합니다. 작업물 하나는 공용 그림 하나로만 가져옵니다.
@@ -51,7 +51,7 @@ code:
 
 <!-- en -->
 - Importing happens on the library side. The project's Outputs screen, Info panel and inbox have no menu that sends an output to the library.
-- The ⋯ menu of an output card in Library › Outputs › By project has "Import to shared" and "Open in project".
+- The ⋯ menu of an output card in Library › Outputs › Projects has "Import to shared" and "Open in project".
 - The "Import to shared" dialog takes a figure name (default: the file name without its extension), a description and a file name (default: the output's file name). The app copies the current version's file to `figures/` in the shared library and writes the name, the description and `from: { project, output, v }` (the project, output and version it came from) in that figure's `figures.yaml` entry.
 - Only figure formats (tikz, svg, png, jpg, pdf) are imported. gif, webp and data are not.
 - If a shared figure with the same file name came from somewhere else or has no origin, the app does not import and asks for another file name. One output is imported as one shared figure only.

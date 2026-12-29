@@ -1,4 +1,5 @@
 // 지침 제안 카드의 화면 (명세 126, 앱 문서는 12/27): 앱 고치기 대화의 카드는 앱 문서를 말하고 연다. 서버의 거절은 apps/server/src/appDocsProposal.test.ts
+import { LIBRARY_RID } from '@rw/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -40,6 +41,15 @@ describe('지침 제안 카드', () => {
   it('프로젝트 대화의 카드는 전처럼 지침을 말하고 그 저장소의 파일을 연다', () => {
     const html = draw('p', card('AGENTS.md'))
     expect(html).toContain('지침을 바꿀까요?'); expect(html).not.toContain('앱 문서'); expect(html).not.toContain('#/docs/')
+  })
+  it('앱 지침의 카드는 그 글의 이름을 보이고, 빠지는 안전 규칙을 「승인」 앞에 보인다 (명세 157)', async () => {
+    const it0 = card('app:library')
+    const html = draw(LIBRARY_RID, { ...it0, guide: { ...it0.guide, safety: ['**Stop and ask** about'], over: true } })
+    for (const x of ['<b>라이브러리 대화 지침</b>', '#/docs/guides/library', '승인하면 내 글이 되어', '전에 저장해 둔 내 글은', '안전 규칙 1줄이', 'Stop and ask about']) expect(html).toContain(x)
+    expect(html).not.toContain('app:library')
+    expect(html.indexOf('안전 규칙 1줄이')).toBeLessThan(html.indexOf('지침 제안 승인'))
+    expect(draw('p', card('app:research'))).not.toContain('안전 규칙')
+    expect(await reads('p', 'app:research', '지침 제안 승인')).toEqual([qk.myGuides, qk.agentEnvironments])
   })
   it('답한 카드: 앱 문서는 글에서 진행을 보라고 하고, 지침은 넣었다고 한다. 단추는 없다', () => {
     const html = draw(APP_RID, card(DOC, { answer: 'applied' }))

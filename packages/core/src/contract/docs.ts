@@ -108,12 +108,18 @@ export const DocSearch = z.object({ items: z.array(DocSearchHit) }).strict()
 // ---------- 노트 옮기기 (2026-12-28, 서버 noteMove.ts) ----------
 
 /** 받는 곳: 프로젝트와 그 주제(null = 주제 없음), 또는 지식 라이브러리(LIBRARY_RID)와 그 분류(null = 분류 없음) */
-export const DocMoveTo = z.object({ rid: z.string().min(1), group: z.string().min(1).nullable() }).strict()
+export const DocMoveTo = z.object({
+  rid: z.string().min(1), group: z.string().min(1).nullable(),
+  /** 받는 곳이 이 프로젝트의 작업일 때 그 id (명세 156): 노트가 그 작업에 딸리고 주제에서 빠진다. group은 null이다 */
+  task: z.string().min(1).optional(),
+}).strict()
 const MoveGroup = z.object({ id: z.string(), title: z.string(), /** 위 분류 (주제에는 없다) */ parent: z.string().optional(), notes: z.number() }).strict()
 /** GET /researches/:rid/docs/move?doc=: 고를 수 있는 곳과 지금 자리 */
 export const DocMovePlaces = z.object({
   here: DocMoveTo,
   projects: z.array(z.object({ rid: z.string(), title: z.string(), notes: z.number(), /** 주제 없는 노트 수 */ loose: z.number(), topics: z.array(MoveGroup) }).strict()),
+  /** 노트가 있는 프로젝트의 작업 (최근 것부터). notes = 딸린 노트 수. 라이브러리의 노트면 비어 있다 */
+  tasks: z.array(z.object({ id: z.string(), title: z.string(), notes: z.number(), closed: z.literal(true).optional() }).strict()),
   /** 라이브러리가 없으면 null. enabled = 분류 나무가 있음 */
   library: z.object({ enabled: z.boolean(), notes: z.number(), loose: z.number(), subjects: z.array(MoveGroup) }).strict().nullable(),
 }).strict()
@@ -142,6 +148,24 @@ export const DocMoved = z.object({ rid: z.string(), doc: z.string(), title: z.st
 /** POST /docs/undo: 옮기기 · 제목 바꾸기를 되돌린다. skipped = 그사이 또 바뀌어 그대로 둔 노트나 파일의 이름 */
 export const DocUndoBody = z.object({ undo: z.string().min(1) }).strict()
 export const DocUndone = z.object({ rid: z.string(), doc: z.string(), skipped: z.array(z.string()) }).strict()
+
+// ---------- 주제 옮기기 (2026-12-29, 서버 topicMove.ts): 주제와 그 노트를 통째로 다른 프로젝트로. to.group이 null이면 새 주제로, 아니면 그 주제에 합친다 ----------
+
+/** 먼저 풀어야 옮길 수 있는 까닭: locked 잠긴 노트 · edits 검토하지 않은 에이전트 고침 · other 그 밖(message에 적힌 것) */
+export const TopicMoveBlock = z.enum(['locked', 'edits', 'other'])
+/** POST /researches/:rid/topics/:tid/move/preview. blocked가 있으면 하나도 옮기지 않는다 */
+export const TopicMovePlan = DocMovePlan.extend({
+  /** 이 주제가 주 주제인 노트 수: 함께 옮긴다 */
+  notes: z.number(),
+  blocked: z.array(MoveNote.extend({ why: TopicMoveBlock, message: z.string() }).strict()),
+  /** 이 프로젝트에 남는 것: 이 주제의 작업 수, 주 주제가 다른 노트의 이름 */
+  stays: z.object({ tasks: z.number(), notes: z.array(z.string()) }).strict(),
+}).strict()
+export const TopicMovePreviewBody = z.object({ to: DocMoveTo }).strict()
+/** POST /researches/:rid/topics/:tid/move */
+export const TopicMoveBody = TopicMovePreviewBody.extend({ plan: z.string().min(1) }).strict()
+export const TopicMoved = z.object({ rid: z.string(), tid: z.string(), title: z.string(), /** 옮긴 노트의 새 본문 파일 */ docs: z.array(z.string()), links: z.number(), undo: z.string() }).strict()
+
 /** PATCH /researches/:rid/docs/head의 답: 프로젝트 노트의 제목을 바꾸면 고친 링크의 노트 수 · 잠겨서 못 고친 노트 수 · 되돌리기 표 */
 export const DocHeadSaved = NoteDoc.extend({ relinked: z.object({ changed: z.number(), locked: z.number(), undo: z.string() }).strict().optional() }).strict()
 
@@ -152,6 +176,11 @@ export type DocMovePlan = z.infer<typeof DocMovePlan>
 export type DocMovePreviewBody = z.input<typeof DocMovePreviewBody>
 export type DocMoveBody = z.input<typeof DocMoveBody>
 export type DocMoved = z.infer<typeof DocMoved>
+export type TopicMoveBlock = z.infer<typeof TopicMoveBlock>
+export type TopicMovePlan = z.infer<typeof TopicMovePlan>
+export type TopicMovePreviewBody = z.input<typeof TopicMovePreviewBody>
+export type TopicMoveBody = z.input<typeof TopicMoveBody>
+export type TopicMoved = z.infer<typeof TopicMoved>
 export type DocUndoBody = z.input<typeof DocUndoBody>
 export type DocUndone = z.infer<typeof DocUndone>
 export type DocHeadSaved = z.infer<typeof DocHeadSaved>

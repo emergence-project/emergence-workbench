@@ -30,7 +30,7 @@ import { otherAppName, scopeName } from './AgentProjectPick'
 import { AgentChip, effortsOf, familyName, familyOf, useModels } from './AgentPick'
 import { envName, guideRoute } from './agentGuideNames'
 import { isClaude } from './agentKind'
-import { paneTabIn, paneTabsFor } from './agentPaneTab'
+import { isExtTab, paneTabIn, paneTabsFor } from './agentPaneTab'
 import { useRoom } from './CentralRoom'
 import { EFFORT_NAME, effortLabel } from './ModelPick'
 import { SpendBar } from './ConsoleSpend'
@@ -56,7 +56,7 @@ export function ChatBasic({ chat }: { chat: Chat }) {
         <ChatArea chat={chat} projects={projects} topics={topics} />
         <dt>{t('종류', 'Kind')}</dt><dd data-ui="대화 종류">{chatKindName(chat)}</dd>
         <ChatOpenedFrom chat={chat} />
-        <dt>{t('상태', 'State')}</dt><dd>{cloud ? cloud.state === 'enter' ? t('터미널에서 Enter를 기다리는 중', 'Waiting for Enter in the terminal') : inCloud(chat) ? t('클라우드에서 일하는 중', 'Working in the cloud') : t('결과 확인 전', 'Result not checked yet') : stateName(chat)} · {relativeTime(Date.parse(chat.updated))}{inBackground(chat) && <span data-ui="대화 백그라운드 명령"> · {t(`백그라운드 명령 ${chat.tasks}개`, `${chat.tasks} background command${chat.tasks! > 1 ? 's' : ''}`)}</span>}{chat.archived && <span className="muted"> · {t('보관함', 'Archived')}</span>}{chat.handedTo && <> · <TextButton data-ui="넘겨받은 대화로" onClick={() => go({ page: 'agent', id: chat.handedTo })}>{t('이어서 하는 대화 ›', 'Conversation that continues ›')}</TextButton></>}</dd>
+        <dt>{t('상태', 'State')}</dt><dd>{cloud ? cloud.state === 'tidy' ? t('클라우드로 올리려고 정리하는 중', 'Getting ready to move to the cloud') : cloud.state === 'enter' ? t('터미널에서 Enter를 기다리는 중', 'Waiting for Enter in the terminal') : inCloud(chat) ? t('클라우드에서 일하는 중', 'Working in the cloud') : t('결과 확인 전', 'Result not checked yet') : stateName(chat)} · {relativeTime(Date.parse(chat.updated))}{inBackground(chat) && <span data-ui="대화 백그라운드 명령"> · {t(`백그라운드 명령 ${chat.tasks}개`, `${chat.tasks} background command${chat.tasks! > 1 ? 's' : ''}`)}</span>}{chat.archived && <span className="muted"> · {t('보관함', 'Archived')}</span>}{chat.handedTo && <> · <TextButton data-ui="넘겨받은 대화로" onClick={() => go({ page: 'agent', id: chat.handedTo })}>{t('이어서 하는 대화 ›', 'Conversation that continues ›')}</TextButton></>}</dd>
         {chat.spec && <><dt>{t('맡은 명세', 'Spec')}</dt><dd><SpecLink path={chat.spec} sm={false} /></dd></>}
         {chat.pr && <><dt>PR</dt><dd className="ac-info-out"><TextButton data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">#{chat.pr.number}</TextButton>
           <IconButton sm muted data-ui="PR GitHub에서 열기" data-tip={t('GitHub에서 열기', 'Open on GitHub')} aria-label={t(`GitHub에서 열기 — PR #${chat.pr.number}`, `Open PR #${chat.pr.number} on GitHub`)} href={chat.pr.url} target="_blank" rel="noreferrer">{Icon.external}</IconButton></dd></>}
@@ -150,14 +150,14 @@ export function ChatUsage({ chat }: { chat: Chat }) {
 /** 이 대화의 오른쪽 사이드바 칸과 지금 보일 칸. 레일(ChatViewRail)과 본문(WorkColumn)이 같은 값을 쓴다:
  *  기억한 칸은 모든 대화가 함께 쓰는 한 키라, 이 대화에 없는 칸(토론 대화의 변경사항 등)이면 「이 대화」로 */
 export function usePaneTab(chat: Chat | undefined, want: PaneTab | null) {
-  // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) 서버가 중앙 상태에 방을 보내지 않는다: 토론 기록 칸도 없다
+  // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) 서버가 중앙 상태에 방을 보내지 않는다: 토론 · 토론 기록 칸도 없다
   const room = !!useRoom()
   const tabs = paneTabsFor({ central: chat?.rid === CENTRAL_RID, debate: !!chat?.debate, room, links: hasLinks(chat?.rid), records: hasRecords(chat?.rid) })
   return { tabs, tab: chat ? paneTabIn(want, tabs) : want }
 }
 
 /** 오른쪽 레일의 단추 (12/27 사용자 승인 시안 chat-rail-v2. 그 전에는 사이드바 머리줄): 모든 대화가 같다
- *  구분선 위는 다른 화면과 같은 에이전트와 이 대화(ⓘ, 정보 자리), 아래는 링크 · 기록(12/28, 노트의 레일과 같은 기호. 기록의 주황 수는 이 대화의 기록 가운데 내 차례) · 작업 현황(클립보드) · 변경사항(둥근 네모 안 ±, 고친 곳이 있으면 초록 점, +n −n은 툴팁. 토론에는 없다) · 중앙의 토론 기록 · 터미널.
+ *  구분선 위는 다른 화면과 같은 에이전트와 이 대화(ⓘ, 정보 자리), 아래는 링크 · 기록(12/28, 노트의 레일과 같은 기호. 기록의 주황 수는 이 대화의 기록 가운데 내 차례) · 작업 현황(클립보드) · 변경사항(둥근 네모 안 ±, 고친 곳이 있으면 초록 점, +n −n은 툴팁. 토론에는 없다) · 터미널, 그 아래 구분선 밑은 확장 「토론」(토론 대화의 토론, 중앙의 토론 기록. 12/29 사용자 결정).
  *  켜진 단추를 다시 누르면 사이드바가 닫힌다. 칸 안의 내용만 대화 종류(보통 · 중앙 · 토론)에 맞게 채운다. 검토(Codex · Gemini)는 변경사항 칸 안.
  *  대화를 받는 동안에도 단추는 그대로 두어 대화를 옮길 때 깜박이지 않는다 */
 export function ChatViewRail({ chat, col }: { chat: Chat | undefined; col: ReturnType<typeof useSideColumn> }) {
@@ -179,7 +179,9 @@ export function ChatViewRail({ chat, col }: { chat: Chat | undefined; col: Retur
     changes: tab('changes', '변경사항 칸 버튼', <>{Icon.diff}{(added > 0 || removed > 0) && <i className="ac-side-dot" />}</>,
       central ? t('변경사항 (하위 대화가 바꾼 것)', 'Changes (what sub-conversations changed)')
         : added || removed ? t(`변경사항 +${added} −${removed} · 검토`, `Changes +${added} −${removed} · review`) : t('변경사항 (아직 없음) · 검토', 'Changes (none yet) · review')),
-    log: tab('log', '토론 기록 칸 버튼', Icon.history, PANE_NAME.log),
+    debate: tab('debate', '토론 칸 버튼', Icon.debate, t('토론 (참가자 · 사회자 · 묻는 차례)', 'Debate (participants, moderator, turns)')),
+    log: tab('log', '토론 기록 칸 버튼', Icon.debate, PANE_NAME.log),
   }
-  return <ChatRail common={[all.agent, all.info]} own={[...tabs.filter((k) => k !== 'info').map((k) => all[k]), ...(col.termTab ? [col.termTab] : [])]} />
+  return <ChatRail common={[all.agent, all.info]} own={[...tabs.filter((k) => k !== 'info' && !isExtTab(k)).map((k) => all[k]), ...(col.termTab ? [col.termTab] : [])]}
+    exts={tabs.filter(isExtTab).map((k) => all[k])} />
 }

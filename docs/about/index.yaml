@@ -43,7 +43,6 @@ groups:
           - ext/flow
           - ext/proposals
           - ext/verification
-          - ext/study
           - ext/group-room
   - name: { ko: 기능, en: Features }
     pages:
@@ -67,6 +66,7 @@ groups:
           - knowledge/missing-notes
           - knowledge/moving-notes
           - knowledge/map
+          - knowledge/study
           - reading/paper-library
           - reading/paper-search
           - reading/paper-recommend
@@ -212,6 +212,7 @@ groups:
           - settings/common-rules
           - settings/library-admin
           - settings/latex
+          - settings/output-formats
           - settings/sync
           - settings/backup
           - settings/storage
@@ -224,8 +225,8 @@ groups:
       - id: f-ext
         name: { ko: 확장 기능, en: Extension features }
         summary:
-          ko: 피드백 · 공부 · 기계 검증 · 단체방처럼 골라 쓰는 기능입니다.
-          en: "Features you choose to use: feedback, study, machine verification and group rooms."
+          ko: 피드백 · 기계 검증 · 단체방처럼 골라 쓰는 기능입니다.
+          en: "Features you choose to use: feedback, machine verification and group rooms."
         folders: [ ext-features, feedback, research ]
         sections:
           - feedback/leaving-feedback
@@ -243,7 +244,6 @@ groups:
           - ext-features/flow-exceptions
           - feedback/proposals
           - ext-features/verification
-          - ext-features/study
           - ext-features/group-room
           - ext-features/debate
           - research/experiments

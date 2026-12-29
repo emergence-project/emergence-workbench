@@ -152,19 +152,24 @@
   /* 문서 카드 격자(.doc-cards)의 칸 최소 폭. 반 폭 칸(논문 첫 화면의 최근 확인한 논문)은 작은 값으로 두 장 이상 나란히 */
   --doc-card-min: 150px;
   --doc-card-min-sm: 112px;
-  /* 지식 표: 기본 열 합계 760px. 좁으면 프로젝트, 링크 순으로 숨긴다. */
-  --kl-col-subject: 144px; --kl-col-projects: 128px; --kl-col-num: 56px;
-  --kl-col-issues: 112px; --kl-col-date: 64px; --kl-col-aliases: 160px;
-  --kl-col-checked: 120px;
+  /* 지식 표: 기본 열 합계 830px. 좁으면 이상, 프로젝트 순으로 숨긴다. 분류는 태그 둘(큰 주제 · 하위 분류)이 들어가는 폭 */
+  --kl-col-subject: 240px; --kl-col-projects: 160px; --kl-col-projects-wide: 280px; --kl-col-num: 56px;
+  --kl-col-issues: 64px; --kl-col-date: 64px; --kl-col-aliases: 160px;
+  --kl-col-checked: 102px;
 
   /* 글자 크기·여백은 설정 화면의 배율(--ui-scale, --density)을 곱한다. 기준값은 목업 그대로 */
   --ui-scale: 1; --density: 1;
   /* 맨 위 한 줄(사이드바 머리줄 · 탭 바 · 가운데 머리줄)의 높이: 아래 선이 한 줄에 온다 (11/30). 글자 배율과 상관없이 고정 */
   --head-h: 36px;
+  /* 왼쪽 목록 한 줄의 높이 (12/29, styles/parts/side-row.css): 기본 32px, 하위 줄은 28px. 글은 14px, 줄 앞 그림의 칸은 20px. 글자 배율과 화면 밀도를 따른다 */
+  --side-row-h: calc(20px * var(--ui-scale) + 12px * var(--density)); --side-sub-h: calc(20px * var(--ui-scale) + 8px * var(--density)); --side-ico: 20px;
+  /* 줄 사이의 간격, 왼쪽 머리줄 이름의 글자 (12/29 사용자 결정) */
+  --side-gap: calc(2px * var(--density)); --side-head-fs: calc(15px * var(--ui-scale));
   /* --part-h: 설정 › 화면 › 버튼 높이 (styles/parts/look.css) */
   --part-h: 1;
   --input-h-sm: calc(22px * var(--ui-scale) * var(--part-h)); --input-h: calc(28px * var(--ui-scale) * var(--part-h)); --input-h-lg: calc(34px * var(--ui-scale) * var(--part-h)); --input-h-xl: calc(42px * var(--ui-scale) * var(--part-h));
-  --fs-2xs: calc(10.5px * var(--ui-scale)); --fs-xs: calc(11.5px * var(--ui-scale)); --fs-sm: calc(12.5px * var(--ui-scale)); --fs-md: calc(13.5px * var(--ui-scale));
+  /* 작은 글자 네 단계 (12/29 사용자 결정: 0.5px씩 키움. 전에는 10.5 · 11.5 · 12.5 · 13.5) */
+  --fs-2xs: calc(11px * var(--ui-scale)); --fs-xs: calc(12px * var(--ui-scale)); --fs-sm: calc(13px * var(--ui-scale)); --fs-md: calc(14px * var(--ui-scale));
   --fs-lg: calc(16px * var(--ui-scale)); --fs-xl: calc(21px * var(--ui-scale));
   /* 글자 굵기는 네 단계: 본문 · 이름 · 강조(선택·칩·버튼) · 제목 */
   --fw-normal: 400; --fw-medium: 500; --fw-strong: 600; --fw-title: 650;
@@ -173,6 +178,7 @@
   --t-page-fs: var(--fs-xl); --t-page-fw: var(--fw-title); --t-page-c: var(--text);      /* 화면 제목: 노트 · 보고서 · 화면 맨 위 */
   --t-sec-fs: var(--fs-lg); --t-sec-fw: var(--fw-title); --t-sec-c: var(--text);        /* 절 제목: 가운데 화면의 절 */
   --t-side-fs: var(--fs-sm); --t-side-fw: var(--fw-strong); --t-side-c: var(--text);    /* 칸 절 제목: 사이드바 · 패널 · 카드의 절 */
+  --t-list-fs: var(--fs-sm); --t-list-fw: var(--fw-medium); --t-list-c: var(--text-3);  /* 왼쪽 목록의 묶음 이름 (12/29): 고른 줄이 먼저 보이게 옅게 */
   --t-group-fs: var(--fs-xs); --t-group-fw: var(--fw-strong); --t-group-c: var(--text-2); /* 묶음 이름: 목록 안의 묶음 머리 */
   --t-body-fs: var(--fs-md); --t-body-fw: var(--fw-normal); --t-body-c: var(--text);    /* 본문: 글 · 표 · 목록 줄 */
   --t-meta-fs: var(--fs-xs); --t-meta-fw: var(--fw-normal); --t-meta-c: var(--text-3);  /* 보조 글: 시각 · 설명 · 힌트 */
@@ -275,6 +281,7 @@
     --fs-lg: calc(18px * var(--ui-scale)); --fs-xl: calc(24px * var(--ui-scale));
     --input-h-sm: calc(36px * var(--ui-scale) * var(--part-h)); --input-h: calc(44px * var(--ui-scale) * var(--part-h));
     --input-h-lg: calc(48px * var(--ui-scale) * var(--part-h)); --input-h-xl: calc(48px * var(--ui-scale) * var(--part-h));
+    --side-head-fs: calc(17px * var(--ui-scale));
     --head-h: 52px; --tag-h: 24px; --card-pad-x: 14px; --card-pad-y: 12px;
   }
 }

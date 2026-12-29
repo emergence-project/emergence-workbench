@@ -141,7 +141,8 @@ body.picking-in-room .picking { user-select: text; }
 .ac-card > .kcard-top > .kcard-label:has(> .ac-q-title) { flex: 0 1 auto; min-width: 0; white-space: normal; }
 .ac-card > .kcard-top:has(.ac-q-title) > :is(.kcard-turn, .kcard-act) { min-height: var(--card-row-h); }
 .ac-card > .kcard-top:has(.ac-q-title) > .ac-kind { margin-top: calc((var(--card-row-h) - var(--tag-h)) / 2); }
-.ac-card .ac-src { color: var(--text-3); }
+/* 도구 이름이 길어도 묻는 말을 밀어내지 않는다 (12/29): 온 이름은 내용 상자와 title에 있다 */
+.ac-card .ac-src { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
 .ac-why { font-size: var(--fs-sm); }
 .ac-well { min-width: 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); }
 .ac-diff-part > .fbp-compose-wrap { padding: var(--sp-1); background: var(--bg-side); }
@@ -406,10 +407,13 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 
 /* 사이드바 목록: 이름과 상태 점, 아래 줄에 상태 · 바뀐 파일 · 시각 */
 /* 절 머리(워크벤치 전체 · 프로젝트 · 지식)는 위에 선을 긋고 진하고 굵게: 줄 아래 상태 글(옅고 작음)과 갈린다 (11/19 피드백) */
-.ac-line { flex-direction: column; align-items: stretch; gap: 1px; height: auto; padding-top: var(--sp-1); padding-bottom: var(--sp-1); }
-.ac-line-top { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.ac-line { padding-top: 6px; padding-bottom: 6px; }
+/* 표지는 두 줄의 가운데, 글은 두 줄: 제목 … 시각 / 설명 … +n −n · 링크 (12/29 사용자 결정) */
+.ac-line-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ac-line-top { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
+.ac-line-time { flex: none; min-width: 26px; text-align: right; font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); }
 .ac-line .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ac-line-meta { font-size: var(--fs-2xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.ac-line-meta { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .ac-list .empty { padding: var(--sp-2); }
 .ac-line-dot { flex: none; width: 10px; display: inline-flex; justify-content: center; }
 .ac-line-dot .g-name { display: none; }
@@ -424,11 +428,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-line-mark .ac-line-dot { position: absolute; right: -3px; bottom: -3px; width: auto; line-height: 0; }
 .ac-line-mark .ac-line-dot :is(.g, .turn-dot) { margin: 0; box-shadow: 0 0 0 2px var(--ac-ring); }
 .ac-line-mark .ac-line-dot .ac-state.error-text::before { box-shadow: 0 0 0 2px var(--ac-ring); }
-.ac-line-meta { padding-left: calc(18px + var(--sp-2)); }
-/* 보관한 대화의 결과 요약 첫 줄 (11/16 정리 · 압축) */
-.ac-line-sum { font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(18px + var(--sp-2)); }
-/* 사용자 차례인 대화가 기다리는 카드의 첫 줄 (11/30 화면 결정 5 C): 상태 이름은 위 줄, 무엇을 해야 하는지는 이 옅은 한 줄 */
-.ac-line-wait { font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(18px + var(--sp-2)); }
+.ac-line-meta { padding-left: calc(var(--side-ico) + var(--sp-2)); }
+.ac-line .ac-line-meta { display: flex; gap: var(--sp-2); padding-left: 0; }
+/* 상태 글의 자리에 오는 글: 기다리는 것 · 찾은 줄 · 보관한 결과의 첫 줄 (12/29 사용자 결정: 대화 줄은 제목과 그 아래 한 줄) */
+.ac-line-sum { color: var(--text-2); }
 
 /* 상단바 패널: 머리에 대화 고르기 · 새 대화 · 넓게 보기 */
 .ac-panel { min-width: 0; }
@@ -491,6 +494,9 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-group-name .n { color: var(--text-3); font-size: var(--fs-xs); font-weight: var(--fw-normal); }
 .ac-group-name .tree-chev { width: auto; height: auto; }
 .ac-group-h.open .tree-chev span { transform: rotate(90deg); }
+/* 왼쪽 목록의 상태 묶음: 다른 왼쪽 목록의 묶음 이름(SideLabel)과 같은 글자 (12/29) */
+.side .ac-group-name { min-height: var(--side-row-h); padding: 0 var(--sp-2) 0 6px; font-size: var(--t-list-fs); font-weight: var(--t-list-fw); color: var(--t-list-c); }
+.side .ac-group { margin-top: var(--sp-3); }
 /* 프로젝트 묶음은 굵은 이름과 묶음 사이 여백만으로 가른다 (10/31 시안 2절: 띠 · 선 · 색 없이) */
 .ac-group + .ac-group { margin-top: var(--sp-2); }
 
@@ -499,23 +505,23 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-line-wrap { position: relative; }
 .ac-line-wrap:is(:hover, :focus-within) .hover-actions { opacity: 1; }
 .ac-line-actions { position: absolute; top: 2px; right: var(--sp-1); display: flex; gap: 2px; }
-.ac-line-wrap:is(:hover, :focus-within) .ac-line .label { padding-right: 48px; }
-@media (hover: none) { .ac-line-wrap .ac-line .label { padding-right: 48px; } }
+/* 연필은 시각의 자리에 온다: 가리키는 동안 시각을 비우고, 가리킬 수 없는 화면에서는 연필의 폭을 비운다 */
+.ac-line-wrap:has(.ac-line-actions):is(:hover, :focus-within) .ac-line-time { visibility: hidden; }
+@media (hover: none) { .ac-line-wrap:has(.ac-line-actions) .ac-line-top { padding-right: 28px; } .ac-line-wrap:has(.ac-line-actions) .ac-line-time { visibility: visible; } }
 .ac-line .label.hide { visibility: hidden; }
-/* 줄이 맡은 명세나 PR (명세 133): 상태 · 시각 줄의 오른쪽 끝. 위 줄 오른쪽은 연필 자리다 */
-.ac-line-link { position: absolute; right: var(--sp-2); top: calc(var(--sp-1) + 22px); }
-/* 링크의 자리: 폭을 수로 정하지 않고, 보이지 않는 같은 글(.ac-line-room)이 링크만큼 비운다 (specLink.tsx LineMeta). 둘의 글자 크기는 같아야 한다 */
-.ac-line-meta.with-link { display: flex; gap: var(--sp-2); }
-/* 좁으면 시각이 먼저 줄고, 그다음 상태가 말줄임된다. 고친 줄 수는 줄지 않는다 */
-.ac-line-words { display: flex; align-items: baseline; flex: 1; min-width: 0; overflow: hidden; white-space: pre; }
-.ac-line-words > * { flex: none; }
-.ac-line-words > :is(.ac-line-state, .ac-line-time) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ac-line-words > .ac-line-time { flex: 1 1 0; }
+/* 줄이 맡은 명세나 PR (명세 133): 아래 줄의 오른쪽 끝, +n −n 다음. 위 줄 오른쪽은 시각과 연필 자리다 */
+.ac-line-link { position: absolute; right: var(--sp-2); bottom: 6px; }
+/* 링크의 자리: 폭을 수로 정하지 않고, 보이지 않는 같은 글(.ac-line-room)이 링크만큼 비운다 (specLink.tsx LineBody). 둘의 글자 크기는 같아야 한다 */
+/* 좁으면 설명이 말줄임된다. 고친 줄 수는 줄지 않는다 */
+.ac-line-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-line-meta > .ac-delta { flex: none; }
+/* 설명이 없는 줄도 두 줄의 높이를 지킨다: 아래 줄의 링크가 제목 줄로 올라오지 않게 */
+.ac-line-words:empty::before { content: '\200b'; }
 .ac-line-room { flex: none; height: 0; visibility: hidden; font-size: var(--fs-xs); font-weight: var(--fw-medium); }
 /* 이름은 「PR #1234」가 다 보이는 폭까지만: 상태와 고친 줄 수가 먼저 보이게. 전체 이름은 툴팁에 있다 */
 :is(.ac-line-link, .ac-line-room) .ac-link-name { display: inline-block; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .ac-title-link { flex: none; }
-.ac-line-edit { position: absolute; top: 2px; left: calc(var(--sp-2) + 10px + var(--sp-2)); right: var(--sp-1); width: auto; font-size: var(--fs-sm); font-weight: var(--fw-normal); }
+.ac-line-edit { position: absolute; top: 2px; left: calc(var(--sp-2) * 2 + var(--side-ico) - var(--sp-1)); right: var(--sp-1); width: auto; font-size: var(--fs-sm); font-weight: var(--fw-normal); }
 
 /* 「이 대화」 칸 (10/28 20:10, 시안 1절): 맥락 창 막대와 기본 정보 */
 .ac-meter { height: 6px; border-radius: var(--r-pill); background: var(--bg-sunken); overflow: hidden; }
@@ -712,6 +718,9 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-opinion { margin-top: var(--sp-2); }
 .ac-guide-diff { display: grid; gap: var(--sp-2); max-height: calc(14 * 1.55em); overflow: auto; font-size: var(--fs-sm); }
 .ac-guide-line { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-guide-safety { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ac-guide-safety b { font-weight: var(--fw-medium); }
+.ac-guide-safety ul { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); }
 .ac-guide-hint { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }
 /* 확정 카드 (명세 95, AgentConfirmCard.tsx): 저장소 · 브랜치 · PR 제목 줄 아래 설명 항목과 근거 커밋 */
 .ac-confirm-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { changedPlaces, coAuthors, fileChange, fileHistory, fileVersions, isAgent, lastChange } from './fileHistory.js'
+import { changedPlaces, coAuthors, fileChange, fileHistory, fileVersions, isAgent, lastChange, noteLastChange } from './fileHistory.js'
 
 let dir: string
 const g = (name: string, email: string, ...args: string[]) => execFileSync('git', ['-c', `user.name=${name}`, '-c', `user.email=${email}`, '-c', 'commit.gpgsign=false', ...args], { cwd: dir, encoding: 'utf8' })
@@ -89,6 +89,20 @@ describe('문서 정보 칸 「고친 때」 (11/30 8e)', () => {
     // 새 파일: 커밋은 없고 커밋하지 않은 고침만
     fs.writeFileSync(path.join(dir, 'workbench/new.md'), '새 글\n')
     expect(await lastChange(dir, 'workbench/new.md')).toEqual({ commit: null, uncommitted: true })
+  })
+  it('노트의 「쓴 이」: 고친 모두를 먼저 쓴 이부터 한 번씩, 옮기기 전의 이력까지 (명세 156)', async () => {
+    const CLAUDE: [string, string] = ['Claude', 'claude@agents.emergence-workbench']
+    const text = '# 제목\n\n하나\n\n둘\n\n셋\n'
+    save('workbench/notes/a/note.md', text, '처음 씀', CLAUDE)
+    fs.mkdirSync(path.join(dir, 'workbench/topics/t'), { recursive: true })
+    fs.renameSync(path.join(dir, 'workbench/notes/a'), path.join(dir, 'workbench/topics/t/a'))
+    save('workbench/topics/t/a/note.md', `${text}\n넷\n`, '옮기고 고침')
+    save('workbench/topics/t/a/note.md', `${text}\n다섯\n`, '또 고침', CLAUDE)
+    const last = await noteLastChange(dir, 'workbench/topics/t/a/note.md')
+    expect(last.writers).toEqual([{ name: 'Claude', agent: true }, { name: '홍길동', agent: false }])
+    expect(last.commit?.authors).toEqual([{ name: 'Claude', agent: true }])
+    fs.writeFileSync(path.join(dir, 'workbench/new.md'), '새 글\n')
+    expect(await noteLastChange(dir, 'workbench/new.md')).toEqual({ commit: null, uncommitted: true })
   })
 })
 

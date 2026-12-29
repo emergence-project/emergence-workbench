@@ -25,7 +25,6 @@ import { askConfirm } from './askText'
 import { useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
 import { NoLibraryActions } from './LibraryLink'
-import { SideTabs } from './SectionToc'
 import { draftMap, markTyped } from './unsent'
 import { InfoOrAgent } from './AgentSide'
 import { openRight } from './noteScreen'
@@ -36,6 +35,7 @@ import { canEditSource, FigureSourceEdit, NewTikzFigure } from './FigureSourceEd
 import { FigureImportDialog, FigureOutputCard, matchFigureOutput, useAskingImport, useFigureOutputs } from './FigureOutputs'
 import type { FigureOutput } from './api'
 import { Banner } from './parts/Banner'
+import { LibrarySide, type LibraryRow } from './LibrarySide'
 
 /**
  * 그림 라이브러리 (10/4 19:10 피드백 "반복해서 쓰는 그림을 공용 자산으로"). 12/9 사용자 결정: 화면 이름은 「작업물」(레일 · 사이드바 · 머리줄), 주소 · 저장 위치는 그대로.
@@ -99,27 +99,14 @@ export function FiguresSide({ filter, list }: { filter?: string; list: boolean }
   const data = useFigureList()
   const figs = data?.figures ?? []
   const outs = useFigureOutputs().data?.outputs ?? []
-  const nav = (id: string, label: string, n: number, title?: string, ui = label) => (
-    <button key={id} className={`nav${filter === id ? ' on' : ''}`} data-ui="그림 거르기" data-ui-item={ui} title={title}
-      onClick={() => go({ page: 'figures', filter: id })}>
-      <span className="label">{label}</span>{data && <span className="meta">{n}</span>}
-    </button>
-  )
+  const row = (id: string, label: string, n: number, title?: string, ui = label): LibraryRow => ({ key: id, label, n: data ? n : undefined, on: filter === id, title, ui: '그림 거르기', item: ui, go: () => go({ page: 'figures', filter: id }) })
   return (
-    <SideTabs label={t('작업물', 'Outputs')}>
-    <div className="set-side fg-side" data-ui="그림 목록 거르기">
-      <div className="side-quick" data-ui="빠른 이동">
-        <button className={`nav side-row${!list ? ' on' : ''}`} aria-current={!list ? 'page' : undefined} data-ui="작업물 라이브러리 줄" title={t('최근 더한 그림 · 점검 · 통계', 'Recently added figures · Checks · Stats')} onClick={() => go({ page: 'figures' })}>
-          <span className="q-ico" aria-hidden>{Icon.outputs}</span><span className="label">{t('작업물 라이브러리', 'Output library')}</span></button>
-        <button className={`nav side-row${list && !filter ? ' on' : ''}`} aria-current={list && !filter ? 'page' : undefined} data-ui="목록 줄" title={t('모든 그림과 프로젝트의 그림 형식 작업물 (카드 · 표)', 'All figures and figure-format project outputs (cards · table)')} onClick={() => go({ page: 'figures', list: true })}>
-          <span className="q-ico" aria-hidden>{Icon.list}</span><span className="label">{t('목록', 'List')}</span>{data && <span className="meta">{figs.length + outs.length}</span>}</button>
-      </div>
-      {FILTERS.filter((f) => f.side).map((f) => nav(f.id, f.label, figs.filter(f.test).length, undefined, f.ko))}
-      <LibrarySubjectSide kind="figures" filter={filter} />
-      {data && data.projects.length > 0 && <div className="side-label">{t('프로젝트별', 'By project')}</div>}
-      {data?.projects.map((p) => nav(`project:${p.id}`, p.title, figs.filter((f) => f.scope === p.id).length + outs.filter((o) => o.rid === p.id).length, p.id))}
-    </div>
-    </SideTabs>
+    <LibrarySide title={t('작업물', 'Outputs')} ui="그림 목록 거르기"
+      home={{ key: 'home', icon: Icon.outputs, label: t('작업물 라이브러리', 'Output library'), on: !list, ui: '작업물 라이브러리 줄', title: t('최근 더한 그림 · 점검 · 통계', 'Recently added figures · Checks · Stats'), go: () => go({ page: 'figures' }) }}
+      list={{ key: 'list', label: t('목록', 'List'), n: data ? figs.length + outs.length : undefined, on: list && !filter, ui: '목록 줄', title: t('모든 그림과 프로젝트의 그림 형식 작업물 (카드 · 표)', 'All figures and figure-format project outputs (cards · table)'), go: () => go({ page: 'figures', list: true }) }}
+      kinds={FILTERS.filter((f) => f.side).map((f) => row(f.id, f.label, figs.filter(f.test).length, undefined, f.ko))}
+      subjects={<LibrarySubjectSide kind="figures" filter={filter} />}
+      projects={data?.projects.map((p) => row(`project:${p.id}`, p.title, figs.filter((f) => f.scope === p.id).length + outs.filter((o) => o.rid === p.id).length, p.id))} />
   )
 }
 

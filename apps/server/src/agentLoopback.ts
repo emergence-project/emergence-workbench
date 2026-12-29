@@ -73,7 +73,7 @@ export function appCallOf(ctx: Pick<PolicyCtx, 'rid' | 'scope' | 'repo' | 'sandb
 }
 
 /** 이미 사용자에게 남는 물음인가: 중앙의 chat_answer 거르기와 같은 함수(critical.ts criticalCard)로 본다. 비밀 카드는 요약에서 비밀이 잘려도 사용자 몫이다 */
-const userOnly = (ctx: Pick<PolicyCtx, 'rid'>, v: Extract<Verdict, { kind: 'ask' }>): boolean =>
+export const userOnly = (ctx: Pick<PolicyCtx, 'rid'>, v: Extract<Verdict, { kind: 'ask' }>): boolean =>
   v.key.startsWith('secret:') || !!criticalCard({ tool: 'Bash', summary: v.summary, does: v.does, critical: v.critical }, ctx.rid)
 
 const WHY: Record<AppCall, [string, string]> = {

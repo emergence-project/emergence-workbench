@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../api'
 import { eventLink } from '../api/events'
 import { chatTitles } from '../AgentChats'
+import { PhoneNewScreen } from '../AppUpdate'
 import { t } from '../i18n'
 import { Icon } from '../icons'
 import { NoticeBanners } from '../NoticeBanners'
@@ -63,6 +64,7 @@ export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight,
       {!root && <IconButton data-ui="뒤로" aria-label={t('뒤로', 'Back')} onClick={() => goBack(route)}>{Icon.back}</IconButton>}
       <b className="ph-bar-name" data-ui="위치 표시" title={name} {...heads}>{name}</b>
       <ServerLink />
+      {root && <PhoneNewScreen />}
       {root ? <>
         {search}
         <IconButton data-ui="새로 만들기" aria-label={t('새로 만들기', 'Create')} onClick={() => setOpen('make')}>{Icon.plus}</IconButton>

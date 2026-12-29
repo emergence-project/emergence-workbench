@@ -7,6 +7,7 @@ import { ChatOutputs } from './OutputChatCards'
 import { HostWho, type hostWhoAt } from './CentralRoom'
 import { CopyButton } from './AgentChatParts'
 import { resultLine, resultTip } from './AgentChatItems'
+import { ScreenCard } from './AgentScreenCard'
 import { TurnThread } from './AgentTurnEdits'
 
 export function AnswerView({ chat, b, who, onChanges }: { chat: Chat; b: Extract<Block, { kind: 'answer' }>; who?: ReturnType<typeof hostWhoAt>; onChanges?(): void }) {
@@ -14,7 +15,7 @@ export function AnswerView({ chat, b, who, onChanges }: { chat: Chat; b: Extract
   return (
     <li className="ac-answer" data-ui="에이전트 답" data-at={b.item.at} title={new Date(b.item.at).toLocaleString()}>
       {who && <HostWho votes={who} />}
-      <div className="ac-bubble"><MemoText text={text} /><Mockups text={text} chat={chat.id} /><ChatOutputs chat={chat} at={b.item} /></div>
+      <div className="ac-bubble"><MemoText text={text} /><Mockups text={text} chat={chat.id} />{b.screens?.map((s) => <ScreenCard key={s.id} chat={chat.id} it={s} />)}<ChatOutputs chat={chat} at={b.item} /></div>
       <TurnThread chat={chat} work={b} onChanges={onChanges} info={<>
         <CopyButton text={text} labeled />
         {b.result && <span className="ac-answer-end" data-ui="차례 끝" title={resultTip(b.result)}>{resultLine(b.result, true)}</span>}

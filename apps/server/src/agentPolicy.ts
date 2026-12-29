@@ -21,6 +21,7 @@ import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js
 import { commandCritical, lineCritical } from './critical.js'
 import { siteClosed, type NetCtx } from './envNet.js'
 import { boxedBash, LOCAL_HOST, nearHost, neverVerdict, ownComputer, ownComputerDenied, SANDBOX_NET_TOOL } from './agentSandbox.js'
+import { settingsAsk } from './agentSettingsPlace.js'
 import { withRealPlaces } from './agentTemp.js'
 import { appTreeDenied, centralDenied, centralNoWrites } from './centralGuide.js'
 import { exists, isInside } from './fsutil.js'
@@ -332,7 +333,7 @@ function judgeNet(ctx: PolicyCtx, raw: string): Verdict {
 /** 옛 도구 이름은 먼저 지금 이름으로 바꾼다 (12/27): 아래 판정은 지금 이름만 안다. 바꾸지 않으면 옛 이름의 노트 고치기가 범위 · 잡은 파일 판정을 지나친다 */
 export function judge(ctx: PolicyCtx, called: string, input: Record<string, unknown>): Verdict {
   const tool = currentTool(called)
-  return withRealPlaces(() => { const v = judgeTool(ctx, tool, input); return tool === 'Bash' ? unreadUserOnly(ctx, str(input.command), v) : v })
+  return withRealPlaces(() => { const v = judgeTool(ctx, tool, input); return tool === 'Bash' ? settingsAsk(ctx, str(input.command), unreadUserOnly(ctx, str(input.command), v)) : v })
 }
 function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>): Verdict {
   if (FREE_TOOLS.has(tool)) return { kind: 'allow' }

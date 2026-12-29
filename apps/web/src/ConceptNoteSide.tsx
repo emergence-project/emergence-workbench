@@ -4,7 +4,7 @@ import { NoteCites, citeLines, revealCite, type CiteItem } from './NoteCites'
 import { api, conceptsApi, type ConceptMd, type ConceptRow, type ConceptSources, type ConceptUse, type LibraryInfo } from './api'
 import { go } from './router'
 import { setInfoEditing, setRightSlot, useInfoEditing, useInfoToolsOwner } from './noteScreen'
-import { BasicInfo, InfoEditButton, InfoFacts, useLastChange } from './DocInfo'
+import { BasicInfo, InfoEditButton, InfoFacts, useLastChange, writersText } from './DocInfo'
 import { InfoViews } from './InfoViews'
 import { LinkPane, linkPaneCount, type NoteLink, type ProjectUse } from './LinkPane'
 import { conceptLink } from './noteLinkState'
@@ -17,6 +17,7 @@ import { changedLink, NoteHistorySide, useNoteHistory } from './NoteHistory'
 import { LIBRARY_RID } from '@rw/core'
 import type { DocReviewChoice } from './api'
 import { ReviewState, useSummaryField } from './noteInfoParts'
+import { ScopePick, scopeName } from './ScopePick'
 
 import { Button, IconButton, TextButton } from './parts/Button'
 
@@ -26,10 +27,12 @@ export const conceptFile = (id: string) => `concepts/${id}.md`
 /**
  * 개념노트의 문서 정보 (10/4 18:09 "미완성 태그와 문서 정보 등은 우측 사이드바로 모으자", 11/30 「화면 결정 모음」 8f 문서 정보 칸 한 양식).
  * 맨 위 공통 절 「기본정보」(DocInfo.tsx): 종류 · 상태(확인함과 날짜 · 미완성과 그 까닭 · 잠김) · 파일 · 고친 때. 이름은 본문 맨 위 큰 제목이라 숨긴다. 요약 칸은 프로젝트 노트와 같다(명세 70 ④, 머리말 summary).
- * 그 아래 개념노트만의 절 「개념노트」(한 줄 값이라 접지 않는 InfoFacts): 분류 · 다른 이름 · 공부. 목록 절(가리키는 개념 · 노트 없는 링크 …)은 ConceptSidePanel.
+ * 그 아래 개념노트만의 절 「개념노트」(한 줄 값이라 접지 않는 InfoFacts): 지식 종류 · 분류 · 다른 이름 · 공부. 목록 절(가리키는 개념 · 노트 없는 링크 …)은 ConceptSidePanel.
  * 평소에는 값만, 머리줄 연필을 켜면 확인 고르기 · 잠그기 · 분류 고르기가 열린다(11/30: 늘 바로 고치던 분류도 연필 뒤로, 요구 19)
  */
 export interface DocState {
+  /** 지식 종류를 프로젝트 공통지식으로 (명세 165) */
+  onShared(shared: boolean): void
   onSubjects(ids: string[]): Promise<void>; note: ConceptMd; busy: boolean; onReview(c: DocReviewChoice): void; onLock(on: boolean): void
   /** 적은 요약 (노트 문서 경로가 읽은 머리말 summary) */
   summary?: string
@@ -44,6 +47,14 @@ export function ConceptDocInfo({ id, doc }: { id: string; doc: DocState }) {
   useEffect(() => () => setInfoEditing(false), [])
   // 고친 때: 노트 파일이 바뀔 때(hash) 다시 읽는다
   const last = useLastChange(`${id}|${note.hash}`, () => conceptsApi.lastChange(id))
+  // 공통지식을 쓰는 프로젝트의 수: 하나뿐이면 옅게 알린다 (명세 165)
+  const shared = m.scope === 'shared', [users, setUsers] = useState<number>()
+  useEffect(() => {
+    if (!shared) return
+    let live = true
+    conceptsApi.usage(id).then((u) => { if (live) setUsers(u.length) }).catch(() => { if (live) setUsers(undefined) })
+    return () => { live = false }
+  }, [id, shared])
   // 요약 · 확인 상태 · 잠금은 프로젝트 노트와 같은 부품 (명세 70 ④, noteInfoParts.tsx)
   const sum = useSummaryField({ doc: id, written: doc.summary ?? '', placeholder: t('여러 줄로 적고 "- "로 목록을 만듭니다.', 'Write several lines. Start a line with "- " for a list.'), save: doc.onSummary })
   if (history.on) return <NoteHistorySide key={id} rid={LIBRARY_RID} file={conceptFile(id)} />
@@ -64,10 +75,13 @@ export function ConceptDocInfo({ id, doc }: { id: string; doc: DocState }) {
         summary={sum.field}
         wide={[...(editing ? ['state' as const] : []), ...(sum.open ? ['summary' as const] : [])]}
         file={<code title={`shared-library/concepts/${id}.md`}>{id.split('/').pop()}.md</code>}
+        writers={writersText(last)}
         changed={changedLink(last)}
       />
       {/* 개념노트만의 한 줄 값 (접지 않음, 8d). 분류는 연필을 켜면 고르기 (11/30: 늘 바로 고치던 분류도 연필 뒤로) */}
-      <InfoFacts label={t('개념노트', 'Concept note')} ui="개념노트 절" wide={editing ? ['분류'] : []} rows={[
+      <InfoFacts label={t('개념노트', 'Concept note')} ui="개념노트 절" wide={editing ? ['지식 종류', '분류'] : []} rows={[
+        ['지식 종류', t('지식 종류', 'Kind'), <>{editing ? <ScopePick shared={shared} disabled={busy} onChange={doc.onShared} /> : scopeName(shared)}
+          {shared && users === 1 && <div className="muted">{t('쓰는 프로젝트가 하나뿐입니다', 'Only one project uses this')}</div>}</>],
         ['분류', t('분류', 'Subject'), (subjects || error) && <>{subjects}{error && <p className="error">{error}</p>}</>],
         ['다른 이름', t('다른 이름', 'Aliases'), m.aliases.length > 0 && m.aliases.join(', ')],
         ['공부', t('공부', 'Study'), m.study && <span title={m.study}>{t('Study에서 옮김', 'Moved from Study')}</span>],

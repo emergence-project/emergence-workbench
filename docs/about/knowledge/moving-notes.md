@@ -13,8 +13,13 @@ summary:
   ko: 노트의 ⋯에서 「옮기기…」를 누르면 받는 곳을 고르는 창이 열립니다. 창은 고칠 링크 · 함께 옮기는 것 · 끊기는 링크를 먼저 보이고, 옮긴 뒤 알림에서 되돌립니다. 프로젝트 노트의 제목을 바꿀 때도 링크를 함께 고칩니다.
   en: "\"Move…\" in the ⋯ menu of a note opens a dialog to pick a place. It first shows the links it will change, what moves with the note and the links that break; the notice offers Undo. Renaming a project note updates its links too."
 code:
+  - apps/web/src/CanonDialog.tsx
+  - apps/server/src/canon.ts
   - apps/web/src/MoveNote.tsx
+  - apps/web/src/MoveTopic.tsx
+  - apps/server/src/topicMove.ts
   - apps/server/src/noteMove.ts
+  - apps/server/src/noteToDoc.ts
   - apps/server/src/noteMoveFiles.ts
   - apps/server/src/noteMovePictures.ts
   - apps/server/src/noteTitleLinks.ts
@@ -29,7 +34,10 @@ code:
 <!-- ko -->
 - 개념노트와 프로젝트의 Markdown 노트는 머리줄 ⋯의 「옮기기…」로 옮깁니다. 앱은 고치던 글을 먼저 저장합니다.
 - 창의 맨 위는 「지금 → 옮긴 뒤」입니다. 어디에 있는 개념노트나 연구노트가 어디의 무엇이 되는지 보입니다.
-- 창의 왼쪽에서 받는 곳을 고릅니다. 프로젝트 노트를 옮길 때는 지식 라이브러리가, 개념노트를 옮길 때는 프로젝트가 먼저 나옵니다. 프로젝트 아래에 주제가, 지식 라이브러리 아래에 분류가 있습니다. 이름으로 찾을 수 있습니다.
+- 창의 왼쪽에서 받는 곳을 고릅니다. 프로젝트 노트를 옮길 때는 이 프로젝트의 작업과 지식 라이브러리가, 개념노트를 옮길 때는 프로젝트가 먼저 나옵니다. 프로젝트 아래에 주제가, 지식 라이브러리 아래에 분류가 있습니다. 이름으로 찾을 수 있습니다.
+  - 작업을 고르면 노트가 그 작업의 「읽을 글」에 놓이고 주제에서 빠집니다(12/29, 명세 156). 작업은 다섯 개까지 보이고, 나머지와 닫은 작업은 이름으로 찾습니다. 작업 노트를 주제로 옮기면 「나온 작업」이 남습니다. 「주제 없음」이나 다른 프로젝트 · 라이브러리로 옮기면 작업에서 떨어집니다. 노트를 작업에 딸리게 하는 것은 사용자만 합니다.
+  - 「운영 문서」의 폴더를 고르면 노트가 그 프로젝트의 [운영 문서](#/about/project/rules)가 됩니다(12/29, 명세 158). 창은 없어지는 확인(✓)과 「나온 작업」, 끊기는 링크, 휴지통에 남는 그림을 먼저 보입니다. 이 노트로 가던 링크는 고치지 않습니다. 닫지 않은 기록이 있으면 옮기지 않습니다. 남은 노트 폴더는 휴지통에 15일 둡니다. 이 일은 사용자만 합니다.
+- 정본이 아닌 프로젝트 Markdown 노트의 ⋯에는 「정본으로 옮기기…」도 있습니다(명세 156). 받을 주제를 고르면 옮기면서 「확인함」을 함께 적습니다. 알림에서 되돌립니다. 「옮기기…」로 주제에 옮긴 노트는 확인 전입니다.
 - 창의 오른쪽은 옮기기 전에 바뀌는 것을 보입니다: 링크를 고칠 노트, 함께 옮기는 그림과 기록, 끊기는 링크와 그 까닭.
 - 개념노트를 프로젝트로 옮기면 연구노트가 되고, 프로젝트 노트를 라이브러리로 옮기면 개념노트가 됩니다.
 - 링크의 보이는 글은 그대로이고 가리키는 곳만 바뀝니다. 같은 프로젝트의 노트끼리는 `[[이름]]`으로, 다른 프로젝트나 라이브러리에서 프로젝트 노트로는 앱 주소로 잇습니다.
@@ -52,6 +60,13 @@ code:
   - 대화에 옛 제목과 새 제목, 링크를 고친 노트가 한 줄로 남습니다. 사용자는 그 줄에서 되돌립니다.
   - 잠긴 노트, LaTeX 노트, 다른 노트의 제목이나 폴더 이름과 같은 제목이면 바꾸지 않습니다. 잠긴 노트의 링크가 끊기면 먼저 알리고, 사용자가 그래도 좋다고 하면 바꿉니다.
   - 개념노트의 제목은 라이브러리의 대화가 `concept_edit`로 바꿉니다. 옛 제목이 다른 이름으로 남고, 이 줄은 남지 않습니다.
+- 주제 화면의 「주제 옮기기」(→)는 주제와 그 노트를 통째로 다른 프로젝트로 옮깁니다. 창은 노트 옮기기와 같은 모양입니다.
+  - 프로젝트를 고르면 새 주제가 됩니다. 이름, 설명, 카드, 즐겨찾기와 주제에 단 기록도 함께 갑니다. 프로젝트 아래의 「…에 합치기」를 고르면 노트와 기록만 그 주제에 들어가고, 옮기는 주제의 이름, 설명, 카드는 없어집니다.
+  - 이 주제가 주 주제인 노트가 함께 갑니다. 주 주제가 다른 노트와 이 주제의 작업은 원래 프로젝트에 남고, 창이 그 수와 이름을 보입니다.
+  - 함께 옮기는 노트끼리의 `[[이름]]`은 그대로입니다. 나머지 링크, 그림, 기록은 노트 하나를 옮길 때와 같습니다.
+  - 옮길 수 없는 노트가 하나라도 있으면 하나도 옮기지 않습니다. 창이 「먼저 풀어야 할 노트」와 까닭을 보입니다.
+  - 「되돌리기」 한 번이면 주제와 노트가 모두 돌아갑니다. 그 뒤에 옮긴 노트나 두 프로젝트의 주제 목록이 바뀌었으면 되돌리지 않고 바뀐 것을 알립니다.
+  - 에이전트에게는 이 도구가 없습니다.
 - 읽지 못한 프로젝트가 있으면 그 프로젝트의 링크는 확인하지 못했다고 알립니다.
 ### 목적
 - 노트를 손으로 옮기면 그 노트로 가던 링크와 그림이 끊기고, 어디가 끊겼는지 하나씩 찾아야 합니다.
@@ -63,17 +78,22 @@ code:
 - 사용자는 옮긴 노트를 「되돌리기」로 원래 자리로 돌린다.
 ### 범위 밖
 - LaTeX 노트는 옮기지 않습니다.
+- 원고의 장을 묶은 옛 주제는 옮기지 않습니다. 작업은 다른 프로젝트로 옮기지 않습니다.
 ### 중단 조건
 - 사용자가 노트를 옮기지 않고 링크로만 잇는 편이 낫다고 판단할 때.
 ### 지킬 것
 - 잠긴 노트는 옮기지 않고, 잠긴 노트의 글은 고치지 않습니다. 끊기는 링크로 알립니다.
-- 메인 노트와 검토하지 않은 에이전트 고침이 있는 노트는 옮기지 않습니다.
+- 메인 노트, 프로젝트 설명이 가리키는 노트, 검토하지 않은 에이전트 고침이 있는 노트는 옮기지 않습니다.
 - 받는 곳에 같은 이름의 노트나 이름이 같은 다른 그림이 있으면 옮기지 않고 까닭을 알립니다.
 - 창을 연 뒤 관계된 노트가 바뀌었으면 아무것도 옮기지 않고 바뀌는 것을 다시 보입니다.
 - 도중에 실패하면 이미 바꾼 파일을 모두 되돌립니다.
 - 에이전트는 사용자가 대화에서 부탁한 노트만 옮기거나 제목을 바꿉니다. 노트를 지우는 도구는 없습니다.
 - 「읽기만」 대화는 노트를 옮기거나 제목을 바꾸지 못합니다. 대화는 고치지 않는 프로젝트에서 노트를 꺼내거나 그곳에 넣지 못합니다.
 ### 결정
+- **주제는 노트를 모두 옮길 수 있을 때만 통째로 옮긴다. 작업은 원래 프로젝트에 남긴다(시안 topic-move-a).** (2026-12-29)
+  - 까닭: 옮길 수 있는 노트만 옮기면 주제가 두 프로젝트로 갈린다. 작업의 계산 코드는 그 저장소에 있다.
+  - 다시 볼 때: 막힌 노트 때문에 주제를 옮기지 못한다는 말이나 작업도 함께 옮기고 싶다는 말이 나올 때.
+  - 출처: 사용자의 말 12/29 (앱 고치기 대화의 「추천대로 진행」)
 - **사용자가 부탁하면 에이전트가 카드 없이 노트를 옮기거나 제목을 바꾸고, 사용자는 대화에서 되돌린다.** (2026-12-28)
   - 까닭: 옮길 때마다 카드를 누르는 것보다 에이전트에게 맡기는 편이 편하다. 「에이전트가 파일관리 권한이 있는게 편할 것 같아.」 지우기는 넣지 않는다(11/20 사용자 결정).
   - 다시 볼 때: 부탁하지 않은 노트를 에이전트가 옮기거나 제목을 바꿨다는 말이 나올 때.
@@ -90,7 +110,10 @@ code:
 <!-- en -->
 - "Move…" in the ⋯ menu of the header row moves a concept note or a Markdown note of a project. The app saves your edits first.
 - The top of the dialog shows "Now → After the move": which concept note or research note in which place becomes what, and where.
-- Pick the place on the left of the dialog. The knowledge library comes first for a project note, and projects come first for a concept note. Topics are under each project and subjects are under the knowledge library. You can find one by name.
+- Pick the place on the left of the dialog. The tasks of this project and the knowledge library come first for a project note, and projects come first for a concept note. Topics are under each project and subjects are under the knowledge library. You can find one by name.
+  - Picking a task puts the note in the "Reading" of that task and removes it from its topics (12/29, spec 156). Up to five tasks show; find the rest and closed tasks by name. A task note moved to a topic keeps "From task". Moving it to "No topic", another project or the library takes it out of the task. Only the user puts a note in a task.
+  - Picking a folder under "Operating documents" turns the note into an [operating document](#/about/project/rules) of that project (12/29, spec 158). The dialog first shows what is lost (the review ✓ and "From task"), the links that break, and the figures left in the trash. Links to this note are not changed. A note with open records does not move. The rest of the note folder stays in the trash for 15 days. Only the user can do this.
+- The ⋯ menu of a project Markdown note that is not canonical also has "Move to canon…" (spec 156). It moves the note to the topic you pick and marks it as reviewed. The notice offers Undo. A note moved to a topic with "Move…" is not reviewed yet.
 - The right side shows what changes before the move: the notes whose links change, the figures and records that move with the note, and the links that break, with the reason.
 - A concept note moved to a project becomes a research note. A project note moved to the library becomes a concept note.
 - The shown text of a link stays; only its target changes. Notes of the same project link by `[[name]]`; from another project or the library, a link to a project note uses the app address.
@@ -113,6 +136,13 @@ code:
   - The conversation keeps one line with the old title, the new title and the notes whose links changed. The user undoes the rename there.
   - A locked note, a LaTeX note, or a note whose new title equals the title or folder name of another note is not changed. When links in a locked note would break, the agent tells you first and renames the note once you agree.
   - A conversation of the knowledge library renames a concept note with `concept_edit`. The old title stays as an alias, and this line does not appear.
+- "Move topic" (→) on the topic screen moves a topic with its notes to another project. The dialog looks like the one for a note.
+  - Pick a project, and the topic becomes a new topic there. Its name, description, card, star and the records on the topic go along. Pick "Merge into …" under a project, and only the notes and records go into that topic; the name, description and card of the moved topic are dropped.
+  - The notes whose main topic is this topic move. Notes with another main topic and the tasks of this topic stay in the original project, and the dialog shows their names and number.
+  - `[[name]]` links between the moved notes stay as they are. The other links, figures and records work as in the move of one note.
+  - If even one note cannot move, nothing moves. The dialog shows "Notes to clear first" with the reasons.
+  - One "Undo" puts the topic and all its notes back. If a moved note or the topic list of either project changed afterwards, nothing is undone and the app names what changed.
+  - Agents do not have this tool.
 - If a project cannot be read, the app says that links in that project were not checked.
 ### Purpose
 - Moving a note by hand breaks the links to it and its figures, and the user has to look for each broken place.
@@ -124,17 +154,22 @@ code:
 - The user puts a moved note back with "Undo".
 ### Out of scope
 - LaTeX notes are not moved.
+- An old topic that groups manuscript chapters is not moved. Tasks are not moved to another project.
 ### Stop when
 - The user decides that linking to a note is better than moving it.
 ### Keep
 - A locked note is not moved, and the text of a locked note is not changed. It shows as a link that breaks.
-- The main note and a note with agent edits to review are not moved.
+- The main note, a note that the project description links to, and a note with agent edits to review are not moved.
 - If the destination has a note with the same name, or a different figure with the same name, the note is not moved and the dialog says why.
 - If a related note changed after the dialog opened, nothing moves and the dialog shows the changes again.
 - If a move fails midway, every file it changed is put back.
 - An agent moves or renames only notes that the user asked for in the conversation. There is no tool that deletes a note.
 - A read-only conversation cannot move or rename notes. A conversation cannot take a note out of, or put one into, a project it does not change.
 ### Decisions
+- **A topic moves only when all its notes can move. Its tasks stay in the original project (mockup topic-move-a).** (2026-12-29)
+  - Why: moving only some of the notes would split the topic between two projects. The code of a task is in that repository.
+  - Revisit when: the user says that a blocked note keeps a topic from moving, or wants tasks to move too.
+  - Source: the user's words, 12/29 ("go with your recommendation" in the app conversation)
 - **When the user asks, an agent moves or renames a note without a card, and the user undoes it in the conversation.** (2026-12-28)
   - Why: leaving it to the agent is easier than pressing a card for each move. "It would be convenient if the agent had permission to manage files." Deleting is not included (user decision, 11/20).
   - Revisit when: the user says that an agent moved or renamed a note nobody asked it to change.

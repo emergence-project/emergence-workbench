@@ -21,10 +21,10 @@ import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
 import { claimSince, claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
 import { checkWait } from './feedbackWaits.js'
-import { currentPr, keepPr, resultNumber } from './feedbackResultPr.js'
+import { closedOwn, currentPr, dropPr, keepPr, ownPrOpen, resultNumber } from './feedbackResultPr.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
-import { noteError } from './appHistory.js'
+import { noteError, noteJobError } from './appHistory.js'
 import { MergeStuck, stillWanted } from './mergeStuck.js'
 import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
@@ -49,8 +49,6 @@ export class FeedbackChats extends FeedbackWaitChats {
   /** 새 PR을 올려도 앞 PR을 잊지 않는다: 처리 기록의 결과가 어느 PR인지 가린다 (feedbackResultPr.ts) */
   protected override beforePr(c: Stored, next: number): void { if (c.feedback) keepPr(c, next) }
 
-  /** 중앙이 깊은 검토 동안 보류한 PR이면 그 까닭 (agentCentralReview.ts): 저절로 합치지 않는다 */
-  protected held(_id: string): string | undefined { return undefined }
 
   /** 고위험 PR을 저절로 합치지 않았다 (중앙이 있으면 깨운다, agentCentral.ts) */
   protected riskHeld(_c: Stored, _risk: MergeRisk): void { /* 중앙 대화가 없는 앱 */ }
@@ -123,6 +121,7 @@ export class FeedbackChats extends FeedbackWaitChats {
    *    사용자가 손으로 합친 PR도 합친 것으로 본다 (prMerged).
    * 3. 합친 커밋이 지금 도는 앱에 들어오면 shipped (상단바 "#n 반영됨").
    *    main과 부딪혀 합치지 못하면 그 대화에 main을 받아 풀라고 한 번 보낸다.
+   *    피드백을 맡지 않은 앱 고치기 대화의 PR도 부딪히게 되면 한 번 보낸다 (명세 135, clashCheck).
    * 4. 저절로 맡기기(instant)면 pickFeedback.
    * 5. 끝난 대화는 저절로 보관한다 (closeDone): 합친 커밋이 앱에 들어왔고(shipped) 사용자가 확인했을 때.
    *    앱 고치기 대화는 사용자가 PR을 합친 것이, 피드백 대화는 그 답을 승인한 것이 확인이다
@@ -169,6 +168,7 @@ export class FeedbackChats extends FeedbackWaitChats {
         }
         // PR 없이 끝난 대화: 다른 대화의 PR로 반영했으면 그 PR이 앱에 들어온 뒤에 (12/28)
         if (c.feedback && !c.pr && approved && !c.closed && !c.archived && (await resultsInApp(this.deps, es.map((e) => e?.status)))) { this.closeDone(c, approvedAt); continue }
+        if (ask && !c.feedback) await this.clashCheck(c, w)
         if (!ask || !c.feedback || !c.pr || !c.worktree || !c.branch) continue
         const ck = await app.checks(c.worktree, c.branch)
         // GitHub에서 다시 돌린 검사처럼 앱이 아직 모르는 도는 검사도 1분 뒤에 다시 본다
@@ -184,7 +184,8 @@ export class FeedbackChats extends FeedbackWaitChats {
           continue
         }
         passed = true
-        if (s.merge === 'never' || (s.merge === 'approved' && !approved)) continue
+        // 앱이 합치지 않고 기다리는 PR도 그 사이 main과 부딪히게 되면 알린다 (명세 135 C7)
+        if (s.merge === 'never' || (s.merge === 'approved' && !approved)) { await this.clashCheck(c, app); continue }
         const hold = this.held(c.id)
         if (hold) { const text = this.stuck.held(c, hold); if (text) this.stuckLine(c, text); continue }
         if (s.merge === 'approved' && other) { this.otherResult(c, c.pr.number, other); continue }
@@ -225,14 +226,6 @@ export class FeedbackChats extends FeedbackWaitChats {
     c.riskSeen = sig
     this.must(c.id).items.push({ kind: 'text', at: now(), text: t(`승인한 처리는 ${other}을 결과로 적어, 이 대화의 PR #${pr}은 합치지 않았습니다. 합치려면 이 대화에 반영을 #${pr}로 다시 적으라고 말하고, 그 답을 승인해 주세요.`, `The approved handling names ${other} as its result, so this conversation's PR #${pr} was not merged. To merge it, tell this conversation to record 반영 again with #${pr}, then approve that answer.`) })
     this.touch(c)
-  }
-
-  /** PR이 main과 부딪혔다: 같은 검사 줄에는 한 번만, main을 받아 풀라고 그 대화에 보낸다 */
-  private conflictNote(c: Stored, checks: { name: string; link?: string }[]): void {
-    const sig = `conflict:${checks.map((x) => x.link ?? x.name).join('|')}`
-    if (sig === c.ciSeen) return
-    c.ciSeen = sig
-    this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `app_sync`로 main을 병합해 충돌을 풀고 커밋한 뒤, 확인하고 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Call `app_sync` to merge main, resolve and commit the conflicts, check and submit again.'), app: true })
   }
 
   /**
@@ -287,7 +280,8 @@ export class FeedbackChats extends FeedbackWaitChats {
     if (fb.claims && !(await fb.claims.claim(first.key, claimSince(first), helper).catch(() => false))) return false
     this.picked.set(first.key, mark(first))
     if (helper) { fb.helpers?.assign(helper, [first.key]); return true }
-    try { this.handOff(first.key) } catch { /* 다른 대화가 막 시작했으면 다음 차례에 */ }
+    // 거절(다른 대화가 막 시작함 등)은 오류가 아니다. 그 밖의 실패는 알릴 화면이 없어 앱 이력에 남긴다 (12/29)
+    try { this.handOff(first.key) } catch (e) { if (!(e instanceof WorkbenchError)) noteJobError('피드백 맡기기', e) }
     return true
   }
 
@@ -372,6 +366,7 @@ export class FeedbackChats extends FeedbackWaitChats {
     const key = b.key ?? c.feedback
     if (!keysOf(c).includes(key)) throw new WorkbenchError(400, t(`이 대화가 맡은 피드백이 아닙니다 (맡은 것: ${keysOf(c).join(', ')})`, `Not a feedback item of this conversation (its items: ${keysOf(c).join(', ')})`))
     if (!b.key && keysOf(c).length > 1) throw new WorkbenchError(400, t('묶어 맡긴 대화는 key로 어느 항목인지 적어 주세요', 'This conversation has several items: pass key'))
+    let closed = await closedOwn(this.deps, c, b.pr)
     // 판정과 처리의 문지기 (지금 파일의 항목으로 본다). 그림을 기다린 뒤에도 다시 부른다
     const check = () => {
       const e = listAllFeedback(fb.dir).find((x) => x.key === key)
@@ -382,8 +377,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       // 처리의 문지기를 판정을 적기 전에 본다 (12/1): 판정을 적은 뒤의 항목으로 본다. 전에는 판정만 적히고 처리는 막혀 반쪽이 남았다
       const held = unconfirmedAnswerError(b.verdict ? withVerdict(e, b.verdict, b.verdictNote, new Date()) : e, b, Date.now())
       if (held) throw new WorkbenchError(400, held)
-      // 기록에 없는 제 PR이 그 답의 승인으로 합쳐지지 않게 (12/26 독립 검토). GitHub을 기다리는 사이에 연 PR도 본다
-      if (b.pr && c.pr && !c.merged && b.pr !== c.pr.number) throw new WorkbenchError(409, t(`이 대화의 PR #${c.pr.number}이 아직 합쳐지지 않아 다른 PR을 결과로 적지 않습니다`, `This conversation's own PR #${c.pr.number} is not merged yet, so another PR is not recorded as the result`))
+      if (b.pr && c.pr && !c.merged && b.pr !== c.pr.number && c.pr.number !== closed) throw ownPrOpen(c.pr.number) // 까닭은 ownPrOpen에
       return e
     }
     check()
@@ -394,6 +388,7 @@ export class FeedbackChats extends FeedbackWaitChats {
     if (b.waits_pr) await checkWait(this.waitPrs, b.waits_pr, c.pr?.number)
     // 다른 대화의 PR은 합쳐졌는지 확인하고 적는다 (feedbackFixedBy.ts). GitHub을 기다리는 동안 바뀐 것이 있을 수 있어 문지기를 다시 부른다
     const later = b.pr && b.pr !== currentPr(c)?.number && await fixedByPr(this.deps, b.pr) === 'later' ? b.pr : undefined
+    closed = await closedOwn(this.deps, c, b.pr) // 그 사이 다시 열렸을 수 있다. pr은 state와 함께, after 없이만 오므로 이 뒤로 기록까지 기다림이 없다
     const e = check()
     // 명세만 보내며 새 app(✓)을 달면: 지금 처리의 결과인 PR이 합쳐져 지금 도는 앱에 들어 있음을 앱이 확인한 때만 받는다 (12/2 검토)
     const appChecked = !b.state && freshAppMarks(e.status?.done_when, b.done_when) ? await this.appHasPr(c, e.status?.commit) : false
@@ -430,6 +425,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       ...pickSpec(b),
       ...(appChecked && { appChecked }),
     })
+    if (closed) dropPr(c, closed)
     fb.written?.()
     // 여러 항목을 맡은 옛 대화는 다른 항목을 물을 수 있어 글의 끝말로 본다
     if (b.state) c.prWait = b.waits_pr && keysOf(c).length === 1 ? turnStart(c.items) : undefined
