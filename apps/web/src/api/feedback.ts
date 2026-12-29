@@ -1,6 +1,6 @@
 // ---------- 피드백 (feedback/날짜.md · status.yaml · reviews.yaml, 서버 feedback.ts) ----------
 import { enc, json, req, send } from './http'
-import type { FeedbackWait, FeedbackWaitBody, EditFeedbackBody, FeedbackClaimBody, FeedbackPickableKind, FeedbackAdded, FeedbackAll, FeedbackExported, FeedbackImported, FeedbackToday, FeedbackCommentBody, FeedbackCommented, FeedbackReportEdit, FeedbackReportEditBody, FeedbackNoteBody, FeedbackOk, FeedbackPublished, FeedbackReviewBody, FeedbackReviewed, FeedbackVerdict, NewFeedbackBody, PersonalRepo, RecordsPublished, UnpublishedFiles } from '@rw/core/contract/feedback'
+import type { FeedbackLinks, FeedbackLinksQuery, FeedbackWait, FeedbackWaitBody, EditFeedbackBody, FeedbackClaimBody, FeedbackPickableKind, FeedbackAdded, FeedbackAll, FeedbackExported, FeedbackImported, FeedbackToday, FeedbackCommentBody, FeedbackCommented, FeedbackReportEdit, FeedbackReportEditBody, FeedbackNoteBody, FeedbackOk, FeedbackPublished, FeedbackReviewBody, FeedbackReviewed, FeedbackVerdict, NewFeedbackBody, PersonalRepo, RecordsPublished, UnpublishedFiles } from '@rw/core/contract/feedback'
 
 /** 피드백 하나와 처리 기록 (feedback/status.yaml). 기록이 없으면 처리 대기 */
 export type { FeedbackDoneWhen, FeedbackReportEdit, FeedbackScope, FeedbackKind, FeedbackPickableKind, FeedbackState, FeedbackVerdict, FeedbackVerdictEntry, FeedbackComment, FeedbackReply, FeedbackRevision, FeedbackReview, FeedbackItem } from '@rw/core/contract/feedback'
@@ -37,6 +37,8 @@ export const feedbackCalls = {
   feedbackAll: () => req('/api/feedback/all').then((r) => json<FeedbackAll>(r)),
   /** 이 피드백이 기다리는 PR의 지금 (명세 145) */
   feedbackWait: (key: string) => req(`/api/feedback/wait?key=${enc(key)}`).then((r) => json<FeedbackWait>(r)),
+  /** 피드백의 관련 대화(key)나 대화의 관련 피드백(chat) (명세 155) */
+  feedbackLinks: (q: FeedbackLinksQuery) => req(`/api/feedback/links?${new URLSearchParams(q)}`).then((r) => json<FeedbackLinks>(r)).then((r) => r.links),
   /** 그 PR을 만든 대화에 합치기 요청 (같은 커밋에는 한 번만) */
   requestFeedbackMerge: (key: string) => req('/api/feedback/wait/request', send('POST', { key } satisfies FeedbackWaitBody)).then((r) => json<FeedbackWait>(r)),
   /** 에이전트의 맡음 풀기 (11/9) */

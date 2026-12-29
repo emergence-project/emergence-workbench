@@ -13,6 +13,7 @@ import { feedbackWhen, whenOf } from './feedbackFormat'
 import { ChatNow, Clash, EdField, editFieldName, LegacyNote, MineMark, NewVersion, Row, SpecRows, WorkInfo } from './FeedbackSpecRows'
 import { draftChanged, draftEdit, draftOf, editProblem, isLegacy, reportView, versionOf, type EditField, type ReportDraft } from './feedbackSpec'
 import { canAsk, useFeedbackWait, WaitFoot, WaitLead, WaitRow } from './FeedbackWait'
+import { FeedbackChats, useFeedbackLinks } from './FeedbackLinks'
 import { useCmdEnter } from './cmdEnter'
 import { draftMap } from './unsent'
 import { APP_STAGE, confirmOnly, GATE_STAGES, LEAD_ASK, PASSED_TIP, passedLabel, primaryOf, STAGES, stageDone, stageOf, waitName, type RowState } from './feedbackRowState'
@@ -194,6 +195,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
   const ask = st?.ask && !isCentralAsk(st) ? st.ask : undefined
   const n = versionOf(st)
   const wait = useFeedbackWait(e.key, row.waits)
+  const related = useFeedbackLinks(e.key)
   const editing = !!draft
   return (
     <article ref={box} className={`fbp-entry${row.mine ? ' mine' : ''}`} data-ui="피드백 항목" data-ui-item={`${e.time} ${e.target}`} data-fb-key={e.key}>
@@ -226,6 +228,7 @@ export function FeedbackEntry({ e, row, onFold }: { e: FeedbackItem; row: RowSta
           {ask && <Row name={t('정할 것', 'To decide')} ui="물음" locked={editing}><MemoText text={ask} /></Row>}
           {isCentralAsk(st) && <Row name={t('정할 것', 'To decide')} ui="물음">{t(st!.ask!, CENTRAL_ASK_EN)}</Row>}
           {st?.commit && <Row name={t('결과', 'Result')} locked={editing}><span className="mono">{st.version ?? st.commit}</span><InApp e={e} /></Row>}
+          {!!related.length && <Row name={t('관련 대화', 'Related conversations')} ui="피드백 관련 대화" locked={editing}><FeedbackChats links={related} /></Row>}
           {st && <WorkInfo st={st} locked={editing} />}
         </dl>
         {isLegacy(st) && !RESULT_STATES.includes(row.state) && <LegacyNote />}

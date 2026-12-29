@@ -659,6 +659,7 @@
           "apps/server/src/routes/recordsPublish.ts",
           "apps/server/src/routes/sync.ts",
           "apps/server/src/server.ts",
+          "apps/web/src/AgentChats.tsx",
           "apps/web/src/AgentFeedbackCard.tsx",
           "apps/web/src/AlertSettings.tsx",
           "apps/web/src/App.tsx",
