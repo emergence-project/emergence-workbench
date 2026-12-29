@@ -157,7 +157,7 @@ function AllReposLine({ on }: { on: boolean }) {
 
 function LineButton({ on, state, meta, open }: { on: boolean; state: ReactNode; meta: string; open(): void }) {
   return (
-    <SideRow on={on} data-ui="저장소" desc={meta} label={t('저장소', 'Repository')} onClick={open}
+    <SideRow on={on} data-ui="저장소" title={meta} label={t('저장소', 'Repository')} onClick={open}
       mark={<span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.repo}</span>}>
       {state}
     </SideRow>

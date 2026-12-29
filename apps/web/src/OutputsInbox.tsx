@@ -30,11 +30,11 @@ export function useOutputInbox() {
   return useQuery({ queryKey: qk.outputsInbox, queryFn: () => outputsInboxApi.list() })
 }
 
-/** 대화 목록 「중앙」 바로 아래 줄: 이름 오른쪽에 주황 「기다림 n」(0이면 숨김). 아래 줄은 설명글 (중앙 줄과 같은 모양) */
+/** 대화 목록 「중앙」 바로 아래 줄: 이름 오른쪽에 주황 「기다림 n」(0이면 숨김). 설명글은 툴팁에 (중앙 줄과 같은 모양) */
 export function OutputsLine({ on }: { on: boolean }) {
   const n = useOutputInbox().data?.waiting.length ?? 0
   return (
-    <SideRow on={on} data-ui="작업물 받은편지함 줄" desc={t('대화가 건넨 파일 · 관리는 프로젝트마다', 'Files handed over by conversations, managed per project')} label={t('작업물', 'Outputs')} onClick={() => go({ page: 'agent', id: OUTPUTS_PAGE })}
+    <SideRow on={on} data-ui="작업물 받은편지함 줄" title={t('대화가 건넨 파일 · 관리는 프로젝트마다', 'Files handed over by conversations, managed per project')} label={t('작업물', 'Outputs')} onClick={() => go({ page: 'agent', id: OUTPUTS_PAGE })}
       mark={<span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.outputs}</span>}>
       {n > 0 && <span className="ac-central-need" data-ui="작업물 기다림 수" title={t(`모든 프로젝트에서 아직 보지 않은 작업물 ${n}개`, `${plural(n, 'output')} not looked at yet across all projects`)}>{t(`기다림 ${n}`, `Waiting ${n}`)}</span>}
     </SideRow>
