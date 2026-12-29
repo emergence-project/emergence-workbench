@@ -90,6 +90,8 @@ export const WHY: Record<DocMoveBreak, () => string> = {
   list: () => t('개념노트 목록에서 빠짐', 'Removed from the list of concept notes'),
 }
 
+/** 옮길 곳 줄의 들여쓰기 (move-note.css) */
+export const depthStyle = (depth: number) => ({ '--mv-depth': depth } as CSSProperties)
 export const Tile = ({ rid, title }: { rid: string; title: string }) => (rid === LIBRARY_RID ? <span className="sr-icon" aria-hidden>{Icon.library}</span>
   : <span className="mv-tile" style={{ '--pc': projectColor(rid) } as CSSProperties} aria-hidden>{initials(title)}</span>)
 
@@ -193,7 +195,7 @@ export function MoveNoteDialog({ rid, note, onClose, onMoved, onUndone }: {
     const twin = r.project && !!places?.projects.find((p) => p.rid === r.to.rid)?.topics.length
     const isHere = !twin && keyOf(r.to) === here, on = !twin && !!to && keyOf(r.to) === keyOf(to)
     return (
-      <button key={r.key} type="button" className={cx('sr-row', on && 'on')} style={{ '--mv-depth': r.depth } as CSSProperties} aria-pressed={on} disabled={isHere || (twin && here === keyOf(r.to))} title={r.title} data-ui="옮길 곳" data-ui-item={r.key} onClick={() => pick(r.to)}>
+      <button key={r.key} type="button" className={cx('sr-row', on && 'on')} style={depthStyle(r.depth)} aria-pressed={on} disabled={isHere || (twin && here === keyOf(r.to))} title={r.title} data-ui="옮길 곳" data-ui-item={r.key} onClick={() => pick(r.to)}>
         {r.project ? <Tile rid={r.to.rid} title={r.title} /> : r.to.rid === LIBRARY_RID && r.depth === 0 ? <Tile rid={LIBRARY_RID} title="" /> : null}
         <span className="sr-title">{r.title}</span>
         <span className="sr-kind">{isHere ? t('지금 자리', 'Now here') : on ? <span className="sr-icon" aria-hidden>{Icon.check}</span> : r.meta}</span>

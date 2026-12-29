@@ -1,10 +1,10 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { topicMoveApi, type DocMovePlaces, type DocMoveTo, type TopicMovePlan } from './api'
 import { failedSavers } from './autosave'
 import { flash } from './flash'
 import { josa, plural, t } from './i18n'
 import { Icon } from './icons'
-import { notesOf, PlanBreaks, PlanLinks, PlanUnread, Section, spaceTitle, Tile, undoAction, type MoveRow } from './MoveNote'
+import { depthStyle, notesOf,PlanBreaks, PlanLinks, PlanUnread, Section, spaceTitle, Tile, undoAction, type MoveRow } from './MoveNote'
 import { noteGone } from './noteGone'
 import { Button } from './parts/Button'
 import { cx } from './parts/cx'
@@ -127,13 +127,13 @@ export function MoveTopicDialog({ rid, topic, notes, files, onClose, onChanged }
         onChanged()
         go({ page: 'topic', rid, tid })
       }))
-    } catch (e) { setError((e as Error).message); setRound((n) => n + 1) } finally { setBusy(false) }
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); setRound((n) => n + 1) } finally { setBusy(false) }
   }
 
   const row = (r: MoveRow) => {
     const isHere = r.to.rid === rid, on = !!to && r.to.rid === to.rid && r.to.group === to.group
     return (
-      <button key={r.key} type="button" className={cx('sr-row', on && 'on')} style={{ '--mv-depth': r.depth } as CSSProperties} aria-pressed={on} disabled={isHere || busy} title={r.title} data-ui="옮길 곳" data-ui-item={r.key} onClick={() => { setError(null); setTo(r.to) }}>
+      <button key={r.key} type="button" className={cx('sr-row', on && 'on')} style={depthStyle(r.depth)} aria-pressed={on} disabled={isHere || busy} title={r.title} data-ui="옮길 곳" data-ui-item={r.key} onClick={() => { setError(null); setTo(r.to) }}>
         {r.project && <Tile rid={r.to.rid} title={r.title} />}
         <span className="sr-title">{r.title}</span>
         <span className="sr-kind">{isHere ? t('지금 자리', 'Now here') : on ? <span className="sr-icon" aria-hidden>{Icon.check}</span> : r.meta}</span>
