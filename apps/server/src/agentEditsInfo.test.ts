@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { infoText, parseInfo } from '@rw/core/contract/conceptInfo'
 import { buildApp } from './app.js'
 
-const EMPTY = { subjects: [], aliases: [], related: [], sources: [] }
+const EMPTY = { subjects: [], aliases: [], related: [], sources: [], scope: [] }
 
 describe('개념노트 정보의 에이전트 고침', () => {
   let tmp: string, lib: string, app: ReturnType<typeof buildApp>
@@ -15,7 +15,7 @@ describe('개념노트 정보의 에이전트 고침', () => {
   const text = (id = 'loss') => fs.readFileSync(file(id), 'utf8')
   const put = (id: string, head: string, body = BODY) => fs.writeFileSync(file(id), `---\n${head}\n---\n${body}`)
   const get = async (url: string) => (await app.inject({ method: 'GET', url })).json()
-  const meta = async () => { const { subjects, aliases, related, sources } = (await get('/api/concepts/loss')).meta; return { subjects, aliases, related, sources } }
+  const meta = async () => { const { subjects, aliases, related, sources, scope } = (await get('/api/concepts/loss')).meta; return { subjects, aliases, related, sources, scope: scope ? [scope] : [] } }
   const write = async (payload: object, id = 'loss') => app.inject({ method: 'POST', url: '/api/agent-edits/write', payload: { target: { kind: 'concept', id }, baseHash: (await get(`/api/concepts/${id}`)).hash, edits: [], agent: 'claude', ...payload } })
   const review = async () => (await get('/api/agent-edits/review?key=concept:loss')).review
   const decide = async (hunk: number, action: string, more: object = {}) => { const v = await review(); return app.inject({ method: 'POST', url: '/api/agent-edits/review', payload: { key: 'concept:loss', hash: v.hash, hunk: v.hunks[hunk].id, action, ...more } }) }
@@ -38,7 +38,7 @@ describe('개념노트 정보의 에이전트 고침', () => {
     const r = await write({ info, infoReason: '비어 있었음' })
     expect(r.json()).toMatchObject({ ok: true, changes: 1 })
     expect(r.json().suggested).toBeUndefined()
-    expect(await meta()).toEqual({ ...info, related: ['Gradient descent'] })
+    expect(await meta()).toEqual({ ...info, related: ['Gradient descent'], scope: [] })
     expect(text()).toContain('study: keep me')
     expect(text().endsWith(`---\n${BODY}`)).toBe(true)
     const v = await review()
@@ -214,6 +214,22 @@ describe('개념노트 정보의 에이전트 고침', () => {
     const [s] = (await get('/api/agent-edits/suggestions?scope=concept:loss')).suggestions
     expect((await app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id: s.id, take: true } })).statusCode).toBe(200)
     expect((await meta()).aliases).toEqual(['cost'])
+  })
+
+  it('지식 종류는 더하기도 제안으로만 남고, 받아야 머리말에 적힌다 (명세 165 C3)', async () => {
+    const before = text()
+    expect((await write({ info: { scope: ['shared'] }, infoReason: '두 프로젝트가 씀' })).json()).toMatchObject({ changes: 0, suggested: 1 })
+    expect(text()).toBe(before)
+    // 함께 보낸 다른 칸은 전처럼 쓴다. 그 밖의 값은 거절한다
+    expect((await write({ info: { scope: ['shared'], aliases: ['cost'] } })).json()).toMatchObject({ changes: 1, suggested: 1 })
+    expect((await write({ info: { scope: ['general'] } })).statusCode).toBe(400)
+    const [s] = await suggestions()
+    expect((await app.inject({ method: 'POST', url: '/api/agent-edits/suggestions', payload: { id: s!.id, take: true } })).statusCode).toBe(200)
+    expect(text()).toMatch(/^scope: shared$/m)
+    expect(await meta()).toEqual({ ...EMPTY, aliases: ['cost'], scope: ['shared'] })
+    // 일반지식으로 돌리는 것도 제안이다
+    expect((await write({ info: { scope: [] } })).json()).toMatchObject({ suggested: 1 })
+    expect((await meta()).scope).toEqual(['shared'])
   })
 
   it('본문만 적힌 예전 검토 기록도 그대로 이어진다', async () => {

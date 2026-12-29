@@ -138,6 +138,10 @@ describe('router', () => {
     expect(isListRoute(parseRoute('#/figures/open/a%2Fb.pdf'))).toBe(false)
     for (const hash of ['#/library', '#/library/learn', '#/library/t/list', '#/library/map', '#/papers', '#/papers/open/list', '#/figures']) expect(isListRoute(parseRoute(hash))).toBe(false)
     expect(parseRoute('#/library/list?issue=unknown&check=unknown')).toEqual({ page: 'library', list: true })
+    // 프로젝트 공통지식만 모은 「프로젝트」 탭 (명세 165)
+    expect(parseRoute('#/library/list?scope=shared')).toEqual({ page: 'library', list: true, scope: 'shared' })
+    expect(href({ page: 'library', list: true, scope: 'shared' })).toBe('#/library/list?scope=shared')
+    expect(parseRoute('#/library/list?scope=unknown')).toEqual({ page: 'library', list: true })
   })
 
   it('모르는 주소는 홈, 모르는 프로젝트 하위 주소는 프로젝트 첫 화면', () => {

@@ -89,7 +89,7 @@ export type Route =
   | { page: 'figures'; filter?: string; list?: true; open?: string }
   /** view: 'map'은 지도 주소를 만드는 옛 꼴 (지도 화면이 그대로 쓴다). 읽으면 kmap이 된다 */
   /** section: [[노트#절]]로 열 때 내려갈 절 (명세 83, 주소 끝의 #절) */
-  | { page: 'library'; topic?: string; section?: string; view?: 'map'; list?: true; subjectPrefix?: string; issue?: ConceptIssue; check?: ConceptCheck; showEmpty?: boolean }
+  | { page: 'library'; topic?: string; section?: string; view?: 'map'; list?: true; subjectPrefix?: string; issue?: ConceptIssue; check?: ConceptCheck; showEmpty?: boolean; /** 「프로젝트」 탭: 프로젝트 공통지식만 (명세 165) */ scope?: 'shared' }
   /** 지식 지도 (10/6: 지식 화면의 보기에서 왼쪽 띠의 페이지로, 주소는 그대로) */
   | { page: 'kmap'; topic?: string }
   | { page: 'study'; book?: string; chapter?: number; topic?: string }
@@ -268,6 +268,7 @@ export function parseRoute(hash: string): Route {
         ...(issue && ['empty', 'emptySection', 'todo', 'brokenLink', 'noSource', 'unknownCite'].includes(issue) && { issue }),
         ...(check && ['unchecked', 'changedAfterCheck', 'draftsToReview', 'nonEnglishTitles'].includes(check) && { check }),
         ...(params.get('empty') === '1' && { showEmpty: true }),
+        ...(params.get('scope') === 'shared' && { scope: 'shared' as const }),
       }
     }
     if (parts[1] === 'learn') return { page: 'library' }
@@ -320,6 +321,7 @@ export function href(r: Route): string {
         if (r.issue) p.set('issue', r.issue)
         if (r.check) p.set('check', r.check)
         if (r.showEmpty) p.set('empty', '1')
+        if (r.scope) p.set('scope', r.scope)
         return `#/library/list${p.size ? `?${p}` : ''}`
       }
       return r.view === 'map' ? href({ page: 'kmap', ...(r.topic && { topic: r.topic }) }) : `#/library${r.topic ? `/t/${e(r.topic)}${r.section ? `#${e(r.section)}` : ''}` : ''}`
