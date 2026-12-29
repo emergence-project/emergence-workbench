@@ -12,6 +12,11 @@ export async function showCloud(page, name, chat, en) {
   const next = en ? 'Adding a test and running the type check.' : '시험을 더하고 타입 검사를 돌립니다.'
   const ask = en ? 'Past one hour, should it say "1 h 20 min" or "80 min"?' : '1시간이 넘으면 「1시간 20분」으로 쓸까요, 「80분」으로 쓸까요?'
   const at = {
+    // 하던 대화를 올리기 (명세 167): 메뉴 · 묻는 창, 정리하는 중, Enter 기다림
+    'agent-cloud-lift': { state: 'running', items: [user, { kind: 'text', at: ago(2), text: done }] },
+    'agent-cloud-lift-ask': { state: 'running', items: [user, { kind: 'text', at: ago(2), text: done }] },
+    'agent-cloud-tidy': { state: 'running', cloud: { kind: 'claude', state: 'tidy', since: ago(1) }, items: [user, { kind: 'text', at: ago(2), text: done }] },
+    'agent-cloud-lifted': { state: 'idle', cloud: { kind: 'claude', state: 'enter', since: ago(0), news: { done, next } }, pr, items: [user, { kind: 'text', at: ago(2), text: done }] },
     'agent-cloud-queued': { state: 'queued', queue: 3, queueWhy: 'memory', items: [user] },
     'agent-cloud-enter': { state: 'idle', cloud: { kind: 'claude', state: 'enter', since: ago(4) }, items: [user] },
     'agent-cloud-working': { state: 'idle', cloud: { kind: 'claude', state: 'working', since: ago(12), url, news: { done, next } }, pr, items: [user] },
