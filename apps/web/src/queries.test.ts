@@ -9,7 +9,7 @@ describe('파일 알림 → 다시 받을 자료', () => {
     expect(invalidationKeys({ type: 'note', research: 'p', file: 'workbench/notes/a/note.md', hash: null })).toEqual([qk.notes('p'), qk.canonCards('p'), qk.blocks('p'), qk.verification('p'), qk.verification('_library'), qk.verificationAll, qk.topics('p'), qk.manuscripts('p'), qk.library, qk.agentEdits('p'), qk.records('p'), qk.repoFiles('p'), qk.researchIssues, qk.outputs('p'), qk.outputsInbox, qk.claimLinks('p'), qk.status('p'), qk.changes('p')])
     expect(invalidationKeys({ type: 'library', research: null, part: 'concepts', file: 'concepts/x.md' })).toEqual([qk.library, qk.agentEdits('library'), qk.blocks('_library'), qk.verification('_library'), qk.verificationAll])
     expect(invalidationKeys({ type: 'library', research: null, part: 'papers', file: 'papers.yaml' })).toEqual([qk.library, qk.papers])
-    expect(invalidationKeys({ type: 'research', research: 'p' })).toEqual([qk.project('p'), qk.verificationAll, qk.researches, qk.agentEdits('p'), qk.researchIssues, qk.outputsInbox])
+    expect(invalidationKeys({ type: 'research', research: 'p' })).toEqual([qk.project('p'), qk.canonCards('p'), qk.verificationAll, qk.researches, qk.agentEdits('p'), qk.researchIssues, qk.outputsInbox])
     expect(invalidationKeys({ type: 'sources', research: 'p' })).toEqual([qk.manuscripts('p'), qk.materials('p'), qk.info('p'), qk.repoFiles('p'), qk.peopleSuggestions, ['network', 'person'], qk.researchIssues, qk.status('p'), qk.changes('p')])
     // 기록 글 속 경로 하나의 키는 경로 전부의 키 아래라 함께 다시 받는다
     expect(qk.repoFile('p', 'a.md', true).slice(0, 3)).toEqual([...qk.repoFiles('p')])
@@ -28,7 +28,7 @@ describe('파일 알림 → 다시 받을 자료', () => {
     expect(invalidationKeys({ type: 'preamble', research: 'p' })).toEqual([qk.status('p'), qk.changes('p')])
     // 기록 올리기 결과가 바뀌면(실패가 생기거나 풀림) 그 결과와 안 올린 기록 (기록 탭 맨 위 줄 · 실패 알림 · 맥락 칸 올리기)
     expect(invalidationKeys({ type: 'records-publish', research: 'p' })).toEqual([qk.recordsPublish('p'), qk.status('p'), qk.changes('p')])
-    expect(invalidationKeys({ type: 'agent-chat', research: 'p', id: 'c1' })).toEqual([qk.agentChatLists, qk.agentChat('c1'), qk.agentWork])
+    expect(invalidationKeys({ type: 'agent-chat', research: 'p', id: 'c1' })).toEqual([qk.agentChatLists, qk.agentChat('c1'), qk.agentWork, qk.canonCards('p')])
     // 앱 고치기 대화의 알림은 피드백을 바로 다시 받지 않고 느린 쪽(15초 모음)으로: 대화 열기가 큰 피드백 요청 뒤에 줄 서지 않게
     expect(invalidationKeys({ type: 'agent-chat', research: '_app', id: 'c1' })).toEqual([qk.agentChatLists, qk.agentChat('c1'), qk.agentWork])
     expect(slowInvalidationKeys({ type: 'agent-chat', research: '_app', id: 'c1' })).toEqual([qk.feedback])
