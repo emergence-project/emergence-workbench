@@ -4,6 +4,7 @@
  * - 설정: 앱이 띄울 때만 읽는 설정 폴더(--cli_dir_name)를 따로 둔다. 사용자의 설정을 옮기되 허용 규칙은 빼고, 모든 도구를 묻는 strict로 정한다. 막기 · 묻기 규칙은 그대로다.
  *   agy의 --settings는 acp 앞에 붙이면 말없이 무시된다(1.6.4에서 확인). 사용자의 설정 파일은 고치지 않는다.
  * - 저장소가 정한 실행: agy는 저장소의 훅과 MCP 서버를 묻지 않고 띄운다(CLI에는 끄는 설정이 없다). 있으면 띄우기 전에 사용자에게 묻고, 허락한 내용이 그대로면 다시 묻지 않는다.
+ * - 앱 도구의 설명: agy가 적어 둔 것을 스스로 읽는다. 그 읽기만 묻지 않는다 (agyToolDoc).
  */
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -36,6 +37,15 @@ export function agyArgs(home = os.homedir()): string[] {
   fs.mkdirSync(dir, { recursive: true })
   writeAtomic(path.join(dir, 'settings.json'), JSON.stringify(agySettings(readJson(path.join(base, 'settings.json'))), null, 2) + '\n')
   return ['--cli_dir_name', DIR]
+}
+
+/**
+ * agy가 대화를 열 때마다 적는 앱 도구의 설명 파일인가 (~/.gemini/antigravity-cli/mcp/<앱 서버>/<도구>.json). agy는 도구를 부르기 전에 이것을 읽는다.
+ * 묻지 않고 읽게 하는 곳은 이 폴더에 바로 든 .json 파일뿐이다. 링크를 따라간 실제 자리로 보아, 다른 곳을 가리키면 묻는다
+ */
+export function agyToolDoc(file: string, server: string, home = os.homedir()): boolean {
+  if (!path.isAbsolute(file) || path.extname(file) !== '.json') return false
+  try { return path.dirname(fs.realpathSync(file)) === path.join(fs.realpathSync(home), '.gemini', 'antigravity-cli', 'mcp', server) && fs.lstatSync(file).isFile() } catch { return false }
 }
 
 /** agy가 작업 폴더에서 저장소의 맨 위까지 올라가며 읽는 폴더와, 그 안에서 묻지 않고 실행되는 것 */
