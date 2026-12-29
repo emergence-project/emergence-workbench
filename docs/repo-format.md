@@ -241,6 +241,7 @@ star: true
 | `state` | `paused` · `stopped` · `done`. 진행 중이면 키를 두지 않는다. 옛 `done: true`도 `done`으로 읽는다 |
 | `resume` | `paused`·`stopped`일 때 다시 시작할 조건 (300자) |
 | `topics`, `concepts` | id 목록 |
+| `task` | 나온 작업의 id(`workbench/tasks/<id>.md`). `task`가 있고 `topics`가 없으면 작업 노트다: 그 작업의 「읽을 글」에 보이고, 주제와 「주제 없는 노트」에는 보이지 않는다. 폴더는 주제 없는 노트와 같다. 그 작업 파일이 없으면 앱은 이 칸을 읽지 않는다 |
 | `kind` | `proof calc theory check summary explore design`. `calc/`는 없으면 `calc`. `none`은 분류 안 함 |
 | `star` | `true` 또는 없음 |
 

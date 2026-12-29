@@ -1,4 +1,5 @@
 /** 상단바의 위치 표시 (App.tsx에서 나눔) */
+import { isTaskNote } from '@rw/core'
 import { t } from './i18n'
 import { ABOUT_INDEX } from './about/aboutIndex'
 import { sectionAnchor } from './about/places'
@@ -42,6 +43,8 @@ export function crumbsOf({ current, rid, route, openNote, topics, library, msOfF
 return current && rid
   ? [{ label: current.title, to: { page: 'overview' as const, rid }, title: t(`${current.path} — 첫 화면으로`, `${current.path}: go to the start page`) }, ...(openNote ? ((): Crumb[] => {
       const topic = topics.find((x) => x.id === openNote.topics[0])
+      // 작업 노트는 주제가 아니라 그 작업 아래다 (명세 156)
+      if (isTaskNote(openNote)) return [{ label: t('작업', 'Tasks'), to: { page: 'tasks' as const, rid } }, { label: titles.get(openNote.task) ?? openNote.task, to: { page: 'task' as const, rid, task: openNote.task }, title: t('작업 화면으로', 'Go to the task') }]
       return [topic ? { label: topic.title, to: { page: 'topic' as const, rid, tid: topic.id }, title: t('주제 화면으로', 'Go to the topic') } : { label: LOOSE_NOTES_LABEL, to: { page: 'topic' as const, rid, tid: LOOSE_TOPIC_ID }, title: t('주제 없는 노트 — 모아 보는 화면으로', 'Notes without a topic: open their page') }]
     })()
     : route.page === 'doc' ? [{ label: t('자료', 'Materials') }, { label: route.name }]

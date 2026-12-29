@@ -140,7 +140,7 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
   if (!loose && !t) return body(<p className="muted">{tr('주제를 찾지 못했습니다. 왼쪽 사이드바에서 다시 고르세요.', 'Topic not found. Pick one again in the left sidebar.')}</p>)
 
   const done = () => { void client.invalidateQueries({ queryKey: qk.topicsOverview(rid) }); onChanged() }
-  const fail = (e: unknown) => onSaved(e instanceof ConflictError ? tr('다른 곳에서 파일이 바뀌어 고치지 않았습니다. 다시 해 보세요.', 'The file changed elsewhere, so nothing was changed. Try again.') : (e as Error).message)
+  const fail = (e: unknown) => onSaved(e instanceof ConflictError ? tr('다른 곳에서 파일이 바뀌어 고치지 않았습니다. 다시 해 보세요.', 'The file changed elsewhere, so nothing was changed. Try again.') : e instanceof Error ? e.message : String(e))
   const titleOf = (id: string) => topics.find((x) => x.id === id)?.title
   const mine = notesOfTopic(tid, notes, topics.map((x) => x.id))
   /** 주제를 옮기면 함께 가는 노트: 이 주제가 주 주제(있는 주제 가운데 첫째)인 것 */

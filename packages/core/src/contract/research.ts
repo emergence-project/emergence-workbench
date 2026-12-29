@@ -334,7 +334,7 @@ export const PartDoc = z.object({ content: z.string(), hash: z.string(), movedTo
 export const MainNoteCandidate = z.object({ path: z.string(), title: z.string() }).strict()
 export const MainNoteCandidates = z.object({ candidates: z.array(MainNoteCandidate), hash: z.string() }).strict()
 /** POST /notes */
-export const CreatedNote = z.object({ path: z.string(), name: z.string(), kind: z.enum(['note', 'calc']), copied: z.number(), skipped: z.array(z.string()) }).strict()
+export const CreatedNote = z.object({ path: z.string(), name: z.string(), kind: z.enum(['note', 'calc']), copied: z.number(), skipped: z.array(z.string()), /** 딸린 작업의 id */ task: z.string().optional() }).strict()
 /** POST /manuscript/body-only. template: research.yaml에 새로 적은 서식 */
 export const BodyOnlyResult = z.object({ path: z.string(), removedHead: z.boolean(), removedFront: z.number(), macros: z.number(), template: z.string().optional() }).strict()
 export const AllBodyOnlyResult = z.object({ notes: z.number(), template: z.string().optional() }).strict()
@@ -429,6 +429,7 @@ export const MainNoteBody = z.object({ path: z.string(), name: z.string().option
 /** 연구노트·계산 노트의 note.yaml 정보. baseHash: 노트 목록 줄의 hash */
 export const NoteMetaBody = z.object({ summary: z.string().optional(), done: z.boolean().optional(), state: z.enum(NOTE_STATES).optional(), resume: z.string().optional(), baseHash: z.string().optional() })
 /** from: 복사할 원고 key (없으면 빈 노트). chat: 앱 안 에이전트 대화가 만들면 그 대화 (12/28, 이 노트의 댓글을 먼저 받는다) */
+/** chat = 노트를 만든 대화. 작업을 맡은 대화면 노트가 그 작업에 딸린다 (명세 156) */
 export const CreateNoteBody = z.object({ kind: z.enum(['note', 'calc']), name: z.string(), from: z.string().optional(), chat: z.string().max(200).optional() })
 
 export type LatexProblem = z.infer<typeof LatexProblem>

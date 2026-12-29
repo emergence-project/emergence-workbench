@@ -92,7 +92,7 @@ function followOutput(rid: string, e: React.MouseEvent | React.KeyboardEvent): b
  * editing은 바깥이 가진다 (노트 머리줄의 고치기).
  * view·onDraft를 주면 노트 머리줄이 보기를 바꾸고 고칠 때마다 파일 전체를 받아 저절로 저장한다 (10/5 노트 머리줄 "편집 완료").
  */
-export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, cites, file, target, view, onDraft, onBlock, tocOwner, found, reading, at, replace }: {
+export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, cites, file, target, view, onDraft, onBlock, tocOwner, found, reading, at, replace, onRestore }: {
   rid: string; text: string; rapi: ResearchApi; kind: 'note' | 'aux'; editing: boolean
   /** 글을 골라 남기는 질문의 대상 (Comments.tsx) */
   target?: CommentTarget | null
@@ -121,6 +121,8 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   at?: number
   /** 바깥에서 바뀐 본문(머리말을 뺀 글)을 열린 편집기에 넣는 함수를 받을 곳 */
   replace?: React.RefObject<((body: string) => void) | null>
+  /** 버전 기록에서 고른 커밋 때의 글로 되돌리기 (작업 노트, 명세 156) */
+  onRestore?: React.ComponentProps<typeof NoteHistoryBody>['onRestore']
 }) {
   const start = frontMatterEnd(text)
   const body = text.slice(start)
@@ -158,7 +160,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   useReviewTargetOwner(reviewDoc)
   // 버전 기록에서 커밋을 고르면 본문 대신 그 버전과 바뀐 곳 (11/16 시안 2절 ③′)
   const history = useNoteHistory()
-  if (!editing && file && pickedFor(history, `${rid}/${file}`).length) return <NoteHistoryBody rid={rid} file={file} options={options} asset={asset} head={head} />
+  if (!editing && file && pickedFor(history, `${rid}/${file}`).length) return <NoteHistoryBody rid={rid} file={file} options={options} asset={asset} head={head} onRestore={onRestore} />
   if (editing) {
     const front = text.slice(0, frontMatterEnd(text))
     return (

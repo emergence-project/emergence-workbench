@@ -43,7 +43,7 @@ const count = (s: string, x: string) => s.split(x).length - 1
 describe('C1 · C2 다섯 절과 주장 카드', () => {
   it('다섯 절과 부록이 차례대로 있고, 주장 카드는 2절에만 있다', () => {
     const h = html(task())
-    const at = ['목표 · 끝낼 조건 · 계획', '결론', '과정', '남은 문제 · 다음 일', '사용자 의견', '실행 기록'].map((x) => h.indexOf(`class="td-sec" data-ui="${x}"`))
+    const at = ['요청', '결론', '과정', '남은 문제 · 다음 일', '사용자 의견', '실행 기록'].map((x) => h.indexOf(`class="td-sec" data-ui="${x}"`))
     expect(at.every((x) => x > 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     expect(count(h, 'data-ui="주장 카드"')).toBe(1)
@@ -339,7 +339,7 @@ describe('C11 맡은 대화', () => {
   it('1절에 맡은 대화로 가는 출처 링크가 있고, 대화를 모르면 없다 (C13)', () => {
     const h = withChat('idle')
     const at = h.indexOf('data-ui="1절 출처"')
-    expect(at > h.indexOf('data-ui="목표 · 끝낼 조건 · 계획"') && at < h.indexOf('class="td-sec" data-ui="결론"')).toBe(true)
+    expect(at > h.indexOf('data-ui="요청"') && at < h.indexOf('class="td-sec" data-ui="결론"')).toBe(true)
     expect(h.slice(at, at + 300)).toContain('맡은 대화 제목 ›')
     expect(html(task({ chat: 'gone' }))).not.toContain('data-ui="1절 출처"')
   })

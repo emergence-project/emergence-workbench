@@ -26,7 +26,7 @@ export async function openMain(base, rid) {
 /** 만든 작업의 id: { judge, recheck, end, closed, plan, start, replaced } */
 export async function seedTaskDocs(base, rid, repo) {
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...WHO }, stdio: 'pipe' })
-  const commit = (msg) => { git('add', '-A'); git('commit', '-q', '--allow-empty', '-m', msg) }
+  const commit = (msg, author) => { git('add', '-A'); git('commit', '-q', '--allow-empty', '-m', msg, ...(author ? [`--author=${author}`] : [])) }
   const call = async (method, url, body, agent) => {
     const res = await fetch(`${base}api${url}`, { method, headers: { 'content-type': 'application/json', ...(agent && { 'x-rw-agent': agent }) }, ...(body && { body: JSON.stringify(body) }) })
     const got = await res.json()
@@ -77,6 +77,19 @@ export async function seedTaskDocs(base, rid, repo) {
     { task: '표를 노트에 옮기기' },
   ] })
 
+  // 읽을 글 (명세 156): 맡은 대화가 만든 노트는 이 작업에 딸린다. 하나는 두 번 고쳐 버전 기록이 있다
+  const taskNote = async (name, kind, ...texts) => {
+    const { path: file } = await call('POST', `${R}/notes`, { kind: 'note', name, chat }, 'claude-code')
+    // 예제 서버는 에이전트의 저장을 커밋하지 않는다: 앱이 남기는 커밋(에이전트 이름)을 그대로 흉내 낸다
+    commit(`Claude: new note ${name}`, 'Claude <claude@agents.emergence-workbench>')
+    for (const text of texts) { fs.writeFileSync(path.join(repo, file), text); commit(`Claude: ${name}`, 'Claude <claude@agents.emergence-workbench>') }
+    if (kind) { const row = (await call('GET', `${R}/notes`)).notes.find((n) => n.file === file); await call('PATCH', `${R}/notes/head`, { file, patch: { kind }, baseHash: row.hash }); commit(name) }
+    return file
+  }
+  const note = await taskNote('그래프를 빠짐없이 만드는 법', 'explore', '꼭짓점 수마다 평면 그래프를 모두 만든다.\n\n같은 그래프를 두 번 세지 않는지 확인하지 않았다.\n',
+    '꼭짓점 수마다 평면 그래프를 모두 만든다. 도구는 `plantri`를 쓴다.\n\n같은 그래프를 두 번 세지 않는다. 꼭짓점 9개까지의 수가 알려진 표와 같다.\n')
+  await taskNote('차수가 작은 꼭짓점부터 칠하면 실패하는 까닭과 Kempe 사슬을 바꾸어 이어 가는 순서', undefined, '차수가 5인 꼭짓점의 이웃이 다섯 색을 모두 쓰면 멈춘다.\n')
+
   // ② 재확인 필요: 승인한 뒤 근거로 든 실행이 정정됨. 옆 주장은 비교 못 함이 없는 승인
   const recheck = (await report({ title: 'Kempe 사슬의 평균 길이', slug: 'kempe-length', plan: plan('사슬의 평균 길이가 꼭짓점 수에 어떻게 달라지는지 본다.', '꼭짓점 수 넷에서 값을 낸다'), summary: '평균 길이는 꼭짓점 수보다 천천히 늘었습니다.' }, 'codex')).taskId
   await run(recheck, { cmd: 'python scripts/kempe_length.py --n 8', result: '평균 3.1' }, 'codex')
@@ -108,5 +121,5 @@ export async function seedTaskDocs(base, rid, repo) {
   await judge(replaced, 'C-01', 'send-back', '예의 꼭짓점 수를 적어 주세요')
   await judge(replaced, 'C-02', 'send-back', '반례가 알려져 있습니다. 문장을 다시 보세요')
   await more(replaced, { claims: { add: [{ replaces: 'C-02', statement: '목록 크기 4로는 칠할 수 없는 평면 그래프가 있다.', question: '반례가 맞는가', evidence: [{ kind: 'lit', ref: 'Voigt 1993', level: 'full' }] }] } })
-  return { judge: judgeId, recheck, end, closed, plan: planId, start, replaced }
+  return { note, judge: judgeId, recheck, end, closed, plan: planId, start, replaced }
 }
