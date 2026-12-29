@@ -26,6 +26,7 @@ export function madeNote(app: MadeFormats, projects: readonly { id: string; form
     `Formats (spec 163): ${list}.${others.map((p) => ` In project ${p.id}: ${p.list}.`).join('')} ${ORDER}`,
     ...(auto.length ? [`${AUTO} Usually ${auto.map((n) => PICKS[n]).join('; ')}.`] : []),
     ...(/\b(pdf|png)\b/.test(all) || auto.includes('figure') ? ['With a pdf or png, also hand over the source it is made from.'] : []),
+    ...(all.includes('slides: tex') ? ['For tex slides, hand over the HTML slides the user edits and the tex made from them.'] : []),
     ...(/figure: (?!tikz)/.test(all) ? ['The tikz rules below are only for tikz figures.'] : []),
   ].join(' ')
 }

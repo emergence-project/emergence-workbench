@@ -25,7 +25,7 @@
 /* 오른쪽 칸의 줄은 칸 끝까지 닿는 선으로 가르고, 어디(프로젝트 · 달력)는 글 바로 뒤에 붙인다 */
 .memo-picks > li, .cal-side .day-rows > li { border-bottom: 1px solid var(--line); }
 .memo-picks > li + li, .cal-side .day-rows > li + li { border-top: 0; }
-.cal-side .day-row { grid-template-columns: 4em minmax(0, max-content) minmax(3em, 1fr) auto; align-items: center; padding: var(--sp-2) var(--sp-4); box-sizing: border-box; }
+.cal-side .day-row { grid-template-columns: max-content minmax(0, max-content) minmax(3em, 1fr) auto; align-items: center; padding: var(--sp-2) var(--sp-4); box-sizing: border-box; }
 .cal-side .day-row .day-where { grid-column: auto; grid-row: auto; }
 .cal-side .day-row .day-where:empty { display: none; }
 .cal-side div.day-row:hover { background: none; }

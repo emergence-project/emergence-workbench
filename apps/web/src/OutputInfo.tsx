@@ -94,7 +94,7 @@ export function OutputDetail({ rid, o, place, inTab }: { rid: string; o: OutputR
       </> : <p className="out-hint">{t('노트 본문이나 흐름 시도의 files가 workbench/outputs/<폴더>/<파일>을 가리키면 쓰임이 됩니다', 'Marked as used when a note or a flow attempt points to workbench/outputs/<folder>/<file>')}</p>}
       {noArchive ? <p className="out-hint">{isUsed(o.uses) ? t('근거로 쓰이는 동안은 보관 · 삭제할 수 없습니다', 'While used as evidence it cannot be archived or deleted') : t('진행 중인 작업이 가리키는 동안은 보관 · 삭제할 수 없습니다', 'While an open task points to it, it cannot be archived or deleted')}</p> : noDelete && <p className="out-hint">{noDelete}</p>}
       <div className="out-btns">
-        {canEditText(o) && !inTab && <Button primary data-ui="작업물 고치기" title={t('가운데 탭에서 바로 고칩니다', 'Edit it in the center tab')} onClick={() => openOutputEdit(rid, o.id)}>{t('수정', 'Edit')}</Button>}
+        {(canEditText(o) || o.beamer) && o.page !== 'mockup' && !inTab && <Button primary data-ui="작업물 고치기" title={t('가운데 탭에서 바로 고칩니다', 'Edit it in the center tab')} onClick={() => openOutputEdit(rid, o.id)}>{t('수정', 'Edit')}</Button>}
         {canLook(o) && <Button data-ui="작업물 크게 보기" onClick={() => setBig(true)}>{t('크게 보기', 'View larger')}</Button>}
         <Button data-ui="작업물 폴더에서 보기" onClick={() => void a.reveal(o)}>{t('폴더에서 보기', 'Show in folder')}</Button>
         {!o.missing && <Button data-ui="작업물 열기" title={t('이 컴퓨터에서 그 형식에 연결된 앱(VSCode 등)으로 엽니다', 'Opens in the app this computer uses for the format, such as VSCode')} onClick={() => void a.open(o)}>{openElsewhereLabel()}</Button>}
