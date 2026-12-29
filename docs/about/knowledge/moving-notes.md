@@ -20,6 +20,11 @@ code:
   - apps/server/src/noteTitleLinks.ts
   - apps/server/src/noteWorld.ts
   - apps/server/src/fileChanges.ts
+  - apps/server/src/routes/agentMoves.ts
+  - apps/server/src/agentMoveLine.ts
+  - apps/server/src/agentNoteMove.ts
+  - apps/server/src/mcpNoteMove.ts
+  - apps/web/src/AgentMoved.tsx
 ---
 <!-- ko -->
 - 개념노트와 프로젝트의 Markdown 노트는 머리줄 ⋯의 「옮기기…」로 옮깁니다. 앱은 고치던 글을 먼저 저장합니다.
@@ -34,6 +39,16 @@ code:
 - 이름이 같은 노트가 여럿이면 실제로 그 노트로 가던 링크만 고칩니다. 새 제목이 다른 노트와 같으면 하나뿐인 폴더 이름으로 잇습니다(`[[폴더 이름|제목]]`).
 - 알림의 「되돌리기」는 옮긴 것과 고친 링크를 모두 되돌립니다. 그사이 바뀐 노트는 그대로 두고 이름을 알립니다. 옮긴 노트를 고쳤으면 되돌리지 않습니다. 앱을 다시 시작하면 「되돌리기」는 없어집니다.
 - 작업과 기록의 글에 적은 링크는 고치지 않습니다. 버전 기록은 원래 저장소에 남습니다. 폰에는 이 메뉴가 없습니다.
+- 에이전트에게 노트를 옮겨 달라고 하면 에이전트가 앱 도구 `note_move`로 옮깁니다. 화면의 「옮기기…」와 같은 일을 하고, 카드로 묻지 않습니다. 「묻기」 권한의 대화에서는 카드로 묻습니다.
+  - 대화에 한 줄이 남습니다: 어디에서 어디로 옮겼는지, 링크를 고친 노트, 끊긴 링크. 그 줄의 「되돌리기」는 사용자만 누릅니다. 되돌리면 에이전트가 다음 차례에 압니다.
+  - 되돌리기는 최근 100번, 모두 합쳐 300MB까지 남습니다. 앱을 다시 시작했거나 오래되어 기록이 없어지면 단추 대신 「되돌릴 기록이 남아 있지 않음」이 보입니다.
+  - 주제나 노트 하나로 좁힌 대화는 옮길 곳도 그 범위 안이어야 옮깁니다.
+  - 끊기는 링크가 있으면 에이전트는 옮기지 않고 먼저 알립니다. 사용자가 그래도 좋다고 하면 옮깁니다.
+  - 프로젝트 대화는 고치기로 고른 프로젝트 사이에서만 옮깁니다. 지식 라이브러리의 노트를 옮기거나 라이브러리로 옮기는 일은 라이브러리의 대화가 합니다.
+  - 같은 프로젝트나 라이브러리 안에서 옮긴 것은 에이전트 이름으로 커밋합니다. 그 노트에 커밋하지 않은 고침이 있으면 커밋하지 않습니다.
+  - 다른 프로젝트나 라이브러리로 옮긴 것은 화면에서 옮길 때처럼 커밋하지 않고 남깁니다. 그래서 사용자의 문단은 옮긴 뒤에도 사용자의 것이고, 에이전트는 제안으로만 고칩니다.
+  - 앱 밖의 에이전트에게는 이 도구가 없습니다. 옮긴 것을 보이고 되돌릴 대화가 없기 때문입니다.
+- 읽지 못한 프로젝트가 있으면 그 프로젝트의 링크는 확인하지 못했다고 알립니다.
 ### 목적
 - 노트를 손으로 옮기면 그 노트로 가던 링크와 그림이 끊기고, 어디가 끊겼는지 하나씩 찾아야 합니다.
 ### 의도
@@ -52,7 +67,13 @@ code:
 - 받는 곳에 같은 이름의 노트나 이름이 같은 다른 그림이 있으면 옮기지 않고 까닭을 알립니다.
 - 창을 연 뒤 관계된 노트가 바뀌었으면 아무것도 옮기지 않고 바뀌는 것을 다시 보입니다.
 - 도중에 실패하면 이미 바꾼 파일을 모두 되돌립니다.
+- 에이전트는 사용자가 대화에서 부탁한 노트만 옮깁니다. 노트를 지우는 도구는 없습니다.
+- 「읽기만」 대화는 노트를 옮기지 못합니다. 대화는 고치지 않는 프로젝트에서 노트를 꺼내거나 그곳에 넣지 못합니다.
 ### 결정
+- **사용자가 부탁하면 에이전트가 카드 없이 노트를 옮기고, 사용자는 대화에서 되돌린다.** (2026-12-28)
+  - 까닭: 옮길 때마다 카드를 누르는 것보다 에이전트에게 맡기는 편이 편하다. 「에이전트가 파일관리 권한이 있는게 편할 것 같아.」 지우기는 넣지 않는다(11/20 사용자 결정).
+  - 다시 볼 때: 부탁하지 않은 노트를 에이전트가 옮겼다는 말이 나올 때.
+  - 출처: 사용자의 말 12/28 (중앙 대화)
 - **옮기는 창은 두 칸이다: 왼쪽에서 프로젝트의 주제나 라이브러리의 분류를 고르고, 오른쪽에서 바뀌는 링크 · 그림을 곳마다 본다.** (2026-12-28)
   - 까닭: 고르는 칸 하나로는 프로젝트 · 노트 · 라이브러리가 구분되지 않았다. 「프로젝트에 대한 구분/노트별 구분 라이브러리 등등 고민을 더할게 많고, 디자인이 아쉬워.」
   - 다시 볼 때: 프로젝트와 주제가 많아져 왼쪽 목록에서 찾기 어렵다는 말이 나올 때.
@@ -75,6 +96,16 @@ code:
 - When several notes share a name, only the links that really went to this note change. If the new title equals that of another note, the link uses the unique folder name (`[[folder name|title]]`).
 - "Undo" in the notice takes back the move and the changed links. Notes that changed in the meantime stay as they are, and the app names them. If the moved note itself was edited, nothing is undone. Undo is gone after the app restarts.
 - Links written in tasks and records are not changed. The version history stays in the original repository. The menu is not on the phone.
+- When you ask an agent to move a note, it moves the note with the app tool `note_move`. This does the same as "Move…" on the screen and shows no card. A conversation with the "Ask" permission does ask with a card.
+  - The conversation keeps one line: from where to where, the notes whose links changed, and the broken links. Only the user presses "Undo" on that line. The agent learns of it on its next turn.
+  - Undo is kept for the last 100 moves, up to 300 MB in total. When the record is gone, because the app restarted or the move is old, the line shows "Can no longer be undone" instead of the button.
+  - In a conversation limited to one topic or one note, the destination must also be inside that scope.
+  - When links would break, the agent does not move the note and tells you first. It moves the note once you agree.
+  - A project conversation moves notes only between the projects chosen for it to change. A conversation of the knowledge library moves notes out of or into the library.
+  - A move inside the same project or the library is committed under the agent's name. If the note has edits you have not committed, the move is not committed.
+  - A move to another project or the library is left uncommitted, as after a move on the screen. Your paragraphs therefore stay yours after the move, and an agent can only suggest changes to them.
+  - Agents outside the app do not have this tool, because there is no conversation to show the move and undo it.
+- If a project cannot be read, the app says that links in that project were not checked.
 ### Purpose
 - Moving a note by hand breaks the links to it and its figures, and the user has to look for each broken place.
 ### Intent
@@ -93,7 +124,13 @@ code:
 - If the destination has a note with the same name, or a different figure with the same name, the note is not moved and the dialog says why.
 - If a related note changed after the dialog opened, nothing moves and the dialog shows the changes again.
 - If a move fails midway, every file it changed is put back.
+- An agent moves only notes that the user asked for in the conversation. There is no tool that deletes a note.
+- A read-only conversation cannot move notes. A conversation cannot take a note out of, or put one into, a project it does not change.
 ### Decisions
+- **When the user asks, an agent moves a note without a card, and the user undoes it in the conversation.** (2026-12-28)
+  - Why: leaving it to the agent is easier than pressing a card for each move. "It would be convenient if the agent had permission to manage files." Deleting is not included (user decision, 11/20).
+  - Revisit when: the user says that an agent moved a note nobody asked it to move.
+  - Source: the user's words, 12/28 (central conversation)
 - **The move dialog has two columns: pick a project's topic or a library subject on the left, and see the links and figures that change, by place, on the right.** (2026-12-28)
   - Why: one pick list did not tell projects, notes and the library apart. "There is more to think about, like telling projects, notes and the library apart, and the design falls short."
   - Revisit when: projects and topics grow so many that the left list is hard to search.

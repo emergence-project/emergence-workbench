@@ -83,7 +83,7 @@ export function MoveRoute({ places, to, title }: { places: DocMovePlaces | null;
   return <div className="mv-route" data-ui="지금과 옮긴 뒤">{stop(t('지금', 'Now'), places?.here ?? null)}<span className="mv-arrow" aria-hidden>{Icon.goto}</span>{stop(t('옮긴 뒤', 'After the move'), to)}</div>
 }
 
-const WHY: Record<DocMoveBreak, () => string> = {
+export const WHY: Record<DocMoveBreak, () => string> = {
   locked: () => t('잠긴 노트라 고치지 않음', 'Locked, so not changed'),
   section: () => t('노트는 열리지만 그 절로 가지 않음', 'Opens the note, but not that section'),
   block: () => t('블록이 보이지 않음', 'The block will not show'),
@@ -116,6 +116,7 @@ export function MovePlanView({ places, to, plan }: { places: DocMovePlaces; to: 
         {plan.breaks.length > 0 && <Section title={t('끊기는 링크', 'Links that break')} count={plan.breaks.length}>
           {plan.breaks.map((b, i) => <div key={i} className="mv-line"><span className="sr-icon" aria-hidden>{b.why === 'locked' ? Icon.lock : Icon.link}</span><span className="mv-name">{b.title}</span><span className="muted">{WHY[b.why]()}</span></div>)}
         </Section>}
+        {!!plan.unread?.length && <p className="mv-wait">{t(`지금 열 수 없어 링크를 확인하지 못한 프로젝트: ${plan.unread.join(', ')}`, `Not checked for links, because the project cannot be opened now: ${plan.unread.join(', ')}`)}</p>}
         {!plan.links.length && !plan.pictures.length && !plan.records && !plan.breaks.length && places.here.rid !== to.rid && <p className="muted mv-wait">{t('이 노트를 가리키는 링크와 함께 옮길 그림이 없습니다', 'No links point to this note, and it has no figures to move')}</p>}
       </>}
     </>
@@ -125,11 +126,16 @@ export function MovePlanView({ places, to, plan }: { places: DocMovePlaces; to: 
 /** 옮긴 노트를 연다 */
 export const openDoc = (rid: string, doc: string) => go(rid === LIBRARY_RID ? { page: 'library', topic: doc } : { page: 'part', rid, file: doc })
 
+/** 되돌린 뒤의 알림 글. skipped = 그 뒤에 또 바뀌어 그대로 둔 노트 */
+export const undoneText = (skipped: string[]) => (skipped.length
+  ? t(`되돌렸습니다. 그 뒤에 바뀐 ${skipped.length}개는 그대로 두었습니다: ${skipped.join(', ')}`, `Undone. ${skipped.length} changed since then and stay as they are: ${skipped.join(', ')}`)
+  : t('되돌렸습니다', 'Undone'))
+
 /** 알림의 「되돌리기」: 옮기기와 제목 바꾸기가 함께 쓴다. 그사이 또 고친 노트는 그대로 두고 이름을 알린다 */
 export function undoAction(undo: string, onBack: (at: { rid: string; doc: string }) => void): FlashAction {
   return { label: t('되돌리기', 'Undo'), run: () => void undoDocs(undo).then((r) => {
     onBack(r)
-    flash(r.skipped.length ? t(`되돌렸습니다. 그 뒤에 바뀐 ${r.skipped.length}개는 그대로 두었습니다: ${r.skipped.join(', ')}`, `Undone. ${r.skipped.length} changed since then and stay as they are: ${r.skipped.join(', ')}`) : t('되돌렸습니다', 'Undone'))
+    flash(undoneText(r.skipped))
   }, (e: Error) => flash(e.message, undefined, { error: true })) }
 }
 

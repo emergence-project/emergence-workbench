@@ -6,6 +6,7 @@ import { ConfirmCard } from './agentConfirm.js'
 import { GuideCard } from './agentGuideCard.js'
 import { InfoCard } from './projectInfoCard.js'
 import { TopicCard } from './topicCard.js'
+import { MovedLine } from './agentMove.js'
 import { EnvCard } from './envAsk.js'
 import { AcceptCard } from './acceptCard.js'
 import { AccountCard } from './accountCard.js'
@@ -236,6 +237,8 @@ export const ChatItem = z.discriminatedUnion('kind', [
   InfoCard,
   /** 주제 제안 카드 「주제를 바꿀까요?」 (12/26, contract/topicCard.ts) */
   TopicCard,
+  /** 에이전트가 옮긴 노트와 「되돌리기」 (12/28, contract/agentMove.ts) */
+  MovedLine,
   /** 폴더 · 사이트를 청하는 카드 (명세 138, contract/envAsk.ts) */
   EnvCard,
   /** 돈이 드는 계정으로 바꾸자는 카드 (명세 140, contract/accountCard.ts) */

@@ -162,6 +162,14 @@
 .ac-edit-line .ac-file { flex: 0 1 auto; }
 .ac-edit-go { flex: none; }
 .ac-edit-why { flex-basis: 100%; }
+/* 에이전트가 옮긴 노트 (AgentMoved.tsx): 노트와 되돌리기 · 어디서 어디로 · 링크를 고친 노트 */
+.ac-moved { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); min-width: 0; font-size: var(--fs-sm); color: var(--text-2); }
+.ac-moved-top, .ac-moved-route, .ac-moved-list { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; min-width: 0; max-width: 100%; }
+.ac-moved-what, .ac-moved-undo { flex: none; }
+.ac-moved .doc-chip { max-width: 100%; }
+.ac-moved-route { overflow-wrap: anywhere; }
+.ac-moved-route b { color: var(--text); font-weight: var(--fw-medium); }
+.ac-moved-list { font-size: var(--fs-xs); }
 
 /* 입력란 위 줄: 할 일 · 다음에 보냄 */
 .ac-bar { display: flex; flex-direction: column; gap: 2px; margin-bottom: var(--sp-1); font-size: var(--fs-xs); color: var(--text-2); }

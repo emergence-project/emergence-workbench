@@ -30,7 +30,7 @@ import { reread, useFileEvents } from './autosave'
 import type { Draft } from './autosaveDraft'
 import { DraftOffer } from './DraftOffer'
 import { useNoteEdit } from './noteEdit'
-import { noteGone } from './noteGone'
+import { NOTE_GONE, noteGone } from './noteGone'
 import { josa, plural, revealLabel, t } from './i18n'
 import { flash } from './flash'
 import { Button } from './parts/Button'
@@ -202,7 +202,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   }, { discard: !!onDiscard }).catch((e: Error) => setNotice(e.message)), [rapi, file, saver, setNotice]) // eslint-disable-line react-hooks/exhaustive-deps -- edit의 setEditing은 바뀌지 않는다
   useEffect(() => { void load() }, [load])
   useFileEvents(bus, saver, (e) => (e.type === 'note' && e.research === rid && e.file === file ? e.hash : undefined), {
-    gone: () => setNotice(t('이 노트 파일이 지워졌습니다.', 'This note file was deleted.')),
+    gone: () => setNotice(NOTE_GONE()),
     // 저장하지 않은 고침이 없으면 새 내용을 보인다. 고치는 중이면 편집기를 닫지 않고 그 안의 글을 바꾼다. 고침이 있으면 저장을 멈춘다 (onOutside)
     reload: () => { void load(t('바깥(에이전트나 다른 편집기)에서 바뀐 내용을 불러왔습니다.', 'Loaded changes made outside (by an agent or another editor).')) },
   })
@@ -325,7 +325,7 @@ function LatexPartTab({ rid, file, info, rapi, summary, onSaved, library, onLibr
   const save = edit.saveNow
   const onChange = useCallback((text: string) => saver.edit(text), [saver])
   useFileEvents(bus, saver, (e) => (e.type === 'note' && e.research === rid && e.file === file ? e.hash : undefined), {
-    gone: () => setNotice(t('이 노트 파일이 지워졌습니다.', 'This note file was deleted.')),
+    gone: () => setNotice(NOTE_GONE()),
     reload: () => void load(t('바깥(에이전트나 다른 편집기)에서 바뀐 내용을 불러왔습니다.', 'Loaded changes made outside (by an agent or another editor).')),
   })
 

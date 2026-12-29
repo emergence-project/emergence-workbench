@@ -61,11 +61,12 @@ const store = new AsyncLocalStorage<WriteLog>()
 /** run(과 그 안에서 이어지는 비동기 일)이 쓰는 파일을 log에 모은다 */
 export const collectInto = <T>(log: WriteLog, run: () => T): T => store.run(log, run)
 
-/** 동기로 끝나는 쓰기 하나를 돌리고 쓴 파일을 함께 돌려준다 */
+/** 동기로 끝나는 쓰기 하나를 돌리고 쓴 파일을 함께 돌려준다. 이미 모으는 중이면 바깥에도 알린다 (안에서 모은 쓰기가 에이전트 커밋에서 빠지지 않게) */
 export function collectWrites<T>(run: () => T): { result: T; writes: FileWrite[] } {
-  const log = new WriteLog()
-  const result = collectInto(log, run)
-  return { result, writes: log.take() }
+  const log = new WriteLog(), outer = current()
+  const result = collectInto(log, run), writes = log.take()
+  for (const w of writes) outer?.add(w.file, w.unsure ? 'unknown' : w.before, w.unsure ? 'unknown' : w.after, w.move)
+  return { result, writes }
 }
 
 const current = (): WriteLog | undefined => { const log = store.getStore(); return log?.open ? log : undefined }

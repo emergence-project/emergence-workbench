@@ -76,14 +76,24 @@ export interface UndoItem {
   /** 파일마다 사용자에게 보일 이름 */
   names: ReadonlyMap<string, string>
 }
-/** 되돌리기 표. 앱을 다시 켜면 없어진다 (알림의 「되돌리기」 몫만). 최근 10번까지 */
+/** 되돌리기 표. 앱을 다시 켜면 없어진다. 에이전트가 노트 여럿을 이어서 옮겨도 하나씩 되돌리게 최근 100번까지, 그림이 커도 메모리를 다 쓰지 않게 모두 합쳐 300MB까지 (마지막 것은 늘 남는다) */
 const store = new Map<string, UndoItem>()
+const UNDO_MAX = 100, UNDO_BYTES = 300 * 1024 * 1024
+const sizeOf = (item: UndoItem) => item.changes.reduce((sum, c) => sum + (c.before?.length ?? 0) + (c.after === c.before ? 0 : c.after?.length ?? 0), 0)
 export function keepUndo(item: UndoItem): string {
   const token = crypto.randomUUID()
   store.set(token, item)
-  while (store.size > 10) { const [first] = store.keys(); if (first === undefined) break; store.delete(first) }
+  let bytes = [...store.values()].reduce((sum, x) => sum + sizeOf(x), 0)
+  for (const [key, x] of store) {
+    if (key === token || (store.size <= UNDO_MAX && bytes <= UNDO_BYTES)) break
+    store.delete(key)
+    bytes -= sizeOf(x)
+  }
   return token
 }
+
+/** 아직 되돌릴 수 있는 표인가: 이미 되돌렸거나, 앱을 다시 켰거나, 오래되어 버렸으면 아니다 */
+export const canUndo = (token: string): boolean => store.has(token)
 
 /** 노트 하나의 머리말 · 폴더를 바꾼 쓰기의 되돌리기 표. 폴더를 옮겼으면 새 본문 파일이 그사이 바뀌었을 때 멈춘다 */
 export function undoOfWrites(changes: readonly FileChange[], back: UndoItem['back'], title: string, names: ReadonlyMap<string, string> = new Map()): string {

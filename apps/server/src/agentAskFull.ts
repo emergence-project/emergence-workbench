@@ -5,6 +5,7 @@
  * 실행 카드의 열쇠(「run:<프로그램>」)처럼 명령이 없는 것은 물을 때 명령을 따로 적어 두고(askMeta.cmd, cutCommand) 그것으로 채운다
  */
 import type { ChatItem } from '@rw/core/contract/agentChats'
+import { canUndo } from './fileChanges.js'
 
 const CUT = '…'
 
@@ -23,8 +24,9 @@ export function cutCommand(summary: string, key: string, input: Record<string, u
   return fullSummary(summary, `Bash:${cmd}`) !== summary ? cmd : undefined
 }
 
-/** 화면에 건넬 항목의 사본: 답하지 않은 허락 카드면 명령을 전문으로 */
+/** 화면에 건넬 항목의 사본: 답하지 않은 허락 카드면 명령을 전문으로, 되돌릴 기록이 없어진 옮긴 줄이면 그 표시를 */
 export function wireItem(it: ChatItem, meta: Record<string, { key: string; cmd?: string }> | undefined): ChatItem {
+  if (it.kind === 'moved' && !it.answer && !canUndo(it.undo)) return { ...it, stale: true }
   if (it.kind !== 'ask' || it.answer) return { ...it }
   const m = meta?.[it.id]
   return { ...it, summary: fullSummary(it.summary, m?.cmd === undefined ? m?.key : `Bash:${m.cmd}`) }

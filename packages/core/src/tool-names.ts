@@ -120,6 +120,7 @@ const ACTS: Names = {
   concept_new: ['새 개념노트 만들기', 'Create concept note'],
   concept_link: ['개념노트 연결하기', 'Link concept notes'],
   note_new: ['새 노트 만들기', 'Create note'],
+  note_move: ['노트 옮기기', 'Move note'],
   topic_new: ['새 주제 만들기', 'Create topic'],
   note_topics: ['노트 주제 정하기', 'Set note topics'],
   note_info: ['노트 정보 채우기', 'Fill note info'],

@@ -32,7 +32,7 @@ export interface WorldNote {
   aliases: string[]
 }
 export interface WorldProject { rid: string; title: string; wb: Workbench; notes: WorldNote[] }
-export interface World { library: WorldNote[]; projects: Map<string, WorldProject>; index: ConceptIndex | null }
+export interface World { library: WorldNote[]; projects: Map<string, WorldProject>; index: ConceptIndex | null; /** 읽지 못한 프로젝트의 이름: 그 안의 링크는 모른다 */ unread: string[] }
 
 const cachedRaw = fileCache((text) => text)
 const conceptHead = fileCache((text, file) => { const m = metaOf(splitFrontmatter(text).fm, path.basename(file, '.md')); return { title: m.title, locked: m.locked, aliases: m.aliases } })
@@ -48,17 +48,18 @@ export function readWorld(registry: Registry, index: ConceptIndex | null, fresh 
     } catch { return [] }
   })
   const projects = new Map<string, WorldProject>()
+  const unread: string[] = []
   for (const r of registry.list()) {
-    if (!r.available) continue
+    if (!r.available) { unread.push(r.title); continue }
     try {
       const wb = registry.get(r.id)
       const notes = noteBodies(wb, fresh).map(({ row, body }): WorldNote => ({
         rid: r.id, doc: row.file, id: row.id, type: row.type, title: row.title, locked: row.locked === true, aliases: [], file: path.join(wb.repo, row.file), raw: body, md: row.format === 'md',
       }))
       projects.set(r.id, { rid: r.id, title: r.title, wb, notes })
-    } catch { /* 읽지 못한 프로젝트 */ }
+    } catch { unread.push(r.title) }
   }
-  return { library, projects, index }
+  return { library, projects, index, unread }
 }
 
 export const allNotes = (w: World): WorldNote[] => [...w.library, ...[...w.projects.values()].flatMap((p) => p.notes)]

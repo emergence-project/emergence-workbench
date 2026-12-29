@@ -19,6 +19,7 @@ import { InlineEdits } from './InlineEdits'
 import { useAgentEdits } from './projectQueries'
 import { LIBRARY_SCOPE } from './SuggestionReview'
 import { ReviewButton, ReviewCard } from './AgentReview'
+import { MovedNote } from './AgentMoved'
 import { CentralBoardButton } from './CentralChat'
 import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
 import { DebateEnd, DebateLine, DebateMember } from './Debate'
@@ -195,6 +196,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'info': return docked && infoCardPending(it) ? <InfoCardSpot it={it} /> : <InfoCard chat={chat} it={it} onError={onError} />
     case 'guide': return docked && guideCardPending(it) ? <GuideCardSpot rid={chat.rid} it={it} /> : <GuideCard chat={chat} it={it} onError={onError} />
     case 'topic': return docked && topicCardPending(it) ? <TopicCardSpot it={it} /> : <TopicCard chat={chat} it={it} onError={onError} />
+    case 'moved': return <MovedNote chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return it.small ? <SmallEditLine chat={chat} it={it} onChanges={onChanges} /> : <EditLine chat={chat} it={it} onChanges={onChanges} />
     case 'blocked': return <li className="ac-note" data-ui="막은 일"><ToolName tool={it.tool} /><span>{t('막음', 'Blocked')} · {it.reason}</span></li>
