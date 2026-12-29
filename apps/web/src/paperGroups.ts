@@ -30,7 +30,7 @@ export function groupPapers(rows: PaperRow[], fields: readonly Field[], within: 
 }
 
 export interface FieldChip { id: string; name: string; n: number }
-/** 목록 위의 분야 칩: 전체 문헌은 가장 위 분야와 「분류 없음」, 한 분야를 고르면 그 하위 분야. papers는 거르지 않은 모든 논문 */
+/** 목록 위의 분야 칩: 전체 목록은 가장 위 분야와 「분류 없음」, 한 분야를 고르면 그 하위 분야. papers는 거르지 않은 모든 논문 */
 export function fieldChips(papers: PaperRow[], fields: readonly Field[], within: string | undefined, noField: string): FieldChip[] {
   const chips = under(papers, fields, within ?? null).map((g) => ({ id: g.id, name: g.name, n: g.rows.length }))
   const none = within === undefined ? papers.filter((p) => matchesSubject(p.subjects, '')).length : 0

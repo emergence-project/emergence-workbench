@@ -19,6 +19,7 @@ import { openChatInSidebar } from './agentPanelOpen'
 import { useChatTasks } from './chatTasks'
 import { useChatFind } from './useChatFind'
 import { oneOf, store, strings } from './store'
+import { SideRow } from './parts/SideRow'
 
 /** 에이전트 화면의 대화 목록 주소: #/agent/chats (중앙 'central' · 작업물 'outputs'처럼 대화 id 자리에 둔다) */
 export { CHATS_PAGE }
@@ -36,17 +37,15 @@ type Group = [string, string, ChatRow[]]
 /** 보관함에 든 대화 수: 이 컴퓨터의 보관한 대화와 물러난 옛 중앙 (사이드바 줄과 쪽 머리줄이 같은 셈) */
 const archivedOf = (chats: ChatRow[]) => chats.filter((c) => c.archived && (c.rid !== CENTRAL_RID || !c.machine))
 
-/** 사이드바 「작업물」 줄 아래 줄: 이름 오른쪽에 회색 「보관 n」(0이면 숨김), 아래 줄은 늘 설명글 (작업물 줄과 같은 모양) */
+/** 사이드바 「작업물」 줄 아래 줄: 이름 오른쪽에 회색 「보관 n」(0이면 숨김). 설명글은 툴팁에 (작업물 줄과 같은 모양) */
 export function ChatsLine({ on }: { on: boolean }) {
   const n = archivedOf(useChatList().data?.chats ?? []).length
   return (
-    <button className={`nav ac-line ac-central ac-outputs-line${on ? ' on' : ''}`} data-ui="대화 목록 줄" aria-current={on ? 'page' : undefined} onClick={() => go({ page: 'agent', id: CHATS_PAGE })}>
-      <span className="ac-line-top">
-        <span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.list}</span><span className="label">{t('대화 목록', 'Conversations')}</span>
-        {n > 0 && <span className="acp-line-n" data-ui="보관 수" title={t(`보관한 대화 ${n}개`, `${plural(n, 'archived conversation')}`)}>{t(`보관 ${n}`, `Archived ${n}`)}</span>}
-      </span>
-      <span className="ac-line-meta">{t('모든 대화 보기 · 여러 개 보관 · 삭제', 'See every conversation, archive or delete several')}</span>
-    </button>
+    <SideRow on={on} data-ui="대화 목록 줄" title={t('모든 대화 보기 · 여러 개 보관 · 삭제', 'See every conversation, archive or delete several')} label={t('대화 목록', 'Conversations')} onClick={() => go({ page: 'agent', id: CHATS_PAGE })}
+      mark={<span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.list}</span>}>
+      {n > 0 && <span className="acp-line-n" data-ui="보관 수" title={t(`보관한 대화 ${n}개`, `${plural(n, 'archived conversation')}`)}>{t(`보관 ${n}`, `Archived ${n}`)}</span>}
+    </SideRow>
+
   )
 }
 

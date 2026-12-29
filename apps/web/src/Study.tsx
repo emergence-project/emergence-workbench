@@ -16,6 +16,7 @@ import { Select } from './parts/Select'
 import { LinkChip } from './parts/LinkChip'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
+import { SideRow } from './parts/SideRow'
 
 /**
  * 공부 (11/10 사용자 결정 "공부는 지식 라이브러리에", 시안 N7ik 4절 안 A).
@@ -55,11 +56,11 @@ export function StudySide({ book }: { book?: string }) {
     <div className="cn-side" data-ui="공부 목록">
       <SideTabs label={t('공부', 'Study')}>
       <div className="side-quick" data-ui="빠른 이동">
-        <button className={`nav side-row${book ? '' : ' on'}`} aria-current={book ? undefined : 'page'} data-ui="공부 줄" onClick={() => go({ page: 'study' })}>
-          <span className="q-ico" aria-hidden>{Icon.study}</span><span className="label">{t('모든 책 · 강의', 'All books and lectures')}</span>{!!books?.length && <span className="n">{books.length}</span>}</button>
+        <SideRow on={!book} icon={Icon.study} label={t('모든 책 · 강의', 'All books and lectures')} data-ui="공부 줄" onClick={() => go({ page: 'study' })}>
+          {!!books?.length && <span className="n">{books.length}</span>}</SideRow>
         {books?.map((b) => (
-          <button key={b.id} className={`nav side-row cn-book${book === b.id ? ' on' : ''}`} aria-current={book === b.id ? 'page' : undefined} data-ui="공부 책 줄" data-ui-item={b.title} title={b.title} onClick={() => go({ page: 'study', book: b.id })}>
-            <span className="label">{b.title}</span><span className="n">{b.done}/{b.chapters}</span></button>
+          <SideRow key={b.id} className="cn-book" on={book === b.id} label={b.title} data-ui="공부 책 줄" data-ui-item={b.title} title={b.title} onClick={() => go({ page: 'study', book: b.id })}>
+            <span className="n">{b.done}/{b.chapters}</span></SideRow>
         ))}
       </div>
       </SideTabs>
