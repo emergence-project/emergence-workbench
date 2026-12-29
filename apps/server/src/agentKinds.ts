@@ -78,7 +78,7 @@ export function acpSpecOf(id: string | undefined, configDir?: string): AcpSpec |
 function binDirs(home = os.homedir()): string[] {
   const extra = process.platform === 'win32'
     ? [...(process.env.APPDATA ? [path.join(process.env.APPDATA, 'npm')] : []), ...(process.env.LOCALAPPDATA ? [path.join(process.env.LOCALAPPDATA, 'pnpm')] : [])]
-    : ['.npm-global/bin', '.local/share/pnpm', 'Library/pnpm', '.volta/bin', '.bun/bin', '.local/bin'].map((d) => path.join(home, d))
+    : ['.npm-global/bin', '.local/share/pnpm', 'Library/pnpm', '.volta/bin', '.bun/bin', '.local/bin', '.opencode/bin', '.grok/bin'].map((d) => path.join(home, d))
   return [...new Set([...pathDirs(claudeEnv()), ...extra])]
 }
 

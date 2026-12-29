@@ -10,12 +10,14 @@
  * - Claude만 되는 것: 되돌리기 · 탐색 하위 에이전트 · 계획 · 뒤에서 도는 명령 (대화 줄의 mark를 보내지 않으므로 되돌릴 자리가 생기지 않는다).
  */
 import { spawn, type ChildProcess } from 'node:child_process'
+import fs from 'node:fs'
 import os from 'node:os'
 import { currentCode } from '@rw/core'
 import type { ModelChoice } from '@rw/core/contract/agentChats'
 import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type ToolDecision, type Turn } from './agentChats.js'
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
 import { AGY_ID, agyArgs, agyRepoOk, agyToolDoc } from './agyGuard.js'
+import { acpGuard, grokMcp, inDir, mergeCall, OPENCODE_ID, OPENCODE_RUNS, type AcpGuard } from './acpGuard.js'
 import { agentGitEnv } from './git.js'
 import { noteUnboxed } from './appHistory.js'
 import { codexAcpJs, ensureCodexAcp } from './codexAcp.js'
@@ -141,6 +143,8 @@ export function commandOf(v: unknown): string {
  * - Codex: rawInput { server, tool, arguments } (kind는 execute)
  * - Antigravity: rawInput { ServerName, ToolName, Arguments } (kind는 execute, 제목은 "MCP Tool note_read")
  * - Gemini: 허락 요청의 _meta, 제목 "note_read (workbench MCP Server)", 호출 id "mcp_workbench_note_read-…"
+ * - Grok: rawInput { variant: MCPTool · UseTool, tool_name: "workbench__note_read", tool_input }
+ * - OpenCode: 제목 "workbench_note_read" (kind는 other)
  */
 function mcpName(tc: Json): string | undefined {
   const raw = rec(tc.rawInput)
@@ -152,8 +156,11 @@ function mcpName(tc: Json): string | undefined {
   if (agy) return agy.server === MCP_NAME ? known(agy.tool) : undefined
   // 명령 · 고치기는 글(명령 줄, 경로)로 앱 도구인 척할 수 있다: 위의 서버 칸으로만 본다
   if (tc.kind === 'execute' || tc.kind === 'edit') return undefined
+  const grok = grokMcp(raw)
+  if (grok) return grok.server === MCP_NAME ? known(grok.tool) : undefined
   const title = str(tc.title)
-  return known(/^(?:mcp[.:]\s*)?workbench\.([a-z_]+)$/.exec(title)?.[1]
+  return known((tc.kind === 'other' ? /^workbench_([a-z_]+)$/.exec(title)?.[1] : undefined)
+    ?? /^(?:mcp[.:]\s*)?workbench\.([a-z_]+)$/.exec(title)?.[1]
     ?? /^([a-z_]+) \(workbench MCP Server\)$/.exec(title)?.[1]
     ?? /^mcp_workbench_([a-z_]+)(?:-|$)/.exec(str(tc.toolCallId))?.[1])
 }
@@ -170,23 +177,26 @@ export function callsOf(tc: Json): AcpCall[] {
   const raw = rec(tc.rawInput)
   const kind = str(tc.kind)
   const paths = list(tc.locations).map((l) => str(rec(l).path)).filter(Boolean)
-  const p = paths[0] || str(raw.file_path) || str(raw.path) || str(raw.absolute_path)
+  const p = paths[0] || str(raw.file_path) || str(raw.path) || str(raw.absolute_path) || str(raw.filePath) || str(raw.target_file)
   const name = mcpName(tc)
-  if (name) return [{ tool: `mcp__${MCP_NAME}__${name}`, input: isRec(raw.arguments) ? raw.arguments : isRec(raw.Arguments) ? raw.Arguments : raw, mcp: true }]
+  if (name) return [{ tool: `mcp__${MCP_NAME}__${name}`, input: [raw.arguments, raw.Arguments, raw.tool_input].find(isRec) ?? raw, mcp: true }]
+  const grok = grokMcp(raw)
+  if (grok) return [otherMcp(grok.server, grok.tool, raw.tool_input)]
   const agy = agyMcp(raw)
   // 앱 도구가 아닌 커넥터: 이름을 보이고 묻는다
   if (agy) return [otherMcp(agy.server, agy.tool, raw.Arguments)]
   if (str(raw.server) && str(raw.tool) && !('command' in raw)) return [otherMcp(str(raw.server), str(raw.tool), raw.arguments)]
-  if (kind === 'execute') return [{ tool: 'Bash', input: { command: commandOf(raw.command ?? raw.cmd) || str(tc.title) } }]
+  if (kind === 'execute') return [{ tool: 'Bash', input: { command: inDir(commandOf(raw.command ?? raw.cmd) || str(tc.title), str(tc.elsewhere)) } }]
   if (kind === 'delete') return (paths.length ? paths : [p]).map((f) => ({ tool: 'Bash', input: { command: `rm ${JSON.stringify(f)}` } }))
   if (kind === 'edit' || kind === 'move') {
     const files = paths.length ? paths : [p]
     if (typeof raw.content === 'string' && !('old_string' in raw)) return files.map((f) => ({ tool: 'Write', input: { file_path: f, content: raw.content } }))
-    return files.map((f) => ({ tool: 'Edit', input: { file_path: f, old_string: str(raw.old_string), new_string: str(raw.new_string) } }))
+    return files.map((f) => ({ tool: 'Edit', input: { file_path: f, old_string: str(raw.old_string) || str(raw.oldString), new_string: str(raw.new_string) || str(raw.newString) } }))
   }
   if (kind === 'read' || kind === 'search') return [{ tool: kind === 'search' ? 'Grep' : 'Read', input: { file_path: p, ...(kind === 'search' && { pattern: str(raw.pattern) || str(tc.title) }) } }]
   if (kind === 'fetch') return [{ tool: str(raw.query) ? 'WebSearch' : 'WebFetch', input: { url: str(raw.url) || str(raw.prompt) || str(tc.title), query: str(raw.query) } }]
   if (kind === 'think' || kind === 'switch_mode') return [{ tool: 'TodoWrite', input: {}, free: true }]
+  if (raw.variant === 'Task') return [{ tool: 'Subagent', input: raw }] // Grok: 하위 에이전트의 도구도 저마다 다시 묻는다
   return [{ tool: str(tc.title).slice(0, 80) || 'tool', input: raw }]
 }
 
@@ -227,7 +237,7 @@ function blocksOf(text: string, x: Turn, images: boolean): Json[] {
 /** 대화마다 여는 앱 MCP 입구 (HTTP). 앱 서버가 듣는 중이 아니면(시험) 없음 */
 export type ChatMcp = (o: { appChat?: string; central?: boolean; chat?: string; gate: RunInput['canUseTool'] }) => { url: string; close(): void } | undefined
 
-function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, configDir?: string, appChat = false, box?: CodexBox): ChildProcess {
+function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, configDir?: string, appChat = false, box?: CodexBox, onGuard?: (g: AcpGuard | undefined) => void): ChildProcess {
   const cmd = acpCommand(spec, configDir)
   if (!cmd) {
     if (spec.id === 'codex' && configDir && codexBin(configDir)) throw new Error(t('Codex 연결부를 받지 못했습니다. 인터넷 연결을 확인하고 다시 보내 주세요', 'Could not download the Codex connector. Check the internet connection and send again'))
@@ -237,8 +247,11 @@ function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, config
   }
   // 앱을 고치는 Codex는 앱 밖과 같이 작업 폴더의 AGENTS.md · .agents/를 스스로 읽는다. 앱 저장소에서 도는 다른 대화(중앙 등)는 개발 지침을 읽지 않는다 (명세 133, codexCli.ts)
   const guide = spec.id === 'codex' && !appChat ? codexAppGuideConfig(cwd) : undefined
-  const args = spec.id === AGY_ID ? [...cmd.args, ...agyArgs()] : cmd.args
-  const proc = ownChild(spawn(cmd.file, args, { cwd, env: acpEnv({ ...agentGitEnv('parameters'), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true }))
+  const guard = acpGuard(spec.id, cmd.args, cwd)
+  onGuard?.(guard)
+  const args = spec.id === AGY_ID ? [...cmd.args, ...agyArgs()] : guard?.args ?? cmd.args
+  const proc = ownChild(spawn(cmd.file, args, { cwd, env: acpEnv({ ...agentGitEnv('parameters'), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env, ...guard?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true }))
+  if (guard?.done) { proc.once('exit', guard.done); proc.once('error', guard.done) }
   if (appChat) yieldCpu(proc.pid)
   return proc
 }
@@ -357,6 +370,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
   return Object.assign(async function* run(input: RunInput): AsyncIterable<RunEvent> {
     await ready(spec, configDir)
     if (spec.id === AGY_ID) await agyRepoOk(input, configDir)
+    if (spec.id === OPENCODE_ID) await agyRepoOk(input, configDir, { name: spec.name, spots: OPENCODE_RUNS, trust: 'opencode-trust.json' })
     // Codex: 환경의 범위로 격리한다 (명세 138, codexBox.ts). 앱이 고정한 연결부일 때만. 확인하지 못하면 전의 길로 열고 격리되었다고 알리지 않는다
     const cmd = spec.id === 'codex' && configDir ? acpCommand(spec, configDir) : undefined
     const got = cmd?.bundled && cmd.env?.CODEX_PATH && configDir ? await codexBoxFor(input, configDir, cmd.env.CODEX_PATH, acpEnv({ ...agentGitEnv('parameters'), ...input.env })) : undefined
@@ -376,7 +390,12 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
 
   async function* open(input: RunInput, box?: CodexBox, why?: Unboxed): AsyncIterable<RunEvent> {
     const out = new Inbox<RunEvent>()
-    const proc = launch(spec, input.cwd, input.env, configDir, !!input.appChat, box)
+    let guard: AcpGuard | undefined
+    const proc = launch(spec, input.cwd, input.env, configDir, !!input.appChat, box, (g) => { guard = g })
+    /** OpenCode · Grok: 호출마다 모은 알림(mergeCall)과, 아직 보이지 않은 호출 */
+    const merged = new Map<string, Json>()
+    const unseen = new Set<string>()
+    const cwd = (() => { try { return fs.realpathSync(input.cwd) } catch { return input.cwd } })()
     const kill = () => stopChildSurely(proc, limits.killMs)
     input.signal.addEventListener('abort', kill, { once: true })
     // 종류 표시가 없는 물음(토론방의 자리 · 검토자)은 글로만 답한다: 앱 도구를 붙이지 않는다 (12/5)
@@ -418,7 +437,12 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         text += chunk
         out.push({ type: 'delta', text: chunk })
       } else if (kind === 'agent_thought_chunk' && chunk) thought += chunk
-      else if (kind === 'tool_call') {
+      else if (kind === 'tool_call' && guard && str(u.toolCallId)) {
+        flush()
+        merged.set(str(u.toolCallId), mergeCall(undefined, u, cwd))
+        unseen.add(str(u.toolCallId))
+        if (DONE.has(str(u.status))) { show(str(u.toolCallId)); out.push({ type: 'toolDone', id: str(u.toolCallId) }) }
+      } else if (kind === 'tool_call') {
         flush()
         const c = callsOf(u)[0]!
         const id = str(u.toolCallId)
@@ -426,11 +450,22 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         if (!c.free) out.push({ type: 'tool', tool: c.tool, input: c.input, ...(id && { id }) })
         if (box && c.tool === 'Edit') for (const x of callsOf(u).slice(1)) out.push({ type: 'tool', tool: x.tool, input: x.input }) // 격리된 대화는 허락을 거치지 않아 고친 파일을 여기서만 안다
         if (id && DONE.has(str(u.status))) out.push({ type: 'toolDone', id })
+      } else if (kind === 'tool_call_update' && unseen.has(str(u.toolCallId))) {
+        const id = str(u.toolCallId), done = DONE.has(str(u.status))
+        merged.set(id, mergeCall(merged.get(id), u, cwd))
+        if (done || Object.keys(rec(u.rawInput)).length) show(id)
+        if (done) out.push({ type: 'toolDone', id })
       } else if (kind === 'tool_call_update' && str(u.toolCallId) && DONE.has(str(u.status))) {
         out.push({ type: 'toolDone', id: str(u.toolCallId) }) // 결과가 돌아옴: 다시 켜질 때 끊긴 명령을 가린다 (agentInterrupted.ts)
       } else if (kind === 'plan') {
         out.push({ type: 'tool', tool: 'TodoWrite', input: { todos: list(u.entries).map(rec).map((e) => ({ content: str(e.content), status: str(e.status) })) } })
       } else if (kind === 'usage_update' && typeof u.used === 'number' && typeof u.size === 'number') context = { used: u.used, window: u.size }
+    }
+    /** 모은 알림으로 단계 한 줄을 보인다 (호출마다 한 번, 종류와 인자가 온 뒤) */
+    const show = (id: string) => {
+      if (!unseen.delete(id)) return
+      const c = callsOf(merged.get(id)!)[0]!
+      if (!c.free) out.push({ type: 'tool', tool: c.tool, input: c.input, id })
     }
     /** MCP 도구로 알린 호출 (id마다): Codex의 허락 요청은 이름 없이 이 id만 싣는다 */
     const mcpCalls = new Map<string, AcpCall>()
@@ -441,8 +476,11 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     /** 거절한 뒤에 부른 도구의 id */
     const later = new Set<string>()
     const permission = async (params: Json): Promise<Json> => {
-      const calls = callsOf(rec(params.toolCall))
       const call = str(rec(params.toolCall).toolCallId) // tool 사건의 id와 같다: 카드가 어느 단계 줄의 것인지 (agentInterrupted.ts)
+      const asked = guard ? mergeCall(merged.get(call), rec(params.toolCall), cwd, true) : rec(params.toolCall)
+      if (guard && call) { merged.set(call, asked); show(call) }
+      // 경로를 알 수 없는 읽기 · 고치기는 작업 폴더의 것으로 보지 않고 모르는 도구로 묻는다
+      const calls = callsOf(asked).map((c) => (guard && ['Read', 'Edit', 'Write'].includes(c.tool) && !c.input.file_path ? { tool: `Unknown file (${c.tool})`, input: rec(asked.rawInput) } : c))
       let ok: ToolDecision = { allow: true }
       for (const said of calls) {
         // 빈 명령은 판정이 읽기로 보고 지나간다: 먼저 알린 MCP 호출로 바꾸고, 그것도 없으면 모르는 도구로 묻는다 (12/29)
@@ -494,13 +532,15 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         if (list(rec(r).configOptions).length) state = r
       }
       // 모드: 모드 칸에서, 거기 없으면 전의 방식(modes)에서 찾는다
-      const wants = spec.modeFor({ app: !!input.appChat, write: input.write }), modeOption = configSelect(opened, 'mode')
+      const wants = guard?.mode ? [guard.mode] : spec.modeFor({ app: !!input.appChat, write: input.write }), modeOption = configSelect(opened, 'mode')
       const mode = wants.find((m) => modeOption?.values.some((x) => x.value === m))
-      if (modeOption && mode) await setOption(modeOption, mode).catch(optional)
+      if (modeOption && mode) await setOption(modeOption, mode).catch(guard?.mode ? (e: Error) => { throw e } : optional)
       else {
         const modes = list(rec(rec(opened).modes).availableModes).map((m) => str(rec(m).id)), want = wants.find((m) => modes.includes(m))
-        if (want) await conn.request('session/set_mode', { sessionId, modeId: want }, quietMs).catch(optional)
+        if (want) await conn.request('session/set_mode', { sessionId, modeId: want }, quietMs).catch(guard?.mode ? (e: Error) => { throw e } : optional)
+        else if (guard?.mode) throw new Error(t(`${spec.name}가 앱에 묻는 설정으로 열리지 않아 대화를 열지 않았습니다`, `${spec.name} did not open with the settings that make it ask the app, so the conversation was not opened`))
       }
+      await guard?.ready?.()
       /** 고른 모델을 정한다: 모델 칸과 깊이 칸으로, 칸이 없거나 그 값을 모르면 전의 방식으로 */
       const setModel = async () => {
         const option = configSelect(state, 'model'), pick = modelPick(state, input.model)
@@ -533,7 +573,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         blocked = mute = undefined
         let r = rec(await conn.request('session/prompt', { sessionId, prompt: blocksOf(prompt, x, images) }))
         // 앱이 명령 하나를 막았는데 에이전트가 차례를 통째로 취소했으면, 까닭을 알리고 그 명령 없이 이어 가게 한다 (두 번까지)
-        const stuck = () => (str(r.stopReason) === 'cancelled' ? blocked : str(r.stopReason) === 'end_turn' ? mute : undefined)
+        const stuck = () => (str(r.stopReason) === 'cancelled' ? blocked ?? (guard ? mute : undefined) : str(r.stopReason) === 'end_turn' ? mute : undefined)
         for (let again = 0; again < 2 && !stopping && stuck() !== undefined; again++) {
           const why = stuck()
           blocked = mute = undefined
