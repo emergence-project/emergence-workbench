@@ -1,9 +1,9 @@
 /**
  * 중앙에게 넘기는 하위 대화 요약 글 (agentCentral.ts에서 떼어 냄, 11/20). 상태 없는 순수 함수만 둔다:
- * 보고 절 찾기(kidReport) · 보고 부탁 차례(nudgedLast) · 마지막 글(lastReport) · 한 줄 표지(kidSig) · 요약(digestOf) · 자르기(cut · tail).
+ * 보고 절 찾기(kidReport) · 보고 부탁 차례(nudgedLast) · 마지막 글(lastReport) · 주 대화의 검토에 줄 보고(reportsSince) · 한 줄 표지(kidSig) · 요약(digestOf) · 자르기(cut · tail).
  */
 import { REPORT_HEAD } from '@rw/core'
-import { APP_RID, type CentralKid, type ChatItem } from '@rw/core/contract/agentChats'
+import { APP_RID, type CentralKid, type Chat, type ChatItem } from '@rw/core/contract/agentChats'
 
 /** 중앙에게 넘기는 하위 대화 한 줄의 마지막 글 길이 */
 export const REPORT_CHARS = 300
@@ -49,6 +49,23 @@ export function lastReport(items: ChatItem[], n = REPORT_CHARS): string | undefi
     if (it.kind === 'text' && !it.sub && it.text.trim()) return oneLine(it.text, n)
   }
   return undefined
+}
+
+/** 주 대화의 검토에 줄 보고의 길이: 하나와 모두 (명세 168 C11) */
+const REVIEW_REPORT = 1500, REVIEW_REPORTS = 10_000
+/**
+ * 주 대화가 연 하위 대화마다 마지막 보고 (명세 168 C11): since(앞 검토를 시작한 때) 뒤에 온 것만, 최근 것 먼저.
+ * 보고 절이 있으면 그 절을, 없으면 마지막 글을 쓴다. 다 싣지 못하면 몇을 뺐는지 left에 센다
+ */
+export function reportsSince(kids: readonly Pick<Chat, 'title' | 'items'>[], since = ''): { reports: { title: string; text: string }[]; left: number } {
+  const got = kids.flatMap((k) => {
+    const last = [...k.items].reverse().find((it) => it.kind === 'text' && !it.sub && !!it.text.trim())
+    const text = kidReport(k.items) ?? lastReport(k.items, REVIEW_REPORT)
+    return last && text && last.at > since ? [{ title: k.title, text: cut(text, REVIEW_REPORT), at: last.at }] : []
+  }).sort((a, b) => b.at.localeCompare(a.at))
+  let room = REVIEW_REPORTS
+  const fit = got.filter((r) => { room -= r.text.length; return room >= 0 })
+  return { reports: fit.map(({ title, text }) => ({ title, text })), left: got.length - fit.length }
 }
 
 export function oneLine(s: string, n: number): string {

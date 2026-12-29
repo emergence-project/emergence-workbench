@@ -311,9 +311,10 @@ export const ChatItem = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('usage'), at: z.string(), agent: z.literal('codex').optional(), rows: z.array(UsageRow).optional(), error: z.string().optional() }).strict(),
   /**
    * 다른 에이전트의 검토 (11/9 "Claude가 쓰고 Codex가 검토", 명세 168부터 일한 에이전트가 아니면 누구나): 읽기만 하는 검토자가 고친 곳 · 요청 · 마지막 답을 읽고 남긴 글.
-   * edits = 본 고친 곳 수, text가 없고 error도 없으면 검토하는 중. auto = 저절로 검토. 넘기기 전에는 대화 에이전트의 맥락에 들지 않는다
+   * edits = 본 고친 곳 수, text가 없고 error도 없으면 검토하는 중. auto = 저절로 검토. 넘기기 전에는 대화 에이전트의 맥락에 들지 않는다.
+   * reports = 주 대화의 검토가 함께 읽은 하위 대화의 보고 수, textOnly = 격리된 대화라 파일을 열지 않고 받은 글만 읽음 (명세 168)
    */
-  z.object({ kind: z.literal('review'), at: z.string(), by: AgentId, edits: z.number(), text: z.string().optional(), error: z.string().optional(), seconds: z.number().optional(), auto: z.boolean().optional() }).strict(),
+  z.object({ kind: z.literal('review'), at: z.string(), by: AgentId, edits: z.number(), reports: z.number().optional(), textOnly: z.boolean().optional(), text: z.string().optional(), error: z.string().optional(), seconds: z.number().optional(), auto: z.boolean().optional() }).strict(),
   /**
    * 중앙 방 사람의 답 (11/20 사용자 결정 "중앙 = 여럿이 말하는 방"): 사용자가 @이름 · @모두로 부르거나 방장이 room_ask로 물었을 때.
    * q = 방장이 물은 말 (from host), fold = 읽기만 사람의 접힌 요약. text가 없고 error도 없으면 답하는 중

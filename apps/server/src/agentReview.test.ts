@@ -7,6 +7,7 @@ import { DEFAULT_AGENT_SETTINGS, normalizeAgentSettings, type AgentSettings } fr
 import type { ChatItem } from '@rw/core/contract/agentChats'
 import { AgentChats, type AgentRunner, type RunEvent } from './agentChats.js'
 import { claudeAccount, claudeLogin, codexAccount, jwtClaims } from './agentAccounts.js'
+import { reportsSince } from './agentCentralDigest.js'
 import { reviewPrompt } from './agentPrompts.js'
 
 const box = vi.hoisted(() => ({ on: false }))
@@ -196,6 +197,35 @@ describe('어느 에이전트의 대화에서나 검토 (명세 168)', () => {
       expect(seen).toEqual([])
     } finally { box.on = false }
     o.end()
+  })
+
+  it('격리된 대화: Gemini와 더한 에이전트는 그 폴더가 아니라 앱의 폴더에서 받은 글만 읽고, 카드에 표시한다 (12/29 사용자 결정)', async () => {
+    const seen: string[] = [], prompts: string[] = []
+    const ask: AgentRunner = async function* (input): AsyncIterable<RunEvent> { seen.push(input.cwd); prompts.push(input.prompt); yield { type: 'text', text: '고칠 것 없음' }; yield { type: 'result', ok: true } }
+    const codex: { cwd?: string } = {}
+    const o = await open('claude-code', { others: { gemini: ask }, otherFor: () => ask, review: async (x) => { codex.cwd = x.cwd; return '고칠 것 없음' } }), here = seen.length
+    const deps = o.chats['deps'], home = deps.project('p').repo
+    deps.project = (rid) => ({ repo: rid === 'p' ? home : '/central', title: rid })
+    o.chats['chats'].get(o.id)!.isolated = true
+    o.chats.review(o.id, false, ['gemini', 'x-Antigravity', 'codex'])
+    await o.done()
+    expect(seen.slice(here)).toEqual(['/central', '/central'])
+    expect(prompts.at(-1)).toContain('You cannot open files')
+    expect(codex.cwd).toBe(home)
+    expect(o.reviews().map((r) => [r.by, r.textOnly])).toEqual([['gemini', true], ['x-Antigravity', true], ['codex', undefined]])
+    o.end()
+  })
+
+  it('C11 하위 대화의 보고: 지난 검토 뒤에 온 마지막 보고만, 최근 것 먼저. 길면 옛 것을 빼고 그렇다고 적는다', () => {
+    const kid = (title: string, at: string, text: string) => ({ title, items: [{ kind: 'user', at: '1', text: '일' }, { kind: 'text', at, text }] satisfies ChatItem[] })
+    const kids = [kid('가', '3', '글\n## 보고\n부호를 고침'), kid('나', '5', '경계를 확인함'), kid('다', '2', '옛 보고')]
+    expect(reportsSince(kids, '2')).toEqual({ reports: [{ title: '나', text: '경계를 확인함' }, { title: '가', text: '부호를 고침' }], left: 0 })
+    expect(reportsSince(Array.from({ length: 9 }, (_, i) => kid(`k${i}`, String(i + 1), '가'.repeat(3000)))).left).toBe(3)
+    const review: ChatItem = { kind: 'review', at: '2', by: 'codex', edits: 0, text: '고칠 것 없음' }
+    const { prompt, reports } = reviewPrompt({ title: 'T', items: [{ kind: 'user', at: '1', text: '요청' }, review], agent: 'claude-code' }, { by: 'codex', kids: (since) => reportsSince(kids, since) })
+    expect(reports).toBe(2)
+    expect(prompt).toContain('Report of "가":\n부호를 고침')
+    expect(prompt).not.toContain('옛 보고')
   })
 
   it('자동 검토: 고른 목록(reviewBy)에서 일한 에이전트를 뺀다. 일한 에이전트뿐이면 검토하지 않는다', async () => {

@@ -4,9 +4,11 @@
  * readOnlyAsk는 토론 방의 한 번 묻기(agentRoom.ts)도 쓴다.
  */
 import { roomName } from '@rw/core'
-import type { ChatEffort, ChatItem, Reviewer } from '@rw/core/contract/agentChats'
+import type { Chat, ChatEffort, ChatItem, Reviewer } from '@rw/core/contract/agentChats'
 import type { AgentRunner, OneShot, OnModel } from './agentRun.js'
 import { clip } from './agentPolicy.js'
+import { reportsSince } from './agentCentralDigest.js'
+import { reviewPrompt } from './agentPrompts.js'
 import { otherRunnerOf, type OtherRunners } from './agentOthers.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -73,6 +75,19 @@ export function reviewerOf(a: Reviewer, deps: ReviewDeps): Ask | undefined {
   let run: AgentRunner | undefined
   try { run = otherRunnerOf(deps, a) } catch { return undefined } // 설정에서 지운 에이전트
   return run && ((prompt, cwd, signal) => readOnlyAsk(run, prompt, cwd, { whole: true, ...(signal && { signal }) }))
+}
+
+type Reviewed = Pick<Chat, 'id' | 'rid' | 'title' | 'items' | 'agent' | 'isolated' | 'main' | 'openedBy' | 'updated'>
+/**
+ * 검토자마다 줄 글. closed = 격리된 대화라 그 폴더에서 띄우지 않고 받은 글만 줄 검토자 (12/29 사용자 결정. Codex는 읽기 전용 격리로 돌아 폴더를 연다).
+ * 주 대화면 그 대화가 연 하위 대화(all에서 찾음)의 보고도 준다 (명세 168 C11). read = 묶어 둔 대화를 풀어 읽는다
+ */
+export function reviewJobs<T extends { by: Reviewer }>(c: Reviewed, who: readonly T[], all: Iterable<Reviewed>, read: (id: string) => Reviewed): (T & { closed: boolean; prompt: string; edits: number; reports: number })[] {
+  const kids = c.main ? [...all].filter((k) => k.rid === c.rid && k.openedBy?.kind === 'chat' && k.openedBy.id === c.id) : []
+  return who.map((a) => {
+    const closed = !!c.isolated && a.by !== 'codex' && !textOnly(a.by)
+    return { ...a, closed, ...reviewPrompt(c, { files: !textOnly(a.by) && !closed, by: a.by, kids: (since) => reportsSince(kids.filter((k) => !since || k.updated > since).map((k) => read(k.id)), since) }) }
+  })
 }
 
 const names = (by: readonly Reviewer[], sep: string) => by.map(reviewerName).join(sep)
