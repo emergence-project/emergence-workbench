@@ -16,7 +16,7 @@
 /* 왼쪽 사이드바 머리줄 (SectionToc.tsx SideTabs, 11/28): 왼쪽에 아이콘(그 장소의 홈)이나 이름, 오른쪽에 보기 단추. 탭 바와 같은 높이 */
 .side-tabbar.side-head { display: flex; align-items: center; gap: var(--sp-1); height: var(--head-h); padding: 0 var(--sp-2); }
 .side-head .sp { flex: 1; }
-.side-head-name { padding-left: var(--sp-1); font-size: var(--fs-md); font-weight: var(--fw-title); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-head-name { padding-left: var(--sp-1); font-size: var(--side-head-fs); font-weight: var(--fw-title); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .side-head-views { display: flex; align-items: center; gap: 2px; }
 .side-head-views .icon-btn { position: relative; }
 .side-head-views .icon-btn:disabled { opacity: .35; cursor: default; }

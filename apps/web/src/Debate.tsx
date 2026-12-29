@@ -212,8 +212,8 @@ function SeatRow({ seat, role, onPick, onRemove, disabled }: { seat: DebateSeat;
   )
 }
 
-/** 오른쪽 칸의 토론 설정. 고른 값은 다음 토론의 기본이 된다 */
-/** 토론 대화 「이 대화」 칸의 참가와 토론 설정 (11/30 「구조 통일」: 예전에는 토론 대화의 한 칸 전체) */
+/** 토론 대화의 「토론」 칸: 참가와 토론 설정. 고른 값은 다음 토론의 기본이 된다.
+ *  오른쪽 레일에서 다른 확장과 같은 자리의 단추로 연다 (12/29 사용자 결정, 그 전에는 「이 대화」 칸의 한 절) */
 export function DebatePanel({ chat }: { chat: Chat }) {
   const [fail, setFail] = useState<string | null>(null)
   const change = useDebateChange(chat.id, setFail)
@@ -225,7 +225,6 @@ export function DebatePanel({ chat }: { chat: Chat }) {
   const seats = (s: DebateSeat[]) => void change(() => agentChatsApi.debateSettings(chat.id, { seats: s }))
   const free = [...AGENT_KINDS, ...(kinds ?? []).map((k) => k.id).filter(isCustomAgent)].filter((a) => !d.seats.some((s) => s.agent === a))
   return (
-    // 「이 대화」 칸의 한 절: 다른 절과 같은 제목 모양 (11/30 「구조 통일」)
     <section data-ui="토론 설정">
       <h3>{t('참가와 토론 설정', 'Members and debate settings')} <span className="muted">{t('고른 값은 다음 토론에도', 'Kept for the next debate')}</span></h3>
       <div className="room-rule"><span>{t('사회자가 묻는 차례 (최대)', 'Moderator turns (at most)')}</span><Seg value={d.asks ?? ASKS} name={t('사회자가 묻는 차례 (최대)', 'Moderator turns (at most)')} ui="토론 차례" onPick={(n) => void change(() => agentChatsApi.debateSettings(chat.id, { asks: n }))} options={ASKS_PICK.map((n) => ({ v: n, label: String(n) }))} /></div>
