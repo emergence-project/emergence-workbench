@@ -139,7 +139,12 @@ describe('지금 켜진 설정 읽기', () => {
     const names = async (c: Client) => (await c.listTools()).tools.map((t) => t.name)
     const central = await client(app, true)
     expect(await names(central)).toContain('settings_read')
-    expect(textOf(await central.callTool({ name: 'settings_read', arguments: {} }))).toContain('Server computer: Studio (this computer)')
+    const out = textOf(await central.callTool({ name: 'settings_read', arguments: {} }))
+    expect(out).toContain('Server computer: Studio (this computer)')
+    // 카드로 제안할 수 있는 설정도 여기서 읽는다 (명세 139). 메일은 싣지 않는다
+    expect(out).toMatch(/claude-default-account · .* · now default\n {2}values: default = /)
+    expect(out).toContain('agent-sign-in · ')
+    expect(out).not.toMatch(/@/)
     expect(textOf(await central.callTool({ name: 'app_version', arguments: {} }))).not.toContain('Server computer')
     expect(await names(await client(app, false))).not.toContain('settings_read')
   })
