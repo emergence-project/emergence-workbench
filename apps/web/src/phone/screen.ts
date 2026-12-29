@@ -24,7 +24,7 @@ export const TAB_ROOT: Record<TabKey, Route> = { home: { page: 'home' }, project
 
 /** 탭의 첫 화면인가 (큰 이름의 머리줄) */
 export const isRoot = (r: Route): boolean =>
-  r.page === 'home' || r.page === 'shelves' || (r.page === 'projects' && !r.project) || (r.page === 'agent' && !r.id) || (r.page === 'study' && !r.book)
+  r.page === 'home' || r.page === 'shelves' || (r.page === 'projects' && !r.project) || (r.page === 'agent' && !r.id) || (r.page === 'study' && !r.book && !r.topic)
 
 /** 돌아갈 이력이 없을 때(링크로 바로 연 화면) 「뒤로」가 가는 한 단계 위 */
 export function upOf(r: Route): Route {

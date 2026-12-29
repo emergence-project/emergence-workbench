@@ -32,6 +32,7 @@ import { bareIcons } from './icon-lines.mjs'
 import { seedPartRecord } from './record-part.mjs'
 import { showCommentCrop } from './comment-crop.mjs'
 import { showCloud } from './cloud-chat.mjs'
+import { moveStudyDays } from './study-days.mjs'
 import { emptyTurnLists, failTurnLists, unreadProblem, unreadRefusal } from './turns-empty.mjs'
 
 /** 개념노트 제안 화면들 (screens.mjs). 예제 제안은 fixtures/knowledge/agent-suggestions.json (영어는 fixtures/en의 같은 경로) */
@@ -164,7 +165,7 @@ try {
     return page
   }
   /** 앱 문서(명세 133)는 실제 저장소의 글이 아니라 예제 글로 찍는다. 화면마다의 page.unrouteAll에 지워지지 않게 context에 건다. 이름에 -reader가 든 화면은 관리자 앱이 아닌 앱, -offline은 GitHub에 닿지 못한 앱 */
-  const appDocsOn = async (page) => { await claimsOn(page); await docsOn(page); await entrustOn(page); await historyOn(page) }
+  const appDocsOn = async (page) => { await claimsOn(page); await docsOn(page); await entrustOn(page); await historyOn(page); await moveStudyDays(page.context()) }
   const historyOn = (page) => page.context().route(/\/api\/app-history\/(errors|activity)(\?|$)/, (route) => route.fulfill(historyReply(new URL(route.request().url()), { en: options.lang === 'en' })))
   const entrustOn = (page) => page.context().route(/\/api\/entrust(\/unread)?$/, (route) => { const reply = entrustReply({ en: options.lang === 'en', screen: current }); return route.fulfill(route.request().url().endsWith('/unread') ? { json: { at: reply.json.report?.to ?? null, wait: reply.json.run?.hold ? { at: reply.json.run.from, why: reply.json.run.hold } : null } } : reply) })
   const claimsOn = (page) => page.context().route(/\/api\/agent-work\/specs$/, (route) => route.fulfill(specClaimsReply({ en: options.lang === 'en', chat: appchat })))

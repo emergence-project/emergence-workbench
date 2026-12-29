@@ -10,14 +10,32 @@ export { STUDY_KINDS, STUDY_STATES }
 export const StudyKind = z.enum(STUDY_KINDS)
 export const StudyState = z.enum(STUDY_STATES)
 
+/** 공부 현황이 읽는 장 하나 (12/29): 책마다 따로 받지 않게 목록에 함께 싣는다 */
+export const StudyPart = z.object({
+  title: z.string(),
+  state: StudyState,
+  /** 공부한 날(YYYY-MM-DD, 오래된 것부터). 상태를 바꾸거나 체크한 날을 앱이 적는다 */
+  days: z.array(z.string()),
+  /** 첫 학습 목표 */
+  goal: z.string().optional(),
+  /** 이은 개념노트 수 */
+  notes: z.number(),
+  /** 체크하지 않은 할 일 */
+  todo: z.array(z.string()),
+  /** 아직 없는 개념노트 */
+  missing: z.array(z.object({ id: z.string(), title: z.string() }).strict()),
+}).strict()
 /** 사이드바 · 목록의 책 하나 */
 export const StudyBookRow = z.object({
   id: z.string(),
   title: z.string(),
   kind: StudyKind,
+  /** 공부 현황에서 책을 묶는 주제 (12/29). 없으면 책 하나가 주제다 */
+  subject: z.string().optional(),
   chapters: z.number(),
   /** 상태가 끝인 장 수 */
   done: z.number(),
+  parts: z.array(StudyPart),
 }).strict()
 export const StudyBooks = z.object({ enabled: z.boolean(), books: z.array(StudyBookRow) }).strict()
 
@@ -38,12 +56,13 @@ export const StudyRead = z.object({
 }).strict()
 export const StudyTodo = z.object({ text: z.string(), done: z.boolean() }).strict()
 /** 장(회차) 하나: 학습 목표, 체크리스트 셋(읽을 것 · 개념노트 · 할 일). 11/11 사용자 결정 "회차별 계획" */
-export const StudyChapter = z.object({ title: z.string(), state: StudyState, goals: z.array(z.string()), read: z.array(StudyRead), concepts: z.array(StudyConcept), do: z.array(StudyTodo) }).strict()
+export const StudyChapter = z.object({ title: z.string(), state: StudyState, days: z.array(z.string()), goals: z.array(z.string()), read: z.array(StudyRead), concepts: z.array(StudyConcept), do: z.array(StudyTodo) }).strict()
 /** GET /study/:id */
 export const StudyBook = z.object({
   id: z.string(),
   title: z.string(),
   kind: StudyKind,
+  subject: z.string().optional(),
   source: z.string().optional(),
   chapters: z.array(StudyChapter),
   hash: z.string(),
@@ -58,15 +77,16 @@ const chapterIn = z.object({ title: z.string(), state: StudyState, goals: z.arra
 /** 체크리스트 칸 셋 */
 export const STUDY_LISTS = ['read', 'concepts', 'do'] as const
 /** POST /study: 새 책 · 강의. 장은 줄마다 하나 */
-export const NewStudyBookBody = z.object({ title: z.string(), kind: StudyKind, source: z.string().optional(), chapters: z.array(z.string()) })
+export const NewStudyBookBody = z.object({ title: z.string(), kind: StudyKind, subject: z.string().optional(), source: z.string().optional(), chapters: z.array(z.string()) })
 /** PUT /study/:id: 통째로 고치기 */
-export const SaveStudyBookBody = z.object({ title: z.string(), kind: StudyKind, source: z.string().optional(), chapters: z.array(chapterIn), baseHash: z.string().min(1, 'baseHash (the hash received when reading) is required') })
+export const SaveStudyBookBody = z.object({ title: z.string(), kind: StudyKind, subject: z.string().optional(), source: z.string().optional(), chapters: z.array(chapterIn), baseHash: z.string().min(1, 'baseHash (the hash received when reading) is required') })
 export const StudyCreated = z.object({ id: z.string() }).strict()
 /** POST /study/:id/check: 체크 하나만 바꾼다(파일을 새로 읽어 그 칸만). item은 그 칸의 키 · id · 글로, 그새 줄이 바뀌었으면 409 */
 export const StudyCheckBody = z.object({ chapter: z.number().int().min(0), list: z.enum(STUDY_LISTS), index: z.number().int().min(0), item: z.string(), done: z.boolean() }).strict()
 
 export type StudyKind = z.infer<typeof StudyKind>
 export type StudyState = z.infer<typeof StudyState>
+export type StudyPart = z.infer<typeof StudyPart>
 export type StudyBookRow = z.infer<typeof StudyBookRow>
 export type StudyBooks = z.infer<typeof StudyBooks>
 export type StudyConcept = z.infer<typeof StudyConcept>

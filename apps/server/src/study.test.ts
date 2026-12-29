@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import YAML from 'yaml'
+import { localDate } from '@rw/core'
 import { app, tmp, useSampleApp } from './testkit.js'
 import { parseStudy, studySlug } from './study.js'
 
@@ -26,14 +27,17 @@ describe('study books (공부, library study/<id>.yaml)', () => {
     expect(book.chapters.map((c: { title: string }) => c.title)).toEqual(['Spin coherent states', 'Holstein–Primakoff'])
     expect(book.chapters[0].state).toBe('아직')
 
-    const saved = await app.inject({ method: 'PUT', url: `/api/library/study/${id}`, payload: { title: 'Interacting Electrons', kind: '책', source: 'auerbach1994', baseHash: book.hash,
+    const saved = await app.inject({ method: 'PUT', url: `/api/library/study/${id}`, payload: { title: 'Interacting Electrons', kind: '책', subject: ' Magnetism ', source: 'auerbach1994', baseHash: book.hash,
       chapters: [{ title: 'Spin coherent states', state: '끝', concepts: ['magnon', 'gone'] }, { title: 'Holstein–Primakoff', state: '읽는 중', concepts: [] }] } })
     expect(saved.statusCode, saved.body).toBe(200)
     const after = saved.json()
     expect(after.chapters[0].concepts).toEqual([{ id: 'magnon', title: 'Magnon', checked: 'none', missing: false, done: false, empty: true }, { id: 'gone', title: 'Gone', checked: 'none', missing: true, done: false }])
-    expect((await get('/api/library/study')).books).toEqual([{ id, title: 'Interacting Electrons', kind: '책', chapters: 2, done: 1 }])
+    expect((await get('/api/library/study')).books).toEqual([{ id, title: 'Interacting Electrons', kind: '책', subject: 'Magnetism', chapters: 2, done: 1, parts: [
+      { title: 'Spin coherent states', state: '끝', days: [localDate()], notes: 2, todo: [], missing: [{ id: 'gone', title: 'Gone' }] },
+      { title: 'Holstein–Primakoff', state: '읽는 중', days: [localDate()], notes: 0, todo: [], missing: [] },
+    ] }])
     // 파일은 사람이 읽기 쉽게: 기본값(아직 · 빈 개념노트)은 적지 않는다
-    expect(YAML.parse(fs.readFileSync(path.join(lib, 'study', `${id}.yaml`), 'utf8')).chapters[1]).toEqual({ title: 'Holstein–Primakoff', state: '읽는 중' })
+    expect(YAML.parse(fs.readFileSync(path.join(lib, 'study', `${id}.yaml`), 'utf8')).chapters[1]).toEqual({ title: 'Holstein–Primakoff', state: '읽는 중', days: [localDate()] })
 
     const stale = await app.inject({ method: 'PUT', url: `/api/library/study/${id}`, payload: { title: 'X', kind: '책', baseHash: book.hash, chapters: [] } })
     expect(stale.statusCode).toBe(409)
@@ -41,7 +45,7 @@ describe('study books (공부, library study/<id>.yaml)', () => {
   })
   it('reads hand-written files leniently and refuses bad ids', async () => {
     expect(parseStudy('title: Lectures\nkind: 강의\nchapters:\n  - Week 1\n  - title: Week 2\n    state: 모름\n    concepts: [ok-id, ".hidden"]\n', 'x'))
-      .toEqual({ title: 'Lectures', kind: '강의', chapters: [{ title: 'Week 1', state: '아직', goals: [], read: [], concepts: [], do: [] }, { title: 'Week 2', state: '아직', goals: [], read: [], concepts: [{ id: 'ok-id', done: false }], do: [] }] })
+      .toEqual({ title: 'Lectures', kind: '강의', chapters: [{ title: 'Week 1', state: '아직', days: [], goals: [], read: [], concepts: [], do: [] }, { title: 'Week 2', state: '아직', days: [], goals: [], read: [], concepts: [{ id: 'ok-id', done: false }], do: [] }] })
     expect(parseStudy(': : :', 'fallback').title).toBe('fallback')
     expect((await app.inject({ url: '/api/library/study/..%2Fsecret' })).statusCode).toBe(400)
     expect(studySlug('양자 자성', new Set())).toBe('book')
@@ -75,7 +79,7 @@ describe('study books (공부, library study/<id>.yaml)', () => {
     expect((await check({ chapter: 0, list: 'do', index: 0, item: 'Something else', done: true })).statusCode).toBe(409)
     // 체크한 것만 done을 적고, 체크하지 않은 개념노트 · 할 일은 글자 하나로
     expect(YAML.parse(fs.readFileSync(path.join(lib, 'study', 'nn.yaml'), 'utf8')).chapters[0]).toEqual({
-      title: 'Attention', goals: ['Write the attention formula'],
+      title: 'Attention', days: [localDate()], goals: ['Write the attention formula'],
       read: [{ key: 'vaswaniAttention2017', at: '§3.2', done: true }, { text: 'Karpathy video', url: 'https://example.com/v' }, { key: 'noSuchKey2020' }],
       concepts: ['magnon', { id: 'self-attention', done: true }], do: [{ text: 'Compute softmax by hand', done: true }],
     })
@@ -89,5 +93,22 @@ describe('study books (공부, library study/<id>.yaml)', () => {
     expect(saved.json().chapters[0].do.map((d: { text: string }) => d.text)).toEqual(['Compute softmax by hand', 'Read §3.3'])
     const bad = await app.inject({ method: 'PUT', url: '/api/library/study/nn', payload: { title: 'NN', kind: '강의', baseHash: saved.json().hash, chapters: [{ title: 'A', state: '아직', concepts: [], read: [{ key: 'bad key' }] }] } })
     expect(bad.statusCode).toBe(400)
+  })
+  it('keeps the days studied when chapters move or are renamed, and adds today only when something was studied', async () => {
+    fs.mkdirSync(path.join(lib, 'study'))
+    const file = path.join(lib, 'study', 'g.yaml')
+    fs.writeFileSync(file, 'title: G\nkind: 책\nchapters:\n  - {title: A, state: 끝, days: [2026-01-02, 2026-01-01, bad]}\n  - {title: B, state: 읽는 중, days: [2026-01-03], do: [{text: x, done: true}, y]}\n  - {title: C}\n')
+    const days = async () => (await get('/api/library/study/g')).chapters.map((c: { title: string; days: string[] }) => [c.title, c.days])
+    const put = async (chapters: object[]) => { const r = await app.inject({ method: 'PUT', url: '/api/library/study/g', payload: { title: 'G', kind: '책', baseHash: (await get('/api/library/study/g')).hash, chapters } }); expect(r.statusCode, r.body).toBe(200) }
+    const b = { title: 'B', state: '읽는 중', concepts: [], do: [{ text: 'x', done: true }, { text: 'y' }] }
+    // 차례를 바꾸고, C의 이름을 고치고, 이미 끝난 장을 새로 적어도 오늘 공부한 것이 아니다
+    await put([b, { title: 'A', state: '끝', concepts: [] }, { title: 'C2', state: '아직', concepts: [] }, { title: 'D', state: '끝', concepts: [] }])
+    expect(await days()).toEqual([['B', ['2026-01-03']], ['A', ['2026-01-01', '2026-01-02']], ['C2', []], ['D', []]])
+    // 체크를 풀면 그대로, 체크하면 오늘
+    const check = (done: boolean, index: number, item: string) => app.inject({ method: 'POST', url: '/api/library/study/g/check', payload: { chapter: 0, list: 'do', index, item, done } })
+    await check(false, 0, 'x')
+    expect((await days())[0]).toEqual(['B', ['2026-01-03']])
+    await check(true, 1, 'y'); await check(true, 0, 'x')
+    expect((await days())[0]).toEqual(['B', ['2026-01-03', localDate()]])
   })
 })
