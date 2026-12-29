@@ -135,7 +135,7 @@ summary: "어느 대화에서나 다른 에이전트의 검토와 토론을 부�
   - 사회자가 더 묻자고 해도 고른 차례를 넘으면 정리로 간다. 꼴이 틀린 답이 두 번 오면 정리로 간다.
   - 사회자가 물은 글과 까닭이 화면에 보인다.
   - 사회자와 같은 회사의 모델이 참가하면 알림이 보이고, 아니면 보이지 않는다.
-  - 근거: `apps/server/src/agentDebate.test.ts` · `packages/core/src/debate-asks.test.ts` · `apps/web/src/Debate.test.tsx` · 화면을 띄워 끝난 토론과 도는 토론을 보았다(견본 답).
+  - 근거: #2216 · `apps/server/src/agentDebate.test.ts` · `packages/core/src/debate-asks.test.ts` · `apps/web/src/Debate.test.tsx` · 화면을 띄워 끝난 토론과 도는 토론을 보았다(견본 답).
 - C10. 견줌의 결과를 이 명세에 적는다. (측정)
 - C11. 주 대화의 검토가 읽는 글에, 지난 검토 뒤에 온 하위 대화들의 마지막 보고가 들어간다. (시험)
 - C12. 토론이 꺼진 앱에서는 토론의 화면 · 도구 · 안내가 보이지 않고 검토는 된다. (시험)
