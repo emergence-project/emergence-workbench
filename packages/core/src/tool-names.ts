@@ -142,6 +142,7 @@ const ACTS: Names = {
   canon_propose: ['정본 후보 내기', 'Propose canonical note'],
   topic_propose: ['주제 제안하기', 'Propose topic'],
   task_propose: ['작업 제안하기', 'Propose task'],
+  screen_show: ['화면으로 보이기', 'Show as a screen'],
   verification_check: ['Lean 검사하기', 'Check Lean code'],
   verification_meaning: ['뜻 검토 적기', 'Record meaning check'],
   wake_later: ['나중에 깨우기', 'Wake later'],

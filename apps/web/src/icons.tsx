@@ -102,6 +102,7 @@ export const Icon = {
   /** 되돌리기 (고침 검토, 10/13 시안): 왼쪽으로 굽은 화살표. (12/1 전 반려 기호 sendBack은 의견 보내기로 바뀌어 없앰) */
   revert: <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>,
   /** 앞뒤 펼치기 · 접기 (고침 검토): 바깥으로 벌어진 겹꺾쇠 · 안으로 모인 겹꺾쇠 */
+  enlarge: <svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" /></svg>,
   expand: <svg viewBox="0 0 24 24"><path d="M7 9l5-5 5 5" /><path d="M7 15l5 5 5-5" /></svg>,
   collapse: <svg viewBox="0 0 24 24"><path d="M7 4l5 5 5-5" /><path d="M7 20l5-5 5 5" /></svg>,
   card: <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2.5" /><path d="M8 10.5h8M8 13.5h5" /></svg>,

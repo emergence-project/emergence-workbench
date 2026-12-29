@@ -325,6 +325,9 @@ export const DEFAULT_SCREENS = [
   ['agent-task-done', '#/agent/{done}', '작업 제안 카드'],
   // 에이전트가 옮긴 노트의 줄 (12/28): 바뀐 노트를 펼친 줄과 되돌린 줄 (shots.mjs)
   ['agent-moved', '#/agent/{done}', '옮긴 노트', ['옮기며 바뀐 노트']],
+  // 에이전트가 부품으로 조립한 카드 (명세 176): 글 · 작업물의 그림 (shots.mjs)
+  ['agent-screen-card', '#/agent/{done}', '조립한 카드'],
+  ['agent-screen-big', '#/agent/{done}', '조립한 장', ['조립한 카드 크게 보기']],
   // 폴더 · 사이트를 청하는 카드 (명세 138): 폴더 · 사이트 · 답한 뒤의 줄 (shots.mjs)
   ['agent-env-folder', '#/agent/{done}', '청한 폴더나 사이트'],
   ['agent-env-site', '#/agent/{done}', '청한 폴더나 사이트'],
