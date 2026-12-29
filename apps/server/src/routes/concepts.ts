@@ -12,7 +12,7 @@ import { conceptSources } from '../conceptSources.js'
 import { conceptUsage } from '../conceptUsage.js'
 import { missingConcept, relinkConcepts, undoRelink } from '../conceptRelink.js'
 import { noteLastChange } from '../fileHistory.js'
-import { conceptAsset, inlineCites, noteFile, writeConceptBody, readConceptMd, readConceptMemo, readMacros, setConceptTitle, assertConceptTitleFree } from '../conceptNotes.js'
+import { conceptAsset, inlineCites, noteFile, writeConceptBody, readConceptMd, readConceptMemo, readMacros, setConceptScope, setConceptTitle, assertConceptTitleFree } from '../conceptNotes.js'
 import { readConceptTemplate } from '../conceptTemplate.js'
 import { contentTypeOf, listMaterials } from '../materials.js'
 import { LIBRARY_RID } from '@rw/core'
@@ -32,7 +32,7 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
     if (!ix) throw new WorkbenchError(404, t('공유 라이브러리가 설정되지 않았음', 'No shared library is set'))
     return ix
   }
-  type ListQs = { subjectPrefix?: string; issue?: string; check?: string; ids?: string; sort?: string; dir?: string; q?: string; subject?: string; filter?: string; showEmpty?: string; offset?: string; limit?: string }
+  type ListQs = { subjectPrefix?: string; issue?: string; check?: string; ids?: string; sort?: string; dir?: string; q?: string; subject?: string; filter?: string; showEmpty?: string; scope?: string; offset?: string; limit?: string }
   const listQuery = (qs: ListQs): ListQuery => ({
     subjectPrefix: qs.subjectPrefix,
     issue: Object.hasOwn(ISSUE_SQL, qs.issue ?? '') ? qs.issue as ListQuery['issue'] : undefined,
@@ -42,7 +42,7 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
     dir: qs.dir === 'desc' ? 'desc' : 'asc',
     q: qs.q, subject: qs.subject,
     filter: (['all', 'unfinished', 'checked'].includes(qs.filter ?? '') ? qs.filter : 'all') as ConceptFilter,
-    showEmpty: qs.showEmpty === '1', offset: Number(qs.offset) || 0, limit: Number(qs.limit) || 50,
+    showEmpty: qs.showEmpty === '1', scope: qs.scope === 'shared' ? 'shared' : undefined, offset: Number(qs.offset) || 0, limit: Number(qs.limit) || 50,
   })
   /** 목록 한 쪽 (찾기·분류·거르기, offset부터 limit개). 화면은 전체 목록을 받지 않는다 */
   // 라이브러리를 아직 정하지 않았으면 빈 목록 (오류 대신, 10/21 맥미니: 지식 · 네트워킹 · 설정 › 라이브러리가 404를 냈다)
@@ -133,6 +133,13 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   /** 쓰는 곳과 인용: 이 개념을 쓰는 프로젝트마다, 개념노트의 출처를 그 프로젝트 bib도 갖고 있는지 */
   app.get<{ Params: { id: string } }>('/api/concepts/:id/usage', replies(C.ConceptUsage), async (req): Promise<C.ConceptUsage> => ({ uses: conceptUsage(registry, req.params.id, sourcesOf(req.params.id).sources) }))
   // 잠금 · 사용자 확인은 노트 문서 머리말 경로(PATCH /api/researches/_library/docs/head, 명세 70)가 맡는다
+  /** 지식 종류: 프로젝트 공통지식 표시를 켜고 끈다 (명세 165). 본문은 그대로라 「확인함」이 풀리지 않는다 */
+  app.put<{ Params: { id: string } }>('/api/concepts/:id/scope', replies(C.ConceptMd), async (req): Promise<C.ConceptMd> => {
+    const { shared, baseHash } = parseBody(C.ConceptScopeBody, req.body)
+    const out = setConceptScope(registry.libraryPath, req.params.id, shared, baseHash)
+    ctx.conceptIndex()?.invalidate()
+    return out
+  })
   /** 제목 바꾸기 (명세 58, 머리줄 제목). 도구줄 이름 고치기는 docs/head가 같은 일을 한다: 옛 제목은 별칭으로 남긴다. 다른 노트가 이미 쓰는 이름이면 바꾸지 않는다 */
   app.post<{ Params: { id: string } }>('/api/concepts/:id/title', replies(C.ConceptMd), async (req): Promise<C.ConceptMd> => {
     const { title, baseHash, aliases } = parseBody(C.ConceptTitleBody, req.body)
