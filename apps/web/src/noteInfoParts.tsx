@@ -36,7 +36,7 @@ export function ReviewMark({ review }: { review: DocReview }) {
  * 기본정보 「상태」 칸의 확인 상태와 잠금. 평소에는 값만(확인함 · 확인 전 · 확인 뒤 고침, 잠김), 정보 연필을 켜면 확인 고르기와 잠그기 칸.
  * before: 그 앞에 둘 종류 고유 값(프로젝트 노트의 진행 상태). tags: 잠김 앞의 표시(개념노트의 미완성). below: 맨 아래 줄(미완성 까닭)
  */
-export function ReviewState({ review, at, locked, busy, onReview, onLock, before, tags, below }: {
+export function ReviewState({ review, at, locked, busy, onReview, onLock, before, tags, below, again = false }: {
   review: DocReview
   /** 확인한 날 (있으면) */
   at?: string
@@ -47,6 +47,8 @@ export function ReviewState({ review, at, locked, busy, onReview, onLock, before
   before?: ReactNode
   tags?: ReactNode
   below?: ReactNode
+  /** 이미 확인한 노트도 「확인함」을 다시 누를 수 있게 (기댄 글이 바뀌었을 때, 명세 156 C23) */
+  again?: boolean
 }) {
   const editing = useInfoEditing()
   // 검토 예정(todo)도 화면에서는 「확인 전」 하나로 보인다
@@ -56,11 +58,11 @@ export function ReviewState({ review, at, locked, busy, onReview, onLock, before
     {before}
     {editing
       ? <Segmented small role="radiogroup" aria-label={t('확인', 'Review')}>
-        {REVIEW.map((r) => <button key={r.v} className={cur === r.v ? 'on' : ''} role="radio" aria-checked={cur === r.v} disabled={busy} title={r.title} onClick={() => { if (cur !== r.v) onReview(r.v) }}>{r.label}</button>)}
+        {REVIEW.map((r) => <button key={r.v} className={cur === r.v ? 'on' : ''} role="radio" aria-checked={cur === r.v} disabled={busy} title={r.title} onClick={() => { if (cur !== r.v || (again && r.v === 'ok')) onReview(r.v) }}>{r.label}</button>)}
       </Segmented>
       : <span className="cn-review-value"><i className="mark-ico" aria-hidden>{cur === 'ok' ? Icon.check : Icon.unchecked}</i> {reviewLabel(review)}</span>}
     {shownAt && <span className="muted">{shownAt}</span>}
-    {editing && review === 'changed' && <span className="muted" title={at ? t(`${at}에 확인했습니다`, `Reviewed at ${at}`) : undefined}>{t('다시 확인하려면 ✓ 확인함', 'Click ✓ Reviewed to review again')}</span>}
+    {editing && (review === 'changed' || again) && <span className="muted" title={at ? t(`${at}에 확인했습니다`, `Reviewed at ${at}`) : undefined}>{t('다시 확인하려면 ✓ 확인함', 'Click ✓ Reviewed to review again')}</span>}
     {tags}
     {!editing && locked && <Tag className="cn-state" title={t('앱과 에이전트가 이 노트를 고치지 않습니다', 'The app and agents do not edit this note')}>{t('잠김', 'Locked')}</Tag>}
     {editing && <label className="check" data-ui="고치기 잠금" title={t('잠그면 앱과 에이전트가 이 노트를 고치지 않습니다. 잠긴 노트도 연필을 누르면 고치는 동안만 풀립니다', 'When locked, the app and agents do not edit this note. The pencil still unlocks it while you edit')}>

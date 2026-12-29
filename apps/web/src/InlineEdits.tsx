@@ -19,7 +19,7 @@ import { qk } from './queries'
 import { plural, t } from './i18n'
 import { Icon } from './icons'
 import { go } from './router'
-import { openSuggestionReview } from './suggestionView'
+import { openSuggestionReview, routeOfTarget } from './suggestionView'
 import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
@@ -31,7 +31,7 @@ import { Button, IconButton, TextButton } from './parts/Button'
  * 보관한 대화(archived, 다른 컴퓨터의 대화도)면 「수정 검토에서 보기 ›」 한 줄이 그 노트를 열고 오른쪽 「수정 검토」 칸의 그 제안으로 간다
  */
 /** 고친 대상의 저장소 기준 파일: 프로젝트 노트는 그 파일, 개념노트는 라이브러리의 concepts/<id>.md */
-const targetFile = (t: EditTarget): string => (t.kind === 'note' ? t.file : `concepts/${t.id}.md`)
+const targetFile = (t: EditTarget): string => (t.kind === 'concept' ? `concepts/${t.id}.md` : t.file)
 
 export function InlineEdits({ rid, files, cards = true, archived = false }: { rid: string; files: string[]; cards?: boolean; archived?: boolean }) {
   // 라이브러리 대화의 고침은 library 범위에서 (개념노트)
@@ -48,8 +48,9 @@ export function InlineEdits({ rid, files, cards = true, archived = false }: { ri
   const first = held[0]
   const openHeld = () => {
     if (!first) return
-    go(first.target.kind === 'note' ? { page: 'part', rid, file: first.target.file } : { page: 'library', topic: first.target.id })
-    openSuggestionReview(first.id)
+    go(routeOfTarget(first.target))
+    // 작업에는 오른쪽 「수정 검토」 칸이 없다: 제안이 절 아래에 있다
+    if (first.target.kind !== 'task') openSuggestionReview(first.id)
   }
   if (held.length) return <div className="ie" data-ui="기록 안 수정 검토">{left}{rows.map((r) => <InlineReview key={r.key} row={r} rid={rid} />)}{cards && !archived
     ? held.map((s) => <SuggestionCard key={s.id} s={s} rid={rid} options={options} />)

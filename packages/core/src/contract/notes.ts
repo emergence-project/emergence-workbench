@@ -41,6 +41,10 @@ export const NoteRow = z.object({
   topics: z.array(z.string()),
   /** 나온 작업의 id (note.yaml task, 명세 156). 이것이 있고 주제가 없으면 작업 노트다 (note-task.ts isTaskNote). 그 작업 파일이 없으면 없음 */
   task: z.string().optional(),
+  /** 작업에 딸린 노트를 이 컴퓨터에서 만든 때 (폴더가 생긴 때, ms) */
+  madeAt: z.number().optional(),
+  /** 보고 노트(작업에 딸린 「요약」)가 링크한 같은 작업의 노트 파일, 처음 나온 순서. 읽을 때마다 본문에서 센다 (명세 156 C21) */
+  reads: z.array(z.string()).optional(),
   star: z.boolean(),
   /** 고치기 잠금 (note.yaml locked: true, 명세 70): 앱과 에이전트가 본문을 고치지 않는다 */
   locked: z.literal(true).optional(),
@@ -77,6 +81,17 @@ export const NoteLinks = z.object({
   /** 이 노트를 같은 방법으로 가리키는 이 프로젝트의 노트: 최근 고친 순 */
   citedBy: z.array(linkedNote.strict()),
 }).strict()
+/**
+ * GET /researches/:rid/notes/leans: 「확인함」인 노트 가운데, 본문이 링크한 글(노트 · 개념노트)의 본문이 확인한 날 뒤에 바뀐 것 (명세 156 C23).
+ * 바뀐 글은 최근 고친 것부터. 저장하지 않고 버전 기록에서 읽는다
+ */
+export const NoteLeans = z.object({ leans: z.array(z.object({
+  file: z.string(),
+  changed: z.array(z.discriminatedUnion('kind', [
+    linkedNote.extend({ kind: z.literal('note'), project }).strict(),
+    z.object({ kind: z.literal('concept'), id: z.string(), title: z.string() }).strict(),
+  ])),
+}).strict()) }).strict()
 /** POST /researches/:rid/notes/reveal */
 export const NoteOk = z.object({ ok: z.literal(true) }).strict()
 
@@ -137,6 +152,7 @@ export type NoteRow = z.infer<typeof NoteRow>
 export type NoteList = z.infer<typeof NoteList>
 export type NoteOne = z.infer<typeof NoteOne>
 export type NoteLinks = z.infer<typeof NoteLinks>
+export type NoteLeans = z.infer<typeof NoteLeans>
 export type NoteOk = z.infer<typeof NoteOk>
 export type TopicStats = z.infer<typeof TopicStats>
 export type TopicsOverview = z.infer<typeof TopicsOverview>

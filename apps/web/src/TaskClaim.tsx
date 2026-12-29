@@ -12,7 +12,9 @@ import { ClaimPeek, EvidenceList, EvidenceRow } from './parts/Facts'
 import { Tag, TagButton } from './parts/Tag'
 import { ReviewLines } from './ProofReview'
 import { CLAIM_STATE, claimMine, claimState, EVIDENCE_NAME, evidenceGroups, markTexts, type ClaimState, type EvidenceFact } from './taskFacts'
+import { useZone } from './taskDocData'
 import { shortStamp } from './taskView'
+import { ZoneEditor } from './TaskZone'
 import { draftMap } from './unsent'
 import { TaskMoreMenu } from './WorkTasks'
 
@@ -27,6 +29,7 @@ const opinions = draftMap<string>()
 
 const VERDICT_NAME: Record<Verdict, string> = { approve: t('승인', 'Approved'), 'send-back': t('의견 보내기', 'Comment sent'), pause: t('멈춤으로 두기', 'Paused'), discard: t('폐기', 'Dropped') }
 const ENDED_BY = { rereport: t('다시 보고함', 'reported again'), replaced: t('새 주장으로 바꿈', 'replaced by a new claim'), rejudge: t('판정을 바꿈', 'verdict changed') }
+const endedBy = (h: Claim['history'][number]) => (h.edited ? t('문장을 수정', 'statement edited') : ENDED_BY[h.by])
 
 export function ClaimStateTag({ s }: { s: ClaimState }) {
   const f = CLAIM_STATE[s]
@@ -62,13 +65,17 @@ export interface ClaimCardProps {
   noteRow?: ReactNode
   noteFoot?: ReactNode
   onCopyLink?: (() => void) | undefined
+  /** 문장 고치기 (명세 156 C14): 작업 문서만 준다 */
+  edit?: { rid: string; save(claim: string, text: string, was: string): Promise<unknown>; reload(): unknown } | undefined
 }
 
-export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery, resultAt, agent, closed, canJudge, onVerdict, onRun, runAct, onClaim, onProcess, noteRow, noteFoot, onCopyLink }: ClaimCardProps) {
+export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery, resultAt, agent, closed, canJudge, onVerdict, onRun, runAct, onClaim, onProcess, noteRow, noteFoot, onCopyLink, edit }: ClaimCardProps) {
   const key = `${taskId}/${c.id}`
   const [opinion, setOpinion] = useState<string | null>(() => opinions.get(key) ?? null)
   const [busy, setBusy] = useState(false)
   const s = claimState(c, resultAt, marks, delivery)
+  const zone = useZone(`${edit?.rid ?? ''}/${key}/statement`, c.statement, c.statement, async (text, was) => { await edit?.save(c.id, text, was) }, () => edit?.reload())
+  const editing = !!edit && zone.open
   const { changed, unable } = markTexts(marks)
   const write = (v: string) => { opinions.set(key, v); setOpinion(v) }
   // 판정은 화면이 본 지문을 싣는다: 지문을 받기 전에는 판정하지 않는다
@@ -102,6 +109,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
           {!wait && !busy && <TaskMoreMenu items={[
             { label: t('멈춤으로 두기', 'Pause'), onClick: () => void withReason('pause', t(`주장 ${c.id} 멈춤으로 두기`, `Pause claim ${c.id}`), t('멈춤으로 두기', 'Pause')) },
             { label: t('폐기', 'Drop'), dot: 'stopped', onClick: () => void withReason('discard', t(`주장 ${c.id} 폐기`, `Drop claim ${c.id}`), t('폐기', 'Drop')) },
+            ...(edit && !c.replacedBy && !editing ? [{ label: t('문장 수정', 'Edit statement'), onClick: () => zone.start() }] : []),
             { label: t('이유 적고 승인', 'Approve with a reason'), onClick: () => void withReason('approve', t(`주장 ${c.id} 승인`, `Approve claim ${c.id}`), t('승인', 'Approve')) },
             ...(onCopyLink ? [{ label: t('출처 링크 복사', 'Copy source link'), onClick: onCopyLink }] : []),
           ]} />}
@@ -112,7 +120,9 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
         {c.verdict && c.verdict !== 'send-back' && c.reason && <span className="td-why">{t('이유', 'Reason')}: {c.reason}</span>}
         {c.judgedAt && <span className="kcard-when">{t(`판정 ${shortStamp(c.judgedAt)}`, `Judged ${shortStamp(c.judgedAt)}`)}</span>}
       </>}>
-      <ClaimPeek statement={<ClaimText text={c.statement} />}>
+      <ClaimPeek statement={editing ? <ZoneEditor caret="end" rid={edit.rid} zone={zone} now={c.statement} label={t(`주장 ${c.id}의 문장`, `Statement of claim ${c.id}`)} hint={t('주장의 문장', 'Statement of the claim')} onSaved={() => {}}
+        note={c.verdict && c.verdict !== 'send-back' ? t('저장하면 앞의 판정은 이력에 남고, 다시 판정합니다.', 'Saving moves your verdict to the history, and you judge the claim again.') : t('에이전트가 근거가 맞는지 다시 봅니다.', 'The agent checks again that the evidence fits.')} /> : <ClaimText text={c.statement} />}>
+        {c.editedAt && <Row name={t('수정', 'Edited')} ui="문장 고침">{t(`${shortStamp(c.editedAt)}에 내가 문장을 고쳤습니다. 에이전트가 근거를 다시 확인하기 전입니다.`, `You edited the statement on ${shortStamp(c.editedAt)}. The agent has not checked the evidence again yet.`)}</Row>}
         <dt>{t('조건', 'Condition')}</dt><dd>{c.condition ? <ClaimText text={c.condition} /> : <span className="muted">{t('(에이전트가 채울 것)', '(the agent fills this in)')}</span>}</dd>
         {groups.length ? groups.map((g) => <Row key={g.kind} name={EVIDENCE_NAME[g.kind]}>
           <EvidenceList data-ui="근거 줄">{g.rows.map((r, i) => <Evidence key={i} r={r} onRun={onRun} onProcess={onProcess} act={r.run && runAct?.(r.run)} />)}</EvidenceList>
@@ -145,7 +155,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
         {noteRow}
         {c.verdict === 'approve' && <MarkRow marks={marks} />}
         {c.history.length > 0 && <Row name={t('이력', 'History')}>
-          <EvidenceList data-ui="판정 이력">{c.history.map((h, i) => <EvidenceRow key={i} className="muted">{`${shortStamp(h.at)} ${VERDICT_NAME[h.verdict]}${h.reason ? `: ${h.reason}` : ''} → ${shortStamp(h.endedAt)} ${ENDED_BY[h.by]}`}</EvidenceRow>)}</EvidenceList>
+          <EvidenceList data-ui="판정 이력">{c.history.map((h, i) => <EvidenceRow key={i} className="muted">{`${shortStamp(h.at)} ${VERDICT_NAME[h.verdict]}${h.reason ? `: ${h.reason}` : ''} → ${shortStamp(h.endedAt)} ${endedBy(h)}`}</EvidenceRow>)}</EvidenceList>
         </Row>}
       </ClaimPeek>
       {noteFoot}
@@ -166,7 +176,7 @@ function Evidence({ r, onRun, onProcess, act }: { r: EvidenceFact; onRun(id: str
     <EvidenceRow>
       {r.note && <div className="ev-note" data-ui="근거 설명">{r.note}</div>}
       {r.run ? <TagButton line type="button" className="mono" data-ui="실행 칩" title={t('부록의 이 실행으로', 'Go to this run in the appendix')} onClick={() => onRun(r.run ?? '')}>{r.run}</TagButton>
-        : r.kind === 'reason' ? <TextButton type="button" onClick={onProcess}>{t('3절 과정', 'Section 3, Process')}{r.ref ? ` · ${r.ref}` : ''}</TextButton>
+        : r.kind === 'reason' ? <TextButton type="button" onClick={onProcess}>{t('과정', 'Process')}{r.ref ? ` · ${r.ref}` : ''}</TextButton>
           : r.ref && <span>{r.ref}</span>}
       {r.finding && <Tag line={!r.finding.against} caution={r.finding.against}>{r.finding.name}</Tag>}
       {r.facts.length > 0 && <span className="ev-facts">{r.facts.join(' · ')}</span>}

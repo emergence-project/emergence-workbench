@@ -25,6 +25,9 @@ export const qk = {
   project: (rid: string) => ['project', rid] as const,
   summary: (rid: string) => ['project', rid, 'summary'] as const,
   notes: (rid: string) => ['project', rid, 'notes'] as const,
+  /** 기댄 글이 바뀐 「확인함」 노트 (명세 156): 노트와 개념노트가 바뀌면 다시 센다 */
+  noteLeans: (rid: string) => ['note-leans', rid] as const,
+  noteLeansAll: ['note-leans'] as const,
   /** 노트에 있는 블록 (명세 123): 노트가 바뀌면 끼워 넣은 곳도 다시 그린다 */
   blocks: (rid: string) => ['project', rid, 'blocks'] as const,
   /** 기계 검증의 목록 (명세 123): 노트와 작업에서 만든다 */
@@ -242,7 +245,7 @@ export const qk = {
 export function invalidationKeys(e: WorkbenchEvent): QueryKey[] {
   // 라이브러리의 개념노트를 에이전트가 고치면 라이브러리 고침 검토도 바뀐다
   // 개념노트 기록(records)은 라이브러리 기록 모음만 다시 받는다 (10/18)
-  if (e.type === 'library') return e.part === 'papers' ? [qk.library, qk.papers] : e.part === 'concepts' ? [qk.library, qk.agentEdits('library'), qk.blocks(LIBRARY_RID), qk.verification(LIBRARY_RID), qk.verificationAll] : e.part === 'records' ? [qk.records(LIBRARY_RID)] : e.part === 'figures' ? [qk.library, qk.figureOutputs] : [qk.library]
+  if (e.type === 'library') return e.part === 'papers' ? [qk.library, qk.papers] : e.part === 'concepts' ? [qk.library, qk.noteLeansAll, qk.agentEdits('library'), qk.blocks(LIBRARY_RID), qk.verification(LIBRARY_RID), qk.verificationAll] : e.part === 'records' ? [qk.records(LIBRARY_RID)] : e.part === 'figures' ? [qk.library, qk.figureOutputs] : [qk.library]
   // 에이전트 대화는 파일이 아니라 현황과 상관없다
   // 앱 고치기 대화가 맡은 피드백의 처리 기록을 적으면 피드백 화면도 바뀐다
   // 그 대화 하나와 목록만 다시 받는다 (열린 대화를 모두 다시 받지 않게)
@@ -281,9 +284,9 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
   // 확인할 것의 수(researchIssues)는 맡긴 일 · 노트(에이전트 고침) · 기록과, 고침을 받거나 되돌릴 때의 research 알림에서 바뀐다
   switch (e.type) {
     // research.yaml(제목 · 주제 · 원고 선언 …)이 바뀌면 그 프로젝트의 모든 자료와 프로젝트 목록
-    case 'research': return [qk.project(rid), qk.canonCards(rid), qk.verificationAll, qk.researches, qk.agentEdits(rid), qk.researchIssues, qk.outputsInbox]
+    case 'research': return [qk.project(rid), qk.noteLeans(rid), qk.canonCards(rid), qk.verificationAll, qk.researches, qk.agentEdits(rid), qk.researchIssues, qk.outputsInbox]
     // 노트 파일: 노트 목록 · 주제 카드 수 · 원고(노트도 원고일 수 있다) · 라이브러리의 "쓰는 곳" · 고침 검토
-    case 'note': return [qk.notes(rid), qk.canonCards(rid), qk.blocks(rid), qk.verification(rid), qk.verification(LIBRARY_RID), qk.verificationAll, qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox, qk.claimLinks(rid)]
+    case 'note': return [qk.notes(rid), qk.noteLeansAll, qk.canonCards(rid), qk.blocks(rid), qk.verification(rid), qk.verification(LIBRARY_RID), qk.verificationAll, qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox, qk.claimLinks(rid)]
     case 'statement': return [qk.summary(rid)]
     // 기록: 요약의 할 일과 기록 모음, 안 올린 기록 (일지도 올리는 기록이다)
     // 사람 페이지의 "나오는 곳"이 기록에서 이름을 찾는다
