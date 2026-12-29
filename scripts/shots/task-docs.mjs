@@ -41,7 +41,7 @@ export async function openCanonCard(base, rid, { chat, note }) {
   }, 'claude-code')
 }
 
-/** 만든 작업의 id: { chat: 맡은 대화, note, judge, recheck, end, closed, plan, start, replaced } */
+/** 만든 작업의 id: { chat: 맡은 대화, note, judge, recheck, end, closed, plan, start, replaced, held } */
 export async function seedTaskDocs(base, rid, repo) {
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...WHO }, stdio: 'pipe' })
   const commit = (msg, author) => { git('add', '-A'); git('commit', '-q', '--allow-empty', '-m', msg, ...(author ? [`--author=${author}`] : [])) }
@@ -131,6 +131,11 @@ export async function seedTaskDocs(base, rid, repo) {
   // 아직 보고가 없는 계획: 맡은 대화가 있어 「승인하고 시작」이 보인다
   const start = (await report({ title: '차수 5 꼭짓점의 이웃 세기', slug: 'degree-five', chat: await open('차수 5 꼭짓점의 이웃을 세어 줘'), plan: plan('차수 5 꼭짓점마다 이웃의 차수를 센다.', '꼭짓점 12개까지의 표를 낸다') })).taskId
 
+  // 사용자가 고친 결론의 문단을 다음 보고가 바꾸려 함 (명세 156 C13): 파일은 그대로이고 그 절 아래와 수정 검토에 제안이 남는다
+  const held = (await report({ title: '평균 차수의 표', slug: 'mean-degree', plan: plan('꼭짓점 수마다 평균 차수를 낸다.', '표 하나를 낸다'), summary: '평균 차수는 $6 - 12/n$보다 작습니다.\n\n꼭짓점 12개까지 표를 만들었습니다.', process: '그래프마다 변의 수를 셌습니다.' })).taskId
+  await call('PUT', `${R}/tasks/${held}/section`, { n: 2, was: '평균 차수는 $6 - 12/n$보다 작습니다.\n\n꼭짓점 12개까지 표를 만들었습니다.', text: '평균 차수는 $6 - 12/n$ **이하**입니다.\n\n꼭짓점 12개까지 표를 만들었습니다.' })
+  await more(held, { summary: '평균 차수는 $6 - 12/n$ **이하**이고, 삼각분할에서 같습니다.\n\n꼭짓점 14개까지 표를 만들었습니다.' })
+
   // ⑧ 의견에 새 주장으로 답함: C-01의 의견은 받을 대화가 없어 전달하지 못했고, C-02는 C-03으로 바뀜
   const replaced = (await report({ title: '목록 색칠의 하한', slug: 'list-lower', plan: plan('목록 크기의 하한을 찾는다.', '하한과 예를 하나씩 낸다'), summary: '목록 크기 4로는 모자란 평면 그래프가 있습니다.', claims: { add: [
     { statement: '목록 크기 3이면 칠할 수 없는 평면 그래프가 있다.', question: '예가 맞는가', evidence: [{ kind: 'lit', ref: 'Voigt 1993', level: 'full' }] },
@@ -139,5 +144,5 @@ export async function seedTaskDocs(base, rid, repo) {
   await judge(replaced, 'C-01', 'send-back', '예의 꼭짓점 수를 적어 주세요')
   await judge(replaced, 'C-02', 'send-back', '반례가 알려져 있습니다. 문장을 다시 보세요')
   await more(replaced, { claims: { add: [{ replaces: 'C-02', statement: '목록 크기 4로는 칠할 수 없는 평면 그래프가 있다.', question: '반례가 맞는가', evidence: [{ kind: 'lit', ref: 'Voigt 1993', level: 'full' }] }] } })
-  return { note, chat, judge: judgeId, recheck, end, closed, plan: planId, start, replaced }
+  return { note, chat, judge: judgeId, recheck, end, closed, plan: planId, start, replaced, held }
 }
