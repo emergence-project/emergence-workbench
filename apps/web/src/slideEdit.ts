@@ -25,10 +25,48 @@ const NO_BOX = new Set(['html', 'head', 'body', 'title', 'meta', 'link', 'base']
 /** 원본에서 고칠 수 있는 글들 (차례대로). 닫히지 않았거나 안에 스크립트 · 스타일이 있는 글은 뺀다 */
 export const slideTexts = (html: string): SlideText[] => scanSlides(html).texts
 
+/** 글 속에 있으면 글 하나가 아니라 여러 글을 담은 상자다 */
+const BLOCK = new Set(['address', 'article', 'aside', 'blockquote', 'body', 'button', 'dd', 'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'li', 'main', 'nav', 'ol', 'p', 'pre', 'section', 'select', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul', 'svg', 'video', 'canvas'])
+/** 안의 글까지 손대지 않는 것 */
+const SEALED = new Set(['head', 'select', 'svg', 'math'])
+/** 주소가 하나도 없는 쪽에서 앱이 찾은 글들의 자리 (명세 169): 글자를 바로 담고, 안에 다른 상자가 없고, 제대로 닫힌 요소. 에이전트가 주소를 붙이지 않아도 된다 */
+function plainTexts(html: string): Set<number> {
+  const out = new Set<number>(), open: { start: number; name: string; text: boolean; block: boolean; sealed: boolean }[] = []
+  const re = new RegExp(TOKEN)
+  let last = 0
+  for (let m = re.exec(html); m; m = re.exec(html)) {
+    const name = m[2]?.toLowerCase(), top = open.at(-1)
+    if (top && /\S/.test(html.slice(last, m.index).replace(/&nbsp;/g, ' '))) top.text = true
+    last = re.lastIndex
+    if (!name) continue
+    if (m[1]) {
+      const i = open.map((x) => x.name).lastIndexOf(name)
+      if (i < 0) continue
+      const x = open[i]
+      if (x && i === open.length - 1 && x.text && !x.block && !x.sealed && x.name !== 'html' && x.name !== 'body') out.add(x.start)
+      open.length = i
+      continue
+    }
+    if (BLOCK.has(name)) for (const x of open) x.block = true
+    if (RAW.has(name)) {
+      const end = new RegExp(`</${name}(?=[\\s/>])`, 'gi')
+      end.lastIndex = re.lastIndex
+      const at = end.exec(html)
+      if (!at) break
+      re.lastIndex = last = at.index
+    }
+    if (!VOID.has(name) && !(m[3] ?? '').endsWith('/')) open.push({ start: m.index, name, text: false, block: false, sealed: SEALED.has(name) || RAW.has(name) || !!top?.sealed })
+  }
+  return out
+}
+/** 앱이 더한 글(data-placeholder)만 주소가 있는 쪽도 앱이 찾는다 */
+const addressed = (html: string) => [...html.matchAll(TOKEN)].some((m) => !m[1] && /\sdata-text-path\s*=/.test(m[3] ?? '') && !/\sdata-placeholder\s*=/.test(m[3] ?? ''))
+
 /** 원본을 한 번 읽어 고칠 수 있는 글들과, 끌어 옮길 수 있는 상자의 여는 태그들(장도 든다)을 찾는다 */
 export function scanSlides(html: string): { texts: SlideText[]; boxes: Tag[] } {
   const found: SlideText[] = [], boxes: Tag[] = []
   let cur: SlideText | null = null, depth = 0, bad = false, svg = 0
+  const plain = addressed(html) ? null : plainTexts(html)
   const re = new RegExp(TOKEN)
   for (let m = re.exec(html); m; m = re.exec(html)) {
     const name = m[2]?.toLowerCase()
@@ -56,7 +94,7 @@ export function scanSlides(html: string): { texts: SlideText[]; boxes: Tag[] } {
     if (cur) {
       cur.tags.push(tag)
       if (name === cur.name && !alone) depth++
-    } else if (!alone && attrs.includes('data-text-path') && /\sdata-text-path\s*=/.test(attrs.replace(/"[^"]*"|'[^']*'/g, '""'))) {
+    } else if (!alone && (plain?.has(tag.start) || attrs.includes('data-text-path') && /\sdata-text-path\s*=/.test(attrs.replace(/"[^"]*"|'[^']*'/g, '""')))) {
       cur = { ...tag, close: 0, tags: [] }
       depth = 1
       bad = false

@@ -169,6 +169,15 @@ export function takeUserEdit(dir: string, raw: RawOutput, note?: string): boolea
 
 /** 글마다 주소(data-text-path)가 있는 슬라이드가 머리(앞 4KB)에 적는 표시 */
 const SLIDES = /<meta\s[^>]*name=["']hz:slide-selector["']/i
+/** 이름이 슬라이드인 웹 쪽. 이름만 본다 (명세 169) */
+const DECK_NAME = /슬라이드|발표|(?<![a-z])slides?(?![a-z])|(?<![a-z])deck(?![a-z])/i
+const BEAMER = /^[^%\n]*\\documentclass\s*(?:\[[^\]]*\])?\s*\{beamer\}/m
+/** 명세 169: 앱이 고칠 글을 찾아 주는 HTML과 tex 슬라이드. 보고서로 건넨 웹 쪽은 아니다 */
+function pageOf(raw: RawOutput, ext: string, p: { preview: OutputPreview; text?: string; slides?: true }): { page?: 'slides' | 'mockup'; beamer?: true } {
+  if (ext === 'tex') return BEAMER.test(p.text ?? '') ? { beamer: true } : {}
+  if (p.preview !== 'html' || p.slides || (raw.kind && raw.kind !== 'mockup')) return {}
+  return { page: DECK_NAME.test(raw.name) ? 'slides' : 'mockup' }
+}
 
 function previewOf(ext: string, file: string, bytes: number | null): { preview: OutputPreview; text?: string; slides?: true } {
   if (bytes === null) return { preview: 'none' }
@@ -198,6 +207,7 @@ function rowOf(wb: Workbench, id: string, dir: string, raw: RawOutput, text: str
   const bytes = size(cur)
   const ext = extOf(raw.name)
   const latest = raw.versions.at(-1)?.n ?? 0
+  const seen = previewOf(ext, cur, bytes)
   const versions = raw.versions.map((v) => ({
     n: v.n, at: v.at, by: v.by, size: v.size, kept: v.n === latest ? bytes !== null : size(versionFile(dir, v.n, raw.name)) !== null,
     ...(v.title && { title: v.title }), ...(v.agent && { agent: v.agent }), ...(v.note && { note: v.note }),
@@ -212,7 +222,7 @@ function rowOf(wb: Workbench, id: string, dir: string, raw: RawOutput, text: str
     id, folder: `${path.relative(wb.repo, dir).split(path.sep).join('/')}/`, name: raw.name, kind: raw.kind ?? kindOfName(raw.name), group: groupOfExt(ext), ext,
     state, stored: raw.state, size: bytes ?? raw.versions.at(-1)?.size ?? 0, total, outsideGit: ignored(dir), versions, uses: marked,
     created: raw.created, updated: raw.versions.at(-1)?.at ?? raw.created, hash: hashOf(text),
-    ...previewOf(ext, cur, bytes),
+    ...seen, ...pageOf(raw, ext, seen),
     ...(bytes === null && { missing: true as const }),
     ...(raw.description && { description: raw.description }), ...(raw.archived && { archived: raw.archived }), ...(raw.chat && { chat: raw.chat }),
   }

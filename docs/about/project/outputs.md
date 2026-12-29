@@ -46,6 +46,7 @@ code:
   - apps/web/src/styles/pill-bar.css
   - apps/web/src/outputTable.ts
   - apps/web/src/outputActions.tsx
+  - apps/web/src/outputHand.tsx
   - apps/web/src/outputsView.ts
   - apps/web/src/outputGroups.ts
   - apps/web/src/OutputGroup.tsx
@@ -57,6 +58,7 @@ code:
   - packages/core/src/output-uses.ts
   - packages/core/src/output-mention.ts
   - apps/server/src/outputFrame.ts
+  - apps/server/src/slidePrint.ts
   - apps/server/src/routes/outputs.ts
   - apps/server/src/mcpOutputs.ts
   - packages/core/src/contract/outputs.ts
@@ -83,10 +85,14 @@ mcp: [output_list, output_add]
   - 「보기」에서 ⋯의 맨 위에는 그 형식의 보기가 있습니다. 표는 「정렬」과 「줄 찾기」, md · tex는 「목차」와 「찾기」, txt와 코드는 「찾기」, 그림은 「배경」, 웹 쪽은 「다시 불러오기」입니다. 모두 보기만 바꾸고 파일은 그대로입니다. 찾기는 ⌘F로도 엽니다. 목차는 노트처럼 왼쪽 사이드바에 보이고, 사이드바를 접었으면 ⋯에서 고릅니다. 정렬한 표에 단 댓글은 파일의 줄 번호로 갑니다.
   - 표는 머리 행과 첫 열이 붙어 있고, 앞 2,000줄 · 60열까지 그리며 뺀 수를 아래에 적습니다. 앱이 그리지 못하는 형식과 20MB가 넘는 표 · 글 · 웹 쪽은 「다른 앱으로 열기」만 보입니다.
   - 웹 쪽은 가둔 틀에서 스크립트까지 돌립니다. 쪽은 앱의 자료와 열쇠를 읽지 못하고, 바깥 주소의 그림 · 글꼴 · 자료를 불러오지 못하고, 다른 주소로 옮겨 가지 못합니다. 머리줄에 「바깥 연결 막음」이 보입니다.
-  - 글마다 주소(`data-text-path`)가 있는 HTML 슬라이드의 막대에도 「보기」와 「수정」이 있습니다. 「수정」에서 글을 누르면 그 자리에서 고칩니다. 막대의 「굵게」 · 크기 · 색은 고른 글에, 고르지 않았으면 누른 글 전체에 듣습니다. 색은 이 슬라이드의 글이 이미 쓰는 것에서 고릅니다. 고친 글 말고는 파일의 글자 하나까지 그대로이고, 저장은 막대의 「저장」으로만 합니다. 「보기」와 「수정」을 오가도 보던 장에 머뭅니다. 주소가 없는 웹 쪽에는 「수정」이 없습니다.
+  - 글마다 주소(`data-text-path`)가 있는 HTML 슬라이드의 막대에도 「보기」와 「수정」이 있습니다. 「수정」에서 글을 누르면 그 자리에서 고칩니다. 그때 막대에 「굵게」 · 크기 · 색이 나타납니다. 고른 글에, 고르지 않았으면 누른 글 전체에 듣습니다. 색은 이 슬라이드의 글이 이미 쓰는 것에서 고릅니다. 고친 글 말고는 파일의 글자 하나까지 그대로이고, 저장은 막대의 「저장」으로만 합니다. 「보기」와 「수정」을 오가도 보던 장에 머뭅니다. 보고서로 건넨 웹 쪽에는 「수정」이 없습니다.
     - 글이나 그림을 누르면 상자에 테두리가 생기고, 테두리(그림은 안쪽도)를 끌면 옮겨집니다. 다른 상자나 장의 가운데와 줄이 맞으면 안내선이 보이며 붙습니다. 고른 상자는 화살표 키로 1px, ⇧와 함께 10px씩 옮깁니다. 파일에서는 그 상자의 `translate` 하나만 바뀝니다. 글을 고치는 중이 아닐 때 ⌫를 누르거나 「＋ 추가」의 「고른 상자 삭제」를 누르면 그 상자가 지워지고, 되돌리기로 돌아옵니다. 크기를 바꾸는 일은 대화에서 에이전트에게 말합니다.
     - 막대의 「＋ 추가」는 텍스트 상자와 새 슬라이드를 더하고, 보던 슬라이드를 복제하거나 삭제합니다. 더한 글에는 바로 커서가 놓이고, 되돌리기로 하나씩 돌아갑니다. 스크립트가 장을 만드는 파일에서는 꺼져 있습니다.
     - 슬라이드 아래의 줄에는 모든 장의 작은 그림이 있고, 누르면 그 장으로 갑니다. 「보기」와 「수정」, 「크게 보기」에 모두 있습니다. 작은 그림도 가둔 틀 안에서 스크립트 없이 그립니다.
+    - 막대 ⋯의 「PDF로 내보내기」는 저장한 판을 장마다 한 쪽으로 펼쳐 인쇄 창을 엽니다. 맥 앱 창에서는 기본 브라우저에서 엽니다. 「에이전트에게 tex 부탁」은 건넨 대화로 부탁을 보냅니다. 저장하지 않은 고침이 있으면 먼저 묻습니다(명세 169).
+  - HTML에서 고칠 글과 옮길 상자는 앱이 찾습니다. 에이전트가 글마다 주소를 붙이지 않아도 되고, 고치는 데 토큰이 들지 않습니다. 주소를 붙인 파일에서는 그 글만 고칩니다. 화면을 스크립트로 그리는 쪽에서는 글을 찾지 못하니 댓글로 고칩니다(명세 169).
+  - 이름에 「슬라이드」나 「발표」가 든 HTML은 막대의 「수정」으로 고칩니다. 시안은 댓글이 기본이고, 막대 ⋯의 「직접 수정」으로 글을 고치고 상자를 옮깁니다(명세 169).
+  - tex(beamer) 슬라이드의 「수정」은 HTML 판을 에이전트에게 부탁할지 묻습니다. 원래 파일은 그대로 남고, 그 창에서 원본 글도 고칠 수 있습니다(명세 169).
   - 작업물 화면의 「＋ 슬라이드 만들기」는 묻는 창 없이 빈 HTML 슬라이드를 만들고, 고치는 탭과 에이전트 칸을 바로 엽니다. 탭의 이름 칸이 골라져 있어 거기서 이름을 정합니다. 적지 않으면 「제목 없는 슬라이드」입니다. 만든 것은 「나」의 판 1이고 확인함입니다. 빈 글의 안내(「눌러서 제목 입력」)는 「수정」에서만 보입니다.
   - 슬라이드 카드 ⋯의 「사본 만들기」는 지금 판을 옮긴 새 작업물을 만들어 같은 식으로 엽니다. 앱에서 만든 작업물은 막대 ⋯의 「이름 바꾸기」로 이름을 바꿉니다. 노트나 작업이 가리키면 바꾸지 않습니다.
   - 앱에서 만든 작업물을 에이전트가 고치면 `output_add`의 `output`으로 같은 작업물의 새 판을 건넵니다. 저장하지 않은 것이 없으면 「수정」을 켠 채로도 새 판이 바로 보입니다. 다른 대화가 건넨 작업물에는 새 판을 붙이지 못합니다.
@@ -183,10 +189,14 @@ mcp: [output_list, output_add]
   - In "View", the top of ⋯ holds the views of that format: "Sort" and "Find rows" for a table, "Contents" and "Find" for md and tex, "Find" for txt and code, "Background" for a figure, and "Reload" for a web page. They change only what is shown, never the file. ⌘F also opens find. The contents appear in the left sidebar as for notes, or are picked from ⋯ when the sidebar is closed. A comment on a sorted table carries the row numbers of the file.
   - A table keeps its header row and first column in place, draws up to the first 2,000 rows and 60 columns, and says below how many it left out. Formats the app cannot draw, and tables, text and web pages over 20 MB, only offer "Open in another app".
   - A web page runs in a closed frame, scripts included. The page cannot read the app's data or key, cannot load pictures, fonts or data from outside, and cannot move to another address. The header says "Outside blocked".
-  - HTML slides whose texts carry an address (`data-text-path`) also have "View" and "Edit" in the bar. In "Edit", clicking a text edits it in place. "Bold", the size and the color in the bar apply to the selected words, or to the whole text when nothing is selected. The colors are the ones the deck's texts already use. Everything except the edited text stays the same to the last character, and only the bar's "Save" saves. Switching between "View" and "Edit" stays on the same slide. Web pages without addresses have no "Edit".
+  - HTML slides whose texts carry an address (`data-text-path`) also have "View" and "Edit" in the bar. In "Edit", clicking a text edits it in place. "Bold", the size and the color then appear in the bar. They apply to the selected words, or to the whole text when nothing is selected. The colors are the ones the deck's texts already use. Everything except the edited text stays the same to the last character, and only the bar's "Save" saves. Switching between "View" and "Edit" stays on the same slide. Web pages handed over as reports have no "Edit".
     - Clicking a text or a picture shows a border around its box, and dragging the border (for a picture, also its inside) moves it. When it lines up with another box or the middle of the slide, a guide line appears and it snaps. Arrow keys move the selected box by 1px, or 10px with ⇧. In the file only that box's `translate` changes. Pressing ⌫ while not typing in a text, or "Delete selected box" in "＋ Add", deletes the box, and Undo brings it back. To resize, the user tells the agent in a chat.
     - "＋ Add" in the bar adds a text box or a new slide, and duplicates or deletes the current slide. The cursor goes straight into the added text, and Undo steps back one at a time. It is off for files whose slides are made by a script.
     - The strip under the slide shows every slide in small, and clicking one goes to it. It is there in "View", "Edit" and "View large". The small pictures are also drawn in the closed frame, without scripts.
+    - "Export to PDF" in the bar's ⋯ menu lays out the saved version one slide per page and opens the print window. In the Mac app window it opens in the default browser. "Ask the agent for tex" sends the request to the conversation that handed it over. Unsaved edits are asked about first (spec 169).
+  - The app finds the texts to edit and the boxes to move in HTML. The agent does not need to give each text an address, and editing costs no tokens. In a file with addresses, only those texts are edited. In a page drawn by a script the app cannot find the texts, so use comments (spec 169).
+  - HTML with "slides" or "deck" in its name is edited with "Edit" in the bar. Mockups are changed with comments by default. "Edit by hand" in the bar's ⋯ menu edits the words and moves the boxes (spec 169).
+  - "Edit" on tex (beamer) slides asks whether to request an HTML version from the agent. The original file stays, and the same dialog can open the source (spec 169).
   - "＋ New slides" on the Outputs screen makes an empty HTML deck without asking anything first, and opens the tab ready to edit together with the agent panel. The name box in the tab is selected, so the user names it there; otherwise it is "Untitled slides". It is version 1 by "me" and checked. The hints in empty texts ("Click to add a title") show only in "Edit".
   - "Make a copy" in the ⋯ menu of a deck's card makes a new output from the current version and opens it the same way. An output made in the app is renamed with "Rename" in the bar's ⋯ menu, unless a note or a task points to it.
   - When an agent changes an output made in the app, it hands over the next version of the same output with `output` of `output_add`. If nothing is unsaved, the new version shows at once even in "Edit". A version cannot be added to an output of another conversation.

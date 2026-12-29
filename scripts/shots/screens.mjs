@@ -71,9 +71,8 @@ export const DEFAULT_SCREENS = [
   ['repos', '#/repos', '저장소 줄'],
   // 프로젝트 하나의 저장소 (12/23): 에이전트 왼쪽 사이드바의 「저장소」 줄이 여는 가운데 화면
   ['agent-repo', '#/agent/repo/{rid}', '저장소 줄'],
-  // 규칙과 운영 (명세 158): 승인해야 바뀌는 글과 에이전트가 바로 고치는 글의 두 단. 어두운 화면과 폰도
+  // 규칙과 운영 (명세 158): 승인해야 바뀌는 글과 에이전트가 바로 고치는 글의 두 단. 폰도 찍는다
   ['info-agents', '#/r/{rid}/agents', '글 줄'],
-  ['dark-info-agents', '#/r/{rid}/agents', '글 줄'],
   // 지침 파일 탭 (명세 126): 규칙 아래 파일 줄 · 잠그기 · 연필, 연필을 누른 원문
   ['guide-file', '#/r/{rid}/f/workbench%2Frules%2Fwriting-style.md', '지침 잠금'],
   ['guide-file-edit', '#/r/{rid}/f/workbench%2Frules%2Fwriting-style.md', '지침 원문', '[data-ui="지침 고치기"]'],
@@ -763,7 +762,7 @@ export const DEFAULT_SCREENS = [
   // 에이전트 도구와 연결: 이 앱을 부르는 에이전트(MCP) · 터미널 세션(상태 알리기 스위치 하나 + 최근 세션)
   ['settings-agent-tools', '#/settings/agents/tools', '상태 알리기'],
   // 이 프로젝트의 대화가 받는 지침: 프로젝트 정보 › 규칙과 운영의 접은 줄
-  ['info-agents-guide', '#/r/sample-research/agents', '받는 지침 글', ['[data-ui="이 프로젝트의 대화가 받는 지침"] > summary']],
+  ['info-agents-guide', '#/r/sample-research/agents', '받는 지침 글', ['[data-ui="앱이 모은 글"] .pd-fold', '[data-ui="이 프로젝트의 대화가 받는 지침"] > summary']],
   // 대화가 쓰는 도구 (12/2): MCP 서버 표(앱 도구 고정 줄 + 예제 github) · 추가 창
   ['settings-agent-mcp', '#/settings/agents/tools', '대화가 쓰는 도구'],
   ['settings-agent-mcp-add', '#/settings/agents/tools', 'MCP 서버 추가 창', 'MCP 서버 추가'],
@@ -853,7 +852,7 @@ export const DEFAULT_SCREENS = [
   ['output-tab', '#/r/{rid}/outputs/2026-11-28-planar-graphs', '작업물 표'],
   // 알약 막대의 댓글 (명세 122): 웹 쪽은 켜면 바로 댓글 칸이 열린다
   ['output-comment', '#/r/{rid}/outputs/2026-12-02-recolor-mockup', '댓글 칸', '[data-ui="작업물 탭"] [data-ui="댓글"]'],
-  // HTML 슬라이드의 「수정」 (12/27): 막대에 글 도구가 나온다. 색은 이 슬라이드가 쓰는 것
+  // HTML 슬라이드의 「수정」 (12/27): 글을 누르면(shots.mjs) 막대에 글 도구가 나온다 (명세 169). 색은 이 슬라이드가 쓰는 것
   ['output-slide-edit', '#/r/{rid}/outputs/2026-12-02-recolor-mockup', '슬라이드 글 색', '[data-ui="작업물 탭"] [data-ui="작업물 편집"]'],
   // 오른쪽 칸을 연 채로 남으므로 배치를 비우는 dark-topic 바로 앞에 둔다
   ['task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],

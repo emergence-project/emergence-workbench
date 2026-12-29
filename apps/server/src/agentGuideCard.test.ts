@@ -4,13 +4,16 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
+import { LIBRARY_RID, MY_GUIDE_IDS } from '@rw/core'
+import { APP_RID, CENTRAL_RID, type Chat, type ChatItem } from '@rw/core/contract/agentChats'
+import type { MyGuideView } from '@rw/core/contract/settings'
 import type { AgentRunner, RunEvent } from './agentChats.js'
 import { checkWorkbench } from './agentCheck.js'
-import { applyGuideEdits } from './agentGuideCard.js'
+import { applyGuideEdits, guideScope } from './agentGuideCard.js'
 import { commonRulesPath } from './agentRules.js'
 import { buildApp } from './app.js'
 import { isResearchWrite } from './mcpToolKinds.js'
+import { SCREEN } from './testPassword.js'
 import { Workbench } from './workbench.js'
 
 const tmp: string[] = []
@@ -204,6 +207,74 @@ describe('지침 제안 카드', () => {
     expect(() => applyGuideEdits('a a\n', [{ old: 'a', new: 'y' }])).toThrow(/여러 번/)
     expect(() => applyGuideEdits('a\n', [{ old: 'a', new: 'a' }])).toThrow(/바뀌는 글/)
     expect(applyGuideEdits('a\r\nb\r\nc\r\n', [{ old: 'a\nb', new: 'a\nd' }])).toEqual({ body: 'a\nd\nc\n', parts: [{ old: 'b', new: 'd' }] })
+  })
+
+  // 명세 157 PR 3: 앱에 든 지침
+  const RESEARCH = 'app:research', SAFE = '**Manuscripts and raw data are protected.**'
+  const mine = async (s: Awaited<ReturnType<typeof setup>>, id: string) => ((await s.app.inject({ method: 'GET', url: '/api/settings/my-guides' })).json().guides as MyGuideView[]).find((g) => g.id === id)!
+  const useGuide = (s: Awaited<ReturnType<typeof setup>>, id: string, payload: object) => s.app.inject({ method: 'POST', url: `/api/settings/my-guides/${id}/use`, headers: SCREEN, payload })
+
+  it('앱 지침: 대화는 자기가 받는 글만 제안하고, 앱 개발 대화는 제안하지 못한다 (157 C11)', () => {
+    const ok = (rid: string) => MY_GUIDE_IDS.filter((id) => { try { guideScope(rid, `app:${id}`); return true } catch { return false } })
+    expect(ok(CENTRAL_RID)).toEqual(['working-principles', 'core-principles', 'forms'])
+    expect(ok('p')).toEqual(['research', 'forms'])
+    expect(ok(LIBRARY_RID)).toEqual(['library', 'forms'])
+    expect(ok(APP_RID)).toEqual([])
+    for (const rid of ['p', CENTRAL_RID, LIBRARY_RID, APP_RID]) expect(() => guideScope(rid, 'app:other')).toThrow()
+    expect(() => guideScope(LIBRARY_RID, 'AGENTS.md')).toThrow()
+  })
+
+  it('앱 지침: 승인해야 내 글이 되고 앱의 글과 라이브러리의 글은 그대로다. 다음 제안은 내 글에 겹친다 (157 C11)', async () => {
+    const s = await setup(), before = await mine(s, 'research')
+    const add = (line: string) => s.propose({ chat: s.chat, file: RESEARCH, edits: [{ old: '', new: line }] })
+    const r = await add('- FIRST')
+    expect(r.statusCode, r.body).toBe(200)
+    expect((await mine(s, 'research')).mine).toBeNull()
+    expect((await s.answer(s.chat, r.json().card, 'approve', { 'x-rw-agent': 'claude' })).statusCode).toBe(403)
+    expect((await s.answer(s.chat, r.json().card, 'approve')).statusCode).toBe(200)
+    const after = await mine(s, 'research')
+    expect(after.app).toBe(before.app)
+    expect(after.mine).toMatchObject({ using: 'mine', changed: false }); expect(after.mine!.body).toMatch(/- FIRST$/)
+    expect((await mine(s, 'library')).mine).toBeNull()
+    const two = (await add('- SECOND')).json().card
+    expect((await s.cards(s.chat))[1]!.guide.safety).toBeUndefined()
+    await s.answer(s.chat, two, 'approve')
+    expect((await mine(s, 'research')).mine!.body).toMatch(/- FIRST\n- SECOND$/)
+    s.prompts.length = 0
+    await s.say(s.chat, '이어서')
+    expect(s.prompts[0]).toContain('new conversations receive this text')
+    // 거절하면 그대로다
+    const no = (await add('- THIRD')).json().card
+    await s.answer(s.chat, no, 'reject')
+    expect((await mine(s, 'research')).mine!.body).not.toContain('THIRD')
+  })
+
+  it('앱 지침: 빠지는 안전 규칙을 카드에 싣고, 카드에서 고쳐 더 빼면 넣지 않는다 (157 C6)', async () => {
+    const s = await setup(), line = (await mine(s, 'research')).app.split('\n').find((l) => l.includes(SAFE))!
+    const cut = (await s.propose({ chat: s.chat, file: RESEARCH, edits: [{ old: line, new: '- Be careful.' }] })).json().card
+    expect((await s.cards(s.chat))[0]!.guide.safety).toEqual([line.replace(/^- /, '')])
+    await s.answer(s.chat, cut, 'reject')
+    // 그 줄에 붙여 고친 카드: 사용자가 카드에서 그 줄을 지우면 막는다
+    const keep = (await s.propose({ chat: s.chat, file: RESEARCH, edits: [{ old: line, new: `${line}\n- MORE` }] })).json().card
+    expect((await s.cards(s.chat))[1]!.guide).not.toHaveProperty('safety')
+    expect((await s.answer(s.chat, keep, 'approve', undefined, { texts: ['- MINE'] })).statusCode).toBe(200)
+    expect((await mine(s, 'research')).mine!.body).toContain(SAFE)
+  })
+
+  it('앱 지침: 카드를 연 뒤 내 글이 바뀌었으면 넣지 않고, 되돌려 둔 내 글이 있으면 카드에 적는다 (157 C11)', async () => {
+    const s = await setup(), edit = (new_: string) => ({ chat: s.chat, file: RESEARCH, edits: [{ old: '', new: new_ }] })
+    const old = (await s.propose(edit('- OLD'))).json().card
+    const g = await mine(s, 'research')
+    expect((await s.app.inject({ method: 'PUT', url: '/api/settings/my-guides/research', headers: SCREEN, payload: { body: 'SCREEN TEXT', baseHash: g.hash, appHash: g.appHash } })).statusCode).toBe(200)
+    await s.answer(s.chat, old, 'approve')
+    expect((await s.cards(s.chat))[0]).toMatchObject({ answer: 'stale' })
+    expect((await mine(s, 'research')).mine!.body).toBe('SCREEN TEXT')
+    expect((await useGuide(s, 'research', { use: 'app', baseHash: (await mine(s, 'research')).hash })).statusCode).toBe(200)
+    await s.propose(edit('- NEW'))
+    expect((await s.cards(s.chat))[1]!.guide.over).toBe(true)
+    // 맞지 않는 옛 글에는 지금 글을 함께 준다
+    const bad = await s.propose({ chat: s.chat, file: RESEARCH, edits: [{ old: 'NOT THERE', new: 'x' }] })
+    expect(bad.statusCode).toBe(400); expect(bad.json().error).toContain(SAFE)
   })
 
   it('도구는 연구 쓰기가 아니라서 묻지 않고 카드를 연다', () => expect(isResearchWrite('guide_propose')).toBe(false))

@@ -236,7 +236,7 @@ export abstract class AgentChatsBase {
     if (c.items.length > MAX_ITEMS) {
       // 답 없는 피드백 · 프로젝트 제안 카드는 잘라 내지 않는다 (12/1 검토: 사용자가 답하기 전에 카드가 사라졌다). 카드는 대화마다 몇 개뿐이다(agentFeedbackCard.ts OPEN_CARDS_MAX)
       const cut = c.items.splice(0, c.items.length - MAX_ITEMS)
-      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm' || it.kind === 'info' || it.kind === 'topic' || it.kind === 'canon' || it.kind === 'newtask' || it.kind === 'env' || it.kind === 'account' || it.kind === 'guide' || it.kind === 'accept') && !it.answer || it.kind === 'confirm' && !it.told && (it.answer === 'confirm' || it.answer === 'pr')) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
+      const kept = cut.filter((it) => (it.kind === 'feedback' || it.kind === 'project' || it.kind === 'send' || it.kind === 'turns' || it.kind === 'confirm' || it.kind === 'info' || it.kind === 'topic' || it.kind === 'canon' || it.kind === 'newtask' || it.kind === 'env' || it.kind === 'account' || it.kind === 'guide' || it.kind === 'accept' || it.kind === 'propose') && !it.answer || it.kind === 'confirm' && !it.told && (it.answer === 'confirm' || it.answer === 'pr')) // 확정하는 중이거나 결과를 아직 전하지 않은 카드도
       const gone = cut.filter((it) => !kept.includes(it)), n = c.trimmed ?? 0
       // 잘린 줄은 옆 파일에 덧붙인다 (12/26, agentChatOlder.ts). 덧붙이지 못하면 자르지 않는다: 줄을 잃지 않고, 다음에 쓸 때 다시 한다
       let saved = true
@@ -597,9 +597,9 @@ export const ownLabels = (c: Pick<Stored, 'own'>): { label: string; place: strin
   ...(c.own?.folders ?? []).map((f) => ({ place: f.path, label: `${f.access === 'read' ? t('폴더 읽기', 'Read folder') : t('폴더 읽기와 수정', 'Read and edit folder')} · ${f.path}` })),
   ...(c.own?.sites ?? []).map((s) => ({ place: s, label: t(`사이트 · ${s}`, `Site · ${s}`) })),
 ]
-/** 물러나 읽기만 하는 대화의 답하지 않은 계정 카드를 닫는다 (agentAccountCard.ts): 꺼낼 수 없어 답할 길이 없다. 저장은 부르는 쪽이 */
+/** 물러나 읽기만 하는 대화의 답하지 않은 계정 카드와 검토 · 토론 제안 카드를 닫는다 (agentAccountCard.ts · agentProposeCard.ts): 꺼낼 수 없어 답할 길이 없다. 저장은 부르는 쪽이 */
 export function closeAccountCards(c: Stored): void {
-  c.items = c.items.map((it) => it.kind === 'account' && !it.answer ? { ...it, answer: 'withdrawn', answeredAt: now() } : it)
+  c.items = c.items.map((it) => (it.kind === 'account' || it.kind === 'propose') && !it.answer ? { ...it, answer: 'withdrawn', answeredAt: now() } : it)
 }
 /** 차례가 끝나면 바꾸기로 한 계정 카드를 다시 연다 (앱이 다시 켜짐 · 보관): 한참 뒤의 차례 끝에 사용자 모르게 바뀌지 않게 한다 */
 export function reopenAccountCards(c: Stored, why: string): void {

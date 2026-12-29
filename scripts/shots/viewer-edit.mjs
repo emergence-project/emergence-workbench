@@ -175,7 +175,9 @@ await caseOf('bar-in-head', async (page) => {
   await page.setViewportSize({ width: 1000, height: 900 })
   await page.goto(new URL(`#/r/${rid}/outputs/2026-12-02-recolor-mockup`, base).href)
   await tab.locator('[data-ui="작업물 편집"]').click()
-  await tab.locator('[data-ui="슬라이드 글 색"]').waitFor()
+  // 누른 글이 없으면 글 도구는 보이지 않고 자리만 둔다: 글을 눌러도 막대의 줄 수가 바뀌지 않는다
+  await tab.locator('[data-ui="슬라이드 글 색"]').waitFor({ state: 'attached' })
+  assert.equal(await tab.locator('[data-ui="슬라이드 글 색"]').isVisible(), false, 'Text tools show before a text is picked')
   assert.equal((await at(1000, 'slides')).low, true, 'The slide tools did not go to a second row')
   // 둘째 줄보다도 길면 글 도구만 옆으로 구르고, 나머지 단추는 머리줄 안에 남는다
   await page.setViewportSize({ width: 390, height: 900 })
