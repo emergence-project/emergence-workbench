@@ -4,9 +4,11 @@
  * readOnlyAsk는 토론 방의 한 번 묻기(agentRoom.ts)도 쓴다.
  */
 import { roomName } from '@rw/core'
-import type { ChatEffort, ChatItem, Reviewer } from '@rw/core/contract/agentChats'
+import type { Chat, ChatEffort, ChatItem, Reviewer } from '@rw/core/contract/agentChats'
 import type { AgentRunner, OneShot, OnModel } from './agentRun.js'
 import { clip } from './agentPolicy.js'
+import { reportsSince } from './agentCentralDigest.js'
+import { reviewPrompt } from './agentPrompts.js'
 import { otherRunnerOf, type OtherRunners } from './agentOthers.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -75,6 +77,19 @@ export function reviewerOf(a: Reviewer, deps: ReviewDeps): Ask | undefined {
   return run && ((prompt, cwd, signal) => readOnlyAsk(run, prompt, cwd, { whole: true, ...(signal && { signal }) }))
 }
 
+type Reviewed = Pick<Chat, 'id' | 'rid' | 'title' | 'items' | 'agent' | 'state' | 'isolated' | 'main' | 'openedBy' | 'updated'>
+/**
+ * 검토자마다 줄 글. closed = 격리된 대화라 그 폴더에서 띄우지 않고 받은 글만 줄 검토자 (12/29 사용자 결정. Codex는 읽기 전용 격리로 돌아 폴더를 연다).
+ * 주 대화면 그 대화가 연 하위 대화(all에서 찾음)의 보고도 준다 (명세 168 C11). read = 묶어 둔 대화를 풀어 읽는다
+ */
+export function reviewJobs<T extends { by: Reviewer }>(c: Reviewed, who: readonly T[], all: Iterable<Reviewed>, read: (id: string) => Reviewed): (T & { closed: boolean; prompt: string; edits: number; reports: number })[] {
+  const kids = c.main ? [...all].filter((k) => k.rid === c.rid && k.openedBy?.kind === 'chat' && k.openedBy.id === c.id) : []
+  return who.map((a) => {
+    const closed = !!c.isolated && a.by !== 'codex' && !textOnly(a.by)
+    return { ...a, closed, ...reviewPrompt(c, { files: !textOnly(a.by) && !closed, by: a.by, kids: (since) => reportsSince(kids.filter((k) => !since || k.updated > since).map((k) => read(k.id)), since) }) }
+  })
+}
+
 const names = (by: readonly Reviewer[], sep: string) => by.map(reviewerName).join(sep)
 
 /**
@@ -92,7 +107,7 @@ export function reviewersFor(by: readonly Reviewer[], worker: string, deps: Revi
   if (!ask.length) throw new WorkbenchError(409, shutWhy(shut))
   return { ask, shut }
 }
-export const shutWhy = (by: readonly Reviewer[]): string => t(`격리에 든 대화는 ${names(by, ' · ')}가 검토할 수 없습니다. Codex나 Claude에게 맡기세요`, `${names(by, ', ')} cannot review an isolated conversation. Use Codex or Claude`)
+export const shutWhy = (by: readonly Reviewer[]): string => t(`격리에 든 작업 폴더는 ${names(by, ' · ')}가 검토할 수 없습니다. Codex나 Claude에게 맡기세요`, `${names(by, ', ')} cannot review a boxed working folder. Use Codex or Claude`)
 
 /** 묻고 답(또는 오류)과 걸린 초를 카드에 채운 뒤 done (저장 · 알림). ms 안에 답이 없거나 빈 답이면 오류다 */
 export function fillReview(ask: Ask, prompt: string, cwd: string, it: ReviewItem, ms: number, done: () => void): Promise<void> {

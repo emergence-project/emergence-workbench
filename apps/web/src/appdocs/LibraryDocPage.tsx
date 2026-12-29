@@ -1,4 +1,4 @@
-// 앱 문서에서 읽는 라이브러리의 운영 문서. 정본은 앱 저장소가 아니라 이 컴퓨터의 라이브러리다: PR로 올리지 않고 그 파일을 고친다
+// 앱 문서에서 읽는 라이브러리의 지침 문서. 정본은 앱 저장소가 아니라 이 컴퓨터의 라이브러리다: PR로 올리지 않고 그 파일을 고친다
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api'
@@ -23,7 +23,7 @@ export function LibraryDocPage({ file: asked, onSaved }: { file?: string; onSave
   const list = useLibraryDocs(), phone = usePhone(), [editing, setEditing] = useState(false)
   const file = asked ?? list.data?.docs[0]?.file
   const doc = useQuery({ queryKey: qk.libraryDoc(file ?? ''), queryFn: () => api.readLibraryDoc(file!), enabled: !!file })
-  const text = doc.data && docText(doc.data.text), title = text?.heading ?? file ?? t('운영 문서', 'Operating documents')
+  const text = doc.data && docText(doc.data.text), title = text?.heading ?? file ?? t('라이브러리 지침', 'Library guidance')
   const edit = () => setEditing(true)
   useScreenBar({ title, items: [!!text && { label: t('수정', 'Edit'), ui: '운영 문서 수정', lead: Icon.pencil, onClick: edit }] })
   const failed = list.error ?? doc.error
@@ -37,10 +37,10 @@ export function LibraryDocPage({ file: asked, onSaved }: { file?: string; onSave
         <div className="scroll">
           <article key={file} className="page-body about" data-ui="운영 문서 본문">
             {failed ? <EmptyBox data-ui="읽지 못함"><p>{t('글을 읽지 못했습니다', 'Could not read the doc')}: {failed.message}</p><TextButton onClick={() => void (list.error ? list : doc).refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox>
-              : list.data && !file ? <Empty>{t('라이브러리에 운영 문서가 없습니다', 'The library has no operating documents')}</Empty>
+              : list.data && !file ? <Empty>{t('라이브러리에 지침이 없습니다', 'The library has no guidance')}</Empty>
               : !text ? <Reading />
               : <>
-                <header><h1 className="h-title">{title}</h1><p className="h-sub">{t('공유 라이브러리의 운영 문서', 'Operating document of the shared library')} · <TextButton href={href({ page: 'settings', part: 'library-docs' })}>{t('라이브러리 관리', 'Library settings')}</TextButton></p></header>
+                <header><h1 className="h-title">{title}</h1><p className="h-sub">{t('공유 라이브러리의 지침', 'Guidance of the shared library')} · <TextButton href={href({ page: 'settings', part: 'library-docs' })}>{t('라이브러리 관리', 'Library settings')}</TextButton></p></header>
                 <ObsidianMarkdown text={text.body} options={OPTS} />
               </>}
           </article>

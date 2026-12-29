@@ -909,6 +909,27 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...lines] } } : body })
       })
     }
+    if (name.startsWith('agent-screen-') && done) {
+      // 부품으로 조립한 카드 (명세 176): 예제의 그림 작업물을 가리킨다. 위와 같이 대화 응답만 바꾼다
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const drawn = (await fetch(`${base}api/researches/${encodeURIComponent(rid)}/outputs`).then((r) => r.json())).outputs.find((/** @type {{ ext: string }} */ o) => o.ext === 'svg')
+      const card = {
+        kind: 'screen', at, id: `shot-${name}`, rid, title: en ? 'Recolouring with Kempe chains' : '켐페 사슬로 다시 칠하기',
+        pages: [
+          { title: en ? 'Higher degree needs more swaps' : '차수가 커질수록 사슬을 더 자주 바꾼다', show: { path: `${drawn.folder}${drawn.name}`, output: drawn.id }, text: en ? 'On average 8 swaps at degree 4 and 12 at degree 5.' : '차수 4에서는 평균 8번, 차수 5에서는 평균 12번 바꿨다.' },
+          { title: en ? 'Two chains cannot both connect' : '두 사슬은 함께 이어질 수 없다', text: en ? 'If $K_{13}$ reaches $v_3$, it closes a curve with $v$.' : '사슬 $K_{13}$이 $v_3$에 닿으면 $v$와 함께 닫힌 곡선을 만든다.' },
+        ],
+      }
+      const more = [{ kind: 'user', at, text: en ? 'Explain it on a screen' : '화면으로 설명해 줘' }, card, { kind: 'text', at, text: en ? 'Two pages. No new file was made.' : '두 장으로 나눴습니다. 새 파일은 만들지 않았습니다.' }, { kind: 'result', at, ok: true, seconds: 9 }]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...more] } } : body })
+      })
+    }
     if (name.startsWith('agent-task-') && done) {
       // 작업 제안 카드 (12/26 피드백 19:15): 위와 같이 대화 응답만 바꾼다. 두 장이 함께 기다려 넘기는 단추가 보인다
       await page.goto('about:blank')
@@ -1311,6 +1332,7 @@ try {
         await ended.waitFor({ timeout: 10_000 })
       })().catch(() => problems.push(`${name}: 셸이 끝난 화면이 나오지 않음`))
     }
+    if (name === 'agent-screen-card') { await page.locator('[data-ui="조립한 카드"]').last().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {}); await page.waitForTimeout(600) }
     if (name.startsWith('chat-older')) await page.locator('[data-ui="대화 줄들"]').first().evaluate((el) => { el.scrollTop = 0 }).catch(() => {})
     // 슬라이드의 글 도구는 글을 골라야 보인다 (명세 169). 2배로 찍을 때는 틀 안에서 누르는 자리가 어긋나, 자리 대신 글에 바로 누르기를 보낸다
     if (name === 'output-slide-edit') await page.locator('[data-ui="작업물 탭"] iframe[src*="slide-frame"]').filter({ visible: true }).contentFrame().frameLocator('iframe').locator('[data-rw-n]').first()
@@ -1421,7 +1443,7 @@ try {
     if (name === 'agent-line-link') {
       const over = await page.locator('.ac-line-link').filter({ visible: true }).evaluateAll((links) => links.filter((a) => { const words = a.parentElement?.querySelector('.ac-line-words'); return !words || words.getBoundingClientRect().right > a.getBoundingClientRect().left }).map((a) => a.textContent))
       if (over.length) problems.push(`${name}: 줄의 글과 링크가 겹침 (${over.join(', ')})`)
-      const cut = await page.locator('.ac-line-words .ac-delta').filter({ visible: true }).evaluateAll((all) => all.filter((d) => d.getBoundingClientRect().right > (d.closest('.ac-line-words')?.getBoundingClientRect().right ?? 0) + 0.5).length)
+      const cut = await page.locator('.ac-line-meta .ac-delta').filter({ visible: true }).evaluateAll((all) => all.filter((d) => { const row = d.closest('.ac-line-meta'), room = row?.querySelector('.ac-line-room') ?? null; return d.getBoundingClientRect().right > (room?.getBoundingClientRect().left ?? row?.getBoundingClientRect().right ?? 0) + 0.5 }).length)
       if (cut) problems.push(`${name}: 고친 줄 수가 잘림 (${cut}줄)`)
     }
     // 대화는 줄 아래에 열려 첫 화면 밖이라, 그 바뀐 곳부터 보이게 내린다

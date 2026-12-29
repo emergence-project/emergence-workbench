@@ -24,6 +24,9 @@ describe('결과 PR 고르기 (resultNumber)', () => {
     expect(resultNumber({ lastMerged: { pr: pr(10), sha: 'aaa' } }, undefined, '수정 완료')).toBe(10)
     expect(resultNumber({ pr: pr(20) }, undefined, '수정 완료 (#999)')).toBe(20)
     expect(resultNumber({}, wrote('#10'), '수정 완료')).toBeUndefined()
+    // 제 PR이 없어도 적혀 있던 번호를 다시 밝히면 잇는다. 괄호 안에 다른 번호가 있으면 아니다 (12/29)
+    expect(resultNumber({}, wrote('#10'), '수정 완료 (#10)')).toBe(10)
+    expect(resultNumber({}, wrote('#10'), '#10에 이어 수정 완료 (#20)')).toBeUndefined()
   })
 
   it('둘 이상이면 첫 줄이 밝힌 번호를 쓴다: 「(#20)」 · 「#20」', () => {
