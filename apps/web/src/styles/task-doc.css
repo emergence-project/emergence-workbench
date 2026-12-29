@@ -61,7 +61,7 @@
 /* 표가 문서보다 넓으면 이 칸 안에서 옆으로 민다 */
 .td-runs { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-lg); }
 .td-lean { margin: var(--sp-1) 0 0; max-height: 320px; overflow: auto; white-space: pre-wrap; font-size: var(--fs-xs); }
-/* 정본으로 옮기기 (CanonDialog.tsx · AgentCanonCard.tsx, 명세 156 PR 3) */
+/* 정본으로 옮기기 (MoveNotes.tsx · AgentCanonCard.tsx, 명세 156 PR 3) */
 .td-sec > .sec-head > .td-end { margin-left: auto; }
 .canon-one { margin: 0; overflow-wrap: anywhere; }
 .canon-left { margin: 0; padding-left: var(--sp-5); font-size: var(--fs-sm); }
