@@ -634,6 +634,25 @@ function claudeStart(proc, pid) {
   return null
 }
 
+/**
+ * 파일까지 가는 길의 모든 폴더와 링크가 바뀐 때(ms). 전부터 있던 프로그램도 도는 중에 링크나 폴더 이름을 바꾸어 PATH에 놓을 수 있다 (12/30 독립 검토).
+ * 폴더는 담긴 것이 바뀌어도 때가 바뀌므로, 도는 중에 다른 프로그램을 설치한 세션도 꺼진 것으로 본다 (묻는 쪽)
+ */
+function pathTimes(file) {
+  const times = []
+  for (let at = path.resolve(file), hops = 0; hops < 40; hops++) {
+    let link
+    for (let p = at; p !== path.dirname(p); p = path.dirname(p)) {
+      const st = fs.lstatSync(p)
+      times.push(st.ctimeMs)
+      if (st.isSymbolicLink()) link = p
+    }
+    if (!link) return times
+    at = path.join(path.resolve(path.dirname(link), fs.readlinkSync(link)), path.relative(link, at))
+  }
+  return [Infinity]
+}
+
 /** 실행할 수 있는 파일인가. 파일만 있고 실행 권한이 없으면 Claude Code는 샌드박스를 켜지 않고 명령을 그냥 돌린다 (12/29 시험) */
 const runs = (f) => { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile() } catch { return false } }
 
@@ -648,8 +667,7 @@ export function cloudSandbox({ env = process.env, proc = '/proc', pid = process.
     const began = claudeStart(proc, pid)
     return began !== null && ['bwrap', 'socat'].every((name) => {
       const at = (env.PATH ?? '').split(':').filter(Boolean).map((d) => path.join(d, name)).find(runs)
-      // 링크면 링크를 만든 때도 본다: 전부터 있던 프로그램을 도는 중에 링크로 놓을 수 있다
-      return !!at && Math.max(fs.statSync(at).ctimeMs, fs.lstatSync(at).ctimeMs) < began
+      return !!at && pathTimes(at).every((t) => t < began)
     })
   } catch { return false }
 }

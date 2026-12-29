@@ -429,6 +429,15 @@ test('cloudSandbox: 클라우드에서 두 프로그램이 Claude Code보다 먼
     const between = Math.floor((target + Date.now()) / 2000) - boot
     add(20, 'claude', 1, between)
     assert.equal(cloudSandbox({ ...o, env: { ...o.env, PATH: linked } }), false, '도는 중에 링크를 만듦')
+    // 가운데 링크나 폴더를 도는 중에 바꾸어도 같다 (12/30 독립 검토). 시작한 때는 옛 프로그램과 링크 · 폴더가 바뀐 때의 사이다
+    const chain = path.join(dir, 'chain')
+    fs.mkdirSync(chain)
+    for (const name of ['bwrap', 'socat']) fs.symlinkSync(path.join(linked, name), path.join(chain, name))
+    assert.equal(cloudSandbox({ ...o, env: { ...o.env, PATH: chain } }), false, '가운데 링크가 새것')
+    fs.symlinkSync(path.dirname(old('sh')), path.join(dir, 'dirlink'))
+    assert.equal(cloudSandbox({ ...o, env: { ...o.env, PATH: path.join(dir, 'dirlink') } }), false, '폴더 링크')
+    fs.symlinkSync('loop', path.join(dir, 'loop'))
+    assert.equal(cloudSandbox({ ...o, env: { ...o.env, PATH: path.join(dir, 'loop') } }), false, '끝나지 않는 링크')
     fs.writeFileSync(path.join(proc, 'stat'), 'cpu 1 2 3\n')
     add(20, 'claude', 1, 2000)
     assert.equal(cloudSandbox(o), false, '부팅한 때를 모름')
