@@ -5,8 +5,10 @@ import { store } from './store'
  * 폰 화면 (10/30 사용자 결정 "Tailscale, 읽기와 답·메모"): 폭 600px 아래에서는 레일이 아래 탭 바가 되고(styles/phone.css),
  * 사이드바와 오른쪽 사이드바는 본문을 덮는 한 장이 된다. 그래서 처음에는 닫아 두고, 다른 화면으로 가면 다시 닫는다.
  * 폰 폭의 열림은 기억하지 않는다 (useStoredFlag).
+ * 폰을 가로로 눕히면 폭은 600px을 넘지만 높이가 500px 아래다. 그때도 폰 화면이다 (12/29): 전에는 맥 화면으로 바뀌어 레일의 단추가 겹쳤다.
+ * 스타일의 @media도 이 글자 그대로 쓴다 (phoneLayout.test.ts가 견준다).
  */
-export const PHONE_QUERY = '(max-width: 600px)'
+export const PHONE_QUERY = '(max-width: 600px), (max-height: 500px) and (pointer: coarse)'
 
 /** 에이전트 화면의 오른쪽 칸을 숨기는 폭 (styles/agent-chats.css의 .ac-work와 같은 값) */
 const NARROW_QUERY = '(max-width: 900px)'

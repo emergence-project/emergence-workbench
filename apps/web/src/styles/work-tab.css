@@ -139,7 +139,7 @@
 .work-log { margin-top: var(--sp-4); }
 .work-log > summary { cursor: pointer; }
 /* 하루 칸 머리 (11/21 사용자 "조금 더 이쁘게, 오늘은 글 없이 강조만"): 요일은 작고 옅게, 날짜는 숫자만 크게(주의 첫 칸과 1일만 월/일), 오늘은 숫자를 진한 동그라미에 */
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
 }
 /* 맡긴 일 보고서의 정보 칸 (11/30 8c, TaskInfo.tsx): 기본정보 · 보고서 절은 공통 모양(parts/doc-info.css), 파일 경로만 작게 */
 .task-info code { font-size: var(--fs-xs); overflow-wrap: anywhere; }

@@ -1,9 +1,9 @@
 /* 폰 (10/30 사용자 결정 "Tailscale, 읽기와 답·메모", 12/26 사용자 승인 https://claude.ai/artifact/8pvs6MCN98Ki3SAMYLnBhq).
-   폭 600px 아래에서만 바뀐다. 레일 → 아래 탭 다섯, 사이드바 · 오른쪽 사이드바 → 본문을 덮는 한 장,
+   폰 화면(폭 600px 아래, 눕힌 폰은 높이 500px 아래)에서만 바뀐다. 레일 → 아래 탭 다섯, 사이드바 · 오른쪽 사이드바 → 본문을 덮는 한 장,
    작업 화면은 패널 하나(나뉘어 있으면 고른 패널만). 처음과 화면을 옮길 때 덮는 장은 닫힌다(phoneLayout.ts). */
 
 /* 폰의 단추: 글자와 높이 값은 tokens.css의 「폰의 크기 한 벌」에서 온다. 여기는 값을 쓰지 않는 부품만 */
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   .icon-btn { width: 44px; height: 44px; }
   .icon-btn svg { width: 22px; height: 22px; }
   .icon-btn.sm svg { width: 18px; height: 18px; }
@@ -11,9 +11,20 @@
   .segmented.small > button { min-height: 36px; }
   .mini-select { height: 40px; }
   .now-row, .ac-line, .side .nav { min-height: 48px; }
+  /* 아이폰 사파리는 16px보다 작은 입력란을 누르면 화면을 키우고, 닫아도 되돌리지 않는다. 글자를 작게 골라도 입력란은 16px을 지킨다 (더 큰 제목 · 검색 입력란은 그대로) */
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], .cn-title-input, .note-title-input, .sr-input *), textarea, select) { font-size: max(16px, var(--fs-md)) !important; }
+  /* 목록을 맨 위에서 더 당겨도 브라우저가 앱을 새로 읽지 않게: 적던 글이 사라진다 */
+  html, body { overscroll-behavior: none; }
+  /* 아래 가장자리는 탭 바와 시트가 제 바탕색으로 채운다 */
+  .shell { padding-bottom: 0; }
+  .ph-sheet { padding-inline: var(--safe-l) var(--safe-r); }
+}
+/* 자판이 올라와 화면이 낮아지면 아래 탭을 접어 글 쓸 자리를 넓힌다. 자판 없는 폰은 이 비율보다 길다 (phoneStart.ts) */
+@media (pointer: coarse) and (max-width: 600px) and (min-aspect-ratio: 18/25), (pointer: coarse) and (max-height: 260px) {
+  .ph-tabs.ph-tabs { display: none; }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   .body, .body.no-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; position: relative; }
   .body > :not(.rail, .side, .ph-tabs) { grid-row: 1; grid-column: 1; }
 
@@ -102,7 +113,7 @@
 
 /* 폰 아래 탭 다섯: 홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부 (PhoneTabs는 폰 폭에서만 그린다). 켜진 탭은 아이콘 뒤 회색 알약 */
 .ph-tabs { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--line); background: var(--bg-side);
-  padding: 0 0 env(safe-area-inset-bottom, 0px); }
+  padding: 0 0 var(--safe-b); }
 .ph-tab { display: grid; justify-items: center; gap: 2px; padding: 6px 0; border: 0; background: none; color: var(--text-3); font-size: var(--fs-2xs); font-weight: var(--fw-medium); white-space: nowrap; }
 .ph-tab.on { color: var(--text); font-weight: var(--fw-strong); }
 .ph-tab-icon { position: relative; display: grid; place-items: center; width: 52px; height: 28px; border-radius: var(--r-lg); }
@@ -197,7 +208,7 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-sheet-wrap { position: fixed; inset: 0; z-index: var(--z-overlay); }
 .ph-scrim { position: absolute; inset: 0; background: var(--scrim); }
 .ph-sheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 88%; display: flex; flex-direction: column; background: var(--bg);
-  border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow); padding-bottom: var(--safe-b); }
 /* 시트 위의 손잡이: 아래에서 올라온 장이라는 표시 */
 .ph-sheet::before { content: ''; flex: none; width: 36px; height: 4px; margin: var(--sp-2) auto 0; border-radius: 2px; background: var(--line-strong); }
 .ph-sheet-head { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-4); border-bottom: 1px solid var(--line); }
@@ -238,7 +249,7 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-head .sp { flex: 1; }
 .ph-chats .ac-list { padding: 0; background: none; border: 0; }
 .ph-chats .ac-line { padding: var(--sp-2) var(--sp-1); }
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   /* 폰에는 자판 줄임키가 없다 */
   .ac-keys { display: none; }
   /* 파일 화면: 나무와 미리 보기를 나란히 두면 둘 다 읽을 수 없다. 나무를 위에, 미리 보기를 아래에 쌓는다 */
@@ -267,7 +278,7 @@ select.ph-memo-project { font-size: var(--fs-md); }
 
 /* 손가락으로 누르는 범위 (12/26): 크기 한 벌(맨 위)로 단추가 이미 크다. 글 속의 작은 단추와 보조 단추만 둘레의 빈 곳까지 눌리게 한다.
    --tap은 위 · 오른쪽 · 아래 · 왼쪽으로 넓히는 만큼. 옆 단추의 보이는 모양은 덮지 않는다 */
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   :where(.icon-btn.sm, .btn.sm, .kc-star, .wg-more, .lh-h-link, .fbp-sort, .tag > button, .kcard-bot button.a, .segmented.small > button, .pop-chip, .ac-group-name, .ac-line-link, .cn-sim-name, .ac-pop-btn, .ac-send, .ac-proc-toggle, .ac-edit-go, .ph-more, .tk-next-own, .note-status-control, .fbp-rest > button, .ov-loose, :is(h1, h2) > button.a, .ws-tab .x) { position: relative; }
   :is(.icon-btn.sm, .btn.sm, .kc-star, .wg-more, .lh-h-link, .fbp-sort, .tag > button, .kcard-bot button.a, .segmented.small > button, .pop-chip, .ac-group-name, .ac-line-link, .cn-sim-name, .ac-pop-btn, .ac-send, .ac-proc-toggle, .ac-edit-go, .ph-more, .tk-next-own, .note-status-control, .fbp-rest > button, .ov-loose, :is(h1, h2) > button.a, .ws-tab .x)::after { content: ''; position: absolute; inset: var(--tap, -4px); }
   :where(.icon-btn.sm) { --tap: -4px -1px; }

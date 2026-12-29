@@ -26,6 +26,7 @@
 //   - task-doc-check.mjs: 작업 문서(명세 107)에서 1절 확인 · 판정 · 의견 · 닫기가 저장되고, 부딪히면 적은 글이 남는지. 예제의 형식 2 쓰기를 켜므로 맨 끝에 둔다
 //   - verification-check.mjs: 기계 검증(명세 123)의 세부정보에서 한 판정과 작업에서 한 판정이 서로 보이는지, 노트의 블록 띠에 상태가 보이는지. 확장을 켜므로 맨 끝
 //   - paper-cards.mjs: 논문 카드의 「묶지 않음」이 다시 열어도 남고, 「＋ 분류」로 붙인 논문이 그 분야로 옮겨 가고, 폰 폭에서 카드와 칩이 넘치지 않는지 (명세 153, 12/28). 분류가 있는 예제로 서버를 따로 켠다
+//   - phone-link.mjs: 폰에서 연 앱이 컴퓨터에 닿지 않을 때 다시 잇는 쪽을 보이고 저절로 돌아오는지, 죽은 실시간 연결을 새로 잇는지, 눕힌 폰 · 노치 · 자판에서 단추가 가리지 않는지 (12/29)
 //   실패한 사례는 그 순간의 그림을 shots/<검사 이름>/<사례>.png에 남긴다. 사례 하나만: RW_TEST_CASE=<사례 이름>.
 //   pnpm shots와 같게: 화면을 먼저 빌드하고(SHOTS_SKIP_BUILD=1이면 건너뜀), 브라우저는 CHROMIUM_PATH, 실제 저장소 · ~/.config는 쓰지 않는다.
 import { spawn } from 'node:child_process'
@@ -85,4 +86,6 @@ async function check(sample, env, names) {
 const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'chat-links', 'first-run', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'side-chats', 'task-doc-check', 'verification-check'])
 // 분류가 있는 라이브러리의 예제: 기본 예제에는 분류가 없다
 const subjects = await check('browser-subjects', { RW_SUBJECTS_FIXTURE: '1' }, ['paper-cards'])
-process.exit(main && subjects ? 0 : 1)
+// 폰의 이름으로 들어온 요청을 받는 예제
+const phone = await check('browser-phone', { RW_SUBJECTS_FIXTURE: '', RW_ALLOWED_HOSTS: 'phone.test' }, ['phone-link'])
+process.exit(main && subjects && phone ? 0 : 1)

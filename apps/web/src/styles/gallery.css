@@ -1,5 +1,5 @@
 /* 그림 크게 보기 (PictureGallery): 화면 위에 그림 하나, 위에 이름 · 닫기, 양옆에 넘기기 */
-.overlay.gallery { --gallery-h: calc(100vh - 2 * 56px); --gallery-in: calc(var(--gallery-h) - 72px - var(--gallery-low, 0px)); align-items: center; padding: var(--sp-4); }
+.overlay.gallery { --gallery-h: calc(100dvh - 2 * 56px); --gallery-in: calc(var(--gallery-h) - 72px - var(--gallery-low, 0px)); align-items: center; padding: var(--sp-4); }
 /* 막대가 위 줄의 둘째 줄로 내려가면 그만큼 그림이 낮다 */
 .overlay.gallery:has(.gallery-head.bar-low) { --gallery-low: calc(var(--input-h) + 2 * var(--sp-2)); }
 .gallery-box { display: flex; flex-direction: column; gap: var(--sp-2); width: min(1400px, 94vw); max-height: var(--gallery-h); padding: var(--sp-2) var(--sp-3) var(--sp-3); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--r-lg); box-shadow: var(--shadow); }
