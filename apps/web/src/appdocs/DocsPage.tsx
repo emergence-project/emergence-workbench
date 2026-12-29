@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { MyGuideView } from '@rw/core/contract/settings'
 import { SPEC_STATES, TODO_FILE, type SpecState } from '@rw/core'
@@ -17,6 +17,7 @@ import { Empty, EmptyBox } from '../parts/Empty'
 import { FindBox } from '../parts/FindBox'
 import { HeadPick, PaneHead } from '../parts/PageHead'
 import { usePhone } from '../phoneLayout'
+import { useSplit } from '../SplitPane'
 import { qk } from '../queries'
 import { go, href, type Route } from '../router'
 import { BundleBox, Boxes, bundleBox, DocBox, Fold, LockMark, Meter, Sec, sourceName, SpecBox, SpecLine, StateTags, stateName, UnreadBar, useChats } from './docParts'
@@ -55,6 +56,7 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
   const { query, list, model } = useDocs()
   const phone = usePhone(), talks = useAppChats(model.admin), claims = useSpecClaims(), chats = useChats(model.admin)
   const [beside, setBeside] = useState<{ at?: string; guides: readonly MyGuideView[] }>()
+  const box = useRef<HTMLElement>(null), split = useSplit('rw-docs-split', box)
   const view = route.view ?? (model.admin ? HOME_TAB : ABOUT_TAB)
   // 관리자 앱이 아니면 앱 개발의 지침 화면이 없다: 지침을 설명하는 소개의 글로 간다
   const asked = view === GUIDES_TAB && route.id ? guidePageOf(route.id) : undefined
@@ -82,7 +84,7 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
   const title = waiting ? t('앱 문서', 'App docs') : area ? model.areaName(area) : (guide && guidePageName(guide)) ?? bundle?.name ?? page?.name ?? tab?.name ?? t('앱 문서', 'App docs')
   const sub = area ? model.area(area)?.summary : undefined
   return (
-    <main className={`stage ${defaults ? 'block' : 'full'}`} data-ui="앱 문서">
+    <main ref={box} className={defaults ? 'ws' : 'stage full'} style={defaults && { gridTemplateColumns: split.columns }} data-ui="앱 문서">
       <section className="pane file-tab">
         <PaneHead className="about-tools" ui="머리줄">
           <span className="crumb">{area ? route.tab && up(route.tab) : (guide || bundle || page) && up(view)}<b>{title}</b></span>
@@ -108,8 +110,8 @@ export function DocsPage({ route, rightOpen, onSaved }: { route: DocsRoute; righ
           </article>
         </div>
       </section>
-      {/* 지침의 기본 설정을 오른쪽에 나란히 (명세 157). 다른 화면으로 가면 닫힌다 */}
-      {defaults && <DefaultsPane guides={defaults} onClose={() => setBeside(undefined)} />}
+      {/* 지침의 기본 설정을 앱의 분할 보기로 오른쪽 패널에 (명세 157). 다른 화면으로 가면 닫힌다 */}
+      {defaults && <DefaultsPane guides={defaults} onDrag={split.drag} onClose={() => setBeside(undefined)} />}
     </main>
   )
 }

@@ -4,7 +4,7 @@
  * 줄에 늘 보이는 것은 「내 글」 표시와 「수정」뿐이다. 되돌리기는 가끔 쓰므로 ⋯에 둔다 (12/29 사용자).
  * 업데이트로 기본 설정이 바뀌면 띠 하나로 알린다. 앱은 내 글을 바꾸거나 합치지 않는다.
  */
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { missingSafety, type MyGuideId } from '@rw/core'
@@ -14,11 +14,11 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { NoteMarkdown } from './NoteMarkdown'
 import { Banner } from './parts/Banner'
-import { Button, IconButton, TextButton } from './parts/Button'
+import { Button, TextButton } from './parts/Button'
 import { Card } from './parts/Card'
 import { Dialog } from './parts/Dialog'
 import { MoreMenu } from './parts/MoreMenu'
-import { PaneHead } from './parts/PageHead'
+import { SidePane } from './SplitPane'
 import { Tag } from './parts/Tag'
 import { qk } from './queries'
 
@@ -92,12 +92,11 @@ const DefaultTexts = ({ guides }: { guides: readonly MyGuideView[] }) => <>
   {guides.map((g) => <section key={g.id}>{guides.length > 1 && <h3 className="set-h3">{NAMES[g.id]().name}</h3>}<Read text={g.app} /></section>)}
 </>
 
-/** 오른쪽에 나란히 연 기본 설정: 왼쪽에서 내 글을 고치며 본다 */
-export function DefaultsPane({ guides, onClose }: { guides: readonly MyGuideView[]; onClose(): void }) {
-  return <aside className="pane mg-side" data-ui="기본 설정 칸" aria-label={t('기본 설정', 'Defaults')}>
-    <PaneHead><b className="mg-side-name">{defaultsTitle(guides)}</b><span className="sp" /><IconButton data-ui="기본 설정 닫기" aria-label={t('닫기', 'Close')} data-tip={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</IconButton></PaneHead>
-    <div className="scroll"><div className="mg-side-body"><DefaultTexts guides={guides} /></div></div>
-  </aside>
+/** 앱의 분할 보기로 오른쪽 패널에 연 기본 설정: 왼쪽에서 내 글을 고치며 본다 */
+export function DefaultsPane({ guides, onDrag, onClose }: { guides: readonly MyGuideView[]; onDrag(e: PointerEvent): void; onClose(): void }) {
+  return <SidePane ui="기본 설정 칸" name={defaultsTitle(guides)} uiName="기본 설정" icon={Icon.manuscript} onDrag={onDrag} onClose={onClose}>
+    <div className="mg-side-body"><DefaultTexts guides={guides} /></div>
+  </SidePane>
 }
 
 /** 기본 설정을 읽는 창. 글이 여럿이면 이름을 붙여 잇는다 */

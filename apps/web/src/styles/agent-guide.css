@@ -46,11 +46,5 @@ li.info-row > .info-row-title { flex: 1 0 auto; }
 .mg-banner { flex-wrap: wrap; margin-bottom: var(--sp-3); }
 .mg-banner > span:first-child { flex: 1 1 300px; }
 .mg-banner > .sp { display: none; }
-/* 오른쪽에 나란히 연 기본 설정 (MyGuides.tsx DefaultsPane) */
-.mg-side { border-left: 1px solid var(--line); }
-.mg-side-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-medium); }
+/* 오른쪽 패널에 연 기본 설정 (MyGuides.tsx DefaultsPane). 패널의 모양은 앱의 분할 보기 것이다 */
 .mg-side-body { padding: var(--sp-4) var(--sp-5); }
-@media (max-width: 900px) {
-  .stage.block:has(> .mg-side) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
-  .mg-side { border-left: 0; border-top: 1px solid var(--line); }
-}

@@ -30,8 +30,10 @@ describe('앱 지침을 내 글로', () => {
     expect(draw(<MyGuideIntro guides={[g(null)]} />)).toContain('data-ui="기본 설정 보기"')
     expect(draw(<MyGuideIntro guides={[]} />)).toBe('')
     // 오른쪽 칸은 내 글이 아니라 앱의 글을 보인다
-    const side = draw(<DefaultsPane guides={[g({})]} onClose={() => undefined} />)
+    const side = draw(<DefaultsPane guides={[g({})]} onDrag={say} onClose={() => undefined} />)
     expect(side).toContain('기본 설정 · 라이브러리 대화 지침'); expect(side).toContain('APP'); expect(side).not.toContain('MINE')
+    // 새 모양을 만들지 않고 앱의 분할 보기(탭 · 경계선 · 두 패널 단추)를 쓴다
+    for (const part of ['ws-divider', 'ws-tab on', '두 칸 켜고 끄기']) expect(side).toContain(part)
   })
   it('모두 되돌리기는 내 글이 있을 때만 있다', () => {
     expect(draw(<MyGuidesMenu guides={[g(null), g({ use: 'app', using: 'app' })]} onSaved={say} />)).toBe('')
