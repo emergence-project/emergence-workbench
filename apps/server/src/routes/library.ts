@@ -133,7 +133,7 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
     const st = typeof b.study === 'string' ? { path: b.study, ...readStudy(registry.studyPath, b.study) } : undefined
     const index = !st && b.format !== 'tex' && b.title?.trim() ? ctx.conceptIndex() : null, hit = index && nameOwner(index, b.title!.replace(/\s+/g, ' ').trim())
     if (hit) return { id: hit.id, existed: true }
-    return createConcept(registry.libraryPath, { title: typeof b.title === 'string' && b.title.trim() ? b.title : st?.title ?? '', study: st && { path: st.path, text: st.text }, format: b.format === 'tex' ? 'tex' : 'md' })
+    return createConcept(registry.libraryPath, { title: typeof b.title === 'string' && b.title.trim() ? b.title : st?.title ?? '', study: st && { path: st.path, text: st.text }, format: b.format === 'tex' ? 'tex' : 'md', ...(b.shared && { fm: { scope: 'shared' } }) })
   })
   /** 새 문헌노트 — 프로젝트 bib의 항목에서, 없으면 공유 라이브러리 references.bib에서 (12/12 시안 3판: 문헌 라이브러리에서 만든다). 이미 있으면 그대로 */
   app.post('/api/library/papers', replies(C.LibraryPaperCreated), async (req): Promise<C.LibraryPaperCreated> => {

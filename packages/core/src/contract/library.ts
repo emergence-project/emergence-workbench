@@ -118,7 +118,9 @@ export const SaveLibraryNoteBody =z.object({ content: z.string(), baseHash: z.st
 /** template: 설정의 LaTeX 서식 id. 비우면 article */
 export const CompileLibraryNoteBody = z.object({ template: z.string().optional() })
 /** format: 'tex'면 옛 LaTeX (없으면 Markdown). study를 주면 그 Study 노트 원문을 재료로 붙인다 */
-export const NewConceptBody = z.object({ title: z.string().optional(), study: z.string().optional(), format: z.string().optional() })
+export const NewConceptBody = z.object({ title: z.string().optional(), study: z.string().optional(), format: z.string().optional(),
+  /** 프로젝트 공통지식으로 만든다 (「프로젝트」 탭의 만들기, 명세 165) */
+  shared: z.boolean().optional() })
 /** 프로젝트 bib의 항목에서 문헌노트 */
 /** rid가 있으면 그 프로젝트 bib에서 먼저 찾고, 없으면 공유 라이브러리 references.bib에서 찾는다 (문헌 라이브러리의 정보 칸은 rid 없이) */
 export const NewLibraryPaperBody = z.object({ rid: z.string().optional(), key: z.string() })

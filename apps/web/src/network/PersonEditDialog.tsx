@@ -103,11 +103,7 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
           {d.tags.length > 0 && <span className="net-card-tags"><Tag label>{d.tags[0]}</Tag></span>}
         </Card>
       }
-      look={person.author ? (
-        <label className="check pe-corr" title={t('노트를 내보낼 때 이름 뒤에 \\thanks{corresponding author}가 붙습니다', 'Adds \\thanks{corresponding author} after the name when exporting notes')}>
-          <input type="checkbox" checked={corresponding} disabled={busy || !authorsLoaded} onChange={(e) => setCorresponding(e.target.checked)} />{t('교신 저자', 'Corresponding author')}
-        </label>
-      ) : undefined}
+      foot={message ? <p className="td-err" role="alert">{message}</p> : <span />}
       lower={
         <fieldset className="td-fields" disabled={busy}>
           {/* 10/4 20:53 "이메일 여러 개" */}
@@ -116,6 +112,9 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
             <textarea className="td-in td-ta pe-ta" rows={Math.max(1, d.email.split('\n').length)} value={d.email} onChange={(e) => set({ email: e.target.value })} />
             {person.author && <span className="td-help">{t('첫 줄이 노트 내보내기의 \\email로 들어갑니다', 'The first line becomes \\email in note exports')}</span>}
           </label>
+          {person.author && <label className="check pe-corr" title={t('노트를 내보낼 때 이름 뒤에 \\thanks{corresponding author}가 붙습니다', 'Adds \\thanks{corresponding author} after the name when exporting notes')}>
+            <input type="checkbox" checked={corresponding} disabled={busy || !authorsLoaded} onChange={(e) => setCorresponding(e.target.checked)} />{t('교신 저자', 'Corresponding author')}
+          </label>}
           <label className="td-f"><span className="td-lab"><span>{t('홈페이지', 'Homepage')}</span></span><input className="td-in" value={d.homepage} placeholder="https://" onChange={(e) => set({ homepage: e.target.value })} /></label>
           <div className="td-f"><span className="td-lab"><span>{t('주 연구 분야', 'Main research field')}</span><span className="td-n">{t('첫째가 카드에 보임', 'The first shows on the card')}</span></span>
             <FieldTags tags={d.tags} used={usedTags} tagClassName="tag label" onChange={(tags) => set({ tags })} /></div>
@@ -128,7 +127,6 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
           {person.photo && <div className="td-f"><span className="td-lab"><span>{t('사진', 'Photo')}</span></span>
             <label className="check"><input type="checkbox" checked={d.dropPhoto} onChange={(e) => set({ dropPhoto: e.target.checked })} />{t('사진 제거 (머리글자로)', 'Remove photo (show initials)')}</label></div>}
           {person.author && <p className="td-help">{t('노트를 내보낼 때 이름·이메일·소속이 \\author·\\email·\\affiliation 줄로 들어갑니다.', 'When exporting notes, name, email and affiliation become \\author, \\email and \\affiliation lines.')}</p>}
-          {message && <p className="td-err">{message}</p>}
         </fieldset>
       }>
       <fieldset className="td-fields" disabled={busy}>

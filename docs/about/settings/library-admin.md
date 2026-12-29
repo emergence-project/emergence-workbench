@@ -10,8 +10,8 @@ goal:
   ko: 사용자는 라이브러리의 노트와 기록, 논문 PDF의 저장 위치를 목록에서 고르고, 자리와 상태를 한 쪽에서 보고, git 저장소가 아닌 라이브러리를 무엇이 담기는지 보고 나서 로컬 git 저장소로 시작한다.
   en: The user picks from lists where the library's notes and records, and its paper PDFs, are saved, sees how they stand on one page, and starts a library that is not a git repository as a local one after seeing what it will hold.
 summary:
-  ko: 저장 위치(노트와 기록은 GitHub나 이 컴퓨터, 논문 PDF는 이 컴퓨터에 연결된 클라우드나 이 컴퓨터), 라이브러리 폴더(경로 · Git · 개념노트와 그림의 수 · Obsidian Study), 운영 문서(라이브러리 맨 위의 규칙과 약속), 모두 세 절입니다. git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 커밋할 것과 빼는 것을 미리 보고, 「시작」을 눌러야 로컬 저장소를 만들어 첫 커밋을 합니다.
-  en: Three sections: Save location (notes and records on GitHub or this computer, paper PDFs in a cloud connected to this computer or on this computer), Library folder (path, Git, concept note and figure counts, Obsidian Study) and Operating documents (rules and agreements at the top of the library). For a library that is not a git repository, Start Git repository previews what will be committed and left out, and only Start makes a local repository with a first commit.
+  ko: 저장 위치(노트와 기록은 GitHub나 이 컴퓨터, 논문 PDF는 이 컴퓨터에 연결된 클라우드나 이 컴퓨터), 라이브러리 폴더(경로 · Git · 개념노트와 그림의 수 · Obsidian Study), 라이브러리 지침(라이브러리 맨 위의 규칙과 약속), 모두 세 절입니다. git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 커밋할 것과 빼는 것을 미리 보고, 「시작」을 눌러야 로컬 저장소를 만들어 첫 커밋을 합니다.
+  en: Three sections: Save location (notes and records on GitHub or this computer, paper PDFs in a cloud connected to this computer or on this computer), Library folder (path, Git, concept note and figure counts, Obsidian Study) and Library guidance (rules and agreements at the top of the library). For a library that is not a git repository, Start Git repository previews what will be committed and left out, and only Start makes a local repository with a first commit.
 code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryPlaces.tsx, apps/server/src/routes/libraryPlaces.ts, apps/server/src/cloudPlaces.ts, apps/web/src/LibraryPathRow.tsx, apps/web/src/LibraryGitRow.tsx, apps/web/src/LibraryPushBar.tsx, apps/web/src/librarySync.ts, apps/web/src/PdfFolderSettings.tsx, apps/web/src/LibraryLink.tsx, apps/web/src/LibraryDocs.tsx, apps/server/src/libraryDocs.ts, apps/server/src/libraryGitPlan.ts, apps/server/src/libraryGitStart.ts, apps/server/src/routes/library.ts]
 ---
 <!-- ko -->
@@ -22,7 +22,7 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryPlaces.tsx, apps/se
     - 목록 맨 아래의 「＋ 클라우드 추가」는 클라우드마다 앱을 받거나 계정을 더하는 공식 쪽과 「다른 폴더」 고르기를 보입니다. 앱으로 돌아오면 새로 연결한 클라우드가 목록에 나옵니다. 「폴더 설정」은 새 PDF를 저장하는 폴더와 PDF를 더 찾는 폴더를 고치는 「논문 PDF 폴더」 창을 엽니다. 다른 컴퓨터에 적어 둔 폴더 가운데 이 컴퓨터에도 있는 것은 거기서 「추가」 한 번으로 더합니다(11/20).
     - 고른 폴더를 지금 열 수 없으면 「연결 끊김」으로 알리고, 고른 값은 그대로 둡니다.
   - **라이브러리 폴더**: 노트와 기록이 들어 있는 이 컴퓨터의 폴더입니다. 경로 · Git · 개념노트 수 · 그림 수 · Obsidian Study 원본 줄. 폴더의 경로는 경로 줄에서 정합니다(명세 161, 그 전에는 계정). 다른 컴퓨터가 쓰는 라이브러리를 이 컴퓨터에 받아 두었으면 「연결」 한 번, 없으면 「만들기」, 아니면 연필로 경로를 적습니다. 경로는 앱 설정 파일 `config.yaml`의 `library:`에 적힙니다. 경로에 공백이나 특수문자가 있어도 됩니다(iCloud Drive의 볼트 등). 그런 경로에서는 [노트 PDF](#/about/settings/latex)만 만들지 못합니다.
-  - **운영 문서**: 라이브러리 맨 위의 규칙과 약속(`README.md` · `AGENTS.md` · `CLAUDE.md` · `INTERFACES.md`). 「열기」는 글을 고치는 창을 엽니다. 읽은 뒤 다른 곳에서 바뀌었으면 저장하지 않습니다. 맨 위의 다른 글도 「＋ 추가」로 운영 문서로 정합니다. 그러면 지식 목록에서 빠지고, ✕로 다시 개념노트가 됩니다. 정한 이름은 라이브러리의 `.workbench/docs.yaml`에 있습니다. 같은 문서를 [앱 문서](#/about/settings/app-docs)에서도 읽습니다(12/28).
+  - **라이브러리 지침**(12/29까지 이름은 「운영 문서」): 라이브러리 맨 위의 규칙과 약속(`README.md` · `AGENTS.md` · `CLAUDE.md` · `INTERFACES.md`). 「열기」는 글을 고치는 창을 엽니다. 읽은 뒤 다른 곳에서 바뀌었으면 저장하지 않습니다. 맨 위의 다른 글도 「＋ 추가」로 라이브러리 지침으로 정합니다. 그러면 지식 목록에서 빠지고, ✕로 다시 개념노트가 됩니다. 정한 이름은 라이브러리의 `.workbench/docs.yaml`에 있습니다. 같은 문서를 [앱 문서](#/about/settings/app-docs)에서도 읽습니다(12/28).
 - 라이브러리 폴더가 git 저장소가 아니면 Git 줄에 「에이전트가 있던 문단을 고치면 제안으로 옵니다」를 함께 적습니다(12/1).
 - 이 컴퓨터와 GitHub 양쪽에 새 커밋이 있으면 라이브러리의 자동 받기가 멈춥니다. 그때 Git 줄에 멈췄다는 안내와 **합치기**가 보이고, 알림 종에도 한 줄이 뜹니다(12/26).
   - 합치기는 양쪽 커밋을 합쳐 GitHub에 올립니다. 같은 파일을 다르게 고쳤으면 아무것도 바꾸지 않고 그 파일을 알립니다. 조건은 프로젝트의 「합치기」와 같습니다([저장소와 동기화](#/about/project/sync)).
@@ -79,6 +79,10 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryPlaces.tsx, apps/se
   - 까닭: 운영 문서를 개념노트에서 빼자 앱에서 볼 자리가 없어졌다.
   - 다시 볼 때: 두 곳 가운데 한 곳만 쓰일 때.
   - 출처: 12/28 사용자 「라이브러리 관리도 맞는데 동시에 앱문서에서도 볼 수 있게해줘」
+- **이름을 「운영 문서」에서 「라이브러리 지침」으로 바꾼다.** (2026-12-29)
+  - 까닭: 프로젝트의 「운영 문서」는 에이전트가 참고만 하는 글이라, 한 이름이 반대의 뜻이 된다.
+  - 다시 볼 때: 사용자가 바뀐 이름을 찾지 못할 때.
+  - 출처: 명세 158
 - **라이브러리에 올리지 않은 커밋만 있어도 알리고, 라이브러리 대화에서 바로 올린다. 앱이 풀지 못하는 갈라짐은 에이전트에게 맡긴다.** (2026-12-28)
   - 까닭: 셸로 만든 커밋이 알려지지 않아 라이브러리가 사용자가 모르는 사이에 GitHub와 갈라졌다. 앞서(12/26)는 합치기와 상관없는 커밋을 알리지 않았다.
   - 다시 볼 때: 알림이 너무 자주 떠 사용자가 보지 않고 넘길 때.
@@ -92,7 +96,7 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryPlaces.tsx, apps/se
     - At the bottom of the list, ＋ Add cloud shows each cloud's official page for getting the app or adding an account, and a choice of Other folder. A newly connected cloud appears when the user comes back to the app. Folder settings opens the Paper PDF folders window, for the folder where new PDFs are saved and the folders the app also looks in. Folders set on the user's other computers that also exist here are added there with one Add (11/20).
     - When the chosen folder cannot be opened now, the row says Not connected and the choice stays.
   - **Library folder**: the folder on this computer that holds the notes and records. It has path, Git, concept note count, figure count and Obsidian Study source rows. The folder's path is set in the path row (spec 161; before, in Account): Connect once if the library another computer uses is already on this computer, Create if there is none, or write the path with the pencil. It is kept under `library:` in the app settings file `config.yaml`. The path may have spaces or special characters (a vault in iCloud Drive, for example). On such a path only [note PDFs](#/about/settings/latex) cannot be made.
-  - **Operating documents**: the rules and agreements at the top of the library (`README.md`, `AGENTS.md`, `CLAUDE.md`, `INTERFACES.md`). Open shows a window that edits the text. If the file changed elsewhere after it was read, it is not saved. ＋ Add makes another file at the top an operating document. It then leaves the Knowledge list, and ✕ makes it a concept note again. The chosen names are in `.workbench/docs.yaml` in the library. The same documents can be read in [App docs](#/about/settings/app-docs) (12/28).
+  - **Library guidance** (called "Operating documents" until 12/29): the rules and agreements at the top of the library (`README.md`, `AGENTS.md`, `CLAUDE.md`, `INTERFACES.md`). Open shows a window that edits the text. If the file changed elsewhere after it was read, it is not saved. ＋ Add makes another file at the top library guidance. It then leaves the Knowledge list, and ✕ makes it a concept note again. The chosen names are in `.workbench/docs.yaml` in the library. The same documents can be read in [App docs](#/about/settings/app-docs) (12/28).
 - When the library folder is not a git repository, the Git row also says "Agent edits to existing paragraphs come as suggestions" (12/1).
 - When this computer and GitHub both have new commits, automatic pulls of the library stop. The Git row then shows a notice and **Merge**, and the bell shows one line (12/26).
   - Merge combines the commits of both sides and pushes to GitHub. If the two sides changed the same file differently, nothing changes and those files are listed. The conditions are the same as "Merge" for a project ([Repositories and sync](#/about/project/sync)).
@@ -149,6 +153,10 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryPlaces.tsx, apps/se
   - Why: when operating documents stopped being concept notes, the app had no place to show them.
   - Revisit when: only one of the two places is used.
   - Source: the user on 12/28, "Library settings is right, but let me see them in App docs too"
+- **The name changes from "Operating documents" to "Library guidance".** (2026-12-29)
+  - Why: a project's operating documents are only references for agents, so one name would have opposite meanings.
+  - Revisit when: the user cannot find it under the new name.
+  - Source: spec 158
 - **Unpushed library commits are shown even without a merge, and pushed right from a library conversation. A divergence the app cannot resolve goes to an agent.** (2026-12-28)
   - Why: commits made in the shell were not shown, so the library diverged from GitHub without the user knowing. Before (12/26) commits that did not come from a merge were not shown.
   - Revisit when: the notice shows so often that the user skips it.

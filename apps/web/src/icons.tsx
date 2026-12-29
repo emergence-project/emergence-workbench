@@ -2,6 +2,7 @@
 export const Icon = {
   manuscript: <svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="1.5" /><path d="M8 3.5v17M11 8h5M11 12h5M11 16h3" /></svg>,
   home: <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7" /><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5" /></svg>,
+  folder: <svg viewBox="0 0 24 24"><path d="M3.5 18.5v-12h6l2 2.5h9v9.5z" /></svg>,
   back: <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>,
   forward: <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>,
   block: <svg viewBox="0 0 24 24"><path d="M7 4h7l4 4v12H7z" /><path d="M14 4v4h4M10 12h5M10 16h5" /></svg>,

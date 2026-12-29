@@ -609,7 +609,7 @@ checked:
 ```
 
 - id: §10의 「노트로 읽는 범위」. 앱이 새로 만드는 노트는 `concepts/<제목>.md`다(12/12, 명세 86 PR 3). 제목에서 파일 이름에 못 쓰는 글자 `/ \ : * ? " < > |`와 링크에 못 쓰는 `# ^ [ ]`만 `-`로 바꾼다. 같은 이름(대소문자만 다른 것 포함)이 있으면 `<제목> 2`, `<제목> 3` …이다. 옛 LaTeX 개념노트(`.tex`)는 예전처럼 영문 · 숫자 id다.
-- 키: `title`, `aliases`, `subjects`(분류 나무가 있을 때) 또는 옛 `subject`("A › B"), `sources`(bib 키), `related`, `sources_unsorted`, `study`, `checked: {at, hash}`, `locked: true`, `review: todo`. 앱이 쓰기만 하는 키: `drafted_by`, `drafted`.
+- 키: `title`, `aliases`, `subjects`(분류 나무가 있을 때) 또는 옛 `subject`("A › B"), `sources`(bib 키), `related`, `sources_unsorted`, `study`, `checked: {at, hash}`, `locked: true`, `review: todo`, `scope: shared`(프로젝트 공통지식. 없으면 일반지식이다, 명세 165). 앱이 쓰기만 하는 키: `drafted_by`, `drafted`.
 - `status` 키는 없다. "확인함"은 `checked.hash`가 지금 본문(CRLF→LF, 앞뒤 공백 제거)의 hash와 같을 때다. 머리말만 바꾸면 확인이 풀리지 않는다.
 - `locked: true`인 노트는 앱이 본문을 고치지 않는다(423).
 - "틀뿐"(`제목·틀뿐`), "빈 절", "TODO" 같은 미완성 표시는 본문에서 계산하며 저장하지 않는다.
@@ -742,12 +742,12 @@ workbench/
   rules/writing-style.md                        이 프로젝트에만 해당하는 규칙 하나
 ```
 
-- 파일 이름: 결정은 `^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*\.md$`, 규칙은 `^[a-z0-9][a-z0-9-]*\.md$`. 폴더 맨 위만 읽는다.
+- 파일 이름: 결정은 `^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*\.md$`, 규칙은 `^[a-z0-9][a-z0-9-]*\.md$`. `decisions/`는 맨 위만, `rules/`는 맨 위와 한 겹 폴더(`rules/<폴더>/`, 명세 158)를 읽는다.
 - 머리말: `title`(없으면 첫 `# 제목`, 그것도 없으면 파일 이름)과 `status`. status는 검토 문서와 같은 말이다: `draft`·`in-progress` 쓰는 중, `in-review` 사용자 검토 대기, `accepted` 승인, `closed`·`superseded` 끝남(`core/review-status.ts`, 옛 이름도 받는다).
 - 두 폴더의 문서는 `sources.reviews`에 적지 않아도 검토 문서로 읽는다: `in-review`면 "사용자 검토 대기 문서"에 들어가고 작업 탭의 검토 대기 수에 센다. `in-review`인 규칙도 따르되, 승인된 규칙으로 보고하지 않는다.
 - `accepted` 규칙과 결정은 사용자가 허락한 뒤에만 고친다. 결정을 뒤집을 때는 고치지 않고 새 결정을 쓰고 옛 것을 `superseded`로 둔다.
 - `STATUS.md` 정본 위치에 두 폴더의 수가, "프로젝트 규칙" 절에 규칙 목록이 보인다(§9). `agent:check`는 이름 모양, 머리말·YAML, `status`, 제목을 본다.
-- 규칙과 맨 위 `AGENTS.md` · `CLAUDE.md`는 사용자가 프로젝트 정보 › 규칙에서 고치고 잠근다(명세 126, `guideFiles.ts`). 앱은 본문만 쓰고 머리말은 그대로 둔다. 잠금은 머리말의 `locked: true`이고, 잠긴 파일은 423, 그 사이 바뀐 파일은 409, 에이전트의 요청은 403으로 거절한다. 프로젝트 대화의 셸과 쓰기 도구도 잠긴 파일을 쓰지 못한다(`guideLocks.ts`). `agent:check`는 잠긴 파일이 바뀐 것을 알린다.
+- 규칙과 맨 위 `AGENTS.md` · `CLAUDE.md`는 사용자가 프로젝트 정보 › 규칙과 운영에서 고치고 잠근다(명세 126, `guideFiles.ts`). 앱은 본문만 쓰고 머리말은 그대로 둔다. 잠금은 머리말의 `locked: true`이고, 잠긴 파일은 423, 그 사이 바뀐 파일은 409, 에이전트의 요청은 403으로 거절한다. 프로젝트 대화의 셸과 쓰기 도구도 잠긴 파일을 쓰지 못한다(`guideLocks.ts`). `agent:check`는 잠긴 파일이 바뀐 것을 알린다.
 - 에이전트는 이 파일들을 바꿀 글을 `guide_propose`로 카드에 낸다(명세 126, `agentGuideCard.ts`). 사용자가 카드에서 승인할 때만 앱이 본문에 쓴다. 카드를 연 뒤 파일이 바뀌었으면 쓰지 않는다. 잠긴 파일은 승인한 그 한 번만 쓰고 `locked: true`는 남긴다.
 - 새 결정과 새 규칙도 `guide_propose`로 낸다(12/28, `createGuide`). 사용자가 카드에서 승인할 때만 앱이 `status: accepted` 머리말을 붙여 파일을 만든다. 같은 이름이 있으면 쓰지 않는다. 옛 결정을 대신하는 결정이면 옛 결정의 머리말 `status`만 `superseded`로 바꾼다. 앱은 그 밖에는 `decisions/`를 쓰지 않는다.
 
@@ -758,6 +758,7 @@ workbench/
 - 자리: `workbench/operations/<이름>.md`와 `workbench/operations/<폴더>/<이름>.md`. 폴더 이름이 화면에 보이는 이름이다. 더 깊은 폴더와 링크는 읽지 않는다. 파일 이름의 꼴과 제목을 정하는 법은 규칙과 같다. 앱은 `operations/`와 `rules/`를 통틀어 같은 파일 이름을 새로 만들지 않는다.
 - 에이전트는 `note_read` · `note_edit`로 읽고 고친다. 자기가 쓴 문단은 바로 고치고 수정 검토에 올리지 않는다. 사용자가 쓴 문단과 누가 썼는지 모르는 문단의 고침은 제안이 된다. 커밋하지 못한 고침은 수정 검토에 올린다. 작업 노트(§4)와 같다.
 - 새 글은 `note_new`의 `operations`로, 운영 안에서 폴더 옮기기는 `note_move`의 `to_group`으로 한다. 기다리는 제안이 있거나 같은 이름의 파일이 있으면 옮기지 않는다. 에이전트는 규칙이나 노트를 운영 문서로, 운영 문서를 그 밖으로 옮기지 못한다.
+- 사용자는 화면에서 두 폴더(`rules/` · `operations/`)의 글과 한 겹 폴더를 만들고, 이름을 바꾸고, 서로 옮기고, 지운다(`docFolders.ts`). 옮길 때 파일 이름은 그대로이고, 옮긴 것은 사용자의 커밋 하나다. 이름 바꾸기는 `title` 머리말이나 첫 `# 제목`만 바꾼다. 지우면 노트와 같은 휴지통에 15일 둔다. 잠긴 글은 423, 제안이 기다리거나 이름이 겹치면 409, 에이전트의 요청은 403으로 거절한다.
 - `STATUS.md`에는 제목과 경로만 보인다(§9). 본문은 대화의 지침과 MCP `rules`에 들어가지 않는다.
 - 「문서 관리 방식」은 보통 규칙 `workbench/rules/documents.md`에 적는다. 앱은 이 글을 읽어 동작을 바꾸지 않는다. `STATUS.md`의 운영 문서 절이 그 경로를, 없으면 주 대화가 `guide_propose`로 제안하라는 안내를 보인다.
 
