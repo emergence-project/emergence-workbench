@@ -1,4 +1,4 @@
-import type { SubjectCount } from './api/subjects'
+import type { SubjectCount, SubjectTree } from './api/subjects'
 import { t } from './i18n'
 /** 분류 경로마다 하위 분류를 묶는다. count는 자기 노트와 모든 자손의 합이다. */
 export interface SubjNode { name: string; path: string; count: number; kids: SubjNode[]; model?: 'ids' }
@@ -29,8 +29,10 @@ export function findSubject(nodes: SubjNode[], path: string): SubjNode | undefin
     if (path.startsWith(`${node.path}${node.model === 'ids' ? '/' : ' › '}`)) return findSubject(node.kids, path)
   }
 }
-export function subjectBelow(subject: string, prefix?: string): string {
-  if (prefix === undefined) return subject
-  if (subject === prefix) return ''
-  return subject.startsWith(`${prefix} › `) ? subject.slice(prefix.length + 3) : subject
+/** 목록에 보일 분류 이름 (명세 165): 분류마다 큰 주제와 맨 아래 분류, 겹치는 이름은 한 번. 분류 나무가 없으면 머리말 subject 글에서 */
+export function subjectNames(row: { subject: string; subjects?: string[] }, tree: SubjectTree | null): string[] {
+  const paths = tree?.enabled
+    ? (row.subjects ?? []).map((id) => [id.split('/')[0]!, id].map((x) => tree.items.find((s) => s.id === x)?.name))
+    : row.subject ? [row.subject.split(' › ')] : []
+  return [...new Set(paths.flatMap((p) => [p[0], p.at(-1)]))].filter((n): n is string => !!n)
 }

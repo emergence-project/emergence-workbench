@@ -1,5 +1,5 @@
 // 에이전트용 입구(mcp.ts)의 개념노트 쓰기 도구 concept_edit · concept_new. mcp.ts에서 떼어 냄 (12/23, 구조 래칫).
-// 본문 바꾸기 · 정보 네 칸(머리말, 피드백 12/23 13:01) · 제목 바꾸기. 앞의 둘은 수정 검토를 거친다 (agentEdits.ts)
+// 본문 바꾸기 · 정보 칸(머리말, 피드백 12/23 13:01) · 제목 바꾸기. 앞의 둘은 수정 검토를 거친다 (agentEdits.ts)
 // concept_new (12/25): 빈 틀의 새 개념노트. 틀도 수정 검토에 오르고, 내용은 concept_edit로 채운다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
@@ -44,13 +44,14 @@ export function registerConceptEdit(server: McpServer, o: {
   const who = () => ({ agent: agentOf(server.server.getClientVersion()?.name), chat })
   server.registerTool('concept_edit', {
     title: 'Edit concept note',
-    description: 'Change a concept note: its body by exact text replacement (edits), its info in the front matter (info: subjects, aliases, related, sources), or its name (title). Never edit the front matter in the file: such a change skips the user\'s review. Read it first with concept_read and pass its hash as baseHash; follow the concept-note rules from the rules tool. The user reviews each changed paragraph in the app. Paragraphs the user wrote are not changed: those edits are kept as suggestions the user approves or rejects in the Edit review pane (the result says how many), so rough drafts the user typed stay theirs until they approve your wording. New text is never written at once, not even in an unchecked note or an empty one: the app keeps it as suggestions, one card per property (its number or bold name, statement, equations and proof together), definition or example, and the user reads and approves them one by one. So give each property its own number or bold name, end a proof with ∎, and number the properties in the order they should stand; the app keeps that order whatever the user approves first. concept_read shows only what is approved. Sending the same name again replaces that card. Mark a small, certain fix with small: true. In a note the user has checked (checked: ok or changed) and in a locked note nothing is written: every edit is kept as a suggestion.',
+    description: 'Change a concept note: its body by exact text replacement (edits), its info in the front matter (info: subjects, aliases, related, sources, scope), or its name (title). Never edit the front matter in the file: such a change skips the user\'s review. Read it first with concept_read and pass its hash as baseHash; follow the concept-note rules from the rules tool. The user reviews each changed paragraph in the app. Paragraphs the user wrote are not changed: those edits are kept as suggestions the user approves or rejects in the Edit review pane (the result says how many), so rough drafts the user typed stay theirs until they approve your wording. New text is never written at once, not even in an unchecked note or an empty one: the app keeps it as suggestions, one card per property (its number or bold name, statement, equations and proof together), definition or example, and the user reads and approves them one by one. So give each property its own number or bold name, end a proof with ∎, and number the properties in the order they should stand; the app keeps that order whatever the user approves first. concept_read shows only what is approved. Sending the same name again replaces that card. Mark a small, certain fix with small: true. In a note the user has checked (checked: ok or changed) and in a locked note nothing is written: every edit is kept as a suggestion.',
     inputSchema: { id: z.string().describe('Concept note id'), baseHash: z.string().describe('hash from concept_read'), edits: NOTE_EDITS.optional(), summary: EDIT_SUMMARY,
       info: z.object({
         subjects: z.array(z.string()).max(3).optional().describe('1-3 subject ids from subjects.yaml, the main one first; an id outside the tree is refused'),
         aliases: z.array(z.string()).optional().describe('Other names; refused when another note has that name'),
         related: z.array(z.string()).optional().describe('Names of related concept notes'),
         sources: z.array(z.string()).optional().describe('Keys in references.bib for the whole note'),
+        scope: z.enum(['general', 'shared']).optional().describe('Kind of knowledge: general (default), or shared = knowledge that holds only under stated conditions and that two or more projects already use. The user decides this, so it is always kept as a suggestion'),
         reason: z.string().trim().min(1).describe('One line: why (shown under the Info change in the review)'),
       }).strict().optional().describe('Each field you send is the full new list; leave out fields you do not change. Added values are written and await review. A field that drops, replaces or reorders values the user already had is not written but kept as a suggestion. Can be sent together with edits'),
       title: z.string().trim().min(1).optional().describe('New title instead of edits (send it alone). The old title is kept as an alias, so old [[links]] still open this note. Refused when another note already has that name or the note is locked') },
@@ -61,7 +62,8 @@ export function registerConceptEdit(server: McpServer, o: {
       const r = await post(`/api/concepts/${encodeURIComponent(id)}/title`, { title, baseHash: a.baseHash })
       return r.ok ? text(`Renamed. New hash: ${Renamed.parse(r.body).hash}. The old title is now an alias.`) : r.error
     }
-    const { reason, ...fields } = info ?? {}
+    const { reason, scope, ...rest } = info ?? {}
+    const fields = { ...rest, ...(scope && { scope: scope === 'shared' ? ['shared'] : [] }) }
     if (!a.edits && !Object.keys(fields).length) return text('Send edits, info (at least one field) or title.')
     return write({ kind: 'concept', id }, { ...a, edits: a.edits ?? [], ...(info && { info: fields, infoReason: reason }) })
   })
