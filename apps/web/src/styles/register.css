@@ -37,12 +37,15 @@
 
 /* 폴더 한 줄: 이름 위, 설명 아래 */
 .np-fold { flex: none; display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; column-gap: var(--sp-3); }
+/* 폭을 재는 칸(container)을 끈다: 창 높이가 알림 때문에 바뀔 때 Chrome 159의 일부 판이 이 칸 안을 그리지 않는다. 줄 모양은 여기서 다 정한다 */
+.np-fold > .set-rows.low { container-type: normal; }
 .np-fold .set-low { grid-template: "icon name act" auto "icon desc act" auto / 28px minmax(0, 1fr) auto; gap: 2px var(--sp-3); min-height: 60px; box-sizing: border-box; padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); }
 .np-fold .set-low:hover { background: none; }
 .np-fold .set-low > .fv-ic { grid-area: icon; width: 26px; height: 26px; }
 .np-fold .set-low-name { grid-area: name; align-self: end; }
 .np-fold .set-low-desc { grid-area: desc; align-self: start; }
 .np-fold .set-low-act { grid-area: act; }
+@media (max-width: 720px) { .np-fold :is(.set-low-name, .set-low-desc) { white-space: normal; overflow-wrap: anywhere; } }
 .np-fold .add-row.as-row { margin: 0; max-width: none; }
 
 /* 시작 준비: 설명 칸의 높이는 그대로이고 자료 목록만 구른다 */
