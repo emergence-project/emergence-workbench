@@ -51,6 +51,16 @@ describe('지침 제안 카드', () => {
     expect(draw('p', card('app:research'))).not.toContain('안전 규칙')
     expect(await reads('p', 'app:research', '지침 제안 승인')).toEqual([qk.myGuides, qk.agentEnvironments])
   })
+  it('라이브러리의 첫 분류는 파일의 글 대신 이름을 단계대로 보인다 (명세 171)', async () => {
+    const yaml = 'economy:\n  name: "경제사"\neconomy/trade:\n  name: "무역"\n'
+    const guide = { file: 'subjects.yaml', hash: 'h', fresh: 'library' as const, edits: [{ old: '', new: yaml }], parts: [{ old: '', new: yaml.trimEnd() }] }
+    const html = draw(LIBRARY_RID, card('subjects.yaml', { guide }))
+    for (const x of ['이 분류로 시작할까요?', '<b>라이브러리 분류</b>', '새 파일', '>경제사<', '>  무역<']) expect(html).toContain(x)
+    expect(html).not.toContain('name:')
+    expect(draw(LIBRARY_RID, card('subjects.yaml', { guide, answer: 'applied' }))).toContain('href="#/library"')
+    expect(draw(LIBRARY_RID, card('README.md'))).toContain('개념노트 규칙을 바꿀까요?')
+    expect(await reads(LIBRARY_RID, 'subjects.yaml', '지침 제안 승인')).toEqual([qk.library])
+  })
   it('답한 카드: 앱 문서는 글에서 진행을 보라고 하고, 지침은 넣었다고 한다. 단추는 없다', () => {
     const html = draw(APP_RID, card(DOC, { answer: 'applied' }))
     expect(html).toContain('승인함 · 진행은 글에서 보기'); expect(html).toContain('#/docs/doc/'); expect(html).not.toContain('<button')

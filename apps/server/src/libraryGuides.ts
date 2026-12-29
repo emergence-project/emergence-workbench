@@ -29,7 +29,7 @@ function at(lib: string | undefined, file: string): { abs: string; raw: string |
   // lstat: 끊긴 링크도 있는 것으로 본다
   if (!fs.lstatSync(abs, { throwIfNoEntry: false })) {
     const dir = path.dirname(abs)
-    if (fs.existsSync(dir)) assertRealInside(lib, dir, outside)
+    if (dir !== lib && fs.existsSync(dir)) assertRealInside(lib, dir, outside)
     return { abs, raw: null }
   }
   const real = assertRealInside(lib, abs, outside)
