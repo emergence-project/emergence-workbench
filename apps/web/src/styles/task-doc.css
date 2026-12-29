@@ -98,4 +98,4 @@
 .tg-has { margin: auto 0 0; font-size: var(--fs-xs); }
 .tg-reports .kcard-top > .doc-card-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
 .task-list-cards .tg-card.kcard > .kcard-bot > .kcard-fill { flex: 1 1 auto; }
-.tg-reports > .kcard.ocard { aspect-ratio: auto; }
+.tg-reports > .kcard.ocard { aspect-ratio: auto; min-height: 184px; }
