@@ -1,0 +1,940 @@
+From be889f39c3b04b3ae288c62abb407e38abb969f1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 10:08:54 +0000
+Subject: [PATCH 1/4] Offer an optional description in the New project dialog
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01B8PfpMvmatqdY8emnpbxuP
+---
+ .agents/specs/171-first-interview.md         |  4 ++--
+ apps/web/src/RegisterDialog.tsx              | 12 +++++++++---
+ apps/web/src/uiNames.en.json                 |  1 +
+ docs/about/procedures/register-and-remove.md | 12 ++++++------
+ scripts/shots/new-project.mjs                |  4 ++++
+ 5 files changed, 22 insertions(+), 11 deletions(-)
+
+diff --git a/.agents/specs/171-first-interview.md b/.agents/specs/171-first-interview.md
+index 35600a12..063b881a 100644
+--- a/.agents/specs/171-first-interview.md
++++ b/.agents/specs/171-first-interview.md
+@@ -12,7 +12,7 @@ summary: "새 프로젝트와 빈 라이브러리의 주 대화가 먼저 짧게
+ 새 프로젝트의 주 대화는 지금 묻지 않고 「기본 점검」부터 한다. 새 폴더에는 점검할 것이 없다. 새 라이브러리에는 분류가 없고, 앱에서 첫 분류를 만들 길도 없다. 새 노트의 틀은 증명 칸이 있는 수학의 꼴 하나다. 사용자는 주 대화가 처음에 인터뷰하고, 외부 사용자는 자기 주제에 맞게 정리할 수 있어야 한다고 했다(2026-12-29).
+ 
+ ## 3. 변경
+-- 「새 프로젝트」 창은 폴더와 제목만 정한다. 나머지는 「에이전트와 만들기」와 「직접 만들기」 가운데 하나를 눌러 정한다.
++- 「새 프로젝트」 창은 폴더와 제목을 정한다. 설명은 적어도 되고 비워 두어도 된다(2026-12-29 사용자 요청). 나머지는 「에이전트와 만들기」와 「직접 만들기」 가운데 하나를 눌러 정한다.
+ - 「에이전트와 만들기」로 만든 프로젝트의 주 대화는 기본 점검 대신 두세 가지를 묻는다. 하려는 일, 에이전트가 지킬 것, 결과의 꼴이다.
+ - 답은 이미 있는 카드로 돌아온다. 설명과 성격과 분야는 「프로젝트 정보」 카드로, 지침은 「새 규칙」 카드로 보인다. 사용자가 승인해야 적힌다.
+ - 라이브러리가 비어 있으면 라이브러리의 주 대화도 묻는다. 모을 주제, 노트 한 장에 적을 것, 글의 언어다. 문헌도 이 인터뷰 하나로 정한다.
+@@ -43,7 +43,7 @@ summary: "새 프로젝트와 빈 라이브러리의 주 대화가 먼저 짧게
+   2. `AGENTS.md`, `CLAUDE.md`, `workbench/rules/`의 글이 모두 없다.
+   3. 노트와 작업이 없다. 시작하기가 만든 예제 노트는 세지 않는다.
+ - 사용자가 인터뷰를 골라 들어오면(「에이전트와 만들기」, 중앙의 안내) 위의 조건과 상관없이 인터뷰한다. 이미 있는 글은 먼저 읽고, 거기 없는 것만 묻는다.
+-- 「새 프로젝트」 창의 칸은 둘이다. 폴더와 제목이다. 목표, 성격, 분야의 칸은 뺀다.
++- 「새 프로젝트」 창의 칸은 셋이다. 폴더, 제목, 설명이다. 설명은 선택이다. 적으면 프로젝트 설명으로 저장하고 인터뷰는 그 물음을 건너뛴다. 목표, 성격, 분야의 칸은 뺀다.
+ - 폴더를 고르기 전에는 폴더 칸이 점선의 더하기 줄(`AddRow`)이다. 「폴더 고르기」와 「비워 두면 제목과 같은 이름으로 새로 만듭니다」를 보인다. 누르면 Finder 창이 열린다. 다른 곳에 새 폴더를 만들 때도 Finder 창에서 만든다.
+ - 고른 뒤에는 폴더 줄(`LowSetRow`)로 바뀐다. 설정의 「환경」이 쓰는 줄이다. 폴더 그림, 이름, `~/`로 줄인 자리를 보인다. 프로젝트 하나는 폴더 하나를 쓴다.
+ - 비워 두고 만들면 지금의 처음 자리(앱이 저장소를 두는 폴더) 안에 새 폴더를 만든다.
+diff --git a/apps/web/src/RegisterDialog.tsx b/apps/web/src/RegisterDialog.tsx
+index 257b2da3..fd4f7f07 100644
+--- a/apps/web/src/RegisterDialog.tsx
++++ b/apps/web/src/RegisterDialog.tsx
+@@ -11,6 +11,7 @@ import { relativeTime } from './format'
+ import { usePhone } from './phoneLayout'
+ import { RecentlyRemoved } from './projectRemove'
+ import { locale, pickFolderLabel, t } from './i18n'
++import { PROJECT_DESCRIPTION_MAX } from '@rw/core'
+ import { go, type RegisterDraft } from './router'
+ import { Empty } from './parts/Empty'
+ import { Button, TextButton } from './parts/Button'
+@@ -119,7 +120,7 @@ function GitHubPick({ parent: start, onBack, onClose, onFolder }: { parent?: str
+ }
+ 
+ /**
+- * 새 프로젝트 (명세 171, 2026-12-29 사용자 결정): 폴더와 제목만 정하고, 나머지를 에이전트와 할지 직접 할지는 만드는 버튼으로 고른다.
++ * 새 프로젝트 (명세 171, 2026-12-29 사용자 결정): 폴더와 제목을 정하고(설명은 선택), 나머지를 에이전트와 할지 직접 할지는 만드는 버튼으로 고른다.
+  * 폴더는 하나다: 비워 두면 제목 이름의 새 폴더(서버가 폴더 · git · workbench/를 만든다), 고르면 그 폴더, GitHub는 ⋯에서 받아 온 폴더.
+  */
+ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, single = tutorial, draft }: {
+@@ -130,10 +131,12 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
+   tutorial?: boolean
+   /** 만드는 버튼을 「만들기」 하나로: 다음 일이 이미 정해진 곳(시작하기, 중앙의 프로젝트 제안 카드) */
+   single?: boolean
+-  /** 에이전트 답의 링크가 채운 칸 (12/14 피드백 14:44). 만들기는 사용자가 누른다. 목표는 칸 없이 함께 저장한다 */
++  /** 에이전트 답의 링크가 채운 칸 (12/14 피드백 14:44). 만들기는 사용자가 누른다. 목표는 설명 칸을 채운다 */
+   draft?: RegisterDraft
+ }) {
+   const [title, setTitle] = useState(draft?.title ?? '')
++  /** 하려는 일 (12/29 사용자 「적어도 되고, 안 적고 시작해도 되게」): 적으면 프로젝트 설명이 되고, 에이전트는 이미 적힌 것을 다시 묻지 않는다 */
++  const [about, setAbout] = useState(draft?.goal ?? '')
+   const [ins, setIns] = useState<Inspection | null>(null)
+   const [github, setGithub] = useState(false)
+   const [busy, setBusy] = useState<'pick' | 'make' | null>(null)
+@@ -171,7 +174,7 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
+   const make = async (how?: MadeWith) => {
+     setBusy('make'); setError(null)
+     try {
+-      const question = draft?.goal?.trim() || undefined, fresh = ins && !ins.hasWorkbench
++      const question = about.trim() || undefined, fresh = ins && !ins.hasWorkbench
+       const item = ins
+         ? await post<{ id: string }>('/api/researches', { path: ins.path, createWorkbench: !!fresh, title: title.trim(), question, libraryPreambles: fresh ? libPicked : [], repoPreambles: fresh ? repoPicked : [] })
+         : await newProject({ title: title.trim(), ...(draft?.parent && { parent: draft.parent }), question })
+@@ -223,6 +226,9 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
+           title={ins?.hasWorkbench ? t('이 폴더의 workbench/에 적힌 제목입니다. 만든 뒤 프로젝트 정보에서 고칩니다', 'The title written in this folder\'s workbench/. Change it later in Project info') : undefined}
+           onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => enter(e, can, () => void make(first))} />
+       </label>}
++      {!single && !reuse && !ins?.hasWorkbench && <label className="field" data-ui="새 프로젝트 설명"><span>{t('설명 (선택)', 'Description (optional)')}</span>
++        <textarea rows={3} value={about} maxLength={PROJECT_DESCRIPTION_MAX} placeholder={t('이 프로젝트에서 하려는 일. 비워 두면 에이전트가 묻습니다', 'What you want to do in this project. If empty, the agent asks')} onChange={(e) => setAbout(e.target.value)} />
++      </label>}
+       {ins && !ins.errors.length && !ins.hasWorkbench && library.length + ins.repoPreambles.length > 0 && <details className="reg-tex" data-ui="LaTeX 서식 고르기">
+         <summary>{t('LaTeX 서식', 'LaTeX templates')} <span className="muted">{libPicked.length + repoPicked.length}</span></summary>
+         <PreamblePicker library={library} repo={ins.repoPreambles.map((f) => ({ file: f, ...(ins.repoPreambleDetails[f] ?? { commands: [], environments: [] }) }))}
+diff --git a/apps/web/src/uiNames.en.json b/apps/web/src/uiNames.en.json
+index c2458416..aa749672 100644
+--- a/apps/web/src/uiNames.en.json
++++ b/apps/web/src/uiNames.en.json
+@@ -1093,6 +1093,7 @@
+   "에이전트 고르기": "Agent picker",
+   "대화 에이전트 묶음": "Conversation agents",
+   "대화 에이전트": "Conversation agent",
++  "새 프로젝트 설명": "New project description",
+   "새 프로젝트 제목": "New project title",
+   "프로젝트 폴더": "Project folder",
+   "폴더 더 보기": "More folder options",
+diff --git a/docs/about/procedures/register-and-remove.md b/docs/about/procedures/register-and-remove.md
+index cb500349..d9761388 100644
+--- a/docs/about/procedures/register-and-remove.md
++++ b/docs/about/procedures/register-and-remove.md
+@@ -2,28 +2,28 @@
+ id: register-and-remove
+ title: { ko: 등록과 제거, en: Registering and removing }
+ summary:
+-  ko: 「＋ 프로젝트 등록」은 폴더와 제목만 정하고 에이전트와 만들지 직접 만들지 버튼으로 고르며, 「목록에서 제거」는 이 컴퓨터의 목록에서만 빼고 폴더와 저장소는 둡니다.
+-  en: Register project asks only for a folder and a title, and its buttons choose whether to set up with the agent or by hand; Remove from list only takes a project off this computer's list and keeps the folder and repository.
++  ko: 「＋ 프로젝트 등록」은 폴더와 제목을 정하고 에이전트와 만들지 직접 만들지 버튼으로 고르며, 「목록에서 제거」는 이 컴퓨터의 목록에서만 빼고 폴더와 저장소는 둡니다.
++  en: Register project asks for a folder and a title, and its buttons choose whether to set up with the agent or by hand; Remove from list only takes a project off this computer's list and keeps the folder and repository.
+ code: [apps/web/src/RegisterDialog.tsx, apps/web/src/projectRemove.tsx, apps/server/src/githubRepos.ts, apps/server/src/registry.ts, apps/server/src/registrySettings.ts, apps/web/src/api/register.ts, apps/server/src/clone.ts]
+ was: [home/register-and-remove]
+ ---
+ <!-- ko -->
+-- 프로젝트 위젯 머리줄의 ＋(프로젝트 등록, 또는 레일의 ＋)는 **새 프로젝트** 창을 엽니다. 프로젝트가 하나도 없을 때는 위젯 안에 「＋ 프로젝트 등록」 칸이 있습니다(12/28). 창에서는 폴더와 제목만 정합니다(12/29).
++- 프로젝트 위젯 머리줄의 ＋(프로젝트 등록, 또는 레일의 ＋)는 **새 프로젝트** 창을 엽니다. 프로젝트가 하나도 없을 때는 위젯 안에 「＋ 프로젝트 등록」 칸이 있습니다(12/28). 창에서는 폴더와 제목을 정하고, 설명은 적어도 되고 비워 두어도 됩니다(12/29).
+   - **폴더**: 비워 두면 제목과 같은 이름의 폴더를 새로 만들고, git 저장소로 시작한 뒤(나중에 GitHub에 올릴 수 있게) `workbench/`를 만듭니다. 만드는 곳은 앱이 저장소를 두는 폴더(등록한 프로젝트가 가장 많이 든 폴더)입니다. GitHub 계정이 없어도 됩니다.
+   - 점선 칸 **폴더 고르기**를 누르면 맥의 폴더 고르기 창이 열립니다. 고르면 앱이 바로 확인하고 폴더 이름으로 제목을 채웁니다. 저장소는 옮기지 않고 그 안에 `workbench/`만 만듭니다. 이미 `workbench/`가 있으면 거기 적힌 제목을 씁니다. 폰이거나 고르기 창을 띄우지 못하는 컴퓨터에서는 경로를 적습니다.
+   - ⋯의 **GitHub에서 받기**는 사용자의 GitHub 저장소 목록을 같은 창에서 엽니다. 고르면 이 컴퓨터로 받아 온 뒤 두 칸으로 돌아옵니다(이미 등록한 것은 「등록됨」). 폴더를 고른 뒤의 ⋯에는 「다른 폴더 고르기」와 「폴더 비우기」도 있습니다.
+   - 고른 폴더나 라이브러리에 LaTeX 서식 파일이 있으면 접힌 **LaTeX 서식** 칸에서 불러올 것을 고릅니다.
+-  - **에이전트와 만들기**는 프로젝트를 만들고 주 대화를 열어 [인터뷰](#/about/agents/conversation-list)를 시작합니다. **직접 만들기**는 만들고 프로젝트 고치기 창을 엽니다. 거기서 설명 · 성격 · 분야를 적거나 그냥 닫습니다. 에이전트는 돌지 않습니다.
++  - **에이전트와 만들기**는 프로젝트를 만들고 주 대화를 열어 [인터뷰](#/about/agents/conversation-list)를 시작합니다. 설명을 적었으면 그것은 다시 묻지 않습니다. **직접 만들기**는 만들고 프로젝트 고치기 창을 엽니다. 거기서 설명 · 성격 · 분야를 적거나 그냥 닫습니다. 에이전트는 돌지 않습니다.
+   - 시작하기의 ② 폴더 고르기(12/2)와 중앙의 프로젝트 제안 카드가 여는 창은 버튼이 「만들기」 하나입니다. 시작하기에서 이미 등록한 폴더를 고르면 「이 프로젝트로 하기」로 그 프로젝트를 씁니다(소개 › 홈 › 시작하기).
+ - GitHub 목록은 계정에서 앱으로 로그인한 GitHub 계정(열쇠는 이 컴퓨터의 보안 저장소에만), 아니면 이 컴퓨터에 이미 있는 gh · 키체인 로그인으로 읽습니다. 목록이 안 보이면 안내 줄의 「계정」에서 「GitHub로 로그인」을 하거나 GitHub 주소를 붙여 넣습니다. 구글 계정은 저장소가 아니라 캘린더 · 드라이브에만 씁니다.
+ - 프로젝트를 목록에서 빼려면 그 프로젝트의 **프로젝트 정보** 맨 아래 **목록에서 제거**를 씁니다(11/9). 이 컴퓨터의 목록에서만 빼고 폴더와 GitHub 저장소는 그대로 둡니다. 알림의 **되돌리기**를 누르면 성격 · 분야 · 색 · 순서까지 그대로 돌아옵니다. 뺀 줄은 이 컴퓨터의 앱 설정(config.yaml `removedResearches`)에 최근 10개까지 남아서(12/2), 알림이 사라지거나 앱을 다시 켠(자동 업데이트 포함) 뒤에도 「＋ 프로젝트 등록」 창 맨 아래 **최근에 목록에서 뺀 프로젝트**에서 **되돌리기**로 같은 설정째 되돌리고 그 프로젝트를 엽니다. 뺀 것이 없으면 이 목록은 보이지 않습니다. 홈 카드보다 덜 눈에 띄는 등록 창 안에 둔 것은, 되돌리기가 필요한 때가 곧 그 폴더를 다시 등록하려는 때이기 때문입니다. 폴더를 찾을 수 없으면 줄에 「폴더 없음」이 붙고, 되돌리기는 까닭을 알리며 줄을 남깁니다(외장 디스크를 다시 꽂으면 됩니다). 같은 폴더를 「프로젝트 등록」으로 다시 등록하면 그 줄은 지워집니다. 연구 저장소의 파일은 바뀌지 않고, 다른 컴퓨터의 목록도 바뀌지 않습니다.
+ <!-- en -->
+-- ＋ (Register project) in the header of the Projects widget, or ＋ on the rail, opens the **New project** dialog. When there are no projects, the widget holds a "＋ Register project" box (12/28). The dialog asks only for a folder and a title (12/29).
++- ＋ (Register project) in the header of the Projects widget, or ＋ on the rail, opens the **New project** dialog. When there are no projects, the widget holds a "＋ Register project" box (12/28). The dialog asks for a folder and a title; the description is optional (12/29).
+   - **Folder**: left empty, the app makes a new folder named after the title, starts it as a git repository (so it can go to GitHub later) and creates `workbench/`. It goes where the app keeps repositories (the folder that holds most registered projects). No GitHub account is needed.
+   - The dashed **Choose a folder** box opens the Mac folder dialog. The app checks the folder right away and fills in the title from its name. Nothing is moved; only `workbench/` is created inside. If `workbench/` is already there, the title written in it is used. On a phone, or on a computer that cannot show the folder dialog, the path is typed.
+   - **Get from GitHub** in ⋯ opens the user's GitHub repositories in the same dialog. Picking one clones it to this computer and returns to the two fields (ones already registered show "Added"). Once a folder is chosen, ⋯ also has "Choose another folder" and "Clear the folder".
+   - When the chosen folder or the library has LaTeX template files, a folded **LaTeX templates** section picks which to load.
+-  - **Set up with the agent** creates the project, opens its main conversation and starts the [interview](#/about/agents/conversation-list). **Set up myself** creates it and opens the project edit dialog, where the user writes the description, kind and fields or just closes it. No agent runs.
++  - **Set up with the agent** creates the project, opens its main conversation and starts the [interview](#/about/agents/conversation-list). If a description was written, the interview does not ask for it again. **Set up myself** creates it and opens the project edit dialog, where the user writes the description, kind and fields or just closes it. No agent runs.
+   - The dialog opened by Choose a folder in First steps (12/2) and by the central conversation's project card has a single "Create" button. In First steps, picking an already added folder uses that project with "Use this project" (About › Home › First steps).
+ - The GitHub list is read with the GitHub account signed in in the app on the Account page (the key stays only in this computer's secure store), or else with a gh or keychain login already on this computer. If the list does not show, follow "Account" in the hint line and press "Sign in with GitHub", or paste the GitHub address. The Google account is used only for Calendar and Drive, not for repositories.
+ - To take a project off the list, use **Remove from list** at the bottom of that project's **Project info** (11/9). It only takes the project off this computer's list; the folder and GitHub repository stay. **Undo** in the notice brings it back with its kind, fields, color and place. The removed entry stays in this computer's app settings (config.yaml `removedResearches`, the latest 10, 12/2), so even after the notice is gone or the app restarts (an automatic update included), **Undo** under **Recently removed from the list** at the bottom of the New project dialog brings it back with the same settings and opens it. The list does not show when nothing was removed. It sits inside the register dialog, less visible than the Home cards, because the user needs it exactly when they would register that folder again. If the folder cannot be found, the row says "Folder missing", and Undo tells the user why and keeps the row (plug the external disk back in). Registering the same folder again with Register project clears its row. No file in the project repository changes, and the user's other computers' lists do not change.
+diff --git a/scripts/shots/new-project.mjs b/scripts/shots/new-project.mjs
+index aaac19ce..d3bd994d 100644
+--- a/scripts/shots/new-project.mjs
++++ b/scripts/shots/new-project.mjs
+@@ -74,6 +74,8 @@ for (const [way, choose] of Object.entries(WAYS)) {
+     const d = await dialogOf(page, `?parent=${encodeURIComponent(root)}`)
+     assert.equal(await button(d, '에이전트와 만들기').isDisabled(), true, 'Nothing to create before a title')
+     await choose(page, d, title)
++    // 설명은 선택이다: 새 폴더에만 적고, 나머지 두 길은 비워 둔 채 만든다
++    if (way === 'new') await d.locator('[data-ui="새 프로젝트 설명"] textarea').fill('무역 기록을 표로 정리한다')
+     await button(d, how === 'agent' ? '에이전트와 만들기' : '직접 만들기').click()
+     if (how === 'agent') {
+       await page.waitForURL((u) => u.hash.startsWith('#/agent/'))
+@@ -85,6 +87,7 @@ for (const [way, choose] of Object.entries(WAYS)) {
+     const made = (await projects()).find((r) => r.title === title)
+     assert(made, 'The project is registered')
+     const rows = await chats(made.id)
++    assert.equal((await fs.readFile(path.join(made.path, 'workbench/research.yaml'), 'utf8')).includes('무역 기록을 표로 정리한다'), way === 'new', 'The description is saved only when written')
+     if (how === 'agent') assert(rows.some((c) => c.main && !c.unopened), 'The main conversation has started')
+     else assert(rows.every((c) => c.unopened), 'No agent has run')
+     // 창을 닫아도 돌지 않고, 다시 열지 않는다
+@@ -107,6 +110,7 @@ for (const phone of [false, true]) for (const dark of [false, true]) await caseO
+   const tag = `${phone ? 'phone' : 'wide'}-${dark ? 'dark' : 'light'}`
+   const d = await dialogOf(page)
+   await fits(d); await page.screenshot({ path: `${out}/${tag}-1-empty.png` })
++  await d.locator('[data-ui="새 프로젝트 설명"] textarea').waitFor()
+   const dir = path.join(root, `아주 긴 이름의 폴더 자료 모음과 옮겨 적은 글 ${tag}`); await fs.mkdir(dir)
+   await page.route('**/api/researches/pick-folder', (r) => r.fulfill({ json: { path: dir } }))
+   await d.getByText('폴더 고르기', { exact: true }).click()
+-- 
+2.43.0
+
+
+From acb16d5994da24e60a9036fa1c6c8e09ce952c93 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 12:46:51 +0000
+Subject: [PATCH 2/4] Show the rail checkbox only when it can be changed
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01B8PfpMvmatqdY8emnpbxuP
+---
+ .agents/design/design-system.md       | 2 +-
+ apps/web/src/ProjectEditDialog.tsx    | 2 +-
+ apps/web/src/ProjectProfileFields.tsx | 9 +++++----
+ 3 files changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/.agents/design/design-system.md b/.agents/design/design-system.md
+index dd972ff8..80277af6 100644
+--- a/.agents/design/design-system.md
++++ b/.agents/design/design-system.md
+@@ -198,7 +198,7 @@
+ | 노트 옮기기 창 | `.dialog.mv-dialog` (`MoveNote.tsx`, `styles/move-note.css`) | 노트 ⋯의 「옮기기…」로 연다. 폭 860px. 맨 위는 「지금 → 옮긴 뒤」(`.mv-route`: 두 상자에 자리와 노트 종류 칩, 고르기 전 오른쪽은 점선). 그 아래 두 칸: 왼쪽은 찾기 칸(`.pf-box`)과 프로젝트의 주제 · 라이브러리의 분류 줄(`.sr-row`, 고른 줄은 `.on`과 ✓, 지금 자리는 누르지 못함. 노트가 없는 쪽이 먼저), 오른쪽은 바뀌는 것(링크를 고칠 노트는 곳마다 링크 칩 · 함께 옮기는 것 · 끊기는 링크). 옮기지 못하는 까닭은 오른쪽에 빨강 글로 보이고 「옮기기」를 끈다. 720px보다 좁으면 위아래로 쌓는다 |
+ | 주제 옮기기 창 | `.dialog.mv-dialog` (`MoveTopic.tsx`, `styles/move-note.css`) | 주제 화면 머리의 →(연필과 휴지통 사이)로 연다. 노트 옮기기 창과 같은 틀이다(12/29 안 가). 왼쪽은 프로젝트(「새 주제로」)와 그 아래 「「…」에 합치기」, 지금 프로젝트는 누르지 못한다. 오른쪽은 먼저 풀어야 할 노트(까닭은 줄 끝, 긴 까닭은 이름 아래 `.mv-block`) · 함께 옮기는 것 · 링크를 고칠 노트 · 원래 프로젝트에 남는 것. 풀 노트가 있으면 옮기기 단추를 끄고 아래 띠에 「노트 n개를 풀면 …」을 보인다 |
+ | 주제 고치기 창 | `.topic-dialog` (`TopicEditDialog.tsx`, 공용 틀 `CardEditDialog.tsx`) | 머리에 프로젝트 색 막대 · "주제 고치기" · 위치. 왼쪽 이름(40자) · 설명(200자) · 같은 높이 세 줄(카드 미리보기 30자. 글자 수는 줄바꿈을 빼고, `$…$` 수식은 보이는 글자만 센다(명령 하나 = 한 글자). 이미 넘친 글은 고치지 않으면 막지 않는다 · 그림과 바탕색 · 노트 성격 "자동"), 오른쪽 실제 크기 주제 카드와 같은 폭의 「취소」 · 「저장」(단축키 Esc · ⌘↵는 버튼 글자가 아니라 툴팁, 11/29). 그림 넣기·고른 그림 이름은 공통 카드 그림 고르기를 열고, ×는 초안에서 그림을 뺀다. 바탕색 점은 유지한다. 고르면 미리보기가 바로 바뀌며 저장할 때 해시를 확인한다. 아래 띠 없음 |
+-| 프로젝트 수정 창 | `.topic-dialog.project-dialog` (`ProjectEditDialog.tsx`, 공용 틀 `CardEditDialog.tsx`) | 첫 화면과 프로젝트 정보의 연필로 연다. 머리에 프로젝트 색 막대 · "프로젝트 수정" · 위치. 왼쪽 이름(80자) · 설명(200자) · 성격 · 분야 · 진행 상태(아래 "레일에 보이기" 체크, 진행이면 켜진 채 흐림) · 시작일 · 카드 그림 고르기, 오른쪽 맨 위 홈 프로젝트 카드 미리보기와 맨 아래 「취소」 · 「저장」(단축키 Esc · ⌘↵는 버튼 글자가 아니라 툴팁, 11/29). 그림은 이름과 ×로 보이고 공통 카드 그림 고르기로 바꾼다. 미리보기는 바로 바뀌며 저장할 때 해시를 확인한다. 글자 수가 넘으면 자르지 않고 저장을 막는다. 아랫부분은 왼쪽 칸(성격 · 분야 · 진행 상태)과 오른쪽 모양 칸(카드 그림 · 색 · 시작일)이 같은 세 줄을 나눠 써서(subgrid) 분야 태그가 여러 줄로 접혀도 줄마다 위가 맞는다. 주제 수정 창도 같다(두 줄) |
++| 프로젝트 수정 창 | `.topic-dialog.project-dialog` (`ProjectEditDialog.tsx`, 공용 틀 `CardEditDialog.tsx`) | 첫 화면과 프로젝트 정보의 연필로 연다. 머리에 프로젝트 색 막대 · "프로젝트 수정" · 위치. 왼쪽 이름(80자) · 설명(200자) · 성격 · 분야 · 진행 상태(아래 "레일에 보이기" 체크는 멈춤 · 완료일 때만, 12/29) · 시작일 · 카드 그림 고르기, 오른쪽 맨 위 홈 프로젝트 카드 미리보기와 맨 아래 「취소」 · 「저장」(단축키 Esc · ⌘↵는 버튼 글자가 아니라 툴팁, 11/29). 그림은 이름과 ×로 보이고 공통 카드 그림 고르기로 바꾼다. 미리보기는 바로 바뀌며 저장할 때 해시를 확인한다. 글자 수가 넘으면 자르지 않고 저장을 막는다. 아랫부분은 왼쪽 칸(성격 · 분야 · 진행 상태)과 오른쪽 모양 칸(카드 그림 · 색 · 시작일)이 같은 세 줄을 나눠 써서(subgrid) 분야 태그가 여러 줄로 접혀도 줄마다 위가 맞는다. 주제 수정 창도 같다(두 줄) |
+ | 카드 그림 고르기 | `.cip-dialog`, `.cip-field` (`CardImagePicker.tsx`) | 주제·프로젝트 수정 창이 함께 쓴다. 같은 색 막대·머리 모양의 작은 창을 맨 위 층에 띄우고, 부모 화면이 숨으면 찾는 글·초안을 보존한 채 숨는다. 그림 라이브러리 \| 이 컴퓨터를 고른다. 라이브러리는 찾기 칸이 먼저, 현재 프로젝트·공용 그림을 최근 6개와 더 보기로 보인다. 이 컴퓨터는 파일 고르기·끌어다 놓기로 프로젝트 그림 라이브러리에 넣는다(SVG·PNG·JPG·PDF). PDF는 라이브러리와 같은 첫 쪽 미리보기. 선택은 초안만 바꾸고 ×는 그림 빼기이며, 올린 그림은 수정을 취소해도 라이브러리에 남는다 |
+ | 주제 화면 | `.page-body.topic-screen` (`Topics.tsx`, `styles/topic-screen.css`) | 작업 패널 없는 단일 열. 문서 최대 폭은 카드 네 장 + 간격 + 좌우 여백(2절 토큰 계산식). 좁은 창에서는 가용 폭만 쓰고 카드가 줄바꿈한다. 노트 만들기는 맨 앞이며 해결·폐기 묶음도 같은 카드 격자를 쓴다. 주제 화면의 맨 앞 칸은 `.kc-new-split`으로 둘로 나눈다(위 2/3 "＋ 노트 만들기", 아래 1/3 "노트 지정하기", 사이 점선) |
+ | 프로젝트 첫 화면 | `.now-box` · `.ov-widget` · `.ov-intro` (`OverviewPage.tsx` · `OverviewWidgets.tsx`) | 위젯은 모두 아래 「위젯 틀」을 쓴다(12/28 사용자 결정). 소개는 프로젝트 이름이 제목이고 연필이 오른쪽 끝. 목록 위젯(`NowPanel`)은 제목이 그 목록의 화면을 열고, 묶음이 둘 이상이면 제목 옆 알약 하나(`MoreMenu`의 `chip`)로 고른다. 사용자 차례의 합은 주황 `.rail-count` 하나, 없으면 옅은 수. 전체는 사용자 차례부터 묶음 순서로 섞고 줄 오른쪽 끝에 묶음 `.tag`(에이전트 고침은 "고침". 멈춤 줄은 주황 점이 같은 말이라 태그 없이 점만 두고 「멈춤」은 점의 툴팁, 11/29). 줄은 `NowRow`(표시 · 제목 한 줄 · 설명 한 줄 · 오른쪽 마감이나 다시 열기, 넘치면 …, 전체는 툴팁). 주제 · 노트는 오른쪽이 「n개 더 보기」 → ⇅ → ＋ |
+diff --git a/apps/web/src/ProjectEditDialog.tsx b/apps/web/src/ProjectEditDialog.tsx
+index 03a7e5ca..5926871f 100644
+--- a/apps/web/src/ProjectEditDialog.tsx
++++ b/apps/web/src/ProjectEditDialog.tsx
+@@ -144,7 +144,7 @@ export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, draft,
+         </fieldset>
+       } wide={
+         <fieldset className="td-fields" disabled={busy || !baseHash}><ProjectFormatFields value={formats} onChange={setFormats} /></fieldset>
+-      } foot={
++      } foot={profile.state !== 'active' &&
+         <fieldset className="td-fields" disabled={busy || !baseHash}>
+           <ProjectRailCheck state={profile.state} rail={profile.rail} onChange={(p) => setProfile((cur) => ({ ...cur, ...p }))} />
+         </fieldset>
+diff --git a/apps/web/src/ProjectProfileFields.tsx b/apps/web/src/ProjectProfileFields.tsx
+index 3fa6416a..b9c1fc1a 100644
+--- a/apps/web/src/ProjectProfileFields.tsx
++++ b/apps/web/src/ProjectProfileFields.tsx
+@@ -23,14 +23,15 @@ export function usedFields(all: Pick<ResearchListItem, 'fields'>[]): Map<string,
+   return used
+ }
+ 
+-/** 10/10 12:59: 레일은 진행 중인 프로젝트만. 멈춤 · 완료도 레일에 두려면 켠다 (프로젝트 고치기 창 맨 아랫줄) */
++/** 10/10 12:59: 레일은 진행 중인 프로젝트만. 멈춤 · 완료도 레일에 두려면 켠다 (프로젝트 고치기 창 맨 아랫줄). 진행이면 늘 보여 고를 것이 없으므로 그리지 않는다 (12/29 사용자 「이거 체크가 필요해?」) */
+ export function ProjectRailCheck({ state, rail, onChange }: { state: ProjectState; rail?: boolean; onChange(patch: ProfilePatch): void }) {
++  if (state === 'active') return null
+   return (
+     <label className="check pp-rail" data-ui="레일에 보이기">
+-      <input type="checkbox" checked={state === 'active' || !!rail} disabled={state === 'active'} onChange={(e) => onChange({ rail: e.target.checked })} />
+-      {state === 'active' ? t('진행 중이라 레일에 보입니다', 'Shown in the rail while in progress') : t('레일에 보이기', 'Show in the rail')}
++      <input type="checkbox" checked={!!rail} onChange={(e) => onChange({ rail: e.target.checked })} />
++      {t('레일에 보이기', 'Show in the rail')}
+       {/* 10/11 12:37: 꺼도 지금 연 프로젝트는 위치 표시로 레일에 남는다 (projectProfile.ts railProjects). 버그로 보이지 않게 알린다 */}
+-      {state !== 'active' && !rail && <span className="muted pp-rail-note">{t('· 열어 둔 동안은 보입니다', '· shown while open')}</span>}
++      {!rail && <span className="muted pp-rail-note">{t('· 열어 둔 동안은 보입니다', '· shown while open')}</span>}
+     </label>
+   )
+ }
+-- 
+2.43.0
+
+
+From dbf17f3e526979728c8248fc1efd1d0bbf846093 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 13:22:00 +0000
+Subject: [PATCH 3/4] Finish Set up myself inside the New project dialog
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01B8PfpMvmatqdY8emnpbxuP
+---
+ .agents/specs/171-first-interview.md         |  4 +--
+ apps/web/src/App.tsx                         |  2 +-
+ apps/web/src/OverviewPage.tsx                |  3 --
+ apps/web/src/RegisterDialog.tsx              | 36 ++++++++++++++------
+ apps/web/src/projectMain.ts                  | 13 ++-----
+ apps/web/src/uiNames.en.json                 |  2 ++
+ docs/about/procedures/register-and-remove.md |  4 +--
+ scripts/shots/new-project.mjs                | 21 ++++++++----
+ 8 files changed, 49 insertions(+), 36 deletions(-)
+
+diff --git a/.agents/specs/171-first-interview.md b/.agents/specs/171-first-interview.md
+index 063b881a..f9dcee6b 100644
+--- a/.agents/specs/171-first-interview.md
++++ b/.agents/specs/171-first-interview.md
+@@ -51,7 +51,7 @@ summary: "새 프로젝트와 빈 라이브러리의 주 대화가 먼저 짧게
+ - 있는 폴더를 고르면 앱이 제목을 채운다. 이미 등록한 폴더와 쓸 수 없는 폴더는 지금처럼 줄 아래에 까닭을 보인다. `workbench/`가 없으면 「이 폴더에 workbench/를 만듭니다」를 보인다. LaTeX 매크로를 고르는 칸은 고를 파일이 있을 때만 접어서 둔다.
+ - 창 아래의 버튼은 셋이다.
+   1. 「에이전트와 만들기」(주 버튼): 만들고 주 대화를 열어 인터뷰를 시작한다.
+-  2. 「직접 만들기」: 만들고 지금의 프로젝트 고치기 창을 연다. 사용자는 거기서 설명, 성격, 분야를 적거나 그냥 닫는다. 에이전트는 돌지 않는다.
++  2. 「직접 만들기」: 같은 창에 성격과 분야 칸이 더 나온다. 적거나 그대로 두고 「만들기」를 누르면 프로젝트를 만들고 첫 화면을 연다. 만들기 전에는 「뒤로」와 「취소」로 물릴 수 있다(2026-12-29 사용자 지적). 에이전트는 돌지 않는다.
+   3. 「취소」: 아무것도 만들지 않는다.
+ - 시작하기의 둘째 단계에서 연 창은 버튼을 「만들기」 하나로 둔다. 다음 단계가 이어지고, 인터뷰는 끝에서 중앙이 안내한다(PR 4).
+ - 에이전트 답의 링크가 목표를 채워 연 창은 그 목표를 함께 저장한다.
+@@ -86,7 +86,7 @@ summary: "새 프로젝트와 빈 라이브러리의 주 대화가 먼저 짧게
+ ## 8. 완료 조건
+ - C1. 새로 만든 빈 프로젝트의 주 대화는 인터뷰로 시작하고, 지침이나 노트나 앞선 주 대화가 있는 프로젝트는 기본 점검으로 시작한다. (시험)
+   - 근거: 2026-12-29 PR #2213. `apps/server/src/agentMainChat.test.ts`의 「지침이나 노트나 앞선 주 대화가 있으면 기본 점검으로 시작한다 …」와 「처음 열면 프로젝트 이름으로 하나 만들고 …」.
+-- C2. 「에이전트와 만들기」를 누르면 주 대화가 열려 묻고, 「직접 만들기」를 누르면 프로젝트 고치기 창이 열리고 에이전트가 돌지 않는다. 새 폴더, 있는 폴더, GitHub에서 받은 폴더가 모두 같다. (시험)
++- C2. 「에이전트와 만들기」를 누르면 주 대화가 열려 묻고, 「직접 만들기」를 누르면 같은 창에서 성격과 분야를 고른 뒤 만들고 에이전트가 돌지 않는다. 새 폴더, 있는 폴더, GitHub에서 받은 폴더가 모두 같다. (시험)
+   - 근거: 2026-12-29 PR #2213. `scripts/shots/new-project.mjs`가 새 폴더, 있는 폴더, GitHub 폴더로 두 버튼을 눌러 본다. 폴더 고르기 창과 받아 오기의 답은 가로챈다.
+ - C3. 카드를 승인하기 전에는 프로젝트 정보와 지침 파일이 바뀌지 않는다. (시험)
+   - 근거: 2026-12-29 PR #2213. `agentMainChat.test.ts`의 「「에이전트와 만들기」는 조건과 상관없이 …」는 인터뷰를 시작해도 파일이 그대로인지 본다. 카드가 승인 전에 적지 않는 것은 `agentInfoCard.test.ts`와 `agentGuideCard.test.ts`가 본다.
+diff --git a/apps/web/src/App.tsx b/apps/web/src/App.tsx
+index 684a83df..afb189f6 100644
+--- a/apps/web/src/App.tsx
++++ b/apps/web/src/App.tsx
+@@ -421,7 +421,7 @@ export function App() {
+       <TutorialHost />
+       <Toast toast={toast} onClose={closeToast} />
+       {(dialog === 'register' || regDraft) && (
+-        <RegisterDialog sandbox={sandbox} draft={regDraft} onClose={() => { setDialog(null); if (regDraft) go({ page: 'home' }) }} onRegistered={(id, how) => {
++        <RegisterDialog sandbox={sandbox} all={researches ?? []} draft={regDraft} onClose={() => { setDialog(null); if (regDraft) go({ page: 'home' }) }} onRegistered={(id, how) => {
+           setDialog(null)
+           void loadResearches().then(() => afterMade(id, how))
+         }} />
+diff --git a/apps/web/src/OverviewPage.tsx b/apps/web/src/OverviewPage.tsx
+index b2626d55..5642f547 100644
+--- a/apps/web/src/OverviewPage.tsx
++++ b/apps/web/src/OverviewPage.tsx
+@@ -39,7 +39,6 @@ import { projectDefs } from './projectLayout'
+ import { JudgeWidget, keyOf, NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
+ import { editNotes, editNoteSub } from './turnCounts'
+ import { usePluginHomeWidgets } from './plugins'
+-import { takeEdit } from './projectMain'
+ import { Tag, TagButton } from './parts/Tag'
+ import { Button, IconButton, TextButton } from './parts/Button'
+ 
+@@ -91,8 +90,6 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName,
+   const project = useProjectInfo(rid).data ?? null
+   const [error, setError] = useState<string | null>(null)
+   const [editing, setEditing] = useState(false)
+-  // 「직접 만들기」로 막 만든 프로젝트 (명세 171)
+-  useEffect(() => { if (takeEdit(rid)) setEditing(true) }, [rid])
+   const pluginWidgets = usePluginHomeWidgets()
+ 
+   useEffect(() => {
+diff --git a/apps/web/src/RegisterDialog.tsx b/apps/web/src/RegisterDialog.tsx
+index fd4f7f07..d8bc96c4 100644
+--- a/apps/web/src/RegisterDialog.tsx
++++ b/apps/web/src/RegisterDialog.tsx
+@@ -1,5 +1,5 @@
+ import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+-import { githubRepos, newProject, pickFolder, req, type GitHubRepoItem, type GitHubRepoList } from './api'
++import { githubRepos, newProject, pickFolder, req, type GitHubRepoItem, type GitHubRepoList, type ProjectKind, type ResearchListItem } from './api'
+ import { homeShort } from './EnvNetwork'
+ import { FolderIcon } from './fileIcons'
+ import { AddRow } from './parts/AddRow'
+@@ -9,6 +9,7 @@ import { LowSetRow } from './parts/SetRow'
+ import { PreamblePicker, type Inspection, type LibraryPreamble } from './dialogs'
+ import { relativeTime } from './format'
+ import { usePhone } from './phoneLayout'
++import { ProjectProfileFields } from './ProjectProfileFields'
+ import { RecentlyRemoved } from './projectRemove'
+ import { locale, pickFolderLabel, t } from './i18n'
+ import { PROJECT_DESCRIPTION_MAX } from '@rw/core'
+@@ -16,8 +17,8 @@ import { go, type RegisterDraft } from './router'
+ import { Empty } from './parts/Empty'
+ import { Button, TextButton } from './parts/Button'
+ 
+-/** 만든 뒤에 할 일 (명세 171): agent = 주 대화를 열어 인터뷰, self = 프로젝트 고치기 창. 없으면 그 프로젝트만 연다 (시작하기 · 제안 카드 · 되돌리기) */
+-export type MadeWith = 'agent' | 'self'
++/** 만든 뒤에 할 일 (명세 171): agent = 주 대화를 열어 인터뷰. 없으면 그 프로젝트만 연다 (직접 만들기 · 시작하기 · 제안 카드 · 되돌리기) */
++export type MadeWith = 'agent'
+ 
+ /** 저장소를 고친 때: 올해면 "어제", "9/21", 해가 다르면 "2025. 12. 1." */
+ function updatedLabel(iso: string): string {
+@@ -123,8 +124,10 @@ function GitHubPick({ parent: start, onBack, onClose, onFolder }: { parent?: str
+  * 새 프로젝트 (명세 171, 2026-12-29 사용자 결정): 폴더와 제목을 정하고(설명은 선택), 나머지를 에이전트와 할지 직접 할지는 만드는 버튼으로 고른다.
+  * 폴더는 하나다: 비워 두면 제목 이름의 새 폴더(서버가 폴더 · git · workbench/를 만든다), 고르면 그 폴더, GitHub는 ⋯에서 받아 온 폴더.
+  */
+-export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, single = tutorial, draft }: {
++export function RegisterDialog({ sandbox, all = [], onClose, onRegistered, tutorial, single = tutorial, draft }: {
+   sandbox?: boolean; onClose(): void
++  /** 등록한 프로젝트 (분야 제안) */
++  all?: ResearchListItem[]
+   /** 만들었거나(with = 누른 버튼) 되돌렸다 */
+   onRegistered(id: string, how?: MadeWith): void
+   /** 시작하기 ②에서 연 창: 이미 등록한 폴더면 그 프로젝트로 이어 간다 */
+@@ -137,6 +140,10 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
+   const [title, setTitle] = useState(draft?.title ?? '')
+   /** 하려는 일 (12/29 사용자 「적어도 되고, 안 적고 시작해도 되게」): 적으면 프로젝트 설명이 되고, 에이전트는 이미 적힌 것을 다시 묻지 않는다 */
+   const [about, setAbout] = useState(draft?.goal ?? '')
++  /** 직접 만들기: 같은 창에 성격 · 분야 칸을 더 보인다. 만들기 전이라 「뒤로」와 취소로 물릴 수 있다 (12/29 사용자 「개설하는 창이 아니라 수정하는 창인데?」) */
++  const [self, setSelf] = useState(false)
++  const [kind, setKind] = useState<ProjectKind>('research')
++  const [fields, setFields] = useState<string[]>([])
+   const [ins, setIns] = useState<Inspection | null>(null)
+   const [github, setGithub] = useState(false)
+   const [busy, setBusy] = useState<'pick' | 'make' | null>(null)
+@@ -174,14 +181,14 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
+   const make = async (how?: MadeWith) => {
+     setBusy('make'); setError(null)
+     try {
+-      const question = about.trim() || undefined, fresh = ins && !ins.hasWorkbench
++      const question = about.trim() || undefined, fresh = ins && !ins.hasWorkbench, profile = self ? { kind, fields } : {}
+       const item = ins
+-        ? await post<{ id: string }>('/api/researches', { path: ins.path, createWorkbench: !!fresh, title: title.trim(), question, libraryPreambles: fresh ? libPicked : [], repoPreambles: fresh ? repoPicked : [] })
+-        : await newProject({ title: title.trim(), ...(draft?.parent && { parent: draft.parent }), question })
++        ? await post<{ id: string }>('/api/researches', { path: ins.path, createWorkbench: !!fresh, title: title.trim(), question, ...profile, libraryPreambles: fresh ? libPicked : [], repoPreambles: fresh ? repoPicked : [] })
++        : await newProject({ title: title.trim(), ...(draft?.parent && { parent: draft.parent }), question, ...profile })
+       onRegistered(item.id, how)
+     } catch (e) { setError(messageOf(e)); setBusy(null) }
+   }
+-  const first: MadeWith | undefined = single ? undefined : 'agent'
++  const first: MadeWith | undefined = single || self ? undefined : 'agent'
+ 
+   if (github) return <GitHubPick parent={draft?.parent} onBack={() => setGithub(false)} onClose={onClose} onFolder={(p) => { setGithub(false); void choose(p) }} />
+   const fromGitHub = { label: t('GitHub에서 받기…', 'Get from GitHub…'), ui: 'GitHub에서 받기', onClick: () => { setError(null); setGithub(true) } }
+@@ -192,8 +199,12 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
+       <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+       {reuse ? <Button primary onClick={() => onRegistered(reuse)}>{t('이 프로젝트로 하기', 'Use this project')}</Button>
+         : single ? <Button primary data-ui="만들기" disabled={!can} onClick={() => void make()}>{making ?? t('만들기', 'Create')}</Button>
++        : self ? <>
++          <Button data-ui="직접 만들기에서 뒤로" disabled={!!busy} onClick={() => setSelf(false)}>{t('뒤로', 'Back')}</Button>
++          <Button primary data-ui="만들기" disabled={!can} onClick={() => void make()}>{making ?? t('만들기', 'Create')}</Button>
++        </>
+         : <>
+-          <Button data-ui="직접 만들기" disabled={!can} onClick={() => void make('self')}>{t('직접 만들기', 'Set up myself')}</Button>
++          <Button data-ui="직접 만들기" disabled={!can} onClick={() => setSelf(true)}>{t('직접 만들기', 'Set up myself')}</Button>
+           <Button primary data-ui="에이전트와 만들기" disabled={!can} onClick={() => void make('agent')}>{making ?? t('에이전트와 만들기', 'Set up with the agent')}</Button>
+         </>}
+     </>}>
+@@ -227,8 +238,11 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
+           onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => enter(e, can, () => void make(first))} />
+       </label>}
+       {!single && !reuse && !ins?.hasWorkbench && <label className="field" data-ui="새 프로젝트 설명"><span>{t('설명 (선택)', 'Description (optional)')}</span>
+-        <textarea rows={3} value={about} maxLength={PROJECT_DESCRIPTION_MAX} placeholder={t('이 프로젝트에서 하려는 일. 비워 두면 에이전트가 묻습니다', 'What you want to do in this project. If empty, the agent asks')} onChange={(e) => setAbout(e.target.value)} />
++        <textarea rows={3} value={about} maxLength={PROJECT_DESCRIPTION_MAX} placeholder={self ? t('이 프로젝트에서 하려는 일', 'What you want to do in this project') : t('이 프로젝트에서 하려는 일. 비워 두면 에이전트가 묻습니다', 'What you want to do in this project. If empty, the agent asks')} onChange={(e) => setAbout(e.target.value)} />
+       </label>}
++      {self && !single && !reuse && <div className="field" data-ui="새 프로젝트 성격과 분야">
++        <ProjectProfileFields kind={kind} fields={fields} all={all} onChange={(p) => { if (p.kind) setKind(p.kind); if (p.fields) setFields(p.fields) }} />
++      </div>}
+       {ins && !ins.errors.length && !ins.hasWorkbench && library.length + ins.repoPreambles.length > 0 && <details className="reg-tex" data-ui="LaTeX 서식 고르기">
+         <summary>{t('LaTeX 서식', 'LaTeX templates')} <span className="muted">{libPicked.length + repoPicked.length}</span></summary>
+         <PreamblePicker library={library} repo={ins.repoPreambles.map((f) => ({ file: f, ...(ins.repoPreambleDetails[f] ?? { commands: [], environments: [] }) }))}
+@@ -236,7 +250,7 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
+       </details>}
+       {error && typed === null && <p className="error-text">{error}</p>}
+       {/* 다시 등록하기 전에 뺀 것을 설정째 되돌릴 수 있게 (12/2) */}
+-      {!ins && <RecentlyRemoved onRestored={(id) => onRegistered(id)} />}
++      {!ins && !self && <RecentlyRemoved onRestored={(id) => onRegistered(id)} />}
+     </Dialog>
+   )
+ }
+diff --git a/apps/web/src/projectMain.ts b/apps/web/src/projectMain.ts
+index a798132e..bd2d3507 100644
+--- a/apps/web/src/projectMain.ts
++++ b/apps/web/src/projectMain.ts
+@@ -35,27 +35,18 @@ export function useLibraryMain(page: string, ready: boolean) {
+ }
+ 
+ /**
+- * 새 프로젝트 창에서 만든 뒤 (명세 171): 「에이전트와 만들기」는 주 대화를 열어 인터뷰를 시작하고, 「직접 만들기」는 첫 화면 위에 프로젝트 고치기 창을 연다(에이전트는 돌지 않는다).
++ * 새 프로젝트 창에서 만든 뒤 (명세 171): 「에이전트와 만들기」는 주 대화를 열어 인터뷰를 시작하고, 「직접 만들기」는 첫 화면을 연다(에이전트는 돌지 않는다).
+  * 대화를 열지 못하면 프로젝트는 만들어졌으니 까닭을 알리고 첫 화면으로 간다
+  */
+-export async function afterMade(rid: string, how?: 'agent' | 'self'): Promise<void> {
++export async function afterMade(rid: string, how?: 'agent'): Promise<void> {
+   if (how === 'agent') {
+     try {
+       const { chat } = await agentChatsApi.interviewMain(rid)
+       if (chat) return go({ page: 'agent', id: chat.id })
+     } catch (e) { flash(t(`프로젝트는 만들었지만 대화를 열지 못했습니다: ${errorOf(e)}`, `The project was created, but the conversation did not open: ${errorOf(e)}`)) }
+   }
+-  if (how === 'self') editNext = rid
+   go({ page: 'overview', rid })
+ }
+-/** 첫 화면이 뜰 때 고치기 창을 열 프로젝트 (한 번만) */
+-let editNext: string | null = null
+-export function takeEdit(rid: string): boolean {
+-  if (editNext !== rid) return false
+-  editNext = null
+-  return true
+-}
+-
+ /** 아직 열어 보지 않은 주 대화를 처음 열면 인터뷰(빈 프로젝트)나 기본 점검을 시작한다 (12/15 사용자 결정 「주 대화를 처음 열 때」, 서버 openMain). 한 번만 부른다 */
+ export function useOpenMain(chat: Chat | undefined) {
+   const client = useQueryClient()
+diff --git a/apps/web/src/uiNames.en.json b/apps/web/src/uiNames.en.json
+index aa749672..9a3f400f 100644
+--- a/apps/web/src/uiNames.en.json
++++ b/apps/web/src/uiNames.en.json
+@@ -1094,6 +1094,7 @@
+   "대화 에이전트 묶음": "Conversation agents",
+   "대화 에이전트": "Conversation agent",
+   "새 프로젝트 설명": "New project description",
++  "새 프로젝트 성격과 분야": "New project kind and fields",
+   "새 프로젝트 제목": "New project title",
+   "프로젝트 폴더": "Project folder",
+   "폴더 더 보기": "More folder options",
+@@ -1103,6 +1104,7 @@
+   "폴더 비우기": "Clear the folder",
+   "GitHub에서 받기": "Get from GitHub",
+   "직접 만들기": "Set up myself",
++  "직접 만들기에서 뒤로": "Back from Set up myself",
+   "에이전트와 만들기": "Set up with the agent",
+   "만들기": "Create",
+   "LaTeX 서식 고르기": "Choose LaTeX templates",
+diff --git a/docs/about/procedures/register-and-remove.md b/docs/about/procedures/register-and-remove.md
+index d9761388..0f3dce9d 100644
+--- a/docs/about/procedures/register-and-remove.md
++++ b/docs/about/procedures/register-and-remove.md
+@@ -13,7 +13,7 @@ was: [home/register-and-remove]
+   - 점선 칸 **폴더 고르기**를 누르면 맥의 폴더 고르기 창이 열립니다. 고르면 앱이 바로 확인하고 폴더 이름으로 제목을 채웁니다. 저장소는 옮기지 않고 그 안에 `workbench/`만 만듭니다. 이미 `workbench/`가 있으면 거기 적힌 제목을 씁니다. 폰이거나 고르기 창을 띄우지 못하는 컴퓨터에서는 경로를 적습니다.
+   - ⋯의 **GitHub에서 받기**는 사용자의 GitHub 저장소 목록을 같은 창에서 엽니다. 고르면 이 컴퓨터로 받아 온 뒤 두 칸으로 돌아옵니다(이미 등록한 것은 「등록됨」). 폴더를 고른 뒤의 ⋯에는 「다른 폴더 고르기」와 「폴더 비우기」도 있습니다.
+   - 고른 폴더나 라이브러리에 LaTeX 서식 파일이 있으면 접힌 **LaTeX 서식** 칸에서 불러올 것을 고릅니다.
+-  - **에이전트와 만들기**는 프로젝트를 만들고 주 대화를 열어 [인터뷰](#/about/agents/conversation-list)를 시작합니다. 설명을 적었으면 그것은 다시 묻지 않습니다. **직접 만들기**는 만들고 프로젝트 고치기 창을 엽니다. 거기서 설명 · 성격 · 분야를 적거나 그냥 닫습니다. 에이전트는 돌지 않습니다.
++  - **에이전트와 만들기**는 프로젝트를 만들고 주 대화를 열어 [인터뷰](#/about/agents/conversation-list)를 시작합니다. 설명을 적었으면 그것은 다시 묻지 않습니다. **직접 만들기**는 같은 창에 성격 · 분야 칸을 더 보이고, **만들기**를 누르면 만든 뒤 첫 화면을 엽니다. 에이전트는 돌지 않습니다.
+   - 시작하기의 ② 폴더 고르기(12/2)와 중앙의 프로젝트 제안 카드가 여는 창은 버튼이 「만들기」 하나입니다. 시작하기에서 이미 등록한 폴더를 고르면 「이 프로젝트로 하기」로 그 프로젝트를 씁니다(소개 › 홈 › 시작하기).
+ - GitHub 목록은 계정에서 앱으로 로그인한 GitHub 계정(열쇠는 이 컴퓨터의 보안 저장소에만), 아니면 이 컴퓨터에 이미 있는 gh · 키체인 로그인으로 읽습니다. 목록이 안 보이면 안내 줄의 「계정」에서 「GitHub로 로그인」을 하거나 GitHub 주소를 붙여 넣습니다. 구글 계정은 저장소가 아니라 캘린더 · 드라이브에만 씁니다.
+ - 프로젝트를 목록에서 빼려면 그 프로젝트의 **프로젝트 정보** 맨 아래 **목록에서 제거**를 씁니다(11/9). 이 컴퓨터의 목록에서만 빼고 폴더와 GitHub 저장소는 그대로 둡니다. 알림의 **되돌리기**를 누르면 성격 · 분야 · 색 · 순서까지 그대로 돌아옵니다. 뺀 줄은 이 컴퓨터의 앱 설정(config.yaml `removedResearches`)에 최근 10개까지 남아서(12/2), 알림이 사라지거나 앱을 다시 켠(자동 업데이트 포함) 뒤에도 「＋ 프로젝트 등록」 창 맨 아래 **최근에 목록에서 뺀 프로젝트**에서 **되돌리기**로 같은 설정째 되돌리고 그 프로젝트를 엽니다. 뺀 것이 없으면 이 목록은 보이지 않습니다. 홈 카드보다 덜 눈에 띄는 등록 창 안에 둔 것은, 되돌리기가 필요한 때가 곧 그 폴더를 다시 등록하려는 때이기 때문입니다. 폴더를 찾을 수 없으면 줄에 「폴더 없음」이 붙고, 되돌리기는 까닭을 알리며 줄을 남깁니다(외장 디스크를 다시 꽂으면 됩니다). 같은 폴더를 「프로젝트 등록」으로 다시 등록하면 그 줄은 지워집니다. 연구 저장소의 파일은 바뀌지 않고, 다른 컴퓨터의 목록도 바뀌지 않습니다.
+@@ -23,7 +23,7 @@ was: [home/register-and-remove]
+   - The dashed **Choose a folder** box opens the Mac folder dialog. The app checks the folder right away and fills in the title from its name. Nothing is moved; only `workbench/` is created inside. If `workbench/` is already there, the title written in it is used. On a phone, or on a computer that cannot show the folder dialog, the path is typed.
+   - **Get from GitHub** in ⋯ opens the user's GitHub repositories in the same dialog. Picking one clones it to this computer and returns to the two fields (ones already registered show "Added"). Once a folder is chosen, ⋯ also has "Choose another folder" and "Clear the folder".
+   - When the chosen folder or the library has LaTeX template files, a folded **LaTeX templates** section picks which to load.
+-  - **Set up with the agent** creates the project, opens its main conversation and starts the [interview](#/about/agents/conversation-list). If a description was written, the interview does not ask for it again. **Set up myself** creates it and opens the project edit dialog, where the user writes the description, kind and fields or just closes it. No agent runs.
++  - **Set up with the agent** creates the project, opens its main conversation and starts the [interview](#/about/agents/conversation-list). If a description was written, the interview does not ask for it again. **Set up myself** shows the kind and fields in the same dialog, and **Create** makes the project and opens its first screen. No agent runs.
+   - The dialog opened by Choose a folder in First steps (12/2) and by the central conversation's project card has a single "Create" button. In First steps, picking an already added folder uses that project with "Use this project" (About › Home › First steps).
+ - The GitHub list is read with the GitHub account signed in in the app on the Account page (the key stays only in this computer's secure store), or else with a gh or keychain login already on this computer. If the list does not show, follow "Account" in the hint line and press "Sign in with GitHub", or paste the GitHub address. The Google account is used only for Calendar and Drive, not for repositories.
+ - To take a project off the list, use **Remove from list** at the bottom of that project's **Project info** (11/9). It only takes the project off this computer's list; the folder and GitHub repository stay. **Undo** in the notice brings it back with its kind, fields, color and place. The removed entry stays in this computer's app settings (config.yaml `removedResearches`, the latest 10, 12/2), so even after the notice is gone or the app restarts (an automatic update included), **Undo** under **Recently removed from the list** at the bottom of the New project dialog brings it back with the same settings and opens it. The list does not show when nothing was removed. It sits inside the register dialog, less visible than the Home cards, because the user needs it exactly when they would register that folder again. If the folder cannot be found, the row says "Folder missing", and Undo tells the user why and keeps the row (plug the external disk back in). Registering the same folder again with Register project clears its row. No file in the project repository changes, and the user's other computers' lists do not change.
+diff --git a/scripts/shots/new-project.mjs b/scripts/shots/new-project.mjs
+index d3bd994d..849ec2fa 100644
+--- a/scripts/shots/new-project.mjs
++++ b/scripts/shots/new-project.mjs
+@@ -6,7 +6,7 @@ import { chromium, request } from 'playwright-core'
+ import { caseBrowser } from './boxed.mjs'
+ 
+ // 새 프로젝트 창 (명세 171, RegisterDialog.tsx): 폴더와 제목만 정하고 만드는 버튼으로 고른다.
+-//   C2: 새 폴더 · 있는 폴더 · GitHub에서 받은 폴더 모두, 「에이전트와 만들기」는 주 대화를 열어 묻고 「직접 만들기」는 프로젝트 고치기 창을 열며 에이전트를 돌리지 않는다
++//   C2: 새 폴더 · 있는 폴더 · GitHub에서 받은 폴더 모두, 「에이전트와 만들기」는 주 대화를 열어 묻고 「직접 만들기」는 같은 창에서 성격 · 분야를 고른 뒤 만들며 에이전트를 돌리지 않는다
+ //   C9: 넓은 화면과 폰, 밝은 화면과 어두운 화면에서 창이 옆으로 넘치지 않는다. 그림은 shots/new-project/
+ // 폴더 고르기 창(Finder)과 GitHub에서 받기(git clone)는 답을 가로챈다. pnpm test:browser (browser-check.mjs)가 돌린다
+ assert(process.argv[2], 'Usage: node scripts/shots/new-project.mjs <loopback-sandbox-url> [output-directory]')
+@@ -77,23 +77,32 @@ for (const [way, choose] of Object.entries(WAYS)) {
+     // 설명은 선택이다: 새 폴더에만 적고, 나머지 두 길은 비워 둔 채 만든다
+     if (way === 'new') await d.locator('[data-ui="새 프로젝트 설명"] textarea').fill('무역 기록을 표로 정리한다')
+     await button(d, how === 'agent' ? '에이전트와 만들기' : '직접 만들기').click()
++    if (how === 'self') {
++      // 아직 만들지 않았다: 「뒤로」는 적은 것을 지키고 처음 두 버튼으로 돌아간다
++      assert(!(await projects()).some((r) => r.title === title), 'Nothing is created before Create')
++      await button(d, '직접 만들기에서 뒤로').click(); await button(d, '직접 만들기').click()
++      await d.locator('[data-ui="성격 고르기"]').getByText('업무', { exact: true }).click()
++      if (way === 'new') await page.screenshot({ path: `${out}/self-fields.png` })
++      await button(d, '만들기').click()
++    }
+     if (how === 'agent') {
+       await page.waitForURL((u) => u.hash.startsWith('#/agent/'))
+       await page.getByText('이 프로젝트를 어떻게 시작할지').filter({ visible: true }).first().waitFor()
+     } else {
+       await page.waitForURL((u) => u.hash.startsWith('#/r/'))
+-      await page.locator('.dialog[data-ui^="프로젝트 수정"], .dialog[data-ui^="프로젝트 고치기"]').first().waitFor()
++      await page.locator('[data-ui="첫 화면 위젯"]').waitFor()
++      assert.equal(await page.locator('.dialog').count(), 0)
+     }
+     const made = (await projects()).find((r) => r.title === title)
+     assert(made, 'The project is registered')
+     const rows = await chats(made.id)
+     assert.equal((await fs.readFile(path.join(made.path, 'workbench/research.yaml'), 'utf8')).includes('무역 기록을 표로 정리한다'), way === 'new', 'The description is saved only when written')
+     if (how === 'agent') assert(rows.some((c) => c.main && !c.unopened), 'The main conversation has started')
+-    else assert(rows.every((c) => c.unopened), 'No agent has run')
+-    // 창을 닫아도 돌지 않고, 다시 열지 않는다
++    else { assert(rows.every((c) => c.unopened), 'No agent has run'); assert.equal(made.kind, 'work') }
++    // 다시 열어도 돌지 않는다
+     if (how === 'self') {
+-      if (way === 'new') await page.screenshot({ path: `${out}/self-edit.png` })
+-      await page.keyboard.press('Escape'); await page.reload()
++      if (way === 'new') await page.screenshot({ path: `${out}/self-made.png` })
++      await page.reload()
+       await page.locator('[data-ui="첫 화면 위젯"]').waitFor()
+       assert.equal(await page.locator('.dialog').count(), 0)
+       assert((await chats(made.id)).every((c) => c.unopened))
+-- 
+2.43.0
+
+
+From b5b35e4c022339174e8b89f96210a42b478a0853 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 13:27:29 +0000
+Subject: [PATCH 4/4] Create a project step by step
+
+Title and description first, then either the agent or Details and Advanced.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01B8PfpMvmatqdY8emnpbxuP
+---
+ .agents/specs/171-first-interview.md         | 10 +--
+ apps/web/src/RegisterDialog.tsx              | 73 ++++++++++++--------
+ apps/web/src/styles/register.css             |  3 +
+ apps/web/src/uiNames.en.json                 |  6 +-
+ docs/about/procedures/register-and-remove.md | 28 ++++----
+ scripts/shots/new-project.mjs                | 29 +++++---
+ 6 files changed, 92 insertions(+), 57 deletions(-)
+
+diff --git a/.agents/specs/171-first-interview.md b/.agents/specs/171-first-interview.md
+index f9dcee6b..4040df52 100644
+--- a/.agents/specs/171-first-interview.md
++++ b/.agents/specs/171-first-interview.md
+@@ -12,7 +12,7 @@ summary: "새 프로젝트와 빈 라이브러리의 주 대화가 먼저 짧게
+ 새 프로젝트의 주 대화는 지금 묻지 않고 「기본 점검」부터 한다. 새 폴더에는 점검할 것이 없다. 새 라이브러리에는 분류가 없고, 앱에서 첫 분류를 만들 길도 없다. 새 노트의 틀은 증명 칸이 있는 수학의 꼴 하나다. 사용자는 주 대화가 처음에 인터뷰하고, 외부 사용자는 자기 주제에 맞게 정리할 수 있어야 한다고 했다(2026-12-29).
+ 
+ ## 3. 변경
+-- 「새 프로젝트」 창은 폴더와 제목을 정한다. 설명은 적어도 되고 비워 두어도 된다(2026-12-29 사용자 요청). 나머지는 「에이전트와 만들기」와 「직접 만들기」 가운데 하나를 눌러 정한다.
++- 「새 프로젝트」 창은 넘기며 진행한다(2026-12-29 사용자 요청). 처음에 제목과 설명(선택)을 적는다. 나머지는 「에이전트와 만들기」와 「직접 만들기」 가운데 하나를 눌러 정한다.
+ - 「에이전트와 만들기」로 만든 프로젝트의 주 대화는 기본 점검 대신 두세 가지를 묻는다. 하려는 일, 에이전트가 지킬 것, 결과의 꼴이다.
+ - 답은 이미 있는 카드로 돌아온다. 설명과 성격과 분야는 「프로젝트 정보」 카드로, 지침은 「새 규칙」 카드로 보인다. 사용자가 승인해야 적힌다.
+ - 라이브러리가 비어 있으면 라이브러리의 주 대화도 묻는다. 모을 주제, 노트 한 장에 적을 것, 글의 언어다. 문헌도 이 인터뷰 하나로 정한다.
+@@ -43,15 +43,15 @@ summary: "새 프로젝트와 빈 라이브러리의 주 대화가 먼저 짧게
+   2. `AGENTS.md`, `CLAUDE.md`, `workbench/rules/`의 글이 모두 없다.
+   3. 노트와 작업이 없다. 시작하기가 만든 예제 노트는 세지 않는다.
+ - 사용자가 인터뷰를 골라 들어오면(「에이전트와 만들기」, 중앙의 안내) 위의 조건과 상관없이 인터뷰한다. 이미 있는 글은 먼저 읽고, 거기 없는 것만 묻는다.
+-- 「새 프로젝트」 창의 칸은 셋이다. 폴더, 제목, 설명이다. 설명은 선택이다. 적으면 프로젝트 설명으로 저장하고 인터뷰는 그 물음을 건너뛴다. 목표, 성격, 분야의 칸은 뺀다.
+-- 폴더를 고르기 전에는 폴더 칸이 점선의 더하기 줄(`AddRow`)이다. 「폴더 고르기」와 「비워 두면 제목과 같은 이름으로 새로 만듭니다」를 보인다. 누르면 Finder 창이 열린다. 다른 곳에 새 폴더를 만들 때도 Finder 창에서 만든다.
++- 「새 프로젝트」 창의 첫 화면에는 제목과 설명, 폴더 한 줄이 있다. 설명은 선택이다. 적으면 프로젝트 설명으로 저장하고 인터뷰는 그 물음을 건너뛴다. 목표, 성격, 분야의 칸은 뺀다.
++- 폴더를 고르기 전에는 폴더 줄이 「제목과 같은 이름의 새 폴더」 칩이다. 누르면 「이 컴퓨터의 폴더 고르기」와 「GitHub에서 받기」가 나온다. 시작하기에서 연 창은 점선의 더하기 줄(`AddRow`) 「폴더 고르기」다. 폴더 고르기는 Finder 창을 연다. 다른 곳에 새 폴더를 만들 때도 Finder 창에서 만든다.
+ - 고른 뒤에는 폴더 줄(`LowSetRow`)로 바뀐다. 설정의 「환경」이 쓰는 줄이다. 폴더 그림, 이름, `~/`로 줄인 자리를 보인다. 프로젝트 하나는 폴더 하나를 쓴다.
+ - 비워 두고 만들면 지금의 처음 자리(앱이 저장소를 두는 폴더) 안에 새 폴더를 만든다.
+ - ⋯ 메뉴(`MoreMenu`)에 드문 기능을 둔다. 고르기 전에는 「GitHub에서 받기」, 고른 뒤에는 「다른 폴더 고르기」 · 「폴더 비우기」 · 「GitHub에서 받기」다. GitHub는 지금의 저장소 목록을 같은 창에서 열고, 받은 뒤 이 두 칸으로 돌아온다. GitHub에 이미 있는 프로젝트를 이 컴퓨터로 가져올 때 쓴다.
+ - 있는 폴더를 고르면 앱이 제목을 채운다. 이미 등록한 폴더와 쓸 수 없는 폴더는 지금처럼 줄 아래에 까닭을 보인다. `workbench/`가 없으면 「이 폴더에 workbench/를 만듭니다」를 보인다. LaTeX 매크로를 고르는 칸은 고를 파일이 있을 때만 접어서 둔다.
+ - 창 아래의 버튼은 셋이다.
+   1. 「에이전트와 만들기」(주 버튼): 만들고 주 대화를 열어 인터뷰를 시작한다.
+-  2. 「직접 만들기」: 같은 창에 성격과 분야 칸이 더 나온다. 적거나 그대로 두고 「만들기」를 누르면 프로젝트를 만들고 첫 화면을 연다. 만들기 전에는 「뒤로」와 「취소」로 물릴 수 있다(2026-12-29 사용자 지적). 에이전트는 돌지 않는다.
++  2. 「직접 만들기」: 「프로젝트 세부」(성격, 분야)로 넘어가고, 「다음」을 누르면 「고급 설정」(에이전트가 만드는 형식, 고를 것이 있으면 LaTeX 서식)으로 넘어간다. 거기서 「만들기」를 누르면 프로젝트를 만들고 첫 화면을 연다. 그 전에는 「뒤로」와 「취소」로 물릴 수 있다(2026-12-29 사용자 요청). 에이전트는 돌지 않는다.
+   3. 「취소」: 아무것도 만들지 않는다.
+ - 시작하기의 둘째 단계에서 연 창은 버튼을 「만들기」 하나로 둔다. 다음 단계가 이어지고, 인터뷰는 끝에서 중앙이 안내한다(PR 4).
+ - 에이전트 답의 링크가 목표를 채워 연 창은 그 목표를 함께 저장한다.
+@@ -86,7 +86,7 @@ summary: "새 프로젝트와 빈 라이브러리의 주 대화가 먼저 짧게
+ ## 8. 완료 조건
+ - C1. 새로 만든 빈 프로젝트의 주 대화는 인터뷰로 시작하고, 지침이나 노트나 앞선 주 대화가 있는 프로젝트는 기본 점검으로 시작한다. (시험)
+   - 근거: 2026-12-29 PR #2213. `apps/server/src/agentMainChat.test.ts`의 「지침이나 노트나 앞선 주 대화가 있으면 기본 점검으로 시작한다 …」와 「처음 열면 프로젝트 이름으로 하나 만들고 …」.
+-- C2. 「에이전트와 만들기」를 누르면 주 대화가 열려 묻고, 「직접 만들기」를 누르면 같은 창에서 성격과 분야를 고른 뒤 만들고 에이전트가 돌지 않는다. 새 폴더, 있는 폴더, GitHub에서 받은 폴더가 모두 같다. (시험)
++- C2. 「에이전트와 만들기」를 누르면 주 대화가 열려 묻고, 「직접 만들기」를 누르면 세부와 고급 설정을 넘긴 뒤 만들고 에이전트가 돌지 않는다. 새 폴더, 있는 폴더, GitHub에서 받은 폴더가 모두 같다. (시험)
+   - 근거: 2026-12-29 PR #2213. `scripts/shots/new-project.mjs`가 새 폴더, 있는 폴더, GitHub 폴더로 두 버튼을 눌러 본다. 폴더 고르기 창과 받아 오기의 답은 가로챈다.
+ - C3. 카드를 승인하기 전에는 프로젝트 정보와 지침 파일이 바뀌지 않는다. (시험)
+   - 근거: 2026-12-29 PR #2213. `agentMainChat.test.ts`의 「「에이전트와 만들기」는 조건과 상관없이 …」는 인터뷰를 시작해도 파일이 그대로인지 본다. 카드가 승인 전에 적지 않는 것은 `agentInfoCard.test.ts`와 `agentGuideCard.test.ts`가 본다.
+diff --git a/apps/web/src/RegisterDialog.tsx b/apps/web/src/RegisterDialog.tsx
+index d8bc96c4..ebc9b37f 100644
+--- a/apps/web/src/RegisterDialog.tsx
++++ b/apps/web/src/RegisterDialog.tsx
+@@ -1,5 +1,5 @@
+-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+-import { githubRepos, newProject, pickFolder, req, type GitHubRepoItem, type GitHubRepoList, type ProjectKind, type ResearchListItem } from './api'
++import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
++import { githubRepos, newProject, pickFolder, req, researchApi, type GitHubRepoItem, type GitHubRepoList, type ProjectKind, type ResearchListItem } from './api'
+ import { homeShort } from './EnvNetwork'
+ import { FolderIcon } from './fileIcons'
+ import { AddRow } from './parts/AddRow'
+@@ -12,7 +12,9 @@ import { usePhone } from './phoneLayout'
+ import { ProjectProfileFields } from './ProjectProfileFields'
+ import { RecentlyRemoved } from './projectRemove'
+ import { locale, pickFolderLabel, t } from './i18n'
+-import { PROJECT_DESCRIPTION_MAX } from '@rw/core'
++import { PROJECT_DESCRIPTION_MAX, type ProjectFormats } from '@rw/core'
++import { flash } from './flash'
++import { formatsPatch, ProjectFormatFields } from './madeFormats'
+ import { go, type RegisterDraft } from './router'
+ import { Empty } from './parts/Empty'
+ import { Button, TextButton } from './parts/Button'
+@@ -121,7 +123,7 @@ function GitHubPick({ parent: start, onBack, onClose, onFolder }: { parent?: str
+ }
+ 
+ /**
+- * 새 프로젝트 (명세 171, 2026-12-29 사용자 결정): 폴더와 제목을 정하고(설명은 선택), 나머지를 에이전트와 할지 직접 할지는 만드는 버튼으로 고른다.
++ * 새 프로젝트 (명세 171, 2026-12-29 사용자 결정): 제목과 설명(선택)을 적고, 나머지를 에이전트와 할지 직접 할지는 만드는 버튼으로 고른다. 직접 만들면 세부와 고급 설정으로 넘어간다.
+  * 폴더는 하나다: 비워 두면 제목 이름의 새 폴더(서버가 폴더 · git · workbench/를 만든다), 고르면 그 폴더, GitHub는 ⋯에서 받아 온 폴더.
+  */
+ export function RegisterDialog({ sandbox, all = [], onClose, onRegistered, tutorial, single = tutorial, draft }: {
+@@ -140,8 +142,11 @@ export function RegisterDialog({ sandbox, all = [], onClose, onRegistered, tutor
+   const [title, setTitle] = useState(draft?.title ?? '')
+   /** 하려는 일 (12/29 사용자 「적어도 되고, 안 적고 시작해도 되게」): 적으면 프로젝트 설명이 되고, 에이전트는 이미 적힌 것을 다시 묻지 않는다 */
+   const [about, setAbout] = useState(draft?.goal ?? '')
+-  /** 직접 만들기: 같은 창에 성격 · 분야 칸을 더 보인다. 만들기 전이라 「뒤로」와 취소로 물릴 수 있다 (12/29 사용자 「개설하는 창이 아니라 수정하는 창인데?」) */
+-  const [self, setSelf] = useState(false)
++  /** 넘기며 만든다 (12/29 사용자 「화면에 모든 것은 다 띄우기 보다 넘기면서」): 1 제목 · 설명과 만드는 법, 직접 만들면 2 세부 → 3 고급. 3에서 만들기 전에는 아무것도 생기지 않는다 */
++  const [step, setStep] = useState<1 | 2 | 3>(1)
++  const heading = useRef<HTMLHeadingElement>(null)
++  useEffect(() => { heading.current?.focus() }, [step])
++  const [formats, setFormats] = useState<ProjectFormats>({})
+   const [kind, setKind] = useState<ProjectKind>('research')
+   const [fields, setFields] = useState<string[]>([])
+   const [ins, setIns] = useState<Inspection | null>(null)
+@@ -181,14 +186,20 @@ export function RegisterDialog({ sandbox, all = [], onClose, onRegistered, tutor
+   const make = async (how?: MadeWith) => {
+     setBusy('make'); setError(null)
+     try {
+-      const question = about.trim() || undefined, fresh = ins && !ins.hasWorkbench, profile = self ? { kind, fields } : {}
++      const question = about.trim() || undefined, fresh = ins && !ins.hasWorkbench, profile = step === 3 ? { kind, fields } : {}
+       const item = ins
+         ? await post<{ id: string }>('/api/researches', { path: ins.path, createWorkbench: !!fresh, title: title.trim(), question, ...profile, libraryPreambles: fresh ? libPicked : [], repoPreambles: fresh ? repoPicked : [] })
+         : await newProject({ title: title.trim(), ...(draft?.parent && { parent: draft.parent }), question, ...profile })
++      // 고급 설정의 형식은 만든 뒤 research.yaml에 적는다. 적지 못해도 프로젝트는 만들어졌으니 알리고 연다
++      const outputFormats = step === 3 ? formatsPatch({}, formats) : undefined
++      if (outputFormats) try {
++        const rapi = researchApi(item.id)
++        await rapi.setInfo({ outputFormats }, (await rapi.project()).hash)
++      } catch (e) { flash(t(`프로젝트는 만들었지만 형식을 저장하지 못했습니다: ${messageOf(e)}`, `The project was created, but the formats were not saved: ${messageOf(e)}`)) }
+       onRegistered(item.id, how)
+     } catch (e) { setError(messageOf(e)); setBusy(null) }
+   }
+-  const first: MadeWith | undefined = single || self ? undefined : 'agent'
++  const first: MadeWith | undefined = single ? undefined : 'agent'
+ 
+   if (github) return <GitHubPick parent={draft?.parent} onBack={() => setGithub(false)} onClose={onClose} onFolder={(p) => { setGithub(false); void choose(p) }} />
+   const fromGitHub = { label: t('GitHub에서 받기…', 'Get from GitHub…'), ui: 'GitHub에서 받기', onClick: () => { setError(null); setGithub(true) } }
+@@ -199,18 +210,29 @@ export function RegisterDialog({ sandbox, all = [], onClose, onRegistered, tutor
+       <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
+       {reuse ? <Button primary onClick={() => onRegistered(reuse)}>{t('이 프로젝트로 하기', 'Use this project')}</Button>
+         : single ? <Button primary data-ui="만들기" disabled={!can} onClick={() => void make()}>{making ?? t('만들기', 'Create')}</Button>
+-        : self ? <>
+-          <Button data-ui="직접 만들기에서 뒤로" disabled={!!busy} onClick={() => setSelf(false)}>{t('뒤로', 'Back')}</Button>
+-          <Button primary data-ui="만들기" disabled={!can} onClick={() => void make()}>{making ?? t('만들기', 'Create')}</Button>
++        : step > 1 ? <>
++          <Button data-ui="앞 단계로" disabled={!!busy} onClick={() => setStep(step === 3 ? 2 : 1)}>{t('뒤로', 'Back')}</Button>
++          {step === 2 ? <Button primary data-ui="다음 단계로" onClick={() => setStep(3)}>{t('다음', 'Next')}</Button>
++            : <Button primary data-ui="만들기" disabled={!can} onClick={() => void make()}>{making ?? t('만들기', 'Create')}</Button>}
+         </>
+         : <>
+-          <Button data-ui="직접 만들기" disabled={!can} onClick={() => setSelf(true)}>{t('직접 만들기', 'Set up myself')}</Button>
++          <Button data-ui="직접 만들기" disabled={!can} onClick={() => setStep(2)}>{t('직접 만들기', 'Set up myself')}</Button>
+           <Button primary data-ui="에이전트와 만들기" disabled={!can} onClick={() => void make('agent')}>{making ?? t('에이전트와 만들기', 'Set up with the agent')}</Button>
+         </>}
+     </>}>
+-      {sandbox && <div className="notes err">{t('지금은 ', 'This is ')}<b>{t('개발용 예제 모드', 'sample mode for development')}</b>{t('입니다. 여기서 등록하면 저장소에 workbench/는 실제로 생기지만, 등록 기록은 .sandbox/ 설정에만 남아 실사용 앱에는 나오지 않습니다. 실제 연구는 실사용 모드(주소 :5174)에서 등록하세요.', '. Adding here really creates workbench/ in the repository, but the record stays only in the .sandbox/ settings and does not appear in the real app. Add real projects in the real app (port :5174).')}</div>}
++      {sandbox && step === 1 && <div className="notes err">{t('지금은 ', 'This is ')}<b>{t('개발용 예제 모드', 'sample mode for development')}</b>{t('입니다. 여기서 등록하면 저장소에 workbench/는 실제로 생기지만, 등록 기록은 .sandbox/ 설정에만 남아 실사용 앱에는 나오지 않습니다. 실제 연구는 실사용 모드(주소 :5174)에서 등록하세요.', '. Adding here really creates workbench/ in the repository, but the record stays only in the .sandbox/ settings and does not appear in the real app. Add real projects in the real app (port :5174).')}</div>}
++      {step > 1 && <h3 ref={heading} tabIndex={-1} className="reg-step" data-ui="새 프로젝트 단계">{step === 2 ? t('프로젝트 세부', 'Details') : t('고급 설정', 'Advanced')} <span className="muted">{step}/3</span></h3>}
++      {step === 1 && <>
++      {!reuse && <label className="field" data-ui="새 프로젝트 제목"><span>{t('제목', 'Title')}</span>
++        <input autoFocus value={title} readOnly={!!ins?.hasWorkbench} placeholder={t('예: 조선 후기 대외 무역', 'For example: Trade in the late Joseon period')}
++          title={ins?.hasWorkbench ? t('이 폴더의 workbench/에 적힌 제목입니다. 만든 뒤 프로젝트 정보에서 고칩니다', 'The title written in this folder\'s workbench/. Change it later in Project info') : undefined}
++          onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => enter(e, can, () => void make(first))} />
++      </label>}
++      {!single && !reuse && !ins?.hasWorkbench && <label className="field" data-ui="새 프로젝트 설명"><span>{t('설명 (선택)', 'Description (optional)')}</span>
++        <textarea rows={3} value={about} maxLength={PROJECT_DESCRIPTION_MAX} placeholder={t('이 프로젝트에서 하려는 일. 비워 두면 에이전트가 묻습니다', 'What you want to do in this project. If empty, the agent asks')} onChange={(e) => setAbout(e.target.value)} />
++      </label>}
+       <div className="field" data-ui="프로젝트 폴더">
+-        <span className="reg-fold">{t('폴더', 'Folder')}{!ins && more([fromGitHub])}</span>
++        <span className="reg-fold">{t('폴더', 'Folder')}{!ins && single && more([fromGitHub])}</span>
+         {typed !== null
+           ? <AddRow ui="폴더 경로 적기" label="" error={error ?? undefined}>
+             <input className="mono" autoFocus value={typed} aria-label={t('폴더 경로', 'Folder path')} placeholder="/Users/…/my-project" onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => enter(e, !!typed.trim(), () => void choose(typed.trim()))} />
+@@ -225,6 +247,11 @@ export function RegisterDialog({ sandbox, all = [], onClose, onRegistered, tutor
+               fromGitHub,
+             ])}
+           </LowSetRow></div>
++          : !single ? <span><MoreMenu align="start" ui="폴더 정하기" tip={t('이미 있는 폴더나 GitHub 저장소로 시작할 수 있습니다', 'You can also start from an existing folder or a GitHub repository')} disabled={!!busy}
++            chip={{ label: busy === 'pick' ? t('고르는 중…', 'Choosing…') : t('제목과 같은 이름의 새 폴더', 'New folder named after the title') }} items={[
++              { label: t('이 컴퓨터의 폴더 고르기…', 'Choose a folder on this computer…'), ui: '폴더 고르기', onClick: () => void finder() },
++              fromGitHub,
++            ]} /></span>
+           : <AddRow ui="폴더 고르기" disabled={!!busy} label={busy === 'pick' ? t('고르는 중…', 'Choosing…') : t('폴더 고르기', 'Choose a folder')} hint={draft?.parent
+             ? t(`비워 두면 ${draft.parent}에 제목과 같은 이름으로 새로 만듭니다`, `Leave empty to make a new folder named after the title in ${draft.parent}`)
+             : t('비워 두면 제목과 같은 이름으로 새로 만듭니다', 'Leave empty to make a new one named after the title')} onClick={() => void finder()} />}
+@@ -232,25 +259,17 @@ export function RegisterDialog({ sandbox, all = [], onClose, onRegistered, tutor
+       </div>
+       {ins && !reuse && ins.errors.length > 0 && <div className="notes err"><ul>{ins.errors.map((e) => <li key={e}>{e}</li>)}</ul></div>}
+       {ins && !ins.errors.length && ins.warnings.length > 0 && <div className="notes warn"><ul>{ins.warnings.map((e) => <li key={e}>{e}</li>)}</ul></div>}
+-      {!reuse && <label className="field" data-ui="새 프로젝트 제목"><span>{t('제목', 'Title')}</span>
+-        <input autoFocus value={title} readOnly={!!ins?.hasWorkbench} placeholder={t('예: 조선 후기 대외 무역', 'For example: Trade in the late Joseon period')}
+-          title={ins?.hasWorkbench ? t('이 폴더의 workbench/에 적힌 제목입니다. 만든 뒤 프로젝트 정보에서 고칩니다', 'The title written in this folder\'s workbench/. Change it later in Project info') : undefined}
+-          onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => enter(e, can, () => void make(first))} />
+-      </label>}
+-      {!single && !reuse && !ins?.hasWorkbench && <label className="field" data-ui="새 프로젝트 설명"><span>{t('설명 (선택)', 'Description (optional)')}</span>
+-        <textarea rows={3} value={about} maxLength={PROJECT_DESCRIPTION_MAX} placeholder={self ? t('이 프로젝트에서 하려는 일', 'What you want to do in this project') : t('이 프로젝트에서 하려는 일. 비워 두면 에이전트가 묻습니다', 'What you want to do in this project. If empty, the agent asks')} onChange={(e) => setAbout(e.target.value)} />
+-      </label>}
+-      {self && !single && !reuse && <div className="field" data-ui="새 프로젝트 성격과 분야">
+-        <ProjectProfileFields kind={kind} fields={fields} all={all} onChange={(p) => { if (p.kind) setKind(p.kind); if (p.fields) setFields(p.fields) }} />
+-      </div>}
+-      {ins && !ins.errors.length && !ins.hasWorkbench && library.length + ins.repoPreambles.length > 0 && <details className="reg-tex" data-ui="LaTeX 서식 고르기">
++      </>}
++      {step === 2 && <ProjectProfileFields kind={kind} fields={fields} all={all} onChange={(p) => { if (p.kind) setKind(p.kind); if (p.fields) setFields(p.fields) }} />}
++      {(single || step === 3) && ins && !ins.errors.length && !ins.hasWorkbench && library.length + ins.repoPreambles.length > 0 && <details className="reg-tex" data-ui="LaTeX 서식 고르기">
+         <summary>{t('LaTeX 서식', 'LaTeX templates')} <span className="muted">{libPicked.length + repoPicked.length}</span></summary>
+         <PreamblePicker library={library} repo={ins.repoPreambles.map((f) => ({ file: f, ...(ins.repoPreambleDetails[f] ?? { commands: [], environments: [] }) }))}
+           libPicked={libPicked} repoPicked={repoPicked} onToggleLib={(n) => toggle(libPicked, setLibPicked, n)} onToggleRepo={(f) => toggle(repoPicked, setRepoPicked, f)} />
+       </details>}
++      {step === 3 && <ProjectFormatFields value={formats} onChange={setFormats} />}
+       {error && typed === null && <p className="error-text">{error}</p>}
+       {/* 다시 등록하기 전에 뺀 것을 설정째 되돌릴 수 있게 (12/2) */}
+-      {!ins && !self && <RecentlyRemoved onRestored={(id) => onRegistered(id)} />}
++      {!ins && step === 1 && <RecentlyRemoved onRestored={(id) => onRegistered(id)} />}
+     </Dialog>
+   )
+ }
+diff --git a/apps/web/src/styles/register.css b/apps/web/src/styles/register.css
+index 6835e41c..31f9201b 100644
+--- a/apps/web/src/styles/register.css
++++ b/apps/web/src/styles/register.css
+@@ -4,6 +4,9 @@
+ .field > .add-row.as-row { margin: 0; max-width: none; }
+ .reg-tex > summary { cursor: pointer; font-size: var(--fs-sm); }
+ .reg-tex[open] > summary { margin-bottom: var(--sp-2); }
++.reg-step { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-title); outline: 0; }
++.reg-step .muted { font-weight: var(--fw-normal); font-size: var(--fs-sm); }
++[data-ui="연구 등록 창"] .made-fields { margin-top: var(--sp-2); }
+ .reg-hint { margin: 0; font-size: var(--fs-sm); }
+ .reg-hint code { font-size: var(--fs-xs); }
+ .reg-search { display: flex; align-items: center; gap: var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 0 10px; background: var(--bg); }
+diff --git a/apps/web/src/uiNames.en.json b/apps/web/src/uiNames.en.json
+index 9a3f400f..c401c457 100644
+--- a/apps/web/src/uiNames.en.json
++++ b/apps/web/src/uiNames.en.json
+@@ -1094,7 +1094,6 @@
+   "대화 에이전트 묶음": "Conversation agents",
+   "대화 에이전트": "Conversation agent",
+   "새 프로젝트 설명": "New project description",
+-  "새 프로젝트 성격과 분야": "New project kind and fields",
+   "새 프로젝트 제목": "New project title",
+   "프로젝트 폴더": "Project folder",
+   "폴더 더 보기": "More folder options",
+@@ -1104,7 +1103,10 @@
+   "폴더 비우기": "Clear the folder",
+   "GitHub에서 받기": "Get from GitHub",
+   "직접 만들기": "Set up myself",
+-  "직접 만들기에서 뒤로": "Back from Set up myself",
++  "앞 단계로": "Previous step",
++  "다음 단계로": "Next step",
++  "새 프로젝트 단계": "New project step",
++  "폴더 정하기": "Folder for the new project",
+   "에이전트와 만들기": "Set up with the agent",
+   "만들기": "Create",
+   "LaTeX 서식 고르기": "Choose LaTeX templates",
+diff --git a/docs/about/procedures/register-and-remove.md b/docs/about/procedures/register-and-remove.md
+index 0f3dce9d..10c6dbd1 100644
+--- a/docs/about/procedures/register-and-remove.md
++++ b/docs/about/procedures/register-and-remove.md
+@@ -2,28 +2,28 @@
+ id: register-and-remove
+ title: { ko: 등록과 제거, en: Registering and removing }
+ summary:
+-  ko: 「＋ 프로젝트 등록」은 폴더와 제목을 정하고 에이전트와 만들지 직접 만들지 버튼으로 고르며, 「목록에서 제거」는 이 컴퓨터의 목록에서만 빼고 폴더와 저장소는 둡니다.
+-  en: Register project asks for a folder and a title, and its buttons choose whether to set up with the agent or by hand; Remove from list only takes a project off this computer's list and keeps the folder and repository.
++  ko: 「＋ 프로젝트 등록」은 제목과 설명을 적고 에이전트와 만들지 직접 만들지 버튼으로 고르며, 「목록에서 제거」는 이 컴퓨터의 목록에서만 빼고 폴더와 저장소는 둡니다.
++  en: Register project asks for a title and a description, and its buttons choose whether to set up with the agent or by hand; Remove from list only takes a project off this computer's list and keeps the folder and repository.
+ code: [apps/web/src/RegisterDialog.tsx, apps/web/src/projectRemove.tsx, apps/server/src/githubRepos.ts, apps/server/src/registry.ts, apps/server/src/registrySettings.ts, apps/web/src/api/register.ts, apps/server/src/clone.ts]
+ was: [home/register-and-remove]
+ ---
+ <!-- ko -->
+-- 프로젝트 위젯 머리줄의 ＋(프로젝트 등록, 또는 레일의 ＋)는 **새 프로젝트** 창을 엽니다. 프로젝트가 하나도 없을 때는 위젯 안에 「＋ 프로젝트 등록」 칸이 있습니다(12/28). 창에서는 폴더와 제목을 정하고, 설명은 적어도 되고 비워 두어도 됩니다(12/29).
+-  - **폴더**: 비워 두면 제목과 같은 이름의 폴더를 새로 만들고, git 저장소로 시작한 뒤(나중에 GitHub에 올릴 수 있게) `workbench/`를 만듭니다. 만드는 곳은 앱이 저장소를 두는 폴더(등록한 프로젝트가 가장 많이 든 폴더)입니다. GitHub 계정이 없어도 됩니다.
+-  - 점선 칸 **폴더 고르기**를 누르면 맥의 폴더 고르기 창이 열립니다. 고르면 앱이 바로 확인하고 폴더 이름으로 제목을 채웁니다. 저장소는 옮기지 않고 그 안에 `workbench/`만 만듭니다. 이미 `workbench/`가 있으면 거기 적힌 제목을 씁니다. 폰이거나 고르기 창을 띄우지 못하는 컴퓨터에서는 경로를 적습니다.
+-  - ⋯의 **GitHub에서 받기**는 사용자의 GitHub 저장소 목록을 같은 창에서 엽니다. 고르면 이 컴퓨터로 받아 온 뒤 두 칸으로 돌아옵니다(이미 등록한 것은 「등록됨」). 폴더를 고른 뒤의 ⋯에는 「다른 폴더 고르기」와 「폴더 비우기」도 있습니다.
+-  - 고른 폴더나 라이브러리에 LaTeX 서식 파일이 있으면 접힌 **LaTeX 서식** 칸에서 불러올 것을 고릅니다.
+-  - **에이전트와 만들기**는 프로젝트를 만들고 주 대화를 열어 [인터뷰](#/about/agents/conversation-list)를 시작합니다. 설명을 적었으면 그것은 다시 묻지 않습니다. **직접 만들기**는 같은 창에 성격 · 분야 칸을 더 보이고, **만들기**를 누르면 만든 뒤 첫 화면을 엽니다. 에이전트는 돌지 않습니다.
++- 프로젝트 위젯 머리줄의 ＋(프로젝트 등록, 또는 레일의 ＋)는 **새 프로젝트** 창을 엽니다. 프로젝트가 하나도 없을 때는 위젯 안에 「＋ 프로젝트 등록」 칸이 있습니다(12/28). 처음에는 제목과 설명(선택)을 적고, 에이전트와 만들지 직접 만들지 고릅니다(12/29).
++  - **폴더**: 그대로 두면 제목과 같은 이름의 폴더를 새로 만들고, git 저장소로 시작한 뒤(나중에 GitHub에 올릴 수 있게) `workbench/`를 만듭니다. 만드는 곳은 앱이 저장소를 두는 폴더(등록한 프로젝트가 가장 많이 든 폴더)입니다. GitHub 계정이 없어도 됩니다.
++  - 폴더 줄의 **이 컴퓨터의 폴더 고르기**를 누르면 맥의 폴더 고르기 창이 열립니다. 고르면 앱이 바로 확인하고 폴더 이름으로 제목을 채웁니다. 저장소는 옮기지 않고 그 안에 `workbench/`만 만듭니다. 이미 `workbench/`가 있으면 거기 적힌 제목을 씁니다. 폰이거나 고르기 창을 띄우지 못하는 컴퓨터에서는 경로를 적습니다.
++  - 같은 메뉴의 **GitHub에서 받기**는 사용자의 GitHub 저장소 목록을 같은 창에서 엽니다. 고르면 이 컴퓨터로 받아 온 뒤 첫 화면으로 돌아옵니다(이미 등록한 것은 「등록됨」). 폴더를 고른 뒤의 ⋯에는 「다른 폴더 고르기」와 「폴더 비우기」도 있습니다.
++  - 고른 폴더나 라이브러리에 LaTeX 서식 파일이 있으면 고급 설정의 접힌 **LaTeX 서식** 칸에서 불러올 것을 고릅니다.
++  - **에이전트와 만들기**는 프로젝트를 만들고 주 대화를 열어 [인터뷰](#/about/agents/conversation-list)를 시작합니다. 설명을 적었으면 그것은 다시 묻지 않습니다. **직접 만들기**는 「프로젝트 세부」(성격 · 분야)와 「고급 설정」(에이전트가 만드는 형식)으로 차례로 넘어가고, 거기서 **만들기**를 누르면 만든 뒤 프로젝트의 첫 화면을 엽니다. 에이전트는 돌지 않습니다.
+   - 시작하기의 ② 폴더 고르기(12/2)와 중앙의 프로젝트 제안 카드가 여는 창은 버튼이 「만들기」 하나입니다. 시작하기에서 이미 등록한 폴더를 고르면 「이 프로젝트로 하기」로 그 프로젝트를 씁니다(소개 › 홈 › 시작하기).
+ - GitHub 목록은 계정에서 앱으로 로그인한 GitHub 계정(열쇠는 이 컴퓨터의 보안 저장소에만), 아니면 이 컴퓨터에 이미 있는 gh · 키체인 로그인으로 읽습니다. 목록이 안 보이면 안내 줄의 「계정」에서 「GitHub로 로그인」을 하거나 GitHub 주소를 붙여 넣습니다. 구글 계정은 저장소가 아니라 캘린더 · 드라이브에만 씁니다.
+ - 프로젝트를 목록에서 빼려면 그 프로젝트의 **프로젝트 정보** 맨 아래 **목록에서 제거**를 씁니다(11/9). 이 컴퓨터의 목록에서만 빼고 폴더와 GitHub 저장소는 그대로 둡니다. 알림의 **되돌리기**를 누르면 성격 · 분야 · 색 · 순서까지 그대로 돌아옵니다. 뺀 줄은 이 컴퓨터의 앱 설정(config.yaml `removedResearches`)에 최근 10개까지 남아서(12/2), 알림이 사라지거나 앱을 다시 켠(자동 업데이트 포함) 뒤에도 「＋ 프로젝트 등록」 창 맨 아래 **최근에 목록에서 뺀 프로젝트**에서 **되돌리기**로 같은 설정째 되돌리고 그 프로젝트를 엽니다. 뺀 것이 없으면 이 목록은 보이지 않습니다. 홈 카드보다 덜 눈에 띄는 등록 창 안에 둔 것은, 되돌리기가 필요한 때가 곧 그 폴더를 다시 등록하려는 때이기 때문입니다. 폴더를 찾을 수 없으면 줄에 「폴더 없음」이 붙고, 되돌리기는 까닭을 알리며 줄을 남깁니다(외장 디스크를 다시 꽂으면 됩니다). 같은 폴더를 「프로젝트 등록」으로 다시 등록하면 그 줄은 지워집니다. 연구 저장소의 파일은 바뀌지 않고, 다른 컴퓨터의 목록도 바뀌지 않습니다.
+ <!-- en -->
+-- ＋ (Register project) in the header of the Projects widget, or ＋ on the rail, opens the **New project** dialog. When there are no projects, the widget holds a "＋ Register project" box (12/28). The dialog asks for a folder and a title; the description is optional (12/29).
+-  - **Folder**: left empty, the app makes a new folder named after the title, starts it as a git repository (so it can go to GitHub later) and creates `workbench/`. It goes where the app keeps repositories (the folder that holds most registered projects). No GitHub account is needed.
+-  - The dashed **Choose a folder** box opens the Mac folder dialog. The app checks the folder right away and fills in the title from its name. Nothing is moved; only `workbench/` is created inside. If `workbench/` is already there, the title written in it is used. On a phone, or on a computer that cannot show the folder dialog, the path is typed.
+-  - **Get from GitHub** in ⋯ opens the user's GitHub repositories in the same dialog. Picking one clones it to this computer and returns to the two fields (ones already registered show "Added"). Once a folder is chosen, ⋯ also has "Choose another folder" and "Clear the folder".
+-  - When the chosen folder or the library has LaTeX template files, a folded **LaTeX templates** section picks which to load.
+-  - **Set up with the agent** creates the project, opens its main conversation and starts the [interview](#/about/agents/conversation-list). If a description was written, the interview does not ask for it again. **Set up myself** shows the kind and fields in the same dialog, and **Create** makes the project and opens its first screen. No agent runs.
++- ＋ (Register project) in the header of the Projects widget, or ＋ on the rail, opens the **New project** dialog. When there are no projects, the widget holds a "＋ Register project" box (12/28). It first asks for a title and an optional description, then whether to set up with the agent or by hand (12/29).
++  - **Folder**: left as it is, the app makes a new folder named after the title, starts it as a git repository (so it can go to GitHub later) and creates `workbench/`. It goes where the app keeps repositories (the folder that holds most registered projects). No GitHub account is needed.
++  - **Choose a folder on this computer** in the folder menu opens the Mac folder dialog. The app checks the folder right away and fills in the title from its name. Nothing is moved; only `workbench/` is created inside. If `workbench/` is already there, the title written in it is used. On a phone, or on a computer that cannot show the folder dialog, the path is typed.
++  - **Get from GitHub** in the same menu opens the user's GitHub repositories in the same dialog. Picking one clones it to this computer and returns to the first step (ones already registered show "Added"). Once a folder is chosen, ⋯ also has "Choose another folder" and "Clear the folder".
++  - When the chosen folder or the library has LaTeX template files, a folded **LaTeX templates** section in Advanced picks which to load.
++  - **Set up with the agent** creates the project, opens its main conversation and starts the [interview](#/about/agents/conversation-list). If a description was written, the interview does not ask for it again. **Set up myself** moves on to Details (kind and fields) and Advanced (formats agents make), where **Create** makes the project and opens its first screen. No agent runs.
+   - The dialog opened by Choose a folder in First steps (12/2) and by the central conversation's project card has a single "Create" button. In First steps, picking an already added folder uses that project with "Use this project" (About › Home › First steps).
+ - The GitHub list is read with the GitHub account signed in in the app on the Account page (the key stays only in this computer's secure store), or else with a gh or keychain login already on this computer. If the list does not show, follow "Account" in the hint line and press "Sign in with GitHub", or paste the GitHub address. The Google account is used only for Calendar and Drive, not for repositories.
+ - To take a project off the list, use **Remove from list** at the bottom of that project's **Project info** (11/9). It only takes the project off this computer's list; the folder and GitHub repository stay. **Undo** in the notice brings it back with its kind, fields, color and place. The removed entry stays in this computer's app settings (config.yaml `removedResearches`, the latest 10, 12/2), so even after the notice is gone or the app restarts (an automatic update included), **Undo** under **Recently removed from the list** at the bottom of the New project dialog brings it back with the same settings and opens it. The list does not show when nothing was removed. It sits inside the register dialog, less visible than the Home cards, because the user needs it exactly when they would register that folder again. If the folder cannot be found, the row says "Folder missing", and Undo tells the user why and keeps the row (plug the external disk back in). Registering the same folder again with Register project clears its row. No file in the project repository changes, and the user's other computers' lists do not change.
+diff --git a/scripts/shots/new-project.mjs b/scripts/shots/new-project.mjs
+index 849ec2fa..2a45e87d 100644
+--- a/scripts/shots/new-project.mjs
++++ b/scripts/shots/new-project.mjs
+@@ -6,7 +6,7 @@ import { chromium, request } from 'playwright-core'
+ import { caseBrowser } from './boxed.mjs'
+ 
+ // 새 프로젝트 창 (명세 171, RegisterDialog.tsx): 폴더와 제목만 정하고 만드는 버튼으로 고른다.
+-//   C2: 새 폴더 · 있는 폴더 · GitHub에서 받은 폴더 모두, 「에이전트와 만들기」는 주 대화를 열어 묻고 「직접 만들기」는 같은 창에서 성격 · 분야를 고른 뒤 만들며 에이전트를 돌리지 않는다
++//   C2: 새 폴더 · 있는 폴더 · GitHub에서 받은 폴더 모두, 「에이전트와 만들기」는 주 대화를 열어 묻고 「직접 만들기」는 세부와 고급 설정으로 넘긴 뒤 만들며 에이전트를 돌리지 않는다
+ //   C9: 넓은 화면과 폰, 밝은 화면과 어두운 화면에서 창이 옆으로 넘치지 않는다. 그림은 shots/new-project/
+ // 폴더 고르기 창(Finder)과 GitHub에서 받기(git clone)는 답을 가로챈다. pnpm test:browser (browser-check.mjs)가 돌린다
+ assert(process.argv[2], 'Usage: node scripts/shots/new-project.mjs <loopback-sandbox-url> [output-directory]')
+@@ -38,20 +38,22 @@ const button = (d, ui) => d.locator(`.dialog-foot [data-ui="${ui}"]`)
+ const chats = async (rid) => (await (await api.get(`/api/agent-chats?rid=${encodeURIComponent(rid)}`)).json()).chats
+ const projects = async () => (await (await api.get('/api/researches')).json()).researches
+ 
++const pick = async (page, d, ui) => { await d.locator('[data-ui="폴더 정하기"]').click(); await page.locator(`[data-ui="${ui}"]`).click() }
++
+ /** 세 가지 폴더: 고르는 길과, 이 창이 만들 제목 */
+ const WAYS = {
+   new: async (page, d, title) => { await d.locator('[data-ui="새 프로젝트 제목"] input').fill(title) },
+   folder: async (page, d, title) => {
+     const dir = path.join(root, title); await fs.mkdir(dir); await fs.writeFile(path.join(dir, 'README.md'), '# 자료\n')
+     await page.route('**/api/researches/pick-folder', (r) => r.fulfill({ json: { path: dir } }))
+-    await d.getByText('폴더 고르기', { exact: true }).click()
++    await pick(page, d, '폴더 고르기')
+     await d.locator('[data-ui="고른 폴더"]').waitFor()
+     assert.equal(await d.locator('[data-ui="새 프로젝트 제목"] input').inputValue(), title, 'The title comes from the folder name')
+   },
+   github: async (page, d, title) => {
+     const dir = path.join(root, title); await fs.mkdir(dir)
+     await page.route('**/api/researches/clone', (r) => r.fulfill({ json: { path: dir } }))
+-    await d.locator('[data-ui="폴더 더 보기"]').click()
++    await d.locator('[data-ui="폴더 정하기"]').click()
+     // 목록이 늦게 와도 적던 주소 칸에 커서가 남는다
+     let sent = (_) => {}
+     const typed = new Promise((ok) => { sent = ok })
+@@ -80,9 +82,15 @@ for (const [way, choose] of Object.entries(WAYS)) {
+     if (how === 'self') {
+       // 아직 만들지 않았다: 「뒤로」는 적은 것을 지키고 처음 두 버튼으로 돌아간다
+       assert(!(await projects()).some((r) => r.title === title), 'Nothing is created before Create')
+-      await button(d, '직접 만들기에서 뒤로').click(); await button(d, '직접 만들기').click()
++      await button(d, '앞 단계로').click()
++      assert.equal(await d.locator('[data-ui="새 프로젝트 제목"] input').inputValue(), title)
++      await button(d, '직접 만들기').click()
+       await d.locator('[data-ui="성격 고르기"]').getByText('업무', { exact: true }).click()
+-      if (way === 'new') await page.screenshot({ path: `${out}/self-fields.png` })
++      if (way === 'new') await page.screenshot({ path: `${out}/self-2-details.png` })
++      await button(d, '다음 단계로').click()
++      await d.locator('[data-ui="만드는 형식 고르기"]').first().selectOption({ index: 1 })
++      assert(!(await projects()).some((r) => r.title === title), 'Nothing is created before Create')
++      if (way === 'new') await page.screenshot({ path: `${out}/self-3-advanced.png` })
+       await button(d, '만들기').click()
+     }
+     if (how === 'agent') {
+@@ -98,7 +106,10 @@ for (const [way, choose] of Object.entries(WAYS)) {
+     const rows = await chats(made.id)
+     assert.equal((await fs.readFile(path.join(made.path, 'workbench/research.yaml'), 'utf8')).includes('무역 기록을 표로 정리한다'), way === 'new', 'The description is saved only when written')
+     if (how === 'agent') assert(rows.some((c) => c.main && !c.unopened), 'The main conversation has started')
+-    else { assert(rows.every((c) => c.unopened), 'No agent has run'); assert.equal(made.kind, 'work') }
++    else {
++      assert(rows.every((c) => c.unopened), 'No agent has run'); assert.equal(made.kind, 'work')
++      assert((await fs.readFile(path.join(made.path, 'workbench/research.yaml'), 'utf8')).includes('output-formats'), 'The format is saved')
++    }
+     // 다시 열어도 돌지 않는다
+     if (how === 'self') {
+       if (way === 'new') await page.screenshot({ path: `${out}/self-made.png` })
+@@ -122,18 +133,18 @@ for (const phone of [false, true]) for (const dark of [false, true]) await caseO
+   await d.locator('[data-ui="새 프로젝트 설명"] textarea').waitFor()
+   const dir = path.join(root, `아주 긴 이름의 폴더 자료 모음과 옮겨 적은 글 ${tag}`); await fs.mkdir(dir)
+   await page.route('**/api/researches/pick-folder', (r) => r.fulfill({ json: { path: dir } }))
+-  await d.getByText('폴더 고르기', { exact: true }).click()
++  await pick(page, d, '폴더 고르기')
+   if (phone) { await d.locator('[data-ui="폴더 경로 적기"] input').fill(dir); await fits(d); await d.getByRole('button', { name: '확인' }).click() }
+   await d.locator('[data-ui="고른 폴더"]').waitFor()
+   await fits(d); await page.screenshot({ path: `${out}/${tag}-2-folder.png` })
+   await d.locator('[data-ui="폴더 더 보기"]').click(); await page.locator('[data-ui="GitHub에서 받기"]').click()
+   await d.locator('[data-ui="GitHub 저장소 목록"]').waitFor()
+   await fits(d); await page.screenshot({ path: `${out}/${tag}-3-github.png` })
+-  // 「뒤로」는 고른 폴더와 제목을 지킨다. 「폴더 비우기」는 점선 칸으로 돌아간다
++  // 「뒤로」는 고른 폴더와 제목을 지킨다. 「폴더 비우기」는 새 폴더로 돌아간다
+   await d.getByRole('button', { name: '뒤로' }).click()
+   await d.locator('[data-ui="고른 폴더"]').waitFor()
+   await d.locator('[data-ui="폴더 더 보기"]').click(); await page.locator('[data-ui="폴더 비우기"]').click()
+-  await d.getByText('폴더 고르기', { exact: true }).waitFor()
++  await d.locator('[data-ui="폴더 정하기"]').waitFor()
+   assert.equal(await d.locator('[data-ui="새 프로젝트 제목"] input').inputValue(), '')
+ }, { phone, dark })
+ 
+-- 
+2.43.0
+

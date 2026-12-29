@@ -1,0 +1,104 @@
+From 7b1b060e15a95bee2419528c3274ebe427fbaad1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 10:01:50 +0000
+Subject: [PATCH] Keep the study topic title outside the box
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01B8PfpMvmatqdY8emnpbxuP
+---
+ apps/web/src/Study.tsx        | 13 +++++++++----
+ apps/web/src/styles/study.css |  3 +--
+ 2 files changed, 10 insertions(+), 6 deletions(-)
+
+diff --git a/apps/web/src/Study.tsx b/apps/web/src/Study.tsx
+index 7f05ea60..382554fe 100644
+--- a/apps/web/src/Study.tsx
++++ b/apps/web/src/Study.tsx
+@@ -20,7 +20,6 @@ import { isoDay, projectColor, shareColors } from './format'
+ import { cx } from './parts/cx'
+ import { Card } from './parts/Card'
+ import { Tag } from './parts/Tag'
+-import { WidgetBox } from './parts/WidgetBox'
+ import { SideLabel, SideRow } from './parts/SideRow'
+ 
+ /**
+@@ -242,14 +241,20 @@ function Rows({ ui, name, rows }: { ui: string; name: string; rows: { x: Topic;
+ /** 주제 하나: 공부할 내용과 공부한 내용을 나란히. 책이 여럿인 주제에서만 연다 */
+ function TopicView({ x }: { x: Topic }) {
+   const done = doneOf(x), of = (s: StudyState) => x.parts.filter((q) => q.p.state === s), many = x.books.length > 1
++  const phone = usePhone()
+   return (
+-    <WidgetBox title={x.name} ui="공부 주제" note={x.books.map((b) => b.title).join(' · ')}
+-      actions={<span className="st-prog"><Bar value={x.parts.length ? Math.round((100 * done.length) / x.parts.length) : 0} /><span className="st-n">{countOf(x)}</span></span>}>
++    <section className="st-sec" data-ui="공부 주제">
++      {/* 화면의 제목은 틀 밖에 둔다 (12/29 사용자: 「페이지의 제목에 해당하는 것은 위젯안에 두지마」). 폰은 상단바가 제목이다 */}
++      {!phone && <h2 className="st-h st-book-h">{x.name}</h2>}
++      <div className="st-meta">
++        <span>{x.books.map((b) => b.title).join(' · ')}</span>
++        <Bar value={x.parts.length ? Math.round((100 * done.length) / x.parts.length) : 0} /><span>{countOf(x)}</span>
++      </div>
+       <div className="st-board">
+         <Column ui="공부할 내용" name={t('공부할 내용', 'To study')} parts={[...of('읽는 중'), ...of('아직')]} many={many} empty={t('모두 공부했습니다.', 'All studied.')} />
+         <Column ui="공부한 내용" name={t('공부한 내용', 'Studied')} parts={done} many={many} empty={t('아직 없습니다.', 'None yet.')} />
+       </div>
+-    </WidgetBox>)
++    </section>)
+ }
+ 
+ const BOARD = 6
+diff --git a/apps/web/src/styles/study.css b/apps/web/src/styles/study.css
+index ab5cb4d6..b1b69526 100644
+--- a/apps/web/src/styles/study.css
++++ b/apps/web/src/styles/study.css
+@@ -131,8 +131,7 @@ input.st-new-note { width: 160px; font-size: var(--fs-xs); }
+ .st-week .on i { border-color: transparent; background: var(--text-2); }
+ 
+ /* 주제 하나: 공부할 내용 | 공부한 내용 */
+-.st-prog { display: flex; align-items: center; gap: var(--sp-2); padding-right: var(--sp-2); font-size: var(--fs-sm); }
+-.st-board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
++.st-board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r-lg); }
+ .st-col { display: flex; flex-direction: column; min-width: 0; padding: var(--sp-3) var(--sp-2); font-size: var(--fs-sm); }
+ .st-col + .st-col { border-left: 1px solid var(--line); }
+ .st-col > :is(.st-cap, .st-none) { align-self: flex-start; margin: 0 var(--sp-2) var(--sp-1); font-weight: var(--fw-normal); }
+-- 
+2.43.0
+
+From 0336ff2114afd35c97b8026af0f1da6f91b7898e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 12:50:05 +0000
+Subject: [PATCH] Name the first study sidebar row Study
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01B8PfpMvmatqdY8emnpbxuP
+---
+ apps/web/src/Study.tsx | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/apps/web/src/Study.tsx b/apps/web/src/Study.tsx
+index 382554fe..b9f8816c 100644
+--- a/apps/web/src/Study.tsx
++++ b/apps/web/src/Study.tsx
+@@ -53,7 +53,7 @@ function Bar({ value }: { value: number }) {
+   return <span className="st-bar" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></span>
+ }
+ 
+-/** 공부의 왼쪽 사이드바 (12/29): 맨 위 공부 현황 줄, 그 아래 주제마다 책 · 강의. 주제를 적지 않은 책은 맨 아래 */
++/** 공부의 왼쪽 사이드바 (12/29): 맨 위 「공부」 줄, 그 아래 주제마다 책 · 강의. 주제를 적지 않은 책은 맨 아래이고, 주제가 하나도 없으면 「목록」으로 묶는다 (12/29 사용자 「공부로 두고 목록을 아래에 두자」) */
+ export function StudySide({ book, topic }: { book?: string; topic?: string }) {
+   const { books } = useStudyBooks()
+   const subjects = subjectsOf(books), loose = (books ?? []).filter((b) => !b.subject)
+@@ -62,9 +62,9 @@ export function StudySide({ book, topic }: { book?: string; topic?: string }) {
+     <div className="cn-side" data-ui="공부 목록">
+       <SideTabs label={t('공부', 'Study')}>
+       <div className="side-quick" data-ui="빠른 이동">
+-        <SideRow on={!book && !topic} icon={Icon.study} label={t('공부 현황', 'Study overview')} data-ui="공부 줄" onClick={() => go({ page: 'study' })} />
++        <SideRow on={!book && !topic} icon={Icon.study} label={t('공부', 'Study')} data-ui="공부 줄" onClick={() => go({ page: 'study' })} />
+         {subjects.map((s) => <Fragment key={s}><SideLabel>{s}</SideLabel>{books!.filter((b) => b.subject === s).map(row)}</Fragment>)}
+-        {loose.length > 0 && <>{subjects.length > 0 && <SideLabel>{t('주제 없음', 'No topic')}</SideLabel>}{loose.map(row)}</>}
++        {loose.length > 0 && <><SideLabel>{subjects.length ? t('주제 없음', 'No topic') : t('목록', 'List')}</SideLabel>{loose.map(row)}</>}
+       </div>
+       </SideTabs>
+     </div>
+-- 
+2.43.0
+

@@ -1,0 +1,121 @@
+From 905489952f0e69704d4fa07a6350f817f70c7c06 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 10:00:46 +0000
+Subject: [PATCH] Show a logo with each save location name
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01B8PfpMvmatqdY8emnpbxuP
+---
+ apps/web/src/LibraryPlaces.tsx   | 21 +++++++++++----------
+ apps/web/src/placeLogos.tsx      | 20 ++++++++++++++++++++
+ apps/web/src/styles/settings.css |  5 +++++
+ 3 files changed, 36 insertions(+), 10 deletions(-)
+ create mode 100644 apps/web/src/placeLogos.tsx
+
+diff --git a/apps/web/src/LibraryPlaces.tsx b/apps/web/src/LibraryPlaces.tsx
+index c839fcaf..885b62f5 100644
+--- a/apps/web/src/LibraryPlaces.tsx
++++ b/apps/web/src/LibraryPlaces.tsx
+@@ -12,6 +12,7 @@ import { Dialog } from './parts/Dialog'
+ import { MoreMenu, type MoreItem } from './parts/MoreMenu'
+ import { SecHead } from './parts/PageHead'
+ import { SetRow } from './parts/SetRow'
++import { PlaceIcon, PlaceName } from './placeLogos'
+ import { qk } from './queries'
+ import { go } from './router'
+ 
+@@ -56,10 +57,10 @@ export function LibraryPlaces({ onSaved, onChanged }: { onSaved(message: string)
+       <div className="set-rows">
+         <SetRow ui="노트와 기록 저장 위치" name={t('노트와 기록', 'Notes and records')} desc={v?.text.at === 'here' ? t('개념노트, 기록, 참고문헌, 작은 그림. 다른 컴퓨터로 가지 않습니다.', 'Concept notes, records, references and small figures. They do not reach your other computers.') : t('개념노트, 기록, 참고문헌, 작은 그림', 'Concept notes, records, references and small figures')}>
+           {v && (v.text.at === 'folder' ? <span className="muted">{t('동기화 폴더', 'Sync folder')}</span>
+-            : <MoreMenu pop ui="노트와 기록 저장 위치 고르기" menuUi="노트와 기록 저장 위치 목록" tip={t('노트와 기록 저장 위치', 'Where notes and records are saved')} disabled={busy} chip={{ label: textLabel(v.text) }} items={textItems(v.text, choose)} />)}
++            : <MoreMenu pop ui="노트와 기록 저장 위치 고르기" menuUi="노트와 기록 저장 위치 목록" tip={t('노트와 기록 저장 위치', 'Where notes and records are saved')} disabled={busy} chip={{ label: <PlaceName of={v.text.at === 'here' ? 'here' : 'GitHub'}>{textLabel(v.text)}</PlaceName> }} items={textItems(v.text, choose)} />)}
+         </SetRow>
+         <SetRow ui="논문 PDF 저장 위치" name={t('논문 PDF', 'Paper PDFs')} desc={v?.files.at === 'gone' ? <span className="error-text">{t('고른 폴더를 지금 열 수 없습니다. 클라우드 앱이 켜져 있는지 보세요.', 'The chosen folder cannot be opened now. Check that the cloud app is running.')}</span> : t('용량이 커서 클라우드에 두면 좋습니다.', 'They are large, so a cloud suits them.')}>
+-          {v && <MoreMenu pop ui="논문 PDF 저장 위치 고르기" menuUi="논문 PDF 저장 위치 목록" tip={t('논문 PDF 저장 위치', 'Where paper PDFs are saved')} title={t('이 컴퓨터에 연결된 곳', 'Connected to this computer')} disabled={busy} chip={{ label: filesLabel(v.files) }} items={fileItems(v.files, choose)}
++          {v && <MoreMenu pop ui="논문 PDF 저장 위치 고르기" menuUi="논문 PDF 저장 위치 목록" tip={t('논문 PDF 저장 위치', 'Where paper PDFs are saved')} title={t('이 컴퓨터에 연결된 곳', 'Connected to this computer')} disabled={busy} chip={{ label: v.files.at === 'gone' ? filesLabel(v.files) : <PlaceName of={v.files.clouds.find((c) => c.id === v.files.at)?.name ?? 'here'}>{filesLabel(v.files)}</PlaceName> }} items={fileItems(v.files, choose)}
+             foot={[
+               { label: t('클라우드 추가', 'Add cloud'), ui: '클라우드 추가', icon: Icon.plus, onClick: () => setOpen('add') },
+               { label: t('폴더 설정', 'Folder settings'), ui: '논문 PDF 폴더', icon: Icon.settings, onClick: () => setOpen('set') },
+@@ -81,10 +82,10 @@ const textLabel = (x: Places['text']) => x.at === 'here' ? HERE_ONLY() : x.accou
+ function textItems(x: Places['text'], choose: (b: SetLibraryPlacesBody, m: string) => Promise<void>): MoreItem[] {
+   const radio = { group: t('노트와 기록 저장 위치', 'Where notes and records are saved') }
+   const github: MoreItem = x.canGithub
+-    ? { label: 'GitHub', desc: x.account ?? undefined, radio, checked: x.at === 'github', onClick: () => { if (x.at !== 'github') void choose({ text: 'github' }, t('이제 노트와 기록을 GitHub에 맞춥니다', 'Notes and records are now kept in step with GitHub')) } }
+-    : x.signedIn ? { label: 'GitHub', desc: t('라이브러리에 이어진 GitHub 저장소가 없습니다', 'No GitHub repository is linked to the library'), disabled: true, onClick: () => undefined }
+-      : { label: t('GitHub 연결…', 'Connect GitHub…'), ui: 'GitHub 연결', onClick: () => go({ page: 'account' }) }
+-  const here: MoreItem = { label: HERE_ONLY(), radio, checked: x.at === 'here', onClick: () => { if (x.at !== 'here') void choose({ text: 'here' }, t('노트와 기록을 이 컴퓨터에만 저장합니다. GitHub에 있는 것은 그대로 있습니다', 'Notes and records now stay on this computer. What is on GitHub stays there')) } }
++    ? { label: 'GitHub', lead: <PlaceIcon of="GitHub" />, desc: x.account ?? undefined, radio, checked: x.at === 'github', onClick: () => { if (x.at !== 'github') void choose({ text: 'github' }, t('이제 노트와 기록을 GitHub에 맞춥니다', 'Notes and records are now kept in step with GitHub')) } }
++    : x.signedIn ? { label: 'GitHub', lead: <PlaceIcon of="GitHub" />, desc: t('라이브러리에 이어진 GitHub 저장소가 없습니다', 'No GitHub repository is linked to the library'), disabled: true, onClick: () => undefined }
++      : { label: t('GitHub 연결…', 'Connect GitHub…'), lead: <PlaceIcon of="GitHub" />, ui: 'GitHub 연결', onClick: () => go({ page: 'account' }) }
++  const here: MoreItem = { label: HERE_ONLY(), lead: <PlaceIcon of="here" />, radio, checked: x.at === 'here', onClick: () => { if (x.at !== 'here') void choose({ text: 'here' }, t('노트와 기록을 이 컴퓨터에만 저장합니다. GitHub에 있는 것은 그대로 있습니다', 'Notes and records now stay on this computer. What is on GitHub stays there')) } }
+   return [github, here]
+ }
+ 
+@@ -98,8 +99,8 @@ function fileItems(f: Places['files'], choose: (b: SetLibraryPlacesBody, m: stri
+   const radio = { group: t('논문 PDF 저장 위치', 'Where paper PDFs are saved') }
+   const pick = (id: string, name: string) => () => { if (f.at !== id) void choose({ files: id }, t(`새 PDF를 ${name}에 저장합니다. 있던 PDF는 그 자리에 있습니다`, `New PDFs go to ${name}. Existing PDFs stay where they are`)) }
+   return [
+-    ...f.clouds.map((c): MoreItem => ({ id: c.id, label: c.name, desc: c.account, tip: c.id, radio, checked: f.at === c.id, onClick: pick(c.id, cloudLabel(c)) })),
+-    { id: 'here', label: t(HERE.ko, HERE.En), desc: f.onGithub ? t('GitHub로도 맞춤', 'Also synced with GitHub') : undefined, radio, checked: f.at === 'here', onClick: pick('here', t(HERE.ko, HERE.en)) },
++    ...f.clouds.map((c): MoreItem => ({ id: c.id, label: c.name, lead: <PlaceIcon of={c.name} />, desc: c.account, tip: c.id, radio, checked: f.at === c.id, onClick: pick(c.id, cloudLabel(c)) })),
++    { id: 'here', label: t(HERE.ko, HERE.En), lead: <PlaceIcon of="here" />, desc: f.onGithub ? t('GitHub로도 맞춤', 'Also synced with GitHub') : undefined, radio, checked: f.at === 'here', onClick: pick('here', t(HERE.ko, HERE.en)) },
+   ]
+ }
+ 
+@@ -124,11 +125,11 @@ function AddCloud({ clouds, onClose, onPicked }: { clouds: CloudPlace[]; onClose
+       <div className="set-rows">
+         {SERVICES.map((s) => {
+           const on = clouds.some((c) => c.name === s.name), url = on ? s.more : s.get
+-          return <SetRow key={s.name} ui="클라우드 줄" item={s.name} name={s.name}>
++          return <SetRow key={s.name} ui="클라우드 줄" item={s.name} name={<PlaceName of={s.name}>{s.name}</PlaceName>}>
+             {url ? <Button href={url} target="_blank" rel="noreferrer">{on ? t('계정 추가', 'Add account') : s.name === 'iCloud Drive' ? t('켜는 법', 'How to turn on') : t('앱 받기', 'Get app')}</Button> : <span className="muted">{t('연결됨', 'Connected')}</span>}
+           </SetRow>
+         })}
+-        <SetRow ui="다른 폴더" name={t('다른 폴더', 'Other folder')} desc={t('연구실 저장 장치나 다른 클라우드의 폴더', 'A folder on lab storage or in another cloud')}>
++        <SetRow ui="다른 폴더" name={<PlaceName of="folder">{t('다른 폴더', 'Other folder')}</PlaceName>} desc={t('연구실 저장 장치나 다른 클라우드의 폴더', 'A folder on lab storage or in another cloud')}>
+           <Button disabled={picking} onClick={() => void other()}>{picking ? t('고르는 중…', 'Choosing…') : t('고르기', 'Choose')}</Button>
+         </SetRow>
+       </div>
+diff --git a/apps/web/src/placeLogos.tsx b/apps/web/src/placeLogos.tsx
+new file mode 100644
+index 00000000..225e8bb8
+--- /dev/null
++++ b/apps/web/src/placeLogos.tsx
+@@ -0,0 +1,20 @@
++// 저장 위치의 아이콘 + 이름 (12/29 사용자 "각각 아이콘 + 이름의 규칙을 준수해줘"): 서비스는 회사 로고, 컴퓨터와 폴더는 앱의 선 아이콘. 색은 글자색 하나
++// 모양은 simple-icons 15.0.0 (CC0)의 github · icloud · googledrive · dropbox와 11.0.0의 microsoftonedrive(그 뒤 판에서 빠짐)
++import type { ReactNode } from 'react'
++import { Icon } from './icons'
++
++const PATHS: Record<string, string> = {
++  'GitHub': 'M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12',
++  'iCloud Drive': 'M13.762 4.29a6.51 6.51 0 0 0-5.669 3.332 3.571 3.571 0 0 0-1.558-.36 3.571 3.571 0 0 0-3.516 3A4.918 4.918 0 0 0 0 14.796a4.918 4.918 0 0 0 4.92 4.914 4.93 4.93 0 0 0 .617-.045h14.42c2.305-.272 4.041-2.258 4.043-4.589v-.009a4.594 4.594 0 0 0-3.727-4.508 6.51 6.51 0 0 0-6.511-6.27z',
++  'Google Drive': 'M12.01 1.485c-2.082 0-3.754.02-3.743.047.01.02 1.708 3.001 3.774 6.62l3.76 6.574h3.76c2.081 0 3.753-.02 3.742-.047-.005-.02-1.708-3.001-3.775-6.62l-3.76-6.574zm-4.76 1.73a789.828 789.861 0 0 0-3.63 6.319L0 15.868l1.89 3.298 1.885 3.297 3.62-6.335 3.618-6.33-1.88-3.287C8.1 4.704 7.255 3.22 7.25 3.214zm2.259 12.653-.203.348c-.114.198-.96 1.672-1.88 3.287a423.93 423.948 0 0 1-1.698 2.97c-.01.026 3.24.042 7.222.042h7.244l1.796-3.157c.992-1.734 1.85-3.23 1.906-3.323l.104-.167h-7.249z',
++  'Dropbox': 'M6 1.807L0 5.629l6 3.822 6.001-3.822L6 1.807zM18 1.807l-6 3.822 6 3.822 6-3.822-6-3.822zM0 13.274l6 3.822 6.001-3.822L6 9.452l-6 3.822zM18 9.452l-6 3.822 6 3.822 6-3.822-6-3.822zM6 18.371l6.001 3.822 6-3.822-6-3.822L6 18.371z',
++  'OneDrive': 'M19.453 9.95q.961.058 1.787.468.826.41 1.442 1.066.615.657.966 1.512.352.856.352 1.816 0 1.008-.387 1.893-.386.885-1.049 1.547-.662.662-1.546 1.049-.885.387-1.893.387H6q-1.242 0-2.332-.475-1.09-.475-1.904-1.29-.815-.814-1.29-1.903Q0 14.93 0 13.688q0-.985.31-1.887.311-.903.862-1.658.55-.756 1.324-1.325.774-.568 1.711-.861.434-.129.85-.187.416-.06.861-.082h.012q.515-.786 1.207-1.413.691-.627 1.5-1.066.808-.44 1.705-.668.896-.229 1.845-.229 1.278 0 2.456.417 1.177.416 2.144 1.16.967.744 1.658 1.78.692 1.038 1.008 2.28zm-7.265-4.137q-1.325 0-2.52.544-1.195.545-2.04 1.565.446.117.85.299.405.181.792.416l4.78 2.86 2.731-1.15q.27-.117.545-.204.276-.088.58-.147-.293-.937-.855-1.705-.563-.768-1.319-1.318-.755-.551-1.658-.856-.902-.304-1.886-.304zM2.414 16.395l9.914-4.184-3.832-2.297q-.586-.351-1.23-.539-.645-.188-1.325-.188-.914 0-1.722.364-.809.363-1.412.978-.604.616-.955 1.436-.352.82-.352 1.723 0 .703.234 1.423.235.721.68 1.284zm16.711 1.793q.563 0 1.078-.176.516-.176.961-.516l-7.23-4.324-10.301 4.336q.527.328 1.13.504.604.175 1.237.175zm3.012-1.852q.363-.727.363-1.523 0-.774-.293-1.407t-.791-1.072q-.498-.44-1.166-.68-.668-.24-1.406-.24-.422 0-.838.1t-.815.252q-.398.152-.785.334-.386.181-.761.345Z',
++}
++
++/** 서비스 이름, 'here'(이 컴퓨터) 또는 'folder'. 로고가 없는 클라우드는 구름 */
++export function PlaceIcon({ of }: { of: string }) {
++  const path = PATHS[of]
++  return <span className="place-ico" aria-hidden>{path ? <svg className="is-logo" viewBox="0 0 24 24"><path d={path} /></svg> : of === 'here' ? Icon.server : of === 'folder' ? Icon.folder : Icon.cloud}</span>
++}
++
++export const PlaceName = ({ of, children }: { of: string; children: ReactNode }) => <span className="place-name"><PlaceIcon of={of} />{children}</span>
+diff --git a/apps/web/src/styles/settings.css b/apps/web/src/styles/settings.css
+index 48476b65..616d083c 100644
+--- a/apps/web/src/styles/settings.css
++++ b/apps/web/src/styles/settings.css
+@@ -139,3 +139,8 @@
+ .parts-sample-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+ .parts-sample-text { margin: 0; font-size: var(--fs-md); }
+ .parts-sample .empty { padding: 0; }
++/* 저장 위치의 아이콘 + 이름 (placeLogos.tsx) */
++.place-name { display: inline-flex; align-items: center; gap: var(--sp-2); }
++.place-ico { flex: none; display: inline-flex; color: var(--text-2); }
++.place-ico svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
++.place-ico svg.is-logo { fill: currentColor; stroke: none; }
+-- 
+2.43.0
+

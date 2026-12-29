@@ -1,0 +1,128 @@
+From bba0e78c3ed1d9b142f65c69703c9f1763639082 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Tue, 29 Dec 2026 10:08:55 +0000
+Subject: [PATCH] Keep the project title outside the widgets
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01B8PfpMvmatqdY8emnpbxuP
+---
+ .agents/design/design-system.md  | 2 +-
+ apps/web/src/OverviewPage.tsx    | 8 ++++++--
+ apps/web/src/parts/WidgetBox.tsx | 7 ++-----
+ apps/web/src/styles/overview.css | 2 ++
+ apps/web/src/uiNames.en.json     | 1 +
+ 5 files changed, 12 insertions(+), 8 deletions(-)
+
+diff --git a/.agents/design/design-system.md b/.agents/design/design-system.md
+index 0c8370d2..719da36e 100644
+--- a/.agents/design/design-system.md
++++ b/.agents/design/design-system.md
+@@ -201,7 +201,7 @@
+ | 프로젝트 수정 창 | `.topic-dialog.project-dialog` (`ProjectEditDialog.tsx`, 공용 틀 `CardEditDialog.tsx`) | 첫 화면과 프로젝트 정보의 연필로 연다. 머리에 프로젝트 색 막대 · "프로젝트 수정" · 위치. 왼쪽 이름(80자) · 설명(200자) · 성격 · 분야 · 진행 상태(아래 "레일에 보이기" 체크, 진행이면 켜진 채 흐림) · 시작일 · 카드 그림 고르기, 오른쪽 맨 위 홈 프로젝트 카드 미리보기와 맨 아래 「취소」 · 「저장」(단축키 Esc · ⌘↵는 버튼 글자가 아니라 툴팁, 11/29). 그림은 이름과 ×로 보이고 공통 카드 그림 고르기로 바꾼다. 미리보기는 바로 바뀌며 저장할 때 해시를 확인한다. 글자 수가 넘으면 자르지 않고 저장을 막는다. 아랫부분은 왼쪽 칸(성격 · 분야 · 진행 상태)과 오른쪽 모양 칸(카드 그림 · 색 · 시작일)이 같은 세 줄을 나눠 써서(subgrid) 분야 태그가 여러 줄로 접혀도 줄마다 위가 맞는다. 주제 수정 창도 같다(두 줄) |
+ | 카드 그림 고르기 | `.cip-dialog`, `.cip-field` (`CardImagePicker.tsx`) | 주제·프로젝트 수정 창이 함께 쓴다. 같은 색 막대·머리 모양의 작은 창을 맨 위 층에 띄우고, 부모 화면이 숨으면 찾는 글·초안을 보존한 채 숨는다. 그림 라이브러리 \| 이 컴퓨터를 고른다. 라이브러리는 찾기 칸이 먼저, 현재 프로젝트·공용 그림을 최근 6개와 더 보기로 보인다. 이 컴퓨터는 파일 고르기·끌어다 놓기로 프로젝트 그림 라이브러리에 넣는다(SVG·PNG·JPG·PDF). PDF는 라이브러리와 같은 첫 쪽 미리보기. 선택은 초안만 바꾸고 ×는 그림 빼기이며, 올린 그림은 수정을 취소해도 라이브러리에 남는다 |
+ | 주제 화면 | `.page-body.topic-screen` (`Topics.tsx`, `styles/topic-screen.css`) | 작업 패널 없는 단일 열. 문서 최대 폭은 카드 네 장 + 간격 + 좌우 여백(2절 토큰 계산식). 좁은 창에서는 가용 폭만 쓰고 카드가 줄바꿈한다. 노트 만들기는 맨 앞이며 해결·폐기 묶음도 같은 카드 격자를 쓴다. 주제 화면의 맨 앞 칸은 `.kc-new-split`으로 둘로 나눈다(위 2/3 "＋ 노트 만들기", 아래 1/3 "노트 지정하기", 사이 점선) |
+-| 프로젝트 첫 화면 | `.now-box` · `.ov-widget` · `.ov-intro` (`OverviewPage.tsx` · `OverviewWidgets.tsx`) | 위젯은 모두 아래 「위젯 틀」을 쓴다(12/28 사용자 결정). 소개는 프로젝트 이름이 제목이고 연필이 오른쪽 끝. 목록 위젯(`NowPanel`)은 제목이 그 목록의 화면을 열고, 묶음이 둘 이상이면 제목 옆 알약 하나(`MoreMenu`의 `chip`)로 고른다. 사용자 차례의 합은 주황 `.rail-count` 하나, 없으면 옅은 수. 전체는 사용자 차례부터 묶음 순서로 섞고 줄 오른쪽 끝에 묶음 `.tag`(에이전트 고침은 "고침". 멈춤 줄은 주황 점이 같은 말이라 태그 없이 점만 두고 「멈춤」은 점의 툴팁, 11/29). 줄은 `NowRow`(표시 · 제목 한 줄 · 설명 한 줄 · 오른쪽 마감이나 다시 열기, 넘치면 …, 전체는 툴팁). 주제 · 노트는 오른쪽이 「n개 더 보기」 → ⇅ → ＋ |
++| 프로젝트 첫 화면 | `.now-box` · `.ov-widget` · `.ov-intro` (`OverviewPage.tsx` · `OverviewWidgets.tsx`) | 위젯은 모두 아래 「위젯 틀」을 쓴다(12/28 사용자 결정). 프로젝트 이름은 화면 제목이라 위젯 밖 맨 위에 두고 연필이 그 오른쪽 끝이다(`.ov-title`). 첫 위젯의 제목은 「소개」다. 폰은 상단바가 제목이라 연필만 「소개」 머리줄에 둔다(12/29 사용자 결정). 목록 위젯(`NowPanel`)은 제목이 그 목록의 화면을 열고, 묶음이 둘 이상이면 제목 옆 알약 하나(`MoreMenu`의 `chip`)로 고른다. 사용자 차례의 합은 주황 `.rail-count` 하나, 없으면 옅은 수. 전체는 사용자 차례부터 묶음 순서로 섞고 줄 오른쪽 끝에 묶음 `.tag`(에이전트 고침은 "고침". 멈춤 줄은 주황 점이 같은 말이라 태그 없이 점만 두고 「멈춤」은 점의 툴팁, 11/29). 줄은 `NowRow`(표시 · 제목 한 줄 · 설명 한 줄 · 오른쪽 마감이나 다시 열기, 넘치면 …, 전체는 툴팁). 주제 · 노트는 오른쪽이 「n개 더 보기」 → ⇅ → ＋ |
+ | 위젯 틀 | `.wg-box` · `.wg-head` · `.wg-foot` (`parts/WidgetBox.tsx`, `styles/parts/widget-grid.css`) | 홈 · 프로젝트 · 라이브러리 첫 화면의 위젯(라이브러리는 12/29)과 프로젝트 에이전트 화면의 두 목록은 모두 이 틀을 쓴다(12/28 사용자 결정). 위젯은 내용 높이만 쓰고, 배치에서 정한 높이는 최대 높이다(12/29 사용자 결정). 1px 틀 `--r-lg` 하나, 머리줄 `--head-h`. 왼쪽 제목(`--fs-md` · `--fw-title`, 넓은 화면이 있으면 「›」로 연다) · 옅은 글 · 고르기, 오른쪽은 늘 「n개 더 보기」 → 넘기기 · 필터 → ＋ → ⋯. 글의 왼쪽 끝은 제목과 같고(`--sp-4`), 줄 사이 선은 틀 끝까지, 안쪽 표 · 목록은 제 틀이 없다. 기호 뜻은 맨 아래 한 줄. 폭 351px까지는 고르기 · 넘기기가 있는 머리줄이 두 줄이 된다. |
+ | 홈 프로젝트 목록 | `.hp-row` (`HomeProjectCard.tsx`, `styles/home.css`) | 홈 기본 보기. 머리줄: 진행 상태 알약 `.pop-chip`(고른 상태와 수) · 성격 필터 단추(고르면 켜짐) · ＋ 등록 · ⋯ 목록 \| 카드(기억). 줄: 이니셜 아이콘(확인 필요의 수 `.rail-count`)과 이름 · "성격 · 설명" · 분야 한 줄 · 「받지 못함」 · 최근 작업 · ⋯(진행 상태 바꾸기). 표 머리와 기호 뜻은 없다 |
+ | 프로젝트 카드 | `.kcard.pv-left.pcard` (`HomePage.tsx`, 카드 틀) | 홈 카드 보기. 왼쪽 미리보기 칸에 프로젝트 색 영역 `.pcard-band`(`--pc`를 `--tc-mix`만큼 섞은 색, 가운데 프로젝트 그림, 없으면 색만, 머리 글자 없음) · 상단줄 [확인 필요의 수 `.rail-count`] 이름 [성격 네모 태그 `.tag.line`] … ⋯(진행 상태 바꾸기) · 본문줄 한 줄 설명과 분야 알약(`.tag.label`) 한 줄(`TagLine`) · 하단줄 최근 시각(또는 변경사항 n) · 진행 상태 · 「받지 못함」. 색 영역(목록은 이니셜 아이콘)을 잡아 끌어 순서를 바꾼다(⋮⋮ 없음) |
+diff --git a/apps/web/src/OverviewPage.tsx b/apps/web/src/OverviewPage.tsx
+index 5642f547..ebee82b8 100644
+--- a/apps/web/src/OverviewPage.tsx
++++ b/apps/web/src/OverviewPage.tsx
+@@ -17,6 +17,7 @@ import { recordWrites } from './useRecordActions'
+ import { MemoText } from './memo'
+ import { ProjectIntroFolded } from './ProjectIntro'
+ import { openTodoPlace, todoPlace } from './todoItems'
++import { usePhone } from './phoneLayout'
+ import { go } from './router'
+ import { chooseRecordFilter, focusTodo, todoKey } from './workRecords'
+ import { reviewStatusLabel } from './reviewStatus'
+@@ -90,6 +91,7 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName,
+   const project = useProjectInfo(rid).data ?? null
+   const [error, setError] = useState<string | null>(null)
+   const [editing, setEditing] = useState(false)
++  const phone = usePhone()
+   const pluginWidgets = usePluginHomeWidgets()
+ 
+   useEffect(() => {
+@@ -174,11 +176,11 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName,
+     }),
+   }
+ 
++  const edit = listed && <IconButton className="tip-end" data-ui="프로젝트 고치기" data-tip={t('프로젝트 수정', 'Edit project')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>
+   // 위젯 (12/5 시안 「격자 위젯 홈」): 목록 · 크기 · 기본 자리는 projectLayout.ts. at이 없는 위젯은 「+ 위젯」에서 더한다
+   const defs = projectDefs({
+     intro: () => (
+-      <WidgetBox ui="연구 내용" h1 title={research.title} onOpen={openInfo} openTip={`${research.title}\n${t('프로젝트 정보 보기', 'View project info')}`}
+-        actions={listed && <IconButton className="tip-end" data-ui="프로젝트 고치기" data-tip={t('프로젝트 수정', 'Edit project')} aria-label={t('프로젝트 수정', 'Edit project')} onClick={() => setEditing(true)}>{Icon.pencil}</IconButton>}>
++      <WidgetBox ui="연구 내용" title={t('소개', 'About')} onOpen={openInfo} openTip={t('프로젝트 정보 보기', 'View project info')} actions={phone && edit}>
+         <div className="main-notes ov-intro">
+           {/* 설명에는 노트 링크가 있어 프로젝트 정보로는 제목으로만 간다 (12/23) */}
+           <div className="landing-desc" data-ui="연구 목표">
+@@ -214,6 +216,8 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName,
+       <section className="pane" data-ui="본문">
+         <div className="scroll">
+           <div className="page-body landing">
++            {/* 화면의 제목은 위젯 밖에 둔다 (12/29 사용자: 「페이지의 제목에 해당하는 것은 위젯안에 두지마」). 폰은 상단바가 제목이라 연필만 소개 위젯에 둔다 */}
++            {!phone && <div className="ov-title" data-ui="프로젝트 제목"><h1>{research.title}</h1>{edit}</div>}
+             <WorkbenchUpload rapi={rapi} />
+             <WidgetGrid defs={defs} layout={layout} known={knownOf('project', layoutKnown)} onLayout={onLayout} wide={{ layout: wideLayout, known: knownOf('projectWide', layoutKnown), onLayout: onWideLayout }} ui="첫 화면 위젯" />
+           </div>
+diff --git a/apps/web/src/parts/WidgetBox.tsx b/apps/web/src/parts/WidgetBox.tsx
+index 498ea534..ec2bb181 100644
+--- a/apps/web/src/parts/WidgetBox.tsx
++++ b/apps/web/src/parts/WidgetBox.tsx
+@@ -8,10 +8,8 @@ import { PaneHead } from './PageHead'
+  * 머리줄 왼쪽은 제목(넓게 보는 화면이 있으면 「›」, 누르면 그 화면) · 옅은 글 · 고르기(pick), 오른쪽은 늘 「n개 더 보기」(more) → 넘기기 · 거르기 → ＋ → ⋯ 차례(actions).
+  * 기호 뜻은 맨 아래 한 줄(foot). 안쪽 줄은 .wg-box가 제목과 같은 왼쪽 끝에 맞춘다
+  */
+-export function WidgetBox({ title, h1, note, onOpen, openTip, pick, more, actions, folds, foot, ui, id, className, ref, children }: {
++export function WidgetBox({ title, note, onOpen, openTip, pick, more, actions, folds, foot, ui, id, className, ref, children }: {
+   title: string
+-  /** 제목이 그 화면의 이름이다 (프로젝트 소개) */
+-  h1?: boolean
+   /** 제목 옆 옅은 글: 수 · 기간 */
+   note?: ReactNode
+   /** 넓게 보는 화면으로. 없으면 제목은 글이다 */
+@@ -30,11 +28,10 @@ export function WidgetBox({ title, h1, note, onOpen, openTip, pick, more, action
+   ref?: Ref<HTMLElement>
+   children: ReactNode
+ }) {
+-  const Title = h1 ? 'h1' : 'h2'
+   return (
+     <section className={cx('wg-box', className)} data-ui={ui} id={id} ref={ref}>
+       <PaneHead className={cx('wg-head', folds && 'folds')} ui="위젯 머리줄">
+-        <Title className="wg-title">{onOpen ? <TextButton inherit data-ui="위젯 넓게 보기" title={openTip} onClick={onOpen}><span className="wg-name">{title}</span> <span className="wg-go" aria-hidden>›</span></TextButton> : title}</Title>
++        <h2 className="wg-title">{onOpen ? <TextButton inherit data-ui="위젯 넓게 보기" title={openTip} onClick={onOpen}><span className="wg-name">{title}</span> <span className="wg-go" aria-hidden>›</span></TextButton> : title}</h2>
+         {note !== undefined && note !== '' && <span className="wg-note">{note}</span>}
+         {pick}
+         <span className="sp" />
+diff --git a/apps/web/src/styles/overview.css b/apps/web/src/styles/overview.css
+index 4347fb09..79acc05d 100644
+--- a/apps/web/src/styles/overview.css
++++ b/apps/web/src/styles/overview.css
+@@ -15,6 +15,8 @@
+ .wg-box .now-row { margin: 0; padding-inline: var(--sp-4); }
+ .now-box { scroll-margin-top: var(--sp-4); }
+ .now-box > .error-text { margin: 0; padding: var(--sp-2) var(--sp-4); }
++.ov-title { display: flex; align-items: center; gap: var(--sp-2); }
++.ov-title h1 { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-xl); font-weight: var(--fw-strong); overflow-wrap: anywhere; }
+ .ov-intro { padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+ .main-empty { min-width: 0; }
+ .chapters { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+diff --git a/apps/web/src/uiNames.en.json b/apps/web/src/uiNames.en.json
+index 65b756c6..e33e2011 100644
+--- a/apps/web/src/uiNames.en.json
++++ b/apps/web/src/uiNames.en.json
+@@ -610,6 +610,7 @@
+   "폭에 맞춤": "Fit width",
+   "표 머리": "Table header",
+   "프로젝트 고치기": "Edit project",
++  "프로젝트 제목": "Project title",
+   "프로젝트 고치기 칸": "Edit project dialog",
+   "프로젝트 등록": "Register project",
+   "프로젝트 목차": "Project contents",
+-- 
+2.43.0
+
