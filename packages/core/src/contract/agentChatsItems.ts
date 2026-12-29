@@ -312,8 +312,9 @@ export const ChatItem = z.discriminatedUnion('kind', [
     /** 토론 대화에서만 (11/20 「토론 · Debate」): stage = 단계, label = 이름을 가린 이름(A · B …), bare = 새 근거 없이 판정을 바꿈, votes · changed = 정리 줄의 마지막 판정들과 입장을 바꾼 수 */
     stage: z.enum(DEBATE_STAGES).optional(), round: z.number().int().optional(), label: z.string().optional(), bare: z.boolean().optional(), votes: z.array(z.enum(ROOM_VERDICTS)).optional(), changed: z.number().int().optional() }).strict(),
   /** 방이 바뀜: 초대 · 내보내기 · 권한 · 방 규칙. by = 사용자 · 방장, reason = 방장이 초대한 까닭 한 줄 */
-  /** 중앙에 남는 토론 한 줄 (/토론 · 방장의 debate_open): chat = 토론 대화 id, state = 도는 중 · 정리 끝(끝내기 대기) · 끝남(보관함), line = 정리의 첫 줄 */
-  z.object({ kind: z.literal('debate'), at: z.string(), chat: z.string(), q: z.string(), by: z.enum(['user', 'host']), state: z.enum(['running', 'done', 'ended']), votes: z.array(z.enum(ROOM_VERDICTS)).optional(), changed: z.number().int().optional(), line: z.string().optional() }).strict(),
+  /** 부른 대화에 남는 토론 한 줄 (/토론 · 방장의 debate_open): chat = 토론 대화 id, state = 도는 중 · 정리 끝(끝내기 대기) · 끝남(보관함), line = 정리의 첫 줄.
+   * 중앙이 아닌 대화에서 부르면(명세 168) said = 사용자가 쓴 말 그대로(그 대화의 에이전트에게 가지 않아 user 줄로 두지 않는다), sum = 끝낸 토론의 정리(「넘기기」가 입력란에 넣는다) */
+  z.object({ kind: z.literal('debate'), at: z.string(), chat: z.string(), q: z.string(), by: z.enum(['user', 'host']), state: z.enum(['running', 'done', 'ended']), votes: z.array(z.enum(ROOM_VERDICTS)).optional(), changed: z.number().int().optional(), line: z.string().optional(), said: z.string().optional(), sum: z.string().optional() }).strict(),
   z.object({ kind: z.literal('room'), at: z.string(), act: z.enum(['invite', 'remove', 'perm', 'rules']), agent: AgentId.optional(), perm: z.enum(['read', 'talk', 'edit']).optional(), prev: z.enum(['read', 'talk', 'edit']).optional(), by: z.enum(['user', 'host']), reason: z.string().optional() }).strict(),
 ])
 
@@ -335,11 +336,13 @@ export const DebateSeat = z.object({ agent: AgentId, model: ChatModel.optional()
 /**
  * 토론 대화 (11/20 사용자 결정 「토론 + 정해진 4단계」, 시안 https://claude.ai/artifact/R88teWLKuf7DgokaYQA61n):
  * q = 물음, seats = 참가자, judge = 정리(투표 안 함), rounds = 비판 차례 수(0 · 1 · 2), skip = 모두 일치하면 비판 건너뛰기,
- * step = 지금 단계(done = 정리 끝, 끝내기나 더 묻기를 기다림), round = 지금 비판 차례, central = 연 중앙 대화, by = 연 쪽, ended = 끝낸 때
+ * step = 지금 단계(done = 정리 끝, 끝내기나 더 묻기를 기다림), round = 지금 비판 차례, central = 연 중앙 대화, by = 연 쪽, ended = 끝낸 때,
+ * from = 중앙이 아닌 대화에서 열었으면 그 대화, brought = 그때 그 대화에서 가져온 글(요청 · 고친 곳 · 마지막 답, 명세 168)
  */
 export const Debate = z.object({
   q: z.string(), seats: z.array(DebateSeat), judge: DebateSeat, rounds: z.number().int().min(0).max(2), skip: z.boolean(),
   step: z.enum([...DEBATE_STAGES, 'done']), round: z.number().int(), central: z.string().optional(), by: z.enum(['user', 'host']), ended: z.string().optional(),
+  from: z.object({ id: z.string(), title: z.string(), rid: z.string() }).strict().optional(), brought: z.string().optional(),
 }).strict()
 /** 대화를 처음 연 것 (12/28 피드백): user = 사용자가 화면에서, app = 앱이 저절로(맡긴 명세면 그 명세), chat = 프로젝트의 주 대화. 피드백 · 기록 · 중앙은 feedback · record · parent 칸이 말한다 */
 export const OpenedBy = z.discriminatedUnion('kind', [

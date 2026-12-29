@@ -23,7 +23,7 @@ import { MovedNote } from './AgentMoved'
 import { CentralBoardButton } from './CentralChat'
 import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
 import { useCloudLift } from './CloudChat'
-import { DebateEnd, DebateLine, DebateMember } from './Debate'
+import { DebateBrought, DebateEnd, DebateLine, DebateMember } from './Debate'
 import { TRUST_NAME, type Fill } from './ChatComposer'
 import { SentAttach } from './appFiles'
 import { contextName, tokensName } from './agentTokens'
@@ -180,7 +180,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
         {/* 기록 카드에서 쓴 말 (12/28): 답이 그 기록에도 달린다. 대화에 바로 쓴 말의 답은 달리지 않아 갈라 보인다 */}
         <div className="ac-relay-head"><span className="ico" aria-hidden>{Icon.comment}</span><span>{t('기록에서', 'From a record')} · {hm(it.at)}</span></div>
         <div className="ac-me">{said}</div>
-      </li> : <li className="ac-me" data-ui="내 지시" title={when}>{said}</li>
+      </li> : <><li className="ac-me" data-ui="내 지시" title={when}>{said}</li><DebateBrought chat={chat} it={it} /></>
     })()
     case 'text': return <li className={`ac-text${it.sub ? ' sub' : ''}`} data-ui="에이전트 글" data-at={it.sub ? undefined : it.at} title={when}>{who && <HostWho votes={who} />}{it.sub && <span className="muted ac-hint">{t('하위 에이전트', 'Subagent')}</span>}<MemoText text={it.text} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></li>
     // 답할 카드는 입력란 위(AgentAskDock.tsx)에서 답하고, 이 자리에는 한 줄만 (11/30 시안 2절 안 A)
@@ -218,7 +218,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     )
     case 'usage': return <UsageCard it={it} title={when} />
     case 'review': return <ReviewCard chat={chat} it={it} onPass={onPass} onError={onError} />
-    case 'member': return it.stage ? <DebateMember it={it} /> : <MemberItem it={it} />; case 'room': return <RoomItem it={it} />; case 'debate': return <DebateLine it={it} />
+    case 'member': return it.stage ? <DebateMember it={it} /> : <MemberItem it={it} />; case 'room': return <RoomItem it={it} />; case 'debate': return <DebateLine it={it} onPass={onPass} />
     // 설정을 좁혀 이 대화의 권한도 좁힘 (12/1, 서버 agentTrustNarrow.ts): 옅은 한 줄
     case 'narrowed': return (
       <li className="ac-note muted" data-ui="권한 좁힘" title={when}>

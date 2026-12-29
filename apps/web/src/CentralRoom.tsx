@@ -3,7 +3,7 @@
 import { Popover } from './parts/Popover'
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { roomName, routeOf, tallyOf } from '@rw/core'
+import { mentionsOf, roomName, routeOf, tallyOf } from '@rw/core'
 import { ROOM_MAX, type RoomVerdict } from '@rw/core/contract/agentChats'
 import { agentChatsApi, type AgentKind, type Chat, type ChatItem, type ModelChoice, type RoomMember, type RoomPerm, type RoomState } from './api'
 import { AgentLogo } from './agentLogos'
@@ -270,14 +270,36 @@ export function VerdictLog() {
 }
 
 /** 입력란: @ 메뉴 맨 위의 방 사람과 「모두」, 아래 「받는 이」 */
-export type ComposerRoom = { people: { label: string; meta: string; aka?: string }[]; hint(text: string): ReactNode; /** 설정(권한 · 모델 · 생각) 없이 (토론) */ plain?: boolean; /** / 메뉴 맨 위에 더할 명령 */ commands?: { cmd: string; label: string; text: string; send?: boolean }[] }
+export type ComposerRoom = { people: { label: string; meta: string; aka?: string }[]; /** 이 글일 때만 @ 메뉴에 people을 보인다 (없으면 늘) */ when?(text: string): boolean; hint(text: string): ReactNode; /** 설정(권한 · 모델 · 생각) 없이 (토론) */ plain?: boolean; /** / 메뉴 맨 위에 더할 명령 */ commands?: { cmd: string; label: string; text: string; send?: boolean }[] }
+const DEBATE_COMMAND = { cmd: t('/토론', '/debate'), label: t('여럿이 서로 비판하며 답 찾기 · 따로 연 대화에서 네 단계로 (/토론 물음 @Codex @Gemini)', 'Several agents critique each other in four steps, in a separate conversation (/debate question @Codex @Gemini)'), text: t('/토론 ', '/debate ') }
+/** 서버 agentDebate.ts의 OPEN과 같은 꼴 */
+const isDebate = (text: string) => /^\s*\/(토론|debate)(?=\s|$)/i.test(text)
+
+/** 중앙이 아닌 대화의 입력란 (명세 168): / 메뉴의 /토론, 그렇게 쓰기 시작하면 @ 메뉴의 참가자와 「토론에 참가」. 단체방 · 토론이 꺼져 있으면 없다 */
+export function useComposerDebate(on: boolean): ComposerRoom | undefined {
+  const room = useRoom(), kinds = useAgentKinds()
+  if (!on || !room) return undefined
+  const custom = (kinds ?? []).map((k) => k.id).filter(isCustomAgent), known = [...room.members.map((m) => m.agent), ...custom]
+  const others = room.members.map((m) => m.agent).filter((a) => a !== room.host)
+  const usual = others.length === 1 ? [...others, room.host] : others
+  return {
+    people: [...new Set([...AGENTS, ...known])].map((a) => ({ label: roomName(a), meta: t('토론 참가자', 'Debate participant') })),
+    when: isDebate, commands: [DEBATE_COMMAND],
+    hint: (text) => {
+      if (!isDebate(text)) return null
+      const named = mentionsOf(text, known).flatMap((a) => (a === 'all' ? [] : [a]))
+      return <span className="room-to" data-ui="받는 이">{t('토론에 참가', 'In the debate')}{(named.length ? named : usual).map((a) => <Who key={a} agent={a} />)}<span className="muted">· {t('이 대화의 요청 · 변경사항 · 마지막 답이 함께 갑니다', "This conversation's requests, changes and latest answer go along")}</span></span>
+    },
+  }
+}
+
 export function useComposerRoom(on: boolean): ComposerRoom | undefined {
   const room = useRoom()
   if (!on || !room) return undefined
   const others = room.members.filter((m) => m.agent !== room.host)
   return {
     people: [...room.members.map((m) => ({ label: roomName(m.agent), meta: `${m.agent === room.host ? `${t('방장', 'Host')} · ` : ''}${PERM_NAME[m.perm]}` })), ...(others.length ? [{ label: t('모두', 'all'), aka: t('all', '모두'), meta: t('방 전체 · 방장이 마지막에 정리 · @all도 같음', 'Everyone · host sums up last') }] : [])],
-    commands: [{ cmd: t('/토론', '/debate'), label: t('여럿이 서로 비판하며 답 찾기 · 따로 연 대화에서 네 단계로 (/토론 물음 @Codex @Gemini)', 'Several agents critique each other in four steps, in a separate conversation (/debate question @Codex @Gemini)'), text: t('/토론 ', '/debate ') }],
+    commands: [DEBATE_COMMAND],
     hint: (text) => {
       const r = routeOf(text, room)
       return <span className="room-to" data-ui="받는 이">{t('받는 이', 'To')}{r.others.map((a) => <Who key={a} agent={a} />)}{r.host && <Who agent={room.host} host />}{r.others.length >= 2 && <span data-tip={t('서로의 답을 보지 않고 동시에 답합니다. 서로 비판하게 하려면 /토론', 'They answer at once without seeing each other. For critique, use /debate')}>· {t('각자 답', 'answer alone')}</span>}</span>
