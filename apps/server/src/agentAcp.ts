@@ -452,7 +452,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
           // 고른 모델이 아닌 모델로 답하게 된다: 조용히 넘기지 않는다
           const cur = modelsOf(opened)[0]?.resolved
           const cause = e instanceof Error ? str(rec(rec(e.cause).data).details) || e.message : '' // 연결부는 까닭을 data.details에 싣고 message는 「Internal error」다
-          out.push({ type: 'notice', warn: true, text: `${t('고른 모델을 적용하지 못했습니다', 'Could not apply the selected model')}: ${input.model}${cause ? ` (${cause.slice(0, 200)})` : ''}${cur ? `\n${t('답하는 모델', 'Answering model')}: ${cur}` : ''}` })
+          out.push({ type: 'notice', warn: true, model: true, text: `${t('고른 모델을 적용하지 못했습니다', 'Could not apply the selected model')}: ${input.model}${cause ? ` (${cause.slice(0, 200)})` : ''}${cur ? `\n${t('답하는 모델', 'Answering model')}: ${cur}` : ''}` })
         }
       }
       release()
