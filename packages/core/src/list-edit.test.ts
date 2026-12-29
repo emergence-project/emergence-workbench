@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bulletOnSpace, bulletsToMarkdown, listKey, markdownToBullets, pastedBullets } from './list-edit.js'
+import { bulletOnSpace, bulletsToMarkdown, copiedBullets, listKey, markdownToBullets, pastedBullets, toggleMark, wrapOnKey } from './list-edit.js'
 
 /** "|"를 커서 자리로 쓴다 */
 const at = (s: string) => ({ value: s.replace('|', ''), pos: s.indexOf('|') })
@@ -68,5 +68,39 @@ describe('대화 입력란의 글머리 (11/30 피드백 「- 를 치면 글머�
     expect(pastedBullets('머리 ', md)).toBe('- a\n  • b\n가 - 나')
     expect(pastedBullets('머리 ', '- a')).toBe('- a')
     expect(bulletsToMarkdown(`머리 ${pastedBullets('머리 ', md)}`)).toBe(`머리 ${md}`)
+  })
+})
+
+describe('입력란의 복사와 글 꾸미기 (12/29)', () => {
+  it('복사한 • 목록은 - 로. 줄 가운데에서 고른 첫 줄은 그대로', () => {
+    expect(copiedBullets('', '• a\n  • b')).toBe('- a\n  - b')
+    expect(copiedBullets('가 ', '• 나\n• 다')).toBe('• 나\n- 다')
+  })
+  it('고른 글을 감싸고, 다시 누르면 벗긴다. 앞뒤 빈칸은 기호 밖에', () => {
+    const on = toggleMark('이 말 은', 2, 4, '**')
+    expect(on).toEqual({ value: '이 **말** 은', start: 4, end: 5 })
+    expect(toggleMark(on.value, on.start, on.end, '**')).toEqual({ value: '이 말 은', start: 2, end: 3 })
+    expect(toggleMark('**말**', 0, 5, '**')).toEqual({ value: '말', start: 0, end: 1 })
+    expect(toggleMark('a b', 2, 3, '`').value).toBe('a `b`')
+  })
+  it('고른 글이 없으면 빈 짝 가운데로. 한 번 더 누르면 지우고, 닫는 기호 앞이면 뒤로 나간다', () => {
+    const on = toggleMark('가 ', 2, 2, '**')
+    expect(on).toEqual({ value: '가 ****', start: 4, end: 4 })
+    expect(toggleMark(on.value, 4, 4, '**')).toEqual({ value: '가 ', start: 2, end: 2 })
+    expect(toggleMark('**나**', 3, 3, '**')).toEqual({ value: '**나**', start: 5, end: 5 })
+  })
+  it('여러 줄이면 굵게는 줄마다 목록 기호 뒤의 글만, 코드는 코드 블록으로', () => {
+    const v = '• 가\n\n1. 나'
+    const on = toggleMark(v, 0, v.length, '**')
+    expect(on.value).toBe('• **가**\n\n1. **나**')
+    expect(toggleMark(on.value, on.start, on.end, '**').value).toBe(v)
+    expect(toggleMark('x\na = 1\nb = 2\ny', 3, 12, '`').value).toBe('x\n```\na = 1\nb = 2\n```\ny')
+  })
+  it('글을 고른 채 " · ` · * 를 치면 감싼다. * 두 번은 굵게. 고른 글이 없으면 그대로 친다', () => {
+    expect(wrapOnKey('가나', 0, 2, '"')).toEqual({ value: '"가나"', start: 1, end: 3 })
+    const one = wrapOnKey('가나', 0, 2, '*')!
+    expect(wrapOnKey(one.value, one.start, one.end, '*')!.value).toBe('**가나**')
+    expect(wrapOnKey('가나', 1, 1, '"')).toBeNull()
+    expect(wrapOnKey('가나', 0, 2, 'a')).toBeNull()
   })
 })

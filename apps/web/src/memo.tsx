@@ -70,7 +70,7 @@ function MemoBlockView({ b }: { b: MemoBlock }) {
     case 'list': {
       // 번호는 항목마다 value로 준다 (하위 항목이 섞여도, 첫 번호가 1이 아니어도 적은 차례대로)
       const Tag = b.items.some((it) => it.ordered) ? 'ol' : 'ul'
-      return <Tag>{b.items.map((it, j) => <li key={j} value={it.num} style={{ marginLeft: `calc(var(--sp-4) * ${it.depth})`, listStyleType: it.ordered ? undefined : it.depth === 0 ? 'disc' : it.depth === 1 ? 'circle' : 'square' }}><InlineText parts={it.inline} /></li>)}</Tag>
+      return <Tag>{b.items.map((it, j) => <li key={j} value={it.num} data-depth={it.depth} style={{ marginLeft: `calc(var(--sp-4) * ${it.depth})`, listStyleType: it.ordered ? undefined : it.depth === 0 ? 'disc' : it.depth === 1 ? 'circle' : 'square' }}><InlineText parts={it.inline} /></li>)}</Tag>
     }
   }
 }
