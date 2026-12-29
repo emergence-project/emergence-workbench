@@ -29,6 +29,11 @@ export class ChangeSet {
     c.after = Buffer.from(next)
     return true
   }
+  /** 이 옮기기가 이미 그 자리에 두기로 한 파일 (대소문자만 다른 이름도 같은 자리로 본다) */
+  planned(file: string): FileChange | undefined {
+    const at = file.toLowerCase()
+    return [...this.files.values()].find((c) => c.after !== null && c.file.toLowerCase() === at)
+  }
   list(): FileChange[] { return [...this.files.values()].filter((c) => !(c.before === c.after || (c.before && c.after && c.before.equals(c.after)))) }
   /** 계획의 지문: 어느 파일의 무엇이 무엇으로 바뀌는지 */
   digest(more: string): string {
@@ -71,6 +76,9 @@ const recordFiles = (root: string, target: string) => { const main = commentsFil
 /** 그 이름의 기록이 이미 있는가 (지운 노트에 남은 기록과 섞이지 않게) */
 export const hasRecords = (root: string, target: string): boolean => recordFiles(root, target).some((f) => fs.existsSync(f))
 
+/** 그 이름에 남은 기록이 하나라도 있는가 (모두 지워 머리만 남은 파일은 세지 않는다) */
+export const hasEntries = (root: string, target: string): boolean => recordFiles(root, target).some((f) => { const raw = bytesOf(f)?.toString('utf8'); return raw !== undefined && idsOf(target, raw).length > 0 })
+
 /** 노트에 단 기록(보관한 것도)을 새 노트의 기록으로 옮긴다. 옮기는 기록 수 */
 export function moveRecords(set: ChangeSet, from: { root: string; note: WorldNote }, to: { root: string; note: WorldNote }): number {
   const old = recordTargetOf(from.note), next = recordTargetOf(to.note)
@@ -89,6 +97,27 @@ export function moveRecords(set: ChangeSet, from: { root: string; note: WorldNot
   }
   return n
 }
+/** 주제에 단 기록의 이름 (화면 commentStore.ts topicTarget) */
+export const topicTarget = (tid: string) => `topic-${tid}`
+/** 주제에 단 기록을 받는 주제의 기록으로. 받는 주제에 기록이 이미 있으면 그 뒤에 잇는다. 옮기는 기록 수 */
+export function moveTopicRecords(set: ChangeSet, from: { root: string; tid: string }, to: { root: string; tid: string }): number {
+  const old = topicTarget(from.tid), next = topicTarget(to.tid), dest = recordFiles(to.root, next)
+  const seen = new Set(dest.flatMap((f) => { const raw = bytesOf(f)?.toString('utf8'); return raw === undefined ? [] : idsOf(next, raw) }))
+  let n = 0
+  for (const [i, file] of recordFiles(from.root, old).entries()) {
+    const raw = bytesOf(file)?.toString('utf8'), at = dest[i]
+    if (raw === undefined || !at) continue
+    const ids = idsOf(old, raw), there = bytesOf(at)?.toString('utf8'), first = raw.search(/^## c-/m)
+    if (ids.some((id) => seen.has(id))) throw new WorkbenchError(409, t('두 주제에 번호가 같은 기록이 있어 옮기지 않습니다', 'Not moved: the two topics have records with the same number'))
+    n += ids.length
+    if (there === undefined) set.put(at, withSource(raw, to.tid))
+    else if (first >= 0) set.put(at, `${there.replace(/\n*$/, '')}\n\n${raw.slice(first)}`)
+    set.put(file, null)
+  }
+  return n
+}
+const idsOf = (target: string, raw: string) => { const p = parseComments(target, raw); return [...p.comments, ...p.highlights].map((c) => c.id) }
+
 /** 머리의 rw-source 줄을 새 노트 파일로. 없으면 제목 줄 아래에 적는다. 기록 글은 그대로 */
 function withSource(raw: string, source: string): string {
   const line = `<!-- rw-source: ${source} -->`, first = raw.search(/^## c-/m), head = first < 0 ? raw : raw.slice(0, first), rest = first < 0 ? '' : raw.slice(first)

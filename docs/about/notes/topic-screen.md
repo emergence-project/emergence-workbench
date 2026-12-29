@@ -57,6 +57,7 @@ code:
   - 주제의 노트 성격은 노트들의 성격을 모은 「자동」으로만 보입니다. 노트의 성격은 그 노트의 오른쪽 사이드바에서 고릅니다.
   - Esc는 취소하고 ⌘↵는 저장합니다.
   - 다른 곳에서 `research.yaml`이 바뀌었으면 앱은 저장하지 않고 알립니다.
+- 주제 이름 옆의 「주제 옮기기」(→)는 주제와 노트를 다른 프로젝트로 옮깁니다(12/29). 규칙은 「노트 옮기기」 절에 있습니다.
 - 에이전트는 이미 있는 주제의 이름과 설명을 바꾸자고 제안합니다(12/26, 도구 `topic_propose`). 그 대화에 「주제를 바꿀까요?」 카드가 열립니다.
   - 카드는 「변경 전 | 변경 후」로 한쪽씩 보이고, 처음에는 변경 후를 보입니다. 빠지는 글은 분홍, 새 글은 초록으로 칠합니다. 절반 넘게 바뀐 설명은 칠하지 않습니다. 긴 설명은 자르지 않고 상자 안에서 내려 봅니다.
   - 「바꾸기」를 누르면 앱이 제안한 칸만 저장합니다. 「수정」은 제안한 값으로 채운 「주제 수정」 창을 엽니다. 「바꾸지 않기」는 카드를 닫습니다. 누르기 전에는 아무 값도 바뀌지 않습니다.
@@ -117,6 +118,7 @@ code:
   - The note kind of the topic shows only as "Auto", which collects the kinds of its notes. Select the kind of a note in the right sidebar of that note.
   - Esc cancels and ⌘↵ saves.
   - If `research.yaml` changed in another place, the app does not save and tells the user.
+- "Move topic" (→) next to the topic name moves the topic and its notes to another project (12/29). The rules are in the section "Moving notes".
 - An agent proposes a new name or description for an existing topic (12/26, tool `topic_propose`). A "Change this topic?" card opens in that conversation.
   - The card shows one side at a time with "Before | After" and opens on After. Removed text is pink and new text is green. A description that changed by more than half is not painted. A long description is not cut; it scrolls inside the box.
   - "Change" saves only the proposed fields. "Edit" opens the Edit topic dialog filled with the proposed values. "Do not change" closes the card. Nothing changes before the user clicks.

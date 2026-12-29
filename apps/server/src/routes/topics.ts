@@ -3,7 +3,11 @@ import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/notes'
 import { parseBody, replies } from '../contract.js'
 import fs from 'node:fs'
+import * as D from '@rw/core/contract/docs'
 import * as R from '@rw/core/contract/research'
+import { t } from '../i18n.js'
+import { moveTopic, previewTopicMove, topicMovePlaces } from '../topicMove.js'
+import { WorkbenchError } from '../workbench.js'
 import { contentTypeOf } from '../materials.js'
 import { dropTopicsFromNotes, topicsOverview } from '../noteList.js'
 import { checkTopicsHash, createTopic, deleteTopic, patchTopic, readTopics, saveTopics, setTopicImage, topicImageFile, topicsHash } from '../topics.js'
@@ -57,6 +61,18 @@ export function registerTopics(app: FastifyInstance, ctx: RouteContext): void {
     const topics = deleteTopic(wb, req.params.tid)
     const notes = dropTopicsFromNotes(wb, [req.params.tid])
     return { topics, notes, hash: topicsHash(wb) }
+  })
+  /** 주제 옮기기 (topicMove.ts): 고를 수 있는 곳 · 옮기기 전에 보일 것 · 옮기기. 되돌리기는 노트 옮기기와 같은 길(/api/docs/undo) */
+  const move = async () => { const index = ctx.conceptIndex(); await index?.ready(); return { registry, place: { lib: registry.libraryPath, wbOf: ctx.taskWbOf, recordsRoot: ctx.recordsRoot }, index } }
+  app.get<{ Params: P }>('/api/researches/:rid/topics/:tid/move', replies(D.DocMovePlaces), async (req): Promise<D.DocMovePlaces> => topicMovePlaces(await move(), req.params.rid, req.params.tid))
+  app.post<{ Params: P }>('/api/researches/:rid/topics/:tid/move/preview', replies(D.TopicMovePlan), async (req): Promise<D.TopicMovePlan> => {
+    const { to } = parseBody(D.TopicMovePreviewBody, req.body)
+    return previewTopicMove(await move(), req.params.rid, req.params.tid, to)
+  })
+  app.post<{ Params: P }>('/api/researches/:rid/topics/:tid/move', replies(D.TopicMoved), async (req): Promise<D.TopicMoved> => {
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('주제는 사용자만 옮깁니다. 에이전트 도구로는 하지 못합니다', 'Only the user moves a topic. An agent tool cannot'))
+    const { to, plan } = parseBody(D.TopicMoveBody, req.body)
+    return moveTopic(await move(), req.params.rid, req.params.tid, to, plan)
   })
   /** 주제 그림 올리기 (application/octet-stream, ?name=파일 이름): workbench/figures/topics/<id>.<확장자>에 두고 미리보기에 건다 */
   app.put<{ Params: P; Querystring: { name?: string } }>('/api/researches/:rid/topics/:tid/image', replies(C.TopicSaved), async (req): Promise<C.TopicSaved> => {

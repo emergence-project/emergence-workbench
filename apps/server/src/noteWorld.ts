@@ -73,21 +73,21 @@ export interface LinkView {
   name(rid: string, note: WorldNote): string | null
 }
 
-/** gone = 옮겨 간 노트, came = 옮겨 온 노트. 둘 다 없으면 지금 그대로 */
-export function linkView(world: World, gone?: WorldNote, came?: WorldNote): LinkView {
-  const names = new Map<string, Map<string, WorldNote>>()
+/** moved = 옮겨 간 노트 → 옮겨 온 노트. 비면 지금 그대로. 라이브러리로는 하나씩만 옮긴다 */
+export function linkView(world: World, moved: ReadonlyMap<WorldNote, WorldNote> = new Map()): LinkView {
+  const names = new Map<string, Map<string, WorldNote>>(), came = [...moved.values()]
   const own = (rid: string) => {
     let hit = names.get(rid)
-    if (!hit) { hit = nameMap([...(world.projects.get(rid)?.notes ?? []).filter((n) => n !== gone), ...(came?.rid === rid ? [came] : [])]); names.set(rid, hit) }
+    if (!hit) { hit = nameMap([...(world.projects.get(rid)?.notes ?? []).filter((n) => !moved.has(n)), ...came.filter((n) => n.rid === rid)]); names.set(rid, hit) }
     return hit
   }
   const byId = new Map(world.library.map((n) => [n.doc, n]))
-  const cameConcept = came?.rid === LIBRARY_RID ? came : undefined
+  const cameConcept = came.find((n) => n.rid === LIBRARY_RID)
   const cameKeys = new Set(cameConcept ? [cameConcept.title, conceptBaseName(cameConcept.id), ...cameConcept.aliases].map(topicKey) : [])
   const concept = (name: string): WorldNote | null => {
     const hit = world.index && resolveLink(world.index, name)
     const note = hit ? byId.get(hit.id) : undefined
-    if (note && note !== gone) return note
+    if (note && !moved.has(note)) return note
     return cameConcept && (name.replace(/\.md$/, '') === cameConcept.id || cameKeys.has(topicKey(linkName(name)))) ? cameConcept : null
   }
   const wiki = (rid: string, name: string) => (rid === LIBRARY_RID ? undefined : own(rid).get(topicKey(linkName(name)))) ?? concept(name)
