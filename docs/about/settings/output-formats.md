@@ -17,7 +17,7 @@ code: [apps/web/src/OutputFormatSettings.tsx, apps/web/src/madeFormats.tsx, apps
 <!-- ko -->
 - 설정 › 작업물에서 에이전트가 만드는 형식을 고릅니다(명세 163): 보고서(md · tex · html · pdf), 표(csv · tsv), 그림(svg · png · tikz · pdf), 슬라이드(html · tex). 처음 값은 모두 「자동」입니다.
   - 자동이면 에이전트가 앱에서 보이는지, 앱에서 고칠 수 있는지, 용량, 관리하기 쉬운지를 보고 고릅니다. 보통 보고서는 md(배치가 중요하면 html), 표는 csv, 그래프는 svg(점이 아주 많으면 png), 설명 그림과 원고용 그림은 tikz, 슬라이드는 html입니다.
-  - 시안도 슬라이드와 같은 구조로 만들어, 같은 화면에서 글과 배치를 고칩니다. 슬라이드를 tex로 고르면 원본 글만 고칩니다.
+  - 시안도 슬라이드와 같은 구조로 만들어, 같은 화면에서 글과 배치를 고칩니다. 슬라이드를 tex로 고르면 에이전트가 고칠 수 있는 html과 거기서 만든 tex를 함께 건넵니다(명세 169).
   - 에이전트는 대화에서 한 말, 프로젝트의 지침, 프로젝트의 값, 앱 설정의 차례로 따릅니다. 프로젝트의 값은 프로젝트 수정 창에서 고릅니다.
   - 앱은 고른 형식을 도구 `output_add`의 설명 앞부분에 넣습니다. 열려 있던 대화는 도구를 다시 연결할 때부터 새 값을 받습니다.
   - pdf나 png를 고르면 에이전트는 고칠 수 있는 원본도 작업물로 함께 건넵니다. tikz를 쓰는 규칙(명세 92)은 tikz 그림에만 씁니다.
@@ -55,7 +55,7 @@ code: [apps/web/src/OutputFormatSettings.tsx, apps/web/src/madeFormats.tsx, apps
 <!-- en -->
 - Settings › Outputs is where the user chooses the formats agents make (spec 163): reports (md, tex, html, pdf), tables (csv, tsv), figures (svg, png, tikz, pdf) and slides (html, tex). Everything starts as "Automatic".
   - With Automatic, the agent weighs whether the app shows it, whether the user can edit it in the app, its size and how easy it is to manage. Usually reports are md (html when layout matters), tables csv, plots svg (png with very many points), diagrams and manuscript figures tikz, and slides html.
-  - Mockups are made with the same structure as slides, so their words and layout are edited on the same screen. With slides set to tex, only the source is edited.
+  - Mockups are made with the same structure as slides, so their words and layout are edited on the same screen. With slides set to tex, the agent hands over the HTML to edit and the tex made from it (spec 169).
   - Agents follow, in this order, what the user says in the conversation, the project's guidance, the project's choice and the app setting. The project's choice is made in the Edit project dialog.
   - The app puts the chosen formats near the start of the description of the tool `output_add`. A conversation that was already open gets the new choice the next time its tools connect.
   - With pdf or png, the agent also hands over the editable source as an output. The rules for writing tikz (spec 92) are only for tikz figures.

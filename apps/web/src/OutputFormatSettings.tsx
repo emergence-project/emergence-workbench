@@ -11,7 +11,7 @@ const MADE: Record<MadeKey, { name: string; desc: string }> = {
   makeReport: { name: t('보고서', 'Reports'), desc: t('자동은 앱에서 고칠 수 있는 md로 만들고, 배치가 중요하면 html로 만듭니다.', 'Automatic makes md that you can edit in the app, or html when layout matters.') },
   makeTable: { name: t('표', 'Tables'), desc: t('자동은 앱에서 칸을 고칠 수 있는 csv로 만듭니다.', 'Automatic makes csv, whose cells you can edit in the app.') },
   makeFigure: { name: t('그림', 'Figures'), desc: t('자동은 그래프를 svg로, 설명 그림과 원고용 그림을 tikz로, 점이 아주 많은 그래프를 png로 만듭니다.', 'Automatic makes svg for plots, tikz for diagrams and manuscript figures, and png for plots with very many points.') },
-  makeSlides: { name: t('슬라이드', 'Slides'), desc: t('자동은 앱에서 글과 배치를 고칠 수 있는 html로 만듭니다. tex는 원본 글만 고칩니다.', 'Automatic makes html, whose words and layout you can edit in the app. With tex, you edit only the source.') },
+  makeSlides: { name: t('슬라이드', 'Slides'), desc: t('자동은 앱에서 글과 배치를 고칠 수 있는 html로 만듭니다. tex를 고르면 고칠 html과 tex를 함께 건넵니다.', 'Automatic makes html, whose words and layout you can edit in the app. With tex, you get the html to edit and the tex.') },
 }
 
 /** 고를 것이 넷 이상이면 고르기 상자, 셋 이하면 버튼 묶음 (화면 규칙) */

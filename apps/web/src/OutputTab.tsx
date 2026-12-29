@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { openOutputTab, outputOrder, useOutputs, STATE_LABEL, STATE_TIP, whenLong } from './outputsView'
 import { askDelete, openElsewhereLabel, OutputCheck, OutputDeleteDialog, outputBarMenu, OutputsReadFailed, useAskingDelete, useOutputActions } from './outputActions'
-import { canLook, OutputBody, viewOf } from './OutputBody'
+import { canLook, OutputBody, stampOf, viewOf } from './OutputBody'
 import type { OutputRow } from './api'
 import { Icon } from './icons'
 import { t } from './i18n'
 import { go } from './router'
 import { useOutputCommentTo } from './outputComments'
-import { askOutputName, canEditText, canRename, takeWantedEdit, useNaming, useOutputEdit, useWantsEdit } from './outputEdit'
+import { askOutputName, canEditText, canRename, editsInPlace, takeWantedEdit, useNaming, useOutputEdit, useWantsEdit } from './outputEdit'
+import { RemakeButtons, RemakeDialog, useSlideExports } from './outputHand'
 import { OutputEditButtons, OutputEditor } from './OutputEditor'
 import { SlideTools, type SlideNow } from './SlideEditor'
 import { OutputToNote,putInOpenNote } from './OutputToNote'
@@ -108,6 +109,7 @@ function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focu
   const [seen, setSeen] = useState<number>()
   const [toNote, setToNote] = useState(false)
   const [slide, setSlide] = useState<SlideNow | null>(null)
+  const [remake, setRemake] = useState(false)
   const a = useOutputActions(rid)
   const e = useOutputEdit(rid, o)
   useStepKeys(focused && !e.on ? step : undefined)
@@ -116,24 +118,28 @@ function OutputView({ rid, o, focused, step }: { rid: string; o: OutputRow; focu
   const c = useViewComments({ keep: `output:${rid}/${o.id}`, file: { ref: `${o.folder}${o.name}`, name: o.name, v: v ?? last }, to: useOutputCommentTo(rid, o), whole: viewOf(o.ext) === 'html' })
   const view = viewOf(o.ext), look = canLook(o)
   const l = useOutputLook(rid, o, { v, on: look && !e.on, focused })
-  const more = outputBarMenu(o, a, { v, top: l.items, onRename: () => askOutputName(rid, o.id), onVersion: (x) => void e.stop().then((ok) => { if (ok) { c.off(); setSeen(x) } }), onNote: () => { if (!putInOpenNote(rid, o)) setToNote(true) } })
+  const exports = useSlideExports(rid, o, v, stampOf(o), e.stop)
+  const more = outputBarMenu(o, a, { v, top: l.items, exports, ...(o.page === 'mockup' && canEditText(o) && !v && !e.on && { onEdit: () => { c.off(); e.start() } }), onRename: () => askOutputName(rid, o.id), onVersion: (x) => void e.stop().then((ok) => { if (ok) { c.off(); setSeen(x) } }), onNote: () => { if (!putInOpenNote(rid, o)) setToNote(true) } })
   const bar = view !== 'pdf' || o.missing
   // 정보 칸의 「수정」: 앞 판을 보고 있었으면 지금 판으로 돌아와 고친다
   const wants = useWantsEdit(rid, o.id)
   useEffect(() => {
-    if (!wants || !focused || !takeWantedEdit(rid, o.id) || !canEditText(o)) return
+    if (!wants || !focused || !takeWantedEdit(rid, o.id)) return
+    if (o.beamer) { setRemake(true); return }
+    if (!canEditText(o)) return
     c.off(); setSeen(undefined); e.start()
   }, [wants, focused]) // eslint-disable-line react-hooks/exhaustive-deps -- 부탁이 온 때만
   return <>
     {bar && <HeadBar comment={look && !e.on ? c.pill : undefined} more={more} moreTip={t('노트에 넣기 · 판 · 보관 · 삭제', 'Add to a note, versions, archive, delete')}
       zoom={look && (!e.on || view === 'table') ? pillZoom(zoom, setZoom) : undefined}
-      tools={e.on && o.slides ? <SlideTools now={slide} /> : undefined}>
-      {canEditText(o) && !v && <OutputEditButtons o={o} e={e} onStart={c.off} />}
+      tools={e.on && editsInPlace(o) ? <SlideTools now={slide} page={o.page === 'mockup'} /> : undefined}>
+      {!v && (o.beamer && !e.on ? <RemakeButtons onAsk={() => setRemake(true)} /> : canEditText(o) && (o.page !== 'mockup' || e.on) && <OutputEditButtons o={o} e={e} onStart={c.off} />)}
     </HeadBar>}
     {v !== undefined && <Banner data-ui="작업물 앞 판 알림"><span>{t(`앞 판(판 ${v})을 보고 있습니다`, `You are looking at an earlier version (v${v})`)}</span><Button sm onClick={() => { c.off(); setSeen(undefined) }}>{t('지금 판으로', 'Go to the current version')}</Button></Banner>}
     <section className="pane" data-ui="본문" ref={l.pane}>{l.bar}{e.on ? <OutputEditor rid={rid} o={o} e={e} zoom={zoom} onSlide={setSlide} />
       : <OutputBody rid={rid} o={o} v={v} zoom={zoom} pick={{ on: c.on, now: c.open?.spot, kept: v ? [] : c.kept, place: c.place }} look={l.look} ask={c} more={more} />}</section>
     <CommentBox c={c} />
+    {remake && <RemakeDialog rid={rid} o={o} onSource={canEditText(o) ? () => { c.off(); e.start() } : undefined} onClose={() => setRemake(false)} />}
     {toNote && <OutputToNote rid={rid} o={o} onClose={() => setToNote(false)} />}
   </>
 }
