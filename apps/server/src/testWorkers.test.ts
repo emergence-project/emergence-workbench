@@ -15,10 +15,10 @@ describe('시험의 일꾼 수 (12/26)', () => {
     for (const cores of [4, 8, 12, 18]) expect(2 * workersFor(1, cores, 0)).toBeLessThanOrEqual(cores)
   })
 
-  it('앱이 준 몫이 없으면(CI · 사용자의 터미널) 재지도 정하지도 않는다', async () => {
+  it('앱이 준 몫이 없으면(CI · 사용자의 터미널) 재지도 정하지도 않는다. 있으면 제한 시간도 늘린다 (12/29)', async () => {
     const never = async (): Promise<number> => { throw new Error('재지 않아야 한다') }
     expect(await testWorkers({}, never, 18)).toEqual({})
     expect(await testWorkers({ RW_TEST_SHARE: 'x' }, never, 18)).toEqual({})
-    expect(await testWorkers({ RW_TEST_SHARE: '2' }, async () => 1, 18)).toEqual({ maxWorkers: 2 })
+    expect(await testWorkers({ RW_TEST_SHARE: '2' }, async () => 1, 18)).toEqual({ maxWorkers: 2, testTimeout: 120_000, hookTimeout: 120_000 })
   })
 })
