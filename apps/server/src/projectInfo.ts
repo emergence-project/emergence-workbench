@@ -1,14 +1,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
-import { parseCardFigureRef } from '@rw/core'
+import { charCount, parseCardFigureRef } from '@rw/core'
+import { PROJECT_SUMMARY_MAX } from '@rw/core/contract/research'
 import { WorkbenchError, type Workbench } from './workbench.js'
 import { t } from './i18n.js'
 import { STANDARD_FOLDERS } from './projectFolders.js'
 import { editResearchYaml, researchHash } from './researchYaml.js'
 
 /** 앱에서 바로 고칠 수 있는 프로젝트 정보 (workbench/research.yaml의 맨 위 칸) */
-export interface InfoPatch { title?: unknown; question?: unknown; started?: unknown; image?: unknown; folders?: unknown; /** 고른 칸만, null은 지움 (명세 163) */ outputFormats?: Record<string, string | null | undefined> | undefined }
+export interface InfoPatch { title?: unknown; question?: unknown; summary?: unknown; started?: unknown; image?: unknown; folders?: unknown; /** 고른 칸만, null은 지움 (명세 163) */ outputFormats?: Record<string, string | null | undefined> | undefined }
 
 /** 프로젝트 카드 그림으로 쓸 수 있는 파일 */
 export const PROJECT_IMAGE_EXT = /\.(svg|png|jpe?g|webp|gif)$/i
@@ -18,6 +19,14 @@ const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 const sorted = (v: unknown) => Object.entries(isMap(v) ? v : {}).sort(([a], [b]) => a.localeCompare(b))
 
 const oneLine = (v: string) => v.replace(/\s+/g, ' ').trim()
+
+/** 카드에 보이는 짧은 설명: 한 줄, 80자까지. 저장 · 만들기 · 에이전트의 제안이 함께 쓴다 */
+export function projectSummary(v: unknown): string {
+  if (typeof v !== 'string') throw new WorkbenchError(400, t('짧은 설명은 글이어야 함', 'The short description must be text'))
+  const line = oneLine(v)
+  if (charCount(line) > PROJECT_SUMMARY_MAX) throw new WorkbenchError(400, t(`짧은 설명은 ${PROJECT_SUMMARY_MAX}자까지 (지금 ${charCount(line)}자)`, `The short description is ${charCount(line)} characters; the limit is ${PROJECT_SUMMARY_MAX}`))
+  return line
+}
 
 /** 카드 그림 값: 저장소 기준 경로면 저장소 안의 그림 파일인지 본다. 저장(아래)과 에이전트의 제안(agentInfoCard.ts)이 함께 쓴다 */
 export function projectImage(repo: string, image: string): string {
@@ -43,7 +52,7 @@ export function ownFolders(v: unknown): string[] {
 }
 
 /**
- * research.yaml의 title·question·started·image·folders·output-formats만 바꾼다. 다른 칸(sources 등)과 주석은 그대로 둔다.
+ * research.yaml의 title·question·summary·started·image·folders·output-formats만 바꾼다. 다른 칸(sources 등)과 주석은 그대로 둔다.
  * workbench/ 안 파일만 쓰므로 저장소의 원고·문서는 건드리지 않는다.
  */
 export function setResearchInfo(wb: Workbench, patch: InfoPatch, baseHash: unknown): { ok: true; hash: string } | { ok: false; currentHash: string } {
@@ -56,6 +65,7 @@ export function setResearchInfo(wb: Workbench, patch: InfoPatch, baseHash: unkno
     if (typeof patch.question !== 'string') throw new WorkbenchError(400, t('설명은 글이어야 함', 'The description must be text'))
     next.question = patch.question.trim()
   }
+  if (patch.summary !== undefined) next.summary = projectSummary(patch.summary)
   if (patch.started !== undefined) {
     if (typeof patch.started !== 'string' || (patch.started.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(patch.started.trim()))) throw new WorkbenchError(400, t('시작일은 YYYY-MM-DD', 'The start date must be YYYY-MM-DD'))
     next.started = patch.started.trim()
@@ -77,7 +87,7 @@ export function setResearchInfo(wb: Workbench, patch: InfoPatch, baseHash: unkno
   editResearchYaml(wb, (doc) => {
     const before = (doc.toJS() ?? {}) as Record<string, unknown>
     for (const [k, v] of Object.entries(next)) {
-      if ((k === 'image' || k === 'folders') && !v.length) doc.delete(k)
+      if ((k === 'image' || k === 'folders' || k === 'summary') && !v.length) doc.delete(k)
       else doc.set(k, typeof v === 'string' ? v : doc.createNode(v))
     }
     // 만드는 형식은 고른 칸만 고치고, 모르는 칸은 남긴다. 하나도 남지 않으면 칸을 지운다

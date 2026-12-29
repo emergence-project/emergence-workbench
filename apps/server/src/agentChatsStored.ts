@@ -200,6 +200,8 @@ export interface AgentChatsDeps extends OtherRunners {
   room?: (live: number, fresh: number) => Room
   /** 프로젝트의 저장소와 이름. appRoot = 도는 앱의 저장소 폴더 (중앙 대화에만, 앱 저장소가 있는 컴퓨터에서만: 판정이 그 폴더를 바꾸는 git 을 막는다) */
   project: (rid: string) => { repo: string; title: string; appRoot?: string; state?: import('@rw/core/contract/research').ProjectState }
+  /** 그 프로젝트의 새 대화가 시작하는 값 (명세 171). 정하지 않았으면 undefined */
+  chatStart?: (rid: string) => import('@rw/core/contract/research').ProjectChatStart | undefined
   /** 묻지 않고 읽는 폴더 (공용 라이브러리 · 등록한 다른 프로젝트) */
   readable: () => string[]
   /** 이 앱을 고치는 대화가 고칠 수 있는 연구 프로젝트의 자리 (사용자가 켠 것만, agentLent.ts) */

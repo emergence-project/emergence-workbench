@@ -1,6 +1,6 @@
 // 연구 목록·등록·개괄
 import type { FastifyInstance } from 'fastify'
-import { CloneBody, Cloned, GitHubRepoList, GitHubRepoParsed, GitHubUrlBody, InspectBody, Inspection, NewProjectBody, PickFolderBody, PickedFolder, RegisterBody } from '@rw/core/contract/register'
+import { CloneBody, Cloned, type FoundProject, GitHubProject, GitHubRepoList, GitHubRepoParsed, GitHubUrlBody, InspectBody, Inspection, NewProjectBody, PickFolderBody, PickedFolder, RegisterBody } from '@rw/core/contract/register'
 import * as C from '@rw/core/contract/research'
 import { parseBody, replies } from '../contract.js'
 import fs from 'node:fs'
@@ -14,15 +14,25 @@ import { openTodos } from '../todos.js'
 import { generateOverview, overviewRow, userTurnOf } from '../agentOverview.js'
 import { outsideApp } from '../adminApp.js'
 import { Workbench, WorkbenchError } from '../workbench.js'
+import { askGitHubProject } from '../githubProject.js'
+import { applySetup, checkSetup, foundIn } from '../projectSetup.js'
+import { otherMachineProfiles } from '../profileSync.js'
+import { remoteOf, sameRepo } from './google.js'
 import { chooseFolder } from '../materials.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
 
-/** 이미 있는 workbench/에 적힌 프로젝트 제목 (못 읽으면 없음) */
-const titleIn = (repo: string): { title?: string } => { try { return { title: new Workbench(path.join(repo, 'workbench')).readResearch().title } } catch { return {} } }
+/** 이미 있는 workbench/에 적힌 프로젝트의 원래 내용 (못 읽으면 없음) */
+const foundAt = (repo: string): FoundProject | undefined => { try { return foundIn(new Workbench(path.join(repo, 'workbench'))) } catch { return undefined } }
 
 export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: RepoIO = ctx.opts.repoIO ?? realIO): void {
   const { registry, opts, wbOf, ensureWatch, watchers } = ctx
+  /** 유형 · 분야 · 색은 저장소에 없다: 다른 컴퓨터가 올린 목록에 같은 저장소가 있으면 거기서 가장 늦게 고친 값을 붙인다 */
+  const withProfile = (p: FoundProject, remote: string | null): FoundProject => {
+    const dir = [opts.backup?.dir, opts.personalDir].find((d): d is string => !!d && fs.existsSync(path.join(d, '_settings')))
+    const row = dir && remote ? otherMachineProfiles(dir).filter((o) => o.profile && sameRepo(o.remote, remote)).sort((a, b) => (b.profileAt ?? '').localeCompare(a.profileAt ?? ''))[0]?.profile : undefined
+    return row ? { ...p, kind: row.kind, ...(row.kindName && { kindName: row.kindName }), fields: row.fields, ...(row.color && { color: row.color }) } : p
+  }
   app.get('/api/researches', replies(C.ResearchList), async (): Promise<C.ResearchList> => ({ engine: registry.engine, sandbox: !!opts.sandbox, admin: !outsideApp(opts), researches: registry.list() }))
 
   /**
@@ -86,6 +96,18 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
     return { ...repo, parent: defaultCloneDir(registry.list().map((r) => r.path)) }
   })
 
+  /** 저장소를 받기 전에, 이 앱의 프로젝트가 이미 있는지 GitHub에 묻는다 (명세 171) */
+  app.post('/api/researches/github-project', replies(GitHubProject), async (req): Promise<GitHubProject> => {
+    const repo = parseGitHubRepo(parseBody(GitHubUrlBody, req.body).url)
+    if (!repo) throw new WorkbenchError(400, t('GitHub 저장소 주소가 아닙니다 (예: https://github.com/이름/저장소)', 'Not a GitHub repository address (for example https://github.com/name/repo)'))
+    const got = await askGitHubProject(io, repo, await ctx.account.token(), !!opts.sandbox)
+    return got.asked && got.project ? { asked: true, project: withProfile(got.project, repo.url) } : got
+  })
+
+  /** 유형 목록 (명세 171): 모든 프로젝트가 함께 쓴다. 이 컴퓨터의 설정 */
+  app.get('/api/project-kinds', replies(C.ProjectKindList), async (): Promise<C.ProjectKindList> => ({ kinds: registry.kinds() }))
+  app.post('/api/project-kinds', replies(C.ProjectKindList), async (req): Promise<C.ProjectKindList> => ({ kinds: registry.editKinds(parseBody(C.ProjectKindBody, req.body)) }))
+
   /** GitHub 저장소를 parent 폴더 아래로 받는다. 등록은 받은 뒤 평소처럼 경로로 한다 */
   app.post('/api/researches/clone', replies(Cloned), async (req): Promise<Cloned> => {
     const b = parseBody(CloneBody, req.body)
@@ -102,12 +124,17 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
 
   app.post('/api/researches/inspect', replies(Inspection), async (req): Promise<Inspection> => {
     const ins = registry.inspect(parseBody(InspectBody, req.body).path)
-    return { ...ins, home: os.homedir(), ...(ins.hasWorkbench && titleIn(ins.path)) }
+    const project = ins.hasWorkbench ? foundAt(ins.path) : undefined
+    return { ...ins, home: os.homedir(), ...(project && { title: project.title, project: withProfile(project, await remoteOf(ins.path)) }) }
   })
 
   app.post('/api/researches', replies(C.ResearchListItem), async (req): Promise<C.ResearchListItem> => {
     const b = parseBody(RegisterBody, req.body)
-    const item = registry.register(b.path, b)
+    // 원래 있던 프로젝트는 그 내용 그대로 연다. 새로 만드는 폴더에만 정한 것을 쓴다
+    const fresh = !registry.inspect(b.path).hasWorkbench
+    if (fresh) checkSetup(registry, b)
+    const made = registry.register(b.path, b)
+    const item = fresh ? applySetup(registry, made, b) : made
     ensureWatch(item.id)
     return item
   })
@@ -115,13 +142,15 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
   /** 저장소 없이 새로 시작 (10/30 "누구나 쓰는 공개 앱"): 폴더를 만들고 git 저장소로 시작한 뒤 workbench/를 만들어 등록한다 */
   app.post('/api/researches/new', replies(C.ResearchListItem), async (req): Promise<C.ResearchListItem> => {
     const b = parseBody(NewProjectBody, req.body)
+    checkSetup(registry, b)
     const made = await createProjectFolder(b.parent ?? defaultCloneDir(registry.list().map((r) => r.path)), b.title)
     try {
-      const item = registry.register(made.path, { createWorkbench: true, title: b.title, question: b.question, kind: b.kind, fields: b.fields })
+      const item = applySetup(registry, registry.register(made.path, { createWorkbench: true, title: b.title, question: b.question, kind: b.kind, fields: b.fields }), b)
       ensureWatch(item.id)
       return item
     } catch (e) {
       // 방금 만든 빈 폴더만 지운다 (등록하지 못했으면 남길 것이 없다)
+      registry.forget(made.path)
       fs.rmSync(made.path, { recursive: true, force: true })
       throw e
     }

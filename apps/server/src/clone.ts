@@ -13,10 +13,10 @@ import { folderNameOf } from '@rw/core'
  */
 export interface GitHubRepo { owner: string; name: string; url: string }
 
-/** https://github.com/owner/repo(.git), git@github.com:owner/repo(.git), owner/repo 를 받는다 */
+/** https://github.com/owner/repo(.git), github.com/owner/repo, git@github.com:owner/repo(.git), owner/repo 를 받는다 */
 export function parseGitHubRepo(input: string): GitHubRepo | null {
   const s = input.trim().replace(/\/+$/, '')
-  const m = s.match(/^(?:https:\/\/github\.com\/|git@github\.com:)?([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?$/)
+  const m = s.match(/^(?:(?:https?:\/\/)?(?:www\.)?github\.com\/|git@github\.com:)?([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?$/)
   const [, owner, name] = m ?? []
   if (!owner || !name || name === '.' || name === '..') return null
   return { owner, name, url: `https://github.com/${owner}/${name}.git` }

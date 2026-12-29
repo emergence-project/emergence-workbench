@@ -240,6 +240,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     ...(appWork && others && Object.keys(others).length && { apps: others }),
     ...(ctx.opts.feedbackDir && { feedback: { dir: ctx.opts.feedbackDir, written: () => ctx.feedbackWritten?.(), ...(claims && { claims }), elsewhere: () => !!remoteServer(ctx.opts), helpers: { free: () => hubOf(ctx).free(), assign: (name, keys) => hubOf(ctx).assign(name, keys), unstarted: () => hubOf(ctx).unstarted() } } }),
     settings: () => registry.agents,
+    chatStart: (rid) => registry.chatStart(rid),
     // 받는 지침 · 말 (12/4 D1): 소개 절은 이 서버의 앱(저장소 또는 내려받은 앱 폴더), 사용자 원칙은 설정 폴더의 개인 저장소 사본
     // 지침을 만들지 못하면 대화를 멈추지 않고 옛 안내(AGENTS.md · rules부터)로 연다 (12/4 D1 독립 검토)
     guide: (o) => { try { return agentGuide({ ...o, configDir: registry.configDir, devReport: devReportOn(outsideApp(ctx.opts), registry.agents) }) } catch (e) { console.warn(`받는 지침을 만들지 못함: ${(e as Error).message}`); return '' } },

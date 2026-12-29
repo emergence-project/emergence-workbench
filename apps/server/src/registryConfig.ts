@@ -7,7 +7,7 @@ import type { TexDefinitions } from './library.js'
 import type { Engine } from './latex.js'
 import type { EnvFolders } from './envFolderParts.js'
 import type { EnvNets } from './envNet.js'
-import type { ProjectColor, ProjectKind, ProjectState } from '@rw/core/contract/research'
+import type { ProjectChatStart, ProjectColor, ProjectKind, ProjectState } from '@rw/core/contract/research'
 import { TutorialSaved } from '@rw/core/contract/tutorial'
 
 /**
@@ -15,7 +15,7 @@ import { TutorialSaved } from '@rw/core/contract/tutorial'
  * 연구 저장소 경로는 기기마다 다르므로 git 저장소가 아니라 여기에 둔다.
  */
 /** load()가 읽어 AppConfig로 옮기는 키. latex는 예전 서식 하나(latexTemplates로 옮김). 이 밖의 키는 저장할 때 그대로 둔다 */
-export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches', 'firstRun', 'multiDevice', 'keepAwake', 'tutorial', 'librarySync', 'libraryCode', 'envFolders', 'envNets'])
+export const CONFIG_KEYS = new Set(['engine', 'library', 'study', 'reviews', 'pdfFolders', 'personalRepo', 'researches', 'ui', 'latexTemplates', 'latexDefault', 'latexBuiltins', 'authors', 'people', 'latex', 'agents', 'sync', 'gitIdentity', 'meAt', 'peopleAt', 'plugins', 'openServer', 'workFolder', 'removedResearches', 'firstRun', 'multiDevice', 'keepAwake', 'tutorial', 'librarySync', 'libraryCode', 'envFolders', 'envNets', 'projectKinds'])
 
 export interface AppConfig {
   engine: Engine
@@ -62,6 +62,8 @@ export interface AppConfig {
   multiDevice?: boolean
   /** 설정 › 여러 기기로 쓰기 「전원에 연결되어 있으면 잠자지 않기」 (12/29, keepAwake.ts). 끈 때만 적는다. 없으면 켬 */
   keepAwake?: false
+  /** 유형 목록 (명세 171): names = 처음 둘의 고친 이름, extra = 더한 유형의 이름. 없으면 처음 둘 그대로 */
+  projectKinds?: ProjectKindsSaved
   /** 설정 › 기기 관리 「닿으면 서버 화면으로 열기」 (1단계, 11/30, 이 컴퓨터의 역할). 없으면 끔 */
   openServer?: true
   /** 설정 › 앱 기본정보 「작업 폴더」 (12/1, 이슈 #880): 이 컴퓨터에서 앱 코드를 고치는 개발용 checkout. 앱 폴더(서버가 도는 clone)와 따로 두면 중앙 대화 · 앱 터미널이 여기서 시작한다 (workFolder.ts). 없으면 앱 폴더 */
@@ -140,9 +142,11 @@ export const LEGACY_WORK_TAG = '업무'
 export const MAX_FIELD_LENGTH = 60
 
 /** profileAt: 성격 · 분야 · 진행 상태 · 띠 · 색을 마지막으로 고친 때(ISO). 컴퓨터 사이에서 더 늦게 고친 쪽을 따른다 (profileSync.ts) */
-export interface RegisteredResearch { id: string; path: string; kind?: unknown; fields?: string[]; state?: ProjectState; rail?: boolean; color?: string; tags?: string[]; profileAt?: string }
+export interface RegisteredResearch { id: string; path: string; kind?: unknown; /** 사용자가 더한 유형의 이름 (명세 171). 옛 앱은 이 칸을 모르고 kind만 읽는다 */ kindName?: string; /** 이 프로젝트의 새 대화가 시작하는 값. 이 컴퓨터만 */ chat?: ProjectChatStart; fields?: string[]; state?: ProjectState; rail?: boolean; color?: string; tags?: string[]; profileAt?: string }
 
-export interface ProjectProfile { kind: ProjectKind; fields: string[]; state: ProjectState; rail: boolean; color?: ProjectColor }
+export interface ProjectKindsSaved { names?: Partial<Record<ProjectKind, string>>; extra?: string[] }
+
+export interface ProjectProfile { kind: ProjectKind; kindName?: string; fields: string[]; state: ProjectState; rail: boolean; color?: ProjectColor }
 
 /** 설정 한 줄에서 성격 · 분야 · 진행 상태를 읽는다 (예전 tags · kind: work 포함) */
 

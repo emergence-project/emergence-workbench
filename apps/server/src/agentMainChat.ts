@@ -4,7 +4,7 @@
  * 다른 대화를 열거나 대신 답하지 않는다. 저절로 보관하지 않는다(agentCentral.ts tidy). 목록은 「주 대화」 묶음에 고정(AgentChatList.tsx)
  */
 import { LIBRARY_RID } from '@rw/core'
-import { APP_RID, CENTRAL_RID, type CentralFreshDraft, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
+import { AgentId, APP_RID, CENTRAL_RID, type CentralFreshDraft, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
 import type { ProjectState } from '@rw/core/contract/research'
 import { closeAccountCards, LIVE, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
 import { mainDraft } from './mainFresh.js'
@@ -66,10 +66,10 @@ export const mainTask = (lang: Lang): string => [
 export const interviewTask = (lang: Lang, more?: string): string => [
   MAIN_ROLE,
   `The user is starting this project. Do not run a basic check. Interview the user briefly in ${langName(lang)}, then turn the answers into proposals:`,
-  '1. Before asking, read what is already there: the project status (project_status), AGENTS.md, CLAUDE.md and workbench/rules/ if they exist, and the names of the files in the folder. Never ask for what is already written (title, description, fields, guidance).',
+  '1. Before asking, read what is already there: the project status (project_status), AGENTS.md, CLAUDE.md and workbench/rules/ if they exist, the reference materials the user added (the files in workbench/materials/, the linked concept notes and the papers of this project), and the names of the files in the folder. Never ask for what is already written (title, description, fields, guidance).',
   '2. Ask with the question card (AskUserQuestion), at most three questions at once, only those whose answer is missing: (a) what the user wants to do or find out here, (b) what agents must always or never do in this project, (c) what form the results should take (for example notes, tables, a manuscript, slides) and how documents are kept. Fit the choices to the title and the files, in everyday words. Do not assume the topic is physics or mathematics. Give each question a choice such as "Not decided yet". Without a question card, ask the same questions as text and end your turn.',
   '3. At most one more round, and only when an answer leaves something open that would change the guidance. Every question may be skipped. If the user has no goal yet, leave the description empty and do not ask again.',
-  '4. Propose the description, kind (research or work) and fields with project_info_propose. Send only fields the answers support.',
+  '4. Propose the short description (summary), description, kind (research or work) and fields with project_info_propose. Send only fields the answers support, and leave out what the user already wrote when creating the project. If the project has no card image, also draw one simple SVG picture that fits the topic (no text in it, plain shapes, readable on light and dark backgrounds), save it as workbench/figures/card.svg, and send that path as image in the same call. If you cannot write files here, leave the image out.',
   '5. Propose the guidance with guide_propose as workbench/rules/project.md, or as edits to that file if it exists: a short "# Title" and a list of what the user said to keep. If the user gave nothing to keep, open no guidance card. Only if the user wants documents managed differently from the app\'s usual way, also propose workbench/rules/documents.md.',
   '6. Write only what the user said. Do not add rules, goals or fields of your own. Nothing is written until the user approves a card, so do not edit these files yourself. Open the cards in the same turn, say in one or two lines what they hold, and end your turn.',
   ...(more ? [`After the user has answered the cards, continue with this:\n${more}`] : ['After the user has answered the cards, say in one line what the user can do next.']),
@@ -160,7 +160,8 @@ export function freshMain(h: MainHost, id: string, text: string): Chat {
   const old = h.must(id)
   delete old.main
   h.save(old)
-  const made = h.make({ rid: c.rid, text, title: h.title(c.rid).slice(0, 60), ...(old.modelBy === 'pick' && { model: old.model, effort: old.effort }), ...(old.accountBy === 'pick' && old.account && { account: old.account }) }, freshTask(c.rid, text, h.lang()))
+  const agent = AgentId.safeParse(old.agent) // 쓰던 에이전트로 이어 간다 (명세 171: 프로젝트마다 다를 수 있다)
+  const made = h.make({ rid: c.rid, text, title: h.title(c.rid).slice(0, 60), ...(agent.success && agent.data !== 'claude-code' && { agent: agent.data }), ...(old.modelBy === 'pick' && { model: old.model, effort: old.effort }), ...(old.accountBy === 'pick' && old.account && { account: old.account }) }, freshTask(c.rid, text, h.lang()))
   old.retired = made.id
   h.save(old)
   return setMain(h, made.id, true)

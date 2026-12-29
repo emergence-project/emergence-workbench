@@ -3,15 +3,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { noteSettings } from './appActivity.js'
 import { identityOf } from './meSync.js'
-import { BUILTIN_TEMPLATES, DEFAULT_TEMPLATE_ID, newTemplateId, normalizeAuthors, normalizePeople, normalizeTemplate, normalizeTemplates, normalizeUi, normalizeAgentSettings, agentSettingsAtInstall, normalizeSyncSettings, normalizePluginStates, withInstallDefaults, type PluginStates, type AgentSettings, type SyncSettings, type Author, type LatexTemplate, type Person, type UiSettings } from '@rw/core'
+import { BUILTIN_TEMPLATES, charCount, DEFAULT_TEMPLATE_ID, newTemplateId, normalizeAuthors, normalizePeople, normalizeTemplate, normalizeTemplates, normalizeUi, normalizeAgentSettings, agentSettingsAtInstall, normalizeSyncSettings, normalizePluginStates, withInstallDefaults, type PluginStates, type AgentSettings, type SyncSettings, type Author, type LatexTemplate, type Person, type UiSettings } from '@rw/core'
 import { readYaml, writeYaml } from './yamlFile.js'
 import type { Engine } from './latex.js'
 import { WorkbenchError } from './workbench.js'
 import { t as tl } from './i18n.js'
 import { normalizeEnvFolders, type EnvFolders } from './envFolderParts.js'
 import { normalizeEnvNets, type EnvNets } from './envNet.js'
-import { PROJECT_COLORS, type ProjectColor, type ProjectState } from '@rw/core/contract/research'
-import { CONFIG_HEADER, CONFIG_KEYS, type AppConfig, normalizeTags, PROJECT_STATES, MAX_FIELD_LENGTH, type RegisteredResearch, type RemovedResearch, REMOVED_KEEP, tutorialOf, withLanguage } from './registryConfig.js'
+import { PROJECT_COLORS, PROJECT_KIND_NAME_MAX, PROJECT_KINDS_MAX, ProjectChatStart, type ProjectColor, type ProjectState } from '@rw/core/contract/research'
+import { CONFIG_HEADER, CONFIG_KEYS, type AppConfig, normalizeTags, PROJECT_STATES, MAX_FIELD_LENGTH, type ProjectKindsSaved, type RegisteredResearch, type RemovedResearch, REMOVED_KEEP, tutorialOf, withLanguage } from './registryConfig.js'
 
 export const isColor = (v: unknown): v is ProjectColor => PROJECT_COLORS.includes(v as ProjectColor)
 
@@ -306,7 +306,7 @@ export abstract class RegistrySettings {
     // 예전 설정의 latex:(서식 하나)는 PRL 서식으로 옮긴다
     const latexTemplates = normalizeTemplates(raw.latexTemplates, raw.latex, raw.latexBuiltins)
     const latexBuiltins = BUILTIN_TEMPLATES.map((t) => t.id)
-    return { engine, library, ...(raw.librarySync === 'folder' && { librarySync: 'folder' }), ...(typeof raw.libraryCode === 'string' && { libraryCode: raw.libraryCode }), ...(study && { study }), ...(reviews && { reviews }), ...(pdfFolders.length && { pdfFolders }), ...(personalRepo && { personalRepo }), ...(gitIdentity && { gitIdentity }), ...(removedResearches.length && { removedResearches }), ...(meAt && { meAt }), ...(peopleAt && { peopleAt }), researches, ui: normalizeUi(withLanguage(raw.ui, researches.length > 0, !!firstRun)), agents: agentSettingsAtInstall(raw.agents, !!firstRun), sync: normalizeSyncSettings(raw.sync), ...pluginsOf(raw.plugins), ...(raw.openServer === true && { openServer: true }), ...(typeof raw.multiDevice === 'boolean' && { multiDevice: raw.multiDevice }), ...(raw.keepAwake === false && { keepAwake: false }), ...(typeof raw.workFolder === 'string' && path.isAbsolute(raw.workFolder) && { workFolder: raw.workFolder }), ...(raw.envFolders !== undefined && { envFolders: normalizeEnvFolders(raw.envFolders) }), ...(raw.envNets !== undefined && { envNets: normalizeEnvNets(raw.envNets) }), ...(firstRun && { firstRun }), ...tutorialOf(raw.tutorial), latexTemplates, latexDefault: defaultOf(latexTemplates, raw.latexDefault), latexBuiltins, authors: normalizeAuthors(raw.authors, []), people: normalizePeople(raw.people) }
+    return { engine, library, ...(raw.librarySync === 'folder' && { librarySync: 'folder' }), ...(typeof raw.libraryCode === 'string' && { libraryCode: raw.libraryCode }), ...(study && { study }), ...(reviews && { reviews }), ...(pdfFolders.length && { pdfFolders }), ...(personalRepo && { personalRepo }), ...(gitIdentity && { gitIdentity }), ...(removedResearches.length && { removedResearches }), ...(meAt && { meAt }), ...(peopleAt && { peopleAt }), researches, ui: normalizeUi(withLanguage(raw.ui, researches.length > 0, !!firstRun)), agents: agentSettingsAtInstall(raw.agents, !!firstRun), sync: normalizeSyncSettings(raw.sync), ...pluginsOf(raw.plugins), ...(raw.openServer === true && { openServer: true }), ...(typeof raw.multiDevice === 'boolean' && { multiDevice: raw.multiDevice }), ...(raw.keepAwake === false && { keepAwake: false }), ...(typeof raw.workFolder === 'string' && path.isAbsolute(raw.workFolder) && { workFolder: raw.workFolder }), ...(raw.envFolders !== undefined && { envFolders: normalizeEnvFolders(raw.envFolders) }), ...(kindsOf(raw.projectKinds) && { projectKinds: kindsOf(raw.projectKinds)! }), ...(raw.envNets !== undefined && { envNets: normalizeEnvNets(raw.envNets) }), ...(firstRun && { firstRun }), ...tutorialOf(raw.tutorial), latexTemplates, latexDefault: defaultOf(latexTemplates, raw.latexDefault), latexBuiltins, authors: normalizeAuthors(raw.authors, []), people: normalizePeople(raw.people) }
   }
 
   protected save(): void {
@@ -334,6 +334,21 @@ export abstract class RegistrySettings {
 
 const isEntry = (r: unknown): r is RegisteredResearch => !!r && typeof (r as { id?: unknown }).id === 'string' && typeof (r as { path?: unknown }).path === 'string'
 
+/** 유형 이름: 한 줄로 다듬고, 비었거나 길면 undefined */
+export const kindNameOf = (v: unknown): string | undefined => {
+  const name = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : ''
+  return name && charCount(name) <= PROJECT_KIND_NAME_MAX ? name : undefined
+}
+function kindsOf(raw: unknown): ProjectKindsSaved | undefined {
+  if (!raw || typeof raw !== 'object') return undefined
+  const names: unknown = Reflect.get(raw, 'names'), extra: unknown = Reflect.get(raw, 'extra')
+  const at = (k: string) => (names && typeof names === 'object' ? kindNameOf(Reflect.get(names, k)) : undefined)
+  const research = at('research'), work = at('work')
+  const list = Array.isArray(extra) ? [...new Set(extra.flatMap((x) => kindNameOf(x) ?? []))].slice(0, PROJECT_KINDS_MAX) : []
+  if (!research && !work && !list.length) return undefined
+  return { ...((research || work) && { names: { ...(research && { research }), ...(work && { work }) } }), ...(list.length && { extra: list }) }
+}
+
 /** 설정 파일의 등록 줄 하나. 읽은 키를 그대로 둔다: 예전 tags · kind: work도 고칠 때까지 그 모양으로 남는다 */
 function entryOf(r: RegisteredResearch): RegisteredResearch {
   const tags = normalizeTags(r.tags, MAX_FIELD_LENGTH) ?? []
@@ -341,6 +356,8 @@ function entryOf(r: RegisteredResearch): RegisteredResearch {
   return {
     id: r.id, path: r.path,
     ...((r.kind === 'work' || r.kind === 'research') && { kind: r.kind }),
+    ...(kindNameOf(r.kindName) && { kindName: kindNameOf(r.kindName)! }),
+    ...(ProjectChatStart.safeParse(r.chat).success && r.chat && { chat: r.chat }),
     ...(fields && { fields }),
     ...(PROJECT_STATES.includes(r.state as ProjectState) && r.state !== 'active' && { state: r.state }),
     ...(r.rail === true && { rail: true }),

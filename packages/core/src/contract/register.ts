@@ -2,6 +2,7 @@
  * 프로젝트 등록 창의 GitHub 목록 계약 (서버 routes/researches.ts · githubRepos.ts, 화면 api/register.ts).
  */
 import { z } from 'zod'
+import { OutputFormatChoices, PROJECT_COLORS, PROJECT_KINDS, ProjectChatStart } from './research.js'
 
 /** 이 컴퓨터가 로그인한 GitHub 계정의 저장소 하나 */
 export const GitHubRepoItem = z.object({
@@ -37,6 +38,20 @@ export const GitHubRepoParsed = z.object({ owner: z.string(), name: z.string(), 
 export const CloneBody = z.object({ url: z.string(), parent: z.string() }).strict()
 export const Cloned = z.object({ path: z.string() }).strict()
 
+/**
+ * 이미 있는 프로젝트의 원래 내용 (명세 171). 제목 · 설명은 workbench/research.yaml, 유형 · 분야 · 색은 저장소에 없어
+ * 다른 컴퓨터가 맞추기로 올린 값이 있을 때만 있다
+ */
+export const FoundProject = z.object({
+  title: z.string(), question: z.string(), summary: z.string().optional(),
+  kind: z.enum(PROJECT_KINDS).optional(), kindName: z.string().optional(), fields: z.array(z.string()).optional(), color: z.enum(PROJECT_COLORS).optional(),
+}).strict()
+/** POST /researches/github-project: 저장소를 받기 전에 프로젝트가 있는지 GitHub에 묻는다. asked: false는 묻지 못함(연결 · 권한): 받은 뒤 다시 본다 */
+export const GitHubProject = z.union([
+  z.object({ asked: z.literal(false) }).strict(),
+  z.object({ asked: z.literal(true), project: FoundProject.nullable() }).strict(),
+])
+
 /** 서식 파일이 정의하는 기호와 환경 */
 export const TexDefinitions = z.object({ commands: z.array(z.string()), environments: z.array(z.string()) }).strict()
 /** POST /researches/inspect: 등록 전에 폴더를 살핀다 */
@@ -56,6 +71,8 @@ export const Inspection = z.object({
   suggestedTitle: z.string(),
   /** workbench/가 이미 있으면 거기 적힌 제목 */
   title: z.string().optional(),
+  /** workbench/가 이미 있으면 그 프로젝트의 원래 내용. 등록 창은 고칠 수 없게 보이고 그대로 연다 (명세 171) */
+  project: FoundProject.optional(),
   /** 앱이 도는 컴퓨터의 홈: 화면이 이 홈만 ~로 줄인다 */
   home: z.string().optional(),
   /** 등록은 되지만 알아 둘 점 */
@@ -63,6 +80,24 @@ export const Inspection = z.object({
   /** 등록할 수 없는 이유 */
   errors: z.array(z.string()),
 }).strict()
+
+/** 새 프로젝트를 만들 때 함께 정하는 것 (명세 171). 이미 프로젝트가 있는 폴더를 열 때는 쓰지 않는다 */
+const ProjectSetup = {
+  summary: z.string().optional(),
+  color: z.enum(PROJECT_COLORS).optional(),
+  /** 사용자가 더한 유형의 이름 */
+  kindName: z.string().optional(),
+  /** 카드 그림: figure:<그림 id>. 컴퓨터에서 고른 파일은 만든 뒤에 올린다 */
+  image: z.string().optional(),
+  /** PDF 서식 id */
+  latexTemplate: z.string().optional(),
+  outputFormats: OutputFormatChoices.optional(),
+  /** 「에이전트가 지킬 것」: workbench/rules/project.md로 쓴다 */
+  rules: z.string().max(20_000).optional(),
+  /** 참고 자료로 고른 개념노트의 이름 (research.yaml의 concepts:) */
+  concepts: z.array(z.string()).max(200).optional(),
+  chat: ProjectChatStart.optional(),
+}
 
 /**
  * POST /researches: 등록. workbench/가 없으면 createWorkbench가 true일 때만 만든다.
@@ -78,6 +113,7 @@ export const RegisterBody = z.object({
   tags: z.array(z.string()).optional(),
   libraryPreambles: z.array(z.string()).optional(),
   repoPreambles: z.array(z.string()).optional(),
+  ...ProjectSetup,
 }).strict()
 
 /** POST /researches/new: 저장소 없이 새로 시작. parent(없으면 앱이 저장소를 두는 폴더) 아래에 제목 이름의 폴더를 만들고 git 저장소로 시작한 뒤 등록한다 */
@@ -87,8 +123,11 @@ export const NewProjectBody = z.object({
   question: z.string().optional(),
   kind: z.unknown().optional(),
   fields: z.unknown().optional(),
+  ...ProjectSetup,
 }).strict()
 
+export type FoundProject = z.infer<typeof FoundProject>
+export type GitHubProject = z.infer<typeof GitHubProject>
 export type GitHubUrlBody = z.infer<typeof GitHubUrlBody>
 export type GitHubRepoParsed = z.infer<typeof GitHubRepoParsed>
 export type CloneBody = z.infer<typeof CloneBody>
