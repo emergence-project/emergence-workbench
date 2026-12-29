@@ -437,7 +437,7 @@ describe('화면 설정', () => {
 
     // 다시 켜도 남아 있다
     const b = buildApp({ configDir })
-    expect((await b.inject({ method: 'GET', url: '/api/settings' })).json().ui).toMatchObject({ theme: 'dark', editorSize: 14, density: 'compact', makeTable: 'csv', makeReport: 'agent' })
+    expect((await b.inject({ method: 'GET', url: '/api/settings' })).json().ui).toMatchObject({ theme: 'dark', editorSize: 14, density: 'compact', makeTable: 'csv', makeReport: 'auto' })
     expect(fs.readFileSync(path.join(configDir, 'config.yaml'), 'utf8')).toMatch(/ui:\n(?:\s+\w+: .*\n)*?\s+theme: dark/)
     await b.close()
   })

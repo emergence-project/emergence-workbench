@@ -39,7 +39,7 @@ export interface McpOptions {
   outside?: boolean
   screen?: boolean
   account?: string
-  /** 에이전트가 만드는 형식 (명세 163): output_add의 설명에 넣는 문장 (madeNote.ts). 모두 맡겼으면 없다 */
+  /** 에이전트가 만드는 형식 (명세 163): output_add의 설명에 넣는 문장 (madeNote.ts). 앱에 닿지 않으면 없다 */
   made?: string | undefined
   plugins?: readonly ServerPlugin[]
   groupRoom?: boolean

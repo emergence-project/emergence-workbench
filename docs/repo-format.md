@@ -101,7 +101,7 @@ YAML 지도 하나. 깨진 YAML이면 프로젝트가 "열 수 없음"으로 보
 | `concepts` | 개념노트 id 목록 | `[]` |
 | `topics` | 주제 목록 (§2.2). 주제 폴더면 id 한 줄씩 (순서) | `[]` |
 | `task-format` | `2`일 때만 새 작업을 형식 2로 만든다 (§7.1, 2026-12-18~). 앱이 새로 만드는 프로젝트에는 처음부터 적는다(2026-12-25~). 있는 프로젝트는 사용자가 켠다 | 옛 형식으로 만든다 |
-| `output-formats` | 에이전트가 만드는 형식 (명세 163, 2026-12-29~). `report`(md · tex · html · pdf) · `table`(csv · tsv) · `figure`(svg · png · tikz · pdf) · `slides`(html · tex) 가운데 고른 칸만. `agent`는 에이전트에게 맡김. 모르는 값은 없는 것으로 읽고 파일에는 남긴다 | 앱 설정을 따름 |
+| `output-formats` | 에이전트가 만드는 형식 (명세 163, 2026-12-29~). `report`(md · tex · html · pdf) · `table`(csv · tsv) · `figure`(svg · png · tikz · pdf) · `slides`(html · tex) 가운데 고른 칸만. `auto`는 자동(에이전트가 고름). 모르는 값은 없는 것으로 읽고 파일에는 남긴다 | 앱 설정을 따름 |
 | `folders` | 표준 밖 맨 위 폴더 `"폴더 — 설명"` 목록 (§1.1). 표준 폴더·하위 경로는 적지 않는다 | `[]` |
 | `sources` | 자료 지도 (§2.1) | |
 

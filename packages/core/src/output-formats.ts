@@ -1,12 +1,12 @@
 /**
  * 에이전트가 만드는 형식 (명세 163). 설정 › 작업물과 프로젝트 수정 창이 고르고, 도구 output_add의 설명(서버 madeNote.ts)이 읽는다.
  */
-/** 에이전트가 만드는 것마다 고를 수 있는 형식. agent = 에이전트에게 맡김. 앱의 값은 화면 설정의 같은 이름의 칸, 프로젝트의 값은 research.yaml의 `output-formats:`에 kind 이름으로 있다 */
+/** 에이전트가 만드는 것마다 고를 수 있는 형식. auto = 자동 (에이전트가 madeNote.ts의 기준으로 고름). 앱의 값은 화면 설정의 같은 이름의 칸, 프로젝트의 값은 research.yaml의 `output-formats:`에 kind 이름으로 있다 */
 export const MADE_FORMATS = {
-  makeReport: ['agent', 'md', 'tex', 'html', 'pdf'],
-  makeTable: ['agent', 'csv', 'tsv'],
-  makeFigure: ['agent', 'svg', 'png', 'tikz', 'pdf'],
-  makeSlides: ['agent', 'html', 'tex'],
+  makeReport: ['auto', 'md', 'tex', 'html', 'pdf'],
+  makeTable: ['auto', 'csv', 'tsv'],
+  makeFigure: ['auto', 'svg', 'png', 'tikz', 'pdf'],
+  makeSlides: ['auto', 'html', 'tex'],
 } as const
 export type MadeKey = keyof typeof MADE_FORMATS
 export const MADE_KEYS: readonly MadeKey[] = ['makeReport', 'makeTable', 'makeFigure', 'makeSlides']
@@ -29,10 +29,10 @@ export function projectFormats(raw: unknown): ProjectFormats | undefined {
   return { ...(report && { report }), ...(table && { table }), ...(figure && { figure }), ...(slides && { slides }) }
 }
 
-/** 도구 output_add의 설명에 넣는 말: 고른 것만 「report: tex, table: csv」. 모두 맡겼으면 빈 글 */
+/** 도구 output_add의 설명에 넣는 말: 「report: auto, table: csv, …」 */
 export function madeList(app: MadeFormats, project?: ProjectFormats): string {
-  return MADE_KEYS.flatMap((k) => {
+  return MADE_KEYS.map((k) => {
     const v = project?.[MADE_NAMES[k]] ?? app[k]
-    return v === 'agent' ? [] : [`${MADE_NAMES[k]}: ${k === 'makeSlides' && v === 'tex' ? 'tex (beamer)' : v}`]
+    return `${MADE_NAMES[k]}: ${k === 'makeSlides' && v === 'tex' ? 'tex (beamer)' : v}`
   }).join(', ')
 }

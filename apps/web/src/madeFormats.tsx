@@ -5,7 +5,7 @@ import { t } from './i18n'
 import { Select } from './parts/Select'
 import { currentUi } from './ui'
 
-export const madeName = (k: MadeKey, v: string): string => (v === 'agent' ? t('에이전트에게 맡김', 'Up to the agent') : k === 'makeSlides' && v === 'tex' ? 'tex (beamer)' : v)
+export const madeName = (k: MadeKey, v: string): string => (v === 'auto' ? t('자동', 'Automatic') : k === 'makeSlides' && v === 'tex' ? 'tex (beamer)' : v)
 const LABEL: Record<MadeKey, string> = {
   makeReport: t('보고서', 'Reports'), makeTable: t('표', 'Tables'), makeFigure: t('그림', 'Figures'), makeSlides: t('슬라이드', 'Slides'),
 }

@@ -62,8 +62,8 @@ export const UiSettings = z.object({
 /** GET · PUT /settings */
 export const SettingsView = z.object({ ui: UiSettings }).strict()
 
-/** GET /settings/made-note: 앱 밖의 에이전트 입구가 도구 설명에 넣을, 에이전트가 만드는 형식의 문장 (명세 163, 서버 madeNote.ts). 모두 맡겼으면 null */
-export const MadeNoteView = z.object({ note: z.string().nullable() }).strict()
+/** GET /settings/made-note: 앱 밖의 에이전트 입구가 도구 설명에 넣을, 에이전트가 만드는 형식의 문장 (명세 163, 서버 madeNote.ts) */
+export const MadeNoteView = z.object({ note: z.string() }).strict()
 export type MadeNoteView = z.infer<typeof MadeNoteView>
 
 // ---------- 요청 ----------

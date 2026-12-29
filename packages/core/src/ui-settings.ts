@@ -66,10 +66,10 @@ export const DEFAULT_UI: UiSettings = {
   partOn: 'fill',
   linkWeight: 'medium',
   linkUnderline: 'hover',
-  makeReport: 'agent',
-  makeTable: 'agent',
-  makeFigure: 'agent',
-  makeSlides: 'agent',
+  makeReport: 'auto',
+  makeTable: 'auto',
+  makeFigure: 'auto',
+  makeSlides: 'auto',
 }
 
 /**

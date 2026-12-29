@@ -1,4 +1,4 @@
-// 에이전트가 만드는 형식 (명세 163 PR 2): 앱과 프로젝트에서 고른 것이 output_add의 설명에 그 프로젝트의 값으로 들어간다. 실제 모델은 돌리지 않는다
+// 에이전트가 만드는 형식 (명세 163): 앱과 프로젝트에서 고른 것이 output_add의 설명에 그 프로젝트의 값으로 들어간다. 실제 모델은 돌리지 않는다
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -28,27 +28,37 @@ const describeAdd = async (server: McpServer) => {
 }
 
 describe('만드는 형식의 문장', () => {
-  it('모두 맡겼으면 없고, 고른 것만 따르는 차례와 함께 적는다', () => {
-    expect(madeNote(DEFAULT_UI, [{ id: 'p' }])).toBeUndefined()
-    const s = madeNote({ ...DEFAULT_UI, makeTable: 'csv', makeSlides: 'tex' }, [{ id: 'p' }])!
-    expect(s).toContain('table: csv, slides: tex (beamer).')
+  const PLAIN = 'report: auto, table: auto, figure: auto, slides: auto.'
+  it('처음에는 모두 자동이고, 고르는 기준과 따르는 차례를 적는다', () => {
+    const s = madeNote(DEFAULT_UI, [{ id: 'p' }])
+    expect(s).toContain(PLAIN)
     expect(s).toMatch(/asks for in this conversation comes first, then this repository's guidance, then these/)
-    expect(s).not.toMatch(/report|figure|also hand over the source/)
+    expect(s).toMatch(/the app shows it, the user can edit it in the app, the file is small, and it is easy to manage/)
+    expect(s).toMatch(/report md.*table csv.*plot svg.*tikz.*slides html/)
+    expect(s.length).toBeLessThan(900)
   })
-  it('pdf · png는 원본도 건네라고 하고, tikz가 아닌 그림은 tikz 규칙을 대신한다', () => {
-    const of = (makeFigure: 'png' | 'tikz' | 'svg') => madeNote({ ...DEFAULT_UI, makeFigure }, [{ id: 'p' }])!
-    expect(of('png')).toMatch(/also hand over the source.*replaces the rule/)
-    expect(of('svg')).toContain('replaces the rule'); expect(of('svg')).not.toContain('also hand over the source')
-    expect(of('tikz')).not.toMatch(/replaces|also hand over/)
+  it('고른 것에는 자동의 기준을 적지 않는다', () => {
+    const s = madeNote({ ...DEFAULT_UI, makeTable: 'tsv', makeSlides: 'tex' }, [{ id: 'p' }])
+    expect(s).toContain('table: tsv, figure: auto, slides: tex (beamer).')
+    expect(s).not.toMatch(/table csv|slides html/)
+    expect(madeNote({ makeReport: 'md', makeTable: 'csv', makeFigure: 'tikz', makeSlides: 'html' }, [{ id: 'p' }])).not.toMatch(/auto|tikz rules|also hand over/)
   })
-  it('프로젝트의 「맡김」은 앱의 값을 거두고, 여러 프로젝트의 대화에는 다른 값을 따로 적는다', () => {
+  it('pdf · png는 원본도 건네라고 하고, tikz의 규칙은 tikz 그림에만 쓴다', () => {
+    const of = (makeFigure: 'png' | 'tikz' | 'svg') => madeNote({ ...DEFAULT_UI, makeFigure }, [{ id: 'p' }])
+    expect(of('png')).toMatch(/also hand over the source.*only for tikz figures/)
+    expect(of('svg')).toContain('only for tikz figures'); expect(of('svg')).not.toContain('also hand over the source')
+    expect(of('tikz')).not.toMatch(/only for tikz|also hand over/)
+  })
+  it('프로젝트의 「자동」은 앱의 값을 거두고, 여러 프로젝트의 대화에는 다른 값을 따로 적는다', () => {
     const app = { ...DEFAULT_UI, makeTable: 'csv' as const }
-    expect(madeNote(app, [{ id: 'p', formats: { table: 'agent' } }])).toBeUndefined()
-    expect(madeNote(app, [{ id: 'p' }, { id: 'q', formats: { table: 'tsv' } }, { id: 'r' }])).toMatch(/table: csv\..*In project q instead: table: tsv\.$/)
+    expect(madeNote(app, [{ id: 'p', formats: { table: 'auto' } }])).toContain(PLAIN)
+    const s = madeNote(app, [{ id: 'p' }, { id: 'q', formats: { table: 'tsv' } }, { id: 'r' }])
+    expect(s).toMatch(/table: csv,.*In project q: report: auto, table: tsv,/); expect(s).not.toContain('project r')
   })
 })
 
 describe('대화가 받는 형식', () => {
+  const PLAIN_TABLE = 'table: auto,'
   let tmp: string, app: ReturnType<typeof buildApp>
   const runner: AgentRunner = async function* () { yield { type: 'result', ok: true } }
   const yaml = (rid: string) => path.join(tmp, rid, 'workbench/research.yaml')
@@ -71,19 +81,20 @@ describe('대화가 받는 형식', () => {
 
   it('프로젝트의 값이 앱의 값보다 먼저이고, 「앱 설정을 따름」으로 되돌리면 research.yaml이 처음과 같다', async () => {
     const a = await chat('alpha'), b = await chat('beta'), before = fs.readFileSync(yaml('alpha'), 'utf8')
-    const plain = await inChat(a)
-    expect(plain).not.toContain('Formats the user chose')
-    expect(plain).toBe(await describeAdd(createMcpServer({ baseUrl: 'http://127.0.0.1:1' })))
+    const plain = await inChat(a), alone = await describeAdd(createMcpServer({ baseUrl: 'http://127.0.0.1:1' }))
+    expect(plain).toContain(PLAIN_TABLE); expect(alone).not.toContain('Formats (spec 163)')
+    // Claude Code는 긴 설명의 뒤를 자른다 (옛 판은 2,048자): 형식과 슬라이드의 규칙은 그 앞에 있다
+    expect(plain.indexOf('inline translate')).toBeLessThan(2048)
     expect((await app.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { makeTable: 'csv' } } })).json().ui.makeTable).toBe('csv')
     expect((await info('alpha', { table: 'tsv' })).statusCode).toBe(200)
     expect(fs.readFileSync(yaml('alpha'), 'utf8')).toMatch(/output-formats:\n {2}table: tsv/)
     expect((await app.inject({ method: 'GET', url: '/api/researches/alpha' })).json().research.outputFormats).toEqual({ table: 'tsv' })
-    expect(await inChat(a)).toContain('table: tsv.')
-    expect(await inChat(b)).toContain('table: csv.')
-    expect((await app.inject({ method: 'GET', url: '/api/settings/made-note' })).json().note).toMatch(/table: csv\..*In project alpha instead: table: tsv\./)
+    expect(await inChat(a)).toContain('table: tsv,')
+    expect(await inChat(b)).toContain('table: csv,')
+    expect((await app.inject({ method: 'GET', url: '/api/settings/made-note' })).json().note).toMatch(/table: csv,.*In project alpha: report: auto, table: tsv,/)
     expect((await info('alpha', { table: null })).statusCode).toBe(200)
     expect(fs.readFileSync(yaml('alpha'), 'utf8')).toBe(before)
-    expect(await inChat(a)).toContain('table: csv.')
+    expect(await inChat(a)).toContain('table: csv,')
   })
   it('모르는 값은 받지 않고, 파일에 있는 모르는 칸은 읽지 않되 남긴다', async () => {
     expect((await info('beta', { table: 'xlsx' })).statusCode).toBe(400)
