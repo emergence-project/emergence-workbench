@@ -42,8 +42,6 @@ export interface WidgetDef {
   under?: string
   /** 위젯 밖으로 떠 나오는 판(찾기 결과 등)을 자르지 않는다. 내용은 제 칸 안에 맞춰야 한다 */
   spill?: boolean
-  /** 한 줄 높이일 때 내용 높이만 쓴다 (찾기 칸, 12/12): 그 줄에 이런 위젯만 있으면 보기에서 줄 높이를 내용에 맞춘다 (rowTracks) */
-  fit?: boolean
   /** 위젯이 받는 고르기와 처음 값 (⋯ 메뉴). 둘 이상 고를 수 있는 것만 메뉴에 나온다 */
   options?: { period?: readonly WidgetPeriod[]; amount?: readonly WidgetAmount[]; view?: readonly WidgetView[] }
   defaults?: { period?: WidgetPeriod; amount?: WidgetAmount; view?: WidgetView }
@@ -54,16 +52,15 @@ export interface WidgetDef {
 export type WidgetShape = Pick<WidgetDef, 'id' | 'size' | 'min' | 'at' | 'wide' | 'under'>
 
 /**
- * 4 · 5칸 격자의 줄 높이 (grid-template-rows). 줄은 96px이다. 보기에서 한 줄을 한 줄 높이의 fit 위젯(찾기 칸)만 차지하면 그 줄은 내용 높이다:
- * 찾기 칸 아래에 빈 곳(46px쯤)이 남아 아래 위젯이 내려가지 않게 (12/6 남은 것). 빈 줄과 배치 고치기에서는 96px 그대로다(끌기 계산이 칸 높이를 쓴다)
+ * 4 · 5칸 격자의 줄 높이 (grid-template-rows). 위젯은 내용 높이만 쓰고, 정한 줄 수는 최대 높이다 (12/29 사용자 결정 「위젯을 내용 높이로」):
+ * 줄은 내용만큼이되 96px까지 자란다. 배치 고치기에서는 96px 그대로다(끌기 계산이 칸 높이를 쓴다)
  */
-export function rowTracks(shown: readonly WidgetPlace[], rows: number, fits: (id: string) => boolean, editing: boolean, grown: readonly string[] = []): string {
+export function rowTracks(shown: readonly WidgetPlace[], rows: number, editing: boolean, grown: readonly string[] = []): string {
   return Array.from({ length: rows }, (_, y) => {
     const here = shown.filter((p) => p.y <= y && y < p.y + p.h)
     if (editing) return `${GRID_ROW_PX}px`
     // 펼친 위젯(useWidgetGrow)이 걸친 줄은 내용만큼 늘어 아래 위젯을 민다 (12/12 22:44 피드백)
-    if (here.some((p) => grown.includes(p.id))) return `minmax(${GRID_ROW_PX}px, auto)`
-    return here.length > 0 && here.every((p) => p.h === 1 && fits(p.id)) ? 'auto' : `${GRID_ROW_PX}px`
+    return here.some((p) => grown.includes(p.id)) ? 'auto' : `fit-content(${GRID_ROW_PX}px)`
   }).join(' ')
 }
 
@@ -207,6 +204,8 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
   const foldRows = [...new Set(shown.map((p) => p.y))].sort((a, b) => a - b)
   const hidden = defs.filter((d) => !list.some((p) => p.id === d.id))
   const rows = Math.max(1, ...shown.map((p) => p.y + p.h))
+  /** 펼친 위젯과 줄을 나누는 위젯: 함께 늘어난 칸을 채우도록 최대 높이를 두지 않는다 */
+  const byGrown = (p: WidgetPlace) => shown.some((g) => g.id !== p.id && grown.includes(g.id) && g.y < p.y + p.h && p.y < g.y + g.h)
   const defOf = (id: string) => defs.find((d) => d.id === id)!
 
   const startDrag = (e: ReactPointerEvent<HTMLElement>, id: string, mode: Drag['mode']) => {
@@ -280,7 +279,7 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
           {/* 「완료」 (12/13 피드백): 배치는 바꿀 때마다 저장되므로 「저장」이 아니고, 고치기만 마친다 */}
           <Button primary data-ui="배치 끝내기" onClick={toggleEditing}>{t('완료', 'Done')}</Button>
       </div>}
-      <div ref={box} className="wg-grid" data-cols={view} style={view >= GRID_COLS ? { gridTemplateRows: rowTracks(shown, rows, (id) => !!defOf(id).fit, editing, grown) } : undefined}
+      <div ref={box} className="wg-grid" data-cols={view} style={view >= GRID_COLS ? { gridTemplateRows: rowTracks(shown, rows, editing, grown) } : undefined}
         onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={cancelDrag}>
         {drag && <div className="wg-guides" aria-hidden style={{ gridRow: `1 / span ${rows + 1}` }}>{Array.from({ length: (rows + 1) * full }, (_, i) => <span key={i} />)}</div>}
         {shown.map((p) => {
@@ -293,7 +292,7 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
                 ? capStyle(p.h)
                 : view === 2
                   ? { ...capStyle(p.h), gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${foldRows.indexOf(p.y) + 1}` }
-                  : { gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}>
+                  : { ...(!editing && !byGrown(p) && capStyle(p.h)), gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}>
               <GrowContext.Provider value={growFor(p.id)}><div className="wg-body" inert={editing}>{d.render(place)}</div></GrowContext.Provider>
               {editing && <>
                 <div className="wg-edit" data-ui="위젯 고치기 줄">

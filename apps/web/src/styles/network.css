@@ -9,8 +9,7 @@
 /* 네트워킹 첫 화면: 사람 카드 (10/4 14:46). 얼굴 대신 무채색 머리글자 */
 .net-avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--bg-sunken); color: var(--text-2); font-size: var(--fs-2xs); font-weight: var(--fw-strong); }
 .net-avatar.big { width: 44px; height: 44px; font-size: var(--fs-md); }
-.nav.net-me { gap: var(--sp-2); margin-bottom: var(--sp-2); }
-.nav.net-me .net-avatar { width: 22px; height: 22px; }
+.nav.net-me .net-avatar { width: 20px; height: 20px; }
 .net-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .net-group { margin-bottom: var(--sp-4); }
 .net-group-h { font-size: var(--fs-sm); font-weight: var(--fw-strong); color: var(--text-2); margin: 0 0 var(--sp-2); }

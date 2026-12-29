@@ -28,9 +28,10 @@ import { readOnlyLabel, TaskDiagnostics, TaskDialog, useTasks } from './WorkTask
 
 type Mark = 'working' | 'error' | null
 /** 표의 열과 폭 (시안 「기록 › 작업」의 표) */
+// 폭의 합(760px)은 맥북 화면에서 왼쪽 목록과 정보 칸을 함께 연 본문에 들어간다 (12/29)
 const COLUMNS: { id: TaskListSort; label: string; width: string }[] = [
-  { id: 'title', label: t('작업', 'Task'), width: '300px' }, { id: 'state', label: t('상태', 'Status'), width: '250px' },
-  { id: 'topic', label: t('주제', 'Topic'), width: '120px' }, { id: 'agent', label: t('맡은 에이전트', 'Agent'), width: '130px' }, { id: 'mtime', label: t('고친 때', 'Edited'), width: '90px' },
+  { id: 'title', label: t('작업', 'Task'), width: '230px' }, { id: 'state', label: t('상태', 'Status'), width: '190px' },
+  { id: 'topic', label: t('주제', 'Topic'), width: '120px' }, { id: 'agent', label: t('맡은 에이전트', 'Agent'), width: '120px' }, { id: 'mtime', label: t('고친 때', 'Edited'), width: '100px' },
 ]
 const isSort = (id: string): id is TaskListSort => COLUMNS.some((c) => c.id === id)
 const editedAt = (task: Task) => { const [date = '', time = ''] = localStamp(task.mtime).split(' '); return journalWhen(date, time) }

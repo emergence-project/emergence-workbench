@@ -73,6 +73,7 @@ const ACTS: Names = {
   ExitPlanMode: ['계획 보이기', 'Show plan'],
   AskUserQuestion: ['질문하기', 'Ask question'],
 
+  review_propose: ['검토 제안하기', 'Propose review'],
   account_propose: ['계정 제안하기', 'Propose account'],
   day_memo_add: ['달력 메모 적기', 'Add calendar memo'],
   day_memo_edit: ['달력 메모 고치기', 'Edit calendar memo'],

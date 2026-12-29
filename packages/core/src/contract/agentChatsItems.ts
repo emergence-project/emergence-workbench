@@ -249,6 +249,12 @@ export const ChatItem = z.discriminatedUnion('kind', [
   EnvCard,
   /** 돈이 드는 계정으로 바꾸자는 카드 (명세 140, contract/accountCard.ts) */
   AccountCard,
+  /**
+   * 검토나 토론을 해 보자는 카드 (명세 168, contract/proposeCard.ts): by = 검토자나 참가자, q = 토론의 물음.
+   * answer: started 시작함 · refused 하지 않기 · withdrawn 새 제안이나 일을 이은 대화 때문에 닫음. 없으면 기다리는 중. told = 「하지 않기」를 대화에 전했다, spoke = 답한 뒤에 사용자가 입력란에서 말했다
+   */
+  z.object({ kind: z.literal('propose'), at: z.string(), id: z.string(), what: z.enum(['review', 'debate']), why: z.string(), by: z.array(AgentId), q: z.string().optional(),
+    answer: z.enum(['started', 'refused', 'withdrawn']).optional(), answeredAt: z.string().optional(), told: z.literal(true).optional(), spoke: z.literal(true).optional() }).strict(),
   /** 받기 카드 「피드백으로 받을까요?」 (12/27, contract/acceptCard.ts) */
   AcceptCard,
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */

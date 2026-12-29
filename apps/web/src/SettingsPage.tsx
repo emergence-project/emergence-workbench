@@ -38,6 +38,7 @@ import { AdminDevSettings } from './AdminDevSettings'
 import { useAdmin } from './admin'
 import { SecHead } from './parts/PageHead'
 import { usePhone } from './phoneLayout'
+import { SideLabel, SideRow } from './parts/SideRow'
 
 /**
  * 설정: 화면 모양을 바꾼다. 바꾸면 바로 입혀지고 앱 설정 파일(config.yaml의 ui:)에 저장된다.
@@ -144,14 +145,10 @@ export function SettingsSide({ part, item, sub }: { part?: string; item?: string
     const open = subs.some((x) => x.on)
     return (
       <div key={key} className="set-side-group">
-        <button className="nav" aria-expanded={open} data-ui="설정 줄" data-ui-item={label} onClick={first}>
-          <span className="label">{label}</span><span className="tree-chev" aria-hidden><span>›</span></span>
-        </button>
+        <SideRow open={open} label={label} data-ui="설정 줄" data-ui-item={label} onClick={first} />
         {open && <div className="tree-notes side-sub">
           {subs.map((x) => (
-            <button key={x.key} className={`nav tree-note${x.on ? ' on' : ''}`} aria-current={x.on ? 'page' : undefined} data-ui="설정 하위 줄" data-ui-item={x.label} onClick={x.open}>
-              <span className="label">{x.label}</span>
-            </button>
+            <SideRow key={x.key} sub on={x.on} label={x.label} data-ui="설정 하위 줄" data-ui-item={x.label} onClick={x.open} />
           ))}
         </div>}
       </div>
@@ -162,14 +159,12 @@ export function SettingsSide({ part, item, sub }: { part?: string; item?: string
       <div className="set-side" data-ui="설정 목록">
         {SETTINGS_GROUPS.map((g) => (
           <Fragment key={g.key}>
-            <div className="side-sublabel">{g.label}</div>
+            <SideLabel>{g.label}</SideLabel>
             {g.parts.filter((p) => admin || p.key !== 'admin').map((p) => p.key === 'agents'
               ? group(p.key, p.label, () => go({ page: 'settings', part: p.key, ...(!phone && { sub: AGENT_SUBS[0] }) }),
                 [...AGENT_SUBS.map((k) => ({ key: k, label: AGENT_SUB_NAME[k](), on: cur === p.key && (sub ?? AGENT_SUBS[0]) === k, open: () => go({ page: 'settings', part: p.key, sub: k }) })), { key: 'guides', label: t('지침은 앱 문서에서 ›', 'Guides are in App docs ›'), on: false, open: () => go({ page: 'docs', view: 'guides' }) }])
               : (
-              <button key={p.key} className={`nav${cur === p.key ? ' on' : ''}`} data-ui="설정 줄" data-ui-item={p.label} onClick={() => go({ page: 'settings', part: p.key })}>
-                <span className="label">{p.label}</span>
-              </button>
+              <SideRow key={p.key} on={cur === p.key} label={p.label} data-ui="설정 줄" data-ui-item={p.label} onClick={() => go({ page: 'settings', part: p.key })} />
             ))}
           </Fragment>
         ))}

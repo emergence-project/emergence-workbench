@@ -222,11 +222,11 @@ summary: "작업은 가볍게 시작하고 끝난 내용마다 보고 노트를 
 - [x] C11. 수정 검토에서 노트 전체 글과 바뀐 곳이 함께 보이고, 오른쪽에서 묻고 답할 수 있다. 「모두 승인」은 화면에 보인 제안만 승인한다. (시험 · 그림)
   - 근거: 2026-12-29 PR #2205. 브라우저 검사 `edit-groups`가 노트의 모든 절이 차례로 보이는지, 화면을 연 뒤 온 제안이 「모두 승인」 뒤에 남고 그 수를 알리는지 본다. 댓글로 묻고 답을 받는 것은 `comment-chat`이 본다. 단위 시험은 `reviewItems.test.ts`. 그림은 넓은 화면(두 칸)과 760px에서 보았다.
 - [x] C12. 1절을 「저장」하면 승인 전으로 남고, 「저장하고 승인」하면 승인된다. (시험)
-  - 근거: 2026-12-29 PR #PPPP. `taskOwn.test.ts`의 「「저장」은 글만 쓰고 승인 전으로 남는다 …」와 브라우저 검사 `task-doc-check`의 `plan-edit`. 그림은 `task-doc-plan-edit`.
+  - 근거: 2026-12-29 PR #2215. `taskOwn.test.ts`의 「「저장」은 글만 쓰고 승인 전으로 남는다 …」와 브라우저 검사 `task-doc-check`의 `plan-edit`. 그림은 `task-doc-plan-edit`.
 - [x] C13. 사용자가 고친 결론의 문단을 에이전트의 보고가 바꾸면 파일의 그 문단은 그대로이고 제안이 생긴다. (시험)
-  - 근거: 2026-12-29 PR #PPPP. `taskOwn.test.ts`의 「보고가 바꾸면 그 문단은 그대로이고 제안이 생기며 …」와 브라우저 검사 `task-doc-check`의 `section-edit`. 그림은 `task-doc-held` · `task-doc-held-review`.
+  - 근거: 2026-12-29 PR #2215. `taskOwn.test.ts`의 「보고가 바꾸면 그 문단은 그대로이고 제안이 생기며 …」와 브라우저 검사 `task-doc-check`의 `section-edit`. 그림은 `task-doc-held` · `task-doc-held-review`.
 - [x] C14. 승인한 주장의 문장을 사용자가 고치면 앞의 판정이 이력에 남고 판정 대기가 된다. (시험)
-  - 근거: 2026-12-29 PR #PPPP. `taskOwn.test.ts`의 「승인한 주장이면 앞의 판정이 이력에 남고 판정 대기가 된다 …」. 그림은 `task-doc-claim-edit`.
+  - 근거: 2026-12-29 PR #2215. `taskOwn.test.ts`의 「승인한 주장이면 앞의 판정이 이력에 남고 판정 대기가 된다 …」. 그림은 `task-doc-claim-edit`.
 - [x] C15. 완료 조건을 비운 작업에서 에이전트가 받는 안내에 승인을 기다리라는 말이 없고, 보고한 뒤에도 그 작업은 「진행 중」이다. (시험)
   - 근거: 2026-12-29 PR #QQQQ. `taskStart.test.ts`의 「완료 조건을 비운 작업을 넘기면 승인을 기다리지 말고 …」와 `task-status.test.ts`의 「plan-by none이면 보고한 뒤에도 …」. 그림은 `task-doc-light`.
 - [x] C16. 작업에 딸린 「요약」 노트가 「읽을 글」의 맨 위에 「보고」로 보인다. 글이 있는 절은 모두 보이고 빈 절은 숨는다. (시험 · 그림)
