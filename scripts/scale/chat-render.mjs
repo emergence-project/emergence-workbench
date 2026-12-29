@@ -64,7 +64,11 @@ try {
     const date = `2026-01-${String(1 + (i % 28)).padStart(2, '0')}`, time = `${String(9 + Math.floor(i / 28 / 60)).padStart(2, '0')}:${String(Math.floor(i / 28) % 60).padStart(2, '0')}`
     return { date, time, kind: '수정', target: `화면 ${i % 40} › 목록`, text: `예제 ${i}`, n: 1, key: `${date} ${time} 화면 ${i % 40} › 목록` }
   }) }
-  browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+  browser = await chromium.launch({
+    // The page is answered here and not by the server, so Chrome would refuse its live notices (a web socket to this computer)
+    args: ['--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets'],
+    ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }),
+  })
 
   const measure = async (/** @type {string} */ name, /** @type {any[]} */ all) => {
     const start = all.length - MORE
@@ -113,6 +117,7 @@ try {
       if (change === write) { state.writing = ' '; state.tick++; await say({ type: 'agent-chat', research: '_app', id: real.id }); await wait(1200) }
       await step(true, change, ms)
       const drawn = await page.evaluate(() => { const { rows, texts } = /** @type {any} */ (window).__rows; return { rows, texts } }), times = []
+      if (change === add && !drawn.rows) throw new Error('The new item did not reach the screen: the live notices do not work')
       for (let i = 0; i < RUNS; i++) times.push(await step(false, change, ms))
       Object.assign(out, { [label]: { drawn, page_busy_ms: midMax(times) } })
     }
