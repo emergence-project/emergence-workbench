@@ -63,6 +63,8 @@ export const qk = {
   /** 지침 파일의 목록 · 하나 (명세 126). repoFiles 아래라 workbench/rules/가 바뀌면 함께 다시 받는다 */
   guides: (rid: string) => ['project', rid, 'file', '', 'guides'] as const,
   guide: (rid: string, path: string) => ['project', rid, 'file', '', 'guide', path] as const,
+  /** 운영 문서의 목록 (명세 158). repoFiles 아래라 노트 알림에 함께 다시 받는다 */
+  operatingDocs: (rid: string) => ['project', rid, 'file', '', 'operating'] as const,
   /** 프로젝트 정보 › 파일의 목록 (repoFiles 아래라 노트 · sources가 바뀌면 함께 다시 받는다) */
   repoTree: (rid: string) => ['project', rid, 'file', ''] as const,
   /** 저장소 상태(브랜치 · GitHub와 같은지 · 커밋 안 한 변경): 현황의 동기화 줄과 저장소 표가 함께 읽는다 */

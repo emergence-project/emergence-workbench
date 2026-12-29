@@ -88,13 +88,13 @@ export function DocsSide({ route, feedbackCount }: { route: Route; feedbackCount
   )
 }
 
-/** 라이브러리의 운영 문서: 에이전트 지침의 하위 묶음 (설정 › 라이브러리 관리와 같은 목록). 탭은 잠긴 글이지만 이 글은 바로 고친다.
+/** 라이브러리의 지침 문서: 에이전트 지침의 하위 묶음 (설정 › 라이브러리 관리와 같은 목록). 탭은 잠긴 글이지만 이 글은 바로 고친다.
  *  at = 켤 줄 (placeOfRoute의 library/<파일>). 파일이 없으면 첫 문서 */
 function LibraryRows({ at }: { at?: string }) {
   const docs = useLibraryDocs().data?.docs ?? [], on = at === LIBRARY_ROW ? docs[0]?.file : at?.startsWith(LIBRARY_ROW) ? at.slice(LIBRARY_ROW.length) : undefined
   if (!docs.length) return null
   return <>
-    <SideLabel title={t('공유 라이브러리의 운영 문서. 잠긴 글이 아니어서 바로 고칩니다', 'Operating documents of the shared library. They are not locked, so you edit them directly')} n={t('바로 수정', 'Edit directly')}>{t('라이브러리', 'Library')}</SideLabel>
+    <SideLabel title={t('공유 라이브러리의 지침. 잠긴 글이 아니어서 바로 고칩니다', 'Guidance of the shared library. It is not locked, so you edit it directly')} n={t('바로 수정', 'Edit directly')}>{t('라이브러리', 'Library')}</SideLabel>
     {docs.map(({ file, title }) => <Row key={file} ui="앱 문서 라이브러리 줄" on={on === file} name={file} tip={title && `${file} · ${title}`} to={libraryDocRoute(file)} />)}
   </>
 }

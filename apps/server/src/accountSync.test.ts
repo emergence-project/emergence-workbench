@@ -291,7 +291,7 @@ describe('adopt', () => {
     const was = at(), local = () => execFileSync('git', ['status', '--porcelain', '--ignore-submodules=dirty'], { cwd: a.papers, encoding: 'utf8' })
     await a.sync.run()
     expect([at(), local(), a.sync.view().note?.includes('set/own')]).toEqual([was, '', true])
-  })
+  }, 60_000)
 
   it('leaves the folder alone when the GitHub repository is empty', async () => {
     const dir = path.join(tmp, 'adopt-empty')

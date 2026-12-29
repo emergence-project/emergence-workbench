@@ -34,6 +34,8 @@ export const uniqNames = (a: string[]): number => {
   const end = a.indexOf('--')
   return a.filter((x, n) => (end >= 0 && n > end) || ((x === '-' || !x.startsWith('-')) && !(/^-[fsw]$/.test(a[n - 1] ?? '') && /^\d+$/.test(x)))).length
 }
+/** file -C · --compile: magic 파일을 컴파일해 쓴다 (chat-auto.ts 도 쓴다) */
+export const fileCompiles = (a: string[]): boolean => a.some((x) => /^-[a-zA-Z0-9]*C/.test(x) || longOpt('--compile')(x))
 /** 파일 이름으로 펼쳐지는 글자 */
 const GLOB = (x: string) => /[*?[]/.test(x)
 const versionOnly: Rule = (args) => args.length === 1 && /^(-v|-V|--version)$/.test(args[0]!)
@@ -336,8 +338,7 @@ const PROGRAMS: Record<string, Rule> = {
   rg: without('--pre', '--hostname-bin'),
   // env · $ENV 는 환경 변수(열쇠)를 통째로 보인다
   jq: (a) => !a.some((x) => /\$ENV\b|(^|[^\w.])env\b|\$__prog/.test(x)),
-  // -C는 magic 파일을 컴파일해 쓴다
-  file: (a) => !a.some((x) => /^-[a-zA-Z]*C/.test(x) || longOpt('--compile')(x)),
+  file: (a) => !fileCompiles(a),
   // 둘째 이름은 쓸 파일이다: 별표가 두 파일로 펼쳐져도 그렇다
   // 둘째 이름은 쓸 파일이다. 입력을 뜻하는 - 와 -- 뒤의 낱말도 이름으로 센다 (cat f | uniq - out, 11/26 검토)
   uniq: (a) => uniqNames(a) <= 1 && !a.some(GLOB),

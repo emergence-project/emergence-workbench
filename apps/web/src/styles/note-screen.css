@@ -67,6 +67,8 @@
 .md-note-read > .note-head + .page-body, .md-note-read > .tn-line + .page-body { padding-top: var(--sp-4); }
 /* 작업 노트의 제목 아래 한 줄 (TaskNotes.tsx, 명세 156): 제목과 같은 폭 */
 .tn-line { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); box-sizing: border-box; width: 100%; max-width: 760px; margin: 0 auto; padding: var(--sp-2) var(--sp-6) 0; font-size: var(--fs-sm); }
+/* 운영 문서의 이름은 노트 머리에 보인다: 읽는 본문의 첫 # 제목은 되풀이하지 않는다 */
+.op-doc .md-note-read .md-note-body h1:first-of-type { display: none; }
 .tn-line > span { min-width: 0; overflow-wrap: anywhere; }
 .md-note-editing > .note-head { padding: var(--sp-3) var(--sp-4); max-width: none; border-bottom: 1px solid var(--line); }
 .pane > .note-head { flex: none; padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--line); }
