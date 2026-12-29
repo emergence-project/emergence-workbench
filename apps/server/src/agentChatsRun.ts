@@ -131,9 +131,16 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
     // 다시 붙음: 결과를 기다리던 호출은 단계 줄에서 되찾는다. 앞 차례에서 끊겨 끝남이 없는 줄은 이 에이전트의 것이 아니다
     for (const it of c.items) if (it.kind === 'step' && it.call && again?.calls?.includes(it.call)) running.set(it.call, it)
     /** 벽이 달라진 대화 (renew): 도는 명령과 계산이 끝나면 닫는다. 쉬는 대화도 같다 */
+    let cutAsk = false // 허락을 기다리는 호출이 있는 채 끊었다
+    const held = new Set<string>() // 벽이 달라진 뒤 허락을 물어 답 없이 붙들어 둔 호출
     const renewIfQuiet = () => {
-      // 허락을 기다리는 명령은 아직 돌지 않는다
-      if (!session.renew || (c.tasks ?? 0) || [...running.values()].some((x) => !x.sub && COMMAND_TOOLS.has(x.tool) && !this.shownCard(c, x.call))) return
+      if (!session.renew || (c.tasks ?? 0)) return
+      // 도구는 부른 차례로 돈다: 허락을 기다리는 호출과 그 뒤의 명령은 아직 돌지 않는다 (뒤의 것이 함께 돈다면 읽기만 하는 명령이다)
+      for (const x of running.values()) {
+        if (x.sub) continue
+        if (held.has(x.call!) || this.shownCard(c, x.call)) { cutAsk = true; break }
+        if (COMMAND_TOOLS.has(x.tool)) return
+      }
       if (LIVE.has(c.state)) abort.abort(RENEW)
       else this.close(session)
     }
@@ -191,7 +198,8 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
       const canUseTool = async (called: string, input: Record<string, unknown>, from?: { job?: string; call?: string }): Promise<ToolDecision> => {
         const tool = currentTool(called) // 옛 도구 이름도 지금 이름으로 판정하고 적는다 (12/27)
         if (off()) return { allow: false, message: 'The turn was stopped.' }
-        if (session.renew) return new Promise(() => {}) // 옛 벽의 에이전트에는 새 허락을 주지 않는다: 곧 닫히고, 새로 연 에이전트가 다시 묻는다
+        // 옛 벽의 에이전트에는 새 허락을 주지 않는다: 곧 닫히고, 새로 연 에이전트가 다시 묻는다
+        if (session.renew) { if (from?.call) held.add(from.call); session.renew(); return new Promise(() => {}) }
         // 질문 카드 (12/13 피드백 12/10 09:52 「(가)」): AskUserQuestion은 무엇을 바꾸지 않고 사용자에게 묻기만 하므로 허락 판정 대신 질문 카드로 묻고, 고른 답을 도구 입력의 answers로 돌려준다
         const questions = tool === ASK_TOOL ? questionsOf(input) : undefined
         if (questions) return askQuestions(questions, input, from)
@@ -417,6 +425,8 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
         if (e.type === 'tasks') { if ((c.tasks ?? 0) !== e.count) { c.tasks = e.count || undefined; this.touch(c); if (session.stale && this.settled(c)) this.idleLater(c, session, STALE_MS); session.renew?.() } continue }
         if (e.type === 'job') { const jobs = applyJob(c.jobs, e.id, e.patch, now()); if (jobs !== c.jobs) { c.jobs = jobs; this.touch(c) } continue }
         if (e.type === 'status') { if (!!c.compacting !== e.compacting) { c.compacting = e.compacting || undefined; this.touch(c) } continue }
+        // 끊는 사이 옛 에이전트가 「허락을 받지 못함」으로 차례를 마치는 말: 새로 연 에이전트가 그 일을 다시 묻게 버린다
+        if (cutAsk && abort.signal.reason === RENEW) continue
         // 쉬던 에이전트가 스스로 이어 감 (뒤에서 돌던 명령이 끝남 등) 또는 쉬는 동안 받은 지시
         if (!LIVE.has(c.state)) {
           c.state = 'running'; delete c.stoppedBy

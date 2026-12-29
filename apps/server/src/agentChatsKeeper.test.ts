@@ -157,6 +157,37 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
     expect(kinds(b, id, 'interrupted')).toEqual([])
   }, 60_000)
 
+  it('명령 둘을 함께 부른 채 벽이 좁아졌으면, 도는 명령만 기다리고 허락을 기다리는 명령은 기다리지 않는다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'PAIR')
+    await pause(300)
+    a.stopAll()
+    const old = file(p, id).keep!.id
+    rules.more = ['Read(//new-secret/**)']
+    const b = boot(p)
+    b.reattach()
+    b.resumeRestarted()
+    await wait(() => b.get(id).items.some((x) => x.kind === 'user' && x.resumed))
+    expect(fs.readFileSync(path.join(p.repo, 'ran.txt'), 'utf8')).toBe('x\n') // 허락한 명령은 끊기지 않고 한 번
+    expect(has(path.join(p.repo, 'second.txt'))).toBe(false)
+    await wait(() => b.get(id).state === 'idle' && !has(path.join(root, old)))
+  }, 60_000)
+
+  it('명령 둘 가운데 앞의 것의 허락을 묻는 채 벽이 좁아졌으면, 바로 닫고 그 카드를 남긴다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'PAIR', false)
+    await pause(300)
+    a.stopAll()
+    const old = file(p, id).keep!.id
+    rules.more = ['Read(//new-secret/**)']
+    const b = boot(p)
+    b.reattach()
+    b.resumeRestarted()
+    await wait(() => !has(path.join(root, old)))
+    expect(card(b, id)).toBeTruthy()
+    b.answer(id, card(b, id)!.id, 'allow')
+    await wait(() => b.get(id).state === 'idle')
+    expect(has(path.join(p.repo, 'second.txt'))).toBe(false)
+  }, 60_000)
+
   it('지침만 바뀌었으면 차례를 마친 뒤 닫고, 다음 지시는 새로 연다', async () => {
     const p = place(), a = boot(p), id = await start(a, 'SLOW')
     await pause(300)

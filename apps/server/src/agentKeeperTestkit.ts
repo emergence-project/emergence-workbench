@@ -3,9 +3,14 @@ import http from 'node:http'
 
 type Block = { type: string; text?: string; name?: string; input?: object; id?: string }
 /** 지시의 글로 부를 도구를 정하고, 결과가 오면 그 글을 담아 답하는 가짜 모델 */
-const CALLS: Record<string, Block> = {
+const CALLS: Record<string, Block | Block[]> = {
   SLOW: { type: 'tool_use', name: 'Bash', input: { command: 'sleep 3; echo x >> ran.txt; echo slow-done', description: 'x' } },
   CARD: { type: 'tool_use', name: 'Bash', input: { command: 'echo x >> card.txt; echo card-done', description: 'x' } },
+  // 한 답에서 명령 둘을 함께 부른다: Claude Code는 앞의 것이 끝난 뒤에야 뒤의 것의 허락을 묻는다
+  PAIR: [
+    { type: 'tool_use', name: 'Bash', input: { command: 'sleep 3; echo x >> ran.txt; echo first-done', description: 'x' } },
+    { type: 'tool_use', name: 'Bash', input: { command: 'echo x >> second.txt; echo second-done', description: 'x' } },
+  ],
   APPTOOL: { type: 'tool_use', name: 'mcp__app__merge', input: {} },
   CALC: { type: 'tool_use', name: 'Bash', input: { command: 'sleep 6; echo x >> calc.txt; echo calc-done', description: 'x', run_in_background: true } },
 }
@@ -19,15 +24,17 @@ export function fakeModel(): http.Server {
       const parts = j.messages.flatMap((m) => (typeof m.content === 'string' ? [] : m.content))
       const results = parts.filter((c) => c.type === 'tool_result'), all = JSON.stringify(j.messages)
       const call = j.tools?.some((t) => t.name === 'Bash') && !results.length ? Object.entries(CALLS).find(([k]) => all.includes(k))?.[1] : undefined
-      const block: Block = call ? { ...call, id: `toolu_${++n}` } : { type: 'text', text: `SAW ${JSON.stringify(results.at(-1)?.content ?? '')}${all.includes('<status>completed') ? ' NOTIFIED' : ''}` }
+      const blocks: Block[] = call ? [call].flat().map((x) => ({ ...x, id: `toolu_${++n}` })) : [{ type: 'text', text: `SAW ${JSON.stringify(results.at(-1)?.content ?? '')}${all.includes('<status>completed') ? ' NOTIFIED' : ''}` }]
       // THINK: 도구의 결과를 받고 답하기까지 잠시 걸린다
       setTimeout(() => {
       r.writeHead(200, { 'content-type': 'text/event-stream' })
       const s = (type: string, d: object) => r.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...d })}\n\n`)
       s('message_start', { message: { id: `msg_${++n}`, type: 'message', role: 'assistant', model: j.model, content: [], stop_reason: null, usage: { input_tokens: 10, output_tokens: 1 } } })
-      s('content_block_start', { index: 0, content_block: block.type === 'text' ? { type: 'text', text: '' } : { ...block, input: {} } })
-      s('content_block_delta', { index: 0, delta: block.type === 'text' ? { type: 'text_delta', text: block.text } : { type: 'input_json_delta', partial_json: JSON.stringify(block.input) } })
-      s('content_block_stop', { index: 0 })
+      for (const [index, block] of blocks.entries()) {
+      s('content_block_start', { index, content_block: block.type === 'text' ? { type: 'text', text: '' } : { ...block, input: {} } })
+      s('content_block_delta', { index, delta: block.type === 'text' ? { type: 'text_delta', text: block.text } : { type: 'input_json_delta', partial_json: JSON.stringify(block.input) } })
+      s('content_block_stop', { index })
+      }
       s('message_delta', { delta: { stop_reason: call ? 'tool_use' : 'end_turn' }, usage: { output_tokens: 5 } })
       s('message_stop', {})
       r.end()
