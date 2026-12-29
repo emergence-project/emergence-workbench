@@ -15,6 +15,7 @@ import { useDismiss } from './useDismiss'
 import { Button } from './parts/Button'
 import { BoardError, boardShown, hasTurn, RelatedSection, TurnSection, useBoard } from './WorkBoard'
 import { WorkSection } from './WorkNote'
+import { SideRow } from './parts/SideRow'
 
 /** 중앙 대화가 아직 없을 때 여는 화면의 주소 id (#/agent/central) */
 export const CENTRAL_PAGE = 'central'
@@ -24,7 +25,7 @@ const useCentralId = () => useChatList().data?.chats.find((c) => c.rid === CENTR
 
 /**
  * 대화 목록 맨 위의 「중앙」 줄 (11/21 피드백, 시안 central-line-right 안 C):
- * 이름 줄 오른쪽에 주황 글로 「결정 n · 멈춤 n」(0인 쪽은 숨김, 둘 다 0이면 비움), 아래 줄은 늘 설명글
+ * 이름 오른쪽에 주황 글로 「결정 n · 멈춤 n」(0인 쪽은 숨김, 둘 다 0이면 비움). 설명글은 툴팁에 (12/29)
  */
 export function CentralLine({ row, on, onOpen }: { row?: ChatRow; on: boolean; onOpen?(id: string): void }) {
   const { counts } = useBoard(row?.id)
@@ -33,16 +34,13 @@ export function CentralLine({ row, on, onOpen }: { row?: ChatRow; on: boolean; o
     counts.stopped > 0 && t(`멈춤 ${counts.stopped}`, `${counts.stopped} stopped`),
   ].filter(Boolean).join(' · ') : ''
   return (
-    <button className={`nav ac-line ac-central${on ? ' on' : ''}`} data-ui="중앙 대화 줄" onClick={() => (onOpen ? row && onOpen(row.id) : go({ page: 'agent', id: row?.id ?? CENTRAL_PAGE }))}>
-      <span className="ac-line-top">
-        {/* 앱 아이콘 표지, 상태 점은 그 모서리 (12/2 안 b). 내 차례(묻고 기다림 · 끝났는데 열어 보지 않음)는 다른 대화 줄과 같은 점 (11/26) */}
-        <ChatLineMark rid={CENTRAL_RID} dot={row && <ChatLineDot c={row} />} /><span className="label">{t('중앙', 'Central')}</span>
-        {need && <span className="ac-central-need" title={t('결정: 내 답을 기다림 · 멈춤: 오류 · 멈춤 · 차례 끝남 · 정체', 'To decide: waits for your answer · Stopped: error, stopped, turn ended or stalled')}>{need}</span>}
-      </span>
-      <span className="ac-line-meta">
-        {!row && onOpen ? t('아래 입력란에 말하면 중앙이 열립니다', 'Type below to start the central conversation') : t('질문 · 앱 고치기 · 프로젝트 작성을 한곳에서', 'Questions, app fixes and project writing in one place')}
-      </span>
-    </button>
+    <SideRow on={on} data-ui="중앙 대화 줄" title={t('질문 · 앱 고치기 · 프로젝트 작성을 한곳에서', 'Questions, app fixes and project writing in one place')}
+      // 앱 아이콘 표지, 상태 점은 그 모서리 (12/2 안 b). 내 차례(묻고 기다림 · 끝났는데 열어 보지 않음)는 다른 대화 줄과 같은 점 (11/26)
+      mark={<ChatLineMark rid={CENTRAL_RID} dot={row && <ChatLineDot c={row} />} />}
+      label={!row && onOpen ? <>{t('중앙', 'Central')} <span className="muted">· {t('아래 입력란에 말하면 열립니다', 'type below to start')}</span></> : t('중앙', 'Central')}
+      onClick={() => (onOpen ? row && onOpen(row.id) : go({ page: 'agent', id: row?.id ?? CENTRAL_PAGE }))}>
+      {need && <span className="ac-central-need" title={t('결정: 내 답을 기다림 · 멈춤: 오류 · 멈춤 · 차례 끝남 · 정체', 'To decide: waits for your answer · Stopped: error, stopped, turn ended or stalled')}>{need}</span>}
+    </SideRow>
   )
 }
 

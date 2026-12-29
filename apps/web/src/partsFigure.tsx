@@ -23,6 +23,8 @@ import { CardGrid } from './parts/CardGrid'
 import { ListArea } from './parts/ListArea'
 import { ComposeBox } from './parts/Conversation'
 import { FindBox } from './parts/FindBox'
+import { SideLabel, SideRow } from './parts/SideRow'
+import { WidgetBox } from './parts/WidgetBox'
 import { ListTable, type ColumnWidths, type ListColumn, type TableSort } from './parts/ListTable'
 import { HeadPick, PageHead, type ListView } from './parts/PageHead'
 
@@ -100,6 +102,14 @@ export function PartsFigure() {
           ), t('기록 · 지시 · 여는 것. 자리는 상단줄 · 본문줄 · 하단줄', 'Records, instructions and things that open. Top row, body, bottom row'))}
           {row(t('넘기기', 'Pager'), 'CardPager', <CardPager at={0} count={3} onMove={() => {}} prev={t('앞 카드', 'Previous card')} next={t('다음 카드', 'Next card')} />,
             t('여러 장을 한 자리에서 하나씩: 답할 카드 묶음 · 질문이 여럿인 질문 카드', 'Several pages in one place, one at a time: stacked answer cards and question cards with several questions'))}
+          {row(t('왼쪽 목록', 'Left list'), 'SideRow · SideLabel', <div className="parts-side">
+            <SideRow icon={Icon.list} label={t('목록', 'List')} on><span className="n">12</span></SideRow>
+            <SideLabel act={<IconButton sm aria-label={t('더하기', 'Add')}>{Icon.plus}</IconButton>}>{t('묶음 이름', 'Group name')}</SideLabel>
+            <SideRow label={t('이름만 둔 줄', 'A row with only a name')} title={t('설명은 툴팁에', 'Details go in the tooltip')}><span className="n">3</span></SideRow>
+            <SideRow label={t('펼치는 줄', 'A row that expands')} open={false} />
+          </div>, t('왼쪽 사이드바의 줄과 묶음 이름. 이름만 두고 설명은 툴팁에, 고른 줄만 굵게', 'Rows and group names of a left sidebar. Name only, details in the tooltip; only the selected row is bold'))}
+          {row(t('위젯 틀', 'Widget box'), 'WidgetBox', <WidgetBox ui="견본 위젯" className="parts-wide" title={t('제목', 'Title')} note="2" onOpen={() => {}}><Empty>{t('위젯의 내용', 'Widget content')}</Empty></WidgetBox>,
+            t('첫 화면의 위젯. 제목의 「›」가 넓은 화면을 연다. 높이는 내용만큼', 'A widget on a home page. The title opens the full screen; it is as tall as its content'))}
           {row(t('목록 머리', 'List page head'), 'PageHead · HeadPick', <div className="parts-wide">
             <PageHead title={t('개념노트 12', 'Concept notes 12')} view={listView} onView={setListView}>
               {listView === 'list' ? <Button sm>{t('열 고르기', 'Columns')}</Button> : <HeadPick label={t('정렬', 'Sort')} ui="카드 정렬" aria-label={t('정렬', 'Sort')}><option>{t('제목', 'Title')}</option></HeadPick>}

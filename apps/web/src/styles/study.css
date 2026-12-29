@@ -82,8 +82,7 @@ input.st-new-note { width: 160px; font-size: var(--fs-xs); }
 
 .st-err { flex: 1; color: var(--danger); font-size: var(--fs-sm); }
 
-/* 지식 사이드바의 책 줄: 「공부」 줄 아래 한 단 들여 */
-[data-ui="빠른 이동"] .side-row.cn-book { padding-left: calc(var(--sp-3) + 18px); }
-[data-ui="빠른 이동"] .side-row.cn-book .label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 왼쪽 목록의 책 줄: 「모든 책 · 강의」 줄 아래 한 단 들여 */
+.nav.cn-book { padding-left: calc(var(--sp-2) * 2 + 16px); }
 /* 고치기 창의 「＋ 문헌…」 · 「＋ 있는 노트…」: 「＋ 주소」와 같은 글 버튼 모양 (Select quiet) */
 .rs-select.st-pick { display: inline-block; max-width: 160px; }

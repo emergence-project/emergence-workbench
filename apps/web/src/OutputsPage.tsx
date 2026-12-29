@@ -27,13 +27,13 @@ import { Empty, EmptyBox } from './parts/Empty'
 import { Tag } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { cx } from './parts/cx'
+import { SideRow } from './parts/SideRow'
 
 /** 왼쪽 사이드바 자료 › 작업물 줄: 기다리는 것의 수(주황) */
 export function OutputsRow({ rid, on }: { rid: string; on: boolean }) {
   const waiting = useOutputs(rid).data?.outputs.filter((o) => o.state === 'waiting').length ?? 0
-  return <button className={`nav side-row${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui="작업물 블록" title={t('대화가 건넨 결과 · 데이터 · 그림 · 보고서 (노트와 원고를 뺀 파일)', 'Results, data, figures and reports handed over by conversations (files other than notes and manuscripts)')} onClick={() => go({ page: 'outputs', rid })}>
-    <span className="q-ico" aria-hidden>{Icon.outputs}</span><span className="label">{t('작업물', 'Outputs')}</span>
-    {waiting > 0 && <span className="rail-count" title={t(`아직 보지 않은 작업물 ${waiting}개`, `${plural(waiting, 'output')} not looked at yet`)}>{waiting}</span>}</button>
+  return <SideRow on={on} icon={Icon.outputs} label={t('작업물', 'Outputs')} data-ui="작업물 블록" title={t('대화가 건넨 결과 · 데이터 · 그림 · 보고서 (노트와 원고를 뺀 파일)', 'Results, data, figures and reports handed over by conversations (files other than notes and manuscripts)')} onClick={() => go({ page: 'outputs', rid })}>
+    {waiting > 0 && <span className="rail-count" title={t(`아직 보지 않은 작업물 ${waiting}개`, `${plural(waiting, 'output')} not looked at yet`)}>{waiting}</span>}</SideRow>
 }
 
 /**

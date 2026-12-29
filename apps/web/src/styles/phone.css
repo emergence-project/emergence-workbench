@@ -173,7 +173,8 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-settings { overflow-y: auto; padding: var(--sp-2) var(--sp-3) var(--sp-5); }
 .ph-settings .side-tabbar.side-head { display: none; }
 .ph-settings .nav { min-height: 48px; font-size: var(--fs-md); border-radius: 0; border-bottom: 1px solid var(--line); }
-.ph-settings .nav.on { background: none; font-weight: inherit; }
+.ph-settings .nav.on { background: none; }
+.ph-settings .nav.on .label { font-weight: inherit; }
 .ph-settings.is-agents .set-side > :not(:has([aria-expanded='true'])), .ph-settings.is-agents .set-side-group > .nav { display: none; }
 .ph-settings.is-agents .side-sub { margin: 0; padding: 0; border: 0; }
 /* 카드 맨 아래의 단추 줄 (RecordList) */
