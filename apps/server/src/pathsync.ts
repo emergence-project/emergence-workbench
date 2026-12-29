@@ -300,15 +300,21 @@ async function mergeFile(root: string, tmp: string, file: string, base: string |
 
 /**
  * 합친 blob의 바이트를 이 컴퓨터의 파일에 쓸 바이트로. git이 꺼낼 때 바꾸는 파일(working-tree-encoding · 줄 끝)은 git으로 똑같이 바꾼다:
- * 그대로 쓰면 고치지 않은 줄까지 git 안의 꼴(UTF-8 · LF)이 된다. 이 컴퓨터의 파일이 blob과 같으면 바꾸지 않는 파일이다. 바꾸지 못하면 null
+ * 그대로 쓰면 고치지 않은 줄까지 git 안의 꼴(UTF-8 · LF)이 된다. 바꾸지 않는 것은 지금 글(ours)을 바꾼 꼴이 디스크와 다르고 디스크가 blob 그대로일 때뿐이다
+ * (autocrlf를 켰지만 LF로 둔 파일). 디스크가 blob과 같은 것만으로는 모른다: 지금 ASCII뿐이거나 줄바꿈이 없는 파일도 같다.
+ * 쓸 바이트를 git에 다시 넣어 합친 blob이 되지 않으면 null (git은 그 인코딩에 없는 글자를 오류 없이 바꾸지 않은 채 내놓는다)
  */
-async function forDisk(root: string, tmp: string, file: string, merged: Buffer, sameAsBlob: boolean): Promise<Buffer | null> {
-  if (sameAsBlob) return merged
+async function forDisk(root: string, tmp: string, file: string, merged: Buffer, ours: { blob: string; bytes: Buffer; disk: Buffer }): Promise<Buffer | null> {
   const at = path.join(tmp, 'merged')
-  fs.writeFileSync(at, merged)
+  const checkout = (blob: string) => gitBuffer(root, ['cat-file', '--filters', `--path=${file}`, blob])
   try {
+    fs.writeFileSync(at, merged)
     const blob = await git(root, ['hash-object', '-w', '--no-filters', '--', at])
-    return await gitBuffer(root, ['cat-file', '--filters', `--path=${file}`, blob])
+    const asIs = ours.disk.equals(ours.bytes) && !ours.disk.equals(await checkout(ours.blob))
+    const next = asIs ? merged : await checkout(blob)
+    fs.writeFileSync(at, next)
+    // -w: 없으면 git이 바꾸지 못한 글자를 오류로 알리지 않고 그대로 센다
+    return await git(root, ['hash-object', '-w', `--path=${file}`, '--', at]) === blob ? next : null
   } catch { return null }
 }
 
@@ -438,7 +444,7 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
         // 합친 글이 이 컴퓨터의 글 그대로면 GitHub의 고침이 하나도 남지 않는다: 일부러 뺐는지 옛 글로 덮어 저장했는지 가릴 수 없다
         const mine = bytes.get(f), blob = both && ours ? await gitBuffer(root, ['cat-file', 'blob', ours]) : null
         const wipes = undone.clash.has(f) && !!blob && !!both?.equals(blob)
-        const next = both && mine && blob ? await forDisk(root, tmp, f, both, mine.equals(blob)) : null
+        const next = both && ours && mine && blob ? await forDisk(root, tmp, f, both, { blob: ours, bytes: blob, disk: mine }) : null
         if (!next || wipes || await git(root, ['hash-object', '--', f]) !== ours) {
           if (undone.clash.has(f)) { left.add(f); continue }
           out.clear(); break
