@@ -56,7 +56,7 @@ summary: "설정의 목록을 네 묶음으로 나누고, 계정에 섞인 항�
 
 ## 9. 하지 않을 것
 - 작업물 형식 쪽, 라이브러리 보관 방식 고르기, 에이전트 제안을 연구와 앱 개발로 나누기. 이 셋은 뒤에 하나씩 명세를 쓴다.
-- 포트폴리오 확장. 명세 160이 다룬다.
+- 글과 작업물을 바깥 사이트에 올리는 확장. 명세 160이 다룬다.
 
 ## 10. 건드릴 영역
 - `apps/web/src/SettingsPage.tsx`, `apps/web/src/AccountPage.tsx`, `apps/web/src/SetupChecklist.tsx`, `apps/web/src/GoogleSettings.tsx`, `apps/web/src/BackupSettings.tsx`, `apps/web/src/LibrarySettings.tsx`, `apps/web/src/ElsewhereProjects.tsx`, `apps/web/src/AgentConversationSettings.tsx`, `apps/web/src/router.ts`, `apps/web/src/settingsSearch.ts`
