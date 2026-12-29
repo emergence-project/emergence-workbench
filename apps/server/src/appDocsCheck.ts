@@ -9,12 +9,13 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { applyPatches, compareDoc, comparedSum, DOC_PR, docHunks, docWay, hasChange, oneLineWords, privateIn, readPatches, sameCompared, specApproval, specCompare, withBody, type SpecDoc } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
-import { AppDocCheck, type AppDocCheckBody, type AppDocs } from '@rw/core/contract/appDocs'
+import { AppDocCheck, type AppDocBundle, type AppDocCheckBody, type AppDocs, type AppDocWritten } from '@rw/core/contract/appDocs'
 import { z } from 'zod'
 import { LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow } from './appDocs.js'
-import { sha256 } from './appDocsApproval.js'
+import { bundleMoved, sha256 } from './appDocsApproval.js'
 import { askedOf, doneKey, donePrompt, nextDone, readDone, saidOf } from './appDocsDone.js'
+import { bundleOf, bundlePrompt, readSeen, seenOf } from './appDocsBundle.js'
 import { byApp, COMPARED_TITLE, mainText, messageOf, missing, quoted, REVIEWED_TITLE, textAt, type Job } from './appDocsJob.js'
 import type { AppDocsWriter, DocChat, DocChats, WriteDeps } from './appDocsWrite.js'
 import type { AppWork } from './appWorktree.js'
@@ -160,7 +161,7 @@ export async function told(j: Job, store: { jobs: Job[] }, d: Pick<WriteDeps, 'd
 
 export interface CheckDeps {
   docs: Pick<AppDocsReader, 'now' | 'list' | 'prsOn' | 'stamp'>
-  writer: Pick<AppDocsWriter, 'compared' | 'reviewed' | 'approveWords'>
+  writer: Pick<AppDocsWriter, 'compared' | 'reviewed' | 'approveWords' | 'bundled'>
   configDir: string
   chats: () => DocChats | undefined
   /**
@@ -339,9 +340,30 @@ export function appDocsChecker(d: CheckDeps) {
     return wake
   }
 
+  // ---------- 묶어서 승인하기 (명세 143) ----------
+  const noBundle = () => new WorkbenchError(404, t('묶어서 승인할 목표가 아닙니다', 'This is not a goal that can be approved together with its specs'))
+  /** 사용자가 「묶어서 승인하기」를 눌렀다: 이 글들을 쓰지 않은 에이전트가 본다. 같은 글을 이미 보았거나 보는 중이면 그것을 쓴다 */
+  async function bundleNow(p: string): Promise<AppDocCheck> {
+    const b = await bundleOf(d.docs, p)
+    if (!b) throw noBundle()
+    if (b.view.why.length) throw new WorkbenchError(409, b.view.why.join(' · '))
+    const had = store.rows.filter((r) => r.kind === 'bundle' && r.path === p && r.hash === b.key).at(-1)
+    if (had && had.state !== 'failed') return wire(had)
+    const ended = (await d.docs.list()).docs.filter((x) => x.spec?.kind === 'goal' && x.spec.archived).map((x) => x.path)
+    const r = ask({ kind: 'bundle', path: p, hash: b.key, commit: b.goal.commit }, bundlePrompt(b, ended, RULES), t(`묶어서 승인하기 전에 봄: ${path.posix.basename(p, '.md')}`, `Check before approving together: ${path.posix.basename(p, '.md')}`), 'user')
+    store.rows = store.rows.filter((x) => x === r || x.kind !== 'bundle' || x.path !== p || x.state === 'running'); save()
+    return wire(r)
+  }
+  async function bundleView(p: string): Promise<AppDocBundle> {
+    const b = await bundleOf(d.docs, p)
+    if (!b) throw noBundle()
+    return { ...b.view, seen: seenOf(store.rows, p, b.key) }
+  }
+
   async function start(b: AppDocCheckBody): Promise<AppDocCheck> {
     if (b.kind === 'compare') return compareNow(b.path, b.from)
     if (b.kind === 'done') return doneNow(b.path)
+    if (b.kind === 'bundle') return bundleNow(b.path)
     const cur = await need(b.path), name = path.posix.basename(b.path, '.md')
     if (b.kind === 'words') {
       const bad = privateIn(b.words)
@@ -380,6 +402,8 @@ export function appDocsChecker(d: CheckDeps) {
       r.impact = answer.trim()
       return recordDone(r)
     }
+    if (r.kind === 'bundle' && !readSeen(answer)) return fail(r, t('본 결과를 읽지 못했습니다', 'The result of the check could not be read'))
+    if (r.kind === 'bundle') { r.impact = answer.trim(); r.state = 'done'; return save() }
     if (r.kind === 'compare') {
       const m = [...answer.matchAll(/^[ \t*`]*RESULT:[ \t]*(맞음|빠짐)(.*)$/gm)].at(-1)
       if (!m) return fail(r, t('견준 결과를 읽지 못했습니다', 'The result of the check could not be read'))
@@ -484,6 +508,16 @@ export function appDocsChecker(d: CheckDeps) {
       const out = await d.writer.approveWords(r.words ?? '', r.files)
       if (out.write) { store.rows = store.rows.filter((x) => x !== r); save() }
       return out
+    },
+    bundle: bundleView,
+    /** 사용자가 묶어서 승인했다. 화면에서 본 것(key)이 지금 글과 같고 다른 에이전트가 다 보았을 때만 듣는다 */
+    async approveBundle(p: string, key: string): Promise<AppDocWritten> {
+      const b = await bundleOf(d.docs, p)
+      if (!b) throw noBundle()
+      if (b.key !== key) throw bundleMoved()
+      if (b.view.why.length) throw new WorkbenchError(409, b.view.why.join(' · '))
+      if (seenOf(store.rows, p, key).state !== 'done') throw new WorkbenchError(409, t('다른 에이전트가 아직 다 보지 않았습니다', 'Another agent has not finished checking yet'))
+      return d.writer.bundled([b.goal.path, ...b.specs.map((s) => s.path)], key)
     },
     drop(id: string) { store.rows = store.rows.filter((x) => x.id !== id || x.kind === 'compare' || x.kind === 'done'); save() },
   }

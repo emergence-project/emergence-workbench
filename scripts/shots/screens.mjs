@@ -575,6 +575,7 @@ export const DEFAULT_SCREENS = [
   ['docs-words-done', '#/docs/doc/AGENTS.md', '바뀌는 곳', '[data-ui="고친 글 보기"]'],
   ['docs-home-stuck', '#/docs', '막힌 PR'],
   ['docs-goal', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '목표의 조건'],
+  ['docs-goal-bundle', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '묶어서 승인하는 화면', '[data-ui="묶어서 승인하기"]'],
   ['docs-goal-empty', '#/docs/doc/.agents%2Fgoals%2F2026-12-29-quiet-notices.md', '배경과 이유'],
   ['docs-goal-ended', '#/docs/doc/.agents%2Fgoals%2Farchive%2F2026-11-10-note-folders.md', '왜 바꿨나'],
   ['docs-doc-stuck', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '막힌 PR'],
