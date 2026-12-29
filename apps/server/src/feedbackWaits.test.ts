@@ -8,6 +8,7 @@ import { FeedbackAnswerBody } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
 import { rowOf, type AgentRunner, type RunEvent, type Stored } from './agentChats.js'
 import { sampleAppWork } from './appWorktree.js'
+import type { PrOnGithub } from './commitsInApp.js'
 import { addFeedbackComment, endFeedbackWait, listAllFeedback, setFeedbackReview } from './feedback.js'
 import { feedbackMergeFor } from './feedbackMerge.js'
 import { ghWaitPrs, type WaitPr } from './feedbackWaits.js'
@@ -21,6 +22,8 @@ describe('다른 PR을 기다리는 피드백', () => {
   let settings: AgentSettings
   let pr: WaitPr, down: boolean, reads: number, merges: number, elsewhere: boolean
   let hold: Promise<void> | undefined, github: Promise<void> | undefined
+  /** GitHub에서 읽은 PR (feedbackFixedBy.ts) */
+  let ownPr: (n: number) => Promise<PrOnGithub>
   /** 실행기에 간 글: 대화의 작업 폴더별 */
   let told: string[]
   const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> { told.push(input.prompt); if (hold) await hold; yield { type: 'result', ok: true } as RunEvent }
@@ -29,7 +32,7 @@ describe('다른 PR을 기다리는 피드백', () => {
     dir: path.join(tmp, 'chats'), runner, limit: 3, project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
     app: { ...sampleAppWork(path.join(tmp, 'wt')), async prMerged() { return undefined }, async merge() { merges++; return { number: 234, sha: 'abc1234def' } } },
     feedback: { dir: fb, elsewhere: () => elsewhere }, settings: () => settings,
-    prInApp: async (n) => { if (github) await github; return n === 1704 }, prOnMain: async (n) => n === 1704, prOnGithub: async () => 'none',
+    prInApp: async (n) => { if (github) await github; return n === 1704 }, prOnMain: async (n) => n === 1704, prOnGithub: (n) => ownPr(n),
   }), { waitPrs: { async read(number: number) { reads++; if (down) throw new Error('gh down'); return { ...pr, number } }, async risky() { return true } } })
   /** 기다리던 항목으로 간 글만 (저절로 맡기기는 예제의 다른 항목도 집는다) */
   const woke = () => told.filter((x) => x.includes(NEW))
@@ -60,6 +63,7 @@ describe('다른 PR을 기다리는 피드백', () => {
     settings = { ...DEFAULT_AGENT_SETTINGS, feedback: 'manual', merge: 'never' }
     pr = { number: 234, title: '캐시', url: 'https://example.com/pull/234', state: 'open', ci: 'passed', head: 'aaa' }
     down = false; reads = 0; merges = 0; told = []; hold = undefined; github = undefined; elsewhere = false
+    ownPr = async () => 'none'
     chats = boot()
   })
   afterEach(() => { chats.stopAll(); vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) })
@@ -263,6 +267,33 @@ describe('다른 PR을 기다리는 피드백', () => {
     open()
     await refused
     expect(fs.readFileSync(file, 'utf8')).toBe(before)
+  })
+
+  it('이 대화의 PR이 열려 있거나 읽지 못하면 다른 PR을 결과로 적지 않고, 합치지 않고 닫았으면 적고 그 PR을 뗀다 (12/29 에이전트 제안)', async () => {
+    const id = chats.handOff(NEW).id
+    await idle(id)
+    await chats.appSubmit(id, { title: '이 대화의 PR', body: '' })
+    const own = chats.get(id).pr!.number
+    const file = path.join(fb, 'status.yaml'), before = fs.readFileSync(file, 'utf8')
+    const other = { state: '반영' as const, note: '수정 완료 (#1704)', pr: 1704 }
+    ownPr = async () => ({ state: 'OPEN', base: 'main' })
+    await expect(chats.feedbackAnswer(id, other)).rejects.toThrow(/아직 합쳐지지 않아/)
+    ownPr = async () => { throw new Error('gh down') }
+    await expect(chats.feedbackAnswer(id, other)).rejects.toThrow(/아직 합쳐지지 않아/)
+    ownPr = async (n) => (n === own ? { state: 'CLOSED', base: 'main' } : 'none')
+    // 결과로 적을 수 없는 번호면 닫은 PR도 그대로 둔다
+    await expect(chats.feedbackAnswer(id, { ...other, pr: 9999 })).rejects.toThrow(/#9999/)
+    expect(fs.readFileSync(file, 'utf8')).toBe(before)
+    expect(chats.get(id).pr?.number).toBe(own)
+    await chats.feedbackAnswer(id, other)
+    expect(item().status).toMatchObject({ state: '반영', commit: '#1704' })
+    expect(chats.get(id).pr).toBeUndefined()
+    // 승인하면 PR을 열지 않은 대화처럼 끝난다
+    clock += 2 * MIN
+    setFeedbackReview(fb, NEW, '승인', undefined, new Date(clock))
+    await minutes(12)
+    expect(chats.get(id).archived).toBe(true)
+    expect(merges).toBe(0)
   })
 
   it('기다리는 동안 누구의 차례도 아니고 대화를 깨우지 않는다. 코멘트를 보내면 에이전트 차례 (C2, C8)', async () => {

@@ -21,7 +21,7 @@ import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
 import { claimSince, claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
 import { checkWait } from './feedbackWaits.js'
-import { currentPr, keepPr, resultNumber } from './feedbackResultPr.js'
+import { closedOwn, currentPr, dropPr, keepPr, resultNumber } from './feedbackResultPr.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
 import { noteError } from './appHistory.js'
@@ -372,6 +372,7 @@ export class FeedbackChats extends FeedbackWaitChats {
     const key = b.key ?? c.feedback
     if (!keysOf(c).includes(key)) throw new WorkbenchError(400, t(`이 대화가 맡은 피드백이 아닙니다 (맡은 것: ${keysOf(c).join(', ')})`, `Not a feedback item of this conversation (its items: ${keysOf(c).join(', ')})`))
     if (!b.key && keysOf(c).length > 1) throw new WorkbenchError(400, t('묶어 맡긴 대화는 key로 어느 항목인지 적어 주세요', 'This conversation has several items: pass key'))
+    const closed = b.pr ? await closedOwn(this.deps, c, b.pr) : undefined
     // 판정과 처리의 문지기 (지금 파일의 항목으로 본다). 그림을 기다린 뒤에도 다시 부른다
     const check = () => {
       const e = listAllFeedback(fb.dir).find((x) => x.key === key)
@@ -383,7 +384,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       const held = unconfirmedAnswerError(b.verdict ? withVerdict(e, b.verdict, b.verdictNote, new Date()) : e, b, Date.now())
       if (held) throw new WorkbenchError(400, held)
       // 기록에 없는 제 PR이 그 답의 승인으로 합쳐지지 않게 (12/26 독립 검토). GitHub을 기다리는 사이에 연 PR도 본다
-      if (b.pr && c.pr && !c.merged && b.pr !== c.pr.number) throw new WorkbenchError(409, t(`이 대화의 PR #${c.pr.number}이 아직 합쳐지지 않아 다른 PR을 결과로 적지 않습니다`, `This conversation's own PR #${c.pr.number} is not merged yet, so another PR is not recorded as the result`))
+      if (b.pr && c.pr && !c.merged && b.pr !== c.pr.number && c.pr.number !== closed) throw new WorkbenchError(409, t(`이 대화의 PR #${c.pr.number}이 아직 합쳐지지 않아 다른 PR을 결과로 적지 않습니다`, `This conversation's own PR #${c.pr.number} is not merged yet, so another PR is not recorded as the result`))
       return e
     }
     check()
@@ -430,6 +431,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       ...pickSpec(b),
       ...(appChecked && { appChecked }),
     })
+    if (closed) dropPr(c, closed)
     fb.written?.()
     // 여러 항목을 맡은 옛 대화는 다른 항목을 물을 수 있어 글의 끝말로 본다
     if (b.state) c.prWait = b.waits_pr && keysOf(c).length === 1 ? turnStart(c.items) : undefined

@@ -3,6 +3,7 @@
  * 전에는 언제나 대화의 지금 PR이었다: 피드백을 고쳐 합친 대화가 상관없는 PR을 또 열면 그 번호가 처리의 결과로 적혔다
  */
 import type { FeedbackListItem } from './feedback.js'
+import type { FixedByDeps } from './feedbackFixedBy.js'
 import type { Stored } from './agentChatsStored.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -17,6 +18,23 @@ export function keepPr(c: PrState, next?: number): void {
   if (!c.pr || c.pr.number === next) return
   if (c.lastMerged) c.olderMerged = [...(c.olderMerged ?? []), c.lastMerged]
   c.lastMerged = { pr: { ...c.pr }, sha: !c.merged || c.merged === 'merged' ? '' : c.merged }
+}
+
+/**
+ * 다른 PR(pr)을 결과로 적으려는 대화의 지금 PR이 합치지 않고 닫혔으면 그 번호 (12/29 에이전트 제안): 합쳐질 수 없으니 다른 PR을 적어도 된다.
+ * GitHub을 읽지 못하면 undefined: 열려 있을지 모르는 제 PR을 두고 다른 PR을 결과로 적지 않게
+ */
+export async function closedOwn(d: Pick<FixedByDeps, 'prOnGithub'>, c: PrState, pr: number): Promise<number | undefined> {
+  const own = c.pr?.number
+  if (!own || c.merged || own === pr) return undefined
+  const v = await d.prOnGithub?.(own).catch(() => undefined)
+  return typeof v === 'object' && v.state === 'CLOSED' ? own : undefined
+}
+
+/** 닫은 PR을 대화에서 뗀다: PR을 열지 않은 대화처럼, 결과로 적은 PR이 앱에 들어오고 승인하면 보관된다. 남겨 두면 합쳐지기를 끝없이 기다린다 */
+export function dropPr(c: Stored, closed: number): void {
+  if (c.pr?.number !== closed) return
+  delete c.pr; delete c.ci; delete c.ciSince; delete c.ciFailed; delete c.ciPassed; delete c.ciSeen; delete c.ciRetries
 }
 
 /** 이 대화의 지금 PR(합쳤으면 그 커밋과), 없으면 다시 맡기 전에 합친 PR (12/25). merged = 합친 커밋 ('merged' = 커밋을 모름) */
