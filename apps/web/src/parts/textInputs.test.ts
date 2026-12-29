@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 const EXEMPT: Record<string, { n: number; why: string }> = {
   'ChatComposer.tsx': { n: 1, why: '대화 입력란: 같은 목록 쓰기에 / 명령 · @ 붙이기를 제 메뉴로 한다' },
   'CommonRulesSettings.tsx': { n: 1, why: '공통 규칙 파일의 원문' },
+  'MyGuides.tsx': { n: 1, why: '앱 지침을 바꾼 내 글의 원문' },
   'ConceptInfoDiff.tsx': { n: 1, why: '개념노트의 정보(다른 이름 · 출처 등)를 한 줄에 하나' },
   'AgentGuideCard.tsx': { n: 1, why: '지침 파일에 들어갈 원문: 보이는 글자 그대로 넣는다' },
   'ProjectEditDialog.tsx': { n: 1, why: '고유 폴더를 한 줄에 하나' },

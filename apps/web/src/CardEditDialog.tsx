@@ -10,7 +10,7 @@ import { Button, IconButton } from './parts/Button'
  * 주제 · 프로젝트 고치기: 같은 머리, 두 칸, 맨 아랫줄에 취소 · 저장 (10/10 A안).
  * 윗줄은 왼쪽 이름 · 설명과 오른쪽 카드 미리보기, 아랫줄은 왼쪽 나머지 칸(lower)과 오른쪽 카드 모양(look)이 같은 높이에서 시작해 줄이 맞는다.
  */
-export function CardEditDialog({ title, location, pc, ui, className = '', children, lower, preview, look, foot, canSave, onSave, onClose }: {
+export function CardEditDialog({ title, location, pc, ui, className = '', children, lower, preview, look, wide, foot, canSave, onSave, onClose }: {
   title: string
   location: string
   pc: string
@@ -23,6 +23,8 @@ export function CardEditDialog({ title, location, pc, ui, className = '', childr
   preview: ReactNode
   /** 미리보기 바로 아래: 카드 그림 · 색처럼 카드 모양을 고르는 칸 (고르는 대로 위 카드가 바뀐다) */
   look?: ReactNode
+  /** 아랫줄과 맨 아랫줄 사이, 창의 폭을 다 쓰는 줄 (프로젝트의 만드는 형식) */
+  wide?: ReactNode
   /** 맨 아랫줄 왼쪽 (오른쪽은 취소 · 저장): 아랫줄 두 칸의 줄 수를 맞추려고 왼쪽에만 있는 한 줄을 여기 둔다 */
   foot?: ReactNode
   canSave: boolean
@@ -92,6 +94,7 @@ export function CardEditDialog({ title, location, pc, ui, className = '', childr
             <div className="td-card">{preview}</div>
             {lower && <div className="td-fields td-low">{lower}</div>}
             {look && <div className="td-look">{look}</div>}
+            {wide && <div className="made-wide">{wide}</div>}
             {foot && <div className="td-foot">{foot}</div>}
             <div className="td-btns">
               {/* 단축키는 버튼 글자가 아니라 툴팁에 (11/29 사용자 결정, 디자인 문서 4절) */}

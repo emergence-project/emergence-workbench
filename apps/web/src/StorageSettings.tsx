@@ -11,7 +11,7 @@ const NAME: Record<StorageKind, { name: string; desc: string }> = {
   'latex-build': { name: t('노트 컴파일 결과', 'Compiled notes'), desc: t('다시 컴파일하면 생깁니다. 지운 노트의 것도 남아 있습니다.', 'Made again when you compile. Those of deleted notes are kept too.') },
   'figure-cache': { name: t('tikz 그림', 'tikz pictures'), desc: t('그림을 보일 때 다시 만듭니다.', 'Made again when a picture is shown.') },
   'library-build': { name: t('라이브러리 노트 컴파일 결과', 'Compiled library notes'), desc: t('다시 컴파일하면 생깁니다.', 'Made again when you compile.') },
-  'template-previews': { name: t('서식 미리보기', 'Template previews'), desc: t('설정 › LaTeX를 열면 다시 만듭니다.', 'Made again when you open Settings › LaTeX.') },
+  'template-previews': { name: t('서식 미리보기', 'Template previews'), desc: t('설정 › 문서를 열면 다시 만듭니다.', 'Made again when you open Settings › Documents.') },
   'old-index': { name: t('쓰지 않는 개념노트 색인', 'Unused concept note indexes'), desc: t('전에 쓰던 라이브러리의 검색 색인입니다.', 'Search indexes of libraries used before.') },
   'archived-chats': { name: t('보관한 에이전트 대화', 'Archived agent conversations'), desc: t('원문을 압축해 둔 대화입니다.', 'Conversations whose text is kept compressed.') },
   'output-versions': { name: t('작업물의 이전 판', 'Earlier versions of outputs'), desc: t('git에 올리지 않는 큰 작업물의 지난 판입니다.', 'Past versions of large outputs that are not in git.') },

@@ -55,7 +55,7 @@ export interface SpecCondition {
   done: boolean
 }
 /** 사용자가 답할 물음. options의 첫째가 추천이다 */
-export interface SpecQuestion { id: string | null; text: string; answer: string | null; background: string | null; options: AskOption[]; /** 여럿을 함께 고르는 물음 */ multi?: boolean | undefined }
+export interface SpecQuestion { id: string | null; text: string; answer: string | null; background: string | null; options: AskOption[]; /** 여럿을 함께 고르는 물음 */ multi?: boolean | undefined; /** 여럿을 고르는 물음의 추천: 선택지의 이름들 */ recommended?: string[] | undefined }
 /** 선택지 하나. 장점 · 단점 · 영향은 글에 적힌 것만 있다 */
 export interface AskOption { name: string; text: string | null; pros?: string | undefined; cons?: string | undefined; effect?: string | undefined }
 export interface SpecAgent { pr: number; branch: string; where: 'app' | 'outside'; /** 앱 고치기 대화 id의 뒤 8자 */ chat: string | null; name: string | null }
@@ -72,6 +72,8 @@ export interface SpecDoc {
   area: string[]
   /** 상위 목표의 파일 이름 (.md 없이). 없으면 null */
   goal: string | null
+  /** 상위 목표의 조건 가운데 이 명세가 채우는 것 (머리말 `meets: G1, G3`) */
+  meets: string[]
   summary: string | null
   /** 「설계 참고」는 상태가 없다 */
   state: SpecState | null
@@ -83,7 +85,7 @@ export interface SpecDoc {
   asks: boolean
   /** 다른 에이전트가 견준 결과. stale = 견준 뒤 글이 바뀌었다 */
   compare: { date: string; commit: string; ok: boolean; text: string; stale: boolean } | null
-  /** 승인을 청하기 전에 채울 것: 「승인할 내용」에 없는 칸, 줄이 넘으면(새 양식 스물, 옛 명세 열) 'long' */
+  /** 승인을 청하기 전에 채울 것: 「승인할 내용」에 없는 칸, 줄이 넘으면(새 양식 스물, 옛 명세 열) 'long'. 목표는 비어 있는 배경 · 이유의 칸 (goal-parts.mjs) */
   gaps: string[]
   end: { date: string | null; word: string | null; text: string } | null
   moved: { date: string; left: string[] } | null
@@ -110,6 +112,9 @@ export function approvalHead(lines: readonly string[]): RegExp
 /** 「승인」 칸에서 건너뛰는, 괄호로만 된 설명 줄인가 */
 export function approvalNote(line: string): boolean
 export const NO_GOAL: '없음'
+export const GOAL_PARTS_FROM: string
+export function goalGaps(text: string, name: string): string[]
+export function goalEndGaps(text: string): string[]
 export function specFrontMatter(text: string): { fields: Record<string, string>; body: string }
 export function specSection(body: string, name: string): string | null
 export function specApproval(text: string, updated?: string | null): { approved: boolean; date: string | null }

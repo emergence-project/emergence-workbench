@@ -41,7 +41,7 @@ const port: EntrustChats = {
 const MET = { list: [{ id: 'C1', built: true, reviewed: true, user: false, review: { ok: true, text: '' } }], countable: true }, NONE = { checks: [], writes: [] }
 const docs = () => Object.entries(specs).map(([n, s]) => ({
   path: P(Number(n)), title: { ko: `${n} 명세` }, risk: [],
-  spec: { conditions: MET, file: P(Number(n)), kind: 'spec', approved: true, archived: false, design: false, changedSections: [], state: '진행 중', ...bad, paths: s.paths ?? [`src/${n}/`], questions: (s.asks ?? []).map((text) => ({ id: 'Q1', text, answer: null })) },
+  spec: { conditions: MET, file: P(Number(n)), kind: 'spec', meets: [], approved: true, archived: false, design: false, changedSections: [], state: '진행 중', ...bad, paths: s.paths ?? [`src/${n}/`], questions: (s.asks ?? []).map((text) => ({ id: 'Q1', text, answer: null })) },
   course: { units: Object.entries(s.units).map(([u, state]) => ({ units: [u], name: null, title: null, pr: state === 'wait' ? null : 900, state })), judgments: (s.judged ?? []).map((id) => ({ id, text: `물음 ${id}`, decided: '이렇게', grounds: [] })), lost: [], branches: [] },
 } as unknown as AppDoc))
 const make = () => new Entrust({

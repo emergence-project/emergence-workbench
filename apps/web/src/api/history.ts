@@ -16,3 +16,5 @@ export const fileLastChange = (rid: string, path: string) => req(`/api/researche
 export const fileChange = (rid: string, path: string, commit: string) => req(`/api/researches/${enc(rid)}/history/change?path=${enc(path)}&commit=${enc(commit)}`).then((r) => json<FileChange>(r))
 /** 버전 기록에서 에이전트의 작은 고침 하나를 되돌린다 (명세 136 5). 그 뒤에 바뀐 문단이면 409 */
 export const revertFix = (rid: string, path: string, commit: string) => req(`/api/researches/${enc(rid)}/history/revert`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path, commit }) }).then((r) => json<FixReverted>(r))
+/** 작업 노트를 고른 커밋 때의 글로 되돌린다 (명세 156 Q17). 되돌린 것도 커밋으로 남는다. 올리지 않은 고침이 있으면 409 */
+export const restoreVersion = (rid: string, body: { path: string; commit: string }) => req(`/api/researches/${enc(rid)}/history/restore`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => json<FixReverted>(r))

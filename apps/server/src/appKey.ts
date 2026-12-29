@@ -156,8 +156,8 @@ export function registerKeyGate(app: FastifyInstance, key: string, port: number,
     if (pathOnly !== '/api' && !pathOnly.startsWith('/api/')) return page(req, reply, 'none')
     const en = langOf(req) === 'en'
     const error = mode.keep
-      ? (en ? 'This window is not connected to the app. On this computer, reconnect with the app icon or pnpm app:open. On a phone, scan the QR code in Settings › On your phone on the computer the app runs on.'
-        : '이 창은 앱과 연결되지 않았습니다. 이 컴퓨터에서는 앱 아이콘이나 pnpm app:open으로, 폰에서는 앱이 도는 컴퓨터의 설정 › 폰에서 보기의 QR로 다시 연결하세요.')
+      ? (en ? 'This window is not connected to the app. On this computer, reconnect with the app icon or pnpm app:open. On a phone, scan the QR code in Settings › Use on several devices › On your phone on the computer the app runs on.'
+        : '이 창은 앱과 연결되지 않았습니다. 이 컴퓨터에서는 앱 아이콘이나 pnpm app:open으로, 폰에서는 앱이 도는 컴퓨터의 설정 › 여러 기기로 쓰기의 「폰에서 보기」에 있는 QR로 다시 연결하세요.')
       : (en ? 'This window is not connected to the app. Quit the app and open it again.' : '이 창은 앱과 연결되지 않았습니다. 앱을 종료했다가 다시 여세요.')
     // 화면은 이 머리로 다른 401(바깥 서비스의 로그인 등)과 가른다 (화면의 api/http.ts)
     return reply.status(401).header(UNLINKED_HEADER, '1').send({ error })

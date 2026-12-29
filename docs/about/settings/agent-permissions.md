@@ -27,11 +27,11 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - **허락해도 하지 않는 것**은 판정에서 옮긴 한 줄입니다. 중앙 대화(강제 푸시 · reset --hard · main 지우기 · 임시 폴더 밖 rm -rf · `workbench/` 쓰기 · 도는 앱 폴더 바꾸기)와 격리 안 대화(이 컴퓨터 접속, 12/2)에 해당합니다.
   - 다른 대화에서 강제 푸시 · reset --hard는 밖으로 보내기 · 지우기로 한 번 묻습니다.
   - 앱 고치기 대화는 푸시 · PR · 앱 서비스를 직접 하지 않고 앱이 맡습니다. 편집 자동(옛 값) · 자동이면 CI가 초록인 자기 PR을 묻지 않고 합칩니다.
-- **에이전트** 절(12/1 전 권한 쪽의 「대화를 맡는 에이전트」)은 에이전트마다 한 줄이고, 누르면 자세히가 열립니다. 자세히의 계정 줄은 읽기만이고, [에이전트 계정과 기기관리](#/about/settings/agent-accounts)로 가는 링크가 있습니다.
+- **에이전트** 절(12/1 전 권한 쪽의 「대화를 맡는 에이전트」)은 에이전트마다 한 줄이고, 누르면 자세히가 열립니다. 자세히의 계정 줄은 읽기만이고, [에이전트 계정](#/about/settings/agent-accounts)로 가는 링크가 있습니다.
   - Claude 자세히에는 시작 권한 줄이 없습니다(12/25). 새 대화의 권한은 대화 기본 설정의 「새 대화의 권한」에 있습니다.
   - 목록 아래의 **격리가 없는 대화의 권한**(12/26)은 Codex · Gemini에 따로 있던 상한을 하나로 합친 것입니다. 두 에이전트의 새 대화가 이보다 넓게 시작하지 않습니다(축마다 좁은 쪽, 계획 먼저는 Claude만이라 묻기로). 고를 것은 자동 · 묻기 · 읽기만이고, 옛 값 「편집 자동」은 골라 둔 때만 보입니다. 전에 둘이 달랐으면 더 좁은 쪽을 쓰고, 대화 기본 설정에서 한 번 알립니다. Claude 대화는 대화 기본 설정의 「새 대화의 권한」을 따릅니다.
-- **자동 검토**(스위치, 자동으로 하는 일 안, 12/1 전에는 에이전트 목록 맨 아래)를 켜면, Claude가 파일을 고친 차례가 끝날 때마다 **검토자**로 고른 에이전트(이 컴퓨터에 깔리고 로그인한 Codex · Gemini 가운데 하나나 둘)가 읽기만 하며 검토 카드를 붙입니다. Claude에게 넘기는 것은 늘 사용자가 직접 누릅니다(12/1, 그 전에는 Codex만).
-  - 검토자는 에이전트마다 있던 **하는 일**(쓰기 · 검토 · 둘 다)을 접은 것입니다. 값은 그대로 두고 검토 · 둘 다인 에이전트가 검토자입니다. 고르면 그 에이전트를 둘 다로(검토였으면 그대로), 고르지 않은 것을 쓰기로 적습니다.
+- **자동 검토**(스위치, 자동으로 하는 일 안, 12/1 전에는 에이전트 목록 맨 아래)를 켜면, 에이전트가 파일을 고친 차례가 끝날 때마다 **검토자**로 고른 에이전트가 읽기만 하며 검토 카드를 붙입니다. 검토자는 이 컴퓨터에 깔리고 로그인한 Claude · Codex · Gemini · 더한 에이전트 가운데 여럿을 고릅니다. 일한 에이전트는 그때마다 빠집니다(12/29, 그 전에는 Claude의 대화를 Codex · Gemini만 검토). 검토 글을 넘기는 것은 늘 사용자가 직접 누릅니다.
+  - 검토자를 고른 적이 없으면 에이전트마다 있던 **하는 일**(쓰기 · 검토 · 둘 다)의 옛 값을 따릅니다: Codex · Gemini 가운데 검토 · 둘 다인 것이 검토자입니다.
   - 검토할 다른 에이전트가 없으면 그 줄에 「검토할 다른 에이전트가 없어 나에게 묻습니다」가 보이고, 자동 검토가 켜져 있어도 검토 없이 끝난 차례가 여느 때처럼 사용자 차례로 남습니다.
   - 새 대화의 에이전트는 하는 일과 상관없이 깔려 있으면 고를 수 있습니다(12/1 전에는 하는 일이 검토면 흐리게 「검토만」).
   - 검토자의 검토는 늘 읽기 전용입니다.
@@ -61,7 +61,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - 설정을 넓혀도 열린 대화는 넓어지지 않고, 좁히면 직접 고르지 않은 열린 대화도 좁아집니다.
 - 예전에 바꿔 둔 자동 허용은 단계의 기본값보다 좁은 칸만 따릅니다.
 - Codex · Gemini는 「격리가 없는 대화의 권한」보다 넓게 시작하지 않습니다.
-- 자동 검토의 결과를 Claude에게 넘기는 것은 늘 사용자가 누르고, 검토자는 읽기만 합니다.
+- 자동 검토의 결과를 일한 에이전트에게 넘기는 것은 늘 사용자가 누르고, 검토자는 읽기만 합니다.
 ### 결정
 - **Claude의 시작 권한 처음 값을 「자동」으로 둔다(그 전에는 편집 자동). 저장한 값은 그대로다.** (2026-11-30)
 - **권한 설정을 복잡하게 커스텀하지 않고, 기존 에이전트 앱(Claude Code · Codex · Gemini CLI · Cursor)의 방식을 따라 단계 하나를 고르게 한다(사용자 결정). 자동 허용 스위치 셋을 없앤다.** (2026-12-01)
@@ -100,11 +100,11 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - **Never, even when allowed** is one line taken from the checks. It applies to the central conversation (force push, reset --hard, deleting main, rm -rf outside temp folders, writing under `workbench/`, changing the running app's folder) and sandboxed conversations (connecting to this computer, 12/2).
   - In other conversations force push and reset --hard ask once, as sending outside and deleting.
   - App conversations do not push, open PRs or touch the app service by hand: the app does it. In Auto edit (an earlier value) and Auto it merges its own pull request without asking once CI is green.
-- The **Agents** section (before 12/1 the Permissions page's "Agents for conversations") has one row per agent; pressing a row opens its details. The account row in the details is read only and links to [Agent accounts and devices](#/about/settings/agent-accounts).
+- The **Agents** section (before 12/1 the Permissions page's "Agents for conversations") has one row per agent; pressing a row opens its details. The account row in the details is read only and links to [Agent accounts](#/about/settings/agent-accounts).
   - Claude's details have no Starting permission row (12/25). The permission of new conversations is under "Permission of new conversations" in Conversation defaults.
   - Under the list, **Permission without isolation** (12/26) replaces the separate limits of Codex and Gemini. New conversations of both never start wider than this (the narrower on each axis; Plan first is Claude-only, so Ask). The choices are Auto, Ask and Read only; the earlier value Auto edit shows only when it is the saved value. If the two limits differed before, the narrower one is used and Conversation defaults says so once. Claude conversations follow "Permission of new conversations" in Conversation defaults.
-- With **Automatic review** on (a switch under Automatic work; before 12/1 at the bottom of the agent list), each time a Claude turn that edited files ends, the agent picked as **Reviewer** (one or both of Codex and Gemini, installed and signed in on this computer) reads it without editing and adds a review card. The user always passes it to Claude themselves (12/1; Codex only before).
-  - Reviewer folds the per-agent **Role** (Write, Review, Both). The value is unchanged, and agents set to Review or Both are reviewers. Picking one sets it to Both (Review stays), and the others to Write.
+- With **Automatic review** on (a switch under Automatic work; before 12/1 at the bottom of the agent list), each time a turn that edited files ends, the agents picked as **Reviewers** read it without editing and add a review card. Any of Claude, Codex, Gemini and added agents that are installed and signed in on this computer can be picked. The agent that did the work is left out each time (12/29; before, only Codex and Gemini reviewed, and only Claude's conversations). The user always passes the review on themselves.
+  - Until reviewers are picked, the old per-agent **Role** (Write, Review, Both) applies: those of Codex and Gemini set to Review or Both are the reviewers.
   - With no other agent to review, the row says "No other agent to review, so it asks me", and even with Automatic review on, a turn that ended without review is left as the user's turn as usual.
   - A new conversation can pick any installed agent whatever its role (before 12/1 an agent set to Review was greyed out as "Review only").
   - A reviewer's review is always read only.

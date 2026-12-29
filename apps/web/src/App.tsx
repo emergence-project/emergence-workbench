@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, subscribeEvents, type Chat, type RecordFile, type ResearchListItem, type ResearchSummary, type WorkbenchEvent } from './api'
 import { useFeedbackNotify } from './feedbackNotify'
 import { AGENT_OPEN, useAgentNotify } from './AgentChats'
-import { AppUpdateRail, appUpdateEvent } from './AppUpdate'
+import { AppUpdateRail, appUpdateEvent, catchUpApp } from './AppUpdate'
 import { AgentSideBody, useTerminalAvailable } from './AgentSide'
 import { FeedbackMode } from './FeedbackMode'
 import { AppPasswordHost } from './appPassword'
@@ -73,6 +73,8 @@ import { usePickToFeedback } from './elementPicker'
 import { EmptyBox } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
 import { Toast } from './parts/Toast'
+import { useGuides } from './GuideFile'
+import { isOperatingDoc, useOperatingDocs } from './operatingDocs'
 
 export type { FlashAction } from './flash'
 
@@ -181,6 +183,8 @@ export function App() {
   }, [notes, notesOf, routeFile, rid, setLayout])
   // 작업물 탭의 이름과 입력란 첨부 (사이드바 작업물 줄과 같은 캐시)
   const outputs = useOutputs(rid ?? '', !!rid).data?.outputs
+  // 규칙과 운영 문서의 탭 이름 (명세 158)
+  useOperatingDocs(rid ?? '', !!rid); useGuides(rid ?? '', !!rid)
   const issues = useProjectIssues(researches)
   // 기록을 저절로 올리다 실패하면 화면 아래 알림 (10/19 안 B)
   usePublishFailureFlash(rid)
@@ -190,7 +194,7 @@ export function App() {
   const kindOf = (tab: Tab): string | null => {
     if (tab.k === 'part' || tab.k === 'mspdf') {
       const ms = tab.k === 'part' ? msOfFile(tab.file) : manuscripts.find((m) => m.key === msKeyOfTab(tab))
-      return ms ? NOTE_KIND_LABEL[ms.kind] : null
+      return ms ? NOTE_KIND_LABEL[ms.kind] : tab.k === 'part' && isOperatingDoc(tab.file) ? t('운영', 'Operations') : null
     }
     return tab.k === 'concept' ? t('개념노트', 'Concept note') : tab.k === 'paper' ? t('문헌노트', 'Literature note') : null
   }
@@ -218,7 +222,7 @@ export function App() {
   }
   // 다시 붙었을 때(서버 재시작·잠자기 뒤): 끊긴 동안 바뀐 것을 한 번 다시 읽는다
   const onReconnect = useRef<() => void>(() => undefined)
-  onReconnect.current = () => { void loadResearches().then(() => setError(null), () => undefined); void client.invalidateQueries(); changedSoon(); bumpHome() }
+  onReconnect.current = () => { void catchUpApp(); void loadResearches().then(() => setError(null), () => undefined); void client.invalidateQueries(); changedSoon(); bumpHome() }
   useEffect(() => subscribeEvents((e: WorkbenchEvent) => {
     bus.dispatchEvent(new CustomEvent('rw', { detail: e }))
     onWorkbenchEvent.current(e)
@@ -332,10 +336,12 @@ export function App() {
       <div className={`body${showSide ? '' : ' no-side'}${agentSideShown ? ' with-agent' : ''}${rightAble ? ' with-rrail' : ''}`} style={{ '--side-w': `${sideW}px`, '--right-w': `${rightW}px` } as React.CSSProperties}>
         <nav className="rail" aria-label={t('공간', 'Spaces')} data-ui="왼쪽 띠">
           {GLOBAL_PAGES.filter((g) => g.rail === 'home').map(railPage)}<span className="rail-hr" />
-          {researches && <RailProjects box={railBox} ids={railIds} order={railShown} researches={researches} rid={rid} issues={issues} dragging={railDrag.over ? railDrag.from : null}
+          {researches && <RailProjects box={railBox} ids={railIds} order={railShown} researches={researches} rid={rid} issues={issues} dragging={railDrag.from} over={railDrag.over}
             dragProps={railDragProps} dropProps={railDropProps} onOpen={(id) => go({ page: 'overview', rid: id })} onRegister={() => setDialog('register')} />}
           <span className="rail-hr" />
           {GLOBAL_PAGES.filter((g) => g.rail === 'top').map(railPage)}
+          <span className="rail-hr" />
+          {GLOBAL_PAGES.filter((g) => g.rail === 'more').map(railPage)}
           <span className="sp" />
           <AppUpdateRail />
           {GLOBAL_PAGES.filter((g) => g.rail === 'bottom').map(railPage)}
@@ -349,7 +355,7 @@ export function App() {
           ) : current && <>
             {/* 프로젝트 이름은 제목줄에만 둔다 (10/3 피드백: 중복 없애기) */}
             <div className="side-scroll project-side-scroll">
-              {summary && rapi ? <ResearchNav rid={current.id} rapi={rapi} route={route} kind={current.kind} askCount={issues.records[current.id] ?? 0} taskCount={issues.tasks[current.id] ?? 0} confirmCount={issues.confirm[current.id] ?? 0} manuscripts={manuscripts} topics={topics} notes={notes}
+              {summary && rapi ? <ResearchNav rid={current.id} rapi={rapi} route={route} kind={current.kind} askCount={issues.records[current.id] ?? 0} taskCount={issues.tasks[current.id] ?? 0} confirmCount={issues.confirm[current.id] ?? 0} manuscripts={manuscripts} topics={topics} notes={notes} onChanged={() => { changed(); notesChanged() }} onSaved={flash}
                 materials={rapi && <MaterialsNav rid={current.id} rapi={rapi} route={route} onSaved={flash} library={library} onLibraryChanged={libraryChanged} />} /> : <EmptyBox className="space-empty">{current.problem ?? (error ? t('프로젝트를 읽지 못했습니다.', 'Could not read the project.') : t('불러오는 중…', 'Loading…'))}</EmptyBox>}
             </div>
           </>}

@@ -7,7 +7,11 @@ import { DEFAULT_AGENT_SETTINGS, normalizeAgentSettings, type AgentSettings } fr
 import type { ChatItem } from '@rw/core/contract/agentChats'
 import { AgentChats, type AgentRunner, type RunEvent } from './agentChats.js'
 import { claudeAccount, claudeLogin, codexAccount, jwtClaims } from './agentAccounts.js'
+import { reportsSince } from './agentCentralDigest.js'
 import { reviewPrompt } from './agentPrompts.js'
+
+const box = vi.hoisted(() => ({ on: false }))
+vi.mock('./gitBox.js', async (orig) => { const real = await orig<typeof import('./gitBox.js')>(); return { ...real, inGitBox: (dir: string) => box.on || real.inGitBox(dir) } })
 
 const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
   yield { type: 'session', id: 's1' }
@@ -109,12 +113,146 @@ describe('Codex 검토', () => {
       { kind: 'review', at: '', by: 'codex', edits: 1, text: '고칠 것 없음' },
       { kind: 'user', at: '', text: '둘째 요청' }, edit('b'), { kind: 'text', at: '', text: '답 2' },
     ]
-    const { prompt, edits } = reviewPrompt({ title: 'T', items })
+    const { prompt, edits } = reviewPrompt({ title: 'T', items, agent: 'claude-code' })
     expect(edits).toBe(1)
     expect(prompt).toContain('+ b!')
     expect(prompt).not.toContain('+ a!')
     expect(prompt).toContain('Latest request: 둘째 요청')
     expect(prompt).toContain("Claude's latest answer: 답 2")
+  })
+})
+
+describe('어느 에이전트의 대화에서나 검토 (명세 168)', () => {
+  const says = (text: string, seen: string[] = []): AgentRunner => async function* (input): AsyncIterable<RunEvent> { seen.push(input.cwd); yield { type: 'text', text }; yield { type: 'result', ok: true } }
+  const open = async (agent: 'claude-code' | 'codex' | `x-${string}`, more: Partial<ConstructorParameters<typeof AgentChats>[0]> = {}, text = '설명해 줘') => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-review-'))
+    const chats = new AgentChats({ dir, runner: Object.assign((i: Parameters<AgentRunner>[0]) => runner(i), { side: async () => '볼 것: 가정' }), others: { codex: runner, gemini: says('고칠 것 없음') }, otherFor: (a) => (a === 'x-Antigravity' ? says('고칠 것: 부호') : undefined), limit: 2, project: () => ({ repo: dir, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => DEFAULT_AGENT_SETTINGS, review: async () => '고칠 것 없음', groupRoom: () => false, ...more })
+    const c = chats.create({ rid: 'p', text, agent, write: 'notes', mode: 'edit' })
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+    const reviews = () => chats.get(c.id).items.flatMap((i) => (i.kind === 'review' ? [i] : []))
+    const done = () => vi.waitFor(() => { expect(reviews().length).toBeGreaterThan(0); expect(reviews().every((r) => r.text !== undefined || r.error)).toBe(true) })
+    return { id: c.id, chats, reviews, done, end: () => { chats.stopAll(); fs.rmSync(dir, { recursive: true, force: true }) } }
+  }
+
+  it('C1 · C12 일한 에이전트를 뺀 Claude · Codex · Gemini · 더한 에이전트가 검토한다 (토론이 꺼져 있어도)', async () => {
+    const all = ['claude-code', 'codex', 'gemini', 'x-Antigravity'] as const
+    for (const worker of ['claude-code', 'codex', 'x-Antigravity'] as const) {
+      const o = await open(worker)
+      expect(() => o.chats.review(o.id, false, [worker])).toThrow(/다른 에이전트에게/)
+      expect(() => o.chats.review(o.id, false, ['x-Gone'])).toThrow(/Gone 검토를 쓸 수 없습니다/)
+      o.chats.review(o.id, false, all)
+      await o.done()
+      expect(o.reviews().map((r) => r.by)).toEqual(all.filter((a) => a !== worker))
+      expect(o.reviews().every((r) => r.text)).toBe(true)
+      o.end()
+    }
+  })
+
+  it('Claude에게는 기본 모델로, 파일을 열 수 없다고 알리고 받은 글만 준다. 글은 일한 에이전트의 이름을 쓴다', async () => {
+    const side = vi.fn(async (_o: { prompt: string; model?: string }) => '고칠 것 없음')
+    const o = await open('codex', { runner: Object.assign((i: Parameters<AgentRunner>[0]) => runner(i), { side }) })
+    o.chats.review(o.id, false, ['claude-code'])
+    await o.done()
+    expect(side.mock.calls[0]![0].model).toBe('default')
+    expect(side.mock.calls[0]![0].prompt).toContain('You cannot open files')
+    expect(side.mock.calls[0]![0].prompt).toContain("Codex's latest answer: 고쳤습니다")
+    o.end()
+  })
+
+  it('C2 답이 늦거나, 비었거나, 거절로 끝나면 카드의 오류다', async () => {
+    const refused: AgentRunner = async function* (): AsyncIterable<RunEvent> { yield { type: 'text', text: '고칠 것 없음' }; yield { type: 'result', ok: false, error: '거절' } }
+    const o = await open('claude-code', { review: () => new Promise<string>(() => {}), others: { gemini: refused }, otherFor: () => says('  ') })
+    o.chats.reviewMs = 30
+    o.chats.review(o.id, false, ['codex', 'gemini', 'x-Empty'])
+    await o.done()
+    const by = Object.fromEntries(o.reviews().map((r) => [r.by, r]))
+    expect(by.codex!.error).toMatch(/Codex의 답이 .*멈췄습니다/)
+    expect(by.gemini!.error).toContain('거절')
+    expect(by['x-Empty']!.error).toBe('검토가 비었습니다')
+    expect(o.reviews().every((r) => r.text === undefined)).toBe(true)
+    o.end()
+  })
+
+  it('실패한 검토는 고친 곳을 본 것으로 치지 않는다: 다음 검토가 그 고친 곳을 다시 본다', () => {
+    const items: ChatItem[] = [{ kind: 'user', at: '', text: '요청' }, { kind: 'edit', at: '', file: 'n.md', parts: [{ old: 'a', new: 'b' }], added: 1, removed: 1 }, { kind: 'review', at: '', by: 'codex', edits: 1, error: '늦음' }]
+    expect(reviewPrompt({ title: 'T', items, agent: 'claude-code' }).edits).toBe(1)
+  })
+
+  it('지난 검토는 검토자마다 센다: Codex가 본 뒤 처음 맡은 Claude도 고친 곳을 받는다', () => {
+    const items: ChatItem[] = [{ kind: 'user', at: '', text: '요청' }, { kind: 'edit', at: '', file: 'n.md', parts: [{ old: 'a', new: 'b' }], added: 1, removed: 1 }, { kind: 'review', at: '', by: 'codex', edits: 1, text: '고칠 것 없음' }]
+    expect(reviewPrompt({ title: 'T', items, agent: 'gemini' }, { by: 'claude-code' }).edits).toBe(1)
+    expect(reviewPrompt({ title: 'T', items, agent: 'gemini' }, { by: 'codex' }).edits).toBe(0)
+  })
+
+  it('C3 격리에 든 폴더: Gemini와 더한 에이전트는 띄우지 않고 까닭을 남긴다. Codex와 Claude는 검토한다', async () => {
+    const seen: string[] = []
+    const o = await open('claude-code', { others: { gemini: says('x', seen) }, otherFor: () => says('x', seen) })
+    box.on = true
+    try {
+      expect(() => o.chats.review(o.id, false, ['gemini', 'x-Antigravity'])).toThrow(/격리에 든 작업 폴더는 Gemini · Antigravity가/)
+      expect(o.reviews()).toEqual([])
+      o.chats.review(o.id, false, ['gemini', 'x-Antigravity', 'codex'])
+      await o.done()
+      expect(o.reviews().map((r) => [r.by, !!r.error])).toEqual([['gemini', true], ['x-Antigravity', true], ['codex', false]])
+      expect(seen).toEqual([])
+    } finally { box.on = false }
+    o.end()
+  })
+
+  it('격리된 대화: Gemini와 더한 에이전트는 그 폴더가 아니라 앱의 폴더에서 받은 글만 읽고, 카드에 표시한다 (12/29 사용자 결정)', async () => {
+    const seen: string[] = [], prompts: string[] = []
+    const ask: AgentRunner = async function* (input): AsyncIterable<RunEvent> { seen.push(input.cwd); prompts.push(input.prompt); yield { type: 'text', text: '고칠 것 없음' }; yield { type: 'result', ok: true } }
+    const codex: { cwd?: string } = {}
+    const o = await open('claude-code', { others: { gemini: ask }, otherFor: () => ask, review: async (x) => { codex.cwd = x.cwd; return '고칠 것 없음' } }), here = seen.length
+    const deps = o.chats['deps'], home = deps.project('p').repo
+    deps.project = (rid) => ({ repo: rid === 'p' ? home : '/central', title: rid })
+    o.chats['chats'].get(o.id)!.isolated = true
+    o.chats.review(o.id, false, ['gemini', 'x-Antigravity', 'codex'])
+    await o.done()
+    expect(seen.slice(here)).toEqual(['/central', '/central'])
+    expect(prompts.at(-1)).toContain('You cannot open files')
+    expect(codex.cwd).toBe(home)
+    expect(o.reviews().map((r) => [r.by, r.textOnly])).toEqual([['gemini', true], ['x-Antigravity', true], ['codex', undefined]])
+    o.end()
+  })
+
+  it('C11 하위 대화의 보고: 지난 검토 뒤에 온 마지막 보고만, 최근 것 먼저. 많으면 짧게 잘라 모두 싣고, 일하는 중인 대화는 뺀다', () => {
+    const kid = (title: string, at: string, text: string) => ({ title, state: 'idle' as const, items: [{ kind: 'user', at: '1', text: '일' }, { kind: 'text', at, text }] satisfies ChatItem[] })
+    const kids = [kid('가', '3', '글\n## 보고\n부호를 고침'), kid('나', '5', '경계를 확인함'), kid('다', '2', '옛 보고')]
+    expect(reportsSince(kids, '2')).toEqual([{ title: '나', text: '경계를 확인함' }, { title: '가', text: '부호를 고침' }])
+    expect(reportsSince([{ ...kids[0]!, state: 'running' }])).toEqual([])
+    // 보고 뒤에 앱이 덧붙인 글이 있어도 보고의 때로 센다
+    expect(reportsSince([{ ...kids[0]!, items: [...kids[0]!.items, { kind: 'text', at: '9', text: '합쳐짐' }] }], '4')).toEqual([])
+    const many = reportsSince(Array.from({ length: 20 }, (_, i) => kid(`k${i}`, String(i + 1), '가'.repeat(3000))))
+    expect(many).toHaveLength(20)
+    expect(many.reduce((n, r) => n + r.text.length, 0)).toBeLessThan(10_100)
+    const review: ChatItem = { kind: 'review', at: '2', by: 'codex', edits: 0, text: '고칠 것 없음' }
+    const { prompt, reports } = reviewPrompt({ title: 'T', items: [{ kind: 'user', at: '1', text: '요청' }, review], agent: 'claude-code' }, { by: 'codex', kids: (since) => reportsSince(kids, since) })
+    expect(reports).toBe(2)
+    expect(prompt).toContain('Report of "가":\n부호를 고침')
+    expect(prompt).not.toContain('옛 보고')
+  })
+
+  it('자동 검토: 고른 목록(reviewBy)에서 일한 에이전트를 뺀다. 일한 에이전트뿐이면 검토하지 않는다', async () => {
+    const run = async (reviewBy: AgentSettings['reviewBy']) => {
+      const o = await open('codex', { settings: () => ({ ...DEFAULT_AGENT_SETTINGS, review: 'edits', ...(reviewBy && { reviewBy }) }) }, 'fix 부호')
+      await vi.waitFor(() => expect(o.reviews().every((r) => r.text !== undefined || r.error)).toBe(true))
+      const by = o.reviews().map((r) => r.by)
+      o.end()
+      return by
+    }
+    expect(await run(['claude-code', 'codex'])).toEqual(['claude-code'])
+    expect(await run(['codex'])).toEqual([])
+    expect(await run([])).toEqual([])
+    expect(await run(undefined)).toEqual(['gemini'])
+  })
+
+  it('reviewBy는 아는 꼴만 남기고, null이면 지워 옛 값(role)을 따른다', () => {
+    const s = normalizeAgentSettings({ reviewBy: ['codex', 'codex', 'x-Antigravity', 'x-', 'other', 3] })
+    expect(s.reviewBy).toEqual(['codex', 'x-Antigravity'])
+    expect(normalizeAgentSettings({ minutes: 20 }, s).reviewBy).toEqual(['codex', 'x-Antigravity'])
+    expect(normalizeAgentSettings({ reviewBy: null }, s).reviewBy).toBeUndefined()
+    expect(normalizeAgentSettings({ reviewBy: [] }, s).reviewBy).toEqual([])
   })
 })
 

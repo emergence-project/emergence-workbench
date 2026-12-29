@@ -28,7 +28,7 @@ An experimental project that gives theoretical researchers a convenient and effi
 
 Pictures and details of each: [docs/overview.md](docs/overview.md).
 
-**In development, not in the public app yet:** research flows (question → claims → attempts, with a chart of what holds and why) and a debate room for costly verdicts. Settings › Features lists them as coming later.
+**In development, not in the public app yet:** research flows (question → claims → attempts, with a chart of what holds and why) and a debate room for costly verdicts. Settings › Extensions lists them as coming later.
 
 Emergence Workbench runs locally on your Mac or Windows PC and works with Claude Code, Codex or Gemini. One of them is enough.
 
@@ -201,7 +201,7 @@ Agents working on this repository start from [AGENTS.md](AGENTS.md) and [CLAUDE.
 
 기능마다의 그림과 설명: [docs/overview.ko.md](docs/overview.ko.md).
 
-**만드는 중(공개판에는 아직 없음):** 흐름(질문 → 주장 → 시도, 무엇이 왜 성립하는지 보이는 차트)과 틀리면 비싼 판정을 위한 토론 방. 설정 › 기능에 「추후 배포 예정」으로 보입니다.
+**만드는 중(공개판에는 아직 없음):** 흐름(질문 → 주장 → 시도, 무엇이 왜 성립하는지 보이는 차트)과 틀리면 비싼 판정을 위한 토론 방. 설정 › 확장 기능에 「추후 배포 예정」으로 보입니다.
 
 Emergence Workbench(연구 작업대)는 내 맥이나 윈도우 PC에서 돌고, Claude Code · Codex · Gemini와 함께 일합니다. 하나만 있어도 됩니다.
 

@@ -77,7 +77,7 @@ describe('정보 칸의 확장 자리', () => {
 })
 
 describe('정보의 절 ⋯ 메뉴', () => {
-  it('확장의 행동이 없으면 「설정에서 보기」 하나이고, 누르면 설정 › 기능의 그 기능으로 간다', () => {
+  it('확장의 행동이 없으면 「설정에서 보기」 하나이고, 누르면 설정 › 확장 기능의 그 기능으로 간다', () => {
     const went: unknown[] = []
     const items = infoMenuItems(manifest, [], (r) => went.push(r))
     expect(items.map((i) => i.label)).toEqual(['설정에서 보기'])

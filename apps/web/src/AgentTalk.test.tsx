@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Chat, ChatItem } from './api'
 import { AskDock } from './AgentAskDock'
+import { broughtParts } from './Debate'
 import { ItemView } from './AgentChatItems'
 
 const chat = { id: '2026-12-23-aaaa0001', rid: 'demo', state: 'idle', items: [] } as unknown as Chat
@@ -24,6 +25,19 @@ describe('대화끼리 주고받은 말', () => {
     expect(text(none)).toBe('답 없음전수 확인에 부탁함 · 21:40 · 30분 안에 답이 오지 않음')
     expect(text(view({ ...ask, state: 'gone', why: 'archived' }))).toBe('받을 대화 없음전수 확인에 부탁하지 못함 · 21:40 · 보관한 대화')
     expect(view({ ...ask, state: 'wait' })).toContain('b1') // 상대 대화로 가는 링크
+  })
+
+  it('하위 대화의 검토가 끝난 줄: 검토자와 수를 더해 보이고, 못 한 검토는 따로 (명세 168)', () => {
+    const line = { kind: 'talk', at, id: 't-1', to, what: 'review', text: '' } as const
+    expect(text(view({ ...line, reviews: [{ by: 'codex', fix: 1, look: 1 }, { by: 'x-Antigravity', fix: 1, look: 0 }] }))).toBe('검토하위 대화 「전수 확인」 — Codex · Antigravity고칠 것 2 · 볼 것 1열기 ›')
+    expect(text(view({ ...line, reviews: [{ by: 'codex', fix: 0, look: 0 }] }))).toContain('고칠 것 없음')
+    const odd = text(view({ ...line, reviews: [{ by: 'codex', fix: 0, look: 0, odd: true }] }))
+    expect(odd).toContain('세지 못함 1')
+    expect(odd).not.toContain('고칠 것 없음')
+    const failed = text(view({ ...line, reviews: [{ by: 'codex', fix: 0, look: 0, failed: true }] }))
+    expect(failed).toContain('검토 못 함 1')
+    expect(failed).not.toContain('고칠 것 없음')
+    expect(view({ ...line, reviews: [] })).toContain('b1')
   })
 
   it('중앙에 보낸 요청의 결과: 맡음 · 자리 기다림 · 완료됨 · 맡지 않음, 맡은 대화 링크', () => {
@@ -57,5 +71,22 @@ describe('대화끼리 주고받은 말', () => {
     expect(dock).not.toContain('할 말 쓰기')
     expect(view({ ...card, blocked: [] }, true)).toContain('data-ui="답할 카드 자리"')
     expect(text(view({ ...card, blocked: [], answer: 'stop' }))).toContain('대화끼리 주고받기를 멈춤')
+  })
+
+  it('다른 대화에서 부른 토론: 쓴 말과 한 줄, 끝낸 뒤에만 「넘기기」. 토론에는 가져온 글이 첫 물음 아래에 (명세 168)', () => {
+    const line = { kind: 'debate', at, chat: 'd1', q: '맞나', by: 'user', state: 'done', line: '틀림', said: '/토론 맞나 @Codex' } as const
+    const draw = (it: Item, onPass?: (x: string) => void) => text(wrap(<ItemView chat={chat} it={it} onError={() => undefined} onPass={onPass} />))
+    const pass = () => undefined
+    expect(draw(line, pass)).toContain('/토론 맞나 @Codex')
+    expect(draw(line, pass)).not.toContain('넘기기')
+    expect(draw({ ...line, state: 'ended', sum: '고른 안: 틀림' }, pass)).toContain('넘기기')
+    expect(draw({ ...line, state: 'ended' }, pass)).not.toContain('넘기기') // 중앙은 결론을 저절로 받는다
+    const q = { kind: 'user', at, text: '맞나' } as const, more = { kind: 'user', at, text: '다시' } as const, later = { ...more, at: '2026-12-23T21:50:00' }
+    const debate = { ...chat, created: at, items: [q, later], debate: { brought: 'First request: 부호 확인', from: { id: 'a', title: '부호 고치기', rid: 'demo' } } } as unknown as Chat
+    const inDebate = (it: Item) => text(wrap(<ItemView chat={debate} it={it} onError={() => undefined} />))
+    expect(inDebate(q)).toContain('부호 확인')
+    const parts = broughtParts('Conversation: 이름\nFirst request: 하나\nLatest request: 글 속의\nFirst request: 말\n\nChanges (old → new excerpts):\n--- a.md\n- 1\n+ 2\n\nCodex\'s latest answer: 끝')
+    expect(parts).toEqual([{ name: '첫 요청', body: '하나', code: false }, { name: '마지막 요청', body: '글 속의\nFirst request: 말', code: false }, { name: '변경사항', body: '--- a.md\n- 1\n+ 2', code: true }, { name: '마지막 답', body: '끝', code: false }])
+    expect(inDebate(later)).not.toContain('부호 확인')
   })
 })

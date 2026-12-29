@@ -5,15 +5,16 @@
  */
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { LIBRARY_RID } from '@rw/core'
-import { BRIEF_GROUPS, type AgentEnv, type AgentEnvironment, type AgentEnvironments, type EnvFile, type GuideDoc } from '@rw/core/contract/agentEnvironments'
+import { LIBRARY_RID, myGuideOf } from '@rw/core'
+import { AGENT_ENVS, BRIEF_GROUPS, type AgentEnv, type AgentEnvironment, type AgentEnvironments, type EnvFile, type GuideDoc } from '@rw/core/contract/agentEnvironments'
 import { mdSection } from './about/md'
 import { gist, LockMark } from './appdocs/docParts'
-import { agentMcpApi, api } from './api'
+import { agentMcpApi } from './api'
 import { agentEnvironment, agentEnvironments } from './api/agentEnvironments'
 import { useProjects } from './AgentChatParts'
 import { bundleName, bundleSum, envName, groupName, guideSubs, hookName, shortLength, whenName, locksName, type GuideBundleId, type GuidePage, type GuideTarget } from './agentGuideNames'
 import { lang, plural, t } from './i18n'
+import { MyGuideBanner, MyGuideIntro, MyGuideRow, MyGuidesMenu, useMyGuides } from './MyGuides'
 import { Icon } from './icons'
 import { libraryDocRoute, useLibraryDocs } from './LibraryDocs'
 import { TextButton } from './parts/Button'
@@ -45,8 +46,8 @@ function Head({ title, children }: { title: string; children?: ReactNode }) {
   return <header><h1 className="h-title">{title}</h1>{children && <p className="h-sub">{children}</p>}</header>
 }
 
-function Section({ title, count, more, children }: { title: string; count?: number; more?: ReactNode; children: ReactNode }) {
-  return <section className="info-sec"><h2>{title}{count !== undefined && <span className="muted">{count}</span>}{more}</h2>{children}</section>
+function Section({ title, count, more, end, children }: { title: string; count?: number; more?: ReactNode; /** 제목 줄 끝의 ⋯ */ end?: ReactNode; children: ReactNode }) {
+  return <section className="info-sec"><h2>{title}{count !== undefined && <span className="muted">{count}</span>}{more}{end}</h2>{children}</section>
 }
 
 /** 상자 하나: 제목 · 한 줄 · 파일 이름 (12/24 사용자 결정). many = 여러 장인 묶음, line = 환경의 한 줄 */
@@ -58,7 +59,7 @@ function Box({ title, sum, meta, file, many, line, locked, ui, onOpen }: { title
 }
 const Boxes = ({ two, tight, children }: { two?: boolean; tight?: boolean; children: ReactNode }) => <ul className={cx('ag-docs', two && 'is-two', tight && 'is-tight')}>{children}</ul>
 
-const whoOf = (d: GuideDoc) => (d.envs.length === 4 ? t('모든 환경이 받음', 'Received everywhere') : d.envs.map(envName).join(' · '))
+const whoOf = (d: GuideDoc) => (d.envs.length === AGENT_ENVS.length ? t('모든 환경이 받음', 'Received everywhere') : d.envs.map(envName).join(' · '))
 
 function DocBox({ doc, onOpen, who, locked }: { doc: GuideDoc; onOpen: Open; who?: boolean; locked?: boolean }) {
   const title = doc.title[lang], file = baseName(doc.path)
@@ -79,7 +80,7 @@ function ProjectRules({ projects }: { projects: Named[] }) {
 }
 
 type Named = { id: string; title: string }
-/** 사용자가 바로 고치는 글: 공통 규칙 · 프로젝트 규칙과 라이브러리의 운영 문서 */
+/** 사용자가 바로 고치는 글: 공통 규칙 · 프로젝트 규칙과 라이브러리의 지침 */
 export interface MyGuides { projects: Named[]; library: { file: string; title?: string }[] }
 
 function MySections({ projects, library }: MyGuides) {
@@ -92,7 +93,7 @@ function MySections({ projects, library }: MyGuides) {
       </Boxes>
     </Section>
     {library.length > 0 && <Section title={t('라이브러리', 'Library')} count={library.length}>
-      <p className="ag-note">{t('공유 라이브러리의 운영 문서입니다. 잠긴 글이 아니어서 바로 고칩니다. 저장하면 라이브러리의 파일이 바뀝니다.', 'Operating documents of the shared library. They are not locked, so you edit them directly. Saving changes the file in the library.')}</p>
+      <p className="ag-note">{t('공유 라이브러리의 지침입니다. 잠긴 글이 아니어서 바로 고칩니다. 저장하면 라이브러리의 파일이 바뀝니다.', 'Guidance of the shared library. It is not locked, so you edit it directly. Saving changes the file in the library.')}</p>
       <Boxes tight>{library.map((d) => <LineBox key={d.file} ui="라이브러리 문서" title={d.file} meta={d.title} to={libraryDocRoute(d.file)} />)}</Boxes>
     </Section>}
   </>
@@ -196,65 +197,74 @@ function AppTexts({ e }: { e: AgentEnvironment }) {
 
 const WHO: Record<AgentEnv, () => string> = {
   central: () => t('중앙 대화가 시작할 때 늘 받는 글입니다.', 'What the central conversation always receives when it starts.'),
-  project: () => t('프로젝트 · 라이브러리 대화가 시작할 때 늘 받는 글입니다.', 'What a project or library conversation always receives when it starts.'),
+  project: () => t('프로젝트 대화가 시작할 때 늘 받는 글입니다.', 'What a project conversation always receives when it starts.'),
+  library: () => t('라이브러리 대화가 시작할 때 늘 받는 글입니다.', 'What a library conversation always receives when it starts.'),
   app: () => t('앱 고치기 · 피드백 대화가 시작할 때 늘 받는 글입니다.', 'What an app fixes or feedback conversation always receives when it starts.'),
   outside: () => t('Claude 앱 · 터미널의 에이전트가 저장소에서 읽는 글입니다.', 'What an agent in the Claude app or a terminal reads from the repository.'),
 }
 const TOOLS: Record<AgentEnv, () => string> = {
   central: () => t('읽기 · 대화 열고 정리하기 · 결정 · 저장소', 'read, open and tidy conversations, decisions, repositories'),
   project: () => t('읽기 · 연구 기록 · 흐름', 'read, research records, flows'),
+  library: () => t('읽기 · 연구 기록 · 흐름', 'read, research records, flows'),
   app: () => t('읽기 · PR 올리기와 합치기 · 시안 묻기 · 대화 읽기', 'read, open and merge PRs, ask about mockups, read conversations'),
   outside: () => t('읽기 · 연구 기록 · 피드백 처리', 'read, research records, feedback handling'),
 }
 const GUARD: Record<AgentEnv, () => string> = {
   central: () => t('앱의 허락 판정 · CI', 'The app’s permission check, CI'),
   project: () => t('앱의 허락 판정 · CI', 'The app’s permission check, CI'),
+  library: () => t('앱의 허락 판정 · CI', 'The app’s permission check, CI'),
   app: () => t('앱의 허락 판정 · CI', 'The app’s permission check, CI'),
   outside: () => t('Claude Code의 묻기 규칙 · CI. Codex는 CI뿐', 'Claude Code ask rules, CI. Codex: CI only'),
 }
 const PRS: Record<AgentEnv, () => string> = {
-  central: () => t('하지 않음', 'Does not'), project: () => t('앱 문서의 글은 고치지 않음', 'Does not change app documents'),
+  central: () => t('하지 않음', 'Does not'), project: () => t('앱 문서의 글은 고치지 않음', 'Does not change app documents'), library: () => t('앱 문서의 글은 고치지 않음', 'Does not change app documents'),
   app: () => t('앱 도구', 'App tools'), outside: () => t('gh와 스킬 rw-pr', 'gh and the skill rw-pr'),
 }
 /** Codex는 작업 폴더의 AGENTS.md와 .agents/skills를 스스로 읽는다: 앱은 그 글을 두 번 주지 않는다 (서버 agentGuide.ts guideParts) */
 const CODEX: Record<Exclude<AgentEnv, 'outside'>, () => string> = {
   central: () => t('같은 지침을 첫 말 앞에 한 번 받고, 스킬과 훅은 받지 않음', 'Receives the same guidance once before the first message, without skills or hooks'),
   project: () => t('저장소의 AGENTS.md와 스킬은 자동으로 읽고, 나머지 지침은 첫 말 앞에 한 번 받음. 훅은 받지 않음', 'Reads the repository’s AGENTS.md and skills itself, and receives the rest once before the first message, without hooks'),
+  library: () => t('저장소의 AGENTS.md와 스킬은 자동으로 읽고, 나머지 지침은 첫 말 앞에 한 번 받음. 훅은 받지 않음', 'Reads the repository’s AGENTS.md and skills itself, and receives the rest once before the first message, without hooks'),
   app: () => t('AGENTS.md · 규칙 · 스킬은 작업 폴더에서 자동으로 읽고, 앱이 넣는 글만 첫 말 앞에 한 번 받음. 훅은 받지 않음', 'Reads AGENTS.md, the rules and the skills from its work folder itself, and receives only the texts the app adds, once before the first message, without hooks'),
 }
 
 /** 환경 하나: 글 파일 · 앱이 넣는 글 · 함께 받는 것 · 이 환경에서 다른 것 */
-export function AgentEnvironmentPage({ id, admin, onOpen }: { id: AgentEnv; admin: boolean; onOpen: Open }) {
+export function AgentEnvironmentPage({ id, admin, onOpen, onSaved }: { id: AgentEnv; admin: boolean; onOpen: Open; onSaved(m: string): void }) {
   const [pick, setPick] = useState<string>()
   const q = useQuery({ queryKey: [...qk.agentEnvironments, 'env', id, pick ?? ''], queryFn: () => agentEnvironment(id, pick), refetchOnMount: 'always' })
   const e = q.data
   return <div className="ag-guide" data-ui="에이전트 환경">
     <Head title={envName(id)}>{WHO[id]()}{e && e.situations.length > 0 && ` ${t('상황에 따라 더 붙는 글:', 'Added in some situations:')} ${e.situations.map(whenName).join(' · ')}`}</Head>
     {id === 'project' && <ProjectPick value={e?.project?.id ?? pick} onPick={setPick} />}
-    {e ? <EnvBody e={e} admin={admin} onOpen={onOpen} /> : <Loading error={q.error} what={envName(id)} />}
+    {e ? <EnvBody e={e} admin={admin} onOpen={onOpen} onSaved={onSaved} /> : <Loading error={q.error} what={envName(id)} />}
   </div>
 }
 
 function ProjectPick({ value, onPick }: { value?: string; onPick(id: string): void }) {
   const projects = useProjects()
-  const library = useQuery({ queryKey: qk.library, queryFn: api.library })
-  const list = [...(projects ?? []).map((p) => ({ id: p.id, title: p.title })), ...(library.data?.path ? [{ id: LIBRARY_RID, title: t('지식 · 문헌 라이브러리', 'Knowledge · literature library') }] : [])]
+  const list = projects ?? []
   if (list.length < 2) return null
   return <label className="ag-pick">{t('대화를 연 곳', 'Opened in')} <Select className="set-pick" value={value ?? ''} onChange={(x) => onPick(x.target.value)}>{list.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</Select></label>
 }
 
-function EnvBody({ e, admin, onOpen }: { e: AgentEnvironment; admin: boolean; onOpen: Open }) {
+function EnvBody({ e, admin, onOpen, onSaved }: { e: AgentEnvironment; admin: boolean; onOpen: Open; onSaved(m: string): void }) {
   const kind = e.id, inApp = kind !== 'outside'
   const mcp = useQuery({ queryKey: qk.agentMcp, queryFn: agentMcpApi.list, enabled: inApp })
-  const servers = inApp ? mcp.data?.servers.filter((s) => s.envs?.includes(kind)).map((s) => s.name) ?? [] : []
+  const servers = inApp ? mcp.data?.servers.filter((s) => s.envs?.includes(kind === 'library' ? 'project' : kind)).map((s) => s.name) ?? [] : []
   // 스킬은 한 번만 보인다: 앱을 개발하는 두 환경은 글 파일의 자리에 있다
   const dev = e.id === 'app' || e.id === 'outside'
   const names = (xs: { name: string }[]) => xs.map((s) => s.name).join(' · ')
   const none = t('없음', 'None')
   const folded = (f: EnvFile) => dev && bundleOf(f) !== undefined
-  const row = (f: EnvFile) => <FileRow key={f.path} f={f} project={e.project?.id} readOnly={!admin} part={kind === 'central' && f.path === 'AGENTS.md'} onOpen={() => onOpen({ kind: 'doc', path: f.path })} />
+  // 앱을 쓰는 대화의 글은 내 글로 바꿀 수 있다 (명세 157)
+  const guides = useMyGuides(!dev).data?.guides ?? []
+  const mineOf = (f: EnvFile) => (dev || (f.layer !== 'app' && f.layer !== 'forms') ? undefined : guides.find((g) => g.id === myGuideOf(f.path, kind === 'library')))
+  const here = e.files.flatMap((f) => mineOf(f) ?? [])
+  const row = (f: EnvFile) => { const g = mineOf(f); return g ? <MyGuideRow key={g.id} g={g} onSaved={onSaved} /> : <FileRow key={f.path} f={f} project={e.project?.id} readOnly={!admin} part={kind === 'central' && f.path === 'AGENTS.md'} onOpen={() => onOpen({ kind: 'doc', path: f.path })} /> }
   return <>
-    <Section title={t('글 파일', 'Text files')} count={e.files.length} more={e.chars !== null && e.tokens !== null && <span className="muted info-more" data-ui="늘 받는 길이">{t(`늘 받는 길이 ${e.chars.toLocaleString()}자 · 약 ${e.tokens.toLocaleString()}토큰`, `Always ${e.chars.toLocaleString()} characters, about ${e.tokens.toLocaleString()} tokens`)}</span>}>
+    <Section title={t('글 파일', 'Text files')} count={e.files.length} more={e.chars !== null && e.tokens !== null && <span className="muted info-more" data-ui="늘 받는 길이">{t(`늘 받는 길이 ${e.chars.toLocaleString()}자 · 약 ${e.tokens.toLocaleString()}토큰`, `Always ${e.chars.toLocaleString()} characters, about ${e.tokens.toLocaleString()} tokens`)}</span>} end={<MyGuidesMenu guides={guides} onSaved={onSaved} />}>
+      <MyGuideIntro guides={here} />
+      <MyGuideBanner guides={here} onSaved={onSaved} />
       <Boxes tight>
         {e.files.filter((f) => !folded(f)).map(row)}
         {dev && (['rules', 'skills'] as const).map((id) => <FileBundle key={id} id={id} files={e.files.filter((f) => bundleOf(f) === id)}>{row}</FileBundle>)}
@@ -280,9 +290,9 @@ function EnvBody({ e, admin, onOpen }: { e: AgentEnvironment; admin: boolean; on
 }
 
 /** 탭 하나: at이 없으면 첫 화면. 주소에서 at을, onOpen에서 주소를 만드는 것은 appdocs/DocsPage.tsx */
-export function AgentGuideTab({ at, admin, onOpen, locked }: { at?: GuidePage; admin: boolean; onOpen: Open; locked?(path: string): boolean }) {
+export function AgentGuideTab({ at, admin, onOpen, onSaved, locked }: { at?: GuidePage; admin: boolean; onOpen: Open; onSaved(m: string): void; locked?(path: string): boolean }) {
   const q = useAgentEnvironments(), projects = useProjects() ?? [], library = useLibraryDocs().data?.docs ?? []
-  if (at?.kind === 'env') return <AgentEnvironmentPage key={at.id} id={at.id} admin={admin} onOpen={onOpen} />
+  if (at?.kind === 'env') return <AgentEnvironmentPage key={at.id} id={at.id} admin={admin} onOpen={onOpen} onSaved={onSaved} />
   if (at?.kind === 'locks') return <LockedListPage />
   if (!q.data) return <Loading error={q.error} what={t('에이전트 지침', 'Agent guidance')} />
   return at ? <GuideBundlePage id={at.id} data={q.data} onOpen={onOpen} locked={locked} /> : <AgentGuideHome data={q.data} admin={admin} mine={{ projects, library }} onOpen={onOpen} />

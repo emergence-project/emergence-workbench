@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 import { clearAgentEdits, LONG_END, seedAgentEdits, seedLongEdit } from './agent-edits.mjs'
 import { chromiumLaunch } from './boxed.mjs'
 
-// 수정 검토의 묶음 (피드백 12/16 17:44, 12/23)과 본문에 이어진 사이드바 (12/27), 노트마다 모은 왼쪽 화면 (12/28): 둘 이상인 차례에만 묶음 머리가 있고, 오른쪽 사이드바의 수가 제안의 수이며,
+// 수정 검토의 묶음 (피드백 12/16 17:44, 12/23)과 본문에 이어진 사이드바 (12/27), 노트마다 모은 왼쪽 화면 (12/28, 명세 156 PR 4: 노트 전체 글과 「모두 승인」): 오른쪽 칸은 둘 이상인 차례에만 묶음 머리가 있고, 오른쪽 사이드바의 수가 제안의 수이며,
 // 본문의 태그와 칸의 제안이 같은 번호로 서로 이어지고, 칸을 닫으면 본문이 처음 글로 돌아오며, 사이드바에서 묶음을 승인하면 수정 검토 화면에서도 사라지고, 되돌리기는 그 묶음만 수정 전 글로 돌리는지, 승인은 펼친 묶음에만 있는지. 자리마다 그림을 남긴다.
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/edit-groups.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/edit-groups.mjs <loopback-sandbox-url> [output-directory]')
@@ -35,7 +35,7 @@ try {
   await page.addInitScript(() => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language: 'ko' })) } catch { /* ignore */ } })
   const open = async (hash) => { await page.goto('about:blank'); await page.goto(new URL(hash, base).href) }
 
-  // 1. 왼쪽 수정 검토 화면 (12/28): 노트마다 한 줄 머리, 둘 이상인 묶음에만 「모두 승인」. 접은 묶음과 접은 노트에는 없다
+  // 1. 왼쪽 수정 검토 화면 (12/28, 명세 156 C11): 펼친 노트에 전체 글과 바뀐 곳이 읽는 차례로 있고, 「모두 승인」은 펼친 노트의 머리에 하나다. 접은 노트에는 없다
   const wide = `[data-ui="고침 검토"] [data-note="note:${rid}:${NOTE}"]`, notes = page.locator('[data-ui="고침 검토"] [data-ui="검토할 노트"]'), rows = page.locator(`${wide} [data-ui="제안"]`), wideHead = page.locator(`${wide} .rvp-head`), approveAll = page.locator(`${wide} [data-ui="승인 버튼"]`)
   const openWide = () => open(`#/r/${encodeURIComponent(rid)}/edits`)
   await openWide()
@@ -46,26 +46,25 @@ try {
   assert.equal(await page.locator('[data-ui="고침 검토"] .ae-sum').innerText(), '노트 2개 · 제안 5개')
   assert.equal(await notes.count(), 2)
   assert.equal(await notes.nth(1).locator('[data-ui="제안"], [data-ui="승인 버튼"]').count(), 0, 'only the first note is open')
-  assert.equal(await wideHead.count(), 1, 'only the group of three has a head line')
-  assert.match(await wideHead.innerText(), /제안 3개/)
+  assert.equal(await wideHead.count(), 0, 'no group heads inside the note')
+  assert.equal(await approveAll.count(), 1, 'one Approve all, on the head of the open note')
   assert.doesNotMatch(await page.locator(wide).innerText(), /제안 \d(?!개)/, 'no suggestion numbers on this screen')
-  await wideHead.locator('[data-ui="펼치기 버튼"]').click()
-  await approveAll.waitFor({ state: 'detached' })
-  assert.equal(await rows.count(), 1, 'the folded group hides its suggestions')
-  await wideHead.locator('[data-ui="펼치기 버튼"]').click()
-  await approveAll.waitFor()
+  // 노트의 모든 문단이 한 번씩, 노트의 차례로 보인다
+  const headings = (await noteText()).split('\n').filter((l) => /^#{2,3} /.test(l)).map((l) => l.replace(/^#+ /, '').replace(/\s*\\label\{[^}]*\}/, '').trim()), whole = await page.locator(wide).innerText()
+  assert(headings.length > 1)
+  headings.reduce((from, h) => { const at = whole.indexOf(h, from); assert(at >= 0, `the heading "${h}" shows in order`); return at + h.length }, 0)
+  const plainText = page.locator(`${wide} [data-ui="바뀌지 않은 글"]`)
+  assert(await plainText.count() > 1, 'unchanged text shows between the suggestions')
+  assert.equal(await plainText.locator('.rv-ins, .rv-del').count(), 0)
+  const look = (l) => l.evaluate((el) => { const c = getComputedStyle(el); return [c.color, c.opacity, c.fontSize, c.fontFamily].join('|') })
+  assert.equal(await look(plainText.locator('p').first()), await look(rows.first().locator('.ob-md > p').first()), 'unchanged text looks the same as the changed paragraph')
   const noteFold = page.locator(`${wide} .rvn-head [data-ui="펼치기 버튼"]`).first()
   await noteFold.click()
   await rows.first().waitFor({ state: 'detached' })
   assert.equal(await approveAll.count(), 0, 'a folded note has no Approve all')
   await noteFold.click()
   await rows.nth(3).waitFor()
-  // 앞뒤 문단은 옅게 열리고 닫힌다
   const changed = rows.filter({ has: page.locator('.rv-ins', { hasText: '평면' }) })
-  await changed.locator('[data-ui="앞뒤 문단 버튼"]').click()
-  await changed.locator('[data-ui="앞뒤 문단"]').first().waitFor()
-  await changed.locator('[data-ui="앞뒤 문단 버튼"]').click()
-  await changed.locator('[data-ui="앞뒤 문단"]').first().waitFor({ state: 'detached' })
   // 노트의 ⋯ 「원문」: 바뀐 문단이 Markdown 원문으로 보이고, 다시 누르면 그린 글로 돌아온다
   await page.locator(`${wide} > .rvn-head [data-ui="더 보기 메뉴"]`).click()
   await page.locator('[data-ui="원문 보기"]').click()
@@ -96,10 +95,8 @@ try {
   assert(await page.locator('[data-ui="고침 검토"] .ae-page').evaluate((el) => el.scrollWidth <= el.clientWidth), 'nothing runs off a phone screen')
   await page.screenshot({ path: `${out}/wide-phone.png` })
   await page.setViewportSize({ width: 1440, height: 900 })
-  // 절 이름은 노트의 그 자리로 간다
-  await changed.locator('[data-ui="노트에서 이 자리로"]').click()
-  await page.locator('.ob-md .rv-ins').filter({ hasText: '평면', visible: true }).first().waitFor()
-  assert.match(page.url(), /kempe-recoloring/)
+  await page.locator('[data-ui="고침 검토"] [data-ui="노트 열기"]').first().click()
+  await page.waitForURL(/kempe-recoloring/)
 
   // 2. 오른쪽 사이드바 (12/27): 한 목록의 「제안 n」. 둘 이상인 묶음에만 머리가 있고, 레일의 수 = 목록의 제안 수 = 본문의 태그 수
   await open(`#/r/${encodeURIComponent(rid)}/w/${encodeURIComponent(NOTE)}`)
@@ -283,7 +280,27 @@ try {
   await page.locator(wide).waitFor({ state: 'detached' })
   assert.match(await noteText(), /세 번째로 고쳤다\. 넓은 화면에서 적음\./, 'the text edited on the wide screen is in the note')
 
-  // 8. 통째로 다시 쓴 긴 문단은 오른쪽 칸에서도 끝까지 보인다 (12/28 피드백): 자르는 상자가 없다
+  // 8. 「모두 승인」은 화면에 보인 제안만 승인한다 (명세 156 C11): 화면을 연 뒤 온 제안은 남고 그 수를 알린다
+  await rewrite(' 넓은 화면에서 적음.', ' 화면에 보인 고침.')
+  await rewrite('네 색으로 줄일 수 있는지는 아직', '네 색으로 줄일 수 있는지는 지금도')
+  await openWide()
+  await rows.nth(1).waitFor()
+  await approveAll.waitFor()
+  const heading = (await noteText()).split('\n').filter((l) => /^## /.test(l)).at(-1)
+  await rewrite(heading, `${heading} (나중)`)
+  await rows.nth(2).waitFor()
+  const asWas = await noteText()
+  await approveAll.click()
+  await rows.nth(1).waitFor({ state: 'detached' })
+  assert.equal(await rows.count(), 1, 'the late suggestion stays')
+  assert.match(await rows.first().innerText(), /나중/)
+  assert.match(await page.locator(`${wide} [role="alert"]`).innerText(), /제안 1개는 승인하지 않았습니다/)
+  assert.equal(await noteText(), asWas, 'approving leaves the file as it is')
+  await page.screenshot({ path: `${out}/wide-late.png` })
+  await rows.first().locator('[data-ui="제안 버리기"]').click()
+  await page.locator(wide).waitFor({ state: 'detached' })
+
+  // 9. 통째로 다시 쓴 긴 문단은 오른쪽 칸에서도 끝까지 보인다 (12/28 피드백): 자르는 상자가 없다
   assert.equal(await seedLongEdit(base.href, rid, 'ko'), null)
   await open(`#/r/${encodeURIComponent(rid)}/w/${encodeURIComponent(NOTE)}`)
   await rail.waitFor()

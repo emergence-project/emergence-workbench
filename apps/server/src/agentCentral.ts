@@ -34,6 +34,7 @@ export { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './central
 import { digestOf, kidReport, kidSig } from './agentCentralDigest.js'
 import { RECHECK_MS } from './agentCi.js'
 import { lastCrash } from './agentCrash.js'
+import { noteFailedTurn } from './agentFailedTurn.js'
 import { noteCrash } from './appHistory.js'
 import { clip } from './agentPolicy.js'
 import { answerHead, type ReviewDoubt } from './agentCentralReview.js'
@@ -248,8 +249,10 @@ export class CentralChats extends TalkChats {
     if (c.reportLater && !this.closing) this.reports().changed(c) // 앱이 닫히는 중이면 파일에 남긴다 (resumeRestarted)
     if (was === undefined || was === c.state) return
     const ended = LIVE.has(was) && !LIVE.has(c.state)
-    const crash = ended && c.state === 'error' && !c.archived ? lastCrash(c.items) : undefined
-    if (crash) noteCrash(crash.text, c.id) // 앱 이력에는 중앙이 없어도, 중앙 자신의 것도 적는다
+    const broke = ended && c.state === 'error' && !c.archived, crash = broke ? lastCrash(c.items) : undefined
+    // 앱 이력에는 중앙이 없어도, 중앙 자신의 것도 적는다
+    if (crash) noteCrash(crash.text, c.id)
+    else if (broke) { const why = lastError(c.items); if (why) noteFailedTurn(why, c.id) }
     const central = this.central()
     if (!central) return
     if (c.id === central.id) {
@@ -276,7 +279,7 @@ export class CentralChats extends TalkChats {
       note: () => this.noteEnd(c), send: (m, p) => { const from = c.turnFrom; this.send(c.id, m, p); c.turnFrom = from },
       // 읽지 않은 지시: inbox에 남은 것과, 실행기가 가져갔지만 에이전트가 아직 읽지 않은 것 (12/26 피드백)
       unread: () => { const s = this.sessions.get(c.id); return !!s?.inbox.size || !!s?.unread?.().length },
-      later: () => { c.reportLater = true; this.write(c) },
+      ...(c.rid !== APP_RID && { report: () => this.deps.report?.() }), later: () => { c.reportLater = true; this.write(c) },
       save: () => { this.write(c); this.deps.notify(rowOf(c)) }, open: () => !this.closing && this.chats.get(c.id) === c,
     })
   }

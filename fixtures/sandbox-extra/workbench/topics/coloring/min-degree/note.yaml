@@ -1,0 +1,5 @@
+name: "차수가 작은 꼭짓점"
+summary: "평면 그래프에는 차수 5 이하인 꼭짓점이 있다"
+topics: [coloring]
+kind: theory
+checked: { at: 2026-10-02, hash: "d84848f31a8ef89f" }

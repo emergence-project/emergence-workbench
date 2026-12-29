@@ -3,6 +3,7 @@ import { AutosaveContext, AutosaveGroup } from './autosave'
 import { Icon } from './icons'
 import { FigureUrlPreview } from './FigurePreview'
 import { t } from './i18n'
+import { pageView } from './markPage'
 import { store } from './store'
 import { cx } from './parts/cx'
 import { HeadBarAt, useHeadBar } from './parts/HeadBar'
@@ -18,7 +19,7 @@ import { IconButton, TextButton } from './parts/Button'
  * 새 창은 작은 그림 아래 「html 새 창에서 열기 ↗」로만 연다: 칸 안에서 html을 그대로 누를 수 있어 크게 본 창에는 두지 않는다 (11/23 피드백).
  * tab: 위 줄의 짧은 이름(전 · 후 · 시안 이름). 하나라도 있으면 이름 대신 고르는 줄을 보인다
  */
-export interface GalleryPicture { src: string; label: string; alt: string; pdf?: boolean; figure?: string; fit?: boolean; html?: string; tab?: string; /** 에이전트가 읽을 경로 (그림 + 대화, PictureChat) */ path?: string; /** 대화에서 연 것이 있는 프로젝트 (chatOpen.tsx) */ rid?: string; /** 작업물이면 그 id */ output?: string; /** 그림 · PDF가 아닌 저장소 파일 */ file?: true; /** 댓글로 고른 영역을 자른 그림: 보기만 한다 (원본이 아니라 자리를 고르거나 붙일 수 없다) */ crop?: true }
+export interface GalleryPicture { src: string; /** 그림 대신 그릴 본문 (조립한 카드의 한 장, AgentScreenCard.tsx) */ body?: ReactNode; label: string; alt: string; pdf?: boolean; figure?: string; fit?: boolean; html?: string; tab?: string; /** 에이전트가 읽을 경로 (그림 + 대화, PictureChat) */ path?: string; /** 대화에서 연 것이 있는 프로젝트 (chatOpen.tsx) */ rid?: string; /** 작업물이면 그 id */ output?: string; /** 그림 · PDF가 아닌 저장소 파일 */ file?: true; /** 댓글로 고른 영역을 자른 그림: 보기만 한다 (원본이 아니라 자리를 고르거나 붙일 수 없다) */ crop?: true }
 
 /** 창을 닫거나 다른 것으로 바꾸기 전에: 본문에 저장하지 않은 수정이 있으면 먼저 묻고, 그만두면 go를 부르지 않는다 */
 export function leaveEdits(edits: AutosaveGroup, go: () => void): void {
@@ -170,16 +171,25 @@ function fitted(box: HTMLElement): { w: number; h: number } {
   return { w: img.naturalWidth * k, h: img.naturalHeight * k }
 }
 
-const media = (p: GalleryPicture, zoom: number) => p.html ? <HtmlFrame key={p.html} src={p.html} title={p.alt} zoom={zoom} />
+const media = (p: GalleryPicture, zoom: number) => p.html ? <HtmlFrame key={p.html} src={p.html} still={p.src} title={p.alt} zoom={zoom} />
   : p.pdf ? <FigureUrlPreview key={zoom} url={p.src} pdf name={p.alt} className="gallery-pdf" />
     : <img src={p.src} alt={p.alt} className={p.fit ? 'gallery-fit' : undefined} />
 
 /** 시안 html의 기준 폭: 시안은 1440 화면으로 그리므로, 칸이 더 좁으면 이 폭으로 그린 뒤 칸 폭에 맞춰 줄인다 */
 const HTML_W = 1440
 
-/** 크게 본 시안의 html: 출처 없는 틀(서버 머리와 같은 sandbox)에 띄워 그 안에서 스크롤 · 누르기가 된다. place=1: 스크롤한 자리를 댓글 층에 알린다 (markPage.ts) */
-function HtmlFrame({ src, title, zoom }: { src: string; title: string; zoom: number }) {
+/** 크게 본 시안의 html: 출처 없는 틀(서버 머리와 같은 sandbox)에 띄워 그 안에서 스크롤 · 누르기가 된다. place=1: 스크롤한 자리를 댓글 층에 알린다 (markPage.ts).
+ * still: 같은 시안의 그림. 화면 그림(screenCapture.ts)은 틀 안을 읽을 수 없어, 이 그림을 스크롤한 만큼(data-top) 올려 대신 그린다 */
+function HtmlFrame({ src, still, title, zoom }: { src: string; still: string; title: string; zoom: number }) {
   const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const hear = (e: MessageEvent<unknown>) => {
+      const f = box.current?.querySelector('iframe'), view = f && e.source === f.contentWindow ? pageView(e.data) : undefined
+      if (f && view) f.dataset.top = String(Math.round(view.y * view.size.h))
+    }
+    window.addEventListener('message', hear)
+    return () => window.removeEventListener('message', hear)
+  }, [])
   const [size, setSize] = useState({ w: 0, h: 0 })
   useEffect(() => {
     const el = box.current
@@ -194,7 +204,7 @@ function HtmlFrame({ src, title, zoom }: { src: string; title: string; zoom: num
   return (
     <div ref={box} className="gallery-html" data-ui="시안 html">
       {size.w > 0 && (
-        <iframe title={title} src={`${src}${src.includes('?') ? '&' : '?'}place=1`}sandbox="allow-scripts allow-popups"
+        <iframe title={title} src={`${src}${src.includes('?') ? '&' : '?'}place=1`} data-still={still} sandbox="allow-scripts allow-popups"
           style={{ width: w, height: size.h / s, transform: `scale(${s})`, transformOrigin: '0 0' }} />
       )}
     </div>

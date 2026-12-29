@@ -66,6 +66,9 @@ function subscribeUi(onChange: () => void) {
   }
 }
 
+/** 지금 입힌 화면 설정 (누르는 때에 한 번 읽는 곳에서) */
+export const currentUi = (): UiSettings => appliedUi ?? cachedUi()
+
 /** 열린 노트·PDF도 설정에서 바꾼 처음 색을 곧바로 따른다. */
 export function useHighlightColor(): PaintColor {
   return useSyncExternalStore(subscribeUi, () => (appliedUi ?? cachedUi()).highlightColor, () => DEFAULT_UI.highlightColor)

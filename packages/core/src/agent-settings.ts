@@ -47,14 +47,17 @@ export type AgentRole = (typeof AGENT_ROLES)[number]
 export const AGENT_PREF_KINDS = ['claude-code', 'codex', 'gemini'] as const
 export type AgentPrefKind = (typeof AGENT_PREF_KINDS)[number]
 export interface AgentPref { trust: AgentTrust; auto?: { read: boolean; run: boolean; web: boolean }; role: AgentRole }
+/** 검토를 맡을 수 있는 에이전트: 기본 제공 셋과 사용자가 더한 것 (x-이름, 명세 168) */
+export type ReviewAgent = AgentPrefKind | `x-${string}`
+const isReviewAgent = (v: unknown): v is ReviewAgent => has(AGENT_PREF_KINDS, v) || (typeof v === 'string' && /^x-[A-Za-z][A-Za-z0-9]{0,23}$/.test(v))
+const REVIEW_BY_MAX = 20
 /**
- * 자동 검토의 검토자 (12/1 「에이전트가 맡는 일」을 자동 검토의 「검토자」로 접음): Codex · Gemini 가운데 하는 일(role)이 검토 · 둘 다인 것.
- * role은 값 모양 그대로 두고 「검토자인가」로만 읽는다 (write = 검토하지 않음). 새 대화는 role과 상관없이 깔려 있으면 고를 수 있다
+ * 자동 검토의 검토자: 고른 목록(reviewBy, 명세 168). 고른 적이 없으면 옛 값대로 Codex · Gemini 가운데 하는 일(role)이 검토 · 둘 다인 것 (12/1).
+ * 일한 에이전트는 검토를 부를 때 뺀다 (서버 agentReviewers.ts)
  */
-export const REVIEW_AGENTS = ['codex', 'gemini'] as const
-export type ReviewAgent = (typeof REVIEW_AGENTS)[number]
-export const reviewersOf = (per: Partial<Record<AgentPrefKind, Pick<AgentPref, 'role'>>> | undefined): ReviewAgent[] => REVIEW_AGENTS.filter((a) => (per?.[a]?.role ?? 'both') !== 'write')
-/** 저절로 검토: off = 「Codex 검토」를 누를 때만 · edits = Claude가 파일을 고친 차례가 끝날 때마다 */
+export const reviewersOf = (s: { per?: Partial<Record<AgentPrefKind, Pick<AgentPref, 'role'>>>; reviewBy?: readonly ReviewAgent[] | undefined }): ReviewAgent[] =>
+  s.reviewBy ? [...s.reviewBy] : (['codex', 'gemini'] as const).filter((a) => (s.per?.[a]?.role ?? 'both') !== 'write')
+/** 저절로 검토: off = 「검토하기」를 누를 때만 · edits = 에이전트가 파일을 고친 차례가 끝날 때마다 */
 export const REVIEW_MODES = ['off', 'edits'] as const
 export type ReviewMode = (typeof REVIEW_MODES)[number]
 /**
@@ -86,6 +89,8 @@ export interface AgentSettings {
   helper: number
   per: Record<AgentPrefKind, AgentPref>
   review: ReviewMode
+  /** 자동 검토의 검토자 (명세 168). 없으면 per의 role을 따른다 (reviewersOf). 빈 목록 = 검토자 없음 */
+  reviewBy?: ReviewAgent[]
   /** 대화 종류마다 새 대화의 시작 권한 · 모델 · 노력 (12/1, agent-kinds.ts). 서버 값 (서버와 맞춘 맥은 서버에 적힘) */
   kinds: KindPrefs
   /**
@@ -215,6 +220,7 @@ export function normalizeAgentSettings(raw: unknown, current?: AgentSettings): A
     helper: FEEDBACK_HELPERS.find((h) => h === src.helper) ?? base.helper ?? 0,
     per: normalizePrefs(src.per, base.per),
     review: has(REVIEW_MODES, src.review) ? src.review : base.review,
+    ...((v) => v && { reviewBy: v })(src.reviewBy === null ? undefined : Array.isArray(src.reviewBy) ? [...new Set(src.reviewBy.filter(isReviewAgent))].slice(0, REVIEW_BY_MAX) : base.reviewBy),
     // 대화 종류별 (12/1): 옛 설정(칸 없음)을 읽을 때는 모든 종류가 옛 Claude 시작 권한을 따른다 (넓어지는 대화가 없게)
     kinds: normalizeKinds(src.kinds, current?.kinds ?? defaultKinds(normalizePrefs(src.per, DEFAULT_AGENT_PREFS)['claude-code'].trust)),
     ...((v) => v.length > 0 && { free: v })(normalizeFree(src.free, current?.free)),

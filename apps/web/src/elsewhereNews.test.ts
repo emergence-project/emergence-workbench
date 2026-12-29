@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { partOf } from './SettingsPage'
 import { elsewhereNews, markElsewhereRead, newElsewhere, readHidden, type ElsewhereItem } from './elsewhereNews'
 import { allLabel, summary } from './ElsewhereProjects'
 import { needCount, noticesOf, unread, type Notice } from './NoticeBell'
@@ -40,13 +41,16 @@ describe('다른 컴퓨터의 새 프로젝트 소식 (12/23)', () => {
     expect(unread([a!], [a!.key])).toEqual([])
     expect(unread(second, [a!.key])).toHaveLength(1)
   })
-  it('소식이 여는 주소는 계정의 그 절', () => {
-    expect(href({ page: 'account', part: 'elsewhere' })).toBe('#/account/elsewhere')
-    expect(parseRoute('#/account/elsewhere')).toEqual({ page: 'account', part: 'elsewhere' })
+  it('소식이 여는 주소는 설정 › 여러 기기로 쓰기의 그 절이고, 옛 계정 주소도 그리로 간다', () => {
+    const at = { page: 'settings' as const, part: 'elsewhere' }
+    expect(href(at)).toBe('#/settings/elsewhere')
+    expect(parseRoute('#/settings/elsewhere')).toEqual(at)
+    expect(parseRoute('#/account/elsewhere')).toEqual(at)
+    expect(partOf(at.part)).toBe('devices')
   })
 })
 
-describe('계정의 다른 컴퓨터의 프로젝트 절', () => {
+describe('다른 컴퓨터의 프로젝트 절', () => {
   it('받을 것이 없으면 모두 받기 단추도, 마침표만 남은 글도 없다', () => {
     const none = [item('a', { remote: null })]
     expect(allLabel(none)).toBeNull()

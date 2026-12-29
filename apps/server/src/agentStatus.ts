@@ -16,6 +16,7 @@ import { legacyJournalTodos, openTodos } from './todos.js'
 import { RULES_DOC, statusSection } from './tasks.js'
 import { installedPlugins } from './plugins/index.js'
 import { commonRules, type RuleFile } from './agentRules.js'
+import { operatingSection } from './operatingDocs.js'
 import { DECISIONS_DIR, folderMap, listDecisions, listRules, RULES_DIR, usesStandardLayout } from './projectFolders.js'
 import type { ProjectSources, Workbench } from './workbench.js'
 import type { ProjectProfile, Registry } from './registry.js'
@@ -193,6 +194,8 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
     p('')
   }
 
+  p(...operatingSection(wb))
+
   // ---------- 할 일 ----------
   // 정본은 기록 파일의 할 일 기록 (2026-10-16). 대상마다 묶어 한 줄씩, 주소는 기록 도구(record_read 등)에 그대로 쓴다
   const open = openTodos(wb.root)
@@ -348,7 +351,7 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
       const manuscript = mss.find((m) => m.main === n.file)
       const last = manuscript ? lastCompile(wb, manuscript.key) : null
       const problems = last && !last.ok ? last.problems : []
-      p(`- ${GLYPH[n.status]} **${n.title}** — ${LABEL[n.status]} · \`${n.file}\`${target ? ` · 기록 \`${target}\`` : ''}${n.topics.length ? ` · 주제 ${n.topics.join(', ')}` : ''}${n.kind ? ` · ${n.kind}` : ''}${problems.length ? ` · 컴파일 오류 ${problems.length}` : ''}`)
+      p(`- ${GLYPH[n.status]} **${n.title}** — ${LABEL[n.status]} · \`${n.file}\`${target ? ` · 기록 \`${target}\`` : ''}${n.topics.length ? ` · 주제 ${n.topics.join(', ')}` : ''}${n.task ? ` · 작업 \`${n.task}\`` : ''}${n.kind ? ` · ${n.kind}` : ''}${problems.length ? ` · 컴파일 오류 ${problems.length}` : ''}`)
       for (const pr of problems.slice(0, 3)) p(`  - \`${pr.file}:${pr.line}\` ${clip(pr.message, 120)}`)
       if (n.description) p(`  - ${clip(n.description.split('\n')[0]!.replace(/^-\s+/, ''), 160)}`)
       if (n.status === 'blocked' || n.status === 'stopped') p(`  - 다시 시작할 조건: ${n.resume ?? '—'} · 정본: \`${path.posix.join(path.posix.dirname(n.file), 'note.yaml')}\``)

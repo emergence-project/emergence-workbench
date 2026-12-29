@@ -34,7 +34,6 @@
 /* 노트: 진술 종류 표시와 증명 상태 */
 /* 진술 종류 태그는 .tag 의 진하기 단계 (notes.ts kindTagClass, 12/1) */
 .proof-mark { flex: none; font-size: var(--fs-xs); color: var(--text-3); }
-.nav .label .muted { font-weight: var(--fw-normal); }
 
 /* 라이브러리가 없다는 안내 뒤의 「라이브러리 만들기」 (12/12, LibraryLink.tsx NoLibraryActions) */
 .lib-create { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }

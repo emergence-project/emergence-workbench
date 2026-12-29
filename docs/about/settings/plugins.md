@@ -7,11 +7,11 @@ definition: layout/settings
 component: 설정
 title: { ko: 기능 켜기 · 끄기, en: Turning features on and off }
 goal:
-  ko: 사용자는 설정 › 기능에서 끌 수 있는 확장을 이 컴퓨터에서 켜고 끄고, 끈 확장이 앱 어디에서도 빠지되 연구 파일은 남는 것을 본다.
-  en: The user turns extensions that can be off on and off on this computer in Settings › Features, and sees an extension that is off leave the whole app while its research files stay.
+  ko: 사용자는 설정 › 확장 기능에서 끌 수 있는 확장을 이 컴퓨터에서 켜고 끄고, 끈 확장이 앱 어디에서도 빠지되 연구 파일은 남는 것을 본다.
+  en: The user turns extensions that can be off on and off on this computer in Settings › Extensions, and sees an extension that is off leave the whole app while its research files stay.
 summary:
-  ko: 설정 › 기능에서 앱에 함께 들어 있는 기능 가운데 끌 수 있는 것을 이 컴퓨터에서 켜고 끕니다. 확인 창 없이 바로 바뀌고, 끄면 다시 시작하지 않아도 화면 · API · 에이전트 도구에서 빠지며 연구 파일은 지우지 않습니다.
-  en: Settings › Features turns the features that ship with the app and can be off on or off on this computer. It changes at once without a confirmation; once off, without a restart, it leaves the screens, the API and the agent tools, and research files are not deleted.
+  ko: 설정 › 확장 기능에서 앱에 함께 들어 있는 기능 가운데 끌 수 있는 것을 이 컴퓨터에서 켜고 끕니다. 확인 창 없이 바로 바뀌고, 끄면 다시 시작하지 않아도 화면 · API · 에이전트 도구에서 빠지며 연구 파일은 지우지 않습니다.
+  en: Settings › Extensions turns the features that ship with the app and can be off on or off on this computer. It changes at once without a confirmation; once off, without a restart, it leaves the screens, the API and the agent tools, and research files are not deleted.
 code:
   - apps/web/src/FeatureSettings.tsx
   - packages/core/src/plugins/manifest.ts
@@ -44,7 +44,7 @@ code:
 ### 의도
 - 끄기는 등록을 빼는 것일 뿐이라 언제든 되돌릴 수 있고, 연구 파일은 건드리지 않습니다.
 ### 종결 조건
-- 사용자는 설정 › 기능에서 확장을 실제로 켜고 끄며 쓴다.
+- 사용자는 설정 › 확장 기능에서 확장을 실제로 켜고 끄며 쓴다.
 - 사용자는 끈 확장이 화면 · 알림 · 에이전트 도구에서 빠지고, 다시 켜면 파일이 그대로 돌아오는 것을 본다.
 ### 범위 밖
 - 켜짐 상태를 다른 컴퓨터와 맞추는 것. 이 컴퓨터의 설정에만 둡니다(11/27).
@@ -89,7 +89,7 @@ code:
 ### Intent
 - Turning off only removes the registration, so it can always be undone and research files are left alone.
 ### Done when
-- The user actually turns extensions on and off in Settings › Features.
+- The user actually turns extensions on and off in Settings › Extensions.
 - The user sees an extension that is off leave the screens, notices and agent tools, and its files come back when they turn it on again.
 ### Out of scope
 - Syncing the on/off state with other computers. It stays in this computer's settings (11/27).

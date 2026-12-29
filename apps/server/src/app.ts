@@ -67,6 +67,9 @@ import { registerManuscript } from './routes/manuscript.js'
 import { registerMaterials } from './routes/materials.js'
 import { registerFiles } from './routes/files.js'
 import { registerHistory } from './routes/history.js'
+import { registerOperatingDocs } from './routes/operatingDocs.js'
+import { registerProjectDocs } from './routes/projectDocs.js'
+import { registerNoteRestore } from './routes/noteRestore.js'
 import { registerJournal } from './routes/journal.js'
 import { registerComments } from './routes/comments.js'
 import { registerRecordArchive } from './routes/recordArchive.js'
@@ -107,6 +110,7 @@ import type { AgentRunner } from './agentChats.js'
 import { appWorktrees, otherApps, type AppWork } from './appWorktree.js'
 import { otherAppsIn } from './otherAppsConfig.js'
 import { registerCommonRules } from './routes/commonRules.js'
+import { registerMyGuides } from './routes/myGuides.js'
 import { allowedRequest, extraHosts, fileResponseHeaders, oddPath } from './hostGuard.js'
 import { phoneRequestOk, readPhoneUntilReady, samplePhone, tailscalePhone, type Phone } from './phone.js'
 import { registerPhone } from './routes/phone.js'
@@ -117,7 +121,9 @@ import type { RepoIO } from './githubRepos.js'
 import { AppPageKey, AppTicket } from '@rw/core/contract/phone'
 import { PAGE_PATH, registerKeyGate, TICKET_PATH, type KeyMode } from './appKey.js'
 import { machineName } from './backup.js'
-import { deviceKeyOk } from './deviceServer.js'
+import { deviceKeyOk, readServerConfig } from './deviceServer.js'
+import { keepAwake } from './keepAwake.js'
+import { repeat } from './scheduler.js'
 import { EventSockets, fromOtherServer } from './eventSockets.js'
 import { registerContractGuard } from './sharedContract.js'
 import { registerChatPlace, type ChatPlaceDeps } from './routes/chatPlace.js'
@@ -246,6 +252,8 @@ export const READ_ONLY_REQUESTS = new Set([
   'DELETE /api/memos/:id',
   'POST /api/memos/:id/feedback',
   'POST /api/app/update',
+  // 화면의 오류는 설정 폴더의 앱 이력에만 쓴다
+  'POST /api/app-history/screen',
   'POST /api/app/restart',
   'POST /api/devices/:name/update',
   'POST /api/devices/remote-update',
@@ -523,6 +531,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerCentralTidy(app, ctx)
   registerSetup(app, ctx)
   registerCommonRules(app, ctx)
+  registerMyGuides(app, ctx)
   registerFeedback(app, ctx)
   registerAbout(app, ctx)
   registerAgentEnvironments(app, ctx)
@@ -545,6 +554,9 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerMaterials(app, ctx)
   registerFiles(app, ctx)
   registerHistory(app, ctx)
+  registerNoteRestore(app, ctx)
+  registerOperatingDocs(app, ctx)
+  registerProjectDocs(app, ctx)
   registerJournal(app, ctx)
   registerComments(app, ctx)
   registerRecordArchive(app, ctx)
@@ -555,10 +567,17 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerAccount(app, ctx, runBackup)
   const seePhone = (st: { on: boolean; host: string | null; login: string | null }) => { setAppHosts(st.host ? [st.host] : []); phoneSeen = st.on ? { host: st.host, login: st.login } : { host: null, login: null } }
   registerPhone(app, phone, seePhone)
-  registerMultiDevice(app, ctx, () => phoneSeen.host !== null)
+  const realMac = !!opts.port && !opts.sandbox && process.platform === 'darwin'
+  registerMultiDevice(app, ctx, () => phoneSeen.host !== null, realMac || !!opts.sandbox)
   // serve 설정은 tailscaled가 기억하므로, 시작할 때 읽어 폰에서 오는 요청을 받을 준비를 한다 (Tailscale이 늦게 켜지면 준비될 때까지 다시 읽는다)
   const port = opts.port
   if (port) { const stop = readPhoneUntilReady(() => phone.status(port), seePhone, () => phoneSeen); app.addHook('onClose', async () => stop()) }
+  // 이 맥을 서버로 정했거나 폰에서 보기를 켰으면 저절로 잠자지 않게 한다 (keepAwake.ts, 12/29). 설정에서 끌 수 있다. 실사용 맥만: 시험과 예제 모드는 포트나 실제 설정이 없다
+  if (realMac) {
+    const awake = keepAwake(() => ctx.registry.keepAwake && (phoneSeen.host !== null || readServerConfig([opts.backup?.dir, opts.personalDir])?.machine === machineName()))
+    repeat(app, { first: 10_000, every: 60_000, run: async () => awake.check() })
+    app.addHook('onClose', async () => awake.stop())
+  }
   registerLatexSetup(app, ctx)
   registerTex(app, ctx)
   registerNetwork(app, ctx)

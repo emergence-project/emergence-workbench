@@ -82,13 +82,18 @@ export async function seedEditTalk(base, rid, lang) {
   return null
 }
 
-/** 개념노트에 이미 들어간 고침과 거기서 주고받은 말 (12/28): 문단 하나를 고치고 질문과 답을 그 개념노트의 기록에 넣는다 */
+/** 개념노트에 이미 들어간 고침과 거기서 주고받은 말 (12/28): 문단 하나를 고치고 질문과 답을 그 개념노트의 기록에 넣는다.
+ * 예제 노트는 「확인 뒤 고침」이라 에이전트의 고침이 제안이 된다(명세 156). 고치는 동안만 확인을 떼어, 확인하기 전에 들어간 고침으로 만든다 */
 const CONCEPT_TALK = 'api/researches/_library/comments/concept-graph-coloring'
 let conceptTalk = null
-export async function seedConceptTalk(base, lang) {
+export async function seedConceptTalk(base, lang, sandbox) {
   const en = lang === 'en', id = 'graph-coloring'
+  const file = path.join(sandbox, 'shared-library', 'concepts', `${id}.md`), text = fs.readFileSync(file, 'utf8')
+  const checked = /^checked:\n(?: {2}.*\n)+/m.exec(text)?.[0] ?? ''
+  fs.writeFileSync(file, text.replace(checked, ''))
   const hash = (await call(base, `api/concepts/${id}`)).body?.hash
   const w = await post(base, 'api/agent-edits/write', { target: { kind: 'concept', id }, baseHash: hash, agent: 'claude-code', edits: [{ old: 'Counting with the', new: 'Counting edges with the', reason: en ? 'Says what is counted' : '무엇을 세는지 적음' }] })
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('\n---\n', () => `\n${checked}---\n`))
   if (w.status !== 200) return `개념노트를 고치지 못함 ${w.status}`
   const v = (await call(base, `api/agent-edits/review?key=concept:${id}`)).body?.review, h = v?.hunks[0]
   if (!v?.record || !h) return '개념노트의 고침 검토가 없음'

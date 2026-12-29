@@ -85,6 +85,11 @@ input.td-in:focus, textarea.td-in:focus, select.td-in:focus, .td-pv-in:focus-wit
 .project-dialog .pcard.preview:hover { border-color: var(--line); box-shadow: none; }
 .project-dialog .pcard.preview .pcard-band { cursor: default; }
 
+/* 만드는 형식 넷 (명세 163): 창의 폭을 다 써 두 칸씩, 좁은 창에서는 한 칸씩 */
+.made-wide { grid-column: 1 / -1; min-width: 0; container-type: inline-size; }
+.project-dialog .made-wide .made-fields { grid-row: auto; grid-template-rows: none; grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); margin-top: var(--sp-1); }
+@container (max-width: 560px) { .project-dialog .made-wide .made-fields { grid-template-columns: max-content minmax(0, 1fr); } }
+
 /* 줄 맞춤 (10/11): 왼쪽 칸(.td-low)과 오른쪽 모양 칸(.td-look)이 같은 줄 높이를 나눠 쓴다. 분야 태그가 줄바꿈하거나 한쪽 줄이 커져도 줄마다 위가 맞는다.
    subgrid를 못 쓰는 환경은 위 배치 그대로. */
 .topic-dialog { --td-rows: 2; }
@@ -94,5 +99,10 @@ input.td-in:focus, textarea.td-in:focus, select.td-in:focus, .td-pv-in:focus-wit
   .td-low { grid-template-columns: minmax(0, 1fr); }
   /* fieldset은 내용을 익명 상자에 담아 subgrid가 이어지지 않으므로 상자를 풀어 dl을 바로 잇는다 */
   .project-dialog .td-low > fieldset { display: contents; }
-  .project-dialog .pp-fields { grid-row: 1 / -1; display: grid; grid-template-rows: subgrid; }
+  .project-dialog .td-low .pp-fields { grid-row: 1 / -1; display: grid; grid-template-rows: subgrid; }
 }
+
+/* 사람 수정 창은 칸이 많아 창 안에서 내린다: 맨 아랫줄(저장하지 못한 까닭 · 취소 · 저장)은 늘 보인다 */
+.person-dialog .td-grid { padding-bottom: 0; }
+.person-dialog :is(.td-foot, .td-btns) { position: sticky; bottom: 0; z-index: 1; padding-block: var(--sp-3); border-top: 1px solid var(--line); background: var(--bg); }
+.person-dialog .td-foot { margin-right: calc(-1 * var(--sp-5)); padding-right: var(--sp-5); }

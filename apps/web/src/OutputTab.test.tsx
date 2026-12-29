@@ -228,6 +228,12 @@ describe('작업물 탭을 여는 길', () => {
     phone.other.onClick()
     expect(place.hash).toBe('#/r/p/outputs/x')
   })
+  it('다른 앱으로도 열지 못하는 형식의 탭에는 「폴더에서 보기」가 있다 (명세 163)', () => {
+    expect(body({ ext: 'h5', name: 'a.h5' })).toContain('다른 앱으로 열기')
+    const none = body({ ext: 'pkl', name: 'a.pkl' })
+    expect(none).toContain('폴더에서 보기')
+    expect(none).not.toContain('다른 앱으로 열기')
+  })
   it('같은 자리를 곧바로 한 번 더 누른 것은 거둔다. 늦거나 다른 자리면 그대로 둔다', () => {
     const dropped = (dx: number, dt: number) => {
       const doc = new EventTarget()

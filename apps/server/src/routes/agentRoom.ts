@@ -10,7 +10,7 @@ export function registerAgentRoom(root: FastifyInstance, chats: DebateChats): vo
   // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) 이 API는 모두 404: 화면 · 도구 어디서도 부르지 않는다
   void root.register(async (app) => {
     app.addHook('onRequest', async () => { if (!chats.groupRoom()) throw new WorkbenchError(404, t('단체방 · 토론이 꺼져 있습니다', 'Group room and debate are off')) })
-    // 토론 대화 (11/20 「토론 + 정해진 4단계」): 열기(사용자 · 방장) · 설정 · 끝내기. 더 묻기와 멈추기는 보통 대화의 messages · stop
+    // 토론 대화 (11/20): 열기(사용자 · 방장) · 설정 · 끝내기. 더 묻기와 멈추기는 보통 대화의 messages · stop
     app.post('/api/agent-debate', replies(C.DebateOpened), async (req): Promise<C.DebateOpened> => { const b = parseBody(C.DebateOpenBody, req.body); return { id: chats.openDebate(b.q, 'user', b.agents).id } })
     app.post('/api/agent-debate/host', replies(C.DebateOpened), async (req): Promise<C.DebateOpened> => { const b = parseBody(C.DebateOpenBody, req.body); return { id: chats.openDebate(b.q, 'host', b.agents).id } })
     app.post<{ Params: { id: string } }>('/api/agent-debate/:id/settings', replies(C.Chat), async (req): Promise<C.Chat> => chats.debateSettings(req.params.id, parseBody(C.DebateSettingsBody, req.body)))
@@ -20,6 +20,8 @@ export function registerAgentRoom(root: FastifyInstance, chats: DebateChats): vo
     app.post('/api/agent-room/perm', replies(C.RoomState), async (req): Promise<C.RoomState> => { const b = parseBody(C.RoomPermBody, req.body); return chats.setPerm(b.agent, b.perm) })
     app.post('/api/agent-room/model', replies(C.RoomState), async (req): Promise<C.RoomState> => { const { agent, ...pick } = parseBody(C.RoomModelBody, req.body); return chats.setModel(agent, pick) })
     app.post('/api/agent-room/remove', replies(C.RoomState), async (req): Promise<C.RoomState> => chats.removeMember(parseBody(C.RoomAgentBody, req.body).agent, 'user'))
+    // 답하는 중인 참가자 멈추기 (12/29)
+    app.post('/api/agent-room/stop', replies(C.RoomState), async (req): Promise<C.RoomState> => chats.stopAsk(parseBody(C.RoomAgentBody, req.body).agent))
     app.post('/api/agent-room/rules', replies(C.RoomState), async (req): Promise<C.RoomState> => chats.setRules(parseBody(C.RoomRulesBody, req.body)))
     app.post('/api/agent-room/verdict', replies(C.RoomState), async (req): Promise<C.RoomState> => { const b = parseBody(C.VerdictFlipBody, req.body); return chats.flip(b.at, b.flipped) })
     // 방장(중앙 대화의 MCP)만 부른다

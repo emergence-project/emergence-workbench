@@ -8,16 +8,14 @@ import { BlockMark } from './BlockMark'
 import { BlockPane } from './BlockPane'
 import { showBlock, useTodoCount } from './pick'
 import { VerificationPage } from './VerificationPage'
+import { SideRow } from '../../parts/SideRow'
 
 /** 할 일의 수는 이 줄에만 둔다: 판정 대기는 이미 작업의 차례로 세므로 프로젝트의 차례 수(useTurns)에 또 더하지 않는다 */
 function Row({ rid, on }: { rid: string; on: boolean }) {
   const n = useTodoCount(rid, true)
   return (
-    <button className={`nav side-row${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui="기계 검증 줄"
-      title={t('노트의 정리와 정의를 모아 상태를 봅니다', 'Theorems and definitions in your notes, with their status')} onClick={() => go({ page: 'verification', rid })}>
-      <span className="q-ico" aria-hidden>{Icon.verify}</span><span className="label">{t('기계 검증', 'Machine verification')}</span>
-      {n > 0 && <span className="rail-count" title={t(`할 일 ${n}개`, plural(n, 'to-do'))}>{n}</span>}
-    </button>
+    <SideRow on={on} icon={Icon.verify} label={t('기계 검증', 'Machine verification')} data-ui="기계 검증 줄" title={t('노트의 정리와 정의를 모아 상태를 봅니다', 'Theorems and definitions in your notes, with their status')} onClick={() => go({ page: 'verification', rid })}>
+      {n > 0 && <span className="rail-count" title={t(`할 일 ${n}개`, plural(n, 'to-do'))}>{n}</span>}</SideRow>
   )
 }
 

@@ -14,8 +14,9 @@ import { Select } from '../parts/Select'
 import { Sheet } from '../phone/Sheet'
 import { qk } from '../queries'
 import { go } from '../router'
-import { LineMeta, SpecLink, specName, specRoute } from '../specLink'
+import { LineBody, SpecLink, specName, specRoute } from '../specLink'
 import type { SpecRow } from './model'
+import { SideRow } from '../parts/SideRow'
 
 /**
  * 명세를 맡은 에이전트 (명세 133 C38). 누가 맡았는지의 정본은 서버의 맡은 목록(SpecClaims) 하나다: 열린 PR에서 읽어, 앱 안 대화와 앱 밖 에이전트가 같은 목록에 있다.
@@ -145,12 +146,12 @@ export function claimsOutside(claims: SpecClaims | undefined): SpecClaim[] {
   return (claims?.claims ?? []).filter((c) => c.holder.kind === 'outside' && !seen.has(c.pr) && seen.add(c.pr)).sort((a, b) => b.updated.localeCompare(a.updated))
 }
 export function OutsideLine({ claim }: { claim: SpecClaim }) {
-  const name = outsideName(claim.branch)
+  const words = [outsideName(claim.branch), claim.stalled ? t('멈춤', 'Stalled') : null].filter(Boolean).join(' · '), when = relativeTime(Date.parse(claim.updated))
   return <div className="ac-line-wrap">
-    <button className="nav ac-line" data-ui="앱 밖 줄" data-ui-item={claim.title} title={`${claim.title}\n${claim.branch}`} onClick={() => go(specRoute(claim.spec))}>
-      <span className="ac-line-top"><span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.terminal}</span><span className="label">{claim.title}</span></span>
-      <LineMeta link={specName(claim.spec)}><span className="ac-line-state">{[name, claim.stalled ? t('멈춤', 'Stalled') : null].filter(Boolean).join(' · ')}</span><span className="ac-line-time">{` · ${relativeTime(Date.parse(claim.updated))}`}</span></LineMeta>
-    </button>
+    <SideRow className="ac-line" data-ui="앱 밖 줄" data-ui-item={claim.title} title={`${claim.title}\n${claim.branch}`} onClick={() => go(specRoute(claim.spec))}>
+      <span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.terminal}</span>
+      <LineBody title={claim.title} time={when} link={specName(claim.spec)}>{words}</LineBody>
+    </SideRow>
     <SpecLink path={claim.spec} className="ac-line-link" />
   </div>
 }

@@ -16,7 +16,7 @@ was: [layout/terms, principles/definitions]
 - 프로젝트는 「공통 요소」의 기록과 흐름 확장도 담습니다.
   - 기록은 메모 · 할 일 · 질문입니다. 예전의 지시도 보이고, 맡길 일은 에이전트 입력란에 씁니다. 오른쪽 기록 패널은 지금 연 것의 기록이고, 왼쪽 목차의 「작업」은 맡긴 작업의 목록, 「기록」은 이 프로젝트의 기록입니다(12/28). 수정 검토는 따로 봅니다.
   - 작업은 에이전트에게 맡긴 계산 · 유도 · 대조 하나입니다. 사용자가 완료 조건을 적고 맡기면 에이전트가 그 파일을 보고서로 채우고, 사용자가 승인하거나 의견을 보냅니다(멈춤 · 폐기도 고릅니다). 흐름에 매이지 않은 일 하나로 끝나고 사용자가 결과를 직접 판단한다는 점이 흐름의 시도와 다릅니다.
-  - 흐름은 예 · 아니오로 답할 수 있는 질문 하나와 그 아래의 주장 · 시도입니다. 읽기만 하고, 새 질문은 작업에서 시작합니다(12/23). 설정 › 기능에서 설치합니다.
+  - 흐름은 예 · 아니오로 답할 수 있는 질문 하나와 그 아래의 주장 · 시도입니다. 읽기만 하고, 새 질문은 작업에서 시작합니다(12/23). 설정 › 확장 기능에서 설치합니다.
   - 주장은 흐름 안에서 판단할 수 있는 한 문장(진술)과 그 문장이 성립하는 범위(조건)입니다. 상태는 적지 않고 근거인 시도의 판정에서 계산합니다.
   - 시도는 주장(없으면 질문)을 겨눈 방법 하나이고 주장의 근거입니다. 작업한 쪽이 아닌 쪽이 성립 · 폐기를 판정했습니다.
 - 기능은 [프로젝트 기능](#/about/f-project)에 있습니다.
@@ -25,9 +25,9 @@ was: [layout/terms, principles/definitions]
 ### 의도
 - 저장소가 주인입니다. 앱은 저장소의 구조를 바꾸지 않고, 앱이 남기는 것은 `workbench/`에만 둡니다.
 ### 구성요소
-- **저장소** — 프로젝트와 짝인 GitHub 저장소. 맥의 폴더는 그 사본입니다. 에이전트 › 저장소와 설정 › 저장소에서 GitHub와 같은지 보고 동기화합니다.
+- **저장소** — 프로젝트와 짝인 GitHub 저장소. 맥의 폴더는 그 사본입니다. 에이전트 › 저장소와 설정 › 동기화에서 GitHub와 같은지 보고 동기화합니다.
 - **현황판** — 프로젝트를 열면 처음 보이는 위젯 격자. 탭을 열지 않았을 때 봅니다.
-- **프로젝트 정보** — 개요 · 현황 · 변경사항 · 규칙. 왼쪽 사이드바 맨 위에서 봅니다. 현황 · 변경사항 · 규칙은 늘 접혀 있고, 프로젝트 정보 줄을 누르면 펼칩니다.
+- **프로젝트 정보** — 개요 · 현황 · 변경사항 · 규칙과 운영. 왼쪽 사이드바 맨 위에서 봅니다. 현황 · 변경사항 · 규칙과 운영은 늘 접혀 있고, 프로젝트 정보 줄을 누르면 펼칩니다.
 - **주제** — 프로젝트 안의 소주제. 노트를 묶기만 하고 자기 본문은 없습니다. 왼쪽 사이드바 › 문서 › 주제에서 봅니다. 다섯까지(별표 먼저) 보이고 나머지는 「주제 n개 더 보기」로 접힙니다.
 - **노트** — 주제 안에서 완결된 최소 단위 문서. 예전의 연구노트 · 계산 노트 · 주장 하나의 노트를 모두 노트라 부르고, 모두 같은 노트 폴더 형식입니다. 원고 · 개념노트 · 문헌노트는 따로입니다. 주제 › 노트 나무에서 열면 주 패널에 보입니다.
 - **진술** — 번호 붙은 정의 · 정리 카드. 노트가 그 증명을 맡습니다. 노트 본문의 카드와 지도에서 봅니다.
@@ -61,7 +61,7 @@ was: [layout/terms, principles/definitions]
 - A project also holds the records of Shared elements and the Flow extension.
   - Records are memos, to-dos and questions. Old instructions still show; work to hand over goes in the agent input. The right Records panel holds the records of what is open. In the left sidebar, "Tasks" is the list of delegated work and "Records" is this project's records (12/28). Flow decisions and edit reviews are seen separately.
   - A task is one calculation, derivation or comparison handed to an agent. The user writes the done condition and hands it over, the agent fills the file as its report, and the user approves it or sends it back (or mark it Blocked or Dropped). Unlike an attempt, it is one piece of work not tied to a flow, and the user judges its result directly.
-  - A flow is one yes-or-no question and the claims and attempts under it. It is read-only, and new questions start in tasks (12/23). Install it in Settings › Features.
+  - A flow is one yes-or-no question and the claims and attempts under it. It is read-only, and new questions start in tasks (12/23). Install it in Settings › Extensions.
   - A claim is one sentence inside a flow that can be judged (the statement) and where it holds (the condition). Its status is not written but computed from the verdicts on the attempts that ground it.
   - An attempt is one method aimed at a claim (or at the question), and it is a ground of the claim. Candidates are listed first and tried in turn, and the side that did not do the work judges holds or drop. At the limit, or after three drops in a row, the agent files a direction report and the user decides whether to continue.
 - The features are in [Project features](#/about/f-project).
@@ -70,9 +70,9 @@ was: [layout/terms, principles/definitions]
 ### Intent
 - The repository is the owner. The app does not change the repository's structure, and what the app keeps goes only in `workbench/`.
 ### Components
-- **Repository** — the GitHub repository paired with a project. The folder on the Mac is a copy. See in Agents › Repository and Settings › Repositories whether it matches GitHub, and sync it there.
+- **Repository** — the GitHub repository paired with a project. The folder on the Mac is a copy. See in Agents › Repository and Settings › Sync whether it matches GitHub, and sync it there.
 - **Dashboard** — the widget grid the user sees first when they open a project. Seen when no tab is open.
-- **Project info** — Overview, Status, Changes and Rules. Seen at the top of the left sidebar. Status, Changes and Rules stay folded; clicking the Project info row unfolds them.
+- **Project info** — Overview, Status, Changes, and Rules and operations. Seen at the top of the left sidebar. Status, Changes, and Rules and operations stay folded; clicking the Project info row unfolds them.
 - **Topic** — a subtopic inside a project. It only groups notes and has no body of its own. Seen in Left sidebar › Documents › Topics. Up to five show (starred first); the rest fold under "Show n more topics".
 - **Note** — the smallest self-contained document inside a topic. Former research notes, calculation notes and single-claim notes are all notes now, in one note folder format. Manuscripts, concept notes and literature notes are separate. Open it from Topic › note tree; it shows in the main pane.
 - **Statement** — a numbered definition or theorem card. A note carries its proof. Seen as cards in a note body and on the map.
