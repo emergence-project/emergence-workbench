@@ -364,7 +364,7 @@ const unanswered = (e: FeedbackListItem): string[] => {
  * 같은 항목을 앞서 맡은 대화에 다시 맡길 때의 지시 (11/20): 항목은 이미 읽었으니 새로 온 것만.
  * 앞 PR이 합쳐졌으면 그 브랜치는 main 뒤에 있으므로 고치기 전에 main에서 다시 시작하게 한다
  */
-export function feedbackAgainPrompt(e: FeedbackListItem, reasons: string[], merged?: { pr?: number; branch?: string }): string {
+export function feedbackAgainPrompt(e: FeedbackListItem, reasons: string[], merged?: { pr?: number }): string {
   const lines = [
     t('이 대화가 맡은 피드백 항목에 새 글이 왔습니다. 피드백 처리 규칙대로 이어서 처리해 주세요.', 'There is something new on the feedback item this conversation handles. Continue handling it by the feedback rules.'),
     '',
@@ -375,8 +375,8 @@ export function feedbackAgainPrompt(e: FeedbackListItem, reasons: string[], merg
   if (e.review) lines.push(`- ${t('사용자 답', 'User answer')}: ${e.review.verdict} (${e.review.at})${e.review.note ? ` — ${e.review.note}` : ''}`)
   lines.push(...unanswered(e).map((l) => `- ${l}`))
   if (merged) lines.push('', t(
-    `앞 PR${merged.pr ? ` #${merged.pr}` : ''}은 이미 main에 합쳐졌습니다. 코드를 다시 고치려면 먼저 \`git fetch origin main && git checkout -B ${merged.branch ?? '<this branch>'} origin/main\`으로 main에서 시작하세요. app_submit은 새 PR을 엽니다.`,
-    `The earlier PR${merged.pr ? ` #${merged.pr}` : ''} is already merged into main. Before changing code again, start from main with \`git fetch origin main && git checkout -B ${merged.branch ?? '<this branch>'} origin/main\`. app_submit then opens a new PR.`,
+    `앞 PR${merged.pr ? ` #${merged.pr}` : ''}은 이미 main에 합쳐졌습니다. 코드를 다시 고치려면 먼저 \`app_sync\`를 불러 main에서 시작하세요. app_submit은 새 PR을 엽니다.`,
+    `The earlier PR${merged.pr ? ` #${merged.pr}` : ''} is already merged into main. Before changing code again, call \`app_sync\` to start from main. app_submit then opens a new PR.`,
   ))
   return lines.join('\n')
 }

@@ -90,7 +90,7 @@ export abstract class AgentChatsAppPr extends AgentChatsSide {
   async appSync(id: string): Promise<AppSynced> {
     const { c, w } = this.appOf(id)
     if (!w.sync) throw new WorkbenchError(400, t('이 앱에서는 쓰지 않습니다', 'Not available for this app'))
-    return w.sync(c.worktree!)
+    return w.sync(c.worktree!, c.branch!)
   }
 
   /** 앱 저장소의 PR을 닫는다 (에이전트의 pr_close, prClose.ts): 사용자가 이 대화의 허락 카드에서 허락한 PR만. 허락은 한 번 쓰고 지운다 */

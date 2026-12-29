@@ -7,7 +7,8 @@
  */
 import { DELETES, EDITS, GIT_DELETE, GIT_EDIT, GIT_OUTSIDE, GIT_READ, leading, noteGroupVars, noteVars, OUTSIDE, READS, variants, wrapped, xargsInner } from './chat-auto.js'
 import { evalFlags, grepOpens, qualifierRuns, qualifiers, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
-import { hashesOnly, knownValue, markQuotedSubst, unknownVarArg } from './chat-vars.js'
+import { hashesOnly, knownValue, markQuotedSubst, unknownVarArg, XARGS_WORD } from './chat-vars.js'
+import { xargsWrites } from './chat-xargs.js'
 
 /** 읽지 못한 까닭. prog = 모르는 프로그램(이름은 name), 그 밖은 「읽지 못한 명령」으로 한 번 묻는다 */
 export type Unread =
@@ -378,6 +379,8 @@ function wordsWhy(all: string[], o: KnownOpts, depth: number, known: (n: string)
   const opt = progOptionWhy(prog, args)
   if (opt) return { why: 'syntax', name: opt }
   if (o.vars !== false && unknownVarArg(w, prog, known, OPTION_PROGS, hashes)) return { why: 'var' }
+  // xargs 가 붙이는 낱말로 파일을 쓸 수 있는 프로그램 (echo a.md n.md | xargs uniq): 어디를 쓸지 모른다
+  if (o.vars !== false && xargsWrites(prog) && args.some((a) => a.includes(XARGS_WORD))) return { why: 'var' }
   if (o.vars !== false && WRITE_PROGS.test(prog) && args.some((a) => !a.startsWith('-') && unknownIn(a, known))) return { why: 'var' }
   // sh -c 의 명령 글은 -c 뒤 첫 낱말이다 (그 뒤는 $0 · $1 값: find -exec sh -c '…' _ {} 의 _ 는 명령이 아니다)
   // xargs 는 표준 입력의 낱말이 붙는 자리를 값을 모르는 낱말로 채워 본다 (명세 57, xargsInner)

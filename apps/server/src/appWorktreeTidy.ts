@@ -84,3 +84,12 @@ export async function pushed(root: string, dir: string, branch: string, gh: Gh):
   }
   return false
 }
+
+/** 폴더의 끝 커밋이 main에 합쳐진 PR의 끝이면 그 커밋 (app_sync가 main에서 새로 시작한다). GitHub에 묻지 못하면 없음: 그때는 보통 병합을 한다 */
+export async function landedHead(root: string, dir: string, branch: string, gh: Gh): Promise<string | undefined> {
+  try {
+    const head = await git(dir, ['rev-parse', 'HEAD'], { timeout: GIT_TIMEOUT.read })
+    const prs = Prs.parse(JSON.parse(await gh(root, ['pr', 'list', '--head', branch, '--base', 'main', '--state', 'merged', '--json', 'number,state,headRefOid'])))
+    return prs.some((p) => p.state === 'MERGED' && p.headRefOid === head) ? head : undefined
+  } catch { return undefined }
+}

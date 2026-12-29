@@ -10,6 +10,7 @@ import { buildApp } from './app.js'
 import { appWorktrees, sampleAppWork, type AppWork } from './appWorktree.js'
 import { keptMockups } from './appWorktreeTidy.js'
 import { copyMockups } from './feedbackMockups.js'
+import { setFallbackIdentity } from './git.js'
 import { withRepoLock } from './repoLock.js'
 
 const g = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } }).toString().trim()
@@ -177,6 +178,39 @@ describe('작업 폴더 치우기 (실제 git)', () => {
     expect(await w.tidy!(a.dir, a.branch)).toBe(true)
     expect(fs.existsSync(a.dir)).toBe(false)
     expect(branches()).not.toContain(a.branch)
+  })
+
+  it('app_sync는 합쳐진 PR의 끝 커밋이면 main에서 새로 시작하고, 합쳐진 것이 없으면 병합한다 (12/28)', async () => {
+    const a = await open()
+    const mine = commit(a.dir, 'app\nsync\n')
+    prs = { [a.branch]: [{ number: 21, state: 'OPEN', headRefOid: mine }] }
+    expect((await w.sync!(a.dir, a.branch)).merge).toEqual({ state: 'already', files: [] })
+    // squash로 합친 커밋 (글을 다르게: 같은 초에 같은 글이면 커밋 이름까지 같아진다)
+    commit(root, 'app\nsync\nmore\n')
+    g(root, 'push', 'origin', 'HEAD:main')
+    prs = { [a.branch]: [{ number: 21, state: 'MERGED', headRefOid: mine }] }
+    expect((await w.sync!(a.dir, a.branch)).merge).toEqual({ state: 'merged', files: [], fresh: true })
+    expect(g(a.dir, 'rev-parse', 'HEAD')).toBe(g(root, 'rev-parse', 'origin/main'))
+    expect(g(a.dir, 'branch', '--show-current')).toBe(a.branch)
+  })
+
+  it('app_submit은 색인에 올리지 않은 보호 파일의 삭제를 담지 않고 멈춘다. git rm --cached로 올린 삭제는 담는다', async () => {
+    const pr = { number: 31, url: 'https://example.invalid/31', isCrossRepository: false }
+    const other = appWorktrees(root, path.join(tmp, 'submit-config', 'agent-worktrees'), undefined, { name: 'Other', checks: [], about: false }, async (_d, args) => (args[1] === 'list' ? JSON.stringify([pr]) : ''))
+    const a = await other.prepare('2026-12-29-submit01'), KEEP = '.agents/skills/a/SKILL.md'
+    fs.mkdirSync(path.join(a.dir, path.dirname(KEEP)), { recursive: true })
+    fs.writeFileSync(path.join(a.dir, KEEP), 'skill\n')
+    g(a.dir, 'add', '-A'); g(a.dir, 'commit', '-m', 'skill')
+    fs.rmSync(path.join(a.dir, KEEP))
+    fs.writeFileSync(path.join(a.dir, 'mine.md'), 'mine\n')
+    const head = g(a.dir, 'rev-parse', 'HEAD'), send = () => other.submit(a.dir, a.branch, { title: 't', body: '' })
+    await expect(send()).rejects.toThrow(KEEP)
+    expect([g(a.dir, 'rev-parse', 'HEAD'), g(a.dir, 'diff', '--cached', '--name-only')]).toEqual([head, ''])
+    g(a.dir, 'rm', '-q', '--cached', '--', KEEP)
+    // CI에는 git 이름이 없다
+    setFallbackIdentity({ name: 't', email: 't@example.invalid' })
+    try { await send() } finally { setFallbackIdentity(null) }
+    expect(g(a.dir, 'show', '--name-status', '--format=', 'HEAD').split('\n').sort()).toEqual([`A\tmine.md`, `D\t${KEEP}`])
   })
 
   it('닫힌 PR에 들어 있어도 치우고, GitHub에서 main을 받아 PR의 끝이 더 나아갔으면 그 안에 들어 있는지 본다', async () => {
