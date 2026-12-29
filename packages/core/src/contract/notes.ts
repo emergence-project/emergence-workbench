@@ -81,6 +81,17 @@ export const NoteLinks = z.object({
   /** 이 노트를 같은 방법으로 가리키는 이 프로젝트의 노트: 최근 고친 순 */
   citedBy: z.array(linkedNote.strict()),
 }).strict()
+/**
+ * GET /researches/:rid/notes/leans: 「확인함」인 노트 가운데, 본문이 링크한 글(노트 · 개념노트)의 본문이 확인한 날 뒤에 바뀐 것 (명세 156 C23).
+ * 바뀐 글은 최근 고친 것부터. 저장하지 않고 버전 기록에서 읽는다
+ */
+export const NoteLeans = z.object({ leans: z.array(z.object({
+  file: z.string(),
+  changed: z.array(z.discriminatedUnion('kind', [
+    linkedNote.extend({ kind: z.literal('note'), project }).strict(),
+    z.object({ kind: z.literal('concept'), id: z.string(), title: z.string() }).strict(),
+  ])),
+}).strict()) }).strict()
 /** POST /researches/:rid/notes/reveal */
 export const NoteOk = z.object({ ok: z.literal(true) }).strict()
 
@@ -141,6 +152,7 @@ export type NoteRow = z.infer<typeof NoteRow>
 export type NoteList = z.infer<typeof NoteList>
 export type NoteOne = z.infer<typeof NoteOne>
 export type NoteLinks = z.infer<typeof NoteLinks>
+export type NoteLeans = z.infer<typeof NoteLeans>
 export type NoteOk = z.infer<typeof NoteOk>
 export type TopicStats = z.infer<typeof TopicStats>
 export type TopicsOverview = z.infer<typeof TopicsOverview>

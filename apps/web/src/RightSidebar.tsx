@@ -14,6 +14,7 @@ import { conceptLink, projectNoteLink, taskLink } from './noteLinkState'
 import { usePhone } from './phoneLayout'
 import { RELATED_CHATS, RelatedChats, useChatsOfNote } from './RelatedLinks'
 import { go, type Route } from './router'
+import { LeanList, useLean } from './LeanTag'
 import { TaskOfNote } from './TaskNotes'
 import { StatusDot } from './parts/StatusDot'
 import { useReviewCount } from './reviewData'
@@ -147,6 +148,7 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
   }
   // 요약 · 확인 상태 · 잠금은 개념노트와 같은 부품 (명세 70 ④, noteInfoParts.tsx). 확인 · 잠금은 노트 문서 경로(docTools.tsx)로
   const md = row.file.endsWith('.md')
+  const lean = useLean(rid, row)
   const tools = useDocTools({ rid, doc: md ? row.file : null, stamp: row.hash, onSaved, onChanged })
   const sum = useSummaryField({ doc: row.file, written: row.descriptionAuto ? '' : row.description ?? '', auto: row.descriptionAuto ? row.description : undefined,
     placeholder: t('여러 줄로 적고 "- "로 목록을 만듭니다. 비우면 본문 첫 문단을 씁니다.', 'Write several lines. Start a line with "- " for a list. Leave empty to use the first paragraph.'),
@@ -194,7 +196,7 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
       <BasicInfo
         kind={`${t('노트', 'Note')} · ${row.format === 'tex' ? 'LaTeX' : 'Markdown'}`}
         state={md && tools.doc
-          ? <ReviewState review={tools.doc.review} at={row.reviewedAt} locked={tools.doc.locked} busy={tools.busy} onReview={(c) => void tools.setReview(c)} onLock={(on) => void tools.setLocked(on)} before={progress} />
+          ? <ReviewState review={tools.doc.review} at={row.reviewedAt} locked={tools.doc.locked} busy={tools.busy} onReview={(c) => void tools.setReview(c)} onLock={(on) => void tools.setLocked(on)} before={progress} again={!!lean} below={lean && <LeanList rid={rid} changed={lean} />} />
           : progress}
         summary={sum.field}
         wide={[...(editing && md ? ['state' as const] : []), ...(sum.open ? ['summary' as const] : [])]}
