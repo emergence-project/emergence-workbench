@@ -25,7 +25,7 @@ was: [ext-features/study, ext/study]
 ---
 <!-- ko -->
 - 왼쪽 레일의 라이브러리 아래 「공부」에서 엽니다. 첫 화면은 「공부 현황」이고, 왼쪽 목록에는 주제마다 책 · 강의가 묶여 있습니다.
-- 공부 현황은 책의 장을 주제로 묶어 보입니다. 마지막으로 공부한 주제 셋은 큰 카드이고, 나머지는 아래 「다른 주제」의 작은 카드입니다. 주제를 적지 않은 책은 책 하나가 주제 하나입니다.
+- 공부 현황은 책의 장을 주제로 묶어 보입니다. 마지막으로 공부한 주제 셋은 큰 카드이고, 나머지는 아래 「다른 주제」의 작은 카드입니다. 여섯을 넘으면 「n개 더 보기」로 폅니다. 주제를 적지 않은 책은 책 하나가 주제 하나입니다.
 - 큰 카드에는 끝낸 장 수, 지금 할 장, 다음에 공부할 것 둘, 공부한 것 둘이 있습니다. 두 주 넘게 쉰 주제에는 「n주째 멈춤」이 붙습니다. 오른쪽 위의 ▷(이어서 하기)를 누르면 지금 할 장이 열립니다.
 - 카드를 누르면 그 주제의 공부할 내용과 공부한 내용이 나란히 보입니다. 책이 하나인 주제는 그 책이 바로 열립니다.
 - 맨 아래 「모든 주제」에는 최근 7일에 공부한 날, 남은 할 일, 아직 쓰지 않은 개념노트가 있습니다. 끝낸 장의 것은 세지 않습니다.
@@ -70,7 +70,7 @@ was: [ext-features/study, ext/study]
 
 <!-- en -->
 - Open it from Study in the left rail, below the library. The first screen is the Study overview, and the left list groups books and lectures by topic.
-- The overview groups the chapters of all books by topic. The three topics studied last are large cards, and the rest are small cards under Other topics. A book without a topic is a topic of its own.
+- The overview groups the chapters of all books by topic. The three topics studied last are large cards, and the rest are small cards under Other topics; past six, "n more" unfolds them. A book without a topic is a topic of its own.
 - A large card shows how many chapters are done, the chapter to do now, the next two, and the last two studied. A topic left for two weeks or more is marked "Paused n weeks". The ▷ (Continue) at the top right opens the chapter to do now.
 - Clicking a card shows what to study and what was studied on that topic side by side. A topic with one book opens that book.
 - All topics at the bottom shows the days studied in the last 7 days, the to-dos left, and the concept notes not written yet. Finished chapters are not counted.

@@ -158,7 +158,7 @@ function Overview({ topic, onAdd }: { topic?: string; onAdd(): void }) {
         <div className="st-cards">{topics.slice(0, BIG).map((x) => <TopicCard key={x.key} x={x} mono={mono(x)} />)}</div>
         {topics.length > BIG && <>
           <h3 className="st-over-h">{t('다른 주제', 'Other topics')} <span>{topics.length - BIG}</span></h3>
-          <div className="st-minis">{topics.slice(BIG).map((x) => <TopicMini key={x.key} x={x} mono={mono(x)} />)}</div></>}
+          <Minis topics={topics.slice(BIG)} mono={mono} /></>}
         <h3 className="st-over-h">{t('모든 주제', 'All topics')}</h3>
         <Across topics={topics} />
       </>}
@@ -168,7 +168,9 @@ function Overview({ topic, onAdd }: { topic?: string; onAdd(): void }) {
 
 /** 장마다 한 칸: 끝낸 장은 진하게, 읽는 장은 반만. 칸이 너무 잘아지는 만큼 많으면 막대 하나로 */
 const STEPS = 24
-const Steps = ({ parts }: { parts: Part[] }) => parts.length > STEPS ? <Bar value={Math.round((100 * parts.filter((q) => q.p.state === '끝').length) / parts.length)} /> : <span className="st-steps" aria-hidden>{parts.map((q, i) => <i key={i} className={q.p.state === '끝' ? 'done' : q.p.state === '읽는 중' ? 'reading' : ''} />)}</span>
+/** 작은 카드는 폭이 좁아 더 일찍 막대로 바꾼다 */
+const MINI_STEPS = 8
+const Steps = ({ parts, max = STEPS }: { parts: Part[]; max?: number }) => parts.length > max ? <Bar value={Math.round((100 * parts.filter((q) => q.p.state === '끝').length) / parts.length)} /> : <span className="st-steps" aria-hidden>{parts.map((q, i) => <i key={i} className={q.p.state === '끝' ? 'done' : q.p.state === '읽는 중' ? 'reading' : ''} />)}</span>
 const countOf = (x: Topic) => { const n = doneOf(x).length; return t(`${n}/${x.parts.length}장`, `${n}/${x.parts.length} ch.`) }
 function GoOn({ x }: { x: Topic }) {
   const now = nowOf(x)
@@ -201,8 +203,20 @@ function TopicMini({ x, mono }: { x: Topic; mono: ReactNode }) {
   return (
     <Card className="st-mini" link data-ui="공부 작은 주제 카드" data-ui-item={x.name} onClick={() => openTopic(x)}>
       <div className="st-topic-h">{mono}<span className="st-two"><TopicName x={x} />
-        <span className="st-sub"><Steps parts={x.parts} />{[countOf(x), x.last ? dayName(x.last) : x.parts.every((q) => q.p.state === '아직') ? t('시작 전', 'Not started') : ''].filter(Boolean).join(' · ')}</span></span><GoOn x={x} /></div>
+        <span className="st-sub">{x.parts.length > 0 && <Steps parts={x.parts} max={MINI_STEPS} />}{x.parts.length === 0 ? t('장이 없습니다.', 'No chapters.') : [countOf(x), x.last ? dayName(x.last) : x.parts.every((q) => q.p.state === '아직') ? t('시작 전', 'Not started') : ''].filter(Boolean).join(' · ')}</span></span><GoOn x={x} /></div>
     </Card>
+  )
+}
+
+/** 다른 주제의 작은 카드. 많으면 두 줄만 보이고 「더 보기」로 편다: 맨 아래 「모든 주제」가 멀리 밀리지 않게 */
+const MINIS = 6
+function Minis({ topics, mono }: { topics: Topic[]; mono(x: Topic): ReactNode }) {
+  const [all, setAll] = useState(false)
+  return (
+    <>
+      <div className="st-minis">{(all ? topics : topics.slice(0, MINIS)).map((x) => <TopicMini key={x.key} x={x} mono={mono(x)} />)}</div>
+      {topics.length > MINIS && <TextButton sm muted className="st-minis-more" onClick={() => setAll(!all)}>{all ? t('접기', 'Show less') : t(`${topics.length - MINIS}개 더 보기`, `${topics.length - MINIS} more`)}</TextButton>}
+    </>
   )
 }
 
@@ -248,7 +262,7 @@ function TopicView({ x }: { x: Topic }) {
       {!phone && <h2 className="st-h st-book-h">{x.name}</h2>}
       <div className="st-meta">
         <span>{x.books.map((b) => b.title).join(' · ')}</span>
-        <Bar value={x.parts.length ? Math.round((100 * done.length) / x.parts.length) : 0} /><span>{countOf(x)}</span>
+        <span className="st-prog"><Bar value={x.parts.length ? Math.round((100 * done.length) / x.parts.length) : 0} />{countOf(x)}</span>
       </div>
       <div className="st-board">
         <Column ui="공부할 내용" name={t('공부할 내용', 'To study')} parts={[...of('읽는 중'), ...of('아직')]} many={many} empty={t('모두 공부했습니다.', 'All studied.')} />

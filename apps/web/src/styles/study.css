@@ -116,14 +116,16 @@ input.st-new-note { width: 160px; font-size: var(--fs-xs); }
 .st-steps-row .st-steps { display: flex; flex: 1; }
 .st-steps-row .st-steps i { flex: 1; }
 .st-steps-row .st-bar { flex: 1; }
-.st-now { font-size: var(--fs-md); font-weight: var(--fw-strong); line-height: 1.4; }
+.st-now { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; font-size: var(--fs-md); font-weight: var(--fw-strong); line-height: 1.4; }
 .st-item { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .st-item.done { color: var(--text-3); }
+.st-sub .st-bar { flex: 0 1 48px; min-width: 16px; }
 .st-mini { padding: var(--sp-3) var(--sp-4); }
 .st-across { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: var(--r-lg); font-size: var(--fs-sm); }
 .st-across > div { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; padding: var(--sp-3) var(--sp-4); }
 .st-across > div + div { border-left: 1px solid var(--line); }
 .st-over-row { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; padding: 3px 0; text-align: left; font-size: var(--fs-sm); color: var(--text); }
+.st-over .st-over-row em { max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 .st-over-row:hover .st-title { text-decoration: underline; }
 .st-week { display: flex; gap: var(--sp-3); padding-top: var(--sp-2); }
 .st-week span { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); }
@@ -136,6 +138,9 @@ input.st-new-note { width: 160px; font-size: var(--fs-xs); }
 .st-col + .st-col { border-left: 1px solid var(--line); }
 .st-col > :is(.st-cap, .st-none) { align-self: flex-start; margin: 0 var(--sp-2) var(--sp-1); font-weight: var(--fw-normal); }
 .st-board-more { align-self: flex-start; }
+.st-minis-more { margin-top: var(--sp-2); }
+.st-col > .st-board-more { margin-left: var(--sp-2); }
+.st-prog { display: inline-flex; align-items: center; gap: var(--sp-2); white-space: nowrap; }
 .st-part-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; column-gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--r-sm); text-align: left; font-size: var(--fs-sm); color: var(--text); }
 .st-part-row:hover { background: var(--bg-hover); }
 .st-part-row .st-kind { font-size: var(--fs-xs); }
