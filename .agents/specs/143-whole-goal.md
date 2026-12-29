@@ -6,7 +6,7 @@ summary: "목표와 그 명세들을 처음에 한 번 승인하면, 에이전�
 # 143 목표를 통째로 맡기기
 
 **내가 읽을 것**
-- **변경.** 목표 하나와 그 명세들을 한 화면에서 한 번 승인한다. 에이전트는 「이룬 것으로 볼 조건」이 모두 채워질 때까지 묻지 않고 한다. 모자란 조건은 명세를 더해 두 번까지 메운다. 연구에서는 물음이나 작업을 맡긴다. 이것은 마지막에 만든다.
+- **변경.** 목표 하나와 그 명세들을 한 화면에서 한 번 승인한다. 에이전트는 「이룬 것으로 볼 조건」이 모두 채워질 때까지 묻지 않고 한다. 모자란 조건은 명세를 더해 두 번까지 메운다. 목표에는 배경과 이유를 함께 적고, 목표를 바꾸거나 그만둘 때는 바꾼 이유와 배운 것을 남긴다. 연구에서는 물음이나 작업을 맡긴다. 이것은 마지막에 만든다.
 - **정할 것.** 둘이다. 고위험 PR을 누가 합칠지(Q1), 첫 시험에 쓸 명세 둘(Q2).
 - **위험.** 한 번의 승인으로 많은 일이 합쳐진다. 조건을 잘못 적으면 엉뚱한 것을 끝까지 만든다. 승인을 읽고 적는 코드는 고위험이고, 명세 규칙은 잠긴 글이다.
 - **확인할 것.** 작은 목표 하나를 맡기고 마지막 보고 한 장만 읽는다. 목표를 이루었는지 알 수 있으면 된다.
@@ -19,6 +19,7 @@ summary: "목표와 그 명세들을 처음에 한 번 승인하면, 에이전�
 - 도중에 더하는 명세는 승인한 목표와 영역 안에서만, 되풀이마다 둘까지다. 되풀이는 두 번까지다.
 - 목표나 조건을 바꾸거나 위험한 영역을 새로 건드리면 묻는다. 조건이 채워지면 끝낸다.
 - 첫 시험은 고위험이 없는 작은 명세 둘로 한다. 연구는 마지막에 한다.
+- 목표에는 배경과 이유를 적는다(2026-12-29). 「그래야 목표를 정한 이유가 힘이 있고, 추후 다시 재검토할때,목표를 변경/제거하더라도 반복되는 참사가 없을 것 같아.」
 
 **이미 있는 것과 없는 것.** 12/26 코드에서 확인했다. 있는 것은 다시 만들지 않는다.
 
@@ -44,9 +45,13 @@ summary: "목표와 그 명세들을 처음에 한 번 승인하면, 에이전�
   - 목표 글에 `**이룬 것으로 볼 조건.**` 칸을 둔다. 줄은 `- G1. 조건 (확인하는 방법)`이다.
   - 명세의 머리말에 `meets: G1, G3`을 적는다.
   - 목표 쪽에서 조건마다 채우는 명세를 보인다. 없으면 「채우는 명세 없음」이다.
+  - 새 목표에는 배경 · 이유 · 고르지 않은 방향 · 다시 볼 때를 적는다. 빈 칸이 있으면 승인하지 못한다. 배경에는 무엇을 겪었는지와 근거를 적는다.
+  - 목표를 바꾸거나 그만두려면 바꾼 이유 · 배운 것 · 다시 하지 않을 것을 적는다. 처음의 배경과 이유는 지우지 않고 그 아래에 보인다.
+  - 2026-12-29 전에 정한 목표는 그대로 둔다. 빠진 배경을 지어내지 않는다. 그 목표를 고칠 때 사용자에게 묻는다.
 - PR 2: 묶어서 한 번 승인
   - 한 화면에 목표, 조건, 하지 않을 것, 명세마다 한 줄, 건드릴 영역, 고위험을 보인다.
   - 그 전에 다른 에이전트가 빠진 조건과 서로 어긋나는 명세를 찾는다. 결과를 같은 화면에 보인다.
+  - 그 에이전트는 끝난 목표도 읽는다. 전에 그만둔 방향과 닮은 것이 있으면 그때의 이유와 함께 보인다.
   - 승인한 칸이 바뀌면 그 일만 멈추고 다시 승인을 청한다.
 - PR 3: 조건이 채워질 때까지 돌리기
   - 명세를 137의 방식으로 모두 한다. 그다음 다른 에이전트가 조건을 하나씩 본다.
@@ -65,11 +70,9 @@ summary: "목표와 그 명세들을 처음에 한 번 승인하면, 에이전�
 - 위험한 영역을 새로 건드려야 할 때와, 두 번 되풀이해도 조건이 모자랄 때도 묻는다.
 - 걸린 일만 남기고 나머지는 계속한다. 물음은 보고에 모은다.
 
-**첫 시험.** PR 1을 만들기 전에 지금 있는 「맡긴 명세」로 돌린다. 끝까지 돌려 본 기록을 찾지 못했기 때문이다.
-- 지금 승인된 명세 가운데 바로 맡길 수 있는 것은 없다. 고위험이 없고 할 일이 남은 92와 122에는 `- PR 1: 이름` 꼴의 조각이 적혀 있지 않아 앱이 맡지 않는다.
-- 후보 1은 [명세 92](92-output-edit-draw.md)의 남은 조건이다. 다른 에이전트가 C2 · C3 · C4를 어긋남으로 적었다. 대부분 시험을 더하는 일이라 작고, 확인과 고치기가 도는지 볼 수 있다. 맡기기 전에 조각 한 줄을 적는다.
-- 후보 2는 함께 올린 「인용한 문장을 논문 원문과 견주기」다. 조각이 둘이고 화면이 바뀌지 않는다. 먼저 승인이 필요하다.
-- 뺀 것: 122는 근거를 적는 일만 남았다. 할 일 96과 87의 작은 것은 화면이 바뀌어 그림을 먼저 보여야 한다. 125 · 134 · 136 · 138은 고위험이다.
+**첫 시험.** PR 3을 만든 뒤 작은 목표 하나로 돌린다(2026-12-29 사용자 결정).
+- 처음에는 PR 1 전에 [명세 92](92-output-edit-draw.md)와 [명세 144](144-citation-evidence.md)로 돌리려 했다. 둘은 이미 만들어 합쳤다.
+- 시험할 목표에는 고위험이 없는 작은 명세 둘을 둔다. 시작하기 전에 사용자의 승인을 받는다.
 - 잴 것: 남긴 조각과 이유, 사람을 기다린 시간, 명세에 없는 변경, 확인이 틀린 수, 쓴 한도와 시간. 결과에 따라 「바꿀 것」을 고치고 승인을 청한다.
 
 **정할 것.**
@@ -85,7 +88,8 @@ summary: "목표와 그 명세들을 처음에 한 번 승인하면, 에이전�
   - 답: 2026-12-26 · 「추천대로 진행 / 아홉 모두 추천대로 만들고, 검토와 검사를 통과하면 합칩니다」. 첫째로 한다. 둘째 명세는 [144](144-citation-evidence.md)다
 
 **완료 조건.**
-- C1. 조건마다 채우는 명세가 보이고, 없으면 「채우는 명세 없음」이 보인다. (시험 · 그림)
+- [x] C1. 조건마다 채우는 명세가 보이고, 없으면 「채우는 명세 없음」이 보인다. (시험 · 그림)
+  - 근거: #2178 · `apps/web/src/appdocs/goalParts.test.tsx` · `packages/core/src/goal-parts.test.ts`
 - C2. 목표와 명세 셋을 한 번에 승인하면, 명세마다 묻지 않고 차례로 모두 한다. (시험)
 - C3. 승인한 조건이나 명세의 칸을 바꾸면 그 일만 멈추고 다시 승인을 청한다. (시험)
 - C4. 조건의 결과는 만든 대화가 적지 못한다. (시험)
@@ -98,6 +102,12 @@ summary: "목표와 그 명세들을 처음에 한 번 승인하면, 에이전�
 - C11. 보고 한 장만 읽고 목표를 이루었는지 안다. (사용자 확인)
   - 해 보기: 끝난 목표의 보고를 열고 조건 하나의 근거를 따라가 본다 · 화면 #/docs
 
+- [x] C12. 새 목표는 배경 · 이유 · 고르지 않은 방향 · 다시 볼 때 가운데 하나라도 비면 승인하지 못하고, 빈 칸이 화면에 보인다. (시험 · 그림)
+  - 근거: #2178 · `packages/core/src/goal-parts.test.ts` · `apps/web/src/appdocs/goalParts.test.tsx`
+- [x] C13. 바뀐 목표와 그만둔 목표는 바꾼 이유 · 배운 것 · 다시 하지 않을 것이 없으면 검사가 막는다. 화면은 그것을 먼저, 처음의 배경과 이유를 그 아래에 보인다. (시험 · 그림)
+  - 근거: #2178 · `apps/server/src/specFiles.test.ts` · `apps/web/src/appdocs/goalParts.test.tsx`
+- C14. 묶어서 승인하는 화면은 전에 그만둔 방향과 닮은 것을 그때의 이유와 함께 보인다. 없으면 없다고 보인다. (시험 · 그림)
+
 **하지 않을 것.**
 - 에이전트가 목표를 새로 만들거나 고르지 않는다.
 - 목표 여럿을 한 번에 맡기거나, 조각을 나란히 돌리지 않는다.
@@ -105,9 +115,9 @@ summary: "목표와 그 명세들을 처음에 한 번 승인하면, 에이전�
 - 남에게 보내기나 공개 배포를 묶음의 승인에 넣지 않는다.
 
 **건드릴 영역.**
-- 고위험: `packages/core/src/spec-doc.mjs` · `packages/core/src/spec-doc.d.mts` · `apps/server/src/appDocsWrite.ts` · `apps/server/src/appDocsJob.ts` · `apps/server/src/appDocsCheck.ts` · `apps/server/src/appDocsDone.ts` · `apps/server/src/routes/appDocs.ts`. 목표의 조건과 묶은 승인을 읽고 적는다. Q1에서 첫째를 고르면 `apps/server/src/agentPolicy.ts`와 `apps/server/src/highRisk.ts`를 더한다.
+- 고위험: `packages/core/src/spec-doc.mjs` · `packages/core/src/spec-doc.d.mts` · `apps/server/src/appDocsWrite.ts` · `apps/server/src/appDocsJob.ts` · `apps/server/src/appDocsCheck.ts` · `apps/server/src/appDocsDone.ts` · `apps/server/src/appDocsApproval.ts` · `apps/server/src/routes/appDocs.ts`. 목표의 조건과 묶은 승인을 읽고 적는다. Q1에서 첫째를 고르면 `apps/server/src/agentPolicy.ts`와 `apps/server/src/highRisk.ts`를 더한다.
 - 잠긴 글: `.agents/specs/README.md`에 「목표와 묶어 승인한 명세는 따로 승인받지 않는다. 도중에 더한 명세는 승인한 목표와 영역 안에서만 승인 없이 시작한다.」를 더한다.
-- 그 밖: `.agents/forms/goal.md` · `packages/core/src/contract/appDocs.ts` · `packages/core/src/contract/entrust.ts` · `apps/server/src/entrust.ts` · `apps/server/src/entrustPick.ts` · `apps/server/src/entrustDone.ts` · `apps/server/src/entrustReport.ts` · `apps/server/src/entrustText.ts` · `apps/server/src/routes/entrust.ts` · `apps/web/src/appdocs/Entrust.tsx` · `apps/web/src/appdocs/DocView.tsx` · `docs/about/settings/app-docs.md`. PR 5의 파일은 첫 시험 뒤에 적고 다시 승인받는다.
+- 그 밖: `.agents/forms/goal.md` · `packages/core/src/goal-parts.mjs` · `packages/core/src/goal-parts.d.mts` · `apps/web/src/appdocs/GoalParts.tsx` · `apps/server/src/appDocsBundle.ts` · `apps/server/src/entrustGoal.ts` · `apps/web/src/appdocs/GoalBundle.tsx` · `packages/core/src/contract/appDocs.ts` · `packages/core/src/contract/entrust.ts` · `apps/server/src/entrust.ts` · `apps/server/src/entrustPick.ts` · `apps/server/src/entrustDone.ts` · `apps/server/src/entrustReport.ts` · `apps/server/src/entrustText.ts` · `apps/server/src/routes/entrust.ts` · `apps/web/src/appdocs/Entrust.tsx` · `apps/web/src/appdocs/DocView.tsx` · `docs/about/settings/app-docs.md`. PR 5의 파일은 첫 시험 뒤에 적고 다시 승인받는다.
 - 화면이 바뀌는 PR 1 · 2 · 3 · 5는 그림을 먼저 보인다.
 
 **확인하지 않은 것.**
@@ -118,3 +128,5 @@ summary: "목표와 그 명세들을 처음에 한 번 승인하면, 에이전�
 **승인.** 2026-12-26 앱에서 「승인」 단추를 누름 · 글 `1013b65527f4` · 칸 `345e4965970c`.
 
 2026-12-26, 사용자: 「추천대로 진행 / 아홉 모두 추천대로 만들고, 검토와 검사를 통과하면 합칩니다」 전체 글의 링크와 정한 답(고위험 PR의 합치기, 첫 시험)을 표로 보이고 승인받았다. 칸 `07f68809023823`
+
+고침: 2026-12-29 · 목표의 배경과 이유, 바꾼 이유와 배운 것, 지난 목표와 견주기를 더하고(PR 1 · 2, C12–C14) 첫 시험을 PR 3 뒤로 옮김 · 사용자가 그림 셋을 보고 카드에서 「더해서 만들기」를 고름(「명세와 완료 조건을 고치고 PR 1부터 만듭니다. 첫 시험은 PR 3 뒤로 옮깁니다.」). 이 글 전체를 보이고 받은 승인은 아니다.

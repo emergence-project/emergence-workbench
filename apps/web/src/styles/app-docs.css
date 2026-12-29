@@ -90,6 +90,14 @@
 .ad-group > .set-rows { margin-bottom: var(--sp-2); }
 .ad-line-title { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 .ad-line-sub { font-size: var(--fs-xs); color: var(--text-3); overflow-wrap: anywhere; }
+/* 목표 한 장 (명세 143): 줄의 글도 링크가 있어 마크다운으로 그린다 */
+.ad-goal .ad-line-title, .ad-goal .ad-line-sub { display: block; }
+.ad-goal .info-sec { margin: var(--sp-6) 0; }
+.ad-goal .now-text .ob-md { font-size: inherit; line-height: inherit; color: inherit; }
+.ad-goal .now-text .ob-md > :first-child { margin-top: 0; }
+.ad-goal .now-text .ob-md > :last-child { margin-bottom: 0; }
+.ad-goal .now-text .ob-md > p { font-size: inherit; line-height: inherit; color: inherit; }
+.ad-turn { color: var(--s-blocked); }
 .ad-todo { padding: 0 0 var(--sp-3); }
 .ad-given { margin: 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 앱 이력의 표: 좁으면 표만 옆으로 스크롤한다 */
