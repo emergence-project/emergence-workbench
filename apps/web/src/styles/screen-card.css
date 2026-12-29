@@ -22,3 +22,13 @@
 .scr-page.big .scr-pdf { width: 100%; }
 .scr-page.big .scr-doc { height: 60vh; }
 .scr-page.big > .memo-text, .scr-page.big > .scr-title { zoom: 1.2; }
+/* 문제 (AgentScreenQuiz.tsx): 답한 뒤의 선택지는 누를 수 없는 줄이다 */
+.scr-quiz { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+.scr-quiz .ac-choice.scr-told { display: flex; cursor: default; }
+.kcard-opts > .scr-told:not(.on):hover { background: none; }
+.scr-quiz .scr-told > .tag, .scr-said > .tag { flex: none; }
+.scr-said { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
+.scr-said > .memo-text { flex: 1; min-width: 0; }
+.scr-quiz-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); min-width: 0; }
+.scr-quiz-foot > .sp { flex: 1; }
+.scr-mark { display: inline-flex; gap: var(--sp-1); }

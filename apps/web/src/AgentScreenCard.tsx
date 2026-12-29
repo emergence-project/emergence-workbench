@@ -20,6 +20,7 @@ import { LinkChip } from './parts/LinkChip'
 import { PictureChat, PictureChatContext } from './PictureChat'
 import type { GalleryPicture } from './PictureGallery'
 import { RefChips } from './RefsField'
+import { ScreenQuizPart } from './AgentScreenQuiz'
 import { WebPage } from './WebPage'
 
 /** 카드마다 보던 장: 답이 끝나 말풍선으로 옮기거나 다른 화면을 보고 와도 그 장에 있다 (앱을 켜 둔 동안만) */
@@ -48,12 +49,13 @@ function Picture({ url, name, vector }: { url: string; name: string; vector: boo
 }
 
 /** 한 장: 자료 · 제목 · 글 · 근거. big = 크게 보기 */
-function Page({ it, page, big = false }: { it: Item; page: ScreenPage; big?: boolean }) {
-  const { show, from } = page
+function Page({ chat, it, at, page, big = false }: { chat: string; it: Item; at: number; page: ScreenPage; big?: boolean }) {
+  const { show, quiz } = page, from = quiz ? undefined : page.from
   return <div className={cx('scr-page', big && 'big')} data-ui="조립한 장">
     {show && <Shown rid={it.rid} show={show} name={page.title ?? fileName(show.path)} />}
     {page.title && <h4 className="scr-title"><MemoText text={page.title} /></h4>}
     {page.text && <MemoText text={page.text} />}
+    {quiz && <ScreenQuizPart chat={chat} card={it} at={at} quiz={quiz} from={page.from} />}
     {(show?.output || from) && <div className="scr-from">
       {show?.output && <OutputLink rid={it.rid} show={show} id={show.output} />}
       {from && <div className="scr-from-row"><span className="muted">{t('근거', 'Sources')}</span><RefChips list={from} rid={it.rid} /></div>}
@@ -86,7 +88,7 @@ export function ScreenCard({ chat, it }: { chat: string; it: Item }) {
     if (e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable="true"]')) return
     e.preventDefault(); move(at + (e.key === 'ArrowLeft' ? -1 : 1))
   }
-  const pictures = (): GalleryPicture[] => it.pages.map((p, i) => ({ src: `screen:${it.id}/${i}`, label: it.title, alt: p.title ?? it.title, rid: it.rid, ...(p.show && { path: p.show.path }), body: <Page key={i} it={it} page={p} big /> }))
+  const pictures = (): GalleryPicture[] => it.pages.map((p, i) => ({ src: `screen:${it.id}/${i}`, label: it.title, alt: p.title ?? p.quiz?.q ?? it.title, rid: it.rid, ...(p.show && { path: p.show.path }), body: <Page key={i} chat={chat} it={it} at={i} page={p} big /> }))
   if (!page) return null
   return <>
     <Card ref={box} className="scr" data-ui="조립한 카드" tabIndex={count > 1 ? 0 : undefined} aria-label={it.title} onKeyDown={count > 1 ? onKey : undefined} top={<>
@@ -95,7 +97,7 @@ export function ScreenCard({ chat, it }: { chat: string; it: Item }) {
         {count > 1 && <CardPager at={at} count={count} onMove={move} prev={t('앞 장', 'Previous page')} next={t('다음 장', 'Next page')} />}
         <IconButton sm data-ui="조립한 카드 크게 보기" data-tip={t('크게 보기', 'Enlarge')} aria-label={t('크게 보기', 'Enlarge')} onClick={() => (inside ? inside.show(pictures(), at) : setBig(true))}>{Icon.enlarge}</IconButton>
       </span>
-    </>}><Page key={at} it={it} page={page} /></Card>
+    </>}><Page key={at} chat={chat} it={it} at={at} page={page} /></Card>
     {big && <PictureChat chat={chat} pictures={pictures()} start={at} onClose={() => setBig(false)} />}
   </>
 }
