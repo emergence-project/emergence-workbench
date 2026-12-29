@@ -609,7 +609,7 @@ checked:
 ```
 
 - id: §10의 「노트로 읽는 범위」. 앱이 새로 만드는 노트는 `concepts/<제목>.md`다(12/12, 명세 86 PR 3). 제목에서 파일 이름에 못 쓰는 글자 `/ \ : * ? " < > |`와 링크에 못 쓰는 `# ^ [ ]`만 `-`로 바꾼다. 같은 이름(대소문자만 다른 것 포함)이 있으면 `<제목> 2`, `<제목> 3` …이다. 옛 LaTeX 개념노트(`.tex`)는 예전처럼 영문 · 숫자 id다.
-- 키: `title`, `aliases`, `subjects`(분류 나무가 있을 때) 또는 옛 `subject`("A › B"), `sources`(bib 키), `related`, `sources_unsorted`, `study`, `checked: {at, hash}`, `locked: true`, `review: todo`. 앱이 쓰기만 하는 키: `drafted_by`, `drafted`.
+- 키: `title`, `aliases`, `subjects`(분류 나무가 있을 때) 또는 옛 `subject`("A › B"), `sources`(bib 키), `related`, `sources_unsorted`, `study`, `checked: {at, hash}`, `locked: true`, `review: todo`, `scope: shared`(프로젝트 공통지식. 없으면 일반지식이다, 명세 165). 앱이 쓰기만 하는 키: `drafted_by`, `drafted`.
 - `status` 키는 없다. "확인함"은 `checked.hash`가 지금 본문(CRLF→LF, 앞뒤 공백 제거)의 hash와 같을 때다. 머리말만 바꾸면 확인이 풀리지 않는다.
 - `locked: true`인 노트는 앱이 본문을 고치지 않는다(423).
 - "틀뿐"(`제목·틀뿐`), "빈 절", "TODO" 같은 미완성 표시는 본문에서 계산하며 저장하지 않는다.
@@ -1016,7 +1016,7 @@ versions:                       # 오래된 것부터
 - **건네기.** 같은 대화(대화 밖이면 같은 에이전트)가 같은 이름을 다시 건네면 그 폴더의 새 판이 되고 상태는 다시 `waiting`, 보관했으면 꺼낸다. 다른 대화면 새 폴더.
 - 저장소 안의 파일은 커밋 전이어도 원본을 그대로 두고 복사한다(2026-12-23~). 임시 폴더의 파일은 옮긴다. 이 사본과 판의 사본은 디스크가 받쳐 주면(맥 APFS 등) 복제로 만들어, 같은 내용이 디스크를 한 번만 쓴다. 한쪽을 고쳐도 다른 쪽은 그대로다. 안 되는 디스크에서는 보통 복사다. 저장소 · 임시 폴더 밖, 링크, 폴더, `.git` 안, 이미 작업물인 파일은 거절한다.
 - **사용자 고침.** 사용자가 폴더에서 지금 판을 고쳐 저장하면, 앱이 목록을 읽을 때 마지막 판의 `sha`와 견주어 달라졌으면 그 내용을 `.versions/<n+1>/`에 복사하고 `by: me`인 새 판으로 적는다. 기다림이었으면 확인함으로 센다. 예전 판의 사본은 그대로 남아 연다.
-- **앱에서 고치기**(명세 92): 글 형식(`md · txt · tex · tikz · svg · csv · tsv`)인 작업물은 작업물 탭의 「수정」으로 앱 안에서 고친다(정보 칸의 「수정」은 그 탭을 수정 상태로 연다). `html`은 글마다 주소(`data-text-path`)가 있고 머리의 앞 4KB에 `<meta name="hz:slide-selector">`가 있는 슬라이드만 글을 고친다(12/27). 저장하면 지금 판 파일을 바꾸고 위 「사용자 고침」과 같이 `by: me`인 새 판이 된다. 사용자만(에이전트 호출 403), 읽을 때의 `output.yaml` hash가 같고 지금 판이 마지막 판의 `sha`와 같을 때만(폴더에서 고친 것을 아직 판으로 세지 않았으면 409). 10MB가 넘거나 git 밖인 파일은 거절한다. 에이전트는 고치지 않고 `output_add`로 다음 판을 건넨다. 옮긴 상자는 그 요소의 인라인 `translate: <x>px <y>px`로 남는다(12/28).
+- **앱에서 고치기**(명세 92): 글 형식(`md · txt · tex · tikz · svg · csv · tsv`)인 작업물은 작업물 탭의 「수정」으로 앱 안에서 고친다(정보 칸의 「수정」은 그 탭을 수정 상태로 연다). `html`은 보고서로 건넨 것 말고는 보던 자리에서 고친다(명세 169). 글마다 주소(`data-text-path`)가 있으면 그 글만, 하나도 없으면 앱이 찾은 글을 고치고 파일에 표시를 남기지 않는다. 장은 머리의 앞 4KB에 적은 `<meta name="hz:slide-selector">`로 찾고, 없으면 `.slide`와 `.slides > section`으로 찾는다. 저장하면 지금 판 파일을 바꾸고 위 「사용자 고침」과 같이 `by: me`인 새 판이 된다. 사용자만(에이전트 호출 403), 읽을 때의 `output.yaml` hash가 같고 지금 판이 마지막 판의 `sha`와 같을 때만(폴더에서 고친 것을 아직 판으로 세지 않았으면 409). 10MB가 넘거나 git 밖인 파일은 거절한다. 에이전트는 고치지 않고 `output_add`로 다음 판을 건넨다. 옮긴 상자는 그 요소의 인라인 `translate: <x>px <y>px`로 남는다(12/28).
 - **앱에서 만들기**(12/28): 사용자가 앱에서 새 HTML 슬라이드나 슬라이드의 사본을 만들면 첫 판이 `by: me`이고 상태는 `checked`다. 이런 작업물만 앱에서 이름을 바꾼다: `name`과 지금 판 · 모든 판 사본의 파일 이름이 함께 바뀌고, 폴더 이름과 확장자는 그대로다. 노트나 작업이 가리키거나 git 밖이면 바꾸지 않는다(400). 에이전트는 `output_add`의 `output`(폴더 이름)으로 이 작업물에 새 판을 건넨다. 첫 판이 `me`이거나 같은 대화가 건넨 것만 되고(아니면 403), 파일 이름은 그 작업물의 것을 쓴다.
 - **10MB가 넘는 파일**은 git에서 뺀다: 작업물 폴더의 `.gitignore`에 그 이름 한 줄(`* ? [ ] ! #`와 앞뒤 공백은 `\`로). 이 컴퓨터에만 있고(화면 「이 컴퓨터에만」 · 「git 밖」), 지금 판의 사본을 두지 않으며 사용자 고침도 판으로 세지 않는다. 새 판이 오면 앞 판의 파일을 `.versions/<n>/`로 옮겨 둔다.
 - 앱은 아무것도 저절로 지우지 않는다. 보관한 지 30일이 넘고 근거로 쓰이지 않는 것은 화면에 「정리해도 될 것 n개」로 알리기만 한다.
@@ -1048,6 +1048,6 @@ versions:                       # 오래된 것부터
 
 ### 17.6 API와 도구
 
-- `GET …/outputs`(목록 · 모든 판 크기 · 정리해도 될 것) · `GET …/outputs/:id` · `GET …/outputs/:id/file?v=<판>`(스크립트는 돌지 않게) · `POST …/outputs/slides`(새 HTML 슬라이드, `{ from? }`, 사용자만) · `PATCH …/outputs/:id`(`{ baseHash, state?, description?, name? }`) · `PUT …/outputs/:id/text`(`{ baseHash, text }`, 앱에서 고치기 §17.3) · `DELETE …/outputs/:id` · `POST …/outputs/:id/reveal`(폴더에서 보기) · `POST …/outputs/:id/open`(`{ v? }`, 기본 앱으로) · `POST …/outputs`(건네기, `{ path, name?, output?, description?, kind?, note?, chat? }`). 계약은 `packages/core/src/contract/outputs.ts`.
+- `GET …/outputs`(목록 · 모든 판 크기 · 정리해도 될 것) · `GET …/outputs/:id` · `GET …/outputs/:id/file?v=<판>`(스크립트는 돌지 않게) · `POST …/outputs/slides`(새 HTML 슬라이드, `{ from? }`, 사용자만) · `PATCH …/outputs/:id`(`{ baseHash, state?, description?, name? }`) · `PUT …/outputs/:id/text`(`{ baseHash, text }`, 앱에서 고치기 §17.3) · `DELETE …/outputs/:id` · `POST …/outputs/:id/reveal`(폴더에서 보기) · `POST …/outputs/:id/open`(`{ v?, print? }`, 기본 앱으로. `print`는 슬라이드의 인쇄 쪽을 기본 브라우저로) · `POST …/outputs`(건네기, `{ path, name?, output?, description?, kind?, note?, chat? }`). 계약은 `packages/core/src/contract/outputs.ts`.
 - MCP `output_list` · `output_add`(`docs/guides/agent-mcp.md`).
 - **라이브러리에서 가져오기**(화면만, 2026-12-09~, 12/2의 「라이브러리로 올리기」를 바꿈): 라이브러리 › 작업물 › 프로젝트별이 그림 형식(§8의 종류)인 작업물을 보인다(`GET /api/figures/outputs?rid=`, 보관 · 파일 없는 것은 뺀다. 가져온 것은 `pulled: { id, v }`, 그 뒤 새 판이 있으면 `newer: true`). 「공용으로 가져오기」(`POST /api/figures/import`, `{ rid, output, file?, name, description?, replace? }`)가 지금 판을 공용 그림에 사본으로 두고 `figures.yaml`에 `from`을 적는다(§8). 작업물 폴더와 상태는 그대로다. 가져온 공용 그림을 지워도(`DELETE /api/figures`, §8) 작업물은 남는다. 지식(개념노트 초안)으로 올리는 길은 없앴다. 노트가 가져온 공용 그림을 쓰면 원본 작업물의 쓰임으로 센다(§17.5).

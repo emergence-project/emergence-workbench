@@ -14,7 +14,7 @@ describe('바뀐 곳에서 묻기', () => {
     expect(talksOf({ base: '', current: 'New.' }, recs)).toEqual([])
   })
   it('개념노트의 정보는 표시 줄을 뺀 고치기 전 글로 찾는다', () => {
-    const info = (aliases: string[]) => infoText({ subjects: [], aliases, related: [], sources: [] })
+    const info = (aliases: string[]) => infoText({ subjects: [], aliases, related: [], sources: [], scope: [] })
     const rec = c({ edit: '수정', editBase: plainInfo(info(['A'])).slice(0, 200) })
     expect(talksOf({ base: info(['A']), current: info(['A', 'B']) }, [rec])).toEqual([rec])
     expect(talksOf({ base: info(['Z']), current: info(['Z', 'B']) }, [rec])).toEqual([])

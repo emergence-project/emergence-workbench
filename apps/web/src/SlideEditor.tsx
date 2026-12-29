@@ -9,6 +9,7 @@ import { addToDeck, applyChanges, readChange, readDeck, readMove, readStyle, rem
 import { Icon } from './icons'
 import { t } from './i18n'
 import { IconButton } from './parts/Button'
+import { cx } from './parts/cx'
 import { MoreMenu } from './parts/MoreMenu'
 import { PillButton, PillColor } from './parts/PillBar'
 import { WebPage } from './WebPage'
@@ -170,30 +171,30 @@ export function SlideEditor({ rid, o, e, zoom, onNow }: { rid: string; o: Output
 
 const STEP = 2
 /** 막대의 도구: 고른 글(고르지 않았으면 누른 글 전체)의 굵기 · 크기 · 색 */
-export function SlideTools({ now }: { now: SlideNow | null }) {
+export function SlideTools({ now, page }: { now: SlideNow | null; /** 시안: 더할 장이 없다 */ page?: boolean }) {
   const s = now?.style, size = s?.size
   const set = (style: SlideStyle) => now?.set(style)
   const resize = (d: number) => { if (size) set({ size: Math.min(SIZE_MAX, Math.max(SIZE_MIN, size + d))}) }
-  const wait = t('먼저 고칠 글을 누르세요', 'Click the text to edit first')
-  const add = now?.add
+  const add = now?.add, group = cx('pill-group', !s && 'off')
   return <>
-    <div className="pill-group"><MoreMenu align="start" ui="슬라이드 추가" menuUi="슬라이드 추가 항목" disabled={!add} chip={{ label: t('＋ 추가', '＋ Add'), className: 'pill-btn' }}
+    {/* 누른 글이 없으면 숨기되 자리는 둔다: 나타날 때 막대가 두 줄로 바뀌어 본문이 밀리지 않게 */}
+    <div className={group}><PillButton ui="슬라이드 글 굵게" on={!!s?.bold} tip={t('굵게 (⌘B)', 'Bold (⌘B)')} onClick={() => set({ bold: !s?.bold })}>{t('굵게', 'Bold')}</PillButton></div>
+    <div className={group}>
+      <PillButton icon ui="슬라이드 글 작게" disabled={!size || size <= SIZE_MIN} tip={t('글자 작게', 'Smaller text')} onClick={() => resize(-STEP)}>{Icon.minus}</PillButton>
+      <span className="pill-size" title={t('글자 크기', 'Text size')}>{size ?? '–'}</span>
+      <PillButton icon ui="슬라이드 글 크게" disabled={!size || size >= SIZE_MAX} tip={t('글자 크게', 'Larger text')} onClick={() => resize(STEP)}>{Icon.plus}</PillButton>
+    </div>
+    {!!now?.colors.length && <div className={cx(group, 'pill-colors')} role="group" aria-label={t('글자 색: 이 슬라이드가 쓰는 색', 'Text color: colors this deck uses')} data-ui="슬라이드 글 색">
+      {now.colors.map((c, i) => <PillColor key={c} color={c} on={s?.color === c} tip={t(`글자 색 ${i + 1}: 이 슬라이드가 쓰는 색`, `Text color ${i + 1}: used in this deck`)} onClick={() => set({ color: c })} />)}
+    </div>}
+    <div className={cx('pill-group', !now?.undo && 'off')}><PillButton icon ui="슬라이드 되돌리기" tip={t('되돌리기 (⌘Z)', 'Undo (⌘Z)')} onClick={() => now?.back()}>{Icon.revert}</PillButton></div>
+    {!page && <div className="pill-group"><MoreMenu align="start" ui="슬라이드 추가" menuUi="슬라이드 추가 항목" disabled={!add} chip={{ label: t('＋ 추가', '＋ Add'), className: 'pill-btn' }}
       tip={add ? t('텍스트 상자나 슬라이드를 더합니다', 'Add a text box or a slide') : t('이 파일에는 앱에서 슬라이드를 더할 수 없습니다. 대화에서 에이전트에게 말하세요', 'The app cannot add slides to this file. Ask an agent in a chat')} items={[
         { label: t('텍스트 상자', 'Text box'), ui: '텍스트 상자 추가', onClick: () => add?.('text') },
         { label: t('새 슬라이드', 'New slide'), ui: '새 슬라이드 추가', onClick: () => add?.('slide') },
         { label: t('이 슬라이드 복제', 'Duplicate this slide'), ui: '슬라이드 복제', divider: true, onClick: () => add?.('copy') },
         { label: t('고른 상자 삭제 (⌫)', 'Delete selected box (⌫)'), ui: '상자 삭제', divider: true, danger: true, disabled: !now?.drop, onClick: () => now?.drop?.() },
         { label: t('이 슬라이드 삭제', 'Delete this slide'), ui: '슬라이드 삭제', danger: true, disabled: now?.one, onClick: () => add?.('remove') },
-      ]} /></div>
-    <div className="pill-group"><PillButton ui="슬라이드 글 굵게" on={!!s?.bold} disabled={!s} tip={s ? t('굵게 (⌘B)', 'Bold (⌘B)') : wait} onClick={() => set({ bold: !s?.bold })}>{t('굵게', 'Bold')}</PillButton></div>
-    <div className="pill-group">
-      <PillButton icon ui="슬라이드 글 작게" disabled={!size || size <= SIZE_MIN} tip={t('글자 작게', 'Smaller text')} onClick={() => resize(-STEP)}>{Icon.minus}</PillButton>
-      <span className="pill-size" title={t('글자 크기', 'Text size')}>{size ?? '–'}</span>
-      <PillButton icon ui="슬라이드 글 크게" disabled={!size || size >= SIZE_MAX} tip={t('글자 크게', 'Larger text')} onClick={() => resize(STEP)}>{Icon.plus}</PillButton>
-    </div>
-    {!!now?.colors.length && <div className="pill-group pill-colors" role="group" aria-label={t('글자 색: 이 슬라이드가 쓰는 색', 'Text color: colors this deck uses')} data-ui="슬라이드 글 색">
-      {now.colors.map((c, i) => <PillColor key={c} color={c} on={s?.color === c} disabled={!s} tip={s ? t(`글자 색 ${i + 1}: 이 슬라이드가 쓰는 색`, `Text color ${i + 1}: used in this deck`) : wait} onClick={() => set({ color: c })} />)}
-    </div>}
-    <div className="pill-group"><PillButton icon ui="슬라이드 되돌리기" disabled={!now?.undo} tip={t('되돌리기 (⌘Z)', 'Undo (⌘Z)')} onClick={() => now?.back()}>{Icon.revert}</PillButton></div>
+      ]} /></div>}
   </>
 }

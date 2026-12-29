@@ -55,7 +55,7 @@ describe('내 문단은 제안으로 (11/16 시안 2절 ②)', () => {
   })
 
   it('개념노트의 첫 문단 앞에 넣는 새 문단은 정보 조각이 아니라 뒤 문단과 묶여, 바뀌지 않은 글에서 승인된다 (12/28)', () => {
-    const info = `${infoText({ subjects: ['x'], aliases: [], related: [], sources: [] })}\n\n`
+    const info = `${infoText({ subjects: ['x'], aliases: [], related: [], sources: [], scope: [] })}\n\n`
     const text = `${info}첫 문단.\n\n둘째 문단.\n`, next = `${info}새 문단이다.\n\n첫 문단.\n\n둘째 문단.\n`
     const r = holdHumanEdits(text, next, null)
     expect(r).toEqual({ applied: text, held: [{ before: '첫 문단.', after: '새 문단이다.\n\n첫 문단.' }] })

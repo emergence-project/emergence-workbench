@@ -114,6 +114,8 @@ export const DEFAULT_SCREENS = [
   // 지식 첫 화면 (라이브러리 L1, 10/6): 최근 노트 · 점검 · 통계 · 라이브러리 정보, "개념노트 만들기" 메뉴. 지도는 지식 안의 페이지(사이드바 "지도" 줄)
   ['knowledge', '#/library', '통계 줄'],
   ['knowledge-list', '#/library/list', '지식 목록 줄'],
+  // 프로젝트 공통지식만 모은 「프로젝트」 탭 (명세 165)
+  ['knowledge-projects', '#/library/list?scope=shared', '지식 목록 줄'],
   ['knowledge-list-filtered', '#/library/list?subject=Mathematics', '분류 정보', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   // 지식 목록의 카드 보기 (12/5 목록 페이지 부품): 최근 노트와 같은 문서 카드, 머리줄 오른쪽 「정렬」 상자. 보기가 기억되므로 표를 찍은 뒤에 둔다
   ['knowledge-list-cards', '#/library/list', '지식 카드', '[data-ui="보기 전환"] button:text-matches("^(카드|Cards)")'],
@@ -852,7 +854,7 @@ export const DEFAULT_SCREENS = [
   ['output-tab', '#/r/{rid}/outputs/2026-11-28-planar-graphs', '작업물 표'],
   // 알약 막대의 댓글 (명세 122): 웹 쪽은 켜면 바로 댓글 칸이 열린다
   ['output-comment', '#/r/{rid}/outputs/2026-12-02-recolor-mockup', '댓글 칸', '[data-ui="작업물 탭"] [data-ui="댓글"]'],
-  // HTML 슬라이드의 「수정」 (12/27): 막대에 글 도구가 나온다. 색은 이 슬라이드가 쓰는 것
+  // HTML 슬라이드의 「수정」 (12/27): 글을 누르면(shots.mjs) 막대에 글 도구가 나온다 (명세 169). 색은 이 슬라이드가 쓰는 것
   ['output-slide-edit', '#/r/{rid}/outputs/2026-12-02-recolor-mockup', '슬라이드 글 색', '[data-ui="작업물 탭"] [data-ui="작업물 편집"]'],
   // 오른쪽 칸을 연 채로 남으므로 배치를 비우는 dark-topic 바로 앞에 둔다
   ['task-report-info', '#/r/{rid}/k/2026-10-05-list-coloring-bound', '보고서 정보', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],

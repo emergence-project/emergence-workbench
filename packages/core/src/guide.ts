@@ -26,6 +26,16 @@ export const MY_GUIDE_FILES: Record<MyGuideId, string> = { 'working-principles':
 /** 그 글을 바꿀 때의 이름. 같은 정본을 받는 프로젝트와 라이브러리는 받는 대화로 가른다 */
 export const myGuideOf = (file: string, library: boolean): MyGuideId | undefined => MY_GUIDE_IDS.find((x) => MY_GUIDE_FILES[x] === file && x !== (library ? 'research' : 'library'))
 
+/** 그 글의 이름: 화면의 줄과 제안 카드가 함께 쓴다 */
+export const MY_GUIDE_NAMES: Record<MyGuideId, { ko: string; en: string }> = {
+  'working-principles': { ko: '작업 원칙', en: 'Working principles' }, 'core-principles': { ko: '기본 원칙', en: 'Core principles' },
+  research: { ko: '프로젝트 대화 지침', en: 'Project conversation guide' }, library: { ko: '라이브러리 대화 지침', en: 'Library conversation guide' }, forms: { ko: '양식', en: 'Forms' },
+}
+/** 에이전트가 카드로 제안할 때 파일 경로 대신 쓰는 이름 (app:research). 대화는 자기가 받는 글만 제안한다 (명세 157 PR 3) */
+export const myGuideFile = (id: MyGuideId): string => `app:${id}`
+export const myGuideOfFile = (file: string): MyGuideId | undefined => MY_GUIDE_IDS.find((id) => myGuideFile(id) === file)
+export const MY_GUIDE_ASKS = { central: ['working-principles', 'core-principles', 'forms'], project: ['research', 'forms'], library: ['library', 'forms'] } as const satisfies Record<string, readonly MyGuideId[]>
+
 /** 스킬 파일 (앱 저장소 기준) */
 export const skillPath = (name: string): string => `.agents/skills/${name}/SKILL.md`
 

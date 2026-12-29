@@ -11,6 +11,9 @@ type Hints = { readonly readOnlyHint: boolean; readonly openWorldHint: false; re
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
 const enc = encodeURIComponent
 
+/** tex 슬라이드만 건넸을 때의 답 (명세 169) */
+const BEAMER_NOTE = ' The user edits slides in the app only as HTML. If you have not handed over the HTML slides that this tex was made from, hand them over too.'
+
 export function registerOutputTools(server: McpServer, o: {
   project: z.ZodString
   call: (url: string, shape: (body: never) => unknown) => Promise<Text>
@@ -52,6 +55,6 @@ export function registerOutputTools(server: McpServer, o: {
     if (!parsed.success) return text('Handed over, but the reply had an unexpected shape. Check output_list.')
     const out = parsed.data.output
     const v = out.versions.length
-    return text(`Handed over as ${out.folder}${out.name}${v > 1 ? ` (version ${v})` : ''}.${out.outsideGit ? ' Over 10 MB: kept out of git, on this computer only.' : ''} The user sees it in Outputs as waiting. Point to it as evidence with workbench/outputs/${out.id}/${out.name}.`)
+    return text(`Handed over as ${out.folder}${out.name}${v > 1 ? ` (version ${v})` : ''}.${out.outsideGit ? ' Over 10 MB: kept out of git, on this computer only.' : ''} The user sees it in Outputs as waiting. Point to it as evidence with workbench/outputs/${out.id}/${out.name}.${out.beamer ? BEAMER_NOTE : ''}`)
   })
 }
