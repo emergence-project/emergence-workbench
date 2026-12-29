@@ -17,6 +17,8 @@ import { usePluginBlockMark, usePluginOpenBlock } from './plugins'
 import { NoteMarkdown } from './NoteMarkdown'
 import { filePressed, useNoteRefs } from './noteRefs'
 import { outputPressed } from './outputMention'
+import { useOutputActions } from './outputActions'
+import { opensOutside } from './outputOpen'
 import { useOutputs } from './outputsView'
 import { goNewTab } from './workspaceTabs'
 import { NoteAsk, type CommentTarget, type TextFound } from './Comments'
@@ -76,13 +78,14 @@ export function followEmbed(e: React.MouseEvent | React.KeyboardEvent, open: (re
   return true
 }
 
-/** 노트 속 작업물 · 파일 칩을 누르거나 Enter: 그것을 탭으로. 나눈 화면이면 옆 칸에(openRoute), 아니면 노트 탭을 그대로 둔 새 탭으로 */
-function followOutput(rid: string, e: React.MouseEvent | React.KeyboardEvent): boolean {
+/** 노트 속 작업물 · 파일 칩을 누르거나 Enter: 그것을 탭으로. 설정에서 다른 앱으로 열기로 한 형식이면 그 앱으로(outside가 열고 true). 나눈 화면이면 옆 칸에(openRoute), 아니면 노트 탭을 그대로 둔 새 탭으로 */
+function followOutput(rid: string, e: React.MouseEvent | React.KeyboardEvent, outside: (id: string) => boolean): boolean {
   const at = { target: e.target, ...('key' in e && { key: e.key }) }
   const id = outputPressed(at), path = filePressed(at)
   if (!id && !path) return false
   e.preventDefault()
   e.stopPropagation()
+  if (id && outside(id)) return true
   goNewTab(id ? { page: 'output', rid, id } : { page: 'file', rid, path: path! })
   return true
 }
@@ -129,6 +132,8 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   const base = useNoteRender(useMemo(() => withEmbeds(body, block), [body, block]), rapi, rid)
   const claimCaution = useClaimCautions(rid, file, body)
   const outputs = useOutputs(rid).data?.outputs
+  const outputDo = useOutputActions(rid)
+  const outside = (id: string) => { const o = outputs?.find((x) => x.id === id); if (!o || !opensOutside(o)) return false; void outputDo.open(o); return true }
   const link = useNoteLinks(rid, file)
   const options = useMemo(() => {
     const names = new Map(outputs?.filter((o) => !o.missing).map((o) => [o.id, o.name]))
@@ -162,7 +167,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   if (editing) {
     const front = text.slice(0, frontMatterEnd(text))
     return (
-      <div className="md-note-editing" onClick={(e) => { if (!followEmbed(e, openRef)) followOutput(rid, e) }} onKeyDown={(e) => { followOutput(rid, e) }}>
+      <div className="md-note-editing" onClick={(e) => { if (!followEmbed(e, openRef)) followOutput(rid, e, outside) }} onKeyDown={(e) => { followOutput(rid, e, outside) }}>
         {head}
         {citeList}
         <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start}><ConceptEditor initial={body} options={options} notePreview asset={asset} rid={rid} doc={file} at={at} replace={replace} editView={view ?? 'live'}
@@ -180,7 +185,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
     )
   }
   return (
-    <div ref={scroller} className="scroll md-note-read" onClick={(e) => { if (!followEmbed(e, openRef) && !followOutput(rid, e)) followLink(rid, e) }} onKeyDown={(e) => { if (!followEmbed(e, openRef)) followOutput(rid, e) }} data-ui="노트 본문">
+    <div ref={scroller} className="scroll md-note-read" onClick={(e) => { if (!followEmbed(e, openRef) && !followOutput(rid, e, outside)) followLink(rid, e) }} onKeyDown={(e) => { if (!followEmbed(e, openRef)) followOutput(rid, e, outside) }} data-ui="노트 본문">
       {head}
       <div className="page-body cn-body md-note-body">
         {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={readOptions} asset={asset} onBlock={editBlock} otherBlocks={others} openRef={openRef} onBlockHistory={file ? (b) => openBlockHistory(rid, file, b) : undefined}

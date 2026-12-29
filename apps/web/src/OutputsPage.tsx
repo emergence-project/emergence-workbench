@@ -130,8 +130,8 @@ export function OutputsPage({ rid }: { rid: string }) {
   const pickedRows = picked ? all.filter((o) => picked.has(o.id)) : []
   const lockNote = pickedLockNote(pickedRows)
   const card = (o: OutputRow, tasks?: string[]) => {
-    const { press, other } = outputPress(rid, o.id, phone)
-    return <OutputCard key={o.id} rid={rid} o={o} tasks={tasks} on={current === o.id} picking={!!picked} chosen={!!picked?.has(o.id)} menu={outputMenu(o, a, other)} onPress={(_, at) => (picked ? toggle(o.id) : press(at))} />
+    const { press, others } = outputPress(rid, o, phone, a)
+    return <OutputCard key={o.id} rid={rid} o={o} tasks={tasks} on={current === o.id} picking={!!picked} chosen={!!picked?.has(o.id)} menu={outputMenu(o, a, others)} onPress={(_, at) => (picked ? toggle(o.id) : press(at))} />
   }
   const groupItems: MoreItem[] = OUTPUT_GROUPS_UI.map((g) => ({ label: GROUP_LABEL[g](), checked: filter.groups.includes(g), onClick: () => setFilter((f) => ({ ...f, groups: f.groups.includes(g) ? f.groups.filter((x) => x !== g) : [...f.groups, g] })) }))
   const stateItems: MoreItem[] = OUTPUT_STATES_UI.map((s, i) => ({ label: STATE_LABEL[s](), divider: i === 0, checked: filter.states.includes(s), onClick: () => setFilter((f) => ({ ...f, states: f.states.includes(s) ? f.states.filter((x) => x !== s) : [...f.states, s] })) }))

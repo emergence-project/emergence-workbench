@@ -50,6 +50,13 @@ export const UiSettings = z.object({
   partOn: choice('partOn'),
   linkWeight: choice('linkWeight'),
   linkUnderline: choice('linkUnderline'),
+  openText: choice('openText'),
+  openLatex: choice('openLatex'),
+  openTable: choice('openTable'),
+  openWeb: choice('openWeb'),
+  openImage: choice('openImage'),
+  openPdf: choice('openPdf'),
+  openData: choice('openData'),
   layouts: ScreenLayouts.optional(),
   /** 배치를 저장할 때 알던 위젯 (12/8) */
   layoutKnown: z.object({ project: z.array(z.string()).optional(), projectWide: z.array(z.string()).optional(), knowledge: z.array(z.string()).optional(), papers: z.array(z.string()).optional(), figures: z.array(z.string()).optional(), home: z.array(z.string()).optional() }).strict().optional(),

@@ -71,14 +71,20 @@ PR 1은 설정의 쪽, 값의 저장, 카드 누르기, 다른 앱으로 여는 
 - 형식의 묶음은 코드 한 곳에 적고, 설정 쪽과 누르기가 함께 읽는다.
 
 ## 8. 완료 조건
-- C1. 설정 › 연구에 「작업물」 쪽이 있고, 「여는 곳」의 줄이 위 표와 같다. (시험 · 그림)
-- C2. 고른 값은 앱을 다시 켜도 남고, 설정 파일의 모르는 값은 처음 값으로 읽힌다. (시험)
-- C3. 표를 「다른 앱으로 열기」로 정하면 네 자리(작업물 화면 · 받은편지함 · 대화의 카드 · 노트의 이름)에서 누를 때 csv가 다른 앱으로 열리고, 탭은 열리지 않는다. 상태는 기다림 그대로다. (시험)
-- C4. 폰과 다른 기기의 브라우저에서는 같은 설정에서도 앱의 탭이 열린다. (시험)
-- C5. 새로 더한 형식 열하나가 다른 앱으로 열리고, py · js · ts · command는 거절된다. 링크가 가리키는 실제 파일의 형식도 지금처럼 본다. (시험)
+- [x] C1. 설정 › 연구에 「작업물」 쪽이 있고, 「여는 곳」의 줄이 위 표와 같다. (시험 · 그림)
+  - 근거: `apps/web/src/OutputFormatSettings.test.tsx`, 그림 `scripts/shots/output-open.mjs`의 `settings.png`
+- [x] C2. 고른 값은 앱을 다시 켜도 남고, 설정 파일의 모르는 값은 처음 값으로 읽힌다. (시험)
+  - 근거: `apps/server/src/app.test.ts`(서버 둘로 저장 · 모르는 값), `scripts/shots/output-open.mjs`의 `opens-in-another-app`(다시 불러오기)
+- [x] C3. 표를 「다른 앱으로 열기」로 정하면 네 자리(작업물 화면 · 받은편지함 · 대화의 카드 · 노트의 이름)에서 누를 때 csv가 다른 앱으로 열리고, 탭은 열리지 않는다. 상태는 기다림 그대로다. (시험)
+  - 근거: `scripts/shots/output-open.mjs`의 `opens-in-another-app`(네 자리와 상태), `apps/web/src/OutputTab.test.tsx`
+- [x] C4. 폰과 다른 기기의 브라우저에서는 같은 설정에서도 앱의 탭이 열린다. (시험)
+  - 근거: `scripts/shots/output-open.mjs`의 `another-device-opens-in-app`, `apps/web/src/OutputTab.test.tsx`(폰)
+- [x] C5. 새로 더한 형식 열하나가 다른 앱으로 열리고, py · js · ts · command는 거절된다. 링크가 가리키는 실제 파일의 형식도 지금처럼 본다. (시험)
+  - 근거: `packages/core/src/output-formats.test.ts`, `apps/server/src/project.test.ts`
 - C6. 형식을 고르면 `output_add`의 설명에 그 형식과 따르는 차례가 있다. 모두 맡겼으면 설명이 지금과 같다. (시험)
 - C7. 프로젝트에서 표를 tsv로, 앱에서 csv로 정하면 그 프로젝트의 대화는 tsv를, 다른 프로젝트의 대화는 csv를 받는다. 「앱 설정을 따름」으로 되돌리면 `research.yaml`에서 그 칸이 없어진다. (시험)
-- C8. 설정 찾기에서 「csv」 · 「html」 · 「형식」으로 이 쪽을 찾는다. (시험)
+- [x] C8. 설정 찾기에서 「csv」 · 「html」 · 「형식」으로 이 쪽을 찾는다. (시험)
+  - 근거: `apps/web/src/settingsSearch.test.ts`
 - C9. 에이전트가 정한 형식으로 작업물을 건넨다. (사용자 확인)
   - 해 보기: 표를 csv로 정하고 새 대화에 작은 표를 부탁하면 csv 작업물이 온다 · 화면 #/settings/formats
 - C10. 정한 앱에서 작업물이 열린다. (사용자 확인)

@@ -646,6 +646,8 @@ export const DEFAULT_SCREENS = [
   ['settings-sync', '#/settings/sync', '동기화'],
   // 설정 › 백업 (명세 161): 개인 저장소 · 구글 드라이브
   ['settings-backup', '#/settings/backup', '설정 동기화'],
+  // 설정 › 작업물 (명세 163): 작업물을 누르면 열리는 곳. 여기(리눅스)에서는 고를 수 없는 상태가 찍힌다. 고르는 모습은 output-open.mjs
+  ['settings-formats', '#/settings/formats', '작업물 여는 곳'],
   // 설정 › 라이브러리 (명세 161): 경로 줄에서 폴더를 정한다
   ['settings-library', '#/settings/library', '라이브러리 경로'],
   // 앱 안 GitHub 로그인 (11/8): 「GitHub로 로그인」을 누르면 코드와 GitHub 쪽 링크가 보인다 (예제 모드는 가짜 GitHub)

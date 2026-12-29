@@ -5,6 +5,8 @@ import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type Chat, type ChatItem } from './api'
 import { OutputCard } from './OutputsPage'
 import { outputPicture, useOpenFromChat } from './chatOpen'
+import { useOutputActions } from './outputActions'
+import { opensOutside } from './outputOpen'
 import { handedIn, useOutputs } from './outputsView'
 
 /** 차례의 시각 범위: 답(at)보다 앞의 마지막 내 지시부터, 뒤의 첫 내 지시 전까지 (뒤에 없으면 끝없이) */
@@ -23,10 +25,11 @@ const projectChat = (rid: string) => rid !== APP_RID && rid !== CENTRAL_RID && r
 export function ChatOutputs({ chat, at }: { chat: Chat; at: ChatItem }) {
   const project = projectChat(chat.rid)
   const open = useOpenFromChat()
+  const a = useOutputActions(chat.rid)
   const list = useOutputs(chat.rid, project).data?.outputs
   if (!project || !list) return null
   const span = turnSpan(chat.items, at)
   const mine = handedIn(list, chat.id, span.from, span.to)
   if (!mine.length) return null
-  return <div className="ac-outputs" data-ui="대화 작업물">{mine.map((o) => <OutputCard key={o.id} rid={chat.rid} o={o} on={false} who={false} pic={`${o.folder}${o.name}`} onPress={(el) => open?.(outputPicture(chat.rid, o), el)} />)}</div>
+  return <div className="ac-outputs" data-ui="대화 작업물">{mine.map((o) => <OutputCard key={o.id} rid={chat.rid} o={o} on={false} who={false} pic={`${o.folder}${o.name}`} onPress={(el) => (opensOutside(o) ? void a.open(o) : open?.(outputPicture(chat.rid, o), el))} />)}</div>
 }

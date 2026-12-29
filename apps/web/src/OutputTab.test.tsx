@@ -12,6 +12,8 @@ import { OutputSheet, OutputTab } from './OutputTab'
 import { OutputGallery } from './OutputViewer'
 import { watchKept, writeKept } from './viewSpots'
 import { handedBy, openedBy } from './outputComments'
+import { DEFAULT_UI } from '@rw/core'
+import { outputChipHtml } from './outputMention'
 import { outputBarMenu, outputMenu, outputPress, type useOutputActions } from './outputActions'
 import { dropSecondPress, keepOutputOrder, keptState, outputName, outputOrder } from './outputsView'
 import { numberCols, parseTable, setCell, TABLE_ROWS } from './outputTable'
@@ -213,20 +215,58 @@ describe('작업물 탭을 여는 길', () => {
     const place = { hash: '' }
     vi.stubGlobal('location', place)
     vi.stubGlobal('window', Object.assign(new EventTarget(), { location: place }))
-    const a = {} as ReturnType<typeof useOutputActions>
-    const desk = outputPress('p', 'x', false)
-    expect(outputMenu(row(), a, desk.other).map((x) => x.label)).toEqual(['정보 보기', '확인함으로 표시', '보관', '폴더에서 보기', '다른 앱으로 열기', '삭제'])
-    desk.other.onClick()
+    const open = vi.fn(), a = { open } as unknown as ReturnType<typeof useOutputActions>
+    const o = row({ id: 'x', ext: 'csv', name: 'x.csv' })
+    const desk = outputPress('p', o, false, a)
+    expect(outputMenu(row(), a, desk.others).map((x) => x.label)).toEqual(['정보 보기', '확인함으로 표시', '보관', '폴더에서 보기', '다른 앱으로 열기', '삭제'])
+    desk.others[0]!.onClick()
     expect(place.hash).toBe('')
     desk.press()
     expect(place.hash).toBe('#/r/p/outputs/x')
     place.hash = ''
-    const phone = outputPress('p', 'x', true)
+    const phone = outputPress('p', o, true, a)
     phone.press()
     expect(place.hash).toBe('')
-    expect(phone.other.label).toBe('탭으로 열기')
-    phone.other.onClick()
+    expect(phone.others.map((x) => x.label)).toEqual(['탭으로 열기'])
+    phone.others[0]!.onClick()
     expect(place.hash).toBe('#/r/p/outputs/x')
+    expect(open).not.toHaveBeenCalled()
+  })
+  it('다른 앱으로 열기로 한 형식은 누르면 그 앱으로 열고 탭은 열지 않는다. 폰 · 다른 기기 · 다른 형식은 앱에서 연다 (명세 163)', () => {
+    const place = { hash: '', hostname: 'localhost' }
+    vi.stubGlobal('location', place)
+    vi.stubGlobal('window', Object.assign(new EventTarget(), { location: place }))
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' })
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'rw-ui' ? JSON.stringify({ ...DEFAULT_UI, openTable: 'system' }) : null), setItem: () => undefined, removeItem: () => undefined })
+    const open = vi.fn(), a = { open } as unknown as ReturnType<typeof useOutputActions>
+    const csv = row({ id: 'x', ext: 'csv', name: 'x.csv' })
+    const press = (o: OutputRow, phone = false) => { place.hash = ''; open.mockClear(); outputPress('p', o, phone, a).press(); return { opened: open.mock.calls.length, hash: place.hash } }
+    expect(press(csv)).toEqual({ opened: 1, hash: '' })
+    // ⋯에서는 앱의 탭으로 연다
+    const { others } = outputPress('p', csv, false, a)
+    expect(others.map((x) => x.label)).toEqual(['정보 보기', '탭으로 열기'])
+    others[1]!.onClick()
+    expect(place.hash).toBe('#/r/p/outputs/x')
+    // 노트의 칩도 같은 말을 한다
+    const chip = (name: string) => outputChipHtml({ from: 0, to: 1, id: 'x', name, source: 'x' })
+    expect(chip('x.csv')).toContain('다른 앱으로 엽니다')
+    expect(chip('x.md')).toContain('가운데 탭으로 엽니다')
+    const tab = { opened: 0, hash: '#/r/p/outputs/x' }
+    expect(press({ ...csv, ext: 'md', name: 'x.md' })).toEqual(tab)
+    expect(press({ ...csv, ext: 'py', name: 'x.py' })).toEqual(tab)
+    expect(press({ ...csv, missing: true })).toEqual(tab)
+    expect(press(csv, true)).toEqual({ opened: 0, hash: '' })
+    place.hostname = 'studio.example.ts.net'
+    expect(press(csv)).toEqual(tab)
+    place.hostname = 'localhost'
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' })
+    expect(press(csv)).toEqual(tab)
+  })
+  it('다른 앱으로도 열지 못하는 형식의 탭에는 「폴더에서 보기」가 있다 (명세 163)', () => {
+    expect(body({ ext: 'h5', name: 'a.h5' })).toContain('다른 앱으로 열기')
+    const none = body({ ext: 'pkl', name: 'a.pkl' })
+    expect(none).toContain('폴더에서 보기')
+    expect(none).not.toContain('다른 앱으로 열기')
   })
   it('같은 자리를 곧바로 한 번 더 누른 것은 거둔다. 늦거나 다른 자리면 그대로 둔다', () => {
     const dropped = (dx: number, dt: number) => {

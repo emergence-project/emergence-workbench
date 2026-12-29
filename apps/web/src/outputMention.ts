@@ -3,6 +3,7 @@
 import { OUTPUT_IN_TEXT } from '@rw/core'
 import { linkChipClass, linkMarkHtml } from './linkMark'
 import { t } from './i18n'
+import { opensOutside } from './outputOpen'
 
 /** label: [글](경로)의 글 (그 글이 경로가 아닐 때만). source: 글에서 고른 자리를 찾을 때 칩이 대신한 원문 (recordMarks.ts) */
 export interface OutputMention { from: number; to: number; id: string; name: string; label?: string; source: string }
@@ -63,7 +64,9 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /** 칩의 HTML: 읽기 화면과 바로 보기가 같이 쓴다. label: 링크에 적은 글을 그린 HTML (없으면 작업물 이름) */
 export function outputChipHtml(m: OutputMention, label?: string): string {
-  const tip = t(`작업물 「${m.name}」 · 가운데 탭으로 엽니다`, `Output "${m.name}" · opens as a tab in the center`)
+  const tip = opensOutside({ ext: m.name.split('.').pop()?.toLowerCase() ?? '' })
+    ? t(`작업물 「${m.name}」 · 다른 앱으로 엽니다`, `Output "${m.name}" · opens in another app`)
+    : t(`작업물 「${m.name}」 · 가운데 탭으로 엽니다`, `Output "${m.name}" · opens as a tab in the center`)
   return `<span class="ob-output memo-path ${linkChipClass('file')}" role="link" tabindex="0" data-output="${esc(m.id)}" data-source="${esc(m.source)}" title="${esc(tip)}">${linkMarkHtml('file')}${label ?? esc(m.name)}</span>`
 }
 

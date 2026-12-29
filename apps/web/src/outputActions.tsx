@@ -8,6 +8,7 @@ import { Dialog } from './parts/Dialog'
 import { flash } from './flash'
 import { qk } from './queries'
 import { plural, t } from './i18n'
+import { opensOutside } from './outputOpen'
 import { bytes, deletable, dropSecondPress, openOutputTab, pickOutput, whenLong, type Press } from './outputsView'
 import { openRight } from './noteScreen'
 import { askOutputName, canRename, openOutputEdit } from './outputEdit'
@@ -149,19 +150,24 @@ export const openElsewhereLabel = () => t('다른 앱으로 열기', 'Open in an
 
 /**
  * 카드 누르기 (12/23 피드백 「클릭하면 중앙 화면으로」): 누르면 가운데 탭으로 열고, 정보만 보는 길은 ⋯의 맨 앞에 둔다.
- * 폰은 거꾸로다: 누르면 정보가 열리고 ⋯에 「탭으로 열기」가 있다. 작업물 화면과 받은편지함이 함께 쓴다
+ * 폰은 거꾸로다: 누르면 정보가 열리고 ⋯에 「탭으로 열기」가 있다. 작업물 화면과 받은편지함이 함께 쓴다.
+ * 설정에서 그 형식을 다른 앱으로 열기로 했으면(명세 163) 누르기가 그 앱을 열고, 탭은 ⋯의 「탭으로 열기」다
  */
-export function outputPress(rid: string, id: string, phone: boolean): { press(at?: Press): void; other: MoreItem } {
+export function outputPress(rid: string, o: OutputRow, phone: boolean, a: Pick<ReturnType<typeof useOutputActions>, 'open'>): { press(at?: Press): void; others: MoreItem[] } {
+  const { id } = o
+  const tab: MoreItem = { label: t('탭으로 열기', 'Open in a tab'), ui: '작업물 탭으로 열기', onClick: () => openOutputTab(rid, id) }
   const info = () => { pickOutput(rid, id); openRight('info') }
-  if (phone) return { press: info, other: { label: t('탭으로 열기', 'Open in a tab'), ui: '작업물 탭으로 열기', onClick: () => openOutputTab(rid, id) } }
+  if (phone) return { press: info, others: [tab] }
+  const look: MoreItem = { label: t('정보 보기', 'Show info'), ui: '작업물 정보 보기', onClick: info }
+  if (opensOutside(o)) return { press: (at) => { void a.open(o); if (at) dropSecondPress(at) }, others: [look, tab] }
   return {
     press: (at) => { openOutputTab(rid, id); if (at) dropSecondPress(at) },
-    other: { label: t('정보 보기', 'Show info'), ui: '작업물 정보 보기', onClick: info },
+    others: [look],
   }
 }
-/** 카드 ⋯ 메뉴 (정보 칸의 단추와 같은 일). 맨 앞은 누르기가 하지 않는 쪽 (outputPress의 other) */
-export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, other: MoreItem): MoreItem[] {
-  return [other, ...menuItems(o, a).map((it, i) => (i === 0 ? { ...it, divider: true } : it))]
+/** 카드 ⋯ 메뉴 (정보 칸의 단추와 같은 일). 맨 앞은 누르기가 하지 않는 쪽 (outputPress의 others) */
+export function outputMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, others: MoreItem[]): MoreItem[] {
+  return [...others, ...menuItems(o, a).map((it, i) => (i === 0 ? { ...it, divider: true } : it))]
 }
 /** 막대 ⋯ (작업물 탭, 명세 122): 노트에 넣기 · 판 바꿔 보기 · 카드와 같은 일 */
 export function outputBarMenu(o: OutputRow, a: ReturnType<typeof useOutputActions>, view: { /** 머리줄의 이름을 칸으로 바꾼다 (앱에서 만든 작업물만) */ onRename?(): void; /** 그 형식의 보기 (outputLook.tsx): 맨 위에 둔다 */ top?: MoreItem[]; v?: number; onVersion(v?: number): void; onNote(): void }): MoreItem[] {
