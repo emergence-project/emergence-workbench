@@ -28,8 +28,8 @@ export interface Keep {
   id: string; n: number
   /** 연 때의 설정 · 때 · 모양 */
   key: string; write: ChatWrite; mode: ChatMode; at: string; shape: Shape
-  /** 이번 차례: 시작한 때, 고치기 도구로 바꾼 파일, 넘긴 글과 마지막 글 */
-  since: number; touched: string[]; given?: string[]; said?: string
+  /** 이번 차례: 시작한 때, 고치기 도구로 바꾼 파일, 결과를 기다리는 도구 호출, 넘긴 글과 마지막 글 */
+  since: number; touched: string[]; calls?: string[]; given?: string[]; said?: string
   state?: KeepState
   /** 다시 붙은 뒤 앱이 갑자기 꺼진 수 */
   tries?: number

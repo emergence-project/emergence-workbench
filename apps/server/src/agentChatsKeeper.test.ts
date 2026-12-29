@@ -13,12 +13,13 @@ vi.mock('./agentExtras.js', () => ({ userConnectors: () => ({}), skillsPluginDir
 const rules = vi.hoisted(() => ({ more: [] as string[] }))
 vi.mock('./agentSandbox.js', async (real) => ({ ...(await real<typeof import('./agentSandbox.js')>()), readRules: () => ['Read(//no-such)', ...rules.more], sandboxForRun: async () => undefined }))
 
-const { AgentChats } = await import('./agentChats.js')
+// 실제 앱이 쓰는 클래스: 실행기를 감싸는 층(agentHandOver · agentCentralReview)까지 지난다
+const { ProposeCardChats } = await import('./agentProposeCard.js')
 const { claudeAgentRunner } = await import('./agentRunner.js')
 
 describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 대화 (명세 162)', () => {
   let tmp = '', root = '', guide = 'guide 1', on = true, merges = 0
-  const server = fakeModel(), open: InstanceType<typeof AgentChats>[] = []
+  const server = fakeModel(), open: InstanceType<typeof ProposeCardChats>[] = []
   beforeAll(async () => {
     tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kr-'))); root = path.join(tmp, 'k')
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
@@ -34,12 +35,12 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
   /** 앱을 한 번 켠다 */
   const boot = (p: { dir: string; repo: string }) => {
     const mcp = () => { const s = new McpServer({ name: 'app', version: '0' }); s.registerTool('merge', { description: 'x' }, async () => { merges++; return { content: [{ type: 'text', text: 'merged' }] } }); return s }
-    const c = new AgentChats({ dir: p.dir, runner: claudeAgentRunner(mcp), limit: 3, project: () => ({ repo: p.repo, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, guide: () => guide, keeper: { root, on: () => on } })
+    const c = new ProposeCardChats({ dir: p.dir, runner: claudeAgentRunner(mcp), limit: 3, project: () => ({ repo: p.repo, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, guide: () => guide, keeper: { root, on: () => on } })
     open.push(c)
     return c
   }
   type App = ReturnType<typeof boot>
-  const file = (p: { dir: string }, id: string) => JSON.parse(fs.readFileSync(path.join(p.dir, `${id}.json`), 'utf8')) as Chat & { keep?: { id: string; tries?: number }; restarts?: number }
+  const file = (p: { dir: string }, id: string) => JSON.parse(fs.readFileSync(path.join(p.dir, `${id}.json`), 'utf8')) as Chat & { keep?: { id: string; tries?: number }; askMeta?: Record<string, object> }
   const wait = (f: () => unknown) => vi.waitFor(() => { if (!f()) throw new Error('not yet') }, { timeout: 25_000, interval: 50 })
   const has = (f: string) => fs.existsSync(f)
   const card = (c: App, id: string) => c.get(id).items.find((x): x is Extract<ChatItem, { kind: 'ask' }> => x.kind === 'ask' && !x.answer)
@@ -97,6 +98,34 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
     expect(kinds(b, id, 'ask')).toHaveLength(1)
   }, 60_000)
 
+  it('다시 켜진 사이 카드가 묻는 것이 달라졌으면 옛 카드의 답을 쓰지 않고 새 카드로 묻는다 (합칠 PR의 끝 커밋이 바뀐 때와 같은 길)', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'CARD', false), was = card(a, id)!.id
+    crash(a, id)
+    const at = path.join(p.dir, `${id}.json`), f = file(p, id)
+    fs.writeFileSync(at, JSON.stringify({ ...f, askMeta: { [was]: { ...f.askMeta![was], key: 'app_merge:risk:old' } } }))
+    const b = boot(p)
+    b.reattach()
+    await wait(() => card(b, id) && card(b, id)!.id !== was)
+    expect(b.get(id).items.find((x) => x.kind === 'ask' && x.id === was)).toMatchObject({ answer: 'deny', expired: true })
+    expect(() => b.answer(id, was, 'allow')).toThrow()
+    expect(has(path.join(p.repo, 'card.txt'))).toBe(false)
+    b.answer(id, card(b, id)!.id, 'allow')
+    await wait(() => b.get(id).state === 'idle')
+    expect(fs.readFileSync(path.join(p.repo, 'card.txt'), 'utf8')).toBe('x\n')
+  }, 60_000)
+
+  it('다시 붙기 전에 새 말이 오면 옛 에이전트를 끄고 하나만 돈다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'SLOW')
+    await wait(() => a.get(id).state === 'idle')
+    a.stopAll()
+    const old = file(p, id).keep!.id, b = boot(p)
+    b.send(id, { text: 'hello again' })
+    expect(b.reattach()).toBe(0)
+    expect(has(path.join(root, old))).toBe(false)
+    await wait(() => kinds(b, id, 'result').length === 2)
+    expect(kinds(b, id, 'error')).toEqual([])
+  }, 60_000)
+
   it('에이전트를 잃었으면 전처럼 같은 세션을 새로 열어 이어 간다', async () => {
     const p = place(), a = boot(p), id = await start(a, 'SLOW')
     await pause(300)
@@ -115,7 +144,9 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
     const p = place(), a = boot(p), id = await start(a, 'SLOW THINK')
     await pause(300)
     a.stopAll()
-    const old = file(p, id).keep!.id
+    const old = file(p, id).keep!.id, f = file(p, id)
+    // 옛 차례에서 끊겨 끝남이 없는 명령이 기록에 남아 있어도 닫는 것을 막지 않는다
+    fs.writeFileSync(path.join(p.dir, `${id}.json`), JSON.stringify({ ...f, items: [{ kind: 'user', at: '2026-12-01T10:00', text: 'old' }, { kind: 'step', at: '2026-12-01T10:00', tool: 'Bash', summary: 'old', done: false, call: 'toolu_old' }, ...f.items] }))
     rules.more = ['Read(//new-secret/**)']
     const b = boot(p)
     b.reattach()

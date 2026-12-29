@@ -127,7 +127,7 @@ const server = net.createServer((s) => {
       if (!same(m.key)) { s.destroy(); return }
       ok = true
       clearTimeout(late)
-      if (client && client !== s) client.destroy() // 새로 붙은 앱이 맡는다: 앱이 둘 붙어 답이 갈리지 않게
+      if (client && client !== s) { const old = client; say({ taken: true }); old.end(); setTimeout(() => old.destroy(), 1000).unref() } // 새로 붙은 앱이 맡는다: 앱이 둘 붙어 답이 갈리지 않게
       client = s
       left = false
       const from = Math.max(Number(m.from) || 0, acked)

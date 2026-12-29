@@ -59,7 +59,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
   reattach(): number {
     const root = this.deps.keeper?.root
     if (!root) return 0
-    const ids = this.kept.splice(0).filter((id) => this.chats.get(id)?.keep)
+    const ids = this.kept.splice(0).filter((id) => this.chats.get(id)?.keep && !this.sessions.has(id)) // 그사이 새로 연 대화는 옛 에이전트에 붙지 않는다
     sweepKeepers(root, new Set(ids.map((id) => this.chats.get(id)!.keep!.id)))
     for (const id of ids) {
       const c = this.chats.get(id)!, keep = c.keep!
@@ -89,7 +89,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
     if (!again) prompt = this.takeTrustNote(c, prompt)
     this.sessions.set(c.id, session)
     abort.signal.addEventListener('abort', () => this.close(session), { once: true })
-    if (!again) { c.state = 'running'; c.planOk = false; delete c.keep }
+    if (!again) { c.state = 'running'; c.planOk = false; if (c.keep && this.deps.keeper) dropKeeper(this.deps.keeper.root, c.keep.id); delete c.keep }
     c.live = true
     if (!again) this.touch(c)
     let ended: 'idle' | 'stopped' | 'error' = 'idle'
@@ -126,8 +126,8 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
     const running = new Map<string, Extract<ChatItem, { kind: 'step' }>>()
     /** 그 가운데 명령과 결과를 남길 호출 (agentBoxedLog.ts) */
     const logged = new Set<string>()
-    // 다시 붙음: 결과를 기다리던 호출은 단계 줄에서 되찾는다
-    if (again) for (const it of c.items) if (it.kind === 'step' && it.done === false && it.call) running.set(it.call, it)
+    // 다시 붙음: 결과를 기다리던 호출은 단계 줄에서 되찾는다. 앞 차례에서 끊겨 끝남이 없는 줄은 이 에이전트의 것이 아니다
+    for (const it of c.items) if (it.kind === 'step' && it.call && again?.calls?.includes(it.call)) running.set(it.call, it)
     /** 벽이 달라진 대화 (renew): 도는 명령과 계산이 끝나면 닫는다. 쉬는 대화도 같다 */
     const renewIfQuiet = () => {
       // 허락을 기다리는 명령은 아직 돌지 않는다
@@ -218,11 +218,21 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
         }
         ctx.mergeRisk = () => risk; ctx.prClose = () => closing
         const v = judge(ctx, tool, input)
-        const shown = this.shownCard(c, from?.call) // 다시 붙기 전에 이 호출로 띄운 카드 (명세 162)
+        const match = matchOf(tool, input)
+        let shown = this.shownCard(c, from?.call) // 다시 붙기 전에 이 호출로 띄운 카드 (명세 162)
+        // 그 카드가 보인 것과 지금 묻는 것이 다르면(합칠 PR의 끝 커밋이 바뀜 등) 옛 카드의 답을 쓰지 않는다: 닫고 새 카드로 묻는다
+        if (shown && v.kind === 'ask') {
+          const was = c.askMeta?.[shown.id]
+          if (was?.match !== match || was.key !== v.key) {
+            shown.answer = 'deny'; shown.expired = true
+            if (was) { const { [shown.id]: _, ...rest } = c.askMeta ?? {}; c.askMeta = rest }
+            shown = undefined
+          }
+        }
         const risky = v.kind === 'ask' && v.key.startsWith(RISK_KEY), closes = v.kind === 'ask' && v.key.startsWith(PR_CLOSE_KEY)
         // 새 카드를 띄우면 앞 카드의 허락은 버린다: 이 카드에서 거절하면 허락이 남지 않는다. 다시 켜기 전의 허락도 이 호출에는 쓰지 않고 버린다 (12/1 독립 검토)
         if (risky) { delete c.riskOk; delete c.noCard }
-        if ((risky || closes) && c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed
+        if ((risky || closes) && c.preAllowed?.match === match) delete c.preAllowed
         if (shown && v.kind !== 'ask') { shown.answer = v.kind; shown.expired = true; this.runAfterAnswer(c); this.touch(c) } // 새 버전의 판정은 묻지 않는다
         if (v.kind === 'allow') {
           if (risk) { c.riskOk = risk.head; c.noCard = true } if (v.claim) { claim(v.claim, holds(tool)); edited(tool, input, v.claim) } else noteConcept(c, tool, input)
@@ -243,7 +253,6 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
         // 허락한 뒤 에이전트에게 건넬 말은 물을 때의 보호 목록으로 정한다
         const told = protectedNote(ctx, v.key), toldKept = protectedNote(ctx, v.key, true)
         const noteOf = (kept: boolean) => [(kept ? toldKept : told).note, v.note].filter(Boolean).join('\n') // 다른 대화와 겹친 파일이면 그 말도 (명세 134)
-        const match = matchOf(tool, input)
         if (!heavy && !weight.unread && keeps && c.alwaysKeys?.some((a) => a.key === v.key)) {
           ran('always')
           // 다시 켠 뒤 답한 허락은 카드가 끝난 자리에서 알리지 못했다: 그 열쇠로 처음 통과하는 호출에, 내용이나 차례가 달라도 한 번 알린다
@@ -345,7 +354,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
       const guide = app ? guideOf(c.feedback ? 'feedback' : 'app') : guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : c.rid === LIBRARY_RID ? 'library' : 'project', p.repo)
       const box = this.deps.keeper
       // 지킴이 (명세 162): Claude 대화만. 스위치를 꺼도 이미 도는 것에는 붙고, 차례를 마치면 닫는다
-      const keeper: RunInput['keeper'] = box && (again || (box.on() && this.runnerFor(c) === this.deps.runner)) ? {
+      const keeper: RunInput['keeper'] = box && (again || (box.on() && !this.otherRunner(c.agent))) ? {
         root: box.root, guide: JSON.stringify(guide),
         ...(again && { attach: { id: again.id, from: again.n, jobs: (c.jobs ?? []).filter((j) => j.state === 'running'), ...(again.state && { state: again.state }) } }),
         opened: (k, shape, state) => {
@@ -353,12 +362,12 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
           if (!again) c.keep = { id: k.id, n: 0, key: session.key, write: opened.write, mode: opened.mode, at: now(), shape, since, touched: [] }
           session.keeper = {
             leave: () => { session.left = true; if (c.keep) delete c.keep.tries; this.write(c); k.detach(!!box.quits?.()) },
-            now: () => ({ since, touched: [...touched], state: state(), ...(session.given && { given: session.given }), ...(session.said && { said: session.said }) }),
+            now: () => ({ since, touched: [...touched], calls: [...running.keys()], state: state(), ...(session.given && { given: session.given }), ...(session.said && { said: session.said }) }),
             ack: (n) => k.ack(n), rest: () => k.restBase(),
           }
           this.write(c)
           if (!again) return
-          setTimeout(() => { if (c.keep === again) delete again.tries }, KEEP_STEADY_MS).unref()
+          setTimeout(() => { if (c.keep === again && !session.left) { delete again.tries; this.write(c) } }, KEEP_STEADY_MS).unref()
           const change = changeOf(again.shape, shape, Date.parse(again.at))
           if (change === 'now') { session.renew = renewIfQuiet; renewIfQuiet() } else if (change || !box.on()) session.stale = true
           if (!abort.signal.aborted && !LIVE.has(c.state)) this.idleLater(c, session, session.stale && this.settled(c) ? STALE_MS : undefined)
@@ -397,7 +406,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
         session.last = Date.now()
         // 이 사건과 함께 적히게 먼저 옮긴다. 차례 끝은 아래에서 다 기다린 뒤에: 그 전에 꺼지면 다시 받아야 차례가 끝난다
         if (e.n !== undefined && c.keep && e.type !== 'result') c.keep.n = e.n
-        if (e.type === 'session') { this.sessionOpened(c, e, sandboxed && sandboxUp); continue }
+        if (e.type === 'session') { this.sessionOpened(c, e, sandboxed && sandboxUp); if (!again) session.keeper?.rest(); continue }
         if (e.type === 'mark') { c.lastMark = e.uuid; continue }
         if (e.type === 'notice') { this.push(c, { kind: 'notice', at: now(), text: e.text.slice(0, MAX_TEXT), ...(e.warn && { warn: true }) }); continue } // 답변도 차례도 아니다: 쉬는 대화를 도는 중으로 바꾸지 않는다
         // 도구 결과: 차례를 새로 열지 않는다 (차례가 끝난 뒤 오는 뒤의 결과도). 끊긴 뒤 다시 켜지면 done이 없는 명령만 「결과 모름」이다
@@ -518,7 +527,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
 
   /** 에이전트를 잃었거나 닫은 도는 대화를 앱이 다시 켜졌을 때처럼 같은 세션으로 새로 연다. 읽히지 않은 지시는 「다음에 보냄」으로 */
   private reopen(c: Stored, session: Session): void {
-    const left = [...(session.unread?.() ?? c.keep?.state?.sent.map((x) => x.turn) ?? []), ...session.inbox.drain()].filter((x) => x.prompt)
+    const left = [...(session.unread?.() ?? (c.keep?.state?.stamped ? c.keep.state.sent.map((x) => x.turn) : [])), ...session.inbox.drain()].filter((x) => x.prompt)
     this.close(session)
     this.aborts.delete(c.id); this.sessions.delete(c.id)
     this.undraft(c)

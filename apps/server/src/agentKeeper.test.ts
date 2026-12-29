@@ -70,6 +70,15 @@ describe.skipIf(process.platform === 'win32')('지킴이 (명세 162)', () => {
     await wait(() => fs.statSync(path.join(dir, 'out.jsonl')).size === 0)
   })
 
+  it('다른 앱이 맡으면 앞의 앱은 떨어지기만 하고 에이전트를 끄지 않는다', async () => {
+    const a = await open(), one = hear(a)
+    const b = await attachKeeper(root, a.id, 0), two = hear(b)
+    await wait(() => one.ends.length === 1)
+    say(b, [{ still: 1 }])
+    await wait(() => two.got.some((x) => x.m.still))
+    expect(alive(b.hello.pid)).toBe(true)
+  })
+
   it('답이 없는 요청만 기억한다 (Claude의 물음과 ACP의 요청)', async () => {
     const a = await open(), h = hear(a)
     say(a, [{ type: 'control_request', request_id: 'x' }, { type: 'control_request', request_id: 'y' }, { type: 'control_request', request_id: 'z' }, { type: 'control_cancel_request', request_id: 'z' }, { jsonrpc: '2.0', id: 0, method: 'session/request_permission' }, { jsonrpc: '2.0', id: 1, method: 'fs/read' }, { jsonrpc: '2.0', method: 'session/update' }])

@@ -29,7 +29,7 @@ export interface AgentCommand { command: string; args: string[]; cwd?: string | 
 /** 붙었을 때 지킴이가 알리는 것. last = 에이전트가 낸 마지막 줄, sent = 앞의 앱이 받은 마지막 줄, open = 답이 없는 요청, took = 에이전트에 이미 간 지시의 uuid */
 export interface Hello { v: number; pid?: number; last: number; sent: number; open: { n: number; l: string }[]; took: string[]; tail: string; exit?: Exit }
 export interface Exit { code: number | null; signal: NodeJS.Signals | null }
-type Said = { hello?: Hello; n?: number; l?: string; err?: string; exit?: Exit }
+type Said = { taken?: true; hello?: Hello; n?: number; l?: string; err?: string; exit?: Exit }
 
 /** 받는 쪽. 붙은 뒤에 정한다: 그 전에 온 것은 모아 두었다 준다 */
 export interface Listener { line(n: number, line: string): void; exit(x: Exit): void }
@@ -56,6 +56,7 @@ export class Keeper {
 
   /** 지킴이가 보낸 말 (connect가 부른다) */
   take(m: Said): void {
+    if (m.taken) { this.left = true; m = { exit: { code: null, signal: 'SIGTERM' } } } // 다른 앱이 이 에이전트를 맡았다: 여기서는 끝났고, 에이전트는 건드리지 않는다
     if (m.err !== undefined) { this.tail = (this.tail + m.err).slice(-8192); return }
     if (!this.on) { this.waiting.push(m); return }
     if (m.l !== undefined && m.n !== undefined) this.on.line(m.n, m.l)
@@ -150,13 +151,17 @@ function reap(dir: string): void {
   try { at = JSON.parse(fs.readFileSync(path.join(dir, 'keeper.json'), 'utf8')) as typeof at } catch { /* 뜨다 만 것 */ }
   const hit = (pid: number) => { try { process.kill(pid, 'SIGKILL') } catch { /* 이미 끝남 */ } }
   // 지킴이의 명령에는 keeper.mjs가 있다
-  if (at.keeper && ps(['-o', 'args=', '-p', String(at.keeper)]).includes('keeper.mjs')) hit(at.keeper)
+  const keeper = at.keeper && ps(['-o', 'args=', '-p', String(at.keeper)]).includes('keeper.mjs') ? at.keeper : undefined
+  const all: number[] = []
   if (at.agent && at.born && ps(['-o', 'lstart=', '-p', String(at.agent)]).trim() === at.born) {
-    const kids = new Map<number, number[]>(), all = [at.agent]
+    const kids = new Map<number, number[]>()
+    all.push(at.agent)
     for (const r of ps(['-axo', 'pid=,ppid=']).split('\n')) { const [p, q] = r.trim().split(/\s+/).map(Number); if (p && q !== undefined) kids.set(q, [...(kids.get(q) ?? []), p]) }
     for (let i = 0; i < all.length; i++) all.push(...(kids.get(all[i]!) ?? []))
-    all.forEach(hit)
   }
+  // 아래의 프로세스를 다 찾은 뒤에 끈다: 지킴이가 먼저 꺼지면 에이전트가 끝나며 아래의 것이 떨어져 나간다
+  if (keeper) hit(keeper)
+  all.forEach(hit)
   fs.rmSync(dir, { recursive: true, force: true })
 }
 
