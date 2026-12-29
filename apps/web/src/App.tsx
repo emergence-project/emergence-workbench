@@ -336,6 +336,8 @@ export function App() {
             dragProps={railDragProps} dropProps={railDropProps} onOpen={(id) => go({ page: 'overview', rid: id })} onRegister={() => setDialog('register')} />}
           <span className="rail-hr" />
           {GLOBAL_PAGES.filter((g) => g.rail === 'top').map(railPage)}
+          <span className="rail-hr" />
+          {GLOBAL_PAGES.filter((g) => g.rail === 'more').map(railPage)}
           <span className="sp" />
           <AppUpdateRail />
           {GLOBAL_PAGES.filter((g) => g.rail === 'bottom').map(railPage)}
