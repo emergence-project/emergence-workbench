@@ -81,7 +81,8 @@ await caseOf('doc-edit-kept-until-saved', async (page, sent) => {
   await page.locator(ui('글 저장')).click()
   await page.locator(ui('고치기')).waitFor()
   assert.equal(sent.length, 1)
-  assert.equal(sent[0]?.op, 'save'); assert(sent[0]?.body.includes('쓰다 만 줄'))
+  const [saved] = sent
+  assert.equal(saved?.op, 'save'); assert(saved?.body.includes('쓰다 만 줄'))
   // 저장하면 글 위와 문서 홈에서 모두 사라진다
   assert.equal(await page.locator(ui('고치다 만 글')).count(), 0)
   await open(page, '#/docs'); await page.locator('.h-title').first().waitFor()
