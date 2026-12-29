@@ -2,6 +2,7 @@
 import { NOTES_READ_ONLY } from './agentNoteTools.js'
 import { ASKED_BRIEF } from './agentAskedTools.js'
 import { FEEDBACK_INSTRUCTION } from './mcpChats.js'
+import { PROJECT_PROPOSALS_BRIEF } from './mcpProjectProposals.js'
 import { installedPlugins, type ServerPlugin } from './plugins/index.js'
 import { PROOFREAD_INSTRUCTION } from './mcpRuleDocs.js'
 
@@ -65,6 +66,8 @@ interface InstructionOpts {
   notesOff?: boolean
   conceptsOff?: boolean
   studyOff?: boolean
+  /** 에이전트의 제안을 켠 프로젝트의 대화 (명세 164) */
+  proposals?: boolean
   asked?: boolean
   confirms?: boolean
   library?: boolean
@@ -77,7 +80,7 @@ interface InstructionOpts {
   /** 앱 고치기 대화: 앱 문서를 카드로 제안한다 */
   appDocs?: boolean
 }
-export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, chat, inApp, notesOff, conceptsOff, studyOff, asked, confirms, library, debate, taskChat, moves, appDocs }: InstructionOpts = {}): string => (asked ? [ASKED_BRIEF] : [
+export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, chat, inApp, notesOff, conceptsOff, studyOff, asked, confirms, library, debate, taskChat, moves, appDocs, proposals }: InstructionOpts = {}): string => (asked ? [ASKED_BRIEF] : [
   'Read projects, notes, records (and answer questions), delegated tasks and concept notes of Emergence Workbench through its app server.',
   inApp
     ? 'Start: your standing guidance is already in your instructions. overview (every active project: the user\'s turn and your turn) → project_status for the project you work on (a short summary; fetch one section by name when needed) → changes_since for what changed since you last looked (other sessions, the other computer, the user). rules gives the safety rules, a longer rule (part) or another project\'s rules (project).'
@@ -95,6 +98,7 @@ export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, cha
   'When you finish a piece of work: journal_add with one or two sentences on what you did and the files you touched.',
   ...(confirms ? [library ? LIBRARY_PUSH_BRIEF : CONFIRM_BRIEF] : []), // 명세 95
   ...(confirms && !library && !debate ? [GUIDE_BRIEF] : []), ...(appDocs ? [DOC_BRIEF] : []), // 명세 126
+  ...(proposals && taskChat ? [PROJECT_PROPOSALS_BRIEF] : []),
   ...(outside ? [FEEDBACK_INSTRUCTION] : []), ...plugins.flatMap((p) => (p.mcp && (chat || !p.mcp.perChat) ? [p.mcp.instructions] : [])),
   'Find a note: note_list (status filter). Agent edits waiting for the user: edit_review_list.',
   'The user\'s turn (notes to review, task results to judge, agent edits) is for the user; never act on it for them.',

@@ -19,12 +19,17 @@ const taken = (wb: Workbench, id: string): boolean => [path.join(wb.root, 'tasks
  * 낱말이 없으면(한국어 제목) task-<제목의 짧은 해시> (12/2 피드백: 모두 <날짜>-task로 정해져 파일 이름만으로 구분하지 못했다). 이미 쓴 이름이면(taken) -2, -3 …
  */
 export function taskIdFor(wb: Workbench, title: string, date = localDate(), slug?: string): string {
+  return datedId(title, date, slug, 'task', (id) => taken(wb, id))
+}
+
+/** 날짜와 영어 낱말로 짓는 파일 이름 (작업과 프로젝트 제안이 함께 쓴다). kind = 낱말이 없을 때의 머리 */
+export function datedId(title: string, date: string, slug: string | undefined, kind: string, used: (id: string) => boolean): string {
   const wordsOf = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\x00-\x7f]/g, ' ').match(/[a-z0-9]+/g) ?? []
   const given = slug ? wordsOf(slug) : []
   const words = given.length ? given : wordsOf(title)
-  const name = words.slice(0, 5).join('-').slice(0, 50).replace(/-+$/, '') || `task-${hashOf(title).slice(0, 6)}`
+  const name = words.slice(0, 5).join('-').slice(0, 50).replace(/-+$/, '') || `${kind}-${hashOf(title).slice(0, 6)}`
   const base = `${date}-${name}`
   let id = base
-  for (let n = 2; taken(wb, id); n++) id = `${base}-${n}`
+  for (let n = 2; used(id); n++) id = `${base}-${n}`
   return id
 }

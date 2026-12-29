@@ -2,10 +2,12 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { AskedChats } from '../agentAsked.js'
 import { buildApp } from '../app.js'
 import { hashOf } from '../fsutil.js'
 import { allManuscripts } from '../manuscript.js'
+import { quietRunner } from '../testkit.js'
 import { withRepoLock } from '../repoLock.js'
 import { Workbench } from '../workbench.js'
 import { WRITES } from './agentFileCommits.js'
@@ -27,7 +29,7 @@ async function setup(name: string, research = '') {
   write(mac, NOTE, '# Note\n\nMine.\n'); write(mac, 'workbench/topics/t/n/note.yaml', 'name: Note\n'); write(mac, 'workbench/topics/t/topic.yaml', 'title: T\n')
   write(mac, 'paper/main.tex', '\\documentclass{article}\n\\newcommand{\\AA}{a}\n\\begin{document}\n\\input{sec}\nText \\cite{k}\n\\end{document}\n')
   write(mac, 'paper/sec.tex', 'Section\n'); write(mac, 'paper/refs.bib', '@article{k, title={K}}\n')
-  const app = buildApp({ configDir: path.join(tmp, `${name}-config`) })
+  const app = buildApp({ configDir: path.join(tmp, `${name}-config`), agentRunner: quietRunner })
   // 다른 사람 · 다른 프로그램이 요청이 도는 사이 파일을 바꾼다
   let meanwhile = () => {}
   app.addHook('preHandler', async (req) => { if (req.headers['x-rw-agent']) meanwhile() })
@@ -79,6 +81,15 @@ describe('에이전트 요청이 쓴 파일만 커밋한다', () => {
       await call('POST /api/researches/:rid/task-runs', '/task-runs', { taskId: report.taskId, requestId: 'r1', cmd: 'echo 1', result: '1' }, ['^A .*runs\\.jsonl$'])
       await call('POST /api/researches/:rid/task-runs', '/task-runs', { taskId: report.taskId, requestId: 'r2', cmd: 'echo 2', result: '2' }, ['^M .*runs\\.jsonl$'])
       await call('POST /api/researches/:rid/task-runs', '/task-runs', { chat: 'c2', title: 'Other', requestId: 'r3', cmd: 'echo 3', result: '3' }, ['^A .*\\.md$', '^A .*runs\\.jsonl$'])
+
+      // 프로젝트 제안과 거르기 (명세 164): 앱 안 대화만 쓴다
+      expect((await s.app.inject({ method: 'PUT', url: '/api/settings/agents', payload: { proposals: { [s.id]: true } } })).statusCode).toBe(200)
+      const chatId = async () => (await s.app.inject({ method: 'POST', url: '/api/agent-chats', payload: { rid: s.id, text: 'hi' } })).json().chat.id as string
+      const writer = await chatId(), screener = await chatId()
+      const { proposal } = await call('POST /api/researches/:rid/proposals', '/proposals', { what: 'Check it', evidence: [{ kind: 'file', ref: 'paper/main.tex', says: 'x' }], expect: 'x', firstCheck: 'x', done: 'x', chat: writer }, ['^A workbench/proposals/'])
+      vi.spyOn(AskedChats.prototype, 'askedOf').mockImplementation((id) => (id === screener ? { kind: 'proposals' } : undefined))
+      await call('POST /api/researches/:rid/proposals/screen', '/proposals/screen', { chat: screener, items: [{ id: proposal.id, verdict: 'keep', reasons: ['x'] }] }, ['^M workbench/proposals/'])
+      vi.restoreAllMocks()
 
       // 옛 형식의 보고와 지금 줄
       const yaml = path.join(s.mac, 'workbench/research.yaml')

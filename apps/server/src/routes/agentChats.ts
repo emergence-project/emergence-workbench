@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentChats'
 import { AppDocRetried, AppDocRetry } from '@rw/core/contract/appDocs'
 import { installedPlugins } from '../plugins/index.js'
-import { groupRoomOn, LIBRARY_RID } from '@rw/core'
+import { groupRoomOn, LIBRARY_RID, proposalsOn } from '@rw/core'
 import { appActivity } from '../appActivity.js'
 import { projectContextBrief } from '../projectContext.js'
 import { useProjectContext } from '../agentPrompts.js'
@@ -158,7 +158,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const rids = c ? [c.rid, ...(c.scope.also ?? [])] : []
     const wbs = () => rids.flatMap((r) => { try { return [ctx.taskWbOf(r)] } catch { return [] } })
     const made = madeNote(registry.ui, rids.map((r) => { try { return { id: r, formats: ctx.taskWbOf(r).readResearch().outputFormats } } catch { return { id: r } } }))
-    return { library: c?.rid === LIBRARY_RID, made, ...(ctx.agentChats?.noteToolsOff(id) ?? { notesOff: true }),...(!debating(id) && keptTools(id, () => fieldTools(wbs(), registry.libraryPath))) }
+    return { library: c?.rid === LIBRARY_RID, made, proposals: !!c && c.rid !== LIBRARY_RID && proposalsOn(registry.agents, c.rid), ...(ctx.agentChats?.noteToolsOff(id) ?? { notesOff: true }),...(!debating(id) && keptTools(id, () => fieldTools(wbs(), registry.libraryPath))) }
   }
   const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, otherApp: otherApp(appChat), central, chat, debate: debating(chat), naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), commits: !!chat && !!ctx.agentChats?.commits(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), ...(!appChat && !central && chat && researchTools(chat)), screen: screening(appChat), ...(!appChat && (central || chat) && { forms: () => myFormsText(registry.configDir) }), guided: guidedChat(appChat ?? chat, central),
     wroteRecord: (rid, target, entry) => { const id = chat ?? appChat; if (id) ctx.agentChats?.noteWrote(id, wroteOf(rid, target, entry)) } })

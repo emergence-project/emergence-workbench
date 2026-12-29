@@ -23,7 +23,7 @@ export function chatKindName(c: Pick<Chat, 'rid' | 'screen' | 'feedback' | 'aske
   if (c.rid === DEBATE_RID) return t('토론', 'Debate')
   if (c.screen) return t('피드백 검수', 'Feedback screening')
   if (c.feedback) return t('피드백 처리', 'Feedback handling')
-  if (c.asked) return { 'run-check': t('독립 검산', 'Independent check'), review: t('증명 검토', 'Proof review'), meaning: t('뜻 점검', 'Meaning check') }[c.asked.kind]
+  if (c.asked) return { 'run-check': t('독립 검산', 'Independent check'), review: t('증명 검토', 'Proof review'), meaning: t('뜻 점검', 'Meaning check'), proposals: t('제안 검수', 'Proposal screening') }[c.asked.kind]
   if (c.main) return t('프로젝트의 주 대화', 'Main conversation of the project')
   return c.rid === APP_RID ? t('앱 수정 대화', 'App-fixing conversation') : c.rid === LIBRARY_RID ? t('지식 대화', 'Knowledge conversation') : t('프로젝트 대화', 'Project conversation')
 }

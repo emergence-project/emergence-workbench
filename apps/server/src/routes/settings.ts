@@ -131,7 +131,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       // 대화 종류별 값은 서버의 것만 (옛 서버라 칸이 없으면 그 서버의 에이전트 값에서 옮긴 값: 이 맥 값을 서버 값처럼 보이지 않게). 격리도 대화가 도는 서버의 것
       // per · review도 이 맥 값을 바탕으로 깔지 않고 서버의 것만 (서버가 비운 자동 허용에 이 맥 값이 끼지 않게)
       const fresh = normalizeAgentSettings(raw)
-      const theirs = { per: fresh.per, review: fresh.review, ...(fresh.reviewBy && { reviewBy: fresh.reviewBy }), kinds: fresh.kinds, ...(fresh.free && { free: fresh.free }), ...(fresh.start && { start: fresh.start }), ...(fresh.limits && { limits: fresh.limits }) }
+      const theirs = { per: fresh.per, review: fresh.review, ...(fresh.reviewBy && { reviewBy: fresh.reviewBy }), kinds: fresh.kinds, ...(fresh.free && { free: fresh.free }), ...(fresh.start && { start: fresh.start }), ...(fresh.limits && { limits: fresh.limits }), ...(fresh.proposals && { proposals: fresh.proposals }) }
       const isolation = isolationFrom(raw) ?? isolationHere()
       // 앱이 정한 동시 실행 수도 대화가 도는 쪽의 것: 맞춘 맥은 서버의 값 (옛 서버라 없으면 이 맥 값)
       const cap = local.sync === 'on' ? capFrom(raw) ?? capHere() : capHere()
@@ -158,6 +158,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     // 터미널 읽기(12/14)도: 에이전트가 사용자가 끈 터미널 읽기를 스스로 켜지 못하게
     if (req.headers['x-rw-agent'] !== undefined && (body.terminalRead !== undefined || body.terminalOff !== undefined)) throw new WorkbenchError(403, t('터미널 출력 읽기는 사용자가 설정 › 에이전트 › 환경에서 켜고 끕니다. 에이전트 도구로는 바꾸지 못합니다', 'Reading the terminal is turned on or off by the user in Settings › Agents › Environments. An agent tool cannot change it'))
     if (req.headers['x-rw-agent'] !== undefined && body.devReport !== undefined) throw new WorkbenchError(403, t('개발 기간 보고 규칙은 사용자가 설정 › 관리자 · 개발자에서 켜고 끕니다. 에이전트 도구로는 바꾸지 못합니다', 'The development-period report rule is turned on or off by the user in Settings › Admin and developer. An agent tool cannot change it'))
+    if (req.headers['x-rw-agent'] !== undefined && body.proposals !== undefined) throw new WorkbenchError(403, t('에이전트의 제안은 사용자가 프로젝트마다 켜고 끕니다. 에이전트 도구로는 바꾸지 못합니다', 'Agent proposals are turned on or off for each project by the user. An agent tool cannot change this'))
     if (req.headers['x-rw-agent'] !== undefined && body.mergeSeen !== undefined) throw new WorkbenchError(403, t('바뀐 설정의 안내는 사용자가 화면에서 닫습니다. 에이전트 도구로는 닫지 못합니다', 'The notice about changed settings is closed by the user on the screen. An agent tool cannot close it'))
     const cfg = req.headers[DEVICE_KEY_HEADER] !== undefined ? null : remoteServer(opts)
     if (cfg) {

@@ -21,6 +21,9 @@ export const WRITES: Record<string, string> = {
   // 형식 2 (명세 106): 보고와 실행 기록. 새 작업 파일 · 새 runs.jsonl(추적하지 않는 파일)도 에이전트 이름으로 커밋된다
   'POST /api/researches/:rid/task-reports': 'report task',
   'POST /api/researches/:rid/task-runs': 'record run',
+  // 프로젝트 제안과 거르기의 판정 (명세 164)
+  'POST /api/researches/:rid/proposals': 'add proposal',
+  'POST /api/researches/:rid/proposals/screen': 'screen proposals',
   'POST /api/researches/:rid/topics': 'new topic',
   'PATCH /api/researches/:rid/notes/head': 'set note info',
 }
