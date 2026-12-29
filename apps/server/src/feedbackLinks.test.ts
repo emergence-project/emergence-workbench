@@ -34,6 +34,8 @@ describe('피드백과 대화의 연결', () => {
     const ended = (state: string) => feedbackLinks([chat('maker', { pr: pr(12) })], [item('a', { state: '확인 필요', waited_pr: { number: 12, state, at: 'x' } })])
     expect(said(ended('merged'))).toEqual(['a maker maker'])
     expect(ended('closed')).toEqual([])
+    const again = { state: '확인 필요', waited_pr: { number: 12, state: 'merged', at: '2026-12-01T10:00' }, handled_at: '2026-12-01T10:05' }
+    expect(feedbackLinks([chat('maker', { pr: pr(12) })], [item('a', again)])).toEqual([])
   })
 
   it('다시 맡거나 새 PR을 열어 물러난 앞 PR도 본다. 지난 판의 PR과 다른 앱의 PR은 보지 않는다', () => {
@@ -173,6 +175,17 @@ describe('연결로 보관하기', () => {
     await minutes(2)
     expect(chats.get(id).archived).toBe(true)
     expect(merges).toBe(0)
+  })
+
+  it('PR이 앱에 들어왔는지 묻는 사이에 승인이 풀렸으면 보관하지 않는다 (C5)', async () => {
+    const id = await maker()
+    await handled(ONE, chats.get(id).pr!.number)
+    approve(ONE)
+    landed = true
+    ;(chats as unknown as { deps: { inApp: () => Promise<boolean> } }).deps.inApp = async () => { setFeedbackReview(fb, ONE, null); return true }
+    await minutes(12)
+    expect(chats.get(id)).toMatchObject({ shipped: true })
+    expect(chats.get(id).archived).toBeFalsy()
   })
 
   it('피드백과 이어지지 않은 대화는 PR이 앱에 들어오면 전처럼 보관한다 (C6)', async () => {

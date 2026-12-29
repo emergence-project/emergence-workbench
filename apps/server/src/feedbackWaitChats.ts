@@ -102,9 +102,12 @@ export abstract class FeedbackWaitChats extends SharedChats {
     return { pr, ...(owner && { owner }) }
   }
 
-  /** 이 대화가 만든 피드백 가운데 사용자가 아직 승인하지 않은 것이 있나 (명세 155): 있으면 PR이 앱에 들어와도 저절로 보관하지 않는다. 이미 보관했던 대화는 볼 것이 없다 */
+  /** 이 대화가 만든 피드백 가운데 사용자가 아직 승인하지 않은 것이 있나 (명세 155): 있으면 PR이 앱에 들어와도 저절로 보관하지 않는다. 이미 보관했던 대화는 볼 것이 없다.
+   * items = 이번 차례에 읽어 둔 항목. 그것으로 기다리지 않을 때만 새로 읽어, 그 사이 승인이 풀렸는지 한 번 더 본다 */
   protected madeWaits(c: Stored, items: Iterable<FeedbackListItem>): boolean {
-    return !c.closed && !c.archived && makersWaiting([...this.chats.values()], [...items]).has(c.id)
+    if (c.closed || c.archived) return false
+    const waits = (es: FeedbackListItem[]) => makersWaiting([...this.chats.values()], es).has(c.id)
+    return waits([...items]) || waits(listAllFeedback(this.deps.feedback!.dir))
   }
 
   /** 피드백의 관련 대화, 대화의 관련 피드백 (명세 155, feedbackLinks.ts). 보관한 대화와 다른 컴퓨터의 대화도 든다. 최근 피드백부터 */

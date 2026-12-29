@@ -16,9 +16,12 @@ export type LinkedChat = Pick<Stored, 'id' | 'title' | 'scope' | 'updated' | 'fe
 /** 이 대화가 앱 저장소에 낸 PR 모두 (앞선 것까지). 다른 앱을 고치는 대화의 번호는 이 저장소의 번호가 아니다 */
 const prsOf = (c: LinkedChat): number[] => c.scope.app ? [] : [c.pr, c.lastMerged?.pr, ...(c.olderMerged ?? []).map((m) => m.pr)].flatMap((p) => p ? [p.number] : [])
 
-/** 지금 처리가 가리키는 PR: 결과와 기다리는 PR. 기다리던 PR이 합쳐진 뒤에도 새 처리를 적기 전까지는 그 PR이다 (waited_pr, 새 처리를 적으면 사라진다). 지난 판(revised)의 PR은 보지 않는다 */
-const prsIn = (e: Pick<FeedbackListItem, 'status'>): number[] =>
-  [Number(/^#(\d+)$/.exec(e.status?.commit ?? '')?.[1]), e.status?.waits_pr, e.status?.waited_pr?.state === 'merged' ? e.status.waited_pr.number : undefined].filter((n): n is number => !!n)
+/** 지금 처리가 가리키는 PR: 결과와 기다리는 PR. 지난 판(revised)의 PR은 보지 않는다 */
+function prsIn({ status: st }: Pick<FeedbackListItem, 'status'>): number[] {
+  // 기다리던 PR이 합쳐진 뒤에도 새 처리를 적기 전까지는 그 PR이다. 두 컴퓨터의 기록을 합치면 새 처리 옆에 옛 waited_pr이 남을 수 있다 (core feedback-buckets.ts waitOver와 같은 규칙)
+  const over = st?.waited_pr, waited = over?.state === 'merged' && !(st?.handled_at && st.handled_at > over.at) ? over.number : undefined
+  return [Number(/^#(\d+)$/.exec(st?.commit ?? '')?.[1]), st?.waits_pr, waited].filter((n): n is number => !!n)
+}
 
 /** 피드백마다 맡은 대화 먼저, 그다음 만든 대화를 최근 것부터. 한 대화가 둘 다이면 맡음 한 줄 */
 export function feedbackLinks(chats: readonly LinkedChat[], items: readonly Pick<FeedbackListItem, 'key' | 'status'>[]): FeedbackLink[] {
