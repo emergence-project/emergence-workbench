@@ -170,21 +170,21 @@ export function SlideEditor({ rid, o, e, zoom, onNow }: { rid: string; o: Output
 
 const STEP = 2
 /** 막대의 도구: 고른 글(고르지 않았으면 누른 글 전체)의 굵기 · 크기 · 색 */
-export function SlideTools({ now }: { now: SlideNow | null }) {
+export function SlideTools({ now, page }: { now: SlideNow | null; /** 시안: 더할 장이 없다 */ page?: boolean }) {
   const s = now?.style, size = s?.size
   const set = (style: SlideStyle) => now?.set(style)
   const resize = (d: number) => { if (size) set({ size: Math.min(SIZE_MAX, Math.max(SIZE_MIN, size + d))}) }
   const wait = t('먼저 고칠 글을 누르세요', 'Click the text to edit first')
   const add = now?.add
   return <>
-    <div className="pill-group"><MoreMenu align="start" ui="슬라이드 추가" menuUi="슬라이드 추가 항목" disabled={!add} chip={{ label: t('＋ 추가', '＋ Add'), className: 'pill-btn' }}
+    {!page && <div className="pill-group"><MoreMenu align="start" ui="슬라이드 추가" menuUi="슬라이드 추가 항목" disabled={!add} chip={{ label: t('＋ 추가', '＋ Add'), className: 'pill-btn' }}
       tip={add ? t('텍스트 상자나 슬라이드를 더합니다', 'Add a text box or a slide') : t('이 파일에는 앱에서 슬라이드를 더할 수 없습니다. 대화에서 에이전트에게 말하세요', 'The app cannot add slides to this file. Ask an agent in a chat')} items={[
         { label: t('텍스트 상자', 'Text box'), ui: '텍스트 상자 추가', onClick: () => add?.('text') },
         { label: t('새 슬라이드', 'New slide'), ui: '새 슬라이드 추가', onClick: () => add?.('slide') },
         { label: t('이 슬라이드 복제', 'Duplicate this slide'), ui: '슬라이드 복제', divider: true, onClick: () => add?.('copy') },
         { label: t('고른 상자 삭제 (⌫)', 'Delete selected box (⌫)'), ui: '상자 삭제', divider: true, danger: true, disabled: !now?.drop, onClick: () => now?.drop?.() },
         { label: t('이 슬라이드 삭제', 'Delete this slide'), ui: '슬라이드 삭제', danger: true, disabled: now?.one, onClick: () => add?.('remove') },
-      ]} /></div>
+      ]} /></div>}
     <div className="pill-group"><PillButton ui="슬라이드 글 굵게" on={!!s?.bold} disabled={!s} tip={s ? t('굵게 (⌘B)', 'Bold (⌘B)') : wait} onClick={() => set({ bold: !s?.bold })}>{t('굵게', 'Bold')}</PillButton></div>
     <div className="pill-group">
       <PillButton icon ui="슬라이드 글 작게" disabled={!size || size <= SIZE_MIN} tip={t('글자 작게', 'Smaller text')} onClick={() => resize(-STEP)}>{Icon.minus}</PillButton>

@@ -2,12 +2,14 @@
 // - 감싼 쪽은 늘 같다. 앱이 postMessage로 넣은 슬라이드(글마다 번호 data-rw-n, 그 안의 태그마다 data-rw-t를 붙인 사본)를 srcdoc으로 그린다.
 // - 틀은 「몇째 글이 어떤 조각들로 바뀌었나」만 돌려준다. 원본은 앱(web slideEdit.ts)이 고친다.
 // - 슬라이드의 스크립트도 같은 틀에서 돌아 거짓 말을 보낼 수 있다. 그래서 앱은 받은 말을 믿지 않고(번호 · 색 · 크기만 받는다), 저장은 사용자가 막대에서 누를 때만 한다
-import { DOCTYPE, FRAME_HEAD } from './outputFrame.js'
+import { DOCTYPE, FRAME_HEAD, SLIDES_IN } from './outputFrame.js'
 
 /** 지금 보는 장을 앱에 알리고, 앱이 말한 장(hash)에서 연다: 「보기」와 「수정」을 오가도 같은 장이다 */
 const PLACE = String.raw`
 const rwPost = (m) => parent.postMessage({ slides: 1, ...m }, '*')
-const rwSlides = () => { try { return [...document.querySelectorAll(document.querySelector('meta[name="hz:slide-selector"]').content)] } catch { return [] } }
+const rwDeck = ${SLIDES_IN}
+// 장이 없는 쪽(시안)은 쪽 전체가 한 장이다
+const rwSlides = () => { const all = rwDeck(); return all.length || !document.body ? all : [document.body] }
 const rwAt = () => { const all = rwSlides(); for (const e of document.elementsFromPoint(innerWidth / 2, innerHeight / 2)) { const i = all.findIndex((s) => s.contains(e)); if (i >= 0) return i + 1 } return 0 }
 let rwLast = 0
 setInterval(() => { const n = rwAt(); if (n && n !== rwLast) { rwLast = n; rwPost({ at: n }) } }, 400)
@@ -96,10 +98,11 @@ function boxOf(e) {
   if (!s || s === e) return null
   const t = e.closest(TEXT), big = area(s) * 0.9
   let top = null
+  const whole = s === document.body
   for (let b = t && s.contains(t) ? t : e.closest(BOX); b && b !== s && s.contains(b); b = b.parentElement && b.parentElement.closest(BOX)) {
     const c = getComputedStyle(b)
     if ((c.display === 'inline' && !/^(img|svg|video|canvas)$/.test(b.localName)) || area(b) >= big) continue
-    if (c.position === 'absolute' || c.position === 'fixed') return b
+    if (whole || c.position === 'absolute' || c.position === 'fixed') return b
     top = b
   }
   return top
@@ -273,7 +276,7 @@ addEventListener('input', (e) => {
   send(el); tell()
 }, true)
 /** 앱이 장을 더하고 복제할 때 쓰는 것: 장마다 원본의 몇째 상자인지, 자리를 정한 장인지, 폭 */
-const deck = () => rwPost({ deck: rwSlides().map((s) => { const c = getComputedStyle(s); return { b: Number(s.getAttribute('data-rw-b') ?? -1), flow: c.position === 'static', w: Math.round(s.offsetWidth || parseFloat(c.width) || 0) } }) })
+const deck = () => rwPost({ deck: rwDeck().map((s) => { const c = getComputedStyle(s); return { b: Number(s.getAttribute('data-rw-b') ?? -1), flow: c.position === 'static', w: Math.round(s.offsetWidth || parseFloat(c.width) || 0) } }) })
 addEventListener('load', () => {
   deck()
   const n = window.rwEnter, t = Number.isInteger(n) && document.querySelector('[data-rw-n="' + n + '"]')
@@ -328,7 +331,7 @@ css.textContent = 'html,body{all:initial!important;display:block!important;heigh
 const over = { position: 'static', transform: 'none', width: 'auto', height: 'auto', margin: '0', padding: '0', opacity: '1', visibility: 'visible', overflow: 'visible' }
 const put = (e, o) => { for (const [k, v] of Object.entries(o)) e.style.setProperty(k, v, 'important') }
 let slides = []
-try { slides = [...document.querySelectorAll(document.querySelector('meta[name="hz:slide-selector"]').content)].filter((s) => !s.parentElement.closest('[data-rw-s]') && (s.dataset.rwS = '1')) } catch {}
+slides = (${SLIDES_IN})().filter((s) => !s.parentElement.closest('[data-rw-s]') && (s.dataset.rwS = '1'))
 const row = document.createElement('div'), pics = []
 row.id = 'rw-row'
 slides.forEach((s, i) => {
