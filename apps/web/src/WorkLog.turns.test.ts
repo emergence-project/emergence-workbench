@@ -97,4 +97,11 @@ describe('부품으로 조립한 카드의 자리 (명세 176)', () => {
     expect(kinds([user, step, card('a')], true)).toEqual(['user', 'proc', 'screen'])
     expect(kinds([user, step, card('a'), end, user, said, end])).toEqual(['user', 'proc', 'screen', 'result', 'user', 'answer:'])
   })
+  it('답하지 않은 문제가 있는 차례의 생각은 답한 뒤에 보인다', () => {
+    const think = (): ChatItem => ({ kind: 'think', at, text: '정답은 2번' })
+    const quiz = (mine?: string): ChatItem => ({ kind: 'screen', at, id: 'q', rid: 'r', title: 'q', pages: [{ quiz: { q: '왜?', choices: ['가', '나'], answer: '2', ...(mine && { mine }) }, from: ['a.md'] }] })
+    const held = (items: ChatItem[]) => chatLog(items).log.flatMap((e) => (e.kind === 'think' ? [!!e.held] : []))
+    expect(held([user, think(), said, end, user, think(), step, quiz(), think(), said, end, user, think(), said, end])).toEqual([false, true, true, false])
+    expect(held([user, think(), step, quiz('1'), said, end])).toEqual([false])
+  })
 })

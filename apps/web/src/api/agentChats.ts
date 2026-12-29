@@ -4,6 +4,7 @@ import type { AcceptAnswerBody } from '@rw/core/contract/acceptCard'
 import type { ConfirmAnswerBody } from '@rw/core/contract/agentConfirm'
 import type { MovedUndoBody } from '@rw/core/contract/agentMove'
 import type { SettingAnswerBody } from '@rw/core/contract/agentSettingCard'
+import type { ScreenAnswerBody } from '@rw/core/contract/screenCard'
 import type { TaskCardAnswerBody } from '@rw/core/contract/taskCard'
 import type { CloudCardBody, CloudChoices, CloudSend } from '@rw/core/contract/agentCloud'
 export type { CloudCardBody, CloudChoice, CloudKind, CloudSend } from '@rw/core/contract/agentCloud'
@@ -129,6 +130,8 @@ export const agentChatsApi = {
   taskCard: (id: string, body: TaskCardAnswerBody) => req(`${base}/${enc(id)}/task-card`, send('POST', body)).then(one),
   /** 설정 제안 카드에 답한다 (명세 139). changed = 화면이 저장을 마친 뒤(before = 바꾸기 바로 전의 값), opened = 설정 화면을 엶 */
   settingCard: (id: string, card: string, answer: SettingAnswerBody['answer'], before?: SettingAnswerBody['before']) => req(`${base}/${enc(id)}/setting-card`, send('POST', { card, answer, ...(before && { before }) })).then(one),
+  /** 조립한 카드의 문제에 답한다 (명세 176) */
+  screenCard: (id: string, body: ScreenAnswerBody) => req(`${base}/${enc(id)}/screen-card`, send('POST', body)).then(one),
   /** 에이전트가 옮긴 노트를 되돌린다 (12/28). skipped = 그사이 바뀌어 그대로 둔 노트 */
   undoMoved: (id: string, line: string) => req(`${base}/${enc(id)}/moved-undo`, send('POST', { line } satisfies MovedUndoBody)).then((r) => json<{ chat: Chat; skipped: string[] }>(r)),
   /** 도는 동안 보내 기다리는 지시 하나 빼기 */
