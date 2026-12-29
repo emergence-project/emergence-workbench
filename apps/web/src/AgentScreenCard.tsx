@@ -95,7 +95,7 @@ export function ScreenCard({ chat, it }: { chat: string; it: Item }) {
       <CardTitle>{it.title}</CardTitle>
       <span className="scr-act">
         {count > 1 && <CardPager at={at} count={count} onMove={move} prev={t('앞 장', 'Previous page')} next={t('다음 장', 'Next page')} />}
-        <IconButton sm data-ui="조립한 카드 크게 보기" data-tip={t('크게 보기', 'Enlarge')} aria-label={t('크게 보기', 'Enlarge')} onClick={() => (inside ? inside.show(pictures(), at) : setBig(true))}>{Icon.enlarge}</IconButton>
+        <IconButton sm data-ui="조립한 카드 크게 보기" data-tip={t('크게 보기', 'Enlarge')} aria-label={t('크게 보기', 'Enlarge')} onClick={() => (inside ? inside.show(pictures(), at) : setBig(true))}>{Icon.maximize}</IconButton>
       </span>
     </>}><Page key={at} chat={chat} it={it} at={at} page={page} /></Card>
     {big && <PictureChat chat={chat} pictures={pictures()} start={at} onClose={() => setBig(false)} />}
