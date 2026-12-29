@@ -109,7 +109,7 @@ describe('concept and project notes have the same tools (spec 70 ④)', () => {
     const part = fn(MANUSCRIPT, 'partMenu')
     expect(part).toContain('reloadMenuItem(reload)')
     expect(part).toContain('...(docMenu ?? [])')
-    expect(fn(MANUSCRIPT, 'MarkdownPartTab')).toMatch(/docMenu: row\?\.file === file \? docMenu/)
+    expect(fn(MANUSCRIPT, 'MarkdownPartTab')).toMatch(/docMenu: row\?\.file === file \? tools\.menu/)
     expect(minus(uiNames(part), [...MENU_ONLY_PROJECT, ...MENU_TEX_FALLBACK])).toEqual([])
   })
 

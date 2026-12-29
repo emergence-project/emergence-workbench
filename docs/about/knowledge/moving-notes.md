@@ -13,7 +13,9 @@ summary:
   ko: 노트의 ⋯에서 「옮기기…」를 누르면 받는 곳을 고르는 창이 열립니다. 창은 고칠 링크 · 함께 옮기는 것 · 끊기는 링크를 먼저 보이고, 옮긴 뒤 알림에서 되돌립니다. 프로젝트 노트의 제목을 바꿀 때도 링크를 함께 고칩니다.
   en: "\"Move…\" in the ⋯ menu of a note opens a dialog to pick a place. It first shows the links it will change, what moves with the note and the links that break; the notice offers Undo. Renaming a project note updates its links too."
 code:
-  - apps/web/src/CanonDialog.tsx
+  - apps/web/src/canon.tsx
+  - apps/web/src/MoveFrame.tsx
+  - apps/web/src/MoveNotes.tsx
   - apps/server/src/canon.ts
   - apps/web/src/MoveNote.tsx
   - apps/web/src/MoveTopic.tsx
@@ -37,7 +39,8 @@ code:
 - 창의 왼쪽에서 받는 곳을 고릅니다. 프로젝트 노트를 옮길 때는 이 프로젝트의 작업과 지식 라이브러리가, 개념노트를 옮길 때는 프로젝트가 먼저 나옵니다. 프로젝트 아래에 주제가, 지식 라이브러리 아래에 분류가 있습니다. 이름으로 찾을 수 있습니다.
   - 작업을 고르면 노트가 그 작업의 「읽을 글」에 놓이고 주제에서 빠집니다(12/29, 명세 156). 작업은 다섯 개까지 보이고, 나머지와 닫은 작업은 이름으로 찾습니다. 작업 노트를 주제로 옮기면 「나온 작업」이 남습니다. 「주제 없음」이나 다른 프로젝트 · 라이브러리로 옮기면 작업에서 떨어집니다. 노트를 작업에 딸리게 하는 것은 사용자만 합니다.
   - 「운영 문서」의 폴더를 고르면 노트가 그 프로젝트의 [운영 문서](#/about/project/rules)가 됩니다(12/29, 명세 158). 창은 없어지는 확인(✓)과 「나온 작업」, 끊기는 링크, 휴지통에 남는 그림을 먼저 보입니다. 이 노트로 가던 링크는 고치지 않습니다. 닫지 않은 기록이 있으면 옮기지 않습니다. 남은 노트 폴더는 휴지통에 15일 둡니다. 이 일은 사용자만 합니다.
-- 정본이 아닌 프로젝트 Markdown 노트의 ⋯에는 「정본으로 옮기기…」도 있습니다(명세 156). 받을 주제를 고르면 옮기면서 「확인함」을 함께 적습니다. 알림에서 되돌립니다. 「옮기기…」로 주제에 옮긴 노트는 확인 전입니다.
+- 정본이 아닌 프로젝트 Markdown 노트를 이 프로젝트의 주제로 옮길 때는 버튼이 둘입니다(명세 156). 「옮기기」는 자리만 바꾸고, 「옮기고 확인함」은 「확인함」을 함께 적어 정본으로 만듭니다. 지금 있는 주제를 고르면 자리는 그대로이고 「확인함으로 표시」만 됩니다.
+- 작업의 「읽을 글」에서 「정본으로 옮기기」를 누르면 같은 창이 이 프로젝트의 주제만 보이고, 버튼은 「옮기고 확인함」 하나입니다. 노트를 여럿 고를 때는 오른쪽 칸에서 옮길 노트를 고릅니다.
 - 창의 오른쪽은 옮기기 전에 바뀌는 것을 보입니다: 링크를 고칠 노트, 함께 옮기는 그림과 기록, 끊기는 링크와 그 까닭.
 - 개념노트를 프로젝트로 옮기면 연구노트가 되고, 프로젝트 노트를 라이브러리로 옮기면 개념노트가 됩니다.
 - 링크의 보이는 글은 그대로이고 가리키는 곳만 바뀝니다. 같은 프로젝트의 노트끼리는 `[[이름]]`으로, 다른 프로젝트나 라이브러리에서 프로젝트 노트로는 앱 주소로 잇습니다.
@@ -90,6 +93,10 @@ code:
 - 에이전트는 사용자가 대화에서 부탁한 노트만 옮기거나 제목을 바꿉니다. 노트를 지우는 도구는 없습니다.
 - 「읽기만」 대화는 노트를 옮기거나 제목을 바꾸지 못합니다. 대화는 고치지 않는 프로젝트에서 노트를 꺼내거나 그곳에 넣지 못합니다.
 ### 결정
+- **노트를 옮기는 창은 「노트 옮기기」 하나다. 정본으로 옮기는 것도 이 창에서 「옮기고 확인함」으로 한다.** (2026-12-29)
+  - 까닭: 두 창 모두 노트를 주제로 옮기고, 다른 점은 확인함을 함께 적는 것뿐이다. 「파일을 옮기는 카드는 이미 만든게 있는데 통일해봐」. 같은 날 정한 「정본은 따로 둔다」(명세 156 Q16)를 바꾼다.
+  - 다시 볼 때: 읽지 않은 노트에 ✓가 붙었다는 말이 나올 때.
+  - 출처: 사용자의 말 12/29 (카드의 「하나로 합치기」)
 - **주제는 노트를 모두 옮길 수 있을 때만 통째로 옮긴다. 작업은 원래 프로젝트에 남긴다(시안 topic-move-a).** (2026-12-29)
   - 까닭: 옮길 수 있는 노트만 옮기면 주제가 두 프로젝트로 갈린다. 작업의 계산 코드는 그 저장소에 있다.
   - 다시 볼 때: 막힌 노트 때문에 주제를 옮기지 못한다는 말이나 작업도 함께 옮기고 싶다는 말이 나올 때.
@@ -113,7 +120,8 @@ code:
 - Pick the place on the left of the dialog. The tasks of this project and the knowledge library come first for a project note, and projects come first for a concept note. Topics are under each project and subjects are under the knowledge library. You can find one by name.
   - Picking a task puts the note in the "Reading" of that task and removes it from its topics (12/29, spec 156). Up to five tasks show; find the rest and closed tasks by name. A task note moved to a topic keeps "From task". Moving it to "No topic", another project or the library takes it out of the task. Only the user puts a note in a task.
   - Picking a folder under "Operating documents" turns the note into an [operating document](#/about/project/rules) of that project (12/29, spec 158). The dialog first shows what is lost (the review ✓ and "From task"), the links that break, and the figures left in the trash. Links to this note are not changed. A note with open records does not move. The rest of the note folder stays in the trash for 15 days. Only the user can do this.
-- The ⋯ menu of a project Markdown note that is not canonical also has "Move to canon…" (spec 156). It moves the note to the topic you pick and marks it as reviewed. The notice offers Undo. A note moved to a topic with "Move…" is not reviewed yet.
+- When a project Markdown note that is not canonical goes to a topic of this project, the dialog has two buttons (spec 156). "Move" changes only the place. "Move and mark reviewed" also marks the note as reviewed, which makes it canonical. Pick the topic the note is already in, and the note stays there and is only marked as reviewed.
+- "Move to canon" in the "Reading" of a task opens the same dialog with only the topics of this project and only the button "Move and mark reviewed". To move several notes, pick them on the right side.
 - The right side shows what changes before the move: the notes whose links change, the figures and records that move with the note, and the links that break, with the reason.
 - A concept note moved to a project becomes a research note. A project note moved to the library becomes a concept note.
 - The shown text of a link stays; only its target changes. Notes of the same project link by `[[name]]`; from another project or the library, a link to a project note uses the app address.
@@ -166,6 +174,10 @@ code:
 - An agent moves or renames only notes that the user asked for in the conversation. There is no tool that deletes a note.
 - A read-only conversation cannot move or rename notes. A conversation cannot take a note out of, or put one into, a project it does not change.
 ### Decisions
+- **"Move note" is the only dialog that moves notes. It also moves a note to the canon, with "Move and mark reviewed".** (2026-12-29)
+  - Why: both dialogs moved a note to a topic, and the only difference was the review mark. "There is already a card for moving files, so make them one." This changes "keep the canon separate" from the same day (spec 156 Q16).
+  - Revisit when: the user says that a note they have not read got a ✓.
+  - Source: the user's words, 12/29 ("Merge into one" on the card)
 - **A topic moves only when all its notes can move. Its tasks stay in the original project (mockup topic-move-a).** (2026-12-29)
   - Why: moving only some of the notes would split the topic between two projects. The code of a task is in that repository.
   - Revisit when: the user says that a blocked note keeps a topic from moving, or wants tasks to move too.

@@ -73,7 +73,10 @@ export interface ListQuery {
 // 12: 이름 key가 기호 · 그리스 문자를 남김(core topicKey, 명세 54), 제안용 느슨한 key(names.loose) (2026-12-11)
 // 13: 노트 id가 라이브러리 안 경로 (하위 폴더 · 한글 · 공백 이름도 노트, 명세 86). 파일 이름 이름(rank 2)은 경로의 마지막 칸 (2026-12-12)
 // 14: 지식 종류(scope) — 지식 화면의 「프로젝트」 탭 (명세 165, 2026-12-29)
-const SCHEMA = 14
+// 15: 공부 노트(study_note) — 지식의 목록 · 지도 · 점검 · 수에서 뺀다 (명세 175, 2026-12-29)
+const SCHEMA = 15
+/** 지식에 보이는 노트: 공부에서 다듬는 노트는 뺀다. 링크 · 이름 · 본문 찾기는 모든 노트를 본다 */
+export const KNOWN = "n.study_note = ''"
 
 export class ConceptIndex {
   readonly db: DatabaseSync // 색인 밖의 읽기 질의(conceptBrief의 같은 이름)도 쓴다
@@ -101,7 +104,7 @@ export class ConceptIndex {
       this.db.exec(`
         CREATE TABLE notes (id TEXT PRIMARY KEY, key TEXT NOT NULL, title TEXT NOT NULL, subject TEXT NOT NULL, aliases TEXT NOT NULL,
           unfinished TEXT NOT NULL, is_unfinished INTEGER NOT NULL, is_empty INTEGER NOT NULL, checked TEXT NOT NULL,
-          locked INTEGER NOT NULL, mtime REAL NOT NULL, size INTEGER NOT NULL, has_source INTEGER NOT NULL, sources INTEGER NOT NULL, subjects TEXT NOT NULL, summary TEXT NOT NULL, scope TEXT NOT NULL);
+          locked INTEGER NOT NULL, mtime REAL NOT NULL, size INTEGER NOT NULL, has_source INTEGER NOT NULL, sources INTEGER NOT NULL, subjects TEXT NOT NULL, summary TEXT NOT NULL, scope TEXT NOT NULL, study_note TEXT NOT NULL);
         CREATE TABLE index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE note_subjects (note TEXT NOT NULL, subject TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(note, subject));
         CREATE INDEX note_subjects_path ON note_subjects(subject, note);
@@ -196,7 +199,7 @@ export class ConceptIndex {
       'DELETE FROM fts WHERE rowid = (SELECT rowid FROM notes WHERE id = ?)',
       'DELETE FROM note_subjects WHERE note = ?', 'DELETE FROM notes WHERE id = ?', 'DELETE FROM note_details WHERE id = ?', 'DELETE FROM names WHERE id = ?', 'DELETE FROM links WHERE src = ?', 'DELETE FROM cites WHERE src = ?',
     ].map((s) => this.db.prepare(s))
-    const insNote = this.db.prepare('INSERT INTO notes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    const insNote = this.db.prepare('INSERT INTO notes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     const insSubject = this.db.prepare('INSERT INTO note_subjects VALUES (?,?,?)')
     const insDetails = this.db.prepare('INSERT INTO note_details VALUES (?,?,?)')
     const insName = this.db.prepare('INSERT INTO names VALUES (?,?,?,?)')
@@ -232,10 +235,10 @@ export class ConceptIndex {
         const checked = checkStateOf(meta, body)
         const cites = new Set([...meta.sources, ...inlineCites(body)])
         const library: LibraryNote = { kind: 'concept', id: c.id, title: meta.title, status: checked === 'ok' ? 'reviewed' : 'draft',
-          empty: unf.includes(EMPTY_NOTE), study: meta.study, mtime: c.mtime, hash: hashOf(raw), format: 'md', unfinished: unf, checked, locked: meta.locked }
+          empty: unf.includes(EMPTY_NOTE), study: meta.study, mtime: c.mtime, hash: hashOf(raw), format: 'md', unfinished: unf, checked, locked: meta.locked, ...(meta.studyNote && { studyNote: meta.studyNote }) }
         const knowledge = parseKnowledgeMarkdown(raw, c.mtime, c.size, fm)
         const { lastInsertRowid } = insNote.run(c.id, key, meta.title, subject, JSON.stringify(meta.aliases), JSON.stringify(unf), unf.length ? 1 : 0,
-          unf.includes(EMPTY_NOTE) ? 1 : 0, checked, meta.locked ? 1 : 0, c.mtime, c.size, hasSource(meta, body) ? 1 : 0, cites.size, JSON.stringify(ids), firstSentence(knowledge.summary), meta.scope ?? '')
+          unf.includes(EMPTY_NOTE) ? 1 : 0, checked, meta.locked ? 1 : 0, c.mtime, c.size, hasSource(meta, body) ? 1 : 0, cites.size, JSON.stringify(ids), firstSentence(knowledge.summary), meta.scope ?? '', meta.studyNote ?? '')
         for (const k of cites) insCite.run(c.id, k)
         ids.forEach((id, position) => insSubject.run(c.id, id, position))
         insDetails.run(c.id, JSON.stringify(library), JSON.stringify(knowledge))
@@ -283,7 +286,7 @@ export class ConceptIndex {
    * 낱말이 있는 줄마다 그 줄이 속한 절 제목. 노트 전체를 읽지 않고 필요한 절로 가게 한다.
    */
   /** hits의 line은 머리말을 뺀 본문의 줄 번호 (concept_read의 body와 같은 기준) */
-  searchBody(query: string, opts: { limit?: number; hitsPerNote?: number } = {}): { id: string; title: string; hits: { line: number; heading: string; text: string }[] }[] {
+  searchBody(query: string, opts: { limit?: number; hitsPerNote?: number } = {}): { id: string; title: string; studyNote?: string; hits: { line: number; heading: string; text: string }[] }[] {
     this.refresh()
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
     if (!words.length) return []
@@ -292,14 +295,14 @@ export class ConceptIndex {
     // 세 글자 이상인 낱말은 전문 색인으로 후보를 줄이고, 모든 낱말은 아래에서 글자로 확인한다
     const long = words.filter((w) => [...w].length >= 3)
     const rows = (long.length
-      ? this.db.prepare('SELECT n.id, n.title, n.aliases, fts.body FROM fts JOIN notes n ON n.rowid = fts.rowid WHERE fts MATCH ? ORDER BY n.title COLLATE NOCASE, n.id')
+      ? this.db.prepare('SELECT n.id, n.title, n.aliases, n.study_note, fts.body FROM fts JOIN notes n ON n.rowid = fts.rowid WHERE fts MATCH ? ORDER BY n.title COLLATE NOCASE, n.id')
         .all(long.map((w) => `"${w.replace(/"/g, '""')}"`).join(' '))
-      : this.db.prepare('SELECT n.id, n.title, n.aliases, fts.body FROM fts JOIN notes n ON n.rowid = fts.rowid ORDER BY n.title COLLATE NOCASE, n.id').all()) as { id: string; title: string; aliases: string; body: string }[]
-    const out: { id: string; title: string; hits: { line: number; heading: string; text: string }[] }[] = []
+      : this.db.prepare('SELECT n.id, n.title, n.aliases, n.study_note, fts.body FROM fts JOIN notes n ON n.rowid = fts.rowid ORDER BY n.title COLLATE NOCASE, n.id').all()) as { id: string; title: string; aliases: string; study_note: string; body: string }[]
+    const out: { id: string; title: string; studyNote?: string; hits: { line: number; heading: string; text: string }[] }[] = []
     for (const r of rows) {
       const hits = bodyHits(`${r.id} ${r.title} ${r.aliases}`, r.body, words, per)
       if (!hits) continue
-      out.push({ id: r.id, title: r.title, hits })
+      out.push({ id: r.id, title: r.title, ...(r.study_note && { studyNote: r.study_note }), hits })
       if (out.length >= limit) break
     }
     return out
@@ -355,6 +358,8 @@ export class ConceptIndex {
       }
     }
     if (qr.issue) conds.push(`(${ISSUE_SQL[qr.issue]})`)
+    // id로 고른 것은 그 노트를 찾는 것이라 거르지 않는다
+    if (qr.ids === undefined) conds.push(KNOWN)
     if (qr.scope) { conds.push('n.scope = ?'); args.push(qr.scope) }
     if (qr.ids !== undefined) { conds.push('n.id IN (SELECT value FROM json_each(?))'); args.push(JSON.stringify(qr.ids)) }
     const filter = qr.filter ?? 'all'
@@ -417,7 +422,7 @@ export class ConceptIndex {
   /** Exact assignments, not descendant counts, for explainable frequent-subject suggestions. */
   subjectFrequencies(): Map<string, number> {
     this.refresh()
-    const rows = this.db.prepare('SELECT subject, count(*) AS count FROM note_subjects GROUP BY subject').all() as { subject: string; count: number }[]
+    const rows = this.db.prepare(`SELECT s.subject, count(*) AS count FROM note_subjects s JOIN notes n ON n.id = s.note WHERE ${KNOWN} GROUP BY s.subject`).all() as { subject: string; count: number }[]
     return new Map(rows.map((r) => [r.subject, r.count]))
   }
 
@@ -461,37 +466,37 @@ export class ConceptIndex {
     const found = new Map<string, Record<string, unknown>>()
     // 기호만 다른 이름(C*-algebra ↔ C-algebra)을 맨 앞에: 링크는 잇지 않고 제안만 한다 (명세 54)
     const loose = looseTopicKey(name)
-    if (loose) for (const r of this.db.prepare('SELECT DISTINCT n.* FROM names m JOIN notes n ON n.id = m.id WHERE m.loose = ? ORDER BY m.rank, n.title COLLATE NOCASE LIMIT ?').all(loose, max) as Record<string, unknown>[]) found.set(r.id as string, r)
+    if (loose) for (const r of this.db.prepare(`SELECT DISTINCT n.* FROM names m JOIN notes n ON n.id = m.id WHERE m.loose = ? AND ${KNOWN} ORDER BY m.rank, n.title COLLATE NOCASE LIMIT ?`).all(loose, max) as Record<string, unknown>[]) found.set(r.id as string, r)
     const long = words.filter((w) => [...w].length >= 3)
     if (long.length) {
       const match = `{title aliases} : (${long.map((w) => `"${w.replace(/"/g, '""')}"`).join(' OR ')})`
-      const rows = this.db.prepare('SELECT n.* FROM fts JOIN notes n ON n.rowid = fts.rowid WHERE fts MATCH ? ORDER BY bm25(fts), n.title COLLATE NOCASE LIMIT ?').all(match, max) as Record<string, unknown>[]
+      const rows = this.db.prepare(`SELECT n.* FROM fts JOIN notes n ON n.rowid = fts.rowid WHERE fts MATCH ? AND ${KNOWN} ORDER BY bm25(fts), n.title COLLATE NOCASE LIMIT ?`).all(match, max) as Record<string, unknown>[]
       for (const r of rows) found.set(r.id as string, r)
     }
     for (const w of words.filter((x) => [...x].length === 2)) {
       if (found.size >= max) break
       const k = topicKey(w)
       if (!k) continue
-      const rows = this.db.prepare('SELECT DISTINCT n.* FROM names m JOIN notes n ON n.id = m.id WHERE m.key LIKE ? ORDER BY n.title COLLATE NOCASE LIMIT ?').all(`%${k}%`, max) as Record<string, unknown>[]
+      const rows = this.db.prepare(`SELECT DISTINCT n.* FROM names m JOIN notes n ON n.id = m.id WHERE m.key LIKE ? AND ${KNOWN} ORDER BY n.title COLLATE NOCASE LIMIT ?`).all(`%${k}%`, max) as Record<string, unknown>[]
       for (const r of rows) if (found.size < max) found.set(r.id as string, r)
     }
     return [...found.values()].map(rowOf)
   }
 
-  /** 노트 수 */
+  /** 노트 수 (공부 노트는 세지 않는다) */
   count(): number {
     this.refresh()
-    return (this.db.prepare('SELECT count(*) AS n FROM notes').get() as { n: number }).n
+    return (this.db.prepare(`SELECT count(*) AS n FROM notes n WHERE ${KNOWN}`).get() as { n: number }).n
   }
 
   /** 최근 고친 노트 limit개 (고친 때가 같으면 제목 순) */
   recent(limit = 8): (ConceptRow & { mtime: number })[] {
     this.refresh()
-    const rows = this.db.prepare('SELECT * FROM notes ORDER BY mtime DESC, title COLLATE NOCASE LIMIT ?').all(Math.max(1, Math.min(limit, 100))) as Record<string, unknown>[]
+    const rows = this.db.prepare(`SELECT * FROM notes n WHERE ${KNOWN} ORDER BY mtime DESC, title COLLATE NOCASE LIMIT ?`).all(Math.max(1, Math.min(limit, 100))) as Record<string, unknown>[]
     return rows.map((r) => ({ ...rowOf(r), mtime: r.mtime as number }))
   }
 
-  /** 이 노트들이 [[링크]]·related로 가리키는 노트 (한 단계, 자기 자신과 이미 든 것은 뺌) */
+  /** 이 노트들이 [[링크]]·related로 가리키는 노트 (한 단계, 자기 자신과 이미 든 것과 공부 노트는 뺌) */
   linkedFrom(ids: string[]): string[] {
     if (!ids.length) return []
     this.refresh()
@@ -499,10 +504,16 @@ export class ConceptIndex {
     const resolve = 'SELECT id FROM names WHERE names.key = l.key ORDER BY rank LIMIT 1'
     const rows = this.db.prepare(`SELECT DISTINCT (${resolve}) AS id FROM links l WHERE l.src IN (${qs})`).all(...ids) as { id: string | null }[]
     const have = new Set(ids)
-    return rows.map((r) => r.id).filter((id): id is string => !!id && !have.has(id)).sort()
+    return [...this.checkStates(rows.map((r) => r.id).filter((id): id is string => !!id && !have.has(id))).keys()].sort()
   }
 
-  /** id마다 확인 상태 (없는 id는 뺀다) */
+  /** 이 공부에서 다듬는 공부 노트 (명세 175) */
+  studyNotes(study: string): ConceptRow[] {
+    this.refresh()
+    return this.db.prepare('SELECT * FROM notes WHERE study_note = ? ORDER BY title COLLATE NOCASE, id').all(study).map(rowOf)
+  }
+
+  /** id마다 확인 상태 (없는 id와 공부 노트는 뺀다) */
   checkStates(ids: string[]): Map<string, ConceptRow['checked']> {
     if (!ids.length) return new Map()
     this.refresh()
@@ -510,7 +521,7 @@ export class ConceptIndex {
     // SQLite 인자 수 한도를 넘지 않게 나눠서
     for (let i = 0; i < ids.length; i += 500) {
       const part = ids.slice(i, i + 500)
-      const rows = this.db.prepare(`SELECT id, checked FROM notes WHERE id IN (${part.map(() => '?').join(',')})`).all(...part) as { id: string; checked: ConceptRow['checked'] }[]
+      const rows = this.db.prepare(`SELECT id, checked FROM notes n WHERE ${KNOWN} AND id IN (${part.map(() => '?').join(',')})`).all(...part) as { id: string; checked: ConceptRow['checked'] }[]
       for (const r of rows) out.set(r.id, r.checked)
     }
     return out
@@ -522,7 +533,7 @@ export class ConceptIndex {
    */
   issues(): Record<ConceptIssue, string[]> {
     this.refresh()
-    const ids = (sql: string) => (this.db.prepare(`SELECT n.id FROM notes n WHERE ${sql} ORDER BY n.title COLLATE NOCASE, n.id`).all() as { id: string }[]).map((r) => r.id)
+    const ids = (sql: string) => (this.db.prepare(`SELECT n.id FROM notes n WHERE ${KNOWN} AND (${sql}) ORDER BY n.title COLLATE NOCASE, n.id`).all() as { id: string }[]).map((r) => r.id)
     return Object.fromEntries(Object.entries(ISSUE_SQL).map(([kind, sql]) => [kind, ids(sql)])) as Record<ConceptIssue, string[]>
   }
 
@@ -550,6 +561,7 @@ function rowOf(r: Record<string, unknown>): ConceptRow {
     checked: r.checked as ConceptRow['checked'],
     locked: r.locked === 1,
     ...(typeof r.summary === 'string' && r.summary && { summary: r.summary }),
+    ...(typeof r.study_note === 'string' && r.study_note && { studyNote: r.study_note }),
   }
 }
 

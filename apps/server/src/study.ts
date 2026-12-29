@@ -107,13 +107,28 @@ export function listStudy(lib: string | undefined, rows?: (ids: string[]) => Con
   return { enabled: true, books: books.sort((a, b) => a.title.localeCompare(b.title)) }
 }
 
-export function readStudy(lib: string | undefined, id: string, rows: (ids: string[]) => ConceptRow[]): StudyBook {
+/** 공부 파일 하나: 있는 것만. root = 라이브러리 */
+export function readStudyFile(lib: string | undefined, id: string): { root: string; file: string; book: RawBook } {
+  const root = needLib(lib), file = fileOf(root, id)
+  if (!fs.existsSync(file)) throw new WorkbenchError(404, t('없는 책 · 강의입니다', 'No such book or lecture'))
+  return { root, file, book: parseStudy(fs.readFileSync(file, 'utf8'), id) }
+}
+/** 공부 파일을 새로 읽어 고친다 (다른 칸은 그대로) */
+export function editStudy(lib: string | undefined, id: string, edit: (b: RawBook) => void): void {
+  const { file, book } = readStudyFile(lib, id)
+  edit(book)
+  writeAtomic(file, dump(book))
+}
+
+export function readStudy(lib: string | undefined, id: string, rows: (ids: string[]) => ConceptRow[], polishing: (id: string) => ConceptRow[] = () => []): StudyBook {
   const file = fileOf(needLib(lib), id)
   if (!fs.existsSync(file)) throw new WorkbenchError(404, t('없는 책 · 강의입니다', 'No such book or lecture'))
   const text = fs.readFileSync(file, 'utf8')
   const b = parseStudy(text, id)
   const all = [...new Set(b.chapters.flatMap((c) => c.concepts.map((x) => x.id)))]
   const found = new Map(rows(all).map((r) => [r.id, r]))
+  // 장의 목록에서 뺀 공부 노트: 지식에도 없으므로 여기서 보이지 않으면 찾을 길이 없다
+  const loose = polishing(id).filter((r) => !all.includes(r.id)).map((r) => ({ id: r.id, title: r.title }))
   const bibFile = path.join(needLib(lib), 'references.bib')
   const bib = b.chapters.some((c) => c.read.some((r) => r.key)) && fs.existsSync(bibFile) ? new Map(parseBib(fs.readFileSync(bibFile, 'utf8')).map((e) => [e.key, e])) : new Map<string, BibEntry>()
   const readRow = (r: RawRead): StudyRead => {
@@ -124,8 +139,9 @@ export function readStudy(lib: string | undefined, id: string, rows: (ids: strin
     id, title: b.title, kind: b.kind, ...(b.subject && { subject: b.subject }), ...(b.source && { source: b.source }), hash: hashOf(text),
     chapters: b.chapters.map((c) => ({ ...c, read: c.read.map(readRow), concepts: c.concepts.map(({ id: cid, done }) => {
       const r = found.get(cid)
-      return { id: cid, title: r?.title ?? planTitle(cid), checked: r?.checked ?? 'none', missing: !r, done, ...(r?.unfinished.includes(EMPTY_NOTE) && { empty: true as const }) }
+      return { id: cid, title: r?.title ?? planTitle(cid), checked: r?.checked ?? 'none', missing: !r, done, ...(r?.unfinished.includes(EMPTY_NOTE) && { empty: true as const }), ...(r?.studyNote && { studying: true as const }) }
     }) })),
+    ...(loose.length && { loose }),
   }
 }
 

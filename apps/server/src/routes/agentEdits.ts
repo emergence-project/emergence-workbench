@@ -26,6 +26,7 @@ import { nameOwner } from '../conceptNames.js'
 import { projectRules } from '../agentRules.js'
 import { writeStatusFor } from '../agentStatus.js'
 import { t } from '../i18n.js'
+import { plannedStudyNote } from '../studyNotes.js'
 import { WorkbenchError } from '../workbench.js'
 import { startOk } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
@@ -409,20 +410,23 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     if (hit) throw new WorkbenchError(409, t(`「${title}」은 이미 개념노트 「${hit.title}」(id ${hit.id})의 이름이라 만들지 않았습니다. 그 노트를 concept_read로 읽고 concept_edit로 고치세요`,
       `Not created: "${title}" is already the name of the concept note "${hit.title}" (id ${hit.id}). Read it with concept_read and change it with concept_edit`))
     // 색인에 없는 파일(대소문자만 다른 이름 · 옛 .tex)과 겹치면 newConceptMdId가 「<제목> 2」를 준다: 에이전트에게는 만들지 않고 알린다
-    const want = conceptIdOfFile(`concepts/${base}.md`)
-    const id = newConceptMdId(lib ?? undefined, title)
+    // 공부의 장에 적어 둔 이름이면 그 id의 공부 노트로 시작한다 (명세 175)
+    const planned = lib ? plannedStudyNote(lib, title) : null
+    const want = planned?.id ?? conceptIdOfFile(`concepts/${base}.md`)
+    const id = planned?.id ?? newConceptMdId(lib ?? undefined, title)
     if (id !== want) throw new WorkbenchError(409, t(`파일 「concepts/${base}」(.md · 옛 .tex, 대소문자만 다른 이름 포함)이 이미 있어 만들지 않았습니다. library_search로 찾아 그 노트를 고치세요`,
       `Not created: the file "concepts/${base}" (.md or old .tex, or a name differing only in case) already exists. Find it with library_search and change that note`))
-    const { writes } = collectWrites(() => createConceptMd(lib ?? undefined, id, { title }))
+    const { writes } = collectWrites(() => createConceptMd(lib ?? undefined, id, { title, ...(planned && { fm: { study_note: planned.study } }) }))
     ctx.conceptIndex()?.invalidate()
-    const changes = keepCreatedConcept(io(), store(), id, { agent: b.agent, chat: b.chat, turn: b.chat ? turnStart(b.chat) : undefined })
+    // 공부 노트의 틀은 작업 노트처럼 검토에 올리지 않는다
+    const changes = planned ? 0 : keepCreatedConcept(io(), store(), id, { agent: b.agent, chat: b.chat, turn: b.chat ? turnStart(b.chat) : undefined })
     const file = noteFile(lib ?? undefined, id)
     const top = opts.agentCommits === false ? null : await repoTopOf(file, lib ?? undefined)
     if (top) void commitAgentWrite(top, writes, b.agent, `new concept ${title}`).catch((e: unknown) => app.log.warn(e, '에이전트 저장 커밋 실패'))
     const target: EditTarget = { kind: 'concept', id }
     if (b.chat) noteMadeBy(registry, target, b.chat)
     await notify(target)
-    return { ok: true, id, hash: readConceptMd(lib ?? undefined, id).hash, changes, key: targetKey(target) }
+    return { ok: true, id, hash: readConceptMd(lib ?? undefined, id).hash, changes, key: targetKey(target), ...(planned && { study: planned.study }) }
   })
 
   /** 제안 목록 (11/16 시안 2절 ②). scope = 프로젝트 id · library(개념노트) · 노트 key */

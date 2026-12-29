@@ -74,6 +74,7 @@ input.st-at-in { color: var(--text-2); }
 .st-adds { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
 .st-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
 .st-chips:empty { display: none; }
+.st-loose { display: flex; flex-direction: column; gap: var(--sp-1); padding: 0 var(--sp-2); }
 input.st-new-note { width: 160px; font-size: var(--fs-xs); }
 
 .st-err { flex: 1; color: var(--danger); font-size: var(--fs-sm); }

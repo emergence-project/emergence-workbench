@@ -1,0 +1,101 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { LIBRARY_RID, topicKey } from '@rw/core'
+import type { DocMovePlaces, DocMoveTo } from '@rw/core/contract/docs'
+import type { ConceptIndex } from './conceptIndex.js'
+import { nameOwner } from './conceptNames.js'
+import { bodyHash, conceptMdExists, createConceptMd, patchFrontmatter, readConceptMd, setReview, type ConceptMd } from './conceptNotes.js'
+import { assertUnlocked } from './docs.js'
+import { changedMeanwhile } from './fileChanges.js'
+import { hashOf } from './fsutil.js'
+import { t } from './i18n.js'
+import { editStudy, listStudy, planTitle, readStudyFile } from './study.js'
+import { readSubjects, validateSubjects } from './subjects.js'
+import { ConflictError, WorkbenchError } from './workbench.js'
+
+/**
+ * 공부 노트 (명세 175): 공부하며 다듬는 개념노트. 파일은 concepts/에 그대로 있고 머리말 study_note(공부의 id)만 다르다.
+ * 지식의 목록 · 지도 · 점검에는 나오지 않고(conceptIndex.ts KNOWN), 사용자가 「옮기기…」로 분류를 고르면 확인한 개념노트가 된다.
+ */
+
+/** 이 노트를 장에 적은 공부와 그 장 (공부마다 처음 나온 장 하나) */
+export function studiesWith(lib: string, id: string): NonNullable<DocMovePlaces['study']> {
+  return listStudy(lib).books.flatMap((b) => {
+    const no = readStudyFile(lib, b.id).book.chapters.findIndex((c) => c.concepts.some((x) => x.id === id)) + 1
+    return no ? [{ id: b.id, title: b.title, kind: b.kind, no }] : []
+  })
+}
+
+/** 장에 적어 두고 아직 만들지 않은 노트 가운데 이 제목인 것. 에이전트가 만들어도(concept_new) 공부 노트로 시작한다 */
+export function plannedStudyNote(lib: string, title: string): { study: string; id: string } | null {
+  const want = topicKey(title)
+  for (const b of listStudy(lib).books) for (const c of readStudyFile(lib, b.id).book.chapters) {
+    const hit = c.concepts.find((x) => (topicKey(planTitle(x.id)) === want || topicKey(x.id) === want) && !conceptMdExists(lib, x.id))
+    if (hit) return { study: b.id, id: hit.id }
+  }
+  return null
+}
+
+/** 장에 적은 id 그대로 공부 노트를 만든다. 같은 이름의 노트가 이미 있으면 만들지 않고 장에 그 노트를 잇는다: 개념 하나에 노트 하나 */
+export function createStudyNote(lib: string | undefined, index: ConceptIndex | null, study: string, concept: string): { id: string; existed?: true } {
+  const { book, root } = readStudyFile(lib, study)
+  if (!book.chapters.some((c) => c.concepts.some((x) => x.id === concept))) throw new ConflictError(t('그새 파일이 바뀌었습니다. 다시 읽고 만들어 주세요', 'The file changed meanwhile. Read it again and create'), '')
+  if (conceptMdExists(root, concept)) return { id: concept, existed: true }
+  const title = planTitle(concept), same = index && nameOwner(index, title)
+  if (same) {
+    editStudy(root, study, (b) => { for (const c of b.chapters) c.concepts = c.concepts.some((x) => x.id === same.id) ? c.concepts.filter((x) => x.id !== concept) : c.concepts.map((x) => (x.id === concept ? { ...x, id: same.id } : x)) })
+    return { id: same.id, existed: true }
+  }
+  // 옛 LaTeX 노트가 있으면 그것을 연다: 옆에 같은 이름의 노트를 또 만들지 않는다
+  if (fs.existsSync(path.join(root, 'concepts', `${concept}.tex`))) return { id: concept, existed: true }
+  return createConceptMd(root, concept, { title, fm: { study_note: study } })
+}
+
+/** 옮기는 창에 더할 것: 지금 다듬는 공부, 돌아갈 수 있는 공부, 창을 연 때의 본문 */
+export function studyPlaces(lib: string, id: string, note: ConceptMd): Partial<DocMovePlaces> & { here?: DocMoveTo } {
+  const at = note.meta.studyNote
+  if (!at && (note.checked !== 'none' || note.meta.locked)) return {}
+  const study = studiesWith(lib, id)
+  if (!at) return study.length ? { study } : {}
+  if (!study.some((s) => s.id === at)) {
+    const book = listStudy(lib).books.find((b) => b.id === at)
+    study.unshift({ id: at, title: book?.title ?? at, kind: book?.kind ?? '책', no: 0 })
+  }
+  return { here: { rid: LIBRARY_RID, group: null, study: at }, study, polishing: { body: bodyHash(note.body), subject: subjectOf(note) } }
+}
+const subjectOf = (note: ConceptMd) => note.meta.subjects.find((s): s is string => typeof s === 'string') ?? null
+
+/**
+ * 공부 노트와 개념노트 사이의 옮기기. 파일의 자리와 id가 그대로라 링크도 그대로다.
+ * - 공부 → 분류: study_note를 빼고 분류와 「확인함」을 적고, 그 공부의 장에서 이 노트의 체크를 켠다.
+ * - 분류 → 공부: 확인하지 않은 노트만. study_note를 적는다.
+ * run의 seen = 창을 연 때 본문의 해시: 읽지 않은 글에 확인함이 붙지 않게 다르면 아무것도 하지 않는다
+ */
+export function studyPlan(lib: string, id: string, note: ConceptMd, to: DocMoveTo): { plan: string; run(seen?: string): { doc: string; title: string } } {
+  const { meta, hash } = note, done = { doc: id, title: meta.title }
+  assertUnlocked({ locked: meta.locked })
+  if (to.study) {
+    const study = to.study
+    if (to.group !== null || to.task) throw new WorkbenchError(400, t('공부와 분류를 함께 고를 수 없습니다', 'Pick a study or a subject, not both'))
+    if (meta.studyNote === study) throw new WorkbenchError(409, t('이미 이 자리에 있습니다', 'The note is already here'))
+    if (note.checked !== 'none') throw new WorkbenchError(409, t('확인한 개념노트는 공부 노트로 돌리지 않습니다', 'A reviewed concept note does not go back to a study note'))
+    if (!studiesWith(lib, id).some((s) => s.id === study)) throw new WorkbenchError(409, t('이 노트를 장에 적은 공부가 아닙니다', 'No chapter of this study lists the note'))
+    return { plan: `${hash}:study:${study}`, run: () => { patchFrontmatter(lib, id, hash, (doc, body) => { doc.set('study_note', study); setReview(doc, 'none', body) }); return done } }
+  }
+  const from = meta.studyNote ?? '', old = meta.subjects.filter((x): x is string => typeof x === 'string'), tree = readSubjects(lib).enabled
+  const subjects = to.group === null ? [] : validateSubjects(lib, to.group === old[0] ? old : [to.group, ...old.slice(1).filter((x) => x !== to.group)])
+  const file = listStudy(lib).books.some((b) => b.id === from) ? readStudyFile(lib, from).file : null
+  return { plan: `${hash}:${from}:${file ? hashOf(fs.readFileSync(file, 'utf8')) : ''}:${to.group ?? ''}`, run: (seen) => {
+    if (seen !== bodyHash(note.body)) throw changedMeanwhile()
+    patchFrontmatter(lib, id, hash, (doc, body) => { doc.delete('study_note'); if (tree) doc.set('subjects', doc.createNode(subjects)); setReview(doc, 'ok', body) })
+    if (file) editStudy(lib, from, (b) => { for (const c of b.chapters) for (const x of c.concepts) if (x.id === id) x.done = true })
+    return done
+  } }
+}
+
+/** 공부 노트를 옮기는 것과 공부 노트로 돌리는 것은 사용자만 한다: 옮기면 「확인함」이 붙는다 */
+export function assertStudyMoveByUser(lib: string | undefined, rid: string, doc: string, to: DocMoveTo): void {
+  if (to.study || (rid === LIBRARY_RID && conceptMdExists(lib, doc) && readConceptMd(lib, doc).meta.studyNote)) {
+    throw new WorkbenchError(403, t('공부 노트는 사용자만 「옮기기…」에서 옮깁니다. 에이전트 도구로는 하지 못합니다', 'Only the user moves a study note, with "Move…". An agent tool cannot'))
+  }
+}
