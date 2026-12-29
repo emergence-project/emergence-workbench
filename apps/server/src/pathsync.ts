@@ -252,6 +252,8 @@ export async function lostMerge(root: string, base: string, up: string, f: strin
  * 남은 자리가 없으면, 뺀 줄이 돌아왔거나 더하기만 한 줄이 사라진 자리가 있을 때 되돌린 것이다. 다음은 그렇게 세지 않는다:
  * - 다른 곳이 바꾼 줄을 다시 바꿈 (옛 글에서 바로 그 줄을 고친 것도 이렇게 보여 가리지 못한다)
  * - 더한 줄이 앞뒤 줄과 한 덩어리로 빠짐 (답이 달린 기록을 통째로 지우거나 보관으로 옮김). older = text가 합치기 전의 판 그대로면 이것도 센다
+ * 알려진 한계: 다른 곳이 고친 자리가 여럿일 때 하나라도 남으면 나머지가 지워진 것을 알리지 않는다.
+ * 다른 곳이 더한 줄이 바로 옆 줄과 함께 지워지면 기록을 일부러 지운 것으로 보고 올린다
  */
 async function undoes(root: string, before: string, merged: string, text: string, older = false): Promise<boolean> {
   const edits = await hunksOf(root, before, merged), later = await hunksOf(root, merged, text)
