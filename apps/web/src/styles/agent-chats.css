@@ -713,6 +713,9 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-opinion { margin-top: var(--sp-2); }
 .ac-guide-diff { display: grid; gap: var(--sp-2); max-height: calc(14 * 1.55em); overflow: auto; font-size: var(--fs-sm); }
 .ac-guide-line { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ac-guide-safety { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ac-guide-safety b { font-weight: var(--fw-medium); }
+.ac-guide-safety ul { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); }
 .ac-guide-hint { margin: var(--sp-2) 0 0; font-size: var(--fs-sm); }
 /* 확정 카드 (명세 95, AgentConfirmCard.tsx): 저장소 · 브랜치 · PR 제목 줄 아래 설명 항목과 근거 커밋 */
 .ac-confirm-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); overflow-wrap: anywhere; }

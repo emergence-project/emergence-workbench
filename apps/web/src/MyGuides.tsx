@@ -7,7 +7,7 @@
 import { createContext, useContext, useState, type PointerEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { missingSafety, type MyGuideId } from '@rw/core'
+import { missingSafety, MY_GUIDE_NAMES, type MyGuideId } from '@rw/core'
 import type { MyGuideSaved, MyGuideView } from '@rw/core/contract/settings'
 import { api, ConflictError } from './api'
 import { t } from './i18n'
@@ -25,13 +25,14 @@ import { qk } from './queries'
 type Say = (message: string) => void
 
 /** 바꿀 수 있는 글의 이름과 한 줄 설명. 글의 제목이 아니라 그 글이 가는 자리의 이름이다: 프로젝트와 라이브러리는 기본 글이 같다 */
-const NAMES: Record<MyGuideId, () => { name: string; sum: string }> = {
-  'working-principles': () => ({ name: t('작업 원칙', 'Working principles'), sum: t('목표를 정하는 법, 방법을 고르는 법, 고칠 범위, 글 쓰는 법을 정합니다.', 'How to set the goal, choose a method, limit a change and write.') }),
-  'core-principles': () => ({ name: t('기본 원칙', 'Core principles'), sum: t('검증과 승인, 원고 보호, 계획을 세우고 묻는 때를 정합니다.', 'Verification and approval, protection of manuscripts, planning and when to ask.') }),
-  research: () => ({ name: t('프로젝트 대화 지침', 'Project conversation guide'), sum: t('모든 프로젝트의 대화가 받습니다. 주장의 근거, 사용자의 확정, 원고와 원자료 보호, 멈추고 묻는 때를 정합니다.', 'Received in every project. Evidence for claims, your confirmation, protection of manuscripts and raw data, and when to stop and ask.') }),
-  library: () => ({ name: t('라이브러리 대화 지침', 'Library conversation guide'), sum: t('라이브러리 대화만 받습니다. 주장의 근거, 사용자의 확정, 원고와 원자료 보호, 멈추고 묻는 때를 정합니다.', 'Received only in the library. Evidence for claims, your confirmation, protection of manuscripts and raw data, and when to stop and ask.') }),
-  forms: () => ({ name: t('양식', 'Forms'), sum: t('답과 물음처럼 에이전트가 쓰는 글의 칸을 정합니다.', 'The parts of what agents write, such as answers and questions.') }),
+const SUMS: Record<MyGuideId, () => string> = {
+  'working-principles': () => t('목표를 정하는 법, 방법을 고르는 법, 고칠 범위, 글 쓰는 법을 정합니다.', 'How to set the goal, choose a method, limit a change and write.'),
+  'core-principles': () => t('검증과 승인, 원고 보호, 계획을 세우고 묻는 때를 정합니다.', 'Verification and approval, protection of manuscripts, planning and when to ask.'),
+  research: () => t('모든 프로젝트의 대화가 받습니다. 주장의 근거, 사용자의 확정, 원고와 원자료 보호, 멈추고 묻는 때를 정합니다.', 'Received in every project. Evidence for claims, your confirmation, protection of manuscripts and raw data, and when to stop and ask.'),
+  library: () => t('라이브러리 대화만 받습니다. 주장의 근거, 사용자의 확정, 원고와 원자료 보호, 멈추고 묻는 때를 정합니다.', 'Received only in the library. Evidence for claims, your confirmation, protection of manuscripts and raw data, and when to stop and ask.'),
+  forms: () => t('답과 물음처럼 에이전트가 쓰는 글의 칸을 정합니다.', 'The parts of what agents write, such as answers and questions.'),
 }
+export const myGuideName = (id: MyGuideId): string => t(MY_GUIDE_NAMES[id].ko, MY_GUIDE_NAMES[id].en)
 
 export const useMyGuides = (enabled: boolean) => useQuery({ queryKey: qk.myGuides, queryFn: api.myGuides, enabled, refetchOnMount: 'always' })
 
@@ -86,10 +87,10 @@ function useDefaults(guides: readonly MyGuideView[]) {
   return { open: () => (beside ? beside(guides) : setShown(true)), dialog: shown && createPortal(<DefaultDialog guides={guides} onClose={() => setShown(false)} />, document.body) }
 }
 
-const defaultsTitle = (guides: readonly MyGuideView[]) => guides.length === 1 ? t(`기본 설정 · ${NAMES[guides[0]!.id]().name}`, `Default · ${NAMES[guides[0]!.id]().name}`) : t('기본 설정', 'Defaults')
+const defaultsTitle = (guides: readonly MyGuideView[]) => guides.length === 1 ? t(`기본 설정 · ${myGuideName(guides[0]!.id)}`, `Default · ${myGuideName(guides[0]!.id)}`) : t('기본 설정', 'Defaults')
 const DefaultTexts = ({ guides }: { guides: readonly MyGuideView[] }) => <>
   <p className="ag-note">{t('앱에 든 글입니다. 여기서 보기만 하고, 대화가 받는 글은 바뀌지 않습니다.', 'The text in the app. Reading it here does not change what conversations receive.')}</p>
-  {guides.map((g) => <section key={g.id}>{guides.length > 1 && <h3 className="set-h3">{NAMES[g.id]().name}</h3>}<Read text={g.app} /></section>)}
+  {guides.map((g) => <section key={g.id}>{guides.length > 1 && <h3 className="set-h3">{myGuideName(g.id)}</h3>}<Read text={g.app} /></section>)}
 </>
 
 /** 앱의 분할 보기로 오른쪽 패널에 연 기본 설정: 왼쪽에서 내 글을 고치며 본다 */
@@ -126,7 +127,7 @@ export function MyGuidesMenu({ guides, onSaved }: { guides: readonly MyGuideView
       <Button onClick={() => setAsking(false)}>{t('취소', 'Cancel')}</Button>
       <Button primary disabled={busy} onClick={() => void act(() => setAll(mine, 'app'), restored()).then(() => setAsking(false))}>{t('되돌리기', 'Restore')}</Button>
     </>}>
-      <p>{t(`바꾼 글: ${mine.map((g) => NAMES[g.id]().name).join(', ')}`, `Changed: ${mine.map((g) => NAMES[g.id]().name).join(', ')}`)}</p>
+      <p>{t(`바꾼 글: ${mine.map((g) => myGuideName(g.id)).join(', ')}`, `Changed: ${mine.map((g) => myGuideName(g.id)).join(', ')}`)}</p>
       <p>{t('중앙 · 프로젝트 · 라이브러리의 새 대화가 기본 설정을 받습니다. 내 글은 지우지 않으며, 글마다 「내 글 다시 쓰기」로 돌아옵니다. 공통 규칙과 프로젝트마다의 규칙은 바꾸지 않습니다.', 'New conversations in Central, projects and the library receive the defaults. Your texts are not deleted; “Use my text again” on each one brings it back. Common rules and the rules of each project do not change.')}</p>
     </Dialog>, document.body)}
   </>
@@ -137,11 +138,11 @@ export function MyGuideBanner({ guides, onSaved }: { guides: readonly MyGuideVie
   const { act } = useAct(onSaved)
   const changed = guides.filter((g) => g.mine?.use === 'mine' && g.mine.changed)
   if (!changed.length) return null
-  const names = changed.map((g) => `「${NAMES[g.id]().name}」`).join(' · ')
+  const names = changed.map((g) => `「${myGuideName(g.id)}」`).join(' · ')
   const close = () => void act(async () => { for (const g of changed) await api.useMyGuide(g.id, { use: 'mine', baseHash: g.hash, appHash: g.appHash }); return [] }, '')
   return (
     <Banner className="mg-banner" data-ui="기본 설정 바뀜" onClose={close}>
-      <span>{t(`앱 업데이트로 ${names}의 기본 설정이 바뀌었습니다. 내 글은 그대로입니다.`, `An app update changed the default of ${changed.map((g) => NAMES[g.id]().name).join(', ')}. Your text is unchanged.`)}</span>
+      <span>{t(`앱 업데이트로 ${names}의 기본 설정이 바뀌었습니다. 내 글은 그대로입니다.`, `An app update changed the default of ${changed.map((g) => myGuideName(g.id)).join(', ')}. Your text is unchanged.`)}</span>
       <DefaultLink guides={changed} />
     </Banner>
   )
@@ -158,7 +159,7 @@ export function MyGuideRow({ g, onSaved }: { g: MyGuideView; onSaved: Say }) {
   const [editing, setEditing] = useState(false)
   const { open: view, dialog } = useDefaults([g])
   const { act } = useAct(onSaved)
-  const { name, sum } = NAMES[g.id](), { mine } = g, using = mine?.using === 'mine'
+  const name = myGuideName(g.id), sum = SUMS[g.id](), { mine } = g, using = mine?.using === 'mine'
   const choose = (to: 'mine' | 'app') => void act(() => setAll([g], to), to === 'app' ? restored() : t('새 대화부터 내 글을 받습니다', 'New conversations receive your text'))
   const items = [
     { label: t('기본 설정 보기', 'View the default'), ui: '기본 설정 보기', onClick: view },
@@ -198,7 +199,7 @@ function Editor({ g: first, onSaved, onClose }: { g: MyGuideView; onSaved: Say; 
   return <div className="mg-open" data-ui="지침 고치기">
     <p className="ag-note">{t('내 글로 저장합니다. 앱에 든 기본 설정은 바뀌지 않습니다.', 'This saves your own text. The default in the app does not change.')}</p>
     {stale && <p className="cr-stale">{t('그새 내 글이 바뀌었습니다. 다시 읽으면 여기서 수정한 내용은 없어집니다. ', 'Your text changed in the meantime. Reloading discards what you edited here. ')}<TextButton onClick={() => void reload()}>{t('다시 읽기', 'Reload')}</TextButton></p>}
-    <textarea className="tex-code cr-edit" data-ui="지침 원문" aria-label={NAMES[g.id]().name} rows={Math.min(28, Math.max(12, draft.split('\n').length + 1))} value={draft} spellCheck={false} autoFocus onChange={(e) => setDraft(e.target.value)} />
+    <textarea className="tex-code cr-edit" data-ui="지침 원문" aria-label={myGuideName(g.id)} rows={Math.min(28, Math.max(12, draft.split('\n').length + 1))} value={draft} spellCheck={false} autoFocus onChange={(e) => setDraft(e.target.value)} />
     <div className="mg-foot">
       <DefaultLink guides={[g]} bordered /><span className="sp" />
       <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
