@@ -180,14 +180,24 @@ async function notePushed(root: string, commit: string, from: string): Promise<v
  * base 뒤에 GitHub에서 그 파일을 바꾼 커밋 가운데 이 브랜치가 올린 것. all = 모두 그렇다, last = 마지막으로 올린 판 (지웠으면 null, 올린 것이 없으면 undefined).
  * 올린 글을 가져온 커밋이 지금 HEAD의 이력에 있어야 이 브랜치의 것이다: 기록은 작업 폴더들이 함께 쓰고, HEAD는 뒤로 갈 수 있다
  */
-async function ownPushes(root: string, base: string, up: string, f: string, guess = false): Promise<{ all: boolean; last: string | null | undefined; own: string[] }> {
+async function ownPushes(root: string, base: string, up: string, f: string, guess = false): Promise<OwnPushes> {
   const theirs = lines(await git(root, ['rev-list', '--reverse', '--topo-order', '--full-history', '--no-merges', `${base}..${up}`, '--', f]))
   const pushed = new Map(readPushed(await pushedLog(root)).map((l) => l.split(' ') as [string, string]))
-  const own: string[] = []
+  const own: string[] = [], logged = new Set<string>()
   for (const c of theirs) {
     const from = pushed.get(c)
-    if (from && await git(root, ['merge-base', '--is-ancestor', from, 'HEAD']).then(() => true, () => false)) own.push(c)
-    else if (guess && await looksOwn(root, base, c, f)) own.push(c)
+    if (from && await git(root, ['merge-base', '--is-ancestor', from, 'HEAD']).then(() => true, () => false)) logged.add(c)
+  }
+  const mine = guess && logged.size < theirs.length ? await cardsOf(root, '--reverse', '--topo-order', `${base}..HEAD`, '--', f) : []
+  let seen = -1 // 이 컴퓨터의 커밋 가운데 여기까지는 이미 올렸다: 그 앞의 판과 같은 것은 다른 곳이 되돌린 것이다
+  for (const c of theirs) {
+    if (logged.has(c)) {
+      own.push(c)
+      if (mine.length) { const sent = await blobOf(root, c, f); for (let i = mine.length - 1; i > seen; i--) if (await blobOf(root, mine[i]!.sha, f) === sent) { seen = i; break } }
+      continue
+    }
+    const at = guess ? await looksOwn(root, c, f, mine, seen) : -1
+    if (at >= 0) { own.push(c); seen = at }
   }
   if (!own.length) return { all: false, last: undefined, own }
   const last = await blobOf(root, own.at(-1)!, f)
@@ -197,32 +207,37 @@ async function ownPushes(root: string, base: string, up: string, f: string, gues
 
 /**
  * 올린 기록(PUSHED_LOG)에 없는 커밋이 이 컴퓨터가 올린 것으로 보이는가: 이 컴퓨터의 커밋 가운데 그 파일의 글 · 작성자 · 제목이 같고 바로 앞(10분 안)에 쓴 것이 있다.
- * 기록이 생기기 전(12/28)에 올린 것과, 올린 뒤 이 컴퓨터의 커밋을 다시 쓴 것(rebase는 쓴 시각을 둔다)이다. 글만 같으면 다른 곳의 것일 수 있다
+ * 기록이 생기기 전(12/28)에 올린 것과, 올린 뒤 이 컴퓨터의 커밋을 다시 쓴 것(rebase는 쓴 시각을 둔다)이다. 글만 같으면 다른 곳의 것일 수 있다.
+ * mine에서 그 커밋의 자리, 없으면 -1. after까지는 보지 않는다
  */
-async function looksOwn(root: string, base: string, c: string, f: string): Promise<boolean> {
-  const card = async (...args: string[]) => (await git(root, ['log', '--format=%H%x00%at%x00%an <%ae>%x00%s', ...args])).split('\n').filter(Boolean).map((l) => l.split('\0'))
-  const [there] = await card('-1', c)
-  const blob = await blobOf(root, c, f)
-  for (const [sha, at, who, subject] of await card(`${base}..HEAD`, '--', f)) {
-    const wait = Number(there?.[1]) - Number(at)
-    if (wait >= 0 && wait <= 600 && who === there?.[2] && subject?.replace(MERGED_NOTE, '') === there?.[3] && await blobOf(root, sha!, f) === blob) return true
+async function looksOwn(root: string, c: string, f: string, mine: Card[], after: number): Promise<number> {
+  const [there] = await cardsOf(root, '-1', c), blob = await blobOf(root, c, f)
+  for (let i = after + 1; there && i < mine.length; i++) {
+    const m = mine[i]!, wait = there.at - m.at
+    if (wait >= 0 && wait <= 600 && m.who === there.who && m.subject.replace(MERGED_NOTE, '') === there.subject && await blobOf(root, m.sha, f) === blob) return i
   }
-  return false
+  return -1
 }
+
+interface OwnPushes { all: boolean; last: string | null | undefined; own: string[] }
+interface Card { sha: string; at: number; who: string; subject: string }
+const cardsOf = async (root: string, ...args: string[]): Promise<Card[]> =>
+  lines(await git(root, ['log', '--format=%H%x00%at%x00%an <%ae>%x00%s', ...args])).map((l) => { const [sha = '', at, who = '', subject = ''] = l.split('\0'); return { sha, at: Number(at), who, subject } })
 
 /** 합친 글의 커밋 제목 끝에 붙는 말 */
 const MERGED_NOTE = ' (merged with GitHub)'
 
 /**
- * 다른 곳의 고침과 합쳐 올린 뒤, 이 컴퓨터의 글(HEAD)에 그 고침의 줄이 하나도 없는가: 합치기 전 글이 다시 저장된 것이다 (12/29).
- * 그 고침을 일부러 모두 빼거나 바꾼 것과는 가릴 수 없으므로, 부르는 곳은 올리지 않고 알린다. 한 줄이라도 남아 있으면 합친 글을 보고 쓴 것이다.
+ * 다른 곳의 고침과 합쳐 올린 뒤, 이 컴퓨터의 글(HEAD)이 합치기 전 글을 다시 저장한 것인가 (12/29).
+ * 그 고침의 줄이 하나도 없고, 합친 판보다 합치기 전 판에서 바뀐 줄이 적으면 그렇게 본다. 그 고침을 일부러 모두 뺀 것과는 가릴 수 없으므로, 부르는 곳은 올리지 않고 알린다.
+ * 다른 곳이 고친 줄을 여기서 다시 고친 것은 두 판에서 똑같이 멀어 막지 않는다 (옛 글에서 바로 그 줄을 고친 것도 이렇게 보여 가리지 못한다).
  * GitHub의 지금 글에 그 고침이 없으면 잃을 것이 없다. 파일을 지운 것은 옛 글의 저장이 아니다
  */
-export async function lostMerge(root: string, base: string, up: string, f: string): Promise<boolean> {
+export async function lostMerge(root: string, base: string, up: string, f: string, pushes?: OwnPushes): Promise<boolean> {
+  const { own, all } = pushes ?? await ownPushes(root, base, up, f, true)
+  if (all || !own.length) return false
   const now = await blobOf(root, 'HEAD', f)
   if (!now) return false
-  const { own } = await ownPushes(root, base, up, f, true)
-  if (!own.length) return false
   const textLines = async (blob: string | null) => new Set(blob ? (await gitBuffer(root, ['cat-file', 'blob', blob])).toString('latin1').split('\n').filter((l) => l.trim()) : [])
   let before = await blobOf(root, base, f)
   const mine = [before, ...await versionsOf(root, base, 'HEAD', f)]
@@ -230,24 +245,34 @@ export async function lostMerge(root: string, base: string, up: string, f: strin
     const theirs = await blobOf(root, `${c}^`, f), sent = await blobOf(root, c, f), from = before
     before = sent
     if (theirs === from) continue
-    const [old, neu, here, there] = await Promise.all([from, theirs, now, await blobOf(root, up, f)].map(textLines)) as [Set<string>, Set<string>, Set<string>, Set<string>]
-    const added = [...neu].filter((l) => !old.has(l)), removed = [...old].filter((l) => !neu.has(l))
-    const earlier = mine.slice(0, Math.max(1, mine.indexOf(sent)))
-    if (!added.length && !removed.length) { // 줄의 차례나 되풀이만 바뀌었다: 앞의 판 그대로인지만 본다
-      if (earlier.includes(now)) return true
-      continue
-    }
-    if (!added.some((l) => there.has(l)) && !removed.some((l) => !there.has(l))) continue
+    const github = await blobOf(root, up, f)
+    const [old, neu, here, there, joined] = await Promise.all([from, theirs, now, github, sent].map(textLines)) as [Set<string>, Set<string>, Set<string>, Set<string>, Set<string>]
+    // 다른 곳이 뺀 줄이라도 합친 글에 있으면(이 컴퓨터의 다른 기록에 같은 줄) 빠진 줄로 세지 않는다
+    const added = [...neu].filter((l) => !old.has(l)), removed = [...old].filter((l) => !neu.has(l) && !joined.has(l))
     const has = (text: Set<string>) => added.every((l) => text.has(l)) && !removed.some((l) => text.has(l))
-    if (has(here)) continue
+    const earlier = mine.slice(0, Math.max(1, mine.indexOf(sent)))
+    // 합치기 전 판: 그 고침이 아직 없는, 이 컴퓨터의 마지막 판. plain = 파일에 이미 있는 줄(기록의 「상태」 줄)로만 된 고침이라 줄의 있고 없음으로는 가릴 수 없다
+    const plain = !added.length && !removed.length
+    let old1 = earlier.at(-1) ?? null
+    if (!plain) for (const v of [...earlier].reverse()) if (!has(await textLines(v))) { old1 = v; break }
+    const older = async (blob: string | null) => await changedLines(root, old1, blob) < await changedLines(root, sent, blob)
+    if (plain ? await older(github) : !added.some((l) => there.has(l)) && !removed.some((l) => !there.has(l))) continue
+    if (!plain && has(here)) continue
     if (earlier.includes(now)) return true
-    // 이 컴퓨터가 합치기 전에 따로 쓴 줄(기록의 「상태」 줄처럼 흔한 줄)은 그 고침의 흔적으로 세지 않는다
-    let wrote = new Set<string>()
-    for (const v of earlier.reverse()) { const text = await textLines(v); if (!has(text)) { wrote = text; break } }
-    const trace = added.filter((l) => there.has(l) && !wrote.has(l))
-    if (trace.length ? !trace.some((l) => here.has(l)) && !await cutWithBlock(root, sent, now, new Set(trace)) : !added.length && removed.every((l) => here.has(l))) return true
+    // 이 컴퓨터가 합치기 전에 따로 쓴 줄은 그 고침의 흔적으로 세지 않는다
+    const wrote = await textLines(old1), trace = added.filter((l) => there.has(l) && !wrote.has(l))
+    const none = trace.length ? !trace.some((l) => here.has(l)) : added.length > 0 || removed.every((l) => here.has(l))
+    if (none && await older(now) && !(trace.length && await cutWithBlock(root, sent, now, new Set(trace)))) return true
   }
   return false
+}
+
+/** 두 판에서 다른 줄의 수. 견줄 판이 없거나 글이 아니면 셀 수 없다 (어느 쪽에도 가깝지 않다) */
+async function changedLines(root: string, from: string | null, to: string | null): Promise<number> {
+  if (from === to) return 0
+  if (!from || !to) return Infinity
+  const [plus, minus] = (await git(root, ['diff', '--numstat', '--no-ext-diff', '--no-textconv', from, to])).split('\t')
+  return plus === '-' ? Infinity : Number(plus) + Number(minus)
 }
 
 /** 이 줄들이 이 컴퓨터가 쓴 앞뒤 줄과 한 덩어리로, 대신 들어온 글 없이 빠졌는가: 답이 달린 기록을 통째로 지우거나 보관으로 옮긴 것이다. 옛 글의 저장이면 앞뒤 줄은 남는다 */
@@ -462,7 +487,13 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
   const left = new Set<string>(), risky = new Set<string>()
   // base 뒤에 GitHub에서 바뀐 적 없는 파일은 볼 것이 없다 (처음 올리는 큰 폴더에서 파일마다 git을 부르지 않게)
   const moved = new Set(names(await git(root, ['log', '-m', '--format=', '--name-only', '--no-renames', '--full-history', '-z', `${base}..${up}`, '--', ...paths])))
-  for (const f of files) if (moved.has(f) && !undone.clash.has(f) && await lostMerge(root, base, up, f)) { left.add(f); risky.add(f) }
+  const pushes = new Map<string, OwnPushes>()
+  for (const f of files) {
+    if (!moved.has(f) || undone.clash.has(f)) continue
+    const p = await ownPushes(root, base, up, f, true)
+    pushes.set(f, p)
+    if (await lostMerge(root, base, up, f, p)) { left.add(f); risky.add(f) }
+  }
   const real = files.filter((f) => !undone.clash.has(f) && !left.has(f))
   // 아래(3 · 2-b)는 이 컴퓨터의 커밋들을 opts.author의 커밋 하나로 묶는다. 다른 사람의 커밋이 섞여 있으면 그 줄이 작성자의 것으로 보이므로 올리지 않는다
   if (opts.author && await othersUnpublished(root, base, up, real, opts.author)) {
@@ -476,8 +507,9 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
   for (const f of files) {
     if (left.has(f)) continue
     if (!undone.clash.has(f)) {
-      if (!moved.has(f)) continue
-      const there = await blobOf(root, up, f), was = await blobOf(root, base, f), { last } = await ownPushes(root, base, up, f, true)
+      const p = pushes.get(f)
+      if (!p || p.all) continue // GitHub에서 바뀐 적이 없거나, 모두 이 브랜치가 올린 것이다
+      const there = await blobOf(root, up, f), was = await blobOf(root, base, f), { last } = p
       if (there === (last === undefined ? was : last)) continue
       if (there === was || (await versionsOf(root, base, 'HEAD', f)).includes(there)) risky.add(f)
     }
