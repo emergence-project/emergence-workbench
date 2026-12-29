@@ -58,18 +58,23 @@ export function initials(title: string): string {
 }
 
 /** 프로젝트 색 (research 계약의 PROJECT_COLORS). 상태 색(진행·막힘·해결)과 겹치지 않는 것만. 주황은 "사용자 차례"와 헷갈려 뺐다 (10/10 12:56) */
-export const PROJECT_COLOR_HEX: Record<ProjectColor, string> = { indigo: '#4f46e5', violet: '#7c3aed', cyan: '#0e7490', pink: '#be185d', teal: '#0f766e', purple: '#9333ea', slate: '#475569' } // 디자인 예외: 프로젝트 아바타 색은 데이터 (design-system.md 색 표)
-export const PROJECT_COLOR_LABEL: Record<ProjectColor, string> = { indigo: t('남색', 'Indigo'), violet: t('보라', 'Violet'), cyan: t('청록', 'Cyan'), pink: t('자홍', 'Pink'), teal: t('초록', 'Teal'), purple: t('연보라', 'Purple'), slate: t('회청', 'Slate') }
+export const PROJECT_COLOR_HEX: Record<ProjectColor, string> = { indigo: '#4f46e5', violet: '#7c3aed', cyan: '#0e7490', pink: '#be185d', teal: '#0f766e', purple: '#9333ea', slate: '#475569', maroon: '#7f1d3f', forest: '#1f5c14', olive: '#796006', green: '#378523', navy: '#1e2a78', mauve: '#8a6a91', brown: '#6b4226' } // 디자인 예외: 프로젝트 아바타 색은 데이터 (design-system.md 색 표)
+export const PROJECT_COLOR_LABEL: Record<ProjectColor, string> = {
+  indigo: t('남색', 'Indigo'), violet: t('보라', 'Violet'), cyan: t('청록', 'Cyan'), pink: t('자홍', 'Pink'), teal: t('초록', 'Teal'), purple: t('연보라', 'Purple'), slate: t('회청', 'Slate'),
+  maroon: t('자주', 'Maroon'), forest: t('진초록', 'Forest'), olive: t('올리브', 'Olive'), green: t('연두', 'Green'), navy: t('진남색', 'Navy'), mauve: t('회보라', 'Mauve'), brown: t('갈색', 'Brown'),
+}
 const ORDER = Object.keys(PROJECT_COLOR_HEX) as ProjectColor[]
+/** id에서 고르는 자동 색은 처음 일곱 가지에서만: 색을 더해도 있던 프로젝트의 자동 색이 바뀌지 않는다 (12/30) */
+const FIRST = 7
 const preferred = (id: string): ProjectColor => {
   let h = 0
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0
-  return ORDER[h % ORDER.length]!
+  return ORDER[h % FIRST]!
 }
 let assigned = new Map<string, ProjectColor>()
 /**
  * 프로젝트 목록을 받을 때마다 색을 다시 정한다 (App이 부른다). 고른 색은 그대로, 자동은 id에서 정한 색이되
- * 다른 프로젝트가 이미 쓰는 색이면 다음 색으로 (일곱 색이 다 쓰였으면 겹친다). 자동은 id 순서로 정해 목록 순서를 바꿔도 색이 그대로다.
+ * 다른 프로젝트가 이미 쓰는 색이면 다음 색으로. 처음 일곱이 다 쓰였으면 더한 일곱에서 (열넷이 다 쓰였으면 겹친다). 자동은 id 순서로 정해 목록 순서를 바꿔도 색이 그대로다.
  */
 export function setProjectColors(list: { id: string; color?: ProjectColor }[]): void {
   const next = new Map<string, ProjectColor>()
@@ -77,7 +82,7 @@ export function setProjectColors(list: { id: string; color?: ProjectColor }[]): 
   for (const r of list) if (r.color) { next.set(r.id, r.color); taken.add(r.color) }
   for (const r of [...list].filter((x) => !x.color).sort((a, b) => a.id.localeCompare(b.id))) {
     const start = ORDER.indexOf(preferred(r.id))
-    const free = ORDER.map((_, i) => ORDER[(start + i) % ORDER.length]!).find((c) => !taken.has(c))
+    const free = [...ORDER.slice(start, FIRST), ...ORDER.slice(0, start), ...ORDER.slice(FIRST)].find((c) => !taken.has(c))
     const c = free ?? preferred(r.id)
     next.set(r.id, c); taken.add(c)
   }
@@ -95,8 +100,26 @@ export function autoProjectColor(id: string, list: { id: string; color?: Project
   assigned = saved
   return c
 }
-/** 새 프로젝트의 자동 색: 지금 화면에 보이는 색 중 쓰지 않은 첫 색. 다 쓰였으면 첫 색 */
-export function newProjectColor(list: { id: string; color?: ProjectColor }[]): ProjectColor {
-  const used = new Set(list.map((r) => projectColor(r.id, r.color)))
-  return ORDER.find((c) => !used.has(PROJECT_COLOR_HEX[c])) ?? ORDER[0]!
+/** 눈에 보이는 차이로 색을 재는 좌표 (OKLab): 두 점이 멀수록 다르게 보인다 */
+function lab(hex: string): [number, number, number] {
+  const [r, g, b] = [1, 3, 5].map((i) => { const x = parseInt(hex.slice(i, i + 2), 16) / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }) as [number, number, number]
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s]
+}
+/**
+ * 고르라고 보이는 색 (12/30 사용자: 기존 색과 겹치지 않게): 다른 프로젝트(others)가 화면에서 쓰는 색을 빼고, 쓰는 색과도 서로도 가장 뚜렷이 다른 것부터 일곱까지. 맨 앞이 자동 색이다.
+ * 열넷이 다 쓰였으면 가장 적게 쓴 색부터. keep = 이미 고른 색 (늘 보인다)
+ */
+export function projectColorChoices(others: { id: string; color?: ProjectColor }[], keep?: ProjectColor | null): ProjectColor[] {
+  const count = (c: ProjectColor) => used.filter((u) => u === PROJECT_COLOR_HEX[c]).length
+  const used = others.map((r) => projectColor(r.id, r.color))
+  const least = Math.min(...ORDER.map(count))
+  const left = ORDER.filter((c) => count(c) === least), out: ProjectColor[] = []
+  while (out.length < FIRST && left.length) {
+    const near = [...used, ...out.map((c) => PROJECT_COLOR_HEX[c])].map(lab)
+    const far = (c: ProjectColor) => { const p = lab(PROJECT_COLOR_HEX[c]); return Math.min(...near.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]))) }
+    const next = left.reduce((a, b) => (far(b) > far(a) ? b : a))
+    out.push(next); left.splice(left.indexOf(next), 1)
+  }
+  return keep && !out.includes(keep) ? [keep, ...out].slice(0, FIRST) : out
 }

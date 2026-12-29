@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Inspection } from './api'
 import { projectStart } from './AgentPick'
-import { newProjectColor, projectColor, setProjectColors, PROJECT_COLOR_HEX } from './format'
+import { projectColorChoices, projectColor, setProjectColors, PROJECT_COLOR_HEX } from './format'
 import { draftValid, folderErrors, foundIn, freshDraft, repoAddress, touched } from './newProject'
 import { hiddenCount } from './ProjectFields'
 
@@ -45,7 +45,7 @@ describe('새 프로젝트 창 (명세 171)', () => {
   it('자동 색은 지금 보이는 색과 겹치지 않아, 있던 프로젝트의 색이 바뀌지 않는다', () => {
     const list = [{ id: 'sample-research' }, { id: 'sample-work' }]
     setProjectColors(list)
-    const before = list.map((r) => projectColor(r.id)), color = newProjectColor(list)
+    const before = list.map((r) => projectColor(r.id)), color = projectColorChoices(list)[0]!
     expect(before).not.toContain(PROJECT_COLOR_HEX[color])
     setProjectColors([...list, { id: 'a', color }])
     expect(list.map((r) => projectColor(r.id))).toEqual(before)

@@ -18,7 +18,6 @@ code:
   - apps/server/src/latex.ts
   - apps/web/src/api/noteExport.ts
   - apps/server/src/zip.ts
-  - apps/web/src/dialogs.tsx
   - apps/server/src/latexFiles.ts
   - apps/server/src/latexPreview.ts
   - apps/server/src/routes/latexChoice.ts

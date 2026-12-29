@@ -7,7 +7,7 @@ import { CardImageField, CardImagePicker } from './CardImagePicker'
 import { homeShort } from './EnvNetwork'
 import { FolderIcon } from './fileIcons'
 import { flash } from './flash'
-import { newProjectColor, PROJECT_COLOR_HEX, PROJECT_COLOR_LABEL } from './format'
+import { projectColorChoices, PROJECT_COLOR_HEX, PROJECT_COLOR_LABEL } from './format'
 import { ProjectCard } from './HomeProjectCard'
 import { t } from './i18n'
 import { KindPick, useKinds } from './KindPick'
@@ -30,7 +30,6 @@ import { qk } from './queries'
 import { RepoPick } from './RepoPick'
 import type { RegisterDraft } from './router'
 
-const COLORS = Object.keys(PROJECT_COLOR_HEX) as ProjectColor[]
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 /** 폴더 이름 (경로의 끝) */
 const nameOf = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || p
@@ -90,7 +89,8 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
     ? { title: found.title, summary: found.summary || found.question, kind: found.kind ?? 'research' as const, kindName: found.kindName, fields: found.fields ?? [], image: '' }
     : { title: d.title, summary: d.summary, kind: d.kind === 'work' ? 'work' as const : 'research' as const, kindName: kindNow ? kindRowName(kindNow) : builtInKind(d.kind) ? undefined : d.kind, fields: d.fields, image: d.image }
   const color = found ? found.color : d.color
-  const auto = newProjectColor(all)
+  const auto = projectColorChoices(all)[0]!
+  const colors = found ? [color ?? auto] : projectColorChoices(all, d.color)
   const pc = color ? PROJECT_COLOR_HEX[color] : PROJECT_COLOR_HEX[auto]
   const busy = run === 'wait' || run === 'make'
   const can = !busy && !choosing && (found ? !errors.length : draftValid(d))
@@ -208,7 +208,7 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
             : <PickChip data-ui="새 프로젝트 카드 그림" onClick={() => setOver('image')}>{t('＋ 그림 추가', '＋ Add image')}</PickChip>}
           <span className="np-label">{t('색', 'Color')}</span>
           <span className="td-sws" role="radiogroup" aria-label={t('프로젝트 색', 'Project color')} data-ui="프로젝트 색">
-            {COLORS.filter((c) => !found || PROJECT_COLOR_HEX[c] === pc).map((c) => { const on = PROJECT_COLOR_HEX[c] === pc; return (
+            {colors.map((c) => { const on = PROJECT_COLOR_HEX[c] === pc; return (
               <button key={c} type="button" role="radio" aria-checked={on} disabled={!!found} className={cx('td-sw solid', on && 'on')} style={{ ['--sw' as string]: PROJECT_COLOR_HEX[c] }} title={on && !color ? t(`${PROJECT_COLOR_LABEL[c]} (자동)`, `${PROJECT_COLOR_LABEL[c]} (auto)`) : PROJECT_COLOR_LABEL[c]}
                 aria-label={`${t('프로젝트 색', 'Project color')}: ${PROJECT_COLOR_LABEL[c]}`} onClick={() => set({ color: c })} />
             ) })}

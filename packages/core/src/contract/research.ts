@@ -95,7 +95,7 @@ export const ProjectChatStart = z.object({
   trust: z.enum(['auto', 'ask', 'plan', 'read']).optional(),
 }).strict()
 /** 프로젝트 색 (레일 버튼 · 홈 카드 · 고치기 창 띠). 없으면 자동. 값은 화면의 format.ts 표 (주황은 "사용자 차례"와 헷갈려 없다) */
-export const PROJECT_COLORS = ['indigo', 'violet', 'cyan', 'pink', 'teal', 'purple', 'slate'] as const
+export const PROJECT_COLORS = ['indigo', 'violet', 'cyan', 'pink', 'teal', 'purple', 'slate', 'maroon', 'forest', 'olive', 'green', 'navy', 'mauve', 'brown'] as const
 /** 등록한 프로젝트(연구 저장소). 성격 · 분야 · 진행 상태 · 순서는 이 컴퓨터의 설정에만 있다 */
 export const ResearchListItem = z.object({
   id: z.string(),

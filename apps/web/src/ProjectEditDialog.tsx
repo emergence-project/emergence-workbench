@@ -11,7 +11,7 @@ import { builtInKind, kindId, kindName, kindRowName } from './projectProfile'
 import { ProjectStartRows } from './StartRows'
 import { ListArea } from './parts/ListArea'
 import { isDialogHostDisplayed } from './dialogVisibility'
-import { autoProjectColor, PROJECT_COLOR_HEX, PROJECT_COLOR_LABEL, projectColor } from './format'
+import { autoProjectColor, PROJECT_COLOR_HEX, PROJECT_COLOR_LABEL, projectColor, projectColorChoices } from './format'
 import { formatsPatch, ProjectFormatFields } from './madeFormats'
 import { projectTextState, readProjectEditSnapshot } from './projectEdit'
 import { ProjectProfileFields, ProjectRailCheck, type ProfilePatch } from './ProjectProfileFields'
@@ -137,7 +137,7 @@ export function ProjectEditDialog({ rapi, summary, listed, all, pc, last, draft,
     <span className="td-sws" role="radiogroup" aria-label={t('프로젝트 색', 'Project color')}>
       <button type="button" role="radio" aria-checked={!profile.color} className={`td-sw-auto${profile.color ? '' : ' on'}`} style={{ ['--sw' as string]: auto }}
         title={t('자동: 다른 프로젝트와 겹치지 않는 색', 'Auto: a color no other project uses')} onClick={() => setProfile((cur) => ({ ...cur, color: null }))}><i aria-hidden />{t('자동', 'Auto')}</button>
-      {(Object.keys(PROJECT_COLOR_HEX) as ProjectColor[]).map((c) => (
+      {projectColorChoices(all.filter((r) => r.id !== listed.id), profile.color).map((c) => (
         <button key={c} type="button" role="radio" aria-checked={profile.color === c} className={`td-sw solid${profile.color === c ? ' on' : ''}`} style={{ ['--sw' as string]: PROJECT_COLOR_HEX[c] }}
           aria-label={`${t('프로젝트 색', 'Project color')}: ${PROJECT_COLOR_LABEL[c]}`} title={PROJECT_COLOR_LABEL[c]} onClick={() => setProfile((cur) => ({ ...cur, color: c }))} />
       ))}
