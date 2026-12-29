@@ -71,13 +71,17 @@ function conceptsSection(text: string): string | null {
  * (명세 55: 예전에는 README 전체, 곧 LaTeX 서식 설명을 규칙으로 건넸다). 라이브러리가 없으면 null
  */
 export function conceptRules(lib: string | undefined, templateLib = TEMPLATE_LIBRARY): RuleFile | null {
+  const s = conceptSection(lib, templateLib)
+  return s && { file: 'README.md', text: s.missing ? `(라이브러리 ${s.missing} 앱의 기본 규칙을 줍니다)\n\n${s.text}` : s.text }
+}
+
+/** 그 절의 글. missing = 라이브러리에 제 절이 없어 앱에 든 틀의 절을 준 까닭 */
+export function conceptSection(lib: string | undefined, templateLib = TEMPLATE_LIBRARY): { text: string; missing?: string } | null {
   if (!lib) return null
   const r = readRule(lib, 'README.md')
   const own = r && conceptsSection(r.text)
-  if (own) return { file: 'README.md', text: own }
+  if (own) return { text: own }
   const base = readRule(templateLib, 'README.md')
   const fallback = base && conceptsSection(base.text)
-  if (!fallback) return null
-  const why = r ? 'README.md에 `## concepts/` 절이 없어' : 'README.md가 없어'
-  return { file: 'README.md', text: `(라이브러리 ${why} 앱의 기본 규칙을 줍니다)\n\n${fallback}` }
+  return fallback ? { text: fallback, missing: r ? 'README.md에 `## concepts/` 절이 없어' : 'README.md가 없어' } : null
 }
