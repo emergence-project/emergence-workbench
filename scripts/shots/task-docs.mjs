@@ -23,7 +23,24 @@ export async function openMain(base, rid) {
   return id
 }
 
-/** 만든 작업의 id: { judge, recheck, end, closed, plan, start, replaced } */
+/** 정본 후보 카드를 실제로 연다 (명세 156 PR 3). 정본이 하나도 없으면 주제 노트 하나를 확인함으로 바꾸어 「같은 내용의 정본」으로 든다 */
+export async function openCanonCard(base, rid, { chat, note }) {
+  const call = async (method, url, body, agent) => {
+    const res = await fetch(`${base}api${url}`, { method, headers: { 'content-type': 'application/json', ...(agent && { 'x-rw-agent': agent }) }, ...(body && { body: JSON.stringify(body) }) }), got = await res.json()
+    if (!res.ok) throw new Error(`${method} ${url} → ${res.status} ${got.error ?? ''}`)
+    return got
+  }
+  const rows = async () => (await call('GET', `/researches/${rid}/notes`)).notes.filter((n) => n.format === 'md' && n.topics.length)
+  let same = (await rows()).find((n) => n.review === 'ok')
+  if (!same) { const [n] = await rows(); await call('PATCH', `/researches/${rid}/notes/head`, { file: n.file, patch: { review: 'ok' }, baseHash: n.hash }); same = (await rows()).find((x) => x.review === 'ok') }
+  await call('POST', `/agent-chats/${chat}/canon`, {
+    file: note, topic: same.topics[0],
+    why: { stable: '도구와 세는 차례가 정해졌고, 뒤의 확인이 이 방법을 그대로 씁니다.', complete: '꼭짓점 9개까지의 수가 알려진 표와 같습니다.', alone: '작업을 열지 않아도 쓴 도구와 확인한 방법을 알 수 있습니다.' },
+    same: { file: same.file, why: '같은 그래프를 다루지만 만드는 방법은 적혀 있지 않습니다.' },
+  }, 'claude-code')
+}
+
+/** 만든 작업의 id: { chat: 맡은 대화, note, judge, recheck, end, closed, plan, start, replaced } */
 export async function seedTaskDocs(base, rid, repo) {
   const git = (...args) => execFileSync('git', ['-C', repo, ...args], { env: { ...process.env, ...WHO }, stdio: 'pipe' })
   const commit = (msg, author) => { git('add', '-A'); git('commit', '-q', '--allow-empty', '-m', msg, ...(author ? [`--author=${author}`] : [])) }
@@ -121,5 +138,5 @@ export async function seedTaskDocs(base, rid, repo) {
   await judge(replaced, 'C-01', 'send-back', '예의 꼭짓점 수를 적어 주세요')
   await judge(replaced, 'C-02', 'send-back', '반례가 알려져 있습니다. 문장을 다시 보세요')
   await more(replaced, { claims: { add: [{ replaces: 'C-02', statement: '목록 크기 4로는 칠할 수 없는 평면 그래프가 있다.', question: '반례가 맞는가', evidence: [{ kind: 'lit', ref: 'Voigt 1993', level: 'full' }] }] } })
-  return { note, judge: judgeId, recheck, end, closed, plan: planId, start, replaced }
+  return { note, chat, judge: judgeId, recheck, end, closed, plan: planId, start, replaced }
 }

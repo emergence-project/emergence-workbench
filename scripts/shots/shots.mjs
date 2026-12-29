@@ -20,7 +20,7 @@ import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { sampleDir } from './sample-dir.mjs'
 import { clearAgentEdits, seedAgentEdits, seedConceptTalk, seedEditTalk, seedLongEdit } from './agent-edits.mjs'
 import { seedChanges, seedBlockHistory, seedNoteHistory } from './changes.mjs'
-import { endTaskDocs, openMain, seedTaskDocs } from './task-docs.mjs'
+import { endTaskDocs, openCanonCard, openMain, seedTaskDocs } from './task-docs.mjs'
 import { seedOutputTask, seedTaskList } from './task-list.mjs'
 import { seedVerification } from './verification.mjs'
 import { appDocsReply, entrustReply, historyReply, specClaimsReply } from './app-docs.mjs'
@@ -263,6 +263,10 @@ try {
     if (name.includes('-approve-again') || wasAgain) await page.goto('about:blank')
     // 초안으로 연 명세: 앞에서 받아 둔 옛 목록으로도 열려야 하므로 뒤에만 새로 연다
     wasAgain = name.includes('-approve-again') || name.includes('-draft-link')
+    if (name.startsWith('canon-')) {
+      if (name.startsWith('canon-card') && taskDocs?.chat) try { await openCanonCard(base, rid, taskDocs) } catch (e) { problems.push(`${name}: 정본 후보 카드를 열지 못함 (${e.message})`) }
+      await page.goto('about:blank')
+    }
     if (/^task-doc/.test(name)) {
       if (name === 'task-doc-ask-main') try { await openMain(base, rid) } catch (e) { problems.push(`${name}: 주 대화를 열지 못함 (${e.message})`) }
       if (name === 'task-doc-judge') await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})

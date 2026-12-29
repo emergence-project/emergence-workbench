@@ -920,6 +920,12 @@ export const DEFAULT_SCREENS = [
   ['task-note', '#/r/{rid}/w/{doc:note}', '고친 횟수', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   ['task-note-restore', '#/r/{rid}/w/{doc:note}', '[data-ui="이 버전으로 되돌리기"]:enabled', ['작업 노트 버전 기록', '[data-ui="노트 이력"] [data-ui="이력 커밋"] >> nth=1']],
   ['task-note-move', '#/r/{rid}/w/{doc:note}', '[data-ui="옮기면 바뀌는 것"]', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"]:not([disabled])']],
+  // 정본으로 옮기기 (명세 156 PR 3): 노트의 ⋯, 노트 하나의 창, 여럿 고르는 창(둘을 고름), 후보 카드(노트 위 · 대화)
+  ['canon-menu', '#/r/{rid}/w/{doc:note}', '정본으로 옮기기', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]']],
+  ['canon-one', '#/r/{rid}/w/{doc:note}', '[data-ui="정본으로 옮기기 창"] [data-ui="받을 주제"]:not([disabled])', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]', '정본으로 옮기기']],
+  ['canon-many', '#/r/{rid}/k/{doc:judge}', '[data-ui="받을 주제"]:not([disabled])', ['여럿 골라 정본으로 옮기기', '[data-ui="옮길 노트 목록"] li:first-child label']],
+  ['canon-card-note', '#/r/{rid}/w/{doc:note}', '정본 후보 카드'],
+  ['canon-card', '#/agent/{doc:chat}', '정본 후보 카드'],
   ['task-doc-plan-open', '#/r/{rid}/k/{doc:judge}', '읽을 글', '[data-ui="계획"] > summary'],
   ['task-doc-recheck', '#/r/{rid}/k/{doc:recheck}', '재확인 사유'],
   // 노트에 반영 (명세 109): 승인한 주장의 반영 창. 재확인이 필요한 옆 주장은 단추가 막혀 있다
