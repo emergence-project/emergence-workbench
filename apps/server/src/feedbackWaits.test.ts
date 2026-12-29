@@ -299,6 +299,36 @@ describe('다른 PR을 기다리는 피드백', () => {
     expect(merges).toBe(0)
   })
 
+  it('다른 PR을 읽는 사이에 닫은 PR이 다시 열리거나 합쳐지면 떼지 않는다 (12/29 깊은 검토)', async () => {
+    const id = chats.handOff(NEW).id
+    await idle(id)
+    await chats.appSubmit(id, { title: '이 대화의 PR', body: '' })
+    const own = chats.get(id).pr!.number
+    const stored = (chats as unknown as { chats: Map<string, Stored> }).chats.get(id)!
+    const file = path.join(fb, 'status.yaml'), before = fs.readFileSync(file, 'utf8')
+    /** 닫힌 채로 부르고, 결과로 적을 PR을 읽는 사이에 바꾼다 */
+    const during = async (change: () => void) => {
+      ownPr = async () => ({ state: 'CLOSED', base: 'main' })
+      let open = () => {}
+      github = new Promise<void>((ok) => { open = ok })
+      const said = chats.feedbackAnswer(id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704 }).then(() => 'ok', (e: Error) => e.message)
+      await new Promise((ok) => setImmediate(ok))
+      change(); open()
+      return said
+    }
+    for (const state of ['OPEN', 'MERGED'] as const) {
+      expect(await during(() => { ownPr = async () => ({ state, base: 'main' }) })).toMatch(/닫힌 것을 확인하지 못해/)
+      expect(fs.readFileSync(file, 'utf8')).toBe(before)
+      expect(stored.pr?.number).toBe(own)
+    }
+    // 제 PR을 읽는 바로 그 사이에 앱이 합침을 적었다: 기존 규칙대로 결과를 적되 PR은 남긴다
+    ownPr = async () => { stored.merged = 'abc'; return { state: 'CLOSED', base: 'main' } }
+    github = undefined
+    await chats.feedbackAnswer(id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704 })
+    expect(item().status?.commit).toBe('#1704')
+    expect(stored).toMatchObject({ pr: { number: own }, merged: 'abc' })
+  })
+
   it('기다리는 동안 누구의 차례도 아니고 대화를 깨우지 않는다. 코멘트를 보내면 에이전트 차례 (C2, C8)', async () => {
     await waiter()
     expect(item().status).toMatchObject({ state: '확인 필요', waits_pr: 234 })

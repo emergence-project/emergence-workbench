@@ -24,16 +24,21 @@ export function keepPr(c: PrState, next?: number): void {
  * 다른 PR(pr)을 결과로 적으려는 대화의 지금 PR이 합치지 않고 닫혔으면 그 번호 (12/29 에이전트 제안): 합쳐질 수 없으니 다른 PR을 적어도 된다.
  * GitHub을 읽지 못하면 undefined: 열려 있을지 모르는 제 PR을 두고 다른 PR을 결과로 적지 않게
  */
-export async function closedOwn(d: Pick<FixedByDeps, 'prOnGithub'>, c: PrState, pr: number): Promise<number | undefined> {
+export async function closedOwn(d: Pick<FixedByDeps, 'prOnGithub'>, c: PrState, pr: number | undefined): Promise<number | undefined> {
   const own = c.pr?.number
-  if (!own || c.merged || own === pr) return undefined
+  if (!pr || !own || c.merged || own === pr) return undefined
   const v = await d.prOnGithub?.(own).catch(() => undefined)
   return typeof v === 'object' && v.state === 'CLOSED' ? own : undefined
 }
 
-/** 닫은 PR을 대화에서 뗀다: PR을 열지 않은 대화처럼, 결과로 적은 PR이 앱에 들어오고 승인하면 보관된다. 남겨 두면 합쳐지기를 끝없이 기다린다 */
+/** 제 PR(own)이 아직 합쳐질 수 있어 다른 PR을 결과로 적지 않는다는 거절 */
+export const ownPrOpen = (own: number): WorkbenchError => new WorkbenchError(409, t(
+  `이 대화의 PR #${own}이 합쳐지거나 닫힌 것을 확인하지 못해 다른 PR을 결과로 적지 않습니다`,
+  `This conversation's own PR #${own} is not known to be merged or closed, so another PR is not recorded`))
+
+/** 닫은 PR을 대화에서 뗀다: PR을 열지 않은 대화처럼, 결과로 적은 PR이 앱에 들어오고 승인하면 보관된다. 남겨 두면 합쳐지기를 끝없이 기다린다. 그 사이 합쳐졌으면 떼지 않는다 */
 export function dropPr(c: Stored, closed: number): void {
-  if (c.pr?.number !== closed) return
+  if (c.merged || c.pr?.number !== closed) return
   delete c.pr; delete c.ci; delete c.ciSince; delete c.ciFailed; delete c.ciPassed; delete c.ciSeen; delete c.ciRetries
 }
 
