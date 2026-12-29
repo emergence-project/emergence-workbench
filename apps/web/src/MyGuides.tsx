@@ -106,12 +106,13 @@ function DefaultDialog({ guides, onClose }: { guides: readonly MyGuideView[]; on
 }
 
 /** 기본 설정을 여는 글자 단추와 그 창 */
-function DefaultLink({ guides }: { guides: readonly MyGuideView[] }) {
+function DefaultLink({ guides, bordered }: { guides: readonly MyGuideView[]; bordered?: boolean }) {
   const { open, dialog } = useDefaults(guides)
-  return <><TextButton sm strong data-ui="기본 설정 보기" onClick={open}>{t('기본 설정 보기', 'View the default')}</TextButton>{dialog}</>
+  const name = t('기본 설정 보기', 'View the default')
+  return <>{bordered ? <Button sm data-ui="기본 설정 보기" onClick={open}>{name}</Button> : <TextButton sm strong data-ui="기본 설정 보기" onClick={open}>{name}</TextButton>}{dialog}</>
 }
 /** 화면 위의 안내 한 줄: 이 대화의 기본 지침을 바꾸기 전에도 바꾼 뒤에도 본다 */
-export const MyGuideIntro = ({ guides }: { guides: readonly MyGuideView[] }) => guides.length ? <p className="ag-note" data-ui="기본 지침 안내">{t('「수정」이 있는 글은 내 글로 바꿀 수 있습니다. 앱의 기본 설정은 언제든 볼 수 있습니다.', 'You can replace the texts that have “Edit”. The defaults of the app are always here to read.')} <DefaultLink guides={guides} /></p> : null
+export const MyGuideIntro = ({ guides }: { guides: readonly MyGuideView[] }) => guides.length ? <div className="mg-intro" data-ui="기본 지침 안내"><p className="ag-note">{t('「수정」으로 내 글로 바꿉니다.', 'Use “Edit” to make a text your own.')}</p><DefaultLink guides={guides} bordered /></div> : null
 
 /** 「글 파일」 제목의 ⋯: 바꾼 글을 한 번에 되돌린다. 바꾼 글이 없으면 없다 */
 export function MyGuidesMenu({ guides, onSaved }: { guides: readonly MyGuideView[]; onSaved: Say }) {
@@ -196,10 +197,11 @@ function Editor({ g: first, onSaved, onClose }: { g: MyGuideView; onSaved: Say; 
     if (now) { setBase(now); setDraft(now.mine?.body || now.app.trim()); setStale(false) }
   }
   return <div className="mg-open" data-ui="지침 고치기">
-    <p className="ag-note">{t('내 글로 저장합니다. 앱에 든 기본 설정은 바뀌지 않습니다.', 'This saves your own text. The default in the app does not change.')} <DefaultLink guides={[g]} /></p>
+    <p className="ag-note">{t('내 글로 저장합니다. 앱에 든 기본 설정은 바뀌지 않습니다.', 'This saves your own text. The default in the app does not change.')}</p>
     {stale && <p className="cr-stale">{t('그새 내 글이 바뀌었습니다. 다시 읽으면 여기서 수정한 내용은 없어집니다. ', 'Your text changed in the meantime. Reloading discards what you edited here. ')}<TextButton onClick={() => void reload()}>{t('다시 읽기', 'Reload')}</TextButton></p>}
     <textarea className="tex-code cr-edit" data-ui="지침 원문" aria-label={NAMES[g.id]().name} rows={Math.min(28, Math.max(12, draft.split('\n').length + 1))} value={draft} spellCheck={false} autoFocus onChange={(e) => setDraft(e.target.value)} />
     <div className="mg-foot">
+      <DefaultLink guides={[g]} bordered /><span className="sp" />
       <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
       <Button primary disabled={busy || stale || !draft.trim() || draft === start} onClick={check}>{t('저장', 'Save')}</Button>
     </div>
