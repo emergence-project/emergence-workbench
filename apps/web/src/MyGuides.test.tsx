@@ -1,0 +1,37 @@
+// 앱 지침을 내 글로 바꾸는 줄 (명세 157): 늘 보이는 것은 「내 글」과 「수정」뿐이고, 되돌리기는 ⋯ 안이다. 띠는 내 글을 쓰는 글만 본다
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { MyGuideView } from '@rw/core/contract/settings'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { MyGuideBanner, MyGuideRow, MyGuidesMenu, plainTags } from './MyGuides'
+
+const g = (mine: Partial<NonNullable<MyGuideView['mine']>> | null, id: MyGuideView['id'] = 'library'): MyGuideView => ({
+  id, source: 'x.md', app: '# A\n\n- APP', appHash: '0'.repeat(16), file: '~/x', hash: 'h',
+  mine: mine && { use: 'mine', using: 'mine', problem: null, changed: false, body: 'MINE', updated: '2026-12-29', unpublished: false, ...mine },
+})
+const say = () => undefined
+const draw = (el: React.ReactNode) => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{el}</QueryClientProvider>)
+
+describe('앱 지침을 내 글로', () => {
+  it('바꾸지 않은 글에는 수정만, 바꾼 글에는 「내 글」과 ⋯가 더 있다. 되돌리기는 줄에 보이지 않는다', () => {
+    const plain = draw(<MyGuideRow g={g(null)} onSaved={say} />), mine = draw(<MyGuideRow g={g({})} onSaved={say} />)
+    expect(plain).toContain('data-ui="지침 수정"'); expect(plain).not.toContain('글 메뉴'); expect(plain).not.toContain('>내 글<')
+    expect(mine).toContain('글 메뉴'); expect(mine).toContain('>내 글<'); expect(mine).not.toContain('되돌리기')
+  })
+  it('프로젝트와 라이브러리의 글은 이름이 다르다', () => {
+    expect(draw(<MyGuideRow g={g(null, 'research')} onSaved={say} />)).toContain('프로젝트 대화 지침')
+    expect(draw(<MyGuideRow g={g(null)} onSaved={say} />)).toContain('라이브러리 대화 지침')
+  })
+  it('띠는 내 글을 쓰고 기본 설정이 바뀐 글에만 나온다', () => {
+    expect(draw(<MyGuideBanner guides={[g(null), g({}), g({ use: 'app', using: 'app', changed: true })]} onSaved={say} />)).toBe('')
+    expect(draw(<MyGuideBanner guides={[g({ changed: true })]} onSaved={say} />)).toContain('라이브러리 대화 지침')
+  })
+  it('모두 되돌리기는 내 글이 있을 때만 있다', () => {
+    expect(draw(<MyGuidesMenu guides={[g(null), g({ use: 'app', using: 'app' })]} onSaved={say} />)).toBe('')
+    expect(draw(<MyGuidesMenu guides={[g({})]} onSaved={say} />)).toContain('내 글 전체 메뉴')
+  })
+  it('내 글을 읽지 못하면 까닭을 적는다', () => {
+    expect(draw(<MyGuideRow g={g({ using: 'app', problem: 'unreadable' })} onSaved={say} />)).toContain('내 글의 문제')
+  })
+  it('꺾쇠 이름은 글자로 남긴다', () => expect(plainTags('사용자는 <대상>을 a < b')).toBe('사용자는 &lt;대상>을 a < b'))
+})

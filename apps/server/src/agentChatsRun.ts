@@ -14,7 +14,7 @@ import { boxedClone } from './appBox.js'
 import { inGitBox } from './gitBox.js'
 import { appEnv } from './appWorktree.js'
 import { protectedNote, readProtectedList } from './protectedList.js'
-import { andAuto, autoOf, currentTool, envOf, reviewersOf, type AgentSettings } from '@rw/core'
+import { LIBRARY_RID, andAuto, autoOf, currentTool, envOf, reviewersOf, type AgentSettings } from '@rw/core'
 import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -354,7 +354,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       }
       const env = { ...(app && appEnv(c.id, (c.agent ?? 'claude-code') === 'claude-code' ? c.worktree : undefined)), ...accountEnv(this.deps.accounts, c) }
       // 받는 지침 (12/4 D1, agentGuide.ts): 다른 앱(profile)을 고치는 대화는 그 앱의 규칙을 따르므로 넣지 않는다. 언어는 설정 › 대화 언어
-      const guideOf = (kind: GuideKind, repo?: string) => ({ ...(this.deps.guide && !app?.profile?.id && { guide: this.deps.guide({ kind, agent: c.agent, ...(repo && { repo }) }) }), ...(this.deps.lang && { lang: this.deps.lang() }), ...(c.parent && (kind === 'central' || kind === 'project') && this.deps.report && { report: this.deps.report() }) })
+      const guideOf = (kind: GuideKind, repo?: string) => ({ ...(this.deps.guide && !app?.profile?.id && { guide: this.deps.guide({ kind, agent: c.agent, ...(repo && { repo }) }) }), ...(this.deps.lang && { lang: this.deps.lang() }), ...(c.parent && (kind === 'central' || kind === 'project' || kind === 'library') && this.deps.report && { report: this.deps.report() }) })
       // 중앙이 연 하위 대화는 시작할 때 서버 주소 · 작업 폴더 · 계정을 안다 (11/30 피드백 「하위 대화」)
       const place = c.parent ? { cwd: p.repo, server: this.deps.server?.(), account: accountNameOf(this.deps.accounts, c), shotsPort: env.SHOTS_PORT, computer: os.hostname().replace(/\.local$/i, '') } : undefined
       const input: RunInput = {
@@ -371,7 +371,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         extraDirs: app ? [] : this.deps.extraDirs(), ...(folders && { folders, lent: folders.lent }), ...(net && { net, noAsk: !!c.asked, lastBox: c.box }),
         brief: (app
           ? appBriefFor({ branch: c.branch ?? '', boxed: !!c.worktree && boxedClone(c.worktree) && (c.agent ?? 'claude-code') === 'claude-code', write: c.write, mode, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...reads, ...guideOf(c.feedback ? 'feedback' : 'app') })
-          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, ...(c.asked && { asked: c.asked.kind }), ...projectTools(p.repo, prompt), ...reads, ...guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : 'project', p.repo) }))
+          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, ...(c.asked && { asked: c.asked.kind }), ...projectTools(p.repo, prompt), ...reads, ...guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : c.rid === LIBRARY_RID ? 'library' : 'project', p.repo) }))
           + (needsTitle(c) ? `\n${TITLE_BRIEF}` : ''), // 첫 줄 제목이면 첫 답 끝에 한 번 짓기 (12/2, agentChatTitle.ts)
         write: c.write,
         ...(app ? { appChat: c.id } : c.rid === CENTRAL_RID && { central: true }), ...(c.rid !== CENTRAL_RID && { chat: c.id }), env,

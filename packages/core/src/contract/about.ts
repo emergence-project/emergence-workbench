@@ -78,7 +78,7 @@ export type AboutGuideQuery = z.infer<typeof AboutGuideQuery>
 export type AboutGuide = z.infer<typeof AboutGuide>
 
 /** 받는 지침을 보이는 대화 종류 (서버 agentGuide.ts GUIDE_KINDS와 같은 목록) */
-export const AGENT_GUIDE_KINDS = ['outside', 'app', 'feedback', 'central', 'project'] as const
+export const AGENT_GUIDE_KINDS = ['outside', 'app', 'feedback', 'central', 'project', 'library'] as const
 
 /** GET /api/agent-guide?kind=&project=: 그 종류의 대화가 받는 지침 (12/4 D1, 설정 › 에이전트 › 받는 지침 · 프로젝트 정보 › 규칙) */
 export const AgentGuideQuery = z.object({
