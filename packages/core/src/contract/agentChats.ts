@@ -11,7 +11,7 @@ import { WorkLinks } from './agentWork.js'
 import { CLOUDS } from './agentCloud.js'
 import { OPEN_PICK } from './openPick.js'
 export * from './agentChatsItems.js'
-import { CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, AgentId, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText, SendCardText } from './agentChatsItems.js'
+import { DEBATE_ASKS, DEBATE_ASKS_MAX, CHAT_WRITE, CHAT_STATES, ASK_ANSWERS, CHAT_MODES, CHAT_KINDS, ChatAuto, ChatModel, AGENT_KINDS, AgentId, CHAT_EFFORTS, ATTACH_KINDS, IMAGE_TYPES, ChatScope, Attach, ROOM_VERDICTS, DebateSeat, Chat, OtherApp, FeedbackCardText, ProjectCardText, SendCardText } from './agentChatsItems.js'
 // ---------- 요청 ----------
 
 /** 붙여 넣은 그림 (base64, 한 장 5MB까지). name은 파일 이름으로 보낸 지시의 칩에 보인다 */
@@ -337,19 +337,19 @@ export const ROOM_MAX = 4
 /** model · effort = 방에서 부를 때 쓰는 모델 · 노력 (없으면 그 에이전트의 기본, 12/26). 방장의 값은 여기가 아니라 중앙 대화의 설정이다 */
 export const RoomMember = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS), by: z.enum(['user', 'host']), reason: z.string().optional(), at: z.string(), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional() }).strict()
 /** 방 규칙: hostInvite = 방장이 초대해도 됨(read · talk까지), defaultPerm = 새로 들어올 때 권한, callMax = 방장이 한 번에 부르는 수.
- *  @모두는 늘 서로의 답을 가린 채 동시에 답한다(독립). 서로 비판하는 일은 토론 대화가 맡는다 (11/20 「토론 + 정해진 4단계」가 「독립 | 토론」 고르기를 바꿈) */
+ *  @모두는 늘 서로의 답을 가린 채 동시에 답한다(독립). 서로의 답을 따지는 일은 토론 대화가 맡는다 (11/20 토론 대화가 「독립 | 토론」 고르기를 바꿈) */
 export const RoomRules = z.object({ hostInvite: z.boolean(), defaultPerm: z.enum(['read', 'talk']), callMax: z.number().int().min(1).max(3) }).strict()
 /** 토론 대화의 기록에 남는 방식: independent = 중앙의 @모두(비판 없음), debate = 토론 대화 */
 export const ROOM_MODES = ['independent', 'debate'] as const
 /**
  * 토론 기록 한 줄 (11/20): @모두 · 여럿을 부른 차례와 끝낸 토론마다. flipped = 나중에 틀린 것으로 드러남 (사용자가 표시).
- * 토론이면 chat = 토론 대화 id, rounds = 비판 차례 수(건너뛰었으면 0), changed = 입장을 바꾼 수, line = 정리의 고른 안
+ * 토론이면 chat = 토론 대화 id, asks = 사회자가 물은 차례 수(12/29 전의 토론은 rounds = 비판 차례 수), changed = 입장을 바꾼 수, line = 정리의 고른 안
  */
 export const VerdictEntry = z.object({ at: z.string(), q: z.string(), mode: z.enum(ROOM_MODES), votes: z.array(z.object({ agent: AgentId, v: z.enum(ROOM_VERDICTS) }).strict()), flipped: z.boolean(),
-  chat: z.string().optional(), rounds: z.number().int().optional(), changed: z.number().int().optional(), line: z.string().optional() }).strict()
-/** 토론을 열 때의 기본값: 에이전트마다 마지막에 고른 모델 · 생각, 정리 모델, 비판 차례, 건너뛰기 (토론에서 바꾸면 여기도 바뀐다) */
-export const DebateDefaults = z.object({ seats: z.array(DebateSeat), judge: DebateSeat, rounds: z.number().int().min(0).max(2), skip: z.boolean() }).strict()
-export const DEBATE_DEFAULT: DebateDefaults = { seats: [], judge: { agent: 'claude-code', model: 'opus', effort: 'medium' }, rounds: 1, skip: true }
+  chat: z.string().optional(), rounds: z.number().int().optional(), asks: z.number().int().optional(), changed: z.number().int().optional(), line: z.string().optional() }).strict()
+/** 토론을 열 때의 기본값: 에이전트마다 마지막에 고른 모델 · 생각, 사회자, 사회자가 묻는 차례의 한도 (토론에서 바꾸면 여기도 바뀐다). rounds · skip은 12/29 전에 저장한 값이라 읽기만 하고 쓰지 않는다 */
+export const DebateDefaults = z.object({ seats: z.array(DebateSeat), judge: DebateSeat, asks: z.number().int().min(0).max(DEBATE_ASKS_MAX).default(DEBATE_ASKS), rounds: z.number().int().optional(), skip: z.boolean().optional() }).strict()
+export const DEBATE_DEFAULT: DebateDefaults = { seats: [], judge: { agent: 'claude-code', model: 'opus', effort: 'medium' }, asks: DEBATE_ASKS }
 /** 방: host = 방장(수정을 가진 사람), members = 방장 포함 (사용자 말고 4명까지), asking = 지금 답하는 사람, log = 토론 기록(최근 것부터, total · flipped는 전체 수), debate = 토론 기본값 */
 export const RoomState = z.object({ host: AgentId, members: z.array(RoomMember), rules: RoomRules, asking: z.array(AgentId),
   log: z.object({ total: z.number(), flipped: z.number(), recent: z.array(VerdictEntry) }).strict(), debate: DebateDefaults.default(DEBATE_DEFAULT) }).strict()
@@ -359,8 +359,8 @@ export const DEBATE_RID = '_debate'
 /** POST /agent-debate (사용자) · /agent-debate/host (방장 debate_open): 토론 열기. agents가 없으면 방장 말고 방 사람 모두 */
 export const DebateOpenBody = z.object({ q: z.string().trim().min(1).max(8000), agents: z.array(AgentId).max(4).optional() }).strict()
 export const DebateOpened = z.object({ id: z.string() }).strict()
-/** POST /agent-debate/:id/settings: 비판 차례 · 건너뛰기 · 참가자(모델 · 생각) · 정리 모델. 고른 값은 다음 토론의 기본이 된다 */
-export const DebateSettingsBody = z.object({ rounds: z.number().int().min(0).max(2).optional(), skip: z.boolean().optional(), seats: z.array(DebateSeat).min(2).max(4).optional(), judge: DebateSeat.optional() }).strict()
+/** POST /agent-debate/:id/settings: 사회자가 묻는 차례의 한도 · 참가자(모델 · 생각) · 사회자. 고른 값은 다음 토론의 기본이 된다 */
+export const DebateSettingsBody = z.object({ asks: z.number().int().min(0).max(DEBATE_ASKS_MAX).optional(), seats: z.array(DebateSeat).min(2).max(4).optional(), judge: DebateSeat.optional() }).strict()
 export const RoomInviteBody = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS).optional(), reason: z.string().trim().max(200).optional() }).strict()
 export const RoomPermBody = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS) }).strict()
 /** POST /agent-room/model: 참가자의 모델 · 노력 (보낸 칸만 바꾼다. model default = 그 에이전트의 기본) */

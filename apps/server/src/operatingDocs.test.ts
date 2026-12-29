@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner } from './agentChats.js'
 import { generateStatus } from './agentStatus.js'
 import { buildApp } from './app.js'
+import { lockedNames } from './guideLocks.js'
 import { hashOf } from './fsutil.js'
 import { createMcpServer } from './mcp.js'
 import { listOperatingDocs, OPERATING_NOTICE } from './operatingDocs.js'
@@ -57,6 +58,80 @@ beforeEach(async () => {
   await vi.waitFor(async () => expect((await app.inject({ url: `/api/agent-chats/${chat}` })).json().chat.state).toBe('idle'))
 })
 afterEach(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) })
+
+describe('화면이 쓰는 길 (명세 158 PR 2)', () => {
+  type List = { docs: { file: string; folder: string | null; waiting: number; last: { commit: { authors: { name: string; agent: boolean }[] } | null; uncommitted: boolean } }[]; deeper: number }
+  const list = async () => (await app.inject({ url: `${R}/operating-docs` })).json<List>()
+  const save = (file: string, content: string, baseHash = hashOf(text(file))) => app.inject({ method: 'PUT', url: `${R}/manuscript/part`, payload: { file, content, baseHash } })
+  const gone = (file: string, headers = {}) => app.inject({ method: 'DELETE', url: `${R}/project-docs?file=${encodeURIComponent(file)}`, headers })
+
+  it('목록에 마지막에 고친 이, 기다리는 수정안, 보이지 않는 깊은 글의 수가 있다', async () => {
+    const mine = put(`${OPS}/mine.md`, '# Mine\n\nMy text.\n'); put(`${OPS}/a/b/deep.md`, '# Deep\n'); commitAll()
+    const file = await filled('Symbols', { folder: 'a' })
+    await write(mine, [{ old: 'My text.', new: 'Other text.' }])
+    const { docs, deeper } = await list(), at = (f: string) => docs.find((d) => d.file === f)!
+    expect(deeper).toBe(1); expect(docs).toHaveLength(2)
+    expect(at(mine)).toMatchObject({ folder: null, waiting: 1, last: { uncommitted: false, commit: { authors: [{ agent: false }] } } })
+    expect(at(file)).toMatchObject({ folder: 'a', waiting: 0, last: { commit: { authors: [{ name: 'Claude', agent: true }] } } })
+  })
+  it('사용자가 저장한다. 읽은 뒤 바뀌었으면 쓰지 않는다', async () => {
+    const file = put(`${OPS}/x.md`, '# X\n')
+    expect((await save(file, '# X\n\nMore.\n')).statusCode).toBe(200); expect(text(file)).toBe('# X\n\nMore.\n')
+    expect((await save(file, 'no', 'old')).statusCode).toBe(409); expect(text(file)).toBe('# X\n\nMore.\n')
+    expect((await save('workbench/rules/style.md', 'no')).statusCode).not.toBe(200)
+  })
+  it('사용자가 옮기면 사용자의 커밋이 되고, 에이전트의 문단은 계속 에이전트의 것이다', async () => {
+    const file = await filled()
+    const moved = await call<{ file: string }>(`${R}/project-docs/move`, { file, side: 'operations', folder: 'Ref' })
+    expect(moved.file).toBe(`${OPS}/Ref/symbols.md`); expect(g(repo, 'log', '-1', '--format=%an')).toBe('Researcher')
+    expect(await write(moved.file, [{ old: 'First row.', new: 'New row.' }])).toMatchObject({ changes: 0 }); expect(text(moved.file)).toContain('New row.')
+    await call(`${R}/project-docs/move`, { file: moved.file, side: 'operations', folder: null }, AGENT, 403)
+  })
+  it('지우면 휴지통으로 가고 원래 자리로 되살린다. 에이전트는 지우지 못한다', async () => {
+    const file = put(`${OPS}/Ref/x.md`, '# X\n')
+    expect((await gone(file, AGENT)).statusCode).toBe(403)
+    const r = await gone(file); expect(r.statusCode, r.body).toBe(200); expect(fs.existsSync(abs(`${OPS}/Ref`))).toBe(false)
+    expect(await call(`${R}/notes/trash/${r.json<{ id: string }>().id}/restore`, {})).toEqual({ path: file }); expect(text(file)).toBe('# X\n')
+    expect((await gone('AGENTS.md')).statusCode).toBe(404)
+  })
+})
+
+describe('폴더와 두 자리 (명세 158, 예전 시안)', () => {
+  const RULES = 'workbench/rules', P = `${R}/project-docs`
+  it('폴더째 지침으로 옮기면 규칙이 되고, 되돌려도 문단의 쓴 이가 그대로다', async () => {
+    const file = await filled('Symbols', { folder: '표기' })
+    const { docs } = await call<{ docs: { file: string }[] }>(`${P}/folder`, { side: 'operations', name: '표기', to: { side: 'rules', name: '표기' } })
+    expect(docs.map((d) => d.file)).toEqual([`${RULES}/표기/symbols.md`]); expect(fs.existsSync(abs(`${OPS}/표기`))).toBe(false)
+    const guides = (await app.inject({ url: `${R}/guides` })).json<{ files: { file: string }[] }>().files.map((f) => f.file)
+    expect(guides).toContain(docs[0]!.file)
+    expect(g(repo, 'log', '-1', '--format=%an')).toBe('Researcher')
+    await call(`${P}/folder`, { side: 'rules', name: '표기', to: { side: 'operations', name: '표기' } })
+    expect(await write(file, [{ old: 'First row.', new: 'New row.' }])).toMatchObject({ changes: 0 })
+  })
+  it('에이전트의 요청, 있는 폴더 이름, 잠긴 글, 글이 아닌 파일이 든 폴더는 거절하고 그대로 둔다 (C5 · C7)', async () => {
+    put(`${OPS}/a/x.md`, '# X\n'); put(`${RULES}/a/y.md`, '# Y\n'); put(`${RULES}/b/z.md`, '---\nlocked: true\n---\n# Z\n'); put(`${OPS}/c/w.md`, '# W\n'); put(`${OPS}/c/data.csv`, '1')
+    const move = (from: string, name: string, to: string, status: number, headers = {}) => call(`${P}/folder`, { side: from, name, to: { side: to, name } }, headers, status)
+    await move('operations', 'a', 'rules', 403, AGENT); await move('operations', 'a', 'rules', 409); await move('rules', 'b', 'operations', 423); await move('operations', 'c', 'rules', 409)
+    await call(P, { side: 'operations', title: 'New', folder: 'A', newFolder: true }, {}, 409)
+    for (const f of [`${OPS}/a/x.md`, `${RULES}/a/y.md`, `${RULES}/b/z.md`, `${OPS}/c/w.md`]) expect(fs.existsSync(abs(f)), f).toBe(true)
+  })
+  it('제목을 바꾸면 파일 이름은 그대로다', async () => {
+    const plain = put(`${OPS}/x.md`, '# X\n\nText.\n'), head = put(`${RULES}/y.md`, '---\ntitle: Y\nstatus: accepted\n---\n# Old\n')
+    await call(`${P}/title`, { file: plain, title: '새 $1 이름' }); await call(`${P}/title`, { file: head, title: 'New' })
+    expect(text(plain)).toBe('# 새 $1 이름\n\nText.\n'); expect(text(head)).toBe('---\ntitle: "New"\nstatus: accepted\n---\n# Old\n')
+  })
+  it('폴더를 지우면 글이 모두 휴지통에 가고, 되살릴 때 그새 생긴 글을 덮지 않는다', async () => {
+    put(`${OPS}/a/x.md`, '# X\n'); put(`${OPS}/a/y.md`, '# Y\n')
+    const r = await app.inject({ method: 'DELETE', url: `${P}/folder?side=operations&name=a` }); expect(r.statusCode, r.body).toBe(200); expect(fs.existsSync(abs(`${OPS}/a`))).toBe(false)
+    put(`${OPS}/a/y.md`, '# Newer\n')
+    await call(`${R}/notes/trash/${r.json<{ id: string }>().id}/restore`, {})
+    expect([text(`${OPS}/a/x.md`), text(`${OPS}/a/y.md`), text(`${OPS}/a/y-2.md`)]).toEqual(['# X\n', '# Newer\n', '# Y\n'])
+  })
+  it('폴더 안의 잠긴 규칙도 잠긴 지침이다', () => {
+    put(`${RULES}/b/z.md`, '---\nlocked: true\n---\n# Z\n')
+    expect(lockedNames(repo)).toContain(`${RULES}/b/z.md`)
+  })
+})
 
 describe('자리', () => {
   it('맨 위와 한 겹 폴더의 글만 읽고, 규칙과 섞이지 않는다 (C1)', () => {

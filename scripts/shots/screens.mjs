@@ -71,8 +71,8 @@ export const DEFAULT_SCREENS = [
   ['repos', '#/repos', '저장소 줄'],
   // 프로젝트 하나의 저장소 (12/23): 에이전트 왼쪽 사이드바의 「저장소」 줄이 여는 가운데 화면
   ['agent-repo', '#/agent/repo/{rid}', '저장소 줄'],
-  // 규칙 쪽 (옛 AGENTS.md 쪽): 저장소의 AGENTS.md, STATUS.md의 규칙 절, workbench/decisions/
-  ['info-agents', '#/r/{rid}/agents', '결정'],
+  // 규칙과 운영 (명세 158): 승인해야 바뀌는 글과 에이전트가 바로 고치는 글의 두 단. 폰도 찍는다
+  ['info-agents', '#/r/{rid}/agents', '글 줄'],
   // 지침 파일 탭 (명세 126): 규칙 아래 파일 줄 · 잠그기 · 연필, 연필을 누른 원문
   ['guide-file', '#/r/{rid}/f/workbench%2Frules%2Fwriting-style.md', '지침 잠금'],
   ['guide-file-edit', '#/r/{rid}/f/workbench%2Frules%2Fwriting-style.md', '지침 원문', '[data-ui="지침 고치기"]'],
@@ -763,8 +763,8 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-detail-claude', '#/settings/agents/permissions', '에이전트 계정', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
   // 에이전트 도구와 연결: 이 앱을 부르는 에이전트(MCP) · 터미널 세션(상태 알리기 스위치 하나 + 최근 세션)
   ['settings-agent-tools', '#/settings/agents/tools', '상태 알리기'],
-  // 이 프로젝트의 대화가 받는 지침: 프로젝트 정보 › 규칙의 접은 줄
-  ['info-agents-guide', '#/r/sample-research/agents', '받는 지침 글', ['[data-ui="이 프로젝트의 대화가 받는 지침"] > summary']],
+  // 이 프로젝트의 대화가 받는 지침: 프로젝트 정보 › 규칙과 운영의 접은 줄
+  ['info-agents-guide', '#/r/sample-research/agents', '받는 지침 글', ['[data-ui="앱이 모은 글"] .pd-fold', '[data-ui="이 프로젝트의 대화가 받는 지침"] > summary']],
   // 대화가 쓰는 도구 (12/2): MCP 서버 표(앱 도구 고정 줄 + 예제 github) · 추가 창
   ['settings-agent-mcp', '#/settings/agents/tools', '대화가 쓰는 도구'],
   ['settings-agent-mcp-add', '#/settings/agents/tools', 'MCP 서버 추가 창', 'MCP 서버 추가'],
@@ -983,6 +983,8 @@ export const DEFAULT_SCREENS = [
   // 선 아이콘이 검게 채워지던 두 곳 (12/28): 펼친 카드 위의 할 일 · 부위 줄(record-part.mjs가 기록을 넣는다), 크게 보기의 접은 대화. 접은 것은 기억되므로 맨 끝
   ['records-part', '#/r/{rid}/records', '[data-ui="작업 기록 목록"] .record-part + .record-part', ['[data-ui="기록 탭"][data-ui-item="all"]', '[data-ui="작은 기록 카드"]:has-text("사슬 가운데") [data-ui="기록 펼치기"], [data-ui="작은 기록 카드"]:has-text("two chains goes") [data-ui="기록 펼치기"]']],
   ['feedback-gallery-folded', '#/feedback', '접은 대화', ['피드백 차례', '[data-ui="피드백 차례 고르기"] [role="menuitemradio"]:nth-child(1)', '[data-ui="피드백 줄"][data-ui-item^="2026-10-04 09:30"]', '[data-ui="전후 그림"] button', '크게 보기 대화 접기']],
+  // 연 운영 문서: 마지막으로 고친 이와 버전 기록, ⋯의 「지침으로 옮기기」. 다음 글이 옆에 나뉘어 열리므로 맨 끝
+  ['operating-doc', '#/r/{rid}/agents', '운영 문서 고친 때', '[data-ui="글 줄"] [title$="direction-memo.md"]'],
 ]
 
 // 폰 폭(390)에서 찍는 화면 (10/30, styles/phone.css): 아래 탭 넷 · 패널 하나 · 접힌 표. 옆으로 넘치면 실패
@@ -991,6 +993,7 @@ export const PHONE_SCREENS = [
   // 폰으로 #/를 처음 열면 내 차례로 간다 (10/31). 그래서 폰 화면의 맨 앞에 둔다. 넷째 칸이 있으면 그것을 눌러 연 뒤 찍는다
   ['phone-home', '#/', '홈의 답할 것'],
   ['phone-make', '#/', '새로 만들기 시트', '[data-ui="새로 만들기"]'],
+  ['phone-info-agents', '#/r/{rid}/agents', '글 줄'],
   ['phone-manage', '#/manage', '관리 앱 수정'],
   ['phone-shelves', '#/shelves', '라이브러리 자료'],
   ['phone-study', '#/library/study', '책 · 강의 줄'],

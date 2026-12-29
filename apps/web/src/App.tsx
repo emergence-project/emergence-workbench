@@ -73,6 +73,8 @@ import { usePickToFeedback } from './elementPicker'
 import { EmptyBox } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
 import { Toast } from './parts/Toast'
+import { useGuides } from './GuideFile'
+import { isOperatingDoc, useOperatingDocs } from './operatingDocs'
 
 export type { FlashAction } from './flash'
 
@@ -181,6 +183,8 @@ export function App() {
   }, [notes, notesOf, routeFile, rid, setLayout])
   // 작업물 탭의 이름과 입력란 첨부 (사이드바 작업물 줄과 같은 캐시)
   const outputs = useOutputs(rid ?? '', !!rid).data?.outputs
+  // 규칙과 운영 문서의 탭 이름 (명세 158)
+  useOperatingDocs(rid ?? '', !!rid); useGuides(rid ?? '', !!rid)
   const issues = useProjectIssues(researches)
   // 기록을 저절로 올리다 실패하면 화면 아래 알림 (10/19 안 B)
   usePublishFailureFlash(rid)
@@ -190,7 +194,7 @@ export function App() {
   const kindOf = (tab: Tab): string | null => {
     if (tab.k === 'part' || tab.k === 'mspdf') {
       const ms = tab.k === 'part' ? msOfFile(tab.file) : manuscripts.find((m) => m.key === msKeyOfTab(tab))
-      return ms ? NOTE_KIND_LABEL[ms.kind] : null
+      return ms ? NOTE_KIND_LABEL[ms.kind] : tab.k === 'part' && isOperatingDoc(tab.file) ? t('운영', 'Operations') : null
     }
     return tab.k === 'concept' ? t('개념노트', 'Concept note') : tab.k === 'paper' ? t('문헌노트', 'Literature note') : null
   }

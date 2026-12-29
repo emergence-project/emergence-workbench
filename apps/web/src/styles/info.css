@@ -75,3 +75,45 @@ button.info-row:hover, summary.info-row:hover { background: var(--bg-hover); }
 /* 규칙 화면의 결정 줄: 펼치면 본문(읽기만)과 「파일로 열기」 (명세 59) */
 .info-decision-body { padding: 0 var(--sp-4) var(--sp-3); font-size: var(--fs-sm); }
 .info-decision-open { margin-top: var(--sp-2); }
+
+/* 규칙과 운영 (RulesAndOps.tsx, 명세 158): 회색 단 둘, 그 안에 폴더마다 흰 상자 하나 */
+.pd-wrap { container-type: inline-size; }
+.pd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); }
+@container (max-width: 640px) { .pd { grid-template-columns: minmax(0, 1fr); } }
+.pd-col { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; padding: var(--sp-4) var(--sp-3) var(--sp-3); border-radius: var(--r-lg); background: var(--bg-sunken); }
+.pd-col-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: 0 var(--sp-1) 0 var(--sp-2); }
+.pd-col-head h2 { margin: 0; min-width: 0; font-size: var(--fs-lg); font-weight: var(--fw-title); }
+.pd-box { min-width: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); font-size: var(--fs-sm); }
+.pd-box.over { border-color: var(--s-progress); box-shadow: 0 0 0 1px var(--s-progress); }
+.pd-head { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding-right: var(--sp-2); }
+.pd-fold { flex: 1; display: flex; align-items: center; gap: var(--sp-2); min-width: 0; align-self: stretch; padding: 0 0 0 var(--sp-3); border: 0; border-radius: var(--r-lg); background: none; color: inherit; font: inherit; font-size: var(--fs-md); text-align: left; cursor: pointer; }
+.pd-head:has(.pd-naming) > .pd-fold { flex: none; }
+.pd-naming { flex: 1; min-width: 0; }
+.pd-naming.row { padding: var(--sp-1) var(--sp-3) var(--sp-1) 38px; }
+.pd-chev { flex: none; width: 12px; text-align: center; color: var(--text-3); transition: transform .12s; }
+.pd-chev.open { transform: rotate(90deg); }
+.pd-ico { flex: none; display: inline-flex; }
+.pd-ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.pd-link .pd-ico, .pd-common .pd-ico { color: var(--text-3); }
+.pd-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--fw-title); }
+.pd-rows { list-style: none; margin: 0; padding: 0; }
+.pd-rows > li { border-top: 1px solid var(--line); }
+.pd-row { position: relative; }
+.pd-row.dragging { opacity: .4; }
+.pd-link, .pd-common { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-width: 0; min-height: 36px; padding: var(--sp-1) var(--sp-4) var(--sp-1) 38px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pd-common { min-height: 44px; padding-left: var(--sp-4); border: 1px solid var(--line); background: var(--bg); font-size: var(--fs-sm); }
+.pd-link:hover, .pd-common:hover { background: var(--bg-hover); }
+.pd-rows > li:last-child > .pd-link { border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.pd-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-common > .pd-title { flex: 1 0 auto; }
+.pd-common > .pd-meta { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-meta { flex: none; font-size: var(--fs-xs); }
+.pd-head > .pd-meta { padding-right: var(--sp-2); }
+/* 글의 ⋯는 줄에 올리면 때 글의 자리에 보인다 */
+.pd-more { position: absolute; top: 0; right: var(--sp-2); bottom: 0; display: flex; align-items: center; }
+.pd-row:is(:hover, :focus-within) > .pd-more, .pd-more:has([aria-expanded="true"]) { opacity: 1; }
+.pd-row:has(> .pd-more):is(:hover, :focus-within) > .pd-link > .pd-meta { visibility: hidden; }
+@media (hover: none) { .pd-row > .pd-link { padding-right: 44px; } .pd-row > .pd-link > .pd-meta { visibility: visible !important; } }
+.pd-empty { margin: var(--sp-2) var(--sp-3) var(--sp-4); font-size: var(--fs-sm); line-height: 1.7; }
+.pd-note { margin: 0; padding: var(--sp-2) var(--sp-4) var(--sp-3); font-size: var(--fs-xs); }
+.pd-new { display: flex; flex-direction: column; gap: var(--sp-3); }

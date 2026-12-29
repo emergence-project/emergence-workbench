@@ -67,8 +67,8 @@ export function useTopicTree(rid: string, onChanged: () => void, onSaved: (m: st
   return { ready: !!data, create, rename, dragProps, dropProps, over }
 }
 
-/** 목차의 주제 이름 자리에 열리는 입력란: Enter나 다른 곳 누르기로 저장, Esc로 취소 */
-export function TopicNameInput({ title, onSave, onClose }: { title: string; onSave(next: string): Promise<boolean>; onClose(): void }) {
+/** 목록의 이름 자리에 열리는 입력란 (목차의 주제, 「규칙과 운영」의 글과 폴더): Enter나 다른 곳 누르기로 저장, Esc로 취소 */
+export function TopicNameInput({ title, ui = '주제 이름 입력', label = t('주제 이름', 'Topic name'), onSave, onClose }: { title: string; ui?: string; label?: string; onSave(next: string): Promise<boolean>; onClose(): void }) {
   const [text, setText] = useState(title)
   const [busy, setBusy] = useState(false)
   // Enter로 저장한 뒤 입력란이 닫히며 onBlur가 같은 저장을 한 번 더 부르지 않게
@@ -87,7 +87,7 @@ export function TopicNameInput({ title, onSave, onClose }: { title: string; onSa
     setBusy(false)
     if (ok) onClose()
   }
-  return <input className="ac-title-input" data-ui="주제 이름 입력" aria-label={t('주제 이름', 'Topic name')} autoFocus maxLength={LIMITS.title} value={text} disabled={busy}
+  return <input className="ac-title-input" data-ui={ui} aria-label={label} autoFocus maxLength={LIMITS.title} value={text} disabled={busy}
     onChange={(e) => setText(e.target.value)} onFocus={(e) => e.target.select()} onBlur={() => void save()}
     onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); void save() } else if (e.key === 'Escape') { e.preventDefault(); saving.current = true; onClose() } }} />
 }

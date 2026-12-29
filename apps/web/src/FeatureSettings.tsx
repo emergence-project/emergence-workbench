@@ -28,7 +28,7 @@ const LATER_TEXT: Record<string, { name?: { ko: string; en: string }; desc: { ko
   flow: { desc: { ko: '질문 하나 아래에 주장과 그 근거인 시도를 쌓는 연구 흐름', en: 'A research flow that stacks claims under one question, each grounded by attempts' } },
   proposals: { desc: { ko: '에이전트가 일하다 본 버그 · 낭비를 보고하고, 검수 대화가 걸러 올립니다', en: 'Agents report bugs and waste they meet while working; a reviewing chat filters them' } },
   'group-room': { name: { ko: '단체방', en: 'Group room' }, desc: { ko: '중앙에 여러 에이전트를 불러 함께 말하는 방', en: 'A room in Central where several agents talk together' } },
-  debate: { name: { ko: '토론', en: 'Debate' }, desc: { ko: '두 에이전트가 각자 답하고 서로 비판한 뒤 정리해 중앙에 적습니다', en: 'Two agents answer, critique each other, and Central gets the summary' } },
+  debate: { name: { ko: '토론', en: 'Debate' }, desc: { ko: '여러 에이전트가 각자 답하고, 사회자가 물어 가며 세 줄로 정리합니다', en: 'Several agents answer alone, then a moderator questions them and sums up in three lines' } },
 }
 /** 공개판에서 켤 수 없어 흐린 줄로 보일 플러그인: 꺼져 있는 LATER_IN_PUBLIC (켜진 옛 설치는 끌 수 있게 지금 줄 그대로) */
 const heldBack = (later: boolean | undefined, p: PluginRow) => !!later && LATER_IN_PUBLIC.includes(p.id) && !p.installed
