@@ -15,6 +15,7 @@ import { currentCode } from '@rw/core'
 import type { ModelChoice } from '@rw/core/contract/agentChats'
 import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type ToolDecision, type Turn } from './agentChats.js'
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
+import { AGY_ID, agyArgs, agyRepoOk } from './agyGuard.js'
 import { agentGitEnv } from './git.js'
 import { noteUnboxed } from './appHistory.js'
 import { ensureCodexAcp } from './codexAcp.js'
@@ -138,6 +139,7 @@ export function commandOf(v: unknown): string {
  * 앱 MCP 도구의 이름. 앱 서버(workbench)라고 적힌 호출만, 등록된 도구 표에서 찾는다 (12/5: 손으로 적은 목록은 낡았고, about 같은 낱말은 경로에도 나온다).
  * 여기서 찾은 호출은 허락을 다시 묻지 않으므로(HTTP 입구가 판단한다) 다른 서버(emergence-workbench 등)의 같은 이름은 앱 도구로 보지 않는다.
  * - Codex: rawInput { server, tool, arguments } (kind는 execute)
+ * - Antigravity: rawInput { ServerName, ToolName, Arguments } (kind는 execute, 제목은 "MCP Tool note_read")
  * - Gemini: 허락 요청의 _meta, 제목 "note_read (workbench MCP Server)", 호출 id "mcp_workbench_note_read-…"
  */
 function mcpName(tc: Json): string | undefined {
@@ -146,12 +148,19 @@ function mcpName(tc: Json): string | undefined {
   const known = (called: string | undefined) => { const name = called && currentCode(called); return name && mcpToolKinds().has(name) ? name : undefined }
   if (str(gemini.server_name)) return gemini.server_name === MCP_NAME ? known(str(gemini.tool_name)) : undefined
   if (str(raw.server)) return raw.server === MCP_NAME ? known(str(raw.tool)) : undefined
+  const agy = agyMcp(raw)
+  if (agy) return agy.server === MCP_NAME ? known(agy.tool) : undefined
   // 명령 · 고치기는 글(명령 줄, 경로)로 앱 도구인 척할 수 있다: 위의 서버 칸으로만 본다
   if (tc.kind === 'execute' || tc.kind === 'edit') return undefined
   const title = str(tc.title)
   return known(/^(?:mcp[.:]\s*)?workbench\.([a-z_]+)$/.exec(title)?.[1]
     ?? /^([a-z_]+) \(workbench MCP Server\)$/.exec(title)?.[1]
     ?? /^mcp_workbench_([a-z_]+)(?:-|$)/.exec(str(tc.toolCallId))?.[1])
+}
+
+/** Antigravity의 MCP 호출. 셸 명령의 인자(CommandLine)와 함께 온 것은 명령으로 본다 */
+function agyMcp(raw: Json): { server: string; tool: string } | undefined {
+  return str(raw.ServerName) && str(raw.ToolName) && !('CommandLine' in raw) && !('command' in raw) ? { server: str(raw.ServerName), tool: str(raw.ToolName) } : undefined
 }
 
 /** ACP의 toolCall 하나를 앱의 도구 부르기로 (고치기가 여러 파일이면 파일마다) */
@@ -161,7 +170,9 @@ export function callsOf(tc: Json): AcpCall[] {
   const paths = list(tc.locations).map((l) => str(rec(l).path)).filter(Boolean)
   const p = paths[0] || str(raw.file_path) || str(raw.path) || str(raw.absolute_path)
   const name = mcpName(tc)
-  if (name) return [{ tool: `mcp__${MCP_NAME}__${name}`, input: isRec(raw.arguments) ? raw.arguments : raw, mcp: true }]
+  if (name) return [{ tool: `mcp__${MCP_NAME}__${name}`, input: isRec(raw.arguments) ? raw.arguments : isRec(raw.Arguments) ? raw.Arguments : raw, mcp: true }]
+  const agy = agyMcp(raw)
+  if (agy) return [{ tool: `MCP ${agy.server} · ${agy.tool}`.slice(0, 80), input: rec(raw.Arguments) }] // 앱 도구가 아닌 커넥터: 이름을 보이고 묻는다
   if (kind === 'execute') return [{ tool: 'Bash', input: { command: commandOf(raw.command ?? raw.cmd) || str(tc.title) } }]
   if (kind === 'delete') return (paths.length ? paths : [p]).map((f) => ({ tool: 'Bash', input: { command: `rm ${JSON.stringify(f)}` } }))
   if (kind === 'edit' || kind === 'move') {
@@ -222,7 +233,8 @@ function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, config
   }
   // 앱을 고치는 Codex는 앱 밖과 같이 작업 폴더의 AGENTS.md · .agents/를 스스로 읽는다. 앱 저장소에서 도는 다른 대화(중앙 등)는 개발 지침을 읽지 않는다 (명세 133, codexCli.ts)
   const guide = spec.id === 'codex' && !appChat ? codexAppGuideConfig(cwd) : undefined
-  const proc = ownChild(spawn(cmd.file, cmd.args, { cwd, env: acpEnv({ ...agentGitEnv('parameters'), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true }))
+  const args = spec.id === AGY_ID ? [...cmd.args, ...agyArgs()] : cmd.args
+  const proc = ownChild(spawn(cmd.file, args, { cwd, env: acpEnv({ ...agentGitEnv('parameters'), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true }))
   if (appChat) yieldCpu(proc.pid)
   return proc
 }
@@ -310,6 +322,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
   const quietMs = limits.quietMs ?? QUIET_MS
   return Object.assign(async function* run(input: RunInput): AsyncIterable<RunEvent> {
     await ready(spec, configDir)
+    if (spec.id === AGY_ID) await agyRepoOk(input, configDir)
     // Codex: 환경의 범위로 격리한다 (명세 138, codexBox.ts). 앱이 고정한 연결부일 때만. 확인하지 못하면 전의 길로 열고 격리되었다고 알리지 않는다
     const cmd = spec.id === 'codex' && configDir ? acpCommand(spec, configDir) : undefined
     const got = cmd?.bundled && cmd.env?.CODEX_PATH && configDir ? await codexBoxFor(input, configDir, cmd.env.CODEX_PATH, acpEnv({ ...agentGitEnv('parameters'), ...input.env })) : undefined
@@ -363,6 +376,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       if (method === 'session/update' && kind === 'notice') { notice(u); return }
       if (method !== 'session/update' || loading) return
       const chunk = str(rec(u.content).text)
+      if (kind === 'tool_call' || (kind === 'agent_message_chunk' && chunk)) mute = undefined
       if (kind === 'agent_message_chunk' && chunk) {
         if (thought) { out.push({ type: 'think', text: thought }); thought = '' }
         text += chunk
@@ -386,6 +400,8 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     const appCalls = new Set<string>()
     /** 앱이 막은 까닭: 에이전트가 계속할 거절을 주지 않아 차례가 취소되면 이 까닭을 알리고 이어 간다 */
     let blocked: string | undefined
+    /** 거절한 뒤 에이전트가 아무것도 하지 않았다: Antigravity는 거절되면 취소가 아니라 정상으로, 글 없이 차례를 끝낸다 (12/29) */
+    let mute: string | undefined
     const permission = async (params: Json): Promise<Json> => {
       const calls = callsOf(rec(params.toolCall))
       const call = str(rec(params.toolCall).toolCallId) // tool 사건의 id와 같다: 카드가 어느 단계 줄의 것인지 (agentInterrupted.ts)
@@ -399,6 +415,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       }
       const picked = optionFor(params.options, ok.allow)
       if (!ok.allow && endsTurn(picked)) blocked = ok.message
+      mute = ok.allow ? undefined : ok.message
       return picked
     }
     const onRequest = async (method: string, params: Json): Promise<unknown> => {
@@ -451,16 +468,18 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         context = undefined
         const prompt = first && fresh ? `${input.brief}${box ? `\n${box.brief}` : ''}\n\n---\n\n${x.prompt}` : changed && !x.prompt.startsWith('/') ? `${changed}\n\n---\n\n${x.prompt}` : x.prompt
         if (prompt !== x.prompt) changed = undefined
-        blocked = undefined
+        blocked = mute = undefined
         let r = rec(await conn.request('session/prompt', { sessionId, prompt: blocksOf(prompt, x, images) }))
         // 앱이 명령 하나를 막았는데 에이전트가 차례를 통째로 취소했으면, 까닭을 알리고 그 명령 없이 이어 가게 한다 (두 번까지)
-        for (let again = 0; again < 2 && !stopping && blocked !== undefined && str(r.stopReason) === 'cancelled'; again++) {
-          const why = blocked
-          blocked = undefined
+        const stuck = () => (str(r.stopReason) === 'cancelled' ? blocked : str(r.stopReason) === 'end_turn' ? mute : undefined)
+        for (let again = 0; again < 2 && !stopping && stuck() !== undefined; again++) {
+          const why = stuck()
+          blocked = mute = undefined
           flush()
           r = rec(await conn.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: `The app did not run that command: ${why}\nContinue the task without it.` }] }))
         }
         flush()
+        if (!stopping && str(r.stopReason) === 'end_turn' && mute !== undefined) out.push({ type: 'notice', warn: true, text: t('앱이 요청을 허락하지 않자 에이전트가 답 없이 끝냈습니다. 이어서 지시할 수 있습니다', 'The agent ended without an answer after the app refused its request. You can send another message') })
         const used = usedModel(r)
         if (used) input.onModel?.({ model: used })
         const reason = str(r.stopReason)

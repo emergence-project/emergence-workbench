@@ -246,6 +246,8 @@ export const READ_ONLY_REQUESTS = new Set([
   'DELETE /api/memos/:id',
   'POST /api/memos/:id/feedback',
   'POST /api/app/update',
+  // 화면의 오류는 설정 폴더의 앱 이력에만 쓴다
+  'POST /api/app-history/screen',
   'POST /api/app/restart',
   'POST /api/devices/:name/update',
   'POST /api/devices/remote-update',

@@ -24,7 +24,7 @@ const keyOf = (to: DocMoveTo) => `${to.rid}\n${to.group ?? ''}`
 const LIBRARY = () => t('지식 라이브러리', 'Knowledge library')
 const NO_TOPIC = () => t('주제 없음', 'No topic')
 const NO_SUBJECT = () => t('분류 없음', 'No subject')
-const notesOf = (n: number) => t(`노트 ${n}`, plural(n, 'note'))
+export const notesOf = (n: number) => t(`노트 ${n}`, plural(n, 'note'))
 const has = (title: string, q: string) => title.toLowerCase().includes(q)
 
 /** 프로젝트와 그 주제. 프로젝트가 찾는 말에 맞으면 주제를 모두, 주제가 맞으면 그 주제와 프로젝트를 보인다 */
@@ -57,7 +57,7 @@ export function libraryRows(places: DocMovePlaces, find = ''): MoveRow[] {
   return has(LIBRARY(), q) ? all : all.filter((r) => has(r.title, q))
 }
 
-const spaceTitle = (places: DocMovePlaces, rid: string) => (rid === LIBRARY_RID ? LIBRARY() : places.projects.find((p) => p.rid === rid)?.title ?? rid)
+export const spaceTitle = (places: DocMovePlaces, rid: string) => (rid === LIBRARY_RID ? LIBRARY() : places.projects.find((p) => p.rid === rid)?.title ?? rid)
 /** 주제 · 분류의 이름. 분류를 쓰지 않는 라이브러리에는 없다 */
 function groupTitle(places: DocMovePlaces, { rid, group }: DocMoveTo): string | null {
   if (rid === LIBRARY_RID && !places.library?.enabled) return null
@@ -90,33 +90,43 @@ export const WHY: Record<DocMoveBreak, () => string> = {
   list: () => t('개념노트 목록에서 빠짐', 'Removed from the list of concept notes'),
 }
 
-const Tile = ({ rid, title }: { rid: string; title: string }) => (rid === LIBRARY_RID ? <span className="sr-icon" aria-hidden>{Icon.library}</span>
+/** 옮길 곳 줄의 들여쓰기 (move-note.css) */
+export const depthStyle = (depth: number) => ({ '--mv-depth': depth } as CSSProperties)
+export const Tile = ({ rid, title }: { rid: string; title: string }) => (rid === LIBRARY_RID ? <span className="sr-icon" aria-hidden>{Icon.library}</span>
   : <span className="mv-tile" style={{ '--pc': projectColor(rid) } as CSSProperties} aria-hidden>{initials(title)}</span>)
 
-const Section = ({ title, count, children }: { title: string; count?: number; children: ReactNode }) => (
+export const Section = ({ title, count, children }: { title: string; count?: number; children: ReactNode }) => (
   <section className="mv-sec"><div className="mv-h">{title}{count !== undefined && <span className="muted">{count}</span>}</div>{children}</section>)
+
+/** 링크를 고칠 노트를 곳마다 묶어서 (주제 옮기기 창도 쓴다) */
+export function PlanLinks({ places, links }: { places: DocMovePlaces; links: DocMovePlan['links'] }) {
+  if (!links.length) return null
+  return (
+    <Section title={t('링크를 고칠 노트', 'Notes whose links change')} count={links.length}>
+      {[...new Set(links.map((l) => l.rid))].map((rid) => <div key={rid} className="mv-place"><div className="mv-pname"><Tile rid={rid} title={spaceTitle(places, rid)} /><span>{spaceTitle(places, rid)}</span></div>
+        <div className="mv-chips">{links.filter((l) => l.rid === rid).map((l) => <LinkChip key={l.doc} kind={rid === LIBRARY_RID ? 'concept' : 'manuscript'} title={l.title}>{l.title}</LinkChip>)}</div></div>)}
+    </Section>)
+}
+export const PlanBreaks = ({ breaks }: { breaks: DocMovePlan['breaks'] }) => (breaks.length > 0 ? <Section title={t('끊기는 링크', 'Links that break')} count={breaks.length}>
+  {breaks.map((b, i) => <div key={i} className="mv-line"><span className="sr-icon" aria-hidden>{b.why === 'locked' ? Icon.lock : Icon.link}</span><span className="mv-name">{b.title}</span><span className="muted">{WHY[b.why]()}</span></div>)}
+</Section> : null)
+export const PlanUnread = ({ unread }: { unread?: string[] }) => (unread?.length ? <p className="mv-wait">{t(`지금 열 수 없어 링크를 확인하지 못한 프로젝트: ${unread.join(', ')}`, `Not checked for links, because the project cannot be opened now: ${unread.join(', ')}`)}</p> : null)
 
 /** 옮기면 바뀌는 것 (오른쪽 칸) */
 export function MovePlanView({ places, to, plan }: { places: DocMovePlaces; to: DocMoveTo; plan: DocMovePlan | null }) {
-  const byPlace = [...new Set(plan?.links.map((l) => l.rid))]
   return (
     <>
       {plan && !plan.refuse && places.here.rid === to.rid && <p className="mv-wait">{to.rid === LIBRARY_RID ? t('분류만 바꿉니다. 링크는 그대로입니다', 'Only the subject changes. Links stay as they are') : t('주제만 바꿉니다. 링크는 그대로입니다', 'Only the topic changes. Links stay as they are')}</p>}
       {!plan && <p className="muted mv-wait">{t('바뀌는 것을 확인하는 중…', 'Checking what changes…')}</p>}
       {plan?.refuse && <p className="mv-refuse" role="alert">{plan.refuse}</p>}
       {plan && !plan.refuse && <>
-        {plan.links.length > 0 && <Section title={t('링크를 고칠 노트', 'Notes whose links change')} count={plan.links.length}>
-          {byPlace.map((rid) => <div key={rid} className="mv-place"><div className="mv-pname"><Tile rid={rid} title={spaceTitle(places, rid)} /><span>{spaceTitle(places, rid)}</span></div>
-            <div className="mv-chips">{plan.links.filter((l) => l.rid === rid).map((l) => <LinkChip key={l.doc} kind={rid === LIBRARY_RID ? 'concept' : 'manuscript'} title={l.title}>{l.title}</LinkChip>)}</div></div>)}
-        </Section>}
+        <PlanLinks places={places} links={plan.links} />
         {(plan.pictures.length > 0 || plan.records > 0) && <Section title={t('함께 옮기는 것', 'Moved with the note')}>
           {plan.pictures.map((p) => <div key={p.name} className="mv-line"><span className="sr-icon" aria-hidden>{Icon.image}</span><span className="mv-name">{p.name}</span><span className="muted">{p.copy ? t('그림 · 다른 노트도 써서 복사', 'Figure · copied, other notes use it') : t('그림', 'Figure')}</span></div>)}
           {plan.records > 0 && <div className="mv-line"><span className="sr-icon" aria-hidden>{Icon.comment}</span><span>{t(`노트에 단 기록 ${plan.records}`, plural(plan.records, 'record'))}</span></div>}
         </Section>}
-        {plan.breaks.length > 0 && <Section title={t('끊기는 링크', 'Links that break')} count={plan.breaks.length}>
-          {plan.breaks.map((b, i) => <div key={i} className="mv-line"><span className="sr-icon" aria-hidden>{b.why === 'locked' ? Icon.lock : Icon.link}</span><span className="mv-name">{b.title}</span><span className="muted">{WHY[b.why]()}</span></div>)}
-        </Section>}
-        {!!plan.unread?.length && <p className="mv-wait">{t(`지금 열 수 없어 링크를 확인하지 못한 프로젝트: ${plan.unread.join(', ')}`, `Not checked for links, because the project cannot be opened now: ${plan.unread.join(', ')}`)}</p>}
+        <PlanBreaks breaks={plan.breaks} />
+        <PlanUnread unread={plan.unread} />
         {!plan.links.length && !plan.pictures.length && !plan.records && !plan.breaks.length && places.here.rid !== to.rid && <p className="muted mv-wait">{t('이 노트를 가리키는 링크와 함께 옮길 그림이 없습니다', 'No links point to this note, and it has no figures to move')}</p>}
       </>}
     </>
@@ -185,7 +195,7 @@ export function MoveNoteDialog({ rid, note, onClose, onMoved, onUndone }: {
     const twin = r.project && !!places?.projects.find((p) => p.rid === r.to.rid)?.topics.length
     const isHere = !twin && keyOf(r.to) === here, on = !twin && !!to && keyOf(r.to) === keyOf(to)
     return (
-      <button key={r.key} type="button" className={cx('sr-row', on && 'on')} style={{ '--mv-depth': r.depth } as CSSProperties} aria-pressed={on} disabled={isHere || (twin && here === keyOf(r.to))} title={r.title} data-ui="옮길 곳" data-ui-item={r.key} onClick={() => pick(r.to)}>
+      <button key={r.key} type="button" className={cx('sr-row', on && 'on')} style={depthStyle(r.depth)} aria-pressed={on} disabled={isHere || (twin && here === keyOf(r.to))} title={r.title} data-ui="옮길 곳" data-ui-item={r.key} onClick={() => pick(r.to)}>
         {r.project ? <Tile rid={r.to.rid} title={r.title} /> : r.to.rid === LIBRARY_RID && r.depth === 0 ? <Tile rid={LIBRARY_RID} title="" /> : null}
         <span className="sr-title">{r.title}</span>
         <span className="sr-kind">{isHere ? t('지금 자리', 'Now here') : on ? <span className="sr-icon" aria-hidden>{Icon.check}</span> : r.meta}</span>
