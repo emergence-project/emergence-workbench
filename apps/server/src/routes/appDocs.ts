@@ -49,7 +49,7 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
   const { feedbackDir, feedbackSync } = opts
   const claims = feedbackDir && opts.feedbackPublish && feedbackSync ? oneComputer({ dir: feedbackDir, machine: machineName(), pull: feedbackSync }) : undefined
   const checker = writer && appDocsChecker({ docs, writer, configDir: opts.configDir, chats: () => ctx.agentChats, accounts: () => ctx.agentChats?.doneCheck, ...(claims && { claims }) })
-  if (writer && checker) repeat(app, { first: 20_000, every: 60_000, run: () => docsRound(writer, checker, (m) => console.warn(m)), onError: (e) => console.warn(`앱 문서: ${e instanceof Error ? e.message : String(e)}`) })
+  if (writer && checker) repeat(app, { name: '앱 문서', first: 20_000, every: 60_000, run: () => docsRound(writer, checker, (m) => console.warn(m)), onError: (e) => console.warn(`앱 문서: ${e instanceof Error ? e.message : String(e)}`) })
   // 앱 고치기 대화의 제안 카드 (agentGuideCard.ts): 에이전트는 카드를 열 뿐이고, write는 사용자가 카드에서 「승인」을 누른 뒤에만 불린다
   if (writer) ctx.appDocDoor = {
     read: async (_, p) => {

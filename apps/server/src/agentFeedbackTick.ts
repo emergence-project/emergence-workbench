@@ -24,7 +24,7 @@ import { checkWait } from './feedbackWaits.js'
 import { currentPr, keepPr, resultNumber } from './feedbackResultPr.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
-import { noteError } from './appHistory.js'
+import { noteError, noteJobError } from './appHistory.js'
 import { MergeStuck, stillWanted } from './mergeStuck.js'
 import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
@@ -287,7 +287,8 @@ export class FeedbackChats extends FeedbackWaitChats {
     if (fb.claims && !(await fb.claims.claim(first.key, claimSince(first), helper).catch(() => false))) return false
     this.picked.set(first.key, mark(first))
     if (helper) { fb.helpers?.assign(helper, [first.key]); return true }
-    try { this.handOff(first.key) } catch { /* 다른 대화가 막 시작했으면 다음 차례에 */ }
+    // 거절(다른 대화가 막 시작함 등)은 오류가 아니다. 그 밖의 실패는 알릴 화면이 없어 앱 이력에 남긴다 (12/29)
+    try { this.handOff(first.key) } catch (e) { if (!(e instanceof WorkbenchError)) noteJobError('피드백 맡기기', e) }
     return true
   }
 

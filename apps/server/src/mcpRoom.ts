@@ -38,7 +38,7 @@ export function registerRoomTools(server: McpServer, post: (url: string, payload
   server.registerTool('debate_open', {
     title: 'Open a debate',
     description: 'Open a debate: a separate conversation for one question where being wrong is costly (a bug cause, a design choice, a math or physics claim). The app runs fixed steps: the participants answer blind, critique each other with names hidden, revise (a changed position needs a new reason), and a judge that does not vote sums up in three lines. You do not take part. The user watches it and ends it; then its one-line result comes back to you before your next turn. Use it instead of asking members one by one when a careful cross-check matters.',
-    inputSchema: { q: z.string().min(1).max(8000).describe('The question, with the context the participants need (they read only this)'), agents: z.array(agent).min(2).max(4).optional().describe('Participants; default = the room members other than you') },
+    inputSchema: { q: z.string().min(1).max(8000).describe('The question, with the context the participants need (they read only this)'), agents: z.array(agent).min(2).max(4).optional().describe('Participants; default = the room members other than you; when that is only one, a separate run of your model that has not seen this conversation joins too') },
     annotations: write,
   }, async (a) => {
     const r = await post('/api/agent-debate/host', a)
