@@ -124,7 +124,7 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
   const onCheck = canWrite && !closed && rid !== LIBRARY_RID ? setCheckId : undefined
   const list = useChatList(rid)
   const canReview = !!s?.process.trim() && v2.claims.length > 0
-  const showRuns = !!runs.error || !!runs.data?.runs.length || !!runs.data?.reviews?.length || !!runs.data?.skipped || (!!onCheck && canReview) || !!list.data?.chats.some((c) => c.asked?.kind !== 'meaning' && c.asked?.task === t.id && !c.archived)
+  const showRuns = !!runs.error || !!runs.data?.runs.length || !!runs.data?.reviews?.length || !!runs.data?.skipped || (!!onCheck && canReview) || !!list.data?.chats.some((c) => c.asked && 'task' in c.asked && c.asked.task === t.id && !c.archived)
   const edit = (n: 2 | 3 | 4, name: string) => canEdit && s && !zones[n].open && <span className="td-acts"><ZoneEdit zone={zones[n]} name={name} /></span>
 
   const waiting = v2.claims.filter((c) => c.verdict === 'send-back' && !c.sentAt)
