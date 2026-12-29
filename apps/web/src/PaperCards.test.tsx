@@ -44,7 +44,7 @@ describe('논문 카드 보기 (명세 153)', () => {
     expect(html).toContain('kcard-title is-full')
     expect(count(html, '분류 더하기')).toBe(1)
   })
-  it('분야 칩은 사이드바와 같은 주소로, ×는 전체 문헌으로', () => {
+  it('분야 칩은 사이드바와 같은 주소로, ×는 전체 목록으로', () => {
     const at = clickable(FieldChips({ chips: [{ id: 'math/graph', name: '그래프', n: 2 }, { id: '', name: '분류 없음', n: 1 }], chosen: '수학' }))
     for (const x of at) x.props.onClick!({})
     expect(went).toEqual([{ page: 'shelf', list: true }, { page: 'shelf', filter: 'subject:math/graph' }, { page: 'shelf', filter: 'unclassified' }])

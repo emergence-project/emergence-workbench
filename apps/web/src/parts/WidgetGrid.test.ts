@@ -39,20 +39,17 @@ describe('how many cards a cut widget shows (12/7)', () => {
   })
 })
 
-describe('row heights of the 4- and 5-column grid (12/12)', () => {
-  const fits = (id: string) => id === 'find'
+describe('row heights of the 4- and 5-column grid (12/29)', () => {
   const find = { id: 'find', x: 0, y: 0, w: 4, h: 1 }
   const recent = { id: 'recent', x: 0, y: 1, w: 4, h: 2 }
 
-  it('sizes a row that only a one-row fit widget holds to its content, so no gap is left under the search box', () => {
-    expect(rowTracks([find, recent], 3, fits, false)).toBe('auto 96px 96px')
+  it('sizes rows to their content, up to the row height the layout sets', () => {
+    expect(rowTracks([find, recent], 3, false)).toBe('fit-content(96px) fit-content(96px) fit-content(96px)')
   })
-  it('keeps 96px while editing, for empty rows, and when another widget shares the row', () => {
-    expect(rowTracks([find, recent], 3, fits, true)).toBe('96px 96px 96px')
-    expect(rowTracks([{ ...find, w: 2 }, { id: 'check', x: 2, y: 0, w: 2, h: 2 }], 2, fits, false)).toBe('96px 96px')
-    expect(rowTracks([{ ...find, y: 1 }], 2, fits, false)).toBe('96px auto')
+  it('keeps 96px while editing, because dragging counts in full rows', () => {
+    expect(rowTracks([find, recent], 3, true)).toBe('96px 96px 96px')
   })
-  it('keeps 96px rows when the fit widget was made taller than one row', () => {
-    expect(rowTracks([{ ...find, h: 2 }], 2, fits, false)).toBe('96px 96px')
+  it('lets the rows of an expanded widget grow with its content', () => {
+    expect(rowTracks([find, recent], 3, false, ['recent'])).toBe('fit-content(96px) auto auto')
   })
 })

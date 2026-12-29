@@ -31,7 +31,6 @@ import { followEmbed, useNoteSections } from './MarkdownNote'
 import { ConceptSuggestions } from './NoteSuggestions'
 import { LIBRARY_SCOPE } from './SuggestionReview'
 import { useReviewTargetOwner } from './suggestionView'
-import { SideTabs } from './SectionToc'
 import { SideResize } from './sideWidth'
 import { t } from './i18n'
 export { sourceUrl, citeLabel, ConceptSidePanel } from './ConceptNoteSide'
@@ -49,6 +48,8 @@ import { ConceptTitle, afterConceptRename } from './ConceptTitle'
 import { scrollToSection, sectionOf } from './conceptSection'
 import { useConceptRender } from './conceptRender'
 import { readingAt, readingBox } from './recordMarks'
+import { LibrarySide } from './LibrarySide'
+import { SideLabel, SideRow } from './parts/SideRow'
 
 /**
  * 개념노트 (2026-10-04 재설계, shared-library/concepts/*.md).
@@ -158,41 +159,36 @@ export function ConceptSide({ info, route }: { info: LibraryInfo | null; route: 
   const studyOnly = (data?.topics ?? []).filter((t) => !t.concept && t.study)
   const legacy = (data?.topics ?? []).filter((t) => t.concept && t.concept.format !== 'md')
   const studyRow = (t: KnowledgeTopic) => (
-    <button key={t.key} className={`nav cn-row cn-study${here(t) ? ' on' : ''}`} data-ui="개념노트 줄" data-ui-item={t.title} onClick={() => go(to(t))}>
-      <span className="label">{t.title}</span>
-    </button>
+    <SideRow key={t.key} className="cn-row cn-study" on={here(t)} label={t.title} data-ui="개념노트 줄" data-ui-item={t.title} onClick={() => go(to(t))} />
   )
 
   return (
-    <div className="cn-side" data-ui="개념노트 목록">
-      <SideTabs label={t('지식', 'Knowledge')}>
-      <div className="side-quick" data-ui="빠른 이동">
-        <button className={`nav side-row${route.page === 'library' && !sel && !isListRoute(route) ? ' on' : ''}`} aria-current={route.page === 'library' && !sel && !isListRoute(route) ? 'page' : undefined} data-ui="지식 라이브러리 줄" title={t('최근 노트 · 점검 · 통계', 'Recent notes · Checks · Stats')} onClick={() => go({ page: 'library' })}>
-          <span className="q-ico" aria-hidden>{Icon.library}</span><span className="label">{t('지식 라이브러리', 'Knowledge library')}</span></button>
-        <button className={`nav side-row${isListRoute(route) ? ' on' : ''}`} aria-current={isListRoute(route) ? 'page' : undefined} data-ui="목록 줄" onClick={() => showKnowledgeList()}>
-          <span className="q-ico" aria-hidden>{Icon.list}</span><span className="label">{t('목록', 'List')}</span><span className="n">{noteCount}</span></button>
-        <button className={`nav side-row${onMap && !sel ? ' on' : ''}`} aria-current={onMap && !sel ? 'page' : undefined} data-ui="지도 줄" title={t('개념노트 사이의 링크', 'Links between concept notes')} onClick={() => go({ page: 'kmap' })}>
-          <span className="q-ico" aria-hidden>{Icon.tree}</span><span className="label">{t('지도', 'Map')}</span></button>
-      </div>
-      {error && <EmptyBox className="space-empty">{t('목록을 읽지 못했습니다', 'Could not read the list')}: {error}</EmptyBox>}
-      {!subjects && !error && <div className="cn-loading">{t('목록을 모으는 중…', 'Gathering the list…')}</div>}
-      {subjects && total === 0 && <EmptyBox className="space-empty">{noteCount ? t('빈 노트를 뺀 분류가 없습니다.', 'No subjects yet. Empty notes are hidden.') : t('개념노트가 아직 없습니다. 첫 화면의 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" on the first screen.')}</EmptyBox>}
-      {subjects && total > 0 && <div className="side-label">{t('분류', 'Subjects')}<span className="side-label-n">{total}</span></div>}
-      <SubjectGroups nodes={tree} reveal={(idModel ? current?.subjects?.[0] : current?.subject) ?? (route.page === 'library' && route.list ? route.subjectPrefix : undefined)} />
-      {legacy.length > 0 && (
-        <details className="side-grp" open={!!sel && legacy.some(here)}>
-          <summary title={t('옛 형식(.tex) 개념노트 — Markdown으로 옮기기 전', 'Old format (.tex) concept notes, not yet moved to Markdown')}><span className="chev">›</span><span className="label">{t('LaTeX 개념노트 (옛 형식)', 'LaTeX concept notes (old format)')}</span><span className="n">{legacy.length}</span></summary>
-          <div className="side-grp-body">{legacy.map(studyRow)}</div>
-        </details>
-      )}
-      {studyOnly.length > 0 && (
-        <details className="side-grp" open={!!sel && studyOnly.some(here)}>
-          <summary title={t('Study(Obsidian)에만 있고 아직 개념노트로 옮기지 않은 노트 — 읽기만', 'Notes only in Study (Obsidian), not yet moved to concept notes. Read only')}><span className="chev">›</span><span className="label">{t('아직 옮기지 않은 Study 노트', 'Study notes not yet moved')}</span><span className="n">{studyOnly.length}</span></summary>
-          <div className="side-grp-body">{studyOnly.map(studyRow)}</div>
-        </details>
-      )}
-      </SideTabs>
-    </div>
+    <LibrarySide title={t('지식', 'Knowledge')} ui="개념노트 목록"
+      home={{ key: 'home', icon: Icon.library, label: t('지식 라이브러리', 'Knowledge library'), on: route.page === 'library' && !sel && !isListRoute(route), ui: '지식 라이브러리 줄', title: t('최근 노트 · 점검 · 통계', 'Recent notes · Checks · Stats'), go: () => go({ page: 'library' }) }}
+      list={{ key: 'list', label: t('목록', 'List'), n: noteCount, on: isListRoute(route), ui: '목록 줄', go: () => showKnowledgeList() }}
+      views={[{ key: 'map', icon: Icon.tree, label: t('지도', 'Map'), on: onMap && !sel, ui: '지도 줄', title: t('개념노트 사이의 링크', 'Links between concept notes'), go: () => go({ page: 'kmap' }) }]}
+      subjects={<>
+        {error && <EmptyBox className="space-empty">{t('목록을 읽지 못했습니다', 'Could not read the list')}: {error}</EmptyBox>}
+        {!subjects && !error && <div className="cn-loading">{t('목록을 모으는 중…', 'Gathering the list…')}</div>}
+        {subjects && total === 0 && <EmptyBox className="space-empty">{noteCount ? t('빈 노트를 뺀 분류가 없습니다.', 'No subjects yet. Empty notes are hidden.') : t('개념노트가 아직 없습니다. 첫 화면의 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" on the first screen.')}</EmptyBox>}
+        {subjects && total > 0 && <SideLabel>{t('분류', 'Subjects')}</SideLabel>}
+        <SubjectGroups nodes={tree} reveal={(idModel ? current?.subjects?.[0] : current?.subject) ?? (route.page === 'library' && route.list ? route.subjectPrefix : undefined)} />
+      </>}
+      old={(legacy.length > 0 || studyOnly.length > 0) && <>
+        <SideLabel title={t('아직 지금의 개념노트로 옮기지 않은 노트', 'Notes not yet moved to the current concept note format')}>{t('옮기기 전', 'Not moved yet')}</SideLabel>
+        {legacy.length > 0 && (
+          <details className="side-grp" open={!!sel && legacy.some(here)}>
+            <summary title={t('옛 형식(.tex) 개념노트 — Markdown으로 옮기기 전', 'Old format (.tex) concept notes, not yet moved to Markdown')}><span className="chev">›</span><span className="label">{t('LaTeX 개념노트', 'LaTeX concept notes')}</span><span className="n">{legacy.length}</span></summary>
+            <div className="side-grp-body">{legacy.map(studyRow)}</div>
+          </details>
+        )}
+        {studyOnly.length > 0 && (
+          <details className="side-grp" open={!!sel && studyOnly.some(here)}>
+            <summary title={t('Study(Obsidian)에만 있고 아직 개념노트로 옮기지 않은 노트 — 읽기만', 'Notes only in Study (Obsidian), not yet moved to concept notes. Read only')}><span className="chev">›</span><span className="label">{t('Study 노트', 'Study notes')}</span><span className="n">{studyOnly.length}</span></summary>
+            <div className="side-grp-body">{studyOnly.map(studyRow)}</div>
+          </details>
+        )}
+      </>} />
   )
 }
 

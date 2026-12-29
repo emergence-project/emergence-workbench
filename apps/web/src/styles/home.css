@@ -105,8 +105,3 @@ button.week-dh { width: 100%; text-align: left; }
 /* 홈 위젯 (12/6, HomePage · homeLayout.ts): 틀과 머리줄은 parts/widget-grid.css .wg-box (12/28), 자르기 · 펴기는 .wg-fit. 머리줄과 맨 아래 줄은 고정이고 그 사이만 내린다 */
 /* 프로젝트가 하나도 없을 때의 등록 칸 (있으면 머리줄 ＋) */
 .hp-first { flex: none; margin: var(--sp-3) var(--sp-4); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); }
-/* 홈의 줄 목록 (답할 것 · 최근 노트 · 추천 논문): 줄 사이 선만 틀 끝까지, 마지막 줄 아래에는 선이 없다 */
-.wg-box :is(.kh-stat, .kh-row) { padding: var(--sp-2) var(--sp-4); border-bottom: 0; }
-.wg-box :is(.kh-stat, .kh-row) + :is(.kh-stat, .kh-row) { border-top: 1px solid var(--line); }
-.wg-box .lh-interests { margin: 0; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--line); }
-.wg-box .lh-source { margin: auto 0 0; padding: var(--sp-1) var(--sp-4); border-top: 1px solid var(--line); }
