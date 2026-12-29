@@ -83,10 +83,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
   /** 아직 첫 줄 제목이라 에이전트가 지을 차례인가 (그때만 chat_title 도구를 준다) */
   naming(id: string): boolean { const c = this.chats.get(id); return !!c && needsTitle(c) }
 
-  /**
-   * 다른 에이전트의 검토 (agentReviewers.ts): 고른 검토자마다 따로 묻고 카드를 하나씩 붙인다. 일한 에이전트와 읽는 중인 검토자는 뺀다.
-   * 격리에 든 폴더라 띄우지 않은 검토자는 카드에 까닭을 남긴다 (명세 168).
-   */
+  /** 다른 에이전트의 검토 (agentReviewers.ts): 검토자마다 따로 묻고 카드를 하나씩 붙인다. 격리에 든 폴더라 띄우지 않은 검토자는 카드에 까닭을 남긴다 (명세 168) */
   review(id: string, auto = false, by: readonly Reviewer[] = ['codex']): Chat {
     const c = this.must(id), cwd = this.cwdOf(c)
     const { ask, shut } = reviewersFor(by, c.agent ?? 'claude-code', this.deps, inGitBox(cwd))

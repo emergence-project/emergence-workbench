@@ -189,7 +189,7 @@ describe('어느 에이전트의 대화에서나 검토 (명세 168)', () => {
     const o = await open('claude-code', { others: { gemini: says('x', seen) }, otherFor: () => says('x', seen) })
     box.on = true
     try {
-      expect(() => o.chats.review(o.id, false, ['gemini', 'x-Antigravity'])).toThrow(/격리에 든 대화는 Gemini · Antigravity가/)
+      expect(() => o.chats.review(o.id, false, ['gemini', 'x-Antigravity'])).toThrow(/격리에 든 작업 폴더는 Gemini · Antigravity가/)
       expect(o.reviews()).toEqual([])
       o.chats.review(o.id, false, ['gemini', 'x-Antigravity', 'codex'])
       await o.done()
@@ -216,11 +216,16 @@ describe('어느 에이전트의 대화에서나 검토 (명세 168)', () => {
     o.end()
   })
 
-  it('C11 하위 대화의 보고: 지난 검토 뒤에 온 마지막 보고만, 최근 것 먼저. 길면 옛 것을 빼고 그렇다고 적는다', () => {
-    const kid = (title: string, at: string, text: string) => ({ title, items: [{ kind: 'user', at: '1', text: '일' }, { kind: 'text', at, text }] satisfies ChatItem[] })
+  it('C11 하위 대화의 보고: 지난 검토 뒤에 온 마지막 보고만, 최근 것 먼저. 많으면 짧게 잘라 모두 싣고, 일하는 중인 대화는 뺀다', () => {
+    const kid = (title: string, at: string, text: string) => ({ title, state: 'idle' as const, items: [{ kind: 'user', at: '1', text: '일' }, { kind: 'text', at, text }] satisfies ChatItem[] })
     const kids = [kid('가', '3', '글\n## 보고\n부호를 고침'), kid('나', '5', '경계를 확인함'), kid('다', '2', '옛 보고')]
-    expect(reportsSince(kids, '2')).toEqual({ reports: [{ title: '나', text: '경계를 확인함' }, { title: '가', text: '부호를 고침' }], left: 0 })
-    expect(reportsSince(Array.from({ length: 9 }, (_, i) => kid(`k${i}`, String(i + 1), '가'.repeat(3000)))).left).toBe(3)
+    expect(reportsSince(kids, '2')).toEqual([{ title: '나', text: '경계를 확인함' }, { title: '가', text: '부호를 고침' }])
+    expect(reportsSince([{ ...kids[0]!, state: 'running' }])).toEqual([])
+    // 보고 뒤에 앱이 덧붙인 글이 있어도 보고의 때로 센다
+    expect(reportsSince([{ ...kids[0]!, items: [...kids[0]!.items, { kind: 'text', at: '9', text: '합쳐짐' }] }], '4')).toEqual([])
+    const many = reportsSince(Array.from({ length: 20 }, (_, i) => kid(`k${i}`, String(i + 1), '가'.repeat(3000))))
+    expect(many).toHaveLength(20)
+    expect(many.reduce((n, r) => n + r.text.length, 0)).toBeLessThan(10_100)
     const review: ChatItem = { kind: 'review', at: '2', by: 'codex', edits: 0, text: '고칠 것 없음' }
     const { prompt, reports } = reviewPrompt({ title: 'T', items: [{ kind: 'user', at: '1', text: '요청' }, review], agent: 'claude-code' }, { by: 'codex', kids: (since) => reportsSince(kids, since) })
     expect(reports).toBe(2)
