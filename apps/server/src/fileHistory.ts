@@ -45,6 +45,19 @@ export async function lastChange(root: string, rel: string, block?: EntryLines):
   return { commit: lastCommitIn(log), uncommitted: status.trim().length > 0 }
 }
 
+/** 노트 정보 칸의 「고친 때」와 「쓴 이」 (명세 156): 마지막 커밋에 더해 이 파일을 고친 모두를, 먼저 쓴 이부터. 이름을 바꾸거나 옮긴 이력도 따라간다 */
+export async function noteLastChange(root: string, rel: string): Promise<FileLastChange> {
+  const [last, log] = await Promise.all([
+    lastChange(root, rel),
+    git(root, ['log', '--follow', `--format=%an%x09%ae%x09%b${SEP}`, '--', rel], { timeout: GIT_TIMEOUT.remote }).catch(() => ''),
+  ])
+  const writers = authorsOf(log.split(SEP).filter((x) => x.trim()).reverse().flatMap((c) => {
+    const [name = '', email = '', ...body] = c.trim().split('\t')
+    return [{ name, email }, ...coAuthors(body.join('\t'))]
+  }))
+  return { ...last, ...(writers.length && { writers }) }
+}
+
 const LAST_FORMAT = '--format=%aI%x09%an%x09%ae%x09%b'
 const NO_CHANGE: FileLastChange = { commit: null, uncommitted: false }
 /** git log -1 LAST_FORMAT 출력 → 커밋. 없으면 null */

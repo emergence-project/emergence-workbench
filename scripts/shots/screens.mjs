@@ -148,7 +148,7 @@ export const DEFAULT_SCREENS = [
   ['knowledge-suggestion-answering', '#/library/t/graphcoloring', '본문에서 수정', ['[data-ui="오른쪽 레일"] button[data-mode="review"]', '고치기 버튼']],
   ['knowledge-suggestion-review', '#/review', '제안'],
   ['knowledge-suggestion-check', '#/library', '점검 줄'],
-  // 공부 (11/10, 안 A): 지식 사이드바의 「공부」 아래 책 · 강의 하나, 그 고치기 창
+  // 공부 (11/10, 안 A): 레일의 「공부」에서 연 책 · 강의 하나, 그 고치기 창
   ['study', '#/library/study/graph-theory', '장 표'],
   ['study-edit', '#/library/study/graph-theory', '책 · 강의 창', '책 · 강의 고치기'],
   // 에이전트 고침 검토 (10/8): 예제 연구노트에 고침을 넣고 찍은 뒤 되돌린다 (agent-edits.mjs)

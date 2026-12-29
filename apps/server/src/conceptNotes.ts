@@ -40,9 +40,15 @@ export function splitFrontmatter(raw: string): { fm: Record<string, unknown>; fm
 const strs = (v: unknown) => (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []).filter((a): a is string => typeof a === 'string' && !!a.trim()).map((a) => a.trim())
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
 
+/** 머리말 checked에 적힌 확인한 날 */
+export function reviewedAt(fm: Record<string, unknown>): string | undefined {
+  const c = fm.checked
+  return isRecord(c) ? str(c.at) ?? (c.at instanceof Date ? c.at.toISOString().slice(0, 10) : undefined) : undefined
+}
+
 export function metaOf(fm: Record<string, unknown>, id: string): ConceptMeta {
   const c = fm.checked as Record<string, unknown> | undefined
-  const at = c && typeof c === 'object' ? str(c.at) ?? (c.at instanceof Date ? c.at.toISOString().slice(0, 10) : undefined) : undefined
+  const at = reviewedAt(fm)
   return {
     title: str(fm.title) ?? id,
     aliases: strs(fm.aliases),

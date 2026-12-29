@@ -279,7 +279,7 @@ export class CentralChats extends TalkChats {
       note: () => this.noteEnd(c), send: (m, p) => { const from = c.turnFrom; this.send(c.id, m, p); c.turnFrom = from },
       // 읽지 않은 지시: inbox에 남은 것과, 실행기가 가져갔지만 에이전트가 아직 읽지 않은 것 (12/26 피드백)
       unread: () => { const s = this.sessions.get(c.id); return !!s?.inbox.size || !!s?.unread?.().length },
-      later: () => { c.reportLater = true; this.write(c) },
+      ...(c.rid !== APP_RID && { report: () => this.deps.report?.() }), later: () => { c.reportLater = true; this.write(c) },
       save: () => { this.write(c); this.deps.notify(rowOf(c)) }, open: () => !this.closing && this.chats.get(c.id) === c,
     })
   }

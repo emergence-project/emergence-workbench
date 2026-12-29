@@ -92,8 +92,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
     const { ask, shut } = reviewersFor(by, c.agent ?? 'claude-code', this.deps, inGitBox(cwd))
     const free = ask.filter((a) => !c.items.some((it) => it.kind === 'review' && it.by === a.by && it.text === undefined && !it.error))
     if (!free.length) throw new WorkbenchError(409, t('이미 검토하는 중입니다', 'A review is already running'))
-    // 카드를 붙이기 전에 글을 만든다: 모두 같은 데까지 본다
-    const jobs = free.map((a) => ({ ...a, ...reviewPrompt(c, { files: !textOnly(a.by), by: a.by }) }))
+    const jobs = free.map((a) => ({ ...a, ...reviewPrompt(c, { files: !textOnly(a.by), by: a.by }) })) // 카드를 붙이기 전에: 모두 같은 데까지 본다
     if (!auto) for (const a of shut) this.push(c, { kind: 'review', at: now(), by: a, edits: jobs[0]!.edits, error: shutWhy([a]) })
     const reviews = jobs.map((a) => {
       const it: Extract<ChatItem, { kind: 'review' }> = { kind: 'review', at: now(), by: a.by, edits: a.edits, ...(auto && { auto }) }
@@ -356,7 +355,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       }
       const env = { ...(app && appEnv(c.id, (c.agent ?? 'claude-code') === 'claude-code' ? c.worktree : undefined)), ...accountEnv(this.deps.accounts, c) }
       // 받는 지침 (12/4 D1, agentGuide.ts): 다른 앱(profile)을 고치는 대화는 그 앱의 규칙을 따르므로 넣지 않는다. 언어는 설정 › 대화 언어
-      const guideOf = (kind: GuideKind, repo?: string) => ({ ...(this.deps.guide && !app?.profile?.id && { guide: this.deps.guide({ kind, agent: c.agent, ...(repo && { repo }) }) }), ...(this.deps.lang && { lang: this.deps.lang() }) })
+      const guideOf = (kind: GuideKind, repo?: string) => ({ ...(this.deps.guide && !app?.profile?.id && { guide: this.deps.guide({ kind, agent: c.agent, ...(repo && { repo }) }) }), ...(this.deps.lang && { lang: this.deps.lang() }), ...(c.parent && (kind === 'central' || kind === 'project') && this.deps.report && { report: this.deps.report() }) })
       // 중앙이 연 하위 대화는 시작할 때 서버 주소 · 작업 폴더 · 계정을 안다 (11/30 피드백 「하위 대화」)
       const place = c.parent ? { cwd: p.repo, server: this.deps.server?.(), account: accountNameOf(this.deps.accounts, c), shotsPort: env.SHOTS_PORT, computer: os.hostname().replace(/\.local$/i, '') } : undefined
       const input: RunInput = {

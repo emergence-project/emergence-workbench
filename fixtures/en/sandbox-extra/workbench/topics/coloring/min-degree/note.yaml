@@ -1,0 +1,5 @@
+name: "A vertex of small degree"
+summary: "A planar graph has a vertex of degree at most five"
+topics: [coloring]
+kind: theory
+checked: { at: 2026-10-02, hash: "e328c1b2765045b8" }

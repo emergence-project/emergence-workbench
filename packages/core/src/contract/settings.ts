@@ -9,6 +9,7 @@ import { AGENT_PREF_KINDS, AGENT_ROLES, AGENT_TRUSTS, CHAT_PICK_MAX, COMPACT_PCT
 import { CHAT_ENVS, CONV_KINDS, type ChatEnv } from '../agent-kinds.js'
 import { SYNC_MODES } from '../sync-settings.js'
 import { AgentId } from './agentChatsItems.js'
+import { MY_GUIDE_IDS } from '../guide.js'
 
 type Key = keyof typeof UI_OPTIONS
 const choice = <K extends Key>(k: K) =>
@@ -197,6 +198,35 @@ export const CommonRulesSaved = z.object({
 export type CommonRulesView = z.infer<typeof CommonRulesView>
 export type CommonRulesBody = z.infer<typeof CommonRulesBody>
 export type CommonRulesSaved = z.infer<typeof CommonRulesSaved>
+
+// ---------- 앱에 든 지침을 내 글로 (명세 157, 서버 routes/myGuides.ts) ----------
+/** use = 사용자가 고른 글, using = 지금 대화가 받는 글. problem = 내 글을 골랐지만 비었거나 읽지 못해 앱의 글을 보내는 까닭. changed = 내 글을 고친 뒤 앱의 원래 글이 바뀜 */
+export const MyGuideState = z.object({ use: z.enum(['mine', 'app']), using: z.enum(['mine', 'app']), problem: z.enum(['empty', 'unreadable']).nullable(), changed: z.boolean() }).strict()
+export const MyGuideView = z.object({
+  id: z.enum(MY_GUIDE_IDS),
+  /** 정본의 자리 (앱 저장소 기준) */
+  source: z.string(),
+  /** 앱의 글과 그 hash (저장할 때 appHash) */
+  app: z.string(),
+  appHash: z.string(),
+  /** 내 글. 아직 바꾸지 않았으면 null */
+  mine: MyGuideState.extend({ body: z.string(), updated: z.string().nullable(), unpublished: z.boolean() }).strict().nullable(),
+  /** 내 글 파일의 자리(홈은 ~)와 hash (고칠 때 baseHash). 파일이 없어도 있다 */
+  file: z.string(),
+  hash: z.string(),
+}).strict()
+/** GET /settings/my-guides */
+export const MyGuides = z.object({ guides: z.array(MyGuideView) }).strict()
+/** PUT /settings/my-guides/:id: 내 글로 저장한다. appHash = 고칠 때 본 앱의 글 */
+export const MyGuideBody = z.object({ body: z.string().max(200_000), baseHash: z.string(), appHash: z.string().regex(/^[0-9a-f]{16}$/) }).strict()
+/** POST /settings/my-guides/:id/use: 앱의 글로 되돌리거나 내 글을 다시 고른다. 내 글의 파일은 남는다 */
+export const MyGuideUseBody = z.object({ use: z.enum(['mine', 'app']), baseHash: z.string() }).strict()
+export const MyGuideSaved = z.object({ guide: MyGuideView, published: z.object({ pushed: z.boolean(), message: z.string() }).strict().nullable() }).strict()
+
+export type MyGuideState = z.infer<typeof MyGuideState>
+export type MyGuideView = z.infer<typeof MyGuideView>
+export type MyGuides = z.infer<typeof MyGuides>
+export type MyGuideSaved = z.infer<typeof MyGuideSaved>
 
 /**
  * GET /settings/ai-key · PUT /settings/ai-key(키 넣기) · DELETE /settings/ai-key/:provider(키 지우기): 앱이 직접 묻는 AI의 키 (설정 › 에이전트 › 계정, 서버 aiKey.ts).

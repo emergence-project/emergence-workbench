@@ -18,6 +18,7 @@ summary:
 - **지식** — 개념노트(여러 연구가 다시 쓰는 지식 하나)와, 개념노트 사이의 링크를 그린 지식 지도. 레일 › 지식에서 봅니다.
 - **논문** — 라이브러리의 논문과 책, 그 PDF, 문헌노트(논문 하나의 정리), 논문에 단 기록, 추천 논문. 프로젝트의 참고 자료도 논문 라이브러리로 이어집니다. 레일 › 논문에서 봅니다.
 - **작업물** — 노트에서 함께 쓰는 tikz · svg 등의 그림과, 프로젝트의 그림 형식 작업물. 레일 › 작업물에서 봅니다.
+- **공부** — 책 · 강의마다의 계획과 진도. 정리는 개념노트로 쌓습니다. 레일 › 공부에서 봅니다.
 - **분류** — 지식 · 논문 · 그림이 함께 쓰는 분류 나무. 항목마다 분류를 1–3개 붙입니다. 지식 · 논문 · 작업물의 사이드바에서 봅니다.
 ### 지킬 것
 - 정의는 한 곳에만 씁니다. 한 연구에서만 쓰는 것은 그 연구 저장소에, 두 연구 이상이 쓰는 것은 라이브러리에 둡니다.
@@ -45,6 +46,7 @@ summary:
 - **Knowledge** — concept notes (one piece of knowledge that several projects use again) and the knowledge map that draws the links between them. Seen in Rail › Knowledge.
 - **Papers** — the papers and books in the library, their PDFs, literature notes (the summary of one paper), the records on papers, and recommended papers. The reference materials of a project also lead to the paper library. Seen in Rail › Papers.
 - **Outputs** — figures such as tikz and svg that notes share, and the figure outputs of projects. Seen in Rail › Outputs.
+- **Study** — the plan and progress of each book and lecture. Notes go into concept notes. Seen in Rail › Study.
 - **Subjects** — one subject tree that knowledge, papers and figures share. Each item carries one to three subjects. Seen in the sidebars of Knowledge, Papers and Outputs.
 ### Keep
 - Write a definition in one place only. What one research project uses goes in that project's repository; what two or more use goes in the library.
