@@ -338,8 +338,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
       t('이 질문은 앱의 "수정 검토"에서 에이전트가 고친 문단 하나에 대해 남긴 것입니다.', 'This question was left in the app\'s edit review about one paragraph an agent changed.'),
       t(`고치기 전 글:\n${plainInfo(h.base) || '(없음: 새 문단)'}`, `Text before the change:\n${plainInfo(h.base) || '(none: new paragraph)'}`),
       t(`지금 글:\n${plainInfo(h.current) || '(없음: 지운 문단)'}`, `Current text:\n${plainInfo(h.current) || '(none: deleted paragraph)'}`),
-      ...(info ? [t('이 글은 본문이 아니라 개념노트의 정보(머리말의 분류 · 다른 이름 · 관련 개념 · 출처)입니다. 고치면 before와 after 블록에 위와 같은 꼴의 네 줄을 모두 적습니다.',
-        'This text is not a paragraph but the info of a concept note (subjects, other names, related concepts and sources in its header). To change it, put all four lines in the same form as above in the before and after blocks.')] : []),
+      ...(info ? [t('이 글은 본문이 아니라 개념노트의 정보(머리말의 분류 · 다른 이름 · 관련 개념 · 출처, 프로젝트 공통지식이면 scope)입니다. 고치면 before와 after 블록에 위와 같은 꼴의 줄을 모두 적습니다.',
+        'This text is not a paragraph but the info of a concept note (subjects, other names, related concepts and sources in its header, and scope when it is shared project knowledge). To change it, put all the lines in the same form as above in the before and after blocks.')] : []),
       ask === '수정'
         ? t('연구자가 이 문단에 의견을 남겼습니다. 고쳐 달라는 말이면 무엇을 왜 바꾸는지 한두 줄 적고, 지금 파일의 글을 ```before 블록에 그대로, 바꾼 글을 바로 뒤 ```after 블록에 적습니다(반드시). 앱이 그 고침을 에이전트 고침으로 써서 다시 검토받습니다. 묻기만 한 말이면 블록 없이 답만 합니다.',
           'The researcher left a comment on this paragraph. If it asks for a change, write a line or two on what you change and why, then put the current file text verbatim in a ```before block and the new text right after in an ```after block (required). The app writes it as an agent edit for review again. If it only asks a question, answer it without the blocks.')
@@ -352,7 +352,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     if (!fixes.length) { appendAnswer(root, rec.target, id, '앱', '답에 고침(before/after)이 없어 노트를 고치지 않았습니다.'); return }
     try {
       const next = info && readPlainInfo(fixes[0]!.after)
-      if (info && !next) throw new WorkbenchError(502, t('답의 정보가 네 줄의 꼴이 아닙니다', 'The info in the answer is not in the four-line form'))
+      if (info && !next) throw new WorkbenchError(502, t('답의 정보가 정해진 줄의 꼴이 아닙니다', 'The info in the answer is not in the required form'))
       // 정보는 답이 바꾼 칸만 보낸다: 답을 쓰는 사이 다른 칸이 바뀌었어도 옛 값으로 돌리지 않게
       const change = info && next
         ? { edits: [], info: Object.fromEntries(changedFields(info, next).map((k) => [k, next[k]])), infoReason: text }

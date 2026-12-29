@@ -23,7 +23,7 @@ code:
 ---
 <!-- ko -->
 - 공유 라이브러리와 프로젝트 bib에서 그 사람이 저자인 논문을 모읍니다. 참고 문헌에 다르게 적힌 이름(다른 이름)으로도 찾습니다.
-- 사람 수정 창은 주제 · 프로젝트 수정과 같은 창입니다. 소속을 적으면 다른 사람과 원고 저자에게 적은 소속을 제안합니다. 값은 「저장」을 눌러야 저장됩니다.
+- 사람 수정 창은 주제 · 프로젝트 수정과 같은 창입니다. 소속을 적으면 다른 사람과 원고 저자에게 적은 소속을 제안합니다. 값은 「저장」을 눌러야 저장됩니다. 「취소」·「저장」과 저장하지 못한 까닭은 창을 내려도 맨 아래에 늘 보입니다.
 - 주 연구 분야는 개념노트 분류에서 고르고, 첫째가 사람 카드에 보입니다.
 - 공저자 가운데 네트워킹에 있는 사람이 함께 쓴 논문 수와 함께 보입니다.
 - 사진은 작게 줄여 앱 설정 폴더에 둡니다.
@@ -61,7 +61,7 @@ code:
 
 <!-- en -->
 - Papers that the person authored are gathered from the shared library and project bibs. Other forms of the name used in references (other names) are searched too.
-- The Edit person dialog is the same dialog as editing a topic or project. As the user types an affiliation, affiliations already given to other people and manuscript authors are suggested. Values are saved only when the user presses Save.
+- The Edit person dialog is the same dialog as editing a topic or project. As the user types an affiliation, affiliations already given to other people and manuscript authors are suggested. Values are saved only when the user presses Save. Cancel, Save and the reason a save was refused always stay visible at the bottom.
 - The main research field is picked from concept note subjects, and the first one shows on the person card.
 - Co-authors who are in Networking show with the number of papers written together.
 - A photo is shrunk and kept in the app settings folder.
