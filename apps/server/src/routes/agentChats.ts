@@ -57,7 +57,7 @@ import { createMcpServer } from '../mcp.js'
 import { commitChecker, mainPrChecker, prChecker, prReader } from '../commitsInApp.js'
 import { ghWaitPrs, sampleWaitPrs } from '../feedbackWaits.js'
 import { ghClosePrs } from '../prClose.js'
-import { repeat } from '../scheduler.js'
+import { errorLog, repeat } from '../scheduler.js'
 import { chatCap, chatRoom, MemoryGauge } from '../appMemory.js'
 import { threadEnv, withThreadShare } from '../threadShare.js'
 import { machineName } from '../backup.js'
@@ -276,7 +276,11 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   if (appWork) repeat(app, { name: '멈춘 일 찾기', first: 3 * 60_000, every: 10 * 60_000, run: () => chats.tickStalled() })
   // 끝난 대화(PR을 합쳤거나 보관한 것)의 작업 폴더 치우기 (11/25): 10분마다. 잃을 것이 있는 폴더는 두고, 시안은 남긴다
   if (appWork) repeat(app, { name: '작업 폴더 치우기', first: 2 * 60_000, every: 10 * 60_000, run: async () => { const n = await chats.tidyWorktrees(); if (n) appActivity()?.did({ what: 'tidy', n }) } })
+  // 실패는 버려도 된다: 위의 「피드백 대화 돌보기」가 1분 안에 같은 일을 다시 하고, 그때의 실패를 앱 이력에 적는다
   if (appWork && ctx.opts.feedbackDir) ctx.feedbackSaved = () => void chats.pickFeedback().catch(() => undefined)
+  // 맡음을 푼 것을 올리지 못하면 다른 컴퓨터는 아직 맡은 것으로 보고 그 피드백을 건너뛴다: 하던 일은 이어 가되 까닭을 앱 이력에 남긴다
+  const claimLog = errorLog('피드백 맡음 올리기')
+  const shareClaims = (dir: string) => publishFeedback(dir).then(() => claimLog.ok(), (e: unknown) => claimLog.fail(e))
   // 피드백 돕기 (11/23 안 A). 서버: 늦은 돕는 맥이 맡은 항목의 맡음을 풀고 다시 맡긴다 (1분마다)
   if (appWork && fbDir) repeat(app, {
     name: '늦은 피드백 맡음 풀기', first: 60_000, every: 60_000,
@@ -284,7 +288,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
       const lapsed = hubOf(ctx).lapsed()
       let n = 0
       for (const l of lapsed) { n += releaseClaims(fbDir, l.keys, l.name); chats.unpick(l.keys) }
-      if (n) await publishFeedback(fbDir).catch(() => undefined)
+      if (n) await shareClaims(fbDir)
       if (lapsed.length) await chats.pickFeedback()
     },
   })
@@ -300,7 +304,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
       await pull?.().catch(() => undefined)
       try { chats.handOff(keys, undefined, true) } catch (e) {
         // 시작하지 못하면 맡음을 풀어 서버가 다시 맡기게 한다
-        if (releaseClaims(fbDir, keys, machineName())) await publishFeedback(fbDir).catch(() => undefined)
+        if (releaseClaims(fbDir, keys, machineName())) await shareClaims(fbDir)
         throw e
       }
     },
