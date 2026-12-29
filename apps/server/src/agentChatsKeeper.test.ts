@@ -46,8 +46,8 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
   const card = (c: App, id: string) => c.get(id).items.find((x): x is Extract<ChatItem, { kind: 'ask' }> => x.kind === 'ask' && !x.answer)
   const texts = (c: App, id: string) => c.get(id).items.flatMap((x) => (x.kind === 'text' ? [x.text] : []))
   const kinds = (c: App, id: string, k: ChatItem['kind']) => c.get(id).items.filter((x) => x.kind === k)
-  const start = async (c: App, text: string, allow = true) => {
-    const { id } = c.create({ rid: 'p', text, scope: { kind: 'project' }, write: 'notes', mode: 'ask', model: 'haiku', effort: 'medium' } as Parameters<App['create']>[0])
+  const start = async (c: App, text: string, allow = true, mode = 'ask') => {
+    const { id } = c.create({ rid: 'p', text, scope: { kind: 'project' }, write: 'notes', mode, model: 'haiku', effort: 'medium' } as Parameters<App['create']>[0])
     await wait(() => card(c, id))
     if (allow) c.answer(id, card(c, id)!.id, 'allow')
     return id
@@ -166,9 +166,11 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
     await wait(() => (b as unknown as { sessions: Map<string, { keeper?: object }> }).sessions.get(id)?.keeper)
     b.send(id, { text: 'hello while running' })
     expect(kinds(b, id, 'user')).toHaveLength(2)
+    await pause(500)
     b.stop(id, 'user')
     await wait(() => b.get(id).state === 'stopped')
     await pause(3500)
+    expect(b.get(id).state).toBe('stopped')
     expect(has(path.join(p.repo, 'ran.txt'))).toBe(false) // 끊긴 명령은 더 돌지 않는다
     b.send(id, { text: 'hello after stop' })
     await wait(() => b.get(id).state === 'idle')
@@ -204,6 +206,20 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
     b.answer(id, card(b, id)!.id, 'allow')
     await wait(() => b.get(id).state === 'idle')
     expect(has(path.join(p.repo, 'second.txt'))).toBe(false)
+  }, 60_000)
+
+  it('계획 카드를 띄운 채 벽이 좁아졌으면, 옛 에이전트를 닫고 그 카드를 남긴다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'PLAN', false, 'plan')
+    a.stopAll()
+    const old = file(p, id).keep!.id
+    rules.more = ['Read(//new-secret/**)']
+    const b = boot(p)
+    b.reattach()
+    b.resumeRestarted()
+    await wait(() => !has(path.join(root, old)))
+    await pause(500)
+    expect(card(b, id)).toMatchObject({ tool: 'ExitPlanMode' })
+    expect(kinds(b, id, 'result')).toEqual([]) // 옛 에이전트의 「허락을 받지 못함」이 차례의 답으로 남지 않는다
   }, 60_000)
 
   it('지침만 바뀌었으면 차례를 마친 뒤 닫고, 다음 지시는 새로 연다', async () => {

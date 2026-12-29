@@ -138,9 +138,11 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
       // 도구는 부른 차례로 돈다: 허락을 기다리는 호출과 그 뒤의 명령은 아직 돌지 않는다 (뒤의 것이 함께 돈다면 읽기만 하는 명령이다)
       for (const x of running.values()) {
         if (x.sub) continue
-        if (held.has(x.call!) || this.shownCard(c, x.call)) { cutAsk = true; break }
+        if (held.has(x.call!) || this.shownCard(c, x.call)) break
         if (COMMAND_TOOLS.has(x.tool)) return
       }
+      // 계획 카드와 하위 에이전트의 물음은 위에서 보지 않으므로 따로 센다
+      cutAsk = held.size > 0 || c.items.some((x) => x.kind === 'ask' && !x.answer && !x.mockup)
       if (LIVE.has(c.state)) abort.abort(RENEW)
       else this.close(session)
     }
@@ -199,6 +201,8 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
         const tool = currentTool(called) // 옛 도구 이름도 지금 이름으로 판정하고 적는다 (12/27)
         if (off()) return { allow: false, message: 'The turn was stopped.' }
         // 옛 벽의 에이전트에는 새 허락을 주지 않는다: 곧 닫히고, 새로 연 에이전트가 다시 묻는다
+        // 도는 명령의 네트워크 물음은 붙들지 않고 거절한다: 답이 없으면 그 명령이 끝나지 않는다
+        if (session.renew && tool === 'SandboxNetworkAccess') return { allow: false, message: 'The app is reopening this conversation after an update. No new site is allowed until then.' }
         if (session.renew) { if (from?.call) held.add(from.call); session.renew(); return new Promise(() => {}) }
         // 질문 카드 (12/13 피드백 12/10 09:52 「(가)」): AskUserQuestion은 무엇을 바꾸지 않고 사용자에게 묻기만 하므로 허락 판정 대신 질문 카드로 묻고, 고른 답을 도구 입력의 answers로 돌려준다
         const questions = tool === ASK_TOOL ? questionsOf(input) : undefined
