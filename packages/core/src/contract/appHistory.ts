@@ -3,8 +3,8 @@
  */
 import { z } from 'zod'
 
-/** 오류가 난 곳: 에이전트 대화의 비정상 종료 · 서버 요청 · 저절로 도는 일 · 서버 프로세스 */
-export const ERROR_KINDS = ['chat', 'server', 'job', 'process'] as const
+/** 오류가 난 곳: 에이전트 대화의 비정상 종료와 실패한 차례 · 서버 요청 · 저절로 도는 일 · 서버 프로세스 · 그리다 멈춘 화면 */
+export const ERROR_KINDS = ['chat', 'server', 'job', 'process', 'screen'] as const
 export const ErrorKind = z.enum(ERROR_KINDS)
 
 /**
@@ -26,6 +26,10 @@ export const ErrorsQuery = z.object({ q: z.string().max(200).optional(), id: z.s
 /** device = 적은 컴퓨터, text = 에이전트가 받는 글 */
 export const ErrorsReply = z.object({ device: z.string(), rows: z.array(ErrorRow), text: z.string() }).strict()
 
+/** 화면이 그리다 낸 오류. at = 확장의 자리 이름 (본체의 화면이면 없다). 주소는 받지 않는다: 프로젝트 이름이 든다 */
+export const ScreenErrorBody = z.object({ message: z.string().max(2000), stack: z.string().max(8000).optional(), at: z.string().max(100).optional() }).strict()
+export const ScreenErrorReply = z.object({ ok: z.literal(true) }).strict()
+
 /** 활동: 깃(앱 저장소의 main에 합쳐진 PR) · 실행(앱이 일을 맡겨 연 대화) · 설정(바뀐 칸) · 앱(앱이 스스로 한 일) */
 export const ACTIVITY_KINDS = ['git', 'run', 'setting', 'app'] as const
 export const ActivityKind = z.enum(ACTIVITY_KINDS)
@@ -42,4 +46,6 @@ export type ErrorKind =z.infer<typeof ErrorKind>
 export type ErrorState = z.infer<typeof ErrorState>
 export type ErrorRow = z.infer<typeof ErrorRow>
 export type ErrorsQuery = z.infer<typeof ErrorsQuery>
+export type ScreenErrorBody = z.infer<typeof ScreenErrorBody>
+export type ScreenErrorReply = z.infer<typeof ScreenErrorReply>
 export type ErrorsReply = z.infer<typeof ErrorsReply>

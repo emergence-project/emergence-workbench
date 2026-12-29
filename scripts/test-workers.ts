@@ -9,6 +9,8 @@
 import os from 'node:os'
 
 const SAMPLE_MS = 400
+/** 앱 안 대화의 시험 하나의 제한 시간. 순위가 낮아(threadShare.ts yieldCpu) CPU가 바쁘면 몇 배 느려지므로 넉넉히 둔다 (12/29) */
+const LIMIT_MS = 120_000
 
 /** 몫과 쉬는 코어로 정한 일꾼 수. busy = 쓰는 중인 비율(0–1) */
 export function workersFor(share: number, cores: number, busy: number): number {
@@ -31,8 +33,8 @@ async function cpuBusy(): Promise<number> {
 }
 
 /** vitest의 test 설정에 펼쳐 넣는 값. 앱 안 대화가 아니면 빈 값 */
-export async function testWorkers(env: NodeJS.ProcessEnv = process.env, busy: () => Promise<number> = cpuBusy, cores = os.availableParallelism()): Promise<{ maxWorkers?: number }> {
+export async function testWorkers(env: NodeJS.ProcessEnv = process.env, busy: () => Promise<number> = cpuBusy, cores = os.availableParallelism()): Promise<{ maxWorkers?: number; testTimeout?: number; hookTimeout?: number }> {
   const share = Number(env.RW_TEST_SHARE)
   if (!Number.isInteger(share) || share < 1) return {}
-  return { maxWorkers: workersFor(share, cores, await busy()) }
+  return { maxWorkers: workersFor(share, cores, await busy()), testTimeout: LIMIT_MS, hookTimeout: LIMIT_MS }
 }

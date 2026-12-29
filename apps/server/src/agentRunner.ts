@@ -37,9 +37,11 @@ import crypto from 'node:crypto'
 import { Unread } from './agentInbox.js'
 import { noteClaudeLimit, usageLimits, type Limits } from './agentLimits.js'
 import { noteClaudeSpend } from './agentSpend.js'
+import { t } from './i18n.js'
 import { apiLimitNotice } from './agentApiLimit.js'
 import { isLoginExpired, loginNotice, loginWorks } from './claudeLogin.js'
 import { JobTracker } from './agentJobs.js'
+import { yieldCpu } from './threadShare.js'
 import { breakdownOf, contextUsageOf } from './agentContextUsage.js'
 import type { ContextBreakdown } from '@rw/core/contract/agentChats'
 
@@ -180,21 +182,25 @@ export const SIDE_MODEL = 'haiku'
 /** 곁 질문 · 토론 정리: model · effort가 오면(토론 자리) 그 모델로(default면 Claude Code의 기본 모델), 아니면 작은 모델로 */
 async function sideAnswer(o: OneShot): Promise<string> {
   const { query } = await import('@anthropic-ai/claude-agent-sdk')
-  const q = query({ prompt: o.prompt, options: { cwd: o.cwd, settingSources: [], strictMcpConfig: true, tools: [], maxTurns: 1, ...(o.model !== 'default' && { model: o.model ?? SIDE_MODEL }), ...(o.effort && { effort: o.effort }), persistSession: false, env: { ...claudeEnv(), ...gitBoxEnv(o.cwd, claudeEnv()), CLAUDE_CODE_DISABLE_ATTACHMENTS: '1' }, // 글 속의 @경로를 읽어 넣지 않는다 (agentSandbox.ts readRules)
+  const ac = new AbortController(), stop = () => ac.abort()
+  if (o.signal?.aborted) stop()
+  o.signal?.addEventListener('abort', stop, { once: true })
+  const q = query({ prompt: o.prompt, options: { cwd: o.cwd, abortController: ac, settingSources: [], strictMcpConfig: true, tools: [], maxTurns: 1, ...(o.model !== 'default' && { model: o.model ?? SIDE_MODEL }), ...(o.effort && { effort: o.effort }), persistSession: false, env: { ...claudeEnv(), ...gitBoxEnv(o.cwd, claudeEnv()), CLAUDE_CODE_DISABLE_ATTACHMENTS: '1' }, // 글 속의 @경로를 읽어 넣지 않는다 (agentSandbox.ts readRules)
     ...executable() } })
   let answer = ''
   try {
     for await (const m of q) {
       if (m.type === 'assistant' && !m.message.model.startsWith('<')) o.onModel?.({ model: m.message.model })
-      const r = m as { type: string; subtype?: string; result?: string; is_error?: boolean; errors?: string[] }
+      const r = m as { type: string; subtype?: string; result?: string; is_error?: boolean; errors?: string[]; stop_reason?: string | null }
       if (r.type !== 'result') continue
+      if (r.stop_reason === 'refusal') throw new Error(t('에이전트가 이 지시를 거절했습니다', 'The agent refused this request'))
       if (r.subtype !== 'success' || r.is_error) throw new Error(r.errors?.join('\n') || r.result || r.subtype || 'failed')
       answer = r.result ?? ''
     }
   } catch (e) {
     const expired = loginNotice(e instanceof Error ? e.message : String(e), claudeEnv().CLAUDE_CONFIG_DIR)
     throw expired ? new Error(expired) : e
-  } finally { q.close() }
+  } finally { o.signal?.removeEventListener('abort', stop); q.close() }
   return answer
 }
 
@@ -340,6 +346,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         abortController,
         env: envFor({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...agentGitEnv('count'), ...(sandbox && leanDir && cacheEnv(leanDir)) }, { ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }), ...(wall?.temp && { CLAUDE_CODE_TMPDIR: wall.temp }) }),
         ...executable(),
+        // SDK의 타입에 없는 옵션이다(0.3.291). 공개된 spawnClaudeCodeProcess로 직접 띄우면 SDK가 오류에 붙이는 stderr 끝을 잃는다. SDK가 이것을 빼면 agentPriority.test.ts가 떨어진다
+        ...(input.appChat && { onProcessSpawned: yieldCpu }),
       },
     })
     // 생각은 요약으로 받는다 (모델마다 기본이 '보이지 않음'일 수 있다). 못 바꾸면 그대로 둔다

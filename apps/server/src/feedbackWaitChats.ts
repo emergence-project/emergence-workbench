@@ -9,7 +9,7 @@ import type { FeedbackLinks, FeedbackLinksQuery, FeedbackWait } from '@rw/core/c
 import { RECHECK_MS } from './agentCi.js'
 import { LIVE, lastTouched, type Stored } from './agentChats.js'
 import type { AgentChatsDeps } from './agentChatsBase.js'
-import { SharedChats, otherMachineChats } from './agentShare.js'
+import { otherMachineChats } from './agentShare.js'
 import { endFeedbackWait, listAllFeedback, type FeedbackListItem } from './feedback.js'
 import { claimSince } from './feedbackClaims.js'
 import { keysOf } from './feedbackGroups.js'
@@ -17,12 +17,13 @@ import { feedbackLinks, makersWaiting } from './feedbackLinks.js'
 import { readablePictures } from './feedbackPictureCopies.js'
 import { askMark, mergeAskText, waitOf, type WaitPr, type WaitPrs } from './feedbackWaits.js'
 import { t } from './i18n.js'
+import { PrClashChats } from './prClashChats.js'
 import { WorkbenchError } from './workbench.js'
 
 /** 저절로 맡긴 글의 표시: 마지막 손댄 분 · 코멘트 수 · 답의 시각 */
 export const mark = (e: FeedbackListItem): string => `${lastTouched(e)}|${e.comments?.length ?? 0}|${e.review?.at ?? ''}`
 
-export abstract class FeedbackWaitChats extends SharedChats {
+export abstract class FeedbackWaitChats extends PrClashChats {
   /** 기다리는 PR 읽기 (routes/agentChats.ts가 정한다. 없으면 waits_pr을 받지 않는다) */
   waitPrs?: WaitPrs
   /** 저절로 맡긴 항목 → 그때의 글 표시 (마지막 손댄 분 · 코멘트 수: 같은 분에 단 새 코멘트는 다르게) */

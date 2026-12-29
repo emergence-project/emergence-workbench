@@ -14,6 +14,7 @@ summary:
   en: The user picks Claude, Codex or Gemini to handle a new conversation. Codex and Gemini run the CLI installed on this computer through the common protocol (ACP) with its sign-in, and the user can add any other CLI that speaks ACP (such as agy) to use the same way. Permission cards, scope, claimed files, edit review and app tools are the same as for Claude.
 code:
   - apps/server/src/agentAcp.ts
+  - apps/server/src/agyGuard.ts
   - apps/server/src/childStop.ts
   - apps/server/src/codexAcp.ts
   - apps/server/src/codexCli.ts
@@ -40,6 +41,9 @@ code:
 - **맡길 에이전트 더하기 · 삭제**(12/14): 설정 › 에이전트 › 에이전트 계정 아래 「맡길 에이전트」 절에 Claude · Codex · Gemini(기본 제공, 삭제 없음)와 사용자가 더한 에이전트가 줄마다 설치 · 연결과 함께 보입니다. 「＋ 에이전트 추가」 창은 앱이 아는 ACP CLI(지금은 Antigravity의 `agy acp`) 가운데 이 컴퓨터에 깔린 것만 보이고, 「추가」를 누르면 더합니다(12/17). 이름 · 명령 · 인자를 넣는 칸은 없습니다. 더한 에이전트는 새 대화와 작업 맡기기의 에이전트 메뉴 · 단체방 초대 · 토론 참가자 · @부르기(@Antigravity) · room_ask에 Codex · Gemini처럼 나옵니다. `/토론`은 방에 없는 에이전트도 @이름으로 부릅니다.
   - 설치는 실행 파일을 찾았는지, 연결은 「연결 확인」이 ACP 초기화와 세션 열기를 실제로 해 본 결과(연결됨 · 로그인 필요 · 연결 실패)입니다. 더하면 한 번 저절로 확인합니다. 그래서 불렀을 때에야 「찾지 못함」이 나오지 않습니다.
   - 목록은 이 컴퓨터의 앱 설정 폴더(acp-agents.json)에만 둡니다. 다른 기기에는 그 기기에서 더합니다. 더한 에이전트의 대화는 「묻기」에서 시작하고 그보다 넓은 상한은 없습니다. 지운 에이전트로 연 대화는 Claude로 넘기지 않고 「맡길 에이전트에 없다」고 알립니다.
+- Antigravity 대화는 사용자의 터미널용 허용 규칙과 자동 모드를 따르지 않고, 도구마다 앱에 묻습니다(12/29). 앱은 사용자의 설정 파일을 고치지 않고 앱 아래에서만 읽는 설정을 따로 둡니다. 사용자의 막기 · 묻기 규칙은 그대로 따릅니다.
+  - 저장소에 Antigravity가 스스로 실행하는 훅 · MCP 서버 · 플러그인이 있으면 대화를 열기 전에 허락을 묻습니다. 허락한 내용이 그대로면 다시 묻지 않고, 거절하면 열지 않습니다.
+  - 앱이 요청을 거절한 뒤 Antigravity가 답 없이 끝내면, 앱이 까닭을 알려 이어 가게 합니다.
 ### 목적
 - 한 회사의 에이전트에만 매이지 않고, 일에 맞는 에이전트에게 맡깁니다.
 ### 의도
@@ -93,6 +97,9 @@ code:
 - **Adding and deleting agents** (12/14): the "Agents to hand work to" section under Settings › Agents › Agent accounts lists Claude, Codex and Gemini (built in, no delete) and the agents the user added, each with its install and connection state. "＋ Add agent" shows only the ACP CLIs the app knows (for now Antigravity's `agy acp`) that are installed on this computer, and "Add" adds one (12/17). There are no fields for a name, command or arguments. An added agent shows like Codex and Gemini in the agent menu of new conversations and of handing over a task, room invites, debate seats, @mentions (@Antigravity) and room_ask. `/debate` also calls an agent that is not in the room by @name.
   - Install means the command was found; connection is the result of "Check connection", which actually runs ACP initialize and opens a session (connected, sign-in needed, could not connect). Adding checks once by itself, so "not found" no longer shows only when the agent is called.
   - The list lives only in this computer's app settings folder (acp-agents.json); on another device, add it there. An added agent's conversations start at Ask, with no wider limit. A conversation opened with an agent that was later deleted does not fall back to Claude; it says the agent is not in the list.
+- An Antigravity conversation does not follow the user's allow rules for the terminal or auto mode; it asks the app for every tool (12/29). The app leaves the user's settings file as it is and keeps separate settings read only under the app. The user's deny and ask rules still hold.
+  - If the repository has hooks, MCP servers or plugins that Antigravity runs on its own, the app asks before opening the conversation. It does not ask again while the allowed content is unchanged, and it does not open the conversation when refused.
+  - When Antigravity ends without an answer after the app refused a request, the app tells it why and lets it go on.
 ### Purpose
 - Hand work to the agent that suits it, without being tied to one company's agent.
 ### Intent

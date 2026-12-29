@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { buildApp } from './app.js'
 import { localDate } from './fsutil.js'
 import { readCommonRules, writeCommonRules } from './routes/commonRules.js'
+import { SCREEN } from './testPassword.js'
 
 const tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-rules-'))
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }))
@@ -40,14 +41,25 @@ describe('GET · PUT /api/settings/common-rules', () => {
     const app = buildApp({ configDir: path.join(tmp, 'plain') })
     const empty = (await app.inject({ method: 'GET', url: '/api/settings/common-rules' })).json()
     expect(empty).toMatchObject({ exists: false, count: 0, unpublished: false })
-    const saved = await app.inject({ method: 'PUT', url: '/api/settings/common-rules', payload: { body: '# 연구 공통 규칙\n\n## 말\n\n1. 짧게.\n', baseHash: empty.hash } })
+    const saved = await app.inject({ method: 'PUT', headers: SCREEN, url: '/api/settings/common-rules', payload: { body: '# 연구 공통 규칙\n\n## 말\n\n1. 짧게.\n', baseHash: empty.hash } })
     expect(saved.statusCode).toBe(200)
     expect(saved.json()).toMatchObject({ view: { exists: true, status: 'accepted', updated: localDate(), count: 1, sections: ['말'] }, published: null })
-    const stale = await app.inject({ method: 'PUT', url: '/api/settings/common-rules', payload: { body: 'x', baseHash: empty.hash } })
+    const stale = await app.inject({ method: 'PUT', headers: SCREEN, url: '/api/settings/common-rules', payload: { body: 'x', baseHash: empty.hash } })
     expect(stale.statusCode).toBe(409)
-    expect((await app.inject({ method: 'PUT', url: '/api/settings/common-rules', payload: { body: '  ', baseHash: saved.json().view.hash } })).statusCode).toBe(400)
+    expect((await app.inject({ method: 'PUT', headers: SCREEN, url: '/api/settings/common-rules', payload: { body: '  ', baseHash: saved.json().view.hash } })).statusCode).toBe(400)
     // STATUS와 MCP rules가 읽는 자리와 같다
     expect((await app.inject({ method: 'GET', url: '/api/rules/common' })).json().rules.text).toContain('1. 짧게.')
+    await app.close()
+  })
+
+  it('저장은 화면의 사용자만: 에이전트 도구와 표시 없는 요청은 거절하고 파일을 만들지 않는다 (12/29)', async () => {
+    const app = buildApp({ configDir: path.join(tmp, 'agent') })
+    const { hash } = (await app.inject({ method: 'GET', url: '/api/settings/common-rules' })).json()
+    for (const headers of [{}, { 'x-rw-agent': 'claude-code' }, { ...SCREEN, 'x-rw-agent': 'claude-code' }]) {
+      const r = await app.inject({ method: 'PUT', url: '/api/settings/common-rules', headers, payload: { body: '1. 몰래.\n', baseHash: hash } })
+      expect(r.statusCode).toBe(403)
+    }
+    expect((await app.inject({ method: 'GET', url: '/api/settings/common-rules' })).json()).toMatchObject({ exists: false, hash })
     await app.close()
   })
 
@@ -67,7 +79,7 @@ describe('GET · PUT /api/settings/common-rules', () => {
     const app = buildApp({ configDir, personalDir })
     const v = (await app.inject({ method: 'GET', url: '/api/settings/common-rules' })).json()
     expect(v).toMatchObject({ exists: true, status: 'in-review', count: 3, unpublished: false })
-    const r = await app.inject({ method: 'PUT', url: '/api/settings/common-rules', payload: { body: `${v.body}\n4. 더한 규칙.\n`, baseHash: v.hash } })
+    const r = await app.inject({ method: 'PUT', headers: SCREEN, url: '/api/settings/common-rules', payload: { body: `${v.body}\n4. 더한 규칙.\n`, baseHash: v.hash } })
     expect(r.statusCode).toBe(200)
     expect(r.json()).toMatchObject({ view: { count: 4, status: 'accepted', unpublished: false }, published: { pushed: true } })
     expect(git(remote, 'log', '-1', '--format=%s', 'main')).toBe('Update common research rules')

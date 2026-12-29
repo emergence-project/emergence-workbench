@@ -36,6 +36,7 @@ code: [apps/web/src/CommonRulesSettings.tsx, apps/server/src/routes/commonRules.
 - 저장하면 이 파일 하나만 개인 저장소에 올라갑니다.
 - 그새 다른 곳에서 바뀌었으면 저장하지 않습니다.
 - 저장은 사용자의 확인이라, 상태가 승인함과 오늘 날짜가 됩니다.
+- 저장은 화면의 사용자만 합니다. 에이전트 도구의 요청은 거절합니다. 에이전트는 「지침 제안」 카드로 내고, 사용자가 승인해야 들어갑니다.
 ### 결정
 - **공통 규칙을 설정 › 에이전트 아래로 옮긴다. 옛 주소 `#/settings/rules`는 이 쪽으로 연다.** (2026-12-05)
 
@@ -61,5 +62,6 @@ code: [apps/web/src/CommonRulesSettings.tsx, apps/server/src/routes/commonRules.
 - Saving pushes only this file to the personal repository.
 - If it changed elsewhere in the meantime, it is not saved.
 - Saving is the user's confirmation, so the status becomes approved with today's date.
+- Only the user saves, on the screen. A request from an agent tool is refused. An agent proposes a change with a guidance proposal card, and it goes in only when the user approves.
 ### Decisions
 - **Common rules move under Settings › Agents. The old address `#/settings/rules` opens this page.** (2026-12-05)

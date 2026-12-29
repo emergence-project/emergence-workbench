@@ -193,7 +193,9 @@ export const MultiDevice = z.object({
   locked: z.enum(['server', 'phone']).optional(),
   /** 서버로 정한 컴퓨터의 이름 (정해 두었을 때) */
   server: z.string().optional(),
+  /** 「전원에 연결되어 있으면 잠자지 않기」 (12/29, 서버 keepAwake.ts). 이 스위치가 듣는 맥에서 켜져 있을 때만 있다 */
+  awake: z.boolean().optional(),
 }).strict()
 export type MultiDevice = z.infer<typeof MultiDevice>
-/** PUT /api/multi-device */
-export const MultiDeviceBody = z.object({ on: z.boolean() }).strict()
+/** PUT /api/multi-device: 바꿀 것만 보낸다 */
+export const MultiDeviceBody = z.object({ on: z.boolean().optional(), awake: z.boolean().optional() }).strict()

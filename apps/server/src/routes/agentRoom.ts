@@ -20,6 +20,8 @@ export function registerAgentRoom(root: FastifyInstance, chats: DebateChats): vo
     app.post('/api/agent-room/perm', replies(C.RoomState), async (req): Promise<C.RoomState> => { const b = parseBody(C.RoomPermBody, req.body); return chats.setPerm(b.agent, b.perm) })
     app.post('/api/agent-room/model', replies(C.RoomState), async (req): Promise<C.RoomState> => { const { agent, ...pick } = parseBody(C.RoomModelBody, req.body); return chats.setModel(agent, pick) })
     app.post('/api/agent-room/remove', replies(C.RoomState), async (req): Promise<C.RoomState> => chats.removeMember(parseBody(C.RoomAgentBody, req.body).agent, 'user'))
+    // 답하는 중인 참가자 멈추기 (12/29)
+    app.post('/api/agent-room/stop', replies(C.RoomState), async (req): Promise<C.RoomState> => chats.stopAsk(parseBody(C.RoomAgentBody, req.body).agent))
     app.post('/api/agent-room/rules', replies(C.RoomState), async (req): Promise<C.RoomState> => chats.setRules(parseBody(C.RoomRulesBody, req.body)))
     app.post('/api/agent-room/verdict', replies(C.RoomState), async (req): Promise<C.RoomState> => { const b = parseBody(C.VerdictFlipBody, req.body); return chats.flip(b.at, b.flipped) })
     // 방장(중앙 대화의 MCP)만 부른다
