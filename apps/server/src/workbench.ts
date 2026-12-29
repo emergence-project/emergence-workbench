@@ -3,6 +3,7 @@ import path from 'node:path'
 import {
   appendJournalEntry, isValidBlockId, parseCardFigureRef, parseJournal, setTodoDone, editJournalEntry,
   type JournalEntry, type NewJournalEntry,
+  projectFormats, type ProjectFormats,
 } from '@rw/core'
 import YAML from 'yaml'
 import { fileCache } from './readCache.js'
@@ -25,6 +26,8 @@ export interface ResearchInfo {
   latexMacros?: string
   /** 프로젝트 카드 가운데 그림 (figure:<그림 id> 또는 예전 저장소 기준 경로). 없으면 색만 */
   image?: string
+  /** 에이전트가 만드는 형식 가운데 이 프로젝트가 고른 것 (research.yaml의 output-formats:, 명세 163). 없는 칸은 앱 설정을 따름 */
+  outputFormats?: ProjectFormats
 }
 
 /**
@@ -145,6 +148,7 @@ export class Workbench {
       ...(typeof raw['latex-template'] === 'string' && raw['latex-template'].trim() && { latexTemplate: raw['latex-template'].trim() }),
       ...(image && { image }),
       ...(Array.isArray(raw.folders) && raw.folders.length > 0 && { folders: raw.folders.map((x: unknown) => String(x).trim()) }),
+      ...(projectFormats(raw['output-formats']) && { outputFormats: projectFormats(raw['output-formats'])! }),
       concepts: (Array.isArray(raw.concepts) ? raw.concepts : raw.concepts == null ? [] : [raw.concepts]).map((x: unknown) => String(x).trim()).filter(Boolean),
     }
   }

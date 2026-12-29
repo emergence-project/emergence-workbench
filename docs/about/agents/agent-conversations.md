@@ -50,6 +50,8 @@ code:
   - packages/core/src/contract/agentCloud.ts
   - apps/server/src/agentCloud.ts
   - apps/server/src/cloudLink.ts
+  - apps/server/src/agentLift.ts
+  - apps/server/src/appLift.ts
   - apps/server/src/routes/agentCloud.ts
   - apps/web/src/CloudChat.tsx
   - apps/server/src/cloudWatch.ts
@@ -104,6 +106,7 @@ code:
   - 앱은 GitHub에서 그 대화의 브랜치를 보고, PR의 검사가 끝나면 결과를 대화에 적고 알립니다. 검사가 30분 넘게 걸리면 PR이 온 것을 먼저 알리고, 끝나면 그 결과를 한 번 더 적습니다. 일하는 동안에는 클라우드가 초안 PR을 먼저 열고 설명의 「진행」 칸에 한 일 · 다음 · 물어볼 것을 적습니다(12/28 사용자 시안 승인). 앱은 그 칸을 카드에 글자 그대로 보이고, 새 물음이 오면 사용자 차례로 한 번 알립니다. 답은 앱에서 이어 말합니다. 15분이 지나도 PR이 없으면 GitHub에 올릴 권한(Claude GitHub App)이 없을 수 있다고 알립니다. 자세한 과정은 「클라우드에서 보기」로 봅니다. 「결과 받지 않기」를 눌러도 클라우드의 일은 계속되므로, 멈추려면 클라우드에서 멈춥니다.
   - 「확인하고 합치기」를 누르면 이 컴퓨터의 에이전트가 그 브랜치를 받아 바뀐 코드를 확인하고, 다른 앱 수정 대화와 같은 관문으로 합칩니다. 앱은 이 컴퓨터에서 확인했거나 올린 커밋만 합칩니다.
   - 대화가 열리면 보낼 글을 지우므로, 같은 명령을 다시 눌러도 두 번 맡기지 않습니다. 앱이 주소를 읽지 못했으면 이어 말하기는 클라우드에서 하고, 결과는 PR로 그대로 받습니다.
+  - **하던 대화 올리기**(12/29 사용자 승인): 사용자가 직접 연 앱 수정 대화는 ⋯의 「클라우드로 올리기」로 하던 데서 옮깁니다. 이 컴퓨터의 에이전트가 하던 일을 멈추고 한 일과 남은 일을 정리하면, 앱이 고치던 코드와 함께 그 대화의 초안 PR로 올립니다. 그 뒤 사용자가 Enter를 누르면 클라우드가 같은 브랜치에서 이어 합니다. 정리하지 못했거나 개인정보가 있으면 올리지 않고, 대화는 이 컴퓨터에 그대로 남습니다. 작업 폴더는 지우지 않고, 「확인하고 합치기」를 누르면 그 폴더가 클라우드의 커밋을 받습니다.
 ### 목적
 - 연구 일과 앱 고치기를 앱 밖의 터미널로 옮기지 않고, 그 프로젝트 옆에서 에이전트에게 맡기고 결과를 받습니다.
 ### 의도
@@ -121,7 +124,7 @@ code:
 - 노트는 앱 도구로만 고치고, 고치는 동안 그 노트를 잡습니다.
 - 앱 수정 대화의 올리기 · PR · 합치기는 앱의 정해 둔 코드가 합니다. 합치기는 마지막 커밋의 CI가 모두 초록이고 main과 부딪히지 않을 때만 됩니다.
 - 되돌리기는 되돌리기 전의 커밋과 커밋하지 않은 파일을 먼저 따로 남깁니다.
-- 클라우드에는 사용자가 화면에서 고른 대화의 글만 보냅니다. 앱이 저절로 보내지 않습니다.
+- 클라우드에는 사용자가 화면에서 고른 대화의 글만 보냅니다. 하던 대화를 올릴 때는 고치던 코드와 정리한 글도 올립니다. 앱이 저절로 보내지 않습니다.
 - 클라우드의 결과는 이 컴퓨터의 에이전트가 확인하고 합치기의 관문을 지난 뒤에만 앱이 합칩니다.
 ### 결정
 - **에이전트 대화를 프로젝트마다 범위 · 잡은 파일 · 허락 카드와 함께 앱 안에 둔다.** (2026-10-21)
@@ -195,6 +198,7 @@ code:
   - The app watches the conversation's branch on GitHub. When the checks of its pull request end, the result is written in the conversation with a notification. If the checks take more than 30 minutes, the app first says that the pull request came, and writes the check result once more when they end. While it works, the cloud first opens a draft pull request and writes what is done, what is next and any question in the 「진행」 (progress) section of its description (12/28, mockup approved by the user). The app shows that section on the card as plain text, and a new question becomes the user's turn with one notification. The user answers by continuing in the app. When there is no pull request after 15 minutes, the card says that permission to push to GitHub (the Claude GitHub App) may be missing. "Open in the cloud" shows the full steps. "Do not take the result" does not stop the work in the cloud: stop it there.
   - "Check and merge" lets an agent on this computer take that branch, check the changed code and merge it through the same gate as other app fixes. The app merges only a commit that was checked on or pushed from this computer.
   - The text to send is deleted once the conversation opens, so running the same command again does not hand it over twice. If the app could not read the address, the user continues in the cloud, and the result still comes back as a pull request.
+  - **Move a conversation already at work** (12/29, approved by the user): an app fix the user opened directly moves with "Move to the cloud" in its ⋯ menu. The agent on this computer stops and writes what is done and what is left, and the app pushes that with the code so far as the conversation's draft pull request. After the user's Enter, the cloud continues on the same branch. If the handover is missing or something private is found, nothing is pushed and the conversation stays on this computer. The work folder is kept, and "Check and merge" brings the cloud commits into it.
 ### Purpose
 - Hand research work and app fixes to an agent next to the project, and get the results, without moving to a terminal outside the app.
 ### Intent
@@ -212,7 +216,7 @@ code:
 - Notes are edited only through the app tools, and the conversation claims a note while it edits it.
 - For app fixes, the app's fixed code pushes, opens pull requests and merges. A merge happens only when every CI check on the last commit is green and there is no conflict with main.
 - Rewind first keeps a copy of the commits and uncommitted files it is about to undo.
-- Only the text of a conversation the user picked on screen goes to a cloud. The app never sends one by itself.
+- Only the text of a conversation the user picked on screen goes to a cloud. A conversation moved while at work also sends its code so far and the handover. The app never sends one by itself.
 - The app merges a result from the cloud only after an agent on this computer checks it and it passes the merge gate.
 ### Decisions
 - **Agent conversations live inside the app, with scope, claimed files and permission cards per project.** (2026-10-21)

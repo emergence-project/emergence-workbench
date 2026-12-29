@@ -348,6 +348,11 @@ export const DEFAULT_SCREENS = [
   // 기다리는 앱 고치기 대화의 카드, 터미널에서 Enter를 기다림(12/28 시안 cloud-term-2), 클라우드에서 일하는 중, 결과가 온 뒤 (cloud-chat.mjs)
   ['agent-cloud-enter', '#/agent/{appchat}', 'Enter 기다림 카드'],
   ['agent-cloud-queued', '#/agent/{appchat}', '클라우드에서 하기 항목', ['클라우드에서 하기']],
+  // 하던 앱 고치기 대화를 클라우드로 올리기 (명세 167): 메뉴, 묻는 창, 정리하는 중, 정리를 마치고 Enter를 기다림
+  ['agent-cloud-lift', '#/agent/{appchat}', '클라우드로 올리기', ['대화 더 보기']],
+  ['agent-cloud-lift-ask', '#/agent/{appchat}', '확인 창', ['대화 더 보기', '클라우드로 올리기']],
+  ['agent-cloud-tidy', '#/agent/{appchat}', '올리기 전 정리 카드'],
+  ['agent-cloud-lifted', '#/agent/{appchat}', 'Enter 기다림 카드'],
   ['agent-cloud-working', '#/agent/{appchat}', '클라우드 진행 카드', '이 대화 칸 버튼'],
   // 클라우드가 물음 · 15분 넘게 PR이 없음 (12/28 시안 cloud-progress-2 · 3)
   ['agent-cloud-question', '#/agent/{appchat}', '클라우드 소식'],
@@ -646,6 +651,8 @@ export const DEFAULT_SCREENS = [
   ['settings-sync', '#/settings/sync', '동기화'],
   // 설정 › 백업 (명세 161): 개인 저장소 · 구글 드라이브
   ['settings-backup', '#/settings/backup', '설정 동기화'],
+  // 설정 › 작업물 (명세 163): 에이전트가 만드는 형식
+  ['settings-formats', '#/settings/formats', '에이전트가 만드는 형식'],
   // 설정 › 라이브러리 (명세 161): 경로 줄에서 폴더를 정한다
   ['settings-library', '#/settings/library', '라이브러리 경로'],
   // 앱 안 GitHub 로그인 (11/8): 「GitHub로 로그인」을 누르면 코드와 GitHub 쪽 링크가 보인다 (예제 모드는 가짜 GitHub)

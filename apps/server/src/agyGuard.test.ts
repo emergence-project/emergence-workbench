@@ -111,7 +111,7 @@ describe('Antigravity 대화가 앱의 허락을 지난다 (12/29)', () => {
   it('MCP 호출: 앱 도구는 앱 도구로, 다른 커넥터는 이름을 보이고, 명령은 명령으로', () => {
     const mcp = (ServerName: string, ToolName: string, more = {}) => callsOf({ kind: 'execute', title: `MCP Tool ${ToolName}`, rawInput: { ServerName, ToolName, Arguments: { file: 'n.md' }, ...more } })
     expect(mcp('workbench', 'note_read')).toEqual([{ tool: 'mcp__workbench__note_read', input: { file: 'n.md' }, mcp: true }])
-    expect(mcp('mine', 'note_read')).toEqual([{ tool: 'MCP mine · note_read', input: { file: 'n.md' } }])
+    expect(mcp('mine', 'note_read')).toEqual([{ tool: 'MCP mine · note_read', input: { file: 'n.md' }, foreign: true }])
     expect(mcp('workbench', 'note_read', { CommandLine: 'rm x' })[0]!.tool).toBe('Bash')
   })
 })

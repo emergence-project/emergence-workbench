@@ -1,3 +1,4 @@
+import { formatsPatch } from './madeFormats'
 import { describe, expect, it, vi } from 'vitest'
 import type { ProjectInfo, ResearchApi, ResearchSummary } from './api'
 import { projectTextState, readProjectEditSnapshot } from './projectEdit'
@@ -71,5 +72,12 @@ describe('프로젝트 고치기 글자 수', () => {
   it('빈 이름은 저장하지 않고 설명은 비워도 된다', () => {
     expect(projectTextState(' \t ', '설명').valid).toBe(false)
     expect(projectTextState('이름', '').valid).toBe(true)
+  })
+})
+
+describe('프로젝트의 만드는 형식 (명세 163)', () => {
+  it('바뀐 칸만 보내고, 「앱 설정을 따름」으로 되돌린 칸은 null로 지운다', () => {
+    expect(formatsPatch({ table: 'tsv' }, { table: 'tsv' })).toBeUndefined()
+    expect(formatsPatch({ table: 'tsv', report: 'md' }, { report: 'md', slides: 'html' })).toEqual({ table: null, slides: 'html' })
   })
 })
