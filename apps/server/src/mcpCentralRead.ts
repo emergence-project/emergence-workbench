@@ -85,7 +85,8 @@ function itemLine(i: ChatItem, last: boolean, { flat, cut } = SHORT): string | u
       return `card ${i.id} ${what} ${state}${i.critical && i.critical !== 'none' ? ` [critical: ${i.critical}]` : ''}: ${flat(i.summary, 200)}${i.note ? ` — note: ${flat(i.note, 200)}` : ''}`
     }
     case 'feedback': return `feedback card ${i.id} (user only) ${i.answer ? (i.answer === 'filed' ? `filed, key ${i.key ?? '?'}` : 'not filed') : 'WAITING'}: ${i.fb.kind} · ${flat(i.fb.target, 80)} · ${flat(i.fb.text, 200)}`
-    case 'talk': return `${i.what} to ${i.to.id}${i.state ? ` (${i.state})` : ''}: ${flat(i.text, 300)}`
+    case 'talk': if (i.what === 'review') return `review of ${i.to.id} finished: ${(i.reviews ?? []).map((r) => `${r.by} ${r.failed ? 'failed' : `${r.fix} to fix, ${r.look} to check`}`).join(' · ')}`
+      return `${i.what} to ${i.to.id}${i.state ? ` (${i.state})` : ''}: ${flat(i.text, 300)}`
     case 'turns': return `turns card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.blocked.length} not sent`
     case 'guide': return `guidance card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.guide.file}${i.guide.why ? ` · ${flat(i.guide.why, 200)}` : ''}`
     case 'confirm': return `confirm card ${i.id} (user only) ${i.answer ?? 'WAITING'}${i.state ? ` ${i.state}` : ''}: ${i.repo.slug} ${i.branch} → ${i.base}${i.pr ? ` · PR #${i.pr.number}` : ''}${i.why ? ` · ${flat(i.why, 200)}` : ''}`

@@ -131,7 +131,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       // 대화 종류별 값은 서버의 것만 (옛 서버라 칸이 없으면 그 서버의 에이전트 값에서 옮긴 값: 이 맥 값을 서버 값처럼 보이지 않게). 격리도 대화가 도는 서버의 것
       // per · review도 이 맥 값을 바탕으로 깔지 않고 서버의 것만 (서버가 비운 자동 허용에 이 맥 값이 끼지 않게)
       const fresh = normalizeAgentSettings(raw)
-      const theirs = { per: fresh.per, review: fresh.review, kinds: fresh.kinds, ...(fresh.free && { free: fresh.free }), ...(fresh.start && { start: fresh.start }), ...(fresh.limits && { limits: fresh.limits }) }
+      const theirs = { per: fresh.per, review: fresh.review, ...(fresh.reviewBy && { reviewBy: fresh.reviewBy }), kinds: fresh.kinds, ...(fresh.free && { free: fresh.free }), ...(fresh.start && { start: fresh.start }), ...(fresh.limits && { limits: fresh.limits }) }
       const isolation = isolationFrom(raw) ?? isolationHere()
       // 앱이 정한 동시 실행 수도 대화가 도는 쪽의 것: 맞춘 맥은 서버의 값 (옛 서버라 없으면 이 맥 값)
       const cap = local.sync === 'on' ? capFrom(raw) ?? capHere() : capHere()

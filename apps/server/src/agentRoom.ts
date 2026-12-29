@@ -14,7 +14,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { CENTRAL_RID, DEBATE_DEFAULT, ROOM_MAX, RoomState as RoomStateSchema, VerdictEntry as VerdictEntrySchema, type AgentKind, type VerdictEntry, type Chat, type ChatItem, type ChatMessageBody, type CentralState, type DebateSeat, type RoomMember, type RoomPerm, type RoomRules, type RoomState } from '@rw/core/contract/agentChats'
 import { clip, LIVE, type AgentChatsDeps, type Stored } from './agentChats.js'
-import { boundedAsk, readOnlyAsk } from './agentReviewers.js'
+import { ANSWER_MS, boundedAsk, readOnlyAsk } from './agentReviewers.js'
 import { askedText } from './roomAttach.js'
 import type { OnModel } from './agentRun.js'
 import type { CentralChats } from './agentCentral.js'
@@ -36,8 +36,6 @@ const SAVED = RoomStateSchema.omit({ asking: true, log: true })
 type Saved = Omit<RoomState, 'asking' | 'log'>
 const LOG = z.array(VerdictEntrySchema)
 const NEWS = z.array(z.string())
-/** 방 사람 · 토론 참가자의 답 하나를 기다리는 동안 (12/29). 전에는 Codex만 한도가 있어, 답하지 않는 에이전트가 방과 토론을 붙잡았다 */
-const ANSWER_MS = 6 * 60_000
 /** 판정 기록에 남기는 수 (오래된 것부터 버림) */
 const LOG_MAX = 500
 
@@ -93,6 +91,7 @@ export class RoomChats extends FeedbackCardChats {
   private newsSent = 0
   /** 방에서 답하는 중인 물음을 멈추는 손잡이 (토론의 것은 agentDebate.ts) */
   private readonly askStops = new Map<AgentKind, Set<AbortController>>()
+  /** 방 사람 · 토론 참가자의 답 하나를 기다리는 동안 (12/29). 전에는 Codex만 한도가 있어, 답하지 않는 에이전트가 방과 토론을 붙잡았다 */
   protected answerMs = ANSWER_MS
 
   constructor(deps: AgentChatsDeps, memoDeps?: CentralMemoDeps) {

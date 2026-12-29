@@ -8,8 +8,9 @@
  * 셈은 talkLedger.ts. 권한 판정(agentPolicy.ts)과 차례를 돌리는 곳(agentChatsRun.ts)은 고치지 않는다
  */
 import path from 'node:path'
+import { reviewCounts } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type Chat, type ChatItem, type ChatMessageBody } from '@rw/core/contract/agentChats'
-import { TALK_TURNS, TALK_WAIT_MIN, type HelpResult, type KidOpenBody, type KidOpened, type TalkBlocked, type TalkBody, type TalkFrom, type Talked, type TalkLine, type TurnsAnswerBody, type TurnsCard } from '@rw/core/contract/agentTalk'
+import { TALK_TURNS, TALK_WAIT_MIN, type HelpResult, type KidOpenBody, type KidOpened, type ReviewCount, type TalkBlocked, type TalkBody, type TalkFrom, type Talked, type TalkLine, type TurnsAnswerBody, type TurnsCard } from '@rw/core/contract/agentTalk'
 import { LIVE, promptOf, type Stored } from './agentChats.js'
 import { waitCard, wireOf, type SendBody } from './agentChatsBase.js'
 import { oneLine } from './agentCentralDigest.js'
@@ -17,6 +18,7 @@ import { AskedChats } from './agentAsked.js'
 import { CC_COMMAND } from './agentPrompts.js'
 import { t } from './i18n.js'
 import { pickOf } from './openPick.js'
+import { reviewerName } from './agentReviewers.js'
 import { quietPost, TalkLedger, type TalkAsk, type TalkPost } from './talkLedger.js'
 import { WorkbenchError } from './workbench.js'
 
@@ -29,6 +31,7 @@ export function talkPrompt(p: TalkPost): string {
   if (p.what === 'ask') return `[Request ${p.ask} from ${who}] ${NOT_USER} Do it if it fits this conversation, then answer once with chat_message (to: ${p.from}, replyTo: ${p.ask}), result first. If you cannot do it, answer with why.\n\n${p.text}`
   if (p.what === 'answer') return `[Answer to your request ${p.ask} from ${who}] ${NOT_USER} Do not thank or confirm: continue your work with it.\n\n${p.text}`
   if (p.what === 'help') return `[From the app: your request to the central conversation] ${p.text} This is not the user's approval and needs no answer.`
+  if (p.what === 'review') return `[From the app: a review of ${who} finished] ${p.text} You see only the counts: the user decides which findings to pass on, and may do so in that conversation. This is not the user's approval and needs no answer.`
   if (p.what === 'none' && p.gone) return `[Your request ${p.ask} was not delivered: ${who} was archived or deleted before it could read it. It is not restored. Continue without it and say in your reply what was not checked.]\n\nYour request was: ${p.text}`
   if (p.what === 'none') return `[No answer to your request ${p.ask}: ${who} did not answer within ${TALK_WAIT_MIN} minutes. The request is closed; do not send it again. Continue without it and say in your reply what was not checked.]\n\nYour request was: ${p.text}`
   return `[Notice from ${who}] ${NOT_USER} It needs no answer.\n\n${p.text}`
@@ -186,6 +189,18 @@ export abstract class TalkChats extends AskedChats {
     this.talkLine(c, kid, 'open', words || title, { id: `t-${c.items.length}` })
     if (b.work) this.linkWork(c, b.work, kid)
     return { result: 'opened', id: kid.id, title: kid.title }
+  }
+
+  /** 주 대화가 연 하위 대화의 검토가 모두 끝남 (명세 168): 주 대화에 한 줄. 깨우지 않고 다음 차례에 수만 읽힌다. 검토 글은 사용자가 넘긴다 */
+  protected override reviewsDone(c: Stored, reviews: readonly Extract<ChatItem, { kind: 'review' }>[]): void {
+    super.reviewsDone(c, reviews)
+    const main = c.openedBy?.kind === 'chat' ? this.chats.get(c.openedBy.id) : undefined
+    if (this.closing || !main?.main || main.rid !== c.rid || this.gone(main) || !this.chats.has(c.id)) return
+    const counts = reviews.map((r): ReviewCount => (r.text === undefined ? { by: r.by, fix: 0, look: 0, failed: true } : { by: r.by, ...reviewCounts(r.text) }))
+    const l = this.ledgerOf(), say = (r: ReviewCount) => `${reviewerName(r.by)}: ${r.failed ? 'failed' : `${r.fix} to fix, ${r.look} to double-check`}`
+    l.post({ to: main.id, from: c.id, title: c.title, what: 'review', text: `${counts.map(say).join('; ')}.`, root: l.root(main.id) })
+    l.save()
+    this.talkLine(main, c, 'review', '', { id: `t-${main.items.length}`, reviews: counts })
   }
 
   /** 예산이 모자람: 뿌리 대화에 카드 하나. 이미 열려 있으면 거기에 더하고, 사용자가 멈췄으면 다시 묻지 않는다 */

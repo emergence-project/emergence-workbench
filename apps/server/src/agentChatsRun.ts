@@ -15,7 +15,7 @@ import { inGitBox } from './gitBox.js'
 import { appEnv } from './appWorktree.js'
 import { protectedNote, readProtectedList } from './protectedList.js'
 import { andAuto, autoOf, currentTool, envOf, reviewersOf, type AgentSettings } from '@rw/core'
-import { fillReview, reviewerName, reviewerOf } from './agentReviewers.js'
+import { fillReview, reviewersFor, shutWhy, textOnly } from './agentReviewers.js'
 import { HERE, t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { accountEnv, accountNameOf, defaultClaudeDir } from './claudeAccounts.js'
@@ -83,22 +83,24 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
   /** 아직 첫 줄 제목이라 에이전트가 지을 차례인가 (그때만 chat_title 도구를 준다) */
   naming(id: string): boolean { const c = this.chats.get(id); return !!c && needsTitle(c) }
 
-  /** 다른 에이전트의 검토 (agentReviewers.ts): 고른 검토자마다 따로 읽기만 하며 묻고 카드를 하나씩 붙인다. 읽는 중인 검토자는 건너뛴다 */
+  /**
+   * 다른 에이전트의 검토 (agentReviewers.ts): 고른 검토자마다 따로 읽기만 하며 묻고 카드를 하나씩 붙인다. 일한 에이전트는 빼고, 읽는 중인 검토자는 건너뛴다.
+   * 격리에 든 폴더라 띄우지 않은 검토자는, 사용자가 골랐으면 카드에 까닭을 남긴다 (명세 168)
+   */
   review(id: string, auto = false, by: readonly Reviewer[] = ['codex']): Chat {
-    const c = this.must(id)
-    let can = by.filter((a) => reviewerOf(a, this.deps))
-    if (!can.length) throw new WorkbenchError(404, t(`${HERE.ko}에서는 ${by.map(reviewerName).join(' · ')} 검토를 쓸 수 없습니다`, `${by.map(reviewerName).join(', ')} review is not available on ${HERE.en}`))
-    // Gemini는 폴더의 설정에 적힌 프로그램을 띄운다: 격리에 든 작업 폴더에서 돌리면 에이전트가 적어 둔 것이 격리 밖에서 돈다
-    if (inGitBox(this.cwdOf(c))) can = can.filter((a) => a !== 'gemini')
-    if (!can.length) throw new WorkbenchError(409, t('격리에 든 대화는 Gemini가 검토할 수 없습니다. Codex 검토를 쓰세요', 'Gemini cannot review an isolated conversation. Use a Codex review'))
-    const free = can.filter((a) => !c.items.some((it) => it.kind === 'review' && it.by === a && it.text === undefined && !it.error))
+    const c = this.must(id), cwd = this.cwdOf(c)
+    const { ask, shut } = reviewersFor(by, c.agent, this.deps, inGitBox(cwd))
+    const free = ask.filter((a) => !c.items.some((it) => it.kind === 'review' && it.by === a.by && it.text === undefined && !it.error))
     if (!free.length) throw new WorkbenchError(409, t('이미 검토하는 중입니다', 'A review is already running'))
-    const { prompt, edits } = reviewPrompt(c)
-    const cwd = this.cwdOf(c)
-    for (const a of free) {
-      const it: Extract<ChatItem, { kind: 'review' }> = { kind: 'review', at: now(), by: a, edits, ...(auto && { auto }) }
-      this.push(c, it); fillReview(reviewerOf(a, this.deps)!, prompt, cwd, it, () => this.touch(c))
-    }
+    // 카드를 붙이기 전에 글을 만든다: 모두 같은 데까지 본다
+    const jobs = free.map((a) => ({ ...a, ...reviewPrompt(c, { files: !textOnly(a.by) }) }))
+    if (!auto) for (const a of shut) this.push(c, { kind: 'review', at: now(), by: a, edits: jobs[0]!.edits, error: shutWhy([a]) })
+    const reviews = jobs.map((a) => {
+      const it: Extract<ChatItem, { kind: 'review' }> = { kind: 'review', at: now(), by: a.by, edits: a.edits, ...(auto && { auto }) }
+      this.push(c, it)
+      return { it, done: fillReview(a.ask, a.prompt, cwd, it, this.reviewMs, () => this.touch(c)) }
+    })
+    void Promise.all(reviews.map((r) => r.done)).then(() => this.reviewsDone(c, reviews.map((r) => r.it)))
     return wireOf(c)
   }
 
@@ -552,11 +554,11 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       if (state === 'idle') this.writeRecordAnswer(c)
     }
     this.settleOrigin(c, s, state)
-    // 저절로 검토 (설정 › 에이전트 › 권한과 자동화 범위): Claude가 이번 차례에 파일을 고쳤으면 「검토자」로 고른 에이전트(role이 검토 · 둘 다)가 검토한다 (12/1, 그 전에는 Codex만).
+    // 저절로 검토 (설정 › 에이전트 › 권한과 자동화 범위): 이번 차례에 파일을 고쳤으면 「검토자」로 고른 에이전트 가운데 일한 에이전트가 아닌 것이 검토한다 (명세 168, 그 전에는 Claude의 대화만).
     // 검토자가 없거나 이 컴퓨터에서 쓸 수 없으면 건너뛰고, 끝난 차례는 여느 때처럼 사용자 차례로 남는다 (12/1 사용자 결정 「다른 에이전트가 없으면 나에게 묻는다」)
     const settings = this.deps.settings?.()
-    const by = settings ? reviewersOf(settings.per) : []
-    if (state === 'idle' && c.agent === 'claude-code' && settings?.review === 'edits' && by.length && c.items.slice(c.items.map((x) => x.kind).lastIndexOf('user')).some((x) => x.kind === 'edit')) try { this.review(c.id, true, by) } catch { /* 검토 중이거나 쓸 수 있는 검토자가 없으면 건너뜀 */ }
+    const by = settings ? reviewersOf(settings) : []
+    if (state === 'idle' && settings?.review === 'edits' && by.length && c.items.slice(c.items.map((x) => x.kind).lastIndexOf('user')).some((x) => x.kind === 'edit')) try { this.review(c.id, true, by) } catch { /* 검토 중이거나 쓸 수 있는 검토자가 없으면 건너뜀 */ }
     // 차례가 끝나 쉬게 된 대화: 도는 동안 좁아진 설정을 이제 맞춘다 (다음 차례는 새 값으로, send가 에이전트를 다시 연다)
     // 읽지 않은 지시(inbox에 남음 · SDK가 가져갔지만 아직 읽지 않음)가 있으면 같은 세션에서 이어 돌므로 낮추지 않고 대기로 둔다
     if (state === 'idle' && this.settled(c) && !s.inbox.size && !s.unread?.().length) this.fitTrust(c)

@@ -20,6 +20,7 @@ import { DEFAULT_ACCOUNT, type AccountRole } from '@rw/core/contract/claudeAccou
 import { accountOf, roleOf, syncAccount } from './claudeAccounts.js'
 import type { AgentRunner } from './agentRun.js'
 import { clip } from './agentPolicy.js'
+import { ANSWER_MS } from './agentReviewers.js'
 import { promptFor, turnOf } from './agentPrompts.js'
 import { appendOlder, compactsIn, olderFile, savedCompacts } from './agentChatOlder.js'
 import { unpack } from './agentTidy.js'
@@ -144,6 +145,11 @@ export abstract class AgentChatsBase {
   }
 
   get limit(): number { return this.deps.limit }
+
+  /** 검토 하나의 답을 기다리는 때 (시험은 줄인다) */
+  reviewMs = ANSWER_MS
+  /** 한 번에 부른 검토가 모두 끝남 (주 대화에 한 줄, agentTalk.ts) */
+  protected reviewsDone(_c: Stored, _reviews: readonly Extract<ChatItem, { kind: 'review' }>[]): void { /* 위 층이 채운다 */ }
 
   protected otherRunner(agent: string | undefined): AgentRunner | undefined { return otherRunnerOf(this.deps, agent) }
   /** 고를 수 있는 모델 (실행기가 모르거나 못 물으면 빈 목록). agent = codex · gemini · 사용자가 더한 것 */

@@ -10,6 +10,8 @@ import { hm } from './AgentAskCards'
 import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
 import { AskBox, AskHead, AskWhy } from './AgentAskParts'
 import { errorOf } from './AgentChatParts'
+import { agentName } from './AgentPick'
+import { agentOf } from './agentKind'
 import { t } from './i18n'
 import { qk } from './queries'
 import { href } from './router'
@@ -30,6 +32,7 @@ export function TalkHead({ from, at }: { from: TalkFrom; at: string }) {
 
 /** 보낸 쪽의 한 줄 */
 export function TalkNote({ it }: { it: TalkLine }) {
+  if (it.what === 'review') return <ReviewNote it={it} />
   if (it.what !== 'ask' && it.what !== 'answer' && it.what !== 'tell' && it.what !== 'open') return <HelpNote it={it} what={it.what} />
   const gone = it.state === 'gone', none = it.state === 'none', time = hm(it.at)
   const why = it.why && { archived: t('보관한 대화', 'archived conversation'), missing: t('없는 대화', 'no such conversation'), unopened: t('아직 열지 않은 주 대화', 'main conversation not opened yet') }[it.why]
@@ -40,6 +43,22 @@ export function TalkNote({ it }: { it: TalkLine }) {
     <li className="ac-note muted" data-ui="대화에 보낸 말" title={`${new Date(it.at).toLocaleString()}\n${it.text}`}>
       {(gone || none) && <Tag caution>{gone ? t('받을 대화 없음', 'No receiver') : t('답 없음', 'No answer')}</Tag>}
       <span>{it.why === 'missing' ? it.to.title : <ChatLink id={it.to.id} title={it.to.title} />}{what} · {time}{tail && ` · ${tail}`}</span>
+    </li>
+  )
+}
+
+/** 이 주 대화가 연 하위 대화의 검토가 끝난 한 줄 (명세 168): 검토자와 「고칠 것」 · 「볼 것」의 수. 검토 글은 그 대화의 카드에 있다 */
+function ReviewNote({ it }: { it: TalkLine }) {
+  const rs = it.reviews ?? [], fix = rs.reduce((n, r) => n + r.fix, 0), look = rs.reduce((n, r) => n + r.look, 0), failed = rs.filter((r) => r.failed).length
+  const found = [fix && t(`고칠 것 ${fix}`, `${fix} to fix`), look && t(`볼 것 ${look}`, `${look} to check`)].filter(Boolean).join(' · ')
+  const none = failed < rs.length && !found && t('고칠 것 없음', 'Nothing to fix')
+  return (
+    <li className="ac-note debate-line" data-ui="하위 대화의 검토 줄" title={new Date(it.at).toLocaleString()}>
+      <span className="debate-tag">{t('검토', 'Review')}</span>
+      <span className="debate-q" title={it.to.title}>{t(`하위 대화 「${it.to.title}」`, `Conversation "${it.to.title}"`)}<span className="muted"> — {rs.map((r) => agentName(agentOf(r.by))).join(' · ')}</span></span>
+      {(found || none) && <Tag>{found || none}</Tag>}
+      {!!failed && <Tag caution>{t(`검토 못 함 ${failed}`, `${failed} failed`)}</Tag>}
+      <TextButton sm data-ui="검토한 대화 열기" href={href({ page: 'agent', id: it.to.id })}>{t('열기 ›', 'Open ›')}</TextButton>
     </li>
   )
 }

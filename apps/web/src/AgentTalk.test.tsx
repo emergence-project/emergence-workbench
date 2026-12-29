@@ -26,6 +26,16 @@ describe('대화끼리 주고받은 말', () => {
     expect(view({ ...ask, state: 'wait' })).toContain('b1') // 상대 대화로 가는 링크
   })
 
+  it('하위 대화의 검토가 끝난 줄: 검토자와 수를 더해 보이고, 못 한 검토는 따로 (명세 168)', () => {
+    const line = { kind: 'talk', at, id: 't-1', to, what: 'review', text: '' } as const
+    expect(text(view({ ...line, reviews: [{ by: 'codex', fix: 1, look: 1 }, { by: 'x-Antigravity', fix: 1, look: 0 }] }))).toBe('검토하위 대화 「전수 확인」 — Codex · Antigravity고칠 것 2 · 볼 것 1열기 ›')
+    expect(text(view({ ...line, reviews: [{ by: 'codex', fix: 0, look: 0 }] }))).toContain('고칠 것 없음')
+    const failed = text(view({ ...line, reviews: [{ by: 'codex', fix: 0, look: 0, failed: true }] }))
+    expect(failed).toContain('검토 못 함 1')
+    expect(failed).not.toContain('고칠 것 없음')
+    expect(view({ ...line, reviews: [] })).toContain('b1')
+  })
+
   it('중앙에 보낸 요청의 결과: 맡음 · 자리 기다림 · 완료됨 · 맡지 않음, 맡은 대화 링크', () => {
     const line = { kind: 'talk', at, id: 't-1', to, what: 'taken', text: '' } as const
     expect(text(view(line))).toBe('중앙이 요청을 맡음 · 전수 확인 · 21:40')
