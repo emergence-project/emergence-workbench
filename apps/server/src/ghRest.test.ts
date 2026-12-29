@@ -96,6 +96,10 @@ describe('호출 한도가 찼을 때의 합치기 (12/28 피드백 「app_merge
     await cli.w.merge(none, 'claude/x').catch(() => undefined) // 합친 커밋을 읽는 가짜 gh는 없다
     const sent = cli.calls.find((c) => c[0] === 'pr' && c[1] === 'merge')!
     expect(sent[sent.indexOf('--body') + 1]).toBe(want)
+    // 한 주소가 다른 주소의 뒷부분이어도 긴 주소의 앞부분이 남지 않는다
+    const nested = mergeGh({ commits: [{ message: '고침\n\nfirst.last@example.com 과 last@example.com', emails: ['last@example.com', 'first.last@example.com'], merge: false }] })
+    await nested.w.merge(none, 'claude/x')
+    expect(nested.puts[0]!.slice(-1)).toEqual(['commit_message=(이메일) 과 (이메일)'])
     // 빈 글이면 GitHub이 제 글을 쓸 수 있다: 설명이 없는 커밋 하나면 그 제목을 넘긴다
     const bare = mergeGh({ commits: [{ message: '고침', emails, merge: false }] })
     await bare.w.merge(none, 'claude/x')
