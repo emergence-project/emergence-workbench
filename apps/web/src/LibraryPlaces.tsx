@@ -46,7 +46,7 @@ export function LibraryPlaces({ onSaved, onChanged }: { onSaved(message: string)
       if (body.files !== undefined) window.dispatchEvent(new Event(PAPERS_CHANGED))
       else onChanged()
       onSaved(message)
-    } catch (e) { flash((e as Error).message, undefined, { error: true }) } finally { setBusy(false) }
+    } catch (e) { flash(e instanceof Error ? e.message : String(e), undefined, { error: true }) } finally { setBusy(false) }
   }
   const reload = () => void client.invalidateQueries({ queryKey: qk.libraryPlaces })
   return (
@@ -116,7 +116,7 @@ function AddCloud({ clouds, onClose, onPicked }: { clouds: CloudPlace[]; onClose
         window.dispatchEvent(new Event(PAPERS_CHANGED))
         onPicked(t('새 PDF를 고른 폴더에 저장합니다', 'New PDFs go to the folder you chose'))
       }
-    } catch (e) { setError((e as Error).message) } finally { setPicking(false) }
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setPicking(false) }
   }
   return (
     <Dialog title={t('클라우드 추가', 'Add cloud')} ui="클라우드 추가" onClose={onClose} footer={<><span className="sp" /><Button onClick={onClose}>{t('닫기', 'Close')}</Button></>}>
