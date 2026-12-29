@@ -19,7 +19,8 @@ import { OutputsPage } from './OutputsPage'
 import { OutputTab } from './OutputTab'
 import { docAttach, type AutoDoc } from './ChatChips'
 import { OverviewPage } from './OverviewPage'
-import { AgentsPage, ProjectInfoPage, StatusPage } from './ProjectInfoPage'
+import { RulesAndOps } from './RulesAndOps'
+import { ProjectInfoPage, StatusPage } from './ProjectInfoPage'
 import { ChangesPage } from './ChangesPage'
 import { FilesPage } from './FilesPage'
 import { TopicPage } from './Topics'
@@ -91,7 +92,7 @@ export function renderAppTab(t: Tab, context: TabRenderContext | undefined, { ri
       version={version} onChanged={() => { changed(); notesChanged() }} onSaved={flash} />
     case 'notes': case 'concepts': case 'papers': return <NotesPage key={t.k} show={t.k} rid={rid} rapi={rapi} summary={summary} notes={notes} manuscripts={manuscripts} library={library} onChanged={changed} onLibraryChanged={libraryChanged} onSaved={flash} />
     case 'statement': return <StatementTab key={`${rid}/${t.sid}`} rid={rid} sid={t.sid} rapi={rapi} summary={summary} notes={notes} bus={bus} onChanged={changed} />
-    case 'agents': return <AgentsPage key="agents" rid={rid} rapi={rapi} version={version} />
+    case 'agents': return <RulesAndOps key="agents" rid={rid} rapi={rapi} version={version} />
     case 'status': return <StatusPage key="status" rid={rid} rapi={rapi} />
     case 'changes': return <ChangesPage key="changes" rid={rid} />
     // 저장소와 파일은 한 쪽이다(10/28 시안 1-2절). 예전 주소 #/…/files도 같은 쪽

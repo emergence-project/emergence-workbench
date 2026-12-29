@@ -270,5 +270,6 @@
   "장 개념노트": "Chapter concept note",
   "AI 계정 관리": "Manage AI accounts",
   "Gemini API 키 넣기": "Add a Gemini API key",
-  "Claude API 키 넣기": "Add a Claude API key"
+  "Claude API 키 넣기": "Add a Claude API key",
+  "지침 파일 줄": "Guidance file row"
 }
