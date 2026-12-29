@@ -4,7 +4,6 @@ import type { WidgetPeriod } from '@rw/core'
 import { periodStart } from './topicNotes'
 import { fitClass, MoreToggle, PERIOD_LABEL } from './parts/WidgetGrid'
 import { Empty } from './parts/Empty'
-import { TextButton } from './parts/Button'
 import { WidgetBox } from './parts/WidgetBox'
 import { t } from './i18n'
 
@@ -79,7 +78,7 @@ export interface StatRow {
   detail?: ReactNode
 }
 
-/** 점검 · 통계 위젯: 제목(사용자 차례가 있으면 주황 점), 제목 옆 옅은 글, 줄 목록. 칸에 들어가는 줄만 */
+/** 점검 · 통계 위젯: 제목, 제목 옆 옅은 글, 줄 목록. 칸에 들어가는 줄만 */
 export function StatWidget({ ui, rowUi, title, tip, note, rows, turn, empty }: {
   ui: string; rowUi: string; title: string; tip?: string; note?: string
   /** null이면 읽는 중 */
@@ -92,8 +91,7 @@ export function StatWidget({ ui, rowUi, title, tip, note, rows, turn, empty }: {
   const [opened, setOpened] = useState<string | null>(null)
   const fit = useFit(shown.length, `${shown.map((r) => `${r.key}${r.count}`).join(' ')}|${opened ?? ''}`)
   return (
-    <section className="kh-sec" data-ui={ui}>
-      <h2 className="kh-h" title={tip}>{turn && shown.length > 0 && <span className="turn-dot kh-dot" aria-hidden />}{title}{note && <span className="kh-h-n">{note}</span>}<span className="sp" />{fit.toggle}</h2>
+    <WidgetBox ui={ui} title={title} note={tip && note ? <span title={tip}>{note}</span> : note} more={fit.toggle}>
       {rows && shown.length === 0 && empty && <Empty className="kh-empty">{empty}</Empty>}
       <div ref={fit.ref} className={`kh-rows ${fit.cls}`}>
         {shown.slice(0, fit.n).map((c) => {
@@ -113,7 +111,7 @@ export function StatWidget({ ui, rowUi, title, tip, note, rows, turn, empty }: {
           )
         })}
       </div>
-    </section>
+    </WidgetBox>
   )
 }
 
@@ -121,22 +119,20 @@ export function StatWidget({ ui, rowUi, title, tip, note, rows, turn, empty }: {
 export interface ListRow { key: string; title: ReactNode; item: string; sub?: string; end?: ReactNode; tip?: string; go(): void }
 
 /**
- * 더할 수 있는 작은 위젯 (분류 · 지도 미리 보기 · 프로젝트별 논문 · 쓰는 노트 없는 그림): 제목과 수, 칸에 들어가는 줄, 제목 줄 오른쪽 「모두 보기 ›」.
+ * 더할 수 있는 작은 위젯 (분류 · 지도 미리 보기 · 프로젝트별 논문 · 쓰는 노트 없는 그림): 제목과 수, 칸에 들어가는 줄. 제목의 「›」로 모두 보는 화면을 연다.
  * 이미 받아 둔 자료로만 그린다
  */
-export function ListWidget({ ui, rowUi, title, note, rows, empty, onAll, allUi, allTip, boxed }: {
+export function ListWidget({ ui, rowUi, title, note, rows, empty, onAll, allTip }: {
   ui: string; rowUi: string; title: string; note?: string
   /** null이면 읽는 중 */
   rows: ListRow[] | null
-  /** 없으면 제목은 글로만 두고 「모두 보기」를 그리지 않는다 (모아 보는 화면이 없는 위젯, 12/8) */
-  empty: string; onAll?: () => void; allUi?: string; allTip?: string
-  /** 홈의 위젯 틀(WidgetBox)로 그린다 (12/28): 제목이 「›」로 넓은 화면을 열고 「모두 보기」는 없다. 라이브러리 첫 화면은 아직 틀 없이 */
-  boxed?: boolean
+  /** 없으면 제목은 글로만 둔다 (모아 보는 화면이 없는 위젯, 12/8) */
+  empty: string; onAll?: () => void; allTip?: string
 }) {
   const list = rows ?? []
   const fit = useFit(list.length, list.map((r) => r.key).join(' '))
-  const body = (
-    <>
+  return (
+    <WidgetBox ui={ui} title={title} note={note} onOpen={onAll} openTip={allTip} more={fit.toggle}>
       {!rows && <Empty className="kh-empty">{t('읽는 중…', 'Loading…')}</Empty>}
       {rows && list.length === 0 && <Empty className="kh-empty">{empty}</Empty>}
       <div ref={fit.ref} className={`kh-rows ${fit.cls}`}>
@@ -147,16 +143,6 @@ export function ListWidget({ ui, rowUi, title, note, rows, empty, onAll, allUi, 
           </button>
         ))}
       </div>
-    </>
-  )
-  if (boxed) return <WidgetBox ui={ui} title={title} note={note} onOpen={onAll} openTip={allTip} more={fit.toggle}>{body}</WidgetBox>
-  return (
-    <section className="kh-sec" data-ui={ui}>
-      <h2 className="kh-h">
-        {onAll ? <TextButton inherit className="lh-h-link" onClick={onAll}>{title}</TextButton> : title}{note && <span className="kh-h-n">{note}</span>}
-        <span className="sp" />{fit.toggle}{onAll && <TextButton sm data-ui={allUi} onClick={onAll}>{t('모두 보기 ›', 'See all ›')}</TextButton>}
-      </h2>
-      {body}
-    </section>
+    </WidgetBox>
   )
 }
