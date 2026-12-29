@@ -3,7 +3,8 @@
 import { useState } from 'react'
 import type { OutputRow } from './api'
 import { canLook, OutputBody, viewOf, type BodyPick } from './OutputBody'
-import { canEditText, useOutputEdit } from './outputEdit'
+import { canEditText, editsInPlace, useOutputEdit } from './outputEdit'
+import { RemakeButtons, RemakeDialog } from './outputHand'
 import { OutputEditButtons, OutputEditor } from './OutputEditor'
 import { HeadBar } from './parts/HeadBar'
 import type { PillComment } from './parts/PillBar'
@@ -17,13 +18,15 @@ import { pillZoom } from './viewZoom'
 export function OutputViewer({ rid, o, comment, pick, ask }: { rid: string; o: OutputRow; /** 댓글을 받는 곳이 있을 때만 */ comment?: PillComment; pick?: BodyPick; ask?: ViewComments }) {
   const [zoom, setZoom] = useState(1)
   const [slide, setSlide] = useState<SlideNow | null>(null)
+  const [remake, setRemake] = useState(false)
   const e = useOutputEdit(rid, o), view = viewOf(o.ext)
   return <>
     {/* PDF의 막대는 제 도구 줄 안에 있다 */}
-    {canLook(o) && view !== 'pdf' && <HeadBar comment={e.on ? undefined : comment} zoom={!e.on || view === 'table' ? pillZoom(zoom, setZoom) : undefined} tools={e.on && o.slides ? <SlideTools now={slide} /> : undefined}>
-      {canEditText(o) && <OutputEditButtons o={o} e={e} onStart={() => ask?.off()} />}
+    {canLook(o) && view !== 'pdf' && <HeadBar comment={e.on ? undefined : comment} zoom={!e.on || view === 'table' ? pillZoom(zoom, setZoom) : undefined} tools={e.on && editsInPlace(o) ? <SlideTools now={slide} page={o.page === 'mockup'} /> : undefined}>
+      {o.beamer && !e.on ? <RemakeButtons onAsk={() => setRemake(true)} /> : canEditText(o) && (o.page !== 'mockup' || e.on) && <OutputEditButtons o={o} e={e} onStart={() => ask?.off()} />}
     </HeadBar>}
     {e.on ? <OutputEditor rid={rid} o={o} e={e} zoom={zoom} onSlide={setSlide} /> : <OutputBody rid={rid} o={o} zoom={zoom} pick={pick} ask={ask} />}
+    {remake && <RemakeDialog rid={rid} o={o} onSource={canEditText(o) ? () => { ask?.off(); e.start() } : undefined} onClose={() => setRemake(false)} />}
   </>
 }
 
