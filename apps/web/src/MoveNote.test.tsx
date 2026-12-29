@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { DocMovePlaces, DocMovePlan } from './api'
-import { libraryRows, MovePlanView, MoveRoute, projectRows } from './MoveNote'
+import { libraryRows, MovePlanView, MoveRoute, projectRows, studyRows } from './MoveNote'
 
 const places: DocMovePlaces = {
   tasks: [],
@@ -54,5 +54,18 @@ describe('노트 옮기기 창 (12/28 안 B)', () => {
     expect(after).toContain('개념노트 · 노트')
     expect(route('_library', 'p')[1]).toContain('연구노트 · 노트')
     expect(route('_library', null)[1]).toContain('아래에서 옮길 곳을 고르세요')
+  })
+  it('공부 노트는 공부와 장에서 ✓ 개념노트가 되고, 장의 목록에 남는다고 알린다 (명세 175)', () => {
+    const at: DocMovePlaces = { ...places, here: { rid: '_library', group: null, study: 'g' }, study: [{ id: 'g', title: 'Graph book', kind: '강의', no: 3 }] }, to = { rid: '_library', group: 'math' }
+    const [now, after] = renderToStaticMarkup(<MoveRoute title="노트" places={at} to={to} />).split('mv-arrow')
+    expect(now).toContain('공부 › Graph book 3회')
+    expect(now).toContain('공부 노트 · 노트')
+    expect(after).toContain('✓ 개념노트 · 노트')
+    const html = renderToStaticMarkup(<MovePlanView places={at} to={to} plan={plan({})} />)
+    expect(html).toContain('제안으로 옵니다')
+    expect(html).toContain('Graph book 3회의 목록에 그대로 남고')
+    expect(studyRows(at)).toEqual([expect.objectContaining({ title: 'Graph book', meta: '3회', to: { rid: '_library', group: null, study: 'g' } })])
+    expect(studyRows(at, 'zzz')).toEqual([])
+    expect(studyRows(places)).toEqual([])
   })
 })

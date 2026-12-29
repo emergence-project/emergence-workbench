@@ -1,4 +1,6 @@
 import { SubjectNames, SubjectPicker, useSubjects } from './SubjectPicker'
+import { Icon } from './icons'
+import { STUDY_NOTE } from './studyNote'
 import { useEffect, useState, type ReactNode, type RefObject } from 'react'
 import { NoteCites, citeLines, revealCite, type CiteItem } from './NoteCites'
 import { api, conceptsApi, type ConceptMd, type ConceptRow, type ConceptSources, type ConceptUse, type LibraryInfo } from './api'
@@ -58,7 +60,7 @@ export function ConceptDocInfo({ id, doc }: { id: string; doc: DocState }) {
   // 요약 · 확인 상태 · 잠금은 프로젝트 노트와 같은 부품 (명세 70 ④, noteInfoParts.tsx)
   const sum = useSummaryField({ doc: id, written: doc.summary ?? '', placeholder: t('여러 줄로 적고 "- "로 목록을 만듭니다.', 'Write several lines. Start a line with "- " for a list.'), save: doc.onSummary })
   if (history.on) return <NoteHistorySide key={id} rid={LIBRARY_RID} file={conceptFile(id)} />
-  const state = <ReviewState review={note.checked} at={m.checked?.at} locked={!!m.locked} busy={busy} onReview={onReview} onLock={doc.onLock}
+  const state = <ReviewState review={note.checked} at={m.checked?.at} locked={!!m.locked} busy={busy} onReview={onReview} onLock={doc.onLock} unset={!!m.studyNote} before={m.studyNote && <span className="cn-review-value"><i className="mark-ico" aria-hidden>{Icon.pencil}</i> {t('다듬는 중', 'Polishing')}</span>}
     tags={note.unfinished.length > 0 && <Tag className="cn-state" title={t('빈 절, TODO 표시, 제목·틀뿐인 노트를 앱이 찾아 붙입니다', 'The app adds this for empty sections, TODO marks, and notes with only a title or outline')}>{t('미완성', 'Unfinished')}</Tag>}
     below={note.unfinished.length > 0 && <ul className="cn-why">{note.unfinished.map((u) => <li key={u}>{u}</li>)}</ul>} />
   const known = (m.subjects ?? []).filter((s) => tree?.items.some((x) => x.id === s))
@@ -70,7 +72,7 @@ export function ConceptDocInfo({ id, doc }: { id: string; doc: DocState }) {
   return (
     <div className={`cn-info${editing ? ' editing' : ''}`} data-ui="노트 정보">
       <BasicInfo act={<InfoEditButton />}
-        kind={t('개념노트', 'Concept note')}
+        kind={m.studyNote ? STUDY_NOTE() : t('개념노트', 'Concept note')}
         state={state}
         summary={sum.field}
         wide={[...(editing ? ['state' as const] : []), ...(sum.open ? ['summary' as const] : [])]}

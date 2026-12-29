@@ -25,7 +25,7 @@ export interface TargetState {
   /** 지금 글이 사용자가 확인한 글 그대로다 (✓) */
   checked: boolean
   locked: boolean
-  /** 작업 노트 (명세 156 Q2)와 운영 문서 (명세 158 Q2): 에이전트가 쓴 문단의 고침을 수정 검토에 올리지 않는다. confirmed · locked가 먼저다 */
+  /** 작업 노트 (명세 156 Q2), 공부 노트 (명세 175)와 운영 문서 (명세 158 Q2): 에이전트가 쓴 문단의 고침을 수정 검토에 올리지 않는다. confirmed · locked가 먼저다 */
   task?: boolean
 }
 
@@ -46,7 +46,7 @@ export function readTarget(io: TargetIo, t0: EditTarget, fresh = true, locked = 
     const c = readConceptMd(io.lib, t0.id)
     // 잠금 판정은 두 노트가 하나 (명세 70 3번)
     if (!locked) assertUnlocked({ locked: c.meta.locked })
-    return { locked: c.meta.locked === true, title: c.meta.title || t0.id, text: `${infoText(infoOf(c.meta))}\n\n${c.body}`, hash: c.hash, confirmed: c.checked !== 'none', checked: c.checked === 'ok' }
+    return { locked: c.meta.locked === true, title: c.meta.title || t0.id, text: `${infoText(infoOf(c.meta))}\n\n${c.body}`, hash: c.hash, confirmed: c.checked !== 'none', checked: c.checked === 'ok', ...(c.meta.studyNote && { task: true }) }
   }
   if (!fresh) { try { return readNote(io, t0, false, locked) } catch { /* 아래에서 새로 읽는다 */ } }
   return readNote(io, t0, true, locked)

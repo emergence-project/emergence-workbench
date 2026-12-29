@@ -52,6 +52,9 @@
   /* 노트 읽기 (10/31 2단계): 폰은 읽기와 기록만이라 수정 · 컴파일 버튼과 저장 상태를 숨긴다. 코멘트 · 더 보기는 둔다 */
   .note-toolbar [data-ui="고치기"], .note-toolbar .nt-play, .note-toolbar .nt-state { display: none; }
 
+  /* 공부 노트의 자리는 폰에서도 글로 보인다: 이 줄에 다른 것이 없다 */
+  .note-toolbar [data-ui="공부 노트 표시"] .cn-confirm-text { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; }
+
   /* 표: 한 줄에서 잘리던 글을 접어 끝까지 읽게 (피드백 표) */
   .fbp-row td, .fbp-row td * { white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
   /* 상태 · 시각은 끊지 않는다 (점과 이름이 한 줄) */

@@ -8,6 +8,7 @@ import { undoChanges } from '../fileChanges.js'
 import { moveNote, movePlaces, previewMove } from '../noteMove.js'
 import { revealInFinder } from '../materials.js'
 import { labelBlock, labelUsers, projectBlocks } from '../noteBlocks.js'
+import { assertStudyMoveByUser } from '../studyNotes.js'
 import { WorkbenchError } from '../workbench.js'
 import { assertConceptTitleFree } from '../conceptNotes.js'
 import { t } from '../i18n.js'
@@ -53,8 +54,9 @@ export function registerDocs(app: FastifyInstance, ctx: RouteContext): void {
     return previewMove(await move(), req.params.rid, doc, to)
   })
   app.post<Rid>('/api/researches/:rid/docs/move', replies(D.DocMoved), async (req): Promise<D.DocMoved> => {
-    const { doc, to, plan } = parseBody(D.DocMoveBody, req.body)
-    return moveNote(await move(), req.params.rid, doc, to, plan)
+    const { doc, to, plan, body } = parseBody(D.DocMoveBody, req.body)
+    if (req.headers['x-rw-agent'] !== undefined) assertStudyMoveByUser(registry.libraryPath, req.params.rid, doc, to)
+    return moveNote(await move(), req.params.rid, doc, to, plan, body)
   })
   app.post('/api/docs/undo', replies(D.DocUndone), async (req): Promise<D.DocUndone> => {
     if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('옮긴 노트는 사용자만 되돌립니다. 에이전트 도구로는 하지 못합니다', 'Only the user undoes a move. An agent tool cannot'))

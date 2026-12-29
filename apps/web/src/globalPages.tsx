@@ -10,7 +10,7 @@ import { DocsRailCount, docsRailRoute } from './appdocs/DocsRail'
 import type { LibraryInfo } from './api'
 import { AboutPage, AgentEditsPage, DocsPage, DocsSide, Lazy } from './lazyPages'
 import { KnowledgeList } from './KnowledgeList'
-import { ConceptSide } from './ConceptNotes'
+import { ConceptSide, StudyNotePage } from './ConceptNotes'
 import { StudyPage, StudySide } from './Study'
 import { FeedbackRailCount, FeedbackTurnCount } from './FeedbackPage'
 import { t } from './i18n'
@@ -128,9 +128,13 @@ export const GLOBAL_PAGES: {
     render: (p) => <NetworkPage person={p.route.page === 'network' ? p.route.person : undefined} onSaved={p.onSaved} />,
     badge: () => <NetworkRailCount /> },
   // 공부: 책 · 강의. 12/29 사용자 결정: 확장이 아니라 기본 기능이고, 레일의 라이브러리 아래에 네트워킹과 한 묶음 (그 전에는 지식 사이드바의 줄, 11/10)
-  { page: 'study', label: '공부', name: t('공부', 'Study'), aria: t('공부', 'Study'), tip: t('공부 — 책 · 강의의 장과 개념노트', 'Study: chapters of books and lectures, and their concept notes'), icon: Icon.study, rail: 'more',
+  { page: 'study', label: '공부', name: t('공부', 'Study'), aria: t('공부', 'Study'), tip: t('공부 — 책 · 강의의 장과 노트', 'Study: chapters of books and lectures, and their notes'), icon: Icon.study, rail: 'more',
     side: (p) => <StudySide book={p.route.page === 'study' ? p.route.book : undefined} />,
-    render: (p) => <StudyPage book={p.route.page === 'study' ? p.route.book : undefined} onSaved={p.onSaved} /> },
+    // 공부 노트는 개념노트와 같은 화면으로 공부 안에서 연다 (명세 175)
+    right: (r) => r.page === 'study' && !!r.note,
+    render: (p) => (p.route.page === 'study' && p.route.book && p.route.note
+      ? <StudyNotePage key={p.route.note} id={p.route.note} study={p.route.book} info={p.library} rightOpen={p.rightOpen} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />
+      : <StudyPage book={p.route.page === 'study' ? p.route.book : undefined} onSaved={p.onSaved} />) },
   // 에이전트 대화 (10/21 사용자 결정 "프로젝트 관리 먼저"): 모든 프로젝트의 대화. 프로젝트 안에서는 오른쪽 사이드바의 에이전트 탭이 지금 프로젝트의 대화 (10/22 안 A).
   // 띠에서는 홈 바로 아래 (10/21 피드백 "중요한 거니까 위로" · 사용자 "홈 아래는 어때?")
   { page: 'agent', label: '에이전트', name: t('에이전트', 'Agents'), aria: t('에이전트 대화', 'Agent conversations'), tip: t('에이전트 — 프로젝트마다 맡긴 대화', 'Agents: conversations you handed work to, per project'), icon: Icon.sparkList, rail: 'home',

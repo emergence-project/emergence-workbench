@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { conceptsApi, libraryCalls, papersApi, studyApi, STUDY_KINDS, STUDY_STATES, type StudyBook, type StudyBookRow, type StudyChapter, type StudyKind, type StudyRead, type StudyState } from './api'
+import { conceptsApi, papersApi, studyApi, STUDY_KINDS, STUDY_STATES, type StudyBook, type StudyBookRow, type StudyChapter, type StudyConcept, type StudyKind, type StudyRead, type StudyState } from './api'
 import type { StudyCheckBody } from '@rw/core/contract/study'
 import { Dialog } from './parts/Dialog'
 import { Icon } from './icons'
@@ -16,16 +16,16 @@ import { Select } from './parts/Select'
 import { LinkChip } from './parts/LinkChip'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
+import { noteRoute, STUDY_CHANGED, unit } from './studyNote'
 import { SideRow } from './parts/SideRow'
 
 /**
  * 공부 (11/10 사용자 결정 "공부는 지식 라이브러리에", 시안 N7ik 4절 안 A).
- * 책 · 강의 하나가 라이브러리 study/<id>.yaml 하나이고, 장(회차)마다 상태 · 학습 목표와 체크리스트 셋(읽을 것 · 개념노트 · 할 일)을 둔다(11/11 시안 5절).
- * 정리는 개념노트에 쌓이고(11/4 "지식이 흩어지지 않게"), 여기는 차례와 진도만 본다.
+ * 책 · 강의 하나가 라이브러리 study/<id>.yaml 하나이고, 장(회차)마다 상태 · 학습 목표와 체크리스트 셋(읽을 것 · 노트 · 할 일)을 둔다(11/11 시안 5절).
+ * 정리는 공부 노트에서 다듬고 안정된 것만 개념노트로 옮긴다(명세 175). 11/4에는 처음부터 개념노트에 쌓았다.
  * 왼쪽 사이드바: 책 · 강의의 줄(StudySide, 12/29부터 레일의 「공부」가 연다). 본문: 책 하나 또는 책 목록.
  */
 
-export const STUDY_CHANGED = 'rw-study-changed'
 const changed = () => window.dispatchEvent(new Event(STUDY_CHANGED))
 
 /** 사이드바 · 목록이 함께 쓰는 책 목록. 고치면 STUDY_CHANGED로 다시 받는다 */
@@ -87,7 +87,7 @@ function BookList({ onAdd }: { onAdd(): void }) {
       {/* 폰은 화면 이름이 머리줄에 있다 */}
       <h2 className="st-h">{!phone && t('공부', 'Study')}<span className="sp" />
         {enabled && <Button data-ui="책 · 강의 더하기" onClick={onAdd}>＋ {t('책 · 강의', 'Book or lecture')}</Button>}</h2>
-      <p className="st-hint">{t('책 · 강의마다 장의 진도와 그 장에서 정리한 개념노트를 봅니다. 정리는 개념노트에 쌓입니다.', 'See the progress of each chapter of a book or lecture and the concept notes written from it. What you write goes into concept notes.')}</p>
+      <p className="st-hint">{t('책 · 강의마다 장의 진도와 노트를 봅니다. 공부 노트에서 다듬고, 안정된 노트만 개념노트로 옮깁니다.', 'See the progress and notes of each chapter of a book or lecture. Polish study notes here, then move the stable ones to concept notes.')}</p>
       {!enabled && <Empty>{t('지식 라이브러리를 정하면 쓸 수 있습니다.', 'Available once a knowledge library is set.')}</Empty>}
       {enabled && books?.length === 0 && <Empty>{t('아직 책 · 강의가 없습니다. 「책 · 강의」로 더합니다.', 'No books or lectures yet. Add one with "Book or lecture".')}</Empty>}
       {books && books.length > 0 && <div className="st-rows">{books.map((b) => (
@@ -115,8 +115,6 @@ function BookView({ id, onSaved }: { id: string; onSaved(msg: string): void }) {
   if (!book) return <div className="cn-loading">{t('읽는 중…', 'Reading…')}</div>
   const done = book.chapters.filter((c) => c.state === '끝').length
   const notes = book.chapters.flatMap((c) => c.concepts)
-  const have = new Set(notes.filter((c) => !c.missing).map((c) => c.id)).size
-  const all = new Set(notes.map((c) => c.id)).size
   const check = async (body: StudyCheckBody) => {
     setBusy(true)
     try { setBook(await studyApi.check(book.id, body)); changed() }
@@ -124,12 +122,14 @@ function BookView({ id, onSaved }: { id: string; onSaved(msg: string): void }) {
     finally { setBusy(false) }
   }
   const make = async (cid: string) => {
-    // 계획에 적어 둔 이름으로 개념노트를 만든다: 서버가 준 제목(id의 하이픈을 띄어 씀)은 같은 id로 돌아온다
+    // 장에 적어 둔 노트를 공부 노트로 만든다 (명세 175). 같은 이름의 개념노트가 있으면 서버가 그 노트를 장에 잇고 그것을 연다
     try {
-      const made = await libraryCalls.createConcept({ title: book.chapters.flatMap((c) => c.concepts).find((n) => n.id === cid)?.title ?? cid })
-      pushRecent(made.id); go({ page: 'library', topic: made.id })
+      const made = await studyApi.makeNote(book.id, cid)
+      changed()
+      go(noteRoute(made.id, made.existed ? undefined : book.id))
     } catch (e) { onSaved(e instanceof Error ? e.message : String(e)) }
   }
+  const open = (cid: string, studying: boolean) => { if (!studying) pushRecent(cid); go(noteRoute(cid, studying ? book.id : undefined)) }
   return (
     <section className="st-sec" data-ui="책 · 강의">
       <h2 className="st-h st-book-h">{book.title}<span className="sp" />
@@ -138,32 +138,51 @@ function BookView({ id, onSaved }: { id: string; onSaved(msg: string): void }) {
         <span>{kindName(book.kind)}</span>
         <span>{t(`${book.chapters.length}${unit(book.kind)} · 끝 ${done}`, `${book.chapters.length} ${unitEn(book.kind)} · ${done} done`)}</span>
         <Bar value={progress({ chapters: book.chapters.length, done })} />
-        <span>{t(`개념노트 ${all} · 있음 ${have}`, `Concept notes ${all} · written ${have}`)}</span>
+        <span>{noteCounts(notes)}</span>
         {book.source && <TextButton data-ui="책 출처" title={t('논문 라이브러리에서 열기', 'Open in the paper library')} onClick={() => go({ page: 'shelf', open: book.source! })}>{book.source}</TextButton>}
       </div>
       {book.chapters.length === 0
         ? <Empty>{t('장이 없습니다. 연필로 장을 적습니다.', 'No chapters. Add them with the pencil.')}</Empty>
         : <div className="st-sessions" data-ui="장 표">{book.chapters.map((c, ci) => (
-          <Session key={ci} no={ci + 1} c={c} busy={busy} onMake={make}
+          <Session key={ci} no={ci + 1} c={c} busy={busy} onMake={make} onOpen={open}
             onCheck={(list, index, item, d) => void check({ chapter: ci, list, index, item, done: d })} />
         ))}</div>}
+      {!!book.loose?.length && <div className="st-loose" data-ui="장에 없는 공부 노트"><span className="st-cap">{t('장에 없는 공부 노트', 'Study notes in no chapter')}</span>
+        <div className="st-chips">{book.loose.map((n) => <NoteChip key={n.id} n={{ ...n, studying: true }} onClick={() => open(n.id, true)} />)}</div></div>}
       {editing && <BookDialog book={book} onClose={() => setEditing(false)} onDone={(_, msg) => { setEditing(false); changed(); onSaved(msg) }} />}
     </section>
   )
 }
 
-const unit = (k: StudyKind) => (k === '강의' ? '회' : '장')
 const unitEn = (k: StudyKind) => (k === '강의' ? 'sessions' : 'chapters')
 const itemOf = (r: StudyRead) => r.key ?? r.text ?? ''
 
+/** 노트 수: 개념노트와 공부 노트 (한 노트가 여러 장에 있어도 하나) */
+function noteCounts(notes: StudyConcept[]): string {
+  const one = [...new Map(notes.map((n) => [n.id, n])).values()], study = one.filter((n) => n.studying).length, concept = one.filter((n) => !n.missing && !n.studying).length
+  return t(`노트 ${one.length} · 개념노트 ${concept} · 공부 노트 ${study}`, `Notes ${one.length} · concept notes ${concept} · study notes ${study}`)
+}
+
+/** 장의 노트: 옮긴 개념노트는 개념노트 칩(확인했으면 ✓), 공부 노트는 회색 연필 칩, 없는 노트는 테두리만 (명세 175) */
+function NoteChip({ n, onClick }: { n: Pick<StudyConcept, 'id' | 'title'> & Partial<StudyConcept>; onClick(): void }) {
+  const ok = !n.studying && n.checked === 'ok'
+  return (
+    <LinkChip kind={n.studying ? 'draft' : 'concept'} missing={n.missing} className="st-tag" data-ui="장 노트 칩" data-ui-item={n.title} onClick={onClick}
+      title={n.missing ? t(`아직 없는 노트: 누르면 공부 노트로 만듭니다 (${n.id})`, `Not written yet: click to start a study note (${n.id})`) : n.studying ? t('공부 노트: 다듬는 중', 'Study note, being polished') : ok ? t('확인함', 'Reviewed') : undefined}>
+      {ok && <span className="st-ok" aria-hidden>{Icon.check}</span>}{n.title}</LinkChip>
+  )
+}
+
 /** 장(회차) 하나: 제목 줄, 학습 목표, 체크리스트 셋 (11/11 "회차별 계획", 시안 N7ik 5절) */
-function Session({ no, c, busy, onCheck, onMake }: {
+function Session({ no, c, busy, onCheck, onMake, onOpen }: {
   no: number; c: StudyChapter; busy: boolean
   onCheck(list: StudyCheckBody['list'], index: number, item: string, done: boolean): void
   onMake(id: string): void
+  onOpen(id: string, studying: boolean): void
 }) {
   const total = c.read.length + c.concepts.length + c.do.length
   const ticked = c.read.filter((x) => x.done).length + c.concepts.filter((x) => x.done).length + c.do.filter((x) => x.done).length
+  const polishing = c.concepts.filter((x) => x.studying).length
   const box = (list: StudyCheckBody['list'], index: number, item: string, on: boolean, label: string) => (
     <input type="checkbox" checked={on} disabled={busy} aria-label={label} onChange={(e) => onCheck(list, index, item, e.target.checked)} />
   )
@@ -171,6 +190,7 @@ function Session({ no, c, busy, onCheck, onMake }: {
     <div className={`st-ses${c.state === '아직' ? ' st-todo' : ''}`} data-ui="장 줄" data-ui-item={c.title}>
       <div className="st-ses-h">
         <span className="st-no">{no}</span><span className="st-ses-t">{c.title}</span><span className="sp" />
+        {polishing > 0 && <span className="st-n" data-ui="다듬는 중">{t(`다듬는 중 ${polishing}`, `${polishing} being polished`)}</span>}
         {total > 0 && <span className="st-n">{ticked}/{total}</span>}
         <span className="st-state">{stateName(c.state)}</span>
       </div>
@@ -187,13 +207,11 @@ function Session({ no, c, busy, onCheck, onMake }: {
               {r.at && <span className="st-at">{r.at}</span>}</span>
             </div>
           ))}</div>
-        <div className="st-list" data-ui="장 개념노트"><span className="st-cap">{t('개념노트', 'Concept notes')}</span>
+        <div className="st-list" data-ui="장 노트"><span className="st-cap">{t('노트', 'Notes')}</span>
           {c.concepts.length === 0 ? <span className="st-none">—</span> : c.concepts.map((n, i) => (
             <div key={n.id} className={`st-check${n.done ? ' on' : ''}`}>{box('concepts', i, n.id, n.done, n.title)}
-              <LinkChip kind="concept" missing={n.missing} className="st-tag" data-ui-item={n.title}
-                title={n.missing ? t(`아직 없는 노트: 누르면 만듭니다 (${n.id})`, `Not written yet: click to create (${n.id})`) : n.checked === 'ok' ? t('확인함', 'Reviewed') : undefined}
-                onClick={() => (n.missing ? onMake(n.id) : (pushRecent(n.id), go({ page: 'library', topic: n.id })))}>
-                {n.checked === 'ok' && <span className="st-ok" aria-hidden>{Icon.check}</span>}{n.title}</LinkChip>
+              <NoteChip n={n} onClick={() => (n.missing ? onMake(n.id) : onOpen(n.id, !!n.studying))} />
+              {(n.missing || n.studying) && <span className="st-at">{n.missing ? t('아직 없음', 'Not written') : t('다듬는 중', 'Polishing')}</span>}
             </div>
           ))}</div>
         <div className="st-list" data-ui="할 일"><span className="st-cap">{t('할 일', 'To do')}</span>
@@ -204,6 +222,13 @@ function Session({ no, c, busy, onCheck, onMake }: {
     </div>
   )
 }
+
+/** 고를 수 있는 노트: 공부 노트는 지식의 목록에 없어, 이 공부의 것을 더한다 */
+function withOwn(book: StudyBook, listed: NoteName[]): NoteName[] {
+  const own = [...book.chapters.flatMap((c) => c.concepts.filter((n) => n.studying)), ...(book.loose ?? [])]
+  return [...listed, ...new Map(own.map(({ id, title }) => [id, { id, title, studying: true as const }])).values()]
+}
+interface NoteName { id: string; title: string; studying?: true }
 
 interface ReadDraft { key?: string; at?: string; text?: string; url?: string; done?: boolean; label?: string }
 interface Line { text: string; done: boolean }
@@ -242,13 +267,13 @@ function BookDialog({ book, onClose, onDone }: { book?: StudyBook; onClose(): vo
     concepts: c.concepts.map((n) => ({ id: n.id, done: n.done })), todo: c.do.map((d) => ({ text: d.text, done: d.done })), open: c.state === '읽는 중',
   })) ?? [])
   const [chapterLines, setChapterLines] = useKept(scope, 'chapters', '')
-  const [ids, setIds] = useState<{ id: string; title: string }[]>([])
+  const [ids, setIds] = useState<NoteName[]>([])
   const [papers, setPapers] = useState<{ key: string; label: string }[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     if (!book) return
-    conceptsApi.list({ showEmpty: true, limit: 2000 }).then((r) => setIds(r.items.map((x) => ({ id: x.id, title: x.title })))).catch(() => {})
+    conceptsApi.list({ showEmpty: true, limit: 2000 }).then((r) => setIds(withOwn(book, r.items.map((x) => ({ id: x.id, title: x.title }))))).catch(() => {})
     papersApi.list().then((r) => setPapers(r.papers.map((p) => ({ key: p.key, label: `${shortNames(p.authors)} ${p.year ?? ''} — ${p.title}`.trim() })))).catch(() => {})
   }, [book])
   const titleOf = (id: string) => ids.find((c) => c.id === id)?.title ?? book?.chapters.flatMap((c) => c.concepts).find((c) => c.id === id)?.title ?? id.replace(/[-_.]+/g, ' ')
@@ -274,7 +299,7 @@ function BookDialog({ book, onClose, onDone }: { book?: StudyBook; onClose(): vo
   const u = unit(kind)
   const count = (r: Draft) => [
     [t('목표', 'goals'), r.goals.filter((g) => g.trim()).length], [t('읽을 것', 'reading'), r.read.length],
-    [t('개념노트', 'notes'), r.concepts.length], [t('할 일', 'to do'), r.todo.filter((d) => d.text.trim()).length],
+    [t('노트', 'notes'), r.concepts.length], [t('할 일', 'to do'), r.todo.filter((d) => d.text.trim()).length],
   ].filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(' · ')
   return (
     <Dialog title={book ? t('책 · 강의 수정', 'Edit book or lecture') : t('책 · 강의 추가', 'Add a book or lecture')} ui="책 · 강의" wide onClose={onClose} footer={<>
@@ -328,19 +353,19 @@ function BookDialog({ book, onClose, onDone }: { book?: StudyBook; onClose(): vo
                   </div>
                 </section>
                 <section className="st-part">
-                  <h4 className="st-cap">{t('개념노트', 'Concept notes')}</h4>
+                  <h4 className="st-cap">{t('노트', 'Notes')}</h4>
                   <div className="st-chips">
                     {r.concepts.map((n) => (
-                      <LinkChip key={n.id} kind="concept" missing={!ids.some((c) => c.id === n.id)} removeName={titleOf(n.id)}
+                      <LinkChip key={n.id} kind={ids.some((c) => c.id === n.id && c.studying) ? 'draft' : 'concept'} missing={!ids.some((c) => c.id === n.id)} removeName={titleOf(n.id)}
                         onRemove={() => set(i, { concepts: r.concepts.filter((x) => x.id !== n.id) })}>{titleOf(n.id)}</LinkChip>
                     ))}
                   </div>
                   <div className="st-adds">
-                    <Select quiet className="st-pick" value="" aria-label={t('개념노트 추가', 'Add concept note')} onChange={(e) => e.target.value && set(i, { concepts: [...r.concepts, { id: e.target.value, done: false }] })}>
+                    <Select quiet className="st-pick" value="" aria-label={t('노트 추가', 'Add a note')} onChange={(e) => e.target.value && set(i, { concepts: [...r.concepts, { id: e.target.value, done: false }] })}>
                       <option value="">{t('＋ 있는 노트…', '＋ Existing note…')}</option>
                       {ids.filter((c) => !r.concepts.some((x) => x.id === c.id)).map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
                     </Select>
-                    <input className="st-plain st-new-note" aria-label={t('만들 개념노트 이름', 'Name of a note to write')} placeholder={t('＋ 만들 노트 (Enter)', '＋ Note to write (Enter)')}
+                    <input className="st-plain st-new-note" aria-label={t('만들 노트 이름', 'Name of a note to write')} placeholder={t('＋ 만들 노트 (Enter)', '＋ Note to write (Enter)')}
                       onKeyDown={(e) => {
                         if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
                         const id = conceptId(e.currentTarget.value)

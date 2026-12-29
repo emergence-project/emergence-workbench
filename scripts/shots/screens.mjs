@@ -153,6 +153,9 @@ export const DEFAULT_SCREENS = [
   // 공부 (11/10, 안 A): 레일의 「공부」에서 연 책 · 강의 하나, 그 고치기 창
   ['study', '#/library/study/graph-theory', '장 표'],
   ['study-edit', '#/library/study/graph-theory', '책 · 강의 창', '책 · 강의 고치기'],
+  // 공부 노트 (명세 175): 공부 안에서 연 노트와, 분류를 고른 「노트 옮기기」 창
+  ['study-note', '#/library/study/graph-theory/kempe-swap', '[data-ui="공부 노트 표시"]'],
+  ['study-note-move', '#/library/study/graph-theory/kempe-swap', '[data-ui="노트 옮기기 확인"]:not([disabled])', ['[data-ui="개념노트"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"][data-ui-item^="s:"]']],
   // 에이전트 고침 검토 (10/8): 예제 연구노트에 고침을 넣고 찍은 뒤 되돌린다 (agent-edits.mjs)
   // 노트마다 모은 제안 (12/28 시안, 명세 156 PR 4): 펼친 노트의 전체 글과 바뀐 곳
   ['review', '#/r/{rid}/edits', '바뀌지 않은 글'],
@@ -995,6 +998,8 @@ export const PHONE_SCREENS = [
   ['phone-manage', '#/manage', '관리 앱 수정'],
   ['phone-shelves', '#/shelves', '라이브러리 자료'],
   ['phone-study', '#/library/study', '책 · 강의 줄'],
+  ['phone-study-book', '#/library/study/graph-theory', '장 표'],
+  ['phone-study-note', '#/library/study/graph-theory/kempe-swap', '공부 노트 표시'],
   ['phone-settings', '#/settings', '폰 설정 목록'],
   ['phone-more', '#/r/{rid}/w/workbench%2Fnotes%2Fkempe-recoloring%2Fnote.md', '메모 남기기', '[data-ui="폰 더 보기"]'],
   ['phone-turns', '#/turns', '내 차례'],

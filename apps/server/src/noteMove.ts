@@ -17,6 +17,7 @@ import { ChangeSet, dropFromList, dropFromStudy, hasRecords, moveRecords, record
 import { PictureMove, planPictures, type MovedPictures } from './noteMovePictures.js'
 import { allNotes, hrefTarget, linkView, readWorld, sameNote, targetOfNote, type World, type WorldNote } from './noteWorld.js'
 import type { Registry } from './registry.js'
+import { studyPlaces, studyPlan } from './studyNotes.js'
 import { readSubjects, validateSubjects } from './subjects.js'
 import { listTasks } from './tasks.js'
 import { readTopics } from './topics.js'
@@ -39,7 +40,10 @@ const firstOf = (v: unknown): string | null => (Array.isArray(v) && typeof v[0] 
 /** 고를 수 있는 곳과 노트의 지금 자리 */
 export function movePlaces(ctx: MoveCtx, rid: string, doc: string): DocMovePlaces {
   const { place } = ctx
-  if (rid === LIBRARY_RID) return placesFrom(ctx, { rid, group: firstOf(readConceptMd(place.lib, doc).meta.subjects) })
+  if (rid === LIBRARY_RID) {
+    const c = readConceptMd(place.lib, doc)
+    return { ...placesFrom(ctx, { rid, group: firstOf(c.meta.subjects) }), ...(place.lib && studyPlaces(place.lib, doc, c)) }
+  }
   const wb = place.wbOf(rid), { row } = noteBody(wb, doc)
   return { ...placesFrom(ctx, { rid, group: row.topics[0] ?? null, ...(isTaskNote(row) && { task: row.task }) }), tasks: taskPlaces(wb) }
 }
@@ -113,9 +117,10 @@ export function landing(ctx: MoveCtx, world: World, note: WorldNote, to: DocMove
   const { lib } = ctx.place
   const { fm, body } = splitFrontmatter(note.raw)
   const yamlFile = path.join(path.dirname(note.file), 'note.yaml')
-  const { title: _t, name: _n, summary, description, locked: _l, topics: _to, task: _task, scope: _scope, ...kept } = note.rid === LIBRARY_RID ? fm : { ...fm, ...(fs.existsSync(yamlFile) ? yamlOf(fs.readFileSync(yamlFile, 'utf8')) : {}) }
+  const { title: _t, name: _n, summary, description, locked: _l, topics: _to, task: _task, scope: _scope, study_note: _study, ...kept } = note.rid === LIBRARY_RID ? fm : { ...fm, ...(fs.existsSync(yamlFile) ? yamlOf(fs.readFileSync(yamlFile, 'utf8')) : {}) }
   const about = description ?? summary
   // 지식 종류(scope)는 라이브러리의 말이라 가져가지 않는다 (명세 165)
+  // study_note(다듬는 공부)도 라이브러리의 말이다 (명세 175)
   // task(나온 작업)는 떠나는 프로젝트의 작업을 가리키므로 가져가지 않는다 (명세 156)
   // 첫 줄의 「# 제목」은 개념노트에만 둔다: 프로젝트 노트는 머리에 제목이 따로 있다
   const lines = body.split('\n'), at = lines.findIndex((l) => l.trim()), titled = at >= 0 && isTitleLine(lines[at], note.title)
@@ -161,6 +166,7 @@ export function folderFiles(dir: string): string[] {
 const FOLDER_MAX = 100 * 1024 * 1024
 
 export function planMove(ctx: MoveCtx, rid: string, doc: string, to: DocMoveTo, fresh = false): Planned {
+  if (to.study) throw new WorkbenchError(400, t('공부에는 라이브러리의 노트만 둡니다', 'A study holds only notes of the library'))
   if (to.task) throw new WorkbenchError(400, t('노트는 같은 프로젝트의 작업에만 딸립니다', 'A note can belong only to a task of its own project'))
   const world = readWorld(ctx.registry, ctx.index, fresh)
   const note = allNotes(world).find((n) => sameNote(n, { rid, doc }))
@@ -305,11 +311,13 @@ function brokenBlocks(world: World, moving: ReadonlySet<WorldNote>, to: string):
 }
 
 /** 같은 곳 안에서 주제 · 분류만 바꾸는 옮기기의 지문 */
-function groupPlan({ place }: MoveCtx, rid: string, doc: string, to: DocMoveTo): { plan: string; run(): { doc: string; title: string } } {
+function groupPlan({ place }: MoveCtx, rid: string, doc: string, to: DocMoveTo): { plan: string; run(seen?: string): { doc: string; title: string } } {
   const { group } = to
   if (to.task && (group !== null || rid === LIBRARY_RID)) throw new WorkbenchError(400, t('작업과 주제를 함께 고를 수 없습니다', 'Pick a task or a topic, not both'))
   if (rid === LIBRARY_RID) {
-    const c = readConceptMd(place.lib, doc), old = c.meta.subjects.filter((x): x is string => typeof x === 'string')
+    const c = readConceptMd(place.lib, doc)
+    if (place.lib && (to.study || c.meta.studyNote)) return studyPlan(place.lib, doc, c, to)
+    const old = c.meta.subjects.filter((x): x is string => typeof x === 'string')
     if ((old[0] ?? null) === group) throw refuse('이미 이 자리에 있습니다', 'The note is already here')
     assertUnlocked({ locked: c.meta.locked })
     const next = validateSubjects(place.lib, group === null ? [] : [group, ...old.slice(1).filter((x) => x !== group)])
@@ -338,11 +346,11 @@ export function previewMove(ctx: MoveCtx, rid: string, doc: string, to: DocMoveT
 }
 const planId = (p: Planned, to: DocMoveTo) => p.set.digest(`${to.rid}:${to.group ?? ''}`)
 
-export function moveNote(ctx: MoveCtx, rid: string, doc: string, to: DocMoveTo, plan: string): DocMoved {
+export function moveNote(ctx: MoveCtx, rid: string, doc: string, to: DocMoveTo, plan: string, seen?: string): DocMoved {
   if (to.rid === rid) {
     const g = groupPlan(ctx, rid, doc, to)
     if (g.plan !== plan) throw changedMeanwhile()
-    const { result, writes } = collectWrites(() => g.run()), changes = changesOf(writes) ?? []
+    const { result, writes } = collectWrites(() => g.run(seen)), changes = changesOf(writes) ?? []
     ctx.index?.invalidate()
     return { rid, ...result, links: 0, undo: undoOfWrites(changes, { rid, doc }, result.title) }
   }

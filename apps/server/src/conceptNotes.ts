@@ -55,6 +55,7 @@ export function metaOf(fm: Record<string, unknown>, id: string): ConceptMeta {
     subject: str(fm.subject),
     subjects: Array.isArray(fm.subjects) ? fm.subjects as string[] : [],
     study: str(fm.study),
+    ...(str(fm.study_note) && { studyNote: str(fm.study_note) }),
     checked: c && typeof c === 'object' && str(c.hash) ? { at: at ?? '', hash: str(c.hash)! } : undefined,
     locked: fm.locked === true,
     ...(fm.review === 'todo' && { review: 'todo' as const }),

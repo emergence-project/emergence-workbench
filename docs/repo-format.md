@@ -609,8 +609,9 @@ checked:
 ```
 
 - id: §10의 「노트로 읽는 범위」. 앱이 새로 만드는 노트는 `concepts/<제목>.md`다(12/12, 명세 86 PR 3). 제목에서 파일 이름에 못 쓰는 글자 `/ \ : * ? " < > |`와 링크에 못 쓰는 `# ^ [ ]`만 `-`로 바꾼다. 같은 이름(대소문자만 다른 것 포함)이 있으면 `<제목> 2`, `<제목> 3` …이다. 옛 LaTeX 개념노트(`.tex`)는 예전처럼 영문 · 숫자 id다.
-- 키: `title`, `aliases`, `subjects`(분류 나무가 있을 때) 또는 옛 `subject`("A › B"), `sources`(bib 키), `related`, `sources_unsorted`, `study`, `checked: {at, hash}`, `locked: true`, `review: todo`, `scope: shared`(프로젝트 공통지식. 없으면 일반지식이다, 명세 165). 앱이 쓰기만 하는 키: `drafted_by`, `drafted`.
+- 키: `title`, `aliases`, `subjects`(분류 나무가 있을 때) 또는 옛 `subject`("A › B"), `sources`(bib 키), `related`, `sources_unsorted`, `study`, `checked: {at, hash}`, `locked: true`, `review: todo`, `scope: shared`(프로젝트 공통지식. 없으면 일반지식이다, 명세 165), `study_note: <공부 id>`(그 공부에서 다듬는 공부 노트, 명세 175). 앱이 쓰기만 하는 키: `drafted_by`, `drafted`.
 - `status` 키는 없다. "확인함"은 `checked.hash`가 지금 본문(CRLF→LF, 앞뒤 공백 제거)의 hash와 같을 때다. 머리말만 바꾸면 확인이 풀리지 않는다.
+- `study_note`가 있는 노트는 공부 노트다(§10.6). 지식의 목록 · 지도 · 점검 · 수에서 빠지고 공부에서 열린다. 옮기면 이 키만 빠지고 파일의 자리와 id는 그대로라 링크가 이어진다. 이 키를 모르는 옛 앱은 확인 전 개념노트로 보인다. `study`는 옛 Study 노트의 출처이고 이 키와 다르다.
 - `locked: true`인 노트는 앱이 본문을 고치지 않는다(423).
 - "틀뿐"(`제목·틀뿐`), "빈 절", "TODO" 같은 미완성 표시는 본문에서 계산하며 저장하지 않는다.
 - 인용은 본문에 `[@키]`, `[@키, 위치]`, `[@a; @b, 위치]`. 위치는 **괄호 안 마지막 키에만** 붙는다.
@@ -648,7 +649,7 @@ checked:
 
 ### 10.6 공부 (`study/<id>.yaml`, 2026-11-10 "공부는 지식 라이브러리에", 11/11 "회차별 계획")
 
-책 · 강의 하나가 파일 하나다. 정리한 내용은 개념노트(§10.1)에 쌓고, 이 파일은 장(강의는 회차)마다 계획과 진도만 가진다. 왼쪽 레일의 「공부」에서 보고 고친다.
+책 · 강의 하나가 파일 하나다. 정리한 내용은 공부 노트(머리말에 `study_note: <공부 id>`가 있는 노트, §10.1)에서 다듬어 개념노트로 옮기고, 이 파일은 장(강의는 회차)마다 계획과 진도만 가진다. 왼쪽 레일의 「공부」에서 보고 고친다.
 
 ```yaml
 title: Graph Theory
@@ -665,7 +666,7 @@ chapters:
         done: true    # 체크한 것만 적는다
       - text: Lecture notes, week 3
         url: https://example.org/week3
-    concepts:         # 개념노트 id. 아직 없는 노트도 미리 적는다
+    concepts:         # 노트 id(공부 노트 · 개념노트). 아직 없는 노트도 미리 적는다
       - kempe-chain
       - id: planar-graph
         done: true
@@ -680,7 +681,8 @@ chapters:
 - 체크리스트 셋(`read` · `concepts` · `do`)의 항목은 체크하지 않았으면 글자 하나(`read`는 글자 하나가 bib 키 모양이면 키, 아니면 글), 체크했으면 `done: true`가 붙은 묶음이다. `read`의 `key`는 `references.bib` 키(§10.4 모양)이고, 공부의 교재 · 논문도 bib에 등록한다(11/11).
 - 앱이 저장할 때는 파일 전체를 다시 쓴다(주석은 사라진다). 기본값(`state: 아직`, 빈 목록, `done: false`)은 적지 않는다.
 - 고치기 창에서 고칠 때는 읽을 때 받은 hash를 `baseHash`로 보낸다. 그새 바뀌었으면 409. 화면의 체크 하나(`POST /api/library/study/<id>/check`)는 파일을 새로 읽어 그 칸만 바꾸고, 그 줄이 그새 바뀌었으면 409.
-- 없는 개념노트 id는 지우지 않고 「만들 노트」(점선)로 보인다. 누르면 id의 하이픈을 띄어 쓴 제목으로 만들어 같은 id가 된다.
+- 없는 노트 id는 지우지 않고 「아직 없음」으로 보인다. 누르면(`POST /api/library/study/<id>/note`) 그 id의 공부 노트를 만든다. 제목은 id의 하이픈을 띄어 쓴 것이다. 같은 이름의 노트가 이미 있으면 새로 만들지 않고 장에 그 노트를 적는다.
+- 공부 노트를 라이브러리의 분류로 옮기면 그 노트가 적힌 장의 `done`이 켜지고 `checked`가 적힌다. 옮기기는 사용자만 한다.
 
 ### 10.4 `references.bib`에 덧붙일 때
 

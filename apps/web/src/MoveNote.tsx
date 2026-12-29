@@ -8,6 +8,7 @@ import { Icon } from './icons'
 import { MoveFrame, PlaceRow, Route, Tile, type MoveRow, type MoveStop } from './MoveFrame'
 import { noteGone } from './noteGone'
 import { TASK_NOTE_LABEL } from './noteKinds'
+import { STUDY_CHANGED, STUDY_NOTE, studyPlaceName, unit } from './studyNote'
 import { Button } from './parts/Button'
 import { LinkChip } from './parts/LinkChip'
 import { go } from './router'
@@ -18,8 +19,9 @@ import { go } from './router'
  * 이 프로젝트의 주제를 고르면 「옮기고 확인함」으로 정본이 된다 (명세 156, 12/29에 「정본으로 옮기기」 창을 여기에 합침).
  */
 
-const keyOf = (to: DocMoveTo) => `${to.rid}\n${to.group ?? ''}\n${to.task ?? ''}`
+const keyOf = (to: DocMoveTo) => `${to.rid}\n${to.group ?? ''}\n${to.task ?? ''}\n${to.study ?? ''}`
 const LIBRARY = () => t('지식 라이브러리', 'Knowledge library')
+const STUDY = () => t('공부', 'Study')
 const NO_TOPIC = () => t('주제 없음', 'No topic')
 const NO_SUBJECT = () => t('분류 없음', 'No subject')
 export const notesOf = (n: number) => t(`노트 ${n}`, plural(n, 'note'))
@@ -55,6 +57,10 @@ export function libraryRows(places: DocMovePlaces, find = ''): MoveRow[] {
   return has(LIBRARY(), q) ? all : all.filter((r) => has(r.title, q))
 }
 
+/** 이 노트를 장에 적은 공부 (명세 175): 다듬는 공부이거나, 확인하지 않은 노트를 공부 노트로 돌릴 곳 */
+export const studyRows = (places: DocMovePlaces, find = ''): MoveRow[] => (places.study ?? []).filter((s) => [s.title, STUDY()].some((x) => has(x, find.trim().toLowerCase())))
+  .map((s) => ({ key: `b:${s.id}`, to: { rid: LIBRARY_RID, group: null, study: s.id }, title: s.title, depth: 0, meta: s.no ? t(`${s.no}${unit(s.kind)}`, `${s.kind === '강의' ? 'Session' : 'Chapter'} ${s.no}`) : '' }))
+
 /** 찾지 않을 때 보이는 작업의 수: 작업이 많아도 아래의 주제와 분류가 밀려나지 않게 */
 const TASKS_SHOWN = 5
 /** 이 노트의 프로젝트에서 노트를 딸리게 할 작업 (명세 156 Q16). 닫은 작업과 나머지는 찾을 때만. more = 보이지 않은 수 */
@@ -74,12 +80,17 @@ function groupTitle(places: DocMovePlaces, { rid, group, task }: DocMoveTo): str
   return group ? places.projects.find((p) => p.rid === rid)?.topics.find((x) => x.id === group)?.title ?? group : NO_TOPIC()
 }
 
-const placeTitle = (places: DocMovePlaces, to: DocMoveTo) => [spaceTitle(places, to.rid), groupTitle(places, to)].filter(Boolean).join(' › ')
+/** 공부의 이름과 몇째 장: 「Graph Theory 3회」 */
+const studyTitle = (places: DocMovePlaces, id: string) => { const s = places.study?.find((x) => x.id === id); return s ? studyPlaceName(s) : id }
+const placeTitle = (places: DocMovePlaces, to: DocMoveTo) => (to.study ? `${STUDY()} › ${studyTitle(places, to.study)}` : [spaceTitle(places, to.rid), groupTitle(places, to)].filter(Boolean).join(' › '))
 
 /** 그 자리에 있는 노트의 종류 */
-const noteKind = ({ rid, task }: DocMoveTo) => (rid === LIBRARY_RID ? t('개념노트', 'Concept note') : task ? TASK_NOTE_LABEL : t('연구노트', 'Research note'))
+const noteKind = ({ rid, task, study }: DocMoveTo) => (study ? STUDY_NOTE() : rid === LIBRARY_RID ? t('개념노트', 'Concept note') : task ? TASK_NOTE_LABEL : t('연구노트', 'Research note'))
 /** 같은 곳 안에서 옮길 때 바뀌는 것 */
-function withinText({ here }: DocMovePlaces, to: DocMoveTo): string {
+function withinText(places: DocMovePlaces, to: DocMoveTo): string {
+  const { here } = places
+  if (to.study) return t('개념노트가 공부 노트로 돌아가고 지식에는 나오지 않습니다. 에이전트가 쓴 문단의 고침은 바로 반영됩니다. 링크는 그대로입니다', 'The concept note goes back to a study note and leaves Knowledge. Agent edits to agent paragraphs apply at once. Links stay as they are')
+  if (here.study && to.rid === LIBRARY_RID) return t('공부 노트가 ✓ 개념노트가 되고 지식에 보입니다. 그 뒤 에이전트의 고침은 제안으로 옵니다', 'The study note becomes a ✓ concept note and shows in Knowledge. Agent edits then come as suggestions')
   if (to.rid === LIBRARY_RID) return t('분류만 바꿉니다. 링크는 그대로입니다', 'Only the subject changes. Links stay as they are')
   if (to.task && here.task) return t('노트가 이 작업의 「읽을 글」로 옮겨집니다. 링크는 그대로입니다', 'The note moves to this task\'s reading list. Links stay as they are')
   if (to.task) return t('노트가 이 작업의 「읽을 글」에 놓이고 주제에서 빠집니다. 링크는 그대로입니다', 'The note goes to this task\'s reading list and leaves its topics. Links stay as they are')
@@ -89,9 +100,11 @@ function withinText({ here }: DocMovePlaces, to: DocMoveTo): string {
 
 /** 맨 위의 「지금 → 옮긴 뒤」: 어디에 있는 무슨 노트가 어디의 무슨 노트가 되는지. canon = 정본으로만 옮기는 창 */
 export function MoveRoute({ places, to, title, canon }: { places: DocMovePlaces | null; to: DocMoveTo | null; title: string; canon?: boolean }) {
-  const stop = (at: DocMoveTo | null | undefined, kind: (at: DocMoveTo) => string): MoveStop | null => (places && at ? { rid: at.rid, space: spaceTitle(places, at.rid), place: placeTitle(places, at),
-    what: <LinkChip kind={at.rid === LIBRARY_RID ? 'concept' : 'manuscript'} title={title}>{kind(at)} · {title}</LinkChip> } : null)
-  return <Route loading={!places} now={stop(places?.here, noteKind)} after={stop(to, canon ? () => t('✓ 정본', '✓ Canonical note') : noteKind)} />
+  /** 공부 노트를 분류로 옮기면 확인함이 함께 적힌다 */
+  const reviewed = !!places?.here.study && to?.rid === LIBRARY_RID && !to.study
+  const stop = (at: DocMoveTo | null | undefined, kind: (at: DocMoveTo) => string): MoveStop | null => (places && at ? { rid: at.rid, study: !!at.study, space: spaceTitle(places, at.rid), place: placeTitle(places, at),
+    what: <LinkChip kind={at.study ? 'draft' : at.rid === LIBRARY_RID ? 'concept' : 'manuscript'} title={title}>{kind(at)} · {title}</LinkChip> } : null)
+  return <Route loading={!places} now={stop(places?.here, noteKind)} after={stop(to, canon ? () => t('✓ 정본', '✓ Canonical note') : reviewed ? () => t('✓ 개념노트', '✓ Concept note') : noteKind)} />
 }
 
 export const WHY: Record<DocMoveBreak, () => string> = {
@@ -123,6 +136,7 @@ export function MovePlanView({ places, to, plan }: { places: DocMovePlaces; to: 
   return (
     <>
       {plan && !plan.refuse && places.here.rid === to.rid && <p className="mv-wait">{withinText(places, to)}</p>}
+      {plan && !plan.refuse && places.here.study && to.rid === LIBRARY_RID && !to.study && <p className="mv-wait">{t(`${studyTitle(places, places.here.study)}의 목록에 그대로 남고 체크됩니다. 링크는 그대로입니다`, `It stays in the list of ${studyTitle(places, places.here.study)} and gets checked. Links stay as they are`)}</p>}
       {!plan && <p className="muted mv-wait">{t('바뀌는 것을 확인하는 중…', 'Checking what changes…')}</p>}
       {plan?.refuse && <p className="mv-refuse" role="alert">{plan.refuse}</p>}
       {plan && !plan.refuse && <>
@@ -178,7 +192,13 @@ export function MoveNoteDialog({ rid, note, canon, onClose, onMoved, onUndone }:
   const doc = note.doc
   const here = places ? keyOf(places.here) : '', inPlace = !!to && keyOf(to) === here
   useEffect(() => {
-    docsApi(rid).movePlaces(doc).then((p) => { setPlaces(p); if (canon && p.here.group) setTo(p.here) }, (e: Error) => setError(e.message))
+    docsApi(rid).movePlaces(doc).then((p) => {
+      setPlaces(p)
+      if (canon && p.here.group) setTo(p.here)
+      // 공부 노트: 적어 둔 분류를 먼저 고른다 (명세 175)
+      const own = p.polishing?.subject
+      if (own && p.library?.subjects.some((s) => s.id === own)) setTo({ rid: LIBRARY_RID, group: own })
+    }, (e: Error) => setError(e.message))
     if (rid !== LIBRARY_RID) canonApi.bodies(rid, [doc]).then(([n]) => setBody(n && !n.no ? n.body : null), (e: Error) => setError(e.message))
   }, [rid, doc, canon])
   useEffect(() => {
@@ -189,6 +209,8 @@ export function MoveNoteDialog({ rid, note, canon, onClose, onMoved, onUndone }:
     return () => { live = false }
   }, [rid, doc, to, inPlace, round])
 
+  /** 공부 노트를 분류로 옮긴다: 옮기면서 확인함을 적는다 (명세 175) */
+  const promotes = !!places?.here.study && to?.rid === LIBRARY_RID && !to.study
   /** 정본의 자리: 이 프로젝트의 주제 */
   const canBe = (at: DocMoveTo | null) => body !== null && !!at && at.rid === rid && at.group !== null && !at.task
   const ready = !busy && !!to && (inPlace || (!!plan && !plan.refuse))
@@ -199,10 +221,11 @@ export function MoveNoteDialog({ rid, note, canon, onClose, onMoved, onUndone }:
   }
   const move = () => run(async () => {
     if (!to || !plan) return
-    const r = await docsApi(rid).move(doc, to, plan.plan), other = r.rid !== rid
+    const r = await docsApi(rid).move(doc, to, plan.plan, promotes ? places?.polishing?.body : undefined), other = r.rid !== rid
     const where = places ? placeTitle(places, to) : ''
     onClose(); onMoved(r, other)
-    flash(t(`"${r.title}" 노트를 「${where}」${josa(where, '로')} 옮겼습니다`, `Moved "${r.title}" to ${where}`) + (r.links ? t(` · 노트 ${r.links}개의 링크를 고쳤습니다`, ` · fixed the links in ${plural(r.links, 'note')}`) : ''), undoAction(r.undo, (at) => {
+    if (places?.here.study || to.study) window.dispatchEvent(new Event(STUDY_CHANGED))
+    flash((promotes ? t(`"${r.title}" 노트를 「${where}」의 확인한 개념노트로 옮겼습니다`, `Moved "${r.title}" to ${where} as a reviewed concept note`) : t(`"${r.title}" 노트를 「${where}」${josa(where, '로')} 옮겼습니다`, `Moved "${r.title}" to ${where}`)) + (r.links ? t(` · 노트 ${r.links}개의 링크를 고쳤습니다`, ` · fixed the links in ${plural(r.links, 'note')}`) : ''), undoAction(r.undo, (at) => {
       // 옮긴 자리를 연 탭은 닫는다: 그 파일은 이제 없다
       if (other && r.rid !== LIBRARY_RID) noteGone(r.rid, { k: 'part', file: r.doc })
       onUndone(at, other)
@@ -224,6 +247,7 @@ export function MoveNoteDialog({ rid, note, canon, onClose, onMoved, onUndone }:
   }
   const projects = places ? projectRows(places, find) : [], library = places && !canon ? libraryRows(places, find) : [], tasks = places && !canon ? taskRows(places, find) : { rows: [], more: 0 }
   // 노트가 없는 쪽을 먼저 보인다: 프로젝트 노트면 지식 라이브러리가 맨 위라 옮길 수 있음을 바로 안다
+  const studies = { name: STUDY(), rows: places && !canon ? studyRows(places, find).map(row) : [] }
   const groups = [{ name: t('프로젝트', 'Projects'), rows: projects.map(row) }, { name: LIBRARY(), rows: library.map(row) }]
   const topics = { name: t('이 프로젝트의 주제', 'Topics in this project'), rows: projects.filter((r) => r.to.rid === rid && r.to.group !== null).map((r) => row({ ...r, depth: 0 })) }
   const canReview = canBe(to)
@@ -232,12 +256,13 @@ export function MoveNoteDialog({ rid, note, canon, onClose, onMoved, onUndone }:
       buttons={<>
         <Button onClick={onClose}>{t('취소', 'Cancel')}</Button>
         {(canon || canReview) && <Button primary={canon} data-ui="옮기고 확인함" disabled={!ready || !canReview} onClick={() => void moveReviewed()}>{busy && canon ? t('옮기는 중…', 'Moving…') : inPlace ? t('확인함으로 표시', 'Mark as reviewed') : MOVE_REVIEWED()}</Button>}
-        {!canon && <Button primary data-ui="노트 옮기기 확인" disabled={!ready || inPlace} onClick={() => void move()}>{busy ? t('옮기는 중…', 'Moving…') : !to || to.rid === rid ? t('옮기기', 'Move') : to.rid === LIBRARY_RID ? t('지식 라이브러리로 옮기기', 'Move to the library') : t('이 프로젝트로 옮기기', 'Move to this project')}</Button>}
+        {!canon && <Button primary data-ui="노트 옮기기 확인" disabled={!ready || inPlace} onClick={() => void move()}>{busy ? t('옮기는 중…', 'Moving…') : promotes ? MOVE_REVIEWED() : !to || to.rid === rid ? t('옮기기', 'Move') : to.rid === LIBRARY_RID ? t('지식 라이브러리로 옮기기', 'Move to the library') : t('이 프로젝트로 옮기기', 'Move to this project')}</Button>}
       </>}
       route={<MoveRoute places={places} to={to} title={note.title} canon={canon} />}
       find={find} onFind={setFind} placeholder={canon ? t('주제 찾기', 'Find a topic') : t('작업 · 프로젝트 · 주제 · 분류 찾기', 'Find a task, project, topic or subject')}
       groups={canon ? [topics] : [{ name: t('이 프로젝트의 작업', 'Tasks in this project'), rows: tasks.rows.map(row), ...(tasks.more > 0 && { more: t(`나머지 ${tasks.more}개는 이름으로 찾습니다`, `Search by name for ${tasks.more} more`) }) },
-        ...(rid === LIBRARY_RID ? groups : [...groups].reverse())]}>
+        // 공부 노트는 지식의 분류가 먼저다. 개념노트를 돌릴 공부는 맨 위에 (명세 175)
+        ...(places?.here.study ? [...[...groups].reverse(), studies] : rid === LIBRARY_RID ? [studies, ...groups] : [...groups].reverse())]}>
       {places && to ? inPlace ? <p className="mv-wait">{t('자리는 그대로이고 확인함만 적습니다', 'The note stays here and is only marked as reviewed')}</p> : <MovePlanView places={places} to={to} plan={plan} />
         : !error && <p className="muted mv-wait">{t('옮길 곳을 고르면 바뀌는 링크와 함께 옮기는 것을 보입니다', 'Pick a place to see which links change and what moves with the note')}</p>}
       {(canon || canReview) && <p className="muted mv-wait" data-ui="정본 설명">{CANON_HINT()}</p>}

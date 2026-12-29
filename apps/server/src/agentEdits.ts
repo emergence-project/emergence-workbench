@@ -152,8 +152,8 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
         { id: was?.id ?? `${Date.now().toString(36)}-i${k}`, key, target: req.target, title: st.title, before: at, after: infoText({ ...plan.write, [h.field]: h.values }), section: infoSection(), ...(infoReason && { reason: infoReason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }), ...talkOn(was, { reason: infoReason, by: req.agent, chat: req.chat, at: now }) }]
     }
   })
-  // 개념노트의 새 글은 확인하지 않은 노트에서도 쓰지 않고, 읽는 단위(성질 하나)마다 제안으로 둔다 (12/28 사용자 결정, agentSuggestParts.ts)
-  const fresh = req.target.kind === 'concept' && !req.approved ? splitNewParts(st.text, next) : undefined
+  // 개념노트의 새 글은 확인하지 않은 노트에서도 쓰지 않고, 읽는 단위(성질 하나)마다 제안으로 둔다 (12/28 사용자 결정, agentSuggestParts.ts). 공부 노트의 새 글은 바로 쓴다 (명세 175)
+  const fresh = req.target.kind === 'concept' && !req.approved && (!st.task || settled) ? splitNewParts(st.text, next) : undefined
   if (fresh?.parts.length) {
     next = fresh.applied
     const made = fresh.parts.map((p, k): Suggestion => {

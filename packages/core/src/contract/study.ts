@@ -24,7 +24,9 @@ export const StudyBooks = z.object({ enabled: z.boolean(), books: z.array(StudyB
 /** 장에 이은 개념노트 (없는 id면 missing = 아직 만들지 않은 노트). done: 이 장에서 정리함 (11/11 체크리스트) */
 export const StudyConcept = z.object({ id: z.string(), title: z.string(), checked: CheckState, missing: z.boolean(), done: z.boolean(),
   /** 제목 · 틀뿐인 노트 (지식 점검의 「비어 있음」과 같은 판정). 아니면 칸이 없다 */
-  empty: z.literal(true).optional() }).strict()
+  empty: z.literal(true).optional(),
+  /** 공부 노트로 다듬는 중 (명세 175). 개념노트로 옮기면 칸이 없다 */
+  studying: z.literal(true).optional() }).strict()
 /** 읽을 것 하나: 문헌(references.bib 키 + 쪽 · 절) 또는 글과 주소. label은 화면에 보일 짧은 이름(저자 연도), 키가 bib에 없으면 missing */
 export const StudyRead = z.object({
   key: z.string().optional(),
@@ -46,6 +48,8 @@ export const StudyBook = z.object({
   kind: StudyKind,
   source: z.string().optional(),
   chapters: z.array(StudyChapter),
+  /** 이 공부의 공부 노트인데 어느 장에도 적히지 않은 것 (명세 175) */
+  loose: z.array(z.object({ id: z.string(), title: z.string() }).strict()).optional(),
   hash: z.string(),
 }).strict()
 
@@ -61,6 +65,8 @@ export const STUDY_LISTS = ['read', 'concepts', 'do'] as const
 export const NewStudyBookBody = z.object({ title: z.string(), kind: StudyKind, source: z.string().optional(), chapters: z.array(z.string()) })
 /** PUT /study/:id: 통째로 고치기 */
 export const SaveStudyBookBody = z.object({ title: z.string(), kind: StudyKind, source: z.string().optional(), chapters: z.array(chapterIn), baseHash: z.string().min(1, 'baseHash (the hash received when reading) is required') })
+/** POST /study/:id/note: 장의 목록에 적어 둔 노트를 공부 노트로 만든다 (명세 175). concept = 목록에 적힌 id */
+export const NewStudyNoteBody = z.object({ concept: z.string().min(1) }).strict()
 export const StudyCreated = z.object({ id: z.string() }).strict()
 /** POST /study/:id/check: 체크 하나만 바꾼다(파일을 새로 읽어 그 칸만). item은 그 칸의 키 · id · 글로, 그새 줄이 바뀌었으면 409 */
 export const StudyCheckBody = z.object({ chapter: z.number().int().min(0), list: z.enum(STUDY_LISTS), index: z.number().int().min(0), item: z.string(), done: z.boolean() }).strict()
@@ -77,4 +83,5 @@ export type StudyCheckBody = z.infer<typeof StudyCheckBody>
 export type StudyBook = z.infer<typeof StudyBook>
 export type NewStudyBookBody = z.infer<typeof NewStudyBookBody>
 export type SaveStudyBookBody = z.infer<typeof SaveStudyBookBody>
+export type NewStudyNoteBody = z.infer<typeof NewStudyNoteBody>
 export type StudyCreated = z.infer<typeof StudyCreated>

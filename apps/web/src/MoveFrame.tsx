@@ -17,26 +17,26 @@ export interface MoveRow { key: string; to: DocMoveTo; title: string; depth: num
 
 /** 옮길 곳 줄의 들여쓰기 (move-note.css) */
 const depthStyle = (depth: number) => ({ '--mv-depth': depth } as CSSProperties)
-export const Tile = ({ rid, title }: { rid: string; title: string }) => (rid === LIBRARY_RID ? <span className="sr-icon" aria-hidden>{Icon.library}</span>
+export const Tile = ({ rid, title, study }: { rid: string; title: string; /** 공부 (명세 175) */ study?: boolean }) => (study ? <span className="sr-icon" aria-hidden>{Icon.study}</span> : rid === LIBRARY_RID ? <span className="sr-icon" aria-hidden>{Icon.library}</span>
   : <span className="mv-tile" style={{ '--pc': projectColor(rid) } as CSSProperties} aria-hidden>{initials(title)}</span>)
 
 /** 받는 곳 한 줄. here = 지금 자리 */
 export function PlaceRow({ r, here, on, disabled, onPick }: { r: MoveRow; here?: boolean; on: boolean; disabled?: boolean; onPick(to: DocMoveTo): void }) {
   return (
     <button type="button" className={cx('sr-row', on && 'on')} style={depthStyle(r.depth)} aria-pressed={on} disabled={disabled} title={r.title} data-ui="옮길 곳" data-ui-item={r.key} onClick={() => onPick(r.to)}>
-      {r.project ? <Tile rid={r.to.rid} title={r.title} /> : r.to.rid === LIBRARY_RID && r.depth === 0 ? <Tile rid={LIBRARY_RID} title="" /> : r.to.task ? <span className="sr-icon" aria-hidden>{Icon.task}</span> : null}
+      {r.project ? <Tile rid={r.to.rid} title={r.title} /> : r.to.rid === LIBRARY_RID && r.depth === 0 ? <Tile rid={LIBRARY_RID} title="" study={!!r.to.study} /> : r.to.task ? <span className="sr-icon" aria-hidden>{Icon.task}</span> : null}
       <span className="sr-title">{r.title}</span>
       <span className="sr-kind">{on ? <span className="sr-icon" aria-hidden>{Icon.check}</span> : here ? t('지금 자리', 'Now here') : r.meta}</span>
     </button>)
 }
 
 /** 맨 위의 한쪽. place가 없으면 아직 고르지 않았다 */
-export interface MoveStop { rid: string; space: string; place: string; what: ReactNode }
+export interface MoveStop { rid: string; study?: boolean; space: string; place: string; what: ReactNode }
 export function Route({ loading, now, after }: { loading: boolean; now: MoveStop | null; after: MoveStop | null }) {
   const stop = (label: string, at: MoveStop | null) => (
     <div className={cx('mv-stop', !at && 'unset')}>
       <span className="mv-stop-l">{label}</span>
-      {at ? <><span className="mv-stop-p"><Tile rid={at.rid} title={at.space} /><b title={at.place}>{at.place}</b></span>{at.what}</>
+      {at ? <><span className="mv-stop-p"><Tile rid={at.rid} title={at.space} study={at.study} /><b title={at.place}>{at.place}</b></span>{at.what}</>
         : <span className="muted">{loading ? t('읽는 중…', 'Loading…') : t('아래에서 옮길 곳을 고르세요', 'Pick a place below')}</span>}
     </div>)
   return <div className="mv-route" data-ui="지금과 옮긴 뒤">{stop(t('지금', 'Now'), now)}<span className="mv-arrow" aria-hidden>{Icon.goto}</span>{stop(t('옮긴 뒤', 'After the move'), after)}</div>

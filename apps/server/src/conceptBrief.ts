@@ -1,7 +1,7 @@
 import { registryStamp } from './projectReadCache.js'
 // 지식 첫 화면 (라이브러리 L1, requirements §8.1 "라이브러리 첫 화면" · "지식 점검 기준" · "규모 대비")
 // 개념노트 파일을 요청마다 다 읽지 않고 색인 위에서 센다. 프로젝트 노트는 등록한 연구마다 읽는다 (연구 수는 적다).
-import type { ConceptIndex } from './conceptIndex.js'
+import { KNOWN, type ConceptIndex } from './conceptIndex.js'
 import { conceptGaps } from './conceptGaps.js'
 import { nonEnglishTitles } from './conceptTitles.js'
 import { readLearn } from './learn.js'
@@ -86,7 +86,7 @@ export function sameNames(index: ConceptIndex): SameName[] {
   index.refresh()
   // rank: 제목 0 · 별칭 1 · 파일 이름 2. to는 [[그 이름]]이 여는 노트: ConceptIndex.resolve와 같은 질의
   const rows = index.db.prepare(`SELECT m.key, m.rank, n.id, n.title, n.aliases, (SELECT id FROM names WHERE key = m.key ORDER BY rank LIMIT 1) AS "to" FROM names m JOIN notes n ON n.id = m.id
-    WHERE m.key IN (SELECT key FROM names GROUP BY key HAVING count(*) > 1) ORDER BY m.key, m.rank, n.id`).all() as { key: string; rank: number; id: string; title: string; aliases: string; to: string }[]
+    WHERE ${KNOWN} AND m.key IN (SELECT m.key FROM names m JOIN notes n ON n.id = m.id WHERE ${KNOWN} GROUP BY m.key HAVING count(*) > 1) ORDER BY m.key, m.rank, n.id`).all() as { key: string; rank: number; id: string; title: string; aliases: string; to: string }[]
   for (const r of rows) {
     const g = out.get(r.key) ?? { name: written(r), to: r.to, notes: [] }
     g.notes.push({ id: r.id, title: r.title, as: (['title', 'alias', 'id'] as const)[r.rank]! })
