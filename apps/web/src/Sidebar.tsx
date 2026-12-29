@@ -5,6 +5,10 @@ import { type ManuscriptInfo, type NoteRow, type ProjectKind, type ResearchApi, 
 import { Icon } from './icons'
 import { openPart } from './Manuscript'
 import { isOwnWriting } from './Materials'
+import { ReviewIcon } from './noteInfoParts'
+import { TopicNameInput, TopicRenameButton, useTopicTree } from './TopicTree'
+import { IconButton } from './parts/Button'
+import { cx } from './parts/cx'
 import { LOOSE_NOTES_LABEL, LOOSE_NOTES_UI, LOOSE_TOPIC_ID } from './noteKinds'
 import { partNumber } from './partNumber'
 import { TitleText } from './parts/cardParts'
@@ -51,7 +55,7 @@ export function noteOfRoute(route: Route, notes: NoteRow[]): NoteRow | null {
   return null
 }
 
-export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0, confirmCount = 0, manuscripts, topics, notes, kind }: {
+export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0, confirmCount = 0, manuscripts, topics, notes, kind, onChanged, onSaved }: {
   rid: string; rapi: ResearchApi; route: Route; materials: ReactNode
   /** 프로젝트 성격: 흐름 줄의 툴팁이 연구 흐름 · 업무 흐름을 가른다 */
   kind?: ProjectKind
@@ -59,6 +63,8 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   askCount?: number; taskCount?: number
   /** 완료 조건을 통과해 승인만 남은 맡긴 일 (11/23): 판단할 작업이 없을 때만 작업 줄에 옅은 수로 */
   confirmCount?: number; manuscripts: ManuscriptInfo[]; topics: Topic[]; notes: NoteRow[]
+  /** 목차에서 주제나 노트의 주제를 바꾼 뒤 */
+  onChanged(): void; onSaved(message: string): void
 }) {
   const current = noteOfRoute(route, notes)
   /** 연 노트의 주 주제 (없으면 주제 없는 노트) */
@@ -100,13 +106,18 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
   const papers = manuscripts.filter((m) => m.kind === 'paper')
   const manuscriptSelected = paperOpen || route.page === 'notes' || route.page === 'map'
 
-  const noteRow = (n: NoteRow, also = false) => {
+  const tree = useTopicTree(rid, onChanged, onSaved)
+  /** 이름을 고치는 주제 */
+  const [naming, setNaming] = useState<string | null>(null)
+
+  const noteRow = (n: NoteRow, g: Group, also = false) => {
     const on = !also && current?.file === n.file
     const home = also ? titleOf.get(n.topics[0] ?? '') : undefined
     return (
       <button key={n.file} className={`nav tree-note${on ? ' on' : ''}${also ? ' also' : ''}`} aria-current={on ? 'page' : undefined} data-ui="나무 노트" data-ui-item={n.title}
         title={home ? t(`${n.title} — 주 주제: ${home}`, `${n.title}. Main topic: ${home}`) : n.title}
-        onClick={() => go(routeOfNote(rid, n))}><StatusDot s={n.status} /><span className="label"><TitleText text={n.title} /></span></button>
+        {...tree.dragProps(n, g)}
+        onClick={() => go(routeOfNote(rid, n))}><StatusDot s={n.status} /><span className="label"><TitleText text={n.title} /></span>{n.review === 'ok' && <ReviewIcon review="ok" />}</button>
     )
   }
   const branch = (g: Group, label: string, onName: () => void, star = false) => {
@@ -115,13 +126,16 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
     const opened = isOpen(g)
     const on = route.page === 'topic' && route.tid === g
     return (
-      <div key={g} className="tree-topic" data-ui={g === LOOSE ? '노트들' : '나무 주제'} data-ui-item={g === LOOSE ? LOOSE_NOTES_UI : label}>
+      <div key={g} className={cx('tree-topic', tree.over === g && 'drop')} {...tree.dropProps(g)} data-ui={g === LOOSE ? '노트들' : '나무 주제'} data-ui-item={g === LOOSE ? LOOSE_NOTES_UI : label}>
         <div className={`tree-head${on ? ' on' : ''}${opened ? ' open' : ''}`}>
           <button className="tree-chev" aria-expanded={opened} aria-label={`${opened ? t('접기', 'Collapse') : t('펼치기', 'Expand')}: ${label}`} onClick={() => toggle(g)}><span aria-hidden>›</span></button>
+          {naming === g ? <TopicNameInput title={label} onSave={(next) => tree.rename(g, next)} onClose={() => setNaming(null)} /> : <>
           <button className="tree-name" aria-current={on ? 'page' : undefined} title={g === LOOSE ? t('주제 없는 노트 — 모아 보는 화면으로', 'Notes without a topic: open their page') : t(`${label} — 주제 화면으로`, `${label}: open the topic screen`)} onClick={onName}>{star && <StarIcon on />}{label}</button>
           <span className="n">{list.length + also.length || ''}</span>
+          {g !== LOOSE && tree.ready && <TopicRenameButton title={label} onClick={() => setNaming(g)} />}
+          </>}
         </div>
-        {opened && list.length + also.length > 0 && <div className="tree-notes">{list.map((n) => noteRow(n))}{also.map((n) => noteRow(n, true))}</div>}
+        {opened && list.length + also.length > 0 && <div className="tree-notes">{list.map((n) => noteRow(n, g))}{also.map((n) => noteRow(n, g, true))}</div>}
       </div>
     )
   }
@@ -216,7 +230,8 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
             })}
           </div>}
         </div>
-        <div className="side-sublabel">{t('주제', 'Topics')}</div>
+        <div className="side-sublabel with-act">{t('주제', 'Topics')}
+          <IconButton sm muted data-ui="새 주제" title={t('주제 만들기', 'New topic')} aria-label={t('주제 만들기', 'New topic')} disabled={!tree.ready} onClick={() => void tree.create()}>{Icon.plus}</IconButton></div>
         <div className="side-tree" data-ui="주제 나무">
           {shownTopics.map((t) => branch(t.id, t.title, () => go({ page: 'topic', rid, tid: t.id }), t.star))}
           {/* 주제가 많으면 다섯만 보이고 나머지는 접는다 (12/8 「주제도 최대치를 두고 늘어나면 접어 두자」). 모양은 위젯의 더 보기 */}

@@ -484,7 +484,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
   server.registerTool('note_edit', {
     title: 'Edit note',
-    description: 'Change a project note (research or calculation note; not manuscripts) by exact text replacement. Read it first with note_read and pass its hash as baseHash. The app keeps the text before your first edit as a baseline and the user approves, reverts or edits each changed paragraph. Mark a small, certain fix with small: true. In a note with status solved and in a locked note nothing is written: every edit is kept as a suggestion the user approves or rejects.',
+    description: 'Change a project note (research or calculation note; not manuscripts) by exact text replacement. Read it first with note_read and pass its hash as baseHash. The app keeps the text before your first edit as a baseline and the user approves, reverts or edits each changed paragraph. Mark a small, certain fix with small: true. In a note the user has checked (even if its text changed since), a note with status solved and a locked note nothing is written: every edit is kept as a suggestion the user approves or rejects.',
     inputSchema: { project, file: z.string().describe('Repository-relative note path from note_list'), baseHash: z.string().describe('hash from note_read'), edits: NOTE_EDITS, summary: EDIT_SUMMARY },
     annotations: w,
   }, async ({ project: rid, file, ...a }) => write({ kind: 'note', rid, file }, a))
