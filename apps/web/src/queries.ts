@@ -52,7 +52,7 @@ export const qk = {
   outputText: (rid: string, id: string, at: string) => ['project', rid, 'outputs', id, at] as const,
   /** 에이전트 › 작업물 받은편지함: 모든 프로젝트의 기다림 작업물 (12/8). 어느 프로젝트의 작업물 · 근거가 바뀌어도 다시 받는다 */
   outputsInbox: ['outputs-inbox'] as const,
-  /** 라이브러리 › 작업물 › 프로젝트별: 모든 프로젝트의 그림 형식 작업물 (12/9). 작업물이나 공용 그림(figures.yaml의 from)이 바뀌면 다시 받는다 */
+  /** 라이브러리 › 작업물 › 프로젝트: 모든 프로젝트의 그림 형식 작업물 (12/9). 작업물이나 공용 그림(figures.yaml의 from)이 바뀌면 다시 받는다 */
   figureOutputs: ['figure-outputs'] as const,
   /** 기록 글 속 저장소 경로 하나 (찾기만 · 내용까지) */
   repoFile: (rid: string, path: string, body: boolean) => ['project', rid, 'file', path, body] as const,

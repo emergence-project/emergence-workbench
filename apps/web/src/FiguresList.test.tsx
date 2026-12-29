@@ -52,8 +52,8 @@ describe('라이브러리 「목록」의 작업물 카드', () => {
 
   it('사이드바 「목록」 줄의 수도 그림과 작업물의 합, 「공용」은 그림만', () => {
     const html = render(<FiguresSide list filter={undefined} />)
-    expect(html).toMatch(/data-ui="목록 줄"[^]*?<span class="meta">4<\/span>/)
-    expect(html).toMatch(/data-ui-item="공용"[^]*?<span class="meta">1<\/span>/)
+    expect(html).toMatch(/data-ui="목록 줄"[^]*?<span class="n">4<\/span>/)
+    expect(html).toMatch(/data-ui-item="공용"[^]*?<span class="n">1<\/span>/)
   })
 })
 

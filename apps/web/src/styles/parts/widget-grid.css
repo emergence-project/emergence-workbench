@@ -1,4 +1,4 @@
-/* 위젯 격자 (parts/WidgetGrid.tsx, 12/5): 가로 4칸 · 줄 높이 96px · 간격 16px 고정. 좁으면 2칸, 폰 폭이면 1칸 (@rw/core GRID_FOLD_PX와 같은 폭).
+/* 위젯 격자 (parts/WidgetGrid.tsx, 12/5): 가로 4칸 · 줄 높이 96px까지 · 간격 16px. 좁으면 2칸, 폰 폭이면 1칸 (@rw/core GRID_FOLD_PX와 같은 폭).
    보기에서는 틀이 없어 위젯 안의 모양이 그대로 보이고, 배치 고치기에서만 점선 틀 · 고치기 줄 · 모서리가 생긴다 */
 .wg { position: relative; min-width: 0; container-type: inline-size; }
 /* 고치는 동안의 띠 (12/26 시안): 위젯 위 제 줄을 차지하고, 화면을 내려도 위에 남는다. */
@@ -8,9 +8,9 @@
 .wg-grid { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 96px; gap: 16px; } /* 디자인 예외: 격자는 고정 (12/5 결정, @rw/core GRID_GAP_PX와 같아야 끌기 계산이 맞음) */
 .wg-grid[data-cols="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); } /* 넓은 본문 (12/6, @rw/core GRID_WIDE_PX): 칸 폭을 늘리지 않고 한 칸 더 */
 .wg-grid[data-cols="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
-/* 접은 화면(2칸 · 폰): 줄 높이를 고정하지 않고 내용 높이, 위젯의 줄 수(--wg-max)까지. 2칸에서 나란한 둘은 키 큰 쪽에 맞춘다 (12/6 결정) */
+/* 위젯은 내용 높이만 쓰고, 정한 줄 수(--wg-max)는 최대 높이다 (12/29 사용자 결정). 2칸에서 나란한 둘은 키 큰 쪽에 맞춘다 (12/6 결정) */
 .wg-grid[data-cols="1"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-rows: auto; }
-.wg-grid:is([data-cols="1"], [data-cols="2"]) .wg-body { max-height: var(--wg-max); }
+.wg-body { max-height: var(--wg-max); }
 @container (max-width: 719px) { .wg-grid:not([data-cols="4"], [data-cols="5"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 479px) { .wg-grid:not([data-cols="4"], [data-cols="5"]) { grid-template-columns: minmax(0, 1fr); } }
 .wg-item { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
@@ -45,6 +45,12 @@
 }
 .wg-foot { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--sp-4); min-height: 28px; margin-top: auto; padding: var(--sp-1) var(--sp-4); border-top: 1px solid var(--line); font-size: var(--fs-2xs); color: var(--text-3); }
 .wg-box .empty { padding: var(--sp-3) var(--sp-4); }
+/* 틀 안의 줄 목록 (홈 · 라이브러리): 줄 사이 선만 틀 끝까지, 마지막 줄 아래에는 선이 없다 */
+.wg-box :is(.kh-stat, .kh-row) { padding: var(--sp-2) var(--sp-4); border-bottom: 0; }
+.wg-box .kh-rows > * + * { border-top: 1px solid var(--line); }
+.wg-box .lh-interests { flex: none; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--line); }
+/* 틀 안의 카드: 왼쪽 끝은 제목과 같다 */
+.wg-box :is(.doc-cards, .lh-cards) { padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 
 /* 배치 고치기 */
 /* 틀은 칸에 꼭 맞아 위젯 사이가 격자 간격 그대로 벌어지고, 이름 줄은 내용을 덮지 않고 그 위에 놓인다 (12/26) */

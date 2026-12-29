@@ -26,7 +26,7 @@ beforeEach(() => {
   client.setQueryData(qk.appDocs, docs(true))
 })
 const draw = (node: ReactNode) => renderToStaticMarkup(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
-const names = (html: string) => [...html.matchAll(/<button class="nav side-row[^>]* title="([^"]*)"/g)].map((m) => m[1])
+const names = (html: string) => [...html.matchAll(/<button class="nav(?: on)?"[^>]* title="([^"]*)"/g)].map((m) => m[1])
 const numberIn = (html: string) => />(\d+)<\/span>/.exec(html)?.[1]
 
 describe('앱 문서 왼쪽 목록의 「피드백」 줄 (명세 142)', () => {

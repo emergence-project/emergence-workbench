@@ -97,6 +97,7 @@ function itemLine(i: ChatItem, last: boolean, { flat, cut } = SHORT): string | u
     case 'newtask': return `task card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.title ?? i.draft.title, 80)}${i.task ? ` (${i.task})` : ''} · ${flat(i.draft.task, 200)}`
     case 'env': return `folder or site request card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.want} ${flat(i.place, 200)} · ${flat(i.why, 200)}`
     case 'account': return `paid account card ${i.id} (user only) ${i.answer ?? (i.later ? 'approved, changes when the turn ends' : 'WAITING')}: ${flat(i.from.name, 80)} → ${flat((i.picked ?? i.later ?? i.to).name, 80)} · ${flat(i.why, 200)}${i.note ? ` — note: ${flat(i.note, 200)}` : ''}`
+    case 'propose': return `${i.what} proposal card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.by.join(', ')}${i.q ? ` · ${flat(i.q, 200)}` : ''} · ${flat(i.why, 200)}`
     case 'accept': return `accept card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.reports.length} reports${i.done ? `, ${i.done.length} accepted` : ''} · ${i.reports.map((r) => r.id).join(', ')}`
     case 'todos': return `todos${i.todos.filter((x) => x.state === 'completed').length}/${i.todos.length}`
     case 'edit': return `edit ${i.file} +${i.added} −${i.removed}${i.via ? ' (by command)' : ''}`
