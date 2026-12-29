@@ -20,6 +20,7 @@ code: [apps/web/src/MultiDeviceSettings.tsx, apps/web/src/ElsewhereProjects.tsx,
 - 다른 컴퓨터에서 쓰던 프로젝트가 이 컴퓨터에 없으면 **다른 컴퓨터의 프로젝트** 절에 모두 보이고, 프로젝트마다 받기와 「모두 받기」가 있습니다. GitHub 주소가 없는 것은 받을 수 없어 단추 대신 어느 컴퓨터에 있는지를 적습니다. 새로 생긴 것은 알림 종의 소식이 알리고, 누르면 이 절로 옵니다([시작 카드](#/about/home/start-cards)). 여러 기기로 쓰기가 켜져 있을 때만 보입니다. 각 컴퓨터가 백업 때 개인 저장소에 프로젝트 이름 · GitHub 주소를 올리고, 앱 설정은 컴퓨터마다 따로 둡니다.
 - 꺼져 있으면 이것들이 설정 첫 화면 · 사이드바 · 에이전트 계정 · 계정 · 새 대화 · 상단바 어디에도 보이지 않습니다. 동기화는 그대로입니다.
 - 새 설치는 꺼짐, 업데이트 전부터 쓰던 맥은 켜짐으로 시작합니다. 서버를 정해 두었거나 폰에서 보기가 켜져 있으면 끌 수 없습니다.
+- 켜져 있으면 맥에서는 그 아래에 「전원에 연결되어 있으면 잠자지 않기」 스위치가 있습니다. 처음에는 켜져 있습니다(12/29).
 - 로그인 열쇠는 컴퓨터마다 따로 둡니다.
 - 서버 컴퓨터 · 기기 목록 · 로그아웃 · 대화가 도는 곳의 자세한 동작과 차례는 [여러 기기로 쓰기](#/about/procedures/several-devices)에 있습니다. 폰에서 보기는 [폰에서 보기](#/about/settings/phone)에 있습니다.
 ### 목적
@@ -51,6 +52,7 @@ code: [apps/web/src/MultiDeviceSettings.tsx, apps/web/src/ElsewhereProjects.tsx,
 - When projects the user used on other computers are missing here, they all show in the **Projects on your other computers** section, with Download for each project and "Download all". One without a GitHub address cannot be downloaded, so its row names the computer that has it instead of a button. News in the notice bell announces new ones and opens this section ([Start card](#/about/home/start-cards)). It shows only while Use on several devices is on. Each computer puts its project names and GitHub addresses in the personal repository when it backs up, and the app settings stay per computer.
 - Off, none of these appear anywhere: the first Settings page, the sidebar, agent accounts, the Account page, a new chat or the top bar. Sync stays.
 - It starts off on a new install and on for a Mac used before the update. It cannot be turned off while a server is set or On your phone is on.
+- When it is on, a Mac shows the "Stay awake on power" switch below it. It starts on (12/29).
 - Sign-in keys stay on each computer.
 - How the server computer, the device list, sign-out and where a chat runs work, and the steps, are in [Use on several devices](#/about/procedures/several-devices). On your phone is in [On your phone](#/about/settings/phone).
 ### Purpose
