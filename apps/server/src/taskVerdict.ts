@@ -95,7 +95,7 @@ export function saveStatement(wb: Workbench, id: string, cid: string, body: z.ou
   if (text === claim.statement) return t
   const at = stamp(now)
   return edit(wb, t, (doc) => editClaim(doc, cid, (c) => {
-    if (c.verdict) { lowerVerdict(c, 'rejudge', at); const last = Array.isArray(c.history) ? c.history.at(-1) as unknown : undefined; if (isRec(last)) last.edited = true }
+    if (c.verdict) { lowerVerdict(c, 'rejudge', at); const last: unknown = Array.isArray(c.history) ? c.history.at(-1) : undefined; if (isRec(last)) last.edited = true }
     c.statement = text
     c['edited-at'] = at
   }))
