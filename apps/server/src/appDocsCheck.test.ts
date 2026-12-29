@@ -40,6 +40,17 @@ describe('말로 맡긴 고침', () => {
     expect(f.st.prs[0]!.body).toMatch(/^허락: 사용자의 말 「「한 줄」을 「두 줄」로」 · 2026-12-25 앱에서 「승인」 단추를 누름$/m)
     await expect(a.checker.approve(r.id)).rejects.toThrow('찾지 못했습니다')
   })
+  it('질문에만 답했으면 바꿀 곳이 없어도 끝난 일이고, 승인할 것이 없다 (명세 177)', async () => {
+    const r = await ask('AGENTS.md', '왜 한 줄인가요?')
+    f.answer(r.chat!, `ANSWER:\n짧게 읽으려고 정했습니다.\n${IMPACT}`)
+    await a.checker.collect()
+    expect(one()).toMatchObject({ state: 'done', files: [], impact: expect.stringMatching(/^짧게 읽으려고 정했습니다\.\n\n함께/) })
+    await expect(a.checker.approve(r.id)).rejects.toThrow()
+    const both = await ask()
+    f.answer(both.chat!, `ANSWER:\n그렇습니다.\n${block('AGENTS.md', '한 줄', '두 줄')}${IMPACT}`)
+    await a.checker.collect()
+    expect(a.checker.rows().find((x) => x.id === both.id)).toMatchObject({ state: 'done', files: [{ path: 'AGENTS.md' }], impact: '그렇습니다.\n\n함께 고친 글이 없습니다.' })
+  })
   it('답이 잘렸거나, 찾는 글이 없거나, 고칠 수 없는 글을 함께 고치면 실패로 알린다', async () => {
     for (const [said, why] of [[block('AGENTS.md', '한 줄', '두 줄'), '끝까지'], [`${block('AGENTS.md', '없는 줄', 'x')}${IMPACT}`, '찾지 못했습니다'], [`${block('AGENTS.md', '한 줄', 'x')}${block('src/a.ts', '1', '2')}${IMPACT}`, 'src/a.ts'],
       [`${block('AGENTS.md', '한 줄', 'x')}${block('../x.md', '1', '2')}${IMPACT}`, '../x.md'], [`${block('AGENTS.md', '한 줄', 'x')}${block('.agents/notes/a.md', '기록', 'x')}${IMPACT}`, '읽기만'], [IMPACT, '함께 고친 글이 없습니다']] as const) {

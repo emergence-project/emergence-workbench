@@ -1,0 +1,24 @@
+/* 에이전트가 부품으로 조립한 카드 (명세 176, AgentScreenCard.tsx): 자료는 자르지 않고 카드 폭에 맞춘다 */
+.kcard.scr { margin: var(--sp-3) 0 var(--sp-1); }
+.kcard.scr:focus-visible { outline: 2px solid var(--focus-line); outline-offset: 1px; }
+/* 장마다 폭이 달라지지 않게 말풍선을 넓게 쓴다 */
+.ac-bubble:has(> .kcard.scr) { width: 100%; box-sizing: border-box; }
+.scr-act { margin-left: auto; display: inline-flex; align-items: center; gap: var(--sp-2); }
+.scr-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); }
+.scr-img { display: block; justify-self: center; max-width: 100%; max-height: min(420px, 55vh); object-fit: contain; margin: var(--sp-2) 0; border-radius: var(--r-sm); background: var(--paper); }
+.scr-img.vector { width: min(560px, 100%, 50vh * var(--ratio, 1.6)); }
+.scr-pdf { justify-self: center; width: min(560px, 100%); }
+.scr-pdf canvas { display: block; width: 100%; height: auto; }
+.scr-web { aspect-ratio: 16 / 9; display: flex; }
+.scr-web > .ob-web { min-width: 0; margin: 0; }
+.scr-doc { height: min(360px, 50vh); display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; background: var(--bg); }
+.scr-title { margin: 0; font-size: var(--fs-md); font-weight: var(--fw-strong); }
+.scr-from { display: grid; gap: var(--sp-1); }
+.scr-from-row { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; font-size: var(--fs-sm); }
+.scr-from-row > .muted { flex: none; }
+.scr-page.big { width: 100%; overflow: auto; max-width: 1000px; margin: auto; padding: var(--sp-5); gap: var(--sp-3); }
+.scr-page.big .scr-img { max-height: 62vh; }
+.scr-page.big .scr-img.vector { width: min(100%, 56vh * var(--ratio, 1.6)); }
+.scr-page.big .scr-pdf { width: 100%; }
+.scr-page.big .scr-doc { height: 60vh; }
+.scr-page.big > .memo-text, .scr-page.big > .scr-title { zoom: 1.2; }

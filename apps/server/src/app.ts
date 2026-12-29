@@ -68,6 +68,7 @@ import { registerMaterials } from './routes/materials.js'
 import { registerFiles } from './routes/files.js'
 import { registerHistory } from './routes/history.js'
 import { registerOperatingDocs } from './routes/operatingDocs.js'
+import { registerProjectDocs } from './routes/projectDocs.js'
 import { registerNoteRestore } from './routes/noteRestore.js'
 import { registerJournal } from './routes/journal.js'
 import { registerComments } from './routes/comments.js'
@@ -555,6 +556,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerHistory(app, ctx)
   registerNoteRestore(app, ctx)
   registerOperatingDocs(app, ctx)
+  registerProjectDocs(app, ctx)
   registerJournal(app, ctx)
   registerComments(app, ctx)
   registerRecordArchive(app, ctx)

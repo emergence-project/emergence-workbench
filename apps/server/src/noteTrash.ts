@@ -27,7 +27,8 @@ function trashId(root: string, stem: string, now: Date): string {
   return id
 }
 
-export function trashNote(wb: Workbench, key: string, now = new Date()): TrashedNote {
+/** rename = 폴더를 옮기는 쓰기. 옮긴 것을 되돌리려면 쓴 파일을 모으는 것(writeLog.ts trackedMove)을 준다 (noteToDoc.ts) */
+export function trashNote(wb: Workbench, key: string, now = new Date(), rename: (from: string, to: string) => void = (from, to) => fs.renameSync(from, to)): TrashedNote {
   const info = manuscriptInfo(wb, key)
   if (info.kind === 'paper') throw new WorkbenchError(400, t('원고는 앱에서 지우지 않습니다', 'Manuscripts are not deleted in the app'))
   const repo = wb.repo
@@ -41,7 +42,7 @@ export function trashNote(wb: Workbench, key: string, now = new Date()): Trashed
   const id = trashId(trashRoot(wb), path.basename(dir), now)
   const dest = path.join(trashRoot(wb), id)
   fs.mkdirSync(trashRoot(wb), { recursive: true })
-  fs.renameSync(dir, dest)
+  rename(dir, dest)
   const item = { name: info.name, from: path.relative(repo, dir), at: now.toISOString() }
   writeYaml(path.join(dest, INFO), item)
   return { id, ...item, until: new Date(now.getTime() + TRASH_DAYS * DAY).toISOString() }
@@ -79,6 +80,8 @@ export function restoreNote(wb: Workbench, id: string): { path: string } {
   const dir = path.join(trashRoot(wb), id)
   if (!fs.existsSync(dir)) throw new WorkbenchError(404, t('지운 노트 목록에 없습니다', 'Not in the list of deleted notes'))
   const item = listTrash(wb).find((t) => t.id === id)
+  // 규칙과 운영 문서(명세 158)는 노트 폴더가 아니라 파일이다
+  if (item && /^workbench\/(operations|rules)\//.test(item.from)) return restoreFiles(wb.repo, wb.root, id)
   const repo = wb.repo
   const fallback = path.join(wb.root, NOTE_DIRS.note, id.replace(/-\d{8}T\d{6}(-\d+)?$/, ''))
   let target = item?.from ? path.join(repo, item.from) : fallback
@@ -137,7 +140,10 @@ export function restoreFiles(repo: string, records: string, id: string): { path:
   for (const f of fs.readdirSync(dir)) {
     if (f === INFO) continue
     // 본문과 같은 이름으로 시작하는 파일(옛 메모 <id>.memo.md)은 이름을 같이 바꾼다
-    const to = f.startsWith(stem) ? `${base}${f.slice(stem.length)}` : f
+    const want = f.startsWith(stem) ? `${base}${f.slice(stem.length)}` : f, e = path.extname(want)
+    // 폴더째 지운 글(명세 158)은 이름이 저마다 다르다: 그새 생긴 파일을 덮지 않는다
+    let to = want
+    for (let n = 2; fs.existsSync(path.join(folder, to)); n++) to = `${path.basename(want, e)}-${n}${e}`
     fs.renameSync(path.join(dir, f), path.join(folder, to))
   }
   fs.rmSync(dir, { recursive: true, force: true })

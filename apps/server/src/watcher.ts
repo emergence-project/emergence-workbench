@@ -76,6 +76,9 @@ export function classify(root: string, file: string): Target | null {
   if (rel.length === 1 && a === 'research.yaml') return { type: 'research' }
   // 프로젝트 규칙·결정 (10/13): 검토 대기 수에 들어가므로 작업 탭이 다시 읽는다
   if (rel.length === 2 && (a === 'rules' || a === 'decisions') && b!.endsWith('.md')) return { type: 'sources' }
+  if (rel.length === 3 && a === 'rules' && rel[2]!.endsWith('.md')) return { type: 'sources' }
+  // 운영 문서 (명세 158): 연 글은 노트와 같은 알림으로 다시 읽는다
+  if (a === 'operations' && (rel.length === 2 || rel.length === 3) && rel[rel.length - 1]!.endsWith('.md')) return { type: 'note', file: ['workbench', ...rel].join('/') }
   // 주제 폴더(10/13): topic.yaml은 주제 목록이 바뀐 것(research.yaml과 같은 알림), 그 안의 노트 폴더는 노트
   if (rel.length === 3 && a === 'topics' && rel[2] === 'topic.yaml') return { type: 'research' }
   if (a === 'topics' && rel.length >= 4 && /\.(md|tex|ya?ml)$/.test(rel[rel.length - 1]!)) return { type: 'note', file: ['workbench', ...rel].join('/') }
