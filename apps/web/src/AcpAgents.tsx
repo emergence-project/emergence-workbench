@@ -84,7 +84,7 @@ export function AcpAgents({ onSaved }: { onSaved(message: string): void }) {
         <tfoot><tr><td colSpan={4}>
           <span className="ag-foot">
             <Button data-ui="에이전트 추가" onClick={() => setAdding(true)}>{t('＋ 에이전트 추가', '＋ Add agent')}</Button>
-            <span className="muted">{t(`앱이 아는 ACP CLI를 ${HERE.ko}에서 찾아 더합니다 (예: agy)`, `Adds an ACP CLI the app knows from ${HERE.en} (e.g. agy)`)}</span>
+            <span className="muted">{t(`앱이 아는 ACP CLI를 ${HERE.ko}에서 찾아 더합니다 (예: OpenCode)`, `Adds an ACP CLI the app knows from ${HERE.en} (e.g. OpenCode)`)}</span>
           </span>
           {err && <span className="error-text"> {err}</span>}
         </td></tr></tfoot>
@@ -105,7 +105,7 @@ function AddAcpDialog({ onClose, onAdded }: { onClose(): void; onAdded(id: strin
     <Dialog title={t('에이전트 추가', 'Add agent')} onClose={onClose} footer={<Button onClick={onClose}>{t('닫기', 'Close')}</Button>}>
       <p className="set-desc">{t(`앱이 아는 ACP CLI 가운데 ${HERE.ko}에 깔린 것입니다. 누르면 더하고 연결을 확인합니다.`, `ACP CLIs the app knows that are installed on ${HERE.en}. Click one to add it and check the connection.`)}</p>
       {q.isLoading ? <p className="muted">{t('찾는 중…', 'Looking…')}</p>
-        : found.length === 0 ? <p className="muted" data-ui="찾은 에이전트 없음">{t(`${HERE.ko}에서 더할 에이전트를 찾지 못했습니다. 지금 앱이 아는 것은 Antigravity(agy)입니다.`, `No agent to add was found on ${HERE.en}. The app currently knows Antigravity (agy).`)}</p>
+        : found.length === 0 ? <p className="muted" data-ui="찾은 에이전트 없음">{t(`${HERE.ko}에서 더할 에이전트를 찾지 못했습니다. 지금 앱이 아는 것은 Antigravity(agy) · OpenCode(opencode) · Grok(grok, 맥 · 리눅스)입니다.`, `No agent to add was found on ${HERE.en}. The app currently knows Antigravity (agy), OpenCode (opencode) and Grok (grok, on Mac and Linux).`)}</p>
         : found.map((f) => (
           <p key={f.name} className="notes ag-hint ag-found" data-ui="이 컴퓨터에서 찾음" data-ui-item={f.name}>
             <AgentLogo agent={`x-${f.name}`} /><b>{f.name}</b><code>{[f.command, ...f.args].join(' ')}</code>
