@@ -16,6 +16,7 @@ import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { useUpdateHolding } from './AppUpdate'
 import { openRight, toggleRight } from './rightSide'
 import { useTerminalAvailable } from './TerminalPane'
+import { ChatFeedback, useChatFeedback } from './FeedbackLinks'
 import { ChatLinksBody, useChatLinks } from './RelatedLinks'
 import { ChatRecords, useChatRecords } from './ChatRecords'
 import { ChatBasic, ChatUsage, ChatViewRail, usePaneTab } from './AgentChatInfo'
@@ -301,7 +302,7 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   const [permOpen, setPermOpen] = useState(() => store.get<boolean>(PERM_OPEN_KEY, false))
   const setPerm = (v: boolean) => { setPermOpen(v); store.set(PERM_OPEN_KEY, v) }
   const chat = useChat(id).data
-  const links = useChatLinks(chat, tab === 'links'), records = useChatRecords(tab === 'records' ? chat : undefined)
+  const links = useChatLinks(chat, tab === 'links'), feedback = useChatFeedback(chat, tab === 'links'), records = useChatRecords(tab === 'records' ? chat : undefined)
   const reviewers = useReviewers()
   const work = useQuery({ queryKey: qk.agentWork, queryFn: () => agentChatsApi.work() }).data
   if (!chat) return null
@@ -315,8 +316,8 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   const canReview = isClaude(chat.agent) && !chat.machine && reviewers.length > 0
   return (
     <WorkAside>
-      <SideName name={<>{PANE_NAME[tab]}{(links ?? records) && <span className="rs-name-n">{(links ?? records)!.count}</span>}</>} />
-      {tab === 'links' ? links && <ChatLinksBody chat={chat} links={links} /> : tab === 'records' ? records && <ChatRecords chat={chat} found={records} /> : tab === 'log' ? <VerdictLog />
+      <SideName name={<>{PANE_NAME[tab]}{(links ?? feedback ?? records) && <span className="rs-name-n">{(links ?? feedback ?? records)!.count}</span>}</>} />
+      {tab === 'links' ? feedback ? <ChatFeedback chat={chat} links={feedback} /> : links && <ChatLinksBody chat={chat} links={links} /> : tab === 'records' ? records && <ChatRecords chat={chat} found={records} /> : tab === 'log' ? <VerdictLog />
         : tab === 'work' ? <WorkTab chat={chat} onSaved={onSaved} />
           : tab === 'changes' ? (central ? <KidChanges chat={chat} /> : <>
             {hasEdits && !chat.machine && <Changes key={chat.id} chat={chat} onSaved={onSaved} />}

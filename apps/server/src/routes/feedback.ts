@@ -297,6 +297,11 @@ export function registerFeedback(app: FastifyInstance, ctx: RouteContext): void 
     if (!ctx.agentChats) throw new WorkbenchError(404, t('에이전트 대화가 없습니다', 'There are no agent conversations'))
     return ctx.agentChats.feedbackWait(parseBody(C.FeedbackWaitBody, req.query).key)
   })
+  /** 피드백 하나의 관련 대화(key)나 대화 하나의 관련 피드백(chat) (명세 155) */
+  app.get('/api/feedback/links', replies(C.FeedbackLinks), async (req): Promise<C.FeedbackLinks> => {
+    const q = parseBody(C.FeedbackLinksQuery, req.query)
+    return ctx.agentChats?.linksOf(q) ?? { links: [] }
+  })
   /** 「합치기 요청」: 그 PR을 만든 대화에 정해진 글을 보낸다. 사용자가 화면에서만 (다른 대화에 일을 시키는 일이라 에이전트 도구로는 받지 않는다) */
   app.post('/api/feedback/wait/request', replies(C.FeedbackWait), async (req): Promise<C.FeedbackWait> => {
     if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('합치기 요청은 사용자가 피드백 화면에서만 보냅니다', 'Only the user hands this over, on the feedback screen'))

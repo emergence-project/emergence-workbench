@@ -8,7 +8,8 @@ import { feedbackSummary, feedbackWhen } from './feedbackFormat'
 import { FeedbackMore, InstantToggle, IssueButton } from './FeedbackSend'
 import { railCount } from './feedbackBuckets'
 import { filterFeedback, firstPick, hiddenAgentTurn, inTurn, oneTurn, shownPicks, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
-import { confirmOnly, PASSED_TIP, ROW_STATES, rowState, waitName, type ChatNow, type RowState } from './feedbackRowState'
+import { ROW_STATES, rowState } from './feedbackRowState'
+import { StateCell, useChatNow } from './FeedbackState'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { countBadge } from './format'
 import { plural, t } from './i18n'
@@ -38,18 +39,6 @@ export { FeedbackText } from './FeedbackReport'
  */
 const TURN_NAME: Record<TurnPick, string> = { all: t('모두', 'All'), mine: t('내 차례', 'Your turn'), agent: t('에이전트 차례', 'Agent\'s turn'), wait: t('기다림', 'Waiting'), done: t('끝남', 'Done') }
 const keyOf = (e: FeedbackItem) => `${e.source ?? ''} ${e.date} ${e.time} ${e.target} ${e.n}`
-
-/** 맡은 대화의 지금 (만드는 중 · PR): 대화 목록 하나로 모든 줄을 센다 */
-function useChatNow(): (e: FeedbackItem) => ChatNow | undefined {
-  const list = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list() })
-  return useMemo(() => {
-    const chats = list.data?.app ? list.data.chats : []
-    return (e: FeedbackItem) => {
-      const c = chats.find((x) => x.feedback === e.key || !!x.bundle?.includes(e.key))
-      return c && { running: isLive(c.state), ...(c.pr && { pr: c.pr.number }) }
-    }
-  }, [list.data])
-}
 
 /** proposals = 에이전트 제안 갈래로 연다 (#/feedback/proposals, 빈 글이 아니면 그 보고를 펼친다) */
 export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?: string } = {}) {
@@ -161,22 +150,11 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
   )
 }
 
-const STATE_NAME: Record<RowState['state'], string> = {
-  '진행 승인': t('진행 승인', 'Approve to build'), '일부 반영': t('일부 반영', 'Partly done'), '반영 확인': t('반영 확인', 'Check result'), '답 확인': t('답 확인', 'Check answer'), '답 필요': t('답 필요', 'Needs your answer'),
-  '만드는 중': t('만드는 중', 'Building'), '에이전트 차례': t('에이전트 차례', 'Agent\'s turn'), 기다림: t('기다림', 'Waiting'), 끝남: t('끝남', 'Done'),
-}
 /** fold = 표가 좁을 때 접는 열 (feedback.css). 줄의 td와 colgroup에도 같은 클래스를 적는다 */
 const COLS: { col: SortCol | null; name: string; fold?: string }[] = [
   { col: 'when', name: t('시각', 'Time') }, { col: 'who', name: t('남긴 이', 'By'), fold: 'fbp-fold-narrow' }, { col: 'state', name: t('상태', 'Status') },
   { col: 'type', name: t('유형', 'Type'), fold: 'fbp-fold-narrow' }, { col: null, name: t('피드백', 'Feedback') }, { col: 'spot', name: t('부위', 'Part'), fold: 'fbp-fold-mid' },
 ]
-
-/** 상태 칸: 사용자 차례는 주황 점 + 이름, 에이전트 차례는 점 없이 흐리게, 뒤에 흐린 #PR */
-function StateCell({ row }: { row: RowState }) {
-  return <span className={`fbp-st${row.mine ? ' mine' : row.state === '끝남' ? ' done' : ' agent'}`} title={row.stopped ? t('중단함', 'Stopped') : row.waits ? t(`PR #${row.waits}이 합쳐지면 자동으로 이어집니다`, `Carries on by itself once PR #${row.waits} is merged`) : undefined}>
-    {row.mine && <span className={confirmOnly(row) ? 'turn-dot pale' : 'turn-dot'} role="img" aria-label={t('내 차례', 'Your turn')} />}{row.stopped ? t('중단', 'Stopped') : row.waits ? waitName(row.waits) : STATE_NAME[row.state]}{row.extra && <span className="fbp-st-x" title={row.state === '일부 반영' ? PASSED_TIP : undefined}>{row.extra}</span>}
-  </span>
-}
 
 /**
  * 표 한 장 (12/2 시안 2절): 시각 · 남긴 이 · 상태 · 유형 · 피드백 · 부위 · ›. 정렬하지 않았으면 차례 순서(내 차례 → 에이전트 차례 → 기다림 → 끝남), 머리를 누르면 그 열로.
