@@ -61,12 +61,15 @@ export function fieldNames(md: string): string[] {
   return (part.split('\n').find((l) => / · .+ · /.test(l) && !l.startsWith('- ')) ?? '').split(' · ').map((s) => s.trim()).filter(Boolean)
 }
 
+/** 모든 양식에 통하는 규칙(첫 「##」 앞)이 끝나는 자리. 대화는 이 규칙과 늘 받는 양식만 처음부터 받는다 */
+export const formsRulesEnd = (md: string): number => { const at = md.search(/^## /m); return at < 0 ? md.length : at }
+
 /** 대화가 늘 받는 글: 머리의 규칙 · 늘 받는 양식 · 나머지를 읽는 길. 양식이 없는 글이면 빈 글 */
 export function formsForChat(md: string): string {
   const forms = readForms(md)
   const always = forms.filter((f) => isAlwaysForm(f.name))
   if (!always.length) return ''
-  const head = md.split(/^## /m)[0]!.trim()
+  const head = md.slice(0, formsRulesEnd(md)).trim()
   const rest = forms.filter((f) => !always.includes(f)).map((f) => f.name)
   return [head, ...always.map((f) => `## ${f.name}\n\n${f.text}`),
     ...(rest.length ? [`나머지 양식(${rest.join(' · ')})은 그 글을 쓸 때 읽는다: 이 앱의 저장소에서는 \`${FORMS_DIR}\`, 그 밖에는 MCP \`rules\`의 part \`forms\`.`] : [])].join('\n\n')
