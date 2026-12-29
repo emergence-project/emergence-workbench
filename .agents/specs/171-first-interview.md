@@ -93,7 +93,9 @@ summary: "새 프로젝트와 빈 라이브러리의 주 대화가 먼저 짧게
 - C4. 앱이 영어면 주 대화의 첫 지시가 영어로 답하라고 한다. (시험)
   - 근거: 2026-12-29 PR #2213. `agentMainChat.test.ts`의 「첫 지시는 앱의 언어로 답하라고 한다」.
 - C5. 빈 라이브러리의 주 대화는 인터뷰로, 비어 있지 않은 라이브러리의 주 대화는 기본 점검으로 시작한다. (시험)
+  - 근거: 2026-12-29 PR #2233. `libraryGuides.test.ts`의 「빈 라이브러리는 인터뷰로 시작한다 …」와 「…가 있으면 기본 점검으로 시작한다」.
 - C6. 분류 카드를 승인하면 `subjects.yaml`이 생기고 화면에서 분류를 더할 수 있다. 읽히지 않는 분류와 이미 있는 파일에는 카드가 열리지 않는다. (시험)
+  - 근거: 2026-12-29 PR #2233. `libraryGuides.test.ts`의 「분류 카드를 승인하면 …」.
 - C7. 틀 파일이 있으면 새 노트가 그 글로 시작하고, 없으면 지금과 같다. (시험)
   - 근거: 2026-12-29 PR #2232. `agentNewConcept.test.ts`의 「라이브러리에 제 틀이 있으면 …」, `conceptParts.test.ts`의 「라이브러리의 제 틀에 적힌 안내 글은 …」, `conceptCommands.test.ts`의 명령 시험.
 - C8. 화면과 에이전트의 검토 지시에 물리나 수학만 가리키는 말이 없다. `SAFETY_APP`은 뺀다. (시험)
@@ -172,6 +174,8 @@ summary: "새 프로젝트와 빈 라이브러리의 주 대화가 먼저 짧게
 
 - PR 1을 만들며 더 정한 것이다. 폰이거나 폴더 고르기 창을 띄우지 못하는 컴퓨터에서는 폴더의 경로를 적는다. 고른 폴더에 `workbench/`가 있으면 거기 적힌 제목을 쓰고, 제목 칸은 읽기만 한다. 중앙의 프로젝트 제안 카드가 연 창은 버튼이 「만들기」 하나다. 만들면 중앙이 연 주 대화가 이어받기 때문이다.
 - PR 1은 「건드릴 영역」에 적지 않은 파일도 고친다: `apps/server/src/projectBare.ts`(새 파일) · `agentChatsStored.ts` · `clone.ts` · `registry.ts` · `routes/agentChats.ts` · `routes/researches.ts`, `packages/core/src/contract/agentChats.ts` · `register.ts`, `apps/web/src/projectMain.ts` · `AgentProjectCard.tsx` · `AgentChatParts.tsx` · `tutorialGuide.tsx` · `api/agentChats.ts` · `styles/register.css`, 소개의 절 넷과 `scripts/shots/`의 검사 셋이다. 고위험 파일과 잠긴 글은 없다.
+- PR 2를 만들며 더 정한 것이다. 라이브러리에 `README.md`가 없으면 개념노트 규칙 카드가 앱의 기본 규칙에 그 글을 더해 만든다. 카드는 `## concepts/` 절 밖과 제목 줄을 고치지 못한다. 분류의 「수정」에서 줄 수가 달라지면 승인을 누를 수 없다.
+- PR 2는 「건드릴 영역」에 적지 않은 파일도 고친다: `apps/server/src/libraryGuides.ts`(새 파일) · `agentRules.ts` · `chatWaiting.ts` · `routes/agentChats.ts` · `routes/agentGuideCard.ts`, `packages/core/src/library-guides.ts`(새 파일), `docs/about/agents/conversation-list.md` · `docs/about/knowledge/subjects.md`.
 - PR 3도 적지 않은 파일을 고친다: `apps/server/src/conceptTemplate.ts`(새 파일) · `agentSuggest.ts` · `agentSuggestParts.ts` · `routes/concepts.ts`, `packages/core/src/contract/concepts.ts`, `apps/web/src/api/concepts.ts`, 소개 `docs/about/knowledge/organizing-rules.md`다.
 - 틀에 안내 글을 길게(40자 넘게) 적으면 채우지 않은 새 노트가 「미완성」의 「제목 · 틀뿐」으로 잡히지 않는다. PR 2의 인터뷰가 안내 글을 짧게 제안하게 한다.
 
