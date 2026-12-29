@@ -14,6 +14,16 @@ const THREAD_VARS = ['OMP_NUM_THREADS', 'VECLIB_MAXIMUM_THREADS']
 /** 이 앱의 시험(vitest)이 읽는 몫 (12/26, scripts/test-workers.ts). vitest는 위의 두 값을 따르지 않는다 */
 const TEST_VAR = 'RW_TEST_SHARE'
 
+/**
+ * 앱 고치기 대화의 에이전트를 낮은 CPU 순위로 돌린다 (12/29 사용자 결정). 그 에이전트가 띄우는 검사 · 시험 · 빌드도 같은 순위를 이어받는다.
+ * CPU가 모자랄 때만 앱 · 연구 대화의 계산 · 다른 프로그램이 먼저 쓰고, 한가하면 속도는 그대로다. 띄운 바로 뒤에 불러야 한다: 리눅스는 이미 뜬 스레드의 순위를 함께 바꾸지 않는다.
+ * 바꾸지 못하면(이미 끝남) 원래 순위로 돈다
+ */
+export function yieldCpu(pid: number | undefined): void {
+  if (pid === undefined) return
+  try { os.setPriority(pid, os.constants.priority.PRIORITY_BELOW_NORMAL) } catch { /* 원래 순위로 돈다 */ }
+}
+
 /** picked = 사용자가 고른 동시 실행 수 (이 컴퓨터의 상한까지). 없으면 「자동」 */
 export function threadEnv(picked: number | undefined, cpus = os.availableParallelism(), own: NodeJS.ProcessEnv = process.env): Record<string, string> {
   const share = String(Math.max(1, picked ? Math.floor(cpus / picked) : Math.min(CHAT_CPUS, Math.floor(cpus / CHAT_MIN))))

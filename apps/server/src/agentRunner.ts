@@ -40,6 +40,7 @@ import { noteClaudeSpend } from './agentSpend.js'
 import { apiLimitNotice } from './agentApiLimit.js'
 import { isLoginExpired, loginNotice, loginWorks } from './claudeLogin.js'
 import { JobTracker } from './agentJobs.js'
+import { yieldCpu } from './threadShare.js'
 import { breakdownOf, contextUsageOf } from './agentContextUsage.js'
 import type { ContextBreakdown } from '@rw/core/contract/agentChats'
 
@@ -340,6 +341,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         abortController,
         env: envFor({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...agentGitEnv('count'), ...(sandbox && leanDir && cacheEnv(leanDir)) }, { ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }), ...(wall?.temp && { CLAUDE_CODE_TMPDIR: wall.temp }) }),
         ...executable(),
+        // SDK의 타입에 없는 옵션이다(0.3.291). 공개된 spawnClaudeCodeProcess로 직접 띄우면 SDK가 오류에 붙이는 stderr 끝을 잃는다. SDK가 이것을 빼면 agentPriority.test.ts가 떨어진다
+        ...(input.appChat && { onProcessSpawned: yieldCpu }),
       },
     })
     // 생각은 요약으로 받는다 (모델마다 기본이 '보이지 않음'일 수 있다). 못 바꾸면 그대로 둔다
