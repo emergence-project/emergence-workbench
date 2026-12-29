@@ -5,7 +5,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PathSyncError, pendingPaths, publishPaths } from './pathsync.js'
 import { buildApp } from './app.js'
-import { autoPull, syncNow } from './gitsync.js'
+import { autoPull, mergeDiverged, syncNow } from './gitsync.js'
 import { withRepoLock } from './repoLock.js'
 
 let tmp: string
@@ -478,6 +478,205 @@ describe('정한 경로만 GitHub에 올리기', () => {
     await expect(send()).rejects.toThrow(/뺀 글이 GitHub에 남아 있지만.*a\.md/)
     expect(g(remote, 'show', `main:${a}`)).toBe(`넣은 글\n${body}클라우드`)
     expect(fs.readFileSync(path.join(mac, a), 'utf8')).toBe(body)
+  })
+
+  it('다른 곳의 고침과 합쳐 올린 뒤 합치기 전 글이 다시 저장되면, GitHub의 고침을 지우지 않고 알리며 나머지는 올린다', async () => {
+    const { remote, mac, cloud } = setup('stale-mine')
+    const a = 'workbench/comments/a.md', c = 'workbench/comments/c.md', body = '1\n2\n3\n4\n5\n6\n'
+    const send = () => publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })
+    const up = () => g(remote, 'show', `main:${a}`)
+    write(mac, a, body); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
+    fs.appendFileSync(path.join(cloud, a), '클라우드\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    const old = `맨 위\n${body}`
+    write(mac, a, old)
+    expect(await send()).toMatchObject({ pushed: true, merged: [a] })
+    // 합치기 전 글 그대로, 그리고 거기에 새 줄을 더하거나 고친 글 (다른 곳의 고침과 맞닿은 끝자리도)
+    for (const text of [old, `${old}끝\n`, old.replace('6\n', '6 다르게\n'), old.replace('3\n', '3\n새 줄\n')]) {
+      write(mac, a, text); write(mac, c, text)
+      await expect(send()).rejects.toThrow(/다른 곳의 고침을 지울 수 있어.*a\.md.*나머지 1개 파일은 올렸습니다/)
+      expect(up()).toBe(`${old}클라우드`)
+      expect(g(remote, 'show', `main:${c}`)).toBe(text.trim())
+      expect(fs.readFileSync(path.join(mac, a), 'utf8')).toBe(text)
+      expect(await pendingPaths(mac, PATHS)).toEqual([a])
+    }
+    // 그 뒤 GitHub가 또 바뀌어도, 앞서 합친 고침을 빼고 합치지 않는다
+    g(cloud, 'pull', '-q'); write(cloud, a, fs.readFileSync(path.join(cloud, a), 'utf8').replace('6\n', '6 고침\n')); g(cloud, 'commit', '-qam', 'cloud 2'); g(cloud, 'push', '-q')
+    await expect(send()).rejects.toThrow('다른 곳의 고침을 지울 수 있어')
+    expect(up()).toContain('클라우드')
+    // 앱의 「합치기」도 rebase를 권하지 않는다: 옛 글의 저장이 다시 얹혀 고침이 빠진다
+    await expect(mergeDiverged(mac)).rejects.toThrow('git pull --no-rebase')
+    // 안내대로 git pull --no-rebase로 합치면 고침과 새 줄이 모두 남고, 그 뒤 일부러 뺀 것은 올라간다
+    g(mac, 'pull', '-q', '--no-rebase', '--no-edit')
+    expect(await send()).toMatchObject({ pushed: true })
+    expect(up()).toBe(`${old.replace('3\n', '3\n새 줄\n').replace('6\n', '6 고침\n')}클라우드`)
+    write(mac, a, old)
+    expect(await send()).toMatchObject({ pushed: true })
+    expect(up()).toBe(old.trim())
+  })
+
+  it('합쳐 올린 글을 이어서 고치거나, 합쳐진 다른 곳의 줄을 고친 것은 멈추지 않고 올린다', async () => {
+    const { remote, mac, cloud } = setup('after-merge')
+    const a = 'workbench/comments/a.md', body = '1\n2\n3\n4\n5\n6\n'
+    const send = (text: string) => { write(mac, a, text); return publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true }) }
+    write(mac, a, body); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
+    fs.appendFileSync(path.join(cloud, a), '클라우드\n둘째 줄\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    await send(`맨 위\n${body}`)
+    // 고침, 다른 곳의 줄 고침, 되돌림(합친 판으로), 이 컴퓨터가 쓴 줄 빼기, 다른 곳의 줄을 앞줄과 함께 통째로 빼기
+    for (const text of [`맨 위\n${body}클라우드\n둘째 줄\n끝\n`, `맨 위\n${body}클라우드 고침\n둘째 줄\n끝\n`, `맨 위\n${body}클라우드\n둘째 줄\n`, `${body}클라우드\n둘째 줄\n`, '1\n2\n3\n4\n5\n']) {
+      expect(await send(text)).toMatchObject({ pushed: true, adopted: false })
+      expect(g(remote, 'show', `main:${a}`)).toBe(text.trim())
+    }
+  })
+
+  it('다른 곳이 고친 한 줄을 합친 뒤 다시 고친 것은 올리고, 흔한 줄만 바뀐 고침도 옛 글로 덮지 않는다', async () => {
+    const { remote, mac, cloud } = setup('one-line')
+    const a = 'workbench/comments/a.md'
+    const body = (first: string, state: string) => `## 1\n${first}\n- 상태: ${state}\n\n## 2\n둘\n- 상태: 끝냄\n\n## 3\n셋\n- 상태: 대기\n`
+    const send = (text: string) => { write(mac, a, text); return publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true }) }
+    const there = (text: string) => { g(cloud, 'pull', '-q'); write(cloud, a, text); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q') }
+    write(mac, a, body('질문', '대기')); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q')
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
+    there(body('질문 고침', '끝냄'))
+    const mine = (text: string) => `${text}\n## 4\n넷\n`
+    expect(await send(mine(body('질문', '대기')))).toMatchObject({ pushed: true, merged: [a] })
+    for (const text of [body('질문을 다시 씀', '끝냄'), body('질문을 다시 씀', '진행')].map(mine)) {
+      expect(await send(text)).toMatchObject({ pushed: true })
+      expect(g(remote, 'show', `main:${a}`)).toBe(text.trim())
+    }
+    // 다른 곳이 바꾼 상태가 파일에 이미 있는 줄이다
+    there(mine(body('질문을 다시 씀', '진행')).replace('셋\n- 상태: 대기', '셋\n- 상태: 끝냄'))
+    const old = mine(body('질문을 다시 씀', '진행'))
+    expect(await send(`${old}\n## 5\n다섯\n`)).toMatchObject({ pushed: true, merged: [a] })
+    await expect(send(`${old}\n## 5\n다섯\n\n## 6\n여섯\n`)).rejects.toThrow('다른 곳의 고침을 지울 수 있어')
+    expect(g(remote, 'show', `main:${a}`)).toContain('셋\n- 상태: 끝냄')
+    // 양쪽이 끝에 짧은 기록을 하나씩 더했다: 뼈대가 같아 줄 수로는 가릴 수 없다
+    const c = 'workbench/comments/c.md', rec = (n: number, first = '본문') => `## c-${n}\n\n- 상태: 대기\n\n${first} ${n}\n\n`
+    const sendC = (text: string) => { write(mac, c, text); return publishPaths(mac, [c], { ...opts, merge: true }) }
+    await sendC(rec(1) + rec(2) + rec(3))
+    g(cloud, 'pull', '-q'); fs.appendFileSync(path.join(cloud, c), rec(5)); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    expect(await sendC(rec(1, '고침') + rec(2) + rec(3))).toMatchObject({ pushed: true, merged: [c] })
+    await expect(sendC(rec(1, '고침') + rec(2) + rec(3) + rec(6))).rejects.toThrow('다른 곳의 고침을 지울 수 있어')
+    expect(g(remote, 'show', `main:${c}`)).toContain('본문 5')
+    // 다른 곳이 뺀 줄이 이 컴퓨터가 더한 기록에 또 있다
+    const b = 'workbench/comments/b.md', two = '## 1\n하나\n- 상태: 대기\n\n## 2\n둘\n- 상태: 끝냄\n', more = '\n## 3\n셋\n- 상태: 대기\n'
+    const sendB = (text: string) => { write(mac, b, text); return publishPaths(mac, [b], { ...opts, merge: true }) }
+    await sendB(two)
+    g(cloud, 'pull', '-q'); write(cloud, b, two.replace('대기', '끝냄')); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    expect(await sendB(two + more)).toMatchObject({ pushed: true, merged: [b] })
+    await expect(sendB(`${two + more}\n## 4\n넷\n- 상태: 대기\n`)).rejects.toThrow('다른 곳의 고침을 지울 수 있어')
+    expect(g(remote, 'show', `main:${b}`)).toContain('하나\n- 상태: 끝냄')
+  })
+
+  it('옛 글을 다시 저장하며 다른 곳의 고침에 든 흔한 줄을 다른 자리에 써도, 남은 고침으로 보지 않는다', async () => {
+    const { remote, mac, cloud } = setup('common-line')
+    const a = 'workbench/comments/a.md'
+    const old = (first: string) => `## 1\n${first}\n- 상태: 대기\n\n## 2\n둘\n- 상태: 대기\n`
+    const send = (text: string) => { write(mac, a, text); return publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true }) }
+    write(mac, a, old('하나')); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
+    const theirs = old('하나').replace('둘\n- 상태: 대기\n', '둘\n- 상태: 끝냄\n### 답\n그래서\n')
+    write(cloud, a, theirs); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    expect(await send(old('하나 고침'))).toMatchObject({ pushed: true, merged: [a] })
+    // 첫 기록의 상태를 바꾸거나, 같은 상태의 새 기록을 끝에 더한다
+    for (const text of [old('하나 고침').replace('대기', '끝냄'), `${old('하나 고침')}\n## 3\n셋\n- 상태: 끝냄\n`]) {
+      await expect(send(text)).rejects.toThrow('다른 곳의 고침을 지울 수 있어')
+      expect(g(remote, 'show', `main:${a}`)).toBe(theirs.replace('하나', '하나 고침').trim())
+    }
+  })
+
+  it('같은 사람의 다른 컴퓨터가 앞의 판으로 되돌린 것을 이 컴퓨터가 올린 것으로 보지 않는다', async () => {
+    const { remote, mac, cloud } = setup('same-person')
+    const a = 'workbench/comments/a.md', one = '1\n2\n3\n4\n5\n6\n7\n'
+    const send = (text: string) => { write(mac, a, text); return publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true }) }
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
+    await send(one); await send(`${one}뺄 글\n`)
+    g(cloud, 'pull', '-q'); write(cloud, a, one); g(cloud, 'commit', '-qam', opts.message); g(cloud, 'push', '-q') // 글 · 작성자 · 제목이 첫 판과 같다
+    expect(await send(`${one.replace('2', '2 고침')}뺄 글\n`)).toMatchObject({ pushed: true, merged: [a] })
+    expect(g(remote, 'show', `main:${a}`)).toBe(one.replace('2', '2 고침').trim())
+  })
+
+  it('다른 곳이 제 고침을 스스로 빼거나 이 컴퓨터가 올린 파일을 지웠으면, 이 컴퓨터가 이어 고쳐도 되살리지 않는다', async () => {
+    const { remote, mac, cloud } = setup('withdrawn')
+    const a = 'workbench/comments/a.md', n = 'workbench/comments/n.md', body = '1\n2\n3\n4\n5\n6\n'
+    const send = (file: string, text: string) => { write(mac, file, text); return publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true }) }
+    const there = (edit: () => void) => { g(cloud, 'pull', '-q'); edit(); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q') }
+    write(mac, a, body); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q')
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
+    there(() => fs.appendFileSync(path.join(cloud, a), '클라우드\n'))
+    await send(a, `맨 위\n${body}`)
+    there(() => write(cloud, a, `맨 위\n${body}`)) // GitHub의 글이 이 컴퓨터의 합치기 전 판과 같아진다
+    expect(await send(a, `맨 위\n${body.replace('2\n', '2\n새 줄\n')}클라우드\n`)).toMatchObject({ pushed: true, merged: [a] })
+    expect(g(remote, 'show', `main:${a}`)).toBe(`맨 위\n${body.replace('2\n', '2\n새 줄\n')}`.trim())
+    // 제 글을 되돌리는 것은 막지 않는다: 다른 곳의 고침은 이미 GitHub에 없다
+    expect(await send(a, `맨 위\n${body}`)).toMatchObject({ pushed: true })
+    await send(n, 'n\n')
+    there(() => fs.rmSync(path.join(cloud, n)))
+    await expect(send(n, 'n\n더함\n')).rejects.toThrow('다른 곳의 고침을 지울 수 있어')
+    expect(() => g(remote, 'show', `main:${n}`)).toThrow()
+  })
+
+  it('다른 곳이 따로 쓴 같은 글이나 다른 곳이 지운 파일은, 이 컴퓨터의 옛 판과 같아도 아는 글로 보지 않는다', async () => {
+    const { remote, mac, cloud } = setup('same-text')
+    const a = 'workbench/comments/a.md', d = 'workbench/comments/d.md'
+    const send = () => publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })
+    write(mac, a, '1\n2\n3\n'); write(mac, d, 'd\n'); g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'long'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
+    // 다른 곳: a.md를 고치고 d.md를 지웠다. 이 컴퓨터: 같은 것을 했다가 a.md를 더 고치고 d.md를 다시 만들었다
+    write(cloud, a, '1\n2 고침\n3\n'); fs.rmSync(path.join(cloud, d)); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    write(mac, a, '1\n2 고침\n3\n'); fs.rmSync(path.join(mac, d)); g(mac, 'commit', '-qam', 'same')
+    write(mac, a, '1\n2 또 고침\n3\n'); write(mac, d, 'd 새로\n')
+    await expect(send()).rejects.toThrow('다른 곳의 고침을 지울 수 있어')
+    expect(g(remote, 'show', `main:${a}`)).toBe('1\n2 고침\n3')
+    expect(() => g(remote, 'show', `main:${d}`)).toThrow()
+  })
+
+  it.runIf(process.platform !== 'win32')('합친 뒤 올리지 못했으면, 다시 올릴 때 더 합칠 것이 없어도 올린다', async () => {
+    const { remote, mac, cloud } = setup('retry')
+    const a = 'workbench/comments/a.md', body = '1\n2\n3\n4\n5\n6\n'
+    const send = () => publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })
+    write(mac, a, body); g(mac, 'commit', '-qam', 'long'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
+    fs.appendFileSync(path.join(cloud, a), '클라우드\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    const hook = path.join(remote, 'hooks/pre-receive')
+    fs.mkdirSync(path.dirname(hook), { recursive: true }); fs.writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    write(mac, a, `맨 위\n${body}`)
+    await expect(send()).rejects.toThrow('GitHub에 올리지 못했습니다')
+    fs.rmSync(hook)
+    expect(await send()).toMatchObject({ pushed: true })
+    expect(g(remote, 'show', `main:${a}`)).toBe(`맨 위\n${body}클라우드`)
+  })
+
+  it.runIf(process.platform !== 'win32')('다시 올릴 때 더 합칠 것이 없는 파일은, git이 꺼낼 때 바꾸는 파일이어도 이 컴퓨터의 바이트를 그대로 둔다', async () => {
+    const { remote, mac, cloud } = setup('retry-converted')
+    const a = 'workbench/comments/x.txt', euc = (text: string) => Buffer.concat([...text].map((c) => (c === '가' ? Buffer.from([0xb0, 0xa1]) : Buffer.from(c))))
+    const put = (dir: string, text: string) => fs.writeFileSync(path.join(dir, a), euc(text))
+    const send = () => publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })
+    write(mac, '.gitattributes', 'x.txt working-tree-encoding=EUC-KR\n')
+    put(mac, '1\n가\n3\n'); g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'file'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
+    put(cloud, '1\n가\n3 cloud\n'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    const hook = path.join(remote, 'hooks/pre-receive')
+    fs.mkdirSync(path.dirname(hook), { recursive: true }); fs.writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 })
+    put(mac, '1 mac\n가\n3\n')
+    await expect(send()).rejects.toThrow('GitHub에 올리지 못했습니다')
+    fs.rmSync(hook)
+    const before = fs.readFileSync(path.join(mac, a)), r = await send()
+    expect(r).toMatchObject({ pushed: true }); expect(r.merged).toBeUndefined()
+    expect(before.equals(euc('1 mac\n가\n3 cloud\n'))).toBe(true)
+    expect(fs.readFileSync(path.join(mac, a)).equals(before)).toBe(true)
+    expect(g(remote, 'show', `main:${a}`)).toBe('1 mac\n가\n3 cloud')
+  })
+
+  it('올린 기록이 없거나 올린 뒤 커밋을 다시 썼어도, 이 컴퓨터가 올린 것이 분명하면 이어서 고친 것을 올린다', async () => {
+    const { remote, mac } = setup('no-log-added')
+    const a = 'workbench/comments/a.md'
+    const send = (text: string) => { write(mac, a, text); return publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true }) }
+    write(mac, 'manuscript.tex', 'draft\n'); g(mac, 'commit', '-qam', 'outside')
+    await send('# a\n하나\n'); fs.rmSync(path.join(mac, '.git/rw-pushed'))
+    expect(await send('# a\n하나 고침\n둘\n')).toMatchObject({ pushed: true })
+    expect(g(remote, 'show', `main:${a}`)).toBe('# a\n하나 고침\n둘')
+    g(mac, 'rebase', '-q', '--force-rebase', g(mac, 'merge-base', 'HEAD', 'origin/main'))
+    expect(await send('# a\n하나 또 고침\n')).toMatchObject({ pushed: true })
+    expect(g(remote, 'show', `main:${a}`)).toBe('# a\n하나 또 고침')
   })
 
   it('되돌린 파일을 합치지 못하면 그 파일만 빼고 나머지를 올리며, 뺀 파일을 알린다. 고친 파일이 겹치면 아무것도 올리지 않는다', async () => {
