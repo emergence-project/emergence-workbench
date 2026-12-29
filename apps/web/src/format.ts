@@ -95,3 +95,8 @@ export function autoProjectColor(id: string, list: { id: string; color?: Project
   assigned = saved
   return c
 }
+/** 새 프로젝트의 자동 색: 지금 화면에 보이는 색 중 쓰지 않은 첫 색. 다 쓰였으면 첫 색 */
+export function newProjectColor(list: { id: string; color?: ProjectColor }[]): ProjectColor {
+  const used = new Set(list.map((r) => projectColor(r.id, r.color)))
+  return ORDER.find((c) => !used.has(PROJECT_COLOR_HEX[c])) ?? ORDER[0]!
+}

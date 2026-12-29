@@ -72,7 +72,7 @@ export interface AppConfig {
   envFolders?: EnvFolders
   /** 환경마다 정한 네트워크 (명세 138, envNet.ts). 없으면 「모든 사이트」 */
   envNets?: EnvNets
-  /** LaTeX 서식 모음 (article·PRL·beamer …). 서식마다 문서 종류 줄, 공통 줄, 패키지 */
+  /** PDF 서식 모음 (article·PRL·beamer …). 서식마다 문서 종류 줄, 공통 줄, 패키지 */
   latexTemplates: LatexTemplate[]
   /** 내보낼 때 쓰는 서식의 id */
   latexDefault: string

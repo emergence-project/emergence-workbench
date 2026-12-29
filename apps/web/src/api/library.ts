@@ -22,7 +22,7 @@ export const libraryCalls = {
   saveLibraryDoc: (file: string, text: string, baseHash: string) => req(`/api/library/docs/${enc(file)}`, send('PUT', { text, baseHash })).then((r) => json<LibraryNoteSaved>(r)),
   createConcept: (input: Omit<NewConceptBody, 'format'>) => req('/api/library/concepts', send('POST', input)).then((r) => json<ConceptCreated>(r)),
   /** 라이브러리 노트를 PDF로 (서버 앱 설정 폴더에서 빌드) */
-  /** template: 설정의 LaTeX 서식 id. 비우면 예전처럼 article */
+  /** template: 설정의 PDF 서식 id. 비우면 예전처럼 article */
   compileLibraryNote: (kind: LibraryKind, id: string, template = '') => req(`/api/library/notes/${kind}/${enc(id)}/compile`, send('POST', { template })).then((r) => json<LibraryCompiled>(r)),
   libraryPdfUrl: (kind: LibraryKind, id: string, version: number) => `/api/library/notes/${kind}/${enc(id)}/pdf?v=${version}`,
   /** 프로젝트 전체를 개념노트에 잇거나 끊는다 (research.yaml의 concepts:) */

@@ -1,4 +1,4 @@
-/** 앱 설정 파일(config.yaml)을 읽고 쓰는 것과 프로젝트가 아닌 설정 (registry.ts에서 나눔): 라이브러리 · 폴더 · 화면 · 에이전트 · 동기화 · 기능 · LaTeX 서식 · 저자 · 사람. 프로젝트 등록과 목록은 registry.ts에 있다 */
+/** 앱 설정 파일(config.yaml)을 읽고 쓰는 것과 프로젝트가 아닌 설정 (registry.ts에서 나눔): 라이브러리 · 폴더 · 화면 · 에이전트 · 동기화 · 기능 · PDF 서식 · 저자 · 사람. 프로젝트 등록과 목록은 registry.ts에 있다 */
 import fs from 'node:fs'
 import path from 'node:path'
 import { noteSettings } from './appActivity.js'
@@ -226,7 +226,7 @@ export abstract class RegistrySettings {
 
   template(id: string): LatexTemplate {
     const t = this.config.latexTemplates.find((x) => x.id === id)
-    if (!t) throw new WorkbenchError(404, tl(`없는 LaTeX 서식: ${id}`, `No such LaTeX template: ${id}`))
+    if (!t) throw new WorkbenchError(404, tl(`없는 PDF 서식: ${id}`, `No such PDF template: ${id}`))
     return t
   }
 

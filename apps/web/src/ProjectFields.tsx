@@ -7,6 +7,7 @@ import { plural, t } from './i18n'
 import { IconButton } from './parts/Button'
 import { PickChip } from './parts/PickChip'
 import { Popover } from './parts/Popover'
+import { Tag } from './parts/Tag'
 
 /** 다른 프로젝트가 많이 쓴 분야 (분야 더하기 칸의 첫 제안) */
 export function usedFields(all: Pick<ResearchListItem, 'fields'>[]): Map<string, number> {
@@ -72,10 +73,10 @@ export function ProjectFields({ fields, all, disabled, onChange }: { fields: str
   }, [fields, disabled])
 
   const tag = (f: string, hidden = false) => (
-    <span key={f} className="tag label tag-x" title={f} hidden={hidden} data-ui-item={f}>
+    <Tag label key={f} className="tag-x" title={f} hidden={hidden} data-ui-item={f}>
       <span className="pjf-tag">{f}</span>
       {!disabled && <IconButton type="button" aria-label={t(`${f} 제거`, `Remove ${f}`)} title={t('제거', 'Remove')} onClick={() => remove(f)}>×</IconButton>}
-    </span>
+    </Tag>
   )
   return (
     <div className="pjf-line" ref={line} data-ui="분야 이름표">

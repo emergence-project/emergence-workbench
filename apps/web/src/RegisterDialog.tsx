@@ -7,7 +7,7 @@ import { CardImageField, CardImagePicker } from './CardImagePicker'
 import { homeShort } from './EnvNetwork'
 import { FolderIcon } from './fileIcons'
 import { flash } from './flash'
-import { autoProjectColor, PROJECT_COLOR_HEX, PROJECT_COLOR_LABEL } from './format'
+import { newProjectColor, PROJECT_COLOR_HEX, PROJECT_COLOR_LABEL } from './format'
 import { ProjectCard } from './HomeProjectCard'
 import { t } from './i18n'
 import { KindPick, useKinds } from './KindPick'
@@ -90,9 +90,8 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
     ? { title: found.title, summary: found.summary || found.question, kind: found.kind ?? 'research' as const, kindName: found.kindName, fields: found.fields ?? [], image: '' }
     : { title: d.title, summary: d.summary, kind: d.kind === 'work' ? 'work' as const : 'research' as const, kindName: kindNow ? kindRowName(kindNow) : builtInKind(d.kind) ? undefined : d.kind, fields: d.fields, image: d.image }
   const color = found ? found.color : d.color
-  const autoHex = autoProjectColor('new', all)
-  const auto = COLORS.find((c) => PROJECT_COLOR_HEX[c] === autoHex)
-  const pc = color ? PROJECT_COLOR_HEX[color] : autoHex
+  const auto = newProjectColor(all)
+  const pc = color ? PROJECT_COLOR_HEX[color] : PROJECT_COLOR_HEX[auto]
   const busy = run === 'wait' || run === 'make'
   const can = !busy && !choosing && (found ? !errors.length : draftValid(d))
 

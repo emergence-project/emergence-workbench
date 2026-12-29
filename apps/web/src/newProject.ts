@@ -3,7 +3,7 @@ import { charCount, descriptionCount, parseCardFigureRef, PROJECT_DESCRIPTION_MA
 import { PROJECT_SUMMARY_MAX, type ProjectChatStart } from '@rw/core/contract/research'
 import { api, figuresApi, LIMITS, newProject, papersApi, registerProject, req, type FoundProject, type Inspection, type ProjectColor } from './api'
 import { t } from './i18n'
-import { PAPERS_CHANGED } from './PaperInfo'
+import { PAPERS_CHANGED } from './papersChanged'
 import { builtInKind } from './projectProfile'
 import type { RegisterDraft } from './router'
 import { draftMap } from './unsent'

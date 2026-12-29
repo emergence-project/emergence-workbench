@@ -4,11 +4,12 @@ import { agentOf, isClaude } from './agentKind'
 import { AgentLogo } from './agentLogos'
 import { agentName, familyName, projectStart, startIsolated, useAgentPrefs, useModels, useStartKinds } from './AgentPick'
 import { CLAUDE_START_MODEL } from './api'
-import { TRUST_NAME, TrustMenu, type Settings } from './ChatComposer'
+import type { Settings } from './ChatComposer'
 import { t } from './i18n'
 import { ModelMenu, useEfforts } from './ModelPick'
 import { PopButton } from './parts/PopButton'
 import { SetRow } from './parts/SetRow'
+import { TRUST_NAME, TrustMenu } from './TrustMenu'
 
 const TRUST = (v: AgentTrust): ProjectChatStart['trust'] => (v === 'edit' ? undefined : v)
 const AGENT = (v: string): ProjectChatStart['agent'] => (v === 'claude-code' || v === 'codex' || v === 'gemini' ? v : undefined)

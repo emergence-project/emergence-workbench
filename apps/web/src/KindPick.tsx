@@ -6,6 +6,8 @@ import { editProjectKinds, projectKinds } from './api'
 import { plural, t } from './i18n'
 import { Icon } from './icons'
 import { IconButton } from './parts/Button'
+import { cx } from './parts/cx'
+import { PickChip } from './parts/PickChip'
 import { Popover } from './parts/Popover'
 import { builtInKind, kindRowName } from './projectProfile'
 import { qk } from './queries'
@@ -53,9 +55,7 @@ export function KindPick({ value, name, disabled, onChange }: { value: string; /
   }
   return (
     <span className="kp" ref={box}>
-      <button ref={button} type="button" className={`pop-chip kp-chip${open ? ' on' : ''}`} disabled={disabled} data-ui="유형 고르기" aria-haspopup="listbox" aria-expanded={open} aria-label={t(`유형: ${label}`, `Type: ${label}`)} onClick={() => (open ? close() : setOpen(true))}>
-        <span className="pop-chip-t">{label}</span><span className="pop-chip-caret" aria-hidden>{Icon.caret}</span>
-      </button>
+      <PickChip caret ref={button} className={cx('kp-chip', open && 'on')} disabled={disabled} data-ui="유형 고르기" aria-haspopup="listbox" aria-expanded={open} aria-label={t(`유형: ${label}`, `Type: ${label}`)} onClick={() => (open ? close() : setOpen(true))}>{label}</PickChip>
       {open && <Popover anchor={box} align="start" follow escape={!edit} onClose={close} className="kp-menu" data-ui="유형 목록">
         <div className="kp-list">
           {(kinds ?? []).map((k) => {

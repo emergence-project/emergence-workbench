@@ -22,7 +22,7 @@ export interface ResearchInfo {
   agentStatus: boolean
   /** 프로젝트 전체가 기대는 공유 라이브러리 개념노트 id (research.yaml의 concepts:). 노트 없이도 연결된다 */
   concepts: string[]
-  /** 본문만 있는 노트(\documentclass 없음)를 컴파일할 때 붙일 LaTeX 서식 id (research.yaml의 latex-template:). 없으면 앱의 내보내기 기본 서식 */
+  /** 본문만 있는 노트(\documentclass 없음)를 컴파일할 때 붙일 PDF 서식 id (research.yaml의 latex-template:). 없으면 앱의 내보내기 기본 서식 */
   latexTemplate?: string
   /** 그 노트들에 함께 붙일 이 연구 전용 기호 파일 (research.yaml의 latex-macros:, 저장소 기준). 없으면 workbench/macros.tex */
   latexMacros?: string

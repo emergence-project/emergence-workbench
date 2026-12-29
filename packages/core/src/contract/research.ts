@@ -363,7 +363,7 @@ export const ManuscriptInfo = ManuscriptPdfStatus.partial().extend({
 /** GET /manuscript: 메인 노트 하나와 PDF 상태 */
 export const ManuscriptView = ManuscriptInfo.extend(ManuscriptPdfStatus.shape).strict()
 export const ManuscriptList = z.array(ManuscriptInfo)
-/** POST /manuscript/compile. template: 노트를 감싼 LaTeX 서식의 id (자기 머리가 있는 원고면 없음) */
+/** POST /manuscript/compile. template: 노트를 감싼 PDF 서식의 id (자기 머리가 있는 원고면 없음) */
 export const ManuscriptCompileResult = CompileResult.extend(ManuscriptPdfStatus.shape).extend({ template: z.string().optional() }).strict()
 /** GET /manuscript/part. movedTo = 옛 경로(주제를 바꿔 폴더가 옮겨 간 노트)로 불렀을 때 지금 경로 */
 export const PartDoc = z.object({ content: z.string(), hash: z.string(), movedTo: z.string().optional() }).strict()
