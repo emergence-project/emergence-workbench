@@ -6,6 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { DebateChats, pickLine } from './agentDebate.js'
 import type { OtherRunners } from './agentOthers.js'
+import { pack } from './agentTidy.js'
+import { chatDigest, countsOnly } from './mcpCentralRead.js'
+
+const box = vi.hoisted(() => ({ on: false }))
+vi.mock('./gitBox.js', async (orig) => { const real = await orig<typeof import('./gitBox.js')>(); return { ...real, inGitBox: (dir: string) => box.on || real.inGitBox(dir) } })
 
 type Ask = { prompt: string; model?: string; effort?: string; signal?: AbortSignal }
 
@@ -19,13 +24,13 @@ describe('토론', () => {
     yield { type: 'result', ok: true }
   }
   /** codex = review, gemini · 정리 = side. 단계는 물음 머리로 가린다 */
-  const make = (codex: (p: string) => string, side: (p: string) => string, wait: () => Promise<void> = async () => {}, others: OtherRunners = {}) => {
+  const make = (codex: (p: string) => string, side: (p: string) => string, wait: () => Promise<void> = async () => {}, others: OtherRunners = {}, more: { groupRoom?: () => boolean } = {}) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-debate-'))
     dirs.push(dir)
     const asked: { who: 'codex' | 'side'; o: Ask }[] = []
     const runner = Object.assign(fake, { side: async (o: Ask) => { asked.push({ who: 'side', o }); await wait(); return side(o.prompt) } })
     const review = vi.fn(async (o: Ask) => { asked.push({ who: 'codex', o }); await wait(); return codex(o.prompt) })
-    const chats = new DebateChats({ dir: path.join(dir, 'chats'), runner, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, review, ...others })
+    const chats = new DebateChats({ dir: path.join(dir, 'chats'), runner, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, review, ...others, ...more })
     return { chats, dir, asked }
   }
   const stageOf = (p: string) => (p.includes('sum up a debate') ? 'sum' : p.includes('This is the critique step') ? 'critique' : p.includes('This is the revise step') ? 'revise' : 'answer')
@@ -288,6 +293,131 @@ describe('토론', () => {
       await vi.waitFor(() => expect(turns).toHaveLength(3))
       expect(turns[2]).not.toContain('Debate ended')
       expect(JSON.parse(fs.readFileSync(path.join(dir, 'agent-room-news.json'), 'utf8'))).toEqual([])
+    })
+  })
+
+  describe('어느 대화에서나 (명세 168)', () => {
+    const typed = (text: string) => ({ text, typed: true })
+    const lineOf = (chats: DebateChats, id: string) => chats.get(id).items.flatMap((x) => (x.kind === 'debate' ? [x] : [])).at(-1)
+    const idle = (chats: DebateChats, id: string) => vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
+    const sides = () => make(() => '판정: 맞음 — 됨', (p) => (stageOf(p) === 'sum' ? SUM : '판정: 맞음 — 그렇다'))
+    const ask = async (chats: DebateChats, id: string) => {
+      chats.send(id, typed('/토론 맞아? @codex @gemini'))
+      const chat = lineOf(chats, id)?.chat
+      if (!chat) throw new Error('토론 줄이 없다')
+      await idle(chats, chat)
+      return chat
+    }
+
+    it('C5 중앙 · 프로젝트 · 앱 고치기 · 지식 대화에서 열리고 부른 대화에 한 줄이 남는다. 그 대화의 에이전트는 깨어나지 않는다', async () => {
+      const { chats } = sides()
+      for (const b of [{ rid: 'p1' }, { rid: '_app' }, { rid: '_library' }]) {
+        const c = chats.create({ rid: 'p1', text: '첫 일' })
+        await idle(chats, c.id)
+        Object.assign(chats['chats'].get(c.id)!, b) // 앱 고치기 대화는 앱 저장소가 있어야 만들어진다
+        const before = turns.length, users = chats.get(c.id).items.filter((x) => x.kind === 'user').length
+        const id = await ask(chats, c.id)
+        expect(chats.get(id).debate).toMatchObject({ from: { id: c.id, rid: b.rid }, by: 'user' })
+        expect(chats.get(id).debate?.central).toBeUndefined()
+        expect(lineOf(chats, c.id)).toMatchObject({ state: 'done', said: '/토론 맞아? @codex @gemini', q: '맞아?' })
+        expect(turns).toHaveLength(before)
+        expect(chats.get(c.id).items.filter((x) => x.kind === 'user')).toHaveLength(users)
+      }
+    })
+
+    it('C5 토론 안과 보관한 대화에서는 까닭을 알리고 아무것도 남기지 않는다. 다른 대화가 전한 말로는 열리지 않는다', async () => {
+      const { chats } = sides(), c = chats.create({ rid: 'p1', text: '첫 일' })
+      await idle(chats, c.id)
+      const id = await ask(chats, c.id)
+      expect(() => chats.send(id, typed('/토론 또?'))).toThrow(/토론 안에서는/)
+      const n = chats.get(c.id).items.length
+      expect(() => chats.send(c.id, typed('/토론 @codex @gemini'))).toThrow(/물음을/)
+      expect(() => chats.send(c.id, typed('/토론 맞아? @codex'))).toThrow(/둘 이상/)
+      expect(chats.get(c.id).items).toHaveLength(n)
+      chats.send(c.id, { text: '/토론 맞아? @codex @gemini' }) // 사용자가 화면에서 쓴 말이 아니다
+      await idle(chats, c.id)
+      expect(turns.at(-1)).toContain('/토론 맞아?')
+      chats.archive(c.id, true)
+      expect(() => chats.send(c.id, typed('/토론 맞아? @codex @gemini'))).toThrow(/보관한 대화/)
+      expect(chats.get(c.id).archived).toBe(true)
+    })
+
+    it('C12 토론이 꺼져 있으면 /토론은 보통 말로 그 대화의 에이전트에게 간다', async () => {
+      const { chats } = make(() => '', () => '', undefined, {}, { groupRoom: () => false }), c = chats.create({ rid: 'p1', text: '첫 일' })
+      await idle(chats, c.id)
+      chats.send(c.id, typed('/토론 맞아?'))
+      await vi.waitFor(() => expect(turns.at(-1)).toContain('/토론 맞아?'))
+      expect(lineOf(chats, c.id)).toBeUndefined()
+    })
+
+    it('C6 부른 대화의 요청 · 마지막 답이 각자 답 · 비판 · 고친 답에 모두 가고, 토론에 남는다. 더 물을 때도 간다', async () => {
+      const { chats, asked } = make((p) => (stageOf(p) === 'critique' ? '→ 답 B: 틀림' : '판정: 틀림 — 아님'), (p) => (stageOf(p) === 'sum' ? SUM : stageOf(p) === 'critique' ? '→ 답 A: 틀림' : '판정: 맞음 — 됨'))
+      const c = chats.create({ rid: 'p1', text: '부호를 확인해 줘' })
+      await idle(chats, c.id)
+      const id = await ask(chats, c.id), has = (p: string) => p.includes('First request: 부호를 확인해 줘') && p.includes('latest answer: 방장 답')
+      expect(asked.filter((a) => stageOf(a.o.prompt) !== 'sum')).toHaveLength(6)
+      for (const a of asked) expect(has(a.o.prompt), stageOf(a.o.prompt)).toBe(stageOf(a.o.prompt) !== 'sum')
+      expect(chats.get(id).debate?.brought).toContain('부호를 확인해 줘')
+      asked.length = 0
+      chats.send(id, typed('다시'))
+      await idle(chats, id)
+      expect(has(asked[0]!.o.prompt)).toBe(true)
+    })
+
+    it('C7 끝내면 부른 대화의 줄에만 결론이 적히고, 그 대화의 에이전트와 중앙은 받지 않는다', async () => {
+      const { chats, dir } = sides(), c = chats.create({ rid: 'p1', text: '첫 일' })
+      await idle(chats, c.id)
+      const id = await ask(chats, c.id)
+      expect(lineOf(chats, c.id)?.sum).toBeUndefined()
+      chats.endDebate(id)
+      expect(lineOf(chats, c.id)).toMatchObject({ state: 'ended', line: '답 A — 부등호가 맞다', sum: SUM })
+      expect(chats.get(id).archived).toBe(true)
+      expect(fs.existsSync(path.join(dir, 'agent-room-news.json'))).toBe(false)
+      chats.send(c.id, typed('이어서'))
+      await idle(chats, c.id)
+      expect(turns.at(-1)).not.toContain('부등호가 맞다')
+      expect(chatDigest(countsOnly(chats.get(c.id)), 20)).not.toContain('부등호가 맞다')
+    })
+
+    it('C7 부른 대화가 보관되어 압축된 뒤에 끝내도 결론이 줄에 적힌다', async () => {
+      const { chats, dir } = sides(), c = chats.create({ rid: 'p1', text: '첫 일' })
+      await idle(chats, c.id)
+      const id = await ask(chats, c.id), stored = chats['chats'].get(c.id)!
+      chats.archive(c.id, true)
+      expect(pack(path.join(dir, 'chats'), stored)).toBe(true)
+      expect(stored.items).toEqual([])
+      chats.endDebate(id)
+      expect(lineOf(chats, c.id)).toMatchObject({ state: 'ended', sum: SUM })
+    })
+
+    it('대화 목록의 줄에는 가져온 글을 싣지 않는다 (길면 2만 자)', async () => {
+      const { chats } = sides(), c = chats.create({ rid: 'p1', text: '첫 일' })
+      await idle(chats, c.id)
+      const id = await ask(chats, c.id)
+      expect(chats.list().find((r) => r.id === id)?.debate).toMatchObject({ from: { id: c.id } })
+      expect(chats.list().find((r) => r.id === id)?.debate?.brought).toBeUndefined()
+      expect(chats.get(id).debate?.brought).toContain('첫 일')
+    })
+
+    it('C3 참가자는 부른 대화의 폴더를 읽는다. 격리된 대화면 Codex만 열고, 다른 참가자는 받은 글만 본다', async () => {
+      const at: Record<string, { cwd: string; prompt: string }[]> = { codex: [], gemini: [] }
+      const others = { gemini: async function* (i: RunInput): AsyncGenerator<RunEvent> { at.gemini!.push(i); yield { type: 'text', text: '판정: 맞음 — 됨' }; yield { type: 'result', ok: true } } }
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-debate-'))
+      dirs.push(dir)
+      const boxed: AgentRunner = Object.assign(async function* (): AsyncGenerator<RunEvent> { yield { type: 'session', id: 's' }; yield { type: 'result', ok: true } }, { side: async () => SUM })
+      const chats = new DebateChats({ dir: path.join(dir, 'chats'), runner: boxed, limit: 4, project: (rid) => ({ repo: path.join(dir, rid), title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, review: async (o) => { at.codex!.push(o); return '판정: 맞음 — 됨' }, others })
+      const c = chats.create({ rid: 'p1', text: '첫 일' })
+      await idle(chats, c.id)
+      await ask(chats, c.id)
+      expect([at.codex![0]!.cwd, at.gemini![0]!.cwd]).toEqual([path.join(dir, 'p1'), path.join(dir, 'p1')])
+      expect(at.gemini![0]!.prompt).toContain('You may open the files')
+      box.on = true // 격리에 든 폴더
+      try { await ask(chats, c.id) } finally { box.on = false }
+      expect([at.codex!.at(-1)!.cwd, at.gemini!.at(-1)!.cwd]).toEqual([path.join(dir, 'p1'), path.join(dir, '_central')])
+      Object.assign(chats['chats'].get(c.id)!, { isolated: true })
+      await ask(chats, c.id)
+      expect([at.codex!.at(-1)!.cwd, at.gemini!.at(-1)!.cwd]).toEqual([path.join(dir, 'p1'), path.join(dir, '_central')])
+      expect(at.gemini!.at(-1)!.prompt).toContain('You cannot open files here')
     })
   })
 

@@ -45,7 +45,7 @@ import { isReviewCommand, ReviewPane, useReviewers } from './AgentReview'
 import { CENTRAL_PAGE, CentralStart } from './CentralChat'
 import { SideChatList } from './SideChatList'
 import type { Seen } from './sideChats'
-import { hostWhoAt, RoomManage, RoomStrip, useComposerRoom, VerdictLog } from './CentralRoom'
+import { hostWhoAt, RoomManage, RoomStrip, useComposerDebate, useComposerRoom, VerdictLog } from './CentralRoom'
 import { DebatePanel, DebateStrip, debateComposer } from './Debate'
 import { APP_HINT, ChatQuoteMenu, Composer, CUSTOM_NAME, sideQuestion, TRUST_NAME, type Fill, type Settings } from './ChatComposer'
 import { useKeepClaim } from './ChatQuote'
@@ -131,7 +131,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   const { items, past, togglePast, pastError } = usePastItems(id, chat)
   useEffect(() => { setOver({}); setUnfolded(false) }, [id])
   useEffect(() => { if (fillIn) setFill(fillIn) }, [fillIn?.n]) // eslint-disable-line react-hooks/exhaustive-deps
-  const room = useComposerRoom(chat?.rid === CENTRAL_RID)
+  const central = useComposerRoom(chat?.rid === CENTRAL_RID), debate = useComposerDebate(!!chat && chat.rid !== CENTRAL_RID && !chat.debate && !chat.archived), room = central ?? debate
   // 줄들은 대화 내용이 바뀔 때만 다시 그린다. 쓰는 중인 글(agent-draft)은 몇 번이고 오는데, 그때마다 긴 대화의 모든 줄(마크다운 · 수식)을 다시 그리면 화면이 무거워진다
   const act = useRef<{ rewind(point: string): void; changes?(): void }>({ rewind: () => undefined })
   const view = useMemo(() => {

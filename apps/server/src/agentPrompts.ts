@@ -403,32 +403,18 @@ export function sidePrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' |
   ].join('\n')
 }
 
-/**
- * 검토자에게 줄 글 (11/9 "Claude가 쓰고 Codex가 검토", 시안 3절): 사용자의 첫 요청과 마지막 요청, 지난 검토 뒤 고친 곳, 에이전트의 마지막 답.
- * 대화 전체는 넘기지 않는다. 검토하는 쪽은 읽기 전용이고, 필요하면 파일을 직접 읽는다 (files가 false면 도구가 없어 이 글만 본다). 답은 한 줄에 하나: "고칠 것: … (위치)" · "볼 것: …" 또는 "고칠 것 없음"
- */
-export function reviewPrompt(c: Pick<Chat, 'title' | 'items' | 'agent'>, { files = true, by }: { files?: boolean; by?: string } = {}): { prompt: string; edits: number } {
-  // 그 검토자의 답이 온 검토까지만 센다: 다른 검토자가 본 곳이나 오류로 끝난 검토의 고친 곳을 이 검토자는 보지 못했다 (명세 168)
-  const last = c.items.map((it) => it.kind === 'review' && it.text !== undefined && (!by || it.by === by)).lastIndexOf(true), worker = roomName(c.agent ?? 'claude-code')
+/** 한 대화의 일을 다른 에이전트에게 보일 글 (검토 · 토론, 명세 168): 첫 요청과 마지막 요청, 고친 곳, 마지막 답. 대화 전체는 넘기지 않는다. none = 고친 곳이 없을 때의 줄 */
+function workLines(c: Pick<Chat, 'title' | 'items' | 'agent'>, edits: Extract<ChatItem, { kind: 'edit' }>[], none: string): string[] {
   const users = c.items.filter((it): it is Extract<ChatItem, { kind: 'user' }> => it.kind === 'user' && !it.nudge) // 앱의 보고 부탁은 요청이 아니다
-  const since = c.items.slice(last + 1).filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit')
-  const edits = since.length ? since : last >= 0 ? [] : c.items.filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit')
   const answer = [...c.items].reverse().find((it): it is Extract<ChatItem, { kind: 'text' }> => it.kind === 'text' && !it.sub)?.text ?? ''
   const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s)
   const lines = [
-    `You are reviewing work another agent (${worker}) did in Emergence Workbench, a research workspace. ${files ? 'You only read: do not edit files or run commands that change anything.' : 'You have no tools: judge from the text below only.'}`,
-    `Check the changes below against the request. ${files ? 'Open the files to read more context when you need it.' : 'You cannot open files: when something depends on a part you were not given, say so in a 볼 것 line instead of guessing.'} Look for real errors: wrong math or physics, wrong signs or indices, contradictions with the rest of the note, broken code, missed parts of the request. Do not rewrite style.`,
-    'Answer in the language of the request, plain text, one finding per line, at most eight lines, no preamble:',
-    '  고칠 것: <what is wrong and why> (<file:line or section>)   — for errors that should be fixed',
-    '  볼 것: <what to double-check> (<file:line or section>)       — for doubts that need a human or a source',
-    'If nothing needs fixing, answer exactly one line: 고칠 것 없음',
-    '',
     `Conversation: ${c.title}`,
     // 중앙이 전한 말은 그 머리를 붙여 (사용자의 말이 아니다, 11/30 agentRelay.ts)
     `First request: ${users[0] ? relayTag(users[0]) : ''}${cut(users[0]?.text ?? '', 1500)}`,
     ...(users.length > 1 ? [`Latest request: ${relayTag(users[users.length - 1]!)}${cut(users[users.length - 1]!.text, 1500)}`] : []),
     '',
-    edits.length ? 'Changes (old → new excerpts):' : 'No file changes since the last review; review the latest answer.',
+    edits.length ? 'Changes (old → new excerpts):' : none,
   ]
   let room = 12_000
   for (const e of edits) {
@@ -439,7 +425,34 @@ export function reviewPrompt(c: Pick<Chat, 'title' | 'items' | 'agent'>, { files
       room -= block.length
     }
   }
-  lines.push('', `${worker}'s latest answer: ${cut(answer, 3000)}`)
+  return [...lines, '', `${roomName(c.agent ?? 'claude-code')}'s latest answer: ${cut(answer, 3000)}`]
+}
+
+/** 토론을 부른 대화에서 가져가는 글 (명세 168). 고친 곳은 모두 센다. 아직 아무 말도 없는 대화면 빈 글 */
+export function broughtFrom(c: Pick<Chat, 'title' | 'items' | 'agent'>): string {
+  if (!c.items.some((it) => it.kind === 'user' || it.kind === 'text')) return ''
+  return workLines(c, c.items.filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit'), 'No file changes in this conversation.').join('\n')
+}
+
+/**
+ * 검토자에게 줄 글 (11/9 "Claude가 쓰고 Codex가 검토", 시안 3절): 사용자의 첫 요청과 마지막 요청, 지난 검토 뒤 고친 곳, 에이전트의 마지막 답.
+ * 대화 전체는 넘기지 않는다. 검토하는 쪽은 읽기 전용이고, 필요하면 파일을 직접 읽는다 (files가 false면 도구가 없어 이 글만 본다). 답은 한 줄에 하나: "고칠 것: … (위치)" · "볼 것: …" 또는 "고칠 것 없음"
+ */
+export function reviewPrompt(c: Pick<Chat, 'title' | 'items' | 'agent'>, { files = true, by }: { files?: boolean; by?: string } = {}): { prompt: string; edits: number } {
+  // 그 검토자의 답이 온 검토까지만 센다: 다른 검토자가 본 곳이나 오류로 끝난 검토의 고친 곳을 이 검토자는 보지 못했다 (명세 168)
+  const last = c.items.map((it) => it.kind === 'review' && it.text !== undefined && (!by || it.by === by)).lastIndexOf(true), worker = roomName(c.agent ?? 'claude-code')
+  const since = c.items.slice(last + 1).filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit')
+  const edits = since.length ? since : last >= 0 ? [] : c.items.filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit')
+  const lines = [
+    `You are reviewing work another agent (${worker}) did in Emergence Workbench, a research workspace. ${files ? 'You only read: do not edit files or run commands that change anything.' : 'You have no tools: judge from the text below only.'}`,
+    `Check the changes below against the request. ${files ? 'Open the files to read more context when you need it.' : 'You cannot open files: when something depends on a part you were not given, say so in a 볼 것 line instead of guessing.'} Look for real errors: wrong math or physics, wrong signs or indices, contradictions with the rest of the note, broken code, missed parts of the request. Do not rewrite style.`,
+    'Answer in the language of the request, plain text, one finding per line, at most eight lines, no preamble:',
+    '  고칠 것: <what is wrong and why> (<file:line or section>)   — for errors that should be fixed',
+    '  볼 것: <what to double-check> (<file:line or section>)       — for doubts that need a human or a source',
+    'If nothing needs fixing, answer exactly one line: 고칠 것 없음',
+    '',
+    ...workLines(c, edits, 'No file changes since the last review; review the latest answer.'),
+  ]
   return { prompt: lines.join('\n'), edits: edits.length }
 }
 

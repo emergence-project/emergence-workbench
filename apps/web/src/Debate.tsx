@@ -1,6 +1,7 @@
 // 토론 (11/20 사용자 결정 「토론 + 정해진 4단계」, 시안 https://claude.ai/artifact/R88teWLKuf7DgokaYQA61n):
 // 중앙과 따로 연 대화. 머리 아래 단계 띠(① 각자 답 ② 서로 비판 ③ 고친 답 ④ 정리), 답마다 「답 A」 · 판정 · 입장 바꿈,
-// 오른쪽 칸의 토론 설정(비판 회수 · 같으면 건너뛰기 · 참가자와 정리의 모델 · 생각), 머리의 「토론 끝내기」, 중앙의 한 줄
+// 오른쪽 칸의 토론 설정(비판 회수 · 같으면 건너뛰기 · 참가자와 정리의 모델 · 생각), 머리의 「토론 끝내기」, 부른 대화의 한 줄
+// 12/29 명세 168: 중앙이 아닌 대화에서도 연다. 그 대화에서 가져온 글을 첫 물음 아래에 보이고, 끝낸 결론은 「넘기기」로 입력란에 넣는다
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { roomName } from '@rw/core'
@@ -71,20 +72,37 @@ export function DebateMember({ it }: { it: Extract<ChatItem, { kind: 'member' }>
   )
 }
 
-/** 중앙의 토론 한 줄: 물음 · 결과 · 열기 */
-export function DebateLine({ it }: { it: Extract<ChatItem, { kind: 'debate' }> }) {
+/** 부른 대화에서 가져온 글: 토론의 첫 물음 아래에 접어 둔다 */
+export function DebateBrought({ chat, it }: { chat: Chat; it: ChatItem }) {
+  const text = chat.debate?.brought
+  if (!text || it.at !== chat.created) return null // 첫 물음의 때 = 토론을 연 때. 앞줄이 잘려도 뒤 물음에 붙지 않는다
+  return (
+    <li className="ac-note debate-brought" data-ui="토론에 가져온 글">
+      <details><summary className="muted">{t(`「${chat.debate!.from?.title ?? ''}」에서 가져온 글 · 요청 · 변경사항 · 마지막 답`, `Brought from "${chat.debate!.from?.title ?? ''}": requests, changes, latest answer`)}</summary><pre>{text}</pre></details>
+    </li>
+  )
+}
+
+/** 「넘기기」로 입력란에 넣는 글 */
+export const passDebate = (q: string, sum: string) => t(`토론의 결론입니다. 맞는 것은 따르고, 아니면 왜 아닌지 알려 줘.\n\n물음: ${q}\n\n${sum}`, `This is the conclusion of a debate. Follow what is right, and tell me why for anything you disagree with.\n\nQuestion: ${q}\n\n${sum}`)
+
+/** 부른 대화의 토론 한 줄: 물음 · 결과 · 넘기기 · 열기. 중앙이 아니면 사용자가 쓴 말(said)이 앞에 보인다: 그 대화의 에이전트에게는 가지 않은 말이다 */
+export function DebateLine({ it, onPass }: { it: Extract<ChatItem, { kind: 'debate' }>; onPass?(text: string): void }) {
   const tally = it.votes?.length ? tallyText(it.votes) : undefined
   // 멈추거나 답이 없어 정리가 없는 토론을 「정리됨」이라 하지 않는다 (결론 줄과 판정이 정리의 표시다)
   const state = it.state === 'running' ? t('도는 중', 'Running') : it.state === 'ended' ? t('끝냄', 'Ended') : it.line ? t('정리됨 · 끝내기 전', 'Summed up · not ended') : t('멈춤 · 정리 없음', 'Stopped · no summary')
-  return (
+  const { sum } = it
+  return <>
+    {it.said && <li className="ac-me" data-ui="토론을 연 말" title={new Date(it.at).toLocaleString()}><MemoText text={it.said} /></li>}
     <li className="ac-note debate-line" data-ui="토론 줄" title={new Date(it.at).toLocaleString()}>
       <span className="debate-tag">{t('토론', 'Debate')}</span>
       <span className="debate-q" title={it.q}>{it.q}{it.line && <span className="muted"> — {it.line}</span>}</span>
       {tally && <TallyChip split={tally.split}>{tally.text}{it.changed ? t(` · 바꿈 ${it.changed}`, ` · ${it.changed} changed`) : ''}</TallyChip>}
       <span className="muted debate-state">{state}</span>
+      {it.state === 'ended' && sum && onPass && <TextButton sm data-ui="토론 결론 넘기기" data-tip={t('결론을 입력란에 넣습니다. 보내기 전에는 이 대화의 에이전트가 보지 않습니다', 'Puts the conclusion into the input. The agent here does not see it until you send it')} onClick={() => onPass(passDebate(it.q, sum))}>{t('넘기기', 'Pass on')}</TextButton>}
       <TextButton sm data-ui="토론 열기" onClick={() => go({ page: 'agent', id: it.chat })}>{t('열기 ›', 'Open ›')}</TextButton>
     </li>
-  )
+  </>
 }
 
 function useDebateChange(id: string, onError: (m: string) => void) {
@@ -94,11 +112,11 @@ function useDebateChange(id: string, onError: (m: string) => void) {
   }
 }
 
-/** 머리의 「토론 끝내기」: 기록에 한 줄 · 중앙에 결론 · 보관함 */
+/** 머리의 「토론 끝내기」: 기록에 한 줄 · 부른 대화에 결론 · 보관함 */
 export function DebateEnd({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const change = useDebateChange(chat.id, onError)
   if (!chat.debate || chat.debate.ended || chat.state === 'running') return null
-  return <Button sm data-ui="토론 끝내기" data-tip={t('토론 기록에 한 줄 남기고, 중앙에 결론을 적고, 이 대화를 보관함에 넣습니다', 'Logs one line, writes the conclusion in Central and archives this conversation')}
+  return <Button sm data-ui="토론 끝내기" data-tip={t('토론 기록에 한 줄 남기고, 부른 대화에 결론을 적고, 이 대화를 보관함에 넣습니다', 'Logs one line, writes the conclusion in the conversation that opened it and archives this one')}
     onClick={() => void change(() => agentChatsApi.debateEnd(chat.id))}>{t('토론 끝내기', 'End debate')}</Button>
 }
 
