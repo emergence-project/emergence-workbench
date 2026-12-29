@@ -23,7 +23,7 @@ import { MovedNote } from './AgentMoved'
 import { CentralBoardButton } from './CentralChat'
 import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
 import { useCloudLift } from './CloudChat'
-import { DebateEnd, DebateLine, DebateMember } from './Debate'
+import { DebateBrought, DebateEnd, DebateLine, DebateMember } from './Debate'
 import { TRUST_NAME, type Fill } from './ChatComposer'
 import { SentAttach } from './appFiles'
 import { contextName, tokensName } from './agentTokens'
@@ -37,6 +37,7 @@ import { ARCHIVE_LATER, CommentTag, errorOf, isLive, STATE_NAME, stateName, wait
 import { ChatMark } from './PlaceMark'
 import { ConfirmCard, ConfirmCardSpot, confirmCardPending } from './AgentConfirmCard'
 import { AcceptCard, AcceptCardSpot, acceptCardPending } from './AgentAcceptCard'
+import { ProposeCard, ProposeCardSpot, proposeCardPending } from './AgentProposeCard'
 import { AccountCard, AccountCardSpot, accountCardPending } from './AgentAccountCard'
 import { EnvCard, EnvCardSpot, envCardPending } from './AgentEnvCard'
 import { InfoCard, InfoCardSpot, infoCardPending } from './AgentInfoCard'
@@ -47,6 +48,7 @@ import { SendCard, SendCardSpot, sendCardPending } from './AgentSendCard'
 import { SettingCard, SettingCardSpot, settingCardPending } from './AgentSettingCard'
 import { TalkHead, TalkNote, TurnsCard, TurnsCardSpot, turnsCardPending } from './AgentTalk'
 import { TaskCard, TaskCardSpot, taskCardPending } from './AgentTaskCard'
+import { CanonCard, CanonCardSpot, canonCardPending } from './AgentCanonCard'
 import { TopicCard, TopicCardSpot, topicCardPending } from './AgentTopicCard'
 import { Tag } from './parts/Tag'
 import { WorkLink } from './specLink'
@@ -181,7 +183,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
         {/* 기록 카드에서 쓴 말 (12/28): 답이 그 기록에도 달린다. 대화에 바로 쓴 말의 답은 달리지 않아 갈라 보인다 */}
         <div className="ac-relay-head"><span className="ico" aria-hidden>{Icon.comment}</span><span>{t('기록에서', 'From a record')} · {hm(it.at)}</span></div>
         <div className="ac-me">{said}</div>
-      </li> : <li className="ac-me" data-ui="내 지시" title={when}>{said}</li>
+      </li> : <><li className="ac-me" data-ui="내 지시" title={when}>{said}</li><DebateBrought chat={chat} it={it} /></>
     })()
     case 'text': return <li className={`ac-text${it.sub ? ' sub' : ''}`} data-ui="에이전트 글" data-at={it.sub ? undefined : it.at} title={when}>{who && <HostWho votes={who} />}{it.sub && <span className="muted ac-hint">{t('하위 에이전트', 'Subagent')}</span>}<MemoText text={it.text} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></li>
     // 답할 카드는 입력란 위(AgentAskDock.tsx)에서 답하고, 이 자리에는 한 줄만 (11/30 시안 2절 안 A)
@@ -194,11 +196,13 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'turns': return docked && turnsCardPending(it) ? <TurnsCardSpot it={it} /> : <TurnsCard chat={chat} it={it} onError={onError} />
     case 'confirm': return docked && confirmCardPending(it) ? <ConfirmCardSpot it={it} /> : <ConfirmCard chat={chat} it={it} onError={onError} />
     case 'env': return docked && envCardPending(it) ? <EnvCardSpot it={it} /> : <EnvCard chat={chat} it={it} />
+    case 'propose': return docked && proposeCardPending(it) ? <ProposeCardSpot it={it} /> : <ProposeCard chat={chat} it={it} />
     case 'account': return docked && accountCardPending(it) ? <AccountCardSpot it={it} /> : <AccountCard chat={chat} it={it} />
     case 'accept': return docked && acceptCardPending(it) ? <AcceptCardSpot it={it} /> : <AcceptCard chat={chat} it={it} />
     case 'info': return docked && infoCardPending(it) ? <InfoCardSpot it={it} /> : <InfoCard chat={chat} it={it} onError={onError} />
     case 'guide': return docked && guideCardPending(it) ? <GuideCardSpot rid={chat.rid} it={it} /> : <GuideCard chat={chat} it={it} onError={onError} />
     case 'topic': return docked && topicCardPending(it) ? <TopicCardSpot it={it} /> : <TopicCard chat={chat} it={it} onError={onError} />
+    case 'canon': return docked && canonCardPending(it) ? <CanonCardSpot it={it} /> : <CanonCard chat={chat.id} it={it} />
     case 'newtask': return docked && taskCardPending(it) ? <TaskCardSpot it={it} /> : <TaskCard chat={chat} it={it} />
     case 'setting': return docked && settingCardPending(it) ? <SettingCardSpot it={it} /> : <SettingCard chat={chat} it={it} onError={onError} />
     case 'moved': return <MovedNote chat={chat} it={it} onError={onError} />
@@ -220,7 +224,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     )
     case 'usage': return <UsageCard it={it} title={when} />
     case 'review': return <ReviewCard chat={chat} it={it} onPass={onPass} onError={onError} />
-    case 'member': return it.stage ? <DebateMember it={it} /> : <MemberItem it={it} />; case 'room': return <RoomItem it={it} />; case 'debate': return <DebateLine it={it} />
+    case 'member': return it.stage ? <DebateMember it={it} /> : <MemberItem it={it} />; case 'room': return <RoomItem it={it} />; case 'debate': return <DebateLine it={it} onPass={onPass} />
     // 설정을 좁혀 이 대화의 권한도 좁힘 (12/1, 서버 agentTrustNarrow.ts): 옅은 한 줄
     case 'narrowed': return (
       <li className="ac-note muted" data-ui="권한 좁힘" title={when}>

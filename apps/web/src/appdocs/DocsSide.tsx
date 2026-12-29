@@ -19,6 +19,7 @@ import { useDrafts } from './drafts'
 import { ABOUT_TAB, aboutPath, GUIDES_TAB, HISTORY_TAB, HOME_TAB, STATUS_TAB, type AboutEntry, type AboutGroup, type DocsModel, type Place } from './model'
 import { turnCount } from './turns'
 import { useDocs } from './useDocs'
+import { SideLabel, SideRow } from '../parts/SideRow'
 
 /** 탭의 아이콘. 새 탭은 글 아이콘으로 보인다 */
 const TAB_ICON: Record<string, ReactNode> = { home: Icon.card, status: Icon.todo, history: Icon.list, goals: Icon.flag, decisions: Icon.pin, guides: Icon.bot, specs: Icon.task, standards: Icon.verify, about: Icon.info, notes: Icon.history }
@@ -70,17 +71,16 @@ export function DocsSide({ route, feedbackCount }: { route: Route; feedbackCount
           <div className="side-quick">
             {model.admin && row(HOME_TAB)}
             {/* 피드백 (명세 142): 레일의 피드백 단추와 같은 화면. 관리자 앱이 아니어도 있다. 이 수는 문서 홈의 수에 더하지 않는다 */}
-            <button className={`nav side-row${onFeedback ? ' on' : ''}`} aria-current={onFeedback ? 'page' : undefined} data-ui="앱 문서 피드백" title={t('피드백', 'Feedback')} onClick={() => go({ page: 'feedback' })}>
-              <span className="q-ico" aria-hidden>{Icon.feedback}</span><span className="label">{t('피드백', 'Feedback')}</span>{feedbackCount}
-            </button>
+            <SideRow on={onFeedback} icon={Icon.feedback} label={t('피드백', 'Feedback')} data-ui="앱 문서 피드백" title={t('피드백', 'Feedback')} onClick={() => go({ page: 'feedback' })}>
+              {feedbackCount}</SideRow>
             {model.admin && row(STATUS_TAB)}
             {model.admin && row(HISTORY_TAB)}
           </div>
           {locked.length > 0 && <>
-            <div className="side-label" title={t('내가 승인해야 바뀝니다', 'Changes only when you approve')}>{t('잠긴 글', 'Locked')} <LockMark /></div>
+            <SideLabel title={t('내가 승인해야 바뀝니다', 'Changes only when you approve')}>{t('잠긴 글', 'Locked')} <LockMark /></SideLabel>
             <div className="side-quick">{locked.map((x) => row(x.id))}</div>
           </>}
-          {model.admin && <div className="side-label" title={t('에이전트가 묻지 않고 고칩니다', 'Agents change these without asking')}>{t('에이전트가 고치는 글', 'Agents edit')}</div>}
+          {model.admin && <SideLabel title={t('에이전트가 묻지 않고 고칩니다', 'Agents change these without asking')}>{t('에이전트가 고치는 글', 'Agents edit')}</SideLabel>}
           <div className="side-quick">{open.map((x) => row(x.id))}</div>
         </>}
       </nav>
@@ -88,13 +88,13 @@ export function DocsSide({ route, feedbackCount }: { route: Route; feedbackCount
   )
 }
 
-/** 라이브러리의 운영 문서: 에이전트 지침의 하위 묶음 (설정 › 라이브러리 관리와 같은 목록). 탭은 잠긴 글이지만 이 글은 바로 고친다.
+/** 라이브러리의 지침 문서: 에이전트 지침의 하위 묶음 (설정 › 라이브러리 관리와 같은 목록). 탭은 잠긴 글이지만 이 글은 바로 고친다.
  *  at = 켤 줄 (placeOfRoute의 library/<파일>). 파일이 없으면 첫 문서 */
 function LibraryRows({ at }: { at?: string }) {
   const docs = useLibraryDocs().data?.docs ?? [], on = at === LIBRARY_ROW ? docs[0]?.file : at?.startsWith(LIBRARY_ROW) ? at.slice(LIBRARY_ROW.length) : undefined
   if (!docs.length) return null
   return <>
-    <div className="side-label" title={t('공유 라이브러리의 운영 문서. 잠긴 글이 아니어서 바로 고칩니다', 'Operating documents of the shared library. They are not locked, so you edit them directly')}>{t('라이브러리', 'Library')}<span className="side-label-n">{t('바로 수정', 'Edit directly')}</span></div>
+    <SideLabel title={t('공유 라이브러리의 지침. 잠긴 글이 아니어서 바로 고칩니다', 'Guidance of the shared library. It is not locked, so you edit it directly')} n={t('바로 수정', 'Edit directly')}>{t('라이브러리', 'Library')}</SideLabel>
     {docs.map(({ file, title }) => <Row key={file} ui="앱 문서 라이브러리 줄" on={on === file} name={file} tip={title && `${file} · ${title}`} to={libraryDocRoute(file)} />)}
   </>
 }
@@ -109,19 +109,15 @@ function TabRow({ id, model, at }: { id: string; model: DocsModel; at: Place | u
   // 하위 줄이 켜져 있으면 탭은 켜지 않는다: 켜진 줄은 하나다
   const on = here && !at.row
   return <>
-    <button className={`nav side-row${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui="앱 문서 탭" data-ui-item={tab.name} title={tab.name}
-      onClick={() => go(id === HOME_TAB ? { page: 'docs' } : id === ABOUT_TAB ? { page: 'about' } : { page: 'docs', view: id })}>
-      <span className="q-ico" aria-hidden>{TAB_ICON[id] ?? Icon.manuscript}</span><span className="label">{tab.name}</span>
-      {waiting > 0 && <span className="rail-count" title={id === HOME_TAB ? t(`내 차례 ${waiting}`, `Your turn: ${waiting}`) : id === ABOUT_TAB ? t(`결정을 기다리는 규칙 · 실험 ${waiting}`, `Rules or experiments awaiting a decision: ${waiting}`) : t(`승인할 글 ${waiting}`, `To approve: ${waiting}`)}>{waiting}</span>}
-    </button>
+    <SideRow on={on} icon={TAB_ICON[id] ?? Icon.manuscript} label={tab.name} data-ui="앱 문서 탭" data-ui-item={tab.name} title={tab.name} onClick={() => go(id === HOME_TAB ? { page: 'docs' } : id === ABOUT_TAB ? { page: 'about' } : { page: 'docs', view: id })}>
+      {waiting > 0 && <span className="rail-count" title={id === HOME_TAB ? t(`내 차례 ${waiting}`, `Your turn: ${waiting}`) : id === ABOUT_TAB ? t(`결정을 기다리는 규칙 · 실험 ${waiting}`, `Rules or experiments awaiting a decision: ${waiting}`) : t(`승인할 글 ${waiting}`, `To approve: ${waiting}`)}>{waiting}</span>}</SideRow>
     {kids}
   </>
 }
 
 const Row = ({ on, name, n, to, flag, tip, ui = '앱 문서 하위 줄' }: { on: boolean; name: string; n?: number; to: Route; flag?: ReactNode; tip?: string; ui?: string }) => (
-  <button className={`nav tree-note${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} data-ui={ui} data-ui-item={name} title={tip || name} onClick={() => go(to)}>
-    <span className="label">{name}</span>{flag}{!!n && n > 1 && <span className="n">{n}</span>}
-  </button>
+  <SideRow sub on={on} label={name} data-ui={ui} data-ui-item={name} title={tip || name} onClick={() => go(to)}>
+    {flag}{!!n && n > 1 && <span className="n">{n}</span>}</SideRow>
 )
 
 function ItemRows({ model, tab, at }: { model: DocsModel; tab: string; at?: string }) {
@@ -136,7 +132,7 @@ function GuideRows({ model, at }: { model: DocsModel; at?: string }) {
   const { data } = useAgentEnvironments()
   const subs = data ? guideSubs(data, model.admin) : [], first = subs.findIndex((s) => s.to.kind === 'env')
   return <div className="tree-notes side-sub">{subs.map((s, i) => <Fragment key={s.key}>
-    {i === first && <div className="side-label">{t('환경', 'Environments')}</div>}
+    {i === first && <SideLabel>{t('환경', 'Environments')}</SideLabel>}
     <Row on={at === s.key} name={s.name} to={s.to.kind === 'doc' ? model.routeOf(s.to.path) : guideRoute(s.to)} />
   </Fragment>)}<LibraryRows at={at} /></div>
 }
@@ -145,7 +141,7 @@ function AboutRows({ groups, at }: { groups: AboutGroup[]; at?: string }) {
   // 갈래는 접지 않는다. 확인 전인 글의 표시는 앱 소개의 첫 화면과 글 목록에만 있다: 내 차례가 아니다
   const page = (p: AboutEntry, n?: number) => <Row key={p.id} on={at === p.id} name={p.name} n={n} to={p.to} />
   return <div className="tree-notes side-sub">{groups.map((g) => (g.more || g.pages.length > 1
-    ? <div key={g.id} data-ui="앱 소개 갈래" data-ui-item={g.name}><div className="side-label">{g.name}</div>{g.pages.map((p) => page(p, g.more ? p.docs.length : undefined))}</div>
+    ? <div key={g.id} data-ui="앱 소개 갈래" data-ui-item={g.name}><SideLabel>{g.name}</SideLabel>{g.pages.map((p) => page(p, g.more ? p.docs.length : undefined))}</div>
     : page(g.pages[0]!)))}</div>
 }
 

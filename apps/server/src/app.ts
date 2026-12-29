@@ -67,6 +67,9 @@ import { registerManuscript } from './routes/manuscript.js'
 import { registerMaterials } from './routes/materials.js'
 import { registerFiles } from './routes/files.js'
 import { registerHistory } from './routes/history.js'
+import { registerOperatingDocs } from './routes/operatingDocs.js'
+import { registerProjectDocs } from './routes/projectDocs.js'
+import { registerNoteRestore } from './routes/noteRestore.js'
 import { registerJournal } from './routes/journal.js'
 import { registerComments } from './routes/comments.js'
 import { registerRecordArchive } from './routes/recordArchive.js'
@@ -107,6 +110,7 @@ import type { AgentRunner } from './agentChats.js'
 import { appWorktrees, otherApps, type AppWork } from './appWorktree.js'
 import { otherAppsIn } from './otherAppsConfig.js'
 import { registerCommonRules } from './routes/commonRules.js'
+import { registerMyGuides } from './routes/myGuides.js'
 import { allowedRequest, extraHosts, fileResponseHeaders, oddPath } from './hostGuard.js'
 import { phoneRequestOk, readPhoneUntilReady, samplePhone, tailscalePhone, type Phone } from './phone.js'
 import { registerPhone } from './routes/phone.js'
@@ -527,6 +531,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerCentralTidy(app, ctx)
   registerSetup(app, ctx)
   registerCommonRules(app, ctx)
+  registerMyGuides(app, ctx)
   registerFeedback(app, ctx)
   registerAbout(app, ctx)
   registerAgentEnvironments(app, ctx)
@@ -549,6 +554,9 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerMaterials(app, ctx)
   registerFiles(app, ctx)
   registerHistory(app, ctx)
+  registerNoteRestore(app, ctx)
+  registerOperatingDocs(app, ctx)
+  registerProjectDocs(app, ctx)
   registerJournal(app, ctx)
   registerComments(app, ctx)
   registerRecordArchive(app, ctx)

@@ -59,7 +59,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - 계정 추가 · 로그인 · 제거, 이어서 할 계정, 앱 비밀번호가 드는 계정은 「설정 열기」만 있습니다.
   - 지금 카드로 바꾸는 설정은 Claude 기본 계정, Codex 기본 계정, 중앙이 쓸 계정 셋입니다. 나머지 설정은 중앙이 설정 화면의 자리를 알려 줍니다.
   - 카드에는 사용자만 답합니다. 에이전트의 요청, `chat_answer`, 다른 대화의 말은 답이 되지 않습니다.
-- **공통 규칙은 카드로 제안**(12/23): 중앙은 공통 규칙을 고치지 않고 「지침 제안」 카드(`guide_propose`)를 엽니다. 사용자가 「승인」을 눌러야 들어갑니다. 한 프로젝트의 지침은 그 프로젝트의 대화가 제안합니다([규칙](#/about/project)).
+- **공통 규칙은 카드로 제안**(12/23): 중앙은 공통 규칙을 고치지 않고 「지침 제안」 카드(`guide_propose`)를 엽니다. 사용자가 「승인」을 눌러야 들어갑니다. 중앙이 받는 앱 지침(기본 원칙 · 작업 원칙 · 양식)도 같은 카드로 제안합니다(명세 157). 한 프로젝트의 지침은 그 프로젝트의 대화가 제안합니다([규칙](#/about/project)).
 - **중앙의 명령**: 중앙은 파일을 고치지 못합니다. OS 격리가 걸린 중앙의 명령은 묻지 않고 돌되 `gh`와 `git fetch`는 거절합니다([명령의 OS 격리](#/about/promises/command-sandbox)). 격리가 없는 컴퓨터에서는 상태를 보는 명령(git fetch 포함)만 묻지 않고 돌립니다.
   - 격리가 없는 컴퓨터에서 git · gh 쓰기(커밋 · 브랜치 · 푸시 · PR 열기 · 합치기)는 어느 저장소에서든 허락 카드로 묻고(12/1 「중앙은 읽고 나누고 전하기만」), 합쳐진 작업 사본 치우기와 main 받기는 앱이 확인하고 대신 하는 정리 도구로 합니다([중앙이 하는 것과 남기는 것](#/about/agents/central-rules)).
   - 읽기 명령은 for 반복문 안 · find -exec 안에서도, JSON을 읽는 `python3 -I -c`(읽기 모드로만 열고 파일 이름은 인자로)도 묻지 않습니다(11/20). 중앙의 명령 판정은 맡기는 정도와 상관없이 같습니다.
@@ -170,7 +170,7 @@ mcp: [chat_list, chat_open, chat_send, chat_answer, chat_close, request_close, p
   - Adding, signing in and removing accounts, the accounts to continue on, and an account that needs the app password have only "Open settings".
   - For now three settings change on a card: the Claude default account, the Codex default account and the account for Central. For the rest, central tells the user where the setting is.
   - Only the user answers the card. A request from an agent, `chat_answer` or a message from another conversation is not an answer.
-- **Common rules are proposed by card** (12/23): Central does not edit the common rules; it opens a "Guidance proposal" card (`guide_propose`), and the text goes in only when the user presses Approve. Guidance of one project is proposed by a conversation of that project ([Rules](#/about/project)).
+- **Common rules are proposed by card** (12/23): Central does not edit the common rules; it opens a "Guidance proposal" card (`guide_propose`), and the text goes in only when the user presses Approve. It proposes the app guidance it receives (core principles, working principles, forms) on the same card (spec 157). Guidance of one project is proposed by a conversation of that project ([Rules](#/about/project)).
 - **Central's commands**: Central cannot edit files. Inside OS isolation its commands run without asking, but `gh` and `git fetch` are refused ([OS isolation for commands](#/about/promises/command-sandbox)). On a computer without isolation, only commands that look at state (git fetch included) run without asking.
   - On a computer without isolation, git and gh writes (commit, branch, push, open a pull request, merge) ask with a permission card in any repository (12/1 "Central reads, hands out and passes on"), and removing merged work copies and pulling main go through tidy tools that the app checks and runs ([What Central does and leaves](#/about/agents/central-rules)).
   - Read commands also run without asking inside for loops and find -exec, and so does `python3 -I -c` that reads JSON (opening files read-only, file names as arguments, 11/20). Central judges commands the same whatever permission is chosen.

@@ -70,6 +70,8 @@ describe('설정 › 에이전트: 지시 처리', () => {
     const a = buildApp({ configDir: dir })
     expect((await a.inject({ method: 'GET', url: '/api/settings/agents' })).json().devReport).toBeUndefined()
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-agent': 'claude-code' }, payload: { devReport: 'off' } })).statusCode).toBe(403)
+    // 누가 검토할지도 사용자가 정한다 (명세 168)
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-agent': 'claude-code' }, payload: { reviewBy: [] } })).statusCode).toBe(403)
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { devReport: 'off' } })).json().devReport).toBe('off')
     await a.close()
     const b = buildApp({ configDir: dir })

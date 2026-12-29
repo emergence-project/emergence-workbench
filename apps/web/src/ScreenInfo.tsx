@@ -28,7 +28,7 @@ export const SCREENS: Record<Route['page'], [summary: string, about: string]> = 
   figures: [t('노트에서 함께 쓰는 그림과 작업물을 모읍니다.', 'Keep the figures and outputs that notes share.'), 'reading/figure-library'],
   library: [t('여러 프로젝트가 함께 쓰는 개념노트를 모읍니다.', 'Keep the concept notes that projects share.'), 'knowledge/finding'],
   kmap: [t('개념노트 사이의 링크를 그림으로 봅니다.', 'See the links between concept notes as a map.'), 'knowledge/map'],
-  study: [t('책과 강의의 장을 개념노트와 이어 공부합니다.', 'Study the chapters of books and lectures with concept notes.'), 'ext-features/study'],
+  study: [t('책과 강의의 장을 개념노트와 이어 공부합니다.', 'Study the chapters of books and lectures with concept notes.'), 'knowledge/study'],
   concept: [t('여러 프로젝트가 함께 쓰는 개념노트입니다.', 'A concept note that projects share.'), 'knowledge/reading-and-editing'],
   paper: [t('이 프로젝트가 인용하는 논문입니다.', 'A paper this project cites.'), 'reading/reading-papers'],
   overview: [t('이 프로젝트의 지금 상태와 다음에 볼 것입니다.', 'The state of this project and what to look at next.'), 'project/overview'],

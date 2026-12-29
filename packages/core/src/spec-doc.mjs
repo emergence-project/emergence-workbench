@@ -1,10 +1,11 @@
 /**
  * 명세(.agents/specs/) · 목표(.agents/goals/) 글 한 장을 읽는 함수 (명세 133). 앱 문서 화면, 서버, `pnpm agent:dev-status`가 이 파일 하나를 쓴다.
- * 스크립트는 설치 없이 node만으로 돌아야 해서 .ts가 아니라 .mjs로 두고 spec-lines.mjs(줄과 칸 나누기)와 spec-words.mjs(화면에 보일 말)만 import한다. 타입은 spec-doc.d.mts.
+ * 스크립트는 설치 없이 node만으로 돌아야 해서 .ts가 아니라 .mjs로 두고 spec-lines.mjs(줄과 칸 나누기)와 spec-words.mjs(화면에 보일 말), goal-parts.mjs(목표의 칸)만 import한다. 타입은 spec-doc.d.mts.
  * 글만 받는다: 파일 · git · 네트워크를 읽지 않는다. PR에서 정하는 값(진행 중, 맡은 에이전트)은 PR 목록을 인자로 받는다.
  * 글의 꼴은 .agents/specs/README.md에 있다.
  */
 import { areaNames, branchAgent, firstSentence, plain, readTry } from './spec-words.mjs'
+import { GOAL_CONDITIONS, GOAL_ENDED, GOAL_WHY, goalIds, goalParts } from './goal-parts.mjs'
 import { BRIEF_COUNT, isReport, lineKinds, noComments, partNumber, REPORT_PARTS, reportRanges, seenLines, unfenced } from './spec-lines.mjs'
 export { BRIEF_COUNT, branchAgent, isReport, lineKinds, REPORT_PARTS, reportRanges, seenLines, unfenced }
 
@@ -484,14 +485,34 @@ function approvedLines(body, n) {
   }
   return [...own, ...also.filter(Boolean).map((l) => `보임 ${l}`)].map((l) => l.trim())
 }
+/** 조건을 적은 목표에서 승인한 글: 첫머리의 글, 정한 까닭의 칸, 이룬 것으로 볼 조건 (명세 143). 조건을 적지 않은 옛 목표와 명세는 앞의 읽는 법 그대로다: 승인을 잃지 않게 */
+function goalLines(body) {
+  const { parts, before } = goalParts(body)
+  return GOAL_CONDITIONS in parts ? [before, ...[...GOAL_WHY, GOAL_CONDITIONS].map((n) => `[${n}]\n${parts[n] ?? ''}`)] : []
+}
 /** 다섯 칸의 글 (APPROVED_SECTIONS의 차례). 옛 명세의 첫 칸은 「내가 읽을 것」이고, 새 양식의 첫 칸은 목표 말고 1–6번이다. 이 글의 해시가 승인 줄에 적혀 있다: 읽는 법을 바꾸면 승인한 명세가 승인을 잃는다.
  * 새 양식의 첫 칸은 빈칸으로 시작한다: 글의 줄은 앞 빈칸을 떼므로 옛 양식으로 바꿔 쓴 글과 같을 수 없다. 옛 글에 정한 번호의 1–6번 제목이 섞였으면 화면에 보이는 그 칸도 넣는다 */
 export function approvedParts(text) {
   const { body } = specFrontMatter(text), lines = seenLines(body), mixed = lines.some((l) => partNumber(l) && partNumber(l) <= BRIEF_COUNT)
   if (isReport(lines)) return APPROVED_SECTIONS.map((n, i) => (i ? approvedLines(body, n) : [' 열두 칸', ...REPORT_PARTS.slice(1, BRIEF_COUNT).flatMap((x) => [`[${x}]`, ...approvedLines(body, x)])]).join('\n'))
-  const first = [specSection(body, '내가 읽을 것') ?? '', ...(mixed ? reportRanges(lines, REPORT_PARTS.slice(0, BRIEF_COUNT)).map(([a, b]) => lines.slice(a, b).join('\n')) : [])].join('\n')
+  const first = [specSection(body, '내가 읽을 것') ?? '', ...(mixed ? reportRanges(lines, REPORT_PARTS.slice(0, BRIEF_COUNT)).map(([a, b]) => lines.slice(a, b).join('\n')) : []), ...goalLines(body)].join('\n')
   return APPROVED_SECTIONS.map((n, i) => (i ? specSection(body, n) ?? '' : first).split('\n').filter((l) => !MARK.test(l)).map((l) => unticked(l).trim()).filter(Boolean).join('\n'))
 }
+
+/** 이날부터 정한 목표는 배경과 이유의 칸을 갖추어야 한다: 앞의 목표에 없는 배경을 지어내지 않는다 (2026-12-29 사용자 결정) */
+export const GOAL_PARTS_FROM = '2026-12-29'
+/** 채우지 않은 칸. 「없음」은 고르지 않은 방향에만 적을 수 있다 */
+const goalMissing = (parts, names) => names.filter((n) => {
+  const s = plain(noComments(parts[n] ?? '')).replace(/[^\p{L}\p{N} ]/gu, '').trim()
+  return !s || (n !== '고르지 않은 방향' && /^(?:해당 ?없음|없음|모름|미정|나중에?|추후|TBD|TODO)$/i.test(s))
+})
+/** 승인하기 전에 채울 목표의 칸. name = 파일 이름. 앞이 GOAL_PARTS_FROM보다 이른 날짜인 옛 목표만 보지 않는다. 그 목표도 조건을 적어 묶어 맡기려 하면 본다 */
+export function goalGaps(text, name) {
+  const { parts } = goalParts(specFrontMatter(text).body), day = /^(\d{4}-\d{2}-\d{2})-/.exec(name)?.[1]
+  return day && day < GOAL_PARTS_FROM && !(GOAL_CONDITIONS in parts) ? [] : goalMissing(parts, GOAL_WHY)
+}
+/** 바꾸거나 그만둔 목표에 빠진 칸 (specFiles.test.ts가 CI에서 본다) */
+export const goalEndGaps = (text) => goalMissing(goalParts(specFrontMatter(text).body).parts, GOAL_ENDED)
 
 /**
  * 글 한 장을 읽는다. file은 저장소 기준 경로(.agents/specs/… · .agents/goals/…): 번호 · 종류 · archive를 여기서 안다.
@@ -530,14 +551,16 @@ export function readSpecDoc(text, { file, prs = [], approvedText = null, compare
   // 명세는 「승인할 내용」의 칸이 모두 있고 다른 에이전트가 자세한 글과 견준 뒤에만 「승인 기다림」이 된다. 목표는 견줄 것이 없다
   const compared = specCompare(text), compare = compared && { date: compared.date, commit: compared.commit, ok: compared.ok, text: compared.text,
     stale: compared.sum ? compared.sum !== comparedSum(text) : comparedText === null || !sameCompared(comparedText, text) }
-  const gaps = kind === 'goal' ? [] : briefGaps(body, brief)
+  // 목표는 배경과 이유가 비면 승인하지 못한다 (명세 143). 승인한 뒤 비워도 같다
+  const gaps = kind === 'goal' ? (archived ? [] : goalGaps(text, name)) : briefGaps(body, brief)
   const asks = !approved && !archived && !design && fields.status === '승인 기다림'
-  const ready = kind === 'goal' || (!gaps.length && !!compare?.ok && !compare.stale)
+  const ready = !gaps.length && (kind === 'goal' || (!!compare?.ok && !compare.stale))
 
   let state
   if (design) state = null
   else if (archived) state = '완료'
   else if (!approved) state = asks && ready ? '승인 기다림' : '작성 중'
+  else if (kind === 'goal' && gaps.length) state = '작성 중'
   else if (changed.length) state = '승인 기다림'
   else if (kind === 'goal') state = '승인함'
   else if (allBuilt && waits.length) state = '확인 기다림'
@@ -554,6 +577,7 @@ export function readSpecDoc(text, { file, prs = [], approvedText = null, compare
     short: fields.short || null,
     area: areaNames(fields.area),
     goal: 'goal' in fields ? goalId(fields.goal) : goalId(linked ? linked[1] ?? linked[2] : null),
+    meets: kind === 'spec' ? goalIds(fields.meets) : [],
     summary: fields.summary || firstSentence(specSection(body, '목표')),
     state, design,
     approved, approvedOn: date, changedSections: changed, gaps, asks, compare, end, moved,

@@ -23,11 +23,13 @@ code:
   - apps/web/src/wikiLinks.ts
 ---
 <!-- ko -->
-- 「기본정보」는 종류, 상태와 다시 열 조건, 요약, 파일 이름, 「고친 때」입니다. 종류는 노트와 그 형식(Markdown, LaTeX)입니다.
+- 「기본정보」는 종류, 상태와 다시 열 조건, 요약, 파일 이름, 「쓴 이」, 「고친 때」입니다. 종류는 노트와 그 형식(Markdown, LaTeX)입니다.
   - Markdown 노트의 상태는 진행 상태 뒤에 확인함 · 확인 전과 잠김을 보입니다. 개념노트와 같은 칸입니다(12/13). 연필을 켜면 확인을 고르고 잠급니다.
   - 요약은 여러 줄로 200자까지 씁니다. 「- 」는 목록을 만듭니다. 요약이 비어 있으면 앱이 본문의 첫 문단을 옅게 보입니다.
+  - 「쓴 이」는 이 파일을 고친 모두이고, 먼저 쓴 이가 앞입니다(12/29, 명세 156). git 기록에서 읽고, 노트를 옮기기 전의 기록도 셉니다. 기록이 없으면 이 줄이 없습니다. 개념노트도 같습니다.
   - 「고친 때」는 이 파일의 마지막 커밋의 날짜와 수정한 사람입니다. 에이전트는 이름으로, 사용자는 「나」로 보입니다. 커밋하지 않은 변경사항이 있으면 「올리기 전 고침 있음」을 보입니다.
 - 「노트」 절은 성격과 주제를 보입니다. 첫 번째 주제가 주 주제입니다. 주제는 알약이고, 누르면 그 주제 화면으로 갑니다. 읽을 때는 테두리만 있는 알약, 연필을 켜면 바탕을 칠한 알약에 빼기 ×가 붙습니다.
+  - 작업에서 나온 노트는 「나온 작업」에 그 작업의 링크를 보입니다(12/29, 명세 156). 주제로 옮긴 뒤에도 남습니다.
 - 그 아래 목록은 이 노트가 증명하는 진술입니다. LaTeX 노트는 본문에 쓴 개념노트 · 이 노트를 인용한 노트 · 관련 대화도 이 자리에 보입니다. 목록은 다섯 개까지 보이고 나머지는 펼쳐 봅니다.
 - Markdown 노트의 링크와 인용은 정보가 아니라 레일의 「링크」와 「인용한 논문」 패널에 있습니다(12/28). 개념노트와 문헌노트도 같은 패널을 씁니다.
   - 「링크」는 참조한 노트(이 노트가 본문에서 가리키는 노트) · 사용처(이 노트를 가리키거나 쓰는 노트와 프로젝트) · 관련 대화 · 아직 없는 노트 차례입니다. 앱이 본문에서 계산하고, 비어 있는 묶음은 숨깁니다. 다른 프로젝트의 노트에는 프로젝트 이름이 붙습니다. 노트는 열 개까지 보이고 나머지는 펼쳐 봅니다.
@@ -81,11 +83,13 @@ code:
   - 출처: 사용자 결정(시안 카드 2a)
 
 <!-- en -->
-- "Basic info" is the kind, the status and the reopen condition, the summary, the file name and "Last changed". The kind is note and its format (Markdown, LaTeX).
+- "Basic info" is the kind, the status and the reopen condition, the summary, the file name, "Written by" and "Last changed". The kind is note and its format (Markdown, LaTeX).
   - For a Markdown note, the status shows Reviewed or Not reviewed, and Locked, after the progress status. These are the same fields as concept notes (12/13). With the pencil on, the user chooses the review status and locks the note.
   - The summary has several lines and up to 200 characters. "- " makes a list. If the summary is empty, the app shows the first paragraph of the body in faint text.
+  - "Written by" is everyone who edited this file, first writer first (12/29, spec 156). The app reads it from the git history, including the history before the note was moved. Without a history the line does not show. Concept notes have it too.
   - "Last changed" is the date and the person of the last commit of this file. An agent shows by its name, and the user shows as "Me". If there are changes that are not committed, it shows "Changes not yet committed".
 - The "Note" section shows the kind and the topics. The first topic is the main topic. A topic is a pill, and clicking it goes to that topic screen. While reading it is an outline pill, and with the pencil on it is a filled pill with a remove ×.
+  - A note that came from a task shows a link to it in "From task" (12/29, spec 156). The link stays after the note moves to a topic.
 - The list below is the statements that this note proves. A LaTeX note also shows the concept notes that the body uses, the notes that cite this note and the related conversations here. A list shows up to five items, and the user opens the rest.
 - The links and citations of a Markdown note are not in Info but in the "Links" and "Cited papers" panels of the rail (12/28). Concept notes and literature notes use the same panels.
   - "Links" has, in order, the notes this note refers to, the places that use this note (notes and projects), the related conversations and the notes that do not exist yet. The app computes them from the body and hides empty groups. A note of another project carries the project name. Up to ten notes show, and the user opens the rest.

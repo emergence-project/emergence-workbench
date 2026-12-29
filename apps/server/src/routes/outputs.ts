@@ -9,6 +9,7 @@ import { contentTypeOf, openWithSystem, revealInFinder } from '../materials.js'
 import { outputFrame, OUTPUT_FRAME_CSP } from '../outputFrame.js'
 import { outputDrawing } from '../outputDrawing.js'
 import { tikzSetupOf } from '../figures.js'
+import { printPage, SLIDE_PRINT_CSP } from '../slidePrint.js'
 import { SLIDE_FRAME, SLIDE_STRIP, slidePlace } from '../slideFrame.js'
 import { SVG_FRAME,SVG_FRAME_CSP } from '../svgFrame.js'
 import { addOutput, deleteOutput, editOutputText, listOutputs, newSlides, outputFile, outputInbox, patchOutput, readOutput } from '../outputs.js'
@@ -52,6 +53,11 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
     if (v !== undefined && !(Number.isInteger(v) && v > 0)) throw new WorkbenchError(400, t('판 번호가 올바르지 않음', 'Invalid version number'))
     const file = outputFile(wbOf(req.params.rid), req.params.oid, v)
     reply.header('cache-control', 'no-cache')
+    // 슬라이드를 PDF로 내보내기 (명세 169): 같은 벽에 인쇄 창만 더 연다
+    if (req.query.view === 'print' && /\.html?$/i.test(file)) {
+      reply.header('content-security-policy', SLIDE_PRINT_CSP).header('x-dns-prefetch-control', 'off').header('referrer-policy', 'no-referrer')
+      return reply.type('text/html; charset=utf-8').send(printPage(await fs.promises.readFile(file, 'utf8')))
+    }
     if (req.query.view !== undefined) {
       if (req.query.view !== 'frame' || !/\.html?$/i.test(file)) throw new WorkbenchError(400, t('웹 쪽만 이렇게 봅니다', 'Only web pages are shown this way'))
       reply.header('content-security-policy', OUTPUT_FRAME_CSP).header('x-dns-prefetch-control', 'off').header('referrer-policy', 'no-referrer')
@@ -94,7 +100,14 @@ export function registerOutputs(app: FastifyInstance, ctx: RouteContext): void {
   /** 판 하나를 이 컴퓨터의 기본 앱으로 열기: { v? } */
   app.post<{ Params: { rid: string; oid: string } }>('/api/researches/:rid/outputs/:oid/open', replies(C.OutputOk), async (req): Promise<C.OutputOk> => {
     const b = parseBody(C.OutputOpenBody, req.body ?? {})
-    await openWithSystem(outputFile(wbOf(req.params.rid), req.params.oid, b.v))
+    const file = outputFile(wbOf(req.params.rid), req.params.oid, b.v)
+    if (!b.print) await openWithSystem(file)
+    else {
+      if (!/\.html?$/i.test(file)) throw new WorkbenchError(400, t('HTML 슬라이드만 PDF로 내보냅니다', 'Only HTML slides are exported to PDF'))
+      const page = path.join(await fs.promises.mkdtemp(path.join(os.tmpdir(), 'rw-print-')), path.basename(file))
+      await fs.promises.writeFile(page, printPage(await fs.promises.readFile(file, 'utf8')), { mode: 0o600 })
+      await openWithSystem(page)
+    }
     return { ok: true }
   })
   /**

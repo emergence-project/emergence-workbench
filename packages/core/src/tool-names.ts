@@ -73,6 +73,7 @@ const ACTS: Names = {
   ExitPlanMode: ['계획 보이기', 'Show plan'],
   AskUserQuestion: ['질문하기', 'Ask question'],
 
+  review_propose: ['검토 제안하기', 'Propose review'],
   account_propose: ['계정 제안하기', 'Propose account'],
   day_memo_add: ['달력 메모 적기', 'Add calendar memo'],
   day_memo_edit: ['달력 메모 고치기', 'Edit calendar memo'],
@@ -139,6 +140,7 @@ const ACTS: Names = {
   room_invite: ['방에 부르기', 'Invite to room'],
   room_remove: ['방에서 내보내기', 'Remove from room'],
   setting_propose: ['설정 변경 제안하기', 'Propose settings change'],
+  canon_propose: ['정본 후보 내기', 'Propose canonical note'],
   topic_propose: ['주제 제안하기', 'Propose topic'],
   task_propose: ['작업 제안하기', 'Propose task'],
   verification_check: ['Lean 검사하기', 'Check Lean code'],

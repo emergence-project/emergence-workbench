@@ -1,5 +1,4 @@
 // pnpm test — 검사를 모두 돌리고 끝에 모아 알린다. 앞 검사가 실패해도 뒤 검사(화면 기준·파일 이름 등)를 건너뛰지 않는다.
-//   --without-server-main: 서버의 주된 시험(test:main)을 뺀다. CI의 server 작업이 나누어 돌린다 (ci.yml, 명세 159). 끝 요약에 건너뜀으로 적는다
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -7,20 +6,10 @@ import { fileURLToPath } from 'node:url'
 import { startRunTmp } from './test-tmp.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const args = process.argv.slice(2)
-if (args.some((a) => a !== '--without-server-main')) { console.error(`모르는 선택: ${args.join(' ')}`); process.exit(1) }
-const withoutServerMain = args.length > 0
 const tests = (dir) => fs.readdirSync(path.join(root, dir)).filter((f) => f.endsWith('.test.mjs')).map((f) => `${dir}/${f}`)
 /** @type {[name: string, cmd: string, args: string[], skip?: () => string | false][]} */
 const steps = [
-  ...(withoutServerMain
-    // 이름을 바꿔 서버 시험이 조용히 빠지지 않게, 뺀 것도 단계로 남긴다
-    ? /** @type {typeof steps} */ ([
-      ['패키지 테스트 (서버 밖)', 'pnpm', ['-r', '--filter', '!@rw/server', 'run', 'test']],
-      ['서버의 파일 감시 시험', 'pnpm', ['--filter', '@rw/server', 'run', 'test:watch']],
-      ['서버의 주된 시험', '', [], () => 'CI의 server 작업이 나누어 돌린다'],
-    ])
-    : /** @type {typeof steps} */ ([['패키지 테스트', 'pnpm', ['-r', 'run', 'test']]])),
+  ['패키지 테스트', 'pnpm', ['-r', 'run', 'test']],
   // zsh가 없는 곳(클라우드)에서는 테스트가 모두 건너뛰어져 "tests 0"으로 통과처럼 보인다. 끝 요약에 건너뜀으로 따로 적는다
   ['원격 스크립트', 'node', ['--test', ...tests('scripts/remote')], () => !fs.existsSync('/bin/zsh') && '/bin/zsh 없음'],
   ['파일 안전', 'node', ['--test', ...tests('scripts/safety')]],

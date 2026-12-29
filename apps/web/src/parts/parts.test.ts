@@ -9,6 +9,8 @@ const USE: Record<string, string> = {
   btn: 'Button', 'icon-btn': 'IconButton', a: 'TextButton', tag: 'Tag · TagButton', empty: 'Empty · EmptyBox',
   segmented: 'Segmented · SegmentedInline', 'mini-select': 'Select mini', 'rs-select': 'Select',
   'pf-box': 'FindBox', 'lt-table': 'ListTable', 'add-row': 'AddRow', 'card-grid': 'CardGrid', banner: 'Banner', 'set-row': 'SetRow',
+  // 왼쪽 목록 (12/29): 20개 파일이 줄을 따로 그려 높이가 일곱 가지였다
+  nav: 'SideRow', 'side-name': 'SideLabel', 'wg-box': 'WidgetBox',
   'pane-head': 'PaneHead · PageHead', 'sec-head': 'SecHead',
   // 띄우는 메뉴 · 고르기 (12/14): 자리 안에 그리면 넘친 것을 자르는 패널 · sticky 머리줄에 잘린다. 띄움 층이 body에 띄우고 창 안에 자리를 잡는다
   menu: 'Popover · MoreMenu',

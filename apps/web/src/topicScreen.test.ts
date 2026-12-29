@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { NoteRow } from './api'
-import { cardTime, charCount, descriptionLines } from './parts/cardParts'
+import { cardDay, cardTime, charCount, descriptionLines } from './parts/cardParts'
 import { LOOSE_TOPIC_ID } from './noteKinds'
-import { gridColumns, notesInPeriod, notesOfTopic, periodStart, sortNotes, sortTopics } from './topicNotes'
+import { gridColumns, isClosed, notesInPeriod, notesOfTopic, periodStart, sortNotes, sortTopics, topicsAfterMove } from './topicNotes'
 
 const row = (id: string, p: Partial<NoteRow>): NoteRow => ({
   id, type: 'note', file: `workbench/topics/t/${id}/note.md`, format: 'md', title: id, status: 'in-progress', topics: [], star: false, mtime: 0, hash: '', ...p,
@@ -28,6 +28,24 @@ describe('주제 화면 노트 순서', () => {
   })
 })
 
+describe('정본과 목차에서 옮기기 (명세 156)', () => {
+  it('확인한 노트는 「해결」이어도 접지 않는다. 폐기는 확인했어도 접는다', () => {
+    expect(isClosed(row('a', { status: 'solved' }))).toBe(true)
+    expect(isClosed(row('a', { status: 'solved', review: 'ok' }))).toBe(false)
+    expect(isClosed(row('a', { status: 'solved', review: 'changed' }))).toBe(true)
+    expect(isClosed(row('a', { status: 'stopped', review: 'ok' }))).toBe(true)
+    expect(isClosed(row('a', {}))).toBe(false)
+  })
+  it('끌어온 자리의 주제만 바꾸고 다른 주제와 차례(주 주제)는 둔다', () => {
+    expect(topicsAfterMove(['a'], 'a', 'b')).toEqual(['b'])
+    expect(topicsAfterMove(['a', 'c'], 'a', 'b')).toEqual(['b', 'c'])
+    expect(topicsAfterMove(['a', 'c'], 'c', 'b')).toEqual(['a', 'b'])
+    expect(topicsAfterMove(['a', 'b'], 'a', 'b')).toEqual(['b'])
+    expect(topicsAfterMove([], LOOSE_TOPIC_ID, 'b')).toEqual(['b'])
+    expect(topicsAfterMove(['a', 'c'], 'a', LOOSE_TOPIC_ID)).toEqual([])
+  })
+})
+
 describe('카드 글', () => {
   it('설명의 "- " 줄은 글머리표, 빈 줄은 뺀다', () => {
     expect(descriptionLines('첫 줄\n\n- 둘째\n- 셋째')).toEqual([{ text: '첫 줄', bullet: false }, { text: '둘째', bullet: true }, { text: '셋째', bullet: true }])
@@ -37,6 +55,7 @@ describe('카드 글', () => {
     const now = new Date(2026, 9, 5, 12)
     expect(cardTime(new Date(2026, 9, 5, 9, 40).getTime(), now)).toBe('10/5 09:40')
     expect(cardTime(new Date(2025, 0, 2).getTime(), now)).toBe('2025/1/2')
+    expect([cardDay('2026-12-09', now), cardDay('2025-01-02', now)]).toEqual(['12/9', '2025/1/2'])
   })
 })
 

@@ -33,6 +33,7 @@ code:
   - apps/server/src/topics.ts
   - apps/server/src/routes/topics.ts
   - apps/web/src/topicNotes.ts
+  - apps/web/src/TopicTree.tsx
   - apps/web/src/AgentTopicCard.tsx
   - apps/web/src/ChangeBox.tsx
   - apps/web/src/topicCard.ts
@@ -42,15 +43,18 @@ code:
 ---
 <!-- ko -->
 - 사용자가 주제 이름을 누르면 앱이 주제 화면을 엽니다. 이 주제의 노트가 노트 카드로 있습니다. 노트 하나가 여러 주제에 들면 그 노트는 모든 주제 화면에 카드로 보입니다.
-- 노트 카드는 지식 첫 화면과 논문 첫 화면과 같은 문서 카드입니다(11/30).
+- 노트 카드는 지식 첫 화면과 논문 첫 화면과 같은 문서 카드입니다(11/30). 카드에는 고친 날만 보이고, 시각은 마우스를 올리면 보입니다.
   - 미리보기는 노트를 열었을 때의 모습입니다. Markdown 노트는 읽기 화면처럼 보입니다. LaTeX 노트는 컴파일한 PDF의 첫 쪽을 보이고, 이 컴퓨터에 PDF가 없으면 원문의 앞부분을 보입니다.
-  - 속성은 상태, 성격, 최근 시각입니다. 성격은 증명, 계산, 이론, 검증, 요약, 탐색, 미분류입니다. 계산 노트는 수치를 돌립니다. 이론 노트는 식을 유도하고 확인합니다.
+  - 속성은 상태, 성격, 최근 시각입니다. 사용자가 확인한 노트(정본)는 최근 시각의 자리에 ✓와 확인한 날을 보입니다. 확인한 뒤 본문이 바뀌면 「확인 뒤 고침」을 보입니다. 확인 전인 노트에는 표시가 없습니다(12/29, 명세 156). 성격은 증명, 계산, 이론, 검증, 요약, 탐색, 미분류입니다. 계산 노트는 수치를 돌립니다. 이론 노트는 식을 유도하고 확인합니다.
   - 속성을 가리키면 앱이 노트가 든 주제, 「멈춤」 노트와 「폐기」 노트의 다시 열 조건, 설명을 보입니다.
   - 사용자가 ☆로 즐겨찾기한 노트는 어느 정렬에서도 앞에 옵니다.
-- 정렬은 최근 작업, 상태, 이름입니다. 「해결」 노트와 「폐기」 노트는 접는 패널에 모입니다. 정렬이 「상태」이면 이 노트도 다른 노트와 함께 놓입니다.
+- 정렬은 최근 작업, 상태, 이름입니다. 「해결」 노트와 「폐기」 노트는 접는 패널에 모입니다. 확인한 노트는 「해결」이어도 접지 않습니다. 정렬이 「상태」이면 이 노트도 다른 노트와 함께 놓입니다.
 - 「＋ 노트 만들기」는 이 주제에 새 노트를 만듭니다. 「노트 지정하기」는 다른 주제의 노트나 「주제 없는 노트」의 노트를 이 주제에도 지정합니다. 그 노트의 원래 주제와 주 주제는 그대로입니다. 주제가 없던 노트는 이 주제가 주 주제가 됩니다.
 - 옛날에 원고의 장을 묶은 주제는 「원고의 장 n개」를 보이고, 여기서 장 목록을 엽니다.
 - 왼쪽 사이드바도 주제 아래에 같은 노트를 보입니다. 노트의 원래 자리는 주 주제 아래입니다. 주 주제가 다른 노트는 이 주제 아래에 흐린 글씨로 한 번 더 보이고, 가리키면 주 주제 이름을 보입니다(10/28).
+- 사이드바의 노트 줄에서는 확인한 노트에만 ✓가 붙습니다. 사용자는 사이드바에서 주제도 정리합니다(12/29, 명세 156).
+  - 「주제」 옆의 ＋는 새 주제를 만들고 그 주제 화면을 엽니다. 주제 이름의 연필은 이름을 그 자리에서 고칩니다. ↵는 저장하고 Esc는 취소합니다.
+  - 노트를 다른 주제로 끌어 놓으면 끌어온 자리의 주제만 바뀌고, 그 노트의 다른 주제는 그대로입니다. 「주제 없는 노트」에 놓으면 그 노트의 주제를 모두 뺍니다.
 - 주제 이름 아래의 설명은 여섯 줄까지 보이고 「더 보기」로 폅니다(12/26).
 - 사용자는 「주제 수정」 창에서 이름(80자), 설명(1,000자), 카드 미리보기 글(30자), 그림, 바탕색을 고칩니다. 바탕색은 프로젝트 색(기본값)이나 정해 둔 다섯 색입니다.
   - 설명의 「- 」는 목록을 만듭니다. 카드 미리보기 글의 `$…$`는 수식입니다. 그림과 바탕색은 창 안의 주제 카드에 바로 보입니다.
@@ -65,7 +69,7 @@ code:
   - 같은 주제의 새 제안은 답하지 않은 옛 카드를 대신합니다. 다른 주제의 카드는 그대로 있습니다.
   - 카드 미리보기 글 · 그림 · 바탕색 · 즐겨찾기와 주제 삭제는 제안할 수 없습니다. 중앙 대화는 이 카드를 열지 못합니다.
   - 사용자의 답은 대화를 깨우지 않고, 다음에 보내는 말과 함께 에이전트에게 갑니다.
-- 「주제 없는 노트」는 주제를 정하지 않은 노트를 성격과 관계없이 모은 화면이고, 주제 화면과 같습니다. 주제가 하나도 없는 프로젝트에서도, 폰에서도 같은 이름입니다(12/23). 노트의 오른쪽 사이드바에서 주제를 고르면 그 노트는 그 주제로 갑니다.
+- 「주제 없는 노트」는 주제를 정하지 않은 노트를 성격과 관계없이 모은 화면이고, 주제 화면과 같습니다. 작업에 딸린 노트는 여기가 아니라 그 작업의 「읽을 글」에 있습니다(12/29, 명세 156). 주제가 하나도 없는 프로젝트에서도, 폰에서도 같은 이름입니다(12/23). 노트의 오른쪽 사이드바에서 주제를 고르면 그 노트는 그 주제로 갑니다.
 ### 목적
 - 한 소주제에 딸린 노트를 한곳에서 보고 묶고 싶습니다.
 ### 의도
@@ -80,6 +84,7 @@ code:
 - 정한 것이 아직 없습니다(12/7 바꿀 때 기록에서 찾지 못함).
 ### 지킬 것
 - 노트 지정은 그 노트의 원래 주제와 주 주제를 바꾸지 않습니다.
+- 확인 표시(✓)는 사용자가 확인한 글에만 붙습니다.
 - 다른 곳에서 `research.yaml`이 바뀌었으면 덮어쓰지 않고 알립니다.
 - 노트 카드는 지식 · 논문 첫 화면과 같은 문서 카드를 씁니다.
 - 주제 제안 카드는 사용자만 답합니다. 에이전트와 중앙은 답하지 못합니다.
@@ -100,18 +105,25 @@ code:
   - 까닭: 목록으로 쓴 설명이 300자와 20줄을 넘었다. 접지 않으면 긴 설명이 노트 카드를 아래로 민다.
   - 다시 볼 때: 설명이 1,000자로도 모자라 주제에 본문이 필요해질 때.
   - 출처: 사용자 피드백 12/25 19:01
+- **확인한 노트(정본)를 카드와 사이드바에서 ✓로 보이고, 확인 전인 노트에는 표시를 붙이지 않는다.** (2026-12-29)
+  - 까닭: 노트가 많아지면 믿고 볼 글을 바로 찾기 어렵다. 확인 전까지 표시하면 표시가 거의 모든 노트에 붙는다.
+  - 다시 볼 때: 확인 전인 노트를 따로 찾아야 할 때.
+  - 출처: 명세 156, 사용자 결정
 
 <!-- en -->
 - When the user clicks a topic name, the app opens the topic screen. The notes of this topic are there as note cards. If a note is in several topics, the note shows as a card on all of those topic screens.
-- A note card is the same document card as on the Knowledge home and the Papers home (11/30).
+- A note card is the same document card as on the Knowledge home and the Papers home (11/30). The card shows only the day of the last change; the time shows on hover.
   - The preview is the note as it looks when open. A Markdown note looks like its reading view. A LaTeX note shows the first page of its compiled PDF, and if this computer has no PDF, the start of the source text.
-  - The properties are the status, the kind and the last activity. The kinds are Proof, Calculation, Theory, Verification, Summary, Exploration and No kind. A calculation note runs numbers. A theory note derives and checks equations.
+  - The properties are the status, the kind and the last activity. A note the user reviewed shows ✓ and the review date in place of the last activity. If the body changed after the review, it shows "Edited after review". A note not reviewed yet has no mark (12/29, spec 156). The kinds are Proof, Calculation, Theory, Verification, Summary, Exploration and No kind. A calculation note runs numbers. A theory note derives and checks equations.
   - When the user points to the properties, the app shows the topics of the note, the reopen condition of a "Blocked" or "Dropped" note, and the description.
   - A note that the user stars with ☆ comes first in every sort.
-- The sorts are recent work, status and name. "Solved" and "Dropped" notes collect in a foldable panel. If the sort is "Status", these notes stay with the other notes.
+- The sorts are recent work, status and name. "Solved" and "Dropped" notes collect in a foldable panel. A reviewed note does not fold, even when it is "Solved". If the sort is "Status", these notes stay with the other notes.
 - "＋ New note" makes a new note in this topic. "Assign notes" assigns notes from other topics or from "Notes without a topic" to this topic too. The original topics and the main topic of those notes stay the same. For a note that had no topic, this topic becomes its main topic.
 - A topic that once grouped manuscript chapters shows "Manuscript chapters: n", and the user opens the chapter list there.
 - The left sidebar also shows the same notes under the topic. The original place of a note is under its main topic. A note with a different main topic shows once more under this topic in faded text, and pointing to it shows the name of its main topic (10/28).
+- In the sidebar only reviewed notes carry ✓. The user also arranges topics in the sidebar (12/29, spec 156).
+  - ＋ next to "Topics" makes a new topic and opens its screen. The pencil on a topic name edits the name in place. ↵ saves and Esc cancels.
+  - Dragging a note onto another topic changes only the topic it was dragged from; its other topics stay. Dropping it on "Notes without a topic" removes all its topics.
 - The description under the topic name shows up to six lines, and "Show more" opens the rest (12/26).
 - In the "Edit topic" dialog the user edits the name (80 characters), the description (1,000 characters), the card preview text (30 characters), the image and the background color. The background color is the project color (the default) or one of five set colors.
   - In the description, "- " makes a list. In the card preview text, `$…$` is math. The image and the background color show at once on the topic card in the dialog.
@@ -126,7 +138,7 @@ code:
   - A new proposal for the same topic replaces its unanswered card. Cards of other topics stay.
   - The card preview text, image, background color, star and deletion cannot be proposed. The Central conversation cannot open this card.
   - The user's answer does not wake the conversation. The agent gets it with the next message.
-- "Notes without a topic" collects the notes that have no topic, whatever their kind, and it is the same as a topic screen. The name is the same in a project with no topics and on a phone (12/23). When the user selects a topic in the right sidebar of a note, the note moves to that topic.
+- "Notes without a topic" collects the notes that have no topic, whatever their kind, and it is the same as a topic screen. Notes of a task are not here but in the "Reading" of that task (12/29, spec 156). The name is the same in a project with no topics and on a phone (12/23). When the user selects a topic in the right sidebar of a note, the note moves to that topic.
 ### Purpose
 - The user wants to see and group the notes of one subtopic in one place.
 ### Intent
@@ -141,6 +153,7 @@ code:
 - Nothing is set yet (no record found when this was converted on 12/7).
 ### Keep
 - Assigning a note does not change its original topics or its main topic.
+- The review mark (✓) is only on text the user reviewed.
 - When `research.yaml` changed in another place, do not overwrite it; tell the user.
 - Note cards use the same document card as the Knowledge and Papers homes.
 - Only the user answers topic change cards. Agents and Central cannot.
@@ -161,3 +174,7 @@ code:
   - Why: descriptions written as a list passed 300 characters and 20 lines. Without the fold, a long description pushes the note cards down.
   - Revisit when: 1,000 characters are not enough and a topic needs a body of its own.
   - Source: user feedback 12/25 19:01
+- **Reviewed notes show ✓ on their cards and in the sidebar, and notes not reviewed yet have no mark.** (2026-12-29)
+  - Why: with many notes it is hard to find the text to trust. Marking notes not reviewed would put a mark on almost every note.
+  - Revisit when: the user needs to find the notes not reviewed yet.
+  - Source: spec 156, the user's decision

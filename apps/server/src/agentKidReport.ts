@@ -6,6 +6,7 @@
  * - 하위 에이전트가 뒤에서 도는 채 끝난 차례에는 부탁도 깨우기도 미룬다 (12/26, ReportLater): 부탁이 「이어 가지 말라」고 해서 일이 끊겼다.
  * - 한 차례에 한 번: 부탁한 차례(마지막 사용자 말이 부탁)는 다시 부탁하지 않는다. 그래도 보고가 없으면 kidOf가 noReport(작업 현황의 「보고 없음」)를 붙인다.
  */
+import type { FormField } from '@rw/core'
 import type { ChatMessageBody } from '@rw/core/contract/agentChats'
 import { LIVE, type Stored } from './agentChatsBase.js'
 import { kidReport, nudgedLast } from './agentCentralDigest.js'
@@ -74,6 +75,8 @@ export interface KidTurnEnd {
   note(): void
   /** 이 대화에 보낸다 (보일 글, 에이전트에게 줄 글) */
   send(m: ChatMessageBody, prompt: string): void
+  /** 「중앙에 보고」의 칸 (앱을 쓰는 대화만). 없으면 앱의 양식 */
+  report?(): FormField[] | undefined
   /** 바꾼 대화를 저장하고 화면에 알린다 */
   save(): void
   /** 아직 보낼 수 있는가 (앱이 꺼지는 중이 아니고 같은 대화가 남아 있음) */
@@ -96,7 +99,7 @@ export function kidTurnEnded(c: Stored, o: KidTurnEnd): void {
 /** 보고를 한 번 부탁한다. 그사이 바뀌었거나 보내지 못하면 false */
 function askReport(c: Stored, o: KidTurnEnd): boolean {
   if (!o.open() || c.state !== 'idle' || c.pending?.length || o.unread() || !wantsReport(c)) return false
-  try { o.send({ text: t('보고가 없어 앱이 한 번 다시 부탁했어요', 'No report, so the app asked once more') }, reportNudge()) } catch { return false }
+  try { o.send({ text: t('보고가 없어 앱이 한 번 다시 부탁했어요', 'No report, so the app asked once more') }, reportNudge(undefined, o.report?.())) } catch { return false }
   const u = [...c.items].reverse().find((it) => it.kind === 'user')
   if (u?.kind === 'user') { u.auto = true; u.nudge = true; o.save() }
   return true

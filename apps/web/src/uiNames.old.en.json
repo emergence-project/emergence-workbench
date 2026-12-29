@@ -1,4 +1,8 @@
 {
+  "쓰는 노트 없는 그림 모두 보기": "See all unused figures",
+  "논문 모두 보기": "See all papers",
+  "분류 모두 보기": "See all subjects",
+  "논문 프로젝트": "Paper projects",
   "작업 닫기": "Close task",
   "주 대화에 말하기": "Tell the main conversation",
   "이 대화 정보 보기": "This conversation info view",
@@ -265,5 +269,6 @@
   "시작 준비 요약": "Getting started summary",
   "AI 계정 관리": "Manage AI accounts",
   "Gemini API 키 넣기": "Add a Gemini API key",
-  "Claude API 키 넣기": "Add a Claude API key"
+  "Claude API 키 넣기": "Add a Claude API key",
+  "지침 파일 줄": "Guidance file row"
 }

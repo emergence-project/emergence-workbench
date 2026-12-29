@@ -38,9 +38,9 @@ code:
   - 태그는 그 논문을 출처로 적은 개념노트입니다. 개념노트는 머리말 `sources:`나 본문 `[@키]`로 출처를 적습니다. 개념노트를 고치면 태그도 바로 바뀝니다.
   - 카드는 왼쪽에 표지를, 오른쪽에 줄이지 않은 제목, 저자, 연도, 분류, 태그, 프로젝트, PDF 상태를 보입니다. 분류 칩은 그 분야를 열고, 태그 칩은 그 개념노트를 엽니다.
   - 창이 좁아도 카드 두 장이 250px씩 들어가면 한 줄에 두 장을 보입니다. 더 좁으면 한 장을 보입니다.
-  - 앱은 카드를 분야마다 묶습니다. 분야는 라이브러리의 「분류」입니다. 전체 문헌은 가장 위 분야로, 한 분야는 그 하위 분야로 묶습니다. 사용자는 「묶기」에서 「묶지 않음」을 고를 수 있습니다.
+  - 앱은 카드를 분야마다 묶습니다. 분야는 라이브러리의 「분류」입니다. 전체 목록은 가장 위 분야로, 한 분야는 그 하위 분야로 묶습니다. 사용자는 「묶기」에서 「묶지 않음」을 고를 수 있습니다.
   - 분류가 둘 이상인 논문은 맞는 분야마다 나옵니다. 그래서 묶음의 수를 더하면 전체보다 많습니다.
-  - 카드 위의 분야 칩은 사이드바의 분류와 같은 곳을 엽니다. 고른 분야의 ×는 전체 문헌으로 돌아갑니다.
+  - 카드 위의 분야 칩은 사이드바의 분류와 같은 곳을 엽니다. 고른 분야의 ×는 전체 목록으로 돌아갑니다.
   - 분류가 없는 논문의 카드에는 「＋ 분류」가 있습니다. 앱은 고르는 즉시 저장합니다.
 - 앱은 arXiv 번호나 DOI가 같은 논문을 한 논문으로 셉니다.
 - 앱은 논문 제목의 TeX를 수식으로 그립니다. 제목 · 저자 · 저널의 LaTeX 명령(`{\o}`, `\emph{…}`)은 글자로 바꿔 보입니다. bib 파일은 바꾸지 않습니다.
@@ -87,7 +87,7 @@ code:
   - Tags are the concept notes that name the paper as a source. A concept note names a source with `sources:` in its front matter or `[@key]` in its text. When a concept note changes, its tags change at once.
   - A card shows the cover on the left, and the full title, authors, year, subjects, tags, projects and PDF state on the right. A subject chip opens that field, and a tag chip opens that concept note.
   - In a narrow window, a row still shows two cards when each gets 250px. In a narrower window, it shows one.
-  - The app groups the cards by field. The fields are the subjects of the library. All literature is grouped by the top fields, and one field by the fields below it. The user can choose "None" in "Group".
+  - The app groups the cards by field. The fields are the subjects of the library. The full list is grouped by the top fields, and one field by the fields below it. The user can choose "None" in "Group".
   - A paper with two or more subjects appears in each field that fits. So the group counts add up to more than the total.
   - The field chips above the cards open the same place as the subjects in the sidebar. The × of the chosen field goes back to all literature.
   - The card of a paper without a subject has "＋ Subject". The app saves each choice immediately.

@@ -8,6 +8,7 @@ import type { ConceptIndex } from '../conceptIndex.js'
 import type { DeviceHub } from '../deviceServer.js'
 import type { AppDocRetried } from '@rw/core/contract/appDocs'
 import type { DeviceHelper, Devices } from '@rw/core/contract/devices'
+import type { EntrustGoal } from '@rw/core/contract/entrust'
 import type { GithubAccount } from '../githubAccount.js'
 import type { RestartHold } from '../restartHold.js'
 import type { Registry } from '../registry.js'
@@ -57,6 +58,8 @@ export interface RouteContext {
   appWorkDir?: (chat: string) => string | undefined
   /** 앱 고치기 대화의 제안 카드가 앱 문서를 읽고 넣는 길 (registerAppDocs가 채운다. PR을 열지 않는 앱에는 없다, routes/agentGuideCard.ts) */
   appDocDoor?: GuideDoor
+  /** 맡긴 명세가 목표의 조건을 다른 에이전트에게 보인다 (registerAppDocs가 채우고 routes/entrust.ts만 부른다: 화면이나 대화가 부르는 길은 없다) */
+  goalCheck?: (path: string, run: string, live: () => boolean) => Promise<EntrustGoal | null>
   /** 막힌 앱 문서 PR을 번호로 다시 시도한다 (registerAppDocs가 채우고 대화의 docRetry만 부른다) */
   docRetry?: (number: number) => Promise<AppDocRetried>
   /** 서버 쪽 기기 알림 (deviceServer.ts). 기기 관리(routes/devices.ts)와 피드백 돕기의 맡기기(routes/agentChats.ts)가 함께 쓴다: hubOf로 */

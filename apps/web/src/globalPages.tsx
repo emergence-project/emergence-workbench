@@ -11,7 +11,7 @@ import type { LibraryInfo } from './api'
 import { AboutPage, AgentEditsPage, DocsPage, DocsSide, Lazy } from './lazyPages'
 import { KnowledgeList } from './KnowledgeList'
 import { ConceptSide } from './ConceptNotes'
-import { StudyPage } from './Study'
+import { StudyPage, StudySide } from './Study'
 import { FeedbackRailCount, FeedbackTurnCount } from './FeedbackPage'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -71,8 +71,8 @@ export const GLOBAL_PAGES: {
   aria: string
   tip: string
   icon: ReactNode
-  /** 왼쪽 띠의 어디인지: 'home' 홈 바로 아래, 'top' 프로젝트 버튼 아래, 'bottom' 맨 아래. 'none'은 띠에 버튼 없이 under 화면 안의 페이지 */
-  rail: 'home' | 'top' | 'bottom' | 'none'
+  /** 왼쪽 띠의 어디인지: 'home' 홈 바로 아래, 'top' 프로젝트 버튼 아래(라이브러리), 'more' 그 아래 구분선 밑(네트워킹 · 공부, 12/29), 'bottom' 맨 아래. 'none'은 띠에 버튼 없이 under 화면 안의 페이지 */
+  rail: 'home' | 'top' | 'more' | 'bottom' | 'none'
   /** 이 화면에 있을 때 띠에서 켜 둘 화면 (예: 지도는 지식 안) */
   under?: Route['page']
   render(p: GlobalPageProps): ReactNode
@@ -91,7 +91,7 @@ export const GLOBAL_PAGES: {
     // 첫 화면의 라이브러리 정보, 목록의 분류 정보, 개념노트의 정보 | 기록 (10/10 노트 화면 틀)
     right: (r) => r.page === 'library',
     render: (p) => p.route.page === 'library' && isListRoute(p.route)
-      ? <KnowledgeList info={p.library} filters={{ subjectPrefix: p.route.subjectPrefix, issue: p.route.issue, check: p.route.check, showEmpty: p.route.showEmpty }} rightOpen={p.rightOpen} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />
+      ? <KnowledgeList info={p.library} filters={{ subjectPrefix: p.route.subjectPrefix, issue: p.route.issue, check: p.route.check, showEmpty: p.route.showEmpty, scope: p.route.scope }} rightOpen={p.rightOpen} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />
       : <LibraryPage info={p.library} topic={p.route.page === 'library' ? p.route.topic : undefined} rightOpen={p.rightOpen} layout={p.ui.layouts?.knowledge} onLayout={(next) => p.onLayout('knowledge', next)} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />,
     badge: () => <LibraryRailCount />,
   },
@@ -101,12 +101,6 @@ export const GLOBAL_PAGES: {
     side: (p) => <ConceptSide info={p.library} route={p.route} />,
     right: (r) => r.page === 'kmap',
     render: (p) => <KnowledgeMapPage info={p.library} topic={p.route.page === 'kmap' ? p.route.topic : undefined} rightOpen={p.rightOpen} onSaved={p.onSaved} />,
-  },
-  // 공부: 책 · 강의 (11/10 사용자 결정 "공부는 지식 라이브러리에", 안 A). 지식 사이드바의 「공부」 묶음에서 연다
-  {
-    page: 'study', label: '공부', name: t('공부', 'Study'), aria: t('공부', 'Study'), tip: t('공부 — 책 · 강의의 장과 개념노트', 'Study: chapters of books and lectures, and their concept notes'), icon: Icon.layers, rail: 'none', under: 'library',
-    side: (p) => <ConceptSide info={p.library} route={p.route} />,
-    render: (p) => <StudyPage book={p.route.page === 'study' ? p.route.book : undefined} onSaved={p.onSaved} />,
   },
   // 논문 라이브러리 (10/5). 10/6 L2: 첫 화면(PapersHome)과 목록(PapersPage)
   { page: 'shelf', label: '논문', name: t('논문', 'Papers'), aria: t('논문', 'Papers'), tip: t('논문 — 라이브러리의 논문과 책, PDF', 'Papers: papers, books and PDFs in the library'), icon: Icon.papers, rail: 'top',
@@ -129,10 +123,14 @@ export const GLOBAL_PAGES: {
       : <FiguresPage filter={p.route.page === 'figures' ? p.route.filter : undefined} open={p.route.page === 'figures' ? p.route.open : undefined} rightOpen={p.rightOpen} onSaved={p.onSaved} />),
     badge: () => <FiguresRailCount /> },
   // 저자와 소속을 설정에서 옮겨 왔다 (10/4 피드백). 사이드바에 사람, 사람마다 노트 참고 문헌의 논문
-  { page: 'network', label: '네트워킹', name: t('네트워킹', 'Networking'), aria: t('네트워킹', 'Networking'), tip: t('네트워킹 — 저자와 소속, 공동 연구자들', 'Networking: authors, affiliations and collaborators'), icon: Icon.network, rail: 'top',
+  { page: 'network', label: '네트워킹', name: t('네트워킹', 'Networking'), aria: t('네트워킹', 'Networking'), tip: t('네트워킹 — 저자와 소속, 공동 연구자들', 'Networking: authors, affiliations and collaborators'), icon: Icon.network, rail: 'more',
     side: (p) => <NetworkSide person={p.route.page === 'network' ? p.route.person : undefined} onSaved={p.onSaved} />,
     render: (p) => <NetworkPage person={p.route.page === 'network' ? p.route.person : undefined} onSaved={p.onSaved} />,
     badge: () => <NetworkRailCount /> },
+  // 공부: 책 · 강의. 12/29 사용자 결정: 확장이 아니라 기본 기능이고, 레일의 라이브러리 아래에 네트워킹과 한 묶음 (그 전에는 지식 사이드바의 줄, 11/10)
+  { page: 'study', label: '공부', name: t('공부', 'Study'), aria: t('공부', 'Study'), tip: t('공부 — 책 · 강의의 장과 개념노트', 'Study: chapters of books and lectures, and their concept notes'), icon: Icon.study, rail: 'more',
+    side: (p) => <StudySide book={p.route.page === 'study' ? p.route.book : undefined} />,
+    render: (p) => <StudyPage book={p.route.page === 'study' ? p.route.book : undefined} onSaved={p.onSaved} /> },
   // 에이전트 대화 (10/21 사용자 결정 "프로젝트 관리 먼저"): 모든 프로젝트의 대화. 프로젝트 안에서는 오른쪽 사이드바의 에이전트 탭이 지금 프로젝트의 대화 (10/22 안 A).
   // 띠에서는 홈 바로 아래 (10/21 피드백 "중요한 거니까 위로" · 사용자 "홈 아래는 어때?")
   { page: 'agent', label: '에이전트', name: t('에이전트', 'Agents'), aria: t('에이전트 대화', 'Agent conversations'), tip: t('에이전트 — 프로젝트마다 맡긴 대화', 'Agents: conversations you handed work to, per project'), icon: Icon.sparkList, rail: 'home',

@@ -86,7 +86,7 @@ When one paragraph has a citation that agrees and one that differs, add the page
 
 - **Edits that change the meaning.** If the strength, range or conclusion of a claim would change, do not edit; ask.
 - **Changing what an equation says.** Do not change expressions, signs, indices or numbers even when they look wrong; ask. Fix only a wrong sign, index or unit that another equation or definition in the same note confirms, with `small` as above.
-- **Changing checked notes.** The app does not write your edits to a note the user has checked (status solved; concept note checked: ok) or locked: it keeps them all as suggestions. Do not change such a note another way.
+- **Changing checked notes.** The app does not write your edits to a note the user has checked (status solved, or reviewed, even if edited after the review) or locked: it keeps them all as suggestions. Do not change such a note another way.
 - **Overwriting files.** Do not change note files with file-writing tools or shell commands (`sed -i` and the like). Do not edit record files directly either.
 - Rewriting the style wholesale, adding new content, reordering sections, or sending again a suggestion the user already discarded.
 

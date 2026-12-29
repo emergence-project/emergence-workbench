@@ -76,4 +76,14 @@ describe('에이전트 규칙 모음', () => {
     const empty = dir()
     expect(conceptRules(d, empty)).toBeNull()
   })
+
+  it('배운 것을 둘 세 자리의 기준은 앱 틀과 소개에서 같은 글이다 (명세 165 C1)', () => {
+    const read = (f: string) => fs.readFileSync(path.join(import.meta.dirname, '../../..', f), 'utf8')
+    const about = read('docs/about/knowledge/organizing-rules.md')
+    const [ko, en] = [about.split('<!-- en -->')[0]!, about.split('<!-- en -->')[1]!]
+    const places = (text: string) => text.split('\n').filter((l) => /^ {2}[123]\. \*\*/.test(l))
+    expect(places(ko)).toHaveLength(3)
+    expect(places(read('templates/shared-library/README.md'))).toEqual(places(ko))
+    expect(places(en).map((l) => /\*\*(.+?)\*\*/.exec(l)![1])).toEqual(['General knowledge', 'Shared project knowledge', 'The project'])
+  })
 })

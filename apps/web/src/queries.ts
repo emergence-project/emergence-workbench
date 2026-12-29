@@ -49,7 +49,7 @@ export const qk = {
   outputText: (rid: string, id: string, at: string) => ['project', rid, 'outputs', id, at] as const,
   /** 에이전트 › 작업물 받은편지함: 모든 프로젝트의 기다림 작업물 (12/8). 어느 프로젝트의 작업물 · 근거가 바뀌어도 다시 받는다 */
   outputsInbox: ['outputs-inbox'] as const,
-  /** 라이브러리 › 작업물 › 프로젝트별: 모든 프로젝트의 그림 형식 작업물 (12/9). 작업물이나 공용 그림(figures.yaml의 from)이 바뀌면 다시 받는다 */
+  /** 라이브러리 › 작업물 › 프로젝트: 모든 프로젝트의 그림 형식 작업물 (12/9). 작업물이나 공용 그림(figures.yaml의 from)이 바뀌면 다시 받는다 */
   figureOutputs: ['figure-outputs'] as const,
   /** 기록 글 속 저장소 경로 하나 (찾기만 · 내용까지) */
   repoFile: (rid: string, path: string, body: boolean) => ['project', rid, 'file', path, body] as const,
@@ -60,6 +60,8 @@ export const qk = {
   /** 지침 파일의 목록 · 하나 (명세 126). repoFiles 아래라 workbench/rules/가 바뀌면 함께 다시 받는다 */
   guides: (rid: string) => ['project', rid, 'file', '', 'guides'] as const,
   guide: (rid: string, path: string) => ['project', rid, 'file', '', 'guide', path] as const,
+  /** 운영 문서의 목록 (명세 158). repoFiles 아래라 노트 알림에 함께 다시 받는다 */
+  operatingDocs: (rid: string) => ['project', rid, 'file', '', 'operating'] as const,
   /** 프로젝트 정보 › 파일의 목록 (repoFiles 아래라 노트 · sources가 바뀌면 함께 다시 받는다) */
   repoTree: (rid: string) => ['project', rid, 'file', ''] as const,
   /** 저장소 상태(브랜치 · GitHub와 같은지 · 커밋 안 한 변경): 현황의 동기화 줄과 저장소 표가 함께 읽는다 */
@@ -132,6 +134,8 @@ export const qk = {
   /** 대화 작업 폴더의 시안 파일 (11/19). agent-chats 아래라 대화 알림 때 함께 다시 받는다 */
   agentMockups: (dir: string) => ['agent-chats', 'mockups', dir] as const,
   agentWork: ['agent-work'] as const,
+  /** 답을 기다리는 정본 후보 카드 (명세 156): 대화가 카드를 열고 닫을 때와 노트가 바뀔 때 다시 받는다 */
+  canonCards: (rid: string) => ['canon-cards', rid] as const,
   /** 터미널 세션(터미널에서 띄운 Claude Code · Codex)의 상태 (훅, 10/30) */
   agentHooks: ['agent-hooks'] as const,
   agentMcp: ['mcp-servers'] as const,
@@ -170,6 +174,7 @@ export const qk = {
   entrust: ['entrust'] as const,
   appDocsSearch: (q: string) => ['app-docs', 'search', q] as const,
   appDocsTree: ['app-docs', 'tree'] as const,
+  appDocBundle: (path: string) => ['app-docs', 'bundle', path] as const,
   appDocReach: (path: string) => ['app-docs', 'reach', path] as const,
   appDocPr: (number: number) => ['app-doc-pr', number] as const,
   /** 명세를 맡은 에이전트 (명세 133, 서버 agentTake.ts) */
@@ -197,6 +202,7 @@ export const qk = {
   recordTurns: ['research-issues', 'record-turns'] as const,
   /** 연구 공통 규칙 (설정 › 에이전트 › 공통 규칙, 개인 저장소 사본. 프로젝트 알림과 상관없다) */
   commonRules: ['common-rules'] as const,
+  myGuides: ['my-guides'] as const,
   /** 네트워킹 (사람 목록 · 등록 추천 · 사람 페이지). 사람 목록을 저장하면 이 키 전체를 다시 받는다 (network/people.tsx announce) */
   network: ['network'] as const,
   people: ['network', 'people'] as const,
@@ -253,7 +259,7 @@ export function invalidationKeys(e: WorkbenchEvent): QueryKey[] {
   // 플러그인을 설치 · 제거하면 그 기능의 자리(사이드바 줄 · 내 차례 · 홈의 수)가 바뀐다. App.tsx가 invalidatePluginChange로 따로 다시 받는다
   if (e.type === 'plugins') return []
   // 앱 고치기 대화의 피드백 화면은 slowInvalidationKeys가 (자주 오므로 느리게)
-  if (e.type === 'agent-chat') return [qk.agentChatLists, ...(e.id ? [qk.agentChat(e.id)] : [qk.agentChats]), qk.agentWork]
+  if (e.type === 'agent-chat') return [qk.agentChatLists, ...(e.id ? [qk.agentChat(e.id)] : [qk.agentChats]), qk.agentWork, ...(e.research.startsWith('_') ? [] : [qk.canonCards(e.research)])]
   const keys = projectKeys(e)
   // research는 프로젝트 키 전체라 현황도 들어 있다
   return e.type === 'research' ? keys : [...keys, qk.status(e.research), qk.changes(e.research)]
@@ -275,9 +281,9 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
   // 확인할 것의 수(researchIssues)는 맡긴 일 · 노트(에이전트 고침) · 기록과, 고침을 받거나 되돌릴 때의 research 알림에서 바뀐다
   switch (e.type) {
     // research.yaml(제목 · 주제 · 원고 선언 …)이 바뀌면 그 프로젝트의 모든 자료와 프로젝트 목록
-    case 'research': return [qk.project(rid), qk.verificationAll, qk.researches, qk.agentEdits(rid), qk.researchIssues, qk.outputsInbox]
+    case 'research': return [qk.project(rid), qk.canonCards(rid), qk.verificationAll, qk.researches, qk.agentEdits(rid), qk.researchIssues, qk.outputsInbox]
     // 노트 파일: 노트 목록 · 주제 카드 수 · 원고(노트도 원고일 수 있다) · 라이브러리의 "쓰는 곳" · 고침 검토
-    case 'note': return [qk.notes(rid), qk.blocks(rid), qk.verification(rid), qk.verification(LIBRARY_RID), qk.verificationAll, qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox, qk.claimLinks(rid)]
+    case 'note': return [qk.notes(rid), qk.canonCards(rid), qk.blocks(rid), qk.verification(rid), qk.verification(LIBRARY_RID), qk.verificationAll, qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox, qk.claimLinks(rid)]
     case 'statement': return [qk.summary(rid)]
     // 기록: 요약의 할 일과 기록 모음, 안 올린 기록 (일지도 올리는 기록이다)
     // 사람 페이지의 "나오는 곳"이 기록에서 이름을 찾는다

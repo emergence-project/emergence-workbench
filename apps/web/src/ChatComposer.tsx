@@ -303,7 +303,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     const has = (s: string) => s.toLowerCase().includes(q)
     const out: MenuPick[] = []
     // 방 사람과 「모두」는 맨 위 (시안 §7-6): 고르면 @이름을 글에 넣는다. @al처럼 다른 이름(@all)으로 찾으면 그 이름을 넣는다
-    for (const p of room?.people ?? []) {
+    for (const p of (room?.when?.(text) ?? true) ? room?.people ?? [] : []) {
       const name = has(p.label) ? p.label : p.aka && has(p.aka) ? p.aka : undefined
       if (name) out.push({ key: `p:${p.label}`, label: `@${name}`, meta: p.meta, run: () => replaceToken(`@${name} `) })
     }

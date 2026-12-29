@@ -27,14 +27,15 @@ const BUNDLE_IDS: readonly GuideBundleId[] = ['forms', 'rules', 'skills', 'manag
 
 const ENV_NAME: Record<AgentEnv, () => string> = {
   central: () => t('중앙', 'Central'),
-  project: () => t('프로젝트 · 라이브러리', 'Projects and library'),
+  project: () => t('프로젝트', 'Projects'),
+  library: () => t('라이브러리', 'Library'),
   app: () => t('앱 개발', 'App development'),
   outside: () => t('앱 밖 개발', 'Development outside the app'),
 }
 export const envName = (id: AgentEnv): string => ENV_NAME[id]()
 
-/** 앱을 쓰는 대화의 환경. 관리자 앱이 아니면 이 둘만 보인다: 앱 개발의 글은 그 앱에서 쓰지 않는다 */
-const USE_ENVS: readonly AgentEnv[] = ['central', 'project']
+/** 앱을 쓰는 대화의 환경. 관리자 앱이 아니면 이 셋만 보인다: 앱 개발의 글은 그 앱에서 쓰지 않는다 */
+const USE_ENVS: readonly AgentEnv[] = ['central', 'project', 'library']
 /** 이 앱에 있는 지침 화면인가 */
 export const guideShown = (to: GuidePage, admin: boolean): boolean => admin || (to.kind === 'env' && USE_ENVS.includes(to.id))
 

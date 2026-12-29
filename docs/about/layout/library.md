@@ -15,12 +15,13 @@ summary:
 ### 의도
 - 한 연구에서 검증한 개념과 읽은 논문이 다음 연구의 출발점이 됩니다.
 ### 구성요소
-- **지식** — 개념노트(여러 연구가 다시 쓰는 지식 하나)와, 개념노트 사이의 링크를 그린 지식 지도. 레일 › 지식에서 봅니다.
+- **지식** — 개념노트(일반지식이나 프로젝트 공통지식 하나)와, 개념노트 사이의 링크를 그린 지식 지도. 레일 › 지식에서 봅니다.
 - **논문** — 라이브러리의 논문과 책, 그 PDF, 문헌노트(논문 하나의 정리), 논문에 단 기록, 추천 논문. 프로젝트의 참고 자료도 논문 라이브러리로 이어집니다. 레일 › 논문에서 봅니다.
 - **작업물** — 노트에서 함께 쓰는 tikz · svg 등의 그림과, 프로젝트의 그림 형식 작업물. 레일 › 작업물에서 봅니다.
+- **공부** — 책 · 강의마다의 계획과 진도. 정리는 개념노트로 쌓습니다. 레일 › 공부에서 봅니다.
 - **분류** — 지식 · 논문 · 그림이 함께 쓰는 분류 나무. 항목마다 분류를 1–3개 붙입니다. 지식 · 논문 · 작업물의 사이드바에서 봅니다.
 ### 지킬 것
-- 정의는 한 곳에만 씁니다. 한 연구에서만 쓰는 것은 그 연구 저장소에, 두 연구 이상이 쓰는 것은 라이브러리에 둡니다.
+- 정의는 한 곳에만 씁니다. 일반지식과 프로젝트 공통지식은 라이브러리에, 한 프로젝트만 쓰는 특수 지식은 그 프로젝트에 둡니다. 기준은 소개 › 개념노트 정리 규칙에 있습니다.
 - 프로젝트 그림이 같은 이름의 공용 그림보다 앞섭니다.
 - 개념노트 · 논문 · 그림의 정보 패널은 문서 하나의 양식(기본정보 · 그 종류의 절 · 연결)을 함께 씁니다.
 ### 결정
@@ -42,12 +43,13 @@ summary:
 ### Intent
 - A concept that the user checked in one research project, and a paper that they read, become the start of the next project.
 ### Components
-- **Knowledge** — concept notes (one piece of knowledge that several projects use again) and the knowledge map that draws the links between them. Seen in Rail › Knowledge.
+- **Knowledge** — concept notes (one piece of general or shared project knowledge) and the knowledge map that draws the links between them. Seen in Rail › Knowledge.
 - **Papers** — the papers and books in the library, their PDFs, literature notes (the summary of one paper), the records on papers, and recommended papers. The reference materials of a project also lead to the paper library. Seen in Rail › Papers.
 - **Outputs** — figures such as tikz and svg that notes share, and the figure outputs of projects. Seen in Rail › Outputs.
+- **Study** — the plan and progress of each book and lecture. Notes go into concept notes. Seen in Rail › Study.
 - **Subjects** — one subject tree that knowledge, papers and figures share. Each item carries one to three subjects. Seen in the sidebars of Knowledge, Papers and Outputs.
 ### Keep
-- Write a definition in one place only. What one research project uses goes in that project's repository; what two or more use goes in the library.
+- Write a definition in one place only. General knowledge and shared project knowledge go in the library; special knowledge that only one project uses stays in that project. The criteria are in About › Rules for concept notes.
 - A project figure wins over a shared figure of the same name.
 - The Info panels of concept notes, papers and figures share one document form (basic info, the section of that kind, connections).
 ### Decisions

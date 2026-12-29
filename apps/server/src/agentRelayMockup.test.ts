@@ -115,8 +115,8 @@ describe('중앙이 전한 말과 시안 카드', () => {
     expect(users(kid.id)[2]!.relayed).toBeUndefined()
     // 다른 모델에게 넘기는 글은 중앙이 전한 말을 사용자의 말로 싣지 않는다
     const items = chats.get(kid.id).items
-    expect(reviewPrompt({ title: '2절', items }).prompt).toContain(`First request: ${RELAY_HEAD} 2절 다듬어`)
-    expect(reviewPrompt({ title: '2절', items }).prompt).toContain('Latest request: 내가 직접 말함')
+    expect(reviewPrompt({ agent: 'claude-code', title: '2절', items }).prompt).toContain(`First request: ${RELAY_HEAD} 2절 다듬어`)
+    expect(reviewPrompt({ agent: 'claude-code', title: '2절', items }).prompt).toContain('Latest request: 내가 직접 말함')
     // 다른 컴퓨터로 올릴 때는 새 칸 없이 글 머리로 (옛 버전의 strict ChatItem이 줄을 버리지 않게), 새 버전은 읽으며 되돌린다
     const shared = shareItems(items)
     const sharedUsers = shared.filter((i): i is Extract<ChatItem, { kind: 'user' }> => i.kind === 'user')

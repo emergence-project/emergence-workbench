@@ -14,8 +14,10 @@ import { openOutputTab } from './outputsView'
 import { qk } from './queries'
 import { draftMap } from './unsent'
 
-/** 앱에서 고칠 수 있는 작업물: 글 형식 · 10MB 이하(git 안) · 파일이 있음. html은 글마다 주소가 있는 슬라이드만 (12/27) */
-export const canEditText = (o: OutputRow) => (OUTPUT_TEXT_EDIT as readonly string[]).includes(o.ext) && (!!o.slides || !/^html?$/.test(o.ext)) && !o.outsideGit && !o.missing
+/** 원본 글이 아니라 보던 자리에서 고치는 HTML */
+export const editsInPlace = (o: Pick<OutputRow, 'slides' | 'page'>) => !!(o.slides || o.page)
+/** 앱에서 고칠 수 있는 작업물: 글 형식 · 10MB 이하(git 안) · 파일이 있음. html은 슬라이드와 시안만 (12/27, 명세 169) */
+export const canEditText = (o: OutputRow) => (OUTPUT_TEXT_EDIT as readonly string[]).includes(o.ext) && (editsInPlace(o) || !/^html?$/.test(o.ext)) && !o.outsideGit && !o.missing
 
 // ---------- 「수정」으로 열어 달라 (정보 칸 → 가운데 탭) ----------
 let wanted: string | null = null
@@ -120,7 +122,7 @@ export function useOutputEdit(rid: string, o: OutputRow): OutputEdit {
     if (!cur || !isDirty() || stale) return
     setBusy(true)
     try {
-      const r = await saveEdit(api, o.id, cur.base, cur.text, movedNote([...names.current], o.slides))
+      const r = await saveEdit(api, o.id, cur.base, cur.text, movedNote([...names.current], editsInPlace(o)))
       if (!r) { setStale(true); return }
       names.current.clear()
       seen.current = r.n

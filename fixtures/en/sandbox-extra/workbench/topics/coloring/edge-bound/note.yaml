@@ -1,0 +1,6 @@
+name: "Number of edges of a planar graph"
+summary: "Derives an upper bound on the number of edges from Euler's formula"
+state: done
+topics: [coloring]
+kind: proof
+checked: { at: 2026-10-04, hash: "191b36145b4fcaaa" }

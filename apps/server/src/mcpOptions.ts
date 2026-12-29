@@ -32,7 +32,7 @@ export interface McpOptions {
   /** 노트와 개념노트를 쓰는 도구를 뺀다 · 개념노트를 쓰는 도구만 뺀다 (agentNoteTools.ts) */
   notesOff?: boolean
   conceptsOff?: boolean
-  /** 지식 라이브러리의 대화: 프로젝트 대화만 여는 카드의 도구(confirm_ask · project_info_propose · guide_propose)를 뺀다 */
+  /** 지식 라이브러리의 대화: 프로젝트 대화만 여는 카드의 도구(confirm_ask · project_info_propose)를 빼고, guide_propose는 앱에 든 지침만 받는다 */
   library?: boolean
   /** 공부 계획이 없어 study_chapter를 뺀다 (agentFieldTools.ts) */
   studyOff?: boolean
@@ -43,6 +43,8 @@ export interface McpOptions {
   made?: string | undefined
   plugins?: readonly ServerPlugin[]
   groupRoom?: boolean
+  /** 앱을 쓰는 대화가 받는 양식: 사용자가 바꿨으면 내 글 (명세 157). 없으면 앱의 양식 */
+  forms?: () => string
   /** record_add가 기록을 쓴 뒤 부른다: 앱이 이 대화가 쓴 기록으로 적어 둔다 (recordOrigin.ts) */
   wroteRecord?: (rid: string, target: string, entry: CommentEntry) => void
 }

@@ -37,7 +37,7 @@ export function AnswersWidget({ projects }: { projects: ResearchListItem[] }) {
     const where = rec.file.title && rec.file.title !== r.title ? `${r.title} · ${rec.file.title}` : r.title
     return { key: `${r.id}/${rec.file.target}/${rec.entry.id}`, title: line, item: line, sub: where, tip: `${line}\n${where}`, go: () => openRecordEntry(r.id, rec.file, rec.entry.id) }
   }))
-  return <ListWidget boxed ui="답할 것" rowUi="답할 것 줄" allTip={t('내 차례에서 모두 보기', 'See all in Your turn')} title={t('답할 것', 'To answer')} note={rows.length ? String(rows.length) : undefined}
+  return <ListWidget ui="답할 것" rowUi="답할 것 줄" allTip={t('내 차례에서 모두 보기', 'See all in Your turn')} title={t('답할 것', 'To answer')} note={rows.length ? String(rows.length) : undefined}
     rows={ready ? rows : null} empty={t('답을 기다리는 기록이 없습니다.', 'Nothing is waiting for your answer.')} onAll={() => go({ page: 'turns' })} />
 }
 
@@ -51,7 +51,7 @@ export function HomeNotesWidget({ projects, period, amount }: { projects: Resear
     key: `${r.id}/${n.file}`, title: n.title, item: n.title, sub: r.title, end: cardTime(n.mtime), tip: `${n.title}\n${r.title}`, go: () => go(routeOfNote(r.id, n)),
   }))
   // 제목은 글(「›」 없음): 프로젝트를 건너 노트를 모아 보는 화면이 없다. 넘치는 줄은 「n개 더 보기」로 편다 (12/8 사용자 결정)
-  return <ListWidget boxed ui="홈 최근 노트" rowUi="홈 최근 노트 줄" title={t('최근 노트', 'Recent notes')} note={periodNote(period)}
+  return <ListWidget ui="홈 최근 노트" rowUi="홈 최근 노트 줄" title={t('최근 노트', 'Recent notes')} note={periodNote(period)}
     rows={ready ? rows : null} empty={period === 'all' ? t('노트가 없습니다.', 'No notes yet.') : t('이 기간에 손댄 노트가 없습니다.', 'No notes touched in this period.')}
     />
 }

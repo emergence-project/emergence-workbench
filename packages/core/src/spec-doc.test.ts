@@ -204,7 +204,7 @@ describe('칸', () => {
 it('설치 없이 node만으로 돈다 (agent-dev-status.mjs가 쓴다)', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-doc-'))
   try {
-    for (const f of ['spec-doc.mjs', 'spec-lines.mjs', 'spec-words.mjs']) fs.copyFileSync(fileURLToPath(new URL(`./${f}`, import.meta.url)), path.join(dir, f))
+    for (const f of ['spec-doc.mjs', 'spec-lines.mjs', 'spec-words.mjs', 'goal-parts.mjs']) fs.copyFileSync(fileURLToPath(new URL(`./${f}`, import.meta.url)), path.join(dir, f))
     fs.writeFileSync(path.join(dir, 'a.mjs'), `import { specApproval } from './spec-doc.mjs'\nconsole.log(specApproval('**승인.** 2026-12-24').approved)\n`)
     expect(execFileSync(process.execPath, [path.join(dir, 'a.mjs')], { encoding: 'utf8' }).trim()).toBe('true')
   } finally { fs.rmSync(dir, { recursive: true }) }
