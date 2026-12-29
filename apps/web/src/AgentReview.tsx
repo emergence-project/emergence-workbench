@@ -5,7 +5,7 @@
 // 12/1 사용자 결정 「받을 대화 고르기 ▾」: 넘기기 옆 ▾로 검토 글을 받을 대화를 고른다 (처음 값 이 대화, 없으면 같은 프로젝트의 대화, 없으면 중앙)
 // 12/29 명세 168: 어느 에이전트의 대화에서나 검토하고, 일한 에이전트를 뺀 Claude · Codex · Gemini · 더한 에이전트가 검토자다. Claude는 도구 없이 받은 글만 읽는다
 // 12/8 사용자 결정 (#924): ▾에서 대화를 고르면 바로 그 대화에 넘긴다 (넘긴 뒤 그 대화를 여는 것은 그대로)
-import { reviewLines } from '@rw/core'
+import { reviewCounts, reviewLines } from '@rw/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { agentChatsApi, api, CENTRAL_RID, type Chat, type ChatItem, type ChatRow, type Reviewer } from './api'
@@ -125,10 +125,10 @@ export function ReviewPane({ chat, onError }: { chat: Chat; onError(m: string): 
       {!reviews.length && <span className="muted ac-hint">{t('아직 검토가 없습니다', 'No reviews yet')}</span>}
       {reviews.map((it) => {
         const lines = it.text ? reviewLines(it.text) : []
-        const fix = lines.filter((l) => l.level === 'fix').length, look = lines.filter((l) => l.level === 'look').length
+        const { fix, look, odd } = reviewCounts(it.text ?? '')
         return (
           <details key={`${it.at}-${it.by}`} className="ac-review-past" data-ui="지난 검토">
-            <summary><AgentChip agent={it.by} /> <span className="muted">{new Date(it.at).toLocaleString()}</span> · {it.text === undefined && !it.error ? t('읽는 중…', 'Reading…') : it.error ? t('오류', 'Error') : fix || look ? t(`고칠 것 ${fix} · 볼 것 ${look}`, `${fix} to fix · ${look} to check`) : t('고칠 것 없음', 'Nothing to fix')}</summary>
+            <summary><AgentChip agent={it.by} /> <span className="muted">{new Date(it.at).toLocaleString()}</span> · {it.text === undefined && !it.error ? t('읽는 중…', 'Reading…') : it.error ? t('오류', 'Error') : fix || look ? t(`고칠 것 ${fix} · 볼 것 ${look}`, `${fix} to fix · ${look} to check`) : odd ? t('수를 세지 못함', 'Findings not counted') : t('고칠 것 없음', 'Nothing to fix')}</summary>
             {it.error ? <div className="error-text">! {it.error}</div> : <ol className="ac-review-list">{lines.map((l, i) => (
               <li key={i} className={l.level}>{l.level === 'fix' && <span className="ac-review-lv fix">{t('고칠 것', 'Fix')}</span>}{l.level === 'look' && <span className="ac-review-lv">{t('볼 것', 'Check')}</span>}{l.text}</li>
             ))}</ol>}

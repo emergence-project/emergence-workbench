@@ -210,7 +210,11 @@ const CHAT_PART = {
   item: z.number().int().positive().optional().describe('Entry number (the # of a line): returns only that entry, with its text in full'),
 }
 /** 프로젝트의 대화가 읽는 대화에서는 다른 에이전트의 검토 글을 수로 바꾼다: 무엇을 넘길지는 사용자가 정한다 (명세 168) */
-export const countsOnly = (c: Chat): Chat => ({ ...c, items: c.items.map((i) => (i.kind === 'review' && i.text !== undefined ? { ...i, text: `${reviewSaid(reviewCounts(i.text))} (counts only: the user passes findings on)` } : i)) })
+export const countsOnly = (c: Chat): Chat => ({ ...c, items: c.items.map((i) => {
+  if (i.kind !== 'review') return i
+  if (i.error) return { ...i, error: 'the review did not finish' } // 오류 글에 끊기기 전까지 쓴 검토가 붙어 있을 수 있다
+  return i.text === undefined ? i : { ...i, text: `${reviewSaid(reviewCounts(i.text))} (counts only: the user passes findings on)` }
+}) })
 type ChatPart = { last?: number | undefined; before?: number | undefined; item?: number | undefined }
 const chatPart = (c: Chat, { last, before, item }: ChatPart): string =>
   item === undefined ? chatDigest(c, last ?? 10, new Date(), before) : chatItemFull(c, item)

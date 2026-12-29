@@ -49,8 +49,8 @@ const chat = (over: Partial<Chat> = {}): Chat => ({
 
 describe('프로젝트 대화가 읽는 검토 (명세 168)', () => {
   it('검토 글 대신 수만 보인다: 줄로 읽어도 항목 하나를 읽어도 같다', () => {
-    const c = countsOnly(chat({ items: [{ kind: 'review', at: at(1), by: 'codex', edits: 1, text: '고칠 것: 비밀 부호\n볼 것: 가정' }, { kind: 'review', at: at(2), by: 'gemini', edits: 1, text: '비밀 부호가 틀렸습니다' }] }))
-    for (const out of [chatDigest(c, 10, NOW), chatItemFull(c, 1), chatItemFull(c, 2)]) expect(out).not.toContain('비밀 부호')
+    const c = countsOnly(chat({ items: [{ kind: 'review', at: at(1), by: 'codex', edits: 1, text: '고칠 것: 비밀 부호\n볼 것: 가정' }, { kind: 'review', at: at(2), by: 'gemini', edits: 1, text: '비밀 부호가 틀렸습니다' }, { kind: 'review', at: at(3), by: 'gemini', edits: 1, error: '끊김\n끊기기 전까지 쓴 글: 비밀 부호' }] }))
+    for (const out of [chatDigest(c, 10, NOW), chatItemFull(c, 1), chatItemFull(c, 2), chatItemFull(c, 3)]) expect(out).not.toContain('비밀 부호')
     expect(chatDigest(c, 10, NOW)).toContain('review by codex: 1 to fix, 1 to double-check')
     expect(chatItemFull(c, 2)).toContain('could not be counted')
   })
