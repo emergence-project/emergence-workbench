@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { conceptsApi, libraryCalls, papersApi, studyApi, STUDY_KINDS, STUDY_STATES, type StudyBook, type StudyBookRow, type StudyChapter, type StudyKind, type StudyRead, type StudyState } from './api'
 import type { StudyCheckBody } from '@rw/core/contract/study'
 import { Dialog } from './parts/Dialog'
@@ -16,7 +16,11 @@ import { Select } from './parts/Select'
 import { LinkChip } from './parts/LinkChip'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
-import { SideRow } from './parts/SideRow'
+import { projectColor } from './format'
+import { Card } from './parts/Card'
+import { Tag } from './parts/Tag'
+import { WidgetBox } from './parts/WidgetBox'
+import { SideLabel, SideRow } from './parts/SideRow'
 
 /**
  * 공부 (11/10 사용자 결정 "공부는 지식 라이브러리에", 시안 N7ik 4절 안 A).
@@ -56,12 +60,12 @@ export function StudySide({ book }: { book?: string }) {
     <div className="cn-side" data-ui="공부 목록">
       <SideTabs label={t('공부', 'Study')}>
       <div className="side-quick" data-ui="빠른 이동">
-        <SideRow on={!book} icon={Icon.study} label={t('모든 책 · 강의', 'All books and lectures')} data-ui="공부 줄" onClick={() => go({ page: 'study' })}>
-          {!!books?.length && <span className="n">{books.length}</span>}</SideRow>
-        {books?.map((b) => (
-          <SideRow key={b.id} className="cn-book" on={book === b.id} label={b.title} data-ui="공부 책 줄" data-ui-item={b.title} title={b.title} onClick={() => go({ page: 'study', book: b.id })}>
-            <span className="n">{b.done}/{b.chapters}</span></SideRow>
-        ))}
+        <SideRow on={!book} icon={Icon.study} label={t('공부 현황', 'Study overview')} data-ui="공부 줄" onClick={() => go({ page: 'study' })} />
+        {[...new Set((books ?? []).map((b) => SUBJECT[b.title] ?? t('주제 없음', 'No topic')))].map((s) => <Fragment key={s}>
+          <SideLabel>{s}</SideLabel>
+          {books!.filter((b) => (SUBJECT[b.title] ?? t('주제 없음', 'No topic')) === s).map((b) => (
+            <SideRow key={b.id} on={book === b.id} label={b.title} data-ui="공부 책 줄" data-ui-item={b.title} title={b.title} onClick={() => go({ page: 'study', book: b.id })} />))}
+        </Fragment>)}
       </div>
       </SideTabs>
     </div>
@@ -73,32 +77,103 @@ export function StudyPage({ book, onSaved }: { book?: string; onSaved(msg: strin
   return (
     <main className="kn-page st-page" data-ui="공부">
       <div className="scroll st-main">
-        {book ? <BookView id={book} onSaved={onSaved} /> : <BookList onAdd={() => setAdding(true)} />}
+        {book ? <BookView id={book} onSaved={onSaved} /> : <BookList onAdd={() => setAdding(true)} onSaved={onSaved} />}
       </div>
       {adding && <BookDialog onClose={() => setAdding(false)} onDone={(id, msg) => { setAdding(false); changed(); onSaved(msg); go({ page: 'study', book: id }) }} />}
     </main>
   )
 }
 
-function BookList({ onAdd }: { onAdd(): void }) {
-  const { books, enabled } = useStudyBooks(), phone = usePhone()
+/** 시안: 책이 속한 주제. 만들 때는 라이브러리의 분류를 책에 적는다 */
+const SUBJECT: Record<string, string> = { 'Graph Theory': 'Graph Theory', 'Random Graphs': 'Graph Theory', 'Algebraic Topology': 'Topology', 'Linear Algebra': 'Linear Algebra', Probability: 'Probability', 'Number Theory': 'Number Theory', 'Category Theory': 'Category Theory' }
+
+interface Part { b: StudyBook; c: StudyChapter; no: number }
+/** 시안: 장마다 마지막으로 공부한 날(며칠 전). 만들 때는 상태나 체크를 바꾼 날을 책 파일에 적는다 */
+const AGO: Record<string, number> = { 'Concentration inequalities': 27, 'Random variables': 34, 'Quadratic residues': 45, Congruences: 52, 'Kempe chains and the five color theorem': 1, "Euler's formula": 4, 'Graphs and planar embeddings': 11, 'Spectral theorem': 3, 'Inner product spaces': 6, 'Eigenvalues': 13, 'Vector spaces': 18, 'Covering spaces': 24, 'The fundamental group': 31 }
+const ago = (p?: Part) => (p ? AGO[p.c.title] ?? 99 : 99)
+const day = (n: number) => { if (n === 0) return t('오늘', 'Today'); if (n === 1) return t('어제', 'Yesterday'); const d = new Date(Date.now() - n * 864e5); return `${d.getMonth() + 1}/${d.getDate()}` }
+const STALE = 14
+const TOPIC_COLORS = ['indigo', 'teal', 'pink', 'cyan'] as const
+/** 공부 첫 화면: 책의 장을 주제로 묶어 현황판(Status)에 넘긴다 */
+function BookList({ onAdd }: { onAdd(): void; onSaved(msg: string): void }) {
+  const { books, enabled } = useStudyBooks()
+  const [full, setFull] = useState<StudyBook[]>([])
+  const [topic, setTopic] = useState<string>()
+  useEffect(() => { if (books) void Promise.all(books.map((b) => studyApi.get(b.id))).then(setFull).catch(() => {}) }, [books])
+  if (!enabled) return <Empty>{t('지식 라이브러리를 정하면 쓸 수 있습니다.', 'Available once a knowledge library is set.')}</Empty>
+  const parts: Part[] = full.flatMap((b) => b.chapters.map((c, i) => ({ b, c, no: i + 1 })))
+  if (topic !== undefined) return <Board s={topic} parts={parts} />
+  const subjects = [...new Set(parts.map(subjectOf))].sort((x, y) => Math.min(...parts.filter((p) => subjectOf(p) === x).map(ago)) - Math.min(...parts.filter((p) => subjectOf(p) === y).map(ago)))
+  return <Status parts={parts} subjects={subjects} onAdd={onAdd} onOpen={setTopic} />
+}
+
+const subjectOf = (p: Part) => SUBJECT[p.b.title] ?? t('주제 없음', 'No topic')
+const open = (p: Part) => go({ page: 'study', book: p.b.id })
+interface VP { parts: Part[]; subjects: string[]; onAdd(): void; onOpen(s: string): void }
+const colorOf = (i: number) => ({ ['--pc' as string]: projectColor('', TOPIC_COLORS[i % TOPIC_COLORS.length]) })
+const Add = ({ onAdd }: { onAdd(): void }) => <IconButton data-tip={t('책 · 강의 추가', 'Add')} aria-label={t('책 · 강의 추가', 'Add')} onClick={onAdd}>{Icon.plus}</IconButton>
+/** 장마다 한 칸: 끝낸 장은 진하게, 읽는 장은 반만 */
+const Steps = ({ ps }: { ps: Part[] }) => <span className="sv-steps" aria-hidden>{ps.map((p, i) => <i key={i} className={p.c.state === '끝' ? 'd' : p.c.state === '읽는 중' ? 'n' : ''} />)}</span>
+const Mono = ({ s, i }: { s: string; i: number }) => <span className="sv-mono" style={colorOf(i)}>{s[0]}</span>
+const stale = (ps: Part[]) => { const n = Math.min(...ps.map(ago)); return n >= STALE && n < 99 ? <Tag>{`${Math.floor(n / 7)}주째 멈춤`}</Tag> : null }
+/** 큰 카드는 최근에 공부한 주제 셋, 나머지는 작은 카드. 맨 아래는 모든 주제에 걸친 것 */
+function Status({ parts, subjects, onAdd, onOpen }: VP) {
+  const of = (s: string) => { const ps = parts.filter((p) => subjectOf(p) === s); return { ps, now: ps.find((p) => p.c.state === '읽는 중') ?? ps.find((p) => p.c.state === '아직'), done: ps.filter((p) => p.c.state === '끝').sort((x, y) => ago(x) - ago(y)) } }
+  const none = <span className="sm-none">없음</span>
+  const live = parts.filter((p) => p.c.state !== '끝')
+  const todo = live.flatMap((p) => p.c.do.filter((d) => !d.done).map((d) => ({ p, text: d.text }))), notes = [...new Map(live.flatMap((p) => p.c.concepts.filter((c) => c.missing).map((c) => [c.id, { p, text: c.title }] as const))).values()]
+  const today = new Date(), week = [6, 5, 4, 3, 2, 1, 0].map((n) => { const d = new Date(+today - n * 864e5); return { n, d: '일월화수목금토'[d.getDay()], on: parts.some((p) => ago(p) === n) } })
+  const line = (x: { p: Part; text: string }, i: number) => <button key={i} className="sf-line" onClick={() => open(x.p)}><span className="sv-t">{x.text}</span><em>{subjectOf(x.p)}</em></button>
+  return <div className="sh sf" data-ui="공부 현황"><div className="sv-bar"><b>공부 현황</b><span className="sp" /><Add onAdd={onAdd} /></div>
+    <div className="sh-cards">{subjects.slice(0, 3).map((s, i) => { const { ps, now, done } = of(s), next = ps.filter((p) => p.c.state === '아직' && p !== now)
+      return <Card key={s} className="sh-card" link onClick={() => onOpen(s)} role="link" tabIndex={0}>
+        <div className="sh-s"><div className="sv-topic"><Mono s={s} i={i} /><span className="sv-two"><b>{s}</b><span className="sv-sub">{stale(ps) ?? (now && ago(now) < 99 ? day(ago(now)) : '')}</span></span>
+          {now && <IconButton className="sf-go" data-tip={t('이어서 하기', 'Continue')} aria-label={t('이어서 하기', 'Continue')} onClick={(e) => { e.stopPropagation(); open(now) }}>{Icon.play}</IconButton>}</div><span className="sm-p"><Steps ps={ps} /><span>{done.length}/{ps.length}장</span></span></div>
+        <div className="sh-s"><span className="sh-k">지금</span>{now ? <b className="sm-now">{now.c.title}</b> : none}</div>
+        <div className="sh-s sv-list"><span className="sh-k">다음에 공부할 것</span>{next.length ? next.slice(0, 2).map((p) => <span key={p.b.id + p.no}><i className="st-mark" /><span className="sv-t">{p.c.title}</span></span>) : none}</div>
+        <div className="sh-s sv-list"><span className="sh-k">공부한 것</span>{done.length ? done.slice(0, 2).map((p) => <span key={p.b.id + p.no} className="dn"><i className="ck">{Icon.check}</i><span className="sv-t">{p.c.title}</span><em>{day(ago(p))}</em></span>) : none}</div>
+      </Card> })}</div>
+    {subjects.length > 3 && <><div className="sf-h">다른 주제 <span>{subjects.length - 3}</span></div><div className="sf-small">{subjects.slice(3).map((s, i) => { const { ps, now, done } = of(s), n = Math.min(...ps.map(ago))
+      return <Card key={s} className="sf-card" link onClick={() => onOpen(s)} role="link" tabIndex={0}><div className="sv-topic"><Mono s={s} i={i + 3} /><span className="sv-two"><b>{s}</b><span className="sv-sub"><Steps ps={ps} />{done.length}/{ps.length}장 · {n < 99 ? day(n) : '시작 전'}</span></span>
+        {now && <IconButton className="sf-go" data-tip={t('이어서 하기', 'Continue')} aria-label={t('이어서 하기', 'Continue')} onClick={(e) => { e.stopPropagation(); open(now) }}>{Icon.play}</IconButton>}</div></Card> })}</div></>}
+    <div className="sf-h">모든 주제</div>
+    <div className="sf-all">
+      <div><span className="sh-k">최근 7일</span><div className="sf-week">{week.map((w) => <span key={w.n} className={w.on ? 'on' : ''}><i />{w.d}</span>)}</div></div>
+      <div><span className="sh-k">남은 할 일 {todo.length}</span>{todo.length ? todo.slice(0, 3).map(line) : none}</div>
+      <div><span className="sh-k">아직 쓰지 않은 개념노트 {notes.length}</span>{notes.length ? notes.slice(0, 3).map(line) : none}</div>
+    </div>
+  </div>
+}
+/** 주제 하나: 공부할 내용과 공부한 내용을 나란히 */
+function Board({ s, parts }: { s: string; parts: Part[] }) {
+  const mine = parts.filter((p) => subjectOf(p) === s), of = (x: StudyState) => mine.filter((p) => p.c.state === x), done = of('끝')
+  const many = new Set(mine.map((p) => p.b.id)).size > 1
   return (
-    <section className="st-sec" data-ui="책 · 강의 목록">
-      {/* 폰은 화면 이름이 머리줄에 있다 */}
-      <h2 className="st-h">{!phone && t('공부', 'Study')}<span className="sp" />
-        {enabled && <Button data-ui="책 · 강의 더하기" onClick={onAdd}>＋ {t('책 · 강의', 'Book or lecture')}</Button>}</h2>
-      <p className="st-hint">{t('책 · 강의마다 장의 진도와 그 장에서 정리한 개념노트를 봅니다. 정리는 개념노트에 쌓입니다.', 'See the progress of each chapter of a book or lecture and the concept notes written from it. What you write goes into concept notes.')}</p>
-      {!enabled && <Empty>{t('지식 라이브러리를 정하면 쓸 수 있습니다.', 'Available once a knowledge library is set.')}</Empty>}
-      {enabled && books?.length === 0 && <Empty>{t('아직 책 · 강의가 없습니다. 「책 · 강의」로 더합니다.', 'No books or lectures yet. Add one with "Book or lecture".')}</Empty>}
-      {books && books.length > 0 && <div className="st-rows">{books.map((b) => (
-        <button key={b.id} className="st-row" data-ui="책 · 강의 줄" data-ui-item={b.title} onClick={() => go({ page: 'study', book: b.id })}>
-          <span className="st-title">{b.title}</span>
-          <span className="st-kind">{kindName(b.kind)}</span>
-          <Bar value={progress(b)} />
-          <span className="st-n">{t(`${b.done}/${b.chapters}장`, `${b.done}/${b.chapters} ch.`)}</span>
-        </button>
-      ))}</div>}
-    </section>
+    <WidgetBox title={s} ui="공부 주제" note={[...new Set(mine.map((p) => p.b.title))].join(' · ')}
+      actions={<span className="st-prog"><Bar value={mine.length ? Math.round((100 * done.length) / mine.length) : 0} /><span className="st-n">{done.length}/{mine.length}{t('장', ' ch.')}</span></span>}>
+      <div className="st-board">
+        <Column name={t('공부할 내용', 'To study')} parts={[...of('읽는 중'), ...of('아직')]} many={many} empty={t('모두 공부했습니다.', 'All studied.')} />
+        <Column name={t('공부한 내용', 'Studied')} parts={done.reverse()} many={many} empty={t('아직 없습니다.', 'None yet.')} />
+      </div>
+    </WidgetBox>)
+}
+
+const BOARD = 6
+function Column({ name, parts, many, empty }: { name: string; parts: Part[]; many: boolean; empty: string }) {
+  const [all, setAll] = useState(false)
+  return (
+    <div className="st-col" data-ui={name}>
+      <h3 className="st-cap">{name}</h3>
+      {parts.length === 0 && <span className="st-none">{empty}</span>}
+      {(all ? parts : parts.slice(0, BOARD)).map(({ b, c, no }) => (
+        <button key={`${b.id}/${no}`} className="st-part-row" data-ui="공부 장 줄" data-ui-item={c.title} onClick={() => go({ page: 'study', book: b.id })}>
+          <span className={`st-mark${c.state === '읽는 중' ? ' now' : c.state === '끝' ? ' done' : ''}`} aria-hidden>{c.state === '끝' && Icon.check}</span>
+          <span className="st-part-t">{no}. {c.title}</span>
+          <span className="st-kind">{c.state === '읽는 중' ? t('읽는 중', 'Reading') : c.state === '끝' && c.concepts.length ? t(`개념노트 ${c.concepts.length}`, `${c.concepts.length} notes`) : ''}</span>
+          {(c.goals[0] || many) && <span className="st-part-g">{[many && b.title, c.goals[0]].filter(Boolean).join(' · ')}</span>}
+        </button>))}
+      {parts.length > BOARD && <TextButton sm muted className="st-board-more" onClick={() => setAll(!all)}>{all ? t('접기', 'Show less') : t(`${parts.length - BOARD}개 더 보기`, `${parts.length - BOARD} more`)}</TextButton>}
+    </div>
   )
 }
 
