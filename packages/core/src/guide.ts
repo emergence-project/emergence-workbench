@@ -4,6 +4,7 @@
  * 파일을 읽는 것은 부르는 쪽(서버 agentGuide.ts)이 한다. 여기서는 목록과 계산만.
  */
 import type { GuideBranch } from './about-md.js'
+import { FORMS_DIR } from './forms.js'
 
 /** 앱을 개발하는 에이전트가 받는 규칙. 앱 밖과 앱 안이 같다 (명세 133: 앱 안의 고정 사본을 없앴다) */
 const DEV_FILES = ['AGENTS.md', '.agents/rules/working.md', '.agents/rules/development.md', '.agents/rules/management.md'] as const
@@ -13,6 +14,14 @@ export const GUIDE_FILES: Record<GuideBranch, readonly string[]> = { outside: DE
 
 /** 프로젝트 · 라이브러리 대화가 기본 원칙 대신 받는 파일 (명세 136): 모든 연구에 맞는 최소한만 */
 export const RESEARCH_FILES: readonly string[] = ['.agents/rules/research-use.md']
+
+/**
+ * 사용자가 자기 글로 바꿀 수 있는 앱의 글 넷과 그 정본의 자리 (명세 157). 이 목록에 없는 글은 바꾸지 못한다.
+ * 앱을 쓰는 갈래(use)의 대화만 내 글을 받는다. 앱을 개발하는 대화는 늘 앱의 글을 받는다
+ */
+export const MY_GUIDE_IDS = ['working-principles', 'core-principles', 'research', 'forms'] as const
+export type MyGuideId = (typeof MY_GUIDE_IDS)[number]
+export const MY_GUIDE_FILES: Record<MyGuideId, string> = { 'working-principles': 'AGENTS.md', 'core-principles': '.agents/rules/working.md', research: '.agents/rules/research-use.md', forms: FORMS_DIR }
 
 /** 스킬 파일 (앱 저장소 기준) */
 export const skillPath = (name: string): string => `.agents/skills/${name}/SKILL.md`

@@ -3,13 +3,14 @@
 // 계산은 core guide.ts(inAppGuide · GUIDE_FILES). 여기서는 파일 읽기만: 앱 지침(AGENTS.md · .agents/), 사용자 원칙(개인 저장소 rules/), 그 저장소의 AGENTS.md
 import fs from 'node:fs'
 import path from 'node:path'
-import { frontMatter, GUIDE_FILES, inAppGuide, RESEARCH_FILES, skillPath, stripFrontMatter, type GuideBranch, type GuideFile, type GuideSkill } from '@rw/core'
+import { frontMatter, GUIDE_FILES, inAppGuide, MY_GUIDE_FILES, MY_GUIDE_IDS, RESEARCH_FILES, skillPath, stripFrontMatter, type GuideBranch, type GuideFile, type GuideSkill, type MyGuideId } from '@rw/core'
 import { AGENT_GUIDE_KINDS } from '@rw/core/contract/about'
 import type { ChatRow } from '@rw/core/contract/agentChats'
-import { chatForms } from './agentForms.js'
+import { chatForms, formsText } from './agentForms.js'
 import { appFile } from './agentPaths.js'
 import { commonRulesPath, projectRules } from './agentRules.js'
 import { codexReadsRules } from './codexCli.js'
+import { pickGuide } from './myGuides.js'
 /** 받는 지침을 보이는 대화 종류: 앱 밖 개발 · 앱 고치기 · 피드백 · 중앙 · 프로젝트 (목록은 API 계약에 하나) */
 export const GUIDE_KINDS = AGENT_GUIDE_KINDS
 export type GuideKind = (typeof GUIDE_KINDS)[number]
@@ -65,6 +66,18 @@ function appFiles(root: string, files: readonly string[]): GuideFile[] {
   })
 }
 
+/** 사용자가 바꿀 수 있는 글의, 앱에 든 원래 글 (명세 157). 대화가 받는 꼴 그대로다. 없으면 빈 글 */
+export function appGuideText(id: MyGuideId, root = appFile('')): string {
+  if (id === 'forms') return formsText(root)
+  return (id === 'working-principles' ? workingPrinciples(root) : appFiles(root, [MY_GUIDE_FILES[id]]))[0]?.text ?? ''
+}
+
+/** 앱의 글을 사용자가 바꾼 글로 (앱을 쓰는 대화만). 바꿀 수 없는 글은 그대로 */
+const withMine = (configDir: string | undefined, files: GuideFile[]): GuideFile[] => files.map((f) => {
+  const id = MY_GUIDE_IDS.find((x) => MY_GUIDE_FILES[x] === f.file)
+  return id ? { ...f, text: pickGuide(configDir, id, f.text).text } : f
+})
+
 /** 앱 저장소의 스킬 (.agents/skills/<이름>/SKILL.md의 이름 · 설명) */
 function appSkills(root: string): GuideSkill[] {
   const dir = path.join(root, '.agents', 'skills')
@@ -102,11 +115,13 @@ export function guideParts(o: GuideOpts): Parameters<typeof inAppGuide>[0] {
   const user = userRules(o.configDir, branch)
   // 앱을 고치는 Codex: 앱 밖과 같이 작업 폴더의 AGENTS.md와 그것이 가리키는 규칙 · 스킬을 스스로 읽는다. 앱이 넣는 글(피드백 규칙 · 개발 기간 규칙)만 준다
   const reads = o.agent === 'codex' && branch === 'inside'
-  const app = [...(o.kind === 'central' ? workingPrinciples(root) : []), ...appFiles(root, [...(reads ? [] : o.kind === 'project' ? RESEARCH_FILES : GUIDE_FILES[branch]), ...(KIND_FILES[o.kind] ?? []), ...(o.devReport && branch !== 'outside' ? ADMIN_FILES : [])])]
+  const files = [...(o.kind === 'central' ? workingPrinciples(root) : []), ...appFiles(root, [...(reads ? [] : o.kind === 'project' ? RESEARCH_FILES : GUIDE_FILES[branch]), ...(KIND_FILES[o.kind] ?? []), ...(o.devReport && branch !== 'outside' ? ADMIN_FILES : [])])]
+  // 사용자가 바꾼 글은 앱을 쓰는 대화만 받는다 (명세 157)
+  const app = branch === 'use' ? withMine(o.configDir, files) : files
   const ownRules = o.agent === 'codex' && o.kind === 'project' && !!o.repo && codexReadsRules(o.repo)
   const repo = o.kind === 'project' ? (o.repo ? projectRules(o.repo).filter((r) => !ownRules || r.file !== 'AGENTS.md').map((r) => ({ file: r.file, text: r.truncated ? `${r.text}\n\n(잘림)` : r.text })) : []) : undefined
   const own = { ...(reads && { app: GUIDE_FILES[branch] }), ...(ownRules && { repo: ['AGENTS.md'] }) }
   // 앱 밖 에이전트는 앱이 글을 넣지 못한다: 양식을 저장소에서 읽는다
-  const forms = branch === 'outside' ? undefined : chatForms(root)
+  const forms = branch === 'outside' ? undefined : chatForms(root, branch === 'use' ? o.configDir : undefined)
   return { branch, app, user, ...(repo && { repo }), ...(forms && { forms }), ...(branch !== 'use' && !reads && { skills: appSkills(root) }), ...((reads || ownRules) && { own }) }
 }

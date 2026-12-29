@@ -43,6 +43,8 @@ export interface McpOptions {
   made?: string | undefined
   plugins?: readonly ServerPlugin[]
   groupRoom?: boolean
+  /** 앱을 쓰는 대화가 받는 양식: 사용자가 바꿨으면 내 글 (명세 157). 없으면 앱의 양식 */
+  forms?: () => string
   /** record_add가 기록을 쓴 뒤 부른다: 앱이 이 대화가 쓴 기록으로 적어 둔다 (recordOrigin.ts) */
   wroteRecord?: (rid: string, target: string, entry: CommentEntry) => void
 }

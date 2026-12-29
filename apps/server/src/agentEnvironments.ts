@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import YAML from 'yaml'
-import { convKindOf, estimateTokens, FORMS_DIR, FORMS_INDEX, frontMatter, inAppGuide, LIBRARY_RID, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
+import { convKindOf, estimateTokens, FORMS_DIR, FORMS_INDEX, frontMatter, inAppGuide, LIBRARY_RID, MY_GUIDE_FILES, MY_GUIDE_IDS, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type ChatScope, type ChatWrite, type NewChatBody } from '@rw/core/contract/agentChats'
 import { AGENT_ENVS, type AgentEnv, type AgentEnvironment, type AgentHook, type BriefWhen, type EnvFile, type GuideDoc, type GuideDocs } from '@rw/core/contract/agentEnvironments'
 import { readAboutEntries } from './aboutFiles.js'
@@ -17,7 +17,7 @@ import { projectTools } from './agentCache.js'
 import { repoSkills, skillsIn, userSkills } from './agentExtras.js'
 import type { fieldTools } from './agentFieldTools.js'
 import { formDocs, formsText } from './agentForms.js'
-import { ADMIN_FILES, guideParts } from './agentGuide.js'
+import { ADMIN_FILES, appGuideText, guideParts } from './agentGuide.js'
 import { noteToolsOff } from './agentNoteTools.js'
 import { appFile } from './agentPaths.js'
 import { appBriefLines, briefLines, withGuide } from './agentPrompts.js'
@@ -28,6 +28,7 @@ import { wallBrief, type ChatFolders } from './envFolders.js'
 import { t } from './i18n.js'
 import { createMcpServer } from './mcp.js'
 import type { McpOptions } from './mcpOptions.js'
+import { pickGuide } from './myGuides.js'
 import { registeredTools } from './mcpResearchWrites.js'
 
 const exec = promisify(execFile)
@@ -156,10 +157,15 @@ export async function agentEnvironment(id: AgentEnv, o: EnvOpts): Promise<AgentE
   // 양식은 글 여러 장을 이은 것이다: 늘 받는 장 가운데 하나라도 바뀌면 바뀐 것이다
   const sources = (f: Received['files'][number]) => (f.layer === 'forms' ? alwaysForms(root) : f.layer === 'app' ? [f.file.file] : [])
   const changed = await changedOnMain(root, got.files.flatMap(sources))
-  const files = got.files.map((f): EnvFile => ({
+  /** 사용자가 바꾼 적이 있는 앱의 글 (명세 157). 앱 개발 대화는 받지 않는다 */
+  const mineOf = (f: Received['files'][number]) => {
+    const my = id !== 'app' && (f.layer === 'app' || f.layer === 'forms') ? MY_GUIDE_IDS.find((x) => MY_GUIDE_FILES[x] === f.file.file) : undefined
+    return my && pickGuide(o.configDir, my, appGuideText(my, root)).state
+  }
+  const files = got.files.map((f): EnvFile => { const mine = mineOf(f); return {
     path: f.file.file, title: docTitle((f.layer === 'app' ? readText(root, f.file.file) : undefined) ?? f.file.text, f.file.file).ko,
-    layer: ADMIN_FILES.includes(f.file.file) ? 'admin' : f.layer, text: f.file.text, changed: sources(f).some((x) => changed.has(x)),
-  }))
+    layer: ADMIN_FILES.includes(f.file.file) ? 'admin' : f.layer, text: f.file.text, changed: mine?.using !== 'mine' && sources(f).some((x) => changed.has(x)), ...(mine && { mine }),
+  } })
   const texts = [{ at: 'system' as const, text: got.system }, ...(got.first === undefined ? [] : [{ at: 'first' as const, text: got.first }])]
   const whole = texts.map((x) => x.text).join('')
   return {
