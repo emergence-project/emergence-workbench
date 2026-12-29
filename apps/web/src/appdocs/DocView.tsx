@@ -37,6 +37,7 @@ import { docDraft, doneAsking, editAsked, takeBack, useDrafts } from './drafts'
 import { FrontForm } from './FrontForm'
 import { BundleButton, GoalBundle } from './GoalBundle'
 import { GoalParts, hasGoalParts } from './GoalParts'
+import { GoalReport } from './GoalReport'
 import { OneFile } from './OneFile'
 import { conditionLook, SpecParts } from './SpecParts'
 import { GUIDES_TAB, type DocsModel, type SpecRow } from './model'
@@ -188,6 +189,7 @@ function Body({ model, path, from, at, title, body, row, risk, held, chats, act,
       <DoneCheck model={model} path={path} row={row} from={from} />
       {spec && !from && <Uncounted model={model} path={path} spec={spec} />}
       {row && canReopen(model, row, from) && <Reopen path={path} row={row} />}
+      {spec?.kind === 'goal' && !from && <GoalReport model={model} path={path} opts={opts} repo={repo} />}
       {report && spec ? <SpecParts key={path} answer={{ model, path, from }} report={report} spec={spec} risk={risk} opts={opts} course={course} again={again} onWrite={onWrite} facts={!spec.archived && <OwnFacts spec={spec} risk={risk} recheck={<Recheck model={model} path={path} from={from} row={row} />} />} /> : goalLike && row && spec ? <GoalParts model={model} row={row} spec={spec} body={linked} opts={opts} act={onBundle && <BundleButton path={path} onOpen={onBundle} />} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}
       {about && <GuideDecisions about={about} />}
     </article>

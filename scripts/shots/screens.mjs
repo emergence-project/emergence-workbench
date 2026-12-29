@@ -576,6 +576,8 @@ export const DEFAULT_SCREENS = [
   ['docs-home-stuck', '#/docs', '막힌 PR'],
   ['docs-goal', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '목표의 조건'],
   ['docs-goal-bundle', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '묶어서 승인하는 화면', '[data-ui="묶어서 승인하기"]'],
+  // 맡긴 명세를 모두 한 뒤 목표의 쪽에 남는 보고 (명세 143 PR 3)
+  ['docs-goal-report', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '목표의 보고'],
   ['docs-goal-empty', '#/docs/doc/.agents%2Fgoals%2F2026-12-29-quiet-notices.md', '배경과 이유'],
   ['docs-goal-ended', '#/docs/doc/.agents%2Fgoals%2Farchive%2F2026-11-10-note-folders.md', '왜 바꿨나'],
   ['docs-doc-stuck', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '막힌 PR'],
@@ -588,6 +590,9 @@ export const DEFAULT_SCREENS = [
   ['docs-reader', '#/docs', '앱 소개 묶음'],
   ['docs-reader-guides', '#/docs/guides', '환경 central', '[data-ui="프로젝트 규칙 묶음"]'],
   ['docs-reader-guide-env', '#/docs/guides/central', '내 글 수정'],
+  // 앱의 글을 내 글로 (명세 157): 펼친 글 · 고치는 칸
+  ['docs-reader-guide-open', '#/docs/guides/project', '받는 글', '[data-ui="바꿀 수 있는 글"] .kcard-title'],
+  ['docs-reader-guide-edit', '#/docs/guides/library', '지침 고치기', '[data-ui="지침 수정"]'],
   // 앱 개발의 지침 화면은 없으니 지침을 설명하는 소개의 글로 간다
   ['docs-reader-guides-app', '#/docs/guides/rules', '확인 전'],
   ['about', '#/about', '앱 소개 묶음'],

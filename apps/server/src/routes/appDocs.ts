@@ -61,6 +61,7 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
     write: async (_, p, body, seen) => { await writer.proposed(p, seen, body, 'approve'); return {} },
   }
   // 에이전트의 「다시 시도」 (doc_pr_retry): 부르는 대화는 대화 쪽이 확인한다 (agentChatsAppPr.ts docRetry). 이 파일의 길은 열지 않는다
+  if (checker) ctx.goalCheck = checker.goal
   if (writer) ctx.docRetry = (number) => writer.retryPr(number)
   /** 쓰는 길은 화면의 사용자만: 에이전트의 요청은 거절한다 */
   const user = (req: FastifyRequest) => {

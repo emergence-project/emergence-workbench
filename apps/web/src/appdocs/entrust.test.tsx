@@ -22,13 +22,13 @@ const wait = (id: string) => ({ units: [id], name: null, title: null, pr: null, 
 const list = { source: 'main', admin: true, commit: 'c', fetchedAt: null, locks: [], prs: { at: null, error: null }, drafts: [], ...CALM, editable: true, docs: [doc(1, [wait('1')]), doc(2, []), doc(3, [wait('1')], false)], todo: { mine: [], asks: [] } } as unknown as AppDocs
 const model = docsModel({ list, index: ABOUT_INDEX, about: [], lang: 'ko' })
 const row = (o: Partial<EntrustRow> = {}): EntrustRow => ({ path: P(1), title: '1 명세', state: 'ready', next: { spec: P(1), unit: 'PR 1', name: '첫 조각' }, why: null, left: 2, open: [{ unit: 'PR 1', name: '첫 조각' }, { unit: 'PR 2', name: null }], risk: [], loose: [], overlaps: [], ...o })
-const span = { from: '2026-01-01T14:00:00Z', until: '2026-01-01T23:00:00Z', merged: [], left: [], checked: [], judged: [], pauses: [], usage: [] }
+const span = { from: '2026-01-01T14:00:00Z', until: '2026-01-01T23:00:00Z', merged: [], left: [], checked: [], judged: [], goals: [], pauses: [], usage: [] }
 const draw = (v: EntrustState, node: ReactNode) => {
   const client = new QueryClient()
   client.setQueryData(qk.entrust, v)
   return renderToStaticMarkup(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
 }
-const off: EntrustState = { list: [], run: null, report: null }
+const off: EntrustState = { list: [], run: null, report: null, goals: [] }
 
 describe('끝까지 맡기기', () => {
   const button = (n: number, v = off) => draw(v, <EntrustButton model={model} row={model.row(P(n))} />)

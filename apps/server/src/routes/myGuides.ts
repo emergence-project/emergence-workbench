@@ -41,10 +41,10 @@ export function registerMyGuides(app: FastifyInstance, { registry, opts }: Pick<
     return { guide: await view(id), published }
   })
   app.post<{ Params: { id: string } }>(`${url}/:id/use`, replies(C.MyGuideSaved), async (req): Promise<C.MyGuideSaved> => {
-    const id = guideOf(req), { use, baseHash } = parseBody(C.MyGuideUseBody, req.body)
+    const id = guideOf(req), { use, baseHash, appHash } = parseBody(C.MyGuideUseBody, req.body)
     const published = await saveRuleFile(at(id), baseHash, (before) => {
       if (!before) throw new WorkbenchError(404, t('저장한 내 글이 없습니다', 'You have no saved text for this guide'))
-      return composeMyGuide(before, { use })
+      return composeMyGuide(before, { use, app: appHash })
     }, words())
     return { guide: await view(id), published }
   })

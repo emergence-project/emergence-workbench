@@ -219,8 +219,8 @@ export const MyGuideView = z.object({
 export const MyGuides = z.object({ guides: z.array(MyGuideView) }).strict()
 /** PUT /settings/my-guides/:id: 내 글로 저장한다. appHash = 고칠 때 본 앱의 글 */
 export const MyGuideBody = z.object({ body: z.string().max(200_000), baseHash: z.string(), appHash: z.string().regex(/^[0-9a-f]{16}$/) }).strict()
-/** POST /settings/my-guides/:id/use: 앱의 글로 되돌리거나 내 글을 다시 고른다. 내 글의 파일은 남는다 */
-export const MyGuideUseBody = z.object({ use: z.enum(['mine', 'app']), baseHash: z.string() }).strict()
+/** POST /settings/my-guides/:id/use: 앱의 글로 되돌리거나 내 글을 다시 고른다. 내 글의 파일은 남는다. appHash = 사용자가 본 앱의 글: 바뀌었다는 띠를 닫으면 적는다 */
+export const MyGuideUseBody = z.object({ use: z.enum(['mine', 'app']), baseHash: z.string(), appHash: z.string().regex(/^[0-9a-f]{16}$/).optional() }).strict()
 export const MyGuideSaved = z.object({ guide: MyGuideView, published: z.object({ pushed: z.boolean(), message: z.string() }).strict().nullable() }).strict()
 
 export type MyGuideState = z.infer<typeof MyGuideState>

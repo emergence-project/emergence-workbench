@@ -18,6 +18,8 @@ code:
   - apps/web/src/RuleRows.tsx
   - apps/server/src/guideFiles.ts
   - apps/server/src/guideLocks.ts
+  - apps/server/src/operatingDocs.ts
+  - apps/server/src/routes/operatingDocs.ts
   - apps/server/src/agentLockedWrite.ts
   - apps/server/src/routes/rules.ts
   - apps/server/src/mcpRuleDocs.ts
@@ -46,6 +48,10 @@ mcp: [rules, guide_propose]
 - 확실히 막는 것은 격리입니다. 격리가 없는 대화의 셸은 명령 글을 읽어 흔한 꼴만 막습니다. 앱 밖 에이전트의 쓰기는 미리 막지 못합니다. 바뀐 것은 `agent:check`가 알립니다.
 - 공통 규칙은 설정 › 에이전트 › 공통 규칙에서 고칩니다. 지침 파일 목록의 「공통 규칙」 줄이 그리로 갑니다.
 - 지식 라이브러리(에이전트가 쓰는 이름 `_library`)는 프로젝트가 아닙니다. 그래도 지식 화면의 대화가 규칙 · 현황을 물으면(`rules` · `project_status`), 라이브러리 폴더의 `AGENTS.md` · `CLAUDE.md`와 짧은 현황(무엇인지 · 쓸 도구 · 답할 질문과 지시 · 끝나지 않은 라이브러리 작업의 수)으로 답합니다(12/2).
+- 운영 문서(`workbench/operations/`)는 기호표 · 용어 · 파일 안내처럼 에이전트가 승인 없이 고쳐 가며 쓰는 참고 글입니다(12/29, 명세 158). 지금은 에이전트가 만들고 읽고 고치는 길만 있고, 이 쪽에는 아직 보이지 않습니다.
+  - 에이전트가 자기 글을 고친 것은 바로 들어가고 버전 기록에 남습니다. 사용자가 쓴 문단과 누가 썼는지 모르는 문단은 제안으로 남습니다([내 문단에 대한 제안](#/about/common/suggestions)).
+  - 에이전트에게는 `STATUS.md`에 제목과 경로만 보이고, 지시가 아니라 참고하는 글이라고 알립니다. 본문은 대화의 지침에 넣지 않습니다.
+  - 에이전트는 운영 문서를 운영 안의 폴더 사이로만 옮깁니다. 규칙과 운영 문서 사이로 옮기는 요청은 거절합니다.
 ### 목적
 - 에이전트가 무엇을 읽고 일하는지 사용자가 같은 글로 확인하고, 그 자리에서 고치고 싶습니다.
 ### 의도
@@ -83,6 +89,10 @@ mcp: [rules, guide_propose]
   - 까닭: 프로젝트 대화는 `workbench/`를 직접 쓰지 못해, 사용자가 정한 것을 결정으로 남길 길이 없었다. 글 상자에 이름과 「처음 글로 되돌리기」를 두는 안과 견주어 사용자가 골랐다.
   - 다시 볼 때: 사용자가 카드의 글을 매번 많이 고칠 때.
   - 출처: 피드백 12/28 02:21
+- **자주 고치는 참고 글은 규칙과 나누어 운영 문서로 두고, 에이전트가 승인 없이 고친다.** (2026-12-29)
+  - 까닭: 기호표나 파일 안내는 일하면서 자주 바뀌어, 고칠 때마다 카드로 승인하면 일이 멈춘다. 지시와 참고를 폴더로 나누면 에이전트가 고친 글이 지시가 되지 않는다.
+  - 다시 볼 때: 에이전트가 운영 문서를 지시처럼 따를 때.
+  - 출처: 명세 158
 
 <!-- en -->
 - Rules is what agents read in this repository. From the top it shows guidance files, decisions, and text gathered by the app. Long text is folded, so the first screen shows what there is (12/23).
@@ -102,6 +112,10 @@ mcp: [rules, guide_propose]
 - Only the isolation blocks for certain. In conversations without isolation the app reads the command text and refuses common forms only. The lock does not stop writes by agents outside the app beforehand. `agent:check` reports such changes.
 - The common rules are edited in Settings › Agents › Common rules. The "Common rules" row in the guidance file list goes there.
 - The knowledge library (agents call it `_library`) is not a project. But when a conversation on the knowledge screen asks for rules or status (`rules` · `project_status`), the app answers with the library folder's `AGENTS.md` · `CLAUDE.md` and a short status (what it is, which tools to use, questions and instructions to answer, the number of unfinished library tasks) (12/2).
+- Operating documents (`workbench/operations/`) are working references such as a symbol table, terms or a file guide, which agents keep up to date without approval (12/29, spec 158). For now agents can create, read and edit them; this page does not show them yet.
+  - An agent's edit of its own text goes in at once and stays in the version history. Edits to a paragraph the user wrote, or one whose author is unknown, stay as suggestions ([Suggestions on my paragraphs](#/about/common/suggestions)).
+  - Agents see only the title and path in `STATUS.md`, with a note that it is a reference and not an instruction. The text is not put into the guidance of a conversation.
+  - An agent moves an operating document only between the folders of operations. Requests to move between rules and operating documents are refused.
 ### Purpose
 - The user wants to check, in the same text, what agents read before they work, and to edit it right there.
 ### Intent
@@ -139,3 +153,7 @@ mcp: [rules, guide_propose]
   - Why: a project's conversation cannot write in `workbench/`, so there was no way to record what the user decided. The user chose this over a labeled box with "Back to the first text".
   - Revisit when: the user rewrites much of the text on most cards.
   - Source: feedback 12/28 02:21
+- **References that change often are kept apart from rules as operating documents, and agents edit them without approval.** (2026-12-29)
+  - Why: a symbol table or a file guide changes while the work goes on, and a card for every edit would stop the work. With separate folders for instructions and references, text that an agent edited does not become an instruction.
+  - Revisit when: agents follow an operating document as if it were an instruction.
+  - Source: spec 158

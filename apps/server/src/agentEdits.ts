@@ -14,6 +14,7 @@ import { canonicalNoteFile, claimLinks, conceptFileOf, conceptRecordTarget, CONC
 import { addsOnly, holdHumanEdits, replaces, talkOn, type Suggestion } from './agentSuggest.js'
 import { addParts, inWrittenOrder, relocate, splitNewParts } from './agentSuggestParts.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
+import { isOperatingFile } from './operatingDocs.js'
 import { validateSubjects } from './subjects.js'
 import { fillBlank, infoSection, splitBlocks, type Hunk, withSections, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 
@@ -448,7 +449,7 @@ function logRevert(io: TargetIo, p: PendingEdit, h: Hunk, count = 1): void {
   if (p.target.kind !== 'note') return
   try {
     const wb = io.wbOf(p.target.rid)
-    const row = noteRow(io, p.target)
+    const row = isOperatingFile(p.target.file) ? p.target : noteRow(io, p.target)
     const now = new Date()
     const excerpt = Array.from(h.current.replace(/\s+/g, ' ').trim()).slice(0, 60).join('')
     wb.appendJournal({ date: localDate(now), time: localTime(now), kind: 'status', target: row.file, text: `에이전트 고침 되돌림 · ${agentsOf(p).join(', ') || '—'} · "${excerpt}…"${count > 1 ? ` 등 ${count}곳` : ''}` })
