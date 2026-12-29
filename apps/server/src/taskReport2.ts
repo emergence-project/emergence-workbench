@@ -11,6 +11,7 @@ import type { Task, UserZone } from '@rw/core/contract/tasks'
 import { localDate, writeAtomic } from './fsutil.js'
 import { t as tl } from './i18n.js'
 import { userZoneChanges } from './taskChangeCheck.js'
+import { holdSection, type Held, type OwnGuard } from './taskOwn.js'
 import { newFormat2, readSections, scanSections, writesFormat2 } from './taskFormat2.js'
 import { parseTask, readTask, saveTask, scanTasks, stamp, taskIdFor, taskPath, TASKS_DIR } from './tasks.js'
 import { hashWithoutOpinions, hasReadOpinions, needOpinionsRead } from './taskUnsent.js'
@@ -125,7 +126,7 @@ const addTried = (claim: Rec, tried: z.output<typeof C.ReportTried>[] | undefine
  * 보고를 글에 입힌다 (순수 함수: 파일을 쓰지 않는다). 돌려주는 글은 다시 읽어 형식 2 검사를 통과한 것이다.
  * 거절(예외)이면 아무것도 바뀌지 않는다.
  */
-export function applyReport(t: Task, content: string, body: Report, now: Date): { content: string; claimIds: string[] } {
+export function applyReport(t: Task, content: string, body: Report, now: Date, mine?: ReadonlySet<string>): { content: string; claimIds: string[]; held: Held[] } {
   const v2 = t.v2
   if (!v2) throw oldFormatError(t.id)
   const at = stamp(now)
@@ -152,18 +153,28 @@ export function applyReport(t: Task, content: string, body: Report, now: Date): 
     want[n - 1] = next
     text = `${text.slice(0, s.textStart)}${next}${text.slice(s.end)}`
   }
-  const setSection = (n: number, md: string | undefined) => { if (md !== undefined) putSection(n, md.trim() ? `${eol}${lines(md)}${eol}${eol}` : eol) }
+  // 사용자가 쓴 문단을 바꾸는 곳은 쓰지 않고 제안으로 (명세 156 C13)
+  const held: Held[] = []
+  const guard = (n: number, md: string) => {
+    if (!mine?.size) return md
+    const s = scan.spans[n - 1]!, r = holdSection(text.slice(s.start, s.textStart), sectionText(n), md, mine)
+    held.unshift(...r.held)
+    return r.text
+  }
+  const setSection = (n: number, sent: string | undefined) => { if (sent === undefined) return; const md = guard(n, sent); putSection(n, md.trim() ? `${eol}${lines(md)}${eol}${eol}` : eol) }
   setSection(4, body.issues)
   setSection(3, body.process)
   setSection(2, body.summary)
   if (body.plan) {
     const raw = sectionText(1).replace(/\s+$/, ''), lead = /^(?:[ \t]*\r?\n)*/.exec(raw)?.[0] ?? ''
     const plan = raw.slice(lead.length).replace(/\r\n/g, '\n')
-    const mine = v2.planBy === 'agent' ? beforeProposal(plan, doc.get('plan-from')) : plan
-    const kept = mine ? `${lead}${mine.split('\n').join(eol)}` : ''
-    putSection(1, `${kept}${kept ? `${eol}${eol}` : eol}${lines(planText(body.plan, !HAS_GOAL.test(mine)))}${eol}${eol}`)
+    const own = v2.planBy === 'agent' ? beforeProposal(plan, doc.get('plan-from')) : plan
+    const kept = own ? `${lead}${own.split('\n').join(eol)}` : ''
+    // 앞의 제안에서 사용자가 고친 문단도 지킨다. 남기는 글(own)은 그대로라 제안에 들지 않는다
+    const next = guard(1, `${own}${own ? '\n\n' : ''}${planText(body.plan, !HAS_GOAL.test(own))}`)
+    putSection(1, `${kept}${kept ? `${eol}${eol}` : eol}${lines(next.slice(own.length))}${eol}${eol}`)
     doc.set('plan-by', 'agent')
-    doc.set('plan-from', mine ? mine.split('\n').length + 1 : 0)
+    doc.set('plan-from', own ? own.split('\n').length + 1 : 0)
   }
   const after = scanSections(text)
   if (!after.ok) throw frameError(after.error)
@@ -191,6 +202,8 @@ export function applyReport(t: Task, content: string, body: Report, now: Date): 
     addTried(claim, u.tried, at)
     // 막힌 길만 적은 것은 주장을 고친 것이 아니다: 판정과 상태가 그대로다
     if (Object.keys(u).every((k) => k === 'id' || k === 'tried')) continue
+    // 에이전트가 사용자가 고친 문장을 읽고 다시 보고했다
+    delete claim['edited-at']
     // 재보고: 「의견 보내기」를 받은 주장을 고치면 판정이 이력으로 내려가고 판정 대기가 된다. 다른 판정(승인 · 멈춤 · 폐기)과 지문은 그대로 둔다
     // 여기 온 의견은 에이전트가 읽은 것이다(reportTask2의 needOpinionsRead). 대화로 넣은 적이 없으면 읽고 답한 지금이 전달된 때다
     if (claim.verdict === 'send-back') { claim['sent-at'] ??= at; lowerVerdict(claim, 'rereport', at) }
@@ -251,7 +264,7 @@ export function applyReport(t: Task, content: string, body: Report, now: Date): 
   // 마지막 확인: 어느 칸으로 왔든 보고가 사용자 구역(1 · 5절 · 판정 칸 · 닫음 · 확인 시각)을 바꾸지 않는다. 규칙은 바뀐 것 검사와 같다
   const touched = userZoneChanges(content, next)
   if (touched.length) throw new WorkbenchError(400, tl(`보고가 사용자 구역을 바꾸게 되어 쓰지 않았습니다: ${touched.join(', ')}.`, `Not written: the report would change what only the user writes: ${touched.join(', ')}.`))
-  return { content: next, claimIds }
+  return { content: next, claimIds, held }
 }
 
 /**
@@ -291,9 +304,9 @@ const onlyAddsClaims = (b: Report) => !!b.claims?.add?.length && !b.claims.updat
  * converting = 여러 작업을 옮기는 대화의 보고 (taskConvert.ts convertsMany): 멈춘 채로 옮긴 작업에 주장을 더하는 것만 받는다. 멈춤은 그대로다.
  * standIn = 맡은 대화가 보관 · 삭제된 작업에 주 대화가 대신 보고한다 (12/26). 주 대화를 맡은 대화로 적지는 않는다: 주 대화는 여러 작업에 보고하고, 어느 작업인지는 늘 taskId가 정한다
  */
-export function reportTask2(wb: Workbench, body: Report, by: string | undefined, now = new Date(), converting = false, standIn = false): C.Report2Reply {
-  const reply = (id: string, claimIds: string[], userChanged?: UserZone[], read = true) => {
-    return { taskId: id, hash: hashWithoutOpinions(readFormat2(wb, id), body.baseHash, read), claimIds, ...(userChanged ? { userChanged } : {}) }
+export function reportTask2(wb: Workbench, body: Report, by: string | undefined, now = new Date(), converting = false, standIn = false, own?: { guard?: OwnGuard | undefined; /** 쓴 바로 뒤: 제안과 에이전트의 문단을 적는다 */ done(was: string, now: Task, held: Held[]): void }): C.Report2Reply {
+  const reply = (id: string, claimIds: string[], userChanged?: UserZone[], read = true, held = 0) => {
+    return { taskId: id, hash: hashWithoutOpinions(readFormat2(wb, id), body.baseHash, read), claimIds, ...(userChanged ? { userChanged } : {}), ...(held ? { suggested: held } : {}) }
   }
   const existing = body.taskId ? readFormat2(wb, body.taskId) : body.chat ? taskOfChat(wb, body.chat) : undefined
   if (existing) {
@@ -303,9 +316,11 @@ export function reportTask2(wb: Workbench, body: Report, by: string | undefined,
     if (body.chat && t.v2.chat && t.v2.chat !== body.chat && !standIn) throw notHolder(t.id)
     const userChanged = checkBase(t, body)
     needOpinionsRead(t, body.baseHash, [...(body.claims?.update ?? []).map((u) => u.id), ...(body.claims?.add ?? []).flatMap((a) => a.replaces ?? [])])
-    let claimIds: string[] = []
-    saveTask(wb, t, (content) => { const r = applyReport(t, content, body, now); claimIds = r.claimIds; return r.content })
-    return reply(t.id, claimIds, userChanged, hasReadOpinions(t, body.baseHash))
+    if (own?.guard && own.guard.hash !== t.hash) throw new ConflictError(tl('그새 파일이 바뀌었습니다. 다시 읽은 뒤 고치세요', 'The file changed in the meantime. Read it again, then edit'), t.hash)
+    let claimIds: string[] = [], held: Held[] = []
+    const saved = saveTask(wb, t, (content) => { const r = applyReport(t, content, body, now, own?.guard?.mine); claimIds = r.claimIds; held = r.held; return r.content })
+    own?.done(t.body, saved, held)
+    return reply(t.id, claimIds, userChanged, hasReadOpinions(t, body.baseHash), held.length)
   }
   // 새 작업: 앱 안 대화의 첫 보고(chat을 적는다)이거나 앱 밖 에이전트(chat 없음). 글을 다 만든 뒤 한 번에 쓴다: 보고가 거절되면 빈 작업도 남지 않는다
   const draft = draftFormat2(wb, { title: body.title, slug: body.slug, agent: by, chat: body.chat }, now)
@@ -313,6 +328,7 @@ export function reportTask2(wb: Workbench, body: Report, by: string | undefined,
   const fresh = parseTask(draft.id, file, draft.content)
   const { content, claimIds } = applyReport(fresh, draft.content, body, now)
   writeAtomic(taskPath(wb, draft.id), content)
+  own?.done('', readTask(wb, draft.id), [])
   return reply(draft.id, claimIds)
 }
 
