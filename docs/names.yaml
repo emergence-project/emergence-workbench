@@ -515,12 +515,22 @@ names:
     en: "Task document"
     kind: screen
     meaning:
-      ko: "형식 2 작업을 여는 화면. 다섯 절(목표 · 완료 조건 · 계획, 결론, 과정, 미확인 · 남은 일, 사용자 의견)과 부록 「실행 · 검증 기록」이 한 쪽에 있습니다"
-      en: "The screen of a format 2 task. The five sections (goal, done condition and plan; conclusion; process; not checked and remaining work; your comments) and the appendix \"Runs and checks\" are on one page"
+      ko: "형식 2 작업을 여는 화면. 다섯 절(요청, 결론, 과정, 미확인 · 남은 일, 사용자 의견)과 부록 「실행 · 검증 기록」이 한 쪽에 있습니다"
+      en: "The screen of a format 2 task. The five sections (request; conclusion; process; not checked and remaining work; your comments) and the appendix \"Runs and checks\" are on one page"
     avoid:
       ko: []
       en: []
     source: 명세 107
+  - name: "작업 노트"
+    en: "Task note"
+    kind: screen
+    meaning:
+      ko: "작업에 딸리고 주제가 없는 노트. 작업 문서의 「읽을 글」에 모입니다"
+      en: "A note that belongs to a task and has no topic. They gather in the \"Reading\" of the task document"
+    avoid:
+      ko: []
+      en: []
+    source: 명세 156
   - name: "주장 카드"
     en: "Claim card"
     kind: screen

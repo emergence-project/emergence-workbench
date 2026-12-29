@@ -31,7 +31,8 @@ code:
 <!-- ko -->
 - 개념노트와 프로젝트의 Markdown 노트는 머리줄 ⋯의 「옮기기…」로 옮깁니다. 앱은 고치던 글을 먼저 저장합니다.
 - 창의 맨 위는 「지금 → 옮긴 뒤」입니다. 어디에 있는 개념노트나 연구노트가 어디의 무엇이 되는지 보입니다.
-- 창의 왼쪽에서 받는 곳을 고릅니다. 프로젝트 노트를 옮길 때는 지식 라이브러리가, 개념노트를 옮길 때는 프로젝트가 먼저 나옵니다. 프로젝트 아래에 주제가, 지식 라이브러리 아래에 분류가 있습니다. 이름으로 찾을 수 있습니다.
+- 창의 왼쪽에서 받는 곳을 고릅니다. 프로젝트 노트를 옮길 때는 이 프로젝트의 작업과 지식 라이브러리가, 개념노트를 옮길 때는 프로젝트가 먼저 나옵니다. 프로젝트 아래에 주제가, 지식 라이브러리 아래에 분류가 있습니다. 이름으로 찾을 수 있습니다.
+  - 작업을 고르면 노트가 그 작업의 「읽을 글」에 놓이고 주제에서 빠집니다(12/29, 명세 156). 작업은 다섯 개까지 보이고, 나머지와 닫은 작업은 이름으로 찾습니다. 작업 노트를 주제로 옮기면 「나온 작업」이 남습니다. 「주제 없음」이나 다른 프로젝트 · 라이브러리로 옮기면 작업에서 떨어집니다. 노트를 작업에 딸리게 하는 것은 사용자만 합니다.
 - 창의 오른쪽은 옮기기 전에 바뀌는 것을 보입니다: 링크를 고칠 노트, 함께 옮기는 그림과 기록, 끊기는 링크와 그 까닭.
 - 개념노트를 프로젝트로 옮기면 연구노트가 되고, 프로젝트 노트를 라이브러리로 옮기면 개념노트가 됩니다.
 - 링크의 보이는 글은 그대로이고 가리키는 곳만 바뀝니다. 같은 프로젝트의 노트끼리는 `[[이름]]`으로, 다른 프로젝트나 라이브러리에서 프로젝트 노트로는 앱 주소로 잇습니다.
@@ -104,7 +105,8 @@ code:
 <!-- en -->
 - "Move…" in the ⋯ menu of the header row moves a concept note or a Markdown note of a project. The app saves your edits first.
 - The top of the dialog shows "Now → After the move": which concept note or research note in which place becomes what, and where.
-- Pick the place on the left of the dialog. The knowledge library comes first for a project note, and projects come first for a concept note. Topics are under each project and subjects are under the knowledge library. You can find one by name.
+- Pick the place on the left of the dialog. The tasks of this project and the knowledge library come first for a project note, and projects come first for a concept note. Topics are under each project and subjects are under the knowledge library. You can find one by name.
+  - Picking a task puts the note in the "Reading" of that task and removes it from its topics (12/29, spec 156). Up to five tasks show; find the rest and closed tasks by name. A task note moved to a topic keeps "From task". Moving it to "No topic", another project or the library takes it out of the task. Only the user puts a note in a task.
 - The right side shows what changes before the move: the notes whose links change, the figures and records that move with the note, and the links that break, with the reason.
 - A concept note moved to a project becomes a research note. A project note moved to the library becomes a concept note.
 - The shown text of a link stays; only its target changes. Notes of the same project link by `[[name]]`; from another project or the library, a link to a project note uses the app address.

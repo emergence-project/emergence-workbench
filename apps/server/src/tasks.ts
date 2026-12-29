@@ -197,6 +197,9 @@ export function taskPath(wb: Workbench, id: string): string {
   return path.join(tasksDir(wb), `${id}.md`)
 }
 
+/** 그 id의 작업 파일이 있나 (노트의 task 칸이 가리키는 것, noteList.ts). 꼴이 틀린 id는 없는 것이다 */
+export const taskExists = (wb: Workbench, id: string): boolean => ID.test(id) && fs.existsSync(path.join(tasksDir(wb), `${id}.md`))
+
 export interface TaskScan { tasks: Task[]; diagnostics: TaskDiagnostic[] }
 
 const scanned = langFileCache((text, p, stat) => parseTask(path.basename(p, '.md'), path.posix.join(path.basename(path.dirname(path.dirname(p))), TASKS_DIR, path.basename(p)), text, stat.mtimeMs), { settle: true, max: 5000 }) // per file, read again only when its stamp changes
