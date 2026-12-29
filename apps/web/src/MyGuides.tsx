@@ -87,7 +87,7 @@ function DefaultDialog({ guides, onClose }: { guides: readonly MyGuideView[]; on
 /** 기본 설정을 여는 글자 단추와 그 창 */
 function DefaultLink({ guides }: { guides: readonly MyGuideView[] }) {
   const [shown, setShown] = useState(false)
-  return <><TextButton sm className="mg-link" data-ui="기본 설정 보기" onClick={() => setShown(true)}>{t('기본 설정 보기', 'View the default')}</TextButton>
+  return <><TextButton sm strong data-ui="기본 설정 보기" onClick={() => setShown(true)}>{t('기본 설정 보기', 'View the default')}</TextButton>
     {shown && createPortal(<DefaultDialog guides={guides} onClose={() => setShown(false)} />, document.body)}</>
 }
 /** 화면 위의 안내 한 줄: 이 대화의 기본 지침을 바꾸기 전에도 바꾼 뒤에도 본다 */

@@ -76,6 +76,42 @@ describe('대화끼리 말하기 (명세 111)', () => {
     })
   })
 
+  it('명세 168 C4 하위 대화의 검토가 모두 끝나면 주 대화에 한 줄만 남기고 깨우지 않는다. 주 대화는 다음 차례에 수만 읽는다', async () => {
+    const answers = new Map<string, (v: string) => void>()
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-talk-'))
+    dirs.push(dir)
+    const late = (name: string): AgentRunner => async function* (): AsyncIterable<RunEvent> { const text = await new Promise<string>((r) => answers.set(name, r)); if (text) yield { type: 'text', text }; yield { type: 'result', ok: true } }
+    const chats = new CentralChats({ dir, runner: fake, others: { gemini: late('gemini') }, review: () => new Promise<string>((r) => answers.set('codex', r)), limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => DEFAULT_AGENT_SETTINGS })
+    chats.talkMs = 5
+    made.push(chats)
+    const main = await open(chats, '키랄')
+    markMain(chats, main)
+    const kid = chats.openByMain(main, { title: '경계 조건', task: '경계를 확인' }).id!
+    await idle(chats, kid)
+    const turns = seen.length, was = lines(chats, main).length
+    chats.review(kid, false, ['codex', 'gemini'])
+    await vi.waitFor(() => expect(answers.size).toBe(2))
+    answers.get('codex')!('고칠 것: 비밀 부호\n볼 것: 가정')
+    await quiet()
+    expect(lines(chats, main)).toHaveLength(was) // 하나가 남았다
+    answers.get('gemini')!('')
+    await vi.waitFor(() => expect(lines(chats, main)).toHaveLength(was + 1))
+    expect(lines(chats, main).at(-1)).toMatchObject({ what: 'review', to: { id: kid, title: '경계 조건' }, reviews: [{ by: 'codex', fix: 1, look: 1 }, { by: 'gemini', fix: 0, look: 0, failed: true }] })
+    await quiet()
+    expect(seen).toHaveLength(turns) // 깨우지 않았다
+    say(chats, main, '이어서')
+    await vi.waitFor(() => expect(prompts('Codex: 1 to fix, 1 to double-check; Gemini: failed')).toHaveLength(1))
+    expect(prompts('이어서')[0]).not.toContain('비밀 부호')
+    await idle(chats, main)
+    // 주 대화가 열지 않은 대화의 검토는 줄을 남기지 않는다
+    const loose = await open(chats, '따로')
+    chats.review(loose, false, ['codex'])
+    await quiet()
+    answers.get('codex')!('고칠 것 없음')
+    await quiet()
+    expect(lines(chats, main)).toHaveLength(was + 1)
+  })
+
   describe('부탁 · 답 · 알림', () => {
     it('부탁은 받는 쪽을, 그 답은 부탁한 쪽을 깨운다. 두 쪽에 무엇으로 왔는지 남는다', async () => {
       const { chats } = make()
