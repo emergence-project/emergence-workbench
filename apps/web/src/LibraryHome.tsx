@@ -265,7 +265,7 @@ export function FiguresHome({ info, rightOpen, onSaved, layout, onLayout }: { in
     row('unused', '쓰는 노트 없음', t('쓰는 노트 없음', 'Not used in any note'), t('어느 노트도 ![[이름]]으로 쓰지 않는 그림', 'Figures no note uses with ![[name]]'), b.stats.unused),
     ...(b.stats.unclassified !== undefined ? [row('unclassified', '분류 없음', t('분류 없음', 'No subject'), t('분류 나무의 ID가 없는 자료', 'Items without an ID from the subject tree'), b.stats.unclassified)] : []),
   ]
-  const idle = <StoreLine idle>{t('사진 · 스캔 폴더 연결 안 함', 'No photo or scan folder connected')} <TextButton onClick={() => go({ page: 'settings', part: 'library-figures' })}>{t('연결하기', 'Connect')}</TextButton></StoreLine>
+  const idle = <StoreLine idle>{t('사진 · 스캔 폴더 연결 안 함', 'No photo or scan folder connected')}</StoreLine>
   const defs = libraryDefs('figures', {
     find: () => <div className="kh-find"><FigureFind list={false} /></div>,
     recent: (p) => <RecentFigures b={b} period={p.period} amount={p.amount} view={p.view} onSaved={onSaved} />,

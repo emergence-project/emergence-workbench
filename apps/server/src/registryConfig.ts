@@ -22,7 +22,7 @@ export interface AppConfig {
   /** 공유 라이브러리 폴더. 없으면 라이브러리 서식을 쓰지 않는다 */
   library?: string
   /** 라이브러리를 여러 컴퓨터에서 맞추는 방식 (명세 91). 'folder'면 iCloud Drive 같은 동기화 폴더가 맞추고 앱은 라이브러리를 GitHub로 올리거나 받지 않는다. 없으면 github */
-  librarySync?: 'folder'
+  librarySync?: 'folder' | 'off'
   /** 라이브러리와 짝인 저장소(등록한 프로젝트의 id): 여러 연구가 함께 쓰는 검증 코드를 둔다 (명세 123) */
   libraryCode?: string
   /** Obsidian vault 폴더 (읽기만, 지식 화면). 없으면 보이지 않는다 */
