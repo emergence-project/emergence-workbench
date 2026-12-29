@@ -1,5 +1,5 @@
 /**
- * 피드백과 대화의 연결 (명세 155): 피드백의 「관련 대화」, 앱 고치기 대화의 「관련 피드백」이 이 함수 하나를 쓴다.
+ * 피드백과 대화의 연결 (명세 155): 피드백의 「관련 대화」, 앱 고치기 대화의 「관련 피드백」, 만든 대화의 보관(agentFeedbackTick.ts)이 이 함수 하나를 쓴다.
  * 새로 저장하는 것은 없다. 대화에 적힌 맡은 피드백 · PR 번호와, 맡은 대화의 작업 목록에서 찾는다.
  * - 맡음(owner): 처리 기록을 적는 대화 (keysOf, 옛 묶음 대화는 모두)
  * - 만듦(maker): 처리 기록의 결과(commit)나 기다리는 PR(waits_pr)을 낸 대화, 맡은 대화가 작업 목록으로 그 피드백의 일을 맡긴 대화 (PR을 열기 전에도)
@@ -8,7 +8,7 @@ import type { FeedbackLink } from '@rw/core/contract/feedback'
 import type { Stored } from './agentChatsStored.js'
 import { noteOf } from './agentWork.js'
 import type { FeedbackListItem } from './feedback.js'
-import { keysOf } from './feedbackGroups.js'
+import { approvedAll, keysOf } from './feedbackGroups.js'
 
 /** 연결을 찾는 데 보는 대화의 칸. 다른 컴퓨터의 대화는 올린 줄(ChatRow)이라 앞선 PR과 작업 목록이 없다: 맡은 피드백과 지금 PR로만 잇는다 */
 export type LinkedChat = Pick<Stored, 'id' | 'title' | 'scope' | 'updated' | 'feedback' | 'bundle' | 'pr'> & Partial<Pick<Stored, 'lastMerged' | 'olderMerged' | 'work'>>
@@ -47,4 +47,9 @@ export function feedbackLinks(chats: readonly LinkedChat[], items: readonly Pick
     const link = (role: FeedbackLink['role']) => (c: LinkedChat): FeedbackLink => ({ key: e.key, chat: c.id, title: c.title, role })
     return [...own.map(link('owner')), ...made.map(link('maker'))]
   })
+}
+
+/** 만듦으로 이어진 피드백 가운데 사용자가 아직 승인하지 않은 것이 있는 대화들: PR이 앱에 들어와도 저절로 보관하지 않는다 (PR 2) */
+export function makersWaiting(chats: readonly LinkedChat[], items: readonly FeedbackListItem[]): Set<string> {
+  return new Set(feedbackLinks(chats, items.filter((e) => !approvedAll([e]))).flatMap((l) => l.role === 'maker' ? [l.chat] : []))
 }
