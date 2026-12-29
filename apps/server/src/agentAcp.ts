@@ -18,7 +18,7 @@ import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
 import { AGY_ID, agyArgs, agyRepoOk } from './agyGuard.js'
 import { agentGitEnv } from './git.js'
 import { noteUnboxed } from './appHistory.js'
-import { ensureCodexAcp } from './codexAcp.js'
+import { codexAcpJs, ensureCodexAcp } from './codexAcp.js'
 import { ownChild, stopChildSurely } from './childStop.js'
 import { eachLine } from '../codexbox/lines.mjs'
 import { codexAppGuideConfig, codexBin } from './codexCli.js'
@@ -236,9 +236,11 @@ function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, config
   return ownChild(spawn(cmd.file, args, { cwd, env: acpEnv({ ...agentGitEnv('parameters'), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true }))
 }
 
-/** Codex: codex는 있는데 연결부를 아직 받지 않았으면 받고 띄운다 (codexAcp.ts, 시험의 가짜 에이전트는 건너뜀) */
+/** Codex: codex는 있는데 연결부를 아직 받지 않았으면 받고 띄운다. 전의 판이 있으면 새 판을 기다리지 않는다 (codexAcp.ts, 시험의 가짜 에이전트는 건너뜀) */
 async function ready(spec: AcpSpec, configDir?: string): Promise<void> {
-  if (spec.id === 'codex' && configDir && spec.envBin && !process.env[spec.envBin]) await ensureCodexAcp(configDir)
+  if (spec.id !== 'codex' || !configDir || !spec.envBin || process.env[spec.envBin]) return
+  const got = ensureCodexAcp(configDir)
+  if (!codexAcpJs(configDir)) await got
 }
 
 const INIT = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'emergence-workbench', version: '1' } }
