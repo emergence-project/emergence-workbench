@@ -102,6 +102,7 @@ summary: "새 프로젝트와 빈 라이브러리의 주 대화가 먼저 짧게
   - 근거: 2026-12-29 PR #2232. `reviewWords.test.ts`(화면)와 `agentRelayMockup.test.ts`(검토 지시).
 - C9. 등록 창과 카드가 넓은 화면과 폰, 밝은 화면과 어두운 화면에서 넘치지 않는다. (그림)
 - C10. 「중앙과 이어서 정하기」를 누르기 전에는 중앙이 돌지 않고, 누르면 고른 프로젝트의 이름이 든 첫 지시가 중앙에 한 번만 간다. (시험)
+  - 근거: 2026-12-29 PR #2239. `centralStart.test.ts`의 「누르기 전에는 중앙이 없고 …」. 화면은 `scripts/shots/first-run.mjs`가 버튼을 눌러 본다.
 - C11. 새 프로젝트의 인터뷰가 쓸 만하다. (사용자 확인)
   - 해 보기: 「에이전트와 만들기」로 프로젝트를 만들고, 물음에 답하고, 카드 둘을 승인한다 · 화면 #/
 - C12. 라이브러리가 답한 주제에 맞게 정리된다. (사용자 확인)
@@ -176,6 +177,8 @@ summary: "새 프로젝트와 빈 라이브러리의 주 대화가 먼저 짧게
 - PR 1은 「건드릴 영역」에 적지 않은 파일도 고친다: `apps/server/src/projectBare.ts`(새 파일) · `agentChatsStored.ts` · `clone.ts` · `registry.ts` · `routes/agentChats.ts` · `routes/researches.ts`, `packages/core/src/contract/agentChats.ts` · `register.ts`, `apps/web/src/projectMain.ts` · `AgentProjectCard.tsx` · `AgentChatParts.tsx` · `tutorialGuide.tsx` · `api/agentChats.ts` · `styles/register.css`, 소개의 절 넷과 `scripts/shots/`의 검사 셋이다. 고위험 파일과 잠긴 글은 없다.
 - PR 2를 만들며 더 정한 것이다. 라이브러리에 `README.md`가 없으면 개념노트 규칙 카드가 앱의 기본 규칙에 그 글을 더해 만든다. 카드는 `## concepts/` 절 밖과 제목 줄을 고치지 못한다. 분류의 「수정」에서 줄 수가 달라지면 승인을 누를 수 없다.
 - PR 2는 「건드릴 영역」에 적지 않은 파일도 고친다: `apps/server/src/libraryGuides.ts`(새 파일) · `agentRules.ts` · `chatWaiting.ts` · `routes/agentChats.ts` · `routes/agentGuideCard.ts`, `packages/core/src/library-guides.ts`(새 파일), `docs/about/agents/conversation-list.md` · `docs/about/knowledge/subjects.md`.
+- PR 4를 만들며 더 정한 것이다. 다시 눌러도 되풀이해 보내지 않게, 부탁한 것을 이 컴퓨터의 `config.yaml` `tutorial:`에 적는다. 「다시 보기」가 지운다. 이미 노트가 있는 프로젝트는 주 대화를 처음 열면 기본 점검이 시작되므로, 중앙이 그렇게 알린다.
+- PR 4는 「건드릴 영역」에 적지 않은 파일도 고친다: `apps/server/src/centralStart.ts`(새 파일), `packages/core/src/contract/tutorial.ts`, `apps/web/src/api/tutorial.ts`.
 - PR 3도 적지 않은 파일을 고친다: `apps/server/src/conceptTemplate.ts`(새 파일) · `agentSuggest.ts` · `agentSuggestParts.ts` · `routes/concepts.ts`, `packages/core/src/contract/concepts.ts`, `apps/web/src/api/concepts.ts`, 소개 `docs/about/knowledge/organizing-rules.md`다.
 - 틀에 안내 글을 길게(40자 넘게) 적으면 채우지 않은 새 노트가 「미완성」의 「제목 · 틀뿐」으로 잡히지 않는다. PR 2의 인터뷰가 안내 글을 짧게 제안하게 한다.
 
