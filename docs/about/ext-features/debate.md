@@ -17,16 +17,18 @@ code:
 was: [agents/debate]
 ---
 <!-- ko -->
-- **토론 열기**(11/20): 판정 · 검증처럼 틀리면 비싼 물음은 중앙에서 `/토론 물음 @Codex @Gemini`(또는 `/debate`)로 따로 연 토론 대화에서 묻습니다. 부르지 않으면 방장 말고 방 사람 모두가 참가하고, 둘 이상 넷까지입니다. 방장도 MCP `debate_open`으로 엽니다.
+- **토론 열기**(11/20): 판정 · 검증처럼 틀리면 비싼 물음은 중앙에서 `/토론 물음 @Codex @Gemini`(또는 `/debate`)로 따로 연 토론 대화에서 묻습니다. 부르지 않으면 방장 말고 방 사람 모두가 참가하고, 그것이 한 사람뿐이면 방장도 참가합니다(12/29). 둘 이상 넷까지입니다. 물음에서는 부른 이름만 빼고, `@property`처럼 부른 것이 아닌 말은 그대로 둡니다. 방장도 MCP `debate_open`으로 엽니다.
 - **네 단계**: 사회는 앱이 하고 네 단계로 돕니다.
   - ① 각자 답: 서로 못 보고 동시에 답합니다.
   - ② 서로 비판: 이름을 가리고 「답 A · 답 B」로 비판하고, 모두 같은 판정이면 건너뜁니다.
   - ③ 고친 답: 판정을 바꾸려면 「새 근거:」 한 줄을 적고, 없이 바꾸면 「근거 없음」이 붙습니다.
   - ④ 정리: 정리 모델(처음 Claude)이 투표하지 않고 이름을 가린 마지막 답으로 세 줄(동의 · 갈린 곳 · 고른 안)을 씁니다.
+- **붙인 것**(12/29): 붙인 글과 올린 파일의 내용은 각자 답 · 비판 · 고친 답의 물음에 모두 들어가고, 더 물을 때도 다시 들어갑니다. 긴 파일은 앞부분만 넣고 그렇다고 알립니다. 그림과 글을 뽑을 수 없는 파일은 참가자에게 「볼 수 없다」고 알립니다.
+- **멈추기와 한도**(12/29): 토론을 멈추면 묻고 있던 실행도 함께 끝납니다. 참가자의 답은 6분까지 기다리고, 넘으면 그 답만 오류로 두고 이어 갑니다. 빈 답, 쓰다가 거절로 끝난 답, 고른 모델을 적용하지 못한 답도 오류이고, 비판과 정리에 들지 않습니다.
 - 지금 단계와, 답마다 판정 · 입장 바꿈이 보입니다.
 - **토론 설정**: 서로 비판 회수(0 · 1 · 2, 처음 1) · 같으면 건너뛰기 · 참가자마다 모델과 노력 · 정리 모델을 고르고, 고른 값은 다음 토론에도 쓰입니다. 더 물으면 앞 정리를 맥락으로 1단계부터 다시 돕니다.
 - 중앙에는 「토론 · 물음 · 결과 · 열기 ›」 한 줄만 남습니다.
-- **끝내기와 기록**: 토론을 끝내면 토론 기록에 한 줄(판정 · 비판 회수 · 바꾼 수), 중앙 줄에 결론이 적히고, 방장은 다음 차례에 결론을 받으며, 대화는 지우지 않고 보관함에 들어갑니다. 토론 기록의 「뒤집힘 표시」로 나중에 틀린 것으로 드러난 판정을 세어, 뒤집힌 비율이 보입니다.
+- **끝내기와 기록**: 토론을 끝내면 토론 기록에 한 줄(판정 · 비판 회수 · 바꾼 수), 중앙 줄에 결론이 적히고, 방장은 다음 차례에 결론을 받으며(앱을 다시 켜도 남습니다), 대화는 지우지 않고 보관함에 들어갑니다. 토론 기록의 「뒤집힘 표시」로 나중에 틀린 것으로 드러난 판정을 세어, 뒤집힌 비율이 보입니다. 여러 번 물었으면 정리까지 끝난 마지막 물음과 그 결론을 함께 적습니다(12/29). 정리가 하나도 없으면 기록하지 않고, 방장에게 결론이 없다고 알립니다.
 - 단체방과 같은 실험이라 새 설치에서는 꺼져 있고, 켜짐은 같은 `group-room` 한 줄입니다([단체방](#/about/ext-features/group-room)).
 ### 목적
 - 틀리면 비싼 판정을 한 에이전트의 답으로 정하지 않고, 서로 비판해 근거가 남는 결론을 얻습니다.
@@ -51,16 +53,18 @@ was: [agents/debate]
   - 출처: #974
 
 <!-- en -->
-- **Opening a debate** (11/20): for questions that are costly if wrong (verdicts, checks), type `/debate question @Codex @Gemini` (or `/토론`) in Central to open a separate debate conversation. Without names, every room member except the host joins; two to four. The host can open one with the MCP tool `debate_open`.
+- **Opening a debate** (11/20): for questions that are costly if wrong (verdicts, checks), type `/debate question @Codex @Gemini` (or `/토론`) in Central to open a separate debate conversation. Without names, every room member except the host joins, and the host joins too when that is only one member (12/29); two to four. Only the called names are taken out of the question; other @words such as `@property` stay. The host can open one with the MCP tool `debate_open`.
 - **Four steps**: the app moderates in four steps.
   - 1 Answer alone: all answer at once without seeing each other.
   - 2 Critique: names are hidden as "answer A, answer B", and the step is skipped when all give the same verdict.
   - 3 Revise: changing a verdict needs a "New reason:" line; a change without it is marked "no reason".
   - 4 Sum up: the summarizer (Claude at first) does not vote and writes three lines from the final answers with names hidden (agree, differ, chosen).
+- **Attachments** (12/29): attached text and the contents of uploaded files go into the question of the answer, critique and revise steps, and again when the user asks more. A long file is cut to its beginning and marked as cut. Participants are told about images and files whose text cannot be read.
+- **Stopping and the time limit** (12/29): stopping a debate also ends the runs being asked. An answer is waited for up to 6 minutes; past that it becomes an error and the others go on. An empty answer, one that ends in a refusal halfway, and one whose chosen model could not be applied are errors too, and stay out of the critique and the summary.
 - The current step shows, and each answer shows its verdict and any change.
 - **Debate settings**: choose the critique rounds (0, 1, 2; 1 at first), skip when all agree, the model and effort per participant, and the summarizer; the user's picks carry over to the next debate. Asking more starts again from step 1 with the earlier summary as context.
 - Central keeps one line: "Debate · question · result · Open ›".
-- **Ending and the log**: ending a debate adds a line to the debate log (verdicts, rounds, changes) and writes the conclusion on the Central line; the host gets the conclusion next turn; the conversation is archived, not deleted. "Mark flipped" in the log counts verdicts that later proved wrong and shows the flipped share.
+- **Ending and the log**: ending a debate adds a line to the debate log (verdicts, rounds, changes) and writes the conclusion on the Central line; the host gets the conclusion next turn (kept across an app restart); the conversation is archived, not deleted. "Mark flipped" in the log counts verdicts that later proved wrong and shows the flipped share. After several questions, it records the last question that reached a summary together with that conclusion (12/29). Without any summary nothing is logged, and the host is told there is no conclusion.
 - Like the group room it is an experiment, off on a new install, and turned on by the same `group-room` line ([Group room](#/about/ext-features/group-room)).
 ### Purpose
 - Settle verdicts that are costly if wrong through mutual critique with reasons, not by one agent's answer.

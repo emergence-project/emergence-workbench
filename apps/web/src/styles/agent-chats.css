@@ -141,7 +141,8 @@ body.picking-in-room .picking { user-select: text; }
 .ac-card > .kcard-top > .kcard-label:has(> .ac-q-title) { flex: 0 1 auto; min-width: 0; white-space: normal; }
 .ac-card > .kcard-top:has(.ac-q-title) > :is(.kcard-turn, .kcard-act) { min-height: var(--card-row-h); }
 .ac-card > .kcard-top:has(.ac-q-title) > .ac-kind { margin-top: calc((var(--card-row-h) - var(--tag-h)) / 2); }
-.ac-card .ac-src { color: var(--text-3); }
+/* 도구 이름이 길어도 묻는 말을 밀어내지 않는다 (12/29): 온 이름은 내용 상자와 title에 있다 */
+.ac-card .ac-src { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
 .ac-why { font-size: var(--fs-sm); }
 .ac-well { min-width: 0; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); }
 .ac-diff-part > .fbp-compose-wrap { padding: var(--sp-1); background: var(--bg-side); }
