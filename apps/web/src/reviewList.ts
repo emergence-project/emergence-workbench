@@ -34,11 +34,11 @@ export function useReviewList({ groups, reviews, focus, nonce = 0, shown = true,
   }, [focus, nonce, shown, flat.length])
   const pick = (x: ReviewItem, keys = false) => { if (keys) catchKeys.current = x.id; onPick(x) }
   /** 정하고, 되면 다음 제안으로. 돌려주는 글 = 정하지 못한 까닭 */
-  const settle = async (gone: string[], work: () => Promise<number | void>): Promise<string | null> => {
+  const settle = async (gone: string[], work: () => Promise<number | void>, told: (n: number) => string = keptLine): Promise<string | null> => {
     setBusy(true); setFail(null)
     try {
       const kept = await work()
-      if (kept) setFail(keptLine(kept))
+      if (kept) setFail(told(kept))
       const id = nextOf(flat, gone), next = id && flat.find((x) => x.id === id)
       if (next) pick(next, true)
       return null
@@ -57,6 +57,7 @@ export function useReviewList({ groups, reviews, focus, nonce = 0, shown = true,
   }
   return {
     busy, fail, decide, press,
+    settle,
     decideAll: (g: ReviewGroup, take: boolean) => settle(g.items.map((x) => x.id), () => acts.decideAll(g, take)),
     pick: (x: ReviewItem) => pick(x),
     isOpen: (g: ReviewGroup) => !folded[g.id],

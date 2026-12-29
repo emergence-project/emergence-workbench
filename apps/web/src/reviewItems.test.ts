@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import type { EditHunk, EditReview, EditSuggestion } from './api'
 import { pairBlocks, segmentsOf, weavable } from './diffWeave'
-import { countOf, foldedOf, foldName, groupsOf, heldKey, inOrder, itemsOf, nextOf, notesOf, openKeys, openName } from './reviewItems'
+import { byChat, countOf, foldedOf, foldName, groupsOf, heldKey, inOrder, itemsOf, nextOf, notesOf, openKeys, openName, seenKey } from './reviewItems'
+import { sourceFlow } from './reviewPlace'
 
 const target = { kind: 'note' as const, rid: 'p', file: 'workbench/notes/n/note.md' }
 const hunk = (id: string, base: string, current: string): EditHunk => ({ id, b0: 0, b1: 1, c0: 0, c1: 1, base, current })
@@ -25,6 +26,20 @@ describe('제안 목록', () => {
     const name = (r: EditReview) => new Map(itemsOf([], [r]).map((x) => [x.after, x.id]))
     const later = review([hunk('0', '', '새 문단'), hunk('1', '나', '나 고침')], [])
     for (const [after, id] of name(later)) expect(name(rv).get(after)).toBe(id)
+  })
+  it('왼쪽 화면의 ⋯에는 대화마다 한 묶음이다: 같은 대화의 여러 차례를 모으고, 대화 밖의 것은 종류마다 하나다 (명세 156 PR 4)', () => {
+    const gs = byChat(groupsOf(itemsOf([held('b', 'c2', '2026-12-27T08:30:00.000Z'), held('d', undefined, ''), held('e', undefined, '')], [rv])))
+    expect(gs.map((g) => [g.chat, g.items.length, g.bundles.length])).toEqual([['c2', 1, 0], [undefined, 2, 0], ['c1', 3, 2]])
+  })
+  it('에이전트가 같은 제안을 다시 쓰면 본 것으로 치지 않는다 (C11)', () => {
+    expect(seenKey({ id: 'a', after: '가' })).toBe(seenKey({ id: 'a', after: '가' }))
+    expect(seenKey({ id: 'a', after: '나' })).not.toBe(seenKey({ id: 'a', after: '가' }))
+  })
+  it('원문은 제안의 자리에서 끊고 나머지 글은 모두 남긴다. 지운 문단은 앞 문단 뒤에, 없는 글은 빠진다 (C11)', () => {
+    const gone = { ...hunk('1', '지운 글', ''), prev: '가 고침' }
+    const items = itemsOf([{ ...held('a', undefined, ''), before: '끝 문단' }, held('none', undefined, '')], [review([hunk('0', '가', '가 고침'), gone], [])])
+    const name = new Map(items.map((x) => [x.id, x.after || '지움']))
+    expect(sourceFlow('# 제목\n\n가 고침\n\n그대로\n\n끝 문단\n', items).map((p) => ('text' in p ? p.text : `[${name.get(p.id)}]`))).toEqual(['# 제목', '[가 고침]', '[지움]', '그대로', '[a 후]'])
   })
   it('한 대화의 같은 차례에 낸 제안은 노트에 들어갔든 아니든 한 묶음이다', () => {
     const items = itemsOf([held('a', 'c1', '2026-12-27T08:30:00.000Z'), held('b', 'c2', '2026-12-27T08:30:00.000Z'), held('c', 'c2', '2026-12-27T08:31:00.000Z'), held('d', undefined, '')], [rv])

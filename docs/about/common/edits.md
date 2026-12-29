@@ -37,17 +37,20 @@ was: [project/edits]
 ---
 <!-- ko -->
 - 「수정 검토」 화면은 이 프로젝트에서 정할 제안을 노트마다 모읍니다. 맨 위 한 줄이 노트와 제안의 수입니다. 노트마다 한 줄 머리(제목 · 주제 · 제안 수 · ⋯)가 있고, 처음에는 첫 노트만 펼칩니다. 한 노트를 다 정하면 다음 노트가 펼쳐집니다(12/28).
-- 펼친 노트에는 바뀐 문단이 노트와 같은 모양으로 한 번만 보입니다. 뺀 글은 분홍 취소선, 넣은 글은 초록입니다. 문단 오른쪽에 에이전트 · 시각 · 이유 · 버튼이 있습니다. 화면이 좁으면 이유와 버튼이 문단 아래로 갑니다. 이유가 바로 위와 같으면 「위와 같은 이유」라고만 적고, 이유가 없으면 에이전트와 시각만 보입니다. 노트에서 자리를 찾은 문단의 절 · 식 · 그림 번호는 노트와 같습니다. 따로 떼어 그린 문단(오른쪽 사이드바, 대화의 제안 카드, 자리를 찾지 못한 문단)에는 그 번호를 달지 않습니다(12/28).
-- 문단 위의 절 이름을 누르면 노트의 그 자리로 갑니다. 절 이름 옆 화살표는 앞뒤 문단을 옅게 펼칩니다. 노트의 ⋯에 있는 「원문」은 바뀐 문단을 Markdown 원문으로 보입니다. 바뀐 문단의 그림은 바로 보이고, PDF 그림은 파일 이름으로 보입니다.
-- 이미 노트에 쓴 고침과 아직 넣지 않은 제안을 나누지 않습니다. 이미 쓴 것에는 「노트에 반영됨」 태그가 붙습니다. 묶음의 제안이 모두 그러면 태그는 묶음 머리에 한 번만 있습니다. 이 화면에는 「제안 n」 번호를 두지 않습니다. 이을 본문이 옆에 없기 때문입니다.
-- 한 묶음은 대화의 한 차례가 이 노트에서 고친 곳 모두입니다. 변경사항 하나가 제안 하나입니다(12/27). 제안이 둘 이상인 묶음에만 머리가 있고, 거기에 「모두 승인」과 ⋯(대화 보기 · 기록 보기 · 모두 거절)이 있습니다. 「모두 승인」은 묶음을 펼쳤을 때만 보입니다. 노트 머리에는 없습니다. 「모두 거절」은 그 묶음의 변경사항을 모두 수정 전 글로 돌립니다. 사용자가 다시 고친 문단은 되돌리지 않고 남기며, 남은 수를 알립니다.
+- 펼친 노트에는 노트 전체 글이 노트와 같은 모양으로 보이고, 바뀐 곳이 그 자리에 함께 있습니다(12/29, 명세 156). 뺀 글은 분홍 취소선, 넣은 글은 초록입니다. 문단 오른쪽에 에이전트 · 시각 · 이유 · 버튼이 있습니다. 화면이 좁으면 이유와 버튼이 문단 아래로 갑니다. 이유가 바로 위와 같으면 「위와 같은 이유」라고만 적고, 이유가 없으면 에이전트와 시각만 보입니다. 노트에서 자리를 찾은 문단의 절 · 식 · 그림 번호는 노트와 같습니다. 따로 떼어 그린 문단(오른쪽 사이드바, 대화의 제안 카드, 자리를 찾지 못한 문단)에는 그 번호를 달지 않습니다(12/28).
+- 노트에서 자리를 찾지 못한 제안은 글의 끝에 모읍니다. 그 문단 위의 절 이름을 누르면 노트의 그 자리로 갑니다. 노트의 ⋯에 있는 「원문」은 노트 전체를 Markdown 원문으로 보입니다. LaTeX 노트는 처음부터 원문으로 보입니다. 바뀐 문단의 그림은 바로 보이고, PDF 그림은 파일 이름으로 보입니다.
+- 이미 노트에 쓴 고침과 아직 넣지 않은 제안을 나누지 않습니다. 이미 쓴 것에는 「노트에 반영됨」 태그가 붙습니다. 노트의 제안이 모두 그러면 태그는 노트 머리에 한 번만 있습니다. 이 화면에는 「제안 n」 번호를 두지 않습니다. 제안이 본문의 제자리에 있어 이을 번호가 필요하지 않기 때문입니다.
+- 제안이 둘 이상이면 펼친 노트의 머리에 「모두 승인」이 있습니다. 이 버튼은 화면에 보인 제안만 승인합니다. 화면을 연 뒤에 새로 왔거나 에이전트가 다시 쓴 제안은 승인하지 않고 남기며, 남은 수를 알립니다(12/29, 명세 156).
+- 노트의 ⋯에는 이 노트를 고친 대화마다 대화 보기 · 기록 보기 · 모두 거절이 있습니다. 「모두 거절」은 그 대화의 변경사항을 모두 수정 전 글로 돌립니다. 사용자가 다시 고친 문단은 되돌리지 않고 남기며, 남은 수를 알립니다.
+- 오른쪽 사이드바 · 기록 · 에이전트 대화에서는 제안을 묶음으로 보입니다. 한 묶음은 대화의 한 차례가 이 노트에서 고친 곳 모두입니다. 변경사항 하나가 제안 하나입니다(12/27).
+- 노트들 아래에는 정본 후보가 있는 작업이 한 줄씩 있습니다. 펼치면 노트마다 [정본 후보 카드](#/about/knowledge/moving-notes)가 있고, 거기서 바로 답합니다. 후보가 없는 작업은 보이지 않습니다(12/29, 명세 156).
 - 여러 차례가 고친 문단은 마지막으로 고친 차례의 묶음에만 나옵니다. 사용자가 다시 고친 문단은 그 문단을 쓴 차례의 묶음에 그대로 남습니다. 앱 안 대화가 아닌 곳에서 온 수정은 「대화 밖의 수정」, 차례를 적기 전의 수정은 「이전 수정」 한 묶음입니다.
 - 오른쪽 사이드바의 「수정 검토」는 연 노트의 같은 제안을 같은 모양으로 보입니다([내 문단에 대한 제안](#/about/common/suggestions)). 기록과 에이전트 대화의 작은 검토는 묶음 머리에 대화 제목 · 차례 시각 · 제안 수 · 고친 까닭을 적습니다. 한 곳에서 승인하면 다른 곳에서도 사라집니다.
 - 노트 이름은 그 노트를 엽니다.
 - 제안마다 버튼은 댓글 · 수정 · 거절 · 승인 차례입니다. 「댓글」로 왜 바꿨는지 묻거나 다시 고쳐 달라고 하면, 에이전트의 답이 이유 아래에 「ㄴ」로 이어집니다. 「거절」은 이 부분만 수정 전 글로 되돌립니다. 이미 쓴 고침의 「승인」은 파일을 바꾸지 않습니다. ↑ · ↓와 ⌘↵도 오른쪽 사이드바와 같습니다.
 - 「수정」을 누르거나 바뀐 문단을 두 번 누르면 그 문단이 제자리에서 편집기가 됩니다. 「저장하고 승인」이나 ⌘↵로 넣습니다. 원문 보기 · LaTeX 노트 · 개념노트의 정보는 문단 아래 입력란에서 고칩니다.
 - 「수정」과 「댓글」에 적던 글은 다른 변경사항을 승인하거나 다른 화면에 다녀와도 남습니다. 적는 사이 에이전트가 그 문단을 다시 바꾸면 그렇다는 말과 지금 글을 함께 보입니다. 그 변경사항이 이미 정해졌거나 어느 것인지 하나로 정해지지 않으면, 다른 곳에 붙이거나 지우지 않고 「적던 글이 남아 있습니다」로 보입니다. 그 글은 복사하거나 버립니다. 앱을 새로 열면 남지 않습니다.
-- 에이전트가 적은 고친 이유 한 줄은 그 변경사항에 붙습니다. 묶음 전체를 왜 했는지는 대화 제목과 함께 묶음의 ⋯ 메뉴 맨 위에 있고, 변경사항의 이유와 같은 말은 뺍니다.
+- 에이전트가 적은 고친 이유 한 줄은 그 변경사항에 붙습니다. 묶음 전체를 왜 했는지는 대화 제목과 함께 ⋯ 메뉴에 있고, 변경사항의 이유와 같은 말은 뺍니다.
 - 개념노트의 고침은 라이브러리 쪽 수정 검토(지식 첫 화면 점검의 「수정 검토」)에 있습니다. 「댓글」도 같고, 물은 것과 답은 라이브러리의 그 개념노트 기록에 남습니다(12/28). 지식 안의 화면이라 지식의 왼쪽 사이드바를 함께 보입니다. 프로젝트와 라이브러리의 수정 검토는 본문을 가운데에 둡니다(12/28).
 - 에이전트가 개념노트의 정보(분류 · 다른 이름 · 관련 개념 · 출처)를 고치면 「정보」 변경사항 하나로 나옵니다. 바뀐 칸마다 전 · 후를 보이고, 「거절」은 정보만 되돌립니다. 분류 나무에 없는 분류는 앱이 받지 않습니다. 이미 있던 값을 지우거나 바꾸는 칸은 파일에 쓰지 않고 제안으로 남깁니다.
 - 에이전트가 새 개념노트를 만들면(`concept_new`, 12/25) 제목을 파일 이름으로 쓰는 빈 틀이 생기고, 틀의 절(Definition · Properties · Examples)이 「에이전트가 새 개념노트를 빈 틀로 만들었습니다」라는 까닭과 함께 변경사항으로 나옵니다. 「거절」은 틀의 절만 빼고 제목 줄은 남깁니다(파일은 지우지 않음). 내용은 에이전트가 본문 수정으로 채워 같은 검토를 거칩니다. 같은 제목이나 다른 이름의 개념노트가 있으면(전각 같은 호환 글자도 같게 봄) 만들지 않고 그 노트를 알려 줍니다. 파일 이름이 메모(`.memo`로 끝남)나 `README`가 되는 제목은 받지 않습니다. 개념노트를 고칠 수 없는 대화에서는 만들기도 막힙니다.
@@ -71,7 +74,7 @@ was: [project/edits]
 ### 지킬 것
 - 이미 노트에 쓴 고침의 「승인」은 파일을 바꾸지 않습니다. 「거절」은 그 부분이나 그 묶음만 수정 전 글로 돌립니다.
 - 묶음을 거절해도 사용자가 다시 고친 문단은 지우지 않습니다.
-- 접힌 묶음에는 「모두 승인」을 두지 않습니다. 네 곳(이 화면 · 오른쪽 사이드바 · 기록 · 에이전트 대화)이 같습니다.
+- 접힌 노트와 접힌 묶음에는 「모두 승인」을 두지 않습니다. 네 곳(이 화면 · 오른쪽 사이드바 · 기록 · 에이전트 대화)이 같습니다.
 - 사용자가 확인한 노트와 잠긴 노트는 에이전트가 바로 쓰지 않습니다. 작은 실수도 같습니다.
 ### 결정
 - **요약 줄에 「에이전트가 적은 고친 까닭」 이름표를 달고, 변경사항의 이유와 겹치는 줄은 뺀다.** (2026-10-21)
@@ -102,20 +105,27 @@ was: [project/edits]
   - 까닭: 전 · 후 · 검토 세 칸의 표는 문단마다 거의 같은 글을 두 번 읽게 했고, 같은 제안이 두 화면에서 다른 모양이었다. 노트 하나를 통째로 승인하는 버튼은 여러 차례의 고침을 보지 않고 넘기게 한다.
   - 다시 볼 때: 크게 바뀐 문단을 전 · 후로 나란히 놓고 비교하고 싶다고 사용자가 느낄 때.
   - 출처: 피드백 2026-12-27 17:23, 사용자가 고른 시안. 2026-10-31과 2026-11-23의 표 안 자리를 바꿈
+- **왼쪽 「수정 검토」의 펼친 노트는 전체 글과 바뀐 곳을 함께 보인다. 「모두 승인」은 노트 머리에 하나 두고, 화면에 보인 제안만 승인한다.** (2026-12-29)
+  - 까닭: 바뀐 문단만 보면 앞뒤 글을 몰라 판단하기 어렵다. 전체 글이 보이므로 노트에서 한 번에 승인해도 보지 않은 고침이 넘어가지 않는다.
+  - 다시 볼 때: 긴 노트에서 바뀐 곳을 찾기 어렵다고 사용자가 느낄 때.
+  - 출처: 명세 156 C11, 사용자가 승인한 시안. 2026-12-28의 「바뀐 문단만」과 「묶음 머리에만」을 바꿈
 
 <!-- en -->
 - The "Edit review" screen collects, note by note, the suggestions to decide in this project. The first line gives the number of notes and suggestions. Each note has a one-line header (title, topic, number of suggestions, ⋯), and only the first note is open at first. When every suggestion in a note is decided, the next note opens (12/28).
-- An open note shows each changed paragraph once, in the look it has in the note. Removed text is pink and struck through; added text is green. The agent, the time, the reason and the buttons stand to the right of the paragraph. On a narrow screen the reason and the buttons go below it. When the reason is the same as the one above, it says only "Same reason as above". When there is no reason, only the agent and the time show. A paragraph found in the note keeps the note's section, equation and figure numbers. A paragraph drawn on its own (right sidebar, suggestion card in a conversation, or a paragraph whose place was not found) has none of these numbers (12/28).
-- Click the section name above a paragraph to go to that spot in the note. The arrow next to it unfolds the paragraphs before and after in a faded color. "Source" in the note's ⋯ shows the changed paragraphs as Markdown source. Pictures in a changed paragraph show in place; a PDF figure shows as its file name.
-- Changes already in the note and suggestions not in it yet are not kept apart. Those already written have an "In the note" tag. When that is true of every suggestion in a group, the tag shows once on the group header. This screen has no "Suggestion n" numbers, because there is no note beside it to link them to.
-- One group is everything that one turn of a conversation changed in this note. One change is one suggestion (12/27). Only a group of two or more has a header, with "Approve all" and ⋯ (show the conversation, show the record, reject all). "Approve all" appears only while the group is unfolded, and never on the note header. "Reject all" puts back the text from before for every change in that group. Paragraphs the user edited again are not reverted; the app says how many it left.
+- An open note shows its whole text in the look it has in the note, with the changes in their places (12/29, spec 156). Removed text is pink and struck through; added text is green. The agent, the time, the reason and the buttons stand to the right of the paragraph. On a narrow screen the reason and the buttons go below it. When the reason is the same as the one above, it says only "Same reason as above". When there is no reason, only the agent and the time show. A paragraph found in the note keeps the note's section, equation and figure numbers. A paragraph drawn on its own (right sidebar, suggestion card in a conversation, or a paragraph whose place was not found) has none of these numbers (12/28).
+- Suggestions whose place was not found in the note stand at the end of the text. Click the section name above such a paragraph to go to that spot in the note. "Source" in the note's ⋯ shows the whole note as Markdown source. LaTeX notes always show as source. Pictures in a changed paragraph show in place; a PDF figure shows as its file name.
+- Changes already in the note and suggestions not in it yet are not kept apart. Those already written have an "In the note" tag. When that is true of every suggestion in a note, the tag shows once on the note header. This screen has no "Suggestion n" numbers, because each suggestion already stands in its place in the text.
+- When a note has two or more suggestions, the header of the open note has "Approve all". It approves only the suggestions shown on the screen. A suggestion that arrived, or that an agent rewrote, after the screen opened is not approved; it stays, and the app says how many it left (12/29, spec 156).
+- The note's ⋯ has, for each conversation that changed this note, show the conversation, show the record and reject all. "Reject all" puts back the text from before for every change of that conversation. Paragraphs the user edited again are not reverted; the app says how many it left.
+- The right sidebar, the records and the agent conversations show suggestions in groups. One group is everything that one turn of a conversation changed in this note. One change is one suggestion (12/27).
+- Under the notes, each task that has canon candidates is one line. Unfold it to see a [canon candidate card](#/about/knowledge/moving-notes) for each note and answer there. Tasks without candidates do not show (12/29, spec 156).
 - A paragraph that several turns changed appears only in the group of the last turn that changed it. A paragraph the user edited again stays in the group of the turn that wrote it. Changes that did not come from a conversation in the app are one group, "Edits from outside conversations". Changes from before the app recorded turns are one group, "Earlier edits".
 - "Edit review" in the right sidebar shows the same suggestions of the open note in the same look ([Suggestions on your paragraphs](#/about/common/suggestions)). The small reviews in the records and the agent conversations name the conversation, the time of the turn, the number of suggestions and why the agent changed it in the group header. Approving in one place removes it from the others.
 - A note name opens that note.
 - The buttons of every suggestion are Comment, Edit, Reject and Approve, in this order. With "Comment" the user asks why it changed or asks for another change, and the agent's answer follows under the reason. "Reject" returns only this part to the text before the change. "Approve" on a change already in the note does not change the file. ↑, ↓ and ⌘↵ work as in the right sidebar.
 - "Edit", or a double-click on a changed paragraph, turns that paragraph into an editor in place. "Save and approve" or ⌘↵ puts the text in. In the source view, in LaTeX notes and for the info of a concept note, the user edits in a box under the paragraph.
 - Text being written in "Edit" and "Comment" stays when the user approves another change or visits another screen. If an agent changes that paragraph again meanwhile, the app says so and shows the current text. If the change was already decided, or the app cannot tell which one it was, the app does not attach the text elsewhere or delete it: it shows "Text you were writing … is kept", and the user copies or discards it. The text does not stay after the app is reopened.
-- The one-line reason an agent wrote stays with that change. Why the whole group was made stands with the conversation title at the top of the group's ⋯ menu, without the words already in the reasons of the changes.
+- The one-line reason an agent wrote stays with that change. Why the whole group was made stands with the conversation title in the ⋯ menu, without the words already in the reasons of the changes.
 - Changes to concept notes are in the edit review of the library ("Edit review" in the check of the knowledge home). "Comment" works the same there, and the question and the answer stay in the records of that concept note in the library (12/28). It is a screen inside Knowledge, so it shows the left sidebar of Knowledge. The edit review of a project and of the library both center their content (12/28).
 - When an agent changes the info of a concept note (subjects, other names, related concepts, sources), it appears as one "Info" change. Each changed field shows its before and after, and "Reject" returns only the info. The app refuses a subject that is not in the subject tree. A field that removes or replaces values already there is not written to the file and stays as a suggestion.
 - When an agent creates a new concept note (`concept_new`, 12/25), an empty template whose file name is the title appears, and the template's sections (Definition, Properties, Examples) show as changes with the reason "The agent created this concept note from the empty template". "Reject" removes only the template's sections and keeps the title line (the file is not deleted). The agent fills the content with body edits, which go through the same review. If a concept note with the same title or another name already exists, nothing is created and the app names that note (compatibility characters such as fullwidth letters count as the same). Titles whose file name would be a memo (ending in `.memo`) or `README` are refused. Conversations that cannot change concept notes cannot create them either.
@@ -139,7 +149,7 @@ was: [project/edits]
 ### Keep
 - "Approve" on a change already in the note does not change the file. "Reject" returns only that part or that group to the text before the change.
 - Rejecting a group does not remove a paragraph the user edited again.
-- A folded group has no "Approve all". This is the same in all four places (this screen, the right sidebar, the records and the agent conversations).
+- A folded note or group has no "Approve all". This is the same in all four places (this screen, the right sidebar, the records and the agent conversations).
 - An agent does not write directly to a note the user has reviewed or locked. This includes small mistakes.
 ### Decisions
 - **Label the summary row "Why the agent changed it", and drop rows that repeat the reasons of the changes.** (2026-10-21)
@@ -170,3 +180,7 @@ was: [project/edits]
   - Why: the table with before, after and review made the user read almost the same text twice, and the same suggestion looked different on two screens. A button that approves a whole note would pass the changes of several turns unseen.
   - Revisit when: the user wants to compare a heavily changed paragraph with its before and after side by side.
   - Source: feedback 2026-12-27 17:23, the mockup the user chose. It changes the places inside the table of 2026-10-31 and 2026-11-23
+- **An open note in the "Edit review" screen on the left shows its whole text with the changes. "Approve all" stands once on the note header and approves only the suggestions shown on the screen.** (2026-12-29)
+  - Why: a changed paragraph alone is hard to judge without the text around it. The whole text is on the screen, so approving a note at once does not pass a change unseen.
+  - Revisit when: the user finds it hard to spot the changes in a long note.
+  - Source: spec 156 C11, the mockup the user approved. It changes "only the changed paragraph" and "only on the group header" of 2026-12-28

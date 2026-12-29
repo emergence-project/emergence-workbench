@@ -152,8 +152,8 @@ export const DEFAULT_SCREENS = [
   ['study', '#/library/study/graph-theory', '장 표'],
   ['study-edit', '#/library/study/graph-theory', '책 · 강의 창', '책 · 강의 고치기'],
   // 에이전트 고침 검토 (10/8): 예제 연구노트에 고침을 넣고 찍은 뒤 되돌린다 (agent-edits.mjs)
-  // 노트마다 모은 제안 (12/28 시안): 첫 제안의 앞뒤 문단을 펼친 모습
-  ['review', '#/r/{rid}/edits', '앞뒤 문단', '앞뒤 문단 버튼'],
+  // 노트마다 모은 제안 (12/28 시안, 명세 156 PR 4): 펼친 노트의 전체 글과 바뀐 곳
+  ['review', '#/r/{rid}/edits', '바뀌지 않은 글'],
   // 댓글 (10/14, 12/28): 첫 제안에 질문과 답을 넣고(agent-edits.mjs) 「ㄴ」로 펼친 모습
   ['review-talk', '#/r/{rid}/edits', '제안 의견 칸', '답변 펼치기'],
   // 노트의 ⋯ 메뉴 (12/28): 원문
@@ -935,6 +935,8 @@ export const DEFAULT_SCREENS = [
   ['canon-many', '#/r/{rid}/k/{doc:judge}', '[data-ui="받을 주제"]:not([disabled])', ['여럿 골라 정본으로 옮기기', '[data-ui="옮길 노트 목록"] li:first-child label']],
   ['canon-card-note', '#/r/{rid}/w/{doc:note}', '정본 후보 카드'],
   ['canon-card', '#/agent/{doc:chat}', '정본 후보 카드'],
+  // 수정 검토의 노트들 아래: 정본 후보가 있는 작업 한 줄을 펼친 모습
+  ['canon-card-review', '#/r/{rid}/edits', '정본 후보 카드', ['[data-ui="정본 후보가 있는 작업"] [data-ui="펼치기 버튼"]']],
   ['task-doc-plan-open', '#/r/{rid}/k/{doc:judge}', '읽을 글', '[data-ui="계획"] > summary'],
   ['task-doc-recheck', '#/r/{rid}/k/{doc:recheck}', '재확인 사유'],
   // 노트에 반영 (명세 109): 승인한 주장의 반영 창. 재확인이 필요한 옆 주장은 단추가 막혀 있다
