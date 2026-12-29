@@ -12,6 +12,12 @@ const LISTED = 20
 const names = (of: { title: string }[]) => [...of.slice(0, LISTED).map((x) => `"${x.title}"`), ...(of.length > LISTED ? [`and ${of.length - LISTED} more`] : [])].join(', ')
 const linksText = (links: { title: string }[]) => (links.length ? `Links changed in ${links.length} note(s): ${names(links)}. Read a note again before you edit it: its hash changed.` : 'No links needed a change.')
 
+/** note_new가 운영 문서를 만들 자리 (명세 158) */
+export const OPERATIONS_PLACE = z.object({
+  folder: z.string().min(1).max(60).nullable().describe('Folder name shown to the user, one level only (made if new). null = no folder'),
+  file: z.string().optional().describe('File name, e.g. symbols.md: lowercase letters, digits, hyphens. Give one when the title is not English'),
+}).optional().describe('Create an operating document in workbench/operations/ instead of a note. kind and topics are ignored')
+
 /** 제목을 바꾼 결과 */
 function renamedReply(body: unknown): string {
   const r = AgentRenamed.parse(body)
@@ -51,12 +57,12 @@ export function registerNoteMove(server: McpServer, o: {
   if (!chat) return
   server.registerTool('note_move', {
     title: 'Move note', annotations: w,
-    description: 'Move one note to another topic, another project or the concept library, when the user asked for the move in the conversation (their request is the permission; do not move notes on your own idea, propose it instead). The app fixes the links to the note in every project and moves its figures and records; a project note moved to the library becomes a concept note, and the other way round. Nothing moves when the note is locked, is the main note, is LaTeX or has edits the user has not reviewed, or when the destination has a note with the same name: tell the user the reason, do not work around it by copying the text. Several notes: one call each, one after another. The user can undo a move in the conversation. This tool never deletes a note.',
+    description: 'Move one note to another topic, another project or the concept library, when the user asked for the move in the conversation (their request is the permission; do not move notes on your own idea, propose it instead). The app fixes the links to the note in every project and moves its figures and records; a project note moved to the library becomes a concept note, and the other way round. Nothing moves when the note is locked, is the main note, is LaTeX or has edits the user has not reviewed, or when the destination has a note with the same name: tell the user the reason, do not work around it by copying the text. Several notes: one call each, one after another. The user can undo a move in the conversation. An operating document (workbench/operations/) moves only between the folders there; you may do that without being asked when it tidies them. This tool never deletes a note.',
     inputSchema: {
       project: project.describe(`Project id the note is in, or "${LIBRARY_RID}" for a concept note`),
       file: z.string().min(1).describe('Repository-relative note path from note_list, or the concept note id from library_search'),
       to_project: z.string().min(1).optional().describe(`Project id to move it to, or "${LIBRARY_RID}" for the concept library. Leave out to stay in the same place and change only the topic or subject`),
-      to_group: z.string().min(1).nullable().describe('Topic id (from project_status) or, in the library, subject id. null = no topic or subject. A task note moved to a topic becomes an unchecked note of that topic'),
+      to_group: z.string().min(1).nullable().describe('Topic id (from project_status) or, in the library, subject id. null = no topic or subject. For an operating document: the folder name (made if new), null = no folder. A task note moved to a topic becomes an unchecked note of that topic'),
       allow_breaks: z.boolean().optional().describe('true only after you told the user which links break and they agreed'),
     },
   }, async ({ project: rid, file, to_project, to_group, allow_breaks }) => {
