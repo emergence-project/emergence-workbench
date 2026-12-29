@@ -28,7 +28,7 @@ export function TaskDocInfo({ rid, t, v2, changed }: { rid: string; t: Task; v2:
       state={<><span className={`g ${face.dot}`} aria-hidden /> {face.name} <span className="muted">· {tr('저장하지 않고 계산', 'computed, not stored')}</span></>} />
     <InfoFacts label={tr('작업', 'Task')} ui="작업 절" rows={[
       ['형식', tr('형식', 'Format'), <code key="f">format: 2</code>],
-      ['1절', tr('1절', 'Section 1'), <><code>plan-by: {v2.planBy}</code>{v2.planConfirmedAt && tr(` · 확인 ${shortStamp(v2.planConfirmedAt)}`, ` · confirmed ${shortStamp(v2.planConfirmedAt)}`)}</>],
+      ['요청', tr('요청', 'Request'), <><code>plan-by: {v2.planBy}</code>{v2.planConfirmedAt && tr(` · 확인 ${shortStamp(v2.planConfirmedAt)}`, ` · confirmed ${shortStamp(v2.planConfirmedAt)}`)}</>],
     ]} />
     {v2.claims.length > 0 && <InfoFacts label={tr(`주장 ${v2.claims.length}개의 세 신호`, `Three signals of ${v2.claims.length} claims`)} ui="세 신호" rows={[
       ['근거의 사실', tr('근거의 사실', 'Evidence'), tr(`계산 ${n.evidence.run} · 문헌 ${n.evidence.lit} · 추론 ${n.evidence.reason} · 사용자 판단 ${n.evidence.user}`, `computation ${n.evidence.run} · literature ${n.evidence.lit} · reasoning ${n.evidence.reason} · your judgment ${n.evidence.user}`)],

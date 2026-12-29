@@ -176,7 +176,7 @@ function Evidence({ r, onRun, onProcess, act }: { r: EvidenceFact; onRun(id: str
     <EvidenceRow>
       {r.note && <div className="ev-note" data-ui="근거 설명">{r.note}</div>}
       {r.run ? <TagButton line type="button" className="mono" data-ui="실행 칩" title={t('부록의 이 실행으로', 'Go to this run in the appendix')} onClick={() => onRun(r.run ?? '')}>{r.run}</TagButton>
-        : r.kind === 'reason' ? <TextButton type="button" onClick={onProcess}>{t('3절 과정', 'Section 3, Process')}{r.ref ? ` · ${r.ref}` : ''}</TextButton>
+        : r.kind === 'reason' ? <TextButton type="button" onClick={onProcess}>{t('과정', 'Process')}{r.ref ? ` · ${r.ref}` : ''}</TextButton>
           : r.ref && <span>{r.ref}</span>}
       {r.finding && <Tag line={!r.finding.against} caution={r.finding.against}>{r.finding.name}</Tag>}
       {r.facts.length > 0 && <span className="ev-facts">{r.facts.join(' · ')}</span>}
