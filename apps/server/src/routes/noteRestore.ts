@@ -64,7 +64,7 @@ export function registerNoteRestore(app: FastifyInstance, ctx: RouteContext): vo
     // 여기부터 기다림이 없다: 읽은 글과 쓰는 글 사이에 다른 쓰기가 끼지 않는다
     const { result, writes } = collectWrites(() => {
       const now = readTarget(io, target)
-      if (!now.task) throw new WorkbenchError(409, t('작업 노트만 앞의 글로 되돌립니다', 'Only a task note is restored to an earlier version'))
+      if (!now.task) throw new WorkbenchError(409, t('작업 노트와 운영 문서만 앞의 글로 되돌립니다', 'Only a task note or an operating document is restored to an earlier version'))
       if (now.text === text) throw new WorkbenchError(409, t('지금 글과 같습니다', 'The note already has this text'))
       const hash = writeTarget(io, target, text, now.hash)
       syncPending(store, targetKey(target), text)
