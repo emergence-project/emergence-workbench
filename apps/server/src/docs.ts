@@ -129,12 +129,19 @@ export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: D
 
 /** 프로젝트 노트의 제목 바꾸기: 그 제목으로 이은 링크도 함께 고치고(noteTitleLinks.ts), 고친 수와 되돌리기 표를 준다 */
 export function renameProjectNote(place: DocPlace, rid: string, doc: string, patch: DocHeadPatch & { title: string }, baseHash: string): DocHeadSaved {
+  const { saved, relinked: r } = renameWithLinks(place, rid, doc, patch, baseHash)
+  return r ? { ...saved, relinked: { changed: r.changed.length, locked: r.locked, undo: r.undo } } : saved
+}
+
+/** 위와 같은 일을 하고, 링크를 고친 노트를 이름과 함께 준다 (에이전트의 note_rename, routes/agentMoves.ts). relinked가 없으면 제목이 그대로거나 되돌릴 수 없는 쓰기다 */
+export function renameWithLinks(place: DocPlace, rid: string, doc: string, patch: DocHeadPatch & { title: string }, baseHash: string): { saved: NoteDoc; relinked?: { changed: { rid: string; doc: string; title: string }[]; locked: number; undo: string } } {
   const wb = place.wbOf(rid), { row } = mdNote(wb, doc)
-  const locked = lockedTitleLinks(wb, row.file, patch.title)
-  const { result, writes } = collectWrites(() => patchDocHead(place, rid, doc, patch, baseHash)), changes = changesOf(writes)
-  if (result.title === row.title || !changes) return result
-  const names = new Map(listNotes(wb).map((r) => [path.join(wb.repo, r.file), r.title]))
-  return { ...result, relinked: { changed: changes.filter((c) => c.file.endsWith('.md')).length, locked, undo: undoOfWrites(changes, { rid, doc }, result.title, names) } }
+  const locked = lockedTitleLinks(wb, row.file, patch.title).length
+  const { result: saved, writes } = collectWrites(() => patchDocHead(place, rid, doc, patch, baseHash)), changes = changesOf(writes)
+  if (saved.title === row.title || !changes) return { saved }
+  const notes = listNotes(wb).map((r) => ({ file: path.join(wb.repo, r.file), note: { rid, doc: r.file, title: r.file === saved.file ? saved.title : r.title } })), written = new Set(changes.map((c) => c.file))
+  const undo = undoOfWrites(changes, { rid, doc }, saved.title, new Map(notes.map((n) => [n.file, n.note.title])))
+  return { saved, relinked: { changed: notes.filter((n) => written.has(n.file)).map((n) => n.note), locked, undo } }
 }
 
 /** 이 노트를 [[링크]]한 노트 수: 개념노트는 다른 개념노트와 모든 프로젝트 노트, 프로젝트 노트는 그 프로젝트의 노트 (지우기 전에 보인다) */

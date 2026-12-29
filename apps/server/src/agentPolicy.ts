@@ -15,7 +15,7 @@ import { sharedDeny, withSharedNote } from './appSharedFile.js'
 import { appCallAsk, appCallMark, appCallOf, centralBoxed, loopbackFirst } from './agentLoopback.js'
 import { outsideRead, placer, readRoots, realPlace, wallDenied, wallGlob, within, writePlace } from './agentPlaces.js'
 import { lockedWrite } from './agentLockedWrite.js'
-import { judgeNoteMove, NOTE_MOVE } from './agentNoteMove.js'
+import { isPlaceTool, judgeNoteMove } from './agentNoteMove.js'
 import { onlyMentions } from './agentOnlyMentions.js'
 import { GIT_DIR_CD, outsideCritical, type AskCritical } from './agentOutside.js'
 import { commandCritical, lineCritical } from './critical.js'
@@ -383,7 +383,7 @@ function judgeTool(ctx: PolicyCtx, tool: string, input: Record<string, unknown>)
         message: `Plan first: do not change anything yet. When your plan is ready, call ${PLAN_TOOL} with the plan; the user approves it in the app, then you can make the changes.`,
       }
     }
-    if (name === NOTE_MOVE) return judgeNoteMove(ctx, input, { projects: changeable(ctx), dir: scopeDir(ctx.scope), holds: (f) => inScope(ctx.scope, f) }) // 떠나는 곳과 옮길 곳을 모두 본다 (12/28, agentNoteMove.ts)
+    if (isPlaceTool(name)) return judgeNoteMove(ctx, name, input, { projects: changeable(ctx), dir: scopeDir(ctx.scope), holds: (f) => inScope(ctx.scope, f) }) // 떠나는 곳과 옮길 곳을 모두 본다 (12/28, agentNoteMove.ts)
     const project = str(input.project)
     const other = !!project && project !== ctx.rid
     // 지식 라이브러리의 대화(개념노트 기록에서 연 대화)는 개념노트가 제 범위다. 새로 만들기 concept_new(12/25)도 concept_edit와 같다

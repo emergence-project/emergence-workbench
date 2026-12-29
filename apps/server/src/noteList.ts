@@ -243,8 +243,8 @@ export function writeNoteHead(wb: Workbench, file: unknown, patch: NoteHeadPatch
   return row
 }
 
-/** 제목을 바꾸기 전에: 링크를 고치지 못할 잠긴 노트 수 */
-export const lockedTitleLinks = (wb: Workbench, file: string, title: string): number => titleLinks(noteSources(wb), file, title.replace(/\s+/g, ' ').trim()).filter((n) => n.locked).length
+/** 제목을 바꾸기 전에: 링크를 고치지 못할 잠긴 노트의 파일 */
+export const lockedTitleLinks = (wb: Workbench, file: string, title: string): string[] => titleLinks(noteSources(wb), file, title.replace(/\s+/g, ' ').trim()).filter((n) => n.locked).map((n) => n.file)
 
 /**
  * 주제 폴더 배치에서 연구노트 폴더를 주인 주제의 폴더(workbench/topics/<주제>/)로, 주제가 없거나 그 주제의 폴더가 없으면 notes/로 옮긴다.

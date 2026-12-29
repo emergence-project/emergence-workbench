@@ -895,7 +895,8 @@ try {
         links: [{ rid: '_library', doc: 'concepts/planar', title: en ? 'Planar graph' : '평면 그래프' }, { rid, doc: 'workbench/notes/five/note.md', title: en ? 'Five colour theorem' : '다섯 색 정리' }],
         breaks: [{ rid: '_library', doc: 'concepts/history', title: en ? 'History of the problem' : '문제의 역사', why: 'locked' }],
       }
-      const lines = [{ ...line, id: 'shot-moved-0', stale: true }, line, { ...line, id: 'shot-moved-2', answer: 'undone', answeredAt: at }]
+      const renamed = { ...line, id: 'shot-moved-3', was: en ? 'Chain argument' : '사슬 논법', from: line.to, links: line.links.slice(1), breaks: [] }
+      const lines = [{ ...line, id: 'shot-moved-0', stale: true }, line, { ...line, id: 'shot-moved-2', answer: 'undone', answeredAt: at }, renamed, { ...renamed, id: 'shot-moved-4', answer: 'undone', answeredAt: at }]
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
         if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
