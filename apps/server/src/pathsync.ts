@@ -229,64 +229,60 @@ const MERGED_NOTE = ' (merged with GitHub)'
 
 /**
  * 다른 곳의 고침과 합쳐 올린 뒤, 이 컴퓨터의 글(HEAD)이 합치기 전 글을 다시 저장한 것인가 (12/29).
- * 그 고침의 줄이 하나도 없고, 합친 판보다 합치기 전 판에서 바뀐 줄이 적으면 그렇게 본다. 그 고침을 일부러 모두 뺀 것과는 가릴 수 없으므로, 부르는 곳은 올리지 않고 알린다.
- * 다른 곳이 고친 줄을 여기서 다시 고친 것은 두 판에서 똑같이 멀어 막지 않는다 (옛 글에서 바로 그 줄을 고친 것도 이렇게 보여 가리지 못한다).
- * GitHub의 지금 글에 그 고침이 없으면 잃을 것이 없다. 파일을 지운 것은 옛 글의 저장이 아니다
+ * 이 컴퓨터의 합치기 커밋이 바꾼 것이 곧 다른 곳의 고침이다. 그 고침이 지금 글에서 되돌려졌으면(undoes) 그렇게 본다.
+ * 일부러 모두 뺀 것과는 가릴 수 없으므로, 부르는 곳은 올리지 않고 알린다. GitHub의 지금 글에서도 되돌려졌으면 잃을 것이 없다.
+ * 파일을 지운 것은 옛 글의 저장이 아니다
  */
-export async function lostMerge(root: string, base: string, up: string, f: string, pushes?: OwnPushes): Promise<boolean> {
-  const { own, all } = pushes ?? await ownPushes(root, base, up, f, true)
-  if (all || !own.length) return false
+export async function lostMerge(root: string, base: string, up: string, f: string): Promise<boolean> {
   const now = await blobOf(root, 'HEAD', f)
   if (!now) return false
-  const textLines = async (blob: string | null) => new Set(blob ? (await gitBuffer(root, ['cat-file', 'blob', blob])).toString('latin1').split('\n').filter((l) => l.trim()) : [])
-  let before = await blobOf(root, base, f)
-  const mine = [before, ...await versionsOf(root, base, 'HEAD', f)]
-  for (const c of own) {
-    const theirs = await blobOf(root, `${c}^`, f), sent = await blobOf(root, c, f), from = before
-    before = sent
-    if (theirs === from) continue
-    const github = await blobOf(root, up, f)
-    const [old, neu, here, there, joined] = await Promise.all([from, theirs, now, github, sent].map(textLines)) as [Set<string>, Set<string>, Set<string>, Set<string>, Set<string>]
-    // 다른 곳이 뺀 줄이라도 합친 글에 있으면(이 컴퓨터의 다른 기록에 같은 줄) 빠진 줄로 세지 않는다
-    const added = [...neu].filter((l) => !old.has(l)), removed = [...old].filter((l) => !neu.has(l) && !joined.has(l))
-    const has = (text: Set<string>) => added.every((l) => text.has(l)) && !removed.some((l) => text.has(l))
-    const earlier = mine.slice(0, Math.max(1, mine.indexOf(sent)))
-    // 합치기 전 판: 그 고침이 아직 없는, 이 컴퓨터의 마지막 판. plain = 파일에 이미 있는 줄(기록의 「상태」 줄)로만 된 고침이라 줄의 있고 없음으로는 가릴 수 없다
-    const plain = !added.length && !removed.length
-    let old1 = earlier.at(-1) ?? null
-    if (!plain) for (const v of [...earlier].reverse()) if (!has(await textLines(v))) { old1 = v; break }
-    const older = async (blob: string | null) => await changedLines(root, old1, blob) < await changedLines(root, sent, blob)
-    if (plain ? await older(github) : !added.some((l) => there.has(l)) && !removed.some((l) => !there.has(l))) continue
-    if (!plain && has(here)) continue
-    if (earlier.includes(now)) return true
-    // 이 컴퓨터가 합치기 전에 따로 쓴 줄은 그 고침의 흔적으로 세지 않는다
-    const wrote = await textLines(old1), trace = added.filter((l) => there.has(l) && !wrote.has(l))
-    const none = trace.length ? !trace.some((l) => here.has(l)) : added.length > 0 || removed.every((l) => here.has(l))
-    if (none && await older(now) && !(trace.length && await cutWithBlock(root, sent, now, new Set(trace)))) return true
+  for (const c of await cardsOf(root, `${base}..HEAD`, '--', f)) {
+    if (!c.subject.endsWith(MERGED_NOTE)) continue
+    const before = await blobOf(root, `${c.sha}^`, f), merged = await blobOf(root, c.sha, f), there = await blobOf(root, up, f)
+    if (!before || !merged || (there && await undoes(root, before, merged, there))) continue
+    const older = [await blobOf(root, base, f), ...await versionsOf(root, base, `${c.sha}^`, f)].includes(now)
+    if (await undoes(root, before, merged, now, older)) return true
   }
   return false
 }
 
-/** 두 판에서 다른 줄의 수. 견줄 판이 없거나 글이 아니면 셀 수 없다 (어느 쪽에도 가깝지 않다) */
-async function changedLines(root: string, from: string | null, to: string | null): Promise<number> {
-  if (from === to) return 0
-  if (!from || !to) return Infinity
-  const [plus, minus] = (await git(root, ['diff', '--numstat', '--no-ext-diff', '--no-textconv', from, to])).split('\t')
-  return plus === '-' ? Infinity : Number(plus) + Number(minus)
+/**
+ * before → merged의 고침이 text에서 되돌려졌는가. 줄이 글 어딘가에 있는지가 아니라 merged의 그 자리에 남았는지를 본다: 기록에는 같은 줄(「상태」)이 많다.
+ * 한 자리라도 남았으면(더한 줄의 반 이상, 또는 뺀 줄이 그대로 빠져 있음) 합친 글을 보고 쓴 것이다.
+ * 남은 자리가 없으면, 뺀 줄이 돌아왔거나 더하기만 한 줄이 사라진 자리가 있을 때 되돌린 것이다. 다음은 그렇게 세지 않는다:
+ * - 다른 곳이 바꾼 줄을 다시 바꿈 (옛 글에서 바로 그 줄을 고친 것도 이렇게 보여 가리지 못한다)
+ * - 더한 줄이 앞뒤 줄과 한 덩어리로 빠짐 (답이 달린 기록을 통째로 지우거나 보관으로 옮김). older = text가 합치기 전의 판 그대로면 이것도 센다
+ */
+async function undoes(root: string, before: string, merged: string, text: string, older = false): Promise<boolean> {
+  const edits = await hunksOf(root, before, merged), later = await hunksOf(root, merged, text)
+  const common = new Set((await gitBuffer(root, ['cat-file', 'blob', before])).toString('latin1').split('\n'))
+  let undone = false
+  for (const e of edits) {
+    const at = later.filter((h) => h.from <= e.to + e.plus.length && e.to <= h.from + h.minus.length) // merged에서 닿는 자리
+    const back = new Set(at.flatMap((h) => h.plus)), was = e.minus.filter((l) => l.trim())
+    const lines = e.plus.map((l, i) => ({ l, n: e.to + i })).filter(({ l }) => l.trim())
+    if (!lines.length && !was.length) continue
+    if (!lines.length) { if (!was.some((l) => back.has(l))) return false; undone = true; continue }
+    const own = lines.filter(({ l }) => !common.has(l)), count = own.length ? own : lines // 이미 있던 줄은 새 기록의 같은 줄과 맞춰지기 쉽다
+    const gone = count.filter(({ n }) => at.some((h) => h.from <= n && n < h.from + h.minus.length))
+    if ((count.length - gone.length) * 2 >= count.length) return false
+    const block = !older && at.every((h) => !h.plus.some((l) => l.trim())) && at.some((h) => h.minus.some((l, i) => l.trim() && (h.from + i < e.to || h.from + i >= e.to + e.plus.length)))
+    if (was.length ? was.some((l) => back.has(l)) : !block) undone = true
+  }
+  return undone
 }
 
-/** 이 줄들이 이 컴퓨터가 쓴 앞뒤 줄과 한 덩어리로, 대신 들어온 글 없이 빠졌는가: 답이 달린 기록을 통째로 지우거나 보관으로 옮긴 것이다. 옛 글의 저장이면 앞뒤 줄은 남는다 */
-async function cutWithBlock(root: string, from: string | null, to: string, cut: Set<string>): Promise<boolean> {
-  if (!from) return false
-  const hunks = (await gitBuffer(root, ['diff', '-U0', '--no-ext-diff', '--no-textconv', '--no-color', from, to])).toString('latin1').split(/^@@ .*\n/m).slice(1).map((h) => h.split('\n'))
-  const left = new Set(cut)
-  for (const h of hunks) {
-    const out = h.filter((l) => l.startsWith('-')).map((l) => l.slice(1)).filter((l) => l.trim())
-    if (h.some((l) => l.startsWith('+')) || out.every((l) => cut.has(l))) continue
-    for (const l of out) left.delete(l)
-  }
-  return !left.size
+/** 두 판의 다른 자리 (0부터 세는 줄). from = 앞 판, to = 뒤 판에서 시작하는 자리. 글이 아니면 없다 */
+async function hunksOf(root: string, a: string, b: string): Promise<{ from: number; to: number; minus: string[]; plus: string[] }[]> {
+  if (a === b) return []
+  const out = (await gitBuffer(root, ['diff', '-U0', '--no-ext-diff', '--no-textconv', '--no-color', a, b])).toString('latin1')
+  return out.split(/^(?=@@ )/m).slice(1).map((h) => {
+    const [head = '', ...body] = h.split('\n'), m = /^@@ -(\d+)(,0)?\S* \+(\d+)(,0)?/.exec(head)
+    const side = (sign: string) => body.filter((l) => l.startsWith(sign)).map((l) => l.slice(1))
+    return { from: Number(m?.[1]) - (m?.[2] ? 0 : 1), to: Number(m?.[3]) - (m?.[4] ? 0 : 1), minus: side('-'), plus: side('+') }
+  })
 }
+
 
 /** base 뒤에 GitHub에서 그 파일을 바꾼 것이 모두 이 컴퓨터가 올린 것인가: 그러면 이 컴퓨터의 지금 글이 GitHub의 글 다음 판이다. 기록이 없으면 아니라고 본다 */
 export async function onlyOwnPushes(root: string, base: string, up: string, f: string): Promise<boolean> {
@@ -492,7 +488,7 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
     if (!moved.has(f) || undone.clash.has(f)) continue
     const p = await ownPushes(root, base, up, f, true)
     pushes.set(f, p)
-    if (await lostMerge(root, base, up, f, p)) { left.add(f); risky.add(f) }
+    if (!p.all && await lostMerge(root, base, up, f)) { left.add(f); risky.add(f) }
   }
   const real = files.filter((f) => !undone.clash.has(f) && !left.has(f))
   // 아래(3 · 2-b)는 이 컴퓨터의 커밋들을 opts.author의 커밋 하나로 묶는다. 다른 사람의 커밋이 섞여 있으면 그 줄이 작성자의 것으로 보이므로 올리지 않는다
