@@ -149,7 +149,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   // 열면 마지막으로 보던 자리에서 (chatPlace.ts). at이 있으면 그 그림 링크가 있던 줄을, 「수정 검토」의 댓글에서 왔으면 그 댓글 줄을 가운데에
   const said = useCommentSpot(id)
   const { behind, onScroll, toEnd } = useChatPlace(listRef, { id, lines: view, changed, again: said?.n, aim: said ? (el) => commentLine(el, said.comment) : at ? (el) => [...el.querySelectorAll<HTMLElement>('[data-pic]')].filter((x) => x.dataset.pic === at).pop()?.closest('li') : undefined })
-  if (!chat) return <EmptyBox center>{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</EmptyBox>
+  if (!chat) return <EmptyBox center>{error ? error.message : t('불러오는 중…', 'Loading…')}</EmptyBox>
   const live = isLive(chat.state)
   const settings: Settings = { ...(chatIsolated(chat, prefs) && { isolated: true }), trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
   const change = (s: Partial<Settings>) => {
@@ -303,7 +303,7 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   const setPerm = (v: boolean) => { setPermOpen(v); store.set(PERM_OPEN_KEY, v) }
   const chat = useChat(id).data
   const links = useChatLinks(chat, tab === 'links'), feedback = useChatFeedback(chat, tab === 'links'), records = useChatRecords(tab === 'records' ? chat : undefined)
-  const reviewers = useReviewers()
+  const reviewers = useReviewers(chat?.agent)
   const work = useQuery({ queryKey: qk.agentWork, queryFn: () => agentChatsApi.work() }).data
   if (!chat) return null
   const others = (work?.chats ?? []).filter((c) => c.id !== chat.id && c.rid === chat.rid && c.claims.length)
@@ -313,7 +313,7 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   const hasEdits = chat.items.some((i) => i.kind === 'edit')
   // 모든 대화가 같은 세 칸 (11/30 「구조 통일」, agentPaneTab.ts): 칸 안의 내용만 대화 종류에 맞게
   const central = chat.rid === CENTRAL_RID, debate = !!chat.debate
-  const canReview = isClaude(chat.agent) && !chat.machine && reviewers.length > 0
+  const canReview = !chat.machine && reviewers.length > 0
   return (
     <WorkAside>
       <SideName name={<>{PANE_NAME[tab]}{(links ?? feedback ?? records) && <span className="rs-name-n">{(links ?? feedback ?? records)!.count}</span>}</>} />

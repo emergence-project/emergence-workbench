@@ -63,10 +63,9 @@ export const NewChatBody = z.object({
 export const ChatMessageBody = z.object(message).strict().refine(hasContent, EMPTY)
 /** POST /agent-chats/:id/side: 곁 질문 */
 export const SideBody = z.object({ text: z.string().trim().min(1).max(4000) }).strict()
-/** 검토할 에이전트 (11/23 "여러 에이전트에게 동시 검토, 각각 독립 검토"): 고른 에이전트마다 따로 읽고 카드를 하나씩 붙인다. 없으면 Codex */
-export const REVIEWERS = ['codex', 'gemini'] as const
-export type Reviewer = (typeof REVIEWERS)[number]
-export const ReviewBody = z.object({ by: z.array(z.enum(REVIEWERS)).min(1).max(REVIEWERS.length).optional() }).strict()
+/** 검토할 에이전트 (11/23 "여러 에이전트에게 동시 검토, 각각 독립 검토"): 고른 에이전트마다 따로 읽고 카드를 하나씩 붙인다. 없으면 Codex. 일한 에이전트는 서버가 뺀다 (명세 168) */
+export type Reviewer = z.infer<typeof AgentId>
+export const ReviewBody = z.object({ by: z.array(AgentId).min(1).max(20).optional() }).strict()
 export const ForgetBody = z.object({ label: z.string().min(1) }).strict()
 /** note = 거절하며 할 말(에이전트에게 그대로 간다), mode = 계획을 승인하며 이어 갈 맡기는 정도(ask · edit), choice = 시안 카드에서 고른 안의 번호, typed = 무거운 카드에 친 문장(12/9) */
 export const AskAnswerBody = z.object({ ask: z.string().min(1), answer: z.enum(ASK_ANSWERS), note: z.string().trim().max(4000).optional(), mode: z.enum(CHAT_MODES).optional(), choice: z.number().int().min(0).max(9).optional(), typed: z.string().trim().max(100_000).optional(), answers: z.record(z.string().max(1000), z.string().max(4000)).optional() }).strict()

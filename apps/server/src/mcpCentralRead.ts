@@ -3,7 +3,7 @@
 // 중앙 대화만 받는다(mcpChats.ts의 opts.central). chat_read와 chat_list all은 앱 고치기 · 피드백 대화도 받는다(12/2, registerChatReadTool). 프로젝트 대화는 같은 프로젝트의 대화만(명세 87, registerProjectChatTools). 앱 서버 API만 부르고 파일을 직접 읽거나 쓰지 않는다. 답의 열쇠 · 토큰 · 이메일은 가린다
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { costOf } from '@rw/core'
+import { costOf, reviewCounts, reviewSaid } from '@rw/core'
 import { ChatList, ChatOne, type Chat, type ChatItem, type ChatRow } from '@rw/core/contract/agentChats'
 import { CentralGh, CentralRepos, GH_READS, type RepoState } from '@rw/core/contract/centralRepos'
 import { AppServer } from '@rw/core/contract/app'
@@ -85,7 +85,8 @@ function itemLine(i: ChatItem, last: boolean, { flat, cut } = SHORT): string | u
       return `card ${i.id} ${what} ${state}${i.critical && i.critical !== 'none' ? ` [critical: ${i.critical}]` : ''}: ${flat(i.summary, 200)}${i.note ? ` — note: ${flat(i.note, 200)}` : ''}`
     }
     case 'feedback': return `feedback card ${i.id} (user only) ${i.answer ? (i.answer === 'filed' ? `filed, key ${i.key ?? '?'}` : 'not filed') : 'WAITING'}: ${i.fb.kind} · ${flat(i.fb.target, 80)} · ${flat(i.fb.text, 200)}`
-    case 'talk': return `${i.what} to ${i.to.id}${i.state ? ` (${i.state})` : ''}: ${flat(i.text, 300)}`
+    case 'talk': if (i.what === 'review') return `review of ${i.to.id} finished: ${(i.reviews ?? []).map((r) => `${r.by} ${reviewSaid(r)}`).join(' · ')}`
+      return `${i.what} to ${i.to.id}${i.state ? ` (${i.state})` : ''}: ${flat(i.text, 300)}`
     case 'turns': return `turns card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.blocked.length} not sent`
     case 'guide': return `guidance card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.guide.file}${i.guide.why ? ` · ${flat(i.guide.why, 200)}` : ''}`
     case 'confirm': return `confirm card ${i.id} (user only) ${i.answer ?? 'WAITING'}${i.state ? ` ${i.state}` : ''}: ${i.repo.slug} ${i.branch} → ${i.base}${i.pr ? ` · PR #${i.pr.number}` : ''}${i.why ? ` · ${flat(i.why, 200)}` : ''}`
@@ -209,6 +210,12 @@ const CHAT_PART = {
   before: z.number().int().positive().optional().describe('Only entries older than this entry number (the # of a line), to page back; use with last'),
   item: z.number().int().positive().optional().describe('Entry number (the # of a line): returns only that entry, with its text in full'),
 }
+/** 프로젝트의 대화가 읽는 대화에서는 다른 에이전트의 검토 글을 수로 바꾼다: 무엇을 넘길지는 사용자가 정한다 (명세 168) */
+export const countsOnly = (c: Chat): Chat => ({ ...c, items: c.items.map((i) => {
+  if (i.kind !== 'review') return i
+  if (i.error) return { ...i, error: 'the review did not finish' } // 오류 글에 끊기기 전까지 쓴 검토가 붙어 있을 수 있다
+  return i.text === undefined ? i : { ...i, text: `${reviewSaid(reviewCounts(i.text))} (counts only: the user passes findings on)` }
+}) })
 type ChatPart = { last?: number | undefined; before?: number | undefined; item?: number | undefined }
 const chatPart = (c: Chat, { last, before, item }: ChatPart): string =>
   item === undefined ? chatDigest(c, last ?? 10, new Date(), before) : chatItemFull(c, item)
@@ -345,7 +352,7 @@ export function registerProjectChatTools(server: McpServer, get: (url: string) =
   })
   server.registerTool('chat_read', {
     title: 'Read a conversation of this project',
-    description: 'Read one earlier conversation of this project by id from chat_list: its state, isolation, branch, to-dos and summary, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). last: 0 gives the head only. Conversations of other projects are refused. Long text is cut: item (the # of a line) reads that entry in full, before pages back to older entries. Keys, tokens and emails are hidden.',
+    description: 'Read one earlier conversation of this project by id from chat_list: its state, isolation, branch, to-dos and summary, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). last: 0 gives the head only. Conversations of other projects are refused. Long text is cut: item (the # of a line) reads that entry in full, before pages back to older entries. A review by another agent shows only its counts: the user decides which findings to pass on. Keys, tokens and emails are hidden.',
     inputSchema: {
       id: z.string().describe('Conversation id from chat_list'),
       ...CHAT_PART,
@@ -359,7 +366,7 @@ export function registerProjectChatTools(server: McpServer, get: (url: string) =
     const b = ChatOne.safeParse(r.body)
     if (!b.success) return text(SHAPE)
     if (b.data.chat.rid !== rid) return text(`Not read: ${id} is a conversation of another project. A project conversation reads only the conversations of its own project.`)
-    return text(chatPart(b.data.chat, part))
+    return text(chatPart(countsOnly(b.data.chat), part))
   })
 }
 
