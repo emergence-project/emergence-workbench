@@ -19,30 +19,43 @@ import { useTasks } from './WorkTasks'
 
 /** 정본으로 옮긴 보고 노트(성격 「요약」). 그 작업의 「읽을 글」에 ✓와 함께 남는다 (C20) */
 const isCanonReport = (n: NoteRow) => n.kind === 'summary' && n.topics.length > 0 && !!n.review
-/** 이 작업의 「읽을 글」: 정본으로 옮긴 보고가 맨 위. 나머지는 만든 순서를 알 수 없어 최근에 고친 것부터. 보고의 순서는 명세 156 PR 6 */
-export const readingOf = (notes: NoteRow[], task: string) => notes.filter((n) => n.task === task && (isTaskNote(n) || isCanonReport(n))).sort((a, b) => Number(isCanonReport(b)) - Number(isCanonReport(a)) || b.mtime - a.mtime)
+const made = (n: NoteRow) => n.madeAt ?? n.mtime
 
-/** 작업 화면의 「읽을 글」. 딸린 노트가 없으면 절도 없다 */
+/** 이 작업의 「읽을 글」 (명세 156 PR 6). reports: 보고 노트(성격 「요약」), 최근 것부터. used: 보고가 링크한 노트, 먼저 쓴 보고부터 처음 나온 순서. rest: 어느 보고에도 없는 노트, 만든 순서 */
+export function readingOf(notes: NoteRow[], task: string): { reports: NoteRow[]; used: NoteRow[]; rest: NoteRow[] } {
+  const rows = notes.filter((n) => n.task === task && (isTaskNote(n) || isCanonReport(n)))
+  const reports = rows.filter((n) => n.kind === 'summary').sort((a, b) => b.mtime - a.mtime), others = rows.filter((n) => n.kind !== 'summary')
+  const order = new Set([...reports].sort((a, b) => made(a) - made(b)).flatMap((n) => n.reads ?? []))
+  const used = [...order].flatMap((file) => others.find((n) => n.file === file) ?? [])
+  return { reports, used, rest: others.filter((n) => !order.has(n.file)).sort((a, b) => made(a) - made(b)) }
+}
+
+/** 작업 화면의 「읽을 글」. 딸린 노트가 없으면 절도 없다. 보고가 있으면 나머지는 접는다 */
 export function TaskReading({ rid, task }: { rid: string; task: string }) {
-  const rows = readingOf(useQuery({ queryKey: qk.notes(rid), queryFn: () => notesApi(rid).list() }).data ?? [], task)
+  const { reports, used, rest } = readingOf(useQuery({ queryKey: qk.notes(rid), queryFn: () => notesApi(rid).list() }).data ?? [], task)
+  const rows = [...reports, ...used, ...rest]
   const [canon, setCanon] = useState<{ notes: NoteRow[]; many: boolean } | null>(null)
   if (!rows.length) return null
   const free = rows.filter(canMoveToCanon)
+  const list = (notes: NoteRow[], numbered = false) => <ul className="td-read">
+    {notes.map((n) => { const at = numbered ? used.indexOf(n) + 1 : 0; return (
+      <li key={n.file} className="td-line" data-ui="읽을 글 줄" data-ui-item={n.title}>
+        {numbered && <span className="muted td-read-n">{at || ''}</span>}
+        <TextButton strong={!numbered} type="button" className="td-read-title" onClick={() => go({ page: 'part', rid, file: n.file })}>{n.title}</TextButton>
+        {n.review && <ReviewIcon review={n.review} />}
+        {n.kind && <Tag>{n.kind === 'summary' ? t('보고', 'Report') : noteKindLabel(n.kind)}</Tag>}
+        <span className="muted">{cardDay(new Date(n.mtime).toLocaleDateString('sv'))}</span>
+        {canMoveToCanon(n) && <TextButton muted type="button" className="td-end" data-ui="정본으로 옮기기" onClick={() => setCanon({ notes: [n], many: false })}>{CANON_MOVE()}</TextButton>}
+      </li>
+    ) })}
+  </ul>
+  const folded = [used.length && t(`보고에 쓴 노트 ${used.length}`, `Notes used in reports ${used.length}`), rest.length && t(`그 밖의 노트 ${rest.length}`, `Other notes ${rest.length}`)].filter(Boolean).join(' · ')
   return (
     <section className="td-sec" data-ui="읽을 글">
       <SecHead ui="절 머리"><h2>{t('읽을 글', 'Reading')}</h2><span className="count">{rows.length}</span>
         {free.length > 1 && <TextButton muted type="button" className="td-end" data-ui="여럿 골라 정본으로 옮기기" data-tip={t('여러 노트를 골라 한 번에 옮깁니다', 'Pick several notes and move them at once')} onClick={() => setCanon({ notes: rows, many: true })}>{t('골라서 정본으로 옮기기…', 'Pick notes for the canon…')}</TextButton>}</SecHead>
-      <ul className="td-read">
-        {rows.map((n) => (
-          <li key={n.file} className="td-line" data-ui="읽을 글 줄" data-ui-item={n.title}>
-            <TextButton strong type="button" className="td-read-title" onClick={() => go({ page: 'part', rid, file: n.file })}>{n.title}</TextButton>
-            {n.review && <ReviewIcon review={n.review} />}
-            {n.kind && <Tag>{noteKindLabel(n.kind)}</Tag>}
-            <span className="muted">{cardDay(new Date(n.mtime).toLocaleDateString('sv'))}</span>
-            {canMoveToCanon(n) && <TextButton muted type="button" className="td-end" data-ui="정본으로 옮기기" onClick={() => setCanon({ notes: [n], many: false })}>{CANON_MOVE()}</TextButton>}
-          </li>
-        ))}
-      </ul>
+      {reports.length ? list(reports) : list(rest)}
+      {reports.length > 0 && !!folded && <details className="td-plan" data-ui="보고에 쓴 노트"><summary className="muted">{folded}</summary>{list([...used, ...rest], used.length > 0)}</details>}
       {canon && <CanonDialog rid={rid} notes={canon.notes} many={canon.many} onClose={() => setCanon(null)} />}
     </section>
   )

@@ -59,7 +59,7 @@ export function ZoneEditor({ rid, zone, label, hint, note, now, always = false, 
 
 /** 절 머리의 「수정」. 고치는 동안에는 없다 */
 export const ZoneEdit = ({ zone, name }: { zone: Zone; /** 어느 절인지 (읽어 주는 이름) */ name: string }) =>
-  <TextButton muted type="button" data-ui="절 수정" aria-label={t(`수정 — ${name}`, `Edit: ${name}`)} onClick={zone.start}>{t('수정', 'Edit')}</TextButton>
+  <TextButton muted type="button" data-ui="절 수정" aria-label={t(`수정 — ${name}`, `Edit: ${name}`)} onClick={() => zone.start()}>{t('수정', 'Edit')}</TextButton>
 
 /** 그 절의 제안: 사용자가 쓴 문단을 에이전트의 보고가 바꾸려 한 것 (C13). 파일의 글은 그대로다 */
 export function ZoneSuggestions({ rid, held, n }: { rid: string; held: readonly EditSuggestion[]; n: number }) {

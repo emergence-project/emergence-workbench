@@ -490,21 +490,22 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     annotations: w,
   }, async ({ project: rid, file, ...a }) => write({ kind: 'note', rid, file }, a))
 
-  const { topics, setNoteTopics } = registerTopicTools(server, { project, read: (url) => get(base, f, url), write: (url, payload, method) => post(base, f, url, payload, method), w })
+  const { topics, setNoteHead } = registerTopicTools(server, { project, read: (url) => get(base, f, url), write: (url, payload, method) => post(base, f, url, payload, method), w })
   registerNoteMove(server, { project, w, write: (url, payload) => post(base, f, url, payload), agent: () => agentOf(server.server.getClientVersion()?.name), chat: moves })
   // 노트 만들기 (11/8 "친구도 에이전트에게 노트 제작을"): 빈 Markdown 노트를 만들고, 내용은 note_edit로 채워 수정 검토를 거친다
   server.registerTool('note_new', {
     title: 'Create note', annotations: w,
-    description: 'Create an empty Markdown note (KaTeX math) in a project. Then note_read its path and fill it with note_edit: the user reviews the content. kind calc is a calculation note. Made in a conversation that holds a task and without topics, the note is a task note: it belongs to that task, shows under the reading list of the task and in no topic, and edits to paragraphs an agent wrote are applied without review. Write what the user should read about the task there. Pass topics only for a note that should be in a topic from the start.',
-    inputSchema: { project, name: z.string().trim().min(1).max(120).describe('Note title the user sees'), kind: z.enum(['note', 'calc']).default('note'), topics },
+    description: 'Create an empty Markdown note (KaTeX math) in a project. Then note_read its path and fill it with note_edit: the user reviews the content. kind calc is a calculation note. Made in a conversation that holds a task and without topics, the note is a task note: it belongs to that task, shows under the reading list of the task and in no topic, and edits to paragraphs an agent wrote are applied without review. Write what the user should read about the task there. kind report is a report note: the user reads it first, so write one when a piece of the task is finished (rules part: "tasks" 5.5). Pass topics only for a note that should be in a topic from the start.',
+    inputSchema: { project, name: z.string().trim().min(1).max(120).describe('Note title the user sees'), kind: z.enum(['note', 'calc', 'report']).default('note'), topics },
   }, async ({ project: rid, name, kind, topics: ids }) => {
-    const r = await post(base, f, `/api/researches/${enc(rid)}/notes`, { kind, name, chat: opts.chat ?? opts.appChat })
+    const report = kind === 'report'
+    const r = await post(base, f, `/api/researches/${enc(rid)}/notes`, { kind: report ? 'note' : kind, name, chat: opts.chat ?? opts.appChat })
     if (!r.ok) return r.error
     const made = r.body as { path: string }
-    if (!ids?.length) return text(`Created: ${JSON.stringify(made)}`)
-    const put = await setNoteTopics(rid, made.path, ids)
+    if (!ids?.length && !report) return text(`Created: ${JSON.stringify(made)}`)
+    const put = await setNoteHead(rid, made.path, { ...(ids?.length && { topics: ids }), ...(report && { kind: 'summary' }) })
     // 주제에 넣으면 폴더가 옮겨 가므로 옮긴 뒤의 경로를 준다
-    return put.ok ? text(`Created: ${JSON.stringify({ ...made, path: put.file })} in topics ${ids.join(', ')}`) : text(`Created: ${JSON.stringify(made)}, but the topics were not set: ${put.error.content[0]?.text ?? ""}`)
+    return put.ok ? text(`Created: ${JSON.stringify({ ...made, path: put.file })}${ids?.length ? ` in topics ${ids.join(', ')}` : ''}`) : text(`Created: ${JSON.stringify(made)}, but ${report ? 'its kind (summary) or topics' : 'the topics'} were not set: ${put.error.content[0]?.text ?? ""}`)
   })
 
   registerConceptEdit(server, { post: (u, p) => post(base, f, u, p), write, w, agentOf, chat: opts.chat ?? opts.appChat })

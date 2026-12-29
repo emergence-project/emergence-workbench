@@ -2893,5 +2893,8 @@
   "메모 되돌리기": "Undo the agent's edit",
   "변경사항을 칠한 메모": "Memo with changes marked",
   "목표의 조건": "Goal conditions",
-  "채우는 명세 없음": "No spec fills it"
+  "채우는 명세 없음": "No spec fills it",
+  "완료 조건 정하기": "Set the done condition",
+  "절 추가": "Add a section",
+  "보고에 쓴 노트": "Notes used in reports"
 }

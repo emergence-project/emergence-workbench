@@ -55,7 +55,7 @@ describe('C8 · task_read와 도구 목록', () => {
     // 사용자가 앱에서 한 일을 흉내 낸다 (5절 의견 · 의견 보내기): 쓰는 길은 명세 107
     fs.writeFileSync(taskFile(id), `${fs.readFileSync(taskFile(id), 'utf8').replace('    statement: 지수가 0.23이다', '    statement: 지수가 0.23이다\n    verdict: send-back\n    reason: 오차를 적어 주세요\n    judged-at: 2026-12-18 12:10\n    sent-at: 2026-12-18 12:11').trimEnd()}\n\n오차 막대를 넣어 주세요.\n`)
     const t = JSON.parse((await call(c, 'task_read', {})).text)
-    expect(t).toMatchObject({ id, format: 2, v2: { chat: 'c-live', sections: { summary: '결론', opinion: '오차 막대를 넣어 주세요.' }, claims: [{ id: 'C-01', verdict: 'send-back', reason: '오차를 적어 주세요' }], status: { top: 'confirm' } } })
+    expect(t).toMatchObject({ id, format: 2, v2: { chat: 'c-live', sections: { summary: '결론', opinion: '오차 막대를 넣어 주세요.' }, claims: [{ id: 'C-01', verdict: 'send-back', reason: '오차를 적어 주세요' }], status: { top: 'agent', note: 'rereport' } } })
     expect(t.runs.runs).toMatchObject([{ id: 'R1', cmd: 'python run.py', result: 'eta = 0.23', chat: 'c-live', agent: 'claude-code' }])
     expect(typeof t.v2.reportHash).toBe('string')
     // 다른 대화는 제 작업이 없다. id로는 읽는다
@@ -76,7 +76,7 @@ describe('C8 · task_read와 도구 목록', () => {
     expect((await call(c, 'task_run_add', { requestId: 'q', cmd: 'make', result: 'ok' })).isError).toBe(true)
     expect((await call(c, 'task_run_add', { taskId: id, requestId: 'q', cmd: 'make', result: 'ok' })).text).toContain('Recorded run R1')
     const listed = JSON.parse((await call(c, 'task_list', {})).text)
-    expect(listed.tasks).toMatchObject([{ id, format: 2, status: { top: 'confirm' } }])
+    expect(listed.tasks).toMatchObject([{ id, format: 2, status: { top: 'agent' } }])
     expect(listed.tasks[0].state).toBeUndefined()
   })
 
@@ -229,7 +229,7 @@ describe('C11 · 도구 설명과 작업 규칙 글', () => {
   it('task_report · task_run_add의 설명에 보고의 규칙과 「제목이 한국어면 slug」가 있다', async () => {
     const { tools } = await (await connect({ chat: 'c-1' })).listTools()
     const report = tools.find((t) => t.name === 'task_report')!.description!
-    for (const part of ['only the fields you send change', 'replaces the whole body of its section', 'claims.add', 'claims.update', 'run (ref = run id', 'lit (', 'reason (', 'user (', 'negative', 'near', 'rests', 'accepted until the user confirms it','section 5', 'closed', 'baseHash', 'userChanged', 'if the title is Korean also pass slug', 'rules part: "tasks"', 'becomes a suggestion']) expect(report, part).toContain(part)
+    for (const part of ['only the fields you send change', 'replaces the whole body of its section', 'claims.add', 'claims.update', 'run (ref = run id', 'lit (', 'reason (', 'user (', 'negative', 'near', 'rests', 'ccepted until the user confirms it','section 5', 'closed', 'baseHash', 'userChanged', 'if the title is Korean also pass slug', 'rules part: "tasks"', 'becomes a suggestion']) expect(report, part).toContain(part)
     const run = tools.find((t) => t.name === 'task_run_add')!.description!
     for (const part of ['append-only', 'requestId', 'supersedes', 'checks', '40-character commit', '1,000 characters', '16 KiB', 'slug when the title is Korean', 'Literature searches are not runs']) expect(run, part).toContain(part)
     expect(tools.find((t) => t.name === 'task_read')!.description).toMatch(/opinion[^]*editedAt/)
