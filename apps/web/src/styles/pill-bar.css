@@ -32,7 +32,7 @@
 .pill-color[aria-pressed="true"], .pill-color:focus-visible { outline: 2px solid var(--focus-line); outline-offset: 2px; }
 .pill-color:disabled { opacity: .4; cursor: default; }
 /* 폰: 확대는 두 손가락으로 */
-@media (max-width: 600px) { .pill-zoom { display: none; } .pill-zoom:first-child + .pill-group { margin-left: 0; padding-left: 0; border-left: 0; }
+@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) { .pill-zoom { display: none; } .pill-zoom:first-child + .pill-group { margin-left: 0; padding-left: 0; border-left: 0; }
   /* 확대 단추가 빠지면 남는 것이 없는 막대는 두지 않는다 */
   .head-bar:has(> .pill-bar > .pill-zoom:only-child) { display: none; } }
 

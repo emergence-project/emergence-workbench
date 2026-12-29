@@ -5,6 +5,7 @@ import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult,
 import type { RecordsPublished } from '@rw/core/contract/feedback'
 import type { UnsummarizedCites } from '@rw/core/contract/papers'
 import { choiceParams, type ExportChoice } from './noteExport'
+import { keepLink, watchDevice } from './eventLink'
 import { ConflictError, enc, json, openWs, req, send } from './http'
 
 export type {
@@ -171,17 +172,8 @@ export type ResearchApi = ReturnType<typeof researchApi>
  * 다시 붙었을 때(서버 재시작·잠자기 뒤) 끊긴 동안 바뀐 것은 알림이 없으므로 onReconnect로 한 번 다시 읽게 한다.
  */
 export function subscribeEvents(onEvent: (e: WorkbenchEvent) => void, onReconnect?: () => void): () => void {
-  let ws: WebSocket | null = null
-  let stopped = false
-  let retry: number | undefined
-  // 한 번이라도 끊겼으면(처음 연결부터 실패한 것도: 서버가 다시 시작하는 중에 연 화면) 붙을 때 다시 읽는다
-  let lost = false
-  const connect = () => {
-    ws = openWs('/api/events')
-    ws.onopen = () => { if (lost) onReconnect?.(); lost = false }
-    ws.onmessage = (m) => { try { onEvent(JSON.parse(String(m.data))) } catch { /* 무시 */ } }
-    ws.onclose = () => { lost = true; if (!stopped) retry = window.setTimeout(connect, 1500) }
-  }
-  connect()
-  return () => { stopped = true; window.clearTimeout(retry); ws?.close() }
+  const link = keepLink(() => openWs('/api/events'), (data) => { try { onEvent(JSON.parse(data)) } catch { /* 무시 */ } }, onReconnect)
+  // 마우스로 쓰는 컴퓨터는 그대로 둔다: 창을 오갈 때마다 화면을 다시 읽지 않게
+  const stop = window.matchMedia?.('(pointer: coarse)').matches ? watchDevice(link.renew) : undefined
+  return () => { stop?.(); link.close() }
 }

@@ -26,7 +26,8 @@ kbd { font: var(--fs-2xs) "SF Mono", Menlo, monospace; border: 1px solid var(--l
 .fatal { padding: var(--sp-6); color: var(--danger); }
 
 /* ---------- 틀 ---------- */
-.shell { height: 100%; display: flex; flex-direction: column; }
+/* 노치와 홈 막대를 피한다 (12/29): index.html의 viewport-fit=cover로 화면을 끝까지 쓰므로 틀이 비켜 선다. 맥에서는 모두 0 */
+.shell { height: 100%; display: flex; flex-direction: column; padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
 /* 개발용 예제 모드: 실사용과 헷갈리지 않게 맨 위 줄무늬 띠 */
 .sandbox-bar { flex: none; padding: var(--sp-1) var(--sp-4); font-size: var(--fs-xs); color: var(--banner-text); background: repeating-linear-gradient(135deg, var(--banner-bg) 0 12px, var(--banner-stripe) 12px 24px); }
 .sandbox-bar code { font-size: var(--fs-2xs); background: color-mix(in srgb, var(--bg) 50%, transparent); padding: 0 var(--sp-1); border-radius: 3px; }

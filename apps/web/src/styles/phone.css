@@ -1,9 +1,9 @@
 /* 폰 (10/30 사용자 결정 "Tailscale, 읽기와 답·메모", 12/26 사용자 승인 https://claude.ai/artifact/8pvs6MCN98Ki3SAMYLnBhq).
-   폭 600px 아래에서만 바뀐다. 레일 → 아래 탭 다섯, 사이드바 · 오른쪽 사이드바 → 본문을 덮는 한 장,
+   폭 600px 아래와 가로로 돌린 폰에서만 바뀐다(조건의 정본은 phoneLayout.ts의 PHONE_QUERY, 12/29). 레일 → 아래 탭 다섯, 사이드바 · 오른쪽 사이드바 → 본문을 덮는 한 장,
    작업 화면은 패널 하나(나뉘어 있으면 고른 패널만). 처음과 화면을 옮길 때 덮는 장은 닫힌다(phoneLayout.ts). */
 
 /* 폰의 단추: 글자와 높이 값은 tokens.css의 「폰의 크기 한 벌」에서 온다. 여기는 값을 쓰지 않는 부품만 */
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
   .icon-btn { width: 44px; height: 44px; }
   .icon-btn svg { width: 22px; height: 22px; }
   .icon-btn.sm svg { width: 18px; height: 18px; }
@@ -13,7 +13,7 @@
   .now-row, .ac-line, .side .nav { min-height: 48px; }
 }
 
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
   .body, .body.no-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; position: relative; }
   .body > :not(.rail, .side, .ph-tabs) { grid-row: 1; grid-column: 1; }
 
@@ -238,7 +238,7 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-head .sp { flex: 1; }
 .ph-chats .ac-list { padding: 0; background: none; border: 0; }
 .ph-chats .ac-line { padding: var(--sp-2) var(--sp-1); }
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
   /* 폰에는 자판 줄임키가 없다 */
   .ac-keys { display: none; }
   /* 파일 화면: 나무와 미리 보기를 나란히 두면 둘 다 읽을 수 없다. 나무를 위에, 미리 보기를 아래에 쌓는다 */
@@ -267,7 +267,7 @@ select.ph-memo-project { font-size: var(--fs-md); }
 
 /* 손가락으로 누르는 범위 (12/26): 크기 한 벌(맨 위)로 단추가 이미 크다. 글 속의 작은 단추와 보조 단추만 둘레의 빈 곳까지 눌리게 한다.
    --tap은 위 · 오른쪽 · 아래 · 왼쪽으로 넓히는 만큼. 옆 단추의 보이는 모양은 덮지 않는다 */
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
   :where(.icon-btn.sm, .btn.sm, .kc-star, .wg-more, .lh-h-link, .fbp-sort, .tag > button, .kcard-bot button.a, .segmented.small > button, .pop-chip, .ac-group-name, .ac-line-link, .cn-sim-name, .ac-pop-btn, .ac-send, .ac-proc-toggle, .ac-edit-go, .ph-more, .tk-next-own, .note-status-control, .fbp-rest > button, .ov-loose, :is(h1, h2) > button.a, .ws-tab .x) { position: relative; }
   :is(.icon-btn.sm, .btn.sm, .kc-star, .wg-more, .lh-h-link, .fbp-sort, .tag > button, .kcard-bot button.a, .segmented.small > button, .pop-chip, .ac-group-name, .ac-line-link, .cn-sim-name, .ac-pop-btn, .ac-send, .ac-proc-toggle, .ac-edit-go, .ph-more, .tk-next-own, .note-status-control, .fbp-rest > button, .ov-loose, :is(h1, h2) > button.a, .ws-tab .x)::after { content: ''; position: absolute; inset: var(--tap, -4px); }
   :where(.icon-btn.sm) { --tap: -4px -1px; }
@@ -296,4 +296,30 @@ select.ph-memo-project { font-size: var(--fs-md); }
   .switch::before { content: ''; position: absolute; inset: -14px -8px; }
   /* 할 일 완료 칸: 줄 높이와 앞뒤 여백을 다 쓴다 */
   .now-done { display: grid; place-items: center; align-self: stretch; width: auto; margin: -6px calc(-1 * var(--sp-2)); }
+}
+
+/* 안전 영역과 자판 (12/29). 아래 탭이 홈 막대를 피하므로 틀의 아래 여백은 두지 않는다.
+   --kb는 자판이 가린 높이(phoneKeyboard.ts): 아래에 붙은 것(시트 · 입력란 · 결정 단추 · 창)을 자판 바로 위에 둔다 */
+@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
+  .shell { padding-bottom: var(--kb, 0px); }
+  .ph-sheet-wrap, .overlay { bottom: var(--kb, 0px); }
+  .ph-sheet { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+  [data-keyboard] .ph-tabs { display: none; }
+  [data-keyboard] .ph-sheet { max-height: 100%; padding-bottom: 0; }
+  [data-keyboard] .overlay { padding-top: var(--sp-2); }
+  [data-keyboard] .overlay > .dialog { max-height: calc(100% - var(--sp-2)); }
+  .banner.ph-link { justify-content: center; padding-block: var(--sp-1); }
+
+  /* 아이폰은 글자가 16px보다 작은 입력란을 누르면 화면을 확대하고 되돌리지 않는다. 부품마다 크기를 따로 정해 두어 여기서 한꺼번에 이긴다 */
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea:not(.xterm-helper-textarea), select) { font-size: max(16px, var(--fs-md)) !important; } /* 디자인 예외: 아이폰이 확대하지 않는 가장 작은 크기 */
+}
+/* 가로로 돌린 폰은 높이가 400px 안팎이다: 탭의 그림과 이름을 한 줄에, 첫 화면의 머리줄도 안쪽 화면과 같은 높이로 */
+@media (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
+  .ph-tab { display: flex; align-items: center; justify-content: center; gap: var(--sp-1); min-height: 44px; padding: 0; }
+  .ph-tab-icon { width: 40px; }
+  .ph-n { left: 23px; }
+  .titlebar.ph-bar, .titlebar.ph-bar.is-root { height: 44px; }
+  /* 정보 칸은 아래가 아니라 옆에: 아래에 쌓으면 낮은 화면에서 목록이 한 줄도 남지 않는다 */
+  .stage:is(.pl, .fg, .pl.pl-open).with-side, .stage.about-with-side { grid-template-columns: minmax(0, 1fr) min(var(--right-w), 320px); grid-template-rows: minmax(0, 1fr); }
+  .stage:is(.pl, .fg, .pl.pl-open).with-side > :is(.pl-rs, .fg-rs), .stage.about-with-side > .about-rs { max-height: none; border-top: 0; border-left: 1px solid var(--line); }
 }

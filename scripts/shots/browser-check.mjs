@@ -23,6 +23,7 @@
 //   - comment-chat.mjs: 수정 검토의 댓글을 고른 대화가 받아 답하고, 기다리는 댓글을 새 대화로 바꾸며, 댓글과 대화가 서로 오가는지 (12/28)
 //   - viewer-edit.mjs: 크게 보기 창에서 작업물을 고쳐 새 판으로 저장하고, 저장하지 않았으면 닫기 전에 묻는지, 코드와 수정 칸이 창 가장자리에 닿는지 (12/27), 막대가 이름 줄에 있고 좁으면 선으로 나뉜 둘째 줄로 가는지 (12/28)
 //   - side-chats.mjs: 오른쪽 에이전트 칸의 찾기가 모든 곳의 대화와 보관함을 제목과 글로 찾고, 다른 곳의 대화가 화면을 옮기지 않고 그 칸에서 열리는지 (12/28)
+//   - phone-link.mjs: 폰이 잠들었다 깨어나면 실시간 연결이 다시 붙고, 끊긴 동안 머리줄 아래에 알리고, 자판이 떠도 시트의 입력란과 단추가 보이는지 (12/29)
 //   - task-doc-check.mjs: 작업 문서(명세 107)에서 1절 확인 · 판정 · 의견 · 닫기가 저장되고, 부딪히면 적은 글이 남는지. 예제의 형식 2 쓰기를 켜므로 맨 끝에 둔다
 //   - verification-check.mjs: 기계 검증(명세 123)의 세부정보에서 한 판정과 작업에서 한 판정이 서로 보이는지, 노트의 블록 띠에 상태가 보이는지. 확장을 켜므로 맨 끝
 //   - paper-cards.mjs: 논문 카드의 「묶지 않음」이 다시 열어도 남고, 「＋ 분류」로 붙인 논문이 그 분야로 옮겨 가고, 폰 폭에서 카드와 칩이 넘치지 않는지 (명세 153, 12/28). 분류가 있는 예제로 서버를 따로 켠다
@@ -82,7 +83,7 @@ async function check(sample, env, names) {
 }
 
 // edit-groups는 승인한 글을 노트에 남기므로, 같은 고침을 넣는 comment-chat을 그 앞에 둔다
-const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'chat-links', 'first-run', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'side-chats', 'task-doc-check', 'verification-check'])
+const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'chat-links', 'first-run', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'side-chats', 'phone-link', 'task-doc-check', 'verification-check'])
 // 분류가 있는 라이브러리의 예제: 기본 예제에는 분류가 없다
 const subjects = await check('browser-subjects', { RW_SUBJECTS_FIXTURE: '1' }, ['paper-cards'])
 process.exit(main && subjects ? 0 : 1)

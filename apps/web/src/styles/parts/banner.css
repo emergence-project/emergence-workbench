@@ -18,4 +18,4 @@
 /* 움직임을 줄이면 움직이지 않고 나타나고 사라진다 (NoticeBanners.tsx도 사라지는 시간을 0으로) */
 @media (prefers-reduced-motion: reduce) { .notice-banner, .notice-banner.gone, .notice-banner.swiped { animation: none; } }
 /* 폰: 종 목록 메뉴처럼 상단바 폭에 맞춰 편다 (notice-bell.css가 .tb-bell을 static으로 둔다) */
-@media (max-width: 600px) { .notice-banners { left: 0; right: 0; width: auto; max-width: none; padding-left: var(--sp-3); padding-right: var(--sp-3); } }
+@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) { .notice-banners { left: 0; right: 0; width: auto; max-width: none; padding-left: var(--sp-3); padding-right: var(--sp-3); } }

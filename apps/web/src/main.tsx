@@ -8,6 +8,7 @@ import { queryClient } from './queries'
 import { applyUi, cachedUi } from './ui'
 import { PagePick } from './PagePick'
 import { watchTips } from './tipPlace'
+import { watchKeyboard } from './phoneKeyboard'
 import { guardFileDrops } from './chatDrop'
 import { linkPage } from './api/http'
 import { UnlinkedDialog } from './UnlinkedDialog'
@@ -118,6 +119,7 @@ import './styles/move-note.css'
 
 applyUi(cachedUi())
 watchTips()
+watchKeyboard()
 // 받는 곳이 없는 자리에 놓은 파일로 창이 넘어가지 않게 (12/2)
 guardFileDrops()
 

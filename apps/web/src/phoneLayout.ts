@@ -2,14 +2,17 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { store } from './store'
 
 /**
- * 폰 화면 (10/30 사용자 결정 "Tailscale, 읽기와 답·메모"): 폭 600px 아래에서는 레일이 아래 탭 바가 되고(styles/phone.css),
+ * 폰 화면 (10/30 사용자 결정 "Tailscale, 읽기와 답·메모"): 폭 600px 아래와 가로로 돌린 폰에서는 레일이 아래 탭 바가 되고(styles/phone.css),
  * 사이드바와 오른쪽 사이드바는 본문을 덮는 한 장이 된다. 그래서 처음에는 닫아 두고, 다른 화면으로 가면 다시 닫는다.
  * 폰 폭의 열림은 기억하지 않는다 (useStoredFlag).
  */
-export const PHONE_QUERY = '(max-width: 600px)'
+/** 가로로 돌린 폰 (12/29): 폭은 600px를 넘지만 낮고, 손가락으로 쓴다. 아이패드(높이 744px부터)와 맥의 낮은 창은 들지 않는다 */
+export const PHONE_LANDSCAPE = '(max-height: 500px) and (max-width: 1000px) and (pointer: coarse)'
+/** 스타일 파일의 @media도 이 글자 그대로 쓴다 (phoneLayout.test.ts가 견준다) */
+export const PHONE_QUERY = `(max-width: 600px), ${PHONE_LANDSCAPE}`
 
 /** 에이전트 화면의 오른쪽 칸을 숨기는 폭 (styles/agent-chats.css의 .ac-work와 같은 값) */
-const NARROW_QUERY = '(max-width: 900px)'
+export const NARROW_QUERY = `(max-width: 900px), ${PHONE_LANDSCAPE}`
 
 const matches = (query = PHONE_QUERY) => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches
 

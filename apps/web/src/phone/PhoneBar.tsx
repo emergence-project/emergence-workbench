@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api'
+import { eventLink } from '../api/eventLink'
 import { chatTitles } from '../AgentChats'
 import { t } from '../i18n'
 import { Icon } from '../icons'
 import { NoticeBanners } from '../NoticeBanners'
 import { NoticeText, useNotices } from '../NoticeBell'
 import { LOOSE_NOTES_LABEL } from '../noteKinds'
+import { Banner } from '../parts/Banner'
 import { IconButton } from '../parts/Button'
 import type { MoreItem } from '../parts/MoreMenu'
 import { qk } from '../queries'
@@ -56,7 +58,7 @@ export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight,
     ...(left ? [{ label: t('목록', 'List'), ui: '사이드바 켜고 끄기', lead: Icon.list, onClick: onLeft }] : []),
     ...(right ? [{ label: t('자세한 내용', 'Details'), ui: '맥락 칸 켜고 끄기', lead: Icon.info, onClick: onRight }] : []),
   ]
-  return (
+  return <>
     <header className={`titlebar ph-bar${root ? ' is-root' : ''}`} data-ui="제목줄">
       {!root && <IconButton data-ui="뒤로" aria-label={t('뒤로', 'Back')} onClick={() => goBack(route)}>{Icon.back}</IconButton>}
       <b className="ph-bar-name" data-ui="위치 표시" title={name} {...heads}>{name}</b>
@@ -80,7 +82,14 @@ export function PhoneBar({ route, crumbs, heading, left, onLeft, right, onRight,
         </div>
       </Sheet>}
     </header>
-  )
+    <LinkDown />
+  </>
+}
+
+/** 서버와 끊긴 동안 머리줄 아래 한 줄 (12/29): 폰은 자주 끊기는데, 전에는 옛 내용이 아무 말 없이 남았다. 붙으면 스스로 사라진다 */
+function LinkDown() {
+  return useSyncExternalStore(eventLink.watch, eventLink.down)
+    ? <Banner role="status" className="ph-link" data-ui="연결 끊김 띠">{t('연결 끊김 · 다시 연결 중', 'Disconnected · Reconnecting')}</Banner> : null
 }
 
 /** 프로젝트 · 주제 · 대화의 이름: 위치 표시(appCrumbs)에는 없다 */

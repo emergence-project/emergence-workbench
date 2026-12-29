@@ -1,5 +1,6 @@
 // svg 작업물 편집의 그림 쪽 (명세 122): 레전드와 글을 끌고, 글을 두 번 눌러 고친다. 그림은 가둔 틀(서버 svgFrame.ts) 안에 있고 원본은 svgEdit.ts가 고친다
 import { useEffect, useRef, useState } from 'react'
+import { phoneNow } from './phoneLayout'
 import { outputsApi, type OutputRow } from './api'
 import { moveSvg, setSvgText, svgTags } from './svgEdit'
 import { t } from './i18n'
@@ -15,7 +16,7 @@ export function SvgCanvas({ rid, o, text, onChange, onKey }: { rid: string; o: O
   const frame = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
   const [seen, setSeen] = useState<{ items: number; shapes: boolean; bad: boolean } | null>(null)
-  const phone = typeof matchMedia !== 'undefined' && matchMedia('(max-width: 600px)').matches
+  const phone = phoneNow()
   const drag = !phone && text.length <= MAX
   const now = useRef({ text, onChange, onKey, ok: false })
   now.current = { ...now.current, text, onChange, onKey }

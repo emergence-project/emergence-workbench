@@ -47,7 +47,7 @@ button.week-dh { width: 100%; text-align: left; }
 .day-text .mark-ico { color: var(--text-3); margin-right: var(--sp-1); }
 .day-where { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); font-size: var(--fs-xs); }
 .day-time { color: var(--text-3); font-size: var(--fs-xs); text-align: right; font-variant-numeric: tabular-nums; }
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
   .day-row { grid-template-columns: 5em minmax(0, 1fr) auto; }
   .day-where { grid-column: 2 / -1; grid-row: 2; }
 }
