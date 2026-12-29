@@ -64,12 +64,14 @@ export const Topic = z.object({
 export const PROJECT_KINDS = ['research', 'work'] as const
 /** 프로젝트 진행 상태: 진행 · 멈춤 · 완료 */
 export const PROJECT_STATES = ['active', 'paused', 'done'] as const
-/** 프로젝트 색 (레일 버튼 · 홈 카드 · 고치기 창 띠). 없으면 자동. 값은 화면의 format.ts 표 (주황은 "사용자 차례"와 헷갈려 없다) */
 /** 카드에 보이는 짧은 설명의 글자 수 (research.yaml의 summary:, 명세 171) */
 export const PROJECT_SUMMARY_MAX = 80
 /** 새로 더한 유형의 이름 길이와, 더할 수 있는 수 */
 export const PROJECT_KIND_NAME_MAX = 20
 export const PROJECT_KINDS_MAX = 24
+/** 프로젝트 하나의 분야 수와 이름 길이 */
+export const PROJECT_FIELDS_MAX = 30
+export const PROJECT_FIELD_NAME_MAX = 60
 /**
  * 유형 한 줄 (명세 171). id는 처음부터 있는 둘이면 research · work, 사용자가 더한 것이면 그 이름이다.
  * name은 더한 것의 이름, 또는 처음 둘의 이름을 고쳤을 때 그 이름. used = 이 유형인 프로젝트 수: 쓰는 유형과 처음 둘은 지우지 않는다
@@ -92,6 +94,7 @@ export const ProjectChatStart = z.object({
   effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional(),
   trust: z.enum(['auto', 'ask', 'plan', 'read']).optional(),
 }).strict()
+/** 프로젝트 색 (레일 버튼 · 홈 카드 · 고치기 창 띠). 없으면 자동. 값은 화면의 format.ts 표 (주황은 "사용자 차례"와 헷갈려 없다) */
 export const PROJECT_COLORS = ['indigo', 'violet', 'cyan', 'pink', 'teal', 'purple', 'slate'] as const
 /** 등록한 프로젝트(연구 저장소). 성격 · 분야 · 진행 상태 · 순서는 이 컴퓨터의 설정에만 있다 */
 export const ResearchListItem = z.object({

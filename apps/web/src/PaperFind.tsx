@@ -26,7 +26,7 @@ const SCOPES: [Scope, string][] = [['all', t('모두', 'All')], ['library', t('�
 
 const EACH = 5
 const WAIT = 450
-const SOURCE: Record<PaperSearch['web'][number]['source'], string> = { arxiv: 'arXiv', s2: 'Semantic Scholar', crossref: 'Crossref' }
+export const SOURCE: Record<PaperSearch['web'][number]['source'], string> = { arxiv: 'arXiv', s2: 'Semantic Scholar', crossref: 'Crossref' }
 /** 저자 둘까지, 그 뒤는 "외" (논문 첫 화면도 쓴다) */
 export const shortAuthors = (authors: string[]) => (authors.length > 2 ? `${authors.slice(0, 2).join(', ')}${t(' 외', ' et al.')}` : authors.join(', '))
 

@@ -283,7 +283,7 @@ export function App() {
       onClick={() => go(g.railTo?.() ?? ({ page: g.page } as Route))}>{g.icon}{g.badge?.(version)}</button>
   )
 
-  /** 프로젝트 성격 · 분야 · 진행 상태 (이 컴퓨터의 설정에만) */
+  /** 프로젝트 유형 · 분야 · 진행 상태 (이 컴퓨터의 설정에만) */
   const setProfile = (patch: ProfilePatch, message: string): Promise<void> => {
     if (!rid) return Promise.resolve()
     return api.setProfile(rid, patch).then(() => loadResearches()).then(() => flash(message)).catch((e: Error) => { flash(e.message); throw e })

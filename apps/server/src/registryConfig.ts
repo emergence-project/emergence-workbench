@@ -7,7 +7,7 @@ import type { TexDefinitions } from './library.js'
 import type { Engine } from './latex.js'
 import type { EnvFolders } from './envFolderParts.js'
 import type { EnvNets } from './envNet.js'
-import type { ProjectChatStart, ProjectColor, ProjectKind, ProjectState } from '@rw/core/contract/research'
+import { PROJECT_FIELD_NAME_MAX, PROJECT_FIELDS_MAX, type ProjectChatStart, type ProjectColor, type ProjectKind, type ProjectState } from '@rw/core/contract/research'
 import { TutorialSaved } from '@rw/core/contract/tutorial'
 
 /**
@@ -110,7 +110,7 @@ export interface Inspection {
 /**
  * 프로젝트 태그 이름 규칙 (예전 tags와 분야가 함께 쓴다). 연구 저장소의 파일이 아니라 이 컴퓨터의 설정에만 둔다.
  */
-export const MAX_TAGS = 8
+export const MAX_TAGS = PROJECT_FIELDS_MAX
 export const MAX_TAG_LENGTH = 20
 export function normalizeTags(raw: unknown, maxLength = MAX_TAG_LENGTH): string[] | null {
   if (!Array.isArray(raw)) return null
@@ -139,7 +139,7 @@ export const PROJECT_STATES: ProjectState[] = ['active', 'paused', 'done']
 /** 예전 태그 하나로 섞어 쓰던 때 성격 업무를 뜻하던 태그 */
 export const LEGACY_WORK_TAG = '업무'
 /** 분야 이름은 개념노트 분류 이름이라 태그보다 길 수 있다 */
-export const MAX_FIELD_LENGTH = 60
+export const MAX_FIELD_LENGTH = PROJECT_FIELD_NAME_MAX
 
 /** profileAt: 성격 · 분야 · 진행 상태 · 띠 · 색을 마지막으로 고친 때(ISO). 컴퓨터 사이에서 더 늦게 고친 쪽을 따른다 (profileSync.ts) */
 export interface RegisteredResearch { id: string; path: string; kind?: unknown; /** 사용자가 더한 유형의 이름 (명세 171). 옛 앱은 이 칸을 모르고 kind만 읽는다 */ kindName?: string; /** 이 프로젝트의 새 대화가 시작하는 값. 이 컴퓨터만 */ chat?: ProjectChatStart; fields?: string[]; state?: ProjectState; rail?: boolean; color?: string; tags?: string[]; profileAt?: string }

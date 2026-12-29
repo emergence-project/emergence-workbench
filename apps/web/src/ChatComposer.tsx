@@ -67,6 +67,25 @@ const TRUST_HINT: Record<Trust, string> = {
 /** 중앙 대화 (11/20): 명령은 맡기는 정도와 상관없이 같은 판정 — 읽기 명령은 묻지 않고, 바꾸는 일은 하위 대화에 맡긴다 */
 const CENTRAL_COMMANDS = t('읽기 명령은 묻지 않고 돌립니다. 바꾸는 일은 하위 대화에 맡깁니다', 'Read commands run without asking. Changes go to a sub-conversation')
 const CENTRAL_HINT: Record<Trust, string> = { read: CENTRAL_COMMANDS, ask: CENTRAL_COMMANDS, plan: TRUST_HINT.plan, edit: CENTRAL_COMMANDS, auto: CENTRAL_COMMANDS }
+/** 권한 메뉴: 이름과 설명, 맨 아래 「권한 자세히 보기」. 대화 입력란과 프로젝트의 새 대화 값(StartRows.tsx)이 같은 것을 쓴다. blocked = 고를 수 없는 까닭 */
+export function TrustMenu({ list, now, hint = TRUST_HINT, blocked, onPick, onReset, close }: { list: readonly Trust[]; now: Trust; hint?: Record<Trust, string>; blocked?(v: Trust): string | undefined; onPick(v: Trust): void; onReset?(): void; close(): void }) {
+  return <>
+    {list.map((v) => {
+      const why = blocked?.(v)
+      return (
+        <button key={v} type="button" role="menuitemradio" aria-checked={now === v} disabled={!!why} className={`ac-pop-item${now === v ? ' on' : ''}`} onClick={() => { close(); onPick(v) }}>
+          <span className="ac-pop-check" aria-hidden>{now === v ? Icon.check : null}</span>
+          <span className="ac-pop-what"><span>{TRUST_NAME[v]}</span><span className="muted">{why ?? hint[v]}</span></span>
+        </button>
+      )
+    })}
+    {onReset && <button type="button" role="menuitem" className="ac-add-item divided" data-ui="앱 기본으로" onClick={() => { close(); onReset() }}><span className="ac-add-name">{t('앱 기본으로', 'Use the app default')}</span></button>}
+    {/* 권한 설명은 단추 줄의 ? 대신 이 메뉴 안에 (12/27 사용자가 고른 시안). 누르면 소개의 그 절 */}
+    <button type="button" role="menuitem" className="ac-add-item divided" data-ui="권한 자세히 보기" onClick={() => { close(); location.hash = href({ page: 'about', part: 'agents', anchor: 'conversations' }) }}>
+      <span className="ac-add-ico" aria-hidden>{Icon.help}</span><span className="ac-add-name">{t('권한 자세히 보기', 'More about permissions')}</span>
+    </button>
+  </>
+}
 /** ⇧⇥: 메뉴(list)의 다음 권한. 지금 값이 메뉴에 없으면 첫째 */
 export const nextTrust = (v: Trust, list: readonly Trust[]): Trust => list[(list.indexOf(v) + 1) % list.length] ?? v
 /** 하나씩 바꿔 권한 이름의 기본값과 다를 때의 이름 */
@@ -465,18 +484,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
         {!room?.plain && <>
         {!noTrust && <>
         <PopButton ui="맡기는 정도" longTip={!!settings.custom} tip={settings.custom ? t('직접 정한 권한입니다. 세부 패널 「이 대화의 권한」에서 봅니다 (⇧⇥)', 'Custom permissions; see "Permissions here" in the detail pane (⇧⇥)') : t(`권한: ${trustName} (⇧⇥)`, `Permissions: ${trustName} (⇧⇥)`)} wide label={<><span className="ac-pop-ico" aria-hidden>{settings.custom ? Icon.settings : TRUST_ICON[settings.trust]}</span><span className="ac-pop-text">{trustName} ▾</span></>}>
-          {(close) => <>
-            {trusts.map((v) => (
-              <button key={v} role="menuitemradio" aria-checked={settings.trust === v} className={`ac-pop-item${settings.trust === v ? ' on' : ''}`} onClick={() => { close(); onSettings({ trust: v }) }}>
-                <span className="ac-pop-check" aria-hidden>{settings.trust === v ? Icon.check : null}</span>
-                <span className="ac-pop-what"><span>{TRUST_NAME[v]}</span><span className="muted">{(rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT)[v]}</span></span>
-              </button>
-            ))}
-            {/* 권한 설명은 단추 줄의 ? 대신 이 메뉴 안에 (12/27 사용자가 고른 시안). 누르면 소개의 그 절 */}
-            <button role="menuitem" className="ac-add-item divided" data-ui="권한 자세히 보기" onClick={() => { close(); location.hash = href({ page: 'about', part: 'agents', anchor: 'conversations' }) }}>
-              <span className="ac-add-ico" aria-hidden>{Icon.help}</span><span className="ac-add-name">{t('권한 자세히 보기', 'More about permissions')}</span>
-            </button>
-          </>}
+          {(close) => <TrustMenu list={trusts} now={settings.trust} hint={rid === APP_RID ? APP_HINT : rid === CENTRAL_RID ? CENTRAL_HINT : TRUST_HINT} onPick={(trust) => onSettings({ trust })} close={close} />}
         </PopButton>
         </>}
         {/* 모델과 생각 깊이는 따로 (11/9 11:07): 왼쪽에서 모델을 고르고, 그 모델이 받는 깊이를 오른쪽에서 */}

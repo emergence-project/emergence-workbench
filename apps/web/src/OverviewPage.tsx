@@ -5,7 +5,7 @@ import { ConflictError, notesApi, LIMITS, type NoteRow, type OpenTodo, type Rese
 import { monthDay, statusOf } from './format'
 import { Icon } from './icons'
 import { MoreMenu } from './parts/MoreMenu'
-import { lastWorkMs, PROJECT_KIND_LABEL } from './projectProfile'
+import { kindName, lastWorkMs } from './projectProfile'
 import { ProjectStateDot, type ProfilePatch } from './ProjectProfileFields'
 import { StatusDot } from './parts/StatusDot'
 import { NOTE_STATE } from './NoteStatus'
@@ -39,7 +39,6 @@ import { projectDefs } from './projectLayout'
 import { JudgeWidget, keyOf, NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
 import { editNotes, editNoteSub } from './turnCounts'
 import { usePluginHomeWidgets } from './plugins'
-import { takeEdit } from './projectMain'
 import { Tag, TagButton } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 
@@ -54,7 +53,7 @@ interface Props {
   pc: string
   /** 파일이 바뀔 때마다 올라가는 수. 검토 대기를 다시 읽는 데 쓴다 */
   anchor?: string
-  /** 이 프로젝트의 등록 정보: 성격 · 분야 · 진행 상태 (이 컴퓨터의 설정) */
+  /** 이 프로젝트의 등록 정보: 유형 · 분야 · 진행 상태 (이 컴퓨터의 설정) */
   listed?: ResearchListItem
   /** 모든 프로젝트 (분야 제안) */
   all: ResearchListItem[]
@@ -91,8 +90,6 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
   const project = useProjectInfo(rid).data ?? null
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
-  // 「직접 만들기」로 막 만든 프로젝트 (명세 171)
-  useEffect(() => { if (takeEdit(rid)) setEditing(true) }, [rid])
   const pluginWidgets = usePluginHomeWidgets()
 
   useEffect(() => {
@@ -185,12 +182,12 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
         <div className="main-notes ov-intro">
           {/* 설명에는 노트 링크가 있어 프로젝트 정보로는 제목으로만 간다 (12/23) */}
           <div className="landing-desc" data-ui="연구 목표">
-            {research.question ? <ProjectIntroFolded rid={rid} text={research.question} /> :<p className="muted">{t('설명이 없습니다 · 연필로 추가', 'No description · add one with the pencil')}</p>}
+            {research.question || research.summary ? <ProjectIntroFolded rid={rid} text={research.question || research.summary!} /> :<p className="muted">{t('설명이 없습니다 · 연필로 추가', 'No description · add one with the pencil')}</p>}
           </div>
           {listed && (
             <dl className="ov-profile" data-ui="프로젝트 성격과 분야">
-              <dt>{t('성격', 'Kind')}</dt>
-              <dd>{PROJECT_KIND_LABEL[listed.kind]}{listed.state !== 'active' && <span className="ov-state"><ProjectStateDot state={listed.state} label /></span>}</dd>
+              <dt>{t('유형', 'Type')}</dt>
+              <dd>{kindName(listed)}{listed.state !== 'active' && <span className="ov-state"><ProjectStateDot state={listed.state} label /></span>}</dd>
               <dt>{t('분야', 'Field')}</dt>
               <dd>{listed.fields.length ? listed.fields.map((f) => <Tag key={f} label>{f}</Tag>) : <span className="muted">{t('없음', 'None')}</span>}</dd>
             </dl>

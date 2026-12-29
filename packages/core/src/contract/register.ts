@@ -19,10 +19,10 @@ export const GitHubRepoItem = z.object({
   localPath: z.string().optional(),
 }).strict()
 
-/** GET /researches/github-repos. parent: 받을 폴더의 기본값. 로그인을 못 찾으면 ok: false와 이유 */
+/** GET /researches/github-repos. parent: 받을 폴더의 기본값, home: 앱이 도는 컴퓨터의 홈(화면이 ~로 줄인다). 로그인을 못 찾으면 ok: false와 이유 */
 export const GitHubRepoList = z.union([
-  z.object({ parent: z.string(), ok: z.literal(true), source: z.enum(['gh', 'git', 'account', 'sample']), repos: z.array(GitHubRepoItem) }).strict(),
-  z.object({ parent: z.string(), ok: z.literal(false), reason: z.string() }).strict(),
+  z.object({ parent: z.string(), home: z.string().optional(), ok: z.literal(true), source: z.enum(['gh', 'git', 'account', 'sample']), repos: z.array(GitHubRepoItem) }).strict(),
+  z.object({ parent: z.string(), home: z.string().optional(), ok: z.literal(false), reason: z.string() }).strict(),
 ])
 
 /** POST /researches/pick-folder: 맥의 Finder 폴더 고르기 창. 취소하면 path: null */

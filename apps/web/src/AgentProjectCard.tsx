@@ -18,6 +18,7 @@ import { ASK_FOCUS, AskFrame, Choices } from './AgentAskFrame'
 import { CardActions, CardLabel } from './parts/Card'
 import { TextButton } from './parts/Button'
 import { AskBox, AskHead, FolderLine } from './AgentAskParts'
+import { PROJECT_KIND_LABEL } from './projectProfile'
 import { ProjectMain } from './ProjectRowMain'
 import { RegisterDialog } from './RegisterDialog'
 
@@ -45,7 +46,7 @@ function Preview({ p }: { p: Draft }) {
   const folder = `${p.parent.replace(/\/+$/, '')}/${folderNameOf(p.title)}`
   return (
     <AskBox label={t('홈 › 프로젝트', 'Home › Projects')} ui="만들 프로젝트">
-      <div className="hp-row ac-proj-row"><ProjectMain id={p.title} title={p.title} kind="research" question={p.goal} /></div>
+      <div className="hp-row ac-proj-row"><ProjectMain id={p.title} title={p.title} kind={PROJECT_KIND_LABEL.research} question={p.goal} /></div>
       <FolderLine path={folder} tag={t('새 폴더', 'New folder')} />
     </AskBox>
   )
