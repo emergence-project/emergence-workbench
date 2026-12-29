@@ -634,6 +634,9 @@ function claudeStart(proc, pid) {
   return null
 }
 
+/** 실행할 수 있는 파일인가. 파일만 있고 실행 권한이 없으면 Claude Code는 샌드박스를 켜지 않고 명령을 그냥 돌린다 (12/29 시험) */
+const runs = (f) => { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile() } catch { return false } }
+
 /**
  * 클라우드 세션(리눅스 컨테이너)의 샌드박스가 켜졌는가 (12/29 시험).
  * Claude Code는 시작할 때 bwrap과 socat이 있어야 샌드박스를 켠다. 도는 중에 설치하면 다시 시작할 때까지 명령이 그냥 돈다.
@@ -644,7 +647,7 @@ export function cloudSandbox({ env = process.env, proc = '/proc', pid = process.
   try {
     const began = claudeStart(proc, pid)
     return began !== null && ['bwrap', 'socat'].every((name) => {
-      const at = (env.PATH ?? '').split(':').filter(Boolean).map((d) => path.join(d, name)).find((f) => fs.existsSync(f))
+      const at = (env.PATH ?? '').split(':').filter(Boolean).map((d) => path.join(d, name)).find(runs)
       // 링크면 링크를 만든 때도 본다: 전부터 있던 프로그램을 도는 중에 링크로 놓을 수 있다
       return !!at && Math.max(fs.statSync(at).ctimeMs, fs.lstatSync(at).ctimeMs) < began
     })

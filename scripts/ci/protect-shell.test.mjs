@@ -411,9 +411,11 @@ test('cloudSandbox: 클라우드에서 두 프로그램이 Claude Code보다 먼
     const o = { env: { CLAUDE_CODE_REMOTE: 'true', PATH: `/none:${bin}` }, proc, pid: 30 }
     add(20, 'claude', 1, 2000) // 지금보다 뒤에 시작한 것으로 둔다: 지금 만드는 파일이 먼저다
     assert.equal(cloudSandbox(o), false, '프로그램이 없음')
-    fs.writeFileSync(path.join(bin, 'bwrap'), '')
+    fs.writeFileSync(path.join(bin, 'bwrap'), '', { mode: 0o755 })
     assert.equal(cloudSandbox(o), false, 'socat이 없음')
     fs.writeFileSync(path.join(bin, 'socat'), '')
+    assert.equal(cloudSandbox(o), false, '실행 권한이 없으면 Claude Code가 샌드박스를 켜지 않는다')
+    fs.chmodSync(path.join(bin, 'socat'), 0o755)
     assert.equal(cloudSandbox(o), true)
     assert.equal(cloudSandbox({ ...o, env: { PATH: bin } }), false, '클라우드가 아님')
     add(20, 'claude', 1, 10)
