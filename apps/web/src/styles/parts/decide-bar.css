@@ -1,0 +1,12 @@
+/* 하단 띠 (DecideBar.tsx, 명세 177): 글 전체의 결정. 글과 같은 폭 안에 두 줄 글과 단추 */
+.decide-bar { flex: none; padding: var(--sp-3) var(--sp-6); border-top: 1px solid var(--line); background: var(--bg); }
+.decide-in { display: flex; align-items: center; gap: var(--sp-3); max-width: calc(760px - 2 * var(--sp-6)); margin: 0 auto; }
+.decide-say { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.decide-say > b { font-size: var(--fs-sm); font-weight: var(--fw-strong); }
+.decide-say > span { font-size: var(--fs-xs); line-height: 1.45; color: var(--text-3); }
+.decide-acts { flex: none; display: flex; gap: var(--sp-2); }
+@media (max-width: 760px) {
+  .decide-bar { padding: var(--sp-3) var(--sp-4); --input-h: var(--input-h-xl); }
+  .decide-in:has(.decide-acts > :nth-child(2)) { flex-direction: column; align-items: stretch; }
+  .decide-acts > :nth-child(n):not(:only-child) { flex: 1; justify-content: center; }
+}

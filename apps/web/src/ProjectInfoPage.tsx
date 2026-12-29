@@ -1,11 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { GuideText } from './AgentGuideView'
-import { GuideSection } from './GuideFile'
-import { DecisionRow, FoldRow } from './RuleRows'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { qk } from './queries'
 import type { BlockStatus } from '@rw/core'
-import type { AgentRules, ManuscriptInfo, NoteRow, RepoInfo, ResearchApi, ResearchListItem, ResearchSummary } from './api'
+import type { ManuscriptInfo, NoteRow, RepoInfo, ResearchApi, ResearchListItem, ResearchSummary } from './api'
 import { isoDay, monthDay, projectColor, relativeTime, statusLabel, statusOf } from './format'
 import { go } from './router'
 import { ProjectStateDot, type ProfilePatch } from './ProjectProfileFields'
@@ -140,7 +137,7 @@ export function ProjectInfoPage({ rid, rapi, summary, notes, manuscripts, projec
 }
 
 /** 현황 글 (화면 캐시, 그 프로젝트의 알림마다 다시 받는다). 읽는 중 undefined, 못 읽으면 null */
-function useStatusText(rid: string, rapi: ResearchApi): string | null | undefined {
+export function useStatusText(rid: string, rapi: ResearchApi): string | null | undefined {
   const q = useAgentStatus(rid, rapi)
   return q.data === undefined ? undefined : q.data === null ? null : statusBody(q.data)
 }
@@ -264,48 +261,6 @@ export function StatusPage({ rid, rapi }: { rid: string; rapi: ResearchApi }) {
             : <ObsidianMarkdown text={splitStatus(text).status} />}
         </div>
       </details>
-    </InfoShell>
-  )
-}
-
-/**
- * 프로젝트 정보 › 규칙: 에이전트가 이 저장소에서 읽는 규칙. 지침 파일 목록(GuideFile.tsx) → 결정(`workbench/decisions/`, 새것 다섯) →
- * 앱이 모은 글(접음: STATUS.md의 규칙 절, 대화가 받는 지침 전체 12/4 D1). 첫 화면에 무엇이 있는지 다 보이게 긴 글은 접는다 (12/23 시안 B).
- * 예전 이름 "AGENTS.md" 쪽 (data-ui는 그대로).
- */
-const DECISION_MAX = 5
-
-export function AgentsPage({ rid, rapi, version }: { rid: string; rapi: ResearchApi; version: number }) {
-  const text = useStatusText(rid, rapi)
-  const [got, setGot] = useState<AgentRules | null | undefined>(undefined)
-  // 읽지 못한 것을 "결정 기록이 없습니다"로 보이면 없는 것으로 읽힌다 (11/21)
-  const [failed, setFailed] = useState(false)
-  const [all, setAll] = useState(false)
-  useEffect(() => { rapi.agentRules().then((r) => { setGot(r); setFailed(false) }).catch(() => { setGot(null); setFailed(true) }) }, [rapi, version])
-  const decisions = [...got?.decisions ?? []].reverse()
-  const hidden = all ? 0 : Math.max(0, decisions.length - DECISION_MAX)
-  const rules = text ? splitStatus(text).rules : ''
-  return (
-    <InfoShell ui="AGENTS.md">
-      <SubHead title={t('규칙', 'Rules')} desc={t('에이전트가 이 저장소에서 읽는 규칙입니다. 파일을 누르면 탭으로 열고, 거기서 고치고 잠급니다.', 'Rules agents read in this repository. Click a file to open it in a tab, where you can edit and lock it.')} />
-      <GuideSection rid={rid} />
-      <section className="info-sec" data-ui="결정">
-        <h2>{t('결정', 'Decisions')} <span className="muted"><code>workbench/decisions/</code> · {got ? decisions.length : '…'}</span></h2>
-        {got && (decisions.length ? (
-          <ul className="info-list">
-            {decisions.slice(0, decisions.length - hidden).map((d) => <DecisionRow key={d.file} rid={rid} d={d} />)}
-            {hidden > 0 && <li><button className="info-row" data-ui="결정 더 보기" onClick={() => setAll(true)}><span className="info-row-title muted">{t(`${hidden}개 더 보기`, `Show ${hidden} more`)}</span></button></li>}
-          </ul>
-        ) : <p className="muted">{t('이 프로젝트에는 결정 기록이 없습니다', 'This project has no decision records')}</p>)}
-        {failed && <p className="error-text">{t('결정 기록을 읽지 못했습니다.', 'Could not read the decision records.')}</p>}
-      </section>
-      <section className="info-sec" data-ui="앱이 모은 글">
-        <h2>{t('앱이 모은 글', 'Gathered by the app')} <span className="muted">{t('읽기만 · 누르면 펼침', 'Read only · click to unfold')}</span></h2>
-        <ul className="info-list">
-          {rules && <FoldRow ui="함께 읽는 규칙" title={t('함께 읽는 규칙', 'Rules read with it')} meta={t('STATUS.md의 규칙 절', 'Rule sections of STATUS.md')}><ObsidianMarkdown text={rules} /></FoldRow>}
-          <FoldRow ui="이 프로젝트의 대화가 받는 지침" title={t('이 프로젝트의 대화가 받는 지침', 'Guidance this project\'s conversations receive')} meta={t('앱 원칙 · 사용자 원칙 · 이 저장소의 규칙', 'App principles, your principles and this repository\'s rules')}><GuideText kind="project" project={rid} /></FoldRow>
-        </ul>
-      </section>
     </InfoShell>
   )
 }

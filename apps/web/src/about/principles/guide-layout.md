@@ -16,3 +16,5 @@ source: .agents/skills/rw-guide-layout/SKILL.md
 - Input boxes and main buttons stay fixed in place.
 - A narrow panel offers a path to the wide screen.
 - Split things in a way that still works when items grow many.
+- The judgment on one item goes right under that item; the decision on the whole document goes in a bar that always shows at the bottom (`DecideBar`).
+- The bar says what is left and what pressing does. When a decision is not possible yet, it holds a button that goes to what is left, not a button that cannot be pressed.

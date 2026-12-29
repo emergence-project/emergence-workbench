@@ -58,6 +58,7 @@ export function meaningOf(rid: string, path: string, dir: Dir | null, sources: P
       if (a === 'log') return { label: t(`일지${n(kids)}`, `Journal${n(kids)}`) }
       if (a === 'decisions') return { label: t(`결정${n(kids)}`, `Decisions${n(kids)}`), to: { page: 'agents', rid } }
       if (a === 'rules') return { label: t('규칙', 'Rules'), to: { page: 'agents', rid } }
+      if (a === 'operations') return { label: t('운영 문서', 'Operating documents'), to: { page: 'agents', rid } }
       if (a === 'figures') return { label: t('그림', 'Figures') }
     }
   }

@@ -40,7 +40,8 @@ const SAFE_SETOPT = (args: string[]): boolean => args.length > 0 && args.every((
 const SET_READ = /^set(?: [-+](?:[eux]+|[eux]*o pipefail))*$/
 /** 옵션 하나로 하는 일이 바뀌는 프로그램 (설계 5.2 다): 인자 맨 앞에 값을 모르는 변수가 오면 묻는다 */
 // grep은 넣지 않는다: 어느 옵션도 프로그램을 돌리거나 파일을 쓰지 않는다 (11/26 실제 기록 비교: f=$(…); grep x $f 가 묻는 줄의 대부분이었다)
-const OPTION_PROGS = /^(g?find|fd|fdfind|git|g?sed|sort|xargs|g?awk|rg|tar|rsync|cp|mv|ln|tee|chmod|touch|mkdir|curl|wget)$/
+// tree(-o) · yq(-i) 는 옵션으로, uniq · xxd 는 변수가 낱말 둘로 쪼개지면 둘째 이름으로 파일을 쓴다 (12/29)
+const OPTION_PROGS = /^(g?find|fd|fdfind|git|g?sed|sort|tree|yq|uniq|xxd|xargs|g?awk|rg|tar|rsync|cp|mv|ln|tee|chmod|touch|mkdir|curl|wget)$/
 /** 쓰는 프로그램: 인자 어디든 값을 모르는 변수 · 치환이 있으면 어디를 쓸지 모른다 */
 const WRITE_PROGS = /^(mv|cp|tee|ln|touch|mkdir|chmod|patch|install|rsync)$/
 /** 값을 아는 환경 변수 (경로로 시작한다) */

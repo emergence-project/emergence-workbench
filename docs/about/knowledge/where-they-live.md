@@ -30,7 +30,7 @@ code:
 ---
 <!-- ko -->
 - 개념노트는 공유 라이브러리의 `concepts/`에 Markdown과 KaTeX(수식)로 있습니다. Obsidian Study의 개념노트 171개를 옮겨 왔고, 이제 앱이 정본입니다. Obsidian은 그대로 두고 더 고치지 않습니다.
-- 라이브러리 맨 위의 운영 문서(`README.md` · `AGENTS.md` · `CLAUDE.md` · `INTERFACES.md`)와 사용자가 [라이브러리 설정](#/about/settings/library-admin)에서 운영 문서로 정한 글은 개념노트가 아닙니다. 지식 목록과 지식 점검에 나오지 않습니다.
+- 라이브러리 맨 위의 라이브러리 지침(`README.md` · `AGENTS.md` · `CLAUDE.md` · `INTERFACES.md`)와 사용자가 [라이브러리 설정](#/about/settings/library-admin)에서 라이브러리 지침으로 정한 글은 개념노트가 아닙니다. 지식 목록과 지식 점검에 나오지 않습니다.
 - 아직 옮기지 않은 Study 노트는 지식 사이드바에 읽기 전용으로 보입니다.
 - 옛 형식 LaTeX 개념노트를 PDF로 볼 때는 설정의 LaTeX 서식 가운데 하나를 고릅니다. 앱은 고른 서식을 노트마다 기억합니다.
 - 노트가 `[[링크]]`로 쓰는 개념노트는 그 노트의 정보 「본문에 쓴 개념노트」에 모입니다.
@@ -60,7 +60,7 @@ code:
 
 <!-- en -->
 - Concept notes live in the shared library's `concepts/` as Markdown with KaTeX (math). The 171 concept notes from Obsidian Study were moved over, and the app is now the source of truth. Obsidian is left as it is and is no longer edited.
-- The operating documents at the top of the library (`README.md`, `AGENTS.md`, `CLAUDE.md`, `INTERFACES.md`), and files the user made operating documents in [Library settings](#/about/settings/library-admin), are not concept notes. They do not show in the Knowledge list or the knowledge check.
+- The library guidance at the top of the library (`README.md`, `AGENTS.md`, `CLAUDE.md`, `INTERFACES.md`), and files the user made library guidance in [Library settings](#/about/settings/library-admin), are not concept notes. They do not show in the Knowledge list or the knowledge check.
 - Study notes that are not moved yet show read only in the Knowledge sidebar.
 - To view an old-format LaTeX concept note as a PDF, choose one of the LaTeX templates in Settings. The app remembers the choice for each note.
 - The concept notes that a note uses through `[[links]]` gather under "Concept notes used in the body" in the Info of that note.
