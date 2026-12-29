@@ -263,7 +263,7 @@ describe('명세 156 PR 5 작업의 글 고치기', () => {
   it('문장을 고친 주장은 판정 대기이고, 이력은 문장을 고쳐 내려갔다고 말한다', () => {
     const h = html(task({ claims: [claim({ editedAt: '2026-12-20 10:00', history: [{ verdict: 'approve', at: '2026-12-20 09:10', endedAt: '2026-12-20 10:00', by: 'rejudge', edited: true }] })] }))
     expect(h).toContain('data-ui="문장 고침"')
-    expect(h).toContain('문장을 고침')
+    expect(h).toContain('문장을 수정')
     expect(h).not.toContain('판정을 바꿈')
   })
 })
