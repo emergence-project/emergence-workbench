@@ -763,7 +763,7 @@ export const DEFAULT_SCREENS = [
   // 에이전트 도구와 연결: 이 앱을 부르는 에이전트(MCP) · 터미널 세션(상태 알리기 스위치 하나 + 최근 세션)
   ['settings-agent-tools', '#/settings/agents/tools', '상태 알리기'],
   // 이 프로젝트의 대화가 받는 지침: 프로젝트 정보 › 규칙과 운영의 접은 줄
-  ['info-agents-guide', '#/r/sample-research/agents', '받는 지침 글', ['[data-ui="이 프로젝트의 대화가 받는 지침"] > summary']],
+  ['info-agents-guide', '#/r/sample-research/agents', '받는 지침 글', ['[data-ui="앱이 모은 글"] .pd-fold', '[data-ui="이 프로젝트의 대화가 받는 지침"] > summary']],
   // 대화가 쓰는 도구 (12/2): MCP 서버 표(앱 도구 고정 줄 + 예제 github) · 추가 창
   ['settings-agent-mcp', '#/settings/agents/tools', '대화가 쓰는 도구'],
   ['settings-agent-mcp-add', '#/settings/agents/tools', 'MCP 서버 추가 창', 'MCP 서버 추가'],
