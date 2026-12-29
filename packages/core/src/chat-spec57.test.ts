@@ -203,13 +203,18 @@ describe('읽는 프로그램이 파일을 쓰거나 코드를 받는 남은 꼴
   })
   it('less · more 의 -o · -O · --log-file 과 file -C · --compile 은 편집이다', () => {
     for (const c of ['less -o log f', 'less -olog f', 'ls | less -NO log', 'less --log-file=log f', 'less --LOG-FILE=log f', 'less --log=x f', 'more -o log f', 'file -C -m x', 'file -bC -m x', 'file -0C -m x','file --compile -m x', 'file --comp -m x', 'ls | xargs file -C -m x']) expect(k(c), c).toBe('edit')
-    for (const c of ['less f', 'less -N f', 'less --no-init f', 'less --long-prompt f', 'ls | less', 'more f', 'file a', 'file -b --mime-type a', 'ls | xargs file']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
+    for (const c of ['less f', 'less -N f', 'less --no-init f', 'less --long-prompt f', 'ls | less', 'more f', 'file a', 'file a.png', 'less a.md', 'for f in *.md; do file "$f"; done', 'file -b --mime-type a', 'ls | xargs file']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
   })
   it('xargs 가 붙이는 낱말이 awk 의 코드가 되면 읽기로 두지 않는다', () => {
     for (const c of ['echo x | xargs awk', 'echo x | xargs nice awk', 'echo x | xargs awk -F ,', 'echo x | xargs awk -v a=1', 'echo x | xargs awk --', "echo x | xargs -I{} awk 'NR=={}' f", 'echo x | xargs -I{} awk {} f', 'echo x | xargs -I{} awk -f {} f', 'echo x | xargs -J % awk % f', "echo x | xargs -J % awk -F % '{print}' f", "echo x | xargs -J % awk -v % '{print}' f"]) {
       expect(k(c), c).toBe('run')
       expect(unread(c), c).toBeDefined()
     }
+    for (const c of ['echo x | xargs awk -F', 'echo x | xargs awk -v']) { expect(k(c), c).toBe('run'); expect(unread(c), c).toEqual({ why: 'var' }) }
+    // gawk 를 「늘」 허락한 뒤에도 코드 자리는 묻는다
+    const gawk = (c: string) => unreadWhy(c, { known: (p) => p === 'gawk' })
+    for (const c of ['echo x | xargs gawk', 'echo x | xargs gawk -F ,', 'echo x | xargs -I{} gawk {} f']) expect(gawk(c), c).toEqual({ why: 'var' })
+    for (const c of ["ls | xargs gawk '{print}'", "gawk '{print}' f"]) expect(gawk(c), c).toBeUndefined()
     // $1 이 든 프로그램은 unreadWhy 가 전부터 xargs 안에서 변수로 읽어 묻는다: 여기서는 판정만 본다
     expect(k("ls | xargs awk '{print $1}'")).toBe('read')
     for (const c of ["ls | xargs awk '{print}'", "ls | xargs awk -F, '{print}'", "ls | xargs awk -F , -v a=1 '{print a}'", "ls | xargs -I{} awk '{print}' {}", "ls | xargs -I{} awk -v n={} '{print n}' f", "ls | awk '{print $1}'"]) {

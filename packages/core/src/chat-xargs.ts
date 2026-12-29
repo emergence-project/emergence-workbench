@@ -80,5 +80,5 @@ export function xargsInner(args: string[], long = false): string[] {
   // BSD 의 -J 는 그 자리에 낱말을 모두 넣는다: 한 낱말이 아니다
   const writes = WRITE_OPTS.test(prog) ? rest.some((x) => x.includes(XARGS_WORD) && (x.startsWith('-') || x.startsWith(XARGS_WORD))) : WRITE_NAMES.test(prog) && (!repl || bsd || undone)
   // 자리 글자가 프로그램 이름의 일부여도 프로그램을 모른다 (GNU 는 이름 속도 바꾸고 BSD 는 이름을 두고 인자만 바꾼다)
-  return rest[0]?.includes(XARGS_WORD) || VAR_PROGS.test(prog) || writes || (prog === 'awk' && awkCode(rest.slice(1), bsd)) ? filled : inner
+  return rest[0]?.includes(XARGS_WORD) || VAR_PROGS.test(prog) || writes || (/^g?awk$/.test(prog) && awkCode(rest.slice(1), bsd)) ? filled : inner
 }
