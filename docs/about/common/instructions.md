@@ -123,7 +123,7 @@ was: [project/instructions]
   - 문서의 머리줄은 글을 내려도 그대로 있습니다. 왼쪽은 상태이고, 오른쪽은 지금 할 일 하나(「계획 승인」과 「승인하고 시작」 · 「완료 조건 확인」 · 「확인 취소」 · 「다시 열기」)입니다. 판정할 주장이 있으면 오른쪽이 비고, 판정은 주장 카드에서 합니다. 상태 이름을 누르면 노트와 같은 진행 · 멈춤 · 폐기 · 해결에서 고릅니다. 판정 대기처럼 앱이 계산한 상태는 고르지 않고, 주장을 모두 판정해 해결된 작업은 판정을 바꿔야 진행으로 돌아갑니다.
   - 제목이나 그 옆의 연필을 누르면 제목을 그 자리에서 고칩니다(Enter 저장 · Esc 취소). 파일 이름 · 작업 번호 · 주소는 그대로이고, 에이전트의 다음 보고는 제목을 되돌리지 않습니다. 적는 사이 제목이 바뀌었으면 저장하지 않고, 바뀐 제목을 둘지 내 제목으로 덮어쓸지 묻습니다.
   - 문서 옆의 에이전트 칸은 그 작업을 맡은 대화를 먼저 엽니다. 머리줄 맨 왼쪽의 뒤로를 누르면 프로젝트의 대화 목록과 새 대화 입력란이 보입니다. 거기서 묻는 말에는 이 작업 문서가 붙고, 뺄 수 있습니다. 다른 대화에 물어도 작업을 맡은 대화는 바뀌지 않습니다.
-  - 맡은 대화가 없거나 이 컴퓨터에 없거나 보관되었으면 프로젝트의 주 대화를 먼저 엽니다(12/26). 주 대화를 아직 한 번도 열지 않았으면 대화 목록이 보입니다: 주 대화를 처음 열면 기본 점검이 시작되므로 여는 것은 사용자가 합니다.
+  - 맡은 대화가 없거나 이 컴퓨터에 없거나 보관되었으면 프로젝트의 주 대화를 먼저 엽니다(12/26). 주 대화를 아직 한 번도 열지 않았으면 대화 목록이 보입니다: 주 대화를 처음 열면 인터뷰나 기본 점검이 시작되므로 여는 것은 사용자가 합니다.
   - 기록은 프로젝트에 남깁니다. 작업에 의견을 말하는 길은 5절과 「의견 보내기」입니다.
   - `task-format: 2`를 켠 저장소에서 옛 형식 작업은 읽기 화면(작업 · 완료 조건 · 결론 · 판정 이력 · 본문)으로 열립니다. 파일에 적혀 있으면 하지 않을 것 · 참고 자료 · 확인 요청과 답 · 미확인 · 남은 일 · 산출물 · 검증도 읽기만 하는 줄로 보입니다. 켜지 않은 저장소의 옛 형식 작업은 답과 판단이 되는 옛 화면 그대로이고, 형식 2 작업은 읽기만 합니다.
   - 작업 목록은 형식 2 작업을 계산한 상태로 보이고, 누르면 이 문서를 엽니다.
@@ -242,7 +242,7 @@ was: [project/instructions]
   - An agent proposes a task note that could be canonical with the tool `canon_propose`. A "Move to canon?" card opens in that conversation and above the note. The card gives four reasons: stable, no gaps, reads alone, and a canonical note with the same content. The user answers "Move and mark reviewed", "Merge into that note" or "Do not move"; an agent cannot answer.
   - A new note that an agent makes in the conversation that holds a task belongs to that task. A closed task gets no new notes. For an existing note, the user picks the task in [Moving notes](#/about/knowledge/moving-notes). The app writes the task id to `task` in the note's info file (`note.yaml`).
   - Beside the document, the Agent pane first opens the conversation that holds the task. The back button at the far left of its header shows the project's conversations and the new conversation box. A message there has this task document attached, and you can remove it. Asking another conversation does not change which conversation holds the task.
-  - When no conversation holds the task, or it is not on this computer or is archived, the project's main conversation opens first (12/26). If you have never opened the main conversation, the conversation list shows instead: opening it for the first time starts the basic check, so you decide when.
+  - When no conversation holds the task, or it is not on this computer or is archived, the project's main conversation opens first (12/26). If you have never opened the main conversation, the conversation list shows instead: opening it for the first time starts the interview or the basic check, so you decide when.
   - Records go to the project. To give a comment on a task, use section 5 or "Send comment".
   - In a repository with `task-format: 2`, an old-format task opens as a read-only page (task, done condition, conclusion, verdict history, body). When the file has them, it also shows what the task won't do, references, questions and answers, what is not checked, remaining work, outputs and verification as read-only rows. In a repository without it, old-format tasks keep the old screen with its answers and decisions, and a format 2 task is read-only.
   - The task list shows a format 2 task with its computed status, and clicking it opens this document.

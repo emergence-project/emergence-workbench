@@ -204,7 +204,7 @@ function LoginGuide({ route }: { route: Route }) {
   </>
 }
 
-/** ② 프로젝트 등록 창을 「이 컴퓨터 폴더」로 연다. 등록하면 노트를 고르고(없으면 예제 노트) 돌아간다 */
+/** ② 새 프로젝트 창을 연다. 만들면 노트를 고르고(없으면 예제 노트) 돌아간다 */
 function FolderGuide() {
   const client = useQueryClient()
   const list = useQuery({ queryKey: qk.researches, queryFn: () => api.researches() }).data
@@ -216,10 +216,10 @@ function FolderGuide() {
     } catch (e) { flash(e instanceof Error ? e.message : String(e)) }
   }
   return <>
-    <RegisterDialog sandbox={list?.sandbox} all={list?.researches ?? []} start="folder" tutorial onClose={() => setStep(null)} onRegistered={(id) => void registered(id)} />
-    <GuideMark selectors={['[data-ui^="연구 등록"] .dialog-foot .btn.primary:not(:disabled)', '[data-ui^="연구 등록"] [data-ui="Finder에서 고르기"]']} />
+    <RegisterDialog sandbox={list?.sandbox} tutorial onClose={() => setStep(null)} onRegistered={(id) => void registered(id)} />
+    <GuideMark selectors={['[data-ui^="연구 등록"] .dialog-foot .btn.primary:not(:disabled)', '[data-ui^="연구 등록"] [data-ui="폴더 고르기"]']} />
     <GuideCard at={1} title={t('폴더 고르기', 'Choose a folder')} onSkip={skip}>
-      {t('연구 파일이 있는 폴더 하나를 고르고 「등록」을 누르세요. 파일은 옮기지 않고 그 안에 workbench/ 폴더 하나만 더합니다. 노트가 없는 폴더면 예제 노트 하나를 만들어 둡니다.', 'Choose a folder with your research files and press Add. Nothing is moved; only a workbench/ folder is added inside. If the folder has no notes, a sample note is made.')}
+      {t('연구 파일이 있는 폴더 하나를 고르고 「만들기」를 누르세요. 파일은 옮기지 않고 그 안에 workbench/ 폴더 하나만 더합니다. 노트가 없는 폴더면 예제 노트 하나를 만들어 둡니다.', 'Choose a folder with your research files and press Create. Nothing is moved; only a workbench/ folder is added inside. If the folder has no notes, a sample note is made.')}
     </GuideCard>
   </>
 }

@@ -233,6 +233,8 @@ export interface AgentChatsDeps extends OtherRunners {
   report?: () => FormField[]
   /** 에이전트가 사용자에게 쓸 말 (설정 › 대화 언어, agentLang) */
   lang?: () => 'ko' | 'en'
+  /** 지침 · 노트 · 작업이 아직 없는 프로젝트인가 (projectBare.ts, 명세 171). 없으면 아니라고 본다 */
+  bare?: (rid: string) => boolean
   /** 설정 › 에이전트 (피드백을 언제 맡기고 언제 합치나 · 한 차례 한도) */
   settings?: () => AgentSettings; groupRoom?: () => boolean // groupRoom = 단체방 · 토론 (12/2 새 설치는 꺼짐, 없으면 켜짐)
   inApp?: (sha: string) => Promise<boolean | undefined> // 합친 커밋이 지금 도는 앱에 들어 있는가 (모르면 undefined)

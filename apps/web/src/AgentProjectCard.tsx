@@ -104,7 +104,7 @@ export function ProjectCard({ chat, it, onError, dock, pager }: { chat: Chat; it
         ]} />
       {/* 카드는 떠 있는 상자 안이라 창은 body에 (위치가 카드에 묶이지 않게) */}
       {editing && createPortal(
-        <RegisterDialog sandbox={list.data?.sandbox} all={list.data?.researches ?? []} draft={{ title: it.proj.title, parent: it.proj.parent, ...(it.proj.goal && { goal: it.proj.goal }) }}
+        <RegisterDialog sandbox={list.data?.sandbox} single draft={{ title: it.proj.title, parent: it.proj.parent, ...(it.proj.goal && { goal: it.proj.goal }) }}
           onClose={() => setEditing(false)} onRegistered={(rid) => { setEditing(false); void registered(rid) }} />, document.body)}
     </AskFrame>
   )

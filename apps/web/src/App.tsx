@@ -45,7 +45,7 @@ import { setFeedbackNote } from './feedbackNote'
 import type { ProfilePatch } from './ProjectProfileFields'
 import { go, type Route } from './router'
 import { useProjectData } from './projectData'
-import { useLibraryMain } from './projectMain'
+import { afterMade, useLibraryMain } from './projectMain'
 import { batchInvalidation, fileNotice, invalidationKeys, qk, rareCall, slowInvalidationKeys } from './queries'
 import { recordWrites } from './useRecordActions'
 import { noteOfRoute, ResearchNav } from './Sidebar'
@@ -417,9 +417,9 @@ export function App() {
       <TutorialHost />
       <Toast toast={toast} onClose={closeToast} />
       {(dialog === 'register' || regDraft) && (
-        <RegisterDialog sandbox={sandbox} all={researches ?? []} draft={regDraft} onClose={() => { setDialog(null); if (regDraft) go({ page: 'home' }) }} onRegistered={(id) => {
+        <RegisterDialog sandbox={sandbox} draft={regDraft} onClose={() => { setDialog(null); if (regDraft) go({ page: 'home' }) }} onRegistered={(id, how) => {
           setDialog(null)
-          void loadResearches().then(() => go({ page: 'overview', rid: id }))
+          void loadResearches().then(() => afterMade(id, how))
         }} />
       )}
     </div>

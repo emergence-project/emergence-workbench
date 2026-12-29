@@ -6,7 +6,7 @@ import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
 import type { GuideCard, GuideCardAnswerBody, GuideCardAskBody } from '@rw/core/contract/agentGuideCard'
 import type { CentralFreshDraft, Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
 import { CentralChats } from './agentCentral.js'
-import { ensureMain, freshMain, freshMainDraft, followState, MAIN_TASK, isOldMain, openMain, opensMain, relayedMain, setMain, unshelve, yieldMain, type MainHost } from './agentMainChat.js'
+import { ensureMain, freshMain, freshMainDraft, followState, interviewMain, interviews, interviewTask, isOldMain, mainTask, openMain, opensMain, relayedMain, setMain, unshelve, yieldMain, type MainHost } from './agentMainChat.js'
 import { rowOf, wireOf, type SendBody } from './agentChatsBase.js'
 import { answerFeedbackCard, feedbackCardNote, openFeedbackCard, openFeedbackCards, reviseFeedbackCard, type FeedbackCard } from './agentFeedbackCard.js'
 import { answerProjectCard, firstTask, openProjectCard, openProjectCards, projectCardNote, tidyProject } from './agentProjectCard.js'
@@ -73,7 +73,9 @@ export class FeedbackCardChats extends CentralChats {
     if (card.answer === 'made' && card.rid) {
       try {
         // 새 프로젝트의 첫 대화가 곧 주 대화다 (12/15 예외 점검: 따로 만들면 새 프로젝트에 대화가 둘 생긴다)
-        const r = await this.openOrHold({ role: 'project', title: card.proj.title.slice(0, 60), task: `${MAIN_TASK}\n\n${firstTask(card.proj)}`, project: card.rid })
+        // 빈 프로젝트면 인터뷰부터 하고, 제안한 첫 주제는 그 뒤에 이어 한다 (명세 171)
+        const lang = this.mainHost.lang(), first = firstTask(card.proj)
+        const r = await this.openOrHold({ role: 'project', title: card.proj.title.slice(0, 60), task: interviews(this.mainHost, card.rid) ? interviewTask(lang, first) : `${mainTask(lang)}\n\n${first}`, project: card.rid })
         if (r.kid) { card.kid = r.kid.id; this.touch(c); this.setMain(r.kid.id, true) }
       } catch { /* 대화를 못 열면 카드에 링크가 없을 뿐: 중앙이 소식을 듣고 연다 */ }
     }
@@ -193,6 +195,8 @@ export class FeedbackCardChats extends CentralChats {
   /** 프로젝트의 주 대화 (agentMainChat.ts, 12/15 사용자): 정하기 · 프로젝트를 처음 열 때 만들기 */
   setMain(id: string, main: boolean): Chat { return setMain(this.mainHost, id, main) }
   ensureMain(rid: string): Chat | undefined { return ensureMain(this.mainHost, rid) }
+  /** 사용자가 인터뷰로 시작하기를 고름 (「에이전트와 만들기」, 명세 171) */
+  interviewMain(rid: string): Chat { return interviewMain(this.mainHost, rid) }
   /** 보관 · 꺼내기: 주 대화의 「앱이 보관함」 표시는 지운다 (agentMainChat.ts followState가 그 뒤에 다시 단다) */
   override archive(id: string, archived: boolean): Chat {
     const c = this.chats.get(id)
@@ -225,7 +229,7 @@ export class FeedbackCardChats extends CentralChats {
   followState(rid?: string): number { return followState(this.mainHost, rid) }
   private readonly mainMaking = new Set<string>()
   private get mainHost(): MainHost {
-    return { chats: this.chats, making: this.mainMaking, must: (id) => this.must(id), touch: (c) => this.touch(c), title: (rid) => this.deps.project(rid).title, state: (rid) => this.deps.project(rid).state ?? 'active', hold: (b) => this.create(b, { hold: true, openedBy: { kind: 'app' } }), make: (b, prompt) => this.create(b, { openedBy: { kind: 'user' } }, prompt), send: (id, text, prompt) => { const m: SendBody = { text, app: true }; return this.send(id, m, prompt) }, remove: (id) => this.remove(id), archive: (id, archived) => this.archive(id, archived), save: (c) => { this.write(c); this.deps.notify(rowOf(c)) } }
+    return { chats: this.chats, making: this.mainMaking, must: (id) => this.must(id), touch: (c) => this.touch(c), title: (rid) => this.deps.project(rid).title, state: (rid) => this.deps.project(rid).state ?? 'active', bare: (rid) => this.deps.bare?.(rid) ?? false, lang: () => this.deps.lang?.() ?? 'ko', hold: (b) => this.create(b, { hold: true, openedBy: { kind: 'app' } }), make: (b, prompt) => this.create(b, { openedBy: { kind: 'user' } }, prompt), send: (id, text, prompt) => { const m: SendBody = { text, app: true }; return this.send(id, m, prompt) }, remove: (id) => this.remove(id), archive: (id, archived) => this.archive(id, archived), save: (c) => { this.write(c); this.deps.notify(rowOf(c)) } }
   }
 
   /**
