@@ -27,7 +27,8 @@ function trashId(root: string, stem: string, now: Date): string {
   return id
 }
 
-export function trashNote(wb: Workbench, key: string, now = new Date()): TrashedNote {
+/** rename = 폴더를 옮기는 쓰기. 옮긴 것을 되돌리려면 쓴 파일을 모으는 것(writeLog.ts trackedMove)을 준다 (noteToDoc.ts) */
+export function trashNote(wb: Workbench, key: string, now = new Date(), rename: (from: string, to: string) => void = (from, to) => fs.renameSync(from, to)): TrashedNote {
   const info = manuscriptInfo(wb, key)
   if (info.kind === 'paper') throw new WorkbenchError(400, t('원고는 앱에서 지우지 않습니다', 'Manuscripts are not deleted in the app'))
   const repo = wb.repo
@@ -41,7 +42,7 @@ export function trashNote(wb: Workbench, key: string, now = new Date()): Trashed
   const id = trashId(trashRoot(wb), path.basename(dir), now)
   const dest = path.join(trashRoot(wb), id)
   fs.mkdirSync(trashRoot(wb), { recursive: true })
-  fs.renameSync(dir, dest)
+  rename(dir, dest)
   const item = { name: info.name, from: path.relative(repo, dir), at: now.toISOString() }
   writeYaml(path.join(dest, INFO), item)
   return { id, ...item, until: new Date(now.getTime() + TRASH_DAYS * DAY).toISOString() }

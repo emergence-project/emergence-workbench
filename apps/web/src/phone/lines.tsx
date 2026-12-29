@@ -28,8 +28,3 @@ export function PhoneLine({ icon, title, sub, end, pale, danger, disabled, plain
     </button>
   )
 }
-
-/** 화면의 결정 단추: 하단바 바로 위에 고정한다. 글을 어디까지 내렸든 같은 자리에서 누른다 (12/26 승인) */
-export function PhoneActs({ note, children }: { note?: ReactNode; children: ReactNode }) {
-  return <div className="ph-acts" data-ui="폰 결정 단추"><div className="ph-acts-row">{children}</div>{note && <p>{note}</p>}</div>
-}
