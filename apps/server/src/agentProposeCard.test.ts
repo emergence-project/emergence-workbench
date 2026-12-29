@@ -136,6 +136,12 @@ describe('검토 · 토론 제안 카드', () => {
     expect(o.chats.get(o.id).items.filter((x) => x.kind === 'propose' && !x.answer)).toHaveLength(1)
   })
 
+  it('토론이 꺼진 앱에서도 제안한 검토는 끝까지 된다 (C12)', async () => {
+    const o = await open({ room: false })
+    o.propose(); o.answer('start')
+    await vi.waitFor(() => expect(o.of('review').map((r) => r.text)).toEqual(['판정: 맞음 — 됨']))
+  })
+
   it('토론이 꺼진 앱에서는 토론을 제안하지 못하고 검토는 된다 (C12). 없는 에이전트와 보관한 대화는 까닭을 알린다', async () => {
     const o = await open({ room: false })
     expect(o.propose({ what: 'debate', question: '맞나?' }).say).toContain('debates are off')

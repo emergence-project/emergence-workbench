@@ -1445,7 +1445,7 @@ try {
     if (name === 'agent-line-link') {
       const over = await page.locator('.ac-line-link').filter({ visible: true }).evaluateAll((links) => links.filter((a) => { const words = a.parentElement?.querySelector('.ac-line-words'); return !words || words.getBoundingClientRect().right > a.getBoundingClientRect().left }).map((a) => a.textContent))
       if (over.length) problems.push(`${name}: 줄의 글과 링크가 겹침 (${over.join(', ')})`)
-      const cut = await page.locator('.ac-line-words .ac-delta').filter({ visible: true }).evaluateAll((all) => all.filter((d) => d.getBoundingClientRect().right > (d.closest('.ac-line-words')?.getBoundingClientRect().right ?? 0) + 0.5).length)
+      const cut = await page.locator('.ac-line-meta .ac-delta').filter({ visible: true }).evaluateAll((all) => all.filter((d) => { const row = d.closest('.ac-line-meta'), room = row?.querySelector('.ac-line-room') ?? null; return d.getBoundingClientRect().right > (room?.getBoundingClientRect().left ?? row?.getBoundingClientRect().right ?? 0) + 0.5 }).length)
       if (cut) problems.push(`${name}: 고친 줄 수가 잘림 (${cut}줄)`)
     }
     // 대화는 줄 아래에 열려 첫 화면 밖이라, 그 바뀐 곳부터 보이게 내린다
