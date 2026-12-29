@@ -6,7 +6,7 @@
  * 이 파일은 카드의 글만 다룬다. 파일을 읽고 쓰는 것은 부르는 쪽이 GuideDoor로 준다(routes/agentGuideCard.ts).
  */
 import crypto from 'node:crypto'
-import { LIBRARY_GUIDES, LIBRARY_RID, libraryGuideOf, MY_GUIDE_ASKS, myGuideFile, myGuideOfFile } from '@rw/core'
+import { formsRulesEnd, LIBRARY_GUIDES, LIBRARY_RID, libraryGuideOf, MY_GUIDE_ASKS, myGuideFile, myGuideOfFile } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type ChatItem } from '@rw/core/contract/agentChats'
 import { COMMON_GUIDE, type GuideCard, type GuideCardAskBody, type GuideCardText } from '@rw/core/contract/agentGuideCard'
 import { now, type Stored } from './agentChatsBase.js'
@@ -79,11 +79,15 @@ function linesOf(body: string, at: number, e: Edit): { part: Edit; put: (text: s
   }
 }
 
+const FORMS = myGuideFile('forms')
+/** 더하는 글의 자리: 파일의 끝. 양식만 모든 양식의 규칙 뒤다. 양식의 끝은 대화가 처음부터 받지 않는 글이라, 거기 더하면 승인해도 답이 바뀌지 않는다 */
+const addAt = (file: string, body: string): number => (file === FORMS ? formsRulesEnd(body) : body.length)
+
 /**
- * 고침들을 차례로 넣은 글과, 화면에 보일 바뀐 줄. old가 비면 끝에 더한다. old는 꼭 한 번만 나와야 한다.
+ * 고침들을 차례로 넣은 글과, 화면에 보일 바뀐 줄. old가 비면 끝에 더한다(양식은 addAt). old는 꼭 한 번만 나와야 한다.
  * texts = 사용자가 카드에서 고친 글 (parts와 같은 차례): 그 줄의 새 글 대신 넣는다. 고치지 않은 줄은 제안 그대로다
  */
-export function applyGuideEdits(raw: string, edits: readonly Edit[], texts?: readonly string[]): { body: string; parts: Edit[] } {
+export function applyGuideEdits(raw: string, edits: readonly Edit[], texts?: readonly string[], file = ''): { body: string; parts: Edit[] } {
   let body = lf(raw)
   const parts: Edit[] = []
   /** 이번 줄(parts의 다음 자리)에 사용자가 고친 글. 제안과 같으면 undefined */
@@ -97,8 +101,8 @@ export function applyGuideEdits(raw: string, edits: readonly Edit[], texts?: rea
       const made = e.new.replace(/^\n+|\s+$/g, '')
       if (!made) throw new WorkbenchError(400, t(`수정 ${i + 1}에 글이 없습니다`, `Edit ${i + 1} is empty`))
       const add = (typed(made) ?? made).replace(/^\n+|\s+$/g, '')
-      const kept = body.replace(/\s+$/, '')
-      if (add) body = `${kept}${kept ? '\n' : ''}${/^\n\n/.test(e.new) ? '\n' : ''}${add}\n`
+      const end = addAt(file, body), kept = body.slice(0, end).replace(/\s+$/, ''), rest = body.slice(end)
+      if (add) body = `${kept}${kept ? '\n' : ''}${/^\n\n/.test(e.new) ? '\n' : ''}${add}\n${rest && `\n${rest}`}`
       parts.push({ old: '', new: made })
       continue
     }
@@ -118,7 +122,7 @@ export function applyGuideEdits(raw: string, edits: readonly Edit[], texts?: rea
 
 /** 카드를 연다 (파일은 그대로다). 같은 제안의 답하지 않은 카드가 있으면 그 카드를 돌려준다. 부르는 쪽이 저장한다 */
 export function openGuideCard(c: Stored, b: Pick<GuideCardAskBody, 'file' | 'edits' | 'why'>, doc: GuideNow, replaces?: GuideCardText['replaces'], safety: string[] = []): { card: GuideCard; opened: boolean } {
-  const { parts } = applyGuideEdits(doc.body, b.edits)
+  const { parts } = applyGuideEdits(doc.body, b.edits, undefined, b.file)
   const open = openGuideCards(c.items)
   const dup = open.find((x) => x.guide.file === b.file && x.guide.hash === doc.hash && JSON.stringify([x.guide.edits, x.guide.replaces]) === JSON.stringify([b.edits, replaces]))
   if (dup) return { card: dup, opened: false }

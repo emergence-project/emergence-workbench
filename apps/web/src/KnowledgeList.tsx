@@ -9,7 +9,7 @@ import { placeStyle, useFollowPlace } from './parts/Popover'
 import { conceptsApi, type ConceptSort, type ConceptTableRow, type LibraryInfo } from './api'
 import { pushRecent } from './conceptRecent'
 import { KnowledgeStorage, MakeConcept } from './KnowledgeHome'
-import { CHECK_NAMES, ISSUE_NAMES, KNOWLEDGE_LAYOUT_KEY, KNOWLEDGE_SORT_KEY, knowledgeListQuery, setKnowledgeListQuery, showKnowledgeList, type KnowledgeFilters, type KnowledgeSort } from './knowledgeListState'
+import { CHECK_NAMES, ISSUE_NAMES, KNOWLEDGE_LAYOUT_KEY, KNOWLEDGE_SORT_KEY, knowledgeListQuery, savedKnowledgeLayout, setKnowledgeListQuery, showKnowledgeList, type KnowledgeFilters, type KnowledgeSort } from './knowledgeListState'
 import { findSubject, subjectNames, subjectTree, type SubjNode } from './knowledgeSubjects'
 import { go } from './router'
 import { obj, store } from './store'
@@ -49,7 +49,7 @@ const SHARED_COLUMNS: ConceptSort[] = ['title', 'subject', 'projects', 'checked'
 type Layout = { order: ConceptSort[]; hidden: ConceptSort[]; shown: ConceptSort[] }
 const isColumn = (s: unknown): s is ConceptSort => COLUMNS.some((c) => c.id === s)
 function readLayout(): Layout {
-  const saved = store.get(KNOWLEDGE_LAYOUT_KEY, null, obj)
+  const saved = savedKnowledgeLayout()
   const order = Array.isArray(saved?.order) ? [...new Set(saved.order.filter(isColumn))] : []
   return { order: [...order, ...COLUMNS.map((c) => c.id).filter((c) => !order.includes(c))],
     hidden: Array.isArray(saved?.hidden) ? saved.hidden.filter((c) => isColumn(c) && c !== 'title') : OFF,

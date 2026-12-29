@@ -3,7 +3,7 @@ import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test } from 'vitest'
 import type { ChatItem } from '@rw/core/contract/agentChats'
-import { answerModel, answerPerm, MemberItem, RoomItem, RoomManage, roomOf, RoomStrip, useComposerRoom } from './CentralRoom'
+import { answerModel, answerPerm, MemberItem, RoomItem, RoomManage, roomOf, RoomStrip, useComposerDebate, useComposerRoom } from './CentralRoom'
 import { DebateMember, DebatePanel, seatModel } from './Debate'
 import { qk } from './queries'
 
@@ -41,6 +41,15 @@ test('room news and the @ menu use the same permission names', () => {
   expect(news('read')).toContain('「요약」')
   const menu = draw(function Menu() { return createElement('p', null, useComposerRoom(true)?.people.map((p) => p.meta).join('|')) }, {})
   expect(menu).toContain('방장 · 수정|답변 · 제안|요약|')
+})
+
+// 명세 168 C12: 토론이 꺼진 앱에서는 입력란에 토론이 보이지 않는다
+test('any conversation offers a debate in its input only while debates are on', () => {
+  const Input = () => { const d = useComposerDebate(true); return createElement('p', null, d ? `${d.commands?.[0]?.cmd}|${d.when?.('/토론 맞나')}|${d.when?.('맞나')}` : 'none') }
+  const off = new QueryClient()
+  off.setQueryData(qk.agentCentral, {})
+  expect(draw(Input, {})).toContain('/토론|true|false')
+  expect(renderToStaticMarkup(createElement(QueryClientProvider, { client: off }, createElement(Input)))).toContain('none')
 })
 
 test('an answer shows the permission it was asked with, read from the answer itself', () => {

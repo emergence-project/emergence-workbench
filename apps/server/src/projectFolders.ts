@@ -106,7 +106,11 @@ export function readDocs(wb: Workbench, dir: string): GovernDoc[] {
   })
 }
 
-/** workbench/rules/의 프로젝트 규칙 */
-export const listRules = (wb: Workbench): GovernDoc[] => readDocs(wb, RULES_DIR)
+/** 한 겹 하위 폴더의 이름 (이름순). 링크는 따라가지 않는다 */
+export function subFolders(wb: Workbench, dir: string): string[] {
+  try { return fs.readdirSync(path.join(wb.root, dir), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name).sort((a, b) => a.localeCompare(b)) } catch { return [] }
+}
+/** workbench/rules/의 프로젝트 규칙: 맨 위, 그다음 한 겹 폴더마다 (명세 158) */
+export const listRules = (wb: Workbench): GovernDoc[] => [RULES_DIR, ...subFolders(wb, RULES_DIR).map((f) => path.join(RULES_DIR, f))].flatMap((d) => readDocs(wb, d))
 /** workbench/decisions/의 결정 */
 export const listDecisions = (wb: Workbench): GovernDoc[] => readDocs(wb, DECISIONS_DIR)

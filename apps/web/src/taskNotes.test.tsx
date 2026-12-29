@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import type { DocMovePlaces, DocMovePlan, NoteRow } from './api'
 import { crumbsOf } from './appCrumbs'
-import { MovePlanView, MoveRoute, taskRows } from './MoveNote'
+import { MovePlanView, MoveRoute, opsRows, OpsPlanView, taskRows } from './MoveNote'
 import { LOOSE_TOPIC_ID } from './noteKinds'
 import { qk } from './queries'
 import { TaskReading } from './TaskNotes'
@@ -73,5 +73,25 @@ describe('옮기기 창의 작업 (C27)', () => {
     expect(say(task, { rid: 'p', group: null })).toContain('작업에서 뗍니다')
     const route = draw(<MoveRoute places={places} to={task} title="노트" />)
     expect(route).toContain('P › 작업 1'); expect(route).toContain('작업 노트 · 노트')
+  })
+})
+
+describe('옮기기 창의 운영 문서 (명세 158 C13)', () => {
+  const places: DocMovePlaces = { here: { rid: 'p', group: 't' }, library: null, tasks: [], projects: [{ rid: 'p', title: 'P', notes: 1, loose: 0, topics: [] }] }
+  it('맨 위와 폴더를 글의 수와 함께 보이고, 이름으로 찾는다', () => {
+    const docs = [{ folder: '방향' }, { folder: null }, { folder: '방향' }]
+    expect(opsRows(docs).map((r) => [r.folder, r.docs])).toEqual([[null, 1], ['방향', 2]])
+    expect(opsRows(docs, '방향').map((r) => r.folder)).toEqual(['방향'])
+    expect(opsRows(docs, '운영').map((r) => r.folder)).toEqual([null, '방향'])
+    expect(opsRows([]).map((r) => r.folder)).toEqual([null])
+  })
+  it('옮기기 전에 없어지는 ✓와 「나온 작업」, 끊기는 링크, 휴지통에 남는 그림을 보인다. 옮기지 못하면 까닭만 보인다', () => {
+    const plan = { plan: 'x', checked: true, task: '세기', links: [{ rid: 'p', doc: 'a', title: '가리키는 노트' }], files: ['plot.png'] }
+    const h = draw(<OpsPlanView places={places} plan={plan} />)
+    for (const s of ['확인함', '나온 작업', '세기', '가리키는 노트', 'plot.png']) expect(h).toContain(s)
+    const no = draw(<OpsPlanView places={places} plan={{ ...plan, refuse: '잠긴 노트입니다' }} />)
+    expect(no).toContain('잠긴 노트입니다')
+    expect(no).not.toContain('확인함')
+    expect(draw(<OpsPlanView places={places} plan={{ plan: 'x', checked: false, links: [], files: [] }} />)).not.toContain('없어지는 것')
   })
 })

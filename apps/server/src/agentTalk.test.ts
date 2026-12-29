@@ -76,6 +76,25 @@ describe('대화끼리 말하기 (명세 111)', () => {
     })
   })
 
+  it('명세 168 C11 주 대화의 검토는 자기가 연 하위 대화의 마지막 보고를 함께 읽는다. 하위 대화의 검토에는 들지 않는다', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-talk-')), read: string[] = []
+    dirs.push(dir)
+    const chats = new CentralChats({ dir, runner: fake, review: async (o) => { read.push(o.prompt); return '고칠 것 없음' }, limit: 8, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, settings: () => DEFAULT_AGENT_SETTINGS })
+    chats.talkMs = 5
+    made.push(chats)
+    const main = await open(chats, '키랄')
+    markMain(chats, main)
+    const kid = chats.openByMain(main, { title: '경계 조건', task: '경계를 확인' }).id!
+    await idle(chats, kid)
+    await idle(chats, main)
+    const reviewed = async (id: string) => { chats.review(id, false, ['codex']); await vi.waitFor(() => expect(chats.get(id).items.filter((x) => x.kind === 'review').every((x) => x.kind === 'review' && x.text)).toBe(true)); return read.at(-1)! }
+    expect(await reviewed(main)).toContain('Report of "경계 조건":')
+    expect(chats.get(main).items.some((x) => x.kind === 'review' && x.reports === 1)).toBe(true)
+    // 이미 본 보고는 다음 검토에 다시 넣지 않는다
+    expect(await reviewed(main)).not.toContain('Report of')
+    expect(await reviewed(kid)).not.toContain('Report of')
+  })
+
   it('명세 168 C4 하위 대화의 검토가 모두 끝나면 주 대화에 한 줄만 남기고 깨우지 않는다. 주 대화는 다음 차례에 수만 읽는다', async () => {
     const answers = new Map<string, (v: string) => void>()
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-talk-'))
