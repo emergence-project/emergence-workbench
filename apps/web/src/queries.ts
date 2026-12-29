@@ -181,6 +181,8 @@ export const qk = {
   feedbackAll: ['feedback', 'all'] as const,
   /** 피드백이 기다리는 PR (명세 145): GitHub을 읽으므로 피드백 알림마다 다시 받지 않는다 */
   feedbackWait: (key: string) => ['feedback-wait', key] as const,
+  /** 피드백과 대화의 연결 (명세 155). of = 피드백 키나 대화 id: 피드백 알림에 같이 다시 받는다 */
+  feedbackLinks: (by: 'key' | 'chat', of: string) => ['feedback', 'links', by, of] as const,
   /** 개인 저장소 줄 (저장소 화면): 피드백 알림에 같이 다시 받는다 */
   personalRepo: ['feedback', 'personal'] as const,
   /** 프로젝트마다 확인할 것의 수(판단할 맡긴 일 · 에이전트 고침 · 물은 기록): 레일 · 홈 · 폰 내 차례 */

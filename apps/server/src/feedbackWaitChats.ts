@@ -5,14 +5,15 @@
  */
 import { feedbackRests } from '@rw/core'
 import type { Attach, Chat } from '@rw/core/contract/agentChats'
-import type { FeedbackWait } from '@rw/core/contract/feedback'
+import type { FeedbackLinks, FeedbackLinksQuery, FeedbackWait } from '@rw/core/contract/feedback'
 import { RECHECK_MS } from './agentCi.js'
 import { LIVE, lastTouched, type Stored } from './agentChats.js'
 import type { AgentChatsDeps } from './agentChatsBase.js'
-import { SharedChats } from './agentShare.js'
+import { SharedChats, otherMachineChats } from './agentShare.js'
 import { endFeedbackWait, listAllFeedback, type FeedbackListItem } from './feedback.js'
 import { claimSince } from './feedbackClaims.js'
 import { keysOf } from './feedbackGroups.js'
+import { feedbackLinks } from './feedbackLinks.js'
 import { readablePictures } from './feedbackPictureCopies.js'
 import { askMark, mergeAskText, waitOf, type WaitPr, type WaitPrs } from './feedbackWaits.js'
 import { t } from './i18n.js'
@@ -99,6 +100,16 @@ export abstract class FeedbackWaitChats extends SharedChats {
     const pr = await this.waitPrs.read(n).catch(() => { throw new WorkbenchError(502, t(`PR #${n}을 읽지 못했습니다. 잠시 뒤 다시 열어 보세요`, `Could not read PR #${n}. Open it again shortly`)) })
     const owner = this.prOwner(n)
     return { pr, ...(owner && { owner }) }
+  }
+
+  /** 피드백의 관련 대화, 대화의 관련 피드백 (명세 155, feedbackLinks.ts). 보관한 대화와 다른 컴퓨터의 대화도 든다. 최근 피드백부터 */
+  linksOf(q: FeedbackLinksQuery): FeedbackLinks {
+    const fb = this.deps.feedback
+    if (!fb) return { links: [] }
+    const all = listAllFeedback(fb.dir)
+    const chats = [...this.chats.values(), ...otherMachineChats(this.shareDir).map((f) => f.row).filter((r) => !this.chats.has(r.id))]
+    if ('key' in q) return { links: feedbackLinks(chats, all.filter((e) => e.key === q.key)) }
+    return { links: feedbackLinks(chats, all).filter((l) => l.chat === q.chat).sort((a, b) => b.key.localeCompare(a.key)) }
   }
 
   async feedbackWait(key: string): Promise<FeedbackWait> {

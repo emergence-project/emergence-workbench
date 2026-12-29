@@ -201,7 +201,8 @@ try {
   /** 대화의 기록 칸 그림을 위해 만든 대화와 기록 (찍은 뒤 지운다, chat-records.mjs) */
   let shotRecords = null
   let appchat = ''
-  let feedbackHanded = false
+  // 피드백을 맡은 예제 대화 (feedback-agent가 연다)
+  let feedbackHanded = false, feedbackWaits = false, fbchat = ''
   let central = ''
   /** 작업 문서 화면의 작업 id들 (task-docs.mjs) */
   let taskDocs = null
@@ -553,13 +554,14 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: works(body.chat) } : body })
       })
     }
-    if (name === 'feedback-agent' || (name === 'feedback-wait' && !feedbackHanded)) {
+    if (name === 'feedback-agent' || ((name === 'feedback-wait' || name === 'agent-feedback-links') && !feedbackHanded)) {
       feedbackHanded = true
       // 피드백 맡기기 (2단계 나): 수정 요청이 온 항목을 앱 고치기 대화에 맡기고, 앱 MCP가 하듯 PR 올리기와 처리 기록(feedback_answer)을 부른다
       await page.goto('about:blank')
       const json = { 'content-type': 'application/json', 'x-rw-lang': options.lang }
       const res = await fetch(`${base}api/feedback/hand-off`, { method: 'POST', headers: json, body: JSON.stringify({ key: '2026-10-04 10:15 사이드바 › 목차' }) })
       const id = res.ok ? (await res.json()).chat.id : ''
+      fbchat = id
       if (!id) problems.push(`${name}: 피드백을 맡기지 못함 (${res.status})`)
       for (let i = 0; id && i < 50; i++) {
         const c = (await (await fetch(`${base}api/agent-chats/${id}`)).json()).chat
@@ -579,7 +581,8 @@ try {
         if (!r.ok) problems.push(`${name}: 처리 기록을 적지 못함 (${r.status})`)
       }
     }
-    if (name === 'feedback-wait') {
+    if ((name === 'feedback-wait' || name === 'agent-feedback-links') && !feedbackWaits) {
+      feedbackWaits = true
       const en = options.lang === 'en'
       const r = await fetch(`${base}api/agent-feedback/answer`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({
         key: '2026-10-04 13:05 노트 화면 › 본문', me: 'shots', state: '확인 필요', waits_pr: 234,
@@ -1255,7 +1258,7 @@ try {
       try { seedWriteCopies(sandbox, researches[0], done) } catch (e) { problems.push(`${name}: 예제 사본을 넣지 못함 (${e.message})`) }
       await page.goto('about:blank')
     }
-    await page.goto(at + hash.replace(/\{doc:(\w+)\}/, (_, k) => encodeURIComponent(taskDocs?.[k] ?? '')).replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{recordchat}', encodeURIComponent(shotRecords?.chat ?? '')).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
+    await page.goto(at + hash.replace(/\{doc:(\w+)\}/, (_, k) => encodeURIComponent(taskDocs?.[k] ?? '')).replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{fbchat}', encodeURIComponent(fbchat)).replace('{appchat}', encodeURIComponent(appchat)).replace('{recordchat}', encodeURIComponent(shotRecords?.chat ?? '')).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
     await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' })
     await page.waitForLoadState('networkidle')
     if (name === 'paper-open' || name === 'paper-open-paint') {

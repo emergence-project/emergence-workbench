@@ -8,7 +8,7 @@ vi.mock('./AgentChatParts', async (orig) => ({ ...(await orig<object>()), useCha
 vi.mock('./agentPanelOpen', async (orig) => ({ ...(await orig<object>()), openChatInSidebar: (...a: unknown[]) => { seen.beside.push(a) } }))
 vi.mock('./router', async (orig) => ({ ...(await orig<object>()), go: (r: unknown) => { seen.went.push(r) } }))
 import type { Chat, ChatRow, NoteRow } from './api'
-import { changedIn, ChatLinksBody, chatsOfNote, notesOfChat, openRelatedChat, RelatedChats, useChatsOfNote, type ChatLinks } from './RelatedLinks'
+import { changedIn, ChatLinksBody, chatsOfNote, hasLinks, notesOfChat, openRelatedChat, RelatedChats, useChatsOfNote, type ChatLinks } from './RelatedLinks'
 
 const note = (file: string, title: string) => ({ id: title, file, title }) as unknown as NoteRow
 const edit = (file: string, at: string) => ({ kind: 'edit', file, at, parts: [], added: 1, removed: 0 })
@@ -65,6 +65,12 @@ describe('노트를 고친 대화를 찾고 여는 곳', () => {
     for (const [here, rid] of [['p', 'q'], ['p', '_library'], ['p', '_central'], ['_library', 'p'], ['_library', '_central']] as const) openRelatedChat(here, { id: `${here}>${rid}`, rid })
     expect(seen.beside).toHaveLength(2)
     expect(seen.went).toEqual(['p>q', 'p>_library', 'p>_central', '_library>p', '_library>_central'].map((id) => ({ page: 'agent', id })))
+  })
+})
+
+describe('링크 보기가 있는 대화', () => {
+  it('연구 프로젝트의 대화와 앱을 고치는 대화다 (명세 155)', () => {
+    expect(['p', '_app', '_central', '_debate', '_library', undefined].map(hasLinks)).toEqual([true, true, false, false, false, false])
   })
 })
 

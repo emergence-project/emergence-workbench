@@ -138,6 +138,12 @@ export const FeedbackWait = z.object({
 /** POST /feedback/wait/request: 그 PR을 만든 대화에 합칠 준비를 맡긴다 (사용자가 화면에서만) */
 export const FeedbackWaitBody = z.object({ key: z.string().min(1) }).strict()
 
+/** 피드백과 대화의 연결 하나 (명세 155). role: owner = 맡음(처리 기록을 적는 대화), maker = 만듦(고친 PR을 낸 대화, 맡은 대화가 작업 목록으로 일을 맡긴 대화) */
+export const FeedbackLink = z.object({ key: z.string(), chat: z.string(), title: z.string(), role: z.enum(['owner', 'maker']) }).strict()
+/** GET /feedback/links: 피드백 하나(key)의 관련 대화, 또는 대화 하나(chat)의 관련 피드백 */
+export const FeedbackLinksQuery = z.union([z.object({ key: z.string().min(1) }).strict(), z.object({ chat: z.string().min(1) }).strict()])
+export const FeedbackLinks = z.object({ links: z.array(FeedbackLink) }).strict()
+
 /** 승인·반려 한 번. approved = 일부 반영에서 승인한 완료 조건의 글 (12/26): 이 칸이 있는 승인은 그 조건만 승인하고 항목은 닫지 않는다 */
 export const FeedbackVerdictEntry = z.object({ verdict: z.enum(FEEDBACK_VERDICTS), at: z.string(), note: z.string().optional(), edited: z.string().optional(), approved: z.array(z.string()).optional() }).strict()
 /** 최신 승인·반려와 그 전의 것들(history, 오래된 것부터) */
@@ -284,6 +290,9 @@ export type FeedbackReply = z.infer<typeof FeedbackReply>
 export type FeedbackStatus = z.infer<typeof FeedbackStatus>
 export type FeedbackWait = z.infer<typeof FeedbackWait>
 export type FeedbackWaitBody = z.infer<typeof FeedbackWaitBody>
+export type FeedbackLink = z.infer<typeof FeedbackLink>
+export type FeedbackLinks = z.infer<typeof FeedbackLinks>
+export type FeedbackLinksQuery = z.infer<typeof FeedbackLinksQuery>
 export type FeedbackVerdictEntry = z.infer<typeof FeedbackVerdictEntry>
 export type FeedbackReview = z.infer<typeof FeedbackReview>
 export type FeedbackComment = z.infer<typeof FeedbackComment>
