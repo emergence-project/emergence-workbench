@@ -238,7 +238,7 @@ summary: "작업은 가볍게 시작하고 끝난 내용마다 보고 노트를 
 - [x] C19. ✓ 노트에서 에이전트의 제안을 승인하면 ✓가 남고 확인한 날이 바뀐다. (시험)
   - 근거: 2026-12-29 PR #2174. `checkedNotes.test.ts`의 「제안을 승인하면 ✓가 남고 확인한 날이 오늘이 된다」.
 - [x] C20. 보고 노트에도 「정본으로 옮기기」가 있고, 옮긴 보고는 그 작업의 「읽을 글」에 ✓와 함께 남는다. (시험)
-  - 근거: 2026-12-29 PR #NNNN. `apps/server/src/canon.test.ts`의 「보고 노트(성격 「요약」)도 옮긴다」와 `apps/web/src/canonMove.test.tsx`의 「읽을 글」.
+  - 근거: 2026-12-29 PR #2199. `apps/server/src/canon.test.ts`의 「보고 노트(성격 「요약」)도 옮긴다」와 `apps/web/src/canonMove.test.tsx`의 「읽을 글」.
 - [x] C21. 「읽을 글」의 노트가 보고에 링크된 순서로 보인다. (시험 · 그림)
   - 근거: 2026-12-29 PR #QQQQ. `taskNotes.test.ts`의 「보고가 링크한 같은 작업의 노트를 나온 순서로 준다 …」와 `taskNotes.test.tsx`의 같은 묶음. 그림은 `task-doc-reports`.
 - [x] C22. 보고 노트의 오른쪽 「기록」에서 묻고 답을 받는다. (시험)
