@@ -140,7 +140,8 @@ summary: "어느 대화에서나 다른 에이전트의 검토와 토론을 부�
 - C10. 견줌의 결과를 이 명세에 적는다. (측정)
 - [x] C11. 주 대화의 검토가 읽는 글에, 지난 검토 뒤에 온 하위 대화들의 마지막 보고가 들어간다. (시험)
   - 근거: `apps/server/src/agentTalk.test.ts` · `apps/server/src/agentReview.test.ts`
-- C12. 토론이 꺼진 앱에서는 토론의 화면 · 도구 · 안내가 보이지 않고 검토는 된다. (시험)
+- [x] C12. 토론이 꺼진 앱에서는 토론의 화면 · 도구 · 안내가 보이지 않고 검토는 된다. (시험)
+  - 근거: #2197 · #2204 · `apps/server/src/agentRoom.test.ts` · `apps/server/src/agentDebate.test.ts` · `apps/server/src/agentProposeCard.test.ts` · `apps/web/src/CentralRoom.test.ts`
 - C13. 실제 계정으로 하위 대화의 검토와 주 대화의 토론이 끝까지 된다. (사용자 확인)
   - 해 보기: 하위 대화에서 Antigravity로 「검토하기」를 누르면 카드가 붙고 주 대화에 한 줄이 온다. 주 대화에서 `/토론 물음 @Codex @Antigravity`를 보내고 끝낸 뒤 「넘기기」를 누르면 결론이 입력란에 들어간다 · 화면 #/agent
 
