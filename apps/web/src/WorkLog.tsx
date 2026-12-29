@@ -20,6 +20,8 @@ export type ResultItem = Extract<ChatItem, { kind: 'result' }>
  * notes = 그 줄 뒤에 온 중간 보고 (끝난 차례에서 마지막 도구 앞의 에이전트 글, 12/2 시안 E 「말풍선 하나」)
  */
 export type LogEntry = { n: number; at: string; notes?: TextItem[] } & ({ kind: 'steps'; items: Step[]; until?: string } | { kind: 'think'; item: Think } | { kind: 'note' })
+/** 부품으로 조립한 카드 (명세 176): 끝난 차례에서는 그 차례의 답 말풍선 안에 든다 */
+export type ScreenItem = Extract<ChatItem, { kind: 'screen' }>
 export type EditItem = Extract<ChatItem, { kind: 'edit' }>
 /** 한 차례에 고친 파일 하나 (여러 번 고쳤으면 합친 것) */
 export type TurnEdit = { file: string; added: number; removed: number }
@@ -29,7 +31,7 @@ export type TurnNote = { kind: 'note'; file: string; rid?: string } | { kind: 'c
 type TurnWork = { edits?: TurnEdit[]; notes?: TurnNote[] }
 /** 대화 본문의 줄: 과정(로그 from..to 번), 끝난 차례의 답 말풍선(마지막 도구 뒤의 글 모두 + 차례 끝 줄 + 고친 것), 답 없이 끝난 차례의 고친 것, 끊긴 차례의 안내 말풍선(stopped: 끊기기 전 과정 + 안내 + 고친 파일), 그 밖의 한 줄 */
 export type Block = { kind: 'proc'; from: number; to: number }
-  | { kind: 'answer'; item: TextItem; texts: TextItem[]; result?: ResultItem } & TurnWork
+  | { kind: 'answer'; item: TextItem; texts: TextItem[]; screens?: ScreenItem[]; result?: ResultItem } & TurnWork
   | { kind: 'edits' } & TurnWork
   | { kind: 'stopped'; notices: Notice[]; proc?: { from: number; to: number }; edits?: TurnEdit[] }
   | { kind: 'one'; item: Exclude<ChatItem, { kind: 'step' | 'think' }> }
@@ -140,6 +142,8 @@ export function chatLog(items: ChatItem[], foldEdits = false, live = true): { bl
     return files.length ? { edits: files } : notes.length ? { notes } : undefined
   }
   let answer: Extract<Block, { kind: 'answer' }> | null = null
+  // 답 앞에 놓인 카드는 답이 나올 때까지 제자리에 두었다가, 답이 나오면 그 말풍선으로 옮긴다
+  let screens: Extract<Block, { kind: 'one' }>[] = []
   const close = (at: string) => { const last = log[log.length - 1]; if (last?.kind === 'steps' && !last.until) last.until = at }
   const stop = (end: number) => {
     const notices = stops.get(end)
@@ -176,14 +180,23 @@ export function chatLog(items: ChatItem[], foldEdits = false, live = true): { bl
     close(it.at)
     if (it.kind === 'text' && role === 'answer') {
       if (answer) answer.texts.push(it)
-      else { answer = { kind: 'answer', item: it, texts: [it] }; blocks.push(answer) }
+      else {
+        const inside = screens.flatMap((b) => (b.item.kind === 'screen' ? [b.item] : []))
+        for (const b of screens) blocks.splice(blocks.indexOf(b), 1)
+        screens = []
+        answer = { kind: 'answer', item: it, texts: [it], ...(inside.length && { screens: inside }) }
+        blocks.push(answer)
+      }
       continue
     }
     // 차례 끝 줄은 그 차례의 답 말풍선 아래 한 줄로 합친다 (답이 없는 차례는 지금처럼 따로)
     const work = it.kind === 'result' ? take(i) : undefined
     if (it.kind === 'result' && answer) { answer.result = it; Object.assign(answer, work); answer = null; continue }
-    if (it.kind === 'result' || (it.kind === 'user' && !it.auto)) answer = null
-    blocks.push({ kind: 'one', item: it })
+    if (it.kind === 'result' || (it.kind === 'user' && !it.auto)) { answer = null; screens = [] }
+    if (it.kind === 'screen' && answer) { (answer.screens ??= []).push(it); continue }
+    const one: Extract<Block, { kind: 'one' }> = { kind: 'one', item: it }
+    if (it.kind === 'screen') screens.push(one)
+    blocks.push(one)
     if (work) blocks.push({ kind: 'edits', ...work })
   }
   stop(items.length)

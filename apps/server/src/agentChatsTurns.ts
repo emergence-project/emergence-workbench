@@ -1,15 +1,15 @@
 /** 에이전트 대화: 차례를 돌리는 run(agentChatsRun.ts)의 앞뒤 일. 검토 · 거두기 · 제목 · 권한 좁힘 · 차례가 끝난 뒤 (agentChatsRun.ts에서 나눔) */
 import crypto from 'node:crypto'
-import type { Reviewer } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, type Reviewer } from '@rw/core/contract/agentChats'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import { inGitBox } from './gitBox.js'
 import { reviewersOf, type AgentSettings } from '@rw/core'
-import { fillReview, reviewersFor, shutWhy, textOnly } from './agentReviewers.js'
+import { fillReview, reviewersFor, reviewJobs, shutWhy } from './agentReviewers.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import type { Turn } from './agentRun.js'
 import { AgentChatsFolders } from './agentChatsFolders.js'
-import { reviewPrompt, CC_COMMAND, turnOf } from './agentPrompts.js'
+import { CC_COMMAND, turnOf } from './agentPrompts.js'
 import { nameByAgent, needsTitle } from './agentChatTitle.js'
 import { applyNarrow, narrowNote, noteChange } from './agentTrustNarrow.js'
 import { splitFixMark } from './recordFix.js'
@@ -52,21 +52,18 @@ export abstract class AgentChatsTurns extends AgentChatsFolders {
   /** 아직 첫 줄 제목이라 에이전트가 지을 차례인가 (그때만 chat_title 도구를 준다) */
   naming(id: string): boolean { const c = this.chats.get(id); return !!c && needsTitle(c) }
 
-  /**
-   * 다른 에이전트의 검토 (agentReviewers.ts): 고른 검토자마다 따로 읽기만 하며 묻고 카드를 하나씩 붙인다. 일한 에이전트는 빼고, 읽는 중인 검토자는 건너뛴다.
-   * 격리에 든 폴더라 띄우지 않은 검토자는, 사용자가 골랐으면 카드에 까닭을 남긴다 (명세 168)
-   */
+  /** 다른 에이전트의 검토 (agentReviewers.ts): 검토자마다 따로 묻고 카드를 하나씩 붙인다. 격리에 든 폴더라 띄우지 않은 검토자는 카드에 까닭을 남긴다 (명세 168) */
   review(id: string, auto = false, by: readonly Reviewer[] = ['codex']): Chat {
     const c = this.must(id), cwd = this.cwdOf(c)
     const { ask, shut } = reviewersFor(by, c.agent ?? 'claude-code', this.deps, inGitBox(cwd))
     const free = ask.filter((a) => !c.items.some((it) => it.kind === 'review' && it.by === a.by && it.text === undefined && !it.error))
     if (!free.length) throw new WorkbenchError(409, t('이미 검토하는 중입니다', 'A review is already running'))
-    const jobs = free.map((a) => ({ ...a, ...reviewPrompt(c, { files: !textOnly(a.by), by: a.by }) })) // 카드를 붙이기 전에: 모두 같은 데까지 본다
+    const jobs = reviewJobs(c, free, this.chats.values(), (k) => this.must(k)) // 카드를 붙이기 전에
     if (!auto) for (const a of shut) this.push(c, { kind: 'review', at: now(), by: a, edits: jobs[0]!.edits, error: shutWhy([a]) })
     const reviews = jobs.map((a) => {
-      const it: Extract<ChatItem, { kind: 'review' }> = { kind: 'review', at: now(), by: a.by, edits: a.edits, ...(auto && { auto }) }
+      const it: Extract<ChatItem, { kind: 'review' }> = { kind: 'review', at: now(), by: a.by, edits: a.edits, ...(a.reports && { reports: a.reports }), ...(a.closed && { textOnly: true }), ...(auto && { auto }) }
       this.push(c, it)
-      return { it, done: fillReview(a.ask, a.prompt, cwd, it, this.reviewMs, () => this.touch(c)) }
+      return { it, done: fillReview(a.ask, a.prompt, a.closed ? this.deps.project(CENTRAL_RID).repo : cwd, it, this.reviewMs, () => this.touch(c)) }
     })
     void Promise.all(reviews.map((r) => r.done)).then(() => this.reviewsDone(c, reviews.map((r) => r.it))).catch((e: unknown) => console.error('review line', e))
     return wireOf(c)

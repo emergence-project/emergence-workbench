@@ -355,6 +355,17 @@ export const RenameProjectDocBody = z.object({ file: z.string(), title: DocTitle
 export const MoveDocFolderBody = z.object({ side: DocSide, name: z.string(), to: z.object({ side: DocSide, name: z.string() }).strict() }).strict()
 /** 옮긴 폴더의 글 (새 자리) */
 export const MovedDocFolder = z.object({ docs: z.array(OperatingDoc) }).strict()
+/** POST /project-docs/note/preview. 연구노트를 운영 문서로 (명세 158 PR 3). folder = 운영의 폴더, 맨 위면 null */
+export const NoteToDocPreviewBody = z.object({ note: z.string().min(1), folder: z.string().nullable() }).strict()
+/** 옮기기 전에 보일 것. refuse = 옮기지 못하는 까닭. checked · task = 없어지는 ✓와 「나온 작업」, links = 이 노트를 가리켜 끊기는 링크가 있는 노트, files = 휴지통에 남는 그림과 파일, unread = 읽지 못한 프로젝트 */
+export const NoteToDocPlan = z.object({
+  plan: z.string(), refuse: z.string().optional(), checked: z.boolean(), task: z.string().optional(),
+  links: z.array(z.object({ rid: z.string(), doc: z.string(), title: z.string() }).strict()), files: z.array(z.string()), unread: z.array(z.string()).optional(),
+}).strict()
+/** POST /project-docs/note. plan = 사용자가 본 계획의 지문. 그새 바뀌었으면 옮기지 않는다 */
+export const NoteToDocBody = NoteToDocPreviewBody.extend({ plan: z.string().min(1) }).strict()
+/** undo = 되돌리기 표 (POST /api/docs/undo) */
+export const NoteToDocMoved = OperatingDoc.extend({ undo: z.string() }).strict()
 /** POST /operating-docs. file = 파일 이름(영문 소문자 · 숫자 · 하이픈.md). 없으면 제목으로 짓는다 */
 export const CreateOperatingDocBody = z.object({ title: z.string().trim().min(1).max(120), folder: z.string().nullable().optional(), file: z.string().optional() }).strict()
 /** POST /manuscript/body-only. template: research.yaml에 새로 적은 서식 */
@@ -516,6 +527,10 @@ export type OperatingDocList = z.infer<typeof OperatingDocList>
 export type CreateProjectDocBody = z.infer<typeof CreateProjectDocBody>
 export type DocSide = z.infer<typeof DocSide>
 export type MovedDocFolder = z.infer<typeof MovedDocFolder>
+export type NoteToDocPreviewBody = z.input<typeof NoteToDocPreviewBody>
+export type NoteToDocBody = z.input<typeof NoteToDocBody>
+export type NoteToDocPlan = z.infer<typeof NoteToDocPlan>
+export type NoteToDocMoved = z.infer<typeof NoteToDocMoved>
 export type CreatedNote = z.infer<typeof CreatedNote>
 export type BodyOnlyResult = z.infer<typeof BodyOnlyResult>
 export type AllBodyOnlyResult = z.infer<typeof AllBodyOnlyResult>

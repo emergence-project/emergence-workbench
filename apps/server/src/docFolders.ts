@@ -68,8 +68,8 @@ const cleanTitle = (raw: string): string => {
   return title
 }
 
-/** 제목 줄만 있는 새 글. name(파일 이름)을 주지 않으면 제목으로 짓는다. newFolder = 없는 폴더를 새로 만들 때만 (있으면 거절) */
-export function createDoc(wb: Workbench, input: { side: Side; title: string; folder: string | null; name?: string | undefined; newFolder?: boolean | undefined }): FolderDoc {
+/** 제목 줄만 있는 새 글. name(파일 이름)을 주지 않으면 제목으로 짓는다. newFolder = 없는 폴더를 새로 만들 때만 (있으면 거절). body = 제목 줄 아래의 글 (노트를 옮겨 올 때) */
+export function createDoc(wb: Workbench, input: { side: Side; title: string; folder: string | null; name?: string | undefined; newFolder?: boolean | undefined; body?: string | undefined }): FolderDoc {
   const title = cleanTitle(input.title), { side } = input
   if (input.name !== undefined && !RULE_FILE.test(input.name)) throw new WorkbenchError(400, t(`파일 이름은 영문 소문자 · 숫자 · 하이픈과 .md: ${input.name}`, `The file name takes lowercase letters, digits and hyphens, and ends in .md: ${input.name}`))
   const folder = folderAt(wb, side, input.folder)
@@ -80,7 +80,7 @@ export function createDoc(wb: Workbench, input: { side: Side; title: string; fol
   if (taken && input.name) throw new WorkbenchError(409, t(`같은 이름의 파일이 있습니다: ${taken}`, `A file with this name already exists: ${taken}`))
   for (let n = 2; takenBy(wb, name); n++) name = `${base}-${n}.md`
   const { file, abs } = placeOf(wb, side, folder, name)
-  writeAtomic(abs, side === 'rules' ? `---\nstatus: accepted\n---\n\n# ${title}\n` : `# ${title}\n`)
+  writeAtomic(abs, side === 'rules' ? `---\nstatus: accepted\n---\n\n# ${title}\n` : `# ${title}\n${input.body === undefined ? '' : `\n${input.body}`}`)
   return { file, title, folder }
 }
 

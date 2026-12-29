@@ -84,3 +84,17 @@ describe('끝난 차례에 고친 노트 (12/28 피드백)', () => {
     expect(chatLog([user, edit('a.md')]).blocks.map((b) => (b.kind === 'one' ? b.item.kind : b.kind))).toEqual(['user', 'edit'])
   })
 })
+
+describe('부품으로 조립한 카드의 자리 (명세 176)', () => {
+  const at = '2026-12-29T10:00:00Z'
+  const card = (id: string): ChatItem => ({ kind: 'screen', at, id, rid: 'r', title: id, pages: [{ text: '글' }] })
+  const user: ChatItem = { kind: 'user', at, text: '설명해 줘', point: 'p' }, step: ChatItem = { kind: 'step', at, tool: 'mcp__rw__screen_show', summary: '' }
+  const said: ChatItem = { kind: 'text', at, text: '세 단계입니다' }, end: ChatItem = { kind: 'result', at, ok: true }
+  const kinds = (items: ChatItem[], live = false) => chatLog(items, false, live).blocks.map((b) => (b.kind === 'one' ? b.item.kind : b.kind === 'answer' ? `answer:${(b.screens ?? []).map((s) => s.id).join(',')}` : b.kind))
+  it('끝난 차례에서는 답 말풍선 안에, 도는 차례와 답 없는 차례에서는 제자리에 둔다', () => {
+    expect(kinds([user, step, card('a'), step, card('b'), said, end])).toEqual(['user', 'proc', 'proc', 'answer:a,b'])
+    expect(kinds([user, step, card('a'), said, card('b'), end])).toEqual(['user', 'proc', 'answer:a,b'])
+    expect(kinds([user, step, card('a')], true)).toEqual(['user', 'proc', 'screen'])
+    expect(kinds([user, step, card('a'), end, user, said, end])).toEqual(['user', 'proc', 'screen', 'result', 'user', 'answer:'])
+  })
+})
