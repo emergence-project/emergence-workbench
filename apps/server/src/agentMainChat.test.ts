@@ -8,7 +8,7 @@ import type { AgentRunner, RunEvent } from './agentChats.js'
 import { buildApp } from './app.js'
 import type { Stored } from './agentChatsBase.js'
 import { LIBRARY_RID } from '@rw/core'
-import { followState, interviewTask, libraryTask, mainTask, openMain, type MainHost } from './agentMainChat.js'
+import { followState, interviewTask, libraryInterviewTask, libraryTask, mainTask, openMain, type MainHost } from './agentMainChat.js'
 
 const tmp: string[] = []
 const mk = () => { const d = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'mainchat-')); tmp.push(d); return d }
@@ -240,7 +240,7 @@ describe('프로젝트 주 대화', () => {
   })
 
   it('첫 지시는 앱의 언어로 답하라고 한다 (명세 171 C4)', async () => {
-    for (const make of [mainTask, interviewTask, libraryTask]) {
+    for (const make of [mainTask, interviewTask, libraryTask, libraryInterviewTask]) {
       expect(make('en')).toContain('in English'); expect(make('en')).not.toContain('Korean')
       expect(make('ko')).toContain('in Korean')
     }
