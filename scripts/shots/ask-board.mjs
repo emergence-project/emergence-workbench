@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
-import { appDocsReply, specClaimsReply } from './app-docs.mjs'
+import { appDocsReply, entrustReply, specClaimsReply } from './app-docs.mjs'
 import { chromiumLaunch } from './boxed.mjs'
 
 // 앱 문서의 「정할 것」 (피드백 2026-12-27 14:08, AskBoard.tsx): 선택지를 누르면 저장되지 않고, 「에이전트에게 질문」은 맡은 대화로만 가고
@@ -24,7 +24,7 @@ assert(made.ok(), `The sample conversation was not made (${made.status()})`)
 const { chat } = await made.json()
 
 /** 쓰는 요청은 모두 가로채 모은다. held = 맡은 대화가 있나 */
-async function caseOf(name, held, run, ask = ASK) {
+async function caseOf(name, held, run, ask = ASK, first = '펼친 물음') {
   if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
   // 격리 안의 브라우저는 창을 하나만 열 수 있어 사례마다 새로 띄운다 (boxed.mjs)
   const browser = await chromium.launch(chromiumLaunch([]))
@@ -41,17 +41,18 @@ async function caseOf(name, held, run, ask = ASK) {
         const { json } = specClaimsReply({ chat: chat.id })
         return route.fulfill({ json: { ...json, claims: held ? json.claims.filter((c) => c.holder.kind === 'chat').map((c) => ({ ...c, spec: SPEC })) : [] } })
       }
-      return /^\/api\/app-docs(\/|$)/.test(url.pathname) ? route.fulfill(appDocsReply(url)) : route.fallback()
+      return /^\/api\/app-docs(\/|$)/.test(url.pathname) ? route.fulfill(appDocsReply(url, { screen: name })) : url.pathname === '/api/entrust' ? route.fulfill(entrustReply()) : route.fallback()
     }
     if (r.method() === 'HEAD' || r.method() === 'OPTIONS') return route.fallback()
     const message = url.pathname === `/api/agent-chats/${encodeURIComponent(chat.id)}/messages`, write = url.pathname === '/api/app-docs/write'
     if (message || write) sent.push({ to: message ? 'chat' : 'doc', body: r.postDataJSON() })
     if (message) return route.fulfill({ json: { chat } })
+    if (url.pathname.startsWith('/api/entrust')) { sent.push({ to: 'entrust', body: r.postDataJSON() }); return route.fulfill(entrustReply()) }
     return write ? route.fulfill({ json: { write: null, changed: null } }) : route.fulfill({ status: 405, json: { error: 'Unexpected mutation blocked by read-only browser test' } })
   })
   try {
     await page.goto(new URL(ask, base).href)
-    await page.locator('[data-ui="펼친 물음"]').waitFor()
+    await page.locator(`[data-ui="${first}"]`).first().waitFor()
     await run(page, sent)
     assert.deepEqual(errors, [], 'Application threw during the browser regression')
     console.log(`PASS ${name}`)
@@ -120,5 +121,17 @@ await caseOf('ask-board-bar', true, async (page, sent) => {
   assert(await head.evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight }), 'The first question must be in view')
   assert.deepEqual(sent, [])
 })
+// 목표를 열어 명세 셋을 그 자리에서 펴 읽고 승인할 때까지 주소가 바뀌지 않는다 (명세 177 C3)
+await caseOf('goal-bundle', true, async (page, sent) => {
+  const at = page.url(), rows = page.locator('[data-ui="명세 펼치기"]')
+  await rows.nth(2).waitFor()
+  assert.equal(await rows.count(), 3)
+  for (let i = 0; i < 3; i++) await rows.nth(i).click()
+  await page.locator('[data-ui="펼친 명세"] [data-ui="명세의 칸"][data-ui-item="위험"]').nth(2).waitFor()
+  await page.locator('[data-ui="하단 띠"] [data-ui="승인하고 시작"]').click()
+  await page.getByText('승인하고 시작했습니다').first().waitFor()
+  assert.equal(page.url(), at, 'The address must not change')
+  assert.equal(sent[0].body.op, 'bundle'); assert.deepEqual(sent.slice(1).map((x) => x.to), ['entrust', 'entrust'])
+}, `#/docs/doc/${encodeURIComponent('.agents/goals/2026-12-01-fast-lists.md')}`, '할 명세')
 await api.dispose()
 process.exit(failed ? 1 : 0)

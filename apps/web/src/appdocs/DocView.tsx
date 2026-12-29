@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { approvableAgain, specAsks, type DocWayWhy, type SpecDoc } from '@rw/core'
+import { approvableAgain, GOAL_CONDITIONS, goalParts, specAsks, type DocWayWhy, type SpecDoc } from '@rw/core'
 import { GuideDecisions } from '../AgentEnvironments'
 import { InfoOrAgent } from '../AgentSide'
 import { APP_RID, appDocsApi, type AppDocFile, type ChatRow, type SpecClaim } from '../api'
@@ -24,7 +24,7 @@ import { useScreenBar } from '../phone/screen'
 import { usePickEditOwner } from '../pickEdit'
 import { qk } from '../queries'
 import { go, href } from '../router'
-import { AreaTags, ConditionBar, DocCrumb, LockMark, repoFor, sourceName, SourceLink, StateTags, StatusBand, UnreadBar, useChats } from './docParts'
+import { AreaTags, ConditionBar, DocCrumb, LockMark, repoFor, sourceName, SourceLink, StateTags, StatusBand, UnreadBar, useChats, docLinks } from './docParts'
 import { AgentLine, AgentLines, claimsOn, useDocTalk, freeUnits, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
 import { CheckList, DoneCheck, evidenceLinks, Uncounted } from './CheckList'
 import { courseAsks, type CourseProps } from './Course'
@@ -35,7 +35,7 @@ import { FileMenu } from './DocsSide'
 import { DocWords } from './DocWords'
 import { docDraft, doneAsking, editAsked, takeBack, useDrafts } from './drafts'
 import { FrontForm } from './FrontForm'
-import { BundleButton, GoalBundle } from './GoalBundle'
+import { GoalBar, GoalSpecs } from './GoalBundle'
 import { GoalParts, hasGoalParts } from './GoalParts'
 import { GoalReport } from './GoalReport'
 import { OneFile } from './OneFile'
@@ -43,12 +43,11 @@ import { conditionLook, SpecParts } from './SpecParts'
 import { GUIDES_TAB, type DocsModel, type SpecRow } from './model'
 import type { useDocs } from './useDocs'
 import { askRoute } from './turns'
-import { cutQuotes, docText, linkedPath, specReport, spotOf, withoutRepeats, type Spot } from './text'
+import { cutQuotes, docText, specReport, spotOf, withoutRepeats, type Spot } from './text'
 import { againNote, ApproveButton, approvalFacts, Changes, ChangedBar, DraftBar, useSend, WordsBar, WriteBar, type Compare } from './write'
 import { checkOn, writeOn } from './writes'
 
-/** 글 속의 상대 링크를 앱 문서의 주소로 바꾼다. 바깥 주소와 쪽 안 자리는 그대로 둔다 */
-export const docLinks = (model: DocsModel, path: string) => (to: string) => { const at = linkedPath(path, to); return at ? href(model.routeOf(at)) : undefined }
+const calmScroll = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' as const : 'smooth' as const)
 export const Reading = () => <p className="muted">{t('읽는 중…', 'Reading…')}</p>
 
 /** 지금 화면 맨 위에 보이는 글 토막: 편집기를 그 자리에서 연다. 맨 위면 빈 글 */
@@ -83,7 +82,7 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
   // ---------- 고치기 ----------
   const [asking] = useState(() => editAsked(path)), scroll = useRef<HTMLDivElement>(null)
   useEffect(doneAsking, [])
-  const [mode, setMode] = useState<'read' | 'edit' | 'words' | 'bundle'>(asking ? (phone ? 'words' : asking.how) : 'read'), [line, setLine] = useState(asking?.line), [spot, setSpot] = useState<Spot>(), [compare, setCompare] = useState<Compare | null>(null)
+  const [mode, setMode] = useState<'read' | 'edit' | 'words'>(asking ? (phone ? 'words' : asking.how) : 'read'), [line, setLine] = useState(asking?.line), [spot, setSpot] = useState<Spot>(), [compare, setCompare] = useState<Compare | null>(null)
   const draft = useDrafts().find((d) => d.path === path), source = row?.sources[0]
   const way = model.way(path, row?.spec), canEdit = !!way && way.way !== 'read', saved = writeOn(from ? model.writes.filter((w) => w.from === from) : model.writes, path), said = from ? undefined : checkOn(model.checks, path, 'words')
   const opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined }), [model, path])
@@ -119,13 +118,22 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
     if (!el) { go(askRoute(asks[0]!.id)); return }
     const head = el.querySelector<HTMLElement>('[data-ui="물음 줄"]')
     if (head?.getAttribute('aria-expanded') === 'false') head.click()
-    el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    el.scrollIntoView({ block: 'start', behavior: calmScroll() })
     head?.focus({ preventScroll: true })
   }
   const say = canEdit && !from && row?.trusted !== false && text0 !== null && <Button data-ui="글에 의견" onClick={() => setMode('words')}>{t('의견', 'Comment')}</Button>
   const approve = (approvable || again) && <ApproveButton again={!approvable} path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} />
+  // 조건을 적은 지금의 목표는 명세까지 한 번에 승인한다 (GoalBundle.tsx)
+  const whole = model.editable && !from && row?.spec?.kind === 'goal' && !row.spec.archived && !!text && GOAL_CONDITIONS in goalParts(text.body).parts
+  const toSpec = (p: string) => {
+    const el = scroll.current?.querySelector<HTMLElement>(`[data-ui="할 명세"][data-ui-item="${CSS.escape(p)}"]`), head = el?.querySelector<HTMLElement>('[data-ui="명세 펼치기"]')
+    if (head?.getAttribute('aria-expanded') === 'false') head.click()
+    el?.scrollIntoView({ block: 'start', behavior: calmScroll() })
+    head?.focus({ preventScroll: true })
+  }
   const bar = mode !== 'read' || compare || !text ? null
     : asks.length ? <DecideBar title={approvable ? t(`승인 전에 정할 것 ${asks.length}개`, `${asks.length} to decide before approval`) : t(`정할 것 ${asks.length}개`, `${asks.length} to decide`)} note={approvable ? t('모두 정하면 여기서 승인합니다', 'Once everything is decided, you approve here') : t('저장한 답은 맡은 에이전트에게 전합니다', 'Saved answers go to the agent that has this doc')}>{again && !approvable ? approve : say}<Button data-ui="정할 것 보기" onClick={toAsk}>{t('정할 것 보기 ↓', 'Show what to decide ↓')}</Button></DecideBar>
+    : whole ? <GoalBar model={model} path={path} approvable={!!approvable} say={say} plain={approve} find={toSpec} />
     : approve && <DecideBar title={again && !approvable ? t('앱에서 한 번 더 승인할 수 있습니다', 'You can approve it once more in the app') : row?.spec?.questions.some((q) => q.answer) ? t('모두 정했습니다', 'Everything is decided') : t('승인할 차례입니다', 'Ready for your approval')} note={again && !approvable ? againNote(text0 ?? '') : t('승인하면 이대로 만들어도 된다는 뜻입니다', 'Approving means it is OK to build as written')}>{say}{approve}</DecideBar>
   return (
     <main className={`stage full${rightOpen ? ' about-with-side' : ''}`} data-ui="앱 문서 글">
@@ -150,8 +158,7 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
             : file.isPending || unsure ? <article className="page-body"><Reading /></article>
             : file.isError ? <article className="page-body"><EmptyBox data-ui="읽지 못함"><p>{t('글을 읽지 못했습니다', 'Could not read the doc')}: {file.error.message}</p><TextButton onClick={() => void file.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox></article>
             : text && tab && model.raw(tab.id)?.file === path ? <OneFile model={model} tab={tab} title={title} body={text.body} opts={opts} />
-            : mode === 'bundle' && text ? <article className="page-body about ad-doc" data-ui="앱 문서 본문"><header><h1 className="h-title">{title}</h1></header><GoalBundle model={model} path={path} opts={opts} onClose={() => setMode('read')} {...(canEdit && { onWords: () => setMode('words') })} /></article>
-            : text ? <Body onBundle={model.editable && !from && row?.spec?.kind === 'goal' && !row.spec.archived ? () => { setMode('bundle'); scroll.current?.scrollTo(0, 0) } : undefined} model={model} path={path} title={title} body={text.body} from={from} at={at} row={row} risk={model.risk(path, from)} held={held} chats={chats} act={/* 폰의 머리줄에는 자리가 없어 속성 줄 끝에 둔다 */ phone && !from && talks && <EntrustButton model={model} row={row} />} course={course && row?.spec ? { opts, model, path, spec: row.spec, course, held, repo: repoFor(model, held, chats), file: { text: text0, hash }, onCompare: show } : null} again={again} onWrite={spots ? (n) => editAt({ n, i: 0 }) : undefined} />
+            : text ? <Body whole={whole} model={model} path={path} title={title} body={text.body} from={from} at={at} row={row} risk={model.risk(path, from)} held={held} chats={chats} act={/* 폰의 머리줄에는 자리가 없어 속성 줄 끝에 둔다 */ phone && !from && talks && <EntrustButton model={model} row={row} />} course={course && row?.spec ? { opts, model, path, spec: row.spec, course, held, repo: repoFor(model, held, chats), file: { text: text0, hash }, onCompare: show } : null} again={again} onWrite={spots ? (n) => editAt({ n, i: 0 }) : undefined} />
             : file.data.text === null ? <article className="page-body"><Empty>{t('글이 아니거나 너무 큰 파일이라 미리 보지 않습니다', 'Not text, or too large to preview')}</Empty></article>
             : <CodeView path={path} text={file.data.text} />}
         </div>
@@ -184,7 +191,7 @@ export function conditionItem(spec: SpecDoc | null | undefined): RenderOptions['
   }
 }
 
-function Body({ model, path, from, at, title, body, row, risk, held, chats, act, course, again, onWrite, onBundle }: { onBundle: (() => void) | undefined; again: boolean; onWrite: ((n: number) => void) | undefined; act: ReactNode; course: CourseProps | null; from: string | undefined; at: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
+function Body({ model, path, from, at, title, body, row, risk, held, chats, act, course, again, onWrite, whole }: { /** 명세까지 한 번에 승인할 수 있는 목표 */ whole: boolean; again: boolean; onWrite: ((n: number) => void) | undefined; act: ReactNode; course: CourseProps | null; from: string | undefined; at: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
   const spec = row?.spec, opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined, item: conditionItem(spec) }), [model, path, spec])
   const repo = repoFor(model, held, chats)
   const linked = useMemo(() => (spec ? evidenceLinks(withoutRepeats(body), model, repo) : body), [spec, body, model, repo])
@@ -204,7 +211,7 @@ function Body({ model, path, from, at, title, body, row, risk, held, chats, act,
       {spec && !from && <Uncounted model={model} path={path} spec={spec} />}
       {row && canReopen(model, row, from) && <Reopen path={path} row={row} />}
       {spec?.kind === 'goal' && !from && <GoalReport model={model} path={path} opts={opts} repo={repo} />}
-      {report && spec ? <SpecParts key={path} answer={{ model, path, from }} report={report} spec={spec} risk={risk} opts={opts} course={course} again={again} onWrite={onWrite} facts={!spec.archived && <OwnFacts spec={spec} risk={risk} recheck={<Recheck model={model} path={path} from={from} row={row} />} />} /> : goalLike && row && spec ? <GoalParts model={model} row={row} spec={spec} body={linked} opts={opts} act={onBundle && <BundleButton path={path} onOpen={onBundle} />} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}
+      {report && spec ? <SpecParts key={path} answer={{ model, path, from }} report={report} spec={spec} risk={risk} opts={opts} course={course} again={again} onWrite={onWrite} facts={!spec.archived && <OwnFacts spec={spec} risk={risk} recheck={<Recheck model={model} path={path} from={from} row={row} />} />} /> : goalLike && row && spec ? <GoalParts model={model} row={row} spec={spec} body={linked} opts={opts} below={whole && <GoalSpecs model={model} path={path} opts={opts} />} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}
       {about && <GuideDecisions about={about} />}
     </article>
   )

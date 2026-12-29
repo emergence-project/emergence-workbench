@@ -52,6 +52,12 @@ function ToApprove({ report, spec, risk, opts, facts, course, answer, onWrite }:
   </>
 }
 
+/** 「승인할 내용」 여섯 칸만: 목표에서 명세를 펼쳤을 때 (GoalBundle.tsx). 승인한 명세의 진행 중 물음은 명세의 글에서 답한다 */
+export function SpecBrief({ report, spec, opts, answer }: Pick<PartsProps, 'report' | 'spec' | 'opts' | 'answer'>) {
+  const asks = specAsks(spec), said = spec.approved ? [] : saidAsks(spec)
+  return <>{report.parts.slice(0, BRIEF_COUNT).map((p) => (p.name === '정할 것' && (asks.length || said.length) ? <Decide key={p.n} part={p} n={asks.length} asks={specOrder(spec, [...asks, ...said])} answer={answer} opts={opts} /> : <OpenPart key={p.n} part={p}><Written part={p} opts={opts} onWrite={undefined} /></OpenPart>))}</>
+}
+
 /** 승인한 뒤 (12/26 사용자 결정, 시안 spec-after-approval): 「지금 어디까지」에 7 작업 계획 · 8 완료 조건 · 6 확인할 것을 펼치고, 승인한 글은 한 줄씩 접는다 */
 function Settled({ report, spec, risk, opts, course, facts, onWrite }: PartsProps) {
   const part = (name: ReportName) => report.parts.find((p) => p.name === name)!, plan = part('작업 계획'), done = part('완료 조건'), check = part('확인할 것')

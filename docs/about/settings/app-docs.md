@@ -107,7 +107,7 @@ code:
 - **목표 한 장**은 왜 정했는지와 무엇이 되면 이룬 것인지를 보입니다.
   - 「배경과 이유」는 배경 · 이유 · 고르지 않은 방향 · 다시 볼 때입니다. 2026-12-29부터 정하는 목표는 이 네 칸이 비면 승인할 수 없고, 빈 칸이 화면에 보입니다. 앞의 목표는 그대로 두고, 앱이나 에이전트가 배경을 지어내지 않습니다.
   - 「이룬 것으로 볼 조건」은 조건마다 채우는 명세와 확인하는 방법을 보입니다. 명세가 머리말 `meets`에 적은 조건입니다. 없으면 「채우는 명세 없음」입니다. 번호 없이 적은 줄도 그 아래에 그대로 보입니다. 다른 계정의 초안은 세지 않습니다.
-  - 조건마다 채우는 명세가 있으면 「묶어서 승인하기」를 누를 수 있습니다. 누를 수 없으면 단추의 툴팁이 까닭을 말합니다. 한 화면에 배경과 이유, 조건, 할 명세(조각 수 · 건드릴 영역 · 고위험 파일), 하지 않을 것을 보입니다.
+  - 조건 아래에 할 명세가 한 줄씩 있고(조각 수 · 영역 · 고위험 파일), 누르면 그 자리에서 「승인할 내용」 여섯 칸을 폅니다. 명세의 물음도 거기서 답합니다. 조건마다 채우는 명세가 있으면 하단 띠에서 목표와 명세를 한 번에 승인합니다. 아직 할 수 없으면 띠가 까닭을 글로 보입니다.
   - 그때 이 글들을 쓰지 않은 에이전트가 빠진 조건, 서로 어긋나는 명세, 지난 목표와 닮은 것을 찾아 같은 화면에 보입니다. 다 본 뒤에만 승인할 수 있습니다. 찾은 것이 있어도 승인할지는 사용자가 정합니다.
   - 「승인하고 시작」은 목표와 남은 명세를 PR 하나로 승인하고, 명세들을 「맡긴 명세」에 넣어 시작합니다. 첫 조각은 승인이 main에 합쳐진 뒤에 엽니다. 화면을 연 뒤 글이 하나라도 바뀌었으면 아무것도 승인하지 않습니다.
   - 명세를 모두 하면 이 일을 하지 않은 에이전트가 목표의 조건을 하나씩 봅니다. 결과는 채워짐 · 모자람 · 확인 못 함이고, 근거를 붙입니다. 결과는 앱이 연 그 대화의 답에서만 읽습니다. 만든 대화가 적는 길은 없습니다. 답을 읽지 못하면 한 번 더 묻고, 두 시간 안에 끝나지 않으면 「확인 전」으로 남깁니다.
@@ -308,7 +308,7 @@ code:
 - **A goal** shows why it was set and what must be true for it to be reached.
   - "Background and reason" holds the background, the reason, the directions not taken and when to look again. A goal set from 2026-12-29 on cannot be approved while one of these four is empty, and the screen shows the empty ones. Earlier goals stay as they are, and neither the app nor an agent makes up a background.
   - "Reached when" shows, for each condition, the specs that fill it and how to check it. These are the conditions a spec lists under `meets` at its top. If there are none, it says "No spec fills it". Lines written without a number are shown below as they are. Drafts of other accounts are not counted.
-  - When every condition has a spec that fills it, "Approve together" can be pressed. When it cannot, the tooltip of the button says why. One screen shows the background and reason, the conditions, the specs to build (number of parts, areas, high-risk files) and what is not to be done.
+  - Under the conditions, each spec to build has one line (number of parts, areas, high-risk files), and a click opens the six parts of "What you approve" in place. The questions of that spec are answered there too. When every condition has a spec that fills it, the bar at the bottom approves the goal and its specs at once. When it cannot yet, the bar says why in words.
   - An agent that did not write these texts then looks for missing conditions, specs that conflict and anything like a past goal, and the same screen shows what it found. You can approve only after it is done. Whether to approve with findings is up to you.
   - "Approve and start" approves the goal and the remaining specs in one pull request, adds the specs to "Entrusted specs" and starts them. The first part opens after the approval is merged into main. If any of the texts changed after the screen was opened, nothing is approved.
   - When all the specs are done, an agent that did not do the work looks at the conditions of the goal one by one. The result is met, not met or could not be checked, with the evidence. The app reads the result only from the answer of the conversation it opened. The conversations that did the work have no way to write it. If the answer cannot be read, the app asks once more. If it does not finish within two hours, the condition stays "Not checked".

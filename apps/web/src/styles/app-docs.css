@@ -98,8 +98,14 @@
 .ad-words .ad-line-sub { font-size: inherit; line-height: 1.6; }
 .ad-words .ad-line-sub:not(.ad-turn) { color: var(--text); }
 .ad-goal .info-sec h2 .btn { margin-left: auto; align-self: center; }
-.ad-bundle .info-sec > .ad-line-sub { margin: 0 0 var(--sp-3); }
-.ad-bundle-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
+.ad-goal .info-sec > .ad-line-sub { margin: 0 0 var(--sp-3); }
+/* 펼치는 명세 (GoalBundle.tsx, 명세 177 PR 2): 줄 전체를 누르고, 펼치면 그 아래에 「승인할 내용」 */
+.ad-goal .ad-lines > .info-row:has(> .ad-unfold-row) { display: block; }
+.ad-unfold-row { display: flex; align-items: center; gap: var(--sp-3); width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ad-unfold { margin: var(--sp-3) 0 var(--sp-2); padding: 0 0 0 var(--sp-4); border-left: 2px solid var(--line); }
+.ad-unfold > .ad-part:first-child { margin-top: 0; }
+.ad-goal .ad-unfold > .ad-part > h2 { display: block; padding: 0; border: 0; font-size: var(--fs-md); }
+.ad-unfold > .a { display: inline-block; margin-top: var(--sp-4); }
 .ad-goal .now-text .ob-md > :first-child { margin-top: 0; }
 .ad-goal .now-text .ob-md > :last-child { margin-bottom: 0; }
 .ad-goal .now-text .ob-md > p { font-size: inherit; line-height: inherit; color: inherit; }
