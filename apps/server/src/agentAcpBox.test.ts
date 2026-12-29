@@ -66,7 +66,7 @@ it('묶음이 걸리지 않으면 격리가 없다고 알리고 전의 길로 �
   const wall: CodexBox['wall'] = { closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [], write: [] }
   vi.mocked(codexBoxFor).mockResolvedValue({ box: { env: { CODEX_PATH: '/bad' }, wall, brief: '격리 안내' } })
   const r = await open()
-  expect(r).toMatchObject({ asked: ['Bash', 'Edit', 'Bash', 'tool'], order: ['sandbox true true', 'sandbox false false', 'session'], path: path.join(dir, 'codex') })
+  expect(r).toMatchObject({ asked: ['Bash', 'Edit', 'Unnamed command', 'MCP other · x'], order: ['sandbox true true', 'sandbox false false', 'session'], path: path.join(dir, 'codex') })
   expect(r.prompt).not.toContain('격리 안내')
   const again = await open({ sessionId: 'old', lastBox: '격리 안내', prompt: '짧게' })
   expect(again.events.find((e) => e.type === 'session')).toEqual({ type: 'session', id: 'old', unboxed: 'mcp' })
@@ -104,6 +104,6 @@ it('확인하지 못한 대화: 전의 길로 열고, 격리되었다고 알리�
   vi.mocked(codexBoxFor).mockResolvedValue({ why: 'version' })
   const r = await open()
   expect(r.events.find((e) => e.type === 'session')).toEqual({ type: 'session', id: 's', unboxed: 'version' })
-  expect(r).toMatchObject({ asked: ['Bash', 'Edit', 'Bash', 'tool'], order: ['session'], got: ['yes', 'yes', 'yes', 'yes', 'yes'], path: path.join(dir, 'codex') })
+  expect(r).toMatchObject({ asked: ['Bash', 'Edit', 'Unnamed command', 'MCP other · x'], order: ['session'], got: ['yes', 'yes', 'yes', 'yes', 'yes'], path: path.join(dir, 'codex') })
   expect(r.prompt).not.toContain('격리 안내')
 })
