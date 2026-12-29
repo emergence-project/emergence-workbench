@@ -292,7 +292,7 @@ export class ReviewChats extends FeedbackChats {
       throw new WorkbenchError(409, t('PR이 main과 부딪혀 합치지 못했습니다. `app_sync`로 main을 병합해 충돌을 풀고 커밋한 뒤, 확인하고 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Call `app_sync` to merge main, resolve and commit the conflicts, check and submit again.'))
     }
     // 고위험 PR은 사용자가 허락한 끝 커밋(riskOk, agentChatsRun.ts)일 때만 합쳐진다: 관문은 merge 안에 있다 (highRisk.ts mergeGuard)
-    const m = await w.merge(c.worktree, c.branch, { ...(c.riskOk !== undefined && { riskOk: c.riskOk }) })
+    const m = await w.merge(c.worktree, c.branch, { still: () => this.refuseHeld(c.id), ...(c.riskOk !== undefined && { riskOk: c.riskOk }) })
     prLanded(c, m.sha)
     const { noCard } = c
     delete c.riskOk; delete c.noCard; this.marks.delete(c.id)

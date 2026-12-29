@@ -2,7 +2,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { useTikzRunner } from './figures.js'
+import type { FigureList } from '@rw/core/contract/figures'
+import { resolveFigure, useTikzRunner } from './figures.js'
 import { app, repo, tmp, useSampleApp } from './testkit.js'
 
 useSampleApp()
@@ -46,6 +47,33 @@ describe('그림 원본 고치기', () => {
     expect((await read('library/photo.png')).statusCode).toBe(400)
     expect((await put({ id: 'library/photo.png', baseHash: 'x', text: 'y' })).statusCode).toBe(400)
     expect((await read('library/none.svg')).statusCode).toBe(404)
+  })
+  it('tikz 그림을 고치면 그 그림을 ![[이름]]으로 넣은 노트가 여는 주소가 새 그림을 준다 (명세 92 C3)', async () => {
+    const figs = path.join(repo, 'workbench', 'figures'), id = 'sample-research/ring.tikz', file = '/api/figures/file?id=sample-research%2Fring.tikz'
+    fs.mkdirSync(figs, { recursive: true })
+    fs.writeFileSync(path.join(figs, 'ring.tikz'), '\\draw (0,0) circle (1);\n')
+    // 노트가 쓰는 날짜를 되돌려, 저장한 뒤의 mtime이 반드시 달라지게 한다
+    fs.utimesSync(path.join(figs, 'ring.tikz'), new Date(2026, 0, 1), new Date(2026, 0, 1))
+    // TeX 대신: 원본의 반지름을 SVG에 옮겨 적는다
+    useTikzRunner(async (cmd, _a, cwd) => {
+      if (cmd !== 'dvisvgm') return
+      const r = /circle \((\d+)\)/.exec(fs.readFileSync(path.join(cwd, 'fig.tex'), 'utf8'))?.[1]
+      fs.writeFileSync(path.join(cwd, 'fig.svg'), SVG(Number(r)))
+    })
+    const row = async () => ((await app.inject({ method: 'GET', url: '/api/figures' })).json() as FigureList).figures.find((f) => f.id === id)!
+    try {
+      const before = await row()
+      expect((await app.inject({ method: 'GET', url: file })).body).toBe(SVG(1))
+      const { hash } = (await read(id)).json() as { hash: string }
+      expect((await put({ id, baseHash: hash, text: '\\draw (0,0) circle (3);\n' })).statusCode).toBe(200)
+      const after = await row()
+      // 노트는 mtime이 든 주소로 그림을 연다: 달라져야 브라우저가 새로 받는다
+      expect(after.mtime).not.toBe(before.mtime)
+      expect(resolveFigure([after], 'ring', 'sample-research')?.id).toBe(id)
+      expect(resolveFigure([after], 'ring.tikz.svg', 'sample-research')?.id).toBe(id)
+      expect((await app.inject({ method: 'GET', url: file })).body).toBe(SVG(3))
+      expect(fs.readFileSync(path.join(figs, 'ring.tikz.svg'), 'utf8')).toBe(SVG(3))
+    } finally { useTikzRunner(null) }
   })
   it('에이전트는 라이브러리에 새 그림을 더하지 못한다 (명세 92 C7)', async () => {
     const add = (headers: Record<string, string> = {}) => app.inject({ method: 'PUT', url: '/api/figures/upload?scope=sample-research&name=mine.tikz', headers: { 'content-type': 'application/octet-stream', ...headers }, payload: Buffer.from('\\draw (0,0) -- (1,0);') })

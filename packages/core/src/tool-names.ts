@@ -139,6 +139,7 @@ const ACTS: Names = {
   room_invite: ['방에 부르기', 'Invite to room'],
   room_remove: ['방에서 내보내기', 'Remove from room'],
   topic_propose: ['주제 제안하기', 'Propose topic'],
+  task_propose: ['작업 제안하기', 'Propose task'],
   verification_check: ['Lean 검사하기', 'Check Lean code'],
   verification_meaning: ['뜻 검토 적기', 'Record meaning check'],
   wake_later: ['나중에 깨우기', 'Wake later'],

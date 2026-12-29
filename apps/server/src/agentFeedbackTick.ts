@@ -16,7 +16,7 @@ import { refreshBranchFiles } from './branchFiles.js'
 import { feedbackAgainPrompt } from './agentPrompts.js'
 import { answerMockups, listAllFeedback, setFeedbackReview, writeFeedbackAnswer, type FeedbackListItem } from './feedback.js'
 import { MOCKUP_FILE, dropMockups, keepAfter } from './feedbackMockups.js'
-import { handOffPlan, keysOf } from './feedbackGroups.js'
+import { approvedAll, approvedFor, handOffPlan, keysOf, otherResultOf } from './feedbackGroups.js'
 import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
 import { claimSince, claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
@@ -25,7 +25,7 @@ import { currentPr, keepPr, resultNumber } from './feedbackResultPr.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
 import { noteError } from './appHistory.js'
-import { MergeStuck } from './mergeStuck.js'
+import { MergeStuck, stillWanted } from './mergeStuck.js'
 import { prLanded } from './protectedList.js'
 import { WorkbenchError } from './workbench.js'
 import { fixedByPr, prInAppOrThrow, resultsInApp } from './feedbackFixedBy.js'
@@ -142,10 +142,9 @@ export class FeedbackChats extends FeedbackWaitChats {
       const live = LIVE.has(c.state)
       // 옛 묶음 대화(11/19 ~ 12/2)는 모든 항목을 승인해야 승인으로 본다
       const es = keysOf(c).map((k) => items.get(k))
-      const approved = es.length > 0 && es.every((e) => !!e?.review && e.review.verdict === '승인' && (!e.status?.handled_at || e.review.at > e.status.handled_at))
+      const approved = approvedAll(es)
       const approvedAt = approved ? es.map((e) => e!.review!.at).sort().at(-1) : undefined
-      // 승인한 처리가 다른 PR만 결과로 적었으면(그 뒤에 연 PR 등) 이 PR의 승인이 아니다. 여러 항목 가운데 하나라도 이 PR을 적었으면 승인이다 (12/27 독립 검토)
-      const results = es.map((e) => e?.status?.commit), other = results.includes(`#${c.pr?.number}`) ? undefined : results.find(Boolean)
+      const other = otherResultOf(es, c.pr?.number)
       // passed = 검사가 통과했다 (지난 차례에 본 것도), ours = 보류 · 고위험 · 다른 결과 · 설정을 모두 지나 앱이 저절로 합치려는 PR
       let passed = c.ci === 'passed', ours = false, failed = false
       try {
@@ -196,7 +195,9 @@ export class FeedbackChats extends FeedbackWaitChats {
         this.riskMiss.delete(c.id)
         ours = true
         if (app.conflicted && (await app.conflicted(c.worktree, c.branch))) { this.conflictNote(c, ck.checks); continue }
-        const m = await app.merge(c.worktree, c.branch)
+        // 다시 합치기 앞마다 보류 · 합치기 설정 · 승인을 새로 읽는다 (12/28 독립 검토)
+        const still = () => stillWanted(this.held(c.id), this.deps.settings?.().merge, () => approvedFor(listAllFeedback(fb.dir), c))
+        const m = await app.merge(c.worktree, c.branch, { still })
         prLanded(c, m.sha)
         // 보관하며 압축한 대화면 먼저 푼다 (must): 빈 줄 목록에 적으면 다음에 풀 때 이 줄이 덮여 사라진다
         this.must(c.id).items.push({ kind: 'text', at: now(), text: t(`PR을 합쳤습니다(#${m.number}). 앱이 새 버전을 받아 쓰지 않는 틈에 다시 시작합니다.`, `Merged PR #${m.number}. The app picks up the new version and restarts when idle.`) })
