@@ -155,8 +155,15 @@ await caseOf('output-svg-drag-stays', async (page) => {
     const legend = frame.locator('button[data-kind="legend"]'), title = frame.getByRole('button', { name: 'Swaps by degree' })
     await legend.waitFor()
     assert.equal(await frame.getByRole('button', { name: '0.0' }).count(), 0, 'A tick label can be dragged')
+    // 틀 아래의 안내 줄이 나타나면 그림이 위로 밀리고, 놓은 뒤에는 단추를 다시 그린다. 자리가 멈춘 뒤에 읽는다
+    await tab(page).locator('.svg-pv .tikz-note').waitFor()
+    const settled = async (what) => {
+      let last = { x: NaN, y: NaN, width: 0, height: 0 }, same = 0
+      await eventually(async () => { const b = await what.boundingBox(); same = near(b, last) ? same + 1 : 0; if (b) last = b; return same >= 5 }, 'The part to drag does not stay in one place')
+      return last
+    }
     const drag = async (what, dx, dy) => {
-      const was = await what.boundingBox()
+      const was = await settled(what)
       await page.mouse.move(was.x + was.width / 2, was.y + was.height / 2)
       await page.mouse.down()
       await page.mouse.move(was.x + was.width / 2 + dx, was.y + was.height / 2 + dy, { steps: 5 })
