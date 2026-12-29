@@ -252,7 +252,7 @@ export async function upstreamText(root: string, file: string): Promise<string |
   try { return await gitRun(['-C', root, 'show', `@{upstream}:${file}`]) } catch { return null }
 }
 
-/** 커밋은 하되 GitHub에 올리지 않을 저장소인가 (라이브러리의 글을 「이 컴퓨터만」으로 정함, 명세 172). 앱마다 하나씩 더하고, 닫을 때 뺀다 */
+/** 커밋은 하되 GitHub에 올리지 않을 저장소인가 (라이브러리의 노트와 기록을 「이 컴퓨터만」으로 정함, 명세 172). 앱마다 하나씩 더하고, 닫을 때 뺀다 */
 const holds = new Set<(root: string) => boolean>()
 export function holdPushes(held: (root: string) => boolean): () => void { holds.add(held); return () => { holds.delete(held) } }
 const isHeld = (root: string): boolean => [...holds].some((held) => held(root))

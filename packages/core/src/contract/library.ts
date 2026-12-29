@@ -59,7 +59,7 @@ export const LibraryInfo = z.object({
 /** 이 컴퓨터에 연결된 클라우드 하나 (명세 172). id = 그 클라우드 폴더의 경로. account = 같은 서비스의 계정을 가르는 말 */
 export const CloudPlace = z.object({ id: z.string(), name: z.string(), account: z.string().optional() }).strict()
 /**
- * GET · PUT /library/places: 설정 › 라이브러리의 「보관하는 곳」 (명세 172).
+ * GET · PUT /library/places: 설정 › 라이브러리의 「저장 위치」 (명세 172).
  * text.at: here = 이 컴퓨터만, folder = 동기화 폴더가 맞춤(명세 91). canGithub = GitHub로 올릴 수 있다(저장소가 이어졌거나, 설치판에서 로그인함). signedIn = 앱에 GitHub로 로그인함.
  * files.at: 클라우드의 id · here(이 컴퓨터) · gone(적힌 폴더가 지금 없음: 클라우드 연결이 끊긴 때). folder = 새 PDF를 두는 폴더. onGithub = 이 컴퓨터에 둔 PDF도 계정 동기화가 GitHub에 올린다
  */

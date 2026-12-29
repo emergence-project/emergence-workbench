@@ -19,7 +19,7 @@ const SECTION_OF: Record<string, string> = {
 }
 export const isLibrarySection = (part: string): boolean => Object.hasOwn(SECTION_OF, part)
 
-/** 설정 › 라이브러리: 글과 큰 파일을 둘 곳을 고르고(LibraryPlaces, 명세 172), 폴더와 Git, 무엇이 얼마나 있는지 본다 */
+/** 설정 › 라이브러리: 저장 위치를 고르고(LibraryPlaces, 명세 172), 폴더와 Git, 무엇이 얼마나 있는지 본다 */
 export function LibrarySettings({ onSaved, section }: { onSaved(message: string): void; section?: string }) {
   const [info, setInfo] = useState<LibraryInfo | null>(null)
   const [repo, setRepo] = useState<RepoInfo | null>(null)
@@ -58,8 +58,9 @@ export function LibrarySettings({ onSaved, section }: { onSaved(message: string)
       {errors.map((error) => <Banner key={error} danger>{error}</Banner>)}
       <LibraryPlaces onSaved={onSaved} onChanged={() => void reloadRepo()} />
       {/* 줄 카드 (11/29 결정 안 A: 설정의 절은 모두 「이름 + 한 줄 설명 + 값」) */}
-      <section id="library-text" data-ui="라이브러리의 글">
-        <SecHead><h2>{t('글', 'Text')}</h2></SecHead>
+      <section id="library-text" data-ui="라이브러리 폴더">
+        <SecHead><h2>{t('라이브러리 폴더', 'Library folder')}</h2></SecHead>
+        <p className="set-desc">{t('노트와 기록이 들어 있는 이 컴퓨터의 폴더입니다.', 'The folder on this computer that holds the notes and records.')}</p>
         <div className="set-rows">
           <LibraryPathRow onSaved={onSaved} onChanged={() => setEpoch((n) => n + 1)} />
           {info?.path && <LibraryGitRow loaded={loaded} repo={repo} gitMissing={gitMissing} stopped={stopped} onStarted={(message) => { onSaved(message); void reloadRepo() }}

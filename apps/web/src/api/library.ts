@@ -9,7 +9,7 @@ export type { LibraryKind, LibraryNote, LibraryUse, LibraryInfo, LibraryPreamble
 
 export const libraryCalls = {
   library: () => req('/api/library').then((r) => json<LibraryInfo>(r)),
-  /** 글과 큰 파일을 둘 곳 (명세 172) */
+  /** 저장 위치 (명세 172) */
   libraryPlaces: () => req('/api/library/places').then((r) => json<LibraryPlaces>(r)),
   setLibraryPlaces: (body: SetLibraryPlacesBody) => req('/api/library/places', send('PUT', body)).then((r) => json<LibraryPlaces>(r)),
   readLibraryNote: (kind: LibraryKind, id: string) => req(`/api/library/notes/${kind}/${enc(id)}`).then((r) => json<LibraryNoteText>(r)),

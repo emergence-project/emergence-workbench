@@ -166,7 +166,7 @@ export abstract class RegistrySettings {
 
   /** 라이브러리를 맞추는 방식 (config.yaml `librarySync:`, 명세 91). 이 컴퓨터만의 값이다 */
   get librarySync(): 'github' | 'folder' | 'off' { return this.config.librarySync ?? 'github' }
-  /** 설정 › 라이브러리의 「글」 (명세 172): off = 이 컴퓨터만. 동기화 폴더(folder)로는 여기서 바꾸지 않는다 */
+  /** 설정 › 라이브러리의 「노트와 기록」 (명세 172): off = 이 컴퓨터만. 동기화 폴더(folder)로는 여기서 바꾸지 않는다 */
   setLibrarySync(v: 'github' | 'off'): void {
     if (v === 'off') this.config.librarySync = v
     else delete this.config.librarySync

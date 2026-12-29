@@ -14,7 +14,7 @@ export function folderLabel(path: string, clouds: readonly CloudPlace[]): string
   return c ? `${c.name}${path.slice(c.id.length)}` : path
 }
 
-/** 설정 › 라이브러리 › 큰 파일 › 설정 (명세 172): 새 PDF를 두는 폴더(첫째)와 함께 찾는 폴더. 경로를 적는 칸은 연필이나 「폴더 추가」를 눌렀을 때만 보인다 */
+/** 설정 › 라이브러리 › 논문 PDF › 폴더 설정 (명세 172): 새 PDF를 저장하는 폴더(첫째)와 PDF를 더 찾는 폴더. 경로를 적는 칸은 연필이나 「폴더 추가」를 눌렀을 때만 보인다 */
 export function PdfFolderSettings({ clouds, onSaved }: { clouds: readonly CloudPlace[]; onSaved(m: string): void }) {
   const [folders, setFolders] = useState<PaperFolder[] | null>(null)
   const [others, setOthers] = useState<{ path: string }[]>([])
@@ -37,12 +37,12 @@ export function PdfFolderSettings({ clouds, onSaved }: { clouds: readonly CloudP
   return (
     <div className="pl-folders">
       <div className="set-rows">
-        <SetRow ui="PDF를 두는 폴더" name={t('PDF를 두는 폴더', 'Folder for new PDFs')} desc={first ? where(first) : t('없음', 'None')}
-          note={edit === 'first' && <PathField init={first?.path ?? ''} busy={busy} action={t('저장', 'Save')} onSave={(p) => void save([p, ...paths.filter((x) => x !== p)], t('PDF를 두는 폴더를 바꿨습니다. 앞의 폴더에서도 계속 찾습니다', 'Changed the folder for new PDFs. The previous one is still searched'))} />}>
-          <IconButton data-tip={t('수정', 'Edit')} aria-label={t('PDF를 두는 폴더 수정', 'Edit the folder for new PDFs')} onClick={() => setEdit(edit === 'first' ? null : 'first')}>{Icon.pencil}</IconButton>
+        <SetRow ui="새 PDF를 저장하는 폴더" name={t('새 PDF를 저장하는 폴더', 'New PDFs are saved in')} desc={first ? where(first) : t('없음', 'None')}
+          note={edit === 'first' && <PathField init={first?.path ?? ''} busy={busy} action={t('저장', 'Save')} onSave={(p) => void save([p, ...paths.filter((x) => x !== p)], t('새 PDF를 저장하는 폴더를 바꿨습니다. 앞의 폴더에서도 계속 찾습니다', 'Changed the folder where new PDFs are saved. The previous one is still searched'))} />}>
+          <IconButton data-tip={t('수정', 'Edit')} aria-label={t('새 PDF를 저장하는 폴더 수정', 'Edit the folder where new PDFs are saved')} onClick={() => setEdit(edit === 'first' ? null : 'first')}>{Icon.pencil}</IconButton>
         </SetRow>
         {rest.map((f) => (
-          <SetRow key={f.path} ui="함께 찾는 폴더" item={f.path} name={t('함께 찾는 폴더', 'Also searched')} desc={where(f)}>
+          <SetRow key={f.path} ui="PDF를 더 찾는 폴더" item={f.path} name={t('PDF를 더 찾는 폴더', 'Also looks in')} desc={where(f)}>
             <IconButton aria-label={t('제거', 'Remove')} data-tip={t('목록에서 제거', 'Remove from the list')} disabled={busy} onClick={() => void save(paths.filter((x) => x !== f.path), t('PDF 폴더를 뺐습니다 (폴더와 PDF는 그대로 있습니다)', 'Removed the PDF folder (the folder and its PDFs stay as they are)'))}>{Icon.x}</IconButton>
           </SetRow>
         ))}

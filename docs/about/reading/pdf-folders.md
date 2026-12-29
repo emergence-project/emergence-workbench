@@ -21,7 +21,7 @@ code:
   - apps/server/src/paperPeek.ts
 ---
 <!-- ko -->
-- 앱은 PDF를 PDF 폴더에 보관합니다. 사용자는 설정 › 라이브러리의 「큰 파일」에서 이 컴퓨터에 연결된 클라우드(iCloud Drive, Google Drive, Dropbox, OneDrive 등)나 이 컴퓨터를 고릅니다(명세 172). 폴더의 경로는 적지 않아도 됩니다. 새 PDF는 고른 곳의 폴더에 놓이고, 앞의 폴더에 있는 PDF는 그 자리에서 열립니다. 사용자가 폴더를 고르지 않으면 앱은 라이브러리의 `pdfs` 폴더를 씁니다.
+- 앱은 PDF를 PDF 폴더에 보관합니다. 사용자는 설정 › 라이브러리의 「논문 PDF」에서 이 컴퓨터에 연결된 클라우드(iCloud Drive, Google Drive, Dropbox, OneDrive 등)나 이 컴퓨터를 고릅니다(명세 172). 폴더의 경로는 적지 않아도 됩니다. 새 PDF는 고른 곳의 폴더에 놓이고, 앞의 폴더에 있는 PDF는 그 자리에서 열립니다. 사용자가 폴더를 고르지 않으면 앱은 라이브러리의 `pdfs` 폴더를 씁니다.
 - PDF가 클라우드에만 있으면 앱이 PDF를 먼저 받습니다. 앱이 PDF를 받지 못하면 그 까닭과 「다시 시도」 버튼을 보입니다.
 - macOS가 앱 서버의 클라우드 받기를 막으면 앱은 macOS의 `osascript`로 PDF를 받습니다.
 ### 목적
@@ -46,7 +46,7 @@ code:
   - 출처: #407
 
 <!-- en -->
-- The app keeps PDFs in PDF folders. The user picks a cloud connected to this computer (iCloud Drive, Google Drive, Dropbox, OneDrive and so on) or this computer under Large files in Settings › Library (spec 172), without writing a path. New PDFs go to a folder in the chosen place, and PDFs in the earlier folders open where they are. If the user chooses no folder, the app uses the `pdfs` folder in the library.
+- The app keeps PDFs in PDF folders. The user picks a cloud connected to this computer (iCloud Drive, Google Drive, Dropbox, OneDrive and so on) or this computer under Paper PDFs in Settings › Library (spec 172), without writing a path. New PDFs go to a folder in the chosen place, and PDFs in the earlier folders open where they are. If the user chooses no folder, the app uses the `pdfs` folder in the library.
 - If a PDF is only in the cloud, the app downloads it first. If the download fails, the app shows the reason and a "Try again" button.
 - If macOS blocks a cloud download by the app server, the app downloads the PDF with `osascript`, which is part of macOS.
 ### Purpose

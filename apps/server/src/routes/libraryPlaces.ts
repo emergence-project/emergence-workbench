@@ -1,4 +1,4 @@
-// 설정 › 라이브러리의 「보관하는 곳」 (명세 172): 글은 GitHub나 이 컴퓨터, 큰 파일은 이 컴퓨터에 연결된 클라우드(cloudPlaces.ts)나 이 컴퓨터
+// 설정 › 라이브러리의 「저장 위치」 (명세 172): 노트와 기록은 GitHub나 이 컴퓨터, 논문 PDF는 이 컴퓨터에 연결된 클라우드(cloudPlaces.ts)나 이 컴퓨터
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/library'
 import fs from 'node:fs'
@@ -41,7 +41,7 @@ export function registerLibraryPlaces(app: FastifyInstance, ctx: RouteContext): 
     }
   }
 
-  /** 큰 파일을 둘 폴더를 목록의 맨 앞에 둔다. 있던 폴더는 지우지 않고 뒤에 남겨 계속 찾는다 */
+  /** 새 PDF를 저장할 폴더를 목록의 맨 앞에 둔다. 있던 폴더는 지우지 않고 뒤에 남겨 계속 찾는다 */
   const putFirst = (dir: string) => {
     const before = registry.pdfFoldersSetByUser ? registry.pdfFoldersSet : registry.pdfFolders
     registry.setPdfFolders([dir, ...before.filter((f) => f !== dir)])

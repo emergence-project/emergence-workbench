@@ -87,7 +87,7 @@
 /* 정보 칸 맨 위의 초록과 「본문 보기」. 줄 높이는 접기(.clamp)가 세는 1.55와 같게 */
 .pl-abs-text { display: grid; gap: var(--sp-1); font-size: var(--fs-sm); line-height: 1.55; overflow-wrap: anywhere; }
 
-/* 설정 › 라이브러리 › 큰 파일 설정 (PdfFolderSettings.tsx) */
+/* 설정 › 라이브러리 › 논문 PDF 폴더 (PdfFolderSettings.tsx) */
 .pl-folders { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-3); }
 .pl-folders .set-rows { align-self: stretch; }
 .pl-folder-add { display: flex; align-self: stretch; gap: var(--sp-2); margin-top: var(--sp-2); }

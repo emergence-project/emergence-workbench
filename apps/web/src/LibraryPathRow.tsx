@@ -23,7 +23,7 @@ export function LibraryPathRow({ onSaved, onChanged }: { onSaved(message: string
   }
   const failed = (e: Error) => onSaved(e.message)
   return <>
-    <SetRow ui="라이브러리 경로" name={t('폴더', 'Folder')}
+    <SetRow ui="라이브러리 경로" name={t('경로', 'Path')}
       desc={!lib ? setup.error?.message ?? t('라이브러리를 읽는 중…', 'Reading the library…')
         : lib.path ? <div className="library-path-row mono" aria-label={t('라이브러리 경로', 'Library path')} title={lib.path}>{lib.path}</div>
           : lib.suggest ? <>{t('다른 컴퓨터가 쓰는 라이브러리를 이 컴퓨터에서 찾았습니다: ', 'Found the library your other computer uses on this computer: ')}<code>{lib.suggest}</code>.</>

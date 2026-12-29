@@ -4,7 +4,7 @@ import path from 'node:path'
 import { chromium, request } from 'playwright-core'
 import { caseBrowser } from './boxed.mjs'
 
-// 설정 › 라이브러리의 「보관하는 곳」 (명세 172): 연결된 클라우드만 목록에 나오고, 고르면 새 PDF의 폴더가 바뀌고,
+// 설정 › 라이브러리의 「저장 위치」 (명세 172): 연결된 클라우드만 목록에 나오고, 고르면 새 PDF의 폴더가 바뀌고,
 // 새로 연결한 클라우드는 앱을 다시 켜지 않아도 나오고, 연결이 끊기면 알리고, 넓은 화면과 폰에서 넘치지 않는지.
 // 떠 있는 예제 서버에 대고: node scripts/shots/library-places.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/library-places.mjs <loopback-sandbox-url> [output-directory]')
@@ -38,18 +38,18 @@ async function caseOf(name, run, options = {}) {
   finally { await reset().catch(() => {}); await context.close().catch(() => {}) }
 }
 const ui = (page, name) => page.locator(`[data-ui="${name}"]`)
-const menu = async (page) => { await ui(page, '큰 파일을 둘 곳 고르기').click(); return ui(page, '큰 파일을 둘 곳 목록') }
+const menu = async (page) => { await ui(page, '논문 PDF 저장 위치 고르기').click(); return ui(page, '논문 PDF 저장 위치 목록') }
 
 await caseOf('library-places-pick', async (page) => {
   const list = await menu(page)
   assert.deepEqual(await list.getByRole('menuitemradio').allInnerTexts().then((x) => x.map((s) => s.replace(/\s+/g, ' ').trim())), ['iCloud Drive', 'Google Drive lab@example.com', 'Google Drive me@example.com', '이 컴퓨터'])
   await list.getByRole('menuitemradio', { name: /lab@example\.com/ }).click()
-  await ui(page, '큰 파일을 둘 곳 고르기').filter({ hasText: 'lab@example.com' }).waitFor()
+  await ui(page, '논문 PDF 저장 위치 고르기').filter({ hasText: 'lab@example.com' }).waitFor()
   const now = await places()
   assert.equal(now.files.at, drive.id)
   assert((await fs.stat(now.files.folder)).isDirectory())
   // 글은 GitHub가 없는 예제라 「GitHub 연결…」이 계정으로 간다
-  await ui(page, '글을 둘 곳 고르기').click()
+  await ui(page, '노트와 기록 저장 위치 고르기').click()
   await ui(page, 'GitHub 연결').click()
   await page.waitForURL(/#\/account/)
 })
@@ -78,20 +78,20 @@ await caseOf('library-places-gone', async (page) => {
     assert((await api.put('/api/library/places', { data: { files: box } })).ok())
     await fs.rm(box, { recursive: true })
     await page.reload()
-    await ui(page, '큰 파일을 둘 곳 고르기').filter({ hasText: '연결 끊김' }).waitFor()
-    await ui(page, '큰 파일을 둘 곳').getByText('지금 열 수 없습니다').waitFor()
+    await ui(page, '논문 PDF 저장 위치 고르기').filter({ hasText: '연결 끊김' }).waitFor()
+    await ui(page, '논문 PDF 저장 위치').getByText('지금 열 수 없습니다').waitFor()
   } finally { await fs.rm(box, { recursive: true, force: true }) }
 })
 
 await caseOf('library-places-folders', async (page) => {
-  await (await menu(page)).locator('[data-ui="큰 파일 설정"]').click()
-  const box = ui(page, '큰 파일 설정 창')
-  await ui(page, 'PDF를 두는 폴더').waitFor()
+  await (await menu(page)).locator('[data-ui="논문 PDF 폴더"]').click()
+  const box = ui(page, '논문 PDF 폴더 창')
+  await ui(page, '새 PDF를 저장하는 폴더').waitFor()
   assert.equal(await box.locator('input').count(), 0, '경로 칸은 누르기 전에는 보이지 않는다')
   await ui(page, '폴더 추가').click()
   await box.locator('input').fill(path.join(drive.id, 'My Drive'))
   await box.getByRole('button', { name: '추가', exact: true }).click()
-  const also = box.locator('[data-ui="함께 찾는 폴더"]')
+  const also = box.locator('[data-ui="PDF를 더 찾는 폴더"]')
   await also.getByText('Google Drive/My Drive').waitFor()
   await also.getByRole('button', { name: '제거' }).click()
   await also.waitFor({ state: 'detached' })
@@ -101,7 +101,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile:
 for (const size of ['wide', 'phone']) for (const colorScheme of ['light', 'dark']) await caseOf('library-places-fit', async (page) => {
   assert((await api.put('/api/library/places', { data: { files: drive.id } })).ok())
   await page.reload()
-  await ui(page, '큰 파일을 둘 곳 고르기').filter({ hasText: 'lab@example.com' }).waitFor()
+  await ui(page, '논문 PDF 저장 위치 고르기').filter({ hasText: 'lab@example.com' }).waitFor()
   await ui(page, '그림 수').waitFor()
   const shot = (name) => page.screenshot({ path: path.join(out, `${size}-${colorScheme}-${name}.png`) })
   /** 줄 · 창 · 메뉴가 화면 밖으로 나가거나, 단추의 글이 잘리지 않는다 */
@@ -113,7 +113,7 @@ for (const size of ['wide', 'phone']) for (const colorScheme of ['light', 'dark'
   const list = await menu(page); await fits('menu', list); await shot('menu')
   await list.locator('[data-ui="클라우드 추가"]').click(); await fits('add', ui(page, '클라우드 추가 창')); await shot('add')
   await page.keyboard.press('Escape')
-  await (await menu(page)).locator('[data-ui="큰 파일 설정"]').click(); await ui(page, 'PDF를 두는 폴더').waitFor(); await fits('set', ui(page, '큰 파일 설정 창')); await shot('set')
+  await (await menu(page)).locator('[data-ui="논문 PDF 폴더"]').click(); await ui(page, '새 PDF를 저장하는 폴더').waitFor(); await fits('set', ui(page, '논문 PDF 폴더 창')); await shot('set')
 }, { ...(size === 'phone' ? PHONE : {}), colorScheme, deviceScaleFactor: 2 })
 
 await browser.close(); await api.dispose()
