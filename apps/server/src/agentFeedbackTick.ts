@@ -384,8 +384,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       // 처리의 문지기를 판정을 적기 전에 본다 (12/1): 판정을 적은 뒤의 항목으로 본다. 전에는 판정만 적히고 처리는 막혀 반쪽이 남았다
       const held = unconfirmedAnswerError(b.verdict ? withVerdict(e, b.verdict, b.verdictNote, new Date()) : e, b, Date.now())
       if (held) throw new WorkbenchError(400, held)
-      // 기록에 없는 제 PR이 그 답의 승인으로 합쳐지지 않게 (12/26 독립 검토). GitHub을 기다리는 사이에 연 PR도 본다
-      if (b.pr && c.pr && !c.merged && b.pr !== c.pr.number && c.pr.number !== closed) throw ownPrOpen(c.pr.number)
+      if (b.pr && c.pr && !c.merged && b.pr !== c.pr.number && c.pr.number !== closed) throw ownPrOpen(c.pr.number) // 까닭은 ownPrOpen에
       return e
     }
     check()

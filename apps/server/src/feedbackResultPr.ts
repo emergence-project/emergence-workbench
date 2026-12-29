@@ -31,7 +31,7 @@ export async function closedOwn(d: Pick<FixedByDeps, 'prOnGithub'>, c: PrState, 
   return typeof v === 'object' && v.state === 'CLOSED' ? own : undefined
 }
 
-/** 제 PR(own)이 아직 합쳐질 수 있어 다른 PR을 결과로 적지 않는다는 거절 */
+/** 제 PR(own)이 아직 합쳐질 수 있어 다른 PR을 결과로 적지 않는다는 거절: 기록에 없는 제 PR이 그 답의 승인으로 합쳐지지 않게 (12/26 독립 검토). GitHub을 기다리는 사이에 연 PR도 본다 */
 export const ownPrOpen = (own: number): WorkbenchError => new WorkbenchError(409, t(
   `이 대화의 PR #${own}이 합쳐지거나 닫힌 것을 확인하지 못해 다른 PR을 결과로 적지 않습니다`,
   `This conversation's own PR #${own} is not known to be merged or closed, so another PR is not recorded`))
