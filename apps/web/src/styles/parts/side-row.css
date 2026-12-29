@@ -18,14 +18,13 @@
 .nav :is(.meta, .n), .tree-head .n, .side-grp > summary .n { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .nav .num { flex: none; min-width: 1.4em; color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .nav > .mark-ico { flex: none; margin-left: auto; color: var(--text-3); }
-/* 줄 앞의 선 그림 */
-.nav > .q-ico { flex: none; display: inline-grid; place-items: center; width: var(--side-ico); color: var(--text-2); }
-.nav > .q-ico svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* 줄 앞의 선 그림. 그려진 크기가 표지(--side-ico)와 같아 보이게 28px로 그린다: 24칸짜리 그림은 둘레에 2~4칸이 비어 있다 (12/29 사용자 결정) */
+.nav > .q-ico { flex: none; display: inline-grid; place-items: center; width: var(--side-ico); height: var(--side-ico); color: var(--text-2); }
+.nav > .q-ico svg { width: 28px; height: 28px; margin: -2px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 /* 줄 앞의 표지(프로젝트 머리글자 · 앱 아이콘)도 선 그림과 같은 칸을 쓴다 */
 .nav :is(.ac-line-mark, .place-mark) { width: var(--side-ico); height: var(--side-ico); }
-.nav .ac-outputs-mark svg { width: 20px; height: 20px; stroke-width: 1.7; }
+.nav .ac-outputs-mark svg, .nav .place-mark.ico svg { width: 28px; height: 28px; margin: -2px; flex: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .nav .place-mark.boxed svg { width: 16px; height: 16px; }
-.nav .place-mark.ico svg { width: 20px; height: 20px; }
 /* 펼치는 꺾쇠: 줄의 오른쪽 끝. 주제 나무와 접는 묶음은 이름 앞 */
 .tree-chev { flex: none; display: grid; place-items: center; color: var(--text-3); border-radius: var(--r-xs); }
 .tree-chev span, .side-grp > summary .chev { display: inline-block; transition: transform .12s; }
