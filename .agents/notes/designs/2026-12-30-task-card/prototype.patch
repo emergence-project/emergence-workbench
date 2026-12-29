@@ -1,0 +1,135 @@
+diff --git a/apps/web/src/TaskDoc.tsx b/apps/web/src/TaskDoc.tsx
+index 338bccba..3fd31e02 100644
+--- a/apps/web/src/TaskDoc.tsx
++++ b/apps/web/src/TaskDoc.tsx
+@@ -330,8 +330,6 @@ function PlanSection({ rid, plan, v2, zone, canWrite, changed, reported, canStar
+ /** 목표와 완료 조건은 보이고 계획은 접는다 (명세 156). 승인 전이면 접힌 줄이 그렇다고 말한다 */
+ function PlanText({ text, pending }: { text: string; pending: boolean }) {
+   const { ask, plan } = splitPlan(text)
+-  const cut = ask.search(/^#{1,6}\s+(?:완료 조건|끝낼 조건)/m)
+-  if (!pending && cut > 0) return <details className="td-plan" data-ui="계획"><summary className="muted">{tr('목표 · 완료 조건 · 계획', 'Goal · done condition · plan')}</summary><ObsidianMarkdown text={`${ask}\n\n${plan ?? ''}`} /></details>
+   return <>
+     {ask && <ObsidianMarkdown text={ask} />}
+     {!!plan && <details className="td-plan" data-ui="계획"><summary className="muted">{tr('계획', 'Plan')}{pending && ` · ${tr('승인 전', 'not approved')}`}</summary><ObsidianMarkdown text={plan} /></details>}
+diff --git a/apps/web/src/TaskGroupCard.tsx b/apps/web/src/TaskGroupCard.tsx
+index dc9cd6c8..acfa43c0 100644
+--- a/apps/web/src/TaskGroupCard.tsx
++++ b/apps/web/src/TaskGroupCard.tsx
+@@ -4,7 +4,7 @@ import { notesApi, type OutputRow, type Task, type TopicColor } from './api'
+ import { t } from './i18n'
+ import { Card } from './parts/Card'
+ import { useOutputs } from './outputsView'
+-import { CardDescription } from './parts/cardParts'
++import { CardDescription, TagLine } from './parts/cardParts'
+ import { projectColor } from './format'
+ import { qk } from './queries'
+ import { readingOf } from './TaskNotes'
+@@ -35,8 +35,8 @@ export function TaskGroupCard({ rid, task: tk, color, meta, onOpen }: { rid: str
+     top={<b className="kcard-title tg-title" title={tk.title}>{sc.title}</b>}
+     bottom={meta}>
+     <CardDescription text={sc.line || goalOf(tk)} lines={2} />
+-    {sc.scope.length > 0 && <div className="tg-chips">{scopeTags(sc).map((x) => <span key={x.key} className={x.cls}>{x.label}</span>)}</div>}
++    {sc.scope.length > 0 && <TagLine tags={scopeTags({ ...sc, not: [] })} />}
+   </Card>
+ }
+ 
+-export const scopeTags = (sc: TaskScope) => [...sc.scope.map((x) => ({ key: x, label: x, cls: 'tag' })), ...(sc.not ?? []).map((x) => ({ key: `-${x}`, label: t(`제외 ${x}`, `Not ${x}`), cls: 'tag line dim' }))]
++export const scopeTags = (sc: TaskScope) => [...sc.scope.map((x) => ({ key: x, label: x, cls: 'tag label' })), ...(sc.not ?? []).map((x) => ({ key: `-${x}`, label: t(`제외 ${x}`, `Not ${x}`), cls: 'tag label line' }))]
+diff --git a/apps/web/src/TaskListPage.tsx b/apps/web/src/TaskListPage.tsx
+index d1cc4110..27af1b81 100644
+--- a/apps/web/src/TaskListPage.tsx
++++ b/apps/web/src/TaskListPage.tsx
+@@ -136,7 +136,7 @@ export function TaskListView({ rid, tasks, topics, chats, loaded, head, onAdd, f
+     return liveChat(chat) ? 'working' : chat?.state === 'error' ? 'error' : null
+   }
+   const add = (card: boolean) => <AddRow card={card} ui="작업 추가" label={t('작업 추가', 'Add task')} title={t('제목 · 작업 내용 · 완료 조건을 적어 작업 파일을 만듭니다', 'Write a title, the work and its done condition to create a task file')} onClick={onAdd} />
+-  const cards = (list: TaskListRow[], withAdd = false) => (withAdd || list.length > 0) && <CardGrid min="220px" className="task-list-cards tg-cards">
++  const cards = (list: TaskListRow[], withAdd = false) => (withAdd || list.length > 0) && <CardGrid min="184px" className="task-list-cards tg-cards">
+     {withAdd && add(true)}
+     {list.map((r) => <TaskDocCard key={r.task.id} rid={rid} color={topics.find((x) => x.id === r.task.topic)?.preview?.color} row={r} mark={markOf(r)} onOpen={() => openTask(r)} />)}
+   </CardGrid>
+diff --git a/apps/web/src/TaskNotes.tsx b/apps/web/src/TaskNotes.tsx
+index dcde6374..0c9aa443 100644
+--- a/apps/web/src/TaskNotes.tsx
++++ b/apps/web/src/TaskNotes.tsx
+@@ -7,6 +7,7 @@ import { t } from './i18n'
+ import { historyKey, setNoteHistory, useCommits } from './NoteHistory'
+ import { noteKindLabel } from './noteKinds'
+ import { cardDay } from './parts/cardParts'
++import { MoreMenu } from './parts/MoreMenu'
+ import { TextButton } from './parts/Button'
+ import { SecHead } from './parts/PageHead'
+ import { Tag } from './parts/Tag'
+@@ -60,7 +61,7 @@ export function TaskReading({ rid, task }: { rid: string; task: string }) {
+       <SecHead ui="절 머리"><h2>{t('보고 노트와 작업물', 'Reports and outputs')}</h2><span className="count">{reports.length + outputs.length}</span>
+         {free.length > 1 && <TextButton muted type="button" className="td-end" data-ui="여럿 골라 정본으로 옮기기" data-tip={t('여러 노트를 골라 한 번에 옮깁니다', 'Pick several notes and move them at once')} onClick={() => setCanon({ notes: rows, many: true })}>{t('골라서 정본으로 옮기기…', 'Pick notes for the canon…')}</TextButton>}</SecHead>
+       {reports.length + outputs.length > 0 ? <CardGrid min="var(--doc-card-min)" className="tg-reports">
+-        {reports.map((n) => <DocCard key={n.file} ui="보고 카드" item={n.title} title={n.title} titleTip={n.title} onOpen={() => go({ page: 'part', rid, file: n.file })}
++        {reports.map((n) => <DocCard key={n.file} ui="보고 카드" item={n.title} title={n.title} titleTip={n.title} aside={canMoveToCanon(n) && <span onClick={(e) => e.stopPropagation()}><MoreMenu small ui="보고 메뉴" tip={CANON_MOVE()} items={[{ label: CANON_MOVE(), onClick: () => setCanon({ notes: [n], many: false }) }]} /></span>} onOpen={() => go({ page: 'part', rid, file: n.file })}
+           preview={{ key: `note:${rid}:${n.file}:${n.mtime}`, load: () => readTextHead(researchApi(rid).repoFileRawUrl(n.file)), format: n.format }}
+           meta={<><span>{t('보고', 'Report')}</span><span className="kcard-when">{n.review === 'ok' && <ReviewIcon review="ok" />} {cardDay(new Date(n.mtime).toLocaleDateString('sv'))}</span></>} />)}
+         {outputs.map((o) => <OutputCard key={o.id} rid={rid} o={o} on={false} who={false} onPress={() => go({ page: 'outputs', rid })} />)}
+diff --git a/apps/web/src/styles/task-doc.css b/apps/web/src/styles/task-doc.css
+index d92e91cf..79e61c58 100644
+--- a/apps/web/src/styles/task-doc.css
++++ b/apps/web/src/styles/task-doc.css
+@@ -97,6 +97,7 @@
+ .tg-reports .kcard-top > .doc-card-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
+ .task-list-cards .tg-card.kcard > .kcard-bot > .kcard-fill { flex: 1 1 auto; }
+ .tg-reports > .kcard.ocard { aspect-ratio: auto; min-height: 184px; }
++.tg-card .tg-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
+ .tg-has { color: var(--text-2); font-size: var(--fs-xs); }
+ .tg-line { margin: 0; font-size: var(--fs-md); color: var(--text-2); }
+ .tg-scope > .tag { margin: 0; }
+diff --git a/apps/web/src/taskScopeMock.ts b/apps/web/src/taskScopeMock.ts
+index 39d78526..1e8d233e 100644
+--- a/apps/web/src/taskScopeMock.ts
++++ b/apps/web/src/taskScopeMock.ts
+@@ -1,6 +1,7 @@
+ /** 시안에만 쓰는 값: 옛 제목 → 짧은 제목 · 한 줄 설명 · 범위 칩 · 제외 칩 */
+ export interface TaskScope { title: string; line: string; scope: string[]; not?: string[] }
+ const M: Record<string, TaskScope> = {
++  '아주 긴 제목의 예: 꼭짓점 수와 최대 차수를 함께 바꾸어 가며 세 가지 칠하기 방법이 실패하는 비율을 비교하고 원인을 나누기': { title: '아주 긴 제목의 예: 꼭짓점 수와 최대 차수를 함께 바꾸어 가며 세 가지 칠하기 방법이 실패하는 비율을 비교하고 원인을 나누기', line: '꼭짓점 수와 최대 차수를 함께 바꿀 때 세 가지 칠하기 방법은 각각 어디에서 처음 실패하고 그 까닭은 서로 같은가 다른가', scope: ['평면 그래프', '꼭짓점 40개까지', '최대 차수 9', '탐욕 · 사슬 · 무작위 칠하기', '무작위 표본 5,000개', '실패 원인', '계산 시간', '문헌 비교'], not: ['비연결', '곡면 위의 그래프'] },
+   '작은 그래프의 다섯 색': { title: '작은 그래프의 다섯 색', line: '다섯 색으로 칠할 수 없는 작은 평면 그래프가 있는가', scope: ['평면 그래프', '꼭짓점 12개까지', '전수 계산'], not: ['비연결'] },
+   '목록 색칠의 하한': { title: '목록 색칠의 하한', line: '모든 평면 그래프를 칠하려면 목록이 얼마나 커야 하는가', scope: ['평면 그래프', '반례', '문헌'] },
+   'Kempe 바꾸기 횟수 수치 확인': { title: 'Kempe 바꾸기 횟수', line: '증명한 한계가 실제 횟수보다 얼마나 큰가', scope: ['무작위 그래프', '꼭짓점 12개까지'] },
+diff --git a/scripts/shots/screens.mjs b/scripts/shots/screens.mjs
+index b0dfbd80..d96c8503 100644
+--- a/scripts/shots/screens.mjs
++++ b/scripts/shots/screens.mjs
+@@ -956,6 +956,7 @@ export const DEFAULT_SCREENS = [
+   ['task-doc-light', '#/r/{rid}/k/{doc:light}', '완료 조건 정하기'],
+   ['task-doc-set-end', '#/r/{rid}/k/{doc:light}', '작업 글 편집', '완료 조건 정하기'],
+   ['mock-task', '#/r/{rid}/k/{doc:judge}', '읽을 글'],
++  ['mock-long', '#/r/{rid}/k/{doc:long}', '읽을 글'],
+   ['mock-tasks', '#/r/{rid}/tasks', '작업 카드'],
+   ['mock-task-full', '#/r/{rid}/k/{doc:judge}', '읽을 글', '[data-ui="보고에 쓴 노트"] > summary'],
+   ['task-doc-reports', '#/r/{rid}/k/{doc:judge}', '읽을 글', '[data-ui="보고에 쓴 노트"] > summary'],
+diff --git a/scripts/shots/shots.mjs b/scripts/shots/shots.mjs
+index 842a7a02..14119af7 100644
+--- a/scripts/shots/shots.mjs
++++ b/scripts/shots/shots.mjs
+@@ -1624,6 +1624,8 @@ try {
+     }
+     if (name === 'subjects-papers-cards-phone' && await page.evaluate(() => [...document.querySelectorAll('.pl-cards, .pl-cards *')].some((el) => el.getBoundingClientRect().right > window.innerWidth + 1))) problems.push(`${name}: 카드나 칩이 옆으로 넘친다`)
+     for (const at of await bareIcons(page)) problems.push(`${name}: 아이콘이 선 없이 검게 채워짐 (${at}의 svg에 fill · stroke가 없음)`)
++    fs.writeFileSync(path.join(out, `${name}.html`), await page.evaluate(() => document.querySelector('[data-ui="작업 목록"], .ws-doc')?.outerHTML ?? ''))
++    if (name.startsWith('mock-')) { await page.setViewportSize({ width: options.viewport.width, height: 1500 }); await page.waitForTimeout(800) }
+     await page.screenshot({ path: path.join(out, `${name}.png`) })
+     // 칸보다 긴 내용 (12/6 사용자 결정 「더 보기로 통일」): 접힌 위젯은 내리지 않고, 잘린 것이 있으면 머리줄에 「더 보기」가 있다.
+     // 찍은 뒤에 본다(펴면 화면이 내려가 그림이 바뀐다). 첫 「더 보기」를 눌러 펴면 그 위젯만 칸 안에서 내리고(끝에서 페이지로 넘기지 않음) 머리줄은 내리는 상자 밖이다. 다시 눌러 접는다
+diff --git a/scripts/shots/task-docs.mjs b/scripts/shots/task-docs.mjs
+index db9b8e47..14356aad 100644
+--- a/scripts/shots/task-docs.mjs
++++ b/scripts/shots/task-docs.mjs
+@@ -194,6 +194,9 @@ export async function seedTaskDocs(base, rid, repo) {
+   await noteFor(held, '삼각분할에서 평균 차수가 가장 크다', 'summary', '## 왜 했나\n\n가장 큰 값이 어디에서 나오는지 보았다.\n\n## 결과\n\n삼각분할에서 같다.\n')
+   await noteFor(replaced, '목록 크기 3으로는 모자란다', 'summary', '## 왜 했나\n\n하한을 문헌에서 먼저 찾았다.\n\n## 결과\n\n크기 3인 예가 있다.\n')
+   await noteFor(replaced, '목록 크기 4의 반례', 'summary', '## 왜 했나\n\n4면 충분한지 다시 보았다.\n\n## 결과\n\n4로도 모자란 예가 있다.\n')
++  const long = (await report({ title: '아주 긴 제목의 예: 꼭짓점 수와 최대 차수를 함께 바꾸어 가며 세 가지 칠하기 방법이 실패하는 비율을 비교하고 원인을 나누기', slug: 'long-case', plan: plan('세 방법의 실패를 비교한다.', '표를 낸다'), summary: '비교했습니다.' })).taskId
++  for (let i = 1; i <= 12; i++) await noteFor(long, `실패 비율 비교 ${i}: 최대 차수를 하나 늘리면 어느 방법이 먼저 실패하는지 본 결과`, 'summary', '## 왜 했나\n\n비교한다.\n')
++  await report({ title: '짧은 설명과 범위가 없는 작업', slug: 'no-line', plan: plan('이 칸이 없는 작업은 목표의 첫 문장을 대신 보인다.', '표를 낸다') })
+   commit('가볍게 시작한 작업')
+-  return { note, chat, judge: judgeId, recheck, end, closed, plan: planId, start, replaced, held, light }
++  return { note, chat, judge: judgeId, recheck, end, closed, plan: planId, start, replaced, held, light, long }
+ }
