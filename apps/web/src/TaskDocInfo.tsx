@@ -24,7 +24,7 @@ export function TaskDocInfo({ rid, t, v2, changed }: { rid: string; t: Task; v2:
   const inNotes: InfoFact[] = put === undefined ? [] : [['노트 편입', tr('노트 편입', 'In notes'), tr(`${put}개 (노트 링크에서 계산)`, `${put} (from links in notes)`)]]
   const n = claimSignals(v2.claims, t.resultAt, marks?.claims)
   const info = <div className="note-info task-info" data-ui="작업 정보">
-    <BasicInfo kind={tr('작업 (1 · 5절은 사용자, 2–4절은 에이전트)', 'Task (you write sections 1 and 5, the agent writes 2–4)')} file={<code>{t.file}</code>} changed={changed}
+    <BasicInfo kind={tr('작업 (모든 절을 직접 고칠 수 있음)', 'Task (you can edit every section)')} file={<code>{t.file}</code>} changed={changed}
       state={<><span className={`g ${face.dot}`} aria-hidden /> {face.name} <span className="muted">· {tr('저장하지 않고 계산', 'computed, not stored')}</span></>} />
     <InfoFacts label={tr('작업', 'Task')} ui="작업 절" rows={[
       ['형식', tr('형식', 'Format'), <code key="f">format: 2</code>],

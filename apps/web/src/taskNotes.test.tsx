@@ -9,7 +9,7 @@ import { MovePlanView, MoveRoute, taskRows } from './MoveNote'
 import { LOOSE_TOPIC_ID } from './noteKinds'
 import { qk } from './queries'
 import { TaskReading } from './TaskNotes'
-import { splitPlan } from './taskPlan'
+import { hasEndCondition, splitPlan } from './taskPlan'
 import { notesOfTopic } from './topicNotes'
 
 // 지도(sigma)는 불러올 때 WebGL을 찾는다: 여기서는 그리지 않는다
@@ -73,5 +73,13 @@ describe('옮기기 창의 작업 (C27)', () => {
     expect(say(task, { rid: 'p', group: null })).toContain('작업에서 뗍니다')
     const route = draw(<MoveRoute places={places} to={task} title="노트" />)
     expect(route).toContain('P › 작업 1'); expect(route).toContain('작업 노트 · 노트')
+  })
+})
+
+describe('1절의 완료 조건 (명세 156 PR 5)', () => {
+  it('제목 아래에 글이 있을 때만 「저장하고 승인」을 둔다', () => {
+    expect(hasEndCondition('### 목표\n\n센다\n\n### 완료 조건\n\n- 표\n\n### 계획\n\n만든다')).toBe(true)
+    expect(hasEndCondition('## Goal\nCount\n## Done condition\nA table')).toBe(true)
+    for (const x of ['그냥 적은 글', '### 목표\n\n센다\n\n### 완료 조건\n\n-\n\n### 계획\n\n만든다', '### 계획\n\n### 완료 조건\n\n- 표']) expect(hasEndCondition(x)).toBe(false)
   })
 })
