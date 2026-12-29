@@ -16,6 +16,14 @@ describe('실시간 알림 연결', () => {
     expect(fromOtherServer({ cookie: 'a=b' })).toBe(false)
   })
 
+  it('살아 있는지 묻는 화면에 답하고, 다른 말에는 답하지 않는다 (12/29)', () => {
+    const got: string[] = []
+    let hear: (d: unknown) => void = () => undefined
+    new EventSockets().add({ readyState: 1, send: (d) => { got.push(d) }, on: (_e, f) => { hear = f } }, false)
+    hear(Buffer.from('ping')); hear('{"type":"x"}')
+    expect(got).toEqual(['pong'])
+  })
+
   it('알림은 모두에게 보내고, 열린 창은 브라우저 연결만 센다. 닫힌 연결은 빼고', () => {
     const got: string[] = []
     const sock = (name: string, readyState = 1) => ({ readyState, send: (d: string) => { got.push(`${name}:${d}`) } })

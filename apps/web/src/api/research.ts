@@ -5,7 +5,7 @@ import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult,
 import type { RecordsPublished } from '@rw/core/contract/feedback'
 import type { UnsummarizedCites } from '@rw/core/contract/papers'
 import { choiceParams, type ExportChoice } from './noteExport'
-import { ConflictError, enc, json, openWs, req, send } from './http'
+import { ConflictError, enc, json, req, send } from './http'
 
 export type {
   AgentRules, BibEntry, CompileResult, GuideDoc,LatexProblem as Problem, ManuscriptCompileResult, ManuscriptInfo, ManuscriptPart, ManuscriptPdfStatus, ManuscriptView,
@@ -165,23 +165,3 @@ export function researchApi(rid: string) {
 }
 
 export type ResearchApi = ReturnType<typeof researchApi>
-
-/**
- * 파일 변경 알림을 받는다. 연결이 끊기면 다시 붙는다. 반환값을 부르면 그만 받는다.
- * 다시 붙었을 때(서버 재시작·잠자기 뒤) 끊긴 동안 바뀐 것은 알림이 없으므로 onReconnect로 한 번 다시 읽게 한다.
- */
-export function subscribeEvents(onEvent: (e: WorkbenchEvent) => void, onReconnect?: () => void): () => void {
-  let ws: WebSocket | null = null
-  let stopped = false
-  let retry: number | undefined
-  // 한 번이라도 끊겼으면(처음 연결부터 실패한 것도: 서버가 다시 시작하는 중에 연 화면) 붙을 때 다시 읽는다
-  let lost = false
-  const connect = () => {
-    ws = openWs('/api/events')
-    ws.onopen = () => { if (lost) onReconnect?.(); lost = false }
-    ws.onmessage = (m) => { try { onEvent(JSON.parse(String(m.data))) } catch { /* 무시 */ } }
-    ws.onclose = () => { lost = true; if (!stopped) retry = window.setTimeout(connect, 1500) }
-  }
-  connect()
-  return () => { stopped = true; window.clearTimeout(retry); ws?.close() }
-}

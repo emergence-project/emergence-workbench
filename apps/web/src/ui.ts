@@ -34,6 +34,11 @@ export function applyUi(ui: UiSettings): void {
   const root = document.documentElement
   if (ui.theme === 'system') root.removeAttribute('data-theme')
   else root.setAttribute('data-theme', ui.theme)
+  // 폰의 상태 표시줄 색 (index.html의 theme-color 둘): 앱에서 고른 테마를 따른다. 전에는 시스템 테마만 따랐다
+  for (const m of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    const own = m.dataset.scheme
+    m.media = ui.theme === 'system' ? `(prefers-color-scheme: ${own})` : own === ui.theme ? 'all' : 'not all'
+  }
   if (ui.accent === 'mono') root.removeAttribute('data-accent')
   else root.setAttribute('data-accent', ui.accent)
   root.style.setProperty('--ui-scale', String(FONT_SCALE[ui.fontSize]))

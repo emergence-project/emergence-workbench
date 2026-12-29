@@ -125,7 +125,7 @@
   .stage.pl.pl-open.with-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .stage.pl.pl-open.with-side > .pl-rs { border-left: 0; border-top: 1px solid var(--line); max-height: 40vh; }
 }
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   .stage.pl.with-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .stage.pl.with-side > .pl-rs { border-left: 0; border-top: 1px solid var(--line); max-height: 40vh; }
 }

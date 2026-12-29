@@ -1804,7 +1804,8 @@ try {
   const kept = boxed ? await page.context().storageState() : null
   if (options.sample !== 'subjects') {
     if (boxed) { await browser.close(); browser = await launch() }
-    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: options.scale, reducedMotion: 'reduce', colorScheme: screenScheme(options.theme, 'phone') })
+    // 연결이 끊긴 화면은 지어낸 폰 주소로 연다. 서비스 워커의 파일은 page.route를 거치지 않아 받지 못하므로 막는다 (12/29, 그 동작은 phone-link.mjs가 본다)
+    const phone = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: options.scale, reducedMotion: 'reduce', colorScheme: screenScheme(options.theme, 'phone') })
     await phone.addInitScript((language) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language })) } catch { /* ignore */ } }, options.lang)
     await appDocsOn(phone)
     watchErrors(phone)
