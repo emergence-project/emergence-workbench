@@ -7,7 +7,7 @@ import path from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import os from 'node:os'
-import { decide, judgeCommand, leavesSandbox, makeMatcher, parse, protectedFromAsk, sandboxOn, worktreeOf } from '../../.claude/hooks/protect-shell.mjs'
+import { cloudSandbox, decide, judgeCommand, leavesSandbox, makeMatcher, parse, protectedFromAsk, sandboxOn, worktreeOf } from '../../.claude/hooks/protect-shell.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const HOOK = '.claude/hooks/protect-shell.mjs'
@@ -395,6 +395,50 @@ test('leavesSandbox: 제외 목록의 낱말 차례를 글에서 찾는다', () 
   assert.equal(leavesSandbox({ command: 'anything' }, ['']), true, '빈 무늬는 모두 밖으로 본다')
 })
 
+test('cloudSandbox: 클라우드에서 두 프로그램이 Claude Code보다 먼저 있었을 때만 참이다', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-cloud-'))
+  try {
+    const proc = path.join(dir, 'proc'), bin = path.join(dir, 'bin')
+    fs.mkdirSync(bin)
+    const boot = Math.floor(Date.now() / 1000) - 1000
+    /** 가짜 프로세스. began: 부팅 뒤 몇 초에 시작했는가 */
+    const add = (pid, name, ppid, began) => {
+      fs.mkdirSync(path.join(proc, String(pid)), { recursive: true })
+      fs.writeFileSync(path.join(proc, String(pid), 'stat'), `${pid} (${name}) S ${ppid} ${'0 '.repeat(17)}${began * 100} 0 0\n`)
+    }
+    add(1, 'init', 0, 0); add(30, 'sh (x) y', 20, 2100)
+    fs.writeFileSync(path.join(proc, 'stat'), `cpu 1 2 3\nbtime ${boot}\n`)
+    const o = { env: { CLAUDE_CODE_REMOTE: 'true', PATH: `/none:${bin}` }, proc, pid: 30 }
+    add(20, 'claude', 1, 2000) // 지금보다 뒤에 시작한 것으로 둔다: 지금 만드는 파일이 먼저다
+    assert.equal(cloudSandbox(o), false, '프로그램이 없음')
+    fs.writeFileSync(path.join(bin, 'bwrap'), '')
+    assert.equal(cloudSandbox(o), false, 'socat이 없음')
+    fs.writeFileSync(path.join(bin, 'socat'), '')
+    assert.equal(cloudSandbox(o), true)
+    assert.equal(cloudSandbox({ ...o, env: { PATH: bin } }), false, '클라우드가 아님')
+    add(20, 'claude', 1, 10)
+    assert.equal(cloudSandbox(o), false, '도는 중에 설치함: 다시 시작할 때까지 샌드박스가 꺼져 있다')
+    // 전부터 있던 프로그램을 도는 중에 링크로 놓아도, 링크를 만든 때로 본다 (12/29 독립 검토)
+    const old = (name) => fs.realpathSync(['/bin', '/usr/bin'].map((d) => path.join(d, name)).find((f) => fs.existsSync(f)) ?? process.execPath)
+    const linked = path.join(dir, 'linked')
+    fs.mkdirSync(linked)
+    for (const name of ['bwrap', 'socat']) fs.symlinkSync(old('sh'), path.join(linked, name))
+    const target = fs.statSync(old('sh')).ctimeMs
+    const between = Math.floor((target + Date.now()) / 2000) - boot
+    add(20, 'claude', 1, between)
+    assert.equal(cloudSandbox({ ...o, env: { ...o.env, PATH: linked } }), false, '도는 중에 링크를 만듦')
+    fs.writeFileSync(path.join(proc, 'stat'), 'cpu 1 2 3\n')
+    add(20, 'claude', 1, 2000)
+    assert.equal(cloudSandbox(o), false, '부팅한 때를 모름')
+    fs.writeFileSync(path.join(proc, 'stat'), `btime ${boot}\n`)
+    add(20, 'node', 1, 2000)
+    assert.equal(cloudSandbox(o), false, 'Claude Code를 찾지 못함')
+    assert.equal(cloudSandbox({ ...o, proc: path.join(dir, 'none') }), false, '읽지 못함')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('sandboxOn: 저장소 설정이 켜고, 다른 설정 파일이 끄지 않았을 때만 참이다', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-sbx-'))
   try {
@@ -408,9 +452,18 @@ test('sandboxOn: 저장소 설정이 켜고, 다른 설정 파일이 끄지 않�
     assert.equal(sandboxOn(on, { ...o, cwd: repo }), true)
     assert.equal(sandboxOn({}, o), false)
     assert.equal(sandboxOn({ sandbox: { enabled: 'true' } }, o), false)
-    assert.equal(sandboxOn(on, { ...o, platform: 'linux' }), false)
+    // macOS가 아니면 클라우드에서 샌드박스가 켜진 것을 확인했을 때만 믿는다 (12/29)
+    assert.equal(sandboxOn(on, { ...o, platform: 'linux', cloud: () => false }), false)
+    assert.equal(sandboxOn(on, { ...o, platform: 'linux', cloud: () => true }), true)
+    assert.equal(sandboxOn({}, { ...o, platform: 'linux', cloud: () => true }), false)
+    assert.equal(sandboxOn(on, { ...o, platform: 'win32', cloud: () => true }), false)
+    fs.writeFileSync(path.join(home, '.claude/launcher-settings.json'), JSON.stringify({ sandbox: { enabled: false } }))
+    assert.equal(sandboxOn(on, { ...o, platform: 'linux', cloud: () => true }), false, '클라우드가 넣는 설정이 끔')
+    fs.rmSync(path.join(home, '.claude/launcher-settings.json'))
     const off = JSON.stringify({ sandbox: { enabled: false } })
+    fs.mkdirSync(path.join(dir, 'managed.d'))
     for (const file of [
+      path.join(dir, 'managed.d/10-a.json'),
       path.join(repo, '.claude/settings.local.json'), path.join(home, '.claude/settings.json'), path.join(home, '.claude/settings.local.json'),
       path.join(wt, '.claude/settings.json'), path.join(wt, '.claude/settings.local.json'), o.managed,
     ]) {
