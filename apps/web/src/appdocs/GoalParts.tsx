@@ -26,7 +26,7 @@ export const hasGoalParts = (spec: SpecDoc, body: string): boolean => {
 }
 
 /** 목표 한 장 (명세 143): 왜 정했는지와, 무엇이 되면 이룬 것인지와 그것을 채우는 명세. 끝난 목표는 왜 바꿨는지를 먼저 보인다 */
-export function GoalParts({ model, row, spec, body, opts, act }: { model: DocsModel; row: SpecRow; spec: SpecDoc; body: string; opts: RenderOptions; /** 조건 옆의 단추 (묶어서 승인하기) */ act?: ReactNode }) {
+export function GoalParts({ model, row, spec, body, opts, below }: { model: DocsModel; row: SpecRow; spec: SpecDoc; body: string; opts: RenderOptions; /** 조건 아래에 오는 것 (GoalSpecs) */ below?: ReactNode }) {
   const { parts, before, after } = useMemo(() => goalParts(body), [body]), { list: conditions, rest: loose } = useMemo(() => goalConditions(parts[GOAL_CONDITIONS]), [parts])
   const specs = model.specsOf(row), ended = GOAL_ENDED.filter((n) => parts[n])
   const line = (name: string) => {
@@ -44,7 +44,7 @@ export function GoalParts({ model, row, spec, body, opts, act }: { model: DocsMo
     {before && <ObsidianMarkdown text={before} options={opts} />}
     {ended.length > 0 && <Sec name={spec.end?.word === '그만둠' ? t('왜 그만뒀나', 'Why it was stopped') : spec.end?.word === '이룸' ? t('돌아보기', 'Looking back') : t('왜 바꿨나', 'Why it changed')} ui="왜 바꿨나">{list(ended.map(line), true)}</Sec>}
     {why && <Sec name={ended.length ? t('처음의 배경과 이유', 'The first background and reason') : t('배경과 이유', 'Background and reason')} ui="배경과 이유">{list(GOAL_WHY.map(line), true)}</Sec>}
-    {(conditions.length > 0 || loose) && <Sec name={t('이룬 것으로 볼 조건', 'Reached when')} {...(conditions.length > 0 && { n: conditions.length })} act={conditions.length > 0 && act} ui={GOAL_CONDITIONS}>
+    {(conditions.length > 0 || loose) && <Sec name={t('이룬 것으로 볼 조건', 'Reached when')} {...(conditions.length > 0 && { n: conditions.length })} ui={GOAL_CONDITIONS}>
       {conditions.length > 0 && list(conditions.map((c, i) => {
         const by = fillers(specs, c.id)
         return <li key={i} className="info-row" data-ui="목표의 조건"><div className="now-text"><div className="ad-line-title"><ObsidianMarkdown text={`${c.id} ${c.text}`} options={opts} /></div>
@@ -52,6 +52,7 @@ export function GoalParts({ model, row, spec, body, opts, act }: { model: DocsMo
             {c.how && <> · {t('확인하는 방법', 'How to check')}: {c.how}</>}</span></div></li>
       }))}
       {/* 조건으로 읽지 못한 줄도 보인다: 보지 못한 것을 승인하지 않게 */ loose && <ObsidianMarkdown text={loose} options={opts} />}</Sec>}
+    {below}
     {rest && <ObsidianMarkdown text={rest} options={opts} />}
   </div>
 }

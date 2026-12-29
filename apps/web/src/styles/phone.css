@@ -155,14 +155,6 @@ button.ph-line:active { background: var(--bg-hover); }
 .ph-menu .ph-line { min-height: 52px; padding-inline: var(--sp-4); }
 .ph-menu .ph-line + .ph-line { border-top-color: var(--line); }
 
-/* 결정 단추 (PhoneActs): 하단바 바로 위에 고정 */
-.ph-acts { flex: none; display: grid; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); background: var(--bg); }
-.ph-acts-row { display: flex; gap: var(--sp-2); }
-.ph-acts { --input-h: var(--input-h-xl); --input-h-sm: var(--input-h-xl); }
-.ph-acts-row { --fs-xs: var(--fs-md); --fs-sm: var(--fs-md); }
-.ph-acts-row > * { flex: 1; }
-.ph-acts-row > .btn { justify-content: center; }
-.ph-acts > p { margin: 0; font-size: var(--fs-xs); line-height: 1.45; color: var(--text-2); }
 
 /* 관리 › 피드백: 보기 단추 아래에 답할 것이나 맥과 같은 피드백 화면 */
 .ph-feedback { min-width: 0; min-height: 0; display: flex; flex-direction: column; }

@@ -64,7 +64,7 @@ mcp: [rules]
   - 앱 안 Claude 대화는 사용자 스킬과, 작업 폴더 저장소의 스킬(`.claude/skills/`)을 받습니다. 이름이 같으면 사용자 스킬을 씁니다. 저장소 스킬은 머리말에서 이름 · 설명 · 부르는 때 · 인자 안내 · 부를 수 있는지만 남기고 넣습니다. 작업 폴더의 스킬은 에이전트나 다른 사람이 고칠 수 있어, 스킬이 `allowed-tools`로 앱의 허락 판정을 건너뛰거나 `hooks`로 격리 밖에서 명령을 돌리지 못하게 하기 위해서입니다. 중앙과 토론방은 작업 폴더가 앱 저장소라도 저장소 스킬을 받지 않습니다.
   - 대화에서 쓰는 말은 설정 › 화면의 언어를 따릅니다. 언어가 「시스템」이면 마지막으로 연 화면의 말을 씁니다.
   - 내려받는 앱에도 소개 절 파일을 넣습니다. 그래서 앱 저장소가 없는 맥에서도 같은 글을 만듭니다.
-  - 보기와 고치기: 앱 지침은 앱 문서 › 에이전트 지침(앱 고치기 대화로 고침), 사용자 원칙은 설정 › 에이전트 › 공통 규칙(연필로 고침), 저장소 규칙은 프로젝트 정보 › 규칙(파일을 열어 연필로 고침)입니다. 프로젝트 정보 › 규칙에서 그 프로젝트의 대화가 받는 글도 읽습니다.
+  - 보기와 고치기: 앱 지침은 앱 문서 › 에이전트 지침(앱 고치기 대화로 고침), 사용자 원칙은 설정 › 에이전트 › 공통 규칙(연필로 고침), 저장소 규칙은 프로젝트 정보 › 규칙과 운영(파일을 열어 연필로 고침)입니다. 프로젝트 정보 › 규칙과 운영에서 그 프로젝트의 대화가 받는 글도 읽습니다.
   - 환경마다 받는 글: 앱 문서 › 에이전트 지침에서 환경 다섯(중앙 · 프로젝트 · 라이브러리 · 앱 개발 · 앱 밖 개발)을 누르면 글 파일, 앱이 넣는 글, 함께 받는 스킬 · 훅 · 도구, 그 환경에서 다른 것이 보입니다. 앱이 넣는 글은 묶음의 제목만 보이고, 누르면 원문이 줄마다 보입니다. 「원문 전체」는 받는 차례 그대로입니다. 글은 대화를 열 때 쓰는 함수로 만들어 대화가 받는 것과 같습니다. 상황에 따라 붙는 글은 이름만 적습니다. 앱 밖 개발은 앱이 길이를 셀 수 없어 글 파일의 수만 적습니다. 토큰 수는 글자로 어림한 값입니다. 앱 안 대화가 받는 글이 main과 다르면 그 줄에 「새 버전에서 바뀜」이 붙습니다. 이 표시는 파일에만 있고 앱이 넣는 글에는 없습니다.
   - 내 글로 바꾸기(명세 157): 중앙 · 프로젝트 · 라이브러리의 환경 화면에서 작업 원칙 · 기본 원칙 · 프로젝트 대화 지침 · 라이브러리 대화 지침 · 양식을 「수정」으로 바꿉니다. 새로 여는 대화부터 내 글을 받고, 앱 개발 대화는 늘 앱에 든 글을 받습니다. 앱의 기본 지침은 그 화면과 고치는 칸의 「기본 설정 보기」로 언제든 읽습니다. 누르면 프로젝트와 같은 분할 보기로 오른쪽 패널에 열고, 폰에서는 창으로 엽니다.
     - 에이전트는 자기가 받는 글만 「지침 제안」 카드(`guide_propose`)로 제안합니다. 기본 원칙과 작업 원칙은 중앙 대화가, 프로젝트 대화 지침은 프로젝트 대화가, 라이브러리 대화 지침은 라이브러리 대화가, 양식은 세 대화가 모두 제안합니다. 승인하면 내 글이 됩니다. 빠지거나 바뀌는 안전 규칙은 카드에 보입니다. 앱 개발 대화는 제안하지 못하고, 되돌리기는 카드로 제안하지 않습니다.
@@ -86,7 +86,7 @@ mcp: [rules]
 - **만들 길 (아직 없음).**
   - 사용자가 설정 › 에이전트 › 공통 규칙에서 원칙을 고치면 앱이 사용자 파일을 저절로 다시 씁니다.
   - 시작할 때 받는 상태와 찾을 때 읽는 안내도 에이전트마다 다릅니다. 앱 밖에서 개발하는 에이전트는 개발 현황(`pnpm agent:dev-status`)을, 앱 안에서 개발하는 에이전트는 앱이 맡긴 일 하나를 받고 개발 현황은 도구 `dev_status`로 읽으며, 앱을 쓰는 에이전트는 그 프로젝트의 상태를 받습니다. 앱을 개발하는 둘은 고치는 파일의 소개 절을, 앱을 쓰는 에이전트는 MCP `about` · `rules`를 찾아 읽습니다.
-  - 프로젝트 정보 › 규칙에서 `AGENTS.md`를 연필로 고칩니다.
+  - 프로젝트 정보 › 규칙과 운영에서 `AGENTS.md`를 연필로 고칩니다.
   - 설정에서 대화 종류마다, 프로젝트마다 받는 지침 · 스킬 · 훅 · 읽는 범위를 고칩니다. 훅과 읽는 범위는 권한 판정이라 고위험입니다.
 ### 지킬 것
 - 층마다 정본은 하나입니다. 다른 곳은 정본을 가리키거나 정본에서 만듭니다.
@@ -203,7 +203,7 @@ mcp: [rules]
   - Claude conversations in the app receive the user skills and the skills of the work folder's repository (`.claude/skills/`). When names clash, the user skill is used. Repository skills keep only these front matter fields: the name, the description, when to use it, the argument hint and who may call it. Skills in a work folder can be changed by the agent or by others, and a skill must not skip the app's permission checks (`allowed-tools`) or run commands outside the sandbox (`hooks`). Central and the debate room get no repository skills, even though their work folder is the app repository.
   - Conversations write in the language set in Settings › Display. When it is "System", they use the language of the screen the user opened last.
   - The downloaded app also includes the About section files, so it builds the same text on a Mac without the app repository.
-  - Viewing and editing: app guides in App docs › Agent guides (edited through an App fixes conversation), the user's principles in Settings › Agents › Common rules (edited with the pencil), repository rules in Project info › Rules (open a file and use the pencil). Project info › Rules also shows the text that project's conversations receive.
+  - Viewing and editing: app guides in App docs › Agent guides (edited through an App fixes conversation), the user's principles in Settings › Agents › Common rules (edited with the pencil), repository rules in Project info › Rules and operations (open a file and use the pencil). Project info › Rules and operations also shows the text that project's conversations receive.
   - What each environment receives: in App docs › Agent guides, pressing one of five environments (Central, projects, library, app development, development outside the app) shows its text files, the texts the app adds, the skills, hooks and tools that come with them, and what differs there. The texts the app adds show only group titles; pressing one shows the original line by line. "Full original" shows everything in the order it is received. The text is built by the functions that open a conversation, so it equals what a conversation receives. Texts added only in some situations are listed by name. For development outside the app only the number of files is shown, because the app cannot measure the length. The token count is an estimate from characters. When a text an in-app conversation receives differs from main, its row says "Changed in the new version". This mark covers files only, not the texts the app adds.
   - Making a text your own (spec 157): in the environments Central, Projects and Library, “Edit” replaces the working principles, core principles, project conversation guide, library conversation guide and forms. New conversations receive your text; conversations that develop the app always receive the text in the app. “View the default” on that screen and in the edit box always shows the default guidance: in the right pane of the same split view as projects, or in a window on a phone.
     - Agents propose only the texts they receive, on a "Guidance proposal" card (`guide_propose`): Central the core and working principles, project conversations their guide, library conversations their guide, and all three the forms. Your approval makes it your text, and the card shows safety rules that would be missing or changed. Conversations that develop the app cannot propose, and restoring is never proposed on a card.
@@ -225,7 +225,7 @@ mcp: [rules]
 - **Paths to build (not there yet).**
   - When the user edits their principles in Settings › Agents › Common rules, the app rewrites the user files by itself.
   - The status received at the start and the guides looked up later also differ by agent. The agent developing from outside receives the development status (`pnpm agent:dev-status`), the agent developing inside the app receives the one job the app gave it and reads the development status with the tool `dev_status`, and the agent using the app receives that project's status. The two that develop the app look up the About sections of the files they change; the agent using the app looks things up with the MCP `about` and `rules` tools.
-  - `AGENTS.md` can be edited with the pencil in Project info › Rules.
+  - `AGENTS.md` can be edited with the pencil in Project info › Rules and operations.
   - Settings let the user edit, per conversation kind and per project, the guidance, skills, hooks and reading scope an agent receives. Hooks and reading scope decide permissions, so they are high risk.
 ### Keep
 - Each layer has one source of truth. Other places point to it or are generated from it.
