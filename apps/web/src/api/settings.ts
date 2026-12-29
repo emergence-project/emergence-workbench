@@ -1,5 +1,5 @@
 // ---------- 화면 설정 (서버 routes/settings.ts) ----------
-import type { AgentSettings, AgentSettingsBody, AiKeyBody, AiKeyView, AiUseBody, CodexStatus, CommonRulesSaved, CommonRulesView, SettingsBody, SettingsView, SyncSettingsBody, SyncSettingsView } from '@rw/core/contract/settings'
+import type { AgentSettings, AgentSettingsBody, AiKeyBody, AiKeyView, AiUseBody, CodexStatus, CommonRulesSaved, CommonRulesView, MyGuides, MyGuideSaved, SettingsBody, SettingsView, SyncSettingsBody, SyncSettingsView } from '@rw/core/contract/settings'
 import type { AddFolderBody, EnvFoldersView, EnvNetBody, RemoveFolderBody } from '@rw/core/contract/envFolders'
 import { sendSecured } from './appPassword'
 import { json, req, send } from './http'
@@ -32,5 +32,9 @@ export const settingsCalls = {
   /** 설정 › 에이전트 › 공통 규칙: 개인 저장소 사본의 rules/research.md */
   commonRules: () => req('/api/settings/common-rules').then((r) => json<CommonRulesView>(r)),
   saveCommonRules: (body: string, baseHash: string) => req('/api/settings/common-rules', send('PUT', { body, baseHash })).then((r) => json<CommonRulesSaved>(r)),
+  /** 앱에 든 지침을 내 글로 (명세 157) */
+  myGuides: () => req('/api/settings/my-guides').then((r) => json<MyGuides>(r)),
+  saveMyGuide: (id: string, b: { body: string; baseHash: string; appHash: string }) => req(`/api/settings/my-guides/${id}`, send('PUT', b)).then((r) => json<MyGuideSaved>(r)),
+  useMyGuide: (id: string, b: { use: 'mine' | 'app'; baseHash: string; appHash?: string }) => req(`/api/settings/my-guides/${id}/use`, send('POST', b)).then((r) => json<MyGuideSaved>(r)),
   saveSettings: (ui: SettingsBody['ui']) => req('/api/settings', send('PUT', { ui })).then((r) => json<SettingsView>(r)).then((r) => r.ui),
 }

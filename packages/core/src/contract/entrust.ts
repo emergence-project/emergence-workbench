@@ -49,6 +49,18 @@ export const EntrustCheck = z.object({
   user: z.number().int(),
   why: z.string().nullable(),
 }).strict()
+/** 맡긴 명세가 채우려는 목표의 조건 (명세 143 PR 3). 만들지 않은 다른 에이전트가 명세를 모두 한 뒤에 본 결과다 */
+export const EntrustGoal = z.object({
+  path: z.string(), title: z.string(),
+  /** wait = 보는 중, done = 다 봄, failed = 보지 못함 (이유는 why) */
+  state: z.enum(['wait', 'done', 'failed']), why: z.string().nullable(),
+  /** 확인한 대화 */
+  chat: z.string().nullable(),
+  /** met = 채워짐, short = 모자람, unsure = 확인 못 함(사용자가 확인), none = 아직 보지 않음. why = 근거나 이유 */
+  conditions: z.array(z.object({ id: z.string(), text: z.string(), result: z.enum(['met', 'short', 'unsure', 'none']), why: z.string() }).strict()),
+  /** 조건에 없어 하지 않은 생각 */
+  next: z.array(z.string()),
+}).strict()
 export const EntrustRun = z.object({
   from: at,
   /** 시작할 때 고른 끝나는 때 「시각까지」: 지나면 새 조각을 열지 않는다. 없으면 「모두 마치면」 */
@@ -56,6 +68,7 @@ export const EntrustRun = z.object({
   merged: z.array(EntrustUnit.extend({ chat: z.string().nullable(), pr: z.number().int(), sha: z.string(), at }).strict()),
   left: z.array(EntrustLeft),
   checked: z.array(EntrustCheck).default([]),
+  goals: z.array(EntrustGoal).default([]),
   /** 에이전트가 스스로 정한 것 (명세의 「판단」) */
   judged: z.array(z.object({ spec: z.string(), id: z.string(), text: z.string(), decided: z.string().nullable() }).strict()),
   /** 멈춘 때와 이은 때. to가 없으면 아직 멈춰 있다 */
@@ -66,11 +79,16 @@ export const EntrustRun = z.object({
 /** 끝난 뒤의 보고 한 장 */
 export const EntrustReport = EntrustRun.extend({ to: at, why: z.string(), read: z.boolean() }).strict()
 
+/** 목표의 보고. merged = 그 목표를 채우려고 이번에 합친 조각의 수 */
+export const EntrustGoalReport = EntrustGoal.extend({ from: at, to: at, merged: z.number().int() }).strict()
+
 export const EntrustState = z.object({
   list: z.array(EntrustRow),
   /** 도는 중이면 지금까지의 보고와 같은 칸. now = 하고 있는 조각, hold = 새 조각을 열지 않고 있는 이유 */
   run: EntrustRun.extend({ now: EntrustUnit.extend({ chat: z.string(), pr: z.number().int().nullable() }).strict().nullable(), hold: z.string().nullable() }).strict().nullable(),
   report: EntrustReport.nullable(),
+  /** 목표마다의 마지막 보고: 그 목표의 쪽에 남는다. to가 report.to와 같으면 그 보고의 것이다 */
+  goals: z.array(EntrustGoalReport).default([]),
 }).strict()
 
 /** 내 차례에 보일 것. at = 아직 읽지 않은 보고가 끝난 때, wait = 사용자가 PR을 합치기를 기다리며 멈춘 때와 이유 */
@@ -84,6 +102,8 @@ export type EntrustUnit = z.infer<typeof EntrustUnit>
 export type EntrustRow = z.infer<typeof EntrustRow>
 export type EntrustLeft = z.infer<typeof EntrustLeft>
 export type EntrustCheck = z.infer<typeof EntrustCheck>
+export type EntrustGoal = z.infer<typeof EntrustGoal>
+export type EntrustGoalReport = z.infer<typeof EntrustGoalReport>
 export type EntrustRun = z.infer<typeof EntrustRun>
 export type EntrustReport = z.infer<typeof EntrustReport>
 export type EntrustUnread = z.infer<typeof EntrustUnread>

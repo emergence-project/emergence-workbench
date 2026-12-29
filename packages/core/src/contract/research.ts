@@ -335,6 +335,10 @@ export const MainNoteCandidate = z.object({ path: z.string(), title: z.string() 
 export const MainNoteCandidates = z.object({ candidates: z.array(MainNoteCandidate), hash: z.string() }).strict()
 /** POST /notes */
 export const CreatedNote = z.object({ path: z.string(), name: z.string(), kind: z.enum(['note', 'calc']), copied: z.number(), skipped: z.array(z.string()), /** 딸린 작업의 id */ task: z.string().optional() }).strict()
+/** 운영 문서 (명세 158): folder = workbench/operations/ 바로 아래 폴더의 이름, 맨 위면 null */
+export const OperatingDoc = z.object({ file: z.string(), title: z.string(), folder: z.string().nullable() }).strict()
+/** POST /operating-docs. file = 파일 이름(영문 소문자 · 숫자 · 하이픈.md). 없으면 제목으로 짓는다 */
+export const CreateOperatingDocBody = z.object({ title: z.string().trim().min(1).max(120), folder: z.string().nullable().optional(), file: z.string().optional() }).strict()
 /** POST /manuscript/body-only. template: research.yaml에 새로 적은 서식 */
 export const BodyOnlyResult = z.object({ path: z.string(), removedHead: z.boolean(), removedFront: z.number(), macros: z.number(), template: z.string().optional() }).strict()
 export const AllBodyOnlyResult = z.object({ notes: z.number(), template: z.string().optional() }).strict()
@@ -488,6 +492,7 @@ export type ManuscriptCompileResult = z.infer<typeof ManuscriptCompileResult>
 export type PartDoc = z.infer<typeof PartDoc>
 export type MainNoteCandidate = z.infer<typeof MainNoteCandidate>
 export type MainNoteCandidates = z.infer<typeof MainNoteCandidates>
+export type OperatingDoc = z.infer<typeof OperatingDoc>
 export type CreatedNote = z.infer<typeof CreatedNote>
 export type BodyOnlyResult = z.infer<typeof BodyOnlyResult>
 export type AllBodyOnlyResult = z.infer<typeof AllBodyOnlyResult>

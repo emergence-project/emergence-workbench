@@ -12,6 +12,7 @@ import { taskPath } from './tasks.js'
 import { guideNotNote } from './guideLocks.js'
 import { t } from './i18n.js'
 import { listNotes, writeNoteHead, type NoteRow } from './noteList.js'
+import { isOperatingFile, readOperatingDoc } from './operatingDocs.js'
 import { readTaskText, writeTaskText } from './taskText.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 
@@ -26,7 +27,7 @@ export interface TargetState {
   /** 지금 글이 사용자가 확인한 글 그대로다 (✓) */
   checked: boolean
   locked: boolean
-  /** 작업 노트 (명세 156 Q2): 에이전트가 쓴 문단의 고침을 수정 검토에 올리지 않는다. confirmed · locked가 먼저다 */
+  /** 작업 노트 (명세 156 Q2)와 운영 문서 (명세 158 Q2): 에이전트가 쓴 문단의 고침을 수정 검토에 올리지 않는다. confirmed · locked가 먼저다 */
   task?: boolean
 }
 
@@ -55,6 +56,12 @@ export function readTarget(io: TargetIo, t0: EditTarget, fresh = true, locked = 
 }
 
 function readNote(io: TargetIo, t0: Extract<EditTarget, { kind: 'note' }>, fresh: boolean, locked: boolean): TargetState {
+  if (isOperatingFile(t0.file)) {
+    // 운영 문서에는 상태와 확인이 없다
+    const doc = readOperatingDoc(io.wbOf(t0.rid), t0.file)
+    if (!locked) assertUnlocked(doc)
+    return { title: doc.title, text: doc.content, hash: hashOf(doc.content), confirmed: false, checked: false, locked: doc.locked, task: true }
+  }
   const row = noteRow(io, t0, fresh)
   if (!locked) assertUnlocked(row)
   const wb = io.wbOf(t0.rid)
@@ -71,8 +78,12 @@ function readNoteFile(wb: Workbench, file: string): { content: string; hash: str
 
 /** 고칠 파일의 절대 경로 (에이전트 저장 커밋) */
 export function targetFile(io: TargetIo, t0: EditTarget): string {
-  return t0.kind === 'concept' ? noteFile(io.lib, t0.id) : t0.kind === 'task' ? taskPath(io.wbOf(t0.rid), t0.id) : noteAbs(io.wbOf(t0.rid), noteRow(io, t0).file)
+  return t0.kind === 'concept' ? noteFile(io.lib, t0.id) : t0.kind === 'task' ? taskPath(io.wbOf(t0.rid), t0.id) : noteAbs(io.wbOf(t0.rid), fileOf(io, t0).file)
 }
+
+/** 고칠 파일: 운영 문서는 노트 목록에 없으므로 제 폴더에서 찾는다 */
+const fileOf = (io: TargetIo, t0: Extract<EditTarget, { kind: 'note' }>): { file: string; locked?: boolean | undefined } =>
+  (isOperatingFile(t0.file) ? readOperatingDoc(io.wbOf(t0.rid), t0.file) : noteRow(io, t0))
 
 export function noteRow(io: TargetIo, t0: Extract<EditTarget, { kind: 'note' }>, fresh = true) {
   let rows = fresh ? io.rows?.get(t0.rid) : listNotes(io.wbOf(t0.rid))
@@ -97,7 +108,7 @@ export function writeTarget(io: TargetIo, t0: EditTarget, text: string, baseHash
     return writeConceptWithInfo(io.lib, t0.id, { ...now, ...cleanInfo(changed, now) }, body, baseHash).hash
   }
   if (t0.kind === 'task') return writeTaskText(io.wbOf(t0.rid), t0.id, text, baseHash)
-  const row = noteRow(io, t0)
+  const row = fileOf(io, t0)
   assertUnlocked(row)
   const wb = io.wbOf(t0.rid)
   const conflict = (current: string) => new ConflictError(t('다른 곳에서 파일이 바뀌어 쓰지 않았음. 다시 읽어 주세요', 'Not written: the file was changed elsewhere. Read it again'), current)

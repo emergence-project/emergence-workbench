@@ -24,6 +24,7 @@ code:
   - apps/server/src/appDocsJob.ts
   - apps/server/src/appDocsApproval.ts
   - apps/server/src/appDocsBundle.ts
+  - apps/server/src/entrustGoal.ts
   - apps/server/src/appDocsCheck.ts
   - apps/server/src/appDocsMarks.ts
   - apps/server/src/appDocsDone.ts
@@ -109,6 +110,8 @@ code:
   - 조건마다 채우는 명세가 있으면 「묶어서 승인하기」를 누를 수 있습니다. 누를 수 없으면 단추의 툴팁이 까닭을 말합니다. 한 화면에 배경과 이유, 조건, 할 명세(조각 수 · 건드릴 영역 · 고위험 파일), 하지 않을 것을 보입니다.
   - 그때 이 글들을 쓰지 않은 에이전트가 빠진 조건, 서로 어긋나는 명세, 지난 목표와 닮은 것을 찾아 같은 화면에 보입니다. 다 본 뒤에만 승인할 수 있습니다. 찾은 것이 있어도 승인할지는 사용자가 정합니다.
   - 「승인하고 시작」은 목표와 남은 명세를 PR 하나로 승인하고, 명세들을 「맡긴 명세」에 넣어 시작합니다. 첫 조각은 승인이 main에 합쳐진 뒤에 엽니다. 화면을 연 뒤 글이 하나라도 바뀌었으면 아무것도 승인하지 않습니다.
+  - 명세를 모두 하면 이 일을 하지 않은 에이전트가 목표의 조건을 하나씩 봅니다. 결과는 채워짐 · 모자람 · 확인 못 함이고, 근거를 붙입니다. 결과는 앱이 연 그 대화의 답에서만 읽습니다. 만든 대화가 적는 길은 없습니다. 답을 읽지 못하면 한 번 더 묻고, 두 시간 안에 끝나지 않으면 「확인 전」으로 남깁니다.
+  - 목표의 쪽 맨 위에 마지막 「목표의 보고」가 남습니다. 조건마다의 결과와 근거를 보이고, 조건에 없어 하지 않은 생각은 「다음에 할 것」에 적습니다. 「확인할 차례」인 조건은 사용자가 봅니다.
   - 조건을 적은 목표를 승인한 뒤 배경 · 이유 · 조건을 바꾸면, 목표는 다시 승인을 기다리고 그 조건을 채우는 명세만 멈춥니다. 목표의 승인을 취소하거나 목표를 끝내도 멈춥니다.
   - 바꾸거나 그만둔 목표는 바꾼 이유 · 배운 것 · 다시 하지 않을 것을 먼저 보이고, 처음의 배경과 이유를 그 아래에 보입니다. 이 칸이 비면 검사가 막습니다.
   - 배경도 조건도 적지 않은 옛 목표는 글 그대로 보입니다.
@@ -167,9 +170,9 @@ code:
   - 그 확인이 실패하면 다시 열지 않고 내 차례의 「막힌 PR」 갈래에 한 번 알립니다. 명세에서 「다시 확인」을 누릅니다.
   - 모든 조건이 확인을 지나고 열린 PR이 없으면 앱이 「완료」로 보입니다. 완료한 명세의 「다시 열기」에서 모자란 조건을 고르면 그 확인을 지우고 「진행 중」으로 돌아옵니다. `archive/`에 있는 글은 꺼냅니다.
   - 근거 줄의 PR 번호와 파일은 링크입니다.
-- **에이전트 지침**은 환경 넷마다 에이전트가 실제로 받는 글과, 규칙 · 스킬 · 디자인 원칙 · 배포와 관리, 지침을 다루는 법을 보입니다([지침이 전달되는 길](#/about/agents/agent-guides)). 화면마다 주소가 하나입니다(`#/docs/guides/<환경 · 묶음 · locks>`).
-  - 첫 화면의 「내 규칙」은 사용자가 바로 고치는 공통 규칙과 프로젝트 규칙이고, 그 아래에 라이브러리의 문서가 있습니다(12/28). 누르면 고치는 화면이 열립니다. 환경 화면에서도 사용자의 글에는 줄에 「수정」이 있습니다.
-  - 관리자 앱이 아니면 환경 둘(중앙, 프로젝트 · 라이브러리)과 「내 규칙」 · 「라이브러리」만 보입니다. 앱에 든 글은 읽기만 하고, 줄에 그렇게 적습니다. 앱 개발의 글(앱 개발 환경 둘 · 양식 · 규칙 · 스킬 등)은 보이지 않고, 그 주소는 지침을 설명하는 소개의 글을 엽니다.
+- **에이전트 지침**은 환경 다섯마다 에이전트가 실제로 받는 글과, 규칙 · 스킬 · 디자인 원칙 · 배포와 관리, 지침을 다루는 법을 보입니다([지침이 전달되는 길](#/about/agents/agent-guides)). 화면마다 주소가 하나입니다(`#/docs/guides/<환경 · 묶음 · locks>`).
+  - 첫 화면의 「내 규칙」은 사용자가 바로 고치는 공통 규칙과 프로젝트 규칙이고, 그 아래에 라이브러리의 문서가 있습니다(12/28). 누르면 고치는 화면이 열립니다. 환경 화면에서도 사용자의 글에는 줄에 「수정」이 있습니다. 중앙 · 프로젝트 · 라이브러리의 환경 화면에서는 앱에 든 글도 내 글로 바꿉니다([지침이 전달되는 길](#/about/agents/agent-guides)).
+  - 관리자 앱이 아니면 환경 셋(중앙 · 프로젝트 · 라이브러리)과 「내 규칙」 · 「라이브러리」만 보입니다. 앱의 코드에 있는 글은 읽기만 합니다. 앱 개발의 글(앱 개발 환경 둘 · 양식 · 규칙 · 스킬 등)은 보이지 않고, 그 주소는 지침을 설명하는 소개의 글을 엽니다.
   - 소개에 같은 글이 있던 규칙과 스킬(머리말 `source:`)은 지침 글 하나로만 보입니다. 그 소개 글의 결정은 지침 글의 끝에 잇고, 옛 소개 주소는 그 글로 엽니다. 이 글들은 승인해야 바뀌므로 「확인 전」으로 세지 않습니다.
 - **맡은 에이전트**는 열린 PR 설명의 `명세:` 줄에서 읽습니다. 앱 안 대화는 이름으로 보이고 누르면 그 대화가 열립니다. 앱 밖 에이전트는 「앱 밖」으로 보입니다. 바뀐 파일이 없는 초안 PR도 「진행 중」으로 셉니다.
   - 맡은 이가 없는 승인한 명세에는 「에이전트에게 맡기기」가 있고, 사흘 멈춘 명세에만 「이어받기」가 있습니다. 명세에 조각이 적혀 있으면 PR이 없는 조각을 맡기고, 그런 조각이 둘 이상이면 고릅니다(처음 것이 기본). 다른 조각에 열린 PR이 있어도 남은 조각은 맡길 수 있습니다. 조각을 적지 않은 PR이 있으면 명세 전체를 맡은 것으로 봅니다. 누가 맡았는지 모르면(GitHub에 닿지 않을 때) 둘 다 보이지 않습니다.
@@ -308,6 +311,8 @@ code:
   - When every condition has a spec that fills it, "Approve together" can be pressed. When it cannot, the tooltip of the button says why. One screen shows the background and reason, the conditions, the specs to build (number of parts, areas, high-risk files) and what is not to be done.
   - An agent that did not write these texts then looks for missing conditions, specs that conflict and anything like a past goal, and the same screen shows what it found. You can approve only after it is done. Whether to approve with findings is up to you.
   - "Approve and start" approves the goal and the remaining specs in one pull request, adds the specs to "Entrusted specs" and starts them. The first part opens after the approval is merged into main. If any of the texts changed after the screen was opened, nothing is approved.
+  - When all the specs are done, an agent that did not do the work looks at the conditions of the goal one by one. The result is met, not met or could not be checked, with the evidence. The app reads the result only from the answer of the conversation it opened. The conversations that did the work have no way to write it. If the answer cannot be read, the app asks once more. If it does not finish within two hours, the condition stays "Not checked".
+  - The last "Report on the goal" stays at the top of the page of the goal. It shows the result and the evidence of each condition, and lists ideas outside the conditions, which were not done, under "For later". You look at the conditions that are yours to check.
   - When the background, the reason or a condition changes after a goal with conditions was approved, the goal waits for approval again and only the specs that fill its conditions stop. They also stop when the approval of the goal is cancelled or the goal ends.
   - A changed or stopped goal shows first why it changed, what was learned and what not to try again. The first background and reason come below. A check fails while one of these is empty.
   - An older goal with neither a background nor conditions is shown as written.
@@ -364,9 +369,9 @@ code:
   - When that check fails, it is not opened again. It shows once in the user's turn, in the Blocked pull requests group. The user presses Check again in the spec.
   - When every condition has passed and no pull request is open, the app shows the spec as Done. Open again on a finished spec asks which conditions fall short, removes their checks and returns it to In progress. A document in `archive/` is taken out.
   - Pull request numbers and files on evidence lines are links.
-- **Agent guides** shows the texts agents really receive in each of four environments, then the rules, skills, design principles, release and administration, and how the guides are handled ([How guidance reaches agents](#/about/agents/agent-guides)). Each screen has one address (`#/docs/guides/<environment, bundle or locks>`).
+- **Agent guides** shows the texts agents really receive in each of five environments, then the rules, skills, design principles, release and administration, and how the guides are handled ([How guidance reaches agents](#/about/agents/agent-guides)). Each screen has one address (`#/docs/guides/<environment, bundle or locks>`).
   - My rules on the first screen holds the common rules and the project rules, which the user edits directly, and the library documents follow below it (12/28). A click opens the screen that edits them. On an environment screen, the user's own texts also have Edit on their row.
-  - An app that is not the admin app shows only two environments (Central, and Projects and library), My rules and Library. Texts that come with the app are read only, and their rows say so. The texts for app development (its two environments, forms, rules, skills and so on) are not shown, and their addresses open the About section that explains the guidance.
+  - An app that is not the admin app shows only three environments (Central, Projects, Library), My rules and Library. Texts in the app code are read only. In these three environments you can replace the text files of the app with your own ([How guidance reaches agents](#/about/agents/agent-guides)). The texts for app development (its two environments, forms, rules, skills and so on) are not shown, and their addresses open the About section that explains the guidance.
   - A rule or skill that the About also carried (front matter `source:`) shows once, as the guide. The decisions of that About section follow at the end of the guide, and its old About address opens the guide. These texts change only with approval, so they are not counted as not reviewed.
 - **The agent in charge** is read from the `명세:` line in the description of an open PR. A conversation in the app shows by name, and a click opens it. An agent outside the app shows as "Outside the app". A draft PR with no changed files also counts as In progress.
   - An approved spec that nobody holds has "Give to an agent". Only a spec stalled for three days has "Take over". When the spec lists parts, the button gives a part that has no pull request, and the user picks when two or more are left (the first is the default). Parts that are left can be given while another part has an open pull request. A pull request that names no part counts as holding the whole spec. When the app does not know who holds it (GitHub cannot be reached), neither shows.

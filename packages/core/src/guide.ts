@@ -16,12 +16,15 @@ export const GUIDE_FILES: Record<GuideBranch, readonly string[]> = { outside: DE
 export const RESEARCH_FILES: readonly string[] = ['.agents/rules/research-use.md']
 
 /**
- * 사용자가 자기 글로 바꿀 수 있는 앱의 글 넷과 그 정본의 자리 (명세 157). 이 목록에 없는 글은 바꾸지 못한다.
+ * 사용자가 자기 글로 바꿀 수 있는 앱의 글과 그 정본의 자리 (명세 157). 이 목록에 없는 글은 바꾸지 못한다.
+ * 프로젝트(research)와 라이브러리(library)의 내 글은 따로다. 기본 글은 한 정본을 함께 쓴다 (12/29 사용자).
  * 앱을 쓰는 갈래(use)의 대화만 내 글을 받는다. 앱을 개발하는 대화는 늘 앱의 글을 받는다
  */
-export const MY_GUIDE_IDS = ['working-principles', 'core-principles', 'research', 'forms'] as const
+export const MY_GUIDE_IDS = ['working-principles', 'core-principles', 'research', 'library', 'forms'] as const
 export type MyGuideId = (typeof MY_GUIDE_IDS)[number]
-export const MY_GUIDE_FILES: Record<MyGuideId, string> = { 'working-principles': 'AGENTS.md', 'core-principles': '.agents/rules/working.md', research: '.agents/rules/research-use.md', forms: FORMS_DIR }
+export const MY_GUIDE_FILES: Record<MyGuideId, string> = { 'working-principles': 'AGENTS.md', 'core-principles': '.agents/rules/working.md', research: '.agents/rules/research-use.md', library: '.agents/rules/research-use.md', forms: FORMS_DIR }
+/** 그 글을 바꿀 때의 이름. 같은 정본을 받는 프로젝트와 라이브러리는 받는 대화로 가른다 */
+export const myGuideOf = (file: string, library: boolean): MyGuideId | undefined => MY_GUIDE_IDS.find((x) => MY_GUIDE_FILES[x] === file && x !== (library ? 'research' : 'library'))
 
 /** 스킬 파일 (앱 저장소 기준) */
 export const skillPath = (name: string): string => `.agents/skills/${name}/SKILL.md`
