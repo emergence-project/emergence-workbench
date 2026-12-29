@@ -11,12 +11,13 @@ import { testWorkers } from '../../scripts/test-workers.ts'
 // 앱 안 대화가 돌리는 시험은 일꾼 수를 줄인다: 여러 대화의 시험이 겹쳐 CPU가 다 찼다 (scripts/test-workers.ts, 12/26).
 export default defineConfig(async () => ({
   test: {
-    ...(await testWorkers()),
     globalSetup: ['../../scripts/ci/test-tmp.mjs'],
     // GitHub 공개 여부를 바깥에 묻지 않게 (src/testSetup.ts)
     setupFiles: ['./src/testSetup.ts'],
     env: { RW_LANG: 'ko', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'push.negotiate', GIT_CONFIG_VALUE_0: 'false' },
     testTimeout: 20_000,
     hookTimeout: 20_000,
+    // 앱 안 대화에서는 제한 시간도 늘리므로 맨 뒤에 편다
+    ...(await testWorkers()),
   },
 }))

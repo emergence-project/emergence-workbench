@@ -20,6 +20,7 @@ import { agentGitEnv } from './git.js'
 import { noteUnboxed } from './appHistory.js'
 import { ensureCodexAcp } from './codexAcp.js'
 import { ownChild, stopChildSurely } from './childStop.js'
+import { yieldCpu } from './threadShare.js'
 import { eachLine } from '../codexbox/lines.mjs'
 import { codexAppGuideConfig, codexBin } from './codexCli.js'
 import type { Unboxed } from '@rw/core/contract/agentChats'
@@ -233,7 +234,9 @@ function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, config
   // 앱을 고치는 Codex는 앱 밖과 같이 작업 폴더의 AGENTS.md · .agents/를 스스로 읽는다. 앱 저장소에서 도는 다른 대화(중앙 등)는 개발 지침을 읽지 않는다 (명세 133, codexCli.ts)
   const guide = spec.id === 'codex' && !appChat ? codexAppGuideConfig(cwd) : undefined
   const args = spec.id === AGY_ID ? [...cmd.args, ...agyArgs()] : cmd.args
-  return ownChild(spawn(cmd.file, args, { cwd, env: acpEnv({ ...agentGitEnv('parameters'), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true }))
+  const proc = ownChild(spawn(cmd.file, args, { cwd, env: acpEnv({ ...agentGitEnv('parameters'), ...cmd.env, ...env, ...(guide && { CODEX_CONFIG: JSON.stringify(guide) }), ...box?.env }), stdio: ['pipe', 'pipe', 'pipe'], shell: cmd.shell, windowsHide: true }))
+  if (appChat) yieldCpu(proc.pid)
+  return proc
 }
 
 /** Codex: codex는 있는데 연결부를 아직 받지 않았으면 받고 띄운다 (codexAcp.ts, 시험의 가짜 에이전트는 건너뜀) */
@@ -452,7 +455,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
           // 고른 모델이 아닌 모델로 답하게 된다: 조용히 넘기지 않는다
           const cur = modelsOf(opened)[0]?.resolved
           const cause = e instanceof Error ? str(rec(rec(e.cause).data).details) || e.message : '' // 연결부는 까닭을 data.details에 싣고 message는 「Internal error」다
-          out.push({ type: 'notice', warn: true, text: `${t('고른 모델을 적용하지 못했습니다', 'Could not apply the selected model')}: ${input.model}${cause ? ` (${cause.slice(0, 200)})` : ''}${cur ? `\n${t('답하는 모델', 'Answering model')}: ${cur}` : ''}` })
+          out.push({ type: 'notice', warn: true, model: true, text: `${t('고른 모델을 적용하지 못했습니다', 'Could not apply the selected model')}: ${input.model}${cause ? ` (${cause.slice(0, 200)})` : ''}${cur ? `\n${t('답하는 모델', 'Answering model')}: ${cur}` : ''}` })
         }
       }
       release()

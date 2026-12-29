@@ -233,7 +233,7 @@ export interface AgentChatsDeps extends OtherRunners {
   /** 설정 › 에이전트 (피드백을 언제 맡기고 언제 합치나 · 한 차례 한도) */
   settings?: () => AgentSettings; groupRoom?: () => boolean // groupRoom = 단체방 · 토론 (12/2 새 설치는 꺼짐, 없으면 켜짐)
   inApp?: (sha: string) => Promise<boolean | undefined> // 합친 커밋이 지금 도는 앱에 들어 있는가 (모르면 undefined)
-  prInApp?: (pr: number) => Promise<boolean | undefined> // PR 번호(squash 제목 「(#n)」)가 도는 앱에 있는가 (앱 밖 처리의 app(✓) 앞에, 12/2)
+  prInApp?: (pr: number) => Promise<boolean | undefined> // PR 번호(제목 「(#n)」 · 「Merge pull request #n」)가 도는 앱에 있는가 (앱 밖 처리의 app(✓) 앞에, 12/2)
   prOnMain?: (pr: number) => Promise<boolean | undefined> // PR 번호가 최신 main에 있는가 (되돌린 PR을 거르기, 12/26)
   prOnGithub?: (pr: number) => Promise<PrOnGithub> // 앱 저장소의 PR 하나 (다른 대화의 PR을 처리의 결과로 적기 앞에, 12/26). 읽지 못하면 던진다
   /**
