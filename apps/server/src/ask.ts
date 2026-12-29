@@ -85,7 +85,7 @@ export function isNewer(a?: string, b?: string): boolean {
 }
 
 /** Agent SDK에 든 Claude Code의 버전 (SDK package.json의 claudeCodeVersion) */
-function bundledClaudeVersion(resolve: (id: string) => string): string | undefined {
+export function bundledClaudeVersion(resolve: (id: string) => string = createRequire(import.meta.url).resolve): string | undefined {
   try {
     const pkg: unknown = JSON.parse(fs.readFileSync(path.join(path.dirname(resolve('@anthropic-ai/claude-agent-sdk')), 'package.json'), 'utf8'))
     return pkg && typeof pkg === 'object' && 'claudeCodeVersion' in pkg && typeof pkg.claudeCodeVersion === 'string' ? pkg.claudeCodeVersion : undefined

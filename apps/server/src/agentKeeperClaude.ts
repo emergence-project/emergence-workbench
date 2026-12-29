@@ -8,7 +8,7 @@
 import { EventEmitter } from 'node:events'
 import { PassThrough, Writable } from 'node:stream'
 import type { SpawnedProcess, SpawnOptions } from '@anthropic-ai/claude-agent-sdk'
-import { attachKeeper, type Keeper, openKeeper } from './agentKeeper.js'
+import { type Keeper, openKeeper } from './agentKeeper.js'
 
 /** 끊긴 앱 도구 호출에 주는 말 (에이전트가 읽는다) */
 export const CUT_CALL = 'The app restarted while this tool was running, so its result is unknown. It may or may not have taken effect. Check the current state first, and call it again only if it did not take effect.'
@@ -36,17 +36,19 @@ export interface ClaudeLink {
   /** SDK가 준 메시지의 줄 번호 (uuid로 찾는다). 대화 파일에 적은 뒤 keeper.ack에 준다 */
   numberOf: (uuid: string) => number | undefined
   keeper: () => Keeper | undefined
+  /** 대화를 닫는다. 아직 뜨는 중이면 뜬 뒤에 닫는다 */
+  close: () => void
 }
 
-/** attach가 있으면 그 지킴이에 다시 붙고, 없으면 새로 띄운다 */
-export function claudeLink(o: { root: string; attach?: { id: string; from: number }; onOpen?: (k: Keeper) => void; onSpawned?: (pid: number) => void }): ClaudeLink {
-  let keeper: Keeper | undefined
+/** attach가 있으면 그 지킴이(attachKeeper로 붙은 것)에 잇고, 없으면 새로 띄운다 */
+export function claudeLink(o: { root: string; attach?: { keeper: Keeper; from: number }; onOpen?: (k: Keeper) => void; onSpawned?: (pid: number) => void }): ClaudeLink {
+  let keeper: Keeper | undefined, closed = false
   const numbers = new Map<string, number>()
   const spawn = (cmd: SpawnOptions): SpawnedProcess => {
     const events = new EventEmitter(), stdout = new PassThrough()
     const early: (() => void)[] = []
     const later = (f: () => void) => { if (keeper) f(); else early.push(f) }
-    const state = { killed: false, exitCode: null as number | null, signalCode: null as NodeJS.Signals | null }
+    const state: { killed: boolean; exitCode: number | null; signalCode: NodeJS.Signals | null } = { killed: false, exitCode: null, signalCode: null }
     let rest = ''
     const stdin = new Writable({
       decodeStrings: false,
@@ -65,8 +67,9 @@ export function claudeLink(o: { root: string; attach?: { id: string; from: numbe
       events.emit('exit', code, signal)
     }
     void (async () => {
-      const k = o.attach ? await attachKeeper(o.root, o.attach.id, o.attach.from) : await openKeeper(o.root, { command: cmd.command, args: cmd.args, cwd: cmd.cwd, env: cmd.env })
+      const k = o.attach ? o.attach.keeper : await openKeeper(o.root, { command: cmd.command, args: cmd.args, cwd: cmd.cwd, env: cmd.env })
       keeper = k
+      if (closed) { k.close(); finish(null, 'SIGTERM'); return }
       if (k.hello.pid !== undefined && !o.attach) o.onSpawned?.(k.hello.pid)
       o.onOpen?.(k)
       for (const f of early.splice(0)) f()
@@ -89,13 +92,9 @@ export function claudeLink(o: { root: string; attach?: { id: string; from: numbe
       })
     })().catch((e: unknown) => { stdout.end(); events.emit('error', e instanceof Error ? e : new Error(String(e))) })
     cmd.signal.addEventListener('abort', () => { state.killed = true; later(() => keeper!.kill('SIGTERM')) }, { once: true })
-    return Object.assign(events, {
-      stdin, stdout,
-      get killed() { return state.killed },
-      get exitCode() { return state.exitCode },
-      get signalCode() { return state.signalCode },
-      kill(signal: NodeJS.Signals) { state.killed = true; later(() => keeper!.kill(signal)); return true },
-    }) as unknown as SpawnedProcess
+    // Object.assign은 getter를 그때의 값으로 베낀다: SDK가 이미 꺼진 것을 모르고 exit을 끝없이 기다린다
+    Object.defineProperties(events, { killed: { get: () => state.killed }, exitCode: { get: () => state.exitCode }, signalCode: { get: () => state.signalCode } })
+    return Object.assign(events, { stdin, stdout, kill(signal: NodeJS.Signals) { state.killed = true; later(() => keeper!.kill(signal)); return true } }) as unknown as SpawnedProcess
   }
-  return { spawn, keeper: () => keeper, numberOf: (u) => { const n = numbers.get(u); if (n !== undefined) for (const [k, v] of numbers) { if (v > n) break; numbers.delete(k) } return n } }
+  return { spawn, keeper: () => keeper, close: () => { closed = true; (keeper ?? o.attach?.keeper)?.close() }, numberOf: (u) => { const n = numbers.get(u); if (n !== undefined) for (const [k, v] of numbers) { if (v > n) break; numbers.delete(k) } return n } }
 }

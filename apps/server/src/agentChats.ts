@@ -38,7 +38,7 @@ import { changedAfterRewind } from './agentItems.js'
 export { editOf, fileEditOf, partsOfPatch, todosOf } from './agentItems.js'
 import { olderFile } from './agentChatOlder.js'
 import { packFile } from './agentTidy.js'
-export { handedAt, IDLE_MS, INTERRUPT_MS, LIVE, lastTouched, TASKS_MS, rowOf, type AgentChatsDeps, type Stored } from './agentChatsBase.js'
+export { handedAt, IDLE_MS, INTERRUPT_MS, LIVE, lastTouched, rowOf, type AgentChatsDeps, type Stored } from './agentChatsBase.js'
 export { inList } from './agentChatsList.js'
 import { CLOSING, INTERRUPT_MS, LIVE, type SendBody, type Session, type Stored, keyOf, now, rowOf, userItem, wireOf } from './agentChatsBase.js'
 import { answerQuestions } from './agentChatsRun.js'
@@ -137,7 +137,7 @@ export class AgentChats extends AgentChatsResume {
     // 뒤에서 명령이 도는 대화(닫으면 그 계산이 끊긴다)는 평소처럼 넘긴다
     const held = !!s && !LIVE.has(c.state) && this.holdsBack(c, !!m.typed) && !(c.live && (c.tasks ?? 0) > 0)
     // 댓글(comment)과 기록에 단 글(ask)은 명령처럼 도는 차례에 섞지 않는다 (12/28): 그 차례의 답이 그 글의 것이고, 아직 읽지 않은 댓글은 거둘 수 있게
-    if (s && !held && !((command || m.comment || m.ask) && LIVE.has(c.state)) && s.key === keyOf(c) && this.sameFolders(c, s) && !(c.pending ?? []).length && this.pushNoted(c, s, p)) {
+    if (s && !held && !s.renew && !((command || m.comment || m.ask) && LIVE.has(c.state)) && s.key === keyOf(c) && this.sameFolders(c, s) && !(c.pending ?? []).length && this.pushNoted(c, s, p)) {
       if (s.idle) { clearTimeout(s.idle); s.idle = undefined }
       s.last = Date.now()
       // 쉬던 에이전트에 보낸 지시는 새 차례를 연다: 되돌릴 자리 (일하는 중에 섞여 읽힌 지시는 아니다)
@@ -145,6 +145,11 @@ export class AgentChats extends AgentChatsResume {
       c.items.push(LIVE.has(c.state) ? userItem(m, false, undefined, true) : userItem(m, false, this.point(c)))
       if (!LIVE.has(c.state)) { c.state = 'running'; delete c.stoppedBy }
       this.touch(c)
+      return wireOf(c)
+    }
+    if (s?.renew && !LIVE.has(c.state) && this.jobsRun(c)) { // 옛 벽의 계산이 도는 중 (명세 162): 끝나면 닫고 새 에이전트가 읽는다
+      c.pending = [...(c.pending ?? []), p]
+      this.push(c, userItem(m, true))
       return wireOf(c)
     }
     if (s && !LIVE.has(c.state)) {
@@ -475,7 +480,9 @@ export class AgentChats extends AgentChatsResume {
     // 에이전트가 닫히기 전에 서버가 먼저 꺼질 수 있다: 스스로 닫는다는 것을 기다리지 않고 파일에 적는다. 안 적으면 다시 켤 때 이어 간 횟수에 센다 (12/27)
     for (const [id, a] of this.aborts) {
       const c = this.chats.get(id)
-      if (c && LIVE.has(c.state) && !this.sessions.get(id)?.stopping) { c.atClose = c.state === 'waiting' ? 'waiting' : 'running'; this.write(c) }
+      const s = this.sessions.get(id)
+      if (c?.keep && s?.keeper && !s.stopping) s.keeper.leave() // 에이전트는 계속 돈다 (명세 162)
+      else if (c && LIVE.has(c.state) && !s?.stopping) { c.atClose = c.state === 'waiting' ? 'waiting' : 'running'; this.write(c) }
       a.abort(CLOSING)
     }
   }

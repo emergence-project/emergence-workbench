@@ -6,7 +6,7 @@
 //
 // 소켓의 말 (한 줄에 JSON 하나)
 //   앱 → 지킴이: {key, from} 첫 줄 · {in: 줄} · {ack: 번호} · {end: true} 입력 닫기 · {kill: 신호} · {base: true} 지금의 하위 프로세스를 계산으로 세지 않기 · {leave: true} 앱을 끝냄 · {quit: true} 대화를 닫음(에이전트까지 끈다)
-//   지킴이 → 앱: {hello: {v, pid, sent, open, exit?}} · {n, l: 줄} · {err: 글} · {exit: {code, signal}}
+//   지킴이 → 앱: {hello: {v, pid, last, sent, open, took, tail, exit?}} · {n, l: 줄} · {err: 글} · {exit: {code, signal}}
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { timingSafeEqual } from 'node:crypto'
 import fs from 'node:fs'
@@ -27,6 +27,8 @@ fs.writeFileSync(OUT, '', { mode: 0o600 })
 let last = 0, sent = 0, acked = 0
 /** 답이 없는 에이전트의 요청: 번호 → {n, l} */
 const open = new Map()
+/** 에이전트에 넘긴 지시의 uuid (마지막 200개): 앱이 넘긴 줄 모르고 꺼졌어도 두 번 보내지 않게 */
+const took = []
 let client = null, exit = null, awaySince = Date.now(), left = false, busyAt = Date.now(), base = new Set()
 
 const agent = spawn(o.command, o.args, { cwd: o.cwd, env: o.env, stdio: ['pipe', 'pipe', 'pipe'], detached: true })
@@ -66,6 +68,7 @@ function input(l) {
   const m = json(l)
   if (m.type === 'control_response') open.delete(`c:${m.response?.request_id}`)
   else if (m.id !== undefined && !m.method) open.delete(`j:${JSON.stringify(m.id)}`)
+  if (m.type === 'user' && m.uuid) { took.push(m.uuid); if (took.length > 200) took.shift() }
   if (!exit) agent.stdin.write(`${l}\n`)
 }
 
@@ -128,7 +131,7 @@ const server = net.createServer((s) => {
       client = s
       left = false
       const from = Math.max(Number(m.from) || 0, acked)
-      say({ hello: { v: V, pid: agent.pid, last, sent, open: [...open.values()], tail, ...(exit && { exit }) } })
+      say({ hello: { v: V, pid: agent.pid, last, sent, open: [...open.values()], took, tail, ...(exit && { exit }) } })
       for (const row of fs.readFileSync(OUT, 'utf8').split('\n')) if (row) { const r = JSON.parse(row); if (r.n > from) say(r) }
       sent = last
       if (exit) { say({ exit }); if (acked === last) setTimeout(bye, 200) }

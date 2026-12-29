@@ -1,46 +1,45 @@
 /** 에이전트 대화: 차례 하나를 돌리는 run (agentChats.ts 머리 설명 참고) */
 import { restorableDelete } from './restorableDelete.js'
-import { heavyChanged, heavyShown, toldOf } from './heavyFacts.js'
+import { heavyShown, toldOf, heavyChanged } from './heavyFacts.js'
 import crypto from 'node:crypto'
 import os from 'node:os'
 import path from 'node:path'
-import { CENTRAL_RID, DEBATE_RID, type Reviewer } from '@rw/core/contract/agentChats'
-import type { AskQuestion, Chat, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
+import type { AskQuestion, ChatItem, ImageIn } from '@rw/core/contract/agentChats'
 import { ASK_TOOL, closedMessage, questionsOf, toolAnswers } from './agentQuestions.js'
-import { projectTools } from './agentCache.js'
-import { codeWrite, writeRun } from './agentWriteCopies.js'
+import { writeRun, codeWrite } from './agentWriteCopies.js'
 export { answerQuestions } from './agentQuestions.js'
 import { boxedClone } from './appBox.js'
-import { inGitBox } from './gitBox.js'
 import { appEnv } from './appWorktree.js'
 import { protectedNote, readProtectedList } from './protectedList.js'
-import { LIBRARY_RID, andAuto, autoOf, currentTool, envOf, reviewersOf, type AgentSettings } from '@rw/core'
-import { fillReview, reviewersFor, shutWhy, textOnly } from './agentReviewers.js'
-import { HERE, t } from './i18n.js'
-import { WorkbenchError } from './workbench.js'
+import { andAuto, LIBRARY_RID, autoOf, currentTool, envOf } from '@rw/core'
+import { projectTools } from './agentCache.js'
+import { t } from './i18n.js'
 import { accountEnv, accountNameOf, defaultClaudeDir } from './claudeAccounts.js'
 import type { RunInput, ToolDecision, Turn } from './agentRun.js'
 import { Inbox } from './agentInbox.js'
 import { askBase, askMetaOf, matchOf } from './agentAskRestore.js'
 import { ownOutputs } from './agentOwnOutput.js'
 import { foldersAt, WallError, walls, type Wall } from './envFolders.js'
-import { AgentChatsFolders, codexEdited, codexSession } from './agentChatsFolders.js'
+import { codexEdited, codexSession } from './agentChatsFolders.js'
+import { AgentChatsTurns } from './agentChatsTurns.js'
 import { APP_MERGE, describeStep, FILE_WRITE_TOOLS, judge, MCP, pathOf, PLAN_TOOL, posix, str, type PolicyCtx } from './agentPolicy.js'
 import { GhLimited } from './ghRest.js'
 import { RISK_KEY } from './highRisk.js'
 import { allowClose, closeFacts, PR_CLOSE, PR_CLOSE_KEY, type CloseFacts } from './prClose.js'
 import { unreadShape, weighCard } from './critical.js'
-import { appBriefFor, briefFor, CC_COMMAND, reviewPrompt, turnOf } from './agentPrompts.js'
-import { nameByAgent, needsTitle, TITLE_BRIEF } from './agentChatTitle.js'
-import { applyNarrow, keepOn, lowerMode, narrowNote, noteChange, pickPerm } from './agentTrustNarrow.js'
+import { appBriefFor, briefFor } from './agentPrompts.js'
+import { needsTitle, TITLE_BRIEF } from './agentChatTitle.js'
+import { keepOn, lowerMode, pickPerm } from './agentTrustNarrow.js'
 import { boxedCommand, boxedResult, trimBoxed } from './agentBoxedLog.js'
-import { commandEdits, editOf, fileEditOf, noteConcept, todosOf } from './agentItems.js'
-import { splitFixMark } from './recordFix.js'
+import { editOf, commandEdits, fileEditOf, noteConcept, todosOf } from './agentItems.js'
 import { applyJob, askOnJob, endJobs } from './agentJobs.js'
-import { type Answer, CLOSING, keptPlan, LIVE, MAX_TEXT, type Session, showQueued, type Stored, keyOf, now, rowOf, STALE_MS, wireOf } from './agentChatsBase.js'
-import { recordFailed, SELF_TURN } from './agentOriginAsks.js'
-import { type MessageState, messageStateOf, withdrawFrom } from './agentChatsWithdraw.js'
+import { type Answer, CLOSING, keptPlan, LIVE, MAX_TEXT, RENEW, type Session, type Stored, keyOf, now, STALE_MS } from './agentChatsBase.js'
+import { changeOf, type Keep, KEEP_STEADY_MS } from './agentKeep.js'
+import { dropKeeper, sweepKeepers } from './agentKeeper.js'
+import { SELF_TURN } from './agentOriginAsks.js'
 import { limitLeft } from './agentMockupAsk.js'
+import { COMMAND_TOOLS } from './agentInterrupted.js'
 import { apiLimitNotice } from './agentApiLimit.js'
 import { anchorOf } from './agentAnchor.js'
 import { compactWindowOfChat } from './agentCompact.js'
@@ -49,88 +48,50 @@ import { sandboxReady } from './agentIsolation.js'
 import type { GuideKind } from './agentGuide.js'
 
 /** 차례 하나 돌리기와 끝난 뒤 처리 (agentChats.ts에서 나눔) */
-export abstract class AgentChatsRun extends AgentChatsFolders {
-  /**
-   * 에이전트가 터미널 출력을 읽었다는 기록 (12/14 피드백 19:34 2단계 안 A, routes/terminal.ts): 그 도구 줄(terminal_read)의 요약을
-   * 「터미널 출력 n줄 읽음 · 가린 줄 m」으로 바꾼다. 도구 줄이 없으면(앱 밖에서 부름) 새 줄로 남긴다
-   */
-  noteTerminalRead(id: string, summary: string): void {
-    const c = this.must(id)
-    const step = c.items.slice(-20).reverse().find((it): it is Extract<ChatItem, { kind: 'step' }> => it.kind === 'step' && it.tool === 'terminal_read' && !it.summary)
-    if (step) { step.summary = summary; this.touch(c) } else this.push(c, { kind: 'step', at: new Date().toISOString(), tool: 'terminal_read', summary, done: true })
-  }
-
-  /** 앱이 보낸 지시 하나가 에이전트에게 읽혔는가 (12/9 #928 맡을 시간, agentChatsWithdraw.ts) */
-  messageState(id: string, prompt: string, line: string): MessageState {
-    return messageStateOf(this.chats.get(id), this.sessions.get(id), prompt, line)
-  }
-
-  /** 아직 읽지 않은 지시 하나를 거두고 그 줄 자리에 note를 남긴다 (12/9 #928, agentChatsWithdraw.ts). 거뒀는가를 돌려준다 */
-  withdraw(id: string, prompt: string, line: string, note: string): boolean {
-    const c = this.chats.get(id)
-    const r = c ? withdrawFrom(c, this.queue, prompt, line, note) : 'kept'
-    if (c && r === 'ended') this.finish(c, 'idle') // 다음 차례를 기다리던 다른 지시가 있으면 이어서 읽는다
-    else if (c && r === 'cut') this.touch(c)
-    return r !== 'kept'
-  }
-
-  /** 에이전트가 첫 답을 마치며 짓는 제목 (chat_title, 12/2 agentChatTitle.ts): 첫 줄 제목일 때 한 번만, 사용자가 바꾼 제목 · 준 제목은 그대로 */
-  nameByAgent(id: string, title: string): Chat {
-    const c = this.must(id)
-    if (nameByAgent(c, title)) this.touch(c)
-    return wireOf(c)
-  }
-  /** 아직 첫 줄 제목이라 에이전트가 지을 차례인가 (그때만 chat_title 도구를 준다) */
-  naming(id: string): boolean { const c = this.chats.get(id); return !!c && needsTitle(c) }
+export abstract class AgentChatsRun extends AgentChatsTurns {
+  /** 새 버전으로 연 에이전트가 벽 때문에 닫혔다: 같은 세션을 새로 연다 (agentChatsResume.ts) */
+  protected abstract resumeCut(): number
 
   /**
-   * 다른 에이전트의 검토 (agentReviewers.ts): 고른 검토자마다 따로 읽기만 하며 묻고 카드를 하나씩 붙인다. 일한 에이전트는 빼고, 읽는 중인 검토자는 건너뛴다.
-   * 격리에 든 폴더라 띄우지 않은 검토자는, 사용자가 골랐으면 카드에 까닭을 남긴다 (명세 168)
+   * 앱이 꺼진 사이에도 돈 대화에 다시 붙는다 (명세 162). 서버가 뜬 바로 뒤, 저절로 이어 가기(resumeRestarted)보다 먼저 한 번 부른다.
+   * 어느 대화도 가리키지 않는 지킴이는 먼저 치운다: 같은 세션을 새로 열기 전에 옛 에이전트가 꺼져 있게
    */
-  review(id: string, auto = false, by: readonly Reviewer[] = ['codex']): Chat {
-    const c = this.must(id), cwd = this.cwdOf(c)
-    const { ask, shut } = reviewersFor(by, c.agent ?? 'claude-code', this.deps, inGitBox(cwd))
-    const free = ask.filter((a) => !c.items.some((it) => it.kind === 'review' && it.by === a.by && it.text === undefined && !it.error))
-    if (!free.length) throw new WorkbenchError(409, t('이미 검토하는 중입니다', 'A review is already running'))
-    const jobs = free.map((a) => ({ ...a, ...reviewPrompt(c, { files: !textOnly(a.by), by: a.by }) })) // 카드를 붙이기 전에: 모두 같은 데까지 본다
-    if (!auto) for (const a of shut) this.push(c, { kind: 'review', at: now(), by: a, edits: jobs[0]!.edits, error: shutWhy([a]) })
-    const reviews = jobs.map((a) => {
-      const it: Extract<ChatItem, { kind: 'review' }> = { kind: 'review', at: now(), by: a.by, edits: a.edits, ...(auto && { auto }) }
-      this.push(c, it)
-      return { it, done: fillReview(a.ask, a.prompt, cwd, it, this.reviewMs, () => this.touch(c)) }
-    })
-    void Promise.all(reviews.map((r) => r.done)).then(() => this.reviewsDone(c, reviews.map((r) => r.it))).catch((e: unknown) => console.error('review line', e))
-    return wireOf(c)
+  reattach(): number {
+    const root = this.deps.keeper?.root
+    if (!root) return 0
+    const ids = this.kept.splice(0).filter((id) => this.chats.get(id)?.keep)
+    sweepKeepers(root, new Set(ids.map((id) => this.chats.get(id)!.keep!.id)))
+    for (const id of ids) {
+      const c = this.chats.get(id)!, keep = c.keep!
+      keep.tries = (keep.tries ?? 0) + 1
+      this.write(c)
+      void this.run(c, '', undefined, keep).catch((e: unknown) => console.error(`[chat] ${id}: could not reattach`, e))
+    }
+    return ids.length
   }
 
   /**
    * 에이전트를 열어 첫 지시를 넘기고, 닫힐 때까지 여러 차례를 받는다. 차례가 끝나면(result) 쉬는 상태로 두고 열어 둔다:
    * 다음 지시는 send가 inbox로 바로 넘기고, 뒤에서 돌던 명령이 끝나 에이전트가 스스로 이어 가면 다시 일하는 중이 된다.
+   * again = 새로 열지 않고 지킴이 아래에서 돌던 에이전트에 다시 붙는다: 설정 · 계정 · 권한은 연 때의 것이고, 차례는 돌던 그대로다
    */
-  /**
-   * 사용자가 화면에서 멈춰 세워 둔 대화인가 (명세 107 C7: 작업의 의견이 이런 대화를 깨우지 않는다). 앱 재시작 · 에이전트 · 한도로 멈춘 것은 아니다.
-   * 표시(stoppedBy)는 새 차례가 시작할 때 지운다. 차례가 끝날 때 지우면, 멈추는 신호 뒤에 「잘 끝남」이 늦게 온 차례에서 사라진다. 화면 · 다른 컴퓨터에는 보내지 않는다
-   */
-  stoppedByUser(id: string): boolean { const c = this.chats.get(id); return c?.state === 'stopped' && c.stoppedBy === 'user' }
-
-  protected async run(c: Stored, prompt: string, images?: ImageIn[]): Promise<void> {
-    delete c.stoppedBy
+  protected async run(c: Stored, prompt: string, images?: ImageIn[], again?: Keep): Promise<void> {
+    if (!again) delete c.stoppedBy
     this.startedAt.set(c.id, Date.now())
     const abort = new AbortController()
     this.aborts.set(c.id, abort)
     const inbox = new Inbox<Turn>()
     // 에이전트를 여는 때에만 계정을 정한다 (claudeAccounts.ts accountOf): 도는 차례의 계정은 바뀌지 않는다
-    this.fitAccount(c)
+    if (!again) this.fitAccount(c)
     // 시작 권한도 여는 때에만 맞춘다 (설정이 좁아졌으면 낮춤, agentTrustNarrow.ts). 낮췄다는 안내는 이 차례의 첫 말 앞에
-    this.fitTrust(c)
-    const session: Session = { inbox, key: keyOf(c), last: Date.now(), given: [prompt] }
-    prompt = this.takeTrustNote(c, prompt)
+    if (!again) this.fitTrust(c)
+    const session: Session = again ? { inbox, key: again.key, last: Date.now(), ...(again.given && { given: again.given }), ...(again.said && { said: again.said }) } : { inbox, key: keyOf(c), last: Date.now(), given: [prompt] }
+    if (!again) prompt = this.takeTrustNote(c, prompt)
     this.sessions.set(c.id, session)
     abort.signal.addEventListener('abort', () => this.close(session), { once: true })
-    c.state = 'running'
-    c.planOk = false
+    if (!again) { c.state = 'running'; c.planOk = false; delete c.keep }
     c.live = true
-    this.touch(c)
+    if (!again) this.touch(c)
     let ended: 'idle' | 'stopped' | 'error' = 'idle'
     // 피드백 대화의 한 차례 한도 (설정 › 에이전트): 넘으면 멈춘다
     const minutes = c.feedback ? this.deps.settings?.().minutes : undefined
@@ -153,17 +114,35 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       since = Date.now()
       if (minutes) arm(minutes * 60_000)
     }
-    turnStart()
+    if (!again) turnStart()
+    else if (minutes && LIVE.has(c.state)) {
+      since = again.since
+      const left = limitLeft(c.items, since, Date.now(), minutes * 60_000)
+      arm(left === 'wait' ? minutes * 60_000 : Math.max(left, 1))
+    }
     // 앱 고치기 대화: 이번 차례에 고치기 도구로 바꾼 파일 (명령으로 바꾼 파일과 가르려고)
-    let touched = new Set<string>()
+    let touched = new Set<string>(again?.touched)
     /** 결과를 기다리는 도구 호출의 단계 줄 (호출 id → 줄): 결과가 오면 done을 적는다. 다시 켜질 때 끊긴 명령을 가린다 (agentInterrupted.ts) */
     const running = new Map<string, Extract<ChatItem, { kind: 'step' }>>()
     /** 그 가운데 명령과 결과를 남길 호출 (agentBoxedLog.ts) */
     const logged = new Set<string>()
+    // 다시 붙음: 결과를 기다리던 호출은 단계 줄에서 되찾는다
+    if (again) for (const it of c.items) if (it.kind === 'step' && it.done === false && it.call) running.set(it.call, it)
+    /** 벽이 달라진 대화 (renew): 도는 명령과 계산이 끝나면 닫는다. 쉬는 대화도 같다 */
+    const renewIfQuiet = () => {
+      // 허락을 기다리는 명령은 아직 돌지 않는다
+      if (!session.renew || (c.tasks ?? 0) || [...running.values()].some((x) => !x.sub && COMMAND_TOOLS.has(x.tool) && !this.shownCard(c, x.call))) return
+      if (LIVE.has(c.state)) abort.abort(RENEW)
+      else this.close(session)
+    }
+    let attached = false
+    /** 새로 열려고 끊는 사이에 차례가 이미 끝났으면 멈춘 것이 아니다 */
+    const halted = () => (abort.signal.reason === RENEW && !LIVE.has(c.state) ? 'idle' : 'stopped')
     try {
       const app = this.workOf(c)
       let p: { repo: string; title: string; appRoot?: string }
-      if (app) {
+      if (app && again) p = { repo: this.cwdOf(c), title: app.profile?.name ?? 'Emergence Workbench' } // 도는 에이전트의 작업 폴더는 건드리지 않는다
+      else if (app) {
         const w = await app.prepare(c.id)
         if (c.worktree !== w.dir || c.branch !== w.branch) { c.worktree = w.dir; c.branch = w.branch; this.touch(c) }
         p = { repo: w.dir, title: app.profile?.name ?? 'Emergence Workbench' }
@@ -184,8 +163,8 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       // write · mode는 연 때의 값과 대화의 지금 값 가운데 좁은 쪽 (12/1 재검토: 차례 사이에 설정을 좁혀 대화 값을 낮췄는데 SDK가 가져간 지시로 같은 세션이 이어 가도
       // 옛 값으로 돌지 않게. 넓히는 것은 다음 세션부터). auto도 대화의 한 벌(write · mode · auto)과 연 때 mode의 한 벌 가운데 좁은 쪽 (agentTrustNarrow.ts).
       // 「웹 보기」만은 대화의 지금 값이다 (12/27 사용자 결정): 도는 차례에 「자동」으로 바꾸면 바로 묻지 않고, 좁히면 전처럼 바로 묻는다
-      let opened = { write: c.write, mode }
-      const ctx: PolicyCtx = { rid: c.rid, get write() { return opened.write === 'read' || c.write === 'read' ? 'read' : 'notes' }, get mode() { return lowerMode(opened.mode, c.mode) }, set mode(v) { opened = { ...opened, mode: v } }, planOk: false, scope: c.scope, repo: p.repo, ...(p.appRoot && { appRoot: p.appRoot }), /* 벽이 서면 환경의 폴더만 (명세 138) */ get readable() { return wall && folders ? [...folders.read, ...folders.write] : readable }, wall: () => wall, shut: () => shut, net: () => this.deps.env?.net(envOf(c.rid)), ownSite: (h) => !!c.own?.sites.includes(h), restorable: (cmd) => restorableDelete(cmd, p.repo, app && !app.profile?.id ? readProtectedList() : undefined), sandboxed: () => sandboxed, sandboxUp: () => sandboxUp, claimedBy: (f, r) => this.claimedBy(c.id, f, r ?? c.rid), auto: () => ({ ...andAuto(autoOf(c), autoOf({ write: c.write, mode: opened.mode, ...(c.auto && { auto: c.auto }) })), web: autoOf(c).web }), always: (k) => !!c.alwaysKeys?.some((a) => a.key === k), ...(app && !app.profile?.id && { protectedPaths: () => readProtectedList(), /* 격리가 걸린 대화에만: 아니면 셸이 이 권한을 스스로 켤 수 있다 */ lent: () => (sandboxed && sandboxUp ? this.deps.lent?.() ?? [] : []) }) }
+      let opened = again ? { write: again.write, mode: again.mode } : { write: c.write, mode }
+      const ctx: PolicyCtx = { rid: c.rid, get write() { return opened.write === 'read' || c.write === 'read' ? 'read' : 'notes' }, get mode() { return lowerMode(opened.mode, c.mode) }, set mode(v) { opened = { ...opened, mode: v } }, planOk: !!again && !!c.planOk, scope: c.scope, repo: p.repo, ...(p.appRoot && { appRoot: p.appRoot }), /* 벽이 서면 환경의 폴더만 (명세 138) */ get readable() { return wall && folders ? [...folders.read, ...folders.write] : readable }, wall: () => wall, shut: () => shut, net: () => this.deps.env?.net(envOf(c.rid)), ownSite: (h) => !!c.own?.sites.includes(h), restorable: (cmd) => restorableDelete(cmd, p.repo, app && !app.profile?.id ? readProtectedList() : undefined), sandboxed: () => sandboxed, sandboxUp: () => sandboxUp, claimedBy: (f, r) => this.claimedBy(c.id, f, r ?? c.rid), auto: () => ({ ...andAuto(autoOf(c), autoOf({ write: c.write, mode: opened.mode, ...(c.auto && { auto: c.auto }) })), web: autoOf(c).web }), always: (k) => !!c.alwaysKeys?.some((a) => a.key === k), ...(app && !app.profile?.id && { protectedPaths: () => readProtectedList(), /* 격리가 걸린 대화에만: 아니면 셸이 이 권한을 스스로 켤 수 있다 */ lent: () => (sandboxed && sandboxUp ? this.deps.lent?.() ?? [] : []) }) }
       // 제 도구 출력(계정 폴더의 projects/…/<세션>/tool-results)은 비밀로 보지 않는다 (12/2, agentOwnOutput.ts). Claude 대화만, 세션을 안 뒤
       ctx.own = ownOutputs(() => (c.agent === 'claude-code' && c.sessionId ? { configDir: accountEnv(this.deps.accounts, c).CLAUDE_CONFIG_DIR || defaultClaudeDir(), session: c.sessionId } : undefined))
       const claim = (file?: string, hold = false) => {
@@ -210,6 +189,7 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       const canUseTool = async (called: string, input: Record<string, unknown>, from?: { job?: string; call?: string }): Promise<ToolDecision> => {
         const tool = currentTool(called) // 옛 도구 이름도 지금 이름으로 판정하고 적는다 (12/27)
         if (off()) return { allow: false, message: 'The turn was stopped.' }
+        if (session.renew) return new Promise(() => {}) // 옛 벽의 에이전트에는 새 허락을 주지 않는다: 곧 닫히고, 새로 연 에이전트가 다시 묻는다
         // 질문 카드 (12/13 피드백 12/10 09:52 「(가)」): AskUserQuestion은 무엇을 바꾸지 않고 사용자에게 묻기만 하므로 허락 판정 대신 질문 카드로 묻고, 고른 답을 도구 입력의 answers로 돌려준다
         const questions = tool === ASK_TOOL ? questionsOf(input) : undefined
         if (questions) return askQuestions(questions, input, from)
@@ -238,10 +218,12 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         }
         ctx.mergeRisk = () => risk; ctx.prClose = () => closing
         const v = judge(ctx, tool, input)
+        const shown = this.shownCard(c, from?.call) // 다시 붙기 전에 이 호출로 띄운 카드 (명세 162)
         const risky = v.kind === 'ask' && v.key.startsWith(RISK_KEY), closes = v.kind === 'ask' && v.key.startsWith(PR_CLOSE_KEY)
         // 새 카드를 띄우면 앞 카드의 허락은 버린다: 이 카드에서 거절하면 허락이 남지 않는다. 다시 켜기 전의 허락도 이 호출에는 쓰지 않고 버린다 (12/1 독립 검토)
         if (risky) { delete c.riskOk; delete c.noCard }
         if ((risky || closes) && c.preAllowed?.match === matchOf(tool, input)) delete c.preAllowed
+        if (shown && v.kind !== 'ask') { shown.answer = v.kind; shown.expired = true; this.runAfterAnswer(c); this.touch(c) } // 새 버전의 판정은 묻지 않는다
         if (v.kind === 'allow') {
           if (risk) { c.riskOk = risk.head; c.noCard = true } if (v.claim) { claim(v.claim, holds(tool)); edited(tool, input, v.claim) } else noteConcept(c, tool, input)
           return { allow: true, ...(v.note && { note: v.note }) }
@@ -280,9 +262,9 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
           ran('once'); this.touch(c)
           return { allow: true, ...(note && { note }) }
         }
-        const id = crypto.randomBytes(6).toString('hex')
+        const id = shown?.id ?? crypto.randomBytes(6).toString('hex')
         // 다시 켜져도 카드를 남기려고 물을 때의 상태를 적어 둔다 (agentAskRestore.ts)
-        const base = await askBase(p.repo, c.ci).catch(() => undefined)
+        const base = shown ? c.askMeta?.[id]?.base : await askBase(p.repo, c.ci).catch(() => undefined)
         if (off()) return { allow: false, message: 'The turn was stopped.' } // 상태를 적는 동안 멈췄다 (차례가 이미 끝났을 수 있다)
         c.askMeta = { ...c.askMeta, [id]: askMetaOf(match, v, input, base) }
         const answer = new Promise<Answer>((resolve) => {
@@ -292,7 +274,8 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         c.state = 'waiting'
         // 하위 에이전트가 물은 허락: 작업 현황의 그 백그라운드 줄이 「허락 기다림」과 「답하기」를 보인다
         if (from?.job) c.jobs = askOnJob(c.jobs, from.job, id)
-        this.push(c, { kind: 'ask', at: now(), id, tool: tool.replace(MCP, ''), summary: v.summary, ...(v.plan !== undefined && { plan: v.plan }), ...(v.does && { does: v.does }), ...(v.once && { once: true }), ...(v.untilMerge && { untilMerge: true as const }), ...(v.critical && { critical: v.critical }), ...unreadShape(v, weight), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }), ...toldOf(tool, input), ...(heavy && { heavy, ...heavyShown(tool, input, ctx.repo) }) })
+        if (shown) this.touch(c)
+        else this.push(c, { kind: 'ask', at: now(), id, tool: tool.replace(MCP, ''), summary: v.summary, ...(v.plan !== undefined && { plan: v.plan }), ...(v.does && { does: v.does }), ...(v.once && { once: true }), ...(v.untilMerge && { untilMerge: true as const }), ...(v.critical && { critical: v.critical }), ...unreadShape(v, weight), ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }), ...toldOf(tool, input), ...(heavy && { heavy, ...heavyShown(tool, input, ctx.repo) }) })
         if (v.plan !== undefined) this.replacePlans(c) // 다시 켠 뒤 남은 옛 계획 카드는 이 카드가 대신한다
         const got = await answer
         this.asks.delete(id)
@@ -336,14 +319,16 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         return a === 'deny' ? { allow: false, message: got.note ? `${who} declined this and said what to do instead: ${got.note}` : `${who} declined this. Do not try it again in another way; continue without it or ask the user.` } : { allow: true, ...(note && { note: noteOf(kept) }) }
       }
       const askQuestions = async (questions: AskQuestion[], input: Record<string, unknown>, from?: { job?: string; call?: string }): Promise<ToolDecision> => {
-        const id = crypto.randomBytes(6).toString('hex')
+        const shown = this.shownCard(c, from?.call)
+        const id = shown?.id ?? crypto.randomBytes(6).toString('hex')
         const answer = new Promise<Answer>((resolve) => {
           this.asks.set(id, resolve)
           abort.signal.addEventListener('abort', () => resolve({ answer: 'deny' }), { once: true })
         })
         c.state = 'waiting'
         if (from?.job) c.jobs = askOnJob(c.jobs, from.job, id)
-        this.push(c, { kind: 'ask', at: now(), id, tool: ASK_TOOL, summary: questions[0]!.question, questions, ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
+        if (shown) this.touch(c)
+        else this.push(c, { kind: 'ask', at: now(), id, tool: ASK_TOOL, summary: questions[0]!.question, questions, ...(from?.job && { sub: true }), ...(from?.call && { call: from.call }) })
         const got = await answer
         this.asks.delete(id)
         if (this.closing) return { allow: false, message: 'The app is restarting. Ask again in words after it is back.' }
@@ -357,9 +342,31 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       // 받는 지침 (12/4 D1, agentGuide.ts): 다른 앱(profile)을 고치는 대화는 그 앱의 규칙을 따르므로 넣지 않는다. 언어는 설정 › 대화 언어
       const guideOf = (kind: GuideKind, repo?: string) => ({ ...(this.deps.guide && !app?.profile?.id && { guide: this.deps.guide({ kind, agent: c.agent, ...(repo && { repo }) }) }), ...(this.deps.lang && { lang: this.deps.lang() }), ...(c.parent && (kind === 'central' || kind === 'project' || kind === 'library') && this.deps.report && { report: this.deps.report() }) })
       // 중앙이 연 하위 대화는 시작할 때 서버 주소 · 작업 폴더 · 계정을 안다 (11/30 피드백 「하위 대화」)
+      const guide = app ? guideOf(c.feedback ? 'feedback' : 'app') : guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : c.rid === LIBRARY_RID ? 'library' : 'project', p.repo)
+      const box = this.deps.keeper
+      // 지킴이 (명세 162): Claude 대화만. 스위치를 꺼도 이미 도는 것에는 붙고, 차례를 마치면 닫는다
+      const keeper: RunInput['keeper'] = box && (again || (box.on() && this.runnerFor(c) === this.deps.runner)) ? {
+        root: box.root, guide: JSON.stringify(guide),
+        ...(again && { attach: { id: again.id, from: again.n, jobs: (c.jobs ?? []).filter((j) => j.state === 'running'), ...(again.state && { state: again.state }) } }),
+        opened: (k, shape, state) => {
+          attached = true
+          if (!again) c.keep = { id: k.id, n: 0, key: session.key, write: opened.write, mode: opened.mode, at: now(), shape, since, touched: [] }
+          session.keeper = {
+            leave: () => { session.left = true; if (c.keep) delete c.keep.tries; this.write(c); k.detach(!!box.quits?.()) },
+            now: () => ({ since, touched: [...touched], state: state(), ...(session.given && { given: session.given }), ...(session.said && { said: session.said }) }),
+            ack: (n) => k.ack(n), rest: () => k.restBase(),
+          }
+          this.write(c)
+          if (!again) return
+          setTimeout(() => { if (c.keep === again) delete again.tries }, KEEP_STEADY_MS).unref()
+          const change = changeOf(again.shape, shape, Date.parse(again.at))
+          if (change === 'now') { session.renew = renewIfQuiet; renewIfQuiet() } else if (change || !box.on()) session.stale = true
+          if (!abort.signal.aborted && !LIVE.has(c.state)) this.idleLater(c, session, session.stale && this.settled(c) ? STALE_MS : undefined)
+        },
+      } : undefined
       const place = c.parent ? { cwd: p.repo, server: this.deps.server?.(), account: accountNameOf(this.deps.accounts, c), shotsPort: env.SHOTS_PORT, computer: os.hostname().replace(/\.local$/i, '') } : undefined
       const input: RunInput = {
-        prompt,
+        prompt, ...(keeper && { keeper }),
         ...(images?.length && { images }),
         mode,
         model: c.model,
@@ -371,8 +378,8 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         ...(c.rid !== CENTRAL_RID && c.rid !== DEBATE_RID && { skillsRepo: p.repo }),
         extraDirs: app ? [] : this.deps.extraDirs(), ...(folders && { folders, lent: folders.lent }), ...(net && { net, noAsk: !!c.asked, lastBox: c.box }),
         brief: (app
-          ? appBriefFor({ branch: c.branch ?? '', boxed: !!c.worktree && boxedClone(c.worktree) && (c.agent ?? 'claude-code') === 'claude-code', write: c.write, mode, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...reads, ...guideOf(c.feedback ? 'feedback' : 'app') })
-          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, ...(c.asked && { asked: c.asked.kind }), ...projectTools(p.repo, prompt), ...reads, ...guideOf(c.rid === CENTRAL_RID || c.rid === DEBATE_RID ? 'central' : c.rid === LIBRARY_RID ? 'library' : 'project', p.repo) }))
+          ? appBriefFor({ branch: c.branch ?? '', boxed: !!c.worktree && boxedClone(c.worktree) && (c.agent ?? 'claude-code') === 'claude-code', write: c.write, mode, ...(app.profile?.id && { other: app.profile }), feedback: !!c.feedback, agent: c.agent, parent: !!c.parent, place, ...(c.screen && { screen: true }), ...reads, ...guide })
+          : briefFor({ rid: c.rid, title: p.title, scope: c.scope, write: c.write, mode, others: others.map((o) => ({ title: o.title, claims: o.claims })), agent: c.agent, parent: !!c.parent, place, boxed: sandboxReady().ready, ...(c.asked && { asked: c.asked.kind }), ...projectTools(p.repo, prompt), ...reads, ...guide }))
           + (needsTitle(c) ? `\n${TITLE_BRIEF}` : ''), // 첫 줄 제목이면 첫 답 끝에 한 번 짓기 (12/2, agentChatTitle.ts)
         write: c.write,
         ...(app ? { appChat: c.id } : c.rid === CENTRAL_RID && { central: true }), ...(c.rid !== CENTRAL_RID && { chat: c.id }), env,
@@ -386,14 +393,17 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
         control: (x) => { session.interrupt = x.interrupt; session.unread = x.unread; session.stopTask = x.stopTask },
       }
       for await (const e of this.runnerFor(c)(input)) {
+        if (session.left) break // 앱이 닫힌다: 여기부터는 다시 켜진 앱이 받는다
         session.last = Date.now()
+        // 이 사건과 함께 적히게 먼저 옮긴다. 차례 끝은 아래에서 다 기다린 뒤에: 그 전에 꺼지면 다시 받아야 차례가 끝난다
+        if (e.n !== undefined && c.keep && e.type !== 'result') c.keep.n = e.n
         if (e.type === 'session') { this.sessionOpened(c, e, sandboxed && sandboxUp); continue }
         if (e.type === 'mark') { c.lastMark = e.uuid; continue }
         if (e.type === 'notice') { this.push(c, { kind: 'notice', at: now(), text: e.text.slice(0, MAX_TEXT), ...(e.warn && { warn: true }) }); continue } // 답변도 차례도 아니다: 쉬는 대화를 도는 중으로 바꾸지 않는다
         // 도구 결과: 차례를 새로 열지 않는다 (차례가 끝난 뒤 오는 뒤의 결과도). 끊긴 뒤 다시 켜지면 done이 없는 명령만 「결과 모름」이다
-        if (e.type === 'toolDone') { const s = running.get(e.id); if (s) { running.delete(e.id); s.done = true; if (logged.delete(e.id)) { Object.assign(s, boxedResult(e)); trimBoxed(c.items) } this.write(c) } continue }
+        if (e.type === 'toolDone') { const s = running.get(e.id); if (s) { running.delete(e.id); s.done = true; if (logged.delete(e.id)) { Object.assign(s, boxedResult(e)); trimBoxed(c.items) } this.write(c); session.renew?.() } continue }
         if (e.type === 'delta') { this.drafting(c, e.text); continue }
-        if (e.type === 'tasks') { if ((c.tasks ?? 0) !== e.count) { c.tasks = e.count || undefined; this.touch(c); if (session.stale && this.settled(c)) this.idleLater(c, session, STALE_MS) } continue }
+        if (e.type === 'tasks') { if ((c.tasks ?? 0) !== e.count) { c.tasks = e.count || undefined; this.touch(c); if (session.stale && this.settled(c)) this.idleLater(c, session, STALE_MS); session.renew?.() } continue }
         if (e.type === 'job') { const jobs = applyJob(c.jobs, e.id, e.patch, now()); if (jobs !== c.jobs) { c.jobs = jobs; this.touch(c) } continue }
         if (e.type === 'status') { if (!!c.compacting !== e.compacting) { c.compacting = e.compacting || undefined; this.touch(c) } continue }
         // 쉬던 에이전트가 스스로 이어 감 (뒤에서 돌던 명령이 끝남 등) 또는 쉬는 동안 받은 지시
@@ -435,6 +445,8 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
           // 다음 지시의 되돌릴 자리
           if (app?.snapshot) c.snap = await app.snapshot(p.repo).catch(() => c.snap)
           touched = new Set()
+          if (session.left) break
+          if (e.n !== undefined && c.keep) c.keep.n = e.n
           this.push(c, { kind: 'result', at: now(), ok: e.ok, ...(e.cost !== undefined && { cost: e.cost }), ...(e.spent !== undefined && { spent: e.spent }), ...(e.seconds !== undefined && { seconds: e.seconds }), ...(e.tokens && { tokens: e.tokens }), ...(e.context && { context: e.context }), ...(e.breakdown && { breakdown: e.breakdown }) })
           if (e.breakdown) dropOlderBreakdowns(c.items)
           // 멈춤으로 끊긴 차례: 오류가 아니다. 에이전트는 열어 두어 다음 지시가 맥락을 이어 간다
@@ -445,9 +457,9 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
           this.turnEnd(c, session)
         }
       }
-      if (abort.signal.aborted) ended = 'stopped'
+      if (abort.signal.aborted) ended = halted()
     } catch (e) {
-      if (abort.signal.aborted) ended = 'stopped'
+      if (abort.signal.aborted || (again && !attached)) ended = halted()
       else {
         ended = 'error'
         const msg = e instanceof Error ? e.message : String(e)
@@ -455,6 +467,13 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
       }
     } finally {
       if (limit) clearTimeout(limit)
+      if (session.left || (again && !attached && abort.signal.reason === CLOSING)) {
+        this.close(session); this.aborts.delete(c.id); this.sessions.delete(c.id)
+        return // 대화는 도는 그대로 파일에 남는다
+      }
+      if (again && !attached) { dropKeeper(this.deps.keeper!.root, again.id); this.reopen(c, session); return }
+      if (abort.signal.reason === RENEW && LIVE.has(c.state) && c.state !== 'queued') { this.orderly.add(c.id); this.reopen(c, session); return }
+      delete c.keep
       if (overtime) c.items.push({ kind: 'error', at: now(), text: t(`한 차례 한도 ${minutes}분을 넘어 멈췄습니다. 이어서 지시하면 다시 시작합니다`, `Stopped after the ${minutes}-minute limit. Send a message to continue`) })
       this.aborts.delete(c.id)
       this.close(session)
@@ -497,107 +516,19 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
     }
   }
 
-  /**
-   * 대기 중인 좁힘을 적용한다 (12/1 「시작 권한은 좁아질 때만 열린 대화도 따라감」, agentTrustNarrow.ts). 설정이 좁아졌을 때 적어 둔 칸만.
-   * 쉬는 대화와 차례를 여는 때에만 부른다(도는 차례의 권한은 바꾸지 않는다). 낮췄으면 대화 기록에 옅은 줄, 에이전트에게 가는 다음 말에 안내,
-   * 그리고 열린 에이전트를 닫는다: ctx는 열 때 write · mode가 굳으므로 옛 세션으로 도는 차례(스스로 이어 감 · 하위 에이전트 완료)가 없게. true = 바뀜
-   */
-  protected fitTrust(c: Stored): boolean {
-    const n = applyNarrow(c)
-    if (!n) return false
-    c.items.push({ kind: 'narrowed', at: now(), ...n })
-    c.trustNote = narrowNote(n)
-    const s = this.sessions.get(c.id)
-    if (s) this.close(s)
-    return true
-  }
-  /** 에이전트에게 가는 말 앞에 붙일 권한 안내 (한 번만). 에이전트에게 넘기는 자리(run · pushNoted)에서만 꺼낸다: 보내다 실패해도 사라지지 않게 */
-  protected takeTrustNote(c: Stored, prompt: string): string {
-    const note = c.trustNote
-    if (!note || CC_COMMAND.test(prompt.trim())) return prompt
-    delete c.trustNote
-    return `${note}\n\n${prompt}`
-  }
-  /** 열어 둔 에이전트에 지시를 넘긴다 (send). 닫혔으면 넘기지 않고 안내도 꺼내지 않는다 */
-  protected pushNoted(c: Stored, s: Session, p: Turn): boolean {
-    if (s.inbox.closed) return false
-    ;(s.given ??= []).push(p.prompt)
-    return s.inbox.push(c.trustNote ? { ...p, prompt: this.takeTrustNote(c, p.prompt) } : p)
-  }
-  /**
-   * 설정이 바뀐 때 (설정 PUT · 서버 값 맞춤): prev → 지금 설정에서 좁아진 칸만 대화마다 대기 중인 좁힘으로 적고,
-   * 쉬는 대화(보관하지 않은)는 바로 적용한다. 도는 대화 · 보관한 대화는 다음 차례를 열 때(run · send).
-   * 돌려주는 수 = 이번 저장으로 좁아질 열린 대화 수 (화면의 「열린 대화 n개가 다음 차례부터 좁아집니다」)
-   */
-  syncTrust(prev: AgentSettings): number {
-    const s = this.deps.settings?.()
-    if (!s) return 0
-    let n = 0
-    for (const c of this.chats.values()) {
-      const had = JSON.stringify(c.narrowTo ?? null)
-      if (noteChange(c, prev, s) && !c.archived) n++
-      const changed = had !== JSON.stringify(c.narrowTo ?? null)
-      if (!c.archived && this.settled(c) && this.fitTrust(c)) { this.write(c); this.deps.notify(rowOf(c)) }
-      else if (changed) this.write(c)
-    }
-    return n
-  }
-  /** 차례 하나가 잘 끝남: 쉬는 상태로 두고 에이전트는 열어 둔다. 설정을 바꿔 기다리는 지시가 있으면 닫고 다시 연다(finish) */
-  protected turnEnd(c: Stored, s: Session, state: 'idle' | 'stopped' = 'idle'): void {
-    c.state = state
-    c.claims = []
-    if (state === 'idle') delete c.restarts
-    if (c.record && c.recordTurn) {
-      // 멈춘 차례는 기록에 적지 않는다 (사용자가 이어 쓰거나 대화에서 이어 하면 다시 넘긴다)
-      c.recordTurn = false
-      if (state === 'idle') this.writeRecordAnswer(c)
-    }
-    this.settleOrigin(c, s, state)
-    // 저절로 검토 (설정 › 에이전트 › 권한과 자동화 범위): 이번 차례에 파일을 고쳤으면 「검토자」로 고른 에이전트 가운데 일한 에이전트가 아닌 것이 검토한다 (명세 168, 그 전에는 Claude의 대화만).
-    // 검토자가 없거나 이 컴퓨터에서 쓸 수 없으면 건너뛰고, 끝난 차례는 여느 때처럼 사용자 차례로 남는다 (12/1 사용자 결정 「다른 에이전트가 없으면 나에게 묻는다」)
-    const settings = this.deps.settings?.()
-    const by = settings ? reviewersOf(settings) : []
-    if (state === 'idle' && settings?.review === 'edits' && by.length && c.items.slice(c.items.map((x) => x.kind).lastIndexOf('user')).some((x) => x.kind === 'edit')) try { this.review(c.id, true, by) } catch { /* 검토 중이거나 쓸 수 있는 검토자가 없으면 건너뜀 */ }
-    // 차례가 끝나 쉬게 된 대화: 도는 동안 좁아진 설정을 이제 맞춘다 (다음 차례는 새 값으로, send가 에이전트를 다시 연다)
-    // 읽지 않은 지시(inbox에 남음 · SDK가 가져갔지만 아직 읽지 않음)가 있으면 같은 세션에서 이어 돌므로 낮추지 않고 대기로 둔다
-    if (state === 'idle' && this.settled(c) && !s.inbox.size && !s.unread?.().length) this.fitTrust(c)
+  /** 에이전트를 잃었거나 닫은 도는 대화를 앱이 다시 켜졌을 때처럼 같은 세션으로 새로 연다. 읽히지 않은 지시는 「다음에 보냄」으로 */
+  private reopen(c: Stored, session: Session): void {
+    const left = [...(session.unread?.() ?? c.keep?.state?.sent.map((x) => x.turn) ?? []), ...session.inbox.drain()].filter((x) => x.prompt)
+    this.close(session)
+    this.aborts.delete(c.id); this.sessions.delete(c.id)
+    this.undraft(c)
+    if (left.length) c.pending = [...left, ...(c.pending ?? [])]
+    this.settleRestarted(c)
     this.touch(c)
-    if (state === 'idle' && this.passPending(c, s)) return
-    if ((c.pending ?? []).length || (s.stale && this.settled(c))) { this.close(s); return }
-    this.idleLater(c, s)
-    this.next()
+    this.resumeCut()
   }
-
-  /**
-   * 기다리던 말인데 뒤에서 명령이 돌면, 닫지 않고 이 에이전트가 읽게 한다: 닫으면 그 명령이 끊긴다.
-   * 환경이 바뀌어 기다린 말(명령이 끝나면 닫는다, stale)과 제 차례를 기다린 기록 글(apart, 12/28)이다
-   */
-  private passPending(c: Stored, s: Session): boolean {
-    if (!c.pending?.length || !this.jobsRun(c) || s.key !== keyOf(c)) return false
-    const moved = this.wallMoved(c, s), apart = c.pending[0]!.apart
-    if (!moved && !apart) return false
-    const { rest, prompt, images, typed } = turnOf(c.pending)
-    if (!this.pushNoted(c, s, { prompt, ...(images.length && { images }), ...(typed && { typed: true }), ...(apart && { apart }) })) return false
-    Object.assign(c, { pending: rest, state: 'running' }); if (moved) s.stale = true
-    if (!rest.length) delete c.pending
-    showQueued(c, rest.length)
-    this.touch(c); return true
-  }
-
-  /** 이번 차례(마지막 내 지시 뒤)의 것과 주 에이전트의 마지막 글 */
-  private lastTurn(c: Stored): { turn: ChatItem[]; text?: string } {
-    let from = c.items.length; while (from > 0 && c.items[from - 1]!.kind !== 'user') from--
-    const turn = c.items.slice(from)
-    return { turn, text: [...turn].reverse().find((it): it is Extract<ChatItem, { kind: 'text' }> => it.kind === 'text' && !it.sub)?.text.trim() }
-  }
-
-  /** 기록 대화의 이번 차례 답: 주 에이전트의 마지막 글과 고친 곳 */
-  protected writeRecordAnswer(c: Stored): void {
-    if (!c.record || !this.deps.recordAnswer) return
-    const { turn, text } = this.lastTurn(c)
-    const edits = turn.filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit').map((it) => ({ file: it.file, added: it.added, removed: it.removed }))
-    if (!text && !edits.length) return
-    const fix = splitFixMark(text ?? ''); c.needsEdit = (fix.needs && c.write === 'read') || undefined
-    try { this.deps.recordAnswer(c.rid, c.record, fix.text, edits) } catch (e) { recordFailed(c, e) }
+  /** 이 호출로 띄워 아직 답하지 않은 카드: 앱이 다시 켜진 뒤 같은 물음이 다시 오면 새로 띄우지 않고 그 카드에 잇는다 */
+  private shownCard(c: Stored, call: string | undefined): Extract<ChatItem, { kind: 'ask' }> | undefined {
+    return call ? c.items.find((it): it is Extract<ChatItem, { kind: 'ask' }> => it.kind === 'ask' && it.call === call && !it.answer) : undefined
   }
 }

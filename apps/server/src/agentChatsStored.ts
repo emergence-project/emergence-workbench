@@ -16,6 +16,7 @@ import type { PrOnGithub } from './commitsInApp.js'
 import type { Wake } from './agentCentralWake.js'
 import type { ChatFolders, Wall } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
+import type { Keep } from './agentKeep.js'
 
 export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archived' | 'jobs' | 'asked' | 'handedTo' | 'originAsks'> & import('./agentHandOver.js').HandFields & import('./highRisk.js').RiskMarks & import('./mergeStuck.js').MergeSeen & import('./prClose.js').CloseMarks &import('./reviewerModel.js').MadeBy & import('./agentTrustNarrow.js').TrustFields & import('./agentChatTitle.js').TitleFields & {
   /** 잘린 앞줄을 저장하기 시작했을 때의 trimmed (agentChatOlder.ts): 그 앞의 줄은 저장하지 않아 되살리지 못한다 */ olderFrom?: number
@@ -31,6 +32,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 지금 차례에 사용자가 직접 친 말이 있다 (agentNextChats.ts): 정리하고 옮기라고 끼어들지 않는다 */ typedTurn?: true
   /** 중앙의 하위 대화: 마지막 차례를 누가 시작했나 (agentKidTurn.ts). 없으면 모르는 것이라 그 끝은 중앙을 깨운다 */ turnFrom?: import('./agentKidTurn.js').TurnFrom | undefined
   /** 사용자가 「지금 검수」로 연 검수 대화 (12/27, plugins/proposals). 화면과 다른 컴퓨터에는 보내지 않는다 */ screenBy?: 'user'
+  /** 앱이 다시 켜져도 도는 에이전트 (명세 162, agentKeep.ts). 에이전트가 열려 있는 동안만 있다 */ keep?: Keep
   sessionId?: string; /** 앱이 시킨 일 (명세 110) */ asked?: import('./agentAsked.js').Asked
   /** 옮기라고 고른 옛 형식 작업 (명세 113): 이 대화만, 이 작업만 task_convert로 옮긴다 */ converts?: string[]
   /** 늘 허락한 것: 판정 열쇠와 보일 이름. untold는 다시 켠 뒤 답한 보호 경로 허락을 아직 에이전트에게 알리지 않음 (그 열쇠로 처음 통과하는 호출에 알리고 지운다) */
@@ -146,6 +148,11 @@ export interface Session {
   granted?: { want: import('@rw/core/contract/envAsk').EnvWant; place: string }[]
   /** 멈춤을 눌러 차례를 끊는 중: 다음 result는 오류가 아니라 멈춤이다 */
   stopping?: boolean
+  /**
+   * 지킴이 아래의 에이전트 (명세 162). leave = 앱이 꺼질 때 떨어지기, now = 대화 파일에 적을 지금 값, ack = 그 줄까지 적었다, rest = 뒤에서 도는 일 없이 쉰다.
+   * left = 떨어졌다: 그 뒤의 사건과 마무리는 대화를 바꾸지 않는다. renew = 새 버전의 벽이 다르다: 새 허락 없이, 도는 명령이 끝나면 닫고 새로 연다
+   */
+  keeper?: { leave(): void; now(): Partial<Keep>; ack(n: number): void; rest(): void }; left?: true; renew?: () => void
   /** 이번 차례에 넘긴 글과 주 에이전트의 마지막 글: 기록에 단 글의 답을 그 글을 읽은 차례에서만 고른다 (agentOriginAsks.ts) */
   given?: string[]; said?: string
 }
@@ -153,7 +160,7 @@ export interface Session {
 /** 멈춤 뒤 이만큼 기다려도 차례가 끝나지 않으면 에이전트를 닫는다 */
 export const INTERRUPT_MS = 15_000
 
-/** 차례가 끝난 뒤 에이전트를 열어 두는 시간, 뒤에서 명령이 도는 동안 열어 두는 최대 시간 */
+/** 차례가 끝난 뒤 에이전트를 열어 두는 시간. 뒤에서 명령이 도는 동안에는 끝날 때까지 열어 둔다 (명세 162) */
 export const IDLE_MS = 10 * 60_000
 /** 쓰는 중인 글을 화면에 보내는 간격 */
 export const DRAFT_MS = 300
@@ -161,7 +168,6 @@ export const DRAFT_MS = 300
 export const SAVE_RETRY_MS = 5_000
 /** app_checks가 기다리는 동안 CI를 다시 보는 간격 */
 export const CHECK_EVERY_MS = 20_000
-export const TASKS_MS = 60 * 60_000
 /** 폴더를 잃은 에이전트를 뒤의 명령이 끝난 뒤 닫기까지: 결과를 알리는 차례가 바로 이어지면 그 차례 뒤에 닫는다 */
 export const STALE_MS = 5_000
 export const keyOf = (c: Pick<Stored, 'mode' | 'model' | 'effort' | 'write' | 'account'>) => `${c.mode}|${c.model}|${c.effort}|${c.write}|${c.account ?? ''}`
@@ -250,6 +256,7 @@ export interface AgentChatsDeps extends OtherRunners {
   originAnswer?: (record: { rid: string; target: string; id: string }, by: string, seen: number, a: { text: string } | { why: import('./agentOriginAsks.js').Unsaid }) => number
   /** 다른 에이전트의 검토 (11/9): 읽기만 하는 Codex에게 묻는다 (codexCli.ts의 codexAsk). 없으면 검토를 쓸 수 없다 */
   review?: (o: OneShot) => Promise<string>
+  /** 지킴이를 두는 폴더와 스위치 (명세 162). 없으면(예제 · 시험 · 윈도우) 앱이 에이전트를 직접 띄운다. quits = 앱을 끝내는 것인가 (다시 켜는 것이 아니라) */ keeper?: { root: string; on: () => boolean; quits?: () => boolean }
   /** 이어서 할 계정 (명세 137, nextAccounts.ts). 없으면 한도가 풀릴 때 같은 계정으로만 잇는다 */ next?: import('./nextAccounts.js').NextAccounts
   /** Claude · Codex 계정 여럿 (claudeAccounts.ts): 대화 종류마다 · 대화마다 계정 폴더 */ accounts?: AccountBook
   /** 이 대화들을 돌리는 앱 서버 (하위 대화의 첫 안내에 싣는다, agentPrompts.ts placeBrief). 아직 듣기 전이면 undefined */

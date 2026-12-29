@@ -22,9 +22,12 @@ export const KEEPER_TIMES = { awayMs: 24 * 60 * 60_000, leaveMs: 60_000, checkMs
 
 const SCRIPT = fileURLToPath(new URL('../keeper/keeper.mjs', import.meta.url))
 
+/** 스위치: 설정 폴더에 이 파일이 있으면 새 대화를 지킴이 아래에서 연다 (`pnpm app:keeper on`). 대화를 열 때마다 본다 */
+export const KEEPER_SWITCH = 'agent-keeper'
+
 export interface AgentCommand { command: string; args: string[]; cwd?: string | undefined; env: Record<string, string | undefined> }
-/** 붙었을 때 지킴이가 알리는 것. last = 에이전트가 낸 마지막 줄, sent = 앞의 앱이 받은 마지막 줄, open = 답이 없는 요청 */
-export interface Hello { v: number; pid?: number; last: number; sent: number; open: { n: number; l: string }[]; tail: string; exit?: Exit }
+/** 붙었을 때 지킴이가 알리는 것. last = 에이전트가 낸 마지막 줄, sent = 앞의 앱이 받은 마지막 줄, open = 답이 없는 요청, took = 에이전트에 이미 간 지시의 uuid */
+export interface Hello { v: number; pid?: number; last: number; sent: number; open: { n: number; l: string }[]; took: string[]; tail: string; exit?: Exit }
 export interface Exit { code: number | null; signal: NodeJS.Signals | null }
 type Said = { hello?: Hello; n?: number; l?: string; err?: string; exit?: Exit }
 
@@ -102,7 +105,7 @@ function connect(root: string, id: string, from: number, ms = 5000): Promise<Kee
       const parts = (rest + d).split('\n')
       rest = parts.pop()!
       for (const p of parts) {
-        const m = JSON.parse(p) as Said
+        const m: Said = JSON.parse(p)
         if (k) { k.take(m); continue }
         if (!m.hello || m.hello.v !== PROTOCOL) { fail('another keeper version'); return }
         clearTimeout(timer)
@@ -156,6 +159,9 @@ function reap(dir: string): void {
   }
   fs.rmSync(dir, { recursive: true, force: true })
 }
+
+/** 지킴이 하나를 바로 치운다 (붙기 전에 그만둘 때) */
+export const dropKeeper = (root: string, id: string): void => reap(dirOf(root, id))
 
 /** 대화가 가리키지 않는 지킴이를 치운다 (앱을 켤 때, 스위치를 끈 뒤). 치운 수 */
 export function sweepKeepers(root: string, keep: ReadonlySet<string>): number {

@@ -3,14 +3,28 @@ import type { ChatEffort, ChatMode, ChatModel, ChatWrite, ContextBreakdown, Imag
 import type { Inbox } from './agentInbox.js'
 import type { Limits } from './agentLimits.js'
 import type { JobPatch } from './agentJobs.js'
+import type { UUID } from 'node:crypto'
 import type { ChatFolders, Wall } from './envFolders.js'
+import type { Keeper } from './agentKeeper.js'
+import type { KeepState, Shape } from './agentKeep.js'
 
 /** note = 허락한 호출이 끝난 뒤 에이전트에게 건넬 말 (Claude 대화만, agentRunner.ts allowedHook) */
 /** input = 도구에 넘길 고친 입력 (질문 카드의 답 answers를 붙인 AskUserQuestion) */
 export type ToolDecision = { allow: true; note?: string; input?: Record<string, unknown> } | { allow: false; message: string }
 
+/**
+ * 앱이 다시 켜져도 사는 에이전트 (명세 162): 지킴이 아래에서 띄운다. attach = 새로 띄우지 않고 도는 것에 다시 붙는다 (첫 지시도 보내지 않는다).
+ * guide = 받는 지침의 글 (새 버전과 견준다). opened = 붙었다: 그 지킴이, 연 때의 모양, 적어 둘 실행기의 상태
+ */
+export interface KeeperUse {
+  root: string; guide: string
+  attach?: { id: string; from: number; state?: KeepState; jobs: { id: string; tool?: string }[] }
+  opened: (k: Keeper, shape: Shape, state: () => KeepState) => void
+}
+
 export interface RunInput {
   prompt: string
+  keeper?: KeeperUse
   /** 붙여 넣은 그림 (이번 지시에만) */
   images?: ImageIn[]
   /** plan이면 계획을 승인할 때까지 SDK의 계획 모드로 시작한다 */
@@ -76,7 +90,9 @@ export interface RunInput {
 }
 
 export interface SubBy { call: string; model?: string }
-export type RunEvent =
+/** n = 이 사건까지 처리하면 지킴이의 이 줄까지 처리한 것이다 (명세 162) */
+export type RunEvent = RunEventBody & { n?: number }
+type RunEventBody =
   /** box = 격리된 Codex 대화에 준 격리 안내. unboxed = Codex 대화를 격리하지 못한 까닭 */
   | { type: 'session'; id: string; box?: string; unboxed?: Unboxed }
   /** by = 하위 에이전트의 것이면 그것을 띄운 도구 호출과 답한 모델 (reviewerModel.ts noteSub) */
@@ -105,7 +121,7 @@ export type RunEvent =
   | { type: 'mark'; uuid: string }
 
 /** 지시 하나 (글과 붙인 그림). apart = 읽지 못하고 돌아와도 홀로 한 차례 (agentPrompts.ts turnOf) */
-export type Turn = { prompt: string; images?: ImageIn[]; apart?: true }
+export type Turn = { prompt: string; images?: ImageIn[]; apart?: true; /** 에이전트에 넘길 때의 번호: 다시 붙은 앱이 이미 간 지시를 가린다 (명세 162) */ uuid?: UUID }
 
 /**
  * 실행기. models = 고를 수 있는 모델 (맥의 Claude Code에게 묻는다, 모르면 없음),

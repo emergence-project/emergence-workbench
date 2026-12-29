@@ -1,0 +1,182 @@
+// 앱이 꺼졌다 켜져도 대화가 끊기지 않는다 (명세 162): 진짜 실행기와 Claude Code를 가짜 모델 서버에 붙이고, 대화 층째로 앱을 껐다 켠다
+import fs from 'node:fs'
+import type { AddressInfo } from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { sweepKeepers } from './agentKeeper.js'
+import { fakeModel } from './agentKeeperTestkit.js'
+
+vi.mock('./agentExtras.js', () => ({ userConnectors: () => ({}), skillsPluginDir: () => null }))
+const rules = vi.hoisted(() => ({ more: [] as string[] }))
+vi.mock('./agentSandbox.js', async (real) => ({ ...(await real<typeof import('./agentSandbox.js')>()), readRules: () => ['Read(//no-such)', ...rules.more], sandboxForRun: async () => undefined }))
+
+const { AgentChats } = await import('./agentChats.js')
+const { claudeAgentRunner } = await import('./agentRunner.js')
+
+describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 대화 (명세 162)', () => {
+  let tmp = '', root = '', guide = 'guide 1', on = true, merges = 0
+  const server = fakeModel(), open: InstanceType<typeof AgentChats>[] = []
+  beforeAll(async () => {
+    tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kr-'))); root = path.join(tmp, 'k')
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    vi.stubEnv('HOME', tmp); vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(tmp, 'claude')); vi.stubEnv('RW_CONFIG_DIR', path.join(tmp, 'config'))
+    vi.stubEnv('ANTHROPIC_BASE_URL', `http://127.0.0.1:${(server.address() as AddressInfo).port}`); vi.stubEnv('ANTHROPIC_API_KEY', 'dummy')
+    vi.stubEnv('CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC', '1'); vi.stubEnv('NO_PROXY', '127.0.0.1')
+  })
+  afterEach(() => { for (const c of open.splice(0)) c.stopAll(); sweepKeepers(root, new Set()); guide = 'guide 1'; on = true; rules.more = []; merges = 0 })
+  afterAll(() => { vi.unstubAllEnvs(); server.close(); fs.rmSync(tmp, { recursive: true, force: true }) })
+
+  let n = 0
+  const place = () => { const dir = path.join(tmp, `w${++n}`), repo = path.join(dir, 'repo'); fs.mkdirSync(repo, { recursive: true }); return { dir: path.join(dir, 'chats'), repo } }
+  /** 앱을 한 번 켠다 */
+  const boot = (p: { dir: string; repo: string }) => {
+    const mcp = () => { const s = new McpServer({ name: 'app', version: '0' }); s.registerTool('merge', { description: 'x' }, async () => { merges++; return { content: [{ type: 'text', text: 'merged' }] } }); return s }
+    const c = new AgentChats({ dir: p.dir, runner: claudeAgentRunner(mcp), limit: 3, project: () => ({ repo: p.repo, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, guide: () => guide, keeper: { root, on: () => on } })
+    open.push(c)
+    return c
+  }
+  type App = ReturnType<typeof boot>
+  const file = (p: { dir: string }, id: string) => JSON.parse(fs.readFileSync(path.join(p.dir, `${id}.json`), 'utf8')) as Chat & { keep?: { id: string; tries?: number }; restarts?: number }
+  const wait = (f: () => unknown) => vi.waitFor(() => { if (!f()) throw new Error('not yet') }, { timeout: 25_000, interval: 50 })
+  const has = (f: string) => fs.existsSync(f)
+  const card = (c: App, id: string) => c.get(id).items.find((x): x is Extract<ChatItem, { kind: 'ask' }> => x.kind === 'ask' && !x.answer)
+  const texts = (c: App, id: string) => c.get(id).items.flatMap((x) => (x.kind === 'text' ? [x.text] : []))
+  const kinds = (c: App, id: string, k: ChatItem['kind']) => c.get(id).items.filter((x) => x.kind === k)
+  const start = async (c: App, text: string, allow = true) => {
+    const { id } = c.create({ rid: 'p', text, scope: { kind: 'project' }, write: 'notes', mode: 'ask', model: 'haiku', effort: 'medium' } as Parameters<App['create']>[0])
+    await wait(() => card(c, id))
+    if (allow) c.answer(id, card(c, id)!.id, 'allow')
+    return id
+  }
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  /** 갑자기 꺼짐: 닫기의 정리 없이 소켓만 끊긴다 */
+  const crash = (c: App, id: string) => {
+    const s = (c as unknown as { sessions: Map<string, { left?: true; keeper?: { leave(): void } }> }).sessions.get(id)!
+    const dir = (c as unknown as { deps: { dir: string } }).deps.dir, chat = path.join(dir, `${id}.json`), was = fs.readFileSync(chat)
+    s.keeper!.leave()
+    fs.writeFileSync(chat, was)
+  }
+
+  it('명령이 도는 중에 꺼졌다 켜져도 한 번만 돌고, 이어 갔다는 말 없이 차례가 끝난다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'SLOW')
+    await pause(500)
+    a.stopAll()
+    expect(file(p, id)).toMatchObject({ state: 'running', live: true, keep: { id: expect.any(String) as string } })
+    await wait(() => has(path.join(p.repo, 'ran.txt')))
+    const b = boot(p)
+    expect(b.reattach()).toBe(1)
+    expect(b.resumeRestarted()).toBe(0)
+    await wait(() => b.get(id).state === 'idle')
+    expect(texts(b, id).join()).toContain('slow-done')
+    expect(kinds(b, id, 'user')).toHaveLength(1)
+    expect(kinds(b, id, 'error')).toEqual([])
+    expect(kinds(b, id, 'result')).toHaveLength(1)
+    expect(kinds(b, id, 'step').every((x) => x.kind === 'step' && x.done)).toBe(true)
+    expect(fs.readFileSync(path.join(p.repo, 'ran.txt'), 'utf8')).toBe('x\n')
+    // 이어 간 에이전트가 다음 지시도 받는다
+    b.send(id, { text: 'hello again' })
+    await wait(() => kinds(b, id, 'result').length === 2)
+  }, 60_000)
+
+  it('허락 카드를 띄운 채 꺼지면 같은 카드에 답해 이어 간다. 꺼진 동안에는 돌지 않는다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'CARD', false), was = card(a, id)!.id
+    crash(a, id)
+    await pause(500)
+    const b = boot(p)
+    b.reattach()
+    await wait(() => (b as unknown as { asks: Map<string, unknown> }).asks.has(was))
+    expect(has(path.join(p.repo, 'card.txt'))).toBe(false)
+    expect(kinds(b, id, 'ask')).toHaveLength(1)
+    expect(b.get(id).state).toBe('waiting')
+    b.answer(id, was, 'allow')
+    await wait(() => b.get(id).state === 'idle')
+    expect(texts(b, id).join()).toContain('card-done')
+    expect(kinds(b, id, 'ask')).toHaveLength(1)
+  }, 60_000)
+
+  it('에이전트를 잃었으면 전처럼 같은 세션을 새로 열어 이어 간다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'SLOW')
+    await pause(300)
+    a.stopAll()
+    const at = JSON.parse(fs.readFileSync(path.join(root, file(p, id).keep!.id, 'keeper.json'), 'utf8')) as { keeper: number }
+    process.kill(at.keeper, 'SIGKILL')
+    const b = boot(p)
+    b.reattach()
+    await wait(() => kinds(b, id, 'error').length)
+    expect(b.resumeRestarted() + kinds(b, id, 'user').length).toBeGreaterThan(1)
+    await wait(() => b.get(id).state === 'idle')
+    expect(b.get(id).items.some((x) => x.kind === 'user' && x.resumed)).toBe(true)
+  }, 60_000)
+
+  it('새 버전이 막는 자리를 더했으면, 도는 명령을 끝까지 기다렸다가 새로 연다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'SLOW THINK')
+    await pause(300)
+    a.stopAll()
+    const old = file(p, id).keep!.id
+    rules.more = ['Read(//new-secret/**)']
+    const b = boot(p)
+    b.reattach()
+    await wait(() => b.get(id).items.some((x) => x.kind === 'user' && x.resumed))
+    expect(fs.readFileSync(path.join(p.repo, 'ran.txt'), 'utf8')).toBe('x\n') // 끊기지 않고 한 번
+    await wait(() => b.get(id).state === 'idle' && !has(path.join(root, old)))
+    expect(kinds(b, id, 'interrupted')).toEqual([])
+  }, 60_000)
+
+  it('지침만 바뀌었으면 차례를 마친 뒤 닫고, 다음 지시는 새로 연다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'SLOW')
+    await pause(300)
+    a.stopAll()
+    const old = file(p, id).keep!.id
+    guide = 'guide 2'
+    const b = boot(p)
+    b.reattach()
+    await wait(() => b.get(id).state === 'idle')
+    expect(kinds(b, id, 'error')).toEqual([])
+    expect(texts(b, id).join()).toContain('slow-done')
+    await wait(() => !has(path.join(root, old)))
+  }, 60_000)
+
+  it('뒤에서 도는 계산은 앱이 꺼진 동안 끝까지 돌고, 다시 켜진 앱의 대화가 끝난 것을 안다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'CALC')
+    await wait(() => a.get(id).state === 'idle')
+    a.stopAll()
+    await wait(() => has(path.join(p.repo, 'calc.txt')))
+    const b = boot(p)
+    b.reattach()
+    await wait(() => b.get(id).jobs?.some((j) => j.state === 'done'))
+    expect(fs.readFileSync(path.join(p.repo, 'calc.txt'), 'utf8')).toBe('x\n')
+  }, 60_000)
+
+  it('다시 붙은 뒤 두 번 갑자기 꺼졌으면 붙지 않고 멈춤으로 둔다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'CARD', false)
+    crash(a, id)
+    for (let i = 0; i < 2; i++) {
+      const c = boot(p)
+      c.reattach()
+      await wait(() => (c as unknown as { sessions: Map<string, { keeper?: object }> }).sessions.get(id)?.keeper)
+      crash(c, id)
+    }
+    const last = boot(p)
+    expect(last.reattach()).toBe(0)
+    expect(last.get(id).state).toBe('stopped')
+    expect(last.resumeRestarted()).toBe(0)
+    expect(fs.readdirSync(root)).toEqual([])
+  }, 60_000)
+
+  it('멈춤은 지킴이까지 닫고, 스위치가 꺼져 있으면 지킴이를 쓰지 않는다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'CARD', false), keep = file(p, id).keep!.id
+    a.stop(id, 'user')
+    await wait(() => a.get(id).state === 'stopped')
+    ;(a as unknown as { aborts: Map<string, AbortController> }).aborts.get(id)?.abort()
+    await wait(() => !has(path.join(root, keep)))
+    on = false
+    const q = place(), b = boot(q), off = await start(b, 'CARD', false)
+    expect(file(q, off).keep).toBeUndefined()
+    b.stop(off, 'user')
+    await wait(() => b.get(off).state === 'stopped')
+    expect(merges).toBe(0)
+  }, 60_000)
+})
