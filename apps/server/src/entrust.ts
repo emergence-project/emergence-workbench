@@ -377,7 +377,7 @@ export class Entrust {
   /** 하던 조각의 명세를 더 하면 안 되나: 승인이 풀렸거나, 승인한 뒤 바뀌었거나, 없어졌다. 다음 조각의 사정(정할 것 · 겹침)은 보지 않는다. 읽지 못하면 다음에 다시 본다 */
   private async barred(d: Doing): Promise<string | undefined> {
     const f = await this.io.docs().catch(() => undefined)
-    const why = f && unfit(f.docs.find((x) => x.path === d.spec))
+    const why = f && unfit(f.docs.find((x) => x.path === d.spec), f.docs)
     return why && t(`명세를 더 할 수 없음: ${why}`, `The spec cannot go on: ${why}`)
   }
   /** 이어 가기와 확인 예약을 지우고 도는 차례를 멈춘다. 사용자가 연 차례와 답을 기다리는 카드는 그대로 둔다 */

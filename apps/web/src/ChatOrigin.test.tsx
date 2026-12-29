@@ -36,6 +36,11 @@ describe('연 곳', () => {
     expect(draw({ record }, client)).toContain('data-tip="기록의 질문 · 예제"')
     expect(draw({ record })).not.toContain('<button')
   })
+  it('토론은 부른 대화의 이름. 중앙에서 연 토론에는 줄이 없다 (명세 168)', () => {
+    const debate = { q: '맞나', seats: [], judge: { agent: 'claude-code' as const }, rounds: 1, skip: true, step: 'done' as const, round: 0, by: 'user' as const }
+    expect(words({ rid: DEBATE_RID, debate: { ...debate, from: { id: 'k', title: '보조정리 고치기', rid: 'p' } } })).toBe('보조정리 고치기 ›')
+    expect(words({ rid: DEBATE_RID, debate })).toBe('')
+  })
   it('중앙 · 주 대화 · 앱이 열었으면 그곳의 이름', () => {
     expect(words({ rid: APP_RID, parent: 'c' })).toBe('중앙 대화 ›')
     expect(words({ openedBy: { kind: 'chat', id: 'm', title: '예제 프로젝트' } })).toBe('예제 프로젝트 ›')

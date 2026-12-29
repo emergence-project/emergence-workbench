@@ -1,16 +1,23 @@
 /**
  * 다른 에이전트의 검토 (11/9 "Claude가 쓰고 Codex가 검토", 11/23 "여러 에이전트에게 동시 검토, 각각 독립 검토"):
- * 검토자(Codex · Gemini)에게 같은 글을 따로 한 번 묻고 답을 검토 카드에 채운다. agentChats.ts의 review가 부른다.
+ * 검토자(일한 에이전트를 뺀 Claude · Codex · Gemini · 더한 에이전트, 명세 168)에게 같은 글을 따로 한 번 묻고 답을 검토 카드에 채운다. agentChats.ts의 review가 부른다.
  * readOnlyAsk는 토론 방의 한 번 묻기(agentRoom.ts)도 쓴다.
  */
 import { roomName } from '@rw/core'
 import type { ChatEffort, ChatItem, Reviewer } from '@rw/core/contract/agentChats'
 import type { AgentRunner, OneShot, OnModel } from './agentRun.js'
 import { clip } from './agentPolicy.js'
-import { t } from './i18n.js'
+import { otherRunnerOf, type OtherRunners } from './agentOthers.js'
+import { HERE, t } from './i18n.js'
+import { WorkbenchError } from './workbench.js'
 
-export type Ask = (prompt: string, cwd: string) => Promise<string>
-export const reviewerName = (a: Reviewer) => roomName(a)
+/** 다른 에이전트에게 한 번 물은 답을 기다리는 때 (방 · 토론 · 검토) */
+export const ANSWER_MS = 6 * 60_000
+
+export type Ask = (prompt: string, cwd: string, signal?: AbortSignal) => Promise<string>
+type ReviewItem = Extract<ChatItem, { kind: 'review' }>
+/** 대화의 agent는 형식이 글이라 글로 받는다 */
+export const reviewerName = (a: string): string => roomName(a)
 
 /**
  * 한 번 묻고 답 글만 받는다: ACP 실행기(Codex · Gemini)를 읽기만으로 돌린다.
@@ -51,18 +58,47 @@ export async function boundedAsk(name: string, ms: number, stop: AbortSignal | u
   try { return await Promise.race([ask(ac.signal), cut]) } finally { clearTimeout(timer); stop?.removeEventListener('abort', onStop) }
 }
 
-/** 검토자에게 묻는 법: Codex는 읽기 전용 codex exec(review), Gemini는 ACP 실행기를 읽기만으로. 쓸 수 없으면 undefined */
-export function reviewerOf(a: Reviewer, deps: { review?: (o: OneShot) => Promise<string>; others?: Partial<Record<'codex' | 'gemini', AgentRunner>> }): Ask | undefined {
-  if (a === 'codex') { const ask = deps.review; return ask && ((prompt, cwd) => ask({ prompt, cwd })) }
-  const run = deps.others?.[a]
-  return run && ((prompt, cwd) => readOnlyAsk(run, prompt, cwd))
+/** 도구 없이 받은 글만 읽는 검토자 (Claude의 곁 질문 실행기): 파일을 열지 못한다. 화면은 카드에 「파일은 열지 않음」을 적는다 */
+export const textOnly = (a: Reviewer): boolean => a === 'claude-code'
+
+export interface ReviewDeps extends OtherRunners { review?: (o: OneShot) => Promise<string>; runner: Pick<AgentRunner, 'side'> }
+
+/**
+ * 검토자에게 묻는 법: Codex는 읽기 전용 codex exec(review), Claude는 도구 없는 곁 질문을 기본 모델로, 그 밖은 ACP 실행기를 읽기만으로.
+ * 쓰다가 거절 · 오류로 끝난 글은 답이 아니다(whole). 쓸 수 없으면 undefined
+ */
+export function reviewerOf(a: Reviewer, deps: ReviewDeps): Ask | undefined {
+  if (a === 'codex') { const ask = deps.review; return ask && ((prompt, cwd, signal) => ask({ prompt, cwd, ...(signal && { signal }) })) }
+  if (a === 'claude-code') { const ask = deps.runner.side; return ask && ((prompt, cwd, signal) => ask({ prompt, cwd, model: 'default', ...(signal && { signal }) })) }
+  let run: AgentRunner | undefined
+  try { run = otherRunnerOf(deps, a) } catch { return undefined } // 설정에서 지운 에이전트
+  return run && ((prompt, cwd, signal) => readOnlyAsk(run, prompt, cwd, { whole: true, ...(signal && { signal }) }))
 }
 
-/** 묻고 답(또는 오류)과 걸린 초를 카드에 채운 뒤 done (저장 · 알림) */
-export function fillReview(ask: Ask, prompt: string, cwd: string, it: Extract<ChatItem, { kind: 'review' }>, done: () => void): void {
+const names = (by: readonly Reviewer[], sep: string) => by.map(reviewerName).join(sep)
+
+/**
+ * 부른 검토자 가운데 맡길 수 있는 것(ask)과 이 폴더에서 띄우지 않는 것(shut). 일한 에이전트(worker)는 뺀다. 아무도 없으면 까닭을 던진다.
+ * boxed = 격리에 든 작업 폴더: Gemini와 더한 에이전트는 폴더의 설정에 적힌 프로그램을 띄우므로, 거기서 돌리면 에이전트가 적어 둔 것이 격리 밖에서 돈다.
+ * Codex는 읽기 전용 격리로, Claude는 도구 없이 글만 읽으므로 괜찮다
+ */
+export function reviewersFor(by: readonly Reviewer[], worker: string, deps: ReviewDeps, boxed: boolean): { ask: { by: Reviewer; ask: Ask }[]; shut: Reviewer[] } {
+  const others = [...new Set(by)].filter((a) => a !== worker)
+  if (!others.length) throw new WorkbenchError(409, t(`이 대화는 ${reviewerName(worker)}가 일했습니다. 다른 에이전트에게 검토를 맡기세요`, `${reviewerName(worker)} did the work here. Choose another agent to review it`))
+  const can = others.flatMap((a) => { const ask = reviewerOf(a, deps); return ask ? [{ by: a, ask }] : [] })
+  if (!can.length) throw new WorkbenchError(404, t(`${HERE.ko}에서는 ${names(others, ' · ')} 검토를 쓸 수 없습니다`, `${names(others, ', ')} review is not available on ${HERE.en}`))
+  const opens = (a: Reviewer) => a === 'codex' || textOnly(a)
+  const shut = boxed ? can.map((x) => x.by).filter((a) => !opens(a)) : [], ask = can.filter((x) => !shut.includes(x.by))
+  if (!ask.length) throw new WorkbenchError(409, shutWhy(shut))
+  return { ask, shut }
+}
+export const shutWhy = (by: readonly Reviewer[]): string => t(`격리에 든 대화는 ${names(by, ' · ')}가 검토할 수 없습니다. Codex나 Claude에게 맡기세요`, `${names(by, ', ')} cannot review an isolated conversation. Use Codex or Claude`)
+
+/** 묻고 답(또는 오류)과 걸린 초를 카드에 채운 뒤 done (저장 · 알림). ms 안에 답이 없거나 빈 답이면 오류다 */
+export function fillReview(ask: Ask, prompt: string, cwd: string, it: ReviewItem, ms: number, done: () => void): Promise<void> {
   const t0 = Date.now()
-  void ask(prompt, cwd)
-    .then((x) => { it.text = clip(x.trim() || t('(검토가 비었습니다)', '(empty review)'), 8000) })
+  return boundedAsk(reviewerName(it.by), ms, undefined, (signal) => ask(prompt, cwd, signal))
+    .then((x) => { if (!x.trim()) throw new Error(t('검토가 비었습니다', 'The review was empty')); it.text = clip(x.trim(), 8000) })
     .catch((e: Error) => { it.error = clip(e.message, 500) })
     .finally(() => { it.seconds = Math.round((Date.now() - t0) / 1000); done() })
 }
