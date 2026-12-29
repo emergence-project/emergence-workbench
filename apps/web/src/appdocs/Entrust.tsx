@@ -12,11 +12,12 @@ import { moveId } from '../projectProfile'
 import { qk } from '../queries'
 import { go, href } from '../router'
 import { Sec } from './docParts'
+import { goalNote } from './goalNote'
 import { STATUS_TAB, type DocsModel, type SpecRow } from './model'
 import { atTime } from './docTime'
 
 /** 맡긴 명세 (명세 137 PR 2): 명세 머리의 「끝까지 맡기기」와, 개발 현황의 목록 · 시작 · 모두 멈추기 · 지금까지와 끝난 뒤의 보고. 조각을 고르고 여는 것은 서버다 (entrust.ts) */
-function useEntrust(on: boolean) {
+export function useEntrust(on: boolean) {
   const client = useQueryClient()
   const q = useQuery({ queryKey: qk.entrust, queryFn: entrustApi.get, enabled: on, staleTime: 30_000, refetchInterval: 60_000, retry: false })
   const run = useMutation({
@@ -98,7 +99,7 @@ const Now = ({ run }: { run: NonNullable<EntrustState['run']> }) => <span data-u
   {` · ${run.until ? t(`${atTime(run.until)}까지 새 조각을 엶`, `opens new parts until ${atTime(run.until)}`) : t('모두 마치면 끝', 'ends when all is done')}`}
 </span>
 
-const SOME = ['merged', 'left', 'checked', 'judged', 'pauses'] as const
+const SOME = ['goals', 'merged', 'left', 'checked', 'judged', 'pauses'] as const
 /** 보고 한 장. 도는 중이면(to가 없음) 지금까지의 것 */
 function Report({ model, r, busy = false, onRead }: { model: DocsModel; r: EntrustRun & Partial<EntrustReport>; busy?: boolean; onRead?(): void }) {
   const spec = (path: string) => model.row(path)?.title ?? path, chat = (id: string | null) => (id ? { onOpen: () => go({ page: 'agent', id }) } : {})
@@ -106,6 +107,7 @@ function Report({ model, r, busy = false, onRead }: { model: DocsModel; r: Entru
   const part = (name: string, rows: ReactNode[]) => rows.length > 0 && <div className="ad-group"><h3 className="side-label">{name} {rows.length}</h3><ul className="info-list ag-plain ad-lines">{rows}</ul></div>
   return <Sec ui="맡긴 명세의 보고" name={t('맡긴 명세의 보고', 'Report on entrusted specs')} act={r.to && !r.read && <Button sm data-ui="보고를 읽음" disabled={busy} onClick={onRead}>{t('읽음', 'Mark as read')}</Button>}>
     <p className="h-sub">{r.to ? `${atTime(r.from)} – ${atTime(r.to)} · ${r.why}` : t(`${atTime(r.from)}부터 지금까지`, `From ${atTime(r.from)} until now`)}</p>
+    {part(t('목표', 'Goals'), r.goals.map((x) => <Line key={x.path} title={x.title} sub={goalNote(x)} onOpen={() => go(model.routeOf(x.path))} />))}
     {part(t('합친 조각', 'Merged parts'), r.merged.map((x) => <Line key={`${x.spec}${x.unit}`} title={`${spec(x.spec)} · ${nameOf(x)}`} end={pr(x.pr)} {...chat(x.chat)} sub={x.sha && t(`커밋 ${x.sha.slice(0, 8)}`, `Commit ${x.sha.slice(0, 8)}`)} />))}
     {r.merged.length > 0 && <p className="h-sub">{t('되돌리려면 GitHub에서 그 PR의 「Revert」를 눌러 되돌리는 PR을 만들고 합칩니다.', 'To undo one, press "Revert" on its pull request on GitHub and merge the new pull request.')}</p>}
     {part(t('남긴 조각', 'Parts left'), r.left.map((x) => <Line key={`${x.spec}${x.unit}`} title={`${spec(x.spec)} · ${nameOf(x)}`} end={pr(x.pr)} {...chat(x.chat)} sub={`${LEFT[x.kind]} · ${x.why}`} />))}

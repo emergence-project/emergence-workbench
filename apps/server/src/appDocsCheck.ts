@@ -7,15 +7,18 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { applyPatches, compareDoc, comparedSum, DOC_PR, docHunks, docWay, hasChange, oneLineWords, privateIn, readPatches, sameCompared, specApproval, specCompare, withBody, type SpecDoc } from '@rw/core'
+import { applyPatches, compareDoc, comparedSum, DOC_PR, docHunks, docWay, GOAL_CONDITIONS, goalConditions, goalId, goalParts, hasChange, oneLineWords, privateIn, readPatches, sameCompared, specApproval, specCompare, specFrontMatter, withBody, type SpecDoc } from '@rw/core'
 import { APP_RID } from '@rw/core/contract/agentChats'
 import { AppDocCheck, type AppDocBundle, type AppDocCheckBody, type AppDocs, type AppDocWritten } from '@rw/core/contract/appDocs'
+import type { EntrustGoal } from '@rw/core/contract/entrust'
 import { z } from 'zod'
 import { LIVE } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow } from './appDocs.js'
-import { bundleMoved, sha256 } from './appDocsApproval.js'
+import { bundleMoved, sectionsSum, sha256 } from './appDocsApproval.js'
 import { askedOf, doneKey, donePrompt, nextDone, readDone, saidOf } from './appDocsDone.js'
 import { bundleOf, bundlePrompt, readSeen, seenOf } from './appDocsBundle.js'
+import { goalFailed, goalPrompt, readGoal, type GoalCondition } from './entrustGoal.js'
+import { CHECK_LIMITS } from './entrustDone.js'
 import { byApp, COMPARED_TITLE, mainText, messageOf, missing, quoted, REVIEWED_TITLE, textAt, type Job } from './appDocsJob.js'
 import type { AppDocsWriter, DocChat, DocChats, WriteDeps } from './appDocsWrite.js'
 import type { AppWork } from './appWorktree.js'
@@ -360,6 +363,30 @@ export function appDocsChecker(d: CheckDeps) {
     return { ...b.view, seen: seenOf(store.rows, p, b.key) }
   }
 
+  /** 목표의 조건을 다른 에이전트가 본 것 (명세 143 PR 3). 맡긴 명세의 이번 실행(run)에서 아직 보지 않았으면 대화를 연다. 못 읽은 답은 한 번만 다시 묻는다. 조건이 없는 목표면 null */
+  async function goalNow(p: string, run: string, live: () => boolean = () => true): Promise<EntrustGoal | null> {
+    await collect()
+    const cur = await d.docs.now(p)
+    if (cur?.doc?.spec?.kind !== 'goal') return null
+    const conditions: GoalCondition[] = goalConditions(goalParts(specFrontMatter(cur.text).body).parts[GOAL_CONDITIONS]).list, key = `${run} ${sectionsSum(cur.text)}`
+    if (!conditions.length) return null
+    const mine = store.rows.filter((r) => r.kind === 'goal' && r.path === p && r.key === key), r = mine.at(-1), base = { path: p, title: cur.doc.spec.title, chat: r?.chat ?? null }
+    const said = r?.state === 'done' ? readGoal(r.impact ?? '', conditions) : null
+    if (said) return { ...base, state: 'done', why: null, ...said }
+    const wait = (chat: string | null): EntrustGoal => ({ ...goalFailed({ ...base, chat }, conditions, ''), state: 'wait', why: null })
+    if (r?.state === 'running') return wait(r.chat)
+    if (mine.length > 1) return goalFailed(base, conditions, r!.error ?? t('조건마다의 결과를 읽지 못했습니다', 'The result of each condition could not be read'))
+    const no = paidNow(readingGoal)
+    if (no === 'wait') return wait(base.chat)
+    if (no) return goalFailed(base, conditions, refused(no.why))
+    const { docs, commit } = await d.docs.list()
+    const specs = docs.flatMap((x) => (x.spec?.kind === 'spec' && x.spec.goal === goalId(p) && x.spec.meets.length ? [{ path: x.path, meets: x.spec.meets, prs: x.spec.prs }] : []))
+    if (!live()) return wait(null)
+    const next = ask({ kind: 'goal', path: p, key, commit: commit ?? '' }, goalPrompt({ goal: p, commit: commit ?? '', conditions, specs }, RULES), t(`목표의 조건 확인: ${path.posix.basename(p, '.md')}`, `Check of the goal: ${path.posix.basename(p, '.md')}`), 'app')
+    return wait(next.chat)
+  }
+  const readingGoal: { at?: number } = {}
+
   async function start(b: AppDocCheckBody): Promise<AppDocCheck> {
     if (b.kind === 'compare') return compareNow(b.path, b.from)
     if (b.kind === 'done') return doneNow(b.path)
@@ -387,11 +414,14 @@ export function appDocsChecker(d: CheckDeps) {
   const fail = (r: Row, why: string) => { r.state = 'failed'; r.error = why.slice(0, 1000); if (r.kind === 'compare' || r.kind === 'done') r.at = now().toISOString(); save(); if (r.kind === 'done' || r.tries >= RETRIES) letOthers(r) }
 
   async function read(r: Row): Promise<void> {
+    const late = r.kind === 'goal' && now().getTime() - Date.parse(r.at) >= CHECK_LIMITS.check
     // 한도에 걸려 끊긴 확인은 실패가 아니다: 풀리면 앱이 이어 가고(agentNextChats.ts, 되풀이 한도도 거기 있다), 이은 뒤의 답을 읽는다
-    const rest = r.kind === 'done' && r.chat ? d.accounts()?.rest(r.chat) : undefined
-    if (rest === 'wait') return
+    const rest = (r.kind === 'done' || r.kind === 'goal') && r.chat ? d.accounts()?.rest(r.chat) : undefined
+    if (rest === 'wait') { if (r.kind === 'goal') r.at = now().toISOString(); return }
     if (rest) return fail(r, rest.why)
     const said = answerOf(r)
+    // 목표의 조건을 보는 대화는 맡긴 명세를 붙잡는다: 끝나지 않으면 그만 기다린다. 앱이 꺼진 사이 끝난 답은 읽고, 한도가 풀리기를 기다린 시간은 세지 않는다
+    if (said === undefined && late) return fail(r, t('확인이 2시간 안에 끝나지 않음', 'The check did not finish within 2 hours'))
     if (said === undefined) return
     if (said === null) return fail(r, t('에이전트가 답을 마치지 못했습니다', 'The agent did not finish its answer'))
     const at = said.lastIndexOf(END)
@@ -402,6 +432,7 @@ export function appDocsChecker(d: CheckDeps) {
       r.impact = answer.trim()
       return recordDone(r)
     }
+    if (r.kind === 'goal') { r.impact = answer.trim(); r.state = 'done'; return save() }
     if (r.kind === 'bundle' && !readSeen(answer)) return fail(r, t('본 결과를 읽지 못했습니다', 'The result of the check could not be read'))
     if (r.kind === 'bundle') { r.impact = answer.trim(); r.state = 'done'; return save() }
     if (r.kind === 'compare') {
@@ -510,6 +541,7 @@ export function appDocsChecker(d: CheckDeps) {
       return out
     },
     bundle: bundleView,
+    goal: goalNow,
     /** 사용자가 묶어서 승인했다. 화면에서 본 것(key)이 지금 글과 같고 다른 에이전트가 다 보았을 때만 듣는다 */
     async approveBundle(p: string, key: string): Promise<AppDocWritten> {
       const b = await bundleOf(d.docs, p)
