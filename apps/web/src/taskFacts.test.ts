@@ -28,10 +28,15 @@ describe('주장의 상태', () => {
     const s = { top: 'undelivered', reasons: [{ kind: 'undelivered', count: 1 }, { kind: 'judge', count: 2 }] } as never
     expect(turnReasons(s, 'no-chat')).toEqual(['의견 전달 못 함', '판정 대기 2'])
     expect(turnReasons(s, 'waiting')).toEqual(['판정 대기 2'])
-    expect(statusFace(s, 'waiting').dot).toBe('in-progress')
+    expect(statusFace(s, 'waiting', 'chat-1').dot).toBe('in-progress')
+  })
+  it('만들기만 한 작업은 「시작 전」, 대화가 맡으면 첫 보고 대기다 (12/26)', () => {
+    const s = { top: 'agent', note: 'first-report', reasons: [] } as never
+    expect(statusFace(s, undefined, undefined)).toEqual({ dot: 'stopped', name: '시작 전' })
+    expect(statusFace(s, undefined, 'chat-1').name).toBe('에이전트 차례 · 첫 보고 대기')
   })
   it('고른 상태는 노트와 같은 이름과 색이고, 계산한 이름은 메뉴에서 진행이다 (12/28)', () => {
-    const at = (top: string, note?: string, reasons: object[] = []) => { const s = { top, note, reasons } as never; return [statusFace(s).name, statusFace(s).dot, pickedStatus(s)] }
+    const at = (top: string, note?: string, reasons: object[] = []) => { const s = { top, note, reasons } as never; const face = statusFace(s, undefined, 'chat-1'); return [face.name, face.dot, pickedStatus(s)] }
     expect(at('closed', 'pause')).toEqual(['멈춤', 'blocked', 'blocked'])
     expect(at('closed', 'drop')).toEqual(['폐기', 'stopped', 'stopped'])
     expect(at('closed', 'done')).toEqual(['해결', 'solved', 'solved'])
