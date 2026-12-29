@@ -11,7 +11,7 @@ export const googleApi = {
   /** 직접 만든 클라이언트를 지운다 (설치판의 공용 클라이언트로 돌아간다) */
   removeClient: (password: string) => req('/api/google/client', sendSecured('DELETE', {}, password)).then((r) => json<GoogleStatus>(r)),
   /** 구글 로그인 화면으로 간다. 끝나면 returnTo로 돌아온다 */
-  connect: async (password: string, returnTo = '/#/settings') => { location.assign((await req('/api/google/connect', sendSecured('POST', { return: returnTo }, password)).then((r) => json<GoogleConnect>(r))).url) },
+  connect: async (password: string, returnTo = '/#/account') => { location.assign((await req('/api/google/connect', sendSecured('POST', { return: returnTo }, password)).then((r) => json<GoogleConnect>(r))).url) },
   disconnect: (password: string) => req('/api/google/disconnect', sendSecured('POST', {}, password)).then((r) => json<GoogleStatus>(r)),
   /** 한 일 달력에 겹쳐 볼 일정 (넣은 iCal 주소들에서) */
   events: (from: string, to: string) => req(`/api/google/events?from=${from}&to=${to}`).then((r) => json<GoogleEvents>(r)),
