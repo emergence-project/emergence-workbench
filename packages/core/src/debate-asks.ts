@@ -21,8 +21,10 @@ export function readAsks(text: string, labels: readonly string[]): Asks {
       at = (ask[1] ?? ask[2]!).toUpperCase()
       if (!labels.includes(at) || to.has(at)) return { kind: 'bad' }
       to.set(at, ask[3]!)
-    } else if (because && at === undefined) why ??= because[1]!
-    else if (end) { sum = true; if (end[1]) why ??= end[1] }
+    } else if (because && !why) why = because[1]!
+    // 물음이 시작된 뒤의 「정리」 줄은 그 물음의 글이거나 버릇이다: 물은 것을 버리지 않는다
+    else if (end && at === undefined) { sum = true; if (end[1]) why ??= end[1] }
+    else if (end && !end[1]) continue
     else if (at !== undefined) to.set(at, `${to.get(at)!}\n${line}`.trim())
   }
   if (!why || sum === to.size > 0 || [...to.values()].some((x) => !x)) return { kind: 'bad' }
