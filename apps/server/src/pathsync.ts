@@ -466,7 +466,6 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
 
   const held = heldNote(root)
   if (held) return { commit, pushed: false, files: [], message: held }
-
   const far = { timeout: opts.timeout }
   try { await gitAt(root, ['fetch', '--quiet', remote], far) } catch (e) {
     throw new PathSyncError(t(`GitHub를 확인하지 못했습니다. ${commit ? '커밋은 이 컴퓨터에 남아 있습니다' : ''}: ${firstLine(e)}`, `Could not check GitHub. ${commit ? 'The commit stays on this computer' : ''}: ${firstLine(e)}`), commit)
