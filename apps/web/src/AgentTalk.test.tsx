@@ -71,4 +71,19 @@ describe('대화끼리 주고받은 말', () => {
     expect(view({ ...card, blocked: [] }, true)).toContain('data-ui="답할 카드 자리"')
     expect(text(view({ ...card, blocked: [], answer: 'stop' }))).toContain('대화끼리 주고받기를 멈춤')
   })
+
+  it('다른 대화에서 부른 토론: 쓴 말과 한 줄, 끝낸 뒤에만 「넘기기」. 토론에는 가져온 글이 첫 물음 아래에 (명세 168)', () => {
+    const line = { kind: 'debate', at, chat: 'd1', q: '맞나', by: 'user', state: 'done', line: '틀림', said: '/토론 맞나 @Codex' } as const
+    const draw = (it: Item, onPass?: (x: string) => void) => text(wrap(<ItemView chat={chat} it={it} onError={() => undefined} onPass={onPass} />))
+    const pass = () => undefined
+    expect(draw(line, pass)).toContain('/토론 맞나 @Codex')
+    expect(draw(line, pass)).not.toContain('넘기기')
+    expect(draw({ ...line, state: 'ended', sum: '고른 안: 틀림' }, pass)).toContain('넘기기')
+    expect(draw({ ...line, state: 'ended' }, pass)).not.toContain('넘기기') // 중앙은 결론을 저절로 받는다
+    const q = { kind: 'user', at, text: '맞나' } as const, more = { kind: 'user', at, text: '다시' } as const, later = { ...more, at: '2026-12-23T21:50:00' }
+    const debate = { ...chat, created: at, items: [q, later], debate: { brought: 'First request: 부호 확인', from: { id: 'a', title: '부호 고치기', rid: 'demo' } } } as unknown as Chat
+    const inDebate = (it: Item) => text(wrap(<ItemView chat={debate} it={it} onError={() => undefined} />))
+    expect(inDebate(q)).toContain('부호 확인')
+    expect(inDebate(later)).not.toContain('부호 확인')
+  })
 })

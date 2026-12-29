@@ -261,11 +261,11 @@ export class RoomChats extends FeedbackCardChats {
 
   /**
    * 한 번 묻고 답 글을 받는다: Codex는 읽기만 하는 codex exec(검토와 같은 것), Gemini는 그 실행기를 읽기만으로. 예제 · 시험은 곁 질문 실행기. onModel = 실행 프로그램이 알린 모델.
-   * stop을 누르거나 answerMs가 지나면 그 실행을 끝내고 오류로 답한다
+   * cwd = 읽기만 할 작업 폴더 (없으면 중앙의 폴더). stop을 누르거나 answerMs가 지나면 그 실행을 끝내고 오류로 답한다
    */
-  protected async oneShot(agent: AgentKind, prompt: string, seat?: Omit<DebateSeat, 'agent'>, onModel?: OnModel, stop?: AbortSignal): Promise<string> {
+  protected async oneShot(agent: AgentKind, prompt: string, seat?: Omit<DebateSeat, 'agent'>, onModel?: OnModel, stop?: AbortSignal, cwd = this.deps.project(CENTRAL_RID).repo): Promise<string> {
     return boundedAsk(nameOf(agent), this.answerMs, stop, async (signal) => {
-      const cwd = this.deps.project(CENTRAL_RID).repo, pick = { signal, ...(seat?.model && seat.model !== 'default' && { model: seat.model }), ...(seat?.effort && { effort: seat.effort }), ...(onModel && { onModel }) }
+      const pick = { signal, ...(seat?.model && seat.model !== 'default' && { model: seat.model }), ...(seat?.effort && { effort: seat.effort }), ...(onModel && { onModel }) }
       if (agent === 'codex' && this.deps.review) return this.deps.review({ prompt, cwd, ...pick })
       const run = this.otherRunner(agent)
       if (run) return readOnlyAsk(run, prompt, cwd, { ...pick, whole: true })

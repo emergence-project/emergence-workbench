@@ -92,6 +92,7 @@ function itemLine(i: ChatItem, last: boolean, { flat, cut } = SHORT): string | u
     case 'confirm': return `confirm card ${i.id} (user only) ${i.answer ?? 'WAITING'}${i.state ? ` ${i.state}` : ''}: ${i.repo.slug} ${i.branch} → ${i.base}${i.pr ? ` · PR #${i.pr.number}` : ''}${i.why ? ` · ${flat(i.why, 200)}` : ''}`
     case 'info': return `project info card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
     case 'topic': return `topic card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.now.title, 80)} (${i.topic}) · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
+    case 'canon': return `canon card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.title, 80)} (${i.file})${i.to ? ` → ${flat(i.to, 80)}` : ''}`
     case 'moved': return i.was !== undefined ? `renamed note "${flat(i.was, 80)}" → "${flat(i.title, 80)}", links changed in ${i.links.length}${i.answer ? ' (undone by the user)' : ''}` : `moved note "${flat(i.title, 80)}": ${flat(i.from.place, 80)} → ${flat(i.to.place, 80)}, links changed in ${i.links.length}${i.answer ? ' (undone by the user)' : ''}`
     case 'newtask': return `task card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.title ?? i.draft.title, 80)}${i.task ? ` (${i.task})` : ''} · ${flat(i.draft.task, 200)}`
     case 'env': return `folder or site request card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.want} ${flat(i.place, 200)} · ${flat(i.why, 200)}`
@@ -209,8 +210,9 @@ const CHAT_PART = {
   before: z.number().int().positive().optional().describe('Only entries older than this entry number (the # of a line), to page back; use with last'),
   item: z.number().int().positive().optional().describe('Entry number (the # of a line): returns only that entry, with its text in full'),
 }
-/** 프로젝트의 대화가 읽는 대화에서는 다른 에이전트의 검토 글을 수로 바꾼다: 무엇을 넘길지는 사용자가 정한다 (명세 168) */
+/** 중앙이 아닌 대화가 읽는 대화에서는 다른 에이전트의 검토 글을 수로 바꾸고 토론의 결론을 뺀다: 무엇을 넘길지는 사용자가 정한다 (명세 168) */
 export const countsOnly = (c: Chat): Chat => ({ ...c, items: c.items.map((i) => {
+  if (i.kind === 'debate') { const { line: _line, sum: _sum, ...rest } = i; return rest } // 토론의 결론도 사용자가 넘긴다
   if (i.kind !== 'review') return i
   if (i.error) return { ...i, error: 'the review did not finish' } // 오류 글에 끊기기 전까지 쓴 검토가 붙어 있을 수 있다
   return i.text === undefined ? i : { ...i, text: `${reviewSaid(reviewCounts(i.text))} (counts only: the user passes findings on)` }
@@ -291,7 +293,7 @@ export function registerGhRead(server: McpServer, get: (url: string) => Promise<
 
 export function registerCentralReadTools(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
   registerGhRead(server, get)
-  registerChatReadTool(server, get, ro)
+  registerChatReadTool(server, get, ro, true)
   server.registerTool('repo_status', {
     title: 'Repositories and work copies',
     description: 'One table instead of git/gh loops in the shell: for the app folder, the work folder, each registered research repository and the knowledge library: branch, uncommitted files, ahead/behind its upstream (against the last fetch; this does not fetch), and its work copies (worktrees: folder name, branch, uncommitted files, commits ahead of origin/main, merged), plus open pull requests with their CI (only when gh is logged in; otherwise that line says unknown). Folders are shown by name only.',
@@ -305,13 +307,13 @@ export function registerCentralReadTools(server: McpServer, get: (url: string) =
 }
 
 /**
- * chat_read: 대화 하나 (중앙, 12/2부터 앱 고치기 · 피드백 대화도: 하위 대화가 다른 대화를 읽으려고 앱 서버에 curl을 쓰다
+ * chat_read: 대화 하나. all = 중앙의 것: 검토와 토론의 글까지 읽는다. 다른 대화는 수와 물음만 읽는다(명세 168) (중앙, 12/2부터 앱 고치기 · 피드백 대화도: 하위 대화가 다른 대화를 읽으려고 앱 서버에 curl을 쓰다
  * 「바깥으로 보냄」으로 막혔다, 12/1 21:57 피드백 「허락 카드」 ①). 연구 프로젝트 대화에는 이것 대신 같은 프로젝트만 읽는 registerProjectChatTools를 준다
  */
-export function registerChatReadTool(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }): void {
+export function registerChatReadTool(server: McpServer, get: (url: string) => Promise<Reply>, ro: { readonly readOnlyHint: true; readonly openWorldHint: false }, all = false): void {
   server.registerTool('chat_read', {
     title: 'Read one conversation',
-    description: 'Read one conversation instead of calling the app API with curl: its agent and model, its state, whether its commands are isolated (and why not), what it waits on (open permission, plan and mockup cards in full), branch, pull request, to-dos, context use, background jobs, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). Works for any conversation on this computer or synced from another (ids from chat_list all: true; in the central conversation also its sub-conversations from chat_list). last: 0 gives the head only. Long text is cut: item (the # of a line) reads that entry in full, before pages back to older entries. Keys, tokens and emails are hidden.',
+    description: 'Read one conversation instead of calling the app API with curl: its agent and model, its state, whether its commands are isolated (and why not), what it waits on (open permission, plan and mockup cards in full), branch, pull request, to-dos, context use, background jobs, then its last entries one line each (runs of tool calls folded into one line; the last agent text longer). Works for any conversation on this computer or synced from another (ids from chat_list all: true; in the central conversation also its sub-conversations from chat_list). last: 0 gives the head only. Long text is cut: item (the # of a line) reads that entry in full, before pages back to older entries. Keys, tokens and emails are hidden.' + (all ? '' : ' A review by another agent shows only its counts and a debate only its question: the user decides what to pass on.'),
     inputSchema: {
       id: z.string().describe('Conversation id (e.g. 2026-12-01-1a2b3c4d)'),
       ...CHAT_PART,
@@ -321,7 +323,10 @@ export function registerChatReadTool(server: McpServer, get: (url: string) => Pr
     const r = await get(`/api/agent-chats/${encodeURIComponent(id)}`)
     if (!r.ok) return r.error
     const b = ChatOne.safeParse(r.body)
-    return text(b.success ? chatPart(b.data.chat, part) : SHAPE)
+    if (!b.success) return text(SHAPE)
+    const c = b.data.chat, from = c.debate?.from
+    if (!all && from) return text(`Not read: ${id} is a debate the user opened from another conversation. The user decides whether to pass its conclusion on.`)
+    return text(chatPart(all ? c : countsOnly(c), part))
   })
 }
 
