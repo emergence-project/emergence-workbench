@@ -256,7 +256,7 @@ export function VerdictLog() {
             <div key={e.at} className="verdict-row" data-ui="판정 기록 줄" title={e.votes.map((x) => `${roomName(x.agent)} ${V_NAME[x.v]}`).join(' · ')}>
               {e.chat ? <TextButton sm className="verdict-q" data-ui="토론 기록 열기" title={e.line} onClick={() => go({ page: 'agent', id: e.chat })}>{e.q}</TextButton> : <span className="verdict-q">{e.q || t('(물음 없음)', '(no question)')}</span>}
               <span className="verdict-when">{new Date(e.at).toLocaleDateString()}</span>
-              <span className={`verdict-res${tally?.split ? ' split' : ''}`}>{tally?.text} · {e.mode === 'debate' ? t(`토론 · 비판 ${e.rounds ?? 0}번${e.changed ? ` · 바꿈 ${e.changed}` : ''}`, `Debate · ${e.rounds ?? 0} rounds${e.changed ? ` · ${e.changed} changed` : ''}`) : t('각자 답', 'Answer alone')}</span>
+              <span className={`verdict-res${tally?.split ? ' split' : ''}`}>{tally?.text} · {e.mode === 'debate' ? t(`토론 · ${e.asks === undefined ? `비판 ${e.rounds ?? 0}번` : `물음 ${e.asks}번`}${e.changed ? ` · 바꿈 ${e.changed}` : ''}`, `Debate · ${e.asks ?? e.rounds ?? 0} rounds${e.changed ? ` · ${e.changed} changed` : ''}`) : t('각자 답', 'Answer alone')}</span>
               {e.flipped
                 ? <PickChip small on className="verdict-flip" data-ui="뒤집힘 지우기" data-tip={t('뒤집힘 표시를 지웁니다', 'Clear the flipped mark')} onClick={() => void change(() => agentChatsApi.roomVerdictFlip(e.at, false))}>{t('나중에 뒤집힘', 'Flipped later')}</PickChip>
                 : <TextButton sm data-ui="뒤집힘 표시" data-tip={t('이 판정이 나중에 틀린 것으로 드러났을 때 누릅니다', 'Mark when this verdict later turned out wrong')} onClick={() => void change(() => agentChatsApi.roomVerdictFlip(e.at, true))}>{t('뒤집힘 표시', 'Mark flipped')}</TextButton>}
@@ -271,7 +271,7 @@ export function VerdictLog() {
 
 /** 입력란: @ 메뉴 맨 위의 방 사람과 「모두」, 아래 「받는 이」 */
 export type ComposerRoom = { people: { label: string; meta: string; aka?: string }[]; /** 이 글일 때만 @ 메뉴에 people을 보인다 (없으면 늘) */ when?(text: string): boolean; hint(text: string): ReactNode; /** 설정(권한 · 모델 · 생각) 없이 (토론) */ plain?: boolean; /** / 메뉴 맨 위에 더할 명령 */ commands?: { cmd: string; label: string; text: string; send?: boolean }[] }
-const DEBATE_COMMAND = { cmd: t('/토론', '/debate'), label: t('여럿이 서로 비판하며 답 찾기 · 따로 연 대화에서 네 단계로 (/토론 물음 @Codex @Gemini)', 'Several agents critique each other in four steps, in a separate conversation (/debate question @Codex @Gemini)'), text: t('/토론 ', '/debate ') }
+const DEBATE_COMMAND = { cmd: t('/토론', '/debate'), label: t('사회자가 여럿에게 물어 답 찾기 · 따로 연 대화에서 (/토론 물음 @Codex @Gemini)', 'A moderator questions several agents to find an answer, in a separate conversation (/debate question @Codex @Gemini)'), text: t('/토론 ', '/debate ') }
 /** 서버 agentDebate.ts의 OPEN과 같은 꼴 */
 const isDebate = (text: string) => /^\s*\/(토론|debate)(?=\s|$)/i.test(text)
 

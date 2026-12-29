@@ -1,6 +1,7 @@
-// 토론 (11/20 사용자 결정 「토론 + 정해진 4단계」, 시안 https://claude.ai/artifact/R88teWLKuf7DgokaYQA61n):
-// 중앙과 따로 연 대화. 머리 아래 단계 띠(① 각자 답 ② 서로 비판 ③ 고친 답 ④ 정리), 답마다 「답 A」 · 판정 · 입장 바꿈,
-// 오른쪽 칸의 토론 설정(비판 회수 · 같으면 건너뛰기 · 참가자와 정리의 모델 · 생각), 머리의 「토론 끝내기」, 부른 대화의 한 줄
+// 토론 (11/20 사용자 결정, 12/29 명세 168로 사회자가 조율): 중앙과 따로 연 대화.
+// 머리 아래 단계 띠(각자 답 · 사회자가 물음 1/2 · 정리), 답마다 「답 A」 · 판정 · 입장 바꿈, 사회자의 물음과 까닭,
+// 오른쪽 칸의 토론 설정(사회자가 묻는 차례 · 참가자와 사회자의 모델 · 생각), 머리의 「토론 끝내기」, 부른 대화의 한 줄.
+// 12/29 전에 끝낸 토론은 그때의 네 단계(각자 답 · 서로 비판 · 고친 답 · 정리) 모습 그대로 보인다
 // 12/29 명세 168: 중앙이 아닌 대화에서도 연다. 그 대화에서 가져온 글을 첫 물음 아래에 보이고, 끝낸 결론은 「넘기기」로 입력란에 넣는다
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -21,48 +22,65 @@ import { Select } from './parts/Select'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Tag } from './parts/Tag'
 
-/** 계약의 DEBATE_STAGES와 같은 차례 (값을 가져오면 화면 번들에 zod가 들어간다) */
-const DEBATE_STAGES: DebateStage[] = ['answer', 'critique', 'revise', 'sum']
-export const STAGE_NAME: Record<DebateStage, string> = { answer: t('각자 답', 'Answer alone'), critique: t('서로 비판', 'Critique'), revise: t('고친 답', 'Revise'), sum: t('정리', 'Sum up') }
+/** 띠에 보이는 단계. 계약의 rounds가 남은 토론은 12/29 전에 네 단계로 돈 것이다 (값을 가져오면 화면 번들에 zod가 들어가 여기에 적는다) */
+export const debateSteps = (d: NonNullable<Chat['debate']>): DebateStage[] => (d.rounds === undefined ? ['answer', 'ask', 'sum'] : ['answer', 'critique', 'revise', 'sum'])
+/** 사회자가 묻는 차례의 한도: 계약의 DEBATE_ASKS · DEBATE_ASKS_MAX */
+const ASKS = 2, ASKS_PICK = [0, 1, 2, 3, 4]
+/** 사회자가 묻는 중과 참가자가 그 물음에 답하는 중은 띠에서 한 단계다 */
+export const debateStep = (d: NonNullable<Chat['debate']>) => (d.step === 'reply' ? 'ask' : d.step)
+export const STAGE_NAME: Record<DebateStage, string> = { answer: t('각자 답', 'Answer alone'), critique: t('서로 비판', 'Critique'), revise: t('고친 답', 'Revise'), ask: t('사회자의 물음', 'Moderator asks'), reply: t('물음의 답', 'Reply'), sum: t('정리', 'Sum up') }
 const STAGE_TIP: Record<DebateStage, string> = {
   answer: t('서로의 답을 보지 않고 동시에 답합니다', 'Everyone answers at once without seeing the others'),
   critique: t('이름을 가리고(답 A · 답 B) 서로의 답에서 틀린 곳을 짚습니다. 모두 같은 판정이면 건너뜁니다', 'With names hidden (answer A, B), each points out errors in the others. Skipped when all agree'),
   revise: t('비판을 읽고 답을 고칩니다. 입장을 바꾸려면 「새 근거:」를 적어야 합니다', 'Each revises after reading the critiques. Changing a position needs a "New reason:" line'),
-  sum: t('정리 모델이 투표하지 않고, 이름을 가린 마지막 답으로 세 줄을 씁니다', 'The summarizer does not vote; it writes three lines from the final answers with names hidden'),
+  ask: t('사회자가 이름을 가린 답을 읽고 누구에게 무엇을 물을지 정합니다. 더 물을 것이 없으면 바로 정리합니다', 'The moderator reads the answers with names hidden and decides whom to ask what. With nothing left to ask it goes straight to the summary'),
+  reply: t('사회자의 물음에 답합니다. 판정을 바꾸려면 「새 근거:」를 적어야 합니다', 'Replies to the moderator. Changing a verdict needs a "New reason:" line'),
+  sum: t('사회자가 투표하지 않고, 이름을 가린 답으로 세 줄을 씁니다', 'The moderator does not vote; it writes three lines from the answers with names hidden'),
 }
 
 /** 머리 아래 단계 띠: 지금 단계 · 지난 단계 ✓, 참가자와 정리 */
 export function DebateStrip({ chat }: { chat: Chat }) {
   const d = chat.debate
   if (!d) return null
-  const at = d.step === 'done' ? DEBATE_STAGES.length : DEBATE_STAGES.indexOf(d.step)
+  const steps = debateSteps(d), now = debateStep(d), at = now === 'done' ? steps.length : steps.indexOf(now), old = d.rounds !== undefined
   const ran = (s: DebateStage) => chat.items.some((x) => x.kind === 'member' && x.stage === s)
   return (
     <div className="room-strip debate-strip" data-ui="토론 단계">
-      {DEBATE_STAGES.map((s, i) => {
+      {steps.map((s, i) => {
         // 끝난 토론에서 돌지 않은 단계는 ✓를 그리지 않는다: 비판 · 고친 답은 건너뜀, 멈추거나 답이 없어 정리가 없으면 정리도 (11/21)
-        const skipped = d.step === 'done' && !ran(s)
+        const skipped = d.step === 'done' && !ran(s), max = Math.max(d.round, d.asks ?? ASKS)
         return <span key={s} className={`debate-step${i === at ? ' on' : ''}${i < at && !skipped ? ' done' : ''}`} data-tip={STAGE_TIP[s]}>
-          {i < at && !skipped ? Icon.check : <b>{i + 1}</b>}{STAGE_NAME[s]}{s === 'critique' && (skipped ? <span className="muted"> · {t('건너뜀', 'skipped')}</span> : d.rounds > 1 && i === at && <span className="muted"> {d.round}/{d.rounds}</span>)}
+          {i < at && !skipped ? Icon.check : <b>{i + 1}</b>}{s === 'ask' ? t('사회자가 물음', 'Moderator asks') : STAGE_NAME[s]}{skipped && (s === 'critique' || s === 'ask') ? <span className="muted"> · {t('건너뜀', 'skipped')}</span> : s === 'ask' && i <= at && <span className="muted"> {d.round}/{max}</span>}
         </span>
       })}
       <span className="sp" />
       <span className="muted">{t('참가', 'With')}</span>{d.seats.map((s) => <Who key={s.agent} agent={s.agent} />)}
-      <span className="muted">· {t('정리', 'Sum')}</span><Who agent={d.judge.agent} />
+      <span className="muted">· {old ? t('정리', 'Sum') : t('사회', 'Moderator')}</span><Who agent={d.judge.agent} />
+      {!old && sameCompany(d) && <SameCompany />}
     </div>
   )
 }
 
+/** 사회자와 같은 회사의 모델이 참가하는가. 회사는 고른 모델의 이름으로 보고, 알 수 없으면 에이전트로 본다 (명세 168) */
+const MAKERS: [RegExp, string][] = [[/claude|opus|sonnet|haiku|fable/i, 'anthropic'], [/gpt|codex|(^|[^a-z])o\d/i, 'openai'], [/gemini|gemma/i, 'google']]
+const makerOf = (s: DebateSeat): string => MAKERS.find(([re]) => s.model && re.test(s.model))?.[1] ?? MAKERS.find(([re]) => re.test(s.agent))?.[1] ?? (/antigravity/i.test(s.agent) ? 'google' : s.agent)
+export const sameCompany = (d: { seats: DebateSeat[]; judge: DebateSeat }): boolean => d.seats.some((s) => makerOf(s) === makerOf(d.judge))
+const SameCompany = ({ className = '' }: { className?: string }) => <span className={`debate-same ${className}`} data-ui="사회자와 같은 회사" data-tip={t('같은 회사의 모델은 비슷한 답을 더 좋게 볼 수 있습니다. 막지는 않습니다', 'A model may favor answers like its own. This is only a notice')}>{t('사회자와 같은 회사의 모델이 참가함', 'A model from the moderator\'s company takes part')}</span>
+
 /** 토론의 답 하나: 단계 · 답 A · 판정 · 입장 바꿈(근거 없는 바꿈). 정리는 판정 모음 칩 */
 export function DebateMember({ it }: { it: Extract<ChatItem, { kind: 'member' }> }) {
   const stage = it.stage!
+  // 사회자가 더 묻지 않고 정리로 넘어간 까닭은 카드로 두지 않고 한 줄로 보인다
+  const stop = stage === 'ask' ? stoppedWhy(it.text) : undefined
+  if (stop) return <li className="ac-note debate-stop" data-ui="정리로 넘어감" title={new Date(it.at).toLocaleString()}><span className="muted">{t('사회자가 더 묻지 않고 정리함', 'The moderator asked no more')} · {stop}</span></li>
   const tally = it.votes && it.votes.length >= 2 ? tallyText(it.votes) : undefined
-  const body = it.text ? <MemoText text={it.text} /> : it.error ? <MemberError agent={it.by} error={it.error} /> : <span className="muted">{t('답하는 중…', 'Answering…')}</span>
+  const body = it.text ? <MemoText text={it.text} /> : it.error ? <MemberError agent={it.by} error={it.error} /> : <span className="muted">{stage === 'ask' ? t('물을 것을 정하는 중…', 'Deciding what to ask…') : t('답하는 중…', 'Answering…')}</span>
   return (
     <li className={`room-member debate-member ${stage}`} data-ui="토론 답" title={new Date(it.at).toLocaleString()}>
       <div className="room-member-h">
-        <span className="debate-stage">{STAGE_NAME[stage]}{it.round && stage !== 'answer' && stage !== 'sum' ? ` ${it.round}` : ''}</span>
+        <span className="debate-stage">{stageName(stage, it.round)}</span>
         <Who agent={it.by} />{it.label && <span className="debate-label">{t(`답 ${it.label}`, `Answer ${it.label}`)}</span>}
+        {stage === 'ask' && it.bare && <span className="muted">{t('정해진 꼴이 아니어서 바로 정리함', 'Not in the set form, so it went to the summary')}</span>}
         {it.prev && it.verdict && <span className="verdict-stance" data-ui="입장 바꿈">{t(`입장 바꿈 · ${V_NAME[it.prev]} → ${V_NAME[it.verdict]}`, `Changed · ${V_NAME[it.prev]} → ${V_NAME[it.verdict]}`)}{it.bare && <span data-ui="근거 없는 바꿈" data-tip={t('「새 근거:」 없이 판정을 바꿨습니다', 'Changed the verdict without a "New reason:" line')}> · {t('근거 없음', 'no reason')}</span>}</span>}
         {it.verdict && <Tag className="verdict-tag" data-ui="판정">{t('판정', 'Verdict')} · {V_NAME[it.verdict]}</Tag>}
         {tally && <TallyChip split={tally.split} data-ui="판정 모음">{tally.text}{it.changed ? t(` · 바꿈 ${it.changed}`, ` · ${it.changed} changed`) : ''}</TallyChip>}
@@ -70,6 +88,15 @@ export function DebateMember({ it }: { it: Extract<ChatItem, { kind: 'member' }>
       {body}
     </li>
   )
+}
+
+/** 단계 이름과 차례: 「사회자의 물음 1」 · 「물음 1의 답」 */
+export const stageName = (s: DebateStage, round?: number): string => (s === 'reply' && round ? t(`물음 ${round}의 답`, `Reply to question ${round}`) : `${STAGE_NAME[s]}${round && s !== 'answer' && s !== 'sum' ? ` ${round}` : ''}`)
+/** 사회자가 「정리」로 답했으면 그 까닭 한 줄. 물었거나 꼴이 틀렸으면 undefined */
+export function stoppedWhy(text?: string): string | undefined {
+  const lines = (text ?? '').split('\n').map((l) => l.replace(/^[\s*_>#•`-]+|[\s*_`]+$/g, ''))
+  if (!lines.some((l) => /^(정리|sum up)[\s*_`]*([:：.。—-].*)?$/i.test(l)) || lines.some((l) => /^(답\s*[A-D]\s*에게|to answer [A-D])/i.test(l))) return undefined
+  return lines.map((l) => /^(?:까닭|why)[\s*_`]*[:：][\s*_`]*(.+)$/i.exec(l)?.[1]).find(Boolean)
 }
 
 /** 가져온 글의 칸 이름: 서버는 에이전트가 읽을 영어로 적는다 (agentPrompts.ts workLines). 대화 이름은 접은 줄에 있어 뺀다 */
@@ -205,14 +232,14 @@ export function DebatePanel({ chat }: { chat: Chat }) {
     // 「이 대화」 칸의 한 절: 다른 절과 같은 제목 모양 (11/30 「구조 통일」)
     <section data-ui="토론 설정">
       <h3>{t('참가와 토론 설정', 'Members and debate settings')} <span className="muted">{t('고른 값은 다음 토론에도', 'Kept for the next debate')}</span></h3>
-      <div className="room-rule"><span>{t('서로 비판 회수', 'Critique rounds')}</span><Seg value={d.rounds} name={t('서로 비판 회수', 'Critique rounds')} ui="토론 회수" onPick={(n) => void change(() => agentChatsApi.debateSettings(chat.id, { rounds: n }))} options={[0, 1, 2].map((n) => ({ v: n, label: String(n) }))} /></div>
-      <label className="room-rule"><span>{t('모두 같은 판정이면 비판 건너뛰기', 'Skip critique when all agree')}</span><input type="checkbox" data-ui="토론 건너뛰기" checked={d.skip} onChange={(e) => void change(() => agentChatsApi.debateSettings(chat.id, { skip: e.target.checked }))} /></label>
+      <div className="room-rule"><span>{t('사회자가 묻는 차례 (최대)', 'Moderator turns (at most)')}</span><Seg value={d.asks ?? ASKS} name={t('사회자가 묻는 차례 (최대)', 'Moderator turns (at most)')} ui="토론 차례" onPick={(n) => void change(() => agentChatsApi.debateSettings(chat.id, { asks: n }))} options={ASKS_PICK.map((n) => ({ v: n, label: String(n) }))} /></div>
       <div className="debate-seats">
         {d.seats.map((s, i) => <SeatRow key={s.agent} seat={s} onPick={(n) => seats(d.seats.map((x, j) => (j === i ? n : x)))} onRemove={d.seats.length > 2 ? () => seats(d.seats.filter((_, j) => j !== i)) : undefined} disabled={running} />)}
         {free.length > 0 && !running && <div className="debate-add">{free.map((a) => <TextButton key={a} data-ui="토론 참가자 더하기" onClick={() => seats([...d.seats, { agent: a }])}>＋ {roomName(a)}</TextButton>)}</div>}
-        <SeatRow seat={d.judge} role={t('정리 · 투표 안 함', 'Sums up · no vote')} onPick={(j) => void change(() => agentChatsApi.debateSettings(chat.id, { judge: j }))} />
+        <SeatRow seat={d.judge} role={t('사회 · 정리 · 투표 안 함', 'Moderates, sums up · no vote')} onPick={(j) => void change(() => agentChatsApi.debateSettings(chat.id, { judge: j }))} />
       </div>
-      <span className="muted ac-hint">{t('참가자는 다음 물음부터 바뀝니다. 더 물으면 1단계부터 다시 돕니다', 'Participant changes apply from the next question. Asking more starts again from step 1')}</span>
+      {sameCompany(d) && <SameCompany className="ac-hint" />}
+      <span className="muted ac-hint">{t('참가자는 다음 물음부터 바뀝니다. 더 물으면 각자 답부터 다시 돕니다', 'Participant changes apply from the next question. Asking more starts again from the answers')}</span>
       {fail && <span className="error-text ac-hint">{fail}</span>}
     </section>
   )
@@ -221,5 +248,5 @@ export function DebatePanel({ chat }: { chat: Chat }) {
 /** 입력란: 설정 없이 받는 이만 */
 export const debateComposer = (chat: Chat): ComposerRoom | undefined => chat.debate && {
   people: [], plain: true,
-  hint: () => <span className="room-to" data-ui="받는 이">{t('받는 이', 'To')} · {t('참가자 모두', 'All participants')}{chat.debate!.seats.map((s) => <Who key={s.agent} agent={s.agent} />)}· {t('정리는', 'Sum by')} <Who agent={chat.debate!.judge.agent} /></span>,
+  hint: () => <span className="room-to" data-ui="받는 이">{t('받는 이', 'To')} · {t('참가자 모두', 'All participants')}{chat.debate!.seats.map((s) => <Who key={s.agent} agent={s.agent} />)}· {t('사회는', 'Moderated by')} <Who agent={chat.debate!.judge.agent} /></span>,
 }
