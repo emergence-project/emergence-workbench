@@ -161,8 +161,8 @@
   --ui-scale: 1; --density: 1;
   /* 맨 위 한 줄(사이드바 머리줄 · 탭 바 · 가운데 머리줄)의 높이: 아래 선이 한 줄에 온다 (11/30). 글자 배율과 상관없이 고정 */
   --head-h: 36px;
-  /* 왼쪽 목록 한 줄의 높이 (12/29, styles/parts/side-row.css): 기본 34px, 하위 줄은 30px. 줄 앞 그림의 칸은 20px. 글자 배율과 화면 밀도를 따른다 */
-  --side-row-h: calc(20px * var(--ui-scale) + 14px * var(--density)); --side-sub-h: calc(20px * var(--ui-scale) + 10px * var(--density)); --side-ico: 20px;
+  /* 왼쪽 목록 한 줄의 높이 (12/29, styles/parts/side-row.css): 기본 40px, 하위 줄은 32px. 글은 15px, 줄 앞 그림의 칸은 24px. 글자 배율과 화면 밀도를 따른다 */
+  --side-row-h: calc(22px * var(--ui-scale) + 18px * var(--density)); --side-sub-h: calc(20px * var(--ui-scale) + 12px * var(--density)); --side-fs: calc(15px * var(--ui-scale)); --side-ico: 24px;
   /* --part-h: 설정 › 화면 › 버튼 높이 (styles/parts/look.css) */
   --part-h: 1;
   --input-h-sm: calc(22px * var(--ui-scale) * var(--part-h)); --input-h: calc(28px * var(--ui-scale) * var(--part-h)); --input-h-lg: calc(34px * var(--ui-scale) * var(--part-h)); --input-h-xl: calc(42px * var(--ui-scale) * var(--part-h));
@@ -276,7 +276,7 @@
 @media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   :root {
     --fs-2xs: calc(12px * var(--ui-scale)); --fs-xs: calc(13px * var(--ui-scale)); --fs-sm: calc(15px * var(--ui-scale)); --fs-md: calc(16px * var(--ui-scale));
-    --fs-lg: calc(18px * var(--ui-scale)); --fs-xl: calc(24px * var(--ui-scale));
+    --fs-lg: calc(18px * var(--ui-scale)); --fs-xl: calc(24px * var(--ui-scale)); --side-fs: var(--fs-md);
     --input-h-sm: calc(36px * var(--ui-scale) * var(--part-h)); --input-h: calc(44px * var(--ui-scale) * var(--part-h));
     --input-h-lg: calc(48px * var(--ui-scale) * var(--part-h)); --input-h-xl: calc(48px * var(--ui-scale) * var(--part-h));
     --head-h: 52px; --tag-h: 24px; --card-pad-x: 14px; --card-pad-y: 12px;

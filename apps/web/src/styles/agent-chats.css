@@ -407,10 +407,10 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 
 /* 사이드바 목록: 이름과 상태 점, 아래 줄에 상태 · 바뀐 파일 · 시각 */
 /* 절 머리(워크벤치 전체 · 프로젝트 · 지식)는 위에 선을 긋고 진하고 굵게: 줄 아래 상태 글(옅고 작음)과 갈린다 (11/19 피드백) */
-.ac-line { flex-direction: column; align-items: stretch; gap: 1px; padding-top: var(--sp-1); padding-bottom: var(--sp-1); }
+.ac-line { flex-direction: column; align-items: stretch; gap: 1px; padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
 .ac-line-top { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-line .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ac-line-meta { font-size: var(--fs-2xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.ac-line-meta { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .ac-list .empty { padding: var(--sp-2); }
 .ac-line-dot { flex: none; width: 10px; display: inline-flex; justify-content: center; }
 .ac-line-dot .g-name { display: none; }
@@ -427,9 +427,9 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-line-mark .ac-line-dot .ac-state.error-text::before { box-shadow: 0 0 0 2px var(--ac-ring); }
 .ac-line-meta { padding-left: calc(var(--side-ico) + var(--sp-2)); }
 /* 보관한 대화의 결과 요약 첫 줄 (11/16 정리 · 압축) */
-.ac-line-sum { font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(var(--side-ico) + var(--sp-2)); }
+.ac-line-sum { font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(var(--side-ico) + var(--sp-2)); }
 /* 사용자 차례인 대화가 기다리는 카드의 첫 줄 (11/30 화면 결정 5 C): 상태 이름은 위 줄, 무엇을 해야 하는지는 이 옅은 한 줄 */
-.ac-line-wait { font-size: var(--fs-2xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(var(--side-ico) + var(--sp-2)); }
+.ac-line-wait { font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(var(--side-ico) + var(--sp-2)); }
 
 /* 상단바 패널: 머리에 대화 고르기 · 새 대화 · 넓게 보기 */
 .ac-panel { min-width: 0; }
