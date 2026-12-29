@@ -9,6 +9,7 @@ import type { AgentRunner, RunEvent } from './agentChats.js'
 import { SHARE_ROOT } from './agentShare.js'
 import { buildApp } from './app.js'
 import { sampleAppWork } from './appWorktree.js'
+import { setFeedbackReview } from './feedback.js'
 import { feedbackLinks, type LinkedChat } from './feedbackLinks.js'
 
 const chat = (id: string, over: Partial<LinkedChat> = {}): LinkedChat => ({ id, title: id, scope: { kind: 'project' }, updated: '2026-12-01', ...over })
@@ -27,6 +28,14 @@ describe('피드백과 대화의 연결', () => {
     expect(feedbackLinks(chats, [item('a', { state: '반영', commit: '#12' })])).toEqual([
       { key: 'a', chat: 'owner', title: 'owner', role: 'owner' }, { key: 'a', chat: 'maker', title: 'maker', role: 'maker' }])
     expect(said(feedbackLinks(chats, [item('a', { state: '확인 필요', waits_pr: 12 })]))).toEqual(['a owner owner', 'a maker maker'])
+  })
+
+  it('기다리던 PR이 합쳐져도 새 처리를 적기 전까지는 이어져 있다. 합쳐지지 않고 닫혔으면 아니다', () => {
+    const ended = (state: string) => feedbackLinks([chat('maker', { pr: pr(12) })], [item('a', { state: '확인 필요', waited_pr: { number: 12, state, at: 'x' } })])
+    expect(said(ended('merged'))).toEqual(['a maker maker'])
+    expect(ended('closed')).toEqual([])
+    const again = { state: '확인 필요', waited_pr: { number: 12, state: 'merged', at: '2026-12-01T10:00' }, handled_at: '2026-12-01T10:05' }
+    expect(feedbackLinks([chat('maker', { pr: pr(12) })], [item('a', again)])).toEqual([])
   })
 
   it('다시 맡거나 새 PR을 열어 물러난 앞 PR도 본다. 지난 판의 PR과 다른 앱의 PR은 보지 않는다', () => {
@@ -108,5 +117,133 @@ describe('연결을 묻는 길', () => {
     expect((await ask(''))[0]).toBe(400)
     expect((await ask('key=a&chat=b'))[0]).toBe(400)
     await app.close()
+  })
+})
+
+// 명세 155 PR 2: 만든 대화는 PR이 앱에 들어오고, 만듦으로 이어진 피드백을 모두 승인한 뒤에 보관한다
+describe('연결로 보관하기', () => {
+  const FIX = path.resolve(import.meta.dirname, '../../../fixtures/sandbox-feedback')
+  const ONE = '2026-10-04 13:05 노트 화면 › 본문', TWO = '2026-10-04 10:15 사이드바 › 목차'
+  const MIN = 60_000
+  let tmp: string, fb: string, chats: CentralChats, clock: number, landed: boolean, merges: number
+  let settings: typeof DEFAULT_AGENT_SETTINGS
+  const runner: AgentRunner = async function* (): AsyncIterable<RunEvent> { yield { type: 'result', ok: true } as RunEvent }
+  beforeEach(() => {
+    clock = Date.now(); vi.spyOn(Date, 'now').mockImplementation(() => clock)
+    tmp = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'rw-fbclose-')); fb = path.join(tmp, 'feedback')
+    fs.cpSync(FIX, fb, { recursive: true })
+    landed = false; merges = 0
+    settings = { ...DEFAULT_AGENT_SETTINGS, feedback: 'manual', merge: 'never' }
+    chats = new CentralChats({
+      dir: path.join(tmp, 'chats'), runner, limit: 3, project: () => ({ repo: tmp, title: 'x' }), readable: () => [], extraDirs: () => [], notify: () => {},
+      app: { ...sampleAppWork(path.join(tmp, 'wt')), async prMerged() { return landed ? { sha: 'abc1234def' } : undefined }, async merge() { merges++; return { number: 234, sha: 'abc1234def' } } } as never,
+      feedback: { dir: fb }, settings: () => settings, inApp: async () => true, prInApp: async (n) => n === 1704, prOnMain: async () => true, prOnGithub: async () => 'none',
+    })
+  })
+  afterEach(() => { chats.stopAll(); vi.restoreAllMocks(); fs.rmSync(tmp, { recursive: true, force: true }) })
+  const idle = (id: string) => vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
+  const minutes = async (n: number) => { for (let i = 0; i < n; i++) { clock += MIN; await chats.tickFeedback() } }
+  const maker = async () => {
+    const id = chats.create({ rid: '_app', text: '기록 파일을 한 번만 읽게' }).id
+    await idle(id)
+    await chats.appSubmit(id, { title: '캐시', body: '' })
+    return id
+  }
+  /** 피드백을 맡아 maker의 PR로 반영했다고 적은 대화 (처리 기록에 바로 적는다: 두 PR 확인은 다른 시험이 본다) */
+  const handled = async (key: string, pr: number) => {
+    const id = chats.handOff(key).id
+    await idle(id)
+    await chats.feedbackAnswer(id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704 })
+    const file = path.join(fb, 'status.yaml')
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('#1704', `#${pr}`))
+    return id
+  }
+  const approve = (key: string) => { clock += 2 * MIN; setFeedbackReview(fb, key, '승인', undefined, new Date(clock)) }
+
+  it('만든 피드백이 모두 승인되기 전에는 보관하지 않고, 승인되면 보관한다 (C5)', async () => {
+    const id = await maker(), pr = chats.get(id).pr!.number
+    await handled(ONE, pr); await handled(TWO, pr)
+    expect(chats.linksOf({ chat: id }).links.map((l) => l.role)).toEqual(['maker', 'maker'])
+    landed = true
+    await minutes(12)
+    expect(chats.get(id)).toMatchObject({ shipped: true })
+    expect(chats.get(id).archived).toBeFalsy()
+    approve(ONE)
+    await minutes(2)
+    expect(chats.get(id).archived).toBeFalsy()
+    approve(TWO)
+    await minutes(2)
+    expect(chats.get(id).archived).toBe(true)
+    expect(merges).toBe(0)
+  })
+
+  it('PR이 앱에 들어왔는지 묻는 사이에 승인이 풀렸으면 보관하지 않는다 (C5)', async () => {
+    const id = await maker()
+    await handled(ONE, chats.get(id).pr!.number)
+    approve(ONE)
+    landed = true
+    ;(chats as unknown as { deps: { inApp: () => Promise<boolean> } }).deps.inApp = async () => { setFeedbackReview(fb, ONE, null); return true }
+    await minutes(12)
+    expect(chats.get(id)).toMatchObject({ shipped: true })
+    expect(chats.get(id).archived).toBeFalsy()
+  })
+
+  it('피드백과 이어지지 않은 대화는 PR이 앱에 들어오면 전처럼 보관한다 (C6)', async () => {
+    const id = await maker()
+    await minutes(12)
+    expect(chats.get(id).archived).toBeFalsy()
+    landed = true
+    await minutes(12)
+    expect(chats.get(id).archived).toBe(true)
+  })
+
+  it('맡은 대화의 보관은 전과 같다: 합치기 설정이 「승인 뒤」면 제 PR이 앱에 들어온 것으로 보관한다 (C6)', async () => {
+    const id = chats.handOff(ONE).id
+    await idle(id)
+    await chats.appSubmit(id, { title: '카드', body: '' })
+    settings = { ...settings, merge: 'approved' }
+    landed = true
+    await minutes(12)
+    expect(chats.get(id).archived).toBe(true)
+  })
+
+  it('기다리던 PR이 합쳐진 뒤 맡은 대화가 아직 처리를 적지 않았으면 만든 대화를 보관하지 않는다 (C5)', async () => {
+    const id = await maker(), number = chats.get(id).pr!.number
+    Object.assign(chats, { waitPrs: { async read() { return { number, title: 'x', url: 'https://example.org', state: landed ? 'merged' : 'open', ci: 'passed', head: 'a' } }, async risky() { return false } } })
+    const owner = chats.handOff(ONE).id
+    await idle(owner)
+    await chats.feedbackAnswer(owner, { state: '확인 필요', note: `확인 필요\n#${number}가 합쳐진 뒤에 만든다.`, waits_pr: number })
+    landed = true
+    await minutes(12)
+    expect(chats.get(id)).toMatchObject({ shipped: true })
+    expect(chats.get(id).archived).toBeFalsy()
+  })
+
+  it('다른 피드백을 맡아 승인받았어도, 작업 목록으로 받아 만든 피드백이 승인 전이면 보관하지 않는다 (C5)', async () => {
+    const owner = chats.handOff(ONE).id, id = chats.handOff(TWO).id
+    await idle(owner); await idle(id)
+    await chats.appSubmit(id, { title: '목차', body: '' })
+    const stored = (chats as unknown as { chats: Map<string, { work?: unknown }> }).chats.get(owner)!
+    stored.work = handed(ONE, id)
+    await chats.feedbackAnswer(id, { state: '반영', note: `수정 완료 (#${chats.get(id).pr!.number})` })
+    approve(TWO)
+    landed = true
+    await minutes(12)
+    expect(chats.get(id)).toMatchObject({ shipped: true })
+    expect(chats.get(id).archived).toBeFalsy()
+    approve(ONE)
+    await minutes(2)
+    expect(chats.get(id).archived).toBe(true)
+  })
+
+  it('만든 피드백이 승인 전이어도 7일 손대지 않으면 보관한다 (C5)', async () => {
+    const id = await maker()
+    await handled(ONE, chats.get(id).pr!.number)
+    landed = true
+    await minutes(12)
+    expect(chats.get(id).archived).toBeFalsy()
+    clock += 8 * 24 * 60 * MIN
+    await chats.tidy(clock)
+    expect(chats.get(id).archived).toBe(true)
   })
 })
