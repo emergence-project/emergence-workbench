@@ -2,13 +2,13 @@
 status: 승인 기다림
 area: [작업, 대화]
 goal: 2026-12-24-vision
-summary: "에이전트가 프로젝트 안에서 연구 · 공부 · 업무의 아이디어를 먼저 제안하고, 사용자가 받은 것만 작업이 됩니다."
+summary: "에이전트가 프로젝트의 아이디어와 라이브러리의 지식에 할 일을 먼저 제안하고, 사용자가 받은 것만 일이 됩니다."
 ---
-# 164 프로젝트에서 에이전트가 먼저 제안한다
+# 164 프로젝트와 라이브러리에서 에이전트가 먼저 제안한다
 
 ## 1. 목표
 
-사용자는 부탁하지 않아도 프로젝트에 도움이 되는 아이디어와 확장 방향을 근거와 함께 받는다. 받은 제안만 작업이 된다.
+사용자는 부탁하지 않아도 프로젝트에 도움이 되는 아이디어와 확장 방향을 근거와 함께 받는다. 받은 제안만 작업이 된다. 라이브러리의 지식에 할 일도 같은 방식으로 받는다.
 
 ## 2. 배경
 
@@ -21,6 +21,7 @@ summary: "에이전트가 프로젝트 안에서 연구 · 공부 · 업무의 �
 - 제안에는 무엇을, 근거, 기대하는 것, 가장 작은 첫 확인, 완료 조건, 나온 곳을 적는다.
 - 제안하지 않은 다른 대화가 기준으로 거른다. 기준에 맞는 제안은 수와 관계없이 모두 남기고, 화면에는 셋을 먼저 보인다.
 - 사용자는 「작업으로 만들기」 · 「나중에」 · 「쓰지 않기」로 답한다. 만들어도 일은 시작하지 않는다. 쓰지 않는 까닭은 남아 같은 제안을 막는다.
+- 라이브러리의 제안은 라이브러리의 지식 첫 화면에 따로 모은다. 빠진 개념, 겹치거나 어긋나는 노트, 이을 개념, 자리를 바꿀 지식(명세 165)을 제안한다. 같은 둘러보기가 함께 찾으므로 대화를 더 열지 않는다.
 - 제안은 내 차례 수와 알림에 넣지 않는다.
 - 처음에는 모든 프로젝트에서 꺼져 있다. 사용자가 가장 자주 쓰는 연구 프로젝트 하나에서 먼저 켠다(Q1).
 
@@ -61,6 +62,7 @@ summary: "에이전트가 프로젝트 안에서 연구 · 공부 · 업무의 �
 - PR 1: 제안의 파일과 도구
 - PR 2: 작업 목록의 「제안」
 - PR 3: 거르기와 둘러보기
+- PR 4: 라이브러리의 제안
 
 **PR 1.**
 - 제안 하나가 파일 하나다(`workbench/proposals/<날짜>-<이름>.md`). 여러 컴퓨터가 따로 더해도 같은 파일을 고치지 않는다. 작업 파일과 같은 길로 커밋하고 올린다.
@@ -111,6 +113,14 @@ summary: "에이전트가 프로젝트 안에서 연구 · 공부 · 업무의 �
 - 「지금 둘러보기」는 언제나 누를 수 있다.
 - 실험 목록에 한 줄을 더하고 다시 볼 날을 켠 날의 두 주 뒤로 적는다.
 
+**PR 4.** 화면을 만들기 전에 시안을 보이고 승인을 받는다.
+- 양식, 기준, 거르기는 프로젝트의 제안과 같다. 기준 1만 다르다: 이미 있는 개념노트나 켠 프로젝트가 쓰는 지식에 닿는다.
+- 파일은 라이브러리의 `.workbench/proposals/`에 둔다. 개념노트로 읽히지 않는 자리다.
+- 켠 프로젝트에서 일하던 대화와 둘러보는 대화가 낸다. 라이브러리만 둘러보는 대화는 따로 열지 않는다.
+- 지식 첫 화면의 「점검」 아래에 접히는 「제안 n」 묶음을 둔다. 「점검」의 수에는 넣지 않는다.
+- 라이브러리에는 작업이 없다. 그래서 「작업으로 만들기」 대신 「대화에서 맡기기」를 둔다. 제안의 글을 채운 라이브러리 대화의 입력란을 열고, 보내는 것은 사용자가 한다. 고친 글은 지금처럼 수정 검토를 지난다.
+- 이미 「점검」이 세는 것(출처 없는 노트, 끊긴 링크)은 제안하지 않는다.
+
 ## 8. 완료 조건
 
 - C1. 여섯 칸을 채운 제안은 파일 하나로 남고, 근거의 자리가 없는 제안은 거절된다. (시험)
@@ -125,6 +135,9 @@ summary: "에이전트가 프로젝트 안에서 연구 · 공부 · 업무의 �
 - C10. 「제안」 묶음이 넓은 화면과 폰, 밝은 화면과 어두운 화면에서 넘치지 않는다. (그림)
 - C11. 고른 프로젝트에서 두 주를 써 보고 넓힐지, 고칠지, 끌지 정한다. (사용자 확인)
   - 해 보기: 작업 목록의 「제안」에서 하나를 작업으로 만들고 하나를 쓰지 않기로 한다 · 화면 #/projects
+
+- C12. 라이브러리의 제안은 지식 첫 화면에만 보이고 프로젝트의 「제안」과 「점검」의 수에 들지 않는다. 개념노트 목록에도 나오지 않는다. (시험)
+- C13. 「대화에서 맡기기」는 입력란만 채우고 보내지 않는다. (시험)
 
 ## 9. 하지 않을 것
 
@@ -141,8 +154,8 @@ summary: "에이전트가 프로젝트 안에서 연구 · 공부 · 업무의 �
 - 새 파일: `packages/core/src/contract/projectProposals.ts` · `packages/core/src/project-proposals.ts` · `apps/server/src/projectProposals.ts` · `apps/server/src/projectProposalRounds.ts` · `apps/server/src/mcpProjectProposals.ts` · `apps/server/src/routes/projectProposals.ts` · `apps/web/src/TaskProposals.tsx`
 - 서버: `apps/server/src/mcp.ts` · `apps/server/src/mcpResearchWrites.ts` · `apps/server/src/mcpInstructions.ts` · `apps/server/src/agentPrompts.ts` · `apps/server/src/agentCheck.ts` · `apps/server/src/tasks.ts`
 - 형식과 설정: `packages/core/src/agent-kinds.ts` · `packages/core/src/agent-settings.ts` · `packages/core/src/contract/tasks.ts` · `docs/repo-format.md`
-- 화면: `apps/web/src/TaskListPage.tsx` · `apps/web/src/TaskStart.tsx` · `apps/web/src/AgentAutoSettings.tsx` · `apps/web/src/uiNames.en.json`
-- 소개와 목록: `docs/about/common/instructions.md` · `docs/about/settings/automatic-work.md` · `docs/about/ext/proposals.md` · `docs/guides/agent-mcp.md` · `docs/guides/agent-mcp.ko.md` · `docs/rules/registry.json`
+- 화면: `apps/web/src/TaskListPage.tsx` · `apps/web/src/TaskStart.tsx` · `apps/web/src/KnowledgeHome.tsx` · `apps/web/src/LibraryAgent.tsx` · `apps/web/src/AgentAutoSettings.tsx` · `apps/web/src/uiNames.en.json`
+- 소개와 목록: `docs/about/common/instructions.md` · `docs/about/settings/automatic-work.md` · `docs/about/ext/proposals.md` · `docs/about/knowledge/check.md` · `docs/guides/agent-mcp.md` · `docs/guides/agent-mcp.ko.md` · `docs/rules/registry.json`
 - 고위험 파일과 잠긴 글: 없음. 만들다가 필요해지면 멈추고 다시 승인을 받는다.
 
 ## 11. 참고
@@ -158,6 +171,8 @@ summary: "에이전트가 프로젝트 안에서 연구 · 공부 · 업무의 �
 | 답하지 않은 제안이 다섯쯤 쌓이면 저절로 도는 일을 멈춘다(2026-12-13, 지식 정원사) | 둘러보기에만 쓴다 |
 
 2026-12-29의 대화에서는 「한 번에 몇 개만 보인다」고 했다. 이 말은 화면에 먼저 보이는 수로 읽었다. 제안을 버리는 한도로 읽으면 12/24와 12/28의 결정과 어긋난다.
+
+라이브러리의 제안은 2026-12-29에 사용자의 말 「프로젝트 제한과 함께 라이브러리도 제한해야 되고」를 받아 더했다. 앞뒤 말로 보아 「제한」을 「제안」으로 읽었다.
 
 ### 견준 방식
 
