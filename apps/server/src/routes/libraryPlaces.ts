@@ -9,7 +9,7 @@ import { findClouds, inCloud, isIn, PAPERS_IN_CLOUD, writableRoot } from '../clo
 import { parseBody, replies } from '../contract.js'
 import { gitUsable } from '../git.js'
 import { t } from '../i18n.js'
-import { holdPushes } from '../pathsync.js'
+import { holdPushes } from '../pushHold.js'
 import { WorkbenchError } from '../workbench.js'
 import { remoteOf } from './google.js'
 import type { RouteContext } from './context.js'
