@@ -88,6 +88,18 @@ summary: "작업은 가볍게 시작하고 끝난 내용마다 보고 노트를 
   - 선택: 이번에는 빼기 — LaTeX 노트는 ✓ 없이 주제에 보인다
   - 선택: 이 명세에 더하기 — 여러 파일로 나눈 글을 확인하는 방법을 새로 만든다
   - 답: 2026-12-29 · 이번에는 빼기 · 질문 카드에서 고름
+- Q15. 주제 카드에 「확인 전」을 적을까요?
+  - 배경: 7절의 글대로 지금 화면 위에 그려 보았다(12/29). 거의 모든 카드에 「확인 전」이 붙고, 그 자리에 있던 고친 때가 사라진다. 「확인 전」의 동그라미는 「폐기」의 점과 모양이 같다.
+  - 선택: 적지 않기 — 표시가 없으면 확인 전이다. 카드에는 지금처럼 고친 때를 보이고, 확인한 노트와 「확인 뒤 고침」만 표시한다
+  - 선택: 적기 — 7절의 글 그대로다
+- Q16. 노트의 ⋯에서 옮기는 항목을 하나로 합칠까요?
+  - 배경: ⋯에는 「옮기기…」가 이미 있다. 이 명세가 「정본으로 옮기기」와 「작업에 딸리게 하기」를, 명세 158이 「운영 문서로 옮기기」를 더하면 옮기는 항목이 넷이 된다.
+  - 선택: 「옮기기…」 창에 받는 곳으로 「작업」과 「운영 문서」를 더하기 — ⋯에는 「옮기기…」와 「정본으로 옮기기」만 둔다. 정본은 확인을 함께 적으므로 따로 둔다
+  - 선택: 넷을 따로 두기 — 한 번에 고르지만 이름이 비슷해 헷갈린다
+- Q17. 작업 노트의 버전 기록에 「되돌리기」를 둘까요?
+  - 배경: 작업 노트에서 에이전트의 고침은 검토 없이 들어간다(Q2). 지금 버전 기록은 보기만 하고, 되돌리기는 작은 실수를 고친 것에만 있다. 명세 158은 같은 까닭으로 운영 문서에 되돌리기를 둔다.
+  - 선택: 두기 — 명세 158의 「되돌리기」와 같은 부품이다. 먼저 만드는 쪽이 만들고 나중 쪽이 가져다 쓴다
+  - 선택: 두지 않기 — 잘못 고친 글은 에이전트에게 다시 고치게 한다
 
 ## 5. 위험
 
@@ -136,6 +148,8 @@ summary: "작업은 가볍게 시작하고 끝난 내용마다 보고 노트를 
   - `note.yaml`에 `task: <작업 id>`를 더한다. `task`가 있고 주제가 없으면 작업 노트다. 파일은 지금의 주제 없는 노트와 같은 폴더에 둔다. 「주제 없는 노트」에는 나오지 않는다.
   - 에이전트가 작업을 맡은 대화에서 만든 노트는 그 작업에 딸린다. 이미 있는 노트는 사용자가 노트의 ⋯에서 하나씩 작업에 딸리게 할 수 있다.
   - 작업 노트에서 에이전트가 쓴 문단의 고침은 바로 반영하고 수정 검토에 올리지 않는다. 고칠 때마다 저장하고 커밋해 올리는 것은 지금과 같다. 그래서 버전 기록에 남고 다른 기기에서도 보인다. 노트 위에 고친 횟수와 「버전 기록」을 보인다. 사용자의 문단과 누가 썼는지 모르는 문단은 지금처럼 제안이 된다.
+  - 작업 노트라도 「확인함」 · 「확인 뒤 고침」 · 「해결」이거나 잠겨 있으면 에이전트의 고침은 모두 제안이 된다. 지키는 규칙이 바로 반영하는 규칙보다 먼저다.
+  - 「옮기기…」 창이나 에이전트의 도구 `note_move`로 작업 노트를 주제에 옮기면 그 주제의 확인 전 노트가 된다. 정본이 되는 것은 사용자가 확인을 누를 때뿐이다. 다른 프로젝트나 라이브러리로 옮기면 `task`를 뺀다. 지금 코드는 모르는 칸을 그대로 옮겨, 그 프로젝트에 없는 작업을 가리키게 된다.
   - 에이전트의 작업 규칙에 적는다: 1절의 목표에는 무엇을 왜만 쓴다. 기호표와 단계는 계획에 쓴다. 읽을 글은 작업 노트로 쓴다.
 - PR 3: 정본으로 옮기기
   - 에이전트가 후보를 내는 도구를 더한다. 카드는 노트 위와 그 대화에 뜨고 사용자만 답한다. 주제 제안 카드와 같은 방식이다.
@@ -153,7 +167,8 @@ summary: "작업은 가볍게 시작하고 끝난 내용마다 보고 노트를 
   - 정본으로 옮길 후보가 있는 작업은 노트들 아래에 한 줄로 나온다. 펼치면 PR 3의 카드가 노트마다 있다. 후보가 없는 작업은 나오지 않는다.
 - PR 5: 작업의 글 고치기
   - 1–5절을 노트와 같은 편집기로 고친다. 수식과 굵은 글씨가 기호가 아니라 그린 모습으로 보인다.
-  - 지금은 1절을 저장하면 `plan-by: user`와 확인한 때를 함께 적는다. 「저장」은 글만 쓰고 두 칸을 그대로 둔다. 「저장하고 승인」과 「계획 승인」만 두 칸을 적는다. 이미 승인한 1절은 저장해도 승인한 상태로 남는다. 완료 조건이 없는 글에는 「저장」만 보인다.
+  - 절 머리의 「에이전트가 쓰고, 사용자가 주장마다 판정」, 「2–4절은 에이전트가 씁니다」처럼 누가 쓰는지 적은 안내와 정보 칸의 「1 · 5절은 사용자, 2–4절은 에이전트」를 새 규칙에 맞게 고친다.
+  - 지금은 1절을 저장하면 `plan-by: user`와 확인한 때를 함께 적는다. 「저장」은 글만 쓰고 두 칸을 그대로 둔다. 「저장하고 승인」 · 「계획 승인」 · 「승인하고 시작」만 두 칸을 적는다. 이미 승인한 1절은 저장해도 승인한 상태로 남는다. 완료 조건이 없는 글에는 「저장」만 보인다.
   - 2–4절에서 사용자가 쓴 문단은 git 기록으로 가린다. 노트와 같은 방식이다. 에이전트의 보고가 그 문단을 바꾸거나 빼면 그 문단만 제안으로 남기고 나머지는 쓴다. 제안은 그 절 아래와 수정 검토에 보인다.
   - 사용자가 고친 뒤 옛 글을 보고 쓴 보고는 지금처럼 거절하고 다시 읽게 한다.
   - 주장은 문장만 고친다. 판정한 주장이면 앞의 판정을 이력으로 내리고 판정 대기로 둔다. 에이전트가 돌려보낸 주장을 고칠 때와 같은 규칙이다. 에이전트는 다음에 읽을 때 바뀐 문장을 받아 근거가 맞는지 본다. 이미 노트에 반영한 주장은 지금의 주의 태그가 알린다. 조건과 근거는 고치지 않고 「의견 보내기」로 보낸다.
@@ -164,11 +179,13 @@ summary: "작업은 가볍게 시작하고 끝난 내용마다 보고 노트를 
   - 빈 절은 숨기고 절의 번호는 화면에서 뺀다. 글이 있는 절은 모두 보인다. 「결론」이 비면 첫 보고를 기다린다고 지금처럼 적는다.
   - 에이전트의 작업 규칙에 적는다: 사용자가 「한 단계씩」이나 「끝까지」라고 하면 그 말을 따른다. 노트가 길어지면 나눈다. 따로 끝낼 일이 되면 「남은 일」에 적어 사용자가 새 작업으로 떼게 한다.
   - 보고 노트는 작업에 딸리고 성격이 「요약」인 노트다. 새 형식이 없다. 작업의 「읽을 글」 맨 위에 「보고」 태그로 보이고, 나머지 노트는 「보고에 쓴 노트 n」으로 접는다. 보고가 없으면 접지 않는다.
+  - 작업 화면의 차례는 요청 · 읽을 글 · 결론 · 과정 · 미확인과 남은 일 · 사용자 의견 · 실행 기록이다. 딸린 노트가 없으면 「읽을 글」은 숨긴다. 판정할 주장이 있으면 지금처럼 머리줄의 「내 차례」가 알린다.
   - 「읽을 글」의 순서: 보고는 최근 것이 먼저다. 노트는 보고에 처음 링크된 순서로 놓고 1 · 2 · 3을 붙인다. 링크되지 않은 노트는 그 뒤에 만든 순서로 번호 없이 놓는다. 순서는 보고의 링크에서 읽고 따로 저장하지 않는다. 사용자가 무엇부터 읽을지 모르겠다고 두 번 말했다(12/28).
   - 보고의 질문과 답은 노트의 오른쪽 「기록」을 그대로 쓴다. 답이 보고의 빈틈을 메우면 에이전트가 보고도 고친다.
   - 에이전트의 작업 규칙에 적는다: 내용 하나가 끝나면 보고 노트를 쓴다. 왜 물었는지, 무엇을 해 보았는지(막힌 길도), 무엇을 알았는지, 다음에 정할 것이 한 글로 이어진다. 쓰는 말은 한 줄로 풀고 개념노트나 정본으로 링크한다. 정의나 증명을 베끼지 않는다. 읽을 노트는 읽는 순서대로 링크한다. 절의 이름은 내용에 맞게 짓는다. 내용이 바뀌면 그 보고를 고친다. 작업의 「결론」에는 지금까지 안 것을 한두 문장으로만 쓴다.
 - PR 7: 기댄 글이 바뀌면 다시 확인
   - 「확인함」인 노트 A의 본문이 링크한 노트나 개념노트 B의 본문이, A를 확인한 날 뒤에 바뀌었으면 A에 주의 태그 「기댄 글이 바뀜」을 보인다. 태그는 바뀐 글로 가는 링크다. 주제 화면의 카드와 노트 정보에 보인다.
+  - 카드의 아랫줄은 좁아서 날짜와 태그를 함께 담지 못한다. 카드에서는 확인한 날의 자리에 ✓와 이 태그를 보이고, 확인한 날은 노트 정보에서 본다.
   - A의 ✓와 확인한 날은 그대로 둔다. A의 글은 바뀌지 않았다. 사용자가 A를 다시 읽고 「확인함」을 다시 누르면 확인한 날이 바뀌어 태그가 사라진다.
   - 새로 저장하는 칸은 없다. A의 확인한 날과, B의 본문이 마지막으로 바뀐 때(버전 기록)를 견준다. 주장의 출처 링크에 붙는 주의 태그와 같은 방식이다.
   - 처음에는 B의 모든 본문 변경에 알린다. 알림이 잦다는 근거가 쌓이면 줄인다. 내 차례 수는 바꾸지 않는다.
@@ -223,12 +240,12 @@ summary: "작업은 가볍게 시작하고 끝난 내용마다 보고 노트를 
 
 ## 10. 건드릴 영역
 
-- 서버와 형식: `packages/core/src/contract/notes.ts` · `packages/core/src/contract/research.ts` · `apps/server/src/noteList.ts` · `apps/server/src/noteCopy.ts` · `apps/server/src/agentCheck.ts` · `apps/server/src/agentEdits.ts` · `apps/server/src/agentSuggest.ts` · `apps/server/src/conceptNotes.ts` · `apps/server/src/mcp.ts` · `apps/server/src/mcpTasks.ts` · `apps/server/src/mcpTopics.ts`
-- 화면: `apps/web/src/Topics.tsx` · `apps/web/src/TaskDoc.tsx` · `apps/web/src/DocInfo.tsx` · `apps/web/src/noteInfoParts.tsx` · `apps/web/src/RightSidebar.tsx` · `apps/web/src/Sidebar.tsx` · `apps/web/src/ReviewNote.tsx`
+- 서버와 형식: `packages/core/src/contract/notes.ts` · `packages/core/src/contract/research.ts` · `apps/server/src/noteList.ts` · `apps/server/src/noteCopy.ts` · `apps/server/src/agentCheck.ts` · `apps/server/src/agentEdits.ts` · `apps/server/src/agentSuggest.ts` · `apps/server/src/conceptNotes.ts` · `apps/server/src/mcp.ts` · `apps/server/src/mcpTasks.ts` · `apps/server/src/mcpTopics.ts` · `apps/server/src/noteMove.ts`
+- 화면: `apps/web/src/Topics.tsx` · `apps/web/src/TaskDoc.tsx` · `apps/web/src/DocInfo.tsx` · `apps/web/src/noteInfoParts.tsx` · `apps/web/src/RightSidebar.tsx` · `apps/web/src/Sidebar.tsx` · `apps/web/src/ReviewNote.tsx` · `apps/web/src/EditBundles.tsx` · `apps/web/src/NoteCardView.tsx` · `apps/web/src/docTools.tsx` · `apps/web/src/MoveNote.tsx` · `apps/web/src/NoteHistory.tsx` · `apps/web/src/uiNames.en.json` · `scripts/shots/screens.mjs`
 - 작업의 글: `apps/server/src/taskVerdict.ts` · `apps/server/src/taskReport2.ts`
 - 가벼운 시작과 보고: `packages/core/src/task-status.ts` · `apps/server/src/taskStart.ts` · `apps/web/src/taskFacts.ts` · `apps/web/src/TaskStart.tsx` · `docs/agent-delegated-work.md`
 - 형식 문서: `docs/repo-format.md` (`note.yaml`의 `task` 칸)
-- 소개: `docs/about/common/edits.md` · `docs/about/common/suggestions.md` · `docs/about/notes/topic-screen.md` · `docs/about/notes/note-info.md` · `docs/about/notes/note-edit-review.md` · `docs/about/common/instructions.md`
+- 소개: `docs/about/common/edits.md` · `docs/about/common/suggestions.md` · `docs/about/notes/topic-screen.md` · `docs/about/notes/note-info.md` · `docs/about/notes/note-edit-review.md` · `docs/about/common/instructions.md` · `docs/about/notes/note-history.md` · `docs/about/knowledge/moving-notes.md`
 - 고위험 파일과 잠긴 글: 없음
 
 ## 11. 참고
@@ -310,7 +327,8 @@ summary: "작업은 가볍게 시작하고 끝난 내용마다 보고 노트를 
 
 - 작업 머리의 제목 · 상태 이름 · 「계획 승인」은 그것을 맡은 대화가 승인받은 시안을 따른다.
 - 왼쪽 목차는 시안에서 지금 모습으로 그렸다. 「작업」 줄의 자리는 그것을 맡은 대화의 결정을 따른다.
-- 열린 PR #1754가 `apps/web/src/TaskDoc.tsx`를 함께 고친다(12/28에 확인). 나중에 시작한 쪽이 맞춘다.
+- 명세 158의 운영 문서도 에이전트가 자기 글을 고친 것을 수정 검토에 올리지 않는다. 같은 갈림을 쓴다. PR 2와 158의 PR 1 가운데 먼저 만드는 쪽이 만들고 나중 쪽이 가져다 쓴다. 둘은 `apps/server/src/agentEdits.ts` · `apps/server/src/mcp.ts` · `apps/web/src/Sidebar.tsx`를 함께 고치므로 동시에 만들지 않는다.
+- 운영 문서에 온 제안도 PR 4의 화면으로 본다.
 
 ## 12. 승인
 
