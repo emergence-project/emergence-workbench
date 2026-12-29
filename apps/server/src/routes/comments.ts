@@ -15,6 +15,7 @@ import { addComment, classifyComments, isAgentKind, isUserTurnRecord, lastAnswer
 import { materialPath } from '../materials.js'
 import { paperPdfFile } from '../papers.js'
 import { WorkbenchError } from '../workbench.js'
+import { fromScreen } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
 import { projectRules } from '../agentRules.js'
@@ -238,6 +239,8 @@ export function registerComments(app: FastifyInstance, ctx: RouteContext): void 
   }
   /** 사용자가 질문 · 지시 아래에 이어 쓴다 (10/15). 사용자가 쓴 기록은 다시 대기(에이전트 차례), 에이전트가 쓴 기록은 답함 */
   app.post<{ Params: { rid: string; target: string; id: string } }>('/api/researches/:rid/comments/:target/:id/reply', replies(C.CommentFile), async (req): Promise<C.CommentFile> => {
+    // 사용자의 글로 남으므로 화면의 사용자만. 에이전트의 답은 …/answers로 온다
+    if (!fromScreen(req)) throw new WorkbenchError(403, t('기록에 이어 쓰기는 사용자가 화면에서만 합니다. 에이전트의 답은 record_answer로 적습니다', 'Only you can write a follow-up on a record, on the screen. Agents answer with record_answer'))
     const { text } = parseBody(C.ReplyBody, req.body)
     const { rid, target, id } = req.params
     const f = replyToRecord(recordsRoot(rid), target, id, text)
