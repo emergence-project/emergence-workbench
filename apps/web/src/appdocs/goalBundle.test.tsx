@@ -18,7 +18,7 @@ function show(b: AppDocBundle, listed: string[] = [], o: { approvable?: boolean;
   const client = new QueryClient(), model = docsModel({ list, index: ABOUT_INDEX, about: [], lang: 'ko' })
   client.setQueryData(qk.appDocBundle(P), b)
   client.setQueryData(qk.entrust, { list: listed.map((path) => ({ path })), run: o.run ? {} : null, report: null })
-  return renderToStaticMarkup(<QueryClientProvider client={client}><GoalSpecs model={model} path={P} opts={{}} /><GoalBar model={model} path={P} approvable={!!o.approvable} say={null} plain={o.approvable && <button data-ui="승인" />} find={() => {}} /></QueryClientProvider>)
+  return renderToStaticMarkup(<QueryClientProvider client={client}><GoalSpecs model={model} path={P} opts={{}} /><GoalBar model={model} path={P} approvable={!!o.approvable} say={null} sayNote={null} before={(go) => go()} plain={o.approvable && <button data-ui="승인" />} find={() => {}} /></QueryClientProvider>)
 }
 const words = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 const button = (html: string, ui: string) => new RegExp(`<button[^>]*data-ui="${ui}"[^>]*>`).exec(html)?.[0]

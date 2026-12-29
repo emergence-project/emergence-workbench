@@ -162,6 +162,16 @@
 .ask-foot > .btn { flex: none; }
 .ask-say { flex: none; display: inline-flex; align-items: center; gap: var(--sp-1); }
 .ask-say svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.ad-says { display: grid; gap: var(--sp-2); margin: var(--sp-2) 0; list-style: none; }
+.ask-board .ad-says { margin: 0; }
+.ad-say-host { margin: var(--sp-2) 0 var(--sp-3); list-style: none; }
+.ad-say { padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); background: var(--bg-sunken); font-size: var(--fs-sm); line-height: 1.5; }
+.ad-say.is-open { padding: 0; background: none; }
+.ad-say p { margin: 0; font-size: inherit; }
+.ad-say-words { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ad-say .ad-say-quote { margin-bottom: var(--sp-1); color: var(--text-3); overflow-wrap: anywhere; }
+.ad-say .ad-say-foot { display: flex; gap: var(--sp-3); margin-top: var(--sp-1); font-size: var(--fs-xs); color: var(--text-3); }
+.ad-say .ad-public { margin-top: var(--sp-2); font-size: var(--fs-xs); }
 .ask-sum { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--text-2); }
 .ask-sum > b { font-weight: var(--fw-strong); color: var(--text); }
 .ask-card.is-done { display: flex; align-items: baseline; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); font-size: var(--fs-sm); }

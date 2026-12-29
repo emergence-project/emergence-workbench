@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useContext, useEffect, useState, type ReactNode } from 'react'
 import { TODO_FILE, type AskOption, type SpecQuestion, type StatusAsk } from '@rw/core'
 import { agentChatsApi } from '../api'
 import { flash } from '../flash'
@@ -15,6 +15,7 @@ import { draftMap, useUnsent } from '../unsent'
 import { useAppChats, useDocTalk, useSpecClaims } from './claims'
 import { useChats } from './docParts'
 import type { DocsModel } from './model'
+import { ItemSays, SayButton, SayPath } from './SayParts'
 import { useSend } from './write'
 
 /**
@@ -137,6 +138,8 @@ export function AskBoard({ model, file, title, asks, opened, opts, onSaved }: { 
   const [open, setOpen] = useState<string | null>(opened ?? asks.find((q) => !q.was)?.id ?? null), [asking, setAsking] = useState<string | null>(null), [words, setWords] = useState<Record<string, string>>({})
   useUnsent(Object.values(words).some((x) => x.trim()))
   const talks = useAppChats(model.admin), talk = useDocTalk({ file, title, kind: 'file' }, useSpecClaims(), useChats(true))
+  // 글 안의 물음이면 「의견 · 질문」은 그 글의 의견이 되어 하단 띠에서 함께 보낸다 (SayParts.tsx). 맡은 브랜치의 물음은 main의 글에 없어 그 대화에 바로 묻는다
+  const sayPath = useContext(SayPath), inDoc = (q: BoardAsk) => sayPath !== null && !q.from, itemOf = (q: BoardAsk) => q.id.slice(q.id.lastIndexOf('#') + 1)
   const can = model.editable, of = (q: BoardAsk) => picks[pickKey(q)] ?? kept.get(pickKey(q)) ?? NOTHING, said = (q: BoardAsk) => saidOf(q, of(q))
   const just = (q: BoardAsk) => { const f = fresh[pickKey(q)]; return f && f.was === q.was ? f.now : undefined }
   const answered = (q: BoardAsk) => (redo[pickKey(q)] ? undefined : just(q) ?? (q.was && answerWords(q.was)))
@@ -173,7 +176,7 @@ export function AskBoard({ model, file, title, asks, opened, opts, onSaved }: { 
   }
   const card = (q: BoardAsk) => {
     const on = open === q.id, p = of(q), now = said(q), many = q.multi && p.names.length + (p.ownOn && p.own.trim() ? 1 : 0), saying = asking === q.id || !!word(q)
-    return <li key={q.id} className={cx('ask-card', q.multi && 'is-multi')} data-ui="물음 카드" data-ui-item={q.title}>
+    return <li className={cx('ask-card', q.multi && 'is-multi')} data-say-item={itemOf(q)} data-ui="물음 카드" data-ui-item={q.title}>
       <button className="ask-head" data-ui="물음 줄" data-ui-item={q.title} aria-expanded={on} onClick={() => setOpen(on ? null : q.id)}>
         <span className="ask-q">{q.title}{q.multi && <span className="muted ask-any">{t('여럿 고를 수 있음', 'Pick any')}</span>}</span>
         {!on && can && <span className="muted ask-now">{now ? t(`${now} · 저장 전`, `${now} · not saved`) : t('고르기', 'Choose')}</span>}
@@ -183,10 +186,10 @@ export function AskBoard({ model, file, title, asks, opened, opts, onSaved }: { 
         {q.options.length > 0 && <Options q={q} p={p} can={can} set={(x) => set(q, x)} />}
         {can && (p.ownOn || !q.options.length) && <div className="ask-own"><ComposeBox fieldUi="답 쓰기" focus={p.ownOn} value={p.own} onChange={(own) => set(q, { ...p, own })} placeholder={t('답 쓰기', 'Write an answer')} />
           <p className="muted ad-public">{t('공개 저장소의 글에 적힙니다. 개인적인 내용은 적지 않습니다.', 'This is written to a public repository. Do not write anything private.')}</p></div>}
-        {can && talks && saying && <div className="ask-own"><ComposeBox fieldUi="질문 쓰기" focus value={word(q)} onChange={(x) => setWord(q, x)} placeholder={t('에이전트에게 할 말', 'What to tell the agent')} onCancel={() => { setAsking(null); setWord(q, '') }} send={{ onSend: () => void ask(q), disabled: busy || !word(q).trim(), ui: '질문 보내기', tip: t('보내기 (⌘↵)', 'Send (⌘↵)') }} />
+        {can && talks && !inDoc(q) && saying && <div className="ask-own"><ComposeBox fieldUi="질문 쓰기" focus value={word(q)} onChange={(x) => setWord(q, x)} placeholder={t('에이전트에게 할 말', 'What to tell the agent')} onCancel={() => { setAsking(null); setWord(q, '') }} send={{ onSend: () => void ask(q), disabled: busy || !word(q).trim(), ui: '질문 보내기', tip: t('보내기 (⌘↵)', 'Send (⌘↵)') }} />
           <p className="muted ad-public">{talk.held ? t('이 글을 맡은 대화로 보냅니다. 결정으로 저장되지 않습니다.', 'Sent to the conversation that has this doc. It is not saved as a decision.') : t('새 대화의 입력란에 적어 둡니다. 결정으로 저장되지 않습니다.', 'Put into the box of a new conversation. It is not saved as a decision.')}</p></div>}
         {can && <div className="ask-foot" data-ui="결정 저장 줄">
-          {talks && !saying && <TextButton sm className="ask-say" data-ui="에이전트에게 질문" onClick={() => setAsking(q.id)}>{Icon.comment}{t('의견 · 질문', 'Comment or question')}</TextButton>}
+          {inDoc(q) ? <SayButton path={sayPath!} at={{ item: itemOf(q), part: t('정할 것', 'To decide'), quote: q.title }} /> : talks && !saying && <TextButton sm className="ask-say" data-ui="에이전트에게 질문" onClick={() => setAsking(q.id)}>{Icon.comment}{t('의견 · 질문', 'Comment or question')}</TextButton>}
           <span className="sp" />
           {!!many && <span className="ask-sum" title={now}><b>{t(`${many}개`, `${many}`)}</b> {t('고름', 'chosen')}<span className="ask-sum-names"> · {now.split(' · ').join(', ')}</span></span>}
           {(redo[pickKey(q)]) && <Button data-ui="바꾸지 않기" onClick={() => drop(q)}>{t('취소', 'Cancel')}</Button>}
@@ -198,9 +201,9 @@ export function AskBoard({ model, file, title, asks, opened, opts, onSaved }: { 
   return <div className="ask-board" data-ui="정할 것들">
     <ul>{asks.map((q) => {
       const now = answered(q)
-      return !now ? card(q) : <li key={q.id} className="ask-card is-done" data-ui="답한 물음" data-ui-item={q.title}>
+      return <Fragment key={q.id}>{!now ? card(q) : <li className="ask-card is-done" data-say-item={itemOf(q)} data-ui="답한 물음" data-ui-item={q.title}>
         <span className="ask-ok" aria-hidden>✓</span><span className="ask-done"><span className="muted">{q.title}</span><b>{now}</b></span>
-        {can && q.was && !just(q) && !q.from?.startsWith('pr:') && <TextButton data-ui="답 바꾸기" onClick={() => { set(q, pickedFrom(q)); setRedo((all) => ({ ...all, [pickKey(q)]: true })); setOpen(q.id) }}>{t('바꾸기', 'Change')}</TextButton>}</li>
+        {can && q.was && !just(q) && !q.from?.startsWith('pr:') && <TextButton data-ui="답 바꾸기" onClick={() => { set(q, pickedFrom(q)); setRedo((all) => ({ ...all, [pickKey(q)]: true })); setOpen(q.id) }}>{t('바꾸기', 'Change')}</TextButton>}</li>}{inDoc(q) && <ItemSays as="li" item={itemOf(q)} />}</Fragment>
     })}</ul>
     {talk.sheet}
   </div>

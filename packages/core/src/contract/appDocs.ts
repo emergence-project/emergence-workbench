@@ -142,7 +142,8 @@ export const AppDocCheckBody = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('done'), path: At.path }).strict(),
   /** 묶어서 승인하기 전에 다른 에이전트가 본다 */
   z.object({ kind: z.literal('bundle'), path: At.path }).strict(),
-  z.object({ kind: z.literal('words'), path: At.path, words: Said }).strict(),
+  /** 글의 자리마다 적은 의견을 자리의 글과 함께 묶어 보내므로 한 줄의 말보다 길다 (명세 177) */
+  z.object({ kind: z.literal('words'), path: At.path, words: z.string().trim().min(1).max(16_000) }).strict(),
   z.object({ kind: z.literal('impact'), path: At.path, hash: Sha, body: z.string().max(1024 * 1024) }).strict(),
 ])
 export type AppDocCheckBody = z.infer<typeof AppDocCheckBody>

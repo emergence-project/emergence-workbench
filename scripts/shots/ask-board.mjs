@@ -47,6 +47,7 @@ async function caseOf(name, held, run, ask = ASK, first = '펼친 물음') {
     const message = url.pathname === `/api/agent-chats/${encodeURIComponent(chat.id)}/messages`, write = url.pathname === '/api/app-docs/write'
     if (message || write) sent.push({ to: message ? 'chat' : 'doc', body: r.postDataJSON() })
     if (message) return route.fulfill({ json: { chat } })
+    if (url.pathname === '/api/app-docs/check') { sent.push({ to: 'check', body: r.postDataJSON() }); return route.fulfill({ json: { id: 'k9', kind: 'words', path: r.postDataJSON().path, state: 'running', chat: null, at: new Date().toISOString(), words: r.postDataJSON().words, hash: null, files: [], impact: null, error: null } }) }
     if (url.pathname.startsWith('/api/entrust')) { sent.push({ to: 'entrust', body: r.postDataJSON() }); return route.fulfill(entrustReply()) }
     return write ? route.fulfill({ json: { write: null, changed: null } }) : route.fulfill({ status: 405, json: { error: 'Unexpected mutation blocked by read-only browser test' } })
   })
@@ -133,5 +134,70 @@ await caseOf('goal-bundle', true, async (page, sent) => {
   assert.equal(page.url(), at, 'The address must not change')
   assert.equal(sent[0].body.op, 'bundle'); assert.deepEqual(sent.slice(1).map((x) => x.to), ['entrust', 'entrust'])
 }, `#/docs/doc/${encodeURIComponent('.agents/goals/2026-12-01-fast-lists.md')}`, '할 명세')
+// 글의 자리에 적은 의견은 다른 화면을 보고 와도 그 문단 아래에 남고, 한 요청으로 자리와 함께 간다 (명세 177 C4)
+const DECIDED = `#/docs/doc/${encodeURIComponent('.agents/specs/18-row-height.md')}`, SPEC18 = '.agents/specs/18-row-height.md'
+const say = async (page, words) => { await page.locator('[data-ui="의견 쓰기"]').fill(words); await page.locator('[data-ui="의견 두기"]').click() }
+/** 그 칸의 첫 문단을 끌어 고르고 메뉴의 「의견」을 누른다 */
+const sayOn = async (page, part, words) => {
+  const p = page.locator(`[data-ui="명세의 칸"][data-ui-item="${part}"] .ob-md :is(p, li)`).first()
+  const menu = page.locator('[data-ui="고른 글에 의견"]')
+  await p.scrollIntoViewIfNeeded()
+  // 메뉴는 글이 움직이면 닫힌다: 늦게 온 스크롤이 닫았으면 사용자처럼 다시 고른다
+  for (let i = 0; i < 4 && !await menu.isVisible(); i++) {
+    await p.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s?.removeAllRanges(); s?.addRange(r); el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })) })
+    await page.waitForTimeout(400)
+  }
+  await page.screenshot({ path: `${out}/doc-says-menu.png` })
+  await menu.click()
+  await page.locator('[data-ui="의견 쓰기"]').waitFor()
+  await page.screenshot({ path: `${out}/doc-says-open.png` })
+  await say(page, words)
+  return p
+}
+await caseOf('doc-says', true, async (page, sent) => {
+  await sayOn(page, '변경', '연도도 보여 주세요')
+  await page.locator('[data-ui="글에 의견"]').waitFor({ state: 'detached' })
+  await sayOn(page, '위험', '폰에서도 같나요?')
+  await page.locator('[data-ui="답한 물음"]').first().waitFor()
+  await page.locator('[data-ui="의견 보내기"]').getByText('의견 2개 보내기').waitFor()
+  await page.goto(new URL('#/docs', base).href)
+  await page.locator('[data-ui="하단 띠"]').waitFor({ state: 'detached' })
+  await page.goto(new URL(DECIDED, base).href)
+  const mine = page.locator('[data-ui="명세의 칸"][data-ui-item="변경"] [data-ui="내 의견"]')
+  await mine.getByText('연도도 보여 주세요').waitFor()
+  // 접었다 펴거나 글이 다시 그려져도 자리는 하나다
+  assert.equal(await page.locator('[data-ui="내 의견"]').count(), 2)
+  await page.screenshot({ path: `${out}/doc-says.png` })
+  await page.locator('[data-ui="의견 보내기"]').click()
+  await page.getByText('의견 2개를 에이전트에게 보냈습니다').first().waitFor()
+  assert.equal(sent.length, 1, 'One request for the doc'); assert.equal(sent[0].to, 'check'); assert.equal(sent[0].body.path, SPEC18)
+  for (const x of ['변경 · 「', '연도도 보여 주세요', '위험 · 「', '폰에서도 같나요?']) assert(sent[0].body.words.includes(x), `The message lacks: ${x}`)
+  assert.equal(await page.locator('[data-ui="내 의견"]').count(), 0, 'Sent comments go away')
+}, DECIDED, '명세의 칸')
+// 보내지 않은 의견이 있으면 승인하기 전에 묻는다 (명세 177 C5)
+await caseOf('doc-says-approve', true, async (page, sent) => {
+  await page.locator('[data-ui="글에 의견"]').click()
+  await say(page, '제목을 짧게')
+  const approve = page.locator('[data-ui="하단 띠"] [data-ui="승인"]'), ask = page.getByRole('dialog')
+  await approve.click()
+  await ask.getByText('보내지 않은 의견이 1개 있습니다').waitFor()
+  await page.screenshot({ path: `${out}/doc-says-approve.png` })
+  assert.equal(sent.length, 0, 'Nothing may be approved yet')
+  await page.keyboard.press('Escape')
+  assert.equal(await page.locator('[data-ui="내 의견"]').count(), 1, 'Closing keeps the comment')
+  await approve.click(); await ask.locator('[data-ui="지우고 승인"]').click()
+  await page.getByText('승인했습니다').first().waitFor()
+  assert.deepEqual(sent.map((x) => x.body.op), ['approve']); assert.equal(await page.locator('[data-ui="내 의견"]').count(), 0)
+}, DECIDED, '명세의 칸')
+// 물음의 의견은 그 물음 아래에 남고 결정으로 저장되지 않는다
+await caseOf('doc-says-item', true, async (page, sent) => {
+  await page.locator('[data-ui="항목에 의견"]').first().click()
+  await say(page, '둘 다는 안 되나요?')
+  await page.locator('[data-ui="정할 것들"] [data-ui="내 의견"]').waitFor()
+  await page.screenshot({ path: `${out}/doc-says-item.png` })
+  await page.locator('[data-ui="의견 보내기"]').click()
+  await page.getByText('의견 1개를 에이전트에게 보냈습니다').first().waitFor()
+  assert.deepEqual(sent.map((x) => x.to), ['check']); assert(sent[0].body.words.includes('정할 것 · 「'))
+}, `#/docs/doc/${encodeURIComponent('.agents/specs/10-one-counter.md')}`, '물음 카드')
 await api.dispose()
 process.exit(failed ? 1 : 0)

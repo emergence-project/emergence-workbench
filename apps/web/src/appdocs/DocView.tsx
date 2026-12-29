@@ -21,7 +21,7 @@ import { PaneHead } from '../parts/PageHead'
 import { Tag } from '../parts/Tag'
 import { usePhone } from '../phoneLayout'
 import { useScreenBar } from '../phone/screen'
-import { usePickEditOwner } from '../pickEdit'
+import { usePickEditOwner, usePickSayOwner } from '../pickEdit'
 import { qk } from '../queries'
 import { go, href } from '../router'
 import { AreaTags, ConditionBar, DocCrumb, LockMark, repoFor, sourceName, SourceLink, StateTags, StatusBand, UnreadBar, useChats, docLinks } from './docParts'
@@ -35,11 +35,13 @@ import { FileMenu } from './DocsSide'
 import { DocWords } from './DocWords'
 import { docDraft, doneAsking, editAsked, takeBack, useDrafts } from './drafts'
 import { FrontForm } from './FrontForm'
-import { GoalBar, GoalSpecs } from './GoalBundle'
+import { canSay, GoalBar, GoalSpecs, useBundle } from './GoalBundle'
 import { GoalParts, hasGoalParts } from './GoalParts'
 import { GoalReport } from './GoalReport'
 import { OneFile } from './OneFile'
 import { conditionLook, SpecParts } from './SpecParts'
+import { SayLayer, SayPath, useSaySend } from './SayParts'
+import { pickedSay, startSay } from './says'
 import { GUIDES_TAB, type DocsModel, type SpecRow } from './model'
 import type { useDocs } from './useDocs'
 import { askRoute } from './turns'
@@ -99,6 +101,11 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
   const spots = !phone && !from && canEdit && row?.trusted !== false && text0 !== null, bodyNow = () => placeDraft(text0 ?? '', docDraft(path)).body
   const editAt = (to: Spot) => { setSpot(to); setMode('edit') }
   usePickEditOwner(spots && mode === 'read' && !compare ? (start, text) => { const to = pickedSpot(start, text, bodyNow(), inParts(row)); return to && (() => editAt(to)) } : null)
+  // 조건을 적은 지금의 목표는 명세까지 한 번에 승인한다 (GoalBundle.tsx). 의견도 목표와 펼친 명세의 것을 함께 보낸다
+  const whole = model.editable && !from && row?.spec?.kind === 'goal' && !row.spec.archived && !!text && GOAL_CONDITIONS in goalParts(text.body).parts
+  const bundle = useBundle(path, whole).data, open = !from && text0 !== null && canSay(model, path)
+  const say = useSaySend(model, [path, ...(whole ? bundle?.specs.map((s) => s.path) ?? [] : [])], open)
+  usePickSayOwner(open && mode === 'read' && !compare ? (start, text) => { const to = pickedSay(start, text); return to && (() => startSay(to.path, to.at)) } : null)
   // 폰: 이 글의 일은 머리줄의 ⋯에, 승인은 하단바 바로 위에 고정한다 (12/26)
   const talk = useDocTalk(attached, claims, chats), reading = phone && mode === 'read'
   useScreenBar(reading ? { title, items: [
@@ -121,10 +128,7 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
     el.scrollIntoView({ block: 'start', behavior: calmScroll() })
     head?.focus({ preventScroll: true })
   }
-  const say = canEdit && !from && row?.trusted !== false && text0 !== null && <Button data-ui="글에 의견" onClick={() => setMode('words')}>{t('의견', 'Comment')}</Button>
-  const approve = (approvable || again) && <ApproveButton again={!approvable} path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} />
-  // 조건을 적은 지금의 목표는 명세까지 한 번에 승인한다 (GoalBundle.tsx)
-  const whole = model.editable && !from && row?.spec?.kind === 'goal' && !row.spec.archived && !!text && GOAL_CONDITIONS in goalParts(text.body).parts
+  const approve = (approvable || again) && <ApproveButton again={!approvable} path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} before={say.before} />
   const toSpec = (p: string) => {
     const el = scroll.current?.querySelector<HTMLElement>(`[data-ui="할 명세"][data-ui-item="${CSS.escape(p)}"]`), head = el?.querySelector<HTMLElement>('[data-ui="명세 펼치기"]')
     if (head?.getAttribute('aria-expanded') === 'false') head.click()
@@ -132,9 +136,11 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
     head?.focus({ preventScroll: true })
   }
   const bar = mode !== 'read' || compare || !text ? null
-    : asks.length ? <DecideBar title={approvable ? t(`승인 전에 정할 것 ${asks.length}개`, `${asks.length} to decide before approval`) : t(`정할 것 ${asks.length}개`, `${asks.length} to decide`)} note={approvable ? t('모두 정하면 여기서 승인합니다', 'Once everything is decided, you approve here') : t('저장한 답은 맡은 에이전트에게 전합니다', 'Saved answers go to the agent that has this doc')}>{again && !approvable ? approve : say}<Button data-ui="정할 것 보기" onClick={toAsk}>{t('정할 것 보기 ↓', 'Show what to decide ↓')}</Button></DecideBar>
-    : whole ? <GoalBar model={model} path={path} approvable={!!approvable} say={say} plain={approve} find={toSpec} />
-    : approve && <DecideBar title={again && !approvable ? t('앱에서 한 번 더 승인할 수 있습니다', 'You can approve it once more in the app') : row?.spec?.questions.some((q) => q.answer) ? t('모두 정했습니다', 'Everything is decided') : t('승인할 차례입니다', 'Ready for your approval')} note={again && !approvable ? againNote(text0 ?? '') : t('승인하면 이대로 만들어도 된다는 뜻입니다', 'Approving means it is OK to build as written')}>{say}{approve}</DecideBar>
+    : asks.length ? <DecideBar title={approvable ? t(`승인 전에 정할 것 ${asks.length}개`, `${asks.length} to decide before approval`) : t(`정할 것 ${asks.length}개`, `${asks.length} to decide`)} note={say.note ?? (approvable ? t('모두 정하면 여기서 승인합니다', 'Once everything is decided, you approve here') : t('저장한 답은 맡은 에이전트에게 전합니다', 'Saved answers go to the agent that has this doc'))}>{again && !approvable && !say.n ? approve : say.button}<Button data-ui="정할 것 보기" onClick={toAsk}>{t('정할 것 보기 ↓', 'Show what to decide ↓')}</Button></DecideBar>
+    : whole ? <GoalBar model={model} path={path} approvable={!!approvable} say={say.button} sayNote={say.note} before={say.before} plain={approve} find={toSpec} />
+    : approve && <DecideBar title={again && !approvable ? t('앱에서 한 번 더 승인할 수 있습니다', 'You can approve it once more in the app') : row?.spec?.questions.some((q) => q.answer) ? t('모두 정했습니다', 'Everything is decided') : t('승인할 차례입니다', 'Ready for your approval')} note={say.note ?? (again && !approvable ? againNote(text0 ?? '') : t('승인하면 이대로 만들어도 된다는 뜻입니다', 'Approving means it is OK to build as written'))}>{say.button}{approve}</DecideBar>
+  // 결정할 것이 없는 글에는 띠가 없고, 적은 의견이 있을 때만 보내는 단추가 나온다
+  const sayBar = <DecideBar title={t(`보내지 않은 의견 ${say.n}개`, say.n === 1 ? '1 unsent comment' : `${say.n} unsent comments`)} note={say.note}>{say.button}</DecideBar>
   return (
     <main className={`stage full${rightOpen ? ' about-with-side' : ''}`} data-ui="앱 문서 글">
       <section className="pane file-tab">
@@ -158,11 +164,11 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
             : file.isPending || unsure ? <article className="page-body"><Reading /></article>
             : file.isError ? <article className="page-body"><EmptyBox data-ui="읽지 못함"><p>{t('글을 읽지 못했습니다', 'Could not read the doc')}: {file.error.message}</p><TextButton onClick={() => void file.refetch()}>{t('다시 시도', 'Try again')}</TextButton></EmptyBox></article>
             : text && tab && model.raw(tab.id)?.file === path ? <OneFile model={model} tab={tab} title={title} body={text.body} opts={opts} />
-            : text ? <Body whole={whole} model={model} path={path} title={title} body={text.body} from={from} at={at} row={row} risk={model.risk(path, from)} held={held} chats={chats} act={/* 폰의 머리줄에는 자리가 없어 속성 줄 끝에 둔다 */ phone && !from && talks && <EntrustButton model={model} row={row} />} course={course && row?.spec ? { opts, model, path, spec: row.spec, course, held, repo: repoFor(model, held, chats), file: { text: text0, hash }, onCompare: show } : null} again={again} onWrite={spots ? (n) => editAt({ n, i: 0 }) : undefined} />
+            : text ? <Body say={open} whole={whole} model={model} path={path} title={title} body={text.body} from={from} at={at} row={row} risk={model.risk(path, from)} held={held} chats={chats} act={/* 폰의 머리줄에는 자리가 없어 속성 줄 끝에 둔다 */ phone && !from && talks && <EntrustButton model={model} row={row} />} course={course && row?.spec ? { opts, model, path, spec: row.spec, course, held, repo: repoFor(model, held, chats), file: { text: text0, hash }, onCompare: show } : null} again={again} onWrite={spots ? (n) => editAt({ n, i: 0 }) : undefined} />
             : file.data.text === null ? <article className="page-body"><Empty>{t('글이 아니거나 너무 큰 파일이라 미리 보지 않습니다', 'Not text, or too large to preview')}</Empty></article>
             : <CodeView path={path} text={file.data.text} />}
         </div>
-        {bar}
+        {bar || (mode === 'read' && !compare && say.n > 0 && sayBar)}{say.dialog}
       </section>
       {talk.sheet}
       {rightOpen && <InfoOrAgent ui="앱 문서 정보" infoClass="about-rs" onSaved={onSaved} agent={agent}>
@@ -191,7 +197,7 @@ export function conditionItem(spec: SpecDoc | null | undefined): RenderOptions['
   }
 }
 
-function Body({ model, path, from, at, title, body, row, risk, held, chats, act, course, again, onWrite, whole }: { /** 명세까지 한 번에 승인할 수 있는 목표 */ whole: boolean; again: boolean; onWrite: ((n: number) => void) | undefined; act: ReactNode; course: CourseProps | null; from: string | undefined; at: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
+function Body({ say, model, path, from, at, title, body, row, risk, held, chats, act, course, again, onWrite, whole }: { /** 의견을 적을 수 있다 */ say: boolean; /** 명세까지 한 번에 승인할 수 있는 목표 */ whole: boolean; again: boolean; onWrite: ((n: number) => void) | undefined; act: ReactNode; course: CourseProps | null; from: string | undefined; at: string | undefined; risk: string[]; held: SpecClaim[]; model: DocsModel; path: string; title: string; body: string; row: SpecRow | undefined; chats: ChatRow[] | undefined }) {
   const spec = row?.spec, opts = useMemo<RenderOptions>(() => ({ href: docLinks(model, path), image: () => undefined, item: conditionItem(spec) }), [model, path, spec])
   const repo = repoFor(model, held, chats)
   const linked = useMemo(() => (spec ? evidenceLinks(withoutRepeats(body), model, repo) : body), [spec, body, model, repo])
@@ -201,8 +207,9 @@ function Body({ model, path, from, at, title, body, row, risk, held, chats, act,
   const card = model.card(path), about = model.pairedAbout(path)
   // 비전의 글: 사용자의 말은 원문이라 길다. 접어 두고 누르면 보인다
   const plain = useMemo(() => cutQuotes(linked), [linked]), [quotes, setQuotes] = useState(false), folds = path === model.raw(model.placeOf(path)?.tab ?? '')?.head && plain !== linked
+  const page = useRef<HTMLElement>(null)
   return (
-    <article className="page-body about ad-doc" data-ui="앱 문서 본문">
+    <SayPath.Provider value={say ? path : null}><article className="page-body about ad-doc" data-ui="앱 문서 본문" ref={page} {...(say && { 'data-say-root': path })}>
       <header><h1 className="h-title">{title}{card?.untranslated && <> <Tag line dim>{t('번역 전', 'Not translated')}</Tag></>}</h1>{report && spec?.summary && <p className="h-sub" data-ui="한 줄 설명">{spec.summary}</p>}</header>
       {/* 상태와 완료 조건은 머리줄 아래 띠(StatusBand)에 있다 */ row && <div className="ad-prop" data-ui="속성 줄"><AreaTags model={model} area={row.area} tab={row.spec?.kind === 'goal' ? 'goals' : 'specs'} /><GoalLink model={model} row={row} />
         {spec && <AgentLine claims={held} chats={chats} />}{act}</div>}
@@ -213,7 +220,8 @@ function Body({ model, path, from, at, title, body, row, risk, held, chats, act,
       {spec?.kind === 'goal' && !from && <GoalReport model={model} path={path} opts={opts} repo={repo} />}
       {report && spec ? <SpecParts key={path} answer={{ model, path, from }} report={report} spec={spec} risk={risk} opts={opts} course={course} again={again} onWrite={onWrite} facts={!spec.archived && <OwnFacts spec={spec} risk={risk} recheck={<Recheck model={model} path={path} from={from} row={row} />} />} /> : goalLike && row && spec ? <GoalParts model={model} row={row} spec={spec} body={linked} opts={opts} below={whole && <GoalSpecs model={model} path={path} opts={opts} />} /> : <>{folds && <p><QuoteFold on={quotes} set={setQuotes} /></p>}<ObsidianMarkdown text={folds && !quotes ? plain : linked} options={opts} /></>}
       {about && <GuideDecisions about={about} />}
-    </article>
+      {say && <SayLayer path={path} root={page} />}
+    </article></SayPath.Provider>
   )
 }
 
