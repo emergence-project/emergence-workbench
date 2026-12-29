@@ -80,7 +80,7 @@ function ProjectRules({ projects }: { projects: Named[] }) {
 }
 
 type Named = { id: string; title: string }
-/** 사용자가 바로 고치는 글: 공통 규칙 · 프로젝트 규칙과 라이브러리의 운영 문서 */
+/** 사용자가 바로 고치는 글: 공통 규칙 · 프로젝트 규칙과 라이브러리의 지침 */
 export interface MyGuides { projects: Named[]; library: { file: string; title?: string }[] }
 
 function MySections({ projects, library }: MyGuides) {
@@ -93,7 +93,7 @@ function MySections({ projects, library }: MyGuides) {
       </Boxes>
     </Section>
     {library.length > 0 && <Section title={t('라이브러리', 'Library')} count={library.length}>
-      <p className="ag-note">{t('공유 라이브러리의 운영 문서입니다. 잠긴 글이 아니어서 바로 고칩니다. 저장하면 라이브러리의 파일이 바뀝니다.', 'Operating documents of the shared library. They are not locked, so you edit them directly. Saving changes the file in the library.')}</p>
+      <p className="ag-note">{t('공유 라이브러리의 지침입니다. 잠긴 글이 아니어서 바로 고칩니다. 저장하면 라이브러리의 파일이 바뀝니다.', 'Guidance of the shared library. It is not locked, so you edit it directly. Saving changes the file in the library.')}</p>
       <Boxes tight>{library.map((d) => <LineBox key={d.file} ui="라이브러리 문서" title={d.file} meta={d.title} to={libraryDocRoute(d.file)} />)}</Boxes>
     </Section>}
   </>

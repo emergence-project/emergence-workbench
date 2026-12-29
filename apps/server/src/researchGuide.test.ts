@@ -210,6 +210,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
   // central · debate: 화면 링크의 예시에 개념노트의 주소 하나를 더함 (12/28 피드백)
   // app: 예제 서버를 손으로 띄울 때 빈 포트를 받는 명령 한 문장을 더함 (12/28 피드백)
   // app: 격리에 든 대화가 올리기 전에 돌릴 검사에 화면 문구(check-wording.mjs)를 더함 (12/28 피드백)
+  // first: 토론을 사회자가 조율하게 되어, 토론의 차례를 말한 한 문장을 바꿈 (12/29 사용자 결정, 명세 168)
   // first: 명세 139가 고위험 목록에 설정 제안 카드의 파일을, 중앙의 안내에 setting_propose 한 줄을 더함 (12/26)
   it('C9 중앙 · 토론 · 앱 개발이 받는 글은 줄이기 전과 바이트까지 같다', () => {
     const hash = (all: string[]) => createHash('sha256').update(all.join('\n\0\n')).digest('hex').slice(0, 16)
@@ -222,7 +223,7 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
       first: hash([centralBrief(true, true), centralBrief(false, false)]),
       mcpCentral: mcp({ central: true }), mcpApp: mcp({ appChat: 'c', chat: 'c' }), mcpDebate: mcp({ chat: 'c', debate: true }), safety: hash([SAFETY_APP]),
     }).toEqual({
-      central: '3be5d011c5bbb72e', debate: '97864cd83c76fd52', app: 'cebc1c4d77738218', first: 'b8a5e00c9b9210d8',
+      central: '3be5d011c5bbb72e', debate: '97864cd83c76fd52', app: 'cebc1c4d77738218', first: 'aee97d447d9fecfd',
       mcpCentral: 'ede11b67e6aa475a', mcpApp: 'b9ec818f0ac34559', mcpDebate: '14dafb74de091d61', safety: '50c139ba83e0f622',
     })
   })
