@@ -23,14 +23,15 @@ export function BundleButton({ path, onOpen }: { path: string; onOpen(): void })
   const { data: b } = useBundle(path, true), { busy, run } = useSend()
   if (!b) return null
   const open = () => { onOpen(); if (b.seen.state === 'none') void run(() => appDocsApi.check({ kind: 'bundle', path })) }
-  return <Button sm primary data-ui="묶어서 승인하기" disabled={busy || b.why.length > 0} title={b.why.join(' · ') || t('목표와 명세를 한 화면에서 보고 한 번에 승인합니다', 'Read the goal and its specs on one screen and approve them at once')} onClick={open}>{t('묶어서 승인하기', 'Approve together')}</Button>
+  return <Button sm primary={!b.why.length} data-ui="묶어서 승인하기" disabled={busy || b.why.length > 0} title={b.why.join(' · ') || t('목표와 명세를 한 화면에서 보고 한 번에 승인합니다', 'Read the goal and its specs on one screen and approve them at once')} onClick={open}>{t('묶어서 승인하기', 'Approve together')}</Button>
 }
 
 const Row = ({ ui, title, sub, onOpen }: { ui: string; title: ReactNode; sub?: ReactNode; onOpen?: () => void }) => {
   const body = <span className="now-text"><span className="ad-line-title">{title}</span>{sub && <span className="ad-line-sub">{sub}</span>}</span>
   return onOpen ? <li data-ui={ui}><button className="info-row" onClick={onOpen}>{body}<span className="muted info-row-meta">›</span></button></li> : <li className="info-row" data-ui={ui}>{body}</li>
 }
-const Rows = ({ children }: { children: ReactNode }) => <ul className="info-list ag-plain ad-lines">{children}</ul>
+/** words = 이름보다 글이 먼저인 줄 (배경과 이유) */
+const Rows = ({ children, words }: { children: ReactNode; words?: boolean }) => <ul className={`info-list ag-plain ad-lines${words ? ' ad-words' : ''}`}>{children}</ul>
 const joined = (...xs: (string | false | undefined)[]) => xs.filter(Boolean).join(' · ')
 
 /** 다른 에이전트가 본 것. 본 뒤에만 승인할 수 있어, 보는 중이거나 실패했으면 그 까닭과 할 수 있는 것을 보인다 */
@@ -39,13 +40,13 @@ function Seen({ b, busy, onAsk }: { b: AppDocBundle; busy: boolean; onAsk(): voi
   const who = t('이 글들을 쓰지 않은 에이전트가 봄', 'Checked by an agent that did not write these')
   if (s.state === 'running') return <p className="muted" role="status">{t('다른 에이전트가 빠진 조건과 어긋나는 명세, 지난 목표를 보는 중입니다. 다 보면 승인할 수 있습니다.', 'Another agent is looking for missing conditions, conflicting specs and past goals. You can approve when it is done.')} {chat}</p>
   if (s.state !== 'done') return <p className="muted">{s.state === 'failed' ? `${t('다 보지 못했습니다', 'The check did not finish')}: ${s.error ?? ''}` : t('이 글들을 아직 다른 에이전트가 보지 않았습니다.', 'No other agent has checked these yet.')} {chat} <TextButton data-ui="다른 에이전트에게 보이기" disabled={busy} onClick={onAsk}>{t('보게 하기', 'Ask for a check')}</TextButton></p>
-  const found = (ui: string, none: string, some: string, list: readonly string[]) => (list.length ? <Row ui={ui} title={<span className="ad-turn">{some} {list.length}</span>} sub={list.join(' · ')} /> : <Row ui={ui} title={none} sub={who} />)
-  return <Rows>
+  const found = (ui: string, none: string, some: string, list: readonly string[]) => (list.length ? <Row ui={ui} title={<span className="ad-turn">{some} {list.length}</span>} sub={list.join(' · ')} /> : <Row ui={ui} title={none} />)
+  return <><p className="ad-line-sub">{who} {chat}</p><Rows>
     {found('빠진 조건', t('빠진 조건 없음', 'No missing conditions'), t('빠진 조건', 'Missing conditions'), s.missing)}
     {found('어긋나는 명세', t('서로 어긋나는 명세 없음', 'No conflicting specs'), t('서로 어긋나는 명세', 'Conflicting specs'), s.conflict)}
     {s.similar.length ? s.similar.map((x, i) => <Row key={i} ui="지난 목표와 닮은 것" title={t('지난 목표와 닮은 것', 'Like a past goal')} sub={x.text} {...(x.path && { onOpen: () => go({ page: 'docs', view: 'doc', id: x.path! }) })} />)
-      : <Row ui="지난 목표와 닮은 것" title={t('지난 목표와 닮은 것 없음', 'Nothing like a past goal')} sub={who} />}
-  </Rows>
+      : <Row ui="지난 목표와 닮은 것" title={t('지난 목표와 닮은 것 없음', 'Nothing like a past goal')} />}
+  </Rows></>
 }
 
 export function GoalBundle({ model, path, opts, onClose, onWords }: { model: DocsModel; path: string; opts: RenderOptions; onClose(): void; /** 고칠 것을 말로 맡긴다. 고칠 수 없는 글이면 없다 */ onWords?: () => void }) {
@@ -77,7 +78,7 @@ export function GoalBundle({ model, path, opts, onClose, onWords }: { model: Doc
     <h2>{t('묶어서 승인하기', 'Approve together')}</h2>
     <p className="h-sub">{t('한 번 승인하면 명세를 모두 합칠 때까지 묻지 않고 합니다.', 'After one approval, agents work without asking until every spec is merged.')}</p>
     {b.why.length > 0 && <p className="ad-turn" data-ui="승인할 수 없는 까닭">{t('아직 승인할 수 없습니다', 'You cannot approve yet')}: {b.why.join(' · ')}</p>}
-    <Sec ui="배경과 이유" name={t('배경과 이유', 'Background and reason')}><Rows>{b.reasons.filter((x) => x.text).map((x) => <Row key={x.name} ui={x.name} title={GOAL_NAMES[x.name]} sub={md(oneLine(x.text))} />)}</Rows></Sec>
+    <Sec ui="배경과 이유" name={t('배경과 이유', 'Background and reason')}><Rows words>{b.reasons.filter((x) => x.text).map((x) => <Row key={x.name} ui={x.name} title={GOAL_NAMES[x.name]} sub={md(oneLine(x.text))} />)}</Rows></Sec>
     <Sec ui="조건" name={t('조건', 'Conditions')} n={b.conditions.length}><Rows>{b.conditions.map((c) => <Row key={c.id} ui="목표의 조건" title={md(`${c.id} ${c.text}`)} sub={joined(c.by.map((s) => s.title).join(' · ') || t('채우는 명세 없음', 'No spec fills it'), !!c.how && `${t('확인하는 방법', 'How to check')}: ${c.how}`)} />)}</Rows></Sec>
     <Sec ui="할 명세" name={t('할 명세', 'Specs to build')} n={b.specs.length}><Rows>{b.specs.map((s) => <Row key={s.path} ui="할 명세" title={<TextButton inherit href={href(model.routeOf(s.path))}>{s.title}</TextButton>}
       sub={joined(t(`조각 ${s.units}개`, `${s.units} parts`), !s.left && t('조각을 모두 합쳐 시작할 것 없음', 'All parts are merged, so nothing starts'), `${t('건드릴 영역', 'Areas')}: ${s.area.join(', ') || t('적지 않음', 'not written')} (${s.files ? t(`파일 ${s.files}개`, `${s.files} files`) : t('파일을 적지 않음', 'no files listed')})`, s.risk.length > 0 && t(`고위험 · 잠긴 파일 ${s.risk.length}개: 고치는 조각은 직접 합침`, `${s.risk.length} high-risk or locked files: you merge the parts that change them`))} />)}</Rows></Sec>

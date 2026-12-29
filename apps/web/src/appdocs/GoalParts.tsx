@@ -35,15 +35,15 @@ export function GoalParts({ model, row, spec, body, opts, act }: { model: DocsMo
       {empty && <span className="ad-line-sub ad-turn">{t('비어 있음 · 적은 뒤에 승인할 수 있습니다', 'Empty. You can approve it once this is written')}</span>}
       {text && <div className="ad-line-sub"><ObsidianMarkdown text={text} options={opts} /></div>}</div></li>
   }
-  const list = (lines: ReactNode) => <ul className="info-list ag-plain ad-lines">{lines}</ul>
+  const list = (lines: ReactNode, words = false) => <ul className={`info-list ag-plain ad-lines${words ? ' ad-words' : ''}`}>{lines}</ul>
   const why = GOAL_WHY.some((n) => parts[n] || spec.gaps.includes(n))
   // 끝났다는 줄은 글의 맨 끝에 적혀 있다. 끝난 목표를 지금의 목표로 읽지 않게 맨 위로 올린다
   const end = ended.length > 0 ? /^끝:[ \t]*(.+)$/m.exec(after) : null, rest = end ? after.replace(end[0], '').trim() : after
   return <div className="ad-goal">
     {end && <ObsidianMarkdown text={`${t('이 목표는 끝났습니다', 'This goal has ended')}: ${end[1]}`} options={opts} />}
     {before && <ObsidianMarkdown text={before} options={opts} />}
-    {ended.length > 0 && <Sec name={spec.end?.word === '그만둠' ? t('왜 그만뒀나', 'Why it was stopped') : spec.end?.word === '이룸' ? t('돌아보기', 'Looking back') : t('왜 바꿨나', 'Why it changed')} ui="왜 바꿨나">{list(ended.map(line))}</Sec>}
-    {why && <Sec name={ended.length ? t('처음의 배경과 이유', 'The first background and reason') : t('배경과 이유', 'Background and reason')} ui="배경과 이유">{list(GOAL_WHY.map(line))}</Sec>}
+    {ended.length > 0 && <Sec name={spec.end?.word === '그만둠' ? t('왜 그만뒀나', 'Why it was stopped') : spec.end?.word === '이룸' ? t('돌아보기', 'Looking back') : t('왜 바꿨나', 'Why it changed')} ui="왜 바꿨나">{list(ended.map(line), true)}</Sec>}
+    {why && <Sec name={ended.length ? t('처음의 배경과 이유', 'The first background and reason') : t('배경과 이유', 'Background and reason')} ui="배경과 이유">{list(GOAL_WHY.map(line), true)}</Sec>}
     {(conditions.length > 0 || loose) && <Sec name={t('이룬 것으로 볼 조건', 'Reached when')} {...(conditions.length > 0 && { n: conditions.length })} act={conditions.length > 0 && act} ui={GOAL_CONDITIONS}>
       {conditions.length > 0 && list(conditions.map((c, i) => {
         const by = fillers(specs, c.id)

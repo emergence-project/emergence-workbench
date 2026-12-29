@@ -94,6 +94,12 @@
 .ad-goal .ad-line-title, .ad-goal .ad-line-sub { display: block; }
 .ad-goal .info-sec { margin: var(--sp-6) 0; }
 .ad-goal .now-text .ob-md { font-size: inherit; line-height: inherit; color: inherit; }
+/* 배경과 이유는 글이 먼저다: 이름은 작게, 글은 본문 크기로 */
+.ad-words .ad-line-title { font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); }
+.ad-words .ad-line-sub { font-size: inherit; line-height: 1.6; }
+.ad-words .ad-line-sub:not(.ad-turn) { color: var(--text); }
+.ad-goal .info-sec h2 .btn { margin-left: auto; align-self: center; }
+.ad-bundle .info-sec > .ad-line-sub { margin: 0 0 var(--sp-3); }
 .ad-bundle-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
 .ad-goal .now-text .ob-md > :first-child { margin-top: 0; }
 .ad-goal .now-text .ob-md > :last-child { margin-bottom: 0; }
