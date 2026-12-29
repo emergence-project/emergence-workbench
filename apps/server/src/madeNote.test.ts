@@ -41,6 +41,7 @@ describe('만드는 형식의 문장', () => {
     const s = madeNote({ ...DEFAULT_UI, makeTable: 'tsv', makeSlides: 'tex' }, [{ id: 'p' }])
     expect(s).toContain('table: tsv, figure: auto, slides: tex (beamer).')
     expect(s).not.toMatch(/table csv|slides html/)
+    expect(s).toContain('hand over the HTML slides the user edits and the tex made from them')
     expect(madeNote({ makeReport: 'md', makeTable: 'csv', makeFigure: 'tikz', makeSlides: 'html' }, [{ id: 'p' }])).not.toMatch(/auto|tikz rules|also hand over/)
   })
   it('pdf · png는 원본도 건네라고 하고, tikz의 규칙은 tikz 그림에만 쓴다', () => {

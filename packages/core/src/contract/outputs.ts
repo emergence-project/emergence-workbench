@@ -84,6 +84,10 @@ export const OutputRow = z.object({
   text: z.string().optional(),
   /** 글마다 주소가 있는 HTML 슬라이드: 작업물 탭에서 글을 보던 자리에서 고친다 (12/27) */
   slides: z.literal(true).optional(),
+  /** 그 밖의 고칠 수 있는 HTML: 고칠 글은 앱이 찾는다 (명세 169). slides = 막대의 「수정」, mockup = 댓글이 기본이고 ⋯의 「직접 수정」 */
+  page: z.enum(['slides', 'mockup']).optional(),
+  /** tex(beamer) 슬라이드: 「수정」이 HTML 판을 에이전트에게 부탁한다 (명세 169) */
+  beamer: z.literal(true).optional(),
   /** output.yaml의 hash (고칠 때 baseHash로) */
   hash: z.string(),
 }).strict()
@@ -143,7 +147,8 @@ export const OutputDrawing = z.object({
 /** DELETE /researches/:rid/outputs/:oid (사용자만, 근거로 쓰이면 거절) */
 export const OutputDeleteBody = z.object({ baseHash: z.string() })
 /** POST /researches/:rid/outputs/:oid/open: 판 하나를 이 컴퓨터의 기본 앱으로 (없으면 지금 판) */
-export const OutputOpenBody = z.object({ v: z.number().int().positive().optional() })
+/** print = 슬라이드를 PDF로 내보내기: 기본 브라우저에서 인쇄 창까지 연다 (맥 앱 창은 스스로 인쇄하지 못한다, 명세 169) */
+export const OutputOpenBody = z.object({ v: z.number().int().positive().optional(), print: z.literal(true).optional() })
 /**
  * POST /researches/:rid/outputs: 대화가 만든 파일을 작업물로 건넨다 (MCP output_add).
  * path = 저장소 안 또는 임시 폴더의 파일. 같은 대화가 같은 이름을 다시 건네면 새 판이 된다

@@ -14,7 +14,7 @@ import { ComposeBox } from './parts/Conversation'
 import { COMMENTS_MAX, commentMessage, nextN, readKept, watchKept, writeKept, type CommentFile, type Spot, type ViewComment } from './viewSpots'
 
 /** 댓글을 받는 곳. name = 「대화 이름」 또는 「새 대화」 */
-export interface CommentTo { name: string; send(m: Pick<ChatMessageBody, 'text' | 'attach'>): Promise<void> }
+export interface CommentTo { name: string; send(m: Pick<ChatMessageBody, 'text' | 'attach'>, /** 보낸 뒤의 알림. 없으면 「댓글을 보냈습니다」 */ said?: (title: string) => string): Promise<void> }
 
 /** 옆에 입력란이 있는 창: 「모으기」가 그 입력란에 붙인다. list = 이미 붙인 것 (번호를 잇는다) */
 export interface CommentInto { list: readonly ViewComment[]; add(c: ViewComment): void }
