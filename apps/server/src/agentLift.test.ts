@@ -75,6 +75,22 @@ describe('하던 대화를 클라우드로 올리기', () => {
     expect(text).not.toContain('한 일과 남은 일을 정리합니다')
   })
 
+  it('자리가 다 찼어도 정리하는 차례는 줄 서지 않는다. 돈 적이 있고 지금 줄 선 대화도 올린다', async () => {
+    const chats = make(1), a = await open(chats, '[hold] 첫째'), b = chats.create({ rid: APP_RID, text: '[hold] 둘째' }, { typed: true }).id
+    await chats.cloudCard(a, START)
+    await enter(chats, a)
+    await vi.waitFor(() => expect(free).toHaveLength(2))
+    free[1]!()
+    await vi.waitFor(() => expect(chats.get(b).state).toBe('idle'))
+    const d = chats.create({ rid: APP_RID, text: '[hold] 셋째' }, { typed: true }).id
+    await vi.waitFor(() => expect(free).toHaveLength(3))
+    chats.send(b, { text: '더 고쳐 줘', typed: true })
+    await chats.cloudCard(b, START)
+    await enter(chats, b)
+    expect(chats.get(d).state).toBe('running')
+    expect(chats.cloudSend(b).text).toContain('더 고쳐 줘')
+  })
+
   it('쉬는 대화도 올린다. Enter 전에는 우리가 올린 초안을 클라우드의 결과로 보지 않는다', async () => {
     const { chats, id } = await raised()
     pr = PR()
@@ -129,6 +145,8 @@ describe('하던 대화를 클라우드로 올리기', () => {
     await vi.waitFor(() => expect(lifts).toHaveLength(1))
     expect(() => chats.remove(id)).toThrow()
     await chats.cloudCard(id, { answer: 'here' })
+    // 커밋하고 올리는 사이에는 폴더를 고칠 차례를 열지 않는다
+    expect(() => chats.send(id, { text: '더', typed: true })).toThrow('정리하는 중')
     go()
     await vi.waitFor(() => expect(chats.get(id).pr?.number).toBe(7))
     expect(chats.get(id).cloud).toBeUndefined()

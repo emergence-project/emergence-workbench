@@ -14,8 +14,8 @@ import { NEWS_HEAD, newsOf } from './cloudNews.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 
-/** step = 올리기 전의 어디인가, home = 떼어 둔 작업 폴더, from = 올린 끝 커밋, back = 클라우드의 결과를 받지 않고 돌아왔다: 다음 말에 한 번 알린다 */
-export interface LiftRun { step?: 'stop' | 'write' | 'raise'; home?: { worktree: string; branch: string }; from?: string; back?: true }
+/** step = 올리기 전의 어디인가, home = 떼어 둔 작업 폴더, cancel = 올리는 사이에 「이 컴퓨터에서 하기」를 눌렀다, from = 올린 끝 커밋, back = 클라우드의 결과를 받지 않고 돌아왔다: 다음 말에 한 번 알린다 */
+export interface LiftRun { step?: 'stop' | 'write' | 'raise'; cancel?: true; home?: { worktree: string; branch: string }; from?: string; back?: true }
 
 /** 에이전트가 닫히기를 기다리는 시간. 넘으면 끊는다 */
 const CLOSE_MS = 15_000
@@ -43,7 +43,7 @@ export class LiftChats extends CloudChats {
 
   override async cloudCard(id: string, b: CloudCardBody): Promise<Chat> {
     const c = this.must(id), lift = c.cloudRun?.lift
-    if (b.answer === 'start' && c.state !== 'queued') return this.lift(c, b.kind)
+    if (b.answer === 'start' && (c.state !== 'queued' || c.worktree)) return this.lift(c, b.kind)
     if (b.answer === 'here' && c.cloud?.state === 'tidy') return this.stay(c)
     if (b.answer === 'here' && lift?.home && c.cloud?.state === 'enter') return this.goOnHere(c)
     if (b.answer === 'drop' && lift?.home) {
@@ -75,6 +75,9 @@ export class LiftChats extends CloudChats {
   protected override finish(c: Stored, state: 'idle' | 'stopped' | 'error'): void { super.finish(c, state); queueMicrotask(() => this.step(c)) }
   protected override turnEnd(c: Stored, s: Session, state: 'idle' | 'stopped' = 'idle'): void { super.turnEnd(c, s, state); queueMicrotask(() => this.step(c)) }
 
+  /** 정리하는 차례는 줄 서지 않는다: 자리가 모자라 올리는 것이고, 끝나면 자리가 난다 */
+  protected override unlimited(c: Stored): boolean { return c.cloud?.state === 'tidy' || super.unlimited(c) }
+
   /** 차례가 끝날 때마다: 올리기의 다음 걸음 */
   private step(c: Stored): void {
     const lift = c.cloudRun?.lift
@@ -98,18 +101,19 @@ export class LiftChats extends CloudChats {
     void this.raise(c, body, news).catch((e: unknown) => { if (this.lifting(c)) this.notLifted(c, e instanceof Error ? e.message : String(e)) })
   }
 
-  /** 기다리는 사이에 그만두거나 지우지 않았나 */
+  /** 기다리는 사이에 없어지지 않았나 */
   private lifting(c: Stored): boolean { return this.chats.get(c.id) === c && c.cloud?.state === 'tidy' && c.cloudRun?.lift?.step === 'raise' }
 
   private async raise(c: Stored, body: string, news: ReturnType<typeof newsOf>['news']): Promise<void> {
     await this.closeAgent(c)
     if (!this.lifting(c)) return
+    if (c.cloudRun?.lift?.cancel) { this.stayed(c); return }
     const worktree = c.worktree!, branch = c.branch!, kind = c.cloud!.kind, names = this.privateNames()
     const pr = await this.deps.app!.lift!(worktree, branch, { title: c.title, body, found: (x) => privateIn(x, names) })
     if (this.chats.get(c.id) !== c) return
     c.pr = { number: pr.number, url: pr.url }
     // 올리는 사이에 「이 컴퓨터에서 하기」를 눌렀다: PR만 남고 대화는 여기 있다
-    if (!this.lifting(c)) { this.touch(c); return }
+    if (c.cloudRun?.lift?.cancel) { this.stayed(c); return }
     delete c.worktree; delete c.branch; delete c.ci; delete c.ciSince; delete c.ciFailed
     c.state = 'idle'
     this.sendOut(c, kind, { branch, lift: { home: { worktree, branch }, from: pr.head } }, pr.number)
@@ -137,11 +141,22 @@ export class LiftChats extends CloudChats {
 
   /** 정리하는 중에 마음을 바꿨다 */
   private stay(c: Stored): Chat {
+    // 커밋하고 올리는 사이에는 다른 차례가 폴더를 고치지 않게, 다 올린 뒤에 돌아온다
+    if (c.cloudRun?.lift?.step === 'raise') { c.cloudRun.lift.cancel = true; this.write(c); return this.get(c.id) }
+    if (LIVE.has(c.state)) this.stop(c.id, 'user')
+    this.stayed(c)
+    return this.get(c.id)
+  }
+  private stayed(c: Stored): void {
     delete c.cloud
     delete c.cloudRun
-    if (LIVE.has(c.state)) this.stop(c.id, 'user')
     this.push(c, { kind: 'text', at: now(), text: t('클라우드로 올리지 않습니다. 이어서 할 말을 쓰면 이 컴퓨터에서 계속합니다.', 'Not moving to the cloud. Write a message to continue on this computer.') })
-    return this.get(c.id)
+  }
+
+  override async rewind(...a: Parameters<CloudChats['rewind']>): ReturnType<CloudChats['rewind']> {
+    const c = this.must(a[0])
+    if (c.cloud?.state === 'tidy' || c.cloudRun?.lift?.home) throw new WorkbenchError(409, t('클라우드로 올린 대화는 되돌릴 수 없습니다. 먼저 이 컴퓨터로 가져오세요', 'A conversation in the cloud cannot be rewound. Bring it back to this computer first'))
+    return super.rewind(...a)
   }
 
   /** 떼어 둔 작업 폴더를 대화에 다시 붙인다 */

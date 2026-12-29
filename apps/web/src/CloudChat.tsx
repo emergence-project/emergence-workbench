@@ -102,7 +102,7 @@ function EnterCard({ chat, away, busy, onHere, onError }: { chat: Chat; away: st
 const movable = (c: ChatRow): boolean => c.state === 'queued' && c.rid === APP_RID && !c.scope.app && !c.cloud && !c.feedback && !c.parent && !c.record && !c.asked && !c.screen && !c.branch && !c.pr && !c.machine
 
 /** 한 번이라도 돈 대화 가운데 클라우드로 올릴 수 있는 것 (명세 167. 서버 agentCloud.ts lift와 같은 뜻. 서버가 다시 본다): 사용자가 직접 연 앱 수정 대화 */
-const liftable = (c: Chat): boolean => c.state !== 'queued' && c.rid === APP_RID && !c.scope.app && !c.cloud && !c.feedback && !c.parent && !c.record && !c.asked && !c.screen && !c.machine && !c.archived && !c.main && !c.merged && !c.handedTo
+const liftable = (c: Chat): boolean => !!c.branch && !c.debate && c.rid === APP_RID && !c.scope.app && !c.cloud && !c.feedback && !c.parent && !c.record && !c.asked && !c.screen && !c.machine && !c.archived && !c.main && !c.merged && !c.handedTo
 
 /** 대화 머리줄 ⋯의 「클라우드로 올리기」. 올릴 수 없는 대화면 없고, 이 화면에서 못 하면 흐리게 두고 까닭을 보인다 */
 export function useCloudLift(chat: Chat, onError: (m: string) => void): MoreItem[] {

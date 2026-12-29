@@ -94,7 +94,7 @@ describe('하던 작업 올리기 · 돌려받기', () => {
 
   it('정리한 글도 보고, 시험에 쓰는 가짜 주소는 막지 않는다', async () => {
     await expect(lift({ body: `${BODY}\nperson@corp.kr` })).rejects.toMatchObject({ status: 400 })
-    put('a.md', 'name@example.com\n')
+    put('a.md', 'name@example.com\n'); g(dir, 'commit', '-qam', 'x\n\nCo-Authored-By: Agent <noreply@anthropic.com>')
     await expect(lift()).resolves.toMatchObject({ number: 11 })
   })
 

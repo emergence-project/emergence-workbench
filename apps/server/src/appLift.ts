@@ -31,8 +31,8 @@ interface Place { gh: Gh; at: string; prOf(): Promise<PrRef | undefined> }
 
 /** diff에서 새로 들어가는 줄만. 「+++ 」 머리의 파일 이름도 새로 공개되므로 넣는다 */
 const addedIn = (diff: string): string[] => diff.split('\n').filter((l) => l.startsWith('+')).map((l) => l.slice(1))
-/** 시험과 문서에 쓰는 가짜 주소는 개인정보가 아니다 */
-const EXAMPLE = /[\w.+-]+@(?:[\w-]+\.)*(?:example\.(?:com|org|net)|users\.noreply\.github\.com)\b/gi
+/** 시험과 문서에 쓰는 가짜 주소와 받는 사람이 없는 주소(커밋의 Co-Authored-By 줄)는 개인정보가 아니다 */
+const EXAMPLE = /(?:[\w.+-]+@(?:[\w-]+\.)*(?:example\.(?:com|org|net)|users\.noreply\.github\.com)|(?<![\w.+-])no-?reply@[\w-]+(?:\.[\w-]+)+)\b/gi
 
 /** 아직 GitHub에 없는 커밋(글과 코드)과 색인에서 새로 공개될 것 가운데 공개하면 안 되는 것의 이름과 자리. 그림 같은 이진 파일은 이름만 본다 */
 async function leaked(dir: string, found: LiftAsk['found']): Promise<string | undefined> {
