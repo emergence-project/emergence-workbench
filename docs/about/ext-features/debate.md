@@ -53,6 +53,8 @@ was: [agents/debate]
 - **중앙에서 /토론으로 토론 대화를 연다: 각자 답 · 서로 비판 · 고친 답 · 정리.** (2026-11-20)
   - 출처: #549
 - **토론을 어느 대화에서나 연다. 여는 것은 사용자이고, 결론을 그 대화의 에이전트에게 넘기는 것도 사용자다.** (2026-12-29)
+  - 까닭: 판정이 필요한 맥락이 프로젝트의 대화에 있어, 중앙에서만 열면 내용을 옮겨 적어야 한다.
+  - 다시 볼 때: 사용자가 넘기지 않고 결론을 늘 다시 적을 때
   - 출처: 명세 168
 - **단체방 · 토론은 실험이라 새 설치에서 처음에 꺼 둔다.** (2026-12-02)
   - 출처: #974
@@ -94,6 +96,8 @@ was: [agents/debate]
 - **A debate conversation opens with /debate in Central: answer alone, critique, revise, sum up.** (2026-11-20)
   - Source: #549
 - **Debates open from any conversation. The user opens them, and the user passes the conclusion to that conversation's agent.** (2026-12-29)
+  - Why: the context of a verdict is in the project's conversations, so opening debates only in Central means copying it over.
+  - Revisit when: the user always retypes conclusions instead of passing them on
   - Source: spec 168
 - **Group room and debate are an experiment, so they start off on a new install.** (2026-12-02)
   - Source: #974
