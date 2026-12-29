@@ -18,7 +18,7 @@ import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
 import { AGY_ID, agyArgs, agyRepoOk } from './agyGuard.js'
 import { agentGitEnv } from './git.js'
 import { noteUnboxed } from './appHistory.js'
-import { ensureCodexAcp } from './codexAcp.js'
+import { codexAcpJs, ensureCodexAcp } from './codexAcp.js'
 import { ownChild, stopChildSurely } from './childStop.js'
 import { yieldCpu } from './threadShare.js'
 import { eachLine } from '../codexbox/lines.mjs'
@@ -124,8 +124,8 @@ export class AcpConnection {
 /** 도구 호출이 끝난 상태 (ACP tool_call_update의 status) */
 const DONE = new Set(['completed', 'failed'])
 
-/** 도구 부르기 하나: 앱 MCP면 mcp, 판단 없이 둘 것(생각 · 모드 바꾸기)이면 free */
-export type AcpCall = { tool: string; input: Json; mcp?: boolean; free?: boolean }
+/** 도구 부르기 하나: 앱 MCP면 mcp, 그 에이전트가 제 설정에서 띄운 다른 MCP면 foreign, 판단 없이 둘 것(생각 · 모드 바꾸기)이면 free */
+export type AcpCall = { tool: string; input: Json; mcp?: boolean; foreign?: boolean; free?: boolean }
 
 /** 셸로 감싼 명령(["bash", "-lc", "…"])은 안의 명령만 */
 export function commandOf(v: unknown): string {
@@ -163,6 +163,8 @@ function agyMcp(raw: Json): { server: string; tool: string } | undefined {
   return str(raw.ServerName) && str(raw.ToolName) && !('CommandLine' in raw) && !('command' in raw) ? { server: str(raw.ServerName), tool: str(raw.ToolName) } : undefined
 }
 
+const otherMcp = (server: string, tool: string, input: unknown): AcpCall => ({ tool: `MCP ${server} · ${tool}`.slice(0, 80), input: rec(input), foreign: true })
+
 /** ACP의 toolCall 하나를 앱의 도구 부르기로 (고치기가 여러 파일이면 파일마다) */
 export function callsOf(tc: Json): AcpCall[] {
   const raw = rec(tc.rawInput)
@@ -172,7 +174,9 @@ export function callsOf(tc: Json): AcpCall[] {
   const name = mcpName(tc)
   if (name) return [{ tool: `mcp__${MCP_NAME}__${name}`, input: isRec(raw.arguments) ? raw.arguments : isRec(raw.Arguments) ? raw.Arguments : raw, mcp: true }]
   const agy = agyMcp(raw)
-  if (agy) return [{ tool: `MCP ${agy.server} · ${agy.tool}`.slice(0, 80), input: rec(raw.Arguments) }] // 앱 도구가 아닌 커넥터: 이름을 보이고 묻는다
+  // 앱 도구가 아닌 커넥터: 이름을 보이고 묻는다
+  if (agy) return [otherMcp(agy.server, agy.tool, raw.Arguments)]
+  if (str(raw.server) && str(raw.tool) && !('command' in raw)) return [otherMcp(str(raw.server), str(raw.tool), raw.arguments)]
   if (kind === 'execute') return [{ tool: 'Bash', input: { command: commandOf(raw.command ?? raw.cmd) || str(tc.title) } }]
   if (kind === 'delete') return (paths.length ? paths : [p]).map((f) => ({ tool: 'Bash', input: { command: `rm ${JSON.stringify(f)}` } }))
   if (kind === 'edit' || kind === 'move') {
@@ -239,9 +243,11 @@ function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, config
   return proc
 }
 
-/** Codex: codex는 있는데 연결부를 아직 받지 않았으면 받고 띄운다 (codexAcp.ts, 시험의 가짜 에이전트는 건너뜀) */
+/** Codex: codex는 있는데 연결부를 아직 받지 않았으면 받고 띄운다. 전의 판이 있으면 새 판을 기다리지 않는다 (codexAcp.ts, 시험의 가짜 에이전트는 건너뜀) */
 async function ready(spec: AcpSpec, configDir?: string): Promise<void> {
-  if (spec.id === 'codex' && configDir && spec.envBin && !process.env[spec.envBin]) await ensureCodexAcp(configDir)
+  if (spec.id !== 'codex' || !configDir || !spec.envBin || process.env[spec.envBin]) return
+  const got = ensureCodexAcp(configDir)
+  if (!codexAcpJs(configDir)) await got
 }
 
 const INIT = { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false }, clientInfo: { name: 'emergence-workbench', version: '1' } }
@@ -250,13 +256,41 @@ const INIT_NOTICES = { ...INIT, clientCapabilities: { ...INIT.clientCapabilities
 /** 세션을 다시 열 때 Codex가 내는 「X로 기록한 세션을 Y로 이어 간다」. Y는 그 컴퓨터의 Codex 기본 모델이고, 앱이 고른 모델은 그 뒤에 정한다 */
 const RESUME_MODEL = /\bresuming with\b/i
 
-/** session/new · load 응답의 모델 목록 (ACP의 models, 아직 시험 단계라 없을 수 있다) */
+/** 세션 설정 칸 하나 (ACP의 configOptions). values = 고를 수 있는 값 (묶음으로 와도 편다) */
+interface ConfigSelect { id: string; now: string; values: { value: string; name: string; desc: string }[] }
+/**
+ * 세션 응답에서 그 갈래의 고르기 칸. ACP는 모델과 모드를 이것으로 정하게 하고 session/set_model은 규약에서 뺐다 (12/29 옮김).
+ * 칸이 없는 에이전트(전의 규약)면 undefined: 부르는 곳이 전의 방식으로 한다
+ */
+function configSelect(r: unknown, category: 'model' | 'mode' | 'thought_level'): ConfigSelect | undefined {
+  const o = list(rec(r).configOptions).map(rec).find((x) => x.type === 'select' && x.category === category)
+  if (!o || !str(o.id)) return undefined
+  const values = list(o.options).map(rec).flatMap((x) => (Array.isArray(x.options) ? x.options.map(rec) : [x])).map((x) => ({ value: str(x.value), name: str(x.name), desc: str(x.description) })).filter((x) => x.value)
+  return { id: str(o.id), now: str(o.currentValue), values }
+}
+const DEPTH = 'minimal|low|medium|high|xhigh|max|ultra'
+/** 고른 모델 값을 모델 칸의 값과 깊이로: 앱의 값은 「이름[깊이]」 · 「이름/깊이」 · 「이름-깊이」로 깊이를 함께 적는다. 모델 칸에 없으면 undefined */
+export function modelPick(r: unknown, model: string): { base: string; depth?: string } | undefined {
+  const has = (v: string) => configSelect(r, 'model')?.values.some((x) => x.value === v)
+  if (has(model)) return { base: model }
+  const [, base, a, b] = new RegExp(`^(.+?)(?:\\[(${DEPTH})\\]|[/-](${DEPTH}))$`).exec(model) ?? []
+  const depth = a ?? b
+  return base && depth && has(base) ? { base, depth } : undefined
+}
+/** 세션이 지금 쓰는 모델 */
+function modelNow(r: unknown): string | undefined {
+  const m = configSelect(r, 'model'), depth = configSelect(r, 'thought_level')?.now
+  return m?.now ? `${m.now}${depth ? `[${depth}]` : ''}` : modelsOf(r)[0]?.resolved
+}
+
+/** session/new · load 응답의 모델 목록. models(전의 규약)는 모델마다 되는 깊이까지 알려 먼저 보고, 없으면 모델 칸에서 */
 export function modelsOf(r: unknown): ModelChoice[] {
-  const m = rec(rec(r).models)
-  const cur = str(m.currentModelId)
+  const m = rec(rec(r).models), option = list(m.availableModels).length ? undefined : configSelect(r, 'model')
+  const cur = option ? option.now : str(m.currentModelId)
   // Codex 연결부는 gpt-6-astra를 "6 Astra"로 줄여 보낸다: 앞의 GPT를 되살린다 (11/9 피드백 "6 Astra (ultra)")
   const named = (id: string, name: string) => (name && /^gpt-/i.test(id) && !/gpt/i.test(name) ? `GPT-${name}` : name || id)
-  const got = list(m.availableModels).map(rec).map((x) => ({ value: str(x.modelId), name: named(str(x.modelId), str(x.name)), desc: str(x.description) }))
+  const got = (option?.values ?? list(m.availableModels).map(rec).map((x) => ({ value: str(x.modelId), name: str(x.name), desc: str(x.description) })))
+    .map((x) => ({ ...x, name: named(x.value, x.name) }))
     .filter((x) => /^[a-z][a-z0-9._:/\-[\]]{0,79}$/i.test(x.value) && x.value !== 'default')
   return got.length ? [{ value: 'default', name: t('기본 모델', 'Default model'), desc: '', ...(cur && { resolved: cur }) }, ...got.map((x) => ({ ...x, ...(x.value === cur && { resolved: cur }) }))] : []
 }
@@ -386,7 +420,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         flush()
         const c = callsOf(u)[0]!
         const id = str(u.toolCallId)
-        if (c.mcp && id) appCalls.add(id)
+        if ((c.mcp || c.foreign) && id) mcpCalls.set(id, c)
         if (!c.free) out.push({ type: 'tool', tool: c.tool, input: c.input, ...(id && { id }) })
         if (box && c.tool === 'Edit') for (const x of callsOf(u).slice(1)) out.push({ type: 'tool', tool: x.tool, input: x.input }) // 격리된 대화는 허락을 거치지 않아 고친 파일을 여기서만 안다
         if (id && DONE.has(str(u.status))) out.push({ type: 'toolDone', id })
@@ -396,8 +430,8 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         out.push({ type: 'tool', tool: 'TodoWrite', input: { todos: list(u.entries).map(rec).map((e) => ({ content: str(e.content), status: str(e.status) })) } })
       } else if (kind === 'usage_update' && typeof u.used === 'number' && typeof u.size === 'number') context = { used: u.used, window: u.size }
     }
-    /** 앱 도구로 알린 호출의 id: Codex의 허락 요청은 이름 없이 이 id만 싣는다 */
-    const appCalls = new Set<string>()
+    /** MCP 도구로 알린 호출 (id마다): Codex의 허락 요청은 이름 없이 이 id만 싣는다 */
+    const mcpCalls = new Map<string, AcpCall>()
     /** 앱이 막은 까닭: 에이전트가 계속할 거절을 주지 않아 차례가 취소되면 이 까닭을 알리고 이어 간다 */
     let blocked: string | undefined
     /** 거절한 뒤 에이전트가 아무것도 하지 않았다: Antigravity는 거절되면 취소가 아니라 정상으로, 글 없이 차례를 끝낸다 (12/29) */
@@ -406,10 +440,12 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       const calls = callsOf(rec(params.toolCall))
       const call = str(rec(params.toolCall).toolCallId) // tool 사건의 id와 같다: 카드가 어느 단계 줄의 것인지 (agentInterrupted.ts)
       let ok: ToolDecision = { allow: true }
-      for (const c of calls) {
-        if (c.mcp || c.free || (c.tool === 'Bash' && !c.input.command && appCalls.has(call))) continue
+      for (const said of calls) {
+        // 빈 명령은 판정이 읽기로 보고 지나간다: 먼저 알린 MCP 호출로 바꾸고, 그것도 없으면 모르는 도구로 묻는다 (12/29)
+        const c = said.tool === 'Bash' && !said.input.command ? mcpCalls.get(call) ?? { tool: 'Unnamed command', input: {} } : said
+        if (c.mcp || c.free) continue
         // 격리된 Codex가 묻는 명령 · 고치기는 격리 밖에서 하겠다는 것이다: 판정에 넘기지 않고 거절한다 (이음쇠가 먼저 거절한다)
-        if (box && (BOXED_IN.has(c.tool) || str(rec(rec(params.toolCall).rawInput).server))) { ok = { allow: false, message: boxedNo(rec(params.toolCall)) }; break }
+        if (box && (BOXED_IN.has(c.tool) || c.foreign || c.tool === 'Unnamed command' || str(rec(rec(params.toolCall).rawInput).server))) { ok = { allow: false, message: boxedNo(rec(params.toolCall)) }; break }
         ok = await input.canUseTool(c.tool, c.input, call ? { call } : undefined)
         if (!ok.allow) break
       }
@@ -446,14 +482,35 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       out.push({ type: 'session', id: sessionId, ...(box && { box: box.brief }), ...(why && { unboxed: why }) })
       // 이은 대화의 격리가 앞과 달라졌으면 다음 지시 앞에 알린다. / 명령 앞에는 붙이지 않고 그다음 지시로 미룬다
       let changed = fresh || (box?.brief ?? '') === (input.lastBox ?? '') ? undefined : box ? `[From the app, not the user] ${box.brief}` : UNBOXED_NOW
-      const modes = list(rec(rec(opened).modes).availableModes).map((m) => str(rec(m).id))
-      const want = spec.modeFor({ app: !!input.appChat, write: input.write }).find((m) => modes.includes(m))
-      if (want) await conn.request('session/set_mode', { sessionId, modeId: want }, quietMs).catch(optional)
+      /** 마지막으로 받은 세션 설정: 칸 하나를 바꾸면 에이전트가 모든 칸을 다시 준다 */
+      let state = opened
+      const setOption = async (o: ConfigSelect, value: string) => {
+        const r = await conn.request('session/set_config_option', { sessionId, configId: o.id, value }, quietMs)
+        if (list(rec(r).configOptions).length) state = r
+      }
+      // 모드: 모드 칸에서, 거기 없으면 전의 방식(modes)에서 찾는다
+      const wants = spec.modeFor({ app: !!input.appChat, write: input.write }), modeOption = configSelect(opened, 'mode')
+      const mode = wants.find((m) => modeOption?.values.some((x) => x.value === m))
+      if (modeOption && mode) await setOption(modeOption, mode).catch(optional)
+      else {
+        const modes = list(rec(rec(opened).modes).availableModes).map((m) => str(rec(m).id)), want = wants.find((m) => modes.includes(m))
+        if (want) await conn.request('session/set_mode', { sessionId, modeId: want }, quietMs).catch(optional)
+      }
+      /** 고른 모델을 정한다: 모델 칸과 깊이 칸으로, 칸이 없거나 그 값을 모르면 전의 방식으로 */
+      const setModel = async () => {
+        const option = configSelect(state, 'model'), pick = modelPick(state, input.model)
+        if (!option || !pick) { await conn.request('session/set_model', { sessionId, modelId: input.model }, quietMs); return }
+        await setOption(option, pick.base)
+        const depth = pick.depth ? configSelect(state, 'thought_level') : undefined
+        if (!pick.depth || depth?.now === pick.depth) return
+        if (!depth?.values.some((x) => x.value === pick.depth)) throw new Error(`${pick.base}: no ${pick.depth}`)
+        await setOption(depth, pick.depth)
+      }
       if (input.model !== 'default') {
-        try { await conn.request('session/set_model', { sessionId, modelId: input.model }, quietMs); applied = input.model } catch (e) {
+        try { await setModel(); applied = input.model } catch (e) {
           optional(e)
           // 고른 모델이 아닌 모델로 답하게 된다: 조용히 넘기지 않는다
-          const cur = modelsOf(opened)[0]?.resolved
+          const cur = modelNow(state)
           const cause = e instanceof Error ? str(rec(rec(e.cause).data).details) || e.message : '' // 연결부는 까닭을 data.details에 싣고 message는 「Internal error」다
           out.push({ type: 'notice', warn: true, model: true, text: `${t('고른 모델을 적용하지 못했습니다', 'Could not apply the selected model')}: ${input.model}${cause ? ` (${cause.slice(0, 200)})` : ''}${cur ? `\n${t('답하는 모델', 'Answering model')}: ${cur}` : ''}` })
         }

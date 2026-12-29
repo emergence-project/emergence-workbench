@@ -339,12 +339,12 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
 
   /** 고를 수 있는 모델 (맥의 Claude Code에게 물어 30분 기억, 못 띄우면 빈 목록) */
   // 저장소 스킬은 그 대화가 받는 것과 같은 곳에서 (agentChatsRun.ts skillsRepo): 앱 고치기는 앱 저장소(작업 폴더도 같은 스킬), 중앙 · 토론은 받지 않는다
-  app.get<{ Querystring: { rid?: string } }>('/api/agent-chats/extras', replies(C.ChatExtras), async (req): Promise<C.ChatExtras> => {
+  app.get<{ Querystring: { rid?: string; agent?: string } }>('/api/agent-chats/extras', replies(C.ChatExtras), async (req): Promise<C.ChatExtras> => {
     const rid = req.query.rid
     const repo = !rid || rid === C.CENTRAL_RID || rid === C.DEBATE_RID ? undefined
       : rid === C.APP_RID ? ctx.opts.appRepo?.root
       : (() => { try { return repoPath(rid) } catch { return undefined } })()
-    const x = chatExtras(MCP_NAME, repo)
+    const x = chatExtras(MCP_NAME, repo, isAcp(req.query.agent))
     return rid ? { ...x, connectors: x.connectors.filter((s) => mcpStore.allowed(s.name, rid)) } : x
   })
   app.get<{ Querystring: { agent?: string } }>('/api/agent-chats/models', replies(C.ChatModels), async (req): Promise<C.ChatModels> => ({ models: await chats.models(isAcp(req.query.agent) ? req.query.agent : undefined) }))
