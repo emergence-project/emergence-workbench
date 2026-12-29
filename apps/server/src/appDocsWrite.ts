@@ -20,7 +20,7 @@ import { isMark, marksOn, markStep, reviewedStep, type Said } from './appDocsMar
 import { comparedStep, isIn, mustWait, rewrite, told } from './appDocsCheck.js'
 import { chatId } from './agentChatsStored.js'
 import type { AppDocsReader, DocNow, PendingDocs } from './appDocs.js'
-import { approvedOn, approveStep, recordTold, sectionsSum, sha256 } from './appDocsApproval.js'
+import { approvedOn, approveStep, bundleKey, bundleMoved, bundleStep, recordTold, sectionsSum, sha256 } from './appDocsApproval.js'
 import { appBranch, type AppWork } from './appWorktree.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
@@ -111,7 +111,7 @@ export function appDocsWriter(d: WriteDeps) {
   const alive = (id: string): boolean => { try { return !d.chats?.()?.get(id).merged } catch { return false } }
 
   // ---------- 사용자가 한 일 ----------
-  interface Step { did: Did; line: string; permit?: string; notes?: z.infer<typeof Note>[]; also?: { path: string; before: string; after: string; locked: boolean }[]; /** 사용자가 다섯 칸을 고쳐 저장한 글들 */ saved?: string[]; /** 맡은 대화에 줄을 전할 때 붙이는 조건 */ tell?: string; /** 완료의 확인 (appDocsMarks.ts): 맡은 대화의 브랜치에 더하지 않는다. 에이전트가 올린 커밋으로는 사용자가 눌렀는지 알 수 없다 */ pressed?: Job['pressed']; /** 다르게 정한 판단. 역시 앱의 PR로만 간다 */ judged?: Job['judged'] | false; opened?: string | null; /** 물음에 한 답: 앱 밖 에이전트의 초안이면 그 PR의 댓글로 남긴다 */ comment?: { id: string; list: Answered[] } }
+  interface Step { did: Did; line: string; permit?: string; notes?: z.infer<typeof Note>[]; also?: { path: string; before: string; after: string; locked: boolean }[]; /** 사용자가 다섯 칸을 고쳐 저장한 글들 */ saved?: string[]; /** 한 번에 승인한 글들 (명세 143) */ approves?: string[]; /** 맡은 대화에 줄을 전할 때 붙이는 조건 */ tell?: string; /** 완료의 확인 (appDocsMarks.ts): 맡은 대화의 브랜치에 더하지 않는다. 에이전트가 올린 커밋으로는 사용자가 눌렀는지 알 수 없다 */ pressed?: Job['pressed']; /** 다르게 정한 판단. 역시 앱의 PR로만 간다 */ judged?: Job['judged'] | false; opened?: string | null; /** 물음에 한 답: 앱 밖 에이전트의 초안이면 그 PR의 댓글로 남긴다 */ comment?: { id: string; list: Answered[] } }
   const need = async (p: string, from?: string): Promise<DocNow> => {
     const cur = await d.docs.now(p, from)
     if (!cur) throw new WorkbenchError(404, t('앱 문서에 없는 글입니다', 'Not in the app documents'))
@@ -160,7 +160,7 @@ export function appDocsWriter(d: WriteDeps) {
       // 앞의 저장 뒤 다섯 칸이 사용자의 저장 말고 다른 것으로 바뀌었으면, 이 글은 더는 사용자의 저장만이 아니다
       const own = !other && (!!s.saved?.includes(f.path) || (j.saved.includes(f.path) && !changedAfterApproval(f.before, f.after).length))
       j.saved = [...j.saved.filter((p) => p !== f.path), ...(own ? [f.path] : [])]
-      approvedOn(j, f, s.did, f.path === cur.path, own)
+      approvedOn(j, f, s.did, f.path === cur.path || !!s.approves?.includes(f.path), own)
       j.files[f.path] = { before: (was && under.get(f.path)) ?? was?.before ?? f.before, after: f.after }
     }
     const was = { state: j.state, chat: j.chat }
@@ -232,7 +232,7 @@ export function appDocsWriter(d: WriteDeps) {
     return put(cur, text, step)
   }
 
-  async function act(b: Exclude<AppDocWriteBody, { op: 'words' }>): Promise<AppDocWritten> {
+  async function act(b: Exclude<AppDocWriteBody, { op: 'words' | 'bundle' }>): Promise<AppDocWritten> {
     const day = today()
     if (b.op === 'undo') return undo(b.id)
     if (b.op === 'lock') return lock(b.path, b.on)
@@ -554,7 +554,7 @@ export function appDocsWriter(d: WriteDeps) {
   const queue = <T>(f: () => Promise<T>): Promise<T> => { const r = turn.then(f); turn = r.catch(() => undefined); return r }
   return {
     pending, pump, retryPr,
-    do: (b: Exclude<AppDocWriteBody, { op: 'words' }>) => queue(() => act(b)),
+    do: (b: Exclude<AppDocWriteBody, { op: 'words' | 'bundle' }>) => queue(() => act(b)),
     /** 말로 맡겨 에이전트가 낸 글을 사용자가 승인했다. 견준 때의 글과 지금 글이 같아야 한다 */
     approveWords: (said: string, files: { path: string; before: string; after: string }[]) => queue(async () => {
       if (!files.length) throw missing()
@@ -572,6 +572,16 @@ export function appDocsWriter(d: WriteDeps) {
       const f = approvedFile({ path: cur.path, before: cur.text, after: withBody(cur.text, body) }, cur, today(), '에이전트가 제안한 글을 사용자가 앱에서 승인함'), secret = newPrivate(f.before, f.after)
       if (secret) throw notPublic(secret)
       if (how === 'approve') await put(cur, f.after, { did: 'words', line: `${today()} 에이전트가 제안한 글을 승인함`, permit: `${today()} 에이전트가 제안한 글을 사용자가 대화의 카드에서 보고 「승인」 단추를 누름`, ...(f.sections.length && { saved: [f.path] }) })
+    }),
+    /** 목표와 명세들을 묶어 승인한다 (appDocsCheck.ts approveBundle이 다른 에이전트가 본 것인지 먼저 본다). key = 사용자가 본 것의 해시 */
+    bundled: (paths: readonly string[], key: string) => queue(async (): Promise<AppDocWritten> => {
+      const [goal, ...specs] = await Promise.all(paths.map((p) => need(p)))
+      if (!goal || bundleKey(goal, specs) !== key) throw bundleMoved()
+      const step = bundleStep(goal, specs, today())
+      if (!step) return { write: null, changed: null }
+      // 맡은 대화의 PR이 같은 글을 고치고 있으면 두 PR이 부딪힌다
+      for (const p of step.step.approves) if (await holdingChat(p, null)) throw new WorkbenchError(409, t(`이 명세를 고치는 PR이 열려 있습니다: ${p}. 그 PR을 합친 뒤 승인할 수 있습니다`, `An open pull request changes this spec: ${p}. You can approve after it is merged`))
+      return put(step.cur, step.text, step.step)
     }),
     /** 앱이 견준 결과를 적는다 (appDocsCheck.ts). 다른 줄은 바꾸지 않는다 */
     compared: (p: string, from: string | undefined, commit: string, seen: string, result: string) => queue(async () => {

@@ -91,7 +91,8 @@ summary: "목표와 그 명세들을 처음에 한 번 승인하면, 에이전�
 - [x] C1. 조건마다 채우는 명세가 보이고, 없으면 「채우는 명세 없음」이 보인다. (시험 · 그림)
   - 근거: #2178 · `apps/web/src/appdocs/goalParts.test.tsx` · `packages/core/src/goal-parts.test.ts`
 - C2. 목표와 명세 셋을 한 번에 승인하면, 명세마다 묻지 않고 차례로 모두 한다. (시험)
-- C3. 승인한 조건이나 명세의 칸을 바꾸면 그 일만 멈추고 다시 승인을 청한다. (시험)
+- [x] C3. 승인한 조건이나 명세의 칸을 바꾸면 그 일만 멈추고 다시 승인을 청한다. (시험)
+  - 근거: #2195 · `apps/server/src/appDocsBundle.test.ts`
 - C4. 조건의 결과는 만든 대화가 적지 못한다. (시험)
 - C5. 조건이 모두 채워지면 새 일을 열지 않고 끝난다. (시험)
 - C6. 되풀이는 두 번, 더하는 명세는 되풀이마다 둘에서 멈춘다. 앱을 다시 켜도 센 수가 이어진다. (시험)
@@ -106,7 +107,8 @@ summary: "목표와 그 명세들을 처음에 한 번 승인하면, 에이전�
   - 근거: #2178 · `packages/core/src/goal-parts.test.ts` · `apps/web/src/appdocs/goalParts.test.tsx`
 - [x] C13. 바뀐 목표와 그만둔 목표는 바꾼 이유 · 배운 것 · 다시 하지 않을 것이 없으면 검사가 막는다. 화면은 그것을 먼저, 처음의 배경과 이유를 그 아래에 보인다. (시험 · 그림)
   - 근거: #2178 · `apps/server/src/specFiles.test.ts` · `apps/web/src/appdocs/goalParts.test.tsx`
-- C14. 묶어서 승인하는 화면은 전에 그만둔 방향과 닮은 것을 그때의 이유와 함께 보인다. 없으면 없다고 보인다. (시험 · 그림)
+- [x] C14. 묶어서 승인하는 화면은 전에 그만둔 방향과 닮은 것을 그때의 이유와 함께 보인다. 없으면 없다고 보인다. (시험 · 그림)
+  - 근거: #2195 · `apps/server/src/appDocsBundle.test.ts` · `apps/web/src/appdocs/goalBundle.test.tsx`
 
 **하지 않을 것.**
 - 에이전트가 목표를 새로 만들거나 고르지 않는다.

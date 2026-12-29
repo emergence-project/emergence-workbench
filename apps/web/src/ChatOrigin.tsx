@@ -41,6 +41,8 @@ export function ChatOpenedFrom({ chat }: { chat: Chat }) {
 }
 
 function source(chat: Chat): ReactNode {
+  // 토론을 부른 대화 (명세 168)
+  if (chat.debate?.from) return <MainSource rid={chat.debate.from.rid} id={chat.debate.from.id} title={chat.debate.from.title} tip={t('이 대화에서 토론을 엶', 'The debate was opened here')} />
   if (chat.rid === CENTRAL_RID || chat.rid === DEBATE_RID) return null
   if (chat.feedback) return <FeedbackSource key={chat.feedback} id={chat.feedback} />
   if (chat.record) return <RecordSource chat={chat} record={chat.record} />
@@ -70,8 +72,8 @@ function FeedbackSource({ id }: { id: string }) {
   return <Origin mark={Icon.feedback} name={(f && oneLineText(f.status?.clean ?? f.text)) || at} tip={at} onClick={() => go({ page: 'feedback', key: id })} />
 }
 
-function MainSource({ rid, id, title }: { rid: string; id: string; title: string }) {
-  return <Origin mark={<ChatMark rid={rid} projects={useProjects()} />} name={title} tip={t('주 대화가 엶', 'Opened by the main conversation')} onClick={() => go({ page: 'agent', id })} />
+function MainSource({ rid, id, title, tip = t('주 대화가 엶', 'Opened by the main conversation') }: { rid: string; id: string; title: string; tip?: string }) {
+  return <Origin mark={<ChatMark rid={rid} projects={useProjects()} />} name={title} tip={tip} onClick={() => go({ page: 'agent', id })} />
 }
 
 /** 기록에서 시작한 대화: 그 기록이 있는 곳을 대화 옆에 연다. 지운 기록이면 이름만 */

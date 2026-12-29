@@ -6,9 +6,9 @@
  * - 글로 알 수 없으면(건드릴 영역이 비어 있음) 겹친다고 본다.
  * 순수 함수다: 읽고 여는 것은 entrust.ts가 한다
  */
-import { progressNow, type SpecOverlaps } from '@rw/core'
+import { goalId, progressNow, type SpecOverlaps } from '@rw/core'
 import type { SpecDoc } from '@rw/core'
-import type { AppDoc } from '@rw/core/contract/appDocs'
+import type { AppDoc, AppDocWrite } from '@rw/core/contract/appDocs'
 import type { EntrustRow } from '@rw/core/contract/entrust'
 import type { Done } from './entrustDone.js'
 import { t } from './i18n.js'
@@ -26,6 +26,8 @@ export interface PickInput {
   leftPrs?: ReadonlyMap<number, Kept>
   /** 명세마다 시작할 때 적혀 있던 조각 (unitKey(조각, 이름)). 있으면 거기 없는 조각은 고르지 않는다: 조각 목록은 승인한 칸 밖에 있어 에이전트가 더할 수 있다 */
   known?: ReadonlyMap<string, ReadonlySet<string>>
+  /** 앱에서 고치고 승인한 일들: 승인이 main에 합쳐지기를 기다린다 */
+  writes?: readonly Pick<AppDocWrite, 'did' | 'files' | 'state'>[]
   /** 조각이 모두 합쳐진 명세의 확인 (entrustDone.ts). 도는 동안만 있다 */
   done?: (doc: AppDoc) => Done
 }
@@ -52,20 +54,34 @@ function shared(a: readonly string[], b: readonly string[]): string[] {
 type Look = Pick<EntrustRow, 'state' | 'next' | 'why' | 'turn'>
 const no = (state: 'wait' | 'stop' | 'done', why: string | null = null, turn?: EntrustRow['turn']): Look => ({ state, next: null, why, ...(turn && { turn }) })
 
-/** 이 명세의 일을 하면 안 되는 이유: 없음 · 승인하지 않음 · 승인한 뒤 바뀜 */
-export function unfit(doc: AppDoc | undefined): string | undefined {
+/** 조건을 채운다고 적은 목표가 지금 승인한 그대로가 아닌 이유 (명세 143 C3): 무엇을 이루려는지가 달라져, 그 조건을 채우는 명세만 멈춘다. 승인을 취소했거나, 끝냈거나, 글이 없어도 같다 */
+function goalOff(doc: AppDoc, docs: readonly AppDoc[]): string | undefined {
+  const { goal, meets } = doc.spec!
+  if (!meets.length) return undefined
+  const up = docs.find((d) => d.spec?.kind === 'goal' && goalId(d.path) === goal)?.spec
+  if (!up) return t('조건을 채운다고 적은 목표를 찾지 못했습니다', 'The goal whose conditions it fills was not found')
+  if (up.archived) return t('목표가 끝났습니다', 'Its goal has ended')
+  if (!up.approved) return t('목표가 승인되어 있지 않습니다', 'Its goal is not approved')
+  return up.changedSections.length ? t('목표가 승인한 뒤 바뀌어 다시 승인을 기다립니다', 'Its goal changed after approval and waits for approval again') : undefined
+}
+/** 이 명세의 일을 하면 안 되는 이유: 없음 · 승인하지 않음 · 승인한 뒤 바뀜 · 목표가 승인한 그대로가 아님. docs = 목표를 찾을 앱 문서 */
+export function unfit(doc: AppDoc | undefined, docs: readonly AppDoc[]): string | undefined {
   const spec = doc?.spec
   if (!spec) return t('명세를 찾지 못했습니다', 'The spec was not found')
   if (!spec.approved || spec.kind !== 'spec' || spec.design) return t('승인하지 않은 명세입니다', 'This spec is not approved')
-  return spec.changedSections.length ? t('승인한 뒤 바뀌어 다시 승인을 기다립니다', 'It changed after approval and waits for approval again') : undefined
+  if (spec.changedSections.length) return t('승인한 뒤 바뀌어 다시 승인을 기다립니다', 'It changed after approval and waits for approval again')
+  return goalOff(doc, docs)
 }
 
 /** 다른 명세를 보지 않고 이 명세만으로 */
 function alone(doc: AppDoc, o: PickInput): Look {
   const spec = doc.spec!, units = doc.course?.units ?? []
   if (spec.archived || spec.state === '완료' || spec.state === '확인 기다림') return no('done')
-  const bad = unfit(doc)
-  if (bad) return no('stop', bad, spec.approved && spec.changedSections.length ? 'answer' : undefined)
+  const bad = unfit(doc, o.docs)
+  if (bad) return no('stop', bad, spec.approved && spec.kind === 'spec' && !spec.design ? 'answer' : undefined)
+  // 앱에서 누른 승인이 아직 main에 없다: 지금 열면 새 대화가 승인 전의 글을 읽는다
+  // 목표의 승인도 같다: 그 승인이 합쳐지지 못하면 조각만 먼저 열린다
+  if (o.writes?.some((w) => w.did.includes('approve') && w.files.some((p) => p === doc.path || (spec.meets.length > 0 && goalId(p) === spec.goal)) && w.state !== 'merged' && w.state !== 'changed')) return no('wait', t('승인한 글을 main에 합치는 중입니다', 'The approval is being merged into main'))
   if (!units.some((r) => r.units.length)) return no('stop', t('명세에 조각이 적혀 있지 않습니다 (「- PR 1: 이름」)', 'The spec lists no parts ("- PR 1: name")'))
   const kept = (r: Units[number]) => { const all = [...r.units.map((x) => o.past.get(unitKey(doc.path, PR(x)))), r.pr === null ? undefined : o.leftPrs?.get(r.pr)]; return all.find((x) => x === 'left') ?? all.find((x) => x === 'merge') }
   // 그 뒤에 사용자가 합쳤으면 남긴 것이 아니다
@@ -96,7 +112,7 @@ export function entrustRows(queue: readonly string[], o: PickInput): EntrustRow[
   const all = queue.map((path) => { const doc = o.docs.find((d) => d.path === path); return { path, doc: doc?.spec ? doc : undefined } })
   const out: EntrustRow[] = []
   for (const { path, doc } of all) {
-    if (!doc) { out.push({ path, title: path, ...no('stop', unfit(undefined)), left: 0, open: [], risk: [], loose: [], overlaps: [] }); continue }
+    if (!doc) { out.push({ path, title: path, ...no('stop', unfit(undefined, o.docs)), left: 0, open: [], risk: [], loose: [], overlaps: [] }); continue }
     const spec = doc.spec!, units = doc.course?.units ?? []
     const overlaps = all.flatMap((x) => { const files = x.doc && x.doc !== doc ? shared(spec.paths, x.doc.spec!.paths) : []; return files.length ? [{ path: x.path, title: x.doc!.title.ko, files }] : [] })
     let look = alone(doc, o)
