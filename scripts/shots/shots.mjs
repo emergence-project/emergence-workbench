@@ -914,6 +914,7 @@ try {
       await page.goto('about:blank')
       const at = new Date().toISOString(), en = options.lang === 'en'
       const drawn = (await fetch(`${base}api/researches/${encodeURIComponent(rid)}/outputs`).then((r) => r.json())).outputs.find((/** @type {{ ext: string }} */ o) => o.ext === 'svg')
+      /** @type {{ kind: string, at: string, id: string, rid: string, title: string, pages: object[] }} */
       const card = {
         kind: 'screen', at, id: `shot-${name}`, rid, title: en ? 'Recolouring with Kempe chains' : '켐페 사슬로 다시 칠하기',
         pages: [
@@ -921,6 +922,7 @@ try {
           { title: en ? 'Two chains cannot both connect' : '두 사슬은 함께 이어질 수 없다', text: en ? 'If $K_{13}$ reaches $v_3$, it closes a curve with $v$.' : '사슬 $K_{13}$이 $v_3$에 닿으면 $v$와 함께 닫힌 곡선을 만든다.' },
         ],
       }
+      if (name === 'agent-screen-quiz') card.pages = [{ quiz: { q: en ? 'Why does the five colour argument not carry over to four colours at degree 5?' : '차수 5인 꼭짓점을 네 색으로 칠할 때, 다섯 색 정리의 논증은 왜 그대로 통하지 않는가?', choices: en ? ['A planar graph may have no vertex of degree 5 or less', 'Swapping one chain can change the other', 'Swapping one chain gives two neighbours the same colour'] : ['평면 그래프에 차수 5 이하인 꼭짓점이 없을 수 있어서', '한 사슬을 바꾸면 다른 사슬이 달라질 수 있어서', '사슬 하나를 바꾸면 이웃한 두 꼭짓점의 색이 같아져서'], answer: '2', why: en ? 'The two chains can cross, so swapping one changes the other.' : '두 사슬은 서로 엇갈릴 수 있다. 하나를 바꾸면 다른 사슬의 모양이 달라진다.', mine: '1', ok: false }, from: ['[[kempe-chain]]'] }]
       const more = [{ kind: 'user', at, text: en ? 'Explain it on a screen' : '화면으로 설명해 줘' }, card, { kind: 'text', at, text: en ? 'Two pages. No new file was made.' : '두 장으로 나눴습니다. 새 파일은 만들지 않았습니다.' }, { kind: 'result', at, ok: true, seconds: 9 }]
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
@@ -1332,7 +1334,7 @@ try {
         await ended.waitFor({ timeout: 10_000 })
       })().catch(() => problems.push(`${name}: 셸이 끝난 화면이 나오지 않음`))
     }
-    if (name === 'agent-screen-card') { await page.locator('[data-ui="조립한 카드"]').last().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {}); await page.waitForTimeout(600) }
+    if (name === 'agent-screen-card' || name === 'agent-screen-quiz') { await page.locator('[data-ui="조립한 카드"]').last().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {}); await page.waitForTimeout(600) }
     if (name.startsWith('chat-older')) await page.locator('[data-ui="대화 줄들"]').first().evaluate((el) => { el.scrollTop = 0 }).catch(() => {})
     // 슬라이드의 글 도구는 글을 골라야 보인다 (명세 169). 2배로 찍을 때는 틀 안에서 누르는 자리가 어긋나, 자리 대신 글에 바로 누르기를 보낸다
     if (name === 'output-slide-edit') await page.locator('[data-ui="작업물 탭"] iframe[src*="slide-frame"]').filter({ visible: true }).contentFrame().frameLocator('iframe').locator('[data-rw-n]').first()

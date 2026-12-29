@@ -7,7 +7,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ScreenAnswerBody, ScreenCard, ScreenQuiz } from '@rw/core/contract/screenCard'
 import { agentChatsApi } from './api/agentChats'
 import type { Chat } from './api'
-import { AskBox } from './AgentAskParts'
 import { askScope } from './AgentAskFrame'
 import { errorOf } from './AgentChatParts'
 import { sendToChat } from './ChatChips'
@@ -45,7 +44,7 @@ export function ScreenQuizPart({ chat, card, at, quiz: given, from }: { chat: st
   const mine = <Tag plain>{t('내 답', 'My answer')}</Tag>
   return <div className="scr-quiz" data-ui="문제">
     <h4 className="scr-title"><MemoText text={q.q} /></h4>
-    {q.choices ? <div className="ac-q"><AskBox ui="문제 선택지 상자"><div className="kcard-opts ac-choices" role="group">
+    {q.choices ? <div className="ac-q"><div className="kcard-opts ac-choices" role="group" data-ui="문제 선택지 상자">
       {q.choices.map((x, i) => {
         const n = String(i + 1), on = q.mine === n
         const body = <><b className="mono">{n}</b><span className="ac-q-opt-text"><MemoText text={x} /></span></>
@@ -53,7 +52,7 @@ export function ScreenQuizPart({ chat, card, at, quiz: given, from }: { chat: st
           ? <div key={n} className={cx('ac-choice ac-q-opt scr-told', on && 'on')} data-ui="문제 선택지">{body}{on && mine}{q.answer === n && <Tag strong>{t('정답', 'Right answer')}</Tag>}</div>
           : <button key={n} type="button" className="ac-choice ac-q-opt" data-ui="문제 선택지" disabled={busy} onClick={() => void save({ mine: n })}>{body}</button>
       })}
-    </div></AskBox></div>
+    </div></div>
       : done ? <>
         <div className="scr-said">{mine}<MemoText text={q.mine ?? ''} /></div>
         <div className="scr-said"><Tag strong>{t('모범 답', 'Model answer')}</Tag><MemoText text={q.answer} /></div>
@@ -65,8 +64,8 @@ export function ScreenQuizPart({ chat, card, at, quiz: given, from }: { chat: st
       {from && <div className="scr-from-row"><span className="muted">{t('근거', 'Sources')}</span><RefChips list={from} rid={card.rid} /></div>}
       <span className="sp" />
       {!q.choices && <span className="scr-mark" role="group" aria-label={t('모범 답과 견주기', 'Compare with the model answer')}>
-        <Button data-ui="문제 맞음" aria-pressed={q.ok === true} disabled={busy} onClick={() => void save({ ok: true })}>{q.ok === true && Icon.check}{t('맞음', 'Right')}</Button>
-        <Button data-ui="문제 틀림" aria-pressed={q.ok === false} disabled={busy} onClick={() => void save({ ok: false })}>{q.ok === false && Icon.check}{t('틀림', 'Wrong')}</Button>
+        <Button data-ui="문제 맞음" aria-pressed={q.ok === true} disabled={busy} onClick={() => void save({ ok: true })}>{q.ok === true && <span className="ico" aria-hidden>{Icon.check}</span>}{t('맞음', 'Right')}</Button>
+        <Button data-ui="문제 틀림" aria-pressed={q.ok === false} disabled={busy} onClick={() => void save({ ok: false })}>{q.ok === false && <span className="ico" aria-hidden>{Icon.check}</span>}{t('틀림', 'Wrong')}</Button>
       </span>}
       <Button data-ui="문제를 대화에 첨부" data-tip={t('문제와 내 답을 입력란에 붙입니다. 보내지는 않습니다', 'Puts the question and your answer in the input box. Nothing is sent yet')}
         onClick={() => sendToChat(chat, { kind: 'selection', ref: `${t('문제', 'Question')} · ${card.title}`.slice(0, 400), label: q.q.replace(/\s+/g, ' ').slice(0, 40), text: quizText(q).slice(0, 4000) })}>{t('대화에 첨부', 'Attach to chat')}</Button>
