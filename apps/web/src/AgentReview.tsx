@@ -88,7 +88,7 @@ function useRun(chat: Chat, onError: (m: string) => void) {
  * 누르면 작은 메뉴: 검토자 체크(검토 칸과 같은 고르기, 하나는 늘 남음) · 「검토하기」 · 「지난 검토 n」(대화의 마지막 검토 카드로)
  */
 export function ReviewButton({ chat, onError }: { chat: Chat; onError(m: string): void }) {
-  const avail = useReviewers(chat.agent)
+  const avail = useReviewers(agentOf(chat.agent))
   const { pick, toggle } = usePick(avail)
   const { going, run } = useRun(chat, onError)
   const box = useRef<HTMLSpanElement>(null)
@@ -108,7 +108,7 @@ export function ReviewButton({ chat, onError }: { chat: Chat; onError(m: string)
 /** 사이드바의 「검토」 칸 (11/23 안 B): 검토자 고르기 · 「검토하기」와 지난 검토(최근 것 먼저). 카드 자체는 대화 줄에 그대로 있다 */
 export function ReviewPane({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const reviews = chat.items.filter((i): i is Review => i.kind === 'review').reverse()
-  const avail = useReviewers(chat.agent)
+  const avail = useReviewers(agentOf(chat.agent))
   const { pick, toggle } = usePick(avail)
   const { going, run } = useRun(chat, onError)
   const pending = pendingOf(chat)

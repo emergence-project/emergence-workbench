@@ -30,6 +30,9 @@ describe('대화끼리 주고받은 말', () => {
     const line = { kind: 'talk', at, id: 't-1', to, what: 'review', text: '' } as const
     expect(text(view({ ...line, reviews: [{ by: 'codex', fix: 1, look: 1 }, { by: 'x-Antigravity', fix: 1, look: 0 }] }))).toBe('검토하위 대화 「전수 확인」 — Codex · Antigravity고칠 것 2 · 볼 것 1열기 ›')
     expect(text(view({ ...line, reviews: [{ by: 'codex', fix: 0, look: 0 }] }))).toContain('고칠 것 없음')
+    const odd = text(view({ ...line, reviews: [{ by: 'codex', fix: 0, look: 0, odd: true }] }))
+    expect(odd).toContain('세지 못함 1')
+    expect(odd).not.toContain('고칠 것 없음')
     const failed = text(view({ ...line, reviews: [{ by: 'codex', fix: 0, look: 0, failed: true }] }))
     expect(failed).toContain('검토 못 함 1')
     expect(failed).not.toContain('고칠 것 없음')

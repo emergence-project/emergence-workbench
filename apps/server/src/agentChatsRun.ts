@@ -89,18 +89,18 @@ export abstract class AgentChatsRun extends AgentChatsFolders {
    */
   review(id: string, auto = false, by: readonly Reviewer[] = ['codex']): Chat {
     const c = this.must(id), cwd = this.cwdOf(c)
-    const { ask, shut } = reviewersFor(by, c.agent, this.deps, inGitBox(cwd))
+    const { ask, shut } = reviewersFor(by, c.agent ?? 'claude-code', this.deps, inGitBox(cwd))
     const free = ask.filter((a) => !c.items.some((it) => it.kind === 'review' && it.by === a.by && it.text === undefined && !it.error))
     if (!free.length) throw new WorkbenchError(409, t('이미 검토하는 중입니다', 'A review is already running'))
     // 카드를 붙이기 전에 글을 만든다: 모두 같은 데까지 본다
-    const jobs = free.map((a) => ({ ...a, ...reviewPrompt(c, { files: !textOnly(a.by) }) }))
+    const jobs = free.map((a) => ({ ...a, ...reviewPrompt(c, { files: !textOnly(a.by), by: a.by }) }))
     if (!auto) for (const a of shut) this.push(c, { kind: 'review', at: now(), by: a, edits: jobs[0]!.edits, error: shutWhy([a]) })
     const reviews = jobs.map((a) => {
       const it: Extract<ChatItem, { kind: 'review' }> = { kind: 'review', at: now(), by: a.by, edits: a.edits, ...(auto && { auto }) }
       this.push(c, it)
       return { it, done: fillReview(a.ask, a.prompt, cwd, it, this.reviewMs, () => this.touch(c)) }
     })
-    void Promise.all(reviews.map((r) => r.done)).then(() => this.reviewsDone(c, reviews.map((r) => r.it)))
+    void Promise.all(reviews.map((r) => r.done)).then(() => this.reviewsDone(c, reviews.map((r) => r.it))).catch((e: unknown) => console.error('review line', e))
     return wireOf(c)
   }
 

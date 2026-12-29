@@ -177,6 +177,12 @@ describe('어느 에이전트의 대화에서나 검토 (명세 168)', () => {
     expect(reviewPrompt({ title: 'T', items, agent: 'claude-code' }).edits).toBe(1)
   })
 
+  it('지난 검토는 검토자마다 센다: Codex가 본 뒤 처음 맡은 Claude도 고친 곳을 받는다', () => {
+    const items: ChatItem[] = [{ kind: 'user', at: '', text: '요청' }, { kind: 'edit', at: '', file: 'n.md', parts: [{ old: 'a', new: 'b' }], added: 1, removed: 1 }, { kind: 'review', at: '', by: 'codex', edits: 1, text: '고칠 것 없음' }]
+    expect(reviewPrompt({ title: 'T', items, agent: 'gemini' }, { by: 'claude-code' }).edits).toBe(1)
+    expect(reviewPrompt({ title: 'T', items, agent: 'gemini' }, { by: 'codex' }).edits).toBe(0)
+  })
+
   it('C3 격리에 든 폴더: Gemini와 더한 에이전트는 띄우지 않고 까닭을 남긴다. Codex와 Claude는 검토한다', async () => {
     const seen: string[] = []
     const o = await open('claude-code', { others: { gemini: says('x', seen) }, otherFor: () => says('x', seen) })

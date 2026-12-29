@@ -6,8 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Attach, Chat, ChatAsked, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
 import { APP_RID, CENTRAL_RID, CHAT_IMAGES_MAX, DEBATE_RID } from '@rw/core/contract/agentChats'
-import { alwaysAskBrief, LIBRARY_RID } from '@rw/core'
-import { reviewerName } from './agentReviewers.js'
+import { alwaysAskBrief, LIBRARY_RID, roomName } from '@rw/core'
 import { APP_CHECKS, APP_MERGE, APP_SUBMIT, APP_SYNC, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
 import { researchLines } from './researchBrief.js'
@@ -406,9 +405,9 @@ export function sidePrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' |
  * 검토자에게 줄 글 (11/9 "Claude가 쓰고 Codex가 검토", 시안 3절): 사용자의 첫 요청과 마지막 요청, 지난 검토 뒤 고친 곳, 에이전트의 마지막 답.
  * 대화 전체는 넘기지 않는다. 검토하는 쪽은 읽기 전용이고, 필요하면 파일을 직접 읽는다 (files가 false면 도구가 없어 이 글만 본다). 답은 한 줄에 하나: "고칠 것: … (위치)" · "볼 것: …" 또는 "고칠 것 없음"
  */
-export function reviewPrompt(c: Pick<Chat, 'title' | 'items' | 'agent'>, { files = true }: { files?: boolean } = {}): { prompt: string; edits: number } {
-  // 답이 온 검토까지만 센다: 오류로 끝난 검토는 고친 곳을 보지 못했다 (명세 168)
-  const last = c.items.map((it) => it.kind === 'review' && it.text !== undefined).lastIndexOf(true), worker = reviewerName(c.agent)
+export function reviewPrompt(c: Pick<Chat, 'title' | 'items' | 'agent'>, { files = true, by }: { files?: boolean; by?: string } = {}): { prompt: string; edits: number } {
+  // 그 검토자의 답이 온 검토까지만 센다: 다른 검토자가 본 곳이나 오류로 끝난 검토의 고친 곳을 이 검토자는 보지 못했다 (명세 168)
+  const last = c.items.map((it) => it.kind === 'review' && it.text !== undefined && (!by || it.by === by)).lastIndexOf(true), worker = roomName(c.agent ?? 'claude-code')
   const users = c.items.filter((it): it is Extract<ChatItem, { kind: 'user' }> => it.kind === 'user' && !it.nudge) // 앱의 보고 부탁은 요청이 아니다
   const since = c.items.slice(last + 1).filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit')
   const edits = since.length ? since : last >= 0 ? [] : c.items.filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit')

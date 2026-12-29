@@ -51,12 +51,14 @@ export function TalkNote({ it }: { it: TalkLine }) {
 function ReviewNote({ it }: { it: TalkLine }) {
   const rs = it.reviews ?? [], fix = rs.reduce((n, r) => n + r.fix, 0), look = rs.reduce((n, r) => n + r.look, 0), failed = rs.filter((r) => r.failed).length
   const found = [fix && t(`고칠 것 ${fix}`, `${fix} to fix`), look && t(`볼 것 ${look}`, `${look} to check`)].filter(Boolean).join(' · ')
-  const none = failed < rs.length && !found && t('고칠 것 없음', 'Nothing to fix')
+  const odd = rs.filter((r) => r.odd).length
+  const none = failed + odd < rs.length && !found && t('고칠 것 없음', 'Nothing to fix')
   return (
     <li className="ac-note debate-line" data-ui="하위 대화의 검토 줄" title={new Date(it.at).toLocaleString()}>
       <span className="debate-tag">{t('검토', 'Review')}</span>
       <span className="debate-q" title={it.to.title}>{t(`하위 대화 「${it.to.title}」`, `Conversation "${it.to.title}"`)}<span className="muted"> — {rs.map((r) => agentName(agentOf(r.by))).join(' · ')}</span></span>
       {(found || none) && <Tag>{found || none}</Tag>}
+      {!!odd && <Tag>{t(`세지 못함 ${odd}`, `${odd} not counted`)}</Tag>}
       {!!failed && <Tag caution>{t(`검토 못 함 ${failed}`, `${failed} failed`)}</Tag>}
       <TextButton sm data-ui="검토한 대화 열기" href={href({ page: 'agent', id: it.to.id })}>{t('열기 ›', 'Open ›')}</TextButton>
     </li>

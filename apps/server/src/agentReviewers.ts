@@ -17,7 +17,7 @@ export const ANSWER_MS = 6 * 60_000
 export type Ask = (prompt: string, cwd: string, signal?: AbortSignal) => Promise<string>
 type ReviewItem = Extract<ChatItem, { kind: 'review' }>
 /** 대화의 agent는 형식이 글이라 글로 받는다 */
-export const reviewerName = (a: string): string => roomName(a as Reviewer)
+export const reviewerName = (a: string): string => roomName(a)
 
 /**
  * 한 번 묻고 답 글만 받는다: ACP 실행기(Codex · Gemini)를 읽기만으로 돌린다.

@@ -23,10 +23,10 @@ export type TalkFrom = z.infer<typeof TalkFrom>
 export const HELP_RESULTS = ['read', 'held', 'taken', 'done', 'declined', 'archived'] as const
 export type HelpResult = (typeof HELP_RESULTS)[number]
 /**
- * 주 대화가 연 하위 대화의 검토가 끝남 (what: review, 명세 168). 검토자마다 「고칠 것」과 「볼 것」의 수, failed = 검토하지 못함.
+ * 주 대화가 연 하위 대화의 검토가 끝남 (what: review, 명세 168). 검토자마다 「고칠 것」과 「볼 것」의 수, failed = 검토하지 못함, odd = 정한 꼴의 글이 아니라 세지 못함.
  * 이때 to = 검토받은 하위 대화, text = 빈 글. 검토 글은 그 대화의 카드에 있다
  */
-export const ReviewCount = z.object({ by: z.string(), fix: z.number().int(), look: z.number().int(), failed: z.literal(true).optional() }).strict()
+export const ReviewCount = z.object({ by: z.string(), fix: z.number().int(), look: z.number().int(), failed: z.literal(true).optional(), odd: z.literal(true).optional() }).strict()
 export type ReviewCount = z.infer<typeof ReviewCount>
 export const TalkLine = z.object({
   kind: z.literal('talk'), at: z.string(), id: z.string(), to: z.object({ id: z.string(), title: z.string() }).strict(),

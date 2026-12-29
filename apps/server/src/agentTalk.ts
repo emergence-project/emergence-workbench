@@ -8,7 +8,7 @@
  * 셈은 talkLedger.ts. 권한 판정(agentPolicy.ts)과 차례를 돌리는 곳(agentChatsRun.ts)은 고치지 않는다
  */
 import path from 'node:path'
-import { reviewCounts } from '@rw/core'
+import { reviewCounts, reviewSaid } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type Chat, type ChatItem, type ChatMessageBody } from '@rw/core/contract/agentChats'
 import { TALK_TURNS, TALK_WAIT_MIN, type HelpResult, type KidOpenBody, type KidOpened, type ReviewCount, type TalkBlocked, type TalkBody, type TalkFrom, type Talked, type TalkLine, type TurnsAnswerBody, type TurnsCard } from '@rw/core/contract/agentTalk'
 import { LIVE, promptOf, type Stored } from './agentChats.js'
@@ -197,7 +197,7 @@ export abstract class TalkChats extends AskedChats {
     const main = c.openedBy?.kind === 'chat' ? this.chats.get(c.openedBy.id) : undefined
     if (this.closing || !main?.main || main.rid !== c.rid || this.gone(main) || !this.chats.has(c.id)) return
     const counts = reviews.map((r): ReviewCount => (r.text === undefined ? { by: r.by, fix: 0, look: 0, failed: true } : { by: r.by, ...reviewCounts(r.text) }))
-    const l = this.ledgerOf(), say = (r: ReviewCount) => `${reviewerName(r.by)}: ${r.failed ? 'failed' : `${r.fix} to fix, ${r.look} to double-check`}`
+    const l = this.ledgerOf(), say = (r: ReviewCount) => `${reviewerName(r.by)}: ${reviewSaid(r)}`
     l.post({ to: main.id, from: c.id, title: c.title, what: 'review', text: `${counts.map(say).join('; ')}.`, root: l.root(main.id) })
     l.save()
     this.talkLine(main, c, 'review', '', { id: `t-${main.items.length}`, reviews: counts })
