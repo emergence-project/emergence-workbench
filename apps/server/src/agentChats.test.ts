@@ -236,7 +236,7 @@ describe('허락 규칙', () => {
     const o = { rid: 'proj', title: 'P', scope: topic, write: 'notes' as const, others: [] }
     expect(briefFor(o)).toContain(NO_LOCAL_BRIEF)
     expect(briefFor({ ...o, write: 'read' })).toContain(NO_LOCAL_BRIEF)
-    expect(briefFor({ ...o, agent: 'codex' })).not.toContain('OS sandbox')
+    expect(briefFor({ ...o, agent: 'codex' })).not.toContain(NO_LOCAL_BRIEF)
     expect(briefFor({ ...o, rid: '_central' })).not.toContain('OS sandbox')
     vi.stubEnv('RW_AGENT_SANDBOX', '0')
     try { expect(briefFor(o)).not.toContain('OS sandbox') } finally { vi.unstubAllEnvs() }

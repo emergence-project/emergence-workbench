@@ -15,11 +15,11 @@ export const FILE_WRITES_BRIEF = 'Edit code and data with Write and Edit.'
  * .agents/notes/2026-12-25-spec-136-project-writes.md). 첫 설치부터 되게 미리 알린다. 인증서 확인은 끄지 않는다.
  * 환경 변수로 늘 켜지 않는다: pip 24.1까지는 그 값을 보면 어떤 명령도 시작하지 못한다. 파이썬을 쓰는 프로젝트에만 준다 (Lake 문단처럼)
  */
-export const PIP_CERT_BRIEF = 'pip 24.2+ cannot check certificates in this sandbox: add --use-deprecated=legacy-certs, or use uv. Never turn the check off.'
+export const PIP_CERT_BRIEF = 'pip 24.2+ fails its certificate check here: add --use-deprecated=legacy-certs or use uv. Never turn the check off.'
 
 /** 허락 카드의 「n개 삭제」 버튼은 지울 것을 다 읽은 명령에만 뜬다. 셸이 앞 차례의 cd를 기억하므로 앱은 상대 경로가 어디인지 모른다 (할 일 99).
  * 격리가 걸린 대화는 셸을 묻지 않으므로 받지 않는다 (5,000자를 넘지 않게) */
-export const DELETE_PATHS_BRIEF = 'Delete with absolute paths, or start the line with cd /absolute/path &&, so the card can list what goes.'
+export const DELETE_PATHS_BRIEF = 'Delete with absolute paths, or start the line with cd /absolute/path &&, so the card lists what goes.'
 
 /** 이 컴퓨터가 격리를 띄우지 못할 때의 줄 (중앙 · 토론 · 앱 개발은 agentPrompts.ts SANDBOX_BRIEF) */
 export const NO_LOCAL_BRIEF = 'Shell commands cannot reach this computer (localhost, any port), even if allowed. Read app data with the workbench MCP tools.'
@@ -48,7 +48,7 @@ export function researchLines(o: Brief, p: SharedParts): BriefLine[] {
   // 고른 프로젝트만 고치고, 그 밖의 프로젝트 · 개념노트 · 앱 버그는 중앙 대화에 넘긴다 (11/19 사용자 결정)
   // 주제나 노트로 좁힌 대화: 노트는 그 범위만, 코드와 자료는 이 프로젝트 저장소 어디나 (12/26 사용자). 판정은 전부터 그랬고(agentResearchWrite.ts는 범위를 보지 않는다) 이 줄이 막고 있었다
   const narrow = (o.scope.kind === 'topic' || o.scope.kind === 'note') && o.write !== 'read'
-  const outside = `${narrow ? 'Edit notes only there; code and data may be changed anywhere in this repository. Other projects and concept notes are read-only' : `Everything outside it is read-only${o.rid === LIBRARY_RID ? '' : ', concept notes too'}`}: read there only when the work needs it.${o.asked ? '' : ` For a change there, or a bug in the app, call ${p.helpTool} once and go on with your work. If it is refused, tell the user.`}`
+  const outside = `${narrow ? 'Edit notes only there, code and data anywhere in this repository. Other projects and concept notes are read-only' : `Everything outside it is read-only${o.rid === LIBRARY_RID ? '' : ', concept notes too'}`}: read there only when needed.${o.asked ? '' : ` For a change there, or a bug in the app, call ${p.helpTool} once and go on. If it is refused, tell the user.`}`
   return [
     ...L('scope', `You are working inside Emergence Workbench on the project "${o.title}" (project id ${o.rid}). The current folder is its repository.`,
       `Scope: ${p.scope}. ${o.scope.kind === 'all' ? 'Read any project when the work needs it. Changing another project or a concept note asks the user each time; change only what the work needs there.' : outside}`,
@@ -71,14 +71,14 @@ export function researchLines(o: Brief, p: SharedParts): BriefLine[] {
       ...(!o.asked || o.asked === 'run-check' ? ['Start a calculation over about 20 minutes in its own session (perl -MPOSIX -e \'POSIX::setsid(); exec @ARGV\' <command> > <log> 2>&1 &), note its process id, call wake_later and end your turn.'] : []),
       ...(o.asked ? [] : ['In every turn that starts with a new message, call work_note once: the work, skip or unchanged.'])),
     ...p.parent,
-    ...L('answer', ...[[...(o.asked ? [] : ['Other conversations of this project: chat_list, chat_message. Do not rewrite another conversation\'s task.']), ...(p.claude ? ['Collect the claims of your subagents yourself before you report them.'] : [])].join(' ')].filter(Boolean),
+    ...L('answer', ...[[...(o.asked ? [] : ['Other conversations of this project: chat_list, chat_message. Do not rewrite their tasks.']), ...(p.claude ? ['Check the claims of your subagents before you report them.'] : [])].join(' ')].filter(Boolean),
       // Claude 대화는 도구 안내(MCP)에서 언제 보고하는지와 어디서 시작하는지(project_status)를 이미 받는다. 다른 에이전트는 그 안내를 받는지 확인하지 않아 여기에 둔다
       ...(p.proposals && !p.claude && !o.asked ? ['If the app gets in your way, send a feedback_report if it meets the criteria in that tool, and go on.'] : []),
       ...(p.proposals && o.parent && !o.asked ? ['Send a 불편했던 점 of your report section too, unless feedback_report_results shows it.'] : [])),
     ...p.busy,
     // 화면을 글로 안내하지 말고 링크로 (12/14 피드백 14:44): 등록 창은 칸을 채운 채 열린다. 누르는 것은 사용자
     // 라이브러리는 프로젝트가 아니라서 #/r/_library/… 화면이 없다 (12/28 피드백): 라이브러리의 주소만 알린다
-    ...L('answer', `Link to app screens in Markdown, e.g. ${o.rid === LIBRARY_RID ? 'a concept note: #/library/t/<concept id>, the review of its edits: #/review?key=concept:<concept id> (URL-encode the id)' : `[기록](#/r/${o.rid}/records), [작업 목록](#/r/${o.rid}/tasks), one task: #/r/${o.rid}/k/<task id>, a concept note: #/r/${o.rid}/c/<concept id>`}. [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens a filled-in form (URL-encoded values; the user presses the button).`,
+    ...L('answer', `Link to app screens in Markdown, e.g. ${o.rid === LIBRARY_RID ? 'a concept note: #/library/t/<concept id>, the review of its edits: #/review?key=concept:<concept id> (URL-encode the id)' : `[기록](#/r/${o.rid}/records), [작업 목록](#/r/${o.rid}/tasks), one task: #/r/${o.rid}/k/<task id>, a concept note: #/r/${o.rid}/c/<concept id>`}. [새 프로젝트 등록](#/register?title=…&parent=…&goal=…) opens a filled-in form (URL-encode the values; the user submits).`,
       `${p.writeIn}. Write math as $…$ inline and $$…$$ on its own lines.`),
   ]
 }

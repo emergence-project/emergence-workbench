@@ -61,6 +61,15 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
     expect([...own].length).toBeLessThanOrEqual(5000)
   })
 
+  it.each(['claude-code', 'codex', 'gemini'])('C2 범위를 주제로 좁힌 대화와 맥의 파이썬 프로젝트도 5,000자를 넘지 않는다: %s', (agent) => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    Object.defineProperty(process, 'platform', { value: 'darwin' })
+    onTestFinished(() => { Object.defineProperty(process, 'platform', platform) })
+    const guide = agentGuide({ kind: 'project', configDir })
+    for (const boxed of [true, false]) for (const scope of [{ kind: 'project' as const }, { kind: 'topic' as const, target: 'x' }])
+      expect([...briefFor({ rid: 'pqzid', title: '', scope, write: 'notes', others: [], guide, agent, boxed, python: true }).replaceAll('pqzid', '')].length, `${boxed} ${scope.kind}`).toBeLessThanOrEqual(5000)
+  })
+
   it.each(IDS)('격리된 대화에는 다른 프로젝트 · 앱 코드를 경로 목록 없이 한 문장으로만 알린다: %s', (id) => {
     const folders = () => ({ read: [], write: [], files: [], more: ['/other'] })
     const own = received('project', { configDir, boxed: true, appBoxed: false, devReport: false, folders, project: { id: id === LIBRARY_RID ? id : 'pqzid', title: 'QZTITLE', repo } }).system.replaceAll('QZTITLE', '').replaceAll('pqzid', '')

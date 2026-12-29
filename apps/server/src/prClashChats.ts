@@ -21,6 +21,7 @@ export abstract class PrClashChats extends SharedChats {
     const sig = `conflict:${checks.map((x) => x.link ?? x.name).join('|')}`
     if (sig === c.ciSeen || this.clashKnown(c)) return
     c.ciSeen = sig
+    this.clashMark(c)
     this.send(c.id, { text: t('PR이 main과 부딪혀 합치지 못했습니다. `app_sync`로 main을 병합해 충돌을 풀고 커밋한 뒤, 확인하고 다시 올려 주세요.', 'The PR conflicts with main, so it was not merged. Call `app_sync` to merge main, resolve and commit the conflicts, check and submit again.'), app: true })
   }
 
@@ -35,8 +36,12 @@ export abstract class PrClashChats extends SharedChats {
     const n = c.clashTold?.pr === pr ? c.clashTold?.n ?? 0 : 0
     if (!pr || !c.worktree || !c.branch || n >= CLASH_MAX || this.clashKnown(c) || !free()) return
     if (!(await w.conflicted?.(c.worktree, c.branch)) || !free()) return
-    c.clashTold = { pr, n: n + 1, ...(since && { since }) }
+    this.clashMark(c)
     this.send(c.id, { text: t(`main이 바뀌어 PR #${pr}이 main과 부딪힙니다. \`app_sync\`로 main을 병합해 충돌을 풀고 커밋한 뒤, 확인하고 다시 올려 주세요.`, `Main has changed and PR #${pr} now conflicts with it. Call \`app_sync\` to merge main, resolve and commit the conflicts, check and submit again.`), app: true })
+  }
+  /** 두 알림이 함께 쓰는 표시: 같은 올림에 두 번 보내지 않는다 */
+  private clashMark(c: Stored): void {
+    if (c.pr) c.clashTold = { pr: c.pr.number, n: (c.clashTold?.pr === c.pr.number ? c.clashTold.n : 0) + 1, ...(c.ciSince && { since: c.ciSince }) }
   }
   /** 지금 올린 것이 부딪힌다고 이미 알렸는가 */
   private clashKnown = (c: Stored): boolean => !!c.clashTold && c.clashTold.pr === c.pr?.number && c.clashTold.since === c.ciSince
