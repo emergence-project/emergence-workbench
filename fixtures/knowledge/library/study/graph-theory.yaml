@@ -1,8 +1,10 @@
 title: Graph Theory
 kind: 강의
+subject: Graph Theory
 chapters:
   - title: Graphs and planar embeddings
     state: 끝
+    days: [2026-12-17, 2026-12-18]
     goals:
       - 평면 그래프와 그 임베딩을 정의한다
     read:
@@ -16,8 +18,10 @@ chapters:
         done: true
   - title: Euler's formula
     state: 끝
+    days: [2026-12-23, 2026-12-25]
   - title: Kempe chains and the five color theorem
     state: 읽는 중
+    days: [2026-12-26, 2026-12-28]
     goals:
       - Kempe 사슬로 다섯 색 정리를 증명한다
       - 네 색에서 같은 논증이 왜 막히는지 말한다

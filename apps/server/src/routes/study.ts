@@ -7,7 +7,11 @@ import type { RouteContext } from './context.js'
 /** 공부(책 · 강의, 라이브러리 study/<id>.yaml). 옛 Obsidian Study 읽기(/api/study, /api/study/note)와 겹치지 않게 /api/library/study */
 export function registerStudy(app: FastifyInstance, ctx: RouteContext): void {
   const lib = () => ctx.registry.libraryPath
-  app.get('/api/library/study', replies(C.StudyBooks), async (): Promise<C.StudyBooks> => listStudy(lib()))
+  app.get('/api/library/study', replies(C.StudyBooks), async (): Promise<C.StudyBooks> => {
+    const ix = ctx.conceptIndex()
+    await ix?.ready()
+    return listStudy(lib(), (ids) => ix?.rows(ids) ?? [])
+  })
   app.post('/api/library/study', replies(C.StudyCreated), async (req): Promise<C.StudyCreated> => createStudy(lib(), parseBody(C.NewStudyBookBody, req.body)))
   app.get<{ Params: { id: string } }>('/api/library/study/:id', replies(C.StudyBook), async (req): Promise<C.StudyBook> => {
     const ix = ctx.conceptIndex()
