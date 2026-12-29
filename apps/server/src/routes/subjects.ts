@@ -19,8 +19,8 @@ export function registerSubjects(app: FastifyInstance, ctx: RouteContext): void 
     const ix = ctx.conceptIndex()
     await ix?.ready()
     const counts = ix?.subjects({ showEmpty: true }) ?? []
-    const figures = ctx.libraryReads.figures().figures
-    const papers = ctx.libraryReads.papers().papers
+    const figures = (await ctx.libraryReads.figures()).figures
+    const papers = (await ctx.libraryReads.papers()).papers
     const items = tree.items.map((s) => ({ ...s, notes: counts.find((c) => c.subject === s.id)?.count ?? 0,
       figures: figures.filter((f) => matchesSubject(f.subjects, s.id)).length,
       papers: papers.filter((p) => matchesSubject(p.subjects, s.id)).length }))

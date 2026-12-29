@@ -124,6 +124,7 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     await inner('POST', '/api/app/restart', { force: true })
   })
   const updateLog = errorLog('지금 업데이트')
+  const serverLog = errorLog('서버로 정한 것 올리기')
   const runUpdate = () => void updateNow().then(() => updateLog.ok(), (e) => updateLog.fail(e))
 
   /** 다른 기기에 「지금 업데이트」: 서버에 걸어 두고 그 컴퓨터가 다음에 알릴 때(켜져 있으면 1분 안) 한 번 받는다. 서버 컴퓨터가 대상이면 서버가 바로 한다 */
@@ -158,7 +159,8 @@ export function registerDevices(app: FastifyInstance, ctx: RouteContext, deps: D
     const me = thisDevice(machineName(), undefined)
     writeServerConfig(opts.backup.dir, { machine: me.name, ...(me.label && { label: me.label }), url: st.url })
     hub.beat({ ...deviceForBackup(ctx) })
-    void deps.runBackup?.().catch(() => {})
+    // 올리지 못하면 다른 컴퓨터가 이 서버를 모른다. 맞추기 안의 실패는 routes/backup.ts가, 시작하지 못한 것은 여기서 앱 이력에 적는다
+    void deps.runBackup?.().then(() => serverLog.ok(), (e: unknown) => serverLog.fail(e))
     return view()
   })
 

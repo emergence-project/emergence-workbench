@@ -26,14 +26,14 @@ export function registerFigures(app: FastifyInstance, ctx: RouteContext): void {
   const { registry } = ctx
   /** 공용(shared-library/figures)과 프로젝트 전용(workbench/figures) 그림, 그림마다 쓰는 노트 */
   app.get<{ Querystring: { subjectPrefix?: string } }>('/api/figures', replies(C.FigureList), async (req): Promise<C.FigureList> => {
-    const list = ctx.libraryReads.figures()
+    const list = await ctx.libraryReads.figures()
     return req.query.subjectPrefix === undefined ? list : { ...list, figures: list.figures.filter((x) => matchesSubject(x.subjects, req.query.subjectPrefix!)) }
   })
   /** 그림 첫 화면: 최근 더한 그림(?recent=개수) · 점검(그림으로 못 바꾼 tikz) · 통계(원본 종류 · 쓰는 노트 없음) · 저장 위치 수 */
   app.get<{ Querystring: { recent?: string; subjectPrefix?: string } }>('/api/figures/brief', replies(C.FigureBrief), async (req): Promise<C.FigureBrief> => {
     const recent = Math.min(Number(req.query.recent) || 8, 50)
     if (req.query.subjectPrefix === undefined) return ctx.libraryReads.figuresBrief(recent)
-    const list = ctx.libraryReads.figures()
+    const list = await ctx.libraryReads.figures()
     return figureBrief({ ...list, figures: list.figures.filter((x) => matchesSubject(x.subjects, req.query.subjectPrefix!)) }, recent)
   })
   /** 그림 하나. tikz는 SVG로 바꿔서 (맥의 TeX가 있어야), ?source=1이면 원본 글 */

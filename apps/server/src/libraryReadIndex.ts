@@ -47,6 +47,16 @@ export class LibraryReadIndex {
     invalidateProject(this.registry, rid)
   }
 
+  /**
+   * 목록을 만들기 전에 색인을 나누어 갱신한다: conceptsStamp의 refresh()는 동기라, 첫 색인을 거기서 만들면 서버 전체가 그동안 멈춘다
+   * (개념노트 3,000개에서 1초 남짓). 여기서 끝내 두면 refresh()는 할 일이 없다
+   */
+  private async indexed(): Promise<void> {
+    const ix = this.index()
+    await ix?.ready()
+    if (this.index() !== ix) return this.indexed()
+  }
+
   /** 개념노트가 바뀌었는가: 노트는 볼트 어디에나 있으므로(명세 86 PR 2) 폴더 하나를 재지 않고 개념 색인의 수정 번호를 쓴다 */
   private conceptsStamp(): string {
     const ix = this.index()
@@ -98,15 +108,16 @@ export class LibraryReadIndex {
       () => buildKnowledge({ library: r.libraryPath, study: r.studyPath, reviews: r.reviewsPath, notes: lib.notes, usedBy: lib.usedBy, markdown: this.detailSnapshot?.markdown }))
   }
 
-  figures() {
+  async figures(): Promise<ReturnType<typeof listFigures>> {
+    await this.indexed()
     const r = this.registry
     return this.figuresCache.get(() => `${r.libraryPath}:${registryStamp(r)}:${this.conceptsStamp()}:${treeStamp([
       ...(r.libraryPath ? [path.join(r.libraryPath, 'subjects.yaml'), path.join(r.libraryPath, 'figures')] : []), path.join(r.configDir, 'figure-cache'),
     ])}`, () => listFigures(r))
   }
 
-  figuresBrief(recent: number) {
-    const list = this.figures()
+  async figuresBrief(recent: number): Promise<FigureBrief> {
+    const list = await this.figures()
     let briefs = this.figureBriefs.get(list)
     if (!briefs) { briefs = new Map(); this.figureBriefs.set(list, briefs) }
     if (briefs.size >= 32) briefs.clear()
@@ -114,7 +125,8 @@ export class LibraryReadIndex {
     return briefs.get(recent)!
   }
 
-  papers() {
+  async papers(): Promise<ReturnType<typeof listPapers>> {
+    await this.indexed()
     const r = this.registry
     // conceptsStamp: 태그 열(그 논문을 출처로 적은 개념노트, papers.ts conceptTags)
     return this.papersCache.get(() => `${r.libraryPath}:${registryStamp(r, projectRefsStamp)}:${this.conceptsStamp()}:${treeStamp([
@@ -124,8 +136,8 @@ export class LibraryReadIndex {
     ])}:${JSON.stringify(r.pdfFolders)}`, () => listPapers(r))
   }
 
-  papersBrief(recent: number) {
-    const list = this.papers()
+  async papersBrief(recent: number): Promise<PaperBrief> {
+    const list = await this.papers()
     let briefs = this.paperBriefs.get(list)
     if (!briefs) { briefs = new Map(); this.paperBriefs.set(list, briefs) }
     if (briefs.size >= 32) briefs.clear()
