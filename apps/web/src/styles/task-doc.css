@@ -24,6 +24,11 @@
 .td-sec h3 { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-strong); }
 .td-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .td-next { margin: 0; }
+/* 접은 계획과 「읽을 글」 (명세 156): 제목이 길면 그 줄 안에서 줄을 바꾼다 */
+.td-plan > summary { width: fit-content; }
+.td-plan > .ob-md { margin-top: var(--sp-2); }
+.td-read { display: flex; flex-direction: column; gap: var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.td-read-title { min-width: 0; text-align: left; overflow-wrap: anywhere; }
 .td-line > .td-grow { flex: 1 1 24em; }
 /* 노트에 반영 (ClaimToNote.tsx, 명세 109): 카드의 사실 줄 아래에 서는 묻는 줄 · 단추 · 창. 노트와 절 이름은 길어 고르기 칸을 넓힌다 */
 .td-put, .td-put .kcard-body { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }

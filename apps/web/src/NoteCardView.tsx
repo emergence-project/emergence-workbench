@@ -5,7 +5,7 @@ import { DocCard, readTextHead } from './DocCard'
 import { statusLabel } from './format'
 import { ReviewIcon, reviewLabel } from './noteInfoParts'
 import { Tag } from './parts/Tag'
-import { LOOSE_NOTES_LABEL, noteKindLabel } from './noteKinds'
+import { noTopicLabel, noteKindLabel } from './noteKinds'
 import { qk } from './queries'
 import { t } from './i18n'
 
@@ -29,7 +29,7 @@ export function NoteCardView({ rid, row, topicTitle, onOpen, onStar }: {
   const topics = row.topics.flatMap((id) => { const name = topicTitle(id); return name ? [name] : [] })
   const resume = row.status === 'blocked' || row.status === 'stopped' ? row.resume : undefined
   const tip = [
-    `${t('주제', 'Topics')}: ${topics.length ? topics.join(', ') : LOOSE_NOTES_LABEL}`,
+    `${t('주제', 'Topics')}: ${topics.length ? topics.join(', ') : noTopicLabel(row)}`,
     resume && `${t('다시 열 조건', 'Reopen when')}: ${resume}`,
     row.description,
   ].filter(Boolean).join('\n')

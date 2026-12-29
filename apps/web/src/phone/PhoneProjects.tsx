@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
-import type { BlockStatus } from '@rw/core'
+import { isTaskNote, type BlockStatus } from '@rw/core'
 import { api, commentsApi, notesApi, type NoteRow, type RecordFile, type ResearchListItem } from '../api'
 import { Card, CardTitle } from '../parts/Card'
 import { CardDescription } from '../parts/cardParts'
@@ -131,7 +131,7 @@ function useTopics(rid: string) {
 function Topics({ rid }: { rid: string }) {
   const topics = useTopics(rid)
   const notes = useNotes(rid).data ?? []
-  const loose = notes.filter((n) => !n.topics.length)
+  const loose = notes.filter((n) => !n.topics.length && !isTaskNote(n))
   const row = (id: string, title: string, sub: string | undefined, ns: NoteRow[], done?: boolean) => (
     <OpenCard key={id} ui="폰 주제" onOpen={() => go({ page: 'projects', project: rid, tid: id })} top={<CardTitle>{title}</CardTitle>} desc={sub}
       bottom={<><span>{t(`노트 ${ns.length}`, plural(ns.length, 'note'))}</span>{done && <span>{t('끝냄', 'Done')}</span>}<StatusCounts notes={ns} /></>} />
@@ -147,7 +147,7 @@ function Topics({ rid }: { rid: string }) {
 function TopicNotes({ project: p, tid }: { project: ResearchListItem; tid: string }) {
   const topic = useTopics(p.id).data?.find((x) => x.id === tid)
   const query = useNotes(p.id)
-  const notes = (query.data ?? []).filter((n) => tid === NO_TOPIC ? !n.topics.length : n.topics.includes(tid))
+  const notes = (query.data ?? []).filter((n) => tid === NO_TOPIC ? !n.topics.length && !isTaskNote(n) : n.topics.includes(tid))
   return <>
     {topic?.description && <CardDescription text={topic.description} lines={3} className="ph-desc" />}
     <div className="ph-list">

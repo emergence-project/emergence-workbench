@@ -19,12 +19,13 @@ import { collectWrites } from '../writeLog.js'
 import type { RouteContext } from './context.js'
 
 /** 자리의 이름: 프로젝트 › 주제, 지식 라이브러리 › 분류 */
-function placeName(places: DocMovePlaces, { rid, group }: DocMoveTo): string {
+function placeName(places: DocMovePlaces, { rid, group, task }: DocMoveTo): string {
   if (rid === LIBRARY_RID) {
     const name = t('지식 라이브러리', 'Knowledge library'), lib = places.library
     return lib?.enabled ? `${name} › ${group === null ? t('분류 없음', 'No subject') : lib.subjects.find((s) => s.id === group)?.title ?? group}` : name
   }
   const p = places.projects.find((x) => x.rid === rid)
+  if (task) return `${p?.title ?? rid} › ${places.tasks.find((x) => x.id === task)?.title ?? task}`
   return `${p?.title ?? rid} › ${group === null ? t('주제 없음', 'No topic') : p?.topics.find((x) => x.id === group)?.title ?? group}`
 }
 
@@ -45,6 +46,7 @@ export function registerAgentMoves(app: FastifyInstance, ctx: RouteContext): voi
 
   app.post('/api/agent-moves', replies(M.AgentMoved), async (req): Promise<M.AgentMoved> => {
     const { rid, doc, to, breaks, agent, chat } = parseBody(M.AgentMoveBody, req.body)
+    if (to.task) throw new WorkbenchError(403, t('노트를 작업에 딸리게 하는 것은 사용자가 「옮기기…」에서 합니다', 'Only the user puts an existing note into a task, with "Move…"'))
     const chats = ctx.agentChats
     if (!chats) throw new WorkbenchError(404, t('대화가 없습니다', 'There is no conversation'))
     const mayMove = () => chats.assertMayMove(chat, { project: rid, file: doc, to_project: to.rid, to_group: to.group })

@@ -39,6 +39,8 @@ export const NoteRow = z.object({
   descriptionAuto: z.literal(true).optional(),
   /** 주제 id, 첫째 = 주 주제. 비면 "노트들" */
   topics: z.array(z.string()),
+  /** 나온 작업의 id (note.yaml task, 명세 156). 이것이 있고 주제가 없으면 작업 노트다 (note-task.ts isTaskNote). 그 작업 파일이 없으면 없음 */
+  task: z.string().optional(),
   star: z.boolean(),
   /** 고치기 잠금 (note.yaml locked: true, 명세 70): 앱과 에이전트가 본문을 고치지 않는다 */
   locked: z.literal(true).optional(),
@@ -102,6 +104,8 @@ export const TopicDeleted = z.object({ topics: z.array(Topic), notes: z.number()
 export const NoteHeadPatch = z.object({
   title: z.string().optional(),
   topics: z.array(z.string()).nullable().optional(),
+  /** 작업에서 떼기만 한다 (「주제 없는 노트」로 끌어 놓을 때). 작업에 딸리게 하는 것은 「옮기기…」의 일이다 */
+  task: z.null().optional(),
   kind: z.union([NoteCategory, z.literal('')]).nullable().optional(),
   description: z.string().nullable().optional(),
   star: z.boolean().optional(),

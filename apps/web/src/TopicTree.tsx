@@ -49,7 +49,7 @@ export function useTopicTree(rid: string, onChanged: () => void, onSaved: (m: st
   const move = async (note: NoteRow, from: string, to: string) => {
     const name = to === LOOSE_TOPIC_ID ? LOOSE_NOTES_LABEL : data?.topics.find((x) => x.id === to)?.title ?? to
     try {
-      await api.setHead(note.file, { topics: topicsAfterMove(note.topics, from, to) }, note.hash)
+      await api.setHead(note.file, { topics: topicsAfterMove(note.topics, from, to), ...(to === LOOSE_TOPIC_ID && note.task && { task: null }) }, note.hash)
       done(t(`"${note.title}"${eulReul(note.title)} "${name}"${josa(name, '로')} 옮겼습니다`, `Moved "${note.title}" to "${name}"`))
     } catch (e) { fail(e) }
   }

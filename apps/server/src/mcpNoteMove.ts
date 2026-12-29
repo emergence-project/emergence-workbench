@@ -56,7 +56,7 @@ export function registerNoteMove(server: McpServer, o: {
       project: project.describe(`Project id the note is in, or "${LIBRARY_RID}" for a concept note`),
       file: z.string().min(1).describe('Repository-relative note path from note_list, or the concept note id from library_search'),
       to_project: z.string().min(1).optional().describe(`Project id to move it to, or "${LIBRARY_RID}" for the concept library. Leave out to stay in the same place and change only the topic or subject`),
-      to_group: z.string().min(1).nullable().describe('Topic id (from project_status) or, in the library, subject id. null = no topic or subject'),
+      to_group: z.string().min(1).nullable().describe('Topic id (from project_status) or, in the library, subject id. null = no topic or subject. A task note moved to a topic becomes an unchecked note of that topic'),
       allow_breaks: z.boolean().optional().describe('true only after you told the user which links break and they agreed'),
     },
   }, async ({ project: rid, file, to_project, to_group, allow_breaks }) => {
