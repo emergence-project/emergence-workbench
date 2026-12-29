@@ -108,7 +108,7 @@ export const WriteBody = z.object({
   baseHash: z.string(),
   edits: z.array(z.object({ old: z.string(), new: z.string(), reason: z.string().optional(), /** 바로 고칠 작은 실수 (명세 136 5) */ small: z.boolean().optional() })),
   /** 개념노트의 정보 (12/23): 보낸 칸만 그 목록으로 바꾼다. infoReason은 「정보」 변경사항 아래의 이유 한 줄 */
-  info: z.object({ subjects: z.array(z.string()), aliases: z.array(z.string()), related: z.array(z.string()), sources: z.array(z.string()) }).partial().strict().optional(),
+  info: z.object({ subjects: z.array(z.string()), aliases: z.array(z.string()), related: z.array(z.string()), sources: z.array(z.string()), scope: z.array(z.literal('shared')).max(1) }).partial().strict().optional(),
   infoReason: z.string().optional(),
   agent: z.string().optional(),
   summary: z.string().optional(),
