@@ -55,6 +55,7 @@ import { fieldTools, keepFor } from '../agentFieldTools.js'
 import { registerChatMcp } from '../agentMcpHttp.js'
 import { parseBody, replies } from '../contract.js'
 import { createMcpServer } from '../mcp.js'
+import { madeNote } from '../madeNote.js'
 import { commitChecker, mainPrChecker, prChecker, prReader } from '../commitsInApp.js'
 import { ghWaitPrs, sampleWaitPrs } from '../feedbackWaits.js'
 import { ghClosePrs } from '../prClose.js'
@@ -154,7 +155,8 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const c = ctx.agentChats?.list().find((x) => x.id === id)
     const rids = c ? [c.rid, ...(c.scope.also ?? [])] : []
     const wbs = () => rids.flatMap((r) => { try { return [ctx.taskWbOf(r)] } catch { return [] } })
-    return { library: c?.rid === LIBRARY_RID, ...(ctx.agentChats?.noteToolsOff(id) ?? { notesOff: true }),...(!debating(id) && keptTools(id, () => fieldTools(wbs(), registry.libraryPath))) }
+    const made = madeNote(registry.ui, rids.map((r) => { try { return { id: r, formats: ctx.taskWbOf(r).readResearch().outputFormats } } catch { return { id: r } } }))
+    return { library: c?.rid === LIBRARY_RID, made, ...(ctx.agentChats?.noteToolsOff(id) ?? { notesOff: true }),...(!debating(id) && keptTools(id, () => fieldTools(wbs(), registry.libraryPath))) }
   }
   const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, otherApp: otherApp(appChat), central, chat, debate: debating(chat), naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), commits: !!chat && !!ctx.agentChats?.commits(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), ...(!appChat && !central && chat && researchTools(chat)), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central),
     wroteRecord: (rid, target, entry) => { const id = chat ?? appChat; if (id) ctx.agentChats?.noteWrote(id, wroteOf(rid, target, entry)) } })

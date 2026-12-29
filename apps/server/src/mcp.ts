@@ -11,6 +11,7 @@ import { z } from 'zod'
 import { LIBRARY_RID, conceptBaseName, conceptFileOf, conceptRecordTarget, noteRecordTarget } from '@rw/core'
 import { recordRows } from './recordRows.js'
 import { fold } from './recordSearch.js'
+import { askMadeNote } from './madeNote.js'
 import { registerTaskTools } from './mcpTasks.js'
 import { AppVersionReply } from '@rw/core/contract/app'
 import { ACTIVITY_KINDS } from '@rw/core/contract/appHistory'
@@ -406,7 +407,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   })
 
   const writeOnce = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
-  registerTaskTools(server, { project, call, write: (url, payload) => post(base, f, url, payload), ro, writeOnce, chat: opts.chat ?? opts.appChat, taskChat: opts.chat, asked: opts.asked, converts: opts.converts, read: (url) => get(base, f, url) })
+  registerTaskTools(server, { project, call, write: (url, payload) => post(base, f, url, payload), ro, writeOnce, chat: opts.chat ?? opts.appChat, made: opts.made, taskChat: opts.chat, asked: opts.asked, converts: opts.converts, read: (url) => get(base, f, url) })
   const deps = { project, read: (url: string) => get(base, f, url), write: (url: string, payload: unknown, method?: 'POST' | 'PATCH') => post(base, f, url, payload, method), ro, writeOnce, conn: connOf(opts, () => agentOf(server.server.getClientVersion()?.name)) }
   for (const p of plugins) p.mcp?.register(server, deps)
 
@@ -521,7 +522,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
 /** scripts/mcp.mjs (pnpm mcp)가 부른다: 표준 입출력으로 MCP를 연다. outside = 앱 밖 입구 (피드백 맡기 · 처리 기록 도구는 여기만, 12/1) */
 export async function startStdio(): Promise<void> {
-  await createMcpServer({ plugins: await askInstalled(), outside: true }).connect(new StdioServerTransport())
+  await createMcpServer({ plugins: await askInstalled(), made: await askMadeNote(), outside: true }).connect(new StdioServerTransport())
 }
 
 /** 따로 뜬 입구: 앱 서버에 설치된 플러그인을 묻는다. 서버에 닿지 않으면 모두 설치된 것으로 본다 (부를 때 서버가 404로 알린다) */
