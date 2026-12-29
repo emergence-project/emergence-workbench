@@ -1,10 +1,10 @@
 /**
  * 앱에 든 지침을 내 글로 바꾸는 줄 (명세 157, 서버 routes/myGuides.ts). 앱 문서 › 에이전트 지침의 중앙 · 프로젝트 · 라이브러리 화면이 쓴다.
- * 기본 설정은 화면 위의 줄, 연 글, 고치는 칸에서 바로 볼 수 있다 (12/29 사용자).
+ * 기본 설정은 화면 위의 줄, 연 글, 고치는 칸에서 열고, 넓은 화면에서는 오른쪽에 나란히 보인다 (12/29 사용자).
  * 줄에 늘 보이는 것은 「내 글」 표시와 「수정」뿐이다. 되돌리기는 가끔 쓰므로 ⋯에 둔다 (12/29 사용자).
  * 업데이트로 기본 설정이 바뀌면 띠 하나로 알린다. 앱은 내 글을 바꾸거나 합치지 않는다.
  */
-import { useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { missingSafety, type MyGuideId } from '@rw/core'
@@ -14,10 +14,11 @@ import { t } from './i18n'
 import { Icon } from './icons'
 import { NoteMarkdown } from './NoteMarkdown'
 import { Banner } from './parts/Banner'
-import { Button, TextButton } from './parts/Button'
+import { Button, IconButton, TextButton } from './parts/Button'
 import { Card } from './parts/Card'
 import { Dialog } from './parts/Dialog'
 import { MoreMenu } from './parts/MoreMenu'
+import { PaneHead } from './parts/PageHead'
 import { Tag } from './parts/Tag'
 import { qk } from './queries'
 
@@ -75,20 +76,39 @@ const setAll = async (guides: readonly MyGuideView[], use: 'mine' | 'app'): Prom
 const restoreName = () => t('기본 설정으로 되돌리기', 'Restore the default')
 const restored = () => t('새 대화부터 기본 설정을 받습니다. 내 글은 남아 있습니다', 'New conversations receive the default. Your text is kept')
 
+/** 화면 오른쪽에 기본 설정을 여는 길 (12/29 사용자). 앱 문서가 준다. 폰처럼 나란히 둘 자리가 없으면 null이고 창으로 연다 */
+export const DefaultsBeside = createContext<((guides: readonly MyGuideView[]) => void) | null>(null)
+
+/** 기본 설정을 연다: 나란히 둘 수 있으면 오른쪽에, 아니면 창으로 */
+function useDefaults(guides: readonly MyGuideView[]) {
+  const beside = useContext(DefaultsBeside)
+  const [shown, setShown] = useState(false)
+  return { open: () => (beside ? beside(guides) : setShown(true)), dialog: shown && createPortal(<DefaultDialog guides={guides} onClose={() => setShown(false)} />, document.body) }
+}
+
+const defaultsTitle = (guides: readonly MyGuideView[]) => guides.length === 1 ? t(`기본 설정 · ${NAMES[guides[0]!.id]().name}`, `Default · ${NAMES[guides[0]!.id]().name}`) : t('기본 설정', 'Defaults')
+const DefaultTexts = ({ guides }: { guides: readonly MyGuideView[] }) => <>
+  <p className="ag-note">{t('앱에 든 글입니다. 여기서 보기만 하고, 대화가 받는 글은 바뀌지 않습니다.', 'The text in the app. Reading it here does not change what conversations receive.')}</p>
+  {guides.map((g) => <section key={g.id}>{guides.length > 1 && <h3 className="set-h3">{NAMES[g.id]().name}</h3>}<Read text={g.app} /></section>)}
+</>
+
+/** 오른쪽에 나란히 연 기본 설정: 왼쪽에서 내 글을 고치며 본다 */
+export function DefaultsPane({ guides, onClose }: { guides: readonly MyGuideView[]; onClose(): void }) {
+  return <aside className="pane mg-side" data-ui="기본 설정 칸" aria-label={t('기본 설정', 'Defaults')}>
+    <PaneHead><b className="mg-side-name">{defaultsTitle(guides)}</b><span className="sp" /><IconButton data-ui="기본 설정 닫기" aria-label={t('닫기', 'Close')} data-tip={t('닫기', 'Close')} onClick={onClose}>{Icon.x}</IconButton></PaneHead>
+    <div className="scroll"><div className="mg-side-body"><DefaultTexts guides={guides} /></div></div>
+  </aside>
+}
+
 /** 기본 설정을 읽는 창. 글이 여럿이면 이름을 붙여 잇는다 */
 function DefaultDialog({ guides, onClose }: { guides: readonly MyGuideView[]; onClose(): void }) {
-  const one = guides.length === 1 && guides[0]
-  return <Dialog wide ui="기본 설정" title={one ? t(`${NAMES[one.id]().name}의 기본 설정`, `Default: ${NAMES[one.id]().name}`) : t('기본 설정', 'Defaults')} onClose={onClose} footer={<Button primary onClick={onClose}>{t('닫기', 'Close')}</Button>}>
-    <p className="ag-note">{t('앱에 든 글입니다. 여기서 보기만 하고, 대화가 받는 글은 바뀌지 않습니다.', 'The text in the app. Reading it here does not change what conversations receive.')}</p>
-    {guides.map((g) => <section key={g.id}>{!one && <h3 className="set-h3">{NAMES[g.id]().name}</h3>}<Read text={g.app} /></section>)}
-  </Dialog>
+  return <Dialog wide ui="기본 설정" title={defaultsTitle(guides)} onClose={onClose} footer={<Button primary onClick={onClose}>{t('닫기', 'Close')}</Button>}><DefaultTexts guides={guides} /></Dialog>
 }
 
 /** 기본 설정을 여는 글자 단추와 그 창 */
 function DefaultLink({ guides }: { guides: readonly MyGuideView[] }) {
-  const [shown, setShown] = useState(false)
-  return <><TextButton sm strong data-ui="기본 설정 보기" onClick={() => setShown(true)}>{t('기본 설정 보기', 'View the default')}</TextButton>
-    {shown && createPortal(<DefaultDialog guides={guides} onClose={() => setShown(false)} />, document.body)}</>
+  const { open, dialog } = useDefaults(guides)
+  return <><TextButton sm strong data-ui="기본 설정 보기" onClick={open}>{t('기본 설정 보기', 'View the default')}</TextButton>{dialog}</>
 }
 /** 화면 위의 안내 한 줄: 이 대화의 기본 지침을 바꾸기 전에도 바꾼 뒤에도 본다 */
 export const MyGuideIntro = ({ guides }: { guides: readonly MyGuideView[] }) => guides.length ? <p className="ag-note" data-ui="기본 지침 안내">{t('「수정」이 있는 글은 내 글로 바꿀 수 있습니다. 앱의 기본 설정은 언제든 볼 수 있습니다.', 'You can replace the texts that have “Edit”. The defaults of the app are always here to read.')} <DefaultLink guides={guides} /></p> : null
@@ -114,19 +134,17 @@ export function MyGuidesMenu({ guides, onSaved }: { guides: readonly MyGuideView
 
 /** 업데이트로 기본 설정이 바뀌었다는 띠. 내 글을 쓰는 글만 본다. 닫으면 다음에 또 바뀔 때까지 나오지 않는다 */
 export function MyGuideBanner({ guides, onSaved }: { guides: readonly MyGuideView[]; onSaved: Say }) {
-  const [shown, setShown] = useState(false)
   const { act } = useAct(onSaved)
   const changed = guides.filter((g) => g.mine?.use === 'mine' && g.mine.changed)
   if (!changed.length) return null
   const names = changed.map((g) => `「${NAMES[g.id]().name}」`).join(' · ')
   const close = () => void act(async () => { for (const g of changed) await api.useMyGuide(g.id, { use: 'mine', baseHash: g.hash, appHash: g.appHash }); return [] }, '')
-  return <>
+  return (
     <Banner className="mg-banner" data-ui="기본 설정 바뀜" onClose={close}>
       <span>{t(`앱 업데이트로 ${names}의 기본 설정이 바뀌었습니다. 내 글은 그대로입니다.`, `An app update changed the default of ${changed.map((g) => NAMES[g.id]().name).join(', ')}. Your text is unchanged.`)}</span>
-      <TextButton data-ui="기본 설정 보기" onClick={() => setShown(true)}>{t('기본 설정 보기', 'View the default')}</TextButton>
+      <DefaultLink guides={changed} />
     </Banner>
-    {shown && <DefaultDialog guides={changed} onClose={() => setShown(false)} />}
-  </>
+  )
 }
 
 const PROBLEM = {
@@ -138,12 +156,12 @@ const PROBLEM = {
 export function MyGuideRow({ g, onSaved }: { g: MyGuideView; onSaved: Say }) {
   const [shown, setShown] = useState(false)
   const [editing, setEditing] = useState(false)
-  const [viewing, setViewing] = useState(false)
+  const { open: view, dialog } = useDefaults([g])
   const { act } = useAct(onSaved)
   const { name, sum } = NAMES[g.id](), { mine } = g, using = mine?.using === 'mine'
   const choose = (to: 'mine' | 'app') => void act(() => setAll([g], to), to === 'app' ? restored() : t('새 대화부터 내 글을 받습니다', 'New conversations receive your text'))
   const items = [
-    { label: t('기본 설정 보기', 'View the default'), ui: '기본 설정 보기', onClick: () => setViewing(true) },
+    { label: t('기본 설정 보기', 'View the default'), ui: '기본 설정 보기', onClick: view },
     ...(mine?.use === 'mine' ? [{ label: restoreName(), ui: '기본 설정으로 되돌리기', onClick: () => choose('app') }] : []),
     ...(mine?.use === 'app' && mine.body ? [{ label: t('내 글 다시 쓰기', 'Use my text again'), ui: '내 글 다시 쓰기', onClick: () => choose('mine') }] : []),
   ]
@@ -159,7 +177,7 @@ export function MyGuideRow({ g, onSaved }: { g: MyGuideView; onSaved: Say }) {
         {mine?.unpublished && ` ${t('내 글을 아직 GitHub에 올리지 못했습니다. 다음 저장 때 함께 올립니다.', 'Your text is not on GitHub yet. It is pushed with the next save.')}`}{using && <> <DefaultLink guides={[g]} /></>}</p>
       <Read text={using ? mine.body : g.app} />
     </div>}
-  </Card>{viewing && <DefaultDialog guides={[g]} onClose={() => setViewing(false)} />}</li>
+  </Card>{dialog}</li>
 }
 
 /** 고치기: 원문 그대로. 앞서 바꾼 글이 있으면 그 글에서 시작한다 */

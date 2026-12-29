@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { MyGuideView } from '@rw/core/contract/settings'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { MyGuideBanner, MyGuideIntro, MyGuideRow, MyGuidesMenu, plainTags } from './MyGuides'
+import { DefaultsPane, MyGuideBanner, MyGuideIntro, MyGuideRow, MyGuidesMenu, plainTags } from './MyGuides'
 
 const g = (mine: Partial<NonNullable<MyGuideView['mine']>> | null, id: MyGuideView['id'] = 'library'): MyGuideView => ({
   id, source: 'x.md', app: '# A\n\n- APP', appHash: '0'.repeat(16), file: '~/x', hash: 'h',
@@ -29,6 +29,9 @@ describe('앱 지침을 내 글로', () => {
   it('기본 지침은 글을 바꾸기 전에도 바로 볼 수 있다', () => {
     expect(draw(<MyGuideIntro guides={[g(null)]} />)).toContain('data-ui="기본 설정 보기"')
     expect(draw(<MyGuideIntro guides={[]} />)).toBe('')
+    // 오른쪽 칸은 내 글이 아니라 앱의 글을 보인다
+    const side = draw(<DefaultsPane guides={[g({})]} onClose={() => undefined} />)
+    expect(side).toContain('기본 설정 · 라이브러리 대화 지침'); expect(side).toContain('APP'); expect(side).not.toContain('MINE')
   })
   it('모두 되돌리기는 내 글이 있을 때만 있다', () => {
     expect(draw(<MyGuidesMenu guides={[g(null), g({ use: 'app', using: 'app' })]} onSaved={say} />)).toBe('')
