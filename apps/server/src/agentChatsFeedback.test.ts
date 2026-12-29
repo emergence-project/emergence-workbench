@@ -222,6 +222,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
   let prOnMain: boolean | undefined
   let onGithub: PrOnGithub | undefined
   let conflicted = false
+  let onConflicted: (() => void) | undefined
   let userMerged: string | undefined
   let settings: AgentSettings = { ...DEFAULT_AGENT_SETTINGS }
   const runner: AgentRunner = async function* (input): AsyncIterable<RunEvent> {
@@ -244,7 +245,7 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
         return { ...r, done: ci.done, ok: ci.ok, checks: [{ name: 'check', state: ci.done ? (ci.ok ? 'SUCCESS' : 'FAILURE') : 'IN_PROGRESS', link: ci.link }], ...(ci.log ? { log: ci.log } : {}), ...(ci.conflict && { conflict: true as const }) }
       },
       async merge(_dir, branch) { merged.push(branch); return { number: 234, sha: 'abc1234def' } },
-      async conflicted() { return conflicted },
+      async conflicted() { onConflicted?.(); return conflicted },
       async prMerged() { return userMerged ? { number: 77, sha: userMerged } : undefined },
     }
     chats = new CentralChats({
@@ -290,13 +291,19 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     settings = { ...settings, merge: 'approved' }
     await chats.tickFeedback()
     expect(merged).toEqual([])
+    // 승인을 기다리는 PR도 main과 부딪히게 되면 알린다 (명세 135 C7). 합칠 때가 되어도 같은 올림에 두 번 보내지 않는다
+    conflicted = true
+    chats['ghAsked'].clear()
+    await chats.tickFeedback()
+    await idle(id)
+    expect(prompts.length).toBe(n + 1)
     settings = { ...settings, merge: 'green' }
     // main과 부딪히면 합치지 않고, 풀라고 한 번만 보낸다
-    conflicted = true
     await chats.tickFeedback()
     await idle(id)
     expect(merged).toEqual([])
     expect(prompts.at(-1)).toContain('`app_sync`로 main을 병합')
+    expect(prompts.length).toBe(n + 1)
     expect(mineOf(id)).toEqual(mine)
     const m = prompts.length
     await chats.tickFeedback()
@@ -315,6 +322,63 @@ describe('피드백 대화 돌보기 (설정 › 에이전트 "앱 피드백")',
     expect(chats.list().find((c) => c.id === id)!.shipped).toBe(true)
     // 사용자가 그 답을 승인하지 않았으면 보관하지 않는다
     expect(chats.list().find((c) => c.id === id)!.archived).toBeFalsy()
+  })
+
+  it('피드백을 맡지 않은 앱 고치기 대화도 PR이 main과 부딪히게 되면 한 번 알림을 받고, 다시 올린 뒤 또 부딪히면 다시 받는다 (명세 135 C7)', async () => {
+    const before = prompts.length
+    const told = () => prompts.slice(before).filter((p) => p.includes('main과 부딪힙니다'))
+    const { id } = chats.create({ rid: '_app', text: '목차를 고쳐 줘', scope: { kind: 'app' } })
+    const tick = async () => { chats['ghAsked'].clear(); await chats.tickFeedback(); await idle(id) }
+    await idle(id)
+    conflicted = true
+    await tick()
+    expect(told()).toEqual([]) // 올린 PR이 없다
+    conflicted = false
+    await chats.appSubmit(id, { title: '목차', body: '' })
+    await tick()
+    expect(told()).toEqual([])
+    const mine = mineOf(id)
+    conflicted = true
+    await tick(); await tick()
+    expect(told()).toHaveLength(1)
+    expect(told()[0]).toMatch(/PR #\d+.*app_sync/s)
+    expect(mineOf(id)).toEqual(mine)
+    await new Promise((r) => setTimeout(r, 5))
+    await chats.appSubmit(id, { title: '목차', body: '' })
+    await tick()
+    expect(told()).toHaveLength(2)
+    // PR마다 세 번까지
+    for (const n of [3, 3]) {
+      await new Promise((r) => setTimeout(r, 5))
+      await chats.appSubmit(id, { title: '목차', body: '' })
+      await tick()
+      expect(told()).toHaveLength(n)
+    }
+    conflicted = false
+    chats.remove(id)
+  })
+
+  it('GitHub에 묻는 사이 사용자가 보관하거나 멈추면 부딪혔다는 알림으로 깨우지 않는다 (명세 135 C7)', async () => {
+    const told = () => prompts.filter((p) => p.includes('main과 부딪힙니다')).length
+    const before = told()
+    const { id } = chats.create({ rid: '_app', text: '색인을 고쳐 줘', scope: { kind: 'app' } })
+    await idle(id)
+    await chats.appSubmit(id, { title: '색인', body: '' })
+    conflicted = true
+    onConflicted = () => chats.archive(id, true)
+    chats['ghAsked'].clear()
+    await chats.tickFeedback()
+    onConflicted = undefined
+    expect(told()).toBe(before)
+    expect(chats.list().find((c) => c.id === id)!.archived).toBeTruthy()
+    chats.archive(id, false)
+    const held = vi.spyOn(chats as unknown as { stoppedByUser: (id: string) => boolean }, 'stoppedByUser').mockReturnValue(true)
+    chats['ghAsked'].clear()
+    await chats.tickFeedback()
+    held.mockRestore()
+    expect(told()).toBe(before)
+    conflicted = false
+    chats.remove(id)
   })
 
   it('완료 조건의 app(✓)은 명세만 보낼 때, 이 대화의 PR이 합쳐져 지금 도는 앱에 들어 있을 때만 받는다 (12/2 검토)', async () => {
