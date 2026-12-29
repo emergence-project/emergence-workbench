@@ -108,6 +108,7 @@ import type { AgentRunner } from './agentChats.js'
 import { appWorktrees, otherApps, type AppWork } from './appWorktree.js'
 import { otherAppsIn } from './otherAppsConfig.js'
 import { registerCommonRules } from './routes/commonRules.js'
+import { registerMyGuides } from './routes/myGuides.js'
 import { allowedRequest, extraHosts, fileResponseHeaders, oddPath } from './hostGuard.js'
 import { phoneRequestOk, readPhoneUntilReady, samplePhone, tailscalePhone, type Phone } from './phone.js'
 import { registerPhone } from './routes/phone.js'
@@ -528,6 +529,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerCentralTidy(app, ctx)
   registerSetup(app, ctx)
   registerCommonRules(app, ctx)
+  registerMyGuides(app, ctx)
   registerFeedback(app, ctx)
   registerAbout(app, ctx)
   registerAgentEnvironments(app, ctx)

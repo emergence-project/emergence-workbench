@@ -1182,6 +1182,7 @@
   "장 개념노트": "Chapter concept note",
   "책 · 강의 창": "Book or lecture dialog",
   "장 고치기 줄": "Chapter edit row",
+  "공부 목록": "Study list",
   "공부 줄": "Study row",
   "공부 책 줄": "Study book row",
   "학습 목표": "Learning goals",
@@ -2873,5 +2874,7 @@
   "에이전트가 고친 메모": "Memo edited by an agent",
   "에이전트가 고친 줄": "Agent edit bar",
   "메모 되돌리기": "Undo the agent's edit",
-  "변경사항을 칠한 메모": "Memo with changes marked"
+  "변경사항을 칠한 메모": "Memo with changes marked",
+  "목표의 조건": "Goal conditions",
+  "채우는 명세 없음": "No spec fills it"
 }

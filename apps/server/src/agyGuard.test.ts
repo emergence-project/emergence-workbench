@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { acpAgentRunner, callsOf } from './agentAcp.js'
 import type { RunEvent, RunInput, ToolDecision } from './agentChats.js'
 import { customSpec } from './agentKinds.js'
-import { AGY_ID, agyArgs, agyRepoOk, agySettings, repoRuns } from './agyGuard.js'
+import { AGY_ID, agyArgs, agyRepoOk, agySettings, agyToolDoc, repoRuns } from './agyGuard.js'
 
 // 가짜 agy: 받은 인자와 요청을 적고, 거절되면 실제 agy(1.6.4)처럼 글 없이 end_turn으로 끝낸다
 const FAKE = String.raw`#!/usr/bin/env node
@@ -14,9 +14,13 @@ const log = (m) => fs.appendFileSync(__dirname + '/log', JSON.stringify(m) + '\n
 const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n')
 log({ args: process.argv.slice(2) })
 let wait
+// 읽기 둘을 함께 청한다: 하나라도 거절되면 허락된 것도 멈추고 글 없이 끝낸다 (12/29 실제 계정에서 본 것)
+let left = 0, bad = false, end
+const pair = (m) => { bad ||= m.result.outcome.optionId !== 'y'; if (--left === 0) end(bad) }
+const update = (u) => send({ method: 'session/update', params: { sessionId: 's', update: u } })
 require('readline').createInterface({ input: process.stdin }).on('line', async (line) => {
   const m = JSON.parse(line)
-  if (!m.method) return wait(m.result)
+  if (!m.method) return m.id >= 200 ? pair(m) : wait(m.result)
   log({ method: m.method, params: m.params })
   const reply = (result) => send({ id: m.id, result })
   if (m.method === 'initialize') return reply({ protocolVersion: 1, agentCapabilities: {} })
@@ -25,6 +29,19 @@ require('readline').createInterface({ input: process.stdin }).on('line', async (
   const text = m.params.prompt[0].text
   const say = (t) => send({ method: 'session/update', params: { sessionId: 's', update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: t } } } })
   if (text.includes('did not run') && !text.includes('STUBBORN')) { say('went on'); return reply({ stopReason: 'end_turn' }) }
+  const files = /READ (.*)/.exec(text)?.[1].split(' ')
+  if (files) {
+    left = files.length; bad = false
+    files.forEach((path, i) => {
+      const toolCall = { toolCallId: 'r' + i, kind: 'read', title: 'File', locations: [{ path }], rawInput: { Path: path } }
+      update({ sessionUpdate: 'tool_call', ...toolCall, status: 'in_progress' })
+      send({ id: 200 + i, method: 'session/request_permission', params: { sessionId: 's', toolCall, options: [{ optionId: 'y', kind: 'allow_once' }, { optionId: 'n', kind: 'reject_once' }] } })
+    })
+    const stopped = await new Promise((ok) => { end = ok })
+    files.forEach((_, i) => update({ sessionUpdate: 'tool_call_update', toolCallId: 'r' + i, status: stopped ? 'failed' : 'completed' }))
+    if (!stopped) say('read all')
+    return reply({ stopReason: 'end_turn' })
+  }
   const r = await new Promise((ok) => { wait = ok; send({ id: 99, method: 'session/request_permission', params: { sessionId: 's', toolCall: { toolCallId: 't', kind: 'execute', title: 'ls', rawInput: { CommandLine: 'ls' } }, options: [{ optionId: 'y', kind: 'allow_once' }, { optionId: 'n', kind: 'reject_once' }] } }) })
   if (r.outcome.optionId === 'y') say('ran')
   reply({ stopReason: 'end_turn' })
@@ -106,6 +123,35 @@ describe('Antigravity 대화가 앱의 허락을 지난다 (12/29)', () => {
     const ran = await run(async () => ({ allow: true }))
     expect(ran).toContainEqual({ type: 'text', text: 'ran' })
     expect(ran.some((e) => e.type === 'notice')).toBe(false)
+  })
+
+  it('읽기 여럿을 함께 청해 하나만 거절해도, 뒤의 허락이 거절을 지우지 않고 이어 간다', async () => {
+    for (const files of ['/secret /a', '/a /secret', '/a /secret /a']) {
+      const out = await run(async (_, input) => (input.file_path === '/secret' ? no : { allow: true }), `READ ${files}`)
+      expect(out, files).toContainEqual({ type: 'text', text: 'went on' })
+    }
+    expect(await run(async () => ({ allow: true }), 'READ /a /b')).toContainEqual({ type: 'text', text: 'read all' })
+  })
+
+  it('앱 도구의 설명 파일만 묻지 않고 읽는다', async () => {
+    const mcp = path.join(dir, '.gemini/antigravity-cli/mcp'), own = path.join(mcp, 'workbench')
+    const file = (f: string) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, '{}'); return f }
+    const doc = file(path.join(own, 'note_read.json'))
+    const asks = [
+      file(path.join(mcp, 'mine/note_read.json')), file(path.join(own, 'sub/a.json')), file(path.join(own, 'a.txt')), file(path.join(dir, '.gemini/antigravity-cli/settings.json')),
+      `${own}/../../settings.json`, own, path.join(own, 'none.json'), 'note_read.json', '',
+    ]
+    fs.symlinkSync(path.join(dir, '.gemini/antigravity-cli/settings.json'), path.join(own, 'link.json'))
+    fs.symlinkSync(doc, path.join(own, 'near.json'))
+    expect(agyToolDoc(doc, 'workbench', dir)).toBe(true)
+    for (const f of [...asks, path.join(own, 'link.json'), path.join(own, 'near.json')]) expect(agyToolDoc(f, 'workbench', dir), f).toBe(false)
+    const asked: unknown[] = []
+    const out = await run(async (_, input) => { asked.push(input.file_path); return { allow: true } }, `READ ${doc} ${asks[0]}`)
+    expect(asked).toEqual([asks[0]])
+    expect(out).toContainEqual({ type: 'text', text: 'read all' })
+    // 폴더가 통째로 다른 곳을 가리키면 묻는다
+    fs.rmSync(own, { recursive: true }); fs.symlinkSync(path.join(mcp, 'mine'), own)
+    expect(agyToolDoc(doc, 'workbench', dir)).toBe(false)
   })
 
   it('MCP 호출: 앱 도구는 앱 도구로, 다른 커넥터는 이름을 보이고, 명령은 명령으로', () => {
