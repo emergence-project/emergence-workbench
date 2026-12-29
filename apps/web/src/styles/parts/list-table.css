@@ -18,6 +18,11 @@ button.lt-sort:hover { color: var(--text); }
 .lt-resize { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 1; }
 .lt-resize::after { content: ""; position: absolute; left: 3px; top: 25%; height: 50%; width: 1px; background: var(--line); }
 .lt-resize:hover::after { background: var(--line-strong); top: 0; height: 100%; }
+/* 열 대신 그리는 줄 (stack, 폰): 제목은 줄을 바꿔 다 보인다 */
+.lt-stack { flex: 1; display: flex; flex-direction: column; gap: var(--sp-1); padding-block: var(--sp-3); white-space: normal; }
+.lt-stack-top { display: flex; align-items: baseline; gap: var(--sp-2); }
+.lt-stack-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.lt-stack-sub { flex: none; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 /* 표를 담은 스크롤: 열이 넘치면 양 끝의 옅은 선으로 가로 스크롤을 알린다 */
 .scroll:has(> .lt-table) {
   background:

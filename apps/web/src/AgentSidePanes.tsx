@@ -17,7 +17,7 @@ import { todosNow } from './agentSeen'
 import { BoardError, boardShown, hasTurn, RelatedSection, TurnSection, useBoard, whoOf } from './WorkBoard'
 import { WorkSection } from './WorkNote'
 import { Delta, stateName, useChatList } from './AgentChatParts'
-import { STAGE_NAME } from './Debate'
+import { STAGE_NAME, debateStep, debateSteps, stageName } from './Debate'
 import { V_NAME, Who } from './CentralRoom'
 import { JobsSection } from './AgentJobs'
 import { CentralBoard } from './CentralChat'
@@ -63,7 +63,7 @@ export function ChatWorkPane({ chat, onError }: { chat: Chat; onError(m: string)
   </>
 }
 
-/** 토론 대화의 작업 현황: 단계(각자 답 → 서로 비판 → 고친 답 → 정리)와 참가자마다의 판정 */
+/** 토론 대화의 작업 현황: 단계(각자 답 → 사회자가 물음 → 정리)와 참가자마다의 판정 */
 export function DebateWorkPane({ chat }: { chat: Chat }) {
   const d = chat.debate
   if (!d) return null
@@ -71,15 +71,15 @@ export function DebateWorkPane({ chat }: { chat: Chat }) {
   return <>
     <section data-ui="토론 단계 목록">
       <h3>{t('단계', 'Stages')}</h3>
-      {(['answer', 'critique', 'revise', 'sum'] as const).map((s) => {
+      {debateSteps(d).map((s) => {
         const ran = chat.items.some((x) => x.kind === 'member' && x.stage === s)
-        const now = d.step === s
+        const now = debateStep(d) === s
         return <div key={s} className="ac-work-row">{ran && !now ? <span className="ac-todo-mark done">{Icon.check}</span> : now ? <StatusDot s="in-progress" name={t('지금', 'Now')} /> : <span className="ac-todo-mark box" />}<span>{STAGE_NAME[s]}</span></div>
       })}
     </section>
     <section data-ui="토론 판정 목록">
       <h3>{t('판정', 'Verdicts')}</h3>
-      {answers.map((a, i) => <div key={i} className="ac-work-row"><Who agent={a.by} /><span className="muted">{a.stage ? STAGE_NAME[a.stage] : ''}</span><Tag className="verdict-tag">{V_NAME[a.verdict!]}</Tag></div>)}
+      {answers.map((a, i) => <div key={i} className="ac-work-row"><Who agent={a.by} /><span className="muted">{a.stage ? stageName(a.stage, a.round) : ''}</span><Tag className="verdict-tag">{V_NAME[a.verdict!]}</Tag></div>)}
       {!answers.length && <span className="muted ac-hint">{t('아직 판정이 없습니다', 'No verdicts yet')}</span>}
     </section>
   </>

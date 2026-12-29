@@ -404,7 +404,7 @@ export function sidePrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' |
 }
 
 /** 한 대화의 일을 다른 에이전트에게 보일 글 (검토 · 토론, 명세 168): 첫 요청과 마지막 요청, 고친 곳, 마지막 답. 대화 전체는 넘기지 않는다. none = 고친 곳이 없을 때의 줄 */
-function workLines(c: Pick<Chat, 'title' | 'items' | 'agent'>, edits: Extract<ChatItem, { kind: 'edit' }>[], none: string): string[] {
+function workLines(c: Pick<Chat, 'title' | 'items' | 'agent'>, edits: Extract<ChatItem, { kind: 'edit' }>[], none: string, who = roomName(c.agent ?? 'claude-code')): string[] {
   const users = c.items.filter((it): it is Extract<ChatItem, { kind: 'user' }> => it.kind === 'user' && !it.nudge) // 앱의 보고 부탁은 요청이 아니다
   const answer = [...c.items].reverse().find((it): it is Extract<ChatItem, { kind: 'text' }> => it.kind === 'text' && !it.sub)?.text ?? ''
   const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s)
@@ -425,13 +425,13 @@ function workLines(c: Pick<Chat, 'title' | 'items' | 'agent'>, edits: Extract<Ch
       room -= block.length
     }
   }
-  return [...lines, '', `${roomName(c.agent ?? 'claude-code')}'s latest answer: ${cut(answer, 3000)}`]
+  return [...lines, '', `${who}'s latest answer: ${cut(answer, 3000)}`]
 }
 
-/** 토론을 부른 대화에서 가져가는 글 (명세 168). 고친 곳은 모두 센다. 아직 아무 말도 없는 대화면 빈 글 */
+/** 토론을 부른 대화에서 가져가는 글 (명세 168). 그 대화의 에이전트가 참가할 수 있어 이름은 적지 않는다. 고친 곳은 모두 센다. 아직 아무 말도 없는 대화면 빈 글 */
 export function broughtFrom(c: Pick<Chat, 'title' | 'items' | 'agent'>): string {
   if (!c.items.some((it) => it.kind === 'user' || it.kind === 'text')) return ''
-  return workLines(c, c.items.filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit'), 'No file changes in this conversation.').join('\n')
+  return workLines(c, c.items.filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit'), 'No file changes in this conversation.', 'The agent').join('\n')
 }
 
 /**

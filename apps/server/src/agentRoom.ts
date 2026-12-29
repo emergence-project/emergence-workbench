@@ -7,7 +7,7 @@
  * - 방 사람은 대화 세션을 열지 않는다: 부를 때마다 최근 방 대화와 물음을 한 번 읽고 답한다(읽기만). 방장은 아직 못 본 답을 다음 차례 앞에 받는다.
  * - 1단계: 방장은 Claude(중앙 대화)로 고정이다. 수정을 다른 에이전트에게 넘기기와 그때 하위 대화 마무리(§7-5)는 미룬다(11/20 "판정 · 검증에만 씀").
  * - 2단계(11/20, 시안 https://claude.ai/artifact/R88teWLKuf7DgokaYQA61n): 판정을 물으면 방 사람은 첫 줄을 「판정: 맞음 | 틀림 | 모름 — 근거」로 답하고 앱이 읽어 칩으로 보인다.
- *   방장 정리는 세 줄까지, 여럿을 부른 차례의 판정은 토론 기록(agent-room-log.json)에 남아 사용자가 「뒤집힘」을 표시한다. 서로 비판하는 토론은 따로 연 토론 대화가 맡는다(agentDebate.ts).
+ *   방장 정리는 세 줄까지, 여럿을 부른 차례의 판정은 토론 기록(agent-room-log.json)에 남아 사용자가 「뒤집힘」을 표시한다. 서로의 답을 따지는 토론은 따로 연 토론 대화가 맡는다(agentDebate.ts).
  * 방 상태는 설정 폴더 agent-room.json (대화 파일 폴더 agent-chats/ 옆).
  */
 import fs from 'node:fs'
@@ -338,7 +338,7 @@ export class RoomChats extends FeedbackCardChats {
     this.touch(c)
     const members = r.others.map((a) => this.member(a))
     // 독립(11/20 "독립적인 답"): 모두 이 말까지의 같은 대화만 보고 서로의 답을 가린 채 동시에, 방장만 다 나온 뒤 모두의 답을 본다.
-    // 서로 비판하는 일은 토론 대화가 맡는다 (/토론, agentDebate.ts)
+    // 서로의 답을 따지는 일은 토론 대화가 맡는다 (/토론, agentDebate.ts)
     const seen = { items: c.items.slice() }
     void (async () => {
       const asked = askedText(m.text, m)

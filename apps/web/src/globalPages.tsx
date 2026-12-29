@@ -91,7 +91,7 @@ export const GLOBAL_PAGES: {
     // 첫 화면의 라이브러리 정보, 목록의 분류 정보, 개념노트의 정보 | 기록 (10/10 노트 화면 틀)
     right: (r) => r.page === 'library',
     render: (p) => p.route.page === 'library' && isListRoute(p.route)
-      ? <KnowledgeList info={p.library} filters={{ subjectPrefix: p.route.subjectPrefix, issue: p.route.issue, check: p.route.check, showEmpty: p.route.showEmpty }} rightOpen={p.rightOpen} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />
+      ? <KnowledgeList info={p.library} filters={{ subjectPrefix: p.route.subjectPrefix, issue: p.route.issue, check: p.route.check, showEmpty: p.route.showEmpty, scope: p.route.scope }} rightOpen={p.rightOpen} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />
       : <LibraryPage info={p.library} topic={p.route.page === 'library' ? p.route.topic : undefined} rightOpen={p.rightOpen} layout={p.ui.layouts?.knowledge} onLayout={(next) => p.onLayout('knowledge', next)} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />,
     badge: () => <LibraryRailCount />,
   },
