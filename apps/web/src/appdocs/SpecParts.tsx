@@ -30,19 +30,32 @@ export function SpecParts(p: PartsProps) {
   </>
 }
 
+/** 번호가 있고 답한 물음 */
+const saidAsks = (spec: SpecDoc) => spec.questions.flatMap((q) => (q.id && q.answer ? [{ id: `${spec.file}#${q.id}`, q, was: q.answer }] : []))
+/** 글에 적힌 차례 */
+const specOrder = <T extends { q: SpecDoc['questions'][number] }>(spec: SpecDoc, asks: T[]): T[] => spec.questions.flatMap((q) => asks.filter((x) => x.q === q))
+
 /** 승인하기 전: 「승인할 내용」 여섯 칸은 펼치고, 「자세한 내용」 여섯 칸은 한 줄씩 두고 누르면 편다 */
 function ToApprove({ report, spec, risk, opts, facts, course, answer, onWrite }: PartsProps) {
   const detail = report.parts.slice(BRIEF_COUNT).filter((p) => p.text !== null)
   // 진행이 있는 명세의 물음은 맨 위에 이미 있다 (CourseAsks)
   const asks = course ? [] : specAsks(spec)
+  // 답한 물음은 답 한 줄로 접고, 승인하기 전에는 바꿀 수 있다. 바깥 초안의 답은 그 PR의 에이전트가 적으므로 여기서 바꾸지 않는다 (AskBoard)
+  const said = course || spec.approved || spec.archived ? [] : saidAsks(spec)
   return <>
     <section className="ad-parts" data-ui="승인할 내용">
       <p className="ad-parts-name">{t('승인할 내용', 'What you approve')}{spec.approved && <span data-ui="승인할 내용의 승인">{t('승인함', 'Approved')}</span>}</p>
-      {report.parts.slice(0, BRIEF_COUNT).map((p) => (p.name === '정할 것' && asks.length ? <Decide key={p.n} part={p} asks={asks} answer={answer} opts={opts} /> : <OpenPart key={p.n} part={p}><Written part={p} opts={opts} onWrite={onWrite} /></OpenPart>))}
+      {report.parts.slice(0, BRIEF_COUNT).map((p) => (p.name === '정할 것' && (asks.length || said.length) ? <Decide key={p.n} part={p} n={asks.length} asks={specOrder(spec, [...asks, ...said])} answer={answer} opts={opts} /> : <OpenPart key={p.n} part={p}><Written part={p} opts={opts} onWrite={onWrite} /></OpenPart>))}
       {facts}
     </section>
     {detail.length > 0 && <FoldedParts ui="자세한 내용" name={t('자세한 내용', 'Details')} parts={detail} report={report} spec={spec} risk={risk} opts={opts} onWrite={onWrite} />}
   </>
+}
+
+/** 「승인할 내용」 여섯 칸만: 목표에서 명세를 펼쳤을 때 (GoalBundle.tsx). 승인한 명세의 진행 중 물음은 명세의 글에서 답한다 */
+export function SpecBrief({ report, spec, opts, answer }: Pick<PartsProps, 'report' | 'spec' | 'opts' | 'answer'>) {
+  const asks = specAsks(spec), said = spec.approved ? [] : saidAsks(spec)
+  return <>{report.parts.slice(0, BRIEF_COUNT).map((p) => (p.name === '정할 것' && (asks.length || said.length) ? <Decide key={p.n} part={p} n={asks.length} asks={specOrder(spec, [...asks, ...said])} answer={answer} opts={opts} /> : <OpenPart key={p.n} part={p}><Written part={p} opts={opts} onWrite={undefined} /></OpenPart>))}</>
 }
 
 /** 승인한 뒤 (12/26 사용자 결정, 시안 spec-after-approval): 「지금 어디까지」에 7 작업 계획 · 8 완료 조건 · 6 확인할 것을 펼치고, 승인한 글은 한 줄씩 접는다 */
@@ -75,10 +88,10 @@ export function Unwritten({ n, onWrite }: { n: number; onWrite: PartsProps['onWr
 }
 const Written = ({ part: { n, text }, opts, onWrite }: { part: Part; opts: RenderOptions; onWrite: PartsProps['onWrite'] }) => (text !== null ? <ObsidianMarkdown text={text} options={opts} /> : <Unwritten n={n} onWrite={onWrite} />)
 
-/** 승인하기 전의 「4 정할 것」: 답할 물음은 그 자리에서 고르거나 답하고, 답한 물음과 나머지 글은 적힌 대로 보인다 */
-function Decide({ part, asks, answer, opts }: { part: Part; asks: ReturnType<typeof specAsks>; answer: AnswerAt; opts: RenderOptions }) {
+/** 승인하기 전의 「4 정할 것」: 답할 물음은 카드에서 고르고, 답한 물음은 답 한 줄로, 나머지 글은 적힌 대로 보인다 */
+function Decide({ part, n, asks, answer, opts }: { part: Part; /** 답하지 않은 물음의 수 */ n: number; asks: (ReturnType<typeof specAsks>[number] & { was?: string })[]; answer: AnswerAt; opts: RenderOptions }) {
   const rest = withoutQuestions(part.text ?? '', asks.map((x) => x.q.id))
-  return <OpenPart part={part} n={asks.length}>
+  return <OpenPart part={part} n={n}>
     {rest && <ObsidianMarkdown text={rest} options={opts} />}
     <SpecAsks {...answer} asks={asks} opts={opts} />
   </OpenPart>
@@ -86,7 +99,7 @@ function Decide({ part, asks, answer, opts }: { part: Part; asks: ReturnType<typ
 
 function OpenPart({ part, n, side, children }: { part: Part; /** 답할 것의 수 */ n?: number; side?: ReactNode; children: ReactNode }) {
   return <div className="ad-part" data-ui="명세의 칸" data-ui-item={part.name}>
-    <h2><span className="ad-part-n">{part.n}</span>{PART_NAMES[part.name]}{n && <> <span className="rail-count">{n}</span></>}{side && <span className="ad-part-side">{side}</span>}</h2>
+    <h2><span className="ad-part-n">{part.n}</span>{PART_NAMES[part.name]}{!!n && <> <span className="rail-count">{n}</span></>}{side && <span className="ad-part-side">{side}</span>}</h2>
     <div className="ad-part-text">{children}</div>
   </div>
 }
