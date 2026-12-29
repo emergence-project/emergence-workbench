@@ -51,7 +51,7 @@ was: [design/screen-names]
 - **노트**: 연구노트 · 계산 노트 모두 (예전 블록 노트도 노트 폴더로 합침)
 - **테마**: 피드백을 묶는 주제(status.yaml의 theme). 프로젝트의 "주제"(Topic)와 다르다
 - **분류 · 분야**: 분류는 라이브러리 나무(subjects.yaml), 분야는 프로젝트 · 사람에 붙이는 태그(분류에서 고른다)
-- **성격 · 유형 · 종류**: 성격은 노트(증명 · 계산 …), 유형은 프로젝트(연구 · 업무 …), 종류는 피드백(디자인 · 버그 · 기능 · 질문)
+- **성격 · 종류**: 성격은 노트(증명 · 계산 …) · 프로젝트(연구 · 업무), 종류는 피드백(디자인 · 버그 · 기능 · 질문)
 <!-- en -->
 - **To check**: What the user looks at in person: the widget on the project home screen (notes awaiting review, agent edits and blocked items), the conditions the user checks in App docs, and the field of a spec and of a result report
 - **Version history**: The list of commits that changed a note or one block. Selecting a commit shows the changed text over the body. The app reads it from git
@@ -96,4 +96,4 @@ was: [design/screen-names]
 - **Note**: Research notes and calculation notes
 - **Theme**: The topic that groups feedback (theme in status.yaml). It is different from the "Topic" of a project
 - **Subject · Field**: A subject is the library tree (subjects.yaml). A field is a tag on a project or a person, picked from the subjects
-- **Kind · Type**: Kind of a note (proof, calculation …), type of a project (research, work …), and kind of feedback (design, bug, feature, question)
+- **Kind**: Kind of a note (proof, calculation …) or a project (research, work), and kind of feedback (design, bug, feature, question)
