@@ -426,10 +426,8 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-line-mark .ac-line-dot :is(.g, .turn-dot) { margin: 0; box-shadow: 0 0 0 2px var(--ac-ring); }
 .ac-line-mark .ac-line-dot .ac-state.error-text::before { box-shadow: 0 0 0 2px var(--ac-ring); }
 .ac-line-meta { padding-left: calc(var(--side-ico) + var(--sp-2)); }
-/* 보관한 대화의 결과 요약 첫 줄 (11/16 정리 · 압축) */
-.ac-line-sum { font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(var(--side-ico) + var(--sp-2)); }
-/* 사용자 차례인 대화가 기다리는 카드의 첫 줄 (11/30 화면 결정 5 C): 상태 이름은 위 줄, 무엇을 해야 하는지는 이 옅은 한 줄 */
-.ac-line-wait { font-size: var(--fs-xs); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; padding-left: calc(var(--side-ico) + var(--sp-2)); }
+/* 상태 글의 자리에 오는 글: 기다리는 것 · 찾은 줄 · 보관한 결과의 첫 줄 (12/29 사용자 결정: 대화 줄은 제목과 그 아래 한 줄) */
+.ac-line-sum { color: var(--text-2); }
 
 /* 상단바 패널: 머리에 대화 고르기 · 새 대화 · 넓게 보기 */
 .ac-panel { min-width: 0; }
@@ -507,7 +505,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 @media (hover: none) { .ac-line-wrap .ac-line .label { padding-right: 48px; } }
 .ac-line .label.hide { visibility: hidden; }
 /* 줄이 맡은 명세나 PR (명세 133): 상태 · 시각 줄의 오른쪽 끝. 위 줄 오른쪽은 연필 자리다 */
-.ac-line-link { position: absolute; right: var(--sp-2); top: calc(var(--sp-1) + 22px); }
+.ac-line-link { position: absolute; right: var(--sp-2); top: calc(var(--sp-2) + var(--side-ico)); }
 /* 링크의 자리: 폭을 수로 정하지 않고, 보이지 않는 같은 글(.ac-line-room)이 링크만큼 비운다 (specLink.tsx LineMeta). 둘의 글자 크기는 같아야 한다 */
 .ac-line-meta.with-link { display: flex; gap: var(--sp-2); }
 /* 좁으면 시각이 먼저 줄고, 그다음 상태가 말줄임된다. 고친 줄 수는 줄지 않는다 */
@@ -515,6 +513,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-line-words > * { flex: none; }
 .ac-line-words > :is(.ac-line-state, .ac-line-time) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ac-line-words > .ac-line-time { flex: 1 1 0; }
+.ac-line-words.keep-time > .ac-line-time { flex: none; }
 .ac-line-room { flex: none; height: 0; visibility: hidden; font-size: var(--fs-xs); font-weight: var(--fw-medium); }
 /* 이름은 「PR #1234」가 다 보이는 폭까지만: 상태와 고친 줄 수가 먼저 보이게. 전체 이름은 툴팁에 있다 */
 :is(.ac-line-link, .ac-line-room) .ac-link-name { display: inline-block; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
