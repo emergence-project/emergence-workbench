@@ -588,6 +588,9 @@ export const DEFAULT_SCREENS = [
   ['docs-reader', '#/docs', '앱 소개 묶음'],
   ['docs-reader-guides', '#/docs/guides', '환경 central', '[data-ui="프로젝트 규칙 묶음"]'],
   ['docs-reader-guide-env', '#/docs/guides/central', '내 글 수정'],
+  // 앱의 글을 내 글로 (명세 157): 펼친 글 · 고치는 칸
+  ['docs-reader-guide-open', '#/docs/guides/project', '받는 글', '[data-ui="바꿀 수 있는 글"] .kcard-title'],
+  ['docs-reader-guide-edit', '#/docs/guides/library', '지침 고치기', '[data-ui="지침 수정"]'],
   // 앱 개발의 지침 화면은 없으니 지침을 설명하는 소개의 글로 간다
   ['docs-reader-guides-app', '#/docs/guides/rules', '확인 전'],
   ['about', '#/about', '앱 소개 묶음'],
