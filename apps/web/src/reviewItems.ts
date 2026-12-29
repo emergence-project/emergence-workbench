@@ -86,6 +86,19 @@ export function groupsOf(items: readonly ReviewItem[]): ReviewGroup[] {
   return [...out.values()]
 }
 
+/** 대화마다 모은 묶음: 왼쪽 「수정 검토」의 노트 ⋯에 대화마다 하나다 (명세 156 PR 4). 대화를 모르는 고침은 종류(이전 수정 · 대화 밖)마다 하나다 */
+export function byChat(groups: readonly ReviewGroup[]): ReviewGroup[] {
+  const out = new Map<string, ReviewGroup>()
+  for (const g of groups) {
+    const id = g.chat ? `chat|${g.chat}` : `none|${g.bundles[0]?.b.kind ?? 'outside'}`, old = out.get(id)
+    out.set(id, old ? { ...old, items: [...old.items, ...g.items], bundles: [...old.bundles, ...g.bundles] } : { ...g, id })
+  }
+  return [...out.values()]
+}
+
+/** 화면에서 본 제안을 가리키는 글. 에이전트가 같은 제안을 다시 쓰면 달라진다: 「모두 승인」은 보인 글만 승인한다 */
+export const seenKey = (x: Pick<ReviewItem, 'id' | 'after'>) => `${x.id}|${short(x.after)}`
+
 /**
  * 개념노트에서 접어 둘 제안 (12/28 사용자가 고른 시안): 기다리는 제안이 둘 이상이면 보고 있는 하나만 펼친다. 아직 고르지 않았으면 첫째를 펼친다.
  * 패널은 접힌 것을 제목 한 줄로, 본문은 태그로만 보인다. list = 보이는 차례

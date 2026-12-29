@@ -88,8 +88,8 @@ const SayHead = ({ s, link }: { s: Say; link?: ReactNode }) => <div className="k
 
 /** 왼쪽 「수정 검토」 화면의 줄 (12/28 사용자가 고른 시안): 번호 대신 절 이름, 바뀐 낱말 대신 문단(body)이 왼쪽에, 이유와 단추는 오른쪽에 */
 export interface PageRow {
-  /** 문단 위의 절 이름과 펼치기 */
-  head: ReactNode
+  /** 문단 위의 절 이름: 노트에서 자리를 찾지 못한 제안에만 */
+  head?: ReactNode
   /** 바뀐 문단. 고치는 중이면 그 자리의 편집기 */
   body: ReactNode
   /** 바로 위 제안과 이유가 같다: 되풀이하지 않는다 */
@@ -233,7 +233,7 @@ export function ReviewItemRow({ x, n, label, page, scope, on, applied, draw, inB
   if (page) return (
     <article {...root} className={`rvp-item rvn-item${on ? ' is-on' : ''}`}>
       <div className="rvn-text">
-        <div className="rvn-sec">{page.head}{tag}</div>
+        {(page.head || tag) && <div className="rvn-sec">{page.head}{tag}</div>}
         <div data-ui="제안 바뀐 줄">{page.body}</div>
         {below}
       </div>
