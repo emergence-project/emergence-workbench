@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { MyGuideView } from '@rw/core/contract/settings'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { DefaultsPane, MyGuideBanner, MyGuideIntro, MyGuideRow, MyGuidesMenu, plainTags } from './MyGuides'
+import { DefaultsPane, Editor, MyGuideBanner, MyGuideIntro, MyGuideRow, MyGuidesMenu, plainTags } from './MyGuides'
 
 const g = (mine: Partial<NonNullable<MyGuideView['mine']>> | null, id: MyGuideView['id'] = 'library'): MyGuideView => ({
   id, source: 'x.md', app: '# A\n\n- APP', appHash: '0'.repeat(16), file: '~/x', hash: 'h',
@@ -41,6 +41,13 @@ describe('앱 지침을 내 글로', () => {
   })
   it('내 글을 읽지 못하면 까닭을 적는다', () => {
     expect(draw(<MyGuideRow g={g({ using: 'app', problem: 'unreadable' })} onSaved={say} />)).toContain('내 글의 문제')
+  })
+  it('「수정」은 되돌린 뒤에도 남겨 둔 내 글에서 시작한다: 앱의 글로 시작해 저장하면 남겨 둔 글을 말없이 덮는다', () => {
+    const edit = (x: MyGuideView) => /<textarea[^>]*>([\s\S]*?)<\/textarea>/.exec(draw(<Editor g={x} onSaved={say} onClose={() => undefined} />))?.[1]?.trim()
+    expect(edit(g({ use: 'app', using: 'app' }))).toBe('MINE')
+    expect(edit(g({}))).toBe('MINE')
+    // 남긴 글이 없으면 앱의 글이다
+    for (const none of [g(null), g({ using: 'app', problem: 'empty', body: '' })]) expect(edit(none)).toBe('# A\n\n- APP')
   })
   it('꺾쇠 이름은 글자로 남긴다', () => expect(plainTags('사용자는 <대상>을 a < b')).toBe('사용자는 &lt;대상>을 a < b'))
 })
