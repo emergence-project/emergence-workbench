@@ -462,7 +462,7 @@ export const DEFAULT_SCREENS = [
   ['agent-feedback-card-edit', '#/agent/{central}', '피드백 카드 본문', '피드백 수정하기 버튼'],
   ['agent-feedback-card-done', '#/agent/{central}', '올린 피드백 보기'],
   // 토론 (11/20): 단계 띠 · 이름을 가린 답 A · B · 입장 바꿈 · 정리, 오른쪽 토론 설정 (shots.mjs, {debate})
-  ['agent-debate', '#/agent/{debate}', '토론 설정', '이 대화 칸 버튼'],
+  ['agent-debate', '#/agent/{debate}', '토론 설정', '토론 칸 버튼'],
   ['agent-debate-work', '#/agent/{debate}', '토론 단계 목록', '작업 현황 칸 버튼'],
   // 상단바 알림 종 (11/20 시안 4절 안 B): 누르면 지난 7일 알림 (반영됨 · 에이전트 · 피드백 · 오류)
   // 새 소식 맨 위는 반영 대기 새 버전 줄 (11/30, shots.mjs가 /api/app/status를 가로챔)
