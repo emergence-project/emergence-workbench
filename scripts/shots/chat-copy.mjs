@@ -73,6 +73,8 @@ const pick = (/** @type {Page} */ page, /** @type {string} */ a, /** @type {stri
   getSelection()?.setBaseAndExtent(from.n, from.i, to.n, to.i + /** @type {string} */ (b).length)
 }, [a, b])
 
+const bare = (/** @type {string} */ s) => s.replace(/[*`\s]/g, '')
+
 async function copied(/** @type {Page} */ page, key = 'c') {
   await page.evaluate(() => navigator.clipboard.writeText('(빈 것)'))
   await page.keyboard.press(`ControlOrMeta+${key}`)
@@ -124,7 +126,8 @@ await caseOf('selection-stays-in-chat', async (page) => {
     await page.mouse.up()
     assert(await inside(), where)
     const text = await copied(page)
-    assert(text !== '(빈 것)' && `${ASKED}\n\n${ANSWER}`.includes(text.slice(-3)), `${where}: ${text}`)
+    // 시작한 글자는 글꼴에 따라 다르다: 굵은 글 가운데면 그 조각만 감싸므로(**강**) 기호를 빼고 견준다
+    assert(text !== '(빈 것)' && bare(`${ASKED}\n\n${ANSWER}`).includes(bare(text)), `${where}: ${text}`)
     assert.doesNotMatch(text, /보내기|대화 목록|이어서 쓰기|복사/, where)
     assert.equal(await page.evaluate(() => document.body.classList.contains('picking-in-room')), false)
   }
