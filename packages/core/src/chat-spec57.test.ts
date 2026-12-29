@@ -196,6 +196,29 @@ describe('명세 57 다섯째 검토가 찾은 꼴', () => {
   })
 })
 
+describe('읽는 프로그램이 파일을 쓰거나 코드를 받는 남은 꼴 (12/29)', () => {
+  it('tree · yq · uniq · xxd 의 값을 모르는 변수는 sort 처럼 읽지 못한 줄이다', () => {
+    for (const c of ['tree $x', 'yq $x', 'uniq $x', 'xxd $x', 'tree -L 2 $x', 'yq .a "$f"', 'ls | uniq $x', 'nice tree $x', 'tree $(cat o)', 'sort $x a.md']) expect(unread(c), c).toEqual({ why: 'var' })
+    for (const c of ['x=src; tree $x', 'for f in a.md b.md; do uniq $f; done', 'tree src/$x', 'tree -L 2 src', 'yq .a n.yml', 'ls | sort | uniq -c', 'xxd a.bin', 'tree $HOME']) expect(unread(c), c).toBeUndefined()
+  })
+  it('less · more 의 -o · -O · --log-file 과 file -C · --compile 은 편집이다', () => {
+    for (const c of ['less -o log f', 'less -olog f', 'ls | less -NO log', 'less --log-file=log f', 'less --LOG-FILE=log f', 'less --log=x f', 'more -o log f', 'file -C -m x', 'file -bC -m x', 'file -0C -m x','file --compile -m x', 'file --comp -m x', 'ls | xargs file -C -m x']) expect(k(c), c).toBe('edit')
+    for (const c of ['less f', 'less -N f', 'less --no-init f', 'less --long-prompt f', 'ls | less', 'more f', 'file a', 'file -b --mime-type a', 'ls | xargs file']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
+  })
+  it('xargs 가 붙이는 낱말이 awk 의 코드가 되면 읽기로 두지 않는다', () => {
+    for (const c of ['echo x | xargs awk', 'echo x | xargs nice awk', 'echo x | xargs awk -F ,', 'echo x | xargs awk -v a=1', 'echo x | xargs awk --', "echo x | xargs -I{} awk 'NR=={}' f", 'echo x | xargs -I{} awk {} f', 'echo x | xargs -I{} awk -f {} f', 'echo x | xargs -J % awk % f', "echo x | xargs -J % awk -F % '{print}' f", "echo x | xargs -J % awk -v % '{print}' f"]) {
+      expect(k(c), c).toBe('run')
+      expect(unread(c), c).toBeDefined()
+    }
+    // $1 이 든 프로그램은 unreadWhy 가 전부터 xargs 안에서 변수로 읽어 묻는다: 여기서는 판정만 본다
+    expect(k("ls | xargs awk '{print $1}'")).toBe('read')
+    for (const c of ["ls | xargs awk '{print}'", "ls | xargs awk -F, '{print}'", "ls | xargs awk -F , -v a=1 '{print a}'", "ls | xargs -I{} awk '{print}' {}", "ls | xargs -I{} awk -v n={} '{print n}' f", "ls | awk '{print $1}'"]) {
+      expect(k(c), c).toBe('read')
+      expect(unread(c), c).toBeUndefined()
+    }
+  })
+})
+
 describe('xargs 가 붙이는 낱말로 파일을 쓰는 읽는 프로그램', () => {
   it('옵션 하나로 쓰는 것(sort -o · tree -o · yq -i)과 둘째 이름에 쓰는 것(uniq · xxd · pdftotext)은 읽기로 두지 않고, 읽지 못한 줄이다', () => {
     for (const c of ['echo -o n.md a.md | xargs sort', 'echo -o n.md a.md | xargs nice sort', 'echo -on.md | xargs -I{} sort {} a.md', 'echo on.md | xargs -I{} sort -{} a.md',
