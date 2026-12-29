@@ -39,6 +39,17 @@ describe('개념노트 색인', () => {
     expect(ix.subjects({})).toEqual([{ subject: 'Mathematics › CO', count: 1 }, { subject: 'Mathematics › GT', count: 2 }, { subject: '', count: 1 }])
   })
 
+  it('프로젝트 공통지식만 거른다. 표시를 지우면 빠진다 (명세 165 C4)', () => {
+    const lone = path.join(lib, 'concepts', 'lone.md'), raw = fs.readFileSync(lone, 'utf8')
+    fs.writeFileSync(lone, raw.replace('title: Lonely', 'title: Lonely\nscope: shared'))
+    ix.refresh(true)
+    expect(ix.list({ scope: 'shared', showEmpty: true }).items.map((r) => r.id)).toEqual(['lone'])
+    expect(ix.list({ showEmpty: true }).total).toBe(5)
+    fs.writeFileSync(lone, raw)
+    ix.refresh(true)
+    expect(ix.list({ scope: 'shared', showEmpty: true }).total).toBe(0)
+  })
+
   it('찾기: 이름·다른 이름은 띄어쓰기·대소문자 없이, 본문은 전문 검색 (한글도)', () => {
     expect(ix.list({ q: 'plane' }).items.map((r) => r.id)).toEqual(['pg'])
     expect(ix.list({ q: 'planegraph' }).items[0]!.id).toBe('pg')

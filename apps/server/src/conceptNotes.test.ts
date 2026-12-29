@@ -138,6 +138,26 @@ describe('개념노트 API', () => {
     expect(fs.readdirSync(path.join(tmp, 'library/concepts')).filter((f) => /^kempe recoloring/i.test(f))).toEqual(['Kempe recoloring.md'])
   })
 
+  it('지식 종류를 켜고 끄면 scope만 바뀌고, 다른 정보를 고쳐도 남는다 (명세 165 C2)', async () => {
+    const file = path.join(tmp, 'library/concepts/planar-graph.md'), before = fs.readFileSync(file, 'utf8')
+    const read = async () => (await app.inject({ url: '/api/concepts/planar-graph' })).json()
+    const set = async (shared: boolean) => app.inject({ method: 'PUT', url: '/api/concepts/planar-graph/scope', payload: { shared, baseHash: (await read()).hash } })
+    const on = (await set(true)).json()
+    expect(on).toMatchObject({ checked: 'ok', meta: { scope: 'shared' } })
+    const lines = fs.readFileSync(file, 'utf8').split('\n')
+    expect(lines.filter((l) => l !== 'scope: shared')).toEqual(before.split('\n'))
+    // 머리말의 다른 칸을 고쳐도 남는다
+    await app.inject({ method: 'PATCH', url: '/api/researches/_library/docs/head', payload: { doc: 'planar-graph', patch: { summary: '요약' }, baseHash: on.hash } })
+    expect((await read()).meta.scope).toBe('shared')
+    expect((await app.inject({ method: 'PUT', url: '/api/concepts/planar-graph/scope', payload: { shared: false, baseHash: 'old' } })).statusCode).toBe(409)
+    expect((await set(false)).json().meta.scope).toBeUndefined()
+    fs.writeFileSync(file, before)
+    // 「프로젝트」 탭에서 만든 노트는 처음부터 공통지식이다
+    const c = (await app.inject({ method: 'POST', url: '/api/library/concepts', payload: { title: 'Shared recipe', shared: true } })).json()
+    expect((await app.inject({ url: `/api/concepts/${encodeURIComponent(c.id)}` })).json().meta.scope).toBe('shared')
+    fs.rmSync(path.join(tmp, 'library', `${c.id}.md`))
+  })
+
   it('읽기, 기호 모음, 사용자 확인', async () => {
     const r = await app.inject({ url: '/api/concepts/planar-graph' })
     expect(r.statusCode).toBe(200)
