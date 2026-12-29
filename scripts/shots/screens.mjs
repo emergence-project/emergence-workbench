@@ -71,8 +71,11 @@ export const DEFAULT_SCREENS = [
   ['repos', '#/repos', '저장소 줄'],
   // 프로젝트 하나의 저장소 (12/23): 에이전트 왼쪽 사이드바의 「저장소」 줄이 여는 가운데 화면
   ['agent-repo', '#/agent/repo/{rid}', '저장소 줄'],
-  // 규칙 쪽 (옛 AGENTS.md 쪽): 저장소의 AGENTS.md, STATUS.md의 규칙 절, workbench/decisions/
-  ['info-agents', '#/r/{rid}/agents', '결정'],
+  // 규칙과 운영 (명세 158): 승인해야 바뀌는 글과 에이전트가 바로 고치는 글의 두 단. 어두운 화면과 폰도
+  ['info-agents', '#/r/{rid}/agents', '글 줄'],
+  ['dark-info-agents', '#/r/{rid}/agents', '글 줄'],
+  // 연 운영 문서: 마지막으로 고친 이와 버전 기록, ⋯의 「지침으로 옮기기」
+  ['operating-doc', '#/r/{rid}/agents', '운영 문서 고친 때', '[data-ui="글 줄"] [title$="direction-memo.md"]'],
   // 지침 파일 탭 (명세 126): 규칙 아래 파일 줄 · 잠그기 · 연필, 연필을 누른 원문
   ['guide-file', '#/r/{rid}/f/workbench%2Frules%2Fwriting-style.md', '지침 잠금'],
   ['guide-file-edit', '#/r/{rid}/f/workbench%2Frules%2Fwriting-style.md', '지침 원문', '[data-ui="지침 고치기"]'],
@@ -761,7 +764,7 @@ export const DEFAULT_SCREENS = [
   ['settings-agent-detail-claude', '#/settings/agents/permissions', '에이전트 계정', ['[data-ui="에이전트 목록으로"]', '[data-ui="대화 에이전트"]:has-text("Claude")']],
   // 에이전트 도구와 연결: 이 앱을 부르는 에이전트(MCP) · 터미널 세션(상태 알리기 스위치 하나 + 최근 세션)
   ['settings-agent-tools', '#/settings/agents/tools', '상태 알리기'],
-  // 이 프로젝트의 대화가 받는 지침: 프로젝트 정보 › 규칙의 접은 줄
+  // 이 프로젝트의 대화가 받는 지침: 프로젝트 정보 › 규칙과 운영의 접은 줄
   ['info-agents-guide', '#/r/sample-research/agents', '받는 지침 글', ['[data-ui="이 프로젝트의 대화가 받는 지침"] > summary']],
   // 대화가 쓰는 도구 (12/2): MCP 서버 표(앱 도구 고정 줄 + 예제 github) · 추가 창
   ['settings-agent-mcp', '#/settings/agents/tools', '대화가 쓰는 도구'],
@@ -987,6 +990,7 @@ export const PHONE_SCREENS = [
   // 폰으로 #/를 처음 열면 내 차례로 간다 (10/31). 그래서 폰 화면의 맨 앞에 둔다. 넷째 칸이 있으면 그것을 눌러 연 뒤 찍는다
   ['phone-home', '#/', '홈의 답할 것'],
   ['phone-make', '#/', '새로 만들기 시트', '[data-ui="새로 만들기"]'],
+  ['phone-info-agents', '#/r/{rid}/agents', '글 줄'],
   ['phone-manage', '#/manage', '관리 앱 수정'],
   ['phone-shelves', '#/shelves', '라이브러리 자료'],
   ['phone-study', '#/library/study', '책 · 강의 줄'],

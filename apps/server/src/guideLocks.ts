@@ -49,13 +49,13 @@ export const lockedNames = (repo: string): string[] => [...new Set(lockedGuides(
 
 /** 에이전트에게 알리는 길. 지침 제안 도구가 없는 대화에도 맞게 적는다 */
 export const lockedSay = (file: string): string =>
-  `${file} is locked guidance (\`locked: true\` in its front matter): only the user changes or unlocks it. Do not write it another way. Show the user the new text and the reason: with a tool that proposes guidance changes if you have one, otherwise in the conversation, and the user edits it in Project info › Rules.`
+  `${file} is locked guidance (\`locked: true\` in its front matter): only the user changes or unlocks it. Do not write it another way. Show the user the new text and the reason: with a tool that proposes guidance changes if you have one, otherwise in the conversation, and the user edits it in Project info › Rules and operations.`
 
 /** 노트 도구로 지침 파일을 열거나 고치려 할 때 거절에 덧붙이는 길 (notPart, agentEdits.ts noteRow). 지침이 아니면 빈 글 */
 export const guideNotNote = (file: string): string =>
   !TOP_GUIDES.includes(file) && !RULE.test(file) ? ''
-    : t('. 지침 파일입니다. 읽기는 파일 읽기로 하고, 바꿀 글은 guide_propose로 제안합니다. 그 도구가 없으면 사용자에게 보입니다. 사용자는 프로젝트 정보 › 규칙에서 고칩니다',
-      '. It is a guidance file: read it with a file read and propose a change with guide_propose. Without that tool, show the user the new text; the user edits it in Project info › Rules')
+    : t('. 지침 파일입니다. 읽기는 파일 읽기로 하고, 바꿀 글은 guide_propose로 제안합니다. 그 도구가 없으면 사용자에게 보입니다. 사용자는 프로젝트 정보 › 규칙과 운영에서 고칩니다',
+      '. It is a guidance file: read it with a file read and propose a change with guide_propose. Without that tool, show the user the new text; the user edits it in Project info › Rules and operations')
 
 /** 원고 · 노트의 파일이 아닐 때의 거절 (manuscript.ts) */
 export const notPart = (file: string): string => `${t(`원고에 속한 파일이 아님: ${file}`, `Not a file of the manuscript: ${file}`)}${guideNotNote(file)}`
