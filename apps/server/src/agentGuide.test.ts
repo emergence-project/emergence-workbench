@@ -40,7 +40,7 @@ describe('대화 종류마다 받는 지침 (agentGuide)', () => {
 
   it('명세 133 C11: 모든 대화가 AGENTS.md와 .agents/의 글을 받는다', () => {
     for (const kind of GUIDE_KINDS) {
-      expect(g(kind), kind).toContain(kind === 'project' ? '(.agents/rules/research-use.md)' : '(.agents/rules/working.md)') // 연구 대화는 명세 136
+      expect(g(kind), kind).toContain(kind === 'project' || kind === 'library' ? '(.agents/rules/research-use.md)' : '(.agents/rules/working.md)') // 연구 대화는 명세 136
       expect(g(kind), kind).toContain('앱 지침(.agents/)')
       expect(g(kind), kind).not.toContain('app-guide')
     }

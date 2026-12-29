@@ -49,7 +49,7 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
   const { feedbackDir, feedbackSync } = opts
   const claims = feedbackDir && opts.feedbackPublish && feedbackSync ? oneComputer({ dir: feedbackDir, machine: machineName(), pull: feedbackSync }) : undefined
   const checker = writer && appDocsChecker({ docs, writer, configDir: opts.configDir, chats: () => ctx.agentChats, accounts: () => ctx.agentChats?.doneCheck, ...(claims && { claims }) })
-  if (writer && checker) repeat(app, { first: 20_000, every: 60_000, run: () => docsRound(writer, checker, (m) => console.warn(m)), onError: (e) => console.warn(`앱 문서: ${e instanceof Error ? e.message : String(e)}`) })
+  if (writer && checker) repeat(app, { name: '앱 문서', first: 20_000, every: 60_000, run: () => docsRound(writer, checker, (m) => console.warn(m)), onError: (e) => console.warn(`앱 문서: ${e instanceof Error ? e.message : String(e)}`) })
   // 앱 고치기 대화의 제안 카드 (agentGuideCard.ts): 에이전트는 카드를 열 뿐이고, write는 사용자가 카드에서 「승인」을 누른 뒤에만 불린다
   if (writer) ctx.appDocDoor = {
     read: async (_, p) => {
@@ -61,6 +61,7 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
     write: async (_, p, body, seen) => { await writer.proposed(p, seen, body, 'approve'); return {} },
   }
   // 에이전트의 「다시 시도」 (doc_pr_retry): 부르는 대화는 대화 쪽이 확인한다 (agentChatsAppPr.ts docRetry). 이 파일의 길은 열지 않는다
+  if (checker) ctx.goalCheck = checker.goal
   if (writer) ctx.docRetry = (number) => writer.retryPr(number)
   /** 쓰는 길은 화면의 사용자만: 에이전트의 요청은 거절한다 */
   const user = (req: FastifyRequest) => {
@@ -122,7 +123,7 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
 
   app.post('/api/app-docs/write', replies(C.AppDocWritten), async (req): Promise<C.AppDocWritten> => {
     const on = user(req), b = parseBody(C.AppDocWriteBody, req.body)
-    return b.op === 'words' ? on.checker.approve(b.id) : on.writer.do(b)
+    return b.op === 'words' ? on.checker.approve(b.id) : b.op === 'bundle' ? on.checker.approveBundle(b.path, b.key) : on.writer.do(b)
   })
   app.post('/api/app-docs/write/act', replies(C.AppDocActed), async (req): Promise<C.AppDocActed> => {
     const on = user(req), { chat = null, ...r } = await on.writer.choose(parseBody(C.AppDocWriteAct, req.body))
@@ -131,6 +132,11 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
   app.post('/api/app-docs/check', replies(C.AppDocCheck), async (req): Promise<C.AppDocCheck> => {
     const on = user(req)
     return on.checker.start(parseBody(C.AppDocCheckBody, req.body))
+  })
+  app.get('/api/app-docs/bundle', replies(C.AppDocBundle), async (req): Promise<C.AppDocBundle> => {
+    const { checker } = user(req), { path: p } = parseBody(C.AppDocBundleQuery, req.query)
+    await checker.collect()
+    return checker.bundle(p)
   })
   app.delete('/api/app-docs/check', replies(C.AppDocOk), async (req): Promise<C.AppDocOk> => {
     user(req).checker.drop(parseBody(C.AppDocCheckId, req.query).id)

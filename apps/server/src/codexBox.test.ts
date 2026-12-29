@@ -248,7 +248,7 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
       const got = shim.toCodex({ id: 1, method: 'thread/start', params: { cwd: '/w', environments: [], unknown: 1, sandbox: 'danger-full-access', approvalPolicy: 'never', config: { skills: { config: [] }, mcp_servers: { a: {}, workbench: { url: 'u' } }, projects: { '/r': { trust_level: 'trusted' } }, features: { x: true, cwd_relative_turn_diffs: false }, hooks: {}, sandbox_mode: 'x', 'permissions.a': 1, default_permissions: 'b' } } }, 'n', '/here', ['user.one'])
       expect(got).toEqual({ opens: true, send: { id: 1, method: 'thread/start', params: { cwd: '/w', config: { skills: { config: [] }, mcp_servers: { 'user.one': { enabled: false }, workbench: { url: 'u' } }, 'features.cwd_relative_turn_diffs': false, projects: { '/w': { trust_level: 'untrusted' }, '/r': { trust_level: 'untrusted' }, '/here': { trust_level: 'untrusted' } } }, permissions: 'n', approvalPolicy: shim.APPROVAL, approvalsReviewer: 'user' } } })
       expect(shim.toCodex({ id: 2, method: 'turn/start', params: { threadId: 't', sandboxPolicy: { type: 'dangerFullAccess' }, runtimeWorkspaceRoots: ['/'] } }, 'n').send!.params).toEqual({ threadId: 't', permissions: 'n', approvalPolicy: shim.APPROVAL, approvalsReviewer: 'user' })
-      for (const method of ['model/list', 'initialized', 'thread/compact/start']) expect(shim.toCodex({ id: 3, method }, 'n'), method).toEqual({})
+      for (const method of ['model/list', 'permissionProfile/list', 'initialized', 'thread/compact/start']) expect(shim.toCodex({ id: 3, method }, 'n'), method).toEqual({})
       expect(shim.toCodex({ id: 3, result: {} }, 'n')).toEqual({})
     })
     it('묶음을 거치지 않는 요청은 넘기지 않고, 격리 밖으로 나가는 허락은 거절한다. MCP의 허락은 그대로 넘긴다', () => {

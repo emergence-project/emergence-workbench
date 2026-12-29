@@ -6,6 +6,7 @@ import { DEFAULT_AGENT_PREFS, DEFAULT_AGENT_SETTINGS, normalizeAgentSettings } f
 import { ClaudeQueue, dailyDue } from './instructions.js'
 import { isolationHere } from './agentIsolation.js'
 import { makeRepo, tmp, useSampleApp } from './testkit.js'
+import { SCREEN } from './testPassword.js'
 
 useSampleApp()
 // 대화 종류별 설정 (12/1): 처음 값과 이 컴퓨터의 격리 칸 (보기만)
@@ -69,6 +70,8 @@ describe('설정 › 에이전트: 지시 처리', () => {
     const a = buildApp({ configDir: dir })
     expect((await a.inject({ method: 'GET', url: '/api/settings/agents' })).json().devReport).toBeUndefined()
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-agent': 'claude-code' }, payload: { devReport: 'off' } })).statusCode).toBe(403)
+    // 누가 검토할지도 사용자가 정한다 (명세 168)
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-agent': 'claude-code' }, payload: { reviewBy: [] } })).statusCode).toBe(403)
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { devReport: 'off' } })).json().devReport).toBe('off')
     await a.close()
     const b = buildApp({ configDir: dir })
@@ -138,7 +141,7 @@ describe('설정 › 에이전트: 지시 처리', () => {
     const { a, R, queue, add, record } = await setup('reply', 'instant', ask)
     const id = await add('표를 정리해 줘')
     await queue.idle()
-    expect((await a.inject({ method: 'POST', url: `${R}/${id}/reply`, payload: { text: '열 하나 더' } })).statusCode).toBe(200)
+    expect((await a.inject({ method: 'POST', url: `${R}/${id}/reply`, headers: SCREEN, payload: { text: '열 하나 더' } })).statusCode).toBe(200)
     await queue.idle()
     expect(ask).toHaveBeenCalledTimes(2)
     expect((await record(id)).state).toBe('답함')

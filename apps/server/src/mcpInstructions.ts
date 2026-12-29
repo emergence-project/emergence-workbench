@@ -12,7 +12,7 @@ const safety = (manuscripts: string, results: string, reviewed: string) => [
   ...shared(manuscripts, results),
 ].join('\n')
 /** 확인한 노트의 고침은 제안으로 남는다 (명세 136 5) */
-const REVIEWED = '- A note or concept note the user has reviewed (concept note checked: ok, note status solved) or locked changes only when the user approves: your edits to it are kept as suggestions.'
+const REVIEWED = '- A note or concept note the user has reviewed (checked, even if edited since, or note status solved) or locked changes only when the user approves: your edits to it are kept as suggestions.'
 /** 중앙 · 앱 개발 대화의 글은 바꾸지 않는다 (명세 136 C9). 그 대화에는 노트를 쓰는 도구가 없다 */
 const REVIEWED_APP = '- A note or concept note the user has reviewed (concept note checked: ok, note status solved) needs the user\'s permission in the conversation. The first attempt is refused and shown to the user; ask, and only after they agree send again with approved: true.'
 const shared = (manuscripts: string, results: string) => [
@@ -24,7 +24,7 @@ const shared = (manuscripts: string, results: string) => [
 /**
  * 연구 대화(프로젝트 · 라이브러리)가 받는 안전 규칙 (명세 136 C3): 그 대화에 켜진 도구만 말하고, 파일 고치기는 여는 줄(researchBrief.ts)과 같게 적는다.
  * notesOff · conceptsOff = 노트 · 개념노트를 쓰는 도구가 없음(agentNoteTools.ts), asked = 앱이 한 가지만 시켜 연 대화(agentAskedTools.ts)
- * library = 지식 라이브러리 대화: 서버가 지침 제안을 거절한다(agentGuideCard.ts guideScope)
+ * library = 지식 라이브러리 대화: 앱에 든 지침만 제안한다(agentGuideCard.ts guideScope). 프로젝트의 지침 안내는 넣지 않는다
  */
 export const researchSafety = (o: { notesOff?: boolean; conceptsOff?: boolean; asked?: boolean; library?: boolean } = {}): string => {
   const notes = !o.notesOff && !o.asked

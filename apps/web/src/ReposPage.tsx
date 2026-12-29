@@ -12,6 +12,7 @@ import { Icon } from './icons'
 import { Empty } from './parts/Empty'
 import { cx } from './parts/cx'
 import { IconButton, TextButton } from './parts/Button'
+import { SideRow } from './parts/SideRow'
 
 /**
  * 저장소 (12/23, 12/12 22:53 질문 진행, 시안 A): 프로젝트의 저장소는 에이전트 화면의 「저장소」 줄에서(AgentRepoPage),
@@ -156,13 +157,11 @@ function AllReposLine({ on }: { on: boolean }) {
 
 function LineButton({ on, state, meta, open }: { on: boolean; state: ReactNode; meta: string; open(): void }) {
   return (
-    <button className={`nav ac-line ac-central ac-outputs-line${on ? ' on' : ''}`} data-ui="저장소" aria-current={on ? 'page' : undefined} onClick={open}>
-      <span className="ac-line-top">
-        <span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.repo}</span><span className="label">{t('저장소', 'Repository')}</span>
-        {state}
-      </span>
-      <span className="ac-line-meta">{meta}</span>
-    </button>
+    <SideRow on={on} data-ui="저장소" title={meta} label={t('저장소', 'Repository')} onClick={open}
+      mark={<span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.repo}</span>}>
+      {state}
+    </SideRow>
+
   )
 }
 

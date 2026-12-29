@@ -133,3 +133,23 @@ describe('상자 옮기기와 장 더하기 (12/28)', () => {
     expect(r.html.slice(r.enter)).toMatch(/^<div data-text-path="box-1"/)
   })
 })
+
+describe('주소가 없는 쪽의 글 (명세 169)', () => {
+  const at = (html: string) => slideTexts(html).map((x) => html.slice(x.start, x.close))
+  it('글자를 바로 담은 가장 안쪽 상자를 글로 찾는다. 글 속의 굵게는 따로 나누지 않는다', () => {
+    expect(at('<html><head><title>쪽</title><style>p{}</style></head><body><div><h1>제목</h1><p>앞 <b>굵게</b> 뒤</p><button>저장</button></div></body></html>'))
+      .toEqual(['<h1>제목', '<p>앞 <b>굵게</b> 뒤', '<button>저장'])
+  })
+  it('스크립트 · 스타일 · 그림 속의 글과, 다른 상자를 담은 글, 닫히지 않은 글은 빼고 멈추지 않는다', () => {
+    expect(at('<body><script>const a = "<p>x</p>"</script><svg><text>축</text></svg><div>밖 <p>안</p></div><p>열림<p>닫힘</p></body>')).toEqual(['<p>안', '<p>닫힘'])
+    expect(at('<body><p>끝나지 않는 <b')).toEqual([])
+  })
+  it('주소가 하나라도 있으면 그 글들만 고친다. 앱이 더한 상자의 주소는 세지 않는다', () => {
+    expect(at('<p data-text-path="0">가</p><p>나</p>')).toEqual(['<p data-text-path="0">가'])
+    expect(at('<p>가</p><div data-text-path="box-1" data-placeholder="글">나</div>')).toHaveLength(2)
+  })
+  it('고친 글만 바뀌고 주소는 파일에 남지 않는다', () => {
+    const html = '<body><h1>제목</h1><p>본문</p></body>', texts = slideTexts(html)
+    expect(applyChanges(html, texts, new Map([[1, { n: 1, s: {}, c: ['고침'], same: false }]]))).toBe('<body><h1>제목</h1><p>고침</p></body>')
+  })
+})

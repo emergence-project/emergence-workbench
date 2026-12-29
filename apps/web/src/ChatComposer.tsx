@@ -251,8 +251,9 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const research = rid !== APP_RID && rid !== CENTRAL_RID
   const notes = useQuery({ queryKey: qk.notes(rid), queryFn: () => notesApi(rid).list(), enabled: research && menu?.kind === '@' }).data
   const topics = useQuery({ queryKey: qk.topics(rid), queryFn: () => api.research(rid).topics(), enabled: research && menu?.kind === '@' }).data
-  // 맥의 Claude Code 스킬 · 커넥터 (10/21 22:40): / 메뉴 · @ 메뉴에 함께 보인다. 이 대화가 받는 저장소 스킬도 (12/5 할 일 32)
-  const extras = useQuery({ queryKey: qk.agentExtras(rid), queryFn: () => agentChatsApi.extras(rid), enabled: !!menu, staleTime: 60_000 }).data
+  // 맥의 Claude Code 스킬 · 커넥터 (10/21 22:40): / 메뉴 · @ 메뉴에 함께 보인다. 이 대화가 받는 저장소 스킬도 (12/5 할 일 32). Claude가 아니면 그 에이전트가 읽는 저장소 스킬만 (12/29)
+  const agent = agentOf(settings.agent), claude = isClaude(agent)
+  const extras = useQuery({ queryKey: qk.agentExtras(rid, agent), queryFn: () => agentChatsApi.extras(rid, agent), enabled: !!menu, staleTime: 60_000 }).data
   // 앱 고치기 대화의 @ 파일은 그 대화의 작업 폴더에서 (12/23, appFiles.tsx). 새 대화는 아직 작업 폴더가 없다
   const chatFiles = useContext(RepoPathContext)?.rid, filesRid = research ? rid : isAppFiles(chatFiles) ? chatFiles : undefined
   const tree = useQuery({ queryKey: qk.repoTree(filesRid ?? ''), queryFn: () => api.research(filesRid ?? '').repoTree(), enabled: !!filesRid && menu?.kind === '@' && (menu.query.length >= 2) }).data
@@ -302,7 +303,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     const has = (s: string) => s.toLowerCase().includes(q)
     const out: MenuPick[] = []
     // 방 사람과 「모두」는 맨 위 (시안 §7-6): 고르면 @이름을 글에 넣는다. @al처럼 다른 이름(@all)으로 찾으면 그 이름을 넣는다
-    for (const p of room?.people ?? []) {
+    for (const p of (room?.when?.(text) ?? true) ? room?.people ?? [] : []) {
       const name = has(p.label) ? p.label : p.aka && has(p.aka) ? p.aka : undefined
       if (name) out.push({ key: `p:${p.label}`, label: `@${name}`, meta: p.meta, run: () => replaceToken(`@${name} `) })
     }
@@ -428,7 +429,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
           onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setClosed(null) }}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={onKey} onCompositionEnd={sendKey.onCompositionEnd} onPaste={onPaste} onCopy={onListCopy} onCut={onListCopy} />
         {menu && <CaretMenu box={box} picks={picks} hi={caretMenu.hi} setHi={caretMenu.setHi} command={menu.kind === '/'} ui={menu.kind === '/' ? '명령 메뉴' : '붙이기 메뉴'}
-          none={menu.kind === '@' ? (menu.query ? t('맞는 것이 없습니다', 'Nothing matches') : t('노트 · 주제 · 커넥터 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note, topic or connector name (files from two letters)')) : t('맞는 명령이 없습니다', 'No matching command')} />}
+          none={menu.kind === '@' ? (menu.query ? t('맞는 것이 없습니다', 'Nothing matches') : claude ? t('노트 · 주제 · 커넥터 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note, topic or connector name (files from two letters)') : t('노트 · 주제 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note or topic name (files from two letters)')) : t('맞는 명령이 없습니다', 'No matching command')} />}
       </div>
       {shownFail && <span className="error-text ac-hint">{shownFail}</span>}{room?.hint(text)}
       {picking && <ElementPicker title={t('화면 고르기', 'Pick on screen')} hint={t('화면 한 곳을 누르면 보낼 곳을 고릅니다 · Esc 취소', 'Click a part of the screen, then choose where it goes · Esc to cancel')}
@@ -451,7 +452,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
             )
             return <>
               {item(Icon.clip, t('파일 · 그림 올리기', 'Upload files or images'), () => file.current?.click())}
-              {item(Icon.pdf, research ? t('노트 · 프로젝트 파일 추가', 'Add notes or project files') : filesRid ? t('파일 추가', 'Add files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
+              {(research || filesRid || claude) && item(Icon.pdf, research ? t('노트 · 프로젝트 파일 추가', 'Add notes or project files') : filesRid ? t('파일 추가', 'Add files') : t('커넥터 추가', 'Add a connector'), () => startToken('@'), '@')}
               {item(Icon.screen, t('지금 화면 추가', 'Add current screen'), () => addAttach({ kind: 'screen', ref: readableHash(), label: (placeOf(document.title).at(-1) ?? t('첫 화면', 'Start')).slice(0, 200), text: screenLine() }), undefined, true)}
               {item(Icon.command, t('명령 · 스킬 고르기', 'Pick a command or skill'), () => startToken('/'), '/', true)}
             </>

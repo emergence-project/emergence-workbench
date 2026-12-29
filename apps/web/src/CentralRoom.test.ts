@@ -3,8 +3,8 @@ import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test } from 'vitest'
 import type { ChatItem } from '@rw/core/contract/agentChats'
-import { answerModel, answerPerm, MemberItem, RoomItem, RoomManage, roomOf, RoomStrip, useComposerRoom } from './CentralRoom'
-import { DebateMember } from './Debate'
+import { answerModel, answerPerm, MemberItem, RoomItem, RoomManage, roomOf, RoomStrip, useComposerDebate, useComposerRoom } from './CentralRoom'
+import { DebateMember, DebatePanel, seatModel } from './Debate'
 import { qk } from './queries'
 
 // 권한 이름과 설명 (12/26 피드백 「참가자 권한」): 방이 나오는 자리마다 이름이 같고, 마우스를 올리면 되는 일과 안 되는 일이 보인다
@@ -41,6 +41,15 @@ test('room news and the @ menu use the same permission names', () => {
   expect(news('read')).toContain('「요약」')
   const menu = draw(function Menu() { return createElement('p', null, useComposerRoom(true)?.people.map((p) => p.meta).join('|')) }, {})
   expect(menu).toContain('방장 · 수정|답변 · 제안|요약|')
+})
+
+// 명세 168 C12: 토론이 꺼진 앱에서는 입력란에 토론이 보이지 않는다
+test('any conversation offers a debate in its input only while debates are on', () => {
+  const Input = () => { const d = useComposerDebate(true); return createElement('p', null, d ? `${d.commands?.[0]?.cmd}|${d.when?.('/토론 맞나')}|${d.when?.('맞나')}` : 'none') }
+  const off = new QueryClient()
+  off.setQueryData(qk.agentCentral, {})
+  expect(draw(Input, {})).toContain('/토론|true|false')
+  expect(renderToStaticMarkup(createElement(QueryClientProvider, { client: off }, createElement(Input)))).toContain('none')
 })
 
 test('an answer shows the permission it was asked with, read from the answer itself', () => {
@@ -83,4 +92,28 @@ test('an answer shows the reported model; without a report it says so and names 
   expect(answerModel({ set: { model: 'gpt-6.3-astra[high]' } }, list)).toBe('모델 확인 불가 · 설정: GPT-6.3 Astra · 노력 높음')
   // 이 기능 전의 답
   expect(answerModel({}, list)).toBe('모델 확인 불가')
+})
+
+// 12/29: 답하지 않는 참가자를 멈출 길이 없었다
+test('a member that is still answering has a stop button, and a finished one has none', () => {
+  const it = { kind: 'member', at: '2026-12-29T10:00:00', by: 'gemini' }
+  expect(draw(MemberItem, { it: it as never })).toContain('data-ui="참가자 멈추기"')
+  for (const more of [{ text: '답' }, { error: '멈췄습니다' }]) expect(draw(MemberItem, { it: { ...it, ...more } as never })).not.toContain('참가자 멈추기')
+})
+
+// 12/29: 토론 설정이 노력을 뺀 모델 이름(g)을 보내, 그 에이전트가 모델을 적용하지 못하고 기본 모델로 답했다
+test('debate settings send the exact model an agent lists; Claude and Codex keep effort apart', () => {
+  const list = ['g/low', 'g/medium', 'h/high'].map((value) => ({ value, name: value, desc: '' }))
+  const ag = 'x-Antigravity' as const
+  expect(seatModel({ agent: ag }, 'g', list)).toEqual({ agent: ag, model: 'g/medium' })
+  expect(seatModel({ agent: ag, model: 'g/low', effort: 'high' }, 'h', list)).toEqual({ agent: ag, model: 'h/high' })
+  expect(seatModel({ agent: ag, model: 'g/low' }, '', list)).toEqual({ agent: ag })
+  expect(seatModel({ agent: 'codex', effort: 'high' }, 'g', list)).toEqual({ agent: 'codex', model: 'g', effort: 'high' })
+
+  const client = new QueryClient()
+  client.setQueryData(qk.agentModels(ag), list)
+  const seats = (model: string) => renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(DebatePanel, { chat: { id: 'd', state: 'idle', debate: { q: 'q', seats: [{ agent: ag, model }, { agent: ag, model: 'g/low' }], judge: { agent: 'claude-code' }, rounds: 1, skip: true, step: 'done', round: 0, by: 'user' } } as never })))
+  expect(seats('g/low')).not.toContain('다시 고르기')
+  // 전에 잘못 저장한 값은 고른 것처럼 보이지 않는다
+  expect(seats('g')).toContain('g/low · 다시 고르기')
 })

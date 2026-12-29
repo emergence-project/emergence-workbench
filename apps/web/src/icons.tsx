@@ -2,6 +2,7 @@
 export const Icon = {
   manuscript: <svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="1.5" /><path d="M8 3.5v17M11 8h5M11 12h5M11 16h3" /></svg>,
   home: <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7" /><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5" /></svg>,
+  folder: <svg viewBox="0 0 24 24"><path d="M3.5 18.5v-12h6l2 2.5h9v9.5z" /></svg>,
   back: <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>,
   forward: <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>,
   block: <svg viewBox="0 0 24 24"><path d="M7 4h7l4 4v12H7z" /><path d="M14 4v4h4M10 12h5M10 16h5" /></svg>,
@@ -52,6 +53,8 @@ export const Icon = {
   pencil: <svg viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z" /><path d="M13.5 7.5l3 3" /></svg>,
   highlight: <svg viewBox="0 0 24 24"><path d="M14.5 4.5l5 5-8 8H6.5v-5z" /><path d="M4 20.5h9" /></svg>,
   comment: <svg viewBox="0 0 24 24"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z" /><path d="M8 10h8M8 13.2h5" /></svg>,
+  /** 겹친 말풍선 둘: 확장 「토론」 (12/29) */
+  debate: <svg viewBox="0 0 24 24"><path d="M4.5 4h9A1.5 1.5 0 0 1 15 5.5v5a1.5 1.5 0 0 1-1.5 1.5H8l-3 2.8V12h-.5A1.5 1.5 0 0 1 3 10.5v-5A1.5 1.5 0 0 1 4.5 4z" /><path d="M18 9h1.5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H19v2.8L16 17h-4.5a1.5 1.5 0 0 1-1.5-1.5" /></svg>,
   // 칸 여닫기 (10/5 시안 "칸 여닫기 아이콘"): 여닫는 쪽을 채운 네모. 두 칸은 떨어진 네모 둘
   panelLeft: <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M5.5 5H9v14H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="currentColor" /></svg>,
   panelRight: <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M18.5 5H15v14h3.5a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" fill="currentColor" /></svg>,

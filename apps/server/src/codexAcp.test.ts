@@ -18,15 +18,15 @@ beforeEach(() => {
 afterEach(() => { process.env = { ...env }; for (const d of tmps.splice(0)) fs.rmSync(d, { recursive: true, force: true }) })
 
 /** npm 묶음 모양의 가짜 연결부 (package/dist/index.js) */
-function fakeTarball() {
+function fakeTarball(version = '0.0.1') {
   const src = tmp()
   fs.mkdirSync(path.join(src, 'package/dist'), { recursive: true })
   fs.writeFileSync(path.join(src, 'package/dist/index.js'), '// fake codex-acp\n')
-  fs.writeFileSync(path.join(src, 'package/package.json'), '{"type":"module","version":"0.0.1"}')
+  fs.writeFileSync(path.join(src, 'package/package.json'), JSON.stringify({ type: 'module', version }))
   const tgz = path.join(tmp(), 'acp.tgz')
   execFileSync('tar', ['-czf', tgz, '-C', src, 'package'])
   const data = fs.readFileSync(tgz)
-  const want = { version: '0.0.1', url: 'https://example.test/acp.tgz', integrity: `sha512-${crypto.createHash('sha512').update(data).digest('base64')}` }
+  const want = { version, url: 'https://example.test/acp.tgz', integrity: `sha512-${crypto.createHash('sha512').update(data).digest('base64')}` }
   const fetchFn = (async (url: string) => url === want.url ? new Response(data) : new Response('', { status: 404 })) as typeof fetch
   return { want, fetchFn }
 }
@@ -74,5 +74,20 @@ describe('Codex 연결부를 앱이 받기 (저장소에서 도는 앱도 「Cha
     await ensureCodexAcp(configDir, fetchFn, want)
     expect(ownAcpJs(configDir)).toBeTruthy()
     expect(ensureCodexAcp(configDir, fetchFn, want)).toBeNull()
+  })
+
+  it('앱이 판을 올리면 전에 받은 연결부를 바꾼다. 받지 못하면 전의 것을 그대로 쓴다', async () => {
+    const configDir = tmp(), codex = path.join(tmp(), 'codex'), old = fakeTarball(), next = fakeTarball('0.0.2')
+    fs.writeFileSync(codex, '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    process.env.RW_CODEX_BIN = codex
+    const js = await installCodexAcp(configDir, old.fetchFn, old.want)
+    const version = () => (JSON.parse(fs.readFileSync(path.join(configDir, 'codex-acp/package.json'), 'utf8')) as { version: string }).version
+    await ensureCodexAcp(configDir, (async () => { throw new Error('offline') }) as typeof fetch, next.want)
+    expect(ownAcpJs(configDir)).toBe(js)
+    expect(version()).toBe('0.0.1')
+    await ensureCodexAcp(configDir, next.fetchFn, next.want)
+    expect(ownAcpJs(configDir)).toBe(js)
+    expect(version()).toBe('0.0.2')
+    expect(ensureCodexAcp(configDir, next.fetchFn, next.want)).toBeNull()
   })
 })

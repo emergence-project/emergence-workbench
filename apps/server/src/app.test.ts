@@ -431,13 +431,13 @@ describe('화면 설정', () => {
     const configDir = path.join(tmp, 'config-ui')
     const a = buildApp({ configDir })
     expect((await a.inject({ method: 'GET', url: '/api/settings' })).json().ui).toMatchObject({ theme: 'system', fontSize: 'normal', editorSize: 12.5 })
-    const put = await a.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { theme: 'dark', editorSize: 14, accent: 'neon', density: 'compact' } } })
+    const put = await a.inject({ method: 'PUT', url: '/api/settings', payload: { ui: { theme: 'dark', editorSize: 14, accent: 'neon', density: 'compact', makeTable: 'csv', makeReport: 'docx' } } })
     expect(put.json().ui).toMatchObject({ theme: 'dark', editorSize: 14, accent: 'mono', density: 'compact', fontSize: 'normal' })
     await a.close()
 
     // 다시 켜도 남아 있다
     const b = buildApp({ configDir })
-    expect((await b.inject({ method: 'GET', url: '/api/settings' })).json().ui).toMatchObject({ theme: 'dark', editorSize: 14, density: 'compact' })
+    expect((await b.inject({ method: 'GET', url: '/api/settings' })).json().ui).toMatchObject({ theme: 'dark', editorSize: 14, density: 'compact', makeTable: 'csv', makeReport: 'auto' })
     expect(fs.readFileSync(path.join(configDir, 'config.yaml'), 'utf8')).toMatch(/ui:\n(?:\s+\w+: .*\n)*?\s+theme: dark/)
     await b.close()
   })

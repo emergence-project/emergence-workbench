@@ -12,7 +12,7 @@ import { pieceRenderer } from './noteRender'
 import { openRight, useRightMode } from './noteScreen'
 import { Button, IconButton } from './parts/Button'
 import { Empty } from './parts/Empty'
-import { MoreMenu } from './parts/MoreMenu'
+import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { Tag } from './parts/Tag'
 import { qk } from './queries'
 import { ReviewItemRow } from './ReviewItemRow'
@@ -86,20 +86,25 @@ function FoldedRow({ x, n, onOpen, itemRef }: { x: ReviewItem; n: number; onOpen
   )
 }
 
-/** 묶음의 머리 한 줄: 접기 · 제안 n개 · (모두 들어간 묶음이면) 「노트에 반영됨」 · ⋯ · 모두 승인. 접은 묶음은 보지 않고 승인하지 않게 승인이 없다 (12/23 사용자 결정).
- * folds = 접힌 제안이 있다: 같은 까닭으로 「모두 승인」이 없다 (12/28).
- * 왼쪽 「수정 검토」 화면(ReviewNote.tsx)도 이 머리를 쓴다 (12/28) */
-export function GroupHead({ g, open, applied, folds, chat, busy, onToggle, onAll }: { g: ReviewGroup; open: boolean; applied: boolean; folds?: boolean; chat?: ChatRow; busy: boolean; onToggle(): void; onAll(take: boolean): void }) {
-  const fold = open ? t('묶음 접기', 'Collapse group') : t('묶음 펼치기', 'Expand group')
+/** 한 묶음의 이름과 ⋯ 항목(대화 보기 · 기록 보기 · 모두 거절). 묶음 머리와 왼쪽 「수정 검토」의 노트 ⋯(대화마다)가 같이 쓴다 */
+export function groupMenu(g: ReviewGroup, chat: ChatRow | undefined, onReject: () => void): { title: string; about: string; menu: MoreItem[] } {
   const title = chat?.title ?? (g.chat ? t('목록에 없는 대화', 'Conversation not in the list') : g.bundles[0]?.b.kind === 'before' ? t('이전 수정', 'Earlier edits') : t('대화 밖의 수정', 'Edits from outside conversations'))
   const notes = g.bundles.flatMap(({ rv, b }) => editNotes(b.notes, rv.hunks.filter((h) => b.hunks.includes(h.id))))
   const about = [title, ...notes].join(' · '), record = chat?.record
-  const reject = { label: t('모두 거절', 'Reject all'), lead: <span className="ico">{Icon.x}</span>, ui: '되돌리기 버튼', tip: t('이 묶음의 제안을 모두 버립니다. 노트에 들어간 것은 수정 전 글로 되돌립니다', 'Drop every suggestion in this group. Those in the note go back to the text from before'), onClick: () => onAll(false) }
-  const menu = [
+  const reject = { label: t('모두 거절', 'Reject all'), lead: <span className="ico">{Icon.x}</span>, ui: '되돌리기 버튼', tip: t('이 묶음의 제안을 모두 버립니다. 노트에 들어간 것은 수정 전 글로 되돌립니다', 'Drop every suggestion in this group. Those in the note go back to the text from before'), onClick: onReject }
+  const menu: MoreItem[] = [
     ...(chat ? [{ label: t('대화 보기', 'Show the conversation'), lead: <span className="ico">{Icon.bot}</span>, ui: '대화 보기', onClick: () => openChatInSidebar(chat.rid, chat.id) }] : []),
     ...(record ? [{ label: t('기록 보기', 'Show the record'), lead: <span className="ico">{Icon.comment}</span>, ui: '기록 보기', onClick: () => { chooseRecordFilter('전체'); chooseRecordPlace(record.target); openRight('records') } }] : []),
     reject,
   ]
+  return { title, about, menu }
+}
+
+/** 묶음의 머리 한 줄: 접기 · 제안 n개 · (모두 들어간 묶음이면) 「노트에 반영됨」 · ⋯ · 모두 승인. 접은 묶음은 보지 않고 승인하지 않게 승인이 없다 (12/23 사용자 결정).
+ * folds = 접힌 제안이 있다: 같은 까닭으로 「모두 승인」이 없다 (12/28).
+ * 왼쪽 「수정 검토」 화면은 노트 전체를 한 글로 보이므로 이 머리를 쓰지 않는다 (명세 156 PR 4) */
+function GroupHead({ g, open, applied, folds, chat, busy, onToggle, onAll }: { g: ReviewGroup; open: boolean; applied: boolean; folds?: boolean; chat?: ChatRow; busy: boolean; onToggle(): void; onAll(take: boolean): void }) {
+  const fold = open ? t('묶음 접기', 'Collapse group') : t('묶음 펼치기', 'Expand group'), { title, about, menu } = groupMenu(g, chat, () => onAll(false))
   return (
     <div className="rvp-head" data-ui="고친 대화" data-ui-item={title}>
       <IconButton sm className="tip-start" data-ui="펼치기 버튼" aria-expanded={open} data-tip={fold} aria-label={`${fold} — ${title}`} onClick={onToggle}>{open ? Icon.collapse : Icon.expand}</IconButton>

@@ -10,10 +10,11 @@ was: [design/screen-names]
 <!-- ko -->
 - **확인할 것**: 사용자가 직접 볼 것. 프로젝트 첫 화면의 위젯(검토를 기다리는 노트 · 에이전트 고침 · 멈춘 것), 앱 문서에서 사용자가 확인할 조건, 명세와 결과 보고의 칸 이름이 같습니다
 - **버전 기록**: 노트나 블록 하나를 고친 커밋의 목록. 커밋을 고르면 바뀐 글을 본문에 겹쳐 보입니다. git에서 읽습니다
-- **작업 문서**: 형식 2 작업을 여는 화면. 다섯 절(목표 · 완료 조건 · 계획, 결론, 과정, 미확인 · 남은 일, 사용자 의견)과 부록 「실행 · 검증 기록」이 한 쪽에 있습니다
+- **작업 문서**: 형식 2 작업을 여는 화면. 다섯 절(요청, 결론, 과정, 미확인 · 남은 일, 사용자 의견)과 부록 「실행 · 검증 기록」이 한 쪽에 있습니다
+- **작업 노트**: 작업에 딸리고 주제가 없는 노트. 작업 문서의 「읽을 글」에 모입니다
 - **주장 카드**: 작업 문서 2절에서 주장 하나를 보이고 판정하는 카드. 상단줄에 주장 번호와 상태, 본문에 조건 · 근거 · 판정할 것이 있습니다
 - **근거 줄**: 주장 카드에서 근거 하나를 보이는 줄. 실행 칩, 기록에서 계산한 사실, 주의 태그가 차례로 놓입니다
-- **레일**: 맨 왼쪽 아이콘 세로 줄(에이전트 | 프로젝트 | 지식 · 논문 · 그림 · 네트워킹 | 아래쪽에 새 버전 · 피드백 · 소개 · 계정 · 설정). 프로젝트 버튼은 진행 중인 것, 지금 연 것, "레일에 보이기"를 켠 것만 보이고 끌어서 순서를 바꿉니다
+- **레일**: 맨 왼쪽 아이콘 세로 줄(에이전트 | 프로젝트 | 지식 · 논문 · 그림 | 네트워킹 · 공부 | 아래쪽에 새 버전 · 피드백 · 소개 · 계정 · 설정). 프로젝트 버튼은 진행 중인 것, 지금 연 것, "레일에 보이기"를 켠 것만 보이고 끌어서 순서를 바꿉니다
 - **상단바**: 창 맨 위 한 줄(홈 · 왼쪽 사이드바 여닫기 · 뒤로 · 앞으로 · 위치 | 서버 연결 표시 · 검색 · 알림 종 · 피드백 · 오른쪽 사이드바 여닫기). 두 패널 버튼은 탭 바 오른쪽 끝에 있습니다
 - **왼쪽 사이드바 · 오른쪽 사이드바**: 레일 옆 목록 · 오른쪽의 정보와 기록
 - **패널 (주 패널 · 옆 패널)**: 가운데 작업 영역. 두 패널로 나누면 고른 화면이 주 패널, 함께 볼 PDF가 옆 패널
@@ -54,10 +55,11 @@ was: [design/screen-names]
 <!-- en -->
 - **To check**: What the user looks at in person: the widget on the project home screen (notes awaiting review, agent edits and blocked items), the conditions the user checks in App docs, and the field of a spec and of a result report
 - **Version history**: The list of commits that changed a note or one block. Selecting a commit shows the changed text over the body. The app reads it from git
-- **Task document**: The screen of a format 2 task. The five sections (goal, done condition and plan; conclusion; process; not checked and remaining work; your comments) and the appendix "Runs and checks" are on one page
+- **Task document**: The screen of a format 2 task. The five sections (request; conclusion; process; not checked and remaining work; your comments) and the appendix "Runs and checks" are on one page
+- **Task note**: A note that belongs to a task and has no topic. They gather in the "Reading" of the task document
 - **Claim card**: The card in section 2 of a task document that shows one claim and takes your verdict. The top line has the claim number and status; the body has the condition, evidence and what to judge
 - **Evidence line**: A line in a claim card that shows one piece of evidence: the run chip, the facts computed from the records, and caution tags
-- **Rail**: The vertical icon strip at the far left (Agents | projects | Knowledge · Papers · Figures · Networking | at the bottom, new version · Feedback · About · Account · Settings). Project buttons show only active projects, the open one and those with "Show on rail"; drag to reorder
+- **Rail**: The vertical icon strip at the far left (Agents | projects | Knowledge · Papers · Figures | Networking · Study | at the bottom, new version · Feedback · About · Account · Settings). Project buttons show only active projects, the open one and those with "Show on rail"; drag to reorder
 - **Top bar**: The single line at the top of the window (Home · left sidebar toggle · back · forward · location | server connection · search · notice bell · feedback · right sidebar toggle). The two-pane button is at the right end of the tab bar
 - **Left sidebar · right sidebar**: The list next to the rail · Info and Records on the right
 - **Pane (main pane · side pane)**: The central work area. Split in two, the chosen screen is the main pane and a PDF to read alongside is the side pane

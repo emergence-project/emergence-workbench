@@ -1,18 +1,14 @@
 // 에이전트 고침 검토 (2026-10-08): 에이전트 쓰기(MCP concept_edit · note_edit)와 사용자 검토(문단 단위 승인 · 되돌리기 · 직접 고치기)
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/agentEdits'
-import * as H from '@rw/core/contract/history'
 import { parseBody, replies } from '../contract.js'
 import fs from 'node:fs'
 import path from 'node:path'
 import { conceptFileNameOf, conceptFileOf, conceptIdOfFile, LIBRARY_RID, parseNoteFixes } from '@rw/core'
 import { changedFields, isInfo, parseInfo, plainInfo, readPlainInfo } from '@rw/core/contract/conceptInfo'
 import { agentWrite, AgentEditStore, decide, decideBundle, keepCreatedConcept, listEdits, readTarget, recordOf, reviewOf, targetFile, targetKey, type EditTarget, type Hunk, type RecordPlace, type TargetIo } from '../agentEdits.js'
-import { commitAgentWrite, commitFixRevert, commitTakenSuggestion, repoTopOf } from '../agentCommit.js'
-import { reviewFixes, revertSmall, writeSmall, type SmallFix } from '../agentSmallFix.js'
-import { fileVersions, noteHistory } from '../fileHistory.js'
-import { git } from '../git.js'
-import { repoRelative } from '../repoFiles.js'
+import { commitAgentWrite, commitTakenSuggestion, repoTopOf, wasCommitted } from '../agentCommit.js'
+import { reviewFixes, writeSmall, type SmallFix } from '../agentSmallFix.js'
 import { collectWrites, type FileWrite } from '../writeLog.js'
 import { addTalk, CLAIM_MIN, dropTalk, decideSuggestion, humanBlocks, listSuggestions, reviseSuggestion, revisedAfter, type Suggestion } from '../agentSuggest.js'
 import { lastSaid, OPINION_QUIET_MS, opinionChat, opinionMemo, opinionMessage, turnOver } from '../agentSuggestChat.js'
@@ -66,7 +62,10 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
    * 에이전트 쓰기. 쓰기 전에 그 파일이 깨끗했으면(사람의 커밋 안 한 고침이 없었으면) 에이전트가 쓴 글만 에이전트 이름으로 커밋해 올린다
    * (11/8 15:16 진행 ①, agentCommit.ts). 올리지 못해도 쓰기는 그대로이고, 다음에 사람이 올릴 때 함께 올라간다
    */
+  /** 작업 노트에 바로 쓴 글의 커밋 (노트마다 마지막 것). 커밋하기 전에는 그 문단이 사람 것으로 보이므로 다음 쓰기가 기다린다 */
+  const committing = new Map<string, Promise<unknown>>()
   const writeAsAgent = async (asked: Parameters<typeof agentWrite>[2]) => {
+    await committing.get(targetKey(asked.target))
     // 다시 쓰는 사이 승인해 이미 들어간 새 문단이면, 뒤에 온 새 글은 그 문단을 바꾸는 제안으로 (12/28, agentSuggestLanded.ts)
     const landed = new Map([...revise.landed].filter(([, x]) => x.chat === asked.chat && x.key === targetKey(asked.target)))
     const again = landed.size ? onLanded(readTarget(io(), asked.target, true, true).text, asked.edits, landed) : undefined
@@ -83,23 +82,30 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     const left = { ...w, ...(small && { baseHash: small.hash, edits: small.rest }), mine: mine && small?.fixes.length ? new Set([...mine, ...small.fixes.filter((x) => mine.has(x.before)).map((x) => x.after)]) : mine,
       revising: [...revising].flatMap(([id, r]) => (w.chat && r.chat?.id === w.chat ? [id] : [])) }
     if (small && !small.rest.length && !w.info) return { ok: true as const, hash: small.hash, changes: store().pending(targetKey(w.target)) ? reviewOf(io(), store(), targetKey(w.target))?.hunks.length ?? 0 : 0, fixed: small.fixes.length }
-    const { result: r, writes } = collectWrites(() => agentWrite(io(), store(), left))
+    const { result: { toReview, ...r }, writes } = collectWrites(() => agentWrite(io(), store(), left))
     for (const id of again?.used ?? []) revise.landed.set(id, { ...landed.get(id)!, used: true })
-    if (top && r.hash !== left.baseHash) {
+    if (toReview && !top) toReview()
+    else if (toReview && top) {
+      // 버전 기록에 남지 않으면(git에 커밋하지 못함) 되돌릴 길이 없으므로 수정 검토에 올린다
+      const key = targetKey(w.target), job = orReview(w.target, commitAgentWrite(top, writes, w.agent, w.summary), toReview)
+      committing.set(key, job)
+      void job.finally(() => { if (committing.get(key) === job) committing.delete(key) })
+    } else if (top && r.hash !== left.baseHash) {
       void commitAgentWrite(top, writes, w.agent, w.summary).catch((e: unknown) => app.log.warn(e, '에이전트 저장 커밋 실패'))
     }
     return { ...r, ...(small?.fixes.length && { fixed: small.fixes.length }) }
   }
+  /** 에이전트의 쓰기를 버전 기록에서 볼 수 없으면 수정 검토에 올린다 */
+  const orReview = (tg: EditTarget, commit: ReturnType<typeof commitAgentWrite>, toReview: () => void, inHistory = true): Promise<void> =>
+    wasCommitted(targetFileOrNull(tg), commit, (e) => app.log.warn(e, '에이전트 저장 커밋 실패')).then(async (ok) => { if (!ok || !inHistory) toReview(); await notify(tg) })
+      .catch((e: unknown) => app.log.warn(e, '에이전트의 고침을 수정 검토에 올리지 못함'))
   /** 바로 고친 작은 실수를 이유와 함께 커밋한다. 버전 기록에서 볼 수 없으면(git 밖 · 섞인 고침이라 커밋하지 못함, 버전 기록이 없는 LaTeX 노트) 수정 검토에 올린다 */
   function commitFixes(w: { target: EditTarget; agent?: string }, top: string | null, writes: FileWrite[], fixes: SmallFix[]): void {
     const inHistory = w.target.kind === 'concept' || w.target.file.endsWith('.md')
     const toReview = () => reviewFixes(io(), store(), w.target, fixes, w.agent)
     if (!top) return toReview()
     const reasons = fixes.map((x) => x.reason)
-    void commitAgentWrite(top, writes, w.agent, reasons.find(Boolean), reasons).then((r) => !!r.commit, async (e: unknown) => {
-      app.log.warn(e, '작은 고침 커밋 실패')
-      return !(await git(top, ['status', '--porcelain', '--', targetFileOrNull(w.target)]).catch(() => 'unknown')) // 올리기만 실패했으면 커밋은 남아 있다
-    }).then(async (kept) => { if (!kept || !inHistory) toReview(); await notify(w.target) }).catch((e: unknown) => app.log.warn(e, '작은 고침을 수정 검토에 올리지 못함'))
+    void orReview(w.target, commitAgentWrite(top, writes, w.agent, reasons.find(Boolean), reasons), toReview, inHistory)
   }
   /** 화면이 다시 읽게: 노트 쪽은 그 프로젝트의 research 알림, 개념노트는 library 알림 */
   const notify = async (tg: EditTarget): Promise<void> => {
@@ -331,8 +337,8 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
       t('이 질문은 앱의 "수정 검토"에서 에이전트가 고친 문단 하나에 대해 남긴 것입니다.', 'This question was left in the app\'s edit review about one paragraph an agent changed.'),
       t(`고치기 전 글:\n${plainInfo(h.base) || '(없음: 새 문단)'}`, `Text before the change:\n${plainInfo(h.base) || '(none: new paragraph)'}`),
       t(`지금 글:\n${plainInfo(h.current) || '(없음: 지운 문단)'}`, `Current text:\n${plainInfo(h.current) || '(none: deleted paragraph)'}`),
-      ...(info ? [t('이 글은 본문이 아니라 개념노트의 정보(머리말의 분류 · 다른 이름 · 관련 개념 · 출처)입니다. 고치면 before와 after 블록에 위와 같은 꼴의 네 줄을 모두 적습니다.',
-        'This text is not a paragraph but the info of a concept note (subjects, other names, related concepts and sources in its header). To change it, put all four lines in the same form as above in the before and after blocks.')] : []),
+      ...(info ? [t('이 글은 본문이 아니라 개념노트의 정보(머리말의 분류 · 다른 이름 · 관련 개념 · 출처, 프로젝트 공통지식이면 scope)입니다. 고치면 before와 after 블록에 위와 같은 꼴의 줄을 모두 적습니다.',
+        'This text is not a paragraph but the info of a concept note (subjects, other names, related concepts and sources in its header, and scope when it is shared project knowledge). To change it, put all the lines in the same form as above in the before and after blocks.')] : []),
       ask === '수정'
         ? t('연구자가 이 문단에 의견을 남겼습니다. 고쳐 달라는 말이면 무엇을 왜 바꾸는지 한두 줄 적고, 지금 파일의 글을 ```before 블록에 그대로, 바꾼 글을 바로 뒤 ```after 블록에 적습니다(반드시). 앱이 그 고침을 에이전트 고침으로 써서 다시 검토받습니다. 묻기만 한 말이면 블록 없이 답만 합니다.',
           'The researcher left a comment on this paragraph. If it asks for a change, write a line or two on what you change and why, then put the current file text verbatim in a ```before block and the new text right after in an ```after block (required). The app writes it as an agent edit for review again. If it only asks a question, answer it without the blocks.')
@@ -345,7 +351,7 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     if (!fixes.length) { appendAnswer(root, rec.target, id, '앱', '답에 고침(before/after)이 없어 노트를 고치지 않았습니다.'); return }
     try {
       const next = info && readPlainInfo(fixes[0]!.after)
-      if (info && !next) throw new WorkbenchError(502, t('답의 정보가 네 줄의 꼴이 아닙니다', 'The info in the answer is not in the four-line form'))
+      if (info && !next) throw new WorkbenchError(502, t('답의 정보가 정해진 줄의 꼴이 아닙니다', 'The info in the answer is not in the required form'))
       // 정보는 답이 바꾼 칸만 보낸다: 답을 쓰는 사이 다른 칸이 바뀌었어도 옛 값으로 돌리지 않게
       const change = info && next
         ? { edits: [], info: Object.fromEntries(changedFields(info, next).map((k) => [k, next[k]])), infoReason: text }
@@ -568,25 +574,6 @@ export function registerAgentEdits(app: FastifyInstance, ctx: RouteContext): voi
     reviseSuggestion(store(), s.id, { after: next.after, reason, by })
     appendAnswer(place.root, place.target, id, by, `${next.say ? `${next.say}\n\n` : ''}(제안을 새 글로 바꿨습니다. 수정 검토에서 승인하거나 거절합니다.)`)
   }
-
-  /** 버전 기록에서 작은 고침 하나를 되돌린다 (명세 136 5). 사용자만: 에이전트 도구가 붙이는 x-rw-agent면 거절한다 */
-  app.post<{ Params: { rid: string } }>('/api/researches/:rid/history/revert', replies(H.FixReverted), async (req): Promise<H.FixReverted> => {
-    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('버전 기록의 되돌리기는 사용자만 합니다', 'Only the user reverts a fix in the version history'))
-    const b = parseBody(H.FixRevertBody, req.body), rid = req.params.rid, root = repoPath(rid)
-    const file = repoRelative(root, b.path), id = rid === LIBRARY_RID ? conceptIdOfFile(file) : null
-    if (rid === LIBRARY_RID && !id) throw new WorkbenchError(400, t('개념노트가 아닙니다', 'Not a concept note'))
-    const target: EditTarget = id ? { kind: 'concept', id } : { kind: 'note', rid, file }
-    const c = (await noteHistory(root, file)).commits.find((x) => x.hash === b.commit || x.short === b.commit)
-    if (!c?.fix) throw new WorkbenchError(404, t('작은 고침의 기록이 아닙니다', 'That commit is not a small fix'))
-    // 되돌린 글에 고친 글이 다시 들어 있으면(「끝..」 → 「끝.」) 두 번째 되돌리기가 글을 또 바꾼다
-    if (c.fix.reverted) throw new WorkbenchError(409, t('이미 되돌린 고침입니다', 'This fix is already reverted'))
-    const v = await fileVersions(root, file, c.hash)
-    const top = opts.agentCommits === false ? null : await repoTopOf(targetFileOrNull(target), baseOf(target))
-    const { result: hash, writes } = collectWrites(() => revertSmall(io(), target, v.before, v.after))
-    if (top) await commitFixRevert(top, writes, c.hash).catch((e: unknown) => app.log.warn(e, '되돌린 작은 고침 커밋 실패'))
-    await notify(target)
-    return { ok: true, hash }
-  })
 
   /** 확인된 노트 쓰기 시도를 지운다 (사용자가 보았음) */
   app.delete<{ Querystring: { key?: string } }>('/api/agent-edits/attempts', replies(C.EditOk), async (req): Promise<C.EditOk> => {

@@ -8,10 +8,14 @@ import { STANDARD_FOLDERS } from './projectFolders.js'
 import { editResearchYaml, researchHash } from './researchYaml.js'
 
 /** 앱에서 바로 고칠 수 있는 프로젝트 정보 (workbench/research.yaml의 맨 위 칸) */
-export interface InfoPatch { title?: unknown; question?: unknown; started?: unknown; image?: unknown; folders?: unknown }
+export interface InfoPatch { title?: unknown; question?: unknown; started?: unknown; image?: unknown; folders?: unknown; /** 고른 칸만, null은 지움 (명세 163) */ outputFormats?: Record<string, string | null | undefined> | undefined }
 
 /** 프로젝트 카드 그림으로 쓸 수 있는 파일 */
 export const PROJECT_IMAGE_EXT = /\.(svg|png|jpe?g|webp|gif)$/i
+
+const FORMATS = 'output-formats'
+const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+const sorted = (v: unknown) => Object.entries(isMap(v) ? v : {}).sort(([a], [b]) => a.localeCompare(b))
 
 const oneLine = (v: string) => v.replace(/\s+/g, ' ').trim()
 
@@ -39,7 +43,7 @@ export function ownFolders(v: unknown): string[] {
 }
 
 /**
- * research.yaml의 title·question·started·image·folders만 바꾼다. 다른 칸(sources 등)과 주석은 그대로 둔다.
+ * research.yaml의 title·question·started·image·folders·output-formats만 바꾼다. 다른 칸(sources 등)과 주석은 그대로 둔다.
  * workbench/ 안 파일만 쓰므로 저장소의 원고·문서는 건드리지 않는다.
  */
 export function setResearchInfo(wb: Workbench, patch: InfoPatch, baseHash: unknown): { ok: true; hash: string } | { ok: false; currentHash: string } {
@@ -62,11 +66,12 @@ export function setResearchInfo(wb: Workbench, patch: InfoPatch, baseHash: unkno
     next.image = projectImage(wb.repo, patch.image)
   }
   if (patch.folders !== undefined) next.folders = ownFolders(patch.folders)
-  if (!Object.keys(next).length) throw new WorkbenchError(400, t('바꿀 칸이 없음', 'Nothing to change'))
+  const formats = Object.entries(patch.outputFormats ?? {}).filter((x): x is [string, string | null] => x[1] !== undefined)
+  if (!Object.keys(next).length && !formats.length) throw new WorkbenchError(400, t('바꿀 칸이 없음', 'Nothing to change'))
 
   const current = researchHash(wb)
   if (baseHash !== current) return { ok: false, currentHash: current }
-  const rest = (j: Record<string, unknown>) => JSON.stringify(Object.fromEntries(Object.entries(j).filter(([k]) => !(k in next))))
+  const rest = (j: Record<string, unknown>) => JSON.stringify(Object.fromEntries(Object.entries(j).filter(([k]) => !(k in next) && !(formats.length && k === FORMATS))))
   // 다른 칸의 모양(흐름 목록 [a] · 긴 줄)을 바꾸지 않게 주제 저장(topics.ts)과 같은 설정으로 쓴다
   const toString = { flowCollectionPadding: false, lineWidth: 0 }
   editResearchYaml(wb, (doc) => {
@@ -75,9 +80,19 @@ export function setResearchInfo(wb: Workbench, patch: InfoPatch, baseHash: unkno
       if ((k === 'image' || k === 'folders') && !v.length) doc.delete(k)
       else doc.set(k, typeof v === 'string' ? v : doc.createNode(v))
     }
+    // 만드는 형식은 고른 칸만 고치고, 모르는 칸은 남긴다. 하나도 남지 않으면 칸을 지운다
+    const kept = isMap(before[FORMATS]) ? { ...before[FORMATS] } : {}
+    if (formats.length) {
+      if (!isMap(before[FORMATS])) doc.delete(FORMATS)
+      for (const [k, v] of formats) {
+        if (v === null) { delete kept[k]; if (doc.hasIn([FORMATS, k])) doc.deleteIn([FORMATS, k]) } else { kept[k] = v; doc.setIn([FORMATS, k], v) }
+      }
+      if (!Object.keys(kept).length) doc.delete(FORMATS)
+    }
     // 고친 칸 말고는 그대로인지 확인 (쓰기 전에)
     const after = (YAML.parse(doc.toString(toString)) ?? {}) as Record<string, unknown>
-    if (rest(after) !== rest(before) || Object.entries(next).some(([k, v]) => typeof v === 'string' ? String(after[k] ?? '') !== v : JSON.stringify(after[k] ?? []) !== JSON.stringify(v))) {
+    const same = !formats.length || JSON.stringify(sorted(after[FORMATS])) === JSON.stringify(sorted(kept))
+    if (!same || rest(after) !== rest(before) || Object.entries(next).some(([k, v]) => typeof v === 'string' ? String(after[k] ?? '') !== v : JSON.stringify(after[k] ?? []) !== JSON.stringify(v))) {
       throw new WorkbenchError(409, t('research.yaml을 안전하게 고치지 못해 그대로 둠', 'Left as is: research.yaml could not be changed safely'))
     }
   }, toString)

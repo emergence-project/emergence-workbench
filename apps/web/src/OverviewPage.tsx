@@ -22,7 +22,7 @@ import { chooseRecordFilter, focusTodo, todoKey } from './workRecords'
 import { reviewStatusLabel } from './reviewStatus'
 import { askText } from './askText'
 import { oneOf, store } from './store'
-import { LOOSE_NOTES_LABEL, LOOSE_TOPIC_ID } from './noteKinds'
+import { LOOSE_NOTES_LABEL, LOOSE_TOPIC_ID, noTopicLabel } from './noteKinds'
 import { NewCard, NoteCardView } from './NoteCardView'
 import { TopicCardView } from './TopicCardView'
 import { StarIcon } from './marks'
@@ -245,7 +245,7 @@ export function MainNotePicker({ rapi, more, open, onClose, onDone }: { rapi: Re
     if (!list || !path) return
     setBusy(true); setError(null)
     try { await rapi.setMainNote(path, name, list.hash); setPicking(false); setList(null); onDone() }
-    catch (e) { setError(e instanceof ConflictError ? t('research.yaml이 그사이 바뀌었습니다. 다시 골라 주세요.', 'research.yaml changed in the meantime. Choose again.') : (e as Error).message); if (e instanceof ConflictError) start() }
+    catch (e) { setError(e instanceof ConflictError ? t('research.yaml이 그사이 바뀌었습니다. 다시 골라 주세요.', 'research.yaml changed in the meantime. Choose again.') : e instanceof Error ? e.message : String(e)); if (e instanceof ConflictError) start() }
     finally { setBusy(false) }
   }
   useEffect(() => { if (open && !picking) start() }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -490,7 +490,7 @@ function NotesWidget({ rid, rapi, notes, period, amount, view, onChanged, onSave
           <div ref={gridRef} data-ui="최근 손댄 노트">
             <ul className="now-list ov-note-list">
               {shown.map((n) => {
-                const topic = n.topics.map(titleOf).find(Boolean) ?? LOOSE_NOTES_LABEL
+                const topic = n.topics.map(titleOf).find(Boolean) ?? noTopicLabel(n)
                 return <NowRow key={n.file} ui="노트 줄" item={n.title} title={n.title} sub={topic} full={n.title} onOpen={() => go(routeOfNote(rid, n))}
                   end={<span className="due">{new Date(n.mtime).toLocaleDateString('sv').slice(5).replace('-', '/')}</span>} />
               })}

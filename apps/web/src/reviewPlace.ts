@@ -97,10 +97,8 @@ export function placeOf(root: Element, x: ReviewItem, draw: Draw, taken: Readonl
 
 // ── 문단만 떼어 보이기: 왼쪽 「수정 검토」 화면 (ReviewNote.tsx, 12/28) ──
 
-/** 노트 전체를 그린 글에서 이 제안의 자리와 앞뒤 문단 (제목은 문단이 아니다) */
-export interface Spot { place: Place; prev?: Element; next?: Element }
-
-const paragraph = (el: Element | null | undefined) => (el && !el.matches('h1, h2, h3, h4, h5, h6, .md-fns, summary') ? el : undefined)
+/** 노트 전체를 그린 글에서 이 제안의 자리 */
+export interface Spot { place: Place }
 
 /** 제안마다의 자리와, 노트의 차례로 놓은 id. 자리를 찾지 못한 것은 둘 다에 없다 */
 export function spotsOf(root: Element, items: readonly ReviewItem[], draw: Draw): { spots: ReadonlyMap<string, Spot>; order: string[] } {
@@ -109,11 +107,9 @@ export function spotsOf(root: Element, items: readonly ReviewItem[], draw: Draw)
     const place = placeOf(root, x, draw, taken)
     if (!place) continue
     if (x.edit) place.own.forEach((b) => taken.add(b))
-    const { own, at } = place, first = own[0], last = own[own.length - 1]
-    const prev = paragraph(first ? first.previousElementSibling : at?.after ?? at?.before?.previousElementSibling)
-    const next = paragraph(last ? last.nextElementSibling : at?.before ?? at?.after?.nextElementSibling)
-    spots.set(x.id, { place, ...(prev && { prev }), ...(next && { next }) })
-    const el = first ?? at?.after ?? at?.before
+    const { own, at } = place
+    spots.set(x.id, { place })
+    const el = own[0] ?? at?.after ?? at?.before
     if (el) anchors.push({ id: x.id, el })
   }
   anchors.sort((a, b) => (a.el === b.el ? 0 : a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
@@ -133,8 +129,72 @@ function copyInto(box: Element, els: readonly Element[]): Element[] {
   return copies
 }
 
-/** 문단 하나를 그대로 */
-export const showParagraph = (box: Element, el: Element) => void copyInto(box, [el])
+/** 바뀌지 않은 덩어리들을 그대로 */
+export const showBlocks = (box: Element, els: readonly Element[]) => void copyInto(box, els)
+
+/** 노트 전체를 읽는 차례로 나눈 조각: 바뀌지 않은 덩어리들이거나 제안 하나 (명세 156 PR 4) */
+export type Piece = { els: Element[] } | { id: string }
+
+/** 노트를 그린 글(root)을 제안의 자리에서 끊는다. 제안이 목록 · 정리 블록 안에 있으면 그 틀 안에서 끊고, 문단째 지운 제안은 이웃 문단 옆에 놓는다 */
+export function flowOf(root: Element, spots: ReadonlyMap<string, Spot>, order: readonly string[]): Piece[] {
+  const own = new Map<Element, string[]>(), after = new Map<Element, string[]>(), before = new Map<Element, string[]>(), rest = new Set<Element>()
+  const add = (m: Map<Element, string[]>, el: Element, id: string) => void m.set(el, [...m.get(el) ?? [], id])
+  for (const id of order) {
+    const place = spots.get(id)?.place
+    if (!place) continue
+    if (place.own[0]) { add(own, place.own[0], id); place.own.slice(1).forEach((el) => rest.add(el)) }
+    else if (place.at?.after) add(after, place.at.after, id)
+    else if (place.at?.before) add(before, place.at.before, id)
+  }
+  const marks = [...own.keys(), ...after.keys(), ...before.keys()], out: Piece[] = []
+  let run: Element[] = []
+  const flush = () => { if (run.length) out.push({ els: run }); run = [] }
+  const put = (ids: readonly string[] | undefined) => { if (ids) { flush(); for (const id of ids) out.push({ id }) } }
+  const walk = (box: Element) => {
+    for (const el of box.children) {
+      put(before.get(el))
+      const mine = own.get(el)
+      if (mine) put(mine)
+      else if (!rest.has(el)) {
+        if (marks.some((m) => m !== el && el.contains(m))) { flush(); walk(el); flush() } else run.push(el)
+      }
+      put(after.get(el))
+    }
+  }
+  walk(root)
+  flush()
+  return out
+}
+
+/** 원문을 제안의 자리에서 끊는다 (LaTeX 노트 · 「원문」 보기). 글이 그대로 있는 자리만 찾고, 못 찾은 제안은 빠진다 */
+export function sourceFlow(text: string, items: readonly ReviewItem[]): ({ text: string } | { id: string })[] {
+  const at: { id: string; from: number; to: number }[] = []
+  for (const x of items) {
+    if (isInfo(x.before) || isInfo(x.after)) continue
+    const own = (x.edit ? x.after : x.before).trim()
+    if (own) {
+      let from = text.indexOf(own)
+      while (from >= 0 && at.some((y) => y.from < from + own.length && from < y.to)) from = text.indexOf(own, from + 1)
+      if (from < 0) from = text.indexOf(own)
+      if (from >= 0) at.push({ id: x.id, from, to: from + own.length })
+      continue
+    }
+    const prev = x.edit?.h.prev?.trim(), next = x.edit?.h.next?.trim(), i = prev ? text.indexOf(prev) : -1, j = next ? text.indexOf(next) : -1
+    const spot = prev && i >= 0 ? i + prev.length : j
+    if (spot >= 0) at.push({ id: x.id, from: spot, to: spot })
+  }
+  const out: ({ text: string } | { id: string })[] = []
+  let done = 0
+  for (const y of at.sort((a, b) => a.from - b.from || a.to - b.to)) {
+    const part = text.slice(done, Math.max(done, y.from)).trim()
+    if (part) out.push({ text: part })
+    out.push({ id: y.id })
+    done = Math.max(done, y.to)
+  }
+  const tail = text.slice(done).trim()
+  if (tail) out.push({ text: tail })
+  return out
+}
 
 /** 바뀐 문단을 본문과 같은 모양으로 한 번만: 뺀 글과 넣은 글이 제자리에. 돌려주는 값 = 보이는 글에 바뀐 것이 있다 */
 export function showWoven(box: Element, x: Pick<ReviewItem, 'before' | 'after'>, place: Place | undefined, draw: Draw): boolean {

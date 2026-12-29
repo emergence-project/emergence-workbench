@@ -5,6 +5,7 @@ import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { splitFixMark } from './recordFix.js'
 import { buildApp } from './app.js'
 import { makeRepo, tmp, useSampleApp } from './testkit.js'
+import { SCREEN } from './testPassword.js'
 import { calledAgent } from '@rw/core'
 
 useSampleApp()
@@ -56,7 +57,7 @@ describe('메모에서 @로 부르기', () => {
     for (const text of BARE) left.push(await add(text))
     expect(left.map((e) => e.kind)).toEqual(BARE.map(() => '메모'))
     const asked = await add('10 @ 5 K에서 잰 값이 맞아?', '질문')
-    expect((await a.inject({ method: 'POST', url: `${R}/${asked.id}/reply`, payload: { text: '단위도 봐 줘' } })).statusCode).toBe(200)
+    expect((await a.inject({ method: 'POST', url: `${R}/${asked.id}/reply`, headers: SCREEN, payload: { text: '단위도 봐 줘' } })).statusCode).toBe(200)
     await new Promise((r) => setTimeout(r, 150))
     const open = (await chats()).map((c) => c.record?.id)
     for (const e of [...left, asked]) expect(open).not.toContain(e.id)

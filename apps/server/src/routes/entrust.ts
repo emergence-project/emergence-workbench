@@ -57,6 +57,7 @@ export function registerEntrust(app: FastifyInstance, ctx: RouteContext, o: { do
   const runner = new Entrust({
     file: path.join(ctx.opts.configDir, 'entrusted-specs.json'), chats: () => ctx.agentChats?.entrust,
     fresh: async () => { await o.refresh(); return read(true) }, docs: () => read(false), mainCi: () => mainCi(o.gh, o.root),
+    goal: async (p, run, live) => { if (!ctx.goalCheck) throw new Error(t('목표의 조건을 확인할 수 없는 앱입니다', 'This app cannot check the conditions of a goal')); return ctx.goalCheck(p, run, live) },
   })
   const user = (req: FastifyRequest) => { if (!fromScreen(req)) throw new WorkbenchError(403, t('명세를 맡기고 멈추는 것은 사용자가 화면에서만 합니다', 'Only you can entrust specs and stop them, on the screen')) }
   app.get('/api/entrust', replies(C.EntrustState), async (): Promise<C.EntrustState> => runner.state())
@@ -67,6 +68,6 @@ export function registerEntrust(app: FastifyInstance, ctx: RouteContext, o: { do
     const { act, until } = parseBody(C.EntrustActBody, req.body)
     return act === 'start' ? runner.start(until) : act === 'stop' ? runner.stop() : runner.readReport()
   })
-  repeat(app, { first: 30_000, every: 60_000, run: () => runner.tick(), onError: (e) => console.warn(`맡긴 명세: ${e instanceof Error ? e.message : String(e)}`) })
+  repeat(app, { name: '맡긴 명세', first: 30_000, every: 60_000, run: () => runner.tick(), onError: (e) => console.warn(`맡긴 명세: ${e instanceof Error ? e.message : String(e)}`) })
   return runner
 }

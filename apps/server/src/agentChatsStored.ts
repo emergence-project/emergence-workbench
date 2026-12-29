@@ -5,7 +5,7 @@ import type { AskAnswer, CentralOpenBody, Chat, ChatMode, ChatRow, ImageIn } fro
 import type { ChatChecks } from '@rw/core/contract/agentCi'
 import type { Room } from './appMemory.js'
 import type { AppWork, Snap } from './appWorktree.js'
-import type { AgentSettings } from '@rw/core'
+import type { AgentSettings, FormField } from '@rw/core'
 import type { AccountBook } from './claudeAccounts.js'
 import type { AgentRunner, OneShot, Turn } from './agentRun.js'
 import type { OtherRunners } from './agentOthers.js'
@@ -60,6 +60,7 @@ export type Stored = Omit<Chat, 'always' | 'added' | 'removed' | 'wait' | 'archi
   /** 피드백 대화: CI가 빨개 실패 기록을 다시 보낸 횟수와 마지막으로 본 실패 (같은 실패를 두 번 보내지 않게) */
   ciRetries?: number
   ciSeen?: string
+  /** PR이 main과 부딪히게 됐다고 알린 것: 어느 PR의 어느 때 올린 것인지와 그 PR에 알린 횟수 (prClashChats.ts) */ clashTold?: { pr: number; since?: string; n: number }
   /** 이 대화의 PR에 「합치기 요청」 글을 보낸 표시 "PR:커밋" (명세 145, feedbackWaits.ts askMark): 같은 커밋에 두 번 보내지 않게 */ mergeAsked?: string
   /** 피드백 대화: 다른 PR을 기다린다(waits_pr)고 처리 기록에 적은 차례 (core turnStart). 그 차례의 글은 끝말로 「사용자 대기」가 되지 않는다. 새 말이 오면 저절로 풀린다 (12/27) */ prWait?: string
   /** 앱 고치기 대화: 마지막으로 본 작업 폴더의 바뀐 줄 수 (파일 → "더한/뺀"). 명령으로 고친 파일을 찾으려고 */
@@ -228,12 +229,14 @@ export interface AgentChatsDeps extends OtherRunners {
   feedback?: { dir: string; written?: () => void; claims?: { local?: true; taken(key: string, since: number, machine?: string): boolean; claim(key: string, since: number, machine?: string): Promise<boolean>; keep?(keys: string[]): Promise<number>; pull?(): Promise<{ ok: boolean }> }; elsewhere?: () => boolean; helpers?: { free(): string | undefined; assign(name: string, keys: string[]): void; unstarted?(): string[] } }
   /** 대화 종류가 받는 지침 (12/4 D1, agentGuide.ts): 대화를 열 때 프롬프트에 넣는다. repo = 프로젝트 대화의 저장소, agent = Codex는 저장소의 글을 스스로 읽는다 */
   guide?: (o: { kind: GuideKind; repo?: string; agent?: ChatRow['agent'] }) => string
+  /** 앱을 쓰는 대화의 「중앙에 보고」 칸: 사용자가 바꾼 양식에서 읽는다 (명세 157) */
+  report?: () => FormField[]
   /** 에이전트가 사용자에게 쓸 말 (설정 › 대화 언어, agentLang) */
   lang?: () => 'ko' | 'en'
   /** 설정 › 에이전트 (피드백을 언제 맡기고 언제 합치나 · 한 차례 한도) */
   settings?: () => AgentSettings; groupRoom?: () => boolean // groupRoom = 단체방 · 토론 (12/2 새 설치는 꺼짐, 없으면 켜짐)
   inApp?: (sha: string) => Promise<boolean | undefined> // 합친 커밋이 지금 도는 앱에 들어 있는가 (모르면 undefined)
-  prInApp?: (pr: number) => Promise<boolean | undefined> // PR 번호(squash 제목 「(#n)」)가 도는 앱에 있는가 (앱 밖 처리의 app(✓) 앞에, 12/2)
+  prInApp?: (pr: number) => Promise<boolean | undefined> // PR 번호(제목 「(#n)」 · 「Merge pull request #n」)가 도는 앱에 있는가 (앱 밖 처리의 app(✓) 앞에, 12/2)
   prOnMain?: (pr: number) => Promise<boolean | undefined> // PR 번호가 최신 main에 있는가 (되돌린 PR을 거르기, 12/26)
   prOnGithub?: (pr: number) => Promise<PrOnGithub> // 앱 저장소의 PR 하나 (다른 대화의 PR을 처리의 결과로 적기 앞에, 12/26). 읽지 못하면 던진다
   /**

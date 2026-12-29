@@ -6,7 +6,9 @@ import { ALARM_MAX_MIN, ALARM_MIN_MIN, AlarmSet } from '@rw/core/contract/agentA
 import { ConfirmAsked } from '@rw/core/contract/agentConfirm'
 import { FilesCommitted } from '@rw/core/contract/agentChats'
 import { InfoAsked, InfoPatch } from '@rw/core/contract/projectInfoCard'
+import { SCREEN_PAGES_MAX, ScreenAskBody, ScreenPageAsk, ScreenShown } from '@rw/core/contract/screenCard'
 import { TASK_CARD_ASKS_MAX, TaskAsked, TaskCardAsk, TaskDraft } from '@rw/core/contract/taskCard'
+import { CanonAsked, CanonWhy } from '@rw/core/contract/canon'
 import { TopicAsked, TopicChange } from '@rw/core/contract/topicCard'
 import type { Text } from './mcp.js'
 import { PICK_INPUT } from './openPick.js'
@@ -116,6 +118,31 @@ function registerTopicTool(server: McpServer, post: (url: string, payload: unkno
   })
 }
 
+/** 작업 노트를 정본으로 옮기자고 묻는 카드 (명세 156 PR 3, agentCanonCard.ts). 카드만 연다 */
+function registerCanonTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  const why = CanonWhy.shape
+  server.registerTool('canon_propose', {
+    title: 'Propose a canonical note',
+    description: 'Propose to move one task note to the canon: a topic note the user has reviewed and that later work relies on. Propose it when the note settles one result or explains one thing, will not change soon, has no open gap, and can be read without the task. It only opens a card in this conversation and above the note; nothing moves until the user presses Move on the card. Before the call, look with note_list and note_read for a canonical note with the same content, and name it in same if there is one: the user can then ask you to merge instead. A LaTeX note cannot be proposed. One call is one note. End your turn after the last call: the answers come with the user\'s next message. A new call for the same note replaces its unanswered card.',
+    inputSchema: {
+      file: z.string().max(1000).describe('Path of the task note, as note_list gives it'),
+      topic: z.string().max(200).optional().describe('Id of the topic where it fits best (project_status lists them). The user can pick another. Leave it out when none fits'),
+      why: z.object({
+        stable: why.stable.describe('Why it will not change soon: what is settled'),
+        complete: why.complete.describe('Why there is no gap: what was checked and how. Say it here when something is still unchecked'),
+        alone: why.alone.describe('Why it can be read without the task: which terms and conditions it explains or links'),
+      }).strict().describe('One short sentence each, which the user reads on the card. In the language of the conversation'),
+      same: z.object({ file: z.string().max(1000).describe('Path of the canonical note'), why: z.string().max(300).describe('One sentence: what overlaps and what is new') }).strict().optional().describe('A canonical note with the same content, if there is one'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/canon`, a)
+    if (!r.ok) return r.error
+    const b = CanonAsked.parse(r.body)
+    return text(`Card opened${b.replaced ? ', replacing the earlier unanswered one for this note' : ''} for "${b.title}". Nothing is moved yet. Tell the user in one line and end your turn.`)
+  })
+}
+
 /**
  * 새 작업을 카드로 제안한다 (12/26 피드백 19:15, agentTaskCard.ts): 프로젝트의 주 대화만. 카드만 연다.
  * 쓰는 법은 여기에 둔다: 주 대화의 처음 안내(agentMainChat.ts)는 이미 열린 주 대화에 닿지 않는다
@@ -152,6 +179,7 @@ End your turn after the last call: the answers come with the user's next message
 /** 프로젝트 정보를 바꾸자고 묻는 카드 (12/23 피드백 09:12, agentInfoCard.ts): 프로젝트의 주 대화와 하위 대화. 카드만 연다 */
 function registerInfoTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
   registerTopicTool(server, post, chat)
+  registerCanonTool(server, post, chat)
   server.registerTool('project_info_propose', {
     title: 'Propose project info',
     description: 'Propose a change to this project\'s info, for example when its goal, scope or stage no longer matches the description. It only opens a card in this conversation that shows the changed fields; nothing changes until the user presses Change on the card. The user can also edit your values first, refuse, or send a comment. This is the only way for you to change project info: do not edit workbench/research.yaml for it. The start date and "Show in the rail" cannot be proposed. Read the values now with project_status first. End your turn after the call: the answer comes with the user\'s next message. A new call replaces the unanswered card, so send every field you want changed.',
@@ -168,10 +196,35 @@ function registerInfoTool(server: McpServer, post: (url: string, payload: unknow
   })
 }
 
+/** 부품으로 조립한 카드 (명세 176, agentScreenCard.ts): 설명 · 자료 넘겨 보기. 배치는 앱이 한다 */
+function registerScreenTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  const p = ScreenPageAsk.shape
+  server.registerTool('screen_show', {
+    title: 'Show as a screen',
+    description: 'Show one card in your answer that the user pages through: an explanation in steps, or existing outputs, pictures and slides one after another. Use it when the user asks to see, present or go through something. You choose only the content; the app does the layout. It makes no file. Do not repeat the card\'s content in your answer. For a file to present elsewhere, or a layout these parts cannot make, write HTML and use output_add instead.',
+    inputSchema: {
+      title: ScreenAskBody.shape.title.describe('Title of the card, in the language of the conversation'),
+      pages: z.array(z.object({
+        title: p.title.describe('What this page says, one line'),
+        show: p.show.describe('One existing output, picture or PDF, drawn above the text: its path from the top of the repository. Add #3 for the third slide or PDF page'),
+        text: p.text.describe('Markdown with tables and $…$ math. Keep it to what fits on one page'),
+        from: p.from.describe('Sources: file path, [[concept note name]] or [@bib key]'),
+      }).strict()).min(1).max(SCREEN_PAGES_MAX),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/screen`, a)
+    if (!r.ok) return r.error
+    const b = ScreenShown.parse(r.body)
+    return text(`The card "${b.title}" (${b.pages} page${b.pages === 1 ? '' : 's'}) is in the conversation. Finish with one or two sentences.`)
+  })
+}
+
 export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean, commits = false, library = false): void {
   if (commits) registerCommitTool(server, post, chat)
   // 라이브러리 대화가 부르면 서버가 늘 거절하는 카드 둘 (agentConfirmCard.ts · agentInfoCard.ts)
   if (!library) { registerConfirmTool(server, post, chat); registerInfoTool(server, post, chat) }
+  registerScreenTool(server, post, chat)
   const base = `/api/agent-chats/${encodeURIComponent(chat)}`
   const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
   server.registerTool('chat_message', {

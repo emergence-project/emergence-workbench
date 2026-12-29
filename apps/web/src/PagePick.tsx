@@ -7,7 +7,7 @@ import { useChatList } from './AgentChatParts'
 import { APP_RID, appDocsApi, CENTRAL_RID } from './api'
 import { AttachBox, PickActions } from './PickBox'
 import { appDocOpen, usePickChat } from './pickChat'
-import { pickEditNow } from './pickEdit'
+import { pickEditNow, pickSayNow } from './pickEdit'
 import { placeOfPick, type Place } from './pickedRange'
 import { qk } from './queries'
 import { RecordMenu } from './RecordMenus'
@@ -80,8 +80,9 @@ function PagePickAt({ got, open, setGot, setOpen }: { got: PagePicked | null; op
 
 /** 고칠 수도 없고 받을 대화도 하나 없으면 메뉴를 띄우지 않는다 */
 function PageMenu({ rid, pick, onAttach, onClose }: { rid: string; pick: PagePicked; onAttach(): void; onClose(): void }) {
-  const chat = usePickChat(rid), [edit] = useState(() => pickEditNow()?.(pick.start, pick.text) ?? null)
+  const chat = usePickChat(rid), [edit] = useState(() => pickEditNow()?.(pick.start, pick.text) ?? null), [say] = useState(() => pickSayNow()?.(pick.start, pick.text) ?? null)
   const can = !chat.loading && (chat.canNew || chat.list.length > 0)
-  if (!can && !edit) return null
-  return <RecordMenu anchor={pick} owner={pick.owner} onClose={onClose}><PickActions onEdit={edit ? () => { onClose(); window.getSelection()?.removeAllRanges(); edit() } : undefined} onAttach={can ? onAttach : undefined} /></RecordMenu>
+  if (!can && !edit && !say) return null
+  const then = (run: (() => void) | null) => (run ? () => { onClose(); window.getSelection()?.removeAllRanges(); run() } : undefined)
+  return <RecordMenu anchor={pick} owner={pick.owner} onClose={onClose}><PickActions onEdit={then(edit)} onSay={then(say)} onAttach={can ? onAttach : undefined} /></RecordMenu>
 }
