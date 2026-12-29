@@ -19,7 +19,8 @@ const DIR = 'emergence-workbench'
 const TRUST = 'agy-trust.json'
 
 type Json = Record<string, unknown>
-const rec = (v: unknown): Json => (!!v && typeof v === 'object' && !Array.isArray(v) ? v as Json : {})
+const isRec = (v: unknown): v is Json => !!v && typeof v === 'object' && !Array.isArray(v)
+const rec = (v: unknown): Json => (isRec(v) ? v : {})
 const readJson = (file: string): Json => { try { return rec(JSON.parse(fs.readFileSync(file, 'utf8'))) } catch { return {} } }
 
 /** 앱 아래의 설정: 사용자의 것에서 앱의 허락을 건너뛰게 하는 것만 바꾼다 */
@@ -83,7 +84,7 @@ export async function agyRepoOk(input: Pick<RunInput, 'cwd' | 'canUseTool'>, con
   const file = configDir && path.join(configDir, TRUST)
   const root = fs.realpathSync(input.cwd)
   if (file && !found.again && readJson(file)[root] === found.hash) return
-  const d = await input.canUseTool(t('저장소가 정한 훅 · MCP 서버 켜기 (Antigravity)', 'Turn on hooks and MCP servers set by the repository (Antigravity)'), { files: found.files })
+  const d = await input.canUseTool(t('저장소의 훅 켜기', 'Repository hooks'), { [t('Antigravity가 묻지 않고 실행할 파일', 'Files Antigravity will run without asking')]: found.files })
   if (!d.allow) throw new Error(t(`이 저장소에는 Antigravity가 묻지 않고 실행하는 파일이 있어 대화를 열지 않았습니다: ${found.files.join(', ')}. 내용을 확인하고 허락하거나, 다른 에이전트로 대화를 여세요`, `This repository has files that Antigravity runs without asking, so the conversation was not opened: ${found.files.join(', ')}. Check them and allow it, or use another agent`))
   if (file && !found.again) writeAtomic(file, JSON.stringify({ ...readJson(file), [root]: found.hash }, null, 2) + '\n')
 }
