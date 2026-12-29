@@ -14,6 +14,8 @@ import { DEFAULT_AGENT_SETTINGS, agentTurns, type AgentSettings } from '@rw/core
 import { FeedbackAnswerBody } from '@rw/core/contract/agentChats'
 import { sampleAppWork, type AppWork } from './appWorktree.js'
 import { addFeedbackComment, appendFeedback, listAllFeedback, writeFeedbackAnswer } from './feedback.js'
+import { AppHistory, setAppHistory } from './appHistory.js'
+import { WorkbenchError } from './workbench.js'
 import { readClaims } from './feedbackClaims.js'
 import type { PrOnGithub } from './commitsInApp.js'
 import { feedbackCloudTimezone } from './feedbackCloud.js'
@@ -752,6 +754,17 @@ describe('자동 처리: 쌓인 대기를 한 번에 맡기기 (11/20 22:37 제�
     await chats.pickFeedback()
     expect(chats.list().length).toBe(n)
     expect([...keys].sort()).toEqual([...waiting].sort())
+  })
+
+  it('저절로 맡기다 난 오류는 앱 이력에 남기고, 거절은 남기지 않는다', async () => {
+    const h = new AppHistory(path.join(tmp, 'history'))
+    setAppHistory(h)
+    const chats = make(7)
+    vi.spyOn(chats, 'handOff').mockImplementationOnce(() => { throw new WorkbenchError(409, '일하는 중') }).mockImplementation(() => { throw new Error('ENOSPC: no space left on device') })
+    await chats.pickFeedback()
+    const refused = vi.mocked(chats.handOff).mock.calls.length
+    expect(refused).toBeGreaterThan(1)
+    expect(h.errors()).toMatchObject([{ kind: 'job', title: '피드백 맡기기: ENOSPC: no space left on device', count: refused - 1 }])
   })
 
   it('한도만큼만 맡긴다', async () => {

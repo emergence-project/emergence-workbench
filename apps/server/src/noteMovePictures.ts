@@ -29,19 +29,32 @@ export interface MovedPictures {
   rename(name: string, wiki: boolean): string | null
   /** 그림인 이름 (노트 링크로 읽지 않게) */
   has(name: string, wiki: boolean): boolean
+}
+/** 노트 여럿을 함께 옮길 때 나누어 쓰는 것: 함께 옮기는 노트, 이미 둔 그림, 한 번 읽은 다른 글 */
+export class PictureMove {
+  readonly placed = new Map<string, string>()
+  readonly list: MovedPictures['list'] = []
+  readonly figures: ReturnType<typeof listFigureSources>
+  private texts: string[] | undefined
+  constructor(readonly registry: Registry, readonly world: World, readonly moving: ReadonlySet<WorldNote>, readonly to: string, readonly set: ChangeSet) { this.figures = listFigureSources(registry) }
   /** 그 자리의 ![[이름]]이 그림 라이브러리의 그림인가 */
-  figure(rid: string, name: string): boolean
+  isFigure(rid: string, name: string): boolean { return !!resolveFigure(this.figures, name, rid === LIBRARY_RID ? undefined : rid) }
+  /** 옮기지 않는 글에 이 말이 나오는가 */
+  usedElsewhere(from: Workbench | undefined, words: string[]): boolean {
+    this.texts ??= from ? projectTexts(from, new Set([...this.moving].map((n) => path.dirname(n.file)))) : allNotes(this.world).filter((n) => !this.moving.has(n)).map((n) => n.raw)
+    return this.texts.some((s) => words.some((w) => s.includes(w)))
+  }
 }
 
 const TEXT_FILE = /\.(?:md|tex|ya?ml)$/i
-/** 프로젝트에서 그림 이름이 나올 수 있는 글: workbench의 글 파일과 원고가 부르는 .tex. 이 노트의 폴더와 그림 정보는 뺀다 */
-function projectTexts(wb: Workbench, notIn: string): string[] {
+/** 프로젝트에서 그림 이름이 나올 수 있는 글: workbench의 글 파일과 원고가 부르는 .tex. 옮기는 노트의 폴더와 그림 정보는 뺀다 */
+function projectTexts(wb: Workbench, notIn: ReadonlySet<string>): string[] {
   const out: string[] = []
   const read = (f: string) => { try { if (fs.statSync(f).size < 5_000_000) out.push(fs.readFileSync(f, 'utf8')) } catch { /* 사이에 지워진 파일 */ } }
   const walk = (dir: string) => {
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
       const f = path.join(dir, e.name)
-      if (e.name.startsWith('.') || f === notIn) continue
+      if (e.name.startsWith('.') || notIn.has(f)) continue
       if (e.isDirectory()) walk(f)
       else if (e.isFile() && TEXT_FILE.test(e.name) && e.name !== FIGURES_META) read(f)
     }
@@ -55,7 +68,7 @@ function projectTexts(wb: Workbench, notIn: string): string[] {
 }
 
 /** figures.yaml의 한 항목을 넣거나 뺀 글 (다른 항목과 주석은 그대로) */
-function metaText(raw: string, file: string, entry: Record<string, unknown> | null): string {
+export function metaText(raw: string, file: string, entry: Record<string, unknown> | null): string {
   const doc = YAML.parseDocument(raw)
   if (doc.errors.length || (doc.contents != null && !YAML.isMap(doc.contents))) throw new WorkbenchError(422, t(`${FIGURES_META}을 읽지 못해 옮기지 않았습니다. 파일의 YAML을 먼저 고쳐 주세요`, `Not moved: could not read ${FIGURES_META}. Fix the YAML in the file first`))
   if (entry) doc.set(file, doc.createNode(entry))
@@ -63,34 +76,30 @@ function metaText(raw: string, file: string, entry: Record<string, unknown> | nu
   return doc.contents == null || (YAML.isMap(doc.contents) && !doc.contents.items.length) ? '' : String(doc)
 }
 
-export function planPictures(at: { registry: Registry; world: World; note: WorldNote; body: string; to: string; noteDir: string; set: ChangeSet }): MovedPictures {
-  const { registry, world, note, to, set } = at
+export function planPictures(move: PictureMove, at: { note: WorldNote; body: string; noteDir: string }): MovedPictures {
+  const { registry, world, to, set, figures, list, placed } = move, { note } = at
   const lib = registry.libraryPath
   const from = world.projects.get(note.rid)?.wb, dest = world.projects.get(to)?.wb
   const folder = path.dirname(note.file)
-  const figures = listFigureSources(registry)
-  const list: MovedPictures['list'] = []
-  const moved = new Map<string, string>()
   const names = new Map<string, string | null>()
-  let texts: string[] | undefined
-  const usedElsewhere = (words: string[]) => (texts ??= from ? projectTexts(from, folder) : allNotes(world).filter((n) => n !== note).map((n) => n.raw)).some((s) => words.some((w) => s.includes(w)))
   /** 확장자 없이 적은 이름은 그림을 넣는 꼴 앞에 올 때만 센다: ![[이름 · ](이름 · {이름 · /이름 */
   const named = (name: string) => ['[[', '](', '{', '/'].map((x) => x + name)
 
   /** 원본 파일 abs를 받는 곳에 두고 그 파일 이름을 준다. 못 두는 형식이면 null */
   const place = (abs: string, words: string[], own: boolean, wiki: boolean): string | null => {
-    const had = moved.get(abs)
-    if (had) return had
     const file = path.basename(abs), figure = !!kindOf(file)
     const dir = dest ? (figure ? dest.figuresDir : wiki ? null : at.noteDir) : lib && path.join(lib, figure ? FIGURES_DIR : 'concepts/attachments')
+    const key = `${abs}\0${dir ?? ''}`, had = placed.get(key)
+    if (had) return had
     if (!dir) return null
     if (figure && !SAFE_FILE.test(file)) throw new WorkbenchError(409, t(`그림 파일 이름에 쓸 수 없는 글자가 있어 옮기지 않습니다: ${file}`, `Not moved: the figure file name has characters that cannot be used: ${file}`))
     const bytes = bytesOf(abs)
     if (!bytes) return null
     const clash = fs.existsSync(dir) ? fs.readdirSync(dir).find((f) => f.toLowerCase() === file.toLowerCase()) : undefined
     const seen = clash ? path.join(dir, clash) : dest ? null : conceptAsset(lib, file)
-    if (seen && !(path.basename(seen) === file && bytesOf(seen)?.equals(bytes))) throw new WorkbenchError(409, t(`받는 곳에 같은 이름의 다른 그림이 있어 옮기지 않습니다: ${file}`, `Not moved: the destination has a different figure with the same name: ${file}`))
-    const copy = !own || usedElsewhere([file, ...(from ? [...words, stemOf(file)].flatMap(named) : [])])
+    const first = set.planned(path.join(dir, file))
+    if ((seen && !(path.basename(seen) === file && bytesOf(seen)?.equals(bytes))) || (first && !(path.basename(first.file) === file && first.after?.equals(bytes)))) throw new WorkbenchError(409, t(`받는 곳에 같은 이름의 다른 그림이 있어 옮기지 않습니다: ${file}`, `Not moved: the destination has a different figure with the same name: ${file}`))
+    const copy = !own || move.usedElsewhere(from, [file, ...(from ? [...words, stemOf(file)].flatMap(named) : [])])
     if (!clash) set.put(path.join(dir, file), bytes)
     const meta = figure && from && path.dirname(abs) === from.figuresDir ? figureEntry(from.figuresDir, file) : undefined
     if (meta && !clash) set.edit(path.join(dir, FIGURES_META), (raw) => metaText(raw, file, meta))
@@ -101,7 +110,7 @@ export function planPictures(at: { registry: Registry; world: World; note: World
       if (kindOf(file) === 'tikz' && fs.existsSync(beside)) set.put(beside, null)
     }
     list.push({ name: file, copy })
-    moved.set(abs, file)
+    placed.set(key, file)
     return file
   }
 
@@ -143,7 +152,6 @@ export function planPictures(at: { registry: Registry; world: World; note: World
   })
   return {
     list, rename: (name, wiki) => names.get(`${wiki}:${name}`) ?? null, has: (name, wiki) => names.has(`${wiki}:${name}`),
-    figure: (rid, name) => !!resolveFigure(figures, name, rid === LIBRARY_RID ? undefined : rid),
   }
 }
 

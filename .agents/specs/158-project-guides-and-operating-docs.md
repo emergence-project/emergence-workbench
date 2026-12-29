@@ -19,7 +19,7 @@ summary: "프로젝트의 「규칙」 탭을 승인해야 바뀌는 지침과, 
 ## 3. 변경
 
 - 탭을 「지침」과 「운영」 두 자리로 나눈다. 글이 든 자리가 고치는 법을 정한다. 지침 파일 · 규칙 · 결정은 지금처럼 승인해야 바뀐다.
-- 운영의 글(운영 문서)은 에이전트가 바로 고친다. 사용자가 쓴 문단을 바꾸거나 지울 때만 제안으로 남긴다. 운영 안에는 폴더를 자유롭게 만들고, 주제에 관한 글(방향 메모 · 열린 물음)과 주제와 관련 없는 글(진행도 · 운영 방식)을 함께 둔다.
+- 운영의 글(운영 문서)은 에이전트가 바로 고친다. 사용자가 쓴 문단을 바꾸거나 지울 때만 제안으로 남긴다. 운영 안에는 폴더를 자유롭게 만들되 폴더 안의 폴더는 두지 않고(한 겹), 더 깊은 폴더의 글은 보이지 않는다고 화면에 알린다. 주제에 관한 글(방향 메모 · 열린 물음)과 주제와 관련 없는 글(진행도 · 운영 방식)을 함께 둔다.
 - 에이전트는 운영 문서를 참고만 하고 지시로 따르지 않는다. 앱은 이 글을 대화의 지침에 넣지 않는다.
 - 지침과 운영 문서 사이로 옮기는 것은 사용자만 한다. 에이전트가 자기 규칙을 승인 없이 바꾸는 길을 막는다.
 - 글은 보통 Markdown 파일이고 프로젝트의 `workbench/operations/`에 둔다. 새 형식은 없다.
@@ -103,7 +103,7 @@ summary: "프로젝트의 「규칙」 탭을 승인해야 바뀌는 지침과, 
   - 옮길 수 있는 규칙은 `workbench/rules/`의 글이다. `AGENTS.md` · `CLAUDE.md` · 결정은 옮기지 않는다. 잠긴 규칙은 잠금을 푼 뒤 옮긴다.
   - 그새 글이 바뀌었거나, 기다리는 제안이 있거나, 같은 이름의 파일이 있으면 옮기지 않고 까닭을 보인다. 에이전트의 요청은 서버가 거절한다.
   - 앱이 옮긴 것을 사용자의 커밋 하나로 남긴다. 그래야 누가 쓴 문단인지가 옮긴 뒤에도 이어진다.
-  - 노트의 ⋯에도 「운영 문서로 옮기기」를 둔다(Q3). 그 노트를 가리키는 링크를 먼저 보인다. 닫지 않은 기록이 있으면 옮기지 않는다. 남은 노트 폴더는 휴지통에 둔다.
+  - 노트는 ⋯의 「옮기기…」 창에서 받는 곳으로 「운영 문서」를 골라 옮긴다(Q3, 명세 156 Q16). 운영 문서에는 확인이 없으므로 노트의 ✓와 나온 작업은 옮기지 않고, 옮기기 전에 없어진다고 창에 보인다. 에이전트의 도구 `note_move`는 운영 문서로 옮기지 못한다. 그 노트를 가리키는 링크를 먼저 보인다. 닫지 않은 기록이 있으면 옮기지 않는다. 남은 노트 폴더는 휴지통에 둔다.
 
 ## 8. 완료 조건
 
@@ -137,7 +137,7 @@ summary: "프로젝트의 「규칙」 탭을 승인해야 바뀌는 지침과, 
 - 서버: `apps/server/src/projectFolders.ts` · `apps/server/src/agentEdits.ts` · `apps/server/src/agentStatus.ts` · `apps/server/src/mcp.ts` · `apps/server/src/guideFiles.ts` · `apps/server/src/noteTrash.ts` · `apps/server/src/routes/project.ts`
 - 서버의 새 파일: `apps/server/src/operatingDocs.ts` · `apps/server/src/routes/operatingDocs.ts`
 - 함께 쓰는 형식: `packages/core/src/contract/research.ts`
-- 화면: `apps/web/src/ProjectInfoPage.tsx` · `apps/web/src/GuideFile.tsx` · `apps/web/src/Sidebar.tsx` · `apps/web/src/FileTree.tsx` · `apps/web/src/LibrarySettings.tsx` · `apps/web/src/LibraryDocs.tsx` · `apps/web/src/appdocs/DocsSide.tsx` · `apps/web/src/appdocs/LibraryDocPage.tsx` · `apps/web/src/AgentEnvironments.tsx` · `apps/web/src/uiNames.en.json`
+- 화면: `apps/web/src/MoveNote.tsx` · `apps/web/src/NoteHistory.tsx` · `apps/web/src/ProjectInfoPage.tsx` · `apps/web/src/GuideFile.tsx` · `apps/web/src/Sidebar.tsx` · `apps/web/src/FileTree.tsx` · `apps/web/src/LibrarySettings.tsx` · `apps/web/src/LibraryDocs.tsx` · `apps/web/src/appdocs/DocsSide.tsx` · `apps/web/src/appdocs/LibraryDocPage.tsx` · `apps/web/src/AgentEnvironments.tsx` · `apps/web/src/uiNames.en.json`
 - 형식 문서와 소개: `docs/repo-format.md` · `docs/names.yaml` · `docs/about/project/rules.md` · `docs/about/common/edits.md` · `docs/about/common/suggestions.md` · `docs/about/settings/library-admin.md` · `docs/about/settings/app-docs.md`
 
 사용자의 커밋을 남길 때 이미 있는 커밋 · 올리기 함수를 부르기만 한다. 그 함수가 든 파일은 고위험이다. 고쳐야 하면 멈추고 묻는다.
@@ -164,7 +164,7 @@ summary: "프로젝트의 「규칙」 탭을 승인해야 바뀌는 지침과, 
 
 ### 명세 156 · 157과의 관계
 
-- 156은 자주 바뀌는 글을 노트로 다루지 않고 별도 페이지에 둔다고 적고, 그 페이지에 무엇을 둘지는 남겨 두었다. 이 명세가 그 자리다. 프로젝트의 현황과 진행도를 사람이나 에이전트가 적는 글은 운영에 둔다. 앱이 모으는 「현황」 화면은 그대로 두고, 그 내용을 운영 문서로 베끼지 않는다.
+- 156은 자주 바뀌는 글을 노트로 다루지 않고 별도 페이지에 둔다고 적고, 그 페이지를 이 명세에 맡겼다. 프로젝트의 현황과 진행도를 사람이나 에이전트가 적는 글은 운영에 둔다. 앱이 모으는 「현황」 화면은 그대로 두고, 그 내용을 운영 문서로 베끼지 않는다.
 - 156과 158은 `apps/server/src/agentEdits.ts`와 `apps/server/src/mcp.ts`를 함께 고친다. 나중에 시작한 쪽이 맞춘다. 156은 아직 승인 전이고, 158은 156 없이도 만들 수 있다.
 - 157의 글은 개인 저장소의 `rules/app/`에 있고 158의 글은 프로젝트의 `workbench/operations/`에 있어 저장 자리가 겹치지 않는다. 화면은 「에이전트 지침」의 환경 화면(`apps/web/src/AgentEnvironments.tsx`)이 겹친다. 158은 거기서 라이브러리의 이름만 바꾼다. `apps/server/src/mcp.ts`도 함께 고친다.
 

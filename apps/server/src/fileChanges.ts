@@ -62,15 +62,17 @@ export const changedMeanwhile = () => new ConflictError(t('그사이 바뀐 노�
 /** 모은 쓰기(writeLog)를 바꾼 것으로. 되돌릴 수 없는 쓰기가 섞였으면 null */
 export function changesOf(writes: readonly FileWrite[]): FileChange[] | null {
   if (writes.some((w) => w.unsure || w.before?.kind === 'link' || w.after?.kind === 'link')) return null
-  return writes.map((w) => ({ file: w.file, before: w.before?.data ?? null, after: w.after?.data ?? null }))
+  return writes.map((w) => ({ file: w.file, before: w.before?.data ?? null, after: w.after?.data ?? null, ...((w.before?.kind === 'exec' || w.after?.kind === 'exec') && { mode: 0o755 }) }))
 }
 
 export interface UndoItem {
   changes: readonly FileChange[]
   /** 비면 지울 폴더 */
   folders: readonly string[]
-  /** 이 파일이 그사이 바뀌었으면 되돌리지 않는다 (사용자가 새로 쓴 글을 잃지 않게) */
-  main: string
+  /** 이 파일(들)이 그사이 바뀌었으면 되돌리지 않는다 (사용자가 새로 쓴 글을 잃지 않게) */
+  main: string | readonly string[]
+  /** 되돌리기 바로 전에 보는 것: 되돌리면 안 되면 던진다 */
+  check?: () => void
   /** 되돌린 뒤 열 노트 */
   back: { rid: string; doc: string }
   /** 파일마다 사용자에게 보일 이름 */
@@ -107,8 +109,14 @@ export function undoChanges(token: string): { back: UndoItem['back']; skipped: s
   const item = store.get(token)
   if (!item) throw new WorkbenchError(404, t('되돌릴 기록이 없습니다 (이미 되돌렸거나 앱을 다시 켰습니다)', 'Nothing to undo (already undone, or the app restarted)'))
   const now = (c: FileChange) => { try { return same(bytesOf(c.file), c.after) } catch { return false } }
-  const main = item.changes.find((c) => c.file === item.main)
-  if (main && !now(main)) throw new WorkbenchError(409, t('그 뒤에 이 노트를 고쳐서 되돌리지 않았습니다', 'Not undone: this note was edited afterwards'))
+  const { main } = item
+  if (typeof main === 'string') {
+    if (item.changes.some((c) => c.file === main && !now(c))) throw new WorkbenchError(409, t('그 뒤에 이 노트를 고쳐서 되돌리지 않았습니다', 'Not undone: this note was edited afterwards'))
+  } else {
+    const edited = item.changes.find((c) => main.includes(c.file) && !now(c)), name = edited && (item.names.get(edited.file) ?? path.basename(edited.file))
+    if (name) throw new WorkbenchError(409, t(`그 뒤에 바뀐 것이 있어 되돌리지 않았습니다: ${name}`, `Not undone: this was changed afterwards: ${name}`))
+  }
+  item.check?.()
   // 되살릴 자리에 다른 파일이 생겼으면 멈춘다: 옮긴 쪽만 지워 글을 잃지 않게
   const taken = item.changes.find((c) => c.after === null && !now(c))
   if (taken) throw new WorkbenchError(409, t(`원래 자리에 다른 파일이 생겨 되돌리지 않았습니다: ${path.basename(taken.file)}`, `Not undone: another file is now at the original place: ${path.basename(taken.file)}`))

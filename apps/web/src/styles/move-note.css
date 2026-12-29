@@ -32,6 +32,10 @@
 .mv-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); min-width: 0; }
 .mv-line { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .mv-line .muted { flex: none; margin-left: auto; font-size: var(--fs-xs); }
+/* 주제 옮기기 창 (12/29, MoveTopic.tsx) */
+.mv-stop-t { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 까닭이 긴 노트는 이름 아래에 적는다 */
+.mv-block > p { margin: 0; padding-left: calc(var(--sp-4) + var(--sp-2)); font-size: var(--fs-xs); }
 .mv-undo { margin-right: auto; align-self: center; font-size: var(--fs-sm); }
 /* 좁은 화면(폰): 받는 곳 위 · 바뀌는 것 아래 */
 @media (max-width: 720px) {

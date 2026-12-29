@@ -67,6 +67,6 @@ export function registerEntrust(app: FastifyInstance, ctx: RouteContext, o: { do
     const { act, until } = parseBody(C.EntrustActBody, req.body)
     return act === 'start' ? runner.start(until) : act === 'stop' ? runner.stop() : runner.readReport()
   })
-  repeat(app, { first: 30_000, every: 60_000, run: () => runner.tick(), onError: (e) => console.warn(`맡긴 명세: ${e instanceof Error ? e.message : String(e)}`) })
+  repeat(app, { name: '맡긴 명세', first: 30_000, every: 60_000, run: () => runner.tick(), onError: (e) => console.warn(`맡긴 명세: ${e instanceof Error ? e.message : String(e)}`) })
   return runner
 }

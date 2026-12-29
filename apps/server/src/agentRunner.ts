@@ -37,6 +37,7 @@ import crypto from 'node:crypto'
 import { Unread } from './agentInbox.js'
 import { noteClaudeLimit, usageLimits, type Limits } from './agentLimits.js'
 import { noteClaudeSpend } from './agentSpend.js'
+import { t } from './i18n.js'
 import { apiLimitNotice } from './agentApiLimit.js'
 import { isLoginExpired, loginNotice, loginWorks } from './claudeLogin.js'
 import { JobTracker } from './agentJobs.js'
@@ -180,21 +181,25 @@ export const SIDE_MODEL = 'haiku'
 /** 곁 질문 · 토론 정리: model · effort가 오면(토론 자리) 그 모델로(default면 Claude Code의 기본 모델), 아니면 작은 모델로 */
 async function sideAnswer(o: OneShot): Promise<string> {
   const { query } = await import('@anthropic-ai/claude-agent-sdk')
-  const q = query({ prompt: o.prompt, options: { cwd: o.cwd, settingSources: [], strictMcpConfig: true, tools: [], maxTurns: 1, ...(o.model !== 'default' && { model: o.model ?? SIDE_MODEL }), ...(o.effort && { effort: o.effort }), persistSession: false, env: { ...claudeEnv(), ...gitBoxEnv(o.cwd, claudeEnv()), CLAUDE_CODE_DISABLE_ATTACHMENTS: '1' }, // 글 속의 @경로를 읽어 넣지 않는다 (agentSandbox.ts readRules)
+  const ac = new AbortController(), stop = () => ac.abort()
+  if (o.signal?.aborted) stop()
+  o.signal?.addEventListener('abort', stop, { once: true })
+  const q = query({ prompt: o.prompt, options: { cwd: o.cwd, abortController: ac, settingSources: [], strictMcpConfig: true, tools: [], maxTurns: 1, ...(o.model !== 'default' && { model: o.model ?? SIDE_MODEL }), ...(o.effort && { effort: o.effort }), persistSession: false, env: { ...claudeEnv(), ...gitBoxEnv(o.cwd, claudeEnv()), CLAUDE_CODE_DISABLE_ATTACHMENTS: '1' }, // 글 속의 @경로를 읽어 넣지 않는다 (agentSandbox.ts readRules)
     ...executable() } })
   let answer = ''
   try {
     for await (const m of q) {
       if (m.type === 'assistant' && !m.message.model.startsWith('<')) o.onModel?.({ model: m.message.model })
-      const r = m as { type: string; subtype?: string; result?: string; is_error?: boolean; errors?: string[] }
+      const r = m as { type: string; subtype?: string; result?: string; is_error?: boolean; errors?: string[]; stop_reason?: string | null }
       if (r.type !== 'result') continue
+      if (r.stop_reason === 'refusal') throw new Error(t('에이전트가 이 지시를 거절했습니다', 'The agent refused this request'))
       if (r.subtype !== 'success' || r.is_error) throw new Error(r.errors?.join('\n') || r.result || r.subtype || 'failed')
       answer = r.result ?? ''
     }
   } catch (e) {
     const expired = loginNotice(e instanceof Error ? e.message : String(e), claudeEnv().CLAUDE_CONFIG_DIR)
     throw expired ? new Error(expired) : e
-  } finally { q.close() }
+  } finally { o.signal?.removeEventListener('abort', stop); q.close() }
   return answer
 }
 

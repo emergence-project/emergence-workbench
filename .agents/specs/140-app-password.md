@@ -58,20 +58,28 @@ summary: "돈 · 계정 · 비밀번호의 일은 설정 화면에서 앱 비밀
 **완료 조건.**
 - [x] C1. 표에 적은 일은 비밀번호 없이, 또는 틀린 비밀번호로 부르면 서버가 거절한다. 시험이 표를 하나씩 돈다. (시험)
   - 근거: #1693 · `apps/server/src/appPasswordGuard.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C2. 표에 없는 계정 라우트가 있으면 시험이 실패한다. (시험)
   - 근거: #1693 · `apps/server/src/appPasswordGuard.test.ts`
-- [x] C3. 비밀번호가 없을 때 표의 일은 거절되고, 화면이 먼저 정하게 한다. (시험)
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
+- [ ] C3. 비밀번호가 없을 때 표의 일은 거절되고, 화면이 먼저 정하게 한다. (시험)
   - 근거: #1693 · `apps/server/src/appPasswordGuard.test.ts` · `apps/web/src/appPassword.test.tsx`
+  - 확인: 2026-12-29 · 어긋남 · 서버의 거절은 시험하지만, 비밀번호가 없을 때 키 넣기 같은 단추를 누르면 정하는 창이 먼저 뜨는 동작(`passwordReady`)을 확인하는 시험이 없다. · 앱이 연 확인 대화
 - [x] C4. 처음 정하기와 잊었을 때의 길은 다른 컴퓨터에서 온 요청과 에이전트의 요청을 거절한다. (시험)
   - 근거: #1693 · `apps/server/src/appPassword.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C5. 비밀번호가 설정 파일 · 대화 기록 · 로그 · 에이전트에게 보낸 글에 남지 않는다. (시험)
   - 근거: #1693 · #2138 · `apps/server/src/appPassword.test.ts` · `apps/server/src/appPasswordElsewhere.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C6. 여러 번 틀리면 기다리게 하고, 앱을 다시 켜도 이어진다. (시험)
   - 근거: #1693 · `apps/server/src/appPassword.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C7. 표 밖의 일에는 새로 묻는 곳이 없다. (시험)
   - 근거: #1693 · #2138 · `apps/server/src/appPasswordElsewhere.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C8. 비밀번호 칸을 맥 화면과 폰 화면에서 본다. (그림)
   - 근거: #1693 · 2026-12-27에 main에서 `pnpm shots`의 그림 `settings-ai-key-dialog`(맥)와 `phone-ai-key-dialog`(폰)를 찍어 보았다. 두 그림에 비밀번호 칸이 있다.
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - C9. 사용자가 AI 키를 바꾸며 비밀번호를 써 본다. (사용자 확인)
   - 해 보기: 틀린 비밀번호를 넣고, 다음에 맞는 비밀번호를 넣는다 · 화면 #/settings/agents/accounts
 
