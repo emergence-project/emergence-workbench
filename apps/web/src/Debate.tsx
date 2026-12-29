@@ -72,13 +72,33 @@ export function DebateMember({ it }: { it: Extract<ChatItem, { kind: 'member' }>
   )
 }
 
+/** 가져온 글의 칸 이름: 서버는 에이전트가 읽을 영어로 적는다 (agentPrompts.ts workLines). 대화 이름은 접은 줄에 있어 뺀다 */
+const BROUGHT: [RegExp, () => string][] = [
+  [/^First request: ?/, () => t('첫 요청', 'First request')], [/^Latest request: ?/, () => t('마지막 요청', 'Latest request')],
+  [/^Changes \(old → new excerpts\):/, () => t('변경사항', 'Changes')], [/^No file changes in this conversation\./, () => ''], [/^Conversation: .*/, () => ''], [/^[^\n:]{1,60}'s latest answer: ?/, () => t('마지막 답', 'Latest answer')],
+]
+export function broughtParts(text: string): { name: string; body: string; code: boolean }[] {
+  const parts: { name: string; body: string; code: boolean }[] = []
+  let next = 0 // 칸은 정해진 차례로 온다: 글 안의 같은 말을 새 칸으로 보지 않는다
+  const order = [4, 0, 1, 2, 3, 5]
+  for (const line of text.split('\n')) {
+    const at = order.findIndex((k, i) => i >= next && BROUGHT[k]![0].test(line)), hit = at < 0 ? undefined : BROUGHT[order[at]!]
+    if (hit) { next = at + 1; parts.push({ name: hit[1](), body: line.replace(hit[0], ''), code: order[at] === 2 }) }
+    else if (parts.length) parts.at(-1)!.body += `\n${line}`
+    else parts.push({ name: '', body: line, code: false })
+  }
+  return parts.map((p) => ({ ...p, body: p.body.trim() })).filter((p) => p.body)
+}
+
 /** 부른 대화에서 가져온 글: 토론의 첫 물음 아래에 접어 둔다 */
 export function DebateBrought({ chat, it }: { chat: Chat; it: ChatItem }) {
   const text = chat.debate?.brought
   if (!text || it.at !== chat.created) return null // 첫 물음의 때 = 토론을 연 때. 앞줄이 잘려도 뒤 물음에 붙지 않는다
   return (
     <li className="ac-note debate-brought" data-ui="토론에 가져온 글">
-      <details><summary className="muted">{t(`「${chat.debate!.from?.title ?? ''}」에서 가져온 글 · 요청 · 변경사항 · 마지막 답`, `Brought from "${chat.debate!.from?.title ?? ''}": requests, changes, latest answer`)}</summary><pre>{text}</pre></details>
+      <details><summary className="muted">{t(`「${chat.debate!.from?.title ?? ''}」에서 가져온 글 · 요청 · 변경사항 · 마지막 답`, `Brought from "${chat.debate!.from?.title ?? ''}": requests, changes, latest answer`)}</summary>
+        <div className="ac-well">{broughtParts(text).map((p, i) => <section key={i}>{p.name && <div className="muted ac-well-label">{p.name}</div>}{p.code ? <pre className="ac-ask-sum">{p.body}</pre> : <MemoText text={p.body} />}</section>)}</div>
+      </details>
     </li>
   )
 }
