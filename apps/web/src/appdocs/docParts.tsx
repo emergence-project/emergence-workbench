@@ -13,6 +13,7 @@ import { SecHead } from '../parts/PageHead'
 import { Tag, TagButton } from '../parts/Tag'
 import { usePhone } from '../phoneLayout'
 import { go, href, type Route } from '../router'
+import { linkedPath } from './text'
 import { tiny } from '../noteScreen'
 import { AgentLine, claimsOn, useSpecClaims } from './claims'
 import { useDrafts } from './drafts'
@@ -155,6 +156,8 @@ export function SpecLine({ row, done = false }: { row: SpecRow; done?: boolean }
 
 export const Boxes = ({ children, two, tight }: { children: ReactNode; two?: boolean; tight?: boolean }) => <ul className={`ad-list${two ? ' is-two' : ''}${tight ? ' is-tight' : ''}`}>{children}</ul>
 
+/** 글 속의 상대 링크를 앱 문서의 주소로 바꾼다. 바깥 주소와 쪽 안 자리는 그대로 둔다 */
+export const docLinks = (model: DocsModel, path: string) => (to: string) => { const at = linkedPath(path, to); return at ? href(model.routeOf(at)) : undefined }
 /** 이름 붙은 구역: 이름 옆 수, 접으면 오른쪽에 펼치기 */
 export function Sec({ name, n, act, children, ui }: { name: ReactNode; n?: number; act?: ReactNode; children?: ReactNode; ui: string }) {
   return <section className="info-sec" data-ui={ui}><h2>{name}{n !== undefined && <span className="muted">{n}</span>}{act}</h2>{children}</section>

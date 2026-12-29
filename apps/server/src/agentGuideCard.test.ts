@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { LIBRARY_RID, MY_GUIDE_IDS } from '@rw/core'
+import { formsForChat, LIBRARY_RID, MY_GUIDE_IDS } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type Chat, type ChatItem } from '@rw/core/contract/agentChats'
 import type { MyGuideView } from '@rw/core/contract/settings'
 import type { AgentRunner, RunEvent } from './agentChats.js'
@@ -275,6 +275,19 @@ describe('지침 제안 카드', () => {
     // 맞지 않는 옛 글에는 지금 글을 함께 준다
     const bad = await s.propose({ chat: s.chat, file: RESEARCH, edits: [{ old: 'NOT THERE', new: 'x' }] })
     expect(bad.statusCode).toBe(400); expect(bad.json().error).toContain(SAFE)
+  })
+
+  it('앱 지침: 양식에 더한 줄은 모든 양식의 규칙에 들어가 대화가 처음부터 받는다 (157 C11)', async () => {
+    const s = await setup(), LINE = '- 물리량은 SI 단위로 적는다.', before = (await mine(s, 'forms')).app.trim()
+    const card = (await s.propose({ chat: s.chat, file: 'app:forms', edits: [{ old: '', new: LINE }] })).json().card
+    await s.answer(s.chat, card, 'approve')
+    const body = (await mine(s, 'forms')).mine!.body
+    expect(formsForChat(body)).toContain(LINE)
+    // 더한 줄 말고는 그대로다
+    expect(body.split('\n').filter((l) => l !== LINE).join('\n').trim()).toBe(before)
+    // 양식이 아닌 글은 끝에 더하고, 제목이 없는 양식도 끝에 더한다
+    expect(applyGuideEdits('A\n\n## B\nb\n', [{ old: '', new: 'X' }]).body).toBe('A\n\n## B\nb\nX\n')
+    expect(applyGuideEdits('A\n', [{ old: '', new: 'X' }], undefined, 'app:forms').body).toBe('A\nX\n')
   })
 
   it('도구는 연구 쓰기가 아니라서 묻지 않고 카드를 연다', () => expect(isResearchWrite('guide_propose')).toBe(false))

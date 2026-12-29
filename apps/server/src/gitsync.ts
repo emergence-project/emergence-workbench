@@ -5,7 +5,7 @@ import path from 'node:path'
 import { git as gitAt, gitIdentityEnv, GIT_TIMEOUT } from './git.js'
 import { t } from './i18n.js'
 import { occupant } from './pathOccupant.js'
-import { onlyOwnPushes, PathSyncError, publishHeadLocked } from './pathsync.js'
+import { lostMerge, onlyOwnPushes, PathSyncError, publishHeadLocked } from './pathsync.js'
 import { withRepoLock } from './repoLock.js'
 import { syncCommands, syncChanges, workingChanges } from './gitSyncState.js'
 import type { RepoSync, RepoInfo } from '@rw/core/contract/research'
@@ -325,7 +325,10 @@ async function mergeDivergedUnlocked(root: string, settled = false): Promise<Rep
   const clash = both.filter((p) => !ahead.includes(p))
   if (clash.length) {
     const f = fileList(clash)
-    const pull = `git pull ${joined ? '--no-rebase' : '--rebase'}`
+    // 합치기 전 글이 다시 저장된 파일이 있으면 rebase는 그 저장을 다시 얹어 다른 곳의 고침을 지운다 (12/29 독립 검토)
+    let stale = false
+    for (const p of clash) stale ||= await lostMerge(root, base, '@{upstream}', p)
+    const pull = `git pull ${joined || stale ? '--no-rebase' : '--rebase'}`
     throw new SyncError(t(`이 컴퓨터와 GitHub가 같은 파일을 고쳐 합치지 않았습니다: ${f.ko}. 어느 쪽을 남길지 정해야 하니 터미널에서 ${pull}로 합쳐 주세요`, `Not merged because this computer and GitHub changed the same files: ${f.en}. Choosing which version to keep needs ${pull} in a terminal`))
   }
   const [status, untracked] = await Promise.all([git(root, ...syncCommands.status), git(root, ...syncCommands.untracked)])

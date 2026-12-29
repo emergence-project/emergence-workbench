@@ -20,6 +20,7 @@ import { useAgentEdits } from './projectQueries'
 import { LIBRARY_SCOPE } from './SuggestionReview'
 import { ReviewButton, ReviewCard } from './AgentReview'
 import { MovedNote } from './AgentMoved'
+import { ScreenCard } from './AgentScreenCard'
 import { CentralBoardButton } from './CentralChat'
 import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
 import { useCloudLift } from './CloudChat'
@@ -205,6 +206,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'canon': return docked && canonCardPending(it) ? <CanonCardSpot it={it} /> : <CanonCard chat={chat.id} it={it} />
     case 'newtask': return docked && taskCardPending(it) ? <TaskCardSpot it={it} /> : <TaskCard chat={chat} it={it} />
     case 'setting': return docked && settingCardPending(it) ? <SettingCardSpot it={it} /> : <SettingCard chat={chat} it={it} onError={onError} />
+    case 'screen': return <li className="ac-text" data-ui="조립한 카드 줄" title={when}><ScreenCard chat={chat.id} it={it} /></li>
     case 'moved': return <MovedNote chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return it.small ? <SmallEditLine chat={chat} it={it} onChanges={onChanges} /> : <EditLine chat={chat} it={it} onChanges={onChanges} />

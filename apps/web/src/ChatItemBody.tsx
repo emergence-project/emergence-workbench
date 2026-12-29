@@ -13,7 +13,7 @@ import type { PillComment } from './parts/PillBar'
 
 const HTML = /\.html?$/i
 /** 자리를 고르지 않고 글만 보내는 것 */
-export const wholeOnly = (p: GalleryPicture | undefined): boolean => !!p && (!!p.file || (!!p.output && HTML.test(p.path ?? '')))
+export const wholeOnly = (p: GalleryPicture | undefined): boolean => !!p && (!!p.file || !!p.body || (!!p.output && HTML.test(p.path ?? '')))
 
 /** 보고 있는 작업물의 지금 줄과 판 (새 판이 오면 바뀐다) */
 export function useChatItem(p: GalleryPicture | undefined): { o?: OutputRow; v?: number } {

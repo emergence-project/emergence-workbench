@@ -19,7 +19,7 @@ import { IconButton, TextButton } from './parts/Button'
  * 새 창은 작은 그림 아래 「html 새 창에서 열기 ↗」로만 연다: 칸 안에서 html을 그대로 누를 수 있어 크게 본 창에는 두지 않는다 (11/23 피드백).
  * tab: 위 줄의 짧은 이름(전 · 후 · 시안 이름). 하나라도 있으면 이름 대신 고르는 줄을 보인다
  */
-export interface GalleryPicture { src: string; label: string; alt: string; pdf?: boolean; figure?: string; fit?: boolean; html?: string; tab?: string; /** 에이전트가 읽을 경로 (그림 + 대화, PictureChat) */ path?: string; /** 대화에서 연 것이 있는 프로젝트 (chatOpen.tsx) */ rid?: string; /** 작업물이면 그 id */ output?: string; /** 그림 · PDF가 아닌 저장소 파일 */ file?: true; /** 댓글로 고른 영역을 자른 그림: 보기만 한다 (원본이 아니라 자리를 고르거나 붙일 수 없다) */ crop?: true }
+export interface GalleryPicture { src: string; /** 그림 대신 그릴 본문 (조립한 카드의 한 장, AgentScreenCard.tsx) */ body?: ReactNode; label: string; alt: string; pdf?: boolean; figure?: string; fit?: boolean; html?: string; tab?: string; /** 에이전트가 읽을 경로 (그림 + 대화, PictureChat) */ path?: string; /** 대화에서 연 것이 있는 프로젝트 (chatOpen.tsx) */ rid?: string; /** 작업물이면 그 id */ output?: string; /** 그림 · PDF가 아닌 저장소 파일 */ file?: true; /** 댓글로 고른 영역을 자른 그림: 보기만 한다 (원본이 아니라 자리를 고르거나 붙일 수 없다) */ crop?: true }
 
 /** 창을 닫거나 다른 것으로 바꾸기 전에: 본문에 저장하지 않은 수정이 있으면 먼저 묻고, 그만두면 go를 부르지 않는다 */
 export function leaveEdits(edits: AutosaveGroup, go: () => void): void {
