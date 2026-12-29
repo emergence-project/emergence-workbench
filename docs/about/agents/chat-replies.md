@@ -34,9 +34,12 @@ code:
   - apps/server/src/agentRelay.ts
   - apps/web/src/CodeBlock.tsx
   - apps/web/src/chatPlace.ts
+  - apps/web/src/chatSelection.ts
+  - apps/web/src/copyMarkdown.ts
 ---
 <!-- ko -->
 - **한 차례에 답 하나**(12/2): 한 차례가 끝나면 마지막 도구 뒤의 글을 모두 카드 하나에 묶습니다. 카드 아래 첫 줄에는 늘 「복사」(카드의 원문 Markdown, 폰에서도)와 걸린 시간 · 컨텍스트가 있습니다. 그 앞 도구 사이에 쓴 짧은 글은 「과정」 줄 안에 「중간 보고」로 접히고, 과정 요약에 「중간 보고 n」이 붙습니다. 아직 도는 차례의 글은 쓰는 대로 보이다가 차례가 끝나면 묶입니다.
+- **고르기와 복사**(12/29): 대화 줄에서 끌어 고르면 옆 칸이나 입력란으로 나가도 대화 줄 안의 글만 고릅니다. 대화 줄을 누른 뒤의 `⌘A`도 그 대화 줄만 고릅니다. 고른 글을 복사하면 목록의 - 와 번호, 굵게, 코드, 수식, 표, 인용이 원문처럼 Markdown으로 남습니다. 항목 하나나 코드 하나의 안에서 고르면 그 글만 복사합니다. 서식을 받는 앱에는 서식으로 붙습니다. 기록과 피드백의 글도 같게 복사됩니다.
 - **고친 노트로 가기**(12/28): 그 차례에 노트를 고쳤으면 답 아래 둘째 줄에 「노트 n」과 고친 노트의 링크가 있습니다. 연구노트와 개념노트가 같습니다. 앱이 대화의 기록에서 찾아 붙이므로 에이전트는 따로 적지 않습니다. 본문에 이미 링크된 노트도 빠지지 않습니다. 줄은 펼친 채 시작하고 그 자리에서 접습니다. 링크를 누르면 가운데에 노트가 열립니다. 대화가 오른쪽 사이드바에 있으면 대화는 그대로 있습니다. 다른 자리의 대화면, 검토할 고침이 남은 노트는 오른쪽에 「수정 검토」 칸을 함께 엽니다. 막힌 고침은 세지 않습니다. 앱 고치기 대화에는 그 자리에 「변경사항 n」이 있습니다.
 - **중앙이 전한 말**(11/30): 중앙이 하위 대화에 보낸 말은 사용자의 지시와 같은 모양에 「중앙이 전함 · 시각」을 달아, 사용자가 한 말과 구별됩니다.
 - **댓글로 온 말**(12/28): 「수정 검토」의 댓글로 온 말에는 위에 노트 이름과 제안 번호, 그 제안으로 가는 링크가 있고, 말풍선 안에 그 문단이 있습니다([내 문단에 대한 제안](#/about/common/suggestions)).
@@ -112,6 +115,7 @@ code:
 
 <!-- en -->
 - **One answer per turn** (12/2): when a turn ends, all text after the last tool is gathered in one card. The first line under the card always has Copy (the card's Markdown source, on a phone too) with the time taken and the context. Short text written between earlier tools folds into the Process line as "Interim notes", and the process summary gets "Interim notes n". Text of a turn still running shows as it is written and is gathered when the turn ends.
+- **Selecting and copying** (12/29): a selection dragged from the conversation lines takes only text in those lines, even when the pointer leaves for a side pane or the input box. `⌘A` after a click in the lines also selects only those lines. Copied text keeps list marks and numbers, bold, code, math, tables and quotes as Markdown, as in the source. Text selected inside one list item or one piece of code is copied without marks. An app that takes formatting gets formatting. Text in records and feedback copies the same way.
 - **Going to the edited notes** (12/28): when the turn edited notes, the second line under the answer has "Notes n" and links to those notes. Research notes and concept notes work the same. The app finds them in the conversation's record, so the agent writes nothing extra. A note already linked in the text is listed too. The line starts open and folds in place. A link opens the note in the center. A conversation in the right sidebar stays where it is. From a conversation anywhere else, a note with edits left to review also opens the "Edit review" panel on the right. A refused edit is not counted. A conversation that changes the app has "Changes n" there instead.
 - **Messages passed on by Central** (11/30): a message Central sent to a sub-conversation looks like the user's own message and carries "Passed on by Central · time", so it is told apart from what the user said.
 - **Messages that came as comments** (12/28): a message from a comment in "Edit review" has the note name, the suggestion number and a link to that suggestion above it, and the paragraph inside the bubble ([Suggestions on your paragraphs](#/about/common/suggestions)).

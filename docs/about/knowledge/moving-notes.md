@@ -48,6 +48,10 @@ code:
   - 같은 프로젝트나 라이브러리 안에서 옮긴 것은 에이전트 이름으로 커밋합니다. 그 노트에 커밋하지 않은 고침이 있으면 커밋하지 않습니다.
   - 다른 프로젝트나 라이브러리로 옮긴 것은 화면에서 옮길 때처럼 커밋하지 않고 남깁니다. 그래서 사용자의 문단은 옮긴 뒤에도 사용자의 것이고, 에이전트는 제안으로만 고칩니다.
   - 앱 밖의 에이전트에게는 이 도구가 없습니다. 옮긴 것을 보이고 되돌릴 대화가 없기 때문입니다.
+- 에이전트에게 프로젝트 노트의 제목을 바꿔 달라고 하면 앱 도구 `note_rename`으로 바꿉니다. 화면에서 제목을 바꿀 때처럼 그 프로젝트의 링크도 함께 고치고 커밋하지 않습니다. 묻는 때와 이 도구를 받는 대화는 옮기기와 같습니다.
+  - 대화에 옛 제목과 새 제목, 링크를 고친 노트가 한 줄로 남습니다. 사용자는 그 줄에서 되돌립니다.
+  - 잠긴 노트, LaTeX 노트, 다른 노트의 제목이나 폴더 이름과 같은 제목이면 바꾸지 않습니다. 잠긴 노트의 링크가 끊기면 먼저 알리고, 사용자가 그래도 좋다고 하면 바꿉니다.
+  - 개념노트의 제목은 라이브러리의 대화가 `concept_edit`로 바꿉니다. 옛 제목이 다른 이름으로 남고, 이 줄은 남지 않습니다.
 - 읽지 못한 프로젝트가 있으면 그 프로젝트의 링크는 확인하지 못했다고 알립니다.
 ### 목적
 - 노트를 손으로 옮기면 그 노트로 가던 링크와 그림이 끊기고, 어디가 끊겼는지 하나씩 찾아야 합니다.
@@ -67,13 +71,13 @@ code:
 - 받는 곳에 같은 이름의 노트나 이름이 같은 다른 그림이 있으면 옮기지 않고 까닭을 알립니다.
 - 창을 연 뒤 관계된 노트가 바뀌었으면 아무것도 옮기지 않고 바뀌는 것을 다시 보입니다.
 - 도중에 실패하면 이미 바꾼 파일을 모두 되돌립니다.
-- 에이전트는 사용자가 대화에서 부탁한 노트만 옮깁니다. 노트를 지우는 도구는 없습니다.
-- 「읽기만」 대화는 노트를 옮기지 못합니다. 대화는 고치지 않는 프로젝트에서 노트를 꺼내거나 그곳에 넣지 못합니다.
+- 에이전트는 사용자가 대화에서 부탁한 노트만 옮기거나 제목을 바꿉니다. 노트를 지우는 도구는 없습니다.
+- 「읽기만」 대화는 노트를 옮기거나 제목을 바꾸지 못합니다. 대화는 고치지 않는 프로젝트에서 노트를 꺼내거나 그곳에 넣지 못합니다.
 ### 결정
-- **사용자가 부탁하면 에이전트가 카드 없이 노트를 옮기고, 사용자는 대화에서 되돌린다.** (2026-12-28)
+- **사용자가 부탁하면 에이전트가 카드 없이 노트를 옮기거나 제목을 바꾸고, 사용자는 대화에서 되돌린다.** (2026-12-28)
   - 까닭: 옮길 때마다 카드를 누르는 것보다 에이전트에게 맡기는 편이 편하다. 「에이전트가 파일관리 권한이 있는게 편할 것 같아.」 지우기는 넣지 않는다(11/20 사용자 결정).
-  - 다시 볼 때: 부탁하지 않은 노트를 에이전트가 옮겼다는 말이 나올 때.
-  - 출처: 사용자의 말 12/28 (중앙 대화)
+  - 다시 볼 때: 부탁하지 않은 노트를 에이전트가 옮기거나 제목을 바꿨다는 말이 나올 때.
+  - 출처: 사용자의 말 12/28 (중앙 대화), 제목 바꾸기는 12/29 앱 고치기 대화의 「진행하자」
 - **옮기는 창은 두 칸이다: 왼쪽에서 프로젝트의 주제나 라이브러리의 분류를 고르고, 오른쪽에서 바뀌는 링크 · 그림을 곳마다 본다.** (2026-12-28)
   - 까닭: 고르는 칸 하나로는 프로젝트 · 노트 · 라이브러리가 구분되지 않았다. 「프로젝트에 대한 구분/노트별 구분 라이브러리 등등 고민을 더할게 많고, 디자인이 아쉬워.」
   - 다시 볼 때: 프로젝트와 주제가 많아져 왼쪽 목록에서 찾기 어렵다는 말이 나올 때.
@@ -105,6 +109,10 @@ code:
   - A move inside the same project or the library is committed under the agent's name. If the note has edits you have not committed, the move is not committed.
   - A move to another project or the library is left uncommitted, as after a move on the screen. Your paragraphs therefore stay yours after the move, and an agent can only suggest changes to them.
   - Agents outside the app do not have this tool, because there is no conversation to show the move and undo it.
+- When you ask an agent to rename a project note, it uses the app tool `note_rename`. As with a rename on the screen, the app also changes the links in that project and does not commit. The conversations that have this tool, and when it asks with a card, are the same as for a move.
+  - The conversation keeps one line with the old title, the new title and the notes whose links changed. The user undoes the rename there.
+  - A locked note, a LaTeX note, or a note whose new title equals the title or folder name of another note is not changed. When links in a locked note would break, the agent tells you first and renames the note once you agree.
+  - A conversation of the knowledge library renames a concept note with `concept_edit`. The old title stays as an alias, and this line does not appear.
 - If a project cannot be read, the app says that links in that project were not checked.
 ### Purpose
 - Moving a note by hand breaks the links to it and its figures, and the user has to look for each broken place.
@@ -124,13 +132,13 @@ code:
 - If the destination has a note with the same name, or a different figure with the same name, the note is not moved and the dialog says why.
 - If a related note changed after the dialog opened, nothing moves and the dialog shows the changes again.
 - If a move fails midway, every file it changed is put back.
-- An agent moves only notes that the user asked for in the conversation. There is no tool that deletes a note.
-- A read-only conversation cannot move notes. A conversation cannot take a note out of, or put one into, a project it does not change.
+- An agent moves or renames only notes that the user asked for in the conversation. There is no tool that deletes a note.
+- A read-only conversation cannot move or rename notes. A conversation cannot take a note out of, or put one into, a project it does not change.
 ### Decisions
-- **When the user asks, an agent moves a note without a card, and the user undoes it in the conversation.** (2026-12-28)
+- **When the user asks, an agent moves or renames a note without a card, and the user undoes it in the conversation.** (2026-12-28)
   - Why: leaving it to the agent is easier than pressing a card for each move. "It would be convenient if the agent had permission to manage files." Deleting is not included (user decision, 11/20).
-  - Revisit when: the user says that an agent moved a note nobody asked it to move.
-  - Source: the user's words, 12/28 (central conversation)
+  - Revisit when: the user says that an agent moved or renamed a note nobody asked it to change.
+  - Source: the user's words, 12/28 (central conversation); renaming was approved on 12/29 in the app conversation
 - **The move dialog has two columns: pick a project's topic or a library subject on the left, and see the links and figures that change, by place, on the right.** (2026-12-28)
   - Why: one pick list did not tell projects, notes and the library apart. "There is more to think about, like telling projects, notes and the library apart, and the design falls short."
   - Revisit when: projects and topics grow so many that the left list is hard to search.
