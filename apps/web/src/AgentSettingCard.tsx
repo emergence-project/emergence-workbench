@@ -14,7 +14,7 @@ import { AskHead, AskWhy } from './AgentAskParts'
 import { useProposal } from './ChangeBox'
 import { ACCOUNT_API, ACCOUNT_KEY, Limits } from './ClaudeAccountsSettings'
 import { SpendBar } from './ConsoleSpend'
-import { t } from './i18n'
+import { HERE, t } from './i18n'
 import { TextButton } from './parts/Button'
 import { CardLabel } from './parts/Card'
 import { applySetting, choiceOf } from './settingCard'
@@ -123,6 +123,7 @@ function OpenCard({ chat, it, onError, dock, pager }: CardProps) {
           <dt>{t('추가 설명', 'Details')}</dt>
           <dd className="ac-info-value" role={warn ? 'alert' : undefined}>
             <span>{setting && say(setting.effect)}{choice?.fine && ` ${say(choice.fine)}`}</span>
+            {live && data && (data.place?.error ? <Warn>{data.place.error}</Warn> : <span data-ui="설정 값의 컴퓨터">{data.place ? t(`서버(${data.place.server})의 값입니다.`, `The server's (${data.place.server}) value.`) : t(`${HERE.ko}의 값입니다.`, `The value of ${HERE.en}.`)}</span>)}
             {warns.map((w) => <Warn key={w.en}>{say(w)}</Warn>)}
             {live && screen && it.next &&<span>{t('이 값은 설정 화면에서 앱 비밀번호를 넣어 변경합니다.', 'You change to this value on the settings screen with the app password.')}</span>}
             {warn && <Warn>{warn}</Warn>}

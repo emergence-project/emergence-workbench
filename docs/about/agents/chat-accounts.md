@@ -127,8 +127,10 @@ code:
 - **대화가 도는 컴퓨터의 값을 쓰고 화면도 그 값을 보인다. 서버를 쓰는 맥은 서버의 계정 · 한도와 대화 종류별 계정, 이 컴퓨터의 계정, 다른 기기의 계정을 한 쪽에 보인다(시안 E8eUvtr1hE7hxxUf9vXzQz 4절).** (2026-12-01)
   - 까닭: 피드백 「에이전트 관리 방침을 고치는 방식이 너무 많다」.
   - 출처: #917
-- **다른 기기 계정은 로그아웃과 같은 길로 뺀다(서버에 걸어 두고 그 기기의 다음 알림 답으로, 빠진 것을 볼 때까지 다시 보냄). 다른 기기의 로그인은 추가 창의 기기 고르기와 줄의 「로그인」으로 걸고, 주소를 이 화면으로 받아 여기서 로그인하며(Claude 코드 붙여 넣기, Codex 기기 코드), 로그인 중에는 5초마다 알린다. 로그인이 풀린 계정도 표에 보인다.** (2026-12-02)
-  - 출처: #951, #953
+- **다른 기기 계정은 로그아웃과 같은 길로 뺀다(서버에 걸어 두고 그 기기의 다음 알림 답으로, 빠진 것을 볼 때까지 다시 보냄). 로그인은 목표로 남긴다.** (2026-12-02)
+  - 출처: #951
+- **다른 기기에 로그인하기: 추가 창의 기기 고르기와 줄의 「로그인」으로 걸고, 주소를 이 화면으로 받아 여기서 로그인하며(Claude 코드 붙여 넣기, Codex 기기 코드), 로그인 중에는 5초마다 알린다. 로그인이 풀린 계정도 표에 보인다.** (2026-12-02)
+  - 출처: #953
 - **Claude가 5시간 값을 주지 않은 계정은 막대를 숨기지 않고 「5시간 — Claude가 알려 주지 않음」 한 줄로 보인다. 값을 받는 법은 그대로다.** (2026-12-02)
   - 까닭: 피드백 「5시간 막대가 왜 없나」, 앱이 숨긴 것과 구별되게.
   - 출처: #998
@@ -136,10 +138,6 @@ code:
   - 까닭: 한도로 멈춘 대화는 사람이 다시 말해야 이어져, 밤이면 아침까지 멈췄다. 옮기는 것은 중앙이 하고, 중앙이 막혔을 때만 앱이 직접 한다(12/26): 중앙도 함께 막히면 옮길 주체가 없었다.
   - 다시 볼 때: Codex 대화에 격리가 생기면 격리를 켠 작업 폴더도 넘긴다.
   - 출처: 명세 137, 사용자 결정
-- **중앙은 설정 변경을 카드로 제안만 하고, 사용자가 카드에서 누르면 바뀐다. 돈이 들 수 있는 계정은 카드가 위험을 보이고 설정 화면만 연다.** (2026-12-26)
-  - 까닭: 설정 화면을 찾아가지 않고 대화에서 읽고 한 번 눌러 바꾼다. 돈이 드는 선택의 앱 비밀번호(명세 140)는 그대로 둔다.
-  - 다시 볼 때: 카드로 바꾼 설정을 사용자가 되돌리는 일이 잦을 때.
-  - 출처: 명세 139, 사용자 결정
 <!-- en -->
 - **Adding accounts** (11/16): in the **Accounts per device** table of Settings › Agents › Agent accounts (one row = one account on one device, 12/1 mockup "four agent settings tabs"), the ＋ Add account dialog at the bottom takes a kind (Claude subscription · Claude Console · Codex) and a name and opens the browser; sign in once and the app keeps that sign-in in a folder of its own, so it does not ask again (if the browser shows a code, enter it on that row). The default sign-in row is the account signed in to Claude Code on this computer (claude in the terminal); if it is not installed it shows the install command, and if nobody is signed in it shows how to sign in.
   - **Codex accounts** work the same way (11/20): sign in with ChatGPT in the browser (no code); each account has its own folder and gets a copy of this computer's Codex settings (config.toml). The default sign-in row also has "Switch account".
@@ -221,8 +219,10 @@ code:
 - **Use the values of the computer the conversation runs on, and show those. A Mac that uses a server shows the server's accounts, limits and per-kind accounts, this computer's accounts and other devices' accounts on one page (mockup E8eUvtr1hE7hxxUf9vXzQz section 4).** (2026-12-01)
   - Why: feedback "too many ways to change how agents are managed".
   - Source: #917
-- **Accounts on other devices are removed the same way as sign-out (queued on the server, delivered in that device's next check-in reply, resent until the account is gone). Signing in on another device is started from the device picker in the add dialog or "Sign in" in the row; the link comes to this page and the user signs in here (Claude: paste the code, Codex: device code), with 5-second reports while signing in. Signed-out accounts show in the table too.** (2026-12-02)
-  - Source: #951, #953
+- **Accounts on other devices are removed the same way as sign-out (queued on the server, delivered in that device's next check-in reply, resent until the account is gone). Signing in there remains the goal.** (2026-12-02)
+  - Source: #951
+- **Signing in on another device: started from the device picker in the add dialog or "Sign in" in the row; the link comes to this page and the user signs in here (Claude: paste the code, Codex: device code), with 5-second reports while signing in. Signed-out accounts show in the table too.** (2026-12-02)
+  - Source: #953
 - **For an account where Claude gives no 5-hour value, the line "5 hours — not reported by Claude" shows instead of hiding the bar. How the values are read is unchanged.** (2026-12-02)
   - Why: feedback "why is the 5-hour bar missing", and so it is not mistaken for the app hiding it.
   - Source: #998
@@ -230,7 +230,3 @@ code:
   - Why: a conversation stopped by a limit needed a person to write again, so at night it stood still until morning. Central moves the work, and the app does it only when Central is blocked (12/26): before that, nothing could move work when Central was blocked too.
   - Revisit when: Codex conversations get a sandbox; then work in sandboxed folders can be handed over too.
   - Source: spec 137, user decision
-- **Central only proposes a settings change on a card, and it changes when the user presses the card. For an account that may cost money, the card shows the risk and only opens the settings screen.** (2026-12-26)
-  - Why: the user reads and changes a setting in the conversation without looking for the screen. The app password for a choice that costs money (spec 140) stays.
-  - Revisit when: the user often changes back a setting changed on a card.
-  - Source: spec 139, user decision

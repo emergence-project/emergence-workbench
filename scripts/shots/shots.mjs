@@ -866,7 +866,8 @@ try {
       const names = en ? ['Lab subscription', 'My subscription', 'Console account', 'Spare subscription'] : ['연구실 구독', '개인 구독', '콘솔 계정', '예비 구독']
       const cost = en ? 'a Console account is billed for what you use' : '콘솔 계정은 쓴 만큼 요금을 냅니다'
       const accounts = [acct('default', names[0], 62, 91), acct('a1', names[1], 8, 23), acct('a2', names[2], undefined, undefined, { type: 'console', billing: 'console', cost, spend: { month: at.slice(0, 7), usd: 12, limit: 50 } }), acct('a3', names[3], 40, 55)]
-      const list = { kind: 'claude', accounts, base: name === 'agent-setting-moved' ? 'a3' : 'default', roles: { central: 'default' }, unset: ['central'], cli: true }
+      // 바뀐 카드는 서버를 쓰는 맥의 꼴로: 추가 설명에 서버의 이름이 보인다
+      const list = { kind: 'claude', accounts, base: name === 'agent-setting-moved' ? 'a3' : 'default', roles: { central: 'default' }, unset: ['central'], cli: true, ...(name === 'agent-setting-moved' && { place: { server: 'Studio' } }) }
       const now = { value: 'default', label: same(names[0]) }
       const card = {
         kind: 'setting', at, id: 'shot-setting-1', setting: 'claude-default-account', name: { ko: 'Claude 기본 계정', en: 'Claude default account' }, now, next: { value: 'a1', label: same(names[1]) }, warns: [],
