@@ -212,6 +212,54 @@ await caseOf('feedback-capture-no-tip', async (page, name) => {
   assert(part < 0.4, `The tooltip of the post button is in the picture (${Math.round(part * 100)}%)`)
 })
 
+// 대화에서 시안을 크게 연 채 남긴 그림 (12/29): 크게 보기 창이 대화 칸에 잘리고, 큰 그림(html 시안)이 빈 칸으로 찍혔다.
+// 색 하나로 칠한 시안이 큰 칸 · 뒤 대화의 작은 그림에 그 색으로 찍히고, 창 밖은 막으로 어두운지 본다
+await caseOf('feedback-capture-gallery', async (page, name) => {
+  const paint = (w, h, color) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${color}"/></svg>`
+  await page.route((u) => u.pathname.startsWith('/api/agent-mockups/'), (route) => {
+    const file = new URL(route.request().url()).pathname.split('/')[4]
+    if (!file) return route.fulfill({ json: { files: ['page.html', 'page.svg', 'plain.svg'] } })
+    // 위 600px는 빨강, 아래는 초록인 쪽을 600px 내려 둔다: 그림도 내린 만큼 올라가 초록만 보여야 한다
+    if (file === 'page.html') return route.fulfill({ contentType: 'text/html', body: `<body style="margin:0;height:3000px;background:linear-gradient(#c00000 600px,#00c000 600px)"><script>onload = () => { scrollTo(0, 600); setTimeout(() => parent.postMessage({ rwPlace: { x: 0, y: scrollY, vw: innerWidth, vh: innerHeight, w: 1440, h: 3000 } }, '*'), 100) }</script>` })
+    return route.fulfill({ contentType: 'image/svg+xml', body: file === 'page.svg' ? paint(1440, 3000, '#00c000').replace('</svg>', '<rect width="1440" height="600" fill="#c00000"/></svg>') : paint(1440, 1200, '#c000c0') })
+  })
+  await page.route((u) => /^\/api\/agent-chats\/[^/]+$/.test(u.pathname), async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback()
+    const res = await route.fetch(), body = await res.json()
+    const withMockups = items.map((x, i) => (i === 31 ? { ...x, text: '시안: mockups/page.html mockups/plain.svg' } : x))
+    return route.fulfill({ response: res, json: body.chat ? { ...body, chat: { ...body.chat, state: 'idle', items: withMockups } } : body })
+  })
+  await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+  const pics = page.locator('.ac-mockup-pic').filter({ visible: true })
+  for (const [n, part, color] of /** @type {[number, string, number[]][]} */ ([[0, '.gallery-html', [0, 192, 0]], [1, '.gallery-media img', [192, 0, 192]]])) {
+    await pics.nth(n).scrollIntoViewIfNeeded()
+    await pics.nth(n).click()
+    const gallery = page.locator('[data-ui="그림 크게 보기"]')
+    const big = await gallery.locator(part).boundingBox(), dialog = await gallery.boundingBox()
+    assert(big && dialog)
+    await page.waitForTimeout(500)
+    await fs.writeFile(`${out}/${name}-${n}-screen.png`, await screenshot(page))
+    const { posted } = await feedbackAt(page, `${name}-${n}`, { x: dialog.x + 40, y: dialog.y + 20 }) // 큰 그림의 틀(iframe)은 누름을 받지 않는다: 창 머리를 고른다
+    const image = await posted()
+    // 큰 그림의 네 귀퉁이 가까이, 그리고 창 왼쪽 밖의 막 (화면 왼쪽 가운데)
+    const spots = [[big.x + 20, big.y + 20], [big.x + big.width - 20, big.y + 20], [big.x + 20, big.y + big.height - 20], [big.x + big.width - 20, big.y + big.height - 20], [Math.max(2, dialog.x / 2), 430]]
+    const got = await page.evaluate(async ({ image, spots }) => {
+      const img = new Image(); img.src = image; await img.decode()
+      const c = document.createElement('canvas'); c.width = img.width; c.height = img.height
+      const g = c.getContext('2d'); if (!g) return []
+      g.drawImage(img, 0, 0)
+      return spots.map(([x = 0, y = 0]) => [...g.getImageData(Math.round(x), Math.round(y), 1, 1).data].slice(0, 3))
+    }, { image, spots })
+    if (process.env.RW_TEST_LOG) console.log(name, n, JSON.stringify({ big, dialog, got }))
+    const veil = got.pop() ?? []
+    got.forEach((p, i) => assert(p.every((v, k) => Math.abs(v - (color[k] ?? 0)) < 30), `Corner ${i} of the large picture ${n} is ${p}, not ${color}`))
+    assert(veil.length && Math.max(...veil) < 235, `The veil behind the dialog is missing (${veil})`)
+    await page.unroute(/\/api\/feedback$/)
+    await page.goto('about:blank')
+    await page.goto(new URL(`#/agent/${encodeURIComponent(id)}`, base).href)
+  }
+})
+
 // 표의 줄이 실제보다 높게 찍혀 줄 끝의 단추와 어긋났다 (12/27): 칸이 접히는 좁은 폭에서 그림 속 줄의 자리 · 높이를 화면과 견준다.
 // 늘어난 것은 WebKit뿐이고 이 검사는 크롬으로 돌아서, 그 원인인 칸의 높이가 그림에 남지 않았는지도 본다
 await caseOf('feedback-capture-table', async (page, name) => {
