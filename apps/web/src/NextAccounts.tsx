@@ -1,4 +1,4 @@
-// 설정 › 에이전트 › 계정과 기기관리의 「이어서 할 계정」 (명세 137): 한도에 걸리거나 정한 만큼 쓰면 맡긴 일을 잇는 계정의 차례와 「여기까지 쓰기」.
+// 설정 › 에이전트 › 대화 기본 설정의 「중앙이 쓸 계정」과 「이어서 할 계정」 (명세 137): 한도에 걸리거나 정한 만큼 쓰면 맡긴 일을 잇는 계정의 차례와 「여기까지 쓰기」.
 // 서버가 넣을 수 있는 계정과 넣지 못하는 이유를 준다. 표는 기기별 계정 표(.ag-table)와 같은 부품
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -41,7 +41,6 @@ export function NextAccounts({ onSaved }: { onSaved(message: string): void }) {
   return (<>
     <h3 className="set-h3">{t('이어서 할 계정', 'Accounts to continue on')}</h3>
     <p className="set-desc">{t('맡긴 작업이 한도에 걸리거나 「여기까지 쓰기」를 넘으면, 중앙 대화가 아래에서 쓸 수 있는 계정으로 옮깁니다. 중앙이 막혔으면 앱이 직접 옮깁니다. 중앙이 옮기지 않으면 한도가 풀릴 때 같은 계정으로 자동으로 이어 갑니다. 직접 연 대화도 한도에 걸려 멈추면 같습니다. 끝까지 맡긴 명세의 새 조각은 앱 수정 대화의 계정으로 열고, 그 계정을 쓸 수 없으면 아래에서 위부터 쓸 수 있는 계정으로 엽니다.', 'When assigned work hits a limit or passes "Use up to", the central conversation moves it to a usable account below. If Central is blocked, the app moves it itself. If Central does not move it, it continues by itself on the same account when the limit resets. The same holds for conversations you opened after a limit stops them. New parts of entrusted specs open on the account of app-fix conversations, or on the first usable account from the top when that one cannot be used.')} {t('지금은 Claude 계정끼리만 옮깁니다. Codex 계정은 격리를 확인한 뒤에 씁니다.', 'For now work moves only between Claude accounts. Codex accounts are used after their sandbox is checked.')}</p>
-    <CentralAccount />
     <div className="ag-table-box" data-ui="이어서 할 계정">
       {!v ? <p className="muted setup-row">{q.error?.message ?? t('읽는 중…', 'Reading…')}</p> : <NextTable v={v} save={(list) => void save(list)} />}
       {err && <p className="error-text">{err}</p>}
@@ -101,7 +100,7 @@ export function usesNote(s: Pick<ClaudeAccounts, 'base' | 'roles' | 'accounts'>)
 }
 
 /** 중앙이 쓸 계정 (12/25 사용자): 기본 계정과 다르게 고를 수 있는 유일한 자리다. 돈이 들 수 있는 계정도 사용자는 고를 수 있다 */
-function CentralAccount() {
+export function CentralAccount() {
   const { books, err, pick } = useAccountBooks(), s = books.claude
   if (!s) return null
   const on = s.unset?.includes('central') ? KIND_ACCOUNT : s.roles.central ?? s.base, name = t('중앙이 쓸 계정', 'Account for Central'), note = err ?? ([usesNote(s), centralNote(s)].filter(Boolean).join(' ') || undefined)

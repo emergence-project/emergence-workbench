@@ -336,7 +336,7 @@ export function AppUpdateRail() {
 
   return (
     <button className={`rail-btn rail-update tip-right${ok && !s.error && !s.failed ? ' ready' : ''}${busy ? ' busy' : ''}`} data-ui="새 버전 버튼" data-tip={tip} aria-label={label} disabled={busy}
-      onClick={() => { if (ok && !s.error && !s.failed && st?.waitingAgents === undefined) void runAppUpdate(); else go({ page: 'settings' }) }}>
+      onClick={() => { if (ok && !s.error && !s.failed && st?.waitingAgents === undefined) void runAppUpdate(); else go({ page: 'settings', part: 'update' }) }}>
       {Icon.update}
       {!busy && <span className="turn-dot rail-update-dot" aria-hidden />}
     </button>

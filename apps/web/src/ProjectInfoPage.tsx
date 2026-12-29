@@ -401,7 +401,7 @@ function SyncLine({ rapi }: { rid: string; rapi: ResearchApi }) {
       {repo.fetchedAt && <span className="muted">{t(`${relativeTime(repo.fetchedAt)} 확인`, `checked ${relativeTime(repo.fetchedAt)}`)}</span>}
       <span className="sp" />
       {/* 동기화하기는 저장소 표에만 (10/29 10:00 제안 진행, 시안 3절 안 B; 표는 12/23에 설정 › 저장소로) */}
-      <TextButton data-ui="저장소에서 동기화" title={t('설정 › 저장소: 모든 프로젝트의 GitHub 상태와 동기화하기', 'Settings › Repositories: every project\'s GitHub state and sync')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>
+      <TextButton data-ui="저장소에서 동기화" title={t('설정 › 동기화: 모든 프로젝트의 GitHub 상태와 동기화하기', 'Settings › Sync: every project\'s GitHub state and sync')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>
       {updateError && <span className="repo-err info-sync-err">! {updateError}</span>}
       {repo.fetchError && <span className="repo-err info-sync-err" title={repo.fetchDetail}>! {repo.fetchError}</span>}
     </section>
@@ -433,7 +433,7 @@ export function RepoBrief({ state, root, rid }: { state: RepoState; root: string
       {repo.branch ? <span><span className="muted">{t('브랜치', 'Branch')}</span> <code>{repo.branch}</code>{repo.defaultBranch && <ToMain repo={repo} main={repo.defaultBranch} busy={checking} onRun={toMain} />}</span>
         : <span className="muted">{t('브랜치가 아님', 'Not on a branch')}</span>}
       {compare}
-      {rid && (!!repo.ahead || !!repo.behind) && <TextButton data-ui="저장소에서 동기화" title={t('동기화하기는 설정 › 저장소에 있습니다', 'Sync is in Settings › Repositories')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>}
+      {rid && (!!repo.ahead || !!repo.behind) && <TextButton data-ui="저장소에서 동기화" title={t('동기화하기는 설정 › 동기화에 있습니다', 'Sync is in Settings › Sync')} onClick={() => go({ page: 'repos' })}>{t('저장소에서 동기화 ›', 'Sync in Repositories ›')}</TextButton>}
       {changes > 0 && <span className="muted"><span className="fv-mod" aria-hidden /> {t(`커밋 안 한 변경 ${changes}`, plural(changes, 'uncommitted change'))}</span>}
       {updateError && <span className="repo-err">! {updateError}</span>}
       {repo.fetchError && <span className="repo-err" title={repo.fetchDetail}>! {repo.fetchError}</span>}

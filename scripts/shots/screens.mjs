@@ -65,7 +65,7 @@ export const DEFAULT_SCREENS = [
   // 프로젝트 정보의 네 쪽 (10/16): 개요 · 현황 · 규칙 · 저장소
   ['info', '#/r/{rid}/info', '노트 정보'],
   ['info-status', '#/r/{rid}/status', '최근 기록'],
-  // 모든 저장소 (10/31, 12/23부터 설정 › 저장소): 프로젝트마다 GitHub와 같은지 · 동기화하기
+  // 모든 저장소 (10/31, 명세 161부터 설정 › 동기화의 「프로젝트 저장소」 절): 프로젝트마다 GitHub와 같은지 · 동기화하기. 옛 주소가 그 절까지 내린다
   ['repos', '#/repos', '저장소 줄'],
   // 프로젝트 하나의 저장소 (12/23): 에이전트 왼쪽 사이드바의 「저장소」 줄이 여는 가운데 화면
   ['agent-repo', '#/agent/repo/{rid}', '저장소 줄'],
@@ -627,31 +627,35 @@ export const DEFAULT_SCREENS = [
   ['settings', '#/settings', '설정'],
   // 설정 › 화면 › 부품 모양 (12/5): 다섯 줄과 견본
   ['settings-parts-look', '#/settings/screen', '부품 모양'],
-  // 혼자 쓰기 (12/2 공개 배포 준비, 새 설치의 기본): 이름이 -solo로 끝나면 「여러 기기로 쓰기」를 끈 채 찍는다 (shots.mjs). 설정 목록에 기기 관리 · 폰에서 보기 없이 고급 › 여러 기기로 쓰기
-  ['settings-solo', '#/settings', '설정'],
+  // 혼자 쓰기 (12/2 공개 배포 준비, 새 설치의 기본): 이름이 -solo로 끝나면 「여러 기기로 쓰기」를 끈 채 찍는다 (shots.mjs). 여러 기기로 쓰기 쪽에 서버 · 기기 목록과 폰에서 보기가 없다
   ['settings-devices-solo', '#/settings/devices', '여러 기기로 쓰기'],
   ['settings-claude-accounts-solo', '#/settings/agents/accounts', '기기별 계정'],
-  ['settings-accounts-solo', '#/account', '시작 준비 요약'],
+  ['settings-accounts-solo', '#/account', '내 정보'],
   // 시작하기 (12/2): 처음 켰을 때의 세 단계 줄 카드 (지금 단계 주황 점). 단계마다의 안내 카드와 끝 화면은 pnpm test:browser의 first-run이 shots/first-run/에 찍는다
   ['start', '#/start', '시작하기 단계'],
-  // 계정 (10/21): 시작 준비 (꼭 할 것) · 연결. 왼쪽 사이드바는 머리줄 「계정」과 목차 (12/1)
-  ['settings-accounts', '#/account', '시작 준비 요약'],
-  // 알림 종의 「다른 컴퓨터에 새 프로젝트」 소식이 여는 절 (12/23): GitHub에 있는 것은 받기, 없는 것은 어디에 있는지
-  // 종에서 누르지 않고 주소로 연다: 전체를 찍을 때는 앞 화면이 남긴 새 소식에 밀려 이 줄이 「더 보기」 뒤에 있을 수 있다
-  ['settings-account-elsewhere', '#/account/elsewhere', '다른 컴퓨터의 프로젝트'],
-  // 계정 › 연결 맨 아래 「에이전트 계정」 줄 (12/1): 계정 수 요약과 설정 › 에이전트 › 계정으로 가는 링크
+  // 계정 (명세 161): 내 정보 · 로그인 · 캘린더. 시작 준비는 꼭 할 것이 남았을 때만 맨 위에 (-first: shots.mjs가 프로젝트 수를 0으로 바꾼다). 왼쪽 사이드바는 머리줄 「계정」과 목차 (12/1)
+  ['settings-accounts', '#/account', '내 정보'],
+  ['settings-accounts-first', '#/account', '첫 프로젝트'],
+  // 계정 › 로그인 맨 아래 「에이전트 계정」 줄 (12/1): 계정 수 요약과 설정 › 에이전트 › 계정으로 가는 링크
   ['settings-account-agents', '#/account', '에이전트 계정 줄'],
   // 설정 › 저장 공간 (12/26): 전체 크기와 세 묶음, 그리고 파일이 많은 묶음을 아직 세는 때 (shots.mjs가 /api/storage를 가로챔)
   ['settings-storage', '#/settings/storage', '저장 공간 전체 크기'],
   ['settings-storage-counting', '#/settings/storage', '저장 공간 전체 크기'],
   // 설정 › 기기 관리 (11/20): 이 앱을 쓰는 컴퓨터 목록 (예제는 지어낸 기기 셋)
   ['settings-devices', '#/settings/devices', '기기 목록'],
+  // 알림 종의 「다른 컴퓨터에 새 프로젝트」 소식이 여는 절 (12/23): GitHub에 있는 것은 받기, 없는 것은 어디에 있는지
+  // 종에서 누르지 않고 주소로 연다: 전체를 찍을 때는 앞 화면이 남긴 새 소식에 밀려 이 줄이 「더 보기」 뒤에 있을 수 있다
+  ['settings-account-elsewhere', '#/settings/elsewhere', '다른 컴퓨터의 프로젝트'],
   // 설정 › 동기화 (12/2 공개 배포 「알림만」): 칸마다 자동 스위치와 간격. 앱 업데이트 줄은 새 설치면 처음에 꺼져 있다(알리기만)
   ['settings-sync', '#/settings/sync', '동기화'],
+  // 설정 › 백업 (명세 161): 개인 저장소 · 구글 드라이브
+  ['settings-backup', '#/settings/backup', '설정 동기화'],
+  // 설정 › 라이브러리 (명세 161): 경로 줄에서 폴더를 정한다
+  ['settings-library', '#/settings/library', '라이브러리 경로'],
   // 앱 안 GitHub 로그인 (11/8): 「GitHub로 로그인」을 누르면 코드와 GitHub 쪽 링크가 보인다 (예제 모드는 가짜 GitHub)
   ['settings-github-login', '#/account', 'GitHub 로그인 코드', 'GitHub로 로그인'],
   // 계정 › 구글 (11/30): 예제는 가짜 구글에 연결된 모양. RW_GOOGLE_CLIENT_ID · _SECRET(지어낸 값)을 주고 찍으면 공용 클라이언트가 든 앱을 처음 켠 모양(「구글에 연결」 + 접힌 고급 설정)
-  ['settings-google', '#/account', '구글 계정'],
+  ['settings-google', '#/account', '구글 연결'],
   // 계정 › 구글 캘린더 (11/30): 달력마다 iCal 비공개 주소를 넣는 창과 주소 찾는 법 (예제는 가짜 달력 주소 하나가 이미 들어 있다)
   ['settings-google-calendar', '#/account', '달력 주소 추가 창', '달력 주소 추가'],
   // 달력 이름 수정 창 (11/30): 달력 줄의 연필. 주소는 그대로
@@ -664,13 +668,11 @@ export const DEFAULT_SCREENS = [
   ['latex-tex-ask', '#/settings/latex', 'TeX 설치 묻기', '[data-ui="서식 카드"][data-ui-item="prb"]'],
   ['latex-tex-installing', '#/settings/latex', 'TeX 설치 진행', '[data-ui="서식 카드"][data-ui-item="prb"]'],
   ['latex-tex-admin', '#/settings/latex', 'TeX 관리자 명령', '[data-ui="서식 카드"][data-ui-item="prb"]'],
-  // 계정 › TeX 줄 (명세 84): 요약(설치된 패키지 수)과 설정 › LaTeX로 가는 링크만
-  ['settings-account-tex', '#/account', 'TeX'],
-  // 설정 › 에이전트는 하위 쪽 넷 (12/1 시안 「에이전트 설정 탭 넷」): 계정과 기기관리 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결. 옛 주소 #/settings/agents는 계정으로 열린다
-  // 계정과 기기관리 › 기기별 계정: 제목 줄의 기기 고르기 + 고른 기기의 표(계정 | 한도 | 역할 | 관리, 12/8), 줄 하나 = 그 기기의 계정 하나 (예제는 server.ts가 Pro · 콘솔 계정을 넣는다)
+  // 설정 › 에이전트는 하위 쪽 넷 (12/1 시안 「에이전트 설정 탭 넷」): 에이전트 계정 · 대화 기본 설정 · 권한과 자동화 범위 · 도구와 연결. 옛 주소 #/settings/agents는 계정으로 열린다
+  // 에이전트 계정 › 기기별 계정: 제목 줄의 기기 고르기 + 고른 기기의 표(계정 | 한도 | 역할 | 관리, 12/8), 줄 하나 = 그 기기의 계정 하나 (예제는 server.ts가 Pro · 콘솔 계정을 넣는다)
   ['settings-claude-accounts', '#/settings/agents/accounts', '기기별 계정'],
   // 이어서 할 계정 (명세 137): 차례 · 여기까지 쓰기 · 넣지 못하는 계정의 이유
-  ['settings-next-accounts', '#/settings/agents/accounts', '이어서 할 계정'],
+  ['settings-next-accounts', '#/settings/agents/conversation', '이어서 할 계정'],
   // 「＋ 계정 추가」 창: 종류 카드 셋 · 이름 · 안내 상자
   ['settings-account-add', '#/settings/agents/accounts', '계정 추가 창', '계정 추가'],
   // 맡길 에이전트 (12/14 시안 「맡길 에이전트」): 기본 제공 셋과 더한 에이전트의 설치 · 연결, 「＋ 에이전트 추가」 창의 「이 컴퓨터에서 찾음」
@@ -1025,7 +1027,7 @@ export const PHONE_SCREENS = [
   ['phone-env-tools', '#/settings/agents/environments/project', '도구 창', '[data-ui="도구 줄"]'],
   // 폰의 키 창 (명세 140): 앱 비밀번호를 새로 정하는 일은 컴퓨터에서만 하므로 링크 대신 글
   ['phone-ai-key-dialog', '#/settings/agents/accounts', '앱 비밀번호 칸', '[data-ui="Gemini API 키 줄"] [data-ui="키 넣기"]'],
-  ['phone-next-accounts', '#/settings/agents/accounts', '이어서 할 계정'],
+  ['phone-next-accounts', '#/settings/agents/conversation', '이어서 할 계정'],
   // 폰에서 앱 문서로 들어가는 길: 설정 › 앱 기본정보의 줄 (명세 133)
   ['phone-docs-entry', '#/settings/update', '앱 문서 열기'],
   ['phone-docs', '#/settings/update', '승인할 글', '[data-ui="앱 문서 열기"]'],

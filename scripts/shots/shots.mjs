@@ -1135,13 +1135,18 @@ try {
         return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, agent: 'codex', isolated: true, model: name === 'agent-codex-notice' ? 'gpt-6.3-astra[high]' : 'default', items } } : body })
       })
     }
-    // 설정 › LaTeX 「TeX」 절 · 서식 설정의 묻는 줄 · 계정 › TeX 줄 (명세 84, 12/12 고친 시안): TeX 상태와 설치된 목록은 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
-    if (name.startsWith('latex-tex-') || name === 'settings-account-tex') {
+    // 설정 › LaTeX 「TeX」 절 · 서식 설정의 묻는 줄 (명세 84, 12/12 고친 시안): TeX 상태와 설치된 목록은 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
+    if (name.startsWith('latex-tex-')) {
       await page.goto('about:blank')
       const json = texShot(name, options.lang)
       const list = json.found ? texPackagesShot(options.lang) : { available: false, packages: [] }
       await page.route(/\/api\/tex$/, (route) => route.fulfill({ json }))
       await page.route(/\/api\/tex\/packages$/, (route) => route.fulfill({ json: list }))
+    }
+    // 계정의 시작 준비 (명세 161): 예제에는 프로젝트가 있어 꼭 할 것이 남지 않으므로, 프로젝트가 없는 답으로 바꾼다
+    if (name === 'settings-accounts-first') {
+      await page.goto('about:blank')
+      await page.route(/\/api\/setup$/, async (route) => { const res = await route.fetch(); return route.fulfill({ response: res, json: { ...(await res.json()), projects: 0 } }) })
     }
     // 앱 개발 대화의 격리 (명세 134): 예제 앱은 서비스가 아니라 켤 수 없으므로 상태를 지어낸 답으로
     if (name.startsWith('settings-app-box')) {
@@ -1593,14 +1598,10 @@ try {
       await page.locator('[data-ui="중앙 메모"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
         .catch(() => problems.push(`${name}: 중앙 메모까지 내리지 못함`))
     }
-    // GitHub 로그인 줄은 계정 화면의 선택 절이라 첫 화면 아래에 있다 (11/8)
+    // GitHub 줄은 계정의 로그인 절이라 첫 화면 아래에 있을 수 있다 (11/8)
     if (name === 'settings-github-login') {
       await page.locator('[data-ui="GitHub 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
         .catch(() => problems.push(`${name}: GitHub 로그인 줄까지 내리지 못함`))
-    }
-    if (name === 'settings-account-tex') {
-      await page.locator('[data-ui="TeX"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
-        .catch(() => problems.push(`${name}: TeX 줄까지 내리지 못함`))
     }
     if (name === 'latex') {
       const card = page.locator('[data-ui="서식 카드"]').first()
@@ -1790,7 +1791,7 @@ try {
     if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo' || name === 'note-heading-record') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
-    if (name.startsWith('latex-tex-') || name.startsWith('settings-app-box') || name.startsWith('app-link-') || name.includes('settings-env-') || name === 'settings-account-tex') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name.startsWith('latex-tex-') || name.startsWith('settings-app-box') || name.startsWith('app-link-') || name.includes('settings-env-') || name === 'settings-accounts-first') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 대화 안 작업물 카드를 찍으려고 건넨 작업물을 지운다 (뒤 화면의 작업물 수가 그대로이게)
     if (name.startsWith('agent-output-')) {
       for (const o of shotOutputs) await fetch(`${base}api/researches/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(o.id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ baseHash: o.hash }) }).then((r) => { if (!r.ok) problems.push(`${name}: 건넨 작업물 ${o.id}를 지우지 못함 (${r.status})`) })

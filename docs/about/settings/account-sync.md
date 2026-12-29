@@ -12,13 +12,13 @@ goal:
 summary:
   ko: 설치 파일로 깐 앱(윈도우 등)은 처음 켤 때 문서 폴더에 라이브러리와 논문 폴더를 만들고, 개인 저장소 대신 계정 동기화를 씁니다. GitHub로 로그인하면 이 컴퓨터의 프로젝트 · 라이브러리 · 논문 PDF를 사용자 계정의 비공개 저장소에 2분마다 올리고, 같은 계정의 다른 컴퓨터가 받습니다.
   en: An app installed from an installer (Windows and so on) creates the library and paper folders in the Documents folder at first launch, and uses account sync instead of a personal repository. After GitHub sign-in it pushes this computer's projects, library and paper PDFs to private repositories in the user's account every 2 minutes, and the user's other computers on the same account pull them.
-code: [apps/server/src/accountSync.ts, apps/server/src/receiveInPlace.ts, apps/server/src/starter.ts, apps/web/src/AccountPage.tsx]
+code: [apps/web/src/AccountSyncRow.tsx, apps/server/src/accountSync.ts, apps/server/src/receiveInPlace.ts, apps/server/src/starter.ts, apps/web/src/AccountPage.tsx]
 ---
 <!-- ko -->
 - 설치 파일로 깐 앱(윈도우 등)은 처음 켤 때 문서 폴더의 EmergenceWorkbench 안에 공용 라이브러리와 논문 PDF 폴더를 만들고, 새 프로젝트도 그 안에 만듭니다.
 - 새로 만든 라이브러리는 git 저장소로 시작하고, 첫 커밋에 틀의 파일을 담습니다. 이 컴퓨터에 git이 없으면 git 없이 만들고, 이미 있는 폴더는 git 저장소로 바꾸지 않습니다.
 - git 이름이 비어 있으면 이 컴퓨터의 사용자 이름으로 적습니다(git 설정 파일은 고치지 않음). 그래서 커밋 이름 줄도 됨으로 보입니다.
-- 설치판의 계정 페이지에는 이 컴퓨터에 설치 줄이 없고, 앱 기본정보의 업데이트는 릴리스 쪽에서 새 설치 파일을 받으라고 안내합니다.
+- 설치판의 앱 기본정보에는 이 컴퓨터에 설치 줄이 없고, 앱 기본정보의 업데이트는 릴리스 쪽에서 새 설치 파일을 받으라고 안내합니다.
 - 설치판에는 개인 저장소 줄 대신 **계정 동기화** 줄이 있습니다.
   - GitHub로 로그인하면 바로, 그다음은 2분마다 이 컴퓨터의 프로젝트(각 `workbench/`) · 공용 라이브러리 · 논문 PDF를 사용자 계정의 비공개 저장소에 올립니다. 저장소는 프로젝트마다 폴더 이름으로 하나, `emergence-workbench-library` · `-papers`, 설정과 프로젝트 목록을 두는 `-home`입니다.
   - 같은 계정으로 로그인한 다른 컴퓨터는 처음 한 번 그 프로젝트를 모두 받아 등록하고, 라이브러리 · 논문 폴더는 그 자리에서 계정의 것으로 맞춥니다. 이 컴퓨터에서 고친 파일이 다르면 `이름.this-computer-날짜`로 옆에 남깁니다. 받는 사이에 저장한 글도 같습니다. 처음 받기나 올리기가 도중에 끊기면 다음에 처음부터 다시 합니다. 그 뒤 고친 것은 자동으로 받습니다.
@@ -57,8 +57,8 @@ code: [apps/server/src/accountSync.ts, apps/server/src/receiveInPlace.ts, apps/s
 - At first launch, an app installed from an installer (Windows and so on) creates the shared library and the paper PDF folder inside EmergenceWorkbench in the Documents folder, and creates new projects there too.
 - A newly created library starts as a git repository, with the template files in its first commit. If this computer has no git, it is created without git, and an existing folder is never turned into a git repository.
 - If the git name is empty, this computer's user name is used (the git settings file is not edited), so the commit name row shows as done too.
-- On the installed app the Account page has no Install on this computer row, and Update in About the app tells the user to download a new installer from the releases page.
-- Instead of the personal repository row, the installed app has an **Account sync** row.
+- On the installed app About the app has no Install on this computer row, and its Update tells the user to download a new installer from the releases page.
+- Instead of the personal repository row, the installed app has an **Account sync** row, in Settings › Sync.
   - Right after GitHub sign-in, and every 2 minutes after that, it pushes this computer's projects (each `workbench/`), the shared library and the paper PDFs to private repositories in the user's account: one per project named after its folder, `emergence-workbench-library`, `-papers`, and `-home` for the settings and the project list.
   - Another computer signed in to the same account downloads and registers all those projects once, and sets its library and paper folders to the account's copies in place. A file edited differently on this computer is kept beside it as `name.this-computer-date`. The same goes for text saved while it is being received. A first download or upload that was cut off starts over the next time. After that, changes are pulled automatically.
   - Files over 95 MB are not accepted by GitHub, so they stay on this computer and the row shows their names.

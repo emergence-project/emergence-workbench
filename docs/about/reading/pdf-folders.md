@@ -20,7 +20,7 @@ code:
   - apps/server/src/paperPeek.ts
 ---
 <!-- ko -->
-- 앱은 PDF를 PDF 폴더에 보관합니다. 사용자는 설정 › 라이브러리 관리에서 iCloud, Google Drive, 이 컴퓨터의 폴더를 고릅니다. 사용자가 폴더를 고르지 않으면 앱은 라이브러리의 `pdfs` 폴더를 씁니다.
+- 앱은 PDF를 PDF 폴더에 보관합니다. 사용자는 설정 › 라이브러리에서 iCloud, Google Drive, 이 컴퓨터의 폴더를 고릅니다. 사용자가 폴더를 고르지 않으면 앱은 라이브러리의 `pdfs` 폴더를 씁니다.
 - PDF가 클라우드에만 있으면 앱이 PDF를 먼저 받습니다. 앱이 PDF를 받지 못하면 그 까닭과 「다시 시도」 버튼을 보입니다.
 - macOS가 앱 서버의 클라우드 받기를 막으면 앱은 macOS의 `osascript`로 PDF를 받습니다.
 ### 목적

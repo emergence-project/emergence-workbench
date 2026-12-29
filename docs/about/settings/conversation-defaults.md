@@ -10,9 +10,9 @@ goal:
   ko: 사용자는 새 대화가 쓸 계정 · 모델 · 노력을 한 번만 정하고, 대화에서 직접 고른 것만 예외로 둔다. 새 대화의 권한도 한 곳에서 본다.
   en: The user sets the account, model and effort of new conversations once, and only what is picked in a conversation differs. The permission of new conversations is in the same place.
 summary:
-  ko: 새 대화의 권한 · 정하는 차례(그 대화에서 직접 고름 › 기본) · 계정 · 모델 · 노력의 기본값 하나 · 앱 개발 대화의 격리 · 중앙 메모입니다. 서버로 정한 컴퓨터가 따로 있으면 이 컴퓨터 값이 서버와 다를 때 맞추자고 묻습니다.
-  en: Permission of new conversations, which value wins (picked in that conversation › default), one default for account, model and effort, isolation for app development, and the Central memo. When another computer is the server, this computer asks to match when its values differ.
-code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.tsx, apps/web/src/AgentDefaults.tsx, apps/web/src/AgentMergeNotice.tsx, apps/web/src/AppBoxRow.tsx, apps/web/src/AgentServerSync.tsx, apps/web/src/CentralMemoSettings.tsx, apps/web/src/AgentPrefs.tsx, apps/server/src/agentKinds.ts, apps/server/src/agentStartTrust.ts, apps/server/src/agentSandbox.ts, apps/server/src/routes/settings.ts, apps/server/src/routes/appBox.ts]
+  ko: 새 대화의 권한 · 정하는 차례(그 대화에서 직접 고름 › 기본) · 계정 · 모델 · 노력의 기본값 하나 · 앱 개발 대화의 격리 · 중앙이 쓸 계정 · 이어서 할 계정 · 중앙 메모입니다. 서버로 정한 컴퓨터가 따로 있으면 이 컴퓨터 값이 서버와 다를 때 맞추자고 묻습니다.
+  en: Permission of new conversations, which value wins (picked in that conversation › default), one default for account, model and effort, isolation for app development, the account for Central, accounts to continue on, and the Central memo. When another computer is the server, this computer asks to match when its values differ.
+code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.tsx, apps/web/src/AgentDefaults.tsx, apps/web/src/AgentMergeNotice.tsx, apps/web/src/AppBoxRow.tsx, apps/web/src/NextAccounts.tsx, apps/server/src/nextAccounts.ts, apps/web/src/AgentServerSync.tsx, apps/web/src/CentralMemoSettings.tsx, apps/web/src/AgentPrefs.tsx, apps/server/src/agentKinds.ts, apps/server/src/agentStartTrust.ts, apps/server/src/agentSandbox.ts, apps/server/src/routes/settings.ts, apps/server/src/routes/appBox.ts]
 ---
 <!-- ko -->
 - 이 쪽은 새 대화의 권한 · 정하는 차례(그 대화에서 직접 고름 › 기본) · 계정 · 모델 · 노력 · 앱 개발 대화의 격리 · 중앙입니다. 종류마다 고르던 표는 12/26에 기본값 하나로 합쳤습니다.
@@ -28,7 +28,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - 고른 에이전트가 깔리지 않았거나 로그인하지 않았으면, 입력란은 로그인한 것이 확실한 다른 에이전트로 시작합니다(그 전에는 깔리지 않았을 때만). 앱에 딸려 오는 Claude에 로그인하지 않고 Gemini 키만 넣은 컴퓨터가 그 예입니다.
   - 중앙 대화 · 피드백 검수 · 계획 모드는 Claude로만 돕니다. 사용자가 고르지 않고 도구로 여는 대화는 전처럼 Claude입니다.
 - **계정 · 모델 · 노력**(12/26, 명세 138)은 기본값 한 벌입니다. 모든 종류의 새 대화가 이 값을 쓰고, 다른 값은 그 대화의 입력란에서 고릅니다.
-  - **계정**: Claude와 Codex를 하나씩 고릅니다. 계정이 하나면 그 이름만 보입니다. 중앙이 쓸 계정만 [에이전트 계정과 기기관리](#/about/settings/agent-accounts)에서 따로 고릅니다.
+  - **계정**: Claude와 Codex를 하나씩 고릅니다. 계정이 하나면 그 이름만 보입니다. 중앙이 쓸 계정만 아래에서 따로 고릅니다.
   - **모델** · **노력**: Claude 대화가 씁니다. 처음 값은 Opus · 보통입니다. Codex · Gemini 대화는 그 에이전트의 모델과 노력을 씁니다.
   - **다른 계정을 직접 고른 대화**가 있으면 그 수가 보이고(「1개 ›」), 누르면 그 대화들이 링크로 펼쳐집니다.
   - **옛 값 옮기기**: 종류마다 고른 모델 · 노력은 쓰지 않습니다. 쓰지 않게 된 값이 있으면 무엇이었는지 한 번 알리고, 「확인」을 누르면 사라집니다. 옛 값은 설정 파일에 남습니다.
@@ -41,6 +41,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - 켜기 전에는 앱이 그 요청이 화면에서 왔는지 완전히 가리지 못합니다. 그래서 요청한 쪽에 새 열쇠를 주지 않습니다.
   - 켠 뒤에는 「격리됨」만 보입니다. 문제가 생기면 앱이 도는 컴퓨터에서 `pnpm app:box off`로 끕니다.
   - 폰 · 맥이 아닌 컴퓨터 · 설치 파일로 깐 앱 · 서비스로 등록하지 않은 앱에서는 단추 대신 이유가 보입니다. 에이전트는 켜지 못합니다.
+- **이어서 할 계정**(12/25)은 맡긴 일이 한도에 걸리거나 「여기까지 쓰기」를 넘었을 때 이을 계정의 차례입니다. ↑ ↓로 차례를, 고르기로 50–100%를 정하고 ×로 뺍니다. 넣을 수 없는 계정은 까닭이 아래에 보입니다. 위의 **중앙이 쓸 계정**은 일을 옮기는 중앙 대화가 도는 계정이고, 기본 계정과 따로 고르는 유일한 자리입니다. 쓴 만큼 돈을 낼 수 있거나 확인되지 않은 계정에는 「돈이 들 수 있음」이 붙습니다. 그런 계정은 사용자만 화면에서 고릅니다(12/25). 고르면 이유가 이 칸에 보이고, 앱은 그 중앙에 계정 옮기기를 부탁하지 않고 직접 옮깁니다(12/26). 기기 기본 로그인이 없으면 중앙과 피드백 처리가 지금 쓰는 계정도 여기에 보입니다. 「기본을 따름」으로 두면 기본 계정으로 돌고, 그 계정이 돈을 낼 수 있거나 맡긴 작업을 하는 계정과 같으면 이 칸이 알립니다. Codex 계정은 격리를 확인할 때까지 넣지 못합니다. 이 설정은 이 컴퓨터에만 남습니다. 어떻게 잇는지는 [대화가 도는 계정](#/about/agents/chat-accounts)에 있습니다.
 - 계정은 열린 대화도 다음 차례부터 따라갑니다. 새 대화의 권한이 좁아지면(「격리가 없는 대화의 권한」을 좁히거나 「묻지 않게 바꾸기」를 되돌린 때) 권한을 직접 고르지 않은 열린 대화도 따라 좁아지고, 넓어지면 새 대화부터 듣습니다([권한과 자동화 범위](#/about/settings/agent-permissions)).
 - 새 대화 입력란은 기본값을 보이고, 입력란에서 바꾼 칸만 직접 고른 것으로 보냅니다(12/1 전에는 늘 보내서 직접 고른 것과 가를 수 없었고, 모델 · 노력은 이 브라우저의 마지막 값이었습니다). 대화 하나의 계정은 그 대화의 입력란 아래에서 바꿉니다.
 - **서버와 맞춤**(12/1): 서버로 정한 컴퓨터가 따로 있는 맥에서는 대화가 서버에서 돌아, 서버의 시작 권한 · 모델 · 노력 · 격리가 없는 대화의 권한 · 검토자 · 자동 검토를 씁니다.
@@ -116,7 +117,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - If the picked agent is not installed or not signed in, the input box starts on another agent that is surely signed in (before, only when it was not installed). An example is a computer where Claude, which comes with the app, is not signed in and only a Gemini key was added.
   - The central conversation, feedback checks and Plan mode run on Claude only. Conversations opened by tools without a picked agent stay on Claude as before.
 - **Account, model and effort** (12/26, spec 138) is one set of defaults. New conversations of every kind use it, and another value is picked in the input box of that conversation.
-  - **Account**: one for Claude and one for Codex. With one account only its name shows. Only the account for Central is picked separately, in [Agent accounts and devices](#/about/settings/agent-accounts).
+  - **Account**: one for Claude and one for Codex. With one account only its name shows. Only the account for Central is picked separately, below.
   - **Model** and **Effort** are for Claude conversations. They start as Opus and Medium. Codex and Gemini conversations use their own model and effort.
   - **Conversations with another account picked** shows their number when there are any ("1 ›"). Clicking it lists them as links.
   - **Moving earlier values**: a model or effort chosen per kind is no longer used. If any was dropped, the page says once what it was, until the user presses OK. The earlier values stay in the settings file.
@@ -129,6 +130,7 @@ code: [apps/web/src/AgentConversationSettings.tsx, apps/web/src/AgentStartPerm.t
   - Before isolation is on, the app cannot fully tell whether the request came from its screen. So it never gives the new key to whoever asked.
   - Afterwards the row shows only Isolated. If something goes wrong, `pnpm app:box off` on the computer the app runs on turns it off.
   - On a phone, on a computer that is not a Mac, in the downloaded app and in an app that is not a registered service, the row shows why instead of the button. Agents cannot turn it on.
+- **Accounts to continue on** (12/25) is the order of accounts that take over when handed-off work hits a limit or passes "Use up to". ↑ ↓ change the order, the picker sets 50–100%, and × removes an account. The reason an account cannot be added shows below. **Account for Central** above it is the account of the central conversation, which moves the work. It is the only account chosen apart from the default. An account that may be billed by usage, or is not confirmed, is marked "may cost money". Only the user can pick such an account, on the screen (12/25). The reason then shows here, and the app moves work itself instead of asking Central on that account (12/26). When this computer has no default sign-in, the accounts that Central and feedback use now show here too. When it follows the default, Central runs on the default account. A note shows here when that account may be billed or is also the account that does the assigned work. Codex accounts cannot be added until their sandbox is checked. These settings stay on this computer. How work continues is in [Which account a conversation runs on](#/about/agents/chat-accounts).
 - Accounts apply to open conversations from their next turn. When the permission of new conversations gets narrower ("Permission without isolation" is narrowed, or "Stop asking" is undone), open conversations whose permission was not picked in them follow; when it gets wider, only new conversations do ([Permissions and automation](#/about/settings/agent-permissions)).
 - The new-conversation input box shows the defaults and sends only the fields the user changed as picks (before 12/1 it always sent them, so a pick could not be told apart, and model and effort were this browser's last values). One conversation's account is changed under its input box.
 - **Match the server** (12/1): on a Mac that uses another computer as the server, conversations run on the server and use its starting permission, model, effort, Permission without isolation, Reviewer and Automatic review.

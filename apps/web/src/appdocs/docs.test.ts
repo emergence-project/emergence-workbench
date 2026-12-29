@@ -25,11 +25,13 @@ const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { c
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8')
 const locks = protectedPaths(read('.agents/rules/development.md'))
 const isSpec = (p: string) => /^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('/README.md')
+/** 머리말에 적힌 제목 (말 하나나 ko): 서버 appDocs.ts headOf가 읽는 것과 같다 */
+const titleIn = (text: string) => /^title:[ \t]*(?:\{ *ko: *([^,}]+).*|\n[ \t]+ko:[ \t]*(.+)|(.+))$/m.exec(splitFront(text).front)?.slice(1).find(Boolean)?.trim().replace(/^(['"])(.*)\1$/, '$2')
 const list: AppDocs = {
   source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks, drafts: [], prs: { at: null, error: null }, todo: { mine: [], asks: [] }, ...CALM,
   docs: files.filter((f) => f.endsWith('.md') && (f === 'AGENTS.md' || /^(\.agents|docs|apps\/web\/src\/about)\//.test(f))).map((p) => {
-    const text = read(p), spec = isSpec(p) ? readSpecDoc(text, { file: p, comparedText: text }) : null, { fields, body } = specFrontMatter(text)
-    return { path: p, title: { ko: spec?.title ?? fields.title ?? firstHeading(body) ?? p }, summary: null, updated: null, locked: isProtected(p, locks), spec, course: null, highRisk: false, risk: [], chars: text.length }
+    const text = read(p), spec = isSpec(p) ? readSpecDoc(text, { file: p, comparedText: text }) : null, { body } = specFrontMatter(text)
+    return { path: p, title: { ko: spec?.title ?? titleIn(text) ?? firstHeading(body) ?? p }, summary: null, updated: null, locked: isProtected(p, locks), spec, course: null, highRisk: false, risk: [], chars: text.length }
   }),
 }
 const model = docsModel({ list, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko', moved: GUIDE_OF })
@@ -133,6 +135,26 @@ describe('앱 문서의 탭과 상자 (명세 133 PR 2a)', () => {
     for (const c of [...model.inFolder('.agents/specs'), ...model.inFolder('.agents/notes'), ...model.aboutGroups.flatMap((g) => g.pages.flatMap((p) => p.docs.map((d) => d.card)))]) expect(c.fileName, c.path).toBeUndefined()
     const doc = list.docs.find((d) => d.path.startsWith('.agents/notes/'))!
     expect(withDocs({ docs: list.docs.map((d) => (d === doc ? { ...d, title: { ko: '바꾼 제목' } } : d)) }).card(doc.path)?.title).toBe('바꾼 제목')
+  })
+  it('C20 모든 탭에서 상자의 제목이 그 글의 제목이다', () => {
+    // 글의 제목은 글에서만 읽는다: 소개의 글은 그 글의 머리말, 나머지는 서버가 글에서 읽어 준 제목 (목차에 제목을 적은 글은 그 목차)
+    const titleOf = (p: string) => ABOUT_INDEX.docs?.[p]?.title?.ko ?? list.docs.find((d) => d.path === p)?.title.ko
+    const boxes = model.tabs.flatMap(({ id }) => [
+      ...model.groups(id).flatMap((g) => g.items).flatMap((it) => (it.kind === 'doc' ? [it] : it.docs)), ...model.rows(id),
+      ...(id === 'about' ? model.aboutGroups.flatMap((g) => g.pages.flatMap((p) => p.docs.map((d) => d.card))) : []),
+      ...(model.raw(id)?.folder ? model.inFolder(model.raw(id)!.folder!) : []),
+    ])
+    for (const b of boxes) expect(b.title, b.path).toBe(titleOf(b.path))
+    expect(new Set(boxes.map((b) => b.path)).size).toBeGreaterThan(200)
+  })
+  it('C20 화면 코드에 글의 제목을 따로 적은 곳이 없다', () => {
+    // 에이전트 지침 화면의 파일은 AgentEnvironments.test.tsx가 본다.
+    // 한 낱말 제목(양식 「명세」)과 소개의 기능 글(「라이브러리 관리」), 할 일 파일은 화면이나 갈래의 이름과 같은 말이라 글의 이름을 적은 것인지 가릴 수 없다
+    const named = (p: string, ko: string) => ko.includes(' ') && p !== '.agents/todo.md' && !p.startsWith('docs/about/')
+    const code = files.filter((f) => /^apps\/web\/src\/(appdocs\/[^/]+|AboutPage)\.tsx?$/.test(f) && !/\.(test|fixture)\./.test(f)).map((f) => [f, read(f)] as const)
+    expect(code.length).toBeGreaterThan(10)
+    const written = list.docs.filter((d) => named(d.path, d.title.ko)).flatMap(({ path: p, title: { ko } }) => code.filter(([, c]) => [`'${ko}'`, `"${ko}"`, `\`${ko}\``, `>${ko}<`].some((x) => c.includes(x))).map(([f]) => `${f}: ${ko} (${p})`))
+    expect(written).toEqual([])
   })
   it('C21 묶음의 수는 그 폴더의 글 수다', () => {
     let n = 0

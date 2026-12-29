@@ -1,4 +1,4 @@
-// 설정 › 에이전트 › 대화 기본 설정 (12/1 시안 「에이전트 설정 탭 넷」 2절): 새 대화의 기본 에이전트(12/12, 명세 85) · 새 대화의 권한(명세 138, AgentStartPerm.tsx) · 정하는 차례 · 계정 · 모델 · 노력(서버 띠 + 기본값 하나, AgentDefaults.tsx) · 중앙.
+// 설정 › 에이전트 › 대화 기본 설정 (12/1 시안 「에이전트 설정 탭 넷」 2절): 새 대화의 기본 에이전트(12/12, 명세 85) · 새 대화의 권한(명세 138, AgentStartPerm.tsx) · 정하는 차례 · 계정 · 모델 · 노력(서버 띠 + 기본값 하나, AgentDefaults.tsx) · 중앙이 쓸 계정과 이어서 할 계정(NextAccounts.tsx) · 중앙.
 // 값은 「서버와 맞춤」을 켠 맥이면 서버의 값(고치면 서버에 적힘), 끄면 이 맥의 값
 import type { AgentSettings, AgentSettingsBody } from '@rw/core/contract/settings'
 import { useQueryClient } from '@tanstack/react-query'
@@ -15,8 +15,7 @@ import { locked, noteNarrowed } from './AgentPrefs'
 import { ServerBand } from './AgentServerSync'
 import { CentralMemoSettings } from './CentralMemoSettings'
 import { t } from './i18n'
-import { href } from './router'
-import { TextButton } from './parts/Button'
+import { CentralAccount, NextAccounts } from './NextAccounts'
 import { Select } from './parts/Select'
 import { SetRow } from './parts/SetRow'
 import { qk } from './queries'
@@ -42,8 +41,9 @@ export function AgentConversationPage({ onSaved }: { onSaved(message: string): v
     {err && <p className="error-text">{err}</p>}
     {prefs && <ServerBand s={prefs} save={save} />}
     {prefs && <AgentDefaults s={prefs} save={save} locked={locked(prefs)} />}
-    <p className="set-desc ag-defaults-note">{t('중앙이 쓸 계정은 계정과 기기관리에서 따로 고릅니다. ', 'The account for Central is picked separately in Agent accounts and devices. ')}<TextButton href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('중앙이 쓸 계정 ›', 'Account for Central ›')}</TextButton></p>
     {prefs && <AppBoxRow s={prefs} />}
+    <CentralAccount />
+    <NextAccounts onSaved={onSaved} />
     <CentralMemoSettings onSaved={onSaved} />
   </>)
 }

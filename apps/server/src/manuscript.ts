@@ -438,7 +438,7 @@ async function doCompile(wb: Workbench, key: string, readOptions: () => Manuscri
     // 감싸는 main은 다른 이름(WRAP_FILE)으로 두고 -jobname으로 PDF 이름을 노트와 같게 한다.
     // (TeX는 \input 파일을 빌드 폴더에서 먼저 찾아서, 같은 이름이면 노트 대신 감싸는 main을 다시 부른다)
     let target = path.basename(main)
-    if (md && !template) throw new WorkbenchError(400, t('Markdown 노트는 LaTeX 서식으로 감싸 컴파일합니다. 설정 › LaTeX 서식을 확인하세요', 'Markdown notes are compiled inside a LaTeX template. Check Settings › LaTeX templates'))
+    if (md && !template) throw new WorkbenchError(400, t('Markdown 노트는 LaTeX 서식으로 감싸 컴파일합니다. 설정 › 문서의 서식을 확인하세요', 'Markdown notes are compiled inside a LaTeX template. Check Settings › Documents › Templates'))
     if (template && (md || isBodyOnly(text))) {
       const own = wb.readResearch().latexMacros
       const macros = own ? path.join(repo, own) : path.join(wb.root, 'macros.tex')
