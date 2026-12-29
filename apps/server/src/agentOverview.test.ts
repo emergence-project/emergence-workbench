@@ -6,6 +6,7 @@ import { awaitsUserReview } from '@rw/core'
 import { generateOverview, overviewRow } from './agentOverview.js'
 import { gitTest, syncRepo } from './gitSyncTestkit.js'
 import { app, R, repo, tmp, useSampleApp } from './testkit.js'
+import { SCREEN } from './testPassword.js'
 import { Workbench } from './workbench.js'
 
 useSampleApp()
@@ -26,7 +27,7 @@ describe('agent overview', () => {
     expect(await count()).toBe(before + 1)
     expect((await turnOf(id))?.by).toBe('codex')
     // 내가 이어 쓰면 다시 에이전트 차례
-    await app.inject({ method: 'POST', url: `${R}/comments/project/${id}/reply`, payload: { text: '더 묻습니다' } })
+    await app.inject({ method: 'POST', url: `${R}/comments/project/${id}/reply`, headers: SCREEN, payload: { text: '더 묻습니다' } })
     expect(await count()).toBe(before)
     expect(await turnOf(id)).toBeUndefined()
     // 다시 답하면 사용자 차례, 닫으면 사라진다

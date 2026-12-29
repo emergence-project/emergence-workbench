@@ -10,6 +10,7 @@ import type { CommentEntry } from '@rw/core/contract/comments'
 import { commentsFile } from './commentsRead.js'
 import { recordAdd } from './recordMcpTestkit.js'
 import { makeRepo, tmp, useSampleApp } from './testkit.js'
+import { SCREEN } from './testPassword.js'
 
 vi.mock('./agentMcpHttp.js', async (orig) => (await import('./recordMcpTestkit.js')).catchMcp(await orig()))
 useSampleApp()
@@ -77,7 +78,7 @@ describe('쓴 대화의 차례와 기록의 답', () => {
     return id
   }
   const memo = (chat: string) => recordAdd(chat, rid)
-  const reply = (id: string, text: string) => a.inject({ method: 'POST', url: `${R}/${id}/reply`, payload: { text } })
+  const reply = (id: string, text: string) => a.inject({ method: 'POST', url: `${R}/${id}/reply`, headers: SCREEN, payload: { text } })
   const answers = async (id: string) => ((await a.inject({ method: 'GET', url: R })).json().comments as Rec[]).find((c) => c.id === id)!.answers
   const agentSaid = async (id: string) => (await answers(id)).filter((x) => x.by !== '사용자' && x.by !== '앱').map((x) => x.body)
   const appSaid = async (id: string) => (await answers(id)).filter((x) => x.by === '앱').map((x) => x.body)

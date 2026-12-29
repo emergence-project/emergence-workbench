@@ -58,6 +58,7 @@ was: [project/record-agents]
 - 메모에서 부른 에이전트는 읽기만 합니다. 고치기는 「고치게 하기」를 누른 뒤에만 합니다.
 - 기록에는 결론과 고친 곳만 답으로 붙고, 풀어 쓴 대화는 에이전트 대화에 있습니다.
 - 멈추기는 그 차례만 끊고 대화의 맥락은 남깁니다.
+- 기록에 사용자로 이어 쓰는 것은 화면의 사용자만 합니다. 에이전트 도구의 요청은 거절합니다. 에이전트의 답은 `record_answer`로 에이전트의 이름과 함께 붙습니다.
 ### 결정
 - **이 컴퓨터의 Claude가 하는 기록은 기록마다 에이전트 대화를 하나 열고, 고친 곳은 기록 아래에서 바로 검토한다. 「노트에 적용」은 없앤다.** (2026-10-28)
 - **질문 처리와 지시 처리를 따로 고르고, 대화가 없는 기록은 「에이전트에게 보내기」로 바로 보낸다.** (2026-10-29)
@@ -104,6 +105,7 @@ was: [project/record-agents]
 - An agent called from a memo only reads. It changes notes only after the user presses "Have it changed".
 - The record gets only the conclusion and the changed places. The full conversation stays in the agent conversation.
 - Stop ends only that turn and keeps the context of the conversation.
+- Only the user writes a follow-up on a record as the user, on the screen. A request from an agent tool is refused. An agent's answer goes in with `record_answer`, under the agent's name.
 ### Decisions
 - **A record that Claude on this computer handles opens its own agent conversation, and the user reviews its changes right under the record. "Apply to note" is removed.** (2026-10-28)
 - **Choose question handling and instruction handling separately, and send a record with no conversation at once with "Send to agent".** (2026-10-29)
