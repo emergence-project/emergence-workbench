@@ -10,7 +10,8 @@ import { changedFields, infoText, isInfo, parseInfo, splitInfo, type ConceptInfo
 import { hashOf, localDate, localTime } from './fsutil.js'
 import { t } from './i18n.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
-import { canonicalNoteFile, claimLinks, conceptFileOf, conceptRecordTarget, CONCEPT_TEMPLATE, LIBRARY_RID, noteRecordTarget, refKey } from '@rw/core'
+import { canonicalNoteFile, claimLinks, conceptFileOf, conceptRecordTarget, LIBRARY_RID, noteRecordTarget, refKey } from '@rw/core'
+import { conceptSlots, readConceptTemplate } from './conceptTemplate.js'
 import { addsOnly, holdHumanEdits, replaces, talkOn, type Suggestion } from './agentSuggest.js'
 import { addParts, inWrittenOrder, relocate, splitNewParts } from './agentSuggestParts.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
@@ -153,7 +154,8 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
     }
   })
   // 개념노트의 새 글은 확인하지 않은 노트에서도 쓰지 않고, 읽는 단위(성질 하나)마다 제안으로 둔다 (12/28 사용자 결정, agentSuggestParts.ts)
-  const fresh = req.target.kind === 'concept' && !req.approved ? splitNewParts(st.text, next) : undefined
+  const slots = req.target.kind === 'concept' ? conceptSlots(io.lib) : undefined
+  const fresh = slots && !req.approved ? splitNewParts(st.text, next, slots) : undefined
   if (fresh?.parts.length) {
     next = fresh.applied
     const made = fresh.parts.map((p, k): Suggestion => {
@@ -162,7 +164,7 @@ export function agentWrite(io: TargetIo, store: AgentEditStore, req: WriteReques
       return { id: `${Date.now().toString(36)}-n${k}-${hashOf(text).slice(0, 6)}`, key, target: req.target, title: st.title, ...p, add: { ...p.add, seq: k }, ...(reason && { reason }), ...(req.agent && { by: req.agent }), at: now, ...(req.chat && { chat: req.chat }) }
     })
     suggest.push((d) => {
-      const r = addParts(relocate(d.suggestions ?? [], key, st.text), made, req.revising ?? [], (was, s) => talkOn(was, { reason: s.reason, by: s.by, chat: s.chat, at: now }))
+      const r = addParts(relocate(d.suggestions ?? [], key, st.text, slots), made, req.revising ?? [], (was, s) => talkOn(was, { reason: s.reason, by: s.by, chat: s.chat, at: now }))
       d.suggestions = r.all
       replaced += r.replaced
     })
@@ -239,7 +241,8 @@ function heldBlocks(body: string, edits: WriteRequest['edits']): Set<string> | n
 export function keepCreatedConcept(io: TargetIo, store: AgentEditStore, id: string, w: { agent?: string | undefined; chat?: string | undefined; turn?: string | undefined }): number {
   const target: EditTarget = { kind: 'concept', id }
   const st = readTarget(io, target)
-  const before = st.text.endsWith(CONCEPT_TEMPLATE) ? st.text.slice(0, st.text.length - CONCEPT_TEMPLATE.length).trimEnd() : st.text
+  const template = readConceptTemplate(io.lib)
+  const before = st.text.endsWith(template) ? st.text.slice(0, st.text.length - template.length).trimEnd() : st.text
   const summary = t('에이전트가 새 개념노트를 빈 틀로 만들었습니다', 'The agent created this concept note from the empty template')
   return keepForReview(store, { key: targetKey(target), target, title: st.title, before, after: st.text, now: new Date().toISOString(), agent: w.agent, summary, source: { chat: w.chat, turn: w.turn } })
 }
@@ -519,7 +522,7 @@ export function listEdits(io: TargetIo, store: AgentEditStore, scope?: string, r
   // 붙일 문단이 그사이 바뀐 새 글은 지금 붙을 자리로 보인다 (승인할 때와 같은 셈)
   let suggestions = (d.suggestions ?? []).filter((x) => inScope(x.target)).sort((a, b) => a.at.localeCompare(b.at))
   for (const x of new Map(suggestions.filter((s) => s.add).map((s) => [s.key, s])).values()) {
-    try { suggestions = relocate(suggestions, x.key, readTarget(io, x.target, false, true).text) } catch { /* 지워진 노트의 제안은 그대로 */ }
+    try { suggestions = relocate(suggestions, x.key, readTarget(io, x.target, false, true).text, conceptSlots(io.lib)) } catch { /* 지워진 노트의 제안은 그대로 */ }
   }
   return { reviews: reviews.sort((a, b) => a.since.localeCompare(b.since)), attempts: d.attempts.filter((a) => inScope(a.target)).sort((a, b) => a.at.localeCompare(b.at)), suggestions: inWrittenOrder(suggestions) }
 }

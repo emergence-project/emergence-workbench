@@ -14,7 +14,7 @@ import { findVaultImage } from './vaultAssets.js'
 /**
  * 공유 라이브러리의 노트.
  * - 개념노트 concepts/<id>.tex — 교과서 수준, 프로젝트와 무관. 정의 → 핵심 성질·정리 → 유도 스케치 → 예 → 출처.
- *   status: draft(에이전트·사용자가 씀) → reviewed(사용자 물리·수학 검토)
+ *   status: draft(에이전트·사용자가 씀) → reviewed(사용자 내용 검토)
  * - 문헌노트 papers/<인용 키>.md — 논문 하나의 요약·핵심 주장·방법·질문. 여러 프로젝트가 함께 본다.
  *   11/5 피드백(10/31 23:39 진행)부터 새 문헌노트는 Markdown(YAML 머리말). 옛 papers/<키>.tex도 그대로 읽고, 같은 키의 .md가 있으면 .md를 쓴다
  * 머리말 형식은 블록과 같다. 프로젝트의 작업노트는 머리말 concepts: [id, …]로 개념노트에 기댄다.
@@ -128,7 +128,7 @@ export function newConceptMdId(lib: string | undefined, title: string): string {
 const tex = (s: string) => s.replace(/([#%&$_{}])/g, '\\$1')
 
 /**
- * 새 개념노트 — 기본은 Markdown 기본 양식(conceptNotes.ts CONCEPT_TEMPLATE, 10/4 개념노트 재설계).
+ * 새 개념노트 — 기본은 Markdown 기본 양식(conceptTemplate.ts, 10/4 개념노트 재설계).
  * format: 'tex'는 옛 LaTeX 개념노트 (구조만 있는 draft, Study 원문은 아래 주석으로).
  */
 export function createConcept(lib: string | undefined, input: { title: string; study?: { path: string; text: string }; format?: 'md' | 'tex'; subject?: string; body?: string; fm?: Record<string, unknown> }): { id: string } {
