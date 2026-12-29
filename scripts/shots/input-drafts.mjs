@@ -429,7 +429,7 @@ try {
   // 한글을 친 직후 ⌘↵: 조합 중이라고 키를 버리면 보내지지 않는다. 조합이 끝난 글까지 넣어 보낸다
   await caseOf('central-talk-sends-after-korean-composition', async (page) => {
     const sent = await catchWrites(page)
-    await page.goto(`${base.href}#/settings`)
+    await page.goto(`${base.href}#/settings/update`)
     await page.locator('[data-ui="맥락 칸 켜고 끄기"]').click()
     const box = page.locator('[data-ui="중앙에게 말하기"] textarea')
     await box.click()
@@ -441,7 +441,7 @@ try {
   // 작은 입력란도 큰 입력란과 같은 둥근 ↑ 보내기 (11/29): 비었으면 눌리지 않고, 적으면 그 글을 보낸다
   await caseOf('central-talk-round-send-button', async (page) => {
     const sent = await catchWrites(page)
-    await page.goto(`${base.href}#/settings`)
+    await page.goto(`${base.href}#/settings/update`)
     await page.locator('[data-ui="맥락 칸 켜고 끄기"]').click()
     const talk = page.locator('[data-ui="중앙에게 말하기"]')
     const send = talk.getByRole('button', { name: '보내기', exact: true })
@@ -454,7 +454,7 @@ try {
   // 작은 입력란도 큰 입력란처럼 목록을 잇는다 (11/30 피드백 「대화 입력란」): Enter 다음 항목 · 번호 하나 늘림, Tab 들여쓰기, 빈 항목 Enter로 끝
   await caseOf('central-talk-continues-lists', async (page) => {
     const sent = await catchWrites(page)
-    await page.goto(`${base.href}#/settings`)
+    await page.goto(`${base.href}#/settings/update`)
     await page.locator('[data-ui="맥락 칸 켜고 끄기"]').click()
     const box = page.locator('[data-ui="중앙에게 말하기"] textarea')
     await box.click()
@@ -719,7 +719,7 @@ try {
       await text.fill('고친 글')
       await page.locator('[data-ui="피드백 카드"]').getByRole('radio', { name: '질문', exact: true }).click()
       // 다른 화면에 가 있는 동안: 서버가 새 버전으로 다시 켜져도 이 창은 고치던 글 때문에 저절로 새로 고치지 않는다
-      await page.goto(new URL('#/settings', base).href)
+      await page.goto(new URL('#/settings/update', base).href)
       await page.locator('[data-ui="앱 업데이트"]').waitFor()
       await app.hide()
       await app.restart('eeeeeee5')
@@ -1162,7 +1162,7 @@ try {
     await open.click()
     const box = list.locator('[data-ui="이어 쓰기"] textarea')
     await box.fill('적다 만 답')
-    await page.goto(`${base.href}#/settings`)
+    await page.goto(`${base.href}#/settings/update`)
     await page.locator('[data-ui="기록 화면"]').waitFor({ state: 'detached' })
     await page.goBack()
     await eventually(async () => (await box.count()) === 1 && (await box.inputValue()) === '적다 만 답', 'The typed reply was not kept open after visiting another screen')
@@ -1241,7 +1241,7 @@ try {
     assert.equal(await box.count(), 0, 'The memo box was open before 메모 적기 was pressed')
     await memos.locator('[data-ui="메모 적기"]').click()
     await box.fill('적다 만 메모')
-    await page.goto(`${base.href}#/settings`)
+    await page.goto(`${base.href}#/settings/update`)
     await page.locator('[data-ui="앱 업데이트"]').waitFor()
     await app.hide()
     await app.restart('fffffff6')
@@ -1267,7 +1267,7 @@ try {
     const url = page.url()
     const box = body.locator('textarea')
     await box.fill('고치다 만 메모')
-    await page.goto(`${base.href}#/settings`)
+    await page.goto(`${base.href}#/settings/update`)
     await body.waitFor({ state: 'detached' })
     await page.goto(url)
     await eventually(async () => (await box.count()) === 1 && (await box.inputValue()) === '고치다 만 메모', 'The edited memo was not kept after visiting another screen')
@@ -1316,7 +1316,7 @@ try {
     const box = page.locator('[data-ui="에이전트 입력란"] textarea')
     await box.fill('다른 화면에 가 있는 동안의 초안')
     // 입력란이 화면에서 내려가도 초안은 대화마다 남는다: 그 글도 지키는지
-    await page.goto(`${base.href}#/settings`)
+    await page.goto(`${base.href}#/settings/update`)
     await page.locator('[data-ui="앱 업데이트"]').waitFor()
     await app.hide()
     await app.restart('ccccccc3')

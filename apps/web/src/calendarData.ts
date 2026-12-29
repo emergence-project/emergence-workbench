@@ -76,6 +76,6 @@ export function calendarMenu({ days, byDay, deadlines, rids, month, onCopied }: 
     { label: t('브리핑 복사', 'Copy briefing'), ui: '브리핑 복사', tip: month ? t('이 달의 한 일을 연구별로 묶어 글로 복사', "Copy this month's activity as text, grouped by project") : t('이 주의 한 일을 연구별로 묶어 글로 복사', "Copy this week's activity as text, grouped by project"), onClick: copy },
     { label: t('마감 내보내기', 'Export deadlines'), ui: '마감 내보내기', disabled: !deadlines.length, onClick: exportDues,
       tip: deadlines.length ? t('할 일 마감을 달력 파일(.ics)로 받습니다. 구글 캘린더 › 설정 › 가져오기 및 내보내기 › 가져오기에서 넣습니다.', 'Download to-do deadlines as a calendar file (.ics). Add it in Google Calendar › Settings › Import & export › Import.') : t('마감이 있는 할 일이 없습니다', 'No to-dos with a deadline') },
-    { label: t('구글 캘린더 주소', 'Google Calendar addresses'), ui: '구글 캘린더 주소', divider: true, tip: t('겹쳐 볼 달력의 주소를 넣고 고칩니다 (계정 › 구글 캘린더)', 'Add or change the calendars shown here (Account › Google Calendar)'), onClick: () => { location.hash = CALENDAR_HASH } },
+    { label: t('구글 캘린더 주소', 'Google Calendar addresses'), ui: '구글 캘린더 주소', divider: true, tip: t('겹쳐 볼 달력의 주소를 넣고 고칩니다 (계정 › 캘린더)', 'Add or change the calendars shown here (Account › Calendar)'), onClick: () => { location.hash = CALENDAR_HASH } },
   ]
 }

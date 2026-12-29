@@ -20,7 +20,7 @@ was: [layout/feedback]
 ### 목적
 - 앱을 쓰며 남긴 말을 이 작업대가 무엇이기를 원하는지 담은 1차 자료로 쌓고, 에이전트가 그것으로 앱을 고치게 합니다.
 ### 끄면 달라지는 것
-- 아직 끌 수 없습니다. 피드백은 플러그인으로 떼지 않아 설정 › 기능에 줄이 없습니다(12/7 코드로 확인).
+- 아직 끌 수 없습니다. 피드백은 플러그인으로 떼지 않아 설정 › 확장 기능에 줄이 없습니다(12/7 코드로 확인).
 - 대신 피드백이 가진 파일과 그 파일을 부르는 바깥 자리(이음매)를 울타리로 적어, 검사(`pnpm test`)가 새 자리에서 부르는 것을 막습니다(11/30).
 - 끌 수 있게 되면 화면 요소의 지목은 본체로 남고, 지목한 것은 에이전트 대화에 붙이는 것만 남습니다(11/28 정함).
 ### 지킬 것
@@ -40,7 +40,7 @@ was: [layout/feedback]
 ### Purpose
 - Keep what the user says while using the app as the primary record of what this workbench should be, and let agents fix the app from it.
 ### When off
-- The user cannot turn it off yet. Feedback is not split off as a plugin, so it has no row in Settings › Features (checked in the code on 12/7).
+- The user cannot turn it off yet. Feedback is not split off as a plugin, so it has no row in Settings › Extensions (checked in the code on 12/7).
 - Instead, the files Feedback owns and the outside places (seams) that call them are listed as a fence, and the check (`pnpm test`) blocks calls from a new place (11/30).
 - Once it can be turned off, pointing at screen elements stays in the core, and what the user points at can only be attached to an agent conversation (set on 11/28).
 ### Keep

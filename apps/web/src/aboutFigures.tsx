@@ -212,7 +212,7 @@ export function HomeMarksTable() {
       <thead><tr><th>{t('기호', 'Symbol')}</th><th>{t('이름', 'Name')}</th><th>{t('뜻', 'Meaning')}</th><th>{t('사용처', 'Where')}</th></tr></thead>
       <tbody>
         <tr><td className="about-sym"><span className="rail-count">2</span></td><td>{t('확인 필요', 'Needs review')}</td><td>{t('확인이 필요한 노트나 판정할 작업이 있음 (레일의 수와 같음)', 'There are notes to review or tasks awaiting your verdict (same as the rail count)')}</td><td className="muted">{t('프로젝트 줄 · 카드', 'Project rows · cards')}</td></tr>
-        <tr><td className="about-sym"><Tag caution>{t('받지 못함', 'Not pulled')}</Tag></td><td>{t('받지 못함', 'Not pulled')}</td><td>{t('GitHub의 새 커밋을 앱이 자동으로 받지 못함. 까닭은 툴팁, 누르면 설정 › 저장소', 'The app cannot pull new commits from GitHub on its own. The tooltip gives the reason; click to open Settings › Repositories')}</td><td className="muted">{t('프로젝트 줄 · 카드', 'Project rows · cards')}</td></tr>
+        <tr><td className="about-sym"><Tag caution>{t('받지 못함', 'Not pulled')}</Tag></td><td>{t('받지 못함', 'Not pulled')}</td><td>{t('GitHub의 새 커밋을 앱이 자동으로 받지 못함. 까닭은 툴팁, 누르면 설정 › 동기화', 'The app cannot pull new commits from GitHub on its own. The tooltip gives the reason; click to open Settings › Sync')}</td><td className="muted">{t('프로젝트 줄 · 카드', 'Project rows · cards')}</td></tr>
         <tr><td className="about-sym">{Icon.check}</td><td>{t('끝낸 할 일', 'Finished to-do')}</td><td>{t('그날 끝낸 할 일', 'A to-do finished that day')}</td><td className="muted">{t('한 일 달력', 'Work calendar')}</td></tr>
         <tr><td className="about-sym">{Icon.pencil}</td><td>{t('노트 고침', 'Note edited')}</td><td>{t('그날 고친 노트', 'A note edited that day')}</td><td className="muted">{t('한 일 달력', 'Work calendar')}</td></tr>
         <tr><td className="about-sym">{Icon.swap}</td><td>{t('상태 바꿈', 'Status changed')}</td><td>{t('노트 상태가 바뀐 기록', 'A record that a note\'s status changed')}</td><td className="muted">{t('한 일 달력 · 기록 달력', 'Work calendar · Records calendar')}</td></tr>
@@ -267,7 +267,7 @@ export function FileTreeFigure() {
       <div className="about-tree"><b>shared-library</b>
         <ul>
           {r('concepts/<id>.md', t('개념노트', 'Concept notes'))}
-          {r('concepts/macros.tex', t('개념노트 기호 (설정 › LaTeX › 명령어)', 'Concept note symbols (Settings › LaTeX › Macros)'))}
+          {r('concepts/macros.tex', t('개념노트 기호 (설정 › 문서 › 명령어)', 'Concept note symbols (Settings › Documents › Macros)'))}
           {r('papers/', t('문헌노트', 'Literature notes'))}
           {r('references.bib · papers.yaml', t('인용 하나 · 논문 분류와 관련 프로젝트', 'One citation file · paper subjects and related projects'))}
           {r(t('.workbench/comments/', '.workbench/comments/'), t('개념노트 · 논문 기록 (concept-<id>.md · paper-<키>.md)', 'Concept-note and paper records (concept-<id>.md · paper-<key>.md)'))}

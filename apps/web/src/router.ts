@@ -23,7 +23,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/docs/doc/<경로>[?from=<초안의 자리>][&at=<조건 번호>]  앱 문서의 글이나 파일 하나 (at = 보일 확인할 것)
  *   #/docs/area/<영역>[?tab=<탭>]  영역 하나의 목표와 명세
  *   #/settings[/<부분>[/<PR>]] 설정 (update/<PR>: 업데이트 이력의 그 줄, features/<id>: 그 기능의 상세) (왼쪽 사이드바로 부분을 고른다. latex = LaTeX 서식, 예전 #/latex도 여기로)
- *   #/settings/agents/<하위> 설정 › 에이전트의 하위 쪽 (12/1 시안 「에이전트 설정 탭 넷」: accounts 계정과 기기관리 · conversation 대화 기본 설정 · permissions 권한과 자동화 범위 · tools 도구와 연결).
+ *   #/settings/agents/<하위> 설정 › 에이전트의 하위 쪽 (12/1 시안 「에이전트 설정 탭 넷」: accounts 에이전트 계정 · conversation 대화 기본 설정 · permissions 권한과 자동화 범위 · tools 도구와 연결).
  *   옛 주소 #/settings/agents는 계정으로, 옛 하위 connect는 도구로, auto는 권한으로
  *   #/network             네트워킹 (저자와 소속, 더한 사람)
  *   #/network/<사람>       사람 한 명의 페이지 (노트 참고 문헌에 있는 그 사람의 논문)
@@ -31,7 +31,7 @@ import type { ConceptCheck, ConceptIssue } from './api/concepts'
  *   #/feedback/<키>       그 피드백 항목을 펼쳐 처리 기록 · 답까지 (키는 "날짜 시각 대상")
  *   #/feedback/proposals  에이전트 제안 갈래 (12/2, 알림 종의 줄이 연다). #/feedback/proposals/<보고 id>는 그 보고를 펼친다
  *   #/agent[/<대화>]       에이전트 대화 (모든 프로젝트, 10/21)
- *   #/agent/repo/<연구>    그 프로젝트의 저장소 (GitHub와 같은지 · 동기화하기, 12/23). 옛 #/repos는 설정 › 저장소(#/settings/repos)로
+ *   #/agent/repo/<연구>    그 프로젝트의 저장소 (GitHub와 같은지 · 동기화하기, 12/23). 옛 #/repos는 설정 › 동기화의 프로젝트 저장소(#/settings/repos)로
  *   #/start               시작하기 (12/2 공개 배포 준비: 처음 켰을 때의 세 단계, 설정 › 앱 기본정보 「다시 보기」)
  *   #/turns               내 차례 (10/31: 모든 프로젝트의 에이전트 질문 · 맡긴 일 결과 · 흐름 결정 · 수정 검토. 폰은 연구의 것만, 12/26)
  *   #/manage              관리 (폰, 12/26: 설정과 앱 고치기)
@@ -62,11 +62,11 @@ export type Route =
   | { page: 'about'; part?: string; anchor?: string }
   /** 앱 문서 (명세 133): view가 없으면 첫 화면, 'doc'이면 글이나 파일 하나(id = 저장소 기준 경로, from = 초안이 있는 곳), 'area'면 영역 하나(id = 영역의 한국어 이름, tab = 들어온 탭), 그 밖은 탭의 id */
   | { page: 'docs'; view?: string; id?: string; from?: string; tab?: string; at?: string }
-  | { page: 'settings'; part?: string; /** 업데이트 이력에서 보일 PR (소개 절의 "업데이트 #n") */ pr?: number; /** 설정 › 기능에서 연 기능의 id (상세 화면) */ item?: string; /** 설정 › 에이전트의 하위 쪽 (12/1). 없으면 계정 */ sub?: AgentSub }
+  | { page: 'settings'; part?: string; /** 업데이트 이력에서 보일 PR (소개 절의 "업데이트 #n") */ pr?: number; /** 설정 › 확장 기능에서 연 기능의 id (상세 화면) */ item?: string; /** 설정 › 에이전트의 하위 쪽 (12/1). 없으면 계정 */ sub?: AgentSub }
   | { page: 'network'; person?: string }
   | { page: 'feedback'; key?: string; proposals?: true; report?: string }
-  /** part 'calendar': 계정 › 구글 › 구글 캘린더 줄로 (한 일 달력의 「구글 캘린더 연결」, 11/30). 'elsewhere': 다른 컴퓨터의 프로젝트 절로 (알림 종의 소식, 12/23) */
-  | { page: 'account'; part?: 'calendar' | 'elsewhere' }
+  /** part 'calendar': 계정 › 캘린더로 (한 일 달력의 「구글 캘린더 연결」, 11/30) */
+  | { page: 'account'; part?: 'calendar' }
   /** 에이전트 대화 (10/21). id가 없으면 새 대화. project는 id 'repo'(저장소 쪽, 12/23)가 보일 프로젝트 */
   | { page: 'agent'; id?: string; project?: string }
   | { page: 'turns' }
@@ -210,7 +210,9 @@ export function parseRoute(hash: string): Route {
   // 환경 하나 (명세 138): #/settings/agents/environments/<central · project · app>. 모르는 이름은 목록으로
   if (parts[0] === 'settings' && parts[1] === 'agents' && parts[2] === 'environments') return { page: 'settings', part: 'agents', sub: 'environments', ...(CHAT_ENVS.some((x) => x === parts[3]) && { item: parts[3] }) }
   if (parts[0] === 'settings' && parts[1] === 'agents') return { page: 'settings', part: 'agents', ...(parts[2] && { sub: AGENT_SUBS.find((x) => x === parts[2]) ?? OLD_AGENT_SUB[parts[2]] ?? 'accounts' }) }
-  if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && (parts[1] === 'calendar' || parts[1] === 'elsewhere') ? { page: 'account', part: parts[1] } : { page: 'account' }
+  // 다른 컴퓨터의 프로젝트는 설정 › 여러 기기로 쓰기로 옮겼다 (명세 161)
+  if (parts[0] === 'account' && parts[1] === 'elsewhere') return { page: 'settings', part: 'elsewhere' }
+  if (parts[0] === 'account' || (parts[0] === 'settings' && parts[1] === 'google')) return parts[0] === 'account' && parts[1] === 'calendar' ? { page: 'account', part: 'calendar' } : { page: 'account' }
   if (parts[0] === 'settings') return parts[1] ? { page: 'settings', part: parts[1], ...(Number(parts[2]) > 0 && { pr: Number(parts[2]) }), ...(parts[1] === 'features' && parts[2] && { item: parts[2] }) } : { page: 'settings' }
   if (parts[0] === 'latex') return { page: 'settings', part: 'latex' }
   if (parts[0] === 'network') return parts[1] ? { page: 'network', person: parts[1] } : { page: 'network' }
@@ -228,7 +230,7 @@ export function parseRoute(hash: string): Route {
     const title = cut('title', 120), parent = cut('parent', 500), goal = cut('goal', 300)
     return { page: 'home', register: { ...(title && { title }), ...(parent && { parent }), ...(goal && { goal }) } }
   }
-  // 레일의 저장소는 설정 › 저장소로 옮겼다 (12/23)
+  // 레일의 저장소는 설정으로 옮겼다 (12/23). 지금은 설정 › 동기화의 「프로젝트 저장소」 절
   if (parts[0] === 'repos') return { page: 'settings', part: 'repos' }
   if (parts[0] === 'projects') {
     if (!parts[1]) return { page: 'projects' }

@@ -19,7 +19,7 @@ code:
 mcp: [project_status]
 ---
 <!-- ko -->
-- 현황 맨 위는 동기화 줄입니다(10/28). GitHub와 같은지, 커밋 안 한 변경 수, 언제 확인했는지를 보이고, 설정 › 저장소로 가는 길이 있습니다(12/23).
+- 현황 맨 위는 동기화 줄입니다(10/28). GitHub와 같은지, 커밋 안 한 변경 수, 언제 확인했는지를 보이고, 설정 › 동기화로 가는 길이 있습니다(12/23).
 - 그 아래는 에이전트가 `STATUS.md`와 MCP로 읽는 것과 같은 내용을 칸으로 나눈 것입니다.
   - 내 차례: 판단을 기다리는 작업 · 에이전트가 물은 기록입니다. 수는 결정 필요 · 확인만으로 나뉘고, 완료 조건을 통과한 작업은 「확인만」 줄로 그 자리에서 승인합니다(11/23). 머리의 「확인만 모두 승인」은 확인만 작업을 한꺼번에 승인합니다(12/27).
   - 작업 수, 주제마다 노트 상태별 수, 최근 7일 기록입니다.
@@ -54,7 +54,7 @@ mcp: [project_status]
   - 출처: #670
 
 <!-- en -->
-- The top of Status is the sync line (10/28). It shows whether the project matches GitHub, the count of uncommitted changes and when it was checked, with a way to Settings › Repositories (12/23).
+- The top of Status is the sync line (10/28). It shows whether the project matches GitHub, the count of uncommitted changes and when it was checked, with a way to Settings › Sync (12/23).
 - Below it, Status splits into sections the same content that agents read in `STATUS.md` and over MCP.
   - Your turn: tasks waiting for the user's decision and records agents asked. The count splits into needs a decision and confirm only, and a task that passed its done condition is a "Confirm only" row that the user approves right there (11/23). "Approve all confirm-only" in the heading approves all confirm-only tasks at once (12/27).
   - The task count, note counts by status for each topic, and the last 7 days of journal.
