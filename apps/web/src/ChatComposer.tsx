@@ -4,7 +4,7 @@ import { agentChatsApi, api, APP_RID, CENTRAL_RID, notesApi, type AccountRole, t
 import { useCmdEnter } from './cmdEnter'
 import { bulletsToMarkdown, markdownToBullets, trustChoices } from '@rw/core'
 import { CHAT_IMAGES_MAX, CHAT_TEXT_MAX } from '@rw/core/contract/agentChats'
-import { onListKey, onListPaste } from './listInput'
+import { applyEdit, onListCopy, onListKey, onListPaste, onMarkKey } from './listInput'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { isAppFiles } from './appFiles'
@@ -277,8 +277,8 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
   const replaceToken = (insert: string) => {
     if (!menu) return
     const v = text.slice(0, menu.start) + insert + text.slice(caret)
-    setText(v)
     const at = menu.start + insert.length
+    if (box.current) applyEdit(box.current, { value: v, start: at, end: at }, setText)
     setCaret(at)
     focusAt(at)
   }
@@ -364,6 +364,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
     if (e.nativeEvent.isComposing) { if (!menu) sendKey.onKeyDown(e); return }
     if (caretMenu.onKey(e)) return
     // 목록 줄에서 Enter는 다음 항목, Tab · Shift+Tab은 들여쓰기 · 내어쓰기 (목록 줄이 아니면 Shift+Tab은 허락 단계)
+    if (onMarkKey(e, setText)) { setCaret(e.currentTarget.selectionStart); return }
     if (onListKey(e, setText, { bullets: true })) { setCaret(e.currentTarget.selectionStart); return }
     if (e.key === 'Tab' && e.shiftKey && !noTrust && !room?.plain) { e.preventDefault(); onSettings({ trust: nextTrust(settings.trust, trusts) }); return }
     if (e.key === 'Escape' && onStop && !text) { e.preventDefault(); onStop(); return }
@@ -425,7 +426,7 @@ export function Composer({ rid, auto, settings, onSettings, onSubmit, onStop, pl
       <div className="ac-input">
         <textarea ref={box} rows={2} value={text} placeholder={placeholder} aria-label={placeholder} autoFocus={autoFocus}
           onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setClosed(null) }}
-          onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={onKey} onCompositionEnd={sendKey.onCompositionEnd} onPaste={onPaste} />
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart)} onKeyDown={onKey} onCompositionEnd={sendKey.onCompositionEnd} onPaste={onPaste} onCopy={onListCopy} onCut={onListCopy} />
         {menu && <CaretMenu box={box} picks={picks} hi={caretMenu.hi} setHi={caretMenu.setHi} command={menu.kind === '/'} ui={menu.kind === '/' ? '명령 메뉴' : '붙이기 메뉴'}
           none={menu.kind === '@' ? (menu.query ? t('맞는 것이 없습니다', 'Nothing matches') : t('노트 · 주제 · 커넥터 이름을 쓰세요 (파일은 두 글자부터)', 'Type a note, topic or connector name (files from two letters)')) : t('맞는 명령이 없습니다', 'No matching command')} />}
       </div>

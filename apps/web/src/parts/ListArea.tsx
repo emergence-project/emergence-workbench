@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type FocusEvent, type KeyboardEvent, type Ref, type RefObject, type SyntheticEvent, type TextareaHTMLAttributes } from 'react'
-import { flushSync } from 'react-dom'
 import { bulletsToMarkdown, markdownToBullets } from '@rw/core'
-import { onListKey, onListPaste } from '../listInput'
+import { applyEdit, onListCopy, onListKey, onListPaste, onMarkKey } from '../listInput'
 import { hereRid, useRefMenu } from '../RefMenu'
 import { refLink } from '../refText'
 import { SendArea } from './SendArea'
@@ -24,6 +23,7 @@ export function useListText(value: string, setValue: (v: string) => void) {
     onChange: (e: ChangeEvent<HTMLTextAreaElement>) => set(e.target.value),
     onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => onListKey(e, set, { bullets: true }),
     onPaste: (e: ClipboardEvent<HTMLTextAreaElement>) => onListPaste(e),
+    onCopy: onListCopy, onCut: onListCopy,
   }
 }
 
@@ -58,7 +58,7 @@ export function useFitHeight(ref: RefObject<HTMLTextAreaElement | null>, value: 
 }
 
 /**
- * 목록 쓰기를 하는 여러 줄 입력란.value · onText는 마크다운. onKeyDown(Esc 닫기 등)이 먼저 받고, 막지 않았으면 목록 쓰기.
+ * 목록 쓰기와 글 꾸미기(⌘B · ⌘E · 고른 글 감싸기, onMarkKey)를 하는 여러 줄 입력란. value · onText는 마크다운. onKeyDown(Esc 닫기 등)이 먼저 받고, 막지 않았으면 목록 쓰기.
  * onSend를 주면 ⌘↵로 보내는 SendArea로 그린다.
  * @ · [[를 치면 노트 · 개념노트 · 문헌 · 파일을 찾는 목록이 뜨고, 고른 것은 글 속 링크로 들어간다 (12/23 사용자 결정 「기본 설정으로」).
  * grow: 높이를 글에 맞춘다 (12/2 피드백 「편집할 때 itemize/enumerate가 깨진다」: 저장된 글을 고치기로 열면 세 줄 상자에 갇혀 번호 · 글머리 목록이 보이지 않았다)
@@ -82,16 +82,16 @@ export function ListArea({ value, onText, onKeyDown, onSelect, onBlur, onPaste, 
     const el = own.current
     if (!el) return
     const link = refLink(x, rid ?? hereRid())
-    flushSync(() => list.set(el.value.slice(0, at.start) + link + el.value.slice(at.end)))
-    el.setSelectionRange(at.start + link.length, at.start + link.length)
+    const end = at.start + link.length
+    applyEdit(el, { value: el.value.slice(0, at.start) + link + el.value.slice(at.end), start: end, end }, list.set)
   }, rid, agents)
   const area = {
-    ...rest, ref: setRef, value: list.value,
+    ...rest, ref: setRef, value: list.value, onCopy: list.onCopy, onCut: list.onCut,
     onChange: (e: ChangeEvent<HTMLTextAreaElement>) => { list.onChange(e); refs.sync() },
     onSelect: (e: SyntheticEvent<HTMLTextAreaElement>) => { onSelect?.(e); refs.sync() },
     onBlur: (e: FocusEvent<HTMLTextAreaElement>) => { refs.close(); onBlur?.(e) },
     onPaste: (e: ClipboardEvent<HTMLTextAreaElement>) => { onPaste?.(e); list.onPaste(e) },
-    onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => { if (refs.key(e)) return; onKeyDown?.(e); if (!e.defaultPrevented) list.onKeyDown(e) },
+    onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => { if (refs.key(e)) return; onKeyDown?.(e); if (!e.defaultPrevented && !onMarkKey(e, list.set)) list.onKeyDown(e) },
   }
   return <>{onSend ? <SendArea {...area} onSend={onSend} /> : <textarea {...area} />}{refs.menu}</>
 }

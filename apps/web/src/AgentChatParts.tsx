@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { LIBRARY_RID } from '@rw/core'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, DEBATE_RID, type ChatItem, type ChatRow, type ChatState } from './api'
 import { askConfirm } from './askText'
+import { copyText } from './CodeBlock'
 import { countBadge, relativeTime } from './format'
 import { HERE, plural, t } from './i18n'
 import { Icon } from './icons'
@@ -75,7 +76,7 @@ export const costName = (usd: number, billed = false) => billed
 /** 글 복사 (내 지시 · 에이전트 글 · 계획). 누르면 잠깐 체크. labeled = 답 말풍선 아래 줄의 늘 보이는 「복사」(아이콘 + 글, 폰에서도, 12/2 시안 E) */
 export function CopyButton({ text, labeled = false }: { text: string; labeled?: boolean }) {
   const [done, setDone] = useState(false)
-  const copy = () => void navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 1500) }, () => undefined)
+  const copy = () => void copyText(text).then((ok) => { if (ok) { setDone(true); setTimeout(() => setDone(false), 1500) } })
   if (labeled) return <TextButton className="ac-answer-copy" data-ui="글 복사" aria-label={t('답 복사 (Markdown)', 'Copy answer (Markdown)')} onClick={copy}>{done ? Icon.check : Icon.copy}{done ? t('복사했습니다', 'Copied') : t('복사', 'Copy')}</TextButton>
   return <IconButton sm className="ac-copy" data-ui="글 복사" data-tip={done ? t('복사했습니다', 'Copied') : t('복사', 'Copy')} aria-label={t('복사', 'Copy')} onClick={copy}>{done ? Icon.check : Icon.copy}</IconButton>
 }
