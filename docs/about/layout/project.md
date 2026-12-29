@@ -27,7 +27,7 @@ was: [layout/terms, principles/definitions]
 ### 구성요소
 - **저장소** — 프로젝트와 짝인 GitHub 저장소. 맥의 폴더는 그 사본입니다. 에이전트 › 저장소와 설정 › 동기화에서 GitHub와 같은지 보고 동기화합니다.
 - **현황판** — 프로젝트를 열면 처음 보이는 위젯 격자. 탭을 열지 않았을 때 봅니다.
-- **프로젝트 정보** — 개요 · 현황 · 변경사항 · 규칙. 왼쪽 사이드바 맨 위에서 봅니다. 현황 · 변경사항 · 규칙은 늘 접혀 있고, 프로젝트 정보 줄을 누르면 펼칩니다.
+- **프로젝트 정보** — 개요 · 현황 · 변경사항 · 규칙과 운영. 왼쪽 사이드바 맨 위에서 봅니다. 현황 · 변경사항 · 규칙과 운영은 늘 접혀 있고, 프로젝트 정보 줄을 누르면 펼칩니다.
 - **주제** — 프로젝트 안의 소주제. 노트를 묶기만 하고 자기 본문은 없습니다. 왼쪽 사이드바 › 문서 › 주제에서 봅니다. 다섯까지(별표 먼저) 보이고 나머지는 「주제 n개 더 보기」로 접힙니다.
 - **노트** — 주제 안에서 완결된 최소 단위 문서. 예전의 연구노트 · 계산 노트 · 주장 하나의 노트를 모두 노트라 부르고, 모두 같은 노트 폴더 형식입니다. 원고 · 개념노트 · 문헌노트는 따로입니다. 주제 › 노트 나무에서 열면 주 패널에 보입니다.
 - **진술** — 번호 붙은 정의 · 정리 카드. 노트가 그 증명을 맡습니다. 노트 본문의 카드와 지도에서 봅니다.
@@ -72,7 +72,7 @@ was: [layout/terms, principles/definitions]
 ### Components
 - **Repository** — the GitHub repository paired with a project. The folder on the Mac is a copy. See in Agents › Repository and Settings › Sync whether it matches GitHub, and sync it there.
 - **Dashboard** — the widget grid the user sees first when they open a project. Seen when no tab is open.
-- **Project info** — Overview, Status, Changes and Rules. Seen at the top of the left sidebar. Status, Changes and Rules stay folded; clicking the Project info row unfolds them.
+- **Project info** — Overview, Status, Changes, and Rules and operations. Seen at the top of the left sidebar. Status, Changes, and Rules and operations stay folded; clicking the Project info row unfolds them.
 - **Topic** — a subtopic inside a project. It only groups notes and has no body of its own. Seen in Left sidebar › Documents › Topics. Up to five show (starred first); the rest fold under "Show n more topics".
 - **Note** — the smallest self-contained document inside a topic. Former research notes, calculation notes and single-claim notes are all notes now, in one note folder format. Manuscripts, concept notes and literature notes are separate. Open it from Topic › note tree; it shows in the main pane.
 - **Statement** — a numbered definition or theorem card. A note carries its proof. Seen as cards in a note body and on the map.

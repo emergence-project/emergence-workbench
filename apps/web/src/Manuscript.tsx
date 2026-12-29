@@ -25,6 +25,8 @@ import { MarkdownNoteBody } from './MarkdownNote'
 import { NoteCanonCard } from './AgentCanonCard'
 import { CanonDialog, canMoveToCanon, CANON_MOVE } from './CanonDialog'
 import { TaskNoteLine } from './TaskNotes'
+import { OperatingLine, useOperatingDoc } from './OperatingDoc'
+import { isOperatingDoc } from './operatingDocs'
 import { linesOf } from './suggestionText'
 import { sameReviewTarget, takeSpot, useReviewTargetOwner, useSuggestionReview } from './suggestionView'
 import { BLOCK_CHANGED } from './BlockMenu'
@@ -231,6 +233,8 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
     setCanon(true)
   }
   const docMenu = tools.menu.flatMap((x) => x.ui === '노트 옮기기' && row && canMoveToCanon(row) ? [x, { label: `${CANON_MOVE()}…`, ui: '정본으로 옮기기', disabled: tools.busy, tip: t('주제를 고르고 확인함을 함께 적습니다', 'Pick a topic and mark the note as reviewed'), onClick: () => void startCanon() }] : [x])
+  // 운영 문서 (명세 158): 노트 목록에 없어 이름과 메뉴를 운영 문서 목록에서 받는다
+  const operating = useOperatingDoc(rid, file, edit.finishForDelete)
   const reading = useRef(() => 0), [at, setAt] = useState(0)
   const startEdit = async () => {
     const place = reading.current()
@@ -261,12 +265,12 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
     if (r?.hasPdf) onShowPdf?.()
   }
   const problems = ms.result?.problems ?? []
-  const title = row?.title ?? info?.name ?? file
+  const title = row?.title ?? operating?.title ?? info?.name ?? file
   const conflict = save === 'conflict', ofTask = !!row && row.file === file && isTaskNote(row)
   // 본문 찾기로 연 줄 (명세 87 PR 3): 막 연 것만 (다시 이 노트를 열 때 그 자리로 또 내려가지 않게)
   const found = useMemo(() => freshReveal(ms.reveal, file), [ms.reveal, file])
   return (
-    <NoteScreen ui="원고 장" className="md-note" notice={notice} onCloseNotice={() => setNotice(null)} tocOwner={tocOwner}
+    <NoteScreen ui="원고 장" className={operating ? 'md-note op-doc' : 'md-note'} notice={notice} onCloseNotice={() => setNotice(null)} tocOwner={tocOwner}
       banner={<DraftOffer saver={saver} hidden={editing} onRestore={restoreDraft} />}
       toolbar={{
         title: editing && row ? <NoteTitleInput title={title} draft={titleDraft ?? title} onDraft={setTitleDraft} onDone={() => void finish()} /> : undefined,
@@ -274,9 +278,9 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
         status: <><ResearchNoteStatus row={row} rapi={rapi} onSaved={onSaved} onChanged={onChanged} />{tools.doc && <ReviewMark review={tools.doc.review} />}{tools.lockTag}</>, save, savedAt: edit.savedAt, pdfNote: pdfShortNote(ms.manuscriptPdf), editing,
         saveAction: edit.saveAction(reload),
         view, onView: edit.setView,
-        onEdit: () => void startEdit(), editDisabled: text === null || conflict || tools.busy, onDone: () => void finish(),
-        onCompile: () => void compile(), compiling: ms.compiling, compileDisabled: !info || text === null || conflict, compileTip: t(`컴파일 — ${title}`, `Compile: ${title}`), compileUi: '원고 컴파일',
-        menu: partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload, docMenu: row?.file === file ? docMenu : undefined }),
+        onEdit: () => void startEdit(), editDisabled: text === null || conflict || tools.busy || !!operating?.row.locked, onDone: () => void finish(),
+        onCompile: isOperatingDoc(file) ? undefined : () => void compile(), compiling: ms.compiling, compileDisabled: !info || text === null || conflict, compileTip: t(`컴파일 — ${title}`, `Compile: ${title}`), compileUi: '원고 컴파일',
+        menu: partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload, docMenu: row?.file === file ? docMenu : operating?.menu }),
         anchors: info && <>
           {cs && <CompileSettings rid={rid} ms={info} control={{ open: cs, setOpen: setCs }} disabled={ms.compiling || text === null} onCompile={() => void compile()} />}
           {ex && <ExportLink rid={rid} ms={info} control={{ open: ex, setOpen: setEx }} />}
@@ -293,8 +297,8 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
         )}
         {text !== null && <MarkdownNoteBody rid={rid} text={text} rapi={rapi} kind="note" file={file} target={noteTarget(file, info?.name)} editing={editing}
           view={view} onDraft={onDraft} onBlock={tools.doc && !tools.doc.locked && !conflict && !phone ? onBlock : undefined} tocOwner={tocOwner} found={found} reading={reading} at={at} replace={replace}
-          head={!editing && <>{ofTask && <NoteCanonCard rid={rid} file={file} />}<NoteHead title={title} editing={false} />{ofTask && row && <TaskNoteLine rid={rid} row={row} />}</>}
-          onRestore={ofTask && tools.doc && !tools.doc.locked && !conflict && !phone ? async (c) => { await restoreVersion(rid, { path: file, commit: c.hash }); await load() } : undefined}
+          head={!editing && <>{ofTask && <NoteCanonCard rid={rid} file={file} />}<NoteHead title={title} editing={false} />{ofTask && row && <TaskNoteLine rid={rid} row={row} />}{operating && <OperatingLine row={operating.row} />}</>}
+          onRestore={((ofTask && tools.doc && !tools.doc.locked) || (operating && !operating.row.locked)) && !conflict && !phone ? async (c) => { await restoreVersion(rid, { path: file, commit: c.hash }); await load() } : undefined}
           cites={(root, active) => <NoteCitedPapers rid={rid} rapi={rapi} text={text} library={library} onSaved={onSaved} onLibraryChanged={onLibraryChanged} root={root} active={active} />}
           onSave={(t) => { onDraft(t); void saveNow() }} onCancel={() => void finish()} />}
     </NoteScreen>

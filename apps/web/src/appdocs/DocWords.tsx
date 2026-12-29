@@ -21,7 +21,7 @@ export function DocWords({ model, path, title, locked, check, phone, onDirect, o
   onDirect(): void; onClose(): void; onCompare(c: Compare): void
 }) {
   const [again, setAgain] = useState(false), done = !again && check?.state === 'done' ? check : undefined
-  const [words, setWords] = useState(check?.words ?? ''), { busy, run, write } = useSend()
+  const told = !!done && !done.files.length, [words, setWords] = useState(check?.words ?? ''), { busy, run, write } = useSend()
   const reach = useQuery({ queryKey: qk.appDocReach(path), queryFn: () => appDocsApi.reach(path), staleTime: 5 * 60_000 }).data
   // 받는 환경의 이름은 에이전트 지침 탭과 같은 자료에서 읽는다. 지침이 아닌 글이면 없다
   const guides = useAgentEnvironments().data?.docs, envs = (guides ? [guides.agents, guides.design, ...guides.forms, ...guides.rules, ...guides.skills, ...guides.manage, ...guides.about] : []).find((d) => d?.path === path)?.envs ?? []
@@ -40,15 +40,15 @@ export function DocWords({ model, path, title, locked, check, phone, onDirect, o
   return <main className="stage full" data-ui="앱 문서 글">
     <section className="pane file-tab">
       <PaneHead className="about-tools" ui="편집 머리줄"><DocCrumb model={model} path={path} title={title} />{locked && <LockMark />}
-        <span className="ad-acts" data-ui="글에 하는 일">{done ? <><Button sm data-ui="닫기" onClick={onClose}>{t('닫기', 'Close')}</Button><Button sm data-ui="다시 말하기" disabled={busy} onClick={() => setAgain(true)}>{t('다시 말하기', 'Say it again')}</Button><Button sm primary data-ui="고친 글 승인" disabled={busy} onClick={() => void approve()}>{t('승인', 'Approve')}</Button></>
+        <span className="ad-acts" data-ui="글에 하는 일">{done ? <><Button sm data-ui="닫기" onClick={onClose}>{t('닫기', 'Close')}</Button><Button sm data-ui="다시 말하기" disabled={busy} onClick={() => setAgain(true)}>{t('다시 말하기', 'Say it again')}</Button>{!told && <Button sm primary data-ui="고친 글 승인" disabled={busy} onClick={() => void approve()}>{t('승인', 'Approve')}</Button>}</>
           : <Button sm data-ui="고치기 취소" onClick={onClose}>{t('취소', 'Cancel')}</Button>}</span></PaneHead>
-      <div className="file-notice" data-ui="저장 안내"><span>{done ? `${t('에이전트가 고친 글입니다. 승인하면 PR이 열리고', 'This is the text the agent drafted. Approving opens a pull request')}${mergeWords(done.files.some((f) => model.highRisk(f.path)))}${done.files.some((f) => model.row(f.path)?.spec?.changedSections.length) ? ` ${noApproval(true)}` : ''}`
+      <div className="file-notice" data-ui="저장 안내"><span>{told ? t('에이전트의 답입니다. 바뀌는 글은 없습니다.', 'This is the answer from the agent. No text changes.') : done ? `${t('에이전트가 고친 글입니다. 승인하면 PR이 열리고', 'This is the text the agent drafted. Approving opens a pull request')}${mergeWords(done.files.some((f) => model.highRisk(f.path)))}${done.files.some((f) => model.row(f.path)?.spec?.changedSections.length) ? ` ${noApproval(true)}` : ''}`
         : <>{locked && `${t('잠긴 글입니다.', 'This doc is locked.')} `}{t('바꿀 것을 말로 적으면 에이전트가 고친 글을 만들어 보이고, 승인해야 들어갑니다.', 'Say what to change. An agent drafts the new text, and it goes in only after you approve it.')}</>}</span></div>
       <div className="scroll"><article className="page-body about">
         {done ? <>
           <Sec ui="내 말" name={t('내 말', 'My words')}><blockquote className="ad-said">{done.words}</blockquote></Sec>
           {done.files.map((f, i) => <Changes key={f.path} from={f.before} to={f.after} ui={i ? '함께 고친 글' : '바뀌는 곳'} name={i ? <>{t('함께 고친 글', 'Also changed')}: {model.card(f.path)?.title ?? f.path}</> : t('바뀌는 곳', 'Changes')} />)}
-          <Sec ui="여파" name={t('여파', 'Impact')}><p className="ad-impact">{done.impact}</p>{done.chat && <TextButton sm onClick={() => go({ page: 'agent', id: done.chat! })}>{t('대화 보기 ›', 'Open the conversation ›')}</TextButton>}</Sec>
+          <Sec ui="여파" name={told ? t('답', 'Answer') : t('여파', 'Impact')}><p className="ad-impact">{done.impact}</p>{done.chat && <TextButton sm onClick={() => go({ page: 'agent', id: done.chat! })}>{t('대화 보기 ›', 'Open the conversation ›')}</TextButton>}</Sec>
         </> : <>
           <Sec ui="무엇을 바꿀까요" name={t('무엇을 바꿀까요?', 'What should change?')}>
             {check?.state === 'failed' && <p className="muted" role="alert">{t('앞의 답을 받지 못했습니다', 'The last answer failed')}: {check.error}</p>}

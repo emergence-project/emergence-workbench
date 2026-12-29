@@ -14,7 +14,7 @@ import { Select } from '../parts/Select'
 import { Sheet } from '../phone/Sheet'
 import { qk } from '../queries'
 import { go } from '../router'
-import { LineMeta, SpecLink, specName, specRoute } from '../specLink'
+import { LineBody, SpecLink, specName, specRoute } from '../specLink'
 import type { SpecRow } from './model'
 import { SideRow } from '../parts/SideRow'
 
@@ -149,8 +149,8 @@ export function OutsideLine({ claim }: { claim: SpecClaim }) {
   const words = [outsideName(claim.branch), claim.stalled ? t('멈춤', 'Stalled') : null].filter(Boolean).join(' · '), when = relativeTime(Date.parse(claim.updated))
   return <div className="ac-line-wrap">
     <SideRow className="ac-line" data-ui="앱 밖 줄" data-ui-item={claim.title} title={`${claim.title}\n${claim.branch}`} onClick={() => go(specRoute(claim.spec))}>
-      <span className="ac-line-top"><span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.terminal}</span><span className="label">{claim.title}</span></span>
-      <LineMeta link={specName(claim.spec)}><span className="ac-line-state">{words}</span><span className="ac-line-time">{words ? ` · ${when}` : when}</span></LineMeta>
+      <span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.terminal}</span>
+      <LineBody title={claim.title} time={when} link={specName(claim.spec)}>{words}</LineBody>
     </SideRow>
     <SpecLink path={claim.spec} className="ac-line-link" />
   </div>
