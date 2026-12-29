@@ -109,7 +109,7 @@ if (process.env.RW_SANDBOX === '1') {
   if (!fs.existsSync(path.join(research, 'workbench'))) {
     cpSample(path.join(repoRoot, 'fixtures/sample-research'), research, { recursive: true, filter: (src) => !src.includes('.build') })
     // 화면 확인용 덧붙임: 메인 노트(장·부록), 상태가 다른 노트, 진술. 서버 테스트는 위의 작은 예제만 쓴다
-    cpSample(path.join(repoRoot, 'fixtures/sandbox-extra'), research, { recursive: true })
+    cpSample(path.join(repoRoot, 'fixtures/sandbox-extra'), research, { recursive: true, filter: (src) => !sampleEn || !/[가-힣]/.test(path.basename(src)) }) // 한국어 이름의 운영 문서 폴더는 영어 예제에 영어 이름으로 따로 있다
   }
   const registry = new Registry(configDir)
   // The sample opens in its own language: Korean sample in Korean, RW_SAMPLE_LANG=en in English (a saved choice in Settings wins)

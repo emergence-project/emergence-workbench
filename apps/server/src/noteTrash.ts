@@ -79,6 +79,8 @@ export function restoreNote(wb: Workbench, id: string): { path: string } {
   const dir = path.join(trashRoot(wb), id)
   if (!fs.existsSync(dir)) throw new WorkbenchError(404, t('지운 노트 목록에 없습니다', 'Not in the list of deleted notes'))
   const item = listTrash(wb).find((t) => t.id === id)
+  // 규칙과 운영 문서(명세 158)는 노트 폴더가 아니라 파일이다
+  if (item && /^workbench\/(operations|rules)\//.test(item.from)) return restoreFiles(wb.repo, wb.root, id)
   const repo = wb.repo
   const fallback = path.join(wb.root, NOTE_DIRS.note, id.replace(/-\d{8}T\d{6}(-\d+)?$/, ''))
   let target = item?.from ? path.join(repo, item.from) : fallback
@@ -137,7 +139,10 @@ export function restoreFiles(repo: string, records: string, id: string): { path:
   for (const f of fs.readdirSync(dir)) {
     if (f === INFO) continue
     // 본문과 같은 이름으로 시작하는 파일(옛 메모 <id>.memo.md)은 이름을 같이 바꾼다
-    const to = f.startsWith(stem) ? `${base}${f.slice(stem.length)}` : f
+    const want = f.startsWith(stem) ? `${base}${f.slice(stem.length)}` : f, e = path.extname(want)
+    // 폴더째 지운 글(명세 158)은 이름이 저마다 다르다: 그새 생긴 파일을 덮지 않는다
+    let to = want
+    for (let n = 2; fs.existsSync(path.join(folder, to)); n++) to = `${path.basename(want, e)}-${n}${e}`
     fs.renameSync(path.join(dir, f), path.join(folder, to))
   }
   fs.rmSync(dir, { recursive: true, force: true })

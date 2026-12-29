@@ -1,5 +1,5 @@
 // 에이전트가 받는 지침 (12/4 D1, 소개 › 에이전트가 받는 지침): 앱 서버가 대화 종류마다 받을 글을 만든다.
-// 앱 안 대화는 대화를 열 때 이 글을 프롬프트에 넣고(agentPrompts.ts), 설정 › 에이전트 › 받는 지침과 프로젝트 정보 › 규칙은 같은 글을 보인다(routes/agentGuide.ts).
+// 앱 안 대화는 대화를 열 때 이 글을 프롬프트에 넣고(agentPrompts.ts), 설정 › 에이전트 › 받는 지침과 프로젝트 정보 › 규칙과 운영은 같은 글을 보인다(routes/agentGuide.ts).
 // 계산은 core guide.ts(inAppGuide · GUIDE_FILES). 여기서는 파일 읽기만: 앱 지침(AGENTS.md · .agents/), 사용자 원칙(개인 저장소 rules/), 그 저장소의 AGENTS.md
 import fs from 'node:fs'
 import path from 'node:path'
