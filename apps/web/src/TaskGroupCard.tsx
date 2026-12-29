@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
-import { notesApi, type OutputRow, type Task } from './api'
+import type { CSSProperties, ReactNode } from 'react'
+import { notesApi, type OutputRow, type Task, type TopicColor } from './api'
 import { t } from './i18n'
 import { Card } from './parts/Card'
 import { useOutputs } from './outputsView'
+import { CardDescription, TagLine } from './parts/cardParts'
+import { projectColor } from './format'
 import { qk } from './queries'
 import { readingOf } from './TaskNotes'
 
@@ -18,17 +20,20 @@ export const goalOf = (tk: Task): string => {
 }
 const SHOWN = 3
 
-/** 작업 탭의 카드: 문서 한 장의 미리보기가 아니라, 목표와 그 안의 보고 노트를 보인다 */
-export function TaskGroupCard({ rid, task: tk, meta, onOpen }: { rid: string; task: Task; meta: ReactNode; onOpen(): void }) {
+/** 작업 탭의 카드: 문서 한 장의 미리보기가 아니라, 목표와 그 안의 보고 노트를 보인다. 틀은 주제 카드와 같다: 색 칸 · 제목 · 설명 · 태그 */
+export function TaskGroupCard({ rid, task: tk, color, meta, onOpen }: { rid: string; color?: TopicColor; task: Task; meta: ReactNode; onOpen(): void }) {
   const { reports, used, rest } = readingOf(useQuery({ queryKey: qk.notes(rid), queryFn: () => notesApi(rid).list() }).data ?? [], tk.id)
   const outputs = useTaskOutputs(rid, tk.id), notes = used.length + rest.length
-  const has = [reports.length && t(`보고 ${reports.length}`, `${reports.length} reports`), notes && t(`노트 ${notes}`, `${notes} notes`), outputs.length && t(`작업물 ${outputs.length}`, `${outputs.length} outputs`)].filter(Boolean)
+  const has = [reports.length && t(`보고 ${reports.length}`, `${reports.length} reports`), notes && t(`노트 ${notes}`, `${notes} notes`), outputs.length && t(`작업물 ${outputs.length}`, `${outputs.length} outputs`)].filter((x): x is string => !!x)
+  const pc = projectColor(rid)
+  const face = `kc-pv tg-face ${color ? `c-${color}` : 'c-default'}`
   return <Card link className="tg-card" role="link" tabIndex={0} data-ui="작업 카드" data-ui-item={tk.id} onClick={onOpen}
-    top={<span className="kcard-title tg-title">{tk.title}</span>}
+    preview={<div className={face} style={{ ['--pc' as string]: pc } as CSSProperties}>
+      {reports.length > 0 && <ul className="tg-list">{reports.slice(0, SHOWN).map((n) => <li key={n.file}>{n.title}</li>)}</ul>}
+    </div>}
+    top={<b className="kcard-title tg-title" title={tk.title}>{tk.title}</b>}
     bottom={meta}>
-    <p className="tg-goal">{goalOf(tk)}</p>
-    {reports.length > 0 && <ul className="tg-list">{reports.slice(0, SHOWN).map((n) => <li key={n.file}><span className="tg-name">{n.title}</span></li>)}</ul>}
-    {!has.length && <p className="muted tg-has">{t('아직 보고 없음', 'No reports yet')}</p>}
-    {has.length > 0 && <p className="muted tg-has">{has.join(' · ')}</p>}
+    <CardDescription text={goalOf(tk)} lines={2} />
+    {has.length > 0 && <TagLine tags={has.map((x) => ({ key: x, label: x, cls: 'tag line' }))} />}
   </Card>
 }

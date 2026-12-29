@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { agentChatsApi, researchApi, type ChatRow, type Task, type Topic } from './api'
+import { agentChatsApi, researchApi, type ChatRow, type Task, type Topic, type TopicColor } from './api'
 import { CardTurn } from './parts/Card'
 import { DocCard, readTextHead, type DocPreview } from './DocCard'
 import type { FlashAction } from './flash'
@@ -58,12 +58,12 @@ function SideTags({ row, mark }: { row: TaskListRow; mark: Mark }) {
 }
 
 /** 작업 문서 카드. 미리보기는 본문의 앞부분이고, 앱이 풀지 못하는 파일만 머리말 원문을 읽어 보인다 (명세 102의 정한 것 21) */
-function TaskDocCard({ rid, row, mark, onOpen }: { rid: string; row: TaskListRow; mark: Mark; onOpen(): void }) {
+function TaskDocCard({ rid, row, mark, color, onOpen }: { rid: string; color?: TopicColor; row: TaskListRow; mark: Mark; onOpen(): void }) {
   const tk = row.task
   const raw = useQuery({ queryKey: [...qk.tasks(rid), 'head', tk.id, tk.hash], enabled: !!tk.readOnly, queryFn: () => readTextHead(researchApi(rid).repoFileRawUrl(tk.file)) })
   const preview: DocPreview = tk.readOnly ? { text: raw.data ?? '', plain: true } : { text: tk.body.replace(/<!--[^]*?-->/g, ''), format: 'md' }
   // 상태 글은 제 줄을 다 쓰고 줄바꿈한다(records-sidebar.css .task-list-cards), 고친 때와 태그는 그 아랫줄 (12/22: 「판정 대…」로 잘렸다). 읽기 전용은 태그가 상태를 말한다
-  if (!tk.readOnly) return <TaskGroupCard rid={rid} task={tk} onOpen={onOpen} meta={<>
+  if (!tk.readOnly) return <TaskGroupCard rid={rid} task={tk} color={color} onOpen={onOpen} meta={<>
     <span className="kcard-fill"><TaskDot row={row} /> {row.text}</span><SideTags row={row} mark={mark} /><FormatTag task={tk} /><span className="kcard-when">{editedAt(tk)}</span></>} />
   return <DocCard ui="작업 카드" item={tk.id} preview={preview} title={tk.title} titleTip={tk.title} onOpen={onOpen}
     metaTip={`${row.text} · ${editedAt(tk)}`}
@@ -138,7 +138,7 @@ export function TaskListView({ rid, tasks, topics, chats, loaded, head, onAdd, f
   const add = (card: boolean) => <AddRow card={card} ui="작업 추가" label={t('작업 추가', 'Add task')} title={t('제목 · 작업 내용 · 완료 조건을 적어 작업 파일을 만듭니다', 'Write a title, the work and its done condition to create a task file')} onClick={onAdd} />
   const cards = (list: TaskListRow[], withAdd = false) => (withAdd || list.length > 0) && <CardGrid min="220px" className="task-list-cards tg-cards">
     {withAdd && add(true)}
-    {list.map((r) => <TaskDocCard key={r.task.id} rid={rid} row={r} mark={markOf(r)} onOpen={() => openTask(r)} />)}
+    {list.map((r) => <TaskDocCard key={r.task.id} rid={rid} color={topics.find((x) => x.id === r.task.topic)?.preview?.color} row={r} mark={markOf(r)} onOpen={() => openTask(r)} />)}
   </CardGrid>
   const cell = (id: TaskListSort, r: TaskListRow) => id === 'title' ? r.task.title : id === 'state' ? r.text : id === 'topic' ? r.task.topic ? topicName(r.task.topic) : '—' : id === 'agent' ? r.task.agent || '—' : editedAt(r.task)
   const columns: ListColumn<TaskListRow>[] = COLUMNS.map((c) => ({
