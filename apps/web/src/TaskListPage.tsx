@@ -23,6 +23,7 @@ import { go } from './router'
 import { clearTaskFilter, isTaskFilter, matchTask, peekTaskFilter, sortTaskList, TASK_FILTER_EVENT, TASK_CLOSED_LABEL, TASK_LIST_LABEL, TASK_LIST_ORDER, taskListRow, taskTurnCount, type TaskListFilter, type TaskListRow, type TaskListSort, type TaskListState } from './taskList'
 import { localStamp } from './taskView'
 import { ConvertBanner } from './TaskConvert'
+import { TaskGroupCard } from './TaskGroupCard'
 import { TaskStartDialog } from './TaskStart'
 import { readOnlyLabel, TaskDiagnostics, TaskDialog, useTasks } from './WorkTasks'
 
@@ -62,6 +63,8 @@ function TaskDocCard({ rid, row, mark, onOpen }: { rid: string; row: TaskListRow
   const raw = useQuery({ queryKey: [...qk.tasks(rid), 'head', tk.id, tk.hash], enabled: !!tk.readOnly, queryFn: () => readTextHead(researchApi(rid).repoFileRawUrl(tk.file)) })
   const preview: DocPreview = tk.readOnly ? { text: raw.data ?? '', plain: true } : { text: tk.body.replace(/<!--[^]*?-->/g, ''), format: 'md' }
   // 상태 글은 제 줄을 다 쓰고 줄바꿈한다(records-sidebar.css .task-list-cards), 고친 때와 태그는 그 아랫줄 (12/22: 「판정 대…」로 잘렸다). 읽기 전용은 태그가 상태를 말한다
+  if (!tk.readOnly) return <TaskGroupCard rid={rid} task={tk} onOpen={onOpen} meta={<>
+    <span className="kcard-fill"><TaskDot row={row} /> {row.text}</span><SideTags row={row} mark={mark} /><FormatTag task={tk} /><span className="kcard-when">{editedAt(tk)}</span></>} />
   return <DocCard ui="작업 카드" item={tk.id} preview={preview} title={tk.title} titleTip={tk.title} onOpen={onOpen}
     metaTip={`${row.text} · ${editedAt(tk)}`}
     meta={<>
@@ -133,7 +136,7 @@ export function TaskListView({ rid, tasks, topics, chats, loaded, head, onAdd, f
     return liveChat(chat) ? 'working' : chat?.state === 'error' ? 'error' : null
   }
   const add = (card: boolean) => <AddRow card={card} ui="작업 추가" label={t('작업 추가', 'Add task')} title={t('제목 · 작업 내용 · 완료 조건을 적어 작업 파일을 만듭니다', 'Write a title, the work and its done condition to create a task file')} onClick={onAdd} />
-  const cards = (list: TaskListRow[], withAdd = false) => (withAdd || list.length > 0) && <CardGrid min="var(--doc-card-min)" className="task-list-cards">
+  const cards = (list: TaskListRow[], withAdd = false) => (withAdd || list.length > 0) && <CardGrid min="220px" className="task-list-cards tg-cards">
     {withAdd && add(true)}
     {list.map((r) => <TaskDocCard key={r.task.id} rid={rid} row={r} mark={markOf(r)} onOpen={() => openTask(r)} />)}
   </CardGrid>

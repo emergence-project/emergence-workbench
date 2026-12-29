@@ -326,6 +326,11 @@ function PlanSection({ rid, plan, v2, zone, canWrite, changed, reported, canStar
 /** 목표와 완료 조건은 보이고 계획은 접는다 (명세 156). 승인 전이면 접힌 줄이 그렇다고 말한다 */
 function PlanText({ text, pending }: { text: string; pending: boolean }) {
   const { ask, plan } = splitPlan(text)
+  const cut = ask.search(/^#{1,6}\s+(?:완료 조건|끝낼 조건)/m)
+  if (!pending && cut > 0) return <>
+    <ObsidianMarkdown text={ask.slice(0, cut).replace(/^#{1,6}\s+목표\s*$/m, '').trim()} />
+    <details className="td-plan" data-ui="계획"><summary className="muted">{tr('완료 조건 · 계획', 'Done condition · plan')}</summary><ObsidianMarkdown text={`${ask.slice(cut)}\n\n${plan ?? ''}`} /></details>
+  </>
   return <>
     {ask && <ObsidianMarkdown text={ask} />}
     {!!plan && <details className="td-plan" data-ui="계획"><summary className="muted">{tr('계획', 'Plan')}{pending && ` · ${tr('승인 전', 'not approved')}`}</summary><ObsidianMarkdown text={plan} /></details>}

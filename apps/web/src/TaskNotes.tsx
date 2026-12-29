@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { isTaskNote } from '@rw/core'
 import { useEffect, useState } from 'react'
-import { notesApi, type NoteRow } from './api'
+import { notesApi, researchApi, type NoteRow } from './api'
 import { CANON_MOVE, CanonDialog, canMoveToCanon } from './CanonDialog'
 import { t } from './i18n'
 import { historyKey, setNoteHistory, useCommits } from './NoteHistory'
@@ -14,6 +14,10 @@ import { ReviewIcon } from './noteInfoParts'
 import { qk } from './queries'
 import { go } from './router'
 import { useTasks } from './WorkTasks'
+import { DocCard, readTextHead } from './DocCard'
+import { OutputCard } from './OutputsPage'
+import { CardGrid } from './parts/CardGrid'
+import { useTaskOutputs } from './TaskGroupCard'
 
 /** 작업 노트 (명세 156 PR 2): 작업에 딸린 노트를 작업의 「읽을 글」에 모으고, 노트 위에는 어느 작업의 것인지와 버전 기록을 보인다 */
 
@@ -35,7 +39,8 @@ export function TaskReading({ rid, task }: { rid: string; task: string }) {
   const { reports, used, rest } = readingOf(useQuery({ queryKey: qk.notes(rid), queryFn: () => notesApi(rid).list() }).data ?? [], task)
   const rows = [...reports, ...used, ...rest]
   const [canon, setCanon] = useState<{ notes: NoteRow[]; many: boolean } | null>(null)
-  if (!rows.length) return null
+  const outputs = useTaskOutputs(rid, task)
+  if (!rows.length && !outputs.length) return null
   const free = rows.filter(canMoveToCanon)
   const list = (notes: NoteRow[], numbered = false) => <ul className="td-read">
     {notes.map((n) => { const at = numbered ? used.indexOf(n) + 1 : 0; return (
@@ -52,9 +57,14 @@ export function TaskReading({ rid, task }: { rid: string; task: string }) {
   const folded = [used.length && t(`보고에 쓴 노트 ${used.length}`, `Notes used in reports ${used.length}`), rest.length && t(`그 밖의 노트 ${rest.length}`, `Other notes ${rest.length}`)].filter(Boolean).join(' · ')
   return (
     <section className="td-sec" data-ui="읽을 글">
-      <SecHead ui="절 머리"><h2>{t('읽을 글', 'Reading')}</h2><span className="count">{rows.length}</span>
+      <SecHead ui="절 머리"><h2>{t('보고 노트와 작업물', 'Reports and outputs')}</h2><span className="count">{reports.length + outputs.length}</span>
         {free.length > 1 && <TextButton muted type="button" className="td-end" data-ui="여럿 골라 정본으로 옮기기" data-tip={t('여러 노트를 골라 한 번에 옮깁니다', 'Pick several notes and move them at once')} onClick={() => setCanon({ notes: rows, many: true })}>{t('골라서 정본으로 옮기기…', 'Pick notes for the canon…')}</TextButton>}</SecHead>
-      {reports.length ? list(reports) : list(rest)}
+      {reports.length + outputs.length > 0 ? <CardGrid min="var(--doc-card-min)" className="tg-reports">
+        {reports.map((n) => <DocCard key={n.file} ui="보고 카드" item={n.title} title={n.title} titleTip={n.title} onOpen={() => go({ page: 'part', rid, file: n.file })}
+          preview={{ key: `note:${rid}:${n.file}:${n.mtime}`, load: () => readTextHead(researchApi(rid).repoFileRawUrl(n.file)), format: n.format }}
+          meta={<><span>{t('보고', 'Report')}</span><span className="kcard-when">{n.review === 'ok' && <ReviewIcon review="ok" />} {cardDay(new Date(n.mtime).toLocaleDateString('sv'))}</span></>} />)}
+        {outputs.map((o) => <OutputCard key={o.id} rid={rid} o={o} on={false} who={false} onPress={() => go({ page: 'outputs', rid })} />)}
+      </CardGrid> : list(rest)}
       {reports.length > 0 && !!folded && <details className="td-plan" data-ui="보고에 쓴 노트"><summary className="muted">{folded}</summary>{list([...used, ...rest], used.length > 0)}</details>}
       {canon && <CanonDialog rid={rid} notes={canon.notes} many={canon.many} onClose={() => setCanon(null)} />}
     </section>

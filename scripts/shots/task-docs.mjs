@@ -130,6 +130,21 @@ export async function seedTaskDocs(base, rid, repo) {
 `)
   await taskNote('연결되지 않은 그래프는 어떻게 셀까', undefined, '성분마다 따로 칠한다.\n')
 
+  // 시안: 작업마다 보고 노트를 더 넣고 작업물을 잇는다
+  const noteFor = async (task, name, kind, text) => {
+    const { path: file } = await call('POST', `${R}/notes`, { kind: 'note', name })
+    fs.writeFileSync(path.join(repo, file), text)
+    const y = path.join(repo, path.dirname(file), 'note.yaml')
+    fs.appendFileSync(y, `task: ${task}\n`)
+    if (kind) { const row = (await call('GET', `${R}/notes`)).notes.find((n) => n.file === file); await call('PATCH', `${R}/notes/head`, { file, patch: { kind }, baseHash: row.hash }) }
+    commit(name)
+  }
+  globalThis.__noteFor = noteFor
+  await noteFor(judgeId, '사슬을 바꾸지 않으면 11개에서 막힌다', 'summary', '## 왜 했나\n\n차수가 작은 꼭짓점부터 칠하기만 해도 되는지 먼저 보았다.\n\n## 결과\n\n꼭짓점 11개에서 세 번 실패했다. 그래서 사슬을 바꾸는 방법을 쓴다.\n')
+  await noteFor(judgeId, '그래프를 빠짐없이 만들었는지 확인', 'summary', '## 왜 했나\n\n그래프를 하나라도 빠뜨리면 뒤의 확인이 모두 틀린다.\n\n## 결과\n\n꼭짓점 9개까지의 수가 알려진 표와 같다.\n')
+  await more(judgeId, { outputs: ['workbench/outputs/2026-12-01-color-swaps/', 'workbench/outputs/2026-11-28-planar-graphs/'] }).catch((e) => console.log(String(e)))
+  await confirm(judgeId)
+
   // ② 재확인 필요: 승인한 뒤 근거로 든 실행이 정정됨. 옆 주장은 비교 못 함이 없는 승인
   const recheck = (await report({ title: 'Kempe 사슬의 평균 길이', slug: 'kempe-length', plan: plan('사슬의 평균 길이가 꼭짓점 수에 어떻게 달라지는지 본다.', '꼭짓점 수 넷에서 값을 낸다'), summary: '평균 길이는 꼭짓점 수보다 천천히 늘었습니다.' }, 'codex')).taskId
   await run(recheck, { cmd: 'python scripts/kempe_length.py --n 8', result: '평균 3.1' }, 'codex')
@@ -171,6 +186,14 @@ export async function seedTaskDocs(base, rid, repo) {
   // ⑧ 가벼운 시작 (명세 156 PR 6): 완료 조건을 비웠고 한 번 보고했다. 승인을 기다리지 않는다
   const light = (await call('POST', `${R}/tasks`, { title: '색칠 순서를 바꿔 보기', task: '처음 색칠의 순서를 바꾸면 사슬을 덜 바꾸는지 본다.' })).task.id
   await more(light, { summary: '이웃이 많은 꼭짓점부터 칠하면 사슬을 바꾸는 횟수가 절반으로 줄었습니다. 꼭짓점 9개까지만 보았습니다.' })
+  await noteFor(light, '이웃이 많은 꼭짓점부터 칠해 보기', 'summary', '## 왜 했나\n\n사슬을 덜 바꾸는 순서가 있는지 보았다.\n\n## 결과\n\n바꾸는 횟수가 절반으로 줄었다.\n')
+  await noteFor(recheck, '사슬 길이는 천천히 늘어난다', 'summary', '## 왜 했나\n\n사슬이 길면 바꾸는 데 오래 걸린다.\n\n## 결과\n\n평균 길이는 꼭짓점 수보다 천천히 늘었다.\n')
+  await noteFor(recheck, '여덟 개에서 센 값을 고침', 'summary', '## 왜 했나\n\n모든 쌍을 세지 않은 것을 찾았다.\n\n## 결과\n\n3.1이 아니라 3.4다.\n')
+  await noteFor(recheck, '사슬을 세는 법', undefined, '두 색을 고르고 이어진 꼭짓점을 센다.\n')
+  await noteFor(planId, '정리문을 Lean으로 적기', 'summary', '## 왜 했나\n\n증명보다 문장이 먼저 맞아야 한다.\n\n## 결과\n\n정리문을 적고 증명을 반쯤 채웠다.\n')
+  await noteFor(held, '삼각분할에서 평균 차수가 가장 크다', 'summary', '## 왜 했나\n\n가장 큰 값이 어디에서 나오는지 보았다.\n\n## 결과\n\n삼각분할에서 같다.\n')
+  await noteFor(replaced, '목록 크기 3으로는 모자란다', 'summary', '## 왜 했나\n\n하한을 문헌에서 먼저 찾았다.\n\n## 결과\n\n크기 3인 예가 있다.\n')
+  await noteFor(replaced, '목록 크기 4의 반례', 'summary', '## 왜 했나\n\n4면 충분한지 다시 보았다.\n\n## 결과\n\n4로도 모자란 예가 있다.\n')
   commit('가볍게 시작한 작업')
   return { note, chat, judge: judgeId, recheck, end, closed, plan: planId, start, replaced, held, light }
 }
