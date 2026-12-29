@@ -21,6 +21,10 @@ export function outputsApi(rid: string) {
     fileUrl: (id: string, v?: number, at?: string) => `${base}/${enc(id)}/file${v || at ? `?${[v && `v=${v}`, at && `t=${enc(at)}`].filter(Boolean).join('&')}` : ''}`,
     /** 웹 쪽을 가둔 틀로 볼 때의 주소 (서버 outputFrame.ts: 스크립트는 돌고 바깥 연결은 막힌다). iframe에도 sandbox="allow-scripts"를 함께 쓴다 */
     frameUrl: (id: string, at: string, v?: number) => `${base}/${enc(id)}/file?view=frame${v ? `&v=${v}` : ''}&t=${enc(at)}`,
+    /** 슬라이드를 장마다 한 쪽으로 펼쳐 인쇄 창을 여는 쪽 (서버 slidePrint.ts, 명세 169) */
+    printUrl: (id: string, at: string, v?: number) => `${base}/${enc(id)}/file?view=print${v ? `&v=${v}` : ''}&t=${enc(at)}`,
+    /** 같은 쪽을 이 컴퓨터의 기본 브라우저로 (맥 앱 창) */
+    print: (id: string, v?: number) => req(`${base}/${enc(id)}/open`, send('POST', { ...(v && { v }), print: true })).then((r) => json<OutputOk>(r)),
     /** HTML 슬라이드의 글을 고치는 가둔 틀 (서버 slideFrame.ts) */
     slideFrameUrl: '/api/outputs/slide-frame',
     /** 이전 · 이후 슬라이드의 줄을 그리는 가둔 틀 */

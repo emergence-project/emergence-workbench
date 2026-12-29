@@ -57,11 +57,103 @@ const oneLine = (page) => tab(page).locator('[data-ui="알약 막대"]').first()
   return shown.length > 0 && shown.every((b) => Math.abs((b.top + b.bottom) / 2 - (shown[0].top + shown[0].bottom) / 2) < 4 && b.left >= -1 && b.right <= innerWidth + 1)
 })
 /** 예제에 없는 형식을 임시 폴더에서 건넨다 */
-async function hand(name, body) {
+async function hand(name, body, kind = 'figure') {
   const dir = await fs.mkdtemp(path.join(await fs.realpath(os.tmpdir()), 'rw-output-edits-')), file = path.join(dir, name)
   await fs.writeFile(file, body)
-  try { return (await (await ok(await api.post(at, { data: { path: file, name, description: 'Sample for the bar', kind: 'figure' } }), `Handing over ${name}`)).json()).output.id } finally { await fs.rm(dir, { recursive: true, force: true }) }
+  try { return (await (await ok(await api.post(at, { data: { path: file, name, description: 'Sample for the bar', kind } }), `Handing over ${name}`)).json()).output.id } finally { await fs.rm(dir, { recursive: true, force: true }) }
 }
+// 명세 169: 슬라이드는 장마다 한 쪽으로 인쇄하고, tex 슬라이드의 「수정」은 묻고 나서 부탁한다
+await caseOf('slides-export-and-remake', async (page) => {
+  const deck = (texts, meta) => `<!doctype html><html><head>${meta ? '<meta name="hz:slide-selector" content=".slide">' : ''}<style>body{margin:0;height:100vh;overflow:hidden}.slide{display:none;position:absolute;left:50%;top:50%;width:960px;height:540px;transform:translate(-50%,-50%) scale(.8)}.slide.on{display:flex}</style></head><body><nav>menu</nav><main>${texts.map((x, i) => `<section class="slide${i ? '' : ' on'}"><p${meta ? ` data-text-path="${i}"` : ''}>${x}</p></section>`).join('')}</main></body></html>`
+  const id = await hand('deck-print.html', deck(['one', 'two', 'three'], true))
+  await put(id, deck(['one', 'two changed', 'three'], true))
+  const doc = await (await ok(await api.get(`${at}/${id}/file?view=print`), 'Print page')).text()
+  const inner = (/srcdoc="([^"]*)"/.exec(doc)?.[1] ?? '').replaceAll('&quot;', '"').replaceAll('&amp;', '&')
+  const paper = await page.context().newPage()
+  await paper.addInitScript(() => { window.print = () => { document.documentElement.dataset.printed = '1' } })
+  await paper.route('**/print-page', (r) => r.fulfill({ contentType: 'text/html', body: inner }))
+  await paper.goto(new URL('/print-page', base).href)
+  await paper.locator('html[data-printed]').waitFor({ state: 'attached' })
+  const pdf = await paper.pdf({ preferCSSPageSize: true, path: `${out}/deck.pdf` })
+  assert.equal(pdf.toString('latin1').match(/\/Type\s*\/Page\b(?!s)/g)?.length, 3, 'Each slide must be one page')
+  assert.equal((await paper.locator('body').innerText()).replace(/\s+/g, ' ').trim(), 'one two changed three', 'Only the slides are printed, with the saved words')
+  await paper.close()
+
+  // 앱의 ⋯에서 누르면 보이지 않는 틀이 인쇄 창을 연다
+  await page.addInitScript(() => { window.print = () => { document.documentElement.dataset.printed = '1' } })
+  await openTab(page, id)
+  await tab(page).locator('[data-ui="막대 메뉴"]').first().click()
+  await page.screenshot({ path: `${out}/slides-export-menu.png` })
+  await page.locator('[data-ui="PDF로 내보내기"]').click()
+  await eventually(async () => (await Promise.all(page.frames().map((f) => f.evaluate(() => document.documentElement.dataset.printed).catch(() => undefined)))).includes('1'), 'The print window did not open')
+
+  const asked = []
+  await page.route('**/api/agent-chats**', async (r) => { if (r.request().method() === 'POST') { asked.push(r.request().postDataJSON()); await r.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"stopped by the test"}' }) } else await r.continue() })
+  const beamer = await hand('talk.tex', '\\documentclass{beamer}\n\\begin{document}\n\\end{document}\n', 'other')
+  await openTab(page, beamer)
+  await tab(page).locator('[data-ui="작업물 편집"]').click()
+  const dialog = page.locator('[data-ui="고칠 수 있는 판 부탁 창"]')
+  await dialog.waitFor()
+  await page.screenshot({ path: `${out}/remake-dialog.png` })
+  await dialog.getByRole('button', { name: '취소' }).click()
+  await dialog.waitFor({ state: 'detached' })
+  assert.equal(asked.length, 0, 'Cancelling must not ask the agent')
+  await tab(page).locator('[data-ui="작업물 편집"]').click()
+  await dialog.locator('[data-ui="고칠 수 있는 판 보내기"]').click()
+  await eventually(() => asked.length === 1, 'The request did not go out')
+  assert.match(asked[0].text, /talk\.tex[\s\S]*class="slide"/)
+  await dialog.locator('[data-ui="원본 글 수정"]').click()
+  await tab(page).locator('.cm-editor').waitFor()
+})
+// 명세 169: 에이전트가 주소를 붙이지 않은 쪽도 앱이 글과 상자를 찾아 고친다. 시안은 댓글이 기본이고 ⋯의 「직접 수정」으로만 고친다
+await caseOf('plain-page-edit', async (page) => {
+  const css = 'body{margin:0;font-family:system-ui,sans-serif;background:#f6f7f9;color:#1f2937}main{max-width:760px;margin:48px auto}h1{font-size:28px}.row{display:flex;gap:16px}.card{flex:1;background:#fff;border:1px solid #d9dde3;border-radius:12px;padding:20px}button{padding:8px 16px;border-radius:8px;border:0;background:#25364f;color:#fff}'
+  const mock = `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body><main><h1>설정 화면</h1><p>연구에서 쓰는 <b>기본값</b>을 고릅니다.</p><div class="row"><div class="card"><h2>보고서</h2><p>형식: 자동</p><button>바꾸기</button></div><div class="card"><h2>표</h2><p>형식: 자동</p><button>바꾸기</button></div></div></main></body></html>`
+  const id = await hand('설정 시안.html', mock, 'mockup')
+  await openTab(page, id)
+  assert.equal(await tab(page).locator('[data-ui="작업물 편집"]').count(), 0, 'A mockup has no Edit in the bar')
+  await tab(page).locator('[data-ui="막대 메뉴"]').first().click()
+  await page.screenshot({ path: `${out}/mockup-menu.png` })
+  await page.locator('[data-ui="시안 직접 수정"]').click()
+  const inner = tab(page).frameLocator('iframe[src*="slide-frame"]').frameLocator('iframe')
+  const bold = tab(page).locator('[data-ui="슬라이드 글 굵게"]'), undo = tab(page).locator('[data-ui="슬라이드 되돌리기"]')
+  await inner.locator('h2[data-rw-n]').first().waitFor()
+  assert.deepEqual([await bold.isVisible(), await undo.isVisible()], [false, false], 'Nothing is picked, so the bar has no text tools')
+  const seat = await tab(page).locator('[data-ui="작업물 저장"]').boundingBox()
+  // 틀은 줄여 그려져(transform) Playwright의 click이 자리를 잘못 잡는다: 틀 안의 자리를 화면의 자리로 옮겨 누른다
+  const place = async (x) => {
+    const at = await x.evaluate((e) => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, all: innerWidth } })
+    const f = await tab(page).locator('iframe[src*="slide-frame"]').boundingBox(), k = f.width / at.all
+    return { x: f.x + at.x * k, y: f.y + at.y * k, width: at.w * k, height: at.h * k }
+  }
+  const press = async (x) => { const b = await place(x); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); return b }
+  await press(inner.locator('h2[data-rw-n]', { hasText: '보고서' }))
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('문서')
+  await bold.waitFor()
+  await undo.waitFor()
+  assert.equal((await tab(page).locator('[data-ui="작업물 저장"]').boundingBox()).x, seat.x, 'Save stays in place when the text tools appear')
+  // 글의 테두리를 끌어 옮긴다
+  const button = inner.locator('button[data-rw-n]').nth(1)
+  const b = await press(button)
+  await page.mouse.move(b.x + b.width / 2, b.y - 3); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + 60, b.y + 27, { steps: 8 }); await page.mouse.up()
+  await page.screenshot({ path: `${out}/mockup-edit.png` })
+  await save(page, id, 1)
+  const now = await text(id)
+  assert(now.includes('<h2>문서</h2>') && !now.includes('data-text-path') && !now.includes('data-rw-'), `Only the words change: ${now}`)
+  assert.match(now, /<button style="translate: \d+px \d+px">바꾸기<\/button><\/div><\/div><\/main>/, 'The box moved')
+  assert.equal(now.replace('<h2>문서</h2>', '<h2>보고서</h2>').replace(/ style="translate: [^"]*"/, ''), mock, 'Nothing else changed')
+
+  const deck = await hand('plain-slides.html', `<!doctype html><html><head><style>body{margin:0}.slide{position:relative;width:960px;height:540px}</style></head><body><section class="slide"><h1>one</h1></section><section class="slide"><h1>two</h1></section></body></html>`, 'mockup')
+  await openTab(page, deck)
+  await tab(page).locator('[data-ui="작업물 편집"]').click()
+  await press(inner.locator('h1[data-rw-n]', { hasText: 'one' }))
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('first')
+  await tab(page).locator('[data-ui="슬라이드 줄"]').waitFor()
+  await save(page, deck, 1)
+  assert((await text(deck)).includes('<section class="slide"><h1>first</h1></section><section class="slide"><h1>two</h1></section>'), 'The slide text changed')
+})
 await caseOf('output-bar-one-line', async (page) => {
   const pdf = await fs.readFile(new URL('../../fixtures/sandbox-papers/pdf/doeStructurePlanar2004.pdf', import.meta.url))
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')

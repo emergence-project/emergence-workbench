@@ -9,9 +9,10 @@ import { ConfirmAnswerBody, ConfirmAskBody, ConfirmAsked } from '@rw/core/contra
 import { CentralMoveBody, CentralMoved } from '@rw/core/contract/nextAccounts'
 import { InfoAnswerBody, InfoAskBody, InfoAsked } from '@rw/core/contract/projectInfoCard'
 import { TopicAskBody, TopicAsked } from '@rw/core/contract/topicCard'
+import { ProposeAnswerBody, ProposeAskBody, ProposeAsked } from '@rw/core/contract/proposeCard'
 import { AccountAnswerBody, AccountAskBody, AccountAsked } from '@rw/core/contract/accountCard'
 import { EnvAnswerBody, EnvAskBody, EnvAsked } from '@rw/core/contract/envAsk'
-import type { FeedbackCardChats } from '../agentFeedbackCardChats.js'
+import type { ProposeCardChats } from '../agentProposeCard.js'
 import { FileWorksReply } from '@rw/core/contract/devStatus'
 import { OpenForBody, SendForBody } from '../centralHelp.js'
 import { openFiles } from '../centralOpen.js'
@@ -42,7 +43,7 @@ async function nearWorks(app: FastifyInstance, ctx: Pick<RouteContext, 'opts'>, 
   try { return await Promise.race([read, new Promise<typeof lost>((r) => { timer = setTimeout(() => r(lost), NEAR_MS) })]) } finally { clearTimeout(timer) }
 }
 
-export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'> & Partial<Pick<RouteContext, 'registry' | 'opts'>>, device?: AccountsRelay['device']): void {
+export function registerAgentCentral(app: FastifyInstance, chats: ProposeCardChats, ctx: Pick<RouteContext, 'feedbackWritten' | 'feedbackSaved' | 'feedbackVersion'> & Partial<Pick<RouteContext, 'registry' | 'opts'>>, device?: AccountsRelay['device']): void {
   /** 중앙 대화 id와 하위 대화 (화면 · chat_list) */
   app.get('/api/agent-central', replies(C.CentralState), async (): Promise<C.CentralState> => chats.centralState())
 
@@ -145,6 +146,14 @@ export function registerAgentCentral(app: FastifyInstance, chats: FeedbackCardCh
   app.post<{ Params: { id: string } }>('/api/agent-chats/:id/account-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
     screenOnly(req, { ...(device && { device }) })
     return { chat: chats.accountAnswer(req.params.id, parseBody(AccountAnswerBody, req.body)) }
+  })
+
+  /** 검토나 토론을 제안하는 카드 (명세 168, agentProposeCard.ts): review_propose는 카드만 연다. 부르는 것은 사용자다 */
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/review-ask', replies(ProposeAsked), async (req): Promise<ProposeAsked> => chats.proposeAsk(req.params.id, parseBody(ProposeAskBody, req.body)))
+  app.post('/api/agent-central/review-ask', replies(ProposeAsked), async (req): Promise<ProposeAsked> => chats.proposeAskCentral(parseBody(ProposeAskBody, req.body)))
+  app.post<{ Params: { id: string } }>('/api/agent-chats/:id/review-card', replies(C.ChatOne), async (req): Promise<C.ChatOne> => {
+    screenOnly(req, { ...(device && { device }) })
+    return { chat: chats.proposeAnswer(req.params.id, parseBody(ProposeAnswerBody, req.body)) }
   })
 
   /** 확인 예약 (MCP wake_later, agentAlarm.ts): 그 시각에 앱이 이 대화를 깨운다. 지우기는 백그라운드 줄의 × (jobs/:job/stop) */

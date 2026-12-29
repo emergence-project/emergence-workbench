@@ -11,7 +11,7 @@ import { useProjectContext } from '../agentPrompts.js'
 import { freshFetch } from '../freshFetch.js'
 import fs from 'node:fs'
 import { handedAt, MCP_NAME, type AgentRunner, type OneShot } from '../agentChats.js'
-import { DebateChats } from '../agentDebate.js'
+import { ProposeCardChats } from '../agentProposeCard.js'
 import { ChatUploads, CROP } from '../chatUploads.js'
 import { registerAgentRoom } from './agentRoom.js'
 import { cloudOk, registerAgentCloud } from './agentCloud.js'
@@ -117,7 +117,7 @@ const LEDGER_PATH = 'agent/central-decisions.json'
 /** 끝낸 말 목록 (11/30, agentCentralReview.ts endedFile): 장부 파일 모양을 옛 버전 그대로 두려고 따로 둔다. 있을 때만 함께 올린다 */
 const LEDGER_ENDED_PATH = 'agent/central-decisions-ended.json'
 
-export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runner?: AgentRunner, appWork?: AppWork, others?: Record<string, AppWork>): DebateChats {
+export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runner?: AgentRunner, appWork?: AppWork, others?: Record<string, AppWork>): ProposeCardChats {
   const { registry, broadcast, repoPath } = ctx
   const personal = ctx.opts.personalDir
   const kept = (rel: string, local: string, message: string, also: string[] = []) => personal
@@ -202,7 +202,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const customRunners = new Map<string, AgentRunner>()
   const working = new Set<string>()
   const uploads = new ChatUploads(path.join(registry.configDir, 'agent-uploads'))
-  const chats: DebateChats = new DebateChats({
+  const chats: ProposeCardChats = new ProposeCardChats({
     dir: path.join(registry.configDir, 'agent-chats'), uploads,
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(Object.assign(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir), { usage: codexUsageOf(registry.configDir) })), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),

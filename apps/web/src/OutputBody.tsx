@@ -68,7 +68,7 @@ export function OutputBody({ rid, o, v, zoom = 1, pick = NO_PICK, look, ask, mor
   if (size > READ_MAX) return <NoPreview rid={rid} o={o} why={t(`파일이 커서(${bytes(size)}) 앱에서 미리 보지 않습니다.`, `The file is too large (${bytes(size)}) to preview in the app.`)} />
   if (view === 'html') {
     const url = outputsApi(rid).frameUrl(o.id, stampOf(o), v)
-    return o.slides ? <SlidePage key={`${look?.round} ${url}`} rid={rid} o={o} v={v} stamp={stampOf(o)} url={url} zoom={zoom} /> : <WebPage key={look?.round} src={url} title={o.name} zoom={zoom} />
+    return o.slides || o.page === 'slides' ? <SlidePage key={`${look?.round} ${url}`} rid={rid} o={o} v={v} stamp={stampOf(o)} url={url} zoom={zoom} /> : <WebPage key={look?.round} src={url} title={o.name} zoom={zoom} />
   }
   if (view === 'tikz') return <TikzBody rid={rid} o={o} v={v} zoom={zoom} pick={pick} />
   return <TextBody rid={rid} o={o} v={v} view={view} zoom={zoom} pick={pick} look={look} />
