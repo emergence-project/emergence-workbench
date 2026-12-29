@@ -56,6 +56,18 @@ export const LibraryInfo = z.object({
   usedBy: z.record(z.string(), z.array(LibraryUse)),
   study: z.string().nullable(),
 }).strict()
+/** 이 컴퓨터에 연결된 클라우드 하나 (명세 172). id = 그 클라우드 폴더의 경로. account = 같은 서비스의 계정을 가르는 말 */
+export const CloudPlace = z.object({ id: z.string(), name: z.string(), account: z.string().optional() }).strict()
+/**
+ * GET · PUT /library/places: 설정 › 라이브러리의 「보관하는 곳」 (명세 172).
+ * text.at: here = 이 컴퓨터만, folder = 동기화 폴더가 맞춤(명세 91). canGithub = GitHub로 올릴 수 있다(저장소가 이어졌거나, 설치판에서 로그인함). signedIn = 앱에 GitHub로 로그인함.
+ * files.at: 클라우드의 id · here(이 컴퓨터) · gone(적힌 폴더가 지금 없음: 클라우드 연결이 끊긴 때). folder = 새 PDF를 두는 폴더. onGithub = 이 컴퓨터에 둔 PDF도 계정 동기화가 GitHub에 올린다
+ */
+export const LibraryPlaces = z.object({
+  text: z.object({ at: z.enum(['github', 'here', 'folder']), account: z.string().nullable(), canGithub: z.boolean(), signedIn: z.boolean() }).strict(),
+  files: z.object({ at: z.string(), folder: z.string().nullable(), clouds: z.array(CloudPlace), onGithub: z.boolean() }).strict(),
+}).strict()
+export const SetLibraryPlacesBody = z.object({ text: z.enum(['github', 'here']).optional(), files: z.string().optional() }).strict()
 /** GET /library/repo: 라이브러리 폴더의 Git 상태 (폴더가 없으면 null). gitMissing: 이 컴퓨터에서 git을 쓸 수 없어 git을 부르지 않았다 (12/1). diverged: 이 컴퓨터와 GitHub 양쪽에 새 커밋이 있어 저절로 받기가 멈췄다. notPushed: 받을 것은 없지만 「합치기」가 합친 것을 아직 GitHub에 올리지 못했다. 둘은 함께 오지 않고, 동기화 폴더가 맞추는 라이브러리에는 없다 (12/26). POST /library/repo/merge의 답도 같다 */
 export const LibraryRepo = z.object({ repo: RepoInfo.nullable(), gitMissing: z.boolean().optional(), diverged: z.boolean().optional(), notPushed: z.boolean().optional(), unpushed: z.boolean().optional() }).strict()
 /**
@@ -118,6 +130,9 @@ export type LibraryKind = (typeof LIBRARY_KINDS)[number]
 export type LibraryNote = z.infer<typeof LibraryNote>
 export type LibraryPreamble = z.infer<typeof LibraryPreamble>
 export type LibraryInfo = z.infer<typeof LibraryInfo>
+export type CloudPlace = z.infer<typeof CloudPlace>
+export type LibraryPlaces = z.infer<typeof LibraryPlaces>
+export type SetLibraryPlacesBody = z.infer<typeof SetLibraryPlacesBody>
 export type LibraryRepo = z.infer<typeof LibraryRepo>
 export type LibraryGitPlan = z.infer<typeof LibraryGitPlan>
 export type LibraryGitStarted = z.infer<typeof LibraryGitStarted>

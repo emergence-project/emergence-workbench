@@ -7,20 +7,22 @@ definition: layout/settings
 component: 설정
 title: { ko: 라이브러리 설정, en: Library settings }
 goal:
-  ko: 사용자는 라이브러리 폴더 · 지식 · 논문 · 그림의 자리와 상태를 한 쪽에서 보고, git 저장소가 아닌 라이브러리를 무엇이 담기는지 보고 나서 로컬 git 저장소로 시작한다.
-  en: The user sees where the library folder, knowledge, papers and figures live and how they stand on one page, and starts a library that is not a git repository as a local one after seeing what it will hold.
+  ko: 사용자는 라이브러리의 글과 큰 파일을 둘 곳을 목록에서 고르고, 자리와 상태를 한 쪽에서 보고, git 저장소가 아닌 라이브러리를 무엇이 담기는지 보고 나서 로컬 git 저장소로 시작한다.
+  en: The user picks from lists where the library's text and large files are kept, sees how they stand on one page, and starts a library that is not a git repository as a local one after seeing what it will hold.
 summary:
-  ko: 라이브러리 폴더(경로 · Git), 지식(개념노트 수 · Obsidian Study), 논문(PDF 폴더 추가 · 제거), 그림(보관한 그림 수)과 운영 문서(라이브러리 맨 위의 규칙과 약속), 모두 다섯 절입니다. git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 커밋할 것과 빼는 것을 미리 보고, 「시작」을 눌러야 로컬 저장소를 만들어 첫 커밋을 합니다.
-  en: Five sections: Library folder (path, Git), Knowledge (concept note count, Obsidian Study), Operating documents (rules and agreements at the top of the library), Papers (add or remove PDF folders) and Figures (stored figure count). For a library that is not a git repository, Start Git repository previews what will be committed and left out, and only Start makes a local repository with a first commit.
-code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryPathRow.tsx, apps/web/src/LibraryGitRow.tsx, apps/web/src/LibraryPushBar.tsx, apps/web/src/librarySync.ts, apps/web/src/PdfFolderSettings.tsx, apps/web/src/LibraryLink.tsx, apps/web/src/LibraryDocs.tsx, apps/server/src/libraryDocs.ts, apps/server/src/libraryGitPlan.ts, apps/server/src/libraryGitStart.ts, apps/server/src/routes/library.ts]
+  ko: 보관하는 곳(글은 GitHub나 이 컴퓨터, 큰 파일은 이 컴퓨터에 연결된 클라우드나 이 컴퓨터), 글(폴더 · Git · 개념노트와 그림의 수 · Obsidian Study), 운영 문서(라이브러리 맨 위의 규칙과 약속), 모두 세 절입니다. git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 커밋할 것과 빼는 것을 미리 보고, 「시작」을 눌러야 로컬 저장소를 만들어 첫 커밋을 합니다.
+  en: Three sections: Where it is kept (text on GitHub or this computer, large files in a cloud connected to this computer or on this computer), Text (folder, Git, concept note and figure counts, Obsidian Study) and Operating documents (rules and agreements at the top of the library). For a library that is not a git repository, Start Git repository previews what will be committed and left out, and only Start makes a local repository with a first commit.
+code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryPlaces.tsx, apps/server/src/routes/libraryPlaces.ts, apps/server/src/cloudPlaces.ts, apps/web/src/LibraryPathRow.tsx, apps/web/src/LibraryGitRow.tsx, apps/web/src/LibraryPushBar.tsx, apps/web/src/librarySync.ts, apps/web/src/PdfFolderSettings.tsx, apps/web/src/LibraryLink.tsx, apps/web/src/LibraryDocs.tsx, apps/server/src/libraryDocs.ts, apps/server/src/libraryGitPlan.ts, apps/server/src/libraryGitStart.ts, apps/server/src/routes/library.ts]
 ---
 <!-- ko -->
-- 설정 › 라이브러리는 다섯 절이고, 절마다 설명 한 줄과 줄 카드 하나입니다(11/29).
-  - **라이브러리 폴더**: 경로 · Git 줄. 경로는 이 줄에서 정합니다(명세 161, 그 전에는 계정). 다른 컴퓨터가 쓰는 라이브러리를 이 컴퓨터에 받아 두었으면 「연결」 한 번, 없으면 「만들기」, 아니면 연필로 경로를 적습니다. 경로는 앱 설정 파일 `config.yaml`의 `library:`에 적힙니다. 경로에 공백이나 특수문자가 있어도 됩니다(iCloud Drive의 볼트 등). 그런 경로에서는 [노트 PDF](#/about/settings/latex)만 만들지 못합니다.
-  - **지식**: 개념노트 수 · Obsidian Study 원본 줄.
+- 설정 › 라이브러리는 세 절입니다(명세 172).
+  - **보관하는 곳**: 글과 큰 파일(논문 PDF)을 둘 곳을 각각 목록에서 고릅니다.
+    - 글은 GitHub나 「이 컴퓨터만」입니다. 「이 컴퓨터만」이면 앱은 라이브러리를 올리지도 받지도 않습니다. GitHub에 있는 글과 이 컴퓨터의 파일은 그대로 있습니다. GitHub로 되돌리면 그사이의 고침은 Git 줄의 「올리기」나 「합치기」로 올립니다. GitHub로 로그인하지 않았으면 「GitHub 연결…」이 계정을 엽니다.
+    - 큰 파일의 목록에는 이 컴퓨터에 연결된 클라우드와 「이 컴퓨터」만 나옵니다. 같은 클라우드의 계정이 여럿이면 계정마다 한 줄입니다. 클라우드를 고르면 앱이 그 안에 `Emergence Workbench/papers` 폴더를 만들고 새 PDF를 거기에 둡니다. 있던 폴더와 PDF는 옮기지 않고 계속 찾습니다.
+    - 목록 맨 아래의 「＋ 클라우드 추가」는 클라우드마다 앱을 받거나 계정을 더하는 공식 쪽과 「다른 폴더」 고르기를 보입니다. 앱으로 돌아오면 새로 연결한 클라우드가 목록에 나옵니다. 「설정」은 PDF를 두는 폴더와 함께 찾는 폴더를 고치는 창을 엽니다. 다른 컴퓨터에 적어 둔 폴더 가운데 이 컴퓨터에도 있는 것은 거기서 「추가」 한 번으로 더합니다(11/20).
+    - 고른 폴더를 지금 열 수 없으면 「연결 끊김」으로 알리고, 고른 값은 그대로 둡니다.
+  - **글**: 폴더 · Git · 개념노트 수 · 그림 수 · Obsidian Study 원본 줄. 폴더의 경로는 이 줄에서 정합니다(명세 161, 그 전에는 계정). 다른 컴퓨터가 쓰는 라이브러리를 이 컴퓨터에 받아 두었으면 「연결」 한 번, 없으면 「만들기」, 아니면 연필로 경로를 적습니다. 경로는 앱 설정 파일 `config.yaml`의 `library:`에 적힙니다. 경로에 공백이나 특수문자가 있어도 됩니다(iCloud Drive의 볼트 등). 그런 경로에서는 [노트 PDF](#/about/settings/latex)만 만들지 못합니다.
   - **운영 문서**: 라이브러리 맨 위의 규칙과 약속(`README.md` · `AGENTS.md` · `CLAUDE.md` · `INTERFACES.md`). 「열기」는 글을 고치는 창을 엽니다. 읽은 뒤 다른 곳에서 바뀌었으면 저장하지 않습니다. 맨 위의 다른 글도 「＋ 추가」로 운영 문서로 정합니다. 그러면 지식 목록에서 빠지고, ✕로 다시 개념노트가 됩니다. 정한 이름은 라이브러리의 `.workbench/docs.yaml`에 있습니다. 같은 문서를 [앱 문서](#/about/settings/app-docs)에서도 읽습니다(12/28).
-  - **논문**: PDF 폴더 추가 · 제거, iCloud · Google Drive · 이 컴퓨터 표시. 하나도 적지 않으면 라이브러리 안의 pdfs 폴더를 「기본」으로 씁니다. 다른 컴퓨터에 적어 둔 폴더 가운데 이 컴퓨터에도 있는 것은 「다른 컴퓨터에서 쓰는 폴더」에서 ＋ 추가 한 번으로 더합니다(11/20).
-  - **그림**: Git에 보관한 그림 수 · iCloud · Google Drive 줄. 사진 · 스캔 폴더 연결은 나중에 지원해 「연결하기」가 흐립니다(자리만).
 - 라이브러리 폴더가 git 저장소가 아니면 Git 줄에 「에이전트가 있던 문단을 고치면 제안으로 옵니다」를 함께 적습니다(12/1).
 - 이 컴퓨터와 GitHub 양쪽에 새 커밋이 있으면 라이브러리의 자동 받기가 멈춥니다. 그때 Git 줄에 멈췄다는 안내와 **합치기**가 보이고, 알림 종에도 한 줄이 뜹니다(12/26).
   - 합치기는 양쪽 커밋을 합쳐 GitHub에 올립니다. 같은 파일을 다르게 고쳤으면 아무것도 바꾸지 않고 그 파일을 알립니다. 조건은 프로젝트의 「합치기」와 같습니다([저장소와 동기화](#/about/project/sync)).
@@ -67,6 +69,10 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryPathRow.tsx, apps/w
   - 다시 볼 때: 앱에 든 글도 내 글로 바꾸게 할 때(명세 157).
   - 출처: 12/28 사용자 「라이브러리 지침들 다 에이전트 지침 하위 아니야?」 · 「옮겨」 · 「앱개발 대화말고, 나머지는 다 바꿀 수 있어야하지 않아?」(시안 library-guides · library-not-admin)
 - **PDF 폴더를 하나도 적지 않으면 라이브러리 안의 pdfs 폴더를 기본으로 쓰고, 다른 컴퓨터에 적어 둔 폴더는 ＋ 추가 한 번으로 더한다.** (2026-11-20)
+- **글과 큰 파일을 둘 곳을 각각 고른다. 목록에는 이 컴퓨터에 연결된 클라우드만 보이고, 맨 아래에 「클라우드 추가」와 「설정」을 나란히 둔다.** (2026-12-29)
+  - 까닭: 사람마다 쓰는 클라우드가 다르다. 앞서(11/29)의 다섯 절은 세 절이 되었고, 눌리지 않던 「연결하기」 두 줄은 뺐다.
+  - 다시 볼 때: 글까지 클라우드에 둘 수 있게 될 때(명세 91).
+  - 출처: 12/29 사용자 「클라우드를 선택하는 것은 사용자가 뭘 등록해놨냐에 따라 다른 거지 저렇게 고정하면 좀 이상한데??」 · 「클라우드 추가하는 버튼과 설정버튼을 하단에 같이 두는 것은 어때?」
 - **라이브러리 관리의 절마다 설명 한 줄과 줄 카드 하나로 맞춘다.** (2026-11-29)
 - **git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 미리 보고 「시작」을 눌러야 로컬 저장소를 만든다. Git 줄에 에이전트가 고친 문단이 제안으로 온다는 것을 적는다.** (2026-12-01)
 - **라이브러리의 운영 문서는 라이브러리 관리에서 관리하고, 앱 문서에서도 볼 수 있게 한다.** (2026-12-28)
@@ -79,12 +85,14 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryPathRow.tsx, apps/w
   - 출처: 12/28 사용자 「추천대로 해줘」 · 「복잡한 깃 꼬임은 그냥 에이전트보고 해결하라고해」
 
 <!-- en -->
-- Library settings has five sections, each with one line of description and one row card (11/29).
-  - **Library folder**: Path and Git rows. The path is set in this row (spec 161; before, in Account): Connect once if the library another computer uses is already on this computer, Create if there is none, or write the path with the pencil. It is kept under `library:` in the app settings file `config.yaml`. The path may have spaces or special characters (a vault in iCloud Drive, for example). On such a path only [note PDFs](#/about/settings/latex) cannot be made.
-  - **Knowledge**: concept note count and Obsidian Study source rows.
+- Library settings has three sections (spec 172).
+  - **Where it is kept**: the user picks from lists where text and large files (paper PDFs) go.
+    - Text is on GitHub or on This computer only. With This computer only, the app neither pushes nor pulls the library. What is on GitHub and the files on this computer stay as they are. After switching back to GitHub, the edits made meanwhile go up with "Push" or "Merge" in the Git row. Without a GitHub sign-in, Connect GitHub opens Account.
+    - The list for large files shows only the clouds connected to this computer, and This computer. Several accounts of one cloud take one row each. When the user picks a cloud, the app makes the folder `Emergence Workbench/papers` in it and puts new PDFs there. Existing folders and PDFs are not moved and are still searched.
+    - At the bottom of the list, ＋ Add cloud shows each cloud's official page for getting the app or adding an account, and a choice of Other folder. A newly connected cloud appears when the user comes back to the app. Settings opens a window for the folder for new PDFs and the folders that are also searched. Folders set on the user's other computers that also exist here are added there with one Add (11/20).
+    - When the chosen folder cannot be opened now, the row says Not connected and the choice stays.
+  - **Text**: folder, Git, concept note count, figure count and Obsidian Study source rows. The folder's path is set in this row (spec 161; before, in Account): Connect once if the library another computer uses is already on this computer, Create if there is none, or write the path with the pencil. It is kept under `library:` in the app settings file `config.yaml`. The path may have spaces or special characters (a vault in iCloud Drive, for example). On such a path only [note PDFs](#/about/settings/latex) cannot be made.
   - **Operating documents**: the rules and agreements at the top of the library (`README.md`, `AGENTS.md`, `CLAUDE.md`, `INTERFACES.md`). Open shows a window that edits the text. If the file changed elsewhere after it was read, it is not saved. ＋ Add makes another file at the top an operating document. It then leaves the Knowledge list, and ✕ makes it a concept note again. The chosen names are in `.workbench/docs.yaml` in the library. The same documents can be read in [App docs](#/about/settings/app-docs) (12/28).
-  - **Papers**: add or remove PDF folders, marked iCloud, Google Drive or this computer. With no folder set, the pdfs folder inside the library is used as the Default. Folders set on the user's other computers that also exist here appear under Folders used on your other computers and are added with one ＋ Add (11/20).
-  - **Figures**: the count of figures stored in Git and iCloud and Google Drive rows. Linking photo and scan folders is coming later, so Link is dimmed (a placeholder).
 - When the library folder is not a git repository, the Git row also says "Agent edits to existing paragraphs come as suggestions" (12/1).
 - When this computer and GitHub both have new commits, automatic pulls of the library stop. The Git row then shows a notice and **Merge**, and the bell shows one line (12/26).
   - Merge combines the commits of both sides and pushes to GitHub. If the two sides changed the same file differently, nothing changes and those files are listed. The conditions are the same as "Merge" for a project ([Repositories and sync](#/about/project/sync)).
@@ -131,6 +139,10 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryPathRow.tsx, apps/w
   - Revisit when: the user can also replace the texts that come with the app (spec 157).
   - Source: user, 12/28 (mockups library-guides, library-not-admin)
 - **With no PDF folder set, the pdfs folder inside the library is the default, and folders set on other computers are added with one ＋ Add.** (2026-11-20)
+- **Text and large files each have their own place. The list shows only the clouds connected to this computer, with Add cloud and Settings side by side at the bottom.** (2026-12-29)
+  - Why: people use different clouds. The five sections from 11/29 became three, and the two Link rows that could not be pressed are gone.
+  - Revisit when: text can be kept in a cloud too (spec 91).
+  - Source: the user on 12/29, "which clouds to choose depends on what the user has registered" and "how about putting the add-cloud button and the settings button together at the bottom?"
 - **Each Library settings section has one line of description and one row card.** (2026-11-29)
 - **A library that is not a git repository is previewed with Start Git repository, and a local repository is made only when the user presses Start. The Git row says that agent edits to existing paragraphs come as suggestions.** (2026-12-01)
 - **The library's operating documents are managed in Library settings and can also be read in App docs.** (2026-12-28)

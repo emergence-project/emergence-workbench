@@ -57,6 +57,7 @@ import { registerPluginRoutes, setPluginStates, SERVER_PLUGINS, type ServerPlugi
 import { registerRecordsPublish } from './routes/recordsPublish.js'
 import { registerSync } from './routes/sync.js'
 import { registerLibrary } from './routes/library.js'
+import { registerLibraryPlaces } from './routes/libraryPlaces.js'
 import { registerKnowledge } from './routes/knowledge.js'
 import { registerSubjects } from './routes/subjects.js'
 import { registerStudy } from './routes/study.js'
@@ -139,6 +140,8 @@ export interface AppOptions {
   plugins?: readonly ServerPlugin[]
   /** 에이전트 설정을 찾는 집 폴더 (상태 알리기 훅, 기본 os.homedir(). 테스트는 임시 폴더) */
   agentHome?: string
+  /** 연결된 클라우드를 찾는 홈 (cloudPlaces.ts, 테스트에서 바꿈) */
+  home?: string
   /** 파일 감시를 켤지 (테스트에서는 끔) */
   watch?: boolean
   /** 개발용 예제 모드(.sandbox/)인지. 화면이 실사용과 구분해 보여 준다 */
@@ -542,6 +545,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerRecordsPublish(app, ctx)
   registerSync(app, ctx)
   registerLibrary(app, ctx)
+  registerLibraryPlaces(app, ctx)
   registerKnowledge(app, ctx)
   registerConcepts(app, ctx)
   registerSubjects(app, ctx)

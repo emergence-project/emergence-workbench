@@ -269,5 +269,12 @@
   "시작 준비 요약": "Getting started summary",
   "AI 계정 관리": "Manage AI accounts",
   "Gemini API 키 넣기": "Add a Gemini API key",
-  "Claude API 키 넣기": "Add a Claude API key"
+  "Claude API 키 넣기": "Add a Claude API key",
+  "PDF 폴더 줄": "PDF folder row",
+  "그림 저장": "Save figure",
+  "그림 폴더 연결": "Connect figure folder",
+  "논문 PDF 폴더 묶음": "Paper PDF folder section",
+  "라이브러리 폴더": "Library folder",
+  "지식 저장": "Save knowledge",
+  "다른 컴퓨터 PDF 폴더": "PDF folders on other computers"
 }

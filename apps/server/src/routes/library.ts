@@ -38,7 +38,7 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
   })
   const libraryRepo = async (lib: string): Promise<C.LibraryRepo> => {
     const repo = await repoInfo(lib)
-    if (registry.librarySync === 'folder' || repo.state !== 'ok' || !repo.ahead) return { repo }
+    if (registry.librarySync !== 'github' || repo.state !== 'ok' || !repo.ahead) return { repo }
     if (repo.behind) return { repo, diverged: true }
     // 합친 뒤 올리지 못했으면 받을 것이 없어도 알린다: 같은 요청(merge)을 다시 보내면 올린다
     if (await mergeNotPushed(lib)) return { repo, notPushed: true }
@@ -50,6 +50,7 @@ export function registerLibrary(app: FastifyInstance, ctx: RouteContext): void {
     const lib = registry.libraryPath
     if (!lib || !fs.existsSync(lib)) throw new WorkbenchError(404, t('라이브러리 폴더가 없습니다.', 'There is no library folder.'))
     if (registry.librarySync === 'folder') throw new WorkbenchError(409, t('동기화 폴더가 맞추는 라이브러리라 GitHub와 합치지 않습니다.', 'A sync folder keeps this library in step, so it is not merged with GitHub.'))
+    if (registry.librarySync === 'off') throw new WorkbenchError(409, t('라이브러리의 글을 이 컴퓨터에만 두기로 정했습니다. 설정 › 라이브러리에서 GitHub를 고른 뒤 다시 누르세요.', 'Library text is set to stay on this computer. Choose GitHub in Settings › Library, then try again.'))
     try { await mergeDiverged(lib) } catch (e) {
       // GitHub에 닿지 못함은 502: 화면이 「에이전트에게 맡기기」를 보이지 않는다
       if (e instanceof SyncError) throw new WorkbenchError(e instanceof GitHubUnreachable ? 502 : 409, e.message)

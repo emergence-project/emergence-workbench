@@ -13,12 +13,15 @@
  *   이 컴퓨터에만 있던 파일은 그 위에 얹는다. 같은 이름이 다르면 이 컴퓨터 것을 `이름.this-computer-YYYYMMDD.확장자`로 남긴다(잃지 않게).
  *
  * config.yaml `librarySync: folder`면 라이브러리는 빼고 맞춘다(동기화 폴더가 맞춘다, 명세 91). 저절로 받기(routes/sync.ts)와 라이브러리 기록 올리기(routes/recordsPublish.ts)도 같다.
+ * `off`(이 컴퓨터만, 명세 172)도 같다. 클라우드에 둔 논문 PDF 폴더는 그 클라우드가 맞추므로 git 저장소로 만들지도, 올리지도 않는다.
  *
  * 맥에서 저장소로 돌리는 앱(관리자)은 쓰지 않는다: 그쪽은 연구 저장소마다 사람이 정한 규칙이 있다.
  */
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { otherMachineProjects } from './backup.js'
+import { inCloud } from './cloudPlaces.js'
 import { cloneInto, parseGitHubRepo } from './clone.js'
 import { writeAtomic } from './fsutil.js'
 import { git as gitAt, GIT_TIMEOUT, innerIn, withoutInner } from './git.js'
@@ -59,6 +62,8 @@ export interface AccountSyncDeps {
   account: GithubAccount
   registry: Registry
   configDir: string
+  /** 클라우드 폴더를 찾는 홈 (시험용) */
+  home?: string
   /** 백업 사본 폴더 (다른 컴퓨터의 프로젝트 목록을 읽는다, backup.ts) */
   backupDir: string
   /** 계정 저장소와 맞추기 (backup.ts: 이 컴퓨터의 프로젝트 목록을 올리고 다른 컴퓨터의 것을 받는다) */
@@ -148,9 +153,10 @@ export class AccountSync {
 
     // 2. 라이브러리 · 논문 폴더
     // 동기화 폴더(iCloud Drive 등)가 맞추는 라이브러리는 올리지 않는다 (명세 91). 논문 · 프로젝트 · 설정은 그대로 맞춘다
-    const lib = registry.librarySync === 'folder' ? undefined : registry.libraryPath
+    const lib = registry.librarySync !== 'github' ? undefined : registry.libraryPath
     if (lib) await step(t('라이브러리', 'Library'), async () => { skipped.push(...(await this.folder(lib, LIBRARY_REPO, owned, notes, this.d.libraryTemplate)).map((f) => `${t('라이브러리', 'Library')}/${f}`)) })
-    const papers = registry.pdfFolders[0]
+    // 적힌 첫 폴더로 정한다: 클라우드의 연결이 끊긴 사이에 그다음 폴더를 GitHub에 올리지 않게 (명세 172)
+    const first = registry.pdfFoldersSet[0], papers = first && !inCloud(first, this.d.home ?? os.homedir()) ? registry.pdfFolders[0] : undefined
     if (papers) await step(t('논문 PDF', 'Paper PDFs'), async () => { skipped.push(...await this.folder(papers, PAPERS_REPO, owned, notes)) })
 
     // 3. 프로젝트

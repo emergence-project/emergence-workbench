@@ -252,6 +252,11 @@ export async function upstreamText(root: string, file: string): Promise<string |
   try { return await gitRun(['-C', root, 'show', `@{upstream}:${file}`]) } catch { return null }
 }
 
+/** 커밋은 하되 GitHub에 올리지 않을 저장소인가 (라이브러리의 글을 「이 컴퓨터만」으로 정함, 명세 172). 앱마다 하나씩 더하고, 닫을 때 뺀다 */
+const holds = new Set<(root: string) => boolean>()
+export function holdPushes(held: (root: string) => boolean): () => void { holds.add(held); return () => { holds.delete(held) } }
+const isHeld = (root: string): boolean => [...holds].some((held) => held(root))
+
 export function publishPaths(root: string, paths: string[], opts: PathPublishOptions): Promise<PathPublishResult> {
   return withRepoLock(root, async () => {
     const r = await publishPathsNow(root, paths, opts), left = opts.ownCommit ? '' : await innerNote(root, paths)
@@ -357,6 +362,8 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
     await git(root, ['commit', '--only', '-m', opts.message, '--', ...changed], who)
     commit = await git(root, ['rev-parse', '--short', 'HEAD'])
   }
+
+  if (isHeld(root)) return { commit, pushed: false, files: [], message: t('이 컴퓨터에만 두기로 정해 GitHub에 올리지 않았습니다', 'Set to stay on this computer, so it was not pushed to GitHub') }
 
   const far = { timeout: opts.timeout }
   try { await gitAt(root, ['fetch', '--quiet', remote], far) } catch (e) {

@@ -94,7 +94,7 @@ async function computer(name: string, login = 'friend') {
   }
   const base = path.join(home, 'Documents', 'EmergenceWorkbench')
   const registered: string[] = []
-  const sync = new AccountSync({ account, registry, configDir, backupDir, runBackup, cloneParent: () => base, libraryTemplate: TEMPLATE, remoteOf, machine: name, registered: (id) => registered.push(id) })
+  const sync = new AccountSync({ home, account, registry, configDir, backupDir, runBackup, cloneParent: () => base, libraryTemplate: TEMPLATE, remoteOf, machine: name, registered: (id) => registered.push(id) })
   return { home, base, registry, account, sync, registered, library: registry.libraryPath!, papers: registry.pdfFolders[0]! }
 }
 
@@ -198,6 +198,22 @@ describe('AccountSync', () => {
     expect(show(bare('cloudfriend', PAPERS_REPO), 'smith2024.pdf')).toBe('%PDF-1.4 small')
     // 앱이 설정을 다시 써도(계정 저장소 주소를 적음) 고른 방식이 남는다
     expect(read(config)).toMatch(/^librarySync: folder$/m)
+  }, 30_000)
+
+  it('leaves papers in a cloud folder to that cloud: no repository inside it, nothing on GitHub (spec 172)', async () => {
+    const c = await computer('computer-cloud', 'papersfriend')
+    const cloud = path.join(c.home, 'Library', 'CloudStorage', 'Dropbox', 'papers')
+    fs.mkdirSync(cloud, { recursive: true }); fs.writeFileSync(path.join(cloud, 'smith2024.pdf'), '%PDF-1.4 small')
+    fs.writeFileSync(path.join(c.papers, 'old.pdf'), '%PDF-1.4 old')
+    c.registry.setPdfFolders([cloud, c.papers])
+    await c.sync.run()
+    expect(c.sync.view().error).toBeNull()
+    expect(fs.existsSync(path.join(cloud, '.git'))).toBe(false)
+    // 연결이 끊긴 사이에도 그다음 폴더를 대신 올리지 않는다
+    fs.rmSync(path.join(c.home, 'Library'), { recursive: true })
+    await c.sync.run()
+    expect(fs.existsSync(bare('papersfriend', PAPERS_REPO))).toBe(false)
+    expect(fs.existsSync(path.join(c.papers, '.git'))).toBe(false)
   }, 30_000)
 
   it('gives a second project with the same name its own repository', async () => {
