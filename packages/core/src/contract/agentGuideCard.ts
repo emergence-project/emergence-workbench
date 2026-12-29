@@ -8,12 +8,14 @@ export const COMMON_GUIDE = 'common'
 const GuideEdit = z.object({ old: z.string(), new: z.string() }).strict()
 
 /**
- * file = 저장소 기준 경로 또는 COMMON_GUIDE, hash = 제안할 때의 파일(다르면 넣지 않는다),
+ * file = 저장소 기준 경로 또는 COMMON_GUIDE 또는 앱 지침의 이름(core guide.ts myGuideFile, app:research), hash = 제안할 때의 파일(다르면 넣지 않는다),
  * edits = 넣을 고침, parts = 화면에 보일 바뀐 줄, locked = 잠긴 지침,
+ * safety = 승인한 글에 그대로 없는 안전 규칙의 줄, over = 되돌려 둔 내 글이 있어 승인하면 그 글을 바꿈 (둘 다 명세 157의 앱 지침만),
  * fresh = 아직 없는 파일(새 결정 · 새 규칙), replaces = 새 결정이 대신할 옛 결정 (승인하면 그 상태만 superseded로)
  */
 export const GuideCardText = z.object({
   file: z.string(), hash: z.string(), edits: z.array(GuideEdit), parts: z.array(GuideEdit), locked: z.literal(true).optional(), why: z.string().optional(),
+  safety: z.array(z.string()).optional(), over: z.literal(true).optional(),
   fresh: z.enum(['decision', 'rule']).optional(), replaces: z.object({ file: z.string(), title: z.string(), hash: z.string() }).strict().optional(),
 }).strict()
 export type GuideCardText = z.infer<typeof GuideCardText>
