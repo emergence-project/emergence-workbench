@@ -25,6 +25,10 @@
 .ac-state { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; font-size: var(--fs-xs); white-space: nowrap; }
 
 .ac-items { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: var(--sp-4) var(--sp-3); list-style: none; display: flex; flex-direction: column; gap: var(--sp-3); }
+/* 대화 줄에서 글을 끌어 고르는 동안에는 그 칸의 글만 고른다 (chatSelection.ts) */
+body.picking-in-room { user-select: none; }
+body.picking-in-room .picking { user-select: text; }
+.ac-copy, .ac-answer-copy, .ac-answer-end, .memo-pre-bar { user-select: none; }
 .ac-me { align-self: flex-end; max-width: 80%; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-lg); background: var(--bg-sunken); font-size: var(--fs-sm); color: var(--text); }
 .ac-page .ac-items > .ac-me { width: auto; margin-right: max(0px, calc((100% - 760px) / 2)); }
 .ac-me .ac-chips { margin-top: var(--sp-1); }

@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { repoPathFrom } from '@rw/core'
+import { codeSpan, repoPathFrom } from '@rw/core'
 import { api, type RepoFile } from './api'
 import { qk } from './queries'
 import { filePicture, useOpenFromChat } from './chatOpen'
@@ -116,7 +116,7 @@ function RepoPathLink({ rid, path, line = '', from, label, name = '' }: { rid: s
     go({ page: 'file', rid, path: data.asked })
   }
   return <>
-    <button type="button" className={`memo-path ${fileChipClass(path)}`} title={tip} {...(open && { 'data-pic': at, 'data-pic-rid': rid, 'data-pic-gone': gone })} onClick={(e) => {
+    <button type="button" className={`memo-path ${fileChipClass(path)}`} title={tip} data-md={label ? `[${name}](${path})` : codeSpan(`${path}${line}`)} {...(open && { 'data-pic': at, 'data-pic-rid': rid, 'data-pic-gone': gone })} onClick={(e) => {
       e.stopPropagation()
       if (open) open(filePicture(rid, at, gone), e.currentTarget)
       else toTab()

@@ -34,6 +34,7 @@ import { PhoneBar } from './phone/PhoneBar'
 import { PhoneHome } from './phone/PhoneHome'
 import { crumbsOf, msKeyOfPdfTab, tabTitle } from './appCrumbs'
 import { useAppKeys, useGuardedRoute } from './appHooks'
+import { useChatSelection } from './chatSelection'
 import { SideResize, useSideWidth } from './sideWidth'
 import { PageHeadingToc } from './pageToc'
 import { useProjectIssues } from './projectIssues'
@@ -249,6 +250,7 @@ export function App() {
   const rightFallback: RightMode[] = route.page === 'agent' ? (terminalHere && agentSideAble ? ['terminal'] : []) : globalPage || (route.page === 'records' && !focusTab) ? [] : hasNoteViews(focusTab, { notes, library }) ? [...NOTE_VIEWS, 'records'] : docTask ? ['links', 'records'] : ['records']
   const sideW = useSideWidth('left'), rightW = useSideWidth('right')
 
+  useChatSelection()
   useAppKeys({ dialog, quickMemo, feedback, search, rid, setSideOpen, setSearch, setQuickMemo })
 
   const { railBox, railIds, railShown, railDrag, railDragProps, railDropProps } = useRailOrder({ researches, setResearches, rid, flash })

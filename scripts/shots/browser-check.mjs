@@ -17,6 +17,7 @@
 //   - late-figure.mjs: 개념노트의 그림 파일이 아직 없으면 까닭이 보이고, 파일이 오면 노트를 다시 열지 않아도 그림이 보이는지 (12/27)
 //   - note-links.mjs: 노트 본문의 상대 경로 링크를 누르면 그 노트 · 작업 · 파일이 열리는지 (12/28)
 //   - chat-links.mjs: 대화 답 속의 앱 안 링크가 화면을 열고, 답 아래 「노트 n」의 링크가 노트를 열며 오른쪽 대화를 남기는지 (12/23, 12/28)
+//   - chat-copy.mjs: 대화에서 고른 글이 대화 줄 안에 머물고(끌기 · ⌘A), 복사하면 목록 · 굵게 · 코드 · 수식 · 표가 마크다운으로 남는지. 입력란의 목록 · ⌘B · ⌘E · 감싸기가 ⌘Z로 되돌아가는지 (12/29)
 //   - first-run.mjs: 시작하기의 세 단계(로그인 · 폴더 · 첫 질문)를 실제 화면으로 따라가 「준비됐습니다」까지 가는지, 건너뛰기 · 다시 보기 (12/2)
 //   - edit-groups.mjs: 수정 검토가 대화의 차례마다 묶음으로 보이고, 사이드바에서 승인한 묶음이 수정 검토 화면에서도 사라지며, 되돌리기가 그 묶음만 돌리는지 (12/23)
 //   - concept-parts.mjs: 개념노트의 새 글이 성질마다 제안 하나로 남고, 하나만 펼쳐지며, 어떤 차례로 승인해도 쓴 차례로 놓이는지 (12/28)
@@ -82,7 +83,7 @@ async function check(sample, env, names) {
 }
 
 // edit-groups는 승인한 글을 노트에 남기므로, 같은 고침을 넣는 comment-chat을 그 앞에 둔다
-const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'chat-links', 'first-run', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'side-chats', 'task-doc-check', 'verification-check'])
+const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'chat-links', 'chat-copy', 'first-run', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'side-chats', 'task-doc-check', 'verification-check'])
 // 분류가 있는 라이브러리의 예제: 기본 예제에는 분류가 없다
 const subjects = await check('browser-subjects', { RW_SUBJECTS_FIXTURE: '1' }, ['paper-cards'])
 process.exit(main && subjects ? 0 : 1)

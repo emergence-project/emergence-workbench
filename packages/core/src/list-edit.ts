@@ -82,8 +82,62 @@ export const markdownToBullets = (text: string): string => text.replace(/^(\s*)-
  * 붙여 넣는 글의 목록도 「• 」로 (12/26 사용자 결정). before = 입력란에서 커서 앞의 글.
  * 줄 가운데에 붙이면 첫 줄은 목록 줄이 되지 않으므로 그대로 둔다: 바꾸면 되돌릴 때 「- 」로 돌아가지 못하고 •가 저장된다
  */
-export function pastedBullets(before: string, text: string): string {
-  if (/^[^\S\n]*$/.test(before.slice(before.lastIndexOf('\n') + 1))) return markdownToBullets(text)
+export const pastedBullets = (before: string, text: string): string => atLineStart(before, text, markdownToBullets)
+
+/** 입력란에서 복사 · 잘라 내는 글: 보이던 「• 」를 보낼 때와 같은 「- 」로. before = 입력란에서 고른 글 앞의 글 */
+export const copiedBullets = (before: string, text: string): string => atLineStart(before, text, bulletsToMarkdown)
+
+/** 목록 기호를 바꾼다. 줄 가운데에서 시작하는 글의 첫 줄은 목록 줄이 아니므로 그대로 둔다 */
+function atLineStart(before: string, text: string, change: (s: string) => string): string {
+  if (/^[^\S\n]*$/.test(before.slice(before.lastIndexOf('\n') + 1))) return change(text)
   const nl = text.indexOf('\n')
-  return nl === -1 ? text : text.slice(0, nl + 1) + markdownToBullets(text.slice(nl + 1))
+  return nl === -1 ? text : text.slice(0, nl + 1) + change(text.slice(nl + 1))
+}
+
+/** 줄 앞의 들여쓰기와 목록 기호. 굵게는 그 뒤의 글만 감싼다 */
+const LEAD = /^\s*(?:(?:[-*•]|\d+[.)]) )?/
+
+/**
+ * 굵게(**) · 코드(`)를 켜고 끈다 (⌘B · ⌘E). 고른 글은 감싸고 고른 채로 두며, 이미 감싼 글이면 벗긴다.
+ * 고른 글이 없으면 빈 짝 가운데에 커서를 둔다. 한 번 더 누르면 빈 짝을 지우고, 닫는 기호 앞이면 그 뒤로 나간다.
+ * 굵게와 코드는 한 줄 안에서만 읽히므로(memo-markdown.ts), 여러 줄이면 굵게는 줄마다, 코드는 코드 블록으로 감싼다
+ */
+export function toggleMark(value: string, start: number, end: number, mark: '**' | '`'): ListEdit {
+  const n = mark.length
+  const put = (from: number, to: number, text: string, s: number, e: number): ListEdit => ({ value: value.slice(0, from) + text + value.slice(to), start: s, end: e })
+  if (start === end) {
+    if (value.slice(start, start + n) === mark) return value.slice(start - n, start) === mark && start >= n ? put(start - n, start + n, '', start - n, start - n) : { value, start: start + n, end: start + n }
+    return put(start, start, mark + mark, start + n, start + n)
+  }
+  const raw = value.slice(start, end)
+  if (raw.trim().includes('\n')) {
+    const from = value.lastIndexOf('\n', start - 1) + 1
+    if (mark === '`') {
+      const nl = value.indexOf('\n', value[end - 1] === '\n' ? end - 1 : end), to = nl === -1 ? value.length : nl
+      const text = value.slice(from, to)
+      return put(from, to, `\`\`\`\n${text}\n\`\`\``, from + 4, from + 4 + text.length)
+    }
+    const lines = raw.split('\n').map((line, i) => {
+      const lead = i === 0 && start > from ? '' : LEAD.exec(line)![0]
+      return { lead, body: line.slice(lead.length).trimEnd() }
+    })
+    const bold = (s: string) => s.length > 4 && s.startsWith('**') && s.endsWith('**')
+    const off = lines.every((l) => !l.body || bold(l.body))
+    const text = lines.map((l) => l.lead + (!l.body ? '' : off ? l.body.slice(2, -2) : bold(l.body) ? l.body : `**${l.body}**`)).join('\n')
+    return put(start, end, text, start, start + text.length)
+  }
+  // 고른 글의 앞뒤 빈칸은 기호 밖에 둔다
+  const s = start + raw.length - raw.trimStart().length, e = end - (raw.length - raw.trimEnd().length)
+  if (s >= e) return { value, start, end }
+  const text = value.slice(s, e)
+  if (s >= n && value.slice(s - n, s) === mark && value.slice(e, e + n) === mark) return put(s - n, e + n, text, s - n, e - n)
+  if (text.length > 2 * n && text.startsWith(mark) && text.endsWith(mark)) return put(s, e, text.slice(n, -n), s, e - 2 * n)
+  return put(s, e, mark + text + mark, s + n, e + n)
+}
+
+/** 글을 고른 채 " · ` · * 를 치면 지우지 않고 그 기호로 감싼다 (* 를 두 번 치면 굵게). 고른 글이 없으면 null */
+export function wrapOnKey(value: string, start: number, end: number, key: string): ListEdit | null {
+  if (start === end || !['"', '`', '*'].includes(key)) return null
+  if (key === '`' && value.slice(start, end).trim().includes('\n')) return toggleMark(value, start, end, '`')
+  return { value: value.slice(0, start) + key + value.slice(start, end) + key + value.slice(end), start: start + 1, end: end + 1 }
 }

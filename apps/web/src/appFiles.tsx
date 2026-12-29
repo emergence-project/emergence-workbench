@@ -49,7 +49,7 @@ export function splitAppPaths(text: string): { text: string; path?: string }[] {
 /** 저장소 경로 링크(repoPaths.tsx)와 같은 파일 칩. text가 경로면 파일 이름만 보이고, 전체 경로는 툴팁에 */
 function Chip({ p, path, tip, gone, text }: { p: GalleryPicture; path: string; tip: string; gone?: boolean; text: string }) {
   const open = useOpenFromChat()
-  return <button type="button" className={`memo-path ${fileChipClass(path)}`} title={tip} data-pic={p.path} data-pic-rid={p.rid} data-pic-gone={gone}
+  return <button type="button" className={`memo-path ${fileChipClass(path)}`} title={tip} data-md={text} data-pic={p.path} data-pic-rid={p.rid} data-pic-gone={gone}
     onClick={(e) => { e.stopPropagation(); open?.(p, e.currentTarget) }}><FileMark path={path} /><FileLabel text={text} /></button>
 }
 
