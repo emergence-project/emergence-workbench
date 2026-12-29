@@ -5,7 +5,7 @@ import type { AskAnswer, CentralOpenBody, Chat, ChatMode, ChatRow, ImageIn } fro
 import type { ChatChecks } from '@rw/core/contract/agentCi'
 import type { Room } from './appMemory.js'
 import type { AppWork, Snap } from './appWorktree.js'
-import type { AgentSettings } from '@rw/core'
+import type { AgentSettings, FormField } from '@rw/core'
 import type { AccountBook } from './claudeAccounts.js'
 import type { AgentRunner, OneShot, Turn } from './agentRun.js'
 import type { OtherRunners } from './agentOthers.js'
@@ -229,6 +229,8 @@ export interface AgentChatsDeps extends OtherRunners {
   feedback?: { dir: string; written?: () => void; claims?: { local?: true; taken(key: string, since: number, machine?: string): boolean; claim(key: string, since: number, machine?: string): Promise<boolean>; keep?(keys: string[]): Promise<number>; pull?(): Promise<{ ok: boolean }> }; elsewhere?: () => boolean; helpers?: { free(): string | undefined; assign(name: string, keys: string[]): void; unstarted?(): string[] } }
   /** 대화 종류가 받는 지침 (12/4 D1, agentGuide.ts): 대화를 열 때 프롬프트에 넣는다. repo = 프로젝트 대화의 저장소, agent = Codex는 저장소의 글을 스스로 읽는다 */
   guide?: (o: { kind: GuideKind; repo?: string; agent?: ChatRow['agent'] }) => string
+  /** 앱을 쓰는 대화의 「중앙에 보고」 칸: 사용자가 바꾼 양식에서 읽는다 (명세 157) */
+  report?: () => FormField[]
   /** 에이전트가 사용자에게 쓸 말 (설정 › 대화 언어, agentLang) */
   lang?: () => 'ko' | 'en'
   /** 설정 › 에이전트 (피드백을 언제 맡기고 언제 합치나 · 한 차례 한도) */

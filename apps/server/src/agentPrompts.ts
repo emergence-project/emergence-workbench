@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { Attach, Chat, ChatAsked, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
 import { APP_RID, CENTRAL_RID, CHAT_IMAGES_MAX, DEBATE_RID } from '@rw/core/contract/agentChats'
-import { alwaysAskBrief, LIBRARY_RID } from '@rw/core'
+import { alwaysAskBrief, LIBRARY_RID, type FormField } from '@rw/core'
 import { APP_CHECKS, APP_MERGE, APP_SUBMIT, APP_SYNC, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
 import { researchLines } from './researchBrief.js'
@@ -27,16 +27,18 @@ import { briefText, lines as L, linesWhen, type BriefLine } from './briefLines.j
  * 받는 지침과 말 (12/4 D1): guide = 그 대화 종류가 받는 지침(agentGuide.ts)으로 안내 끝에 붙인다.
  * lang = 사용자에게 쓸 말(설정 › 대화 언어). 없으면 한국어 (예전 값)
  */
-export interface Guided { guide?: string; lang?: 'ko' | 'en' }
+/** report = 「중앙에 보고」의 칸. 앱을 쓰는 대화는 사용자가 바꾼 양식에서 읽은 것을 받는다 (명세 157). 없으면 앱의 양식 */
+export interface Guided { guide?: string; lang?: 'ko' | 'en'; report?: FormField[] }
 export const GUIDE_AT_END = 'Your standing guidance (app principles from About, the user\'s principles, and the repository rules where they apply) is at the end of these instructions; follow it'
 const writeIn = (lang?: 'ko' | 'en') => `Write to the user in ${lang === 'en' ? 'English' : 'Korean'}`
 const inLang = (lang?: 'ko' | 'en') => (lang === 'en' ? 'English' : 'Korean')
 /** 줄들 뒤에 받는 지침을 붙인 글 (환경 화면 agentEnvironments.ts도 이것으로 같은 글을 만든다) */
 export const withGuide = (all: readonly BriefLine[], guide?: string) => (guide ? `${briefText(all)}\n\n${guide.trim()}` : briefText(all))
 
+export const REPORT_FORM = '중앙에 보고'
 /** 보고의 칸은 양식 「중앙에 보고」가 정한다 (.agents/forms/, 명세 133 C36). 그 글을 읽지 못하면 짧은 기본 줄 하나 */
-const reportFields = (root?: string) => {
-  const fields = formFields('중앙에 보고', root)
+const reportFields = (root?: string, given?: FormField[]) => {
+  const fields = given?.length ? given : formFields(REPORT_FORM, root)
   return fields.length ? fields : [{ name: '결론', what: '한 일의 결과와, 확인하지 못했거나 남은 것을 적는다.' }]
 }
 
@@ -45,15 +47,15 @@ const reportFields = (root?: string) => {
  * 앱이 마지막 글의 「## 보고」 절을 읽어 중앙의 깨우기 · chat_list에 그대로 싣는다(agentCentralDigest.ts kidReport, KID_REPORT_MAX자까지).
  * 「불편했던 점」 줄 (12/2 피드백 「에이전트 대화 › 보고」): 일을 마칠 때 되돌아보게. 「마주치면 보고」만으로는 허락 오판정을 여러 번 겪어도 보고가 나오지 않았다
  */
-export const reportBrief = (root?: string): string => `End every turn with a report for the central conversation: a last section headed exactly "## 보고", in Korean, with only the lines that apply: ${reportFields(root).map((f) => `"- ${f.name}:" ${f.what}`).join(' ')} Keep it under 1500 characters; the app hands it to the central conversation as it is.`
+export const reportBrief = (root?: string, given?: FormField[]): string => `End every turn with a report for the central conversation: a last section headed exactly "## 보고", in Korean, with only the lines that apply: ${reportFields(root, given).map((f) => `"- ${f.name}:" ${f.what}`).join(' ')} Keep it under 1500 characters; the app hands it to the central conversation as it is.`
 
 /**
  * 보고 없이 쉬며 끝난 하위 대화에 앱이 한 번 보내는 부탁 (11/30 사용자 피드백: 보고가 없으면 중앙은 마지막 줄만 본다).
  * 앱이 알아보는 모양(core chat-asks.ts REPORT_HEAD) 그대로 쓰게 틀을 준다. 일을 다시 하지 말고 보고만
  */
-export const reportNudge = (root?: string): string => ['[Automatic message from the app, not from the user or the central conversation.] Your turn ended without the report section, so the central conversation saw only your last line.',
+export const reportNudge = (root?: string, given?: FormField[]): string => ['[Automatic message from the app, not from the user or the central conversation.] Your turn ended without the report section, so the central conversation saw only your last line.',
   'Do not redo or continue the work. Reply now with only the report, in Korean, in this form (the heading line alone, then the lines that apply):',
-  '## 보고', ...reportFields(root).map((f) => `- ${f.name}: …`)].join('\n')
+  '## 보고', ...reportFields(root, given).map((f) => `- ${f.name}: …`)].join('\n')
 
 /**
  * 하위 대화가 도는 자리 (11/30 피드백 「하위 대화」: 서버 주소 · 작업 폴더 · 계정을 몰라 찾느라 차례를 썼다).
@@ -212,7 +214,7 @@ function scopeOf(o: Brief): string {
 }
 /** 어떤 때만 붙는 줄 (모든 대화가 같다) */
 const planLines = (o: Brief) => (claudeOf(o) && o.mode === 'plan' && o.write !== 'read' ? linesWhen('plan', 'work', `Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`) : [])
-const parentLines = (o: Brief) => (o.parent ? linesWhen('parent', 'parent', 'The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', reportBrief(), RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : [])) : [])
+const parentLines = (o: Brief) => (o.parent ? linesWhen('parent', 'parent', 'The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', reportBrief(undefined, o.report), RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : [])) : [])
 function busyLines(o: Brief): BriefLine[] {
   const busy = o.others.filter((c) => c.claims.length)
   return busy.length ? linesWhen('others', 'scope', `Other conversations are changing these files now; do not change them: ${busy.map((c) => `${c.title}: ${c.claims.join(', ')}`).join('; ')}.`) : []
