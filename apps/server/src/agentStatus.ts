@@ -292,7 +292,7 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
   const reviews = reviewDocs.filter((r) => awaitsUserReview(r.status))
   if (reviews.length) {
     const writing = reviewDocs.filter((r) => !awaitsUserReview(r.status) && !/^(accepted|closed|superseded)$/.test(r.status)).length
-    p(`## 사용자 검토 대기 문서 ${reviews.length}`, '', `> frontmatter \`status\`가 in-review인 문서. 물리·수학 검토는 사용자만 한다 — 에이전트는 acceptance를 대신하지 않는다.${writing ? ` 아직 쓰는 중인 문서(draft·in-progress 등) ${writing}개는 세지 않는다.` : ''}`, '')
+    p(`## 사용자 검토 대기 문서 ${reviews.length}`, '', `> frontmatter \`status\`가 in-review인 문서. 내용 검토는 사용자만 한다 — 에이전트는 acceptance를 대신하지 않는다.${writing ? ` 아직 쓰는 중인 문서(draft·in-progress 등) ${writing}개는 세지 않는다.` : ''}`, '')
     const by = new Map<string, ReviewDoc[]>()
     for (const r of reviews) by.set(r.status, [...(by.get(r.status) ?? []), r])
     for (const [st, list] of by) {

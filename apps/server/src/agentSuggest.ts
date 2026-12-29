@@ -16,6 +16,7 @@ import path from 'node:path'
 import { splitNoteFixes } from '@rw/core'
 import { isInfo } from '@rw/core/contract/conceptInfo'
 import { takeInfo } from './agentEditsInfo.js'
+import { conceptSlots } from './conceptTemplate.js'
 import { followTaken, inWrittenOrder, putPart, relocate } from './agentSuggestParts.js'
 
 /** 제안 하나: 사람이 쓴 문단(before)을 에이전트가 바꾸려는 글(after). after가 ''면 지우자는 제안 */
@@ -212,15 +213,15 @@ export function decideSuggestion(io: TargetIo, store: AgentEditStore, id: string
   /** 승인한 뒤, 같은 자리에 기다리는 개념노트의 새 글이 붙을 자리를 옮긴다 (agentSuggestParts.ts) */
   let follow = (all: readonly Suggestion[]): readonly Suggestion[] => all
   if (take) {
-    const st = readTarget(io, s.target), key = s.key
-    s = relocate([s], key, st.text)[0]!
+    const st = readTarget(io, s.target), key = s.key, slots = s.add && conceptSlots(io.lib)
+    s = relocate([s], key, st.text, slots)[0]!
     if (edited?.seen !== undefined && edited.seen !== s.after) throw new WorkbenchError(409, t('고치는 사이 에이전트가 이 제안을 다시 썼습니다. 적던 글은 그대로 있으니 새 제안을 보고 정해 주세요', 'The agent rewrote this suggestion while you were editing. Your text is still here; look at the new suggestion and decide'))
     const put = edited ? { ...s, after: edited.text.trim() } : s, done = s
-    const next = s.add ? putPart(st.text, put) : takeInto(st.text, put)
+    const next = s.add ? putPart(st.text, put, slots) : takeInto(st.text, put)
     if (next === null) throw new WorkbenchError(409, t('그사이 그 문단이 바뀌어 승인하지 못했습니다. 거절하고 다시 고쳐 달라고 해 주세요', 'Not approved: that paragraph changed in the meantime. Reject it and ask again'))
     hash = writeTarget(io, s.target, next, st.hash)
     if (st.checked) hash = keepChecked(io, s.target, hash)
-    follow = (all) => followTaken(relocate(all, key, st.text), done, put.after, next)
+    follow = (all) => followTaken(relocate(all, key, st.text, slots), done, put.after, next)
   }
   store.update((d) => { d.suggestions = follow(d.suggestions ?? []).filter((x) => x.id !== id) })
   return { suggestion: s, ...(hash && { hash }) }

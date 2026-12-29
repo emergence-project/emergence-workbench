@@ -5,7 +5,7 @@ import { readSubjects, validateSubjects } from './subjects.js'
 import { hashOf, localDate, writeAtomic } from './fsutil.js'
 import { ConflictError, WorkbenchError, assertRealInside } from './workbench.js'
 import { t } from './i18n.js'
-import { CONCEPT_TEMPLATE, conceptBaseName, conceptRecordTarget, frontMatter, topicKey } from '@rw/core'
+import { conceptBaseName, conceptRecordTarget, frontMatter, topicKey } from '@rw/core'
 import { changedFields, type ConceptInfo } from '@rw/core/contract/conceptInfo'
 import { addComment } from './comments.js'
 
@@ -23,6 +23,7 @@ export type { CheckState, ConceptMeta, ConceptMd } from '@rw/core/contract/conce
 import type { CheckState, ConceptMeta, ConceptMd, ConceptMemo } from '@rw/core/contract/concepts'
 import { libraryRecordsRoot } from './libraryRecordsDir.js'
 import { MEMO_SUFFIX, conceptFileFor, libraryRel, scanConceptFiles } from './conceptFiles.js'
+import { readConceptTemplate } from './conceptTemplate.js'
 import { IMAGE, findVaultImage } from './vaultAssets.js'
 
 export const CONCEPTS_DIR = 'concepts'
@@ -307,9 +308,8 @@ function retitleBody(doc: YAML.Document, meta: ConceptMd['meta'], body: string, 
 /**
  * 개념노트 기본 양식 (10/4 17:09 사용자: "필수로 ## Definition 섹션은 두고 싶어", 나머지 절은 제안대로 두고 나중에 바꿀 수 있다).
  * Definition(필수) → Properties(성질마다 번호, 바로 아래 접히는 Proof) → Examples. Remarks는 쓸 때만 ("/" 메뉴).
- * 정본은 core `CONCEPT_TEMPLATE` (명세 55): 화면의 「개념노트 틀」 명령과 같은 글.
+ * 정본은 core `CONCEPT_TEMPLATE` (명세 55)이고, 라이브러리에 제 틀이 있으면 그것을 쓴다 (conceptTemplate.ts, 명세 171). 화면의 「개념노트 틀」 명령과 같은 글.
  */
-export { CONCEPT_TEMPLATE }
 
 /** 새 Markdown 개념노트. Study에서 가져오면 원문은 본문이 아니라 옆 메모에 재료로 둔다 */
 export function createConceptMd(lib: string | undefined, id: string, input: { title: string; study?: { path: string; text: string }; subject?: string; body?: string; fm?: Record<string, unknown> }): { id: string } {
@@ -321,7 +321,7 @@ export function createConceptMd(lib: string | undefined, id: string, input: { ti
   if (idsModel) { delete fields.subject; fields.subjects ??= [] }
   const fm = YAML.stringify(fields).trimEnd()
   fs.mkdirSync(path.dirname(file), { recursive: true })
-  writeAtomic(file, `---\n${fm}\n---\n# ${input.title}\n\n${input.body ?? CONCEPT_TEMPLATE}`)
+  writeAtomic(file, `---\n${fm}\n---\n# ${input.title}\n\n${input.body ?? readConceptTemplate(lib)}`)
   // Study 원문은 개념노트 기록 카드로 (10/18 "지식 라이브러리도 같은 장치로"): 옮길 할 일 하나와 원문 메모 하나
   if (input.study) {
     const root = libraryRecordsRoot(lib!)

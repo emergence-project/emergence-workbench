@@ -22,7 +22,7 @@ describe('개념노트의 새 글을 읽는 단위로 나누기', () => {
     expect(partName('**Proof.** Only a proof ∎')).toBe('Proof. Only a proof ∎')
   })
   it('빈 틀의 자리', () => {
-    expect(['1. ', '**Proof.** ∎', '-', '**증명.**'].every(isBlankSlot)).toBe(true)
-    expect(['1. a', '## Properties', '**Proof.** x ∎'].some(isBlankSlot)).toBe(false)
+    expect(['1. ', '**Proof.** ∎', '-', '**증명.**'].every((b) => isBlankSlot(b))).toBe(true)
+    expect(['1. a', '## Properties', '**Proof.** x ∎'].some((b) => isBlankSlot(b))).toBe(false)
   })
 })

@@ -73,6 +73,7 @@ import { hubOf } from '../deviceServer.js'
 import { agentAnswer } from '../ask.js'
 import { writeOrigin, wroteOf } from '../recordOrigin.js'
 import { agentLang, t, HERE } from '../i18n.js'
+import { isBareLibrary } from '../libraryGuides.js'
 import { isBareProject } from '../projectBare.js'
 import { WorkbenchError } from '../workbench.js'
 import { setLocalChats } from './chatPlace.js'
@@ -245,7 +246,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     guide: (o) => { try { return agentGuide({ ...o, configDir: registry.configDir, devReport: devReportOn(outsideApp(ctx.opts), registry.agents) }) } catch (e) { console.warn(`받는 지침을 만들지 못함: ${(e as Error).message}`); return '' } },
     report: () => formFields(REPORT_FORM, undefined, registry.configDir),
     lang: () => agentLang(registry.ui?.language),
-    bare: (rid) => { try { return isBareProject(registry.get(rid), registry.tutorial) } catch { return false } },
+    bare: (rid) => { try { return rid === LIBRARY_RID ? isBareLibrary(registry.libraryPath, registry.researchPaths()) : isBareProject(registry.get(rid), registry.tutorial) } catch { return false } },
     // 단체방 · 토론 (12/2): 이 컴퓨터의 config.yaml plugins: group-room. 새 설치는 꺼짐, 옛 설치는 켜짐
     groupRoom: () => groupRoomOn(registry.plugins),
     accounts: { claude: accounts, codex: codexAccounts }, next,

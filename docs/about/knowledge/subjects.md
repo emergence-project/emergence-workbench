@@ -14,6 +14,7 @@ summary:
   en: Subjects are the tree in the shared library's `subjects.yaml` (up to three levels), and concept notes, figures and papers write 1 to 3 subject IDs. Changing subjects leaves the note body unchanged.
 code:
   - apps/server/src/subjects.ts
+  - apps/server/src/libraryGuides.ts
   - apps/server/src/routes/subjects.ts
   - apps/web/src/SubjectPicker.tsx
   - apps/web/src/knowledgeSubjects.ts
@@ -25,6 +26,9 @@ code:
 - 분류는 공유 라이브러리의 `subjects.yaml` 나무이고, 3단계까지입니다.
 - 개념노트 · 그림 · 논문은 머리말이나 목록에 `subjects:` ID를 1–3개 적습니다.
 - 지식의 분류 나무에서 분류를 고르면 분류 정보(이름 수정 · 하위 분류 추가 · 개념노트 수 · 하위 분류)와, 그 분류의 논문 수 · 그림 수가 보입니다.
+- 빈 라이브러리의 첫 분류는 [라이브러리 주 대화의 인터뷰](#/about/agents/conversation-list)가 카드로 제안합니다(12/29, 명세 171).
+  - 카드는 분류의 이름을 단계대로 보입니다. 「수정」은 이름만 고칩니다. 분류를 더하거나 빼려면 「의견 쓰기」로 말합니다.
+  - 「승인」을 눌러야 `subjects.yaml`이 생깁니다. 이미 있는 `subjects.yaml`은 카드로 바꾸지 않습니다.
 ### 목적
 - 지식 · 논문 · 그림이 따로 분류되면, 한 주제의 개념노트와 논문과 그림을 함께 찾기 어렵습니다.
 ### 의도
@@ -47,6 +51,9 @@ code:
 - Subjects are the tree in the shared library's `subjects.yaml`, up to three levels.
 - Concept notes, figures and papers write 1 to 3 `subjects:` IDs in their front matter or list.
 - When the user chooses a subject in the Knowledge subject tree, its info (rename, add child subject, concept note count, child subjects) and the counts of papers and figures in it show.
+- In an empty library, the [interview in the library main conversation](#/about/agents/conversation-list) proposes the first subjects on a card (12/29, spec 171).
+  - The card shows subject names by level. "Edit" changes names only. To add or remove subjects, the user says so with "Write a comment".
+  - `subjects.yaml` is made only when the user presses "Approve". A card never changes a `subjects.yaml` that already exists.
 ### Purpose
 - When knowledge, papers and figures are classified apart, it is hard to find the concept notes, papers and figures of one topic together.
 ### Intent

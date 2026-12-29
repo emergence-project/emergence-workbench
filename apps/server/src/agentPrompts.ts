@@ -446,7 +446,7 @@ export function reviewPrompt(c: Pick<Chat, 'title' | 'items' | 'agent'>, { files
   const seen = last >= 0 ? c.items[last] : undefined, subs = kids?.(seen?.at) ?? []
   const lines = [
     `You are reviewing work another agent (${worker}) did in Emergence Workbench, a research workspace. ${files ? 'You only read: do not edit files or run commands that change anything.' : 'You have no tools: judge from the text below only.'}`,
-    `Check the changes below against the request. ${files ? 'Open the files to read more context when you need it.' : 'You cannot open files: when something depends on a part you were not given, say so in a 볼 것 line instead of guessing.'} Look for real errors: wrong math or physics, wrong signs or indices, contradictions with the rest of the note, broken code, missed parts of the request. Do not rewrite style.`,
+    `Check the changes below against the request. ${files ? 'Open the files to read more context when you need it.' : 'You cannot open files: when something depends on a part you were not given, say so in a 볼 것 line instead of guessing.'} Look for real errors: wrong facts, reasoning or calculations, contradictions with the rest of the note, broken code, missed parts of the request. Do not rewrite style.`,
     'Answer in the language of the request, plain text, one finding per line, at most eight lines, no preamble:',
     '  고칠 것: <what is wrong and why> (<file:line or section>)   — for errors that should be fixed',
     '  볼 것: <what to double-check> (<file:line or section>)       — for doubts that need a human or a source',
