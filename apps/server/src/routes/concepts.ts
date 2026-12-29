@@ -11,7 +11,7 @@ import { conceptBrief, conceptChecks, directConceptProjects } from '../conceptBr
 import { conceptSources } from '../conceptSources.js'
 import { conceptUsage } from '../conceptUsage.js'
 import { missingConcept, relinkConcepts, undoRelink } from '../conceptRelink.js'
-import { lastChange } from '../fileHistory.js'
+import { noteLastChange } from '../fileHistory.js'
 import { conceptAsset, inlineCites, noteFile, writeConceptBody, readConceptMd, readConceptMemo, readMacros, setConceptTitle, assertConceptTitleFree } from '../conceptNotes.js'
 import { contentTypeOf, listMaterials } from '../materials.js'
 import { LIBRARY_RID } from '@rw/core'
@@ -113,7 +113,7 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   app.get<{ Params: { id: string } }>('/api/concepts/:id/last', replies(H.FileLastChange), async (req): Promise<H.FileLastChange> => {
     const lib = registry.libraryPath
     const file = noteFile(lib, req.params.id)
-    return lastChange(lib!, path.relative(lib!, file).split(path.sep).join('/'))
+    return noteLastChange(lib!, path.relative(lib!, file).split(path.sep).join('/'))
   })
   /** 나가는 링크·들어오는 링크(이 개념을 쓰는 개념)·노트가 없는 링크 이름: 색인에서 바로 */
   app.get<{ Params: { id: string } }>('/api/concepts/:id/links', replies(C.ConceptLinks), async (req): Promise<C.ConceptLinks> => index().links(req.params.id))

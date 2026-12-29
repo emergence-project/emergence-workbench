@@ -166,7 +166,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     if (part === 'tasks') return text(tasksDoc())
     if (part === 'concepts') return text(await conceptsDoc())
     if (part === 'proofread') return text(proofreadDoc())
-    if (part === 'forms') return text(formsDoc())
+    if (part === 'forms') return text(formsDoc(opts.forms))
     const parts = [`# Safety rules\n\n${opts.appChat || opts.central || opts.debate ? SAFETY_APP : opts.chat ? researchSafety({ ...opts, asked: !!opts.asked }) : SAFETY}`]
     // 연구 공통 규칙 (R1): 개인 저장소 사본에 있을 때만. 모든 일에 통하므로 늘 싣는다. 앱 안 대화는 프롬프트에 이미 있어 싣지 않는다 (12/4 D1)
     if (inApp) parts.push('# Your principles\n\nThe user\'s principles (including the common research rules) and, in a project conversation, its repository rules are already at the end of your instructions; they are not repeated here.')
@@ -182,7 +182,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
         : '# Project rules\n\n(this repository has no AGENTS.md or CLAUDE.md)')
     }
     // 맡긴 일 · 개념노트 · 노트 교정 규칙은 길어서(각 수 KB) 그 일을 할 때만 읽게 이름과 크기만 (10/15, mcpRuleDocs.ts)
-    parts.push(moreRules(await conceptsDoc()))
+    parts.push(moreRules(await conceptsDoc(), opts.forms))
     return text(parts.join('\n\n'))
   })
 
@@ -485,7 +485,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
   server.registerTool('note_edit', {
     title: 'Edit note',
-    description: 'Change a project note (research or calculation note; not manuscripts) by exact text replacement. Read it first with note_read and pass its hash as baseHash. The app keeps the text before your first edit as a baseline and the user approves, reverts or edits each changed paragraph. Mark a small, certain fix with small: true. In a note with status solved and in a locked note nothing is written: every edit is kept as a suggestion the user approves or rejects.',
+    description: 'Change a project note (research or calculation note; not manuscripts) by exact text replacement. Read it first with note_read and pass its hash as baseHash. The app keeps the text before your first edit as a baseline and the user approves, reverts or edits each changed paragraph. Mark a small, certain fix with small: true. In a note the user has checked (even if its text changed since), a note with status solved and a locked note nothing is written: every edit is kept as a suggestion the user approves or rejects.',
     inputSchema: { project, file: z.string().describe('Repository-relative note path from note_list'), baseHash: z.string().describe('hash from note_read'), edits: NOTE_EDITS, summary: EDIT_SUMMARY },
     annotations: w,
   }, async ({ project: rid, file, ...a }) => write({ kind: 'note', rid, file }, a))

@@ -509,6 +509,8 @@
   "주제 설명": "Topic description",
   "주제 섹션": "Topic section",
   "주제 이름": "Topic name",
+  "주제 이름 고치기": "Rename topic",
+  "주제 이름 입력": "Topic name input",
   "주제 이름표": "Topic label",
   "주제 정렬": "Sort topics",
   "주제 카드": "Topic card",
@@ -644,6 +646,8 @@
   "화면 정보": "Screen info",
   "확대": "Zoom in",
   "확인": "Review",
+  "확인 뒤 고침": "Edited after review",
+  "확인한 날": "Reviewed date",
   "확인 전 절 수": "Sections not reviewed count",
   "확인 필요 표시": "Needs review mark",
   "확인이 필요한 보조 노트": "Notes needing review",
@@ -1178,6 +1182,7 @@
   "장 개념노트": "Chapter concept note",
   "책 · 강의 창": "Book or lecture dialog",
   "장 고치기 줄": "Chapter edit row",
+  "공부 목록": "Study list",
   "공부 줄": "Study row",
   "공부 책 줄": "Study book row",
   "학습 목표": "Learning goals",
@@ -1430,6 +1435,8 @@
   "클라우드에서 보기": "Open in the cloud",
   "확인하고 합치기": "Check and merge",
   "Enter 기다림 카드": "Waiting for Enter card",
+  "올리기 전 정리 카드": "Getting ready to move card",
+  "클라우드로 올리기": "Move to the cloud",
   "이 컴퓨터에서 하기": "Run on this computer",
   "보낼 글 보기": "See the text to send",
   "명령 다시 넣기": "Put the command again",
@@ -2860,5 +2867,7 @@
   "에이전트가 고친 메모": "Memo edited by an agent",
   "에이전트가 고친 줄": "Agent edit bar",
   "메모 되돌리기": "Undo the agent's edit",
-  "변경사항을 칠한 메모": "Memo with changes marked"
+  "변경사항을 칠한 메모": "Memo with changes marked",
+  "목표의 조건": "Goal conditions",
+  "채우는 명세 없음": "No spec fills it"
 }

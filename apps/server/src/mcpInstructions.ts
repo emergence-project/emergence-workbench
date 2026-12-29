@@ -12,7 +12,7 @@ const safety = (manuscripts: string, results: string, reviewed: string) => [
   ...shared(manuscripts, results),
 ].join('\n')
 /** 확인한 노트의 고침은 제안으로 남는다 (명세 136 5) */
-const REVIEWED = '- A note or concept note the user has reviewed (concept note checked: ok, note status solved) or locked changes only when the user approves: your edits to it are kept as suggestions.'
+const REVIEWED = '- A note or concept note the user has reviewed (checked, even if edited since, or note status solved) or locked changes only when the user approves: your edits to it are kept as suggestions.'
 /** 중앙 · 앱 개발 대화의 글은 바꾸지 않는다 (명세 136 C9). 그 대화에는 노트를 쓰는 도구가 없다 */
 const REVIEWED_APP = '- A note or concept note the user has reviewed (concept note checked: ok, note status solved) needs the user\'s permission in the conversation. The first attempt is refused and shown to the user; ask, and only after they agree send again with approved: true.'
 const shared = (manuscripts: string, results: string) => [

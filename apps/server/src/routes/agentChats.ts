@@ -80,7 +80,8 @@ import { withVersionHead } from '../agentVersionHead.js'
 import { startRoot } from '../workFolder.js'
 import type { RouteContext } from './context.js'
 import type { SendBody } from '../agentChatsBase.js'
-import { refuseCommand } from '../agentPrompts.js'
+import { refuseCommand, REPORT_FORM } from '../agentPrompts.js'
+import { formFields, myFormsText } from '../agentForms.js'
 import { agentGuide, devReportOn } from '../agentGuide.js'
 import { outsideApp } from '../adminApp.js'
 import { chatWorks } from '../feedbackTalking.js'
@@ -158,7 +159,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     const made = madeNote(registry.ui, rids.map((r) => { try { return { id: r, formats: ctx.taskWbOf(r).readResearch().outputFormats } } catch { return { id: r } } }))
     return { library: c?.rid === LIBRARY_RID, made, ...(ctx.agentChats?.noteToolsOff(id) ?? { notesOff: true }),...(!debating(id) && keptTools(id, () => fieldTools(wbs(), registry.libraryPath))) }
   }
-  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, otherApp: otherApp(appChat), central, chat, debate: debating(chat), naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), commits: !!chat && !!ctx.agentChats?.commits(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), ...(!appChat && !central && chat && researchTools(chat)), screen: screening(appChat), guided: guidedChat(appChat ?? chat, central),
+  const mcpFor = (appChat?: string, central?: boolean, chat?: string) => createMcpServer({ baseUrl: 'http://workbench.local', key: ctx.opts.key, fetch: injectFetch(app), appChat, otherApp: otherApp(appChat), central, chat, debate: debating(chat), naming: !!chat && !!ctx.agentChats?.naming(chat), main: !!chat && !!ctx.agentChats?.isMain(chat), commits: !!chat && !!ctx.agentChats?.commits(chat), asked: chat ? ctx.agentChats?.askedOf(chat)?.kind : undefined, converts: !!chat && !!ctx.agentChats?.convertsOf(chat), ...(!appChat && !central && chat && researchTools(chat)), screen: screening(appChat), ...(!appChat && (central || chat) && { forms: () => myFormsText(registry.configDir) }), guided: guidedChat(appChat ?? chat, central),
     wroteRecord: (rid, target, entry) => { const id = chat ?? appChat; if (id) ctx.agentChats?.noteWrote(id, wroteOf(rid, target, entry)) } })
   // Codex · Gemini (10/30, ACP): 대화마다 앱 MCP를 HTTP 입구로 연다 (agentMcpHttp.ts)
   const chatMcp = registerChatMcp(app, mcpFor)
@@ -240,6 +241,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
     // 받는 지침 · 말 (12/4 D1): 소개 절은 이 서버의 앱(저장소 또는 내려받은 앱 폴더), 사용자 원칙은 설정 폴더의 개인 저장소 사본
     // 지침을 만들지 못하면 대화를 멈추지 않고 옛 안내(AGENTS.md · rules부터)로 연다 (12/4 D1 독립 검토)
     guide: (o) => { try { return agentGuide({ ...o, configDir: registry.configDir, devReport: devReportOn(outsideApp(ctx.opts), registry.agents) }) } catch (e) { console.warn(`받는 지침을 만들지 못함: ${(e as Error).message}`); return '' } },
+    report: () => formFields(REPORT_FORM, undefined, registry.configDir),
     lang: () => agentLang(registry.ui?.language),
     // 단체방 · 토론 (12/2): 이 컴퓨터의 config.yaml plugins: group-room. 새 설치는 꺼짐, 옛 설치는 켜짐
     groupRoom: () => groupRoomOn(registry.plugins),
@@ -339,12 +341,12 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
 
   /** 고를 수 있는 모델 (맥의 Claude Code에게 물어 30분 기억, 못 띄우면 빈 목록) */
   // 저장소 스킬은 그 대화가 받는 것과 같은 곳에서 (agentChatsRun.ts skillsRepo): 앱 고치기는 앱 저장소(작업 폴더도 같은 스킬), 중앙 · 토론은 받지 않는다
-  app.get<{ Querystring: { rid?: string } }>('/api/agent-chats/extras', replies(C.ChatExtras), async (req): Promise<C.ChatExtras> => {
+  app.get<{ Querystring: { rid?: string; agent?: string } }>('/api/agent-chats/extras', replies(C.ChatExtras), async (req): Promise<C.ChatExtras> => {
     const rid = req.query.rid
     const repo = !rid || rid === C.CENTRAL_RID || rid === C.DEBATE_RID ? undefined
       : rid === C.APP_RID ? ctx.opts.appRepo?.root
       : (() => { try { return repoPath(rid) } catch { return undefined } })()
-    const x = chatExtras(MCP_NAME, repo)
+    const x = chatExtras(MCP_NAME, repo, isAcp(req.query.agent))
     return rid ? { ...x, connectors: x.connectors.filter((s) => mcpStore.allowed(s.name, rid)) } : x
   })
   app.get<{ Querystring: { agent?: string } }>('/api/agent-chats/models', replies(C.ChatModels), async (req): Promise<C.ChatModels> => ({ models: await chats.models(isAcp(req.query.agent) ? req.query.agent : undefined) }))

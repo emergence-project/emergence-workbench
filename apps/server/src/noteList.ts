@@ -9,7 +9,7 @@ import { trackedMove } from './writeLog.js'
 import { wikiTargets } from './knowledge.js'
 import { msKeyOf } from './manuscript.js'
 import { readNoteMeta } from './noteMeta.js'
-import { setReview, splitFrontmatter, type ReviewChoice } from './conceptNotes.js'
+import { reviewedAt, reviewOf, setReview, splitFrontmatter, type ReviewChoice } from './conceptNotes.js'
 import { scanTasks } from './tasks.js'
 import { readTopics, takeDescription, type Topic } from './topics.js'
 import { ConflictError, NOTE_DIRS, WorkbenchError, type Workbench } from './workbench.js'
@@ -76,6 +76,9 @@ function sourceOf(wb: Workbench, n: OwnNote, manuscripts: Manuscripts): Source |
   try { y = (YAML.parse(yamlText) ?? {}) as Record<string, unknown> } catch { /* 읽지 못하면 머리말 없이 */ }
   const meta = readNoteMeta(abs, body, undefined, y)
   const i = manuscripts.findIndex((m) => m.path === n.path)
+  // 확인은 Markdown 노트에만 있다. 본문은 확인할 때(setReview)와 같게 머리말을 뺀 글로 견준다
+  const review = abs.endsWith('.md') ? reviewOf(y, splitFrontmatter(body).body) : 'none'
+  const at = reviewedAt(y)
   const kind = isNoteCategory(y.kind) ? y.kind : n.kind === 'calc' && y.kind !== KIND_NONE ? 'calc' : undefined
   return {
     row: {
@@ -84,7 +87,7 @@ function sourceOf(wb: Workbench, n: OwnNote, manuscripts: Manuscripts): Source |
       status: meta.state ? STATE_TO_STATUS[meta.state] : 'in-progress', ...(meta.resume && { resume: meta.resume }),
       ...(kind && { kind }), ...(kind && !isNoteCategory(y.kind) && { kindAuto: true as const }),
       ...(meta.summary && { description: meta.summary }), ...(meta.summaryAuto && { descriptionAuto: true as const }),
-      topics: [], star: y.star === true, ...(y.locked === true && { locked: true as const }), mtime, hash: hashOf(yamlText),
+      topics: [], star: y.star === true, ...(y.locked === true && { locked: true as const }), ...((review === 'ok' || review === 'changed') && { review, ...(at && { reviewedAt: at }) }), mtime, hash: hashOf(yamlText),
     },
     body, headTopics: uniq([...(n.topic ? [n.topic] : []), ...asList(y.topics)]), concepts: uniq(asList(y.concepts)),
   }

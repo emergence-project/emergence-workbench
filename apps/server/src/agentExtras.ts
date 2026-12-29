@@ -102,9 +102,12 @@ export function userConnectors(reserved: string): Record<string, McpConfig> {
 
 /**
  * 화면의 / 메뉴 · @ 메뉴에 보일 것. repo = 그 대화가 받는 저장소 스킬의 저장소 (12/5 할 일 32):
- * 에이전트가 받는 것과 같게 이름이 같으면 사용자 스킬만 둔다 (skillsPluginDir)
+ * 에이전트가 받는 것과 같게 이름이 같으면 사용자 스킬만 둔다 (skillsPluginDir).
+ * other = Claude가 아닌 에이전트: 위의 스킬과 커넥터를 앱이 넘기지 않는다. 작업 폴더의 .agents/skills만 스스로 읽는다 (12/29, Codex 0.180 · Antigravity 1.6.4로 확인).
+ * 그 에이전트의 사용자 설정에 든 것은 보이지 않는다: 격리된 대화에서는 꺼지거나 읽지 못한다
  */
-export function chatExtras(reserved: string, repo?: string): ChatExtras {
+export function chatExtras(reserved: string, repo?: string, other = false): ChatExtras {
+  if (other) return { skills: repo ? skillsIn(path.join(repo, '.agents', 'skills'), repo).map(({ name, description }) => ({ name, description, repo: true })) : [], connectors: [] }
   const mine = userSkills()
   const theirs = repo ? repoSkills(repo).filter((r) => !mine.some((u) => u.id.toLowerCase() === r.id.toLowerCase())) : []
   return {

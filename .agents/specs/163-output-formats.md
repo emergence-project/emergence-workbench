@@ -56,16 +56,22 @@ summary: "설정에 「작업물」 쪽을 두어, 에이전트가 만드는 보
 ## 8. 완료 조건
 - [x] C1. 설정 › 연구에 「작업물」 쪽이 있고, 보고서 · 표 · 그림 · 슬라이드의 선택이 위 표와 같다. (시험 · 그림)
   - 근거: `apps/web/src/OutputFormatSettings.test.tsx`, 그림 `settings-formats`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C2. 고른 값은 앱을 다시 켜도 남고, 설정 파일의 모르는 값은 처음 값으로 읽힌다. (시험)
   - 근거: `apps/server/src/app.test.ts`, `packages/core/src/output-formats.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C5. 새로 더한 형식 열하나가 다른 앱으로 열리고, py · js · ts · command는 거절된다. 링크가 가리키는 실제 파일의 형식도 지금처럼 본다. (시험)
   - 근거: `packages/core/src/output-formats.test.ts`, `apps/server/src/project.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C6. `output_add`의 설명 앞부분에 형식과 따르는 차례가 있고, 자동인 것에는 고르는 기준 넷이 있다. 고른 것에는 기준이 없다. (시험)
   - 근거: `apps/server/src/madeNote.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C7. 프로젝트에서 표를 tsv로, 앱에서 csv로 정하면 그 프로젝트의 대화는 tsv를, 다른 프로젝트의 대화는 csv를 받는다. 「앱 설정을 따름」으로 되돌리면 `research.yaml`에서 그 칸이 없어진다. (시험)
   - 근거: `apps/server/src/madeNote.test.ts`(앱을 띄워 대화 둘의 도구 설명과 `research.yaml`을 본다)
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C8. 설정 찾기에서 「csv」 · 「html」 · 「형식」으로 이 쪽을 찾는다. (시험)
   - 근거: `apps/web/src/settingsSearch.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - C9. 에이전트가 정한 형식으로 작업물을 건넨다. (사용자 확인)
   - 해 보기: 표를 csv로 정하고 새 대화에 작은 표를 부탁하면 csv 작업물이 온다 · 화면 #/settings/formats
 

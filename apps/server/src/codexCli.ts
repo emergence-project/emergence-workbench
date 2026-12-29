@@ -188,14 +188,18 @@ export async function fileText(file: string): Promise<string> {
   return text.map((p, i) => `[${t(`${i + 1}쪽`, `page ${i + 1}`)}]\n${p}`).join('\n\n').slice(0, MAX)
 }
 
+/** `codex --version`의 답이 --effort가 생긴 0.180 이후인가 */
+const hasEffort = (version = ''): boolean => { const [, major, minor] = /(\d+)\.(\d+)\./.exec(version) ?? []; return Number(major) > 0 || Number(minor) >= 180 }
+
 /**
  * 고른 모델 · 노력을 codex exec 인자로 (토론 자리 · 방 참가자). 모델 값은 ACP 목록과 같은 꼴인 「이름/깊이」나 「이름[깊이]」이고(12/26), 깊이가 없으면 노력을 쓴다.
  * 모델에 붙은 깊이는 Codex가 그 모델에 있다고 알린 것이라 그대로 넘기고(max · ultra까지), 따로 고른 노력의 max만 xhigh로 바꾼다
+ * 노력은 전용 인자(--effort, 0.180부터)로 넘긴다. 전의 Codex에는 그 인자가 없어 -c로 넘긴다: -c는 0.175부터 곧 없앨 것으로 적혔다
  */
-export function codexPickArgs(o: { model?: string; effort?: string }): string[] {
+export function codexPickArgs(o: { model?: string; effort?: string; version?: string }): string[] {
   const [, base = o.model, depth] = /^(.+)\[(minimal|low|medium|high|xhigh|max|ultra)\]$/.exec(o.model ?? '') ?? /^(.+)\/([^/]+)$/.exec(o.model ?? '') ?? []
   const effort = depth ?? (o.effort === 'max' ? 'xhigh' : o.effort)
-  return [...(base && base !== 'default' ? ['-m', base] : []), ...(effort && /^(minimal|low|medium|high|xhigh|max|ultra)$/.test(effort) ? ['-c', `model_reasoning_effort="${effort}"`] : [])]
+  return [...(base && base !== 'default' ? ['-m', base] : []), ...(effort && /^(minimal|low|medium|high|xhigh|max|ultra)$/.test(effort) ? hasEffort(o.version) ? ['--effort', effort] : ['-c', `model_reasoning_effort="${effort}"`] : [])]
 }
 
 /**
@@ -255,7 +259,7 @@ export function codexAppGuideConfig(cwd: string): { project_doc_max_bytes: numbe
   return { project_doc_max_bytes: 0, skills: { config: names.map((n) => ({ path: path.join(dir, n, 'SKILL.md'), enabled: false })) } }
 }
 
-/** 위 설정을 codex 명령줄의 -c 인자로 (값은 TOML) */
+/** 위 설정을 codex 명령줄의 -c 인자로 (값은 TOML). 이 둘에는 전용 인자가 없고, Codex 0.180도 -c로 받는다 (12/29) */
 export function codexAppGuideArgs(cwd: string): string[] {
   const c = codexAppGuideConfig(cwd)
   if (!c) return []
@@ -300,7 +304,7 @@ export async function codexAsk(configDir: string, cwd: string, prompt: string, f
     p.stdin.end(full)
   })
   try {
-    const args = codexPickArgs(pick)
+    const args = codexPickArgs({ ...pick, version: pick.effort || pick.model ? versionOf(bin) : undefined })
     let r = await run(args)
     let refused = 'answer' in r ? undefined : unsupportedModel(r.err)
     // 앱이 고르지 않은 기본 모델이 거절되면 이 계정이 쓸 수 있는 모델로 한 번 더 묻는다 (토론 자리에서 사용자가 고른 모델은 바꾸지 않는다)

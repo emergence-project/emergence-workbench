@@ -156,7 +156,11 @@ await caseOf('output-svg-drag-stays', async (page) => {
     await legend.waitFor()
     assert.equal(await frame.getByRole('button', { name: '0.0' }).count(), 0, 'A tick label can be dragged')
     const drag = async (what, dx, dy) => {
-      const was = await what.boundingBox()
+      // 안내 글이 나타나 틀의 크기가 바뀌면 틀이 단추를 모두 새로 만든다 (svgFrame.ts show): 자리가 멎은 뒤에 끈다
+      let last = await what.boundingBox()
+      await eventually(async () => { const b = await what.boundingBox(), same = !!b && !!last && b.x === last.x && b.y === last.y; last = b; return same }, 'The part to drag does not come to rest')
+      const was = last
+      assert(was)
       await page.mouse.move(was.x + was.width / 2, was.y + was.height / 2)
       await page.mouse.down()
       await page.mouse.move(was.x + was.width / 2 + dx, was.y + was.height / 2 + dy, { steps: 5 })

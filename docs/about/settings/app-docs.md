@@ -28,6 +28,7 @@ code:
   - apps/server/src/appDocsDone.ts
   - apps/server/src/oneComputer.ts
   - packages/core/src/doc-check.ts
+  - packages/core/src/goal-parts.mjs
   - apps/server/src/routes/appDocs.ts
   - packages/core/src/contract/appDocs.ts
   - packages/core/src/spec-doc.mjs
@@ -101,6 +102,11 @@ code:
 - **글 한 장**도 같은 틀에서 봅니다. 비전 글에서는 사용자의 말 원문을 접어 두고 「내 말 원문 보기」로 폅니다. 정보 패널은 상태 · 영역 · 상위 목표 · 맡은 에이전트와 파일 · 고친 때를 보입니다.
   - 글 머리줄은 왼쪽에 위치와 제목, 오른쪽에 행동(연필 · 「진행 승인」 등)을 둡니다. 명세의 단추는 「진행 승인」이고, 툴팁이 「이대로 만들어도 됨」과 만든 뒤에 누를 「확인함」을 알립니다. 목표의 단추는 「승인」입니다. 따로 「묻기」 단추를 두지 않고, 글에 묻는 일은 오른쪽 레일의 에이전트 칸이 합니다(연 글이 붙습니다).
   - 상태가 있는 글(명세 · 목표)은 머리줄 바로 아래 한 줄 띠에 왼쪽에 지금 상태, 오른쪽에 완료 조건이 있으면 「완료 조건 n/m」을 보입니다. 단위(PR)의 진행 수와 설명 글은 띠에 두지 않고, 닫지 않습니다. 상태가 없는 글에는 띠가 없습니다.
+- **목표 한 장**은 왜 정했는지와 무엇이 되면 이룬 것인지를 보입니다.
+  - 「배경과 이유」는 배경 · 이유 · 고르지 않은 방향 · 다시 볼 때입니다. 2026-12-29부터 정하는 목표는 이 네 칸이 비면 승인할 수 없고, 빈 칸이 화면에 보입니다. 앞의 목표는 그대로 두고, 앱이나 에이전트가 배경을 지어내지 않습니다.
+  - 「이룬 것으로 볼 조건」은 조건마다 채우는 명세와 확인하는 방법을 보입니다. 명세가 머리말 `meets`에 적은 조건입니다. 없으면 「채우는 명세 없음」입니다. 번호 없이 적은 줄도 그 아래에 그대로 보입니다. 다른 계정의 초안은 세지 않습니다.
+  - 바꾸거나 그만둔 목표는 바꾼 이유 · 배운 것 · 다시 하지 않을 것을 먼저 보이고, 처음의 배경과 이유를 그 아래에 보입니다. 이 칸이 비면 검사가 막습니다.
+  - 배경도 조건도 적지 않은 옛 목표는 글 그대로 보입니다.
 - **승인한 명세**는 어디까지 됐는지를 먼저 보입니다. 맨 위 「지금 어디까지」에 7 작업 계획 · 8 완료 조건 · 6 확인할 것을 펼치고, 나머지 칸은 그 아래 「승인한 내용」에 승인한 날짜와 함께 한 줄씩 접습니다. 승인한 뒤 승인받은 칸이 바뀌었거나 「앱에서 승인」이 남은 명세는 다시 읽고 승인하도록 승인하기 전의 모양으로 보이고, 진행은 「승인할 내용」 위에 둡니다.
   - 「완료 조건」은 조건마다 한 줄이고, 오른쪽에 확인하는 방법과 근거의 수를 보입니다. `[x]`는 있지만 앱이 읽을 근거가 없으면 「체크만 있음」, 둘 다 없으면 「아직 근거 없음」입니다. 앱이 줄로 보인 두 칸(7 · 8)은 「명세에 적은 글 보기」로 원문과 근거의 링크를 폅니다.
   - 「작업 계획」(다시 승인할 명세에서는 「진행」)은 단위(PR)마다 기다림 · 구현 중 · 내 답을 기다림 · 합침을 보이고, 제목 줄에 `PR 1/6 합침`처럼 합친 수를 적습니다. 수는 PR에서 세고 글에 적지 않습니다. 명세 목록과 문서 홈에는 보이지 않습니다.
@@ -291,6 +297,11 @@ code:
 - **Any document.** In the vision document the user's own words are folded, and Show my words opens them. The info panel shows status, areas, goal, agent, file and last change.
   - The document header holds the place and title on the left and the actions (the pencil, Approve to build and so on) on the right. On a spec the button is Approve to build; its tooltip says that it means "OK to build as written" and that Checked comes after it is built. On a goal the button is Approve. There is no separate Ask button: asking about the document is done in the agent pane on the right rail, which attaches the open document.
   - A document with a status (specs and goals) shows a one-line band right under the header: the current status on the left and, when it has conditions, "Conditions n/m" on the right. The band holds no progress count of the parts (pull requests) and no explanation, and it cannot be closed. A document without a status has no band.
+- **A goal** shows why it was set and what must be true for it to be reached.
+  - "Background and reason" holds the background, the reason, the directions not taken and when to look again. A goal set from 2026-12-29 on cannot be approved while one of these four is empty, and the screen shows the empty ones. Earlier goals stay as they are, and neither the app nor an agent makes up a background.
+  - "Reached when" shows, for each condition, the specs that fill it and how to check it. These are the conditions a spec lists under `meets` at its top. If there are none, it says "No spec fills it". Lines written without a number are shown below as they are. Drafts of other accounts are not counted.
+  - A changed or stopped goal shows first why it changed, what was learned and what not to try again. The first background and reason come below. A check fails while one of these is empty.
+  - An older goal with neither a background nor conditions is shown as written.
 - **An approved spec** shows first how far the work is. "Where it stands" at the top opens 7 work plan, 8 done when and 6 to check. The other parts are folded to one line each under "What you approved", with the date of approval. When an approved part changed after approval, or the spec can still be approved in the app, the spec looks as it did before approval, so that the user reads and approves it again, and the progress stands above "What you approve".
   - Done when shows one line per condition, with how it is checked and the number of evidence items on the right. A condition with `[x]` but no evidence the app can read says Only ticked, and one with neither says No evidence yet. For the two parts the app shows as lines (7 and 8), Show the written text opens the original text and the evidence links.
   - Work plan (Progress, on a spec to approve again) shows each unit (pull request) as waiting, in progress, waiting for your answer or merged, with the merged count on the heading line, such as `1/6 PRs merged`. The count comes from pull requests and is not written in the document. The spec list and Docs home do not show it.

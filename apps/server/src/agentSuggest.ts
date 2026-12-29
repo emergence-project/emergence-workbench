@@ -5,7 +5,7 @@
 // (내 이름만 남기면 에이전트 문장이 사람 문단으로 보여 다음 에이전트 고침이 막힌다).
 import fs from 'node:fs'
 import type { EditTarget, SuggestionSay } from '@rw/core/contract/agentEdits'
-import { diffBlocks, joinBlocks, readTarget, sectionAt, splitBlocks, writeTarget, type AgentEditStore, type Hunk, type TargetIo } from './agentEdits.js'
+import { diffBlocks, joinBlocks, keepChecked, readTarget, sectionAt, splitBlocks, writeTarget, type AgentEditStore, type Hunk, type TargetIo } from './agentEdits.js'
 import { fillBlank, headOf, placeOf } from './agentEditsDiff.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -218,6 +218,7 @@ export function decideSuggestion(io: TargetIo, store: AgentEditStore, id: string
     const next = s.add ? putPart(st.text, put) : takeInto(st.text, put)
     if (next === null) throw new WorkbenchError(409, t('그사이 그 문단이 바뀌어 승인하지 못했습니다. 거절하고 다시 고쳐 달라고 해 주세요', 'Not approved: that paragraph changed in the meantime. Reject it and ask again'))
     hash = writeTarget(io, s.target, next, st.hash)
+    if (st.checked) hash = keepChecked(io, s.target, hash)
     follow = (all) => followTaken(relocate(all, key, st.text), done, put.after, next)
   }
   store.update((d) => { d.suggestions = follow(d.suggestions ?? []).filter((x) => x.id !== id) })

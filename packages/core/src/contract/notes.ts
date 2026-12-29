@@ -42,6 +42,10 @@ export const NoteRow = z.object({
   star: z.boolean(),
   /** 고치기 잠금 (note.yaml locked: true, 명세 70): 앱과 에이전트가 본문을 고치지 않는다 */
   locked: z.literal(true).optional(),
+  /** 사용자의 확인 (note.yaml checked, 명세 156): ok = 정본(✓), changed = 확인 뒤 본문이 바뀜. 확인 전이거나 LaTeX 노트면 없음 */
+  review: CheckState.exclude(['none']).optional(),
+  /** 확인한 날 (YYYY-MM-DD) */
+  reviewedAt: z.string().optional(),
   mtime: z.number(),
   /** 머리말 파일의 해시 (고칠 때 baseHash) */
   hash: z.string(),
