@@ -205,7 +205,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const uploads = new ChatUploads(path.join(registry.configDir, 'agent-uploads'))
   const chats: ProposeCardChats = new ProposeCardChats({
     dir: path.join(registry.configDir, 'agent-chats'), uploads,
-    ...(!runner && (ctx.opts.agentKeeper || ctx.opts.appRepo?.steps.canRestart()) && keeperFits(path.join(registry.configDir, 'keepers')) && { keeper: { root: path.join(registry.configDir, 'keepers'), on: () => fs.existsSync(path.join(registry.configDir, KEEPER_SWITCH)), quits: () => !!ctx.opts.agentKeeper?.quits } }),
+    ...(!runner && (ctx.opts.agentKeeper || ctx.opts.appRepo?.steps?.canRestart()) && keeperFits(path.join(registry.configDir, 'keepers')) && { keeper: { root: path.join(registry.configDir, 'keepers'), on: () => fs.existsSync(path.join(registry.configDir, KEEPER_SWITCH)), quits: () => !!ctx.opts.agentKeeper?.quits } }),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(Object.assign(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir), { usage: codexUsageOf(registry.configDir) })), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
     // 사용자가 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나
