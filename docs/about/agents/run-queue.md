@@ -29,6 +29,8 @@ code:
 - 중앙 대화와 그것이 급히 연 앱 고치기는 줄을 서지 않고 그 수에도 들지 않습니다(11/19). 중앙이 여는 앱 고치기의 자리는 [중앙 대화](#/about/agents/central-conversation)에 있습니다.
 - 대화의 셸은 계산 스레드 수의 처음 값(`OMP_NUM_THREADS` · `VECLIB_MAXIMUM_THREADS`)을 받습니다(12/23). 「자동」이면 새 대화의 몫으로 본 코어 2개이고(코어가 6개보다 적으면 1), 수를 골랐으면 코어 수를 그 수로 나눈 것입니다(18코어 · 8개면 2). 사용자가 이 컴퓨터의 환경에 정한 값이 있으면 그 값을 둡니다. 에이전트는 코어가 비었을 때 명령마다 올릴 수 있습니다. 이 값을 읽지 않는 계산(multiprocessing · Julia 스레드 · JAX)은 나뉘지 않습니다.
 - 대화가 돌리는 이 앱의 시험도 일꾼 수를 나눕니다(12/26). 셸이 같은 몫을 `RW_TEST_SHARE`로 받고, 시험은 시작할 때 CPU를 재서 몫과 쉬는 코어의 절반 가운데 큰 쪽만큼 일꾼을 띄웁니다(`scripts/test-workers.ts`). CI와 사용자가 터미널에서 직접 돌리는 시험은 그대로입니다.
+- 앱 고치기 대화의 에이전트와 그것이 돌리는 검사 · 시험 · 빌드는 CPU 순위가 낮습니다(12/29). CPU가 모자라면 앱, 연구 대화의 계산, 사용자의 다른 프로그램이 먼저 쓰고, 한가하면 속도는 그대로입니다. 메모리가 모자라 느린 것은 줄지 않습니다. `app_submit`이 올리기 전에 돌리는 검사는 앱이 돌리므로 원래 순위입니다. 늦어진 시험이 떨어지지 않게, 대화가 돌리는 이 앱의 시험은 하나의 제한 시간이 120초입니다(CI는 그대로입니다).
+- 형식 검사(`pnpm type-check`)는 앞의 결과를 작업 폴더의 `.build/`에 두고, 바뀐 파일과 그 영향을 받는 파일만 다시 검사합니다(12/29). CI는 저장한 결과 없이 전체를 검사합니다.
 - 피드백 대화 하나는 피드백 하나를 맡습니다(12/2). 설정 › 여러 기기로 쓰기에서 서버 컴퓨터를 정했으면 피드백 대화는 서버에서만 열리고, 다른 컴퓨터에서 맡긴 것도 서버로 넘어갑니다(11/20).
 ### 목적
 - 대화를 많이 맡겨도 컴퓨터가 느려지거나 멈추지 않게 합니다.
@@ -62,6 +64,10 @@ code:
   - 까닭: 대화가 많으면 이 컴퓨터의 자리가 모자란다. 버린 안: 피드백을 앱이 저절로 클라우드에 넘기기(사용자 「앱 피드백 시험 말고, 앱 수정을 claude cloude에서 할 수 있으면 되.」). claude.ai의 정기 작업을 앱이 부르기(12/27에 만들었다가 12/28에 바꿈): 사용자가 원한 것은 「정기 작업이 아니라 클라우드에서 일반 대화」다. 가짜 터미널로 앱이 혼자 열기: 사람이 쓰는 터미널에서만 되게 한 제한을 피해 가는 것이라, Enter는 사용자가 누른다.
   - 다시 볼 때: 프로그램이 일반 클라우드 대화를 여는 공식 길이 생기거나, Codex나 Antigravity에 맡기는 길이 확인되거나, 클라우드의 대화를 읽고 멈추는 공식 길이 생길 때.
   - 출처: #1863 · #2028, 사용자 시안 승인 12/27 · 12/28
+- **앱 고치기 대화의 에이전트와 그 명령은 낮은 CPU 순위로 돌리고, 형식 검사는 앞의 결과를 다시 쓴다.** (2026-12-29)
+  - 까닭: 앱 고치기 대화가 10개쯤 되면 컴퓨터가 느려졌다. 앱 고치기의 기본은 이 컴퓨터이고, 클라우드는 사용자가 원할 때만 쓴다.
+  - 다시 볼 때: CPU가 바쁠 때 시간 제한이 있는 시험이 자주 떨어지거나, 이 컴퓨터에서 통과한 형식 검사가 CI에서 떨어질 때.
+  - 출처: 사용자 결정 12/29
 
 <!-- en -->
 - A new conversation starts while this computer has room (memory 11/19, CPU 12/26). Room means that at least 25% and 6 GB of memory are free and the CPU was at most 80% busy over the last minute. Up to 3 always run, whatever the room. Running conversations are never stopped.
@@ -73,6 +79,8 @@ code:
 - The central conversation and the urgent app fix it opens never queue and do not count toward the number (11/19). The room for app fixes Central opens is in [Central conversation](#/about/agents/central-conversation).
 - A conversation's shell gets a starting number of compute threads (`OMP_NUM_THREADS`, `VECLIB_MAXIMUM_THREADS`) (12/23). With Automatic it is 2, the cores set aside for a new conversation (1 with fewer than 6 cores). With a picked number it is the number of cores divided by that number (2 for 18 cores and 8 conversations). A value the user set in this computer's environment stays. The agent can raise it for one command when cores are idle. Computations that do not read these values (multiprocessing, Julia threads, JAX) are not shared out.
 - The app's own tests that a conversation runs also share out their workers (12/26). The shell gets the same share as `RW_TEST_SHARE`. When the tests start, they measure the CPU and use the larger of that share and half of the idle cores (`scripts/test-workers.ts`). CI and the tests the user runs in a terminal do not change.
+- The agent of an app-fix conversation, and the checks, tests and builds it runs, have a low CPU priority (12/29). When the CPU is short, the app, the computations of research conversations and the user's other programs go first. When it is idle, the speed is the same. Slowness from too little memory does not change. The checks `app_submit` runs before pushing are run by the app, so they keep the usual priority. So that slowed tests do not fail, one test of this app has a limit of 120 seconds in a conversation (CI does not change).
+- The type check (`pnpm type-check`) keeps its last result in `.build/` of the work folder and checks again only the changed files and the files they affect (12/29). CI has no saved result and checks everything.
 - One feedback conversation handles one feedback item (12/2). When a server computer is set in Settings › Use on several devices, feedback conversations open only on the server, and items handed off on other Macs go to the server (11/20).
 ### Purpose
 - Keep the computer from slowing down or stalling when many conversations are handed off.
@@ -106,3 +114,7 @@ code:
   - Why: with many conversations this computer runs out of room. Rejected: the app hands feedback to the cloud by itself (the user wants app fixes in the cloud, not a feedback trial); the app calls a routine on claude.ai (built 12/27, replaced 12/28), because the user wants an ordinary cloud conversation, not a routine; the app opens it alone through a fake terminal, which gets around the rule that the command works only in a person's terminal, so the user presses Enter.
   - Revisit when: an official way for a program to open an ordinary cloud conversation appears, a way to hand work to Codex or Antigravity is confirmed, or an official way to read and stop cloud conversations appears.
   - Source: #1863 · #2028, the user's mockup approvals 12/27 and 12/28
+- **The agent of an app-fix conversation and its commands run at a low CPU priority, and the type check reuses its last result.** (2026-12-29)
+  - Why: the computer got slow with about 10 app-fix conversations. App fixes run on this computer by default, and the cloud is used only when the user wants it.
+  - Revisit when: tests with a time limit often fail while the CPU is busy, or a type check that passed here fails in CI.
+  - Source: user decision 12/29
