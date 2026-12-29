@@ -1,5 +1,5 @@
 // ---------- 개념노트 (Markdown, shared-library/concepts/*.md, 서버 conceptNotes.ts) ----------
-import type { ConceptBib, ConceptBrief, ConceptSearch, ConceptLinks, ConceptList, ConceptMacros, ConceptTemplate, ConceptMd, ConceptResolved, ConceptRows, ConceptSources, ConceptSubjects, ConceptUsage, ConceptBodyBody, ConceptCheck, ConceptIssue, ConceptSort, ConceptMissing, ConceptRelinkBody, ConceptRelinked, ConceptRelinkUndoBody, ConceptRelinkUndone, ConceptTitleBody } from '@rw/core/contract/concepts'
+import type { ConceptBib, ConceptBrief, ConceptSearch, ConceptLinks, ConceptList, ConceptMacros, ConceptTemplate, ConceptMd, ConceptResolved, ConceptRows, ConceptSources, ConceptSubjects, ConceptUsage, ConceptBodyBody, ConceptCheck, ConceptIssue, ConceptSort, ConceptMissing, ConceptRelinkBody, ConceptRelinked, ConceptRelinkUndoBody, ConceptRelinkUndone, ConceptTitleBody, ConceptScopeBody } from '@rw/core/contract/concepts'
 import { enc, json, req, send } from './http'
 import type { FileLastChange } from '@rw/core/contract/history'
 import type { LibraryGitPlan, LibraryGitStarted, LibraryRepo } from '@rw/core/contract/library'
@@ -20,6 +20,8 @@ export const conceptsApi = {
   /** 사용자 확인 고르기: 표시 없음 · 검토 예정 · 확인함 */
   /** 제목 되돌리기 (명세 83): 바꾸기 전 별칭을 그대로 돌려놓는다. 제목 바꾸기는 docs/head로 한다 (명세 70) */
   setTitle: (id: string, title: string, baseHash: string, aliases?: string[]) => req(`/api/concepts/${enc(id)}/title`, send('POST', { title, baseHash, ...(aliases && { aliases }) } satisfies ConceptTitleBody)).then((r) => json<ConceptMd>(r)),
+  /** 지식 종류 (명세 165): 프로젝트 공통지식으로 적거나 일반지식으로 돌린다. 본문과 확인함은 그대로 */
+  setScope: (id: string, shared: boolean, baseHash: string) => req(`/api/concepts/${enc(id)}/scope`, send('PUT', { shared, baseHash } satisfies ConceptScopeBody)).then((r) => json<ConceptMd>(r)),
   assetUrl: (name: string) => `/api/concepts/asset?name=${enc(name)}`,
   /** 색인에서 한 쪽씩 (노트가 수만 개여도 전체를 받지 않는다) */
   list: (q: ConceptListQuery) => req(`/api/concepts/list?${listQs(q)}`).then((r) => json<ConceptList>(r)),
@@ -55,7 +57,7 @@ export const conceptsApi = {
   undoRelink: (undo: string) => req('/api/concepts/relink/undo', send('POST', { undo } satisfies ConceptRelinkUndoBody)).then((r) => json<ConceptRelinkUndone>(r)),
 }
 
-export interface ConceptListQuery { subjectPrefix?: string; issue?: ConceptIssue; check?: ConceptCheck; ids?: string[]; sort?: ConceptSort; dir?: 'asc' | 'desc'; q?: string; subject?: string; filter?: 'all' | 'unfinished' | 'checked'; showEmpty?: boolean; offset?: number; limit?: number }
+export interface ConceptListQuery { subjectPrefix?: string; issue?: ConceptIssue; check?: ConceptCheck; ids?: string[]; sort?: ConceptSort; dir?: 'asc' | 'desc'; q?: string; subject?: string; filter?: 'all' | 'unfinished' | 'checked'; showEmpty?: boolean; scope?: 'shared'; offset?: number; limit?: number }
 function listQs(q: ConceptListQuery): string {
   const p = new URLSearchParams()
   for (const k of ['subjectPrefix', 'issue', 'check', 'sort', 'dir'] as const) if (q[k] !== undefined) p.set(k, q[k])
@@ -64,6 +66,7 @@ function listQs(q: ConceptListQuery): string {
   if (q.subject !== undefined) p.set('subject', q.subject)
   if (q.filter) p.set('filter', q.filter)
   if (q.showEmpty) p.set('showEmpty', '1')
+  if (q.scope) p.set('scope', q.scope)
   if (q.offset) p.set('offset', String(q.offset))
   if (q.limit) p.set('limit', String(q.limit))
   return p.toString()

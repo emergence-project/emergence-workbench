@@ -44,7 +44,7 @@ const pixels = (el: HTMLElement, width: string) => {
   return parseFloat(name ? getComputedStyle(el).getPropertyValue(name) : width) || 48
 }
 
-export function ListTable<R>({ rows, cols, rowKey, label, sort, onSort, widths = {}, onWidths, picked, onRow, onOpen, rowTip, rowUi, rowItem, headUi = '표 머리', add, busy, className }: {
+export function ListTable<R>({ rows, cols, rowKey, label, sort, onSort, widths = {}, onWidths, picked, onRow, onOpen, rowTip, rowUi, rowItem, headUi = '표 머리', stack, add, busy, className }: {
   rows: R[]; cols: ListColumn<R>[]; rowKey(r: R): string
   /** 표 이름 (aria-label) */
   label: string
@@ -60,6 +60,8 @@ export function ListTable<R>({ rows, cols, rowKey, label, sort, onSort, widths =
   /** 줄의 data-ui · data-ui-item */
   rowUi: string; rowItem(r: R): string
   headUi?: string
+  /** 있으면 열 대신 줄마다 이것 하나를 그린다: 폰에서 표를 옆으로 밀지 않게 (머리와 정렬은 없다). 안은 StackRow */
+  stack?(r: R): ReactNode
   /** 머리 바로 아래 점선 더하기 줄 (AddRow) */
   add?: ReactNode
   busy?: boolean
@@ -95,8 +97,8 @@ export function ListTable<R>({ rows, cols, rowKey, label, sort, onSort, widths =
   }
   const total = `calc(${cols.map(colWidth).join(' + ')})`
   return (
-    <div className={cx('lt-table', className)} ref={table} role="table" aria-label={label} aria-busy={busy} style={{ minWidth: total }}>
-      <div className="lt-tr lt-th" role="row" data-ui={headUi}>
+    <div className={cx('lt-table', className)} ref={table} role="table" aria-label={label} aria-busy={busy} style={stack ? undefined : { minWidth: total }}>
+      {!stack && <div className="lt-tr lt-th" role="row" data-ui={headUi}>
         {cols.map((c) => {
           const name = c.head ?? c.label
           return (
@@ -111,7 +113,7 @@ export function ListTable<R>({ rows, cols, rowKey, label, sort, onSort, widths =
             </div>
           )
         })}
-      </div>
+      </div>}
       {add && <div role="row" className="lt-add"><div role="cell">{add}</div></div>}
       {rows.map((r) => {
         const key = rowKey(r)
@@ -119,7 +121,7 @@ export function ListTable<R>({ rows, cols, rowKey, label, sort, onSort, widths =
           <div key={key} role="row" className={cx('lt-tr', picked === key && 'on')} data-ui={rowUi} data-ui-item={rowItem(r)} tabIndex={0} title={rowTip?.(r)}
             onClick={() => onRow(r)} onDoubleClick={onOpen && (() => onOpen(r))}
             onKeyDown={(e) => { if (e.key === 'Enter') (onOpen ?? onRow)(r) }}>
-            {cols.map((c) => {
+            {stack ? <div role="cell" className="lt-cell lt-stack">{stack(r)}</div> : cols.map((c) => {
               const full = c.value(r)
               return <div key={c.id} role="cell" className={cx('lt-cell', c.num && 'num', c.cellClass?.(r))} style={cellStyle(c)} title={(c.tip ? c.tip(r) : full) || undefined}>{c.cell ? c.cell(r) : full}</div>
             })}
@@ -128,4 +130,13 @@ export function ListTable<R>({ rows, cols, rowKey, label, sort, onSort, widths =
       })}
     </div>
   )
+}
+
+/** 열 대신 그리는 줄의 안 (ListTable의 stack): 첫 줄은 제목과 오른쪽의 작은 값, 그 아래 태그 줄과 옅은 한 줄. 빈 줄은 그리지 않는다 */
+export function StackRow({ title, end, tags, sub }: { title: string; end?: ReactNode; tags?: ReactNode; sub?: ReactNode }) {
+  return <>
+    <div className="lt-stack-top"><span className="lt-stack-title">{title}</span>{end && <span className="lt-stack-sub">{end}</span>}</div>
+    {tags}
+    {sub && <div className="lt-stack-sub">{sub}</div>}
+  </>
 }

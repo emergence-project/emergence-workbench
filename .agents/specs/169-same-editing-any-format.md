@@ -45,16 +45,22 @@ summary: "앱이 html에서 고칠 글과 상자를 찾아 토큰 없이 고치�
 ## 8. 완료 조건
 - [x] C1. 주소가 없는 html에서 앱이 글을 찾고, 고친 글과 옮긴 상자 말고는 파일이 한 글자도 바뀌지 않는다. (시험 · 브라우저 시험)
   - 근거: `apps/web/src/slideEdit.test.ts`, `scripts/shots/output-edits.mjs`의 `plain-page-edit`
-- [x] C2. beamer tex의 막대에 「수정」이 있고, 누르면 묻고 나서 건넨 대화로 부탁이 간다. 취소하면 아무것도 보내지 않는다. (시험)
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
+- [ ] C2. beamer tex의 막대에 「수정」이 있고, 누르면 묻고 나서 건넨 대화로 부탁이 간다. 취소하면 아무것도 보내지 않는다. (시험)
   - 근거: `apps/web/src/outputHand.test.tsx`, `scripts/shots/output-edits.mjs`의 `slides-export-and-remake`
+  - 확인: 2026-12-29 · 어긋남 · 창 , 취소 , 부탁 한 번은 시험하지만, 부탁이 건넨 대화로 가는지는 근거의 어느 시험도 확인하지 않습니다. · 앱이 연 확인 대화
 - [x] C3. 시안의 막대에는 「수정」이 없고 ⋯에 「직접 수정」이 있다. 보고서로 건넨 html에는 둘 다 없다. (시험 · 브라우저 시험)
   - 근거: `apps/web/src/outputHand.test.tsx`, `apps/server/src/slidePrint.test.ts`, `scripts/shots/output-edits.mjs`의 `plain-page-edit`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C4. 슬라이드 세 장을 PDF로 내보내면 세 쪽이고, 고친 글이 있다. (브라우저 시험)
   - 근거: `scripts/shots/output-edits.mjs`의 `slides-export-and-remake`
-- [x] C5. tex로 내보내기를 누르면 지금 판의 번호가 든 부탁이 건넨 대화로 간다. (시험)
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
+- [ ] C5. tex로 내보내기를 누르면 지금 판의 번호가 든 부탁이 건넨 대화로 간다. (시험)
   - 근거: `apps/web/src/outputHand.test.tsx`
+  - 확인: 2026-12-29 · 어긋남 · 근거 시험은 부탁 글과 메뉴 항목이 있는지만 보고, 항목을 눌러 부탁이 건넨 대화로 가는 것은 시험하지 않습니다. · 앱이 연 확인 대화
 - [x] C6. 설정이나 프로젝트에서 슬라이드를 tex로 고르면, `output_add`의 설명이 html 원본과 tex를 함께 건네라고 한다. (시험)
   - 근거: `apps/server/src/madeNote.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - C7. 사용자가 슬라이드와 시안을 같은 화면에서 고친다. (사용자 확인)
   - 해 보기: 새 대화에 시안과 슬라이드를 하나씩 부탁하고, 슬라이드는 「수정」에서 글을 바꾸고 상자를 옮기고, 시안은 ⋯의 「직접 수정」에서 글 하나를 고친다 · 화면 작업물 탭
 

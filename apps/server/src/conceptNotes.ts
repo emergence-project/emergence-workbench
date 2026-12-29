@@ -61,6 +61,7 @@ export function metaOf(fm: Record<string, unknown>, id: string): ConceptMeta {
     ...(fm.review === 'todo' && { review: 'todo' as const }),
     sources: strs(fm.sources),
     related: strs(fm.related).map((r) => r.replace(/^\[\[|\]\]$/g, '')),
+    ...(fm.scope === 'shared' && { scope: 'shared' as const }),
     sourcesUnsorted: strs(fm.sources_unsorted),
   }
 }
@@ -189,11 +190,11 @@ export function patchFrontmatter(lib: string | undefined, id: string, baseHash: 
   return parse(id, next, libraryRel(lib!, file))
 }
 
-/** 머리말에서 수정 검토가 견주는 네 칸 (글이 아닌 값은 뺀다) */
-export const infoOf = (meta: ConceptMeta): ConceptInfo => ({ subjects: strs(meta.subjects), aliases: meta.aliases, related: meta.related, sources: meta.sources })
+/** 머리말에서 수정 검토가 견주는 칸들 (글이 아닌 값은 뺀다) */
+export const infoOf = (meta: ConceptMeta): ConceptInfo => ({ subjects: strs(meta.subjects), aliases: meta.aliases, related: meta.related, sources: meta.sources, scope: meta.scope ? [meta.scope] : [] })
 
 /**
- * 본문과 정보 네 칸을 한 번에 쓴다 (에이전트 고침과 그 검토, 12/23). 바뀐 칸만 머리말에 적고, 바뀐 칸이 없으면 머리말의 바이트를 건드리지 않는다.
+ * 본문과 정보 칸들을 한 번에 쓴다 (에이전트 고침과 그 검토, 12/23). 바뀐 칸만 머리말에 적고, 바뀐 칸이 없으면 머리말의 바이트를 건드리지 않는다.
  * 분류는 나무에 있는 것만 받는다. related는 [[ ]]로 적혀 있던 값이면 그 글 그대로 남긴다
  */
 export function writeConceptWithInfo(lib: string | undefined, id: string, info: ConceptInfo, body: string, baseHash: string): ConceptMd {
@@ -207,7 +208,8 @@ export function writeConceptWithInfo(lib: string | undefined, id: string, info: 
     const raw = strs(head?.related)
     for (const f of fields) {
       const values = f === 'related' ? info.related.map((v) => raw.find((r) => r === `[[${v}]]`) ?? v) : info[f]
-      if (values.length || f === 'subjects') doc.set(f, doc.createNode(values))
+      if (f === 'scope' && values.length) doc.set(f, 'shared')
+      else if (values.length || f === 'subjects') doc.set(f, doc.createNode(values))
       else doc.delete(f)
     }
     return body
@@ -219,6 +221,10 @@ export function setConceptSubjects(lib: string | undefined, id: string, value: u
   const subjects = validateSubjects(lib, value)
   return patchFrontmatter(lib, id, baseHash, (doc) => doc.set('subjects', doc.createNode(subjects)))
 }
+
+/** 지식 종류 (명세 165). 분류처럼 본문과 확인함을 건드리지 않는다 */
+export const setConceptScope = (lib: string | undefined, id: string, shared: boolean, baseHash: string): ConceptMd =>
+  patchFrontmatter(lib, id, baseHash, (doc) => { if (shared) doc.set('scope', 'shared'); else doc.delete('scope') })
 
 /**
  * 사용자 확인 고르기 (10/4 사용자: "승인/검토 예정 등의 사용자 확인도 문서 정보에서 선택").

@@ -25,6 +25,8 @@ export const ConceptMeta = z.object({
   sources: z.array(z.string()),
   /** 관련 개념 (제목·별칭) */
   related: z.array(z.string()),
+  /** 지식 종류 (명세 165): shared면 프로젝트 공통지식, 없으면 일반지식 */
+  scope: z.literal('shared').optional(),
   /** 아직 bib 키로 바꾸지 못한 출처 글 */
   sourcesUnsorted: z.array(z.string()),
 }).strict()
@@ -220,6 +222,8 @@ export const ConceptBib = z.object({ items: z.array(z.object({ key: z.string(), 
 // baseHash가 지금 파일과 맞는지, 잠금은 서버 conceptNotes.ts가 본다.
 
 export const ConceptBodyBody = z.object({ body: z.string(), baseHash: z.string() })
+/** PUT /concepts/:id/scope (명세 165): 프로젝트 공통지식으로 적거나(true) 지운다 */
+export const ConceptScopeBody = z.object({ shared: z.boolean(), baseHash: z.string() }).strict()
 /** POST /concepts/:id/title (명세 58): 새 제목. 옛 제목은 별칭으로 남는다 */
 /** aliases: 되돌리기가 옛 별칭을 그대로 돌려놓을 때만 보낸다 (없으면 옛 제목을 별칭 끝에 더함) */
 export const ConceptTitleBody = z.object({ title: z.string().min(1), baseHash: z.string(), aliases: z.array(z.string()).optional() }).strict()
@@ -263,4 +267,5 @@ export type ConceptUse = z.infer<typeof ConceptUse>
 export type ConceptUsage = z.infer<typeof ConceptUsage>
 export type ConceptBib = z.infer<typeof ConceptBib>
 export type ConceptBodyBody = z.input<typeof ConceptBodyBody>
+export type ConceptScopeBody = z.input<typeof ConceptScopeBody>
 export type ConceptTitleBody = z.input<typeof ConceptTitleBody>
