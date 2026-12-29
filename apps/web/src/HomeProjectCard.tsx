@@ -121,7 +121,7 @@ function IssueCount({ issues, tasks = 0, edits = 0, records = 0, problems = 0, r
 function PullStuck({ sync }: { sync: RepoSync | null }) {
   const why = pullStuck(sync)
   if (!why) return null
-  return <TagButton caution data-ui="받지 못함" title={t(`${why}\n누르면 설정 › 저장소가 열립니다`, `${why}\nClick to open Settings › Repositories`)}
+  return <TagButton caution data-ui="받지 못함" title={t(`${why}\n누르면 설정 › 동기화가 열립니다`, `${why}\nClick to open Settings › Sync`)}
     onClick={(e) => { e.stopPropagation(); go({ page: 'repos' }) }} onKeyDown={(e) => e.stopPropagation()}>{t('받지 못함', 'Not pulled')}</TagButton>
 }
 

@@ -25,10 +25,10 @@ export function loginNotice(error: string, dir: string | undefined, chat = false
   if (!isLoginExpired(error)) return undefined
   const name = book?.expired(dir)
   const head = name === undefined
-    ? t('기기 기본 로그인의 Claude 로그인이 만료되어 Claude가 답하지 못했습니다. Claude가 도는 컴퓨터의 터미널에서 claude auth login으로 다시 로그인한 뒤 다시 보내세요. 설정 › 에이전트 › 에이전트 계정과 기기관리의 「기기 기본 로그인」 줄에서도 할 수 있습니다.',
-      'Claude could not answer: the Claude sign-in of the default sign-in on the device expired. Run claude auth login in a terminal on the computer Claude runs on, then send again. You can also start from the "Default sign-in on the device" row in Settings › Agents › Agent accounts and devices.')
-    : t(`「${name}」 계정의 Claude 로그인이 만료되어 Claude가 답하지 못했습니다. 설정 › 에이전트 › 에이전트 계정과 기기관리의 「${name}」 줄에서 「로그인」을 눌러 다시 로그인한 뒤 다시 보내세요.`,
-      `Claude could not answer: the Claude sign-in of the account "${name}" expired. Press Sign in in the "${name}" row in Settings › Agents › Agent accounts and devices, then send again.`)
+    ? t('기기 기본 로그인의 Claude 로그인이 만료되어 Claude가 답하지 못했습니다. Claude가 도는 컴퓨터의 터미널에서 claude auth login으로 다시 로그인한 뒤 다시 보내세요. 설정 › 에이전트 › 에이전트 계정의 「기기 기본 로그인」 줄에서도 할 수 있습니다.',
+      'Claude could not answer: the Claude sign-in of the default sign-in on the device expired. Run claude auth login in a terminal on the computer Claude runs on, then send again. You can also start from the "Default sign-in on the device" row in Settings › Agents › Agent accounts.')
+    : t(`「${name}」 계정의 Claude 로그인이 만료되어 Claude가 답하지 못했습니다. 설정 › 에이전트 › 에이전트 계정의 「${name}」 줄에서 「로그인」을 눌러 다시 로그인한 뒤 다시 보내세요.`,
+      `Claude could not answer: the Claude sign-in of the account "${name}" expired. Press Sign in in the "${name}" row in Settings › Agents › Agent accounts, then send again.`)
   const full = head + (chat ? t(' 이 대화의 계정을 다른 계정으로 바꿔 이어 갈 수도 있습니다.', ' You can also switch this conversation to another account.') : '')
   return t(full, `${full}\n(${error.trim().split('\n')[0]!.slice(0, 200)})`)
 }

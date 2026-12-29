@@ -215,8 +215,8 @@ function launch(spec: AcpSpec, cwd: string, env?: Record<string, string>, config
   const cmd = acpCommand(spec, configDir)
   if (!cmd) {
     if (spec.id === 'codex' && configDir && codexBin(configDir)) throw new Error(t('Codex 연결부를 받지 못했습니다. 인터넷 연결을 확인하고 다시 보내 주세요', 'Could not download the Codex connector. Check the internet connection and send again'))
-    if (spec.id === 'codex' && configDir) throw new Error(t(`${HERE.ko}에 Codex가 아직 없습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 연결해 주세요`, `Codex is not on ${HERE.en} yet. Connect ChatGPT in the Codex "This computer" row in Settings › Agents › Accounts`))
-    if (!spec.install) throw new Error(t(`${HERE.ko}에서 ${spec.name}의 실행 명령 ${spec.bin}을 찾지 못했습니다. 설정 › 에이전트 › 계정과 기기관리의 「맡길 에이전트」에서 명령을 확인해 주세요`, `The command ${spec.bin} for ${spec.name} was not found on ${HERE.en}. Check it under Agents to hand work to in Settings › Agents › Accounts`))
+    if (spec.id === 'codex' && configDir) throw new Error(t(`${HERE.ko}에 Codex가 아직 없습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 연결해 주세요`, `Codex is not on ${HERE.en} yet. Connect ChatGPT in the Codex "This computer" row in Settings › Agents › Agent accounts`))
+    if (!spec.install) throw new Error(t(`${HERE.ko}에서 ${spec.name}의 실행 명령 ${spec.bin}을 찾지 못했습니다. 설정 › 에이전트 › 에이전트 계정의 「맡길 에이전트」에서 명령을 확인해 주세요`, `The command ${spec.bin} for ${spec.name} was not found on ${HERE.en}. Check it under Agents to hand work to in Settings › Agents › Agent accounts`))
     throw new Error(t(`${HERE.ko}에서 ${spec.name}를 찾지 못했습니다. 깔고 한 번 로그인해 주세요: ${spec.install}`, `${spec.name} was not found on ${HERE.en}. Install it and sign in once: ${spec.install}`))
   }
   // 앱을 고치는 Codex는 앱 밖과 같이 작업 폴더의 AGENTS.md · .agents/를 스스로 읽는다. 앱 저장소에서 도는 다른 대화(중앙 등)는 개발 지침을 읽지 않는다 (명세 133, codexCli.ts)

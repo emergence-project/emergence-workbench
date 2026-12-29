@@ -22,8 +22,8 @@ was: [home/project-list-and-cards]
   - 진행 상태는 줄이나 카드의 ⋯에서 바로 바꿉니다. 바꾸면 그 상태의 목록으로 옮겨 가고, 어디로 갔는지 알립니다.
   - 세 값은 프로젝트 첫 화면이나 정보 화면의 수정 창에서도 고르고, 이 컴퓨터의 설정에 남습니다. 개인 저장소 백업을 쓰면 다른 컴퓨터와 맞춰져 더 늦게 고친 쪽을 따릅니다. 예전 「업무」 태그는 성격 업무로, 나머지 태그는 분야로 읽습니다.
 - **확인 필요**는 주황 수입니다. 목록에서는 이니셜 아이콘에, 카드에서는 이름 앞에 있습니다. 판단할 작업 · 에이전트 고침 · 에이전트가 물은 기록의 합이고, 레일의 수와 같습니다. 가리키면 내역이 나옵니다.
-- **받지 못함**은 앱이 GitHub의 새 커밋을 저절로 받지 못할 때만 보입니다(12/28). 가리키면 까닭이 나오고, 누르면 설정 › 저장소가 열립니다.
-  - 앱은 정한 간격(처음 10분, 설정 › 동기화)마다 GitHub를 확인해, 받을 수 있으면(빨리 감기만) 자동으로 받습니다. 진행 중인 프로젝트만 받습니다. 저절로 받을 수 있는 새 커밋은 홈에 표시하지 않습니다. 멈춤 · 완료인 프로젝트와, 받기를 수동으로 바꾼 앱에서는 설정 › 저장소에서 받습니다.
+- **받지 못함**은 앱이 GitHub의 새 커밋을 저절로 받지 못할 때만 보입니다(12/28). 가리키면 까닭이 나오고, 누르면 설정 › 동기화가 열립니다.
+  - 앱은 정한 간격(처음 10분, 설정 › 동기화)마다 GitHub를 확인해, 받을 수 있으면(빨리 감기만) 자동으로 받습니다. 진행 중인 프로젝트만 받습니다. 저절로 받을 수 있는 새 커밋은 홈에 표시하지 않습니다. 멈춤 · 완료인 프로젝트와, 받기를 수동으로 바꾼 앱에서는 설정 › 동기화에서 받습니다.
   - 받지 못하는 까닭은 셋입니다: 이 컴퓨터에도 올리지 않은 커밋이 있음, 이 컴퓨터의 변경과 같은 파일이 겹침, 폴더가 기본 브랜치에 있지 않음.
   - 폴더가 main 같은 기본 브랜치가 아닌 다른 브랜치(에이전트가 바꿔 둔 `claude/…` 등)에 있으면 새 커밋이 없어도 「받지 못함」이 뜨고, 자동으로 받기와 기록 올리기를 멈춥니다. 터미널에서 `git switch main`으로 돌려 놓으면 다시 됩니다.
 - 그 프로젝트의 변경사항 쪽을 마지막으로 연 뒤 변경사항이 있으면, 카드에 최근 시각 대신 **변경사항 N**이 보입니다.
@@ -71,8 +71,8 @@ was: [home/project-list-and-cards]
   - The ⋯ on a row or a card changes the progress status directly. The project then moves to the list of that status, and a notice says where it went.
   - All three can also be chosen in the edit dialog on the project home screen or the info screen, and are kept in this computer's settings. With the personal repository backup they are matched across computers, and the later edit wins. An old "업무" (work) tag is read as kind Work, and other tags are read as fields.
 - **Needs review** is an orange count, on the initials square in the list and before the name on a card. It is the sum of tasks to decide, agent edits and agent questions; it is the same count as on the rail. Hover for the breakdown.
-- **Not pulled** shows only when the app cannot pull new commits from GitHub on its own (12/28). Hover for the reason; click it to open Settings › Repositories.
-  - At the set interval (10 minutes at first, Settings › Sync) the app checks GitHub and pulls on its own when it can (fast-forward only). It pulls only active projects. Home shows no mark for new commits the app can pull on its own. For paused or finished projects, or when pulling is set to manual, pull in Settings › Repositories.
+- **Not pulled** shows only when the app cannot pull new commits from GitHub on its own (12/28). Hover for the reason; click it to open Settings › Sync.
+  - At the set interval (10 minutes at first, Settings › Sync) the app checks GitHub and pulls on its own when it can (fast-forward only). It pulls only active projects. Home shows no mark for new commits the app can pull on its own. For paused or finished projects, or when pulling is set to manual, pull in Settings › Sync.
   - There are three reasons for not pulling: this computer also has commits that are not pushed, the same files changed on this computer, or the folder is not on the default branch.
   - When the folder is on a branch other than the default one (such as a `claude/…` branch an agent switched to), "Not pulled" shows even without new commits, and automatic pulls and record pushes stop. Run `git switch main` in a terminal to resume.
 - If anything changed since the user last opened that project's Changes page, the card shows **Changes N** in place of the last activity time.

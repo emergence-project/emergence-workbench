@@ -10,12 +10,12 @@ goal:
   ko: 사용자는 구글 캘린더의 일정을 한 일 달력에 겹쳐 보고, 연구와 일정을 한 주 안에서 함께 본다.
   en: The user sees their Google Calendar events overlaid on the activity calendar, with their research and their schedule in one week.
 summary:
-  ko: 계정 › 구글 › 구글 캘린더에 달력마다 「iCal 형식의 비공개 주소」를 넣으면, 그 일정이 한 일 달력에 무채색으로 겹쳐 보입니다. 읽기만 하고, 주소는 이 컴퓨터의 보안 저장소에만 둡니다.
-  en: When the user adds each calendar's "Secret address in iCal format" under Account › Google › Google Calendar, its events are overlaid in neutral gray on the activity calendar. It is read only, and the address stays only in this computer's secure storage.
+  ko: 계정 › 캘린더에 달력마다 「iCal 형식의 비공개 주소」를 넣으면, 그 일정이 한 일 달력에 무채색으로 겹쳐 보입니다. 읽기만 하고, 주소는 이 컴퓨터의 보안 저장소에만 둡니다.
+  en: When the user adds each calendar's "Secret address in iCal format" under Account › Calendar, its events are overlaid in neutral gray on the activity calendar. It is read only, and the address stays only in this computer's secure storage.
 code: [apps/server/src/calendarFeeds.ts, apps/server/src/ical.ts, apps/web/src/CalendarFeedSettings.tsx, apps/web/src/WeekCalendar.tsx]
 ---
 <!-- ko -->
-- 달력은 앱 자기 일정(한 일 · 마감)이 기본입니다. 구글 캘린더 일정은 계정 › 구글 › 구글 캘린더에 달력마다 「iCal 형식의 비공개 주소」를 넣은 사람에게만 무채색으로 겹쳐 보입니다(읽기만).
+- 달력은 앱 자기 일정(한 일 · 마감)이 기본입니다. 구글 캘린더 일정은 계정 › 캘린더에 달력마다 「iCal 형식의 비공개 주소」를 넣은 사람에게만 무채색으로 겹쳐 보입니다(읽기만).
 - 주소가 없으면 달력에 「구글 캘린더 연결」이 있고, 누르면 주소를 넣는 창이 열립니다. 주소는 구글 캘린더 › 설정 › 내 캘린더의 설정 › 달력 › 캘린더 통합에 있습니다. 학교 · 회사(Workspace) 계정은 관리자가 막았을 수 있습니다.
 - 계정의 구글 캘린더 줄에서 달력마다 주소를 추가 · 이름 수정 · 제거합니다. 이름만 바꿀 수 있고 주소는 그대로입니다. 로그인하지 않아도 되고, 구글 연결 상태를 읽지 못해도 이 줄은 보입니다. 추가와 제거에는 [앱 비밀번호](#/about/settings/agent-accounts)를 넣습니다.
 - 주소는 이 컴퓨터의 보안 저장소(맥 키체인)에만 두고, 화면에는 달력 이름과 호스트만 다시 보입니다.
@@ -50,7 +50,7 @@ code: [apps/server/src/calendarFeeds.ts, apps/server/src/ical.ts, apps/web/src/C
   - 출처: #870
 
 <!-- en -->
-- The calendar shows the app's own items (work done, deadlines) by default. Google Calendar events are overlaid in neutral gray (read only) only after the user adds each calendar's "Secret address in iCal format" under Account › Google › Google Calendar.
+- The calendar shows the app's own items (work done, deadlines) by default. Google Calendar events are overlaid in neutral gray (read only) only after the user adds each calendar's "Secret address in iCal format" under Account › Calendar.
 - Without an address, the calendar shows "Connect Google Calendar", which opens the window to add one. The address is in Google Calendar › Settings › Settings for my calendars › the calendar › Integrate calendar. For a school or work (Workspace) account an administrator may have turned it off.
 - In the Google Calendar row on the Account page the user adds, renames and removes an address for each calendar. Only the name can change; the address stays. The user does not need to sign in, and the row shows even when the Google connection state cannot be read. Adding and removing ask for the [app password](#/about/settings/agent-accounts).
 - The address stays only in this computer's secure storage (the Mac keychain); the screen shows only the calendar's name and host again.

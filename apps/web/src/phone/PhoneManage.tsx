@@ -3,7 +3,6 @@ import { useDocTurns, turnCount } from '../appdocs/turns'
 import { t } from '../i18n'
 import { Icon } from '../icons'
 import { usePhone } from '../phoneLayout'
-import { useMultiDevice } from '../multiDevice'
 import { go } from '../router'
 import { settingsName, SettingsPage, SettingsSide } from '../SettingsPage'
 import { useScreenBar } from './screen'
@@ -12,8 +11,8 @@ import { feedbackTurns, turnSum, useTurns } from './turns'
 
 /** 설정: 폰에서 묶음을 고르지 않은 주소(#/settings)와 에이전트의 하위를 고르지 않은 주소(#/settings/agents)는 맥의 왼쪽 목록이 한 화면이다 */
 export function SettingsScreen(p: ComponentProps<typeof SettingsPage>) {
-  const phone = usePhone(), multi = useMultiDevice(), agents = p.part === 'agents' && !p.sub
-  useScreenBar(phone && p.part ? { title: settingsName(p.part, p.sub, multi) } : null)
+  const phone = usePhone(), agents = p.part === 'agents' && !p.sub
+  useScreenBar(phone && p.part ? { title: settingsName(p.part, p.sub) } : null)
   if (!phone || (p.part && !agents)) return <SettingsPage {...p} />
   return <main className={`stage full ph-settings${agents ? ' is-agents' : ''}`} data-ui="폰 설정 목록"><SettingsSide part={p.part} /></main>
 }
@@ -31,7 +30,7 @@ export function PhoneManage() {
         <PhoneLine ui="관리 줄" item="에이전트" icon={Icon.sparkList} title={t('에이전트', 'Agents')} sub={t('계정 · 환경 · 대화', 'Accounts · environments · conversations')} onClick={() => go({ page: 'settings', part: 'agents' })} />
         <PhoneLine ui="관리 줄" item="알림" icon={Icon.bell} title={t('알림', 'Notifications')} onClick={() => go({ page: 'settings', part: 'alerts' })} />
         <PhoneLine ui="관리 줄" item="화면" icon={Icon.screen} title={t('화면', 'Display')} sub={t('언어 · 테마 · 글자 크기', 'Language · theme · text size')} onClick={() => go({ page: 'settings', part: 'screen' })} />
-        <PhoneLine ui="관리 줄" item="모든 설정" icon={Icon.settings} title={t('모든 설정', 'All settings')} sub={t('백업 · 동기화 · 저장 공간', 'Backup · sync · storage')} onClick={() => go({ page: 'settings' })} />
+        <PhoneLine ui="관리 줄" item="모든 설정" icon={Icon.settings} title={t('모든 설정', 'All settings')} sub={t('동기화 · 백업 · 저장 공간', 'Sync · backup · storage')} onClick={() => go({ page: 'settings' })} />
       </PhoneGroup>
       <PhoneGroup title={t('앱 수정', 'Improve the app')} ui="관리 앱 수정">
         <PhoneLine ui="관리 줄" item="피드백" icon={Icon.feedback} title={t('피드백', 'Feedback')} sub={t('고칠 점과 에이전트 제안', 'Fixes and agent proposals')} end={feedback} pale onClick={() => go({ page: 'feedback' })} />

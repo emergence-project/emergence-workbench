@@ -29,7 +29,7 @@ was: [notes/export]
 ---
 <!-- ko -->
 - 앱은 컴파일과 내보내기 때 프로젝트의 LaTeX 서식으로 PDF를 만듭니다. 노트 파일은 바뀌지 않습니다.
-- 사용자는 LaTeX 노트 파일에 본문만 둡니다. 앱이 `\documentclass` · 패키지 · 제목 · 저자를 붙입니다. 서식은 설정 › LaTeX 서식에서 오고, 저자 순서는 네트워킹에서 옵니다.
+- 사용자는 LaTeX 노트 파일에 본문만 둡니다. 앱이 `\documentclass` · 패키지 · 제목 · 저자를 붙입니다. 서식은 설정 › 문서의 서식에서 오고, 저자 순서는 네트워킹에서 옵니다.
 - 사용자는 프로젝트 전용 기호를 `workbench/macros.tex` 하나에 둡니다.
 - 머리말이 이미 붙은 노트는 「모두 본문만 남기기」가 머리말을 뗍니다.
 - PDF의 참고문헌 목록은 노트 폴더의 .bib에서 옵니다. 노트 폴더에 .bib가 없으면 프로젝트의 bib에서 옵니다.
@@ -53,7 +53,7 @@ was: [notes/export]
 
 <!-- en -->
 - At compile and export, the app makes the PDF with the LaTeX template of the project. The note file does not change.
-- A LaTeX note file holds only the body. The app adds `\documentclass`, packages, title and authors. The template comes from Settings › LaTeX templates, and the author order comes from Networking.
+- A LaTeX note file holds only the body. The app adds `\documentclass`, packages, title and authors. The template comes from the templates in Settings › Documents, and the author order comes from Networking.
 - Project-specific symbols are in one file, `workbench/macros.tex`.
 - For notes that already have a preamble, "Keep only the body in all" removes the preamble.
 - The reference list of the PDF comes from the .bib in the note folder. If the note folder has no .bib, it comes from the project bib.
