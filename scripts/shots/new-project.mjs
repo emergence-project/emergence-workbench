@@ -21,6 +21,16 @@ const root = await fs.mkdtemp(path.join(os.tmpdir(), 'rw-new-project-'))
 const browser = await caseBrowser(chromium)
 let failed = false
 
+/** 실패했을 때 그림을 열지 못해도 알 수 있게, 폴더 줄부터 창까지의 크기와 보임을 적는다 */
+const rowState = (page) => page.evaluate(() => {
+  const lines = [navigator.userAgent]
+  for (let e = document.querySelector('[data-ui="폴더 줄"]'); e && e !== document.body; e = e.parentElement) {
+    const r = e.getBoundingClientRect(); const s = getComputedStyle(e)
+    lines.push(`${e.tagName}.${e.className} ${r.x},${r.y} ${r.width}x${r.height} ${s.display} ${s.visibility} ${e.checkVisibility()} columns=${s.gridTemplateColumns} rows=${s.gridTemplateRows}`)
+  }
+  return lines.join('\n')
+})
+
 async function caseOf(name, run, { phone = false, dark = false } = {}) {
   if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
   const context = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1200, height: 760 }, colorScheme: dark ? 'dark' : 'light', reducedMotion: 'reduce' })
@@ -30,7 +40,7 @@ async function caseOf(name, run, { phone = false, dark = false } = {}) {
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   try { await run(page); assert.deepEqual(errors, []); console.log(`PASS ${name}`) }
-  catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}-fail.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`) }
+  catch (e) { failed = true; await page.screenshot({ path: `${out}/${name}-fail.png` }).catch(() => {}); console.error(`FAIL ${name}: ${e.message}`); console.error(await rowState(page).catch(() => 'no row state')) }
   finally { await page.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {}); await context.close().catch(() => {}) }
 }
 
