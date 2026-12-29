@@ -335,6 +335,13 @@ describe('답과 할 일', () => {
     const text = f.made[0]!.text
     for (const s of ['물음 2개에 답했습니다', '물음: 하나?\n답: 가', '물음: 둘?\n답: 나 · 다', '아직 답하지 않은 물음: 1']) expect(text).toContain(s)
   })
+  it('승인하기 전에는 적힌 답을 바꾼다. 읽은 답이 그새 달라졌으면 적지 않는다 (명세 177)', async () => {
+    await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await settle(); await settle()
+    const was = (await a.docs.now(SPEC))!.doc!.spec!.questions[0]!.answer!
+    await a.writer.do({ op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: '나', was }] }); await settle(); await settle()
+    expect(f.onMain(SPEC).match(/- 답: .*/g)).toEqual(['- 답: 2026-12-25 · 나'])
+    await expect(a.writer.do({ op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: '다', was }] })).rejects.toThrow('그새 바뀌어')
+  })
   it('답한 물음은 앱 밖에서 부른 개발 현황에서도 빠진다 (C39)', async () => {
     // 앱 없이 도는 스크립트를 그대로 부른다. gh는 실패하는 가짜다: GitHub에 닿지 않는다
     const bin = path.join(f.tmp, 'bin'), script = path.join(import.meta.dirname, '../../../scripts/agent-dev-status.mjs')

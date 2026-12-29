@@ -44,7 +44,7 @@ export function NoteCardView({ rid, row, topicTitle, onOpen, onStar }: {
         {/* 확인한 노트(정본)는 고친 때의 자리에 ✓와 확인한 날을, 확인한 뒤 바뀐 노트는 주의 태그를 (명세 156). 확인 전에는 표시가 없다 (Q15) */}
         {row.review === 'ok' ? <span className="kcard-when" data-ui="확인한 날" title={reviewLabel('ok')}><ReviewIcon review="ok" />{row.reviewedAt && ` ${cardDay(row.reviewedAt)}`}</span>
           : row.review === 'changed' ? <span data-ui="확인 뒤 고침" title={t('확인한 뒤 본문이 바뀌었습니다. 다시 확인해 주세요', 'The text changed after your review. Please review it again')}><Tag caution>{reviewLabel('changed')}</Tag></span>
-            : <span className="kcard-when">{cardTime(row.mtime)}</span>}
+            : <span className="kcard-when" title={cardTime(row.mtime)}>{cardTime(row.mtime).split(' ')[0]}</span>}
       </>} />
   )
 }

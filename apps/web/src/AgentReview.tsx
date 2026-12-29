@@ -171,15 +171,16 @@ export function ReviewCard({ chat, it, onPass, onError }: { chat: Chat; it: Revi
     fillDraft(x.id, passText(text, name))
     go({ page: 'agent', id: x.id })
   }
-  const by = it.by, textOnly = isClaude(by)
+  const by = it.by, textOnly = isClaude(by) || it.textOnly
   const again = !pending && last && isReviewer(by) && by !== agentOf(chat.agent)
-  const saw = it.edits ? t(`고친 ${it.edits}곳 · 요청 · 마지막 답을 봄`, `${it.edits} change${it.edits > 1 ? 's' : ''} · request · latest answer`) : t('요청 · 마지막 답을 봄', 'request · latest answer')
+  const read = [it.edits && t(`고친 ${it.edits}곳`, `${it.edits} change${it.edits > 1 ? 's' : ''}`), it.reports && t(`하위 대화의 보고 ${it.reports}`, `${it.reports} sub-conversation report${it.reports > 1 ? 's' : ''}`), t('요청', 'request')].filter(Boolean).join(' · ')
+  const saw = t(`${read} · 마지막 답을 봄`, `${read} · latest answer`)
   return (
     <li className={cardClass({ className: `ac-review ${it.by}` })} data-agent={it.by} data-ui="검토 카드" title={new Date(it.at).toLocaleString()}>
       <div className="kcard-top">
         <AgentTag by={it.by} />
         <CardLabel>{t('검토', 'Review')}</CardLabel>
-        <span className="kcard-m" title={saw}>{it.edits ? t(`고친 ${it.edits}곳 · 요청`, `${it.edits} change${it.edits > 1 ? 's' : ''} · request`) : t('요청', 'request')}{it.auto && t(' · 자동', ' · automatic')}</span>
+        <span className="kcard-m" title={saw}>{read}{it.auto && t(' · 자동', ' · automatic')}</span>
         {(pass || again) && <CardActions>
           {pass && to && <CardAct icon={Icon.send} label={t(`${toName}에게 넘기기`, `Pass to ${toName}`)} data-ui="Claude에게 넘기기" onClick={() => hand()}
             tip={here ? t(`${toName}에게 넘기기: 검토 글을 입력란에 넣습니다`, `Pass to ${toName}: puts the review into the input`) : t(`${toName}에게 넘기기: 검토 글을 「${short(to.title)}」의 입력란에 넣고 그 대화를 엽니다`, `Pass to ${toName}: puts the review into the input of "${short(to.title)}" and opens it`)} />}

@@ -26,9 +26,11 @@ code:
 - 검토는 어느 에이전트의 대화에서나 합니다(12/29, 그 전에는 Claude의 대화만). 검토자는 이 컴퓨터에 깔리고 로그인한 Claude · Codex · Gemini · 더한 에이전트이고, 그 대화에서 일한 에이전트는 빠집니다. 여럿을 고르면 **고른 에이전트 각각이 따로** 같은 글을 읽고 카드를 하나씩 붙입니다(서로의 검토는 보지 않음, 고른 것은 이 브라우저에 기억, 11/23).
 - 검토자는 늘 읽기 전용으로, 사용자의 첫 요청과 마지막 요청, 지난 검토 뒤에 고친 곳, 마지막 답을 읽고 대화에 **검토 카드**를 붙입니다. 카드는 항목마다 「고칠 것」 또는 「볼 것」과 위치이고, 문제가 없으면 「고칠 것 없음」입니다. 카드에 걸린 시간과 「넘기기 전에는 (일한 에이전트가) 보지 않음」이 적힙니다.
   - Claude는 도구 없이 받은 글만 읽습니다. 카드에 「파일은 열지 않음」이 적힙니다.
-  - 격리에 든 대화에서는 Codex와 Claude만 검토합니다. Gemini와 더한 에이전트를 고르면 띄우지 않고 까닭을 알립니다.
+  - 격리된 대화에서는 Codex만 작업 폴더를 엽니다. Gemini와 더한 에이전트는 받은 글만 읽고, 카드에 「파일은 열지 않음」이 적힙니다(12/29).
+  - 격리에 든 작업 폴더에서는 Codex와 Claude만 검토합니다. Gemini와 더한 에이전트를 고르면 띄우지 않고 까닭을 알립니다.
   - 답이 6분 안에 오지 않거나, 비었거나, 거절로 끝나면 카드에 오류가 보입니다. 다음 검토는 그 검토가 보지 못한 고친 곳을 다시 읽습니다.
 - **주 대화의 한 줄**(12/29): 프로젝트의 주 대화가 연 하위 대화를 검토하면, 함께 부른 검토가 모두 끝난 뒤 주 대화에 한 줄이 남습니다. 줄에는 검토자, 「고칠 것」과 「볼 것」의 수, 「열기」가 있습니다. 주 대화를 깨우지 않고, 주 대화의 에이전트는 다음 차례에 수만 읽습니다.
+- **주 대화의 검토**(12/29): 프로젝트의 주 대화를 검토하면, 검토자는 주 대화가 연 하위 대화들의 마지막 보고도 함께 읽고 서로 맞는지 봅니다. 그 검토자의 지난 검토 뒤에 온 보고만 읽고, 카드에 보고의 수가 보입니다.
 - **에이전트의 제안**(12/29): 일한 에이전트는 검토나 토론을 카드로 제안합니다. 카드에는 까닭 한 줄과 검토자나 참가자가 있고, 토론이면 물음도 있습니다. 「검토하기」나 「토론 열기」를 누르기 전에는 아무도 부르지 않습니다. 답을 기다리는 카드는 대화마다 하나이고, 새 제안이 앞 카드를 닫습니다. 답한 뒤에는 같은 일로 다시 제안하지 못합니다. 토론이 꺼진 앱에서는 검토만 제안합니다.
 - **넘기기**: 넘기기는 검토 글을 입력란에 넣고(보내기 전에 고칠 수 있음), 넘기기 전에는 일한 에이전트가 검토를 보지 않습니다. 넘기기 아이콘은 처음 값(이 대화, 받을 수 없으면 프로젝트의 최근 대화, 없으면 중앙)에 넘깁니다. 옆 ▾ 「받을 대화 고르기」에서 이 대화 · 다른 열린 대화 · 중앙을 고르면 고르자마자 그 대화에 넘깁니다(12/8). 다른 대화로 넘기면 쓰던 글 뒤에 붙이고 그 대화를 엽니다(보내지 않음, 고른 것은 저장하지 않음). 에이전트끼리 저절로 주고받지 않습니다.
 - **자동 검토**: 설정 › 에이전트 › 권한과 자동화 범위에서 켜면, 파일을 고친 차례가 끝날 때마다 고른 검토자가 검토 카드를 붙입니다(처음 값 끔, 일한 에이전트는 빠짐).
@@ -73,9 +75,11 @@ code:
 - Any agent's conversation can be reviewed (12/29; before, only Claude's). The reviewers are Claude, Codex, Gemini and added agents that are installed and signed in on this computer, without the agent that worked in the conversation. Picking several makes **each picked agent review alone**: each reads the same text and adds its own card (they do not see each other's reviews; the pick is remembered in this browser, 11/23).
 - A reviewer is always read-only. It reads the user's first and last requests, the changes since the last review and the last answer, and adds a **review card** to the conversation: per item "Fix" or "Look" with the place, or "Nothing to fix". The card shows the time taken and that the agent that worked does not see it until the user passes it on.
   - Claude reads only the text it is given, without tools. The card says "Opened no files".
-  - In an isolated conversation only Codex and Claude review. Gemini and added agents are not started there, and the app says why.
+  - In an isolated conversation only Codex opens the working folder. Gemini and added agents read only the text they are given, and the card says "Opened no files" (12/29).
+  - In a boxed working folder only Codex and Claude review. Gemini and added agents are not started there, and the app says why.
   - When no answer comes within 6 minutes, or it is empty or ends in a refusal, the card shows an error. The next review reads again the changes that review did not see.
 - **One line in the main conversation** (12/29): when a conversation opened by the project's main conversation is reviewed, one line is left in the main conversation after all the reviews asked for together end. It shows the reviewers, how many things to fix and to check, and "Open". It does not wake the main conversation; its agent reads only the counts on its next turn.
+- **Reviewing the main conversation** (12/29): the reviewer also reads the latest reports of the sub-conversations the main conversation opened and checks that they agree. It reads only reports that came after its own last review, and the card shows how many.
 - **An agent's proposal** (12/29): the agent that worked can propose a review or a debate with a card. The card has one line of reason and the reviewers or participants, and the question for a debate. Nobody is called until the user presses "Review" or "Open debate". One card waits per conversation; a new proposal closes the earlier one. After the user answers, the same work cannot be proposed again. When debates are off, only reviews are proposed.
 - **Pass on**: passing on puts the review text in the input box (the user can edit it before sending); until then the agent that worked does not see the review. The pass icon passes it to the default (this conversation; if it cannot take it, the project's latest conversation, otherwise Central). Picking this conversation, another open conversation or Central in the ▾ "Choose the conversation" menu next to it passes it there at once (12/8). Passing to another conversation appends it to the text there and opens that conversation (not sent; the pick is not saved). Agents never pass reviews to each other by themselves.
 - **Auto review**: turned on in Settings › Agents › Permissions and automation, the chosen reviewers add a review card each time a turn that changed files ends (off by default; the agent that worked is left out).

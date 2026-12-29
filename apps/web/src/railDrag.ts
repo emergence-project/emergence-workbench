@@ -6,6 +6,8 @@ import { useLayoutEffect, useRef, type DragEvent, type RefObject } from 'react'
  */
 export function railDragImage(e: DragEvent<HTMLElement>) {
   const el = e.currentTarget
+  // 숨은 프로젝트 메뉴의 줄은 브라우저가 그리는 그 줄 그림을 그대로 쓴다
+  if (!el.classList.contains('rail-proj')) return
   const copy = el.cloneNode(true) as HTMLElement
   copy.removeAttribute('data-tip')
   copy.classList.remove('on')
