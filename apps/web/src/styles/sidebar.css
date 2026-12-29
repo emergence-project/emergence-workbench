@@ -4,45 +4,20 @@
 /* 사이드바 자료 */
 .materials { border-radius: var(--r-md); }
 .materials.drop { outline: 2px dashed var(--primary); outline-offset: 2px; background: var(--bg-hover); }
-.nav.mat { cursor: pointer; }
 .mat-row { display: flex; align-items: center; min-width: 0; }
 .mat-row > .nav { flex: 1; }
 .mat-row > .mat-act { white-space: nowrap; }
-.nav.mat .label .muted { font-weight: var(--fw-normal); }
-.mat-ico { flex: none; width: 12px; text-align: center; color: var(--text-3); font-size: var(--fs-xs); }
 .mat-act { flex: none; font-size: var(--fs-xs); color: var(--text-2); padding: 0 var(--sp-1); border-radius: var(--r-xs); }
 .mat-act:hover { background: var(--bg-hover); }
 
 /* 사이드바 원고 */
 .part-open { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px var(--sp-4); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); background: var(--bg-side); }
 
-/* ---------- 사이드바: 메인 노트 고정 + 접는 묶음 (R16·R17) ---------- */
-.side-quick { display: flex; gap: 2px; margin-bottom: var(--sp-2); }
-.side-quick button { flex: 1; padding: var(--sp-1) 0; border-radius: var(--r-sm); font-size: var(--fs-sm); color: var(--text-2); text-align: center; }
-.side-quick button:hover, .side-quick button.on { background: var(--bg-hover); color: var(--text); }
-.side-quick b { margin-left: var(--sp-1); font-weight: var(--fw-strong); color: var(--text); font-variant-numeric: tabular-nums; }
-.side-grp { border-top: 1px solid var(--line); }
-.side-grp > summary { list-style: none; display: flex; align-items: center; gap: 6px; padding: var(--sp-2) var(--sp-2); border-radius: var(--r-sm); cursor: pointer; font-size: var(--fs-sm); color: var(--text-2); user-select: none; }
-.side-grp > summary::-webkit-details-marker { display: none; }
-.side-grp > summary:hover { background: var(--bg-hover); color: var(--text); }
-.side-grp > summary .chev { width: 10px; color: var(--text-3); transition: transform .12s; }
-.side-grp[open] > summary .chev { transform: rotate(90deg); }
-.side-grp > summary .label { flex: 1; min-width: 0; }
-.side-grp > summary .n { font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.side-grp > summary .warn { color: var(--s-blocked); font-weight: var(--fw-strong); }
-.side-grp-body { padding-bottom: var(--sp-2); }
-.side-grp-body .nav { padding-left: 20px; }
-.side-grp-body .nav.more { color: var(--text-3); font-size: var(--fs-sm); }
-@media (prefers-reduced-motion: reduce) { .side-grp > summary .chev { transition: none; } }
 /* 사이드바 다시 짜기 (10/2): 쓰기 · 재료 · 지식, 메인 노트 여럿, 보조 노트는 장 아래 */
 .main-notes { display: flex; flex-direction: column; gap: var(--sp-5); min-width: 0; }
 .main-empty.more { border: 0; padding: 0; }
 
 /* ---------- 사이드바 점검 (10/3): 바로 가기는 세로 줄, 메인 노트는 접는 줄, 묶음은 노트 · 참고 자료 ---------- */
-.side-quick { flex-direction: column; gap: 0; margin-bottom: var(--sp-1); }
-.side-quick .nav { flex: none; text-align: left; padding: 6px var(--sp-2); }
-.side-quick .nav .n { font-size: var(--fs-xs); color: var(--text-2); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; }
-.q-ico { flex: none; width: 14px; text-align: center; color: var(--text-3); font-size: var(--fs-sm); }
 
 /* 노트·참고 자료 블록 바로 아래에 하위 목록 (10/3 코멘트) */
 .side-tab-body { margin: 0 0 var(--sp-2) var(--sp-3); padding-left: var(--sp-2); border-left: 2px solid var(--line); }
@@ -51,9 +26,4 @@
 .project-side-scroll { display: flex; flex: 1 1 0; flex-direction: column; overflow: hidden; }
 .project-toc { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 0; }
 .project-nav { flex: 1 1 0; min-height: 0; overflow: auto; }
-.side-row .tree-chev { width: auto; height: auto; }
-.side-row[aria-expanded='true'] .tree-chev span { transform: rotate(90deg); }
-/* 목차 「문서」 갈래 안의 작은 이름 「주제」와 주제 나무의 더 보기 (12/8 시안 「프로젝트 목차」 안 3): 나무 줄의 이름 자리에 맞춘다 */
-.side-sublabel { padding: var(--sp-2) var(--sp-2) 2px; font-size: var(--fs-2xs); color: var(--text-3); }
-.side-sublabel.with-act { display: flex; align-items: center; justify-content: space-between; padding-right: 2px; }
 .side-tree > .wg-more { display: block; padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-5); }

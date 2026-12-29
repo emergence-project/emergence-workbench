@@ -2,11 +2,7 @@
 
 /* 왼쪽 목록. 파일 나무는 높이를 다 쓰고 나무만 스크롤한다 */
 .side-scroll:has(> .side-files) { display: flex; flex-direction: column; overflow: hidden; }
-/* 탭의 이름은 모두 굵게: 첫 묶음(문서 홈 · 개발 현황)만 굵은 프로젝트 목록과 다르다 */
-.ad-side > .side-quick > .side-row > .label { font-weight: var(--fw-strong); color: var(--text); }
-.ad-side .side-label { display: flex; align-items: center; gap: var(--sp-1); }
 .ad-side .nav.tree-note > .label { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.ad-side .nav.tree-note .n { margin-left: auto; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .ad-side .rail-count { position: static; margin-left: auto; box-shadow: none; }
 .ad-lock { display: inline-flex; flex: none; vertical-align: -2px; color: var(--text-3); }
 .ad-lock svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

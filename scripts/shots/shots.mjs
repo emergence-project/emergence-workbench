@@ -253,7 +253,7 @@ try {
       try { seedChanges(researches[0].path, path.join(sandbox, options.sample === 'subjects' ? 'subjects-config' : 'config'), rid) } catch (e) { problems.push(`${name}: 예제 git을 만들지 못함 (${e.message})`) }
     }
     // 작업 문서 (명세 107): 형식 2 쓰기를 켜고 상태마다 작업을 만든다. 글 상자 · 메뉴가 같은 주소의 뒤 화면에 남지 않게 늘 새로 연다
-    if (hash.includes('{doc:') && !taskDocs) {
+    if ((hash.includes('{doc:') || name.startsWith('canon-card')) && !taskDocs) {
       try { taskDocs = await seedTaskDocs(base, rid, researches[0].path) } catch (e) { problems.push(`${name}: 예제 작업 문서를 만들지 못함 (${e.message})`); taskDocs = {} }
     }
     // 노트 블록 (명세 123): 메뉴 · 고치는 중이 같은 노트의 뒤 화면에 남지 않게, 앞뒤로 새로 연다

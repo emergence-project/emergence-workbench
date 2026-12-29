@@ -161,7 +161,7 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
   const acc = useNewChatAccount('claude', 'central', (v) => setStart((o) => ({ ...o, ...(v.model && { model: v.model }), ...(v.effort && { effort: v.effort }) })))
   const chip = (
     <PopButton ui="보낼 곳" tip={t('보낼 곳', 'Send to')} pill label={<span className="ac-dest-text">{dest === 'central' ? t('중앙', 'Central') : t('새 대화', 'New conversation')} ▾</span>}>
-      {(close) => ([['central', t('중앙에게', 'Send to Central'), t('질문 · 앱 고치기 · 프로젝트 작성을 한곳에서', 'Questions, app fixes and project writing in one place')], ['new', t('이 화면에서 새 대화', 'New conversation from here'), t('중앙을 거치지 않고 고른 프로젝트에서 바로', 'Straight in the chosen project, without Central')]] as const).map(([d, name, hint]) => (
+      {(close) => ([['central', t('중앙에게', 'Send to Central'), t('질문 · 앱 수정 · 프로젝트 작성을 한곳에서', 'Questions, app fixes and project writing in one place')], ['new', t('이 화면에서 새 대화', 'New conversation from here'), t('중앙을 거치지 않고 고른 프로젝트에서 바로', 'Straight in the chosen project, without Central')]] as const).map(([d, name, hint]) => (
         <button key={d} role="menuitemradio" aria-checked={dest === d} className={`ac-pop-item${dest === d ? ' on' : ''}`} onClick={() => { close(); pickDest(d) }}>
           <span className="ac-pop-check" aria-hidden>{dest === d ? Icon.check : null}</span>
           <span className="ac-pop-what"><span>{name}</span><span className="muted">{hint}</span></span>

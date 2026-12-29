@@ -63,7 +63,8 @@ export function TopicCardView({ data, pc, onOpen, onStar, ui = '주제 카드' }
             <span key={s} className="kc-count" title={`${statusLabel(s)} ${data.byStatus[s]}`}><span className={`g ${s}`} role="img" aria-label={statusLabel(s)} />{data.byStatus[s]}</span>
           ))}
         </span>}
-        {data.updated ? <span className="kcard-when">{cardTime(data.updated)}</span> : null}
+        {/* 카드가 좁아 날만 적는다. 시각은 가리키면 (12/29) */}
+        {data.updated ? <span className="kcard-when" title={cardTime(data.updated)}>{cardTime(data.updated).split(' ')[0]}</span> : null}
       </>}>
       <CardDescription text={data.description} lines={2} />
       <TagLine tags={kinds} className="kc-kinds" />

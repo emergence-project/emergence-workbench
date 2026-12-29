@@ -31,7 +31,7 @@ type Line = Extract<ChatItem, { kind: 'debate' }>
 const now = () => new Date().toISOString()
 const isDebate = (c: Stored): c is DStored => !!c.debate
 /** 이름을 가린 이름: 자리 차례대로 A · B · C · D */
-const LABELS = ['A', 'B', 'C', 'D']
+export const LABELS = ['A', 'B', 'C', 'D']
 /** 중앙에서 토론을 여는 명령 */
 const OPEN = /^\s*\/(토론|debate)(?=\s|$)/i
 /** 판정을 바꿀 때 적는 새 근거 줄 */
@@ -129,11 +129,16 @@ export class DebateChats extends LiftChats {
     return super.create(...a)
   }
 
-  /** 토론 열기: from = 중앙이 아닌 대화에서 부르면 그 대화와 사용자가 쓴 말. agents가 없으면 방장 말고 방 사람 모두, 그것이 한 사람뿐이면 방장도 (12/29). 둘 이상이어야 서로 비판한다 */
-  openDebate(q: string, by: 'user' | 'host', agents?: AgentKind[], m: Pick<ChatMessageBody, 'attach' | 'images'> = {}, from?: { chat: Stored; said: string }): Chat {
-    if (!this.groupRoom()) throw new WorkbenchError(404, t('단체방 · 토론이 꺼져 있습니다', 'Group room and debate are off'))
+  /** 부르지 않았을 때의 참가자 */
+  protected debaters(): AgentKind[] {
     const others = this.saved.members.map((x) => x.agent).filter((a) => a !== this.saved.host)
-    const who = [...new Set(agents?.length ? agents : others.length === 1 ? [...others, this.saved.host] : others)]
+    return others.length === 1 ? [...others, this.saved.host] : others
+  }
+
+  /** 토론 열기: from = 중앙이 아닌 대화에서 부르면 그 대화와 사용자가 쓴 말. agents가 없으면 방장 말고 방 사람 모두, 그것이 한 사람뿐이면 방장도 (12/29). 둘 이상이어야 서로 비판한다 */
+  openDebate(q: string, by: 'user' | 'host', agents?: AgentKind[], m: Pick<ChatMessageBody, 'attach' | 'images'> = {}, from?: { chat: Stored; said?: string }): Chat {
+    if (!this.groupRoom()) throw new WorkbenchError(404, t('단체방 · 토론이 꺼져 있습니다', 'Group room and debate are off'))
+    const who = [...new Set(agents?.length ? agents : this.debaters())]
     if (who.length < 2) throw new WorkbenchError(400, t('토론에는 참가자가 둘 이상 필요합니다. @Codex @Gemini처럼 부르거나 방에 초대하세요', 'A debate needs at least two participants. Call them like @Codex @Gemini or invite them to the room'))
     if (who.length > LABELS.length) throw new WorkbenchError(400, t(`토론에는 ${LABELS.length}명까지 둡니다`, `A debate holds at most ${LABELS.length}`))
     const at = now(), d = this.saved.debate, central = from ? undefined : this.central(), host = from?.chat ?? central, brought = from && broughtFrom(from.chat)
@@ -145,7 +150,7 @@ export class DebateChats extends LiftChats {
       debate: { q, seats: who.map((a) => this.seatOf(a)), judge: { ...d.judge }, rounds: d.rounds, skip: d.skip, step: 'answer', round: 0, by, ...(central && { central: central.id }), ...(from && { from: { id: from.chat.id, title: from.chat.title, rid: from.chat.rid } }), ...(brought && { brought }) },
     }
     this.chats.set(c.id, c)
-    if (host) { host.items.push({ kind: 'debate', at, chat: c.id, q: clip(q, 300), by, state: 'running', ...(from && { said: clip(from.said, 2000) }) }); this.touch(host) }
+    if (host) { host.items.push({ kind: 'debate', at, chat: c.id, q: clip(q, 300), by, state: 'running', ...(from?.said && { said: clip(from.said, 2000) }) }); this.touch(host) }
     this.touch(c)
     this.go(c, q, askedText(q, m))
     return this.get(c.id)

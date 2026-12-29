@@ -23,6 +23,7 @@ import { libraryDefs } from './libraryLayouts'
 import { inPeriod, ListWidget, periodNote, StatWidget, useFit, type StatRow } from './LibraryWidgets'
 import { subjectTree } from './knowledgeSubjects'
 import { Banner } from './parts/Banner'
+import { WidgetBox } from './parts/WidgetBox'
 import { LibraryAgent } from './LibraryAgent'
 import { editNotes } from './turnCounts'
 
@@ -95,8 +96,7 @@ function RecentNotes({ brief, opened, period, amount, view, onChanged, onSaved, 
   const fit = useFit(recent.length, `${view}|${recent.map((r) => r.id).join(' ')}`, 1)
   const when = (r: (typeof recent)[number]) => t(`${r.at ? `${dayOf(r.at)} ` : ''}${r.kind === 'opened' ? '열었음' : '고침'}`, `${r.kind === 'opened' ? 'Opened' : 'Edited'}${r.at ? ` ${dayOf(r.at).toLowerCase()}` : ''}`)
   return (
-    <section className="kh-sec" data-ui="최근 노트">
-      <h2 className="kh-h"><TextButton inherit className="lh-h-link" onClick={() => showKnowledgeList({}, { recent: true })}>{t('최근 노트', 'Recent notes')}</TextButton>{periodNote(period) && <span className="kh-h-n">{periodNote(period)}</span>}<span className="sp" />{fit.toggle}</h2>
+    <WidgetBox ui="최근 노트" title={t('최근 노트', 'Recent notes')} note={periodNote(period)} onOpen={() => showKnowledgeList({}, { recent: true })} openTip={t('목록에서 최근 순으로 보기', 'View the list newest first')} more={fit.toggle}>
       {/* 최근 노트는 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 원문 앞부분을 옅게, 아래 제목 · 분류 · 시각 */}
       {view === 'cards' ? (
         <div ref={fit.ref} className={`doc-cards kh-cards ${fit.cls}`}>
@@ -121,7 +121,7 @@ function RecentNotes({ brief, opened, period, amount, view, onChanged, onSaved, 
       {brief && recent.length === 0 && <Empty className="kh-empty">{all.length
         ? t('이 기간에 연 노트 · 고친 노트가 없습니다.', 'No notes opened or edited in this period.')
         : t('아직 개념노트가 없습니다. 위 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" above.')}</Empty>}
-    </section>
+    </WidgetBox>
   )
 }
 
@@ -130,7 +130,7 @@ function SubjectsWidget({ info }: { info: LibraryInfo }) {
   const [subjects, setSubjects] = useState<SubjectCount[] | null>(null)
   useEffect(() => { let live = true; conceptsApi.subjects({}).then((s) => { if (live) setSubjects(s) }).catch(() => { if (live) setSubjects([]) }); return () => { live = false } }, [info])
   const roots = subjects ? subjectTree(subjects).filter((s) => s.path).sort((a, b) => b.count - a.count) : null
-  return <ListWidget ui="분류" rowUi="분류 줄" allUi="분류 모두 보기" title={t('분류', 'Subjects')} note={roots ? String(roots.length) : undefined} onAll={() => showKnowledgeList()}
+  return <ListWidget ui="분류" rowUi="분류 줄" title={t('분류', 'Subjects')} note={roots ? String(roots.length) : undefined} onAll={() => showKnowledgeList()}
     empty={t('분류가 없습니다.', 'No subjects yet.')}
     rows={roots && roots.map((s) => ({ key: s.path, title: s.name, item: s.name, end: s.count, tip: s.path, go: () => showKnowledgeList({ subjectPrefix: s.path }, { fresh: true }) }))} />
 }
@@ -141,7 +141,7 @@ function MapWidget({ info }: { info: LibraryInfo }) {
   const topics = data?.topics.filter((k) => k.concept) ?? null
   const links = topics?.reduce((n, k) => n + k.links.length, 0) ?? 0
   const top = topics && [...topics].sort((a, b) => b.links.length + b.linkedBy.length - (a.links.length + a.linkedBy.length)).filter((k) => k.links.length + k.linkedBy.length > 0)
-  return <ListWidget ui="지도 미리 보기" rowUi="지도 미리 보기 줄" allUi="지도 열기" title={t('지도', 'Map')} onAll={() => go({ page: 'kmap' })}
+  return <ListWidget ui="지도 미리 보기" rowUi="지도 미리 보기 줄" title={t('지도', 'Map')} onAll={() => go({ page: 'kmap' })}
     note={topics ? t(`노트 ${topics.length} · 링크 ${links}`, `Notes ${topics.length} · Links ${links}`) : undefined}
     empty={t('링크로 이어진 노트가 없습니다.', 'No linked notes yet.')}
     rows={top && top.map((k) => ({ key: k.key, title: k.title, item: k.title, sub: k.subject ? lastSubject(k.subject) : undefined, end: k.links.length + k.linkedBy.length,

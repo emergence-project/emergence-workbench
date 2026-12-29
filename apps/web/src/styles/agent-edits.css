@@ -14,10 +14,6 @@
 .rvn.is-closed .rvn-head, .ae-asks .rvn-head { padding: var(--sp-2) 0; border: 0; border-top: 1px solid var(--line); }
 .rvn.is-closed .rvn-head { cursor: pointer; }
 .rvn-wait { margin: var(--sp-2) 0; font-size: var(--fs-sm); }
-.rvn .rvp-group + .rvp-group > .rvp-head { border-top: 1px solid var(--line); }
-.rvn .rvp-head { padding-right: 0; color: var(--text-2); }
-.rvn .rvp-head > b { font-weight: var(--fw-normal); }
-.rvn .rvp-head + .rvp-item { border-top-color: transparent; }
 /* 제안 하나: 문단과 이유 두 칸. 좁으면 이유와 단추가 문단 아래로 */
 .rvn-item { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--sp-5); padding: var(--sp-3) var(--sp-2); }
 .rvn-text, .rvn-side { min-width: 0; }
@@ -27,12 +23,13 @@
 .rvn-item .is-raw { white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.55; }
 .rvn-item .rvp-top > .kcard-thread-head { flex-wrap: nowrap; min-width: 0; color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; }
 .rvn-item .rvp-say { margin-top: 0; }
-.rvn-around-text { color: var(--text-3); opacity: .6; }
-.rvn-around[aria-disabled="true"] { opacity: .3; cursor: default; }
-/* 부품 예외: aria-disabled는 disabled가 아니라 가리킬 때의 모양을 여기서 지운다 */
-.rvn-around[aria-disabled="true"]:hover { color: var(--text-2); background: none; }
+/* 바뀌지 않은 글은 노트 본문과 같은 글씨다. 오른쪽 칸만큼 비워 바뀐 문단과 줄의 끝을 맞춘다 (명세 156 PR 4) */
+.rvn-plain { box-sizing: border-box; min-width: 0; padding: var(--sp-2) calc(300px + var(--sp-5) + var(--sp-2)) var(--sp-2) var(--sp-2); overflow-wrap: anywhere; }
+.rvn-plain > .is-raw { margin: 0; white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.55; }
+.rvn-plain + .rvp-item, .rvp-item + .rvn-plain { border-top: 1px solid var(--line); }
+.ae-canon { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-2) 0 var(--sp-3); }
 .rvn-edit { padding-left: var(--sp-3); cursor: text; } /* 고치는 문단을 알리는 왼쪽 줄의 자리 */
-@container (max-width: 860px) { .rvn-item { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); } }
+@container (max-width: 860px) { .rvn-item { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); } .rvn-plain { padding-right: var(--sp-2); } }
 @container (max-width: 480px) { .rvn-item .rvp-top > .kcard-thread-head { font-size: var(--fs-xs); } }
 
 /* 확인된 노트를 고치려던 요청: 맨 아래 접은 한 줄 */
