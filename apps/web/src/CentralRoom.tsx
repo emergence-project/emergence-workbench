@@ -302,7 +302,7 @@ export function useComposerRoom(on: boolean): ComposerRoom | undefined {
     commands: [DEBATE_COMMAND],
     hint: (text) => {
       const r = routeOf(text, room)
-      return <span className="room-to" data-ui="받는 이">{t('받는 이', 'To')}{r.others.map((a) => <Who key={a} agent={a} />)}{r.host && <Who agent={room.host} host />}{r.others.length >= 2 && <span data-tip={t('서로의 답을 보지 않고 동시에 답합니다. 서로 비판하게 하려면 /토론', 'They answer at once without seeing each other. For critique, use /debate')}>· {t('각자 답', 'answer alone')}</span>}</span>
+      return <span className="room-to" data-ui="받는 이">{t('받는 이', 'To')}{r.others.map((a) => <Who key={a} agent={a} />)}{r.host && <Who agent={room.host} host />}{r.others.length >= 2 && <span data-tip={t('서로의 답을 보지 않고 동시에 답합니다. 서로의 답을 따지게 하려면 /토론', 'They answer at once without seeing each other. To have them question each other, use /debate')}>· {t('각자 답', 'answer alone')}</span>}</span>
     },
   }
 }

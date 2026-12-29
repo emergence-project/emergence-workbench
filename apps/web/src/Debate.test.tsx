@@ -17,6 +17,9 @@ describe('토론 단계 띠', () => {
     const got = text(strip(chat({ asks: 2 }, [m('answer'), m('ask'), m('reply'), m('sum')])))
     expect(got).toMatch(/^각자 답사회자가 물음 1\/2정리참가Codex.*· 사회Claude$/)
   })
+  it('묻지 않고 정리했으면 ✓ 대신 「묻지 않음」', () => {
+    expect(text(strip(chat({ asks: 2, round: 0 }, [m('answer'), m('ask'), m('sum')])))).toContain('사회자가 물음 · 묻지 않음')
+  })
   it('사회자와 같은 회사의 모델이 참가하면 알린다', () => {
     expect(text(strip(chat({ asks: 2, seats: [{ agent: 'codex' }, { agent: 'claude-code' }] }, [m('answer')])))).toContain(SAME)
     const judge = { agent: 'claude-code' as const }

@@ -114,6 +114,32 @@ describe('토론', () => {
     expect(members(twice.chats, b.id)[2]!.bare).toBe(true)
   })
 
+  it('사회자가 답하지 못하면 바로 정리한다. 묻는 차례가 0이면 묻지 않는다', async () => {
+    const { chats } = make(() => '판정: 틀림 — 아님', (p) => (stageOf(p) === 'ask' ? '' : stageOf(p) === 'sum' ? SUM : '판정: 맞음 — 됨'))
+    const { id } = await open(chats, '/토론 맞아? @codex @gemini')
+    expect(members(chats, id).map((x) => [x.stage, !!x.error])).toEqual([['answer', false], ['answer', false], ['ask', true], ['sum', false]])
+    chats.debateSettings(id, { asks: 0 })
+    chats.send(id, { text: '다시' })
+    await vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
+    expect(members(chats, id).slice(4).map((x) => x.stage)).toEqual(['answer', 'answer', 'sum'])
+  })
+
+  it('도는 중에 한도를 줄이면 다음 차례부터 따르고, 다시 묻는 중에 멈추면 정리하지 않는다', async () => {
+    const lower: { chats?: DebateChats; id?: string } = {}
+    const one = make(() => '판정: 틀림 — 아님', (p) => { if (stageOf(p) !== 'ask') return isHost(p) ? SUM : '판정: 맞음 — 됨'; lower.chats!.debateSettings(lower.id!, { asks: 1 }); return ASK })
+    lower.chats = one.chats
+    lower.id = one.chats.openDebate('맞아?', 'user', ['codex', 'gemini']).id
+    await vi.waitFor(() => expect(one.chats.get(lower.id!).state).toBe('idle'))
+    expect(members(one.chats, lower.id).filter((x) => x.stage === 'ask')).toHaveLength(1)
+    const halt: { chats?: DebateChats; id?: string } = {}
+    const two = make(() => '판정: 틀림 — 아님', (p) => { if (p.includes('was not in this form')) halt.chats!.stop(halt.id!); return stageOf(p) === 'ask' ? '글쎄요' : '판정: 맞음 — 됨' })
+    halt.chats = two.chats
+    halt.id = two.chats.openDebate('맞아?', 'user', ['codex', 'gemini']).id
+    await vi.waitFor(() => expect(two.chats.get(halt.id!).state).toBe('stopped'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(two.asked.filter((x) => stageOf(x.o.prompt) === 'sum')).toHaveLength(0)
+  })
+
   it('답하지 못한 참가자는 뒤의 물음과 정리에 들지 않는다. 하나만 남으면 묻지 않고 정리한다', async () => {
     const { chats, asked } = make(() => '', (p) => (isHost(p) ? host(p) : '판정: 맞음 — 됨'))
     const { id } = await open(chats, '/토론 맞아? @codex @gemini')
@@ -128,6 +154,10 @@ describe('토론', () => {
     delete d.asks; d.rounds = 1; d.skip = true
     chats.debateSettings(id, { asks: 3 })
     expect(chats.get(id).debate).toMatchObject({ rounds: 1, asks: 3 })
+    // 기록에도 「비판 N번」으로 남는다
+    chats.endDebate(id)
+    expect(chats.roomState().log.recent[0]).toMatchObject({ rounds: 1 })
+    expect(chats.roomState().log.recent[0]).not.toHaveProperty('asks')
     chats.send(id, { text: '다시' })
     await vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
     expect(chats.get(id).debate).toMatchObject({ asks: 3 })
@@ -323,7 +353,7 @@ describe('토론', () => {
       expect(chats.get(d.id).items.some((x) => x.kind === 'error')).toBe(false)
     })
 
-    it('빈 답을 한 참가자는 비판과 정리에 들지 않는다', async () => {
+    it('빈 답을 한 참가자는 뒤의 물음과 정리에 들지 않는다', async () => {
       const { chats, asked } = make(() => '', (p) => (isHost(p) ? host(p) : '판정: 맞음 — 됨'))
       const { id } = await open(chats, '/토론 맞아? @codex @gemini')
       expect(chats.get(id).items.find((x) => x.kind === 'member' && x.by === 'codex')).toMatchObject({ error: '답이 비었습니다' })
@@ -409,7 +439,7 @@ describe('토론', () => {
       const { chats, asked } = make(() => '판정: 틀림 — 아님', (p) => (isHost(p) ? host(p) : '판정: 맞음 — 됨'))
       const c = chats.create({ rid: 'p1', text: '부호를 확인해 줘' })
       await idle(chats, c.id)
-      const id = await ask(chats, c.id), has = (p: string) => p.includes('First request: 부호를 확인해 줘') && p.includes('latest answer: 방장 답')
+      const id = await ask(chats, c.id), has = (p: string) => p.includes('First request: 부호를 확인해 줘') && p.includes("The agent's latest answer: 방장 답")
       expect(asked.filter((a) => stageOf(a.o.prompt) !== 'sum')).toHaveLength(6)
       for (const a of asked) expect(has(a.o.prompt), stageOf(a.o.prompt)).toBe(stageOf(a.o.prompt) !== 'sum')
       expect(chats.get(id).debate?.brought).toContain('부호를 확인해 줘')
@@ -465,14 +495,14 @@ describe('토론', () => {
       await idle(chats, c.id)
       await ask(chats, c.id)
       expect([at.codex![0]!.cwd, at.gemini![0]!.cwd]).toEqual([path.join(dir, 'p1'), path.join(dir, 'p1')])
-      expect(at.gemini![0]!.prompt).toContain('You may open the files')
+      expect(at.gemini![0]!.prompt).toContain('If you have tools that open files')
       box.on = true // 격리에 든 폴더
       try { await ask(chats, c.id) } finally { box.on = false }
       expect([at.codex!.at(-1)!.cwd, at.gemini!.at(-1)!.cwd]).toEqual([path.join(dir, 'p1'), path.join(dir, '_central')])
       Object.assign(chats['chats'].get(c.id)!, { isolated: true })
       await ask(chats, c.id)
       expect([at.codex!.at(-1)!.cwd, at.gemini!.at(-1)!.cwd]).toEqual([path.join(dir, 'p1'), path.join(dir, '_central')])
-      expect(at.gemini!.at(-1)!.prompt).toContain('You cannot open files here')
+      expect(at.gemini!.at(-1)!.prompt).toContain('If you have tools that open files')
     })
   })
 

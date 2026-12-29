@@ -1,5 +1,5 @@
 /**
- * 토론의 물음 글과 사회자의 답 읽기 (12/29 명세 168 「사회자」). 앱은 최소안만 지키고, 누구에게 무엇을 물을지와 언제 정리할지는 사회자가 정한다.
+ * 토론의 물음 글 (12/29 명세 168 「사회자」). 앱은 최소안만 지키고, 누구에게 무엇을 물을지와 언제 정리할지는 사회자가 정한다. 사회자의 답은 @rw/core의 readAsks가 읽는다.
  * 참가자와 사회자는 차례마다 새로 묻는 실행이라 앞 차례를 기억하지 못한다: 지금까지의 답과 물음(transcript)을 이름을 가려 다시 준다.
  */
 import { roomName } from '@rw/core'
@@ -11,8 +11,6 @@ const VERDICT_LINE = 'If the question asks for a judgment or a check (is it righ
 
 /** 지금까지의 한 줄: 참가자의 첫 답 · 사회자가 물은 것 · 그 답. 이름은 가린다 */
 export type Turn = { kind: 'answer'; label: string; text: string } | { kind: 'ask'; round: number; label: string; text: string } | { kind: 'reply'; round: number; label: string; text: string }
-/** 사회자의 답: 참가자마다 물을 것, 또는 정리로. bad = 정해진 꼴이 아님 */
-export type Asks = { kind: 'ask'; to: Map<string, string> } | { kind: 'sum' } | { kind: 'bad' }
 
 const transcript = (turns: Turn[]): string[] => turns.flatMap((x) => ['', x.kind === 'answer' ? `답 ${x.label}, first answer:` : x.kind === 'ask' ? `Moderator's question ${x.round} to 답 ${x.label}:` : `답 ${x.label}, reply to question ${x.round}:`, x.text])
 
@@ -65,28 +63,4 @@ export function sumPrompt(q: string, turns: Turn[], changed: string[]): string {
     '`동의: <what the answers agree on>`', '`갈린 곳: <where they still differ, or 없음>`', '`고른 안: <the answer best supported by the reasons, and why in a few words>`',
     '', 'Question:', q, ...transcript(turns),
   ].join('\n')
-}
-
-// 줄 앞뒤의 꾸밈(**굵게** · 목록 · 인용)은 넘기고, 물음의 글은 적힌 그대로 둔다
-const TO = /^[\s*_>#•`-]*(?:답\s*([A-D])\s*에게|to\s+answer\s+([A-D]))[\s*_`]*[:：][*_]*\s*(.*)$/i
-const SUM = /^[\s*_>#•`-]*(?:정리|sum up)[\s*_`]*(?:[:：.。—-].*)?$/i
-const WHY = /^[\s*_>#•`-]*(?:까닭|why)[\s*_`]*[:：][\s*_`]*[^\s*_`]/i
-
-/** 사회자의 답 읽기: 까닭 한 줄과 「답 A에게: …」 줄들, 또는 까닭과 「정리」. 물음의 다음 줄은 그 물음에 잇는다 */
-export function readAsks(text: string, labels: string[]): Asks {
-  const to = new Map<string, string>()
-  let at: string | undefined, why = false, sum = false
-  for (const line of text.split('\n').map((l) => l.trim())) {
-    const m = TO.exec(line)
-    if (m) {
-      at = (m[1] ?? m[2]!).toUpperCase()
-      // 없는 참가자나 같은 참가자에게 두 번 물으면 정해진 꼴이 아니다: 한 차례에 한 번만 묻는다
-      if (!labels.includes(at) || to.has(at)) return { kind: 'bad' }
-      to.set(at, m[3]!)
-    } else if (WHY.test(line)) why = true
-    else if (SUM.test(line) && at === undefined) sum = true
-    else if (at !== undefined && line) to.set(at, `${to.get(at)!}\n${line}`.trim())
-  }
-  if (!why || sum === to.size > 0 || [...to.values()].some((x) => !x)) return { kind: 'bad' }
-  return sum ? { kind: 'sum' } : { kind: 'ask', to }
 }

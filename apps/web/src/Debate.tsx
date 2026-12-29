@@ -5,7 +5,7 @@
 // 12/29 명세 168: 중앙이 아닌 대화에서도 연다. 그 대화에서 가져온 글을 첫 물음 아래에 보이고, 끝낸 결론은 「넘기기」로 입력란에 넣는다
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { roomName } from '@rw/core'
+import { readAsks, roomName } from '@rw/core'
 import type { DebateSeat, DebateStage } from '@rw/core/contract/agentChats'
 import { agentChatsApi, type AgentKind, type Chat, type ChatEffort, type ChatItem, type ModelChoice } from './api'
 import { AGENT_KINDS, effortsOf, familyOf, modelFamilies, pickFamily, useAgentKinds, useModels } from './AgentPick'
@@ -48,9 +48,9 @@ export function DebateStrip({ chat }: { chat: Chat }) {
     <div className="room-strip debate-strip" data-ui="토론 단계">
       {steps.map((s, i) => {
         // 끝난 토론에서 돌지 않은 단계는 ✓를 그리지 않는다: 비판 · 고친 답은 건너뜀, 멈추거나 답이 없어 정리가 없으면 정리도 (11/21)
-        const skipped = d.step === 'done' && !ran(s), max = Math.max(d.round, d.asks ?? ASKS)
+        const skipped = d.step === 'done' && !ran(s === 'ask' ? 'reply' : s), max = Math.max(d.round, d.asks ?? ASKS)
         return <span key={s} className={`debate-step${i === at ? ' on' : ''}${i < at && !skipped ? ' done' : ''}`} data-tip={STAGE_TIP[s]}>
-          {i < at && !skipped ? Icon.check : <b>{i + 1}</b>}{s === 'ask' ? t('사회자가 물음', 'Moderator asks') : STAGE_NAME[s]}{skipped && (s === 'critique' || s === 'ask') ? <span className="muted"> · {t('건너뜀', 'skipped')}</span> : s === 'ask' && i <= at && <span className="muted"> {d.round}/{max}</span>}
+          {i < at && !skipped ? Icon.check : <b>{i + 1}</b>}{s === 'ask' ? t('사회자가 물음', 'Moderator asks') : STAGE_NAME[s]}{skipped && (s === 'critique' || s === 'ask') ? <span className="muted"> · {s === 'ask' ? t('묻지 않음', 'none asked') : t('건너뜀', 'skipped')}</span> : s === 'ask' && i <= at && <span className="muted"> {d.round}/{max}</span>}
         </span>
       })}
       <span className="sp" />
@@ -93,11 +93,7 @@ export function DebateMember({ it }: { it: Extract<ChatItem, { kind: 'member' }>
 /** 단계 이름과 차례: 「사회자의 물음 1」 · 「물음 1의 답」 */
 export const stageName = (s: DebateStage, round?: number): string => (s === 'reply' && round ? t(`물음 ${round}의 답`, `Reply to question ${round}`) : `${STAGE_NAME[s]}${round && s !== 'answer' && s !== 'sum' ? ` ${round}` : ''}`)
 /** 사회자가 「정리」로 답했으면 그 까닭 한 줄. 물었거나 꼴이 틀렸으면 undefined */
-export function stoppedWhy(text?: string): string | undefined {
-  const lines = (text ?? '').split('\n').map((l) => l.replace(/^[\s*_>#•`-]+|[\s*_`]+$/g, ''))
-  if (!lines.some((l) => /^(정리|sum up)[\s*_`]*([:：.。—-].*)?$/i.test(l)) || lines.some((l) => /^(답\s*[A-D]\s*에게|to answer [A-D])/i.test(l))) return undefined
-  return lines.map((l) => /^(?:까닭|why)[\s*_`]*[:：][\s*_`]*(.+)$/i.exec(l)?.[1]).find(Boolean)
-}
+export const stoppedWhy = (text = ''): string | undefined => { const x = readAsks(text, ['A', 'B', 'C', 'D']); return x.kind === 'sum' ? x.why : undefined }
 
 /** 가져온 글의 칸 이름: 서버는 에이전트가 읽을 영어로 적는다 (agentPrompts.ts workLines). 대화 이름은 접은 줄에 있어 뺀다 */
 const BROUGHT: [RegExp, () => string][] = [

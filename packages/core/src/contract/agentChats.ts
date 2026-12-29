@@ -337,7 +337,7 @@ export const ROOM_MAX = 4
 /** model · effort = 방에서 부를 때 쓰는 모델 · 노력 (없으면 그 에이전트의 기본, 12/26). 방장의 값은 여기가 아니라 중앙 대화의 설정이다 */
 export const RoomMember = z.object({ agent: AgentId, perm: z.enum(ROOM_PERMS), by: z.enum(['user', 'host']), reason: z.string().optional(), at: z.string(), model: ChatModel.optional(), effort: z.enum(CHAT_EFFORTS).optional() }).strict()
 /** 방 규칙: hostInvite = 방장이 초대해도 됨(read · talk까지), defaultPerm = 새로 들어올 때 권한, callMax = 방장이 한 번에 부르는 수.
- *  @모두는 늘 서로의 답을 가린 채 동시에 답한다(독립). 서로 비판하는 일은 토론 대화가 맡는다 (11/20 토론 대화가 「독립 | 토론」 고르기를 바꿈) */
+ *  @모두는 늘 서로의 답을 가린 채 동시에 답한다(독립). 서로의 답을 따지는 일은 토론 대화가 맡는다 (11/20 토론 대화가 「독립 | 토론」 고르기를 바꿈) */
 export const RoomRules = z.object({ hostInvite: z.boolean(), defaultPerm: z.enum(['read', 'talk']), callMax: z.number().int().min(1).max(3) }).strict()
 /** 토론 대화의 기록에 남는 방식: independent = 중앙의 @모두(비판 없음), debate = 토론 대화 */
 export const ROOM_MODES = ['independent', 'debate'] as const
