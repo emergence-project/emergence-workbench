@@ -15,7 +15,7 @@ const widths: Record<string, number> = {
   aliases: token('--kl-col-aliases'), checked: token('--kl-col-checked'),
 }
 const layout = { order: Object.keys(widths), hidden: ['sources', 'links', 'aliases'], shown: [] as string[] }
-const groups = [['issues'], ['projects']]
+const groups = [['issues'], ['projects'], ['checked']]
 const hiddenAt = (available: number, l = layout) => tableHiddenColumns(l, available, (id) => widths[id]!, groups)
 const visibleWidth = (hidden: string[]) => layout.order.filter((id) => !hidden.includes(id)).reduce((sum, id) => sum + widths[id]!, 0)
 
@@ -31,6 +31,8 @@ describe('지식 표의 실제 칸 폭', () => {
     expect(visibleWidth(hiddenAt(available + 160))).toBeLessThanOrEqual(available + 160)
     expect(hiddenAt(available)).toEqual([...layout.hidden, 'issues', 'projects'])
     expect(visibleWidth(hiddenAt(available))).toBeLessThanOrEqual(available)
+    expect(hiddenAt(540)).toEqual([...layout.hidden, 'issues', 'projects', 'checked'])
+    expect(visibleWidth(hiddenAt(540))).toBeLessThanOrEqual(540)
   })
   it('경계 폭에 정확히 맞으면 열을 숨기지 않고, 넓어지면 자동으로 다시 보인다', () => {
     const minimum = visibleWidth(layout.hidden)
@@ -41,9 +43,9 @@ describe('지식 표의 실제 칸 폭', () => {
   it('명시적으로 켠 이상·프로젝트는 좁아져도 남아 가로 스크롤한다', () => {
     const pinned = { ...layout, shown: ['issues', 'projects'] }
     const restored = JSON.parse(JSON.stringify(pinned))
-    expect(hiddenAt(500, restored)).toEqual(layout.hidden)
+    expect(hiddenAt(500, restored)).toEqual([...layout.hidden, 'checked'])
     expect(visibleWidth(hiddenAt(500, restored))).toBeGreaterThan(500)
-    expect(hiddenAt(640, { ...layout, shown: ['projects'] })).toEqual([...layout.hidden, 'issues'])
+    expect(hiddenAt(640, { ...layout, shown: ['projects'] })).toEqual([...layout.hidden, 'issues', 'checked'])
   })
   it('사용자가 숨긴 열은 넓어져도 숨기며, 순서를 바꿔도 숨기는 우선순위는 같다', () => {
     expect(hiddenAt(2000, { ...layout, hidden: [...layout.hidden, 'projects'] })).toContain('projects')

@@ -77,7 +77,7 @@ function cellText(row: ConceptTableRow, col: ConceptSort, tree: SubjectTree | nu
 /** 글 대신 그리는 칸 (명세 165): 분류 태그 · 옅은 「확인 전」 · 누르면 내용을 보이는 이상의 수 · 한 곳에서만 쓰는 공통지식 */
 function cellOf(row: ConceptTableRow, col: ConceptSort, tree: SubjectTree | null, shared: boolean): ReactNode {
   switch (col) {
-    case 'subject': return <SubjectTags names={subjectNames(row, tree)} />
+    case 'subject': return <SubjectTags names={subjectNames(row, tree)} max={2} />
     case 'projects': return <>{row.projects.join(' · ')}{shared && row.projects.length === 1 && <span className="muted">{ONE_PLACE}</span>}</>
     case 'checked': return row.checked === 'ok' ? `✓ ${checkedName.ok}` : row.checked === 'none' ? <span className="muted">{checkedName.none}</span> : checkedName.changed
     case 'issues': return row.issues.length > 0 && <IssueCount row={row} />
@@ -85,7 +85,9 @@ function cellOf(row: ConceptTableRow, col: ConceptSort, tree: SubjectTree | null
   }
 }
 const ONE_PLACE = t(' · 한 곳에서만 씀', ' · used in one place')
-const SubjectTags = ({ names }: { names: string[] }) => names.length ? <span className="kl-subjects">{names.map((n) => <Tag label key={n}>{n}</Tag>)}</span> : null
+/** 분류 태그. 표의 칸은 좁으므로 max개까지 보이고 나머지는 수로 적는다 (모두는 칸의 설명 글에) */
+const SubjectTags = ({ names, max = names.length }: { names: string[]; max?: number }) => names.length ? <span className="kl-subjects">
+  {names.slice(0, max).map((n) => <Tag label key={n}><span>{n}</span></Tag>)}{names.length > max && <span className="muted">+{names.length - max}</span>}</span> : null
 function IssueCount({ row }: { row: ConceptTableRow }) {
   const [open, setOpen] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
@@ -136,7 +138,7 @@ export function KnowledgeList({ info, filters, rightOpen, onChanged, onSaved }: 
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
-  const hidden = measured ? tableHiddenColumns(layout, measured.available, (id) => measured.widths[id] ?? 0, [['issues'], ['projects']]) : layout.hidden
+  const hidden = measured ? tableHiddenColumns(layout, measured.available, (id) => measured.widths[id] ?? 0, [['issues'], ['projects'], ['checked']]) : layout.hidden
   const [data, setData] = useState<{ total: number; items: ConceptTableRow[] } | null>(null)
   const [subjects, setSubjects] = useState<SubjNode[]>([])
   const [emptyNotes, setEmptyNotes] = useState(0)

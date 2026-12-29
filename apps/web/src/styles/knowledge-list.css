@@ -10,9 +10,10 @@
 .kl-scroll { flex: 1; min-height: 0; }
 .kl-table .kl-date .lt-sort { padding-inline: var(--sp-1); }
 .kl-table .lt-tr:not(.lt-th) { cursor: pointer; }
-/* 분류 태그: 한 줄, 칸을 넘으면 잘린다 (폰의 줄에서는 다음 줄로) */
-.kl-subjects { display: flex; gap: var(--sp-1); overflow: hidden; }
-.kl-subjects .tag { flex: none; max-width: 100%; }
+/* 분류 태그: 한 줄, 칸을 넘으면 글을 줄인다 (폰의 줄에서는 다음 줄로) */
+.kl-subjects { display: flex; align-items: center; gap: var(--sp-1); overflow: hidden; }
+.kl-subjects .tag { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.kl-subjects .tag > span { overflow: hidden; text-overflow: ellipsis; }
 .lt-stack .kl-subjects { flex-wrap: wrap; }
 .kl-issues ul { margin: 0; padding: var(--sp-2) var(--sp-3); list-style: none; font-size: var(--fs-sm); }
 /* 카드 보기 (CardGrid · 문서 카드, 12/5) */
