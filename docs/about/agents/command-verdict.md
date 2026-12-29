@@ -19,6 +19,7 @@ code:
   - apps/server/src/agentOutside.ts
   - apps/server/src/agentAppTree.ts
   - apps/server/src/agentTemp.ts
+  - apps/server/src/agentSettingsPlace.ts
   - packages/core/src/chat-tree.ts
   - packages/core/src/chat-auto.ts
   - packages/core/src/chat-cleanup.ts
@@ -62,6 +63,7 @@ code:
   - 값을 모르는 변수 때문에 「외부」로 묻는 줄도, 변수 말고 다른 까닭으로 끝까지 못 읽었으면 「읽지 못한 명령 · 까닭」으로 묻습니다(12/12, `git -C $(…) -c a=b log` · `git --exec-path=… log $(…)`). 변수만 모르는 줄(`git log "$x"`)과 밖으로 보내기 · 앱 서버 부르기 카드는 그대로입니다.
   - `cat` · `git` · `python3` 등이 받는 따옴표 붙은 heredoc 본문은 자료라서 읽지 않습니다(커밋 메시지의 It's 같은 글로 묻지 않게). `python3 -c`의 코드처럼 프로그램이 받는 글 속은 읽지 않습니다. 이미 묻거나 막는 판정은 그대로라, 이 검사로 가벼워지는 줄은 없습니다.
   - 「읽지 못한 명령」 카드는 사용자만 답합니다(12/2 사용자 결정): 중앙의 `chat_answer`는 거절되고, 작업 현황의 내 차례에 보입니다([중앙이 하는 것과 남기는 것](#/about/agents/central-rules)).
+  - 명령에 앱 설정 폴더(`~/.config/research-workspace`)가 보이면 한 번 묻습니다(12/29 사용자 결정, OS 격리 밖의 대화). `python3 -c`의 코드처럼 프로그램이 받는 글 속에 적힌 것도 봅니다. 카드 이름은 「앱 설정 폴더」이고 「늘」이 없으며 사용자만 답합니다. 읽기만 하는 명령과 그 대화의 작업 폴더를 적은 명령은 전과 같습니다. 코드가 이어 붙여 만든 경로와 스크립트 파일의 속은 보지 못합니다.
 - **경로는 글자와 실제 자리 둘 다로 봅니다**(11/27 보안 검토): 앱은 명령의 경로를 적힌 글자로도, 이 컴퓨터의 파일로도 보고 둘 다 안이어야 안으로 칩니다. 프로젝트 안의 링크는 따라갑니다(링크가 홈의 열쇠나 다른 폴더를 가리키면 그곳으로, 대상이 없는 링크는 밖으로 봅니다).
   - 「편집 자동」은 git 내부(`.git`, 훅과 설정은 git이 실행합니다)를 건드리는 명령을 「git 내부」로 한 번 묻습니다: `.git/…`을 적은 경로, 그곳을 가리키는 링크, `.g*`처럼 맞을 수 있는 무늬, `cd "$(git rev-parse --git-dir)"`. 실행을 켠 대화와 자동 모드 · 앱 고치기 대화도 그렇습니다.
   - 앱 고치기 대화의 파일 쓰기 도구도 실제로 써질 자리로 봅니다(12/22). 링크를 따라간 자리가 작업 폴더 밖이거나, 대상이 없는 링크이거나, 경로에 `.git` 폴더가 있으면(`.GIT` 같은 대소문자 · 하위 폴더의 `.git` 포함) 묻지 않고 막습니다. 보호 경로와 다른 대화가 고친 파일도 그 자리의 실제 파일 이름으로 견줍니다.
@@ -140,6 +142,7 @@ code:
   - A line that asks as "outside" because of a variable of unknown value also asks as "Command not read · reason" when something other than the variable kept the app from reading it fully (12/12, `git -C $(…) -c a=b log`, `git --exec-path=… log $(…)`). A line whose only unknown is a variable (`git log "$x"`) and the sending-outside and app-server cards stay as they are.
   - A quoted heredoc body that `cat`, `git`, `python3` and the like take is data and is not read (so text like It's in a commit message does not ask). Text a program takes, like the code of `python3 -c`, is not read either. Checks that already ask or block stay as they are, so no line becomes lighter through this check.
   - Only the user answers "Command not read" cards (12/2 user decision): Central's `chat_answer` is refused, and the card shows under Your turn in Work status ([What Central does and leaves](#/about/agents/central-rules)).
+  - A command that shows the app's settings folder (`~/.config/research-workspace`) asks once (12/29 user decision, conversations outside OS isolation), even when it is written inside text a program takes, like the code of `python3 -c`. The card is named "App settings folder", has no "Always", and only the user answers it. Commands that only read, and commands that name the conversation's own work folder, stay as before. Paths that code puts together and the contents of script files are not seen.
 - **Paths are checked as written and where they really point** (11/27 security review): the app looks at a command's paths both as written text and as files on this computer, and counts them inside only when both are inside. Links inside the project are followed (a link to keys in the home folder or to another folder counts as that place; a link to nothing counts as outside).
   - "Auto edit" asks once, as "git internals", before commands that touch git internals (`.git`; git runs its hooks and settings): a path naming `.git/…`, a link pointing there, a pattern that could match it like `.g*`, and `cd "$(git rev-parse --git-dir)"`. So do conversations with running allowed, Auto and app fixes.
   - The file write tools of app-fix conversations are judged by the place that would really be written (12/22). The app blocks, without asking, a path that leaves the work folder once links are followed, a link to nothing, and any path with a `.git` folder in it (`.GIT` in any letter case and a `.git` in a subfolder too). Protected paths and files another conversation changed are compared by that real file name.
