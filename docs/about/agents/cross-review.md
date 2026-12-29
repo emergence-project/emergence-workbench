@@ -64,6 +64,8 @@ code:
   - 다시 볼 때: 주 대화의 줄이 쌓여 읽기 어려울 때
   - 출처: 명세 168, 사용자 결정
 - **검토와 토론은 사용자가 부르고, 에이전트는 카드로 제안만 한다.** (2026-12-29)
+  - 까닭: 검토와 토론은 돈과 시간이 들고 글이 다른 회사로 가므로, 부를지는 사용자가 정한다.
+  - 다시 볼 때: 사용자가 제안을 거의 다 받아들일 때
   - 출처: 명세 168, 사용자 결정
 
 <!-- en -->
@@ -109,4 +111,6 @@ code:
   - Revisit when: the lines in the main conversation pile up and get hard to read
   - Source: spec 168, the user's decision
 - **The user calls reviews and debates; agents only propose them with a card.** (2026-12-29)
+  - Why: reviews and debates cost money and time and send text to other companies, so the user decides whether to call them.
+  - Revisit when: the user accepts nearly every proposal
   - Source: spec 168, the user's decision
