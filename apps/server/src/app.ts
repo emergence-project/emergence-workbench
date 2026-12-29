@@ -491,7 +491,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   // 같은 SQLite 연결의 쓰기 트랜잭션이 나눠 돌아갈 때는 색인을 쓰는 요청만 기다린다.
   app.addHook('preHandler', async (req) => {
     if (['/api/concepts/list', '/api/concepts/subjects', '/api/concepts/resolve', '/api/concepts/search', '/api/concepts/rows', '/api/concepts/brief',
-      '/api/concepts/:id/links', '/api/researches/:rid/notes/links', '/api/concepts/missing', '/api/concepts/relink', '/api/concepts/relink/undo',
+      '/api/concepts/:id/links', '/api/researches/:rid/notes/links', '/api/researches/:rid/notes/leans', '/api/concepts/missing', '/api/concepts/relink', '/api/concepts/relink/undo',
       '/api/agent-edits/write', '/api/agent-edits/new-concept', '/api/researches/:rid/citations/unsummarized'].includes(req.routeOptions.url ?? '')) await conceptIndex()?.ready()
   })
   const clients = () => sockets.windows()
