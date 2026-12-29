@@ -18,7 +18,7 @@ import { shortStamp } from './taskView'
 export function TaskDocInfo({ rid, t, v2, changed }: { rid: string; t: Task; v2: TaskV2; changed: ReactNode }) {
   const { marks } = useTaskMarks(rid, t)
   const links = useTaskLinks(rid, t, v2)
-  const face = statusFace(marks?.status ?? v2.status, marks?.delivery)
+  const face = statusFace(marks?.status ?? v2.status, marks?.delivery, v2.chat)
   const notes = useClaimNotes(rid, t.id)
   const put = notes && new Set(notes.map((x) => x.claim)).size
   const inNotes: InfoFact[] = put === undefined ? [] : [['노트 편입', tr('노트 편입', 'In notes'), tr(`${put}개 (노트 링크에서 계산)`, `${put} (from links in notes)`)]]

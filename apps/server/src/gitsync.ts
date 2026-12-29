@@ -360,7 +360,13 @@ async function switchToDefaultUnlocked(root: string): Promise<RepoSync> {
   if (s.ahead > 0) throw new SyncError(t(`${s.branch} 브랜치에 GitHub에 올리지 않은 커밋 ${s.ahead}개가 있어 돌리지 않습니다`, `Not switched: ${s.branch} has ${s.ahead} commit(s) not on GitHub`))
   const remote = s.upstream.split('/')[0]!
   const local = await git(root, 'rev-parse', '--verify', '--quiet', `refs/heads/${main}`).then(() => true, () => false)
-  try { await git(root, 'switch', '--quiet', ...(local ? [main] : ['-c', main, '--track', `${remote}/${main}`])) } catch (e) {
+  // git switch는 .gitignore로 무시하는 파일을 말없이 덮는 것이 기본이다. 그런 파일은 dirty에도 세지 않으므로 git이 멈추게 한다
+  try { await git(root, 'switch', '--quiet', '--no-overwrite-ignore', ...(local ? [main] : ['-c', main, '--track', `${remote}/${main}`])) } catch (e) {
+    const kept = (e instanceof Error && 'stderr' in e ? String(e.stderr) : '').split('\n').filter((l) => l.startsWith('\t')).map((l) => l.trim())
+    if (kept.length) {
+      const f = fileList(kept)
+      throw new SyncError(t(`이 컴퓨터에만 있는 내용을 ${main}의 파일로 덮지 않으려고 돌리지 않았습니다: ${f.ko}. 다른 곳으로 옮긴 뒤 다시 눌러 주세요`, `Not switched, because files from ${main} would overwrite content that is only on this computer: ${f.en}. Move them elsewhere, then try again`))
+    }
     throw new SyncError(t(`${main} 브랜치로 돌리지 못했습니다: ${firstLine(e)}`, `Could not switch to ${main}: ${firstLine(e)}`))
   }
   const after = await repoSync(root)

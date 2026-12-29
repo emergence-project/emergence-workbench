@@ -9,7 +9,7 @@ import { now, wireOf, type Stored } from './agentChatsBase.js'
 import type { Answered } from './agentInfoCard.js'
 import { NOTE_MOVE } from './agentNoteMove.js'
 import { judge, MCP } from './agentPolicy.js'
-import { TopicCardChats } from './agentTopicCard.js'
+import { TaskCardChats } from './agentTaskCard.js'
 import { undoChanges } from './fileChanges.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -22,7 +22,7 @@ const heldAs = (c: Stored, at: MovedLine['to']): string => (at.rid === c.rid ? a
 const undoneNote =(it: MovedLine): string =>
   `The user undid your move of the note "${it.title}": it is back at ${it.from.doc} (project ${it.from.rid}). Do not move it again unless the user asks.`
 
-export abstract class MoveLineChats extends TopicCardChats {
+export abstract class MoveLineChats extends TaskCardChats {
   /**
    * 이 대화가 옮겨도 되는지 옮기기 전에 서버가 한 번 더 본다: 도구를 거치지 않고 부른 길도 대화의 권한을 넘지 못하게 (읽기 전용 · 계획 승인 전 · 범위 · 다른 대화가 잡은 노트).
    * 묻는 판정은 도구를 부를 때 이미 카드로 답을 받았다 (agentChatsRun.ts). 줄을 남길 수 없는 대화면 옮기지 않는다: 되돌릴 줄이 없는 일이 없게

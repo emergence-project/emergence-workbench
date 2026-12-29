@@ -1,3 +1,4 @@
+import { readTaskRef } from '@rw/core'
 import { t } from './i18n'
 import { looksLikeRepoPath } from './repoPaths'
 import { href } from './router'
@@ -53,11 +54,8 @@ export const refString = (x: RefItem): string => (x.kind === 'concept' ? `[[${x.
 
 /** 적힌 참고 자료 한 줄을 읽는다. 아는 꼴이 아니면(설명이 붙은 글 등) null이고 글 그대로 보인다 */
 export function readRef(s: string): { kind: RefKind; key: string } | null {
-  const concept = /^\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]$/.exec(s), paper = /^\[@([^\]\s;,]+)\]$/.exec(s)
-  if (concept) return { kind: 'concept', key: concept[1]!.trim() }
-  if (paper) return { kind: 'paper', key: paper[1]! }
-  const path = s.replace(/^\.\//, '')
-  return looksLikeRepoPath(path) ? { kind: /\/note\.(md|tex)$/.test(path) ? 'note' : 'file', key: path } : null
+  const r = readTaskRef(s)
+  return r && { kind: r.kind !== 'path' ? r.kind : /\/note\.(md|tex)$/.test(r.key) ? 'note' : 'file', key: r.key }
 }
 
 /**
