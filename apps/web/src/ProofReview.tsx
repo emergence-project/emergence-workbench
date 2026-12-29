@@ -25,7 +25,7 @@ import { agentName } from './taskView'
  */
 export type Review = NonNullable<TaskRuns['reviews']>[number]
 const RESULT: Record<Review['result'], string> = { objection: t('반론 있음', 'Objection'), 'no-objection': t('반론 못 찾음', 'No objection found'), inconclusive: t('판단 불가', 'Undecided') }
-export const partName = (part: string | undefined) => (part === undefined ? t('3절 전체', 'All of section 3') : t(`3절 「${part}」`, `Section 3, "${part}"`))
+export const partName = (part: string | undefined) => (part === undefined ? t('과정 전체', 'All of Process') : t(`과정 「${part}」`, `Process, "${part}"`))
 /** 옛 글을 본 반론과 정정한 반론은 주의가 아니다 */
 export const ReviewTag = ({ v, fixed }: { v: Review; fixed: boolean }) => { const on = v.result === 'objection' && !v.old && !fixed; return <Tag line={!on} caution={on}>{RESULT[v.result]}</Tag> }
 export const OldTag = ({ v }: { v: Review }) => (v.old ? <Tag line title={t('검토한 뒤 주장 · 조건 · 증명 글이 바뀌었습니다', 'The claim, condition or proof changed after the review')}>{t('옛 글을 검토함', 'Reviewed older text')}</Tag> : null)
@@ -87,7 +87,7 @@ function ReviewForm({ rid, task, claims, sections, first, onClose }: Props & { f
           <dt>{t('넘기는 것', 'Sent')}</dt><dd>
             {claim && <div>{claim.id}: {claim.statement}{claim.condition && <span className="muted"> ({claim.condition})</span>}</div>}
             <div>{t(`증명 ${proof?.length ?? 0}자`, `Proof, ${proof?.length ?? 0} characters`)}</div>
-            <div>{!premise ? t('1절이 비어 정의와 가정은 없음', 'Section 1 is empty, so no definitions or assumptions') : premise.whole ? t('1절 전체 (정의 · 가정 제목이 따로 없음)', 'All of section 1 (no separate heading for definitions or assumptions)') : t('1절의 정의와 가정', 'Definitions and assumptions of section 1')}</div>
+            <div>{!premise ? t('요청이 비어 정의와 가정은 없음', 'The request is empty, so no definitions or assumptions') : premise.whole ? t('요청 전체 (정의 · 가정 제목이 따로 없음)', 'All of the request (no separate heading for definitions or assumptions)') : t('요청의 정의와 가정', 'Definitions and assumptions of the request')}</div>
           </dd>
           <dt>{t('넘기지 않는 것', 'Not sent')}</dt><dd className="muted">{t('원래 대화 · 작성자 · 판정 · 앞선 검토 · 실행 기록', 'The original conversation, its author, your verdicts, earlier reviews, the run log')}</dd>
         </Facts>

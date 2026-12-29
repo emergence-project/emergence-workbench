@@ -119,7 +119,11 @@ was: [project/instructions]
   - 1절의 「저장」은 승인 상태를 바꾸지 않습니다. 승인 전이고 완료 조건이 적혀 있으면 「저장하고 승인」이 함께 있습니다.
   - 사용자가 쓴 문단에 온 제안은 그 절 아래와 [수정 검토](#/about/common/edits)에 보입니다. 누가 쓴 문단인지는 노트처럼 git 기록으로 가립니다. 앱은 보고가 쓴 문단을 이 컴퓨터에 따로 적어 두어, 판정을 저장할 때 함께 커밋된 에이전트의 글을 사용자의 글로 보지 않습니다.
   - 주장의 ⋯에 있는 「문장 수정」로 주장의 문장을 고칩니다. 판정한 주장이면 앞의 판정이 이력에 남고 다시 판정 대기가 됩니다. 에이전트가 그 주장을 다시 보고할 때까지 「고침」 줄이 보입니다. 조건과 근거는 고치지 않고 「의견 보내기」로 보냅니다.
-  - 작업 노트는 작업에 딸리고 주제가 없는 노트입니다. 「요청」 아래의 「읽을 글」에 모이고, 최근에 고친 것이 위입니다. 작업 노트가 없으면 「읽을 글」도 없습니다. 작업 노트는 주제 화면과 「주제 없는 노트」에 나오지 않습니다.
+  - 작업 노트는 작업에 딸리고 주제가 없는 노트입니다. 「요청」 아래의 「읽을 글」에 모입니다. 작업 노트가 없으면 「읽을 글」도 없습니다. 작업 노트는 주제 화면과 「주제 없는 노트」에 나오지 않습니다.
+  - 완료 조건을 비운 작업은 보고한 뒤에도 「진행 중」이고 내 차례가 아닙니다(12/29, 명세 156). 판정할 주장이 있으면 「판정 대기」입니다. 상태 메뉴에서 「해결」을 고르거나 완료 조건을 정해 끝까지 가면 끝납니다. 1절의 「완료 조건 정하기」는 완료 조건 제목을 넣은 채로 편집기를 엽니다. 에이전트가 완료 조건을 제안하면 전처럼 승인을 기다립니다.
+  - 빈 절은 보이지 않고, 절의 번호는 화면에 없습니다. 보고가 있는 작업에서는 「＋ 과정」 · 「＋ 미확인 · 남은 일」로 빈 절을 직접 적기 시작합니다.
+  - 보고 노트는 작업에 딸리고 성격이 「요약」인 노트입니다. 「읽을 글」의 맨 위에 「보고」 태그로 보이고 최근 것이 먼저입니다. 나머지 노트는 그 아래에 접힙니다. 보고에 링크된 노트가 먼저이고, 링크된 순서로 번호가 붙습니다. 어느 보고에도 없는 노트는 번호 없이 만든 순서로 뒤에 놓입니다. 앱은 순서를 저장하지 않고 보고의 링크에서 읽습니다. 보고가 없으면 접지 않습니다.
+  - 보고에 대한 질문은 보고 노트의 오른쪽 「기록」에 적습니다.
   - 「읽을 글」의 줄마다 「정본으로 옮기기」가 있습니다(명세 156). 받을 주제를 고르고 「옮기고 확인함」을 누르면 노트가 그 주제의 ✓ 노트가 됩니다. 정본으로 옮긴 보고 노트(성격 「요약」)는 「읽을 글」 맨 위에 ✓와 함께 남습니다.
   - 옮길 노트가 둘 이상이면 「읽을 글」 머리에 「골라서 정본으로 옮기기…」가 보입니다. 처음에는 고른 노트가 없습니다. 창을 연 뒤 본문이 바뀐 노트는 옮기지 않고 까닭을 보입니다. LaTeX 노트는 「확인함」이 없어 고르지 못합니다.
   - 에이전트는 정본이 될 만한 작업 노트를 도구 `canon_propose`로 제안합니다. 그 대화와 노트 위에 「정본으로 옮길까요?」 카드가 열립니다. 카드에는 근거 넷(잘 안 바뀜 · 빈틈 없음 · 혼자 읽힘 · 같은 내용의 정본)이 있습니다. 사용자는 「옮기고 확인함」 · 「있는 정본에 합치기」 · 「옮기지 않기」로 답하고, 에이전트는 답하지 못합니다.
@@ -135,7 +139,7 @@ was: [project/instructions]
   - 서버가 옛 글을 모두 새 문서의 절로 옮기고(작업 · 완료 조건은 1절, 결론은 2절, 본문은 3절, 미확인과 남은 일은 4절), 원문을 `workbench/tasks/archive/<id>.md`에 그대로 보관합니다. 앱이 옛 작업을 만들 때 본문에 넣은 안내 주석과 빈 제목 둘만 옮기지 않습니다. 옛 파일에 새 형식의 칸(`chat` · `claims` 등)이 있으면 그 값은 3절의 「옮기기 전 기록」으로 옮깁니다. 이어서 일하는 대화는 3절을 보고할 때 옮긴 글과 이 기록 아래에 덧붙입니다. 대화의 에이전트는 이어서 주장을 뽑고, 뽑은 주장은 모두 「판정 대기」로 시작합니다. 옛 작업 전체의 판정은 3절의 「옮기기 전 기록」에 이력으로만 남습니다.
   - 옮길 수 있는 것은 그 대화를 열 때 사용자가 고른 작업뿐입니다. 끝남 · 중단한 작업과 읽기 전용 작업은 옮기지 않습니다.
   - 여러 작업을 한꺼번에 옮기면 멈춘 작업은 새 형식에서도 「닫음 · 멈춤」입니다(12/26). 옮기는 대화가 주장을 더해도 멈춤은 풀리지 않고, 사용자가 다시 열면 그 주장이 판정 대기가 됩니다. 멈춘 작업 하나만 옮기면 그 대화가 이어서 하므로 멈춤이 풀립니다.
-- 형식 2를 켠 저장소에서 작업 만들고 맡기기: 작업 목록의 「＋ 작업 추가」 · 4절 남은 일의 「새 작업으로 ›」 · 내가 쓴 질문과 옛 지시 기록의 「작업으로 전환 ›」이 같은 창을 엽니다. 칸은 제목 · 주제 · 목표 · 완료 조건 · 참고 자료이고, 아래 줄에서 대화 입력란과 같은 고르기로 에이전트 · 모델 · 계정 · 노력을 고릅니다. 「만들고 맡기기」를 누르면 앱이 작업 파일을 만들고 이 컴퓨터에 새 대화를 열어 1절을 첫 말로 보냅니다. 완료 조건을 비우면 에이전트가 완료 조건과 계획을 한 번 제안하고, 사용자가 적은 목표는 그대로 둡니다.
+- 형식 2를 켠 저장소에서 작업 만들고 맡기기: 작업 목록의 「＋ 작업 추가」 · 4절 남은 일의 「새 작업으로 ›」 · 내가 쓴 질문과 옛 지시 기록의 「작업으로 전환 ›」이 같은 창을 엽니다. 칸은 제목 · 주제 · 목표 · 완료 조건 · 참고 자료이고, 아래 줄에서 대화 입력란과 같은 고르기로 에이전트 · 모델 · 계정 · 노력을 고릅니다. 「만들고 맡기기」를 누르면 앱이 작업 파일을 만들고 이 컴퓨터에 새 대화를 열어 1절을 첫 말로 보냅니다. 완료 조건을 비우면 에이전트가 승인을 기다리지 않고 바로 시작해 한 단계씩 보입니다(12/29, 명세 156).
   - 전환한 기록: 1절에 원문을 인용하고, 기록에 작업 링크와 「전환함 · 자동 처리 멈춤」을 붙입니다. 작업 문서의 1절에는 「원래 기록 ›」이 있어 그 기록으로 갑니다(1절의 출처 줄에서 읽으므로 그 줄을 지우면 없어집니다). 같은 기록을 다시 전환하면 있는 작업을 엽니다. 답하기 · 완료는 그대로입니다.
   - 노트에 반영: 승인했고 근거가 그대로인 주장에 있습니다. 사용자가 Markdown 노트와 절을 고르면 앱이 주장마다 문단 하나(주장 문장 · 조건 · 출처 링크)를 그 절 끝에 넣습니다. 에이전트를 부르지 않고, 있는 문단은 바꾸지 않습니다. 쓰기 직전에 주장과 노트가 화면에서 본 것과 다르면 아무것도 쓰지 않습니다. 넣은 문단은 [수정 검토](#/about/common/edits)에 올라갑니다. 카드는 그 주장이 든 노트를 보이고, 다시 승인해 버전이 달라지면 노트의 문단도 다시 반영할지 묻습니다. 「⋯」의 「출처 링크 복사」로 얻은 링크를 손으로 쓴 글 뒤에 붙여도 똑같이 셉니다.
   - 주 대화의 작업 제안(12/26, 도구 `task_propose`): 프로젝트의 주 대화는 작업 하나에 「작업을 만들까요?」 카드 하나를 냅니다. 답은 사용자만 합니다.
@@ -172,6 +176,10 @@ was: [project/instructions]
 - 「지금」 줄은 결과를 보고하면 지워집니다.
 - 앱은 모르는 형식이거나 머리말에 오류가 있는 작업 파일에 쓰지 않습니다.
 ### 결정
+- **완료 조건을 비우면 에이전트가 승인을 기다리지 않고 바로 시작한다. 내용 하나가 끝나면 보고 노트를 쓴다. 전에는 에이전트가 계획을 제안하고 승인을 기다렸다.** (2026-12-29)
+  - 까닭: 초기 연구나 단계마다 확인할 일에는 강한 형식이 방해가 됩니다. 사용자는 랩미팅의 보고처럼 그 글만 읽어도 이해되는 글을 바랍니다. 작업에 종류를 두지 않은 것은 한 작업 안에서 방식이 바뀌기 때문입니다.
+  - 다시 볼 때: 완료 조건이 없는 작업이 끝나지 않고 쌓이거나, 에이전트가 사용자가 바라지 않은 쪽으로 자주 갈 때.
+  - 출처: 명세 156의 Q8 · Q9, 사용자의 말 「내용은 바뀔 수 있어서 가볍게 시작만하자」
 - **사용자는 작업의 모든 절과 주장의 문장을 고칠 수 있다. 사용자가 쓴 문단은 에이전트의 보고가 바꾸지 못하고 제안으로 남는다. 1절의 「저장」과 「저장하고 승인」을 나눈다.** (2026-12-29)
   - 까닭: 사용자가 2–4절의 틀린 글을 직접 고칠 수 없었습니다. 1절은 글을 조금만 고쳐도 계획이 승인되었습니다. 사용자의 말은 「모든 절들을 직접 읽고, 직접 고칠 수 있어야할 것 같아.」입니다.
   - 다시 볼 때: 사용자가 고친 문단에 제안이 자주 쌓여 정하는 일이 부담이 될 때.
@@ -196,8 +204,6 @@ was: [project/instructions]
   - 까닭: 맡기기 전에 보이던 카드(12/23)의 내용은 이미 작업 파일에 있어 같은 일을 두 번 하게 했습니다.
   - 다시 볼 때: 주 대화가 작업을 알맞은 대화에 넘기지 못하거나, 주 대화의 컨텍스트가 작업 이야기로 자주 찰 때.
   - 출처: 피드백 2026-12-25 18:56
-- **맡긴 일을 기록의 「지시」로 합친다. 파일과 에이전트 도구는 그대로 둔다.** (2026-11-30)
-  - 출처: #868, 사용자 결정 「안 A」
 - **보고서 본문 맨 위에는 판단에 쓰는 세 줄만 두고, 나머지는 정보 패널에 둔다.** (2026-11-30)
   - 출처: #830
 - **모르는 형식이거나 머리말에 오류가 있는 작업 파일은 사라지지 않고 읽기 전용으로 남으며, 앱은 그 파일에 쓰지 않는다. 그 전에는 오류가 하나라도 있으면 목록에서 사라졌다.** (2026-12-18)
@@ -246,7 +252,11 @@ was: [project/instructions]
   - "Save" in section 1 does not change whether the plan is approved. When it is not approved and has a done condition, "Save and approve" is next to it.
   - A suggestion on a paragraph you wrote shows under its section and in [Edit review](#/about/common/edits). As in notes, the git history tells who wrote a paragraph. The app also records on this computer the paragraphs that reports wrote, so agent text committed together with your verdict does not count as yours.
   - "Edit statement" in the ⋯ menu of a claim edits its statement. If you had judged the claim, that verdict moves to the history and the claim waits for judgment again. An "Edited" row shows until the agent reports the claim again. The condition and the evidence are not edited here; use "Send comment".
-  - A task note is a note that belongs to a task and has no topic. Task notes gather in "Reading" under the request, last edited first. Without task notes there is no "Reading". Task notes do not show on topic screens or in "Notes without a topic".
+  - A task note is a note that belongs to a task and has no topic. Task notes gather in "Reading" under the request. Without task notes there is no "Reading". Task notes do not show on topic screens or in "Notes without a topic".
+  - A task without a done condition stays "In progress" after a report and is not your turn (12/29, spec 156). With a claim to judge, it is "Awaiting verdict". It ends when you pick "Solved" in the status menu, or set a done condition and the work meets it. "Set the done condition" in section 1 opens the editor with that heading in place. When the agent proposes a done condition, it waits for your approval as before.
+  - Empty sections do not show, and sections have no numbers on the screen. In a task with a report, "+ Process" and "+ Not checked · remaining work" let you start an empty section yourself.
+  - A report note is a note of a task with the kind "Summary". It shows at the top of "Reading" with the tag "Report", newest first. The other notes are folded below it. Notes linked in a report come first, numbered in the order of the links. Notes in no report follow in the order they were made, without a number. The app does not store the order; it reads it from the links in the reports. Without a report nothing is folded.
+  - Ask about a report in "Records" on the right of the report note.
   - Each row in "Reading" has "Move to canon" (spec 156). Pick a topic and press "Move and mark reviewed", and the note becomes a ✓ note of that topic. A report note (kind "Summary") moved to the canon stays at the top of "Reading" with ✓.
   - With two or more notes to move, the head of "Reading" shows "Pick notes for the canon…". Nothing is picked at first. A note whose text changed after the dialog opened is not moved, and the dialog says why. LaTeX notes cannot be picked because they have no "Reviewed" mark.
   - An agent proposes a task note that could be canonical with the tool `canon_propose`. A "Move to canon?" card opens in that conversation and above the note. The card gives four reasons: stable, no gaps, reads alone, and a canonical note with the same content. The user answers "Move and mark reviewed", "Merge into that note" or "Do not move"; an agent cannot answer.
@@ -260,7 +270,7 @@ was: [project/instructions]
   - The server moves all of the old text into the sections of the new document (task and done condition to section 1, conclusion to section 2, body to section 3, what is not checked and the remaining work to section 4) and keeps the original as it was in `workbench/tasks/archive/<id>.md`. Only the note and the two empty headings that the app put in the body when it made the old task are not moved. When the old file has fields of the new format (`chat`, `claims` and so on), their values move to the record at the end of section 3. A conversation that goes on with the work adds its report of section 3 below the moved text and this record. The agent of the conversation then draws the claims, and every claim starts as "Awaiting judgment". The verdict on the old task as a whole stays only as history, in section 3.
   - Only the tasks the user picked when opening that conversation can be converted. Finished and stopped tasks and read-only tasks are not converted.
   - When several tasks are converted together, a paused task stays "Closed · Paused" in the new format (12/26). Claims that the converting conversation adds do not lift the pause; when the user reopens the task, those claims await judgment. When only one paused task is converted, its conversation goes on with the work, so the pause ends.
-- Creating and handing over a task in a repository with format 2: "+ Add task" in the task list, "Start as a new task ›" on remaining work in section 4, and "Turn into a task ›" on a question you wrote or an old instruction record all open the same dialog. It has title, topic, goal, done condition and references, and its bottom row has the same picker as the conversation input for agent, model, account and effort. "Create and hand over" makes the task file, opens a new conversation on this computer and sends section 1 as its first message. If you leave the done condition empty, the agent proposes a done condition and a plan once, and the goal you wrote stays as it is.
+- Creating and handing over a task in a repository with format 2: "+ Add task" in the task list, "Start as a new task ›" on remaining work in section 4, and "Turn into a task ›" on a question you wrote or an old instruction record all open the same dialog. It has title, topic, goal, done condition and references, and its bottom row has the same picker as the conversation input for agent, model, account and effort. "Create and hand over" makes the task file, opens a new conversation on this computer and sends section 1 as its first message. If you leave the done condition empty, the agent starts right away without waiting for approval and shows one step at a time (12/29, spec 156).
   - A record turned into a task: section 1 quotes the original text, and the record gets a link to the task and "Turned into a task · automatic handling stopped". Turning the same record again opens the existing task. Replying and completing work as before.
   - Put in a note: available on a claim that is approved and whose evidence has not changed. Choose a Markdown note and a section, and the app adds one paragraph per claim (statement, condition, source link) at the end of that section. It calls no agent and changes no existing paragraph. If the claim or the note differs from what the screen showed right before writing, nothing is written. The paragraphs go to [Edit review](#/about/common/edits). The card shows the notes that hold the claim, and when a new approval changes its version, it asks whether to update the paragraph too. A link from "Copy source link" in the "⋯" menu counts the same when you paste it after your own text.
   - Tasks proposed by the main conversation (12/26, tool `task_propose`): the project's main conversation opens one "Create this task?" card per task. Only the user answers.
@@ -297,6 +307,10 @@ was: [project/instructions]
 - The "Now" line is removed when the result is reported.
 - The app does not write a task file with an unknown format or front matter errors.
 ### Decisions
+- **With the done condition left empty, the agent starts right away instead of waiting for approval. When one piece of the work is finished, it writes a report note. Before, it proposed a plan and waited.** (2026-12-29)
+  - Why: a strong form gets in the way of early research and of work the user checks step by step. The user wants a report like one in a lab meeting, clear without opening anything else. Tasks have no types because one task can change how it runs.
+  - Revisit when: tasks without a done condition pile up unfinished, or the agent often goes where the user did not want.
+  - Source: spec 156, Q8 and Q9, the user's words
 - **The user can edit every section of a task and the statement of a claim. An agent's report cannot change a paragraph the user wrote; the change stays as a suggestion. In section 1, "Save" and "Save and approve" are separate.** (2026-12-29)
   - Why: the user could not fix wrong text in sections 2–4. In section 1, even a small edit approved the plan. The user said they should be able to read and edit every section directly.
   - Revisit when: suggestions pile up on edited paragraphs and deciding on them becomes a burden.
@@ -321,8 +335,6 @@ was: [project/instructions]
   - Why: the card shown before handing over (12/23) repeated what the task file already says, so the user did the same work twice.
   - Revisit when: the main conversation hands tasks to the wrong place, or task talk often fills its context.
   - Source: feedback 2026-12-25 18:56
-- **Merge delegated tasks into the record kind "instruction". Files and agent tools stay as they are.** (2026-11-30)
-  - Source: #868, the user's decision "option A"
 - **The top of the report body keeps only the three rows the user decides with, and the rest goes to the Info panel.** (2026-11-30)
   - Source: #830
 - **A task file with an unknown format or front matter errors no longer disappears: it stays read-only, and the app does not write it. Before, one error removed the task from the list.** (2026-12-18)

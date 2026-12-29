@@ -69,6 +69,26 @@ beforeEach(async () => {
 })
 afterEach(async () => { await app.close(); await until(() => { try { fs.rmSync(tmp, { recursive: true, force: true }); return true } catch { return false } }) })
 
+describe('보고 노트 (명세 156 PR 6)', () => {
+  it('보고가 링크한 같은 작업의 노트를 나온 순서로 준다. 다른 작업의 노트와 그림은 빠진다 (C21)', async () => {
+    const [a, b] = [put('a', 'A', { task }), put('b', 'B', { task, name: '둘째' })]
+    put('loose', 'L')
+    const report = put('r', '먼저 [[둘째]], [[loose]], ![그림](x.png), 그다음 [첫째](../a/note.md)와 [[둘째]]', { task, kind: 'summary' })
+    const all = await rows()
+    expect(all.find((n) => n.file === report)).toMatchObject({ reads: [b, a], task })
+    expect(all.find((n) => n.file === a)?.reads).toBeUndefined()
+    expect(all.find((n) => n.file === a)?.madeAt).toBeGreaterThan(0)
+  })
+  it('보고 노트의 「기록」에서 묻고 에이전트의 답을 받는다 (C22)', async () => {
+    put('r', '보고', { task, kind: 'summary' })
+    const at = `${R}/comments/note-r`
+    const q = (await call<{ entry: { id: string } }>('POST', at, { kind: '질문', title: '보고', text: '왜 12개까지인가요?' })).entry
+    await call('POST', `${at}/${q.id}/answers`, { by: 'claude-code', body: '그 위는 경우가 너무 많습니다.' }, AGENT)
+    const file = await call<{ comments: { id: string; answers?: { text: string }[] }[] }>('GET', at)
+    expect(JSON.stringify(file.comments.find((c) => c.id === q.id))).toContain('경우가 너무 많습니다')
+  })
+})
+
 describe('노트가 작업에 딸린다', () => {
   it('작업을 맡은 대화가 만든 노트는 작업 노트이고, 주제와 「주제 없는 노트」에 세지 않는다 (C5)', async () => {
     const mine = await made('How to list graphs'), loose = await made('Loose', { chat: 'another' })
