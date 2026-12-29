@@ -1,6 +1,8 @@
 /* 공통: 기본값, 틀, 레일, 사이드바 뼈대, 패널, 작업 화면 두 칸 */
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
+/* 폰을 눕혔을 때 사파리가 글자를 저절로 키우지 않게 */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   background: var(--bg); color: var(--text);
   font: var(--fs-md)/1.55 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", sans-serif;
@@ -26,7 +28,7 @@ kbd { font: var(--fs-2xs) "SF Mono", Menlo, monospace; border: 1px solid var(--l
 .fatal { padding: var(--sp-6); color: var(--danger); }
 
 /* ---------- 틀 ---------- */
-.shell { height: 100%; display: flex; flex-direction: column; }
+.shell { height: 100%; display: flex; flex-direction: column; padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l); }
 /* 개발용 예제 모드: 실사용과 헷갈리지 않게 맨 위 줄무늬 띠 */
 .sandbox-bar { flex: none; padding: var(--sp-1) var(--sp-4); font-size: var(--fs-xs); color: var(--banner-text); background: repeating-linear-gradient(135deg, var(--banner-bg) 0 12px, var(--banner-stripe) 12px 24px); }
 .sandbox-bar code { font-size: var(--fs-2xs); background: color-mix(in srgb, var(--bg) 50%, transparent); padding: 0 var(--sp-1); border-radius: 3px; }

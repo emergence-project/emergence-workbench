@@ -9,7 +9,7 @@ import { cloudLine, cloudName } from './cloudName'
 import { useChatAccount } from './ClaudeAccountsSettings'
 import { chatKindName, ChatOpenedFrom } from './ChatOrigin'
 import { hasRecords, useChatRecords } from './ChatRecords'
-import { inProject } from './RelatedLinks'
+import { hasLinks } from './RelatedLinks'
 import { costName, stateName, useChat, useProjects } from './AgentChatParts'
 import { PlaceMark, placeName } from './PlaceMark'
 import { onWindows, revealLabel, t } from './i18n'
@@ -152,7 +152,7 @@ export function ChatUsage({ chat }: { chat: Chat }) {
 export function usePaneTab(chat: Chat | undefined, want: PaneTab | null) {
   // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) 서버가 중앙 상태에 방을 보내지 않는다: 토론 기록 칸도 없다
   const room = !!useRoom()
-  const tabs = paneTabsFor({ central: chat?.rid === CENTRAL_RID, debate: !!chat?.debate, room, links: inProject(chat?.rid), records: hasRecords(chat?.rid) })
+  const tabs = paneTabsFor({ central: chat?.rid === CENTRAL_RID, debate: !!chat?.debate, room, links: hasLinks(chat?.rid), records: hasRecords(chat?.rid) })
   return { tabs, tab: chat ? paneTabIn(want, tabs) : want }
 }
 
@@ -172,7 +172,7 @@ export function ChatViewRail({ chat, col }: { chat: Chat | undefined; col: Retur
   const all: Record<PaneTab, RailItem> = {
     agent: tab('agent', undefined, Icon.spark, t('에이전트 대화 (중앙 · 최근 대화)', 'Agent chat (Central, recent conversations)')),
     info: tab('info', '이 대화 칸 버튼', Icon.info, t('이 대화 (기본정보 · 참가와 권한 · 사용 중인 파일 · 모델 · 컨텍스트)', 'This conversation (basics, members and permissions, claimed files, model, context)')),
-    links: tab('links', '링크 칸 버튼', Icon.link, t('링크 (맡은 작업 · 고친 노트 · 건넨 작업물)', 'Links (tasks, changed notes, outputs)')),
+    links: tab('links', '링크 칸 버튼', Icon.link, chat?.rid === APP_RID ? t('링크 (관련 피드백)', 'Links (related feedback)') : t('링크 (맡은 작업 · 고친 노트 · 건넨 작업물)', 'Links (tasks, changed notes, outputs)')),
     records: { ...tab('records', '기록 칸 버튼', Icon.comment, t('기록 (이 대화가 남긴 기록 · 맡은 기록)', 'Records (written or handled by this conversation)')), count: turns, countLabel: t(`내 차례 ${turns}`, `Your turn: ${turns}`) },
     work: tab('work','작업 현황 칸 버튼', Icon.task, central ? t('작업 현황 (맡긴 하위 대화 · 피드백의 단계)', 'Work status (stages of handed-off conversations and feedback)')
       : chat?.debate ? t('작업 현황 (토론의 답과 판정)', 'Work status (debate answers and verdicts)') : t('작업 현황 (계획 · 할 일 단계 · 뒤에서 도는 명령)', 'Work status (plan, to-do steps, background commands)')),

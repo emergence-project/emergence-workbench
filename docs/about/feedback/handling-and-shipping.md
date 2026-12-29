@@ -22,6 +22,7 @@ code:
   - apps/server/src/commitsInApp.ts
   - apps/server/src/feedbackFixedBy.ts
   - apps/server/src/mergeStuck.ts
+  - apps/server/src/feedbackLinks.ts
 ---
 <!-- ko -->
 - 처리 기록은 `feedback/status.yaml` 한 곳에 남깁니다: 교정한 문장 · 목표 · 이유 · 변경 · 커밋과, 작업 명세인 완료 조건 · 건드릴 영역 · 위치 · 검증(`done_when` · `scope` · `target` · `verify`, 12/2). 에이전트는 새 처리마다 이 칸을 채우고, 정할 것이 남아 있으면 착수하지 않습니다.
@@ -35,6 +36,7 @@ code:
 - 고위험 영역(권한 · 명령 판정, 파일을 저절로 지우는 코드, 두 컴퓨터의 파일 합치기, 비밀값, CI와 검사 스크립트)을 고친 PR은 독립 검토를 받은 뒤 에이전트가 사용자에게 브리핑하고, 사용자가 승인하면 합칩니다. 앱도 이것을 막습니다(12/1): 그런 PR은 피드백 대화의 것이라도 저절로 합치지 않고, 허락 카드에서 사용자가 허락한 커밋만 합칩니다.
 - 합친 새 버전은 앱이 스스로 받아 두고 쉬는 동안 다시 시작합니다. 바로 쓰려면 설정 › 앱 기본정보 › 업데이트의 「지금 다시 시작」을 누릅니다. 합친 것이 도는 앱에 들어오면 알림 종에 그 대화 이름의 업데이트 소식이 쌓입니다(11/20).
 - 승인된 항목의 원문은 에이전트가 이 소개의 설명으로 옮기거나 지울 수 있습니다. 늘 하는 일은 아니고, 쌓였을 때 사용자에게 알리고 한꺼번에 합니다.
+- **관련 대화**(12/29): 보고서의 「관련 대화」 줄에 이 피드백과 이어진 대화가 모입니다. 「맡음」은 처리 기록을 적는 대화이고, 「만듦」은 고친 PR을 낸 대화나 맡은 대화가 작업 목록으로 일을 맡긴 대화입니다. 누르면 피드백 옆에서 열립니다. 오른쪽 끝은 대화의 상태나 PR입니다. 보관한 대화는 보이고 지운 대화는 보이지 않습니다. 새로 저장하는 것은 없고, 적힌 PR 번호와 작업 목록에서 찾습니다. 다른 컴퓨터의 대화는 맡은 피드백과 지금 PR로만 이어집니다.
 ### 목적
 - 피드백 하나가 무엇으로 이해되어 어떻게 고쳐졌고 지금 앱에 들어 있는지를 한 기록으로 남깁니다.
 ### 의도
@@ -76,6 +78,7 @@ code:
 - A pull request that touches a high-risk area (permission and command checks, code that deletes files on its own, merging files between two computers, secrets, CI and check scripts) gets an independent review first; then the agent briefs the user and merges once they approve. The app enforces this too (12/1): such a pull request is never merged by itself, not even a feedback conversation's, and only the commit the user allowed on the permission card is merged.
 - The app pulls a merged version by itself and restarts while the user is idle. To use it right away, press "Restart now" in Settings › About the app › Update. Once the merge is in the running app, an update notice with the conversation's name lands in the notification bell (11/20).
 - An agent may move the original text of approved items into this About as descriptions or delete it. It is not routine: the agent tells the user once they pile up and does it in one batch.
+- **Related conversations** (12/29): the report gathers the conversations tied to this feedback. “Handles” is the one that writes the handling record; “Built” is one that opened the pull request with the fix, or was given the work through the handling conversation's work list. Clicking one opens it beside the feedback. The right end is the conversation's state or its pull request. Archived conversations show, deleted ones do not. Nothing new is stored: the links come from the recorded pull request numbers and the work list. A conversation on another computer is tied only by the feedback it handles and its current pull request.
 ### Purpose
 - Keep in one record what one feedback item was understood as, how it was fixed, and whether it is in the current app.
 ### Intent

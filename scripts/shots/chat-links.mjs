@@ -9,6 +9,7 @@ import { caseBrowser } from './boxed.mjs'
 // 링크를 복사해 입력란에 붙이면 이름만이 아니라 [작업물](#/…)로 들어가는지.
 // 답 아래 「ㄴ 노트 n」의 링크가 노트를 가운데에 열고 오른쪽 대화를 남기는지, 대화가 오른쪽에 없으면 「수정 검토」 칸을 함께 여는지 (12/28).
 // 「링크 복사」(12/28): 대화 머리줄 ⋯와 「이 대화」 기본정보에서 복사해 입력란에 붙이면 [대화 제목](#/agent/…)로, 글로는 주소로 들어가는지.
+// 피드백 보고서의 「관련 대화」와 앱 고치기 대화의 「관련 피드백」이 서로를 여는지 (명세 155). 연결은 서버 답을 끼워 정한다 (찾는 규칙은 서버 feedbackLinks.test.ts).
 // 대화 하나를 예제 서버 API로 만들고, 그 대화를 읽는 답에 링크가 든 글을 끼운다. 그 밖의 쓰기 요청은 막는다.
 // 떠 있는 예제 서버에 대고 돌린다:node scripts/shots/chat-links.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/chat-links.mjs <loopback-sandbox-url> [output-directory]')
@@ -197,6 +198,26 @@ await caseOf('conversation-link-opens', async (page) => {
   await page.locator('[data-ui="앱 안 링크"]', { hasText: '링크 사례' }).last().click()
   await page.locator('[data-ui="이 대화 칸 버튼"]').waitFor()
   assert.equal(new URL(page.url()).hash, `#/agent/${id}`)
+})
+
+await caseOf('feedback-and-conversation-open-each-other', async (page) => {
+  const maker = (await (await api.post('/api/agent-chats', { data: { rid: '_app', text: '만든 대화', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+  const { key } = (await (await api.get('/api/feedback/all')).json()).entries[0]
+  await page.route(`${base.origin}/api/feedback/links?**`, (route) => route.fulfill({ json: { links: [{ key, chat: maker, title: '만든 대화', role: 'maker' }] } }))
+  const report = `#/feedback/${encodeURIComponent(key)}`
+  await page.goto(new URL(report, base).href)
+  // 보고서에서 대화를: 피드백 화면은 그대로 두고 오른쪽에서 열린다
+  const row = page.locator('[data-ui="피드백 관련 대화"]')
+  await row.getByText('만듦').waitFor()
+  await row.locator('[data-ui="관련 대화 링크"]').click()
+  await side(page).getByText('만든 대화').first().waitFor()
+  assert.equal(await row.count(), 1)
+  // 대화에서 피드백을: 그 항목이 펼쳐지고 대화는 오른쪽에 남는다
+  await page.goto(new URL(`#/agent/${maker}`, base).href)
+  await page.locator('[data-ui="링크 칸 버튼"]').click()
+  await page.locator('[data-ui="관련 피드백 링크"]').click()
+  await page.locator(`[data-ui="피드백 항목"][data-fb-key="${key}"]`).waitFor()
+  await side(page).getByText('만든 대화').first().waitFor()
 })
 
 await browser.close()

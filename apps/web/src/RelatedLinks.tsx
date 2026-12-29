@@ -2,7 +2,8 @@
  * 대화와 노트를 서로 잇는 링크 목록 (12/28 사용자 승인 시안 related-notes 1안 「사슬 보기에」):
  * 노트의 링크 칸(LinkPane.tsx)에는 그 노트를 고친 대화, 대화의 링크 칸(12/28 레일의 단추)에는 맡은 작업 · 고친 노트 · 건넨 작업물.
  * 새 기록을 두지 않는다: 고친 파일은 대화의 changed, 작업은 담당 대화(v2.chat), 작업물은 건넨 대화에서 찾는다.
- * 읽기만 한 노트는 적어 두는 곳이 없어 보이지 않는다
+ * 읽기만 한 노트는 적어 두는 곳이 없어 보이지 않는다.
+ * 피드백과 대화의 연결(명세 155)은 같은 줄을 쓰되 피드백 쪽 파일에 있다 (FeedbackLinks.tsx)
  */
 import type { ReactNode } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
@@ -86,6 +87,9 @@ export const RELATED_CHATS = { label: t('관련 대화', 'Related conversations'
 
 /** 노트 · 작업 · 작업물이 이어지는 대화: 연구 프로젝트의 대화만 (레일의 링크 단추가 있는 대화) */
 export const inProject = (rid: string | undefined): rid is string => !!rid && ![APP_RID, CENTRAL_RID, DEBATE_RID, LIBRARY_RID].includes(rid)
+
+/** 링크 보기가 있는 대화: 연구 프로젝트의 대화와 앱을 고치는 대화(관련 피드백, 명세 155 FeedbackLinks.tsx) */
+export const hasLinks = (rid: string | undefined): rid is string => inProject(rid) || rid === APP_RID
 
 export interface ChatLinks { notes: { rid: string; note: NoteRow; at?: string }[]; tasks: Task[]; outputs: OutputRow[]; count: number }
 /** 링크 칸을 볼 때(shown)만 이 대화와 이어진 것을 받는다 */

@@ -21,7 +21,7 @@ declare global {
 }
 
 /** 이 화면을 연 컴퓨터가 서버가 도는 컴퓨터인지 (맥 앱의 창은 tauri.localhost) */
-const isLocalHost = (host: string) => /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|.+\.localhost)$/.test(host)
+export const isLocalHost = (host: string) => /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|.+\.localhost)$/.test(host)
 
 /**
  * 서버에 닿지 못할 때의 안내. 서버를 다시 띄우는 길은 연 방법마다 다르다 (12/22: 설치한 앱의 사용자에게도 pnpm start를 알렸다).
