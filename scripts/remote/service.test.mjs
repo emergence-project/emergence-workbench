@@ -1,6 +1,6 @@
 // node --test scripts/remote/ — 서비스 등록(scripts/service.sh)의 기다리기 · 다시 시도와 설치(scripts/install.sh)가 서비스 실패를 알리는지 본다.
 // 진짜 launchctl은 부르지 않는다: service.sh를 source해 launchctl · sleep을 가짜 함수로 덮고(함수가 명령보다 먼저), install.sh는 임시 HOME의 가짜 앱 폴더에서 돌린다
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -336,5 +336,42 @@ describe('common.sh', { skip: noZsh }, () => {
     assert.equal(runCommon('say 안녕 hello', { env: { LANG: 'ko_KR.UTF-8' } }).stdout, '안녕\n')
     assert.equal(runCommon('say 안녕 hello', { env: { LANG: 'en_US.UTF-8' } }).stdout, 'hello\n')
     assert.equal(runCommon('say 안녕 hello', { env: { LANG: 'en_US.UTF-8', LC_ALL: 'ko_KR.UTF-8' } }).stdout, '안녕\n')
+  })
+})
+
+describe('service.sh 지킴이 (명세 162)', { skip: noZsh }, () => {
+  // service.sh를 가짜 launchctl과 함께 사본으로 돌린다 (runBoxCommand와 같은 길)
+  const place = () => {
+    const root = tmp(), scripts = path.join(root, 'app/scripts'), config = path.join(root, '.config/research-workspace')
+    for (const d of [scripts, config]) fs.mkdirSync(d, { recursive: true })
+    fs.copyFileSync(common, path.join(scripts, 'common.sh'))
+    fs.writeFileSync(path.join(scripts, 'service.sh'), fs.readFileSync(service, 'utf8').replace('#!/bin/zsh\n', '#!/bin/zsh\nlaunchctl() { return 1; }\n'))
+    return { root, config }
+  }
+  /** @param {string} root @param {string[]} args */
+  const run = (root, ...args) => spawnSync('/bin/zsh', [path.join(root, 'app/scripts/service.sh'), ...args], { encoding: 'utf8', env: { HOME: root, PATH: '/usr/bin:/bin', LANG: 'ko_KR.UTF-8' } })
+  it('처음에는 꺼져 있고, on · off가 스위치 파일을 만들고 지운다', () => {
+    const { root, config } = place(), at = path.join(config, 'agent-keeper')
+    assert.match(run(root, 'keeper').stdout, /꺼짐/)
+    assert.equal(run(root, 'keeper', 'on').status, 0)
+    assert.ok(fs.existsSync(at))
+    assert.match(run(root, 'keeper', 'status').stdout, /켜짐/)
+    run(root, 'keeper', 'off')
+    assert.ok(!fs.existsSync(at))
+    assert.equal(run(root, 'keeper', 'wrong').status, 1)
+  })
+  it('uninstall은 지킴이만 끈다. 같은 번호를 쓰는 다른 프로그램은 그대로 둔다', async () => {
+    const { root, config } = place(), js = path.join(root, 'keeper.mjs')
+    fs.writeFileSync(js, 'setInterval(() => {}, 1000)')
+    const keeper = spawn(process.execPath, [js]), other = spawn('sleep', ['30']), kids = [keeper, other]
+    const gone = new Promise((r) => { keeper.on('exit', () => r(true)); setTimeout(() => r(false), 5000).unref() })
+    kids.forEach((k, i) => { const d = path.join(config, 'keepers', `k${i}`); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'keeper.json'), JSON.stringify({ keeper: k.pid, agent: 1 })) })
+    try {
+      const r = run(root, 'uninstall')
+      assert.equal(r.status, 0, r.stdout + r.stderr)
+      assert.equal(await gone, true)
+      assert.equal(other.exitCode, null)
+      assert.equal(other.signalCode, null)
+    } finally { for (const k of kids) k.kill('SIGKILL') }
   })
 })
