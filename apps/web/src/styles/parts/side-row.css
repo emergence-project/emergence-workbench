@@ -33,7 +33,6 @@
 
 /* 줄의 묶음과 하위 줄. 하위 줄은 왼쪽 선 아래로 들인다 */
 .side-quick, .side-tree, .tree-notes, .set-side, .set-side-group { display: flex; flex-direction: column; gap: var(--side-gap); min-width: 0; }
-.tree-notes, .side-grp[open] > .side-grp-body { gap: 2px; }
 .tree-notes { margin: 1px 0 var(--sp-1) 15px; padding-left: var(--sp-2); border-left: 1px solid var(--line); }
 /* 다른 주제에 걸친 노트: 이름만 옅게, 상태 점은 늘 상태 색 그대로 (11/29 사용자 결정, 디자인 문서 4절) */
 .nav.also { color: var(--text-3); }
@@ -53,7 +52,7 @@
 .side-grp > summary::-webkit-details-marker { display: none; }
 .side-grp > summary .chev { flex: none; width: 10px; text-align: center; color: var(--text-3); }
 .side-grp > summary .warn { color: var(--s-blocked); font-weight: var(--fw-strong); }
-.side-grp[open] > .side-grp-body { display: flex; flex-direction: column; padding-bottom: var(--sp-1); }
+.side-grp[open] > .side-grp-body { display: flex; flex-direction: column; gap: var(--side-gap); padding-bottom: var(--sp-1); }
 .side-grp-body .nav { padding-left: calc(var(--sp-2) * 2 + 10px); }
 
 /* 묶음 이름: 옅고 한 단계 작게. 묶음 사이는 선 없이 이 위 여백으로 가른다 */

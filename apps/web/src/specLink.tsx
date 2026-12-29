@@ -17,13 +17,15 @@ export function SpecLink({ path, onPick, className, sm = true }: { path: string;
 const LinkWords = ({ name }: { name: string }) => <><span className="ac-link-name">{name}</span> ›</>
 
 /**
- * 링크가 오른쪽 끝에 뜨는 대화 줄의 상태 · 시각 줄. 줄이 버튼이라 링크를 안에 넣지 못한다.
- * 그래서 같은 글을 보이지 않게 한 번 더 두어 링크의 폭만큼 자리를 비운다 (12/27 피드백: 이름이 긴 명세가 글과 겹쳤다)
+ * 대화 줄의 글 두 줄 (12/29 사용자 결정): 제목과 오른쪽 끝의 시각, 그 아래 한 줄 설명(children)과 오른쪽 끝의 고친 줄 수 · 링크.
+ * 줄이 버튼이라 링크(맡은 명세 · PR)를 안에 넣지 못한다. 그래서 같은 글을 보이지 않게 한 번 더 두어 링크의 폭만큼 자리를 비운다
+ * (12/27 피드백: 이름이 긴 명세가 글과 겹쳤다)
  */
-/** keepTime: 앞의 글이 길어 잘려도 시각은 남긴다 (기다리는 것 · 찾은 줄 · 결과 요약) */
-export function LineMeta({ link, keepTime = false, children }: { link: string | null; keepTime?: boolean; children: ReactNode }) {
-  if (!link && !keepTime) return <span className="ac-line-meta">{children}</span>
-  return <span className="ac-line-meta with-link"><span className={`ac-line-words${keepTime ? ' keep-time' : ''}`}>{children}</span>{link && <span className="ac-line-room" aria-hidden><LinkWords name={link} /></span>}</span>
+export function LineBody({ title, hideTitle = false, time, delta, link, children }: { title: string; hideTitle?: boolean; time: string; delta?: ReactNode; link: string | null; children: ReactNode }) {
+  return <span className="ac-line-body">
+    <span className="ac-line-top"><span className={`label${hideTitle ? ' hide' : ''}`}>{title}</span><span className="ac-line-time">{time}</span></span>
+    <span className="ac-line-meta"><span className="ac-line-words">{children}</span>{delta}{link && <span className="ac-line-room" aria-hidden><LinkWords name={link} /></span>}</span>
+  </span>
 }
 
 /** 맡은 명세, 없으면 연 PR. 둘 다 없으면 아무것도 */

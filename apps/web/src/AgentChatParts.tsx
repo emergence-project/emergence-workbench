@@ -24,7 +24,7 @@ import { isClaude } from './agentKind'
 import { ChatMark } from './PlaceMark'
 import { UPDATE_HOLD_REASON, useUpdateHolding } from './AppUpdate'
 import { Tag } from './parts/Tag'
-import { LineMeta, WorkLink, workName } from './specLink'
+import { LineBody, WorkLink, workName } from './specLink'
 import { IconButton, TextButton } from './parts/Button'
 import { SideRow } from './parts/SideRow'
 import { cx } from './parts/cx'
@@ -118,7 +118,7 @@ export const ARCHIVE_LATER = () => t('끝나면 보관', 'Archives when done')
 /** 「수정 검토」의 댓글로 시작한 대화 (12/28): 제목이 노트 이름이라 직접 연 대화와 갈리게. 대화 머리와 목록 줄이 함께 쓴다 */
 export const CommentTag = () => <Tag line data-ui="댓글 태그" title={t('「수정 검토」의 댓글로 시작한 대화', 'Started by a comment in edit review')}>{t('댓글', 'Comment')}</Tag>
 
-/** 목록 한 줄: 대상 표지(모서리에 상태 점) · 이름, 아래 줄에 무엇을 기다리는지(상태) · +n −n · 시각. 대상 이름은 표지의 툴팁 (12/2, 그 전에는 「전체」 보기에서 상태 글 뒤에 적었다) */
+/** 목록 한 줄: 두 줄의 가운데에 대상 표지(모서리에 상태 점), 제목 오른쪽에 시각, 아래 줄에 상태나 기다리는 것과 오른쪽에 +n −n (12/29). 대상 이름은 표지의 툴팁 (12/2, 그 전에는 「전체」 보기에서 상태 글 뒤에 적었다) */
 /** withRid: 그 프로젝트의 목록에 함께 보는 대화(scope.also)로 들어온 줄이면 「함께 봄」을 단다 (명세 59) */
 /** task: 이 대화가 맡은 작업 (명세 114, 프로젝트의 대화 목록): 상태를 아래 줄에, 「작업 열기 ›」를 오른쪽에 */
 export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task, hit }: { /** 찾은 말이 든 줄 (대화 찾기) */ hit?: string; c: ChatRow; on: boolean; onOpen(): void; actions?: boolean; task?: TaskListRow; pick?: { on: boolean; disabled?: string; toggle(): void }; withRid?: string }) {
@@ -136,15 +136,13 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task, 
   const full = [c.title, ...(second ? [stateName(c), second.text] : []), ...(held ? [UPDATE_HOLD_REASON()] : [])].join('\n')
   const line = (
     <SideRow className={cx('ac-line', pick?.on && 'picked')} on={on && !pick} data-ui="대화 줄" data-ui-item={c.title} title={pick?.disabled ?? full} disabled={!!pick?.disabled} aria-pressed={pick ? pick.on : undefined} onClick={pick ? pick.toggle : onOpen}>
-      <span className="ac-line-top">{pick && <span className={`ac-pick${pick.on ? ' on' : ''}`} aria-hidden />}<ChatLineMark rid={c.rid} projects={projects} dot={<ChatLineDot c={c} />} />
-        <span className={`label${editing ? ' hide' : ''}`}>{c.title}</span></span>
-      <LineMeta link={linked ? workName(c) : null} keepTime={!!second}>
-        <span className="ac-line-state">{c.comment && <><CommentTag /> </>}{withRid && c.rid !== withRid && <><Tag dim data-ui="함께 봄 태그" title={t(`${projectName(c.rid, projects)}의 대화가 이 프로젝트를 함께 봅니다`, `A ${projectName(c.rid, projects)} conversation that also covers this project`)}>{t('함께 봄', 'Also here')}</Tag> </>}
-        {c.local && <><Tag className="ac-here" data-ui="이 컴퓨터 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</Tag> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{said && `${said} · `}{second ? <span className="ac-line-sum" data-ui={second.ui}>{second.text}</span> : c.machine ?? stateName(c)}{c.archiveLater && ` · ${ARCHIVE_LATER()}`}</span>
-        {!second && (c.added > 0 || c.removed > 0) && <span> · <Delta added={c.added} removed={c.removed} /></span>}
-        <span className="ac-line-time">{` · ${relativeTime(Date.parse(c.updated))}`}</span>
+      {pick && <span className={`ac-pick${pick.on ? ' on' : ''}`} aria-hidden />}<ChatLineMark rid={c.rid} projects={projects} dot={<ChatLineDot c={c} />} />
+      <LineBody title={c.title} hideTitle={editing} time={relativeTime(Date.parse(c.updated))} link={linked ? workName(c) : null}
+        delta={(c.added > 0 || c.removed > 0) && <Delta added={c.added} removed={c.removed} />}>
+        {c.comment && <><CommentTag /> </>}{withRid && c.rid !== withRid && <><Tag dim data-ui="함께 봄 태그" title={t(`${projectName(c.rid, projects)}의 대화가 이 프로젝트를 함께 봅니다`, `A ${projectName(c.rid, projects)} conversation that also covers this project`)}>{t('함께 봄', 'Also here')}</Tag> </>}
+        {c.local && <><Tag className="ac-here" data-ui="이 컴퓨터 태그" title={t('서버가 아닌 이 컴퓨터에서 도는 대화', 'Runs on this computer, not on the server')}>{t(HERE.ko, HERE.En)}</Tag> </>}{!isClaude(c.agent) && <><AgentChip agent={c.agent} /> · </>}{said && `${said} · `}{second ? <span className="ac-line-sum" data-ui={second.ui}>{second.text}</span> : c.machine ?? stateName(c)}{c.archiveLater && ` · ${ARCHIVE_LATER()}`}
         {!second && task && <> · {t('작업', 'Task')} <StatusDot s={task.dot} name={task.text} /> {task.text}</>}
-      </LineMeta>
+      </LineBody>
     </SideRow>
   )
   if (!actions || pick) return line

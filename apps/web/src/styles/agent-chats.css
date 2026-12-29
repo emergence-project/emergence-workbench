@@ -407,8 +407,11 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 
 /* 사이드바 목록: 이름과 상태 점, 아래 줄에 상태 · 바뀐 파일 · 시각 */
 /* 절 머리(워크벤치 전체 · 프로젝트 · 지식)는 위에 선을 긋고 진하고 굵게: 줄 아래 상태 글(옅고 작음)과 갈린다 (11/19 피드백) */
-.ac-line { flex-direction: column; align-items: stretch; gap: 1px; padding-top: 6px; padding-bottom: 6px; }
-.ac-line-top { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.ac-line { padding-top: 6px; padding-bottom: 6px; }
+/* 표지는 두 줄의 가운데, 글은 두 줄: 제목 … 시각 / 설명 … +n −n · 링크 (12/29 사용자 결정) */
+.ac-line-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ac-line-top { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; }
+.ac-line-time { flex: none; min-width: 26px; text-align: right; font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); }
 .ac-line .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-line-meta { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .ac-list .empty { padding: var(--sp-2); }
@@ -426,6 +429,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-line-mark .ac-line-dot :is(.g, .turn-dot) { margin: 0; box-shadow: 0 0 0 2px var(--ac-ring); }
 .ac-line-mark .ac-line-dot .ac-state.error-text::before { box-shadow: 0 0 0 2px var(--ac-ring); }
 .ac-line-meta { padding-left: calc(var(--side-ico) + var(--sp-2)); }
+.ac-line .ac-line-meta { display: flex; gap: var(--sp-2); padding-left: 0; }
 /* 상태 글의 자리에 오는 글: 기다리는 것 · 찾은 줄 · 보관한 결과의 첫 줄 (12/29 사용자 결정: 대화 줄은 제목과 그 아래 한 줄) */
 .ac-line-sum { color: var(--text-2); }
 
@@ -501,24 +505,23 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-line-wrap { position: relative; }
 .ac-line-wrap:is(:hover, :focus-within) .hover-actions { opacity: 1; }
 .ac-line-actions { position: absolute; top: 2px; right: var(--sp-1); display: flex; gap: 2px; }
-.ac-line-wrap:is(:hover, :focus-within) .ac-line .label { padding-right: 48px; }
-@media (hover: none) { .ac-line-wrap .ac-line .label { padding-right: 48px; } }
+/* 연필은 시각의 자리에 온다: 가리키는 동안 시각을 비우고, 가리킬 수 없는 화면에서는 연필의 폭을 비운다 */
+.ac-line-wrap:has(.ac-line-actions):is(:hover, :focus-within) .ac-line-time { visibility: hidden; }
+@media (hover: none) { .ac-line-wrap:has(.ac-line-actions) .ac-line-top { padding-right: 28px; } .ac-line-wrap:has(.ac-line-actions) .ac-line-time { visibility: visible; } }
 .ac-line .label.hide { visibility: hidden; }
-/* 줄이 맡은 명세나 PR (명세 133): 상태 · 시각 줄의 오른쪽 끝. 위 줄 오른쪽은 연필 자리다 */
-.ac-line-link { position: absolute; right: var(--sp-2); top: calc(var(--sp-2) + var(--side-ico)); }
-/* 링크의 자리: 폭을 수로 정하지 않고, 보이지 않는 같은 글(.ac-line-room)이 링크만큼 비운다 (specLink.tsx LineMeta). 둘의 글자 크기는 같아야 한다 */
-.ac-line-meta.with-link { display: flex; gap: var(--sp-2); }
-/* 좁으면 시각이 먼저 줄고, 그다음 상태가 말줄임된다. 고친 줄 수는 줄지 않는다 */
-.ac-line-words { display: flex; align-items: baseline; flex: 1; min-width: 0; overflow: hidden; white-space: pre; }
-.ac-line-words > * { flex: none; }
-.ac-line-words > :is(.ac-line-state, .ac-line-time) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ac-line-words > .ac-line-time { flex: 1 1 0; }
-.ac-line-words.keep-time > .ac-line-time { flex: none; }
+/* 줄이 맡은 명세나 PR (명세 133): 아래 줄의 오른쪽 끝, +n −n 다음. 위 줄 오른쪽은 시각과 연필 자리다 */
+.ac-line-link { position: absolute; right: var(--sp-2); bottom: 6px; }
+/* 링크의 자리: 폭을 수로 정하지 않고, 보이지 않는 같은 글(.ac-line-room)이 링크만큼 비운다 (specLink.tsx LineBody). 둘의 글자 크기는 같아야 한다 */
+/* 좁으면 설명이 말줄임된다. 고친 줄 수는 줄지 않는다 */
+.ac-line-words { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ac-line-meta > .ac-delta { flex: none; }
+/* 설명이 없는 줄도 두 줄의 높이를 지킨다: 아래 줄의 링크가 제목 줄로 올라오지 않게 */
+.ac-line-words:empty::before { content: '\200b'; }
 .ac-line-room { flex: none; height: 0; visibility: hidden; font-size: var(--fs-xs); font-weight: var(--fw-medium); }
 /* 이름은 「PR #1234」가 다 보이는 폭까지만: 상태와 고친 줄 수가 먼저 보이게. 전체 이름은 툴팁에 있다 */
 :is(.ac-line-link, .ac-line-room) .ac-link-name { display: inline-block; max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .ac-title-link { flex: none; }
-.ac-line-edit { position: absolute; top: 2px; left: calc(var(--sp-2) + 10px + var(--sp-2)); right: var(--sp-1); width: auto; font-size: var(--fs-sm); font-weight: var(--fw-normal); }
+.ac-line-edit { position: absolute; top: 2px; left: calc(var(--sp-2) * 2 + var(--side-ico) - var(--sp-1)); right: var(--sp-1); width: auto; font-size: var(--fs-sm); font-weight: var(--fw-normal); }
 
 /* 「이 대화」 칸 (10/28 20:10, 시안 1절): 맥락 창 막대와 기본 정보 */
 .ac-meter { height: 6px; border-radius: var(--r-pill); background: var(--bg-sunken); overflow: hidden; }
