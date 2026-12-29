@@ -30,6 +30,12 @@ describe('피드백과 대화의 연결', () => {
     expect(said(feedbackLinks(chats, [item('a', { state: '확인 필요', waits_pr: 12 })]))).toEqual(['a owner owner', 'a maker maker'])
   })
 
+  it('기다리던 PR이 합쳐져도 새 처리를 적기 전까지는 이어져 있다. 합쳐지지 않고 닫혔으면 아니다', () => {
+    const ended = (state: string) => feedbackLinks([chat('maker', { pr: pr(12) })], [item('a', { state: '확인 필요', waited_pr: { number: 12, state, at: 'x' } })])
+    expect(said(ended('merged'))).toEqual(['a maker maker'])
+    expect(ended('closed')).toEqual([])
+  })
+
   it('다시 맡거나 새 PR을 열어 물러난 앞 PR도 본다. 지난 판의 PR과 다른 앱의 PR은 보지 않는다', () => {
     const items = [item('a', { commit: '#12', revised: [{ at: 'x', commit: '#9' }] })]
     expect(said(feedbackLinks([chat('last', { pr: pr(20), lastMerged: past(12) })], items))).toEqual(['a maker last'])
@@ -185,6 +191,35 @@ describe('연결로 보관하기', () => {
     settings = { ...settings, merge: 'approved' }
     landed = true
     await minutes(12)
+    expect(chats.get(id).archived).toBe(true)
+  })
+
+  it('기다리던 PR이 합쳐진 뒤 맡은 대화가 아직 처리를 적지 않았으면 만든 대화를 보관하지 않는다 (C5)', async () => {
+    const id = await maker(), number = chats.get(id).pr!.number
+    Object.assign(chats, { waitPrs: { async read() { return { number, title: 'x', url: 'https://example.org', state: landed ? 'merged' : 'open', ci: 'passed', head: 'a' } }, async risky() { return false } } })
+    const owner = chats.handOff(ONE).id
+    await idle(owner)
+    await chats.feedbackAnswer(owner, { state: '확인 필요', note: `확인 필요\n#${number}가 합쳐진 뒤에 만든다.`, waits_pr: number })
+    landed = true
+    await minutes(12)
+    expect(chats.get(id)).toMatchObject({ shipped: true })
+    expect(chats.get(id).archived).toBeFalsy()
+  })
+
+  it('다른 피드백을 맡아 승인받았어도, 작업 목록으로 받아 만든 피드백이 승인 전이면 보관하지 않는다 (C5)', async () => {
+    const owner = chats.handOff(ONE).id, id = chats.handOff(TWO).id
+    await idle(owner); await idle(id)
+    await chats.appSubmit(id, { title: '목차', body: '' })
+    const stored = (chats as unknown as { chats: Map<string, { work?: unknown }> }).chats.get(owner)!
+    stored.work = handed(ONE, id)
+    await chats.feedbackAnswer(id, { state: '반영', note: `수정 완료 (#${chats.get(id).pr!.number})` })
+    approve(TWO)
+    landed = true
+    await minutes(12)
+    expect(chats.get(id)).toMatchObject({ shipped: true })
+    expect(chats.get(id).archived).toBeFalsy()
+    approve(ONE)
+    await minutes(2)
     expect(chats.get(id).archived).toBe(true)
   })
 

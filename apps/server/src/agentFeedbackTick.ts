@@ -21,7 +21,6 @@ import { unconfirmedAnswerError, withVerdict } from './feedbackGate.js'
 import { feedbackVerdictError } from './feedbackVerdict.js'
 import { claimSince, claimedElsewhere, readClaims, releaseClaims, writeClaim } from './feedbackClaims.js'
 import { checkWait } from './feedbackWaits.js'
-import { makersWaiting } from './feedbackLinks.js'
 import { currentPr, keepPr, resultNumber } from './feedbackResultPr.js'
 import { riskFilesLine, unreadOnly, type MergeRisk } from './highRisk.js'
 import { HERE, t } from './i18n.js'
@@ -127,8 +126,7 @@ export class FeedbackChats extends FeedbackWaitChats {
    * 4. 저절로 맡기기(instant)면 pickFeedback.
    * 5. 끝난 대화는 저절로 보관한다 (closeDone): 합친 커밋이 앱에 들어왔고(shipped) 사용자가 확인했을 때.
    *    앱 고치기 대화는 사용자가 PR을 합친 것이, 피드백 대화는 그 답을 승인한 것이 확인이다
-   *    (PR 없이 끝난 답은 승인만으로, 다른 대화의 PR로 반영한 답은 그 PR이 앱에 들어온 뒤).
-   *    다른 피드백을 만든 대화는 그 피드백을 모두 승인한 뒤에 (명세 155, feedbackLinks.ts)
+   *    (PR 없이 끝난 답은 승인만으로, 다른 대화의 PR로 반영한 답은 그 PR이 앱에 들어온 뒤). 다른 피드백을 만든 대화는 그것도 모두 승인한 뒤에 (madeWaits)
    */
   async tickFeedback(): Promise<void> {
     const app = this.deps.app
@@ -166,7 +164,7 @@ export class FeedbackChats extends FeedbackWaitChats {
           // 다른 앱(11/20)은 이 앱이 다시 켜지는 것과 상관없다: 합치면 끝
           if (!c.shipped && c.scope.app) { c.shipped = true; save() }
           if (!c.shipped && this.deps.inApp && (await this.deps.inApp(c.merged))) { c.shipped = true; save() }
-          if (c.shipped && !c.closed && !c.archived && (!c.feedback || approved || s.merge === 'approved') && !makersWaiting([...this.chats.values()], listAllFeedback(fb.dir)).has(c.id)) this.closeDone(c, approvedAt)
+          if (c.shipped && (!c.feedback || approved || s.merge === 'approved') && !this.madeWaits(c, items.values())) this.closeDone(c, approvedAt)
           continue
         }
         // PR 없이 끝난 대화: 다른 대화의 PR로 반영했으면 그 PR이 앱에 들어온 뒤에 (12/28)

@@ -13,7 +13,7 @@ import { SharedChats, otherMachineChats } from './agentShare.js'
 import { endFeedbackWait, listAllFeedback, type FeedbackListItem } from './feedback.js'
 import { claimSince } from './feedbackClaims.js'
 import { keysOf } from './feedbackGroups.js'
-import { feedbackLinks } from './feedbackLinks.js'
+import { feedbackLinks, makersWaiting } from './feedbackLinks.js'
 import { readablePictures } from './feedbackPictureCopies.js'
 import { askMark, mergeAskText, waitOf, type WaitPr, type WaitPrs } from './feedbackWaits.js'
 import { t } from './i18n.js'
@@ -100,6 +100,11 @@ export abstract class FeedbackWaitChats extends SharedChats {
     const pr = await this.waitPrs.read(n).catch(() => { throw new WorkbenchError(502, t(`PR #${n}을 읽지 못했습니다. 잠시 뒤 다시 열어 보세요`, `Could not read PR #${n}. Open it again shortly`)) })
     const owner = this.prOwner(n)
     return { pr, ...(owner && { owner }) }
+  }
+
+  /** 이 대화가 만든 피드백 가운데 사용자가 아직 승인하지 않은 것이 있나 (명세 155): 있으면 PR이 앱에 들어와도 저절로 보관하지 않는다. 이미 보관했던 대화는 볼 것이 없다 */
+  protected madeWaits(c: Stored, items: Iterable<FeedbackListItem>): boolean {
+    return !c.closed && !c.archived && makersWaiting([...this.chats.values()], [...items]).has(c.id)
   }
 
   /** 피드백의 관련 대화, 대화의 관련 피드백 (명세 155, feedbackLinks.ts). 보관한 대화와 다른 컴퓨터의 대화도 든다. 최근 피드백부터 */
