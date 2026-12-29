@@ -418,6 +418,19 @@ test('cloudSandbox: 클라우드에서 두 프로그램이 Claude Code보다 먼
     assert.equal(cloudSandbox({ ...o, env: { PATH: bin } }), false, '클라우드가 아님')
     add(20, 'claude', 1, 10)
     assert.equal(cloudSandbox(o), false, '도는 중에 설치함: 다시 시작할 때까지 샌드박스가 꺼져 있다')
+    // 전부터 있던 프로그램을 도는 중에 링크로 놓아도, 링크를 만든 때로 본다 (12/29 독립 검토)
+    const old = (name) => fs.realpathSync(['/bin', '/usr/bin'].map((d) => path.join(d, name)).find((f) => fs.existsSync(f)) ?? process.execPath)
+    const linked = path.join(dir, 'linked')
+    fs.mkdirSync(linked)
+    for (const name of ['bwrap', 'socat']) fs.symlinkSync(old('sh'), path.join(linked, name))
+    const target = fs.statSync(old('sh')).ctimeMs
+    const between = Math.floor((target + Date.now()) / 2000) - boot
+    add(20, 'claude', 1, between)
+    assert.equal(cloudSandbox({ ...o, env: { ...o.env, PATH: linked } }), false, '도는 중에 링크를 만듦')
+    fs.writeFileSync(path.join(proc, 'stat'), 'cpu 1 2 3\n')
+    add(20, 'claude', 1, 2000)
+    assert.equal(cloudSandbox(o), false, '부팅한 때를 모름')
+    fs.writeFileSync(path.join(proc, 'stat'), `btime ${boot}\n`)
     add(20, 'node', 1, 2000)
     assert.equal(cloudSandbox(o), false, 'Claude Code를 찾지 못함')
     assert.equal(cloudSandbox({ ...o, proc: path.join(dir, 'none') }), false, '읽지 못함')
@@ -447,8 +460,10 @@ test('sandboxOn: 저장소 설정이 켜고, 다른 설정 파일이 끄지 않�
     fs.writeFileSync(path.join(home, '.claude/launcher-settings.json'), JSON.stringify({ sandbox: { enabled: false } }))
     assert.equal(sandboxOn(on, { ...o, platform: 'linux', cloud: () => true }), false, '클라우드가 넣는 설정이 끔')
     fs.rmSync(path.join(home, '.claude/launcher-settings.json'))
-    const off =JSON.stringify({ sandbox: { enabled: false } })
+    const off = JSON.stringify({ sandbox: { enabled: false } })
+    fs.mkdirSync(path.join(dir, 'managed.d'))
     for (const file of [
+      path.join(dir, 'managed.d/10-a.json'),
       path.join(repo, '.claude/settings.local.json'), path.join(home, '.claude/settings.json'), path.join(home, '.claude/settings.local.json'),
       path.join(wt, '.claude/settings.json'), path.join(wt, '.claude/settings.local.json'), o.managed,
     ]) {

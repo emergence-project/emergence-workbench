@@ -645,7 +645,8 @@ export function cloudSandbox({ env = process.env, proc = '/proc', pid = process.
     const began = claudeStart(proc, pid)
     return began !== null && ['bwrap', 'socat'].every((name) => {
       const at = (env.PATH ?? '').split(':').filter(Boolean).map((d) => path.join(d, name)).find((f) => fs.existsSync(f))
-      return !!at && fs.statSync(at).ctimeMs < began
+      // 링크면 링크를 만든 때도 본다: 전부터 있던 프로그램을 도는 중에 링크로 놓을 수 있다
+      return !!at && Math.max(fs.statSync(at).ctimeMs, fs.lstatSync(at).ctimeMs) < began
     })
   } catch { return false }
 }
@@ -665,6 +666,9 @@ export function sandboxOn(settings, { root, cwd = root, home = os.homedir(), pla
   const files = [path.join(root, '.claude/settings.local.json'), ...['settings.json', 'settings.local.json', 'launcher-settings.json'].map((f) => path.join(home, '.claude', f)), managed]
   const m = /^\.claude\/worktrees\/([^/]+)(\/|$)/.exec(path.relative(root, cwd).split(path.sep).join('/'))
   if (m) for (const name of ['settings.json', 'settings.local.json']) files.push(path.join(root, '.claude/worktrees', m[1] ?? '', '.claude', name))
+  // 관리 설정은 옆의 managed-settings.d/*.json으로 나누어 적을 수도 있다
+  const parts = managed.replace(/\.json$/, '.d')
+  try { files.push(...fs.readdirSync(parts).filter((f) => f.endsWith('.json')).map((f) => path.join(parts, f))) } catch (e) { if (e?.code !== 'ENOENT' && e?.code !== 'ENOTDIR') return false }
   for (const file of files) {
     let text
     try { text = fs.readFileSync(file, 'utf8') } catch (e) { if (e?.code === 'ENOENT' || e?.code === 'ENOTDIR') continue; return false }
