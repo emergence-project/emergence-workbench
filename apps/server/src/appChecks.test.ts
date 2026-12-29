@@ -57,8 +57,8 @@ describe('app_checks', () => {
 
   it('나눈 작업이 실패하면 관문의 기록과 섞여도 실패한 시험의 이름을 앞에 싣는다 (명세 159)', async () => {
     const link = 'https://github.com/o/r/actions/runs/8/job/2'
-    const log = ['server (2)\tTest\t FAIL  src/b.test.ts > keeps the file', ...Array.from({ length: 3000 }, (_, i) => `server (2)\tTest\tline ${i}`), 'check\tRun node\tserver: failure', 'check\tRun node\t##[error]Process completed with exit code 1.'].join('\n')
-    const f = fakeGh({ rows: [PROTECTED, { name: 'rules', state: 'SUCCESS' }, { name: 'server (1)', state: 'SUCCESS' }, { name: 'server (2)', state: 'FAILURE', link }, { name: 'check', state: 'FAILURE', link }], log })
+    const log = ['browser\tTest\t FAIL  src/b.test.ts > keeps the file', ...Array.from({ length: 3000 }, (_, i) => `browser\tTest\tline ${i}`), 'shots\tRun node\tbrowser: failure', 'shots\tRun node\t##[error]Process completed with exit code 1.'].join('\n')
+    const f = fakeGh({ rows: [PROTECTED, { name: 'pictures', state: 'SUCCESS' }, { name: 'browser', state: 'FAILURE', link }, { name: 'shots', state: 'FAILURE', link }], log })
     const r = await work(f.gh).checks(DIR, 'claude/x')
     expect(r).toMatchObject({ done: true, ok: false })
     expect(r.log!.startsWith('Failures (1):\nFAIL src/b.test.ts > keeps the file\n')).toBe(true)
