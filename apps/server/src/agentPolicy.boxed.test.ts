@@ -1,10 +1,11 @@
 // 격리가 실제로 걸린 대화의 명령 (12/2 사용자 결정 「최소 · 필수 안전장치만, 일반 앱과 같게」, agentSandbox.ts boxedBash).
 // 판정 함수만 부른다 (명령을 돌리지 않는다)
+import { NO_LOCAL_BRIEF } from './researchBrief.js'
 import { describe, expect, it } from 'vitest'
 import { CENTRAL_RID, type ChatMode, type ChatWrite } from '@rw/core/contract/agentChats'
 import { LIBRARY_RID, type ChatAutoValues } from '@rw/core'
 import { judge, type PolicyCtx } from './agentPolicy.js'
-import { appBriefFor, briefFor, SANDBOX_BRIEF } from './agentPrompts.js'
+import { appBriefFor, briefFor } from './agentPrompts.js'
 import { sandboxBrief } from './agentSandbox.js'
 import { centralBrief, CENTRAL_BRIEF } from './centralBrief.js'
 
@@ -139,9 +140,9 @@ describe('첫 안내', () => {
     const boxed = briefFor({ ...o, boxed: true })
     expect(boxed).toContain(sandboxBrief())
     expect(boxed).not.toContain('permission switches')
-    expect(boxed).not.toContain(SANDBOX_BRIEF)
+    expect(boxed).not.toContain(NO_LOCAL_BRIEF)
     expect(briefFor({ ...o, write: 'read', boxed: true })).toContain(sandboxBrief({ readOnly: true }))
-    expect(briefFor(o)).toContain(SANDBOX_BRIEF)
+    expect(briefFor(o)).toContain(NO_LOCAL_BRIEF)
     expect(briefFor({ ...o, agent: 'codex', boxed: true })).not.toContain(sandboxBrief())
     expect(boxed.length).toBeLessThan(briefFor(o).length)
   })

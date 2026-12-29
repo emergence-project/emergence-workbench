@@ -1,9 +1,10 @@
 import fs from 'node:fs'
+import { NO_LOCAL_BRIEF } from './researchBrief.js'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { ChatScope } from '@rw/core/contract/agentChats'
-import { AgentChats, inList, briefFor, SANDBOX_BRIEF, describeStep, editOf, inScope, judge, promptFor, promptOf, scopeDir, sidePrompt, todosOf, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput, type Turn } from './agentChats.js'
+import { AgentChats, inList, briefFor, describeStep, editOf, inScope, judge, promptFor, promptOf, scopeDir, sidePrompt, todosOf, type AgentRunner, type PolicyCtx, type RunEvent, type RunInput, type Turn } from './agentChats.js'
 import { PLAN_NOT_SHOWN } from './planNotice.js'
 import { choicesOf, eventsOf, withoutDefault } from './agentRunner.js'
 import { buildApp } from './app.js'
@@ -233,8 +234,8 @@ describe('허락 규칙', () => {
   })
   it('안내: OS 격리 안에서 도는 대화(Claude 연구 · 지식)에만 이 컴퓨터에 닿지 못한다고 미리 알린다 (12/1)', () => {
     const o = { rid: 'proj', title: 'P', scope: topic, write: 'notes' as const, others: [] }
-    expect(briefFor(o)).toContain(SANDBOX_BRIEF)
-    expect(briefFor({ ...o, write: 'read' })).toContain(SANDBOX_BRIEF)
+    expect(briefFor(o)).toContain(NO_LOCAL_BRIEF)
+    expect(briefFor({ ...o, write: 'read' })).toContain(NO_LOCAL_BRIEF)
     expect(briefFor({ ...o, agent: 'codex' })).not.toContain('OS sandbox')
     expect(briefFor({ ...o, rid: '_central' })).not.toContain('OS sandbox')
     vi.stubEnv('RW_AGENT_SANDBOX', '0')
