@@ -17,6 +17,8 @@ code:
   - apps/web/src/AgentAskCards.tsx
   - apps/web/src/AgentAskFrame.tsx
   - apps/web/src/AgentAnswer.tsx
+  - apps/web/src/AgentScreenCard.tsx
+  - apps/server/src/agentScreenCard.ts
   - apps/web/src/AgentTurnNotes.tsx
   - apps/web/src/ChatWorking.tsx
   - apps/web/src/ToolName.tsx
@@ -46,6 +48,7 @@ code:
 - **과정**(11/20): 에이전트가 생각하고 도구를 쓴 과정은 「과정 3–5 · 12초 동안 일함 · 읽기 3번 ›」 한 줄로 접혀 있습니다. 펼치면 그 자리에서 시각과 함께 한 줄씩 보이고, 줄을 다시 누르면 도구 내용이나 생각이 보입니다.
 - **도구 이름**(12/27): 과정, 「작업 중」 줄, 허락 카드, 백그라운드 일에는 도구가 하는 일이 화면의 말로 보입니다(「노트 읽기」, 「저장소 상태 보기」, 「명령」). 가리키면 코드 이름이 보입니다. 다른 MCP 서버의 도구는 코드 이름으로 보입니다. 과정 요약의 「읽기 n번」은 읽기만 하는 도구를 모두 셉니다. 에이전트가 부르는 코드 이름은 「대상_동작」 순서입니다(`note_read`, `repo_status`). 전의 이름(`read_note`)은 도구 목록에 없지만, 그 이름으로 불러도 같은 도구가 돌고 허락 판정도 같습니다. 지난 대화에 남은 전의 이름도 같은 화면 이름으로 보입니다.
 - **「작업 중」 줄**(12/26): 에이전트가 일하는 동안 입력란 바로 위에 「작업 중 · 지금 하는 일 · 걸린 시간」 한 줄이 있습니다. 대화를 위로 올려 읽어도 보입니다. 하는 일은 지금 도는 도구와 그 요약, 「답 쓰는 중」, 「생각하는 중」, 「앞 내용을 압축하는 중」 가운데 하나입니다. 1분 넘게 바뀐 것이 없으면 「마지막 변화 3분 전」이 붙습니다. 오래 걸리는 명령은 도는 동안 소식이 없으므로 이 글은 고장이라는 뜻이 아닙니다. 점은 천천히 깜박이고, 컴퓨터에서 움직임 줄이기를 켜면 깜박이지 않습니다.
+- **화면으로 보이기**(12/29, 명세 176): 설명이나 작업물을 화면으로 보여 달라고 하면, 에이전트가 답 안에 한 장씩 넘기는 카드를 놓습니다. 한 장에는 자료 하나(작업물, 그림, PDF, 슬라이드의 한 장), 제목, 글, 근거가 들어갑니다. ‹ › 단추나 ← → 키로 넘기고, 「크게 보기」로 대화를 옆에 둔 채 봅니다. 에이전트는 넣을 것만 고르고 배치는 앱이 합니다. 있는 자료를 가리키므로 새 파일이 생기지 않고, 작업물이 바뀌면 카드에도 새 판이 보입니다. 프로젝트와 지식 라이브러리의 대화에서 됩니다. 다른 컴퓨터에서 이 대화를 열면 카드는 보이지 않습니다.
 - **그리기**: 수식은 그려서 보입니다. 글 안의 `$…$` · `\(…\)`는 그 자리에, `$$…$$` · `\[…\]`는 가운데 한 줄로 그립니다(여러 줄도, 10/28). 마크다운 표는 표로 그리고, 넓으면 폭 안에 맞춰 칸 안에서 줄을 바꿉니다(12/2. 칸이 7개를 넘는 표만 옆으로 넘김). `> `로 시작한 줄은 인용으로 보입니다(12/2). 번호 목록은 하위 항목이나 빈 줄이 끼어도 이어서 1, 2, 3으로 셉니다(11/19). `# ` · `## ` · `### `로 시작한 줄은 굵은 제목으로, 백틱으로 감싼 글은 코드로 보입니다(11/19). 메모 · 코멘트도 같습니다.
 - **링크**: `[이름](#/…)` 링크는 새 창이 아니라 앱 안에서 그 화면으로 가고, 가리키면 갈 곳이 보입니다. 주소가 이미 그 화면인데 대화나 PDF 탭이 가리고 있어도, 누르면 그 화면이 다시 보입니다(12/23). 작업물 · 파일 링크와 저장소 경로(`workbench/…md`)는 대화를 옆에 둔 채 엽니다(12/22). 그 프로젝트의 오른쪽 사이드바에서 누르면 가운데 탭으로, 에이전트 화면 · 홈 · 다른 프로젝트 · 폰에서 누르면 크게 봅니다. 크게 본 창의 왼쪽은 그것, 오른쪽은 이 대화입니다. 같은 답의 것은 ← →로 넘기고, Esc · ×로 보던 자리에 돌아옵니다. 위 줄 「탭으로 열기」는 프로젝트의 가운데 탭으로 옮기고 이 대화를 오른쪽 사이드바에 둡니다. 기다림인 작업물이면 그 왼쪽의 체크 단추로 확인함으로 표시합니다. 에이전트는 화면 가는 길을 글로 적지 않고 이 링크로 답합니다. `#/register?title=…&parent=…&goal=…`는 제목 · 만들 곳 · 목표가 채워진 등록 창을 열고, 만들기는 사용자가 누릅니다(12/14 피드백 14:44). 지식 라이브러리 대화는 개념노트를 `#/library/t/<id>`로 적습니다. 예전 답에 적힌 `#/r/_library/c/<id>`도 그 개념노트를 엽니다(12/29).
 - **앱 고치기 대화의 파일 경로**(12/23): 글 속 파일 경로가 파일 칩이 되고, 누르면 이 대화를 옆에 둔 채 그 파일을 크게 엽니다. 백틱으로 감싸지 않은 경로, 붙여넣은 절대 경로, 줄 번호가 붙은 경로(`a.tsx:12`)도 됩니다. 보낸 지시의 파일 · 시안 첨부 칩도 눌러 엽니다. 입력란의 `@`는 그 대화의 작업 폴더에 있는 파일을 붙입니다(작업 폴더가 아직 없는 새 대화에서는 안 됩니다). 앱은 그 대화의 작업 폴더에서 먼저 찾고, 없으면 앱 저장소의 지금 파일에서 찾습니다. 다른 앱을 고치는 대화는 작업 폴더에서만 찾습니다. git이 빼는 파일과 비밀이 든 파일은 링크가 되지 않습니다. 줄 번호 자리로 옮겨 가지는 않습니다. 중앙 대화의 경로는 어느 저장소의 것인지 알 수 없어 글로 둡니다.
@@ -76,8 +79,6 @@ code:
 - 중앙이 전한 말은 사용자가 한 말과 구별되게 보입니다.
 - 위로 올려 읽는 동안 새 줄이 와도 읽는 자리를 옮기지 않습니다.
 ### 결정
-- **생각 · 도구 줄을 대화에서 「과정 n」 한 줄로 접는다.** (2026-11-20)
-  - 출처: #531
 - **피드백 항목 옆에 맡은 에이전트 대화를 붙인다.** (2026-11-23)
   - 출처: #663
 - **답을 한 차례에 카드 하나로 묶고, 늘 보이는 복사 · 인용 · 넓은 표 · 앱 안 링크를 둔다.** (2026-12-02)
@@ -112,6 +113,10 @@ code:
   - 까닭: 답이 「노트를 썼습니다」라고만 하면 그 노트를 찾아가야 했다. 「앱이 이러면 링크로 잡거나, 링크추천을 해주면 편할 것 같아」 「에이전트는 토큰을 최대한 안쓰면 좋겠어」 「사용자가 관심있는 것은 노트지 수정검토 페이지는 아닌 것 같아」
   - 다시 볼 때: 노트를 많이 고친 차례에서 줄이 너무 길다는 말이 나올 때.
   - 출처: 피드백 12/28 10:47 (시안을 보고 진행)
+- **설명과 작업물은 에이전트가 고른 내용을 앱의 정해 둔 부품으로 그려 답 안의 카드로 보인다.** (2026-12-29)
+  - 까닭: HTML 파일을 통째로 쓰면 토큰이 많이 들고 모양이 앱과 달라진다. 정해 둔 부품이면 모든 에이전트의 카드가 같은 모양이다.
+  - 다시 볼 때: 두 주 써 본 뒤, 부품으로 안 되어 HTML로 만든 화면을 보고.
+  - 출처: 명세 176 (결정 카드에서 「승인하고 문제까지 만들기」를 고름)
 
 <!-- en -->
 - **One answer per turn** (12/2): when a turn ends, all text after the last tool is gathered in one card. The first line under the card always has Copy (the card's Markdown source, on a phone too) with the time taken and the context. Short text written between earlier tools folds into the Process line as "Interim notes", and the process summary gets "Interim notes n". Text of a turn still running shows as it is written and is gathered when the turn ends.
@@ -122,6 +127,7 @@ code:
 - **Process** (11/20): the agent's thinking and tool steps fold into one line, "Process 3–5 · worked 12 s · read 3 times ›". Opened, it shows one line per step with the time, and clicking a line again shows the tool content or the thinking.
 - **Tool names** (12/27): the process, the working line, permission cards and background work show what a tool does in the words of the screen ("Read note", "View repository status", "Command"). Hovering shows the code name. Tools of other MCP servers show their code name. "n reads" in the process summary counts every tool that only reads. The code names that agents call put the object first and the action second (`note_read`, `repo_status`). The earlier names (`read_note`) are not in the tool list, but a call with one runs the same tool under the same permission checks. Earlier names in past conversations show the same screen name.
 - **Working line** (12/26): while the agent works, one line right above the input shows "Working · what it does now · time taken". It stays in view when you scroll up. What it does now is the running tool with its summary, "Writing the answer", "Thinking" or "Compacting earlier messages". After a minute with no change, "last change 3 min ago" is added. A long command sends no news while it runs, so this does not mean a fault. The dot pulses slowly, and stays still when the computer asks for reduced motion.
+- **Show as a screen** (12/29, spec 176): ask the agent to show an explanation or outputs on a screen, and it puts a card you page through in its answer. A page holds one material (an output, a picture, a PDF, or one slide), a title, text and sources. Move with the ‹ › buttons or the ← → keys, and Enlarge shows it with the conversation beside it. The agent picks only the content; the app does the layout. The card points at existing material, so no new file is made, and when an output changes the card shows its new version. It works in conversations of a project and of the knowledge library. On another computer the conversation shows without the card.
 - **Drawing**: math is drawn. `$…$` and `\(…\)` are drawn in place, `$$…$$` and `\[…\]` on a centered line of their own (multi-line too, 10/28). Markdown tables are drawn as tables; a wide table fits the width and wraps inside cells (12/2; only tables with more than 7 columns scroll sideways). Lines starting with `> ` show as quotes (12/2). Numbered lists keep counting 1, 2, 3 across sub-items and blank lines (11/19). Lines starting with `# `, `## ` or `### ` show as bold headings and text in backticks as code (11/19). Memos and comments work the same.
 - **Links**: a `[name](#/…)` link goes to that page inside the app, not a new window, and hovering shows where it goes. When the address is already that page but a conversation or PDF tab covers it, pressing the link shows the page again (12/23). Links to outputs and files, and repository paths (`workbench/…md`), open with the conversation beside them (12/22). From the right sidebar of that project they open as a tab in the center; from the agent page, home, another project or a phone they open large. The large view has the item on the left and this conversation on the right. ← → page through the items of the same reply, and Esc or × returns to where the user was. "Open in a tab" in the top row moves the item to a tab in the project and puts this conversation in the right sidebar. For a waiting output, the check button to its left marks it checked. Agents answer with these links instead of describing the way to a page. `#/register?title=…&parent=…&goal=…` opens the registration form with title, location and goal filled in; the user presses Create (12/14 feedback 14:44). A knowledge library conversation links a concept note as `#/library/t/<id>`. The `#/r/_library/c/<id>` links in earlier replies open that concept note too (12/29).
 - **File paths in app-fix conversations** (12/23): a file path in the text becomes a file chip, and clicking it opens the file large with this conversation beside it. Paths without backticks, pasted absolute paths and paths with a line number (`a.tsx:12`) work too. File and mockup chips on a sent message also open. `@` in the input box attaches files from that conversation's work folder (not in a new conversation, which has no work folder yet). The app looks in the conversation's work folder first, then in the current files of the app repository. A conversation that fixes another app looks only in its work folder. Files that git ignores and files that hold secrets do not become links. The view does not jump to the line number. Paths in Central stay text, because the app cannot tell which repository they belong to.
@@ -152,8 +158,6 @@ code:
 - Messages passed on by Central are told apart from what the user said.
 - New lines never move the user's reading position while they scroll up.
 ### Decisions
-- **Thinking and tool lines fold into one "Process n" line in the conversation.** (2026-11-20)
-  - Source: #531
 - **The agent conversation that handled a feedback item is shown next to it.** (2026-11-23)
   - Source: #663
 - **An answer is one card per turn, with Copy always shown, quotes, wide tables and in-app links.** (2026-12-02)
@@ -188,3 +192,7 @@ code:
   - Why: when an answer only said "I wrote the note", the user had to go and find it. "It would be handy if the app caught this as a link or suggested one", "I want the agent to use as few tokens as possible", "What the user cares about is the note, not the edit review page"
   - Revisit when: someone finds the line too long after a turn that edits many notes.
   - Source: feedback 12/28 10:47 (approved from the mockups)
+- **Explanations and outputs appear as a card inside the answer: the agent picks the content and the app draws it with fixed parts.** (2026-12-29)
+  - Why: writing a whole HTML file costs many tokens and looks different from the app. With fixed parts, cards from every agent look the same.
+  - Revisit when: after two weeks of use, looking at the screens that still had to be made as HTML.
+  - Source: spec 176 (picked "Approve and build questions too" on the decision card)

@@ -143,7 +143,7 @@ export function HomePage({ researches: all, issues, judgeTasks = {}, agentEdits 
   const REGISTER_TIP = t('GitHub 저장소나 이 컴퓨터 폴더에서', 'From a GitHub repository or a folder on this computer')
   const empty = shown.length === 0 && all.length > 0 && <Empty className="hp-empty">{t(`${PROJECT_STATE_LABEL[state]} 중인 ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind]} `}프로젝트가 없습니다.`, `No ${kind === 'all' ? '' : `${PROJECT_KIND_LABEL[kind].toLowerCase()} `}projects with status "${PROJECT_STATE_LABEL[state]}".`)}</Empty>
   const projectsWidget = (
-    <WidgetBox className="home-projects" folds ui="프로젝트 위젯" title={t('프로젝트', 'Projects')}
+    <WidgetBox className="home-projects" folds ui="프로젝트 위젯" title={t('프로젝트 목록', 'Project list')}
       pick={all.length > 0 && <MoreMenu pop align="start" ui="진행 상태 거르기" tip={t('진행 상태 필터', 'Status filter')} chip={{ label: `${PROJECT_STATE_LABEL[state]} ${counts[state]}` }}
         items={PROJECT_STATES.map((s) => ({ label: PROJECT_STATE_LABEL[s], note: String(counts[s]), checked: state === s, radio: { group: t('진행 상태', 'Status') }, onClick: () => setState(s) }))} />}
       more={<MoreToggle more={fit.more} cut={fit.cut} open={fit.open} ui="프로젝트 더 보기" onToggle={fit.toggle} />}

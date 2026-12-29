@@ -18,7 +18,7 @@ was: [home/project-list-and-cards]
 <!-- ko -->
 - 프로젝트 목록은 **목록**(기본)과 **카드** 두 보기가 있고, 고른 보기를 기억합니다. 프로젝트를 누르면 그 프로젝트 첫 화면이 열립니다.
 - 프로젝트마다 **성격**(연구 · 업무 중 하나), **분야**(개념노트 분류에서 고르는 태그 여러 개), **진행 상태**(진행 · 멈춤 · 완료)가 있습니다. 목록은 성격(전체 · 연구 · 업무)과 진행 상태로 거릅니다. 분야는 보이기만 합니다.
-  - 홈 프로젝트 위젯의 머리줄에서 거릅니다: 제목 옆 알약이 지금 고른 진행 상태와 그 수를 보이고, 누르면 다른 상태를 고릅니다. 성격은 오른쪽 필터 단추에서 고르고, 연구나 업무만 볼 때 단추에 불이 켜집니다. 목록과 카드는 머리줄의 ⋯에서 고릅니다.
+  - 홈 「프로젝트 목록」 위젯의 머리줄에서 거릅니다: 제목 옆 알약이 지금 고른 진행 상태와 그 수를 보이고, 누르면 다른 상태를 고릅니다. 성격은 오른쪽 필터 단추에서 고르고, 연구나 업무만 볼 때 단추에 불이 켜집니다. 목록과 카드는 머리줄의 ⋯에서 고릅니다.
   - 진행 상태는 줄이나 카드의 ⋯에서 바로 바꿉니다. 바꾸면 그 상태의 목록으로 옮겨 가고, 어디로 갔는지 알립니다.
   - 세 값은 프로젝트 첫 화면이나 정보 화면의 수정 창에서도 고르고, 이 컴퓨터의 설정에 남습니다. 개인 저장소 백업을 쓰면 다른 컴퓨터와 맞춰져 더 늦게 고친 쪽을 따릅니다. 예전 「업무」 태그는 성격 업무로, 나머지 태그는 분야로 읽습니다.
 - **확인 필요**는 주황 수입니다. 목록에서는 이니셜 아이콘에, 카드에서는 이름 앞에 있습니다. 판단할 작업 · 에이전트 고침 · 에이전트가 물은 기록의 합이고, 레일의 수와 같습니다. 가리키면 내역이 나옵니다.
@@ -67,7 +67,7 @@ was: [home/project-list-and-cards]
 <!-- en -->
 - The project list has two views, **List** (default) and **Cards**, and it remembers the user's choice. Clicking a project opens its home screen.
 - Each project has a **kind** (Research or Work), **fields** (several tags chosen from the concept note subjects) and a **progress status** (In progress · Paused · Done). The list filters by kind (All · Research · Work) and by progress status. Fields are only shown.
-  - The header of the Projects widget on Home holds the filters. The pill next to the title shows the chosen progress status and its count; click it to choose another. The filter button on the right chooses the kind and is lit while only Research or Work is shown. List or Cards is chosen in ⋯ in the header.
+  - The header of the Project list widget on Home holds the filters. The pill next to the title shows the chosen progress status and its count; click it to choose another. The filter button on the right chooses the kind and is lit while only Research or Work is shown. List or Cards is chosen in ⋯ in the header.
   - The ⋯ on a row or a card changes the progress status directly. The project then moves to the list of that status, and a notice says where it went.
   - All three can also be chosen in the edit dialog on the project home screen or the info screen, and are kept in this computer's settings. With the personal repository backup they are matched across computers, and the later edit wins. An old "업무" (work) tag is read as kind Work, and other tags are read as fields.
 - **Needs review** is an orange count, on the initials square in the list and before the name on a card. It is the sum of tasks to decide, agent edits and agent questions; it is the same count as on the rail. Hover for the breakdown.
