@@ -155,7 +155,7 @@ server.listen(sock, () => {
 })
 
 /** 프로세스가 태어난 때: 번호가 다른 프로그램에 다시 쓰였는지 앱이 가린다 */
-function born(pid) { try { return execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return '' } }
+function born(pid) { try { return execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], { env: { PATH: process.env.PATH, LC_ALL: 'C', TZ: 'UTC' }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return '' } }
 
 /** ps의 「번호 · 부모」 줄에서 에이전트 아래의 프로세스를 (손자까지) */
 function under(out) {

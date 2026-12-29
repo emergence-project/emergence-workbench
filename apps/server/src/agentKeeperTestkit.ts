@@ -7,7 +7,7 @@ const CALLS: Record<string, Block> = {
   SLOW: { type: 'tool_use', name: 'Bash', input: { command: 'sleep 3; echo x >> ran.txt; echo slow-done', description: 'x' } },
   CARD: { type: 'tool_use', name: 'Bash', input: { command: 'echo x >> card.txt; echo card-done', description: 'x' } },
   APPTOOL: { type: 'tool_use', name: 'mcp__app__merge', input: {} },
-  CALC: { type: 'tool_use', name: 'Bash', input: { command: 'sleep 4; echo x >> calc.txt; echo calc-done', description: 'x', run_in_background: true } },
+  CALC: { type: 'tool_use', name: 'Bash', input: { command: 'sleep 6; echo x >> calc.txt; echo calc-done', description: 'x', run_in_background: true } },
 }
 export function fakeModel(): http.Server {
   let n = 0

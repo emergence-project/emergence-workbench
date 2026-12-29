@@ -143,7 +143,9 @@ export async function attachKeeper(root: string, id: string, from: number): Prom
   try { return await connect(root, id, from) } catch (e) { reap(dirOf(root, id)); throw e }
 }
 
-const ps = (args: string[]): string => { try { return execFileSync('ps', args, { encoding: 'utf8', maxBuffer: 8 << 20, stdio: ['ignore', 'pipe', 'ignore'] }) } catch { return '' } }
+/** 태어난 때의 글이 지킴이가 적은 것과 같게: 언어와 시간대를 정한다 (keeper.mjs born) */
+const PS_ENV = { PATH: process.env.PATH, LC_ALL: 'C', TZ: 'UTC' }
+const ps = (args: string[]): string => { try { return execFileSync('ps', args, { env: PS_ENV, encoding: 'utf8', maxBuffer: 8 << 20, stdio: ['ignore', 'pipe', 'ignore'] }) } catch { return '' } }
 
 /** 지킴이 폴더 하나를 치운다: 지킴이와 에이전트, 그 아래의 프로세스를 강제로 끄고 폴더를 지운다. 번호가 다른 프로그램에 다시 쓰였으면 건드리지 않는다 */
 function reap(dir: string): void {

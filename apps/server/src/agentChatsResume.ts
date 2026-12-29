@@ -28,7 +28,7 @@ export abstract class AgentChatsResume extends AgentChatsAppPr {
   }
 
   /** 앱이 다시 켜질 때 돌던 대화를 같은 세션으로 이어 간다 (그 사이 사용자가 손댄 대화는 그대로). 이어 간 대화 수 */
-  resumeRestarted(): number { return this.resumeCut() }
+  resumeRestarted(): number { this.resumed = true; return this.resumeCut() }
   /** 그 일만: 벽이 바뀌었거나 다시 붙지 못한 대화를 도중에 새로 열 때도 부른다 (agentChatsRun.ts reopen) */
   protected resumeCut(): number {
     let n = 0

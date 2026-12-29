@@ -51,6 +51,8 @@ import type { GuideKind } from './agentGuide.js'
 export abstract class AgentChatsRun extends AgentChatsTurns {
   /** 새 버전으로 연 에이전트가 벽 때문에 닫혔다: 같은 세션을 새로 연다 (agentChatsResume.ts) */
   protected abstract resumeCut(): number
+  /** 앱이 켜진 뒤의 이어 가기(resumeRestarted)가 지나갔다 */
+  protected resumed = false
 
   /**
    * 앱이 꺼진 사이에도 돈 대화에 다시 붙는다 (명세 162). 서버가 뜬 바로 뒤, 저절로 이어 가기(resumeRestarted)보다 먼저 한 번 부른다.
@@ -59,8 +61,8 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
   reattach(): number {
     const root = this.deps.keeper?.root
     if (!root) return 0
-    const ids = this.kept.splice(0).filter((id) => this.chats.get(id)?.keep && !this.sessions.has(id)) // 그사이 새로 연 대화는 옛 에이전트에 붙지 않는다
-    sweepKeepers(root, new Set(ids.map((id) => this.chats.get(id)!.keep!.id)))
+    const ids = this.kept.splice(0).filter((id) => this.chats.get(id)?.keep && !this.sessions.has(id) && this.chats.get(id)!.state !== 'queued') // 그사이 새로 연 대화는 옛 에이전트에 붙지 않는다
+    sweepKeepers(root, new Set([...this.chats.values()].flatMap((c) => c.keep?.id ?? [])))
     for (const id of ids) {
       const c = this.chats.get(id)!, keep = c.keep!
       keep.tries = (keep.tries ?? 0) + 1
@@ -135,7 +137,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
       if (LIVE.has(c.state)) abort.abort(RENEW)
       else this.close(session)
     }
-    let attached = false
+    let attached = false, rested = false
     /** 새로 열려고 끊는 사이에 차례가 이미 끝났으면 멈춘 것이 아니다 */
     const halted = () => (abort.signal.reason === RENEW && !LIVE.has(c.state) ? 'idle' : 'stopped')
     try {
@@ -406,7 +408,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
         session.last = Date.now()
         // 이 사건과 함께 적히게 먼저 옮긴다. 차례 끝은 아래에서 다 기다린 뒤에: 그 전에 꺼지면 다시 받아야 차례가 끝난다
         if (e.n !== undefined && c.keep && e.type !== 'result') c.keep.n = e.n
-        if (e.type === 'session') { this.sessionOpened(c, e, sandboxed && sandboxUp); if (!again) session.keeper?.rest(); continue }
+        if (e.type === 'session') { this.sessionOpened(c, e, sandboxed && sandboxUp); if (!again && !rested) { rested = true; session.keeper?.rest() } continue } // 연 때의 한 번만: 차례마다 오는 말이라, 뒤에서 도는 계산까지 쉬는 것으로 적힌다
         if (e.type === 'mark') { c.lastMark = e.uuid; continue }
         if (e.type === 'notice') { this.push(c, { kind: 'notice', at: now(), text: e.text.slice(0, MAX_TEXT), ...(e.warn && { warn: true }) }); continue } // 답변도 차례도 아니다: 쉬는 대화를 도는 중으로 바꾸지 않는다
         // 도구 결과: 차례를 새로 열지 않는다 (차례가 끝난 뒤 오는 뒤의 결과도). 끊긴 뒤 다시 켜지면 done이 없는 명령만 「결과 모름」이다
@@ -534,7 +536,7 @@ export abstract class AgentChatsRun extends AgentChatsTurns {
     if (left.length) c.pending = [...left, ...(c.pending ?? [])]
     this.settleRestarted(c)
     this.touch(c)
-    this.resumeCut()
+    if (this.resumed) this.resumeCut() // 앱이 막 켜졌으면 곧 올 resumeRestarted가 앞일(넘기던 대화 되돌리기 등)을 마친 뒤 함께 이어 간다
   }
   /** 이 호출로 띄워 아직 답하지 않은 카드: 앱이 다시 켜진 뒤 같은 물음이 다시 오면 새로 띄우지 않고 그 카드에 잇는다 */
   private shownCard(c: Stored, call: string | undefined): Extract<ChatItem, { kind: 'ask' }> | undefined {

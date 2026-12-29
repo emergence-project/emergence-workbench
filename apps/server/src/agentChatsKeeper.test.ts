@@ -6,7 +6,7 @@ import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { sweepKeepers } from './agentKeeper.js'
+import { KEEPER_TIMES, sweepKeepers } from './agentKeeper.js'
 import { fakeModel } from './agentKeeperTestkit.js'
 
 vi.mock('./agentExtras.js', () => ({ userConnectors: () => ({}), skillsPluginDir: () => null }))
@@ -18,7 +18,7 @@ const { ProposeCardChats } = await import('./agentProposeCard.js')
 const { claudeAgentRunner } = await import('./agentRunner.js')
 
 describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 대화 (명세 162)', () => {
-  let tmp = '', root = '', guide = 'guide 1', on = true, merges = 0
+  let tmp = '', root = '', guide = 'guide 1', on = true, quits = false, merges = 0
   const server = fakeModel(), open: InstanceType<typeof ProposeCardChats>[] = []
   beforeAll(async () => {
     tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kr-'))); root = path.join(tmp, 'k')
@@ -27,7 +27,7 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
     vi.stubEnv('ANTHROPIC_BASE_URL', `http://127.0.0.1:${(server.address() as AddressInfo).port}`); vi.stubEnv('ANTHROPIC_API_KEY', 'dummy')
     vi.stubEnv('CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC', '1'); vi.stubEnv('NO_PROXY', '127.0.0.1')
   })
-  afterEach(() => { for (const c of open.splice(0)) c.stopAll(); sweepKeepers(root, new Set()); guide = 'guide 1'; on = true; rules.more = []; merges = 0 })
+  afterEach(() => { for (const c of open.splice(0)) c.stopAll(); sweepKeepers(root, new Set()); guide = 'guide 1'; on = true; quits = false; rules.more = []; merges = 0 })
   afterAll(() => { vi.unstubAllEnvs(); server.close(); fs.rmSync(tmp, { recursive: true, force: true }) })
 
   let n = 0
@@ -35,7 +35,7 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
   /** 앱을 한 번 켠다 */
   const boot = (p: { dir: string; repo: string }) => {
     const mcp = () => { const s = new McpServer({ name: 'app', version: '0' }); s.registerTool('merge', { description: 'x' }, async () => { merges++; return { content: [{ type: 'text', text: 'merged' }] } }); return s }
-    const c = new ProposeCardChats({ dir: p.dir, runner: claudeAgentRunner(mcp), limit: 3, project: () => ({ repo: p.repo, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, guide: () => guide, keeper: { root, on: () => on } })
+    const c = new ProposeCardChats({ dir: p.dir, runner: claudeAgentRunner(mcp), limit: 3, project: () => ({ repo: p.repo, title: 'p' }), readable: () => [], extraDirs: () => [], notify: () => {}, guide: () => guide, keeper: { root, on: () => on, quits: () => quits } })
     open.push(c)
     return c
   }
@@ -150,6 +150,7 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
     rules.more = ['Read(//new-secret/**)']
     const b = boot(p)
     b.reattach()
+    b.resumeRestarted()
     await wait(() => b.get(id).items.some((x) => x.kind === 'user' && x.resumed))
     expect(fs.readFileSync(path.join(p.repo, 'ran.txt'), 'utf8')).toBe('x\n') // 끊기지 않고 한 번
     await wait(() => b.get(id).state === 'idle' && !has(path.join(root, old)))
@@ -179,6 +180,23 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
     b.reattach()
     await wait(() => b.get(id).jobs?.some((j) => j.state === 'done'))
     expect(fs.readFileSync(path.join(p.repo, 'calc.txt'), 'utf8')).toBe('x\n')
+  }, 60_000)
+
+  it('계산이 도는 동안 다른 차례가 더 돌았어도, 앱을 끝낸 뒤 그 계산을 끝까지 돌리고 나서 꺼진다', async () => {
+    const times = { ...KEEPER_TIMES }
+    Object.assign(KEEPER_TIMES, { leaveMs: 500, checkMs: 200 })
+    try {
+      const p = place(), a = boot(p), id = await start(a, 'CALC')
+      await wait(() => a.get(id).state === 'idle')
+      a.send(id, { text: 'hello again' })
+      await wait(() => kinds(a, id, 'result').length === 2)
+      quits = true
+      a.stopAll()
+      const old = file(p, id).keep!.id
+      expect(has(path.join(p.repo, 'calc.txt'))).toBe(false)
+      await wait(() => has(path.join(p.repo, 'calc.txt')))
+      await wait(() => !has(path.join(root, old)))
+    } finally { Object.assign(KEEPER_TIMES, times) }
   }, 60_000)
 
   it('다시 붙은 뒤 두 번 갑자기 꺼졌으면 붙지 않고 멈춤으로 둔다', async () => {
