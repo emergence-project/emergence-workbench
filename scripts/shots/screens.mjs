@@ -534,6 +534,9 @@ export const DEFAULT_SCREENS = [
   ['docs-spec', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지'],
   ['docs-spec-parts', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', '[data-ui="명세의 칸"][data-ui-item="변경"] [data-ui="칸 펼치기"]'],
   ['docs-spec-before', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '자세한 내용'],
+  // 선택지가 많은 물음은 찾기와 추천 · 앞의 것 여덟만, 답한 물음은 답 한 줄 (명세 177)
+  ['docs-ask-many', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '선택지 찾기', '[data-ui="물음 카드"]:last-child [data-ui="물음 줄"]'],
+  ['docs-ask-change', '#/docs/doc/.agents%2Fspecs%2F18-row-height.md', '바꾸지 않기', '[data-ui="답 바꾸기"]'],
   ['docs-spec-answer', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '답 쓰기', '[data-ui="직접 쓰기"]'],
   ['docs-approve-again','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '승인할 내용'],
   ['docs-spec-unit','#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '지금 어디까지', ['진행 줄 펼치기', '[data-ui="진행 줄"][data-ui-item="wait"] [data-ui="진행 줄 펼치기"]']],
@@ -556,7 +559,7 @@ export const DEFAULT_SCREENS = [
   // 오른쪽 칸의 보기는 기억된다: 뒤 화면을 위해 「정보」로 되돌리며 끝낸다
   ['docs-spec-info', '#/docs/doc/.agents%2Fspecs%2F15-list-keys.md', '속성', '[data-ui="오른쪽 레일"] button[data-mode="info"]'],
   // 고치기와 승인 (명세 133 PR 5): 승인할 명세, 직접 고치기, 속성, 말로 먼저, 잠긴 글을 직접
-  ['docs-approve', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '승인'],
+  ['docs-approve', '#/docs/doc/.agents%2Fspecs%2F18-row-height.md', '승인'],
   ['docs-edit', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '편집 보기', '[data-ui="고치기"]'],
   // 고치기와 묻기 (12/27 통일안): 글을 고르면 메뉴, 「수정」은 그 칸만, 빈 칸은 「쓰기」, 「정할 것」의 물음 더하기, 연필은 글 전체. 내 수정은 사이드바에
   ['docs-spec-pick', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '고른 글 수정', ['~[data-ui="명세의 칸"][data-ui-item="변경"] .ob-md p']],
@@ -1074,7 +1077,8 @@ export const PHONE_SCREENS = [
   ['phone-docs-check', '#/docs/doc/.agents%2Fspecs%2F11-empty-states.md', '아님 이유', '[data-ui="아님"]'],
   ['phone-docs-spec-course', '#/docs/doc/.agents%2Fspecs%2F12-split-list.md', '다르게 정할 말', ['[data-ui="에이전트의 판단"] summary', '[data-ui="다르게 정하기"]']],
   // 폰에서는 승인과 말로 맡기기까지 한다 (명세 133 PR 5)
-  ['phone-docs-approve', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '승인'],
+  ['phone-docs-approve', '#/docs/doc/.agents%2Fspecs%2F18-row-height.md', '승인'],
+  ['phone-docs-ask-many', '#/docs/doc/.agents%2Fspecs%2F10-one-counter.md', '선택지 찾기', '[data-ui="물음 카드"]:last-child [data-ui="물음 줄"]'],
   ['phone-docs-words', '#/docs/doc/AGENTS.md', '무엇을 바꿀까요', ['[data-ui="폰 더 보기"]', '[data-ui="고치기"]']],
   // 메모 페이지: 폰에서는 목록과 메모가 한 번에 하나씩
   ['phone-calendar', '#/memos/calendar', '작은 달력'],

@@ -144,6 +144,6 @@ export function ApproveButton({ path, from, hash, text, again, onCompare }: { /*
     if (r && r.changed) onCompare({ from: text, to: r.changed.text, note: t('화면을 연 뒤 글이 바뀌어 승인하지 않았습니다. 변경사항을 읽고 다시 누릅니다.', 'The doc changed after you opened it, so it was not approved. Read the changes and press again.') })
     else if (r) flash(t('승인했습니다', 'Approved'))
   }
-  if (again) return <Button sm data-ui="앱에서 승인" disabled={busy || !hash} onClick={() => void press()}>{t('앱에서 승인', 'Approve in the app')}</Button>
-  return <Button sm primary data-ui="승인" data-tip={spec ? t('이대로 만들어도 됨. 만든 뒤에는 「확인할 것」에서 「확인함」을 누릅니다', 'OK to build as written. After it is built, press Checked under To check') : t('승인 = 이대로 만들어도 됨', 'Approve = OK to build as written')} disabled={busy || !hash} onClick={() => void press()}>{spec ? t('진행 승인', 'Approve to build') : t('승인', 'Approve')}</Button>
+  if (again) return <Button data-ui="앱에서 승인" disabled={busy || !hash} onClick={() => void press()}>{t('앱에서 승인', 'Approve in the app')}</Button>
+  return <Button primary className="tip-end" data-ui="승인" data-tip={spec ? t('이대로 만들어도 됨. 만든 뒤에는 「확인할 것」에서 「확인함」을 누릅니다', 'OK to build as written. After it is built, press Checked under To check') : t('승인 = 이대로 만들어도 됨', 'Approve = OK to build as written')} disabled={busy || !hash} onClick={() => void press()}>{spec ? t('진행 승인', 'Approve to build') : t('승인', 'Approve')}</Button>
 }

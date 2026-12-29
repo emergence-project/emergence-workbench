@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { approvableAgain, type DocWayWhy, type SpecDoc } from '@rw/core'
+import { approvableAgain, specAsks, type DocWayWhy, type SpecDoc } from '@rw/core'
 import { GuideDecisions } from '../AgentEnvironments'
 import { InfoOrAgent } from '../AgentSide'
 import { APP_RID, appDocsApi, type AppDocFile, type ChatRow, type SpecClaim } from '../api'
@@ -15,19 +15,19 @@ import { monthDay } from '../format'
 import { lang, t } from '../i18n'
 import { ObsidianMarkdown, type RenderOptions } from '../ObsidianMarkdown'
 import { Button, IconButton, TextButton } from '../parts/Button'
+import { DecideBar } from '../parts/DecideBar'
 import { Empty, EmptyBox } from '../parts/Empty'
 import { PaneHead } from '../parts/PageHead'
 import { Tag } from '../parts/Tag'
 import { usePhone } from '../phoneLayout'
 import { useScreenBar } from '../phone/screen'
-import { PhoneActs } from '../phone/lines'
 import { usePickEditOwner } from '../pickEdit'
 import { qk } from '../queries'
 import { go, href } from '../router'
 import { AreaTags, ConditionBar, DocCrumb, LockMark, repoFor, sourceName, SourceLink, StateTags, StatusBand, UnreadBar, useChats } from './docParts'
 import { AgentLine, AgentLines, claimsOn, useDocTalk, freeUnits, TakeButton, useAppChats, useDocAgent, useSpecClaims } from './claims'
 import { CheckList, DoneCheck, evidenceLinks, Uncounted } from './CheckList'
-import type { CourseProps } from './Course'
+import { courseAsks, type CourseProps } from './Course'
 import { LockSteps, LockSwitch } from './LockSwitch'
 import { canReopen, Reopen } from './Reopen'
 import { DocEdit, inParts, pickedSpot, placeDraft } from './DocEdit'
@@ -42,6 +42,7 @@ import { OneFile } from './OneFile'
 import { conditionLook, SpecParts } from './SpecParts'
 import { GUIDES_TAB, type DocsModel, type SpecRow } from './model'
 import type { useDocs } from './useDocs'
+import { askRoute } from './turns'
 import { cutQuotes, docText, linkedPath, specReport, spotOf, withoutRepeats, type Spot } from './text'
 import { againNote, ApproveButton, approvalFacts, Changes, ChangedBar, DraftBar, useSend, WordsBar, WriteBar, type Compare } from './write'
 import { checkOn, writeOn } from './writes'
@@ -111,6 +112,21 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
   const approvable = model.editable && row?.state === '승인 기다림' && row.trusted && (!from || source?.kind === 'chat')
   const again = model.editable && !from && !!row?.spec && row.trusted !== false && text0 !== null && approvableAgain(row.spec, text0)
   const changed = row?.spec?.changedSections ?? [], lock = model.lock(path)
+  // 하단 띠 (명세 177): 글 전체의 결정. 정할 것이 남았으면 승인 대신 그 자리로 간다
+  const asks = !model.editable || !row?.spec || row.trusted === false ? [] : course ? courseAsks(row.spec, course) : specAsks(row.spec)
+  const toAsk = () => {
+    const el = scroll.current?.querySelector<HTMLElement>('[data-ui="물음 카드"]')
+    if (!el) { go(askRoute(asks[0]!.id)); return }
+    const head = el.querySelector<HTMLElement>('[data-ui="물음 줄"]')
+    if (head?.getAttribute('aria-expanded') === 'false') head.click()
+    el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    head?.focus({ preventScroll: true })
+  }
+  const say = canEdit && !from && row?.trusted !== false && text0 !== null && <Button data-ui="글에 의견" onClick={() => setMode('words')}>{t('의견', 'Comment')}</Button>
+  const approve = (approvable || again) && <ApproveButton again={!approvable} path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} />
+  const bar = mode !== 'read' || compare || !text ? null
+    : asks.length ? <DecideBar title={approvable ? t(`승인 전에 정할 것 ${asks.length}개`, `${asks.length} to decide before approval`) : t(`정할 것 ${asks.length}개`, `${asks.length} to decide`)} note={approvable ? t('모두 정하면 여기서 승인합니다', 'Once everything is decided, you approve here') : t('저장한 답은 맡은 에이전트에게 전합니다', 'Saved answers go to the agent that has this doc')}>{again && !approvable ? approve : say}<Button data-ui="정할 것 보기" onClick={toAsk}>{t('정할 것 보기 ↓', 'Show what to decide ↓')}</Button></DecideBar>
+    : approve && <DecideBar title={again && !approvable ? t('앱에서 한 번 더 승인할 수 있습니다', 'You can approve it once more in the app') : row?.spec?.questions.some((q) => q.answer) ? t('모두 정했습니다', 'Everything is decided') : t('승인할 차례입니다', 'Ready for your approval')} note={again && !approvable ? againNote(text0 ?? '') : t('승인하면 이대로 만들어도 된다는 뜻입니다', 'Approving means it is OK to build as written')}>{say}{approve}</DecideBar>
   return (
     <main className={`stage full${rightOpen ? ' about-with-side' : ''}`} data-ui="앱 문서 글">
       <section className="pane file-tab">
@@ -118,8 +134,7 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
           <DocCrumb model={model} path={path} title={title} known={!!known} />
           {locked && <LockMark />}
           {talks && <span className="ad-acts" data-ui="글에 하는 일"><TakeButton row={row} claims={claims} units={freeUnits(row && model.course(row.path))} onTaken={onTaken} />{!phone && <EntrustButton model={model} row={row} />}</span>}
-          {!phone && (approvable || (model.editable && (canEdit || (from && isDoc)))) && <span className={`ad-acts${talks ? ' is-next' : ''}`} data-ui="고치기와 승인">
-            {approvable && <ApproveButton path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} />}
+          {!phone && canEdit && <span className={`ad-acts${talks ? ' is-next' : ''}`} data-ui="고치기 단추">
             {canEdit && row?.trusted !== false && <IconButton data-ui="고치기" className="tip-wrap tip-end" data-tip={`${t('수정', 'Edit')} · ${from ? t('쓰고 있는 대화에서 말합니다', 'Say it in the conversation that writes it') : wayWords(way)}`} aria-label={t('수정', 'Edit')} disabled={text0 === null} onClick={edit}>{Icon.pencil}</IconButton>}</span>}
         </PaneHead>
         <StatusBand row={row} />
@@ -140,8 +155,7 @@ export function DocView({ model, path, from, at, list, rightOpen, onSaved }: { m
             : file.data.text === null ? <article className="page-body"><Empty>{t('글이 아니거나 너무 큰 파일이라 미리 보지 않습니다', 'Not text, or too large to preview')}</Empty></article>
             : <CodeView path={path} text={file.data.text} />}
         </div>
-        {reading && approvable && <PhoneActs note={t('승인 = 이대로 만들어도 됨', 'Approve = OK to build as written')}><ApproveButton path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} /></PhoneActs>}
-        {/* 폰은 자세한 내용 안의 작은 단추 대신 여기 하나 */ reading && !compare && again && <PhoneActs note={againNote(text0 ?? '')}><ApproveButton again path={path} from={from} hash={hash} text={text0 ?? ''} onCompare={show} /></PhoneActs>}
+        {bar}
       </section>
       {talk.sheet}
       {rightOpen && <InfoOrAgent ui="앱 문서 정보" infoClass="about-rs" onSaved={onSaved} agent={agent}>
@@ -250,9 +264,7 @@ function DocFacts({ model, path, from, file, row, held, chats, kind, locked, way
       ['맡은 에이전트', t('맡은 에이전트', 'Agent'), held.length ? <AgentLines claims={held} chats={chats} /> : none],
       ['완료 조건', t('완료 조건', 'Conditions'), s.kind === 'spec' && c && (c.countable ? `${c.done}/${c.total}` : c.unnumbered ? <ConditionBar spec={s} /> : none)],
       ['승인', t('승인', 'Approval'), s.approved && <span>{approvalFacts(file?.text ?? '', s.approvedOn)}{model.editable && !from && !s.archived && s.state !== '완료' && <>
-        <span className="ad-approval">{!phone && approvableAgain(s, file?.text ?? '') && <ApproveButton again path={path} from={undefined} hash={file?.hash ?? null} text={file?.text ?? ''} onCompare={onCompare} />}
-          <TextButton sm className="muted" data-ui="승인 취소" disabled={busy || !file?.hash} onClick={() => void cancel()}>{t('승인 취소', 'Withdraw approval')}</TextButton></span>
-        {!phone && approvableAgain(s, file?.text ?? '') && <span className="muted">{againNote(file?.text ?? '')}</span>}</>}</span>],
+        <span className="ad-approval"><TextButton sm className="muted" data-ui="승인 취소" disabled={busy || !file?.hash} onClick={() => void cancel()}>{t('승인 취소', 'Withdraw approval')}</TextButton></span></>}</span>],
       ['PR', 'PR', prs.length > 0 && <span>{prs.map((n, i): ReactNode => <span key={n}>{i > 0 && ' · '}{pr(n)}</span>)}</span>],
     ]} />}
     <InfoFacts label={t('기본정보', 'Basic info')} ui="기본정보" rows={[

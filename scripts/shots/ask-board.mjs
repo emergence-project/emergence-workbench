@@ -6,7 +6,7 @@ import { appDocsReply, specClaimsReply } from './app-docs.mjs'
 import { chromiumLaunch } from './boxed.mjs'
 
 // 앱 문서의 「정할 것」 (피드백 2026-12-27 14:08, AskBoard.tsx): 선택지를 누르면 저장되지 않고, 「에이전트에게 질문」은 맡은 대화로만 가고
-// 결정으로 저장되지 않으며, 「결정 저장」은 고른 답을 한 요청에 모아 보낸다.
+// 결정으로 저장되지 않으며, 「저장」은 고른 답을 한 요청에 모아 보낸다. 찾는 동안에도 앞에서 고른 것이 남는다 (명세 177).
 // pnpm test:browser (browser-check.mjs)가 돌린다. 떠 있는 예제 서버에 대고: node scripts/shots/ask-board.mjs <url> [그림 폴더]
 assert(process.argv[2], 'Usage: node scripts/shots/ask-board.mjs <loopback-sandbox-url> [output-directory]')
 const base = new URL(process.argv[2])
@@ -24,7 +24,7 @@ assert(made.ok(), `The sample conversation was not made (${made.status()})`)
 const { chat } = await made.json()
 
 /** 쓰는 요청은 모두 가로채 모은다. held = 맡은 대화가 있나 */
-async function caseOf(name, held, run) {
+async function caseOf(name, held, run, ask = ASK) {
   if (process.env.RW_TEST_CASE && process.env.RW_TEST_CASE !== name) return
   // 격리 안의 브라우저는 창을 하나만 열 수 있어 사례마다 새로 띄운다 (boxed.mjs)
   const browser = await chromium.launch(chromiumLaunch([]))
@@ -50,7 +50,7 @@ async function caseOf(name, held, run) {
     return write ? route.fulfill({ json: { write: null, changed: null } }) : route.fulfill({ status: 405, json: { error: 'Unexpected mutation blocked by read-only browser test' } })
   })
   try {
-    await page.goto(new URL(ASK, base).href)
+    await page.goto(new URL(ask, base).href)
     await page.locator('[data-ui="펼친 물음"]').waitFor()
     await run(page, sent)
     assert.deepEqual(errors, [], 'Application threw during the browser regression')
@@ -92,6 +92,33 @@ await caseOf('ask-board-save', true, async (page, sent) => {
   await page.locator('[data-ui="결정 저장"]').click()
   await page.getByText('결정 2개를 저장했습니다').first().waitFor()
   assert.deepEqual(sent, [{ to: 'doc', body: { op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: 'CSV' }, { id: 'Q3', words: '제목 · 날짜' }] } }])
+})
+await caseOf('ask-board-many', true, async (page, sent) => {
+  const rows = page.locator('[data-ui="선택지 고르기"]'), find = page.locator('[data-ui="선택지 찾기"]')
+  await pick(page, '막힌 PR')
+  assert.equal(await rows.count(), 8, 'Only eight options show at first')
+  await find.fill('논문')
+  await pick(page, '논문 받기')
+  assert.equal(await rows.count(), 1, 'Search leaves only what matches')
+  await page.getByText('막힌 PR, 논문 받기').waitFor()
+  await find.fill('')
+  for (const name of ['막힌 PR', '논문 받기']) assert(await option(page, name).locator('input').isChecked(), `${name} must stay picked and in view`)
+  await page.locator('[data-ui="결정 저장"]').click()
+  await page.getByText('결정 1개를 저장했습니다').first().waitFor()
+  assert.deepEqual(sent.map((x) => x.body.answers), [[{ id: 'Q3', words: '막힌 PR · 논문 받기' }]])
+}, `#/docs/ask/${encodeURIComponent('.agents/specs/10-one-counter.md#Q3')}`)
+// 하단 띠의 「정할 것 보기」는 답하지 않은 첫 물음으로 간다: 접혀 있으면 펴고 화면 안에 둔다
+await caseOf('ask-board-bar', true, async (page, sent) => {
+  await page.goto(new URL(`#/docs/doc/${encodeURIComponent('.agents/specs/10-one-counter.md')}`, base).href)
+  const head = page.locator('[data-ui="물음 줄"]').first()
+  await page.locator('[data-ui="하단 띠"]').getByText('승인 전에 정할 것 2개').waitFor()
+  await head.click()
+  assert.equal(await head.getAttribute('aria-expanded'), 'false')
+  await page.locator('[data-ui="정할 것 보기"]').click()
+  await page.locator('[data-ui="물음 줄"][aria-expanded="true"]').first().waitFor()
+  assert.equal(await head.getAttribute('aria-expanded'), 'true', 'The first question must open')
+  assert(await head.evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight }), 'The first question must be in view')
+  assert.deepEqual(sent, [])
 })
 await api.dispose()
 process.exit(failed ? 1 : 0)
