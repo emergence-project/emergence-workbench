@@ -5,7 +5,7 @@ tier: core
 status: done
 definition: layout/settings
 component: 설정
-title: { ko: LaTeX, en: LaTeX }
+title: { ko: 문서 설정, en: Document settings }
 goal:
   ko: 사용자는 TeX 설치 · LaTeX 편집기 · 공용 명령어 · 내보내기 서식을 한 쪽에서 맞추고, 노트와 개념노트가 같은 명령어로 컴파일된다.
   en: The user sets up TeX, the LaTeX editor, the shared macros and the export templates on one page, and notes and concept notes compile with the same macros.
@@ -15,7 +15,7 @@ summary:
 code: [apps/web/src/LatexSetupPage.tsx, apps/web/src/TexSection.tsx, apps/web/src/texStatus.tsx, apps/server/src/texTools.ts, apps/server/src/routes/tex.ts, apps/web/src/LatexMacros.tsx, apps/server/src/routes/latexSetup.ts, apps/server/src/latex.ts]
 ---
 <!-- ko -->
-- LaTeX 설정은 네 부분입니다.
+- 설정 › 문서(옛 이름 「LaTeX」, 명세 161)는 네 부분입니다.
 - **TeX**: 맨 위에서 이 컴퓨터의 TeX(종류 · 연도)와 설치된 패키지를 보입니다. 패키지마다 그것을 쓰는 곳(노트 PDF · 서식 · tikz 미리 보기)을 붙이고, 찾기 칸과 「서식에 쓰는 것만」으로 좁힙니다.
   - 누락된 패키지는 이 절에서 한꺼번에 설치하지 않고, 쓰는 자리에서 묻습니다. 서식을 만들거나 고르면 서식 설정 맨 위(「설치」 · 「나중에」), 컴파일 설정 · 내보내기 설정의 서식 칸 아래에서, 컴파일이 패키지를 찾지 못하면 오류 목록 아래(「설치하고 다시 컴파일」)에서 묻습니다. 서식 카드에는 「누락 N」이 붙습니다.
   - tikz 미리 보기에 빠진 것(`standalone` · `dvisvgm` 등)은 작업물 화면에서 묻습니다. 못 그린 tikz가 있으면 목록 위(「설치」 · 「나중에」)와 그 그림 보기의 그림 위에서, tikz 원본 수정 창에서는 글 칸 위에서 묻습니다. 설치가 끝나면 tikz 그림을 다시 그립니다.
@@ -34,13 +34,13 @@ code: [apps/web/src/LatexSetupPage.tsx, apps/web/src/TexSection.tsx, apps/web/sr
 ### 의도
 - 편집기 · 명령어 · 서식을 한 쪽에 모으고, 명령어는 라이브러리 하나를 모든 연구가 함께 쓰되 한 연구 전용이 앞서게 합니다.
 ### 종결 조건
-- 사용자는 LaTeX 설정을 실제 연구에 쓴다.
+- 사용자는 문서 설정을 실제 연구에 쓴다.
 - 사용자가 명령어를 고치면 노트와 개념노트가 같은 명령어로 컴파일된다.
 - 사용자는 내보낼 때 고른 서식이 기본으로 쓰인다.
 ### 범위 밖
 - 노트의 컴파일과 내보내기 자체는 [컴파일](#/about/notes/compile)과 [내보내기](#/about/common/export)가 다룹니다.
 ### 중단 조건
-- 사용자가 LaTeX 설정을 각 연구 저장소에만 두는 편이 낫다고 판단할 때.
+- 사용자가 문서 설정을 각 연구 저장소에만 두는 편이 낫다고 판단할 때.
 ### 지킬 것
 - 한 연구의 `workbench/macros.tex`가 공용 `concepts/macros.tex`보다 앞섭니다.
 - 개념노트와 노트 컴파일은 같은 명령어 파일을 씁니다.
@@ -49,7 +49,7 @@ code: [apps/web/src/LatexSetupPage.tsx, apps/web/src/TexSection.tsx, apps/web/sr
 - 기록에서 찾은 결정이 아직 없습니다(12/7 바꿀 때).
 
 <!-- en -->
-- LaTeX settings have four parts.
+- Settings › Documents (formerly LaTeX, spec 161) has four parts.
 - **TeX**: at the top, shows this computer's TeX (kind and year) and its installed packages. Each package lists where it is used (note PDF, templates, tikz preview); a find box and "Used by templates only" narrow the list.
   - Missing packages are not installed here in one go; the app asks where they are needed. It asks at the top of a template's settings when the user makes or picks it ("Install" and "Later"), under the template field of the compile and export settings, and under the error list when a compile cannot find a package ("Install and compile again"). Template cards show "N missing".
   - What the tikz preview is missing (such as `standalone` and `dvisvgm`) is asked about on the Outputs screen. When a tikz figure could not be drawn, the app asks above the list ("Install" and "Later") and above that figure in the figure view; the tikz source edit window asks above the text area. After the install, the app draws the tikz figures again.
@@ -68,13 +68,13 @@ code: [apps/web/src/LatexSetupPage.tsx, apps/web/src/TexSection.tsx, apps/web/sr
 ### Intent
 - Gather the editor, macros and templates on one page; all projects share the library's macros, and a project's own macros come first.
 ### Done when
-- The user actually uses the LaTeX settings in their research.
+- The user actually uses the document settings in their research.
 - When the user edits the macros, notes and concept notes compile with the same macros.
 - The template the user picked is used by default when exporting.
 ### Out of scope
 - Compiling and exporting notes belong to [Compile](#/about/notes/compile) and [Export](#/about/common/export).
 ### Stop when
-- The user decides it is better to keep LaTeX settings only in each research repository.
+- The user decides it is better to keep document settings only in each research repository.
 ### Keep
 - A project's `workbench/macros.tex` takes precedence over the shared `concepts/macros.tex`.
 - Concept notes and note compiling use the same macros file.

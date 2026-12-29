@@ -47,7 +47,7 @@ export function AppInfo({ update, pr: focus }: { update?: ReactNode; pr?: number
         {(folders?.app ?? info?.root) && <><dt>{t('앱 폴더', 'App folder')}</dt><dd data-tip={t('이 앱이 도는 폴더입니다. 자동 업데이트가 이 폴더를 바꾸므로 여기서는 고치지 않습니다', 'The folder this app runs from. Automatic updates land here, so nothing is edited in it')}><code>{folders?.app ?? info?.root}</code></dd></>}
         {folders?.app && <WorkFolderRow folders={folders} onEdit={() => setEditWork(true)} />}
         <dt>{t('앱 설정', 'App settings')}</dt><dd><code>~/.config/research-workspace/config.yaml</code></dd>
-        {!bundled && <><dt>{t('피드백', 'Feedback')}</dt><dd><code>~/.config/research-workspace/personal/feedback/</code><span className="muted">{t('(개인 저장소를 정했으면 그 사본 안에 두고 올림, 아니면 ', ' (inside the personal repository copy and pushed, if you set one; otherwise ')}<code>~/.config/research-workspace/feedback/</code>{t('에만 남음. 개인 저장소는 계정에서 정함)', ' only. Set the personal repository in Account)')}</span></dd></>}
+        {!bundled && <><dt>{t('피드백', 'Feedback')}</dt><dd><code>~/.config/research-workspace/personal/feedback/</code><span className="muted">{t('(개인 저장소를 정했으면 그 사본 안에 두고 올림, 아니면 ', ' (inside the personal repository copy and pushed, if you set one; otherwise ')}<code>~/.config/research-workspace/feedback/</code>{t('에만 남음. 개인 저장소는 설정 › 백업에서 정함)', ' only. Set the personal repository in Settings › Backup)')}</span></dd></>}
       </dl>
       {editWork && folders && <WorkFolderDialog folders={folders} onClose={() => setEditWork(false)} onDone={(v) => { client.setQueryData(qk.appFolders, v); setEditWork(false) }} />}
       {update}

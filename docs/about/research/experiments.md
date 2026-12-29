@@ -27,7 +27,7 @@ code:
   - 내려받은 앱(목록 없음)과 답을 적을 피드백 폴더가 없는 앱에서는 알리지 않습니다.
 - 판정은 지켜봄(쓰면서 재는 중) · 유지 · 보류(사용자가 멈춤, 알리지 않음) · 되돌림 · 결정 필요입니다. 결정 필요이고 답이 없는 줄만 주황이며 알림 「답할 것」에도 뜹니다. 답은 알림이 아니라 이 표에서 합니다.
 - 울타리: 화면 · 서버 곳곳에 걸린 실험(지금은 흐름 · 소개 건네기 · 에이전트 제안)은 그 기능이 가진 파일과, 그 파일을 불러도 되는 바깥 자리(이음매)를 목록에 적습니다. 검사(`pnpm test`)가 새 자리에서 부르는 것을 막아, 끄거나 지울 때 고칠 곳이 늘 그 목록과 같습니다.
-  - 이 검사는 날짜를 보지 않습니다. 다시 볼 날이 지나도 PR을 막지 않고, 실험 단계는 설정 › 기능의 태그(실험 · 베타)로만 보이며, 남길지는 사용자가 말로 정합니다(11/29).
+  - 이 검사는 날짜를 보지 않습니다. 다시 볼 날이 지나도 PR을 막지 않고, 실험 단계는 설정 › 확장 기능의 태그(실험 · 베타)로만 보이며, 남길지는 사용자가 말로 정합니다(11/29).
   - 실험이 아닌 기본 확장도 끌 수 있게 가를 때는 같은 울타리를 둡니다. 지금은 피드백이고, 그 줄은 에이전트 규칙 표에 있습니다(11/30).
 - 되돌린 실험은 지우지 않고 「되돌리거나 없앤 것」에 이유와 함께 접어 둡니다. 같은 시도를 다시 할 때 근거가 됩니다.
 - 목록의 정본은 앱 저장소의 `docs/rules/registry.json` 하나이고(에이전트 규칙과 같은 파일, 갈래 `experiment`), 더하거나 바꾸는 일은 PR로 합니다. 줄마다 영어 글(`en`)도 함께 적어, 영어 화면에서는 이 표 · 알림 종 · 홈 달력이 그 글을 보입니다(12/2). 기능의 설명은 그 기능의 절에 있습니다.
@@ -69,7 +69,7 @@ code:
   - Nothing is shown in a downloaded app (no list) or when there is no feedback folder to save answers in.
 - Verdicts are Watching (being measured in use), Keep, On hold (the user paused it; no reminders), Reverted and Needs decision. Only an unanswered Needs decision row is orange, and it also shows under To answer in the bell. The user answers in this table, not in the bell.
 - Fence: an experiment wired into screens and the server (for now Flow, handing agents the About pages, and agent proposals) lists the files it owns and the outside places allowed to call them (seams). A check (`pnpm test`) blocks calls from any new place, so the places to change when turning it off or removing it always match that list.
-  - The check does not look at dates. A passed review date blocks no pull request, an experimental stage shows only as a tag in Settings › Features (Experiment or Beta), and the user decides in words whether to keep it (11/29).
+  - The check does not look at dates. A passed review date blocks no pull request, an experimental stage shows only as a tag in Settings › Extensions (Experiment or Beta), and the user decides in words whether to keep it (11/29).
   - A default extension that is not an experiment gets the same fence when it is being made switchable. For now that is Feedback, whose row is in the agent rules table (11/30).
 - A reverted experiment is not deleted: it stays folded under "Reverted or removed" with its reason, as grounds if the same idea comes back.
 - The single source of the list is `docs/rules/registry.json` in the app repository (the same file as the agent rules, kind `experiment`), and additions and changes go through a pull request. Each row also carries English text (`en`), which this table, the notice bell and the Home calendar show in English (12/2). Each feature is described in its own section.

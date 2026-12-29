@@ -111,7 +111,7 @@ In full: [design principles](../apps/web/src/about/principles/design-principles.
 
 | Feature | State |
 | --- | --- |
-| Flows (question → claims → attempts), group rooms and debates, agent proposals | Shown as coming later in Settings › Features; cannot be turned on |
+| Flows (question → claims → attempts), group rooms and debates, agent proposals | Shown as coming later in Settings › Extensions; cannot be turned on |
 | Machine verification, folder and network settings per environment, the app documents screen | On `main`, not in v0.4.0 |
 | Agents fixing the app from feedback | Only in the maintainer's app (one with push access to the app repository). Other apps send feedback as a GitHub issue |
 

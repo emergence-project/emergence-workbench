@@ -12,10 +12,11 @@ goal:
 summary:
   ko: 설정 › 앱 기본정보는 이름 · 지금 버전(업데이트 번호) · GitHub 정본 · 앱 폴더 · 작업 폴더 · 설정 파일 · 시작하기와 업데이트 이력을 보입니다. 작업 폴더를 적어 두면 중앙 대화와 앱 터미널이 거기서 시작합니다.
   en: Settings › About the app shows the name, the current version (update number), the GitHub source, the app folder, the work folder, the settings file, Getting started and the update history. With a work folder set, the central conversation and the app terminal start there.
-code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server/src/routes/appFolders.ts, apps/server/src/routes/appVersion.ts, apps/server/src/routes/history.ts, apps/web/src/AppInfo.tsx]
+code: [apps/web/src/SettingsPage.tsx, apps/web/src/InstallRow.tsx, apps/server/src/workFolder.ts, apps/server/src/routes/appFolders.ts, apps/server/src/routes/appVersion.ts, apps/server/src/routes/history.ts, apps/web/src/AppInfo.tsx]
 ---
 <!-- ko -->
 - 앱 기본정보는 이름, 지금 버전, GitHub 정본, 앱 폴더 · 작업 폴더, 설정 파일, 시작하기(다시 보기, [처음 켤 때](#/about/procedures/first-run))를 보입니다. 「앱 문서」 줄은 [앱 문서](#/about/settings/app-docs) 화면을 엽니다. 폰에서는 이 줄로 들어갑니다.
+- **이 컴퓨터에 설치** 줄은 앱 아이콘 · Dock · 백그라운드 서비스가 있는지 봅니다. 빠진 것이 있으면 설치 명령 `zsh scripts/install.sh`와 「명령 복사」를 보입니다. 같은 명령이 Claude Code · Codex 등록도 하고, 된 것은 건너뜁니다. 터미널에 붙여 실행하면 할 일 목록을 먼저 보이고 묻습니다. Node 22는 nvm 등으로 깐 것도 찾고, pnpm은 Corepack으로 깝니다. 맥의 언어가 한국어가 아니면 영어로 알립니다.
 - 버전은 업데이트 번호(#PR)와 날짜이고, 커밋은 툴팁에 있습니다. 커밋마다 세던 1.n 꼴 번호는 없습니다.
   - 설치 파일로 깐 앱은 「설치 파일로 깐 앱 · 만든 날 · 커밋」입니다. 릴리스로 낸 앱(build.json에 버전이 있음)은 앞에 릴리스 번호를 굵게 두고 날짜 · 커밋을 흐리게 보입니다(「0.4.0 · 설치 파일로 깐 앱 · 2026-12-14 · 2e8a68b」, 12/16). 시험 빌드는 번호가 없어 전과 같습니다.
 - **앱 폴더**는 이 앱이 도는 git 저장소 폴더입니다. 자동 업데이트가 받는 곳이라 고치지 않습니다.
@@ -55,6 +56,7 @@ code: [apps/web/src/SettingsPage.tsx, apps/server/src/workFolder.ts, apps/server
 
 <!-- en -->
 - About the app shows the name, the current version, the GitHub source, the app folder and the work folder, the settings file, and Getting started (Show again, [First launch](#/about/procedures/first-run)).
+- **Install on this computer** (a row on this page) checks that the app icon, the Dock item and the background service are there. If something is missing, it shows the install command `zsh scripts/install.sh` and "Copy command". The same command also registers Claude Code and Codex, and skips what is done. Pasted into a terminal, it lists what it will do and asks first. It finds Node 22 installed with nvm and similar tools, and installs pnpm with Corepack. When the Mac's language is not Korean, it speaks English.
 - The version is the update number (#PR) and its date; the commit is in the tooltip. There is no 1.n number counted per commit.
   - An app installed from an installer shows "Installed from an installer · build date · commit". A release build (build.json has a version) leads with the release number in bold and dims the date and commit ("0.4.0 · Installed from an installer · 2026-12-14 · 2e8a68b", 12/16). A test build has no number and looks as before.
 - The **app folder** is the git repository folder this app runs from. Automatic updates pull into it, so do not edit it.

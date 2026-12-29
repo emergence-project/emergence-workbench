@@ -19,7 +19,7 @@ code: [apps/web/src/GoogleSettings.tsx, apps/server/src/google.ts, apps/server/s
 - 사용자의 Google Cloud에서 만든 클라이언트는 「고급 설정 · 직접 만든 클라이언트」에서 추가 · 바꾸기 · 제거합니다. 직접 만든 것이 있으면 그것이 먼저이고, 지금 연결은 로그인한 클라이언트로 그대로 돕니다. 연결 · 연결 끊기 · 클라이언트를 바꿀 때 [앱 비밀번호](#/about/settings/agent-accounts)를 넣습니다.
 - 공용 클라이언트가 없는 앱(저장소에서 돌리는 앱 등)은 처음 한 번 클라이언트를 만듭니다. 단계마다 Google Cloud의 그 쪽으로 가는 링크가 있고, 받은 JSON 파일을 고르면 끝납니다.
 - 연결할 때 구글 계정의 이름 · 이메일 · 사진으로 사용자의 이름과 네트워킹 「내 페이지」의 빈 칸을 채웁니다. 적어 둔 값은 그대로이고, 채운 것은 구글 줄에 한 줄로 보입니다.
-- 화면 설정과 프로젝트 목록을 구글 드라이브의 앱 전용 공간에 보관합니다. 연구 파일 내용은 구글에 보내지 않습니다.
+- 화면 설정과 프로젝트 목록을 구글 드라이브의 앱 전용 공간에 보관합니다. 이 보관은 설정 › 백업의 「구글 드라이브」 절에서 봅니다(명세 161). 로그인은 계정 › 로그인에서 합니다. 연구 파일 내용은 구글에 보내지 않습니다.
 - 계정 연결은 캘린더를 읽지 않습니다. 구글이 「민감하지 않은」 범위로 보는 권한만 묻습니다. 캘린더 일정은 [구글 캘린더 일정](#/about/home/google-calendar)에서 비공개 주소로 봅니다.
 - 구글의 열쇠는 이 컴퓨터에만 둡니다.
 ### 목적
@@ -54,7 +54,7 @@ code: [apps/web/src/GoogleSettings.tsx, apps/server/src/google.ts, apps/server/s
 - A client the user made in their own Google Cloud is added, changed and removed under "Advanced settings · Your own client". When the user has their own client it comes first, and the current connection keeps running on the client it signed in with. Connecting, disconnecting and changing the client ask for the [app password](#/about/settings/agent-accounts).
 - An app without a shared client (an app run from the repository, for example) makes a client once. Each step has a link to that page in Google Cloud, and choosing the downloaded JSON file finishes it.
 - On connecting, the user's Google name, email and picture fill the empty fields of their name and "My page" in Networking. Values the user already wrote stay, and what was filled shows as one line in the Google row.
-- The user's screen settings and project list are kept in the app's own space in Google Drive. Research file contents are never sent to Google.
+- The user's screen settings and project list are kept in the app's own space in Google Drive. This is seen in the Google Drive section of Settings › Backup (spec 161); signing in is in Account › Sign-ins. Research file contents are never sent to Google.
 - The account connection does not read the calendar. It asks only for scopes Google treats as "not sensitive". Calendar events are seen through a secret address in [Google Calendar events](#/about/home/google-calendar).
 - The Google key stays on this computer.
 ### Purpose

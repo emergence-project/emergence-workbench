@@ -73,15 +73,11 @@
 .sync-warn { margin-top: var(--sp-1); font-size: var(--fs-xs); color: var(--s-caution); }
 
 /* 계정 › 시작 준비 (10/21): 점 · 이름과 설명 · 행동. 점은 상태 색(청록 됨 · 주황 할 차례 · 회색 고리 선택) */
-.setup { display: flex; flex-direction: column; }
-/* 계정 › 연결 › 에이전트 계정 줄의 점 (12/1): 레일 계정 단추와 같은 뜻 — 빨강 로그인 풀림, 주황(.turn) 콘솔 한도 80% */
+/* 계정 › 로그인 › 에이전트 계정 줄의 점 (12/1): 레일 계정 단추와 같은 뜻 — 빨강 로그인 풀림, 주황(.turn) 콘솔 한도 80% */
 .acct-alert { margin-left: var(--sp-2); white-space: nowrap; }
 .acct-dot { display: inline-block; width: 8px; height: 8px; margin-right: var(--sp-1); border-radius: 50%; background: var(--danger); vertical-align: middle; }
 .acct-dot.spend { background: var(--text-3); } /* 콘솔 한도 80%: 무채색 (12/2) */
-.setup-ready { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg-sunken); }
 .setup-left { color: var(--s-blocked); }
-/* 다 됐으면 청록 점 + 무채색 글자 (11/29 사용자 결정 「색 경계」: 상태 색은 점에만) */
-.setup-all { display: inline-flex; align-items: center; gap: 2px; color: var(--text); }
 .setup-row { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: var(--sp-3); align-items: start; padding: var(--sp-3) var(--sp-4); }
 .setup-row + .setup-row { border-top: 1px solid var(--line); }
 /* 줄 대신 한 줄 알림 (읽는 중 · 읽지 못함) */
@@ -89,12 +85,11 @@
 .setup-row > .g { margin: 7px 0 0; }
 .setup-sub { margin-left: var(--sp-2); font-weight: var(--fw-normal); font-size: var(--fs-xs); color: var(--text-3); }
 .setup-desc { color: var(--text-2); font-size: var(--fs-sm); margin: 0; }
-.setup-ai-picks { display: block; margin-top: var(--sp-1); }
 .setup-desc code, .setup-cmd { overflow-wrap: anywhere; }
 .setup-act { display: flex; gap: var(--sp-2); align-items: center; }
 /* 홈의 시작 준비 카드: 꼭 할 것이 남았을 때만, 프로젝트 위 */
 .setup-home { max-width: 360px; margin-bottom: var(--sp-3); }
-/* 다른 컴퓨터의 프로젝트 (10/21): 시작 준비의 절. 줄은 시작 준비 줄과 같은 모양 */
+/* 다른 컴퓨터의 프로젝트 (10/21): 설정 › 여러 기기로 쓰기의 절. 줄은 시작 준비 줄과 같은 모양 */
 .elsewhere-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-top: var(--sp-4); }
 .elsewhere-head .set-h3 { margin: 0; }
 .elsewhere-note { margin: var(--sp-1) 0 var(--sp-2); }
