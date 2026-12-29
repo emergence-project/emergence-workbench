@@ -5,9 +5,10 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { mentionsOf, ROOM_DEFAULT, RoomChats, routeOf } from './agentRoom.js'
-import type { OnModel } from './agentRun.js'
+import type { OneShot, OnModel } from './agentRun.js'
 import { DebateChats } from './agentDebate.js'
-import { tallyOf, verdictOf } from '@rw/core'
+import { calledAgent, tallyOf, verdictOf, withoutCalls } from '@rw/core'
+import { ChatUploads } from './chatUploads.js'
 
 const room = { host: 'claude-code' as const, members: ROOM_DEFAULT.members }
 
@@ -19,6 +20,20 @@ describe('받는 이', () => {
     expect(mentionsOf('@All, 어때?')).toEqual(['all'])
     expect(mentionsOf('a@codex.io 로 보내')).toEqual([])
     expect(mentionsOf('@claude @gemini?')).toEqual(['claude-code', 'gemini'])
+  })
+  it('조사 · 부름말 · 괄호 · 쉼표가 붙어도 부른 것이고, 부른 이름만 물음에서 뺀다 (12/29)', () => {
+    for (const x of ['@Codex가 봐 줘', '@Codex야 봐 줘', '(@Codex) 봐 줘', '「@Codex」', '@Codex에게만 묻자', '확인은 @codex.']) expect(mentionsOf(x), x).toEqual(['codex'])
+    expect(mentionsOf('@Codex,@Gemini 맞아?')).toEqual(['codex', 'gemini'])
+    for (const x of ['@모두에게 물어보자', '@모두가 답해 줘', '@모두의 의견은?']) expect(mentionsOf(x), x).toEqual(['all'])
+    expect(mentionsOf('@antigravity랑 @Codex랑', ['x-Antigravity'])).toEqual(['x-Antigravity', 'codex'])
+    for (const x of ['a@codex.io 로 보내', '글@codex', '@codex.json을 열어', '@codex_box', '@codex-acp 버전', 'npm i @openai/codex', '@모두들', '@codexbox가', '@allow를 붙인다']) expect(mentionsOf(x), x).toEqual([])
+    // 기록에서 부르기는 전처럼 좁게 읽는다
+    expect(calledAgent('@Codex가 한 말')).toBeNull()
+    expect(withoutCalls('@property와 @dataclass 중 맞는 것은? @Codex @Gemini')).toBe('@property와 @dataclass 중 맞는 것은?')
+    expect(withoutCalls('@Codex,@Gemini 맞아?')).toBe('맞아?')
+    expect(withoutCalls('(@Codex, @Gemini) 이 식이 맞나?')).toBe('이 식이 맞나?')
+    expect(withoutCalls('@Codex랑 @Gemini로 첫 줄\n둘째 줄 @모두에게')).toBe('첫 줄\n둘째 줄')
+    expect(withoutCalls('@Gemni 맞나?')).toBe('@Gemni 맞나?')
   })
   it('그냥 → 방장, @Codex → Codex만, @모두 → 모두 · 방장 마지막, 방에 없는 이름 → 방장', () => {
     expect(routeOf('고쳐 줘', room)).toEqual({ others: [], host: true, all: false })
@@ -372,6 +387,67 @@ describe('중앙 방', () => {
       await s.chats.hostAsk('codex', '?')
       expect(s.cards()).toEqual([])
       expect(s.said()).toMatch(/제안을 카드로 열지 못했습니다[\s\S]*겹치는 위치/)
+    })
+  })
+
+  describe('첨부 · 멈추기 · 빈 답 (12/29)', () => {
+    const start = async (extra: Partial<ConstructorParameters<typeof RoomChats>[0]> = {}, review = vi.fn(async (o: OneShot) => { asked.push(o.prompt); return 'Codex 답' })) => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-room-'))
+      dirs.push(dir)
+      class Quick extends DebateChats { protected override answerMs = 300 }
+      const chats = new Quick({ dir: path.join(dir, 'chats'), runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {}, review, ...extra })
+      const c = chats.talk('시작')
+      await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
+      const member = () => chats.get(c.id).items.filter((x) => x.kind === 'member').at(-1)
+      return { chats, dir, id: c.id, member }
+    }
+    /** 멈추라는 신호를 받을 때까지 답하지 않는다 */
+    const hang = () => { const got: AbortSignal[] = []; return { got, ask: vi.fn((o: OneShot) => new Promise<string>((_, no) => { got.push(o.signal!); o.signal!.addEventListener('abort', () => no(new Error('killed'))) })) } }
+
+    it('부른 사람도 올린 파일의 글과 고른 글을 받는다. 글이 아닌 파일과 그림은 못 본다고 알린다', async () => {
+      const store = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-room-up-'))
+      dirs.push(store)
+      const uploads = new ChatUploads(path.join(store, 'up'), { make: () => undefined, at: (x) => path.join(store, x) })
+      const { chats, id, member } = await start({ uploads })
+      const csv = uploads.add('값.csv', Buffer.from('T,R\n5,0.42\n')), bin = uploads.add('자료.xlsx', Buffer.from([0x50, 0x4b, 3, 4, 0, 0, 0]))
+      chats.send(id, { text: '@Codex 이 값이 맞아?', attach: [
+        { kind: 'upload', ref: csv.ref, label: '값.csv' }, { kind: 'upload', ref: bin.ref, label: '자료.xlsx' },
+        { kind: 'selection', ref: 'notes/a.md', label: '고른 글', text: 'R은 0.42이다' },
+      ], images: [{ type: 'image/png', data: 'AA==' }] as never })
+      await vi.waitFor(() => expect(member()).toMatchObject({ text: 'Codex 답' }))
+      const p = asked.at(-1)!
+      expect(p).toContain('--- contents of 값.csv ---\nT,R\n5,0.42')
+      expect(p).toContain('> R은 0.42이다')
+      expect(p).toContain('"자료.xlsx" could not be included')
+      expect(p).toContain('1 image(s) that you cannot see')
+      expect(p).not.toContain('upload:')
+    })
+
+    it('답하는 중인 사람을 멈추면 그 실행이 끝나고, 방장은 못 했다고 듣는다. 중앙 새로 시작도 다시 된다', async () => {
+      const h = hang(), { chats, id, member } = await start({}, h.ask as never)
+      chats.send(id, { text: '@모두 어때?' })
+      await vi.waitFor(() => expect(h.got).toHaveLength(1))
+      expect(chats.roomState().asking).toEqual(['codex'])
+      chats.stopAsk('codex')
+      await vi.waitFor(() => expect(member()).toMatchObject({ error: '멈췄습니다' }))
+      expect(h.got[0]!.aborted).toBe(true)
+      expect(chats.roomState().asking).toEqual([])
+      await vi.waitFor(() => expect(turns).toHaveLength(2))
+      expect(turns[1]).toContain('Codex could not answer (error)')
+    })
+
+    it('답이 오지 않으면 한도에서 멈추고 까닭을 적는다', async () => {
+      const h = hang(), { chats, id, member } = await start({}, h.ask as never)
+      chats.send(id, { text: '@Codex 어때?' })
+      await vi.waitFor(() => expect(member()?.error).toMatch(/Codex의 답이 .*안에 오지 않아/))
+      expect(h.got[0]!.aborted).toBe(true)
+    })
+
+    it('빈 답은 답이 아니라 오류다', async () => {
+      const { chats, id, member } = await start({}, vi.fn(async () => '  ') as never)
+      chats.send(id, { text: '@Codex 어때?' })
+      await vi.waitFor(() => expect(member()).toMatchObject({ error: '답이 비었습니다' }))
+      expect(member()).not.toHaveProperty('text')
     })
   })
 

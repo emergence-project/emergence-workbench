@@ -186,7 +186,8 @@ export const answerPerm = (it: Pick<MemberAnswer, 'fold'>): RoomPerm => it.fold 
 
 /** 방 사람의 답 (사용자가 @로 불렀거나 방장이 물었을 때). 읽기만 사람은 접힌 요약 */
 export function MemberItem({ it }: { it: MemberAnswer }) {
-  const body = it.text ? <MemoText text={it.text} /> : it.error ? <MemberError agent={it.by} error={it.error} /> : <span className="muted">{t('답하는 중…', 'Answering…')}</span>
+  const change = useRoomChange()
+  const body = it.text ? <MemoText text={it.text} /> : it.error ? <MemberError agent={it.by} error={it.error} /> : <span className="muted">{t('답하는 중…', 'Answering…')} <TextButton sm data-ui="참가자 멈추기" data-tip={t('이 참가자의 답만 멈춥니다', 'Stops only this member')} onClick={() => void change(() => agentChatsApi.roomStop(it.by))}>{t('멈추기', 'Stop')}</TextButton></span>
   return (
     <li className="room-member" data-ui="방 사람 답" title={new Date(it.at).toLocaleString()}>
       <div className="room-member-h"><Who agent={it.by} perm={answerPerm(it)} />{(it.text || it.used) && <AnswerModel it={it} />}{it.from === 'host' && <span className="muted room-asked" data-ui="방장의 물음" title={it.q?.trim()}>{t('방장이 물음', 'Asked by the host')}{it.q ? ` · ${it.q.split('\n')[0]}` : ''}</span>}

@@ -180,7 +180,10 @@ export const SIDE_MODEL = 'haiku'
 /** 곁 질문 · 토론 정리: model · effort가 오면(토론 자리) 그 모델로(default면 Claude Code의 기본 모델), 아니면 작은 모델로 */
 async function sideAnswer(o: OneShot): Promise<string> {
   const { query } = await import('@anthropic-ai/claude-agent-sdk')
-  const q = query({ prompt: o.prompt, options: { cwd: o.cwd, settingSources: [], strictMcpConfig: true, tools: [], maxTurns: 1, ...(o.model !== 'default' && { model: o.model ?? SIDE_MODEL }), ...(o.effort && { effort: o.effort }), persistSession: false, env: { ...claudeEnv(), ...gitBoxEnv(o.cwd, claudeEnv()), CLAUDE_CODE_DISABLE_ATTACHMENTS: '1' }, // 글 속의 @경로를 읽어 넣지 않는다 (agentSandbox.ts readRules)
+  const ac = new AbortController(), stop = () => ac.abort()
+  if (o.signal?.aborted) stop()
+  o.signal?.addEventListener('abort', stop, { once: true })
+  const q = query({ prompt: o.prompt, options: { cwd: o.cwd, abortController: ac, settingSources: [], strictMcpConfig: true, tools: [], maxTurns: 1, ...(o.model !== 'default' && { model: o.model ?? SIDE_MODEL }), ...(o.effort && { effort: o.effort }), persistSession: false, env: { ...claudeEnv(), ...gitBoxEnv(o.cwd, claudeEnv()), CLAUDE_CODE_DISABLE_ATTACHMENTS: '1' }, // 글 속의 @경로를 읽어 넣지 않는다 (agentSandbox.ts readRules)
     ...executable() } })
   let answer = ''
   try {
@@ -194,7 +197,7 @@ async function sideAnswer(o: OneShot): Promise<string> {
   } catch (e) {
     const expired = loginNotice(e instanceof Error ? e.message : String(e), claudeEnv().CLAUDE_CONFIG_DIR)
     throw expired ? new Error(expired) : e
-  } finally { q.close() }
+  } finally { o.signal?.removeEventListener('abort', stop); q.close() }
   return answer
 }
 
