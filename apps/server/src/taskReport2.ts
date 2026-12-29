@@ -11,7 +11,7 @@ import type { Task, UserZone } from '@rw/core/contract/tasks'
 import { localDate, writeAtomic } from './fsutil.js'
 import { t as tl } from './i18n.js'
 import { userZoneChanges } from './taskChangeCheck.js'
-import { holdSection, type Held, type OwnGuard } from './taskOwn.js'
+import type { Held, HoldSection, OwnGuard } from './taskOwn.js'
 import { newFormat2, readSections, scanSections, writesFormat2 } from './taskFormat2.js'
 import { parseTask, readTask, saveTask, scanTasks, stamp, taskIdFor, taskPath, TASKS_DIR } from './tasks.js'
 import { hashWithoutOpinions, hasReadOpinions, needOpinionsRead } from './taskUnsent.js'
@@ -126,7 +126,7 @@ const addTried = (claim: Rec, tried: z.output<typeof C.ReportTried>[] | undefine
  * 보고를 글에 입힌다 (순수 함수: 파일을 쓰지 않는다). 돌려주는 글은 다시 읽어 형식 2 검사를 통과한 것이다.
  * 거절(예외)이면 아무것도 바뀌지 않는다.
  */
-export function applyReport(t: Task, content: string, body: Report, now: Date, mine?: ReadonlySet<string>): { content: string; claimIds: string[]; held: Held[] } {
+export function applyReport(t: Task, content: string, body: Report, now: Date, hold?: HoldSection): { content: string; claimIds: string[]; held: Held[] } {
   const v2 = t.v2
   if (!v2) throw oldFormatError(t.id)
   const at = stamp(now)
@@ -156,8 +156,8 @@ export function applyReport(t: Task, content: string, body: Report, now: Date, m
   // 사용자가 쓴 문단을 바꾸는 곳은 쓰지 않고 제안으로 (명세 156 C13)
   const held: Held[] = []
   const guard = (n: number, md: string) => {
-    if (!mine?.size) return md
-    const s = scan.spans[n - 1]!, r = holdSection(text.slice(s.start, s.textStart), sectionText(n), md, mine)
+    if (!hold) return md
+    const s = scan.spans[n - 1]!, r = hold(text.slice(s.start, s.textStart), sectionText(n), md)
     held.unshift(...r.held)
     return r.text
   }
@@ -318,7 +318,7 @@ export function reportTask2(wb: Workbench, body: Report, by: string | undefined,
     needOpinionsRead(t, body.baseHash, [...(body.claims?.update ?? []).map((u) => u.id), ...(body.claims?.add ?? []).flatMap((a) => a.replaces ?? [])])
     if (own?.guard && own.guard.hash !== t.hash) throw new ConflictError(tl('그새 파일이 바뀌었습니다. 다시 읽은 뒤 고치세요', 'The file changed in the meantime. Read it again, then edit'), t.hash)
     let claimIds: string[] = [], held: Held[] = []
-    const saved = saveTask(wb, t, (content) => { const r = applyReport(t, content, body, now, own?.guard?.mine); claimIds = r.claimIds; held = r.held; return r.content })
+    const saved = saveTask(wb, t, (content) => { const r = applyReport(t, content, body, now, own?.guard?.hold); claimIds = r.claimIds; held = r.held; return r.content })
     own?.done(t.body, saved, held)
     return reply(t.id, claimIds, userChanged, hasReadOpinions(t, body.baseHash), held.length)
   }

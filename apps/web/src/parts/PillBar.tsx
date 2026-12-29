@@ -30,7 +30,7 @@ export function PillBar({ comment, zoom, more, moreTip, flat, className, ui = '�
   comment?: PillComment; zoom?: PillZoom; more?: MoreItem[]; moreTip?: string; /** 머리줄 한 줄 안에 들 때(PDF): 테두리 없이 머리줄의 아이콘 버튼과 같은 모양 */ flat?: boolean; className?: string; ui?: string
   /** 셋째 자리: 그곳에만 있는 것 (작업물의 보기/편집, 문헌의 하이라이트 · 코멘트) */
   children?: ReactNode
-  /** 셋째 자리에 이어지는 고치는 도구: .pill-group들. 좁으면 이 자리만 옆으로 구른다 */
+  /** 셋째 자리의 앞에 놓이는 고치는 도구: .pill-group들. 나타나고 사라져도 「보기 · 수정 · 저장」은 제자리에 있다. 좁으면 이 자리만 옆으로 구른다 */
   tools?: ReactNode
 }) {
   return (
@@ -46,8 +46,8 @@ export function PillBar({ comment, zoom, more, moreTip, flat, className, ui = '�
         <button type="button" className="pill-btn pill-pct" data-ui="폭에 맞춤" data-tip={zoom.fitTip ?? t('폭에 맞춤', 'Fit width')} onClick={zoom.onFit}>{zoom.label}</button>
         <button type="button" className="pill-btn icon" data-ui="확대" data-tip={t('확대', 'Zoom in')} aria-label={t('확대', 'Zoom in')} disabled={!zoom.canIn} onClick={() => zoom.onStep(1)}>{Icon.plus}</button>
       </div>}
-      {children && <div className="pill-group">{children}</div>}
       {tools && <div className="pill-group pill-tools">{tools}</div>}
+      {children && <div className="pill-group">{children}</div>}
       {!!more?.length && <div className="pill-group"><MoreMenu small items={more} ui="막대 메뉴" tip={moreTip} /></div>}
     </div>
   )

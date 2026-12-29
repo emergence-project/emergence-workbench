@@ -1,20 +1,41 @@
 // 앱에 든 지침을 내 글로 바꾸고 되돌리는 길 (명세 157, ../myGuides.ts). 공통 규칙과 같은 저장 길을 쓴다.
 // 저장과 되돌리기는 화면의 사용자만 한다: 에이전트 도구의 요청은 거절한다. 이미 열린 대화의 지침은 그대로다
 import type { FastifyInstance } from 'fastify'
-import { MY_GUIDE_FILES, MY_GUIDE_IDS, type MyGuideId } from '@rw/core'
+import { missingSafety, MY_GUIDE_FILES, MY_GUIDE_IDS, type MyGuideId } from '@rw/core'
 import * as C from '@rw/core/contract/settings'
 import { appGuideText } from '../agentGuide.js'
+import type { GuideNow } from '../agentGuideCard.js'
 import { homeShort } from '../agentPaths.js'
 import { parseBody, replies } from '../contract.js'
 import { hashOf, localDate } from '../fsutil.js'
 import { t } from '../i18n.js'
 import { composeMyGuide, guideHash, myGuidePath, pickGuide, readMyGuide } from '../myGuides.js'
-import { WorkbenchError } from '../workbench.js'
+import { ConflictError, WorkbenchError } from '../workbench.js'
 import { fromScreen } from './claudeAccounts.js'
 import { readRuleFile, ruleFileAt, ruleFileUnpublished, saveRuleFile } from './commonRules.js'
 import type { RouteContext } from './context.js'
 
-export function registerMyGuides(app: FastifyInstance, { registry, opts }: Pick<RouteContext, 'registry' | 'opts'>): void {
+type Ctx = Pick<RouteContext, 'registry' | 'opts'>
+const words = () => ({ message: 'Update my app guides', saved: t('내 글을 저장했습니다', 'Saved your text'), pushed: t('내 글을 저장하고 GitHub에 올렸습니다', 'Saved your text and pushed it to GitHub') })
+
+/** 제안 카드가 읽고 쓰는 길 (PR 3). 카드의 hash는 내 글의 파일과 앱의 글을 함께 본다: 어느 쪽이 바뀌어도 넣지 않는다. 저장은 아래 화면의 저장과 같다 */
+export function myGuideStore({ registry, opts }: Ctx): { now(id: MyGuideId): GuideNow; save(id: MyGuideId, body: string, hash: string): Promise<C.MyGuideSaved['published']>; safety(id: MyGuideId, body: string): string[] } {
+  const read = (id: MyGuideId) => {
+    const w = ruleFileAt(myGuidePath(registry.configDir, id), opts.personalDir), file = hashOf(readRuleFile(w)), app = appGuideText(id), mine = readMyGuide(registry.configDir, id)
+    return { w, file, app, over: mine?.use === 'app' && !!mine.body, hash: hashOf(`${file}\n${guideHash(app)}`) }
+  }
+  return {
+    now: (id) => { const r = read(id); return { body: pickGuide(registry.configDir, id, r.app).text, hash: r.hash, locked: false, ...(r.over && { over: true }) } },
+    save: async (id, body, hash) => {
+      const r = read(id)
+      if (r.hash !== hash) throw new ConflictError(t('그새 지침이 바뀌었습니다', 'The guide changed in the meantime'), r.hash)
+      return saveRuleFile(r.w, r.file, (before) => composeMyGuide(before, { use: 'mine', body, app: guideHash(r.app), updated: localDate() }), words())
+    },
+    safety: (id, body) => missingSafety(id, appGuideText(id), body),
+  }
+}
+
+export function registerMyGuides(app: FastifyInstance, { registry, opts }: Ctx): void {
   const at = (id: MyGuideId) => ruleFileAt(myGuidePath(registry.configDir, id), opts.personalDir)
   const view = async (id: MyGuideId): Promise<C.MyGuideView> => {
     const w = at(id), text = appGuideText(id), mine = readMyGuide(registry.configDir, id), state = pickGuide(registry.configDir, id, text).state
@@ -30,7 +51,6 @@ export function registerMyGuides(app: FastifyInstance, { registry, opts }: Pick<
     if (!id) throw new WorkbenchError(404, t(`바꿀 수 있는 지침이 아닙니다: ${req.params.id}`, `Not a guide you can change: ${req.params.id}`))
     return id
   }
-  const words = () => ({ message: 'Update my app guides', saved: t('내 글을 저장했습니다', 'Saved your text'), pushed: t('내 글을 저장하고 GitHub에 올렸습니다', 'Saved your text and pushed it to GitHub') })
   const url = '/api/settings/my-guides'
 
   app.get(url, replies(C.MyGuides), async (): Promise<C.MyGuides> => ({ guides: await Promise.all(MY_GUIDE_IDS.map(view)) }))

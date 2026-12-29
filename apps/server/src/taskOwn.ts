@@ -12,8 +12,9 @@ import { taskPath, TASKS_DIR } from './tasks.js'
 import type { Workbench } from './workbench.js'
 
 export interface Held { before: string; after: string; section?: string }
-/** 보고를 쓰는 동기 부분에 넘기는 것. hash = mine을 본 때의 파일: 그사이 바뀌었으면 다시 본다. mine이 없으면 가리지 않고 쓴다 (예제 모드) */
-export interface OwnGuard { hash: string; mine?: ReadonlySet<string> }
+/** 보고를 쓰는 동기 부분에 넘기는 것. hash = 주인을 본 때의 파일: 그사이 바뀌었으면 다시 본다. hold가 없으면 가리지 않고 쓴다 (예제 모드). 함수로 넘겨 taskReport2.ts가 이 파일을 부르지 않게 한다 (순환) */
+export interface OwnGuard { hash: string; hold?: HoldSection }
+export type HoldSection = (head: string, now: string, next: string) => { text: string; held: Held[] }
 
 /** 절 머리와 붙어 있는 첫 문단에서 머리 줄을 뗀다 */
 const noHead = (b: string) => b.replace(/^## [1-5]\.[^\n]*(?:\n|$)/, '').trim()
@@ -25,13 +26,14 @@ export async function guardOf(store: AgentEditStore, wb: Workbench, rid: string,
   if (owned === null && sandbox) return { hash: task.hash }
   const agent = new Set(store.read(true).tasks?.[targetKey(taskTarget(rid, wb, task.id))] ?? [])
   // 주인을 모르면(git 밖) 노트처럼 모두 사용자의 글로 본다
-  return { hash: task.hash, mine: new Set((owned ? [...owned].map((b) => noHead(b.replace(/\r\n/g, '\n'))) : blocksOf(task.body)).filter((b) => b && !agent.has(b))) }
+  const mine = new Set((owned ? [...owned].map((b) => noHead(b.replace(/\r\n/g, '\n'))) : blocksOf(task.body)).filter((b) => b && !agent.has(b)))
+  return { hash: task.hash, hold: (head, now, next) => holdSection(head, now, next, mine) }
 }
 
 /** 한 절의 새 글(next)에서 사용자의 문단을 바꾸는 곳을 뺀다. head = 그 절의 머리 줄 (제안의 자리 이름이 된다) */
-export function holdSection(head: string, now: string, next: string, mine: ReadonlySet<string>): { text: string; held: Held[] } {
+function holdSection(head: string, now: string, next: string, mine: ReadonlySet<string>): { text: string; held: Held[] } {
   const top = `${head.trim()}\n\n`, lf = (s: string) => s.replace(/\r\n/g, '\n').trim()
-  if (!lf(now)) return { text: next, held: [] }
+  if (!mine.size || !lf(now)) return { text: next, held: [] }
   const { applied, held } = holdHumanEdits(`${top}${lf(now)}\n`, `${top}${lf(next)}\n`, new Set(mine))
   return held.length ? { text: applied.slice(top.length).trim(), held } : { text: next, held }
 }
