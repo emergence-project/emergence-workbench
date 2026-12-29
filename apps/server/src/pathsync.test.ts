@@ -280,6 +280,39 @@ describe('정한 경로만 GitHub에 올리기', () => {
     expect(fs.readFileSync(path.join(mac, a), 'utf8')).toBe(now)
   })
 
+  it('UTF-8이 아닌 파일은 바이트 그대로 합쳐 올리고, 글로만 합칠 수 있으면 고치지 않고 멈춘다', async () => {
+    const { remote, mac, cloud } = setup('euc-kr')
+    const a = 'workbench/comments/old.txt', log = 'workbench/log/2026-01-02.md', paths = [...PATHS, 'workbench/log']
+    const ga = Buffer.from([0xb0, 0xa1, 0x0a]) // EUC-KR 「가」와 줄 끝
+    const file = (...parts: (string | Buffer)[]) => Buffer.concat(parts.map((p) => Buffer.from(p)))
+    const put = (dir: string, f: string, b: Buffer) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), b) }
+    const there = (f: string, b: Buffer) => { g(cloud, 'pull', '-q'); put(cloud, f, b); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q') }
+    const onGitHub = (f: string) => execFileSync('git', ['-C', remote, 'cat-file', 'blob', `main:${f}`])
+    const send = (mergeText?: () => () => string) => publishPaths(mac, paths, { ...opts, adopt: true, merge: true, mergeText })
+    put(mac, a, file('1\n', ga, '2\n', ga, '3\n')); put(mac, log, file('# log\n', ga))
+    g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'old'); g(mac, 'push', '-q')
+
+    there(a, file('1\n', ga, '2\n', ga, '3 cloud\n'))
+    put(mac, a, file('1 mac\n', ga, '2\n', ga, '3\n'))
+    expect(await send()).toMatchObject({ pushed: true, merged: [a] })
+    const both = file('1 mac\n', ga, '2\n', ga, '3 cloud\n')
+    expect(onGitHub(a).equals(both)).toBe(true)
+    expect(fs.readFileSync(path.join(mac, a)).equals(both)).toBe(true)
+
+    // 따로 준 합치기와 일지의 항목 단위 합치기는 글로만 합친다
+    const theirs = file('1 mac\n', ga, '2\n', ga, '3 cloud 2\n'), mine = file('1 mac 2\n', ga, '2\n', ga, '3 cloud\n')
+    there(a, theirs); put(mac, a, mine)
+    await expect(send(() => () => 'x')).rejects.toThrow('GitHub에서도 같은 파일이 바뀌어')
+    expect(onGitHub(a).equals(theirs)).toBe(true)
+    expect(fs.readFileSync(path.join(mac, a)).equals(mine)).toBe(true)
+    await send()
+    const logTheirs = file('# log\n', ga, '\n## 10:00 cloud\n\nc\n'), logMine = file('# log\n', ga, '\n## 11:00 mac\n\nm\n')
+    there(log, logTheirs); put(mac, log, logMine)
+    await expect(send()).rejects.toThrow('GitHub에서도 같은 파일이 바뀌어')
+    expect(onGitHub(log).equals(logTheirs)).toBe(true)
+    expect(fs.readFileSync(path.join(mac, log)).equals(logMine)).toBe(true)
+  })
+
   it('다른 곳에서 옮긴 파일의 새 이름이 이 컴퓨터의 무시하는 파일과 같으면, 브랜치를 옮기지 않고 그 파일을 덮지 않는다', async () => {
     const { remote, mac, cloud } = setup('moved-ignored')
     g(cloud, 'mv', 'manuscript.tex', 'local.tex'); g(cloud, 'commit', '-qm', 'move'); g(cloud, 'push', '-q')
