@@ -39,6 +39,7 @@ import { projectDefs } from './projectLayout'
 import { JudgeWidget, keyOf, NowPanel, NowRow, OutputsWidget, RecordsWidget, ReviewsWidget, type NowGroupSpec } from './OverviewWidgets'
 import { editNotes, editNoteSub } from './turnCounts'
 import { usePluginHomeWidgets } from './plugins'
+import { takeEdit } from './projectMain'
 import { Tag, TagButton } from './parts/Tag'
 import { Button, IconButton, TextButton } from './parts/Button'
 
@@ -90,6 +91,8 @@ export function OverviewPage({ rid, rapi, summary, notes, project: projectName, 
   const project = useProjectInfo(rid).data ?? null
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
+  // 「직접 만들기」로 막 만든 프로젝트 (명세 171)
+  useEffect(() => { if (takeEdit(rid)) setEditing(true) }, [rid])
   const pluginWidgets = usePluginHomeWidgets()
 
   useEffect(() => {

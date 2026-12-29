@@ -164,7 +164,6 @@ export class Registry extends RegistrySettings {
     if (alreadyRegistered) errors.push(tl(`이미 등록된 연구입니다 (${alreadyRegistered}).`, `This project is already registered (${alreadyRegistered}).`))
     if (isDirectory && !isGitRepo) warnings.push(tl('git 저장소가 아닙니다. 변경 이력이 남지 않습니다.', 'Not a git repository. No change history will be kept.'))
     if (!isLatexSafePath(real)) warnings.push(tl('경로에 공백이나 특수문자가 있어 지금은 컴파일할 수 없습니다.', 'The path has spaces or special characters, so compiling is not possible for now.'))
-    if (isDirectory && !hasWorkbench) warnings.push(tl('workbench/ 폴더가 없습니다. 만들지 확인한 뒤에만 새로 만듭니다.', 'There is no workbench/ folder. It is created only after you confirm.'))
     const repoPreambles = isDirectory ? findRepoPreambles(real) : []
     const repoPreambleDetails = Object.fromEntries(repoPreambles.map((f) => [f, describeTex(fs.readFileSync(path.join(real, f), 'utf8'))]))
     return { path: real, exists, isDirectory, isGitRepo, hasWorkbench, repoPreambles, repoPreambleDetails, alreadyRegistered, suggestedTitle: path.basename(real), warnings, errors }

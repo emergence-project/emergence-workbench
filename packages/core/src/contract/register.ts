@@ -54,6 +54,10 @@ export const Inspection = z.object({
   /** 이미 등록되어 있으면 그 프로젝트 id */
   alreadyRegistered: z.string().nullable(),
   suggestedTitle: z.string(),
+  /** workbench/가 이미 있으면 거기 적힌 제목 */
+  title: z.string().optional(),
+  /** 앱이 도는 컴퓨터의 홈: 화면이 이 홈만 ~로 줄인다 */
+  home: z.string().optional(),
   /** 등록은 되지만 알아 둘 점 */
   warnings: z.array(z.string()),
   /** 등록할 수 없는 이유 */
@@ -76,10 +80,10 @@ export const RegisterBody = z.object({
   repoPreambles: z.array(z.string()).optional(),
 }).strict()
 
-/** POST /researches/new: 저장소 없이 새로 시작. parent 아래에 제목 이름의 폴더를 만들고 git 저장소로 시작한 뒤 등록한다 */
+/** POST /researches/new: 저장소 없이 새로 시작. parent(없으면 앱이 저장소를 두는 폴더) 아래에 제목 이름의 폴더를 만들고 git 저장소로 시작한 뒤 등록한다 */
 export const NewProjectBody = z.object({
   title: z.string().min(1),
-  parent: z.string(),
+  parent: z.string().optional(),
   question: z.string().optional(),
   kind: z.unknown().optional(),
   fields: z.unknown().optional(),

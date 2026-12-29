@@ -4,6 +4,8 @@ import { CloneBody, Cloned, GitHubRepoList, GitHubRepoParsed, GitHubUrlBody, Ins
 import * as C from '@rw/core/contract/research'
 import { parseBody, replies } from '../contract.js'
 import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { cloneInto, createProjectFolder, defaultCloneDir, parseGitHubRepo } from '../clone.js'
 import { listGitHubRepos, realIO, type RepoIO } from '../githubRepos.js'
 import { AgentEditStore } from '../agentEdits.js'
@@ -11,10 +13,13 @@ import { listStatements } from '../statements.js'
 import { openTodos } from '../todos.js'
 import { generateOverview, overviewRow, userTurnOf } from '../agentOverview.js'
 import { outsideApp } from '../adminApp.js'
-import { WorkbenchError } from '../workbench.js'
+import { Workbench, WorkbenchError } from '../workbench.js'
 import { chooseFolder } from '../materials.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
+
+/** 이미 있는 workbench/에 적힌 프로젝트 제목 (못 읽으면 없음) */
+const titleIn = (repo: string): { title?: string } => { try { return { title: new Workbench(path.join(repo, 'workbench')).readResearch().title } } catch { return {} } }
 
 export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: RepoIO = ctx.opts.repoIO ?? realIO): void {
   const { registry, opts, wbOf, ensureWatch, watchers } = ctx
@@ -95,7 +100,10 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
     return { path: await chooseFolder(t('연구 저장소 폴더를 고르세요', 'Choose a project repository folder'), b.start) }
   })
 
-  app.post('/api/researches/inspect', replies(Inspection), async (req): Promise<Inspection> => registry.inspect(parseBody(InspectBody, req.body).path))
+  app.post('/api/researches/inspect', replies(Inspection), async (req): Promise<Inspection> => {
+    const ins = registry.inspect(parseBody(InspectBody, req.body).path)
+    return { ...ins, home: os.homedir(), ...(ins.hasWorkbench && titleIn(ins.path)) }
+  })
 
   app.post('/api/researches', replies(C.ResearchListItem), async (req): Promise<C.ResearchListItem> => {
     const b = parseBody(RegisterBody, req.body)
@@ -107,7 +115,7 @@ export function registerResearches(app: FastifyInstance, ctx: RouteContext, io: 
   /** 저장소 없이 새로 시작 (10/30 "누구나 쓰는 공개 앱"): 폴더를 만들고 git 저장소로 시작한 뒤 workbench/를 만들어 등록한다 */
   app.post('/api/researches/new', replies(C.ResearchListItem), async (req): Promise<C.ResearchListItem> => {
     const b = parseBody(NewProjectBody, req.body)
-    const made = await createProjectFolder(b.parent, b.title)
+    const made = await createProjectFolder(b.parent ?? defaultCloneDir(registry.list().map((r) => r.path)), b.title)
     try {
       const item = registry.register(made.path, { createWorkbench: true, title: b.title, question: b.question, kind: b.kind, fields: b.fields })
       ensureWatch(item.id)

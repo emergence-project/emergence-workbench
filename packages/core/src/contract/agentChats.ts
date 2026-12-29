@@ -128,8 +128,8 @@ export const Unqueued = z.object({ chat: Chat, images: z.array(ImageIn).optional
 export const ArchiveBody = z.object({ archived: z.boolean(), whenDone: z.boolean().optional() }).strict()
 /** POST /agent-chats/:id/main: 프로젝트의 주 대화로 정하거나 푼다 */
 export const MainBody = z.object({ main: z.boolean() }).strict()
-/** POST /agent-chats/main: 프로젝트를 처음 열 때 주 대화가 없으면 만든다. 만들었으면 chat */
-export const MainEnsureBody = z.object({ rid: z.string().min(1) }).strict()
+/** POST /agent-chats/main: 프로젝트를 처음 열 때 주 대화가 없으면 만든다. 만들었으면 chat. interview = 사용자가 「에이전트와 만들기」를 누름(명세 171): 주 대화를 열어 인터뷰를 시작하고, 이미 있던 대화라도 chat을 준다 */
+export const MainEnsureBody = z.object({ rid: z.string().min(1), interview: z.literal(true).optional() }).strict()
 export const MainEnsured = z.object({ chat: Chat.optional() }).strict()
 export type MainEnsured = z.infer<typeof MainEnsured>
 export const TitleBody = z.object({ title: z.string().min(1).max(200) }).strict()
