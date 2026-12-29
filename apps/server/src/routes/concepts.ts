@@ -13,6 +13,7 @@ import { conceptUsage } from '../conceptUsage.js'
 import { missingConcept, relinkConcepts, undoRelink } from '../conceptRelink.js'
 import { noteLastChange } from '../fileHistory.js'
 import { conceptAsset, inlineCites, noteFile, writeConceptBody, readConceptMd, readConceptMemo, readMacros, setConceptTitle, assertConceptTitleFree } from '../conceptNotes.js'
+import { readConceptTemplate } from '../conceptTemplate.js'
 import { contentTypeOf, listMaterials } from '../materials.js'
 import { LIBRARY_RID } from '@rw/core'
 import { libraryBibEntries } from '../papers.js'
@@ -82,6 +83,8 @@ export function registerConcepts(app: FastifyInstance, ctx: RouteContext): void 
   app.get<{ Querystring: { recent?: string; detail?: string } }>('/api/concepts/brief', replies(C.ConceptBrief), async (req): Promise<C.ConceptBrief> => conceptBrief(registry, index(), registry.libraryPath!, Number(req.query.recent) || 8, req.query.detail === '1'))
   /** 기호 모음: concepts/macros.tex의 \newcommand들을 KaTeX macros로 */
   app.get('/api/concepts/macros', replies(C.ConceptMacros), async (): Promise<C.ConceptMacros> => readMacros(registry.libraryPath))
+  /** 새 개념노트의 틀: 편집기의 「개념노트 틀」 명령이 쓴다 (명세 171) */
+  app.get('/api/concepts/template', replies(C.ConceptTemplate), async (): Promise<C.ConceptTemplate> => ({ text: readConceptTemplate(registry.libraryPath) }))
   /** 편집기의 [@ 찾기: references.bib에서 키·제목·저자·연도로. 띄어 쓴 낱말은 모두 들어 있어야 하고(순서 무관), 키가 그 말로 시작하는 것이 앞 (많아도 20개까지) */
   // rid를 주면(프로젝트 노트 편집기) 그 프로젝트 bib의 키를 앞에, 라이브러리 bib을 뒤에 함께 (명세 70 10번). 같은 키는 한 번
   app.get<{ Querystring: { q?: string; rid?: string } }>('/api/concepts/bib', replies(C.ConceptBib), async (req): Promise<C.ConceptBib> => {

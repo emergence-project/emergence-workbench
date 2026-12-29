@@ -1,6 +1,6 @@
 import { autocompletion, type Completion, type CompletionContext, type CompletionResult, snippet, startCompletion } from '@codemirror/autocomplete'
 import type { EditorView } from '@codemirror/view'
-import { BLOCK_KINDS, blockKindName, blockRefTo, CONCEPT_TEMPLATE_SNIPPET, wikiLinkInner } from '@rw/core'
+import { BLOCK_KINDS, blockKindName, blockRefTo, conceptSnippet, CONCEPT_TEMPLATE, wikiLinkInner } from '@rw/core'
 import { conceptsApi, docsApi } from './api'
 import { slashQuery } from './conceptLiveParse'
 import { flash } from './flash'
@@ -12,9 +12,16 @@ import { t } from './i18n'
  * `[[`를 치면 개념노트 이름을, `[@`를 치면 references.bib 항목을 찾아 준다.
  */
 export interface Command { label: string; detail: string; tpl: string; then?: 'link' | 'cite' | 'block' }
+/** 「개념노트 틀」 명령: 곁의 글은 틀의 절 이름 */
+export function templateCommand(text: string): Command {
+  const heads = [...text.matchAll(/^#{1,6}[ \t]+(.+)$/gm)].map((m) => m[1]!.trim())
+  return { label: t('개념노트 틀', 'Concept note template'), detail: heads.join(' · '), tpl: conceptSnippet(text) }
+}
+
 const COMMANDS: Command[] = [
-  // 기본 양식 (10/4 17:09): ## Definition 필수, Remarks는 쓸 때만. 정본은 core CONCEPT_TEMPLATE (명세 55, 서버의 새 개념노트와 같은 글)
-  { label: t('개념노트 틀', 'Concept note template'), detail: 'Definition · Properties · Examples', tpl: CONCEPT_TEMPLATE_SNIPPET },
+  // 기본 양식 (10/4 17:09): ## Definition 필수, Remarks는 쓸 때만. 정본은 core CONCEPT_TEMPLATE (명세 55, 서버의 새 개념노트와 같은 글).
+  // 라이브러리에 제 틀이 있으면 명령을 열 때 그 글로 바꾼다 (명세 171, ownTemplate)
+  templateCommand(CONCEPT_TEMPLATE),
   { label: t('정의', 'Definition'), detail: '## Definition', tpl: '## Definition\n\n${}' },
   { label: t('성질', 'Properties'), detail: '## Properties', tpl: '## Properties\n\n1. ${}' },
   { label: t('증명', 'Proof'), detail: t('**Proof.** … ∎ (접힘)', '**Proof.** … ∎ (folds)'), tpl: '**Proof.** ${} ∎' },
@@ -53,13 +60,17 @@ function commandOptions(slash: boolean, list: Command[]): Completion[] {
   }))
 }
 
-const commandSource = (list: Command[]) => (ctx: CompletionContext): CompletionResult | null => {
+/** 개념노트의 명령 목록: 맨 앞의 틀은 라이브러리의 것. 읽지 못하면 기본 틀 */
+const ownTemplate = (): Promise<Command[]> => conceptsApi.template().then((r) => [templateCommand(r.text), ...COMMANDS.slice(1)], () => COMMANDS)
+
+const commandSource = (given?: Command[]) => async (ctx: CompletionContext): Promise<CompletionResult | null> => {
   const line = ctx.state.doc.lineAt(ctx.pos)
   const q = slashQuery(line.text.slice(0, ctx.pos - line.from))
-  if (q !== null) return { from: ctx.pos - q.length, options: commandOptions(true, list), validFor: /^[^\s/]*$/ }
   // ⌘K(또는 Ctrl+Space): 커서 자리에서 바로
-  if (ctx.explicit && !ctx.matchBefore(/\[\[[^\]\n]*|\[@[^\]\n]*/)) return { from: ctx.pos, options: commandOptions(false, list) }
-  return null
+  if (q === null && !(ctx.explicit && !ctx.matchBefore(/\[\[[^\]\n]*|\[@[^\]\n]*/))) return null
+  const list = given ?? await ownTemplate()
+  if (ctx.aborted) return null
+  return q !== null ? { from: ctx.pos - q.length, options: commandOptions(true, list), validFor: /^[^\s/]*$/ } : { from: ctx.pos, options: commandOptions(false, list) }
 }
 
 async function linkSource(ctx: CompletionContext): Promise<CompletionResult | null> {
@@ -135,6 +146,6 @@ const start = from - 3, end = to + close, line = view.state.doc.lineAt(from)
 }
 
 /** commands: 명령 목록 (빼면 개념노트 틀과 공통 명령) — 연구노트·보조 노트는 자기 틀 + COMMON_COMMANDS */
-export function conceptCommands(commands: Command[] = COMMANDS, rid?: string, doc?: string) {
+export function conceptCommands(commands?: Command[], rid?: string, doc?: string) {
   return autocompletion({ override: [commandSource(commands), ...(rid && doc ? [blockSource(rid, doc), notEmbed] : [linkSource]), citeSource(rid)], icons: false, closeOnBlur: true })
 }

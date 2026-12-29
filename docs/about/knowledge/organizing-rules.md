@@ -17,6 +17,7 @@ code:
   - apps/server/src/conceptNotes.ts
   - apps/server/src/agentRules.ts
   - packages/core/src/concept-template.ts
+  - apps/server/src/conceptTemplate.ts
 ---
 <!-- ko -->
 - 정의는 한 곳에만 씁니다. 개념 하나에 노트 하나이고, 다른 이름은 별칭입니다.
@@ -26,7 +27,7 @@ code:
   3. **프로젝트** — 둘 다 아니거나 모르면 그 프로젝트의 노트에 둡니다. 「쓸 것 같다」는 쓰는 것이 아닙니다.
 - 출처를 적습니다. 정의와 성질을 어디서 가져왔는지 `references.bib`의 키나 링크로 적습니다.
 - 제목 · 본문의 언어와 절 이름은 라이브러리의 `README.md`가 정합니다. 앱의 기본 규칙은 정하지 않습니다(12/26, 명세 136). 제 규칙이 있는 라이브러리는 그 규칙을 그대로 씁니다.
-- 「/」 명령의 「개념노트 틀」은 `## Definition` · `## Properties`(성질마다 바로 아래 `**Proof.** … ∎`) · `## Examples`의 틀을 넣습니다. `## Remarks`는 쓸 때만 「/」 명령의 「참고」로 넣습니다. 새 개념노트도 같은 틀 하나로 시작합니다. 틀은 시작할 때의 모양이고, 꼭 지킬 규칙은 아닙니다. 읽기 화면은 증명을 접어 보입니다.
+- 「/」 명령의 「개념노트 틀」은 `## Definition` · `## Properties`(성질마다 바로 아래 `**Proof.** … ∎`) · `## Examples`의 틀을 넣습니다. `## Remarks`는 쓸 때만 「/」 명령의 「참고」로 넣습니다. 새 개념노트도 같은 틀 하나로 시작합니다. 라이브러리에 제 틀(`.workbench/concept-template.md`)이 있으면 둘 다 그 글을 씁니다. 틀을 바꿔도 이미 있는 노트는 그대로입니다. 틀은 시작할 때의 모양이고, 꼭 지킬 규칙은 아닙니다. 읽기 화면은 증명을 접어 보입니다.
 - 앱에 든 공유 라이브러리 틀의 `README.md`에는 앞의 세 규칙(한 곳에만 · 둘 자리 · 출처)이 `## concepts/` 절로 들어 있습니다. 에이전트는 라이브러리 `README.md`의 그 절을 개념노트 규칙으로 읽고, `README.md`나 그 절이 없으면 앱에 든 틀의 절을 대신 읽습니다.
 ### 목적
 - 같은 정의가 여러 노트에 흩어지면 하나를 고칠 때 다른 것이 낡습니다.
@@ -53,6 +54,10 @@ code:
   - 까닭: 수만 보면 한 연구가 처음 쓴 일반 정의가 그 연구에 갇히고, 두 연구가 쓰는 특수한 결과가 일반지식과 섞인다.
   - 다시 볼 때: 사용자가 에이전트가 제안한 자리를 셋에 하나보다 많이 바꿀 때.
   - 출처: 12/29 사용자 「라이브러리에 둘 지식을 두개로 나눌까?? 일반지식과 프로젝트 공통지식??」 (명세 165)
+- **라이브러리마다 제 개념노트 틀을 둘 수 있다. 없거나 비었으면 앱의 기본 틀을 쓴다.** (2026-12-29)
+  - 까닭: 정의 · 성질 · 증명의 틀은 이론 연구에 맞춘 것이라 다른 주제에는 맞지 않는다.
+  - 다시 볼 때: 한 라이브러리에서 주제마다 다른 틀이 필요할 때.
+  - 출처: 12/29 사용자 「그 주제에 맞게 정리할 수 있도록」 (명세 171)
 
 <!-- en -->
 - A definition is written in one place only. There is one note per concept; other names are aliases.
@@ -62,7 +67,7 @@ code:
   3. **The project** — neither, or not sure: that project's notes. "Will probably use it" does not count as use.
 - Name the sources. Say where a definition or property comes from with a key of `references.bib` or a link.
 - The library's `README.md` sets the language of titles and bodies and the section names. The app's default rules set none (12/26, spec 136). A library with its own rules keeps them.
-- The "Concept note template" command under "/" inserts a template with `## Definition`, `## Properties` (each property followed by its `**Proof.** … ∎`) and `## Examples`. `## Remarks` is added only when needed, with the "Remarks" command under "/". A new concept note starts from the same single template. The template is a starting shape, not a rule. The reading view shows proofs folded.
+- The "Concept note template" command under "/" inserts a template with `## Definition`, `## Properties` (each property followed by its `**Proof.** … ∎`) and `## Examples`. `## Remarks` is added only when needed, with the "Remarks" command under "/". A new concept note starts from the same single template. When the library has its own template (`.workbench/concept-template.md`), both use that text. Changing the template leaves existing notes as they are. The template is a starting shape, not a rule. The reading view shows proofs folded.
 - The `README.md` of the shared library template bundled with the app holds the first three rules (one place, where it goes, sources) as a `## concepts/` section. Agents read that section of the library's `README.md` as the concept note rules, and read the bundled template's section instead when the `README.md` or the section is missing.
 ### Purpose
 - When the same definition is spread across several notes, an edit to one leaves the others out of date.
@@ -89,3 +94,7 @@ code:
   - Why: counting alone keeps a general definition inside the first project that used it, and mixes a special result that two projects use with general knowledge.
   - Revisit when: the user changes more than one in three of the places an agent proposes.
   - Source: the user, 12/29, "shall we split the library's knowledge into general knowledge and shared project knowledge?" (spec 165)
+- **Each library can have its own concept note template. Without one, or when it is empty, the app's built-in template is used.** (2026-12-29)
+  - Why: a template of definition, properties and proof fits theoretical research, not every subject.
+  - Revisit when: one library needs a different template for each subject.
+  - Source: the user, 12/29, "so that it can be organized to fit that subject" (spec 171)

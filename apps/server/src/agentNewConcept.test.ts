@@ -49,6 +49,22 @@ describe('새 개념노트 (concept_new)', () => {
     expect((await make('Loss function')).statusCode).toBe(409)
   })
 
+  it('라이브러리에 제 틀이 있으면 그 글로 만들고, 비었으면 기본 틀이다 (명세 171)', async () => {
+    const own = path.join(lib, '.workbench', 'concept-template.md'), text = '## 주장\n\n(한 줄로)\n\n## 근거\n\n- \n\n## 반론\n'
+    const body = async (title: string) => { expect((await make(title)).statusCode).toBe(200); return (await get(`/api/concepts/${encodeURIComponent(`concepts/${title}`)}`)).body }
+    fs.mkdirSync(path.dirname(own), { recursive: true })
+    fs.writeFileSync(own, `---\ntitle: x\n---\n${text}`)
+    expect((await get('/api/concepts/template')).text).toBe(text)
+    expect(await body('Silver trade')).toBe(`# Silver trade\n\n${text}`)
+    // 틀은 수정 검토에 보인다: 기준판에는 제목 줄만 있다
+    const v = (await get('/api/agent-edits/review?key=concept:concepts%2FSilver%20trade')).review
+    expect(v.hunks.map((h: { base: string }) => h.base).join('')).not.toContain('## 주장')
+    fs.writeFileSync(own, ' \n')
+    expect(await body('Tribute trade')).toBe(`# Tribute trade\n\n${CONCEPT_TEMPLATE}`)
+    // 이미 있는 노트는 그대로다
+    expect((await get('/api/concepts/concepts%2FSilver%20trade')).body).toBe(`# Silver trade\n\n${text}`)
+  })
+
   it('같은 제목 · 다른 이름 · 대소문자만 다른 이름의 노트가 있으면 만들지 않고 그 노트를 알린다', async () => {
     for (const title of ['Gradient descent', '경사 하강법', 'gradient descent']) {
       const r = await make(title)

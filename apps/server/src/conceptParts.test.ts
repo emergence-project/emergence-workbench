@@ -39,6 +39,17 @@ describe('개념노트의 새 글은 단위마다 제안 하나', () => {
     expect((await list()).map((s) => [s.before, s.after, s.reason])).toEqual(P.map((p) => ['## Properties', `## Properties\n\n${p}`, '성질을 채움']))
   })
 
+  it('라이브러리의 제 틀에 적힌 안내 글은 채우지 않은 자리로 보고, 채운 글을 승인하면 없어진다 (명세 171)', async () => {
+    fs.mkdirSync(path.join(tmp, 'library/.workbench'), { recursive: true })
+    fs.writeFileSync(path.join(tmp, 'library/.workbench/concept-template.md'), '## 주장\n\n(한 줄로)\n\n## 근거\n\n- \n')
+    put('## 주장\n\n(한 줄로)\n\n## 근거\n\n- \n')
+    await write([{ old: '(한 줄로)', new: '은은 두 길로 들어왔다.' }])
+    const [one] = await list()
+    expect([one!.before, one!.after]).toEqual(['## 주장', '## 주장\n\n은은 두 길로 들어왔다.'])
+    expect(await take(one!.id)).toBe(200)
+    expect(body()).toBe('## 주장\n\n은은 두 길로 들어왔다.\n\n## 근거\n\n- \n')
+  })
+
   it.each(orders)('승인 차례 %i %i %i: 본문은 쓴 차례이고 빈 틀의 자리는 없어진다', async (...order) => {
     await fill()
     const ids = (await list()).map((s) => s.id)

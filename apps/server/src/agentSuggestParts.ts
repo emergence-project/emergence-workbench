@@ -38,7 +38,7 @@ const inSection = (prefix: string) => { const s = sectionAt(prefix); return s ? 
  * 에이전트가 쓰려는 글(next)에서 새 글을 떼어 단위마다 제안으로 돌려준다. applied = 새 글을 뺀 나머지.
  * mixed = 있던 문단의 고침에 붙어 온 새 글 등, 따로 떼지 못해 그 문단의 고침과 함께 제안으로 둘 문단의 글
  */
-export function splitNewParts(text: string, next: string): { applied: string; parts: NewPart[]; mixed: string[] } {
+export function splitNewParts(text: string, next: string, slots?: ReadonlySet<string>): { applied: string; parts: NewPart[]; mixed: string[] } {
   const head = headOf(text), nextHead = headOf(next), body = next.slice(nextHead.length).trim()
   if (!text.slice(head.length).trim()) {
     const parts = conceptParts(piecesOf(body)).map((p): NewPart => ({ before: '', after: joinBlocks(p).trim(), add: { side: 'blank' } }))
@@ -54,12 +54,12 @@ export function splitNewParts(text: string, next: string): { applied: string; pa
   const parts: NewPart[] = [], mixed: string[] = [], out = [...cur]
   for (const run of [...runs].reverse()) {
     const { b0, c0 } = run[0]!, { b1, c1 } = run[run.length - 1]!
-    const added = cur.slice(c0, c1).filter((b) => b.trim() && !isBlankSlot(b))
+    const added = cur.slice(c0, c1).filter((b) => b.trim() && !isBlankSlot(b, slots))
     if (!added.length || isInfo(run[0]!.base)) continue
     // 붙일 자리: 빈 틀의 자리를 건너뛴 바로 앞 문단, 없으면 바로 뒤 문단
     let i = b0 - 1
-    while (i >= 0 && isBlankSlot(base[i]!)) i--
-    const fresh = base.slice(b0, b1).every((b) => !b.trim() || isBlankSlot(b))
+    while (i >= 0 && isBlankSlot(base[i]!, slots)) i--
+    const fresh = base.slice(b0, b1).every((b) => !b.trim() || isBlankSlot(b, slots))
     const after = fresh && i >= 0 && !changed.has(i) ? leadAt(text, base, i, 'after') : null
     const lead = after ?? (fresh && (i < 0 || isInfo(base[i]!)) && b1 < base.length ? leadAt(text, base, b1, 'before') : null)
     if (!lead) {
@@ -121,25 +121,33 @@ export function inWrittenOrder(list: readonly Suggestion[]): Suggestion[] {
 
 /** 빈 틀의 자리: 새 글을 바로 뒤에 넣으면 뺀다 */
 const SLOTS = /^(?:[ \t]*\r?\n)+(?:\d+[.)]|[-*+]|\*\*(?:Proof|증명)\.?\*\*[ \t]*∎?)[ \t]*(?=\r?\n|$)/
+/** 글의 맨 앞에 있는 빈 자리의 길이 (없으면 0) */
+function slotAt(rest: string, slots?: ReadonlySet<string>): number {
+  const m = SLOTS.exec(rest)
+  if (m) return m[0].length
+  const lead = /^(?:[ \t]*\r?\n)+/.exec(rest)?.[0].length ?? 0
+  const own = lead ? [...slots ?? []].find((s) => rest.startsWith(s, lead) && /^[ \t]*(?:\r?\n|$)/.test(rest.slice(lead + s.length))) : undefined
+  return own ? lead + own.length : 0
+}
 
 /** 새 글을 붙일 자리에 넣는다. 그 자리가 없으면 null */
-export function putPart(text: string, s: Suggestion): string | null {
+export function putPart(text: string, s: Suggestion, slots?: ReadonlySet<string>): string | null {
   if (s.add?.side === 'blank') return fillBlank(text, s.after)
   const at = placeOf(text, s.before, s.section)
   if (at < 0) return null
   let rest = text.slice(at + s.before.length)
-  if (s.add?.side === 'after') for (let m = SLOTS.exec(rest); m; m = SLOTS.exec(rest)) rest = rest.slice(m[0].length)
+  if (s.add?.side === 'after') for (let n = slotAt(rest, slots); n; n = slotAt(rest, slots)) rest = rest.slice(n)
   return text.slice(0, at) + s.after + rest
 }
 
 /** 붙일 문단을 사용자나 에이전트가 고쳐 찾을 수 없는 단위는 그 절의 끝에 붙인다. 절도 없으면 그대로 둔다(승인할 때 409) */
-export function relocate(all: readonly Suggestion[], key: string, text: string): Suggestion[] {
+export function relocate(all: readonly Suggestion[], key: string, text: string, slots?: ReadonlySet<string>): Suggestion[] {
   let pieces: string[] | undefined
   return all.map((s) => {
     if (s.key !== key || !s.add || s.add.side === 'blank' || placeOf(text, s.before, s.section) >= 0) return s
     pieces ??= piecesOf(text)
     let prefix = '', at = -1
-    pieces.forEach((b, i) => { prefix += b; if (!isInfo(b) && !isBlankSlot(b) && b.trim() && sectionAt(prefix) === s.add!.in) at = i })
+    pieces.forEach((b, i) => { prefix += b; if (!isInfo(b) && !isBlankSlot(b, slots) && b.trim() && sectionAt(prefix) === s.add!.in) at = i })
     const lead = at >= 0 ? leadAt(text, pieces, at, 'after') : null
     return lead ? moved(s, 'after', lead) : s
   })
