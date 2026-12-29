@@ -576,6 +576,8 @@ export const DEFAULT_SCREENS = [
   ['docs-home-stuck', '#/docs', '막힌 PR'],
   ['docs-goal', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '목표의 조건'],
   ['docs-goal-bundle', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '묶어서 승인하는 화면', '[data-ui="묶어서 승인하기"]'],
+  // 맡긴 명세를 모두 한 뒤 목표의 쪽에 남는 보고 (명세 143 PR 3)
+  ['docs-goal-report', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '목표의 보고'],
   ['docs-goal-empty', '#/docs/doc/.agents%2Fgoals%2F2026-12-29-quiet-notices.md', '배경과 이유'],
   ['docs-goal-ended', '#/docs/doc/.agents%2Fgoals%2Farchive%2F2026-11-10-note-folders.md', '왜 바꿨나'],
   ['docs-doc-stuck', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '막힌 PR'],

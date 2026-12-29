@@ -24,6 +24,7 @@ code:
   - apps/server/src/appDocsJob.ts
   - apps/server/src/appDocsApproval.ts
   - apps/server/src/appDocsBundle.ts
+  - apps/server/src/entrustGoal.ts
   - apps/server/src/appDocsCheck.ts
   - apps/server/src/appDocsMarks.ts
   - apps/server/src/appDocsDone.ts
@@ -109,6 +110,8 @@ code:
   - 조건마다 채우는 명세가 있으면 「묶어서 승인하기」를 누를 수 있습니다. 누를 수 없으면 단추의 툴팁이 까닭을 말합니다. 한 화면에 배경과 이유, 조건, 할 명세(조각 수 · 건드릴 영역 · 고위험 파일), 하지 않을 것을 보입니다.
   - 그때 이 글들을 쓰지 않은 에이전트가 빠진 조건, 서로 어긋나는 명세, 지난 목표와 닮은 것을 찾아 같은 화면에 보입니다. 다 본 뒤에만 승인할 수 있습니다. 찾은 것이 있어도 승인할지는 사용자가 정합니다.
   - 「승인하고 시작」은 목표와 남은 명세를 PR 하나로 승인하고, 명세들을 「맡긴 명세」에 넣어 시작합니다. 첫 조각은 승인이 main에 합쳐진 뒤에 엽니다. 화면을 연 뒤 글이 하나라도 바뀌었으면 아무것도 승인하지 않습니다.
+  - 명세를 모두 하면 이 일을 하지 않은 에이전트가 목표의 조건을 하나씩 봅니다. 결과는 채워짐 · 모자람 · 확인 못 함이고, 근거를 붙입니다. 결과는 앱이 연 그 대화의 답에서만 읽습니다. 만든 대화가 적는 길은 없습니다. 답을 읽지 못하면 한 번 더 묻고, 두 시간 안에 끝나지 않으면 「확인 전」으로 남깁니다.
+  - 목표의 쪽 맨 위에 마지막 「목표의 보고」가 남습니다. 조건마다의 결과와 근거를 보이고, 조건에 없어 하지 않은 생각은 「다음에 할 것」에 적습니다. 「확인할 차례」인 조건은 사용자가 봅니다.
   - 조건을 적은 목표를 승인한 뒤 배경 · 이유 · 조건을 바꾸면, 목표는 다시 승인을 기다리고 그 조건을 채우는 명세만 멈춥니다. 목표의 승인을 취소하거나 목표를 끝내도 멈춥니다.
   - 바꾸거나 그만둔 목표는 바꾼 이유 · 배운 것 · 다시 하지 않을 것을 먼저 보이고, 처음의 배경과 이유를 그 아래에 보입니다. 이 칸이 비면 검사가 막습니다.
   - 배경도 조건도 적지 않은 옛 목표는 글 그대로 보입니다.
@@ -308,6 +311,8 @@ code:
   - When every condition has a spec that fills it, "Approve together" can be pressed. When it cannot, the tooltip of the button says why. One screen shows the background and reason, the conditions, the specs to build (number of parts, areas, high-risk files) and what is not to be done.
   - An agent that did not write these texts then looks for missing conditions, specs that conflict and anything like a past goal, and the same screen shows what it found. You can approve only after it is done. Whether to approve with findings is up to you.
   - "Approve and start" approves the goal and the remaining specs in one pull request, adds the specs to "Entrusted specs" and starts them. The first part opens after the approval is merged into main. If any of the texts changed after the screen was opened, nothing is approved.
+  - When all the specs are done, an agent that did not do the work looks at the conditions of the goal one by one. The result is met, not met or could not be checked, with the evidence. The app reads the result only from the answer of the conversation it opened. The conversations that did the work have no way to write it. If the answer cannot be read, the app asks once more. If it does not finish within two hours, the condition stays "Not checked".
+  - The last "Report on the goal" stays at the top of the page of the goal. It shows the result and the evidence of each condition, and lists ideas outside the conditions, which were not done, under "For later". You look at the conditions that are yours to check.
   - When the background, the reason or a condition changes after a goal with conditions was approved, the goal waits for approval again and only the specs that fill its conditions stop. They also stop when the approval of the goal is cancelled or the goal ends.
   - A changed or stopped goal shows first why it changed, what was learned and what not to try again. The first background and reason come below. A check fails while one of these is empty.
   - An older goal with neither a background nor conditions is shown as written.
