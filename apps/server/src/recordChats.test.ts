@@ -5,6 +5,7 @@ import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { buildApp } from './app.js'
 import { recordAdd } from './recordMcpTestkit.js'
 import { makeRepo, tmp, useSampleApp } from './testkit.js'
+import { SCREEN } from './testPassword.js'
 
 vi.mock('./agentMcpHttp.js', async (orig) => (await import('./recordMcpTestkit.js')).catchMcp(await orig()))
 useSampleApp()
@@ -68,7 +69,7 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
     expect(r.state).toBe('답함')
     await vi.waitFor(async () => expect((await chats()).find((x) => x.id === c!.id)!.state).toBe('idle'))
     const runs = seen.length
-    await a.inject({ method: 'POST', url: `${R}/${id}/reply`, payload: { text: '논문에서 찾아 줘' } })
+    await a.inject({ method: 'POST', url: `${R}/${id}/reply`, headers: SCREEN, payload: { text: '논문에서 찾아 줘' } })
     await vi.waitFor(async () => expect((await record(id)).answers).toHaveLength(3))
     expect((await record(id)).answers[2]).toMatchObject({ by: 'claude', body: '결론: 이어 답함' })
     // 기록을 완료하면 그 대화는 보관함으로
@@ -88,7 +89,7 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
     await idle()
     await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'manual', questions: 'manual' } })
     try {
-      await a.inject({ method: 'POST', url: `${R}/${id}/reply`, payload: { text: '차수 6은?' } })
+      await a.inject({ method: 'POST', url: `${R}/${id}/reply`, headers: SCREEN, payload: { text: '차수 6은?' } })
       await vi.waitFor(async () => expect((await record(id)).answers).toHaveLength(3))
       await idle()
       await a.inject({ method: 'POST', url: `/api/agent-chats/${c.id}/messages`, payload: { text: '바로 쓴 말' } })
@@ -99,7 +100,7 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
       expect(said.map((x) => [x.text, x.record])).toEqual([['차수 5의 경우는?', true], ['차수 6은?', true], ['바로 쓴 말', undefined]])
       // 맡은 대화가 없는 새 질문은 설정대로 기다린다
       const runs = seen.length, fresh = await add('새 질문', '질문')
-      await a.inject({ method: 'POST', url: `${R}/${fresh}/reply`, payload: { text: '덧붙임' } })
+      await a.inject({ method: 'POST', url: `${R}/${fresh}/reply`, headers: SCREEN, payload: { text: '덧붙임' } })
       expect((await chats()).some((x) => x.record?.id === fresh)).toBe(false)
       expect(seen.length).toBe(runs)
     } finally { await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'instant', questions: 'instant' } }) }
@@ -133,7 +134,7 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
   })
 
   // 에이전트가 남긴 메모 · 질문에 단 글은 그것을 쓴 대화로 (12/28 피드백, recordOrigin.ts)
-  const reply = (id: string, text: string) => a.inject({ method: 'POST', url: `${R}/${id}/reply`, payload: { text } })
+  const reply = (id: string, text: string) => a.inject({ method: 'POST', url: `${R}/${id}/reply`, headers: SCREEN, payload: { text } })
   const left = async (chat: string | undefined, kind = '메모', text = '차수 5까지 확인함') =>
     chat && !chat.includes('gone') ? recordAdd(chat, rid, { kind: kind as '메모' | '질문', text })
       : (await a.inject({ method: 'POST', url: R, payload: { kind, title: '프로젝트', text, by: 'claude', ...(chat && { chat }) } })).json().entry.id as string
@@ -165,7 +166,7 @@ describe('기록의 질문 · 지시와 에이전트 대화', () => {
 
   it('에이전트가 record_answer로 적었으면 마지막 글을 또 적지 않는다', async () => {
     const chat = await origin(), memo = await left(chat)
-    await a.inject({ method: 'POST', url: `${R}/${memo}/reply`, payload: { text: `직접 적어 줘 id ${memo}` } })
+    await a.inject({ method: 'POST', url: `${R}/${memo}/reply`, headers: SCREEN, payload: { text: `직접 적어 줘 id ${memo}` } })
     await vi.waitFor(async () => expect((await record(memo)).answers).toHaveLength(2))
     await vi.waitFor(async () => expect((await chats()).find((x) => x.id === chat)!.state).toBe('idle'))
     expect((await record(memo)).answers.at(-1).body).toBe('스스로 적은 답')
