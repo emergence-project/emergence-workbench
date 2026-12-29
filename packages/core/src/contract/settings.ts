@@ -57,6 +57,10 @@ export const UiSettings = z.object({
   openImage: choice('openImage'),
   openPdf: choice('openPdf'),
   openData: choice('openData'),
+  makeReport: choice('makeReport'),
+  makeTable: choice('makeTable'),
+  makeFigure: choice('makeFigure'),
+  makeSlides: choice('makeSlides'),
   layouts: ScreenLayouts.optional(),
   /** 배치를 저장할 때 알던 위젯 (12/8) */
   layoutKnown: z.object({ project: z.array(z.string()).optional(), projectWide: z.array(z.string()).optional(), knowledge: z.array(z.string()).optional(), papers: z.array(z.string()).optional(), figures: z.array(z.string()).optional(), home: z.array(z.string()).optional() }).strict().optional(),
@@ -64,6 +68,10 @@ export const UiSettings = z.object({
 
 /** GET · PUT /settings */
 export const SettingsView = z.object({ ui: UiSettings }).strict()
+
+/** GET /settings/made-note: 앱 밖의 에이전트 입구가 도구 설명에 넣을, 에이전트가 만드는 형식의 문장 (명세 163, 서버 madeNote.ts). 모두 맡겼으면 null */
+export const MadeNoteView = z.object({ note: z.string().nullable() }).strict()
+export type MadeNoteView = z.infer<typeof MadeNoteView>
 
 // ---------- 요청 ----------
 /** 바꿀 것만 보낸다. 고를 수 없는 값과 모르는 칸은 서버(normalizeUi)가 무시한다 (예전 설정·다른 버전의 화면과 부딪히지 않게). 배치는 고친 종류만 layoutPatch로 (12/7) */

@@ -7,6 +7,7 @@ import { appInfo, appStatus, updateApp, UpdateError, type AppStatus } from '../a
 import { trackStuck } from '../appUpdateStuck.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
+import { madeNote } from '../madeNote.js'
 import { appActivity } from '../appActivity.js'
 import { aiKeyView, readAiKeys, removeAiKey, saveAiKey, useAi } from '../aiKey.js'
 import { installCodexAcp } from '../codexAcp.js'
@@ -27,6 +28,10 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   const { registry, opts } = ctx
   app.get('/api/settings', replies(C.SettingsView), async (): Promise<C.SettingsView> => ({ ui: registry.ui }))
   app.put('/api/settings', replies(C.SettingsView), async (req): Promise<C.SettingsView> => ({ ui: registry.setUi(parseBody(C.SettingsBody, req.body).ui) }))
+  /** 앱 밖 에이전트 입구의 도구 설명에 넣는 문장 (명세 163): 앱의 값과, 앱과 다르게 고른 프로젝트들 */
+  app.get('/api/settings/made-note', replies(C.MadeNoteView), async (): Promise<C.MadeNoteView> => ({
+    note: madeNote(registry.ui, [{ id: '' }, ...registry.list().map((r) => { try { return { id: r.id, formats: ctx.wbOf(r.id).readResearch().outputFormats } } catch { return { id: r.id } } }).filter((p) => p.formats)]) ?? null,
+  }))
   // 설정 › 에이전트: 지시를 맥의 Claude가 언제 하는지 (routes/comments.ts가 읽는다)
   // 설정 › 동기화 (10/19 결정 "동기화 주기"): 기록 · 피드백 올리기, 연구 저장소 · 라이브러리 받기, 앱 업데이트 확인
   const syncBase: Record<SyncKind, number | undefined> = {

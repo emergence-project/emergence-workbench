@@ -81,8 +81,10 @@ PR 1은 설정의 쪽, 값의 저장, 카드 누르기, 다른 앱으로 여는 
   - 근거: `scripts/shots/output-open.mjs`의 `another-device-opens-in-app`, `apps/web/src/OutputTab.test.tsx`(폰)
 - [x] C5. 새로 더한 형식 열하나가 다른 앱으로 열리고, py · js · ts · command는 거절된다. 링크가 가리키는 실제 파일의 형식도 지금처럼 본다. (시험)
   - 근거: `packages/core/src/output-formats.test.ts`, `apps/server/src/project.test.ts`
-- C6. 형식을 고르면 `output_add`의 설명에 그 형식과 따르는 차례가 있다. 모두 맡겼으면 설명이 지금과 같다. (시험)
-- C7. 프로젝트에서 표를 tsv로, 앱에서 csv로 정하면 그 프로젝트의 대화는 tsv를, 다른 프로젝트의 대화는 csv를 받는다. 「앱 설정을 따름」으로 되돌리면 `research.yaml`에서 그 칸이 없어진다. (시험)
+- [x] C6. 형식을 고르면 `output_add`의 설명에 그 형식과 따르는 차례가 있다. 모두 맡겼으면 설명이 지금과 같다. (시험)
+  - 근거: `apps/server/src/madeNote.test.ts`
+- [x] C7. 프로젝트에서 표를 tsv로, 앱에서 csv로 정하면 그 프로젝트의 대화는 tsv를, 다른 프로젝트의 대화는 csv를 받는다. 「앱 설정을 따름」으로 되돌리면 `research.yaml`에서 그 칸이 없어진다. (시험)
+  - 근거: `apps/server/src/madeNote.test.ts`(앱을 띄워 대화 둘의 도구 설명과 `research.yaml`을 본다)
 - [x] C8. 설정 찾기에서 「csv」 · 「html」 · 「형식」으로 이 쪽을 찾는다. (시험)
   - 근거: `apps/web/src/settingsSearch.test.ts`
 - C9. 에이전트가 정한 형식으로 작업물을 건넨다. (사용자 확인)

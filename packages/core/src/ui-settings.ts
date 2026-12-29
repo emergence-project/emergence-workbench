@@ -1,5 +1,5 @@
 import { normalizeKnown, normalizeLayouts, patchKnown, patchLayouts, type LayoutKnown, type LayoutPatch, type ScreenLayouts } from './home-layout.js'
-import { OPEN_PLACES } from './output-formats.js'
+import { MADE_FORMATS, OPEN_PLACES, type MadeFormats } from './output-formats.js'
 
 /**
  * 화면 설정 (설정 화면에서 바꾸는 것). 앱 설정 파일(config.yaml)의 `ui:`에 저장한다.
@@ -32,11 +32,13 @@ export const UI_OPTIONS = {
   openImage: OPEN_PLACES,
   openPdf: OPEN_PLACES,
   openData: OPEN_PLACES,
+  // 에이전트가 만드는 형식 (명세 163, output-formats.ts)
+  ...MADE_FORMATS,
 } as const
 
 type Opt<K extends keyof typeof UI_OPTIONS> = (typeof UI_OPTIONS)[K][number]
 
-export interface UiSettings {
+export interface UiSettings extends MadeFormats {
   language: Opt<'language'>
   theme: Opt<'theme'>
   fontSize: Opt<'fontSize'>
@@ -86,6 +88,10 @@ export const DEFAULT_UI: UiSettings = {
   openImage: 'app',
   openPdf: 'app',
   openData: 'app',
+  makeReport: 'agent',
+  makeTable: 'agent',
+  makeFigure: 'agent',
+  makeSlides: 'agent',
 }
 
 /**

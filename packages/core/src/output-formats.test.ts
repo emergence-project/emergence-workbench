@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { APP_OPENABLE } from './app-openable.js'
-import { APP_ONLY_FORMATS, OPEN_GROUPS, OPEN_GROUP_KEYS, openGroupOf, withoutOpenPlaces } from './output-formats.js'
+import { APP_ONLY_FORMATS, MADE_FORMATS, MADE_KEYS, projectFormats, OPEN_GROUPS, OPEN_GROUP_KEYS, openGroupOf, withoutOpenPlaces } from './output-formats.js'
 import { DEFAULT_UI, normalizeUi, UI_OPTIONS } from './ui-settings.js'
 
 describe('작업물의 형식 묶음 (명세 163)', () => {
@@ -28,5 +28,9 @@ describe('작업물의 형식 묶음 (명세 163)', () => {
     expect(ui.theme).toBe('system')
     expect(normalizeUi(ui, { ...DEFAULT_UI, openTable: 'system' }).openTable).toBe('system')
   })
-  it('묶음의 목록에 빠진 것이 없다', () => { expect([...OPEN_GROUP_KEYS]).toEqual(Object.keys(OPEN_GROUPS)) })
+  it('묶음의 목록에 빠진 것이 없다', () => { expect([...OPEN_GROUP_KEYS]).toEqual(Object.keys(OPEN_GROUPS)); expect([...MADE_KEYS]).toEqual(Object.keys(MADE_FORMATS)) })
+  it('프로젝트의 만드는 형식은 아는 칸과 값만 읽는다', () => {
+    expect(projectFormats({ report: 'tex', table: 'xlsx', figure: 'agent', poster: 'tex' })).toEqual({ report: 'tex', figure: 'agent' })
+    for (const raw of [undefined, null, 'tex', ['tex'], {}, { table: 1 }]) expect(projectFormats(raw)).toBeUndefined()
+  })
 })
