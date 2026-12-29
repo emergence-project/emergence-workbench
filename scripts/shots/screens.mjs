@@ -933,6 +933,8 @@ export const DEFAULT_SCREENS = [
   // 작업 노트 (명세 156): 노트 위의 고친 횟수, 정보의 「나온 작업」, 버전 기록의 되돌리기, 옮기기 창의 작업
   ['task-note', '#/r/{rid}/w/{doc:note}', '고친 횟수', ['+맥락 칸 켜고 끄기', '[data-ui="오른쪽 레일"] button[data-mode="info"]']],
   ['task-note-restore', '#/r/{rid}/w/{doc:note}', '[data-ui="이 버전으로 되돌리기"]:enabled', ['작업 노트 버전 기록', '[data-ui="노트 이력"] [data-ui="이력 커밋"] >> nth=1']],
+  // 확인한 노트를 운영 문서로 (명세 158 PR 3): 없어지는 ✓와 끊기는 링크를 먼저 보인다
+  ['note-to-operations', '#/r/{rid}/w/workbench%2Ftopics%2Fcoloring%2Fedge-bound%2Fnote.md', '[data-ui="옮기면 바뀌는 것"] .mv-sec', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 운영 폴더"][data-ui-item=""]']],
   ['task-note-move', '#/r/{rid}/w/{doc:note}', '[data-ui="옮기면 바뀌는 것"]', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]', '노트 옮기기', '[data-ui="옮길 곳"]:not([disabled])']],
   // 정본으로 옮기기 (명세 156 PR 3): 노트의 ⋯, 노트 하나의 창, 여럿 고르는 창(둘을 고름), 후보 카드(노트 위 · 대화)
   ['canon-menu', '#/r/{rid}/w/{doc:note}', '정본으로 옮기기', ['[data-ui="원고 장"] [data-ui="더 보기 메뉴"]']],
