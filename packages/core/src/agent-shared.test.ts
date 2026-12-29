@@ -6,6 +6,7 @@ import { sharedBody, sharedDiff, SYNCED_KEYS, type SyncedKey } from './agent-sha
 // 칸을 더하면 여기에도 본보기가 있어야 형식 검사가 통과한다
 const CHANGED: Record<SyncedKey, unknown> = {
   review: 'edits',
+  reviewBy: ['claude-code', 'x-Antigravity'],
   per: { codex: { trust: 'read', auto: { read: true, run: false, web: true } } },
   kinds: { base: { model: 'opus', effort: 'high' } },
   free: { project: true },
