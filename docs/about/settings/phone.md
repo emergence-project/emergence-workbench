@@ -24,6 +24,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - 폰에서는 읽기, 답하기, 기록 메모, 에이전트 대화를 합니다. 폰 폭(600px 아래)에서는 아래에 탭 다섯(홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부)이 있습니다. 폰을 가로로 눕혀도 같은 폰 화면입니다. 태블릿은 맥과 같은 화면입니다.
 - **컴퓨터에 닿지 않을 때** 앱을 열면 브라우저의 오류 쪽 대신 「컴퓨터에 연결할 수 없습니다」가 보입니다. 5초마다 다시 확인하고, 닿으면 보던 화면으로 저절로 돌아갑니다. 「다시 연결」을 누르면 바로 확인합니다. 이 쪽은 그 폰에서 앱을 한 번 연 뒤부터 보입니다. 앱의 화면과 자료는 폰에 저장하지 않습니다.
 - 폰을 켜거나 다른 네트워크로 옮기면 앱이 연결을 확인합니다. 끊겼으면 새로 잇고, 그 사이 바뀐 것을 다시 읽습니다.
+- 앱으로 돌아왔을 때 컴퓨터의 앱이 새 버전이면 새 화면을 바로 읽습니다. 적던 글이 있거나 이미 쓰는 중이면 읽지 않고, 탭의 첫 화면 머리줄에 「새로 고침」을 보입니다(12/29).
 - 자판이 올라오면 화면이 그만큼 줄고 아래 탭이 접혀, 입력란과 저장 단추가 자판 위에 있습니다. 안드로이드의 크롬과 iOS 27.3부터의 사파리에서 됩니다.
 - 머리줄은 두 가지입니다. 탭의 첫 화면은 큰 이름 · 검색 · ＋이고, 안쪽 화면은 뒤로 · 이름 · ⋯입니다. **＋**는 메모 · 할 일 · 질문 · 대화를 만들고, **⋯**에는 그 화면의 일(노트 내보내기, 글에 대해 대화하기, 목록, 자세한 내용, 메모 남기기 등)이 있습니다.
 - **홈**은 연구 · 지식 · 공부 · 프로젝트의 것만 모읍니다. 위에서부터 답할 것(카드 둘과 「모두 n」), 오늘(오늘 · 내일의 일정과 마감, 지난 마감), 메모, 소식입니다. 소식은 읽으면 빠집니다.
@@ -87,6 +88,7 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
 - On the phone the user reads, answers, writes record memos and talks with agents. At phone width (under 600px) there are five tabs at the bottom (Home · Projects · Agents · Library · Study). A phone turned on its side keeps the same phone screen. A tablet has the same screen as the Mac.
 - **When the computer is out of reach**, opening the app shows "Cannot reach your computer" instead of the browser's error page. It checks again every 5 seconds and goes back to the same screen by itself once it connects. "Reconnect" checks at once. The page appears after the app has been opened once on that phone. The app's screens and data are not stored on the phone.
 - When the phone wakes or moves to another network, the app checks its connection. If it was lost, the app connects again and reads what changed in the meantime.
+- When the user comes back to the app and the computer's app is a new version, the phone loads the new screen at once. If there is unsent text or the user is already using the app, it does not reload and shows "Reload" in the header of each tab's first screen (12/29).
 - When the keyboard opens, the screen shrinks by its height and the bottom tabs fold, so the input and the save button stay above it. This works in Chrome on Android and in Safari from iOS 27.3.
 - There are two kinds of top bar. A tab's first screen has a large name, search and ＋; an inner screen has back, its name and ⋯. **＋** makes a memo, to-do, question or conversation, and **⋯** holds what that screen can do (export a note, talk about a doc, the list, details, write a memo and so on).
 - **Home** gathers only research, knowledge, study and projects. From the top: what to answer (two cards and "All n"), today (events and deadlines of today and tomorrow, and overdue ones), memos and news. News leaves the list once read.

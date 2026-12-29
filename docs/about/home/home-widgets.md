@@ -10,15 +10,15 @@ goal:
   ko: 사용자는 홈에 보고 싶은 위젯을 골라 두고, 모든 프로젝트의 답할 것과 최근 노트를 홈에서 본다.
   en: The user chooses the widgets they want on Home and sees what to answer and the recent notes of all projects there.
 summary:
-  ko: 홈은 프로젝트 · 라이브러리 첫 화면과 같은 위젯 격자입니다. 기본 배치는 프로젝트 · 한 일 달력 · 달력 메모이고, 답할 것 · 최근 노트 · 추천 논문을 더할 수 있습니다. 칸보다 긴 내용은 「n개 더 보기」로 펴서 칸 안에서 내립니다.
-  en: Home is a widget grid like the project and library homes. The default layout is Projects, the activity calendar and Memos, and the user can add To answer, Recent notes and Recommended papers. Content longer than its cell expands with "Show n more" and scrolls inside the cell.
+  ko: 홈은 프로젝트 · 라이브러리 첫 화면과 같은 위젯 격자입니다. 기본 배치는 프로젝트 목록 · 한 일 달력 · 달력 메모이고, 답할 것 · 최근 노트 · 추천 논문을 더할 수 있습니다. 칸보다 긴 내용은 「n개 더 보기」로 펴서 칸 안에서 내립니다.
+  en: Home is a widget grid like the project and library homes. The default layout is Project list, the activity calendar and Memos, and the user can add To answer, Recent notes and Recommended papers. Content longer than its cell expands with "Show n more" and scrolls inside the cell.
 code: [apps/web/src/HomeWidgets.tsx, apps/web/src/HomePage.tsx, apps/web/src/homeLayout.ts, apps/web/src/parts/WidgetGrid.tsx, apps/web/src/parts/WidgetBox.tsx, apps/web/src/useScreenLayout.ts]
 ---
 <!-- ko -->
 - 홈은 위젯 격자입니다. 프로젝트 · 라이브러리 첫 화면과 같은 부품 · 같은 배치 고치기 · 같은 접기를 씁니다([프로젝트 첫 화면](#/about/project)). 배치는 설정 `config.yaml`의 `ui.layouts.home` 하나입니다.
-- 기본 배치는 그 전 홈과 같은 차례입니다: **프로젝트** 4 × 3([프로젝트 목록](#/about/home/project-list)) 아래 **한 일 달력** 3 × 4와 그 오른쪽 **달력 메모** 1 × 4.
+- 기본 배치는 그 전 홈과 같은 차례입니다: **[프로젝트 목록](#/about/home/project-list)** 4 × 3(12/29에 이름을 「프로젝트」에서 바꿈) 아래 **한 일 달력** 3 × 4와 그 오른쪽 **달력 메모** 1 × 4.
 - 모든 홈 위젯은 같은 틀과 같은 머리줄을 씁니다(12/28).
-  - 왼쪽은 제목입니다. 넓게 보는 화면이 있으면 제목 끝에 「›」가 있고, 누르면 그 화면이 열립니다: 한 일 달력과 달력 메모 → 달력 · 메모 페이지의 달력 탭과 메모 탭, 답할 것 → 내 차례, 추천 논문 → 논문 첫 화면. 넓은 화면이 없는 위젯(프로젝트 · 최근 노트)의 제목은 글입니다.
+  - 왼쪽은 제목입니다. 넓게 보는 화면이 있으면 제목 끝에 「›」가 있고, 누르면 그 화면이 열립니다: 한 일 달력과 달력 메모 → 달력 · 메모 페이지의 달력 탭과 메모 탭, 답할 것 → 내 차례, 추천 논문 → 논문 첫 화면. 넓은 화면이 없는 위젯(프로젝트 목록 · 최근 노트)의 제목은 글입니다.
   - 오른쪽은 동작이고 차례가 늘 같습니다: 「n개 더 보기」 → 주 넘기기나 필터 → ＋ → ⋯.
   - 위젯의 폭이 좁으면 프로젝트와 한 일 달력의 머리줄은 두 줄이 됩니다. 단추를 자르지 않습니다.
 - 「+ 위젯」으로 더하는 것:
@@ -65,11 +65,11 @@ code: [apps/web/src/HomeWidgets.tsx, apps/web/src/HomePage.tsx, apps/web/src/hom
 
 <!-- en -->
 - Home is a widget grid. It uses the same part, Edit layout and folding as the project and library homes ([Project home](#/about/project)). Its layout is the one `ui.layouts.home` in the settings file `config.yaml`.
-- The default layout keeps the order of the earlier Home: **Projects** 4 × 3 ([Project list](#/about/home/project-list)) above the **Activity calendar** 3 × 4, with **Memos** 1 × 4 to its right.
+- The default layout keeps the order of the earlier Home: **[Project list](#/about/home/project-list)** 4 × 3 (renamed from Projects on 12/29) above the **Activity calendar** 3 × 4, with **Memos** 1 × 4 to its right.
 - Every Home widget uses the same frame and the same header row (12/28).
-  - The title is on the left. When a wider screen exists, the title ends with "›" and opens it: Activity calendar and Memos → the Calendar and Memos tabs of the calendar and memos page, To answer → Your turn, Recommended papers → the papers home. The title of a widget without one (Projects, Recent notes) is plain text.
+  - The title is on the left. When a wider screen exists, the title ends with "›" and opens it: Activity calendar and Memos → the Calendar and Memos tabs of the calendar and memos page, To answer → Your turn, Recommended papers → the papers home. The title of a widget without one (Project list, Recent notes) is plain text.
   - Actions are on the right, always in the same order: "Show n more" → week buttons or filter → ＋ → ⋯.
-  - In a narrow widget the header of Projects and of the activity calendar takes two rows. No button is cut off.
+  - In a narrow widget the header of Project list and of the activity calendar takes two rows. No button is cut off.
 - What the user can add with "+ Widget":
   - **Memos** 1 × 3 — the list of memos that belong nowhere ([Calendar memos](#/about/home/calendar-memos)).
   - **To answer** 1 × 3 — questions and instructions waiting for the user's answer in the records of every active project. A row opens the place that holds the record (a note, a topic or the Records screen) and shows that record.

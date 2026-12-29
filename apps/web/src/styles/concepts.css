@@ -1,5 +1,5 @@
 /* 개념노트 (2026-10-04 재설계): 왼쪽 사이드바 목록과 읽기 화면 (ConceptNotes.tsx) */
-.cn-side { display: flex; flex-direction: column; gap: 1px; }
+.cn-side { display: flex; flex-direction: column; }
 .cn-more { align-self: flex-start; padding: var(--sp-1) var(--sp-2); }
 
 .kn-page > .lib-view { flex: 1; }

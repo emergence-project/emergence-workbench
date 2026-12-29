@@ -11,7 +11,7 @@ import { AskOption } from './devStatus.js'
 const nullable = z.string().nullable()
 const Words = z.object({ ko: z.string(), en: z.string().optional() }).strict()
 
-const Question = z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(AskOption), multi: z.boolean().optional() }).strict()
+const Question = z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(AskOption), multi: z.boolean().optional(), recommended: z.array(z.string()).optional() }).strict()
 const Judgment: z.ZodType<SpecJudgment> = z.object({
   id: z.string(), text: z.string(), decided: nullable, grounds: z.array(z.object({ name: z.string(), to: z.string() }).strict()), changed: z.array(z.object({ on: z.string(), words: z.string() }).strict()), mine: z.boolean(),
 }).strict()
@@ -85,8 +85,8 @@ export const AppDocWriteBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('idea'), ...At, title: z.string().min(1).max(500), line: z.string().min(1).max(8000) }).strict(),
   /** id = 물음(Q1, 번호 없는 물음은 Q). 할 일 파일이면 todo에 그 할 일 */
   z.object({ op: z.literal('answer'), ...At, id: z.string().regex(/^Q\d*$/), todo: z.string().min(1).max(500).optional(), words: Said }).strict(),
-  /** 한 글의 물음 여럿에 한 번에 답한다: 모두 적거나 하나도 적지 않고, 맡은 대화에 한 번만 전한다 */
-  z.object({ op: z.literal('answers'), ...At, todo: z.string().min(1).max(500).optional(), answers: z.array(z.object({ id: z.string().regex(/^Q\d*$/), words: Said }).strict()).min(1).max(50) }).strict(),
+  /** 한 글의 물음 여럿에 한 번에 답한다: 모두 적거나 하나도 적지 않고, 맡은 대화에 한 번만 전한다. was = 바꿀 답 (승인하기 전의 명세만): 지금 적힌 답과 같을 때만 바꾼다 */
+  z.object({ op: z.literal('answers'), ...At, todo: z.string().min(1).max(500).optional(), answers: z.array(z.object({ id: z.string().regex(/^Q\d*$/), words: Said, was: z.string().min(1).max(8000).optional() }).strict()).min(1).max(50) }).strict(),
   z.object({ op: z.literal('done'), todo: z.string().min(1).max(500) }).strict(),
   z.object({ op: z.literal('add'), words: Said }).strict(),
   /** 말로 맡겨 에이전트가 낸 글의 승인. id = AppDocCheck.id */
@@ -142,7 +142,8 @@ export const AppDocCheckBody = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('done'), path: At.path }).strict(),
   /** 묶어서 승인하기 전에 다른 에이전트가 본다 */
   z.object({ kind: z.literal('bundle'), path: At.path }).strict(),
-  z.object({ kind: z.literal('words'), path: At.path, words: Said }).strict(),
+  /** 글의 자리마다 적은 의견을 자리의 글과 함께 묶어 보내므로 한 줄의 말보다 길다 (명세 177) */
+  z.object({ kind: z.literal('words'), path: At.path, words: z.string().trim().min(1).max(16_000) }).strict(),
   z.object({ kind: z.literal('impact'), path: At.path, hash: Sha, body: z.string().max(1024 * 1024) }).strict(),
 ])
 export type AppDocCheckBody = z.infer<typeof AppDocCheckBody>

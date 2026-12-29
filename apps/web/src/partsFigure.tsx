@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Card, CardAct, CardActions, CardLabel, CardPager, CardTurn } from './parts/Card'
+import { DecideBar } from './parts/DecideBar'
 import { Dialog } from './parts/Dialog'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -102,6 +103,8 @@ export function PartsFigure() {
           ), t('기록 · 지시 · 여는 것. 자리는 상단줄 · 본문줄 · 하단줄', 'Records, instructions and things that open. Top row, body, bottom row'))}
           {row(t('넘기기', 'Pager'), 'CardPager', <CardPager at={0} count={3} onMove={() => {}} prev={t('앞 카드', 'Previous card')} next={t('다음 카드', 'Next card')} />,
             t('여러 장을 한 자리에서 하나씩: 답할 카드 묶음 · 질문이 여럿인 질문 카드', 'Several pages in one place, one at a time: stacked answer cards and question cards with several questions'))}
+          {row(t('하단 띠', 'Bottom bar'), 'DecideBar', <DecideBar title={t('모두 정했습니다', 'Everything is decided')} note={t('승인하면 이대로 만들어도 된다는 뜻입니다', 'Approving means it is OK to build as written')}><Button>{t('의견', 'Comment')}</Button><Button primary>{t('진행 승인', 'Approve to build')}</Button></DecideBar>,
+            t('글 전체의 결정. 남은 것과 누르면 일어날 일, 단추는 둘까지. 항목 하나의 판단은 그 항목 아래에', 'The decision on a whole document: what is left, what pressing does, at most two buttons. The judgment on one item goes under that item'))}
           {row(t('왼쪽 목록', 'Left list'), 'SideRow · SideLabel', <div className="parts-side">
             <SideRow icon={Icon.list} label={t('목록', 'List')} on><span className="n">12</span></SideRow>
             <SideLabel act={<IconButton sm aria-label={t('추가', 'Add')}>{Icon.plus}</IconButton>}>{t('묶음 이름', 'Group name')}</SideLabel>

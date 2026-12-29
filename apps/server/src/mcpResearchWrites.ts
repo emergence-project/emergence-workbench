@@ -38,6 +38,7 @@ function hideTools(server: McpServer, names: readonly string[]): void {
  * - topic_propose: 주제 제안 카드를 열 뿐이다 (12/26, agentTopicCard.ts). 사용자가 카드에서 바꾸기를 눌러야 저장된다
  * - canon_propose: 정본 후보 카드를 열 뿐이다 (명세 156, agentCanonCard.ts). 사용자가 카드에서 눌러야 노트가 옮겨진다
  * - task_propose: 작업 제안 카드를 열 뿐이다 (12/26, agentTaskCard.ts). 사용자가 카드에서 만들기를 눌러야 작업 파일이 생긴다
+ * - screen_show: 대화에 카드 하나를 놓을 뿐이다 (명세 176, agentScreenCard.ts). 있는 자료를 가리키고 파일을 쓰지 않는다
  * - env_request: 폴더 · 사이트를 청하는 카드를 열 뿐이다 (명세 138, agentEnvAsk.ts). 사용자가 답해야 열린다
  * - account_propose: 돈이 드는 계정으로 바꾸자는 카드를 열 뿐이다 (명세 140, agentAccountCard.ts). 사용자가 화면에서 답해야 바뀐다
  * - review_propose: 검토나 토론을 제안하는 카드를 열 뿐이다 (명세 168, agentProposeCard.ts). 사용자가 눌러야 다른 에이전트를 부른다
@@ -52,7 +53,7 @@ export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
   'chat_open', 'chat_send', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_move', 'chat_review',
   'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add', 'project_propose', 'project_send', 'feedback_revise',
   'repo_tidy', 'repo_pull', 'feedback_report', 'feedback_screen', 'feedback_accept', 'chat_title', 'feedback_release', 'chat_message', 'request_close',
-  'wake_later', 'confirm_ask', 'project_info_propose', 'guide_propose', 'topic_propose', 'canon_propose', 'task_propose', 'work_note', 'env_request', 'account_propose', 'review_propose', 'pr_close', 'doc_pr_retry',
+  'wake_later', 'confirm_ask', 'project_info_propose', 'guide_propose', 'topic_propose', 'canon_propose', 'task_propose', 'screen_show', 'work_note', 'env_request', 'account_propose', 'review_propose', 'pr_close', 'doc_pr_retry',
   'day_memo_add', 'day_memo_edit', 'proposal_add', 'proposal_screen',
 ])
 
