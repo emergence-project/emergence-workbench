@@ -20,7 +20,7 @@ import { ConflictError, WorkbenchError } from './workbench.js'
 
 /** 고침을 넣어 본다. 앱 지침은 대화를 연 뒤 바뀌었을 수 있고 에이전트가 읽을 파일이 없으므로, 맞지 않으면 지금 글을 함께 준다 (명세 157) */
 function guideEdits(raw: string, b: GuideCardAskBody): ReturnType<typeof applyGuideEdits> {
-  try { return applyGuideEdits(raw, b.edits) } catch (e) {
+  try { return applyGuideEdits(raw, b.edits, undefined, b.file) } catch (e) {
     if (!(e instanceof WorkbenchError) || !myGuideOfFile(b.file)) throw e
     throw new WorkbenchError(e.status, `${e.message}\n\n${t('지금 글', 'The text now')}:\n\n${raw}`)
   }
@@ -169,7 +169,7 @@ export class FeedbackCardChats extends CentralChats {
           const doc = await door.read(c.rid, file)
           if (doc.hash !== hash) card.answer = 'stale'
           else {
-            const { body, parts } = applyGuideEdits(doc.body, edits, b.texts)
+            const { body, parts } = applyGuideEdits(doc.body, edits, b.texts, file)
             // 사용자가 카드에서 고친 글이 카드에 보이지 않은 안전 규칙을 더 빼면 넣지 않고 알린다 (명세 157)
             const lost = b.texts ? door.safety?.(file, body).filter((l) => !card.guide.safety?.includes(l)) ?? [] : []
             if (lost.length) throw new WorkbenchError(400, t(`고친 글에 안전 규칙이 그대로 없습니다. 그 줄을 남기거나, 앱 문서의 에이전트 지침에서 수정하세요: ${lost.join(' / ')}`, `Your edit leaves out a safety rule. Keep the line, or edit the guide in App docs › Agent guidance: ${lost.join(' / ')}`))

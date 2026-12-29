@@ -64,6 +64,9 @@ export function taskNote(it: TaskCard): string {
   return `${head}: the user created task ${it.task}${it.edited ? ` ("${it.title}") after editing your text; task_read has the text now` : ' as you proposed'}. No conversation works on it yet: start it only when the user asks.`
 }
 
+/** 저장소 안에 그 파일이 있는가 */
+export const repoFileThere = (wb: Workbench, p: string): boolean => { try { return fs.statSync(path.join(wb.repo, repoRelative(wb.repo, p))).isFile() } catch { return false } }
+
 export abstract class TaskCardChats extends TopicCardChats {
   /** task_propose: 카드를 연다. 작업은 만들지 않는다 */
   taskAsk(id: string, b: TaskAskBody, door: TaskDoor): TaskAsked {
@@ -92,12 +95,11 @@ export abstract class TaskCardChats extends TopicCardChats {
     return { card: card.id, title: draft.title, replaced: same.length > 0, open: open.length - same.length + 1 }
   }
 
-  /** 가리키는 꼴(경로 · [[개념노트]] · [@문헌])인데 없는 것. 그 밖의 글은 글로 받는다 */
-  private missingRefs(wb: Workbench, rid: string, refs: readonly string[], door: TaskDoor): string[] {
-    const file = (p: string) => { try { return fs.statSync(path.join(wb.repo, repoRelative(wb.repo, p))).isFile() } catch { return false } }
+  /** 가리키는 꼴(경로 · [[개념노트]] · [@문헌])인데 없는 것. 그 밖의 글은 글로 받는다 (strict면 그것도 없는 것으로 친다) */
+  protected missingRefs(wb: Workbench, rid: string, refs: readonly string[], door: TaskDoor, strict = false): string[] {
     return refs.filter((x) => {
       const r = readTaskRef(x)
-      return !!r && !(r.kind === 'path' ? file(r.key) : r.kind === 'concept' ? door.concept(r.key) : door.paper(rid, r.key))
+      return r ? !(r.kind === 'path' ? repoFileThere(wb, r.key) : r.kind === 'concept' ? door.concept(r.key) : door.paper(rid, r.key)) : strict
     })
   }
 

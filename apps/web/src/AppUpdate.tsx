@@ -52,6 +52,8 @@ let state: State = { enabled: null, status: null, phase: 'idle', message: null, 
 const listeners = new Set<() => void>()
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()) }
 let lastCheck = 0
+/** 마지막 입력(키 · 누르기 · 휠)과, 가려졌던 화면이 마지막으로 다시 보인 때 */
+let lastInput = 0, shownAt = 0
 /** 이 창이 읽은 화면의 커밋 (처음 받은 상태의 running). 서버가 화면만 바꿔 끼우면 running이 이것과 달라진다 */
 let loaded: string | null = null
 /** 이 창이 화면을 읽을 때의 서버 (started) */
@@ -107,6 +109,16 @@ export function appUpdateEvent(e: WorkbenchEvent): boolean {
 async function refreshAppStatus(onlyWaiting = false): Promise<void> {
   if (state.phase !== 'idle' || !state.enabled || onlyWaiting && state.status?.waitingAgents === undefined) return
   try { applyStatus(await req('/api/app/status').then(json<AppAnswer>)) } catch { /* 다음 확인에서 */ }
+}
+
+/**
+ * 가려졌던 화면으로 돌아왔거나 끊긴 연결이 다시 붙었다 (12/29): 그 사이 온 알림(app)은 놓쳤으므로 상태를 바로 읽는다.
+ * 폰은 가려지면 멈춰, 「창이 가려지면 새로 고침」이 돌지 않는다. 그래서 돌아온 때 상태를 읽고, 돌아온 뒤 누른 것이 없으면 새 화면을 읽는다
+ */
+export async function catchUpApp(): Promise<void> {
+  if (state.phase !== 'idle' && state.phase !== 'checking' || !state.enabled) return
+  try { if (!applyStatus(await req('/api/app/status').then(json<AppAnswer>))) return } catch { return /* 다음 확인에서 */ }
+  if (newScreen(state.status) && lastInput < shownAt) reloadScreen()
 }
 
 /** 다시 켜지기를 기다리는 시간. 컴퓨터가 바쁘면 서버가 다시 켜지는 데 몇 분이 걸린다 (12/13 맥미니: 다른 시험이 도는 동안 4분, 2분에서 「켜지지 않았습니다」가 먼저 떴다) */
@@ -262,6 +274,14 @@ export const canUpdate= (s: AppStatus | null) => !!s && !s.blocked && !s.fetchEr
  * 레일 아래 받기 버튼(data-ui 「새 버전 버튼」): 새 버전이 있을 때만 보인다. 누르면 받아서 빌드하고 앱을 다시 시작한 뒤 화면을 새로 읽는다.
  * 받을 수 없는 상태(맥에서 코드를 고쳐 둔 경우 등)면 설정 › 앱 기본정보로 보내 이유를 보여 준다.
  */
+const NEW_SCREEN = t('새 화면 · 새로 고침', 'New screens · Reload')
+/** 폰의 머리줄에 보이는 새로 고침 (12/29): 폰에는 레일이 없고, 홈 화면에 설치한 앱에는 브라우저의 새로 고침도 없다. 새 화면이 있을 때만 */
+export function PhoneNewScreen() {
+  const s = useAppUpdateState()
+  if (!newScreen(s.status)) return null
+  return <Button sm data-ui="새 화면 읽기" aria-label={NEW_SCREEN} onClick={() => location.reload()}>{t('새로 고침', 'Reload')}</Button>
+}
+
 /** 새 버전이 있을 때만 레일 아래(피드백 · 소개 · 설정 위)에 받기 버튼 (10/21 피드백: 상단바 버튼과 설정의 점을 대신함) */
 export function AppUpdateRail() {
   const s = useAppUpdateState()
@@ -276,13 +296,19 @@ export function AppUpdateRail() {
     }
     const timer = setInterval(() => void checkAppUpdate(), POLL_MS)
     const onFocus = () => { if (document.visibilityState === 'visible' && Date.now() - lastCheck > FOCUS_MIN_MS) void checkAppUpdate() }
-    window.addEventListener('focus', onFocus)
-    document.addEventListener('visibilitychange', onFocus)
     // 쉬는지: 마지막 입력(키 · 누르기 · 휠)에서 IDLE_RESTART_MS가 지났는지
-    let lastInput = Date.now()
+    lastInput = Date.now()
     const onInput = () => { lastInput = Date.now() }
     const inputs = ['keydown', 'pointerdown', 'wheel'] as const
     for (const e of inputs) window.addEventListener(e, onInput, { passive: true, capture: true })
+    const onShow = () => {
+      if (document.visibilityState !== 'visible') return
+      shownAt = Date.now()
+      void catchUpApp()
+      onFocus()
+    }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onShow)
     const idle = setInterval(() => {
       // 새 화면 읽기를 미룬 창(적던 글이 있음)도 쉴 때의 다시 시작은 건다: 미룬 동안 받아 둔 새 버전이 기다리지 않게
       if (newScreen(state.status) && Date.now() - lastInput >= SCREEN_IDLE_MS && !holdsWork()) reloadScreen()
@@ -291,7 +317,7 @@ export function AppUpdateRail() {
     return () => {
       clearInterval(timer); clearInterval(idle)
       if (first !== undefined) { clearTimeout(first); lastCheck = 0 }
-      window.removeEventListener('focus', onFocus); document.removeEventListener('visibilitychange', onFocus)
+      window.removeEventListener('focus', onFocus); document.removeEventListener('visibilitychange', onShow)
       for (const e of inputs) window.removeEventListener(e, onInput, { capture: true })
     }
   }, [])
@@ -312,7 +338,7 @@ export function AppUpdateRail() {
   const st = s.status
   // 화면만 바꿔 끼운 새 버전 (11/19): 누르면 새로 고친다. 쉬거나 창을 가리면 저절로 새로 고친다. 적던 글이 있어 미룬 창(11/26)도 여기에 남는다
   if (!busy && newScreen(st) && !hasNew(st)) {
-    const label = t('새 화면 · 새로 고침', 'New screens · Reload')
+    const label = NEW_SCREEN
     const why = restartedSince(st) ? t('앱이 새 버전으로 다시 켜졌습니다', 'the app restarted into a new version') : t('서버는 다시 켜지 않았습니다', 'the server did not restart')
     return (
       <button className="rail-btn rail-update tip-right ready" data-ui="새 버전 버튼" data-tip={t(`${label}: ${why}. 눌러서 새 화면 읽기 (적던 글이 있으면 자동으로 새로 고치지 않습니다)`, `${label}: ${why}. Click to load the new screens (it does not reload by itself while you have unsent text)`)} aria-label={label} onClick={() => location.reload()}>

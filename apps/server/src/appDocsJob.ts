@@ -494,18 +494,20 @@ export function directStep(cur: DocNow, next: string, did: 'save' | 'front', day
   } }
 }
 /** 물음들에 답한 글과 그 일에 적을 것. 하나라도 그새 없어졌으면 던진다: 하나도 적지 않는다 */
-export function answerStep(cur: DocNow, b: { path: string; todo?: string | undefined; answers: readonly { id: string; words: string }[] }, day: string) {
+/** was가 있으면 적힌 답을 바꾼다: 승인하기 전의 명세만. 바깥 초안의 답은 PR의 댓글로 전하고 그 에이전트가 적으므로 바꾸지 않는다 */
+export function answerStep(cur: DocNow, b: { path: string; todo?: string | undefined; answers: readonly { id: string; words: string; was?: string | undefined }[] }, day: string) {
   const spec = specOf(cur), todo = b.todo === undefined ? undefined : todosIn(cur.text).find((x) => x.id === b.todo)
   const asked = (b.path === TODO_FILE ? todo?.questions : spec?.questions) ?? []
   let text = cur.text
-  const list = b.answers.map(({ id, words: raw }): Answered => {
-    const said = words(raw), next = b.path === TODO_FILE ? b.todo === undefined ? null : answerTodo(text, b.todo, id, day, said) : spec && !spec.archived ? answerSpec(text, id, day, said) : null
+  if (b.answers.some((x) => x.was !== undefined) && (!spec || spec.approved || cur.source?.kind === 'pr')) throw missing()
+  const list = b.answers.map(({ id, words: raw, was }): Answered => {
+    const said = words(raw), next = b.path === TODO_FILE ? b.todo === undefined ? null : answerTodo(text, b.todo, id, day, said) : spec && !spec.archived ? answerSpec(text, id, day, said, was) : null
     if (next === null && b.path !== TODO_FILE && spec && !spec.archived && asked.filter((x) => x.id === id).length > 1) throw new WorkbenchError(409, t(`같은 번호의 물음이 둘이라 답을 적지 않았습니다: ${id}. 맡은 대화에 번호를 나눠 달라고 말해 주세요`, `Two questions share the number ${id}, so the answer was not written. Ask the conversation to number them apart`))
     if (next === null) throw missing()
     text = next
     return { q: asked.find((x) => (x.id ?? 'Q') === id)?.text ?? id, said }
   })
-  const left = asked.filter((x) => !x.answer).length - list.length
+  const left = asked.filter((x) => !x.answer).length - b.answers.filter((x) => x.was === undefined).length
   return { text, step: {
     did: 'answer' as const, line: `${day} 물음에 답함: ${list.map((x) => quoted(x.q)).join(' · ')}`, permit: `${day} 사용자가 앱에서 답함`,
     comment: { id: b.answers.map((x) => x.id).join('+'), list },

@@ -13,7 +13,7 @@ const place = tiny<HTMLElement | null>(null)
 export const ChatRailPlace = () => <nav className="rail rail-r" aria-label={t('이 대화의 보기', 'Views of this conversation')} data-ui="오른쪽 레일" ref={place.set} />
 
 /** 대화 화면 안에서 레일의 자리에 그린다. 자리가 없으면(폭 900px 이하) 아무것도 그리지 않는다 */
-export function ChatRail(items: { common: RailItem[]; own: RailItem[] }) {
+export function ChatRail(items: { common: RailItem[]; own: RailItem[]; exts: RailItem[] }) {
   const el = useSyncExternalStore(place.subscribe, place.get, place.get)
   return el && createPortal(<RailButtons {...items} />, el)
 }
