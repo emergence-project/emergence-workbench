@@ -3,9 +3,10 @@
  * 글은 대화를 열 때 쓰는 함수의 결과다. 화면용 사본이 아니다.
  */
 import { z } from 'zod'
+import { MyGuideState } from './settings.js'
 
-/** 환경 넷, 화면에 보이는 차례 (앱 문서 › 에이전트 지침의 첫 화면과 왼쪽 하위 줄이 함께 쓴다) */
-export const AGENT_ENVS = ['central', 'project', 'app', 'outside'] as const
+/** 환경 다섯, 화면에 보이는 차례 (앱 문서 › 에이전트 지침의 첫 화면과 왼쪽 하위 줄이 함께 쓴다) */
+export const AGENT_ENVS = ['central', 'project', 'library', 'app', 'outside'] as const
 export type AgentEnv = (typeof AGENT_ENVS)[number]
 
 /** 앱이 넣는 글의 묶음, 화면에 보이는 차례. common = 중앙이 첫 말과 따로 받는, 모든 대화가 함께 받는 줄 */
@@ -34,6 +35,8 @@ export const EnvFile = z.object({
   text: z.string().nullable(),
   /** 설치된 앱 판의 글이 main의 글과 다른가. 모르면(git이 없는 앱 등) false */
   changed: z.boolean(),
+  /** 사용자가 내 글로 바꾼 적이 있는 앱의 글 (명세 157). text는 고른 글이다 */
+  mine: MyGuideState.optional(),
 }).strict()
 export type EnvFile = z.infer<typeof EnvFile>
 
@@ -104,5 +107,5 @@ export const AgentEnvironments = z.object({
 }).strict()
 export type AgentEnvironments = z.infer<typeof AgentEnvironments>
 
-/** GET /api/agent-environments/env?id=&project= : 환경 하나. project가 없으면 첫 프로젝트, 프로젝트가 없으면 라이브러리 */
+/** GET /api/agent-environments/env?id=&project= : 환경 하나. project는 프로젝트 환경에서만 보고, 없으면 첫 프로젝트 */
 export const AgentEnvironmentQuery = z.object({ id: z.enum(AGENT_ENVS), project: z.string().max(200).optional() })

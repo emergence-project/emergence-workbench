@@ -2,11 +2,7 @@
 
 /* 왼쪽 목록. 파일 나무는 높이를 다 쓰고 나무만 스크롤한다 */
 .side-scroll:has(> .side-files) { display: flex; flex-direction: column; overflow: hidden; }
-/* 탭의 이름은 모두 굵게: 첫 묶음(문서 홈 · 개발 현황)만 굵은 프로젝트 목록과 다르다 */
-.ad-side > .side-quick > .side-row > .label { font-weight: var(--fw-strong); color: var(--text); }
-.ad-side .side-label { display: flex; align-items: center; gap: var(--sp-1); }
 .ad-side .nav.tree-note > .label { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.ad-side .nav.tree-note .n { margin-left: auto; font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .ad-side .rail-count { position: static; margin-left: auto; box-shadow: none; }
 .ad-lock { display: inline-flex; flex: none; vertical-align: -2px; color: var(--text-3); }
 .ad-lock svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -90,6 +86,24 @@
 .ad-group > .set-rows { margin-bottom: var(--sp-2); }
 .ad-line-title { font-weight: var(--fw-medium); overflow-wrap: anywhere; }
 .ad-line-sub { font-size: var(--fs-xs); color: var(--text-3); overflow-wrap: anywhere; }
+/* 목표 한 장 (명세 143): 줄의 글도 링크가 있어 마크다운으로 그린다 */
+.ad-goal .ad-line-title, .ad-goal .ad-line-sub { display: block; }
+.ad-goal .ad-lines > .info-row { flex-wrap: nowrap; }
+.ad-goal .ad-lines > .info-row > .now-text { flex: 1 1 0; min-width: 0; }
+.ad-goal .ad-lines > .info-row > :not(.now-text) { flex: none; }
+.ad-goal .info-sec { margin: var(--sp-6) 0; }
+.ad-goal .now-text .ob-md { font-size: inherit; line-height: inherit; color: inherit; }
+/* 배경과 이유는 글이 먼저다: 이름은 작게, 글은 본문 크기로 */
+.ad-words .ad-line-title { font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); }
+.ad-words .ad-line-sub { font-size: inherit; line-height: 1.6; }
+.ad-words .ad-line-sub:not(.ad-turn) { color: var(--text); }
+.ad-goal .info-sec h2 .btn { margin-left: auto; align-self: center; }
+.ad-bundle .info-sec > .ad-line-sub { margin: 0 0 var(--sp-3); }
+.ad-bundle-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
+.ad-goal .now-text .ob-md > :first-child { margin-top: 0; }
+.ad-goal .now-text .ob-md > :last-child { margin-bottom: 0; }
+.ad-goal .now-text .ob-md > p { font-size: inherit; line-height: inherit; color: inherit; }
+.ad-turn { color: var(--s-blocked); }
 .ad-todo { padding: 0 0 var(--sp-3); }
 .ad-given { margin: 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 앱 이력의 표: 좁으면 표만 옆으로 스크롤한다 */

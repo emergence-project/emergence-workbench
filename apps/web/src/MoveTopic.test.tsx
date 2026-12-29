@@ -4,6 +4,7 @@ import type { DocMovePlaces, TopicMovePlan } from './api'
 import { TopicPlanView, topicRows, TopicRoute } from './MoveTopic'
 
 const places: DocMovePlaces = {
+  tasks: [],
   here: { rid: 'p', group: 'kempe' }, library: null,
   projects: [
     { rid: 'p', title: '예제 프로젝트', notes: 4, loose: 1, topics: [{ id: 'kempe', title: 'Kempe 사슬', notes: 2 }, { id: 'planar', title: '평면 그래프', notes: 1 }] },

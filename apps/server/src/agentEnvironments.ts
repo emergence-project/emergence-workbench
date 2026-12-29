@@ -9,7 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import YAML from 'yaml'
-import { convKindOf, estimateTokens, FORMS_DIR, FORMS_INDEX, frontMatter, inAppGuide, LIBRARY_RID, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
+import { convKindOf, estimateTokens, FORMS_DIR, FORMS_INDEX, frontMatter, inAppGuide, LIBRARY_RID, myGuideOf, stripFrontMatter, type AgentSettings, type GuideFile } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type ChatScope, type ChatWrite, type NewChatBody } from '@rw/core/contract/agentChats'
 import { AGENT_ENVS, type AgentEnv, type AgentEnvironment, type AgentHook, type BriefWhen, type EnvFile, type GuideDoc, type GuideDocs } from '@rw/core/contract/agentEnvironments'
 import { readAboutEntries } from './aboutFiles.js'
@@ -17,7 +17,7 @@ import { projectTools } from './agentCache.js'
 import { repoSkills, skillsIn, userSkills } from './agentExtras.js'
 import type { fieldTools } from './agentFieldTools.js'
 import { formDocs, formsText } from './agentForms.js'
-import { ADMIN_FILES, guideParts } from './agentGuide.js'
+import { ADMIN_FILES, appGuideText, guideParts } from './agentGuide.js'
 import { noteToolsOff } from './agentNoteTools.js'
 import { appFile } from './agentPaths.js'
 import { appBriefLines, briefLines, withGuide } from './agentPrompts.js'
@@ -28,6 +28,7 @@ import { wallBrief, type ChatFolders } from './envFolders.js'
 import { t } from './i18n.js'
 import { createMcpServer } from './mcp.js'
 import type { McpOptions } from './mcpOptions.js'
+import { pickGuide } from './myGuides.js'
 import { registeredTools } from './mcpResearchWrites.js'
 
 const exec = promisify(execFile)
@@ -70,9 +71,9 @@ const whens = (all: readonly BriefLine[]): BriefWhen[] => [...new Set(all.flatMa
 
 /** 그 환경의 새 대화가 받는 글. 사용자가 권한을 따로 고르지 않은 대화다 (설정 › 대화 기본 설정을 따른다) */
 export function received(env: InApp, o: EnvOpts): Received {
-  const kind = env === 'app' ? 'app' : env === 'central' ? 'central' : 'project'
-  const rid = env === 'app' ? APP_RID : env === 'central' ? CENTRAL_RID : o.project?.id ?? NONE
-  const parts = guideParts({ kind, configDir: o.configDir, devReport: o.devReport, agent: o.agent, ...(o.root && { root: o.root }), ...(env === 'project' && o.project && { repo: o.project.repo }) })
+  const research = env === 'project' || env === 'library'
+  const rid = env === 'app' ? APP_RID : env === 'central' ? CENTRAL_RID : env === 'library' ? LIBRARY_RID : o.project?.id ?? NONE
+  const parts = guideParts({ kind: env, configDir: o.configDir, devReport: o.devReport, agent: o.agent, ...(o.root && { root: o.root }), ...(research && o.project && { repo: o.project.repo }) })
   const guided = { guide: inAppGuide(parts), lang: o.lang }
   const start = startOf({ rid, text: '', ...(o.agent && { agent: o.agent }) }, convKindOf({ rid }), o.settings)
   const mode = start.mode === 'plan' && o.agent && o.agent !== 'claude-code' ? 'ask' : start.mode ?? 'edit'
@@ -84,10 +85,10 @@ export function received(env: InApp, o: EnvOpts): Received {
     const all = appBriefLines(base)
     return { system: withGuide(all, guided.guide), write: base.write, lines: all, files, situations: [...whens(appBriefLines({ ...base, feedback: true, parent: true, mode: 'plan' })), 'title'] }
   }
-  const base = { ...reads, rid, title: env === 'central' ? t('중앙', 'Central') : o.project?.title ?? NONE, scope, write: start.write ?? 'notes', mode, others: [], agent: o.agent, boxed: o.boxed, ...(env === 'project' && o.project && projectTools(o.project.repo, '')), ...guided }
+  const base = { ...reads, rid, title: env === 'central' ? t('중앙', 'Central') : o.project?.title ?? NONE, scope, write: start.write ?? 'notes', mode, others: [], agent: o.agent, boxed: o.boxed, ...(research && o.project && projectTools(o.project.repo, '')), ...guided }
   const all = briefLines(base)
   const system = withGuide(all, guided.guide)
-  if (env === 'project') return { system, write: base.write, lines: all, files, situations: [...whens(briefLines({ ...base, parent: true, mode: 'plan', others: [{ title: '-', claims: ['-'] }] })), 'title'] }
+  if (research) return { system, write: base.write, lines: all, files, situations: [...whens(briefLines({ ...base, parent: true, mode: 'plan', others: [{ title: '-', claims: ['-'] }] })), 'title'] }
   const first = centralBriefLines(o.boxed, o.room)
   return { system, write: base.write, first: briefText(first), lines: [...all.map((l) => ({ ...l, group: 'common' as const })), ...first], files, situations: ['memo', 'kids'] }
 }
@@ -126,9 +127,9 @@ export async function changedOnMain(root: string, files: readonly string[]): Pro
   }))
 }
 
-const HOOKS: Record<InApp, AgentHook[]> = { central: [], project: ['anchor'], app: ['anchor', 'about', 'allowed'] }
+const HOOKS: Record<InApp, AgentHook[]> = { central: [], project: ['anchor'], library: ['anchor'], app: ['anchor', 'about', 'allowed'] }
 /** 그 환경의 대화에 여는 앱 MCP (routes/agentChats.ts mcpFor와 같은 값) */
-const MCP: Record<AgentEnv, McpOptions> = { central: { central: true }, project: { chat: 'env' }, app: { appChat: 'env', chat: 'env' }, outside: { outside: true } }
+const MCP: Record<AgentEnv, McpOptions> = { central: { central: true }, project: { chat: 'env' }, library: { chat: 'env' }, app: { appChat: 'env', chat: 'env' }, outside: { outside: true } }
 const toolsOf = (env: AgentEnv, room?: boolean, research?: McpOptions): string[] =>
   registeredTools(createMcpServer({ baseUrl: 'http://127.0.0.1:9', account: '', groupRoom: room, ...MCP[env], ...research })).filter((x) => x.on).map((x) => x.name)
 
@@ -149,25 +150,30 @@ export async function agentEnvironment(id: AgentEnv, o: EnvOpts): Promise<AgentE
     const files = guideParts({ kind: 'outside', root: at }).app.map(({ file }): EnvFile => ({ path: file, title: docTitle(readText(at, file) ?? '', file).ko, layer: 'app', text: null, changed: false }))
     return { id, project: null, files: [...files, ...(!forms ? [] : [{ path: FORMS_DIR, title: docTitle(forms, FORMS_DIR).ko, layer: 'forms' as const, text: null, changed: false }]), ...skills.map((s): EnvFile => ({ path: skillFile(s.id), title: s.id, layer: 'skill', text: null, changed: false }))], lines: [], texts: [], chars: null, tokens: null, situations: [], skills: { user: [], repo: skills.map(skillView) }, hooks: null, tools: toolsOf(id, o.room), boxed: null }
   }
-  const got = received(id, o)
+  const got = received(id, o), research = id === 'project' || id === 'library'
   const user = userSkills()
   const mine = new Set(user.map((s) => s.id.toLowerCase()))
-  const repo = (id === 'app' ? appRepoSkills(root) : id === 'project' && o.project ? repoSkills(o.project.repo) : []).filter((s) => !mine.has(s.id.toLowerCase()))
+  const repo = (id === 'app' ? appRepoSkills(root) : research && o.project ? repoSkills(o.project.repo) : []).filter((s) => !mine.has(s.id.toLowerCase()))
   // 양식은 글 여러 장을 이은 것이다: 늘 받는 장 가운데 하나라도 바뀌면 바뀐 것이다
   const sources = (f: Received['files'][number]) => (f.layer === 'forms' ? alwaysForms(root) : f.layer === 'app' ? [f.file.file] : [])
   const changed = await changedOnMain(root, got.files.flatMap(sources))
-  const files = got.files.map((f): EnvFile => ({
+  /** 사용자가 바꾼 적이 있는 앱의 글 (명세 157). 앱 개발 대화는 받지 않는다 */
+  const mineOf = (f: Received['files'][number]) => {
+    const my = id !== 'app' && (f.layer === 'app' || f.layer === 'forms') ? myGuideOf(f.file.file, id === 'library') : undefined
+    return my && pickGuide(o.configDir, my, appGuideText(my, root)).state
+  }
+  const files = got.files.map((f): EnvFile => { const mine = mineOf(f); return {
     path: f.file.file, title: docTitle((f.layer === 'app' ? readText(root, f.file.file) : undefined) ?? f.file.text, f.file.file).ko,
-    layer: ADMIN_FILES.includes(f.file.file) ? 'admin' : f.layer, text: f.file.text, changed: sources(f).some((x) => changed.has(x)),
-  }))
+    layer: ADMIN_FILES.includes(f.file.file) ? 'admin' : f.layer, text: f.file.text, changed: mine?.using !== 'mine' && sources(f).some((x) => changed.has(x)), ...(mine && { mine }),
+  } })
   const texts = [{ at: 'system' as const, text: got.system }, ...(got.first === undefined ? [] : [{ at: 'first' as const, text: got.first }])]
   const whole = texts.map((x) => x.text).join('')
   return {
-    id, project: id === 'project' && o.project ? { id: o.project.id, title: o.project.title } : null,
+    id, project: research && o.project ? { id: o.project.id, title: o.project.title } : null,
     files: [...files, ...(id === 'app' ? repo.map((s): EnvFile => ({ path: skillFile(s.id), title: s.id, layer: 'skill', text: null, changed: false })) : [])],
     lines: got.lines.map(({ group, text }) => ({ group, text })), texts, chars: [...whole].length, tokens: estimateTokens(whole),
     situations: got.situations, skills: { user: user.map(skillView), repo: repo.map(skillView) }, hooks: HOOKS[id],
-    tools: toolsOf(id, o.room, id === 'project' ? { library: o.project?.id === LIBRARY_RID, ...noteToolsOff({ rid: o.project?.id ?? NONE, write: got.write, scope: { kind: 'project' } }), ...o.fieldTools } : undefined), boxed: id === 'app' ? o.appBoxed : o.boxed,
+    tools: toolsOf(id, o.room, research ? { library: id === 'library', ...noteToolsOff({ rid: id === 'library' ? LIBRARY_RID : o.project?.id ?? NONE, write: got.write, scope: { kind: 'project' } }), ...o.fieldTools } : undefined), boxed: id === 'app' ? o.appBoxed : o.boxed,
   }
 }
 

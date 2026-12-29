@@ -109,11 +109,11 @@ describe('연구 대화가 받는 앱의 글 (명세 136)', () => {
 
   // 12/26 피드백: 라이브러리 대화에 confirm_ask를 부르라고 안내하고 서버가 403으로 거절했다
   it('라이브러리 대화는 서버가 거절하는 카드 도구를 받지 않고, 올릴 도구가 없다고 안내받는다', async () => {
-    const cards = ['confirm_ask', 'project_info_propose', 'guide_propose'], shown = async (id: string) => (await agentEnvironment('project', { configDir, boxed: true, appBoxed: false, project: { id, title: 'T', repo } })).tools
+    const cards = ['confirm_ask', 'project_info_propose'], shown = async (id: string) => (await agentEnvironment(id === LIBRARY_RID ? 'library' : 'project', { configDir, boxed: true, appBoxed: false, project: { id, title: 'T', repo } })).tools
     const lib = server(LIBRARY_RID), project = server('trial')
     expect(names(project)).toEqual(expect.arrayContaining(cards)); expect(await shown('trial')).toEqual(expect.arrayContaining(cards))
     expect(instructions(project)).toContain(CONFIRM_BRIEF); expect(instructions(project)).not.toContain(LIBRARY_PUSH_BRIEF)
-    for (const have of [names(lib), await shown(LIBRARY_RID)]) { expect(have.filter((n) => cards.includes(n))).toEqual([]); expect(have).toContain('chat_message') }
+    for (const have of [names(lib), await shown(LIBRARY_RID)]) { expect(have.filter((n) => cards.includes(n))).toEqual([]); expect(have).toContain('chat_message'); expect(have).toContain('guide_propose') }
     expect(instructions(lib)).toContain(LIBRARY_PUSH_BRIEF); expect(instructions(lib)).not.toContain('confirm_ask')
   })
 

@@ -20,7 +20,7 @@ import { PHONE_SCREENS, selectScreens } from './screens.mjs'
 import { sampleDir } from './sample-dir.mjs'
 import { clearAgentEdits, seedAgentEdits, seedConceptTalk, seedEditTalk, seedLongEdit } from './agent-edits.mjs'
 import { seedChanges, seedBlockHistory, seedNoteHistory } from './changes.mjs'
-import { endTaskDocs, openMain, seedTaskDocs } from './task-docs.mjs'
+import { endTaskDocs, openCanonCard, openMain, seedTaskDocs } from './task-docs.mjs'
 import { seedOutputTask, seedTaskList } from './task-list.mjs'
 import { seedVerification } from './verification.mjs'
 import { appDocsReply, entrustReply, historyReply, specClaimsReply } from './app-docs.mjs'
@@ -241,7 +241,7 @@ try {
     if (name === 'review' || name === 'review-more' || talk) {
       // review와 주소가 같아 주소만 바꾸면 화면이 그대로라, 새로 연다
       if (talk || name === 'review-more') await page.goto('about:blank')
-      const why = name === 'review-side-concept' ? await seedConceptTalk(base, options.lang)
+      const why = name === 'review-side-concept' ? await seedConceptTalk(base, options.lang, sandbox)
         : name === 'review-side-long' ? await seedLongEdit(base, rid, options.lang)
         : await seedAgentEdits(base, rid, options.lang, undefined, { heading: true }) ?? (talk ? await seedEditTalk(base, rid, options.lang) : null)
       if (why) problems.push(`${name}: 예제 고침을 넣지 못함 (${why})`)
@@ -253,7 +253,7 @@ try {
       try { seedChanges(researches[0].path, path.join(sandbox, options.sample === 'subjects' ? 'subjects-config' : 'config'), rid) } catch (e) { problems.push(`${name}: 예제 git을 만들지 못함 (${e.message})`) }
     }
     // 작업 문서 (명세 107): 형식 2 쓰기를 켜고 상태마다 작업을 만든다. 글 상자 · 메뉴가 같은 주소의 뒤 화면에 남지 않게 늘 새로 연다
-    if (hash.includes('{doc:') && !taskDocs) {
+    if ((hash.includes('{doc:') || name.startsWith('canon-card')) && !taskDocs) {
       try { taskDocs = await seedTaskDocs(base, rid, researches[0].path) } catch (e) { problems.push(`${name}: 예제 작업 문서를 만들지 못함 (${e.message})`); taskDocs = {} }
     }
     // 노트 블록 (명세 123): 메뉴 · 고치는 중이 같은 노트의 뒤 화면에 남지 않게, 앞뒤로 새로 연다
@@ -263,6 +263,10 @@ try {
     if (name.includes('-approve-again') || wasAgain) await page.goto('about:blank')
     // 초안으로 연 명세: 앞에서 받아 둔 옛 목록으로도 열려야 하므로 뒤에만 새로 연다
     wasAgain = name.includes('-approve-again') || name.includes('-draft-link')
+    if (name.startsWith('canon-')) {
+      if (name.startsWith('canon-card') && taskDocs?.chat) try { await openCanonCard(base, rid, taskDocs) } catch (e) { problems.push(`${name}: 정본 후보 카드를 열지 못함 (${e.message})`) }
+      await page.goto('about:blank')
+    }
     if (/^task-doc/.test(name)) {
       if (name === 'task-doc-ask-main') try { await openMain(base, rid) } catch (e) { problems.push(`${name}: 주 대화를 열지 못함 (${e.message})`) }
       if (name === 'task-doc-judge') await page.evaluate((id) => localStorage.removeItem(`rw-ws-${id}`), rid).catch(() => {})
@@ -289,7 +293,7 @@ try {
       try { await seedVerification(base, researches[0].path) } catch (e) { problems.push(`${name}: 예제 블록과 작업을 넣지 못함 (${e.message})`) }
     }
     // 받아 둔 글의 목록이 앞 화면의 것(관리자 앱)으로 남지 않게 새로 연다
-    if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-(.*-(done|stuck|merged|unsure)|entrust-.*|status-text|ask-talk|specs)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
+    if (name.startsWith('docs-reader') || name.startsWith('docs-offline') || /^docs-(.*-(done|stuck|merged|unsure)|entrust-.*|status-text|ask-talk|specs|goal(-.*)?)$/.test(name) || name === 'docs-home' || name === 'about') await page.goto('about:blank')
     // 앞 화면(노트 고치기)과 주소가 같아 편집기가 남지 않게 새로 연다
     if (name === 'figure-zoom') await page.goto('about:blank')
     if (name === 'concept-figure-missing') {
@@ -1335,6 +1339,9 @@ try {
       })().catch(() => problems.push(`${name}: 셸이 끝난 화면이 나오지 않음`))
     }
     if (name.startsWith('chat-older')) await page.locator('[data-ui="대화 줄들"]').first().evaluate((el) => { el.scrollTop = 0 }).catch(() => {})
+    // 슬라이드의 글 도구는 글을 골라야 보인다 (명세 169). 2배로 찍을 때는 틀 안에서 누르는 자리가 어긋나, 자리 대신 글에 바로 누르기를 보낸다
+    if (name === 'output-slide-edit') await page.locator('[data-ui="작업물 탭"] iframe[src*="slide-frame"]').filter({ visible: true }).contentFrame().frameLocator('iframe').locator('[data-rw-n]').first()
+      .evaluate((el) => { for (const kind of ['pointerdown', 'click']) el.dispatchEvent(new PointerEvent(kind, { bubbles: true, cancelable: true, button: 0 })) }, undefined, { timeout: 10_000 }).catch((e) => problems.push(`${name}: 슬라이드의 글을 고르지 못함 (${e.message})`))
     if (name === 'chat-find') await page.locator('[data-ui="대화 찾기"]').first().fill(options.lang === 'en' ? 'five color' : '다섯 색', { timeout: 10_000 }).then(() => page.locator('[data-ui="찾은 줄"]').first().waitFor({ timeout: 10_000 })).catch(() => problems.push(`${name}: 글에서 찾은 줄이 없음`))
     // 앱 문서의 편집기: 고친 줄이 사이드바의 「수정 검토」에 보이는 모습 (12/27)
     if (name === 'knowledge-suggestion-answering') await page.locator('[data-ui="본문에서 수정"] .cm-content').first().press('ControlOrMeta+End').then(() => page.keyboard.type(options.lang === 'en' ? ' My words.' : ' 내가 더한 글.')).catch(() => problems.push(`${name}: 본문에 적지 못함`))

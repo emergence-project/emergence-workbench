@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { appAddressOf, blockEmbeds, conceptFileNameOf, conceptFileOf, frontMatterEnd, LIBRARY_RID, linkName, nameMap, parseNoteBlocks, rewriteNoteLinks, topicKey, wikiLinkInner } from '@rw/core'
+import { appAddressOf, blockEmbeds, conceptFileNameOf, conceptFileOf, frontMatterEnd, LIBRARY_RID, linkName, nameMap, parseNoteBlocks, rewriteNoteLinks, topicKey, wikiLinkInner, isTaskNote } from '@rw/core'
 import type { DocMoveBreak, DocMovePlaces, DocMovePlan, DocMoveTo, DocMoved, TopicMoveBlock } from '@rw/core/contract/docs'
 import YAML from 'yaml'
 import { targetKey } from './agentEdits.js'
@@ -12,14 +12,15 @@ import { assertUnlocked, type DocPlace } from './docs.js'
 import { applyChanges, bytesOf, changedMeanwhile, changesOf, keepUndo, undoOfWrites } from './fileChanges.js'
 import { newConceptMdId } from './libraryNotes.js'
 import { slugOf } from './noteCopy.js'
-import { noteBody, topicsOverview, writeNoteHead } from './noteList.js'
+import { listNotes, noteBody, topicsOverview, writeNoteHead } from './noteList.js'
 import { ChangeSet, dropFromList, dropFromStudy, hasRecords, moveRecords, recordTargetOf } from './noteMoveFiles.js'
 import { PictureMove, planPictures, type MovedPictures } from './noteMovePictures.js'
 import { allNotes, hrefTarget, linkView, readWorld, sameNote, targetOfNote, type World, type WorldNote } from './noteWorld.js'
 import type { Registry } from './registry.js'
 import { readSubjects, validateSubjects } from './subjects.js'
+import { listTasks } from './tasks.js'
 import { readTopics } from './topics.js'
-import { NOTE_DIRS, NOTE_MD, WorkbenchError } from './workbench.js'
+import { NOTE_DIRS, NOTE_MD, WorkbenchError, type Workbench } from './workbench.js'
 import { collectWrites } from './writeLog.js'
 import { t } from './i18n.js'
 
@@ -38,7 +39,14 @@ const firstOf = (v: unknown): string | null => (Array.isArray(v) && typeof v[0] 
 /** 고를 수 있는 곳과 노트의 지금 자리 */
 export function movePlaces(ctx: MoveCtx, rid: string, doc: string): DocMovePlaces {
   const { place } = ctx
-  return placesFrom(ctx, { rid, group: rid === LIBRARY_RID ? firstOf(readConceptMd(place.lib, doc).meta.subjects) : noteBody(place.wbOf(rid), doc).row.topics[0] ?? null })
+  if (rid === LIBRARY_RID) return placesFrom(ctx, { rid, group: firstOf(readConceptMd(place.lib, doc).meta.subjects) })
+  const wb = place.wbOf(rid), { row } = noteBody(wb, doc)
+  return { ...placesFrom(ctx, { rid, group: row.topics[0] ?? null, ...(isTaskNote(row) && { task: row.task }) }), tasks: taskPlaces(wb) }
+}
+/** 노트를 딸리게 할 수 있는 작업 (명세 156): 「읽을 글」이 있는 형식 2 작업만 */
+function taskPlaces(wb: Workbench): DocMovePlaces['tasks'] {
+  const mine = listNotes(wb).filter(isTaskNote)
+  return listTasks(wb).filter((x) => x.v2).map((x) => ({ id: x.id, title: x.title, notes: mine.filter((n) => n.task === x.id).length, ...(x.v2?.closed && { closed: true as const }) }))
 }
 export function placesFrom({ registry, place, index }: MoveCtx, here: DocMoveTo): DocMovePlaces {
   const projects = registry.list().filter((r) => r.available).flatMap((r) => {
@@ -50,7 +58,7 @@ export function placesFrom({ registry, place, index }: MoveCtx, here: DocMoveTo)
   const rows = place.lib && index ? index.subjects({}) : []
   const tree = readSubjects(place.lib)
   return {
-    here, projects,
+    here, projects, tasks: [],
     library: place.lib ? {
       enabled: tree.enabled, notes: index?.count() ?? 0, loose: rows.find((s) => s.subject === '')?.count ?? 0,
       subjects: tree.items.map((s) => ({ id: s.id, title: s.name, ...(s.parent && { parent: s.parent }), notes: rows.find((r) => r.subject === s.id)?.count ?? 0 })),
@@ -105,8 +113,10 @@ export function landing(ctx: MoveCtx, world: World, note: WorldNote, to: DocMove
   const { lib } = ctx.place
   const { fm, body } = splitFrontmatter(note.raw)
   const yamlFile = path.join(path.dirname(note.file), 'note.yaml')
-  const { title: _t, name: _n, summary, description, locked: _l, topics: _to, ...kept } = note.rid === LIBRARY_RID ? fm : { ...fm, ...(fs.existsSync(yamlFile) ? yamlOf(fs.readFileSync(yamlFile, 'utf8')) : {}) }
+  const { title: _t, name: _n, summary, description, locked: _l, topics: _to, task: _task, scope: _scope, ...kept } = note.rid === LIBRARY_RID ? fm : { ...fm, ...(fs.existsSync(yamlFile) ? yamlOf(fs.readFileSync(yamlFile, 'utf8')) : {}) }
   const about = description ?? summary
+  // 지식 종류(scope)는 라이브러리의 말이라 가져가지 않는다 (명세 165)
+  // task(나온 작업)는 떠나는 프로젝트의 작업을 가리키므로 가져가지 않는다 (명세 156)
   // 첫 줄의 「# 제목」은 개념노트에만 둔다: 프로젝트 노트는 머리에 제목이 따로 있다
   const lines = body.split('\n'), at = lines.findIndex((l) => l.trim()), titled = at >= 0 && isTitleLine(lines[at], note.title)
   if (to.rid === LIBRARY_RID) {
@@ -151,6 +161,7 @@ export function folderFiles(dir: string): string[] {
 const FOLDER_MAX = 100 * 1024 * 1024
 
 export function planMove(ctx: MoveCtx, rid: string, doc: string, to: DocMoveTo, fresh = false): Planned {
+  if (to.task) throw new WorkbenchError(400, t('노트는 같은 프로젝트의 작업에만 딸립니다', 'A note can belong only to a task of its own project'))
   const world = readWorld(ctx.registry, ctx.index, fresh)
   const note = allNotes(world).find((n) => sameNote(n, { rid, doc }))
   if (!note) throw new WorkbenchError(404, t(`노트가 아님: ${doc}`, `Not a note: ${doc}`))
@@ -296,6 +307,7 @@ function brokenBlocks(world: World, moving: ReadonlySet<WorldNote>, to: string):
 /** 같은 곳 안에서 주제 · 분류만 바꾸는 옮기기의 지문 */
 function groupPlan({ place }: MoveCtx, rid: string, doc: string, to: DocMoveTo): { plan: string; run(): { doc: string; title: string } } {
   const { group } = to
+  if (to.task && (group !== null || rid === LIBRARY_RID)) throw new WorkbenchError(400, t('작업과 주제를 함께 고를 수 없습니다', 'Pick a task or a topic, not both'))
   if (rid === LIBRARY_RID) {
     const c = readConceptMd(place.lib, doc), old = c.meta.subjects.filter((x): x is string => typeof x === 'string')
     if ((old[0] ?? null) === group) throw refuse('이미 이 자리에 있습니다', 'The note is already here')
@@ -304,9 +316,12 @@ function groupPlan({ place }: MoveCtx, rid: string, doc: string, to: DocMoveTo):
     return { plan: `${c.hash}:${group ?? ''}`, run: () => { setConceptSubjects(place.lib, doc, next, c.hash); return { doc, title: c.meta.title } } }
   }
   const wb = place.wbOf(rid), { row } = noteBody(wb, doc)
-  if ((row.topics[0] ?? null) === group) throw refuse('이미 이 자리에 있습니다', 'The note is already here')
+  const now = isTaskNote(row) ? row.task : undefined
+  if ((row.topics[0] ?? null) === group && now === to.task) throw refuse('이미 이 자리에 있습니다', 'The note is already here')
+  // 주제로 옮기면 task는 남아 「나온 작업」이 된다. 「주제 없음」으로 옮기면 뗀다: 남기면 작업 노트가 되어 고른 자리에 보이지 않는다
+  const task = to.task ?? (group === null ? null : undefined)
   const topics = group === null ? [] : [group, ...row.topics.slice(1).filter((x) => x !== group)]
-  return { plan: `${row.hash}:${group ?? ''}`, run: () => { const next = writeNoteHead(wb, row.file, { topics }, row.hash); return { doc: next.file, title: next.title } } }
+  return { plan: `${row.hash}:${group ?? ''}:${to.task ?? ''}`, run: () => { const next = writeNoteHead(wb, row.file, { topics, ...(task !== undefined && { task }) }, row.hash); return { doc: next.file, title: next.title } } }
 }
 
 export function previewMove(ctx: MoveCtx, rid: string, doc: string, to: DocMoveTo): DocMovePlan {

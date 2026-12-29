@@ -7,7 +7,7 @@ import type { AgentKind, RoomState, RoomVerdict } from './contract/agentChats.js
 const ALIAS: Record<string, AgentKind | 'all'> = { claude: 'claude-code', codex: 'codex', gemini: 'gemini', 모두: 'all', all: 'all', everyone: 'all' }
 const BUILTIN_NAME: Record<string, string> = { 'claude-code': 'Claude', codex: 'Codex', gemini: 'Gemini' }
 /** 방에서 부르는 이름: 기본 제공 셋, 사용자가 더한 에이전트(x-이름, 12/14)는 그 이름 */
-export const roomName = (a: AgentKind): string => BUILTIN_NAME[a] ?? a.replace(/^x-/, '')
+export const roomName = (a: string): string => BUILTIN_NAME[a] ?? a.replace(/^x-/, '')
 
 /** 이름 → 에이전트. custom = 부를 수 있는 사용자가 더한 에이전트 (x-이름, 12/14, 대소문자 없이). 모르는 이름은 undefined */
 function whoOf(name: string, custom: readonly AgentKind[]): AgentKind | 'all' | undefined {

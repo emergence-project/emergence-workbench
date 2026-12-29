@@ -5,7 +5,7 @@
 // (내 이름만 남기면 에이전트 문장이 사람 문단으로 보여 다음 에이전트 고침이 막힌다).
 import fs from 'node:fs'
 import type { EditTarget, SuggestionSay } from '@rw/core/contract/agentEdits'
-import { diffBlocks, joinBlocks, readTarget, sectionAt, splitBlocks, writeTarget, type AgentEditStore, type Hunk, type TargetIo } from './agentEdits.js'
+import { diffBlocks, joinBlocks, keepChecked, readTarget, sectionAt, splitBlocks, writeTarget, type AgentEditStore, type Hunk, type TargetIo } from './agentEdits.js'
 import { fillBlank, headOf, placeOf } from './agentEditsDiff.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -67,15 +67,16 @@ export const CLAIM_MIN = 30
  * 커밋하지 않은 줄은 사람의 것으로 본다. 에이전트가 작성자이거나 Co-Authored-By에 에이전트가 있는 커밋은 에이전트의 것.
  * body = 파일 끝의 그 부분만 문단으로 나눈다 (개념노트: 머리말을 뺀 본문. 에이전트 쓰기가 본문만 비교하므로 문단이 같게 나뉘어야 한다)
  * base = 그 파일을 담는 폴더(workbench · 라이브러리). 그 안에 따로 있는 저장소의 파일은 git 밖으로 본다
+ * then = 지금 글이 아니라 그 커밋 때의 글로 본다 (file = 그때의 절대 경로, 버전 기록의 되돌리기)
  */
-export async function humanBlocks(abs: string, body?: string, base = path.dirname(abs)): Promise<Set<string> | null> {
+export async function humanBlocks(abs: string, body?: string, base = path.dirname(abs), then?: { rev: string; file: string; text: string }): Promise<Set<string> | null> {
   if (!abs || !path.isAbsolute(abs) || !fs.existsSync(abs)) return null
   const at = await locateFile(base, abs)
   if (!at) return null
-  const { top, rel } = at
+  const { top } = at, rel = then ? path.relative(top, then.file) : at.rel
   // 작은 실수를 바로 고친 커밋(agentSmallFix.ts)은 건너뛰고 그 앞에 쓴 사람을 본다: 오타를 고쳤다고 내 문단이 에이전트 문단이 되지 않게
   const small = (await git(top, ['log', '--format=%H', `--grep=^${SMALL_FIX}:`]).catch(() => '')).split('\n').filter(Boolean)
-  const blame = (...opts: string[]) => git(top, ['blame', ...opts, '--line-porcelain', ...small.flatMap((h) => ['--ignore-rev', h]), '--', rel]).catch(() => '')
+  const blame = (...opts: string[]) => git(top, ['blame', ...opts, '--line-porcelain', ...small.flatMap((h) => ['--ignore-rev', h]), ...(then ? [then.rev] : []), '--', rel]).catch(() => '')
   // 빈칸만 바뀐 줄은 앞의 주인도 본다(-w): 끝에 줄바꿈이 없던 내 마지막 문단 뒤에 에이전트가 문단을 더하면, git은 줄바꿈이 붙은 내 줄을 에이전트가 쓴 것으로 본다 (12/27)
   const [out, loose] = await Promise.all([blame(), blame('-w')])
   if (!out) return null
@@ -111,7 +112,7 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
     return human.get(h)!
   }
   // 문단마다 그 줄들 가운데 사람이 쓴 줄이 있으면 사람 문단
-  const text = fs.readFileSync(abs, 'utf8')
+  const text = then?.text ?? fs.readFileSync(abs, 'utf8')
   const mine = new Set<string>()
   // 본문만 볼 때는 그 앞(머리말)의 줄 수만큼 건너뛴다. 그사이 파일이 바뀌어 본문이 끝에 없으면 파일 전체로 본다
   const part = body !== undefined && body !== text && text.endsWith(body) ? body : text
@@ -218,6 +219,7 @@ export function decideSuggestion(io: TargetIo, store: AgentEditStore, id: string
     const next = s.add ? putPart(st.text, put) : takeInto(st.text, put)
     if (next === null) throw new WorkbenchError(409, t('그사이 그 문단이 바뀌어 승인하지 못했습니다. 거절하고 다시 고쳐 달라고 해 주세요', 'Not approved: that paragraph changed in the meantime. Reject it and ask again'))
     hash = writeTarget(io, s.target, next, st.hash)
+    if (st.checked) hash = keepChecked(io, s.target, hash)
     follow = (all) => followTaken(relocate(all, key, st.text), done, put.after, next)
   }
   store.update((d) => { d.suggestions = follow(d.suggestions ?? []).filter((x) => x.id !== id) })

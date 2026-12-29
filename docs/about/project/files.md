@@ -39,7 +39,7 @@ code:
   - 연 뒤 바깥에서 파일이 바뀌었으면 저장하지 않고 알립니다. 문법이 틀린 YAML은 저장하지 않고 틀린 줄을 알립니다.
   - 노트 · 원고와 `workbench/`의 나머지 파일, 잠긴 파일(`locked: true`), 1MB가 넘는 파일, UTF-8이 아닌 파일, 웹 쪽(html)에는 연필이 없습니다. 노트 · 원고는 그 편집기에서 고칩니다.
   - 지침 파일(`AGENTS.md` · `CLAUDE.md` · `workbench/rules/`)의 탭은 고치고 잠급니다([규칙](#/about/project/rules)).
-- 「맥 앱으로 열기」는 앱이 여는 종류의 파일(문서 · 그림 · 글 · 웹 쪽)에만 보입니다(12/27).
+- 「맥 앱으로 열기」는 앱이 여는 종류의 파일(문서 · 그림 · 글 · 웹 쪽 · 자료 파일)에만 보입니다(12/27).
 ### 목적
 - 앱이 화면으로 보이지 않는 파일도 저장소에 있고, 그 파일을 앱을 떠나지 않고 찾아 읽고 싶습니다.
 ### 의도
@@ -83,7 +83,7 @@ code:
   - If the file changed elsewhere after it was opened, it is not saved and the tab says so. YAML with a syntax error is not saved, and the tab names the line.
   - Notes and manuscripts, the other files of `workbench/`, locked files (`locked: true`), files over 1 MB, files that are not UTF-8 and web pages (html) have no pencil. Notes and manuscripts are edited in their own editor.
   - The tab of a guidance file (`AGENTS.md`, `CLAUDE.md`, `workbench/rules/`) edits and locks it ([Rules](#/about/project/rules)).
-- "Open in Mac app" shows only for the kinds of files the app opens (documents, pictures, text and web pages) (12/27).
+- "Open in Mac app" shows only for the kinds of files the app opens (documents, pictures, text, web pages and data files) (12/27).
 ### Purpose
 - The repository also holds files the app has no screen for, and the user wants to find and read them without leaving the app.
 ### Intent

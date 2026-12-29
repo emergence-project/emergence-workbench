@@ -6,6 +6,7 @@ import { ConfirmCard } from './agentConfirm.js'
 import { GuideCard } from './agentGuideCard.js'
 import { InfoCard } from './projectInfoCard.js'
 import { TaskCard } from './taskCard.js'
+import { CanonCard } from './canon.js'
 import { TopicCard } from './topicCard.js'
 import { MovedLine } from './agentMove.js'
 import { EnvCard } from './envAsk.js'
@@ -241,6 +242,8 @@ export const ChatItem = z.discriminatedUnion('kind', [
   TopicCard,
   /** 설정 제안 카드 「설정을 변경할까요?」 (명세 139, contract/agentSettingCard.ts) */
   SettingCard,
+  /** 정본 후보 카드 「정본으로 옮길까요?」 (명세 156, contract/canon.ts) */
+  CanonCard,
   /** 작업 제안 카드 「작업을 만들까요?」 (12/26, contract/taskCard.ts) */
   TaskCard,
   /** 에이전트가 옮긴 노트와 「되돌리기」 (12/28, contract/agentMove.ts) */
@@ -249,6 +252,12 @@ export const ChatItem = z.discriminatedUnion('kind', [
   EnvCard,
   /** 돈이 드는 계정으로 바꾸자는 카드 (명세 140, contract/accountCard.ts) */
   AccountCard,
+  /**
+   * 검토나 토론을 해 보자는 카드 (명세 168, contract/proposeCard.ts): by = 검토자나 참가자, q = 토론의 물음.
+   * answer: started 시작함 · refused 하지 않기 · withdrawn 새 제안이나 일을 이은 대화 때문에 닫음. 없으면 기다리는 중. told = 「하지 않기」를 대화에 전했다, spoke = 답한 뒤에 사용자가 입력란에서 말했다
+   */
+  z.object({ kind: z.literal('propose'), at: z.string(), id: z.string(), what: z.enum(['review', 'debate']), why: z.string(), by: z.array(AgentId), q: z.string().optional(),
+    answer: z.enum(['started', 'refused', 'withdrawn']).optional(), answeredAt: z.string().optional(), told: z.literal(true).optional(), spoke: z.literal(true).optional() }).strict(),
   /** 받기 카드 「피드백으로 받을까요?」 (12/27, contract/acceptCard.ts) */
   AcceptCard,
   /** 할 일 목록 (한 차례에 하나, 바뀌면 그 자리에서 고친다) */
@@ -301,7 +310,7 @@ export const ChatItem = z.discriminatedUnion('kind', [
    */
   z.object({ kind: z.literal('usage'), at: z.string(), agent: z.literal('codex').optional(), rows: z.array(UsageRow).optional(), error: z.string().optional() }).strict(),
   /**
-   * 다른 에이전트의 검토 (11/9 "Claude가 쓰고 Codex가 검토"): 읽기만 하는 Codex가 고친 곳 · 요청 · 마지막 답을 읽고 남긴 글.
+   * 다른 에이전트의 검토 (11/9 "Claude가 쓰고 Codex가 검토", 명세 168부터 일한 에이전트가 아니면 누구나): 읽기만 하는 검토자가 고친 곳 · 요청 · 마지막 답을 읽고 남긴 글.
    * edits = 본 고친 곳 수, text가 없고 error도 없으면 검토하는 중. auto = 저절로 검토. 넘기기 전에는 대화 에이전트의 맥락에 들지 않는다
    */
   z.object({ kind: z.literal('review'), at: z.string(), by: AgentId, edits: z.number(), text: z.string().optional(), error: z.string().optional(), seconds: z.number().optional(), auto: z.boolean().optional() }).strict(),
@@ -315,8 +324,9 @@ export const ChatItem = z.discriminatedUnion('kind', [
     /** 토론 대화에서만 (11/20 「토론 · Debate」): stage = 단계, label = 이름을 가린 이름(A · B …), bare = 새 근거 없이 판정을 바꿈, votes · changed = 정리 줄의 마지막 판정들과 입장을 바꾼 수 */
     stage: z.enum(DEBATE_STAGES).optional(), round: z.number().int().optional(), label: z.string().optional(), bare: z.boolean().optional(), votes: z.array(z.enum(ROOM_VERDICTS)).optional(), changed: z.number().int().optional() }).strict(),
   /** 방이 바뀜: 초대 · 내보내기 · 권한 · 방 규칙. by = 사용자 · 방장, reason = 방장이 초대한 까닭 한 줄 */
-  /** 중앙에 남는 토론 한 줄 (/토론 · 방장의 debate_open): chat = 토론 대화 id, state = 도는 중 · 정리 끝(끝내기 대기) · 끝남(보관함), line = 정리의 첫 줄 */
-  z.object({ kind: z.literal('debate'), at: z.string(), chat: z.string(), q: z.string(), by: z.enum(['user', 'host']), state: z.enum(['running', 'done', 'ended']), votes: z.array(z.enum(ROOM_VERDICTS)).optional(), changed: z.number().int().optional(), line: z.string().optional() }).strict(),
+  /** 부른 대화에 남는 토론 한 줄 (/토론 · 방장의 debate_open): chat = 토론 대화 id, state = 도는 중 · 정리 끝(끝내기 대기) · 끝남(보관함), line = 정리의 첫 줄.
+   * 중앙이 아닌 대화에서 부르면(명세 168) said = 사용자가 쓴 말 그대로(그 대화의 에이전트에게 가지 않아 user 줄로 두지 않는다), sum = 끝낸 토론의 정리(「넘기기」가 입력란에 넣는다) */
+  z.object({ kind: z.literal('debate'), at: z.string(), chat: z.string(), q: z.string(), by: z.enum(['user', 'host']), state: z.enum(['running', 'done', 'ended']), votes: z.array(z.enum(ROOM_VERDICTS)).optional(), changed: z.number().int().optional(), line: z.string().optional(), said: z.string().optional(), sum: z.string().optional() }).strict(),
   z.object({ kind: z.literal('room'), at: z.string(), act: z.enum(['invite', 'remove', 'perm', 'rules']), agent: AgentId.optional(), perm: z.enum(['read', 'talk', 'edit']).optional(), prev: z.enum(['read', 'talk', 'edit']).optional(), by: z.enum(['user', 'host']), reason: z.string().optional() }).strict(),
 ])
 
@@ -338,11 +348,13 @@ export const DebateSeat = z.object({ agent: AgentId, model: ChatModel.optional()
 /**
  * 토론 대화 (11/20 사용자 결정 「토론 + 정해진 4단계」, 시안 https://claude.ai/artifact/R88teWLKuf7DgokaYQA61n):
  * q = 물음, seats = 참가자, judge = 정리(투표 안 함), rounds = 비판 차례 수(0 · 1 · 2), skip = 모두 일치하면 비판 건너뛰기,
- * step = 지금 단계(done = 정리 끝, 끝내기나 더 묻기를 기다림), round = 지금 비판 차례, central = 연 중앙 대화, by = 연 쪽, ended = 끝낸 때
+ * step = 지금 단계(done = 정리 끝, 끝내기나 더 묻기를 기다림), round = 지금 비판 차례, central = 연 중앙 대화, by = 연 쪽, ended = 끝낸 때,
+ * from = 중앙이 아닌 대화에서 열었으면 그 대화, brought = 그때 그 대화에서 가져온 글(요청 · 고친 곳 · 마지막 답, 명세 168)
  */
 export const Debate = z.object({
   q: z.string(), seats: z.array(DebateSeat), judge: DebateSeat, rounds: z.number().int().min(0).max(2), skip: z.boolean(),
   step: z.enum([...DEBATE_STAGES, 'done']), round: z.number().int(), central: z.string().optional(), by: z.enum(['user', 'host']), ended: z.string().optional(),
+  from: z.object({ id: z.string(), title: z.string(), rid: z.string() }).strict().optional(), brought: z.string().optional(),
 }).strict()
 /** 대화를 처음 연 것 (12/28 피드백): user = 사용자가 화면에서, app = 앱이 저절로(맡긴 명세면 그 명세), chat = 프로젝트의 주 대화. 피드백 · 기록 · 중앙은 feedback · record · parent 칸이 말한다 */
 export const OpenedBy = z.discriminatedUnion('kind', [
@@ -523,8 +535,9 @@ export type AcpCheck = z.infer<typeof AcpCheck>
 export type AcpAgentAddBody = z.infer<typeof AcpAgentAddBody>
 export type AcpAgentFound = z.infer<typeof AcpAgentFound>
 /**
- * GET /agent-chats/extras?rid=: 맥의 Claude Code에 있는 스킬(~/.claude/skills)과 커넥터(~/.claude.json의 MCP 서버). / 메뉴 · @ 메뉴에 보인다.
+ * GET /agent-chats/extras?rid=&agent=: 맥의 Claude Code에 있는 스킬(~/.claude/skills)과 커넥터(~/.claude.json의 MCP 서버). / 메뉴 · @ 메뉴에 보인다.
  * rid를 주면 그 대화가 받는 저장소 스킬(작업 폴더의 .claude/skills)도 repo: true로 함께 (12/5 할 일 32). 이름이 같으면 사용자 스킬만
+ * agent가 Claude가 아니면 그 에이전트가 스스로 읽는 작업 폴더의 .agents/skills만이고 커넥터는 없다 (12/29)
  * 커넥터는 이름과 방식만 (명령 · 주소 · 키는 보내지 않는다)
  */
 export const ChatExtras = z.object({

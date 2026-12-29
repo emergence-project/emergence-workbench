@@ -19,10 +19,10 @@ import { withRepoLock } from './repoLock.js'
 import { parseWorktrees } from './repoStatus.js'
 import { WorkbenchError } from './workbench.js'
 
-/** branch = 이 대화의 브랜치, taken = 전부터 있던 브랜치를 이어받음, pr = 앱이 열었거나 이어받은 PR, claim = 그 PR의 제목과 설명이 아직 앱이 쓴 자리 표시, install = 첫 차례에 꾸러미를 깐다, theirs = 초안을 여는 사이에 다른 이가 연 PR: 제목과 설명을 바꾸지 않는다 */
+/** branch = 이 대화의 브랜치, taken = 전부터 있던 브랜치를 이어받음, pr = 앱이 열었거나 이어받은 PR, claim = 그 PR의 제목과 설명이 아직 앱이 쓴 자리 표시, install = 첫 차례에 꾸러미를 깐다, theirs = 초안을 여는 사이에 다른 이가 연 PR: 제목과 설명을 바꾸지 않는다, lifted = 하던 것을 클라우드로 올렸다 (명세 167, appLift.ts): 밖에서 커밋이 더해진다 */
 const TakenRecord = z.object({
   // git 인자와 올릴 자리로 쓰인다: 적을 때 본 것을 읽을 때도 다시 본다
-  branch: z.string().refine((b) => takeable(b)), taken: z.boolean(), pr: z.number().int().optional(), claim: z.boolean().optional(), install: z.boolean().optional(), theirs: z.boolean().optional(),
+  branch: z.string().refine((b) => takeable(b)), taken: z.boolean(), pr: z.number().int().optional(), claim: z.boolean().optional(), install: z.boolean().optional(), theirs: z.boolean().optional(), lifted: z.boolean().optional(),
   link: z.object({ spec: z.string(), unit: z.string().optional() }).optional(),
 })
 export type TakenRecord = z.infer<typeof TakenRecord>
@@ -168,14 +168,14 @@ const Ready = z.object({ headRefOid: z.string(), isDraft: z.boolean(), changedFi
 /**
  * 고위험 관문을 지난 뒤, 합치기 바로 앞 (appWorktree.ts merge가 부른다, 명세 133 PR 4): 끝 커밋이 관문이 본 그 커밋이고 바뀐 파일이 있어야 한다. 초안이면 앱이 열었거나 이어받은 PR만 푼다
  * (그 밖의 초안은 전에도 GitHub이 합치기를 거절했다: 누가 아직 합치지 말라고 둔 것일 수 있다). 여기서는 막기만 더하고, 관문이 막은 것을 지나가게 하지 않는다.
- * 이어받은 브랜치(클라우드의 결과도, 명세 154)는 끝 커밋이 이 작업 폴더의 커밋이거나 여기서 올린 커밋이어야 한다: 처음 만든 곳이 계속 올릴 수 있다.
+ * 이어받은 브랜치(클라우드의 결과도, 명세 154)와 클라우드로 올렸던 브랜치(명세 167)는 끝 커밋이 이 작업 폴더의 커밋이거나 여기서 올린 커밋이어야 한다: 처음 만든 곳이 계속 올릴 수 있다.
  * 돌려주는 것 = 여기서 초안을 풀었나
  */
 export async function readyToMerge(gh: Gh, root: string, dir: string, number: number, head: string): Promise<boolean> {
   const v = Ready.parse(await prView(gh, root, number, 'headRefOid,isDraft,isCrossRepository,changedFiles'))
   if (v.headRefOid !== head) throw new WorkbenchError(409, t(`확인하는 사이에 PR이 바뀌어 합치지 않았습니다 (#${number}). 다시 부르세요`, `The pull request changed while it was being checked, so it was not merged (#${number}). Call again`))
   const r = takenRecord(dir)
-  if (r?.taken && !(await isOurs(dir, r.branch, head))) throw new WorkbenchError(409, t(`PR #${number}의 끝 커밋(${head.slice(0, 8)})이 이 작업 폴더에서 확인한 커밋이 아니라 합치지 않았습니다. 이 폴더에만 있는 커밋은 app_submit으로 올리세요. 다른 곳에서 올린 커밋이면 git fetch origin ${r.branch} 뒤 git merge FETCH_HEAD로 가져와, 바뀐 코드를 읽고 시험한 다음 다시 부르세요`, `The last commit of pull request #${number} (${head.slice(0, 8)}) is not the one checked in this work folder, so it was not merged. If this folder has commits of its own, push them with app_submit. If the commit was pushed elsewhere, bring it with git fetch origin ${r.branch} and git merge FETCH_HEAD, read and test the change, and call again`))
+  if ((r?.taken || r?.lifted) && !(await isOurs(dir, r.branch, head))) throw new WorkbenchError(409, t(`PR #${number}의 끝 커밋(${head.slice(0, 8)})이 이 작업 폴더에서 확인한 커밋이 아니라 합치지 않았습니다. 이 폴더에만 있는 커밋은 app_submit으로 올리세요. 다른 곳에서 올린 커밋이면 git fetch origin ${r.branch} 뒤 git merge FETCH_HEAD로 가져와, 바뀐 코드를 읽고 시험한 다음 다시 부르세요`, `The last commit of pull request #${number} (${head.slice(0, 8)}) is not the one checked in this work folder, so it was not merged. If this folder has commits of its own, push them with app_submit. If the commit was pushed elsewhere, bring it with git fetch origin ${r.branch} and git merge FETCH_HEAD, read and test the change, and call again`))
   if (v.isCrossRepository) throw new WorkbenchError(409, t(`다른 저장소(fork)에서 연 PR이라 합치지 않았습니다 (#${number})`, `This pull request comes from another repository (a fork), so it was not merged (#${number})`))
   if (!v.changedFiles) throw new WorkbenchError(409, t(`바뀐 파일이 없는 PR은 합치지 않습니다 (#${number})`, `A pull request with no changed files is not merged (#${number})`))
   if (!v.isDraft) return false

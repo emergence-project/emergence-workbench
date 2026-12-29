@@ -19,6 +19,13 @@ export function cardTime(ms: number | undefined, now = new Date()): string {
   return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
+/** 카드의 날짜(YYYY-MM-DD): 올해면 월/일 */
+export function cardDay(day: string, now = new Date()): string {
+  const [y, m, d] = day.split('-').map(Number)
+  if (!y || !m || !d) return day
+  return y === now.getFullYear() ? `${m}/${d}` : `${y}/${m}/${d}`
+}
+
 /** 설명 글을 카드에 보일 줄로: 빈 줄은 빼고, "- " 목록은 글머리표로 */
 export function descriptionLines(text: string | undefined): { text: string; bullet: boolean }[] {
   return (text ?? '').split('\n').map((l) => l.trim()).filter(Boolean)

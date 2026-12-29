@@ -47,6 +47,8 @@ export const FileHistory = z.object({ commits: z.array(FileCommit) }).strict()
 
 /** POST /researches/:rid/history/revert: 작은 고침 하나 되돌리기 (사용자만) */
 export const FixRevertBody = z.object({ path: z.string(), commit: z.string().regex(/^[0-9a-f]{7,40}$/i) }).strict()
+/** POST /researches/:rid/history/restore: 작업 노트를 그 커밋 때의 글로 되돌린다 (명세 156, 사용자만) */
+export const VersionRestoreBody = FixRevertBody
 export const FixReverted = z.object({ ok: z.literal(true), hash: z.string() }).strict()
 
 export const FileVersions = z.object({
@@ -68,6 +70,8 @@ export const FileLastChange = z.object({
   }).strict().nullable(),
   /** 커밋하지 않은 고침(새 파일 포함)이 있는지 */
   uncommitted: z.boolean(),
+  /** 쓴 이 (명세 156, 노트와 개념노트만): 이 파일을 고친 모두, 먼저 쓴 이가 앞. git 기록이 없으면 없음 */
+  writers: FileCommit.shape.authors.optional(),
 }).strict()
 
 export type FileChange = z.infer<typeof FileChange>

@@ -8,6 +8,8 @@ import { GRID_MAX_H, layoutCols, LAYOUT_WIDGETS, WIDGET_AMOUNTS, WIDGET_PERIODS,
 import { AGENT_PREF_KINDS, AGENT_ROLES, AGENT_TRUSTS, CHAT_PICK_MAX, COMPACT_PCTS, KIND_EFFORTS, FEEDBACK_HELPERS, FEEDBACK_MERGES, FEEDBACK_MINUTES, FEEDBACK_PICKS, INSTRUCTION_HOURS, INSTRUCTION_MODES, REVIEW_MODES, SCREEN_EVERY, SERVER_SYNCS, type AgentPrefKind, type AgentRole, type AgentTrust, type KindEffort, type KindRow } from '../agent-settings.js'
 import { CHAT_ENVS, CONV_KINDS, type ChatEnv } from '../agent-kinds.js'
 import { SYNC_MODES } from '../sync-settings.js'
+import { AgentId } from './agentChatsItems.js'
+import { MY_GUIDE_IDS } from '../guide.js'
 
 type Key = keyof typeof UI_OPTIONS
 const choice = <K extends Key>(k: K) =>
@@ -50,6 +52,10 @@ export const UiSettings = z.object({
   partOn: choice('partOn'),
   linkWeight: choice('linkWeight'),
   linkUnderline: choice('linkUnderline'),
+  makeReport: choice('makeReport'),
+  makeTable: choice('makeTable'),
+  makeFigure: choice('makeFigure'),
+  makeSlides: choice('makeSlides'),
   layouts: ScreenLayouts.optional(),
   /** 배치를 저장할 때 알던 위젯 (12/8) */
   layoutKnown: z.object({ project: z.array(z.string()).optional(), projectWide: z.array(z.string()).optional(), knowledge: z.array(z.string()).optional(), papers: z.array(z.string()).optional(), figures: z.array(z.string()).optional(), home: z.array(z.string()).optional() }).strict().optional(),
@@ -57,6 +63,10 @@ export const UiSettings = z.object({
 
 /** GET · PUT /settings */
 export const SettingsView = z.object({ ui: UiSettings }).strict()
+
+/** GET /settings/made-note: 앱 밖의 에이전트 입구가 도구 설명에 넣을, 에이전트가 만드는 형식의 문장 (명세 163, 서버 madeNote.ts) */
+export const MadeNoteView = z.object({ note: z.string() }).strict()
+export type MadeNoteView = z.infer<typeof MadeNoteView>
 
 // ---------- 요청 ----------
 /** 바꿀 것만 보낸다. 고를 수 없는 값과 모르는 칸은 서버(normalizeUi)가 무시한다 (예전 설정·다른 버전의 화면과 부딪히지 않게). 배치는 고친 종류만 layoutPatch로 (12/7) */
@@ -94,6 +104,8 @@ export const AgentSettings = z.object({
   per: z.record(z.enum(AGENT_PREF_KINDS), AgentPref),
   /** 저절로 검토 (11/9) */
   review: z.enum(REVIEW_MODES),
+  /** 자동 검토의 검토자 (명세 168). 없으면 per의 role을 따른다 */
+  reviewBy: z.array(AgentId).optional(),
   /** 새 대화의 시작 권한 · 모델 · 노력. 모델 · 노력은 기본 줄만 쓰고, 다른 줄은 옛 값이다 (agent-settings.ts kindStart). 서버와 맞춘 맥은 서버의 값 */
   kinds: KindPrefs,
   /** 「묻지 않게 바꾸기」를 누른 환경 (명세 138 PR 3, agent-settings.ts kindStart). 서버와 맞춘 맥은 서버의 값 */
@@ -123,7 +135,7 @@ export const AgentSettings = z.object({
    * failed = 읽지 못한 까닭 (12/28, error와 함께만): unreachable은 서버의 앱에 닿지 못함, answered는 닿았지만 오류로 답함. 옛 버전은 보내지 않는다
    * theirs = 서버의 시작 권한 · 자동 허용 · 하는 일 · 자동 검토 (12/1): 서버에서 도는 새 대화가 쓰는 값, 맞추지 않았을 때 다른지 보이는 데 쓴다
    */
-  place: z.object({ server: z.string(), error: z.string().optional(), failed: z.enum(['unreachable', 'answered']).optional(), theirs: z.object({ per: z.record(z.enum(AGENT_PREF_KINDS), AgentPref), review: z.enum(REVIEW_MODES), kinds: KindPrefs.optional(), free: z.array(z.enum(CHAT_ENVS)).optional(), start: z.literal('isolation').optional(), limits: Limits.optional() }).strict().optional(), /** 이 컴퓨터의 격리 (「이 맥」에서 도는 대화용. isolation은 서버의 것) */ here: Isolation.optional() }).strict().optional(),
+  place: z.object({ server: z.string(), error: z.string().optional(), failed: z.enum(['unreachable', 'answered']).optional(), theirs: z.object({ per: z.record(z.enum(AGENT_PREF_KINDS), AgentPref), review: z.enum(REVIEW_MODES), reviewBy: z.array(AgentId).optional(), kinds: KindPrefs.optional(), free: z.array(z.enum(CHAT_ENVS)).optional(), start: z.literal('isolation').optional(), limits: Limits.optional() }).strict().optional(), /** 이 컴퓨터의 격리 (「이 맥」에서 도는 대화용. isolation은 서버의 것) */ here: Isolation.optional() }).strict().optional(),
   /** 저장의 결과로만 (12/1): 이번 변경으로 시작 권한이 좁아지는 열린 대화 수 (쉬는 대화는 바로, 도는 대화는 다음 차례부터, 서버 agentTrustNarrow.ts). 0이면 없음 */
   narrowed: z.number().int().positive().optional(),
 }).strict()
@@ -135,7 +147,7 @@ type KindPatch = { trust?: AgentTrust | null; model?: string | null; effort?: Ki
 /** limits는 바꾼 칸만, null은 지워 앱이 정함. compact는 옛 버전의 토큰 창 한 값(두 칸 모두의 %로 옮겨짐) */
 type LimitsPatch = { chats?: number | null; compactCentralPct?: number | null; compactOtherPct?: number | null; compact?: number | null }
 /** devReport: 'on'은 적힌 'off'를 지워 다시 켠다 (12/12). free는 환경마다 켬 · 끔 (normalizeFree). terminalOff도 환경마다이고, terminalRead는 앞 버전 화면이 보내는 스위치 하나다 (normalizeTerminal) */
-export const AgentSettingsBody = z.custom<Partial<Omit<z.infer<typeof AgentSettings>, 'per' | 'place' | 'kinds' | 'free' | 'isolation' | 'limits' | 'chatCap' | 'devReport' | 'terminalRead' | 'terminalOff' | 'start' | 'mergeSeen'>> & { per?: Partial<Record<AgentPrefKind, AgentPrefPatch>>; kinds?: Partial<Record<KindRow, KindPatch>>; free?: Partial<Record<ChatEnv, boolean>>; limits?: LimitsPatch; devReport?: 'on' | 'off'; terminalRead?: 'on' | 'off'; terminalOff?: Partial<Record<ChatEnv, boolean>>; start?: 'isolation' | null; mergeSeen?: boolean }>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
+export const AgentSettingsBody = z.custom<Partial<Omit<z.infer<typeof AgentSettings>, 'per' | 'place' | 'kinds' | 'free' | 'isolation' | 'limits' | 'chatCap' | 'devReport' | 'terminalRead' | 'terminalOff' | 'start' | 'mergeSeen' | 'reviewBy'>> & { reviewBy?: z.infer<typeof AgentId>[] | null; per?: Partial<Record<AgentPrefKind, AgentPrefPatch>>; kinds?: Partial<Record<KindRow, KindPatch>>; free?: Partial<Record<ChatEnv, boolean>>; limits?: LimitsPatch; devReport?: 'on' | 'off'; terminalRead?: 'on' | 'off'; terminalOff?: Partial<Record<ChatEnv, boolean>>; start?: 'isolation' | null; mergeSeen?: boolean }>((v) => !!v && typeof v === 'object' && !Array.isArray(v), { message: 'Expected an object' })
 
 /** GET · PUT /settings/sync (설정 › 동기화, 10/19). 지금 쓰는 값(저장 안 한 칸은 앱을 켤 때 정한 값)과, 이 앱에서 그 일을 하는지 */
 const SyncChoice = z.object({ mode: z.enum(SYNC_MODES), every: z.number().int().positive() }).strict()
@@ -186,6 +198,35 @@ export const CommonRulesSaved = z.object({
 export type CommonRulesView = z.infer<typeof CommonRulesView>
 export type CommonRulesBody = z.infer<typeof CommonRulesBody>
 export type CommonRulesSaved = z.infer<typeof CommonRulesSaved>
+
+// ---------- 앱에 든 지침을 내 글로 (명세 157, 서버 routes/myGuides.ts) ----------
+/** use = 사용자가 고른 글, using = 지금 대화가 받는 글. problem = 내 글을 골랐지만 비었거나 읽지 못해 앱의 글을 보내는 까닭. changed = 내 글을 고친 뒤 앱의 원래 글이 바뀜 */
+export const MyGuideState = z.object({ use: z.enum(['mine', 'app']), using: z.enum(['mine', 'app']), problem: z.enum(['empty', 'unreadable']).nullable(), changed: z.boolean() }).strict()
+export const MyGuideView = z.object({
+  id: z.enum(MY_GUIDE_IDS),
+  /** 정본의 자리 (앱 저장소 기준) */
+  source: z.string(),
+  /** 앱의 글과 그 hash (저장할 때 appHash) */
+  app: z.string(),
+  appHash: z.string(),
+  /** 내 글. 아직 바꾸지 않았으면 null */
+  mine: MyGuideState.extend({ body: z.string(), updated: z.string().nullable(), unpublished: z.boolean() }).strict().nullable(),
+  /** 내 글 파일의 자리(홈은 ~)와 hash (고칠 때 baseHash). 파일이 없어도 있다 */
+  file: z.string(),
+  hash: z.string(),
+}).strict()
+/** GET /settings/my-guides */
+export const MyGuides = z.object({ guides: z.array(MyGuideView) }).strict()
+/** PUT /settings/my-guides/:id: 내 글로 저장한다. appHash = 고칠 때 본 앱의 글 */
+export const MyGuideBody = z.object({ body: z.string().max(200_000), baseHash: z.string(), appHash: z.string().regex(/^[0-9a-f]{16}$/) }).strict()
+/** POST /settings/my-guides/:id/use: 앱의 글로 되돌리거나 내 글을 다시 고른다. 내 글의 파일은 남는다. appHash = 사용자가 본 앱의 글: 바뀌었다는 띠를 닫으면 적는다 */
+export const MyGuideUseBody = z.object({ use: z.enum(['mine', 'app']), baseHash: z.string(), appHash: z.string().regex(/^[0-9a-f]{16}$/).optional() }).strict()
+export const MyGuideSaved = z.object({ guide: MyGuideView, published: z.object({ pushed: z.boolean(), message: z.string() }).strict().nullable() }).strict()
+
+export type MyGuideState = z.infer<typeof MyGuideState>
+export type MyGuideView = z.infer<typeof MyGuideView>
+export type MyGuides = z.infer<typeof MyGuides>
+export type MyGuideSaved = z.infer<typeof MyGuideSaved>
 
 /**
  * GET /settings/ai-key · PUT /settings/ai-key(키 넣기) · DELETE /settings/ai-key/:provider(키 지우기): 앱이 직접 묻는 AI의 키 (설정 › 에이전트 › 계정, 서버 aiKey.ts).

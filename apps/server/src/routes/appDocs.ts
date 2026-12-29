@@ -61,6 +61,7 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
     write: async (_, p, body, seen) => { await writer.proposed(p, seen, body, 'approve'); return {} },
   }
   // 에이전트의 「다시 시도」 (doc_pr_retry): 부르는 대화는 대화 쪽이 확인한다 (agentChatsAppPr.ts docRetry). 이 파일의 길은 열지 않는다
+  if (checker) ctx.goalCheck = checker.goal
   if (writer) ctx.docRetry = (number) => writer.retryPr(number)
   /** 쓰는 길은 화면의 사용자만: 에이전트의 요청은 거절한다 */
   const user = (req: FastifyRequest) => {
@@ -122,7 +123,7 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
 
   app.post('/api/app-docs/write', replies(C.AppDocWritten), async (req): Promise<C.AppDocWritten> => {
     const on = user(req), b = parseBody(C.AppDocWriteBody, req.body)
-    return b.op === 'words' ? on.checker.approve(b.id) : on.writer.do(b)
+    return b.op === 'words' ? on.checker.approve(b.id) : b.op === 'bundle' ? on.checker.approveBundle(b.path, b.key) : on.writer.do(b)
   })
   app.post('/api/app-docs/write/act', replies(C.AppDocActed), async (req): Promise<C.AppDocActed> => {
     const on = user(req), { chat = null, ...r } = await on.writer.choose(parseBody(C.AppDocWriteAct, req.body))
@@ -131,6 +132,11 @@ export function registerAppDocs(app: FastifyInstance, ctx: RouteContext, turns?:
   app.post('/api/app-docs/check', replies(C.AppDocCheck), async (req): Promise<C.AppDocCheck> => {
     const on = user(req)
     return on.checker.start(parseBody(C.AppDocCheckBody, req.body))
+  })
+  app.get('/api/app-docs/bundle', replies(C.AppDocBundle), async (req): Promise<C.AppDocBundle> => {
+    const { checker } = user(req), { path: p } = parseBody(C.AppDocBundleQuery, req.query)
+    await checker.collect()
+    return checker.bundle(p)
   })
   app.delete('/api/app-docs/check', replies(C.AppDocOk), async (req): Promise<C.AppDocOk> => {
     user(req).checker.drop(parseBody(C.AppDocCheckId, req.query).id)

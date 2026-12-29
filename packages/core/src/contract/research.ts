@@ -5,6 +5,7 @@
 import { z } from 'zod'
 import type { JournalEntry as JournalEntryType } from '../journal.js'
 import type { PdfBox as PdfBoxType } from '../synctex.js'
+import { MADE_FORMATS } from '../output-formats.js'
 
 // ---------- 다른 갈래도 쓰는 것 ----------
 
@@ -141,6 +142,9 @@ export const ProjectSources = z.object({
   manuscript: ManuscriptSource.optional(),
   manuscripts: z.array(ManuscriptSource),
 }).strict()
+/** 프로젝트가 고른, 에이전트가 만드는 형식 (output-formats.ts) */
+const MADE = { report: z.enum(MADE_FORMATS.makeReport), table: z.enum(MADE_FORMATS.makeTable), figure: z.enum(MADE_FORMATS.makeFigure), slides: z.enum(MADE_FORMATS.makeSlides) }
+export const OutputFormatChoices = z.object(MADE).partial().strict()
 /** research.yaml (서버 workbench.ts의 ResearchInfo) */
 export const ResearchInfo = z.object({
   title: z.string(),
@@ -155,6 +159,8 @@ export const ResearchInfo = z.object({
   image: z.string().optional(),
   /** 고유 폴더 folders: 의 줄 그대로 ("폴더 — 설명"). 없으면 칸이 없다 */
   folders: z.array(z.string()).optional(),
+  /** 이 프로젝트에서 에이전트가 만드는 형식 output-formats: (명세 163). 고른 칸만, 없으면 앱 설정을 따른다 */
+  outputFormats: OutputFormatChoices.optional(),
 }).strict()
 /** 끝내지 않은 할 일 하나: 기록 파일(comments/<대상>.md)의 할 일 기록 */
 export const OpenTodo = z.object({
@@ -328,7 +334,11 @@ export const PartDoc = z.object({ content: z.string(), hash: z.string(), movedTo
 export const MainNoteCandidate = z.object({ path: z.string(), title: z.string() }).strict()
 export const MainNoteCandidates = z.object({ candidates: z.array(MainNoteCandidate), hash: z.string() }).strict()
 /** POST /notes */
-export const CreatedNote = z.object({ path: z.string(), name: z.string(), kind: z.enum(['note', 'calc']), copied: z.number(), skipped: z.array(z.string()) }).strict()
+export const CreatedNote = z.object({ path: z.string(), name: z.string(), kind: z.enum(['note', 'calc']), copied: z.number(), skipped: z.array(z.string()), /** 딸린 작업의 id */ task: z.string().optional() }).strict()
+/** 운영 문서 (명세 158): folder = workbench/operations/ 바로 아래 폴더의 이름, 맨 위면 null */
+export const OperatingDoc = z.object({ file: z.string(), title: z.string(), folder: z.string().nullable() }).strict()
+/** POST /operating-docs. file = 파일 이름(영문 소문자 · 숫자 · 하이픈.md). 없으면 제목으로 짓는다 */
+export const CreateOperatingDocBody = z.object({ title: z.string().trim().min(1).max(120), folder: z.string().nullable().optional(), file: z.string().optional() }).strict()
 /** POST /manuscript/body-only. template: research.yaml에 새로 적은 서식 */
 export const BodyOnlyResult = z.object({ path: z.string(), removedHead: z.boolean(), removedFront: z.number(), macros: z.number(), template: z.string().optional() }).strict()
 export const AllBodyOnlyResult = z.object({ notes: z.number(), template: z.string().optional() }).strict()
@@ -417,12 +427,13 @@ export const ContentBody = z.object({ content: z.string(), baseHash: z.string() 
 export const JournalAddBody = z.object({ kind: z.enum(['memo']), text: z.string(), target: z.string().optional() })
 /** 할 일 끝냄(done) 또는 글 고치기(text). was·link: 읽을 때의 글과 연결 (그새 바뀌었으면 409) */
 export const JournalPatchBody = z.object({ was: z.string(), done: z.boolean().optional(), text: z.string().optional(), link: z.string().optional() })
-export const InfoBody = z.object({ title: z.string().optional(), question: z.string().optional(), started: z.string().optional(), image: z.string().optional(), folders: z.array(z.string()).optional(), baseHash: z.string().optional() })
+export const InfoBody = z.object({ title: z.string().optional(), question: z.string().optional(), started: z.string().optional(), image: z.string().optional(), folders: z.array(z.string()).optional(), /** null은 그 칸을 지워 앱 설정을 따름 */ outputFormats: z.object({ report: MADE.report.nullable(), table: MADE.table.nullable(), figure: MADE.figure.nullable(), slides: MADE.slides.nullable() }).partial().strict().optional(), baseHash: z.string().optional() })
 export const PartSaveBody = z.object({ file: z.string(), content: z.string(), baseHash: z.string() })
 export const MainNoteBody = z.object({ path: z.string(), name: z.string().optional(), baseHash: z.string().optional() })
 /** 연구노트·계산 노트의 note.yaml 정보. baseHash: 노트 목록 줄의 hash */
 export const NoteMetaBody = z.object({ summary: z.string().optional(), done: z.boolean().optional(), state: z.enum(NOTE_STATES).optional(), resume: z.string().optional(), baseHash: z.string().optional() })
 /** from: 복사할 원고 key (없으면 빈 노트). chat: 앱 안 에이전트 대화가 만들면 그 대화 (12/28, 이 노트의 댓글을 먼저 받는다) */
+/** chat = 노트를 만든 대화. 작업을 맡은 대화면 노트가 그 작업에 딸린다 (명세 156) */
 export const CreateNoteBody = z.object({ kind: z.enum(['note', 'calc']), name: z.string(), from: z.string().optional(), chat: z.string().max(200).optional() })
 
 export type LatexProblem = z.infer<typeof LatexProblem>
@@ -481,6 +492,7 @@ export type ManuscriptCompileResult = z.infer<typeof ManuscriptCompileResult>
 export type PartDoc = z.infer<typeof PartDoc>
 export type MainNoteCandidate = z.infer<typeof MainNoteCandidate>
 export type MainNoteCandidates = z.infer<typeof MainNoteCandidates>
+export type OperatingDoc = z.infer<typeof OperatingDoc>
 export type CreatedNote = z.infer<typeof CreatedNote>
 export type BodyOnlyResult = z.infer<typeof BodyOnlyResult>
 export type AllBodyOnlyResult = z.infer<typeof AllBodyOnlyResult>

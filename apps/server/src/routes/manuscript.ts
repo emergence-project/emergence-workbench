@@ -9,7 +9,10 @@ import { allManuscripts, compileManuscript, manuscriptEdit, manuscriptInfo, manu
 import { recordScopeOf } from '../pdfRecords.js'
 import { mainNoteCandidates, setMainNote, unsetMainNote } from '../mainNote.js'
 import { createNote, makeAllBodyOnly, makeBodyOnly } from '../noteCopy.js'
+import { hashOf } from '../fsutil.js'
+import { isOperatingFile, readOperatingDoc } from '../operatingDocs.js'
 import { writeNoteMeta } from '../noteMeta.js'
+import { noteTaskOf } from '../taskReport2.js'
 import { exportNotes } from '../noteExport.js'
 import { sharedMacrosTex } from '../latexFiles.js'
 import { requireHash, WorkbenchError, ConflictError } from '../workbench.js'
@@ -48,6 +51,8 @@ export function registerManuscript(app: FastifyInstance, ctx: RouteContext): voi
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/manuscripts', replies(C.ManuscriptList), async (req): Promise<C.ManuscriptList> => allManuscripts(wbOf(req.params.rid)))
   app.get<{ Params: { rid: string }; Querystring: { file: string } }>('/api/researches/:rid/manuscript/part', replies(C.PartDoc), async (req): Promise<C.PartDoc> => {
     if (typeof req.query.file !== 'string') throw new WorkbenchError(400, t('file이 필요함', 'file is required'))
+    // 운영 문서도 노트와 같은 길로 읽는다 (명세 158)
+    if (isOperatingFile(req.query.file)) { const { content } = readOperatingDoc(wbOf(req.params.rid), req.query.file); return { content, hash: hashOf(content) } }
     return readPart(wbOf(req.params.rid), req.query.file)
   })
   app.put<{ Params: { rid: string } }>('/api/researches/:rid/manuscript/part', replies(C.Saved), async (req, reply) => {
@@ -125,7 +130,8 @@ export function registerManuscript(app: FastifyInstance, ctx: RouteContext): voi
   })
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/notes', replies(C.CreatedNote), async (req): Promise<C.CreatedNote> => {
     const { chat, ...input } = parseBody(C.CreateNoteBody, req.body)
-    const made = createNote(wbOf(req.params.rid), input, { setup: registry.template(registry.latexDefault), authors: registry.authors }, registry.latexTemplates)
+    const wb = wbOf(req.params.rid)
+    const made = createNote(wb, input, { setup: registry.template(registry.latexDefault), authors: registry.authors }, registry.latexTemplates, noteTaskOf(wb, chat))
     // 이 노트를 만든 대화 (12/28): 「수정 검토」의 댓글을 먼저 받는다
     if (chat) noteMadeBy(registry, { kind: 'note', rid: req.params.rid, file: made.path }, chat)
     return made

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { usePhone } from './phoneLayout'
-import { ConflictError, notesApi, type NoteRow, type LibraryInfo, type ManuscriptInfo, type ManuscriptPart, type ResearchApi, type ResearchSummary } from './api'
-import { frontMatterEnd, type BlockStatus } from '@rw/core'
+import { ConflictError, notesApi, restoreVersion, type NoteRow, type LibraryInfo, type ManuscriptInfo, type ManuscriptPart, type ResearchApi, type ResearchSummary } from './api'
+import { frontMatterEnd, isTaskNote, type BlockStatus } from '@rw/core'
 import type { FlashAction } from './App'
 import { statusLabel } from './format'
 import { NOTE_STATE, NoteStatus } from './NoteStatus'
@@ -22,6 +22,9 @@ import { NOT_DELETED, reloadMenuItem, useDocTools } from './docTools'
 import { ReviewMark } from './noteInfoParts'
 import { CompileSettings, ExportLink, groupOf, savedLatexChoice } from './NoteExport'
 import { MarkdownNoteBody } from './MarkdownNote'
+import { NoteCanonCard } from './AgentCanonCard'
+import { CanonDialog, canMoveToCanon, CANON_MOVE } from './CanonDialog'
+import { TaskNoteLine } from './TaskNotes'
 import { linesOf } from './suggestionText'
 import { sameReviewTarget, takeSpot, useReviewTargetOwner, useSuggestionReview } from './suggestionView'
 import { BLOCK_CHANGED } from './BlockMenu'
@@ -220,6 +223,14 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   // 잠금 · 이름 · Finder · 지우기는 개념노트와 같은 문서 도구 (명세 70)
   const tools = useDocTools({ rid, doc: row?.file === file ? file : null, stamp: row?.hash, onSaved, onChanged,
     beforeRemove: edit.finishForDelete, onGone: () => noteGone(rid, { k: 'part', file }), onBack: (doc) => go({ page: 'part', rid, file: doc }) })
+  /** 「정본으로 옮기기…」 (명세 156): 「옮기기…」 바로 아래. 고치던 글을 먼저 저장해 확인하는 글이 저장된 글과 같게 한다 */
+  const [canon, setCanon] = useState(false)
+  const startCanon = async () => {
+    if (!await edit.finishForDelete()) return onSaved(t('저장하지 못한 글이 있어 옮기지 않았습니다. 저장 상태를 확인해 주세요.', 'Not moved: some text is not saved. Check the save status.'))
+    await tools.endEdit()
+    setCanon(true)
+  }
+  const docMenu = tools.menu.flatMap((x) => x.ui === '노트 옮기기' && row && canMoveToCanon(row) ? [x, { label: `${CANON_MOVE()}…`, ui: '정본으로 옮기기', disabled: tools.busy, tip: t('주제를 고르고 확인함을 함께 적습니다', 'Pick a topic and mark the note as reviewed'), onClick: () => void startCanon() }] : [x])
   const reading = useRef(() => 0), [at, setAt] = useState(0)
   const startEdit = async () => {
     const place = reading.current()
@@ -251,7 +262,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   }
   const problems = ms.result?.problems ?? []
   const title = row?.title ?? info?.name ?? file
-  const conflict = save === 'conflict'
+  const conflict = save === 'conflict', ofTask = !!row && row.file === file && isTaskNote(row)
   // 본문 찾기로 연 줄 (명세 87 PR 3): 막 연 것만 (다시 이 노트를 열 때 그 자리로 또 내려가지 않게)
   const found = useMemo(() => freshReveal(ms.reveal, file), [ms.reveal, file])
   return (
@@ -265,13 +276,14 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
         view, onView: edit.setView,
         onEdit: () => void startEdit(), editDisabled: text === null || conflict || tools.busy, onDone: () => void finish(),
         onCompile: () => void compile(), compiling: ms.compiling, compileDisabled: !info || text === null || conflict, compileTip: t(`컴파일 — ${title}`, `Compile: ${title}`), compileUi: '원고 컴파일',
-        menu: partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload, docMenu: row?.file === file ? tools.menu : undefined }),
+        menu: partMenu({ rid, rapi, info, file, row, onShowPdf, onSaved, onChanged, csOpen: () => setCs(true), exOpen: () => setEx(true), reload, docMenu: row?.file === file ? docMenu : undefined }),
         anchors: info && <>
           {cs && <CompileSettings rid={rid} ms={info} control={{ open: cs, setOpen: setCs }} disabled={ms.compiling || text === null} onCompile={() => void compile()} />}
           {ex && <ExportLink rid={rid} ms={info} control={{ open: ex, setOpen: setEx }} />}
         </>,
       }}>
         {tools.dialog}
+        {canon && row && <CanonDialog rid={rid} notes={[row]} onClose={() => setCanon(false)} onMoved={onChanged} />}
         {problems.length > 0 && (
           <div className="problems"><div className="problems-head">{t(`PDF 오류 ${problems.length}`, `PDF errors ${problems.length}`)}</div>
             {problems.slice(0, 8).map((p, i) => <div key={i} className="problem"><span>{p.message}</span></div>)}
@@ -281,7 +293,8 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
         )}
         {text !== null && <MarkdownNoteBody rid={rid} text={text} rapi={rapi} kind="note" file={file} target={noteTarget(file, info?.name)} editing={editing}
           view={view} onDraft={onDraft} onBlock={tools.doc && !tools.doc.locked && !conflict && !phone ? onBlock : undefined} tocOwner={tocOwner} found={found} reading={reading} at={at} replace={replace}
-          head={!editing && <NoteHead title={title} editing={false} />}
+          head={!editing && <>{ofTask && <NoteCanonCard rid={rid} file={file} />}<NoteHead title={title} editing={false} />{ofTask && row && <TaskNoteLine rid={rid} row={row} />}</>}
+          onRestore={ofTask && tools.doc && !tools.doc.locked && !conflict && !phone ? async (c) => { await restoreVersion(rid, { path: file, commit: c.hash }); await load() } : undefined}
           cites={(root, active) => <NoteCitedPapers rid={rid} rapi={rapi} text={text} library={library} onSaved={onSaved} onLibraryChanged={onLibraryChanged} root={root} active={active} />}
           onSave={(t) => { onDraft(t); void saveNow() }} onCancel={() => void finish()} />}
     </NoteScreen>

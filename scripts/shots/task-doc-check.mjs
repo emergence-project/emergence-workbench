@@ -87,7 +87,7 @@ await caseOf('plan-edit',ids.plan, async (page, ui) => {
   const before = (await read(ids.plan)).v2
   assert.equal(before.planBy, 'agent')
   const n = await chats()
-  const sec = ui('목표 · 끝낼 조건 · 계획')
+  const sec = ui('요청')
   await sec.getByRole('button', { name: '수정', exact: true }).click()
   const area = sec.locator('textarea')
   await area.fill(`${await area.inputValue()}\n\n사용자가 더한 줄`)
@@ -104,7 +104,7 @@ await caseOf('plan-edit',ids.plan, async (page, ui) => {
 })
 
 await caseOf('plan-conflict', ids.end, async (page, ui) => {
-  const sec = ui('목표 · 끝낼 조건 · 계획')
+  const sec = ui('요청')
   await sec.getByRole('button', { name: '수정', exact: true }).click()
   await sec.locator('textarea').first().fill('내가 적는 글')
   const put = await fetch(`${R}/tasks/${ids.end}/plan`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: '다른 창에서 고친 글', baseHash: (await read(ids.end)).v2.reportHash }) })
@@ -443,7 +443,7 @@ await caseOf('add-refs', mail.task, async (page, ui) => {
   assert.match(after.references[0], /^\[@doe\w+\]$/)
   assert.equal(after.references[1], '어제 회의')
   // 문서의 저장소 경로 링크는 파일 탭으로
-  await ui('목표 · 끝낼 조건 · 계획').locator('a[href^="workbench/"]').click()
+  await ui('요청').locator('a[href^="workbench/"]').click()
   await page.waitForURL(/#\/r\/[^/]+\/(f|file)/)
 })
 
