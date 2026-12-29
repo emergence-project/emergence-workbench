@@ -113,8 +113,9 @@ export function landing(ctx: MoveCtx, world: World, note: WorldNote, to: DocMove
   const { lib } = ctx.place
   const { fm, body } = splitFrontmatter(note.raw)
   const yamlFile = path.join(path.dirname(note.file), 'note.yaml')
-  const { title: _t, name: _n, summary, description, locked: _l, topics: _to, task: _task, ...kept } = note.rid === LIBRARY_RID ? fm : { ...fm, ...(fs.existsSync(yamlFile) ? yamlOf(fs.readFileSync(yamlFile, 'utf8')) : {}) }
+  const { title: _t, name: _n, summary, description, locked: _l, topics: _to, task: _task, scope: _scope, ...kept } = note.rid === LIBRARY_RID ? fm : { ...fm, ...(fs.existsSync(yamlFile) ? yamlOf(fs.readFileSync(yamlFile, 'utf8')) : {}) }
   const about = description ?? summary
+  // 지식 종류(scope)는 라이브러리의 말이라 가져가지 않는다 (명세 165)
   // task(나온 작업)는 떠나는 프로젝트의 작업을 가리키므로 가져가지 않는다 (명세 156)
   // 첫 줄의 「# 제목」은 개념노트에만 둔다: 프로젝트 노트는 머리에 제목이 따로 있다
   const lines = body.split('\n'), at = lines.findIndex((l) => l.trim()), titled = at >= 0 && isTitleLine(lines[at], note.title)

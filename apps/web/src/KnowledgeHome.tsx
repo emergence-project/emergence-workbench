@@ -206,10 +206,11 @@ function openConcept(id: string) {
 }
 
 /**
- * "＋ 개념노트 만들기" (첫 화면 최근 노트의 맨 앞 점선 카드 · 지식 목록의 맨 위 줄): 팝업 메뉴 직접 쓰기 / 에이전트에게 초안 맡기기.
+ * "＋ 개념노트 만들기" (첫 화면 최근 노트의 맨 앞 점선 카드 · 지식 목록의 머리줄 단추): 팝업 메뉴 직접 쓰기 / 에이전트에게 초안 맡기기.
+ * look 'button'은 목록 머리줄의 단추. shared면 처음부터 프로젝트 공통지식으로 만들고(명세 165), 직접 쓰기뿐이라 메뉴 없이 바로 제목을 묻는다.
  * 맡기기는 모르는 말 · 막힌 점 한 줄을 공부할 것(to-learn.yaml)에 남기고 맥의 Claude에게 초안을 부탁한다(기존 learn API).
  */
-export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { look?: 'row' | 'card'; onChanged(): void; onSaved(msg: string): void; onDrafted(): void }) {
+export function MakeConcept({ look = 'row', shared, onChanged, onSaved, onDrafted }: { look?: 'row' | 'card' | 'button'; shared?: boolean; onChanged(): void; onSaved(msg: string): void; onDrafted(): void }) {
   const [open, setOpen] = useState<null | 'menu' | 'agent'>(null)
   const [term, setTerm] = useState('')
   const [note, setNote] = useState('')
@@ -218,10 +219,10 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
 
   const write = async () => {
     setOpen(null)
-    const title = await askText({ title: t('새 개념노트', 'New concept note'), label: t('제목', 'Title'), placeholder: t('예: Euler characteristic', 'e.g. Euler characteristic'), hint: t('교과서 수준으로, 어느 연구에서나 같은 내용만 적습니다.', 'Write at textbook level: only what is the same in every project.'), ok: t('만들기', 'Create') })
+    const title = await askText({ title: shared ? t('새 프로젝트 공통지식', 'New shared project knowledge') : t('새 개념노트', 'New concept note'), label: t('제목', 'Title'), placeholder: t('예: Euler characteristic', 'e.g. Euler characteristic'), hint: shared ? t('맞는 조건을 본문 맨 앞에 적습니다. 프로젝트 이름은 적지 않습니다.', 'Start the body with the conditions it holds under. Do not name projects.') : t('교과서 수준으로, 어느 연구에서나 같은 내용만 적습니다.', 'Write at textbook level: only what is the same in every project.'), ok: t('만들기', 'Create') })
     if (!title?.trim()) return
     try {
-      const { id, existed } = await api.createConcept({ title: title.trim() })
+      const { id, existed } = await api.createConcept({ title: title.trim(), ...(shared && { shared }) })
       if (existed) onSaved(t(`"${title.trim()}"${josa(title.trim(), '은')} 이미 있는 개념노트라 그 노트를 열었습니다`, `"${title.trim()}" already exists, so its concept note was opened`))
       else onChanged()
       openConcept(id)
@@ -245,10 +246,12 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
 
   return (
     <>
-      <AddRow ref={anchor} card={look === 'card'} className="make-concept" ui="개념노트 만들기" aria-haspopup="menu" aria-expanded={!!open} onClick={() => setOpen((v) => (v ? null : 'menu'))}
-        label={t('개념노트 만들기', 'New concept note')} />
+      {look === 'button' ? <Button ref={anchor} sm on={!!open} data-ui="개념노트 만들기" aria-haspopup={shared ? 'dialog' : 'menu'} aria-expanded={shared ? undefined : !!open}
+        onClick={() => (shared ? void write() : setOpen((v) => (v ? null : 'menu')))}>{t('+ 만들기', '+ New')}</Button>
+      : <AddRow ref={anchor} card={look === 'card'} className="make-concept" ui="개념노트 만들기" aria-haspopup="menu" aria-expanded={!!open} onClick={() => setOpen((v) => (v ? null : 'menu'))}
+        label={t('개념노트 만들기', 'New concept note')} />}
       {open && (
-        <Popover anchor={anchor} onClose={() => setOpen(null)} align="start" follow className={`kh-pop${open === 'agent' ? ' form' : ''}`} role={open === 'menu' ? 'menu' : 'dialog'} data-ui="개념노트 만들기 메뉴">
+        <Popover anchor={anchor} onClose={() => setOpen(null)} align={look === 'button' ? 'end' : 'start'} follow className={`kh-pop${open === 'agent' ? ' form' : ''}`} role={open === 'menu' ? 'menu' : 'dialog'} data-ui="개념노트 만들기 메뉴">
           {open === 'menu' ? <>
             <button role="menuitem" data-ui="직접 쓰기" onClick={() => void write()}>{Icon.plus}<span>{t('직접 쓰기', 'Write it yourself')}</span></button>
             <button role="menuitem" data-ui="에이전트에게 초안 맡기기" onClick={() => setOpen('agent')}>{Icon.spark}<span>{t('에이전트에게 초안 맡기기', 'Delegate a draft to an agent')}<span className="kh-hint">{t(' · 모르는 말 적기', ' · enter an unfamiliar term')}</span></span></button>
