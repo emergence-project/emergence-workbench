@@ -31,7 +31,7 @@ const Status: z.ZodType<DevStatus> = z.object({
   }).strict()),
   later: z.number().int(),
   todos: z.object({ mine: z.array(Todo), next: z.array(Todo), later: z.array(Todo) }).strict(),
-  questions: z.array(z.object({ id: z.string(), title: z.string(), background: nullable, options: z.array(AskOption), multi: z.boolean().optional(), source: Words, to: AskTo, from: z.string().optional() }).strict()),
+  questions: z.array(z.object({ id: z.string(), title: z.string(), background: nullable, options: z.array(AskOption), multi: z.boolean().optional(), recommended: z.array(z.string()).optional(), source: Words, to: AskTo, from: z.string().optional() }).strict()),
   unread: z.array(z.string()),
 }).strict()
 

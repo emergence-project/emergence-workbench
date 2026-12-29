@@ -214,8 +214,8 @@ export function compareDoc(text: string, line: string): string {
   })!
 }
 
-/** 물음 하나 아래에 답을 적는다. 이미 답했거나 물음이 없으면 null. id = Q1, 번호 없는 물음(「승인할 내용」의 「정할 것」)은 Q */
-function answerIn(seen: string[], raw: string[], from: number, to: number, id: string, words: string): boolean {
+/** 물음 하나 아래에 답을 적는다. 이미 답했거나 물음이 없으면 null. id = Q1, 번호 없는 물음(「승인할 내용」의 「정할 것」)은 Q. was = 바꿀 답: 지금 적힌 답과 글자까지 같을 때만 그 줄을 바꾼다 */
+function answerIn(seen: string[], raw: string[], from: number, to: number, id: string, words: string, was?: string): boolean {
   const q = id === 'Q' ? /^(\s*)[-*][ \t]+\*\*정할 것\.\*\*/ : new RegExp(`^(\\s*)[-*][ \\t]+(?:\\*\\*)?${id}\\.`)
   const at = seen.findIndex((l, i) => i >= from && i < to && q.test(l))
   if (at < 0) return false
@@ -225,9 +225,15 @@ function answerIn(seen: string[], raw: string[], from: number, to: number, id: s
     const l = seen[end]!
     if (!l.trim()) continue
     if (/^\s*/.exec(l)![0].length <= pad.length) break
-    if (/^\s+[-*][ \t]+답:[ \t]*\S/.test(l)) return false
+    const old = /^\s+[-*][ \t]+답:[ \t]*(\S.*)$/.exec(l)?.[1]
+    if (old !== undefined) {
+      if (was === undefined || old.trim() !== was) return false
+      raw[end] = `${pad}  - 답: ${words}`
+      return true
+    }
     last = end
   }
+  if (was !== undefined) return false
   raw.splice(last + 1, 0, `${pad}  - 답: ${words}`)
   return true
 }
@@ -247,12 +253,12 @@ const rangesOf = (seen: string[], name: string): [number, number][] => {
   return [[at, end < 0 ? seen.length : end]]
 }
 /** 명세 · 목표의 물음에 답을 적는다. 두 칸에 같은 번호의 물음이 있으면 어느 것의 답인지 몰라 null이다 */
-export const answerSpec = (text: string, id: string, day: string, words: string): string | null => edit(text, (seen, raw) => {
+export const answerSpec = (text: string, id: string, day: string, words: string, was?: string): string | null => edit(text, (seen, raw) => {
   if (!/^Q\d*$/.test(id)) return false
   const report = isReport(seen), parts = rangesOf(seen, id === 'Q' && !report ? '내가 읽을 것' : '정할 것'), said = `${day} · ${oneLineWords(words)}`
-  if (report && id === 'Q') return answerPart(seen, raw, parts, said)
+  if (report && id === 'Q') return was === undefined && answerPart(seen, raw, parts, said)
   const own = report ? parts.filter(([a, b]) => seen.slice(a, b).some((l) => new RegExp(`^[-*][ \\t]+(?:\\*\\*)?${id}\\.`).test(l))) : parts
-  return own.length === 1 && answerIn(seen, raw, own[0]![0], own[0]![1], id, said)
+  return own.length === 1 && answerIn(seen, raw, own[0]![0], own[0]![1], id, said, was)
 })
 
 // ---------- 할 일 파일 ----------
