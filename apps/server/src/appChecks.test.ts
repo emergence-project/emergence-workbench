@@ -55,6 +55,15 @@ describe('app_checks', () => {
     expect(r.log).not.toContain('Timed out')
   })
 
+  it('나눈 작업이 실패하면 관문의 기록과 섞여도 실패한 시험의 이름을 앞에 싣는다 (명세 159)', async () => {
+    const link = 'https://github.com/o/r/actions/runs/8/job/2'
+    const log = ['server (2)\tTest\t FAIL  src/b.test.ts > keeps the file', ...Array.from({ length: 3000 }, (_, i) => `server (2)\tTest\tline ${i}`), 'check\tRun node\tserver: failure', 'check\tRun node\t##[error]Process completed with exit code 1.'].join('\n')
+    const f = fakeGh({ rows: [PROTECTED, { name: 'rules', state: 'SUCCESS' }, { name: 'server (1)', state: 'SUCCESS' }, { name: 'server (2)', state: 'FAILURE', link }, { name: 'check', state: 'FAILURE', link }], log })
+    const r = await work(f.gh).checks(DIR, 'claude/x')
+    expect(r).toMatchObject({ done: true, ok: false })
+    expect(r.log!.startsWith('Failures (1):\nFAIL src/b.test.ts > keeps the file\n')).toBe(true)
+  })
+
   it('시간 초과로 끝난 검사는 실패 기록이 비어 있어도 검사 이름과 까닭을 알린다 (12/26 피드백)', async () => {
     const summary = 'JOBS\n✓ check in 10m21s (ID 2)\nX shots in 15m6s (ID 1)\n\nANNOTATIONS\nX The job has exceeded the maximum execution time of 15m0s\nshots: .github#1\n\n! Node.js 20 is deprecated.\ncheck: .github#2\n'
     const rows = [PROTECTED, { name: 'check', state: 'SUCCESS' }, { name: 'shots', state: 'CANCELLED', link: 'https://github.com/o/r/actions/runs/5/job/1' }]

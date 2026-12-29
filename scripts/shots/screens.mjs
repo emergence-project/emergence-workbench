@@ -56,7 +56,9 @@ export const DEFAULT_SCREENS = [
   // 주제 화면 (10/5 시안 3단계): 노트 카드 격자, 주제 고치기 창, 주제 없는 노트("노트들")
   ['topic', '#/r/{rid}/t/coloring', '노트 카드 목록'],
   ['topic-edit', '#/r/{rid}/t/coloring', '주제 고치기 창', '주제 고치기'],
-  ['loose-notes', '#/r/{rid}/t/__loose', '노트 카드 목록'],
+  // 주제 옮기기 (12/29 안 가): 다른 프로젝트를 고른 모습. 함께 옮기는 것과 남는 것이 보여야 한다
+  ['topic-move', '#/r/{rid}/t/kempe', '[data-ui="옮기면 바뀌는 것"] .mv-sec', ['주제 옮기기', '[data-ui="옮길 곳"]:not([disabled])']],
+  ['loose-notes','#/r/{rid}/t/__loose', '노트 카드 목록'],
   ['notes', '#/r/{rid}/notes', '원고 목록'],
   // 기록 화면 (명세 108, 12/28 카드 격자 하나): 머릿줄(노트 고르기 · 모두 · 내 차례 · 필터 · 선택), 검토할 문서, 카드 격자, 접힌 완료, 입력란. 옛 주소 todo · log도 같은 화면을 연다
   ['records', '#/r/{rid}/records', '작업 기록 목록'],
