@@ -3,7 +3,7 @@
  * 높이는 --side-row-h(하위 줄 --side-sub-h), 묶음 이름의 글자는 --t-list-* (tokens.css). 여기 값을 바꾸면 모든 왼쪽 사이드바가 함께 바뀐다.
  * 화면 CSS는 자리(들임 · 여백)만 정한다.
  */
-.nav, .tree-head, .side-grp > summary { display: flex; align-items: center; gap: var(--sp-2); box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--side-row-h); padding: 0 var(--sp-2); border-radius: var(--r-sm); font-size: var(--side-fs); font-weight: var(--fw-normal); color: var(--text); text-align: left; }
+.nav, .tree-head, .side-grp > summary { display: flex; align-items: center; gap: var(--sp-2); box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--side-row-h); padding: 0 var(--sp-2); border-radius: var(--r-sm); font-size: var(--fs-md); font-weight: var(--fw-normal); color: var(--text); text-align: left; }
 :is(.nav, .tree-head, .side-grp > summary):is(:hover, .on) { background: var(--bg-hover); }
 .nav .label, .side-grp > summary .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 고른 줄만 굵다 */
@@ -18,12 +18,12 @@
 .nav :is(.meta, .n), .tree-head .n, .side-grp > summary .n { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .nav .num { flex: none; min-width: 1.4em; color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .nav > .mark-ico { flex: none; margin-left: auto; color: var(--text-3); }
-/* 줄 앞의 선 그림. 그려진 크기가 표지(--side-ico)와 같아 보이게 28px로 그린다: 24칸짜리 그림은 둘레에 2~4칸이 비어 있다 (12/29 사용자 결정) */
+/* 줄 앞의 선 그림. 그려진 크기가 표지(--side-ico)와 같아 보이게 26px로 그린다: 24칸짜리 그림은 둘레에 2~4칸이 비어 있다 (12/29 사용자 결정) */
 .nav > .q-ico { flex: none; display: inline-grid; place-items: center; width: var(--side-ico); height: var(--side-ico); color: var(--text-2); }
-.nav > .q-ico svg { width: 28px; height: 28px; margin: -2px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.nav > .q-ico svg { width: 26px; height: 26px; margin: -2px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 /* 줄 앞의 표지(프로젝트 머리글자 · 앱 아이콘)도 선 그림과 같은 칸을 쓴다 */
 .nav :is(.ac-line-mark, .place-mark) { width: var(--side-ico); height: var(--side-ico); }
-.nav .ac-outputs-mark svg, .nav .place-mark.ico svg { width: 28px; height: 28px; margin: -2px; flex: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.nav .ac-outputs-mark svg, .nav .place-mark.ico svg { width: 26px; height: 26px; margin: -2px; flex: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .nav .place-mark.boxed svg { width: 16px; height: 16px; }
 /* 펼치는 꺾쇠: 줄의 오른쪽 끝. 주제 나무와 접는 묶음은 이름 앞 */
 .tree-chev { flex: none; display: grid; place-items: center; color: var(--text-3); border-radius: var(--r-xs); }

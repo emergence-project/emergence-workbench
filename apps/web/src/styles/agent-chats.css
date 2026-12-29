@@ -407,7 +407,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 
 /* 사이드바 목록: 이름과 상태 점, 아래 줄에 상태 · 바뀐 파일 · 시각 */
 /* 절 머리(워크벤치 전체 · 프로젝트 · 지식)는 위에 선을 긋고 진하고 굵게: 줄 아래 상태 글(옅고 작음)과 갈린다 (11/19 피드백) */
-.ac-line { flex-direction: column; align-items: stretch; gap: 1px; padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
+.ac-line { flex-direction: column; align-items: stretch; gap: 1px; padding-top: 6px; padding-bottom: 6px; }
 .ac-line-top { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .ac-line .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac-line-meta { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
