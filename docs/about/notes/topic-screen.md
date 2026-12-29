@@ -43,7 +43,7 @@ code:
 ---
 <!-- ko -->
 - 사용자가 주제 이름을 누르면 앱이 주제 화면을 엽니다. 이 주제의 노트가 노트 카드로 있습니다. 노트 하나가 여러 주제에 들면 그 노트는 모든 주제 화면에 카드로 보입니다.
-- 노트 카드는 지식 첫 화면과 논문 첫 화면과 같은 문서 카드입니다(11/30).
+- 노트 카드는 지식 첫 화면과 논문 첫 화면과 같은 문서 카드입니다(11/30). 카드에는 고친 날만 보이고, 시각은 마우스를 올리면 보입니다.
   - 미리보기는 노트를 열었을 때의 모습입니다. Markdown 노트는 읽기 화면처럼 보입니다. LaTeX 노트는 컴파일한 PDF의 첫 쪽을 보이고, 이 컴퓨터에 PDF가 없으면 원문의 앞부분을 보입니다.
   - 속성은 상태, 성격, 최근 시각입니다. 사용자가 확인한 노트(정본)는 최근 시각의 자리에 ✓와 확인한 날을 보입니다. 확인한 뒤 본문이 바뀌면 「확인 뒤 고침」을 보입니다. 확인 전인 노트에는 표시가 없습니다(12/29, 명세 156). 성격은 증명, 계산, 이론, 검증, 요약, 탐색, 미분류입니다. 계산 노트는 수치를 돌립니다. 이론 노트는 식을 유도하고 확인합니다.
   - 속성을 가리키면 앱이 노트가 든 주제, 「멈춤」 노트와 「폐기」 노트의 다시 열 조건, 설명을 보입니다.
@@ -112,7 +112,7 @@ code:
 
 <!-- en -->
 - When the user clicks a topic name, the app opens the topic screen. The notes of this topic are there as note cards. If a note is in several topics, the note shows as a card on all of those topic screens.
-- A note card is the same document card as on the Knowledge home and the Papers home (11/30).
+- A note card is the same document card as on the Knowledge home and the Papers home (11/30). The card shows only the day of the last change; the time shows on hover.
   - The preview is the note as it looks when open. A Markdown note looks like its reading view. A LaTeX note shows the first page of its compiled PDF, and if this computer has no PDF, the start of the source text.
   - The properties are the status, the kind and the last activity. A note the user reviewed shows ✓ and the review date in place of the last activity. If the body changed after the review, it shows "Edited after review". A note not reviewed yet has no mark (12/29, spec 156). The kinds are Proof, Calculation, Theory, Verification, Summary, Exploration and No kind. A calculation note runs numbers. A theory note derives and checks equations.
   - When the user points to the properties, the app shows the topics of the note, the reopen condition of a "Blocked" or "Dropped" note, and the description.
