@@ -13,7 +13,7 @@ export interface SettingChange { key: string; from?: Value; to?: Value }
 const SKIP = new Set(['firstRun', 'meAt', 'peopleAt', 'tutorial', 'removedResearches', 'latexBuiltins', 'ui.layoutKnown', 'agents.mergeSeen', 'agents.terminalRead', 'agents.start', 'agents.screens'])
 /** 안의 칸마다 견주는 묶음 */
 const OPEN = new Set(['ui', 'sync', 'agents', 'agents.limits', 'plugins'])
-const SHOWN = /^(?:engine|multiDevice|openServer|librarySync|ui\.\w+|sync\.\w+|plugins\.[\w-]+|agents\.(?:instructions|questions|at|feedback|merge|minutes|screenEvery|sleepFrom|sleepTo|helper|review|agent|devReport|limits\.\w+))$/
+const SHOWN = /^(?:engine|multiDevice|keepAwake|openServer|librarySync|ui\.\w+|sync\.\w+|plugins\.[\w-]+|agents\.(?:instructions|questions|at|feedback|merge|minutes|screenEvery|sleepFrom|sleepTo|helper|review|agent|devReport|limits\.\w+))$/
 /** 한 번에 이보다 많이 바뀌면(설정 옮기기 · 맞추기) 묶음마다 한 줄 */
 const MANY = 6
 
@@ -46,7 +46,7 @@ export function settingChanges(before: unknown, after: unknown): SettingChange[]
 const NAMES = (): Record<string, string> => ({
   engine: t('LaTeX 엔진', 'LaTeX engine'), library: t('라이브러리 폴더', 'Library folder'), librarySync: t('라이브러리 동기화 방식', 'Library sync'), libraryCode: t('검증 코드 저장소', 'Verification code repository'),
   study: t('Obsidian 폴더', 'Obsidian folder'), reviews: t('Topic Review 폴더', 'Topic Review folder'), pdfFolders: t('논문 PDF 폴더', 'Paper PDF folders'), personalRepo: t('개인 저장소', 'Personal repository'),
-  gitIdentity: t('커밋 이름', 'Commit name'), researches: t('프로젝트 목록과 정보', 'Project list and details'), multiDevice: t('여러 기기로 쓰기', 'Use on several devices'), openServer: t('서버 화면으로 열기', 'Open the server screen'),
+  gitIdentity: t('커밋 이름', 'Commit name'), researches: t('프로젝트 목록과 정보', 'Project list and details'), multiDevice: t('여러 기기로 쓰기', 'Use on several devices'), keepAwake: t('전원에 연결되어 있으면 잠자지 않기', 'Stay awake on power'), openServer: t('서버 화면으로 열기', 'Open the server screen'),
   workFolder: t('작업 폴더', 'Work folder'), envFolders: t('환경에 더한 폴더', 'Folders of environments'), envNets: t('환경의 네트워크', 'Network of environments'),
   latexTemplates: t('LaTeX 서식', 'LaTeX templates'), latexDefault: t('기본 LaTeX 서식', 'Default LaTeX template'), authors: t('저자와 소속', 'Authors and affiliations'), people: t('네트워킹 사람', 'Networking people'),
   aiKey: t('AI 키', 'AI key'), aiUse: t('앱이 묻는 AI', 'AI the app asks'),

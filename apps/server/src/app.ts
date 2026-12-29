@@ -559,13 +559,14 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerAccount(app, ctx, runBackup)
   const seePhone = (st: { on: boolean; host: string | null; login: string | null }) => { setAppHosts(st.host ? [st.host] : []); phoneSeen = st.on ? { host: st.host, login: st.login } : { host: null, login: null } }
   registerPhone(app, phone, seePhone)
-  registerMultiDevice(app, ctx, () => phoneSeen.host !== null)
+  const realMac = !!opts.port && !opts.sandbox && process.platform === 'darwin'
+  registerMultiDevice(app, ctx, () => phoneSeen.host !== null, realMac || !!opts.sandbox)
   // serve 설정은 tailscaled가 기억하므로, 시작할 때 읽어 폰에서 오는 요청을 받을 준비를 한다 (Tailscale이 늦게 켜지면 준비될 때까지 다시 읽는다)
   const port = opts.port
   if (port) { const stop = readPhoneUntilReady(() => phone.status(port), seePhone, () => phoneSeen); app.addHook('onClose', async () => stop()) }
-  // 이 맥을 서버로 정했거나 폰에서 보기를 켰으면 저절로 잠자지 않게 한다 (keepAwake.ts, 12/29). 실사용 맥만: 시험과 예제 모드는 포트나 실제 설정이 없다
-  if (port && !opts.sandbox && process.platform === 'darwin') {
-    const awake = keepAwake(() => phoneSeen.host !== null || readServerConfig([opts.backup?.dir, opts.personalDir])?.machine === machineName())
+  // 이 맥을 서버로 정했거나 폰에서 보기를 켰으면 저절로 잠자지 않게 한다 (keepAwake.ts, 12/29). 설정에서 끌 수 있다. 실사용 맥만: 시험과 예제 모드는 포트나 실제 설정이 없다
+  if (realMac) {
+    const awake = keepAwake(() => ctx.registry.keepAwake && (phoneSeen.host !== null || readServerConfig([opts.backup?.dir, opts.personalDir])?.machine === machineName()))
     repeat(app, { first: 10_000, every: 60_000, run: async () => awake.check() })
     app.addHook('onClose', async () => awake.stop())
   }

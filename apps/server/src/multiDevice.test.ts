@@ -65,7 +65,7 @@ describe('GET · PUT /api/multi-device', () => {
     fs.writeFileSync(path.join(d, 'config.yaml'), 'researches: []\n')
     const app = buildApp({ configDir: d, phone: phoneOn, port: 1 })
     await new Promise((r) => setTimeout(r, 10)) // 시작할 때 한 번 읽는 Tailscale 상태
-    expect(await get(app)).toEqual({ on: true, locked: 'phone' })
+    expect(await get(app)).toMatchObject({ on: true, locked: 'phone' }) // 맥에서는 awake도 온다
     expect((await put(app, false)).statusCode).toBe(409)
     await app.close()
   })
@@ -89,6 +89,25 @@ describe('GET · PUT /api/multi-device', () => {
     const app = buildApp({ configDir: d, backup: { dir: backup, remote: null }, chatPlace: { socket: () => ({ on() {}, close() {} }) } })
     expect(await get(app)).toEqual({ on: true, locked: 'server', server: 'studio' })
     await app.close()
+  })
+})
+
+describe('전원에 연결되어 있으면 잠자지 않기 (12/29)', () => {
+  it('처음에는 켜져 있다. 끄면 config.yaml에 적고 다시 켠 앱에도 남으며, 켜면 지운다', async () => {
+    const d = dir('awake')
+    fs.writeFileSync(path.join(d, 'config.yaml'), 'researches: []\n')
+    const awake = (app: ReturnType<typeof buildApp>, v: boolean) => app.inject({ method: 'PUT', url: '/api/multi-device', payload: { awake: v } })
+    const app = buildApp({ configDir: d, sandbox: true })
+    expect(await get(app)).toEqual({ on: true, awake: true })
+    expect((await awake(app, false)).json()).toEqual({ on: true, awake: false })
+    expect(config(d)).toMatch(/^keepAwake: false$/m)
+    await app.close()
+    const again = buildApp({ configDir: d, sandbox: true })
+    expect(await get(again)).toEqual({ on: true, awake: false })
+    expect((await awake(again, true)).json()).toEqual({ on: true, awake: true })
+    expect(config(d)).not.toMatch(/keepAwake/)
+    expect((await put(again, false)).json()).toEqual({ on: false }) // 여러 기기로 쓰지 않으면 보이지 않는다
+    await again.close()
   })
 })
 
