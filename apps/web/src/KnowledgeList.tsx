@@ -28,6 +28,7 @@ import { usePhone } from './phoneLayout'
 import { useScreenBar } from './phone/screen'
 import { Banner } from './parts/Banner'
 import { LibraryAgent } from './LibraryAgent'
+import { SideRow } from './parts/SideRow'
 
 const PAGE = 50
 const COLUMNS: { id: ConceptSort; label: string; width: string; num?: boolean }[] = [  // width: tokens.css의 기본 열 폭 이름
@@ -304,8 +305,8 @@ function SubjectInfo({ node, path, filters, tree, onSaved, onChanged }: { node?:
     <span className="kh-side-label">{t('개념노트', 'Concept notes')} {node?.count ?? 0}{!filters.showEmpty && t(' · 빈 노트 숨김', ' · empty notes hidden')}</span>
     {!!node?.kids.length && <div>
       <div className="rs-label">{t('하위 분류', 'Child subjects')}</div>
-      {node.kids.slice(0, shown).map((child) => <button className="nav side-row" key={child.path} title={child.path}
-        onClick={() => showKnowledgeList({ ...filters, subjectPrefix: child.path })}><span className="label">{child.name}</span><span className="n">{child.count}</span></button>)}
+      {node.kids.slice(0, shown).map((child) => <SideRow key={child.path} label={child.name} title={child.path} onClick={() => showKnowledgeList({ ...filters, subjectPrefix: child.path })}>
+                                                  <span className="n">{child.count}</span></SideRow>)}
       {node.kids.length > shown && <TextButton onClick={() => setShown((n) => n + 8)}>{t(`${node.kids.length - shown}개 더`, `${node.kids.length - shown} more`)}</TextButton>}
     </div>}
   </div>

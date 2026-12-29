@@ -21,22 +21,24 @@ import { registerWorkFor } from './mcpWork.js'
 import { registerMemoTools } from './mcpMemos.js'
 import { registerTextReads, unsummarizedLine } from './mcpTextReads.js'
 import { EDIT_SUMMARY, NOTE_EDITS, registerConceptEdit, writtenText, type EditArgs } from './mcpConceptEdit.js'
-import { registerNoteMove } from './mcpNoteMove.js'
+import { OPERATIONS_PLACE, registerNoteMove } from './mcpNoteMove.js'
 import { UnsummarizedCites } from '@rw/core/contract/papers'
 import { serverLine } from './mcpCentralRead.js'
 import { PluginsView } from '@rw/core/contract/plugins'
-import { connOf, installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
+import { connOf, groupRoomNow, installedPlugins, SERVER_PLUGINS, type ServerPlugin } from './plugins/index.js'
 import { researchSafety, SAFETY, SAFETY_APP, instructionsFor } from './mcpInstructions.js'
 import type { McpOptions } from './mcpOptions.js'
 import { acceptOldNames, hideForChat } from './mcpResearchWrites.js'
 import { registerEnvAsk } from './mcpEnvAsk.js'
 import { registerAccountCard } from './mcpAccountCard.js'
+import { registerProposeCard } from './mcpProposeCard.js'
 import { hideForAsked } from './agentAskedTools.js'
 import { KEY_HEADER, serverTarget } from './appKey.js'
 import type { Changes } from '@rw/core/contract/changes'
 import type { CommentAdded } from '@rw/core/contract/comments'
 import type { PaperText as PaperTextShape } from '@rw/core/contract/papers'
 import { changesText } from './mcpChanges.js'
+import { isOperatingFile, OPERATING_NOTICE } from './operatingDocs.js'
 import { movedText, registerTopicTools } from './mcpTopics.js'
 import { formsDoc, moreRules, PART_HELP, proofreadDoc, RULE_PARTS, tasksDoc } from './mcpRuleDocs.js'
 
@@ -308,7 +310,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
   server.registerTool('note_read', {
     title: 'Read note',
-    description: 'Content and hash of a note (or manuscript file). `file` is the repository-relative path from note_list. Keep the hash as baseHash for later edits.',
+    description: 'Content and hash of a note (or manuscript file). `file` is the repository-relative path from note_list, or of an operating document listed in project_status (운영 문서). Keep the hash as baseHash for later edits.',
     inputSchema: { project, file: z.string().describe('Repository-relative path, e.g. workbench/notes/<name>/note.md or workbench/topics/<topic>/<name>/note.md') },
     annotations: ro,
   }, async ({ project: rid, file }) => {
@@ -316,7 +318,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
     const r = await get(base, f, `/api/researches/${enc(rid)}/manuscript/part?file=${enc(file)}`)
     if (!r.ok) return r.error
     const { content, hash, movedTo } = r.body as { content: string; hash: string; movedTo?: string }
-    return text(`file: ${movedTo ?? file}\nhash: ${hash}\n${movedTo ? `${movedText(movedTo)}\n` : ''}\n${content}`)
+    return text(`file: ${movedTo ?? file}\nhash: ${hash}\n${movedTo ? `${movedText(movedTo)}\n` : ''}${isOperatingFile(file) ? `${OPERATING_NOTICE}\n` : ''}\n${content}`)
   })
 
   server.registerTool('record_read', {
@@ -485,7 +487,7 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
 
   server.registerTool('note_edit', {
     title: 'Edit note',
-    description: 'Change a project note (research or calculation note; not manuscripts) by exact text replacement. Read it first with note_read and pass its hash as baseHash. The app keeps the text before your first edit as a baseline and the user approves, reverts or edits each changed paragraph. In a task note, edits to paragraphs an agent wrote are applied without review and stay in the version history. Mark a small, certain fix with small: true. In a note the user has checked (even if its text changed since), a note with status solved and a locked note nothing is written: every edit is kept as a suggestion the user approves or rejects.',
+    description: 'Change a project note (research or calculation note; not manuscripts) by exact text replacement. Read it first with note_read and pass its hash as baseHash. The app keeps the text before your first edit as a baseline and the user approves, reverts or edits each changed paragraph. In a task note and in an operating document (workbench/operations/), edits to paragraphs an agent wrote are applied without review and stay in the version history. Mark a small, certain fix with small: true. In a note the user has checked (even if its text changed since), a note with status solved and a locked note nothing is written: every edit is kept as a suggestion the user approves or rejects.',
     inputSchema: { project, file: z.string().describe('Repository-relative note path from note_list'), baseHash: z.string().describe('hash from note_read'), edits: NOTE_EDITS, summary: EDIT_SUMMARY },
     annotations: w,
   }, async ({ project: rid, file, ...a }) => write({ kind: 'note', rid, file }, a))
@@ -495,9 +497,13 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   // 노트 만들기 (11/8 "친구도 에이전트에게 노트 제작을"): 빈 Markdown 노트를 만들고, 내용은 note_edit로 채워 수정 검토를 거친다
   server.registerTool('note_new', {
     title: 'Create note', annotations: w,
-    description: 'Create an empty Markdown note (KaTeX math) in a project. Then note_read its path and fill it with note_edit: the user reviews the content. kind calc is a calculation note. Made in a conversation that holds a task and without topics, the note is a task note: it belongs to that task, shows under the reading list of the task and in no topic, and edits to paragraphs an agent wrote are applied without review. Write what the user should read about the task there. Pass topics only for a note that should be in a topic from the start.',
-    inputSchema: { project, name: z.string().trim().min(1).max(120).describe('Note title the user sees'), kind: z.enum(['note', 'calc']).default('note'), topics },
-  }, async ({ project: rid, name, kind, topics: ids }) => {
+    description: 'Create an empty Markdown note (KaTeX math) in a project. Then note_read its path and fill it with note_edit: the user reviews the content. kind calc is a calculation note. Made in a conversation that holds a task and without topics, the note is a task note: it belongs to that task, shows under the reading list of the task and in no topic, and edits to paragraphs an agent wrote are applied without review. Write what the user should read about the task there. Pass topics only for a note that should be in a topic from the start. With operations it creates an operating document instead: a working reference that agents keep up to date (symbols, terms, a file guide), not a result to check and not a rule.',
+    inputSchema: { project, name: z.string().trim().min(1).max(120).describe('Note title the user sees'), kind: z.enum(['note', 'calc']).default('note'), topics, operations: OPERATIONS_PLACE },
+  }, async ({ project: rid, name, kind, topics: ids, operations }) => {
+    if (operations) {
+      const d = await post(base, f, `/api/researches/${enc(rid)}/operating-docs`, { title: name, ...operations })
+      return d.ok ? text(`Created: ${JSON.stringify(d.body)}`) : d.error
+    }
     const r = await post(base, f, `/api/researches/${enc(rid)}/notes`, { kind, name, chat: opts.chat ?? opts.appChat })
     if (!r.ok) return r.error
     const made = r.body as { path: string }
@@ -510,8 +516,8 @@ export function createMcpServer(opts: McpOptions = {}): McpServer {
   registerConceptEdit(server, { post: (u, p) => post(base, f, u, p), write, w, agentOf, chat: opts.chat ?? opts.appChat })
 
   registerChatTools(server, { opts: { ...opts, plugins }, post: (url, payload) => post(base, f, url, payload), get: (url) => get(base, f, url), call, ro })
-  // 작업 설명 work_note (12/24 명세 127 PR 2) · 폴더 청하기 env_request (명세 138) · 돈이 드는 계정 제안 account_propose (명세 140) · 지침 제안 guide_propose (명세 126): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다
-  for (const register of [registerWorkFor, registerEnvAsk, registerAccountCard, registerGuideFor]) register(server, (url, payload) => post(base, f, url, payload), opts)
+  // 작업 설명 work_note (12/24 명세 127 PR 2) · 폴더 청하기 env_request (명세 138) · 돈이 드는 계정 제안 account_propose (명세 140) · 검토나 토론의 제안 review_propose (명세 168) · 지침 제안 guide_propose (명세 126): 중앙과 앱 안 대화에. wake_later처럼 대화 기록만 고친다
+  for (const register of [registerWorkFor, registerEnvAsk, registerAccountCard, registerProposeCard, registerGuideFor]) register(server, (url, payload) => post(base, f, url, payload), { ...opts, groupRoom: opts.groupRoom ?? groupRoomNow() })
   // 대화 종류마다 필요한 도구만 (12/5): 판정이 늘 막는 연구 쓰기 도구는 목록에도 없다
   hideForChat(server, { research: !!(opts.appChat || opts.central), notes: !!opts.notesOff, concepts: !!opts.conceptsOff, study: !!opts.studyOff })
   if (opts.asked) hideForAsked(server, opts.asked)

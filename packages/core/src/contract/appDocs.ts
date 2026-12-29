@@ -121,9 +121,9 @@ export type AppDocRetried = z.infer<typeof AppDocRetried>
 export const AppDocActed = AppDocWritten.extend({ chat: nullable })
 export type AppDocActed = z.infer<typeof AppDocActed>
 
-/** 에이전트가 글로만 답하는 일 (서버 appDocsCheck.ts): words = 말로 맡긴 고침, impact = 직접 고친 잠긴 글의 여파, compare = 승인하기 전의 견줌, done = 완료의 확인, bundle = 묶어서 승인하기 전에 목표와 명세들을 봄 */
+/** 에이전트가 글로만 답하는 일 (서버 appDocsCheck.ts): words = 말로 맡긴 고침, impact = 직접 고친 잠긴 글의 여파, compare = 승인하기 전의 견줌, done = 완료의 확인, bundle = 묶어서 승인하기 전에 목표와 명세들을 봄, goal = 맡긴 명세를 모두 한 뒤 목표의 조건을 봄 (맡긴 명세만 연다) */
 export const AppDocCheck = z.object({
-  id: z.string(), kind: z.enum(['words', 'impact', 'compare', 'done', 'bundle']), path: z.string(), state: z.enum(['running', 'done', 'failed']),
+  id: z.string(), kind: z.enum(['words', 'impact', 'compare', 'done', 'bundle', 'goal']), path: z.string(), state: z.enum(['running', 'done', 'failed']),
   chat: nullable, at: z.string(),
   /** 사용자의 말 (words) */
   words: nullable,

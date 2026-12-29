@@ -24,5 +24,4 @@
 .kl-subject-title { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-title); overflow-wrap: anywhere; }
 .kl-subject-path { margin: 0; color: var(--text-3); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .kl-subject-name { text-align: left; color: inherit; font: inherit; }
-.cn-subj > summary.on { background: var(--bg-hover); }
 .kl-no-chevron { visibility: hidden; }

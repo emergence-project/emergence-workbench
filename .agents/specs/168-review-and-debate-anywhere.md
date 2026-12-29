@@ -127,7 +127,8 @@ summary: "어느 대화에서나 다른 에이전트의 검토와 토론을 부�
   - 근거: #2197 · `apps/server/src/agentDebate.test.ts` · `apps/web/src/AgentTalk.test.tsx` · 화면을 띄워 토론의 첫 물음 아래에서 가져온 글을 펼쳐 보았다(견본 답).
 - [x] C7. 토론을 끝내면 부른 대화의 줄에 결론이 적힌다. 「넘기기」를 누르기 전에는 그 대화의 에이전트에게 결론이 가지 않는다. 중앙은 지금처럼 받는다. (시험)
   - 근거: #2197 · `apps/server/src/agentDebate.test.ts` · `apps/web/src/AgentTalk.test.tsx` · `apps/server/src/mcpCentralRead.test.ts`
-- C8. 제안 카드는 누르기 전에 아무것도 부르지 않고, 「하지 않기」 뒤에는 같은 제안이 오지 않는다. (시험)
+- [x] C8. 제안 카드는 누르기 전에 아무것도 부르지 않고, 「하지 않기」 뒤에는 같은 제안이 오지 않는다. (시험)
+  - 근거: #2204 · `apps/server/src/agentProposeCard.test.ts` · `apps/web/src/AgentProposeCard.test.tsx`
 - C9. 토론이 최소안을 지킨다. (시험 · 그림)
   - 첫 답의 지시는 이름 말고 참가자마다 같고, 다른 답이 들어 있지 않다.
   - 사회자와 참가자가 받는 글에 다른 참가자의 이름이 없다.

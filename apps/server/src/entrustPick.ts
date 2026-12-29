@@ -11,6 +11,7 @@ import type { SpecDoc } from '@rw/core'
 import type { AppDoc, AppDocWrite } from '@rw/core/contract/appDocs'
 import type { EntrustRow } from '@rw/core/contract/entrust'
 import type { Done } from './entrustDone.js'
+import { relinked, type Fills } from './entrustGoal.js'
 import { t } from './i18n.js'
 
 export const unitKey = (spec: string, unit: string): string => `${spec}\n${unit}`
@@ -26,6 +27,8 @@ export interface PickInput {
   leftPrs?: ReadonlyMap<number, Kept>
   /** 명세마다 시작할 때 적혀 있던 조각 (unitKey(조각, 이름)). 있으면 거기 없는 조각은 고르지 않는다: 조각 목록은 승인한 칸 밖에 있어 에이전트가 더할 수 있다 */
   known?: ReadonlyMap<string, ReadonlySet<string>>
+  /** 시작할 때 채운다고 적은 목표와 조건 */
+  fills?: Fills
   /** 앱에서 고치고 승인한 일들: 승인이 main에 합쳐지기를 기다린다 */
   writes?: readonly Pick<AppDocWrite, 'did' | 'files' | 'state'>[]
   /** 조각이 모두 합쳐진 명세의 확인 (entrustDone.ts). 도는 동안만 있다 */
@@ -54,22 +57,23 @@ function shared(a: readonly string[], b: readonly string[]): string[] {
 type Look = Pick<EntrustRow, 'state' | 'next' | 'why' | 'turn'>
 const no = (state: 'wait' | 'stop' | 'done', why: string | null = null, turn?: EntrustRow['turn']): Look => ({ state, next: null, why, ...(turn && { turn }) })
 
+const goalOf = (doc: AppDoc, docs: readonly AppDoc[]) => docs.find((d) => d.spec?.kind === 'goal' && goalId(d.path) === doc.spec!.goal)?.spec
 /** 조건을 채운다고 적은 목표가 지금 승인한 그대로가 아닌 이유 (명세 143 C3): 무엇을 이루려는지가 달라져, 그 조건을 채우는 명세만 멈춘다. 승인을 취소했거나, 끝냈거나, 글이 없어도 같다 */
 function goalOff(doc: AppDoc, docs: readonly AppDoc[]): string | undefined {
-  const { goal, meets } = doc.spec!
-  if (!meets.length) return undefined
-  const up = docs.find((d) => d.spec?.kind === 'goal' && goalId(d.path) === goal)?.spec
+  if (!doc.spec!.meets.length) return undefined
+  const up = goalOf(doc, docs)
   if (!up) return t('조건을 채운다고 적은 목표를 찾지 못했습니다', 'The goal whose conditions it fills was not found')
   if (up.archived) return t('목표가 끝났습니다', 'Its goal has ended')
   if (!up.approved) return t('목표가 승인되어 있지 않습니다', 'Its goal is not approved')
   return up.changedSections.length ? t('목표가 승인한 뒤 바뀌어 다시 승인을 기다립니다', 'Its goal changed after approval and waits for approval again') : undefined
 }
 /** 이 명세의 일을 하면 안 되는 이유: 없음 · 승인하지 않음 · 승인한 뒤 바뀜 · 목표가 승인한 그대로가 아님. docs = 목표를 찾을 앱 문서 */
-export function unfit(doc: AppDoc | undefined, docs: readonly AppDoc[]): string | undefined {
+export function unfit(doc: AppDoc | undefined, docs: readonly AppDoc[], fills?: Fills): string | undefined {
   const spec = doc?.spec
   if (!spec) return t('명세를 찾지 못했습니다', 'The spec was not found')
   if (!spec.approved || spec.kind !== 'spec' || spec.design) return t('승인하지 않은 명세입니다', 'This spec is not approved')
   if (spec.changedSections.length) return t('승인한 뒤 바뀌어 다시 승인을 기다립니다', 'It changed after approval and waits for approval again')
+  if (relinked(doc, fills)) return t('시작한 뒤에 채우는 목표나 조건이 바뀌었습니다. 다시 시작하면 맡깁니다', 'The goal or conditions it fills changed after the start. Start again to include it')
   return goalOff(doc, docs)
 }
 
@@ -77,8 +81,9 @@ export function unfit(doc: AppDoc | undefined, docs: readonly AppDoc[]): string 
 function alone(doc: AppDoc, o: PickInput): Look {
   const spec = doc.spec!, units = doc.course?.units ?? []
   if (spec.archived || spec.state === '완료' || spec.state === '확인 기다림') return no('done')
-  const bad = unfit(doc, o.docs)
-  if (bad) return no('stop', bad, spec.approved && spec.kind === 'spec' && !spec.design ? 'answer' : undefined)
+  const bad = unfit(doc, o.docs, o.fills)
+  // 사용자가 명세나 목표를 다시 승인하면 이어 간다. 목표가 끝났거나 없거나, 채우는 조건이 바뀌었으면 승인할 것이 없어 기다리지 않는다
+  if (bad) return no('stop', bad, spec.approved && spec.kind === 'spec' && !spec.design && (spec.changedSections.length > 0 || (!relinked(doc, o.fills) && goalOf(doc, o.docs)?.archived === false)) ? 'answer' : undefined)
   // 앱에서 누른 승인이 아직 main에 없다: 지금 열면 새 대화가 승인 전의 글을 읽는다
   // 목표의 승인도 같다: 그 승인이 합쳐지지 못하면 조각만 먼저 열린다
   if (o.writes?.some((w) => w.did.includes('approve') && w.files.some((p) => p === doc.path || (spec.meets.length > 0 && goalId(p) === spec.goal)) && w.state !== 'merged' && w.state !== 'changed')) return no('wait', t('승인한 글을 main에 합치는 중입니다', 'The approval is being merged into main'))

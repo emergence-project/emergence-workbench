@@ -154,8 +154,8 @@ export const DEFAULT_SCREENS = [
   ['study', '#/library/study/graph-theory', '장 표'],
   ['study-edit', '#/library/study/graph-theory', '책 · 강의 창', '책 · 강의 고치기'],
   // 에이전트 고침 검토 (10/8): 예제 연구노트에 고침을 넣고 찍은 뒤 되돌린다 (agent-edits.mjs)
-  // 노트마다 모은 제안 (12/28 시안): 첫 제안의 앞뒤 문단을 펼친 모습
-  ['review', '#/r/{rid}/edits', '앞뒤 문단', '앞뒤 문단 버튼'],
+  // 노트마다 모은 제안 (12/28 시안, 명세 156 PR 4): 펼친 노트의 전체 글과 바뀐 곳
+  ['review', '#/r/{rid}/edits', '바뀌지 않은 글'],
   // 댓글 (10/14, 12/28): 첫 제안에 질문과 답을 넣고(agent-edits.mjs) 「ㄴ」로 펼친 모습
   ['review-talk', '#/r/{rid}/edits', '제안 의견 칸', '답변 펼치기'],
   // 노트의 ⋯ 메뉴 (12/28): 원문
@@ -578,6 +578,8 @@ export const DEFAULT_SCREENS = [
   ['docs-home-stuck', '#/docs', '막힌 PR'],
   ['docs-goal', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '목표의 조건'],
   ['docs-goal-bundle', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '묶어서 승인하는 화면', '[data-ui="묶어서 승인하기"]'],
+  // 맡긴 명세를 모두 한 뒤 목표의 쪽에 남는 보고 (명세 143 PR 3)
+  ['docs-goal-report', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '목표의 보고'],
   ['docs-goal-empty', '#/docs/doc/.agents%2Fgoals%2F2026-12-29-quiet-notices.md', '배경과 이유'],
   ['docs-goal-ended', '#/docs/doc/.agents%2Fgoals%2Farchive%2F2026-11-10-note-folders.md', '왜 바꿨나'],
   ['docs-doc-stuck', '#/docs/doc/.agents%2Fgoals%2F2026-12-01-fast-lists.md', '막힌 PR'],
@@ -590,6 +592,9 @@ export const DEFAULT_SCREENS = [
   ['docs-reader', '#/docs', '앱 소개 묶음'],
   ['docs-reader-guides', '#/docs/guides', '환경 central', '[data-ui="프로젝트 규칙 묶음"]'],
   ['docs-reader-guide-env', '#/docs/guides/central', '내 글 수정'],
+  // 앱의 글을 내 글로 (명세 157): 펼친 글 · 고치는 칸
+  ['docs-reader-guide-open', '#/docs/guides/project', '받는 글', '[data-ui="바꿀 수 있는 글"] .kcard-title'],
+  ['docs-reader-guide-edit', '#/docs/guides/library', '지침 고치기', '[data-ui="지침 수정"]'],
   // 앱 개발의 지침 화면은 없으니 지침을 설명하는 소개의 글로 간다
   ['docs-reader-guides-app', '#/docs/guides/rules', '확인 전'],
   ['about', '#/about', '앱 소개 묶음'],
@@ -932,6 +937,8 @@ export const DEFAULT_SCREENS = [
   ['canon-many', '#/r/{rid}/k/{doc:judge}', '[data-ui="받을 주제"]:not([disabled])', ['여럿 골라 정본으로 옮기기', '[data-ui="옮길 노트 목록"] li:first-child label']],
   ['canon-card-note', '#/r/{rid}/w/{doc:note}', '정본 후보 카드'],
   ['canon-card', '#/agent/{doc:chat}', '정본 후보 카드'],
+  // 수정 검토의 노트들 아래: 정본 후보가 있는 작업 한 줄을 펼친 모습
+  ['canon-card-review', '#/r/{rid}/edits', '정본 후보 카드', ['[data-ui="정본 후보가 있는 작업"] [data-ui="펼치기 버튼"]']],
   ['task-doc-plan-open', '#/r/{rid}/k/{doc:judge}', '읽을 글', '[data-ui="계획"] > summary'],
   ['task-doc-recheck', '#/r/{rid}/k/{doc:recheck}', '재확인 사유'],
   // 노트에 반영 (명세 109): 승인한 주장의 반영 창. 재확인이 필요한 옆 주장은 단추가 막혀 있다

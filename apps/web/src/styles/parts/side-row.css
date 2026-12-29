@@ -1,0 +1,56 @@
+/*
+ * 왼쪽 목록 (12/29 사용자 결정 「왼쪽 목록을 부품 하나로」, parts/SideRow.tsx): 줄과 묶음 이름의 모양은 여기 한 곳에서만 정한다.
+ * 높이는 --side-row-h, 묶음 이름의 글자는 --t-list-* (tokens.css). 여기 값을 바꾸면 모든 왼쪽 사이드바가 함께 바뀐다.
+ * 화면 CSS는 자리(들임 · 여백)만 정한다.
+ */
+.nav, .tree-head, .side-grp > summary { display: flex; align-items: center; gap: var(--sp-2); box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--side-row-h); padding: 0 var(--sp-2); border-radius: var(--r-sm); font-size: var(--fs-sm); font-weight: var(--fw-normal); color: var(--text); text-align: left; }
+:is(.nav, .tree-head, .side-grp > summary):is(:hover, .on) { background: var(--bg-hover); }
+.nav .label, .side-grp > summary .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 고른 줄만 굵다 */
+:is(.nav, .side-grp > summary).on .label, .tree-head.on .tree-name { font-weight: var(--fw-strong); }
+.nav .label .muted { font-weight: var(--fw-normal); }
+.nav .label .katex { font-size: 1.05em; }
+.nav.muted { color: var(--text-3); cursor: default; }
+.nav.muted:hover { background: transparent; }
+/* 오른쪽 끝의 수 · 짧은 글 */
+.nav :is(.meta, .n), .tree-head .n, .side-grp > summary .n { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-normal); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.nav .num { flex: none; min-width: 1.4em; color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.nav > .mark-ico { flex: none; margin-left: auto; color: var(--text-3); }
+/* 줄 앞의 선 그림 */
+.nav > .q-ico { flex: none; display: inline-grid; place-items: center; width: 16px; color: var(--text-2); }
+.nav > .q-ico svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* 펼치는 꺾쇠: 줄의 오른쪽 끝. 주제 나무와 접는 묶음은 이름 앞 */
+.tree-chev { flex: none; display: grid; place-items: center; color: var(--text-3); border-radius: var(--r-xs); }
+.tree-chev span, .side-grp > summary .chev { display: inline-block; transition: transform .12s; }
+.nav[aria-expanded='true'] .tree-chev span, .tree-head.open .tree-chev span, .side-grp[open] > summary .chev { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .tree-chev span, .side-grp > summary .chev { transition: none; } }
+
+/* 줄의 묶음과 하위 줄. 하위 줄은 왼쪽 선 아래로 들인다 */
+.side-quick, .side-tree, .tree-notes, .set-side, .set-side-group { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.tree-notes { margin: 1px 0 var(--sp-1) 15px; padding-left: var(--sp-2); border-left: 1px solid var(--line); }
+/* 다른 주제에 걸친 노트: 이름만 옅게, 상태 점은 늘 상태 색 그대로 (11/29 사용자 결정, 디자인 문서 4절) */
+.nav.also { color: var(--text-3); }
+
+/* 주제 나무의 줄: 꺾쇠와 이름이 따로 눌린다 */
+.tree-head { position: relative; gap: 0; padding-left: 0; }
+.tree-head .tree-chev { width: 22px; height: var(--side-row-h); }
+.tree-name { flex: 1; min-width: 0; align-self: stretch; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 주제 이름 고치기 연필: 가리키면 수 자리에 (명세 156) */
+.tree-actions { position: absolute; right: 2px; display: flex; }
+.tree-head:is(:hover, :focus-within) .tree-actions { opacity: 1; }
+.tree-head:has(.tree-actions):is(:hover, :focus-within) .n { visibility: hidden; }
+@media (hover: none) { .tree-head:has(.tree-actions) .n { padding-right: var(--sp-5); } }
+
+/* 접는 묶음 */
+.side-grp > summary { list-style: none; cursor: pointer; user-select: none; }
+.side-grp > summary::-webkit-details-marker { display: none; }
+.side-grp > summary .chev { flex: none; width: 10px; text-align: center; color: var(--text-3); }
+.side-grp > summary .warn { color: var(--s-blocked); font-weight: var(--fw-strong); }
+.side-grp[open] > .side-grp-body { display: flex; flex-direction: column; gap: 1px; padding-bottom: var(--sp-1); }
+.side-grp-body .nav { padding-left: calc(var(--sp-2) * 2 + 10px); }
+
+/* 묶음 이름: 옅고 한 단계 작게. 묶음 사이는 선 없이 이 위 여백으로 가른다 */
+.side-name { display: flex; align-items: center; gap: var(--sp-1); min-height: 16px; padding: var(--sp-4) var(--sp-2) 6px; font-size: var(--t-list-fs); font-weight: var(--t-list-fw); color: var(--t-list-c); line-height: 16px; }
+:is(.set-side, .side-tab-body, .materials) > .side-name:first-child { padding-top: var(--sp-1); }
+.side-name-n { font-weight: var(--fw-normal); font-variant-numeric: tabular-nums; }
+.side-name-act { display: inline-flex; margin: -4px -6px -4px auto; }

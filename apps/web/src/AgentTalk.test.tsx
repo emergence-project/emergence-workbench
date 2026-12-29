@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Chat, ChatItem } from './api'
 import { AskDock } from './AgentAskDock'
+import { broughtParts } from './Debate'
 import { ItemView } from './AgentChatItems'
 
 const chat = { id: '2026-12-23-aaaa0001', rid: 'demo', state: 'idle', items: [] } as unknown as Chat
@@ -84,6 +85,8 @@ describe('대화끼리 주고받은 말', () => {
     const debate = { ...chat, created: at, items: [q, later], debate: { brought: 'First request: 부호 확인', from: { id: 'a', title: '부호 고치기', rid: 'demo' } } } as unknown as Chat
     const inDebate = (it: Item) => text(wrap(<ItemView chat={debate} it={it} onError={() => undefined} />))
     expect(inDebate(q)).toContain('부호 확인')
+    const parts = broughtParts('Conversation: 이름\nFirst request: 하나\nLatest request: 글 속의\nFirst request: 말\n\nChanges (old → new excerpts):\n--- a.md\n- 1\n+ 2\n\nCodex\'s latest answer: 끝')
+    expect(parts).toEqual([{ name: '첫 요청', body: '하나', code: false }, { name: '마지막 요청', body: '글 속의\nFirst request: 말', code: false }, { name: '변경사항', body: '--- a.md\n- 1\n+ 2', code: true }, { name: '마지막 답', body: '끝', code: false }])
     expect(inDebate(later)).not.toContain('부호 확인')
   })
 })
