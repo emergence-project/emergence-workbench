@@ -384,7 +384,7 @@ export class FeedbackChats extends FeedbackWaitChats {
       const held = unconfirmedAnswerError(b.verdict ? withVerdict(e, b.verdict, b.verdictNote, new Date()) : e, b, Date.now())
       if (held) throw new WorkbenchError(400, held)
       // 기록에 없는 제 PR이 그 답의 승인으로 합쳐지지 않게 (12/26 독립 검토). GitHub을 기다리는 사이에 연 PR도 본다
-      if (b.pr && c.pr && !c.merged && b.pr !== c.pr.number && c.pr.number !== closed) throw new WorkbenchError(409, t(`이 대화의 PR #${c.pr.number}이 아직 합쳐지지 않아 다른 PR을 결과로 적지 않습니다`, `This conversation's own PR #${c.pr.number} is not merged yet, so another PR is not recorded as the result`))
+      if (b.pr && c.pr && !c.merged && b.pr !== c.pr.number && c.pr.number !== closed) throw new WorkbenchError(409, t(`이 대화의 PR #${c.pr.number}이 합쳐지거나 닫힌 것을 확인하지 못해 다른 PR을 결과로 적지 않습니다`, `This conversation's own PR #${c.pr.number} is not known to be merged or closed, so another PR is not recorded`))
       return e
     }
     check()

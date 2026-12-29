@@ -262,7 +262,7 @@ describe('다른 PR을 기다리는 피드백', () => {
     let open = () => {}
     github = new Promise<void>((ok) => { open = ok })
     const said = chats.feedbackAnswer(id, { state: '반영', note: '수정 완료 (#1704)', pr: 1704 })
-    const refused = expect(said).rejects.toThrow(/아직 합쳐지지 않아/)
+    const refused = expect(said).rejects.toThrow(/닫힌 것을 확인하지 못해/)
     await chats.appSubmit(id, { title: '이 대화의 PR', body: '' })
     open()
     await refused
@@ -277,9 +277,9 @@ describe('다른 PR을 기다리는 피드백', () => {
     const file = path.join(fb, 'status.yaml'), before = fs.readFileSync(file, 'utf8')
     const other = { state: '반영' as const, note: '수정 완료 (#1704)', pr: 1704 }
     ownPr = async () => ({ state: 'OPEN', base: 'main' })
-    await expect(chats.feedbackAnswer(id, other)).rejects.toThrow(/아직 합쳐지지 않아/)
+    await expect(chats.feedbackAnswer(id, other)).rejects.toThrow(/닫힌 것을 확인하지 못해/)
     ownPr = async () => { throw new Error('gh down') }
-    await expect(chats.feedbackAnswer(id, other)).rejects.toThrow(/아직 합쳐지지 않아/)
+    await expect(chats.feedbackAnswer(id, other)).rejects.toThrow(/닫힌 것을 확인하지 못해/)
     ownPr = async (n) => (n === own ? { state: 'CLOSED', base: 'main' } : 'none')
     // 결과로 적을 수 없는 번호면 닫은 PR도 그대로 둔다
     await expect(chats.feedbackAnswer(id, { ...other, pr: 9999 })).rejects.toThrow(/#9999/)
@@ -288,6 +288,9 @@ describe('다른 PR을 기다리는 피드백', () => {
     await chats.feedbackAnswer(id, other)
     expect(item().status).toMatchObject({ state: '반영', commit: '#1704' })
     expect(chats.get(id).pr).toBeUndefined()
+    // 같은 결과를 pr 없이 다시 적어도 번호가 남는다 (12/29 독립 검토)
+    await chats.feedbackAnswer(id, { state: '반영', note: '수정 완료 (#1704)\n설명을 고침' })
+    expect(item().status?.commit).toBe('#1704')
     // 승인하면 PR을 열지 않은 대화처럼 끝난다
     clock += 2 * MIN
     setFeedbackReview(fb, NEW, '승인', undefined, new Date(clock))

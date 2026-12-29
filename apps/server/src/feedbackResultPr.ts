@@ -44,15 +44,16 @@ export function currentPr(c: PrState): { number: number; merged?: string } | und
 }
 
 /**
- * 「반영」이 결과로 적을 PR 번호. 이 대화의 PR이 없으면 undefined.
+ * 「반영」이 결과로 적을 PR 번호. 이 대화의 PR이 없고 답이 적혀 있던 번호를 밝히지도 않았으면 undefined.
  * 적을 수 있는 번호는 이 대화의 PR과 이 항목에 마지막으로 적힌 번호다. 답의 첫 줄이 그 가운데 하나를 밝히면(「(#20)」 · 「#20」) 그것이고, 밝히지 않았으면 하나뿐일 때만 그것이다.
  * 둘 이상이면 짐작하지 않고 모두 알리며 던진다 (12/27 독립 검토): 지금 PR로 짐작하면 상관없는 PR이, 적혀 있던 번호로 짐작하면 다시 고치기 전의 옛 PR이 적힌다
  */
 export function resultNumber(c: PrState, status: FeedbackListItem['status'], note = ''): number | undefined {
   const now = currentPr(c)?.number
-  if (now === undefined) return undefined
   // 이 항목에 마지막으로 적힌 번호. 「확인 필요」 판은 번호가 없어 앞 판도 본다
   const last = [status?.commit, ...(status?.revised ?? []).map((r) => r.commit).reverse()].map((x) => Number(/^#(\d+)$/.exec(x ?? '')?.[1])).find(Boolean)
+  // 제 PR이 없으면(열지 않음 · 닫아서 뗌) 답의 첫 줄이 적혀 있던 번호를 다시 밝힌 때만 그것이다 (12/29 독립 검토): 빠지면 다음 판에 결과가 없어진다
+  if (now === undefined) return [...note.split('\n')[0]!.matchAll(/#(\d+)/g)].some((m) => Number(m[1]) === last) ? last : undefined
   const past = [...(c.olderMerged ?? []), ...(c.lastMerged ? [c.lastMerged] : [])].map((m) => m.pr.number)
   const known = [...new Set([now, ...past, ...(last ? [last] : [])])].sort((a, b) => a - b)
   if (known.length === 1) return known[0]
