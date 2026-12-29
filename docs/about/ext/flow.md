@@ -19,7 +19,7 @@ code:
 ### 목적
 - 질문 하나에 대한 답을, 판단할 수 있는 주장과 그 근거인 시도로 나누어 쌓습니다.
 ### 끄면 달라지는 것
-- 설정 › 기능의 「흐름」 스위치로 이 컴퓨터에서 켜고 끕니다(플러그인 `flow`, 단계 「실험」).
+- 설정 › 확장 기능의 「흐름」 스위치로 이 컴퓨터에서 켜고 끕니다(플러그인 `flow`, 단계 「실험」).
 - 끄면 다시 시작하지 않아도 사이드바 줄 · 흐름 화면 · API · 에이전트 MCP 도구와 안내에서 흐름이 빠집니다.
 - 꺼도 `workbench/problems/`의 파일은 그대로 남고, 다시 켜면 그대로 돌아옵니다.
 - 새 설치(새 설치 표식 `firstRun`이 있는 설정)에서는 꺼진 채로 깔립니다. 그 전부터 쓰던 맥은 켜진 그대로입니다.
@@ -49,7 +49,7 @@ code:
 ### Purpose
 - Build the answer to one question from claims the user can judge and from attempts that ground them.
 ### When off
-- Turn it on or off on this computer with the "Flow" switch in Settings › Features (plugin `flow`, stage "Experiment").
+- Turn it on or off on this computer with the "Flow" switch in Settings › Extensions (plugin `flow`, stage "Experiment").
 - When it is off, Flow leaves the sidebar row, the Flow screen, the API, and the agents' MCP tools and briefs, without a restart.
 - The files in `workbench/problems/` stay when it is off, and come back as they were when the user turns it on again.
 - A new install (settings with the new-install mark `firstRun`) comes with it turned off. A Mac already in use before keeps it on.

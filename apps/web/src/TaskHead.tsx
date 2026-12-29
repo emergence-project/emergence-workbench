@@ -89,7 +89,7 @@ export function TaskHead({ task: t, v2, status, delivery, canWrite, busy, canApp
   const why = turnReasons({ ...status, reasons: status.reasons.filter((r) => r.kind !== said) }, delivery)
   return (
     <PaneHead className="td-bar" ui="작업 머리줄">
-      <span data-ui="작업 상태"><NoteStatus status={picked} face={statusFace(status, delivery)} off={off} disabled={busy} onChange={canWrite ? pick : undefined} /></span>
+      <span data-ui="작업 상태"><NoteStatus status={picked} face={statusFace(status, delivery, v2.chat)} off={off} disabled={busy} onChange={canWrite ? pick : undefined} /></span>
       {why.length > 0 && <span className="crumb" data-ui="내 차례 사유">{tr('내 차례', 'Your turn')}: <b>{why.join(' · ')}</b></span>}
       {children}
       <span className="sp" />

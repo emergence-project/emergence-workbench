@@ -52,13 +52,13 @@ describe('project read stamps', () => {
 
   it('library and papers lists keep the same object after a note body edit', async () => {
     const read = new LibraryReadIndex(app.registry, () => null)
-    const papers = read.papers(); const library = await read.library()
+    const papers = await read.papers(); const library = await read.library()
     write('notes/n1/note.md', '# N1 changed\n')
     read.invalidate()
-    expect(read.papers()).toBe(papers)
+    expect(await read.papers()).toBe(papers)
     expect(await read.library()).toBe(library)
     write('notes/n1/note.yaml', 'name: N1\nconcepts: [y]\n')
     read.invalidate()
-    expect(read.papers()).not.toBe(papers)
+    expect(await read.papers()).not.toBe(papers)
   })
 })

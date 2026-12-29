@@ -20,7 +20,7 @@ export function boxConfirm(stayOut: boolean | null = null): { lead: string; hint
       : t('지금 쓰는 맥 앱 창은 켜면 연결이 끊깁니다. 앱을 종료하고(⌘Q) 다시 열면 연결됩니다. ', 'Turning this on disconnects this Mac app window. Quit the app (⌘Q) and open it again to reconnect. ')
   return {
     lead: t('앱이 다시 시작합니다.', 'The app restarts.'),
-    hint: mac + t('이 컴퓨터의 브라우저는 앱이 다시 열어 잇습니다. 지금과 다른 브라우저가 열릴 수 있습니다. 폰과 다른 기기는 설정 › 폰에서 보기의 QR로 한 번씩 다시 이어야 합니다.', 'The app reopens the browser on this computer to link it. A different browser may open. Link each phone and other device once more with the QR code in Settings › On your phone.'),
+    hint: mac + t('이 컴퓨터의 브라우저는 앱이 다시 열어 잇습니다. 지금과 다른 브라우저가 열릴 수 있습니다. 폰과 다른 기기는 설정 › 여러 기기로 쓰기의 「폰에서 보기」에 있는 QR로 한 번씩 다시 이어야 합니다.', 'The app reopens the browser on this computer to link it. A different browser may open. Link each phone and other device once more with the QR code in Settings › Use on several devices › On your phone.'),
   }
 }
 

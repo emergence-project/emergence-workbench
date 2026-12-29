@@ -1,9 +1,9 @@
 // svg 작업물 편집의 그림 쪽 (명세 122): 레전드와 글을 끌고, 글을 두 번 눌러 고친다. 그림은 가둔 틀(서버 svgFrame.ts) 안에 있고 원본은 svgEdit.ts가 고친다
 import { useEffect, useRef, useState } from 'react'
-import { phoneNow } from './phoneLayout'
 import { outputsApi, type OutputRow } from './api'
 import { moveSvg, setSvgText, svgTags } from './svgEdit'
 import { t } from './i18n'
+import { phoneNow } from './phoneLayout'
 
 /** 이보다 크면 끌지 않고 그림만 보인다 (글자마다 다시 읽는다) */
 const MAX = 3 * 1024 * 1024

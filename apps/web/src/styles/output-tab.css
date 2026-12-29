@@ -52,7 +52,7 @@
 .ob-web { flex: 1; min-height: 0; margin: var(--sp-3); position: relative; overflow: hidden; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); }
 .ob-web iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; transform-origin: 0 0; }
 
-@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   .ob-web { margin: 0; border: 0; border-radius: 0; }
 }
 
@@ -60,7 +60,7 @@
 .slide-strip { flex: none; display: flex; align-items: center; gap: var(--sp-1); height: 76px; margin: calc(-1 * var(--sp-3)) var(--sp-3) var(--sp-3); padding: 0 var(--sp-1); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 var(--r-md) var(--r-md); background: var(--bg); }
 .slide-strip iframe { flex: 1; min-width: 0; height: 100%; border: 0; color-scheme: light; }
 .ob-web:has(+ .slide-strip) { border-radius: var(--r-md) var(--r-md) 0 0; }
-@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) { .slide-strip { margin: 0; border-width: 1px 0 0; border-radius: 0; } }
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { .slide-strip { margin: 0; border-width: 1px 0 0; border-radius: 0; } }
 /* 이름을 정하는 칸 (OutputTab.tsx OutputNameInput) */
 .output-name-input { width: 220px; height: 26px; padding: 0 var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); color: var(--text); font: inherit; font-weight: var(--fw-strong); }
 .output-tab > .pane-head > .output-name-input { flex-shrink: 20; min-width: 8em; }
@@ -74,7 +74,7 @@
 .ob-table.editing :is(th, td) { cursor: text; }
 .ob-table.editing :is(th, td):hover { background: var(--bg-hover); }
 .ob-cell-input { position: absolute; z-index: 4; box-sizing: border-box; min-width: 80px; padding: 0 var(--sp-3); border: 2px solid var(--focus-line); border-radius: 0; background: var(--bg); color: var(--text); font: inherit; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; outline: none; }
-@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) { .text-edit.split { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } .text-edit.split > .text-edit-pv { border-left: 0; border-top: 1px solid var(--line); } }
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { .text-edit.split { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; } .text-edit.split > .text-edit-pv { border-left: 0; border-top: 1px solid var(--line); } }
 
 /* tikz 편집의 그림 쪽 (TikzCanvas.tsx): 이름 붙인 자리의 손잡이. 폰에서는 끌지 않고 원본만 고친다 */
 .tikz-pv { flex-direction: column; gap: var(--sp-3); }
@@ -84,5 +84,5 @@
 .tikz-handle:is(:hover, .on) { background: color-mix(in srgb, var(--accent-plum) 45%, transparent); }
 .tikz-handle.on { cursor: grabbing; }
 .tikz-note { flex: none; margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
-@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) { .tikz-handle { display: none; } }
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { .tikz-handle { display: none; } }
 .tikz-note.err { color: var(--danger); }

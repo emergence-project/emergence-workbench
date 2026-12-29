@@ -22,8 +22,8 @@ import type { RouteContext } from './context.js'
 
 /** 서버로 넘기는 경로: 에이전트 대화 · 중앙 · 방 · 토론 · 지금 도는 일 · 대화가 만든 시안 (토론이 빠져 있어 서버의 토론을 끝내거나 설정하면 이 컴퓨터가 받아 「대화가 없음」이 됐다, 11/21) */
 export const CHAT_PREFIXES = ['/api/agent-chats', '/api/agent-central', '/api/agent-room', '/api/agent-debate', '/api/agent-work', '/api/agent-mockups']
-/** 서버로 넘기는 낱 경로: 피드백을 에이전트에게 맡기기 (맡기는 것은 서버 한 곳에서, 11/20), 앱 밖 에이전트의 피드백 맡기 · 처리 기록 (맡은 대화를 아는 서버에서, 12/1) · 맡음 풀기 (12/8), 피드백이 기다리는 PR과 그 대화에 합치기 요청 (명세 145) */
-export const CHAT_PATHS = ['/api/feedback/hand-off', '/api/feedback/wait', '/api/feedback/wait/request', '/api/agent-feedback/take', '/api/agent-feedback/answer', '/api/agent-feedback/release']
+/** 서버로 넘기는 낱 경로: 피드백을 에이전트에게 맡기기 (맡기는 것은 서버 한 곳에서, 11/20), 앱 밖 에이전트의 피드백 맡기 · 처리 기록 (맡은 대화를 아는 서버에서, 12/1) · 맡음 풀기 (12/8), 피드백이 기다리는 PR과 그 대화에 합치기 요청 (명세 145), 피드백과 대화의 연결 (명세 155) */
+export const CHAT_PATHS = ['/api/feedback/hand-off', '/api/feedback/wait', '/api/feedback/wait/request', '/api/feedback/links', '/api/agent-feedback/take', '/api/agent-feedback/answer', '/api/agent-feedback/release']
 /** 서버 알림 가운데 대화 알림만 모양을 확인해 꺼낸다 */
 export function relayed(v: unknown): WorkbenchEvent | null {
   if (!v || typeof v !== 'object') return null
@@ -214,7 +214,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
       const name = cfg.label ?? cfg.machine
-      return reply.status(503).send({ error: t(`서버(${name})에 닿지 않습니다. 서버가 켜져 있고 Tailscale이 이어졌는지 보세요. 설정 › 고급 › 여러 기기로 쓰기에서 대화를 이 컴퓨터에서 돌리게 바꿀 수도 있습니다`, `Cannot reach the server (${name}). Check that it is on and Tailscale is connected, or run conversations on this computer in Settings › Advanced › Use on several devices`) })
+      return reply.status(503).send({ error: t(`서버(${name})에 닿지 않습니다. 서버가 켜져 있고 Tailscale이 이어졌는지 보세요. 설정 › 여러 기기로 쓰기에서 대화를 이 컴퓨터에서 돌리게 바꿀 수도 있습니다`, `Cannot reach the server (${name}). Check that it is on and Tailscale is connected, or run conversations on this computer in Settings › Use on several devices`) })
     }
   })
 

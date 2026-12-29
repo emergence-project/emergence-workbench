@@ -22,7 +22,7 @@ code:
 - **다른 컴퓨터의 대화**(11/20): 맞추기가 대화 기록을 개인 저장소에 올리므로, 맥미니에서 돌린 대화도 맥북 보관함에 「맥미니에서」처럼 컴퓨터마다 묶여 보입니다. 사용자의 지시 · 에이전트 글 · 고친 파일 이름만 올리고, 도구를 쓴 기록과 고친 내용은 올리지 않습니다. 이 컴퓨터에서는 읽기만 합니다. 그 프로젝트나 앱 저장소가 이 컴퓨터에 없어 이어 할 수 없는 대화에는 이어 하기 단추 대신 까닭이 보입니다(12/27).
 - **이 컴퓨터에서 이어 하기**: 같은 프로젝트 · 범위 · 설정으로 이 컴퓨터에 새 대화가 열리고 앞 줄이 옮겨집니다. 에이전트의 세션은 컴퓨터마다라 옮기지 않고, 첫 지시에 앞 대화를 붙여 넘깁니다. 그래서 에이전트는 앞에서 읽은 파일 내용은 기억하지 못하고 필요하면 다시 읽습니다. 그 프로젝트가 이 컴퓨터에 없으면 프로젝트를 받은 뒤에 이어 갑니다.
 - 다른 컴퓨터의 중앙 대화는 이 컴퓨터에 중앙이 이미 있으면 이어 오지 않습니다(중앙은 컴퓨터에 하나, 11/26). 그때는 이어 하기 대신 까닭과 「지금 중앙으로」가 보입니다(12/27).
-- **서버를 쓰는 맥**: 서버로 정한 컴퓨터가 있으면 목록은 서버의 대화이고, 이 컴퓨터에서 돈 대화는 「이 컴퓨터」 태그로 함께 보입니다. 새 대화가 도는 곳은 새 대화에서 고릅니다(설정 › 고급 › 여러 기기로 쓰기). 서버로 넘기는 요청과 기기 알림은 보낼 때마다 새 연결을 열어, 노트북이 잠든 동안 끊긴 연결에 걸리지 않습니다(12/28).
+- **서버를 쓰는 맥**: 서버로 정한 컴퓨터가 있으면 목록은 서버의 대화이고, 이 컴퓨터에서 돈 대화는 「이 컴퓨터」 태그로 함께 보입니다. 새 대화가 도는 곳은 새 대화에서 고릅니다(설정 › 여러 기기로 쓰기). 서버로 넘기는 요청과 기기 알림은 보낼 때마다 새 연결을 열어, 노트북이 잠든 동안 끊긴 연결에 걸리지 않습니다(12/28).
 - **피드백 돕기**(11/23): 서버가 아닌 맥이 피드백 돕기를 켜 두면, 서버의 자리가 찼을 때 서버가 넘치는 피드백 대화를 그 컴퓨터에 맡겨 그 컴퓨터에서 돕니다.
 ### 목적
 - 맥 여러 대에서 일해도 다른 컴퓨터에서 맡긴 일의 경과를 보고 이어 갑니다.
@@ -54,7 +54,7 @@ code:
 - **Conversations from the user's other computers** (11/20): sync uploads conversation records to the user's personal repository, so a conversation run on the Mac mini also shows in the MacBook archive, grouped per computer ("On Mac mini"). Only the user's messages, the agent's text and the names of changed files go up, not tool lines or the edits themselves. On this computer they are read-only. When a conversation cannot continue here because its project or the app repository is not on this computer, the reason shows instead of the Continue button (12/27).
 - **Continue on this computer** opens a new conversation here with the same project, scope and settings and copies the earlier lines. The agent's session stays on its computer and is not moved; the earlier conversation is attached to the first message instead. So the agent does not remember file contents it read before and reads them again when needed. If the project is not on this computer, it continues after the project is downloaded.
 - Another computer's central conversation is not carried over when this computer already has a Central (one Central per computer, 11/26). The reason and "Go to Central" then show instead of Continue (12/27).
-- **A Mac that uses a server**: with a computer set as the server, the list shows the server's conversations, and conversations that ran on this computer show too with a "This computer" tag. Where a new conversation runs is picked in the new conversation (Settings › Advanced › Using several devices). Each request passed to the server and each device check-in opens a new connection, so it does not hang on one that broke while a laptop slept (12/28).
+- **A Mac that uses a server**: with a computer set as the server, the list shows the server's conversations, and conversations that ran on this computer show too with a "This computer" tag. Where a new conversation runs is picked in the new conversation (Settings › Use on several devices). Each request passed to the server and each device check-in opens a new connection, so it does not hang on one that broke while a laptop slept (12/28).
 - **Feedback help** (11/23): when a Mac that is not the server turns on feedback help, the server hands overflow feedback conversations to that computer when its own slots are full, and they run there.
 ### Purpose
 - Follow and continue work handed off on another computer when the user works on several Macs.

@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
-import type { AgentMoveBody, AgentMoved, MovedLine } from '@rw/core/contract/agentMove'
+import type { AgentMoveBody, AgentMoved, AgentRenameBody, AgentRenamed, MovedLine } from '@rw/core/contract/agentMove'
 import type { Chat, ChatItem } from '@rw/core/contract/agentChats'
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import YAML from 'yaml'
@@ -264,8 +264,83 @@ describe('다른 저장소와 다른 노트', () => {
   }, 20_000)
 })
 
-describe('도구 note_move', () => {
-  const connect = async (o: { chat?: string } = {}) => {
+describe('제목 바꾸기', () => {
+  const rename = async (body: Partial<AgentRenameBody>, status = 200): Promise<AgentRenamed> => { const r = await post('/api/agent-renames', { rid: A, doc: file('lemma'), title: 'Key lemma', chat, ...body }, AGENT); expect(r.statusCode, r.body).toBe(status); return r.json() }
+  const stays = async (body: Partial<AgentRenameBody>, status: number): Promise<string> => { const before = [snapshot(lib), snapshot(a), snapshot(b)], r = await rename(body, status); expect([snapshot(lib), snapshot(a), snapshot(b)]).toEqual(before); expect(await lines()).toEqual([]); return JSON.stringify(r) }
+
+  it('제목과 옛 제목의 링크를 함께 바꾸고 커밋하지 않는다. 줄을 남기고 사용자만 되돌리며, 되돌린 것은 다음 말에 전한다', async () => {
+    const before = snapshot(a), head = g(a, 'rev-parse', 'HEAD')
+    const r = await rename({ title: ' Key   lemma ' })
+    expect(r).toEqual({ rid: A, doc: file('lemma'), title: 'Key lemma', was: 'Main lemma', links: [{ rid: A, doc: file('setup'), title: 'Setup' }], breaks: [] })
+    expect(YAML.parse(get(a, 'workbench/notes/lemma/note.yaml')).name).toBe('Key lemma')
+    expect(get(a, file('setup'))).toBe('Then [[Key lemma]].\n')
+    expect(g(a, 'rev-parse', 'HEAD')).toBe(head)
+    const [line] = await lines()
+    expect(line).toMatchObject({ title: 'Key lemma', was: 'Main lemma', from: { doc: file('lemma'), place: 'Alpha › 주제 없음' }, links: r.links })
+    expect((await undo(line!.id, AGENT)).statusCode).toBe(403)
+    expect((await undo(line!.id)).statusCode).toBe(200)
+    expect(snapshot(a)).toEqual(before)
+    // 노트의 자리는 그대로라 이 대화가 고친 곳으로 남는다
+    expect((await chatOf()).changed).toContain(file('lemma'))
+    seen.length = 0
+    await post(`/api/agent-chats/${chat}/messages`, { text: '이어서' })
+    await vi.waitFor(() => expect(seen.length).toBe(1))
+    expect(JSON.stringify(seen[0]!.prompt)).toContain('undid your rename')
+  })
+
+  it('잠긴 노트 · 같은 제목의 다른 노트 · 지금 제목 · LaTeX 노트 · 없는 노트 · 빈 제목은 바꾸지 않는다', async () => {
+    note(a, 'frozen', 'Frozen', 'x\n', { locked: true })
+    put(a, 'workbench/notes/tex/main.tex', '\\section{T}\nText\n')
+    put(a, 'workbench/notes/tex/note.yaml', 'name: Tex\n')
+    expect(await stays({ doc: file('frozen') }, 423)).toContain('잠긴')
+    expect(await stays({ title: 'setup' }, 409)).toContain('같은 제목')
+    // 제목에 링크로 못 쓰는 글자가 있는 노트는 [[폴더 이름]]으로만 잇는다
+    note(a, 'intro', 'Start [1]', 'x\n')
+    expect(await stays({ title: 'Intro' }, 409)).toContain('폴더 이름')
+    expect(await stays({ title: 'Main  lemma' }, 409)).toContain('이미')
+    await stays({ doc: 'workbench/notes/tex/main.tex' }, 400)
+    await stays({ doc: file('none') }, 404)
+    await stays({ title: '  ' }, 400)
+  })
+
+  it('잠긴 노트의 링크가 끊기면 먼저 알리고, 그러라고 한 뒤에만 바꾼다', async () => {
+    note(a, 'frozen', 'Frozen', 'See [[Main lemma]].\n', { locked: true })
+    expect(await stays({}, 409)).toContain('Frozen')
+    expect((await rename({ breaks: true })).breaks).toEqual([{ rid: A, doc: file('frozen'), title: 'Frozen' }])
+    expect(get(a, file('frozen'))).toBe('See [[Main lemma]].\n')
+    expect((await lines())[0]!.breaks).toMatchObject([{ title: 'Frozen', why: 'locked' }])
+  })
+
+  it('자기를 가리키는 링크도 고치고, 그 노트를 새 제목으로 알린다', async () => {
+    note(a, 'lemma', 'Main lemma', 'See [[Main lemma]].\n')
+    expect((await rename({})).links.map((l) => l.title).sort()).toEqual(['Key lemma', 'Setup'])
+    expect(get(a, file('lemma'))).toBe('See [[Key lemma]].\n')
+  })
+
+  it('도구를 거치지 않고 불러도 대화의 권한을 넘지 못한다', async () => {
+    const before = [snapshot(a), snapshot(b)], also = { kind: 'project', also: [B] }
+    await rename({ chat: await open({ rid: A, scope: also, write: 'read' }) }, 403)
+    await rename({ chat: await open({ rid: A, scope: also, mode: 'plan' }) }, 403)
+    await rename({ chat: await open({ rid: A, scope: { kind: 'note', target: file('setup') } }) }, 403)
+    await rename({ rid: B, chat: await open({ rid: A }) }, 403)
+    await rename({ rid: '_library', doc: 'concepts/x' }, 403)
+    await rename({ chat: 'none' }, 404)
+    // 개념노트의 제목은 concept_edit가 바꾼다
+    expect(JSON.stringify(await rename({ rid: '_library', doc: 'concepts/x', chat: await open({ rid: '_library' }) }, 400))).toContain('concept_edit')
+    expect([snapshot(a), snapshot(b)]).toEqual(before)
+  })
+
+  it('링크가 바뀐 사용자의 문단은 사용자의 것으로 남아, 에이전트의 다음 고침이 제안이 된다', async () => {
+    await rename({})
+    const { hash } = (await app.inject({ url: `/api/researches/${A}/docs/body?doc=${encodeURIComponent(file('setup'))}` })).json()
+    const wrote = await post('/api/agent-edits/write', { target: { kind: 'note', rid: A, file: file('setup') }, baseHash: hash, edits: [{ old: 'Then', new: 'After that', reason: 'r' }], agent: 'claude-code' }, AGENT)
+    expect(wrote.json().suggested, wrote.body).toBe(1)
+    expect(get(a, file('setup'))).toBe('Then [[Key lemma]].\n')
+  })
+})
+
+describe('도구 note_move · note_rename', () => {
+  const connect = async (o: { chat?: string } = {}, name = 'note_move') => {
     const f: typeof fetch = async (input, init) => {
       const u = new URL(String(input))
       const res = await app.inject({ method: init?.method === 'POST' ? 'POST' : 'GET', url: u.pathname + u.search, ...(init?.body !== undefined && { payload: String(init.body), headers: { 'content-type': 'application/json', ...AGENT } }) })
@@ -275,8 +350,13 @@ describe('도구 note_move', () => {
     await createMcpServer({ baseUrl: 'http://x', fetch: f, ...o }).connect(x)
     const client = new Client({ name: 'claude-code', version: '0' })
     await client.connect(y)
-    return async (args: Record<string, unknown>) => JSON.stringify((await client.callTool({ name: 'note_move', arguments: args })).content)
+    return async (args: Record<string, unknown>) => JSON.stringify((await client.callTool({ name, arguments: args })).content)
   }
+
+  it('note_rename은 옛 제목과 새 제목, 링크를 고친 노트를 알린다', async () => {
+    const out = await (await connect({ chat }, 'note_rename'))({ project: A, file: file('lemma'), title: 'Key lemma' })
+    for (const x of ['Main lemma', 'Key lemma', 'Setup', 'did not commit', 'Undo button']) expect(out).toContain(x)
+  })
 
   it('라이브러리로 옮기면 개념노트의 id를, 프로젝트로 돌려놓으면 새 경로를 준다. 까닭이 있어 옮기지 못하면 그 까닭을 준다', async () => {
     // 라이브러리에서 꺼내거나 넣는 일은 라이브러리의 대화가 한다

@@ -72,7 +72,7 @@ interface InstructionOpts {
   debate?: boolean
   /** task_add가 꺼진 연결 (mcpTasks.ts: 대화 id가 정해진 연결): 꺼진 도구 대신 task_report의 next를 안내한다 */
   taskChat?: boolean
-  /** 노트를 옮기는 도구 note_move를 받는 대화 */
+  /** 노트를 옮기고 제목을 바꾸는 도구 note_move · note_rename을 받는 대화 */
   moves?: boolean
   /** 앱 고치기 대화: 앱 문서를 카드로 제안한다 */
   appDocs?: boolean
@@ -88,7 +88,7 @@ export const instructionsFor = (plugins: readonly ServerPlugin[], { outside, cha
   'Answer the user\'s questions: record_list with unanswered: true → note_read for the context → record_answer (result first, a few lines).',
   'Ask the user to check something (for example a part of a note you wrote): record_add with kind 질문 and the quoted text; when the user has answered, record_list with replied: true shows it → act on it → record_answer closes it.',
   // 없는 도구의 순서는 적지 않는다 (명세 136 C3)
-  `${notesOff ? NOTES_READ_ONLY : `Change a note: note_read (keep the hash) → note_edit with baseHash.${moves ? ' Move a note when the user asks: note_move, never by copying its text or moving its file.' : ''} ${conceptsOff ? 'Read a concept note (another conversation changes it): library_search → concept_read.' : 'Concept note: rules with part: "concepts" (once) → library_search → concept_read → concept_edit.'} The state of the whole library: library_check.`}${studyOff ? '' : ' A chapter of a study plan: study_chapter.'}`,
+  `${notesOff ? NOTES_READ_ONLY : `Change a note: note_read (keep the hash) → note_edit with baseHash.${moves ? ' Move a note when the user asks: note_move, never by copying its text or moving its file. Change the title of a project note when the user asks: note_rename.' : ''} ${conceptsOff ? 'Read a concept note (another conversation changes it): library_search → concept_read.' : 'Concept note: rules with part: "concepts" (once) → library_search → concept_read → concept_edit.'} The state of the whole library: library_check.`}${studyOff ? '' : ' A chapter of a study plan: study_chapter.'}`,
   ...(notesOff ? [] : [conceptsOff ? PROOFREAD_INSTRUCTION.replace('note_edit / concept_edit', 'note_edit') : PROOFREAD_INSTRUCTION]),
   `Delegated tasks: rules with part: "tasks" (once) → task_list → task_read → task_report with kind proposal when end-condition is empty (then stop), or kind result when the work is done. While working, task_checkpoint at milestones (one line: what happened, where, next). ${taskChat ? 'Work that should follow goes in next of task_report: this conversation does not create separate task files.' : 'A to-do, handoff or proposal of new work: task_add.'}`,
   'Format 2 tasks (a repository with task-format: 2, or a task with format: 2): one task per conversation and it is the report. task_read (inside the app without id: this conversation\'s task, with the user\'s opinion in section 5 and the verdict on each claim) → task_run_add for each calculation, formal check or build → task_report without kind: summary, process, issues as Markdown sections, claims (one judgeable sentence each, with evidence), next, outputs; only the fields you send change. The user judges each claim, confirms the plan and closes the task; you never write those. If the title is Korean, pass slug.',

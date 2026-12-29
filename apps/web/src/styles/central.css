@@ -112,7 +112,7 @@ button.cb-title::after { content: ''; position: absolute; inset: 0; }
 .body.with-agent { --col-main: minmax(0, 1fr); --col-agent: var(--right-w); }
 .agent-side { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); border-left: 1px solid var(--line); }
 .ac-side-talk { display: flex; flex-direction: column; gap: var(--sp-2); }
-@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   .agent-side { position: absolute; inset: 0; z-index: var(--z-overlay); border-left: 0; }
 }
 /* 지식 · 논문 · 그림 첫 화면: 자기 사이드바 맨 위 「정보 | 에이전트」. 에이전트일 때 안쪽 여백 없이, 좁은 폭에서도 옆에 */

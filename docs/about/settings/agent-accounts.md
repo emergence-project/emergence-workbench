@@ -5,18 +5,18 @@ tier: core
 status: done
 definition: layout/settings
 component: 설정
-title: { ko: 에이전트 계정과 기기관리, en: Agent accounts and devices }
+title: { ko: 에이전트 계정, en: Agent accounts }
 goal:
   ko: 사용자는 기기마다 로그인한 에이전트 계정과 API 키를 한 쪽에서 더하고 지우며, 계정마다 남은 한도를 본다.
   en: The user adds and removes the agent accounts signed in on each device and the API keys on one page, and sees each account's remaining limit.
 summary:
   ko: 기기별 계정 표(줄 하나가 한 기기에 로그인한 계정 하나) · API 키 · 맡길 에이전트 절입니다. Claude 구독 · Claude 콘솔 · Codex 계정을 더하고, 콘솔 계정은 이번 달 추정 비용을 월 한도와 견줍니다. 질문에 답할 AI와 그 API 키, ChatGPT로 연결도 여기 있고, /usage는 계정마다 쓴 양을 보입니다.
   en: A table of accounts per device (one row is one account signed in on one device), an API keys section and an agents-to-hand-work-to section. The user adds Claude subscription, Claude Console and Codex accounts, and a Console account compares this month's estimated cost with a monthly limit. AI for questions with its API keys and Connect ChatGPT are here too, and /usage shows each account's usage.
-code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server/src/appPasswordGuard.ts, apps/server/src/routes/appPassword.ts, apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, apps/web/src/AgentAccountRemote.tsx, apps/web/src/AgentAccountRoles.tsx, apps/web/src/NextAccounts.tsx, apps/server/src/nextAccounts.ts, apps/web/src/ClaudeAccountsSettings.tsx, apps/web/src/AiKeySettings.tsx, apps/web/src/AgentUsageCard.tsx, apps/web/src/AcpAgents.tsx, apps/web/src/accountOrder.ts, apps/server/src/claudeAccounts.ts, apps/server/src/accountLogout.ts, apps/server/src/routes/claudeAccounts.ts, apps/server/src/aiKey.ts, apps/server/src/agentKinds.ts, apps/server/src/ask.ts, apps/server/src/codexCli.ts]
+code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server/src/appPasswordGuard.ts, apps/server/src/routes/appPassword.ts, apps/web/src/AgentAccountTable.tsx, apps/web/src/AgentAccountAdd.tsx, apps/web/src/AgentAccountRemote.tsx, apps/web/src/AgentAccountRoles.tsx, apps/web/src/ClaudeAccountsSettings.tsx, apps/web/src/AiKeySettings.tsx, apps/web/src/AgentUsageCard.tsx, apps/web/src/AcpAgents.tsx, apps/web/src/accountOrder.ts, apps/server/src/claudeAccounts.ts, apps/server/src/accountLogout.ts, apps/server/src/routes/claudeAccounts.ts, apps/server/src/aiKey.ts, apps/server/src/agentKinds.ts, apps/server/src/ask.ts, apps/server/src/codexCli.ts]
 ---
 <!-- ko -->
 - 이 쪽은 **기기별 계정** · **API 키** · **맡길 에이전트** 세 절입니다. 맡길 에이전트(12/14)는 대화 · 단체방에서 부를 수 있는 에이전트와 이 컴퓨터의 설치 · 연결을 보이고 ACP 에이전트를 더하고 삭제하는 절입니다([Codex · Gemini 대화](#/about/agents/other-agents)).
-  - 여러 기기로 쓰기가 꺼진 컴퓨터(새 설치의 기본, 12/2)에서는 쪽 이름이 **에이전트 계정**, 첫 절이 **이 컴퓨터의 계정**입니다. 같은 표에 기기 고르기 · 다른 기기의 계정 줄 · 다른 기기에 더하기가 없습니다.
+  - 여러 기기로 쓰기가 꺼진 컴퓨터(새 설치의 기본, 12/2)에서는 첫 절이 **이 컴퓨터의 계정**입니다. 같은 표에 기기 고르기 · 다른 기기의 계정 줄 · 다른 기기에 더하기가 없습니다.
 - 맨 위의 **앱 비밀번호**(12/26)는 로그인 · 키 · 돈이 드는 설정을 바꿀 때 넣습니다. 서버가 그 요청마다 확인하고 그 일 하나만 합니다.
   - 묻는 일: AI 키 넣기 · 바꾸기 · 지우기, Claude · Codex 계정 추가 · 로그인 · 로그아웃 · 제거와 콘솔의 월 한도, 터미널에서 로그인, ChatGPT로 연결, GitHub · 구글 로그인과 로그아웃, 구글 클라이언트, 비공개 달력 주소 추가 · 제거, 서버 정하기, 다른 기기의 로그인 · 로그아웃 · 계정 제거, 이어서 할 계정과 「여기까지 쓰기」. 기본 계정 · 중앙이 쓸 계정 · 질문에 답할 AI는 쓴 만큼 돈을 낼 수 있는 것을 고를 때만 묻습니다.
   - 계정 이름 보기와 수정, 로그인 취소, 로그인 도중의 코드 넣기, 대화에서 계정 고르기에는 묻지 않습니다(12/26).
@@ -31,11 +31,10 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
   - 제목 줄 오른쪽의 기기 고르기를 눌러 펼친 메뉴에서 기기 하나를 고르면 그 기기의 계정만 보입니다(12/8). 단추는 고른 기기의 켜짐 점과 이름이고, 메뉴의 줄마다 켜짐 점 · 기기 이름 · 그 기기 계정들의 가장 높은 한도 %가 있으며, 80%를 넘으면 주의 색입니다. 처음은 지금 대화가 도는 기기(서버, 서버가 없으면 이 컴퓨터)이고, 고른 것은 기억하지 않습니다.
   - 표 위 한 줄은 고른 기기의 이름과 그 기기가 무엇인지(지금 대화가 도는 곳 · 역할은 서버에서 고름 · 꺼짐 · 마지막 값)입니다.
   - 계정 칸은 로고 · 이름 · 요금제 태그와 이메일입니다. 기기 기본 로그인(이 컴퓨터의 Claude Code · Codex 로그인)은 이메일 앞부분을 이름으로 씁니다. 이 컴퓨터의 계정은 이름 옆 연필로 이름을 고칩니다(12/26). 기본 로그인에 붙인 이름은 그 이메일로 로그인한 동안만 보이고, 비우면 이메일 앞부분으로 돌아갑니다. 이 이름은 다른 기기의 줄에는 보이지 않습니다.
-  - 한도 칸은 5시간 · 이번 주 가운데 높은 쪽 막대 하나이고, 다른 하나와 다시 차는 때는 아래 한 줄입니다(12/8, 콘솔은 이번 달 추정). 역할 칸은 지금 대화가 도는 기기에만 있고, 그 계정이 기본인지, 중앙이 쓰는지 읽기만 합니다(기본 계정은 [대화 기본 설정](#/about/settings/conversation-defaults)에서, 중앙이 쓸 계정은 이 쪽의 「이어서 할 계정」 위에서 고릅니다).
+  - 한도 칸은 5시간 · 이번 주 가운데 높은 쪽 막대 하나이고, 다른 하나와 다시 차는 때는 아래 한 줄입니다(12/8, 콘솔은 이번 달 추정). 역할 칸은 지금 대화가 도는 기기에만 있고, 그 계정이 기본인지, 중앙이 쓰는지 읽기만 합니다(기본 계정은 [대화 기본 설정](#/about/settings/conversation-defaults)에서, 중앙이 쓸 계정도 같은 쪽에서 고릅니다).
   - 관리 칸: 이 컴퓨터에 더한 계정은 로그인 · 로그아웃 · 제거입니다. 로그아웃하면 줄은 남아 다시 로그인할 수 있고, 제거하면 줄과 로그인 폴더가 없어집니다(12/26). 기기 기본 로그인은 **터미널에서 로그인**으로, 앱 안 터미널에 `claude auth login` · `codex login`을 넣기만 하고 Enter는 사용자가 누릅니다. 이미 로그인했으면 **로그아웃** 단추가 있고, 터미널에 로그인 명령을 넣는 일은 그 아래 **다른 계정으로** 링크가 합니다(12/26). 기본 로그인을 로그아웃하면 터미널의 claude · codex도 로그아웃되고, 줄은 「로그인하지 않았습니다」로 남습니다. 터미널을 쓸 수 없는 화면이면 Claude는 안내 글, Codex는 「다른 계정으로」입니다. 서버 · 다른 기기에 앱으로 더한 계정도 여기서 제거합니다(12/2). 그 기기의 기본 로그인만 「그 기기에서」입니다.
   - 처음 차례는 서버 → 이 컴퓨터 → 다른 기기이고 사용자가 보이는 줄 사이에서 차례를 바꿀 수 있습니다(12/4). 꺼진 기기의 줄은 흐립니다. 로그인 중 코드 넣기와 콘솔 어긋남은 그 줄 아래 한 줄에 보입니다. 폰 폭에서는 줄마다 카드로 접힙니다.
 - **계정 추가**는 종류(Claude 구독 · Claude 콘솔 · Codex), 이름, 콘솔이면 월 한도를 받습니다. 표 아래 단추는 고른 기기에 더합니다(「＋ 이 컴퓨터에 계정 추가」 · 「＋ <기기>에 계정 추가」, 12/8). 꺼진 기기 · 서버로 정한 컴퓨터가 없을 때는 단추가 막히고 까닭이 옆에 보입니다.
-- **이어서 할 계정**(12/25)은 맡긴 일이 한도에 걸리거나 「여기까지 쓰기」를 넘었을 때 이을 계정의 차례입니다. ↑ ↓로 차례를, 고르기로 50–100%를 정하고 ×로 뺍니다. 넣을 수 없는 계정은 까닭이 아래에 보입니다. 위의 **중앙이 쓸 계정**은 일을 옮기는 중앙 대화가 도는 계정이고, 기본 계정과 따로 고르는 유일한 자리입니다. 쓴 만큼 돈을 낼 수 있거나 확인되지 않은 계정에는 「돈이 들 수 있음」이 붙습니다. 그런 계정은 사용자만 화면에서 고릅니다(12/25). 고르면 이유가 이 칸에 보이고, 앱은 그 중앙에 계정 옮기기를 부탁하지 않고 직접 옮깁니다(12/26). 기기 기본 로그인이 없으면 중앙과 피드백 처리가 지금 쓰는 계정도 여기에 보입니다. 「기본을 따름」으로 두면 기본 계정으로 돌고, 그 계정이 돈을 낼 수 있거나 맡긴 작업을 하는 계정과 같으면 이 칸이 알립니다. Codex 계정은 격리를 확인할 때까지 넣지 못합니다. 이 표의 설정은 이 컴퓨터에만 남습니다. 어떻게 잇는지는 [대화가 도는 계정](#/about/agents/chat-accounts)에 있습니다.
 - **콘솔 계정**(11/30, 「Claude 콘솔」 = API 사용량 청구)은 그 계정 폴더에서 `claude auth login --console`로 로그인합니다. 그 계정으로 도는 대화는 Anthropic 콘솔의 크레딧 · API 사용량으로 청구됩니다.
   - 키는 로그인이 만들고 Claude Code가 그 폴더(맥은 키체인)에 둡니다. 앱은 키를 받거나 저장하지 않습니다.
   - 줄에는 5시간 · 이번 주 막대 대신 **이번 달 추정**(그 계정으로 돈 대화의 추정 비용 합) / 적어 둔 월 한도 막대, 한도를 고치는 연필, 「콘솔에서 보기」가 있습니다. 정확한 값은 콘솔입니다.
@@ -57,7 +56,7 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
 ### 의도
 - 어느 기기에 어느 계정이 로그인했고 얼마나 남았는지를 한 표로 보고, 키는 앱이 들고 있지 않게 합니다.
 ### 종결 조건
-- 사용자는 에이전트 계정과 기기관리를 실제 연구에 쓴다.
+- 사용자는 에이전트 계정를 실제 연구에 쓴다.
 - 사용자는 계정을 더하고 로그인하고 지우는 일을 이 쪽에서 마친다.
 - 사용자는 콘솔 계정의 이번 달 추정 비용이 한도에 가까워지면 알아챈다.
 - Claude Code가 없는 컴퓨터에서도 사용자가 남긴 질문에 고른 AI가 답한다.
@@ -103,16 +102,15 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
   - If you forget it, set a new one from **Forgot it** next to the password field. This first removes the sign-ins and keys saved on this computer (the Claude and Codex accounts added to the app, API keys and the Google sign-in). The dialog lists what is removed. It also says when the device's default sign-in, which conversations move to, may cost money or could not be checked. The device's default sign-ins, the GitHub sign-in, secret calendar addresses and your research files stay. It cannot be done from a phone or another computer.
   - When an agent calls one of these, the app does not do it and returns the link to this screen.
 - This page has three sections: **Accounts per device**, **API keys** and **Agents to hand work to**. Agents to hand work to (12/14) shows the agents you can call in conversations and the group room with their install and connection state on this computer, and adds and deletes ACP agents ([Codex and Gemini conversations](#/about/agents/other-agents)).
-  - On a computer with Use on several devices off (the default on a new install, 12/2), the page is called **Agent accounts** and its first section **Accounts on This computer**. The same table has no device picker, no rows for other devices and no adding to another device.
+  - On a computer with Use on several devices off (the default on a new install, 12/2), the first section is **Accounts on This computer**. The same table has no device picker, no rows for other devices and no adding to another device.
 - **Accounts per device** is one table (Account | Limit | Role | Manage), where each row is one account signed in on one device (12/1; before, several sections for the server, this computer, other devices, Claude and Codex).
   - Picking a device in the menu that opens from the device picker right of the title shows only that device's accounts (12/8). The button shows the picked device's on dot and name; each menu line has an on dot, the device name and the highest limit % among its accounts, in the caution color above 80%. It starts on the device conversations run on now (the server, or this computer without one), and the pick is not remembered.
   - A line above the table names the picked device and what it is (where conversations run now · roles are chosen on the server · off, last known).
   - The Account cell has the logo, the name, a plan tag and the email. A device's default sign-in (this computer's Claude Code or Codex sign-in) uses the part of the email before @ as its name. The pencil next to the name renames an account on this computer (12/26). A name given to the default sign-in shows only while that email is signed in, and clearing it brings back the part of the email. Other devices' rows do not show this name.
-  - The Limit cell has one bar for the higher of the 5-hour and weekly limits, with the other one and the reset time on a line below (12/8; this month's estimate for Console). The Role column shows only for the device conversations run on; it shows whether the account is the default and whether Central uses it and is read only (the default is chosen in [Conversation defaults](#/about/settings/conversation-defaults), the account for Central above "Accounts to continue on" on this page).
+  - The Limit cell has one bar for the higher of the 5-hour and weekly limits, with the other one and the reset time on a line below (12/8; this month's estimate for Console). The Role column shows only for the device conversations run on; it shows whether the account is the default and whether Central uses it and is read only (the default is chosen in [Conversation defaults](#/about/settings/conversation-defaults), and so is the account for Central).
   - Manage: an account added on this computer has Sign in, Sign out and Remove. Sign out keeps the row so the user can sign in again; Remove deletes the row and its sign-in folder (12/26). The default sign-in has **Sign in in terminal**, which puts `claude auth login` or `codex login` in the app's terminal and leaves Enter to the user. When it is already signed in, the row has **Sign out**, and the **Switch account** link below it puts the sign-in command in the terminal (12/26). Signing out of the default sign-in also signs out claude or codex in the terminal, and the row stays as "Not signed in". Where the terminal is not available, Claude shows a hint and Codex keeps Switch account. Accounts added with the app on the server or another device can also be removed here (12/2). Only a device's default sign-in says "On that device".
   - Rows start as server → this computer → other devices, and the user can reorder the shown rows (12/4). Rows of devices that are off are dimmed. Sign-in codes and a Console mismatch show on a line under the row. At phone width each row folds into a card.
 - **Add account** takes a kind (Claude subscription, Claude Console, Codex), a name, and for Console a monthly limit. The button under the table adds to the picked device ("＋ Add account on This computer" or on that device, 12/8). For a device that is off, or with no computer set as the server, the button is disabled with the reason beside it.
-- **Accounts to continue on** (12/25) is the order of accounts that take over when handed-off work hits a limit or passes "Use up to". ↑ ↓ change the order, the picker sets 50–100%, and × removes an account. The reason an account cannot be added shows below. **Account for Central** above it is the account of the central conversation, which moves the work. It is the only account chosen apart from the default. An account that may be billed by usage, or is not confirmed, is marked "may cost money". Only the user can pick such an account, on the screen (12/25). The reason then shows here, and the app moves work itself instead of asking Central on that account (12/26). When this computer has no default sign-in, the accounts that Central and feedback use now show here too. When it follows the default, Central runs on the default account. A note shows here when that account may be billed or is also the account that does the assigned work. Codex accounts cannot be added until their sandbox is checked. These settings stay on this computer. How work continues is in [Which account a conversation runs on](#/about/agents/chat-accounts).
 - A **Console account** (11/30, "Claude Console" = API usage billing) signs in with `claude auth login --console` in its account folder. Conversations on it are billed to Anthropic Console credits and API usage.
   - The sign-in creates the key and Claude Code keeps it in that folder (the Keychain on a Mac). The app never receives or stores a key.
   - Instead of the 5-hour and weekly bars, its row shows **This month (est.)** (the summed estimated cost of conversations on it) against the monthly limit the user entered, a pencil to edit the limit, and "Open in Console". The Console has the exact amount.
@@ -134,7 +132,7 @@ code: [apps/web/src/appPassword.tsx, apps/server/src/appPassword.ts, apps/server
 ### Intent
 - See in one table which account is signed in on which device and how much is left, and keep keys out of the app's hands.
 ### Done when
-- The user actually uses Agent accounts and devices in their research.
+- The user actually uses Agent accounts in their research.
 - The user adds, signs in and removes accounts on this page.
 - The user notices when a Console account's estimated cost this month nears its limit.
 - Even on a computer without Claude Code, the picked AI answers the questions the user left.

@@ -12,18 +12,19 @@ goal:
 summary:
   ko: 이 컴퓨터의 앱을 폰 · 아이패드 브라우저로 엽니다. Tailscale(내 기기끼리만 이어 주는 사설망)을 쓰므로 바깥 인터넷에는 열리지 않고, 집 밖에서도 됩니다. 폰에서는 읽기, 피드백 답, 기록 메모, 에이전트 대화를 하고, 첫 화면은 답할 것 · 오늘 · 메모 · 소식을 모은 홈입니다.
   en: Opens this computer's app in the browser of the user's phone or iPad. It uses Tailscale (a private network that joins only the user's own devices), so it is not open to the outside internet, and it works away from home too. On the phone the user reads, answers feedback, writes record memos and talks with agents, and the first screen is a home with what to answer, today, memos and news.
-code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src/routes/phone.ts, apps/server/src/hostGuard.ts, apps/web/src/phone/PhoneTabs.tsx, apps/web/src/phone/PhoneTurns.tsx, apps/web/src/phone/PhoneProjects.tsx, apps/web/src/phone/PhoneChats.tsx, apps/web/src/phone/PhoneHome.tsx, apps/web/src/phone/PhoneBar.tsx, apps/web/src/phone/PhoneManage.tsx, apps/web/src/FeedbackPhone.tsx, apps/web/src/phone/PhoneShelves.tsx, apps/web/src/phone/MakeSheet.tsx, apps/web/src/phone/screen.ts, apps/web/src/phone/lines.tsx, apps/web/src/api/phone.ts, apps/web/src/phone/Sheet.tsx, apps/web/src/phone/turns.ts, apps/web/src/phoneLayout.ts, apps/web/src/phoneKeyboard.ts, apps/web/src/api/eventLink.ts]
+code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src/routes/phone.ts, apps/server/src/hostGuard.ts, apps/web/src/phone/PhoneTabs.tsx, apps/web/src/phone/PhoneTurns.tsx, apps/web/src/phone/PhoneProjects.tsx, apps/web/src/phone/PhoneChats.tsx, apps/web/src/phone/PhoneHome.tsx, apps/web/src/phone/PhoneBar.tsx, apps/web/src/phone/PhoneManage.tsx, apps/web/src/FeedbackPhone.tsx, apps/web/src/phone/PhoneShelves.tsx, apps/web/src/phone/MakeSheet.tsx, apps/web/src/phone/screen.ts, apps/web/src/phone/lines.tsx, apps/web/src/api/phone.ts, apps/web/src/phone/Sheet.tsx, apps/web/src/phone/turns.ts, apps/web/src/phoneLayout.ts, apps/web/src/phoneStart.ts, apps/web/src/phoneKeyboard.ts, apps/web/src/api/events.ts]
 ---
 <!-- ko -->
-- 폰에서 보기는 설정 › 고급 아래에 있고, 여러 기기로 쓰기가 켜져 있을 때만 보입니다.
+- 폰에서 보기는 설정 › 여러 기기로 쓰기의 한 절이고, 여러 기기로 쓰기가 켜져 있을 때만 보입니다.
 - **폰에서 보기** 스위치를 켜면 맥이 `tailscale serve`로 이 앱을 `https://<맥 이름>.<tailnet>.ts.net`에 걸고, 그 주소 · 복사 · QR을 보입니다. 폰에 Tailscale 앱을 깔고 같은 계정으로 로그인한 뒤 QR을 찍으면 열리고, 「홈 화면에 추가」로 앱처럼 둡니다.
 - 서버는 그대로 맥 안 주소에서만 받고, Tailscale이 전해 준 요청 가운데 이 컴퓨터와 같은 계정에서 온 것만 받습니다.
 - QR에는 한 번만, 10분 동안 쓸 수 있는 번호가 들어 있습니다. 폰마다 처음 한 번 QR로 열면 그 폰이 앱의 열쇠를 받아, 그 뒤로는 주소로 열립니다. 다른 폰은 「새 QR 만들기」를 누르고 찍습니다. 열쇠는 [앱으로 열기](#/about/settings/desktop-app)에 있습니다.
 - 맥에 Tailscale이 없거나 꺼져 있으면 그렇다고 알리고 받을 곳을 가리킵니다. 처음 한 번 tailnet에서 HTTPS를 허락해야 하면 그 쪽으로 가는 링크를 보입니다. 맥이 잠자면 폰에서도 열리지 않으니 늘 켜 두는 컴퓨터에서 켭니다.
 - 맥을 켤 때 Tailscale이 앱보다 늦게 켜져도 됩니다. 앱이 Tailscale이 준비될 때까지 다시 확인하고(처음 5초 뒤, 길어도 1분마다), 준비되면 폰에서 열립니다.
-- 폰에서는 읽기, 답하기, 기록 메모, 에이전트 대화를 합니다. 폰 폭(600px 아래)에서는 아래에 탭 다섯(홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부)이 있습니다. 폰을 가로로 돌려도 같은 폰 화면입니다. 아이패드와 맥의 낮은 창은 넓은 화면 그대로입니다.
-- 폰이 잠들었다 깨어나거나 네트워크가 바뀌면 앱이 새로 연결하고 내용을 다시 읽습니다. 연결이 4초 넘게 끊기면 머리줄 아래에 「연결 끊김 · 다시 연결 중」을 보이고, 이어지면 거둡니다.
-- 자판이 떠 있는 동안 시트 · 창 · 입력란 · 결정 단추는 자판 바로 위에 놓입니다.
+- 폰에서는 읽기, 답하기, 기록 메모, 에이전트 대화를 합니다. 폰 폭(600px 아래)에서는 아래에 탭 다섯(홈 · 프로젝트 · 에이전트 · 라이브러리 · 공부)이 있습니다. 폰을 가로로 눕혀도 같은 폰 화면입니다. 태블릿은 맥과 같은 화면입니다.
+- **컴퓨터에 닿지 않을 때** 앱을 열면 브라우저의 오류 쪽 대신 「컴퓨터에 연결할 수 없습니다」가 보입니다. 5초마다 다시 확인하고, 닿으면 보던 화면으로 저절로 돌아갑니다. 「다시 연결」을 누르면 바로 확인합니다. 이 쪽은 그 폰에서 앱을 한 번 연 뒤부터 보입니다. 앱의 화면과 자료는 폰에 저장하지 않습니다.
+- 폰을 켜거나 다른 네트워크로 옮기면 앱이 연결을 확인합니다. 끊겼으면 새로 잇고, 그 사이 바뀐 것을 다시 읽습니다. 4초 넘게 끊겨 있으면 머리줄 아래에 「연결 끊김 · 다시 연결 중」이 보이고, 이어지면 사라집니다.
+- 자판이 올라오면 화면이 그만큼 줄고 아래 탭이 접혀, 입력란과 저장 단추가 자판 위에 있습니다. 화면을 줄일 줄 모르는 브라우저(iOS 27.3 전의 사파리)에서는 앱이 자판의 높이를 재어 시트 · 창 · 입력란을 그 위로 올립니다.
 - 머리줄은 두 가지입니다. 탭의 첫 화면은 큰 이름 · 검색 · ＋이고, 안쪽 화면은 뒤로 · 이름 · ⋯입니다. **＋**는 메모 · 할 일 · 질문 · 대화를 만들고, **⋯**에는 그 화면의 일(노트 내보내기, 글에 대해 대화하기, 목록, 자세한 내용, 메모 남기기 등)이 있습니다.
 - **홈**은 연구 · 지식 · 공부 · 프로젝트의 것만 모읍니다. 위에서부터 답할 것(카드 둘과 「모두 n」), 오늘(오늘 · 내일의 일정과 마감, 지난 마감), 메모, 소식입니다. 소식은 읽으면 빠집니다.
 - 홈의 ⚙는 **관리**를 엽니다. 설정이 먼저이고, 그 아래 앱 수정(피드백 · [앱 문서](#/about/settings/app-docs) · 개발 현황)가 있습니다. 앱의 일을 기다리는 수는 관리 안에서만 옅게 보입니다. 피드백은 「답할 것 | 모두」로 보고, 새 피드백은 오른쪽 위 ＋로 씁니다.
@@ -75,22 +76,18 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
   - 다시 볼 때: 관리를 열지 않아 앱 문서의 승인이나 피드백 답을 자주 놓칠 때.
   - 출처: 사용자가 승인한 폰 화면 시안
   - 바꾼 것: 탭 넷과 첫 화면 「내 차례」(#342, 2026-10-31), 떠 있는 ＋ 메모(2026-12-22)
-- **폰을 가로로 돌려도 폰 화면을 유지한다.** (2026-12-29)
-  - 까닭: 가로로 돌린 폰은 폭이 844px쯤이라 맥 화면으로 바뀌어, 아래 탭이 사라지고 표가 잘렸다.
-  - 다시 볼 때: 가로로 돌렸을 때 넓은 화면의 기능(두 패널 · 표 전체)이 필요할 때.
-  - 출처: 사용자의 답 「다섯 가지 모두 고치기」
-  - 바꾼 것: 폭 600px 아래만 폰 화면(2026-10-30)
 
 <!-- en -->
-- On your phone is under Settings › Advanced and shows only while Use on several devices is on.
+- On your phone is a section of Settings › Use on several devices and shows only while Use on several devices is on.
 - Turning the **On your phone** switch on makes the Mac publish this app at `https://<mac name>.<tailnet>.ts.net` with `tailscale serve`, and shows that address, Copy and a QR code. Install the Tailscale app on the phone, sign in with the same account and scan the QR code to open it; "Add to Home Screen" keeps it like an app.
 - The server still listens only on the Mac's own address, and of the requests Tailscale passes on, it accepts only those from the same account as this computer.
 - The QR code holds a code that works once, within 10 minutes. Opening it once on each phone gives that phone the app key, and after that the address opens by itself. For another phone, press "Make a new QR code" and scan it. The key is described in [Open as an app](#/about/settings/desktop-app).
 - If the Mac has no Tailscale or it is off, the app says so and points to where to get it. If HTTPS must be allowed once on the tailnet, it shows a link to that page. When the Mac sleeps it does not open on the phone either, so turn it on on a Mac that stays on.
 - Tailscale may start later than the app when the Mac starts. The app checks again until Tailscale is ready (first after 5 seconds, then at most a minute apart), and then it opens on the phone.
-- On the phone the user reads, answers, writes record memos and talks with agents. At phone width (under 600px) there are five tabs at the bottom (Home · Projects · Agents · Library · Study). Turning the phone sideways keeps the same phone screen. An iPad and a short window on the Mac keep the wide screen.
-- When the phone wakes up or changes networks, the app opens a new connection and reads the content again. When the connection is lost for more than 4 seconds, "Disconnected · Reconnecting" shows under the top bar, and it goes away once connected.
-- While the keyboard is up, sheets, dialogs, input boxes and decision buttons sit right above it.
+- On the phone the user reads, answers, writes record memos and talks with agents. At phone width (under 600px) there are five tabs at the bottom (Home · Projects · Agents · Library · Study). A phone turned on its side keeps the same phone screen. A tablet has the same screen as the Mac.
+- **When the computer is out of reach**, opening the app shows "Cannot reach your computer" instead of the browser's error page. It checks again every 5 seconds and goes back to the same screen by itself once it connects. "Reconnect" checks at once. The page appears after the app has been opened once on that phone. The app's screens and data are not stored on the phone.
+- When the phone wakes or moves to another network, the app checks its connection. If it was lost, the app connects again and reads what changed in the meantime. When the connection is lost for more than 4 seconds, "Disconnected · Reconnecting" shows under the top bar, and it goes away once connected.
+- When the keyboard opens, the screen shrinks by its height and the bottom tabs fold, so the input and the save button stay above it. In browsers that cannot shrink the screen (Safari before iOS 27.3), the app measures the keyboard and lifts sheets, dialogs and inputs above it.
 - There are two kinds of top bar. A tab's first screen has a large name, search and ＋; an inner screen has back, its name and ⋯. **＋** makes a memo, to-do, question or conversation, and **⋯** holds what that screen can do (export a note, talk about a doc, the list, details, write a memo and so on).
 - **Home** gathers only research, knowledge, study and projects. From the top: what to answer (two cards and "All n"), today (events and deadlines of today and tomorrow, and overdue ones), memos and news. News leaves the list once read.
 - ⚙ on Home opens **Manage**. Settings come first, then Improve the app (feedback · [App docs](#/about/settings/app-docs) · dev status). Counts of app work show only inside Manage, faintly. Feedback has "To answer | All", and a new one is written with ＋ at the top right.
@@ -142,8 +139,3 @@ code: [apps/web/src/PhoneSettings.tsx, apps/server/src/phone.ts, apps/server/src
   - Revisit when: the user often misses doc approvals or feedback answers because Manage stays closed.
   - Source: phone screen mockup the user approved
   - Replaces: four tabs with Your turn first (#342, 2026-10-31), the floating ＋ Memo (2026-12-22)
-- **Turning the phone sideways keeps the phone screen.** (2026-12-29)
-  - Why: a phone held sideways is about 844px wide, so it switched to the Mac screen, lost the bottom tabs and cut off tables.
-  - Revisit when: the user needs wide-screen features (two panes, whole tables) while holding the phone sideways.
-  - Source: the user's answer "Fix all five"
-  - Replaces: the phone screen only under 600px (2026-10-30)

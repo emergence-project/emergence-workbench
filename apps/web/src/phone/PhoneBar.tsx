@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../api'
-import { eventLink } from '../api/eventLink'
+import { eventLink } from '../api/events'
 import { chatTitles } from '../AgentChats'
 import { t } from '../i18n'
 import { Icon } from '../icons'

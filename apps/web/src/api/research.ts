@@ -5,8 +5,7 @@ import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult,
 import type { RecordsPublished } from '@rw/core/contract/feedback'
 import type { UnsummarizedCites } from '@rw/core/contract/papers'
 import { choiceParams, type ExportChoice } from './noteExport'
-import { keepLink, watchDevice } from './eventLink'
-import { ConflictError, enc, json, openWs, req, send } from './http'
+import { ConflictError, enc, json, req, send } from './http'
 
 export type {
   AgentRules, BibEntry, CompileResult, GuideDoc,LatexProblem as Problem, ManuscriptCompileResult, ManuscriptInfo, ManuscriptPart, ManuscriptPdfStatus, ManuscriptView,
@@ -166,14 +165,3 @@ export function researchApi(rid: string) {
 }
 
 export type ResearchApi = ReturnType<typeof researchApi>
-
-/**
- * 파일 변경 알림을 받는다. 연결이 끊기면 다시 붙는다. 반환값을 부르면 그만 받는다.
- * 다시 붙었을 때(서버 재시작·잠자기 뒤) 끊긴 동안 바뀐 것은 알림이 없으므로 onReconnect로 한 번 다시 읽게 한다.
- */
-export function subscribeEvents(onEvent: (e: WorkbenchEvent) => void, onReconnect?: () => void): () => void {
-  const link = keepLink(() => openWs('/api/events'), (data) => { try { onEvent(JSON.parse(data)) } catch { /* 무시 */ } }, onReconnect)
-  // 마우스로 쓰는 컴퓨터는 그대로 둔다: 창을 오갈 때마다 화면을 다시 읽지 않게
-  const stop = window.matchMedia?.('(pointer: coarse)').matches ? watchDevice(link.renew) : undefined
-  return () => { stop?.(); link.close() }
-}

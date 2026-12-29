@@ -234,7 +234,7 @@ export class TexInstaller {
     const before = await this.status()
     if (before.install === 'admin') throw new WorkbenchError(400, t('이 TeX는 관리자 권한으로 설치합니다. 화면의 명령을 터미널에 붙이세요', 'This TeX needs admin rights. Paste the command shown into Terminal'))
     if (before.install === 'manual') throw new WorkbenchError(400, t('앱이 이 TeX에 설치하지 못합니다 (tlmgr 없음)', 'The app cannot install into this TeX (no tlmgr)'))
-    if (!before.found && (req.use || req.files)) throw new WorkbenchError(400, t('TeX가 없습니다. 설정 › LaTeX에서 TinyTeX를 먼저 설치하세요', 'No TeX found. Install TinyTeX in Settings › LaTeX first'))
+    if (!before.found && (req.use || req.files)) throw new WorkbenchError(400, t('TeX가 없습니다. 설정 › 문서에서 TinyTeX를 먼저 설치하세요', 'No TeX found. Install TinyTeX in Settings › Documents first'))
     let packages: string[] = []
     if (req.use) {
       const use = before.uses.find((u) => u.key === req.use)

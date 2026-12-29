@@ -165,7 +165,7 @@ export function PluginPage({ name, ...props }: PluginPageProps & { name: Route['
               <p>{t(`${label.ko} 기능이 꺼져 있습니다. 연구 파일은 그대로 있습니다.`, `${label.en} is turned off. Its research files are kept.`)}</p>
               <div className="plugin-off-acts">
                 <Button data-ui="기능 켜기 버튼" disabled={turnOn.isPending} onClick={() => turnOn.mutate(id)}>{t('켜기', 'Turn on')}</Button>
-                <TextButton href={href({ page: 'settings', part: 'features', item: id })}>{t('설정 › 기능에서 보기', 'See in Settings › Features')}</TextButton>
+                <TextButton href={href({ page: 'settings', part: 'features', item: id })}>{t('설정 › 확장 기능에서 보기', 'See in Settings › Extensions')}</TextButton>
               </div>
             </EmptyBox>
           </div>

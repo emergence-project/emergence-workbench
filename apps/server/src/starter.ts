@@ -64,7 +64,7 @@ export async function prepareStarter(registry: Registry, template: string, home 
  */
 export async function createStarterLibrary(registry: Registry, template: string, home = os.homedir(), platform: NodeJS.Platform = process.platform, drive?: string): Promise<string> {
   const library = starterLibraryPath(home, platform, drive)
-  if (!library) throw new WorkbenchError(400, t('기본 폴더 경로에 공백이나 특수문자가 있어 라이브러리를 만들 수 없습니다. 계정 › 공용 라이브러리에서 폴더를 정해 주세요.', 'The default folder path has spaces or special characters, so the library cannot be made there. Set a folder in Account › Shared library.'))
+  if (!library) throw new WorkbenchError(400, t('기본 폴더 경로에 공백이나 특수문자가 있어 라이브러리를 만들 수 없습니다. 설정 › 라이브러리에서 폴더를 정해 주세요.', 'The default folder path has spaces or special characters, so the library cannot be made there. Set a folder in Settings › Library.'))
   const papers = path.join(path.dirname(library), 'papers')
   // 이미 있는 폴더는 그대로 쓴다: 사용자 폴더에 .git을 몰래 만들지 않는다. 새로 만든 것만 git 저장소로 시작한다
   if (!fs.existsSync(library)) {

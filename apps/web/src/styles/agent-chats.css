@@ -25,6 +25,10 @@
 .ac-state { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; font-size: var(--fs-xs); white-space: nowrap; }
 
 .ac-items { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: var(--sp-4) var(--sp-3); list-style: none; display: flex; flex-direction: column; gap: var(--sp-3); }
+/* 대화 줄에서 글을 끌어 고르는 동안에는 그 칸의 글만 고른다 (chatSelection.ts) */
+body.picking-in-room { user-select: none; }
+body.picking-in-room .picking { user-select: text; }
+.ac-copy, .ac-answer-copy, .ac-answer-end, .memo-pre-bar { user-select: none; }
 .ac-me { align-self: flex-end; max-width: 80%; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-lg); background: var(--bg-sunken); font-size: var(--fs-sm); color: var(--text); }
 .ac-page .ac-items > .ac-me { width: auto; margin-right: max(0px, calc((100% - 760px) / 2)); }
 .ac-me .ac-chips { margin-top: var(--sp-1); }
@@ -396,7 +400,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-work-resize { flex: none; position: relative; width: 6px; margin: 0 -3px; cursor: col-resize; z-index: 2; }
 .ac-work-resize:hover, body.resizing .ac-work-resize { background: var(--line-strong); }
 .ac-work[hidden], .ac-work-resize[hidden] { display: none; }
-@media (max-width: 900px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) { .ac-work, .ac-work-resize { display: none; } }
+@media (max-width: 900px) { .ac-work, .ac-work-resize { display: none; } }
 /* 자리가 없는 폭에서는 작업 현황을 시트로 (명세 133): 칸의 틀 없이 몸만 */
 .ph-sheet .ac-work { display: flex; width: auto; max-width: none; padding: 0; border: 0; background: none; overflow: visible; }
 
@@ -632,7 +636,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-acct-name b { font-weight: var(--fw-medium); }
 .ac-acct .acct-limit { flex: none; font-size: var(--fs-xs); }
 .ac-acct .acct-limit-num { min-width: 2.6em; text-align: right; }
-@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) { .ac-acct .acct-meter { display: none; } }
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { .ac-acct .acct-meter { display: none; } }
 /* 받기 카드의 줄 (12/27, AgentAcceptCard.tsx): 계정 줄의 틀. 네모와 글을 누르면 고르고, 오른쪽 링크는 보고를 연다 */
 .ac-accept-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); cursor: pointer; }
 .ac-well .ac-told ~ * { margin-top: var(--sp-1); }
@@ -653,7 +657,7 @@ button.ac-bar-line:hover { background: var(--bg-hover); }
 .ac-me.relayed { max-width: var(--chat-bubble-max); border: 1px dashed var(--line-strong); }
 /* 좁은 곳(오른쪽 사이드바 패널 · 폰 폭)은 오른쪽을 덜 비운다 */
 .ac-panel .ac-bubble, .ac-panel .ac-me.relayed { max-width: var(--chat-bubble-max-narrow); }
-@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) {
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) {
   .ac-bubble, .ac-me.relayed { max-width: var(--chat-bubble-max-narrow); }
   .ac-bubble { padding: var(--sp-2) var(--sp-3); }
 }

@@ -35,7 +35,7 @@ ${cmd('pnpm app:open:chrome')}
 <p>${t('앱을 종료하고(⌘Q) 앱 아이콘으로 다시 여세요. 그래도 이 글이 보이면 옛 앱입니다. 앱 폴더에서 새로 만들거나, 위 명령으로 브라우저에서 여세요.', 'Quit the app (⌘Q) and open it again from the app icon. If you still see this page, the app is an old one. Rebuild it in the app folder, or open the app in a browser with a command above.')}</p>
 ${cmd('pnpm desktop:build')}
 <h2>${t('폰과 다른 기기', 'Phones and other devices')}</h2>
-<p>${t('앱이 도는 컴퓨터의 설정 › 폰에서 보기에서 QR을 찍으세요.', 'Scan the QR code in Settings › On your phone on the computer the app runs on.')}</p>`
+<p>${t('앱이 도는 컴퓨터의 설정 › 여러 기기로 쓰기의 「폰에서 보기」에서 QR을 찍으세요.', 'Scan the QR code in Settings › Use on several devices › On your phone on the computer the app runs on.')}</p>`
     : `
 <p>${t('Emergence Workbench 앱을 종료했다가 다시 여세요.', 'Quit the Emergence Workbench app and open it again.')}</p>`
   return `<!doctype html>

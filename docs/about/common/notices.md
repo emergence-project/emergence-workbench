@@ -33,7 +33,7 @@ code:
 - 소식은 다음입니다.
   - 앱 업데이트, 끝났거나 오류로 멈췄는데 열어 보지 않은 대화, 오류, 새로 추천된 사람, 답이 온 논문 질문.
   - 앱 문서에서 고쳐 합친 잠긴 글(누르면 그 글, [앱 문서](#/about/settings/app-docs), 12/24).
-  - 다른 컴퓨터에 새로 생겨 이 컴퓨터로 받을 수 있는 프로젝트(누르면 계정 › 다른 컴퓨터의 프로젝트, [시작 카드](#/about/home/start-cards)).
+  - 다른 컴퓨터에 새로 생겨 이 컴퓨터로 받을 수 있는 프로젝트(누르면 설정 › 여러 기기로 쓰기 › 다른 컴퓨터의 프로젝트, [시작 카드](#/about/home/start-cards)).
   - 완료 기록이 200개 넘게 쌓여 보관으로 옮길 것이 있는 프로젝트, 다시 볼 날이 된 실험 · 규칙(누르면 소개 › 실험 · 에이전트 규칙의 그 줄).
   - 반영을 기다리는 새 버전. 합친 PR이 서버를 바꿔 새 버전을 받아 빌드해 두었지만 앱이 아직 다시 켜지지 않은 동안 한 줄로 있습니다. 일하는 에이전트 대화를 기다리는 중이면 그 수와 늦어도 다시 켜는 시각을 함께 보입니다. 이 줄은 읽어도 · 7일이 지나도 남고, 다시 켜지면 사라집니다. 화면만 바뀐 새 버전은 다시 켜지 않고 바꿔 끼우므로 이 줄이 없습니다.
 - 반영을 기다리는 새 버전 줄의 「지금 다시 켜기」는 설정 › 업데이트의 「지금 다시 시작」과 같은 길입니다. 일하는 대화는 다시 켜진 뒤 이어 갑니다. 저장하지 않은 고침이나 보내지 않은 글이 있으면 다시 켜지 않고 알립니다.
@@ -42,7 +42,7 @@ code:
 - 줄을 누르면 그 화면으로 가서 처리합니다. 「모두 읽음」은 소식만 읽음으로 바꿉니다. 새 추천 소식을 읽으면 레일 네트워킹의 파란 점도 함께 꺼집니다.
 - 레일 버튼의 주황 수는 그곳의 답할 것 수이고, 가리키면 무엇을 세는지 나옵니다.
   - 프로젝트는 판단할 작업 · 수정 검토(에이전트 고침) · 에이전트가 물은 기록(사용자의 답을 기다리는 기록)의 합입니다. 흐름은 읽기만 해서 세지 않습니다(12/23). 레일에 다 들어가지 않아 숨은 프로젝트의 수는 「+n」에 합쳐 보입니다.
-  - GitHub와 다른 프로젝트 수는 레일에 없고 종에만 있습니다. 줄을 누르면 설정 › 저장소로 갑니다(12/23). 라이브러리가 GitHub와 갈라졌거나 합친 커밋을 올리지 못해 자동 받기가 멈춘 것과, 라이브러리에 올리지 않은 커밋이 있는 것(12/28)도 종에만 있고, 누르면 설정 › 라이브러리 관리로 갑니다. 막힌 자동 업데이트 줄처럼 답할 것 맨 위에 고정됩니다(12/26).
+  - GitHub와 다른 프로젝트 수는 레일에 없고 종에만 있습니다. 줄을 누르면 설정 › 동기화로 갑니다(12/23). 라이브러리가 GitHub와 갈라졌거나 합친 커밋을 올리지 못해 자동 받기가 멈춘 것과, 라이브러리에 올리지 않은 커밋이 있는 것(12/28)도 종에만 있고, 누르면 설정 › 라이브러리로 갑니다. 막힌 자동 업데이트 줄처럼 답할 것 맨 위에 고정됩니다(12/26).
   - 소개는 결정을 기다리는 규칙 · 실험, 지식은 답을 기다리는 기록과 점검할 개념노트, 그림은 그림으로 못 바꾼 tikz입니다. 소개에 주황으로 셀 것이 없으면 확인 전인 절 수가 옅은 수로 보이고, 이 수는 종의 수에 들지 않습니다.
   - 수가 99를 넘으면 「99+」로 보입니다.
   - 피드백은 확인 필요입니다. 확인이 필요한 것은 없고 아직 GitHub에 등록하지 않은 피드백만 있으면 수 대신 주황 점입니다.
@@ -116,7 +116,7 @@ code:
 - These are news.
   - App updates, conversations that finished or stopped on an error and are not opened yet, errors, newly suggested people, and answered paper questions.
   - A locked document edited and merged in App docs (a click opens it, [App docs](#/about/settings/app-docs), 12/24).
-  - A new project on another computer that can be downloaded here (a click opens Account › Projects on your other computers, [Start card](#/about/home/start-cards)).
+  - A new project on another computer that can be downloaded here (a click opens Settings › Use on several devices › Projects on your other computers, [Start card](#/about/home/start-cards)).
   - A project with more than 200 done records and some ready for the archive, and experiments or rules whose review date has come (a click goes to that row in About › Experiments or Agent rules).
   - A new version that waits to be applied. While a merged PR that changes the server has been pulled and built but the app has not restarted yet, it is one line. While it waits for working agent conversations, the line also shows how many and the latest restart time. This line stays even when read or older than 7 days, and goes away when the app restarts. A new version that changes only screens is swapped in without a restart, so it has no such line.
 - "Restart now" on the waiting-version line is the same path as "Restart now" in Settings › Update. Working conversations resume after the restart. With unsaved edits or unsent text, the app does not restart and tells the user so.
@@ -125,7 +125,7 @@ code:
 - A click on a line goes to that screen, and the user handles it there. "Mark all read" marks only news as read. Reading the suggestion news also clears the blue dot on Networking on the rail.
 - An orange count on a rail button is the number of things to answer there. Hover to see what it counts.
   - A project counts tasks to decide, edit reviews (agent edits), and agent questions (records that wait for the user's answer). Flows are read-only and are not counted (12/23). Projects hidden because the rail is too short add their counts to "+n".
-  - The count of projects that differ from GitHub is not on the rail, only in the bell. Its line opens Settings › Repositories (12/23). A library whose automatic pulls stopped, because it has diverged from GitHub or its merged commits could not be pushed, and a library with unpushed commits (12/28) are also only in the bell; the line opens Settings › Library settings and is pinned to the top of the items to answer, like a blocked automatic update (12/26).
+  - The count of projects that differ from GitHub is not on the rail, only in the bell. Its line opens Settings › Sync (12/23). A library whose automatic pulls stopped, because it has diverged from GitHub or its merged commits could not be pushed, and a library with unpushed commits (12/28) are also only in the bell; the line opens Settings › Library and is pinned to the top of the items to answer, like a blocked automatic update (12/26).
   - About counts rules and experiments that wait for a decision, Knowledge counts records that wait for the user's answer and concept notes to check, and Figures counts tikz that could not become a figure. When About has nothing orange to count, it shows the number of sections not reviewed as a pale count, which is not part of the bell's count.
   - A count over 99 shows as "99+".
   - Feedback counts Needs review. When nothing needs review but some feedback is not yet registered on GitHub, it shows an orange dot instead of a count.

@@ -27,7 +27,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - **허락해도 하지 않는 것**은 판정에서 옮긴 한 줄입니다. 중앙 대화(강제 푸시 · reset --hard · main 지우기 · 임시 폴더 밖 rm -rf · `workbench/` 쓰기 · 도는 앱 폴더 바꾸기)와 격리 안 대화(이 컴퓨터 접속, 12/2)에 해당합니다.
   - 다른 대화에서 강제 푸시 · reset --hard는 밖으로 보내기 · 지우기로 한 번 묻습니다.
   - 앱 고치기 대화는 푸시 · PR · 앱 서비스를 직접 하지 않고 앱이 맡습니다. 편집 자동(옛 값) · 자동이면 CI가 초록인 자기 PR을 묻지 않고 합칩니다.
-- **에이전트** 절(12/1 전 권한 쪽의 「대화를 맡는 에이전트」)은 에이전트마다 한 줄이고, 누르면 자세히가 열립니다. 자세히의 계정 줄은 읽기만이고, [에이전트 계정과 기기관리](#/about/settings/agent-accounts)로 가는 링크가 있습니다.
+- **에이전트** 절(12/1 전 권한 쪽의 「대화를 맡는 에이전트」)은 에이전트마다 한 줄이고, 누르면 자세히가 열립니다. 자세히의 계정 줄은 읽기만이고, [에이전트 계정](#/about/settings/agent-accounts)로 가는 링크가 있습니다.
   - Claude 자세히에는 시작 권한 줄이 없습니다(12/25). 새 대화의 권한은 대화 기본 설정의 「새 대화의 권한」에 있습니다.
   - 목록 아래의 **격리가 없는 대화의 권한**(12/26)은 Codex · Gemini에 따로 있던 상한을 하나로 합친 것입니다. 두 에이전트의 새 대화가 이보다 넓게 시작하지 않습니다(축마다 좁은 쪽, 계획 먼저는 Claude만이라 묻기로). 고를 것은 자동 · 묻기 · 읽기만이고, 옛 값 「편집 자동」은 골라 둔 때만 보입니다. 전에 둘이 달랐으면 더 좁은 쪽을 쓰고, 대화 기본 설정에서 한 번 알립니다. Claude 대화는 대화 기본 설정의 「새 대화의 권한」을 따릅니다.
 - **자동 검토**(스위치, 자동으로 하는 일 안, 12/1 전에는 에이전트 목록 맨 아래)를 켜면, Claude가 파일을 고친 차례가 끝날 때마다 **검토자**로 고른 에이전트(이 컴퓨터에 깔리고 로그인한 Codex · Gemini 가운데 하나나 둘)가 읽기만 하며 검토 카드를 붙입니다. Claude에게 넘기는 것은 늘 사용자가 직접 누릅니다(12/1, 그 전에는 Codex만).
@@ -100,7 +100,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AgentPermSteps.tsx, apps
 - **Never, even when allowed** is one line taken from the checks. It applies to the central conversation (force push, reset --hard, deleting main, rm -rf outside temp folders, writing under `workbench/`, changing the running app's folder) and sandboxed conversations (connecting to this computer, 12/2).
   - In other conversations force push and reset --hard ask once, as sending outside and deleting.
   - App conversations do not push, open PRs or touch the app service by hand: the app does it. In Auto edit (an earlier value) and Auto it merges its own pull request without asking once CI is green.
-- The **Agents** section (before 12/1 the Permissions page's "Agents for conversations") has one row per agent; pressing a row opens its details. The account row in the details is read only and links to [Agent accounts and devices](#/about/settings/agent-accounts).
+- The **Agents** section (before 12/1 the Permissions page's "Agents for conversations") has one row per agent; pressing a row opens its details. The account row in the details is read only and links to [Agent accounts](#/about/settings/agent-accounts).
   - Claude's details have no Starting permission row (12/25). The permission of new conversations is under "Permission of new conversations" in Conversation defaults.
   - Under the list, **Permission without isolation** (12/26) replaces the separate limits of Codex and Gemini. New conversations of both never start wider than this (the narrower on each axis; Plan first is Claude-only, so Ask). The choices are Auto, Ask and Read only; the earlier value Auto edit shows only when it is the saved value. If the two limits differed before, the narrower one is used and Conversation defaults says so once. Claude conversations follow "Permission of new conversations" in Conversation defaults.
 - With **Automatic review** on (a switch under Automatic work; before 12/1 at the bottom of the agent list), each time a Claude turn that edited files ends, the agent picked as **Reviewer** (one or both of Codex and Gemini, installed and signed in on this computer) reads it without editing and adds a review card. The user always passes it to Claude themselves (12/1; Codex only before).

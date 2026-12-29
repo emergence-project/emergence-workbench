@@ -202,7 +202,8 @@ try {
   /** 대화의 기록 칸 그림을 위해 만든 대화와 기록 (찍은 뒤 지운다, chat-records.mjs) */
   let shotRecords = null
   let appchat = ''
-  let feedbackHanded = false
+  // 피드백을 맡은 예제 대화 (feedback-agent가 연다)
+  let feedbackHanded = false, feedbackWaits = false, fbchat = ''
   let central = ''
   /** 작업 문서 화면의 작업 id들 (task-docs.mjs) */
   let taskDocs = null
@@ -554,13 +555,14 @@ try {
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: works(body.chat) } : body })
       })
     }
-    if (name === 'feedback-agent' || (name === 'feedback-wait' && !feedbackHanded)) {
+    if (name === 'feedback-agent' || ((name === 'feedback-wait' || name === 'agent-feedback-links') && !feedbackHanded)) {
       feedbackHanded = true
       // 피드백 맡기기 (2단계 나): 수정 요청이 온 항목을 앱 고치기 대화에 맡기고, 앱 MCP가 하듯 PR 올리기와 처리 기록(feedback_answer)을 부른다
       await page.goto('about:blank')
       const json = { 'content-type': 'application/json', 'x-rw-lang': options.lang }
       const res = await fetch(`${base}api/feedback/hand-off`, { method: 'POST', headers: json, body: JSON.stringify({ key: '2026-10-04 10:15 사이드바 › 목차' }) })
       const id = res.ok ? (await res.json()).chat.id : ''
+      fbchat = id
       if (!id) problems.push(`${name}: 피드백을 맡기지 못함 (${res.status})`)
       for (let i = 0; id && i < 50; i++) {
         const c = (await (await fetch(`${base}api/agent-chats/${id}`)).json()).chat
@@ -580,7 +582,8 @@ try {
         if (!r.ok) problems.push(`${name}: 처리 기록을 적지 못함 (${r.status})`)
       }
     }
-    if (name === 'feedback-wait') {
+    if ((name === 'feedback-wait' || name === 'agent-feedback-links') && !feedbackWaits) {
+      feedbackWaits = true
       const en = options.lang === 'en'
       const r = await fetch(`${base}api/agent-feedback/answer`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-rw-lang': options.lang }, body: JSON.stringify({
         key: '2026-10-04 13:05 노트 화면 › 본문', me: 'shots', state: '확인 필요', waits_pr: 234,
@@ -893,13 +896,43 @@ try {
         links: [{ rid: '_library', doc: 'concepts/planar', title: en ? 'Planar graph' : '평면 그래프' }, { rid, doc: 'workbench/notes/five/note.md', title: en ? 'Five colour theorem' : '다섯 색 정리' }],
         breaks: [{ rid: '_library', doc: 'concepts/history', title: en ? 'History of the problem' : '문제의 역사', why: 'locked' }],
       }
-      const lines = [{ ...line, id: 'shot-moved-0', stale: true }, line, { ...line, id: 'shot-moved-2', answer: 'undone', answeredAt: at }]
+      const renamed = { ...line, id: 'shot-moved-3', was: en ? 'Chain argument' : '사슬 논법', from: line.to, links: line.links.slice(1), breaks: [] }
+      const lines = [{ ...line, id: 'shot-moved-0', stale: true }, line, { ...line, id: 'shot-moved-2', answer: 'undone', answeredAt: at }, renamed, { ...renamed, id: 'shot-moved-4', answer: 'undone', answeredAt: at }]
       await page.route(/\/api\/agent-chats\//, async (route) => {
         const url = new URL(route.request().url())
         if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
         const res = await route.fetch()
         const body = await res.json().catch(() => null)
         return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...lines] } } : body })
+      })
+    }
+    if (name.startsWith('agent-task-') && done) {
+      // 작업 제안 카드 (12/26 피드백 19:15): 위와 같이 대화 응답만 바꾼다. 두 장이 함께 기다려 넘기는 단추가 보인다
+      await page.goto('about:blank')
+      const at = new Date().toISOString(), en = options.lang === 'en'
+      const project = (await fetch(`${base}api/researches/${encodeURIComponent(rid)}`).then((r) => r.json())).research.title
+      const card = {
+        kind: 'newtask', at, id: 'shot-task-1', rid, project,
+        draft: {
+          title: en ? 'Try other starting colourings' : '초기 색칠을 바꿔 보기',
+          task: en
+            ? 'The search did not finish for three maps with $n = 13$ regions. See whether another starting colouring helps.\n\n- Start from a random colouring\n- Start from the answer for $n = 12$'
+            : '나라가 $n = 13$개인 지도 셋에서 탐색이 끝나지 않았다. 처음 색칠을 바꾸면 나아지는지 본다.\n\n- 무작위 색칠에서 시작\n- $n = 12$의 답에서 시작',
+          why: en ? 'If it helps, larger maps use this search too.' : '나아지면 더 큰 지도도 이 방법으로 찾는다.',
+          refs: ['workbench/topics/kempe/list-coloring/note.md', 'code/search/run.py'],
+        },
+        asks: [{ field: 'end', q: en ? 'If neither finishes, should I stop or look for another method?' : '둘 다 끝나지 않으면 그만둘까요, 다른 방법을 더 볼까요?' }],
+      }
+      const short = { ...card, id: 'shot-task-2', asks: undefined, draft: en
+        ? { title: 'Redraw figure 3', task: 'Redraw figure 3 with the new data.', why: 'The figure in the manuscript uses the old data.' }
+        : { title: '그림 3 다시 그리기', task: '새 자료로 그림 3을 다시 그린다.', why: '원고의 그림이 옛 자료로 그려져 있다.' } }
+      const cards = name === 'agent-task-done' ? [{ ...card, answer: 'created', task: '2026-10-05-list-coloring-bound', edited: true }, { ...short, answer: 'dropped' }] : name === 'agent-task-short' ? [short, card] : [card, short]
+      await page.route(/\/api\/agent-chats\//, async (route) => {
+        const url = new URL(route.request().url())
+        if (route.request().method() !== 'GET' || !url.pathname.endsWith(`/${encodeURIComponent(done)}`)) return route.fallback()
+        const res = await route.fetch()
+        const body = await res.json().catch(() => null)
+        return route.fulfill({ response: res, json: body?.chat ? { ...body, chat: { ...body.chat, items: [...body.chat.items, ...cards] } } : body })
       })
     }
     if (name.startsWith('agent-env-') && done) {
@@ -1076,13 +1109,18 @@ try {
         return route.fulfill({ response: res, json: items ? { ...body, chat: { ...body.chat, agent: 'codex', isolated: true, model: name === 'agent-codex-notice' ? 'gpt-6.3-astra[high]' : 'default', items } } : body })
       })
     }
-    // 설정 › LaTeX 「TeX」 절 · 서식 설정의 묻는 줄 · 계정 › TeX 줄 (명세 84, 12/12 고친 시안): TeX 상태와 설치된 목록은 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
-    if (name.startsWith('latex-tex-') || name === 'settings-account-tex') {
+    // 설정 › LaTeX 「TeX」 절 · 서식 설정의 묻는 줄 (명세 84, 12/12 고친 시안): TeX 상태와 설치된 목록은 지어낸 답으로 (예제 컴퓨터의 TeX와 상관없이 같은 그림)
+    if (name.startsWith('latex-tex-')) {
       await page.goto('about:blank')
       const json = texShot(name, options.lang)
       const list = json.found ? texPackagesShot(options.lang) : { available: false, packages: [] }
       await page.route(/\/api\/tex$/, (route) => route.fulfill({ json }))
       await page.route(/\/api\/tex\/packages$/, (route) => route.fulfill({ json: list }))
+    }
+    // 계정의 시작 준비 (명세 161): 예제에는 프로젝트가 있어 꼭 할 것이 남지 않으므로, 프로젝트가 없는 답으로 바꾼다
+    if (name === 'settings-accounts-first') {
+      await page.goto('about:blank')
+      await page.route(/\/api\/setup$/, async (route) => { const res = await route.fetch(); return route.fulfill({ response: res, json: { ...(await res.json()), projects: 0 } }) })
     }
     // 앱 개발 대화의 격리 (명세 134): 예제 앱은 서비스가 아니라 켤 수 없으므로 상태를 지어낸 답으로
     if (name.startsWith('settings-app-box')) {
@@ -1227,7 +1265,7 @@ try {
       try { seedWriteCopies(sandbox, researches[0], done) } catch (e) { problems.push(`${name}: 예제 사본을 넣지 못함 (${e.message})`) }
       await page.goto('about:blank')
     }
-    await page.goto(at + hash.replace(/\{doc:(\w+)\}/, (_, k) => encodeURIComponent(taskDocs?.[k] ?? '')).replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{appchat}', encodeURIComponent(appchat)).replace('{recordchat}', encodeURIComponent(shotRecords?.chat ?? '')).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
+    await page.goto(at + hash.replace(/\{doc:(\w+)\}/, (_, k) => encodeURIComponent(taskDocs?.[k] ?? '')).replace('{rid}', encodeURIComponent(rid)).replace('{chat}', encodeURIComponent(chat)).replace('{done}', encodeURIComponent(done)).replace('{fbchat}', encodeURIComponent(fbchat)).replace('{appchat}', encodeURIComponent(appchat)).replace('{recordchat}', encodeURIComponent(shotRecords?.chat ?? '')).replace('{central}', encodeURIComponent(central)).replace('{debate}', encodeURIComponent(debate)).replace('{kidapp}', encodeURIComponent(kidapp)).replace('{kidplan}', encodeURIComponent(kidplan)))
     await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important;animation:none!important}' })
     await page.waitForLoadState('networkidle')
     if (name === 'paper-open' || name === 'paper-open-paint') {
@@ -1534,14 +1572,10 @@ try {
       await page.locator('[data-ui="중앙 메모"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
         .catch(() => problems.push(`${name}: 중앙 메모까지 내리지 못함`))
     }
-    // GitHub 로그인 줄은 계정 화면의 선택 절이라 첫 화면 아래에 있다 (11/8)
+    // GitHub 줄은 계정의 로그인 절이라 첫 화면 아래에 있을 수 있다 (11/8)
     if (name === 'settings-github-login') {
       await page.locator('[data-ui="GitHub 계정"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
         .catch(() => problems.push(`${name}: GitHub 로그인 줄까지 내리지 못함`))
-    }
-    if (name === 'settings-account-tex') {
-      await page.locator('[data-ui="TeX"]').first().evaluate((el) => el.scrollIntoView({ block: 'center' }))
-        .catch(() => problems.push(`${name}: TeX 줄까지 내리지 못함`))
     }
     if (name === 'latex') {
       const card = page.locator('[data-ui="서식 카드"]').first()
@@ -1724,14 +1758,14 @@ try {
       await page.goto('about:blank')
     }
     if (name.startsWith('chat-older') || name === 'agent-app-stopped' || name === 'agent-background' || name === 'agent-panel-review' || name === 'agent-ask-dock' || name.endsWith('agent-panel-working')) await page.unrouteAll({ behavior: 'ignoreErrors' })
-    if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name.startsWith('agent-guide-card') || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name === 'agent-ask-heavy' || name === 'agent-ask-protected' || name === 'agent-ask-question' || name.startsWith('agent-guide-card') || name === 'agent-guide-doc' || name.startsWith('agent-confirm-') || name.startsWith('agent-info-') || name.startsWith('agent-topic-') || name.startsWith('agent-task-') || name.startsWith('agent-env-') || name.startsWith('agent-account-card') || name.startsWith('agent-accept-card')) { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name.startsWith('agent-cloud-') || name === 'agent-new-place' || name === 'agent-panel-place' || name === 'settings-features-public') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 대화가 뒤 화면(같은 주소의 agent-changes)에 남지 않게 새 문서로
     if (name === 'agent-moved' || name.startsWith('agent-library-') || name === 'agent-jobs' || name === 'agent-foreign-blocked' || name === 'agent-restarted' || name === 'agent-handed' || name === 'agent-origin-feedback' || name === 'agent-central-long' || name === 'agent-central-auto' || name === 'agent-central-asked' || name === 'agent-central-member-key' || name.startsWith('agent-central-info') || name.startsWith('agent-codex-') || name.includes('agent-feedback-card') || name === 'agent-central-ask') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     if (name === 'repos' || name === 'agent-repo' || name === 'concept-figure-missing' || name === 'note-figure-repo' || name === 'note-heading-record') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 가로챈 앱 상태가 뒤 화면에 남지 않게 새 문서로 (주소만 바꾸면 화면 상태가 그대로다)
     if (name === 'notice-bell' || name === 'notice-update-blocked' || name === 'settings-update-blocked' || name === 'notice-review' || name === 'about-research-review') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
-    if (name.startsWith('latex-tex-') || name.startsWith('settings-app-box') || name.startsWith('app-link-') || name.includes('settings-env-') || name === 'settings-account-tex') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
+    if (name.startsWith('latex-tex-') || name.startsWith('settings-app-box') || name.startsWith('app-link-') || name.includes('settings-env-') || name === 'settings-accounts-first') { await page.unrouteAll({ behavior: 'ignoreErrors' }); await page.goto('about:blank') }
     // 대화 안 작업물 카드를 찍으려고 건넨 작업물을 지운다 (뒤 화면의 작업물 수가 그대로이게)
     if (name.startsWith('agent-output-')) {
       for (const o of shotOutputs) await fetch(`${base}api/researches/${encodeURIComponent(rid)}/outputs/${encodeURIComponent(o.id)}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ baseHash: o.hash }) }).then((r) => { if (!r.ok) problems.push(`${name}: 건넨 작업물 ${o.id}를 지우지 못함 (${r.status})`) })
@@ -1773,7 +1807,8 @@ try {
   const kept = boxed ? await page.context().storageState() : null
   if (options.sample !== 'subjects') {
     if (boxed) { await browser.close(); browser = await launch() }
-    const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: options.scale, reducedMotion: 'reduce', colorScheme: screenScheme(options.theme, 'phone') })
+    // 연결이 끊긴 화면은 지어낸 폰 주소로 연다. 서비스 워커의 파일은 page.route를 거치지 않아 받지 못하므로 막는다 (12/29, 그 동작은 phone-link.mjs가 본다)
+    const phone = await browser.newPage({ serviceWorkers: 'block', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: options.scale, reducedMotion: 'reduce', colorScheme: screenScheme(options.theme, 'phone') })
     await phone.addInitScript((language) => { try { if (!localStorage.getItem('rw-ui')) localStorage.setItem('rw-ui', JSON.stringify({ language })) } catch { /* ignore */ } }, options.lang)
     await appDocsOn(phone)
     watchErrors(phone)

@@ -67,7 +67,7 @@ export function AgentRepoPage({ project }: { project?: string }) {
             {!projects ? <p className="muted">{t('읽는 중…', 'Loading…')}</p>
               : !p ? <Empty>{t('프로젝트를 찾지 못했습니다', 'Project not found')}</Empty>
                 : <RepoTable><tbody><RepoRow key={p.id} rid={p.id} title={p.title} /></tbody></RepoTable>}
-            <p className="muted repos-more">{t('모든 프로젝트와 앱 저장소', 'All projects and the app repository')} · <TextButton onClick={openAll}>{t('설정 › 저장소 ›', 'Settings › Repositories ›')}</TextButton></p>
+            <p className="muted repos-more">{t('모든 프로젝트와 앱 저장소', 'All projects and the app repository')} · <TextButton onClick={openAll}>{t('설정 › 동기화 ›', 'Settings › Sync ›')}</TextButton></p>
           </div>
         </div>
       </section>

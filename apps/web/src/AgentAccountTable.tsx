@@ -1,4 +1,4 @@
-// 설정 › 에이전트 › 에이전트 계정과 기기관리 (12/1 사용자 결정 「기기별 계정을 모아서 보고 다 같이 관리하는 중앙 통제실」, 같은 날 시안 「에이전트 설정 탭 넷」 1절):
+// 설정 › 에이전트 › 에이전트 계정 (12/1 사용자 결정 「기기별 계정을 모아서 보고 다 같이 관리하는 중앙 통제실」, 같은 날 시안 「에이전트 설정 탭 넷」 1절):
 // 기기별 계정 = 표 하나, 줄 하나 = 한 기기에 로그인한 계정 하나. 그 전(12/1 첫 판)에는 서버 · 이 맥 · 다른 기기 · Claude · Codex로 나뉜 절 여럿.
 // 12/8 (시안 「기기별 계정」 안 라): 제목 줄의 기기 고르기로 한 기기의 계정만 보인다. 칸: 계정 | 한도 | 역할(지금 대화가 도는 기기만) | 관리. 한도는 높은 쪽 막대 하나, 계정 추가는 고른 기기에
 // 자료: 서버를 쓰는 맥이면 서버의 목록(place가 붙음) + 이 맥의 목록(here) + 다른 기기(기기 알림, devices.ts), 서버가 없으면 이 컴퓨터 + 다른 기기. 차례는 기기마다(서버 → 이 맥 → 다른 기기).
@@ -23,7 +23,6 @@ import { ACCOUNT_API, DEFAULT_ACCOUNT, Limits, accountKey, useAgentAccounts, use
 import { SpendBar } from './ConsoleSpend'
 import { t, HERE } from './i18n'
 import { Icon } from './icons'
-import { NextAccounts } from './NextAccounts'
 import { useMultiDevice } from './multiDevice'
 import { moveId } from './projectProfile'
 import { qk } from './queries'
@@ -46,7 +45,6 @@ export function AgentAccountsPage({ onSaved }: { onSaved(message: string): void 
   return (<>
     <AppPasswordRow />
     <AccountTable onSaved={onSaved} />
-    <NextAccounts onSaved={onSaved} />
     <AiKeyAccounts onSaved={onSaved} />
     <AcpAgents onSaved={onSaved} />
   </>)

@@ -100,4 +100,4 @@
   .kg-legend { grid-template-columns: 1fr; }
   .kg-lgrp + .kg-lgrp { border-left: 0; border-top: 1px solid var(--line); }
 }
-@media (max-width: 600px), (max-height: 500px) and (max-width: 1000px) and (pointer: coarse) { .kg-legend { padding-right: 112px; } }
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { .kg-legend { padding-right: 112px; } }
