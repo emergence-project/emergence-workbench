@@ -60,7 +60,7 @@ describe('앱 설정 폴더가 보이는 명령', () => {
   })
   it('나눠서 올라가거나 cd 뒤에 올라가는 줄, 새로 만드는 파일, 다른 대화의 폴더도 묻는다', () => {
     for (const cmd of ['cd .. && cd .. && echo hi > personal/x.md', 'pushd .. && pushd .. && touch personal/x', 'cd .. && echo x > ../server.json', 'cd apps && echo x > ../../../server.json', '(cd apps && ls); cd ../..; touch x',
-      'echo x > ../../new.json', 'echo "x" > "../../new.json"', 'touch ../../secrets.json', `echo x > ${own}/../../new.json`, `python3 -c "open('${own}/../c2/x','w')"`, `python3 -c "open('../c2/x','w')"`])
+      'echo x > ../../new.json', 'echo "x" > "../../new.json"', 'touch ../../secrets.json', 'tar -xf a.tar -C../..', `echo x > ${own}/../../new.json`, `python3 -c "open('${own}/../c2/x','w')"`, `python3 -c "open('../c2/x','w')"`])
       for (const m of ['edit', 'auto'] as const) expect(bash(app(m), cmd).kind, `${m} ${cmd}`).toBe('ask')
   })
   it('같은 줄에서 파일로 적고 돌리는 코드 속도 본다', () => {
@@ -78,6 +78,7 @@ describe('앱 설정 폴더가 보이는 명령', () => {
     const start = Date.now()
     showsSettings(own, `echo ${'../'.repeat(25_000)}`)
     showsSettings(own, `python3 -c "${Array.from({ length: 30_000 }, (_, i) => `../../a${i}`).join(' ')}"`)
+    showsSettings(own, 'cd a && '.repeat(30_000))
     expect(Date.now() - start).toBeLessThan(1500)
   })
   it('카드는 「늘」 없이 한 번이고 사용자만 답한다. 「늘 허락」한 프로그램도 묻는다', () => {
@@ -91,7 +92,7 @@ describe('앱 설정 폴더가 보이는 명령', () => {
       'pnpm test', `python3 -c "print(1)"`, `node -e "require('${own}/apps/x.js')"`, `cd ${own} && python3 -c "print(1)"`, `cd ~/.config/research-workspace/agent-worktrees/c1/apps && pnpm test`,
       `python3 - <<'EOF'\np='apps/a.ts'\ns=open(p).read().replace("from '../x.js'", "from '../../core/x.js'")\nopen(p,'w').write(s)\nEOF`,
       `cat > apps/a.test.ts <<'EOF'\n// ~/.config/research-workspace/personal\nEOF`,
-      'git commit -m "fix research-workspace name"', 'cd apps/server && npx tsc --noEmit && cd ../.. && pnpm test', "sed -i '' 's/research-workspace/rw/' docs/x.md", 'npx vitest run a.test.ts -t "research-workspace"',
+      'git commit -m "fix research-workspace name"', 'git add vite.config.ts && git commit -m "research-workspace rename"', 'cd apps/server || exit 1; pnpm test; cd ../..; pnpm test', 'cd apps/server && npx tsc --noEmit && cd ../.. && pnpm test', "sed -i '' 's/research-workspace/rw/' docs/x.md", 'npx vitest run a.test.ts -t "research-workspace"',
       `node -e "import('../personal.js')"`, `node -e "require('path').join('a','..')"`, 'cd apps/server && node ../../scripts/x.mjs',
     ]
     for (const cmd of quiet) for (const m of ['edit', 'auto'] as const) expect(bash(app(m), cmd).kind, `${m} ${cmd}`).toBe('allow')
@@ -102,4 +103,4 @@ describe('앱 설정 폴더가 보이는 명령', () => {
     for (const c of [project('auto'), app('auto')]) expect(bash({ ...c, sandboxed: () => true, sandboxUp: () => true }, cmd).kind).toBe('allow')
   })
 })
-it('환경 변수를 정하기만 하는 줄은 설정 폴더로 세지 않는다', () => { expect(showsSettings(own, 'RW_CONFIG_DIR=tmp/c pnpm test')).toBe(false); expect(showsSettings(own, 'env -u RW_CONFIG_DIR pnpm test')).toBe(false) })
+it('환경 변수를 정하기만 하는 줄은 설정 폴더로 세지 않는다', () => { expect(showsSettings(own, 'RW_CONFIG_DIR=tmp/c pnpm test')).toBe(false); expect(showsSettings(own, 'env -u  RW_CONFIG_DIR pnpm test')).toBe(false) })

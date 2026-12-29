@@ -17,9 +17,9 @@ import { defaultConfigDir } from './appKey.js'
 import { t } from './i18n.js'
 
 /** 폴더를 이름으로 적은 글. 이름만 든 글(커밋 메시지 · 찾는 글)은 세지 않게 .config 나 내 설정(personal)과 함께일 때만 */
-const names = (s: string) => /research-workspace[\\/]+personal/i.test(s) || (/research-workspace/i.test(s) && /\.config(?![\w-])/i.test(s))
+const names = (s: string) => /research-workspace[\\/]+personal/i.test(s) || (/research-workspace/i.test(s) && /\.config(?![\w.-])/i.test(s))
 /** 그 자리를 담은 환경 변수를 쓰는 글 (RW_CONFIG_DIR=… 로 정하거나 env -u 로 빼기만 하는 줄은 아니다) */
-const VARIABLE = /(?<!-u |unset )\bRW_CONFIG_DIR(?!\w|=)/
+const VARIABLE = /(?<!-u\s+|unset\s+)\bRW_CONFIG_DIR(?!\w|=)/
 const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const fold = (s: string) => s.normalize('NFC').toLowerCase()
 const inside = (at: string, dir: string) => at === dir || at.startsWith(dir + path.sep)
@@ -29,7 +29,7 @@ const MAX_WORDS = 2000
 /** 줄의 글에 앱 설정 폴더가 보이는지. 이름은 대소문자를 가리지 않고 견준다 (맥의 디스크가 그렇다) */
 export function showsSettings(repo: string, cmd: string): boolean {
   const home = os.homedir(), config = path.resolve(defaultConfigDir()), own = path.resolve(repo)
-  const text = cmd.replace(/\$\{HOME\}|\$HOME(?!\w)/g, '~')
+  const text = cmd.replace(/\$\{HOME\}|\$HOME(?!\w)/g, '~').replace(/(\s-C)(?=[~./])/g, '$1 ') // tar -C../.. 처럼 붙여 적은 옵션은 뗀다
   const forms = [own, ...(inside(own, home) ? [`~${own.slice(home.length)}`] : [])]
   const rest = forms.reduce((s, f) => s.replace(new RegExp(`${literal(f)}(?=$|[/\\s'"\`;:,)&|<>])`, 'g'), '.'), text)
   // 따옴표와 역슬래시로 나눠 적은 이름(research-""workspace)도 본다
@@ -52,14 +52,15 @@ function bareWords(text: string): Set<string> {
  * 코드 속의 상대 경로는 그 자리가 실제로 있거나 내 설정(personal)으로 갈 때만 센다: 코드의 import '../../x' 로 묻지 않게
  */
 function leads(o: { home: string; own: string; config: string; hits: (at: string) => boolean }, text: string, bare: Set<string>): boolean {
-  const unsure = /[()]|\|\||\bpopd\b|\b(?:cd|pushd)\s+-(?:\s|$)/.test(text)
+  const unsure = /[()]|\|\|(?!\s*(?:exit|true)\b)|\bpopd\b|\b(?:cd|pushd)\s+-(?:\s|$)/.test(text)
   const all = words(text), done = new Set<string>()
-  let from = [o.own], moving = false
+  let from = [o.own], moving = false, moves = 0
   for (let i = 0; i < all.length; i += 2) {
     const word = all[i]!
     const move: boolean = moving && !!word && !/^-/.test(word)
     if (word) moving = word === 'cd' || word === 'pushd' || (moving && !move)
     if (/[;&|\n]/.test(all[i + 1] ?? '')) moving = false
+    if (move && ++moves > MAX_MOVES) return true
     const absolute = /^(?:~(?=\/|$)|\/)/.test(word)
     const climbs = !absolute && /(?:^|\/)\.\.(?:\/|$)/.test(word)
     if (!move && !absolute && !climbs) continue
@@ -74,7 +75,7 @@ function leads(o: { home: string; own: string; config: string; hits: (at: string
   }
   return false
 }
-const MAX_FROM = 16
+const MAX_FROM = 16, MAX_MOVES = 200
 /** 위로 올라가 personal 로 가는 상대 경로: 코드 안에서 폴더를 옮긴 뒤일 수 있어 어디서 풀리는지 보지 않는다 */
 const toMine = (word: string) => { const s = word.toLowerCase().split('/'), i = s.indexOf('personal'); return i > 0 && s.lastIndexOf('..', i) >= 0 }
 /** 설정 폴더 바로 아래의 그 자리(대화의 작업 폴더들은 그 아래 대화 하나까지)가 있는지. 작업 폴더들의 뿌리 자체는 세지 않는다 (코드의 '..') */
