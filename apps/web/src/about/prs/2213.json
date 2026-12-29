@@ -1,1 +1,1 @@
-["common/instructions", "agents/conversation-list", "agents/central-conversation", "procedures/first-run", "procedures/register-and-remove"]
+["common/export", "common/instructions", "agents/agents-picking-up-the-work", "agents/conversation-list", "agents/central-conversation", "ext-features/flow", "home/project-list", "home/start-cards", "knowledge/where-they-live", "layout/project", "procedures/first-run", "procedures/register-and-remove", "project/project-info", "project/status", "settings/conversation-defaults", "symbols/screen-names"]

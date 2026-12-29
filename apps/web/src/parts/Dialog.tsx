@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { IconButton } from './Button'
 import { cx } from './cx'
@@ -38,7 +38,7 @@ export function Dialog({ title, ui, children, onClose, footer, wide, className, 
       <div ref={box} onKeyDown={(e) => trapTab(e, box.current)} className={cx('dialog', wide && 'wide', className)} role="dialog" aria-modal="true" aria-label={title} data-ui={`${ui ?? title} 창`}>
         {band
           ? <div className="td-head" data-ui="제목">
-            <span className="td-band" style={{ ['--pc' as string]: band.pc } as CSSProperties} aria-hidden />
+            <span className="td-band" style={{ ['--pc' as string]: band.pc }} aria-hidden />
             <div className="td-titles"><b>{title}</b><span>{band.sub}</span></div>
             <IconButton type="button" muted className="td-x" aria-label={t('닫기', 'Close')} title={t('닫기 (Esc)', 'Close (Esc)')} onClick={onClose}>×</IconButton>
           </div>

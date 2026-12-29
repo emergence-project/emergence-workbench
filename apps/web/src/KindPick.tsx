@@ -37,7 +37,7 @@ export function KindPick({ value, name, disabled, onChange }: { value: string; /
       // 이름을 고치면 홈 · 레일의 이름표도 바뀐다
       if (body.op === 'rename') void client.invalidateQueries({ queryKey: qk.researches })
       return true
-    } catch (e) { setError((e as Error).message); return false }
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); return false }
   }
   const pick = (id: string) => { onChange(id); close(); button.current?.focus() }
   const add = async () => { const v = text.trim(); if (!v) return; if (kinds?.some((k) => kindRowName(k) === v)) return pick(kinds.find((k) => kindRowName(k) === v)!.id); if (await send({ op: 'add', name: v })) pick(v) }

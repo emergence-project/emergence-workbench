@@ -40,6 +40,7 @@ const chats = async (rid) => (await (await api.get(`/api/agent-chats?rid=${encod
 const projects = async () => (await (await api.get('/api/researches')).json()).researches
 
 const REPOS = ['trade-records', 'silk-prices'].map((name) => ({ owner: 'sample', name, url: `https://github.com/sample/${name}`, private: true, description: '예제 저장소', updatedAt: '2026-10-03T09:00:00Z' }))
+/** @param {import("playwright-core").Page} page @param {object | null} [project] */
 const github = async (page, project = null) => {
   await page.route('**/api/researches/github-repos', (r) => r.fulfill({ json: { ok: true, source: 'sample', parent: root, repos: REPOS } }))
   await page.route('**/api/researches/github-project', (r) => r.fulfill({ json: { asked: true, project } }))
