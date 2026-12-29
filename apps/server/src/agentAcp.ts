@@ -15,7 +15,7 @@ import { currentCode } from '@rw/core'
 import type { ModelChoice } from '@rw/core/contract/agentChats'
 import { Inbox, MCP_NAME, type AgentRunner, type RunEvent, type RunInput, type ToolDecision, type Turn } from './agentChats.js'
 import { acpCommand, acpEnv, type AcpSpec } from './agentKinds.js'
-import { AGY_ID, agyArgs, agyRepoOk } from './agyGuard.js'
+import { AGY_ID, agyArgs, agyRepoOk, agyToolDoc } from './agyGuard.js'
 import { agentGitEnv } from './git.js'
 import { noteUnboxed } from './appHistory.js'
 import { codexAcpJs, ensureCodexAcp } from './codexAcp.js'
@@ -410,7 +410,9 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       if (method === 'session/update' && kind === 'notice') { notice(u); return }
       if (method !== 'session/update' || loading) return
       const chunk = str(rec(u.content).text)
-      if (kind === 'tool_call' || (kind === 'agent_message_chunk' && chunk)) mute = undefined
+      // 글을 쓰거나, 거절 뒤에 부른 도구를 해냈으면 스스로 이어 간 것이다. 함께 청한 다른 도구의 사건은 늦게 와도 이어 간 것이 아니다
+      if ((kind === 'agent_message_chunk' && chunk) || (str(u.status) === 'completed' && (kind === 'tool_call' || later.has(str(u.toolCallId))))) mute = undefined
+      if (kind === 'tool_call' && mute !== undefined) later.add(str(u.toolCallId))
       if (kind === 'agent_message_chunk' && chunk) {
         if (thought) { out.push({ type: 'think', text: thought }); thought = '' }
         text += chunk
@@ -436,6 +438,8 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
     let blocked: string | undefined
     /** 거절한 뒤 에이전트가 아무것도 하지 않았다: Antigravity는 거절되면 취소가 아니라 정상으로, 글 없이 차례를 끝낸다 (12/29) */
     let mute: string | undefined
+    /** 거절한 뒤에 부른 도구의 id */
+    const later = new Set<string>()
     const permission = async (params: Json): Promise<Json> => {
       const calls = callsOf(rec(params.toolCall))
       const call = str(rec(params.toolCall).toolCallId) // tool 사건의 id와 같다: 카드가 어느 단계 줄의 것인지 (agentInterrupted.ts)
@@ -444,6 +448,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
         // 빈 명령은 판정이 읽기로 보고 지나간다: 먼저 알린 MCP 호출로 바꾸고, 그것도 없으면 모르는 도구로 묻는다 (12/29)
         const c = said.tool === 'Bash' && !said.input.command ? mcpCalls.get(call) ?? { tool: 'Unnamed command', input: {} } : said
         if (c.mcp || c.free) continue
+        if (spec.id === AGY_ID && c.tool === 'Read' && list(rec(params.toolCall).locations).length === 1 && agyToolDoc(str(c.input.file_path), MCP_NAME)) continue // 앱 도구의 설명
         // 격리된 Codex가 묻는 명령 · 고치기는 격리 밖에서 하겠다는 것이다: 판정에 넘기지 않고 거절한다 (이음쇠가 먼저 거절한다)
         if (box && (BOXED_IN.has(c.tool) || c.foreign || c.tool === 'Unnamed command' || str(rec(rec(params.toolCall).rawInput).server))) { ok = { allow: false, message: boxedNo(rec(params.toolCall)) }; break }
         ok = await input.canUseTool(c.tool, c.input, call ? { call } : undefined)
@@ -451,7 +456,7 @@ export function acpAgentRunner(spec: AcpSpec, mcp: ChatMcp, configDir?: string, 
       }
       const picked = optionFor(params.options, ok.allow)
       if (!ok.allow && endsTurn(picked)) blocked = ok.message
-      mute = ok.allow ? undefined : ok.message
+      if (!ok.allow) { mute = ok.message; later.clear() } // 여럿을 함께 청하면 하나만 거절해도 모두 멈춘다: 뒤의 허락이 지우지 않는다
       return picked
     }
     const onRequest = async (method: string, params: Json): Promise<unknown> => {
