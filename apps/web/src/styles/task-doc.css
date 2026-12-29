@@ -45,6 +45,9 @@
 .td-zone > .cn-edit-live .cm-scroller { font-size: inherit; overflow: visible; }
 .td-zone.is-box > .cn-edit-live .cm-content { max-width: none; min-height: 4.5em; padding: 0; }
 .td-zone.is-box > .cn-edit-live .cm-line { padding: 0; }
+/* 좁은 화면에서 주장 카드의 단추가 카드 밖으로 넘치지 않게 (verification.css의 .vf-detail과 같다) */
+.td-sec .kcard[data-claim] > .kcard-top { flex-wrap: wrap; row-gap: var(--sp-1); }
+.claim-text > .td-zone::before { left: calc(-1 * var(--sp-2)); }
 .td-held { display: flex; flex-direction: column; gap: var(--sp-2); }
 .td-held > p { margin: 0; }
 /* 지난 대화의 첫 말에 붙은 맡긴 작업 (TaskHandOver.tsx HandedCard, 12/23) */

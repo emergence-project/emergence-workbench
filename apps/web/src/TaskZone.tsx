@@ -15,7 +15,7 @@ import type { Zone } from './taskDocData'
  * ⌘S · ⌘↵로 저장하고, 고치지 않았으면 Esc로 닫는다. 저장하는 사이 바뀌었으면 지금 글을 보이고, 덮어쓸지는 사용자가 고른다.
  * always: 늘 열려 있는 칸 (5절). 칸을 떠날 때 저장한다
  */
-export function ZoneEditor({ rid, zone, label, hint, note, now, always = false, approve, onSaved }: {
+export function ZoneEditor({ rid, zone, label, hint, note, now, always = false, caret, approve, onSaved }: {
   rid: string; zone: Zone; label: string
   /** 빈 칸의 안내 */
   hint: string
@@ -24,6 +24,8 @@ export function ZoneEditor({ rid, zone, label, hint, note, now, always = false, 
   /** 지금 파일의 글 */
   now: string
   always?: boolean
+  /** 커서를 글의 끝에 둔다 (주장의 문장) */
+  caret?: 'end'
   /** 「저장하고 승인」을 둔다 (1절) */
   approve?: boolean
   onSaved(approved: boolean): void
@@ -39,7 +41,7 @@ export function ZoneEditor({ rid, zone, label, hint, note, now, always = false, 
       // ⌘↵는 편집기의 줄 넣기보다 먼저 받는다. 부딪혔으면 단추로만 덮어쓴다
       onKeyDownCapture={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); if (!conflict) void save() } }}>
       <RecordContext.Provider value={null}>
-        <ConceptEditor initial={zone.text} options={options} notePreview rid={rid} editView="live" caret={always ? 'none' : undefined} label={label} hint={hint} replace={replace}
+        <ConceptEditor initial={zone.text} options={options} notePreview rid={rid} editView="live" caret={always ? 'none' : caret} label={label} hint={hint} replace={replace}
           onChange={zone.write} onSave={() => { if (!conflict) void save() }} onCancel={(dirty) => { if (!dirty) zone.cancel() }} />
       </RecordContext.Provider>
       {zone.fail && <p className="error-text" role="alert">{zone.fail.text}</p>}

@@ -109,7 +109,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
           {!wait && !busy && <TaskMoreMenu items={[
             { label: t('멈춤으로 두기', 'Pause'), onClick: () => void withReason('pause', t(`주장 ${c.id} 멈춤으로 두기`, `Pause claim ${c.id}`), t('멈춤으로 두기', 'Pause')) },
             { label: t('폐기', 'Drop'), dot: 'stopped', onClick: () => void withReason('discard', t(`주장 ${c.id} 폐기`, `Drop claim ${c.id}`), t('폐기', 'Drop')) },
-            ...(edit && !c.replacedBy && !editing ? [{ label: t('문장 고치기', 'Edit statement'), onClick: () => zone.start() }] : []),
+            ...(edit && !c.replacedBy && !editing ? [{ label: t('문장 수정', 'Edit statement'), onClick: () => zone.start() }] : []),
             { label: t('이유 적고 승인', 'Approve with a reason'), onClick: () => void withReason('approve', t(`주장 ${c.id} 승인`, `Approve claim ${c.id}`), t('승인', 'Approve')) },
             ...(onCopyLink ? [{ label: t('출처 링크 복사', 'Copy source link'), onClick: onCopyLink }] : []),
           ]} />}
@@ -120,7 +120,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
         {c.verdict && c.verdict !== 'send-back' && c.reason && <span className="td-why">{t('이유', 'Reason')}: {c.reason}</span>}
         {c.judgedAt && <span className="kcard-when">{t(`판정 ${shortStamp(c.judgedAt)}`, `Judged ${shortStamp(c.judgedAt)}`)}</span>}
       </>}>
-      <ClaimPeek statement={editing ? <ZoneEditor rid={edit.rid} zone={zone} now={c.statement} label={t(`주장 ${c.id}의 문장`, `Statement of claim ${c.id}`)} hint={t('주장의 문장', 'Statement of the claim')} onSaved={() => {}}
+      <ClaimPeek statement={editing ? <ZoneEditor caret="end" rid={edit.rid} zone={zone} now={c.statement} label={t(`주장 ${c.id}의 문장`, `Statement of claim ${c.id}`)} hint={t('주장의 문장', 'Statement of the claim')} onSaved={() => {}}
         note={c.verdict && c.verdict !== 'send-back' ? t('저장하면 앞의 판정은 이력에 남고, 다시 판정합니다.', 'Saving moves your verdict to the history, and you judge the claim again.') : t('에이전트가 근거가 맞는지 다시 봅니다.', 'The agent checks again that the evidence fits.')} /> : <ClaimText text={c.statement} />}>
         {c.editedAt && <Row name={t('고침', 'Edited')} ui="문장 고침">{t(`${shortStamp(c.editedAt)}에 내가 문장을 고쳤습니다. 에이전트가 근거를 다시 확인하기 전입니다.`, `You edited the statement on ${shortStamp(c.editedAt)}. The agent has not checked the evidence again yet.`)}</Row>}
         <dt>{t('조건', 'Condition')}</dt><dd>{c.condition ? <ClaimText text={c.condition} /> : <span className="muted">{t('(에이전트가 채울 것)', '(the agent fills this in)')}</span>}</dd>

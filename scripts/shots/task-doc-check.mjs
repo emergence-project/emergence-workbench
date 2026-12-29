@@ -88,7 +88,7 @@ await caseOf('plan-edit',ids.plan, async (page, ui) => {
   assert.equal(before.planBy, 'agent')
   const n = await chats()
   const sec = ui('요청')
-  await sec.getByRole('button', { name: '수정', exact: true }).click()
+  await sec.locator('[data-ui="절 수정"]').click()
   const area = sec.locator('.cm-content')
   await area.press('ControlOrMeta+End')
   await page.keyboard.insertText('\n\n사용자가 더한 줄')
@@ -98,7 +98,7 @@ await caseOf('plan-edit',ids.plan, async (page, ui) => {
   assert.equal((await read(ids.plan)).v2.planBy, 'agent')
   assert.equal((await read(ids.plan)).v2.sections.plan, `${before.sections.plan}\n\n사용자가 더한 줄`)
   await ui('1절 미확인').waitFor()
-  await sec.getByRole('button', { name: '수정', exact: true }).click()
+  await sec.locator('[data-ui="절 수정"]').click()
   await sec.getByRole('button', { name: '저장하고 승인', exact: true }).click()
   await area.waitFor({ state: 'detached' })
   const after = (await read(ids.plan)).v2
@@ -113,7 +113,7 @@ await caseOf('plan-edit',ids.plan, async (page, ui) => {
 
 await caseOf('plan-conflict', ids.end, async (page, ui) => {
   const sec = ui('요청')
-  await sec.getByRole('button', { name: '수정', exact: true }).click()
+  await sec.locator('[data-ui="절 수정"]').click()
   await sec.locator('.cm-content').fill('내가 적는 글')
   const put = await fetch(`${R}/tasks/${ids.end}/plan`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: '다른 창에서 고친 글', baseHash: (await read(ids.end)).v2.reportHash }) })
   assert(put.ok)
@@ -138,13 +138,12 @@ await caseOf('section-edit', ids.held, async (page, ui) => {
   assert(was.summary.includes('**이하**입니다') && was.summary.includes('14개까지'), '사용자의 문단만 남고 나머지는 보고대로여야 한다')
   await ui('결론').locator('[data-ui="절의 제안"] [data-ui="제안 받기"]').click()
   await eventually(async () => (await read(ids.held)).v2.sections.summary.includes('삼각분할에서 같습니다'), '승인한 제안이 결론에 들어가지 않았다')
-  await ui('결론').getByText('삼각분할에서 같습니다').waitFor()
   await ui('절의 제안').waitFor({ state: 'detached' })
-  await ui('과정').getByRole('button', { name: '수정', exact: true }).click()
+  await ui('결론').getByText('삼각분할에서 같습니다').waitFor()
+  await ui('과정').locator('[data-ui="절 수정"]').click()
   await ui('과정').locator('.cm-content').press('ControlOrMeta+End')
   await page.keyboard.insertText('\n\n$n = 3$은 손으로 셌습니다.')
   await page.keyboard.press('ControlOrMeta+Enter')
-  await ui('작업 글 편집').first().waitFor()
   await eventually(async () => (await read(ids.held)).v2.sections.process === `${was.process}\n\n$n = 3$은 손으로 셌습니다.`, '과정이 저장되지 않았다')
   await ui('과정').locator('.katex').waitFor()
 })
@@ -260,7 +259,7 @@ await caseOf('end-close-reopen', ids.end, async (page, ui) => {
 // 결론이 빈 작업은 확인하기 전에 한 번 묻는다 (12/28)
 {
   const id = (await post(`${R}/task-reports`, { title: '결론이 빈 작업', slug: 'no-conclusion', process: '### 1. 한 일\n\n과정만 적음' }, 'claude-code')).taskId
-  await fetch(`${R}/tasks/${id}/plan`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: '목표', baseHash: (await read(id)).v2.reportHash }) })
+  await fetch(`${R}/tasks/${id}/plan`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: '목표', approve: true, baseHash: (await read(id)).v2.reportHash }) })
   await caseOf('end-empty', id, async (page, ui) => {
     await ui('완료 조건 확인').click()
     const box = page.getByRole('dialog')

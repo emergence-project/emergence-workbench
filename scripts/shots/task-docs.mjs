@@ -133,6 +133,8 @@ export async function seedTaskDocs(base, rid, repo) {
 
   // 사용자가 고친 결론의 문단을 다음 보고가 바꾸려 함 (명세 156 C13): 파일은 그대로이고 그 절 아래와 수정 검토에 제안이 남는다
   const held = (await report({ title: '평균 차수의 표', slug: 'mean-degree', plan: plan('꼭짓점 수마다 평균 차수를 낸다.', '표 하나를 낸다'), summary: '평균 차수는 $6 - 12/n$보다 작습니다.\n\n꼭짓점 12개까지 표를 만들었습니다.', process: '그래프마다 변의 수를 셌습니다.' })).taskId
+  // 누가 쓴 문단인지는 git 기록으로 가린다: 보고를 커밋한 뒤에 고친다
+  commit('평균 차수의 보고', 'Claude <claude@agents.emergence-workbench>')
   await call('PUT', `${R}/tasks/${held}/section`, { n: 2, was: '평균 차수는 $6 - 12/n$보다 작습니다.\n\n꼭짓점 12개까지 표를 만들었습니다.', text: '평균 차수는 $6 - 12/n$ **이하**입니다.\n\n꼭짓점 12개까지 표를 만들었습니다.' })
   await more(held, { summary: '평균 차수는 $6 - 12/n$ **이하**이고, 삼각분할에서 같습니다.\n\n꼭짓점 14개까지 표를 만들었습니다.' })
 

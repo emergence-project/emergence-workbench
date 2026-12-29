@@ -58,6 +58,7 @@ was: [project/edits]
 - 사용자가 확인한 노트(확인한 뒤 본문이 바뀐 노트도)와 잠긴 노트는 에이전트가 고쳐도 파일이 그대로이고 모두 제안으로 남습니다(12/26, 명세 136 · 12/29, 명세 156). 잠긴 노트의 제안은 잠금을 푼 뒤 승인합니다. 그 전에 남은 「확인된 노트 수정 요청」은 지울 때까지 화면 맨 아래에 접은 한 줄로 있습니다.
 - 에이전트가 작은 실수를 바로 고친 것은 여기에 오르지 않고 [버전 기록](#/about/notes/note-history)에 이유와 함께 보입니다. 커밋할 수 없는 폴더나 올리지 않은 고침이 섞인 노트에서는 여기에 오릅니다.
 - 작업 노트(작업의 「읽을 글」)에서 에이전트가 자기 글을 고친 것도 여기에 오르지 않습니다(12/29, 명세 156). 바로 노트에 들어가고 [버전 기록](#/about/notes/note-history)에 남습니다. 앱이 커밋하지 못하면 여기에 오릅니다. 사용자의 문단과, 확인했거나 해결했거나 잠긴 작업 노트의 고침은 다른 노트처럼 제안으로 남습니다.
+- [작업](#/about/common/instructions)의 글에서 사용자가 쓴 문단을 에이전트의 보고가 바꾸려 하면 여기에 제안으로 오릅니다(12/29, 명세 156). 작업 하나가 노트처럼 한 줄이고, 제목 옆에 「작업」이라고 적습니다. 같은 제안이 작업 문서의 그 절 아래에도 있습니다.
 - 사용자가 쓴 문단을 에이전트가 고친 것은 바로 바뀌지 않고 제안으로 남습니다([내 문단에 대한 제안](#/about/common/suggestions)). 본문이 빈 연구노트에는 에이전트가 글을 바로 넣고, 「거절」하면 다시 빈 본문이 됩니다(12/28). 개념노트의 새 글은 바로 넣지 않고 성질마다 제안 하나로 남습니다([개념노트의 제안](#/about/f-library/suggestions)).
 ### 목적
 - 에이전트가 노트를 고치면, 무엇을 왜 바꿨는지 사람이 확인해야 그 글을 믿고 쓸 수 있습니다.
@@ -133,6 +134,7 @@ was: [project/edits]
 - In a note the user has reviewed (even if edited after the review) or locked, an agent's change leaves the file as it is and stays as a suggestion (12/26, spec 136; 12/29, spec 156). Unlock a locked note before approving. "Requests to edit reviewed notes" left from before stay as one folded line at the bottom of the screen until the user dismisses them.
 - A small mistake an agent fixed at once does not come here. It shows in the [version history](#/about/notes/note-history) with its reason. It comes here when the folder cannot be committed or the note has edits not yet pushed.
 - In a task note (the "Reading" of a task), an agent's edits of its own text do not come here either (12/29, spec 156). They go into the note at once and stay in the [version history](#/about/notes/note-history). They come here when the app cannot commit them. Edits of the user's paragraphs, and of a task note that is reviewed, solved or locked, stay as suggestions as in other notes.
+- When an agent's report tries to change a paragraph the user wrote in a [task](#/about/common/instructions), the change comes here as a suggestion (12/29, spec 156). A task is one line like a note, with "Task" next to its title. The same suggestion also stands under that section in the task document.
 - When an agent changes a paragraph the user wrote, the paragraph does not change at once. The change stays as a suggestion ([Suggestions on your paragraphs](#/about/common/suggestions)). An agent puts text directly into a research note whose body is empty, and "Reject" makes the body empty again (12/28). New text in a concept note is not put in directly; it stays as one suggestion per property ([Concept note suggestions](#/about/f-library/suggestions)).
 ### Purpose
 - When an agent changes a note, a person must check what changed and why before trusting that text.

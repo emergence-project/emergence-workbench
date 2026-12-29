@@ -265,5 +265,6 @@
   "시작 준비 요약": "Getting started summary",
   "AI 계정 관리": "Manage AI accounts",
   "Gemini API 키 넣기": "Add a Gemini API key",
-  "Claude API 키 넣기": "Add a Claude API key"
+  "Claude API 키 넣기": "Add a Claude API key",
+  "사용자 구역 입력란": "Your section editor"
 }
