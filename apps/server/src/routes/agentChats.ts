@@ -39,6 +39,7 @@ import { scanAdded } from '../envFolders.js'
 import { envDeps, envFoldersOf } from './envFolders.js'
 import type { AppWork } from '../appWorktree.js'
 import { claudeAgentRunner } from '../agentRunner.js'
+import { KEEPER_SWITCH, keeperFits } from '../agentKeeper.js'
 import type { RunInput } from '../agentRun.js'
 import { claudeMcpStore, sampleMcpStore } from '../agentMcp.js'
 import { registerAgentMcp } from './agentMcp.js'
@@ -207,6 +208,7 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   const uploads = new ChatUploads(path.join(registry.configDir, 'agent-uploads'))
   const chats: ProposeCardChats = new ProposeCardChats({
     dir: path.join(registry.configDir, 'agent-chats'), uploads,
+    ...(!runner && (ctx.opts.agentKeeper || ctx.opts.appRepo?.steps?.canRestart()) && keeperFits(path.join(registry.configDir, 'keepers')) && { keeper: { root: path.join(registry.configDir, 'keepers'), on: () => fs.existsSync(path.join(registry.configDir, KEEPER_SWITCH)), quits: () => !!ctx.opts.agentKeeper?.quits } }),
     runner: withMcp(headed(runner ?? claudeAgentRunner(mcpFor))),
     ...(!runner && { others: { codex: headed(Object.assign(acpAgentRunner(ACP_AGENTS.codex, chatMcp, registry.configDir), { usage: codexUsageOf(registry.configDir) })), gemini: headed(acpAgentRunner(ACP_AGENTS.gemini, chatMcp, registry.configDir)) } }),
     // 사용자가 더한 ACP 에이전트 (12/14): 그 명령 · 인자마다 실행기 하나
@@ -334,6 +336,10 @@ export function registerAgentChats(app: FastifyInstance, ctx: RouteContext, runn
   // 한도 뒤에 이어 가기 (명세 137, agentNextChats.ts): 때가 된 대화를 잇고, 정한 만큼 쓴 맡긴 일을 다음 계정으로
   repeat(app, { name: '한도 뒤 이어 가기', first: 10_000, every: 30_000, run: async () => chats.tickLimits(Date.now(), () => broadcast({ type: 'agent-accounts', research: null })) })
   // 앱이 다시 켜질 때 돌던 대화를 이어 간다 (서버가 다 뜬 뒤 잠깐 기다렸다가)
+  // 꺼진 사이에도 지킴이 아래에서 돈 대화에는 먼저 다시 붙는다 (명세 162)
+  const attachTimer = setTimeout(() => chats.reattach(), 100)
+  attachTimer.unref()
+  app.addHook('onClose', async () => clearTimeout(attachTimer))
   const resumeTimer = setTimeout(() => chats.resumeRestarted(), 5_000)
   resumeTimer.unref()
   app.addHook('onClose', async () => clearTimeout(resumeTimer))
