@@ -61,6 +61,8 @@ function GitHubPick({ parent: start, onBack, onClose, onFolder }: { parent?: str
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<GitHubRepoItem | null>(null)
   const [url, setUrl] = useState('')
+  /** 목록을 읽는 사이 주소 칸에 들어갔다: 목록이 와도 커서를 찾기 칸으로 옮기지 않는다 */
+  const [writing, setWriting] = useState(false)
   const [parent, setParent] = useState(start ?? '')
   const [cloning, setCloning] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -93,7 +95,7 @@ function GitHubPick({ parent: start, onBack, onClose, onFolder }: { parent?: str
       {repos === null && <p className="muted reg-hint">{t('GitHub 저장소 목록을 읽는 중…', 'Loading GitHub repositories…')}</p>}
       {repos?.ok && <>
         <label className="reg-search" data-ui="저장소 찾기">
-          <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('저장소 이름으로 찾기', 'Search by repository name')} aria-label={t('저장소 찾기', 'Search repositories')} />
+          <input autoFocus={!writing} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('저장소 이름으로 찾기', 'Search by repository name')} aria-label={t('저장소 찾기', 'Search repositories')} />
           <span className="muted">{t(`${shown.length}개`, `${shown.length}`)}</span>
         </label>
         <div className="repo-list" data-ui="GitHub 저장소 목록">
@@ -104,7 +106,7 @@ function GitHubPick({ parent: start, onBack, onClose, onFolder }: { parent?: str
       </>}
       {repos && !repos.ok && <p className="muted reg-hint" data-ui="목록 안내">{repos.reason} <TextButton onClick={() => go({ page: 'account' })}>{t('계정', 'Account')}</TextButton>{t('에서 「GitHub로 로그인」을 하면 내 저장소 목록이 보입니다. 지금은 아래에 주소를 붙여 넣으세요.', ': "Sign in with GitHub" shows your repositories here. For now, paste the address below.')}</p>}
       <label className="field" data-ui="GitHub 주소"><span>{repos?.ok ? t('목록에 없으면 GitHub 주소 붙여 넣기', 'Not in the list? Paste the GitHub address') : t('GitHub 주소', 'GitHub address')}</span>
-        <input className="mono" value={url} placeholder={t('https://github.com/이름/저장소', 'https://github.com/name/repo')} autoFocus={!!repos && !repos.ok}
+        <input className="mono" value={url} placeholder={t('https://github.com/이름/저장소', 'https://github.com/name/repo')} autoFocus={!!repos && !repos.ok} onFocus={() => setWriting(true)}
           onChange={(e) => { setUrl(e.target.value); setPicked(null) }} onKeyDown={(e) => enter(e, canClone, () => void clone())} />
       </label>
       {source && <label className="field" data-ui="받을 폴더"><span>{t('받을 폴더: 이 안에 저장소 이름의 폴더가 생깁니다', 'Clone into: a folder named after the repository is created inside')}</span>

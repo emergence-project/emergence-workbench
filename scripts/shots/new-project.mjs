@@ -52,8 +52,17 @@ const WAYS = {
     const dir = path.join(root, title); await fs.mkdir(dir)
     await page.route('**/api/researches/clone', (r) => r.fulfill({ json: { path: dir } }))
     await d.locator('[data-ui="폴더 더 보기"]').click()
+    // 목록이 늦게 와도 적던 주소 칸에 커서가 남는다
+    let sent = (_) => {}
+    const typed = new Promise((ok) => { sent = ok })
+    await page.route('**/api/researches/github-repos', async (r) => { await typed; await r.continue() })
     await page.locator('[data-ui="GitHub에서 받기"]').click()
-    await d.locator('[data-ui="GitHub 주소"] input').fill('https://github.com/example/notes')
+    const address = d.locator('[data-ui="GitHub 주소"] input')
+    await address.fill('https://github.com/')
+    sent(true)
+    await d.locator('[data-ui="GitHub 저장소 목록"]').waitFor()
+    await page.keyboard.type('example/notes')
+    assert.equal(await address.inputValue(), 'https://github.com/example/notes')
     await d.locator('.dialog-foot .btn.primary:not(:disabled)').click()
     await d.locator('[data-ui="고른 폴더"]').waitFor()
   },
