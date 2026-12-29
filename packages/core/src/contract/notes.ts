@@ -41,6 +41,10 @@ export const NoteRow = z.object({
   topics: z.array(z.string()),
   /** 나온 작업의 id (note.yaml task, 명세 156). 이것이 있고 주제가 없으면 작업 노트다 (note-task.ts isTaskNote). 그 작업 파일이 없으면 없음 */
   task: z.string().optional(),
+  /** 작업에 딸린 노트를 이 컴퓨터에서 만든 때 (폴더가 생긴 때, ms) */
+  madeAt: z.number().optional(),
+  /** 보고 노트(작업에 딸린 「요약」)가 링크한 같은 작업의 노트 파일, 처음 나온 순서. 읽을 때마다 본문에서 센다 (명세 156 C21) */
+  reads: z.array(z.string()).optional(),
   star: z.boolean(),
   /** 고치기 잠금 (note.yaml locked: true, 명세 70): 앱과 에이전트가 본문을 고치지 않는다 */
   locked: z.literal(true).optional(),

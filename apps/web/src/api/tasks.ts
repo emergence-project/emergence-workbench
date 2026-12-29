@@ -4,7 +4,7 @@ import type { ClaimLinkStates, ClaimNotes, NotePut, NoteSections, PutAgainBody, 
 import { enc, json, req, send } from './http'
 
 // 타입은 서버와 같은 계약에서 (packages/core/src/contract/tasks.ts). 타입만 가져와 번들에 zod가 들어가지 않는다
-import type { AnswerBody, ClaimKept, CloseBody, JudgeBody, KeepClaimBody, NewTaskBody, NextBody, PlanBody, PlanReply, RunCheckBody, ConvertStart, ReviewStart, RunCheckStarted, TaskCreated, TaskMarks, TaskNextDone, TaskOne, TaskRuns, TaskScan, TitleBody, VerdictBody, VerdictReply } from '@rw/core/contract/tasks'
+import type { AnswerBody, ClaimKept, CloseBody, JudgeBody, KeepClaimBody, NewTaskBody, NextBody, PlanBody, PlanReply, RunCheckBody, ConvertStart, ReviewStart, RunCheckStarted, SectionBody, StatementBody, TaskCreated, TaskMarks, TaskNextDone, TaskOne, TaskRuns, TaskScan, TitleBody, VerdictBody, VerdictReply } from '@rw/core/contract/tasks'
 export type { Task, TaskAnswer, TaskAsk, TaskDiagnostic, TaskIssue, TaskJudgment, TaskNext, TaskScan, TaskState, Verdict } from '@rw/core/contract/tasks'
 export type NewTask = NewTaskBody
 
@@ -34,8 +34,12 @@ export function tasksApi(rid: string) {
     marks: (id: string) => req(`${one(id)}/marks`).then((r) => json<TaskMarks>(r)),
     verdict: (id: string, claim: string, body: VerdictBody) => req(`${one(id)}/claims/${enc(claim)}/verdict`, send('POST', body)).then((r) => json<VerdictReply>(r)),
     sendOpinions: (id: string) => req(`${one(id)}/send-opinions`, send('POST', {})).then((r) => json<VerdictReply>(r)),
-    /** text가 없으면 「계획 승인」, start면 「승인하고 시작」 */
+    /** text가 없으면 「계획 승인」, start면 「승인하고 시작」. text만 보내면 승인 상태는 그대로고, approve를 함께 보내면 「저장하고 승인」 */
     plan: (id: string, body: PlanBody) => req(`${one(id)}/plan`, send('PUT', body)).then((r) => json<PlanReply>(r)),
+    /** 2–4절. was = 고치기 시작할 때 본 그 절의 글 */
+    section: (id: string, body: SectionBody) => req(`${one(id)}/section`, send('PUT', body)).then((r) => json<TaskOne>(r)).then((r) => r.task),
+    /** 주장의 문장 */
+    statement: (id: string, claim: string, body: StatementBody) => req(`${one(id)}/claims/${enc(claim)}/statement`, send('PUT', body)).then((r) => json<TaskOne>(r)).then((r) => r.task),
     opinion: (id: string, body: { text: string; baseHash: string }) => req(`${one(id)}/opinion`, send('PUT', body)).then((r) => json<TaskOne>(r)).then((r) => r.task),
     endConfirm: (id: string, baseHash: string) => req(`${one(id)}/end-confirm`, send('POST', { baseHash })).then((r) => json<TaskOne>(r)).then((r) => r.task),
     /** 완료 조건 확인 취소 */

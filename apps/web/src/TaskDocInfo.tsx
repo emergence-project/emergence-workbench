@@ -24,11 +24,11 @@ export function TaskDocInfo({ rid, t, v2, changed }: { rid: string; t: Task; v2:
   const inNotes: InfoFact[] = put === undefined ? [] : [['노트 편입', tr('노트 편입', 'In notes'), tr(`${put}개 (노트 링크에서 계산)`, `${put} (from links in notes)`)]]
   const n = claimSignals(v2.claims, t.resultAt, marks?.claims)
   const info = <div className="note-info task-info" data-ui="작업 정보">
-    <BasicInfo kind={tr('작업 (1 · 5절은 사용자, 2–4절은 에이전트)', 'Task (you write sections 1 and 5, the agent writes 2–4)')} file={<code>{t.file}</code>} changed={changed}
+    <BasicInfo kind={tr('작업 (모든 절을 직접 고칠 수 있음)', 'Task (you can edit every section)')} file={<code>{t.file}</code>} changed={changed}
       state={<><span className={`g ${face.dot}`} aria-hidden /> {face.name} <span className="muted">· {tr('저장하지 않고 계산', 'computed, not stored')}</span></>} />
     <InfoFacts label={tr('작업', 'Task')} ui="작업 절" rows={[
       ['형식', tr('형식', 'Format'), <code key="f">format: 2</code>],
-      ['1절', tr('1절', 'Section 1'), <><code>plan-by: {v2.planBy}</code>{v2.planConfirmedAt && tr(` · 확인 ${shortStamp(v2.planConfirmedAt)}`, ` · confirmed ${shortStamp(v2.planConfirmedAt)}`)}</>],
+      ['요청', tr('요청', 'Request'), <><code>plan-by: {v2.planBy}</code>{v2.planConfirmedAt && tr(` · 확인 ${shortStamp(v2.planConfirmedAt)}`, ` · confirmed ${shortStamp(v2.planConfirmedAt)}`)}</>],
     ]} />
     {v2.claims.length > 0 && <InfoFacts label={tr(`주장 ${v2.claims.length}개의 세 신호`, `Three signals of ${v2.claims.length} claims`)} ui="세 신호" rows={[
       ['근거의 사실', tr('근거의 사실', 'Evidence'), tr(`계산 ${n.evidence.run} · 문헌 ${n.evidence.lit} · 추론 ${n.evidence.reason} · 사용자 판단 ${n.evidence.user}`, `computation ${n.evidence.run} · literature ${n.evidence.lit} · reasoning ${n.evidence.reason} · your judgment ${n.evidence.user}`)],
