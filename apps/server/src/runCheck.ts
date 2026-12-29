@@ -1,7 +1,7 @@
 /**
  * 독립 검산 (명세 110, 규칙의 정본은 명세 102 절 10): 원래 대화를 보지 않은 새 대화가 계산 실행 하나를 다시 돌린다.
  * - 다시 돌릴 자리: 원래 실행의 커밋을 시스템 임시 폴더에 꺼낸다. 프로젝트의 파일 · 색인 · 브랜치를 바꾸지 않는다(색인은 임시 파일을 쓴다). 앱은 그 폴더를 지우지 않는다.
- * - 첫 말과 검산 대화의 read_task는 같은 자료(material)다: 원래 대화 · 작성자 · 판정 · 앞선 검산 · 3절이 없다.
+ * - 첫 말과 검산 대화의 task_read는 같은 자료(material)다: 원래 대화 · 작성자 · 판정 · 앞선 검산 · 3절이 없다.
  * - 비교 기준은 열 때 정한 것을 앱이 적는다. 검산 대화가 적은 기준은 쓰지 않는다.
  */
 import fs from 'node:fs'
@@ -11,6 +11,7 @@ import { runCheckBlock, type RunCheckBlock } from '@rw/core'
 import type { RunRecord, TaskStart } from '@rw/core/contract/tasks'
 import type { AskedRun } from './agentAsked.js'
 import type { AgentChats } from './agentChats.js'
+import { ownTemp, sharedTemp, wallsHere } from './envFolders.js'
 import { fullPrint } from './filePrint.js'
 import { isInside } from './fsutil.js'
 import { git, GIT_TIMEOUT } from './git.js'
@@ -43,12 +44,15 @@ const WHY: Record<RunCheckBlock, () => string> = {
 }
 
 /**
- * 사본을 두는 자리. 맥 · 리눅스는 /tmp/claude: 격리(agentSandbox.ts)가 작업 폴더 밖에서 쓰기를 여는 곳이고 명령 판정도 임시 폴더로 본다.
- * 사용자 임시 폴더(os.tmpdir(), 맥의 /var/folders/…)는 격리가 막아 다시 돌린 명령이 결과를 쓰지 못한다 (12/23 시험).
+ * 사본을 두는 자리: 검산 대화가 읽고 쓸 수 있고 명령 판정도 임시 폴더로 보는 곳.
+ * - 벽이 서는 맥 (envFolders.ts wallFor): 대화들이 함께 쓰는 임시 폴더. 벽은 /private/tmp를 닫고 이 폴더만 열어, /tmp/claude에 두면 쓰기만 되고 읽지 못한다 (12/26).
+ * - 그 맥의 Codex 대화: 그 대화의 임시 폴더. 격리된 Codex에는 함께 쓰는 임시 폴더도 열지 않는다. 폴더의 이름은 codexBox.ts codexBoxFor가 wallForRun에 넘기는 것과 같아야 한다 (runCheck.test.ts가 견준다). 이미 열린 자리라 격리를 넓히지 않는다.
+ * - 그 밖의 맥 · 리눅스: /tmp/claude. 격리(agentSandbox.ts)가 작업 폴더 밖에서 쓰기를 여는 곳이다. 사용자 임시 폴더(os.tmpdir(), 맥의 /var/folders/…)는 격리가 쓰기를 막는다 (12/23 시험).
  */
-function tempBase(): string {
+function tempBase(codexChat?: string): string {
   if (process.platform === 'win32') return os.tmpdir()
-  const dir = '/tmp/claude'
+  const walled = wallsHere(), own = walled && codexChat ? ownTemp(`codex-${codexChat}`) : undefined
+  const dir = walled ? (own ?? sharedTemp()).replace(/^\/private/, '') : '/tmp/claude' // 명령 판정은 /tmp/… 꼴만 임시 폴더로 본다
   try {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
     const st = fs.lstatSync(dir)
@@ -57,9 +61,9 @@ function tempBase(): string {
   return os.tmpdir()
 }
 
-/** 커밋의 파일을 임시 폴더에 꺼낸다. 작업 문서와 기록은 빼고: 원래 대화의 결론과 판정이 들어 있다 */
-export async function checkout(wb: Workbench, commit: string): Promise<string> {
-  const base = fs.mkdtempSync(path.join(tempBase(), 'rw-check-'))
+/** 커밋의 파일을 임시 폴더에 꺼낸다. 작업 문서와 기록은 빼고: 원래 대화의 결론과 판정이 들어 있다. codexChat = Codex로 열 대화의 id */
+export async function checkout(wb: Workbench, commit: string, codexChat?: string): Promise<string> {
+  const base = fs.mkdtempSync(path.join(tempBase(codexChat), 'rw-check-'))
   const top = await git(wb.repo, ['rev-parse', '--show-toplevel'], { timeout: GIT_TIMEOUT.read }), prefix = await git(wb.repo, ['rev-parse', '--show-prefix'], { timeout: GIT_TIMEOUT.read })
   const copy = path.join(base, path.basename(wb.repo)), env = { GIT_INDEX_FILE: path.join(base, 'index') }
   await git(top, ['read-tree', commit], { env, timeout: GIT_TIMEOUT.clone })
@@ -70,7 +74,7 @@ export async function checkout(wb: Workbench, commit: string): Promise<string> {
   return path.join(copy, prefix)
 }
 
-/** 검산 대화가 받는 것 전부. 여기에 없는 것은 첫 말에도 read_task에도 없다 */
+/** 검산 대화가 받는 것 전부. 여기에 없는 것은 첫 말에도 task_read에도 없다 */
 export function material(wb: Workbench, taskId: string, runId: string, criterion: string | undefined) {
   const t = readFormat2(wb, taskId), r = readRuns(wb, taskId).runs.find((x) => x.id === runId)
   if (!r) throw new WorkbenchError(404, tl(`없는 실행: ${runId}`, `No such run: ${runId}`))
@@ -113,7 +117,7 @@ function firstPrompt(wb: Workbench, dir: string, m: Material, inputs: string[]):
     ...(inputs.length ? [`# Input files\n${inputs.join('\n')}`] : []),
     `# What to compare\nRe-run first and write down your own result before you compare.\nResult then: ${m.run.result ?? (m.run.resultFile ? `the file ${path.join(wb.repo, m.run.resultFile.path)}` : 'not recorded')}${m.run.out?.length ? `\nFiles then: ${m.run.out.map((o) => `${o.path ?? o.output ?? ''}${o.sha ? ` (sha256 ${o.sha})` : ''}`).join(', ')}. The originals are in the project folder; check the hash before you compare with one.` : ''}`,
     m.criterion ? `Criterion, set by the user before the run: ${m.criterion}\nYou cannot change it. Report match when the difference is within it, mismatch when it is not.` : 'The user set no criterion. Report no-criterion with the difference you see in diff; do not call it a match or a mismatch.',
-    `# Report\nCall record_run once: taskId "${m.taskId}", requestId, cmd (what you ran), result (your own result in one line), checks { taskId: "${head.taskId}", runId: "${head.runId}", result, diff }. diff is the actual difference. The app fills the criterion and the commit. Leave out in, out, compare and finding.\nReport unable, with the reason in result, when the environment or an input keeps you from running it; that is not a mismatch. Do not change the code to make it run.\nIf the run takes longer than about 20 minutes, use wake_later instead of waiting.\nThen tell the user the outcome in two or three lines.`,
+    `# Report\nCall task_run_add once: taskId "${m.taskId}", requestId, cmd (what you ran), result (your own result in one line), checks { taskId: "${head.taskId}", runId: "${head.runId}", result, diff }. diff is the actual difference. The app fills the criterion and the commit. Leave out in, out, compare and finding.\nReport unable, with the reason in result, when the environment or an input keeps you from running it; that is not a mismatch. Do not change the code to make it run.\nIf the run takes longer than about 20 minutes, use wake_later instead of waiting.\nThen tell the user the outcome in two or three lines.`,
   ].join('\n\n')
 }
 
@@ -132,16 +136,16 @@ export async function startRunCheck(wb: Workbench, rid: string, taskId: string, 
   const why = runCheckBlock(r, duplicates, await lostCommits(wb.repo, [r]))
   if (why || !r.commit) throw new WorkbenchError(409, WHY[why ?? 'no-commit']())
   const criterion = o.criterion?.trim() || undefined
-  const dir = await checkout(wb, r.commit), m = material(wb, taskId, runId, criterion), inputs = await inputLines(wb, dir, m)
+  const id = to.newChatId(), dir = await checkout(wb, r.commit, o.start.agent === 'codex' ? id : undefined), m = material(wb, taskId, runId, criterion), inputs = await inputLines(wb, dir, m)
   const title = tl(`독립 검산: ${m.title} ${runId}`, `Independent check: ${m.title} ${runId}`)
   const shown = tl(`작업 「${m.title}」의 실행 ${runId}을 다시 돌려 결과를 견주어 주세요.\n비교 기준: ${criterion ?? '없음 (차이만 보고)'}`, `Re-run ${runId} of the task "${m.title}" and compare the results.\nCriterion: ${criterion ?? 'none (report the difference only)'}`)
   const asked: AskedRun = { kind: 'run-check', task: taskId, run: runId, commit: r.commit, dir, ...(criterion ? { criterion } : {}) }
-  return to.create({ ...o.start, rid, text: shown, title }, { asked }, firstPrompt(wb, dir, m, inputs)).id
+  return to.create({ ...o.start, rid, text: shown, title }, { asked, id }, firstPrompt(wb, dir, m, inputs)).id
 }
 
 const isRec = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const SENDS = new Set(['taskId', 'chat', 'requestId', 'cmd', 'result', 'checks', 'supersedes', 'kind'])
-/** 검산 대화의 record_run: 시킨 실행의 검산만 받고, 비교 기준은 열 때 정한 것으로 적는다 */
+/** 검산 대화의 task_run_add: 시킨 실행의 검산만 받고, 비교 기준은 열 때 정한 것으로 적는다 */
 export function checkedBody(wb: Workbench, asked: AskedRun, raw: unknown): unknown {
   if (!isRec(raw)) return raw
   const { checks } = raw

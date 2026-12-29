@@ -1,5 +1,5 @@
 // 어느 화면에서나 오른쪽 사이드바로 에이전트와 대화 (11/16 사용자 "모든 페이지에서 오른쪽 사이드바를 통해서 메인 에이전트 또는 에이전트와 대화").
-// 프로젝트 밖 화면(홈 · 피드백 · 소개 · 설정 …)의 오른쪽 사이드바: 맨 위에 「중앙」, 그 아래 모든 프로젝트의 최근 대화, 아래 입력란은 중앙에게 말한다.
+// 프로젝트 밖 화면(홈 · 피드백 · 소개 · 설정 …)의 오른쪽 사이드바: 맨 위에 찾기와 「중앙」, 그 아래 보는 것과 관련된 대화(없으면 모든 곳의 최근 대화, SideChatList.tsx), 아래 입력란은 중앙에게 말한다.
 // 대화를 누르면 이 사이드바 안에서 연다(페이지를 옮기지 않음). 프로젝트 화면은 원래의 오른쪽 사이드바 에이전트 탭을 쓰고, 그 목록 맨 위에도 「중앙」이 있다
 import { useEffect, useState, type ReactNode } from 'react'
 import { Composer } from './ChatComposer'
@@ -9,15 +9,18 @@ import { kindStart } from '@rw/core'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { agentChatsApi, CENTRAL_RID, CLAUDE_START_MODEL, devicesApi, type ChatEffort, type ChatMessageBody } from './api'
 import { readOnlyText, serverSkew } from './DeviceList'
-import { ChatLine, NewChat, PanelChat, rank, useChatList } from './AgentChats'
-import { CENTRAL_PAGE, CentralLine, ChatListError } from './CentralChat'
-import { AGENT_PANEL_OPEN, agentPanelKey, ANYWHERE } from './agentPanelOpen'
+import { NewChat, PanelChat, useChatList } from './AgentChats'
+import { CENTRAL_PAGE } from './CentralChat'
+import { SideChatList } from './SideChatList'
+import { firstPlace, RECENT, type Seen } from './sideChats'
+import { agentPanelKey, ANYWHERE, usePanelOpen, usePanelShows } from './agentPanelOpen'
 import { t } from './i18n'
 import { screenLine } from './screenView'
 import { Icon } from './icons'
 import { useRightMode, useRightSlotsOwner, type RightMode } from './noteScreen'
+import { usePhone } from './phoneLayout'
 import { qk } from './queries'
-import { go } from './router'
+import { go, parseRoute } from './router'
 import { store, str } from './store'
 import { SideResize } from './sideWidth'
 import { SideTerminalClose, TerminalPane, useTerminalAvailable } from './TerminalPane'
@@ -25,21 +28,18 @@ import { IconButton } from './parts/Button'
 export { useTerminalAvailable } from './TerminalPane'
 
 const KEY = agentPanelKey(ANYWHERE)
-/** 사이드바 목록에 보일 최근 대화 수 (나머지는 에이전트 화면에서) */
-const RECENT = 12
 
-/** 프로젝트 밖 화면의 오른쪽 사이드바 에이전트 */
-export function GlobalAgentPanel({ onSaved }: { onSaved(m: string): void }) {
+/** 프로젝트 밖 화면의 오른쪽 사이드바 에이전트. except = 가운데에 이미 연 대화 (에이전트 화면, 12/27): 같은 대화가 둘이 되지 않게 목록 · 연 대화 · 중앙 줄과 입력란에서 뺀다.
+ *  seen = 지금 보는 것 (작업물 받은편지함에서 고른 작업물, 12/28): 관련된 대화가 먼저 */
+export function GlobalAgentPanel({ except, seen, onSaved }: { except?: string; seen?: Seen; onSaved(m: string): void }) {
   const [open, setOpenState] = useState<string | null>(() => store.get<string | null>(KEY, null, str))
   const setOpen = (v: string | null) => { setOpenState(v); store.set(KEY, v) }
-  useEffect(() => {
-    const take = (e: Event) => { if (e instanceof CustomEvent && e.detail.rid === ANYWHERE) setOpenState(String(e.detail.id)) }
-    window.addEventListener(AGENT_PANEL_OPEN, take)
-    return () => window.removeEventListener(AGENT_PANEL_OPEN, take)
-  }, [])
+  usePanelOpen(ANYWHERE, setOpenState)
   const list = useChatList().data?.chats
   const central = list?.find((c) => c.rid === CENTRAL_RID && !c.archived && !c.local)
-  const current = open && (!list || list.some((c) => c.id === open)) ? open : null
+  const current = open && open !== except && (!list || list.some((c) => c.id === open)) ? open : null
+  const centralHere = !!except && central?.id === except
+  usePanelShows(ANYWHERE, current)
   const wide = (id: string) => (
     <IconButton sm data-ui="넓게 보기" data-tip={t('에이전트 화면에서 넓게 보기', 'Open wide in the agent page')} aria-label={t('넓게 보기', 'Open wide')} onClick={() => go({ page: 'agent', id })}>{Icon.widen}</IconButton>
   )
@@ -48,24 +48,18 @@ export function GlobalAgentPanel({ onSaved }: { onSaved(m: string): void }) {
       <PanelChat key={current} id={current} onBack={() => setOpen(null)} onDeleted={() => setOpen(null)} onSaved={onSaved} tools={wide(current)} />
     </div>
   )
-  const recent = (list ?? []).filter((c) => !c.archived && c.rid !== CENTRAL_RID).sort((a, b) => rank(a) - rank(b) || b.updated.localeCompare(a.updated)).slice(0, RECENT)
   return (
     <div className="rs ac-panel" data-ui="에이전트 패널">
       {/* 머리줄은 다른 사이드바와 같은 부품(.rs-head.rs-name, 높이 36px로 왼쪽 사이드바 머리줄 · 탭 바와 같은 선, 11/30) */}
       <div className="rs-head rs-name ac-panel-head" data-ui="오른쪽 사이드바 머리줄">
         <span className="rs-name-t">{t('에이전트', 'Agents')}</span>
-        {wide(central?.id ?? CENTRAL_PAGE)}
+        {!centralHere && wide(central?.id ?? CENTRAL_PAGE)}
       </div>
       <div className="rs-scroll ac-panel-list">
-        <div className="set-side">
-          <ChatPlaceNote />
-          <ChatListError />
-          <CentralLine row={central} on={false} onOpen={setOpen} />
-          {!!recent.length && <div className="ac-sub-h">{t('최근 대화', 'Recent conversations')}</div>}
-          {recent.map((c) => <ChatLine key={c.id} c={c} on={false} onOpen={() => setOpen(c.id)} />)}
-        </div>
+        <ChatPlaceNote />
+        <div className="ac-panel-chats"><SideChatList first={firstPlace(parseRoute(location.hash).page)} limit={RECENT} seen={seen} except={except} onOpen={setOpen} /></div>
       </div>
-      <div className="ac-compose ac-new-dock"><TalkToCentral onOpened={setOpen} /></div>
+      {!centralHere && <div className="ac-compose ac-new-dock"><TalkToCentral onOpened={setOpen} /></div>}
     </div>
   )
 }
@@ -116,19 +110,19 @@ const INFO_RECORDS_AGENT: RightMode[] = ['info', 'records', 'agent']
 /** 자기 오른쪽 사이드바가 있는 화면(지식 · 논문 · 그림 첫 화면, 소개의 이력 · 수정)의 사이드바: 오른쪽 레일(정보 · 에이전트 대화, 11/28 RightRail.tsx)로 그 화면 정보와 에이전트를 오간다.
  *  records를 주면(연 논문, 11/29 「논문 정리를 기록으로」) 레일에 기록 칸도 생긴다: 머리줄 「기록」과 그 기록 칸.
  *  터미널은 갈래 아이콘에 없다(11/23: 에이전트 대화 창 안). 코드 블록 「터미널에서 실행」만 이 칸을 터미널로 연다.
- *  고른 갈래는 노트 화면의 오른쪽 사이드바 갈래와 같은 기억(noteScreen) */
-export function InfoOrAgent({ ui, onSaved, infoClass, ownSlots = true, records, agent, children }: { ui: string; onSaved(m: string): void; infoClass?: string; /** false면 칸 목록을 바깥 화면이 알린다 (정보가 있을 때와 없을 때가 갈리는 논문 목록) */ ownSlots?: boolean; /** 기록 칸 (있으면 레일에 기록 버튼) */ records?: ReactNode; /** 에이전트 칸에 보일 것 (앱 문서: 이 글을 맡은 대화, 지식 · 논문: 지식 라이브러리의 대화). 없으면 모든 곳의 대화 */ agent?: ReactNode; children: ReactNode }) {
+ *  고른 갈래는 화면 종류마다 기억한다(rightSide.ts) */
+export function InfoOrAgent({ ui, onSaved, infoClass, ownSlots = true, records, review, agent, children }: { ui: string; onSaved(m: string): void; infoClass?: string; /** false면 칸 목록을 바깥 화면이 알린다 (사이드바가 닫혀 있어도 레일에 수정 검토를 두는 앱 문서의 편집기) */ ownSlots?: boolean; /** 기록 칸 (있으면 레일에 기록 버튼) */ records?: ReactNode; /** 수정 검토 칸 (앱 문서의 편집기: 내가 바꾼 곳) */ review?: ReactNode; /** 에이전트 칸에 보일 것 (앱 문서: 이 글을 맡은 대화, 지식 · 논문: 지식 라이브러리의 대화). 없으면 모든 곳의 대화 */ agent?: ReactNode; children: ReactNode }) {
   const chosen = useRightMode()
   const term = useSideTerminal(chosen)
-  const mode: RightMode = chosen === 'agent' || term.on || (chosen === 'records' && records) ? chosen : 'info'
+  const mode: RightMode = chosen === 'agent' || term.on || (chosen === 'records' && records) || (chosen === 'review' && review) ? chosen : 'info'
   const side = mode === 'agent' || mode === 'terminal'
   useRightSlotsOwner(ownSlots ? (records ? INFO_RECORDS_AGENT : INFO_AGENT) : null)
   return (
-    <aside className={`kh-side kh-side-tabs${side ? ' kh-side-agent' : infoClass ? ` ${infoClass}` : ''}`} data-ui={mode === 'agent' ? '에이전트 사이드바' : mode === 'terminal' ? '터미널 사이드바' : ui}>
+    <aside className={`kh-side kh-side-tabs${side ? ' kh-side-agent' : infoClass ? ` ${infoClass}` : ''}`} data-ui={mode === 'agent' ? '에이전트 사이드바' : mode === 'terminal' ? '터미널 사이드바' : mode === 'review' ? '수정 검토' : ui}>
       {/* 정보 칸의 머리줄은 어느 화면에서나 「정보」 하나 (11/28 틀). 자기 머리줄을 가진 칸(infoClass)은 그대로 */}
       {mode === 'info' && !infoClass && <div className="rs-head rs-name kh-info-head" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('정보', 'Info')}</span></div>}
       {mode === 'records' && <div className="rs-head rs-name kh-info-head" data-ui="오른쪽 사이드바 머리줄"><span className="rs-name-t">{t('기록', 'Records')}</span></div>}
-      {mode === 'agent' ? agent ?? <GlobalAgentPanel onSaved={onSaved} /> : mode === 'info' && children}
+      {mode === 'agent' ? agent ?? <GlobalAgentPanel onSaved={onSaved} /> : mode === 'review' ? review : mode === 'info' && children}
       {/* 기록 칸은 다른 칸으로 가도 내려 두지 않는다 (RightSidebar.tsx와 같게: 고른 기록 · 펼친 것이 남는다) */}
       {records && <div className="rs-col" hidden={mode !== 'records'}>{records}</div>}
       {term.pane}
@@ -137,15 +131,16 @@ export function InfoOrAgent({ ui, onSaved, infoClass, ownSlots = true, records, 
   )
 }
 
-/** 프로젝트 밖 화면의 에이전트 사이드바 (App.tsx): 갈래가 에이전트 하나라 상단바에 갈래 아이콘이 없다(11/23: 터미널 아이콘을 뺌, 「터미널에서 실행」만 터미널로 연다).
- *  에이전트 화면(terminalOnly: 새 대화 · 중앙)은 터미널만. 대화를 연 화면은 대화 머리 「>_」가 오른쪽 칸을 터미널로 바꾼다(AgentChats.tsx의 AgentPage). 터미널은 그 대화의 프로젝트 폴더, 그 밖은 중앙(앱 저장소)에서 연다 */
-export function AgentSideBody({ onSaved, terminalOnly, chatId }: { onSaved(m: string): void; terminalOnly?: boolean; chatId?: string }) {
-  const chosen = useRightMode()
-  const chatRid = useChatRid(terminalOnly ? chatId : undefined)
-  const term = useSideTerminal(terminalOnly ? 'terminal' : chosen, chatRid, !terminalOnly)
-  if (terminalOnly) return term.pane
+/** 문서가 없는 화면(홈 · 설정 · 피드백 · 새 대화 …)의 오른쪽 사이드바 (App.tsx): 에이전트와 이 화면의 정보(12/27 사용자 결정 「정보도 공통으로」, ScreenInfo.tsx).
+ *  에이전트 화면(agentPage: 새 대화 · 중앙 · 대화 목록)에는 터미널도 있어 레일의 단추로 연다. 그 밖의 화면에서는 「터미널에서 실행」만 터미널로 연다(11/23).
+ *  이 화면에 없는 갈래(기록 · 수정 검토 …)를 골라 둔 채 오면 레일(shownSlot)과 같게 정보를 보인다.
+ *  대화를 연 화면은 자기 칸을 쓴다(WorkAside.tsx). 폰은 예전 그대로다: 에이전트 화면은 터미널만, 그 밖은 에이전트만 */
+export function AgentSideBody({ onSaved, agentPage, chatId, info }: { onSaved(m: string): void; agentPage?: boolean; chatId?: string; info: ReactNode }) {
+  const phone = usePhone(), chosen = useRightMode()
+  const chatRid = useChatRid(agentPage ? chatId : undefined)
+  const term = useSideTerminal(phone && agentPage ? 'terminal' : chosen, chatRid, !agentPage)
   return <>
-    {!term.on && <GlobalAgentPanel onSaved={onSaved} />}
+    {!term.on && !(phone && agentPage) && (chosen !== 'agent' && !phone ? info : <GlobalAgentPanel onSaved={onSaved} />)}
     {term.pane}
   </>
 }
@@ -167,7 +162,7 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
   const acc = useNewChatAccount('claude', 'central', (v) => setStart((o) => ({ ...o, ...(v.model && { model: v.model }), ...(v.effort && { effort: v.effort }) })))
   const chip = (
     <PopButton ui="보낼 곳" tip={t('보낼 곳', 'Send to')} pill label={<span className="ac-dest-text">{dest === 'central' ? t('중앙', 'Central') : t('새 대화', 'New conversation')} ▾</span>}>
-      {(close) => ([['central', t('중앙에게', 'Send to Central'), t('질문 · 앱 고치기 · 프로젝트 작성을 한곳에서', 'Questions, app fixes and project writing in one place')], ['new', t('이 화면에서 새 대화', 'New conversation from here'), t('중앙을 거치지 않고 고른 프로젝트에서 바로', 'Straight in the chosen project, without Central')]] as const).map(([d, name, hint]) => (
+      {(close) => ([['central', t('중앙에게', 'Send to Central'), t('질문 · 앱 수정 · 프로젝트 작성을 한곳에서', 'Questions, app fixes and project writing in one place')], ['new', t('이 화면에서 새 대화', 'New conversation from here'), t('중앙을 거치지 않고 고른 프로젝트에서 바로', 'Straight in the chosen project, without Central')]] as const).map(([d, name, hint]) => (
         <button key={d} role="menuitemradio" aria-checked={dest === d} className={`ac-pop-item${dest === d ? ' on' : ''}`} onClick={() => { close(); pickDest(d) }}>
           <span className="ac-pop-check" aria-hidden>{dest === d ? Icon.check : null}</span>
           <span className="ac-pop-what"><span>{name}</span><span className="muted">{hint}</span></span>
@@ -186,7 +181,7 @@ function TalkToCentral({ onOpened }: { onOpened(id: string): void }) {
   }
   return (
     <div className="ac-side-talk" data-ui="중앙에게 말하기">
-      <Composer rid={CENTRAL_RID} keep="side:central" agentFixed noTrust lead={chip}
+      <Composer rid={CENTRAL_RID} keep="side:central" upTo={{ chat: central?.id }} agentFixed noTrust lead={chip}
         settings={central ? { trust: 'read', agent: 'claude', model: central.model, effort: central.effort, account: central.account ?? 'default', accountBy: central.accountBy ?? (central.account ? 'pick' : 'kind') } : { trust: 'read', agent: 'claude', model: start.model ?? shownStart?.model ?? CLAUDE_START_MODEL, effort: start.effort ?? shownStart?.effort ?? 'medium', ...acc.shown }}
         onSettings={(v) => { if (central) void agentChatsApi.settings(central.id, { ...(v.model && { model: v.model }), ...(v.effort && { effort: v.effort }), ...(v.account && { account: v.account }) }).then((c) => client.setQueryData(qk.agentChat(c.id), c), () => undefined); else acc.onSettings(v) }}
         onSubmit={submit} placeholder={t('중앙에게 말하기 · 붙여넣기 · 그림', 'Talk to Central · paste · images')} />

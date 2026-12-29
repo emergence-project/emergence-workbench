@@ -81,7 +81,7 @@ export function skillsIn(root: string, cwd?: string): { id: string; dir: string;
 /**
  * 앱 밖 에이전트에게 등록하는 이 앱의 MCP 이름 (scripts/register-agents.sh NAME, agentExtras.test.ts가 견준다).
  * 앱 안 대화는 같은 서버를 앱 MCP로 이미 받는다. 사용자 범위에 등록된 이 서버까지 붙이면 종류별 도구 목록(12/5 ④)을 건너 연구 쓰기 도구가 다시 보이고,
- * 그 호출은 앱 도구의 판정이 아니라 모르는 도구의 카드로 간다 (12/5 시험: 앱 고치기 대화가 add_journal · edit_note를 이 서버에서 받았다)
+ * 그 호출은 앱 도구의 판정이 아니라 모르는 도구의 카드로 간다 (12/5 시험: 앱 고치기 대화가 journal_add · note_edit를 이 서버에서 받았다)
  */
 export const OUTSIDE_MCP_NAME = 'emergence-workbench'
 
@@ -102,9 +102,12 @@ export function userConnectors(reserved: string): Record<string, McpConfig> {
 
 /**
  * 화면의 / 메뉴 · @ 메뉴에 보일 것. repo = 그 대화가 받는 저장소 스킬의 저장소 (12/5 할 일 32):
- * 에이전트가 받는 것과 같게 이름이 같으면 사용자 스킬만 둔다 (skillsPluginDir)
+ * 에이전트가 받는 것과 같게 이름이 같으면 사용자 스킬만 둔다 (skillsPluginDir).
+ * other = Claude가 아닌 에이전트: 위의 스킬과 커넥터를 앱이 넘기지 않는다. 작업 폴더의 .agents/skills만 스스로 읽는다 (12/29, Codex 0.180 · Antigravity 1.6.4로 확인).
+ * 그 에이전트의 사용자 설정에 든 것은 보이지 않는다: 격리된 대화에서는 꺼지거나 읽지 못한다
  */
-export function chatExtras(reserved: string, repo?: string): ChatExtras {
+export function chatExtras(reserved: string, repo?: string, other = false): ChatExtras {
+  if (other) return { skills: repo ? skillsIn(path.join(repo, '.agents', 'skills'), repo).map(({ name, description }) => ({ name, description, repo: true })) : [], connectors: [] }
   const mine = userSkills()
   const theirs = repo ? repoSkills(repo).filter((r) => !mine.some((u) => u.id.toLowerCase() === r.id.toLowerCase())) : []
   return {

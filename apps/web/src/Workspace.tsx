@@ -5,6 +5,7 @@ import { api, type ResearchApi } from './api'
 import { AutosaveContext, AutosaveGroup, hasClosingTabs } from './autosave'
 import { t } from './i18n'
 import { dragSideWidth, resetSideWidth, useSideWidth } from './sideWidth'
+import { dragSplit, SplitDivider, splitColumns } from './SplitPane'
 import { paneName } from './uiNames'
 export { type Tab, tabKey, type SectionPage, isSection, tabOfRoute, closeWorkspaceTab, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, hasVisibleManuscriptEditor, fileTabDirs } from './workspaceTabs'
 import { type Tab, tabKey, isSection, tabOfRoute, routeOfTab, closeWorkspaceTab, type PaneState, type Layout, type TabRenderContext, workspaceVisibility, homeShown, leaveHome, paneOf, withPane, addTab, removeTab, setNewTabIntent, takeNewTabIntent, fileTabDirs } from './workspaceTabs'
@@ -12,6 +13,7 @@ import { useNoteGone } from './noteGone'
 import { isNoteTab, isPdfTab } from './workspaceLayout'
 import { EmptyBox } from './parts/Empty'
 import { IconButton } from './parts/Button'
+import { Tag } from './parts/Tag'
 
 /**
  * 작업 화면: 두 칸 + 칸마다 탭 + 오른쪽 사이드바 (예전 이름 "맥락 칸", data-ui는 그대로).
@@ -228,7 +230,7 @@ export function useWorkspaceDragging() {
   return dragging
 }
 
-export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, uiTitleOf = titleOf, kindOf, ownPdfOf, renderTab, home, context, openRequest, onOpened, onCloseFailed }: {
+export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, uiTitleOf = titleOf, kindOf, ownPdfOf, renderTab, home, context, rightOpen, openRequest, onOpened, onCloseFailed }: {
   rid: string
   route: Route
   layout: Layout
@@ -246,6 +248,8 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
   home: ReactNode
   /** 맥락 칸 내용 (지금 칸의 대상에 맞춰 App이 그린다) */
   context: ReactNode
+  /** 오른쪽 사이드바가 열렸는지 (rightSide.ts) */
+  rightOpen: boolean
   openRequest?: WorkspaceOpenRequest | null
   onOpened?(): void
   onCloseFailed(message: string): void
@@ -362,25 +366,9 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
     if (r) go(r)
   }
 
-  // 경계선 끌기. 오른쪽 사이드바(맥락 칸) 폭은 모든 화면의 오른쪽 사이드바와 같은 하나(sideWidth.tsx, 11/30): 저장한 폭이 없으면 이 레이아웃의 옛 폭
-  const ctxW = useSideWidth('right') || layout.ctxWidth
+  // 경계선 끌기. 오른쪽 사이드바(맥락 칸) 폭은 모든 화면의 오른쪽 사이드바와 같은 하나(sideWidth.tsx, 11/30)
+  const ctxW = useSideWidth('right')
   const box = useRef<HTMLDivElement>(null)
-  const dragSplit = (e: React.PointerEvent) => {
-    e.preventDefault()
-    const el = box.current
-    if (!el) return
-    const rect = el.getBoundingClientRect()
-    const onMove = (ev: PointerEvent) => {
-      const work = rect.width - (layout.ctx ? ctxW : 0)
-      const frac = Math.min(0.8, Math.max(0.2, (ev.clientX - rect.left) / work))
-      setLayout((l) => ({ ...l, frac }))
-    }
-    const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); document.body.classList.remove('resizing') }
-    document.body.classList.add('resizing')
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-  }
-
   const focused = layout.split ? layout.focus : 0
   const atHome = homeShown(layout, route.page)
   /** 갈래 화면도 탭 바에 고른 탭 하나로 보인다 (2026-11-29 사용자 결정). 열어 둔 탭이 아니라 그 화면을 보는 동안만 */
@@ -398,8 +386,8 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
   /** 이름이 같은 파일 탭의 폴더 이름: 두 패널에 나뉘어 열려 있어도 붙인다 */
   const tabDirs = fileTabDirs([...layout.panes[0].tabs, ...layout.panes[1].tabs])
   const cols = [
-    two ? `minmax(0, ${layout.frac}fr) 5px minmax(0, ${1 - layout.frac}fr)` : 'minmax(0, 1fr)',
-    layout.ctx ? `5px ${ctxW}px` : '',
+    two ? splitColumns(layout.frac) : 'minmax(0, 1fr)',
+    rightOpen ? `5px ${ctxW}px` : '',
   ].join(' ')
 
   return (
@@ -409,10 +397,10 @@ export function Workspace({ rid, route, layout, setLayout, dragging, titleOf, ui
           home={atHome && i === focused ? home : null} homeTab={atHome && i === focused ? homeTab : null} onCloseHome={() => closeHome(i)} canSwap={layout.split}
           onSplit={i === shown[shown.length - 1] ? () => setLayout((l) => toggleSplit(l, route.page)) : undefined}
           onFocus={() => focusPane(i)} onActivate={(t) => activate(i, t)} onClose={(t) => void close(t)} onDropTab={(key) => move(key, i)} onSwap={swapPanes}
-          divider={two && i === 1 ? <div className="ws-divider" onPointerDown={dragSplit} role="separator" aria-label={t('두 패널 경계 — 끌어서 크기 조절', 'Border between panes: drag to resize')} /> : null} />
+          divider={two && i === 1 ? <SplitDivider onPointerDown={(e) => dragSplit(e, box, (frac) => setLayout((l) => ({ ...l, frac })), undefined, rightOpen ? ctxW : 0)} /> : null} />
       ))}
-      {layout.ctx && <>
-        <div className="ws-divider" onPointerDown={(e) => dragSideWidth('right', e, e.currentTarget.nextElementSibling)} onDoubleClick={() => resetSideWidth('right')} role="separator" aria-label={t('오른쪽 사이드바 경계 — 끌어서 크기 조절', 'Right sidebar border: drag to resize')} />
+      {rightOpen && <>
+        <div className="ws-divider" onPointerDown={(e) => dragSideWidth('right', e)} onDoubleClick={() => resetSideWidth('right')} role="separator" aria-label={t('오른쪽 사이드바 경계 — 끌어서 크기 조절', 'Right sidebar border: drag to resize')} />
         <aside className="ws-ctx" data-ui="맥락 칸">{context}</aside>
       </>}
     </main>
@@ -496,7 +484,7 @@ function Pane({ i, two, visible, pane, focused, isFocus, titleOf, uiTitleOf, kin
               <div key={key} role="tab" aria-selected={on} className={`ws-tab${on ? ' on' : ''}`} data-ui="탭 하나" data-ui-item={uiTitleOf(tab)} title={full} draggable
                 onDragStart={(e) => { e.dataTransfer.setData('text/x-rw-tab', key); e.dataTransfer.effectAllowed = 'move' }}
                 onClick={() => onActivate(tab)} onAuxClick={(e) => { if (e.button === 1) onClose(tab) }}>
-                <i aria-hidden>{ICON[tab.k]}</i>{kindOf(tab) && <span className="nk-tag">{kindOf(tab)}</span>}<span>{tab.k === 'mspdf' ? titleOf(tab).replace(/^(원고 PDF|Manuscript PDF) · /, 'PDF · ') : titleOf(tab)}</span>{dir && <span className="tab-dir">{dir}</span>}
+                <i aria-hidden>{ICON[tab.k]}</i>{kindOf(tab) && <Tag line className="nk-tag">{kindOf(tab)}</Tag>}<span className={dir && 'tab-name'}>{tab.k === 'mspdf' ? titleOf(tab).replace(/^(원고 PDF|Manuscript PDF) · /, 'PDF · ') : titleOf(tab)}</span>{dir && <span className="tab-dir">{dir}</span>}
                 <button className="x" aria-label={t(`탭 닫기: ${full}`, `Close tab: ${full}`)} onClick={(e) => { e.stopPropagation(); onClose(tab) }}>×</button>
               </div>
             )

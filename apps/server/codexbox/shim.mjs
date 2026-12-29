@@ -26,10 +26,10 @@ const OPENS = new Set(['thread/start', 'thread/resume', 'thread/fork'])
 const SETS = new Set(['turn/start', 'thread/settings/update'])
 /** 대화를 열거나 차례를 시작할 때 넘기는 인자. 나머지(샌드박스 · 작업 환경 · 모르는 것)는 넘기지 않는다 */
 const PARAMS = new Set(['threadId', 'cwd', 'modelProvider', 'developerInstructions', 'ephemeral', 'excludeTurns', 'lastTurnId', 'input', 'summary', 'effort', 'model', 'serviceTier', 'clientUserMessageId', 'outputSchema', 'collaborationMode'])
-/** 그 밖에 연결부(codex-acp 2.5.0)가 쓰는 요청. 뺀 것: 사용자의 Codex 설정 파일을 고치는 config/batchWrite(앱은 부르지 않는다), 끈 MCP 서버를 다시 띄울 수 있는 MCP 새로 읽기 · 상태 보기 · 로그인(/mcp 명령) */
+/** 그 밖에 연결부(codex-acp 2.18.0)가 대화를 열고 잇는 데 쓰는 요청. permissionProfile/list를 거절하면 연결부가 대화를 열지 못한다. 뺀 것: 사용자의 Codex 설정 파일을 고치는 config/batchWrite(앱은 부르지 않는다), 끈 MCP 서버를 다시 띄울 수 있는 MCP 새로 읽기 · 상태 보기 · 로그인(/mcp 명령) */
 const PASSES = new Set(['initialize', 'initialized', 'turn/interrupt', 'turn/steer', 'review/start', 'thread/name/set', 'thread/list', 'thread/loaded/list', 'thread/read', 'thread/turns/list', 'thread/items/list',
   'thread/archive', 'thread/unarchive', 'thread/delete', 'thread/unsubscribe', 'thread/compact/start', 'thread/backgroundTerminals/list', 'thread/backgroundTerminals/terminate', 'thread/goal/set', 'thread/goal/get', 'thread/goal/clear',
-  'account/login/start', 'account/login/cancel', 'account/logout', 'account/read', 'account/rateLimits/read', 'config/read', 'hooks/list', 'model/list', 'skills/extraRoots/set', 'skills/list'])
+  'account/login/start', 'account/login/cancel', 'account/logout', 'account/read', 'account/rateLimits/read', 'config/read', 'permissionProfile/list', 'hooks/list', 'model/list', 'skills/extraRoots/set', 'skills/list'])
 /** 대화마다 실어도 되는 설정. 나머지(권한 · 기능 · 셸 환경 …)는 앱이 명령 줄로 준 값만 듣는다 */
 const CONFIG = new Set(['model_provider', 'model_providers', 'skills', 'project_doc_max_bytes'])
 
@@ -48,9 +48,9 @@ export function toCodex(m, name, here, off = []) {
   if (!opens && !SETS.has(method)) return PASSES.has(method) ? {} : { refuse: true }
   const all = rec(m.params), params = Object.fromEntries(Object.entries(all).filter(([k]) => PARAMS.has(k)))
   const asked = rec(all.config), config = Object.fromEntries(Object.entries(asked).filter(([k]) => CONFIG.has(k)))
-  // 기능은 바뀐 글의 경로를 적는 꼴 하나만 넘긴다
+  // 기능은 바뀐 글의 경로를 적는 꼴 하나만 넘긴다. 표(features)로 실으면 Codex가 앱이 명령 줄로 준 기능 값(plugins · apps 끔, network_proxy 켬)을 통째로 지운다: 점을 찍은 이름으로 하나만 싣는다
   const turnDiffs = rec(asked.features).cwd_relative_turn_diffs
-  if (typeof turnDiffs === 'boolean') config.features = { cwd_relative_turn_diffs: turnDiffs }
+  if (typeof turnDiffs === 'boolean') config['features.cwd_relative_turn_diffs'] = turnDiffs
   const mine = rec(asked.mcp_servers)[APP_MCP], mcp = [...off.map((n) => [n, { enabled: false }]), ...(mine ? [[APP_MCP, mine]] : [])]
   if (opens && mcp.length) config.mcp_servers = Object.fromEntries(mcp)
   // 연결부는 작업 폴더를 믿는다고 적는다: 그러면 그 폴더의 Codex 설정이 묶음에 섞인다. 빼기만 하면 Codex가 스스로 믿는다고 정할 수 있어 믿지 않는다고 적는다
@@ -113,7 +113,8 @@ function main() {
     const ask = m.method === undefined ? asks.get(m.id) : undefined
     if (ask) { asks.delete(m.id); ask(m); return }
     if (strayMcp(m)) {
-      console.error('Codex started an MCP server outside the isolation, so the shim stopped')
+      // 대화를 연 답을 이미 넘긴 뒤면 연결부는 이 글만 앱에 전한다: 앱이 까닭을 가르는 글(MCP_LEFT)을 함께 적는다
+      console.error(`${UNBOXED}${MCP_LEFT}. Codex started "${String(rec(m.params).name).replace(/[^\w.-]/g, '_').slice(0, 60)}" outside the isolation, so the shim stopped`)
       for (const id of opening) unboxed(id, MCP_LEFT)
       codex.kill(); process.exitCode = 1; return
     }

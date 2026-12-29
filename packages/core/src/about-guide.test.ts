@@ -9,7 +9,7 @@ const md = (id: string, code: string, mcp = '') => [
 
 describe('에이전트에게 건네는 소개 (about-guide)', () => {
   const { entries, errors } = aboutEntries([
-    { key: 'common/edits', text: md('edits', 'apps/server/src/agentEdits*.ts', 'edit_note') },
+    { key: 'common/edits', text: md('edits', 'apps/server/src/agentEdits*.ts', 'note_edit') },
     { key: 'common/flow', text: md('flow', 'apps/web/src/problem/**') },
     { key: 'home/broken', text: '---\nsummary: x\n---\n' },
   ])
@@ -28,7 +28,7 @@ describe('에이전트에게 건네는 소개 (about-guide)', () => {
     expect(keys({ file: 'apps/server/src/agentEditsStore.ts' })).toEqual(['common/edits'])
     expect(keys({ file: './apps/web/src/problem/a/b.tsx' })).toEqual(['common/flow'])
     expect(keys({ file: 'apps/web/src/App.tsx' })).toEqual([])
-    expect(keys({ tool: 'edit_note' })).toEqual(['common/edits'])
+    expect(keys({ tool: 'note_edit' })).toEqual(['common/edits'])
     expect(keys({})).toHaveLength(2)
   })
 
@@ -43,7 +43,7 @@ describe('에이전트에게 건네는 소개 (about-guide)', () => {
     expect(full).toContain('### 지금 동작\n- 동작 한 줄')
     expect(full).toContain('### 결정\n- 2026-11-27 결정')
     expect(full).toContain('- apps/server/src/agentEdits*.ts')
-    expect(full).toContain('### MCP\n- edit_note')
+    expect(full).toContain('### MCP\n- note_edit')
     expect(aboutText(e, { lang: 'en', full: true })).toContain('### Keep\n- Keep this')
   })
 

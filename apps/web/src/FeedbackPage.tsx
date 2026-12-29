@@ -7,8 +7,9 @@ import { FeedbackFocus, FocusMissing, showFeedbackAt, useFeedbackFocus, useFeedb
 import { feedbackSummary, feedbackWhen } from './feedbackFormat'
 import { FeedbackMore, InstantToggle, IssueButton } from './FeedbackSend'
 import { railCount } from './feedbackBuckets'
-import { filterFeedback, firstPick, hiddenAgentTurn, inTurn, oneTurn, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
-import { confirmOnly, PASSED_TIP, ROW_STATES, rowState, type ChatNow, type RowState } from './feedbackRowState'
+import { filterFeedback, firstPick, hiddenAgentTurn, inTurn, oneTurn, shownPicks, sortFeedback, TYPE_KEYS, typeKey, type Sort, type SortCol, type TurnPick, type TypeKey } from './feedbackListFilter'
+import { ROW_STATES, rowState } from './feedbackRowState'
+import { StateCell, useChatNow } from './FeedbackState'
 import { MoreMenu, type MoreItem } from './parts/MoreMenu'
 import { countBadge } from './format'
 import { plural, t } from './i18n'
@@ -18,7 +19,6 @@ import { qk } from './queries'
 import { agentChatsApi } from './api/agentChats'
 import { isLive } from './AgentChats'
 import { flash } from './flash'
-import { Account } from './FeedbackConversation'
 import { FeedbackEntry, kindOf, Spot, whoOf } from './FeedbackReport'
 import { usePluginFeedbackBranch } from './plugins'
 import { Segmented } from './parts/Segmented'
@@ -34,23 +34,11 @@ export { FeedbackText } from './FeedbackReport'
 /**
  * 피드백 모아 보기 (12/2 사용자 결정 「이대로 만들기」, 시안 feedback-redesign): feedback/의 모든 날짜 파일과 처리 기록(feedback/status.yaml).
  * 처리 기록은 코딩 에이전트가 고치거나 답할 때 적는다. 기록이 없으면 에이전트 차례.
- * 머리줄: 왼쪽 「피드백 n」 · 차례 칩(모두 · 내 차례 · 에이전트 차례 · 끝남) · 깔때기(유형), 가운데는 갈래 자리(PR3), 오른쪽 자동 처리 · ⋯.
+ * 머리줄: 왼쪽 「피드백 n」 · 차례 칩(모두 · 내 차례 · 에이전트 차례 · 기다림 · 끝남) · 깔때기(유형), 가운데는 갈래 자리(PR3), 오른쪽 자동 처리 · ⋯.
  * 표 한 장: 시각 · 남긴 이 · 상태 · 유형 · 피드백 · 부위 · ›. 줄을 누르면 그 아래에 보고서와 대화가 펼쳐진다(한 번에 하나).
  */
-const TURN_NAME: Record<TurnPick, string> = { all: t('모두', 'All'), mine: t('내 차례', 'Your turn'), agent: t('에이전트 차례', 'Agent\'s turn'), done: t('끝남', 'Done') }
+const TURN_NAME: Record<TurnPick, string> = { all: t('모두', 'All'), mine: t('내 차례', 'Your turn'), agent: t('에이전트 차례', 'Agent\'s turn'), wait: t('기다림', 'Waiting'), done: t('끝남', 'Done') }
 const keyOf = (e: FeedbackItem) => `${e.source ?? ''} ${e.date} ${e.time} ${e.target} ${e.n}`
-
-/** 맡은 대화의 지금 (만드는 중 · PR): 대화 목록 하나로 모든 줄을 센다 */
-function useChatNow(): (e: FeedbackItem) => ChatNow | undefined {
-  const list = useQuery({ queryKey: qk.agentChatList(), queryFn: () => agentChatsApi.list() })
-  return useMemo(() => {
-    const chats = list.data?.app ? list.data.chats : []
-    return (e: FeedbackItem) => {
-      const c = chats.find((x) => x.feedback === e.key || !!x.bundle?.includes(e.key))
-      return c && { running: isLive(c.state), ...(c.pr && { pr: c.pr.number }) }
-    }
-  }, [list.data])
-}
 
 /** proposals = 에이전트 제안 갈래로 연다 (#/feedback/proposals, 빈 글이 아니면 그 보고를 펼친다) */
 export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?: string } = {}) {
@@ -60,7 +48,6 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
   const entries = all.data?.entries ?? null
   const error = all.error?.message ?? null
   const statusError = all.data?.statusError ?? null
-  const user = all.data?.user ?? null
   // 차례 칩 (12/2): 처음 읽을 때 내 차례가 있으면 내 차례, 없으면 모두. 화면을 떠나면 처음으로
   const [picked, setPicked] = useState<TurnPick | null>(null)
   const pick = picked ?? (entries ? firstPick(entries) : 'all')
@@ -100,7 +87,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
   const list = useMemo(() => entries ?? [], [entries])
   const counts = useMemo((): Record<TurnPick, number> => {
     const n = (p: TurnPick) => list.filter((e) => inTurn(e, p)).length
-    return { all: n('all'), mine: n('mine'), agent: n('agent'), done: n('done') }
+    return { all: n('all'), mine: n('mine'), agent: n('agent'), wait: n('wait'), done: n('done') }
   }, [list])
   // 보던 항목은 답한 뒤 고른 차례에서 빠져도 펼친 채 남긴다 (다음에 고를 때 정리)
   const shown = useMemo(() => {
@@ -109,9 +96,9 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
     return keep ? [...rows, keep] : rows
   }, [list, pick, hiddenTypes, open])
   const waiting = useMemo(() => hiddenAgentTurn(list, pick), [list, pick])
-  const turnItems = (['all', 'mine', 'agent', 'done'] as const).map((p, i): MoreItem => ({
-    label: TURN_NAME[p], note: String(counts[p]), checked: pick === p, radio: { group: t('차례', 'Turn'), ui: '피드백 차례 고르기' }, divider: i === 3,
-    lead: p === 'mine' ? <span className="turn-dot" /> : p === 'agent' ? <span className="fbp-dot agent" /> : p === 'done' ? <span className="fbp-dot done" /> : undefined,
+  const turnItems = shownPicks(counts, pick).map((p): MoreItem => ({
+    label: TURN_NAME[p], note: String(counts[p]), checked: pick === p, radio: { group: t('차례', 'Turn'), ui: '피드백 차례 고르기' }, divider: p === 'done',
+    lead: p === 'all' ? undefined : <span className={p === 'mine' ? 'turn-dot' : `fbp-dot ${p}`} />,
     onClick: () => { setPicked(p); setOpen(null) },
   }))
   const allTypes: TypeKey[] = [...TYPE_KEYS, '없음']
@@ -125,7 +112,7 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
 
   if (branch === 'agent' && ProposalsPage) return <ProposalsPage branches={branches} focus={proposals || undefined} />
   return (
-    <Account.Provider value={user}><FeedbackFocus.Provider value={focus}>
+    <FeedbackFocus.Provider value={focus}>
     <main className="stage full" data-ui="피드백">
       <section className="pane">
         <PaneHead className="bar3 fbp-toolbar" ui="머리줄">
@@ -159,28 +146,18 @@ export function FeedbackPage({ focus, proposals }: { focus?: string; proposals?:
         </div>
       </section>
     </main>
-    </FeedbackFocus.Provider></Account.Provider>
+    </FeedbackFocus.Provider>
   )
 }
 
-const STATE_NAME: Record<RowState['state'], string> = {
-  '진행 승인': t('진행 승인', 'Approve to build'), '일부 반영': t('일부 반영', 'Partly done'), '반영 확인': t('반영 확인', 'Check result'), '답 확인': t('답 확인', 'Check answer'), '답 필요': t('답 필요', 'Needs your answer'),
-  '만드는 중': t('만드는 중', 'Building'), '에이전트 차례': t('에이전트 차례', 'Agent\'s turn'), 끝남: t('끝남', 'Done'),
-}
-const COLS: { col: SortCol | null; name: string }[] = [
-  { col: 'when', name: t('시각', 'Time') }, { col: 'who', name: t('남긴 이', 'By') }, { col: 'state', name: t('상태', 'Status') },
-  { col: 'type', name: t('유형', 'Type') }, { col: null, name: t('피드백', 'Feedback') }, { col: 'spot', name: t('부위', 'Part') },
+/** fold = 표가 좁을 때 접는 열 (feedback.css). 줄의 td와 colgroup에도 같은 클래스를 적는다 */
+const COLS: { col: SortCol | null; name: string; fold?: string }[] = [
+  { col: 'when', name: t('시각', 'Time') }, { col: 'who', name: t('남긴 이', 'By'), fold: 'fbp-fold-narrow' }, { col: 'state', name: t('상태', 'Status') },
+  { col: 'type', name: t('유형', 'Type'), fold: 'fbp-fold-narrow' }, { col: null, name: t('피드백', 'Feedback') }, { col: 'spot', name: t('부위', 'Part'), fold: 'fbp-fold-mid' },
 ]
 
-/** 상태 칸: 사용자 차례는 주황 점 + 이름, 에이전트 차례는 점 없이 흐리게, 뒤에 흐린 #PR */
-function StateCell({ row }: { row: RowState }) {
-  return <span className={`fbp-st${row.mine ? ' mine' : row.state === '끝남' ? ' done' : ' agent'}`} title={row.stopped ? t('중단함', 'Stopped') : undefined}>
-    {row.mine && <span className={confirmOnly(row) ? 'turn-dot pale' : 'turn-dot'} role="img" aria-label={t('내 차례', 'Your turn')} />}{row.stopped ? t('중단', 'Stopped') : STATE_NAME[row.state]}{row.extra && <span className="fbp-st-x" title={row.state === '일부 반영' ? PASSED_TIP : undefined}>{row.extra}</span>}
-  </span>
-}
-
 /**
- * 표 한 장 (12/2 시안 2절): 시각 · 남긴 이 · 상태 · 유형 · 피드백 · 부위 · ›. 정렬하지 않았으면 차례 순서(내 차례 → 에이전트 차례 → 끝남), 머리를 누르면 그 열로.
+ * 표 한 장 (12/2 시안 2절): 시각 · 남긴 이 · 상태 · 유형 · 피드백 · 부위 · ›. 정렬하지 않았으면 차례 순서(내 차례 → 에이전트 차례 → 기다림 → 끝남), 머리를 누르면 그 열로.
  * 줄의 승인 · 반려는 없다: 펼친 보고서의 행동 줄에서. 한 번에 하나만 펼친다
  */
 function FeedbackTable({ list, above, open, setOpen, empty }: { list: FeedbackItem[]; above?: ReactNode; open: string | null; setOpen(k: string | null): void; empty: ReactNode }) {
@@ -198,7 +175,7 @@ function FeedbackTable({ list, above, open, setOpen, empty }: { list: FeedbackIt
     // 누를 때마다: 그 열(시각은 최근 것부터) → 거꾸로 → 정렬 없음(차례 순서)
     const first = col === 'when'
     const next = () => setSort(sort?.col !== col ? { col, desc: first } : sort.desc === first ? { col, desc: !first } : null)
-    return <th key={c.name} aria-sort={sort?.col === col ? (sort.desc ? 'descending' : 'ascending') : undefined}><TextButton inherit type="button" on={sort?.col === col} className="fbp-sort" title={t('이 열로 정렬', 'Sort by this column')} onClick={next}>{c.name}{arrow}</TextButton></th>
+    return <th key={c.name} className={c.fold} aria-sort={sort?.col === col ? (sort.desc ? 'descending' : 'ascending') : undefined}><TextButton inherit type="button" on={sort?.col === col} className="fbp-sort" title={t('이 열로 정렬', 'Sort by this column')} onClick={next}>{c.name}{arrow}</TextButton></th>
   }
   const row = (e: FeedbackItem) => {
     const k = keyOf(e)
@@ -206,13 +183,13 @@ function FeedbackTable({ list, above, open, setOpen, empty }: { list: FeedbackIt
     const text = feedbackSummary(e.status?.clean ?? e.text)
     const isOpen = open === k
     return [
-      <tr key={k} className={`fbp-row${isOpen ? ' on' : ''}${r.mine ? '' : ' fbp-row-quiet'}`} data-ui="피드백 줄" data-ui-item={`${e.date} ${e.time} ${e.target}`} data-fb-key={e.key} onClick={() => setOpen(isOpen ? null : k)}>
+      <tr key={k} className={`fbp-row${isOpen ? ' on' : ''}${r.mine ? '' : ' fbp-row-quiet'}`} data-ui="피드백 줄" data-ui-item={`${e.date} ${e.time} ${e.target}`} data-fb-key={e.key} onClick={() => { if (!window.getSelection()?.toString()) setOpen(isOpen ? null : k) /* 글을 끌어 고르는 동안에는 펼치지 않는다 */ }}>
         <td className="mono fbp-when">{feedbackWhen(e.date, e.time)}</td>
-        <td className="fbp-cell fbp-who">{whoOf(e)}</td>
+        <td className="fbp-cell fbp-who fbp-fold-narrow">{whoOf(e)}</td>
         <td className="fbp-cell-state"><StateCell row={r} /></td>
-        <td className="fbp-cell">{kindName(kindOf(e))}</td>
+        <td className="fbp-cell fbp-fold-narrow">{kindName(kindOf(e))}</td>
         <td className="fbp-cell-text" title={e.status?.understood ?? text}>{text}{e.merged && <span className="muted"> +{e.merged.length}</span>}</td>
-        <td className="fbp-cell">{e.target && <Spot e={e} />}</td>
+        <td className="fbp-cell fbp-fold-mid">{e.target && <Spot e={e} />}</td>
         <td className="fbp-cell-open"><IconButton type="button" sm className="fbp-open" aria-expanded={isOpen} aria-label={`${isOpen ? t('접기', 'Collapse') : t('펼치기', 'Expand')}: ${e.date} ${e.time} ${text.slice(0, 40)}`} onClick={(ev) => { ev.stopPropagation(); setOpen(isOpen ? null : k) }}>{Icon.forward}</IconButton></td>
       </tr>,
       isOpen && <tr key={`${k}-open`} className="fbp-row-open"><td colSpan={7}><FeedbackEntry e={e} row={r} onFold={() => setOpen(null)} /></td></tr>,
@@ -220,7 +197,7 @@ function FeedbackTable({ list, above, open, setOpen, empty }: { list: FeedbackIt
   }
   return (
     <div className="fbp-table-box">{above}<table className="fbp-table" data-ui="피드백 표">
-      <colgroup><col className="c-when" /><col className="c-who" /><col className="c-state" /><col className="c-kind" /><col /><col className="c-spot" /><col className="c-open" /></colgroup>
+      <colgroup><col className="c-when" /><col className="c-who fbp-fold-narrow" /><col className="c-state" /><col className="c-kind fbp-fold-narrow" /><col /><col className="c-spot fbp-fold-mid" /><col className="c-open" /></colgroup>
       <thead><tr>{COLS.map(head)}<th><span className="sr-only">{t('자세히', 'Details')}</span></th></tr></thead>
       <tbody>
         {/* 한 겹으로 펴서 열쇠로 맞춘다: 차례가 바뀌어 줄이 옮겨 가도 펼친 보고서(보던 판 · 고치던 글)가 새로 그려지지 않게 */}
@@ -263,6 +240,14 @@ export function FeedbackRailCount() {
   ].filter(Boolean).join('\n')
   if (!turn) return <span className="rail-count dot" data-ui="등록할 피드백 표시" role="img" aria-label={why} title={why} />
   return <span {...countBadge(n!.ask || n!.confirm, !n!.ask)} data-ui="내 차례 수" title={`${t('피드백', 'Feedback')}\n${why}`} />
+}
+
+/** 앱 문서 왼쪽 목록의 「피드백」 줄에 붙는 수 (명세 142). 레일과 같은 자료를 같은 함수로 센다. 다시 받는 일은 늘 떠 있는 레일이 맡아 여기서는 읽기만 한다 */
+export function FeedbackTurnCount() {
+  const all = useQuery({ queryKey: qk.feedbackAll, queryFn: () => api.feedbackAll() })
+  const n = all.data ? railCount(all.data.entries) : null
+  if (!n || !(n.ask + n.confirm)) return null
+  return <span {...countBadge(n.ask || n.confirm, !n.ask)} title={t(`확인 필요 — 결정 ${n.ask} · 확인 ${n.confirm}`, `Needs review: decide ${n.ask} · confirm ${n.confirm}`)} />
 }
 
 /**

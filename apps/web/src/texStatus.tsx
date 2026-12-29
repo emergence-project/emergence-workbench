@@ -43,7 +43,7 @@ export function texSummary(s: TexStatus, installed?: number | null): string {
 
 /** 설정 › LaTeX로 가는 링크 (계정 › TeX 줄, TeX가 없을 때의 묻는 줄) */
 export function TexSettingsLink({ install }: { install?: boolean }) {
-  return <TextButton className="solo nowrap" href={href({ page: 'settings', part: 'latex' })}>{install ? t('설정 › LaTeX에서 TinyTeX 설치 ›', 'Install TinyTeX in Settings › LaTeX ›') : t('설정 › LaTeX ›', 'Settings › LaTeX ›')}</TextButton>
+  return <TextButton className="solo nowrap" href={href({ page: 'settings', part: 'latex' })}>{install ? t('설정 › 문서에서 TinyTeX 설치 ›', 'Install TinyTeX in Settings › Documents ›') : t('설정 › 문서 ›', 'Settings › Documents ›')}</TextButton>
 }
 
 /**

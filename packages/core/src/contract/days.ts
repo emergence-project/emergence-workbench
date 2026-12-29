@@ -1,6 +1,6 @@
 /**
  * 홈 「한 일 달력」의 날짜별 모아 보기 계약 (12/1 사용자 결정 「홈 한 일 달력에 모아 보기」). 서버 dayDigest.ts · routes/days.ts, 화면 api/days.ts · DayDigest.tsx.
- * 보이는 주의 날마다 한 일 · 피드백 · 기록 · 메모 · 다시 볼 것을 한 목록으로. 읽기만 하고, 항목을 누르면 원래 자리로 간다(저장은 원래 자리).
+ * 보이는 기간(한 주나 한 달)의 날마다 한 일 · 피드백 · 기록 · 메모 · 다시 볼 것을 한 목록으로. 읽기만 하고, 항목을 누르면 원래 자리로 간다(저장은 원래 자리).
  */
 import { z } from 'zod'
 import { RecordHit } from './search.js'
@@ -75,7 +75,7 @@ export const DayDigest = z.object({
   items: z.array(DayItem),
 }).strict()
 
-/** GET /api/days?from=&to=&rids= : from부터 to까지 (많아야 7일) */
+/** GET /api/days?from=&to=&rids= : from부터 to까지 (많아야 42일: 한 달 달력의 여섯 주) */
 export const DayDigests = z.object({ days: z.array(DayDigest) }).strict()
 
 export type DayItem = z.infer<typeof DayItem>

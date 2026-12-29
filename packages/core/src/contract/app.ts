@@ -42,6 +42,8 @@ export const AppStatus = z.object({
   resolved: z.array(ResolvedFeedback),
   /** 받은 커밋(head)을 미리 빌드해 두어 다시 시작만 하면 되는지 */
   prepared: z.boolean(),
+  /** 도는 커밋이 최신이지만 그 커밋의 설치나 빌드가 끝났다는 기록이 없다: 업데이트가 둘을 다시 한다 (서버 appupdate.ts readyOf) */
+  unfinished: z.boolean().optional(),
   /** 이 서버 프로세스가 켜질 때의 커밋. 화면만 바꿔 끼운 업데이트는 running만 바꾸고 이것은 그대로 둔다 */
   started: z.string().optional(),
   /** 다시 시작이 일하는 에이전트 대화를 기다리는 중이면 그 대화 수 (모두 쉬면 저절로 다시 시작) */

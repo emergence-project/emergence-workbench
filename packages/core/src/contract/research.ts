@@ -5,6 +5,8 @@
 import { z } from 'zod'
 import type { JournalEntry as JournalEntryType } from '../journal.js'
 import type { PdfBox as PdfBoxType } from '../synctex.js'
+import { FileLastChange } from './history.js'
+import { MADE_FORMATS } from '../output-formats.js'
 
 // ---------- 다른 갈래도 쓰는 것 ----------
 
@@ -141,6 +143,9 @@ export const ProjectSources = z.object({
   manuscript: ManuscriptSource.optional(),
   manuscripts: z.array(ManuscriptSource),
 }).strict()
+/** 프로젝트가 고른, 에이전트가 만드는 형식 (output-formats.ts) */
+const MADE = { report: z.enum(MADE_FORMATS.makeReport), table: z.enum(MADE_FORMATS.makeTable), figure: z.enum(MADE_FORMATS.makeFigure), slides: z.enum(MADE_FORMATS.makeSlides) }
+export const OutputFormatChoices = z.object(MADE).partial().strict()
 /** research.yaml (서버 workbench.ts의 ResearchInfo) */
 export const ResearchInfo = z.object({
   title: z.string(),
@@ -153,6 +158,10 @@ export const ResearchInfo = z.object({
   latexMacros: z.string().optional(),
   /** 프로젝트 카드 그림 (figure:<그림 id> 또는 예전 저장소 기준 경로) */
   image: z.string().optional(),
+  /** 고유 폴더 folders: 의 줄 그대로 ("폴더 — 설명"). 없으면 칸이 없다 */
+  folders: z.array(z.string()).optional(),
+  /** 이 프로젝트에서 에이전트가 만드는 형식 output-formats: (명세 163). 고른 칸만, 없으면 앱 설정을 따른다 */
+  outputFormats: OutputFormatChoices.optional(),
 }).strict()
 /** 끝내지 않은 할 일 하나: 기록 파일(comments/<대상>.md)의 할 일 기록 */
 export const OpenTodo = z.object({
@@ -320,12 +329,45 @@ export const ManuscriptView = ManuscriptInfo.extend(ManuscriptPdfStatus.shape).s
 export const ManuscriptList = z.array(ManuscriptInfo)
 /** POST /manuscript/compile. template: 노트를 감싼 LaTeX 서식의 id (자기 머리가 있는 원고면 없음) */
 export const ManuscriptCompileResult = CompileResult.extend(ManuscriptPdfStatus.shape).extend({ template: z.string().optional() }).strict()
-export const PartDoc = z.object({ content: z.string(), hash: z.string() }).strict()
+/** GET /manuscript/part. movedTo = 옛 경로(주제를 바꿔 폴더가 옮겨 간 노트)로 불렀을 때 지금 경로 */
+export const PartDoc = z.object({ content: z.string(), hash: z.string(), movedTo: z.string().optional() }).strict()
 /** 메인 노트로 고를 수 있는 .tex와 지금 research.yaml의 해시 */
 export const MainNoteCandidate = z.object({ path: z.string(), title: z.string() }).strict()
 export const MainNoteCandidates = z.object({ candidates: z.array(MainNoteCandidate), hash: z.string() }).strict()
 /** POST /notes */
-export const CreatedNote = z.object({ path: z.string(), name: z.string(), kind: z.enum(['note', 'calc']), copied: z.number(), skipped: z.array(z.string()) }).strict()
+export const CreatedNote = z.object({ path: z.string(), name: z.string(), kind: z.enum(['note', 'calc']), copied: z.number(), skipped: z.array(z.string()), /** 딸린 작업의 id */ task: z.string().optional() }).strict()
+/** 운영 문서 (명세 158): folder = workbench/operations/ 바로 아래 폴더의 이름, 맨 위면 null */
+export const OperatingDoc = z.object({ file: z.string(), title: z.string(), folder: z.string().nullable() }).strict()
+/** 화면의 운영 문서 줄. last: 마지막에 고친 이와 때, mtime: 파일을 고친 때(ISO), waiting: 기다리는 수정안의 수 */
+export const OperatingDocRow = OperatingDoc.extend({ last: FileLastChange, mtime: z.string(), waiting: z.number(), locked: z.boolean() }).strict()
+/** GET /operating-docs. deeper: 두 겹 이상 깊은 폴더에 있어 보이지 않는 글의 수 */
+export const OperatingDocList = z.object({ docs: z.array(OperatingDocRow), deeper: z.number() }).strict()
+/** 「규칙과 운영」의 자리 (명세 158): rules = workbench/rules/, operations = workbench/operations/ */
+export const DocSide = z.enum(['rules', 'operations'])
+const DocTitle = z.string().trim().min(1).max(120)
+/** POST /project-docs. newFolder = 폴더도 새로 만든다 (같은 이름이 있으면 거절) */
+export const CreateProjectDocBody = z.object({ side: DocSide, title: DocTitle, folder: z.string().nullable(), newFolder: z.boolean().optional() }).strict()
+/** POST /project-docs/move. folder = null이면 그 자리의 맨 위 */
+export const MoveProjectDocBody = z.object({ file: z.string(), side: DocSide, folder: z.string().nullable() }).strict()
+/** POST /project-docs/title */
+export const RenameProjectDocBody = z.object({ file: z.string(), title: DocTitle }).strict()
+/** POST /project-docs/folder: 이름 바꾸기와 다른 쪽으로 옮기기 */
+export const MoveDocFolderBody = z.object({ side: DocSide, name: z.string(), to: z.object({ side: DocSide, name: z.string() }).strict() }).strict()
+/** 옮긴 폴더의 글 (새 자리) */
+export const MovedDocFolder = z.object({ docs: z.array(OperatingDoc) }).strict()
+/** POST /project-docs/note/preview. 연구노트를 운영 문서로 (명세 158 PR 3). folder = 운영의 폴더, 맨 위면 null */
+export const NoteToDocPreviewBody = z.object({ note: z.string().min(1), folder: z.string().nullable() }).strict()
+/** 옮기기 전에 보일 것. refuse = 옮기지 못하는 까닭. checked · task = 없어지는 ✓와 「나온 작업」, links = 이 노트를 가리켜 끊기는 링크가 있는 노트, files = 휴지통에 남는 그림과 파일, unread = 읽지 못한 프로젝트 */
+export const NoteToDocPlan = z.object({
+  plan: z.string(), refuse: z.string().optional(), checked: z.boolean(), task: z.string().optional(),
+  links: z.array(z.object({ rid: z.string(), doc: z.string(), title: z.string() }).strict()), files: z.array(z.string()), unread: z.array(z.string()).optional(),
+}).strict()
+/** POST /project-docs/note. plan = 사용자가 본 계획의 지문. 그새 바뀌었으면 옮기지 않는다 */
+export const NoteToDocBody = NoteToDocPreviewBody.extend({ plan: z.string().min(1) }).strict()
+/** undo = 되돌리기 표 (POST /api/docs/undo) */
+export const NoteToDocMoved = OperatingDoc.extend({ undo: z.string() }).strict()
+/** POST /operating-docs. file = 파일 이름(영문 소문자 · 숫자 · 하이픈.md). 없으면 제목으로 짓는다 */
+export const CreateOperatingDocBody = z.object({ title: z.string().trim().min(1).max(120), folder: z.string().nullable().optional(), file: z.string().optional() }).strict()
 /** POST /manuscript/body-only. template: research.yaml에 새로 적은 서식 */
 export const BodyOnlyResult = z.object({ path: z.string(), removedHead: z.boolean(), removedFront: z.number(), macros: z.number(), template: z.string().optional() }).strict()
 export const AllBodyOnlyResult = z.object({ notes: z.number(), template: z.string().optional() }).strict()
@@ -374,7 +416,11 @@ export const RepoFile = z.object({
   at: z.string().optional(), commit: z.string().optional(), short: z.boolean().optional(),
   kind: z.enum(['markdown', 'text', 'pdf', 'image', 'html', 'other']),
   text: z.string().optional(), truncated: z.boolean().optional(),
+  /** 파일 탭에서 고칠 수 있는 파일일 때만 (서버 repoEdit.ts). 저장할 때 baseHash로 보낸다 */
+  hash: z.string().optional(),
 }).strict()
+/** PUT /researches/:rid/file (사용자만): 저장소의 글 파일 하나를 통째로 저장한다 */
+export const RepoFileSave = z.object({ path: z.string().min(1), text: z.string(), baseHash: z.string() }).strict()
 /** 노트에 적힌 커밋 번호 가운데 GitHub에서 열리는 것: 적힌 번호 그대로와 저장소의 웹 주소 (없으면 null) */
 export const RepoCommits = z.object({ web: z.string().nullable(), shas: z.array(z.string()) }).strict()
 /** 프로젝트 정보 › 파일 (10/21): 저장소 파일 목록 · 커밋 안 한 변경 · git으로 읽었는지(아니면 폴더를 훑음) · 너무 많아 자른 것 */
@@ -410,13 +456,14 @@ export const ContentBody = z.object({ content: z.string(), baseHash: z.string() 
 export const JournalAddBody = z.object({ kind: z.enum(['memo']), text: z.string(), target: z.string().optional() })
 /** 할 일 끝냄(done) 또는 글 고치기(text). was·link: 읽을 때의 글과 연결 (그새 바뀌었으면 409) */
 export const JournalPatchBody = z.object({ was: z.string(), done: z.boolean().optional(), text: z.string().optional(), link: z.string().optional() })
-export const InfoBody = z.object({ title: z.string().optional(), question: z.string().optional(), started: z.string().optional(), image: z.string().optional(), baseHash: z.string().optional() })
+export const InfoBody = z.object({ title: z.string().optional(), question: z.string().optional(), started: z.string().optional(), image: z.string().optional(), folders: z.array(z.string()).optional(), /** null은 그 칸을 지워 앱 설정을 따름 */ outputFormats: z.object({ report: MADE.report.nullable(), table: MADE.table.nullable(), figure: MADE.figure.nullable(), slides: MADE.slides.nullable() }).partial().strict().optional(), baseHash: z.string().optional() })
 export const PartSaveBody = z.object({ file: z.string(), content: z.string(), baseHash: z.string() })
 export const MainNoteBody = z.object({ path: z.string(), name: z.string().optional(), baseHash: z.string().optional() })
 /** 연구노트·계산 노트의 note.yaml 정보. baseHash: 노트 목록 줄의 hash */
 export const NoteMetaBody = z.object({ summary: z.string().optional(), done: z.boolean().optional(), state: z.enum(NOTE_STATES).optional(), resume: z.string().optional(), baseHash: z.string().optional() })
-/** from: 복사할 원고 key (없으면 빈 노트) */
-export const CreateNoteBody = z.object({ kind: z.enum(['note', 'calc']), name: z.string(), from: z.string().optional() })
+/** from: 복사할 원고 key (없으면 빈 노트). chat: 앱 안 에이전트 대화가 만들면 그 대화 (12/28, 이 노트의 댓글을 먼저 받는다) */
+/** chat = 노트를 만든 대화. 작업을 맡은 대화면 노트가 그 작업에 딸린다 (명세 156) */
+export const CreateNoteBody = z.object({ kind: z.enum(['note', 'calc']), name: z.string(), from: z.string().optional(), chat: z.string().max(200).optional() })
 
 export type LatexProblem = z.infer<typeof LatexProblem>
 export type CompileResult = z.infer<typeof CompileResult>
@@ -474,6 +521,16 @@ export type ManuscriptCompileResult = z.infer<typeof ManuscriptCompileResult>
 export type PartDoc = z.infer<typeof PartDoc>
 export type MainNoteCandidate = z.infer<typeof MainNoteCandidate>
 export type MainNoteCandidates = z.infer<typeof MainNoteCandidates>
+export type OperatingDoc = z.infer<typeof OperatingDoc>
+export type OperatingDocRow = z.infer<typeof OperatingDocRow>
+export type OperatingDocList = z.infer<typeof OperatingDocList>
+export type CreateProjectDocBody = z.infer<typeof CreateProjectDocBody>
+export type DocSide = z.infer<typeof DocSide>
+export type MovedDocFolder = z.infer<typeof MovedDocFolder>
+export type NoteToDocPreviewBody = z.input<typeof NoteToDocPreviewBody>
+export type NoteToDocBody = z.input<typeof NoteToDocBody>
+export type NoteToDocPlan = z.infer<typeof NoteToDocPlan>
+export type NoteToDocMoved = z.infer<typeof NoteToDocMoved>
 export type CreatedNote = z.infer<typeof CreatedNote>
 export type BodyOnlyResult = z.infer<typeof BodyOnlyResult>
 export type AllBodyOnlyResult = z.infer<typeof AllBodyOnlyResult>

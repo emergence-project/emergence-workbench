@@ -1,4 +1,4 @@
-// 시험용: 흐름의 옛 쓰기 길 (명세 113이 앱에서 껐다). 규칙 함수(problems.ts)는 `pnpm agent:problem`이 아직 쓰므로, 흐름 시험은 이 길로 그 규칙을 그대로 본다.
+// 시험용: 흐름의 옛 쓰기 길 (명세 113이 앱에서 껐다). 규칙 함수(problems.ts)는 남은 파일의 뜻을 정하므로, 흐름 시험은 이 길로 그 규칙을 그대로 본다.
 // 앱은 이 파일을 부르지 않는다
 import path from 'node:path'
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify'

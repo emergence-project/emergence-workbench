@@ -1,4 +1,4 @@
-import { personId, type Author } from '@rw/core'
+import { peopleOverLimit, personId, type Author } from '@rw/core'
 import { useEffect, useMemo, useState } from 'react'
 import { AffiliationFields } from '../AffiliationFields'
 import { latexApi, networkApi, type PersonView, type S2Author } from '../api'
@@ -60,6 +60,17 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
     const homepage = d.homepage.trim()
     if (homepage && !/^https?:\/\//i.test(homepage)) { setMessage(t('홈페이지는 https://로 시작하는 주소로 적습니다', 'The homepage must start with https://')); return }
     const [email = '', ...emails] = [...new Set(d.email.split(/[\n,]/).map((m) => m.trim()).filter(Boolean))]
+    const change: Partial<PersonView> = {
+      name, homepage: homepage || undefined, note: d.note.trim() || undefined,
+      aliases: d.aliases.split(',').map((s) => s.trim()).filter(Boolean), s2: d.s2 || undefined, tags: d.tags,
+      ...(!person.author && { affiliations, email: email || undefined, emails }),
+    }
+    // 저자이면서 네트워킹에 따로 적을 것이 없으면 사람 목록은 그대로 둔다
+    const needsEntry = person.added || !!change.homepage || !!change.note || !!change.aliases?.length || !!change.s2 || !!d.tags.length
+    const nextPeople = addedOf(needsEntry ? withChange(people, person, change) : people)
+    // 저자와 사람 목록은 따로 저장한다: 사람 쪽 한도를 먼저 보아, 저자만 저장되고 나머지는 거절되는 일이 없게 한다
+    const over = needsEntry ? peopleOverLimit(nextPeople) : null
+    if (over) { setMessage(t(`저장하지 못했습니다 — ${over}`, `Could not save: ${over}`)); return }
     setBusy(true)
     try {
       if (person.author) {
@@ -69,15 +80,8 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
         // 저자가 아직 없으면(처음 받은 사람의 시작 준비, id 빈 값) 첫 저자로 더한다
         await latexApi.saveAuthors(current.some((a) => personId(a.name) === person.id) ? current.map((a) => (personId(a.name) === person.id ? mine : a)) : [mine, ...current])
       }
-      const change: Partial<PersonView> = {
-        name, homepage: homepage || undefined, note: d.note.trim() || undefined,
-        aliases: d.aliases.split(',').map((s) => s.trim()).filter(Boolean), s2: d.s2 || undefined, tags: d.tags,
-        ...(!person.author && { affiliations, email: email || undefined, emails }),
-      }
-      // 저자이면서 네트워킹에 따로 적을 것이 없으면 사람 목록은 그대로 둔다
-      const needsEntry = person.added || !!change.homepage || !!change.note || !!change.aliases?.length || !!change.s2 || !!d.tags.length
       const renamed = person.id && id !== person.id ? { from: person.id, to: id } : undefined
-      if (needsEntry || renamed) await networkApi.savePeople(addedOf(needsEntry ? withChange(people, person, change) : people), renamed)
+      if (needsEntry || renamed) await networkApi.savePeople(nextPeople, renamed)
       // 이름을 고친 뒤에는 앞 id의 사람이 없다: 사진도 새 id로 옮겨졌으므로 새 id에서 뺀다
       if (d.dropPhoto && person.photo) await networkApi.removePhoto(id)
       announce()
@@ -99,11 +103,7 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
           {d.tags.length > 0 && <span className="net-card-tags"><Tag label>{d.tags[0]}</Tag></span>}
         </Card>
       }
-      look={person.author ? (
-        <label className="check pe-corr" title={t('노트를 내보낼 때 이름 뒤에 \\thanks{corresponding author}가 붙습니다', 'Adds \\thanks{corresponding author} after the name when exporting notes')}>
-          <input type="checkbox" checked={corresponding} disabled={busy || !authorsLoaded} onChange={(e) => setCorresponding(e.target.checked)} />{t('교신 저자', 'Corresponding author')}
-        </label>
-      ) : undefined}
+      foot={message ? <p className="td-err" role="alert">{message}</p> : <span />}
       lower={
         <fieldset className="td-fields" disabled={busy}>
           {/* 10/4 20:53 "이메일 여러 개" */}
@@ -112,6 +112,9 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
             <textarea className="td-in td-ta pe-ta" rows={Math.max(1, d.email.split('\n').length)} value={d.email} onChange={(e) => set({ email: e.target.value })} />
             {person.author && <span className="td-help">{t('첫 줄이 노트 내보내기의 \\email로 들어갑니다', 'The first line becomes \\email in note exports')}</span>}
           </label>
+          {person.author && <label className="check pe-corr" title={t('노트를 내보낼 때 이름 뒤에 \\thanks{corresponding author}가 붙습니다', 'Adds \\thanks{corresponding author} after the name when exporting notes')}>
+            <input type="checkbox" checked={corresponding} disabled={busy || !authorsLoaded} onChange={(e) => setCorresponding(e.target.checked)} />{t('교신 저자', 'Corresponding author')}
+          </label>}
           <label className="td-f"><span className="td-lab"><span>{t('홈페이지', 'Homepage')}</span></span><input className="td-in" value={d.homepage} placeholder="https://" onChange={(e) => set({ homepage: e.target.value })} /></label>
           <div className="td-f"><span className="td-lab"><span>{t('주 연구 분야', 'Main research field')}</span><span className="td-n">{t('첫째가 카드에 보임', 'The first shows on the card')}</span></span>
             <FieldTags tags={d.tags} used={usedTags} tagClassName="tag label" onChange={(tags) => set({ tags })} /></div>
@@ -124,7 +127,6 @@ export function PersonEditDialog({ person, people, onDone, onSaved, location }: 
           {person.photo && <div className="td-f"><span className="td-lab"><span>{t('사진', 'Photo')}</span></span>
             <label className="check"><input type="checkbox" checked={d.dropPhoto} onChange={(e) => set({ dropPhoto: e.target.checked })} />{t('사진 제거 (머리글자로)', 'Remove photo (show initials)')}</label></div>}
           {person.author && <p className="td-help">{t('노트를 내보낼 때 이름·이메일·소속이 \\author·\\email·\\affiliation 줄로 들어갑니다.', 'When exporting notes, name, email and affiliation become \\author, \\email and \\affiliation lines.')}</p>}
-          {message && <p className="td-err">{message}</p>}
         </fieldset>
       }>
       <fieldset className="td-fields" disabled={busy}>

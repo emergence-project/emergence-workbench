@@ -4,8 +4,9 @@
 // 에이전트가 쓴 문단과 새 문단은 지금처럼 바로 고치고 수정 검토에서 승인한다. 받은 제안은 내 이름으로, 에이전트는 Co-Authored-By로 커밋한다
 // (내 이름만 남기면 에이전트 문장이 사람 문단으로 보여 다음 에이전트 고침이 막힌다).
 import fs from 'node:fs'
-import type { EditTarget } from '@rw/core/contract/agentEdits'
-import { diffBlocks, joinBlocks, readTarget, sectionAt, splitBlocks, writeTarget, type AgentEditStore, type Hunk, type TargetIo } from './agentEdits.js'
+import type { EditTarget, SuggestionSay } from '@rw/core/contract/agentEdits'
+import { diffBlocks, joinBlocks, keepChecked, readTarget, sectionAt, splitBlocks, writeTarget, type AgentEditStore, type Hunk, type TargetIo } from './agentEdits.js'
+import { fillBlank, headOf, placeOf } from './agentEditsDiff.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { coAuthors, isAgent, SMALL_FIX } from './fileHistory.js'
@@ -15,6 +16,7 @@ import path from 'node:path'
 import { splitNoteFixes } from '@rw/core'
 import { isInfo } from '@rw/core/contract/conceptInfo'
 import { takeInfo } from './agentEditsInfo.js'
+import { followTaken, inWrittenOrder, putPart, relocate } from './agentSuggestParts.js'
 
 /** 제안 하나: 사람이 쓴 문단(before)을 에이전트가 바꾸려는 글(after). after가 ''면 지우자는 제안 */
 export interface Suggestion {
@@ -31,7 +33,27 @@ export interface Suggestion {
   at: string
   /** 이 제안을 만든 앱 안 에이전트 대화 (12/1). 의견을 그 대화로 보낸다. 앱 밖 에이전트 · 예전 제안은 없음 */
   chat?: string
+  /** 의견을 보낸 뒤부터 주고받은 말 (12/27): 첫 말은 처음 제안의 이유. 수정 검토의 댓글로 보인다 */
+  talk?: SuggestionSay[]
+  /** 개념노트의 새 글 한 단위 (12/28, agentSuggestParts.ts): seq = 에이전트가 쓴 차례, side = before 문단의 어느 쪽에 넣나, in = 들어갈 절 */
+  add?: { seq: number; side: 'after' | 'before' | 'blank'; in?: string }
 }
+
+/** 제안 아래에 말 하나를 더한다. 처음이면 제안의 이유가 첫 말이 된다. at(제안의 시각)은 바꾸지 않는다: 그 시각이 바뀌면 새 글이 온 것으로 본다 */
+const talkWith = (s: Suggestion, say: SuggestionSay): SuggestionSay[] => {
+  const had = s.talk ?? (s.reason ? [{ ...(s.by && { by: s.by }), at: s.at, text: s.reason }] : [])
+  return [...had, { ...say, text: say.text.slice(0, 4000) }].slice(-60)
+}
+export function addTalk(store: AgentEditStore, id: string, say: SuggestionSay): void {
+  store.update((d) => { d.suggestions = (d.suggestions ?? []).map((x) => (x.id === id ? { ...x, talk: talkWith(x, say) } : x)) })
+}
+/** 거둔 의견을 말에서 뺀다 (12/28): 마지막 말이 그 의견일 때만 */
+export function dropTalk(store: AgentEditStore, id: string, text: string): void {
+  store.update((d) => { d.suggestions = (d.suggestions ?? []).map((x) => { const last = x.talk?.at(-1); return x.id === id && last?.me && last.text === text.slice(0, 4000) ? { ...x, talk: x.talk!.slice(0, -1) } : x }) })
+}
+/** 의견을 받아 다시 쓴 제안이 이어받는 말: 새 글의 이유가 에이전트의 답이 된다. 주고받은 말이 없던 제안이면 없음 */
+export const talkOn = (was: Suggestion | undefined, next: { reason?: string | undefined; by?: string | undefined; at: string; chat?: string | undefined }): { talk?: SuggestionSay[] } =>
+  (was?.talk ? { talk: talkWith(was, { ...(next.by && { by: next.by }), ...(next.chat && { chat: next.chat }), at: next.at, text: next.reason ?? t('의견을 반영해 다시 제안했습니다', 'Suggested again with your comment') }) } : {})
 
 /**
  * 제안을 만든 대화가 의견을 맡을 시간 (분). 12/8 사용자 결정 #928: 「그 제안을 만든 대화가 고친다. 일정 시간 안에 맡지 않으면 맡음이 풀려
@@ -45,29 +67,36 @@ export const CLAIM_MIN = 30
  * 커밋하지 않은 줄은 사람의 것으로 본다. 에이전트가 작성자이거나 Co-Authored-By에 에이전트가 있는 커밋은 에이전트의 것.
  * body = 파일 끝의 그 부분만 문단으로 나눈다 (개념노트: 머리말을 뺀 본문. 에이전트 쓰기가 본문만 비교하므로 문단이 같게 나뉘어야 한다)
  * base = 그 파일을 담는 폴더(workbench · 라이브러리). 그 안에 따로 있는 저장소의 파일은 git 밖으로 본다
+ * then = 지금 글이 아니라 그 커밋 때의 글로 본다 (file = 그때의 절대 경로, 버전 기록의 되돌리기)
  */
-export async function humanBlocks(abs: string, body?: string, base = path.dirname(abs)): Promise<Set<string> | null> {
+export async function humanBlocks(abs: string, body?: string, base = path.dirname(abs), then?: { rev: string; file: string; text: string }): Promise<Set<string> | null> {
   if (!abs || !path.isAbsolute(abs) || !fs.existsSync(abs)) return null
   const at = await locateFile(base, abs)
   if (!at) return null
-  const { top, rel } = at
+  const { top } = at, rel = then ? path.relative(top, then.file) : at.rel
   // 작은 실수를 바로 고친 커밋(agentSmallFix.ts)은 건너뛰고 그 앞에 쓴 사람을 본다: 오타를 고쳤다고 내 문단이 에이전트 문단이 되지 않게
   const small = (await git(top, ['log', '--format=%H', `--grep=^${SMALL_FIX}:`]).catch(() => '')).split('\n').filter(Boolean)
-  const out = await git(top, ['blame', '--line-porcelain', ...small.flatMap((h) => ['--ignore-rev', h]), '--', rel]).catch(() => '')
+  const blame = (...opts: string[]) => git(top, ['blame', ...opts, '--line-porcelain', ...small.flatMap((h) => ['--ignore-rev', h]), ...(then ? [then.rev] : []), '--', rel]).catch(() => '')
+  // 빈칸만 바뀐 줄은 앞의 주인도 본다(-w): 끝에 줄바꿈이 없던 내 마지막 문단 뒤에 에이전트가 문단을 더하면, git은 줄바꿈이 붙은 내 줄을 에이전트가 쓴 것으로 본다 (12/27)
+  const [out, loose] = await Promise.all([blame(), blame('-w')])
   if (!out) return null
   // 줄마다 커밋. 커밋마다 사람인지 (작성자 + 본문의 Co-Authored-By)
-  const lineCommit: string[] = []
   const author = new Map<string, { name: string; mail: string }>()
-  let cur = ''
-  for (const l of out.split('\n')) {
-    const head = l.match(/^([0-9a-f]{40}) \d+ \d+/)
-    if (head) { cur = head[1]!; continue }
-    if (l.startsWith('author ')) author.set(cur, { name: l.slice(7), mail: author.get(cur)?.mail ?? '' })
-    else if (l.startsWith('author-mail ')) author.set(cur, { name: author.get(cur)?.name ?? '', mail: l.slice(12).replace(/^<|>$/g, '') })
-    else if (l.startsWith('\t')) lineCommit.push(cur)
+  const commitsOf = (blamed: string): string[] => {
+    const lines: string[] = []
+    let cur = ''
+    for (const l of blamed.split('\n')) {
+      const head = l.match(/^([0-9a-f]{40}) \d+ \d+/)
+      if (head) { cur = head[1]!; continue }
+      if (l.startsWith('author ')) author.set(cur, { name: l.slice(7), mail: author.get(cur)?.mail ?? '' })
+      else if (l.startsWith('author-mail ')) author.set(cur, { name: author.get(cur)?.name ?? '', mail: l.slice(12).replace(/^<|>$/g, '') })
+      else if (l.startsWith('\t')) lines.push(cur)
+    }
+    return lines
   }
+  const lineCommit = commitsOf(out), looseCommit = commitsOf(loose)
   const fixes = new Set(small)
-  const commits = [...new Set(lineCommit)].filter((h) => !/^0+$/.test(h))
+  const commits = [...new Set([...lineCommit, ...looseCommit])].filter((h) => !/^0+$/.test(h))
   if (!commits.length) return null
   const bodies = new Map<string, string>()
   const log = await git(top, ['show', '-s', '--format=%x1e%H%x09%b', ...commits]).catch(() => '')
@@ -83,7 +112,7 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
     return human.get(h)!
   }
   // 문단마다 그 줄들 가운데 사람이 쓴 줄이 있으면 사람 문단
-  const text = fs.readFileSync(abs, 'utf8')
+  const text = then?.text ?? fs.readFileSync(abs, 'utf8')
   const mine = new Set<string>()
   // 본문만 볼 때는 그 앞(머리말)의 줄 수만큼 건너뛴다. 그사이 파일이 바뀌어 본문이 끝에 없으면 파일 전체로 본다
   const part = body !== undefined && body !== text && text.endsWith(body) ? body : text
@@ -91,7 +120,8 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
   for (const b of splitBlocks(part)) {
     const n = (b.match(/\n/g) ?? []).length + (b.endsWith('\n') ? 0 : 1)
     const lines = b.split('\n')
-    if (b.trim() && lineCommit.slice(line, line + n).some((h, k) => lines[k]?.trim() && isHuman(h))) mine.add(b.trim())
+    const human = (at: string[]) => at.slice(line, line + n).some((h, k) => lines[k]?.trim() && isHuman(h))
+    if (b.trim() && (human(lineCommit) || human(looseCommit))) mine.add(b.trim())
     line += n
   }
   return mine
@@ -102,6 +132,9 @@ export async function humanBlocks(abs: string, body?: string, base = path.dirnam
  * 새 문단(기준판 쪽이 빈 곳)과 에이전트 문단은 그대로 쓴다. hold에 새 문단의 글이 있으면 그 문단도, hold = null이면 바뀐 곳을 모두 제안으로 둔다 (명세 136 5)
  */
 export function holdHumanEdits(text: string, next: string, hold: Set<string> | null): { applied: string; held: { before: string; after: string; section?: string }[] } {
+  // 본문이 빈 노트를 채우는 글: 붙일 문단이 없으므로 before가 빈 제안으로 둔다. 승인하면 takeInto가 빈 본문에 넣는다 (12/28)
+  const head = headOf(text)
+  if (!hold && next.startsWith(head) && !text.slice(head.length).trim()) { const after = next.slice(head.length).trim(); return { applied: text, held: after ? [{ before: '', after }] : [] } }
   const base = splitBlocks(text), cur = splitBlocks(next)
   const isHeld = (h: Hunk) => !hold || (h.b0 === h.b1 ? cur.slice(h.c0, h.c1) : base.slice(h.b0, h.b1)).some((b) => hold.has(b.trim()))
   const held = anchored(diffBlocks(base, cur).filter(isHeld), base, cur)
@@ -116,14 +149,18 @@ export function holdHumanEdits(text: string, next: string, hold: Set<string> | n
 }
 
 type Span = Pick<Hunk, 'b0' | 'b1' | 'c0' | 'c1'>
-/** 새 문단만 넣는 곳은 승인할 때 자리를 찾을 수 있게 앞 문단(맨 앞이면 뒤 문단)과 묶는다. 묶어서 겹치거나 맞닿은 새 문단은 하나로 합친다 */
+/**
+ * 새 문단만 넣는 곳은 승인할 때 자리를 찾을 수 있게 앞 문단(맨 앞이면 뒤 문단)과 묶는다. 묶어서 겹치거나 맞닿은 새 문단은 하나로 합친다.
+ * 개념노트의 정보 조각은 파일에 없는 글이라 묶지 않는다: 묶으면 정보의 고침으로 읽혀 승인할 수 없다 (12/28)
+ */
 function anchored(hunks: Hunk[], base: string[], cur: string[]): Span[] {
   const out: Span[] = []
   for (const h of hunks) {
     const s: Span = { b0: h.b0, b1: h.b1, c0: h.c0, c1: h.c1 }, last = out[out.length - 1]
     if (h.b0 === h.b1) {
       if (last && last.b1 === h.b0 && last.c1 === h.c0) { last.c1 = h.c1; continue }
-      if (h.b0 > 0 && h.c0 > 0) { s.b0--; s.c0-- } else if (h.b1 < base.length && h.c1 < cur.length) { s.b1++; s.c1++ }
+      // 지금 글 쪽만 정보 조각이면 그 사이의 첫 문단이 지워진 것이다: 그 문단을 새 글로 바꾸는 제안이 된다
+      if (h.b0 > 0 && h.c0 > 0 && !isInfo(base[h.b0 - 1])) { s.b0--; if (!isInfo(cur[h.c0 - 1])) s.c0-- } else if (h.b1 < base.length && h.c1 < cur.length) { s.b1++; s.c1++ }
     }
     if (last && (s.b0 < last.b1 || s.c0 < last.c1)) { last.b1 = Math.max(last.b1, s.b1); last.c1 = Math.max(last.c1, s.c1) } else out.push(s)
   }
@@ -131,11 +168,24 @@ function anchored(hunks: Hunk[], base: string[], cur: string[]): Span[] {
   return out
 }
 
+/** 새 문단만 넣는 제안: 있던 글은 그대로이고 그 앞이나 뒤에 문단이 붙는다 (anchored가 앞 문단과 묶은 것). 빈 본문을 채우는 제안(before가 빈 글)도 */
+export const addsOnly = (s: Pick<Suggestion, 'before' | 'after'>): boolean =>
+  !s.before || ((s.after.startsWith(s.before) && /^[ \t]*\r?\n[ \t]*\r?\n/.test(s.after.slice(s.before.length)))
+    || (s.after.endsWith(s.before) && /\n[ \t]*\r?\n$/.test(s.after.slice(0, -s.before.length))))
+
+/**
+ * 새 제안(next)이 앞의 제안(was)을 갈음하는가. 같은 문단에 다시 온 제안은 갈음한다. 다만 어느 한쪽이 새 문단만 넣는 제안이면 서로 다른 글이므로,
+ * 같은 대화가 보냈거나 글까지 같을 때만 갈음한다 (12/27 사용자 결정: 다른 대화의 새 문단은 둘 다 남긴다). 대화를 모르면(앱 밖 에이전트) 남기는 쪽
+ */
+export const replaces = (next: Pick<Suggestion, 'before' | 'after'> & { chat?: string | undefined }, was: Pick<Suggestion, 'before' | 'after' | 'chat'>): boolean =>
+  next.before === was.before && ((!addsOnly(next) && !addsOnly(was)) || (!!next.chat && next.chat === was.chat) || next.after === was.after)
+
 /** 제안을 받는다: 지금 글에서 before를 꼭 한 곳 찾아 after로 바꾼 글. 못 찾으면(그사이 고침) null */
-export function takeInto(text: string, s: Pick<Suggestion, 'before' | 'after'>): string | null {
+export function takeInto(text: string, s: Pick<Suggestion, 'before' | 'after' | 'section'>): string | null {
   if (isInfo(s.before)) return takeInfo(text, s)
-  const at = text.indexOf(s.before)
-  if (at < 0 || text.indexOf(s.before, at + 1) >= 0) return null
+  if (!s.before) return s.after ? fillBlank(text, s.after) : null // 그사이 본문이 생겼으면 null
+  const at = placeOf(text, s.before, s.section)
+  if (at < 0) return null
   if (s.after) return text.slice(0, at) + s.after + text.slice(at + s.before.length)
   // 지우는 제안: 뒤따르는 빈 줄도 함께
   const end = at + s.before.length
@@ -147,24 +197,32 @@ export function takeInto(text: string, s: Pick<Suggestion, 'before' | 'after'>):
 export function listSuggestions(store: AgentEditStore, scope?: string): Suggestion[] {
   const all = store.read(true).suggestions ?? []
   const inScope = (s: Suggestion) => !scope || s.key === scope || (scope === 'library' ? s.target.kind === 'concept' : s.target.kind === 'note' && s.target.rid === scope)
-  return all.filter(inScope).sort((a, b) => a.at.localeCompare(b.at))
+  return inWrittenOrder(all.filter(inScope).sort((a, b) => a.at.localeCompare(b.at)))
 }
 
 /**
  * 제안 하나를 승인하거나 거절한다 (화면의 이름, 12/1 전에는 받기 · 버리기. take = 승인). 승인: 지금 파일에서 before를 찾아 after로 바꿔 쓴다(그사이 그 문단을 고쳐 못 찾으면 409, 제안은 남는다).
- * 거절: 제안만 지운다. 승인했으면 새 hash
+ * 거절: 제안만 지운다. 승인했으면 새 hash.
+ * edited = 사용자가 고친 글로 승인한다 (12/27). seen = 고치기 시작할 때 본 제안의 글: 그사이 에이전트가 다시 제안했으면 쓰지 않는다
  */
-export function decideSuggestion(io: TargetIo, store: AgentEditStore, id: string, take: boolean): { suggestion: Suggestion; hash?: string } {
-  const s = (store.read().suggestions ?? []).find((x) => x.id === id)
+export function decideSuggestion(io: TargetIo, store: AgentEditStore, id: string, take: boolean, edited?: { text: string; seen?: string | undefined }): { suggestion: Suggestion; hash?: string } {
+  let s = (store.read().suggestions ?? []).find((x) => x.id === id)
   if (!s) throw new WorkbenchError(404, t('그 제안이 없습니다. 다시 열어 주세요', 'That suggestion is gone. Open it again'))
   let hash: string | undefined
+  /** 승인한 뒤, 같은 자리에 기다리는 개념노트의 새 글이 붙을 자리를 옮긴다 (agentSuggestParts.ts) */
+  let follow = (all: readonly Suggestion[]): readonly Suggestion[] => all
   if (take) {
-    const st = readTarget(io, s.target)
-    const next = takeInto(st.text, s)
+    const st = readTarget(io, s.target), key = s.key
+    s = relocate([s], key, st.text)[0]!
+    if (edited?.seen !== undefined && edited.seen !== s.after) throw new WorkbenchError(409, t('고치는 사이 에이전트가 이 제안을 다시 썼습니다. 적던 글은 그대로 있으니 새 제안을 보고 정해 주세요', 'The agent rewrote this suggestion while you were editing. Your text is still here; look at the new suggestion and decide'))
+    const put = edited ? { ...s, after: edited.text.trim() } : s, done = s
+    const next = s.add ? putPart(st.text, put) : takeInto(st.text, put)
     if (next === null) throw new WorkbenchError(409, t('그사이 그 문단이 바뀌어 승인하지 못했습니다. 거절하고 다시 고쳐 달라고 해 주세요', 'Not approved: that paragraph changed in the meantime. Reject it and ask again'))
     hash = writeTarget(io, s.target, next, st.hash)
+    if (st.checked) hash = keepChecked(io, s.target, hash)
+    follow = (all) => followTaken(relocate(all, key, st.text), done, put.after, next)
   }
-  store.update((d) => { d.suggestions = (d.suggestions ?? []).filter((x) => x.id !== id) })
+  store.update((d) => { d.suggestions = follow(d.suggestions ?? []).filter((x) => x.id !== id) })
   return { suggestion: s, ...(hash && { hash }) }
 }
 
@@ -194,7 +252,7 @@ export function reviseSuggestion(store: AgentEditStore, id: string, next: { afte
     d.suggestions = (d.suggestions ?? []).map((x) => {
       if (x.id !== id) return x
       const { reason: _old, ...rest } = x
-      const made: Suggestion = { ...rest, after: next.after, ...(next.reason && { reason: next.reason }), ...(next.by && { by: next.by }), at: now }
+      const made: Suggestion = { ...rest, after: next.after, ...(next.reason && { reason: next.reason }), ...(next.by && { by: next.by }), at: now, ...talkOn(x, { ...next, at: now }) }
       out = made
       return made
     })

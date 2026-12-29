@@ -14,12 +14,13 @@ import { NotesPage } from './NotesPage'
 import { StatementTab } from './StatementTab'
 import { DocTab } from './Materials'
 import { FileTab } from './GuideFile'
-import { LibraryNote } from './Library'
+import { PaperNote } from './Library'
 import { OutputsPage } from './OutputsPage'
 import { OutputTab } from './OutputTab'
 import { docAttach, type AutoDoc } from './ChatChips'
 import { OverviewPage } from './OverviewPage'
-import { AgentsPage, ProjectInfoPage, StatusPage } from './ProjectInfoPage'
+import { RulesAndOps } from './RulesAndOps'
+import { ProjectInfoPage, StatusPage } from './ProjectInfoPage'
 import { ChangesPage } from './ChangesPage'
 import { FilesPage } from './FilesPage'
 import { TopicPage } from './Topics'
@@ -27,6 +28,7 @@ import { PluginPage } from './plugins'
 import type { FlashAction } from './flash'
 import type { ProfilePatch } from './ProjectProfileFields'
 import type { useProjectData } from './projectData'
+import { setRightOpen } from './rightSide'
 import type { Route } from './router'
 import type { useScreenLayout } from './useScreenLayout'
 import { hasVisibleManuscriptEditor, manuscriptPdfTab, showBeside, tabKey, type Tab, type TabRenderContext } from './Workspace'
@@ -67,30 +69,30 @@ export function renderAppTab(t: Tab, context: TabRenderContext | undefined, { ri
       row={notes.find((n) => n.file === t.file) ?? null} tocOwner={context?.focused ? tabKey(t) : null} onChanged={() => { changed(); notesChanged() }}
       onShowPdf={() => setLayout((l) => showBeside(l, manuscriptPdfTab(msOfFile(t.file)?.key ?? ''), tabKey(t)))} />
     case 'concept': return <ProjectConceptTab id={t.id} library={library} rid={rid} project={summary.research.title} tocOwner={context?.focused ? tabKey(t) : null} onChanged={libraryChanged} onSaved={flash} />
-    case 'paper': return <LibraryNote key={`${t.k}/${t.id}`} kind={t.k} id={t.id} info={library} rid={rid} project={summary.research.title} onChanged={libraryChanged} onSaved={flash} />
+    case 'paper': return <PaperNote key={`${t.k}/${t.id}`} id={t.id} info={library} rid={rid} rapi={rapi} project={summary.research.title} tocOwner={context?.focused ? tabKey(t) : null} onChanged={libraryChanged} onSaved={flash} />
     case 'mspdf': return <ManuscriptPdfTab key={msKeyOfTab(t)} rid={rid} info={manuscripts.find((m) => m.key === msKeyOfTab(t)) ?? null} rapi={rapi} onSaved={flash} version={version}
       active={context?.active ?? false} pairedEditor={hasVisibleManuscriptEditor(context?.visibleTabs ?? [], msKeyOfTab(t), (file) => msOfFile(file)?.key)} />
-    // 기록의 두 하위 줄 (명세 108). 옛 작업 탭(todo) · 작업 일지(log) 주소는 메모 화면을 연다
-    case 'agent-home': return <ProjectAgentPage key={rid} rid={rid} onFoldRight={() => setLayout((l) => (l.ctx ? { ...l, ctx: false } : l))} />
+    // 옛 작업 탭(todo) · 작업 일지(log) 주소는 기록 화면을 연다
+    case 'agent-home': return <ProjectAgentPage key={rid} rid={rid} onFoldRight={() => setRightOpen(false)} />
     case 'agent-chats': return <ProjectChatsPage key={rid} rid={rid} />
     case 'tasks': return <TaskListPage key={rid} rid={rid} topics={topics} onSaved={flash} />
     case 'todo': case 'records': case 'log': return <WorkPage key="records" rid={rid} summary={summary} firstPartOf={firstPartOfRecord} onOpenPdf={openRecordPdf} />
     case 'map': return <Lazy><MapPage key={rid} rid={rid} summary={summary} notes={notes} /></Lazy>
     // 플러그인의 페이지 (흐름, 설정 › 기능에서 제거하면 안내만)
     case 'problems': case 'verification': return <PluginPage name={t.k} rid={rid} route={route} kind={current?.kind} onSaved={flash} />
-    case 'edits': return <Lazy><AgentEditsPage key={rid} rid={rid} selected={route.page === 'edits' ? route.key : undefined} version={version} onSaved={flash} /></Lazy>
+    case 'edits': return <Lazy><AgentEditsPage key={rid} rid={rid} selected={route.page === 'edits' ? route.key : undefined} onSaved={flash} /></Lazy>
     case 'chat': {
       // 대화 탭에는 다른 패널에서 보는 노트가 붙는다
       const at = layout.panes.findIndex((p) => p.tabs.some((x) => tabKey(x) === tabKey(t)))
       const n = at === -1 ? undefined : noteOfPane(1 - at)
-      return <ChatTab key={t.chat} id={t.chat} auto={n && docAttach(n)} onSaved={flash} />
+      return <ChatTab key={t.chat} id={t.chat} auto={n && docAttach(n)} shown={context?.active} onSaved={flash} />
     }
     case 'task': return <Lazy><TaskReport key={`${rid}/${t.task}`} rid={rid} id={t.task} version={version} topics={topics} onSaved={flash} tocOwner={context?.focused ? tabKey(t) : null} /></Lazy>
     case 'topic': return <TopicPage key={t.tid} rid={rid} rapi={rapi} tid={t.tid} notes={notes} manuscripts={manuscripts} project={current?.title ?? summary.research.title} pc={projectColor(rid)}
       version={version} onChanged={() => { changed(); notesChanged() }} onSaved={flash} />
     case 'notes': case 'concepts': case 'papers': return <NotesPage key={t.k} show={t.k} rid={rid} rapi={rapi} summary={summary} notes={notes} manuscripts={manuscripts} library={library} onChanged={changed} onLibraryChanged={libraryChanged} onSaved={flash} />
     case 'statement': return <StatementTab key={`${rid}/${t.sid}`} rid={rid} sid={t.sid} rapi={rapi} summary={summary} notes={notes} bus={bus} onChanged={changed} />
-    case 'agents': return <AgentsPage key="agents" rid={rid} rapi={rapi} version={version} />
+    case 'agents': return <RulesAndOps key="agents" rid={rid} rapi={rapi} version={version} />
     case 'status': return <StatusPage key="status" rid={rid} rapi={rapi} />
     case 'changes': return <ChangesPage key="changes" rid={rid} />
     // 저장소와 파일은 한 쪽이다(10/28 시안 1-2절). 예전 주소 #/…/files도 같은 쪽

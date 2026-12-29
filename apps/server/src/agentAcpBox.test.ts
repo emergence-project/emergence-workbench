@@ -5,6 +5,7 @@ import path from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { acpAgentRunner } from './agentAcp.js'
 import { ACP_AGENTS } from './agentKinds.js'
+import { AppHistory, setAppHistory } from './appHistory.js'
 import type { RunEvent, RunInput } from './agentRun.js'
 import { codexBoxFor, type CodexBox } from './codexBox.js'
 
@@ -25,7 +26,7 @@ readline.createInterface({ input: process.stdin }).on('line', async (l) => {
   if (m.method === 'session/new') return out({ id: m.id, result: { sessionId: 's' } })
   if (m.method !== 'session/prompt') { if (m.id !== undefined) out({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: true } } }); return }
   const say = (update) => out({ method: 'session/update', params: { sessionId: 's', update } })
-  say({ sessionUpdate: 'tool_call', toolCallId: 'app', kind: 'execute', title: 'mcp.workbench.read_note', rawInput: { server: 'workbench', tool: 'read_note' } })
+  say({ sessionUpdate: 'tool_call', toolCallId: 'app', kind: 'execute', title: 'mcp.workbench.note_read', rawInput: { server: 'workbench', tool: 'note_read' } })
   if (m.params.prompt[0].text.includes('짧게')) { say({ sessionUpdate: 'tool_call', toolCallId: 'p', kind: 'edit', locations: [{ path: '/r/a.md' }, { path: '/r/b.md' }] }); say({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: JSON.stringify({ got: [], path: process.env.CODEX_PATH, prompt: m.params.prompt[0].text }) } }); return out({ id: m.id, result: { stopReason: 'end_turn' } }) }
   const got = [await ask({ toolCallId: 'app', kind: 'execute' }), await ask({ toolCallId: 'c', kind: 'execute', rawInput: { command: 'ls' } }), await ask({ toolCallId: 'e', kind: 'edit', locations: [{ path: '/r/a.md' }] }), await ask({ toolCallId: 'm', kind: 'execute' }), await ask({ toolCallId: 'o', kind: 'other', rawInput: { server: 'other', tool: 'x' } })]
   say({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: JSON.stringify({ got, path: process.env.CODEX_PATH, prompt: m.params.prompt[0].text }) } })
@@ -59,16 +60,35 @@ it('격리된 대화: 이음쇠로 열고, 격리되었다고 먼저 알리고, 
   expect(r).toMatchObject({ asked: [], order: ['sandbox true true', 'session'], got: ['yes', 'decline', 'decline', 'decline', 'decline'], path: '/shim' })
   expect(r.prompt.startsWith('안내\n격리 안내')).toBe(true)
   expect(vi.mocked(codexBoxFor).mock.calls[0]![2]).toBe(path.join(dir, 'codex'))
+  expect(vi.mocked(codexBoxFor).mock.calls[0]).toHaveLength(4) // 시험 스크립트의 인자(say · trying)는 넘기지 않는다: 시험하지 않은 버전이 버전 문을 지나지 못하게
 })
 it('묶음이 걸리지 않으면 격리가 없다고 알리고 전의 길로 한 번 다시 열어, 격리 없는 대화와 똑같이 묻는다. 이은 대화는 같은 세션을 잇는다', async () => {
   const wall: CodexBox['wall'] = { closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [], write: [] }
   vi.mocked(codexBoxFor).mockResolvedValue({ box: { env: { CODEX_PATH: '/bad' }, wall, brief: '격리 안내' } })
   const r = await open()
-  expect(r).toMatchObject({ asked: ['Bash', 'Edit', 'Bash', 'tool'], order: ['sandbox true true', 'sandbox false false', 'session'], path: path.join(dir, 'codex') })
+  expect(r).toMatchObject({ asked: ['Bash', 'Edit', 'Unnamed command', 'MCP other · x'], order: ['sandbox true true', 'sandbox false false', 'session'], path: path.join(dir, 'codex') })
   expect(r.prompt).not.toContain('격리 안내')
   const again = await open({ sessionId: 'old', lastBox: '격리 안내', prompt: '짧게' })
   expect(again.events.find((e) => e.type === 'session')).toEqual({ type: 'session', id: 'old', unboxed: 'mcp' })
   expect(again.prompt).toMatch(/no longer isolated[\s\S]*---\n\n짧게$/)
+})
+it('격리 없이 다시 열어도 여는 중에 온 경고는 한 번만 나온다 (12/28)', async () => {
+  const wall: CodexBox['wall'] = { closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [], write: [] }
+  vi.mocked(codexBoxFor).mockResolvedValue({ box: { env: { CODEX_PATH: '/bad' }, wall, brief: '격리 안내' } })
+  fs.writeFileSync(path.join(dir, 'fake.mjs'), FAKE.replace("  if (m.method === 'session/load')", "  if (m.method === 'session/load') out({ method: 'session/update', params: { sessionId: 's', update: { sessionUpdate: 'notice', severity: 'warning', title: 'early warning' } } })\n  if (m.method === 'session/load')"))
+  const r = await open({ sessionId: 'old', prompt: '짧게' })
+  expect(r.order).toEqual(['sandbox true true', 'sandbox false false', 'session'])
+  expect(r.events.filter((e) => e.type === 'notice')).toEqual([{ type: 'notice', text: 'early warning', warn: true }])
+})
+it('아는 까닭이 없이 열지 못하면 오류의 글을 앱 이력에 남긴다. 까닭이 화면에 나오는 것은 적지 않는다', async () => {
+  const wall: CodexBox['wall'] = { closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [], write: [] }
+  const h = new AppHistory(dir); setAppHistory(h)
+  vi.mocked(codexBoxFor).mockResolvedValue({ box: { env: { CODEX_PATH: '/bad' }, wall, brief: '격리 안내' } })
+  await open()
+  expect(h.errors()).toEqual([])
+  fs.writeFileSync(path.join(dir, 'fake.mjs'), FAKE.replace('NOT-APPLIED', 'bad profile'))
+  expect((await open()).events.find((e) => e.type === 'session')).toMatchObject({ unboxed: 'check' })
+  expect(h.errors()).toMatchObject([{ count: 1, hits: [{ chat: 'c', text: expect.stringMatching(/^Codex isolation, open: .*Internal error.*bad profile/) }] }])
 })
 it('이은 대화: 격리 안내가 앞과 다르면 다음 지시 앞에 알리고, 같으면 알리지 않는다. 고친 파일은 모두 알린다', async () => {
   const wall: CodexBox['wall'] = { closed: [], opened: [], allowWrite: [], denyWrite: [], dirs: [], rules: [], open: [], write: [] }
@@ -84,6 +104,6 @@ it('확인하지 못한 대화: 전의 길로 열고, 격리되었다고 알리�
   vi.mocked(codexBoxFor).mockResolvedValue({ why: 'version' })
   const r = await open()
   expect(r.events.find((e) => e.type === 'session')).toEqual({ type: 'session', id: 's', unboxed: 'version' })
-  expect(r).toMatchObject({ asked: ['Bash', 'Edit', 'Bash', 'tool'], order: ['session'], got: ['yes', 'yes', 'yes', 'yes', 'yes'], path: path.join(dir, 'codex') })
+  expect(r).toMatchObject({ asked: ['Bash', 'Edit', 'Unnamed command', 'MCP other · x'], order: ['session'], got: ['yes', 'yes', 'yes', 'yes', 'yes'], path: path.join(dir, 'codex') })
   expect(r.prompt).not.toContain('격리 안내')
 })

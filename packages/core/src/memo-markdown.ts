@@ -7,7 +7,7 @@
  *   ```언어 … ```       코드 블록 (에이전트 대화의 답에 오는 셸 명령 등, 11/19. 닫지 않았으면 끝까지: 답이 오는 중)
  *   | 머리 | 머리 |       표 (GFM: 머리 줄 다음에 |---|:--:| 줄. 에이전트 대화의 답, 11/18 피드백)
  *   # 제목 · ## 제목 …   제목 (# 여섯 개까지. 에이전트 대화의 답, 11/19 피드백)
- *   ``코드 ` 든 코드``  백틱이 든 코드는 백틱 둘로 감싼다
+ *   ``코드 ` 든 코드``  백틱이 든 코드는 더 긴 백틱(둘 이상)으로 감싼다 (codeSpan)
  *   > 인용              인용 (이어진 > 줄을 한 덩어리로, 안은 다시 이 규칙으로 읽는다. 에이전트 대화의 답, 12/2 피드백)
  *   [이름](주소)        링크: 주소가 #/…(앱 안 화면) · http(s)://… · 상대 경로(저장소 파일)일 때만 (12/2 피드백)
  * 그 밖의 줄은 문단이며, 문단 안 줄바꿈은 그대로 둔다.
@@ -15,6 +15,7 @@
 
 export type Inline =
   | { kind: 'text'; text: string }
+  /** text는 원문 그대로다: 안의 링크 · 코드 · 수식은 그리는 쪽이 parseInline으로 다시 읽는다 (링크 이름과 같다, 12/27 피드백 01:02) */
   | { kind: 'bold'; text: string }
   | { kind: 'code'; text: string }
   | { kind: 'math'; tex: string; display?: boolean }
@@ -51,17 +52,25 @@ const LINK_HREF = /^(#\/\S*|https?:\/\/\S+|[^:\s]+)$/
 export const LINK_ADDR = String.raw`(?:[^()\s]|\([^()\s]*\))+`
 /** A whole [name](address) link, as regex source. No capture groups */
 export const MD_LINK = String.raw`\[[^\]\n]+\]\(${LINK_ADDR}\)`
+/** Code or math inside bold: a * in it does not end the bold (`*.ts`, $T^*$). Math stops at **, so the $ of **$5** and **$6** do not pair up */
+const BOLD_SPAN = /`[^`\n]+`|\$(?:(?!\*\*)[^$\n])+\$|\\\((?:(?!\\\)|\*\*)[^\n])+\\\)/.source
+// The two choices never match at the same place (the lookahead), so an unclosed ** cannot make the regex blow up
+const BOLD = String.raw`\*\*(?:${BOLD_SPAN}|(?!${BOLD_SPAN})[^*\n])+\*\*`
 const INLINE = new RegExp(
-  /(\$\$[^$\n]+\$\$)|(\\\[.+?\\\])|(\\\(.+?\\\))|(\$[^$\n]+\$)|(``[^\n]+?``|`[^`\n]+`)|(\*\*[^*\n]+\*\*)/.source + `|(${MD_LINK})`,
+  /(\$\$[^$\n]+\$\$)|(\\\[.+?\\\])|(\\\(.+?\\\))|(\$[^$\n]+\$)|(``[^\n]+?``|`[^`\n]+`)/.source + `|(${BOLD})|(${MD_LINK})`,
   'g',
 )
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = []
   let last = 0
-  for (const m of text.matchAll(INLINE)) {
-    if (m.index! > last) out.push({ kind: 'text', text: text.slice(last, m.index) })
+  const re = new RegExp(INLINE)
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (m.index > last) out.push({ kind: 'text', text: text.slice(last, m.index) })
     const tok = m[0]
+    // 백틱 셋 이상으로 연 코드는 같은 수의 백틱에서 닫는다 (안에 `` 가 들 수 있다, codeSpan). 닫지 않았으면 아래의 둘 규칙 그대로
+    const long = m[5] ? /^(`{3,})(?!`)([^\n]+?)(?<!`)\1(?!`)/.exec(text.slice(m.index)) : null
+    if (long) { out.push({ kind: 'code', text: long[2]!.trim() }); last = re.lastIndex = m.index + long[0].length; continue }
     if (m[1] || m[2]) out.push({ kind: 'math', tex: tok.slice(2, -2), display: true })
     else if (m[3]) out.push({ kind: 'math', tex: tok.slice(2, -2) })
     else if (m[4]) out.push({ kind: 'math', tex: tok.slice(1, -1) })
@@ -74,10 +83,23 @@ export function parseInline(text: string): Inline[] {
       // 링크로 받지 않는 주소(컴퓨터의 절대 경로 · 줄 번호가 붙은 경로 · javascript: …)는 주소를 떼고 글만 보인다 (12/14 피드백 14:50)
       else out.push({ kind: 'text', text: tok.slice(1, cut) })
     }
-    last = m.index! + tok.length
+    last = m.index + tok.length
   }
   if (last < text.length) out.push({ kind: 'text', text: text.slice(last) })
   return out
+}
+
+/**
+ * 글(명령 등)을 원문 그대로 보이는 한 줄 코드로 감싼다: 안의 $ · 대화 번호 · 주소가 수식이나 링크로 읽히지 않는다 (12/27 피드백 01:44).
+ * 안의 가장 긴 백틱 줄보다 하나 긴 백틱으로 감싸고, 줄바꿈은 빈칸으로 잇는다
+ */
+export function codeSpan(text: string): string {
+  const line = text.replace(/\s*\n\s*/g, ' ').trim()
+  if (!line) return ''
+  const runs = line.match(/`+/g)
+  if (!runs) return `\`${line}\``
+  const fence = '`'.repeat(Math.max(...runs.map((r) => r.length)) + 1)
+  return `${fence} ${line} ${fence}`
 }
 
 /** 표 한 줄을 칸으로 나눈다. 앞뒤 |는 떼고, \| · `코드` · $수식$ 안의 |는 칸을 나누지 않는다 ($5 | $6 같은 돈은 수식이 아니다) */

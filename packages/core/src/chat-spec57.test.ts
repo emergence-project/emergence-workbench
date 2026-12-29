@@ -195,3 +195,64 @@ describe('명세 57 다섯째 검토가 찾은 꼴', () => {
     expect(k('ls | xargs git status')).toBe('run')
   })
 })
+
+describe('읽는 프로그램이 파일을 쓰거나 코드를 받는 남은 꼴 (12/29)', () => {
+  it('tree · yq · uniq · xxd 의 값을 모르는 변수는 sort 처럼 읽지 못한 줄이다', () => {
+    for (const c of ['tree $x', 'yq $x', 'uniq $x', 'xxd $x', 'tree -L 2 $x', 'yq .a "$f"', 'ls | uniq $x', 'nice tree $x', 'tree $(cat o)', 'sort $x a.md']) expect(unread(c), c).toEqual({ why: 'var' })
+    for (const c of ['x=src; tree $x', 'for f in a.md b.md; do uniq $f; done', 'tree src/$x', 'tree -L 2 src', 'yq .a n.yml', 'ls | sort | uniq -c', 'xxd a.bin', 'tree $HOME']) expect(unread(c), c).toBeUndefined()
+  })
+  it('less · more 의 -o · -O · --log-file 과 file -C · --compile 은 편집이다', () => {
+    for (const c of ['less -o log f', 'less -olog f', 'ls | less -NO log', 'less --log-file=log f', 'less --LOG-FILE=log f', 'less --log=x f', 'more -o log f', 'file -C -m x', 'file -bC -m x', 'file -0C -m x','file --compile -m x', 'file --comp -m x', 'ls | xargs file -C -m x']) expect(k(c), c).toBe('edit')
+    for (const c of ['less f', 'less -N f', 'less --no-init f', 'less --long-prompt f', 'ls | less', 'more f', 'file a', 'file a.png', 'less a.md', 'for f in *.md; do file "$f"; done', 'file -b --mime-type a', 'ls | xargs file']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
+  })
+  it('xargs 가 붙이는 낱말이 awk 의 코드가 되면 읽기로 두지 않는다', () => {
+    for (const c of ['echo x | xargs awk', 'echo x | xargs nice awk', 'echo x | xargs awk -F ,', 'echo x | xargs awk -v a=1', 'echo x | xargs awk --', "echo x | xargs -I{} awk 'NR=={}' f", 'echo x | xargs -I{} awk {} f', 'echo x | xargs -I{} awk -f {} f', 'echo x | xargs -J % awk % f', "echo x | xargs -J % awk -F % '{print}' f", "echo x | xargs -J % awk -v % '{print}' f"]) {
+      expect(k(c), c).toBe('run')
+      expect(unread(c), c).toBeDefined()
+    }
+    for (const c of ['echo x | xargs awk -F', 'echo x | xargs awk -v']) { expect(k(c), c).toBe('run'); expect(unread(c), c).toEqual({ why: 'var' }) }
+    // gawk 를 「늘」 허락한 뒤에도 코드 자리는 묻는다
+    const gawk = (c: string) => unreadWhy(c, { known: (p) => p === 'gawk' })
+    for (const c of ['echo x | xargs gawk', 'echo x | xargs gawk -F ,', 'echo x | xargs -I{} gawk {} f']) expect(gawk(c), c).toEqual({ why: 'var' })
+    for (const c of ["ls | xargs gawk '{print}'", "gawk '{print}' f"]) expect(gawk(c), c).toBeUndefined()
+    // $1 이 든 프로그램은 unreadWhy 가 전부터 xargs 안에서 변수로 읽어 묻는다: 여기서는 판정만 본다
+    expect(k("ls | xargs awk '{print $1}'")).toBe('read')
+    for (const c of ["ls | xargs awk '{print}'", "ls | xargs awk -F, '{print}'", "ls | xargs awk -F , -v a=1 '{print a}'", "ls | xargs -I{} awk '{print}' {}", "ls | xargs -I{} awk -v n={} '{print n}' f", "ls | awk '{print $1}'"]) {
+      expect(k(c), c).toBe('read')
+      expect(unread(c), c).toBeUndefined()
+    }
+  })
+})
+
+describe('xargs 가 붙이는 낱말로 파일을 쓰는 읽는 프로그램', () => {
+  it('옵션 하나로 쓰는 것(sort -o · tree -o · yq -i)과 둘째 이름에 쓰는 것(uniq · xxd · pdftotext)은 읽기로 두지 않고, 읽지 못한 줄이다', () => {
+    for (const c of ['echo -o n.md a.md | xargs sort', 'echo -o n.md a.md | xargs nice sort', 'echo -on.md | xargs -I{} sort {} a.md', 'echo on.md | xargs -I{} sort -{} a.md',
+      'echo -o n.md | xargs tree', 'echo -i .a=1 n.yml | xargs yq', 'echo a.md n.md | xargs uniq', 'echo a n.md | xargs xxd', 'echo a.pdf n.md | xargs pdftotext', 'echo a.md n.md | xargs -J % uniq %']) {
+      expect(k(c), c).toBe('run')
+      expect(unread(c), c).toEqual({ why: 'var' })
+    }
+  })
+  it('-I 를 푸는 뒤의 -n 2 · -L · -l(GNU)과 똑같은 낱말이 없는 -J(BSD)는 끝에 붙는다고 본다', () => {
+    for (const c of ['echo -o n.md | xargs -I{} -n2 sort a.md', 'echo -o n.md | xargs -I{} -n 2 sort a.md', 'echo -o n.md | xargs -I{} -L1 tree', 'echo -i .a=1 n.yml | xargs -i -n3 yq', 'echo n.md | xargs -I{} --max-args=2 uniq a.md',
+      'echo n.md | xargs -I{} --max-args 2 uniq a.md', 'echo n.md | xargs -I {} -0n 2 uniq a.md', 'echo -o n.md | xargs -J % sort a%', 'echo --hard | xargs -I{} -n2 git reset',
+      'echo -o n.md | xargs -I{} --max-a=2 sort a.md', 'echo -o n.md | xargs -I{} --max-l=1 sort a.md']) expect(unread(c), c).toBeDefined()
+    for (const c of ['ls | xargs -I{} -n1 sort dir/{}', 'ls | xargs -I{} -n 1 pdftotext {} -', 'ls | xargs -L1 -I{} pdftotext {} -', 'ls | xargs -n 2 -I{} uniq {}']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
+  })
+  it('자리 글자가 프로그램 이름의 일부여도 읽기로 두지 않는다 (-J 는 똑같은 낱말만, -I 는 낱말 속도 바꾼다)', () => {
+    for (const c of ['echo -o n.md | xargs -J or sort a.md', 'echo -o n.md | xargs -J or sort or a.md', 'echo a.md n.md | xargs -J ni uniq', 'echo -D main | xargs -J it git branch', 'echo -D main | xargs -Jit git branch it', 'echo -delete | xargs -J in find .',
+      'echo -on.md | xargs -I t sort t a.md', 'echo -Dmain | xargs -I t git branch t', 'echo -on.md | xargs -I i nice sort i a.md', 'echo -o n.md | xargs -I or -n2 sort a.md']) {
+      expect(k(c), c).not.toBe('read')
+      expect(unread(c), c).toBeDefined()
+    }
+    for (const c of ['ls | xargs -J % cat %', 'ls | xargs -J % grep a%', 'ls | xargs -I % cat %']) { expect(k(c), c).toBe('read'); expect(unread(c), c).toBeUndefined() }
+  })
+  it('바로 적은 쓰기는 전처럼 편집이다', () => {
+    for (const c of ['sort -o n.md a.md', 'ls | xargs sort -o n.md', 'echo hi > f && ls | xargs sort']) expect(k(c), c).toBe('edit')
+  })
+  it('옵션이 되지 못하는 자리 · 한 낱말만 넣는 자리 · 쓰지 않는 프로그램은 전처럼 읽기다', () => {
+    for (const c of ['ls | xargs -I{} sort dir/{}', 'ls | xargs -I{} pdftotext {} -', 'ls | xargs -I{} uniq {}', 'ls | xargs -I{} xxd {}', 'ls | xargs wc -l', 'ls | xargs grep foo', 'ls | sort | uniq -c']) {
+      expect(k(c), c).toBe('read')
+      expect(unread(c), c).toBeUndefined()
+    }
+  })
+})

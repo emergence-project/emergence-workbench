@@ -11,12 +11,13 @@ import type { LibraryInfo } from './api'
 import { AboutPage, AgentEditsPage, DocsPage, DocsSide, Lazy } from './lazyPages'
 import { KnowledgeList } from './KnowledgeList'
 import { ConceptSide } from './ConceptNotes'
-import { StudyPage } from './Study'
-import { FeedbackPage, FeedbackRailCount } from './FeedbackPage'
+import { StudyPage, StudySide } from './Study'
+import { FeedbackRailCount, FeedbackTurnCount } from './FeedbackPage'
 import { t } from './i18n'
 import { Icon } from './icons'
 import { KnowledgeMapPage, LibraryPage } from './Library'
 import { FiguresHome, PapersHome } from './LibraryHome'
+import { MemoPage } from './MemoPage'
 import { isListRoute, type Route } from './router'
 import { PapersPage, PapersSide } from './PapersPage'
 import { PaperRead } from './PaperRead'
@@ -25,10 +26,13 @@ import { REPO_PAGE } from './agentChatGroups'
 import { FiguresPage, FiguresSide, figureListFilter } from './FiguresPage'
 import { NetworkPage, NetworkRailCount, NetworkSide } from './NetworkPage'
 import { FiguresRailCount, LibraryRailCount } from './LibraryRailCounts'
-import { SettingsPage, SettingsSide } from './SettingsPage'
+import { SettingsSide } from './SettingsPage'
 import { TutorialPage } from './Tutorial'
 import { AgentScreen } from './phone/PhoneChats'
 import { PhoneProjects } from './phone/PhoneProjects'
+import { FeedbackScreen } from './FeedbackPhone'
+import { PhoneManage, SettingsScreen } from './phone/PhoneManage'
+import { PhoneShelves } from './phone/PhoneShelves'
 import { PhoneTurns } from './phone/PhoneTurns'
 
 export { PhoneTabs } from './phone/PhoneTabs'
@@ -51,6 +55,9 @@ export interface GlobalPageProps {
   onSide(): void
 }
 
+/** 앱 문서 · 앱 소개 · 피드백이 함께 쓰는 왼쪽 목록 */
+const docsSide = (route: Route) => <Lazy><DocsSide route={route} feedbackCount={<FeedbackTurnCount />} /></Lazy>
+
 /**
  * 프로젝트에 속하지 않는 화면 (홈 말고). 왼쪽 띠 버튼, 제목줄 위치 표시, 본문이 모두 이 목록에서 나온다.
  * 새 화면은 여기에 한 항목만 더한다 (Route·router.ts에 주소를 더하고, 스타일은 styles/에 자기 파일).
@@ -64,8 +71,8 @@ export const GLOBAL_PAGES: {
   aria: string
   tip: string
   icon: ReactNode
-  /** 왼쪽 띠의 어디인지: 'home' 홈 바로 아래, 'top' 프로젝트 버튼 아래, 'bottom' 맨 아래. 'none'은 띠에 버튼 없이 under 화면 안의 페이지 */
-  rail: 'home' | 'top' | 'bottom' | 'none'
+  /** 왼쪽 띠의 어디인지: 'home' 홈 바로 아래, 'top' 프로젝트 버튼 아래(라이브러리), 'more' 그 아래 구분선 밑(네트워킹 · 공부, 12/29), 'bottom' 맨 아래. 'none'은 띠에 버튼 없이 under 화면 안의 페이지 */
+  rail: 'home' | 'top' | 'more' | 'bottom' | 'none'
   /** 이 화면에 있을 때 띠에서 켜 둘 화면 (예: 지도는 지식 안) */
   under?: Route['page']
   render(p: GlobalPageProps): ReactNode
@@ -84,7 +91,7 @@ export const GLOBAL_PAGES: {
     // 첫 화면의 라이브러리 정보, 목록의 분류 정보, 개념노트의 정보 | 기록 (10/10 노트 화면 틀)
     right: (r) => r.page === 'library',
     render: (p) => p.route.page === 'library' && isListRoute(p.route)
-      ? <KnowledgeList info={p.library} filters={{ subjectPrefix: p.route.subjectPrefix, issue: p.route.issue, check: p.route.check, showEmpty: p.route.showEmpty }} rightOpen={p.rightOpen} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />
+      ? <KnowledgeList info={p.library} filters={{ subjectPrefix: p.route.subjectPrefix, issue: p.route.issue, check: p.route.check, showEmpty: p.route.showEmpty, scope: p.route.scope }} rightOpen={p.rightOpen} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />
       : <LibraryPage info={p.library} topic={p.route.page === 'library' ? p.route.topic : undefined} rightOpen={p.rightOpen} layout={p.ui.layouts?.knowledge} onLayout={(next) => p.onLayout('knowledge', next)} onChanged={p.onLibraryChanged} onSaved={p.onSaved} />,
     badge: () => <LibraryRailCount />,
   },
@@ -94,12 +101,6 @@ export const GLOBAL_PAGES: {
     side: (p) => <ConceptSide info={p.library} route={p.route} />,
     right: (r) => r.page === 'kmap',
     render: (p) => <KnowledgeMapPage info={p.library} topic={p.route.page === 'kmap' ? p.route.topic : undefined} rightOpen={p.rightOpen} onSaved={p.onSaved} />,
-  },
-  // 공부: 책 · 강의 (11/10 사용자 결정 "공부는 지식 라이브러리에", 안 A). 지식 사이드바의 「공부」 묶음에서 연다
-  {
-    page: 'study', label: '공부', name: t('공부', 'Study'), aria: t('공부', 'Study'), tip: t('공부 — 책 · 강의의 장과 개념노트', 'Study: chapters of books and lectures, and their concept notes'), icon: Icon.layers, rail: 'none', under: 'library',
-    side: (p) => <ConceptSide info={p.library} route={p.route} />,
-    render: (p) => <StudyPage book={p.route.page === 'study' ? p.route.book : undefined} onSaved={p.onSaved} />,
   },
   // 논문 라이브러리 (10/5). 10/6 L2: 첫 화면(PapersHome)과 목록(PapersPage)
   { page: 'shelf', label: '논문', name: t('논문', 'Papers'), aria: t('논문', 'Papers'), tip: t('논문 — 라이브러리의 논문과 책, PDF', 'Papers: papers, books and PDFs in the library'), icon: Icon.papers, rail: 'top',
@@ -122,10 +123,14 @@ export const GLOBAL_PAGES: {
       : <FiguresPage filter={p.route.page === 'figures' ? p.route.filter : undefined} open={p.route.page === 'figures' ? p.route.open : undefined} rightOpen={p.rightOpen} onSaved={p.onSaved} />),
     badge: () => <FiguresRailCount /> },
   // 저자와 소속을 설정에서 옮겨 왔다 (10/4 피드백). 사이드바에 사람, 사람마다 노트 참고 문헌의 논문
-  { page: 'network', label: '네트워킹', name: t('네트워킹', 'Networking'), aria: t('네트워킹', 'Networking'), tip: t('네트워킹 — 저자와 소속, 공동 연구자들', 'Networking: authors, affiliations and collaborators'), icon: Icon.network, rail: 'top',
+  { page: 'network', label: '네트워킹', name: t('네트워킹', 'Networking'), aria: t('네트워킹', 'Networking'), tip: t('네트워킹 — 저자와 소속, 공동 연구자들', 'Networking: authors, affiliations and collaborators'), icon: Icon.network, rail: 'more',
     side: (p) => <NetworkSide person={p.route.page === 'network' ? p.route.person : undefined} onSaved={p.onSaved} />,
     render: (p) => <NetworkPage person={p.route.page === 'network' ? p.route.person : undefined} onSaved={p.onSaved} />,
     badge: () => <NetworkRailCount /> },
+  // 공부: 책 · 강의. 12/29 사용자 결정: 확장이 아니라 기본 기능이고, 레일의 라이브러리 아래에 네트워킹과 한 묶음 (그 전에는 지식 사이드바의 줄, 11/10)
+  { page: 'study', label: '공부', name: t('공부', 'Study'), aria: t('공부', 'Study'), tip: t('공부 — 책 · 강의의 장과 개념노트', 'Study: chapters of books and lectures, and their concept notes'), icon: Icon.study, rail: 'more',
+    side: (p) => <StudySide book={p.route.page === 'study' ? p.route.book : undefined} />,
+    render: (p) => <StudyPage book={p.route.page === 'study' ? p.route.book : undefined} onSaved={p.onSaved} /> },
   // 에이전트 대화 (10/21 사용자 결정 "프로젝트 관리 먼저"): 모든 프로젝트의 대화. 프로젝트 안에서는 오른쪽 사이드바의 에이전트 탭이 지금 프로젝트의 대화 (10/22 안 A).
   // 띠에서는 홈 바로 아래 (10/21 피드백 "중요한 거니까 위로" · 사용자 "홈 아래는 어때?")
   { page: 'agent', label: '에이전트', name: t('에이전트', 'Agents'), aria: t('에이전트 대화', 'Agent conversations'), tip: t('에이전트 — 프로젝트마다 맡긴 대화', 'Agents: conversations you handed work to, per project'), icon: Icon.sparkList, rail: 'home',
@@ -142,14 +147,25 @@ export const GLOBAL_PAGES: {
   // 폰의 첫 화면 내 차례 (10/31 사용자 결정 "안 A · 내 차례 먼저"): 띠 버튼 없이 폰 아래 탭(phone/PhoneTabs.tsx)에서 연다
   { page: 'turns', label: '내 차례', name: t('내 차례', 'Your turn'), aria: t('내 차례', 'Your turn'), tip: t('내 차례 — 모든 프로젝트에서 나를 기다리는 것', 'Your turn: what is waiting for you in every project'), icon: Icon.flag, rail: 'none',
     render: (p) => <PhoneTurns onSaved={p.onSaved} /> },
+  // 폰의 관리와 라이브러리 첫 화면 (12/26 사용자 승인): 띠 버튼 없이 홈의 ⚙와 아래 탭에서 연다
+  { page: 'manage', label: '관리', name: t('관리', 'Manage'), aria: t('관리', 'Manage'), tip: t('관리 — 설정과 앱 수정', 'Manage: settings and app fixes'), icon: Icon.settings, rail: 'none',
+    render: () => <PhoneManage /> },
+  { page: 'shelves', label: '라이브러리', name: t('라이브러리', 'Library'), aria: t('라이브러리', 'Library'), tip: t('라이브러리 — 지식 · 논문 · 작업물', 'Library: knowledge, papers and outputs'), icon: Icon.library, rail: 'none',
+    render: () => <PhoneShelves /> },
+  // 달력 · 메모 페이지 (12/26 「메모 페이지로 하자」, 12/28 달력 탭): 띠 버튼 없이 홈의 한 일 달력과 달력 메모의 제목에서 연다
+  { page: 'memos', label: '메모', name: t('달력 · 메모', 'Calendar and memos'), aria: t('달력 · 메모', 'Calendar and memos'), tip: t('달력 · 메모 — 한 달의 일정 · 한 일과, 프로젝트에 속하지 않는 메모', 'Calendar and memos: a month of events and activity, and memos that belong to no project'), icon: Icon.memo, rail: 'none',
+    render: (p) => p.route.page === 'memos' ? <MemoPage id={p.route.id} calendar={p.route.calendar} onSaved={p.onSaved} /> : null },
   // 폰의 프로젝트 탭 (10/31 2단계 "프로젝트와 노트 읽기"): 띠 버튼 없이 폰 아래 탭에서 연다
   { page: 'projects', label: '프로젝트', name: t('프로젝트', 'Projects'), aria: t('프로젝트', 'Projects'), tip: t('프로젝트 — 주제 · 기록 · 흐름', 'Projects: topics, records and flows'), icon: Icon.research, rail: 'none',
     render: (p) => p.route.page === 'projects' ? <PhoneProjects rid={p.route.project} view={p.route.view} tid={p.route.tid} onSaved={p.onSaved} /> : null },
-  { page: 'feedback', label: '피드백', name: t('피드백', 'Feedback'), aria: t('피드백 모아 보기', 'All feedback'), tip: t('피드백 모아 보기 — 반영 여부', 'All feedback and whether it was applied'), icon: Icon.feedback, rail: 'bottom', render: (p) => <FeedbackPage focus={p.route.page === 'feedback' ? p.route.key : undefined} proposals={p.route.page === 'feedback' && p.route.proposals ? p.route.report ?? '' : undefined} />,
+  { page: 'feedback', label: '피드백', name: t('피드백', 'Feedback'), aria: t('피드백 모아 보기', 'All feedback'), tip: t('피드백 모아 보기 — 반영 여부', 'All feedback and whether it was applied'), icon: Icon.feedback, rail: 'bottom', render: (p) => <FeedbackScreen focus={p.route.page === 'feedback' ? p.route.key : undefined} proposals={p.route.page === 'feedback' && p.route.proposals ? p.route.report ?? '' : undefined} onSaved={p.onSaved} />,
+    // 앱 문서의 왼쪽 목록과 함께 연다 (12/26 명세 142: 피드백을 앱 문서로 조금씩 옮기는 첫 단계). 레일 단추는 그대로다
+    side: (p) => docsSide(p.route),
     badge: () => <FeedbackRailCount /> },
   // 개념노트의 에이전트 고침 검토 (10/8): 띠 버튼 없이 지식 첫 화면 점검에서 연다. 연구노트의 고침은 프로젝트의 고침 검토 화면(10/14)
-  { page: 'review', label: '고침 검토', name: t('수정 검토', 'Edit review'), aria: t('개념노트 수정 검토', 'Review concept note edits'), tip: t('개념노트 수정 검토', 'Review concept note edits'), icon: Icon.review, rail: 'none',
-    render: (p) => <Lazy><AgentEditsPage selected={p.route.page === 'review' ? p.route.key : undefined} version={p.version} onSaved={p.onSaved} /></Lazy> },
+  { page: 'review', label: '고침 검토', name: t('수정 검토', 'Edit review'), aria: t('개념노트 수정 검토', 'Review concept note edits'), tip: t('개념노트 수정 검토', 'Review concept note edits'), icon: Icon.review, rail: 'none', under: 'library',
+    side: (p) => <ConceptSide info={p.library} route={p.route} />,
+    render: (p) => <Lazy><AgentEditsPage selected={p.route.page === 'review' ? p.route.key : undefined} onSaved={p.onSaved} /></Lazy> },
   // 시작하기 (12/2 공개 배포 준비): 띠 버튼 없이 새 설치의 첫 화면 · 설정 › 앱 기본정보의 「다시 보기」에서 연다
   { page: 'start', label: '시작하기', name: t('시작하기', 'First steps'), aria: t('시작하기', 'First steps'), tip: t('시작하기 — 로그인 · 폴더 · 첫 질문', 'First steps: sign-in, folder and first question'), icon: Icon.play, rail: 'none',
     render: () => <TutorialPage /> },
@@ -157,20 +173,20 @@ export const GLOBAL_PAGES: {
   { page: 'docs', label: '앱 문서', name: t('앱 문서', 'App docs'), aria: t('앱 문서', 'App docs'), tip: t('앱 문서 — 소개 · 할 일 · 명세 · 지침', 'App docs: about, to-dos, specs and guides'), icon: Icon.manuscript, rail: 'bottom',
     render: (p) => (p.route.page === 'docs' ? <Lazy><DocsPage route={p.route} rightOpen={p.rightOpen} onSaved={p.onSaved} /></Lazy> : null),
     right: (r) => r.page === 'docs' && (r.view === 'doc' || ABOUT_INDEX.tabs.some((x) => x.id === r.view && !!x.file)),
-    side: (p) => <Lazy><DocsSide route={p.route} /></Lazy>,
+    side: (p) => docsSide(p.route),
     badge: () => <DocsRailCount />, railTo: docsRailRoute },
   { page: 'about', label: '소개', name: t('앱 소개', 'About'), aria: t('이 앱 소개', 'About'), tip: t('이 앱 소개', 'About'), icon: Icon.info, rail: 'none', under: 'docs',
     render: (p) => <Lazy>{p.route.page === 'about' && p.route.part ? <AboutPage part={p.route.part} anchor={p.route.anchor} rightOpen={p.rightOpen} onSaved={p.onSaved} /> : <DocsPage route={ABOUT_FIRST} rightOpen={p.rightOpen} onSaved={p.onSaved} />}</Lazy>,
     // 이력 · 수정은 앱의 오른쪽 사이드바 한 칸 (11/24 피드백: 에이전트 사이드바와 둘이 함께 열리던 것을 하나로)
     right: (r) => r.page === 'about' && !!r.part,
-    side: (p) => <Lazy><DocsSide route={p.route} /></Lazy> },
+    side: (p) => docsSide(p.route) },
   // 계정 (11/19 사용자 "설정 톱니 위에 두고, 계정 페이지는 유일한 페이지로"): GitHub · 동기화 · 구글처럼 내 작업 정보를 한 페이지에서.
   // 에이전트 계정(Claude · Codex · 질문 답변용 키)은 설정 › 에이전트 › 계정 (12/1 사용자 결정), 여기에는 그리로 가는 줄 하나. 사이드바는 머리줄과 목차만 (목록 없음)
   { page: 'account', label: '계정', name: t('계정', 'Account'), aria: t('계정', 'Account'), tip: t('계정 — GitHub · 구글 연결', 'Account: GitHub and Google'), icon: <AccountRailIcon />, rail: 'bottom',
     side: () => <AccountSide />,
-    render: (p) => <AccountPage onUi={p.onUi} onSaved={p.onSaved} /> },
+    render: (p) => <AccountPage onSaved={p.onSaved} /> },
   { page: 'settings', label: '설정', name: t('설정', 'Settings'), aria: t('설정', 'Settings'), tip: t('설정', 'Settings'), icon: Icon.settings, rail: 'bottom', side: (p) => <SettingsSide part={p.route.page === 'settings' ? p.route.part : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} sub={p.route.page === 'settings' ? p.route.sub : undefined} />,
-    render: (p) => <SettingsPage ui={p.ui} onChange={p.onUi} part={p.route.page === 'settings' ? p.route.part : undefined} pr={p.route.page === 'settings' ? p.route.pr : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} sub={p.route.page === 'settings' ? p.route.sub : undefined} onSaved={p.onSaved} /> },
+    render: (p) => <SettingsScreen ui={p.ui} onChange={p.onUi} part={p.route.page === 'settings' ? p.route.part : undefined} pr={p.route.page === 'settings' ? p.route.pr : undefined} item={p.route.page === 'settings' ? p.route.item : undefined} sub={p.route.page === 'settings' ? p.route.sub : undefined} onSaved={p.onSaved} /> },
 ]
 
 /** #/about: 앱 소개의 첫 화면은 앱 문서의 탭이다 */

@@ -6,8 +6,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { specLinkOf } from './contract/agentWork.js'
-import { branchAgent, changedAfterApproval, linkSpecPrs, readSpecDoc, specApproval, okKey, type SpecPr } from './spec-doc.mjs'
+import { branchAgent, changedAfterApproval, readSpecDoc, REPORT_PARTS, specApproval, okKey, type SpecPr } from './spec-doc.mjs'
 import { realFrom } from './spec-evidence.mjs'
+import { linkSpecPrs } from './spec-progress.mjs'
 
 const file = '.agents/specs/200-sample.md'
 const doc = (o: { front?: string; conditions?: string; approval?: string; extra?: string } = {}) => `---
@@ -105,6 +106,15 @@ describe('승인', () => {
     for (const a of ['승인 전 (12/24)', '(승인 전)', '아직. 12/24에 묻는다', '미승인 2026-12-24', '사용자가 좋다고 했다', '(설명이다)']) expect(specApproval(doc({ approval: a })).approved, a).toBe(false)
     expect(specApproval('# a\n```\n**승인.** 2026-12-24\n```\n').approved).toBe(false)
   })
+  it('「없음」으로 시작하면 뒤에 날짜가 있어도 승인이 아니다', () => {
+    for (const a of ['없음', '없음. 2026-12-28 초안을 쓴다.', '- 없음 (12/28 초안)', '(없음. 2026-12-28 초안)', '(없음)\n2026-12-28 초안을 쓴다.', '\n\n( 없음. )\n\n2026-12-28 초안을 쓴다.']) expect(specApproval(doc({ approval: a })), a).toEqual({ approved: false, date: null })
+    const report = (approval: string) => `# 200 보기\n\n## 승인할 내용\n\n${REPORT_PARTS.map((n, i) => `## ${i + 1}. ${n}\n\n${n === '승인' ? approval : '글이다.'}\n`).join('\n')}`
+    expect(readSpecDoc(report('없음. 2026-12-28 초안을 쓴다.'), { file })).toMatchObject({ state: '작성 중', approved: false, approvedOn: null })
+    expect(readSpecDoc(report('2026-12-28 「승인」'), { file })).toMatchObject({ approved: true, approvedOn: '2026-12-28' })
+    // 첫 글에 「없음」이 들어 있기만 한 승인은 그대로 승인이다
+    expect(specApproval(doc({ approval: '2026-12-28 「승인」. 고칠 것 없음.' })).approved).toBe(true)
+    expect(specApproval(doc({ approval: '(이력 없음)\n2026-12-28 「승인」' })).approved).toBe(true)
+  })
   it('괄호로만 된 설명 줄은 건너뛰고, 해가 없는 날짜는 고친 날에 가까운 해로 읽는다', () => {
     expect(specApproval(doc({ approval: '(이력이다.)\n- 2026-12-16 「가자」' })).date).toBe('2026-12-16')
     expect(specApproval(doc({ approval: '12/30 「승인」' }), '2027-01-02').date).toBe('2026-12-30')
@@ -125,6 +135,7 @@ describe('칸', () => {
     const count = (c: string) => readSpecDoc(doc({ conditions: c }), { file }).conditions.done
     expect(count('- [x] C1. 하나 (시험)')).toBe(0)
     expect(count('- [x] C1. 하나 (시험)\n  - 근거: 돌려 봤다')).toBe(0)
+    expect(count('- [x] C1. 하나 (시험)\n  - 근거: a/b.test.ts'), '백틱 없이 적은 경로').toBe(0)
     expect(count('- C1. 하나 (시험)\n  - 근거: #8')).toBe(0)
     expect(count('- [x] C1. 하나 (시험)\n  - 근거: `a/b.test.ts`')).toBe(1)
     expect(count('- [x] C1. 하나 (시험 · 사용자 확인)\n  - 근거: #8')).toBe(0)
@@ -158,6 +169,18 @@ describe('칸', () => {
     expect(readSpecDoc(doc({ extra: brief('없음. 다 정했다.') }), { file }).questions).toEqual([])
     expect(readSpecDoc(doc({ extra: '**정할 것.** 설명\n- Q1. 하나?\n  - 배경: 까닭\n  - 선택: 가 — 추천하는 까닭\n  - 선택: 나\n  - 답: 그렇다\n- Q2. 둘?\n- 정한 것\n' }), { file }).questions).toEqual([{ id: 'Q1', text: '하나?', answer: '그렇다', background: '까닭', options: [{ name: '가', text: '추천하는 까닭' }, { name: '나', text: null }] }, { id: 'Q2', text: '둘?', answer: null, background: null, options: [] }])
   })
+  it('선택마다 장점 · 단점 · 영향을, 물음마다 「고르기: 여럿」을 읽는다. 적히지 않은 것은 없다', () => {
+    const ask = '**정할 것.**\n- Q1. 하나?\n  - 배경: 까닭\n  - 고르기: 여럿\n  - 선택: 가 — 설명\n    - 장점: 빠르다\n    - 단점: 작다\n    - 영향: `표`가 바뀐다\n  - 선택: 나\n- Q2. 둘?\n  - 고르기: 하나\n  - 장점: 선택이 없다\n'
+    expect(readSpecDoc(doc({ extra: ask }), { file }).questions).toEqual([
+      { id: 'Q1', text: '하나?', answer: null, background: '까닭', multi: true, options: [{ name: '가', text: '설명', pros: '빠르다', cons: '작다', effect: '표가 바뀐다' }, { name: '나', text: null }] },
+      { id: 'Q2', text: '둘?', answer: null, background: null, options: [] },
+    ])
+  })
+  it('여럿을 고르는 물음의 「추천」 줄은 이름을 가운뎃점으로 나눈다 (명세 177)', () => {
+    const q = readSpecDoc(doc({ extra: '**정할 것.**\n- Q1. 하나?\n  - 고르기: 여럿\n  - 추천: 가 · 다\n  - 선택: 가\n  - 선택: 나\n  - 선택: 다\n' }), { file }).questions[0]!
+    expect(q).toMatchObject({ multi: true, recommended: ['가', '다'] })
+    expect(q.options.map((o) => o.name)).toEqual(['가', '나', '다'])
+  })
   it('「건드릴 영역」은 저장소 기준 전체 경로만 읽는다', () => expect(readSpecDoc(doc(), { file }).paths).toEqual(['apps/server/src/app.ts', 'apps/web/', 'AGENTS.md']))
   it('맡은 에이전트는 열린 PR의 브랜치에서 읽는다', () => {
     expect(readSpecDoc(doc(), { file, prs: [pr()] }).agents).toEqual([{ pr: 7, branch: 'claude/app-1a2b3c4d', where: 'app', chat: '1a2b3c4d', name: null }])
@@ -186,7 +209,7 @@ describe('칸', () => {
 it('설치 없이 node만으로 돈다 (agent-dev-status.mjs가 쓴다)', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-doc-'))
   try {
-    fs.copyFileSync(fileURLToPath(new URL('./spec-doc.mjs', import.meta.url)), path.join(dir, 'spec-doc.mjs'))
+    for (const f of ['spec-doc.mjs', 'spec-lines.mjs', 'spec-words.mjs', 'goal-parts.mjs']) fs.copyFileSync(fileURLToPath(new URL(`./${f}`, import.meta.url)), path.join(dir, f))
     fs.writeFileSync(path.join(dir, 'a.mjs'), `import { specApproval } from './spec-doc.mjs'\nconsole.log(specApproval('**승인.** 2026-12-24').approved)\n`)
     expect(execFileSync(process.execPath, [path.join(dir, 'a.mjs')], { encoding: 'utf8' }).trim()).toBe('true')
   } finally { fs.rmSync(dir, { recursive: true }) }

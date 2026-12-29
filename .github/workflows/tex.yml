@@ -8,6 +8,7 @@ on:
       - apps/server/src/latex.ts
       - apps/server/src/latexFiles.ts
       - apps/server/src/latexPreview.ts
+      - apps/server/src/texBox.ts
       - apps/server/src/conceptNotes.ts
       - apps/server/src/figureEmbeds.ts
       - apps/server/src/figures.ts

@@ -18,7 +18,7 @@ export const CRITICAL = [
   { key: 'outside', ko: '외부로 내보내기', en: 'sending something outside', re: /\b(curl|wget|scp|rsync|ssh)\b|(?:^|[|;&\n('"`]|\b(?:sudo|env|command|exec|nohup|time|xargs|then|do)\s)\s*(?:sftp|ftp|telnet|nc|ncat|netcat|socat)\b(?![./-])|\/dev\/(tcp|udp)\/|\bnpm\s+publish\b|\bgh\s+(issue|release|gist|api|pr\s+(comment|review|close|edit))\b/i },
   // git 내부(.git의 훅 · 설정)는 git이 실행하는 곳이라 크리티컬 (11/30 사용자 결정 「네트워크만 크리티컬」에서 git 내부는 남김. 그 전에는 「외부로 내보내기」로 묶였다)
   { key: 'git', ko: 'git 내부(훅 · 설정) 고치기', en: 'changing git internals (hooks or settings)', re: /\.git\/(hooks|config|info)\b|\bcore\.hooksPath\b/i },
-  { key: 'notes', ko: '연구 노트 · 개념 노트 변경 확정', en: 'changing research or concept notes', re: /edit_note|new_note|edit_concept|new_concept|edit_review/i },
+  { key: 'notes', ko: '연구 노트 · 개념 노트 변경 확정', en: 'changing research or concept notes', re: /note_edit|note_new|concept_edit|concept_new|edit_note|new_note|edit_concept|new_concept|edit_review/i }, // 옛 도구 이름은 저장된 카드에 남아 있다 (12/27)
   // 낱말 token · 토큰만으로는 잡지 않는다: 「이미지 토큰 비용」 웹 검색이 돈 · 계정으로 잡혔다 (11/23)
   { key: 'money', ko: '돈 · 계정', en: 'money or accounts', re: /billing|payment|subscri|password|credential|secret|api[ _-]?key|(access|auth|api|bearer|refresh|oauth)[ _-]?token|\b(GH|GITHUB|NPM)_TOKEN\b|\blogin\b|keychain|결제|구독|계정|비밀번호|(접근|인증) ?토큰/i },
 ] as const
@@ -33,6 +33,8 @@ export const UNREAD_WHY: CriticalWhy = { key: 'outside', ko: '읽지 못한 명�
 export const HEAVY_WHY: CriticalWhy = { key: 'delete', ko: '되돌릴 수 없는 일', en: 'something that cannot be undone' }
 /** 앱 고치기 대화가 보호 경로를 고치는 카드 (12/4 D3, agentPolicy.ts protectedAsk): 까닭 칸은 지우기 · 덮어쓰기이고 이름만 따로 적는다 (계약의 까닭 목록을 늘리지 않는다) */
 export const PROTECTED_WHY: CriticalWhy = { key: 'delete', ko: '보호 경로 고치기', en: 'changing a protected path' }
+/** PR 닫기 카드 (prClose.ts closeAsk): 까닭 칸은 외부로 내보내기이고 이름만 따로 적는다 */
+export const PR_CLOSE_WHY: CriticalWhy = { key: 'outside', ko: 'PR 닫기', en: 'closing a pull request' }
 
 const of = (key: Critical['key']) => CRITICAL.find((c) => c.key === key)!
 
@@ -80,6 +82,7 @@ export function criticalCard(a: CardLike, rid: string): CriticalWhy | undefined 
   // 고위험 영역 PR의 app_merge 카드 (12/1, highRisk.ts riskAsk): 까닭 칸은 합치기 그대로이고(계약의 까닭 목록을 늘리지 않는다) 이름만 따로 적는다.
   // 다른 합치기 카드(git push origin main 등)의 이름은 그대로다
   if (a.tool === 'app_merge' && a.critical === 'merge') return RISK_MERGE_WHY
+  if (a.tool === 'pr_close') return PR_CLOSE_WHY
   // 읽지 못한 명령 (12/2): 실행 카드 가운데 「늘」 없이 크리티컬인 것은 이것뿐이다 (다른 외부 카드는 does가 outside). 줄의 낱말로 더 구체적인 까닭(main에 푸시 등)이 있으면 그 이름
   if (unreadAsk(a)) return criticalCard({ ...a, critical: undefined }, rid) ?? UNREAD_WHY
   if (a.critical && a.critical !== 'none') return CRITICAL.find((x) => x.key === a.critical)

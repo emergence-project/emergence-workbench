@@ -3,7 +3,7 @@
    목록이 있는 문서만의 절은 그 아래 접는 칸(.rs-sec, 8d) */
 .doc-basic { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 /* 칸 이름 열은 적어도 네 글자(「프로젝트」) 폭: 기본정보와 문서만의 절이 위아래로 같은 자리에서 값을 시작한다 */
-.doc-basic-list { display: grid; grid-template-columns: minmax(52px, max-content) minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: 0; }
+.doc-basic-list { display: grid; grid-template-columns: minmax(var(--doc-name, 52px), max-content) minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: 0; }
 .doc-basic-row { display: contents; }
 .doc-basic-row dt { color: var(--text-3); font-size: var(--fs-xs); line-height: 20px; }
 .doc-basic-row dd { margin: 0; min-width: 0; line-height: 20px; overflow-wrap: anywhere; }

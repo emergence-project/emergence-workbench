@@ -9,7 +9,7 @@ import { t } from './i18n.js'
 /**
  * 사람 페이지의 새 논문 (10/19 결정 "사람 페이지", 시안 2026-10-19-pdf-records-people 4절).
  * Semantic Scholar 저자 ID가 있으면 그 ID로(동명이인이 섞이지 않음), 없으면 arXiv에서 이름 · 다른 이름으로 최근 90일 논문을 찾는다.
- * 결과는 앱 설정 폴더의 people-papers.json에 사람마다 두고 하루에 한 번만 다시 찾는다. 본 논문 · "이 사람 아님"도 거기에 둔다.
+ * 결과는 앱 설정 폴더의 people-papers.json에 사람마다 두고 하루에 한 번만 다시 찾는다. 본 논문 · 제외한 논문도 거기에 둔다.
  */
 
 export const NEW_PAPER_DAYS = 90
@@ -66,8 +66,9 @@ async function fromS2(id: string, now: number): Promise<Found[]> {
 
 async function fromArxiv(person: Person, now: number): Promise<Found[]> {
   // arXiv 저자 검색은 "성_이름첫글자" 꼴. 이름 · 다른 이름마다 OR로 묶고, 받은 뒤 같은 사람 기준(isAuthorOf)으로 한 번 더 거른다
-  const keys = [...new Set([person.name, ...(person.aliases ?? [])].map(nameKey).filter((k) => k.family)
-    .map((k) => `au:${k.family.replace(/[^a-z-]/g, '').replace(/-/g, '_')}${k.initial ? `_${k.initial}` : ''}`))]
+  // 한글처럼 로마자가 아닌 성은 arXiv가 찾지 못한다: 빈 "au:"를 보내면 다른 이름까지 통째로 400으로 거절된다 (12/27)
+  const keys = [...new Set([person.name, ...(person.aliases ?? [])].map(nameKey).map((k) => ({ ...k, family: k.family.replace(/[^a-z-]/g, '').replace(/-/g, '_') })).filter((k) => /[a-z]/.test(k.family))
+    .map((k) => `au:${k.family}${/[a-z]/.test(k.initial) ? `_${k.initial}` : ''}`))]
   if (!keys.length) return []
   const q = keys.join(' OR ')
   const res = await paperFetch(`https://export.arxiv.org/api/query?search_query=${encodeURIComponent(q)}&sortBy=submittedDate&sortOrder=descending&max_results=40`)
@@ -105,21 +106,23 @@ export async function refreshPersonPapers(configDir: string, id: string, person:
     next = { ...(old ?? { papers: [], seen: [], hidden: [] }), at: now - NEW_PAPER_EVERY_MS + RETRY_AFTER_MS, source, key, error: (e as Error).message }
   }
   const latest = readPeoplePapers(configDir)
-  // 찾는 동안 누른 "본 것으로" · "이 사람 아님"을 잃지 않게 지금 파일의 것을 합친다
+  // 찾는 동안 누른 "본 것으로" · 제외 · 복원을 잃지 않게 지금 파일의 것을 합친다
   const current = latest[id]
-  if (current && current.key === key) next = { ...next, seen: [...new Set([...next.seen, ...current.seen])], hidden: [...new Set([...next.hidden, ...current.hidden])] }
+  if (current) next = { ...next, hidden: current.hidden }
+  if (current && current.key === key) next = { ...next, seen: [...new Set([...next.seen, ...current.seen])] }
   latest[id] = next
   writePeoplePapers(configDir, latest)
   return next
 }
 
-/** 본 것으로 · 이 사람 아님 */
-export function markPapers(configDir: string, id: string, change: { seen?: true; hide?: string }): void {
+/** 본 것으로 · 제외 · 복원 */
+export function markPapers(configDir: string, id: string, change: { seen?: true; hide?: string; show?: string }): void {
   const cache = readPeoplePapers(configDir)
   const e = cache[id]
   if (!e) return
   if (change.seen) e.seen = [...new Set([...e.seen, ...e.papers.map((p) => p.id)])]
   if (change.hide && !e.hidden.includes(change.hide)) e.hidden.push(change.hide)
+  if (change.show) e.hidden = e.hidden.filter((x) => x !== change.show)
   writePeoplePapers(configDir, cache)
 }
 
@@ -143,17 +146,34 @@ export const photoFile = (configDir: string, id: string) => path.join(configDir,
 export function movePerson(configDir: string, from: string, to: string): void {
   const [a, b] = [photoFile(configDir, from), photoFile(configDir, to)]
   if (a === b) return
-  if (fs.existsSync(a)) {
-    const aside = `${b}.old`, had = fs.existsSync(b)
-    if (had) fs.renameSync(b, aside)
-    fs.renameSync(a, b)
-    if (had) fs.renameSync(aside, a)
-  }
+  // 옮길 것이 없어도 새 id에 남은 것은 비켜 놓는다: 그대로 두면 뺀 사람의 사진이 이 사람에게 보인다
+  const aside = `${b}.old`, had = fs.existsSync(b)
+  if (had) fs.renameSync(b, aside)
+  if (fs.existsSync(a)) fs.renameSync(a, b)
+  if (had) fs.renameSync(aside, a)
   const cache = readPeoplePapers(configDir), mine = cache[from], old = cache[to]
-  if (!mine) return
-  cache[to] = mine
+  if (!mine && !old) return
+  if (mine) cache[to] = mine
+  else delete cache[to]
   if (old) cache[from] = old
   else delete cache[from]
+  writePeoplePapers(configDir, cache)
+}
+/**
+ * 프로필을 합쳐 없어진 id(gone)의 사진 · 새 논문 기록을 남는 id(kept)에 모은다 (12/27). 사진은 남는 쪽에 없을 때만 옮긴다.
+ * 한쪽에서 제외했어도 다른 쪽에 보이던 새 논문은 이 사람의 것이라 다시 보인다
+ */
+export function mergePersonFiles(configDir: string, gone: string, kept: string): void {
+  const [from, to] = [photoFile(configDir, gone), photoFile(configDir, kept)]
+  if (from !== to && fs.existsSync(from) && !fs.existsSync(to)) fs.renameSync(from, to)
+  const cache = readPeoplePapers(configDir), g = cache[gone], k = cache[kept]
+  if (!g) return
+  if (k) {
+    const shown = new Set([g, k].flatMap((e) => e.papers.filter((p) => !e.hidden.includes(p.id)).map((p) => p.id)))
+    const papers = [...new Map([...g.papers, ...k.papers].map((p) => [p.id, p])).values()].sort((a, b) => b.date.localeCompare(a.date))
+    cache[kept] = { ...k, papers, seen: [...new Set([...k.seen, ...g.seen])], hidden: [...new Set([...k.hidden, ...g.hidden])].filter((id) => !shown.has(id)) }
+  } else cache[kept] = g
+  delete cache[gone]
   writePeoplePapers(configDir, cache)
 }
 /**

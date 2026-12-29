@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { docHunks, sectionAt } from '@rw/core'
+import { docHunks, pressedInApp, sectionAt, writtenFiles } from '@rw/core'
 import { appDocsApi, type AppDocCheck, type AppDocWrite, type AppDocWriteBody, type AppDocWritten } from '../api'
 import { flash } from '../flash'
 import { monthDay } from '../format'
@@ -28,8 +28,8 @@ export function useSend() {
 export const mergeWords = (highRisk: boolean) => (highRisk ? t(', 검사가 통과하면 합치기 전 브리핑을 보고 합칩니다.', '. After the checks pass you read a briefing before it is merged.') : t(', 검사가 통과하면 자동으로 합쳐집니다.', '. It is merged when the checks pass.'))
 
 /** 승인한 뒤 바뀐 칸이 있는 글: 저장이 그 칸까지 승인한 것이 되지 않게, 승인은 따로 받는다 (서버 appDocsWrite.ts) */
-export const noApproval = (words = false) => words ? t('승인한 뒤 바뀐 칸이 있어, 여기서는 이 수정만 승인합니다. 명세의 「승인」은 따로 누릅니다.', 'Some sections changed after approval, so this approves only this edit. Approve the spec separately.')
-  : t('승인한 뒤 바뀐 칸이 있어, 저장해도 승인되지 않습니다. 「승인」은 따로 누릅니다.', 'Some sections changed after approval, so saving does not approve them. Press Approve separately.')
+export const noApproval = (words = false) => words ? t('승인한 뒤 바뀐 칸이 있어, 여기서는 이 수정만 승인합니다. 명세의 「진행 승인」은 따로 누릅니다.', 'Some sections changed after approval, so this approves only this edit. Press Approve to build on the spec separately.')
+  : t('승인한 뒤 바뀐 칸이 있어, 저장해도 승인되지 않습니다. 「진행 승인」은 따로 누릅니다.', 'Some sections changed after approval, so saving does not approve them. Press Approve to build separately.')
 
 /** 저장소에 적히는 말을 쓰는 칸마다 */
 export const PublicNote = ({ children }: { children?: ReactNode }) => <p className="muted ad-public" data-ui="공개되는 글">{children ?? t('공개 저장소에 올라갑니다. 개인적인 내용은 적지 않습니다.', 'This goes to a public repository. Do not write anything private.')}</p>
@@ -106,11 +106,12 @@ export function WriteBar({ w, onCompare, onResume }: { w: AppDocWrite; onCompare
 
 /** 말로 맡긴 고침이 어디까지 왔나 */
 export function WordsBar({ c, onOpen }: { c: AppDocCheck; onOpen(): void }) {
-  const { busy, run } = useSend()
+  // 바꿀 곳 없이 끝났으면 질문에 답만 한 것이다
+  const { busy, run } = useSend(), told = c.state === 'done' && !c.files.length
   return <Bar ui="말로 맡긴 고침">
-    <span>{c.state === 'running' ? t('바꿀 것을 에이전트에게 맡겼습니다. 고친 글을 만드는 중입니다.', 'An agent is drafting the change you asked for.') : c.state === 'done' ? t('에이전트가 고친 글을 만들었습니다. 승인해야 들어갑니다.', 'The agent drafted the change. It goes in only after you approve it.') : `${t('에이전트가 고친 글을 만들지 못했습니다', 'The agent could not draft the change')}: ${c.error}`}</span>
-    {c.state === 'running' ? c.chat && <ChatLink id={c.chat} /> : <TextButton data-ui="고친 글 보기" onClick={onOpen}>{c.state === 'done' ? t('고친 글 보기 ›', 'See the change ›') : t('다시 말하기 ›', 'Say it again ›')}</TextButton>}
-    {c.state !== 'done' && <TextButton data-ui="버리기" disabled={busy} onClick={() => void run(() => appDocsApi.dropCheck(c.id))}>{t('버리기', 'Discard')}</TextButton>}
+    <span>{c.state === 'running' ? t('바꿀 것을 에이전트에게 맡겼습니다. 고친 글을 만드는 중입니다.', 'An agent is drafting the change you asked for.') : told ? t('에이전트가 질문에 답했습니다. 바뀌는 글은 없습니다.', 'The agent answered your question. No text changes.') : c.state === 'done' ? t('에이전트가 고친 글을 만들었습니다. 승인해야 들어갑니다.', 'The agent drafted the change. It goes in only after you approve it.') : `${t('에이전트가 고친 글을 만들지 못했습니다', 'The agent could not draft the change')}: ${c.error}`}</span>
+    {c.state === 'running' ? c.chat && <ChatLink id={c.chat} /> : <TextButton data-ui="고친 글 보기" onClick={onOpen}>{told ? t('답 보기 ›', 'See the answer ›') : c.state === 'done' ? t('고친 글 보기 ›', 'See the change ›') : t('다시 말하기 ›', 'Say it again ›')}</TextButton>}
+    {(c.state !== 'done' || told) && <TextButton data-ui="버리기" disabled={busy} onClick={() => void run(() => appDocsApi.dropCheck(c.id))}>{told ? t('닫기', 'Close') : t('버리기', 'Discard')}</TextButton>}
   </Bar>
 }
 
@@ -126,17 +127,24 @@ export function ChangedBar({ sections, before, now, onCompare }: { sections: str
 
 /** 승인한 때와 길: 「승인」 칸의 첫 줄과 마지막 고침 줄에서 읽는다 */
 export function approvalFacts(text: string, on: string | null): string {
-  const fix = [...text.matchAll(/^고침: (\d{4}-\d{2}-\d{2}) · (.+?) · 사용자가 /gm)].at(-1), pressed = on !== null && new RegExp(`${on} 앱에서 「승인」 단추를 누름`).test(text)
-  return [on ? monthDay(on) : t('날짜 없음', 'no date'), pressed ? t('앱의 단추', 'button in the app') : t('대화의 말', 'words in a conversation'), fix && `${t('수정', 'Edited')} ${monthDay(fix[1]!)}: ${fix[2]!}`].filter(Boolean).join(' · ')
+  const fix = [...text.matchAll(/^고침: (\d{4}-\d{2}-\d{2}) · (.+?) · 사용자가 /gm)].at(-1)
+  return [on ? monthDay(on) : t('날짜 없음', 'no date'), pressedInApp(text) ? t('앱의 단추', 'button in the app') : t('대화의 말', 'words in a conversation'), fix && `${t('수정', 'Edited')} ${monthDay(fix[1]!)}: ${fix[2]!}`].filter(Boolean).join(' · ')
 }
 
-/** 「승인」: 화면에 보인 글과 파일이 같을 때만 듣는다 */
-export function ApproveButton({ path, from, hash, text, onCompare }: { path: string; from: string | undefined; hash: string | null; text: string; onCompare(c: Compare): void }) {
-  const { busy, write } = useSend()
+/** 「앱에서 승인」 아래에 적는 말: 누르면 어느 파일이 어떻게 달라지나 (늘 묻는 것은 specMerge.ts의 OPEN_AREAS 밖이다) */
+export function againNote(text: string): string {
+  const files = writtenFiles(text).map((p) => p.replace(/^.*\//, '')).join(' · ')
+  return t(`이 명세의 고위험 파일(${files}) 변경을, 검토와 검사를 통과하면 묻지 않고 합칩니다. 허락 · 격리 · 합치기 · 비밀번호 · CI 파일은 그래도 묻습니다.`, `Changes to the high-risk files of this spec (${files}) are merged without asking once the review and checks pass. Permission, isolation, merge, password and CI files still ask.`)
+}
+
+/** 명세는 「진행 승인」, 목표는 「승인」: 화면에 보인 글과 파일이 같을 때만 듣는다. 명세의 승인은 만들기 전에 누르고, 만든 뒤에는 「확인함」이다 (12/26 사용자 결정) */
+export function ApproveButton({ path, from, hash, text, again, onCompare, before = (go) => go() }: { /** 승인하기 전에 묻는 것: 보내지 않은 의견 (SayParts.tsx) */ before?: (go: () => void) => void; /** 말로 승인한 명세를 앱에서 한 번 더 승인한다 */ again?: boolean; path: string; from: string | undefined; hash: string | null; text: string; onCompare(c: Compare): void }) {
+  const { busy, write } = useSend(), spec = path.startsWith('.agents/specs/')
   const press = async () => {
     const r = hash && await write({ op: 'approve', path, hash, ...(from && { from }) })
     if (r && r.changed) onCompare({ from: text, to: r.changed.text, note: t('화면을 연 뒤 글이 바뀌어 승인하지 않았습니다. 변경사항을 읽고 다시 누릅니다.', 'The doc changed after you opened it, so it was not approved. Read the changes and press again.') })
     else if (r) flash(t('승인했습니다', 'Approved'))
   }
-  return <Button sm primary data-ui="승인" data-tip={t('승인 = 이대로 만들어도 됨', 'Approve = OK to build as written')} disabled={busy || !hash} onClick={() => void press()}>{t('승인', 'Approve')}</Button>
+  if (again) return <Button data-ui="앱에서 승인" disabled={busy || !hash} onClick={() => before(() => void press())}>{t('앱에서 승인', 'Approve in the app')}</Button>
+  return <Button primary className="tip-end" data-ui="승인" data-tip={spec ? t('이대로 만들어도 됨. 만든 뒤에는 「확인할 것」에서 「확인함」을 누릅니다', 'OK to build as written. After it is built, press Checked under To check') : t('승인 = 이대로 만들어도 됨', 'Approve = OK to build as written')} disabled={busy || !hash} onClick={() => before(() => void press())}>{spec ? t('진행 승인', 'Approve to build') : t('승인', 'Approve')}</Button>
 }

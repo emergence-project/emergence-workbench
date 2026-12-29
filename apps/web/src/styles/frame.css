@@ -1,10 +1,8 @@
-/* 오른쪽 레일 (RightRail.tsx, 11/28): 열린 것의 면을 고르는 좁은 띠. 왼쪽 레일과 같은 단추, 폭만 좁다 */
+/* 오른쪽 레일 (railButtons.tsx, 11/28): 오른쪽 사이드바의 칸을 고르는 좁은 띠. 왼쪽 레일과 같은 단추, 폭만 좁다 */
 .rail-r { border-right: 0; border-left: 1px solid var(--line); padding: var(--sp-2) 0; }
-.rail-r-cell { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); }
+.rail-r-end { margin-top: auto; } /* 배치 고치기: 레일 맨 아래 (12/26) */
 .rail-r .rail-btn { width: 32px; height: 32px; }
 .rail-r .rail-btn.on { color: var(--text); }
-/* 수정 검토 칸에 기다리는 것이 없으면 흐리게 (12/1) */
-.rail-r .rail-btn.idle:not(.on):not(:hover) { color: var(--text-3); }
 /* 오른쪽 사이드바 머리줄: 칸 이름. 탭 바와 같은 높이 */
 .rs-head.rs-name { height: var(--head-h); padding: 0 var(--sp-2) 0 var(--sp-3); gap: var(--sp-1); }
 .rs-name-t { flex: 1; min-width: 0; font-size: var(--fs-md); font-weight: var(--fw-title); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -18,17 +16,13 @@
 /* 왼쪽 사이드바 머리줄 (SectionToc.tsx SideTabs, 11/28): 왼쪽에 아이콘(그 장소의 홈)이나 이름, 오른쪽에 보기 단추. 탭 바와 같은 높이 */
 .side-tabbar.side-head { display: flex; align-items: center; gap: var(--sp-1); height: var(--head-h); padding: 0 var(--sp-2); }
 .side-head .sp { flex: 1; }
-.side-head-name { padding-left: var(--sp-1); font-size: var(--fs-md); font-weight: var(--fw-title); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.side-head-name { padding-left: var(--sp-1); font-size: var(--side-head-fs); font-weight: var(--fw-title); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .side-head-views { display: flex; align-items: center; gap: 2px; }
 .side-head-views .icon-btn { position: relative; }
 .side-head-views .icon-btn:disabled { opacity: .35; cursor: default; }
 .side-head-n { margin-right: 2px; }
-/* 두 사이드바의 글꼴 단계 (11/28): 머리줄 이름 > 절 이름과 맨 위 줄(항목과 같은 크기, 굵게) > 항목 > 옅은 글 */
-.side-label { font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); }
-/* 절 이름 옆의 수: 덧붙임 글 (한 단계 작게, 옅게) */
-.side-label-n { margin-left: var(--sp-2); font-size: var(--t-meta-fs); font-weight: var(--t-n-fw); color: var(--t-n-c); font-variant-numeric: tabular-nums; }
-.project-nav > .side-quick:first-child > .side-row > .label { font-weight: var(--fw-strong); color: var(--text); }
-.side .tree-name { font-size: var(--fs-sm); }
+/* 가운데 화면 · 카드 안의 절 이름. 왼쪽 목록의 묶음 이름은 SideLabel (parts/side-row.css) */
+.side-label { padding: var(--sp-3) var(--sp-2) var(--sp-1); font-size: var(--t-side-fs); font-weight: var(--t-side-fw); color: var(--t-side-c); }
 
 /* 에이전트 칸: 머리줄은 다른 칸과 같고, 둘째 줄의 아랫줄은 왼쪽 누구 · 오른쪽 상태와 시각 */
 .ac-panel > .ac-panel-chat { flex: 1; min-height: 0; }

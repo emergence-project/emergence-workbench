@@ -55,7 +55,7 @@ export const OutputRow = z.object({
   /** 지금 판의 파일 이름 */
   name: z.string(),
   description: z.string().optional(),
-  /** 옛 종류 (output.yaml · add_output의 kind, 화면은 쓰지 않는다) */
+  /** 옛 종류 (output.yaml · output_add의 kind, 화면은 쓰지 않는다) */
   kind: z.enum(OUTPUT_KINDS),
   /** 갈래: 확장자로 정한다 */
   group: z.enum(OUTPUT_GROUPS),
@@ -82,6 +82,12 @@ export const OutputRow = z.object({
   preview: z.enum(OUTPUT_PREVIEWS),
   /** 글 · 표 미리보기의 앞부분 */
   text: z.string().optional(),
+  /** 글마다 주소가 있는 HTML 슬라이드: 작업물 탭에서 글을 보던 자리에서 고친다 (12/27) */
+  slides: z.literal(true).optional(),
+  /** 그 밖의 고칠 수 있는 HTML: 고칠 글은 앱이 찾는다 (명세 169). slides = 막대의 「수정」, mockup = 댓글이 기본이고 ⋯의 「직접 수정」 */
+  page: z.enum(['slides', 'mockup']).optional(),
+  /** tex(beamer) 슬라이드: 「수정」이 HTML 판을 에이전트에게 부탁한다 (명세 169) */
+  beamer: z.literal(true).optional(),
   /** output.yaml의 hash (고칠 때 baseHash로) */
   hash: z.string(),
 }).strict()
@@ -122,9 +128,13 @@ export const OutputPatchBody = z.object({
   baseHash: z.string(),
   state: z.enum(OUTPUT_STORED).optional(),
   description: z.string().max(500).optional(),
+  /** 파일 이름 바꾸기 (12/28): 사용자가 앱에서 만든 작업물만. 확장자는 그대로여야 한다 */
+  name: z.string().max(120).optional(),
 })
-/** 앱 안 편집기로 고치는 글 작업물의 확장자 (명세 92) */
-export const OUTPUT_TEXT_EDIT = ['md', 'txt', 'tex', 'tikz', 'svg', 'csv', 'tsv'] as const
+/** POST /researches/:rid/outputs/slides (사용자만, 12/28): 새 HTML 슬라이드. from = 사본을 만들 슬라이드 작업물 */
+export const OutputSlidesBody = z.object({ from: z.string().max(80).optional() })
+/** 앱 안 편집기로 고치는 글 작업물의 확장자 (명세 92). html은 화면이 슬라이드(OutputRow.slides)일 때만 고친다 (12/27) */
+export const OUTPUT_TEXT_EDIT = ['md', 'txt', 'tex', 'tikz', 'svg', 'csv', 'tsv', 'html', 'htm'] as const
 /** PUT /researches/:rid/outputs/:oid/text: 지금 판을 앱에서 고쳐 「나」의 새 판으로 (사용자만, 명세 92) */
 export const OutputTextBody = z.object({ baseHash: z.string(), text: z.string(), /** 이 판의 한 줄 (끌어 고친 것을 적는다, 명세 122) */ note: z.string().max(200).optional() })
 /** POST /researches/:rid/outputs/:oid/drawing: tikz 작업물을 그린다. text = 저장하기 전의 글 (사용자만), v = 앞 판 */
@@ -137,15 +147,18 @@ export const OutputDrawing = z.object({
 /** DELETE /researches/:rid/outputs/:oid (사용자만, 근거로 쓰이면 거절) */
 export const OutputDeleteBody = z.object({ baseHash: z.string() })
 /** POST /researches/:rid/outputs/:oid/open: 판 하나를 이 컴퓨터의 기본 앱으로 (없으면 지금 판) */
-export const OutputOpenBody = z.object({ v: z.number().int().positive().optional() })
+/** print = 슬라이드를 PDF로 내보내기: 기본 브라우저에서 인쇄 창까지 연다 (맥 앱 창은 스스로 인쇄하지 못한다, 명세 169) */
+export const OutputOpenBody = z.object({ v: z.number().int().positive().optional(), print: z.literal(true).optional() })
 /**
- * POST /researches/:rid/outputs: 대화가 만든 파일을 작업물로 건넨다 (MCP add_output).
+ * POST /researches/:rid/outputs: 대화가 만든 파일을 작업물로 건넨다 (MCP output_add).
  * path = 저장소 안 또는 임시 폴더의 파일. 같은 대화가 같은 이름을 다시 건네면 새 판이 된다
  */
 export const OutputAddBody = z.object({
   path: z.string().min(1),
   /** 작업물의 파일 이름 (없으면 원래 이름) */
   name: z.string().max(120).optional(),
+  /** 새 판을 붙일 작업물 (폴더 이름): 사용자가 앱에서 만든 것이나 이 대화가 건넨 것. 파일 이름은 그 작업물의 것을 쓴다 (12/28) */
+  output: z.string().max(80).optional(),
   description: z.string().max(500).optional(),
   kind: z.enum(OUTPUT_KINDS).optional(),
   /** 이 판의 한 줄 */
@@ -168,6 +181,7 @@ export type OutputInbox = z.infer<typeof OutputInbox>
 export type OutputOne = z.infer<typeof OutputOne>
 export type OutputOk = z.infer<typeof OutputOk>
 export type OutputPatchBody = z.input<typeof OutputPatchBody>
+export type OutputSlidesBody = z.input<typeof OutputSlidesBody>
 export type OutputTextBody = z.input<typeof OutputTextBody>
 export type OutputDrawBody = z.input<typeof OutputDrawBody>
 export type OutputDrawing = z.infer<typeof OutputDrawing>

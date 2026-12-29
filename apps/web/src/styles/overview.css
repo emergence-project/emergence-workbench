@@ -5,15 +5,17 @@
 .landing .kc-grid > .kc, .landing .kc-grid > .doc-card, .landing .kc-grid > .kc-new { width: 100%; }
 .issues > summary { cursor: pointer; }
 /* 위젯 칸 안 (12/6 「더 보기로 통일」): 할 일 · 확인할 것 · 주제 · 노트 모두 머리 아래를 자르다가, 머리줄 「n개 더 보기」로 펴면 칸 안에서 굴린다 (작업 패널은 parts .wg-fit) */
-.wg-body > .now { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.ov-widget { flex: 1; min-height: 0; }
-.ov-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-3); overflow: hidden; }
+.ov-scroll { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4) var(--sp-4); overflow: hidden; }
+.ov-scroll.is-list { padding: 0 0 var(--sp-2); }
 .ov-scroll.open { overflow-y: auto; overscroll-behavior: contain; } /* 위젯 끝에서 페이지로 넘기지 않는다 (12/6) */
 .ov-note-list { flex: none; }
 /* 펼쳐 늘어난 주제 · 노트 위젯 (parts .is-grown, 12/12 22:44 피드백): 칸 안에서 굴리지 않고 다 보인다 */
-.wg-item.is-grown .ov-widget, .wg-item.is-grown .ov-scroll.open { flex: none; overflow: visible; }
-/* 줄의 hover 배경은 좌우로 8px 나가므로(.now-row margin) 자르는 상자도 그만큼 넓힌다 */
-.now-list-wrap.wg-fit { margin-inline: calc(-1 * var(--sp-2)); padding-inline: var(--sp-2); }
+.wg-item.is-grown .ov-scroll.open { flex: none; overflow: visible; }
+/* 위젯 틀(parts .wg-box) 안의 줄: 글의 왼쪽 끝은 제목과 같고 선과 hover 배경은 틀 끝까지 간다 (12/28 홈과 같게) */
+.wg-box .now-row { margin: 0; padding-inline: var(--sp-4); }
+.now-box { scroll-margin-top: var(--sp-4); }
+.now-box > .error-text { margin: 0; padding: var(--sp-2) var(--sp-4); }
+.ov-intro { padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 .main-empty { min-width: 0; }
 .chapters { border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
 .chapter-wrap + .chapter-wrap .chapter, .chapter-wrap + .chapter.loose { border-top: 1px solid var(--line); }
@@ -66,21 +68,9 @@ button.t:hover { text-decoration: underline; }
 .landing-desc > p { margin: 0; }
 .landing-desc p.muted { color: var(--text-3); }
 .main-notes { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
-.land-h { font-size: var(--fs-lg); margin: 0; font-weight: var(--fw-title); }
 .main-notes .hint { margin: 0; font-size: var(--fs-xs); }
 .now .sec-head { display: flex; align-items: baseline; gap: var(--sp-3); }
-.now-all { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .now { position: relative; }
-/* 결과 판정: 두 줄짜리 작업 셋이 2줄 높이(208px)에 들어가게 아래 여백과 머리 여백을 줄인다 (명세 114) */
-.now[data-ui="결과 판정 패널"] { padding-bottom: var(--sp-1); }
-.now[data-ui="결과 판정 패널"] .sec-head { margin-bottom: var(--sp-1); }
-/* 필터: 하나만 고르는 한 줄 선택 칸 (10/18 시안 3절). 사용자 차례 칸은 이름 옆 주황 알약 */
-.now-filters { margin: var(--sp-1) 0; padding: 1px; }
-.now-filters > button { padding: 0 var(--sp-1); gap: var(--sp-1); }
-.now-filters > button .rail-count { min-width: 14px; height: 14px; line-height: 14px; }
-/* 묶음이 넷 이상이면 고르기 상자 + 사용자 차례 수 하나 (11/29) */
-.now-pick { display: flex; align-items: center; gap: var(--sp-2); padding: 0; }
-.now-pick .mini-select { max-width: none; }
 /* 줄 앞 칸은 상태 점이나 완료 칸이 있는 줄이 보일 때만. 줄을 보고 저절로 맞춘다 (명세 114) */
 .now-list:not(:has(> .now-row > :is(.g, .now-done))) .now-row { grid-template-columns: minmax(0, 1fr) auto; }
 .now-list:not(:has(> .now-row > :is(.g, .now-done))) .now-mark { display: none; }
@@ -96,29 +86,17 @@ button.t:hover { text-decoration: underline; }
 .now-row .due.late { color: var(--s-blocked); }
 /* 첫 화면만 보일 때(열린 탭이 없을 때)는 빈 탭 줄을 숨긴다 */
 
-/* 제목·설명을 누르면 프로젝트 정보로 (10/3) */
-.landing .to-info { cursor: pointer; }
-.landing .to-info:hover { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 .now-mark { flex: none; width: 14px; text-align: center; color: var(--text-3); font-weight: var(--fw-title); }
 
 /* ---------- 첫 화면 연구 내용: 메인 노트 하나 = 카드 하나 (2026-10-03 피드백) ---------- */
 .note-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-3); }
 
-/* ---------- 첫 화면 왼쪽: 주제 섹션 · 노트 섹션 (10/5 시안 "프로젝트 첫 화면", OverviewPage ProjectCards) ---------- */
-.ov-sec { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
-.ov-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); min-width: 0; }
-.ov-head .land-h { margin: 0; }
-.ov-head .sp { flex: 1; }
-.ov-head .segmented button { white-space: nowrap; }
-/* 노트의 고른 기간: 제목 옆 옅은 글 (기간 · 정렬은 ⇅ 메뉴, 11/29) */
-.ov-period { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
-.ov-empty { padding: 0; }
-.ov-sec .note-trash { margin-top: var(--sp-2); }
+/* ---------- 첫 화면: 주제 섹션 · 노트 섹션 (10/5 시안 "프로젝트 첫 화면", OverviewPage TopicsWidget · NotesWidget) ---------- */
+.wg-box .ov-scroll:not(.is-list) .ov-empty { padding: 0; }
+.ov-widget .note-trash { margin-top: 0; }
+.ov-scroll.is-list > .note-trash { padding: var(--sp-2) var(--sp-4) 0; }
 
-/* 머리의 성격 · 분야 (10/5 시안 "프로젝트 성격 · 분야"): 성격은 글자로, 분야는 성격 다음 줄. 연필로 고친다 */
-.landing-title { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
-.landing-title .h-title { min-width: 0; margin: 0; }
-.ov-actions { display: flex; align-items: center; gap: var(--sp-1); margin-left: auto; flex: none; }
+/* 소개의 성격 · 분야 (10/5 시안 "프로젝트 성격 · 분야"): 성격은 글자로, 분야는 성격 다음 줄. 연필로 고친다 */
 .ov-profile { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-1) var(--sp-3); margin: 0; font-size: var(--fs-sm); align-items: center; }
 .ov-profile dt { color: var(--text-3); }
 .ov-profile dd { margin: 0; display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; min-width: 0; }
@@ -127,10 +105,9 @@ button.t:hover { text-decoration: underline; }
 .now-done { display: contents; }
 .now-done > input { margin: 0; width: 13px; height: 13px; align-self: center; justify-self: center; cursor: pointer; }
 /* 파일 끝에 둔다: 위의 같은 무게 규칙보다 뒤여야 한다. 좁은 위젯(1칸, 약 180px): 제목이 한 낱말 뒤에 잘리지 않게, 태그 · 진행 · 날짜는 둘째 줄로 내리고 제목은 두 줄까지 */
-.wg-body > .now { container: now / inline-size; }
-@container now (max-width: 260px) {
-  .now-row { grid-template-columns: 14px minmax(0, 1fr); row-gap: 2px; }
-  .now-list:not(:has(> .now-row > :is(.g, .now-done))) .now-row { grid-template-columns: minmax(0, 1fr); }
-  .now-row .now-end { grid-column: -2 / -1; align-self: start; justify-self: start; }
-  .now-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+@container (max-width: 260px) {
+  .now-box .now-row { grid-template-columns: 14px minmax(0, 1fr); row-gap: 2px; }
+  .now-box .now-list:not(:has(> .now-row > :is(.g, .now-done))) .now-row { grid-template-columns: minmax(0, 1fr); }
+  .now-box .now-row .now-end { grid-column: -2 / -1; align-self: start; justify-self: start; }
+  .now-box .now-title { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 }

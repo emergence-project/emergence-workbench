@@ -4,13 +4,14 @@
 // 이 컴퓨터에서 돈 대화(예전 대화 · 새 대화에서 「이 맥」을 고른 것)는 이 컴퓨터에서 그대로 돌고, 목록에 「이 맥」(local)으로 함께 보인다 (11/20 「그렇게하자」)
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import WebSocket from 'ws'
-import { ChatList as ChatListShape, type ChatList, type ChatRow } from '@rw/core/contract/agentChats'
+import { ChatFindQuery, ChatFound as ChatFoundShape, ChatList as ChatListShape, type ChatFound, type ChatHit, type ChatList, type ChatRow } from '@rw/core/contract/agentChats'
 import * as C from '@rw/core/contract/devices'
 import { SHARED_CONTRACT, contractGap } from '@rw/core/contract/sharedVersion'
 import { TICKET_PATH } from '../appKey.js'
 import { parseBody, replies } from '../contract.js'
 import { machineName } from '../backup.js'
 import { DEVICE_KEY_HEADER, readServerConfig, type ServerConfig } from '../deviceServer.js'
+import { freshFetch } from '../freshFetch.js'
 import { remoteServer } from '../serverRelay.js'
 import { contractHeader, readOnlyNote } from '../sharedContract.js'
 import { t } from '../i18n.js'
@@ -21,8 +22,8 @@ import type { RouteContext } from './context.js'
 
 /** 서버로 넘기는 경로: 에이전트 대화 · 중앙 · 방 · 토론 · 지금 도는 일 · 대화가 만든 시안 (토론이 빠져 있어 서버의 토론을 끝내거나 설정하면 이 컴퓨터가 받아 「대화가 없음」이 됐다, 11/21) */
 export const CHAT_PREFIXES = ['/api/agent-chats', '/api/agent-central', '/api/agent-room', '/api/agent-debate', '/api/agent-work', '/api/agent-mockups']
-/** 서버로 넘기는 낱 경로: 피드백을 에이전트에게 맡기기 (맡기는 것은 서버 한 곳에서, 11/20), 앱 밖 에이전트의 피드백 맡기 · 처리 기록 (맡은 대화를 아는 서버에서, 12/1) · 맡음 풀기 (12/8) */
-export const CHAT_PATHS = ['/api/feedback/hand-off', '/api/agent-feedback/take', '/api/agent-feedback/answer', '/api/agent-feedback/release']
+/** 서버로 넘기는 낱 경로: 피드백을 에이전트에게 맡기기 (맡기는 것은 서버 한 곳에서, 11/20), 앱 밖 에이전트의 피드백 맡기 · 처리 기록 (맡은 대화를 아는 서버에서, 12/1) · 맡음 풀기 (12/8), 피드백이 기다리는 PR과 그 대화에 합치기 요청 (명세 145), 피드백과 대화의 연결 (명세 155) */
+export const CHAT_PATHS = ['/api/feedback/hand-off', '/api/feedback/wait', '/api/feedback/wait/request', '/api/feedback/links', '/api/agent-feedback/take', '/api/agent-feedback/answer', '/api/agent-feedback/release']
 /** 서버 알림 가운데 대화 알림만 모양을 확인해 꺼낸다 */
 export function relayed(v: unknown): WorkbenchEvent | null {
   if (!v || typeof v !== 'object') return null
@@ -37,17 +38,22 @@ export function relayed(v: unknown): WorkbenchEvent | null {
 /** 넘길 때 함께 보내는 머리 */
 const PASS_HEADERS = ['content-type', 'x-rw-lang', 'accept']
 /**
- * 사용자가 화면에서 눌러야만 하는 길 (피드백 카드 12/1 · 확정 카드 · 프로젝트 정보 카드 12/23 · 주제 카드 12/26에 답하기, routes/agentCentral.ts · 명세 맡기기, routes/appSpecs.ts): 그 라우트는 MCP 입구의 표시(x-rw-agent)가 붙은 요청을 거절한다.
- * 넘길 때는 그 표시가 떨어지므로(PASS_HEADERS) 서버는 화면의 요청으로 본다: 표시가 붙어 온 요청은 넘기지 않고 여기서 거절한다
+ * 사용자가 화면에서 눌러야만 하는 길 (카드의 답 · 차례 카드, routes/agentCentral.ts · 작업의 차례, routes/agentBoard.ts · 주 대화 만들기 · 열기 · 새로 시작, routes/agentChats.ts · 명세 맡기기, routes/appSpecs.ts): 그 라우트는 MCP 입구의 표시(x-rw-agent)가 붙은 요청을 거절한다.
+ * 넘길 때는 그 표시가 떨어지므로(PASS_HEADERS) 서버는 화면의 요청으로 본다: 표시가 붙어 온 요청은 넘기지 않고 여기서 거절한다.
+ * 카드의 길(…-card)은 이름으로 모두 막는다. 그런 라우트를 더하고 여기에 빠뜨리면 chatPlace.test.ts가 알린다 (12/26 피드백 14:05: 폴더 요청 카드 등 여덟 길이 빠져 있었다)
  */
-const SCREEN_ONLY = /^\/api\/(?:agent-chats\/[^/]+\/(?:feedback|confirm|info|topic)-card|agent-work\/specs\/take)$/
+const SCREEN_ONLY = /^\/api\/(?:agent-chats\/(?:main|[^/]+\/(?:[a-z]+-card|answer|moved-undo|turns|work-order|open-main|main-fresh))|agent-work\/specs\/take|feedback\/wait\/request)$/
+/** 읽기지만 사용자의 화면에만 주는 길 (지난 대화의 글, routes/agentChatPast.ts). 맞은 라우트의 이름으로 본다 */
+const SCREEN_READ = ['/api/agent-chats/find', '/api/agent-chats/:id/older']
 
 /**
  * 대화의 계정을 지정할 수 있는 길. 돈이 들 수 있는 계정은 사용자만 고르는데(12/25), 서버의 계정이 그런지는 여기서 모르고 서버는 넘긴 요청의 표시를 보지 못한다:
- * 화면의 요청이 아니면 계정을 지정한 채로 넘기지 않는다
+ * 화면의 요청이 아니면 계정을 지정한 채로 넘기지 않는다. 클라우드를 고른 요청도 같다 (명세 154)
  */
 const PICKS = /^\/api\/(?:agent-chats(?:\/[^/]+\/settings)?|agent-central\/messages|agent-work\/specs\/take)$/
-const picks = (b: unknown): boolean => !!b && typeof b === 'object' && (('account' in b && b.account !== undefined) || ('start' in b && picks(b.start)))
+/** 돈이 드는 계정 카드의 답 (명세 140)과 클라우드 카드의 답 (명세 154): 위와 같이 화면의 요청만 넘긴다. 표시 없는 요청도 여기서 거절한다 */
+const PICK_CARD = /^\/api\/agent-chats\/[^/]+\/(?:account|cloud)-card$/
+const picks = (b: unknown): boolean => !!b && typeof b === 'object' && (('account' in b && b.account !== undefined) || ('cloud' in b && b.cloud !== undefined) || ('start' in b && picks(b.start)))
 
 export const isChatPath = (url: string): boolean => {
   const p = url.split('?')[0] ?? ''
@@ -55,11 +61,13 @@ export const isChatPath = (url: string): boolean => {
 }
 
 /** 이 컴퓨터의 대화 (routes/agentChats.ts가 알린다): 그 대화의 요청은 넘기지 않는다 */
-export interface LocalChats { has(id: string): boolean; list(rid?: string, also?: boolean): ChatRow[] }
+export interface LocalChats { has(id: string): boolean; list(rid?: string, also?: boolean): ChatRow[]; find?(q: string, stopped: () => boolean): Promise<ChatHit[]> }
 const locals = new WeakMap<FastifyInstance, LocalChats>()
 export function setLocalChats(app: FastifyInstance, l: LocalChats): void { locals.set(app, l) }
 
-/** 요청 몸의 chat이 이 컴퓨터의 대화인가 (central_help · feedback_add가 보내는 대화 id) */
+/** 카드를 여는 길 가운데 대화 id를 주소가 아니라 몸(chat)에 싣는 것 (feedback_add · guide_propose): 이 컴퓨터의 대화면 넘기지 않는다 */
+const CARD_ADDS = ['/api/agent-central/feedback/add', '/api/agent-central/guide/add']
+/** 요청 몸의 chat이 이 컴퓨터의 대화인가 (central_help · CARD_ADDS가 보내는 대화 id) */
 const localChatIn = (body: unknown, local: LocalChats | undefined): boolean =>
   !!body && typeof body === 'object' && 'chat' in body && typeof body.chat === 'string' && !!local?.has(body.chat)
 
@@ -69,7 +77,7 @@ function chatIdOf(url: string): string | null {
   if (!m?.[1]) return null
   let id = m[1]
   try { id = decodeURIComponent(id) } catch { /* 풀 수 없는 글자(%)가 든 주소: 이 컴퓨터의 대화일 수 없으니 적힌 그대로 본다 */ }
-  return !['agents', 'models', 'extras', 'host'].includes(id) ? id : null
+  return !['agents', 'models', 'extras', 'host', 'find', 'files'].includes(id) ? id : null
 }
 
 /** 서버 목록에 이 컴퓨터의 대화를 「이 맥」으로 더한다. 서버가 개인 저장소로 받은 이 컴퓨터의 대화(읽기만)는 빼서 두 번 보이지 않게 */
@@ -98,7 +106,7 @@ export const RECONNECT_GRACE_MS = 60_000
  * 서버 화면이 다른 컴퓨터의 창에서 열리는가 (9c 추천안, 사용자 결정 대기): 서버의 첫 화면(`/`)을 열쇠 없이 한 번 물어 200이면 예.
  * 401이면(열쇠를 요구하는 서버, appKey.ts) 기기 열쇠로 한 번만 쓰는 번호를 받을 수 있는지 본다. 둘 다 아니면 상단바에 서버 화면 열기를 보이지 않는다
  */
-export async function serverPageOpens(url: string, doFetch: typeof fetch = fetch, secret?: string): Promise<boolean> {
+export async function serverPageOpens(url: string, doFetch: typeof fetch = freshFetch, secret?: string): Promise<boolean> {
   try {
     const r = await doFetch(`${url}/`, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(10_000) })
     await r.arrayBuffer().catch(() => undefined)
@@ -107,7 +115,7 @@ export async function serverPageOpens(url: string, doFetch: typeof fetch = fetch
 }
 
 /** 서버 화면을 여는 한 번만 쓰는 경로 (`/__open?t=…`). 서버가 열쇠를 쓰지 않거나(옛 판 · 예제) 닿지 않으면 null */
-export async function serverOpenPath(url: string, secret: string, doFetch: typeof fetch = fetch): Promise<string | null> {
+export async function serverOpenPath(url: string, secret: string, doFetch: typeof fetch = freshFetch): Promise<string | null> {
   try {
     const r = await doFetch(`${url}${TICKET_PATH}`, { method: 'POST', headers: { [DEVICE_KEY_HEADER]: secret }, redirect: 'manual', signal: AbortSignal.timeout(10_000) })
     if (r.status !== 200) { await r.arrayBuffer().catch(() => undefined); return null }
@@ -123,7 +131,7 @@ export async function serverOpenPath(url: string, secret: string, doFetch: typeo
  */
 export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 'opts' | 'broadcast' | 'serverContract' | 'registry'>, deps: ChatPlaceDeps = {}): void {
   const { opts, broadcast } = ctx
-  const doFetch = deps.fetch ?? fetch
+  const doFetch = deps.fetch ?? freshFetch
   // 잇기 한도 10초 (11/30 재검토): 서버 맥이 잠들어 패킷이 버려지면 OS 한도(~75초)까지 「모름」으로 남았다
   const openSocket = deps.socket ?? ((url: string, headers: Record<string, string>) => new WebSocket(url, { headers, handshakeTimeout: 10_000 }))
   const retryMs = deps.retryMs ?? RETRY_MS
@@ -138,14 +146,17 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
   const gap = () => (ctx.serverContract === undefined ? null : contractGap(SHARED_CONTRACT, ctx.serverContract))
 
   app.addHook('preHandler', async (req: FastifyRequest, reply: FastifyReply) => {
-    if (!isChatPath(req.url)) return
-    if (req.headers['x-rw-agent'] !== undefined && SCREEN_ONLY.test(req.url.split('?')[0] ?? '')) return reply.status(403).send({ error: t('사용자가 화면에서 직접 누르는 일입니다. 에이전트 도구로는 하지 못합니다', 'Only the user does this, on the screen. An agent tool cannot') })
+    // 라우터가 맞춘 라우트의 무늬로도 견준다 (라우터가 다르게 읽을 주소는 앞에서 oddPath가 거절한다, hostGuard.ts)
+    const pathOnly = req.url.split('?')[0] ?? '', route = req.routeOptions.url ?? pathOnly
+    const read = req.method === 'GET' || req.method === 'HEAD'
+    const hits = (re: RegExp) => re.test(route) || re.test(pathOnly)
+    if (!isChatPath(route) && !isChatPath(pathOnly)) return
+    if (req.headers['x-rw-agent'] !== undefined && (read ? SCREEN_READ.includes(route) : hits(SCREEN_ONLY))) return reply.status(403).send({ error: t('사용자가 화면에서 직접 누르는 일입니다. 에이전트 도구로는 하지 못합니다', 'Only the user does this, on the screen. An agent tool cannot') })
     // 서버에 온 요청(다른 컴퓨터가 넘긴 것)은 다시 넘기지 않는다
     if (req.headers[DEVICE_KEY_HEADER] !== undefined) return
     const cfg = remote()
     if (!cfg) return
     const local = locals.get(app)
-    const pathOnly = req.url.split('?')[0] ?? ''
     // 이 컴퓨터의 대화는 이 컴퓨터에서
     const id = chatIdOf(pathOnly)
     if (id && local?.has(id)) return
@@ -156,11 +167,15 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
       return reply.status(409).send({ error: t(`이 대화는 이 컴퓨터에서 돌고 중앙은 서버(${name})에서 돌아, 중앙에 청할 수 없습니다. 사용자에게 직접 말하세요`, `This conversation runs on this computer and Central runs on the server (${name}), so Central cannot be asked. Tell the user instead`) })
     }
     // 이 컴퓨터에서 도는 대화의 피드백 카드(feedback_add, 12/2): 카드는 그 대화에 열리니 이 컴퓨터에서 연다.
-    // 전에는 서버로 넘겨 서버가 이 대화를 몰라 「No such conversation」(404)이 돌아왔다 (12/2 피드백 「검수 대화 #2」: 「지금 검수」로 이 컴퓨터에 열린 검수 대화)
-    if (req.method === 'POST' && pathOnly === '/api/agent-central/feedback/add' && localChatIn(req.body, local)) return
+    // 전에는 서버로 넘겨 서버가 이 대화를 몰라 「No such conversation」(404)이 돌아왔다 (12/2 피드백 「검수 대화 #2」: 「지금 검수」로 이 컴퓨터에 열린 검수 대화). 지침 제안 카드(guide_propose)도 같다 (12/27)
+    if (req.method === 'POST' && CARD_ADDS.includes(pathOnly) && localChatIn(req.body, local)) return
     // 새 대화에서 「이 맥」을 고른 것
     if (req.method === 'POST' && pathOnly === '/api/agent-chats' && req.body && typeof req.body === 'object' && 'here' in req.body && req.body.here === true) return
-    if (PICKS.test(pathOnly) && picks(req.body) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정은 사용자가 화면에서만 고릅니다', 'Only you can pick the account of a conversation, on the screen') })
+    // 「이 맥」을 고른 새 대화의 클라우드 목록 (명세 154): 연결은 컴퓨터마다다
+    if (pathOnly === '/api/agent-chats/cloud' && new URL(req.url, 'http://x').searchParams.get('here') === '1') return
+    // 올리는 파일(12/26)은 그 대화가 도는 컴퓨터로: 이 컴퓨터의 대화이거나 「이 맥」을 고른 새 대화면 여기서 받는다
+    if (pathOnly === '/api/agent-chats/files' || pathOnly === '/api/agent-chats/files/crop') { const q = new URL(req.url, 'http://x').searchParams; if (q.get('here') === '1' || local?.has(q.get('chat') ?? '')) return }
+    if ((hits(PICK_CARD) || (hits(PICKS) && picks(req.body))) && !fromScreen(req)) return reply.status(403).send({ error: t('대화의 계정과 클라우드는 사용자가 화면에서만 고릅니다', 'Only you can pick the account or the cloud of a conversation, on the screen') })
     // 버전이 달라 읽기만: 고치는 요청은 서버에 보내지 않고 어느 쪽을 업데이트할지 알린다
     const g = req.method === 'GET' || req.method === 'HEAD' ? null : gap()
     if (g) return reply.status(409).send({ error: readOnlyNote(g, 'here', cfg.label ?? cfg.machine) })
@@ -183,6 +198,14 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
         const parsed = ChatListShape.safeParse(got)
         if (parsed.success) buf = Buffer.from(JSON.stringify(mergeLists(parsed.data, local.list(rid, q.get('also') === '1'), machineName())))
       }
+      // 글에서 찾기: 이 컴퓨터의 대화에서 찾은 것을 더한다 (서버가 받아 둔 이 컴퓨터의 사본은 뺀다)
+      const asked = req.method === 'GET' && pathOnly === '/api/agent-chats/find' && r.ok && local?.find ? ChatFindQuery.safeParse(req.query) : null
+      if (asked?.success && local?.find) {
+        let got: unknown
+        try { got = JSON.parse(buf.toString('utf8')) } catch { got = undefined }
+        const parsed = ChatFoundShape.safeParse(got)
+        if (parsed.success) buf = Buffer.from(JSON.stringify({ hits: [...parsed.data.hits.filter((h) => !local.has(h.id)), ...await local.find(asked.data.q, () => reply.raw.destroyed)] } satisfies ChatFound))
+      }
       const type = r.headers.get('content-type')
       if (type) void reply.header('content-type', type)
       // 넘기는 데 든 시간(서버까지 오가기 + 서버 처리). 브라우저 개발 도구 › Network › Timing에 relay로 보인다
@@ -191,7 +214,7 @@ export function registerChatPlace(app: FastifyInstance, ctx: Pick<RouteContext, 
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
       const name = cfg.label ?? cfg.machine
-      return reply.status(503).send({ error: t(`서버(${name})에 닿지 않습니다. 서버가 켜져 있고 Tailscale이 이어졌는지 보세요. 설정 › 고급 › 여러 기기로 쓰기에서 대화를 이 컴퓨터에서 돌리게 바꿀 수도 있습니다`, `Cannot reach the server (${name}). Check that it is on and Tailscale is connected, or run conversations on this computer in Settings › Advanced › Use on several devices`) })
+      return reply.status(503).send({ error: t(`서버(${name})에 닿지 않습니다. 서버가 켜져 있고 Tailscale이 이어졌는지 보세요. 설정 › 여러 기기로 쓰기에서 대화를 이 컴퓨터에서 돌리게 바꿀 수도 있습니다`, `Cannot reach the server (${name}). Check that it is on and Tailscale is connected, or run conversations on this computer in Settings › Use on several devices`) })
     }
   })
 

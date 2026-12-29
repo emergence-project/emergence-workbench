@@ -1,0 +1,6 @@
+name: "평면 그래프의 변 수"
+summary: "오일러 공식에서 변 수의 위쪽 경계를 얻는다"
+state: done
+topics: [coloring]
+kind: proof
+checked: { at: 2026-10-04, hash: "a1a8c3667ce320b8" }

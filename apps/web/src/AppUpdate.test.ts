@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import type { AppStatus } from './api'
-import { checkAppUpdate, holdsNewTurns, pendingRestart, pendingText, waitingLine } from './AppUpdate'
+import { canUpdate, checkAppUpdate, finishedSince, holdsNewTurns, pendingRestart, pendingText, waitingLine } from './AppUpdate'
 
 test('the waiting line says how many conversations and by when at the latest', () => {
   const until = new Date(2026, 10, 29, 9, 5).toISOString()
@@ -35,6 +35,18 @@ test('a pulled and built version waiting to restart is pending; screen-only swap
   expect(pendingRestart(status({ prepared: false }))).toBeNull()
   expect(pendingRestart(null)).toBeNull()
   expect(pendingRestart(status(), 'restarting')?.busy).toBe(true)
+})
+
+test('an update whose install or build did not finish can be pressed again after a restart, and its end on the same commit is noticed', () => {
+  const left = status({ running: 'bbb', prepared: false, unfinished: true })
+  expect(canUpdate(left)).toBe(true)
+  expect(canUpdate(status({ running: 'bbb', prepared: false }))).toBe(false)
+  // built again and waiting for the restart: the bell shows it as well
+  expect(pendingRestart({ ...left, prepared: true })).not.toBeNull()
+  expect(finishedSince(left, status({ running: 'bbb', prepared: false }))).toBe(true)
+  // a newer commit was pulled meanwhile: not finished, only replaced
+  expect(finishedSince(left, status({ running: 'bbb', head: 'ccc', prepared: false }))).toBe(false)
+  expect(finishedSince(left, left)).toBe(false)
 })
 
 test('the pending line says which PRs and, while waiting, why and by when', () => {

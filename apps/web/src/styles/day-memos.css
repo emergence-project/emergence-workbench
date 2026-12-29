@@ -1,19 +1,85 @@
-/* 홈 「한 일 달력」 아래의 메모 (DayMemos.tsx, 12/1). 줄 글은 .day-memo-text: 대화 · 기록 글의 .memo-text(MemoText)에 3줄 자름이 번져 대화가 잘렸다 (12/1 21:25 피드백). 그날 목록(.day-list, home.css)과 같은 틀에 줄 · 접힌 끝냄 · 여는 입력란 */
-.day-memos .day-list-h { align-items: center; }
-.day-memos .day-list-h .sp { flex: 1; }
-.day-memos .day-list-h .btn svg { width: 14px; height: 14px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } /* 선 아이콘은 선 모양을 줘야 보인다 (12/12 22:43: ＋가 빈칸으로 보였다) */
-.memo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--sp-2); align-items: center; padding: 2px 0 2px var(--sp-2); border-radius: var(--r-sm); font-size: var(--fs-sm); }
+/* 홈 「한 일 달력」 아래의 메모 (DayMemos.tsx, 12/1). 줄 글은 .day-memo-text: 대화 · 기록 글의 .memo-text(MemoText)에 3줄 자름이 번져 대화가 잘렸다 (12/1 21:25 피드백). 틀과 머리줄은 위젯 틀(.wg-box), 그 안에 줄 · 접힌 끝냄 · 여는 입력란 */
+.memo-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--sp-2); align-items: center; padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-4); font-size: var(--fs-sm); }
 .memo-row:hover { background: var(--bg-hover); }
-.day-memo-text { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding: var(--sp-1) 0; }
+/* 여백은 누르는 줄에: 자르는 글 상자에 두면 넷째 줄 윗부분이 여백에 비쳤다 (12/26) */
+.memo-open { min-width: 0; padding: var(--sp-1) 0; text-align: left; font: inherit; color: inherit; }
+.day-memo-text { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .memo-row.done .day-memo-text { color: var(--text-3); }
-.memo-row.flash-on { animation: memo-flash 1.6s ease-out; }
-@keyframes memo-flash { from { background: var(--hl-bg); } to { background: transparent; } }
-.memo-edit { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2) var(--sp-2); }
+.memo-edit { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-4); }
+.memo-new + .memo-rows { border-top: 1px solid var(--line); }
 .memo-edit textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-2); resize: vertical; }
 .memo-edit textarea:focus { border-color: var(--line-strong); outline: none; }
 .memo-actions { display: flex; align-items: center; gap: var(--sp-2); }
 .memo-actions .sp { flex: 1; }
 .memo-actions .muted { font-size: var(--fs-xs); }
-.memo-done { margin: var(--sp-1) 0 0; }
-.memo-done > summary { cursor: pointer; padding: var(--sp-1) var(--sp-2); color: var(--text-3); font-size: var(--fs-xs); }
+.memo-done { border-top: 1px solid var(--line); }
+.memo-done > summary { cursor: pointer; padding: var(--sp-2) var(--sp-4); color: var(--text-3); font-size: var(--fs-xs); }
 .memo-done > summary:hover { color: var(--text); }
+
+/* 달력 · 메모 페이지 (MemoPage.tsx, 12/26 · 12/28 달력 탭). 메모 탭: 왼쪽 300px에 작은 달력과 목록, 오른쪽은 글 전체. 달력 탭: 한 달 달력이 넓고 오른쪽 380px에 그날과 메모 */
+.stage.memo-page { grid-template-columns: 300px minmax(0, 1fr); }
+.stage.cal-page { grid-template-columns: minmax(0, 1fr) 380px; }
+.cal-title { color: var(--text); font-size: var(--fs-md); font-weight: var(--fw-title); white-space: nowrap; }
+.cal-failed { font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.memo-page-note { margin: 0; padding: var(--sp-4); }
+/* 오른쪽 칸의 줄은 칸 끝까지 닿는 선으로 가르고, 어디(프로젝트 · 달력)는 글 바로 뒤에 붙인다 */
+.memo-picks > li, .cal-side .day-rows > li { border-bottom: 1px solid var(--line); }
+.memo-picks > li + li, .cal-side .day-rows > li + li { border-top: 0; }
+.cal-side .day-row { grid-template-columns: max-content minmax(0, max-content) minmax(3em, 1fr) auto; align-items: center; padding: var(--sp-2) var(--sp-4); box-sizing: border-box; }
+.cal-side .day-row .day-where { grid-column: auto; grid-row: auto; }
+.cal-side .day-row .day-where:empty { display: none; }
+.cal-side div.day-row:hover { background: none; }
+.cal-more { margin: 0; padding: var(--sp-2) var(--sp-4); }
+.cal-memos-head { margin-top: var(--sp-2); border-top: 1px solid var(--line); }
+.memo-picks + .memo-done { border-top: 0; }
+.memo-only { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-3); }
+.memo-by { margin-left: auto; font-size: var(--fs-2xs); color: var(--text-3); white-space: nowrap; }
+.memo-open .memo-by { display: block; }
+.memo-agent { flex: none; display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-2); background: var(--bg-side); }
+.memo-agent > span { margin-right: auto; }
+
+/* 한 달 달력 (MonthCalendar.tsx): 주마다 같은 높이, 창이 낮으면 칸 높이를 지키고 내린다 */
+.month { --month-row: 108px; display: flex; flex-direction: column; }
+.month-w { flex: none; position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--bg); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-3); }
+.month-w span { padding: var(--sp-1) 10px; }
+.month-g { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.month-d { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: var(--sp-1) var(--sp-2); border-left: 1px solid var(--line); border-top: 1px solid var(--line); cursor: pointer; overflow: hidden; }
+.month-d:nth-child(7n + 1) { border-left: 0; }
+.month-d:nth-child(-n + 7) { border-top: 0; }
+.month-d.on { background: var(--bg-hover); }
+.month-d > * { max-width: 100%; box-sizing: border-box; text-align: left; text-decoration: none; }
+.month-dh { padding: 0 2px; font-size: var(--fs-sm); color: var(--text); font-variant-numeric: tabular-nums; }
+.month-d.out .month-dh { color: var(--text-3); }
+.month-d.today .month-dh { padding: 0 6px; border-radius: var(--r-sm); background: var(--focus); font-weight: var(--fw-strong); }
+.month-d .week-ev { display: block; }
+.month-d .week-ev.cont { color: var(--text-3); }
+.month-d .week-ev i { width: auto; margin-right: 3px; }
+.month-d button.week-ev:hover, .month-d a.week-ev:hover { color: var(--text); text-decoration: underline; }
+
+/* 작은 달력: 날짜와 점만 */
+.mini { flex: none; padding: var(--sp-2) var(--sp-4) var(--sp-3); border-bottom: 1px solid var(--line); font-size: var(--fs-xs); }
+.mini-h { display: flex; align-items: center; }
+.mini-h .sp { flex: 1; }
+.mini-g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; }
+.mini-w { padding: var(--sp-1) 0; color: var(--text-3); }
+.mini-g button { position: relative; height: 30px; padding: 0 0 var(--sp-1); border-radius: var(--r-sm); color: var(--text); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; text-align: center; }
+.mini-g button:disabled { opacity: 1; cursor: default; }
+.mini-g button.out { color: var(--text-3); }
+.mini-g button:hover:not(:disabled) { background: var(--bg-hover); }
+.mini-g button.on { background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.mini-g button.today { background: var(--focus); font-weight: var(--fw-strong); }
+.mini-g button.dot::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--text-2); }
+.mini-g.big button { height: 40px; font-size: var(--fs-sm); }
+
+.memo-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-1) var(--sp-2); align-items: baseline; width: 100%; box-sizing: border-box; padding: var(--sp-2) var(--sp-4); text-align: left; font-size: var(--fs-sm); }
+.memo-pick:hover, .memo-pick.on { background: var(--bg-hover); }
+.memo-pick-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.memo-pick.on .memo-pick-title { font-weight: var(--fw-medium); }
+.memo-pick.done .memo-pick-title { color: var(--text-3); }
+.memo-pick-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-1); min-width: 0; }
+.memo-pick-tags .tag { margin-right: 0; }
+.memo-page-text, .memo-page-text .memo-text { font-size: var(--fs-md); line-height: 1.7; }
+.memo-page-text h2.memo-title { margin: 0 0 var(--sp-2); font-size: var(--fs-lg); font-weight: var(--fw-title); line-height: 1.4; }
+.memo-title-tags { margin: 0 0 var(--sp-3); }
+.memo-page-edit { padding: 0; }
+.memo-page-edit textarea { font-size: var(--fs-md); line-height: 1.7; padding: var(--sp-3); min-height: 320px; resize: none; }

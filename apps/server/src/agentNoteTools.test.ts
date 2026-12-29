@@ -1,5 +1,6 @@
 // 대화가 받는 노트 쓰기 도구와 특정 유형 도구 (명세 136 Q1 · Q2): 스위치 없이 프로젝트 대화가 노트를 쓰고, 쓴 것은 수정 검토를 거친다.
 // 도구 목록은 앱이 대화에 주는 서버(routes/agentChats.ts mcpFor)에서 그대로 잰다. 실제 모델은 돌리지 않는다
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -25,7 +26,7 @@ vi.mock('./agentMcpHttp.js', async (orig) => {
   return { ...real, registerChatMcp: (app: Parameters<typeof real.registerChatMcp>[0], make: Make) => { got.make = make; return real.registerChatMcp(app, make) } }
 })
 
-const NOTE_WRITES = ['edit_note', 'new_note', 'edit_concept', 'new_concept']
+const NOTE_WRITES = ['note_edit', 'note_new', 'note_move', 'note_rename','concept_edit', 'concept_new']
 const FLOW = ['problems', 'problem_brief', 'problem_read', 'problem_exceptions']
 const RID = 'sample-research'
 const FILE = 'workbench/notes/talk/note.md'
@@ -83,32 +84,34 @@ describe('연구 대화의 도구 목록 (명세 136)', () => {
   it('프로젝트의 주 대화와 하위 대화는 스위치 없이 노트를 쓴다. 판정이 늘 거절하는 개념노트 쓰기는 목록에도 없다', async () => {
     const main = await mainId()
     for (const id of [await open(), main]) {
-      expect(await writes(undefined, undefined, id)).toEqual(['edit_note', 'new_note'])
+      expect(await writes(undefined, undefined, id)).toEqual(['note_edit', 'note_move', 'note_new', 'note_rename'])
       const c = await client(undefined, undefined, id)
-      expect(c.getInstructions()).toContain('edit_note with baseHash')
-      expect(c.getInstructions()).not.toMatch(/edit_concept|Allow note writing/)
-      expect(await c.callTool({ name: 'edit_concept', arguments: { id: 'x', baseHash: 'h', title: 'y' } }).then((r) => !!r.isError, () => true)).toBe(true)
+      expect(c.getInstructions()).toContain('note_edit with baseHash')
+      expect(c.getInstructions()).not.toMatch(/concept_edit|Allow note writing/)
+      expect(await c.callTool({ name: 'concept_edit', arguments: { id: 'x', baseHash: 'h', title: 'y' } }).then((r) => !!r.isError, () => true)).toBe(true)
     }
     expect((await (await client(undefined, undefined, main)).callTool({ name: 'chat_open', arguments: { title: '하위', task: '일' } })).isError).toBeFalsy()
     const list = (await app.inject({ method: 'GET', url: `/api/agent-chats?rid=${RID}` })).json().chats as Chat[]
-    expect(await writes(undefined, undefined, list.find((c) => c.title === '하위')!.id)).toEqual(['edit_note', 'new_note'])
+    expect(await writes(undefined, undefined, list.find((c) => c.title === '하위')!.id)).toEqual(['note_edit', 'note_move', 'note_new', 'note_rename'])
   })
 
   it('「읽기만」 대화와 모르는 대화에는 노트 쓰기 도구가 없고, 불러도 거절한다', async () => {
     const id = await open('read')
     expect(await writes(undefined, undefined, id)).toEqual([])
     const c = await client(undefined, undefined, id)
-    expect(await c.callTool({ name: 'new_note', arguments: { project: RID, name: 'x', kind: 'note' } }).then((r) => !!r.isError, () => true)).toBe(true)
+    expect(await c.callTool({ name: 'note_new', arguments: { project: RID, name: 'x', kind: 'note' } }).then((r) => !!r.isError, () => true)).toBe(true)
     expect(c.getInstructions()).toContain('This conversation is read-only')
     // 고치게 바꾸면 다음 차례부터 받는다
     expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/settings`, payload: { write: 'notes' } })).statusCode).toBe(200)
-    expect(await writes(undefined, undefined, id)).toEqual(['edit_note', 'new_note'])
+    expect(await writes(undefined, undefined, id)).toEqual(['note_edit', 'note_move', 'note_new', 'note_rename'])
     expect(await writes(undefined, undefined, '2026-01-01-none')).toEqual([])
   })
 
   it('앱 밖 입구 · 토론 대화의 목록은 그대로다', async () => {
-    expect(await writes()).toEqual([...NOTE_WRITES].sort())
-    expect(await writes(undefined, undefined, '2026-12-25-debate')).toEqual([...NOTE_WRITES].sort())
+    // 노트 옮기기와 제목 바꾸기는 바꾼 줄과 「되돌리기」가 남는 연구 대화에만 있다 (12/28)
+    const rest = NOTE_WRITES.filter((n) => n !== 'note_move' && n !== 'note_rename').sort()
+    expect(await writes()).toEqual(rest)
+    expect(await writes(undefined, undefined, '2026-12-25-debate')).toEqual(rest)
     for (const n of FLOW) { expect(await names()).toContain(n); expect(await names(undefined, undefined, '2026-12-25-debate')).toContain(n) }
   })
 
@@ -117,7 +120,7 @@ describe('연구 대화의 도구 목록 (명세 136)', () => {
     expect(before.filter((n) => FLOW.includes(n) || n.startsWith('verification_') || n === 'study_chapter')).toEqual([])
     expect((await client(undefined, undefined, plain)).getInstructions()).not.toMatch(/problem_brief|verification_|study_chapter/)
     // 기록 · 작업 도구와 읽기는 그대로다
-    expect(before).toEqual(expect.arrayContaining(['read_note', 'add_record', 'report_task', 'record_run', 'library_check']))
+    expect(before).toEqual(expect.arrayContaining(['note_read', 'record_add', 'task_report', 'task_run_add', 'library_check']))
     setPluginStates({ flow: { installed: true, at: '' }, verification: { installed: true, at: '' } })
     expect((await names(undefined, undefined, await open())).filter((n) => FLOW.includes(n) || n.startsWith('verification_'))).toEqual([])
     const lean = path.join(tmp, RID, 'code/lean')
@@ -134,19 +137,81 @@ describe('연구 대화의 도구 목록 (명세 136)', () => {
     const rules = async (id: string) => ((await (await client(undefined, undefined, id)).callTool({ name: 'rules', arguments: {} })).content as { text: string }[])[0]!.text
     expect(await rules('2026-12-25-debate')).toContain(SAFETY_APP)
     const research = await rules(await open())
-    expect(research).toContain('Use edit_note for notes')
-    expect(research).not.toMatch(/edit_concept|add_task/)
-    expect(await rules(await open('read'))).not.toMatch(/edit_note|edit_concept|add_task/)
+    expect(research).toContain('Use note_edit for notes')
+    expect(research).not.toMatch(/concept_edit|task_add/)
+    expect(await rules(await open('read'))).not.toMatch(/note_edit|concept_edit|task_add/)
   })
 
   it('쓴 것은 수정 검토에 오른다', async () => {
     const c = await client(undefined, undefined, await open())
-    const read = JSON.stringify((await c.callTool({ name: 'read_note', arguments: { project: RID, file: FILE } })).content)
+    const read = JSON.stringify((await c.callTool({ name: 'note_read', arguments: { project: RID, file: FILE } })).content)
     const baseHash = /hash[^0-9a-f]{1,8}([0-9a-f]{8,64})/.exec(read)?.[1]
     expect(baseHash, read).toBeTruthy()
-    const r = await c.callTool({ name: 'edit_note', arguments: { project: RID, file: FILE, baseHash, edits: [{ old: 'Alpha.', new: 'Alpha, sharper.', reason: 'r' }] } })
+    const r = await c.callTool({ name: 'note_edit', arguments: { project: RID, file: FILE, baseHash, edits: [{ old: 'Alpha.', new: 'Alpha, sharper.', reason: 'r' }] } })
     expect(r.isError, JSON.stringify(r.content)).toBeFalsy()
     expect(JSON.stringify((await app.inject({ method: 'GET', url: `/api/agent-edits?scope=${RID}` })).json())).toContain(FILE)
+  })
+
+  // C8의 뒷부분: 도구 목록이 달라지는 길을 모두 지나도, 전부터 있던 노트 · 기록 · 작업의 파일은 바이트까지 그대로다
+  it('도구 목록을 바꿔도 이미 있는 노트 · 기록 · 작업의 파일은 바이트 그대로다', async () => {
+    const repo = path.join(tmp, RID)
+    // 전부터 있던 파일 (지어낸 예시). 줄 끝 · 끝의 빈칸 · 마지막 줄바꿈 없음도 그대로여야 한다
+    const seeded: Record<string, string> = {
+      'workbench/comments/project.md': '# 코멘트 · 진자 예제\n\n## c-20261001-0900 · 질문 · 전체\n- 상태: 대기\n\n감쇠 시간을 어느 구간에서 쟀는지?  \n',
+      'workbench/log/2026-10-01.md': '# 2026-10-01\r\n\r\n## 09:10 · 메모 · 연구\r\n- 진자 자료 첫 맞춤을 돌림',
+      'workbench/tasks/2026-10-02-pendulum-fit.md': '---\ntitle: 진자 감쇠 맞춤 다시 보기\nagent: claude-code\ncreated: 2026-10-02 09:40\nstate: proposed\ntask: 감쇠 시간 맞춤의 구간을 바꿔 다시 돌린다.\n---\n## 요약과 결론\n\n## 근거\n',
+    }
+    for (const [rel, text] of Object.entries(seeded)) {
+      fs.mkdirSync(path.join(repo, path.dirname(rel)), { recursive: true })
+      fs.writeFileSync(path.join(repo, rel), text)
+    }
+    const walk = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.name === '.git' ? [] : e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]))
+    const bytes = (files: string[]) => Object.fromEntries(files.map((f) => [path.relative(repo, f), createHash('sha256').update(fs.readFileSync(f)).digest('hex')]))
+    const existing = walk(repo)
+    const before = bytes(existing)
+    for (const part of ['workbench/notes/', 'workbench/comments/', 'workbench/log/', 'workbench/tasks/']) expect(Object.keys(before).some((f) => f.startsWith(part)), part).toBe(true)
+
+    // 목록이 달라지는 길: 고치는 대화 · 읽기만 · 설정으로 오가기 · 주 대화 · 특정 유형 도구
+    const lists: Record<string, string[]> = {}
+    const look = async (label: string, id: string) => {
+      const c = await client(undefined, undefined, id)
+      lists[label] = (await c.listTools()).tools.map((x) => x.name).sort()
+      c.getInstructions()
+      await c.callTool({ name: 'rules', arguments: {} })
+      // 앱이 그 파일들을 실제로 읽는다 (읽기도 파일을 바꾸지 않는다)
+      const text = async (name: string) => JSON.stringify((await c.callTool({ name, arguments: { project: RID } })).content)
+      expect(await text('note_list'), label).toContain(FILE)
+      expect(await text('record_list'), label).toContain('c-20261001-0900')
+      expect(await text('task_list'), label).toContain('2026-10-02-pendulum-fit')
+    }
+    const setWrite = async (id: string, write: string) => expect((await app.inject({ method: 'POST', url: `/api/agent-chats/${id}/settings`, payload: { write } })).statusCode, write).toBe(200)
+    const id = await open()
+    await look('고침', id)
+    await setWrite(id, 'read')
+    await look('읽기만으로 바꿈', id)
+    await setWrite(id, 'notes')
+    await look('다시 고침', id)
+    await look('읽기만으로 엶', await open('read'))
+    await look('주 대화', await mainId())
+    setPluginStates({ flow: { installed: true, at: '' }, verification: { installed: true, at: '' } })
+    const lean = path.join(repo, 'code/lean')
+    fs.mkdirSync(lean, { recursive: true })
+    fs.writeFileSync(path.join(lean, 'lean-toolchain'), 'x')
+    try { await look('기계 검증을 쓰는 프로젝트', await open()) } finally { fs.rmSync(path.join(repo, 'code'), { recursive: true }) }
+    await look('기계 검증을 뺀 뒤', await open())
+
+    // 목록이 실제로 달라졌다
+    expect(lists['고침']).toEqual(expect.arrayContaining(['note_edit', 'note_new']))
+    expect(lists['읽기만으로 바꿈']!.filter((n) => NOTE_WRITES.includes(n))).toEqual([])
+    expect(lists['다시 고침']).toEqual(lists['고침'])
+    expect(lists['읽기만으로 엶']!.filter((n) => NOTE_WRITES.includes(n))).toEqual([])
+    expect(lists['기계 검증을 쓰는 프로젝트']!.some((n) => n.startsWith('verification_'))).toBe(true)
+    expect(lists['기계 검증을 뺀 뒤']!.some((n) => n.startsWith('verification_'))).toBe(false)
+
+    // 전부터 있던 파일은 하나도 사라지지 않고, 바이트까지 같다
+    expect(existing.filter((f) => !fs.existsSync(f)).map((f) => path.relative(repo, f))).toEqual([])
+    expect(bytes(existing)).toEqual(before)
+    for (const [rel, text] of Object.entries(seeded)) expect(fs.readFileSync(path.join(repo, rel), 'utf8'), rel).toBe(text)
   })
 
   it('옛 기록에 남은 스위치 값은 읽어도 쓰지 않는다', async () => {

@@ -34,7 +34,7 @@ import { WorkbenchError } from './workbench.js'
 type Rec = Record<string, unknown>
 
 /** 옛 쓰기 길(판단 · 답 · 다음 지시 · 옛 보고)은 형식 2 작업에 쓰지 않는다. 형식 2의 보고는 새 계약(taskReport2.ts), 판정은 명세 107의 길이다 */
-export const format2Error = () => new WorkbenchError(409, tl('형식 2 작업입니다. 이 쓰기 길은 옛 형식 작업만 받습니다. 에이전트의 보고는 report_task의 새 칸(kind 없이 summary · process · issues · claims · next · outputs)으로 합니다.', 'This is a format 2 task. This write path takes old-format tasks only. An agent reports with the new fields of report_task (no kind: summary, process, issues, claims, next, outputs).'))
+export const format2Error = () => new WorkbenchError(409, tl('형식 2 작업입니다. 이 쓰기 길은 옛 형식 작업만 받습니다. 에이전트의 보고는 task_report의 새 칸(kind 없이 summary · process · issues · claims · next · outputs)으로 합니다.', 'This is a format 2 task. This write path takes old-format tasks only. An agent reports with the new fields of task_report (no kind: summary, process, issues, claims, next, outputs).'))
 const isRec = (v: unknown): v is Rec => !!v && typeof v === 'object' && !Array.isArray(v)
 const isText = (v: unknown): v is string => typeof v === 'string' && !!v.trim()
 const optText = (r: Rec, key: string) => r[key] === undefined || r[key] === null || typeof r[key] === 'string'
@@ -174,7 +174,7 @@ export function reportHashOf(t: { sections?: TaskSections | undefined; claims: r
 export const KNOWN_KEYS = new Set(['format', 'title', 'topic', 'priority', 'agent', 'created', 'state', 'task', 'end-condition', 'references', 'avoid', 'checkpoint', 'checkpoint-at',
   'result-at', 'conclusion', 'end-check', 'ask', 'issues', 'next', 'outputs', 'check', 'proposal', 'answers', 'judged'])
 export const KNOWN_KEYS2 = new Set(['format', 'title', 'topic', 'priority', 'agent', 'created', 'chat', 'references', 'outputs', 'checkpoint', 'checkpoint-at',
-  'plan-by', 'plan-confirmed-at', 'result-at', 'end-confirmed-at', 'closed', 'next', 'claims'])
+  'plan-by', 'plan-from', 'plan-confirmed-at', 'result-at', 'end-confirmed-at', 'closed', 'next', 'claims'])
 
 /** 저장소의 스위치 (명세 102 절 11 ②): workbench/research.yaml에 `task-format: 2`가 있으면 새 작업을 형식 2로 만든다. 읽지 못하면 옛 형식 */
 export function writesFormat2(wb: Workbench): boolean {

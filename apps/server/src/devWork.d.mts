@@ -21,7 +21,7 @@ export function gatherWork(o: {
   prs: Promise<readonly WorkPr[]>
   /** 이때(ms) 뒤로 고친 일만 서로 견준다 */
   since: number
-  /** 이때(ms)가 지나면 더 부르지 않고 모은 것만 준다 */
+  /** 이때(ms)가 지나면 더 부르지 않고 모은 것만 cut: true로 준다 */
   until?: number
   /** 앱이 다음에 물을 때까지 들고 있는 것: 올리기만 한 브랜치와, 서로 합쳐 본 답 */
   memo?: Map<string, unknown>

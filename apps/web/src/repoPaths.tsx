@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { codeSpan, looksLikeRepoPath, repoPathFrom } from '@rw/core'
 import { api, type RepoFile } from './api'
 import { qk } from './queries'
 import { filePicture, useOpenFromChat } from './chatOpen'
@@ -17,8 +18,7 @@ export interface RecordRef { target: string; id: string }
 /** 에이전트 대화 안의 링크는 파일 탭 대신 chatOpen.tsx의 규칙으로 연다 (명세 124) */
 export const RepoPathContext = createContext<{ rid: string; from?: RecordRef } | null>(null)
 
-export const looksLikeRepoPath = (s: string): boolean =>
-  !/\s/.test(s) && !/^[a-z]+:\/\//i.test(s) && !s.startsWith('/') && /^[^/]+(\/[^/]+)+$/.test(s.replace(/^\.\//, '')) && /\.[A-Za-z0-9]{1,8}$/.test(s)
+export { looksLikeRepoPath }
 
 const isPath = (s: string) => looksLikeRepoPath(s.replace(/^\//, ''))
 /** 한 글에 적힌 경로들: 이름이 같은 파일을 위 폴더로 가를 때 본다 (fileIcons.tsx fileLabel) */
@@ -80,18 +80,6 @@ export function ChipHold({ opening, children }: { opening: string; children: Rea
   return opening ? <span className="chip-hold">{opening}{children}</span> : <>{children}</>
 }
 
-/** 저장소 글(file) 속에 적힌 경로를 저장소 맨 위 기준으로: 그 글의 폴더에서 풀고, /로 시작하면 맨 위에서. 저장소 밖이면 없음 (서버의 repoRelative가 다시 막는다) */
-export function repoPathFrom(file: string, src: string): string | undefined {
-  let asked: string
-  try { asked = decodeURIComponent(src.replace(/[?#].*$/, '')).replace(/\\/g, '/') } catch { return undefined }
-  if (!asked) return undefined
-  const out = asked.startsWith('/') ? [] : file.split('/').slice(0, -1)
-  for (const part of asked.split('/')) {
-    if (part === '..') { if (out.pop() === undefined) return undefined } else if (part && part !== '.') out.push(part)
-  }
-  return out.join('/') || undefined
-}
-
 /** 저장소 글 속 그림의 주소: 웹 주소는 그대로, 경로는 저장소 파일 원본 길(file/raw)로만 */
 export function repoImageUrl(rid: string, file: string, src: string): string | undefined {
   if (/^(?:https?:)?\/\/|^data:/i.test(src)) return src
@@ -127,7 +115,7 @@ function RepoPathLink({ rid, path, line = '', from, label, name = '' }: { rid: s
     go({ page: 'file', rid, path: data.asked })
   }
   return <>
-    <button type="button" className={`memo-path ${fileChipClass(path)}`} title={tip} {...(open && { 'data-pic': at, 'data-pic-rid': rid, 'data-pic-gone': gone })} onClick={(e) => {
+    <button type="button" className={`memo-path ${fileChipClass(path)}`} title={tip} data-md={label ? `[${name}](${path})` : codeSpan(`${path}${line}`)} {...(open && { 'data-pic': at, 'data-pic-rid': rid, 'data-pic-gone': gone })} onClick={(e) => {
       e.stopPropagation()
       if (open) open(filePicture(rid, at, gone), e.currentTarget)
       else toTab()

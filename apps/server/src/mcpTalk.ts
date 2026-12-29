@@ -6,8 +6,12 @@ import { ALARM_MAX_MIN, ALARM_MIN_MIN, AlarmSet } from '@rw/core/contract/agentA
 import { ConfirmAsked } from '@rw/core/contract/agentConfirm'
 import { FilesCommitted } from '@rw/core/contract/agentChats'
 import { InfoAsked, InfoPatch } from '@rw/core/contract/projectInfoCard'
+import { SCREEN_PAGES_MAX, ScreenAskBody, ScreenPageAsk, ScreenShown } from '@rw/core/contract/screenCard'
+import { TASK_CARD_ASKS_MAX, TaskAsked, TaskCardAsk, TaskDraft } from '@rw/core/contract/taskCard'
+import { CanonAsked, CanonWhy } from '@rw/core/contract/canon'
 import { TopicAsked, TopicChange } from '@rw/core/contract/topicCard'
 import type { Text } from './mcp.js'
+import { PICK_INPUT } from './openPick.js'
 
 type Reply = { ok: true; body: unknown } | { ok: false; error: Text }
 const text = (s: string): Text => ({ content: [{ type: 'text', text: s }] })
@@ -57,7 +61,7 @@ export function registerWakeTool(server: McpServer, post: (url: string, payload:
 
 /** 격리된 Codex 대화의 커밋 (명세 138, codexCommit.ts): 그 격리는 .git을 읽기만 하게 둔다 */
 function registerCommitTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
-  server.registerTool('commit_files', {
+  server.registerTool('file_commit', {
     title: 'Commit files',
     description: 'Commit the files you name, as they are now, to the current branch of this conversation\'s work folder. Use it instead of git commit: your sandbox keeps .git read only. Only the named files go in (a deleted file too), not folders, and not files another conversation is editing; nothing is pushed. Hooks of the repository do not run, so run its checks yourself first. Not for workbench/, which the app commits.',
     inputSchema: {
@@ -114,14 +118,73 @@ function registerTopicTool(server: McpServer, post: (url: string, payload: unkno
   })
 }
 
+/** 작업 노트를 정본으로 옮기자고 묻는 카드 (명세 156 PR 3, agentCanonCard.ts). 카드만 연다 */
+function registerCanonTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  const why = CanonWhy.shape
+  server.registerTool('canon_propose', {
+    title: 'Propose a canonical note',
+    description: 'Propose to move one task note to the canon: a topic note the user has reviewed and that later work relies on. Propose it when the note settles one result or explains one thing, will not change soon, has no open gap, and can be read without the task. It only opens a card in this conversation and above the note; nothing moves until the user presses Move on the card. Before the call, look with note_list and note_read for a canonical note with the same content, and name it in same if there is one: the user can then ask you to merge instead. A LaTeX note cannot be proposed. One call is one note. End your turn after the last call: the answers come with the user\'s next message. A new call for the same note replaces its unanswered card.',
+    inputSchema: {
+      file: z.string().max(1000).describe('Path of the task note, as note_list gives it'),
+      topic: z.string().max(200).optional().describe('Id of the topic where it fits best (project_status lists them). The user can pick another. Leave it out when none fits'),
+      why: z.object({
+        stable: why.stable.describe('Why it will not change soon: what is settled'),
+        complete: why.complete.describe('Why there is no gap: what was checked and how. Say it here when something is still unchecked'),
+        alone: why.alone.describe('Why it can be read without the task: which terms and conditions it explains or links'),
+      }).strict().describe('One short sentence each, which the user reads on the card. In the language of the conversation'),
+      same: z.object({ file: z.string().max(1000).describe('Path of the canonical note'), why: z.string().max(300).describe('One sentence: what overlaps and what is new') }).strict().optional().describe('A canonical note with the same content, if there is one'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/canon`, a)
+    if (!r.ok) return r.error
+    const b = CanonAsked.parse(r.body)
+    return text(`Card opened${b.replaced ? ', replacing the earlier unanswered one for this note' : ''} for "${b.title}". Nothing is moved yet. Tell the user in one line and end your turn.`)
+  })
+}
+
+/**
+ * 새 작업을 카드로 제안한다 (12/26 피드백 19:15, agentTaskCard.ts): 프로젝트의 주 대화만. 카드만 연다.
+ * 쓰는 법은 여기에 둔다: 주 대화의 처음 안내(agentMainChat.ts)는 이미 열린 주 대화에 닿지 않는다
+ */
+function registerTaskTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  const f = TaskDraft.shape
+  server.registerTool('task_propose', {
+    title: 'Propose a task',
+    description: `Propose one new task of this project on a card, when the user asks you to add tasks or agrees to a next step. One call opens one card for one task; for several tasks call it once per task, in the order you suggest. It creates nothing: the user presses Create, edits it first, or refuses, and creating starts no work and opens no conversation.
+Before the first call, read task_list. If a similar task exists, open no card for that one: name the existing task with a link and its state, and ask the user whether to continue it or make a new one.
+A task is good when a conversation that has not seen this one can start from it. Look these up in the project (notes, records, finished tasks, handover files) before you write: why it is worth doing and what the result decides (why); what was already done and found (sofar); what to start from (refs); when to finish or give up (end); what to leave alone and any limit on time or size (limits); what to leave behind (output). Write only what you know. Leave out a field that does not matter for this task: a short task needs only title, task and why. Never invent a value to fill a field. When something you do not know would change the work, put it in asks for that field, at most ${TASK_CARD_ASKS_MAX} questions; the user answers on the card, and an unanswered question stays in the task as "not known yet".
+End your turn after the last call: the answers come with the user's next message. A new call with the same title replaces its unanswered card; other cards stay.`,
+    inputSchema: {
+      title: f.title.describe('One line, up to 80 characters: what this task settles or makes. In the language of the conversation'),
+      task: f.task.describe('What to do, as free Markdown: paragraphs, lists and $…$ math show on the card as they are. Use ### or smaller for headings'),
+      why: f.why.describe('One or two sentences: what the result decides. Required unless asks has a question for why'),
+      end: f.end.describe('When it is finished, or when to give up'),
+      refs: f.refs.describe('What to start from. Each item is a file path from the top of the repository, [[concept note name]] or [@bib key]; these show as chips, and one that does not exist is refused. Other short text is kept as text'),
+      sofar: f.sofar.describe('What was already done and found'),
+      limits: f.limits.describe('What not to do, and limits on time or size'),
+      output: f.output.describe('What to leave behind: a figure, a table, a changed note'),
+      asks: z.array(TaskCardAsk).optional().describe('Questions to the user, at most one per field. field: the field the answer belongs to; q: one sentence in the language of the conversation'),
+      slug: z.string().max(100).optional().describe('English words for the file name (a-z, 0-9, hyphens). Give it when the title is not in English'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async ({ asks, slug, ...draft }) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/task`, { draft, ...(asks && { asks }), ...(slug && { slug }) })
+    if (!r.ok) return r.error
+    const b = TaskAsked.parse(r.body)
+    return text(`Card opened${b.replaced ? ', replacing the earlier unanswered one with this title' : ''}: "${b.title}". ${b.open} task card${b.open === 1 ? ' waits' : 's wait'} for the user. No task exists yet. After the last card, tell the user in one line and end your turn.`)
+  })
+}
+
 /** 프로젝트 정보를 바꾸자고 묻는 카드 (12/23 피드백 09:12, agentInfoCard.ts): 프로젝트의 주 대화와 하위 대화. 카드만 연다 */
 function registerInfoTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
   registerTopicTool(server, post, chat)
+  registerCanonTool(server, post, chat)
   server.registerTool('project_info_propose', {
     title: 'Propose project info',
-    description: 'Propose a change to this project\'s info, for example when its goal, scope or stage no longer matches the description. It only opens a card in this conversation that shows the changed fields; nothing changes until the user presses Change on the card. The user can also edit your values first, or refuse. This is the only way for you to change project info: do not edit workbench/research.yaml for it. The start date and "Show in the rail" cannot be proposed. Read the values now with project_status first. End your turn after the call: the answer comes with the user\'s next message. A new call replaces the unanswered card, so send every field you want changed.',
+    description: 'Propose a change to this project\'s info, for example when its goal, scope or stage no longer matches the description. It only opens a card in this conversation that shows the changed fields; nothing changes until the user presses Change on the card. The user can also edit your values first, refuse, or send a comment. This is the only way for you to change project info: do not edit workbench/research.yaml for it. The start date and "Show in the rail" cannot be proposed. Read the values now with project_status first. End your turn after the call: the answer comes with the user\'s next message. A new call replaces the unanswered card, so send every field you want changed.',
     inputSchema: {
-      changes: InfoPatch.describe('Only the fields to change, with their whole new value. title: up to 80 characters. question: the description, the basic intro of the project, up to 600 characters; lines that start with "- " are a list, $…$ is math, [note name](path in the repository) links a note. kind: research or work. fields: all fields, not only the new ones. state: active, paused or done (done archives the main conversation). image: figure:<figure id>, or empty to remove it. color: null is automatic'),
+      changes: InfoPatch.describe('Only the fields to change, with their whole new value. title: up to 80 characters. question: the description, the basic intro of the project, up to 600 characters; lines that start with "- " are a list, $…$ is math, [note name](path in the repository) links a note. kind: research or work. fields: all fields, not only the new ones. state: active, paused or done (done archives the main conversation). image: figure:<figure id>, or empty to remove it. color: null is automatic. folders: every top-level folder outside the standard ones (folders: of research.yaml), one "folder — description" line each'),
       why: z.string().max(300).describe('One sentence the user reads on the card: why change it now. In the language of the conversation'),
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -133,10 +196,35 @@ function registerInfoTool(server: McpServer, post: (url: string, payload: unknow
   })
 }
 
+/** 부품으로 조립한 카드 (명세 176, agentScreenCard.ts): 설명 · 자료 넘겨 보기. 배치는 앱이 한다 */
+function registerScreenTool(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string): void {
+  const p = ScreenPageAsk.shape
+  server.registerTool('screen_show', {
+    title: 'Show as a screen',
+    description: 'Show one card in your answer that the user pages through: an explanation in steps, or existing outputs, pictures and slides one after another. Use it when the user asks to see, present or go through something. You choose only the content; the app does the layout. It makes no file. Do not repeat the card\'s content in your answer. For a file to present elsewhere, or a layout these parts cannot make, write HTML and use output_add instead.',
+    inputSchema: {
+      title: ScreenAskBody.shape.title.describe('Title of the card, in the language of the conversation'),
+      pages: z.array(z.object({
+        title: p.title.describe('What this page says, one line'),
+        show: p.show.describe('One existing output, picture or PDF, drawn above the text: its path from the top of the repository. Add #3 for the third slide or PDF page'),
+        text: p.text.describe('Markdown with tables and $…$ math. Keep it to what fits on one page'),
+        from: p.from.describe('Sources: file path, [[concept note name]] or [@bib key]'),
+      }).strict()).min(1).max(SCREEN_PAGES_MAX),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  }, async (a) => {
+    const r = await post(`/api/agent-chats/${encodeURIComponent(chat)}/screen`, a)
+    if (!r.ok) return r.error
+    const b = ScreenShown.parse(r.body)
+    return text(`The card "${b.title}" (${b.pages} page${b.pages === 1 ? '' : 's'}) is in the conversation. Finish with one or two sentences.`)
+  })
+}
+
 export function registerTalkTools(server: McpServer, post: (url: string, payload: unknown) => Promise<Reply>, chat: string, main: boolean, commits = false, library = false): void {
   if (commits) registerCommitTool(server, post, chat)
   // 라이브러리 대화가 부르면 서버가 늘 거절하는 카드 둘 (agentConfirmCard.ts · agentInfoCard.ts)
   if (!library) { registerConfirmTool(server, post, chat); registerInfoTool(server, post, chat) }
+  registerScreenTool(server, post, chat)
   const base = `/api/agent-chats/${encodeURIComponent(chat)}`
   const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const
   server.registerTool('chat_message', {
@@ -150,10 +238,17 @@ export function registerTalkTools(server: McpServer, post: (url: string, payload
     annotations,
   }, async (a) => { const r = await post(`${base}/talk`, a); return r.ok ? text(talkedText(Talked.parse(r.body))) : r.error })
   if (!main) return
+  if (!library) registerTaskTool(server, post, chat)
   server.registerTool('chat_open', {
     title: 'Open sub-conversation',
-    description: 'Open a new conversation in this project and hand it one piece of work. This is the project\'s main conversation: only it can open conversations, and those it opens cannot open more. Use it for work that stands on its own; do short work here. It sends its result here as a notice when done; a notice does not wake this conversation, so when this turn\'s work must go on with the result, send it an ask with chat_message right after opening. Do not rewrite its task: link to it.',
-    inputSchema: { title: z.string().max(60).describe('Short title the user sees in the conversation list'), task: z.string().max(20000).describe('What to do: the user\'s own words, then the context it needs') },
+    description: 'Open a new conversation in this project and hand it one piece of work. This is the project\'s main conversation: only it can open conversations, and those it opens cannot open more. Use it for work that stands on its own; do short work here. It sends its result here as a notice when done; a notice does not wake this conversation, so when this turn\'s work must go on with the result, send it an ask with chat_message right after opening. Do not rewrite its task: link to it. To hand over an existing format 2 task that no conversation holds (or whose conversation is archived), pass its taskId: the new conversation holds the task and reads the goal, done condition, plan and references from the task file, so do not copy them. It also gets the user\'s comments that were not delivered.',
+    inputSchema: {
+      title: z.string().max(60).optional().describe('Short title the user sees in the conversation list. Required without taskId; with taskId the task title is used when you omit it'),
+      task: z.string().max(20000).optional().describe('What to do: the user\'s own words, then the context it needs. With taskId: only what you add to the task file; omit it when there is nothing to add'),
+      taskId: z.string().optional().describe('Id of an existing task to hand over (task_list)'),
+      work: z.string().max(20).optional().describe('Id of the item in your work list (work_note, e.g. w3) this hands over: the app links the conversation to it and shows its real state there'),
+      ...PICK_INPUT,
+    },
     annotations,
   }, async (a) => {
     const r = await post(`${base}/kids`, a)

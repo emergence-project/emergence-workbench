@@ -34,7 +34,7 @@ export function userOnly(req: Pick<FastifyRequest, 'headers'>, relay?: Pick<Acco
 
 /** 대화의 계정을 지정하는 요청: 쓴 만큼 돈을 낼 수 있는 계정(why)은 사용자만 고른다. 에이전트 도구로는 어떤 대화도 그런 계정으로 열거나 바꾸지 못한다 */
 export function pickOk(req: Pick<FastifyRequest, 'headers'>, why: string | undefined, device?: AccountsRelay['device']): void {
-  if (why && !byUser(req, { ...(device && { device }) })) throw new WorkbenchError(403, t(`이 계정은 사용자가 화면에서만 고릅니다: ${why}`, `Only you can pick this account, on the screen: ${why}`))
+  if (why && !byUser(req, { ...(device && { device }) })) throw new WorkbenchError(403, t(`이 계정은 사용자가 화면에서만 고릅니다: ${why}. 에이전트는 대화를 연 뒤 도구 account_propose로 이 계정을 제안할 수 있습니다.`, `Only you can pick this account, on the screen: ${why}. An agent can propose it with the tool account_propose once the conversation is open.`))
 }
 
 /** 작업 · 블록을 맡기며 여는 새 대화(core TaskStart)의 계정도 같은 기준으로. 계정을 지정하지 않았으면 보지 않는다 */
@@ -45,7 +45,7 @@ export function startOk(req: Pick<FastifyRequest, 'headers'>, chats: { costlyPic
 /** sample: 예제 모드 · 시험이면 이 컴퓨터의 실제 계정을 보이지 않는다 (그림 · CI 산출물에 남지 않게) */
 /** Codex 계정 (11/20 시안 4절)은 같은 모양으로 /api/codex-accounts에 */
 /** usage = 계정마다 Claude Code 사용량 묻기 (agentRunner.ts의 usageOf): 화면이 목록을 읽을 때 비었거나 오래된 한도를 뒤에서 하나씩 채우고, 채우면 화면에 알린다 (refreshLimits) */
-export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAccounts, sample: boolean, usage?: AgentRunner['usage'], changed?: () => void, chats?: { /** 대화 종류마다 다른 계정을 직접 골라 도는 열린 대화 수 */ picked(): C.ClaudeAccounts['picked']; /** 쉬는 열린 대화를 계정 규칙에 다시 맞춘다 */ sync(): void }, relay?: AccountsRelay): void {
+export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAccounts, sample: boolean, usage?: AgentRunner['usage'], changed?: () => void, chats?: { /** 대화 종류마다 다른 계정을 직접 골라 도는 열린 대화 수 */ picked(): C.ClaudeAccounts['picked']; /** 쉬는 열린 대화를 계정 규칙에 다시 맞춘다 */ sync(): void }, relay?: AccountsRelay): (req: FastifyRequest, id: unknown) => Promise<boolean> {
   // 예제 한도: 첫 계정은 반쯤, 둘째는 80%를 넘겨 주황, 셋째부터 아직 모름 (그림에 막대가 보이게)
   const LIMITS: (C.ClaudeAccountRow['limits'])[] = [
     { five: { used: 34, resetsAt: '2026-10-21T14:00:00.000Z' }, week: { used: 62, resetsAt: '2026-10-24T00:00:00.000Z' }, at: '2026-10-21T10:00:00.000Z' },
@@ -64,6 +64,7 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
   const fit = (s: C.ClaudeAccounts): C.ClaudeAccounts => { chats?.sync(); return shown(s) }
   // 서버 › 기기에 올릴 로그인한 계정 (이름 · 요금제만, devices.ts)
   // 앱으로 더한 계정은 로그인이 풀려도 싣는다 (12/2 「다른 기기에 로그인하기」: 다른 기기 화면에서 다시 로그인을 건다). 로그인 중이면 주소 · 코드도
+  // 기본 로그인에 붙인 이름(named)은 싣지 않는다: 서버는 이름이 있으면 더한 계정으로 보아(deviceServer.ts signedOut), 걸어 둔 기기 로그아웃이 끝나지 않는다 (12/26 독립 검토)
   if (!sample) setDeviceAccounts(accounts.kind, () => accounts.state().accounts.filter((a) => a.login || a.id !== C.DEFAULT_ACCOUNT).map((a) => ({
     kind: accounts.kind, ...(a.id !== C.DEFAULT_ACCOUNT && { name: a.name, id: a.id }), ...(a.plan && { plan: a.plan }), ...(a.limits && { limits: a.limits }),
     ...(!a.login && { off: true as const }), ...(a.signing && { signing: { ...(a.signing.url && { url: a.signing.url.slice(0, 2000) }), ...(a.signing.userCode && { userCode: a.signing.userCode.slice(0, 40) }), ...(a.signing.error && { error: a.signing.error.slice(0, 300) }) } }),
@@ -107,6 +108,14 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
   /** 콘솔 계정의 월 한도 (달러, null = 지움) */
   app.post<{ Params: { id: string } }>(`${base}/:id/limit`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return shown(accounts.setLimit(req.params.id, parseBody(C.SpendLimitBody, req.body).limit)) })
   app.post<{ Params: { id: string } }>(`${base}/:id/login`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return shown(accounts.login(req.params.id)) })
+  /** 로그아웃만 (줄은 남는다). 예제 모드에서는 하지 않는다: 기기 기본 로그인은 이 컴퓨터의 진짜 로그인이다 */
+  app.post<{ Params: { id: string } }>(`${base}/:id/logout`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => {
+    userOnly(req)
+    if (sample) throw new WorkbenchError(409, t('예제 모드에서는 로그아웃하지 않습니다', 'Signing out is off in example mode'))
+    return fit(await accounts.logout(req.params.id))
+  })
+  /** 보이는 이름만 바꾼다 (비밀번호를 묻지 않는다, appPasswordGuard.ts NOT_ASKED) */
+  app.patch<{ Params: { id: string } }>(`${base}/:id`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return shown(accounts.rename(req.params.id, parseBody(C.RenameAccountBody, req.body).name)) })
   /** 브라우저가 코드를 보여 주면 그 코드를 넘긴다 */
   app.post<{ Params: { id: string } }>(`${base}/:id/code`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return shown(accounts.code(req.params.id, parseBody(C.AccountCodeBody, req.body).code)) })
   app.post(`${base}/roles`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => {
@@ -123,4 +132,12 @@ export function registerClaudeAccounts(app: FastifyInstance, accounts: ClaudeAcc
   })
   app.delete<{ Params: { id: string } }>(`${base}/:id`, replies(C.ClaudeAccounts), async (req): Promise<C.ClaudeAccounts> => { userOnly(req); return fit(relay?.remote() ? accounts.remove(req.params.id) : removeHere(accounts, req.params.id)) })
   app.addHook('onClose', async () => accounts.stopAll())
+  /** 이 계정을 고르면 쓴 만큼 돈을 낼 수 있는가 (앱 비밀번호를 묻는 표가 읽는다, appPasswordGuard.ts). 서버의 계정을 확인하지 못하면 그렇다고 본다 */
+  return async (req, id) => {
+    const cfg = remoteFor(req)
+    const list = await (cfg ? fromServer(cfg) : Promise.resolve(shown(accounts.state()))).catch(() => undefined)
+    // 「기본을 따름」은 지금의 기본 계정으로 본다
+    const a = list?.accounts.find((x) => x.id === (id === C.KIND_ACCOUNT ? list.base : id))
+    return !a || !!a.cost || (!sample && !cfg && !!accounts.paid(a.id))
+  }
 }

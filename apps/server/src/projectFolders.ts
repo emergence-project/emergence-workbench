@@ -18,7 +18,7 @@ import type { Workbench } from './workbench.js'
 
 /** 맨 위 표준 폴더와 에이전트 편집 규칙 (D7). 순서가 STATUS.md에 보이는 순서다 */
 export const STANDARD_FOLDERS = [
-  { name: 'workbench', role: '앱: 주제·노트·작업·결정·규칙·일지', edit: '앱 형식(docs/repo-format.md)대로. 해결 노트·확인한 개념노트·accepted 규칙과 결정은 허락받은 뒤' },
+  { name: 'workbench', role: '앱: 주제·노트·작업·결정·규칙·운영 문서·일지', edit: '앱 형식(docs/repo-format.md)대로. 해결 노트·확인한 개념노트·accepted 규칙과 결정은 허락받은 뒤' },
   { name: 'docs', role: '우리가 쓴 글: 설계·안내·원고·검토 보고(reviews/)', edit: '저장소 규칙대로. 원고는 사용자가 요청할 때만' },
   { name: 'sources', role: '원자료와 받은 원본', edit: '고치지 않는다. 근거로만 쓴다' },
   { name: 'code-space', role: '패키지·스크립트·예제·테스트·모형 정의', edit: '저장소 규칙대로' },
@@ -28,6 +28,8 @@ export const STANDARD_FOLDERS = [
 
 export const DECISIONS_DIR = 'decisions'
 export const RULES_DIR = 'rules'
+/** 운영 문서 (명세 158, operatingDocs.ts) */
+export const OPERATIONS_DIR = 'operations'
 /** 결정 파일 이름: 날짜-이름.md (Court-Precedents와 같은 모양) */
 export const DECISION_FILE = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*\.md$/
 /** 규칙 파일 이름: 이름.md */
@@ -86,7 +88,7 @@ export function folderMap(wb: Workbench): FolderMap {
 export interface GovernDoc { file: string; title: string; status: string }
 
 /** 폴더 맨 위의 .md (이름 모양은 agent:check가 본다) */
-function readDocs(wb: Workbench, dir: string): GovernDoc[] {
+export function readDocs(wb: Workbench, dir: string): GovernDoc[] {
   const abs = path.join(wb.root, dir)
   let names: string[]
   try { names = fs.readdirSync(abs) } catch { return [] }
@@ -104,7 +106,11 @@ function readDocs(wb: Workbench, dir: string): GovernDoc[] {
   })
 }
 
-/** workbench/rules/의 프로젝트 규칙 */
-export const listRules = (wb: Workbench): GovernDoc[] => readDocs(wb, RULES_DIR)
+/** 한 겹 하위 폴더의 이름 (이름순). 링크는 따라가지 않는다 */
+export function subFolders(wb: Workbench, dir: string): string[] {
+  try { return fs.readdirSync(path.join(wb.root, dir), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name).sort((a, b) => a.localeCompare(b)) } catch { return [] }
+}
+/** workbench/rules/의 프로젝트 규칙: 맨 위, 그다음 한 겹 폴더마다 (명세 158) */
+export const listRules = (wb: Workbench): GovernDoc[] => [RULES_DIR, ...subFolders(wb, RULES_DIR).map((f) => path.join(RULES_DIR, f))].flatMap((d) => readDocs(wb, d))
 /** workbench/decisions/의 결정 */
 export const listDecisions = (wb: Workbench): GovernDoc[] => readDocs(wb, DECISIONS_DIR)

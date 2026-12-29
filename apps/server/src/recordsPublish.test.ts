@@ -197,7 +197,7 @@ describe('기록을 쓰면 저절로 올린다 (recordsAutoPublishMs)', () => {
     try {
       const id = (await app.inject({ method: 'POST', url: '/api/researches', payload: { path: mac, createWorkbench: true } })).json().id
       const R = `/api/researches/${id}/problems`
-      // 앱은 흐름을 읽기만 한다 (명세 113). `pnpm agent:problem`이나 옛 판이 쓴 흐름 파일은 다음 쓰기 요청과 함께 올라간다
+      // 앱은 흐름을 읽기만 한다 (명세 113). 옛 판이 쓴 흐름 파일은 다음 쓰기 요청과 함께 올라간다
       const flows = problemWriter(mac), touch = async () => { expect((await app.inject({ method: 'POST', url: `/api/researches/${id}/changes/seen`, payload: {} })).statusCode).toBe(200) }
       const made = await flows.inject({ method: 'POST', url: R, payload: { question: 'Is the flow on GitHub?', if_yes: '예이면의 한 문장', if_no: '아니오이면의 한 문장', reader: '독자' } })
       expect(made.statusCode).toBe(200)

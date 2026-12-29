@@ -18,7 +18,7 @@ const nudgeItem = user(NUDGE_TEXT, { auto: true, nudge: true })
 const kid = (items: ChatItem[], o: Partial<Stored> = {}): Stored => ({ id: 'k', rid: '_app', title: 'k', state: 'idle', scope: { kind: 'app' }, changed: [], todos: [], claims: [], items, created: at, updated: at, mode: 'auto', model: 'opus', effort: 'medium', write: 'notes', agent: 'claude-code', ...o }) as Stored
 
 const ends = (o: Partial<KidTurnEnd> = {}): KidTurnEnd & { sent: string[]; noted: number } => {
-  const r = { sent: [] as string[], noted: 0, note: () => { r.noted++ }, send: (_m: { text: string }, p: string) => { r.sent.push(p) }, save: () => {}, open: () => true, unread: () => false, ...o }
+  const r = { sent: [] as string[], noted: 0, note: () => { r.noted++ }, send: (_m: { text: string }, p: string) => { r.sent.push(p) }, save: () => {}, open: () => true, unread: () => false, later: () => {}, ...o }
   return r
 }
 
@@ -36,6 +36,21 @@ describe('보고 부탁의 가장자리', () => {
     await new Promise((r) => setTimeout(r, 0))
     expect(o.noted).toBe(0)
     expect(c.items.at(-1)).toMatchObject({ kind: 'user', auto: true, nudge: true })
+  })
+
+  it('하위 에이전트가 뒤에서 돌면 부탁도 깨우기도 미룬다. 셸 명령 · 끝난 하위 에이전트는 기다리지 않는다 (12/26)', async () => {
+    const job = (kind: 'agent' | 'shell', state: 'running' | 'done' = 'running') => ({ id: kind, kind, title: '', state, started: at })
+    const run = async (o: Partial<Stored>) => {
+      const later = vi.fn(), e = ends({ later })
+      kidTurnEnded(kid([user('조사해'), said('기다립니다')], { live: true, tasks: 1, ...o }), e)
+      await new Promise((r) => setTimeout(r, 0))
+      return [later.mock.calls.length, e.sent.length, e.noted]
+    }
+    expect(await run({ jobs: [job('agent')] })).toEqual([1, 0, 0])
+    expect(await run({ jobs: [job('shell')] })).toEqual([0, 1, 0])
+    expect(await run({ jobs: [job('agent', 'done'), job('shell')] })).toEqual([0, 1, 0])
+    // 끝났다는 알림을 놓쳐 「도는 중」으로 남은 일: 도는 것이 없다는 수(tasks)를 믿는다
+    expect(await run({ tasks: undefined, jobs: [job('agent')] })).toEqual([0, 1, 0])
   })
 
   it('부탁 표시(nudge)로 부탁한 차례를 센다: 앱이 다시 켜져 이어 간 말(resumed)은 건너뛰고, 멈춤으로 끊긴 차례는 「보고 없음」이 아니다', () => {

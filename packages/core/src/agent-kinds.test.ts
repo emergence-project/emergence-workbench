@@ -1,7 +1,7 @@
 // 대화 종류 판별 (12/1): 겹치는 경우의 차례 중앙 > 피드백 처리 > 기록 > 하위 > 앱 고치기 > 프로젝트
 import { describe, expect, it } from 'vitest'
 import { convKindOf, KIND_RIDS, kindVia } from './agent-kinds.js'
-import { KIND_EFFORTS, normalizeAgentSettings } from './agent-settings.js'
+import { CHAT_PICK_MAX, KIND_EFFORTS, normalizeAgentSettings } from './agent-settings.js'
 import { APP_RID, CENTRAL_RID, CHAT_EFFORTS } from './contract/agentChatsItems.js'
 
 const rec = { target: 'records', id: 'r1' }
@@ -41,7 +41,9 @@ describe('앱이 정하는 값 (limits, 12/2)', () => {
     expect(normalizeAgentSettings({ limits: { compactCentralPct: null, compactOtherPct: null } }, s).limits).toEqual({ chats: 2 })
     expect(normalizeAgentSettings({ limits: { chats: null, compactCentralPct: null, compactOtherPct: null } }, s).limits).toBeUndefined()
     expect(normalizeAgentSettings({ limits: { chats: 0, compactCentralPct: 123 } }).limits).toBeUndefined()
-    expect(normalizeAgentSettings({ limits: { chats: 9 } }).limits).toBeUndefined()
+    // 8보다 큰 수도 고른다 (12/26). 컴퓨터마다의 상한은 서버가 지킨다
+    expect(normalizeAgentSettings({ limits: { chats: CHAT_PICK_MAX } }).limits).toEqual({ chats: 32 })
+    expect(normalizeAgentSettings({ limits: { chats: CHAT_PICK_MAX + 1 } }).limits).toBeUndefined()
     expect(normalizeAgentSettings({}, s).limits).toEqual(s.limits)
   })
 })

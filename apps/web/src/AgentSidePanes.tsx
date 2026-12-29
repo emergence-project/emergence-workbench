@@ -1,7 +1,7 @@
 /**
  * 오른쪽 사이드바 「작업 현황」 · 「변경사항」 칸의 대화 종류별 내용 (11/30 사용자 결정, 시안 chat-screen 3절 안 C 「구조 통일」).
  * 모든 대화가 같은 세 칸(이 대화 · 작업 현황 · 변경사항)을 쓰고, 칸 안의 내용만 다르다:
- * - 작업 현황: 보통 대화는 내 차례 · 할 일 단계 · 승인한 계획 · 관리하는 대화 · 백그라운드(하위 에이전트 · 명령), 중앙은 내 차례와 관리하는 대화(CentralBoard), 토론은 단계와 판정
+ * - 작업 현황: 보통 대화는 내 차례 · 작업 목록 · 할 일 단계 · 승인한 계획 · 관련 대화 · 백그라운드(하위 에이전트 · 명령), 중앙은 내 차례와 작업 목록(CentralBoard), 토론은 단계와 판정
  * - 변경사항: 보통 대화는 고친 파일과 검토(AgentChats.tsx), 중앙은 하위 대화가 바꾼 것 모음
  */
 import { useState } from 'react'
@@ -14,30 +14,30 @@ import { relativeTime } from './format'
 import { StatusDot } from './parts/StatusDot'
 import { TodoList } from './AgentChatItems'
 import { todosNow } from './agentSeen'
-import { BoardError, hasTurn, KidsSection, TurnSection, useBoard } from './WorkBoard'
+import { BoardError, boardShown, hasTurn, RelatedSection, TurnSection, useBoard, whoOf } from './WorkBoard'
 import { WorkSection } from './WorkNote'
-import { workShown } from './workNoteRows'
 import { Delta, stateName, useChatList } from './AgentChatParts'
-import { STAGE_NAME } from './Debate'
+import { STAGE_NAME, debateStep, debateSteps, stageName } from './Debate'
 import { V_NAME, Who } from './CentralRoom'
 import { JobsSection } from './AgentJobs'
 import { CentralBoard } from './CentralChat'
 import { IconButton } from './parts/Button'
+import { Tag } from './parts/Tag'
 import { Sheet } from './phone/Sheet'
 import { jobActive } from './backgroundJobs'
 
 type Plan = Extract<ChatItem, { kind: 'ask' }>
 
-/** 보통 대화의 작업 현황 (12/23 차례, 명세 127): 내 차례 → 할 일 단계(에이전트가 세운 목록) → 승인한 계획 → 관리하는 대화 → 백그라운드(하위 에이전트 · 뒤에서 도는 명령, AgentJobs.tsx) */
+/** 보통 대화의 작업 현황 (12/23 차례, 명세 127): 내 차례 → 작업 목록 → 할 일 단계(에이전트가 세운 목록) → 승인한 계획 → 관련 대화 → 백그라운드(하위 에이전트 · 뒤에서 도는 명령, AgentJobs.tsx) */
 export function ChatWorkPane({ chat, onError }: { chat: Chat; onError(m: string): void }) {
   const plan = [...chat.items].reverse().find((i): i is Plan => i.kind === 'ask' && i.plan !== undefined && i.answer === 'allow')
-  // 다른 컴퓨터의 대화도 받는다: 그 대화의 작업 설명을 읽기만 한다 (관리하는 대화는 서버가 비워 준다)
-  const { rows, work, error } = useBoard(chat.id)
+  // 다른 컴퓨터의 대화도 받는다: 그 대화의 작업 설명을 읽기만 한다 (맡긴 대화는 서버가 비워 준다)
+  const { rows, board, now, error } = useBoard(chat.id)
   const done = chat.todos.filter((x) => x.state === 'completed').length
-  const empty = !plan && !chat.todos.length && !chat.tasks && !rows.length && !chat.jobs?.length && !hasTurn(chat) && !workShown(work)
+  const empty = !plan && !chat.todos.length && !chat.tasks && !chat.jobs?.length && !hasTurn(chat) && !boardShown(board, now)
   return <>
     <TurnSection chat={chat} rows={rows} />
-    <WorkSection chat={chat.id} work={work} />
+    <WorkSection chat={chat.id} board={board} who={whoOf(chat)} turn={hasTurn(chat)} now={now} />
     {chat.todos.length > 0 && (
       <section data-ui="작업 현황 할 일">
         <h3 className="cb-h">{t('할 일', 'To-do')} <span className="muted">{done} / {chat.todos.length}</span></h3>
@@ -50,7 +50,7 @@ export function ChatWorkPane({ chat, onError }: { chat: Chat; onError(m: string)
         <div className="ac-work-plan"><MemoText text={plan.plan ?? ''} /></div>
       </section>
     )}
-    <KidsSection chat={chat.id} rows={rows} />
+    <RelatedSection board={board} now={now} />
     {error && <BoardError error={error} />}
     <JobsSection chat={chat} onError={onError} />
     {/* 무엇이 도는지 모르는 백그라운드(일 사건을 내지 않는 실행기)만 수로 */}
@@ -63,7 +63,7 @@ export function ChatWorkPane({ chat, onError }: { chat: Chat; onError(m: string)
   </>
 }
 
-/** 토론 대화의 작업 현황: 단계(각자 답 → 서로 비판 → 고친 답 → 정리)와 참가자마다의 판정 */
+/** 토론 대화의 작업 현황: 단계(각자 답 → 사회자가 물음 → 정리)와 참가자마다의 판정 */
 export function DebateWorkPane({ chat }: { chat: Chat }) {
   const d = chat.debate
   if (!d) return null
@@ -71,15 +71,15 @@ export function DebateWorkPane({ chat }: { chat: Chat }) {
   return <>
     <section data-ui="토론 단계 목록">
       <h3>{t('단계', 'Stages')}</h3>
-      {(['answer', 'critique', 'revise', 'sum'] as const).map((s) => {
+      {debateSteps(d).map((s) => {
         const ran = chat.items.some((x) => x.kind === 'member' && x.stage === s)
-        const now = d.step === s
+        const now = debateStep(d) === s
         return <div key={s} className="ac-work-row">{ran && !now ? <span className="ac-todo-mark done">{Icon.check}</span> : now ? <StatusDot s="in-progress" name={t('지금', 'Now')} /> : <span className="ac-todo-mark box" />}<span>{STAGE_NAME[s]}</span></div>
       })}
     </section>
     <section data-ui="토론 판정 목록">
       <h3>{t('판정', 'Verdicts')}</h3>
-      {answers.map((a, i) => <div key={i} className="ac-work-row"><Who agent={a.by} /><span className="muted">{a.stage ? STAGE_NAME[a.stage] : ''}</span><span className="verdict-chip">{V_NAME[a.verdict!]}</span></div>)}
+      {answers.map((a, i) => <div key={i} className="ac-work-row"><Who agent={a.by} /><span className="muted">{a.stage ? stageName(a.stage, a.round) : ''}</span><Tag className="verdict-tag">{V_NAME[a.verdict!]}</Tag></div>)}
       {!answers.length && <span className="muted ac-hint">{t('아직 판정이 없습니다', 'No verdicts yet')}</span>}
     </section>
   </>

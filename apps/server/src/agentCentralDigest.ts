@@ -1,16 +1,14 @@
 /**
  * 중앙에게 넘기는 하위 대화 요약 글 (agentCentral.ts에서 떼어 냄, 11/20). 상태 없는 순수 함수만 둔다:
- * 보고 절 찾기(kidReport) · 보고 부탁 차례(nudgedLast) · 마지막 글(lastReport) · 한 줄 표지(kidSig) · 요약(digestOf) · 자르기(cut · tail).
+ * 보고 절 찾기(kidReport) · 보고 부탁 차례(nudgedLast) · 마지막 글(lastReport) · 주 대화의 검토에 줄 보고(reportsSince) · 한 줄 표지(kidSig) · 요약(digestOf) · 자르기(cut · tail).
  */
-import { APP_RID, type CentralKid, type ChatItem } from '@rw/core/contract/agentChats'
+import { REPORT_HEAD } from '@rw/core'
+import { APP_RID, type CentralKid, type Chat, type ChatItem } from '@rw/core/contract/agentChats'
 
 /** 중앙에게 넘기는 하위 대화 한 줄의 마지막 글 길이 */
 export const REPORT_CHARS = 300
 /** 하위 대화가 차례 끝에 남기는 보고(「## 보고」 절)의 길이 상한. 깨우기 · chat_list에 이 안에서 자르지 않고 싣는다 (11/19) */
 export const KID_REPORT_MAX = 2000
-
-/** 보고 절의 머리 줄: 「## 보고」 (굵게 · 쌍점도 받는다) */
-const REPORT_HEAD = /^\s*(#{1,4}\s*|\*\*)(보고|Report)[:：]?(\*\*)?\s*$/
 
 /**
  * 하위 대화가 차례 끝에 남긴 보고 (agentPrompts.ts reportBrief의 「## 보고」 절, 11/19 사용자 "하위대화가 요약해서 보고").
@@ -53,6 +51,23 @@ export function lastReport(items: ChatItem[], n = REPORT_CHARS): string | undefi
   return undefined
 }
 
+/** 주 대화의 검토에 줄 보고의 길이: 하나의 한도와 모두의 한도 (명세 168 C11) */
+const REVIEW_REPORT = 1500, REVIEW_REPORTS = 10_000
+/**
+ * 주 대화가 연 하위 대화마다 마지막 보고 (명세 168 C11): since(앞 검토를 시작한 때) 뒤에 온 것만, 최근 것 먼저.
+ * 보고 절이 있으면 그 절을, 없으면 마지막 글을 쓴다. 일하는 중인 대화의 글은 보고가 아니라 뺀다(끝나면 다음 검토에 든다).
+ * 많으면 보고마다 짧게 잘라 모두 싣는다: 뺀 보고는 다음 검토에도 오지 않는다
+ */
+export function reportsSince(kids: readonly Pick<Chat, 'title' | 'items' | 'state'>[], since = ''): { title: string; text: string }[] {
+  const got = kids.flatMap((k) => {
+    if (k.state === 'running' || k.state === 'waiting' || k.state === 'queued') return []
+    const own = kidReport(k.items), said = [...k.items].reverse().find((it) => it.kind === 'text' && !it.sub && (own ? it.text.split('\n').some((l) => REPORT_HEAD.test(l)) : !!it.text.trim()))
+    const text = own ?? lastReport(k.items, REVIEW_REPORT)
+    return said && text && said.at > since ? [{ title: k.title, text, at: said.at }] : []
+  }).sort((a, b) => b.at.localeCompare(a.at)), max = Math.min(REVIEW_REPORT, Math.floor(REVIEW_REPORTS / Math.max(1, got.length)))
+  return got.map(({ title, text }) => ({ title, text: cut(text, max) }))
+}
+
 export function oneLine(s: string, n: number): string {
   return cut(s.replace(/\s+/g, ' ').trim(), n)
 }
@@ -66,7 +81,7 @@ export const kidSig = (k: CentralKid) => JSON.stringify([k.state, k.wait, k.ask?
  */
 export function digestOf(kids: CentralKid[], held = 0, seen?: ReadonlyMap<string, string>): string {
   const open = kids.filter((k) => !k.archived)
-  const wait = held ? `\n[Held app tasks waiting for free memory: ${held}; the app opens them]` : ''
+  const wait = held ? `\n[Held app tasks waiting for free memory or CPU:${held}; the app opens them]` : ''
   if (!open.length) return `[Sub-conversations: none open]${wait}`
   const same = seen ? open.filter((k) => seen.get(k.id) === kidSig(k)).length : 0
   return [same ? '[Sub-conversations; "unchanged" = same as your last turn]' : '[Sub-conversations]', ...open.map((k) => {

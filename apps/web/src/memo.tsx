@@ -12,6 +12,8 @@ import { textLinks } from './textLinks'
 import { AppLinkCode, AppLinkText, MdLink, WebLink } from './AppLinkText'
 import { draftMap } from './unsent'
 import { TextButton } from './parts/Button'
+import { PickChip } from './parts/PickChip'
+import { Tag } from './parts/Tag'
 import { TitleText } from './parts/cardParts'
 export { AppLinkProvider } from './AppLinkText'
 
@@ -35,7 +37,7 @@ function InlineText({ parts, inLink }: { parts: Inline[]; inLink?: boolean }) {
     if (held) return <ChipHold key={i} opening={held}><InlineText parts={[p]} /></ChipHold>
     switch (p.kind) {
       case 'math': return <span key={i} className={p.display ? 'memo-math-block' : undefined} dangerouslySetInnerHTML={{ __html: katex.renderToString(p.tex, { throwOnError: false, displayMode: !!p.display }) }} />
-      case 'bold': return <strong key={i}>{p.text}</strong>
+      case 'bold': return <strong key={i}><InlineText parts={parseInline(p.text)} inLink={inLink} /></strong>
       case 'code': return inLink ? <code key={i} className="memo-code">{p.text}</code> : <AppLinkCode key={i} text={p.text} />
       // 앱 안 링크 · 저장소 경로 링크의 이름은 코드 글씨로 그리지 않는다 (기호 + 밑줄 글로 코드와 가름, 12/2 피드백 19:13)
       case 'link': { const name = p.text.replace(/`/g, ''); return <MdLink key={i} to={p.href} name={name}>{p.href.startsWith('#/') || looksLikeRepoPath(p.href) ? <TitleText text={name} /> : <InlineText parts={parseInline(p.text)} inLink={/^https?:\/\//.test(p.href)} />}</MdLink> }
@@ -68,7 +70,7 @@ function MemoBlockView({ b }: { b: MemoBlock }) {
     case 'list': {
       // 번호는 항목마다 value로 준다 (하위 항목이 섞여도, 첫 번호가 1이 아니어도 적은 차례대로)
       const Tag = b.items.some((it) => it.ordered) ? 'ol' : 'ul'
-      return <Tag>{b.items.map((it, j) => <li key={j} value={it.num} style={{ marginLeft: `calc(var(--sp-4) * ${it.depth})`, listStyleType: it.ordered ? undefined : it.depth === 0 ? 'disc' : it.depth === 1 ? 'circle' : 'square' }}><InlineText parts={it.inline} /></li>)}</Tag>
+      return <Tag>{b.items.map((it, j) => <li key={j} value={it.num} data-depth={it.depth} style={{ marginLeft: `calc(var(--sp-4) * ${it.depth})`, listStyleType: it.ordered ? undefined : it.depth === 0 ? 'disc' : it.depth === 1 ? 'circle' : 'square' }}><InlineText parts={it.inline} /></li>)}</Tag>
     }
   }
 }
@@ -78,6 +80,13 @@ export function MemoText({ text }: { text: string }) {
   const blocks = useMemo(() => parseMemo(text), [text])
   const paths = useMemo(() => textPaths(text), [text])
   return <TextPathsContext.Provider value={paths}><div className="memo-text">{blocks.map((b, i) => <MemoBlockView key={i} b={b} />)}</div></TextPathsContext.Provider>
+}
+
+/** 메모 본문의 한 줄만: 굵게 · 코드 · 수식 · 링크를 그리고, 줄 앞의 목록 · 제목 기호는 글자 그대로 둔다. 감싸는 칸에 memo-text를 붙인다 (기록 카드의 첫 줄 제목, 12/27 피드백 09:15) */
+export function MemoLine({ text }: { text: string }) {
+  const parts = useMemo(() => parseInline(text), [text])
+  const paths = useMemo(() => textPaths(text), [text])
+  return <TextPathsContext.Provider value={paths}><InlineText parts={parts} /></TextPathsContext.Provider>
 }
 
 /** 메모 입력칸. 빠른 메모 창과 메모 탭이 함께 쓴다 */
@@ -126,8 +135,8 @@ export function MemoComposer({ target, targetLabel, autoFocus, compact, keepDraf
         placeholder={compact ? t(`${targetLabel}에 메모 — 생각, 의문, 다음 할 일 (- 목록, $수식$)`, `Memo on ${targetLabel}: thoughts, doubts, next steps (- list, $math$)`) : t('떠오른 생각을 적고 ⌘↵ — Esc로 닫기. - 로 목록, $…$로 수식', 'Write a thought and press ⌘↵. Esc closes. - for a list, $…$ for math')}
         onText={setText} />
       <div className="memo-bar">
-        <span className="memo-chip" data-ui="붙는 곳" title={t('이 메모가 붙는 곳', 'Where this memo is attached')}>↳ {targetLabel}</span>
-        <button data-ui="할 일로 버튼" className={`memo-chip${todo ? ' on' : ''}`} onClick={() => setTodo((v) => !v)} aria-pressed={todo}>{t('할 일로', 'As to-do')}</button>
+        <Tag label line className="memo-at" data-ui="붙는 곳" title={t('이 메모가 붙는 곳', 'Where this memo is attached')}>↳ {targetLabel}</Tag>
+        <PickChip data-ui="할 일로 버튼" on={todo} onClick={() => setTodo((v) => !v)}>{t('할 일로', 'As to-do')}</PickChip>
         {error && <span className="error-text">{error}</span>}
         <span className="sp" />
         <span className="memo-hint">{t('오늘 일지에 저장 · ⌘↵', "Saves to today's journal · ⌘↵")}</span>

@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import { readSubjects, acceptedSubjects, subjectLabel } from './subjects.js'
 import { setImmediate } from 'node:timers/promises'
 import { hashOf } from './fsutil.js'
+import { hold } from './inUse.js'
 import { bodyHits } from './bodyHits.js'
 import { REFRESH_MS } from './readCache.js'
 import type { LibraryNote } from './libraryNotes.js'
@@ -56,6 +57,8 @@ export interface ListQuery {
   filter?: ConceptFilter
   /** 'all'에서 빈 노트(제목·틀뿐)도 보이기. 찾기 중에는 늘 보인다 */
   showEmpty?: boolean
+  /** 프로젝트 공통지식만 (명세 165) */
+  scope?: 'shared'
   offset?: number
   limit?: number
 }
@@ -69,10 +72,13 @@ export interface ListQuery {
 // 11: 한 줄 요약(summary) — 없는 개념노트 화면의 「비슷한 노트」 (2026-11-30)
 // 12: 이름 key가 기호 · 그리스 문자를 남김(core topicKey, 명세 54), 제안용 느슨한 key(names.loose) (2026-12-11)
 // 13: 노트 id가 라이브러리 안 경로 (하위 폴더 · 한글 · 공백 이름도 노트, 명세 86). 파일 이름 이름(rank 2)은 경로의 마지막 칸 (2026-12-12)
-const SCHEMA = 13
+// 14: 지식 종류(scope) — 지식 화면의 「프로젝트」 탭 (명세 165, 2026-12-29)
+const SCHEMA = 14
 
 export class ConceptIndex {
   readonly db: DatabaseSync // 색인 밖의 읽기 질의(conceptBrief의 같은 이름)도 쓴다
+  /** 열어 둔 색인 파일은 저장 공간 정리가 지우지 않는다 (inUse.ts) */
+  private free = () => {}
   private lastRefresh = -Infinity
   private pending: Promise<void> | null = null
   private dirty = false
@@ -88,13 +94,14 @@ export class ConceptIndex {
   constructor(readonly lib: string, dbFile = ':memory:') {
     if (dbFile !== ':memory:') fs.mkdirSync(path.dirname(dbFile), { recursive: true })
     this.db = new DatabaseSync(dbFile)
+    if (dbFile !== ':memory:') this.free = hold(dbFile)
     const v = (this.db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version
     if (v !== SCHEMA) {
       this.db.exec('DROP TABLE IF EXISTS notes; DROP TABLE IF EXISTS names; DROP TABLE IF EXISTS links; DROP TABLE IF EXISTS fts; DROP TABLE IF EXISTS note_details; DROP TABLE IF EXISTS note_subjects; DROP TABLE IF EXISTS index_meta; DROP TABLE IF EXISTS cites;')
       this.db.exec(`
         CREATE TABLE notes (id TEXT PRIMARY KEY, key TEXT NOT NULL, title TEXT NOT NULL, subject TEXT NOT NULL, aliases TEXT NOT NULL,
           unfinished TEXT NOT NULL, is_unfinished INTEGER NOT NULL, is_empty INTEGER NOT NULL, checked TEXT NOT NULL,
-          locked INTEGER NOT NULL, mtime REAL NOT NULL, size INTEGER NOT NULL, has_source INTEGER NOT NULL, sources INTEGER NOT NULL, subjects TEXT NOT NULL, summary TEXT NOT NULL);
+          locked INTEGER NOT NULL, mtime REAL NOT NULL, size INTEGER NOT NULL, has_source INTEGER NOT NULL, sources INTEGER NOT NULL, subjects TEXT NOT NULL, summary TEXT NOT NULL, scope TEXT NOT NULL);
         CREATE TABLE index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE TABLE note_subjects (note TEXT NOT NULL, subject TEXT NOT NULL, position INTEGER NOT NULL, PRIMARY KEY(note, subject));
         CREATE INDEX note_subjects_path ON note_subjects(subject, note);
@@ -128,8 +135,9 @@ export class ConceptIndex {
   }
 
   close(): void | Promise<void> {
-    if (this.pending) return this.pending.then(() => this.db.close(), () => this.db.close())
-    this.db.close()
+    const end = () => { this.db.close(); this.free() }
+    if (this.pending) return this.pending.then(end, end)
+    end()
   }
   invalidate(): void { this.dirty = true; this.lastRefresh = -Infinity }
 
@@ -188,7 +196,7 @@ export class ConceptIndex {
       'DELETE FROM fts WHERE rowid = (SELECT rowid FROM notes WHERE id = ?)',
       'DELETE FROM note_subjects WHERE note = ?', 'DELETE FROM notes WHERE id = ?', 'DELETE FROM note_details WHERE id = ?', 'DELETE FROM names WHERE id = ?', 'DELETE FROM links WHERE src = ?', 'DELETE FROM cites WHERE src = ?',
     ].map((s) => this.db.prepare(s))
-    const insNote = this.db.prepare('INSERT INTO notes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+    const insNote = this.db.prepare('INSERT INTO notes VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     const insSubject = this.db.prepare('INSERT INTO note_subjects VALUES (?,?,?)')
     const insDetails = this.db.prepare('INSERT INTO note_details VALUES (?,?,?)')
     const insName = this.db.prepare('INSERT INTO names VALUES (?,?,?,?)')
@@ -227,7 +235,7 @@ export class ConceptIndex {
           empty: unf.includes(EMPTY_NOTE), study: meta.study, mtime: c.mtime, hash: hashOf(raw), format: 'md', unfinished: unf, checked, locked: meta.locked }
         const knowledge = parseKnowledgeMarkdown(raw, c.mtime, c.size, fm)
         const { lastInsertRowid } = insNote.run(c.id, key, meta.title, subject, JSON.stringify(meta.aliases), JSON.stringify(unf), unf.length ? 1 : 0,
-          unf.includes(EMPTY_NOTE) ? 1 : 0, checked, meta.locked ? 1 : 0, c.mtime, c.size, hasSource(meta, body) ? 1 : 0, cites.size, JSON.stringify(ids), firstSentence(knowledge.summary))
+          unf.includes(EMPTY_NOTE) ? 1 : 0, checked, meta.locked ? 1 : 0, c.mtime, c.size, hasSource(meta, body) ? 1 : 0, cites.size, JSON.stringify(ids), firstSentence(knowledge.summary), meta.scope ?? '')
         for (const k of cites) insCite.run(c.id, k)
         ids.forEach((id, position) => insSubject.run(c.id, id, position))
         insDetails.run(c.id, JSON.stringify(library), JSON.stringify(knowledge))
@@ -271,10 +279,10 @@ export class ConceptIndex {
   }
 
   /**
-   * 본문 찾기 (에이전트 입구 search_library): 모든 낱말이 이름·다른 이름·본문 어딘가에 있는 노트와,
+   * 본문 찾기 (에이전트 입구 library_search): 모든 낱말이 이름·다른 이름·본문 어딘가에 있는 노트와,
    * 낱말이 있는 줄마다 그 줄이 속한 절 제목. 노트 전체를 읽지 않고 필요한 절로 가게 한다.
    */
-  /** hits의 line은 머리말을 뺀 본문의 줄 번호 (read_concept의 body와 같은 기준) */
+  /** hits의 line은 머리말을 뺀 본문의 줄 번호 (concept_read의 body와 같은 기준) */
   searchBody(query: string, opts: { limit?: number; hitsPerNote?: number } = {}): { id: string; title: string; hits: { line: number; heading: string; text: string }[] }[] {
     this.refresh()
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
@@ -347,6 +355,7 @@ export class ConceptIndex {
       }
     }
     if (qr.issue) conds.push(`(${ISSUE_SQL[qr.issue]})`)
+    if (qr.scope) { conds.push('n.scope = ?'); args.push(qr.scope) }
     if (qr.ids !== undefined) { conds.push('n.id IN (SELECT value FROM json_each(?))'); args.push(JSON.stringify(qr.ids)) }
     const filter = qr.filter ?? 'all'
     if (filter === 'unfinished') conds.push('n.is_unfinished = 1')

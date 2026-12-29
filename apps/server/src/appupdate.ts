@@ -39,6 +39,8 @@ export interface AppStatus {
   resolved: ResolvedFeedback[]
   /** 받은 커밋(head)을 미리 빌드해 두어 다시 시작만 하면 되는지 */
   prepared: boolean
+  /** 도는 커밋이 최신이지만 그 커밋의 설치나 빌드가 끝났다는 기록이 없다: 업데이트가 둘을 다시 한다 (readyOf) */
+  unfinished?: boolean
   /** 이 서버 프로세스가 켜질 때의 커밋. 화면만 바꿔 끼우면 running만 바뀌고 이것은 그대로다 (routes/settings.ts가 채운다) */
   started?: string
   /** 다시 시작이 일하는 에이전트 대화를 기다리는 중이면 그 대화 수 (routes/settings.ts가 채운다) */
@@ -158,8 +160,9 @@ async function inspect(root: string, running: string, fetch: boolean): Promise<A
       : null
   const files = changed.length ? changed : localCommits
   const blockedBy: AppStatus['blockedBy'] = files.length ? { kind: changed.length ? 'edited' : 'commits', files: files.slice(0, 10), total: files.length } : undefined
-  const prepared = head !== running && behind === 0 && nextBuildOf(root) === head
-  return { running, head, branch, upstream, behind, blocked, ...(blockedBy && { blockedBy }), fetchError, incoming, resolved, prepared }
+  const unfinished = head === running && await readyOf(root) !== head
+  const prepared = (head !== running || unfinished) && behind === 0 && nextBuildOf(root) === head
+  return { running, head, branch, upstream, behind, blocked, ...(blockedBy && { blockedBy }), fetchError, incoming, resolved, prepared, ...(unfinished && { unfinished }) }
 }
 
 export function appStatus(root: string, running: string, opts: { fetch?: boolean } = {}): Promise<AppStatus> {
@@ -188,10 +191,32 @@ export function nextBuildOf(root: string): string | null {
   try { return fs.readFileSync(nextMarker(root), 'utf8').trim() || null } catch { return null }
 }
 
-/** 서버가 켜질 때: 지금 커밋으로 미리 빌드해 둔 화면이 있으면 dist로 바꿔 단다. 바꿔 달았으면 true */
-export function promoteNextBuild(root: string, running: string): boolean {
+/**
+ * 설치와 빌드가 모두 끝나 화면까지 바꿔 단 마지막 커밋 (12/26 피드백). 받기는 코드를 먼저 옮기므로, 설치나 빌드가 실패한 뒤 앱이 다시 켜지면
+ * 도는 커밋만으로는 끝난 업데이트와 구별할 수 없다. git 폴더 안에 두어 앱 폴더의 고친 파일로 보이지 않고, 손으로 다시 빌드해도(dist를 비움) 남는다.
+ * 기록이 없거나 읽지 못하면 null: 끝났다고 보지 않고 설치와 빌드를 다시 한다
+ */
+const readyFile = async (root: string) => path.join(await git(root, 'rev-parse', '--absolute-git-dir'), 'rw-update-ready')
+export async function readyOf(root: string): Promise<string | null> {
+  try { return fs.readFileSync(await readyFile(root), 'utf8').trim() || null } catch { return null }
+}
+export async function recordReady(root: string, commit: string): Promise<void> {
+  fs.writeFileSync(await readyFile(root), `${commit}\n`)
+}
+
+/** from 뒤로 의존성(package.json · 잠금 파일)이 바뀌었는지. 어디까지 설치했는지 모르면(null, 없어진 커밋) 바뀐 것으로 본다 */
+async function depsChanged(root: string, from: string | null, to: string): Promise<boolean> {
+  if (!from) return true
+  try {
+    return !!(await git(root, 'diff', '--name-only', from, to, '--', 'package.json', 'pnpm-lock.yaml', '*/package.json', '*/*/package.json')).trim()
+  } catch { return true }
+}
+
+/** 서버가 켜질 때: 지금 커밋으로 미리 빌드해 둔 화면이 있으면 dist로 바꿔 달고, 설치와 빌드가 끝났다고 적는다. 바꿔 달았으면 true */
+export async function promoteNextBuild(root: string, running: string): Promise<boolean> {
   if (nextBuildOf(root) !== running) return false
   swapNextBuild(root, false)
+  await recordReady(root, running)
   return true
 }
 
@@ -263,9 +288,11 @@ async function updateAppNow(root: string, running: string, steps: UpdateSteps, r
   }
 
   const head = await git(root, 'rev-parse', 'HEAD')
-  if (head === running) return { status: await inspect(root, running, false), restarting: false, message: t('이미 최신입니다', 'Already up to date') }
+  const ready = await readyOf(root)
+  if (head === running && ready === head) return { status: await inspect(root, running, false), restarting: false, message: t('이미 최신입니다', 'Already up to date') }
+  // 도는 커밋이 아니라 설치가 끝난 커밋과 비교한다: 설치가 실패한 채 다시 켜졌으면 도는 커밋에는 그 의존성이 이미 들어 있다
+  const deps = await depsChanged(root, ready, head)
   if (nextBuildOf(root) !== head) {
-    const deps = (await git(root, 'diff', '--name-only', running, head, '--', 'package.json', 'pnpm-lock.yaml', '*/package.json', '*/*/package.json')).trim()
     try {
       if (deps) await steps.install(root)
       fs.rmSync(nextMarker(root), { force: true })
@@ -276,9 +303,10 @@ async function updateAppNow(root: string, running: string, steps: UpdateSteps, r
       throw new UpdateError(t(`코드는 받았지만 ${deps ? '설치·' : ''}빌드에 실패했습니다. 지금 앱은 이전 버전으로 계속 돕니다: ${buildReason(e)}`, `The code was pulled, but the ${deps ? 'install or ' : ''}build failed. The app keeps running the previous version: ${buildReason(e)}`))
     }
   }
-  // 화면만 바뀌었으면 서버를 다시 켜지 않는다: 에이전트 대화와 처리 중인 일이 그대로 이어진다
-  if (webOnlyPaths((await git(root, 'diff', '--name-only', running, head)).split('\n'))) {
+  // 화면만 바뀌었으면 서버를 다시 켜지 않는다: 에이전트 대화와 처리 중인 일이 그대로 이어진다. 의존성을 새로 깔았으면 도는 서버가 옛것을 쥐고 있어 다시 켠다
+  if (!deps && webOnlyPaths((await git(root, 'diff', '--name-only', running, head)).split('\n'))) {
     swapNextBuild(root, true)
+    await recordReady(root, head)
     return { status: await inspect(root, head, false), restarting: false, swapped: true, message: t('화면만 바뀐 새 버전이라 다시 시작하지 않고 바꿨습니다', 'Only the screens changed, so they were swapped in without a restart') }
   }
   if (!restart) return { status: await inspect(root, running, false), restarting: false, message: t('새 버전을 받아 두었습니다. 다시 시작하면 반영됩니다', 'The new version is ready. Restart to apply it') }

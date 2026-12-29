@@ -17,7 +17,7 @@ export type AiProvider = 'claude' | 'gemini' | 'chatgpt'
 export interface AiKey { provider: AiProvider; key: string }
 
 /** 고르지 않으면 쓰는 모델. Gemini는 늘 최신 Flash를 가리키는 이름(무료 키로도 됨) */
-export const AI_MODELS: Record<AiProvider, string> = { claude: 'claude-opus-5-5', gemini: 'gemini-flash-latest', chatgpt: 'Codex' }
+export const AI_MODELS: Record<AiProvider, string> = { claude: 'claude-opus-5-6', gemini: 'gemini-flash-latest', chatgpt: 'Codex' }
 /** 요청 하나에 붙일 수 있는 파일 크기 (Claude 32MB, Gemini 바로 붙이기 20MB: base64로 1/3 커진다) */
 const MAX_ATTACH_BYTES = 14 * 1024 * 1024
 const TIMEOUT_MS = 6 * 60_000

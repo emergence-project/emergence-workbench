@@ -24,19 +24,24 @@ import { cacheEnv, leanDirFor } from './agentCache.js'
 import { gitBoxEnv } from './gitBox.js'
 import { wallForRun } from './envFolders.js'
 import { wallHooks, wallLine } from './agentWallNotice.js'
+import { claudeSettings } from './planNotice.js'
+import { ownOutputs } from './agentOwnOutput.js'
+import { defaultClaudeDir } from './claudeAccounts.js'
 import { shellRefused } from './envBlocked.js'
 import { claudeEnv, claudeExecutable, claudeRevision } from './ask.js'
 import { skillsPluginDir, userConnectors } from './agentExtras.js'
 import type { HookCallback, McpServerConfig } from '@anthropic-ai/claude-agent-sdk'
 import { aboutNotifier } from './aboutGuide.js'
-import { gitIdentityEnv } from './git.js'
+import { agentGitEnv } from './git.js'
 import crypto from 'node:crypto'
 import { Unread } from './agentInbox.js'
 import { noteClaudeLimit, usageLimits, type Limits } from './agentLimits.js'
 import { noteClaudeSpend } from './agentSpend.js'
+import { t } from './i18n.js'
 import { apiLimitNotice } from './agentApiLimit.js'
 import { isLoginExpired, loginNotice, loginWorks } from './claudeLogin.js'
 import { JobTracker } from './agentJobs.js'
+import { yieldCpu } from './threadShare.js'
 import { breakdownOf, contextUsageOf } from './agentContextUsage.js'
 import type { ContextBreakdown } from '@rw/core/contract/agentChats'
 
@@ -55,16 +60,24 @@ const inputOf = (u: Usage) => (u.input_tokens ?? 0) + (u.cache_read_input_tokens
  * 12만이면 Claude Code가 응답 몫을 남겨 9만 남짓에서 줄여, 그림 몇 장 본 대화도 금방 요약돼 20만으로 올린다 (11/23 사용자 결정).
  * 앞 내용은 캐시 읽기(기본 값의 0.05배)라 20만을 다 채워도 한 요청에 약 $0.04 (Opus 5.5).
  * 12/2부터 설정 › 에이전트 › 권한과 자동화 범위 › 앱이 정하는 값에서 대화 종류별(중앙 · 그 밖) 모델 창의 %로 고른다 (RunInput.compactWindow, agentCompact.ts).
- * 대화가 값을 넘기지 않으면 그 밖의 대화의 처음 값(30%, 100만 창이면 33.3만)
+ * 대화가 값을 넘기지 않으면 그 밖의 대화의 처음 값(40%, 100만 창이면 43.3만)
  */
 export const AUTO_COMPACT_WINDOW: number = compactWindowFor(COMPACT_DEFAULTS.other)
 
 type Sdk = {
-  type: string; uuid?: string; user_message_uuid?: string; user_message_uuids?: string[]; subtype?: string; session_id?: string; message?: { content?: unknown }; parent_tool_use_id?: string | null; is_error?: boolean
+  type: string; uuid?: string; user_message_uuid?: string; user_message_uuids?: string[]; subtype?: string; session_id?: string; message?: { content?: unknown; model?: string }; parent_tool_use_id?: string | null; is_error?: boolean
   total_cost_usd?: number; duration_ms?: number; errors?: string[]; result?: string; usage?: Usage; modelUsage?: Record<string, { contextWindow?: number }>
   event?: { type?: string; delta?: { type?: string; text?: string } }
   rate_limit_info?: unknown; status?: string | null; compact_metadata?: { trigger?: string; pre_tokens?: number; post_tokens?: number }; tasks?: { ambient?: boolean }[]
+  num_turns?: number; origin?: { kind?: string }
 }
+
+/**
+ * 백그라운드 일의 알림만 적고 모델을 부르지 않은 빈 결과: 차례의 끝이 아니다 (12/28 피드백).
+ * 뒤에서 명령이 돌던 중에 앱이 다시 켜지면, 이어 연 Claude Code가 그 명령이 끊겼다는 알림으로 이 결과를 먼저 내고 그 뒤에 넘긴 지시를 읽는다.
+ * 이것을 차례 끝으로 세면 지시를 읽기도 전에 쉬는 것으로 보여 앱이 보고를 부탁했다. queued_turn_count는 이때도 0이라 믿지 못한다
+ */
+export const noticeOnly = (m: Sdk): boolean => m.type === 'result' && m.subtype === 'success' && !m.is_error && m.num_turns === 0 && m.origin?.kind === 'task-notification'
 
 /** 도구 결과의 글(글 조각만 잇는다)과 실패 */
 function resultOf(b: Block): { text?: string; failed?: boolean } {
@@ -84,13 +97,13 @@ export function eventsOf(m: Sdk, context?: number, compactWindow = AUTO_COMPACT_
   // 뒤에서 도는 명령 · 하위 에이전트 (ambient = 사용자가 볼 일이 아닌 것은 세지 않는다)
   if (m.type === 'system' && m.subtype === 'background_tasks_changed' && Array.isArray(m.tasks)) return [{ type: 'tasks', count: m.tasks.filter((x) => !x.ambient).length }]
   if (m.type === 'assistant') {
-    const sub = m.parent_tool_use_id ? true : undefined
+    const sub = m.parent_tool_use_id ? { sub: true, by: { call: m.parent_tool_use_id, ...(m.message?.model && !m.message.model.startsWith('<') && { model: m.message.model }) } } : undefined
     const blocks = Array.isArray(m.message?.content) ? (m.message!.content as Block[]) : []
     const out: RunEvent[] = []
     for (const b of blocks) {
-      if (b.type === 'text' && b.text) out.push({ type: 'text', text: b.text, ...(sub && { sub }) })
+      if (b.type === 'text' && b.text) out.push({ type: 'text', text: b.text, ...sub })
       else if (b.type === 'thinking' && b.thinking?.trim() && !sub) out.push({ type: 'think', text: b.thinking })
-      else if (b.type === 'tool_use' && b.name) out.push({ type: 'tool', tool: b.name, input: (b.input && typeof b.input === 'object' ? b.input : {}) as Record<string, unknown>, ...(sub && { sub }), ...(b.id && { id: b.id }) })
+      else if (b.type === 'tool_use' && b.name) out.push({ type: 'tool', tool: b.name, input: (b.input && typeof b.input === 'object' ? b.input : {}) as Record<string, unknown>, ...sub, ...(b.id && { id: b.id }) })
     }
     return out
   }
@@ -169,20 +182,25 @@ export const SIDE_MODEL = 'haiku'
 /** 곁 질문 · 토론 정리: model · effort가 오면(토론 자리) 그 모델로(default면 Claude Code의 기본 모델), 아니면 작은 모델로 */
 async function sideAnswer(o: OneShot): Promise<string> {
   const { query } = await import('@anthropic-ai/claude-agent-sdk')
-  const q = query({ prompt: o.prompt, options: { cwd: o.cwd, settingSources: [], strictMcpConfig: true, tools: [], maxTurns: 1, ...(o.model !== 'default' && { model: o.model ?? SIDE_MODEL }), ...(o.effort && { effort: o.effort }), persistSession: false, env: { ...claudeEnv(), ...gitBoxEnv(o.cwd, claudeEnv()), CLAUDE_CODE_DISABLE_ATTACHMENTS: '1' }, // 글 속의 @경로를 읽어 넣지 않는다 (agentSandbox.ts readRules)
+  const ac = new AbortController(), stop = () => ac.abort()
+  if (o.signal?.aborted) stop()
+  o.signal?.addEventListener('abort', stop, { once: true })
+  const q = query({ prompt: o.prompt, options: { cwd: o.cwd, abortController: ac, settingSources: [], strictMcpConfig: true, tools: [], maxTurns: 1, ...(o.model !== 'default' && { model: o.model ?? SIDE_MODEL }), ...(o.effort && { effort: o.effort }), persistSession: false, env: { ...claudeEnv(), ...gitBoxEnv(o.cwd, claudeEnv()), CLAUDE_CODE_DISABLE_ATTACHMENTS: '1' }, // 글 속의 @경로를 읽어 넣지 않는다 (agentSandbox.ts readRules)
     ...executable() } })
   let answer = ''
   try {
     for await (const m of q) {
-      const r = m as { type: string; subtype?: string; result?: string; is_error?: boolean; errors?: string[] }
+      if (m.type === 'assistant' && !m.message.model.startsWith('<')) o.onModel?.({ model: m.message.model })
+      const r = m as { type: string; subtype?: string; result?: string; is_error?: boolean; errors?: string[]; stop_reason?: string | null }
       if (r.type !== 'result') continue
+      if (r.stop_reason === 'refusal') throw new Error(t('에이전트가 이 지시를 거절했습니다', 'The agent refused this request'))
       if (r.subtype !== 'success' || r.is_error) throw new Error(r.errors?.join('\n') || r.result || r.subtype || 'failed')
       answer = r.result ?? ''
     }
   } catch (e) {
     const expired = loginNotice(e instanceof Error ? e.message : String(e), claudeEnv().CLAUDE_CONFIG_DIR)
     throw expired ? new Error(expired) : e
-  } finally { q.close() }
+  } finally { o.signal?.removeEventListener('abort', stop); q.close() }
   return answer
 }
 
@@ -226,7 +244,7 @@ export const SEARCH_TOOLS_ON = ['Grep(//rw-tool-switch-no-such-dir/**)', 'Glob(/
 /** 탐색을 맡는 하위 에이전트의 모델 (작고 빠른 것) */
 export const EXPLORE_MODEL = 'haiku'
 /** 읽기만 하는 앱 MCP 도구 (하위 에이전트도 같은 허락 규칙을 거친다) */
-const READ_MCP = ['about', 'rules', 'list_projects', 'overview', 'project_status', 'list_notes', 'list_edit_reviews', 'read_note', 'read_records', 'list_records', 'problems', 'problem_read', 'problem_brief', 'list_tasks', 'read_task', 'search_library', 'read_concept', 'read_paper_text', 'search_text', 'library_check', 'study_chapter']
+const READ_MCP = ['about', 'rules', 'project_list', 'overview', 'project_status', 'note_list', 'edit_review_list', 'note_read', 'record_read', 'record_list', 'problems', 'problem_read', 'problem_brief', 'task_list', 'task_read', 'library_search', 'concept_read', 'paper_read', 'note_search', 'library_check', 'study_chapter']
 const exploreAgent = {
   description: 'Fast read-only explorer on a small model. Use it to search across many files or read several large files; it returns only the findings (paths, line numbers, short quotes), so the main conversation stays short.',
   tools: ['Read', 'Glob', 'Grep', ...READ_MCP.map((t) => `mcp__${MCP_NAME}__${t}`)],
@@ -263,6 +281,8 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     input.signal.addEventListener('abort', () => { abortController.abort(); done() }, { once: true })
     // 새 세션 · 되돌려 가른 세션의 id 는 앱이 정해 넘긴다 (12/2): 격리가 이 대화의 기록 폴더만 읽기를 열려면 시작 전에 알아야 한다. 이어 열면 그 세션 그대로
     const session = input.sessionId && !input.resumeAt ? input.sessionId : crypto.randomUUID()
+    // 지금 세션: /clear 뒤에는 같은 프로세스에서 새 세션이 된다 (init이 알린다)
+    let live: string = session
     // 쓰는 연구 대화의 Lean 꾸러미 폴더 (12/23 명세 125, agentCache.ts)
     const leanDir = input.appChat || input.central || input.write === 'read' ? undefined : leanDirFor(input.cwd, defaultConfigDir())
     const planned = await wallForRun(input, defaultConfigDir(), session, leanDir)
@@ -271,14 +291,15 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     const wall = sandbox?.failIfUnavailable ? planned : undefined
     // 넷째 값: 이 격리가 쓰기를 막는 자리. 쓰기 도구의 판정이 같은 목록으로 막는다 (agentResearchWrite.ts)
     input.onSandbox?.(!!sandbox, !!sandbox?.failIfUnavailable, wall, sandbox?.filesystem.denyWrite)
-    const notice = wall && wallHooks(input.cwd, wall.open, { kind: input.appChat ? 'app' : input.central ? 'central' : 'project', ...(input.onBlocked && { onBlocked: input.onBlocked }) })
+    const notice = wall && wallHooks(input.cwd, wall.open, { kind: input.appChat ? 'app' : input.central ? 'central' : 'project', own: ownOutputs(() => ({ configDir: input.env?.CLAUDE_CONFIG_DIR || defaultClaudeDir(), session: live })),...(input.onBlocked && { onBlocked: input.onBlocked }) })
     const q = query({
       prompt: prompt(),
       options: {
         cwd: input.cwd,
         additionalDirectories: wall?.dirs ?? input.extraDirs,
         // 연구 프로젝트의 검증 코드를 고치는 대화(lent)에는 넣지 않는다: 그 자리는 차례 중에도 꺼질 수 있어 앱의 판정이 부를 때마다 본다
-        ...(wall && !input.lent && { settings: { permissions: { blockReadsOutsideWorkingDirectories: true } } }),
+        // 격리에 든 앱 고치기 대화는 계획 파일을 작업 폴더에 둔다 (12/27, planNotice.ts PLANS_DIR)
+        ...claudeSettings(!!wall && !input.lent, !!input.appChat && !!sandbox),
         // 연구 대화의 명령은 OS 격리 안에서 돈다 (11/27, agentSandbox.ts): 판정이 놓친 명령도 작업 폴더 밖을 쓰거나 비밀을 읽지 못한다
         ...(sandbox && { sandbox }),
         ...(input.sessionId ? { resume: input.sessionId } : { sessionId: session }),
@@ -291,7 +312,7 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
         mcpServers: { ...Object.fromEntries(Object.entries(userConnectors(MCP_NAME)).filter(([n]) => input.connectors?.(n) ?? true)) as Record<string, McpServerConfig>, [MCP_NAME]: { type: 'sdk', name: MCP_NAME, instance: mcpFor(input.appChat, input.central, input.chat) } },
         ...(() => { const dir = skillsPluginDir(undefined, input.skillsRepo); return dir ? { plugins: [{ type: 'local' as const, path: dir }], skills: 'all' as const } : {} })(),
         // 파일 쓰기 도구: 앱 고치기 대화와, 격리가 실제로 걸린 쓰는 프로젝트 대화에만 준다 (명세 136). 고칠 자리는 앱의 판정이 정한다 (agentResearchWrite.ts)
-        disallowedTools: [...(input.appChat || (input.fileWrites && !input.central && input.write !== 'read' && sandbox?.failIfUnavailable) ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined), ...(wall?.rules ?? [])],
+        disallowedTools: [...(input.appChat || (input.fileWrites && !input.central && input.write !== 'read' && sandbox?.failIfUnavailable) ? [] : FILE_WRITE_TOOLS), ...readRules(defaultConfigDir(), input.appChat ? sandbox : undefined, undefined, { cwd: input.cwd, session, account: input.env?.CLAUDE_CONFIG_DIR }), ...(wall?.rules ?? [])],
         allowedTools: SEARCH_TOOLS_ON,
         systemPrompt: { type: 'preset', preset: 'claude_code', append: input.brief },
         // 계획 먼저: SDK의 계획 모드로 시작하고, ExitPlanMode(계획 카드)를 허락하면 SDK가 보통 모드로 돌아온다. 고치기 허락은 늘 앱이 정한다
@@ -323,8 +344,10 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
           return d.allow ? { behavior: 'allow', updatedInput: d.input ?? toolInput } : { behavior: 'deny', message: d.message }
         },
         abortController,
-        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...gitIdentityEnv(), ...(sandbox && leanDir && cacheEnv(leanDir)), ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }), ...(wall?.temp && { CLAUDE_CODE_TMPDIR: wall.temp }) },
+        env: envFor({ CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(input.compactWindow ?? AUTO_COMPACT_WINDOW), ...claudeEnv(), ...agentGitEnv('count'), ...(sandbox && leanDir && cacheEnv(leanDir)) }, { ...input.env, ...gitBoxEnv(input.cwd, { ...claudeEnv(), ...input.env }), ...(wall?.temp && { CLAUDE_CODE_TMPDIR: wall.temp }) }),
         ...executable(),
+        // SDK의 타입에 없는 옵션이다(0.3.291). 공개된 spawnClaudeCodeProcess로 직접 띄우면 SDK가 오류에 붙이는 stderr 끝을 잃는다. SDK가 이것을 빼면 agentPriority.test.ts가 떨어진다
+        ...(input.appChat && { onProcessSpawned: yieldCpu }),
       },
     })
     // 생각은 요약으로 받는다 (모델마다 기본이 '보이지 않음'일 수 있다). 못 바꾸면 그대로 둔다
@@ -348,7 +371,9 @@ export function claudeAgentRunner(mcpFor: (appChat?: string, central?: boolean, 
     let slashContext: ContextBreakdown | undefined
     try {
       for await (const m of q) {
+        if (m.type === 'system' && m.subtype === 'init' && m.session_id) live = m.session_id
         const msg = m as Parameters<typeof eventsOf>[0] & { message?: { usage?: Usage }; context_usage?: unknown; error?: unknown }
+        if (noticeOnly(msg)) continue
         // 계정마다 한도 (11/20 시안 4절): 이 계정 폴더의 값으로 적어 둔다 (설정 › 에이전트 › 에이전트 계정과 기기관리)
         if (msg.type === 'rate_limit_event') noteClaudeLimit(input.env?.CLAUDE_CONFIG_DIR, msg.rate_limit_info)
         // 콘솔 계정의 이번 달 추정 지출 (11/30): 이 계정 폴더의 값에 이 세션이 늘린 만큼 더한다 (agentSpend.ts)

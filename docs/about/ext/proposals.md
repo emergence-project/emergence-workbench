@@ -18,7 +18,7 @@ code:
 ### 목적
 - 에이전트가 일하다 앱에서 막힌 것을 근거와 함께 남겨, 앱이 에이전트를 통해 스스로 나아지게 합니다.
 ### 끄면 달라지는 것
-- 설정 › 기능의 「에이전트 제안」 스위치로 이 컴퓨터에서 켜고 끕니다(플러그인 `proposals`, 단계 「실험」).
+- 설정 › 확장 기능의 「에이전트 제안」 스위치로 이 컴퓨터에서 켜고 끕니다(플러그인 `proposals`, 단계 「실험」).
 - 끄면 보고 도구 · 대화 지시의 보고 한 줄 · 정기 검수가 빠집니다. 중앙의 `feedback_report` · `feedback_report_results`와 첫 안내의 「되풀이되는 불편」 줄, `feedback_add` 설명의 `feedback_report` 언급도 빠집니다.
 - 끄면 피드백 화면에 「사용자 피드백 | 에이전트 제안」 갈래가 없습니다.
 - 꺼도 쌓인 보고 · 검수 파일은 남습니다.
@@ -36,7 +36,7 @@ code:
 ### Purpose
 - Agents leave what blocked them in the app, with grounds, so the app improves itself through its agents.
 ### When off
-- Turn it on or off on this computer with the "Agent proposals" switch in Settings › Features (plugin `proposals`, stage "Experiment").
+- Turn it on or off on this computer with the "Agent proposals" switch in Settings › Extensions (plugin `proposals`, stage "Experiment").
 - When it is off, the report tools, the report line in conversation instructions and the scheduled screening go away. Central's `feedback_report` and `feedback_report_results`, the "recurring friction" line of its first brief, and the mention of `feedback_report` in the `feedback_add` description go away too.
 - When it is off, the Feedback screen has no "User feedback | Agent proposals" branch.
 - Report and screening files already written stay when it is off.

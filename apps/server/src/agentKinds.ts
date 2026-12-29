@@ -64,8 +64,8 @@ export const AGENT_NAME: Record<AgentKind, string> = { 'claude-code': 'Claude', 
 
 export const isAcp = (a: string | undefined): a is AcpSpec['id'] => a === 'codex' || a === 'gemini' || isCustomId(a)
 
-/** 사용자가 더한 에이전트의 띄우는 방법: 로그인 흔적은 모르므로 「연결 확인」(agentAcp.ts acpProbe)으로 본다. 모드는 그 에이전트의 기본 그대로 */
-export const customSpec = (c: CustomAcp): AcpSpec => ({ id: c.id, name: c.name, bin: c.command, args: c.args, custom: true, loginFiles: [], loginEnv: [], modeFor: () => [] })
+/** 사용자가 더한 에이전트의 띄우는 방법: 로그인 흔적은 모르므로 「연결 확인」(agentAcp.ts acpProbe)으로 본다. 모드는 default(묻기)가 있으면 그것으로: Antigravity는 자동 모드로 시작할 수 있다 */
+export const customSpec = (c: CustomAcp): AcpSpec => ({ id: c.id, name: c.name, bin: c.command, args: c.args, custom: true, loginFiles: [], loginEnv: [], modeFor: () => ['default'] })
 
 /** 그 id의 ACP 에이전트 (기본 제공 · 사용자가 더한 것, 없으면 undefined) */
 export function acpSpecOf(id: string | undefined, configDir?: string): AcpSpec | undefined {
@@ -78,7 +78,7 @@ export function acpSpecOf(id: string | undefined, configDir?: string): AcpSpec |
 function binDirs(home = os.homedir()): string[] {
   const extra = process.platform === 'win32'
     ? [...(process.env.APPDATA ? [path.join(process.env.APPDATA, 'npm')] : []), ...(process.env.LOCALAPPDATA ? [path.join(process.env.LOCALAPPDATA, 'pnpm')] : [])]
-    : ['.npm-global/bin', '.local/share/pnpm', 'Library/pnpm', '.volta/bin', '.bun/bin', '.local/bin'].map((d) => path.join(home, d))
+    : ['.npm-global/bin', '.local/share/pnpm', 'Library/pnpm', '.volta/bin', '.bun/bin', '.local/bin', '.opencode/bin', '.grok/bin'].map((d) => path.join(home, d))
   return [...new Set([...pathDirs(claudeEnv()), ...extra])]
 }
 
@@ -136,8 +136,8 @@ export function acpCommand(spec: AcpSpec, configDir?: string): AcpCommand | unde
   return bin ? { ...spawnTarget(bin), args: spec.args, ...(env && { env }) } : undefined
 }
 
-/** 에이전트 프로세스의 환경: PATH에 npm 전역 폴더까지 (codex-acp · gemini가 node를 찾게) */
-export function acpEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
+/** 에이전트 프로세스의 환경: PATH에 npm 전역 폴더까지 (codex-acp · gemini가 node를 찾게). 값이 undefined면 그 변수를 뺀다 */
+export function acpEnv(extra?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return { ...withPath(claudeEnv(), binDirs()), ...extra }
 }
 

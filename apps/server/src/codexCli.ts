@@ -10,6 +10,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import type { OnModel } from './agentRun.js'
+import { ownChild, stopChildSurely } from './childStop.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { pdfPages } from './pdfText.js'
@@ -55,6 +57,8 @@ export function codexBin(configDir: string): string | undefined {
 
 /** ChatGPT로 로그인했나: CODEX_HOME(기본 ~/.codex)의 auth.json, 없으면 `codex login status`(키체인에 둔 경우). 5초 동안 기억한다 */
 let loginSeen: { bin: string; at: number; ok: boolean } | null = null
+/** 로그아웃한 뒤: 5초 동안 기억한 답을 버린다 */
+export function forgetCodexLogin(): void { loginSeen = null }
 export function codexLoggedIn(bin?: string): boolean {
   if (fs.existsSync(path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'auth.json'))) return true
   if (!bin) return false
@@ -184,13 +188,29 @@ export async function fileText(file: string): Promise<string> {
   return text.map((p, i) => `[${t(`${i + 1}쪽`, `page ${i + 1}`)}]\n${p}`).join('\n\n').slice(0, MAX)
 }
 
-/** 토론 자리의 모델 · 생각 수준을 codex exec 인자로: 모델 값은 「이름/깊이」(ACP 목록과 같은 꼴)이고, 깊이가 없으면 생각 수준을 쓴다 (max → xhigh) */
-export function codexPickArgs(o: { model?: string; effort?: string }): string[] {
-  if (!o.model && !o.effort) return []
-  const i = o.model ? o.model.lastIndexOf('/') : -1
-  const base = o.model && i > 0 ? o.model.slice(0, i) : o.model, depth = (o.model && i > 0 ? o.model.slice(i + 1) : '') || o.effort
-  const effort = depth === 'max' ? 'xhigh' : depth
-  return [...(base && base !== 'default' ? ['-m', base] : []), ...(effort && /^(minimal|low|medium|high|xhigh)$/.test(effort) ? ['-c', `model_reasoning_effort="${effort}"`] : [])]
+/** `codex --version`의 답이 --effort가 생긴 0.180 이후인가 */
+const hasEffort = (version = ''): boolean => { const [, major, minor] = /(\d+)\.(\d+)\./.exec(version) ?? []; return Number(major) > 0 || Number(minor) >= 180 }
+
+/**
+ * 고른 모델 · 노력을 codex exec 인자로 (토론 자리 · 방 참가자). 모델 값은 ACP 목록과 같은 꼴인 「이름/깊이」나 「이름[깊이]」이고(12/26), 깊이가 없으면 노력을 쓴다.
+ * 모델에 붙은 깊이는 Codex가 그 모델에 있다고 알린 것이라 그대로 넘기고(max · ultra까지), 따로 고른 노력의 max만 xhigh로 바꾼다
+ * 노력은 전용 인자(--effort, 0.180부터)로 넘긴다. 전의 Codex에는 그 인자가 없어 -c로 넘긴다: -c는 0.175부터 곧 없앨 것으로 적혔다
+ */
+export function codexPickArgs(o: { model?: string; effort?: string; version?: string }): string[] {
+  const [, base = o.model, depth] = /^(.+)\[(minimal|low|medium|high|xhigh|max|ultra)\]$/.exec(o.model ?? '') ?? /^(.+)\/([^/]+)$/.exec(o.model ?? '') ?? []
+  const effort = depth ?? (o.effort === 'max' ? 'xhigh' : o.effort)
+  return [...(base && base !== 'default' ? ['-m', base] : []), ...(effort && /^(minimal|low|medium|high|xhigh|max|ultra)$/.test(effort) ? hasEffort(o.version) ? ['--effort', effort] : ['-c', `model_reasoning_effort="${effort}"`] : [])]
+}
+
+/**
+ * codex exec이 stderr 머리(두 `--------` 줄 사이)에 적는, 이 실행이 쓰는 모델과 노력 (12/26, codex-cli 0.170으로 확인).
+ * 머리 뒤에는 질문 글이 되받아 적히므로 머리만 읽는다. 머리가 없으면 undefined
+ */
+export function codexUsed(err: string): { model: string; effort?: string } | undefined {
+  const head = /^-{8}\r?\n([\s\S]*?)\r?\n-{8}\r?$/m.exec(err)?.[1]
+  const of = (key: string) => (head ? new RegExp(`^${key}: (\\S+)`, 'm').exec(head)?.[1] : undefined)
+  const model = of('model'), effort = of('reasoning effort')
+  return model ? { model, ...(effort && effort !== 'none' && { effort }) } : undefined
 }
 
 /**
@@ -239,7 +259,7 @@ export function codexAppGuideConfig(cwd: string): { project_doc_max_bytes: numbe
   return { project_doc_max_bytes: 0, skills: { config: names.map((n) => ({ path: path.join(dir, n, 'SKILL.md'), enabled: false })) } }
 }
 
-/** 위 설정을 codex 명령줄의 -c 인자로 (값은 TOML) */
+/** 위 설정을 codex 명령줄의 -c 인자로 (값은 TOML). 이 둘에는 전용 인자가 없고, Codex 0.180도 -c로 받는다 (12/29) */
 export function codexAppGuideArgs(cwd: string): string[] {
   const c = codexAppGuideConfig(cwd)
   if (!c) return []
@@ -247,8 +267,8 @@ export function codexAppGuideArgs(cwd: string): string[] {
   return ['-c', 'project_doc_max_bytes=0', '-c', `skills.config=[${skills}]`]
 }
 
-/** `codex exec`로 답 하나: 읽기 전용 샌드박스, 마지막 답만 파일로 받는다. pick = 토론 자리의 모델 · 생각 수준 */
-export async function codexAsk(configDir: string, cwd: string, prompt: string, file?: string, pick: { model?: string; effort?: string; env?: Record<string, string> } = {}): Promise<string> {
+/** `codex exec`로 답 하나: 읽기 전용 샌드박스, 마지막 답만 파일로 받는다. pick = 고른 모델 · 노력, onModel = 답한 실행이 쓴 모델을 알릴 곳, signal = 멈추면 그 실행을 끝낸다 */
+export async function codexAsk(configDir: string, cwd: string, prompt: string, file?: string, pick: { model?: string; effort?: string; env?: Record<string, string>; onModel?: OnModel; signal?: AbortSignal } = {}): Promise<string> {
   const bin = codexBin(configDir)
   if (!bin) throw new WorkbenchError(503, t('Codex가 없습니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 다시 연결해 주세요', 'Codex is missing. Connect ChatGPT again in the Codex "This computer" row in Settings › Agents › Accounts'))
   if (!process.env.RW_CODEX_BIN && !codexLoggedIn(bin)) throw new WorkbenchError(401, t('ChatGPT 로그인이 필요합니다. 설정 › 에이전트 › 계정의 Codex 「이 컴퓨터」 줄에서 ChatGPT로 연결해 주세요', 'ChatGPT sign-in is needed. Connect ChatGPT in the Codex "This computer" row in Settings › Agents › Accounts'))
@@ -260,25 +280,31 @@ export async function codexAsk(configDir: string, cwd: string, prompt: string, f
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-codex-ask-'))
   const out = path.join(tmp, 'answer.md')
   /** 한 번 돌린다. 답이 없으면 종료 코드와 stderr 끝 */
-  const run = (pickArgs: string[]) => new Promise<{ answer: string } | { code: number | null; err: string }>((resolve, reject) => {
+  const run = (pickArgs: string[]) => new Promise<{ answer: string; used?: ReturnType<typeof codexUsed> } |{ code: number | null; err: string }>((resolve, reject) => {
     fs.rmSync(out, { force: true })
-    const p = spawn(bin, ['exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '--color', 'never', ...pickArgs, ...codexAppGuideArgs(cwd), '--cd', cwd, '--output-last-message', out, '-'], { cwd, env: { ...process.env, ...pick.env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
-    let err = ''
+    const stopped = () => new WorkbenchError(409, t('멈췄습니다', 'Stopped'))
+    if (pick.signal?.aborted) { reject(stopped()); return }
+    const p = ownChild(spawn(bin, ['exec', '--skip-git-repo-check', '--ephemeral', '--sandbox', 'read-only', '--color', 'never', ...pickArgs, ...codexAppGuideArgs(cwd), '--cd', cwd, '--output-last-message', out, '-'], { cwd, env: { ...process.env, ...pick.env }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }))
+    // 머리(모델 · 노력)는 앞에, 오류는 끝에 있다: 앞 8000자와 끝 4000자만 둔다
+    let err = '', head = ''
     p.stdout.resume()
-    p.stderr.on('data', (d: Buffer) => { err = (err + d.toString()).slice(-4000) })
-    const timer = setTimeout(() => { p.kill(); reject(new WorkbenchError(504, t(`Codex가 ${TIMEOUT_MS / 60_000}분 안에 답하지 못했습니다`, `Codex did not answer within ${TIMEOUT_MS / 60_000} minutes`))) }, TIMEOUT_MS)
+    p.stderr.on('data', (d: Buffer) => { const s = d.toString(); if (head.length < 8000) head += s.slice(0, 8000 - head.length); err = (err + s).slice(-4000) })
+    const stop = () => { stopChildSurely(p); reject(stopped()) }
+    pick.signal?.addEventListener('abort', stop, { once: true })
+    const timer = setTimeout(() => { stopChildSurely(p); reject(new WorkbenchError(504, t(`Codex가 ${TIMEOUT_MS / 60_000}분 안에 답하지 못했습니다`, `Codex did not answer within ${TIMEOUT_MS / 60_000} minutes`))) }, TIMEOUT_MS)
     p.on('error', (e) => { clearTimeout(timer); reject(new WorkbenchError(500, t(`codex를 실행하지 못했습니다: ${e.message}`, `Could not run codex: ${e.message}`))) })
     p.on('close', (code) => {
       clearTimeout(timer)
+      pick.signal?.removeEventListener('abort', stop)
       const answer = fs.existsSync(out) ? fs.readFileSync(out, 'utf8').trim() : ''
-      resolve(code === 0 && answer ? { answer } : { code, err })
+      resolve(code === 0 && answer ? { answer, used: codexUsed(head) } : { code, err })
     })
     // codex가 입력을 다 읽기 전에 끝나면 쓰기가 EPIPE로 실패한다. 결과는 close에서 판단하므로 여기서는 삼킨다 (CI #406에서 잡힌 처리 안 된 오류)
     p.stdin.on('error', () => {})
     p.stdin.end(full)
   })
   try {
-    const args = codexPickArgs(pick)
+    const args = codexPickArgs({ ...pick, version: pick.effort || pick.model ? versionOf(bin) : undefined })
     let r = await run(args)
     let refused = 'answer' in r ? undefined : unsupportedModel(r.err)
     // 앱이 고르지 않은 기본 모델이 거절되면 이 계정이 쓸 수 있는 모델로 한 번 더 묻는다 (토론 자리에서 사용자가 고른 모델은 바꾸지 않는다)
@@ -286,7 +312,7 @@ export async function codexAsk(configDir: string, cwd: string, prompt: string, f
       const other = accessibleCodexModel(refused)
       if (other) { r = await run(['-m', other, ...args]); refused = 'answer' in r ? undefined : unsupportedModel(r.err) ?? refused }
     }
-    if ('answer' in r) return r.answer
+    if ('answer' in r) { if (r.used) pick.onModel?.(r.used); return r.answer }
     const { code, err } = r
     if (refused !== undefined) {
       const name = refused ? `(${refused})` : '', en = refused ? ` ${refused}` : ''

@@ -8,7 +8,7 @@ const kid = (id: string, o: Partial<BoardKid> = {}): BoardKid => ({ id, rid: 'ap
 const pr = (number: number) => ({ number, url: `https://example.org/${number}` })
 
 describe('작업 현황의 줄 (명세 127)', () => {
-  it('내 차례는 사용자를 기다리는 것만, 관리하는 대화는 멈춤 → 진행 중 → 검사 중 → 시작 전, 끝난 것은 오늘 것만', () => {
+  it('내 차례는 사용자를 기다리는 것만, 맡긴 대화는 멈춤 → 진행 중 → 검사 중 → 시작 전, 끝난 것은 오늘 것만', () => {
     const rows = boardRows({
       kids: [
         kid('queued', { state: 'queued' }),

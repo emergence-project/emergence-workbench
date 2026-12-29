@@ -49,6 +49,49 @@ describe('앱 고치기 대화의 파일 (/api/researches/_app:<대화>/file)', 
     for (const p of ['../secret.md', '.git/config']) expect((await get('_app:chat-1', `file?path=${encodeURIComponent(p)}`)).statusCode, p).toBe(400)
     expect((await get('_app:../x', 'file?path=src%2Fa.tsx')).statusCode).toBe(400)
   })
+  const save = (p: string, text: string, baseHash: string, rid = '_app:chat-1', headers: Record<string, string> = {}) =>
+    app.inject({ method: 'PUT', url: `/api/researches/${encodeURIComponent(rid)}/file`, payload: { path: p, text, baseHash }, headers })
+  const onDisk = (p: string) => fs.readFileSync(path.join(work, p), 'utf8')
+
+  it('크게 보기에서 고친 글을 작업 폴더에 저장한다. 실행 표시는 그대로다', async () => {
+    put(work, 'src/run.mjs', 'one\n'); fs.chmodSync(path.join(work, 'src/run.mjs'), 0o755)
+    const r = await save('src/run.mjs', 'two\n', (await file('src/run.mjs')).hash)
+    expect(r.statusCode).toBe(200)
+    expect(onDisk('src/run.mjs')).toBe('two\n')
+    expect((await file('src/run.mjs')).hash).toBe(r.json().hash)
+    if (process.platform !== 'win32') expect(fs.statSync(path.join(work, 'src/run.mjs')).mode & 0o111).toBe(0o111)
+  })
+  it('그새 바뀐 파일은 덮지 않고, 에이전트의 저장은 거절한다', async () => {
+    put(work, 'src/busy.ts', 'one\n')
+    const { hash } = await file('src/busy.ts')
+    expect((await save('src/busy.ts', 'mine\n', hash, '_app:chat-1', { 'x-rw-agent': 'claude' })).statusCode).toBe(403)
+    put(work, 'src/busy.ts', 'agent\n')
+    expect((await save('src/busy.ts', 'mine\n', hash)).statusCode).toBe(409)
+    expect(onDisk('src/busy.ts')).toBe('agent\n')
+  })
+  it('앱 저장소의 파일은 고치지 않는다: 폴더를 치운 대화, 작업 폴더에 없는 파일', async () => {
+    for (const [p, rid] of [['src/a.tsx', '_app:gone'], ['src/only-main.ts', '_app:chat-1']] as const) {
+      const d = await file(p, rid)
+      expect(d, p).toMatchObject({ status: 'here' }); expect(d.hash, p).toBeUndefined()
+      expect((await save(p, 'x\n', 'x', rid)).statusCode, p).toBe(404)
+    }
+    expect(fs.readFileSync(path.join(tmp, 'main/src/a.tsx'), 'utf8')).toBe('main a\n')
+  })
+  it('잠긴 글 · 링크 · git이 빼는 것 · 비밀 · 그림은 고치지 않는다', async () => {
+    put(work, 'AGENTS.md', '# Rules\n'); put(work, '.agents/rules/x.md', '# x\n')
+    fs.symlinkSync(path.join(work, '.git/config'), path.join(work, 'src/conf.txt')); fs.symlinkSync(path.join(work, 'AGENTS.md'), path.join(work, 'src/rules.md'))
+    const config = onDisk('.git/config')
+    for (const p of ['AGENTS.md', '.agents/rules/x.md', 'src/conf.txt', 'src/rules.md', 'src/leak.md', 'dist/out.js', 'conf/.env', 'pic/p.png', '.git/config', '../secret.md']) {
+      expect((await file(p)).hash, p).toBeUndefined()
+      const { statusCode } = await save(p, 'x\n', 'x')
+      expect(statusCode, p).toBeGreaterThanOrEqual(400); expect(statusCode, p).not.toBe(409)
+    }
+    expect(onDisk('.git/config')).toBe(config); expect(onDisk('AGENTS.md')).toBe('# Rules\n')
+  })
+  it('다른 앱의 대화에는 이 앱의 잠긴 글 목록을 대지 않는다', async () => {
+    put(work, 'AGENTS.md', '# Rules\n')
+    expect((await save('AGENTS.md', '# New\n', (await file('AGENTS.md', '_app:chat-1:own')).hash, '_app:chat-1:own')).statusCode).toBe(200)
+  })
   it('@ 목록은 작업 폴더의 파일이고 git이 빼는 것과 비밀은 없다. 기본 앱으로 여는 길은 없다', async () => {
     const names = ((await get('_app:chat-1', 'files')).json() as { files: { path: string }[] }).files.map((f) => f.path)
     expect(names).toEqual(expect.arrayContaining(['src/a.tsx', 'src/new.css']))

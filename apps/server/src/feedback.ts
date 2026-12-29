@@ -8,10 +8,11 @@ import { CENTRAL_LINE, CHAT_LINE, dayBlocks, META_LABELS, reportLine } from './f
 import { t } from './i18n.js'
 import { fileCache } from './readCache.js'
 import { readMockups, readReplies, readRevisions } from './feedbackMockups.js'
-import { appWithStateError, carrySpec, freshAppMarks, hasSpec, newVersionAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
+import { appWithStateError, carrySpec, droppedMarks, freshAppMarks, hasSpec, newVersionAt, readReportEdit, readSpec, specToWrite, type SpecIn } from './feedbackSpec.js'
 import { unconfirmedAnswerError } from './feedbackGate.js'
+import { sameReport } from './feedbackSameReport.js'
 import { agentTurns, asksUser, stamp as coreStamp, withCentralAsk } from '@rw/core'
-import { FEEDBACK_KINDS, FEEDBACK_STATES, FEEDBACK_VERDICTS, type FeedbackComment, type FeedbackEntry, type FeedbackItem as FeedbackListItem, type FeedbackKind, type FeedbackMiss, type FeedbackPickableKind, type FeedbackReview, type FeedbackState, type FeedbackStatus, type FeedbackVerdict, type FeedbackVerdictEntry } from '@rw/core/contract/feedback'
+import { FEEDBACK_KINDS, FEEDBACK_STATES, FEEDBACK_VERDICTS, FeedbackStatus as FeedbackStatusShape, type FeedbackComment, type FeedbackEntry, type FeedbackItem as FeedbackListItem, type FeedbackKind, type FeedbackMiss, type FeedbackPickableKind, type FeedbackReview, type FeedbackState, type FeedbackStatus, type FeedbackVerdict, type FeedbackVerdictEntry } from '@rw/core/contract/feedback'
 export { publishFeedback, unpublishedFeedback, changedEntries, PublishError, feedbackAccount, adoptLocalFeedback } from './feedbackPublish.js'
 
 /**
@@ -196,9 +197,9 @@ export const feedbackAsks = (st: FeedbackStatus | undefined): boolean => asksUse
 export const REVIEW_FILE = 'reviews.yaml'
 
 const verdictEntry = (v: unknown): FeedbackVerdictEntry | null => {
-  const r = v as { verdict?: unknown; at?: unknown; note?: unknown; edited?: unknown } | null
+  const r = v as { verdict?: unknown; at?: unknown; note?: unknown; edited?: unknown; approved?: unknown } | null
   if (!r || typeof r !== 'object' || !FEEDBACK_VERDICTS.includes(r.verdict as FeedbackVerdict) || r.at == null) return null
-  return { verdict: r.verdict as FeedbackVerdict, at: String(r.at), ...(typeof r.note === 'string' && r.note.trim() && { note: r.note }), ...(r.edited != null && { edited: String(r.edited) }) }
+  return { verdict: r.verdict as FeedbackVerdict, at: String(r.at), ...(typeof r.note === 'string' && r.note.trim() && { note: r.note }), ...(r.edited != null && { edited: String(r.edited) }), ...(Array.isArray(r.approved) && r.approved.length && { approved: r.approved.map(String) }) }
 }
 const commentEntry = (v: unknown): FeedbackComment | null => {
   const r = v as { at?: unknown; note?: unknown; edited?: unknown; edit?: unknown } | null
@@ -301,10 +302,11 @@ export function readFeedbackReviews(dir: string): Map<string, FeedbackReview> {
 
 /**
  * 승인·반려를 적는다(verdict). 그 전의 것은 history 끝에 옮겨 남긴다.
+ * approved = 일부 반영에서 승인한 조건 (이 칸이 있으면 항목을 닫지 않는다, 12/26).
  * null이면 마지막 것만 취소한다: history가 있으면 그 마지막이 다시 최신이 되고, 없으면 항목을 지운다.
  * YAML로 읽고 써서 다른 항목은 그대로 둔다.
  */
-export function setFeedbackReview(dir: string, key: string, verdict: FeedbackVerdict | null, note?: string, now = new Date()): FeedbackReview | null {
+export function setFeedbackReview(dir: string, key: string, verdict: FeedbackVerdict | null, note?: string, now = new Date(), approved?: string[]): FeedbackReview | null {
   const before = readFeedbackReviews(dir).get(key)
   // 코멘트는 승인·반려를 바꾸거나 되돌려도 그대로 남긴다: 파일의 코멘트 노드를 그대로 옮겨 단다 (읽은 값으로 다시 쓰면 모르는 칸이 지워진다, 12/2 검토)
   const write = (review: FeedbackReview | null) => editReviewFile(dir, (doc) => {
@@ -321,12 +323,19 @@ export function setFeedbackReview(dir: string, key: string, verdict: FeedbackVer
     const prev = history.pop()
     return write(prev ? { ...prev, ...(history.length && { history }) } : null)
   }
-  const history = before ? [...(before.history ?? []), { verdict: before.verdict, at: before.at, ...(before.note && { note: before.note }), ...(before.edited && { edited: before.edited }) }] : []
-  return write({ verdict, at: stamp(now), ...(note?.trim() && { note: note.trim() }), ...(history.length && { history }) })
+  const history = before ? [...(before.history ?? []), { verdict: before.verdict, at: before.at, ...(before.note && { note: before.note }), ...(before.edited && { edited: before.edited }), ...(before.approved && { approved: before.approved }) }] : []
+  return write({ verdict, at: stamp(now), ...(note?.trim() && { note: note.trim() }), ...(approved?.length && { approved }), ...(history.length && { history }) })
 }
 export const feedbackKey = (e: { date: string; time: string; target: string; source?: string }) => `${e.source ? `${e.source} ` : ''}${e.date} ${e.time} ${e.target}`
 /** 채팅 미리보기 댓글을 옮겨 적은 날짜 파일이 있는 하위 폴더 */
 export const PREVIEW_DIR = 'preview'
+
+/** 기다리는 PR(waits_pr)과 끝난 기다림(waited_pr, 명세 145). 꼴이 틀린 값은 없는 것으로 본다 */
+function readWait(st: { waits_pr?: unknown; waited_pr?: unknown }): Pick<FeedbackStatus, 'waits_pr' | 'waited_pr'> {
+  const n = FeedbackStatusShape.shape.waits_pr.safeParse(st.waits_pr)
+  const over = FeedbackStatusShape.shape.waited_pr.safeParse(st.waited_pr)
+  return { ...(n.success && n.data && { waits_pr: n.data }), ...(over.success && over.data && { waited_pr: over.data }) }
+}
 
 /** status.yaml을 읽지 못하면 그 이유. 읽히면 null (피드백 화면이 경고로 보여 준다 — 깨진 파일을 조용히 무시하지 않게) */
 export function feedbackStatusError(dir: string): string | null {
@@ -343,7 +352,7 @@ export function readFeedbackStatus(dir: string): Map<string, FeedbackStatus> {
   try { raw = yamlFile(file).raw } catch { return out }
   if (!raw || typeof raw !== 'object') return out
   for (const [key, v] of Object.entries(raw as Record<string, unknown>)) {
-    const st = v as { state?: unknown; commit?: unknown; note?: unknown; theme?: unknown; clean?: unknown; understood?: unknown; cause?: unknown; merged_into?: unknown; area?: unknown; kind?: unknown; rework?: unknown; confirmed?: unknown; ask?: unknown; revised?: unknown; handled_at?: unknown; by?: unknown; version?: unknown; pictures?: unknown; mockups?: unknown; replies?: unknown } | null
+    const st = v as { state?: unknown; commit?: unknown; note?: unknown; theme?: unknown; clean?: unknown; understood?: unknown; cause?: unknown; merged_into?: unknown; area?: unknown; kind?: unknown; rework?: unknown; confirmed?: unknown; ask?: unknown; revised?: unknown; handled_at?: unknown; by?: unknown; version?: unknown; pictures?: unknown; mockups?: unknown; replies?: unknown; waits_pr?: unknown; waited_pr?: unknown } | null
     if (!st || !FEEDBACK_STATES.includes(st.state as FeedbackState)) continue
     out.set(key, {
       state: st.state as FeedbackState,
@@ -354,6 +363,7 @@ export function readFeedbackStatus(dir: string): Map<string, FeedbackStatus> {
       ...(typeof st.understood === 'string' && { understood: st.understood }),
       ...(typeof st.cause === 'string' && { cause: st.cause }),
       ...(typeof st.merged_into === 'string' && { merged_into: st.merged_into }),
+      ...readWait(st),
       ...(typeof st.area === 'string' && { area: st.area }),
       ...(FEEDBACK_KINDS.includes(st.kind as FeedbackKind) && { kind: st.kind as FeedbackKind }),
       ...(st.rework != null && { rework: String(st.rework) }),
@@ -378,6 +388,7 @@ export function readFeedbackStatus(dir: string): Map<string, FeedbackStatus> {
 /**
  * 모든 날짜의 피드백과 처리 기록. 최근 것부터. n은 같은 날 같은 키(분·부위) 중 몇 번째인지 (고치기·지우기에 씀).
  * 처리 기록에 merged_into가 있고 그 대표 항목이 있으면, 목록에서 빼고 대표 항목의 merged에 붙인다.
+ * 같은 에이전트 제안(보고 id)을 두 번 받아 생긴 항목도 적힌 것 없이 처음 항목에 붙인다(sameReport, 12/27)
  */
 export function listAllFeedback(dir: string): FeedbackListItem[] {
   if (!fs.existsSync(dir)) return []
@@ -408,9 +419,12 @@ export function listAllFeedback(dir: string): FeedbackListItem[] {
   // 맥 피드백과 미리보기 댓글을 섞어 최근 것부터 (같은 시각이면 파일에 적힌 뒤의 것이 먼저)
   all.reverse().sort((a, b) => `${b.item.date} ${b.item.time}`.localeCompare(`${a.item.date} ${a.item.time}`))
   const byKey = new Map(all.map((x) => [x.key, x.item]))
+  const again = sameReport(all.map((x) => x.item))
   const out: FeedbackListItem[] = []
   for (const { item } of all) {
-    const rep = item.status?.merged_into ? byKey.get(item.status.merged_into) : undefined
+    const first = again.get(item)
+    const into = first ? first.status?.merged_into ?? first.key : item.status?.merged_into
+    const rep = into ? byKey.get(into) ?? first : undefined
     if (!rep || rep === item) { out.push(item); continue }
     const { date, time, kind, target, text, n, picture, source } = item
     rep.merged = [...(rep.merged ?? []), { date, time, kind, target, text, n, ...(picture && { picture }), ...(source && { source }) }]
@@ -431,11 +445,13 @@ export interface FeedbackAnswer extends SpecIn {
   lesson?: string
   /** PR 번호 "#n" */
   commit?: string
-  /** feedback/ 기준 [전, 후] */
+  /** feedback/ 기준 [전, 후]. 남길 때 그림이 없던 항목은 [후] 한 장 (12/28) */
   pictures?: string[]
   /** 붙인 시안 (feedback/ 기준, feedbackMockups.ts). state가 없으면 지금 처리에 더한다 */
   mockups?: string[]
   replies?: { to: string; note: string; mockups?: string[] }[]
+  /** 남은 일이 기다리는 다른 PR (명세 145). 열려 있는지는 부르는 쪽이 먼저 본다 (feedbackWaits.ts) */
+  waits_pr?: number
   /**
    * 명세만 보낼 때 새 app(✓) 표시를 받아도 되는가: 부르는 쪽이 그 처리의 PR이 지금 도는 앱에 들어 있음을 확인했을 때만 true (agentFeedbackTick.ts).
    * 아니면 새 app 표시는 거절한다. state와 함께 온 app은 언제나 거절한다(새 처리는 아직 앱에 들어 있을 수 없다)
@@ -449,7 +465,7 @@ export interface FeedbackAnswer extends SpecIn {
  * - replies는 코멘트에 단 답으로 더한다 (처리는 그대로).
  * handled_at · replies.at은 이 컴퓨터의 시간대로 시간대 표기 없이 (규약 6절). 다른 항목과 칸은 그대로 둔다.
  */
-export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer, by = 'claude', now = new Date()): { state?: FeedbackState; replies: number } {
+export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer, by = 'claude', now = new Date()): { state?: FeedbackState; replies: number; dropped?: number } {
   const item = listAllFeedback(dir).find((e) => e.key === key)
   if (!item) throw new Error(t(`그 피드백을 찾지 못했습니다: ${key}`, `That feedback was not found: ${key}`))
   // 중앙 대화가 남긴 글은 사용자가 진행으로 확인하기 전에 처리하지 않는다 (11/30, 규약 6절 0). 사용자가 청한 논의에 묻는 답으로 답하는 것만 된다 (feedbackGate.ts)
@@ -458,6 +474,7 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
   const at = stamp(now)
   return editYamlFile(dir, STATUS_FILE, (doc) => {
     const raw = ((doc.toJS() ?? {}) as Record<string, Record<string, unknown> | undefined>)[key]
+    let dropped = 0
     if (a.state) {
       const appBad = appWithStateError(a)
       if (appBad) throw new Error(appBad)
@@ -473,6 +490,7 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
       }
       // 명세 칸: 보낸 칸이 앞서고, 보내지 않은 칸은 그 전 판에서 잇는다 (이어받는 완료 조건은 통과 표시를 떼고 글만)
       const spec = carrySpec(raw ?? undefined, specToWrite(a, now))
+      dropped = droppedMarks(raw ? readSpec(raw).done_when : undefined, spec.done_when)
       const next: Record<string, unknown> = {
         state: a.state,
         ...(raw?.theme != null && { theme: raw.theme }),
@@ -483,6 +501,7 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
         note: a.note,
         ...(a.ask && { ask: a.ask }),
         ...(a.commit && { commit: a.commit }),
+        ...(a.waits_pr && { waits_pr: a.waits_pr }),
         handled_at: at,
         by,
         ...((back ?? raw?.rework) != null && { rework: back ?? raw!.rework }),
@@ -498,6 +517,9 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
       if (a.mockups?.length && !raw?.state) throw new Error(t('시안을 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach mockups to yet. Send them with a state'))
       if (hasSpec(a) && !raw?.state) throw new Error(t('명세(완료 조건 · 건드릴 영역 · 위치 · 검증)를 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach spec fields (done condition done_when, areas scope, location target, verification verify) to yet. Send them with a state'))
       if (!a.appChecked && freshAppMarks(item.status?.done_when, a.done_when)) throw new Error(t('완료 조건의 app(✓)은 앱이 그 처리의 PR이 지금 도는 앱에 들어 있음을 확인할 수 있을 때만 받습니다 (PR을 합친 뒤 앱이 업데이트되면). 있던 ✓는 그 시각 그대로 보내면 됩니다', 'A done-when app (✓) is taken only when the app can check that the PR of this handling is in the running app (after the PR is merged and the app updated). Send an existing ✓ with its time unchanged'))
+      if (a.pictures?.length && !raw?.state) throw new Error(t('고친 뒤 그림을 붙일 처리가 아직 없습니다. state와 함께 보내세요', 'There is no handling to attach the after picture to yet. Send it with a state'))
+      // 고친 뒤 그림만 (12/28): 지금 판의 그림을 바꾼다. 전에는 버리면서 답은 붙였다고 했다
+      if (a.pictures?.length) doc.setIn([key, 'pictures'], doc.createNode(a.pictures))
       if (a.mockups?.length) doc.setIn([key, 'mockups'], doc.createNode([...(Array.isArray(raw!.mockups) ? raw!.mockups : []), ...a.mockups]))
       // 명세 칸만: 지금 판을 고친다 (판 번호 · 처리 시각은 그대로. 예: PR이 앱에 들어가 앱에서 확인한 완료 조건에 app을 단다)
       for (const [k, v] of Object.entries(specToWrite(a, now))) doc.setIn([key, k], doc.createNode(v))
@@ -508,7 +530,24 @@ export function writeFeedbackAnswer(dir: string, key: string, a: FeedbackAnswer,
       if (!doc.has(key)) doc.set(key, doc.createNode({}))
       doc.setIn([key, 'replies'], doc.createNode([...before, ...replies.map((r) => ({ at, to: r.to, note: r.note, by, ...(r.mockups?.length && { mockups: r.mockups }) }))]))
     }
-    return { ...(a.state && { state: a.state }), replies: replies.length }
+    return { ...(a.state && { state: a.state }), ...(dropped && { dropped }), replies: replies.length }
+  })
+}
+
+/**
+ * 기다리던 PR이 합쳐지거나 닫혔다 (명세 145): 기다림을 지우고 waited_pr을 적어 에이전트 차례로 돌린다. 처리의 다른 칸은 그대로 둔다.
+ * 지금 파일이 그 PR을 기다리고 있을 때만 적는다 (읽는 사이 새 처리를 적었으면 false).
+ * ended = PR이 끝난 때. 알아챈 때를 적으면 두 컴퓨터가 저마다 다른 값을 적어 status.yaml이 부딪힌다 (12/27).
+ * 처리를 적는 사이 PR이 끝났으면 처리한 때를 적는다: 처리보다 앞선 때는 이미 이어서 처리한 것으로 읽힌다 (feedback-buckets.ts waitOver)
+ */
+export function endFeedbackWait(dir: string, key: string, number: number, state: 'merged' | 'closed', ended = new Date()): boolean {
+  const st = readFeedbackStatus(dir).get(key)
+  if (st?.waits_pr !== number) return false
+  const at = stamp(ended), handled = st.handled_at ?? ''
+  return editYamlFile(dir, STATUS_FILE, (doc) => {
+    doc.deleteIn([key, 'waits_pr'])
+    doc.setIn([key, 'waited_pr'], doc.createNode({ number, state, at: handled > at ? handled : at }))
+    return true
   })
 }
 

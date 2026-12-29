@@ -11,10 +11,10 @@ import { atTime } from './docTime'
 /**
  * 앱 문서에서 내가 할 것 (명세 133 C7): 레일 · 왼쪽 목록 · 문서 홈 · 알림 종 · 폰의 「차례」가 모두 이 목록 하나를 센다.
  * 앱 고치기 대화가 남긴 물음도 「정할 것」의 맨 위에 온다(chat). 그 대화는 알림 종과 폰의 「차례」에 이미 대화로 있어, 거기서는 이 줄을 빼고 센다 (noticeCounts.ts).
- * report = 맡긴 명세의 읽지 않은 보고, merge = 맡긴 명세가 멈춰 기다리는 PR의 합치기, approve = 승인할 글(합치기 전 브리핑과 에이전트가 고친 글도), stuck = 막힌 PR과 실패한 완료의 확인, ask = 답하지 않은 「정할 것」(명세 · 목표 · 할 일), check = 사용자 확인이 남은 조건, mine = 할 일 파일의 「내가 할 일」. 다른 계정의 PR은 세지 않는다.
+ * report = 맡긴 명세의 읽지 않은 보고, merge = 맡긴 명세가 멈춰 기다리는 PR의 합치기, approve = 승인할 글(합치기 전 브리핑과 에이전트가 고친 글도), stuck = 막힌 PR과 실패한 완료의 확인, ask = 답하지 않은 「정할 것」(명세 · 목표 · 할 일), check = 사용자 확인이 남은 조건, revisit = 다시 볼 때가 된 명세, mine = 할 일 파일의 「내가 할 일」. 다른 계정의 PR은 세지 않는다.
  */
 export interface DocTurn {
-  kind: 'report' | 'merge' | 'approve' | 'stuck' | 'ask' | 'check' | 'mine'
+  kind: 'report' | 'merge' | 'approve' | 'stuck' | 'ask' | 'check' | 'revisit' | 'mine'
   /** 줄마다 다르다 (물음은 한 글에 여럿일 수 있다) */
   key: string
   path: string
@@ -71,6 +71,7 @@ export function docTurns(list: AppDocs | undefined, chats?: readonly ChatRow[]):
     ...asked.flatMap(({ spec, path, title, from, updated }) => specAsks(spec).map(({ id, q }) => ask(id, q.text, { path, doc: spec.kind, of: spec.short ?? title, updated, ...(from && { from }) }))),
     ...list.todo.asks.map((x) => ask(x.id, x.title, { path: TODO_FILE, doc: 'todo', of: x.todo, updated: null })),
     ...of('check', (s) => s.checks.length),
+    ...list.docs.flatMap((d): DocTurn[] => (d.revisit?.due ? [{ kind: 'revisit', key: `revisit:${d.path}`, path: d.path, title: d.title.ko, doc: 'spec', why: d.revisit.when, n: 1, updated: d.updated, to: { page: 'docs', view: 'doc', id: d.path } }] : [])),
     ...list.todo.mine.map((x): DocTurn => ({ kind: 'mine', key: `mine:${x.id}`, path: TODO_FILE, title: x.title, doc: 'todo', n: 1, updated: null, to: todoRoute(x.id) })),
   ]
 }
@@ -85,6 +86,7 @@ export const TURN: { kind: DocTurn['kind']; ui: string; name: string; note?: str
   { kind: 'stuck', ui: '막힌 PR', name: t('막힌 PR', 'Blocked pull requests'), note: t('저장한 글이 합쳐지지 않았습니다', 'Saved text that was not merged') },
   { kind: 'ask', ui: '정할 것', name: t('정할 것', 'To decide'), note: t('답해야 일이 이어집니다', 'Work waits for your answer') },
   { kind: 'check', ui: '확인 항목', name: t('확인할 것', 'To check'), note: t('다 만든 것을 써 봅니다', 'Try what has been built') },
+  { kind: 'revisit', ui: '다시 볼 명세', name: t('다시 볼 명세', 'Specs to look at again'), note: t('지금 할지 정합니다', 'Decide whether to do them now') },
   { kind: 'mine', ui: '내가 할 일', name: t('내가 할 일', 'My to-dos'), note: t('에이전트가 대신할 수 없습니다', 'Agents cannot do these for you') },
 ]
 export const turnCount = (turns: readonly DocTurn[]) => turns.reduce((sum, x) => sum + x.n, 0)

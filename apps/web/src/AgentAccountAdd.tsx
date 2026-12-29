@@ -1,13 +1,15 @@
 // 계정 추가 창 (12/1 시안 「에이전트 설정 탭 넷」 1절): 기기별 계정 표 맨 아래 「＋ 계정 추가」가 연다. 종류 카드 셋(Claude 구독 · Claude 콘솔 · Codex) · 이름 · (콘솔이면) 월 한도.
 // 더하기는 그 전 줄 안 입력란(AddAccount)과 같은 API(add)이고, 종류 카드는 API 키 창도 쓴다.
 // 기기 (12/2 「다른 기기에 로그인하기」): 이 컴퓨터가 기본이고, 서버 · 다른 기기를 고르면 그 기기가 로그인을 열고 주소를 표의 그 줄에 보낸다
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import type { AccountKind } from './api'
 import { AgentLogo } from './agentLogos'
 import { Dialog } from './parts/Dialog'
 import { t, HERE } from './i18n'
 import { Select } from './parts/Select'
 import { Button } from './parts/Button'
+import { HintBox } from './parts/SetupRow'
+import { PasswordField, usePasswordInput } from './appPassword'
 
 /** 종류 카드 하나: 로고 · 이름 · 한 줄. 고른 것은 선택 표시(.on) */
 export interface KindCard<K extends string> { id: K; logo: 'claude-code' | 'codex' | 'gemini'; name: string; desc: string; off?: string }
@@ -26,9 +28,6 @@ export function KindCards<K extends string>({ cards, on, pick, label }: { cards:
   )
 }
 
-/** 옅은 안내 상자 (창 아래) */
-export const HintBox = ({ children }: { children: ReactNode }) => <p className="notes ag-hint">{children}</p>
-
 type AddKind = 'subscription' | 'console' | 'codex'
 
 /** 더할 수 있는 다른 기기 (서버 · 켜진 기기). name = 기기 이름, label = 보일 이름 */
@@ -38,7 +37,7 @@ export interface AddTarget { name: string; label: string }
 export function AddAccountDialog({ cli, busy, targets = [], at: fixed, onAdd, onClose }: { cli: Record<AccountKind, boolean>; busy: boolean; targets?: AddTarget[]
   /** 기기를 정해 둠 (12/8 기기별 계정 표: 표에서 고른 기기에 더한다). 주면 기기 고르기 칸이 없다 */
   at?: AddTarget
-  onAdd(kind: AccountKind, name: string, type?: 'subscription' | 'console', limit?: number, device?: string): void; onClose(): void }) {
+  onAdd(kind: AccountKind, name: string, type: 'subscription' | 'console' | undefined, limit: number | undefined, device: string | undefined, password: string): Promise<unknown>; onClose(): void }) {
   const [device, setDevice] = useState('')
   const there = fixed ?? targets.find((x) => x.name === device)
   // 다른 기기에 그 에이전트가 있는지는 모른다: 없으면 그 기기가 받은 뒤 표에 까닭이 보인다
@@ -53,15 +52,15 @@ export function AddAccountDialog({ cli, busy, targets = [], at: fixed, onAdd, on
     { id: 'console', logo: 'claude-code', name: t('Claude 콘솔', 'Claude Console'), desc: t('API 사용량 청구', 'API usage billing'), off: noClaude },
     { id: 'codex', logo: 'codex', name: 'Codex', desc: t('ChatGPT 요금제', 'ChatGPT plans'), off: has.codex ? undefined : t('먼저 기기 기본 로그인 줄에서 ChatGPT로 연결하세요', 'Connect ChatGPT in the default sign-in row first') },
   ]
+  const pw = usePasswordInput(t('계정은 추가하지 않았습니다.', 'The account was not added.'))
   const n = Number(limit)
   const limitOk = kind !== 'console' || limit.trim() === '' || (Number.isFinite(n) && n > 0 && n <= 1_000_000)
-  const ok = !!name.trim() && limitOk && !busy && !cards.find((c) => c.id === kind)?.off
+  const ok = !!name.trim() && limitOk && !busy && pw.ready && !cards.find((c) => c.id === kind)?.off
   const add = () => {
     if (!ok) return
     const at = there?.name
-    if (kind === 'codex') onAdd('codex', name.trim(), undefined, undefined, at)
-    else if (kind === 'console') onAdd('claude', name.trim(), 'console', limit.trim() && !at ? n : undefined, at)
-    else onAdd('claude', name.trim(), undefined, undefined, at)
+    const type = kind === 'console' ? 'console' : undefined
+    void onAdd(kind === 'codex' ? 'codex' : 'claude', name.trim(), type, type && limit.trim() && !at ? n : undefined, at, pw.value).catch(pw.failed)
   }
   return (
     <Dialog title={t('계정 추가', 'Add account')} onClose={onClose} footer={<>
@@ -84,7 +83,8 @@ export function AddAccountDialog({ cli, busy, targets = [], at: fixed, onAdd, on
       {kind === 'console' && !there && <label className="field"><span>{t('월 한도 (달러, 콘솔에 건 한도와 같게)', 'Monthly limit (USD, same as on the Console)')}</span>
         <input inputMode="decimal" value={limit} placeholder="500" onChange={(e) => setLimit(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) add() }} />
       </label>}
-      <HintBox>{t('로그인은 계정마다 따로 된 폴더에 두어 터미널의 로그인과 섞이지 않습니다. 앱은 비밀번호 · 토큰을 받지 않습니다.', 'Each sign-in is kept in a folder of its own, apart from the terminal\'s sign-in. The app never receives passwords or tokens.')}</HintBox>
+      <HintBox>{t('로그인은 계정마다 따로 된 폴더에 두어 터미널의 로그인과 섞이지 않습니다. 앱은 그 계정의 비밀번호 · 토큰을 받지 않습니다.', 'Each sign-in is kept in a folder of its own, apart from the terminal\'s sign-in. The app never receives that account\'s password or tokens.')}</HintBox>
+      <PasswordField input={pw} onEnter={add} />
     </Dialog>
   )
 }

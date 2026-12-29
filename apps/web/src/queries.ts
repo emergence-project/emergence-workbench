@@ -19,6 +19,9 @@ export const queryClient = new QueryClient({
 export const qk = {
   researches: ['researches'] as const,
   library: ['library'] as const,
+  /** 라이브러리 맨 위의 운영 문서: 목록과 글 하나 */
+  libraryDocs: ['library', 'docs'] as const,
+  libraryDoc: (file: string) => ['library', 'docs', file] as const,
   project: (rid: string) => ['project', rid] as const,
   summary: (rid: string) => ['project', rid, 'summary'] as const,
   notes: (rid: string) => ['project', rid, 'notes'] as const,
@@ -46,7 +49,7 @@ export const qk = {
   outputText: (rid: string, id: string, at: string) => ['project', rid, 'outputs', id, at] as const,
   /** 에이전트 › 작업물 받은편지함: 모든 프로젝트의 기다림 작업물 (12/8). 어느 프로젝트의 작업물 · 근거가 바뀌어도 다시 받는다 */
   outputsInbox: ['outputs-inbox'] as const,
-  /** 라이브러리 › 작업물 › 프로젝트별: 모든 프로젝트의 그림 형식 작업물 (12/9). 작업물이나 공용 그림(figures.yaml의 from)이 바뀌면 다시 받는다 */
+  /** 라이브러리 › 작업물 › 프로젝트: 모든 프로젝트의 그림 형식 작업물 (12/9). 작업물이나 공용 그림(figures.yaml의 from)이 바뀌면 다시 받는다 */
   figureOutputs: ['figure-outputs'] as const,
   /** 기록 글 속 저장소 경로 하나 (찾기만 · 내용까지) */
   repoFile: (rid: string, path: string, body: boolean) => ['project', rid, 'file', path, body] as const,
@@ -57,6 +60,8 @@ export const qk = {
   /** 지침 파일의 목록 · 하나 (명세 126). repoFiles 아래라 workbench/rules/가 바뀌면 함께 다시 받는다 */
   guides: (rid: string) => ['project', rid, 'file', '', 'guides'] as const,
   guide: (rid: string, path: string) => ['project', rid, 'file', '', 'guide', path] as const,
+  /** 운영 문서의 목록 (명세 158). repoFiles 아래라 노트 알림에 함께 다시 받는다 */
+  operatingDocs: (rid: string) => ['project', rid, 'file', '', 'operating'] as const,
   /** 프로젝트 정보 › 파일의 목록 (repoFiles 아래라 노트 · sources가 바뀌면 함께 다시 받는다) */
   repoTree: (rid: string) => ['project', rid, 'file', ''] as const,
   /** 저장소 상태(브랜치 · GitHub와 같은지 · 커밋 안 한 변경): 현황의 동기화 줄과 저장소 표가 함께 읽는다 */
@@ -76,12 +81,22 @@ export const qk = {
   /** 변경사항 (프로젝트 정보 › 변경사항 · 홈 카드의 수): 저장소의 거의 모든 파일에서 뽑으므로 현황처럼 그 프로젝트의 알림마다 다시 받는다 */
   changes: (rid: string) => ['project', rid, 'changes'] as const,
   changesCount: (rid: string) => ['project', rid, 'changes', 'count'] as const,
+  /** 에이전트가 덮어쓰기 전의 사본: 변경사항 키 아래에 두어 파일이 바뀌면 함께 */
+  writeCopies: (rid: string) => ['project', rid, 'changes', 'copies'] as const,
   /** 주제 카드와 그 수: 주제 키 아래에 두어 주제를 다시 받을 때 함께 */
   topicsOverview: (rid: string) => ['project', rid, 'topics', 'overview'] as const,
   /** 지운 노트: 노트 키 아래에 두어 노트를 다시 받을 때 함께 */
   noteTrash: (rid: string) => ['project', rid, 'notes', 'trash'] as const,
   /** 에이전트 고침 검토 목록. scope = 프로젝트 id 또는 library */
   agentEdits: (scope: string) => ['agent-edits', scope] as const,
+  /** 노트를 만든 대화와 댓글로 연 대화 (댓글의 처음 받을 대화) */
+  noteChats: (scope: string, key: string) => ['agent-edits', scope, 'note-chats', key] as const,
+  /** 노트 하나의 검토 (오른쪽 「수정 검토」 칸과 본문): 목록 키 아래라 목록과 함께 다시 받는다 */
+  agentEditReview: (scope: string, key: string) => ['agent-edits', scope, 'review', key] as const,
+  /** 검토하는 노트의 본문 (왼쪽 「수정 검토」 화면이 문단을 떼어 보인다): 목록 키 아래라 정하거나 노트가 바뀌면 함께 다시 받는다 */
+  agentEditText: (scope: string, key: string) => ['agent-edits', scope, 'text', key] as const,
+  /** 바뀐 곳에서 주고받은 말이 든 노트 기록: 기록 키 아래라 기록이 바뀌면 함께 다시 받는다 */
+  editTalk: (rid: string, target: string) => ['project', rid, 'records', 'edit-talk', target] as const,
   /** 문제와 시도 나무 (workbench/problems/). 문제 하나는 그 아래 키 */
   problems: (rid: string) => ['project', rid, 'problems'] as const,
   problem: (rid: string, id: string) => ['project', rid, 'problems', id] as const,
@@ -98,9 +113,13 @@ export const qk = {
   appFolders: ['app-folders'] as const,
   /** 이 화면에서 터미널을 쓸 수 있는지 (이 컴퓨터에서 연 화면만) */
   terminal: ['terminal'] as const,
+  /** 열려 있는 셸 (알림이 없어 셸을 잇거나 끝낼 때와 목록을 펼칠 때 다시 받는다) */
+  terminalShells: ['terminal-shells'] as const,
   /** 에이전트 대화 (앱 설정 폴더, 연구 저장소 밖). 지금 작업 상태(agentWork)는 모든 프로젝트 것 */
   /** 대화 서버 상태 (새 대화의 서버 | 이 맥 고르기) */
   chatPlace: ['chat-place'] as const,
+  /** 고를 수 있는 클라우드 (명세 154) */
+  clouds: (here: boolean) => ['chat-clouds', here] as const,
   agentChats: ['agent-chats'] as const,
   /** 대화 목록 (rid가 없으면 모든 프로젝트) · 대화 하나 */
   agentChatLists: ['agent-chats', 'list'] as const,
@@ -108,9 +127,15 @@ export const qk = {
   /** 중앙 대화와 하위 대화 (목록 키 아래라 대화가 바뀌면 함께 다시 받는다) */
   agentCentral: ['agent-chats', 'list', 'central'] as const,
   agentChat: (id: string) => ['agent-chats', 'one', id] as const,
+  /** 긴 대화에서 잘린 앞줄. n(잘린 수)이 늘 때만 다시 받는다 */
+  agentChatOlder: (id: string, n: number) => ['agent-chat-older', id, n] as const,
+  /** 지난 대화의 글에서 찾기. agent-chats 아래가 아니다: 도는 대화의 알림마다 모든 대화를 다시 뒤지지 않게 */
+  agentChatFind: (q: string) => ['agent-chat-find', q] as const,
   /** 대화 작업 폴더의 시안 파일 (11/19). agent-chats 아래라 대화 알림 때 함께 다시 받는다 */
   agentMockups: (dir: string) => ['agent-chats', 'mockups', dir] as const,
   agentWork: ['agent-work'] as const,
+  /** 답을 기다리는 정본 후보 카드 (명세 156): 대화가 카드를 열고 닫을 때와 노트가 바뀔 때 다시 받는다 */
+  canonCards: (rid: string) => ['canon-cards', rid] as const,
   /** 터미널 세션(터미널에서 띄운 Claude Code · Codex)의 상태 (훅, 10/30) */
   agentHooks: ['agent-hooks'] as const,
   agentMcp: ['mcp-servers'] as const,
@@ -132,11 +157,9 @@ export const qk = {
   devices: ['devices'] as const,
   /** 설정 › 고급 › 「여러 기기로 쓰기」 (12/2, multiDevice.ts) */
   multiDevice: ['multi-device'] as const,
-  agentExtras: (rid: string) => ['agent-extras', rid] as const,
+  agentExtras: (rid: string, agent: string) => ['agent-extras', rid, agent] as const,
   /** 앱 피드백 (설정 폴더의 개인 저장소 사본. 프로젝트 알림과 상관없다) */
   feedback: ['feedback'] as const,
-  /** 클라우드 피드백 처리 스위치: 피드백 알림에 같이 다시 받는다 (['feedback', …]) */
-  feedbackCloud: ['feedback', 'cloud'] as const,
   /** 소개 절 확인 기록 (about.yaml, 11/11 안 C′): 피드백 알림에 같이 다시 받는다 */
   aboutChecks: ['feedback', 'about'] as const,
   /** 규칙 · 실험 목록과 사용자 답 (소개 › 실험, rules.yaml): 피드백 알림에 같이 다시 받는다 */
@@ -144,10 +167,16 @@ export const qk = {
   /** 앱 문서 (명세 133, 서버 appDocs.ts) */
   appDocs: ['app-docs'] as const,
   appDocsStatus: ['app-docs', 'status'] as const,
+  /** 앱 이력 (12/27, 서버 appHistory.ts) */
+  appHistory: ['app-history'] as const,
+  appHistoryOne: (id: string) => ['app-history', id] as const,
+  appActivity: (kind?: string) => ['app-history', 'activity', kind ?? ''] as const,
   entrust: ['entrust'] as const,
   appDocsSearch: (q: string) => ['app-docs', 'search', q] as const,
   appDocsTree: ['app-docs', 'tree'] as const,
+  appDocBundle: (path: string) => ['app-docs', 'bundle', path] as const,
   appDocReach: (path: string) => ['app-docs', 'reach', path] as const,
+  appDocPr: (number: number) => ['app-doc-pr', number] as const,
   /** 명세를 맡은 에이전트 (명세 133, 서버 agentTake.ts) */
   specClaims: ['spec-claims'] as const,
   appDocFile: (path: string, from?: string) => ['app-docs', 'file', path, from ?? ''] as const,
@@ -155,6 +184,10 @@ export const qk = {
   names: ['names'] as const,
   /** 피드백 전부: 피드백 화면 · 레일의 수 · 맥 알림 · 폰 내 차례가 요청 하나를 나눠 쓴다 */
   feedbackAll: ['feedback', 'all'] as const,
+  /** 피드백이 기다리는 PR (명세 145): GitHub을 읽으므로 피드백 알림마다 다시 받지 않는다 */
+  feedbackWait: (key: string) => ['feedback-wait', key] as const,
+  /** 피드백과 대화의 연결 (명세 155). of = 피드백 키나 대화 id: 피드백 알림에 같이 다시 받는다 */
+  feedbackLinks: (by: 'key' | 'chat', of: string) => ['feedback', 'links', by, of] as const,
   /** 개인 저장소 줄 (저장소 화면): 피드백 알림에 같이 다시 받는다 */
   personalRepo: ['feedback', 'personal'] as const,
   /** 프로젝트마다 확인할 것의 수(판단할 맡긴 일 · 에이전트 고침 · 물은 기록): 레일 · 홈 · 폰 내 차례 */
@@ -169,6 +202,7 @@ export const qk = {
   recordTurns: ['research-issues', 'record-turns'] as const,
   /** 연구 공통 규칙 (설정 › 에이전트 › 공통 규칙, 개인 저장소 사본. 프로젝트 알림과 상관없다) */
   commonRules: ['common-rules'] as const,
+  myGuides: ['my-guides'] as const,
   /** 네트워킹 (사람 목록 · 등록 추천 · 사람 페이지). 사람 목록을 저장하면 이 키 전체를 다시 받는다 (network/people.tsx announce) */
   network: ['network'] as const,
   people: ['network', 'people'] as const,
@@ -183,7 +217,7 @@ export const qk = {
   googleStatus: ['google-status'] as const,
   /** 홈 한 일 달력의 날짜별 모아 보기 (12/1): 한 주 · 보이는 프로젝트마다. 일지 · 기록 · 피드백 알림에 다시 받는다 */
   days: ['days'] as const,
-  daysOf: (from: string, rids: string[]) => ['days', from, rids.join(',')] as const,
+  daysOf: (from: string, to: string, rids: string[]) => ['days', from, to, rids.join(',')] as const,
   /** 홈 달력 아래의 메모 (피드백 폴더 안이라 피드백 알림에 같이 다시 받는다: ['feedback', …]) */
   memos: ['feedback', 'memos'] as const,
   /** 시작 준비 (계정, 홈 카드) */
@@ -194,6 +228,8 @@ export const qk = {
   texPackages: ['tex', 'packages'] as const,
   /** 설정 › 에이전트 › AI 키 (AgentSettings.tsx) */
   aiKey: ['settings', 'ai-key'] as const,
+  appPassword: ['app-password'] as const,
+  savedLogins: ['app-password', 'saved'] as const,
   codex: ['settings', 'codex'] as const,
   /** GitHub 로그인으로 읽은 저장소 목록 (계정, 홈의 시작 준비, 프로젝트 등록) */
   githubRepos: ['github-repos'] as const,
@@ -223,7 +259,7 @@ export function invalidationKeys(e: WorkbenchEvent): QueryKey[] {
   // 플러그인을 설치 · 제거하면 그 기능의 자리(사이드바 줄 · 내 차례 · 홈의 수)가 바뀐다. App.tsx가 invalidatePluginChange로 따로 다시 받는다
   if (e.type === 'plugins') return []
   // 앱 고치기 대화의 피드백 화면은 slowInvalidationKeys가 (자주 오므로 느리게)
-  if (e.type === 'agent-chat') return [qk.agentChatLists, ...(e.id ? [qk.agentChat(e.id)] : [qk.agentChats]), qk.agentWork]
+  if (e.type === 'agent-chat') return [qk.agentChatLists, ...(e.id ? [qk.agentChat(e.id)] : [qk.agentChats]), qk.agentWork, ...(e.research.startsWith('_') ? [] : [qk.canonCards(e.research)])]
   const keys = projectKeys(e)
   // research는 프로젝트 키 전체라 현황도 들어 있다
   return e.type === 'research' ? keys : [...keys, qk.status(e.research), qk.changes(e.research)]
@@ -245,9 +281,9 @@ function projectKeys(e: Exclude<WorkbenchEvent, { type: 'library' | 'agent-chat'
   // 확인할 것의 수(researchIssues)는 맡긴 일 · 노트(에이전트 고침) · 기록과, 고침을 받거나 되돌릴 때의 research 알림에서 바뀐다
   switch (e.type) {
     // research.yaml(제목 · 주제 · 원고 선언 …)이 바뀌면 그 프로젝트의 모든 자료와 프로젝트 목록
-    case 'research': return [qk.project(rid), qk.verificationAll, qk.researches, qk.agentEdits(rid), qk.researchIssues, qk.outputsInbox]
+    case 'research': return [qk.project(rid), qk.canonCards(rid), qk.verificationAll, qk.researches, qk.agentEdits(rid), qk.researchIssues, qk.outputsInbox]
     // 노트 파일: 노트 목록 · 주제 카드 수 · 원고(노트도 원고일 수 있다) · 라이브러리의 "쓰는 곳" · 고침 검토
-    case 'note': return [qk.notes(rid), qk.blocks(rid), qk.verification(rid), qk.verification(LIBRARY_RID), qk.verificationAll, qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox, qk.claimLinks(rid)]
+    case 'note': return [qk.notes(rid), qk.canonCards(rid), qk.blocks(rid), qk.verification(rid), qk.verification(LIBRARY_RID), qk.verificationAll, qk.topics(rid), qk.manuscripts(rid), qk.library, qk.agentEdits(rid), qk.records(rid), qk.repoFiles(rid), qk.researchIssues, qk.outputs(rid), qk.outputsInbox, qk.claimLinks(rid)]
     case 'statement': return [qk.summary(rid)]
     // 기록: 요약의 할 일과 기록 모음, 안 올린 기록 (일지도 올리는 기록이다)
     // 사람 페이지의 "나오는 곳"이 기록에서 이름을 찾는다

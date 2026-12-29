@@ -6,11 +6,12 @@ import { z } from 'zod'
 import { FRONT_FIELDS } from '../doc-edit.js'
 import { SPEC_STATES, type SpecDoc } from '../spec-doc.mjs'
 import type { SpecJudgment } from '../spec-progress.mjs'
+import { AskOption } from './devStatus.js'
 
 const nullable = z.string().nullable()
 const Words = z.object({ ko: z.string(), en: z.string().optional() }).strict()
 
-const Question = z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(z.object({ name: z.string(), text: nullable }).strict()) }).strict()
+const Question = z.object({ id: nullable, text: z.string(), answer: nullable, background: nullable, options: z.array(AskOption), multi: z.boolean().optional(), recommended: z.array(z.string()).optional() }).strict()
 const Judgment: z.ZodType<SpecJudgment> = z.object({
   id: z.string(), text: z.string(), decided: nullable, grounds: z.array(z.object({ name: z.string(), to: z.string() }).strict()), changed: z.array(z.object({ on: z.string(), words: z.string() }).strict()), mine: z.boolean(),
 }).strict()
@@ -18,7 +19,7 @@ const Judgment: z.ZodType<SpecJudgment> = z.object({
 /** 명세 · 목표 한 장에서 읽은 것 (core spec-doc.mjs의 SpecDoc) */
 export const AppDocSpec: z.ZodType<SpecDoc> = z.object({
   file: z.string(), unread: z.literal(true).optional(), kind: z.enum(['spec', 'goal']), archived: z.boolean(), number: z.number().int().nullable(),
-  title: z.string(), short: nullable, area: z.array(z.string()), goal: nullable, summary: nullable,
+  title: z.string(), short: nullable, area: z.array(z.string()), goal: nullable, meets: z.array(z.string()), summary: nullable,
   state: z.enum(SPEC_STATES).nullable(), design: z.boolean(),
   approved: z.boolean(), approvedOn: nullable, changedSections: z.array(z.string()), gaps: z.array(z.string()), asks: z.boolean(),
   compare: z.object({ date: z.string(), commit: z.string(), ok: z.boolean(), text: z.string(), stale: z.boolean() }).strict().nullable(),
@@ -84,10 +85,14 @@ export const AppDocWriteBody = z.discriminatedUnion('op', [
   z.object({ op: z.literal('idea'), ...At, title: z.string().min(1).max(500), line: z.string().min(1).max(8000) }).strict(),
   /** id = 물음(Q1, 번호 없는 물음은 Q). 할 일 파일이면 todo에 그 할 일 */
   z.object({ op: z.literal('answer'), ...At, id: z.string().regex(/^Q\d*$/), todo: z.string().min(1).max(500).optional(), words: Said }).strict(),
+  /** 한 글의 물음 여럿에 한 번에 답한다: 모두 적거나 하나도 적지 않고, 맡은 대화에 한 번만 전한다. was = 바꿀 답 (승인하기 전의 명세만): 지금 적힌 답과 같을 때만 바꾼다 */
+  z.object({ op: z.literal('answers'), ...At, todo: z.string().min(1).max(500).optional(), answers: z.array(z.object({ id: z.string().regex(/^Q\d*$/), words: Said, was: z.string().min(1).max(8000).optional() }).strict()).min(1).max(50) }).strict(),
   z.object({ op: z.literal('done'), todo: z.string().min(1).max(500) }).strict(),
   z.object({ op: z.literal('add'), words: Said }).strict(),
   /** 말로 맡겨 에이전트가 낸 글의 승인. id = AppDocCheck.id */
   z.object({ op: z.literal('words'), id: z.string().min(1).max(100) }).strict(),
+  /** 목표와 그 명세들을 묶어 한 번에 승인한다 (명세 143). key = 화면에 보인 것의 해시 (AppDocBundle.key): 하나라도 바뀌었으면 듣지 않는다 */
+  z.object({ op: z.literal('bundle'), path: At.path, key: Sha }).strict(),
   /** 합친 글을 앞의 글로. id = AppDocWrite.id */
   z.object({ op: z.literal('undo'), id: z.string().min(1).max(100) }).strict(),
   /** 완료의 확인 (PR 2c): 사용자가 써 보고 고른다. 「아님」에는 무엇이 다른지가 꼭 있다. repick = 다시 고르기 */
@@ -107,17 +112,22 @@ export type AppDocWritten = z.infer<typeof AppDocWritten>
 export const AppDocWriteAct = z.object({ id: z.string().min(1).max(100), act: z.enum(['hand', 'drop', 'retry']) }).strict()
 export type AppDocWriteAct = z.infer<typeof AppDocWriteAct>
 
+/** 에이전트의 「다시 시도」 (MCP doc_pr_retry: POST /api/agent-chats/:id/doc-pr-retry · /api/agent-central/doc-pr-retry). rerun = 떨어진 검사를 다시 돌렸다 */
+export const AppDocRetry = z.object({ number: z.number().int().positive() }).strict()
+export const AppDocRetried = z.object({ number: z.number(), title: z.string(), state: AppDocWrite.shape.state, error: nullable, rerun: z.boolean() }).strict()
+export type AppDocRetried = z.infer<typeof AppDocRetried>
+
 /** chat = 맡긴 대화 */
 export const AppDocActed = AppDocWritten.extend({ chat: nullable })
 export type AppDocActed = z.infer<typeof AppDocActed>
 
-/** 에이전트가 글로만 답하는 일 (서버 appDocsCheck.ts): words = 말로 맡긴 고침, impact = 직접 고친 잠긴 글의 여파, compare = 승인하기 전의 견줌, done = 완료의 확인 */
+/** 에이전트가 글로만 답하는 일 (서버 appDocsCheck.ts): words = 말로 맡긴 고침, impact = 직접 고친 잠긴 글의 여파, compare = 승인하기 전의 견줌, done = 완료의 확인, bundle = 묶어서 승인하기 전에 목표와 명세들을 봄, goal = 맡긴 명세를 모두 한 뒤 목표의 조건을 봄 (맡긴 명세만 연다) */
 export const AppDocCheck = z.object({
-  id: z.string(), kind: z.enum(['words', 'impact', 'compare', 'done']), path: z.string(), state: z.enum(['running', 'done', 'failed']),
+  id: z.string(), kind: z.enum(['words', 'impact', 'compare', 'done', 'bundle', 'goal']), path: z.string(), state: z.enum(['running', 'done', 'failed']),
   chat: nullable, at: z.string(),
   /** 사용자의 말 (words) */
   words: nullable,
-  /** 여파를 물은 고친 글의 해시: 글을 또 고치면 다르다 (impact) */
+  /** 여파를 물은 고친 글의 해시: 글을 또 고치면 다르다 (impact). 묶음이면 본 글들의 해시 (bundle) */
   hash: nullable,
   /** 바뀌는 글들 (words) */
   files: z.array(z.object({ path: z.string(), before: z.string(), after: z.string() }).strict()),
@@ -130,16 +140,41 @@ export const AppDocCheckBody = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('compare'), ...At }).strict(),
   /** 실패한 완료의 확인을 다시, 또는 확인할 것을 해 보는 방법의 초안을 받기 */
   z.object({ kind: z.literal('done'), path: At.path }).strict(),
-  z.object({ kind: z.literal('words'), path: At.path, words: Said }).strict(),
+  /** 묶어서 승인하기 전에 다른 에이전트가 본다 */
+  z.object({ kind: z.literal('bundle'), path: At.path }).strict(),
+  /** 글의 자리마다 적은 의견을 자리의 글과 함께 묶어 보내므로 한 줄의 말보다 길다 (명세 177) */
+  z.object({ kind: z.literal('words'), path: At.path, words: z.string().trim().min(1).max(16_000) }).strict(),
   z.object({ kind: z.literal('impact'), path: At.path, hash: Sha, body: z.string().max(1024 * 1024) }).strict(),
 ])
 export type AppDocCheckBody = z.infer<typeof AppDocCheckBody>
 export const AppDocCheckId = z.object({ id: z.string().min(1).max(100) }).strict()
+/** 묶어서 승인하는 화면 (명세 143 PR 2, 서버 appDocsBundle.ts). 이 답 하나로 그리고 그 key로 승인한다 */
+export const AppDocBundleQuery = z.object({ path: At.path }).strict()
+export const AppDocBundle = z.object({
+  path: z.string(), key: Sha,
+  /** 지금 승인할 수 없는 까닭들. 비면 다른 에이전트가 본 뒤 승인할 수 있다 */
+  why: z.array(z.string()),
+  /** 목표와 할 명세를 모두 이미 승인했다 */
+  approved: z.boolean(),
+  /** 배경 · 이유 · 고르지 않은 방향 · 다시 볼 때 */
+  reasons: z.array(z.object({ name: z.string(), text: z.string() }).strict()),
+  conditions: z.array(z.object({ id: z.string(), text: z.string(), how: nullable, by: z.array(z.object({ path: z.string(), title: z.string() }).strict()) }).strict()),
+  specs: z.array(z.object({ path: z.string(), title: z.string(), units: z.number().int(), /** 맡길 조각이 남았나 */ left: z.boolean(), area: z.array(z.string()), files: z.number().int(), risk: z.array(z.string()) }).strict()),
+  /** 하지 않을 것과 그것을 적은 글 */
+  not: z.array(z.object({ text: z.string(), from: z.string() }).strict()),
+  /** 다른 에이전트가 본 것. none = 아직 보지 않음. similar의 path = 닮은 지난 목표 */
+  seen: z.object({ state: z.enum(['none', 'running', 'done', 'failed']), chat: nullable, error: nullable, missing: z.array(z.string()), conflict: z.array(z.string()), similar: z.array(z.object({ path: nullable, text: z.string() }).strict()) }).strict(),
+}).strict()
+export type AppDocBundle = z.infer<typeof AppDocBundle>
 /** 화면에 이름으로 보이는 파일의 수: 넘는 것은 수로만 알린다 */
 export const REACH_NAMES = 30
 /** 그 글을 받는 에이전트(없으면 빈 목록)와 그 글을 가리키는 파일의 수, 그 가운데 앞의 것들의 경로 */
 export const AppDocReach = z.object({ agents: z.number().int(), files: z.number().int(), names: z.array(z.string()).max(REACH_NAMES) }).strict()
 export type AppDocReach = z.infer<typeof AppDocReach>
+/** 합친 PR 하나의 한 일: 커밋에 남지 않은 설명을 GitHub에서 읽은 것 (prDid) */
+export const AppDocPrQuery = z.object({ number: z.coerce.number().int().positive() }).strict()
+export const AppDocPrDid = z.object({ did: z.array(z.string()) }).strict()
+export type AppDocPrDid = z.infer<typeof AppDocPrDid>
 /** 할 일을 맡은 대화 */
 export const AppDocTodoTake = z.object({ todo: z.string().min(1).max(500) }).strict()
 export const AppDocChat = z.object({ chat: z.string() }).strict()
@@ -160,7 +195,7 @@ export type AppDocSource = z.infer<typeof AppDocSource>
 /** 승인한 명세가 구현까지 가는 동안의 것 (명세 133 PR 7, core spec-progress.mjs) */
 export const AppDocCourse = z.object({
   /** 「진행」의 줄: PR마다 하나, 아직 PR이 없는 단위마다 하나 */
-  units: z.array(z.object({ units: z.array(z.string()), name: nullable, title: nullable, pr: z.number().int().nullable(), state: z.enum(['wait', 'open', 'merged']) }).strict()),
+  units: z.array(z.object({ units: z.array(z.string()), name: nullable, title: nullable, pr: z.number().int().nullable(), did: z.array(z.string()), state: z.enum(['wait', 'open', 'merged']) }).strict()),
   judgments: z.array(Judgment),
   /** 사용자가 앱에서 정한 말이 글에서 빠진 판단의 번호 */
   lost: z.array(z.string()),
@@ -187,6 +222,8 @@ export const AppDoc = z.object({
   spec: AppDocSpec.nullable(),
   /** 승인한 명세만 */
   course: AppDocCourse.nullable(),
+  /** 나중에 다시 볼 명세만 (core spec-revisit.mjs) */
+  revisit: z.object({ when: z.string(), due: z.boolean() }).strict().optional(),
   /** 「건드릴 영역」 가운데 고위험 · 잠긴 파일: 앱이 읽어 보인다 */
   risk: z.array(z.string()),
   /** 글자 수 (긴 글은 말로 먼저 고친다) */

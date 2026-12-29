@@ -1,3 +1,5 @@
+import { PEOPLE_LIMITS } from './profileLimits.js'
+
 /**
  * 네트워킹의 사람 (10/4 피드백 "사이드 바에 사람들을 두자 … 사람마다 개별 페이지").
  * 저자와 소속(authors)에 있는 사람은 저절로 들어오고, 관심 있는 연구자를 따로 더할 수 있다 (앱 설정 config.yaml의 people:).
@@ -24,10 +26,11 @@ export interface Person {
   homepage?: string
   /** Semantic Scholar 저자 ID (10/19 사람 페이지): 있으면 새 논문을 이 ID로 찾는다(동명이인이 섞이지 않음), 없으면 arXiv 이름 검색 */
   s2?: string
+  /** 이 사람 논문이 아니라고 뺀 참고 문헌의 논문 (paperKeys의 값 하나). 이름만으로는 동명이인의 논문이 섞인다 (12/27 피드백) */
+  excluded?: string[]
 }
 
-const MAX_PEOPLE = 100
-const MAX_LINE = 200
+const { list: MAX_PEOPLE, line: MAX_LINE, excluded: MAX_EXCLUDED } = PEOPLE_LIMITS
 
 const oneLine = (v: unknown): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, MAX_LINE) : '')
 
@@ -39,20 +42,80 @@ export function normalizePeople(raw: unknown): Person[] {
     const p = r as Record<string, unknown>
     const name = oneLine(p.name)
     if (!name || out.some((x) => personId(x.name) === personId(name))) continue
-    const aliases = Array.isArray(p.aliases) ? p.aliases.map(oneLine).filter(Boolean).slice(0, 10) : []
+    const aliases = Array.isArray(p.aliases) ? p.aliases.map(oneLine).filter(Boolean).slice(0, PEOPLE_LIMITS.aliases) : []
     const note = oneLine(p.note)
-    const tags = Array.isArray(p.tags) ? [...new Set(p.tags.map(oneLine).filter(Boolean))].slice(0, 10) : []
-    const affiliations = Array.isArray(p.affiliations) ? p.affiliations.map(oneLine).filter(Boolean).slice(0, 5) : []
+    const tags = Array.isArray(p.tags) ? [...new Set(p.tags.map(oneLine).filter(Boolean))].slice(0, PEOPLE_LIMITS.tags) : []
+    const affiliations = Array.isArray(p.affiliations) ? p.affiliations.map(oneLine).filter(Boolean).slice(0, PEOPLE_LIMITS.affiliations) : []
     const email = oneLine(p.email)
-    const emails = Array.isArray(p.emails) ? [...new Set(p.emails.map(oneLine).filter((e) => e && e !== email))].slice(0, 5) : []
+    const emails = Array.isArray(p.emails) ? [...new Set(p.emails.map(oneLine).filter((e) => e && e !== email))].slice(0, PEOPLE_LIMITS.emails) : []
     const homepage = /^https?:\/\//i.test(oneLine(p.homepage)) ? oneLine(p.homepage) : ''
     const s2 = /^\d{1,15}$/.test(oneLine(p.s2)) ? oneLine(p.s2) : ''
+    const excluded = Array.isArray(p.excluded) ? [...new Set(p.excluded.map(oneLine).filter(Boolean))].slice(-MAX_EXCLUDED) : []
     out.push({
       name, ...(aliases.length && { aliases }), ...(note && { note }), ...(tags.length && { tags }), ...(p.star === true && { star: true }),
-      ...(affiliations.length && { affiliations }), ...(email && { email }), ...(email && emails.length && { emails }), ...(homepage && { homepage }), ...(s2 && { s2 }),
+      ...(affiliations.length && { affiliations }), ...(email && { email }), ...(email && emails.length && { emails }), ...(homepage && { homepage }), ...(s2 && { s2 }), ...(excluded.length && { excluded }),
     })
   }
   return out
+}
+
+/** 논문 하나를 가리키는 값들 (arXiv 번호 · DOI · 제목). 첫째를 적어 두고, 하나라도 같으면 같은 논문으로 본다: 나중에 bib에 DOI가 더해져도 이어진다 */
+export function paperKeys(p: { eprint?: string; doi?: string; title?: string; key?: string }): string[] {
+  const norm = (s = '') => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+  const keys = ([['arxiv', p.eprint], ['doi', p.doi], ['title', p.title]] as const).map(([k, v]) => [k, norm(v)] as const).filter(([, v]) => v).map(([k, v]) => `${k}:${v}`.slice(0, MAX_LINE))
+  return keys.length ? keys : [`key:${p.key ?? ''}`]
+}
+
+/** 같은 사람일 근거 (프로필 합치기 창이 먼저 보이는 차례). 한글 이름과 영문 이름은 이름으로 알 수 없다 */
+type Same = Pick<Person, 'name' | 'aliases' | 'email' | 'emails' | 's2'>
+export function sameReason(a: Same, b: Same): 'email' | 's2' | 'name' | null {
+  const mails = (p: Same) => [p.email, ...(p.emails ?? [])].filter((m): m is string => !!m).map((m) => m.toLowerCase())
+  if (mails(a).some((m) => mails(b).includes(m))) return 'email'
+  if (a.s2 && a.s2 === b.s2) return 's2'
+  const keys = (p: Same) => [p.name, ...(p.aliases ?? [])].map(nameKey).filter((k) => k.family && k.initial).map((k) => `${k.family}|${k.initial}`)
+  return keys(a).some((k) => keys(b).includes(k)) ? 'name' : null
+}
+
+type AuthorLike = { name: string; email?: string; emails?: string[]; corresponding?: boolean; affiliations: string[] }
+export type MergeResult = { authors: AuthorLike[]; people: Person[]; lost: boolean }
+
+/**
+ * 한 사람의 프로필 둘을 하나로 (12/27 피드백: 한글 이름과 영문 이름으로 같은 사람이 둘). 앞(a)의 값이 먼저다.
+ * 둘 중 하나라도 저자면 저자로 남고, 목록에서는 앞에 있던 자리를 지킨다(첫 저자가 "나"로 읽힌다).
+ * 하나만 둘 수 있는 홈페이지 · Semantic Scholar ID가 서로 다르면 뒤의 것을 메모에 적는다. 개수 제한에 걸려 잃는 것이 있으면 lost.
+ */
+export function mergePeople(authors: AuthorLike[], people: Person[], a: string, b: string, name: string, excluded: string[] = []): MergeResult {
+  const at = <T extends { name: string }>(list: T[], id: string) => list.find((x) => personId(x.name) === id)
+  const [a1, a2, p1, p2] = [at(authors, a), at(authors, b), at(people, a), at(people, b)]
+  const uniq = (list: (string | undefined)[], key = (s: string) => s.toLowerCase()) => {
+    const seen = new Set<string>()
+    return list.filter((s): s is string => !!s && !seen.has(key(s)) && !!seen.add(key(s)))
+  }
+  // 저자인 사람의 소속 · 이메일은 저자 쪽이 정본이다
+  const [one, two] = [a1 ?? p1, a2 ?? p2]
+  const affiliations = uniq([...(one?.affiliations ?? []), ...(two?.affiliations ?? [])])
+  const [email, ...emails] = uniq([one?.email, ...(one?.emails ?? []), two?.email, ...(two?.emails ?? [])])
+  const contact = { ...(email && { email }), ...(emails.length && { emails }) }
+  const isAuthor = !!(a1 ?? a2)
+  const spare = [p1?.homepage && p2?.homepage && p1.homepage !== p2.homepage && p2.homepage, p1?.s2 && p2?.s2 && p1.s2 !== p2.s2 && `Semantic Scholar ${p2.s2}`]
+  const note = uniq([p1?.note, p2?.note, ...spare.map((s) => s || undefined)]).join(' · ')
+  const aliases = uniq([one?.name, two?.name, ...(p1?.aliases ?? []), ...(p2?.aliases ?? [])], personId).filter((n) => personId(n) !== personId(name))
+  const tags = uniq([...(p1?.tags ?? []), ...(p2?.tags ?? [])])
+  const homepage = p1?.homepage ?? p2?.homepage, s2 = p1?.s2 ?? p2?.s2
+  const person: Person = {
+    name, ...(aliases.length && { aliases }), ...(note && { note }), ...(tags.length && { tags }), ...((p1?.star || p2?.star) && { star: true }),
+    ...(!isAuthor && { ...(affiliations.length && { affiliations }), ...contact }), ...(homepage && { homepage }), ...(s2 && { s2 }), ...(excluded.length && { excluded }),
+  }
+  const author: AuthorLike = { name, ...contact, ...((a1?.corresponding || a2?.corresponding) && { corresponding: true }), affiliations }
+  const put = <T extends { name: string }>(list: T[], item: T): T[] => {
+    const first = list.findIndex((x) => [a, b].includes(personId(x.name)))
+    const rest = list.filter((x) => ![a, b].includes(personId(x.name)))
+    return first < 0 ? [...rest, item] : [...rest.slice(0, first), item, ...rest.slice(first)]
+  }
+  const [kept] = normalizePeople([person])
+  const nextPeople = put(people, person)
+  const lost = JSON.stringify(kept) !== JSON.stringify(person) || (isAuthor && (affiliations.length > 10 || emails.length > 5)) || nextPeople.length > MAX_PEOPLE
+  return { authors: isAuthor ? put(authors, author) : authors, people: nextPeople, lost }
 }
 
 /** 악센트와 LaTeX 꾸밈({\"o}, \'e …)을 뺀 소문자 */

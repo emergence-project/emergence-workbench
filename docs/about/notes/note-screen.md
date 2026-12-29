@@ -18,6 +18,7 @@ code:
   - apps/web/src/MarkdownNote.tsx
   - apps/web/src/outputMention.ts
   - apps/web/src/noteRefs.ts
+  - apps/web/src/noteLinks.ts
   - apps/web/src/RightRail.tsx
   - apps/web/src/RightSidebar.tsx
   - apps/web/src/noteEdit.tsx
@@ -39,6 +40,7 @@ figure: NoteToolbarFigure
   - Markdown 편집기는 닫히지 않은 `$$`, `\[`, `\(`에 빨강 물결 밑줄을 긋습니다. 바로 보기에서는 커서가 든 수식에만 긋습니다.
   - Markdown 노트의 편집기는 읽던 자리에서 열리고, 고치기를 마치면 읽던 자리로 돌아갑니다(12/26).
   - 바로 보기는 커서가 있는 줄과 커서가 든 수식만 원문으로 보이고, 나머지는 읽기 화면처럼 보입니다. 예를 들어 `>` 인용은 왼쪽 선으로 보입니다(11/4).
+- 이름을 바꾸면 그 프로젝트의 노트에서 옛 이름으로 적은 링크도 새 이름으로 고칩니다. ⋯의 「옮기기…」는 노트를 다른 곳으로 옮깁니다. 둘 다 「노트 옮기기」 절에 있습니다(12/28).
 - ⋯의 「삭제」는 고치던 글을 저장한 뒤 노트를 지우고 그 탭을 닫습니다. 저장하지 못한 글이 있으면 지우지 않습니다. 알림의 「되돌리기」는 노트를 되살려 다시 엽니다(12/26).
 - Markdown 노트의 글에 적힌 작업물 경로는 읽기 화면과 바로 보기에서 작업물 이름 칩으로 보입니다. 칩을 누르거나 Enter를 누르면 그 작업물이 탭으로 열립니다. 화면을 나눴으면 옆 패널에, 아니면 같은 패널의 새 탭에 엽니다. 파일의 글은 그대로이고, 없는 작업물의 경로는 적은 그대로 보입니다. 그림으로 넣은 작업물은 그림으로 남습니다. 컴파일한 PDF에는 칩이 없습니다.
 - Markdown 노트에 백틱으로 적은 저장소 파일 경로는 읽기 화면에서 파일 이름 칩으로 보입니다(12/23). 가리키면 전체 경로가 보이고, 누르거나 Enter를 누르면 그 파일이 탭으로 열립니다.
@@ -46,6 +48,8 @@ figure: NoteToolbarFigure
   - 긴 이름은 앞부분과 확장자만 남기고 …으로 줄입니다. 한 노트에 이름이 같은 파일이 둘이면 위 폴더를 붙입니다. 옮기거나 지운 파일은 옆에 「옮김」 · 「지움」이 붙습니다.
   - 7자 이상의 커밋 번호는 파랑 밑줄과 ↗로 보이고, 누르면 GitHub의 그 커밋을 엽니다. GitHub에 올린 커밋만 링크가 됩니다.
   - 저장소에 없는 경로와 커밋, 폴더 없이 이름만 적은 파일, 폴더 경로, 명령 속 경로, 코드 블록은 적은 그대로 보입니다. 노트 파일의 글은 바뀌지 않고, 수정하는 화면에는 칩이 없습니다.
+- Markdown 노트에 `[이름](../다른-노트/note.md)`처럼 적은 상대 경로 링크는 그 노트의 폴더를 기준으로 찾습니다(12/28). 누르면 노트는 노트 화면, 작업은 작업 화면, 그 밖의 파일은 파일 탭으로 열립니다. 없는 파일이나 작업이면 열린 화면이 없다고 알립니다. 저장소 밖으로 나가는 경로는 열지 않고 글로만 보입니다. 웹 주소는 그대로입니다.
+- Markdown 노트의 `[[개념노트]]`는 읽기 화면과 바로 보기에서 에이전트 답과 같은 초록 칩으로 보입니다(12/27). 논문 번호 [1]은 밑줄 없는 파랑 글자이고, 가리키면 밑줄이 생깁니다.
 - 그림 문단에 작업물 그림을 적으면(`![설명](../../outputs/<작업물>/<파일>)`) 노트에 그 그림이 보입니다. 앞 판과 다른 폴더의 파일은 보이지 않습니다. 이름에 빈칸이나 괄호가 있으면 경로를 `<…>`로 감쌉니다. 감싼 그림에는 그림 번호가 붙지 않고, 컴파일한 PDF에는 아직 들어가지 않습니다.
 - ▶은 노트를 컴파일하고 PDF를 옆 패널에 엽니다.
 - 앱은 저장 중, 충돌, 실패와 그 해결 버튼을 숨기지 않습니다. PDF가 노트보다 오래되었으면 「PDF는 이전 결과」를 보입니다.
@@ -96,6 +100,7 @@ figure: NoteToolbarFigure
   - The Markdown editor puts a red wavy underline under an unclosed `$$`, `\[` or `\(`. In Live, it underlines only the math that holds the cursor.
   - The editor of a Markdown note opens at the place you were reading, and finishing the edit brings you back to that place (12/26).
   - Live shows the source only for the line with the cursor and the math that holds the cursor; the rest looks like the reading view. For example, a `>` quote shows with a line on the left (11/4).
+- A new name also changes the links in that project's notes that use the old name. "Move…" in ⋯ moves the note elsewhere. Both are in "Moving notes" (12/28).
 - Delete in ⋯ saves the text you were editing, deletes the note and closes its tab. It does not delete a note with text that could not be saved. Undo in the message restores the note and opens it again (12/26).
 - An output path written in a Markdown note shows as a chip with the output's name, in the reading view and in Live. Click the chip or press Enter on it to open that output as a tab: in the other pane when the window is split, or as a new tab in the same pane when it is not. The text in the file stays as it is, and the path of an output that does not exist shows exactly as written. An output embedded as a picture stays a picture. A compiled PDF has no chips.
 - A repository file path written in backticks in a Markdown note shows as a chip with the file name in the reading view (12/23). Hovering shows the full path, and a click or Enter opens the file as a tab.
@@ -103,6 +108,8 @@ figure: NoteToolbarFigure
   - A long name is shortened with … and keeps its start and its extension. When two files in one note have the same name, the parent folder is added. A moved or deleted file has "Moved" or "Deleted" beside it.
   - A commit number of 7 or more characters shows as a blue underlined link with ↗ and opens that commit on GitHub. Only commits that are on GitHub become links.
   - Paths and commits that are not in the repository, file names without a folder, folder paths, paths inside commands and code blocks show exactly as written. The text in the note file does not change, and the editing view has no chips.
+- A relative link such as `[name](../other-note/note.md)` in a Markdown note is resolved from the folder of that note (12/28). A click opens a note on the note screen, a task on the task screen and any other file in a file tab. If the file or the task does not exist, the opened screen says so. A path that leaves the repository does not open and shows as plain text. Web addresses stay as they are.
+- `[[concept note]]` in a Markdown note shows as the same green chip as in agent replies, in the reading view and in Live (12/27). A paper number [1] is blue text without an underline, and hovering underlines it.
 - A figure paragraph that names an output picture (`![caption](../../outputs/<output>/<file>)`) shows that picture in the note. Older versions and files in other folders are not shown. When the file name has a space or parentheses, wrap the path in `<…>`. A wrapped picture gets no figure number and is not in the compiled PDF yet.
 - ▶ compiles the note and opens the PDF in the side panel.
 - The app does not hide Saving, Conflict, Failed and their resolve buttons. If the PDF is older than the note, it shows "PDF is an earlier result".

@@ -15,6 +15,7 @@ import { LIBRARY_RID } from '@rw/core'
 import { CENTRAL_RID, DEBATE_RID } from '@rw/core/contract/agentChats'
 import { realPlace, within, writePlace } from './agentPlaces.js'
 import type { PolicyCtx, Verdict } from './agentPolicy.js'
+import { lockedDenied, lockedGuides } from './guideLocks.js'
 import { t } from './i18n.js'
 
 /** 쓰기 도구로 고치지 않는 맨 위 폴더: 앱이 맡는 곳(라이브러리의 점 폴더 포함) · 원자료 · 보존본 */
@@ -42,7 +43,7 @@ export function configPlace(rel: string): boolean {
 /** 다른 이름으로도 열리는 파일인가 (하드 링크) */
 const shared = (file: string): boolean => { const st = fs.lstatSync(file, { throwIfNoEntry: false }); return !!st && !st.isDirectory() && st.nlink > 1 }
 
-const APP_TOOLS = 'Change notes with the workbench MCP note tools, and records, tasks and the journal with their tools.'
+const APP_TOOLS = 'Change notes with the workbench MCP note tools (note_info for an empty kind or description), and records, tasks and the journal with their tools. Link concept notes to the project (concepts: of research.yaml) with concept_link. Propose rules and new decisions with guide_propose, and folders: of research.yaml with project_info_propose.'
 
 /** 프로젝트의 대화인가: 중앙 · 토론 · 지식 라이브러리는 파일 쓰기 도구를 받지 않는다 */
 export const isProjectChat = (rid: string): boolean => rid !== LIBRARY_RID && rid !== CENTRAL_RID && rid !== DEBATE_RID
@@ -77,7 +78,7 @@ export function judgeResearchWrite(ctx: PolicyCtx, paths: string[], planTool: st
     return {
       kind: 'deny',
       reason: t('파일을 바로 고치는 것은 막혀 있습니다. 노트는 앱을 거쳐(수정 검토) 고칩니다', 'Editing files directly is blocked; notes are changed through the app (agent edit review)'),
-      message: 'Editing files directly is disabled in this conversation. Change notes with the workbench MCP tool edit_note (read_note first, pass its hash as baseHash). For anything else, tell the user what should change and where.',
+      message: 'Editing files directly is disabled in this conversation. Change notes with the workbench MCP tool note_edit (note_read first, pass its hash as baseHash). For anything else, tell the user what should change and where.',
     }
   }
   if (ctx.mode === 'plan' && !ctx.planOk) return { kind: 'deny', reason: t('계획을 승인하기 전이라 고치지 않습니다', 'Not changed before the plan is approved'), message: `Plan first: do not change anything yet. When your plan is ready, call ${planTool} with the plan; the user approves it in the app, then you can make the changes.` }
@@ -87,6 +88,8 @@ export function judgeResearchWrite(ctx: PolicyCtx, paths: string[], planTool: st
     return { kind: 'deny', reason: t(`프로젝트 폴더 밖이거나 git 내부라 고치지 않습니다: ${typed}`, `Outside the project folder or inside git's own folder: ${typed}`), message: `${typed || '(no path)'} is outside this conversation's project folder (${ctx.repo}) once links are followed, or inside a .git folder. Write code and data only inside the project folder, and never git's own files. Do not try another path to the same place.` }
   }
   const rel = at.file, file = path.join(ctx.repo, rel)
+  const locked = lockedGuides(ctx.repo).find((f) => at.all.some((x) => shutAt([f], path.join(ctx.repo, x))))
+  if (locked) return lockedDenied(ctx.repo, locked)
   const top = at.all.map(closedTop).find(Boolean)
   if (top) {
     return { kind: 'deny', reason: t(`노트 · 앱이 맡는 곳 · 원자료는 바로 고치지 않습니다: ${rel}`, `Notes, app-kept places and raw data are not edited directly: ${rel}`), message: `Not written: ${rel} is under ${top}/. ${top === 'sources' || top === 'archive' ? 'Raw data and archived copies are never changed; write a new file elsewhere in the project folder.' : APP_TOOLS} Do not write it with a shell command or through a link instead.` }

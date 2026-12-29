@@ -68,4 +68,54 @@ describe('내보낸 그림 경로 충돌', () => {
     expect(fs.readFileSync(path.join(library, 'figures/picture.png'))).toEqual(SHARED)
     expect(fs.readFileSync(note, 'utf8')).toBe(content)
   })
+
+  it('내보내기의 그림은 프로젝트 안의 파일만 쓴다', () => {
+    const dir = path.join(repo, 'workbench/notes/export-inside')
+    write(path.join(dir, 'note.md'), '![](mine.png)\n\n![](linked.png)\n\n![[linked]]\n\n![](shared.png)\n')
+    write(path.join(dir, 'note.yaml'), 'name: Inside\n')
+    write(path.join(repo, 'export-pictures/mine.png'), LOCAL)
+    write(path.join(tmp, 'export-other/other.png'), SHARED)
+    fs.symlinkSync(path.join(repo, 'export-pictures/mine.png'), path.join(dir, 'mine.png'))
+    fs.symlinkSync(path.join(tmp, 'export-other/other.png'), path.join(dir, 'linked.png'))
+    const library = path.join(tmp, 'export-library')
+    write(path.join(library, 'pictures/shared.png'), SHARED)
+    app.registry.setLibrary(library)
+    fs.symlinkSync(path.join(library, 'pictures/shared.png'), path.join(dir, 'shared.png'))
+    const latex = { template: app.registry.template('article'), figures: figureEmbedResolver(app.registry, 'sample-research'), libraryBib: path.join(library, 'references.bib') }
+    const entries = zipEntries(exportNotes(app.registry.get('sample-research'), [pathKeyOf(path.relative(repo, path.join(dir, 'note.md')))], latex).zip)
+    expect(entries.get('mine.png')).toEqual(LOCAL)
+    expect(entries.has('linked.png')).toBe(false)
+    expect(entries.get('main.tex')!.toString()).not.toContain(']{linked.png}')
+    // 컴파일처럼 라이브러리의 것은 넣고, 빠진 것은 README가 알린다
+    expect(entries.get('shared.png')).toEqual(SHARED)
+    expect(entries.get('README.txt')!.toString()).toContain('- Inside: linked.png\n- Inside: linked\n')
+    expect(entries.get('README.txt')!.toString()).not.toContain('- Inside: mine.png')
+  })
+
+  it.each(['one', 'many'] as const)('%s: 코드와 숨긴 메모 안의 그림 문법은 묶음에도 README에도 넣지 않는다', (kind) => {
+    const dir = path.join(repo, `workbench/notes/export-code-${kind}`)
+    write(path.join(dir, 'note.md'), [
+      '![](used.png)', '', '글 속 ![](inline.png) 그림', '', '- ![[listed.png]]', '',
+      '```md', '![x](../code-out.png)', '![](code-in.png)', '![[../code-out.png]]', '```', '',
+      '글 속 코드 `![x](../span-out.png)`', '', '<!-- ![x](../memo-out.png) -->', '', '![](../real-out.png)', '',
+    ].join('\n'))
+    write(path.join(dir, 'note.yaml'), 'name: Code\n')
+    for (const f of ['used', 'inline', 'listed', 'code-in']) write(path.join(dir, `${f}.png`), LOCAL)
+    for (const f of ['code-out', 'span-out', 'memo-out', 'real-out']) write(path.join(dir, `../${f}.png`), LOCAL)
+    const keys = [pathKeyOf(path.relative(repo, path.join(dir, 'note.md')))]
+    if (kind === 'many') {
+      const second = path.join(repo, 'workbench/notes/export-code-other/note.md')
+      write(second, 'Other note\n')
+      write(path.join(path.dirname(second), 'note.yaml'), 'name: Other\n')
+      keys.push(pathKeyOf(path.relative(repo, second)))
+    }
+    const latex = { template: app.registry.template('article'), figures: figureEmbedResolver(app.registry, 'sample-research') }
+    const entries = zipEntries(exportNotes(app.registry.get('sample-research'), keys, latex).zip)
+    const prefix = kind === 'many' ? 'notes/code/' : ''
+    for (const f of ['used', 'inline', 'listed']) expect(entries.get(`${prefix}${f}.png`)).toEqual(LOCAL)
+    expect(entries.has(`${prefix}code-in.png`)).toBe(false)
+    const readme = entries.get('README.txt')!.toString()
+    expect(readme).toContain('- Code: ../real-out.png\n')
+    expect(readme).not.toMatch(/code-out|span-out|memo-out/)
+  })
 })

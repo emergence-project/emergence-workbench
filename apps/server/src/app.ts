@@ -23,8 +23,14 @@ import { checkReplies, replies } from './contract.js'
 import { registerApiIndex } from './routes/apiIndex.js'
 import { registerResearches } from './routes/researches.js'
 import { registerSettings } from './routes/settings.js'
+import { registerSettingsNow } from './routes/settingsNow.js'
+import { AppActivity, setAppActivity } from './appActivity.js'
+import { AppHistory, noteError, setAppHistory } from './appHistory.js'
+import { registerAppHistory } from './routes/appHistory.js'
 import { registerAppFolders } from './routes/appFolders.js'
 import { registerAppBox } from './routes/appBox.js'
+import { AppPassword, PasswordRefused } from './appPassword.js'
+import { registerAppPassword } from './routes/appPassword.js'
 import { registerAppVersion } from './routes/appVersion.js'
 import { registerCentralRepos } from './routes/centralRepos.js'
 import { registerCentralTidy } from './routes/centralTidy.js'
@@ -61,6 +67,9 @@ import { registerManuscript } from './routes/manuscript.js'
 import { registerMaterials } from './routes/materials.js'
 import { registerFiles } from './routes/files.js'
 import { registerHistory } from './routes/history.js'
+import { registerOperatingDocs } from './routes/operatingDocs.js'
+import { registerProjectDocs } from './routes/projectDocs.js'
+import { registerNoteRestore } from './routes/noteRestore.js'
 import { registerJournal } from './routes/journal.js'
 import { registerComments } from './routes/comments.js'
 import { registerRecordArchive } from './routes/recordArchive.js'
@@ -81,6 +90,7 @@ import { registerNetwork } from './routes/network.js'
 import { registerNoteTrash } from './routes/noteTrash.js'
 import { registerWriteCopies } from './routes/writeCopies.js'
 import { registerDocs } from './routes/docs.js'
+import { registerAgentMoves } from './routes/agentMoves.js'
 import { registerSearch } from './routes/search.js'
 import { registerLearn } from './routes/learn.js'
 import { registerNotes } from './routes/notes.js'
@@ -100,8 +110,9 @@ import type { AgentRunner } from './agentChats.js'
 import { appWorktrees, otherApps, type AppWork } from './appWorktree.js'
 import { otherAppsIn } from './otherAppsConfig.js'
 import { registerCommonRules } from './routes/commonRules.js'
+import { registerMyGuides } from './routes/myGuides.js'
 import { allowedRequest, extraHosts, fileResponseHeaders, oddPath } from './hostGuard.js'
-import { phoneRequestOk, samplePhone, tailscalePhone, type Phone } from './phone.js'
+import { phoneRequestOk, readPhoneUntilReady, samplePhone, tailscalePhone, type Phone } from './phone.js'
 import { registerPhone } from './routes/phone.js'
 import { registerMultiDevice } from './routes/multiDevice.js'
 import { Google } from './google.js'
@@ -110,11 +121,13 @@ import type { RepoIO } from './githubRepos.js'
 import { AppPageKey, AppTicket } from '@rw/core/contract/phone'
 import { PAGE_PATH, registerKeyGate, TICKET_PATH, type KeyMode } from './appKey.js'
 import { machineName } from './backup.js'
-import { deviceKeyOk } from './deviceServer.js'
+import { deviceKeyOk, readServerConfig } from './deviceServer.js'
+import { keepAwake } from './keepAwake.js'
+import { repeat } from './scheduler.js'
 import { EventSockets, fromOtherServer } from './eventSockets.js'
 import { registerContractGuard } from './sharedContract.js'
 import { registerChatPlace, type ChatPlaceDeps } from './routes/chatPlace.js'
-import { GithubAccount, sampleGithubFetch } from './githubAccount.js'
+import { GithubAccount, githubScope, sampleGithubFetch } from './githubAccount.js'
 import { memorySecretStore, secretStore } from './secretStore.js'
 import { registerAccount } from './routes/account.js'
 import { setUiSource } from './agentUiFiles.js'
@@ -195,6 +208,8 @@ export interface AppOptions {
   /** 맥에만 있는 workbench/의 백업 (실사용만): 앱이 쓰는 백업 저장소 사본 폴더, GitHub 주소, 저절로 올리는 간격(ms) */
   /** remote가 비어 있으면 설정의 개인 저장소를 맞출 때마다 읽는다 (설치판: 로그인한 뒤에 정한다) */
   backup?: { dir: string; remote: string | null; intervalMs?: number; settings?: string }
+  /** 앱 비밀번호 (기본: 설정 폴더. 테스트에서 해시를 빠르게) */
+  appPassword?: AppPassword
   /** 폰에서 보기 (기본: 이 맥의 Tailscale. 예제 모드는 가짜, 테스트에서 바꿈) */
   phone?: Phone
   /** 대화를 서버로 넘길 때 쓰는 연결 (시험에서 바꾼다, routes/chatPlace.ts) */
@@ -237,6 +252,8 @@ export const READ_ONLY_REQUESTS = new Set([
   'DELETE /api/memos/:id',
   'POST /api/memos/:id/feedback',
   'POST /api/app/update',
+  // 화면의 오류는 설정 폴더의 앱 이력에만 쓴다
+  'POST /api/app-history/screen',
   'POST /api/app/restart',
   'POST /api/devices/:name/update',
   'POST /api/devices/remote-update',
@@ -248,6 +265,9 @@ export const READ_ONLY_REQUESTS = new Set([
 
 export function buildApp(opts: AppOptions): FastifyInstance & { registry: Registry } {
   const registry = new Registry(opts.configDir)
+  const version = opts.appRepo?.running ?? opts.bundled?.commit
+  setAppHistory(new AppHistory(opts.configDir, version))
+  setAppActivity(new AppActivity(opts.configDir, version))
   // 설정 › 기능: 이 컴퓨터의 플러그인 설치 상태를 현황 · 검사 · 개요가 읽게 한다
   setPluginStates(registry.plugins, opts.plugins ?? SERVER_PLUGINS)
   setUserLatexFilesDir(opts.configDir)
@@ -378,13 +398,18 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   app.setErrorHandler((err, _req, reply) => {
     // 409에는 지금 파일의 hash를 붙인다(ConflictError): 라우트마다 감싸지 않아도 화면이 다시 읽고 고를 수 있다
     if (err instanceof ConflictError) return reply.status(409).send({ error: err.message, currentHash: err.currentHash } satisfies ErrorReply)
+    if (err instanceof PasswordRefused) return reply.status(err.status).send({ error: err.message, password: err.password } satisfies ErrorReply)
     if (err instanceof WorkbenchError) return reply.status(err.status).send({ error: err.message } satisfies ErrorReply)
     // 바깥 서버(arXiv 등)에 닿지 못한 것은 서버 버그가 아니다: "fetch failed" 대신 읽을 수 있는 말로
     if (isUnreachable(err)) return reply.status(502).send({ error: unreachableMessage(err) } satisfies ErrorReply)
     const e = err as { statusCode?: number; message?: string; stack?: string }
     const status = e.statusCode ?? 500
     // 500은 서버 로그에 남긴다 (logger: false라 여기 말고는 흔적이 없어, 화면에 "500"만 보이고 원인을 못 찾는다)
-    if (status >= 500) console.error(`[${_req.method} ${_req.url}] ${e.stack ?? e.message ?? String(err)}`)
+    if (status >= 500) {
+      console.error(`[${_req.method} ${_req.url}] ${e.stack ?? e.message ?? String(err)}`)
+      // 앱 이력에는 주소 대신 라우트 꼴(/api/x/:id)을 적는다: 같은 오류가 하나로 묶이고 프로젝트 이름이 들지 않는다
+      noteError({ kind: 'server', title: `${status} ${_req.method} ${_req.routeOptions.url ?? '?'}: ${e.message ?? String(err)}`, text: e.stack ?? e.message ?? String(err) })
+    }
     return reply.status(status).send({ error: e.message ?? t('알 수 없는 오류', 'Unknown error') } satisfies ErrorReply)
   })
 
@@ -470,12 +495,14 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   })
   const clients = () => sockets.windows()
   // 앱 안의 GitHub 로그인 (githubAccount.ts): 저장한 계정이 있으면 켤 때 git에 건다
-  const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }))
+  const account = opts.account ?? new GithubAccount(opts.configDir, opts.sandbox ? memorySecretStore() : secretStore(opts.configDir), opts.sandbox ? sampleGithubFetch() : fetch, () => broadcast({ type: 'account', research: null }), undefined, githubScope(opts))
   if (!opts.account && !opts.sandbox) void account.load().catch((e: unknown) => console.warn(`GitHub 로그인을 읽지 못했습니다: ${e instanceof Error ? e.message : String(e)}`))
-  const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account }
+  const password = opts.appPassword ?? new AppPassword(opts.configDir)
+  const ctx: RouteContext = { registry, opts, broadcast, clients, wbOf, taskWbOf, ensureWatch, watchers, repoPath, recordsRoot, conceptIndex, libraryReads, account, password }
+  registerApiIndex(app, ctx) // 맨 앞: 뒤에 등록되는 경로를 모아 GET /api로 보여 준다
+  registerAppPassword(app, ctx) // 다른 문(preHandler)보다 먼저: 앱 비밀번호를 확인하고 요청 몸에서 뺀다
   // 대화를 서버에서 (3단계): 대화 라우트보다 먼저 걸어, 서버로 정한 컴퓨터가 있으면 대화 요청을 그리로 넘긴다
   registerChatPlace(app, ctx, opts.chatPlace)
-  registerApiIndex(app, ctx) // 맨 앞: 뒤에 등록되는 경로를 모아 GET /api로 보여 준다
   registerAgentFileCommits(app, ctx) // 에이전트가 MCP로 만든 파일을 커밋해 올린다 (훅만, 경로 없음)
   registerResearches(app, ctx)
   registerDeadlines(app, ctx)
@@ -494,6 +521,8 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
     },
   } : undefined)
   registerSettings(app, ctx)
+  registerSettingsNow(app, ctx)
+  registerAppHistory(app, ctx)
   registerAppFolders(app, ctx)
   registerAppVersion(app, ctx)
   registerAppBox(app, ctx)
@@ -502,6 +531,7 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerCentralTidy(app, ctx)
   registerSetup(app, ctx)
   registerCommonRules(app, ctx)
+  registerMyGuides(app, ctx)
   registerFeedback(app, ctx)
   registerAbout(app, ctx)
   registerAgentEnvironments(app, ctx)
@@ -524,6 +554,9 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerMaterials(app, ctx)
   registerFiles(app, ctx)
   registerHistory(app, ctx)
+  registerNoteRestore(app, ctx)
+  registerOperatingDocs(app, ctx)
+  registerProjectDocs(app, ctx)
   registerJournal(app, ctx)
   registerComments(app, ctx)
   registerRecordArchive(app, ctx)
@@ -534,15 +567,24 @@ export function buildApp(opts: AppOptions): FastifyInstance & { registry: Regist
   registerAccount(app, ctx, runBackup)
   const seePhone = (st: { on: boolean; host: string | null; login: string | null }) => { setAppHosts(st.host ? [st.host] : []); phoneSeen = st.on ? { host: st.host, login: st.login } : { host: null, login: null } }
   registerPhone(app, phone, seePhone)
-  registerMultiDevice(app, ctx, () => phoneSeen.host !== null)
-  // serve 설정은 tailscaled가 기억하므로, 시작할 때 한 번 읽어 폰에서 오는 요청을 받을 준비를 한다
-  if (opts.port) void phone.status(opts.port).then(seePhone).catch(() => {})
+  const realMac = !!opts.port && !opts.sandbox && process.platform === 'darwin'
+  registerMultiDevice(app, ctx, () => phoneSeen.host !== null, realMac || !!opts.sandbox)
+  // serve 설정은 tailscaled가 기억하므로, 시작할 때 읽어 폰에서 오는 요청을 받을 준비를 한다 (Tailscale이 늦게 켜지면 준비될 때까지 다시 읽는다)
+  const port = opts.port
+  if (port) { const stop = readPhoneUntilReady(() => phone.status(port), seePhone, () => phoneSeen); app.addHook('onClose', async () => stop()) }
+  // 이 맥을 서버로 정했거나 폰에서 보기를 켰으면 저절로 잠자지 않게 한다 (keepAwake.ts, 12/29). 설정에서 끌 수 있다. 실사용 맥만: 시험과 예제 모드는 포트나 실제 설정이 없다
+  if (realMac) {
+    const awake = keepAwake(() => ctx.registry.keepAwake && (phoneSeen.host !== null || readServerConfig([opts.backup?.dir, opts.personalDir])?.machine === machineName()))
+    repeat(app, { first: 10_000, every: 60_000, run: async () => awake.check() })
+    app.addHook('onClose', async () => awake.stop())
+  }
   registerLatexSetup(app, ctx)
   registerTex(app, ctx)
   registerNetwork(app, ctx)
   registerNoteTrash(app, ctx)
   registerWriteCopies(app, ctx)
   registerDocs(app, ctx)
+  registerAgentMoves(app, ctx)
   registerSearch(app, ctx)
   registerLearn(app, ctx)
   registerNotes(app, ctx)

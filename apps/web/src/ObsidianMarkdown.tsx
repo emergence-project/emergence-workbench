@@ -6,6 +6,7 @@ import { useMemo, useRef } from 'react'
 import { useRecordPaint } from './recordPaint'
 import { useFigureZoom } from './figureZoom'
 import { t } from './i18n'
+import { conceptLinkHtml, linkChipClass } from './linkMark'
 import { findOutputMentions, outputChipHtml } from './outputMention'
 
 /**
@@ -38,14 +39,16 @@ export interface RenderOptions {
   image?(src: string): string | undefined
   /** 연구노트: 그림 문단이 아닌 ![설명](경로)(문장 속 그림 · 이름에 빈칸이 있는 그림)의 주소. ![[이름]]은 바꾸지 않는다 */
   picture?(src: string): string | undefined
+  /** picture와 함께: 그림만 있는 문단에 설명을 아래에 달고, 그리지 못하는 PDF는 파일 이름으로 보인다 (수정 검토의 바뀐 문단) */
+  caption?: boolean
   /** 끼워 넣은 블록의 원래 블록 (연구노트, 명세 123). 없으면 null, 아직 읽는 중이면 undefined */
   block?(ref: string): PlacedBlock | null | undefined
   /** 있는 작업물의 이름 (연구노트). 주면 글 속 작업물 경로를 이름 칩으로 그린다 (outputMention.ts) */
   output?(id: string): string | undefined
   /** `…` 하나 전체가 저장소의 파일 경로나 커밋 번호면 그 링크의 HTML (연구노트 읽기 화면, noteRefs.ts). 없으면 코드 글씨 그대로 */
   code?(text: string): string | undefined
-  /** [글](주소)의 주소를 바꾼다 (앱 문서의 글 사이 링크). 없거나 undefined면 적힌 그대로 */
-  href?(href: string): string | undefined
+  /** [글](주소)의 주소를 바꾼다 (앱 문서의 글 사이 링크, 연구노트의 상대 경로 noteLinks.ts). 없거나 undefined면 적힌 그대로, null이면 링크가 아닌 글로. doc = 끼워 넣은 블록이면 그 블록이 있는 노트 */
+  href?(href: string, doc?: string): string | null | undefined
   /** 목록 항목 하나 (앱 문서의 완료 조건): 항목의 글을 받아 앞뒤에 붙일 HTML과, 앞에서 뺄 글자 수를 준다 */
   item?(text: string): { before?: string; after?: string; cut?: number } | undefined
   /** 출처 링크 (명세 109)를 누르면 갈 주소. 없으면 링크의 글만 보인다 */
@@ -109,7 +112,7 @@ export function renderObsidian(src: string, opts: RenderOptions = {}): string {
   })
   text = text.replace(/\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_, target: string, alias?: string) => {
     const name = (alias ?? target).trim().replace(/#.*$/, (h) => (alias ? '' : ` › ${h.slice(1)}`))
-    return hold(`<span class="ob-link" role="link" tabindex="0" title="${esc(target.trim())}">${esc(name)}</span>`, name)
+    return hold(conceptLinkHtml(name, `class="ob-link app-link ${linkChipClass('concept')}" role="link" tabindex="0" title="${esc(target.trim())}"`), name)
   })
   if (opts.output) for (const m of findOutputMentions(text, opts.output).reverse()) {
     text = text.slice(0, m.from) + hold(outputChipHtml(m, m.label && md.renderInline(m.label)), m.label ?? m.name) + text.slice(m.to)
@@ -150,8 +153,9 @@ function embedHtml(ref: string, n: number, opts: RenderOptions): string | null {
   if (b === undefined) return null
   const at = `data-embed="${n}" data-ref="${esc(ref)}"`
   if (!b) return `<section class="nb nb-gone" ${at}><div class="nb-body">${t('블록을 찾을 수 없음', 'Block not found')} <span class="muted">${esc(blockRefNote(ref))}</span></div></section>`
-  // 식 이름은 원래 노트의 것이라 여기서는 뺀다
-  const html = renderObsidian(blockMarkdown(b).replace(/\\label\{[^{}]*\}/g, ''), { ...opts, block: undefined })
+  // 식 이름은 원래 노트의 것이라 여기서는 뺀다. 링크의 경로는 원래 노트의 폴더에서 센다
+  const link = opts.href
+  const html = renderObsidian(blockMarkdown(b).replace(/\\label\{[^{}]*\}/g, ''), { ...opts, block: undefined, ...(link && { href: (to: string) => link(to, b.doc) }) })
   return html.trim().replace(' data-n="0"', () => ` ${at}`).replace('</header>', () => `<span class="nb-from" role="link" tabindex="0" title="${esc(b.note)}">${esc(b.note)}</span></header>`)
 }
 /** 인용 번호를 셀 글: 끼워 넣은 블록의 인용도 그 자리에서 센다 */
@@ -165,11 +169,11 @@ const decoded = (url: string) => { try { return decodeURIComponent(url) } catch 
  * ![설명](경로)를 그린다. markdown-it의 alt는 설명 속 자리표시를 그대로 두어, 되돌린 수식의 HTML이 속성을 깨뜨렸다 (12/15 피드백 21:41).
  * plain: 자리표시를 태그 없는 글로. image를 주면 주소를 그것으로 바꾸고, 그림만 있는 문단은 노트의 그림(figure.md-fig)처럼 설명을 아래에 단다.
  */
-function drawImages(tokens: Token[], { image, picture }: Pick<RenderOptions, 'image' | 'picture'>, plain: (s: string) => string): void {
+function drawImages(tokens: Token[], { image, picture, caption: under }: Pick<RenderOptions, 'image' | 'picture' | 'caption'>, plain: (s: string) => string): void {
   const draw = (img: Token) => {
     const src = String(img.attrGet('src') ?? ''), title = img.attrGet('title')
     const caption = md.renderInline(img.content.replace(/\s*\\label\{[^{}]*\}/g, ''))
-    const url = image && /\.pdf$/i.test(src) ? undefined : image ? image(src) : picture?.(decoded(src)) ?? src
+    const url = (image || under) && /\.pdf$/i.test(src) ? undefined : image ? image(src) : picture?.(decoded(src)) ?? src
     // renderInline이 이미 &lt; · &quot;로 바꾼 글이라 태그만 떼고, 자리표시의 글만 따로 바꾼다
     const alt = caption.replace(/<[^>]*>/g, '').replace(/\u0001\d+\u0001/g, (m) => esc(plain(m)))
     return { caption, html: url === undefined ? missing(decoded(src)) : `<img src="${esc(url)}" alt="${alt}"${title ? ` title="${esc(plain(title))}"` : ''}>` }
@@ -178,7 +182,7 @@ function drawImages(tokens: Token[], { image, picture }: Pick<RenderOptions, 'im
     const kids = tokens[i]!.children
     if (tokens[i]!.type !== 'inline' || !kids) continue
     const only = kids.length === 1 && kids[0]!.type === 'image' && tokens[i - 1]?.type === 'paragraph_open' ? kids[0]! : null
-    if (image && only) {
+    if ((image || under) && only) {
       const { html, caption } = draw(only)
       const content = `<figure class="md-fig">${html}${caption ? `<figcaption>${caption}</figcaption>` : ''}</figure>\n`
       tokens.splice(i - 1, 3, Object.assign(tokens[i - 1]!, { type: 'html_block', tag: '', nesting: 0, content }))
@@ -224,9 +228,18 @@ function drawClaims(tokens: Token[], { claimHref, claimCaution }: Pick<RenderOpt
 }
 
 function drawLinks(tokens: Token[], href: RenderOptions['href']): void {
-  if (href) for (const { children } of tokens) for (const kid of children ?? []) {
-    const to = kid.type === 'link_open' ? href(String(kid.attrGet('href') ?? '')) : undefined
-    if (to !== undefined) kid.attrSet('href', to)
+  if (href) for (const { children } of tokens) {
+    let closed = false
+    for (const kid of children ?? []) {
+      const html = (content: string) => Object.assign(kid, { type: 'html_inline', tag: '', content })
+      if (kid.type === 'link_open') {
+        // 주소 하나만 넘긴다: 둘째 자리(doc)는 끼워 넣은 블록만 쓴다
+        const to = href(String(kid.attrGet('href') ?? ''))
+        closed = to === null
+        if (to === null) html(`<span title="${esc(t('저장소 밖의 경로라 열지 않습니다', 'Not opened: this path is outside the repository'))}">`)
+        else if (to !== undefined) kid.attrSet('href', to)
+      } else if (kid.type === 'link_close' && closed) { html('</span>'); closed = false }
+    }
   }
 }
 

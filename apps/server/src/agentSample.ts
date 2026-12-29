@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import type { ContextBreakdown, ContextPart, ModelChoice } from '@rw/core/contract/agentChats'
-import type { AgentRunner, RunEvent } from './agentChats.js'
+import type { AgentRunner, OneShot, RunEvent } from './agentChats.js'
 import { t } from './i18n.js'
 
 const sampleRun = async function* (input: Parameters<AgentRunner>[0]): AsyncIterable<RunEvent> {
@@ -25,7 +25,7 @@ const sampleRun = async function* (input: Parameters<AgentRunner>[0]): AsyncIter
   if (/계산|돌려|run|compute/i.test(input.prompt)) {
     const todos = (n: number) => ({ todos: [t('노트와 계산 코드 읽기', 'Read the note and the code'), t('옛 계산 기록 찾기', 'Find earlier runs'), t('차수 5로 계산 돌리기', 'Run up to degree 5'), t('결과를 Checks 절과 맞추기', 'Match the result with Checks')].map((content, i) => ({ content, status: i < n ? 'completed' : i === n ? 'in_progress' : 'pending' })) })
     yield { type: 'tool', tool: 'TodoWrite', input: todos(0) }
-    yield { type: 'tool', tool: 'mcp__workbench__read_note', input: { file: 'workbench/notes/kempe-recoloring/note.md' } }
+    yield { type: 'tool', tool: 'mcp__workbench__note_read', input: { file: 'workbench/notes/kempe-recoloring/note.md' } }
     yield { type: 'tool', tool: 'TodoWrite', input: todos(1) }
     yield { type: 'tool', tool: 'Task', input: { description: t('옛 계산 기록 찾기', 'Find earlier runs') } }
     // 하위 에이전트 하나 (작업 현황 「백그라운드」 줄, 11/30): 띄우고 찾고 결과 한 줄로 끝난다
@@ -48,11 +48,11 @@ const sampleRun = async function* (input: Parameters<AgentRunner>[0]): AsyncIter
     if (d.allow) {
       const file = 'workbench/notes/kempe-recoloring/note.md'
       const edits = [{ old: t('확인: 최대 차수 4까지 모든 경우에서 다섯 색이 남는다.', 'Check: five colors remain in every case up to degree 4.'), new: t('확인: 최대 차수 5까지 모든 경우에서 다섯 색이 남는다 (10/21 다시 계산).', 'Check: five colors remain in every case up to degree 5 (rerun 10/21).'), reason: t('차수 5까지 다시 돌린 결과', 'Result of the rerun up to degree 5') }]
-      yield { type: 'tool', tool: 'mcp__workbench__edit_note', input: { file, edits } }
-      await input.canUseTool('mcp__workbench__edit_note', { file, edits })
+      yield { type: 'tool', tool: 'mcp__workbench__note_edit', input: { file, edits } }
+      await input.canUseTool('mcp__workbench__note_edit', { file, edits })
       yield { type: 'tool', tool: 'TodoWrite', input: todos(4) }
     }
-    yield { type: 'text', text: d.allow ? t('계산이 끝났습니다. 6개 경우 모두 다섯 색으로 칠해집니다. Checks 절의 한 줄을 고쳤습니다.\n\n| 차수 | 경우 | 결과 |\n|---|--:|---|\n| 4 | 2 | 다섯 색 |\n| 5 | 4 | 다섯 색 |\n\n> 확인: 최대 차수 5까지 모든 경우에서 다섯 색이 남는다.\n\n- 고친 노트: `workbench/notes/kempe-recoloring/note.md`\n- 고친 줄은 [수정 검토](#/review)에서 봅니다\n- 참고한 논문: [Discharging Without Tears](https://arxiv.org/abs/0000.10001) · [Structure of Planar Graphs](https://doi.org/10.0000/example.2004.001)\n- 관련 PR: [PR #234](https://github.com/example/sample/pull/234)','Done: all 6 cases are 5-colorable. I updated one line in Checks.\n\n| Degree | Cases | Result |\n|---|--:|---|\n| 4 | 2 | 5 colors |\n| 5 | 4 | 5 colors |\n\n> Check: five colors remain in every case up to degree 5.\n\n- Note changed: `workbench/notes/kempe-recoloring/note.md`\n- See the changed line in [Edit review](#/review)\n- Papers used: [Discharging Without Tears](https://arxiv.org/abs/0000.10001) · [Structure of Planar Graphs](https://doi.org/10.0000/example.2004.001)\n- Related PR: [PR #234](https://github.com/example/sample/pull/234)') : t('계산을 돌리지 않았습니다. 노트에 적힌 결과만 확인했습니다.', 'I did not run it; I only checked the result written in the note.') }
+    yield { type: 'text', text: d.allow ? t('계산이 끝났습니다. 6개 경우 모두 다섯 색으로 칠해집니다. Checks 절의 한 줄을 고쳤습니다.\n\n| 차수 | 경우 | 결과 |\n|---|--:|---|\n| 4 | 2 | 다섯 색 |\n| 5 | 4 | 다섯 색 |\n\n> 확인: 최대 차수 5까지 모든 경우에서 다섯 색이 남는다.\n\n- 고친 노트: `workbench/notes/kempe-recoloring/note.md`\n- **고친 줄은 [수정 검토](#/review)에서 봅니다. 색은 `*.csv`, 차수는 $d^*$**\n- 참고한 논문: [Discharging Without Tears](https://arxiv.org/abs/0000.10001) · [Structure of Planar Graphs](https://doi.org/10.0000/example.2004.001)\n- 관련 PR: [PR #234](https://github.com/example/sample/pull/234)','Done: all 6 cases are 5-colorable. I updated one line in Checks.\n\n| Degree | Cases | Result |\n|---|--:|---|\n| 4 | 2 | 5 colors |\n| 5 | 4 | 5 colors |\n\n> Check: five colors remain in every case up to degree 5.\n\n- Note changed: `workbench/notes/kempe-recoloring/note.md`\n- **See the changed line in [Edit review](#/review). Colors in `*.csv`, degree $d^*$**\n- Papers used: [Discharging Without Tears](https://arxiv.org/abs/0000.10001) · [Structure of Planar Graphs](https://doi.org/10.0000/example.2004.001)\n- Related PR: [PR #234](https://github.com/example/sample/pull/234)') : t('계산을 돌리지 않았습니다. 노트에 적힌 결과만 확인했습니다.', 'I did not run it; I only checked the result written in the note.') }
   } else if (/골라|고를|choose|pick/i.test(input.prompt)) {
     // 질문 카드 (12/13, agentQuestions.ts): 에이전트가 AskUserQuestion으로 묻고 고른 답을 받는다
     const d = await input.canUseTool('AskUserQuestion', { questions: [
@@ -67,11 +67,11 @@ const sampleRun = async function* (input: Parameters<AgentRunner>[0]): AsyncIter
     yield { type: 'text', text: t('예제 모드라 실제 에이전트 대신 정해진 답을 보입니다. 맥의 앱에서는 Claude Code가 이 프로젝트 저장소에서 일합니다.', 'Sample mode shows a fixed reply instead of a real agent. In the app on the Mac, Claude Code works in this project\'s repository.') }
   }
   yield { type: 'mark', uuid: crypto.randomUUID() }
-  yield { type: 'result', ok: true, cost: 0.42, seconds: 3, tokens: { in: 48_200, out: 1_850 }, context: { used: 31_400, window: 1_000_000, compactAt: 300_000 }, breakdown: sampleBreakdown(31_400) }
+  yield { type: 'result', ok: true, cost: 0.42, seconds: 3, tokens: { in: 48_200, out: 1_850 }, context: { used: 31_400, window: 1_000_000, compactAt: 400_000 }, breakdown: sampleBreakdown(31_400) }
 }
 
 /**
- * 예제의 컨텍스트 항목별 몫 (12/2, 「이 대화」 › 모델 · 컨텍스트): 그 밖의 대화 30% · 모델 창 100만 → 압축 선 300k, 압축 창 333k.
+ * 예제의 컨텍스트 항목별 몫 (12/2, 「이 대화」 › 모델 · 컨텍스트): 그 밖의 대화 40% · 모델 창 100만 → 압축 선 400k, 압축 창 433k.
  * 고정 몫(시스템 프롬프트 · 도구 · MCP · Skills · 에이전트)은 실제 대화와 비슷한 크기, 나머지가 메시지
  */
 function sampleBreakdown(used: number): ContextBreakdown {
@@ -80,13 +80,13 @@ function sampleBreakdown(used: number): ContextBreakdown {
     { key: 'mcp-instructions', kind: 'used', tokens: 900 }, { key: 'skills', kind: 'used', tokens: 1_200 }, { key: 'agents', kind: 'used', tokens: 300 },
   ]
   return {
-    at: new Date().toISOString(), total: used, window: 333_000, threshold: 300_000,
+    at: new Date().toISOString(), total: used, window: 433_000, threshold: 400_000,
     parts: [
       ...fixed,
       { key: 'messages', kind: 'used', tokens: used - fixed.reduce((s, p) => s + p.tokens, 0) },
       { key: 'mcp-tools', kind: 'deferred', tokens: 12_000 },
       { key: 'buffer', kind: 'buffer', tokens: 33_000 },
-      { key: 'free', kind: 'free', tokens: 333_000 - used - 33_000 },
+      { key: 'free', kind: 'free', tokens: 433_000 - used - 33_000 },
     ],
     mcp: [{ name: 'emergence-workbench', tokens: 5_400, count: 61 }],
     skills: [{ name: 'pdf', tokens: 700 }, { name: 'docx', tokens: 500 }],
@@ -123,7 +123,7 @@ async function* sampleApp(input: Parameters<AgentRunner>[0]): AsyncIterable<RunE
   const mock = `…/agent-worktrees/${path.basename(input.cwd)}/mockups/export-menu.svg`
   yield { type: 'text', text: s.allow ? t('메뉴를 오른쪽 끝에 맞췄습니다. PR #234를 열었고 CI가 모두 통과했습니다.\n\n## 보고\n- 변경: 메뉴를 오른쪽 끝에 맞춤\n- 위치: `apps/web/src/styles/parts/menu.css`\n- 그대로 둔 것: 내보내기를 받는 서버 코드(routes/project.ts)\n- 시안: ', 'The menu now aligns to the right edge. Opened PR #234; CI passed.\n\n## Report\n- Changed: the menu aligns to the right edge\n- Where: `apps/web/src/styles/parts/menu.css`\n- Left as is: the server code for the export (routes/project.ts)\n- Mockup: ') + mock : t('고친 것을 올리지 않았습니다.', 'I did not submit the change.') }
   yield { type: 'mark', uuid: crypto.randomUUID() }
-  yield { type: 'result', ok: true, cost: 0.61, seconds: 4, tokens: { in: 72_900, out: 3_100 }, context: { used: 44_800, window: 1_000_000, compactAt: 300_000 }, breakdown: sampleBreakdown(44_800) }
+  yield { type: 'result', ok: true, cost: 0.61, seconds: 4, tokens: { in: 72_900, out: 3_100 }, context: { used: 44_800, window: 1_000_000, compactAt: 400_000 }, breakdown: sampleBreakdown(44_800) }
 }
 
 /** 예제 시안: 내보내기 메뉴가 머리줄 오른쪽 끝에 맞춰진 모습 (svg 한 장), 그리고 시안 카드(11/30)에서 견줄 안 B: 메뉴를 한 줄로 · 안 C: 메뉴를 아래로 (12/25: 그림 셋이 카드에 다 보이는지 찍는다) */
@@ -161,11 +161,11 @@ const SAMPLE_MODELS: ModelChoice[] = [
 /** 중앙 방에서 판정을 물었는가 (예제: 사용자 물음에 「판정」 · verdict가 있으면 방 사람이 판정 줄로 답한다, 2단계 11/20) */
 const judging = (p: string) => p.includes('member of a group conversation') && /판정|verdict/i.test(p.split(/asks you:\n/).pop() ?? '')
 
-/** 토론의 예제 답 (agentDebate.ts의 네 단계, 11/20): Codex는 맞음, 다른 이는 틀림에서 비판을 읽고 새 근거로 맞음으로 바꾼다 */
+/** 토론의 예제 답 (agentDebate.ts, 11/20): Codex는 맞음, 다른 이는 틀림에서 사회자의 물음에 새 근거로 맞음으로 바꾼다 */
 const debating = (p: string, codex: boolean): string | undefined => {
-  if (p.includes('sum up a debate')) return t('동의: (2)에서 차수 5인 꼭짓점을 지우면 (3)의 꼴이 나온다\n갈린 곳: 없음 (답 B가 비판 뒤 맞음으로 바꿈)\n고른 안: 답 A — (3)은 맞고, 평면 가정을 (3) 앞에 다시 적는다', 'Agree: removing the degree-5 vertex in (2) gives the form of (3)\nDiffer: none (answer B changed to right after critique)\nChosen: answer A — (3) holds; restate the planar assumption before (3)')
-  if (p.includes('This is the critique step')) return codex ? t('→ 답 B: E ≤ 3V − 6은 원래 그래프의 부등식이고, (3)은 v를 지운 그래프의 등식이라 둘을 섞음', '→ answer B: E ≤ 3V − 6 is for the original graph; (3) is an equality for the graph without v, so the two are mixed') : t('→ 답 A: 평면 가정이 (3) 앞에 다시 나오지 않아 읽는 이가 놓치기 쉬움', '→ answer A: the planar assumption is not restated before (3), so readers can miss it')
-  if (p.includes('This is the revise step')) return codex ? t('판정: 맞음 — 그대로. 평면 가정을 (3) 앞에 적자는 비판은 받음 (예제)', 'Verdict: right — unchanged. Accept the note to restate the planar assumption before (3) (sample)') : t('판정: 맞음 — (3)은 v를 지운 그래프의 등식이라 따라 나옴\n새 근거: 답 A의 비판대로 부등식은 원래 그래프의 것 (예제)', 'Verdict: right — (3) is an equality for the graph without v, so it follows\nNew reason: as answer A says, the inequality is for the original graph (sample)')
+  if (p.includes('sum up a debate')) return t('동의: (2)에서 차수 5인 꼭짓점을 지우면 (3)의 꼴이 나온다\n갈린 곳: 없음 (답 B가 물음 뒤 맞음으로 바꿈)\n고른 안: 답 A — (3)은 맞고, 평면 가정을 (3) 앞에 다시 적는다', 'Agree: removing the degree-5 vertex in (2) gives the form of (3)\nDiffer: none (answer B changed to right after the question)\nChosen: answer A — (3) holds; restate the planar assumption before (3)')
+  if (p.includes('You moderate a debate')) return p.includes('reply to question 1') ? t('까닭: 두 답이 같은 판정이고 남은 물음이 없다.\n정리', 'Why: both answers now agree and nothing is left to ask.\nSum up') : t('까닭: 판정이 갈렸다. 갈린 곳은 (3)이 등식인가이다.\n답 A에게: 평면 가정을 (3)의 어디에서 쓰는지 짚어 주세요.\n답 B에게: E ≤ 3V − 6이 (3)과 같은 그래프의 것인지 확인해 주세요.', 'Why: the verdicts differ on whether (3) is an equality.\nTo answer A: name where (3) uses the planar assumption.\nTo answer B: check whether E ≤ 3V − 6 is about the same graph as (3).')
+  if (p.includes('A moderator asks you one question')) return codex ? t('차수 5인 v를 고를 때 씁니다. (3) 앞에 다시 적으면 읽기 쉽습니다. (예제)', 'It is used to pick v of degree 5. Restating it before (3) would help readers. (sample)') : t('판정: 맞음 — (3)은 v를 지운 그래프의 등식이라 따라 나옴\n새 근거: 부등식은 원래 그래프의 것이라 (3)과 다른 그래프입니다 (예제)', 'Verdict: right — (3) is an equality for the graph without v, so it follows\nNew reason: the inequality is for the original graph, not the one in (3) (sample)')
   if (p.includes('answering the same question in a debate')) return codex ? t('판정: 맞음 — (2)에서 차수 5인 v를 지우면 변이 5개 줄어 (3)이 나옴 (예제)', 'Verdict: right — removing the degree-5 vertex v in (2) drops five edges, which gives (3) (sample)') : t('판정: 틀림 — 평면 그래프는 E ≤ 3V − 6이라 (3)도 ≤여야 함 (예제)', 'Verdict: wrong — a planar graph has E ≤ 3V − 6, so (3) needs ≤ (sample)')
   return undefined
 }
@@ -174,5 +174,5 @@ export const sampleAgentRunner: AgentRunner = Object.assign(sampleRun, {
   models: async () => SAMPLE_MODELS,
   side: async (o: { prompt: string }) => debating(o.prompt, false) ?? (judging(o.prompt) ? t('판정: 틀림 — 평면 그래프는 E ≤ 3V − 6이라 (3)도 ≤여야 함\n나머지 단계는 따라감 (예제)', 'Verdict: wrong — a planar graph has E ≤ 3V − 6, so (3) needs ≤\nThe other steps follow (sample)') : o.prompt.includes('three short lines') ? t('켐페 확인 계산을 차수 5까지 다시 돌렸습니다\n결과는 켐페 노트의 확인 절에 있습니다\n남은 일 없음', 'Reran the Kempe check up to degree 5\nThe result is in the check section of the Kempe note\nNothing left') : t('예제 모드라 정해진 답입니다. 맥의 앱에서는 작은 모델이 이 대화의 요약만 보고 답합니다.', 'Sample mode gives a fixed answer. In the app on the Mac, a small model answers from a summary of this conversation.')),
   // 중앙 방 사람의 답 (agentRoom.ts memberPrompt, 11/20)
-  review: async (o: { prompt: string }) => debating(o.prompt, true) ?? (judging(o.prompt) ? t('판정: 맞음 — (2)에서 차수 5인 v를 지우면 변이 5개 줄어 (3)이 나옴\n덧붙임: 평면 그래프 가정을 (3) 앞에 다시 적으면 좋음 (예제)', 'Verdict: right — removing the degree-5 vertex v in (2) drops five edges, which gives (3)\nAlso: restate the planar assumption before (3) (sample)') : o.prompt.includes('member of a group conversation') ? t('파일 이름에 한글이 있을 때만 경로를 인코딩합니다. 영어 이름 그림은 그대로라 괜찮습니다. 시험에 공백이 든 이름도 하나 넣으면 좋겠습니다. (예제)', 'It encodes the path only when the file name has Korean letters; English names stay as they are, which is fine. A test with a space in the name would help. (sample)') : t('고칠 것: 예제 모드라 정해진 검토입니다. 맥의 앱에서는 Codex가 고친 곳을 읽고 씁니다. (예제)\n볼 것: 「Claude에게 넘기기」를 누르면 이 글이 입력란에 들어갑니다.', 'Fix: Sample mode gives a fixed review. In the app on the Mac, Codex reads the changes and writes it. (sample)\nCheck: Press Pass to Claude to put this text in the input.')),
+  review: async (o: OneShot) => { o.onModel?.(o.model ? { model: o.model } : { model: 'gpt-6.3-astra', effort: 'high' }); return debating(o.prompt, true) ?? (judging(o.prompt) ? t('판정: 맞음 — (2)에서 차수 5인 v를 지우면 변이 5개 줄어 (3)이 나옴\n덧붙임: 평면 그래프 가정을 (3) 앞에 다시 적으면 좋음 (예제)', 'Verdict: right — removing the degree-5 vertex v in (2) drops five edges, which gives (3)\nAlso: restate the planar assumption before (3) (sample)') : o.prompt.includes('member of a group conversation') ? t('파일 이름에 한글이 있을 때만 경로를 인코딩합니다. 영어 이름 그림은 그대로라 괜찮습니다. 시험에 공백이 든 이름도 하나 넣으면 좋겠습니다. (예제)', 'It encodes the path only when the file name has Korean letters; English names stay as they are, which is fine. A test with a space in the name would help. (sample)') : t('고칠 것: 예제 모드라 정해진 검토입니다. 맥의 앱에서는 Codex가 고친 곳을 읽고 씁니다. (예제)\n볼 것: 「Claude에게 넘기기」를 누르면 이 글이 입력란에 들어갑니다.', 'Fix: Sample mode gives a fixed review. In the app on the Mac, Codex reads the changes and writes it. (sample)\nCheck: Press Pass to Claude to put this text in the input.')) },
 })

@@ -85,7 +85,7 @@ describe('지식 라이브러리 기록의 에이전트 대화', () => {
   let app: ReturnType<typeof buildApp>
   const seen: { write: string; prompt: string; allowed: boolean }[] = []
   const runner: AgentRunner = async function* (input) {
-    const d = await input.canUseTool('mcp__workbench__edit_concept', { id: 'planar-graph', old: 'a', new: 'b' })
+    const d = await input.canUseTool('mcp__workbench__concept_edit', { id: 'planar-graph', old: 'a', new: 'b' })
     seen.push({ write: input.write, prompt: input.prompt, allowed: d.allow })
     yield { type: 'text', text: '결론: 평면 그래프입니다.' }
     yield { type: 'result', ok: true }
@@ -113,7 +113,7 @@ describe('지식 라이브러리 기록의 에이전트 대화', () => {
     expect(chats).toHaveLength(1)
     expect(chats[0]).toMatchObject({ rid: LIBRARY_RID, write: 'notes', record: { target: 'concept-planar-graph', id } })
     expect(seen[0]).toMatchObject({ write: 'notes', allowed: true })
-    expect(seen[0]!.prompt).toContain('edit_concept')
+    expect(seen[0]!.prompt).toContain('concept_edit')
   })
 })
 
@@ -155,7 +155,7 @@ describe('지식 라이브러리의 에이전트 규칙 · 현황', () => {
     const read = async (): Promise<string> => (await app.inject({ method: 'GET', url: `/api/researches/${LIBRARY_RID}/agent-status?view=summary` })).json().markdown
     const before = await read()
     expect(before).not.toMatch(/맡긴 일|작업 · 흐름이 없다/)
-    expect(before).toContain('작업: list_tasks · read_task · report_task (project _library)')
+    expect(before).toContain('작업: task_list · task_read · task_report (project _library)')
     expect(before).toContain('진행 중 작업 0 · 사용자가 판단할 작업 0')
     const made = await app.inject({ method: 'POST', url: `/api/researches/${LIBRARY_RID}/tasks`, payload: { title: 'Tidy planar graph', task: 'Check the definition', endCondition: 'Matches the textbook' } })
     expect(made.statusCode, made.body).toBe(200)
@@ -163,8 +163,8 @@ describe('지식 라이브러리의 에이전트 규칙 · 현황', () => {
     expect(Number(working) + Number(judging)).toBe(1)
   })
 
-  // 12/23 피드백: 라이브러리 대화가 안내대로 add_journal을 부르면 「등록되지 않은 프로젝트」(404)로 거절됐다
-  it('add_journal은 _library의 일지를 라이브러리 .workbench/log/에 쓰고, 모르는 프로젝트는 그대로 거절한다', async () => {
+  /** 시험 앱에 붙은 앱 MCP */
+  const mcpClient = async (): Promise<Client> => {
     const f = (async (input: string | URL, init?: RequestInit) => {
       const u = new URL(String(input))
       const res = await app.inject({ method: (init?.method ?? 'GET') as 'GET' | 'POST', url: u.pathname + u.search, ...(init?.body && { payload: JSON.parse(String(init.body)) }) })
@@ -174,7 +174,26 @@ describe('지식 라이브러리의 에이전트 규칙 · 현황', () => {
     await createMcpServer({ baseUrl: 'http://127.0.0.1:1', fetch: f }).connect(a)
     const client = new Client({ name: 'test', version: '0' })
     await client.connect(b)
-    const add = async (project: string) => JSON.stringify((await client.callTool({ name: 'add_journal', arguments: { project, text: 'concepts/planar-graph.md를 다듬음' } })).content)
+    return client
+  }
+
+  // 12/28 피드백: #/r/_library/…는 열리는 화면이 없다. 프로젝트 작업의 주소는 mcpTasks2.test.ts가 지킨다
+  it('라이브러리 작업의 답에는 앱 주소가 없다', async () => {
+    const client = await mcpClient()
+    const call = async (name: string, args: object) => (await client.callTool({ name, arguments: { project: LIBRARY_RID, ...args } }) as { content: { text: string }[] }).content[0]!.text
+    const added = await call('task_add', { title: 'Library task', task: 'Check', endCondition: 'Equal' })
+    const id = /Added task (\S+) /.exec(added)?.[1]
+    expect(id, added).toBeTruthy()
+    expect(added).not.toContain('#/r/')
+    const read = await call('task_read', { id })
+    expect(JSON.parse(read)).toMatchObject({ id })
+    expect(read).not.toContain('#/r/')
+  })
+
+  // 12/23 피드백: 라이브러리 대화가 안내대로 journal_add를 부르면 「등록되지 않은 프로젝트」(404)로 거절됐다
+  it('journal_add는 _library의 일지를 라이브러리 .workbench/log/에 쓰고, 모르는 프로젝트는 그대로 거절한다', async () => {
+    const client = await mcpClient()
+    const add = async (project: string) => JSON.stringify((await client.callTool({ name: 'journal_add', arguments: { project, text: 'concepts/planar-graph.md를 다듬음' } })).content)
     expect(await add(LIBRARY_RID)).toContain('Added to the journal')
     expect(await add('ghost')).toContain('404')
     const lib = path.join(tmp, 'library')

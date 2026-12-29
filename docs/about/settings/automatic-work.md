@@ -10,9 +10,9 @@ goal:
   ko: 사용자는 질문 · 지시 · 앱 피드백을 에이전트가 언제 맡을지 정하고, 앱 창을 보지 않을 때도 에이전트가 사용자를 기다리면 알림을 받는다.
   en: The user sets when agents take on questions, instructions and app feedback, and gets a notification when an agent waits for them while they are not looking at the app window.
 summary:
-  ko: 권한과 자동화 범위 쪽의 카드 하나입니다. 기록의 질문과 지시에 이 컴퓨터의 Claude가 언제 답할지(직접 부탁 · 바로 · 하루 한 번)를 따로 고르고, 앱 저장소가 있는 맥에서는 앱 피드백을 언제 맡기고 합칠지와 한 차례 한도, 클라우드에서 처리를 고릅니다. 알림은 설정 › 알림 쪽에 따로 있고(12/25), 이 브라우저에만 저장됩니다.
-  en: One card on the Permissions and automation page. The user picks separately when Claude on this computer answers questions and instructions from records (when asked, right away, once a day), and on a Mac with the app repository when feedback is handed off and merged, the time limit per turn and Handle in the cloud. Notifications have their own Settings › Notifications page (12/25) and are saved only in this browser.
-code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/web/src/osNotify.ts, apps/web/src/FeedbackAgentLine.tsx, apps/web/src/feedbackNotify.ts, apps/web/src/chatSound.ts, apps/web/src/AgentChats.tsx, apps/server/src/instructions.ts, apps/server/src/feedbackCloud.ts, apps/server/src/routes/settings.ts]
+  ko: 권한과 자동화 범위 쪽의 카드 하나입니다. 기록의 질문과 지시에 이 컴퓨터의 Claude가 언제 답할지(직접 부탁 · 바로 · 하루 한 번)를 따로 고르고, 앱 저장소가 있는 맥에서는 앱 피드백을 언제 맡기고 합칠지와 한 차례 한도를 고릅니다. 알림은 설정 › 알림 쪽에 따로 있고(12/25), 이 브라우저에만 저장됩니다.
+  en: One card on the Permissions and automation page. The user picks separately when Claude on this computer answers questions and instructions from records (when asked, right away, once a day), and on a Mac with the app repository when feedback is handed off and merged, and the time limit per turn. Notifications have their own Settings › Notifications page (12/25) and are saved only in this browser.
+code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/web/src/osNotify.ts, apps/web/src/FeedbackAgentLine.tsx, apps/web/src/feedbackNotify.ts, apps/web/src/chatSound.ts, apps/web/src/AgentChats.tsx, apps/server/src/instructions.ts, apps/server/src/oneComputer.ts, apps/server/src/routes/settings.ts]
 ---
 <!-- ko -->
 - **자동으로 하는 일**은 카드 하나에 질문 처리 · 지시 처리 · 자동 검토와, 앱 저장소가 있는 맥이면 앱 피드백 묶음입니다(12/1 전에는 따로 된 쪽). 줄마다 설명은 한 줄이고(11/29), 자세한 동작은 이 절에 둡니다. 자동 검토는 [권한과 자동화 범위](#/about/settings/agent-permissions)에 있습니다.
@@ -20,14 +20,17 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
   - **질문 처리**: 질문은 파일을 읽기만 합니다. 바로면 남기거나 이어 쓰는 즉시 답하고, 직접 부탁이면 다음에 일하는 에이전트가 집어 갑니다. 어느 쪽이든 기록의 반짝이(에이전트에게 보내기)로 지금 보낼 수 있습니다.
   - **지시 처리**는 예전에 기록에 남긴 지시와 에이전트가 이어 쓴 지시에 씁니다. 새 지시는 에이전트 탭 입력란에서 바로 보냅니다. 노트를 고치면 수정 검토에서 승인하고, 한 번에 하나씩 합니다.
   - 하루 한 번은 고른 시각에 모든 프로젝트에서 모아 하며, 그때 맥과 앱이 켜져 있어야 합니다.
+    - 하루 한 번을 고른 컴퓨터가 둘 이상이어도 기록 하나에는 한 컴퓨터만 답합니다(12/27). 먼저 개인 저장소에 기록마다 맡는다고 적고, 1분쯤 뒤에도 그 컴퓨터가 맡고 있을 때만 답합니다. 서버로 정한 컴퓨터가 있어도 같습니다: 이 설정은 컴퓨터마다 따로라, 서버만 답하게 하면 서버에서 하루 한 번을 고르지 않았을 때 아무도 답하지 않습니다.
+    - 다른 컴퓨터가 맡은 기록은 그날 다시 보지 않습니다. 맡은 컴퓨터가 답하지 못해 「대기」로 남으면 다음 날 다시 모읍니다. 맡음은 3시간 뒤 풀립니다.
+    - 개인 저장소에 닿지 않으면 한 시간 동안 다시 해 보고, 그래도 안 되면 다음 날 합니다. 개인 저장소가 없으면 맡지 않고 바로 답합니다.
 - 앱 저장소가 있는 맥에는 같은 카드에 **앱 피드백** 묶음이 더 있습니다.
-  - 언제 맡길지: 끔 · 누를 때 · 자동. 누를 때면 피드백 화면의 「에이전트에게 맡기기」로만 맡깁니다. 자동이면 새 차례가 생길 때 · 코멘트를 저장할 때, 남은 메모리만큼 에이전트 차례인 것을 가장 최근에 손댄 것부터 동시에 맡기고, 앞서 맡은 대화가 있으면 그 대화에 잇습니다. 피드백 머리줄의 「자동 처리」 스위치도 이 값을 바꿉니다.
+  - 언제 맡길지: 끔 · 누를 때 · 자동. 누를 때면 피드백 화면의 「에이전트에게 맡기기」로만 맡깁니다. 자동이면 새 차례가 생길 때 · 코멘트를 저장할 때, 메모리와 CPU에 여유가 있는 만큼 에이전트 차례인 것을 가장 최근에 손댄 것부터 동시에 맡기고, 앞서 맡은 대화가 있으면 그 대화에 잇습니다. 피드백 머리줄의 「자동 처리」 스위치도 이 값을 바꿉니다.
   - 언제 합칠지: CI 초록이면 · 승인한 뒤 · 늘 내가.
   - 한 차례 한도: 10 · 20 · 30 · 60분이고, 넘으면 멈춥니다. 피드백 처리 대화에만 먹고 다른 대화에는 한도가 없습니다(12/1부터 화면 글에도 적음).
+  - 에이전트 제안 검수: 앱이 검수를 저절로 여는 반복주기입니다(끔 · 2 · 3 · 4 · 6 · 8 · 12 · 24시간마다, 처음은 6시간). 아래 줄의 검수 수면시간(처음은 00:00~11:00)에는 열지 않고, 끝나는 때부터 주기를 셉니다. 계산된 검수 시각이 이름 아래에 보입니다. 끄면 수면시간 줄이 없습니다(12/28, 하루 검수 횟수를 대신함). 에이전트 제안을 켠 컴퓨터에만 보입니다([에이전트 제안과 검수](#/about/feedback/proposals)).
   - CI가 빨강이면 실패 기록을 그 대화에 두 번까지 다시 보냅니다.
   - 질문 · 제안은 답만 하고 코드는 고치지 않습니다.
-  - 서버로 정한 컴퓨터가 있으면 맡기기는 서버에서 합니다. 그때 맡기기 · 합치기 · 한도는 서버의 값이라, 여기서 바꾸면 서버가 바뀝니다.
-  - **클라우드에서 처리**(스위치)를 켜면 claude.ai의 정기 작업이 밤마다 한 번 에이전트 차례인 피드백을 답하고 고쳐 PR을 합칩니다(맥이 꺼져 있어도). 이 컴퓨터의 자동 처리는 클라우드가 먼저 맡은 항목만 건너뜁니다. 두 컴퓨터가 같은 값을 씁니다.
+  - 서버로 정한 컴퓨터가 있으면 맡기기는 서버에서 합니다. 그때 맡기기 · 합치기 · 한도 · 에이전트 제안 검수는 서버의 값이라, 여기서 바꾸면 서버가 바뀝니다.
   - 잘못 고쳤으면 피드백 화면의 「수정」이 다음 차례가 됩니다. 합친 새 버전으로 다시 시작하는 때는 [앱 업데이트](#/about/settings/updates)가 정합니다.
 - **알림**(스위치)은 설정 › 알림 쪽에 있고(12/25 사용자 결정 「알림과 소리는 에이전트가 아니라 설정 다른 페이지에」, 전에는 이 카드 아래), 이 브라우저에만 저장됩니다. 앱 창을 보고 있지 않을 때 에이전트가 답을 마치거나, 허락 · 계획 승인을 기다리거나, 오류로 멈추면 맥 알림을 띄우고, 누르면 그 대화가 열립니다.
   - 관리자 앱의 피드백 알림은 새로 「확인 필요」가 된 항목마다 한 번이고, 누르면 피드백 화면이 열립니다.
@@ -36,6 +39,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
   - **소리**(처음에는 끔)를 켜면 대화가 새로 사용자를 기다릴 때(허락 · 계획 승인, 에이전트가 묻고 끝냄) 소리가 납니다. 답을 마친 것 · 오류 · 피드백의 알림은 소리 없이 뜨고, 소리를 끄면 모든 알림이 소리 없이 뜹니다.
     - 앱 창을 보고 있지 않으면 맥 알림(윈도우 · 리눅스는 그 OS의 알림)의 기본 알림음입니다. 실제로 나는지와 어떤 소리인지는 그 컴퓨터의 알림 설정을 따릅니다.
     - 앱 창을 보고 있거나 대화 알림을 껐거나 알림이 막혀 OS 알림이 뜨지 않으면 앱이 짧은 두 음을 냅니다.
+    - 사용자가 지금 보고 있는 대화(앱 창이 앞에 있고 그 대화가 화면에 열려 있음)는 소리를 내지 않습니다.
   - 여러 대화가 3초 안에 함께 기다리거나 앱 창이 여럿이어도 한 번만 납니다. 켜는 때 앱의 두 음을 한 번 들려줍니다. 브라우저는 앱을 연 뒤 한 번 누르기 전에는 앱의 두 음을 막습니다.
 ### 목적
 - 질문 · 지시 · 피드백을 사용자가 하나하나 맡기면 손이 많이 가고, 저절로 맡기면 사용량과 합치기를 사용자가 다스려야 합니다.
@@ -54,7 +58,8 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
 - 지시로 노트를 고치면 수정 검토에서 승인하고, 한 번에 하나씩 합니다.
 - 피드백의 질문 · 제안은 답만 하고 코드는 고치지 않습니다.
 - 한 차례 한도는 피드백 처리 대화에만 먹습니다.
-- 이 컴퓨터의 자동 처리는 클라우드가 먼저 맡은 항목을 건너뜁니다.
+- 이 컴퓨터의 자동 처리는 다른 컴퓨터가 먼저 맡은 항목을 건너뜁니다.
+- 하루 한 번 모아 답할 때 기록 하나에는 한 컴퓨터만 답합니다.
 - 알림 값은 이 브라우저에만 저장됩니다.
 ### 결정
 - **기록의 질문 · 지시에 이 컴퓨터의 Claude가 답할 때를 직접 부탁 · 바로 · 하루 한 번으로 따로 고른다.** (2026-10-29)
@@ -62,6 +67,10 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
 - **자동으로 하는 일을 권한과 자동화 범위 쪽의 카드 하나로 모으고, 한 차례 한도가 피드백 처리 대화에만 먹는다는 것을 화면 글에도 적는다.** (2026-12-01)
 - **소리는 대화가 사용자를 기다릴 때만 내고, 스위치는 처음에 끈다.** 모든 알림에 소리를 내면 대화가 여럿일 때 시끄럽다. (2026-12-23)
 - **앱 창을 보지 않을 때의 소리는 OS 기본 알림음에 맡긴다.** 다른 앱의 알림과 소리가 같고 컴퓨터의 알림 설정을 따른다. (2026-12-23)
+- **클라우드 정기 작업에 피드백을 맡기는 스위치를 없앤다([자동 처리](#/about/feedback/auto-handling)의 11/5 · 11/20 결정을 대신함).** (2026-12-27)
+  - 까닭: 그 정기 작업은 개인 저장소를 읽어, 비공개 내용을 클라우드에 보내지 않는다는 원칙에 맞지 않는다.
+  - 다시 볼 때: 맥이 모두 꺼진 동안에도 피드백을 처리해야 할 때.
+  - 출처: #1863, 사용자 「정기작업 스위치는 없애고, 내가 클라우드 정기작업도 없앨게.」
 
 <!-- en -->
 - **Automatic work** is one card with Questions, Instructions, Automatic review and, on a Mac with the app repository, an App feedback group (before 12/1, a page of its own). Each row has one line of description (11/29), and the detailed behavior is in this section. Automatic review is described in [Permissions and automation](#/about/settings/agent-permissions).
@@ -69,14 +78,17 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
   - **Questions**: questions only read files. With Right away it answers as soon as the user leaves or continues one; with When asked the next agent at work picks them up. Either way the user can send one now with the sparkle (Send to agent) on the record.
   - **Instructions** covers instructions left in records earlier and ones an agent continued. New instructions go straight from the Agent tab input box. Note changes wait for the user's approval in Edit review, and one runs at a time.
   - Once a day collects them from every project at the chosen time, and the Mac and the app must be running then.
+    - Even when two or more computers are set to Once a day, only one computer answers each record (12/27). It first writes in the personal repository that it takes the record, and answers only if it still holds it about a minute later. This is the same when a server computer is set: this setting is separate on each computer, so if only the server answered, nobody would answer when the server is not set to Once a day.
+    - A computer does not look again that day at a record another computer took. If that computer could not answer and the record is still waiting, it is collected again the next day. A take lapses after 3 hours.
+    - When the personal repository cannot be reached, the app keeps trying for an hour, then leaves it for the next day. Without a personal repository it answers right away, taking nothing.
 - On a Mac with the app repository the same card also has an **App feedback** group.
-  - When to hand off: Off, When I press, Automatic. When I press hands off only through Hand to agent on the Feedback screen. Automatic hands off agent's-turn items when a new turn appears or a comment is saved, as many at once as free memory allows, the most recently touched first, continuing an earlier conversation if there is one. The Auto handling switch on the Feedback header row changes this value too.
+  - When to hand off: Off, When I press, Automatic. When I press hands off only through Hand to agent on the Feedback screen. Automatic hands off agent's-turn items when a new turn appears or a comment is saved, as many at once as free memory and CPU allow, the most recently touched first, continuing an earlier conversation if there is one. The Auto handling switch on the Feedback header row changes this value too.
   - When to merge: When CI is green, After I approve, Always me.
   - Time limit per turn: 10, 20, 30 or 60 minutes; it stops past that. It applies only to feedback conversations, and other conversations have no limit (the screen says so since 12/1).
+  - Agent proposal screening: how often the app opens a screening by itself (off, or every 2, 3, 4, 6, 8, 12 or 24 hours; 6 at first). None opens in the Screening sleep hours of the row below (00:00 to 11:00 at first), and the interval counts from their end. The calculated screening times show under the name. When it is off, the sleep hours row is hidden (12/28, replaces the number of screenings a day). It shows only on a computer where Agent proposals is on ([Agent proposals and screening](#/about/feedback/proposals)).
   - When CI is red, the failure log goes back to that conversation up to twice.
   - Questions and suggestions are only answered, without code changes.
-  - When a server computer is set, hand-off happens on the server. Hand off, Merge and the limit are then the server's values, so changing them here changes the server.
-  - Turning on **Handle in the cloud** (switch) lets a scheduled task on claude.ai answer and fix agent's-turn feedback once a night and merge the PR, even with the Macs off. Automatic handling on this computer skips only items the cloud claimed first. Both Macs share this value.
+  - When a server computer is set, hand-off happens on the server. Hand off, Merge, the limit and Agent proposal screening are then the server's values, so changing them here changes the server.
   - If a fix is wrong, Revise on the Feedback screen makes it the next turn. When the app restarts with a merged version is set by [App updates](#/about/settings/updates).
 - **Notifications** (switches) are on the Settings › Notifications page (user decision 12/25: notifications and sound belong on their own settings page, not under Agents; before, they were below this card) and are saved only in this browser. When the user is not looking at the app window, a Mac notification appears when an agent finishes its reply, waits for approval or a plan, or stops with an error; clicking it opens the conversation.
   - In the maintainer's app, Feedback alerts come once for each item that newly needs the user's review, and open the Feedback page.
@@ -85,6 +97,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
   - **Sound** (off at first) makes a sound when a conversation newly waits for the user (approval, a plan, or the agent asked and stopped). Notifications for finished replies, errors and feedback appear silently, and with Sound off every notification is silent.
     - When the user is not looking at the app window, it is the default sound of the Mac notification (on Windows and Linux, of that OS's notification). Whether it plays and which sound it is follow that computer's notification settings.
     - When no OS notification appears (the user is looking at the app window, Conversation alerts is off, or notifications are blocked), the app plays two short tones.
+    - The conversation the user is looking at (the app window is in front and that conversation is open on screen) makes no sound.
   - Several conversations waiting within 3 seconds, or several app windows, make one sound. Turning it on plays the app's two tones once. The browser blocks the app's tones until the user clicks or types once after opening the app.
 ### Purpose
 - Handing over every question, instruction and feedback item by hand is a lot of work, and handing them over on their own means the user has to keep usage and merging in check.
@@ -103,7 +116,8 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
 - Note changes from instructions wait for approval in Edit review, and one runs at a time.
 - Feedback questions and suggestions are only answered, without code changes.
 - The time limit per turn applies only to feedback conversations.
-- Automatic handling on this computer skips items the cloud claimed first.
+- Automatic handling on this computer skips items another computer claimed first.
+- When records are answered once a day, only one computer answers each record.
 - Notification values are saved only in this browser.
 ### Decisions
 - **When Claude on this computer answers questions and instructions from records is picked separately: when asked, right away, or once a day.** (2026-10-29)
@@ -111,3 +125,7 @@ code: [apps/web/src/AgentAutoSettings.tsx, apps/web/src/AlertSettings.tsx, apps/
 - **Automatic work becomes one card on the Permissions and automation page, and the screen says that the time limit per turn applies only to feedback conversations.** (2026-12-01)
 - **The sound plays only when a conversation waits for the user, and its switch starts off.** A sound for every notification is noisy with several conversations. (2026-12-23)
 - **When the user is not looking at the app window, the sound is the OS default notification sound.** It matches other apps' notifications and follows the computer's notification settings. (2026-12-23)
+- **Remove the switch that gives feedback to a cloud scheduled task (replaces the 11/5 and 11/20 decisions of [auto handling](#/about/feedback/auto-handling)).** (2026-12-27)
+  - Why: that task reads the personal repository, which breaks the principle that private content does not go to the cloud.
+  - Revisit when: feedback has to be handled while every Mac is off.
+  - Source: #1863, the user's decision 12/27

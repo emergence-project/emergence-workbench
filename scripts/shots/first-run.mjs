@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
+import { caseBrowser } from './boxed.mjs'
 
 // 시작하기 (12/2 공개 배포 준비, Tutorial.tsx · tutorialGuide.tsx): 시작하기 쪽에서 세 단계를 실제 화면으로 따라가 「준비됐습니다」까지 간다.
 //   ① Claude 로그인: 이 맥의 로그인 상태(/api/agent-chats/agents)를 가로채 처음에는 로그인 안 됨 → 설정의 로그인 자리 + 안내 카드 → 로그인됨으로 바꾸면 저절로 돌아온다
@@ -19,7 +20,7 @@ const out = path.resolve(process.argv[3] ?? 'shots/first-run')
 await fs.mkdir(out, { recursive: true })
 const api = await request.newContext({ baseURL: base.href })
 assert.equal((await (await api.get('/api/researches')).json()).sandbox, true, 'Requires a sandbox server')
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await caseBrowser(chromium)
 let failed = false
 const temps = []
 
@@ -113,24 +114,26 @@ await caseOf('walk-to-end', async (page) => {
   await page.mouse.down()
   await page.mouse.move(box.x + Math.min(240, box.width - 4), box.y + box.height / 2, { steps: 8 })
   await page.mouse.up()
-  await page.locator('[data-ui="고른 글 질문"]').waitFor()
+  await page.locator('[data-ui="기록 남기기"]').waitFor()
   await shot(page, '4-ask-select')
-  await page.locator('[data-ui="고른 글 질문"]').click()
-  const composer = page.locator('[data-ui="적기 칸"]').filter({ has: page.locator('.record-attached') }).first()
-  await composer.waitFor()
+  await page.locator('[data-ui="기록 남기기"]').click()
+  const composer = page.locator('[data-ui="고른 글 기록 칸"]')
+  await composer.locator('.record-attached').waitFor()
   const input = composer.locator('textarea').first()
-  assert.match(await input.inputValue(), /@claude/, 'The question input starts with @claude')
+  await composer.locator('[data-ui="기록 종류 고르기"]').click()
+  await page.locator('[data-ui="기록 종류 고르기 항목"] button', { hasText: '질문' }).click()
+  await composer.locator('.record-agent-pill', { hasText: 'Claude' }).waitFor()
   await input.press('End')
   await input.pressSequentially('구면에서도 그럴까?')
   await page.locator('.guide-tip', { hasText: '눌러 보내기' }).waitFor()
   await shot(page, '5-ask-send')
-  await composer.locator('.record-composer-actions .btn.primary').click()
+  await composer.locator('.record-composer-actions .ac-send').click()
   // 에이전트가 받았다 → 답 (예제 에이전트는 몇 초 안에 답한다. 받은 카드가 너무 빨리 지나가면 건너뛴다)
   await page.locator('[data-ui="안내 카드"]', { hasText: /에이전트가 받았습니다|답이 왔습니다/ }).waitFor()
   if (await page.locator('[data-ui="안내 카드"]', { hasText: '에이전트가 받았습니다' }).count()) await shot(page, '6-ask-wait')
   const finish = page.locator('[data-ui="시작하기 마치기"]')
   await finish.waitFor({ timeout: 60000 })
-  await page.locator('[data-ui="기록 줄"] [data-ui="에이전트 글"]').filter({ visible: true }).first().waitFor()
+  await page.locator('.record-unit [data-ui="에이전트 글"]').filter({ visible: true }).first().waitFor()
   await shot(page, '7-ask-answer')
   await finish.click()
 

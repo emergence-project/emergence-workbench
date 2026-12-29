@@ -9,7 +9,7 @@ import type { Task, TaskMarks } from '@rw/core/contract/tasks'
 import { t as tl } from './i18n.js'
 import { readSections, scanSections, writesFormat2 } from './taskFormat2.js'
 import { compareMark, filePaths, markOf, planClaims, takePrints, trackedPaths, unmoved, type Prints } from './taskMarks.js'
-import { lowerVerdict, readFormat2 } from './taskReport2.js'
+import { cleanTitle, lowerVerdict, readFormat2 } from './taskReport2.js'
 import { readTask, saveTask, stamp } from './tasks.js'
 import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 
@@ -29,7 +29,7 @@ function mine(wb: Workbench, id: string): Task2 {
 /** 머리말을 고치고, text가 있으면 그 절의 글을 바꾼다. 다른 절의 바이트는 그대로다 */
 const edit = (wb: Workbench, t: Task2, change: (doc: YAML.Document) => void, section?: { n: 1 | 5; text: string }): Task => saveTask(wb, t, (content) => editedText(content, change, section))
 
-/** edit가 쓸 글. 「새 대화에 맡기기」는 대화를 열기 전에 이것으로 먼저 검사한다 (taskStart.ts) */
+/** edit가 쓸 글. 하위 대화에 넘기기는 대화를 열기 전에 이것으로 먼저 검사한다 (taskStart.ts) */
 export function editedText(content: string, change: (doc: YAML.Document) => void, section?: { n: 1 | 5; text: string }): string {
   const m = frontMatter(content)
   if (!m) throw new WorkbenchError(409, tl('머리말이 없는 파일입니다.', 'The file has no front matter.'))
@@ -63,7 +63,7 @@ export function sameZones(t: Task2, baseHash: string, zones: readonly number[]):
 export function savePlan(wb: Workbench, id: string, body: z.output<typeof C.PlanBody>, now = new Date()): Task {
   const t = mine(wb, id)
   sameZones(t, body.baseHash, [1])
-  return edit(wb, t, (doc) => { doc.set('plan-by', 'user'); doc.set('plan-confirmed-at', stamp(now)) }, body.text === undefined ? undefined : { n: 1, text: body.text })
+  return edit(wb, t, (doc) => { doc.set('plan-by', 'user'); doc.set('plan-confirmed-at', stamp(now)); doc.delete('plan-from') }, body.text === undefined ? undefined : { n: 1, text: body.text })
 }
 
 /** 5절 저장 */
@@ -83,12 +83,28 @@ export function confirmEnd(wb: Workbench, id: string, body: z.output<typeof C.En
   return edit(wb, t, (doc) => doc.set('end-confirmed-at', stamp(now)))
 }
 
+/** 완료 조건 확인을 취소한다 (12/28): 확인한 때만 지운다. 보고와 1절은 그대로고, 상태는 다시 계산한다 */
+export function cancelEnd(wb: Workbench, id: string): Task {
+  const t = mine(wb, id)
+  if (t.v2.closed) throw closed()
+  if (!t.v2.endConfirmedAt) throw new WorkbenchError(409, tl('완료 조건을 확인하지 않은 작업입니다.', 'The done condition of this task is not confirmed.'))
+  return edit(wb, t, (doc) => { doc.delete('end-confirmed-at') })
+}
+
+/** 제목 고치기 (12/28): 머리말의 title만 바꾼다. 파일 이름 · id · 주소는 그대로다 */
+export function saveTitle(wb: Workbench, id: string, body: z.output<typeof C.TitleBody>): Task {
+  const t = mine(wb, id)
+  const title = cleanTitle(body.title, tl('제목을 적어 주세요.', 'Write a title.'))
+  if (t.title !== body.was) throw new ConflictError(tl('적는 사이 제목이 바뀌어 저장하지 않았습니다.', 'The title changed while you were writing, so it was not saved.'), t.hash)
+  return edit(wb, t, (doc) => doc.set('title', title))
+}
+
 const closed = () => new WorkbenchError(409, tl('닫은 작업입니다. 먼저 다시 열어 주세요.', 'This task is closed. Reopen it first.'))
 
-/** 작업 멈추기 · 버리기 · 이대로 끝냄. 주장의 판정과 전달 못 한 의견은 건드리지 않는다 */
+/** 작업 멈추기 · 폐기 · 이대로 끝냄. 닫은 작업도 다른 상태로 바꿀 수 있다 (12/28 상태 메뉴). 주장의 판정과 전달 못 한 의견은 건드리지 않는다 */
 export function closeTask(wb: Workbench, id: string, body: z.output<typeof C.CloseBody>, now = new Date()): Task {
   const t = mine(wb, id)
-  if (t.v2.closed) throw new WorkbenchError(409, tl('이미 닫은 작업입니다.', 'This task is already closed.'))
+  if (t.v2.closed?.kind === body.kind) throw new WorkbenchError(409, tl('이미 닫은 작업입니다.', 'This task is already closed.'))
   const note = body.note?.trim()
   return edit(wb, t, (doc) => doc.set('closed', doc.createNode({ kind: body.kind, at: stamp(now), ...(note ? { note } : {}) }, { flow: true })))
 }

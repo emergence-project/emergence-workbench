@@ -14,6 +14,7 @@ import { listNotes } from './noteList.js'
 import { scanConceptFiles } from './conceptFiles.js'
 import type { Registry } from './registry.js'
 import { hashOf, writeAtomic, isInside } from './fsutil.js'
+import { holdWhile } from './inUse.js'
 import { ConflictError, WorkbenchError, assertRealInside } from './workbench.js'
 import { t as tl } from './i18n.js'
 import { listLibraryPreambles } from './library.js'
@@ -308,7 +309,7 @@ export function readFigureSource(registry: Registry, id: unknown): { text: strin
  * 판 기록은 두지 않는다(공용은 라이브러리 git, 프로젝트는 저장소 git). tikz의 SVG 캐시는 내용 해시라 저절로 새로 그린다
  */
 export function editFigureSource(registry: Registry, id: unknown, baseHash: string, text: string, byUser: boolean): { text: string; hash: string } {
-  if (!byUser) throw new WorkbenchError(403, tl('그림 원본은 사용자가 화면에서 고칩니다. 에이전트는 add_output으로 다음 판을 건넵니다', 'The user edits figure sources on the screen. An agent hands over the next version with add_output'))
+  if (!byUser) throw new WorkbenchError(403, tl('그림 원본은 사용자가 화면에서 고칩니다. 에이전트는 output_add로 다음 판을 건넵니다', 'The user edits figure sources on the screen. An agent hands over the next version with output_add'))
   const { abs } = sourceFile(registry, id)
   if (Buffer.byteLength(text) > SOURCE_MAX) throw new WorkbenchError(400, tl('10MB가 넘는 그림은 앱에서 고치지 않습니다', 'Figures over 10MB are not edited in the app'))
   const now = hashOf(fs.readFileSync(abs, 'utf8'))
@@ -514,7 +515,7 @@ export function tikzSvg(configDir: string, abs: string, setup: TikzSetup): Promi
     }
   })()
   making.set(hash, p)
-  return p
+  return holdWhile(cache, p)
 }
 
 // ---------- 그림 첫 화면 (라이브러리 L2, requirements §8.1 "라이브러리 첫 화면") ----------

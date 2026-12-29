@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, request } from 'playwright-core'
+import { caseBrowser } from './boxed.mjs'
 
 // Leaving a screen with text that could not be saved (12/22): the app asks first, keeps the text as a draft in the browser,
 // and offers it again when the document opens. The same cases run on every kind of editor that uses autosave.ts.
@@ -51,7 +52,7 @@ const write = async (T, text) => {
   assert(res.ok(), `Sandbox write returned ${res.status()}: ${await res.text()}`)
 }
 
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await caseBrowser(chromium)
 const failed = []
 let ran = 0
 

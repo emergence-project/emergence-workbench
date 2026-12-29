@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { git, gitBuffer, GIT_TIMEOUT } from './git.js'
 import { BLOCK_KINDS, blockHead, blockKindName, matchBlock, parseNoteBlocks, type BlockMark } from '@rw/core'
+import { fixUndone } from './agentEditsDiff.js'
 import { locate } from './pathsync.js'
 import type { FileChange, FileChangePlace, FileCommit, FileHistory, FileLastChange, FileVersions } from '@rw/core/contract/history'
 
@@ -42,6 +43,19 @@ export async function lastChange(root: string, rel: string, block?: EntryLines):
     git(root, ['status', '--porcelain', '--untracked-files=all', '--', rel], { timeout: GIT_TIMEOUT.read }).catch(() => ''),
   ])
   return { commit: lastCommitIn(log), uncommitted: status.trim().length > 0 }
+}
+
+/** 노트 정보 칸의 「고친 때」와 「쓴 이」 (명세 156): 마지막 커밋에 더해 이 파일을 고친 모두를, 먼저 쓴 이부터. 이름을 바꾸거나 옮긴 이력도 따라간다 */
+export async function noteLastChange(root: string, rel: string): Promise<FileLastChange> {
+  const [last, log] = await Promise.all([
+    lastChange(root, rel),
+    git(root, ['log', '--follow', `--format=%an%x09%ae%x09%b${SEP}`, '--', rel], { timeout: GIT_TIMEOUT.remote }).catch(() => ''),
+  ])
+  const writers = authorsOf(log.split(SEP).filter((x) => x.trim()).reverse().flatMap((c) => {
+    const [name = '', email = '', ...body] = c.trim().split('\t')
+    return [{ name, email }, ...coAuthors(body.join('\t'))]
+  }))
+  return { ...last, ...(writers.length && { writers }) }
 }
 
 const LAST_FORMAT = '--format=%aI%x09%an%x09%ae%x09%b'
@@ -170,6 +184,29 @@ export async function fileHistory(root: string, rel: string, block?: BlockMark):
     commits.push({ hash, short: short ?? hash.slice(0, 7), at, subject: subject ?? '', authors, path: path || rel, ...(reasons.length && { fix: { reasons: reasons.filter(Boolean), ...(undone.has(hash) && { reverted: true }) } }) })
   }
   return { commits }
+}
+
+/** 한 번에 견주는 작은 고침 수 (하나에 git show 둘) */
+const FIXES_AT_ONCE = 8
+
+/**
+ * 버전 기록 화면과 되돌리기가 보는 이력: 되돌린 커밋이 없어도 지금 글에서 이미 되돌아간 작은 고침이면 reverted.
+ * 올리지 않은 고침이 섞인 노트의 되돌리기는 커밋하지 않으므로 커밋 글로는 알 수 없다. 이력 파일을 따로 두지 않고 지금 글과 견준다
+ */
+export async function noteHistory(root: string, rel: string, block?: BlockMark): Promise<FileHistory> {
+  const { commits } = await fileHistory(root, rel, block)
+  const open = commits.filter((c) => c.fix && !c.fix.reverted)
+  if (!open.length) return { commits }
+  const now = await fs.promises.readFile(path.join(root, rel), 'utf8').catch(() => null)
+  if (now === null) return { commits }
+  const undone = new Set<string>()
+  for (let i = 0; i < open.length; i += FIXES_AT_ONCE) {
+    await Promise.all(open.slice(i, i + FIXES_AT_ONCE).map(async (c) => {
+      const [before, after] = await Promise.all([textAt(root, `${c.hash}^`, c.path), textAt(root, c.hash, c.path)])
+      if (fixUndone(before, after, now)) undone.add(c.hash)
+    }))
+  }
+  return { commits: commits.map((c) => (c.fix && undone.has(c.hash) ? { ...c, fix: { ...c.fix, reverted: true } } : c)) }
 }
 
 /** 그 커밋 때의 파일 글. 없던 파일이면 '' */

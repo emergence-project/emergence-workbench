@@ -18,8 +18,10 @@ import { plural, t } from './i18n'
 import { NoLibraryActions } from './LibraryLink'
 import { Empty } from './parts/Empty'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { PickChip } from './parts/PickChip'
 import { Icon } from './icons'
 import { WidgetGrid } from './parts/WidgetGrid'
+import { WidgetBox } from './parts/WidgetBox'
 import { usePapers } from './projectQueries'
 import { libraryDefs } from './libraryLayouts'
 import { inPeriod, ListWidget, periodNote, StatWidget, useFit, type StatRow } from './LibraryWidgets'
@@ -128,11 +130,9 @@ function OpenedPapers({ b, error, period, amount, view }: { b: PaperBrief | null
   const all = b?.opened.slice(0, amount === 'fit' ? SHOW : amount) ?? []
   // 답이 온 질문이 있는 논문은 기간과 상관없이 (사용자 차례)
   const opened = all.filter((p) => p.answered > 0 || inPeriod(p.opened, period))
-  const answered = opened.some((p) => p.answered > 0)
   const fit = useFit(opened.length, `${view}|${opened.map((p) => p.key).join(' ')}`)
   return (
-    <section className="kh-sec" data-ui="최근 확인한 논문">
-      <h2 className="kh-h">{answered && <span className="turn-dot kh-dot" aria-hidden />}<TextButton inherit className="lh-h-link" title={t('목록에서 모두 보기', 'See all in the list')} onClick={() => go({ page: 'shelf', list: true })}>{t('최근 확인한 논문', 'Recently checked papers')}</TextButton>{periodNote(period) && <span className="kh-h-n">{periodNote(period)}</span>}<span className="sp" />{fit.toggle}</h2>
+    <WidgetBox ui="최근 확인한 논문" title={t('최근 확인한 논문', 'Recently checked papers')} note={periodNote(period)} onOpen={() => go({ page: 'shelf', list: true })} openTip={t('목록에서 모두 보기', 'See all in the list')} more={fit.toggle}>
       {!b && !error && <Empty className="kh-empty">{t('불러오는 중…', 'Loading…')}</Empty>}
       {b && opened.length === 0 && <Empty className="kh-empty">{all.length ? t('이 기간에 연 논문이 없습니다.', 'No papers opened in this period.') : t('아직 연 논문이 없습니다. 논문을 열면 여기에 열어 본 순서로 보입니다.', 'No papers opened yet. Papers you open show here, latest first.')}</Empty>}
       {/* 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 PDF 첫 쪽(이 컴퓨터에 있을 때), 아래 제목 · 첫 저자 · 연도 (연 때는 가리키면) */}
@@ -155,7 +155,7 @@ function OpenedPapers({ b, error, period, amount, view }: { b: PaperBrief | null
           </button>
         ))}
       </div>}
-    </section>
+    </WidgetBox>
   )
 }
 
@@ -197,16 +197,19 @@ export function RecommendPapers({ info, onSaved, home }: { info: LibraryInfo | n
   }
   const picks = rec?.picks ?? []
   const fit = useFit(picks.length, picks.map((p) => p.id).join(' '))
+  const title = t('추천 논문', 'Recommended papers')
+  const note = rec && rec.seeds > 0 ? [chosen.length > 0 && t(`관심 분야 ${chosen.length}개`, plural(chosen.length, 'interest')), t(`내 논문 ${rec.seeds}편과 가까운 새 논문`, `New papers close to ${rec.seeds} of your papers`)].filter(Boolean).join(' · ') : undefined
+  // 홈에서는 제목이 논문 첫 화면을 연다 (12/28)
   return (
-    <section className="kh-sec" data-ui="추천 논문">
-      <h2 className="kh-h">{t('추천 논문', 'Recommended papers')}{rec && rec.seeds > 0 && <span className="kh-h-n">{[chosen.length > 0 && t(`관심 분야 ${chosen.length}개`, plural(chosen.length, 'interest')), t(`내 논문 ${rec.seeds}편과 가까운 새 논문`, `New papers close to ${rec.seeds} of your papers`)].filter(Boolean).join(' · ')}</span>}<span className="sp" />{fit.toggle}</h2>
+    <WidgetBox ui="추천 논문" title={title} note={note} onOpen={home ? () => go({ page: 'shelf' }) : undefined} openTip={t('논문 라이브러리 열기', 'Open the paper library')} more={fit.toggle}
+      foot={picks.length > 0 && t('Semantic Scholar 추천', 'From Semantic Scholar')}>
       {/* 관심 분야: 라이브러리 분류(맨 위 분류)를 켜고 끈다. 아무것도 켜지 않으면 최근 연 · 더한 논문이 기준 */}
       {rec?.interests && rec.interests.choices.length > 0 && (
         <div className="lh-interests" data-ui="관심 분야" role="group" aria-label={t('관심 분야', 'Interests')}>
           {shownChoices.map((c) => (
-            <button key={c.id} className={`memo-chip${chosen.includes(c.id) ? ' on' : ''}`} aria-pressed={chosen.includes(c.id)} title={isProject(c.id)
+            <PickChip key={c.id} on={chosen.includes(c.id)} title={isProject(c.id)
               ? chosen.includes(c.id) ? t('이 프로젝트를 추천 기준에서 제거', 'Stop basing recommendations on this project') : t('이 프로젝트에 묶인 내 논문을 추천 기준으로', 'Base recommendations on your papers linked to this project')
-              : chosen.includes(c.id) ? t('이 분야를 추천 기준에서 제거', 'Stop basing recommendations on this subject') : t('이 분야의 내 논문을 추천 기준으로', 'Base recommendations on your papers in this subject')} onClick={() => void toggleInterest(c.id)}>{c.name}</button>
+              : chosen.includes(c.id) ? t('이 분야를 추천 기준에서 제거', 'Stop basing recommendations on this subject') : t('이 분야의 내 논문을 추천 기준으로', 'Base recommendations on your papers in this subject')} onClick={() => void toggleInterest(c.id)}>{c.name}</PickChip>
           ))}
           {hiddenChips > 0 && <TextButton sm muted data-ui="관심 분야 더 보기" onClick={() => setAllChips(true)}>{t(`${hiddenChips}개 더`, `${hiddenChips} more`)}</TextButton>}
           {allChips && choices.length > CHIPS && <TextButton sm muted data-ui="관심 분야 접기" onClick={() => setAllChips(false)}>{t('접기', 'Collapse')}</TextButton>}
@@ -232,8 +235,7 @@ export function RecommendPapers({ info, onSaved, home }: { info: LibraryInfo | n
           </div>
         ))}
       </div>
-      {picks.length > 0 && <p className="kh-hint lh-source">{t('Semantic Scholar 추천', 'From Semantic Scholar')}</p>}
-    </section>
+    </WidgetBox>
   )
 }
 
@@ -241,7 +243,7 @@ export function RecommendPapers({ info, onSaved, home }: { info: LibraryInfo | n
 function PaperProjectsWidget({ projects }: { projects: PaperBrief['projects'] | null }) {
   const papers = usePapers().data?.papers
   const rows = projects && papers ? projects.map((p) => ({ ...p, n: papers.filter((x) => x.projects.includes(p.id)).length })).sort((a, b) => b.n - a.n) : null
-  return <ListWidget ui="프로젝트별 논문" rowUi="프로젝트별 논문 줄" allUi="논문 모두 보기" title={t('프로젝트별 논문', 'Papers by project')} note={rows ? String(rows.length) : undefined}
+  return <ListWidget ui="프로젝트별 논문" rowUi="프로젝트별 논문 줄" title={t('프로젝트별 논문', 'Papers by project')} note={rows ? String(rows.length) : undefined}
     onAll={() => go({ page: 'shelf', list: true })} empty={t('프로젝트가 없습니다.', 'No projects yet.')}
     rows={rows && rows.map((p) => ({ key: p.id, title: p.title, item: p.title, end: p.n, go: () => go({ page: 'shelf', filter: `project:${p.id}` }) }))} />
 }
@@ -288,8 +290,7 @@ function RecentFigures({ b, period, amount, view, onSaved }: { b: FigureBrief | 
   const fit = useFit(recent.length, `${view}|${recent.map((f) => f.id).join(' ')}`, 1)
   const add = <AddFigure look={view === 'cards' ? 'card' : 'row'} compact scope={LIBRARY_SCOPE} scopeLabel={t('공용', 'Shared')} onSaved={onSaved} onAdded={() => undefined} />
   return (
-    <section className="kh-sec lh-wide" data-ui="최근 더한 그림">
-      <h2 className="kh-h"><TextButton inherit className="lh-h-link" title={t('목록에서 최근 더한 순으로 보기', 'View the list newest first')} onClick={showRecentFigures}>{t('최근 더한 그림', 'Recently added figures')}</TextButton>{periodNote(period) && <span className="kh-h-n">{periodNote(period)}</span>}<span className="sp" />{fit.toggle}</h2>
+    <WidgetBox ui="최근 더한 그림" title={t('최근 더한 그림', 'Recently added figures')} note={periodNote(period)} onOpen={showRecentFigures} openTip={t('목록에서 최근 더한 순으로 보기', 'View the list newest first')} more={fit.toggle}>
       {view === 'cards'
         ? <div ref={fit.ref} className={`lh-cards fg ${fit.cls}`}>{add}{b && recent.slice(0, fit.n).map((f) => <FigureCard key={f.id} compact fig={f} scope={scopeTitle(b, f.scope)} onClick={() => showFigure(f.id)} />)}</div>
         : <div ref={fit.ref} className={`kh-rows ${fit.cls}`}>{add}{b && recent.slice(0, fit.n).map((f) => (
@@ -298,7 +299,7 @@ function RecentFigures({ b, period, amount, view, onSaved }: { b: FigureBrief | 
           </button>
         ))}</div>}
       {b && recent.length === 0 && period !== 'all' && <Empty className="kh-empty">{t('이 기간에 더한 그림이 없습니다.', 'No figures added in this period.')}</Empty>}
-    </section>
+    </WidgetBox>
   )
 }
 
@@ -306,7 +307,7 @@ function RecentFigures({ b, period, amount, view, onSaved }: { b: FigureBrief | 
 function UnusedFigures({ b }: { b: FigureBrief | null }) {
   const data = useFigureList()
   const rows = data ? data.figures.filter((f) => f.uses.length === 0).sort((x, y) => y.mtime - x.mtime) : null
-  return <ListWidget ui="쓰는 노트 없는 그림" rowUi="쓰는 노트 없는 그림 줄" allUi="쓰는 노트 없는 그림 모두 보기" title={t('쓰는 노트 없는 그림', 'Figures no note uses')}
+  return <ListWidget ui="쓰는 노트 없는 그림" rowUi="쓰는 노트 없는 그림 줄" title={t('쓰는 노트 없는 그림', 'Figures no note uses')}
     note={b ? String(b.stats.unused) : undefined} onAll={() => go({ page: 'figures', filter: 'unused' })} empty={t('모든 그림을 노트가 씁니다.', 'Every figure is used in a note.')}
     rows={rows && rows.map((f) => ({ key: f.id, title: f.name, item: f.name, sub: b ? scopeTitle(b, f.scope) : undefined, go: () => showFigure(f.id) }))} />
 }

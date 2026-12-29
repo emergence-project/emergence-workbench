@@ -3,8 +3,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { agentEditsApi, type EditAction, type EditHunk, type EditReview, type EditReviewRow, type EditTarget } from './api'
 import { BundleHead, keptLine, useBundles } from './EditBundles'
 import { hunkKeys, useHunkDraft, useSettledDrafts } from './hunkEdit'
+import { openKeys } from './reviewItems'
 import { LeftDrafts } from './LeftDrafts'
 import { useConceptRender } from './conceptRender'
+import { useEditRender } from './editRender'
 import { onlySpacing, paintDiff } from './diffPaint'
 import { LIBRARY_SCOPE, SuggestionCard } from './SuggestionReview'
 import { claimLinks, LIBRARY_RID } from '@rw/core'
@@ -22,7 +24,7 @@ import { Button, IconButton, TextButton } from './parts/Button'
 
 /**
  * 기록 안의 수정 검토 (10/28 사용자 정정 "이동하지 않고 사이드바에서"): 기록의 대화가 고친 노트의 바뀐 곳을 기록 아래에 펼친다.
- * 좁은 칸이라 전 · 후를 위아래로 두고, 승인 · 되돌리기 · 고치기는 수정 검토 화면과 같은 일을 한다(같은 API).
+ * 좁은 칸이라 전 · 후를 위아래로 두고, 승인 · 거절 · 수정은 수정 검토 화면과 같은 일을 한다(같은 API).
  * 내가 쓴 문단을 고친 것은 파일에 쓰이지 않고 제안으로 남는다(agentSuggest). 에이전트 대화에서는 그 제안 카드도 여기에 보이고 (11/23: 펼치면 비어 보였다),
  * 기록 칸에서는(cards = false, 12/1 사용자 결정 「기록 = 대화, 정할 고침은 수정 검토」) 카드 대신 몇 개가 어디서 기다리는지 한 줄로 알린다.
  * 에이전트 대화에서도 카드는 그 대화가 진행 중일 때만 둔다 (12/8 사용자 결정 #925, 12/9 「진행 중 = 보관하지 않은 대화」): 진행 중이면 대화에서 바로 답하고,
@@ -42,7 +44,7 @@ export function InlineEdits({ rid, files, cards = true, archived = false }: { ri
   const rows = reviews?.filter((r) => mine(targetFile(r.target))) ?? []
   const held = edits?.suggestions.filter((s) => mine(targetFile(s.target))) ?? []
   if (!reviews) return <p className="muted ie-empty">…</p>
-  const left = <LeftDrafts match={(tg) => (tg.kind === 'concept' ? rid === LIBRARY_RID : tg.rid === rid) && mine(targetFile(tg))} open={reviews.map((r) => r.key)} />
+  const left = <LeftDrafts match={(tg) => (tg.kind === 'concept' ? rid === LIBRARY_RID : tg.rid === rid) && mine(targetFile(tg))} open={openKeys(reviews, edits.suggestions)} />
   const first = held[0]
   const openHeld = () => {
     if (!first) return
@@ -54,18 +56,18 @@ export function InlineEdits({ rid, files, cards = true, archived = false }: { ri
     : cards
       ? <p className="muted ie-held" data-ui="대화 안 제안 안내">{t(`제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')}.`)} <TextButton type="button" data-ui="대화 안 제안 열기" onClick={openHeld}>{t('수정 검토에서 보기', 'Open in edit review')} ›</TextButton></p>
       : <p className="muted ie-held" data-ui="기록 안 제안 안내">{t(`제안 ${held.length}개가 기다립니다.`, `Waiting: ${plural(held.length, 'suggestion')}.`)} <TextButton type="button" onClick={() => go({ page: 'edits', rid })}>{t('수정 검토에서 보기', 'Open in edit review')} ›</TextButton></p>}</div>
-  if (!rows.length) return <>{left}<p className="muted ie-empty">{t('검토할 고친 곳이 없습니다 (모두 승인했거나 되돌림).', 'No changes left to review (all approved or reverted).')}</p></>
+  if (!rows.length) return <>{left}<p className="muted ie-empty">{t('정할 제안이 없습니다 (모두 승인했거나 거절함).', 'No suggestions left to decide (all approved or rejected).')}</p></>
   return <div className="ie" data-ui="기록 안 수정 검토">{left}{rows.map((r) => <InlineReview key={r.key} row={r} rid={rid} />)}</div>
 }
 
 /** 노트 하나의 작은 검토. 목록의 줄(row)이 바뀌면(다른 자리에서 승인 · 새 고침) 다시 읽는다 */
-export function InlineReview({ row, rid }: { row: EditReviewRow; rid: string }) {
+function InlineReview({ row, rid }: { row: EditReviewRow; rid: string }) {
   const { key: k, title } = row
   const client = useQueryClient()
   const [rv, setRv] = useState<EditReview | null | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState<string | null>(null)
-  const render = useConceptRender(rid)
+  const render = useEditRender(row.target, useConceptRender(rid))
   const load = () => { agentEditsApi.review(k).then((r) => setRv(r.review)).catch((e: Error) => setFail(e.message)) }
   useEffect(load, [k, row.updated, row.changes])
   const bundles = useBundles(rv)
@@ -91,17 +93,17 @@ export function InlineReview({ row, rid }: { row: EditReviewRow; rid: string }) 
   if (rv === null) return <p className="muted ie-empty">{t('이 노트의 고침은 모두 검토했습니다.', 'All edits to this note are reviewed.')}</p>
   return (
     <div className="ie-note">
-      {/* 머리: 노트 이름 · 묶음 수, 오른쪽 넓게 보기 (자세히 볼 때만 수정 검토 화면으로, 10/28 사용자 답) */}
+      {/* 머리: 노트 이름 · 제안 수, 오른쪽 넓게 보기 (자세히 볼 때만 수정 검토 화면으로, 10/28 사용자 답) */}
       <div className="ie-title">
         <span className="ie-name" title={title}>{title}</span>
-        <span className="muted ie-count">{t(`묶음 ${bundles.length}`, plural(bundles.length, 'group'))}</span>
+        <span className="muted ie-count">{t(`제안 ${rv.hunks.length}`, plural(rv.hunks.length, 'suggestion'))}</span>
         <span className="sp" />
         <IconButton sm data-ui="넓게 보기" data-tip={t('수정 검토에서 넓게 보기', 'Open wide in edit review')} aria-label={t('넓게 보기', 'Open wide')} onClick={() => go({ page: 'edits', rid, key: k })}>{Icon.widen}</IconButton>
       </div>
       {fail && <p className="error ie-fail">{fail}</p>}
       {bundles.map((x) => (
         <section key={x.b.id} className="ie-bundle">
-          <BundleHead x={x} small busy={busy} onAct={(b, action) => void run((v) => agentEditsApi.decideBundle(k, v.hash, b.id, action))} />
+          <BundleHead x={x} busy={busy} onAct={(b, action) => void run((v) => agentEditsApi.decideBundle(k, v.hash, b.id, action))} />
           {x.open && x.hunks.map((h) => <InlineHunk key={scopeOf(h)} rv={rv} rid={rid} h={h} busy={busy} render={rv.target.kind === 'concept' || (rv.target.kind === 'note' && rv.target.file.endsWith('.md')) ? render : undefined} onAct={act} />)}
         </section>
       ))}
@@ -113,7 +115,7 @@ function Text({ text, render }: { text: string; render?: RenderOptions }) {
   return render ? <div className="ae-text ae-md"><ObsidianMarkdown text={text.replace(/\s*\\label\{[^}]*\}/g, '')} options={render} /></div> : <pre className="ae-text">{text}</pre>
 }
 
-/** 바뀐 곳 하나: 든 절 · 전(옅게) · 후, 오른쪽 위 아이콘 고치기 · 되돌리기 · 승인 */
+/** 제안 하나: 든 절 · 전(옅게) · 후, 오른쪽 위 아이콘 수정 · 거절 · 승인 (차례와 이름은 문서 옆 「수정 검토」 칸과 같다, 12/27) */
 function InlineHunk({ rv, rid, h, busy, render, onAct }: { rv: EditReview; rid: string; h: EditHunk; busy: boolean; render?: RenderOptions; onAct(h: EditHunk, a: EditAction, text?: string): Promise<boolean> }) {
   const edit = useHunkDraft(rv, h, 'edit'), editing = edit.text
   const [epoch, setEpoch] = useState(0)
@@ -133,7 +135,7 @@ function InlineHunk({ rv, rid, h, busy, render, onAct }: { rv: EditReview; rid: 
         <span className="sp" />
         {editing === null && <>
           <IconButton sm disabled={busy} data-ui="고치기 버튼" data-tip={t('수정', 'Edit')} aria-label={t('수정', 'Edit')} onClick={() => edit.write(h.current)}>{Icon.pencil}</IconButton>
-          <IconButton sm disabled={busy} data-ui="되돌리기 버튼" data-tip={t('되돌리기', 'Revert')} aria-label={t('되돌리기: 이 부분만 수정 전 글로', 'Revert: put back the text from before the edit, for this part only')} onClick={() => void onAct(h, 'revert')}>{Icon.revert}</IconButton>
+          <IconButton sm disabled={busy} data-ui="되돌리기 버튼" data-tip={t('거절', 'Reject')} aria-label={t('거절: 이 부분만 수정 전 글로 되돌립니다', 'Reject: put back the text from before the edit, for this part only')} onClick={() => void onAct(h, 'revert')}>{Icon.x}</IconButton>
           <IconButton sm disabled={busy} data-ui="승인 버튼" data-tip={t('승인', 'Approve')} aria-label={t('승인: 이 고침을 받아들입니다 (파일은 그대로)', 'Approve: accept this edit (the file stays as it is)')} onClick={() => void onAct(h, 'accept')}>{Icon.approve}</IconButton>
         </>}
       </div>

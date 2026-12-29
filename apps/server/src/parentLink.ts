@@ -17,3 +17,13 @@ export function exitWithParent(stdin: NodeJS.ReadableStream, stop: () => void): 
   stdin.on('data', () => undefined)
   stdin.resume()
 }
+
+/** Calls stop once on the first SIGTERM or SIGINT. Later signals are ignored: pnpm and tsx pass the same signal on again, and stop has its own time limit */
+export function exitOnSignal(from: NodeJS.EventEmitter, stop: () => void): void {
+  let done = false
+  for (const name of ['SIGTERM', 'SIGINT']) from.on(name, () => {
+    if (done) return
+    done = true
+    stop()
+  })
+}

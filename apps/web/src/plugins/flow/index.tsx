@@ -11,6 +11,7 @@ import { Icon } from '../../icons'
 import { t } from '../../i18n'
 import { go } from '../../router'
 import { NowPanel, NowRow, type NowGroupSpec } from '../../OverviewWidgets'
+import { SideRow } from '../../parts/SideRow'
 
 /** 프로젝트 첫 화면의 흐름 위젯 (1 × 2, 12/5 격자 위젯): 열린 물음 */
 function FlowsWidget({ rid }: { rid: string }) {
@@ -25,7 +26,7 @@ function FlowsWidget({ rid }: { rid: string }) {
         sub={p.next ? t(`다음: ${p.next.label}`, `Next: ${p.next.label}`) : undefined} />
     )),
   }
-  return <NowPanel title={t('흐름', 'Flows')} ui="흐름 패널" allUi="흐름 모두 보기" groups={[group]} fitKey={`flows${live.length}`} onAll={() => open()} filters={false} count={live.length} />
+  return <NowPanel title={t('흐름', 'Flows')} tip={t('흐름 화면에서 모두 보기', 'See all in Flows')} ui="흐름 패널" groups={[group]} fitKey={`flows${live.length}`} onAll={() => open()} filters={false} count={live.length} />
 }
 
 export const flowWeb: WebPlugin = {
@@ -40,7 +41,6 @@ export const flowWeb: WebPlugin = {
   },
   homeWidget: { id: 'flows', title: () => t('흐름', 'Flows'), desc: () => t('열린 물음과 주장', 'Open questions and claims'), size: { w: 1, h: 2 }, min: { w: 1, h: 2 }, render: (rid) => <FlowsWidget rid={rid} /> },
   SidebarRow: ({ rid, route, kind }) => (
-    <button className={`nav side-row${route.page === 'problems' ? ' on' : ''}`} aria-current={route.page === 'problems' ? 'page' : undefined} data-ui="흐름 블록" title={`${flowName(kind)}: ${t('메시지를 쓰고 시작한 질문과 그 아래에서 해 본 방법들', 'questions you started with a message, and the methods tried under them')}`} onClick={() => go({ page: 'problems', rid })}>
-      <span className="q-ico" aria-hidden>{Icon.branch}</span><span className="label">{t('흐름', 'Flow')}</span></button>
+    <SideRow on={route.page === 'problems'} icon={Icon.branch} label={t('흐름', 'Flow')} data-ui="흐름 블록" title={`${flowName(kind)}: ${t('메시지를 쓰고 시작한 질문과 그 아래에서 해 본 방법들', 'questions you started with a message, and the methods tried under them')}`} onClick={() => go({ page: 'problems', rid })} />
   ),
 }

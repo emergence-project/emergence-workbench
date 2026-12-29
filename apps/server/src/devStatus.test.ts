@@ -181,7 +181,8 @@ describe('개발 현황', () => {
     const c = new Client({ name: 'test', version: '0' })
     await c.connect(b)
     expect((await c.callTool({ name: 'dev_status', arguments: { section: '정할 것' } })).content).toEqual([{ type: 'text', text: '글 그대로' }])
-    expect(asked).toEqual([`http://127.0.0.1:9/api/app-docs/status?name=${encodeURIComponent('정할 것')}`])
+    await c.callTool({ name: 'dev_status', arguments: { files: ['a b.ts', 'lib/'] } })
+    expect(asked).toEqual([`http://127.0.0.1:9/api/app-docs/status?name=${encodeURIComponent('정할 것')}`, 'http://127.0.0.1:9/api/app-docs/works?files=a%20b.ts%0Alib%2F&chat=c-1'])
   })
 })
 

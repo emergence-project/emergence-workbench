@@ -78,6 +78,18 @@ describe('처리 기록의 명세 칸', () => {
     expect(st.scope).toEqual(SPEC.scope)
   })
 
+  it('새 판은 통과 표시가 떨어진 수를 알리고, 「내가 확인」 표시는 잇는다 (12/28)', () => {
+    const dir = folder('spec-dropped')
+    const done = [{ text: 'ㄱ', pr: true }, { text: 'ㄴ', pr: true }, { text: 'ㄷ', user: true }]
+    expect(writeFeedbackAnswer(dir, KEY, { state: '반영', note: '수정 완료 (#1)', commit: '#1', done_when: done }, 'claude', new Date(2026, 9, 4, 14, 0)).dropped).toBeUndefined()
+    // 완료 조건을 빼고 보냄: 두 줄의 표시가 떨어진다
+    expect(writeFeedbackAnswer(dir, KEY, { state: '반영', note: '수정 완료 (#2)', commit: '#2' }, 'claude', new Date(2026, 9, 4, 15, 0)).dropped).toBe(2)
+    expect(item(dir).status!.done_when).toEqual([{ text: 'ㄱ' }, { text: 'ㄴ' }, { text: 'ㄷ', user: true }])
+    // state 없이 표시를 다시 달고, 새 판에 표시째 보내면 떨어진 것이 없다
+    writeFeedbackAnswer(dir, KEY, { done_when: done }, 'claude', new Date(2026, 9, 4, 15, 10))
+    expect(writeFeedbackAnswer(dir, KEY, { state: '반영', note: '수정 완료 (#3)', commit: '#3', done_when: done }, 'claude', new Date(2026, 9, 4, 16, 0)).dropped).toBeUndefined()
+  })
+
   it('지난 처리가 있으면 새 처리는 언제나 새 판: 판 번호가 늘고, 이어받는 완료 조건은 표시를 뗀다 (rework는 다시 처리에만)', () => {
     const dir = folder('spec-always-new')
     writeFeedbackAnswer(dir, KEY, { state: '확인 필요', note: '확인 필요', ask: '어느 쪽?', ...SPEC }, 'claude', new Date(2026, 9, 4, 14, 0))

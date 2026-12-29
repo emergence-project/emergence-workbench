@@ -7,6 +7,7 @@ import { isDialogHostDisplayed } from './dialogVisibility'
 import { t } from './i18n'
 import { Tag } from './parts/Tag'
 import { Button, TextButton } from './parts/Button'
+import { SideLabel, SideRow } from './parts/SideRow'
 
 export const SUBJECTS_CHANGED = 'rw-subjects-changed'
 export const subjectsChanged = () => window.dispatchEvent(new Event(SUBJECTS_CHANGED))
@@ -72,7 +73,7 @@ export function SubjectPicker({ tree, value, onChange, disabled = false }: { tre
     : suggestions.map((s) => tree.items.find((x) => x.id === s.id)!).filter(Boolean)).filter((s) => !valid.includes(s.id))
   return <div className="subject-picker" data-ui="분류 고르기">
     <div className="subject-chips">
-      {valid.map((id, i) => <Tag className="subject-chip" key={id} title={id}>
+      {valid.map((id, i) => <Tag label className="subject-chip" key={id} title={id}>
         {i === 0 && <span className="subject-primary">{t('주 분류', 'Main subject')}</span>}<span className="subject-name">{tree.items.find((s) => s.id === id)?.name}</span>
         <button disabled={busy || disabled} data-tip={t('제거', 'Remove')} aria-label={t(`분류 제거 — ${tree.items.find((s) => s.id === id)?.name}`, `Remove subject: ${tree.items.find((s) => s.id === id)?.name}`)} onClick={() => void save(valid.filter((v) => v !== id))}>×</button>
       </Tag>)}
@@ -86,9 +87,8 @@ export function SubjectPicker({ tree, value, onChange, disabled = false }: { tre
       {/* 부품 예외: 고르기 상자와 같은 모양의 찾기 입력란 */}
       <input ref={search} className="rs-select" aria-label={t('분류 찾기', 'Search subjects')} placeholder={t('분류 찾기 — 이름·ID', 'Search subjects by name or ID')} value={query} onChange={(e) => { setQuery(e.target.value); setLimit(12) }} />
       {!words.length && <p className="kh-hint">{t('추천 분류 · 다른 분류는 이름으로 찾기', 'Suggested subjects · search by name for others')}</p>}
-      <div className="subject-options">{candidates.slice(0, limit).map((s) => <button key={s.id} className="nav" disabled={busy} title={s.id} onClick={() => void save([...valid, s.id])}>
-        <span className="label">{s.name}</span>{!words.length && suggestions.find((x) => x.id === s.id)?.reason && <span className="muted">{suggestions.find((x) => x.id === s.id)?.reason}</span>}
-      </button>)}</div>
+      <div className="subject-options">{candidates.slice(0, limit).map((s) => <SideRow key={s.id} label={s.name} disabled={busy} title={s.id} onClick={() => void save([...valid, s.id])}>
+        {!words.length && suggestions.find((x) => x.id === s.id)?.reason && <span className="muted">{suggestions.find((x) => x.id === s.id)?.reason}</span>}</SideRow>)}</div>
       {!candidates.length && <p className="kh-hint">{t('고를 분류가 없습니다. 다른 이름으로 찾아보세요.', 'No subjects to choose. Try another name.')}</p>}
       {candidates.length > limit && <TextButton onClick={() => setLimit((n) => n + 12)}>{t(`${candidates.length - limit}개 더 보기`, `Show ${candidates.length - limit} more`)}</TextButton>}
     </div>, document.body)}
@@ -100,7 +100,7 @@ export function SubjectNames({ tree, value }: { tree: SubjectTree; value: string
   const items = value.map((id) => tree.items.find((s) => s.id === id)).filter((s): s is SubjectTree['items'][number] => !!s)
   if (!items.length) return null
   return <span className="subject-chips">
-    {items.map((s, i) => <Tag className="subject-chip" key={s.id} title={s.id}>
+    {items.map((s, i) => <Tag label className="subject-chip" key={s.id} title={s.id}>
       {i === 0 && <span className="subject-primary">{t('주 분류', 'Main subject')}</span>}<span className="subject-name">{s.name}</span>
     </Tag>)}
   </span>
@@ -114,16 +114,18 @@ export function LibrarySubjectSide({ kind, filter }: { kind: 'figures' | 'papers
   const open = (id: string) => go({ page: kind === 'papers' ? 'shelf' : 'figures', filter: `subject:${id}` })
   const nodes = (parent: string | null) => tree.items.filter((s) => s.parent === parent)
   const branch = (parent: string | null) => <SubjectBranches parent={parent} tree={tree} kind={kind} filter={filter} onOpen={open} />
-  return <div data-ui="라이브러리 분류"><div className="side-label">{t('분류', 'Subjects')}</div>{nodes(null).length > 0 && branch(null)}
-    <button className={`nav${filter === 'unclassified' ? ' on' : ''}`} onClick={() => go({ page: kind === 'papers' ? 'shelf' : 'figures', filter: 'unclassified' })}><span className="label">{t('분류 없음', 'No subject')}</span><span className="meta">{tree.unclassified?.[kind] ?? 0}</span></button>
+  return <div className="side-tree" data-ui="라이브러리 분류"><SideLabel>{t('분류', 'Subjects')}</SideLabel>{nodes(null).length > 0 && branch(null)}
+    {/* 꺾쇠가 없는 줄도 이름의 왼쪽 끝을 분류와 맞춘다 */}
+    <div className="side-grp-body"><SideRow on={filter === 'unclassified'} label={t('분류 없음', 'No subject')} onClick={() => go({ page: kind === 'papers' ? 'shelf' : 'figures', filter: 'unclassified' })}>
+      <span className="n">{tree.unclassified?.[kind] ?? 0}</span></SideRow></div>
   </div>
 }
 function SubjectBranches({ parent, tree, kind, filter, onOpen }: { parent: string | null; tree: SubjectTree; kind: 'figures' | 'papers'; filter?: string; onOpen(id: string): void }) {
   const [shown, setShown] = useState(8)
   const nodes = tree.items.filter((s) => s.parent === parent)
   return <>{nodes.slice(0, shown).map((s) => <details className="side-grp cn-subj" key={s.id} open={filter?.startsWith(`subject:${s.id}/`) || undefined}>
-    <summary><span className={`chev${tree.items.some((x) => x.parent === s.id) ? '' : ' kl-no-chevron'}`} aria-hidden>›</span>
-      <button className={`label kl-subject-name${filter === `subject:${s.id}` ? ' on' : ''}`} title={s.id} onClick={(e) => { e.preventDefault(); onOpen(s.id) }}>{s.name}</button><span className="n">{s[kind]}</span></summary>
+    <summary className={filter === `subject:${s.id}` ? 'on' : undefined}><span className={`chev${tree.items.some((x) => x.parent === s.id) ? '' : ' kl-no-chevron'}`} aria-hidden>›</span>
+      <button className="label kl-subject-name" title={s.id} onClick={(e) => { e.preventDefault(); onOpen(s.id) }}>{s.name}</button><span className="n">{s[kind]}</span></summary>
     <div className="side-grp-body"><SubjectBranches parent={s.id} tree={tree} kind={kind} filter={filter} onOpen={onOpen} /></div>
   </details>)}{nodes.length > shown && <TextButton onClick={() => setShown((n) => n + 8)}>{t(`${nodes.length - shown}개 더 보기`, `Show ${nodes.length - shown} more`)}</TextButton>}</>
 }

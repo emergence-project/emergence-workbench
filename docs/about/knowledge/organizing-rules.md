@@ -14,16 +14,22 @@ summary:
   en: A definition is written in one place only. There is one note per concept, and each note names its sources. The library's README sets the language and the section names.
 code:
   - apps/web/src/conceptCommands.ts
+  - apps/web/src/ScopePick.tsx
   - apps/server/src/conceptNotes.ts
   - apps/server/src/agentRules.ts
   - packages/core/src/concept-template.ts
 ---
 <!-- ko -->
-- 정의는 한 곳에만 씁니다. 한 연구에서만 쓰면 그 연구의 노트에, 두 연구 이상이 쓰면 개념노트에 둡니다. 개념 하나에 노트 하나이고, 다른 이름은 별칭입니다.
+- 정의는 한 곳에만 씁니다. 개념 하나에 노트 하나이고, 다른 이름은 별칭입니다.
+- 배운 것을 둘 자리는 셋입니다. 아래를 차례로 물어 처음 맞는 자리에 둡니다.
+  1. **일반지식** — 이 프로젝트만의 가정 · 기호 · 자료를 빼도 맞고, 문헌의 출처나 다 적힌 증명이 있으면 개념노트에 둡니다. 쓰는 프로젝트의 수는 보지 않습니다. 수치 결과 하나는 근거가 아닙니다.
+  2. **프로젝트 공통지식** — 정해진 조건에서만 맞고 다른 프로젝트도 지금 실제로 쓰면 개념노트에 둡니다. 맞는 조건을 본문 맨 앞에 적습니다. 프로젝트의 이름은 본문에 적지 않습니다.
+  3. **프로젝트** — 둘 다 아니거나 모르면 그 프로젝트의 노트에 둡니다. 「쓸 것 같다」는 쓰는 것이 아닙니다.
+- 프로젝트 공통지식은 정보 패널의 「지식 종류」에서 표시합니다. 표시가 없으면 일반지식입니다. 표시를 바꿔도 「확인함」은 풀리지 않습니다. 에이전트는 표시를 제안만 하고, 사용자가 받아야 적힙니다.
 - 출처를 적습니다. 정의와 성질을 어디서 가져왔는지 `references.bib`의 키나 링크로 적습니다.
 - 제목 · 본문의 언어와 절 이름은 라이브러리의 `README.md`가 정합니다. 앱의 기본 규칙은 정하지 않습니다(12/26, 명세 136). 제 규칙이 있는 라이브러리는 그 규칙을 그대로 씁니다.
-- 「/」 명령의 「개념노트 틀」은 `## Definition` · `## Properties`(성질마다 바로 아래 `**Proof.** … ∎`) · `## Examples` · `## Remarks`의 틀을 넣습니다. 새 개념노트도 같은 틀 하나로 시작합니다. 틀은 시작할 때의 모양이고, 꼭 지킬 규칙은 아닙니다. 읽기 화면은 증명을 접어 보입니다.
-- 앱에 든 공유 라이브러리 틀의 `README.md`에는 앞의 두 규칙이 `## concepts/` 절로 들어 있습니다. 에이전트는 라이브러리 `README.md`의 그 절을 개념노트 규칙으로 읽고, `README.md`나 그 절이 없으면 앱에 든 틀의 절을 대신 읽습니다.
+- 「/」 명령의 「개념노트 틀」은 `## Definition` · `## Properties`(성질마다 바로 아래 `**Proof.** … ∎`) · `## Examples`의 틀을 넣습니다. `## Remarks`는 쓸 때만 「/」 명령의 「참고」로 넣습니다. 새 개념노트도 같은 틀 하나로 시작합니다. 틀은 시작할 때의 모양이고, 꼭 지킬 규칙은 아닙니다. 읽기 화면은 증명을 접어 보입니다.
+- 앱에 든 공유 라이브러리 틀의 `README.md`에는 앞의 세 규칙(한 곳에만 · 둘 자리 · 출처)이 `## concepts/` 절로 들어 있습니다. 에이전트는 라이브러리 `README.md`의 그 절을 개념노트 규칙으로 읽고, `README.md`나 그 절이 없으면 앱에 든 틀의 절을 대신 읽습니다.
 ### 목적
 - 같은 정의가 여러 노트에 흩어지면 하나를 고칠 때 다른 것이 낡습니다.
 ### 의도
@@ -45,13 +51,22 @@ code:
   - 까닭: 영어 본문과 절 이름은 모든 라이브러리에 맞는 규칙이 아니다.
   - 다시 볼 때: 규칙이 적은 라이브러리에서 개념노트의 모양이 제각각이라 읽기 어려울 때.
   - 출처: 12/25 사용자 「추천대로 승인」 (명세 136)
+- **배운 것을 둘 자리를 일반지식 · 프로젝트 공통지식 · 프로젝트의 셋으로 정한다. 쓰는 연구의 수만 보던 기준을 바꾼다.** (2026-12-29)
+  - 까닭: 수만 보면 한 연구가 처음 쓴 일반 정의가 그 연구에 갇히고, 두 연구가 쓰는 특수한 결과가 일반지식과 섞인다.
+  - 다시 볼 때: 사용자가 에이전트가 제안한 자리를 셋에 하나보다 많이 바꿀 때.
+  - 출처: 12/29 사용자 「라이브러리에 둘 지식을 두개로 나눌까?? 일반지식과 프로젝트 공통지식??」 (명세 165)
 
 <!-- en -->
-- A definition is written in one place only. If only one research project uses it, it goes in that project's notes; if two or more use it, it goes in a concept note. There is one note per concept; other names are aliases.
+- A definition is written in one place only. There is one note per concept; other names are aliases.
+- What was learned goes in one of three places. Ask these in order and use the first that fits.
+  1. **General knowledge** — it still holds without this project's own assumptions, symbols and data, and it has a source in the literature or a full written proof: a concept note. The number of projects that use it does not matter. One numerical result is not enough.
+  2. **Shared project knowledge** — it holds only under stated conditions, and another project actually uses it now: a concept note. State the conditions at the very start of the body. Do not write project names in the body.
+  3. **The project** — neither, or not sure: that project's notes. "Will probably use it" does not count as use.
+- Mark shared project knowledge under Knowledge type in the Info panel. A note without the mark is general knowledge. Changing the mark keeps "Checked". An agent only proposes the mark; it is written when the user accepts it.
 - Name the sources. Say where a definition or property comes from with a key of `references.bib` or a link.
 - The library's `README.md` sets the language of titles and bodies and the section names. The app's default rules set none (12/26, spec 136). A library with its own rules keeps them.
-- The "Concept note template" command under "/" inserts a template with `## Definition`, `## Properties` (each property followed by its `**Proof.** … ∎`), `## Examples` and `## Remarks`. A new concept note starts from the same single template. The template is a starting shape, not a rule. The reading view shows proofs folded.
-- The `README.md` of the shared library template bundled with the app holds the first two rules as a `## concepts/` section. Agents read that section of the library's `README.md` as the concept note rules, and read the bundled template's section instead when the `README.md` or the section is missing.
+- The "Concept note template" command under "/" inserts a template with `## Definition`, `## Properties` (each property followed by its `**Proof.** … ∎`) and `## Examples`. `## Remarks` is added only when needed, with the "Remarks" command under "/". A new concept note starts from the same single template. The template is a starting shape, not a rule. The reading view shows proofs folded.
+- The `README.md` of the shared library template bundled with the app holds the first three rules (one place, where it goes, sources) as a `## concepts/` section. Agents read that section of the library's `README.md` as the concept note rules, and read the bundled template's section instead when the `README.md` or the section is missing.
 ### Purpose
 - When the same definition is spread across several notes, an edit to one leaves the others out of date.
 ### Intent
@@ -73,3 +88,7 @@ code:
   - Why: an English body and fixed section names do not fit every library.
   - Revisit when: concept notes in a library with few rules differ so much that they are hard to read.
   - Source: the user, 12/25, "approved as recommended" (spec 136)
+- **What was learned goes in one of three places: general knowledge, shared project knowledge, or the project. This replaces the rule that only counted the projects using it.** (2026-12-29)
+  - Why: counting alone keeps a general definition inside the first project that used it, and mixes a special result that two projects use with general knowledge.
+  - Revisit when: the user changes more than one in three of the places an agent proposes.
+  - Source: the user, 12/29, "shall we split the library's knowledge into general knowledge and shared project knowledge?" (spec 165)

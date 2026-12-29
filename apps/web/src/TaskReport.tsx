@@ -9,7 +9,7 @@ import { StatusDot } from './parts/StatusDot'
 import { answerNoteSaveTicket, answerQuestionKeys, beginAnswerNoteSave, editAnswerNote, finishAnswerNoteSave, mergeAnswerNotes, unassignedAnswerNotes, type AnswerNoteDrafts } from './taskAnswerNotes'
 import { askOptionLabel, askOptions, cardAsks, cardConclusion, splitReport, TASK_DOT, TASK_STATE_LABEL, taskTiming } from './taskView'
 import { AgentTag } from './parts/NameTag'
-import { agentAction, confirmDiscard, copyAgentPrompt, JudgeButtons, readOnlyLabel, sendJudgment, SendBackRow, TaskDialog, TaskMoreMenu, TaskReadOnlyNote, useTasks, type TaskDraft } from './WorkTasks'
+import { agentAction, confirmDiscard, copyAgentPrompt, JudgeButtons, proposalDraft, readOnlyLabel, sendJudgment, SendBackRow, TaskDialog, TaskMoreMenu, TaskReadOnlyNote, useTasks, type TaskDraft } from './WorkTasks'
 import { t as tr } from './i18n'
 import { NoteAsk, taskTarget } from './Comments'
 import { TaskDoc } from './TaskDoc'
@@ -108,7 +108,7 @@ export function TaskReport({ rid, id, version, topics, onSaved, tocOwner = null 
             <h2>1. {tr('요약과 결론', 'Summary and conclusion')}</h2>
             {cardConclusion(t) ? <p className="tk-rep-concl">{cardConclusion(t)}</p> : <p className="muted">{tr('아직 결과가 없습니다.', 'No result yet.')}</p>}
             {t.state === 'proposed' && t.proposal && <div className="tk-prop"><ol>{t.proposal.endCondition.map((c, i) => <li key={i}>{c}</li>)}</ol>{t.proposal.reason && <p className="muted">{tr('이유', 'Reason')}: {t.proposal.reason}</p>}
-              <Button onClick={() => setDialog({ mode: 'proposal', from: t, endCondition: t.proposal!.endCondition.length === 1 ? t.proposal!.endCondition[0] : t.proposal!.endCondition.map((c, i) => `${i + 1}) ${c}`).join('\n') })}>{Icon.pencil}{tr('고쳐서 승인', 'Edit and approve')}</Button></div>}
+              <Button onClick={() => setDialog(proposalDraft(t))}>{Icon.pencil}{tr('고쳐서 승인', 'Edit and approve')}</Button></div>}
             {summary && <div className="tk-plain"><ObsidianMarkdown text={summary} /></div>}
             <Asks key={`${rid}/${t.id}`} rid={rid} t={t} onSaved={onSaved} reload={reload} />
           </section>

@@ -1,3 +1,5 @@
+import { localStamp, shortStamp } from './taskView'
+
 /** 처리한 피드백과 표의 한 줄 요약: 줄마다 목록 기호를 빼고 항목 사이를 구분한다. */
 export function feedbackSummary(text: string): string {
   return text.split(/\r?\n/)
@@ -5,9 +7,15 @@ export function feedbackSummary(text: string): string {
     .filter(Boolean).join(' · ')
 }
 
-/** 올해 날짜는 월일부터, 다른 해는 연도까지 보인다. */
+/** 「10/4 09:30」: 다른 화면의 시각과 같은 꼴 (taskView.ts shortStamp). 다른 해는 연도까지 「2025/10/4 09:30」 */
 export function feedbackWhen(date: string, time: string, year = new Date().getFullYear()): string {
-  return `${date.startsWith(`${year}-`) ? date.slice(5) : date} ${time}`.trim()
+  return `${date.startsWith(`${year}-`) ? '' : `${date.slice(0, 4)}/`}${shortStamp(`${date} ${time}`)}`.trim()
+}
+
+/** 처리 기록 · 답의 시각(reviews.yaml의 at: 2026-10-04T14:00)과 대화의 시각(ISO)을 같은 꼴로 */
+export function whenOf(at: string): string {
+  const stamp = /Z$|[+-]\d\d:\d\d$/.test(at) ? localStamp(Date.parse(at)) : at
+  return feedbackWhen(stamp.slice(0, 10), stamp.slice(11, 16))
 }
 
 /**

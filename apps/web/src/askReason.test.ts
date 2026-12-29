@@ -41,7 +41,7 @@ describe('묻는 까닭', () => {
   })
   it('지우기 · 노트 갈래의 외부 카드에도 까닭 줄이 있다', () => {
     expect(askReason(card({ summary: 'gh pr create --title "지우기 확인 창"', does: 'outside', critical: 'delete' }))).toMatch(/삭제나 덮어쓰기/)
-    expect(askReason(card({ summary: 'git push -u origin claude/edit_note-fix', does: 'outside', critical: 'notes' }))).toMatch(/노트/)
+    expect(askReason(card({ summary: 'git push -u origin claude/note_edit-fix', does: 'outside', critical: 'notes' }))).toMatch(/노트/)
   })
   it('모든 까닭 값에 문장이 있다 (값이 늘면 여기서 걸린다)', () => {
     for (const critical of ASK_CRITICAL) expect(askReason(card({ does: 'outside', critical })), critical).toBeTruthy()

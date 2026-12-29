@@ -92,7 +92,7 @@ describe('화면의 글 = 대화가 받은 글 (C6)', () => {
     } finally { fs.rmSync(file) }
   })
   it.each([['sample-research'], ['_library']])('프로젝트와 라이브러리: %s', async (rid) => {
-    const e = await shown('project', rid)
+    const e = await (rid === '_library' ? shown('library') : shown('project', rid))
     const { input } = await open('/api/agent-chats', { rid, title: 'T', text: 'x' })
     expect(system(e)).toBe(input.brief)
     expect(e.texts).toHaveLength(1)
@@ -159,7 +159,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
   })
 
   it('묶음의 줄을 이으면 앱이 넣는 글이 되고, 파일의 글은 지침에 들어 있다', async () => {
-    for (const id of ['central', 'project', 'app'] as const) {
+    for (const id of ['central', 'project', 'library', 'app'] as const) {
       const e = await shown(id)
       const own = e.lines.filter((l) => id !== 'central' || l.group === 'common').map((l) => l.text).join('\n')
       expect(system(e).startsWith(`${own}\n\n`), id).toBe(true)
@@ -184,10 +184,11 @@ describe('환경마다 다른 것', () => {
   })
   it('도구는 실제로 등록되는 것: 노트 쓰기와 연구 쓰기는 받는 환경에만', async () => {
     const tools = Object.fromEntries(await Promise.all(AGENT_ENVS.map(async (id) => [id, (await shown(id)).tools] as const)))
-    expect(tools.app).toContain('app_submit'); expect(tools.app).not.toContain('add_journal')
+    expect(tools.app).toContain('app_submit'); expect(tools.app).not.toContain('journal_add')
     expect(tools.central).toContain('chat_open'); expect(tools.central).not.toContain('app_submit')
-    expect(tools.project).toEqual(expect.arrayContaining(['add_journal', 'edit_note'])); expect(tools.project).not.toContain('edit_concept'); expect(tools.project).not.toContain('problems')
-    expect(tools.outside).toContain('edit_note')
+    expect(tools.project).toEqual(expect.arrayContaining(['journal_add', 'note_edit'])); expect(tools.project).not.toContain('concept_edit'); expect(tools.project).not.toContain('problems')
+    expect(tools.library).toContain('concept_edit')
+    expect(tools.outside).toContain('note_edit')
   })
   it('상황에 따라 붙는 글의 이름은 안내의 줄에서 나온다', async () => {
     expect((await shown('app')).situations.sort()).toEqual(['feedback', 'parent', 'plan', 'title'])
@@ -249,12 +250,12 @@ describe('첫 화면의 상자 (C14 · C20)', () => {
     const d = guideDocs()
     // 중앙은 AGENTS.md에서 「Working principles」 절만 받는다 (명세 133 PR 6b)
     expect(d.agents!.envs).toEqual(['central', 'app', 'outside'])
-    expect(d.rules.map((r) => [path.basename(r.path), r.envs])).toEqual([['dev-period.md', ['central', 'project', 'app']], ['development.md', ['app', 'outside']], ['management.md', ['app', 'outside']], ['research-use.md', ['project']], ['working.md', ['central', 'app', 'outside']]])
+    expect(d.rules.map((r) => [path.basename(r.path), r.envs])).toEqual([['dev-period.md', ['central', 'project', 'library', 'app']], ['development.md', ['app', 'outside']], ['management.md', ['app', 'outside']], ['research-use.md', ['project', 'library']], ['working.md', ['central', 'app', 'outside']]])
   })
   it('개발 기간 규칙을 끄면 그 글은 아무도 받지 않는다고 보인다', () => {
     const of = (on?: boolean) => guideDocs(undefined, on).rules.find((r) => ADMIN_FILES.includes(r.path))!.envs
     expect(of(false)).toEqual([])
-    expect(of(true)).toEqual(['central', 'project', 'app'])
+    expect(of(true)).toEqual(['central', 'project', 'library', 'app'])
   })
   it('글이 없는 앱에서도 멈추지 않는다', async () => {
     const root = path.join(tmp, 'empty'); fs.mkdirSync(root, { recursive: true })

@@ -51,9 +51,10 @@ Markdown 파일 첫 줄의 `---`부터 다음 `---`까지를 YAML 머리말로 �
     figures/             프로젝트 그림 (§8)            사람·앱
     log/YYYY-MM-DD.md    일지 (§5)                     앱·사람·에이전트
     tasks/<id>.md        맡긴 일 (§7)                  앱·에이전트
-    outputs/<날짜-이름>/  작업물 (§17): 대화가 건넨 결과 · 데이터 · 그림 · 보고서  앱·에이전트(add_output)·사람
+    outputs/<날짜-이름>/  작업물 (§17): 대화가 건넨 결과 · 데이터 · 그림 · 보고서  앱·에이전트(output_add)·사람
     decisions/<날짜-이름>.md  결정 (§13)               사람·에이전트
     rules/<이름>.md      프로젝트 규칙 (§13)           사람·에이전트
+    operations/[<폴더>/]<이름>.md  운영 문서 (§13.1)     사람·에이전트
     comments/<대상>.md   코멘트·기록 (§6)              앱
     materials/           내려받은 PDF (안에 .gitignore `*`)  앱·사람
     STATUS.md            자동 요약 (§9)                앱만. 고치지 않는다
@@ -74,7 +75,7 @@ Markdown 파일 첫 줄의 `---`부터 다음 `---`까지를 YAML 머리말로 �
 
 | 폴더 | 무엇 | 에이전트가 고칠 때 |
 |---|---|---|
-| `workbench/` | 앱: 주제·노트·작업·결정·규칙·일지 | 이 문서대로. 해결 노트·확인한 개념노트·`accepted` 규칙과 결정은 허락받은 뒤 |
+| `workbench/` | 앱: 주제·노트·작업·결정·규칙·일지 | 이 문서대로. 해결 노트·확인한 노트·`accepted` 규칙과 결정은 허락받은 뒤 |
 | `docs/` | 우리가 쓴 글: 설계·안내·원고·검토 보고(`reviews/`) | 저장소 규칙대로. 원고는 사용자가 요청할 때만 |
 | `sources/` | 원자료와 받은 원본 | 고치지 않는다. 근거로만 쓴다 |
 | `code-space/` | 패키지·스크립트·예제·테스트·모형 정의 | 저장소 규칙대로 |
@@ -101,6 +102,7 @@ YAML 지도 하나. 깨진 YAML이면 프로젝트가 "열 수 없음"으로 보
 | `concepts` | 개념노트 id 목록 | `[]` |
 | `topics` | 주제 목록 (§2.2). 주제 폴더면 id 한 줄씩 (순서) | `[]` |
 | `task-format` | `2`일 때만 새 작업을 형식 2로 만든다 (§7.1, 2026-12-18~). 앱이 새로 만드는 프로젝트에는 처음부터 적는다(2026-12-25~). 있는 프로젝트는 사용자가 켠다 | 옛 형식으로 만든다 |
+| `output-formats` | 에이전트가 만드는 형식 (명세 163, 2026-12-29~). `report`(md · tex · html · pdf) · `table`(csv · tsv) · `figure`(svg · png · tikz · pdf) · `slides`(html · tex) 가운데 고른 칸만. `auto`는 자동(에이전트가 고름). 모르는 값은 없는 것으로 읽고 파일에는 남긴다 | 앱 설정을 따름 |
 | `folders` | 표준 밖 맨 위 폴더 `"폴더 — 설명"` 목록 (§1.1). 표준 폴더·하위 경로는 적지 않는다 | `[]` |
 | `sources` | 자료 지도 (§2.1) | |
 
@@ -240,6 +242,7 @@ star: true
 | `state` | `paused` · `stopped` · `done`. 진행 중이면 키를 두지 않는다. 옛 `done: true`도 `done`으로 읽는다 |
 | `resume` | `paused`·`stopped`일 때 다시 시작할 조건 (300자) |
 | `topics`, `concepts` | id 목록 |
+| `task` | 나온 작업의 id(`workbench/tasks/<id>.md`). `task`가 있고 `topics`가 없으면 작업 노트다: 그 작업의 「읽을 글」에 보이고, 주제와 「주제 없는 노트」에는 보이지 않는다. 폴더는 주제 없는 노트와 같다. 그 작업 파일이 없으면 앱은 이 칸을 읽지 않는다 |
 | `kind` | `proof calc theory check summary explore design`. `calc/`는 없으면 `calc`. `none`은 분류 안 함 |
 | `star` | `true` 또는 없음 |
 
@@ -298,7 +301,7 @@ workbench/notes/
 - 기록 머리: `## H:MM · <종류> · <대상>`. `·`는 U+00B7. 종류는 `메모` · `할 일` · `상태` · `완료` 넷뿐(**한국어 글자로 찾는다**). 대상은 `연구`, 노트·원고 경로(예전 기록의 블록 id는 같은 이름의 노트, §3). 앱은 `할 일`을 새로 쓰지 않는다(아래 "예전 할 일").
 - 다른 `#`·`##` 줄은 기록을 끝내고, 그 뒤 글은 다음 기록 머리까지 버린다. `###`부터는 본문이다.
 - `완료`: 끝낸 할 일의 글. 다음 줄의 `<!-- rw-todo: <기록 대상>/<기록 id> -->`가 그 할 일 기록을 가리킨다(§6.5). 주제와 경로를 모르는 노트의 할 일은 대상이 `연구`다.
-- **예전 할 일**(10/16 전): 본문 첫 줄이 `- [ ] ` 또는 `- [x] `인 `할 일` 기록. 앱은 프로젝트를 열 때(그리고 받기 뒤) **끝내지 않은 것**을 그 대상의 기록 파일로 옮기고 일지에서 뺀다. 대상은 `연구` → `project`, 노트 경로 → `note-<폴더>`·`calc-<폴더>`, 그 밖(원고·`.tex` 노트)은 `project`이고 글 끝에 ` (<원래 대상>)`을 붙인다. 기록 id는 일지의 날짜·시각(`c-YYYYMMDD-HHMM`)이다. 이미 기록과 이어진 줄(`rw-todo`, 또는 같은 시각·같은 글의 기록)은 빼기만 한다. 끝낸 것(`[x]`)은 있었던 일이라 그대로 두고 읽기만 한다. 사람·에이전트도 일지에 할 일을 쓰지 않는다: 할 일은 기록으로 적는다(MCP `add_record`는 질문·메모용이고, 사용자의 할 일은 사용자가 적는다).
+- **예전 할 일**(10/16 전): 본문 첫 줄이 `- [ ] ` 또는 `- [x] `인 `할 일` 기록. 앱은 프로젝트를 열 때(그리고 받기 뒤) **끝내지 않은 것**을 그 대상의 기록 파일로 옮기고 일지에서 뺀다. 대상은 `연구` → `project`, 노트 경로 → `note-<폴더>`·`calc-<폴더>`, 그 밖(원고·`.tex` 노트)은 `project`이고 글 끝에 ` (<원래 대상>)`을 붙인다. 기록 id는 일지의 날짜·시각(`c-YYYYMMDD-HHMM`)이다. 이미 기록과 이어진 줄(`rw-todo`, 또는 같은 시각·같은 글의 기록)은 빼기만 한다. 끝낸 것(`[x]`)은 있었던 일이라 그대로 두고 읽기만 한다. 사람·에이전트도 일지에 할 일을 쓰지 않는다: 할 일은 기록으로 적는다(MCP `record_add`는 질문·메모용이고, 사용자의 할 일은 사용자가 적는다).
 - 할 일 글 앞머리의 `M/D` 또는 `YYYY-M-D`(뒤에 공백·`까지`·끝)를 마감으로 읽는다(기록의 할 일도 같다. 연도가 없으면 적은 날 기준).
 - 앱은 기록을 파일 끝에만 덧붙인다. 기록은 파일 안의 차례(0부터)로 가리키고, 고칠 때 그 기록의 지금 글(`was`)이 같은지 본다(hash 대신).
 - 에이전트 고침 검토에서 프로젝트 노트의 문단을 되돌리면 `상태` 기록을 덧붙인다: `에이전트 고침 되돌림 · <에이전트들> · "<되돌린 문단의 에이전트 글 앞 60자>…"`. 대상은 저장소 기준 노트 본문 경로다. 발췌의 줄바꿈·공백은 한 칸으로 줄인다. 일지 쓰기가 실패해도 되돌리기는 성공으로 두고 오류만 로그에 남긴다. 개념노트에는 프로젝트 일지가 없어 기록하지 않는다.
@@ -350,11 +353,12 @@ workbench/notes/
 - 위치: `p.N`(PDF 쪽), `L<n>`(줄), `전체`.
 - 상태 줄 `- 상태: <대기|답함|끝냄>`: 질문·지시는 셋 다, 할 일은 `대기`·`끝냄`, 메모는 완료했을 때만 `끝냄`(2026-11-21, 다시 열면 줄을 지운다), 다른 종류는 없음. 기록 안 어디에 있어도 되고 마지막 것이 이긴다.
 - 정보 줄 `<!-- rw: {JSON} -->`과 인용 `> "…"`은 머리 바로 아래, 본문 글보다 앞에만 둔다.
-  - JSON 키: `rects`(PDF 점, 왼쪽 위 기준 `[x,y,w,h]`), `color`(`yellow green blue pink`), `line`, `prefix`·`suffix`(각 32자), `quoteMultiline`, `unsorted`, `split`, `pinned`(위에 고정, 11/28: `true`만 쓰고 풀면 키를 지운다), `edit`·`editBase`, `part`·`partText`, `by`, `todo`, `field`·`fieldHash`. 옛 논문 정리에서 옮긴 기록(§10.3)에는 `project`(어느 프로젝트에서 남겼는지), `created`(처음 남긴 시각, ISO), 자리가 있으면 `pageHeight`(쪽 높이, Zotero 좌표로 되돌릴 때), 바꿀 수 없던 자리면 `oldRects`(옛 값 그대로)가 더 있다. 앱은 읽기만 하고 고칠 때 그대로 둔다. 예전 할 일의 `journal`·`journalIndex`(10/16 전 일지 연결)는 읽기만 하고 새로 쓰지 않는다.
-  - `by`는 그 기록을 쓴 에이전트 이름이다(10/15, 영어 소문자 · 숫자 · `-`, 20자까지, 예: `claude-code`, `codex`). 에이전트가 아니면 앱이 `src`를 적는다(10/21 "기록의 쓴 이"): `user`는 사용자가 앱에서 쓴 것, `app`은 앱이 저절로 남긴 것(개념노트 초안의 할 일 등). `by`도 `src`도 없는 기록은 2026-10-22 전 id(`c-20261021-…`까지)면 사용자가 쓴 것으로 읽고, 그 뒤 id면 앱 · MCP를 거치지 않고 파일에 직접 쓴 것이라 화면이 "작성자 없음"을 오류 색으로 보이고 `pnpm agent:check`가 오류를 낸다. 그래서 에이전트는 기록을 MCP `add_record`로 쓰고, 직접 써야 하면 정보 줄에 `by`를 적는다. 에이전트가 쓴 질문 · 지시가 `대기`면 **사용자 차례**다(앱에서 주황, 홈 "확인 필요"와 왼쪽 띠의 수에 셈). 사용자가 쓴 질문 · 지시도 마지막 글이 에이전트의 답이고 그 뒤로 사용자가 이어 쓰지도 끝내지도 않았으면 사용자 차례로 센다(12/1 "닫기 전까지 점". 파일에 읽음을 적지 않고 답 순서와 상태에서 계산한다, 형식은 그대로). 에이전트 함(답 없는 질문 · 대기 중인 지시)에는 사용자가 쓴 것만 든다.
+  - JSON 키: `rects`(PDF 점, 왼쪽 위 기준 `[x,y,w,h]`), `color`(`yellow green blue pink`), `line`, `prefix`·`suffix`(각 32자), `quoteMultiline`, `unsorted`, `split`, `pinned`(위에 고정, 11/28: `true`만 쓰고 풀면 키를 지운다), `edit`·`editBase`, `part`·`partText`, `by`, `chat`, `todo`, `field`·`fieldHash`. 옛 논문 정리에서 옮긴 기록(§10.3)에는 `project`(어느 프로젝트에서 남겼는지), `created`(처음 남긴 시각, ISO), 자리가 있으면 `pageHeight`(쪽 높이, Zotero 좌표로 되돌릴 때), 바꿀 수 없던 자리면 `oldRects`(옛 값 그대로)가 더 있다. 앱은 읽기만 하고 고칠 때 그대로 둔다. 예전 할 일의 `journal`·`journalIndex`(10/16 전 일지 연결)는 읽기만 하고 새로 쓰지 않는다.
+  - `by`는 그 기록을 쓴 에이전트 이름이다(10/15, 영어 소문자 · 숫자 · `-`, 20자까지, 예: `claude-code`, `codex`). 에이전트가 아니면 앱이 `src`를 적는다(10/21 "기록의 쓴 이"): `user`는 사용자가 앱에서 쓴 것, `app`은 앱이 저절로 남긴 것(개념노트 초안의 할 일 등). `by`도 `src`도 없는 기록은 2026-10-22 전 id(`c-20261021-…`까지)면 사용자가 쓴 것으로 읽고, 그 뒤 id면 앱 · MCP를 거치지 않고 파일에 직접 쓴 것이라 화면이 "작성자 없음"을 오류 색으로 보이고 `pnpm agent:check`가 오류를 낸다. 그래서 에이전트는 기록을 MCP `record_add`로 쓰고, 직접 써야 하면 정보 줄에 `by`를 적는다. 에이전트가 쓴 질문 · 지시가 `대기`면 **사용자 차례**다(앱에서 주황, 홈 "확인 필요"와 왼쪽 띠의 수에 셈). 사용자가 쓴 질문 · 지시도 마지막 글이 에이전트의 답이고 그 뒤로 사용자가 이어 쓰지도 끝내지도 않았으면 사용자 차례로 센다(12/1 "닫기 전까지 점". 파일에 읽음을 적지 않고 답 순서와 상태에서 계산한다, 형식은 그대로). 에이전트 함(답 없는 질문 · 대기 중인 지시)에는 사용자가 쓴 것만 든다.
+  - `chat`은 에이전트가 앱의 대화에서 쓴 기록의 그 대화 id다(12/28, 영문 · 숫자 · `-` · `_`, 64자까지, `by`와 함께만). 사용자가 그 기록에 단 글은 이 대화로 간다. 앱은 그 대화가 이 글을 썼는지 자기 기록으로 확인하고, 확인할 수 없으면 `chat`이 없는 기록과 같이 다룬다. 대화는 쓴 컴퓨터에만 있으므로 없을 수 있다. 에이전트가 쓴 메모에는 사용자가 `### 답 · 사용자 · …`을 달 수 있고, 그 뒤에 에이전트가 답한다. 메모라서 상태 줄은 적지 않으며, 마지막 글이 에이전트의 답이면 사용자 차례로 센다. 그 대화가 답 없이 끝나면 앱이 까닭을 `### 답 · 앱 · …`으로 단다. 사용자의 글 뒤에 이 줄이 마지막이면 그 메모도 사용자 차례다. 에이전트의 질문 · 지시도 같다: 상태가 `답함`이어도 완료로 보지 않는다.
   - `part`·`partText`는 적기 칸의 가리키기로 고른 화면 부위(피드백 모드와 같은 부위 이름, 바깥부터 ` › `로 잇는다)와 그 부위의 글자(10/15). 노트 본문 앵커가 아니라서 다시 찾지 않는다.
-  - `edit`(`질문` · `수정`)은 고침 검토의 바뀐 곳에서 물은 질문이다(10/14). 인용은 물을 때의 지금 문단, `editBase`는 고치기 전 글의 앞 200자. `수정`은 그 문단을 다시 고쳐 달라는 것: 에이전트는 `edit_note`로 다시 고치고(검토 대상으로 남음) 무엇을 바꿨는지 답을 단다(MCP `answer_record`).
-  - `todo`는 같은 파일의 할 일 id(`c-…`)다(10/19 결정 "할 일에 에이전트에게"). 그 할 일에 대해 사용자가 물은 질문 · 지시에만 붙고, 화면은 그 기록들을 할 일 아래 대화로 모아 보인다. 에이전트는 MCP `list_records` · `pnpm agent:records`에서 그 할 일의 글을 함께 받는다(`todo: { id, body }`). 답은 다른 질문 · 지시와 같이 그 기록 아래에 단다.
+  - `edit`(`질문` · `수정`)은 고침 검토의 바뀐 곳에서 물은 질문이다(10/14). 인용은 물을 때의 지금 문단, `editBase`는 고치기 전 글의 앞 200자. `수정`은 그 문단을 다시 고쳐 달라는 것: 에이전트는 `note_edit`로 다시 고치고(검토 대상으로 남음) 무엇을 바꿨는지 답을 단다(MCP `record_answer`).
+  - `todo`는 같은 파일의 할 일 id(`c-…`)다(10/19 결정 "할 일에 에이전트에게"). 그 할 일에 대해 사용자가 물은 질문 · 지시에만 붙고, 화면은 그 기록들을 할 일 아래 대화로 모아 보인다. 에이전트는 MCP `record_list` · `pnpm agent:records`에서 그 할 일의 글을 함께 받는다(`todo: { id, body }`). 답은 다른 질문 · 지시와 같이 그 기록 아래에 단다.
 - 답: `### 답 · <누가> · YYYY-MM-DD HH:MM` 아래 본문, 그리고 상태 줄. 답은 여럿 이어질 수 있고 적힌 차례대로 대화로 읽는다. `<누가>`가 `사용자`이면 사용자가 앱에서 이어 쓴 글이다(10/15).
 - 본문의 줄이 `#`, 상태 줄, 정보 줄처럼 보이면 앞에 `\`를 붙여 쓴다.
 - 종류 바꾸기(10/21): 사용자가 쓰고 답이 없는 메모 · 할 일 · 질문 · 지시는 고칠 때 종류를 바꿀 수 있다(할 일 · 바뀐 곳에 이은 질문은 그대로). 앱은 머리의 종류를 바꾸고, 상태 줄을 지운 뒤 메모가 아니면 `- 상태: 대기`를 정보 줄 · 인용 다음에 두며, `unsorted`를 뗀다.
@@ -363,10 +367,10 @@ workbench/notes/
 
 - 새 기록은 파일 끝에 덧붙인다(hash 없음). 답도 hash 없이 그 기록 끝에 넣는다.
 - 고치기·지우기는 파일 전체의 `baseHash`가 필요하다. 바꾸는 기록 밖의 바이트는 그대로 둔다.
-- 답이 달린 기록은 지울 수 없다.
+- 답이 달린 기록은 사용자가 답도 함께 지워진다는 것을 확인한 뒤에만 지운다.
 - 에이전트가 질문에 답하거나 지시를 마쳤을 때: 그 기록 끝에 `### 답 · <이름> · <시각>`과 본문, `- 상태: 답함`을 덧붙인다. 다른 기록은 고치지 않는다.
 - 사용자가 질문 · 지시 아래에 이어 쓸 때(10/15): 그 기록 끝에 `### 답 · 사용자 · <시각>`과 본문, 상태 줄을 덧붙인다. 사용자가 쓴 기록이면 `- 상태: 대기`(다시 에이전트 차례), 에이전트가 쓴 기록(`by`)이면 사용자가 답한 것이라 `- 상태: 답함`.
-- 에이전트가 사용자에게 물을 때(10/15): 새 질문 기록을 정보 줄에 `by`를 넣어 덧붙인다(MCP `add_record`). 노트의 한 곳을 물으면 그 글을 인용으로 붙인다.
+- 에이전트가 사용자에게 물을 때(10/15): 새 질문 기록을 정보 줄에 `by`를 넣어 덧붙인다(MCP `record_add`). 노트의 한 곳을 물으면 그 글을 인용으로 붙인다.
 - **GitHub에 올리기(10/15):** 맥의 앱은 기록을 쓴 뒤(더하기 · 고치기 · 지우기 · 상태 · 답 · 이어 쓰기 · 분류 · 하이라이트, MCP 포함) 30초 조용하면 `workbench/comments/`와 일지 `workbench/log/`만 커밋해 푸시한다(일지 메모와 할 일 옮기기도 `log/`를 고친다, 10/18). 커밋 메시지는 `Add comments from the research workspace app`(GitHub에서도 바뀐 파일을 합친 커밋은 끝에 ` (merged with GitHub)`). 경로 밖 파일은 올리지 않는다. GitHub가 앞서 있으면 그 위에 기록 파일만 얹은 커밋을 올리고, 맥에만 있던 커밋이 모두 `comments/`·`log/` 안이면 맥의 브랜치를 그 커밋으로 옮긴다(`git reset --keep`, 저절로 받기가 막히지 않게). 클라우드 에이전트가 같은 파일에 답을 덧붙였으면 `git merge-file`로 합쳐 보고, 부딪히면 아무것도 바꾸지 않고 오른쪽 사이드바 기록에 실패 한 줄을 띄운다. 그래서 클라우드에서 기록 파일을 고칠 때도 다른 기록의 줄은 건드리지 않고 덧붙이기만 한다. 예제 모드는 올리지 않는다.
 
 ### 6.4 위치 다시 찾기
@@ -383,9 +387,9 @@ workbench/notes/
 
 오래된 완료 기록은 지우지 않고 `comments/archive/<대상>.md`로 옮긴다. 형식은 기록 파일과 같다(머리 · `## c-…` 덩어리 그대로).
 
-- 옮기는 것: 완료 기록(상태 `끝냄`, 그리고 에이전트가 물은 것에 사용자가 답한 `답함`) 가운데 마지막 글(기록을 쓴 때, 답이 있으면 마지막 답)에서 90일이 지난 것. 할 일과 그 할 일에 대해 물은 기록은 한 묶음이라, 모두 옮길 수 있을 때만 함께 옮긴다.
+- 옮기는 것: 완료 기록(상태 `끝냄`, 그리고 에이전트가 물은 것에 사용자가 답한 `답함`. 그 답을 받은 대화가 답 없이 끝난 것은 빼고) 가운데 마지막 글(기록을 쓴 때, 답이 있으면 마지막 답)에서 90일이 지난 것. 할 일과 그 할 일에 대해 물은 기록은 한 묶음이라, 모두 옮길 수 있을 때만 함께 옮긴다.
 - 언제: 사용자가 기록 목록 맨 아래 「보관」에서 「보관으로 옮기기」를 누를 때만. 앱이 저절로 옮기지 않는다. 한 프로젝트의 완료 기록이 200개를 넘고 옮길 것이 있으면 알림 종이 소식으로 권한다.
-- 읽기: 기록 목록 · 수 · `list_records` · `pnpm agent:records` · STATUS는 `comments/` 바로 아래만 읽으므로 보관한 것은 빠진다. 화면의 「보관 n」에서 읽기 전용으로 보고 「꺼내기」로 원래 파일에 되돌린다. 에이전트는 이 폴더를 직접 고치지 않는다.
+- 읽기: 기록 목록 · 수 · `record_list` · `pnpm agent:records` · STATUS는 `comments/` 바로 아래만 읽으므로 보관한 것은 빠진다. 화면의 「보관 n」에서 읽기 전용으로 보고 「꺼내기」로 원래 파일에 되돌린다. 에이전트는 이 폴더를 직접 고치지 않는다.
 - 옮길 때 보관 파일을 먼저 쓰고 원래 파일에서 뺀다. 사이에 멈추면 기록이 두 곳에 남고, 다음에 옮길 때 원래 파일에서만 빠진다(id로 겹침을 가린다). 다 꺼낸 보관 파일은 지운다.
 
 ## 7. 맡긴 일 (`tasks/<id>.md`)
@@ -428,7 +432,7 @@ workbench/notes/
 설계의 정본은 `.agents/specs/102-flow-reports-design.md` 절 1–5 · 7 · 11이다. 앱은 형식 2 파일을 읽고 상태를 계산하며, 에이전트의 보고와 실행 기록, 사용자의 판정 · 1절 · 5절 · 확인 · 닫기를 받아 쓴다. 사용자가 쓰는 화면은 아직 없다(명세 107 PR 2).
 
 - **스위치.** `workbench/research.yaml`에 `task-format: 2`가 있는 저장소만 새 작업을 형식 2로 만든다(§2). 없으면 새 작업은 옛 형식이고, 형식 2 보고로 작업을 만들지 않는다(409). 앱이 새로 만드는 프로젝트는 처음부터 켜져 있다(2026-12-25~). 있는 프로젝트는 두 기기의 앱이 모두 형식 2를 읽는 판이 된 뒤에 사용자가 켠다.
-- **작업 만들기.** id 규칙은 옛 형식과 같다(`slug` → 제목의 영어 낱말 → `task-<해시>`, 겹치면 `-2`. 작업 파일이 없어도 `<id>.runs.jsonl`이나 `data-space/task-runs/<id>/`가 남아 있으면 겹친 것이다). 사용자가 만든 작업은 적은 글이 1절에 들어가고 `plan-by: user`다. 에이전트가 `add_task`로 만든 작업은 `plan-by: agent`다. 앱 안 대화의 첫 보고나 첫 실행 기록이 만든 작업은 `plan-by: none`이고 `chat`에 그 대화 id를 적는다. 「프로젝트 + 대화」마다 작업은 하나다.
+- **작업 만들기.** id 규칙은 옛 형식과 같다(`slug` → 제목의 영어 낱말 → `task-<해시>`, 겹치면 `-2`. 작업 파일이 없어도 `<id>.runs.jsonl`이나 `data-space/task-runs/<id>/`가 남아 있으면 겹친 것이다). 사용자가 만든 작업은 적은 글이 1절에 들어가고 `plan-by: user`다. 에이전트가 `task_add`로 만든 작업은 `plan-by: agent`다. 앱 안 대화의 첫 보고나 첫 실행 기록이 만든 작업은 `plan-by: none`이고 `chat`에 그 대화 id를 적는다. 「프로젝트 + 대화」마다 작업은 하나다.
 
 - **본문은 다섯 절이다.** 절 머리는 줄 맨 앞의 `## 1.` … `## 5.`이고 앱은 번호만 본다(뒤의 글은 보지 않는다). 코드 울타리(```` ``` ```` · `~~~`) 안의 줄은 절 머리가 아니다.
   - 1 목표 · 완료 조건 · 계획(사용자 구역) · 2 결론(요약. 주장은 머리말 `claims`) · 3 과정 · 4 미확인 · 남은 일(남은 일은 머리말 `next`. 옛 글의 제목은 「남은 문제 · 다음 일」이고, 앱은 절을 번호로 읽는다) · 5 사용자 의견(사용자 구역).
@@ -443,6 +447,7 @@ workbench/notes/
 | `topic`, `agent`, `created`, `chat`, `checkpoint`, `checkpoint-at`, `plan-confirmed-at`, `result-at`, `end-confirmed-at` | 글자 또는 비움. `chat` = 담당 대화 id |
 | `priority`, `references`, `outputs` | 옛 형식과 같다 |
 | `plan-by` | `none` · `agent` · `user` (1절을 누가 채웠나). 칸이 없으면 `user`로 읽는다 |
+| `plan-from` | 1절에서 에이전트의 제안이 시작하는 줄(첫 글줄이 0, 2026-12-28~). 다시 제안할 때 그 위의 글을 남긴다. 사용자가 1절을 확인하면 지운다. 없거나 그 줄이 소제목이 아니면 앱이 적은 「완료 조건 / 계획」 꼴의 마지막 자리를 쓰고, 그것도 없으면 있는 글을 모두 남긴다 |
 | `closed` | `{kind: pause|drop|done, at, note?}` (사용자가 닫음) |
 | `next` | 글자 또는 `{task, end-condition?, started?, dropped?, near?, gap?, rests?: [주장 id], first?}`. 뒤의 넷은 주제 탐색 후보의 칸 |
 | `claims` | 주장 목록. 아래 |
@@ -457,38 +462,38 @@ workbench/notes/
   - `verdict`는 `approve` · `send-back` · `pause` · `discard`. `from`은 `{chat, turn?}`. `mark`는 `{version, at?, items: [...], more?: [...]}`(판정 때의 지문, 아래).
   - `history`는 `{verdict, reason?, at, sent-at?, ended-at, by: rereport|replaced|rejudge}` 목록이다.
 
-- **에이전트의 보고 (`POST /api/researches/:rid/task-reports`, MCP `report_task`에서 `kind` 없이).** 보낸 칸만 고친다.
+- **에이전트의 보고 (`POST /api/researches/:rid/task-reports`, MCP `task_report`에서 `kind` 없이).** 보낸 칸만 고친다.
   - 칸: `taskId?` · `chat?`(MCP 입구가 붙이는 앱 안 대화 id) · `baseHash?` · `title?` · `slug?`(둘은 만들 때만 읽음) · `plan?{goal, endCondition[], plan}` · `summary?`(2절) · `process?`(3절) · `issues?`(4절) · `claims?{add[], update[]}` · `next?[]` · `outputs?[]`. 다른 칸은 400이다(판정 · 지문 · `from` · `plan-by` · 상태 · 옛 `kind` · `conclusion` 등).
   - 보낸 절은 그 절 본문을 통째로 바꾸고, 빈 글은 그 절을 비운다. 1절과 5절의 바이트는 바뀌지 않는다. 보낸 글이 절의 틀을 깨면(줄 맨 앞의 `## 1.` … `## 5.`, 닫지 않은 코드 울타리) 400이다. 서버는 쓰기 전에 다섯 절의 글이 있어야 할 글과 바이트로 같은지 견준다(2026-12-22~). 작업을 만들 때 1절에 적는 글도 같다.
   - 주장 id는 서버가 `C-01`부터 매긴다. `claims`는 하나라도 실패하면 아무것도 저장하지 않는다. `update`는 `id`와 보낸 에이전트 칸(`statement` · `evidence` · `condition` · `negative` · `question`)만 고친다.
   - `uses`는 `{theorem, conditions: [{condition, holds, why}]}`로 보내고, `holds`가 거짓인 조건이 하나라도 있으면 보고 전체를 거절한다. `tried`는 더하기만 한다: 앞의 것은 바뀌거나 빠지지 않고, `tried`만 보낸 `update`는 주장의 판정과 상태를 바꾸지 않는다.
   - 판정한 주장을 고칠 때: `verdict: send-back`인 주장을 고치면 판정 칸(`verdict` · `reason` · `judged-at` · `sent-at` · `mark`)이 `history`로 내려가고(`by: rereport`) 판정 대기가 된다. 다른 판정은 판정과 `mark`를 그대로 둔다. `add`의 `replaces`는 옛 주장에 `replaced-by`를 적고, 옛 판정이 `send-back`이면 `history`로 내린다(`by: replaced`).
-  - 아직 전달하지 못한 의견(`send-back`인데 `sent-at` 없음)이 있는 주장을 에이전트가 그 의견을 읽지 않은 채 고치거나 바꾸면 409이고 아무것도 쓰지 않는다. 답의 `error`에 의견의 글과 다시 보낼 `baseHash`가 있다. 그 `baseHash`(또는 `read_task`의 `v2.reportHash`)로 다시 보내면 받고, 그때를 `sent-at`으로 적어 `history`로 내린다. 의견의 글 없이 돌려주는 해시(보고의 응답 · 다른 409의 `currentHash`)는 판정 마디가 지금 값이 아니어서 의견을 읽은 것으로 치지 않는다(2026-12-22~).
-  - `plan`은 `plan-by: none`일 때 한 번만 받는다: 1절에 「목표 / 완료 조건 / 계획」 소제목으로 적고 `plan-by: agent`로 바꾼다. 그 밖에는 409다.
+  - 아직 전달하지 못한 의견(`send-back`인데 `sent-at` 없음)이 있는 주장을 에이전트가 그 의견을 읽지 않은 채 고치거나 바꾸면 409이고 아무것도 쓰지 않는다. 답의 `error`에 의견의 글과 다시 보낼 `baseHash`가 있다. 그 `baseHash`(또는 `task_read`의 `v2.reportHash`)로 다시 보내면 받고, 그때를 `sent-at`으로 적어 `history`로 내린다. 의견의 글 없이 돌려주는 해시(보고의 응답 · 다른 409의 `currentHash`)는 판정 마디가 지금 값이 아니어서 의견을 읽은 것으로 치지 않는다(2026-12-22~).
+  - `plan`은 사용자가 확인하기 전(`plan-by: none` · `agent`)에만 받는다(2026-12-28~, 그 전에는 `none`일 때 한 번): 1절에 「목표 / 완료 조건 / 계획」 소제목으로 적고 `plan-by: agent`로 바꾼다. 다시 보내면 앞의 제안만 바꾸고, 그 위에 사용자가 적은 글은 남긴다. `plan-by: user`면 409다.
   - `next`는 에이전트의 제안 목록을 통째로 바꾼다. 사용자가 시작하거나 뺀 항목(`started` · `dropped`)은 남는다.
   - `result-at`은 에이전트 구역(2–4절 · 주장의 에이전트 칸 · `next` · `outputs`)이 바뀌어 저장될 때만 적는다. `plan`만 보낸 보고와 실행 기록은 적지 않는다.
-  - `baseHash`는 작업의 `v2.reportHash`다(파일 해시가 아니다). 네 마디를 점으로 이은 글이고 첫 마디가 에이전트 구역, 뒤 셋이 1절 · 5절 · 판정이다. 서버는 첫 마디만 충돌로 본다(409, 지금 값을 `currentHash`로 돌려준다). 뒤 마디가 다르면 저장하고 응답의 `userChanged`(`plan` · `opinion` · `verdicts`)로 알린다. `baseHash` 없이는 빈 절 · 빈 `next` · `outputs` 채우기와 `claims.add` · `plan`만 된다.
+  - `baseHash`는 작업의 `v2.reportHash`다(파일 해시가 아니다). 네 마디를 점으로 이은 글이고 첫 마디가 에이전트 구역, 뒤 셋이 1절 · 5절 · 판정이다. 서버는 첫 마디만 충돌로 본다(409, 지금 값을 `currentHash`로 돌려준다). 뒤 마디가 다르면 저장하고 응답의 `userChanged`(`plan` · `opinion` · `verdicts`)로 알린다. `baseHash` 없이는 빈 절 · 빈 `next` · `outputs` 채우기와 `claims.add` · 첫 `plan`만 된다.
   - 닫은 작업(`closed`)의 보고는 409 「사용자가 닫음」이다.
   - 응답: `{taskId, hash, claimIds[], userChanged?}`.
 - **사용자가 쓰는 것 (명세 107).** 에이전트 이름표(`x-rw-agent`)가 붙은 요청은 모두 403이다. `task-format: 2`를 켠 저장소의 형식 2 작업에만 쓴다(그 밖에는 409). 앞은 모두 `/api/researches/:rid/tasks/:id`다.
   - `GET …/marks` → `{hash, status, claims: [{id, seen, result?, text?, items[], drift?[]}], delivery}`. `seen`은 지금 주장과 근거의 지문 하나다. `result`(`match` · `changed` · `unable`)와 항목의 `now` · `why` · `text`는 승인한 주장에만 있다. `drift`(2026-12-22~)는 계산 근거의 실행이 `out` · `in`에 적은 해시와 지금 파일이 다른 것 `{run, text}`이다. 판정과 상관없이 알리고 상태와 판정에 쓰지 않는다. 해시가 없는 것 · 짧은 `in` 해시 · 폴더 · 이 기기에 없는 파일 · 같은 번호의 실행이 둘인 것은 견주지 않는다. `status`는 이 비교까지 본 상태다(`GET …/tasks/:id`의 상태는 지문을 보지 않는다). 파일에 아무것도 쓰지 않는다.
   - `POST …/claims/:cid/verdict` `{verdict, reason?, seen}` → `{task, delivery}`. `seen`이 지금과 다르거나 해시하는 동안 그 주장 · 근거가 바뀌면 409다. `send-back`은 `reason`이 꼭 있어야 한다. 앞 판정이 있으면 `history`로 내린다(`by: rejudge`). 닫은 작업은 409다.
-  - `PUT …/plan` `{text?, baseHash}` → `{task}`. `plan-by: user`와 `plan-confirmed-at`을 적는다. `text`가 없으면 「이대로 확인」이고 본문은 그대로다. `PUT …/opinion` `{text, baseHash}` → `{task}`(5절). `baseHash`는 `v2.reportHash`이고 그 절의 마디만 견준다.
-  - `POST …/end-confirm` `{baseHash}`(주장이 없고 보고가 있는 작업) · `POST …/close` `{kind: pause|drop|done, note?}` · `POST …/reopen` → `{task}`. 주장의 판정 칸은 바뀌지 않는다.
+  - `PUT …/plan` `{text?, start?, baseHash}` → `{task, started?}`. `plan-by: user`와 `plan-confirmed-at`을 적는다. `text`가 없으면 「계획 승인」이고 본문은 그대로다. `start: true`(「승인하고 시작」, 2026-12-28~)면 승인을 적은 뒤 맡은 대화(없으면 주 대화)에 시작하라고 한 번 보낸다. 받을 대화가 이 컴퓨터에 없거나 이미 승인했거나 닫은 작업이면 아무것도 쓰지 않는다(409). `started: false`는 승인은 적었지만 보내지 못했다는 뜻이다. 파일에 새 칸은 없다. `PUT …/opinion` `{text, baseHash}` → `{task}`(5절). `baseHash`는 `v2.reportHash`이고 그 절의 마디만 견준다.
+  - `POST …/end-confirm` `{baseHash}`(주장이 없고 보고가 있는 작업) · `DELETE …/end-confirm`(확인 취소: `end-confirmed-at`을 지운다) · `POST …/close` `{kind: pause|drop|done, note?}`(닫은 작업은 다른 `kind`로 바꿀 때만) · `POST …/reopen` · `PUT …/title` `{title, was}`(머리말의 `title`만. `was` = 고치기 시작할 때 본 제목, 지금과 다르면 409) → `{task}`. 주장의 판정 칸은 바뀌지 않는다.
   - 노트에 반영 (명세 109, 2026-12-23~): `POST …/to-note` `{file, baseHash, section?, claims: [{id, mark}]}` · `POST …/to-note-again` `{file, baseHash, claim: {id, mark}}` → `{hash, key}`. `file` = 노트 파일, `baseHash` = 그 파일의 해시, `section` = `GET /api/researches/:rid/note-sections?file=`이 준 차례(없으면 노트 끝), `mark` = 화면이 본 지문의 해시, `key` = 수정 검토의 이름. `format: md` 노트에만 쓴다. 쓰기 직전에 지문과 노트를 다시 견주고 하나라도 다르면 아무것도 쓰지 않는다(409). `GET …/notes` → 이 작업의 주장이 든 노트, `GET /api/researches/:rid/note-claims?file=` → 그 노트의 출처 링크와 상태. 둘 다 노트 본문에서 계산하고 저장하지 않는다.
   - 의견 전달: `send-back`의 의견을 10초 모아 담당 대화에 한 번에 넣고, 넣은 뒤에만 `sent-at`을 적는다. 대화가 일하는 중이면 차례가 끝난 뒤에 넣는다. 맡은 대화가 없거나 보관했거나 이 컴퓨터의 이 프로젝트에 없으면 넣지 않고 새 대화도 열지 않는다. `POST …/send-opinions` → `{task, delivery}`는 남은 의견을 지금 보낸다. `delivery`는 `none`(보낼 것 없음) · `waiting`(모으는 중이거나 차례가 끝나기를 기다림) · `unsent`(남음) · `no-chat`(받을 대화 없음)이다.
-- **옛 형식 작업 옮기기 (명세 113, 2026-12-23~).** `POST /api/researches/:rid/task-converts` `{tasks[], start}` → `{chat}`(사용자만, 새 대화를 연다) · `POST …/tasks/:id/convert` `{chat}` → `{taskId, archived?, task}`(그 대화가 연 때 고른 작업만, 그 밖에는 403. MCP `convert_task`). `task-format: 2`가 없는 저장소와 끝남 · 중단은 409, 읽기 전용은 422다.
+- **옛 형식 작업 옮기기 (명세 113, 2026-12-23~).** `POST /api/researches/:rid/task-converts` `{tasks[], start}` → `{chat}`(사용자만, 새 대화를 연다) · `POST …/tasks/:id/convert` `{chat}` → `{taskId, archived?, task}`(그 대화가 연 때 고른 작업만, 그 밖에는 403. MCP `task_convert`). `task-format: 2`가 없는 저장소와 끝남 · 중단은 409, 읽기 전용은 422다.
   - 원문은 바꾸기 전에 `workbench/tasks/archive/<id>.md`에 그대로 둔다. 새 글이 쓰기 검사를 모두 통과한 뒤에 둔다: 거절된 옮기기는 보관 사본을 남기지 않는다. 작업 목록은 이 폴더를 읽지 않는다.
   - 옮기는 자리: `task` · `end-condition` · `avoid` → 1절, `conclusion`(결론) → 2절, 본문 → 3절(`#` · `##` 제목은 낮춘다), `issues` → 4절, `next`는 머리말에 그대로. `plan-by`는 `user`이고 `proposed`만 `agent`다. `claims`는 만들지 않는다.
   - 본문에서 빼는 것은 앱이 옛 작업을 만들 때 넣은 글뿐이다: 본문 맨 앞의 안내 주석(「결과는 머리말…에 적는다」)과, 그 본문에서 아래에 글이 없는 `## 요약과 결론` · `## 근거` 제목. 다른 주석과 글이 있는 제목은 그대로 옮긴다.
   - 형식 2에 자리가 없는 칸(상태 · 보고한 때 · 판정 · 기계 검사 · 확인 요청 · 앱이 모르는 칸)은 3절 끝 「옮기기 전 기록」에 글로 남긴다. 옛 파일에 형식 2의 칸(`chat` · `claims` · `closed` · `plan-by` 등)이 있으면 그 값도 여기 「그 밖의 칸」으로 옮긴다.
-  - 옮기고 이어서 일하는 대화는 3절을 보고할 때 옮긴 글과 「옮기기 전 기록」을 그대로 두고 그 아래에 덧붙인다(`report_task`의 `process`는 절을 통째로 바꾼다). 서버는 이것을 검사하지 않고 대화의 첫 말로만 알린다.
+  - 옮기고 이어서 일하는 대화는 3절을 보고할 때 옮긴 글과 「옮기기 전 기록」을 그대로 두고 그 아래에 덧붙인다(`task_report`의 `process`는 절을 통째로 바꾼다). 서버는 이것을 검사하지 않고 대화의 첫 말로만 알린다.
 - **노트의 출처 링크 (2026-12-23~).** `[작업 제목 · C-05](../tasks/<작업 id>.md#claim=C-05&mark=<sha256>)`. Markdown 노트의 글 뒤에 적는 보통 링크다. `mark`는 넣을 때 그 주장의 지문을 해시한 값이고, `at` · `git`과 항목의 차례는 넣지 않는다. 앱이 넣은 것과 사람 · 에이전트가 손으로 적은 것을 똑같이 읽는다. 머리말과 코드 안의 링크는 세지 않는다. 이 링크를 모르는 도구에서는 작업 파일로 가는 링크로 보인다.
 - **판정 때의 지문 (`mark`).** `{version: 1, at, items[], more[]}`. 네 판정 모두에 적는다. 항목은 `{kind, ref?, path?, hash, git?}`이고 `hash`는 전체 SHA-256이다. 적지 못한 항목은 `hash` 없이 `skip: too-many | no-access`다.
   - `statement` · `condition` · `question` · `negative`(주장의 칸, 늘 넷) · `run`(`ref` = 실행 id, `runs.jsonl`의 그 줄) · `file`(그 실행의 `out` · `in`마다 하나, `path` = 저장소 기준 경로, `git` = 판정 때 git이 추적했나. 작업물은 `ref` = `<작업물 id>@<판>`) · `lit`(`ref` = 문헌 id, 서지의 키 · DOI · arXiv 번호) · `record`(`ref` = 기록 id, 본문) · `note`(`ref` = 근거의 차례, 추론 근거와 문헌 근거의 글). 저장소 안의 원문 PDF(`workbench/materials/` 등)는 `file`로 따로 적는다. 라이브러리의 PDF는 저장소 밖이라 적지 않는다.
   - `more`(2026-12-22~, 항목의 모양은 `items`와 같고 비어도 적는다): `evidence-note`(`ref` = 실행 id · 기록 id, 그 근거의 글. `ref`가 `uses`면 쓴 정리와 그 조건) · `level`(`ref` = 문헌 id, 확인 수준) · `correction`(`ref` = 정정한 실행, 불일치한 검산, 반론이 있는 증명 검토의 id, 판정 때 알던 것마다 하나). 빈 글은 적지 않는다. `more`가 없는 지문은 그 전의 것이라, 지금 글이나 확인 수준이 있는 근거만 「비교 못 함」이고, 정정은 예전처럼 시각으로 가린다(정정의 `at`이 지문의 `at`과 같거나 뒤면 바뀜). 이 칸을 모르는 옛 판의 앱은 `items`만 견주고, 판정을 새로 적지 않는 한 `more`를 그대로 둔다.
   - 바뀜: 해시가 다름 · 실행이 정정됨(`supersedes`, 판정 때 알던 정정은 뺀다) · 근거 실행의 검산이 불일치(`checks.result: mismatch`, 판정 때 알던 것과 `supersedes`로 정정한 것은 뺀다. 2026-12-23~) · 그 주장의 증명 검토에 반론이 있음(`result: objection`, 판정 때 알던 것과 정정한 것과 옛 글을 본 것은 뺀다. 2026-12-23~) · 근거가 더해지거나 빠짐 · git이 추적하던 파일이 없음. 비교 못 함: git 밖 파일이 없음 · 읽기 권한 없음 · 300개를 넘는 폴더 · `skip` · 서지를 찾지 못함 · 지문이 없거나 모르는 `version`.
-- **실행 기록 (`workbench/tasks/<id>.runs.jsonl`, `POST /api/researches/:rid/task-runs`, MCP `record_run`).** 한 줄이 실행 하나인 JSON이다. 덧붙이기만 한다: 있는 줄을 고치거나 지우지 않는다. 작업 목록은 `.md`만 읽는다.
+- **실행 기록 (`workbench/tasks/<id>.runs.jsonl`, `POST /api/researches/:rid/task-runs`, MCP `task_run_add`).** 한 줄이 실행 하나인 JSON이다. 덧붙이기만 한다: 있는 줄을 고치거나 지우지 않는다. 작업 목록은 `.md`만 읽는다.
   - 에이전트가 넘기는 칸: `requestId`(필수) · `cmd` · `result` · `out?[]` · `kind?`(`calc` · `formal` · `build`, 비우면 줄에 적지 않고 `calc`로 읽는다) · `checks?{taskId, runId, result: match|mismatch|unable|no-criterion, criterion?, diff?}`(`match` · `mismatch`는 `criterion`이 필수, 기준 없이 다시 돌린 검산 `no-criterion`은 `diff`가 필수) · `in?[]` · `ext?[]`(`주소@40자 커밋`만) · `compare?`(`{rtol?, atol?}` 또는 글) · `supersedes?` · `lean?` · `finding?`(아래). 작업을 고르는 칸: `taskId?` · `chat?` · `title?` · `slug?`.
   - 서버가 채우는 칸: `format: 1` · `id`(`R1`…, 그 파일의 모든 줄 뒤 번호) · `at` · `agent` · `model`(앱이 그 대화에 정해 둔 모델, 모르면 없다. 에이전트가 보낸 값은 받지 않는다) · `chat` · `commit` · `dirty`(워크벤치 폴더 밖에 커밋 안 한 변경이 있는가) · `env{host, locks[경로#sha]}` · `out`의 칸(`{path, sha, bytes}` 또는 작업물이면 `{output, version, sha, bytes}`, 없는 파일은 `missing: true`) · `in`의 `경로#sha` · `fingerprint`(넘긴 칸의 해시).
   - 같은 `requestId`에 같은 내용이면 앞의 `id`를 돌려주고(`existing: true`) 줄을 더하지 않는다. 내용이 다르면 409다.
@@ -497,7 +502,7 @@ workbench/notes/
   - `result`가 1,000자를 넘거나 `lean`이 16KiB를 넘으면 원문을 `data-space/task-runs/<작업 id>/<실행 id>-result.txt` · `-lean.txt`에 두고 줄에는 `resultFile` · `leanFile`(`{path, sha, bytes}`)만 적는다.
   - `taskId`가 있으면 그 작업에 덧붙이고 작업을 만들지 않는다. 없으면 `chat`의 작업에 적고, 없으면 그때 만든다. `checks`가 있으면 `taskId`가 필수다. 닫은 작업에도 덧붙인다. 앱이 독립 검산을 시켜 연 대화(명세 110)는 시킨 실행의 `checks`만 적을 수 있고, `criterion`(사용자가 정한 기준)과 `commit`(다시 돌린 커밋)은 서버가 채운다. 옛 형식 · 읽기 전용 작업에는 적지 않는다.
   - 읽을 때(`GET …/tasks/:id/runs`): `format`이 `1`이 아닌 줄과 깨진 줄은 건너뛰고 수(`skipped`)만 센다. 증명 검토 줄은 `reviews`에 따로 주고, 검토한 뒤 글이 바뀐 것에는 `old: true`를 붙인다(저장하지 않는다). 두 기기가 같은 `id`를 만들었으면 `duplicates`로 알린다.
-- **증명 검토 줄 (같은 `<id>.runs.jsonl`, `POST /api/researches/:rid/task-reviews`, MCP `record_review`, 명세 110, 2026-12-23~).** `{format: 1, id, kind: "review", at, agent, model?, chat, requestId, claim, part?, seen{statement, condition, proof}, result, note, supersedes?}`. 실행이 아니라 `cmd` · `commit` · `env`가 없다. `id`는 실행과 한 줄로 센다.
+- **증명 검토 줄 (같은 `<id>.runs.jsonl`, `POST /api/researches/:rid/task-reviews`, MCP `proof_review_add`, 명세 110, 2026-12-23~).** `{format: 1, id, kind: "review", at, agent, model?, chat, requestId, claim, part?, seen{statement, condition, proof}, result, note, supersedes?}`. 실행이 아니라 `cmd` · `commit` · `env`가 없다. `id`는 실행과 한 줄로 센다.
   - 앱이 증명 검토를 시켜 연 대화만 적는다. 넘기는 칸은 `requestId` · `result` · `note`(1,000자까지) · `supersedes?`(자기가 적은 검토만)이고, 나머지는 서버가 채운다.
   - `result`: `objection`(반론 있음) · `no-objection`(반론 못 찾음, 증명됨이 아니다) · `inconclusive`(판단 불가).
   - `part`는 3절의 제목이다. 상위 제목을 ` › `로 잇고, 같은 이름이 또 있으면 뒤에 ` (2)`를 붙인다. 없으면 3절 전체다.
@@ -535,10 +540,11 @@ euler-check.svg:
 - 같은 내용을 `pnpm agent:status <저장소>`로 파일 없이 볼 수 있다. 기본은 짧은 요약(머리 · 목표 · 지금 할 것을 말하는 짧은 절, 다른 절은 이름과 크기만)이고, `--section <절 이름>`은 그 절만, `--full`은 전부다(MCP `project_status`도 같다. 에이전트가 읽는 양을 줄이려고, 10/15). 폴더를 여럿 주거나 연구 저장소들을 담은 폴더를 주거나 `--all`(이 컴퓨터 앱에 등록한 진행 중 프로젝트)이면 프로젝트마다 한 줄인 "한눈에" 표를 보인다(사용자 차례는 홈의 "확인 필요"와 같은 계산, MCP `overview`와 같은 표).
 - Git 맨 위 폴더에 추적 브랜치가 있으면 마지막으로 받은 refs 기준 뒤처짐·앞섬을 첫 안내 줄 바로 뒤에 경고한다(뒤처짐은 `FETCH_HEAD` 시각과 겹치는 파일도 표시). 요약은 fetch하지 않으며 하위 폴더 예제는 건너뛴다. 앱에서 원격을 확인하거나 받으면 `agent-status: true`인 요약도 다시 쓴다.
 - 앱 홈의 받기는 이 컴퓨터에만 있는 커밋이나 겹치는 파일이 없을 때 빨리 감기만 한다. 겹치지 않는 커밋 안 한 변경은 남겨 두고, 겹치면 파일 이름을 알리고 멈춘다(병합·리베이스·stash·덮어쓰기 없음).
-- 절 차례: 정본 위치 → 공통 규칙 → 폴더와 편집 규칙 → 프로젝트 규칙 → 할 일 → 맡긴 일 → 흐름 → 에이전트 수정 검토 대기 → 대기 중인 질문 → 대기 중인 지시 → 사용자 검토 대기 문서 → 원고 → 주제 → 노트 → 진술 → 자료 → 최근 7일 기록. 비어 있는 선택 절은 생략한다.
+- 절 차례: 정본 위치 → 공통 규칙 → 폴더와 편집 규칙 → 프로젝트 규칙 → 운영 문서 → 할 일 → 맡긴 일 → 흐름 → 에이전트 수정 검토 대기 → 대기 중인 질문 → 대기 중인 지시 → 사용자 검토 대기 문서 → 원고 → 주제 → 노트 → 진술 → 자료 → 최근 7일 기록. 비어 있는 선택 절은 생략한다.
 - 공통 규칙 절은 모든 연구 저장소에 통하는 규칙 파일(설정 폴더의 개인 저장소 사본 `personal/rules/research.md`, 또는 `RW_COMMON_RULES`가 가리키는 파일)이 있을 때만 보인다. 머리말, 맨 위 `# 제목`, 첫 절 앞의 머리 글을 떼고 절 제목을 한 단계 내린 그대로이고, 파일 경로와 머리말의 `status`, 우선순위(저장소 규칙은 더하거나 더 엄하게만, 그 일에 대한 사용자의 직접 지시가 가장 앞섬)를 안내 줄에 적는다. 앱은 설정 › 에이전트 › 공통 규칙에서만 이 파일을 쓴다: 사용자가 저장하면 머리말의 다른 칸은 두고 `status: accepted` · `updated` · `reviewed-by: 사용자` · `reviewed-at`을 오늘로 적고(저장이 확인), 개인 저장소 사본이면 먼저 받은 뒤 이 파일만 커밋해 올린다(커밋 `Update common research rules`, §13).
 - 폴더와 편집 규칙 절(§1.1)은 지금 있는 표준 폴더와 `folders:`의 고유 폴더, 그 밖의 맨 위 폴더를 보인다. `workbench/` 말고 표준 폴더가 없고 표준 배치도 쓰지 않으면 생략한다. 프로젝트 규칙 절은 `workbench/rules/`의 규칙을 제목·status와 함께 보인다(§13).
-- 흐름 절은 흐름(§16)이 있을 때만 보인다. 진행 중인 흐름마다 한 줄(질문 · 시도 수와 한도 · 판정 대기 · 결정 대기)이고, 자세한 것은 이어받기 요약(`problem_brief`, `pnpm agent:problem <폴더> brief <흐름>`)으로 읽는다. 짧은 요약에서는 지금 할 것 절이다. 흐름은 읽기만 하므로 홈 · 레일의 수에 넣지 않는다(12/23).
+- 운영 문서 절은 `workbench/operations/`의 글을 제목과 경로로만 보이고, 참고하는 글이고 지시가 아니라고 적는다(§13.1). 글이 없으면 생략한다.
+- 흐름 절은 흐름(§16)이 있을 때만 보인다. 진행 중인 흐름마다 한 줄(질문 · 시도 수와 한도 · 판정 대기 · 결정 대기)이고, 자세한 것은 이어받기 요약(`problem_brief`)으로 읽는다. 짧은 요약에서는 지금 할 것 절이다. 흐름은 읽기만 하므로 홈 · 레일의 수에 넣지 않는다(12/23).
 - 맡긴 일 절은 `priority`가 앞인 것부터(없으면 2), 같으면 최근에 맡긴 것부터 보인다.
 - 노트 절은 연구노트·계산 노트를 ● 진행 → ⏸︎ 멈춤 → ✓ 해결(사용자가 확인함, 고치기 전에 허락) → ■ 폐기 순으로 보인다. 같은 상태 안에서는 최근 고친 것부터다. 본문이 `note.md`이면 기록 대상 이름 `note-<폴더 slug>`·`calc-<폴더 slug>`도 보인다(영문·숫자·`.`·`_`·`-` 외 글자와 연속 `..`는 `_`로, 160자까지). `main.tex`에는 기록 칸이 없다.
 - 에이전트 수정 검토 대기는 앱 설정의 `agent-edits/edits-*.json`을 읽기만 한다. 바뀐 곳 수·에이전트·첫 고침 시각과 확인된 노트의 허락 대기를 보이고, 쓰기·검토 결정 뒤에 갱신한다. CLI는 `RW_CONFIG_DIR` 또는 기본 설정 폴더가 없으면 이 절을 생략한다.
@@ -547,7 +553,7 @@ euler-check.svg:
 
 ## 10. 공용 라이브러리
 
-앱 설정의 `library:`가 가리키는 폴더. 경로에 공백·`{}%\#~$^&`가 있으면 개념노트·문헌노트의 PDF만 만들지 못한다(bibtex가 읽지 못함). 라이브러리 자체의 작성 규칙은 그 저장소의 README가 정본이고, 여기서는 앱이 읽고 쓰는 모양만 적는다. git 저장소가 아니어도 된다: 설치 파일로 깐 앱이 처음 만드는 라이브러리는 git이 있으면 git 저장소로 시작하고(12/1, 첫 커밋 `Start from Emergence Workbench`에 틀의 파일), 이미 있는 폴더는 앱이 저장소로 바꾸지 않는다. git 기록이 없으면 에이전트 쓰기(`edit_concept`)는 누가 쓴 문단인지 알 수 없어 있던 문단의 고침을 모두 제안으로 둔다.
+앱 설정의 `library:`가 가리키는 폴더. 경로에 공백·`{}%\#~$^&`가 있으면 개념노트·문헌노트의 PDF만 만들지 못한다(bibtex가 읽지 못함). 라이브러리 자체의 작성 규칙은 그 저장소의 README가 정본이고, 여기서는 앱이 읽고 쓰는 모양만 적는다. git 저장소가 아니어도 된다: 설치 파일로 깐 앱이 처음 만드는 라이브러리는 git이 있으면 git 저장소로 시작하고(12/1, 첫 커밋 `Start from Emergence Workbench`에 틀의 파일), 이미 있는 폴더는 앱이 저장소로 바꾸지 않는다. git 기록이 없으면 에이전트 쓰기(`concept_edit`)는 누가 쓴 문단인지 알 수 없어 있던 문단의 고침을 모두 제안으로 둔다.
 
 | 경로 | 무엇 |
 |---|---|
@@ -581,7 +587,7 @@ euler-check.svg:
 노트로 읽는 범위(12/12, 명세 86 PR 2): 라이브러리 안의 모든 `.md`가 개념노트다. 그래서 옵시디언 볼트의 하위 폴더 · 한글 · 공백 이름 노트도 그대로 노트가 된다.
 
 - id: `concepts/` 바로 아래의 영문 · 숫자 이름(`[A-Za-z0-9][A-Za-z0-9._-]*`)은 예전처럼 파일 이름이 id다. 그 밖은 라이브러리 안 경로에서 `.md`를 뺀 것(`topology/Lie group`)이다. 맨 위의 영문 · 숫자 이름 노트는 `concepts/`에 같은 이름이 없을 때만 읽는다.
-- 빼는 것: 점으로 시작하는 폴더 · 파일, 맨 위와 `concepts/`의 `README.md`, 맨 위의 `AGENTS.md` · `CLAUDE.md`, 앱 폴더 `preamble/` · `study/` · `figures/` · `pdfs/` · `papers/` · `comments/` · `workbench/`, `concepts/attachments/`, 옆 메모 `*.memo.md`, 다른 git 저장소(`.git`이 든 폴더), 앱에 등록한 프로젝트 폴더.
+- 빼는 것: 점으로 시작하는 폴더 · 파일, 맨 위와 `concepts/`의 `README.md`, 맨 위의 `AGENTS.md` · `CLAUDE.md` · `INTERFACES.md`, `.workbench/docs.yaml`의 `docs: [이름.md]`에 적힌 맨 위의 글(사용자가 운영 문서로 정한 것, 12/28~), 앱 폴더 `preamble/` · `study/` · `figures/` · `pdfs/` · `papers/` · `comments/` · `workbench/`, `concepts/attachments/`, 옆 메모 `*.memo.md`, 다른 git 저장소(`.git`이 든 폴더), 앱에 등록한 프로젝트 폴더.
 - 읽지 않은 노트 꼴 파일(id가 겹치거나 id가 될 수 없는 이름)은 지식 화면이 알린다.
 
 옵시디언 볼트로 쓸 때의 권장 배치: 작업 폴더(`<문서>/EmergenceWorkbench/`)를 볼트로 열고, 그 안에 라이브러리와 프로젝트 폴더를 나란히 둔다. 라이브러리와 프로젝트는 저마다 git 저장소이고, 작업 폴더는 git 저장소가 아니다. 다른 배치도 된다: 앱은 볼트의 뿌리를 가정하지 않는다. 볼트에 든 프로젝트의 `workbench/`는 옵시디언 설정의 Excluded files로 숨긴다.
@@ -603,7 +609,7 @@ checked:
 ```
 
 - id: §10의 「노트로 읽는 범위」. 앱이 새로 만드는 노트는 `concepts/<제목>.md`다(12/12, 명세 86 PR 3). 제목에서 파일 이름에 못 쓰는 글자 `/ \ : * ? " < > |`와 링크에 못 쓰는 `# ^ [ ]`만 `-`로 바꾼다. 같은 이름(대소문자만 다른 것 포함)이 있으면 `<제목> 2`, `<제목> 3` …이다. 옛 LaTeX 개념노트(`.tex`)는 예전처럼 영문 · 숫자 id다.
-- 키: `title`, `aliases`, `subjects`(분류 나무가 있을 때) 또는 옛 `subject`("A › B"), `sources`(bib 키), `related`, `sources_unsorted`, `study`, `checked: {at, hash}`, `locked: true`, `review: todo`. 앱이 쓰기만 하는 키: `drafted_by`, `drafted`.
+- 키: `title`, `aliases`, `subjects`(분류 나무가 있을 때) 또는 옛 `subject`("A › B"), `sources`(bib 키), `related`, `sources_unsorted`, `study`, `checked: {at, hash}`, `locked: true`, `review: todo`, `scope: shared`(프로젝트 공통지식. 없으면 일반지식이다, 명세 165). 앱이 쓰기만 하는 키: `drafted_by`, `drafted`.
 - `status` 키는 없다. "확인함"은 `checked.hash`가 지금 본문(CRLF→LF, 앞뒤 공백 제거)의 hash와 같을 때다. 머리말만 바꾸면 확인이 풀리지 않는다.
 - `locked: true`인 노트는 앱이 본문을 고치지 않는다(423).
 - "틀뿐"(`제목·틀뿐`), "빈 절", "TODO" 같은 미완성 표시는 본문에서 계산하며 저장하지 않는다.
@@ -622,10 +628,10 @@ checked:
 
 논문의 메모 · 질문 · 하이라이트는 연구 저장소 기록(§6)과 같은 형식으로 `<라이브러리>/.workbench/comments/paper-<bib 키>.md`에 둔다. 논문 하나에 파일 하나이고, 개념노트 기록(§10.5)과 같은 자리 · 같은 API(`_library`)다. 첫 줄 머리는 `# 코멘트 · 논문 <제목>`(옮기기가 처음 만든 파일은 `# 코멘트 · 논문 <bib 키>`: 두 컴퓨터의 bib가 달라도 같은 바이트가 되게), 원문은 `<!-- rw-source: <bib 키>.pdf -->`이다. 쪽은 **1부터**, 사각형은 **왼쪽 위 기준** `[x, y, w, h]`(PDF 점)로 §6과 같다.
 
-**옛 형식 옮기기.** 11/29 전에는 정리 하나가 파일 하나였다: `comments/<bib 키>/c-YYYYMMDD-HHMMSS.md`, 머리말 `id` · `kind`(`메모` · `코멘트` · `질문` · `하이라이트`) · `state`(질문만) · `color` · `project` · `page`(**0부터**) · `rects`(**왼쪽 아래 기준** `[x1, y1, x2, y2]`, Zotero 방식) · `pageHeight` · `quote: {exact}` · `created`, 답은 본문의 `### 답 · …`. 앱은 켤 때와 라이브러리 기록 · 논문 목록을 읽을 때 이 폴더가 있으면 한 번 옮긴다(`apps/server/src/paperNotesMigrate.ts`, 옛 폴더가 그대로면 다시 보지 않는다). 에이전트 도구(`list_records` · `pnpm agent:records <라이브러리>`)는 옮긴 뒤의 기록 파일만 읽는다: 앱이 아직 돌지 않은 곳에서는 옛 정리가 보이지 않는다.
+**옛 형식 옮기기.** 11/29 전에는 정리 하나가 파일 하나였다: `comments/<bib 키>/c-YYYYMMDD-HHMMSS.md`, 머리말 `id` · `kind`(`메모` · `코멘트` · `질문` · `하이라이트`) · `state`(질문만) · `color` · `project` · `page`(**0부터**) · `rects`(**왼쪽 아래 기준** `[x1, y1, x2, y2]`, Zotero 방식) · `pageHeight` · `quote: {exact}` · `created`, 답은 본문의 `### 답 · …`. 앱은 켤 때와 라이브러리 기록 · 논문 목록을 읽을 때 이 폴더가 있으면 한 번 옮긴다(`apps/server/src/paperNotesMigrate.ts`, 옛 폴더가 그대로면 다시 보지 않는다). 에이전트 도구(`record_list` · `pnpm agent:records <라이브러리>`)는 옮긴 뒤의 기록 파일만 읽는다: 앱이 아직 돌지 않은 곳에서는 옛 정리가 보이지 않는다.
 
 - 바꾸는 것: 쪽 `page + 1`, 사각형 `[x1, y1, x2, y2]` → `[x1, pageHeight − y2, x2 − x1, y2 − y1]`(소수 둘째 자리), 종류 `코멘트` → `메모`. id · 답(쓴 이 · 시각 · 글) · 상태 · 색 · 인용은 그대로이고, `project` · `created` · `pageHeight`는 정보 줄에 남긴다(§6.2). 쓴 이는 `src: user`. 자리는 있는데 `pageHeight`가 없거나 자리 모양이 틀리면 자리 없이 옮기고(옛 화면도 자리 없이 보였다) 원래 값을 정보 줄 `oldRects`(왼쪽 아래 기준 그대로)에 남긴다. 파일 맨 앞 BOM과 CRLF는 읽을 때 뗀다. 본문 · 답의 줄이 머리 · 상태 줄로 읽히지 않게 §6.2처럼 `\`를 붙인다.
-- 차례: 옛 파일을 읽고 → 기록 파일에 아직 없고 옮긴 적도 없는 id만 덧붙이며, 옮긴 id를 머리(첫 기록 앞)의 한 줄 `<!-- rw-migrated: <id> <id> … -->`에 적고(파일 전체를 임시 파일로 써서 바꾼다) → 다시 읽어 확인한 뒤 → 확인한 옛 파일만 `comments/.migrated/<bib 키>/`로 옮긴다. 앱 · 에이전트는 이 줄을 고치지 않는다. 지우지 않는다. 기록 파일에 원본 줄(`rw-source`)이 없으면(에이전트가 `add_record`로 먼저 만든 파일) 처음 손댈 때 제목 줄 다음에 더한다. 보관 폴더 `comments/.migrated/`에는 `*` 한 줄의 `.gitignore`를 두어(라이브러리 맨 위 `.gitignore`는 고치지 않는다) git이 보지 않는다: 누가 커밋해 다른 컴퓨터의 저절로 받기를 막는 일이 없게. 어디서 멈춰도 정리는 옛 자리나 기록 파일 가운데 적어도 한 곳에 있고, 다음에 돌면 남은 차례부터 잇는다.
+- 차례: 옛 파일을 읽고 → 기록 파일에 아직 없고 옮긴 적도 없는 id만 덧붙이며, 옮긴 id를 머리(첫 기록 앞)의 한 줄 `<!-- rw-migrated: <id> <id> … -->`에 적고(파일 전체를 임시 파일로 써서 바꾼다) → 다시 읽어 확인한 뒤 → 확인한 옛 파일만 `comments/.migrated/<bib 키>/`로 옮긴다. 앱 · 에이전트는 이 줄을 고치지 않는다. 지우지 않는다. 기록 파일에 원본 줄(`rw-source`)이 없으면(에이전트가 `record_add`로 먼저 만든 파일) 처음 손댈 때 제목 줄 다음에 더한다. 보관 폴더 `comments/.migrated/`에는 `*` 한 줄의 `.gitignore`를 두어(라이브러리 맨 위 `.gitignore`는 고치지 않는다) git이 보지 않는다: 누가 커밋해 다른 컴퓨터의 저절로 받기를 막는 일이 없게. 어디서 멈춰도 정리는 옛 자리나 기록 파일 가운데 적어도 한 곳에 있고, 다음에 돌면 남은 차례부터 잇는다.
 - 두 컴퓨터: 같은 id는 두 번 쓰지 않는다. 받기로 옛 파일이 다시 와도 id가 기록 파일에 있거나 `rw-migrated`에 있으면(옮긴 뒤 지웠거나 보관으로 옮긴 기록도) 쓰지 않고 보관으로 옮긴다(보관에 같은 글이 있으면 옛 자리의 것만 빼고, 글이 다르면 `<id>.2.md`로 둘 다 남긴다). 옛 앱에서 글이나 답이 바뀌어 다시 온 것(보관에 옮긴 때의 옛 파일이 있으면 그것과, 없으면 기록 파일의 그 기록과 견주어 본문이 다르거나 기록에 없는 답(쓴 이 · 시각 · 글)이 있을 때)은 기록을 고치지 않고 앱 메모 한 장(`## <id>-changed · 메모 · 전체`, `src: app`)으로 알린다. 옮긴 뒤 앱에서 그 기록의 글을 고쳤으면 이 메모가 잘못 뜰 수 있다. 옮기기는 시각처럼 그때의 값을 쓰지 않아, 두 컴퓨터에 같은 옛 정리가 있고 기록 파일이 아직 없을 때만 같은 바이트가 된다. 두 컴퓨터가 같은 논문의 서로 다른 옛 정리를 각각 옮기면(또는 한쪽에 기록 파일이 이미 있으면) 두 쪽이 같은 파일을 따로 더한 것이라 기록 올리기의 세 갈래 합치기(`pathsync.ts`)가 부딪혀 라이브러리 올리기가 멈춘다. 그때는 터미널에서 `git pull --rebase`로 합친다(기록은 잃지 않는다). 옛 폴더를 지운 것은 기록 올리기(`.workbench/comments`만)에 들지 않아 커밋되지 않은 변경으로 남는다.
 - 머리말을 읽지 못한 옛 파일(없거나 깨짐, 쪽이 정수가 아님)은 그 자리에 두고, 기록 파일에 앱이 쓴 메모 한 장(`## <id>-unread · 메모 · 전체`, `src: app`, 까닭은 짧은 말로만, 경로는 라이브러리 안 경로만)으로 알린다. 파일을 읽는 것 자체가 실패하면(권한 `EACCES`, iCloud에서 아직 받지 않음, 디스크 오류) 메모를 쓰지 않고 실패로 두어(서버 기록에 오류 이름만) 1분 뒤 다시 해 본다. 알림 메모는 목록의 기록 수에 넣지 않는다. 고치면 다음에 옮긴다(옛 폴더의 파일 이름 · 바뀐 때 · 크기가 달라지면 다시 본다. 이미 쓴 알림 메모는 남으니 끝냄으로 둔다). 키 하나를 옮기다 오류가 나도 다른 키는 옮긴다. bib 키를 대상 이름으로 바꾼 것이 다른 논문의 기록 파일(다른 `rw-source`, 또는 `rw-source`가 없는데 키에 `:` · `+`가 있어 대상 이름과 다름)과 겹칠 수 있으면 그 키는 옮기지 않는다.
 - Zotero: 지금 앱에는 Zotero에서 가져오거나 내보내는 기능이 없다. 만들 때는 가져오며 위 식으로 왼쪽 위 기준으로 바꿔 쓰고, 내보낼 때 거꾸로 바꾼다(`screenToZotero`).
@@ -634,7 +640,7 @@ checked:
 
 개념노트의 메모 · 할 일 · 질문 · 지시는 (논문 기록 §10.3과 함께) 연구 저장소 기록(§6)과 같은 형식으로 `<라이브러리>/.workbench/comments/concept-<개념노트 id>.md`에 둔다. 개념노트 하나에 파일 하나이고, 카드는 그 파일 안에 쌓인다. 첫 줄 머리는 `# 코멘트 · 개념노트 <제목>`, 원문은 `<!-- rw-source: <노트 파일> -->`(예전 id는 `concepts/<id>.md`)이며, 해시를 붙인 기록 이름의 노트 id는 이 줄에서 읽는다.  고른 글의 줄 번호는 머리말을 센 파일 줄 번호다.
 
-- 앱 API는 연구 기록과 같은 `/api/researches/:rid/comments…`에 rid 자리로 `_library`(`LIBRARY_RID`)를 넣는다. MCP 기록 도구(`list_records` · `read_records` · `answer_record` · `add_record`)도 `project: _library`로 같고, 앱 서버 없이는 `pnpm agent:records <라이브러리 폴더>` · `pnpm agent:answer <라이브러리 폴더> …`.
+- 앱 API는 연구 기록과 같은 `/api/researches/:rid/comments…`에 rid 자리로 `_library`(`LIBRARY_RID`)를 넣는다. MCP 기록 도구(`record_list` · `record_read` · `record_answer` · `record_add`)도 `project: _library`로 같고, 앱 서버 없이는 `pnpm agent:records <라이브러리 폴더>` · `pnpm agent:answer <라이브러리 폴더> …`.
 - 연구 저장소와 같은 장치가 돈다: 기록을 쓰면 30초 뒤 `.workbench/comments`(와 있으면 `.workbench/log`)와 옛 자리 `workbench/comments` · `workbench/log`만 올리고, 10분마다 받으며, 설정 › 에이전트의 지시 처리가 라이브러리의 지시도 맥의 Claude에게 넘긴다(작업 폴더는 라이브러리, 규칙은 라이브러리 `AGENTS.md`).
 - 화면(10/18 3b): 개념노트 오른쪽 사이드바 "기록"은 프로젝트 기록과 같은 패널이다. 앱은 `concepts/<id>.memo.md`를 더 읽지도 쓰지도 않는다. Study에서 개념노트를 만들면 원문은 이 파일의 할 일 한 장(옮기기)과 메모 한 장(원문)이 된다.
 - 라이브러리 기록 모음(`GET …/_library/records`)에는 빈 `project` 묶음이 없다(라이브러리에는 프로젝트가 없다).
@@ -642,7 +648,7 @@ checked:
 
 ### 10.6 공부 (`study/<id>.yaml`, 2026-11-10 "공부는 지식 라이브러리에", 11/11 "회차별 계획")
 
-책 · 강의 하나가 파일 하나다. 정리한 내용은 개념노트(§10.1)에 쌓고, 이 파일은 장(강의는 회차)마다 계획과 진도만 가진다. 지식 화면 왼쪽 사이드바 「공부」에서 보고 고친다.
+책 · 강의 하나가 파일 하나다. 정리한 내용은 개념노트(§10.1)에 쌓고, 이 파일은 장(강의는 회차)마다 계획과 진도만 가진다. 왼쪽 레일의 「공부」에서 보고 고친다.
 
 ```yaml
 title: Graph Theory
@@ -700,12 +706,13 @@ chapters:
 
 | 파일 | 무엇 |
 |---|---|
-| `config.yaml` | 등록한 연구(`researches: [{id, path, kind?, fields?, state?, rail?}]`; `rail: true`면 멈춤 · 완료여도 레일에 보인다), `library`, 라이브러리를 맞추는 방식 `librarySync`(`folder`면 동기화 폴더가 맞추고 앱은 라이브러리를 GitHub로 저절로 올리거나 받지 않는다. 없거나 `github`면 지금처럼. 컴퓨터마다 따로), `pdfFolders`(비면 라이브러리의 `pdfs/`), `personalRepo`, `engine`, `ui`(첫 화면 위젯 배치 `ui.layouts: {<화면 종류>: [{id, x, y, w, h, period?, amount?, view?}]}` 포함, 12/5: 화면 종류는 `project`, 라이브러리 첫 화면 `knowledge` · `papers` · `figures`, 앱 홈 `home`(위젯 `projects` · `calendar` · `memos` · `answers` · `notes`)(12/6), 목록에 없는 위젯은 숨김, 화면 종류가 없으면 기본 배치, 모르는 id는 읽을 때 버림), 서식, 내 정보(`authors` · `gitIdentity`, 고친 때 `meAt`)와 네트워킹 사람(`people`, 고친 때 `peopleAt`): 둘 다 개인 저장소의 `_settings/<컴퓨터>/config.yaml`을 거쳐 더 늦게 고친 컴퓨터를 따른다(`meSync.ts`. 사람 목록은 고친 때가 없던 예전 목록끼리 합친다). 켠 기능 `plugins: {<id>: {installed, at}}`(설정 › 기능. 단체방 · 토론은 아직 플러그인이 아니어도 `group-room`으로 적는다)와 새 설치 표식 `firstRun`(ISO 시각, 12/2: 실사용 서버가 처음 켤 때 설정 파일 · `agent-chats/`가 없으면 이것만 적은 파일을 만든다. 있으면 실험인 흐름 · 에이전트 제안 · 단체방 · 토론이 처음에 꺼져 있고, 없으면 옛 설치라 `plugins:`에 적지 않은 그 실험을 켜진 것으로 본다. 파일은 바꾸지 않는다. 화면 언어 `ui.language`를 적지 않았으면 새 설치는 `en`(12/2 「배포 버전은 영어를 기본으로」), 옛 설치는 프로젝트가 있으면 `ko`, 없으면 `system`), 여러 기기로 쓰기 `multiDevice`(true · false, 설정 › 고급, 12/2: 없으면 `firstRun`이 있는 새 설치는 꺼짐, 옛 설치는 켜짐. 개인 저장소에 서버(`_settings/server.yaml`)가 정해져 있거나 폰에서 보기가 켜져 있으면 이 값과 상관없이 켜짐. 꺼져 있으면 여러 기기 칸을 숨길 뿐 서버 알림 · 대화 넘기기는 `server.yaml`을 따른다). 시작하기의 진행 `tutorial: {state?, at?, project?, note?, example?, since?}`(12/2: `state`는 `done` · `skipped`와 그 때 `at`, `project` · `note`는 ② 폴더 고르기에서 고른 프로젝트 id와 노트 파일, `example`은 시작하기가 예제 노트를 만들었으면 true, `since`는 ③에서 질문을 세기 시작한 기록 id 꼴 시각. `firstRun`이 있고 `state`가 없으면 앱이 홈 대신 시작하기를 연다. 다시 보기는 이 키를 지운다). 앱이 저장할 때 전체를 다시 쓰므로 주석은 사라진다. 앱이 모르는 맨 위 키(다른 맥의 새 버전이 더한 설정 등)는 저장할 때 그대로 남긴다 |
+| `config.yaml` | 등록한 연구(`researches: [{id, path, kind?, fields?, state?, rail?}]`; `rail: true`면 멈춤 · 완료여도 레일에 보인다), `library`, 라이브러리를 맞추는 방식 `librarySync`(`folder`면 동기화 폴더가 맞추고 앱은 라이브러리를 GitHub로 저절로 올리거나 받지 않는다. 없거나 `github`면 지금처럼. 컴퓨터마다 따로), `pdfFolders`(비면 라이브러리의 `pdfs/`), `personalRepo`, `engine`, `ui`(첫 화면 위젯 배치 `ui.layouts: {<화면 종류>: [{id, x, y, w, h, period?, amount?, view?}]}` 포함, 12/5: 화면 종류는 `project`, 라이브러리 첫 화면 `knowledge` · `papers` · `figures`, 앱 홈 `home`(위젯 `projects` · `calendar` · `memos` · `answers` · `notes`)(12/6), 목록에 없는 위젯은 숨김, 화면 종류가 없으면 기본 배치, 모르는 id는 읽을 때 버림), 서식, 내 정보(`authors` · `gitIdentity`, 고친 때 `meAt`)와 네트워킹 사람(`people`, 고친 때 `peopleAt`): 둘 다 개인 저장소의 `_settings/<컴퓨터>/config.yaml`을 거쳐 더 늦게 고친 컴퓨터를 따른다(`meSync.ts`. 사람 목록은 고친 때가 없던 예전 목록끼리 합친다). 켠 기능 `plugins: {<id>: {installed, at}}`(설정 › 확장 기능. 단체방 · 토론은 아직 플러그인이 아니어도 `group-room`으로 적는다)와 새 설치 표식 `firstRun`(ISO 시각, 12/2: 실사용 서버가 처음 켤 때 설정 파일 · `agent-chats/`가 없으면 이것만 적은 파일을 만든다. 있으면 실험인 흐름 · 에이전트 제안 · 단체방 · 토론이 처음에 꺼져 있고, 없으면 옛 설치라 `plugins:`에 적지 않은 그 실험을 켜진 것으로 본다. 파일은 바꾸지 않는다. 화면 언어 `ui.language`를 적지 않았으면 새 설치는 `en`(12/2 「배포 버전은 영어를 기본으로」), 옛 설치는 프로젝트가 있으면 `ko`, 없으면 `system`), 여러 기기로 쓰기 `multiDevice`(true · false, 설정 › 고급, 12/2: 없으면 `firstRun`이 있는 새 설치는 꺼짐, 옛 설치는 켜짐. 개인 저장소에 서버(`_settings/server.yaml`)가 정해져 있거나 폰에서 보기가 켜져 있으면 이 값과 상관없이 켜짐. 꺼져 있으면 여러 기기 칸을 숨길 뿐 서버 알림 · 대화 넘기기는 `server.yaml`을 따른다). 시작하기의 진행 `tutorial: {state?, at?, project?, note?, example?, since?}`(12/2: `state`는 `done` · `skipped`와 그 때 `at`, `project` · `note`는 ② 폴더 고르기에서 고른 프로젝트 id와 노트 파일, `example`은 시작하기가 예제 노트를 만들었으면 true, `since`는 ③에서 질문을 세기 시작한 기록 id 꼴 시각. `firstRun`이 있고 `state`가 없으면 앱이 홈 대신 시작하기를 연다. 다시 보기는 이 키를 지운다). 앱이 저장할 때 전체를 다시 쓰므로 주석은 사라진다. 앱이 모르는 맨 위 키(다른 맥의 새 버전이 더한 설정 등)는 저장할 때 그대로 남긴다 |
 | `latex-files/` | 앱에 싣지 않는 서식 스타일 파일. `config.yaml` 서식의 `files:`에 적은 이름을 앱의 `templates/latex/`에서 먼저, 없으면 여기서 찾는다 |
 | `index/concepts-*.sqlite` | 개념 색인 (지워도 다시 만듦) |
 | `figure-cache/` | tikz 그림 캐시, 이름은 `<원본 해시>-<엔진 · 서식 해시>.svg` (지워도 됨) |
 | `agent-edits/edits-*.json` | 에이전트 고침 기록. 깨지면 `.broken-<시각>`으로 옮기고 새로 시작 |
 | `papers-opened.json` | 논문을 연 시각 |
+| `trash/<id>/` | 앱 휴지통(명세 93). 저장 공간을 정리하며 옮긴, 다시 만들지 못하는 것. `trash.yaml`(`kind`, `name`, `place?`, `at`, `files: [{as, from}]`)과 `files/<as>`. `from`은 원래 경로다. 15일 뒤 목록을 읽을 때 비운다. `trash.yaml`을 읽지 못하는 항목은 저절로 비우지 않는다. 연구 저장소의 노트 휴지통(§4.3)과 다르다 |
 | `personal/`, `backup/` | 개인 저장소·백업 사본 |
 | `agent-chats/<id>.json` | 에이전트 대화 (보관하며 압축한 원문은 `<id>.items.json.gz`). `titleBy`는 누가 정한 제목인지다(12/2): `line` = 첫 말의 첫 줄이나 피드백 대화의 자른 원문(12/23)(첫 답을 마칠 때 에이전트가 `chat_title`로 한 번 짓는다) · `agent` = 에이전트가 지음 · `user` = 사용자가 바꿈(에이전트가 덮지 않는다). 없으면 앱 · 중앙이 주고 연 제목이나 12/2 전 대화라 그대로 둔다. `jobs`는 백그라운드 일(하위 에이전트 · 뒤에서 도는 명령 · 모니터: id = SDK task_id · 종류 · 이름 · 상태 · 시각 · 결과 한 줄 · 물은 허락 카드 id, 대화마다 30개까지, `agentJobs.ts`, 11/30)이고 앱이 다시 켜지면 돌던 일은 멈춤으로 적는다. 맞추기가 개인 저장소의 `_chats/<컴퓨터>/<id>.json`으로 줄인 사본(`{row, items}`: 내 지시 · 에이전트 글 · 고친 파일 이름 · 오류)을 올리고, 다른 컴퓨터는 그것을 보관함에서 읽기만 한다(`agentShare.ts`, 11/20) |
 | `account-sync.json` | 설치판 계정 동기화(`accountSync.ts`)가 다른 컴퓨터의 프로젝트를 모두 받은 계정 (`restored: [로그인]`). 계정마다 한 번만 받으므로, 뒤에 프로젝트를 빼도 다시 받지 않는다 |
@@ -735,13 +742,25 @@ workbench/
   rules/writing-style.md                        이 프로젝트에만 해당하는 규칙 하나
 ```
 
-- 파일 이름: 결정은 `^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*\.md$`, 규칙은 `^[a-z0-9][a-z0-9-]*\.md$`. 폴더 맨 위만 읽는다.
+- 파일 이름: 결정은 `^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]*\.md$`, 규칙은 `^[a-z0-9][a-z0-9-]*\.md$`. `decisions/`는 맨 위만, `rules/`는 맨 위와 한 겹 폴더(`rules/<폴더>/`, 명세 158)를 읽는다.
 - 머리말: `title`(없으면 첫 `# 제목`, 그것도 없으면 파일 이름)과 `status`. status는 검토 문서와 같은 말이다: `draft`·`in-progress` 쓰는 중, `in-review` 사용자 검토 대기, `accepted` 승인, `closed`·`superseded` 끝남(`core/review-status.ts`, 옛 이름도 받는다).
 - 두 폴더의 문서는 `sources.reviews`에 적지 않아도 검토 문서로 읽는다: `in-review`면 "사용자 검토 대기 문서"에 들어가고 작업 탭의 검토 대기 수에 센다. `in-review`인 규칙도 따르되, 승인된 규칙으로 보고하지 않는다.
 - `accepted` 규칙과 결정은 사용자가 허락한 뒤에만 고친다. 결정을 뒤집을 때는 고치지 않고 새 결정을 쓰고 옛 것을 `superseded`로 둔다.
 - `STATUS.md` 정본 위치에 두 폴더의 수가, "프로젝트 규칙" 절에 규칙 목록이 보인다(§9). `agent:check`는 이름 모양, 머리말·YAML, `status`, 제목을 본다.
-- 규칙과 맨 위 `AGENTS.md` · `CLAUDE.md`는 사용자가 프로젝트 정보 › 규칙에서 고치고 잠근다(명세 126, `guideFiles.ts`). 앱은 본문만 쓰고 머리말은 그대로 둔다. 잠금은 머리말의 `locked: true`이고, 잠긴 파일은 423, 그 사이 바뀐 파일은 409, 에이전트의 요청은 403으로 거절한다. `agent:check`는 잠긴 파일이 바뀐 것을 알린다.
-- 앱은 `decisions/`를 쓰지 않는다(파일이 바뀌면 작업 탭이 다시 읽기만 한다).
+- 규칙과 맨 위 `AGENTS.md` · `CLAUDE.md`는 사용자가 프로젝트 정보 › 규칙과 운영에서 고치고 잠근다(명세 126, `guideFiles.ts`). 앱은 본문만 쓰고 머리말은 그대로 둔다. 잠금은 머리말의 `locked: true`이고, 잠긴 파일은 423, 그 사이 바뀐 파일은 409, 에이전트의 요청은 403으로 거절한다. 프로젝트 대화의 셸과 쓰기 도구도 잠긴 파일을 쓰지 못한다(`guideLocks.ts`). `agent:check`는 잠긴 파일이 바뀐 것을 알린다.
+- 에이전트는 이 파일들을 바꿀 글을 `guide_propose`로 카드에 낸다(명세 126, `agentGuideCard.ts`). 사용자가 카드에서 승인할 때만 앱이 본문에 쓴다. 카드를 연 뒤 파일이 바뀌었으면 쓰지 않는다. 잠긴 파일은 승인한 그 한 번만 쓰고 `locked: true`는 남긴다.
+- 새 결정과 새 규칙도 `guide_propose`로 낸다(12/28, `createGuide`). 사용자가 카드에서 승인할 때만 앱이 `status: accepted` 머리말을 붙여 파일을 만든다. 같은 이름이 있으면 쓰지 않는다. 옛 결정을 대신하는 결정이면 옛 결정의 머리말 `status`만 `superseded`로 바꾼다. 앱은 그 밖에는 `decisions/`를 쓰지 않는다.
+
+### 13.1 운영 문서 (`operations/`, 명세 158)
+
+기호표 · 용어 · 파일 안내처럼 일하면서 자주 고치는 참고 글이다. 규칙과 달리 에이전트가 승인 없이 고친다. 지시가 아니다. 규칙과 다르면 규칙을 따른다(`operatingDocs.ts`).
+
+- 자리: `workbench/operations/<이름>.md`와 `workbench/operations/<폴더>/<이름>.md`. 폴더 이름이 화면에 보이는 이름이다. 더 깊은 폴더와 링크는 읽지 않는다. 파일 이름의 꼴과 제목을 정하는 법은 규칙과 같다. 앱은 `operations/`와 `rules/`를 통틀어 같은 파일 이름을 새로 만들지 않는다.
+- 에이전트는 `note_read` · `note_edit`로 읽고 고친다. 자기가 쓴 문단은 바로 고치고 수정 검토에 올리지 않는다. 사용자가 쓴 문단과 누가 썼는지 모르는 문단의 고침은 제안이 된다. 커밋하지 못한 고침은 수정 검토에 올린다. 작업 노트(§4)와 같다.
+- 새 글은 `note_new`의 `operations`로, 운영 안에서 폴더 옮기기는 `note_move`의 `to_group`으로 한다. 기다리는 제안이 있거나 같은 이름의 파일이 있으면 옮기지 않는다. 에이전트는 규칙이나 노트를 운영 문서로, 운영 문서를 그 밖으로 옮기지 못한다.
+- 사용자는 화면에서 두 폴더(`rules/` · `operations/`)의 글과 한 겹 폴더를 만들고, 이름을 바꾸고, 서로 옮기고, 지운다(`docFolders.ts`). 옮길 때 파일 이름은 그대로이고, 옮긴 것은 사용자의 커밋 하나다. 이름 바꾸기는 `title` 머리말이나 첫 `# 제목`만 바꾼다. 지우면 노트와 같은 휴지통에 15일 둔다. 잠긴 글은 423, 제안이 기다리거나 이름이 겹치면 409, 에이전트의 요청은 403으로 거절한다.
+- `STATUS.md`에는 제목과 경로만 보인다(§9). 본문은 대화의 지침과 MCP `rules`에 들어가지 않는다.
+- 「문서 관리 방식」은 보통 규칙 `workbench/rules/documents.md`에 적는다. 앱은 이 글을 읽어 동작을 바꾸지 않는다. `STATUS.md`의 운영 문서 절이 그 경로를, 없으면 주 대화가 `guide_propose`로 제안하라는 안내를 보인다.
 
 ## 14. 옛 연구 흐름 없앰 (2026-11-11)
 
@@ -773,7 +792,7 @@ workbench/
 | `move-delete` | 지우거나 옮긴 파일 (한 줄로 묶음) | 경고 |
 | `problem-human` | 흐름(§16)에서 사용자만 하는 것: 있는 흐름의 질문 · 메시지(예이면 · 아니오이면) · 독자 · 한도 · 후보 순서 · 상태 · 시작 · 종료를 바꿈, 방향 보고에 결정(`decision`)을 씀, 새 흐름을 제안(`proposed`)이 아닌 상태로 만들거나 메시지 · 독자를 채움, 흐름을 지우거나 옮김, 판정에 `by: user`를 씀, 주장에 승인(`accepted`) · 기각(`rejected`)을, 시도에 수정 요청(`returned`)을 씀 | 오류 |
 | `problem-verdict` | 시도의 판정 규칙: 작업한 쪽(`worker`)이 자기 시도를 판정, 판정 기록 없이 성립 · 폐기, 보고(`did` · `result`) 없는 시도를 판정, 성립에 `verdict.check` 없음, 겨눈 주장(`claim`)이 없는 시도를 성립으로 판정, 검사 명령(`test`)이 있는 시도의 성립에 `verdict.tested: pass` 없음, 해 본 시도의 폐기에 `lesson` 없음 | 오류 |
-| `problem-work` | 일하는 규칙: 사용자가 시작하지 않은 흐름 · 종료한 흐름 · 흐름 파일이 없는 폴더에 시도를 씀, 시작한 시도 수가 한도를 넘음, 방향 보고가 결정을 기다리는 동안 시작, 시작한 시도에 `worker` 없음, 보고에 `did` · `result` 없음, 질문 바로 아래의 주장에 `side` 없음, 출처 없는 제안, 낸 방향 보고를 고치거나 지움 · 결정 전에 하나 더 냄. 폐기가 이어진 정체와 후보 순서는 앱 · MCP · `pnpm agent:problem`만 막는다 | 오류 |
+| `problem-work` | 일하는 규칙: 사용자가 시작하지 않은 흐름 · 종료한 흐름 · 흐름 파일이 없는 폴더에 시도를 씀, 시작한 시도 수가 한도를 넘음, 방향 보고가 결정을 기다리는 동안 시작, 시작한 시도에 `worker` 없음, 보고에 `did` · `result` 없음, 질문 바로 아래의 주장에 `side` 없음, 출처 없는 제안, 낸 방향 보고를 고치거나 지움 · 결정 전에 하나 더 냄. 폐기가 이어진 정체와 후보 순서는 쓰던 때의 앱만 막았다 | 오류 |
 
 - **PR 관문** (10/23): 연구 저장소 PR마다 Actions로 이 검사를 돌려 오류가 있으면 PR이 실패한다. 연구 저장소에는 `.github/workflows/agent-check.yml` 하나에 `uses: emergence-project/emergence-workbench/.github/workflows/research-check.yml@main`만 두고(그 파일 머리에 전문), 기준은 PR의 base 브랜치다. 관문은 공통 규칙 파일이 없어 기본 세기로 돈다. 에이전트의 브랜치를 검사하는 것이므로, 사용자가 앱에서 한 판단은 그 브랜치가 아니라 main에 올린다.
 - **세기 바꾸기:** 공통 규칙 파일(§9, 설정 폴더의 `personal/rules/research.md` 또는 `RW_COMMON_RULES`) 머리말의 `checks:`가 이름마다 `error` · `warning` · `off`를 정한다. 모르는 이름과 값은 넘어간다.
@@ -791,7 +810,7 @@ checks:
 
 프로젝트의 "흐름" 화면(왼쪽 사이드바)이 읽는 파일이다(11/11 결정 "흐름과 연구 프로젝트 재설계", `problems.ts` · `routes/problems.ts`). 흐름 하나에 폴더 하나, 그 안에 흐름 파일 `problem.yaml`, 주장 하나에 파일 하나(`<번호>.yaml`), 시도 하나에 파일 하나(`<글자>.yaml`)를 둔다. 11/13 사용자 결정 "점 = 주장, 시도는 근거"로 주장이 자기 파일을 갖게 됐다(`problemFormat.ts` · `problemClaims.ts`).
 
-**읽기만 (12/23, 명세 113):** 앱은 이 폴더를 읽기만 한다. 화면의 쓰는 단추와 MCP 쓰기 도구 열을 없앴고, HTTP 쓰기 길 열넷은 409로 거절하며 대신할 도구를 알린다. 새 질문은 작업(§7)에서 시작한다. 아래의 쓰는 길과 규칙은 쓰던 때의 것이고, 남은 파일을 읽을 때의 뜻이다. 앱 서버 없이 쓰는 `pnpm agent:problem`은 아직 같은 규칙으로 쓴다.
+**읽기만 (12/23, 명세 113):** 앱은 이 폴더를 읽기만 한다. 화면의 쓰는 단추와 MCP 쓰기 도구 열을 없앴고, HTTP 쓰기 길 열넷은 409로 거절하며 대신할 도구를 알린다. 새 질문은 작업(§7)에서 시작한다. 아래의 쓰는 길과 규칙은 쓰던 때의 것이고, 남은 파일을 읽을 때의 뜻이다. 앱 서버 없이 쓰던 `pnpm agent:problem`도 껐다(12/26): 치면 대신 쓸 것을 한 줄로 알린다.
 
 **이름 (11/11):** 11/11부터 "흐름"은 질문과 그 아래 주장 · 시도의 줄기를 뜻한다(옛 흐름 점은 §14). 화면의 긴 이름은 프로젝트 종류를 따라 연구는 "연구 흐름 · Research flow", 업무는 "업무 흐름 · Workflow"이고, 짧게는 어디서나 "흐름 · Flow"다. 처음 이름이 "문제"여서 폴더(`workbench/problems/`) · 파일(`problem.yaml`) · API 경로 · MCP 도구(`problem_*`) · 명령(`pnpm agent:problem`) · 검사 이름(`problem-*`)에는 그 말이 남아 있고, 바꾸지 않는다.
 
@@ -915,7 +934,7 @@ reopen: …                # 고르기: 다시 열 조건
 
 - **보고와 주장** (`POST …/attempts/:aid/report`): 몸의 `statement`가 없으면 겨눈 주장을 그대로 받친다(질문을 바로 겨눈 시도는 근거 없는 보고로 남고 성립이 되지 못한다). `statement`가 겨눈 주장의 진술과 다르면 그 진술로 새 주장을 겨눈 주장 아래에 만들고(`from`에 이 시도), 시도의 `claim`을 새 주장으로 바꾼다. 질문을 바로 겨눈 시도면 새 주장은 질문 바로 아래에 생기고 `side`가 있어야 한다. 겨눈 주장이 이 시도의 보고에서 생긴 것이거나 이 시도가 돌려보내진 것(`returned`)이면 새로 만들지 않고 그 주장의 진술 · 조건을 고친다.
 - **답과 승인** (`POST …/problems/:id/close`, 11/11 "흐름 시험판 1", 11/13부터 주장에): 몸은 `{ baseHash, reason?, answer?: yes|no, reviews?: [{ id: <주장 번호>, verdict: approve|return|reject, note? }] }`다. 답 없이 닫으면 사유(`reason`)가 있어야 한다. 답과 함께 닫으면 그 답이 기대는 주장(응답의 `basis.yes` · `basis.no`: 쪽이 그 답인 질문 바로 아래의 성립 주장과, 그 아래의 성립 주장)마다 검토가 있어야 하고, 기대는 주장이 하나도 없으면 거절한다. 수정(`return`)과 기각(`reject`)은 사유가 있어야 한다. 수정이면 그 주장을 겨눈 성립 시도가 진행(`active`)으로 돌아가 `returned`가 붙고 판정 · 보고 시각은 지워진다(작업한 쪽이 다시 보고하고 다른 쪽이 다시 판정). 기각이면 주장에 `rejected`가 적혀 그 주장이 폐기가 된다(시도의 판정은 그대로 남고, 그 주장과 아래 주장을 겨눈 후보는 시작하지 못한다). 하나라도 수정 · 기각이면 흐름은 닫히지 않고 그 처리만 저장된다. 모두 승인이면 주장마다 `accepted`를 적고 `closed`에 `answer`와 `basis`를 남긴다. 결정을 기다리던 방향 보고에는 종료 결정이 적힌다.
-- **지난 일** (`POST …/attempts/record`, 11/14 "추천대로 시작"): 흐름을 열기 전이나 흐름 밖에서 한 일을 그 한 날(`when`)과 함께 적는다(화면 "＋ 한 일", MCP `attempt_record`, `pnpm agent:problem … record`). 몸은 `{ method, result, when?, claim?, did?, statement?, condition?, side?, files?, outcome?, lesson? }`이고 시도 파일에 `origin: past`가 붙는다. 한도와 정체(폐기 연속)에 세지 않는다. 사용자가 적으면 `outcome`(기본 성립)으로 곧바로 판정된 근거가 된다. 에이전트가 적으면 판정 대기로 남고, 그 판정(확인)은 사용자만 한다(에이전트는 `user-only`로 거절, `outcome`도 거절). 확인 전의 기록은 주장의 상태 계산에 들지 않고(주장 응답의 `unconfirmed`, 시도 응답의 `turn`, 목록 줄의 `confirm` 수), 화면은 사용자 차례로 주황을 붙인다. 사용자가 성립으로 확인할 때는 교차 검증을 묻지 않는다.
+- **지난 일** (`POST …/attempts/record`, 11/14 "추천대로 시작"): 흐름을 열기 전이나 흐름 밖에서 한 일을 그 한 날(`when`)과 함께 적는다(화면 "＋ 한 일", MCP `attempt_record`). 몸은 `{ method, result, when?, claim?, did?, statement?, condition?, side?, files?, outcome?, lesson? }`이고 시도 파일에 `origin: past`가 붙는다. 한도와 정체(폐기 연속)에 세지 않는다. 사용자가 적으면 `outcome`(기본 성립)으로 곧바로 판정된 근거가 된다. 에이전트가 적으면 판정 대기로 남고, 그 판정(확인)은 사용자만 한다(에이전트는 `user-only`로 거절, `outcome`도 거절). 확인 전의 기록은 주장의 상태 계산에 들지 않고(주장 응답의 `unconfirmed`, 시도 응답의 `turn`, 목록 줄의 `confirm` 수), 화면은 사용자 차례로 주황을 붙인다. 사용자가 성립으로 확인할 때는 교차 검증을 묻지 않는다.
 - **근거 공통 기준** (11/20 결정 "흐름 근거 공통 기준", 프로젝트와 상관없이 같다): ① 지난 일의 `when`을 비우면 `files`의 저장소 안 경로(절 표시 `#…`를 뗀 것) 가운데 가장 먼저 커밋된 날을 앱이 적는다(git에서 계산한 사실, 고칠 수 있다). ② 근거의 세기는 셋이다(`attemptStrength`, `packages/core/src/problems.ts`): 다시 돌림(실행 명령 `run.command`이나 검사 명령 `test`) · 다시 읽음(노트 절 · 증명 · `bib:` 키 등 그 밖의 경로) · 가리킴만(`pr:` · `commit:` · `issue:` · `#번호` · 커밋 해시 · GitHub PR · 커밋 주소 · `workbench/tasks/` · `workbench/log/`). 근거가 가리킴만이면 성립 판정과 성립으로 적는 지난 일을 `pointer-only`로 거절한다(출처로만 보인다). ③ 한 시도의 근거는 한 커밋에 닫고 그 커밋 메시지 끝에 꼬리말 `Attempt: <흐름>/<글자>`(예: `Attempt: kempe-degree-five/b`)를 붙인다. 보고할 때 그 커밋(`run.commit`, 비우면 HEAD)에 꼬리말이 없으면 보고는 받고 `run.trailer: false`를 적고 예외 기록에 `warned`(`no-trailer`)를 남긴다(2주 경고, 그 뒤 예외 기록과 함께 오류로 바꿀지 다시 본다). 꼬리말이 없던 지난 일은 근거에 커밋 해시를 적는 것으로 대신한다.
 - **날과 순서:** 주장 응답의 `when`은 그 주장을 겨눈 시도 가운데 가장 이른 날(`when`, 없으면 `started`, 없으면 `created`), 시도가 없으면 주장을 세운 날이다. 형제 주장(같은 위 주장 아래)은 이 날 순으로 놓이고, 같은 날이면 번호 순이다.
 - **주장이 바뀜:** 성립으로 판정할 때 앱이 겨눈 주장의 진술과 조건의 지문을 그 시도의 `verdict.claim`에 적는다. 뒤에 진술이나 조건이 바뀌면 그 시도 응답의 `restated`와 주장 응답의 `stale`이 참이 되고 화면은 파일이 바뀐 것과 같이 "판정 후 변경"으로 알린다.
@@ -934,7 +953,7 @@ what: 작업한 쪽은 판정하지 않습니다. 다른 에이전트나 사용�
 instead: …               # 대처 (선택)
 ```
 
-  앱 · MCP · `pnpm agent:problem`이 흐름의 규칙으로 요청을 거절하면 그 사실을 `refused`로 적는다(같은 날 같은 이 · 규칙 · 흐름 · 시도는 한 번). 한도 · 정체 · 결정 대기로 멈춘 것, 빠진 칸, 없는 id는 적지 않는다. 에이전트와 사용자는 규칙이 맞지 않았던 일을 한 줄로 더한다(무슨 일이 있었나를 사실로, 대처는 선택). 화면은 흐름 목록과 흐름 하나의 맨 아래에 접어서 보인다.
+  앱 · MCP가 흐름의 규칙으로 요청을 거절하면 그 사실을 `refused`로 적는다(같은 날 같은 이 · 규칙 · 흐름 · 시도는 한 번). 한도 · 정체 · 결정 대기로 멈춘 것, 빠진 칸, 없는 id는 적지 않는다. 에이전트와 사용자는 규칙이 맞지 않았던 일을 한 줄로 더한다(무슨 일이 있었나를 사실로, 대처는 선택). 화면은 흐름 목록과 흐름 하나의 맨 아래에 접어서 보인다.
 
 - **실행과 검사** (11/11 "옛 흐름 없애기" 나, `problemFiles.ts`): 보고의 `run.command`는 결과를 낸 명령(저장소 맨 위에서 돌릴 수 있게), `run.commit`은 그때의 코드다. 명령이나 파일이 있는 보고에서 커밋을 비우면 앱이 저장소의 HEAD 앞 12자를 적는다(git을 부르지 않고 `.git`을 읽는다. 저장소 맨 위에 `.git`이 없으면 적지 않는다). `test`는 판정하는 쪽이 다시 돌리는 검사 명령이고, 그 결과를 판정의 `tested`에 적는다. 검사 명령이 있는 시도는 에이전트가 `tested: pass` 없이 성립을 주지 못하고, `fail`이면 누구도 성립을 주지 못한다. 사용자는 돌리지 않고도 판정할 수 있다(화면에 "다시 돌리지 않음"). 앱은 명령을 돌리지 않는다.
 - **판정 후 변경:** 성립으로 판정할 때 앱이 `files`의 경로마다 지문을 `verdict.files`에 적는다(파일은 내용 sha256의 앞 12자, 폴더는 그 안 파일 지문을 모은 값, 없는 경로는 `-`. 숨김 폴더 · `node_modules` · `__pycache__`는 빼고, 파일이 300개를 넘는 폴더는 적지 않는다). 읽을 때 지금 지문과 다르면 응답의 `changed`에 그 경로가 실리고(파일에는 쓰지 않는다), 화면의 "판정 후 변경" 표시와 이어받기 요약의 "판정 뒤에 파일이 바뀐 성립"으로 보인다. 판정을 되돌리지는 않는다: 다시 확인할지는 사람과 다음 에이전트가 정한다.
@@ -943,13 +962,12 @@ instead: …               # 대처 (선택)
 - **멈춤**(`stop`, 앞의 것이 먼저): `decision` 방향 보고가 결정을 기다림 · `limit` 시작한 시도 수(`worker`가 있는 시도)가 한도 이상 · `stuck` 마지막 결정 뒤의 판정 가운데 최근 셋이 모두 폐기 · `exhausted` 시작할 후보도 진행 · 판정 대기도 없음. 멈춤이면 시작을 거절한다. 결정이 계속 · 좁히기면 한도를 올린다(준 값, 없으면 쓴 수와 한도 가운데 큰 쪽 + 3).
 - **이어받기 요약** (`GET …/problems/:id/brief`, `problemBrief.ts`): 질문 · 메시지 · 독자 · 채점 · 주장(번호 · 계산된 상태 · 쪽이나 위 주장 · 진술 · 조건 · 근거가 된 시도) · 폐기 사유 · 사용자가 돌려보낸 시도 · 판정 뒤에 파일이나 주장이 바뀐 성립 · 판정 대기(겨눈 주장 · 검사 명령과 함께) · 진행 · 후보 · 다음 후보 · 한도를 3KB 안에 싣는다(`BRIEF_MAX`, 주장이 한 층 더 생겨 11/13에 2KB에서 올림). 넘치면 후보, 진행, 판정 대기 순으로 줄을 줄이고 주장과 폐기 사유를 끝까지 남긴다. STATUS(§9)의 "흐름" 절은 진행 중인 흐름을 한 줄씩 싣는다.
 - **앱에서 고치기:** `GET · POST …/problems`, `GET · PATCH · DELETE …/problems/:id`, `POST …/problems/:id/open · close · claims · attempts · report · decide`, `POST …/problems/:id/attempts/:aid/start · report · verdict`, `GET · POST …/problem-exceptions`. 흐름 파일을 고치는 요청(`PATCH` · `open` · `close` · `DELETE`)은 읽을 때 받은 `hash`를 `baseHash`로 보낸다. 주장 세우기(`claims`: `{ statement, condition?, under?, side? }`)와 시도는 hash가 없다(시도는 상태로 막는다: 이미 시작한 후보는 다시 시작하지 못한다).
-- **서버 없이 쓰기** (`pnpm agent:problem <저장소> …`, `scripts/agent-problem.mjs`): 앱 · MCP가 닿지 않는 곳(클라우드)에서 에이전트가 같은 함수로 읽고 쓴다. 명령은 MCP 도구와 한 쌍이다: 없음(목록) `problems` · `brief` · `read`(주장 번호나 시도를 주면 그것만) · `propose` · `prepare` · `claim`(`--under` · `--side` · `--condition`) · `add`(`--claim`) · `start` · `report`(`--statement` · `--side` · `--condition` · `--command` · `--commit` · `--test`) · `verdict`(`--tested pass|fail`) · `direction` · `exception`(`--kind` · `--instead` · `--flow` · `--attempt`) · `exceptions`. 언제나 에이전트 이름으로 쓰고(`--by`, 기본 `claude`), 사용자만 하는 일(시작 · 종료와 승인 · 메시지 · 독자 · 한도 · 순서 · 결정)은 명령이 없다. 쓴 뒤 그 저장소에 커밋해 올린다.
 - **GitHub에 올리기(11/13):** 맥의 앱은 흐름 파일을 쓴 뒤(화면 · MCP) 기록과 같은 장치(§6.3 "GitHub에 올리기")로 `workbench/problems/`만 커밋해 푸시한다(설정 › 동기화의 올리기가 자동일 때, 커밋 제목 `Update flows from the research workspace app`). GitHub에서 다른 파일이 바뀌었으면 그 위에 올리고, 같은 파일이 양쪽에서 바뀌면 줄 단위로 합쳐 보며 부딪히면 올리지 않고 기록 올리기 실패로 알린다. 기록 탭의 "안 올린 기록" 수에는 세지 않는다. 수동이면 올리지 않는다(사람이나 에이전트가 커밋한다).
 - **파일을 직접 고쳤을 때:** 위 규칙을 어긴 변경은 `pnpm agent:check`가 잡는다(§15의 `problem-human` · `problem-verdict` · `problem-work`). 읽지 못한 흐름 · 주장 · 시도 파일은 형식 검사의 오류다. 주장 파일에서는 사용자만 쓰는 칸(`accepted` · `rejected`)과 질문 바로 아래 주장의 `side`를 본다.
 
 ## 17. 작업물 (`outputs/<날짜>-<이름>/`, 2026-12-02~)
 
-작업물은 **노트와 원고를 뺀 파일**이다: 대화가 사용자에게 건네는 계산 결과 · 데이터 · 그림 · 보고서 · 시안(2026-12-02 사용자 결정 「작업물 · Outputs」). 대화가 만든 파일의 경로만 글에 남기면 찾기 어려워서, 에이전트는 MCP `add_output`(앱 API `POST /api/researches/:rid/outputs`)으로 건네고 사용자는 프로젝트 › 자료 › 작업물에서 본다. 노트 · 원고는 작업물이 아니다(`new_note` · `edit_note`).
+작업물은 **노트와 원고를 뺀 파일**이다: 대화가 사용자에게 건네는 계산 결과 · 데이터 · 그림 · 보고서 · 시안(2026-12-02 사용자 결정 「작업물 · Outputs」). 대화가 만든 파일의 경로만 글에 남기면 찾기 어려워서, 에이전트는 MCP `output_add`(앱 API `POST /api/researches/:rid/outputs`)으로 건네고 사용자는 프로젝트 › 자료 › 작업물에서 본다. 노트 · 원고는 작업물이 아니다(`note_new` · `note_edit`).
 
 ### 17.1 폴더
 
@@ -999,7 +1017,8 @@ versions:                       # 오래된 것부터
 - **건네기.** 같은 대화(대화 밖이면 같은 에이전트)가 같은 이름을 다시 건네면 그 폴더의 새 판이 되고 상태는 다시 `waiting`, 보관했으면 꺼낸다. 다른 대화면 새 폴더.
 - 저장소 안의 파일은 커밋 전이어도 원본을 그대로 두고 복사한다(2026-12-23~). 임시 폴더의 파일은 옮긴다. 이 사본과 판의 사본은 디스크가 받쳐 주면(맥 APFS 등) 복제로 만들어, 같은 내용이 디스크를 한 번만 쓴다. 한쪽을 고쳐도 다른 쪽은 그대로다. 안 되는 디스크에서는 보통 복사다. 저장소 · 임시 폴더 밖, 링크, 폴더, `.git` 안, 이미 작업물인 파일은 거절한다.
 - **사용자 고침.** 사용자가 폴더에서 지금 판을 고쳐 저장하면, 앱이 목록을 읽을 때 마지막 판의 `sha`와 견주어 달라졌으면 그 내용을 `.versions/<n+1>/`에 복사하고 `by: me`인 새 판으로 적는다. 기다림이었으면 확인함으로 센다. 예전 판의 사본은 그대로 남아 연다.
-- **앱에서 고치기**(명세 92): 글 형식(`md · txt · tex · tikz · svg · csv · tsv`)인 작업물은 작업물 탭의 「수정」으로 앱 안에서 고친다(정보 칸의 「수정」은 그 탭을 수정 상태로 연다). 저장하면 지금 판 파일을 바꾸고 위 「사용자 고침」과 같이 `by: me`인 새 판이 된다. 사용자만(에이전트 호출 403), 읽을 때의 `output.yaml` hash가 같고 지금 판이 마지막 판의 `sha`와 같을 때만(폴더에서 고친 것을 아직 판으로 세지 않았으면 409). 10MB가 넘거나 git 밖인 파일은 거절한다. 에이전트는 고치지 않고 `add_output`으로 다음 판을 건넨다.
+- **앱에서 고치기**(명세 92): 글 형식(`md · txt · tex · tikz · svg · csv · tsv`)인 작업물은 작업물 탭의 「수정」으로 앱 안에서 고친다(정보 칸의 「수정」은 그 탭을 수정 상태로 연다). `html`은 보고서로 건넨 것 말고는 보던 자리에서 고친다(명세 169). 글마다 주소(`data-text-path`)가 있으면 그 글만, 하나도 없으면 앱이 찾은 글을 고치고 파일에 표시를 남기지 않는다. 장은 머리의 앞 4KB에 적은 `<meta name="hz:slide-selector">`로 찾고, 없으면 `.slide`와 `.slides > section`으로 찾는다. 저장하면 지금 판 파일을 바꾸고 위 「사용자 고침」과 같이 `by: me`인 새 판이 된다. 사용자만(에이전트 호출 403), 읽을 때의 `output.yaml` hash가 같고 지금 판이 마지막 판의 `sha`와 같을 때만(폴더에서 고친 것을 아직 판으로 세지 않았으면 409). 10MB가 넘거나 git 밖인 파일은 거절한다. 에이전트는 고치지 않고 `output_add`로 다음 판을 건넨다. 옮긴 상자는 그 요소의 인라인 `translate: <x>px <y>px`로 남는다(12/28).
+- **앱에서 만들기**(12/28): 사용자가 앱에서 새 HTML 슬라이드나 슬라이드의 사본을 만들면 첫 판이 `by: me`이고 상태는 `checked`다. 이런 작업물만 앱에서 이름을 바꾼다: `name`과 지금 판 · 모든 판 사본의 파일 이름이 함께 바뀌고, 폴더 이름과 확장자는 그대로다. 노트나 작업이 가리키거나 git 밖이면 바꾸지 않는다(400). 에이전트는 `output_add`의 `output`(폴더 이름)으로 이 작업물에 새 판을 건넨다. 첫 판이 `me`이거나 같은 대화가 건넨 것만 되고(아니면 403), 파일 이름은 그 작업물의 것을 쓴다.
 - **10MB가 넘는 파일**은 git에서 뺀다: 작업물 폴더의 `.gitignore`에 그 이름 한 줄(`* ? [ ] ! #`와 앞뒤 공백은 `\`로). 이 컴퓨터에만 있고(화면 「이 컴퓨터에만」 · 「git 밖」), 지금 판의 사본을 두지 않으며 사용자 고침도 판으로 세지 않는다. 새 판이 오면 앞 판의 파일을 `.versions/<n>/`로 옮겨 둔다.
 - 앱은 아무것도 저절로 지우지 않는다. 보관한 지 30일이 넘고 근거로 쓰이지 않는 것은 화면에 「정리해도 될 것 n개」로 알리기만 한다.
 
@@ -1011,7 +1030,7 @@ versions:                       # 오래된 것부터
 
 근거는 작업물을 **저장소 기준 경로** `workbench/outputs/<폴더>/<파일>`로 가리킨다.
 
-- 노트 본문: 링크나 글에 그 경로(노트 폴더에서의 상대 경로 `../../outputs/<폴더>/…`도 된다). 그림 문단 `![설명](../../outputs/<폴더>/<파일>)`은 그 그림을 노트에 보인다.
+- 노트 본문: 링크나 글에 그 경로(노트 폴더에서의 상대 경로 `../../outputs/<폴더>/…`도 된다). 그림 문단 `![설명](../../outputs/<폴더>/<파일>)`은 그 그림을 노트에 보인다. 저장소 안의 다른 그림(`../../../docs/figures/<파일>`)도 같다. 숨은 폴더(`.git` · `.versions`)의 것은 보이지 않는다.
 - 흐름 시도의 `files:`(§16): `- workbench/outputs/<폴더>/<파일>` (`#절`은 붙여도 된다).
 - 공용 그림으로 가져온 작업물: 공용 `figures.yaml` 항목의 `from`(§8)이 이 프로젝트 · 작업물이면, 그 그림을 `![[이름]]`으로 넣은 노트 · 개념노트가 쓰임이다. 쓰임은 노트마다 하나다.
 
@@ -1030,6 +1049,6 @@ versions:                       # 오래된 것부터
 
 ### 17.6 API와 도구
 
-- `GET …/outputs`(목록 · 모든 판 크기 · 정리해도 될 것) · `GET …/outputs/:id` · `GET …/outputs/:id/file?v=<판>`(스크립트는 돌지 않게) · `PATCH …/outputs/:id`(`{ baseHash, state?, description? }`) · `PUT …/outputs/:id/text`(`{ baseHash, text }`, 앱에서 고치기 §17.3) · `DELETE …/outputs/:id` · `POST …/outputs/:id/reveal`(폴더에서 보기) · `POST …/outputs/:id/open`(`{ v? }`, 기본 앱으로) · `POST …/outputs`(건네기, `{ path, name?, description?, kind?, note?, chat? }`). 계약은 `packages/core/src/contract/outputs.ts`.
-- MCP `list_outputs` · `add_output`(`docs/guides/agent-mcp.md`).
+- `GET …/outputs`(목록 · 모든 판 크기 · 정리해도 될 것) · `GET …/outputs/:id` · `GET …/outputs/:id/file?v=<판>`(스크립트는 돌지 않게) · `POST …/outputs/slides`(새 HTML 슬라이드, `{ from? }`, 사용자만) · `PATCH …/outputs/:id`(`{ baseHash, state?, description?, name? }`) · `PUT …/outputs/:id/text`(`{ baseHash, text }`, 앱에서 고치기 §17.3) · `DELETE …/outputs/:id` · `POST …/outputs/:id/reveal`(폴더에서 보기) · `POST …/outputs/:id/open`(`{ v?, print? }`, 기본 앱으로. `print`는 슬라이드의 인쇄 쪽을 기본 브라우저로) · `POST …/outputs`(건네기, `{ path, name?, output?, description?, kind?, note?, chat? }`). 계약은 `packages/core/src/contract/outputs.ts`.
+- MCP `output_list` · `output_add`(`docs/guides/agent-mcp.md`).
 - **라이브러리에서 가져오기**(화면만, 2026-12-09~, 12/2의 「라이브러리로 올리기」를 바꿈): 라이브러리 › 작업물 › 프로젝트별이 그림 형식(§8의 종류)인 작업물을 보인다(`GET /api/figures/outputs?rid=`, 보관 · 파일 없는 것은 뺀다. 가져온 것은 `pulled: { id, v }`, 그 뒤 새 판이 있으면 `newer: true`). 「공용으로 가져오기」(`POST /api/figures/import`, `{ rid, output, file?, name, description?, replace? }`)가 지금 판을 공용 그림에 사본으로 두고 `figures.yaml`에 `from`을 적는다(§8). 작업물 폴더와 상태는 그대로다. 가져온 공용 그림을 지워도(`DELETE /api/figures`, §8) 작업물은 남는다. 지식(개념노트 초안)으로 올리는 길은 없앴다. 노트가 가져온 공용 그림을 쓰면 원본 작업물의 쓰임으로 센다(§17.5).

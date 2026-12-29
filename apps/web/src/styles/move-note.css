@@ -1,0 +1,46 @@
+/* 노트 옮기기 창 (12/28 사용자 결정 안 B, MoveNote.tsx): 왼쪽 받는 곳 목록 · 오른쪽 바뀌는 것. 줄 모양은 검색 창의 .sr-row를 쓴다 */
+.dialog.mv-dialog { width: min(860px, 94vw); }
+/* 맨 위 「지금 → 옮긴 뒤」 */
+.mv-route { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: var(--sp-3); flex: none; }
+.mv-stop { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); min-width: 0; padding: var(--sp-3); border: 1px solid var(--line-strong); border-radius: var(--r-md); font-size: var(--fs-sm); }
+.mv-stop.unset { border-style: dashed; }
+.mv-stop > .doc-chip { max-width: 100%; }
+.mv-stop-l { font-size: var(--fs-xs); color: var(--text-3); }
+.mv-stop-p { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; max-width: 100%; font-size: var(--fs-md); }
+.mv-stop-p > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-arrow { display: grid; place-items: center; }
+.mv-arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mv-two { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); height: min(420px, 48vh); min-height: 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.mv-left { display: flex; flex-direction: column; gap: var(--sp-2); min-height: 0; padding: var(--sp-3) var(--sp-3) 0; background: var(--bg-side); border-right: 1px solid var(--line); }
+.mv-left .pf-box { flex: none; }
+.mv-list { flex: 1; min-height: 0; overflow: auto; padding-bottom: var(--sp-3); }
+.mv-list .sr-row { padding-left: calc(var(--sp-2) + var(--mv-depth, 0) * 26px); }
+.mv-list .sr-row:hover:not(:disabled) { background: var(--bg-hover); }
+.mv-list .sr-row:disabled { color: var(--text-3); cursor: default; }
+.mv-list .sr-row[style*='--mv-depth: 1'] .sr-title, .mv-list .sr-row[style*='--mv-depth: 2'] .sr-title { font-weight: var(--fw-normal); }
+.mv-tile { flex: none; width: 18px; height: 18px; border-radius: var(--r-xs); display: grid; place-items: center; background: var(--pc); color: var(--on-color); font-size: var(--fs-2xs); font-weight: var(--fw-strong); }
+.mv-right { display: flex; flex-direction: column; gap: var(--sp-3); min-height: 0; overflow: auto; padding: var(--sp-4) var(--sp-5); }
+.mv-wait { margin: 0; font-size: var(--fs-sm); }
+.mv-list .mv-wait { padding: var(--sp-2); }
+.mv-refuse { margin: 0; font-size: var(--fs-sm); color: var(--danger); }
+.mv-sec { display: grid; gap: var(--sp-2); padding-top: var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.mv-h { display: flex; gap: var(--sp-2); font-weight: var(--fw-strong); }
+.mv-h .muted { font-weight: var(--fw-normal); }
+.mv-place { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: var(--sp-2); align-items: start; }
+.mv-pname { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; color: var(--text-2); }
+.mv-pname > span:last-child, .mv-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); min-width: 0; }
+.mv-line { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.mv-line .muted { flex: none; margin-left: auto; font-size: var(--fs-xs); }
+/* 주제 옮기기 창 (12/29, MoveTopic.tsx) */
+.mv-stop-t { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 까닭이 긴 노트는 이름 아래에 적는다 */
+.mv-block > p { margin: 0; padding-left: calc(var(--sp-4) + var(--sp-2)); font-size: var(--fs-xs); }
+.mv-undo { margin-right: auto; align-self: center; font-size: var(--fs-sm); }
+/* 좁은 화면(폰): 받는 곳 위 · 바뀌는 것 아래 */
+@media (max-width: 720px) {
+  .mv-two { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); height: min(560px, 60vh); }
+  .mv-left { border-right: 0; border-bottom: 1px solid var(--line); }
+  .mv-right { padding: var(--sp-3); }
+  .mv-place { grid-template-columns: minmax(0, 1fr); }
+}

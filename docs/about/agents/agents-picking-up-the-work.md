@@ -24,7 +24,7 @@ code:
   - 앱 밖 에이전트는 MCP `about` 도구로, 저장소에서는 `pnpm agent:about <파일 · 절>`로 고칠 파일을 구현으로 적은 절(요약 · 지금 동작 · 지킬 것 · 결정 · 구현 파일)을 받습니다.
   - 앱 고치기 대화는 에이전트가 파일을 읽거나 고치면 앱이 그 파일의 절 요약과 지킬 것을 한 번씩 덧붙여 건넵니다.
   - 아직 `.md`로 바꾼 절만 건네고, 쓸모는 실험으로 지켜봅니다.
-- **폰 · iPad**: 따로 된 앱 없이 이 웹 화면을 엽니다. 설정 › 고급 › 폰에서 보기의 주소(QR)로 연 화면을 홈 화면에 더하면 앱처럼 열리고(`apps/web/public/manifest.webmanifest`), 기록도 앱 서버의 API로 읽고 씁니다.
+- **폰 · iPad**: 따로 된 앱 없이 이 웹 화면을 엽니다. 설정 › 여러 기기로 쓰기 › 폰에서 보기의 주소(QR)로 연 화면을 홈 화면에 더하면 앱처럼 열리고(`apps/web/public/manifest.webmanifest`), 기록도 앱 서버의 API로 읽고 씁니다.
 ### 목적
 - 어느 에이전트가 이어받아도 지금 상황, 맡긴 일의 규칙, 기능의 설명을 같은 곳에서 먼저 읽게 합니다.
 ### 의도
@@ -61,7 +61,7 @@ code:
   - Agents outside the app get it from the MCP `about` tool, and in the repository from `pnpm agent:about <file · section>`: the sections whose implementation covers that file (summary · how it works · keep · decisions · files).
   - In a Fix-the-app conversation, when the agent reads or edits a file, the app adds that file's section summary and keep list once.
   - Only sections already converted to `.md` are handed over, and whether it helps is watched as an experiment.
-- **Phone · iPad**: there is no separate app; the user opens this web screen. Open the address (QR) from Settings › Advanced › On your phone and add it to the home screen to open it like an app (`apps/web/public/manifest.webmanifest`), and records are read and written through the app server's API.
+- **Phone · iPad**: there is no separate app; the user opens this web screen. Open the address (QR) from Settings › Use on several devices › On your phone and add it to the home screen to open it like an app (`apps/web/public/manifest.webmanifest`), and records are read and written through the app server's API.
 ### Purpose
 - Whichever agent picks up the work reads the current state, the rules for delegated work and the feature's description in the same places first.
 ### Intent

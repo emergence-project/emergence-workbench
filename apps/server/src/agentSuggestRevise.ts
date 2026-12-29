@@ -4,6 +4,7 @@
 // 대화가 맡을 시간(until)과 보낸 의견(text)도 함께 남아, 다시 켠 뒤에도 그 시간이 지나면 맡음이 풀린다 (12/8 #928).
 import fs from 'node:fs'
 import path from 'node:path'
+import type { Landed } from './agentSuggestLanded.js'
 import { writeAtomic } from './fsutil.js'
 import { t } from './i18n.js'
 
@@ -16,7 +17,8 @@ export type InChat = { id: string; rid: string }
  * 12/9: 보낸 지시를 다시 그려 찾지 않고 보낸 그대로 찾는다. prompt = 에이전트에게 넘긴 글, line = 대화에 남은 의견 줄의 열쇠(시각과 글, agentChatsWithdraw.ts lineKeyOf).
  * 맡은 뒤에도 until을 남긴다: 그 차례가 읽지 못하고 끝나 의견이 다시 다음 차례를 기다리면 맡음을 거두고 그 시간을 다시 건다
  */
-export type Revising = { chat?: InChat; at: string; until?: string; taken?: true; text?: string; prompt?: string; line?: string; released?: true }
+/** picked (12/28) = 사용자가 고른 대화: 맡을 시간(until) 없이 그 대화의 차례를 기다린다. 사용자가 「새 대화로 바꾸기」로 거둔다. memo = 의견을 남긴 메모 기록의 id (거두면 함께 지운다). before = 읽기 전에 앞 차례가 남긴 것의 수 (noteComments.ts saidBefore) */
+export type Revising = { chat?: InChat; at: string; until?: string; taken?: true; text?: string; prompt?: string; line?: string; released?: true; picked?: true; memo?: string; before?: number }
 /** 마지막 다시 제안이 실패한 까닭 */
 export type ReviseFailure = { why: string; chat?: InChat; at?: string }
 
@@ -41,6 +43,8 @@ const chatOf = (v: unknown): InChat | undefined => {
 export class ReviseState {
   readonly revising: SavedMap<Revising>
   readonly failed: SavedMap<ReviseFailure>
+  /** 다시 쓰는 사이 승인해 노트에 들어간 새 문단 (승인한 제안의 id, agentSuggestLanded.ts). 그 대화의 차례가 끝나면 지운다 */
+  readonly landed: SavedMap<Landed>
   private loading = true
 
   /** file = 남길 파일, live = 지금 있는 제안 id (없어진 제안의 줄은 읽을 때 버린다) */
@@ -48,6 +52,7 @@ export class ReviseState {
     const save = () => { if (!this.loading) this.save() }
     this.revising = new SavedMap(save)
     this.failed = new SavedMap(save)
+    this.landed = new SavedMap(save)
     let raw: Record<string, unknown> = {}
     try { raw = rec(JSON.parse(fs.readFileSync(file, 'utf8'))) } catch { /* 없거나 깨졌으면 빈 상태로 시작한다: 잃는 것은 카드의 알림 글뿐이다 */ }
     let dropped = false
@@ -62,8 +67,12 @@ export class ReviseState {
       if ((live && !live.has(id)) || typeof o.at !== 'string') { dropped = true; continue }
       const chat = chatOf(o.chat)
       if (chat) this.revising.load(id, { chat, at: o.at, ...(typeof o.until === 'string' && { until: o.until }), ...(o.taken === true && { taken: true as const }), ...(typeof o.text === 'string' && { text: o.text }),
-        ...(typeof o.prompt === 'string' && { prompt: o.prompt }), ...(typeof o.line === 'string' && { line: o.line }) })
+        ...(typeof o.prompt === 'string' && { prompt: o.prompt }), ...(typeof o.line === 'string' && { line: o.line }), ...(o.picked === true && { picked: true as const }), ...(typeof o.memo === 'string' && { memo: o.memo }), ...(typeof o.before === 'number' && { before: o.before }) })
       else { this.failed.load(id, { why: RESTART_WHY() }); dropped = true } // 한 번짜리 실행은 앱과 함께 끝났다
+    }
+    for (const [id, v] of Object.entries(rec(raw.landed))) {
+      const { key, chat, before, text, used } = rec(v)
+      if (typeof key === 'string' && typeof chat === 'string' && typeof before === 'string' && typeof text === 'string' && text) this.landed.load(id, { key, chat, before, text, ...(used === true && { used }) })
     }
     this.loading = false
     if (dropped) this.save()
@@ -75,9 +84,9 @@ export class ReviseState {
   }
 
   private save(): void {
-    const data = { revising: Object.fromEntries(this.revising), failed: Object.fromEntries(this.failed) }
+    const data = { revising: Object.fromEntries(this.revising), failed: Object.fromEntries(this.failed), ...(this.landed.size && { landed: Object.fromEntries(this.landed) }) }
     try {
-      if (!this.revising.size && !this.failed.size) { fs.rmSync(this.file, { force: true }); return }
+      if (!this.revising.size && !this.failed.size && !this.landed.size) { fs.rmSync(this.file, { force: true }); return }
       fs.mkdirSync(path.dirname(this.file), { recursive: true })
       writeAtomic(this.file, `${JSON.stringify(data, null, 1)}\n`)
     } catch (e) { console.warn('[agent-edits] 다시 제안 상태를 남기지 못함', e) }

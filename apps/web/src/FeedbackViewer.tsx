@@ -3,13 +3,14 @@ import { api, type FeedbackItem } from './api'
 import type { GalleryPicture } from './PictureGallery'
 import { ChatViewContext, PictureChat, PictureTalk } from './PictureChat'
 import { ChatView } from './AgentChats'
-import { useFeedbackAuto } from './FeedbackAgentLine'
+import { goHold, useFeedbackAuto, useFeedbackChat } from './FeedbackAgentLine'
 import { primaryOf, type RowState } from './feedbackRowState'
 import { TextButton } from './parts/Button'
 import type { MarkKit } from './MarkChips'
 import { Decide, MockupThread, MockupThumbs, goWith, groupMockups, mockupUrl, threadCount } from './FeedbackMockups'
 import { Compose, JudgeButton, answerable, askOpinion, moveUnsent } from './FeedbackAnswer'
 import { feedbackBucket } from './feedbackBuckets'
+import { fixPictures } from './feedbackPictures'
 import { marksSuffix } from './pictureMarks'
 import type { CommentTo } from './ViewComments'
 import { latestReply } from './feedbackThread'
@@ -27,14 +28,7 @@ type Shown = GalleryPicture & { kind: 'before' | 'after' | 'mockup' }
 const picUrl = mockupUrl
 
 function beforeAfter(pictures?: string[]): Shown[] {
-  return (pictures ?? []).slice(0, 2).map((p, k) => ({
-    kind: k ? 'after' : 'before',
-    src: picUrl(p),
-    path: p,
-    label: k ? t('후', 'After') : t('전', 'Before'),
-    tab: k ? t('후', 'After') : t('전', 'Before'),
-    alt: k ? t('고친 뒤 화면', 'Screen after the fix') : t('수정 전 화면', 'Screen before the fix'),
-  }))
+  return fixPictures(pictures).map((p) => ({ ...p, src: picUrl(p.path), tab: p.label }))
 }
 
 function mockupPictures(paths?: string[]): Shown[] {
@@ -57,6 +51,7 @@ interface Judge { row: RowState; n: number; stale: boolean; onNew(): void }
 export function Viewer({ e, shown, start, live, judge, onClose }: { e: FeedbackItem; shown: Shown[]; start: number; live: boolean; judge?: Judge; onClose(): void }) {
   const auto = useFeedbackAuto(e)
   const talks = live && auto.on
+  const hold = goHold(useFeedbackChat(e).chat?.state)
   // 옆에 둘 대화는 창을 열 때 정한다: 보는 동안 대화가 생겨 창을 새로 그리면 보던 그림 · 모으던 댓글 · 쓰던 글이 사라진다 (12/23 독립 검토).
   // 그동안 쓴 글은 코멘트로 그 대화에 가고, 창을 다시 열면 그 대화가 옆에 있다
   const [chat] = useState(() => (live ? auto.chat?.id : undefined))
@@ -88,7 +83,7 @@ export function Viewer({ e, shown, start, live, judge, onClose }: { e: FeedbackI
   const tools = talks && judge ? (p: GalleryPicture) => <>
     <span className="muted gallery-note">{t(`보고서 ${judge.n}판`, `Report v${judge.n}`)}</span>
     {judge.stale && <TextButton type="button" onClick={() => { judge.onNew(); onClose() }}>{t('새 판 보기', 'Show new version')}</TextButton>}
-    <JudgeButton key={p.src} e={e} verdict={primaryOf(judge.row, true)} stale={judge.stale} note={kindOf(p) === 'mockup' && primaryOf(judge.row, true) === '진행' ? goWith(p.alt) : undefined} />
+    <JudgeButton key={p.src} e={e} verdict={primaryOf(judge.row, true)} stale={judge.stale} hold={hold} note={kindOf(p) === 'mockup' && primaryOf(judge.row, true) === '진행' ? goWith(p.alt) : undefined} />
   </> : undefined
   // 맡은 대화가 있으면 보고서 아래와 같은 대화를 그대로 옆에 둔다
   if (chat) {

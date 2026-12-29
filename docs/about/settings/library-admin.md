@@ -5,23 +5,31 @@ tier: core
 status: done
 definition: layout/settings
 component: 설정
-title: { ko: 라이브러리 관리, en: Library settings }
+title: { ko: 라이브러리 설정, en: Library settings }
 goal:
   ko: 사용자는 라이브러리 폴더 · 지식 · 논문 · 그림의 자리와 상태를 한 쪽에서 보고, git 저장소가 아닌 라이브러리를 무엇이 담기는지 보고 나서 로컬 git 저장소로 시작한다.
   en: The user sees where the library folder, knowledge, papers and figures live and how they stand on one page, and starts a library that is not a git repository as a local one after seeing what it will hold.
 summary:
-  ko: 라이브러리 폴더(경로 · Git), 지식(개념노트 수 · Obsidian Study), 논문(PDF 폴더 추가 · 제거), 그림(보관한 그림 수) 네 절입니다. git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 커밋할 것과 빼는 것을 미리 보고, 「시작」을 눌러야 로컬 저장소를 만들어 첫 커밋을 합니다.
-  en: Four sections: Library folder (path, Git), Knowledge (concept note count, Obsidian Study), Papers (add or remove PDF folders) and Figures (stored figure count). For a library that is not a git repository, Start Git repository previews what will be committed and left out, and only Start makes a local repository with a first commit.
-code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/web/src/PdfFolderSettings.tsx, apps/web/src/LibraryLink.tsx, apps/server/src/libraryGitPlan.ts, apps/server/src/libraryGitStart.ts, apps/server/src/routes/library.ts]
+  ko: 라이브러리 폴더(경로 · Git), 지식(개념노트 수 · Obsidian Study), 논문(PDF 폴더 추가 · 제거), 그림(보관한 그림 수)과 라이브러리 지침(라이브러리 맨 위의 규칙과 약속), 모두 다섯 절입니다. git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 커밋할 것과 빼는 것을 미리 보고, 「시작」을 눌러야 로컬 저장소를 만들어 첫 커밋을 합니다.
+  en: Five sections: Library folder (path, Git), Knowledge (concept note count, Obsidian Study), Library guidance (rules and agreements at the top of the library), Papers (add or remove PDF folders) and Figures (stored figure count). For a library that is not a git repository, Start Git repository previews what will be committed and left out, and only Start makes a local repository with a first commit.
+code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryPathRow.tsx, apps/web/src/LibraryGitRow.tsx, apps/web/src/LibraryPushBar.tsx, apps/web/src/librarySync.ts, apps/web/src/PdfFolderSettings.tsx, apps/web/src/LibraryLink.tsx, apps/web/src/LibraryDocs.tsx, apps/server/src/libraryDocs.ts, apps/server/src/libraryGitPlan.ts, apps/server/src/libraryGitStart.ts, apps/server/src/routes/library.ts]
 ---
 <!-- ko -->
-- 라이브러리 관리는 네 절이고, 절마다 설명 한 줄과 줄 카드 하나입니다(11/29).
-  - **라이브러리 폴더**: 경로 · Git 줄. 경로는 계정 › 공용 라이브러리에서 정하고 앱 설정 파일 `config.yaml`의 `library:`에 적힙니다. 경로에 공백이나 특수문자가 있어도 됩니다(iCloud Drive의 볼트 등). 그런 경로에서는 [노트 PDF](#/about/settings/latex)만 만들지 못합니다.
+- 설정 › 라이브러리는 다섯 절이고, 절마다 설명 한 줄과 줄 카드 하나입니다(11/29).
+  - **라이브러리 폴더**: 경로 · Git 줄. 경로는 이 줄에서 정합니다(명세 161, 그 전에는 계정). 다른 컴퓨터가 쓰는 라이브러리를 이 컴퓨터에 받아 두었으면 「연결」 한 번, 없으면 「만들기」, 아니면 연필로 경로를 적습니다. 경로는 앱 설정 파일 `config.yaml`의 `library:`에 적힙니다. 경로에 공백이나 특수문자가 있어도 됩니다(iCloud Drive의 볼트 등). 그런 경로에서는 [노트 PDF](#/about/settings/latex)만 만들지 못합니다.
   - **지식**: 개념노트 수 · Obsidian Study 원본 줄.
+  - **라이브러리 지침**(12/29까지 이름은 「운영 문서」): 라이브러리 맨 위의 규칙과 약속(`README.md` · `AGENTS.md` · `CLAUDE.md` · `INTERFACES.md`). 「열기」는 글을 고치는 창을 엽니다. 읽은 뒤 다른 곳에서 바뀌었으면 저장하지 않습니다. 맨 위의 다른 글도 「＋ 추가」로 라이브러리 지침으로 정합니다. 그러면 지식 목록에서 빠지고, ✕로 다시 개념노트가 됩니다. 정한 이름은 라이브러리의 `.workbench/docs.yaml`에 있습니다. 같은 문서를 [앱 문서](#/about/settings/app-docs)에서도 읽습니다(12/28).
   - **논문**: PDF 폴더 추가 · 제거, iCloud · Google Drive · 이 컴퓨터 표시. 하나도 적지 않으면 라이브러리 안의 pdfs 폴더를 「기본」으로 씁니다. 다른 컴퓨터에 적어 둔 폴더 가운데 이 컴퓨터에도 있는 것은 「다른 컴퓨터에서 쓰는 폴더」에서 ＋ 추가 한 번으로 더합니다(11/20).
   - **그림**: Git에 보관한 그림 수 · iCloud · Google Drive 줄. 사진 · 스캔 폴더 연결은 나중에 지원해 「연결하기」가 흐립니다(자리만).
 - 라이브러리 폴더가 git 저장소가 아니면 Git 줄에 「에이전트가 있던 문단을 고치면 제안으로 옵니다」를 함께 적습니다(12/1).
-- 그때 **git 저장소로 시작**을 누르면 무엇을 커밋하는지가 펼쳐집니다.
+- 이 컴퓨터와 GitHub 양쪽에 새 커밋이 있으면 라이브러리의 자동 받기가 멈춥니다. 그때 Git 줄에 멈췄다는 안내와 **합치기**가 보이고, 알림 종에도 한 줄이 뜹니다(12/26).
+  - 합치기는 양쪽 커밋을 합쳐 GitHub에 올립니다. 같은 파일을 다르게 고쳤으면 아무것도 바꾸지 않고 그 파일을 알립니다. 조건은 프로젝트의 「합치기」와 같습니다([저장소와 동기화](#/about/project/sync)).
+  - 합친 뒤 GitHub에 올리지 못했으면 안내와 알림 종의 줄이 그 까닭으로 바뀌고, 단추는 **올리기**가 됩니다. 올리기를 누르면 합친 커밋을 올립니다. 합치기나 올리기가 실패하면 까닭이 그 줄에 남습니다.
+  - 올리지 않은 커밋만 있어도 같은 안내와 **올리기**, 알림 종의 한 줄이 보입니다(12/28). 에이전트가 셸로 만든 커밋은 앱이 올리지 않기 때문입니다. 앱의 커밋은 곧 올라가므로 만든 지 2분이 지난 커밋부터 알립니다.
+  - 라이브러리 대화에는 입력란 위에 같은 상태가 한 줄로 보이고, 거기서 바로 올리거나 합칩니다(12/28).
+  - 갈라진 것을 앱이 합치지 못하면 까닭 옆에 **에이전트에게 맡기기**가 보입니다(12/28). 누르면 에이전트가 까닭을 받아 이 컴퓨터에서 합칩니다. 설정에서 누르면 새 라이브러리 대화가 열립니다. 에이전트는 올리지 않고, 사용자가 「올리기」를 누릅니다. 인터넷이 끊기거나 GitHub에 닿지 못해 실패했으면 까닭만 보입니다.
+  - 동기화 폴더가 맞추는 라이브러리에는 보이지 않습니다.
+- git 저장소가 아닐 때 **git 저장소로 시작**을 누르면 무엇을 커밋하는지가 펼쳐집니다.
   - 커밋할 파일 수.
   - 빼는 것이 종류마다 한 줄씩: 라이브러리 안 PDF 폴더와 그 안 파일 수 · 1MB 넘는 파일 · 안의 다른 git 저장소(담지 않음) · 비밀값으로 보이는 이름의 파일(`.env` · 열쇠 파일 등) · 맥이 남긴 파일(`.DS_Store` · `._*`). 경로는 종류마다 5개까지와 「외 n개」입니다.
   - 커밋하지만 확인할 파일(`.key`: 열쇠 파일일 수도 Keynote 문서일 수도 있음)과, 함께 커밋하는 맨 위 숨김 항목(`.obsidian/` 등).
@@ -39,11 +47,11 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 ### 의도
 - 라이브러리의 자리와 상태를 한 쪽에 모으고, git 저장소로 시작하는 것은 사용자가 무엇이 담기는지 본 뒤 직접 누를 때만 합니다.
 ### 종결 조건
-- 사용자는 라이브러리 관리를 실제 연구에 쓴다.
+- 사용자는 라이브러리 설정을 실제 연구에 쓴다.
 - 사용자는 미리보기를 보고 라이브러리를 로컬 git 저장소로 시작한다.
 - 사용자는 PDF 폴더를 더하고 지운다.
 ### 범위 밖
-- 원격 저장소를 만들거나 올리지 않습니다.
+- 원격 저장소를 만들지 않습니다. 올리는 것은 사용자가 누르는 「합치기」(갈라졌을 때)와 「올리기」(올리지 않은 커밋이 있을 때)뿐입니다.
 - 사진 · 스캔 폴더 연결은 아직 없습니다.
 ### 중단 조건
 - 사용자가 라이브러리를 git 밖에서만 다루는 편이 낫다고 판단할 때.
@@ -54,18 +62,42 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - 실패해도 라이브러리의 파일 · `.gitignore` · 다른 쪽의 `.git`은 건드리지 않고, 사용자의 git 훅 · 템플릿 · 필터 프로그램은 돌리지 않습니다.
 - 큰 폴더와 위험한 폴더(파일 2만 개 초과 · 링크 `.gitignore` · filter가 있는 `.gitattributes`)는 거절합니다.
 ### 결정
+- **앱 문서에서는 라이브러리의 운영 문서를 「에이전트 지침」 아래에 둔다. 관리자 앱이 아니어도 「에이전트 지침」을 보이고, 앱 개발의 글만 뺀다.** (2026-12-28)
+  - 까닭: 이 문서들도 에이전트가 따르는 지침이다. 관리자가 아닌 사용자도 중앙 · 프로젝트 · 라이브러리의 지침은 고칠 수 있어야 한다. 앞서(#1997)는 앱의 글이 아니라 사용자의 라이브러리라서 맨 아래에 따로 묶었고, 그 자리는 에이전트가 골랐다.
+  - 다시 볼 때: 앱에 든 글도 내 글로 바꾸게 할 때(명세 157).
+  - 출처: 12/28 사용자 「라이브러리 지침들 다 에이전트 지침 하위 아니야?」 · 「옮겨」 · 「앱개발 대화말고, 나머지는 다 바꿀 수 있어야하지 않아?」(시안 library-guides · library-not-admin)
 - **PDF 폴더를 하나도 적지 않으면 라이브러리 안의 pdfs 폴더를 기본으로 쓰고, 다른 컴퓨터에 적어 둔 폴더는 ＋ 추가 한 번으로 더한다.** (2026-11-20)
 - **라이브러리 관리의 절마다 설명 한 줄과 줄 카드 하나로 맞춘다.** (2026-11-29)
 - **git 저장소가 아닌 라이브러리는 「git 저장소로 시작」으로 미리 보고 「시작」을 눌러야 로컬 저장소를 만든다. Git 줄에 에이전트가 고친 문단이 제안으로 온다는 것을 적는다.** (2026-12-01)
+- **라이브러리의 운영 문서는 라이브러리 관리에서 관리하고, 앱 문서에서도 볼 수 있게 한다.** (2026-12-28)
+  - 까닭: 운영 문서를 개념노트에서 빼자 앱에서 볼 자리가 없어졌다.
+  - 다시 볼 때: 두 곳 가운데 한 곳만 쓰일 때.
+  - 출처: 12/28 사용자 「라이브러리 관리도 맞는데 동시에 앱문서에서도 볼 수 있게해줘」
+- **이름을 「운영 문서」에서 「라이브러리 지침」으로 바꾼다.** (2026-12-29)
+  - 까닭: 프로젝트의 「운영 문서」는 에이전트가 참고만 하는 글이라, 한 이름이 반대의 뜻이 된다.
+  - 다시 볼 때: 사용자가 바뀐 이름을 찾지 못할 때.
+  - 출처: 명세 158
+- **라이브러리에 올리지 않은 커밋만 있어도 알리고, 라이브러리 대화에서 바로 올린다. 앱이 풀지 못하는 갈라짐은 에이전트에게 맡긴다.** (2026-12-28)
+  - 까닭: 셸로 만든 커밋이 알려지지 않아 라이브러리가 사용자가 모르는 사이에 GitHub와 갈라졌다. 앞서(12/26)는 합치기와 상관없는 커밋을 알리지 않았다.
+  - 다시 볼 때: 알림이 너무 자주 떠 사용자가 보지 않고 넘길 때.
+  - 출처: 12/28 사용자 「추천대로 해줘」 · 「복잡한 깃 꼬임은 그냥 에이전트보고 해결하라고해」
 
 <!-- en -->
-- Library settings has four sections, each with one line of description and one row card (11/29).
-  - **Library folder**: Path and Git rows. The path is set in Account › Shared library and kept under `library:` in the app settings file `config.yaml`. The path may have spaces or special characters (a vault in iCloud Drive, for example). On such a path only [note PDFs](#/about/settings/latex) cannot be made.
+- Library settings has five sections, each with one line of description and one row card (11/29).
+  - **Library folder**: Path and Git rows. The path is set in this row (spec 161; before, in Account): Connect once if the library another computer uses is already on this computer, Create if there is none, or write the path with the pencil. It is kept under `library:` in the app settings file `config.yaml`. The path may have spaces or special characters (a vault in iCloud Drive, for example). On such a path only [note PDFs](#/about/settings/latex) cannot be made.
   - **Knowledge**: concept note count and Obsidian Study source rows.
+  - **Library guidance** (called "Operating documents" until 12/29): the rules and agreements at the top of the library (`README.md`, `AGENTS.md`, `CLAUDE.md`, `INTERFACES.md`). Open shows a window that edits the text. If the file changed elsewhere after it was read, it is not saved. ＋ Add makes another file at the top library guidance. It then leaves the Knowledge list, and ✕ makes it a concept note again. The chosen names are in `.workbench/docs.yaml` in the library. The same documents can be read in [App docs](#/about/settings/app-docs) (12/28).
   - **Papers**: add or remove PDF folders, marked iCloud, Google Drive or this computer. With no folder set, the pdfs folder inside the library is used as the Default. Folders set on the user's other computers that also exist here appear under Folders used on your other computers and are added with one ＋ Add (11/20).
   - **Figures**: the count of figures stored in Git and iCloud and Google Drive rows. Linking photo and scan folders is coming later, so Link is dimmed (a placeholder).
 - When the library folder is not a git repository, the Git row also says "Agent edits to existing paragraphs come as suggestions" (12/1).
-- Then **Start Git repository** shows what will be committed.
+- When this computer and GitHub both have new commits, automatic pulls of the library stop. The Git row then shows a notice and **Merge**, and the bell shows one line (12/26).
+  - Merge combines the commits of both sides and pushes to GitHub. If the two sides changed the same file differently, nothing changes and those files are listed. The conditions are the same as "Merge" for a project ([Repositories and sync](#/about/project/sync)).
+  - If the merged commits could not be pushed to GitHub, the notice and the bell line give that reason instead, and the button becomes **Push**. Push pushes the merged commits. When Merge or Push fails, the reason stays on the row.
+  - Unpushed commits alone also show the notice, **Push** and one bell line (12/28), because the app does not push commits that an agent made in the shell. The app's own commits go up soon, so only commits older than 2 minutes count.
+  - A library conversation shows the same state in one line above the input, and the user pushes or merges right there (12/28).
+  - When the app cannot merge the two sides, **Hand to agent** appears next to the reason (12/28). The agent gets the reason and merges on this computer. From Settings it opens a new library conversation. The agent does not push; the user presses "Push".
+  - It does not show for a library that a sync folder keeps in step.
+- When the folder is not a Git repository, **Start Git repository** shows what will be committed.
   - The file count.
   - What is left out, one line per kind: PDF folders inside the library with their file count, files over 1 MB, other git repositories inside (not included), files whose names look like secrets (`.env`, key files and so on), and files left by macOS (`.DS_Store`, `._*`). Up to five paths per kind, then "and n more".
   - Files that are committed but worth checking (`.key`: a key file or a Keynote document), and the hidden top-level items that are committed (`.obsidian/` and the like).
@@ -87,7 +119,7 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - The user sees the preview and starts the library as a local git repository.
 - The user adds and removes PDF folders.
 ### Out of scope
-- No remote repository is made or pushed to.
+- No remote repository is made. The only pushes are "Merge" (when the two sides have diverged) and "Push" (when there are unpushed commits), and only when the user presses them.
 - Linking photo and scan folders does not exist yet.
 ### Stop when
 - The user decides it is better to keep the library outside git only.
@@ -98,6 +130,22 @@ code: [apps/web/src/LibrarySettings.tsx, apps/web/src/LibraryGitRow.tsx, apps/we
 - Even on failure, the library's files, `.gitignore` and the other `.git` are not touched, and the user's git hooks, templates and filter programs are not run.
 - Broad and risky folders (more than 20,000 files, a linked `.gitignore`, a `.gitattributes` with a filter) are refused.
 ### Decisions
+- **In App docs, the library's operating documents are under Agent guides. An app that is not the admin app shows Agent guides too, without the texts for app development.** (2026-12-28)
+  - Why: these documents are also guidance that agents follow. A user who is not the admin must be able to edit the guides of Central, projects and the library. Before (#1997) they were a separate group at the bottom because they belong to the user's library and not to the app, and an agent had chosen that place.
+  - Revisit when: the user can also replace the texts that come with the app (spec 157).
+  - Source: user, 12/28 (mockups library-guides, library-not-admin)
 - **With no PDF folder set, the pdfs folder inside the library is the default, and folders set on other computers are added with one ＋ Add.** (2026-11-20)
 - **Each Library settings section has one line of description and one row card.** (2026-11-29)
 - **A library that is not a git repository is previewed with Start Git repository, and a local repository is made only when the user presses Start. The Git row says that agent edits to existing paragraphs come as suggestions.** (2026-12-01)
+- **The library's operating documents are managed in Library settings and can also be read in App docs.** (2026-12-28)
+  - Why: when operating documents stopped being concept notes, the app had no place to show them.
+  - Revisit when: only one of the two places is used.
+  - Source: the user on 12/28, "Library settings is right, but let me see them in App docs too"
+- **The name changes from "Operating documents" to "Library guidance".** (2026-12-29)
+  - Why: a project's operating documents are only references for agents, so one name would have opposite meanings.
+  - Revisit when: the user cannot find it under the new name.
+  - Source: spec 158
+- **Unpushed library commits are shown even without a merge, and pushed right from a library conversation. A divergence the app cannot resolve goes to an agent.** (2026-12-28)
+  - Why: commits made in the shell were not shown, so the library diverged from GitHub without the user knowing. Before (12/26) commits that did not come from a merge were not shown.
+  - Revisit when: the notice shows so often that the user skips it.
+  - Source: the user on 12/28, "do what you recommend" and "have an agent sort out complicated git tangles"

@@ -16,6 +16,7 @@ import { legacyJournalTodos, openTodos } from './todos.js'
 import { RULES_DOC, statusSection } from './tasks.js'
 import { installedPlugins } from './plugins/index.js'
 import { commonRules, type RuleFile } from './agentRules.js'
+import { operatingSection } from './operatingDocs.js'
 import { DECISIONS_DIR, folderMap, listDecisions, listRules, RULES_DIR, usesStandardLayout } from './projectFolders.js'
 import type { ProjectSources, Workbench } from './workbench.js'
 import type { ProjectProfile, Registry } from './registry.js'
@@ -152,9 +153,9 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
     `${STATUS_HEAD} (${today} ${now.toTimeString().slice(0, 5)}). **고치지 말 것** — 고칠 것은 아래 정본 파일에서.`,
     ...warnings,
     // MCP를 맨 앞에 (10/21): 이 파일(40KB 남짓)을 통째로 읽고 workbench 파일을 직접 고치던 에이전트가 도구를 쓰게
-    '> MCP 입구 `emergence-workbench`가 연결돼 있으면 이 파일 대신 `project_status`(짧은 요약, 절은 하나씩)로 보고, workbench 파일도 도구로 쓴다: 노트 `edit_note` · 개념노트 `edit_concept`(사용자가 바뀐 문단마다 검토한다) · 기록 `add_record`·`answer_record` · 맡긴 일 `add_task`·`report_task` · 일지 `add_journal`.',
+    '> MCP 입구 `emergence-workbench`가 연결돼 있으면 이 파일 대신 `project_status`(짧은 요약, 절은 하나씩)로 보고, workbench 파일도 도구로 쓴다: 노트 `note_edit` · 개념노트 `concept_edit`(사용자가 바뀐 문단마다 검토한다) · 기록 `record_add`·`record_answer` · 맡긴 일 `task_add`·`task_report` · 일지 `journal_add`.',
     '> 이 저장소의 에이전트는 이 요약을 먼저 보고 지금 어디까지 왔는지 파악한 뒤, 저장소 자체 규칙(AGENTS.md·CLAUDE.md)을 따른다.',
-    `> 사용자가 맡긴 일(\`workbench/tasks/\`)은 공통 규칙 \`${RULES_DOC}\`을 따른다: 완료 조건을 먼저, 결과는 같은 파일에(MCP가 있으면 \`report_task\`로), 승인은 사용자만.`,
+    `> 사용자가 맡긴 일(\`workbench/tasks/\`)은 공통 규칙 \`${RULES_DOC}\`을 따른다: 완료 조건을 먼저, 결과는 같은 파일에(MCP가 있으면 \`task_report\`로), 승인은 사용자만.`,
     `> MCP가 없거나 도구가 다루지 않는 파일을 직접 고칠 때는 형식 문서 \`${appPath('docs/repo-format.md')}\`를 따르고, 고친 뒤 \`pnpm --dir ${appPath()} agent:check ${homeShort(repo)}\`로 검사한다.`,
     '> 사용자가 확인한 것(✓ 해결 노트, `checked` 개념노트)은 고치기 전에 대화에서 허락을 받는다. 원고(`research.yaml` `sources.manuscript`의 `.tex`)는 사용자가 요청할 때만 고치고, `locked: true` 개념노트는 고치지 않는다.', '')
   if (info.question) p(`**목표.** ${info.question}`, '')
@@ -193,8 +194,10 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
     p('')
   }
 
+  p(...operatingSection(wb))
+
   // ---------- 할 일 ----------
-  // 정본은 기록 파일의 할 일 기록 (2026-10-16). 대상마다 묶어 한 줄씩, 주소는 기록 도구(read_records 등)에 그대로 쓴다
+  // 정본은 기록 파일의 할 일 기록 (2026-10-16). 대상마다 묶어 한 줄씩, 주소는 기록 도구(record_read 등)에 그대로 쓴다
   const open = openTodos(wb.root)
   const legacy = legacyJournalTodos(wb)
   const table = readTaskTable(repo, src)
@@ -244,7 +247,7 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
   const asked = pendingQuestions(wb.root)
   if (asked.length) {
     p(`## 대기 중인 질문 ${asked.length}`, '',
-      '> 사용자가 노트 · PDF · 프로젝트에 남긴 질문. 답은 그 파일의 해당 질문 아래에 `### 답 · <이름> · YYYY-MM-DD HH:MM`과 답을 적고 끝에 `- 상태: 답함`을 덧붙인다(MCP `answer_record`, 클라우드는 `pnpm agent:answer`). 첫 줄에 결론, 몇 줄로 쓰고 근거는 파일:줄로 남긴다.', '')
+      '> 사용자가 노트 · PDF · 프로젝트에 남긴 질문. 답은 그 파일의 해당 질문 아래에 `### 답 · <이름> · YYYY-MM-DD HH:MM`과 답을 적고 끝에 `- 상태: 답함`을 덧붙인다(MCP `record_answer`, 클라우드는 `pnpm agent:answer`). 첫 줄에 결론, 몇 줄로 쓰고 근거는 파일:줄로 남긴다.', '')
     for (const q of asked) {
       p(`- \`${q.file}\` · ${q.id} · ${q.title}${q.where !== '전체' ? ` ${q.where}` : ''}${q.quote ? ` — "${clip(q.quote, 120)}"` : ''}`)
       if (q.body) p(`  - ${clip(q.body.split('\n')[0]!, 200)}`)
@@ -257,7 +260,7 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
   const told = pendingQuestions(wb.root, '지시')
   if (told.length) {
     p(`## 대기 중인 지시 ${told.length}`, '',
-      '> 사용자가 에이전트에게 해 달라고 남긴 작은 일. 한 일을 마친 뒤 그 지시 아래에 `### 답 · <이름> · YYYY-MM-DD HH:MM`과 무엇을 했는지 적고 끝에 `- 상태: 답함`을 덧붙인다(MCP `answer_record`, 클라우드는 `pnpm agent:answer`가 같은 일을 한다). 노트는 `edit_note`로 고쳐 사용자가 검토하게 한다. 완료 조건과 보고서가 필요한 큰 일이면 하지 말고 맡긴 일로 옮기자고 답한다.', '')
+      '> 사용자가 에이전트에게 해 달라고 남긴 작은 일. 한 일을 마친 뒤 그 지시 아래에 `### 답 · <이름> · YYYY-MM-DD HH:MM`과 무엇을 했는지 적고 끝에 `- 상태: 답함`을 덧붙인다(MCP `record_answer`, 클라우드는 `pnpm agent:answer`가 같은 일을 한다). 노트는 `note_edit`로 고쳐 사용자가 검토하게 한다. 완료 조건과 보고서가 필요한 큰 일이면 하지 말고 맡긴 일로 옮기자고 답한다.', '')
     for (const q of told) {
       p(`- \`${q.file}\` · ${q.id} · ${q.title}${q.where !== '전체' ? ` ${q.where}` : ''}${q.quote ? ` — "${clip(q.quote, 120)}"` : ''}`)
       if (q.body) p(`  - ${clip(q.body.split('\n')[0]!, 200)}`)
@@ -270,7 +273,7 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
   const replied = userReplies(wb.root)
   if (replied.length) {
     p(`## 사용자가 답한 질문 ${replied.length}`, '',
-      '> 에이전트가 물은 질문에 사용자가 답했다. 답을 읽고 반영한 뒤 그 질문에 무엇을 했는지 답하면 끝냄이 된다(MCP `answer_record`, 클라우드는 `pnpm agent:answer`).', '')
+      '> 에이전트가 물은 질문에 사용자가 답했다. 답을 읽고 반영한 뒤 그 질문에 무엇을 했는지 답하면 끝냄이 된다(MCP `record_answer`, 클라우드는 `pnpm agent:answer`).', '')
     for (const q of replied) p(`- \`${q.file}\` · ${q.id} · ${q.title} — 사용자: ${clip(q.body.split('\n')[0]!, 200)}`)
     p('')
   }
@@ -348,7 +351,7 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
       const manuscript = mss.find((m) => m.main === n.file)
       const last = manuscript ? lastCompile(wb, manuscript.key) : null
       const problems = last && !last.ok ? last.problems : []
-      p(`- ${GLYPH[n.status]} **${n.title}** — ${LABEL[n.status]} · \`${n.file}\`${target ? ` · 기록 \`${target}\`` : ''}${n.topics.length ? ` · 주제 ${n.topics.join(', ')}` : ''}${n.kind ? ` · ${n.kind}` : ''}${problems.length ? ` · 컴파일 오류 ${problems.length}` : ''}`)
+      p(`- ${GLYPH[n.status]} **${n.title}** — ${LABEL[n.status]} · \`${n.file}\`${target ? ` · 기록 \`${target}\`` : ''}${n.topics.length ? ` · 주제 ${n.topics.join(', ')}` : ''}${n.task ? ` · 작업 \`${n.task}\`` : ''}${n.kind ? ` · ${n.kind}` : ''}${problems.length ? ` · 컴파일 오류 ${problems.length}` : ''}`)
       for (const pr of problems.slice(0, 3)) p(`  - \`${pr.file}:${pr.line}\` ${clip(pr.message, 120)}`)
       if (n.description) p(`  - ${clip(n.description.split('\n')[0]!.replace(/^-\s+/, ''), 160)}`)
       if (n.status === 'blocked' || n.status === 'stopped') p(`  - 다시 시작할 조건: ${n.resume ?? '—'} · 정본: \`${path.posix.join(path.posix.dirname(n.file), 'note.yaml')}\``)

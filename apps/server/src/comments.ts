@@ -113,7 +113,7 @@ function prepareComment(target: string, input: AppComment, now: Date, before: st
     ...(typeof input.partText === 'string' && input.partText.trim() && { partText: oneLine(input.partText).slice(0, 200) }),
     ...((input.edit === '질문' || input.edit === '수정') && kind === '질문' && { edit: input.edit, ...(typeof input.editBase === 'string' && input.editBase && { editBase: input.editBase.slice(0, 200) }) }),
     // 쓴 에이전트 (10/15). 없으면 사용자가 쓴 것
-    ...(typeof input.by === 'string' && RECORD_AUTHOR_RE.test(input.by) ? { by: input.by } : { src: input.src === 'app' ? 'app' : 'user' }),
+    ...(typeof input.by === 'string' && RECORD_AUTHOR_RE.test(input.by) ? { by: input.by, ...(input.chat && { chat: input.chat }) } : { src: input.src === 'app' ? 'app' : 'user' }),
     // 할 일에 대해 묻기 · 맡기기 (10/19): 같은 파일에 있는 할 일에만
     ...(input.todo && { todo: input.todo }),
   }
@@ -252,7 +252,7 @@ export async function classifyComments(root: string, target: string, baseHash: s
           const prepared = prepareComment(target, {
             kind: item.kind, text: item.text, title: current.title, source,
             quote: entry.quote, color: entry.color, line: entry.line, prefix: entry.prefix, suffix: entry.suffix,
-            page: entry.page, rects: entry.rects, part: entry.part, partText: entry.partText, by: entry.by,
+            page: entry.page, rects: entry.rects, part: entry.part, partText: entry.partText, by: entry.by, chat: entry.chat,
           }, now, text, { storedAnchors: true })
           out = (text + (text.endsWith('\n') ? '' : '\n') + prepared.chunk).split('\n')
         }
@@ -414,11 +414,14 @@ export function checkTextEditable(root: string, target: string, id: string, text
   if (locked && !onlyCodeSpansChanged(entry.body, text)) throw new WorkbenchError(409, t('답이 달린 기록과 완료 기록은 고치지 않습니다. 이어 쓰려면 답하기를 쓰세요', 'Records with answers and closed records are not edited. Reply to add to them'))
 }
 
-/** 코멘트를 지운다. 답이 달린 것은 지우지 않는다 (에이전트가 쓴 것을 잃지 않게) */
-export function deleteComment(root: string, target: string, id: string, baseHash: string): CommentFile {
+/**
+ * 코멘트를 지운다. 답이 달린 것은 withAnswers일 때만: 화면이 답도 함께 지워진다고 묻고 사용자가 고른 것이다 (12/26).
+ * 묻는 사이 답이 붙으면 파일이 바뀌어 baseHash가 막는다
+ */
+export function deleteComment(root: string, target: string, id: string, baseHash: string, withAnswers = false): CommentFile {
   return rewrite(root, target, baseHash, (lines) => {
     const [s, e] = sectionOf(lines, id)
-    if (lines.slice(s, e).some((l) => ANSWER_RE.test(l.replace(/\r$/, '')))) throw new WorkbenchError(409, t('답이 달린 코멘트는 지우지 않습니다. 끝냄으로 바꾸세요', 'Comments with answers are not deleted. Mark them done instead'))
+    if (!withAnswers && lines.slice(s, e).some((l) => ANSWER_RE.test(l.replace(/\r$/, '')))) throw new WorkbenchError(409, t('답이 달린 기록은 답도 함께 지울지 확인한 뒤에 지웁니다. 새로고침한 뒤 다시 지우세요', 'A record with answers is deleted only after you confirm that its answers go too. Refresh and delete it again'))
     const out = [...lines]
     out.splice(s, e - s)
     return out

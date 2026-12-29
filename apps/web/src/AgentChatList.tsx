@@ -1,10 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type ChatRow } from './api'
-import { ChatLine, newChatIn, useChatList, useProjects } from './AgentChats'
+import { newChatIn } from './agentPanelOpen'
+import { ChatLine, useChatList, useProjects } from './AgentChats'
 import { claimsOutside, OutsideLine, useSpecClaims } from './appdocs/claims'
 import { RepoLine } from './ReposPage'
 import { ALL, REPO_PAGE, STATE_GROUP, STATES, stateOf, targetName, useChatTarget, type ListState } from './agentChatGroups'
+import { isUnseen } from './agentSeen'
 import { CHATS_PAGE, ChatsLine } from './AgentChatsPage'
 import { CENTRAL_PAGE, CentralLine } from './CentralChat'
 import { OUTPUTS_PAGE, OutputsLine } from './OutputsInbox'
@@ -20,7 +22,7 @@ import { IconButton } from './parts/Button'
 /**
  * 에이전트 화면 사이드바의 대화 목록 (11/20 시안 1절 추천안, 피드백 09:23 · 00:30):
  * 맨 위 머리줄(11/29 사용자 결정 안 A: 다른 사이드바와 같은 부품)에 「에이전트」와 새 대화 · 목록 · 목차 · ⋯(대상),
- * 그 아래 중앙 · 작업물(받은편지함, 12/8) · 대화 목록(12/16) · 저장소(12/23) 줄, 그 아래는 「다음에 누가 움직여야 하나」로 묶은 상태 묶음(내 차례 · 작업 중 · 대기 · 종료, 머리에 수와 접기. 종료는 처음에 접힘. 빈 묶음은 숨김, 11/29).
+ * 그 아래 중앙 · 작업물(받은편지함, 12/8) · 대화 목록(12/16) · 저장소(12/23) 줄, 그 아래는 「다음에 누가 움직여야 하나」로 묶은 상태 묶음(내 차례 · 작업 중 · 대기 · 합치기 전 · 종료, 머리에 수와 접기. 종료는 처음에 접힘. 빈 묶음은 숨기되(11/29) 「작업 중」은 비어도 보인다, 12/27).
  * 여러 개 고르기 · 보관함은 12/16에 가운데 「대화 목록」 쪽(AgentChatsPage.tsx)으로 옮겼다. 그 전(10/28–12/15)에는 머리줄 ⋯ 「여러 개 보관」과 맨 아래 보관함 아이콘이 사이드바 안에서 했다
  */
 
@@ -42,8 +44,10 @@ export function AgentSide({ id, project }: { id?: string; project?: string }) {
   const line = (c: ChatRow) => <ChatLine key={c.id} c={c} on={c.id === id} actions onOpen={() => go({ page: 'agent', id: c.id })} />
 
   /** 접는 묶음 하나: 머리(접기 › · 이름 · 수) */
-  const group = (key: string, name: string, chats: ChatRow[], ui: string) => foldable(key, name, ui, chats.length, chats.map(line), chats.filter((c) => c.id === id).map(line))
-  /** rest: 접혀도 보이는 줄 (연 대화) */
+  const group = (key: string, name: string, chats: ChatRow[], ui: string) => foldable(key, name, ui, chats.length,
+    key === 'live' && !chats.length ? <div className="ac-line-meta">{t('지금 일하는 대화가 없습니다', 'No conversation is working now')}</div> : chats.map(line),
+    chats.filter((c) => c.id === id || (key === 'done' && isUnseen(c))).map(line))
+  /** rest: 접혀도 보이는 줄 (연 대화, 「종료」에서는 열어 보지 않은 끝도 12/27) */
   const foldable = (key: string, name: string, ui: string, n: number, lines: ReactNode, rest?: ReactNode) => {
     const open = !fold.includes(key)
     return (
@@ -71,7 +75,8 @@ export function AgentSide({ id, project }: { id?: string; project?: string }) {
     label: targetName(r, projects), radio: { group: 'target', ui: '대상 메뉴' }, checked: r === at, note: String((r === ALL ? live : live.filter((c) => c.rid === r)).length),
     divider: i === 1 || r === LIBRARY_RID || (i > 1 && targets[i - 1] === APP_RID), ui: '대화 대상', onClick: () => setTarget(r),
   }))
-  const states = STATES.filter((s) => byState(s).length)
+  // 「작업 중」은 비어도 보인다 (12/27): 숨기면 일하는 대화가 없는 것인지 안 보이는 것인지 알 수 없다. 대화가 하나도 없으면 아래의 빈 상자가 말한다
+  const states = STATES.filter((s) => byState(s).length || (s === 'live' && shown.length > 0))
   // 앱 밖 에이전트가 맡은 명세 (명세 133): 앱 저장소의 일이라 「전체」와 「앱 수정」에서 보인다. 대화는 여기에 없어 줄은 그 명세로 간다
   const claims = useSpecClaims(), outside = at === ALL || at === APP_RID ? claimsOutside(claims) : []
 

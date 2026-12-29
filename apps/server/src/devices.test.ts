@@ -2,13 +2,14 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import type { Device } from '@rw/core/contract/devices'
 import { buildApp } from './app.js'
 import { machineName } from './backup.js'
 import { devicePath, otherDevices, writeDevice, type DeviceRecord } from './devices.js'
 import { DeviceHub, LIVE_MS, SERVER_FILE, markLogout, mergeDevices, readServerConfig, replyFromServer, writeServerConfig } from './deviceServer.js'
 import { samplePhone } from './phone.js'
+import { SCREEN, passedPassword, withPassword } from './testPassword.js'
 
 let tmp = ''
 afterEach(() => { if (tmp) fs.rmSync(tmp, { recursive: true, force: true }) })
@@ -45,13 +46,13 @@ describe('기기 정보', () => {
 
   it('API: 이 컴퓨터가 맨 위, 예제 모드는 지어낸 기기', async () => {
     const dir = mk()
-    const real = buildApp({ configDir: path.join(dir, 'config') })
+    const real = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')) })
     const r = (await real.inject({ method: 'GET', url: '/api/devices' })).json()
     expect(r.shared).toBe(false)
     expect(r.devices).toHaveLength(1)
     expect(r.devices[0]).toMatchObject({ this: true, online: true })
     await real.close()
-    const sb = buildApp({ configDir: path.join(dir, 'config2'), sandbox: true })
+    const sb = buildApp({ configDir: path.join(dir, 'config2'), appPassword: passedPassword(path.join(dir, 'config2')), sandbox: true })
     const s = (await sb.inject({ method: 'GET', url: '/api/devices' })).json()
     expect(s.devices.map((d: { this: boolean }) => d.this)).toEqual([true, false, false])
     await sb.close()
@@ -240,8 +241,8 @@ describe('서버 (2단계)', () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')
     fs.mkdirSync(backup)
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone() })
-    const set = (await app.inject({ method: 'POST', url: '/api/devices/server' })).json()
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    const set = (await app.inject({ method: 'POST', headers: SCREEN, url: '/api/devices/server' })).json()
     expect(set.server).toMatchObject({ machine: machineName(), this: true })
     expect(set.devices[0]).toMatchObject({ this: true, server: true })
     const secret = readServerConfig([backup])!.secret
@@ -260,8 +261,8 @@ describe('서버 (2단계)', () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')
     fs.mkdirSync(backup)
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone() })
-    await app.inject({ method: 'POST', url: '/api/devices/server' })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    await app.inject({ method: 'POST', headers: SCREEN, url: '/api/devices/server' })
     const secret = readServerConfig([backup])!.secret
     const beat = () => app.inject({ method: 'POST', url: '/api/devices/beat', headers: { 'x-rw-device-key': secret }, payload: rec('laptop', '2026-11-20T10:00:00Z') })
     const laptop = (v: { devices: { name: string; logout?: boolean }[] }) => v.devices.find((d) => d.name === 'laptop')!
@@ -291,11 +292,11 @@ describe('서버 (2단계)', () => {
     fs.writeFileSync(path.join(backup, SERVER_FILE), 'machine: far-server\nurl: https://far-server.example\nsecret: s3cret\nat: "2026-11-20T00:00:00Z"\n')
     const calls: { url: string; key: string | null; body: unknown }[] = []
     let status = 200
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-      calls.push({ url, key: new Headers(init.headers).get('x-rw-device-key'), body: JSON.parse(String(init.body)) })
+    const server: typeof fetch = async (url, init) => {
+      calls.push({ url: String(url), key: new Headers(init?.headers).get('x-rw-device-key'), body: JSON.parse(String(init?.body)) })
       return new Response(JSON.stringify(status === 200 ? { ok: true } : { message: 'Route not found', error: 'Not Found', statusCode: 404 }), { status })
-    })
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    }
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone(), chatPlace: { fetch: server } })
     try {
       expect((await app.inject({ method: 'DELETE', url: '/api/devices/laptop/logout' })).statusCode).toBe(200)
       expect(calls).toEqual([{ url: 'https://far-server.example/api/devices/remote-logout-cancel', key: 's3cret', body: { name: 'laptop' } }])
@@ -303,16 +304,16 @@ describe('서버 (2단계)', () => {
       const old = await app.inject({ method: 'DELETE', url: '/api/devices/laptop/logout' })
       expect(old.statusCode).toBe(502)
       expect(old.json().error).toContain('옛 버전')
-    } finally { vi.unstubAllGlobals(); await app.close() }
+    } finally { await app.close() }
   })
 
   it('API: 걸어 둔 로그아웃은 서버를 다시 켜도 남아, 그 컴퓨터가 알릴 때 전한다', async () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')
     fs.mkdirSync(backup)
-    const start = () => buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    const start = () => buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone() })
     const first = start()
-    await first.inject({ method: 'POST', url: '/api/devices/server' })
+    await first.inject({ method: 'POST', headers: SCREEN, url: '/api/devices/server' })
     writeDevice(backup, rec('laptop', new Date().toISOString()))
     await first.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/devices/laptop/logout' })
     await first.close()
@@ -334,8 +335,8 @@ describe('서버 (2단계)', () => {
     const dir = mk()
     const backup = path.join(dir, 'backup')
     fs.mkdirSync(backup)
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone: samplePhone() })
-    await app.inject({ method: 'POST', url: '/api/devices/server' })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone: samplePhone() })
+    await app.inject({ method: 'POST', headers: SCREEN, url: '/api/devices/server' })
     const secret = readServerConfig([backup])!.secret
     const newer = {
       ...rec('laptop', '2026-11-26T10:00:00Z'), uptime: 3600,
@@ -381,8 +382,8 @@ describe('서버 (2단계)', () => {
     fs.mkdirSync(backup)
     const st = { installed: true, running: true, on: false, host: 'studio.tail0000.ts.net', login: 'me@example.com', url: null }
     const phone = { status: async () => st, on: async () => ({ ...st, enableUrl: 'https://login.tailscale.com/f/serve?node=abc', error: 'Serve is not enabled on your tailnet.' }), off: async () => st }
-    const app = buildApp({ configDir: path.join(dir, 'config'), backup: { dir: backup, remote: null }, phone })
-    const r = await app.inject({ method: 'POST', url: '/api/devices/server' })
+    const app = buildApp({ configDir: path.join(dir, 'config'), appPassword: passedPassword(path.join(dir, 'config')), backup: { dir: backup, remote: null }, phone })
+    const r = await app.inject({ method: 'POST', headers: SCREEN, url: '/api/devices/server' })
     expect(r.statusCode).toBe(409)
     expect(r.json().error).toContain('https://login.tailscale.com/f/serve?node=abc')
     expect(readServerConfig([backup])).toBeNull()
@@ -390,7 +391,7 @@ describe('서버 (2단계)', () => {
   })
 
   it('예제 모드: 맥 스튜디오가 서버이고, 로그아웃과 취소를 눌러 볼 수 있다', async () => {
-    const sb = buildApp({ configDir: path.join(mk(), 'config'), sandbox: true })
+    const sb = buildApp({ ...withPassword(path.join(mk(), 'config')), sandbox: true })
     const s = (await sb.inject({ method: 'GET', url: '/api/devices' })).json()
     expect(s.server).toMatchObject({ machine: 'studio', label: 'Mac Studio', this: true })
     const l = (await sb.inject({ headers: { 'x-rw-screen': '1' }, method: 'POST', url: '/api/devices/mini/logout' })).json()

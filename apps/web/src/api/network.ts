@@ -12,7 +12,12 @@ export const networkApi = {
   /** 사람 페이지의 새 논문 (10/19): 하루에 한 번 찾은 결과 */
   newPapers: (id: string) => req(`${person(id)}/new-papers`).then((r) => json<NewPapers>(r)),
   seenPapers: (id: string) => req(`${person(id)}/new-papers/seen`, { method: 'POST' }).then((r) => json<PeopleList>(r)),
-  hidePaper: (id: string, paper: string) => req(`${person(id)}/new-papers/hide`, send('POST', { paper })).then((r) => json<PeopleList>(r)),
+  /** 새 논문 제외 · 복원 */
+  hidePaper: (id: string, paper: string, excluded = true) => req(`${person(id)}/new-papers/hide`, send('POST', { paper, excluded })).then((r) => json<PeopleList>(r)),
+  /** 참고 문헌의 논문 제외 · 복원 */
+  excludePaper: (id: string, paper: string, excluded = true) => req(`${person(id)}/papers`, send('POST', { paper, excluded })).then((r) => json<PeopleList>(r)),
+  /** 프로필 합치기 (12/27) */
+  mergePerson: (id: string, body: { other: string; name: string }) => req(`${person(id)}/merge`, send('POST', body)).then((r) => json<PeopleList>(r)),
   s2Search: (q: string) => req(`/api/network/s2?q=${encodeURIComponent(q)}`).then((r) => json<S2Authors>(r)),
   savePhoto: (id: string, data: string) => req(`${person(id)}/photo`, send('PUT', { data })).then((r) => json<PeopleList>(r)),
   removePhoto: (id: string) => req(`${person(id)}/photo`, { method: 'DELETE' }).then((r) => json<PeopleList>(r)),

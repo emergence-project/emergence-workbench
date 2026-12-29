@@ -386,8 +386,8 @@ describe('읽기로 보이던 쓰기 · 실행 (11/20 보안 검토)', () => {
     expect(k('rg --pre cat x')).toBe('run')
     for (const c of ['GIT_PAGER="rm x" git log', 'LESSOPEN="|rm %s" less f', 'PATH=. ls', 'env GIT_EXTERNAL_DIFF=rm git diff', 'sort --compress-program=rm a']) expect(k(c), c).toBe('run')
     for (const c of ['LC_ALL=C sort a', 'TZ=UTC date', 'NO_COLOR=1 git diff']) expect(k(c), c).toBe('read')
-    for (const c of ['git grep -Orm x', 'git grep --open-files-in-pager=rm x', 'git log -p --ext-diff']) expect(k(c), c).toBe('run')
-    expect(k('git grep -n foo')).toBe('read')
+    for (const c of ['git grep -Orm x', 'git grep -5Orm x', 'git grep -n5Orm x', "git grep '-(Orm' -e x '-)'", 'git grep -\\(Orm -e x -\\)','git grep --open-files-in-pager=rm x', 'git log -p --ext-diff']) expect(k(c), c).toBe('run')
+    for (const c of ['git grep -n foo', 'git grep -5 TODO', "git grep '-(' -e a --or -e b '-)'", 'git grep -e TODO -- src/O.ts']) expect(k(c), c).toBe('read')
     expect(k('rg -n foo src')).toBe('read')
     expect(k('cat $HOME/.ssh/id_rsa')).toBe('outside')
     expect(k('cat "${HOME}/.ssh/id_rsa"')).toBe('outside')
@@ -446,6 +446,37 @@ describe('읽기로 보이던 쓰기 · 실행 (11/20 보안 검토)', () => {
     k(`${'eval nice '.repeat(4)}echo -$abcdefghi -$abcdefghj -$abcdefghk`)
     k(`${'xargs -${x:-a}$u '.repeat(10)}echo hi`)
     expect(Date.now() - t0).toBeLessThan(3000)
+  })
+  it('감싸 돌리는 명령이 여러 겹이어도 같은 안쪽을 두 번 세지 않는다 (안정성 검토 #15)', () => {
+    const t0 = Date.now()
+    for (const [inner, kind] of [['ls', 'run'], ['rm x', 'delete'], ['git push', 'outside']] as const) {
+      expect(k(`${'xargs --max-args xargs '.repeat(30)}${inner}`), `xargs ${inner}`).toBe(kind)
+      expect(k(`find . ${'-exec find . '.repeat(40)}-exec ${inner} \\;`), `find ${inner}`).toBe(kind)
+      expect(k(`${'xargs --max-args find . -exec '.repeat(30)}${inner}`), `mixed ${inner}`).toBe(kind)
+    }
+    expect(Date.now() - t0).toBeLessThan(3000)
+  })
+  it('같은 명령을 되풀이해도 그 경로를 되풀이한 만큼 inside에 묻는다: 수를 세는 inside의 답이 외우기 때문에 달라지지 않는다', () => {
+    const count = (cmd: string, max = Infinity) => { let n = 0; const kind = commandKind(cmd, { ...o, slashes: true, inside: () => ++n <= max }); return { kind, n } }
+    const cat = `cat ${Array.from({ length: 60 }, (_, i) => `d/f${i}.txt`).join(' ')}`
+    const one = count(cat).n
+    for (const [line, times] of [[Array(45).fill(cat).join('; '), 45], [Array(45).fill(`nice ${cat}`).join(' && '), 45]] as const) {
+      expect(count(line), line.slice(0, 12)).toEqual({ kind: 'read', n: one * times })
+      expect(count(line, 2000).kind).toBe('outside')
+      expect(count(line, one * times).kind).toBe('read')
+      expect(count(line, one * times - 1).kind).toBe('outside')
+    }
+    // 여러 겹이라 수가 곱절씩 느는 줄: 끝까지 세지 않아도 한도는 넘는다
+    const t0 = Date.now()
+    expect(count(`${'xargs --max-args xargs '.repeat(30)}${cat}`, 2000).kind).toBe('outside')
+    expect(count(`${'xargs --max-args xargs '.repeat(30)}${cat}`).kind).toBe('run')
+    expect(Date.now() - t0).toBeLessThan(1000)
+  })
+  it('판정하다 오류가 나도 다음 판정은 그대로다', () => {
+    const boom = { ...o, inside: () => { throw new Error('boom') } }
+    expect(() => commandKind('ls | xargs find . ; cat a/b', { ...boom, slashes: true })).toThrow('boom')
+    expect(k('ls')).toBe('read')
+    expect(k('cat a.md | head -3')).toBe('read')
   })
 })
 

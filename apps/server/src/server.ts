@@ -6,6 +6,8 @@ import path from 'node:path'
 import { isOutside } from './fsutil.js'
 import { fileURLToPath } from 'node:url'
 import { buildApp } from './app.js'
+import { appActivity } from './appActivity.js'
+import { AppHistory, noteError, setAppHistory } from './appHistory.js'
 import { sampleAgentRunner } from './agentSample.js'
 import { sampleAppWork } from './appWorktree.js'
 import { tikzCachePath, tikzSetup } from './figures.js'
@@ -29,7 +31,11 @@ import { useGitBox } from './gitBox.js'
 import { startSteps } from './startSteps.js'
 import { BUSY_RESTART_GAP_MS } from './restartHold.js'
 import { appPush } from './appPush.js'
-import { exitWithParent } from './parentLink.js'
+import { keepEmailPrivate } from './appEmail.js'
+import { realIO } from './githubRepos.js'
+import { loop } from './scheduler.js'
+import { stopOwned } from './childStop.js'
+import { exitOnSignal, exitWithParent } from './parentLink.js'
 
 // 켤 때 단계마다 걸린 시간 (켜진 뒤 로그 한 줄)
 const steps = startSteps()
@@ -64,6 +70,14 @@ function resolveConfigDir(): string {
 }
 
 const configDir = resolveConfigDir()
+// 내려받은 앱(scripts/bundle-app.mjs)은 git 저장소가 아니다: 묶은 커밋을 build.json에서 읽고, 스스로 받아 오지 않는다(appRepo 없음).
+// git을 부르지 않는 것은 git이 없는 맥에서 명령어 도구 설치 창이 뜨지 않게 하려는 것이기도 하다.
+const bundled: { commit?: string; builtAt?: string; version?: string } | null = (() => { try { return JSON.parse(fs.readFileSync(path.join(repoRoot, 'build.json'), 'utf8')) } catch { return null } })()
+// 지금 돌고 있는 코드의 커밋을 시작할 때 기억한다
+const running = bundled ? null : (() => { try { return execFileSync('git', ['-C', repoRoot, 'rev-parse', 'HEAD']).toString().trim() } catch { return null } })()
+// 서버를 끝내는 오류도 앱 이력에 남긴다. 켜지는 도중의 것도 남게 맨 앞에서 듣는다 (12/29). 듣기만 한다: 프로세스는 전과 같이 끝난다
+setAppHistory(new AppHistory(configDir, running ?? bundled?.commit))
+process.on('uncaughtExceptionMonitor', (e) => { noteError({ kind: 'process', title: e?.message ?? String(e), text: e?.stack ?? String(e) }) })
 // 새 설치 표식 (12/2 공개 배포 준비): 이 컴퓨터에서 처음 켜면 실험 기능(흐름 · 에이전트 제안 · 단체방 · 토론)을 처음에 꺼 둔다.
 // 설정 파일이나 대화가 이미 있는 맥은 그대로. 예제 모드는 지금 그림(실험 켜짐)을 지키려고 표식을 적지 않는다
 if (process.env.RW_SANDBOX !== '1' && markFirstRun(configDir)) console.log(`새 설치: 설정 파일을 만들었습니다 (${configDir}). 실험 기능은 처음에 꺼져 있습니다`)
@@ -100,7 +114,7 @@ if (process.env.RW_SANDBOX === '1') {
   if (!fs.existsSync(path.join(research, 'workbench'))) {
     cpSample(path.join(repoRoot, 'fixtures/sample-research'), research, { recursive: true, filter: (src) => !src.includes('.build') })
     // 화면 확인용 덧붙임: 메인 노트(장·부록), 상태가 다른 노트, 진술. 서버 테스트는 위의 작은 예제만 쓴다
-    cpSample(path.join(repoRoot, 'fixtures/sandbox-extra'), research, { recursive: true })
+    cpSample(path.join(repoRoot, 'fixtures/sandbox-extra'), research, { recursive: true, filter: (src) => !sampleEn || !/[가-힣]/.test(path.basename(src)) }) // 한국어 이름의 운영 문서 폴더는 영어 예제에 영어 이름으로 따로 있다
   }
   const registry = new Registry(configDir)
   // The sample opens in its own language: Korean sample in Korean, RW_SAMPLE_LANG=en in English (a saved choice in Settings wins)
@@ -216,9 +230,6 @@ if (process.env.RW_SANDBOX === '1') {
   fs.writeFileSync(stampFile, `${stamp}\n`)
 }
 
-// 내려받은 앱(scripts/bundle-app.mjs)은 git 저장소가 아니다: 묶은 커밋을 build.json에서 읽고, 스스로 받아 오지 않는다(appRepo 없음).
-// git을 부르지 않는 것은 git이 없는 맥에서 명령어 도구 설치 창이 뜨지 않게 하려는 것이기도 하다.
-const bundled: { commit?: string; builtAt?: string; version?: string } | null = (() => { try { return JSON.parse(fs.readFileSync(path.join(repoRoot, 'build.json'), 'utf8')) } catch { return null } })()
 // 개인 저장소 (personalRepo.ts): 저장소에서 돌리는 실사용 앱만. 앱 설정·workbench 백업·피드백을 둔다.
 // 설치판은 개인 저장소 사본을 받지 않는다: 피드백은 GitHub 이슈나 피드백 파일로 보내고(routes/feedback.ts, 12/12에 중계를 지움),
 // 앱 설정 · 프로젝트 목록은 로그인한 계정의 계정 저장소와 백업이 맞춘다(accountSync.ts, 11/8)
@@ -249,8 +260,7 @@ if (process.env.RW_SANDBOX === '1' && !fs.existsSync(feedbackDir)) cpSample(path
 // 예제 모드의 공통 규칙 (설정 › 공통 규칙, 각 프로젝트 STATUS의 공통 규칙 절): fixtures/sandbox-rules
 const sandboxRules = path.join(configDir, COMMON_RULES_FILE)
 if (process.env.RW_SANDBOX === '1' && !process.env.RW_COMMON_RULES && !fs.existsSync(sandboxRules)) { fs.mkdirSync(path.dirname(sandboxRules), { recursive: true }); cpSample(path.join(repoRoot, 'fixtures/sandbox-rules/research.md'), sandboxRules) }
-// 앱 업데이트(설정 화면): 실사용만. 지금 돌고 있는 코드의 커밋을 시작할 때 기억한다
-const running = bundled ? null : (() => { try { return execFileSync('git', ['-C', repoRoot, 'rev-parse', 'HEAD']).toString().trim() } catch { return null } })()
+// 앱 업데이트(설정 화면): 실사용만
 const appRepo = process.env.RW_SANDBOX !== '1' && running ? { root: repoRoot, running, steps: macSteps() } : undefined
 // 구글 연결: 예제 모드는 가짜 구글(이번 주 일정 몇 개)에 미리 연결해 둔다. 실사용은 계정 화면에서 연결.
 // 설치판에 든 공용 클라이언트(google-public.json, 개발은 환경 변수 RW_GOOGLE_CLIENT_ID · _SECRET)가 있으면 단추 하나로 연결된다 (11/30)
@@ -318,6 +328,8 @@ const outside = process.env.RW_SANDBOX !== '1' && !personal && !process.env.RW_F
 steps.done('피드백 · 계정 준비')
 const push = appRepo && !outside ? await appPush(repoRoot, configDir) : null
 steps.done('올릴 권한 확인')
+// 앱 저장소의 커밋에 사용자의 이메일이 남지 않게 (appEmail.ts, 12/28). 앱을 만들기 전에 막고, 계정은 뒤에서 찾는다 (켜지는 것을 기다리게 하지 않는다)
+if (appRepo && !outside) loop({ first: 0, every: 10 * 60_000, run: keepEmailPrivate(repoRoot, configDir, realIO) })
 const app = buildApp({ configDir, google, ...(calendars && { calendars }), ...(process.env.RW_SANDBOX === '1' && { agentRunner: sampleAgentRunner, agentApp: sampleAppWork(path.join(configDir, 'agent-worktrees'), path.join(feedbackDir, 'pictures')) }), watch: true, sandbox: process.env.RW_SANDBOX === '1', ...(process.env.RW_SANDBOX === '1' && running && { aboutRepo: { root: repoRoot, running } }), feedbackDir, feedbackPublish: process.env.RW_SANDBOX !== '1' && (!!personal || !!process.env.RW_FEEDBACK_DIR), feedbackAutoPublishMs: 30_000, outside, appPush: push, feedbackSync: personal && !process.env.RW_FEEDBACK_DIR ? () => pullPersonal(personalDir) : undefined, personalDir: personal ? personalDir : undefined, appRepo, appAutoUpdate: { everyMs: 10 * 60_000, idleMs: 5 * 60_000, busyGapMs: BUSY_RESTART_GAP_MS }, researchAutoPullMs: process.env.RW_SANDBOX === '1' ? undefined : 10 * 60_000, peoplePapersMs: process.env.RW_SANDBOX === '1' ? undefined : 6 * 60 * 60_000, recordsAutoPublishMs: process.env.RW_SANDBOX === '1' ? undefined : 30_000, appVersion: (running ?? bundled?.commit)?.slice(0, 7), ...(bundled && { bundled: { commit: bundled.commit ?? '', builtAt: bundled.builtAt ?? '', ...(bundled.version && { version: bundled.version }) } }), backup, port, ...(serverKey && { key: serverKey }), ...(keyMode && { keyMode }) })
 // 예제 달력은 앱을 만든 뒤에 넣는다: 달력 이름(X-WR-CALNAME)이 설정의 화면 언어를 따르게
 if (calendars && !builtInGoogle && !calendars.count) await calendars.add(SAMPLE_FEED_URL)
@@ -327,7 +339,7 @@ if (process.env.RW_STATIC === '1') {
   const dist = path.join(repoRoot, 'apps/web/dist')
   // 자동 업데이트가 이 커밋으로 미리 빌드해 둔 화면이 있으면 바꿔 단다 (appupdate.ts)
   try {
-    if (running && promoteNextBuild(repoRoot, running)) console.log('미리 빌드한 화면으로 바꿨습니다 (apps/web/dist-next → dist)')
+    if (running && await promoteNextBuild(repoRoot, running)) console.log('미리 빌드한 화면으로 바꿨습니다 (apps/web/dist-next → dist)')
   } catch (e) { console.error(`미리 빌드한 화면을 바꿔 달지 못했습니다: ${(e as Error).message}`) }
   if (!fs.existsSync(path.join(dist, 'index.html'))) throw new Error(`화면이 빌드되지 않았습니다: ${dist} — pnpm build 먼저`)
   serveStatic(app, dist)
@@ -335,13 +347,18 @@ if (process.env.RW_STATIC === '1') {
 
 // 이 컴퓨터 안에서만 접속을 받는다.
 await app.listen({ host: '127.0.0.1', port })
+appActivity()?.started()
+const quit = (why: string): void => {
+  console.log(why)
+  // 닫히지 않는 요청이 있어도 끝낸다. launchd는 종료 신호 5초쯤 뒤에 강제로 끄므로 그보다 먼저
+  setTimeout(() => process.exit(0), 4000).unref()
+  void app.close().finally(() => stopOwned(1500)).finally(() => process.exit(0))
+}
+// 서비스 재시작 · 터미널의 Ctrl-C: 대화와 파일 쓰기를 정리하고 끝낸다 (parentLink.ts)
+exitOnSignal(process, () => quit('종료 신호를 받아 서버를 끝냅니다'))
 // 내려받는 앱이 켠 서버: 앱이 어떻게 끝나든(종료 신호 · 강제 종료 포함) 앱이 쥔 표준 입력이 닫히면 함께 끝난다 (parentLink.ts)
 if (process.env.RW_EXIT_WITH_PARENT === '1') {
-  exitWithParent(process.stdin, () => {
-    console.log('앱이 끝나 서버도 끝냅니다')
-    setTimeout(() => process.exit(0), 5000).unref()
-    void app.close().finally(() => process.exit(0))
-  })
+  exitWithParent(process.stdin, () => quit('앱이 끝나 서버도 끝냅니다'))
 }
 steps.done('앱 만들고 열기')
 console.log(steps.line())

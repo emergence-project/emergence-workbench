@@ -1,6 +1,6 @@
 /**
  * 자리를 기다리는 앱 고치기(held)의 여는 순서 바꾸기 (chat_priority, 11/20 사용자 "대기 대화의 우선순위 조정도 가능해").
- * 남은 메모리가 모자라 열지 못한 앱 고치기는 중앙 대화의 held 줄에 맡긴 차례대로 서 있고, 자리가 나면 맨 앞부터 열린다(agentCentral.ts openHeld).
+ * 남은 메모리나 CPU가 모자라 열지 못한 앱 고치기는 중앙 대화의 held 줄에 맡긴 차례대로 서 있고, 자리가 나면 맨 앞부터 열린다(agentCentral.ts openHeld).
  * 중앙은 그 줄의 한 일을 다른 자리로 옮길 수 있다. 버리거나 지우지는 않는다
  */
 import type { CentralHeldOrder, CentralPriorityBody } from '@rw/core/contract/agentChats'

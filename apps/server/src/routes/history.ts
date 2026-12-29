@@ -2,19 +2,19 @@
 import type { FastifyInstance } from 'fastify'
 import * as C from '@rw/core/contract/history'
 import { replies } from '../contract.js'
-import { blockMarkOf, fileChange, fileHistory, fileVersions, lastChange } from '../fileHistory.js'
+import { blockMarkOf, fileChange, fileVersions, noteHistory, noteLastChange } from '../fileHistory.js'
 import { repoRelative } from '../repoFiles.js'
 import type { RouteContext } from './context.js'
 
 export function registerHistory(app: FastifyInstance, ctx: RouteContext): void {
   app.get<{ Params: { rid: string }; Querystring: { path?: string; n?: string; kind?: string; title?: string; label?: string } }>('/api/researches/:rid/history', replies(C.FileHistory), async (req): Promise<C.FileHistory> => {
     const root = ctx.repoPath(req.params.rid)
-    return fileHistory(root, repoRelative(root, req.query.path ?? ''), blockMarkOf(req.query))
+    return noteHistory(root,repoRelative(root, req.query.path ?? ''), blockMarkOf(req.query))
   })
   // 문서 정보 칸 「고친 때」 (11/30 8e): 마지막 커밋과 커밋하지 않은 고침
   app.get<{ Params: { rid: string }; Querystring: { path?: string } }>('/api/researches/:rid/history/last', replies(C.FileLastChange), async (req): Promise<C.FileLastChange> => {
     const root = ctx.repoPath(req.params.rid)
-    return lastChange(root, repoRelative(root, req.query.path ?? ''))
+    return noteLastChange(root, repoRelative(root, req.query.path ?? ''))
   })
   // 이력 카드의 본문줄 (12/1): 커밋 하나가 바꾼 곳과 늘고 준 줄 수. 카드가 보일 때 그 커밋만 읽는다
   app.get<{ Params: { rid: string }; Querystring: { path?: string; commit?: string } }>('/api/researches/:rid/history/change', replies(C.FileChange), async (req): Promise<C.FileChange> => {

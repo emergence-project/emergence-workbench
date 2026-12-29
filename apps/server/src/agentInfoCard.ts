@@ -2,7 +2,7 @@
  * 프로젝트 정보 제안 카드 (12/23 피드백 09:12, 시안 project-edit-propose): 프로젝트 대화의 project_info_propose는 카드만 연다. 여기서는 프로젝트 정보를 쓰지 않는다.
  * - 프로젝트는 그 대화의 것이다. 시작일과 「레일에 보이기」는 계약(InfoPatch)에 없어 거절된다.
  * - 값은 프로젝트 수정 창과 같은 기준으로 먼저 본다: 누른 뒤에야 저장이 거절되는 카드를 열지 않는다.
- * - 저장은 사용자가 누른 뒤 화면이 수정 창과 같은 길로 하고 답을 알린다. 답은 대화를 깨우지 않고, 다음 말 앞에 한 번 붙여 전한다.
+ * - 저장은 사용자가 누른 뒤 화면이 수정 창과 같은 길로 하고 답을 알린다. 답은 대화를 깨우지 않고, 다음 말 앞에 한 번 붙여 전한다. 의견을 함께 적었으면 바로 보낸다 (12/28).
  */
 import crypto from 'node:crypto'
 import { charCount, descriptionCount, LIBRARY_RID, PROJECT_DESCRIPTION_MAX } from '@rw/core'
@@ -14,7 +14,7 @@ import { EntrustedChats } from './agentEntrust.js'
 import { CC_COMMAND, promptOf } from './agentPrompts.js'
 import { cardFigureRef } from './figures.js'
 import { t } from './i18n.js'
-import { projectImage } from './projectInfo.js'
+import { ownFolders, projectImage } from './projectInfo.js'
 import { MAX_FIELD_LENGTH, MAX_TAGS, normalizeTags, type Registry } from './registry.js'
 import { TITLE_MAX } from './topics.js'
 import { WorkbenchError } from './workbench.js'
@@ -44,14 +44,17 @@ export function tidyInfo(registry: Registry, rid: string, p: InfoPatch): InfoPat
     cardFigureRef(registry, rid, p.image)
     out.image = projectImage(registry.get(rid).repo, p.image)
   }
+  if (p.folders !== undefined) out.folders = ownFolders(p.folders)
   return out
 }
 
 /** 에이전트에게 전하는 답 */
 export function infoNote(it: InfoCard): string {
   const head = `Project info card ${it.id} (${infoFieldsOf(it.next).join(', ')})`
-  if (it.answer === 'dropped') return `${head}: the user chose not to change it. Do not propose it again unless the user asks.`
-  return `${head}: the user changed the project info${it.edited ? ' after editing your values; read project_status for the values now' : ' as you proposed'}.`
+  const note = it.note ? `\nThe user's comment with this answer:\n${it.note.replace(/^/gm, '> ')}` : ''
+  if (it.answer === 'said') return `${head}: the user did not decide yet and sent a comment instead. Nothing is changed and the card is closed. Answer the comment, and propose again when the values should change.${note}`
+  if (it.answer === 'dropped') return `${head}: the user chose not to change it. Do not propose it again unless the user asks.${note}`
+  return `${head}: the user changed the project info${it.edited ? ' after editing your values; read project_status for the values now' : ' as you proposed'}.${note}`
 }
 
 /** 답한 제안 카드 하나와 그 답을 전하는 글. told를 적어 한 번만 전한다 */
@@ -88,20 +91,31 @@ export abstract class InfoChats extends EntrustedChats {
   infoAnswer(id: string, b: InfoAnswerBody): Chat {
     const c = this.must(id), it = cardsOf(c).find((x) => x.id === b.card)
     if (!it || it.answer || c.machine) throw new WorkbenchError(409, t('이미 답했거나 없는 프로젝트 정보 카드입니다', 'This project info card was already answered or does not exist'))
-    it.answer = b.answer === 'drop' ? 'dropped' : 'changed'
+    if (b.answer === 'say' && !b.note) throw new WorkbenchError(400, t('보낼 의견이 없습니다', 'A comment is required'))
+    it.answer = b.answer === 'drop' ? 'dropped' : b.answer === 'say' ? 'said' : 'changed'
     it.answeredAt = now()
     if (it.answer === 'changed' && b.edited) it.edited = true
+    if (b.note) it.note = b.note
     this.touch(c)
-    return wireOf(c)
+    if (!b.note) return wireOf(c)
+    // 의견이 있으면 답과 함께 바로 보낸다 (12/28). 못 보내면: 의견만이면 카드를 다시 열고, 아니면 다음 말 앞에 붙게 둔다
+    const say: SendBody = { text: b.note, typed: true }
+    it.told = true
+    try { return this.send(id, say, `[Automatic message from the app, not from the user]\n${infoNote(it)}`) } catch (e) {
+      delete it.told
+      if (it.answer === 'said') { delete it.answer; delete it.answeredAt; delete it.note; this.touch(c); throw e }
+      this.touch(c)
+      return wireOf(c)
+    }
   }
 
-  /** 답을 다음 말로 전하는 카드들. 주제 카드(agentTopicCard.ts)가 제 카드를 더한다 */
+  /** 답을 다음 말로 전하는 카드들. 주제 카드(agentTopicCard.ts)와 계정 카드(agentAccountCard.ts)가 제 카드를 더한다 */
   protected answered(c: Stored): Answered[] { return cardsOf(c).map((card) => ({ card, note: () => infoNote(card) })) }
 
   /** 아직 전하지 않은 답을 다음 말 앞에 붙인다 */
   override send(id: string, m: SendBody, prompt?: string): Chat {
     const c = this.must(id)
-    const notes = CC_COMMAND.test(m.text.trim()) || m.text.trim() === '/usage' ? [] : this.answered(c).filter(({ card: x }) => !x.told && (x.answer === 'changed' || x.answer === 'dropped'))
+    const notes = CC_COMMAND.test(m.text.trim()) || m.text.trim() === '/usage' ? [] : this.answered(c).filter(({ card: x }) => !x.told && (x.answer === 'changed' || x.answer === 'dropped' || x.answer === 'refused' || x.answer === 'switched' || x.answer === 'accepted' || x.answer === 'undone' || x.answer === 'created' || x.answer === 'moved'))
     if (!notes.length) return super.send(id, m, prompt)
     for (const x of notes) x.card.told = true
     const next = prompt === undefined && !m.relayed ? '[The user writes:]' : '[End of the automatic message. The next message starts here:]'

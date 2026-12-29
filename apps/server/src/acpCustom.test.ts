@@ -42,7 +42,7 @@ describe('사용자가 더한 ACP 에이전트 (12/14)', () => {
     expect(AgentId.safeParse('x-Antigravity').success).toBe(true)
     expect(AgentId.safeParse('x-a b').success).toBe(false)
     expect(AgentId.safeParse('agy').success).toBe(false)
-    // 「작업을 새 대화에 맡기기」도 대화 입력란과 같은 고르기를 쓴다
+    // 「작업 추가」도 대화 입력란과 같은 고르기를 쓴다
     expect(TaskStart.safeParse({ agent: 'x-Antigravity' }).success).toBe(true)
     expect(AcpAgentAddBody.safeParse({ name: 'Antigravity', command: 'rm', args: ['-rf'] }).success).toBe(false)
     const cfg = path.join(dir, 'names')
@@ -117,11 +117,12 @@ describe('사용자가 더한 ACP 에이전트 (12/14)', () => {
     expect(agent.statusCode).toBe(403)
     expect(readCustomAcp(cfg)).toEqual([])
     const found = await app.inject({ method: 'GET', url: '/api/acp-agents/found' })
-    expect(found.json()).toEqual({ found: [{ name: 'Antigravity', command: 'agy', args: ['acp'] }] })
+    const others = [{ name: 'OpenCode', command: 'opencode', args: ['acp'] }, ...(process.platform === 'win32' ? [] : [{ name: 'Grok', command: 'grok', args: ['agent', '--no-leader', 'stdio'] }])]
+    expect(found.json()).toEqual({ found: [{ name: 'Antigravity', command: 'agy', args: ['acp'] }, ...others] })
     expect((await app.inject({ method: 'POST', url: '/api/acp-agents', payload: { name: 'Antigravity', command: 'sh', args: [] } })).statusCode).toBe(400)
     const user = await app.inject({ method: 'POST', url: '/api/acp-agents', payload: { name: 'Antigravity' } })
     expect(user.statusCode).toBe(200)
-    expect((await app.inject({ method: 'GET', url: '/api/acp-agents/found' })).json()).toEqual({ found: [] })
+    expect((await app.inject({ method: 'GET', url: '/api/acp-agents/found' })).json()).toEqual({ found: others })
     // 예제 모드의 연결 확인은 이 컴퓨터의 CLI를 띄우지 않고 연결됨으로 답한다
     expect((await app.inject({ method: 'POST', url: '/api/acp-agents/x-Antigravity/check' })).json()).toMatchObject({ state: 'ok' })
     expect((await app.inject({ method: 'DELETE', url: '/api/acp-agents/x-Antigravity', headers: { 'x-rw-agent': 'c1' } })).statusCode).toBe(403)

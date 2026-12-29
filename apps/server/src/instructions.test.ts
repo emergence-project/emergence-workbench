@@ -6,10 +6,12 @@ import { DEFAULT_AGENT_PREFS, DEFAULT_AGENT_SETTINGS, normalizeAgentSettings } f
 import { ClaudeQueue, dailyDue } from './instructions.js'
 import { isolationHere } from './agentIsolation.js'
 import { makeRepo, tmp, useSampleApp } from './testkit.js'
+import { SCREEN } from './testPassword.js'
 
 useSampleApp()
 // 대화 종류별 설정 (12/1): 처음 값과 이 컴퓨터의 격리 칸 (보기만)
-const REST = { chatCap: expect.any(Number), per: DEFAULT_AGENT_PREFS, review: 'off', kinds: DEFAULT_AGENT_SETTINGS.kinds, isolation: isolationHere() }
+const SCREENING = { screenEvery: 6, sleepFrom: '00:00', sleepTo: '11:00' }
+const REST = { ...SCREENING, chatCap: expect.any(Number), per: DEFAULT_AGENT_PREFS, review: 'off', kinds: DEFAULT_AGENT_SETTINGS.kinds, isolation: isolationHere() }
 
 /** 지시 처리 설정을 고른 앱과 그 연구의 기록 경로 */
 async function setup(name: string, mode: 'manual' | 'instant' | 'daily', ask: AskRunner) {
@@ -31,9 +33,17 @@ describe('설정 › 에이전트: 지시 처리', () => {
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'daily', at: '21:00' } })).json()).toEqual({ instructions: 'daily', questions: 'manual', at: '21:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, ...REST })
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { instructions: 'always', at: '21:30' } })).json()).toEqual({ instructions: 'daily', questions: 'manual', at: '21:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, ...REST })
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { per: { codex: { role: 'review' } }, review: 'edits' } })).json()).toMatchObject({ per: { codex: { trust: 'ask', role: 'review' } }, review: 'edits' })
+    // 제안 검수의 반복주기와 수면시간 (12/28): 0(끔)도 값이고, 고를 수 없는 값은 무시한다
+    const put = async (payload: object) => (await a.inject({ method: 'PUT', url: '/api/settings/agents', payload })).json()
+    const every = async (n: unknown) => (await put({ screenEvery: n })).screenEvery
+    expect([await every(0), await every(5), await every(12), await every('3'), await every(6)]).toEqual([0, 0, 12, 12, 6])
+    expect(await put({ sleepFrom: '02:00', sleepTo: '10:30' })).toMatchObject({ sleepFrom: '02:00', sleepTo: '11:00' })
+    expect(await put({ sleepFrom: '00:00' })).toMatchObject(SCREENING)
     await a.close()
+    // 12/28 전의 하루 검수 횟수는 끔만 이어받는다. 새 주기가 있으면 옛 값은 보지 않는다
+    expect([{ screens: 0 }, { screens: 5 }, { screens: 0, screenEvery: 8 }].map((v) => normalizeAgentSettings(v).screenEvery)).toEqual([0, 6, 8])
     const b = buildApp({ configDir: dir })
-    expect((await b.inject({ method: 'GET', url: '/api/settings/agents' })).json()).toEqual({ instructions: 'daily', questions: 'manual', at: '21:00', feedback: 'manual', merge: 'green', minutes: 30, helper: 0, per: { ...DEFAULT_AGENT_PREFS, codex: { trust: 'ask', role: 'review' } }, review: 'edits', kinds: DEFAULT_AGENT_SETTINGS.kinds, isolation: isolationHere(), chatCap: expect.any(Number) })
+    expect((await b.inject({ method: 'GET', url: '/api/settings/agents' })).json()).toEqual({ instructions: 'daily', questions: 'manual', at: '21:00', feedback: 'manual', merge: 'green', minutes: 30, ...SCREENING, helper: 0, per: { ...DEFAULT_AGENT_PREFS, codex: { trust: 'ask', role: 'review' } }, review: 'edits', kinds: DEFAULT_AGENT_SETTINGS.kinds, isolation: isolationHere(), chatCap: expect.any(Number) })
     await b.close()
   })
 
@@ -60,6 +70,8 @@ describe('설정 › 에이전트: 지시 처리', () => {
     const a = buildApp({ configDir: dir })
     expect((await a.inject({ method: 'GET', url: '/api/settings/agents' })).json().devReport).toBeUndefined()
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-agent': 'claude-code' }, payload: { devReport: 'off' } })).statusCode).toBe(403)
+    // 누가 검토할지도 사용자가 정한다 (명세 168)
+    expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', headers: { 'x-rw-agent': 'claude-code' }, payload: { reviewBy: [] } })).statusCode).toBe(403)
     expect((await a.inject({ method: 'PUT', url: '/api/settings/agents', payload: { devReport: 'off' } })).json().devReport).toBe('off')
     await a.close()
     const b = buildApp({ configDir: dir })
@@ -129,7 +141,7 @@ describe('설정 › 에이전트: 지시 처리', () => {
     const { a, R, queue, add, record } = await setup('reply', 'instant', ask)
     const id = await add('표를 정리해 줘')
     await queue.idle()
-    expect((await a.inject({ method: 'POST', url: `${R}/${id}/reply`, payload: { text: '열 하나 더' } })).statusCode).toBe(200)
+    expect((await a.inject({ method: 'POST', url: `${R}/${id}/reply`, headers: SCREEN, payload: { text: '열 하나 더' } })).statusCode).toBe(200)
     await queue.idle()
     expect(ask).toHaveBeenCalledTimes(2)
     expect((await record(id)).state).toBe('답함')

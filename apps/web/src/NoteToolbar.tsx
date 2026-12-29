@@ -6,6 +6,8 @@ import { Icon } from './icons'
 import { t } from './i18n'
 import { Segmented } from './parts/Segmented'
 import { Button, IconButton } from './parts/Button'
+import { usePhone } from './phoneLayout'
+import { useScreenBar } from './phone/screen'
 
 /**
  * 노트 머리줄 (10/5 시안 "노트 도구 줄"): 연구노트 · 계산 노트 · 보조 노트가 같은 줄을 쓴다.
@@ -80,6 +82,8 @@ export function NoteToolbar({ ui = '노트 도구 줄', title, status, save, sav
   const saveLabel = useSaveLabel(save, savedAt)
   const hasView = editing && view && onView
   const items = menu.filter((x): x is ToolbarItem => !!x)
+  const phone = usePhone()
+  useScreenBar(phone ? { items } : null)
   return (
     <div className="note-toolbar" data-ui={ui}>
       <div className={`nt-row${hasView ? ' bar3 nt-with-view' : ''}`}>
@@ -99,7 +103,8 @@ export function NoteToolbar({ ui = '노트 도구 줄', title, status, save, sav
                 : onEdit && <IconButton data-ui="고치기" data-tip={`${t('수정', 'Edit')} · ${saveLabel}`} aria-label={t('수정', 'Edit')} disabled={editDisabled} onClick={onEdit}>{Icon.pencil}</IconButton>}
               {onCompile && <Button primary className="btn-icon nt-play" data-ui={compileUi} disabled={compileDisabled || compiling} aria-label={compileTip ?? t('컴파일', 'Compile')} title={t(`${compileTip ?? '컴파일'} — 컴파일하고 PDF를 엽니다${compileKey ? ' (⌘↵)' : ''}`, `${compileTip ?? 'Compile'}: compile and open the PDF${compileKey ? ' (⌘↵)' : ''}`)} onClick={onCompile}>{compiling ? '…' : Icon.play}</Button>}
               <span className="nt-more">
-                <MoreMenu items={items} />
+                {/* 폰은 노트의 일을 머리줄의 ⋯ 시트에 모은다 (phone/PhoneBar.tsx) */}
+                {!phone && <MoreMenu items={items} />}
                 {anchors}
               </span>
           </div>

@@ -10,6 +10,7 @@ import { COMMON_COMMANDS, type Command } from './conceptCommands'
 import { OPTIONAL_AUX_NOTE_COMMANDS } from './auxNoteCommands'
 import { followLink, useNoteRender } from './noteReading'
 import { useClaimCautions } from './claimLinks'
+import { useNoteLinks } from './noteLinks'
 import { openBlock, useProjectBlocks } from './noteBlocks'
 import { withEmbeds } from './ObsidianMarkdown'
 import { usePluginBlockMark, usePluginOpenBlock } from './plugins'
@@ -91,7 +92,7 @@ function followOutput(rid: string, e: React.MouseEvent | React.KeyboardEvent): b
  * editing은 바깥이 가진다 (노트 머리줄의 고치기).
  * view·onDraft를 주면 노트 머리줄이 보기를 바꾸고 고칠 때마다 파일 전체를 받아 저절로 저장한다 (10/5 노트 머리줄 "편집 완료").
  */
-export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, cites, file, target, view, onDraft, onBlock, tocOwner, found, reading, at, replace }: {
+export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCancel, empty, head, footer, cites, file, target, view, onDraft, onBlock, tocOwner, found, reading, at, replace, onRestore }: {
   rid: string; text: string; rapi: ResearchApi; kind: 'note' | 'aux'; editing: boolean
   /** 글을 골라 남기는 질문의 대상 (Comments.tsx) */
   target?: CommentTarget | null
@@ -120,6 +121,8 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   at?: number
   /** 바깥에서 바뀐 본문(머리말을 뺀 글)을 열린 편집기에 넣는 함수를 받을 곳 */
   replace?: React.RefObject<((body: string) => void) | null>
+  /** 버전 기록에서 고른 커밋 때의 글로 되돌리기 (작업 노트, 명세 156) */
+  onRestore?: React.ComponentProps<typeof NoteHistoryBody>['onRestore']
 }) {
   const start = frontMatterEnd(text)
   const body = text.slice(start)
@@ -128,10 +131,11 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   const base = useNoteRender(useMemo(() => withEmbeds(body, block), [body, block]), rapi, rid)
   const claimCaution = useClaimCautions(rid, file, body)
   const outputs = useOutputs(rid).data?.outputs
+  const link = useNoteLinks(rid, file)
   const options = useMemo(() => {
     const names = new Map(outputs?.filter((o) => !o.missing).map((o) => [o.id, o.name]))
-    return { ...base, block, output: (id: string) => names.get(id), claimCaution }
-  }, [base, block, outputs, claimCaution])
+    return { ...base, block, output: (id: string) => names.get(id), claimCaution, href: link }
+  }, [base, block, outputs, claimCaution, link])
   // 파일 경로 · 커밋 링크는 읽기 화면에만 (12/23): 고치는 화면은 적은 글 그대로 보인다
   const code = useNoteRefs(rid, useMemo(() => (editing ? '' : withEmbeds(body, block)), [editing, body, block]))
   const readOptions = useMemo(() => ({ ...options, code }), [options, code])
@@ -156,7 +160,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
   useReviewTargetOwner(reviewDoc)
   // 버전 기록에서 커밋을 고르면 본문 대신 그 버전과 바뀐 곳 (11/16 시안 2절 ③′)
   const history = useNoteHistory()
-  if (!editing && file && pickedFor(history, `${rid}/${file}`).length) return <NoteHistoryBody rid={rid} file={file} options={options} asset={asset} head={head} />
+  if (!editing && file && pickedFor(history, `${rid}/${file}`).length) return <NoteHistoryBody rid={rid} file={file} options={options} asset={asset} head={head} onRestore={onRestore} />
   if (editing) {
     const front = text.slice(0, frontMatterEnd(text))
     return (
@@ -184,7 +188,7 @@ export function MarkdownNoteBody({ rid, text, rapi, kind, editing, onSave, onCan
         {body.trim() ? <NoteAsk rid={rid} target={target ?? null} source={text} contentOffset={start} found={found}><NoteMarkdown text={body} options={readOptions} asset={asset} onBlock={editBlock} otherBlocks={others} openRef={openRef} onBlockHistory={file ? (b) => openBlockHistory(rid, file, b) : undefined}
           blockMark={file && Mark ? (at) => <Mark rid={rid} doc={file} at={at} /> : undefined}
           onBlockDetail={file && openDetail ? (n, label) => openDetail(rid, { doc: file, n, ...(label && { label }) }) : undefined} /></NoteAsk> : <p className="muted">{empty ?? t('아직 본문이 없습니다. 수정을 눌러 적습니다.', 'No text yet. Click Edit to write.')}</p>}
-        {file && <NoteSuggestions rid={rid} file={file} body={scroller} />}
+        {file && <NoteSuggestions rid={rid} file={file} body={scroller} text={body} options={readOptions} asset={asset} />}
         {footer}
         {citeList}
       </div>

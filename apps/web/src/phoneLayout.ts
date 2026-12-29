@@ -5,19 +5,18 @@ import { store } from './store'
  * 폰 화면 (10/30 사용자 결정 "Tailscale, 읽기와 답·메모"): 폭 600px 아래에서는 레일이 아래 탭 바가 되고(styles/phone.css),
  * 사이드바와 오른쪽 사이드바는 본문을 덮는 한 장이 된다. 그래서 처음에는 닫아 두고, 다른 화면으로 가면 다시 닫는다.
  * 폰 폭의 열림은 기억하지 않는다 (useStoredFlag).
+ * 폰을 가로로 눕히면 폭은 600px을 넘지만 높이가 500px 아래다. 그때도 폰 화면이다 (12/29): 전에는 맥 화면으로 바뀌어 레일의 단추가 겹쳤다.
+ * 스타일의 @media도 이 글자 그대로 쓴다 (phoneLayout.test.ts가 견준다).
  */
-export const PHONE_QUERY = '(max-width: 600px)'
-
-/** 폰으로 처음 열면 내 차례부터 (10/31 "안 A · 내 차례 먼저"). 주소가 비었을 때만: 링크로 연 화면은 그대로. 앱이 주소를 읽기 전에 부른다 */
-export function phoneStart(): void {
-  if (matches() && (!location.hash || location.hash === '#' || location.hash === '#/')) history.replaceState(history.state, '', '#/turns')
-}
+export const PHONE_QUERY = '(max-width: 600px), (max-height: 500px) and (pointer: coarse)'
 
 /** 에이전트 화면의 오른쪽 칸을 숨기는 폭 (styles/agent-chats.css의 .ac-work와 같은 값) */
 const NARROW_QUERY = '(max-width: 900px)'
 
 const matches = (query = PHONE_QUERY) => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches
 
+/** 지금 폰 폭인지 한 번 읽는다 (화면이 아닌 곳에서, rightSide.ts) */
+export const phoneNow = (): boolean => matches()
 export const usePhone = (): boolean => useMedia(PHONE_QUERY)
 /** 대화 옆에 세부 패널을 둘 자리가 없다: 작업 현황은 시트로 연다 (명세 133) */
 export const useNarrow = (): boolean => useMedia(NARROW_QUERY)
@@ -61,16 +60,4 @@ export function useLeftSide(agentPage: boolean): [boolean, Dispatch<SetStateActi
   const [all, setAll] = useStoredFlag('rw-side', true)
   const [agent, setAgent] = useStoredFlag('rw-side-agent', true)
   return agentPage ? [agent, setAgent, () => { setAll(false); setAgent(false) }] : [all, setAll, () => { setAll(false); setAgent(false) }]
-}
-
-/**
- * 프로젝트 밖 화면의 오른쪽 사이드바 켜짐 (globalPages.tsx의 right). 소개는 따로 기억하고 처음엔 닫혀 있다:
- * 소개의 이력 · 수정은 본문을 반으로 나눠 보는 확인 도구라, 지식 화면에서 정보를 열어 둔 것이 소개를 반으로 줄이지 않게 (11/24).
- * 셋째 값은 둘 다 닫기 (폰에서 다른 화면으로 갈 때)
- */
-export function useGlobalRight(aboutPage: boolean): [boolean, Dispatch<SetStateAction<boolean>>, () => void] {
-  const [all, setAll] = useStoredFlag('rw-global-right', true)
-  const [about, setAbout] = useStoredFlag('rw-about-right', false)
-  const closeBoth = () => { setAll(false); setAbout(false) }
-  return aboutPage ? [about, setAbout, closeBoth] : [all, setAll, closeBoth]
 }

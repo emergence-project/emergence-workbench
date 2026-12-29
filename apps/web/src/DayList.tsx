@@ -3,6 +3,7 @@ import type { DayCounts, DayDigest, DayItem } from './api'
 import { monthDay } from './format'
 import { shown, t } from './i18n'
 import { MarkIcon } from './marks'
+import { memoTitle } from './memoTitle'
 import { journalTextLabel, kindLabel, recordTitleLabel } from './recordLabels'
 import { openRuleEntry } from './ResearchTables'
 import { go } from './router'
@@ -35,6 +36,13 @@ const LABEL: Record<DayItem['type'], () => string> = {
   record: () => t('기록', 'Record'), memo: () => t('메모', 'Memo'), review: () => t('다시 볼 것', 'Revisit'),
 }
 
+/** 그날 목록의 한 줄: 종류 태그 · 글 · 어디 · 시각과 여는 곳 (열 곳이 없는 구글 일정은 open 없음) */
+export interface DayLine { tag: string; text: ReactNode; where: string; time: string; open?: (() => void) | undefined }
+
+/** 그날의 줄. onMemo = 메모를 여는 자리가 따로 있을 때 (달력 · 메모 페이지는 달력 옆에서 연다) */
+export const dayLines = (day: DayDigest, onMemo?: (id: string) => void): DayLine[] =>
+  day.items.map((i) => ({ tag: LABEL[i.type](), time: i.time, ...rowOf(i, day.date), ...(onMemo && i.type === 'memo' && { text: memoTitle(i.text), open: () => onMemo(i.id) }) }))
+
 /** 한 줄의 글 · 어디 · 여는 곳 */
 function rowOf(i: DayItem, date: string): { text: ReactNode; where: string; open(): void } {
   switch (i.type) {
@@ -45,21 +53,10 @@ function rowOf(i: DayItem, date: string): { text: ReactNode; where: string; open
       const h = i.hit
       return { text: h.text || t('(빈 기록)', '(empty record)'), where: [kindLabel(h.kind), h.project, h.target === 'project' ? undefined : recordTitleLabel(h.place)].filter(Boolean).join(' · '), open: () => openRecord(h) }
     }
-    // 메모는 달력 아래 메모 목록의 그 줄로 (끝낸 것은 접힌 「끝냄」을 연다)
-    case 'memo': return { text: i.text, where: i.done ? t('끝냄', 'Done') : '', open: () => showMemo(i.id) }
+    // 메모는 메모 페이지의 그 메모로 (12/26)
+    case 'memo': return { text: i.text, where: i.done ? t('끝냄', 'Done') : '', open: () => go({ page: 'memos', id: i.id }) }
     case 'review': return { text: i.rule, where: i.kind === 'experiment' ? t('소개 › 실험', 'About › Experiments') : t('소개 › 규칙', 'About › Rules'), open: () => openRuleEntry(i) }
   }
-}
-
-/** 메모 목록의 그 줄을 보인다 (접힌 「끝냄」 안이면 연다) */
-function showMemo(id: string): void {
-  const el = document.getElementById(`memo-${id}`)
-  if (!el) return
-  const fold = el.closest('details')
-  if (fold) fold.open = true
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  el.classList.add('flash-on')
-  window.setTimeout(() => el.classList.remove('flash-on'), 1600)
 }
 
 export function DayList({ day, weekday }: { day: DayDigest; weekday: string }) {
@@ -68,21 +65,18 @@ export function DayList({ day, weekday }: { day: DayDigest; weekday: string }) {
       <h3 className="day-list-h">{monthDay(day.date)} {weekday}<span className="muted">{countsText(day.counts)}</span></h3>
       {day.items.length === 0
         ? <Empty>{t('이날 한 일 · 피드백 · 기록 · 메모가 없습니다.', 'Nothing done, no feedback, records or memos on this day.')}</Empty>
-        : <ul className="day-rows">
-          {day.items.map((i, n) => {
-            const r = rowOf(i, day.date)
-            return (
-              <li key={n}>
-                <button className="day-row" onClick={r.open} title={typeof r.text === 'string' ? r.text : undefined}>
-                  <Tag>{LABEL[i.type]()}</Tag>
-                  <span className="day-text">{r.text}</span>
-                  <span className="day-where">{r.where}</span>
-                  <span className="day-time">{i.time}</span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>}
+        : <DayRows lines={dayLines(day)} />}
     </div>
   )
+}
+
+/** 그날의 줄들. 홈 위젯과 달력 · 메모 페이지가 같은 줄을 쓴다 */
+export function DayRows({ lines }: { lines: DayLine[] }) {
+  return <ul className="day-rows">
+    {lines.map((r, n) => {
+      const tip = typeof r.text === 'string' ? r.text : undefined
+      const cells = <><Tag>{r.tag}</Tag><span className="day-text">{r.text}</span><span className="day-where">{r.where}</span><span className="day-time">{r.time}</span></>
+      return <li key={n}>{r.open ? <button className="day-row" onClick={r.open} title={tip}>{cells}</button> : <div className="day-row" title={tip}>{cells}</div>}</li>
+    })}
+  </ul>
 }

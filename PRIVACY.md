@@ -34,6 +34,10 @@ Nothing else is sent. If you find a network call not listed here, please report 
 
 The Claude and Gemini API keys you enter in Settings › Agents › Accounts stay on this computer. The app keeps them in one file, `ai-key.json` in the settings folder (`~/.config/research-workspace/`), not in the Mac keychain. On Mac the app makes that file readable by your user account only. On Windows the file keeps the permissions of your user folder. The screen shows only the last four characters of each key. Settings backups to your personal repository and to Google Drive leave the file out. The app also hands a Gemini key to Gemini CLI when it starts a Gemini conversation. You can remove a key on the same settings page.
 
+## Your app password
+
+The app password you set in Settings › Agents › Accounts stays on this computer. The app does not keep the password itself. It keeps a salted scrypt hash and the number of wrong tries in `secrets/app-password.json` in the settings folder, and on Mac only your user account can read that file. Settings backups to your personal repository and to Google Drive leave the file out. If you forget the password, the app removes the sign-ins and keys it saved on this computer before you can set a new one.
+
 ## Removing your data
 
 Uninstall the app and delete `~/.config/research-workspace/`. Your research repositories are ordinary git repositories and stay where they are. To revoke Google access, disconnect on the Account page or at <https://myaccount.google.com/permissions>.
@@ -65,5 +69,7 @@ Emergence Workbench는 내 컴퓨터에서 도는 앱입니다. 우리 쪽 계�
 이 밖에는 보내지 않습니다. 표에 없는 네트워크 연결을 찾으면 버그로 알려 주세요.
 
 **AI 키:** 설정 › 에이전트 › 계정에 넣은 Claude · Gemini API 키는 이 컴퓨터에만 둡니다. 앱은 키를 설정 폴더(`~/.config/research-workspace/`)의 파일 `ai-key.json` 하나에 두고, 맥 키체인에는 두지 않습니다. 맥에서는 내 사용자만 이 파일을 읽을 수 있게 합니다. 윈도우에서는 이 파일이 사용자 폴더의 권한을 따릅니다. 화면에는 키마다 끝 네 자만 보입니다. 개인 저장소와 구글 드라이브로 올리는 설정 사본에는 이 파일이 들지 않습니다. 앱은 Gemini 대화를 띄울 때 Gemini 키를 Gemini CLI에도 넘깁니다. 키는 같은 설정 화면에서 지웁니다.
+
+**앱 비밀번호:** 설정 › 에이전트 › 계정에서 정한 앱 비밀번호는 이 컴퓨터에만 둡니다. 앱은 비밀번호 자체를 두지 않습니다. 소금을 친 scrypt 해시와 틀린 횟수만 설정 폴더의 `secrets/app-password.json`에 두고, 맥에서는 내 사용자만 이 파일을 읽을 수 있습니다. 개인 저장소와 구글 드라이브로 올리는 설정 사본에는 이 파일이 들지 않습니다. 비밀번호를 잊으면 앱은 이 컴퓨터에 저장한 로그인과 키를 지운 뒤에 새로 정하게 합니다.
 
 **지우기:** 앱을 지우고 `~/.config/research-workspace/`를 지웁니다. 연구 저장소는 평범한 git 저장소라 그대로 남습니다. 구글 권한은 계정 화면에서 연결을 끊거나 <https://myaccount.google.com/permissions>에서 거둡니다.

@@ -1,14 +1,15 @@
 // ---------- 프로젝트 (연구 저장소 하나: 요약·진술·원고·카드·자료·일지) ----------
 import type { RecordTurns } from '@rw/core/contract/comments'
 import type { JournalEntry } from '@rw/core'
-import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult, CreatedNote, GuideDoc, GuideList,InfoBody, InfoSaved, JournalEdited, JournalEntryReply, JournalList, MainNoteCandidates, ManuscriptCompileResult, ManuscriptInfo, ManuscriptList, ManuscriptSpot, ManuscriptView, MaterialFile, MaterialList, MaterialUploaded, NoteMetaBody, Ok, RepoCommits, RepoFile, RepoTree, PartDoc, PdfBoxes, ProfileBody, ProjectInfo, ProjectIssues, RemovedProjects, RepoReply, ResearchList, ResearchListItem, ResearchOrder, ResearchSummary, RestoredNote, Saved, StatementDoc, SyncReply, SyncUpdated, TopicList, TrashedNote, TrashList } from '@rw/core/contract/research'
+import type { AgentRules, AgentStatusPreview, AllBodyOnlyResult, BodyOnlyResult, CreatedNote, GuideDoc, GuideList,InfoBody, InfoSaved, JournalEdited, JournalEntryReply, JournalList, MainNoteCandidates, ManuscriptCompileResult, ManuscriptInfo, ManuscriptList, ManuscriptSpot, ManuscriptView, NoteToDocBody, NoteToDocMoved, NoteToDocPlan, NoteToDocPreviewBody, MaterialFile, MaterialList, MaterialUploaded, MovedDocFolder, NoteMetaBody, Ok, OperatingDoc, OperatingDocList, RepoCommits, RepoFile, RepoTree, PartDoc, PdfBoxes, ProfileBody, ProjectInfo, ProjectIssues, RemovedProjects, RepoReply, ResearchList, ResearchListItem, ResearchOrder, ResearchSummary, RestoredCopy, RestoredNote, Saved, StatementDoc, SyncReply, SyncUpdated, TopicList, TrashedNote, TrashList, WriteCopyList } from '@rw/core/contract/research'
+import type { CreateProjectDocBody, DocSide } from '@rw/core/contract/research'
 import type { RecordsPublished } from '@rw/core/contract/feedback'
 import type { UnsummarizedCites } from '@rw/core/contract/papers'
 import { choiceParams, type ExportChoice } from './noteExport'
-import { ConflictError, enc, json, openWs, req, send } from './http'
+import { ConflictError, enc, json, req, send } from './http'
 
 export type {
-  AgentRules, BibEntry, CompileResult, GuideDoc,LatexProblem as Problem, ManuscriptCompileResult, ManuscriptInfo, ManuscriptPart, ManuscriptPdfStatus, ManuscriptView,
+  AgentRules, BibEntry, CompileResult, DocSide, GuideDoc, OperatingDocList, OperatingDocRow,LatexProblem as Problem, ManuscriptCompileResult, ManuscriptInfo, ManuscriptPart, ManuscriptPdfStatus, ManuscriptView, NoteToDocPlan,
   MaterialFile, RepoFile, RepoTree, NoteKind, NoteState, OpenTodo, PdfBox, ProjectColor, ProjectInfo, ProjectIssues, ProjectKind, ProjectState, RemovedProject, RepoInfo, RepoSync, ResearchListItem, ResearchSummary, SourceSpot, Statement,
   Topic, TrashedNote,
 } from '@rw/core/contract/research'
@@ -76,7 +77,6 @@ export function researchApi(rid: string) {
     summary: () => req(base).then((r) => json<ResearchSummary>(r)),
     sync: (fetch = false) => req(`${base}/sync${fetch ? '?fetch=1' : ''}`).then((r) => json<SyncReply>(r)).then((r) => r.sync),
     repo: (fetch = false) => req(`${base}/repo${fetch ? '?fetch=1' : ''}`).then((r) => json<RepoReply>(r)).then((r) => r.repo),
-    update: () => req(`${base}/sync/update`, { method: 'POST' }).then((r) => json<SyncUpdated>(r)).then((r) => r.sync),
     /** 「동기화하기」: 받기 또는 올리기 (10/28) */
     syncNow: () => req(`${base}/sync/now`, { method: 'POST' }).then((r) => json<SyncUpdated>(r)).then((r) => r.sync),
     syncMerge: () => req(`${base}/sync/merge`, { method: 'POST' }).then((r) => json<SyncUpdated>(r)).then((r) => r.sync),
@@ -99,6 +99,16 @@ export function researchApi(rid: string) {
     guides: () => req(`${base}/guides`).then((r) => json<GuideList>(r)),
     guide: (file: string) => req(`${base}/guides/doc?file=${enc(file)}`).then((r) => json<GuideDoc>(r)),
     saveGuide: (file: string, body: string, baseHash: string) => req(`${base}/guides/doc`, send('PUT', { file, body, baseHash })).then((r) => json<GuideDoc>(r)),
+    // ---------- 규칙과 운영의 글과 폴더 (명세 158) ----------
+    operatingDocs: () => req(`${base}/operating-docs`).then((r) => json<OperatingDocList>(r)),
+    createProjectDoc: (body: CreateProjectDocBody) => req(`${base}/project-docs`, send('POST', body)).then((r) => json<OperatingDoc>(r)),
+    moveProjectDoc: (file: string, side: DocSide, folder: string | null) => req(`${base}/project-docs/move`, send('POST', { file, side, folder })).then((r) => json<OperatingDoc>(r)),
+    renameProjectDoc: (file: string, title: string) => req(`${base}/project-docs/title`, send('POST', { file, title })).then((r) => json<OperatingDoc>(r)),
+    trashProjectDoc: (file: string) => req(`${base}/project-docs?file=${enc(file)}`, { method: 'DELETE' }).then((r) => json<TrashedNote>(r)),
+    moveDocFolder: (side: DocSide, name: string, to: { side: DocSide; name: string }) => req(`${base}/project-docs/folder`, send('POST', { side, name, to })).then((r) => json<MovedDocFolder>(r)),
+    noteToDocPreview: (note: string, folder: string | null) => req(`${base}/project-docs/note/preview`, send('POST', { note, folder } satisfies NoteToDocPreviewBody)).then((r) => json<NoteToDocPlan>(r)),
+    noteToDoc: (note: string, folder: string | null, plan: string) => req(`${base}/project-docs/note`, send('POST', { note, folder, plan } satisfies NoteToDocBody)).then((r) => json<NoteToDocMoved>(r)),
+    trashDocFolder: (side: DocSide, name: string) => req(`${base}/project-docs/folder?side=${side}&name=${enc(name)}`, { method: 'DELETE' }).then((r) => json<TrashedNote>(r)),
     lockGuide: (file: string, locked: boolean, baseHash: string) => req(`${base}/guides/lock`, send('PUT', { file, locked, baseHash })).then((r) => json<GuideDoc>(r)),
     manuscripts: () => req(`${base}/manuscripts`).then((r) => json<ManuscriptList>(r)),
     manuscript: (ms = '', o: ExportChoice = {}) => req(`${base}/manuscript?${[`ms=${enc(ms)}`, ...choiceParams(o)].join('&')}`).then((r) => json<ManuscriptView>(r)),
@@ -124,6 +134,8 @@ export function researchApi(rid: string) {
     openMaterial: (name: string) => req(`${base}/materials/${enc(name)}/open`, { method: 'POST' }).then((r) => json<Ok>(r)),
     /** 기록 글 속 저장소 경로 찾기 (옮긴 곳 · 지운 파일까지, body면 글 파일의 내용도) */
     repoFile: (path: string, body = false) => req(`${base}/file?path=${enc(path)}${body ? '&body=1' : ''}`).then((r) => json<RepoFile>(r)),
+    /** 파일 탭에서 고친 글 저장. 읽은 뒤 바뀌었으면 ConflictError */
+    saveRepoFile: (path: string, text: string, baseHash: string) => req(`${base}/file`, send('PUT', { path, text, baseHash })).then((r) => json<RepoFile>(r)),
     /** 노트에 적힌 커밋 번호 가운데 GitHub에서 열리는 것 */
     repoCommits: (shas: string[]) => req(`${base}/commits?sha=${shas.map(enc).join(',')}`).then((r) => json<RepoCommits>(r)),
     /** 프로젝트 정보 › 파일: 저장소 파일 목록과 커밋 안 한 변경 */
@@ -143,6 +155,9 @@ export function researchApi(rid: string) {
     trashNote: (ms: string) => req(`${base}/notes?ms=${enc(ms)}`, { method: 'DELETE' }).then((r) => json<TrashedNote>(r)),
     noteTrash: () => req(`${base}/notes/trash`).then((r) => json<TrashList>(r)),
     restoreNote: (id: string) => req(`${base}/notes/trash/${enc(id)}/restore`, { method: 'POST' }).then((r) => json<RestoredNote>(r)),
+    /** 에이전트가 덮어쓰기 전에 남긴 사본과 복원 (서버 routes/writeCopies.ts) */
+    writeCopies: () => req(`${base}/write-copies`).then((r) => json<WriteCopyList>(r)),
+    restoreCopy: (id: string) => req(`${base}/write-copies/${enc(id)}/restore`, { method: 'POST' }).then((r) => json<RestoredCopy>(r)),
     createNote: (kind: 'note' | 'calc', name: string, from?: string) => req(`${base}/notes`, send('POST', { kind, name, ...(from !== undefined && { from }) })).then((r) => json<CreatedNote>(r)),
     /** 연구노트·계산 노트에서 머리와 제목·저자 줄을 뗀다 (앱이 컴파일·내보내기 때 붙인다) */
     makeBodyOnly: (ms: string) => req(`${base}/manuscript/body-only?ms=${enc(ms)}`, { method: 'POST' }).then((r) => json<BodyOnlyResult>(r)),
@@ -161,23 +176,3 @@ export function researchApi(rid: string) {
 }
 
 export type ResearchApi = ReturnType<typeof researchApi>
-
-/**
- * 파일 변경 알림을 받는다. 연결이 끊기면 다시 붙는다. 반환값을 부르면 그만 받는다.
- * 다시 붙었을 때(서버 재시작·잠자기 뒤) 끊긴 동안 바뀐 것은 알림이 없으므로 onReconnect로 한 번 다시 읽게 한다.
- */
-export function subscribeEvents(onEvent: (e: WorkbenchEvent) => void, onReconnect?: () => void): () => void {
-  let ws: WebSocket | null = null
-  let stopped = false
-  let retry: number | undefined
-  // 한 번이라도 끊겼으면(처음 연결부터 실패한 것도: 서버가 다시 시작하는 중에 연 화면) 붙을 때 다시 읽는다
-  let lost = false
-  const connect = () => {
-    ws = openWs('/api/events')
-    ws.onopen = () => { if (lost) onReconnect?.(); lost = false }
-    ws.onmessage = (m) => { try { onEvent(JSON.parse(String(m.data))) } catch { /* 무시 */ } }
-    ws.onclose = () => { lost = true; if (!stopped) retry = window.setTimeout(connect, 1500) }
-  }
-  connect()
-  return () => { stopped = true; window.clearTimeout(retry); ws?.close() }
-}

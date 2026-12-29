@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { ConflictError, notesApi, type NoteRow } from './api'
 import { Dialog } from './parts/Dialog'
-import { LOOSE_NOTES_LABEL } from './noteKinds'
+import { isTaskNote } from '@rw/core'
+import { noTopicLabel } from './noteKinds'
 import { StatusDot } from './parts/StatusDot'
 import { plural, t } from './i18n'
 import { Empty } from './parts/Empty'
@@ -20,7 +21,7 @@ export function AddNotesDialog({ rid, topic, notes, topicIds, titleOf, onClose, 
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const loose = (n: NoteRow) => !n.topics.some((x) => topicIds.includes(x))
+  const loose = (n: NoteRow) => !isTaskNote(n) && !n.topics.some((x) => topicIds.includes(x))
   const q = query.trim().toLowerCase()
   const rows = notes
     .filter((n) => !n.topics.includes(topic.id))
@@ -60,7 +61,7 @@ export function AddNotesDialog({ rid, topic, notes, topicIds, titleOf, onClose, 
                   <input type="checkbox" checked={picked.has(n.file)} onChange={() => toggle(n.file)} />
                   <StatusDot s={n.status} />
                   <span className="an-title">{n.title}</span>
-                  <span className="an-where muted">{loose(n) ? LOOSE_NOTES_LABEL : n.topics.map((x) => titleOf(x)).filter(Boolean).join(' · ')}</span>
+                  <span className="an-where muted">{n.topics.map((x) => titleOf(x)).filter(Boolean).join(' · ') || noTopicLabel(n)}</span>
                 </label>
               </li>
             ))}

@@ -4,7 +4,10 @@ import { Icon } from '../icons'
 import { IconButton } from '../parts/Button'
 
 /** 열린 시트 하나가 이력에 두는 자리의 이름 */
-const marked = (): unknown => (history.state as { sheet?: unknown } | null)?.sheet
+const marked = (): unknown => {
+  const state: { sheet?: unknown } | null = history.state
+  return state?.sheet
+}
 let opened = 0
 
 /**
@@ -45,4 +48,12 @@ export function Sheet({ head, ui = '답 시트', onClose, children }: { head: Re
       </div>
     </div>
   )
+}
+
+/** 시트를 닫은 뒤에 할 일: 시트가 이력의 제 자리를 거둔 뒤에 부른다. 먼저 부르면 새 화면이나 새 시트의 자리를 거둬 버린다 */
+export function afterSheet(run: () => void): void {
+  let done = false
+  const go = () => { if (done) return; done = true; window.removeEventListener('popstate', go); window.setTimeout(run) }
+  window.addEventListener('popstate', go)
+  window.setTimeout(go, 200)
 }

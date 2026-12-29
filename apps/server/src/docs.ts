@@ -1,13 +1,15 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { conceptIdOfFile, LIBRARY_RID, topicKey } from '@rw/core'
-import type { DocReviewChoice, DocSearchHit, DocTrashed, NoteDoc } from '@rw/core/contract/docs'
+import type { DocHeadSaved, DocReviewChoice, DocSearchHit, DocTrashed, NoteDoc } from '@rw/core/contract/docs'
 import { bodyHits } from './bodyHits.js'
 import type { ConceptIndex } from './conceptIndex.js'
 import { libraryRel } from './conceptFiles.js'
 import { MEMO_SUFFIX, conceptTitleOf, isRecord, noteFile, patchFrontmatter, readConceptMd, retitleConcept, reviewOf, setReview, splitFrontmatter, writeConceptBody } from './conceptNotes.js'
 import { hashOf, writeAtomic } from './fsutil.js'
-import { listNotes, noteBodies, noteBody, noteLinks, notesLinkingName, writeNoteHead } from './noteList.js'
+import { changesOf, undoOfWrites } from './fileChanges.js'
+import { listNotes, lockedTitleLinks, noteBodies, noteBody, noteLinks, notesLinkingName, writeNoteHead } from './noteList.js'
+import { collectWrites } from './writeLog.js'
 import { listTrash, listTrashIn, restoreFiles, restoreNote, trashFiles, trashNote } from './noteTrash.js'
 import type { Registry } from './registry.js'
 import { ConflictError, WorkbenchError, assertRealInside, type Workbench } from './workbench.js'
@@ -125,6 +127,23 @@ export function patchDocHead(place: DocPlace, rid: string, doc: string, patch: D
   return readDoc(place, rid, next.file)
 }
 
+/** 프로젝트 노트의 제목 바꾸기: 그 제목으로 이은 링크도 함께 고치고(noteTitleLinks.ts), 고친 수와 되돌리기 표를 준다 */
+export function renameProjectNote(place: DocPlace, rid: string, doc: string, patch: DocHeadPatch & { title: string }, baseHash: string): DocHeadSaved {
+  const { saved, relinked: r } = renameWithLinks(place, rid, doc, patch, baseHash)
+  return r ? { ...saved, relinked: { changed: r.changed.length, locked: r.locked, undo: r.undo } } : saved
+}
+
+/** 위와 같은 일을 하고, 링크를 고친 노트를 이름과 함께 준다 (에이전트의 note_rename, routes/agentMoves.ts). relinked가 없으면 제목이 그대로거나 되돌릴 수 없는 쓰기다 */
+export function renameWithLinks(place: DocPlace, rid: string, doc: string, patch: DocHeadPatch & { title: string }, baseHash: string): { saved: NoteDoc; relinked?: { changed: { rid: string; doc: string; title: string }[]; locked: number; undo: string } } {
+  const wb = place.wbOf(rid), { row } = mdNote(wb, doc)
+  const locked = lockedTitleLinks(wb, row.file, patch.title).length
+  const { result: saved, writes } = collectWrites(() => patchDocHead(place, rid, doc, patch, baseHash)), changes = changesOf(writes)
+  if (saved.title === row.title || !changes) return { saved }
+  const notes = listNotes(wb).map((r) => ({ file: path.join(wb.repo, r.file), note: { rid, doc: r.file, title: r.file === saved.file ? saved.title : r.title } })), written = new Set(changes.map((c) => c.file))
+  const undo = undoOfWrites(changes, { rid, doc }, saved.title, new Map(notes.map((n) => [n.file, n.note.title])))
+  return { saved, relinked: { changed: notes.filter((n) => written.has(n.file)).map((n) => n.note), locked, undo } }
+}
+
 /** 이 노트를 [[링크]]한 노트 수: 개념노트는 다른 개념노트와 모든 프로젝트 노트, 프로젝트 노트는 그 프로젝트의 노트 (지우기 전에 보인다) */
 export function docBacklinks(place: DocPlace, registry: Registry, index: ConceptIndex | null, rid: string, doc: string): number {
   if (isLibrary(rid)) {
@@ -142,7 +161,7 @@ export function docBacklinks(place: DocPlace, registry: Registry, index: Concept
   }
   const wb = place.wbOf(rid)
   const { row } = mdNote(wb, doc)
-  return noteLinks(wb, row.file, null).citedBy.length
+  return noteLinks(wb, row.file, null, { rid }).citedBy.length
 }
 
 /** 지우기: 15일 보관 뒤 지운다. 개념노트는 본문과 옛 메모 파일을 <라이브러리>/workbench/.trash로 */

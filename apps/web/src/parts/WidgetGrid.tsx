@@ -5,6 +5,7 @@ import {
 } from '@rw/core'
 import { Icon } from '../icons'
 import { t } from '../i18n'
+import { useLayoutEditor } from '../layoutEdit'
 import { useDismiss } from '../useDismiss'
 import { Button, IconButton, TextButton } from './Button'
 import { MoreMenu, type MoreItem } from './MoreMenu'
@@ -41,8 +42,6 @@ export interface WidgetDef {
   under?: string
   /** 위젯 밖으로 떠 나오는 판(찾기 결과 등)을 자르지 않는다. 내용은 제 칸 안에 맞춰야 한다 */
   spill?: boolean
-  /** 한 줄 높이일 때 내용 높이만 쓴다 (찾기 칸, 12/12): 그 줄에 이런 위젯만 있으면 보기에서 줄 높이를 내용에 맞춘다 (rowTracks) */
-  fit?: boolean
   /** 위젯이 받는 고르기와 처음 값 (⋯ 메뉴). 둘 이상 고를 수 있는 것만 메뉴에 나온다 */
   options?: { period?: readonly WidgetPeriod[]; amount?: readonly WidgetAmount[]; view?: readonly WidgetView[] }
   defaults?: { period?: WidgetPeriod; amount?: WidgetAmount; view?: WidgetView }
@@ -53,16 +52,15 @@ export interface WidgetDef {
 export type WidgetShape = Pick<WidgetDef, 'id' | 'size' | 'min' | 'at' | 'wide' | 'under'>
 
 /**
- * 4 · 5칸 격자의 줄 높이 (grid-template-rows). 줄은 96px이다. 보기에서 한 줄을 한 줄 높이의 fit 위젯(찾기 칸)만 차지하면 그 줄은 내용 높이다:
- * 찾기 칸 아래에 빈 곳(46px쯤)이 남아 아래 위젯이 내려가지 않게 (12/6 남은 것). 빈 줄과 배치 고치기에서는 96px 그대로다(끌기 계산이 칸 높이를 쓴다)
+ * 4 · 5칸 격자의 줄 높이 (grid-template-rows). 위젯은 내용 높이만 쓰고, 정한 줄 수는 최대 높이다 (12/29 사용자 결정 「위젯을 내용 높이로」):
+ * 줄은 내용만큼이되 96px까지 자란다. 배치 고치기에서는 96px 그대로다(끌기 계산이 칸 높이를 쓴다)
  */
-export function rowTracks(shown: readonly WidgetPlace[], rows: number, fits: (id: string) => boolean, editing: boolean, grown: readonly string[] = []): string {
+export function rowTracks(shown: readonly WidgetPlace[], rows: number, editing: boolean, grown: readonly string[] = []): string {
   return Array.from({ length: rows }, (_, y) => {
     const here = shown.filter((p) => p.y <= y && y < p.y + p.h)
     if (editing) return `${GRID_ROW_PX}px`
     // 펼친 위젯(useWidgetGrow)이 걸친 줄은 내용만큼 늘어 아래 위젯을 민다 (12/12 22:44 피드백)
-    if (here.some((p) => grown.includes(p.id))) return `minmax(${GRID_ROW_PX}px, auto)`
-    return here.length > 0 && here.every((p) => p.h === 1 && fits(p.id)) ? 'auto' : `${GRID_ROW_PX}px`
+    return here.some((p) => grown.includes(p.id)) ? 'auto' : `fit-content(${GRID_ROW_PX}px)`
   }).join(' ')
 }
 
@@ -206,6 +204,8 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
   const foldRows = [...new Set(shown.map((p) => p.y))].sort((a, b) => a - b)
   const hidden = defs.filter((d) => !list.some((p) => p.id === d.id))
   const rows = Math.max(1, ...shown.map((p) => p.y + p.h))
+  /** 펼친 위젯과 줄을 나누는 위젯: 함께 늘어난 칸을 채우도록 최대 높이를 두지 않는다 */
+  const byGrown = (p: WidgetPlace) => shown.some((g) => g.id !== p.id && grown.includes(g.id) && g.y < p.y + p.h && p.y < g.y + g.h)
   const defOf = (id: string) => defs.find((d) => d.id === id)!
 
   const startDrag = (e: ReactPointerEvent<HTMLElement>, id: string, mode: Drag['mode']) => {
@@ -265,26 +265,21 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
     if (!v) { v = { id, set: grow }; growKeys.current.set(id, v) }
     return v
   }
-  const canEdit = cols !== 1
+  const toggleEditing = () => { flush(); setEditing((v) => !v) }
+  useLayoutEditor(cols !== 1, editing, toggleEditing)
   return (
     <div className={`wg${editing ? ' is-editing' : ''}${drag ? ' is-dragging' : ''}${className ? ` ${className}` : ''}`} data-ui={ui}>
-      <div className="wg-bar" data-ui="배치 머리">
-        {editing ? <>
-          <span className="wg-state">{t('배치 고치는 중', 'Editing layout')}</span>
-          {wide && <span className="wg-state">{full === GRID_WIDE_COLS ? t('· 넓은 화면 5칸', '· wide, 5 columns') : t('· 4칸', '· 4 columns')}</span>}
-          <TextButton sm data-ui="배치 기본으로" disabled={!layout} title={wide ? t('지금 보이는 배치(4칸 또는 넓은 화면 5칸)를 처음 모습으로', 'Back to the default for the layout on screen (4 columns or wide 5 columns)') : t('이 화면 종류의 배치를 처음 모습으로', 'Back to the default layout for this kind of screen')}
-            onClick={() => { pending.current = null; if (save.current) clearTimeout(save.current); setDraft(null); onLayout(undefined) }}>{t('기본으로', 'Default')}</TextButton>
+      {/* 고치는 동안만 보이는 띠 (12/26 사용자 승인 시안): 위젯 위 제 줄에 두고, 내려도 위에 남는다. 켜는 단추는 오른쪽 레일 맨 아래 (RightRail.tsx) */}
+      {editing && <div className="wg-bar" data-ui="배치 머리">
+          <b className="wg-state">{full === GRID_WIDE_COLS ? t('배치 고치는 중 · 넓은 화면 5칸', 'Editing layout · wide, 5 columns') : t('배치 고치는 중', 'Editing layout')}</b>
+          <span className="wg-hint">{t('위젯을 끌어 옮기고, 모서리로 크기를 바꿉니다. 바꾸면 바로 저장됩니다.', 'Drag a widget to move it and its corner to resize it. Changes are saved right away.')}</span>
+          <Button data-ui="배치 기본으로" disabled={!layout} title={wide ? t('지금 보이는 배치(4칸 또는 넓은 화면 5칸)를 처음 모습으로', 'Back to the default for the layout on screen (4 columns or wide 5 columns)') : t('이 화면 종류의 배치를 처음 모습으로', 'Back to the default layout for this kind of screen')}
+            onClick={() => { pending.current = null; if (save.current) clearTimeout(save.current); setDraft(null); onLayout(undefined) }}>{t('기본 배치로', 'Default layout')}</Button>
           <AddWidget hidden={hidden} cols={full} onAdd={(d) => { const { size, at } = shapeFor(d, full); commit(addWidget(list, { id: d.id, x: at?.x ?? 0, y: 0, w: size.w, h: size.h })) }} />
           {/* 「완료」 (12/13 피드백): 배치는 바꿀 때마다 저장되므로 「저장」이 아니고, 고치기만 마친다 */}
-          <Button sm primary data-ui="배치 끝내기" onClick={() => { flush(); setEditing(false) }}>{t('완료', 'Done')}</Button>
-        </> : canEdit && (
-          <TextButton sm muted data-ui="배치 고치기" title={wide
-            ? t('위젯을 옮기고 크기를 바꾸고 빼거나 더합니다. 같은 종류의 모든 화면에 함께 쓰이고, 4칸과 넓은 화면 5칸의 배치는 따로 남습니다', 'Move, resize, remove or add widgets. Applies to every screen of this kind; the 4-column and wide 5-column layouts are kept apart')
-            : t('위젯을 옮기고 크기를 바꾸고 빼거나 더합니다. 같은 종류의 모든 화면에 함께 쓰입니다', 'Move, resize, remove or add widgets. Applies to every screen of this kind')}
-            onClick={() => setEditing(true)}>{t('배치 고치기', 'Edit layout')}</TextButton>
-        )}
-      </div>
-      <div ref={box} className="wg-grid" data-cols={view} style={view >= GRID_COLS ? { gridTemplateRows: rowTracks(shown, rows, (id) => !!defOf(id).fit, editing, grown) } : undefined}
+          <Button primary data-ui="배치 끝내기" onClick={toggleEditing}>{t('완료', 'Done')}</Button>
+      </div>}
+      <div ref={box} className="wg-grid" data-cols={view} style={view >= GRID_COLS ? { gridTemplateRows: rowTracks(shown, rows, editing, grown) } : undefined}
         onPointerMove={dragTo} onPointerUp={endDrag} onPointerCancel={cancelDrag}>
         {drag && <div className="wg-guides" aria-hidden style={{ gridRow: `1 / span ${rows + 1}` }}>{Array.from({ length: (rows + 1) * full }, (_, i) => <span key={i} />)}</div>}
         {shown.map((p) => {
@@ -297,7 +292,7 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
                 ? capStyle(p.h)
                 : view === 2
                   ? { ...capStyle(p.h), gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${foldRows.indexOf(p.y) + 1}` }
-                  : { gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}>
+                  : { ...(!editing && !byGrown(p) && capStyle(p.h)), gridColumn: `${p.x + 1} / span ${p.w}`, gridRow: `${p.y + 1} / span ${p.h}` }}>
               <GrowContext.Provider value={growFor(p.id)}><div className="wg-body" inert={editing}>{d.render(place)}</div></GrowContext.Provider>
               {editing && <>
                 <div className="wg-edit" data-ui="위젯 고치기 줄">
@@ -314,7 +309,7 @@ export function WidgetGrid({ defs, layout: layout4, known: known4, onLayout: onL
             </section>
           )
         })}
-        {shown.length === 0 && <Empty className="wg-none">{t('위젯이 없습니다. 「배치 고치기」 › 「+ 위젯」으로 더합니다.', 'No widgets. Add one with Edit layout › + Widget.')}</Empty>}
+        {shown.length === 0 && <Empty className="wg-none">{t('위젯이 없습니다. 「배치 고치기」 › 「+ 위젯 추가」로 더합니다.', 'No widgets. Add one with Edit layout › + Add widget.')}</Empty>}
       </div>
     </div>
   )
@@ -327,7 +322,7 @@ function AddWidget({ hidden, cols, onAdd }: { hidden: readonly WidgetDef[]; cols
   useDismiss(open, ref, () => setOpen(false))
   return (
     <span className="wg-add" ref={ref}>
-      <Button sm on={open} data-ui="위젯 더하기" aria-expanded={open} onClick={() => setOpen(!open)}>{t('+ 위젯', '+ Widget')}</Button>
+      <Button on={open} data-ui="위젯 더하기" aria-expanded={open} onClick={() => setOpen(!open)}>{t('+ 위젯 추가', '+ Add widget')}</Button>
       {open && <div className="wg-add-panel" data-ui="위젯 더하기 목록">
         <p className="wg-add-head">{t('이 화면에서 뺀 위젯과 아직 두지 않은 위젯', 'Widgets removed from or not yet on this screen')}</p>
         {hidden.length === 0 ? <Empty>{t('더할 위젯이 없습니다.', 'Nothing to add.')}</Empty> : hidden.map((d) => (
@@ -346,9 +341,9 @@ function AddWidget({ hidden, cols, onAdd }: { hidden: readonly WidgetDef[]; cols
  * 누르면 펼쳐 위젯 안에서 내리고(머리줄은 고정, 끝에서 페이지로 넘기지 않음) 「접기 ▴」로 돌아간다. 펼칠 상자에는 fitClass(open)를 단다.
  * more가 0인데 잘린 것이 있으면(항목이 아닌 칸이 넘침) 수 없이 「더 보기 ▾」
  */
-export function MoreToggle({ more, open, cut = more > 0, onToggle, ui = '더 보기', noun }: { more: number; open: boolean; cut?: boolean; onToggle(): void; ui?: string; noun?: string }) {
+export function MoreToggle({ more, open, cut = more > 0, onToggle, ui = '더 보기', noun, unit = '개' }: { more: number; open: boolean; cut?: boolean; onToggle(): void; ui?: string; noun?: string; /** 세는 말 (논문은 「편」) */ unit?: string }) {
   if (!open && !cut) return null
-  const label = open ? t('접기 ▴', 'Collapse ▴') : more > 0 ? t(`${noun ? `${noun} ` : ''}${more}개 더 보기 ▾`, `Show ${more} more ▾`) : t('더 보기 ▾', 'Show more ▾')
+  const label = open ? t('접기 ▴', 'Collapse ▴') : more > 0 ? t(`${noun ? `${noun} ` : ''}${more}${unit} 더 보기 ▾`, `Show ${more} more ▾`) : t('더 보기 ▾', 'Show more ▾')
   return <TextButton sm muted className="wg-more" aria-expanded={open} data-ui={ui} onClick={onToggle}>{label}</TextButton>
 }
 

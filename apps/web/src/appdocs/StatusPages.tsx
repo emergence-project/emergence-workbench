@@ -11,17 +11,19 @@ import { PaneHead } from '../parts/PageHead'
 import { Tag } from '../parts/Tag'
 import { qk } from '../queries'
 import { go, href } from '../router'
-import { Fold, Sec, useChats } from './docParts'
-import { docLinks, Reading } from './DocView'
+import { Fold, Sec, docLinks } from './docParts'
+import { Reading } from './DocView'
 import { STATUS_TAB, type DocsModel } from './model'
 import { flash } from '../flash'
-import { DocTalkButton, useAppChats, useSpecClaims } from './claims'
-import { AskOptions, useAnswer } from './Ask'
+import { useAppChats } from './claims'
+import { AskBoard, askDoc } from './AskBoard'
 import { PublicNote, useSend, WriteBar } from './write'
 import { writeOn } from './writes'
 import { askRoute, todoRoute } from './turns'
 import { atTime } from './docTime'
 import { EntrustSec } from './Entrust'
+import { useScreenBar } from '../phone/screen'
+import { usePhone } from '../phoneLayout'
 
 /** 개발 현황 · 할 일 · 물음 한 장 (명세 133 PR 2b). 줄은 모두 서버가 준 개발 현황(core dev-status.mjs)에서 온다: 에이전트가 받는 글과 같은 줄이다. 답 · 했음 · 할 일 더하기는 앱이 그 글에 적는다 (PR 5) */
 export const useDevStatus = () => useQuery({ queryKey: qk.appDocsStatus, queryFn: appDocsApi.status, staleTime: 30_000 })
@@ -99,6 +101,7 @@ const Failed = ({ query }: { query: { error: Error; refetch(): unknown } }) => <
 
 /** 탭 아래의 화면 하나: 위에 돌아가는 길을 둔다 */
 function Page({ model, up, name, title, sub, children }: { model: DocsModel; up: string; name: string; title: ReactNode; sub: ReactNode; children: ReactNode }) {
+  useScreenBar(usePhone() ? { title: name } : null)
   return <main className="stage full" data-ui="앱 문서">
     <section className="pane file-tab">
       <PaneHead className="about-tools" ui="머리줄"><span className="crumb"><TextButton href={href(up === STATUS_TAB ? { page: 'docs', view: up } : { page: 'docs' })}>{model.tab(up)?.name}</TextButton> / <b>{name}</b></span></PaneHead>
@@ -142,11 +145,12 @@ export function TodoPage({ model, id }: { model: DocsModel; id?: string | undefi
   const saved = writeOn(model.writes, TODO_FILE), [adding, setAdding] = useState(false)
   const list = (key: string, title: string, rows: StatusTodo[]) => rows.length > 0 && <div key={key} className="ad-group"><h3 className="side-label">{title} {rows.length}</h3><Rows key={id ?? ''} rows={pickedFirst(rows, id)} draw={(x) => <TodoLine key={x.id} model={model} x={x} open={x.id === id} />} /></div>
   const body = (s: DevStatus) => {
-    const approved = s.sections.flatMap((x) => x.groups).find((g) => g.id === 'approved'), next = s.todos.next
+    const approved = s.sections.flatMap((x) => x.groups).find((g) => g.id === 'approved'), next = s.todos.next, picked = s.todos.mine.find((x) => x.id === id)
     return <>
       {saved && <WriteBar w={saved} onCompare={(c) => flash(c.note, undefined, { error: true })} onResume={() => {}} />}
       <Unread s={s} />
-      {s.todos.mine.length > 0 && <Sec ui="내가 할 일" name={t('내가 할 일', 'My to-dos')} n={s.todos.mine.length}><Rows key={id ?? ''} rows={pickedFirst(s.todos.mine, id)} draw={(x) => <TodoLine key={x.id} mine model={model} x={x} open={x.id === id} />} /></Sec>}
+      {/* 내가 할 일은 문서 홈에 모은다. 거기서나 개발 현황에서 누른 하나만 여기서 편다 (12/27 사용자 결정) */}
+      {picked && <Sec ui="내가 할 일" name={t('내가 할 일', 'My to-do')}><Rows key={picked.id} rows={[picked]} draw={(x) => <TodoLine key={x.id} mine model={model} x={x} open />} /></Sec>}
       <Sec ui="다음" name={t('다음', 'Next')} n={next.length + (approved?.count ?? 0)} act={model.editable && !adding && <TextButton sm className="info-more" data-ui="할 일 더하기" onClick={() => setAdding(true)}>{t('＋ 할 일 추가', '＋ Add a to-do')}</TextButton>}>
         {adding && <AddTodo onClose={() => setAdding(false)} />}
         {approved && (approved.rows.length > 0 || approved.unknown) && <Group model={model} group={approved} />}
@@ -156,42 +160,28 @@ export function TodoPage({ model, id }: { model: DocsModel; id?: string | undefi
       <Sec ui="나중에" name={t('나중에', 'Later')} n={s.todos.later.length}>{s.todos.later.length ? <Rows key={id ?? ''} rows={pickedFirst(s.todos.later, id)} draw={(x) => <TodoLine key={x.id} model={model} x={x} open={x.id === id} />} /> : <Empty>{t('없습니다', 'None')}</Empty>}</Sec>
     </>
   }
-  const all = query.data ? [...query.data.status.todos.mine, ...query.data.status.todos.next, ...query.data.status.todos.later].map((x) => x.title).join('') : ''
+  const all = query.data ? [...query.data.status.todos.mine.filter((x) => x.id === id), ...query.data.status.todos.next, ...query.data.status.todos.later].map((x) => x.title).join('') : ''
   return <Page model={model} up={STATUS_TAB} name={name} title={<>{name}<Untranslated text={all} /></>} sub={<>{t('아직 시작하지 않은 일입니다. 명세가 없는 일은 한 줄씩 적고, 개발 현황이 읽어 갑니다. 파일은', 'Work that has not started. Work without a spec is one line each, and the development status reads it. The file is')} <TextButton href={href({ page: 'docs', view: 'doc', id: TODO_FILE })}>{TODO_FILE}</TextButton>{t('입니다.', '.')}</>}>
     {query.isPending ? <Reading /> : query.isError ? <Failed query={query} /> : body(query.data.status)}
   </Page>
 }
 
 // ---------- 물음 한 장 ----------
-/** 이 물음 다음에 볼 것. 마지막이면 처음으로 돌아가고, 하나뿐이면 없다 */
+/** 다른 글의 다음 물음. 같은 글의 물음은 이미 한 화면에 있다. 마지막이면 처음으로 돌아가고, 다른 글의 것이 없으면 없다 */
 export function nextAsk(all: StatusAsk[], id: string): StatusAsk | undefined {
-  const i = all.findIndex((q) => q.id === id)
-  return all.length > 1 ? all[(i + 1) % all.length] : undefined
+  const i = all.findIndex((q) => q.id === id), doc = i < 0 ? '' : askDoc(all[i]!)
+  return [...all.slice(i + 1), ...all.slice(0, Math.max(i, 0))].find((q) => askDoc(q) !== doc)
 }
-/** 고르거나 다르게 답한다. 대화로 답하려면 맡은 대화로, 없으면 물음이 있는 글을 붙인 새 대화로 간다 */
-function Answer({ model, q, next }: { model: DocsModel; q: StatusAsk; next: StatusAsk | undefined }) {
-  const [words, setWords] = useState(''), { busy, can, send } = useAnswer(q, model.editable, () => go(next ? askRoute(next.id) : { page: 'docs' }))
-  const claims = useSpecClaims(), chats = useChats(true), talks = useAppChats(model.admin), path = q.to.kind === 'doc' ? q.to.path : TODO_FILE
-  return <>
-    {q.options.length > 0 && <Sec ui="선택지" name={t('선택지', 'Options')} n={q.options.length}><AskOptions options={q.options} can={can} busy={busy} onPick={(name) => void send(name)} /></Sec>}
-    {can && <Sec ui="답" name={q.options.length > 0 ? t('다르게 답하기', 'Answer in your own words') : t('답', 'Answer')}>
-      <ListArea className="cr-edit" data-ui="답 쓰기" aria-label={t('답', 'Answer')} placeholder={t('답 쓰기', 'Write an answer')} rows={3} value={words} onText={setWords} onSend={() => void send(words)} />
-      <PublicNote>{t('답은 물음이 있는 글에 적혀 앱 밖 에이전트도 받습니다. 공개 저장소에 올라갑니다. 개인적인 내용은 적지 않습니다.', 'The answer is written in the doc with the question, so agents outside the app get it too. It goes to a public repository. Do not write anything private.')}</PublicNote>
-      <div className="ad-btns">{talks && <DocTalkButton doc={{ file: path, title: q.title, kind: 'file' }} claims={claims} chats={chats} name={t('대화로 답하기', 'Answer in a chat')} />}<Button sm primary data-ui="답하기" disabled={busy || !words.trim()} onClick={() => void send(words)}>{t('답하기', 'Answer')}</Button></div>
-    </Sec>}
-  </>
-}
+/** 한 글의 정할 것 모두. 주소의 물음을 펴서 연다. 다 답하면 다른 글의 물음으로, 없으면 문서 홈으로 간다 */
 export function AskPage({ model, id }: { model: DocsModel; id: string }) {
   const query = useDevStatus(), all = query.data?.status.questions ?? [], q = all.find((x) => x.id === id), next = q && nextAsk(all, id)
-  const opts = useMemo(() => ({ href: docLinks(model, q?.to.kind === 'doc' ? q.to.path : TODO_FILE) }), [model, q])
-  return <Page model={model} up="home" name={t('정할 것', 'To decide')} title={q ? <>{q.title}<Untranslated text={q.title} /></> : t('정할 것', 'To decide')} sub={q && say(q.source)}>
+  const file = q?.to.kind === 'doc' ? q.to.path : TODO_FILE, opts = useMemo(() => ({ href: docLinks(model, file) }), [model, file])
+  const asks = q ? all.filter((x) => askDoc(x) === askDoc(q)) : [], to = q?.to
+  const todos = query.data?.status.todos, title = !q || !to ? t('정할 것', 'To decide') : (to.kind === 'todo' ? todos && [...todos.next, ...todos.later, ...todos.mine].find((x) => x.id === to.id)?.title : model.card(file)?.title) ?? q.title
+  return <Page model={model} up="home" name={t('정할 것', 'To decide')} title={q ? <>{title}<Untranslated text={title} /></> : title} sub={q && <>{!say(q.source).includes(title) && <>{say(q.source)} · </>}{t(`정할 것 ${asks.length}`, `${asks.length} to decide`)} · <TextButton sm data-ui="물음이 있는 글" onClick={() => openTo(model, q.to)}>{t('글 열기 ›', 'Open the doc ›')}</TextButton></>}>
     {query.isPending ? <Reading /> : query.isError ? <Failed query={query} /> : !q ? <EmptyBox data-ui="물음 없음"><p>{t('이미 답했거나 없어진 물음입니다', 'This question was answered or removed')}</p><TextButton href={href({ page: 'docs' })}>{model.tab('home')?.name} ›</TextButton></EmptyBox> : <>
-      <Sec ui="배경" name={t('배경', 'Background')}>
-        {q.background ? <ObsidianMarkdown text={q.background} options={opts} /> : <p className="muted">{t('적힌 배경이 없습니다. 물음이 있는 글을 봅니다.', 'No background is written. See the document with the question.')}</p>}
-        <TextButton sm data-ui="물음이 있는 글" onClick={() => openTo(model, q.to)}>{t('글 열기 ›', 'Open the doc ›')}</TextButton>
-      </Sec>
-      <Answer key={q.id} model={model} q={q} next={next} />
-      {next && <p className="ad-next"><TextButton data-ui="다음 물음" href={href(askRoute(next.id))}>{t('다음 물음', 'Next question')}: {next.title} ›</TextButton></p>}
+      <AskBoard key={askDoc(q)} model={model} file={file} title={title} asks={asks} opened={id} opts={opts} onSaved={(left) => go(left[0] ? askRoute(left[0].id) : next ? askRoute(next.id) : { page: 'docs' })} />
+      {next && <p className="ad-next"><TextButton data-ui="다음 물음" href={href(askRoute(next.id))}>{t('다른 글의 물음', 'Question in another doc')}: {next.title} ›</TextButton></p>}
     </>}
   </Page>
 }

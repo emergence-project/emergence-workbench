@@ -36,10 +36,18 @@ describe('다른 컴퓨터의 대화', () => {
   it('맥미니가 올린 대화를 맥북은 보관함에 읽기 전용으로 보고, 이어 하면 첫 지시에 앞 대화를 붙인다', async () => {
     // 맥미니: 대화 하나를 끝내고 올릴 파일을 만든다
     const mini = make(tmp())
-    const c = mini.create({ rid: 'p', text: '첫 질문' })
+    const c = mini.create({ rid: 'p', text: '첫 질문' }, { typed: true })
     await vi.waitFor(() => expect(mini.get(c.id).state).toBe('idle'))
     const files = mini.sharedFiles()
     expect(Object.keys(files)).toEqual([c.id])
+    // 처음 연 것은 이 컴퓨터에만 남는다 (12/28): 이 칸을 모르는 옛 버전도 읽는 줄에 새 칸을 올리지 않는다
+    expect(c.openedBy).toEqual({ kind: 'user' }); expect(files[c.id]).not.toContain('openedBy')
+    // 기록에 단 글을 기다리는 표시는 이 컴퓨터의 지금 일이라 올리지 않는다 (12/28): 다른 컴퓨터에 끝난 기다림이 남는다
+    const other = make(tmp()), w = other.create({ rid: 'p', text: '질문' })
+    await vi.waitFor(() => expect(other.get(w.id).state).toBe('idle'))
+    expect(other.send(w.id, { text: '기록 글', ask: { rid: 'p', target: 'project', id: 'm-1', seen: 0 } }).originAsks).toHaveLength(1)
+    expect(other.sharedFiles()[w.id]).not.toContain('originAsks')
+    await vi.waitFor(() => expect(other.get(w.id).state).toBe('idle'))
 
     // 맥북: 개인 저장소 사본에 그 파일이 받아져 있다
     const personal = tmp()

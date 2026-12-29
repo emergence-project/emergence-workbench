@@ -6,10 +6,11 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { CHAT_ENVS, type ChatEnv } from '@rw/core'
+import { CHAT_ENVS, shellSegments, shellWords, type ChatEnv } from '@rw/core'
 import { EnvBlocked } from '@rw/core/contract/envFolders'
 import { siteOf } from './envNet.js'
 import { writeAtomic } from './fsutil.js'
+import { lockedSay } from './guideLocks.js'
 
 /** 운영체제의 격리가 막은 글 (셸 · 파이썬 · 노드가 모두 이 말을 쓴다) */
 export const shellRefused = (text: string): boolean => /operation not permitted/i.test(text)
@@ -29,12 +30,25 @@ const PIP_SAY = 'pip could not read the package index. In this sandbox that is u
 const TRUST_SAY = 'The sandbox does not let programs ask the macOS certificate service, so this program could not check the certificate (the site itself is not refused). For Python packages, check with the bundled certificates instead: add --use-deprecated=legacy-certs to pip (pip 24.2 or later), or install with uv. Never turn certificate checking off. For another program, tell the user.'
 
 export type BlockedKind = ChatEnv
-/** 앱의 도구가 맡는 일 (명령 → 도구). 대화 종류마다 있는 도구만 */
+/** 앱의 도구가 맡는 일 (실제로 돈 git · gh 조각 → 도구). 대화 종류마다 있는 도구만 */
 const APP_TOOLS: Record<BlockedKind, readonly (readonly [RegExp, string])[]> = {
-  app: [[/\bgh\s+pr\s+merge\b/, 'app_merge'], [/\bgh\s+(pr\s+checks|run)\b/, 'app_checks'], [/\bgit\s+push\b|\bgh\s+pr\s+create\b/, 'app_submit'], [/\bgit\s+(fetch|pull)\b/, 'app_sync']],
-  central: [[/\bgit\s+(fetch|pull)\b/, 'repos_pull'], [/\bgh\s/, 'gh_read']],
-  project: [[/\bgit\s+push\b|\bgh\s+pr\b/, 'confirm_ask']],
+  app: [[/^gh pr merge\b/, 'app_merge'], [/^gh pr close\b/, 'pr_close'], [/^gh (pr checks|run)\b/, 'app_checks'], [/^git push\b|^gh pr create\b/, 'app_submit'], [/^git (fetch|pull)\b/, 'app_sync'], [/^gh /, 'github_read']],
+  central: [[/^git (fetch|pull)\b/, 'repo_pull'], [/^gh pr close\b/, 'pr_close'], [/^gh /, 'github_read']],
+  project: [[/^git push\b|^gh pr\b/, 'confirm_ask']],
 }
+/** 줄에서 git · gh 를 돌리는 조각만: 찾는 말이나 커밋 글에 든 낱말로 엉뚱한 도구를 권하지 않는다 (12/27 검토) */
+const ranGit = (command: string): string[] => shellSegments(command).map((s) => {
+  const w = shellWords(s.replace(/^[\s({!]+|[\s)}]+$/g, ''))
+  // 앞말과, env · timeout · command 에 붙은 옵션 · 시간(60 · 1.5m)을 건너뛴다
+  let at = 0, wraps = false
+  for (; at < w.length; at++) {
+    const x = w[at]!, name = path.basename(x)
+    if (/^(?:env|g?timeout|command|sudo)$/.test(name)) { wraps = true; continue }
+    if (!/^(?:[A-Za-z_]\w*=.*|do|then|else|if|while|until|time|!)$/s.test(x) && !(wraps && /^(?:-.*|\d+(?:\.\d+)?[smhd]?)$/s.test(x))) break
+  }
+  const prog = path.basename(w[at] ?? '')
+  return /^(?:git|gh)$/.test(prog) ? [prog, ...w.slice(at + 1)].join(' ') : ''
+}).filter(Boolean)
 
 /** 보일 수 있는 경로 꼴만: 제어 문자 · 보이지 않는 글자가 들었거나 너무 길면 자리로 보지 않는다 */
 const PATH_MAX = 300
@@ -73,7 +87,7 @@ export function programOf(command: string): string {
 }
 
 const STOP = 'Do not retry or look for another way.'
-export interface BlockedStep { kind: BlockedKind; command: string; text: string; inWork: (p: string) => boolean; inOpen: (p: string) => boolean }
+export interface BlockedStep { kind: BlockedKind; command: string; text: string; inWork: (p: string) => boolean; inOpen: (p: string) => boolean; /** 지금 잠긴 지침 (guideLocks.ts) */ locked?: readonly string[] }
 /** 막힌 명령 하나의 자리와 길 하나. 격리가 막은 답이 아니면 없다. place = 이 대화에서 되풀이를 세는 자리, log = 장부에 적을 자리 (없으면 적지 않는다) */
 export function routeFor(o: BlockedStep): { place: string; log?: string | undefined; say: string } | undefined {
   if (trustRefused(o.text)) return { place: '', say: TRUST_SAY } // 자리가 아니라 되풀이를 세지 않는다
@@ -81,8 +95,12 @@ export function routeFor(o: BlockedStep): { place: string; log?: string | undefi
   const refused = shellRefused(o.text) || netRefused(o.text)
   if (!refused && !signInRefused(o.text)) return undefined
   const at = placeIn(o.text), host = shellRefused(o.text) ? undefined : hostIn(o.text) ?? hostIn(o.command)
-  const tool = APP_TOOLS[o.kind].find(([re]) => re.test(o.command))?.[1]
+  const ran = ranGit(o.command), tool = APP_TOOLS[o.kind].find(([re]) => ran.some((x) => re.test(x)))?.[1]
   const place = at ?? host ?? ''
+  // 잠긴 지침: 셸의 오류는 상대 경로만 적을 때가 많다. 오류 줄에 그 파일이 적혔을 때만 본다
+  const words = shellRefused(o.text) ? (o.text.split(/\\n|\n/).find(shellRefused) ?? '').toLowerCase().split(/[\s'"`:]+/).map((x) => x.replace(/^(?:\.\/)+/, '')) : []
+  const guide = o.locked?.find((f) => f.toLowerCase() === (shellRefused(o.text) ? at?.toLowerCase() : '') || words.some((x) => /\w/.test(x) && (f.toLowerCase() === x || f.toLowerCase().endsWith(`/${x}`))))
+  if (guide) return { place: guide, say: `The isolation refused this write. ${lockedSay(path.basename(guide))}` }
   // 라이브러리 대화와 한 가지만 시킨 대화는 project지만 confirm_ask가 없다 (12/26 피드백)
   if (tool) return { place: tool, log: tool, say: `The isolation refused this command. The app does this work itself: use the tool ${tool}. If this conversation does not have that tool, tell the user what is left to do. ${STOP}` }
   if (!refused) return undefined

@@ -5,27 +5,62 @@
 .pill-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-1); height: var(--input-h); padding: 0 var(--sp-3); border: 0; border-radius: var(--r-pill); background: none; color: var(--text); font: inherit; cursor: pointer; }
 .pill-btn.icon { width: var(--input-h); padding: 0; color: var(--text-2); }
 .pill-btn.icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.pill-btn:hover:not(:disabled), .pill-btn.on { background: var(--bg-hover); }
-.pill-btn:disabled { opacity: .4; cursor: default; }
+.pill-btn:hover:not(:disabled, [aria-disabled="true"]), .pill-btn.on { background: var(--bg-hover); }
+.pill-btn:is(:disabled, [aria-disabled="true"]) { opacity: .4; cursor: default; }
 .pill-btn:focus-visible { outline: 2px solid var(--focus-line); outline-offset: -2px; }
 .pill-btn.strong:not(:disabled) { background: var(--accent-plum); color: var(--on-primary); }
 .pill-comment.on { color: var(--accent-plum); }
 .pill-pct { min-width: 52px; padding: 0 var(--sp-1); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .pill-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 var(--sp-1); border-radius: var(--r-pill); background: var(--accent-plum); color: var(--on-primary); font-size: var(--fs-xs); font-weight: var(--fw-strong); }
+/* 고치는 도구 (슬라이드의 글): 좁은 칸에서는 이 자리만 옆으로 구르고 보기/수정/저장과 ⋯는 남는다 */
+.pill-tools { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pill-tools > .pill-group { flex: none; }
+.pill-tools > .off { visibility: hidden; }
+.pill-tools:has(> .off:last-child) + .pill-group { border-color: transparent; }
+/* 머리줄 한 줄 안 (PDF, 12/27): 테두리와 그림자 없이, 옆의 아이콘 버튼과 같은 크기 · 모서리 */
+.pill-bar.flat { max-width: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+.pill-bar.flat .pill-btn { border-radius: var(--r-sm); }
+.pill-bar.flat .pill-btn svg { width: 16px; height: 16px; }
+/* 머리줄 안의 막대 자리 (parts/HeadBar.tsx, 12/28): 들어가면 이름과 같은 줄(bar-in), 아니면 선으로 나뉜 둘째 줄(bar-low). 둘째 줄은 머리줄 아래에 붙여, 첫 줄이 줄어드는 차례는 그대로다 */
+.head-bar { flex: none; display: flex; align-items: center; min-width: 0; }
+.head-bar:not(:has(.pill-group)) { display: none; }
+.bar-low { --bar-row: calc(var(--input-h) + 2 * var(--sp-1)); position: relative; }
+.pane-head.bar-low { height: calc(var(--head-h) + var(--bar-row)); padding-bottom: var(--bar-row); }
+.bar-low > .head-bar { position: absolute; inset: auto 0 0; height: var(--bar-row); padding: 0 var(--sp-2); border-top: 1px solid var(--line); }
+.bar-low > .head-bar > .pill-bar { flex: 0 1 auto; min-width: 0; }
+.pill-size { min-width: 28px; text-align: center; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.pill-colors { gap: var(--sp-2); padding: 0 var(--sp-1); }
+.pill-color { flex: none; width: var(--fs-lg); height: var(--fs-lg); padding: 0; border: 1px solid var(--line-strong); border-radius: 50%; cursor: pointer; }
+.pill-color[aria-pressed="true"], .pill-color:focus-visible { outline: 2px solid var(--focus-line); outline-offset: 2px; }
+.pill-color:disabled { opacity: .4; cursor: default; }
 /* 폰: 확대는 두 손가락으로 */
-@media (max-width: 600px) { .pill-zoom { display: none; } .pill-zoom:first-child + .pill-group { margin-left: 0; padding-left: 0; border-left: 0; } }
+@media (max-width: 600px), (max-height: 500px) and (pointer: coarse) { .pill-zoom { display: none; } .pill-zoom:first-child + .pill-group { margin-left: 0; padding-left: 0; border-left: 0; }
+  /* 확대 단추가 빠지면 남는 것이 없는 막대는 두지 않는다 */
+  .head-bar:has(> .pill-bar > .pill-zoom:only-child) { display: none; } }
 
 /* 댓글 칸: 고른 곳 옆에 뜬다 */
 .menu.view-comment { width: min(320px, calc(100vw - 2 * var(--sp-2))); display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-3); }
-.view-comment textarea { width: 100%; box-sizing: border-box; padding: var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--bg); resize: vertical; font-size: var(--fs-sm); }
 /* 메뉴 안의 버튼은 한 줄을 채운다: 여기서는 부품의 크기 그대로 */
-.menu.view-comment button { flex: none; width: auto; justify-content: center; }
+.menu.view-comment button:not(:where(.ac-menu-item)) { flex: none; width: auto; justify-content: center; } /* 입력란의 @ 목록(RefMenu.tsx)은 왼쪽부터 */
 .menu.view-comment .btn { padding: 0 var(--sp-3); }
 .menu.view-comment .icon-btn { padding: 0; }
+.menu.view-comment .ac-send { width: 26px; padding: 0; border-radius: var(--r-pill); }
+/* 고른 글의 칸 (PickBox.tsx, 12/26): 첨부와 기록이 같은 폭 · 같은 상자. 안의 부품은 메뉴 줄이 아니라 제 크기 */
+.menu.view-comment.pick-box { width: min(360px, calc(100vw - 2 * var(--sp-2))); }
+.menu.pick-box .record-paint-pick > .record-swatch { width: var(--fs-md); height: var(--fs-md); padding: 0; border-radius: 50%; }
+.menu.pick-box .record-colors .record-swatch { width: var(--fs-lg); height: var(--fs-lg); padding: 0; border-radius: 50%; }
+.menu.pick-box .record-paint-pop { bottom: auto; top: calc(100% + var(--sp-1)); }
+:is(.menu.pick-box, .rvp-reply) .ac-pop-btn.pill { min-width: 0; padding: 0 var(--sp-2) 0 var(--sp-1); border-radius: var(--r-pill); font-size: var(--fs-xs); }
+:is(.menu.pick-box, .rvp-reply) .fbp-compose-line { padding-bottom: var(--sp-1); }
+/* 받을 대화 고르기 */
+.pick-chats { width: min(300px, calc(100vw - 4 * var(--sp-2))); max-height: 280px; overflow-y: auto; }
+.pick-chat-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-chats .muted { flex: none; font-size: var(--fs-xs); }
+.pick-chat-new { border-top: 1px solid var(--line); }
+.pick-chat-ico { flex: none; display: inline-flex; }
 .view-comment-list { display: flex; flex-direction: column; gap: var(--sp-1); max-height: 180px; margin: 0; padding: 0 0 var(--sp-2); overflow: auto; border-bottom: 1px solid var(--line); list-style: none; font-size: var(--fs-sm); }
 .view-comment-list li { display: flex; align-items: flex-start; gap: var(--sp-2); }
 .view-comment-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.view-comment-foot { display: flex; align-items: center; gap: var(--sp-2); }
-.view-comment-foot > .muted { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); }
+.view-comment-to { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 고른 글의 자리 (입력 칸으로 옮겨 가도 남는다) */
 ::highlight(view-comment) { background: color-mix(in srgb, var(--accent-plum) 18%, transparent); }

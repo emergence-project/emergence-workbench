@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Chat, ChatItem, FeedbackItem } from './api'
 import { OwnTalk, type ChatLine } from './FeedbackChat'
 import { FeedbackTalk } from './FeedbackConversation'
+import { FeedbackEntry } from './FeedbackReport'
 import { Viewer } from './FeedbackViewer'
 import { qk } from './queries'
 
@@ -61,15 +62,45 @@ describe('피드백 화면의 대화와 크게 보기의 대화', () => {
       expect(all.slice(all.length - shown.length)).toEqual(shown)
     })
   }
+  // 12/26 피드백 21:49: 보고서를 적고도 이어서 일하는 동안에는 두 화면의 「이대로 진행」만 막고, 대화 입력란은 그대로 둔다
+  for (const [state, off, hint] of [['running', true, '에이전트가 일하는 중입니다'], ['queued', true, '에이전트가 일하는 중입니다'], ['waiting', true, '먼저 대화에서 답해 주세요'], ['idle', false, '아래 대화에 말하면']] as const) {
+    it(`맡은 대화가 ${state}이면 「이대로 진행」을 ${off ? '누를 수 없다' : '누를 수 있다'}`, () => {
+      vi.stubGlobal('document', { activeElement: null })
+      const chat = { ...chatOf(say(2)), state } as Chat
+      const asked = { ...e, status: { state: '확인 필요', note: '확인 필요', ask: '만들까요?', handled_at: '2026-12-23T11:30' } } as FeedbackItem
+      const row = { state: '진행 승인', mine: true } as const
+      const report = wrap(chat, <FeedbackEntry e={asked} row={row} onFold={() => undefined} />)
+      const big = wrap(chat, <Viewer e={asked} shown={[after]} start={0} live judge={{ row, n: 1, stale: false, onNew: () => undefined }} onClose={() => undefined} />)
+      for (const html of [report, big]) {
+        const go = /<button[^>]*data-ui="이대로 진행"[^>]*>/.exec(html)?.[0]
+        expect(go).toBeDefined()
+        expect(/ disabled=""/.test(go!)).toBe(off)
+        const field = /<textarea[^>]*>/.exec(html)?.[0]
+        expect(field).toBeDefined()
+        expect(field).not.toContain(' disabled=""')
+      }
+      expect(/class="muted fbp-foot-hint">([^<]*)</.exec(report)?.[1]).toContain(hint)
+    })
+  }
   it('합침 알림 뒤에 질문하면 앞의 답과 그 질문이 보인다. 자동 처리를 켠 대화와 끈 대화가 같다 (12/26)', () => {
     vi.stubGlobal('document', { activeElement: null })
     const talk = [['user', '첫 말'], ['text', '첫 답'], ['text', 'Merged PR #9. The app picks up the new version and restarts when idle.'], ['user', '질문']] as const
     const own = wrap(chatOf(talk.map(([kind, text], i) => ({ kind, at: at(i), text })) as ChatItem[]), <OwnTalk e={e} chat={chatOf([]) as never} />)
-    const off = renderToStaticMarkup(<FeedbackTalk e={e} chatLines={talk.map(([kind, text], i) => ({ kind: kind === 'user' ? 'me' : 'text', at: at(i), text })) as ChatLine[]} />)
+    const off = wrap(chatOf([]), <FeedbackTalk e={e} chatLines={talk.map(([kind, text], i) => ({ kind: kind === 'user' ? 'me' : 'text', at: at(i), text })) as ChatLine[]} />)
     for (const html of [own, off]) {
       expect(folded(html)).toBe(1)
       expect(html).not.toContain('첫 말')
       for (const s of ['첫 답', 'Merged PR #9', '질문']) expect(html).toContain(s)
     }
+  })
+  it('「변경사항」은 바뀐 칸과 PR만 세고, 기다린다는 글은 대화 줄기에 두지 않는다 (12/28)', () => {
+    const redone = { ...e, status: {
+      state: '반영', note: '수정 완료 (#2)', cause: '새 이유', commit: '#2', handled_at: '2026-12-23T12:00',
+      revised: [{ at: '2026-12-23T11:30', note: '수정 완료 (#1)', commit: '#1', handled_at: '2026-12-23T11:00' }],
+    } } as unknown as FeedbackItem
+    const html = wrap(chatOf([]), <FeedbackTalk e={redone} />)
+    expect(html).toMatch(/변경사항 \d+ ›/)
+    expect(html).not.toContain('기다리는 중')
+    expect(html).not.toContain('도구')
   })
 })

@@ -1,7 +1,7 @@
 // 앱 문서에서 고치고 승인하고 답할 때의 글 (명세 133 PR 5)
 import fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { addTodo, answerSpec, answerTodo, applyPatches, approvalWords, approveDoc, approveIdea, cancelDoc, compareDoc, docHunks, docTabOf, docWay, doneTodo, hasChange, ideaApproved, lockOf, LOCKED_ONE_BY_ONE, lockSettings, mergeDoc, newPrivate, privateIn, readPatches, savedByUser, sectionAt, setFront, setLocked, withBody } from './doc-edit.js'
+import { addTodo, answerSpec, approvableAgain, answerTodo, applyPatches, approvalWords, approveDoc, approveIdea, cancelDoc, compareDoc, docHunks, docTabOf, docWay, doneTodo, hasChange, ideaApproved, lockOf, LOCKED_ONE_BY_ONE, lockSettings, mergeDoc, newPrivate, privateIn, readPatches, savedByUser, sectionAt, setFront, setLocked, withBody } from './doc-edit.js'
 import { approvalCommit, approvalMarks, comparedSum, changedAfterApproval, readSpecDoc, specApproval, type SpecPr } from './spec-doc.mjs'
 import { PROTECTED_LIST_FILE, protectedPaths } from './chat-protected.js'
 import { askRules, FIXED_PROTECTED } from './protected-edit.js'
@@ -51,7 +51,14 @@ describe('승인 칸', () => {
     expect(specApproval(after)).toMatchObject({ approved: true, date: day })
     expect(approvalCommit(after)).toBe(SHA.slice(0, 12))
     expect(changedAfterApproval(before, after)).toEqual([])
-    expect(lines(before, after).length).toBe(1)
+    // 바뀐 곳은 둘이다: 지운 머리말의 status 줄과 승인 줄
+    expect(docHunks(before, after)[0]).toMatchObject({ del: ['status: 승인 기다림'], add: [] })
+    expect(lines(before, after).length).toBe(2)
+  })
+  it('머리말에 status만 있던 글도 승인과 취소를 오갈 수 있다', () => {
+    const only = '---\nstatus: 승인 기다림\n---\n# 목표\n\n**승인.** 승인 전.\n', ok = approveDoc(only, words)
+    expect(ok.startsWith('# 목표\n')).toBe(true)
+    expect(cancelDoc(ok, day)!.startsWith('---\nstatus: 승인 기다림\n---\n# 목표\n')).toBe(true)
   })
   it('다시 승인하면 앞의 승인 말을 아래에 남긴다', () => {
     const again = approveDoc(spec('**승인.** 2026-12-20 사용자: 「승인」'), words)
@@ -81,6 +88,20 @@ describe('승인 칸', () => {
     expect(back).toContain('취소한 승인: 2026-12-25 앱에서')
     expect(cancelDoc(back, day)).toBeNull()
     expect(specApproval(approveDoc(back, words)).approved).toBe(true)
+  })
+  it.each(['**승인.** 없음. 2026-12-24 초안을 쓴다.', '**승인.**\n\n없음. 2026-12-24 초안을 쓴다.', '## 승인\n\n없음. 2026-12-24 초안을 쓴다.', '## 승인\n\n(없음)\n승인 전.', '## 승인\n\n(없음)\n\n2026-12-24 초안을 쓴다.', '**승인.**\n\n(없음)\n아직. 12/24에 묻는다.', '**승인.** (없음)\n2026-12-24 초안을 쓴다.', '## 승인\n\n(승인 전)\n승인 전.', '## 승인\n\n(이력 없음)\n승인 전.'])('「없음」이나 괄호 줄이 있는 칸도 승인하고 취소하고 다시 승인할 수 있다: %j', (a) => {
+    expect(specApproval(spec(a)).approved).toBe(false)
+    const ok = approveDoc(spec(a), words), back = cancelDoc(ok, day)!
+    expect(specApproval(ok)).toEqual({ approved: true, date: day })
+    expect(approvalCommit(ok)).toBe(SHA.slice(0, 12))
+    expect(specApproval(back).approved).toBe(false)
+    expect(back).toContain('취소한 승인: 2026-12-25 앱에서')
+    expect(approvalCommit(approveDoc(back, words))).toBe(SHA.slice(0, 12))
+  })
+  it('괄호 안에 날짜를 적은 승인을 취소하면 그 줄이 취소한 승인으로 남는다', () => {
+    const back = cancelDoc(spec('## 승인\n\n(2026-12-20 「가자」)\n이력이다.'), day)!
+    expect(specApproval(back).approved).toBe(false)
+    expect(back).toContain('취소한 승인: (2026-12-20 「가자」)\n이력이다.')
   })
   it('승인한 뒤 다섯 칸이 바뀌면 승인 기다림이고, 방법만 바뀌면 그대로다', () => {
     const ok = approveDoc(spec(), words), pr: SpecPr = { number: 1, branch: 'x', state: 'open', files: [file, 'apps/a.ts'] }
@@ -126,6 +147,12 @@ describe('물음과 할 일', () => {
     expect(readSpecDoc(one, { file }).questions.map((q) => !!q.answer)).toEqual([true, false])
     expect(answerSpec(one, 'Q1', day, '나')).toBeNull()
     expect(answerSpec(spec(), 'Q9', day, '나')).toBeNull()
+    // 바꾸기: 읽은 답이 그대로일 때만 그 줄을 바꾼다 (명세 177)
+    const was = readSpecDoc(one, { file: '.agents/specs/1-a.md' }).questions.find((q) => q.id === 'Q1')!.answer!
+    const two = answerSpec(one, 'Q1', '2026-12-26', '나', was)!
+    expect(two).toBe(one.replace(was, '2026-12-26 · 나'))
+    expect(answerSpec(two, 'Q1', day, '다', was)).toBeNull()
+    expect(answerSpec(spec(), 'Q1', day, '다', was)).toBeNull()
   })
   it('번호 없는 물음의 답은 「내가 읽을 것」의 그 칸 아래에 적는다', () => {
     const t = spec().replace(/\*\*정할 것\.\*\*\n- Q1[\s\S]*?(?=## 방법)/, ''), one = answerSpec(t, 'Q', day, '파랑')!
@@ -252,5 +279,37 @@ describe('글마다의 잠금', () => {
     // 이미 목록과 어긋난 설정은 맞추지 않는다
     const drop = (key: 'ask' | 'denyWrite') => { const o = JSON.parse(json); const at = key === 'ask' ? o.permissions : o.sandbox.filesystem; at[key] = at[key].slice(1); return JSON.stringify(o, null, 2) }
     for (const key of ['ask', 'denyWrite'] as const) expect(() => lockSettings(drop(key), list, next), key).toThrow('이미 달라')
+  })
+})
+
+describe('앱에서 한 번 더 승인하는 명세', () => {
+  const FILE = '.agents/specs/5-a.md', SAID = '2026-12-20 사용자: 「승인」'
+  const doc = (ok: string, area = '고위험: `a/x.ts`', brief = '- **변경.** 하나.\n- **정할 것.** 없음.\n- **위험.** 없음.\n- **확인할 것.** 없음.') => `---\ngoal: 없음\n---\n# 5 보기\n\n**내가 읽을 것.**\n${brief}\n\n**목표.** 하나.\n\n**건드릴 영역.** ${area}\n\n**완료 조건.**\n- [ ] C1. 하나(시험).\n\n**승인.** ${ok}\n`
+  const seen = (text: string, said = '맞음') => `${text}\n견줌: 2026-12-20 · abcdef1 · 글 \`${comparedSum(text)}\` · ${said}\n`
+  const again = (text: string, o: Partial<Parameters<typeof readSpecDoc>[1]> = {}) => approvableAgain(readSpecDoc(text, { file: FILE, ...o }), text)
+  it('말로 승인했고, 고위험 파일을 적었고, 견준 결과가 맞을 때만이다', () => {
+    expect(again(seen(doc(SAID)))).toBe(true)
+    expect(again(seen(doc(SAID, '없음')))).toBe(false)
+    expect(again(seen(doc('승인 전.')))).toBe(false)
+    expect(again(seen(doc(approvalWords('2026-12-20', 'a'.repeat(40)))))).toBe(false)
+    expect(again(doc(SAID))).toBe(false)
+    expect(again(seen(doc(SAID), '누락 있음'))).toBe(false)
+    expect(again(seen(doc(SAID)).replace('**목표.** 하나.', '**목표.** 둘.'))).toBe(false)
+    expect(again(seen(doc(SAID, undefined, '- **변경.** 하나.')))).toBe(false)
+  })
+  it('승인한 뒤 칸이 바뀐 명세는 「진행 승인」으로만 다시 승인한다', () => {
+    const text = seen(doc(SAID))
+    expect(again(text, { approvedText: text.replace('**목표.** 하나.', '**목표.** 둘.') })).toBe(false)
+  })
+  it('같은 날 취소한 앱의 승인은 누른 것으로 보지 않는다', () => {
+    const off = cancelDoc(doc(approvalWords('2026-12-20', 'a'.repeat(40))), '2026-12-20')!
+    expect(again(seen(approveDoc(off, SAID)))).toBe(true)
+  })
+  it('다시 승인해도 처음 승인한 날과 그 뒤에 합친 PR이 그대로다', () => {
+    const prs: SpecPr[] = [{ number: 40, branch: 'claude/a', state: 'merged', files: [FILE, 'a/x.ts'], claim: FILE, title: '하나', date: '2026-12-22', trusted: true }]
+    const text = seen(doc(SAID)), next = approveDoc(text, approvalWords('2026-12-26', 'b'.repeat(40), 'c'.repeat(64), '2026-12-20'))
+    const of = (x: string) => { const s = readSpecDoc(x, { file: FILE, prs, approvedText: x }); return [s.state, s.approvedOn, s.prs] }
+    expect(of(next)).toEqual(of(text)); expect(of(next)).toEqual(['진행 중', '2026-12-20', [40]])
+    expect(next).toContain(SAID); expect(approvalCommit(next)).toBe('b'.repeat(12)); expect(again(next)).toBe(false)
   })
 })

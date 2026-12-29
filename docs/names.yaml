@@ -260,6 +260,24 @@ names:
       ko: []
       en: []
     source: docs/about/agents/agent-guides.md 「지침은 세 층입니다」
+  - name: 운영 문서
+    en: operating document
+    meaning:
+      ko: 프로젝트에서 에이전트가 승인 없이 고쳐 가며 쓰는 참고 글. 지시가 아니다. workbench/operations/에 있다.
+      en: A reference in a project that agents keep up to date without approval. It is not an instruction. It lives in workbench/operations/.
+    avoid:
+      ko: []
+      en: []
+    source: docs/about/project/rules.md · 명세 158
+  - name: 라이브러리 지침
+    en: library guidance
+    meaning:
+      ko: 라이브러리 맨 위의 규칙과 약속. 에이전트가 따른다. 12/29까지는 「운영 문서」라고 불렀다.
+      en: The rules and agreements at the top of the library, which agents follow. Called "Operating documents" until 12/29.
+    avoid:
+      ko: []
+      en: []
+    source: docs/about/settings/library-admin.md · 명세 158
   - name: 갈래
     en: branch
     meaning:
@@ -313,6 +331,16 @@ names:
       ko: [이해한 요구(칸 이름으로)]
       en: ["understood request (as a field name)"]
     source: 명세 133 PR 6c
+  - name: 배경
+    en: background
+    kind: field
+    meaning:
+      ko: 지금 어떻고 무엇이 문제라 이 일을 하는가.
+      en: How things are now, and the problem that makes the work needed.
+    avoid:
+      ko: [문제(칸 이름으로)]
+      en: ["context (as a field name)"]
+    source: 명세 146 PR 2
   - name: 이유
     en: reason
     kind: field
@@ -333,6 +361,16 @@ names:
       ko: [바꾼 것(칸 이름으로), 바꿀 것(칸 이름으로), 고친 것(칸 이름으로), 처리(칸 이름으로)]
       en: ["to change (as a field name)", "handling (as a field name)", "after (as a field name)"]
     source: 명세 133 PR 6c
+  - name: 작업 계획
+    en: work plan
+    kind: field
+    meaning:
+      ko: 나눈 PR의 차례와 그 방법.
+      en: The PRs the work is split into, in order, and how each is done.
+    avoid:
+      ko: [나눌 PR(칸 이름으로)]
+      en: ["PRs to split into (as a field name)"]
+    source: 명세 146 PR 2
   - name: 완료 조건
     en: done condition
     kind: field
@@ -423,6 +461,16 @@ names:
       ko: [범위(칸 이름으로)]
       en: ["scope (as a field name)"]
     source: 명세 133 PR 6c
+  - name: 참고
+    en: references
+    kind: field
+    meaning:
+      ko: 판단과 그 근거, 조사한 글, 다른 칸에 들지 않는 것.
+      en: Judgments and their grounds, sources that were read, and what fits no other field.
+    avoid:
+      ko: [조사(칸 이름으로)]
+      en: ["research (as a field name)"]
+    source: 명세 146 PR 2
   - name: 에이전트가 정한 것
     en: decided by the agent
     kind: field
@@ -485,12 +533,22 @@ names:
     en: "Task document"
     kind: screen
     meaning:
-      ko: "형식 2 작업을 여는 화면. 다섯 절(목표 · 완료 조건 · 계획, 결론, 과정, 미확인 · 남은 일, 사용자 의견)과 부록 「실행 · 검증 기록」이 한 쪽에 있습니다"
-      en: "The screen of a format 2 task. The five sections (goal, done condition and plan; conclusion; process; not checked and remaining work; your comments) and the appendix \"Runs and checks\" are on one page"
+      ko: "형식 2 작업을 여는 화면. 다섯 절(요청, 결론, 과정, 미확인 · 남은 일, 사용자 의견)과 부록 「실행 · 검증 기록」이 한 쪽에 있습니다"
+      en: "The screen of a format 2 task. The five sections (request; conclusion; process; not checked and remaining work; your comments) and the appendix \"Runs and checks\" are on one page"
     avoid:
       ko: []
       en: []
     source: 명세 107
+  - name: "작업 노트"
+    en: "Task note"
+    kind: screen
+    meaning:
+      ko: "작업에 딸리고 주제가 없는 노트. 작업 문서의 「읽을 글」에 모입니다"
+      en: "A note that belongs to a task and has no topic. They gather in the \"Reading\" of the task document"
+    avoid:
+      ko: []
+      en: []
+    source: 명세 156
   - name: "주장 카드"
     en: "Claim card"
     kind: screen
@@ -515,8 +573,8 @@ names:
     en: "Rail"
     kind: screen
     meaning:
-      ko: "맨 왼쪽 아이콘 세로 줄(에이전트 | 프로젝트 | 지식 · 논문 · 그림 · 네트워킹 | 아래쪽에 새 버전 · 피드백 · 소개 · 계정 · 설정). 프로젝트 버튼은 진행 중인 것, 지금 연 것, \"레일에 보이기\"를 켠 것만 보이고 끌어서 순서를 바꿉니다"
-      en: "The vertical icon strip at the far left (Agents | projects | Knowledge · Papers · Figures · Networking | at the bottom, new version · Feedback · About · Account · Settings). Project buttons show only active projects, the open one and those with \"Show on rail\"; drag to reorder"
+      ko: "맨 왼쪽 아이콘 세로 줄(에이전트 | 프로젝트 | 지식 · 논문 · 그림 | 네트워킹 · 공부 | 아래쪽에 새 버전 · 피드백 · 소개 · 계정 · 설정). 프로젝트 버튼은 진행 중인 것, 지금 연 것, \"레일에 보이기\"를 켠 것만 보이고 끌어서 순서를 바꿉니다"
+      en: "The vertical icon strip at the far left (Agents | projects | Knowledge · Papers · Figures | Networking · Study | at the bottom, new version · Feedback · About · Account · Settings). Project buttons show only active projects, the open one and those with \"Show on rail\"; drag to reorder"
     avoid:
       ko: ["왼쪽 띠"]
       en: []
@@ -781,6 +839,16 @@ names:
       ko: []
       en: []
     source: 디자인 시스템 5절 용어표 (10/7)
+  - name: "대화에 첨부"
+    en: "Attach to chat"
+    kind: screen
+    meaning:
+      ko: "고른 글과 적은 말을 한 덩어리로 에이전트 대화의 입력란에 붙이는 것. 보내지는 않는다"
+      en: "Put the selected text and your words, as one piece, in the input of an agent conversation. Nothing is sent"
+    avoid:
+      ko: ["답글"]
+      en: ["Reply"]
+    source: 피드백 12/26 18:31 (사용자 승인)
   - name: "댓글"
     en: "Ask"
     kind: screen
@@ -795,8 +863,8 @@ names:
     en: "Pill bar"
     kind: screen
     meaning:
-      ko: "보는 것 위의 둥근 도구 줄(댓글 | 확대/축소 | 그곳의 것 | ⋯)"
-      en: "The rounded row of tools above what you are viewing (Ask | zoom | what that place adds | ⋯)"
+      ko: "보는 것의 머리줄에 있는 도구 묶음(댓글 | 확대/축소 | 그곳의 것 | ⋯)"
+      en: "The group of tools in the header row of what you are viewing (Ask | zoom | what that place adds | ⋯)"
     avoid:
       ko: []
       en: []

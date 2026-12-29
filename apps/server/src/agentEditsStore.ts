@@ -5,6 +5,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { EditTurn } from './agentEditBundles.js'
+import { diffBlocks, splitBlocks } from './agentEditsDiff.js'
 import type { Suggestion } from './agentSuggest.js'
 import { writeAtomic } from './fsutil.js'
 
@@ -78,10 +79,15 @@ export class AgentEditStore {
     this.write(d)
     return d
   }
-  /** 프로젝트마다 사용자가 정할 노트 수: 검토 · 제안 · 예전 쓰기 시도가 있는 노트를 하나씩 (확인한 노트의 고침은 제안으로만 남는다, 명세 136 5) */
+  /**
+   * 프로젝트마다 검토할 노트의 수 (12/28 사용자 결정, 12/27에는 제안의 수): 이미 노트에 들어간 바뀐 곳 · 아직 넣지 않은 제안 · 예전 쓰기 시도가 한 노트에 함께 있어도 하나.
+   * 화면의 editReviewCount(turnCounts.ts)와 같은 기준이다. 바뀐 곳이 남았는지는 노트 파일을 읽지 않고 에이전트가 마지막에 쓴 글(after)로 본다. after가 없는 옛 기록은 남은 것으로 본다
+   */
   byProject(): Record<string, number> {
     const d = this.read(), out: Record<string, number> = {}
-    for (const { target: x } of new Map([...d.pending, ...d.attempts, ...(d.suggestions ?? [])].map((e) => [e.key, e])).values()) if (x.kind === 'note') out[x.rid] = (out[x.rid] ?? 0) + 1
+    const changed = d.pending.filter((p) => p.after === undefined || diffBlocks(splitBlocks(p.base), splitBlocks(p.after)).length > 0)
+    const notes = new Map([...changed, ...d.attempts, ...(d.suggestions ?? [])].map((x) => [x.key, x.target]))
+    for (const x of notes.values()) if (x.kind === 'note') out[x.rid] = (out[x.rid] ?? 0) + 1
     return out
   }
   pending(key: string): PendingEdit | undefined { return this.read().pending.find((p) => p.key === key) }

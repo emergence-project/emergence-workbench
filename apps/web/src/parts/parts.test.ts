@@ -9,9 +9,13 @@ const USE: Record<string, string> = {
   btn: 'Button', 'icon-btn': 'IconButton', a: 'TextButton', tag: 'Tag · TagButton', empty: 'Empty · EmptyBox',
   segmented: 'Segmented · SegmentedInline', 'mini-select': 'Select mini', 'rs-select': 'Select',
   'pf-box': 'FindBox', 'lt-table': 'ListTable', 'add-row': 'AddRow', 'card-grid': 'CardGrid', banner: 'Banner', 'set-row': 'SetRow',
+  // 왼쪽 목록 (12/29): 20개 파일이 줄을 따로 그려 높이가 일곱 가지였다
+  nav: 'SideRow', 'side-name': 'SideLabel', 'wg-box': 'WidgetBox',
   'pane-head': 'PaneHead · PageHead', 'sec-head': 'SecHead',
   // 띄우는 메뉴 · 고르기 (12/14): 자리 안에 그리면 넘친 것을 자르는 패널 · sticky 머리줄에 잘린다. 띄움 층이 body에 띄우고 창 안에 자리를 잡는다
   menu: 'Popover · MoreMenu',
+  // 칩 규칙 (12/27): 화면마다 칩을 새로 그려 같은 개념노트 링크가 네 모양이 됐다
+  'doc-chip': 'LinkChip', 'link-chip': 'LinkChip', 'pop-chip': 'PickChip · MoreMenu', chip: 'LinkChip · PickChip · Tag',
 }
 const SRC = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 
@@ -59,7 +63,7 @@ export function rawParts(source: string): { line: number; cls: string }[] {
 type Look = { component: string; base: string[]; props: RegExp; inner?: string }
 export const LOOKS: Look[] = [
   { component: 'TextButton', base: ['a'], props: /^(font|font-size|font-weight|color|text-decoration(-line|-color)?)$/ },
-  { component: 'Button', base: ['btn'], props: /^(font|font-size|font-weight|color|background(-color)?|border(-color|-width|-style)?|border-radius|height|min-height|box-shadow)$/ },
+  { component: 'Button', base: ['btn'], props: /^(font|font-size|font-weight|color|background(-color)?|border(-color|-width|-style)?|border-radius|height|min-height|box-shadow|text-decoration(-line|-color)?)$/ },
   { component: 'IconButton', base: ['icon-btn'], props: /^(color|background(-color)?|border(-color)?|border-radius|width|height|font-size)$/ },
   { component: 'Select', base: ['rs-select', 'mini-select'], props: /^(font|font-size|font-weight|color|background(-color)?|border(-color|-width|-style)?|border-radius|height)$/ },
   { component: 'Segmented', base: ['segmented'], inner: 'button', props: /^(font-size|font-weight|color|background(-color)?|border-radius|box-shadow|height)$/ },

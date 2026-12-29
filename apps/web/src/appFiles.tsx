@@ -3,13 +3,15 @@
  * 이 대화에서는 사용자가 경로를 직접 치기보다 복사하거나 첨부하거나 @로 부르는 일이 많다. 그래서 `…`로 감싼 것뿐 아니라
  * 감싸지 않은 글 · 절대 경로 · 뒤에 붙은 줄 번호(:12) · 첨부 칩도 링크로 본다. 있는 파일만 링크가 되고, 없으면 글 그대로다.
  */
-import { Fragment, useContext, type ReactNode } from 'react'
+import { Fragment, useContext, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { agentChatsApi, mockupUrl, type Attach } from './api'
+import { cropSrc } from './attachCrop'
 import { ATTACH_NAME } from './ChatChips'
 import { filePicture, useOpenFromChat } from './chatOpen'
 import { t } from './i18n'
 import { fileChipClass, FileMark, LINE_TAIL, splitLine } from './fileIcons'
+import { LinkChip } from './parts/LinkChip'
 import { Tag } from './parts/Tag'
 import type { GalleryPicture } from './PictureGallery'
 import { qk } from './queries'
@@ -47,7 +49,7 @@ export function splitAppPaths(text: string): { text: string; path?: string }[] {
 /** 저장소 경로 링크(repoPaths.tsx)와 같은 파일 칩. text가 경로면 파일 이름만 보이고, 전체 경로는 툴팁에 */
 function Chip({ p, path, tip, gone, text }: { p: GalleryPicture; path: string; tip: string; gone?: boolean; text: string }) {
   const open = useOpenFromChat()
-  return <button type="button" className={`memo-path ${fileChipClass(path)}`} title={tip} data-pic={p.path} data-pic-rid={p.rid} data-pic-gone={gone}
+  return <button type="button" className={`memo-path ${fileChipClass(path)}`} title={tip} data-md={text} data-pic={p.path} data-pic-rid={p.rid} data-pic-gone={gone}
     onClick={(e) => { e.stopPropagation(); open?.(p, e.currentTarget) }}><FileMark path={path} /><FileLabel text={text} /></button>
 }
 
@@ -83,10 +85,30 @@ export function AppFileText({ rid, text, label, none }: { rid: string; text: str
   return path ? <AppFileLink rid={rid} path={path} none={none} text={label ?? text} /> : <>{none}</>
 }
 
+/** 보낸 지시의 첨부: 칩, 댓글로 고른 영역이면 그 위에 영역의 그림 (12/28 시안). 그림이 이 컴퓨터에 없으면 칩만 */
+export function SentAttach({ a, chat }: { a: Attach; chat: string }) {
+  const open = useOpenFromChat()
+  const [gone, setGone] = useState(false)
+  const src = cropSrc(a, chat)
+  if (!src || gone) return <AttachChip a={a} />
+  return (
+    <div className="ac-crop">
+      <button type="button" className="ac-mockup-pic" data-ui="댓글의 영역" aria-label={t(`고른 영역 ${a.label} 크게 보기`, `View the picked area ${a.label} large`)}
+        onClick={(e) => open?.({ src, label: `${t('고른 영역', 'Picked area')} · ${a.label}`, alt: a.label, crop: true }, e.currentTarget)}>
+        <img src={src} alt={a.label} onError={() => setGone(true)} />
+      </button>
+      <AttachChip a={a} />
+    </div>
+  )
+}
+
 /** 보낸 지시의 첨부 칩: 앱 고치기 대화의 파일과 시안은 눌러서 연다. 그 밖은 이름만 */
-export function AttachChip({ a }: { a: Attach }) {
+function AttachChip({ a }: { a: Attach }) {
   const rid = useAppFiles()
-  const chip = <Tag title={a.text ?? a.ref}>{ATTACH_NAME[a.kind]} · {a.label}</Tag>
+  const chip = a.kind === 'file' ? <LinkChip path={a.ref} title={a.text ?? a.ref}>{a.label}</LinkChip>
+    : <Tag title={a.text ?? a.ref}>{ATTACH_NAME[a.kind]} · {a.label}</Tag>
+  // 고른 글에 적은 말 (12/26): 보낸 말의 하나라 이름만 두지 않고 글로 보인다
+  if (a.note) return <div className="ac-attach-note" data-ui="첨부에 적은 말">{chip}<div>{a.note}</div></div>
   if (!rid || a.kind !== 'file') return chip
   const mock = MOCKUP.exec(a.ref)?.[1]
   // 맨 위 폴더의 파일(README.md)은 /가 없어도 첨부는 경로다

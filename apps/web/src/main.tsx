@@ -6,11 +6,11 @@ import { App } from './App'
 import { CrashScreen } from './CrashScreen'
 import { queryClient } from './queries'
 import { applyUi, cachedUi } from './ui'
-import { phoneStart } from './phoneLayout'
-import { watchPageSelection } from './RecordContext'
+import { PagePick } from './PagePick'
 import { watchTips } from './tipPlace'
 import { guardFileDrops } from './chatDrop'
 import { linkPage } from './api/http'
+import { startPhone } from './phoneStart'
 import { UnlinkedDialog } from './UnlinkedDialog'
 import './tokens.css'
 // 화면별 스타일. 순서가 곧 우선순위다: 새 화면은 자기 파일을 만들어 맨 아래에 한 줄 더한다
@@ -33,6 +33,7 @@ import './styles/info.css'
 import './styles/google.css'
 import './styles/cited.css'
 import './styles/info-views.css'
+import './styles/related-links.css'
 import './styles/notes.css'
 import './styles/topics.css'
 import './styles/latex.css'
@@ -110,15 +111,16 @@ import './styles/agent-guide.css'
 import './styles/feedback-proposals.css'
 import './styles/tutorial.css'
 import './styles/outputs.css'
+import './styles/screen-card.css'
 import './styles/output-tab.css'
 import './styles/agent-question.css'
 import './styles/agent-chats-page.css'
 import './styles/app-docs.css'
+import './styles/move-note.css'
 
 applyUi(cachedUi())
-phoneStart()
-watchPageSelection()
 watchTips()
+startPhone()
 // 받는 곳이 없는 자리에 놓은 파일로 창이 넘어가지 않게 (12/2)
 guardFileDrops()
 
@@ -129,6 +131,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <CrashScreen><App /></CrashScreen>
+      <CrashScreen inside><PagePick /></CrashScreen>
       <UnlinkedDialog />
     </QueryClientProvider>
   </StrictMode>,

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Card, CardAct, CardActions, CardLabel, CardPager, CardTurn } from './parts/Card'
+import { DecideBar } from './parts/DecideBar'
 import { Dialog } from './parts/Dialog'
 import { t } from './i18n'
 import { Icon } from './icons'
@@ -11,6 +12,8 @@ import { Banner } from './parts/Banner'
 import { Segmented } from './parts/Segmented'
 import { PillBar } from './parts/PillBar'
 import { Select } from './parts/Select'
+import { LinkChip } from './parts/LinkChip'
+import { PickChip } from './parts/PickChip'
 import { Tag, TagButton } from './parts/Tag'
 import { LowSetRow, Switch } from './parts/SetRow'
 import { FolderIcon } from './fileIcons'
@@ -21,6 +24,8 @@ import { CardGrid } from './parts/CardGrid'
 import { ListArea } from './parts/ListArea'
 import { ComposeBox } from './parts/Conversation'
 import { FindBox } from './parts/FindBox'
+import { SideLabel, SideRow } from './parts/SideRow'
+import { WidgetBox } from './parts/WidgetBox'
 import { ListTable, type ColumnWidths, type ListColumn, type TableSort } from './parts/ListTable'
 import { HeadPick, PageHead, type ListView } from './parts/PageHead'
 
@@ -85,6 +90,9 @@ export function PartsFigure() {
           {row(t('태그', 'Tag'), 'Tag · TagButton', <>
             <Tag>{t('상태', 'Status')}</Tag><Tag caution>{t('주의', 'Caution')}</Tag><Tag line>{t('종류', 'Kind')}</Tag><Tag strong>{t('정리', 'Theorem')}</Tag><Tag strong mid>{t('명제', 'Proposition')}</Tag><Tag label>{t('분야', 'Field')}</Tag><Tag label line dim>{t('아직 없음', 'Not yet')}</Tag><TagButton type="button" label>{t('누르는 태그', 'Clickable')}</TagButton><Tag plain>{t('흰 바탕', 'Plain')}</Tag><Tag danger>{t('오류', 'Error')}</Tag>
           </>, t('네모는 앱이 정한 말, 알약(label)은 사용자가 지은 말', 'Square for words the app sets, pill (label) for words you make up'))}
+          {row(t('링크 칩', 'Link chip'), 'LinkChip', <><LinkChip kind="concept">{t('개념노트', 'Concept note')}</LinkChip><LinkChip kind="agent">{t('대화', 'Conversation')}</LinkChip><LinkChip kind="task">{t('지시', 'Instruction')}</LinkChip><LinkChip path="lattice.jl">lattice.jl</LinkChip><LinkChip kind="concept" missing>{t('아직 없는 노트', 'Not written yet')}</LinkChip></>,
+            t('글이나 파일을 가리키는 것. 색은 갈 곳의 종류, 파일은 흰 바탕', 'Points at a text or a file. The color is the kind of place; files are white'))}
+          {row(t('고르기 알약', 'Pick chip'), 'PickChip', <><PickChip on={on} onClick={() => setOn(!on)}>{t('켜고 끄기', 'Toggle')}</PickChip><PickChip>{t('＋ 더하기', '+ Add')}</PickChip></>, t('누르면 고르거나 켜거나 더하는 칩', 'A chip that picks, toggles or adds'))}
           {row(t('이름 태그', 'Name tag'), 'AgentTag · UserTag', <AgentTag by="Claude" />, t('쓴 이와 맡은 이', 'Who wrote it or handles it'))}
           {row(t('상태 점', 'Status dot'), 'StatusDot', <>{(['in-progress', 'blocked', 'stopped', 'solved'] as const).map((s) => <span key={s} className="about-state"><StatusDot s={s} label /></span>)}</>, t('노트 · 지시 · 프로젝트의 상태', 'Status of notes, instructions and projects'))}
           {row(t('띠', 'Banner'), 'Banner', <div className="parts-wide"><Banner>{t('공용 라이브러리 폴더가 아직 없습니다', 'No shared library folder yet')}</Banner><Banner danger>{t('목록을 읽지 못했습니다', 'Could not read the list')}</Banner></div>,
@@ -95,6 +103,16 @@ export function PartsFigure() {
           ), t('기록 · 지시 · 여는 것. 자리는 상단줄 · 본문줄 · 하단줄', 'Records, instructions and things that open. Top row, body, bottom row'))}
           {row(t('넘기기', 'Pager'), 'CardPager', <CardPager at={0} count={3} onMove={() => {}} prev={t('앞 카드', 'Previous card')} next={t('다음 카드', 'Next card')} />,
             t('여러 장을 한 자리에서 하나씩: 답할 카드 묶음 · 질문이 여럿인 질문 카드', 'Several pages in one place, one at a time: stacked answer cards and question cards with several questions'))}
+          {row(t('하단 띠', 'Bottom bar'), 'DecideBar', <DecideBar title={t('모두 정했습니다', 'Everything is decided')} note={t('승인하면 이대로 만들어도 된다는 뜻입니다', 'Approving means it is OK to build as written')}><Button>{t('의견', 'Comment')}</Button><Button primary>{t('진행 승인', 'Approve to build')}</Button></DecideBar>,
+            t('글 전체의 결정. 남은 것과 누르면 일어날 일, 단추는 둘까지. 항목 하나의 판단은 그 항목 아래에', 'The decision on a whole document: what is left, what pressing does, at most two buttons. The judgment on one item goes under that item'))}
+          {row(t('왼쪽 목록', 'Left list'), 'SideRow · SideLabel', <div className="parts-side">
+            <SideRow icon={Icon.list} label={t('목록', 'List')} on><span className="n">12</span></SideRow>
+            <SideLabel act={<IconButton sm aria-label={t('추가', 'Add')}>{Icon.plus}</IconButton>}>{t('묶음 이름', 'Group name')}</SideLabel>
+            <SideRow label={t('이름만 둔 줄', 'A row with only a name')} title={t('설명은 툴팁에', 'Details go in the tooltip')}><span className="n">3</span></SideRow>
+            <SideRow label={t('펼치는 줄', 'A row that expands')} open={false} />
+          </div>, t('왼쪽 사이드바의 줄과 묶음 이름. 이름만 두고 설명은 툴팁에, 고른 줄만 굵게', 'Rows and group names of a left sidebar. Name only, details in the tooltip; only the selected row is bold'))}
+          {row(t('위젯 틀', 'Widget box'), 'WidgetBox', <WidgetBox ui="견본 위젯" className="parts-wide" title={t('제목', 'Title')} note="2" onOpen={() => {}}><Empty>{t('위젯의 내용', 'Widget content')}</Empty></WidgetBox>,
+            t('첫 화면의 위젯. 제목의 「›」가 넓은 화면을 연다. 높이는 내용만큼', 'A widget on a home page. The title opens the full screen; it is as tall as its content'))}
           {row(t('목록 머리', 'List page head'), 'PageHead · HeadPick', <div className="parts-wide">
             <PageHead title={t('개념노트 12', 'Concept notes 12')} view={listView} onView={setListView}>
               {listView === 'list' ? <Button sm>{t('열 고르기', 'Columns')}</Button> : <HeadPick label={t('정렬', 'Sort')} ui="카드 정렬" aria-label={t('정렬', 'Sort')}><option>{t('제목', 'Title')}</option></HeadPick>}
@@ -102,7 +120,7 @@ export function PartsFigure() {
           </div>, t('목록 화면 맨 위: 찾기 입력란 · 무엇과 수 · 표와 카드 · 정렬. 표는 머리를 누르고, 카드는 「정렬」 상자 하나', 'Top of a list screen: search, what and how many, table or cards, sort. Tables sort by header click, cards by one Sort box'))}
           {row(t('여러 줄 입력란', 'Multi-line input box'), 'ListArea', <div className="parts-wide"><ListArea rows={3} value={listText} onText={setListText} aria-label={t('여러 줄 입력란', 'Multi-line input box')} /></div>,
             t('여러 줄 글은 모두 이것으로. 줄 맨 앞 「- 」는 「• 」로 보이고 Enter는 다음 •, Tab은 들여쓰기', 'All multi-line text uses this. A leading "- " shows as "• ", Enter starts the next •, Tab indents'))}
-          {row(t('보내는 입력란', 'Send box'), 'ComposeBox', <div className="parts-wide"><ComposeBox rows={1} value={say} onChange={setSay} placeholder={t('답 · 덧붙일 말', 'Reply · anything to add')} send={{ onSend: () => setSay(''), disabled: !say.trim() }} /></div>,
+          {row(t('보내는 입력란', 'Send box'), 'ComposeBox', <div className="parts-wide"><ComposeBox value={say} onChange={setSay} placeholder={t('답 · 덧붙일 말', 'Reply · anything to add')} send={{ onSend: () => setSay(''), disabled: !say.trim() }} /></div>,
             t('글을 적어 보내는 곳: 피드백 답 · 수정 검토의 묻기 · 제안. 에이전트 대화의 입력란과 같은 상자, ⌘↵로 보낸다', 'Where you write and send: feedback replies, questions in edit review, proposals. Same box as the agent chat input, ⌘↵ sends'))}
           {row(t('찾기 입력란', 'Search input box'), 'FindBox', <div className="parts-wide"><FindBox slash={false} value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('이름 · 다른 이름', 'Name · alias')} aria-label={t('찾기', 'Search')} /></div>,
             t('목록 · 첫 화면 맨 위 가운데. 결과는 쓰는 화면이 정한다', 'Top center of lists and home pages. The screen decides what the results are'))}

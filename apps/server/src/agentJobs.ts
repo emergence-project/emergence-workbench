@@ -36,7 +36,7 @@ export interface StoredJob {
   /** 확인 예약 (agentAlarm.ts): at = 앱이 대화를 깨울 시각, check = 확인할 것, row = 사용자의 말 없이 이어 깨운 수, fails = 깨우는 글을 보내지 못한 수. 에이전트 프로세스와 상관없이 산다 */
   alarm?: { at: string; check: string; row: number; fails?: number }
   /** 한도 뒤에 이어 가기 (명세 137, agentNextChats.ts): at = 앱이 저절로 이어 갈 시각, fails = 잇는 글을 보내지 못한 수. 확인 예약과 따로 하나 */
-  limit?: { at: string; fails?: number; /** 추가 사용량을 새로 읽는 동안 기다린다: 이때도 모르면 닫는다 */ asked?: true; /** 다른 계정으로 옮길지 중앙에 물은 수 */ asks?: number; /** 중앙이 고른 계정 (keyOfAccount) */ to?: string }
+  limit?: { at: string; fails?: number; /** 추가 사용량을 새로 읽는 동안 기다린다: 이때도 모르면 닫는다 */ asked?: true; /** 중앙의 계정을 새로 읽는 동안 기다린다 */ central?: true; /** 다른 계정으로 옮길지 중앙에 물은 수 */ asks?: number; /** 중앙이 고른 계정 (keyOfAccount) */ to?: string }
 }
 
 /** 사건 하나가 바꿀 것. seen = 살아 있다는 신호만(background_tasks_changed): 모르는 일이면 더하고, 아는 일은 바꾸지 않는다 */
@@ -209,6 +209,9 @@ export function endJobs(jobs: StoredJob[] | undefined, at: string): StoredJob[] 
 
 /** 대화의 확인 예약을 이것으로 (대화마다 하나: 앞의 것은 끝났든 아니든 바꾼다) */
 export const putAlarm = (jobs: StoredJob[] | undefined, alarm: StoredJob): StoredJob[] => trim([...(jobs ?? []).filter((j) => !j.alarm), alarm])
+
+/** 아직 오지 않은 확인 예약의 시각 (작업 현황의 「지금」, agentBoard.ts) */
+export const alarmAt = (c: { jobs?: StoredJob[] }): string | undefined => c.jobs?.find((j) => j.alarm && j.state === 'running')?.alarm?.at
 
 /** 한도 뒤 이어 가기를 이것으로 (대화마다 하나). 에이전트가 건 확인 예약은 건드리지 않는다 */
 export const putWait = (jobs: StoredJob[] | undefined, wait: StoredJob): StoredJob[] => trim([...(jobs ?? []).filter((j) => !j.limit), wait])

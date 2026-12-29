@@ -11,7 +11,7 @@ type State = 'wait' | 'open' | 'merged'
 interface Spec { units: Record<string, State>; paths?: string[]; asks?: string[]; judged?: string[] }
 interface Look extends Partial<Omit<UnitLook, 'chat'>> { spec: string; unit: string }
 
-let dir: string, at: number, specs: Record<number, Spec>, chats: Map<string, Look>, said: [string, string][], quiet: [string, string | undefined][], reviews: Map<string, { running: boolean; found: string[]; error?: string }>
+let dir: string, at: number, specs: Record<number, Spec>, chats: Map<string, Look>, said: [string, string][], quiet: [string, string | undefined][], reviews: Map<string, { running: boolean; found: string[]; error?: string; unseen?: string[]; doubt?: string }>
 let bad: { approved?: boolean; changedSections?: string[]; state?: string }, github: boolean, main: 'ok' | 'fail' | 'unknown', account: ReturnType<EntrustChats['account']>, risk: 'yes' | 'no' | 'unread', openFails: number, runner: Entrust, used: number, marks: Map<string, string>, paid: Map<string | undefined, { why: string; asking?: true }>, sayFails: number, refreshed: unknown[], released: string[], all: number, reads: number
 const opened = () => [...chats.values()].map((c) => `${c.spec.match(/\d+/)![0]} ${c.unit}`)
 const port: EntrustChats = {
@@ -41,7 +41,7 @@ const port: EntrustChats = {
 const MET = { list: [{ id: 'C1', built: true, reviewed: true, user: false, review: { ok: true, text: '' } }], countable: true }, NONE = { checks: [], writes: [] }
 const docs = () => Object.entries(specs).map(([n, s]) => ({
   path: P(Number(n)), title: { ko: `${n} 명세` }, risk: [],
-  spec: { conditions: MET, file: P(Number(n)), kind: 'spec', approved: true, archived: false, design: false, changedSections: [], state: '진행 중', ...bad, paths: s.paths ?? [`src/${n}/`], questions: (s.asks ?? []).map((text) => ({ id: 'Q1', text, answer: null })) },
+  spec: { conditions: MET, file: P(Number(n)), kind: 'spec', meets: [], approved: true, archived: false, design: false, changedSections: [], state: '진행 중', ...bad, paths: s.paths ?? [`src/${n}/`], questions: (s.asks ?? []).map((text) => ({ id: 'Q1', text, answer: null })) },
   course: { units: Object.entries(s.units).map(([u, state]) => ({ units: [u], name: null, title: null, pr: state === 'wait' ? null : 900, state })), judgments: (s.judged ?? []).map((id) => ({ id, text: `물음 ${id}`, decided: '이렇게', grounds: [] })), lost: [], branches: [] },
 } as unknown as AppDoc))
 const make = () => new Entrust({
@@ -484,9 +484,17 @@ describe('합치기', () => {
     expect(said).toHaveLength(1)
     expect(said[0]![1]).toContain('src/a.ts:3 틀림')
     set('c1', { head: 'b' }); await minutes(1)
-    reviews.set('c1', { running: false, found: [] }); await minutes(1)
-    expect((await run()).left).toMatchObject([{ kind: 'merge', pr: 7, why: expect.stringContaining('지적 없음') }])
+    reviews.set('c1', { running: false, found: [], unseen: ['big.ts'] }); await minutes(1)
+    expect((await run()).left).toMatchObject([{ kind: 'merge', pr: 7, why: expect.stringContaining('지적 없음 · 검토자가 전부 보지 못한 파일: "big.ts"') }])
     expect(opened()).toEqual(['1 PR 1', '2 PR 1'])
+  })
+
+  it('판정을 읽지 못한 독립 검토는 「지적 없음」으로 남기지 않는다 (12/27)', async () => {
+    risk = 'yes'
+    await begin(1)
+    set('c1', { state: 'idle', ci: 'passed', head: 'a', pr: 7 }); await minutes(2)
+    reviews.set('c1', { running: false, found: [], doubt: '판정을 읽지 못함' }); await minutes(1)
+    expect((await report()).left).toMatchObject([{ kind: 'merge', why: expect.stringContaining('깨끗하다고 볼 수 없음 · 판정을 읽지 못함') }])
   })
 
   it('고위험 PR의 합치기를 묻는 카드에는 답하지 않는다: 검토한 뒤 카드를 둔 채 남긴다', async () => {

@@ -90,6 +90,44 @@ describe('맡긴 PR', () => {
   })
 })
 
+describe('다시 시도 (12/28): 떨어진 검사를 다시 돌린다', () => {
+  const reruns = () => f.st.calls.filter((c) => c[1] === 'rerun')
+  const blocked = async () => { f.st.checks = 'FAILURE'; await save(GOAL, '첫 글', '내 글'); await settle(); const [w] = await writes(); expect(w!.state).toBe('blocked'); return w! }
+  it('화면의 단추: 한 번만 다시 돌리고, GitHub가 앞의 실패를 답하는 동안 다시 막지 않으며, 통과하면 합친다', async () => {
+    const w = await blocked(); expect(reruns()).toEqual([])
+    await a.writer.choose({ id: w.id, act: 'retry' }); await settle(); await settle()
+    expect(reruns()).toEqual([['run', 'rerun', '55', '--failed']]); expect((await writes())[0]).toMatchObject({ state: 'waiting', error: null })
+    f.st.checks = 'PENDING'; f.st.later += 60_000; await settle()
+    f.st.checks = 'SUCCESS'; await settle(); expect(f.onMain(GOAL)).toContain('내 글'); expect(reruns()).toHaveLength(1)
+  })
+  it('다시 돌려도 떨어지면 다시 막히고, 저절로 또 돌리지 않는다', async () => {
+    const w = await blocked()
+    await a.writer.choose({ id: w.id, act: 'retry' }); await settle()
+    f.st.later += 3 * 60_000; await settle(); await settle()
+    expect((await writes())[0]).toMatchObject({ state: 'blocked', error: expect.stringContaining('check') }); expect(reruns()).toHaveLength(1)
+  })
+  it('다시 돌리지 못하면 까닭과 함께 막힌 채로 둔다', async () => {
+    const w = await blocked(); f.st.noRerun = 'run too old'
+    await a.writer.choose({ id: w.id, act: 'retry' }); await settle()
+    expect((await writes())[0]).toMatchObject({ state: 'blocked', error: expect.stringContaining('run too old') })
+  })
+  it('에이전트는 번호로 막힌 PR만 다시 시도한다. 없는 PR · 막히지 않은 PR · 맡긴 PR · 잠금 PR은 거절한다', async () => {
+    const w = await blocked(), number = w.pr!.number
+    await expect(a.writer.retryPr(1)).rejects.toThrow('앱 문서에서 연 PR이 아닙니다')
+    expect(await a.writer.retryPr(number)).toMatchObject({ number, state: 'waiting', error: null, rerun: true }); expect(reruns()).toHaveLength(1)
+    await expect(a.writer.retryPr(number)).rejects.toThrow('막힌 PR이 아닙니다')
+    f.st.later += 3 * 60_000; await settle(); await a.writer.choose({ id: w.id, act: 'hand' })
+    await expect(a.writer.retryPr(number)).rejects.toThrow('다른 대화가 맡은')
+    expect(reruns()).toHaveLength(1)
+  })
+  it('에이전트가 다시 시도해도 고위험 글은 저절로 합치지 않는다', async () => {
+    f.st.checks = 'FAILURE'; await save(RULES, 'keep this line', 'x'); await settle()
+    const number = (await writes())[0]!.pr!.number
+    await a.writer.retryPr(number); f.st.checks = 'SUCCESS'; await settle()
+    expect((await writes())[0]!.state).toBe('briefing'); expect(f.st.prs[0]!.state).toBe('open')
+  })
+})
+
 describe('버리기', () => {
   it('막힌 PR을 버리면 쓴 글을 돌려준다', async () => {
     f.st.checks = 'FAILURE'; await save(GOAL, '첫 글', '내 글'); await settle()
@@ -297,7 +335,8 @@ describe('글마다의 「잠금」 스위치 (12/25)', () => {
     expect(f.st.prs.map((p) => p.state)).toEqual(['closed', 'merged']); expect(f.onMain(RULES)).toContain('changed line'); matches()
     f.st.checks = 'FAILURE'
     const off = (await press(FORM, false)).write!
-    await settle(); expect((await writes()).find((x) => x.id === off.id)).toMatchObject({ state: 'blocked', error: expect.stringContaining('check') })
+    await settle(); await expect(a.writer.retryPr((await writes()).find((x) => x.id === off.id)!.pr!.number)).rejects.toThrow('사용자가 화면에서만')
+    expect((await writes()).find((x) => x.id === off.id)).toMatchObject({ state: 'blocked', error: expect.stringContaining('check') })
     expect(await a.writer.choose({ id: off.id, act: 'drop' })).toEqual({ write: null, changed: null })
     f.st.checks = 'SUCCESS'; await settle()
     expect(f.onMain(RULES)).toContain(FORM)
@@ -353,7 +392,7 @@ describe('글마다의 「잠금」 스위치 (12/25)', () => {
     expect(await locks()).not.toContain(FORM)
   })
   it('일의 기록이 없어도 푸는 PR은 제목으로 알아보고 앱이 합치지 않는다', async () => {
-    const merge = vi.fn(async () => ({ number: 1, sha: 'a' })), pr = (branch: string, title: string) => ({ branch, title, number: 1, url: '', draft: false, updated: '', files: [] })
+    const merge = vi.fn(async () => ({ number: 1, sha: 'a' })), pr = (branch: string, title: string) => ({ branch, title, number: 1, url: '', draft: false, created: '', updated: '', files: [] })
     const guard = guardDocs({ ...f.work, merge, openPrs: async () => [pr('a', titleOfLock('unlock')), pr('b', titleOfLock('lock')), pr('c', '잠금을 풂')] }, async () => null, () => undefined)
     await expect(guard.merge('', 'a', { riskOk: 'x' })).rejects.toThrow('GitHub에서 합칩니다')
     await guard.merge('', 'b'); await guard.merge('', 'c'); expect(merge).toHaveBeenCalledTimes(2)

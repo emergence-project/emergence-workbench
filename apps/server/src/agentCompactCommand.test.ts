@@ -41,6 +41,11 @@ describe('줄 선 지시의 차례 (turnOf)', () => {
     expect(turnOf([{ prompt: 'a' }, { prompt: '/context' }, { prompt: 'b' }])).toMatchObject({ prompt: 'a', rest: [{ prompt: '/context' }, { prompt: 'b' }] })
     expect(turnOf([{ prompt: '/compactly' }, { prompt: 'b' }]).rest).toEqual([])
   })
+  it('기록에 단 글(apart)도 홀로 한 차례 (12/28)', () => {
+    const one = { prompt: 'm1', apart: true as const }, two = { prompt: 'm2', apart: true as const }
+    expect(turnOf([one, two, { prompt: 'b' }])).toMatchObject({ prompt: 'm1', rest: [two, { prompt: 'b' }] })
+    expect(turnOf([{ prompt: 'a' }, { prompt: 'b' }, one])).toMatchObject({ prompt: 'a\n\nb', rest: [one] })
+  })
   it('Codex · Gemini 대화에 입력란이 보낸 /compact · /context는 까닭과 함께 거절한다', () => {
     expect(() => refuseCommand('codex', ' /compact ')).toThrow(/Claude/)
     expect(() => refuseCommand('gemini', '/context')).toThrow(/Claude/)
@@ -66,7 +71,7 @@ describe('프로젝트 대화의 /compact', () => {
     await vi.waitFor(() => expect(prompts).toEqual(['wait', '/compact', '이어서']))
     // 명령은 그림 없이 글 그대로
     expect(seen.find((s) => s.prompt === '/compact')!.images).toBeUndefined()
-    expect(compactions(chats.get(c.id).items).count).toBe(1)
+    expect(compactions(chats.get(c.id)).count).toBe(1)
     chats.stopAll()
   })
 })
@@ -89,7 +94,7 @@ describe('중앙 대화의 /compact', () => {
     chats.send(c.id, { text: ' /compact ' })
     await vi.waitFor(() => expect(prompts.at(-1)).toBe('/compact'))
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
-    expect(compactions(chats.get(c.id).items).count).toBe(1)
+    expect(compactions(chats.get(c.id)).count).toBe(1)
     expect(chats.get(c.id).items.filter((i) => i.kind === 'user').at(-1)).toMatchObject({ text: ' /compact ' })
     // 다음 사용자 말에는 요약이 다시 붙는다
     chats.talk('다음')

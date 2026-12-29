@@ -71,7 +71,7 @@ export function useElsewhereNews(): Omit<Notice, 'key'> | null {
     const news = elsewhereNews(fresh, nameOf)
     return news && {
       kind: 'elsewhere', need: false, n: fresh.length, at: firstSeen(news.id), ...news,
-      open: () => go({ page: 'account', part: 'elsewhere' }), read: () => markElsewhereRead(fresh.flatMap((p) => p.remote ?? [])),
+      open: () => go({ page: 'settings', part: 'elsewhere' }), read: () => markElsewhereRead(fresh.flatMap((p) => p.remote ?? [])),
     }
   }, [fresh, nameOf])
 }

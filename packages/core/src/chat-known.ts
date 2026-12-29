@@ -6,8 +6,9 @@
  * 인라인 코드(python3 -c · node -e · 코드를 받는 히어독)의 안은 읽지 않는다: 설계 2절의 한계
  */
 import { DELETES, EDITS, GIT_DELETE, GIT_EDIT, GIT_OUTSIDE, GIT_READ, leading, noteGroupVars, noteVars, OUTSIDE, READS, variants, wrapped, xargsInner } from './chat-auto.js'
-import { evalFlags, qualifierRuns, qualifiers, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
-import { hashesOnly, knownValue, markQuotedSubst, unknownVarArg } from './chat-vars.js'
+import { evalFlags, grepOpens, qualifierRuns, qualifiers, redirects, segments, splitGroups, substitutions, unmask, words } from './chat-shell.js'
+import { hashesOnly, knownValue, markQuotedSubst, unknownVarArg, XARGS_WORD } from './chat-vars.js'
+import { xargsWrites } from './chat-xargs.js'
 
 /** 읽지 못한 까닭. prog = 모르는 프로그램(이름은 name), 그 밖은 「읽지 못한 명령」으로 한 번 묻는다 */
 export type Unread =
@@ -39,7 +40,8 @@ const SAFE_SETOPT = (args: string[]): boolean => args.length > 0 && args.every((
 const SET_READ = /^set(?: [-+](?:[eux]+|[eux]*o pipefail))*$/
 /** 옵션 하나로 하는 일이 바뀌는 프로그램 (설계 5.2 다): 인자 맨 앞에 값을 모르는 변수가 오면 묻는다 */
 // grep은 넣지 않는다: 어느 옵션도 프로그램을 돌리거나 파일을 쓰지 않는다 (11/26 실제 기록 비교: f=$(…); grep x $f 가 묻는 줄의 대부분이었다)
-const OPTION_PROGS = /^(g?find|fd|fdfind|git|g?sed|sort|xargs|g?awk|rg|tar|rsync|cp|mv|ln|tee|chmod|touch|mkdir|curl|wget)$/
+// tree(-o) · yq(-i) 는 옵션으로, uniq · xxd 는 변수가 낱말 둘로 쪼개지면 둘째 이름으로 파일을 쓴다 (12/29)
+const OPTION_PROGS = /^(g?find|fd|fdfind|git|g?sed|sort|tree|yq|uniq|xxd|xargs|g?awk|rg|tar|rsync|cp|mv|ln|tee|chmod|touch|mkdir|curl|wget)$/
 /** 쓰는 프로그램: 인자 어디든 값을 모르는 변수 · 치환이 있으면 어디를 쓸지 모른다 */
 const WRITE_PROGS = /^(mv|cp|tee|ln|touch|mkdir|chmod|patch|install|rsync)$/
 /** 값을 아는 환경 변수 (경로로 시작한다) */
@@ -217,7 +219,7 @@ function gitWhy(args: string[]): string | undefined {
   const longs = rest.filter((a) => a.startsWith('--')).map((a) => a.replace(/=.*/s, ''))
   const danger = ['--open-files-in-pager', '--ext-diff', '--textconv', '--exec', '--upload-pack', '--receive-pack', '--extcmd', '--tool', '--config-env', '--exec-path', '--run', '--command', '--strategy', '--sequence-editor', '--editor']
   if (longs.some((l) => l.length >= 3 && danger.some((d) => d.startsWith(l)))) return `git ${sub}`
-  if (sub === 'grep' && rest.some((a) => /^-[a-zA-Z]*O/.test(a))) return 'git grep -O'
+  if (sub === 'grep' && rest.some(grepOpens)) return 'git grep -O'
   if (sub === 'rebase' && rest.some((a) => /^-[a-zA-Z]*x/.test(a))) return 'git rebase -x'
   if (/^(merge|pull|rebase)$/.test(sub) && rest.some((a) => /^-[a-zA-Z]*s/.test(a))) return `git ${sub} -s`
   return undefined
@@ -378,6 +380,8 @@ function wordsWhy(all: string[], o: KnownOpts, depth: number, known: (n: string)
   const opt = progOptionWhy(prog, args)
   if (opt) return { why: 'syntax', name: opt }
   if (o.vars !== false && unknownVarArg(w, prog, known, OPTION_PROGS, hashes)) return { why: 'var' }
+  // xargs 가 붙이는 낱말로 파일을 쓸 수 있는 프로그램 (echo a.md n.md | xargs uniq): 어디를 쓸지 모른다
+  if (o.vars !== false && xargsWrites(prog) && args.some((a) => a.includes(XARGS_WORD))) return { why: 'var' }
   if (o.vars !== false && WRITE_PROGS.test(prog) && args.some((a) => !a.startsWith('-') && unknownIn(a, known))) return { why: 'var' }
   // sh -c 의 명령 글은 -c 뒤 첫 낱말이다 (그 뒤는 $0 · $1 값: find -exec sh -c '…' _ {} 의 _ 는 명령이 아니다)
   // xargs 는 표준 입력의 낱말이 붙는 자리를 값을 모르는 낱말로 채워 본다 (명세 57, xargsInner)

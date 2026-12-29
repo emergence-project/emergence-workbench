@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { commentMessage } from './AgentChanges'
 import { effortsOf, notifyWhy, fitEffort, modelName } from './AgentChats'
-import { answerCount } from './AgentChatParts'
+import { answerCount, stateName, USER_WAIT } from './AgentChatParts'
 import { tokensName } from './agentTokens'
 import { answerText, chatLog, procName, procSummary, stepsSummary } from './WorkLog'
 import { trustChoices } from '@rw/core'
@@ -10,6 +10,18 @@ import { menuAt } from './parts/CaretMenu'
 import { trustOf } from './chatTrust'
 import { menuPlace } from './menuPlace'
 import { chatIsolated, familyName, familyOf, modelFamilies, pickFamily, readyAgent } from './AgentPick'
+
+describe('열지 않은 주 대화의 상태 이름', () => {
+  it('쉴 때만 「열면 기본 점검 시작」, 중앙의 말로 일하거나 물을 때는 그 상태를 보인다 (12/28 피드백)', () => {
+    const c = { state: 'idle' as const, unopened: true }
+    const rest = stateName(c)
+    expect(rest).toContain('기본 점검')
+    expect(stateName({ ...c, state: 'running' })).toBe(stateName({ state: 'running' }))
+    expect(stateName({ ...c, state: 'error' })).toBe(stateName({ state: 'error' }))
+    expect(stateName({ ...c, state: 'waiting' })).toBe(stateName({ state: 'waiting' }))
+    expect(stateName({ ...c, asks: true })).toBe(USER_WAIT())
+  })
+})
 
 describe('에이전트 입력란', () => {
   it('곁 질문은 /곁 · /btw 뒤의 글, 빈 질문 · 다른 명령은 아니다', () => {
@@ -83,6 +95,15 @@ describe('에이전트 입력란', () => {
     expect(notifyWhy('stopped', { state: 'idle' })).toBeNull()
     expect(notifyWhy(undefined, { state: 'idle' })).toBeNull()
   })
+  it('클라우드로 옮긴 때는 알리지 않고, 결과가 오면 알린다 (명세 154)', () => {
+    const cloud = (state: 'enter' | 'working' | 'ready') => ({ cloud: { kind: 'claude' as const, state, since: '2026-12-27T10:00:00Z' } })
+    for (const s of ['enter', 'working'] as const) expect(notifyWhy('queued', { state: 'idle', ...cloud(s) })).toBeNull()
+    expect(notifyWhy('running', { state: 'idle', ...cloud('ready') })).toBe('답을 마쳤습니다')
+    // 클라우드가 새로 물은 때에만 한 번
+    const ask = { state: 'idle' as const, cloud: { ...cloud('working').cloud, news: { ask: '둘 중 무엇?' } }, waiting: { kind: 'question' as const, text: '둘 중 무엇?' } }
+    expect(notifyWhy('running', ask, true)).toBe('Claude 클라우드 · 물어볼 것 있음 · 질문: 둘 중 무엇?')
+    expect(notifyWhy('running', ask)).toBeNull()
+  })
   it('토큰 수는 짧게', () => {
     expect(tokensName(950)).toBe('950')
     expect(tokensName(4_250)).toBe('4.3k')
@@ -132,7 +153,7 @@ describe('에이전트 입력란', () => {
     expect(log.map((e) => [e.n, e.kind])).toEqual([[1, 'think'], [2, 'steps'], [3, 'think'], [4, 'steps']])
     expect(log[1]).toMatchObject({ until: at(5) })
     expect(log[3]).toMatchObject({ until: at(9) })
-    expect(blocks.map((b) => (b.kind === 'proc' ? `${b.from}-${b.to}` : b.item.kind))).toEqual(['user', '1-4', 'text'])
+    expect(blocks.map((b) => (b.kind === 'proc' ? `${b.from}-${b.to}` : b.kind === 'edits' || b.kind === 'stopped' ? b.kind : b.item.kind))).toEqual(['user', '1-4', 'text'])
     expect(procName(1, 4)).toBe('과정 1–4')
     expect(procSummary(log)).toBe('8초 동안 일함 · 읽기 3번')
   })
@@ -164,6 +185,22 @@ describe('에이전트 입력란', () => {
     expect(procSummary(log.slice(0, 3))).toBe('5초 동안 일함 · 도구 3번 · 중간 보고 1')
     // 아직 도는 차례의 글은 말풍선 없이 지금처럼
     expect(blocks[5]).toMatchObject({ kind: 'one', item: { kind: 'text', text: '도는 중' } })
+  })
+  it('앱 고치기 대화: 끝난 차례의 고친 파일은 답 아래 하나로 모으고(같은 파일은 합침), 도는 차례는 줄 그대로 (12/26)', () => {
+    const at = '2026-12-26T02:00:00Z'
+    const step = { kind: 'step' as const, at, tool: 'Bash', summary: 'b' }
+    const edit = (file: string, added: number, via?: 'command') => ({ kind: 'edit' as const, at, file, parts: [], added, removed: 1, ...(via && { via }) })
+    const result = { kind: 'result' as const, at, ok: true }
+    const user = { kind: 'user' as const, at, text: '고쳐 줘' }
+    const items = [user, step, edit('a.ts', 1), step, edit('b.ts', 2), { kind: 'text' as const, at, text: '고쳤습니다' }, edit('a.ts', 4, 'command'), result, user, step, edit('c.ts', 1), result, user, edit('d.ts', 1)]
+    const { blocks } = chatLog(items, true)
+    expect(blocks.map((b) => (b.kind === 'one' ? b.item.kind : b.kind))).toEqual(['user', 'proc', 'answer', 'user', 'proc', 'result', 'edits', 'user', 'edit'])
+    expect(blocks[2]).toMatchObject({ edits: [{ file: 'a.ts', added: 5, removed: 2 }, { file: 'b.ts', added: 2, removed: 1 }] })
+    expect(blocks[6]).toEqual({ kind: 'edits', edits: [{ file: 'c.ts', added: 1, removed: 1 }] })
+    // 연구 대화: 끝난 차례의 노트는 답 아래 「노트 n」으로 모으고(12/28), 명령으로 고친 파일과 도는 차례만 줄 그대로
+    const talk = chatLog(items).blocks
+    expect(talk.flatMap((b) => (b.kind === 'one' && b.item.kind === 'edit' ? [b.item.file] : []))).toEqual(['a.ts', 'd.ts'])
+    expect(talk.find((b) => b.kind === 'answer')).toMatchObject({ notes: [{ kind: 'note', file: 'a.ts' }, { kind: 'note', file: 'b.ts' }] })
   })
 })
 

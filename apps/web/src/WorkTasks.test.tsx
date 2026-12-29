@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Task } from './api/tasks'
-import { TaskCard } from './WorkTasks'
+import { proposalDraft, TaskCard } from './WorkTasks'
 
 const task = (id: string): Task => ({
   id, file: `workbench/tasks/${id}.md`, title: id, agent: 'claude-code', created: '2026-10-15 09:45', state: 'result', task: '일', resultAt: '2026-10-20 23:20',
@@ -28,5 +28,13 @@ describe('기록 화면의 판단 카드', () => {
 
   it('펼친 것이 없으면 카드는 모두 접는다', () => {
     expect(render(null)).not.toContain('aria-expanded="true"')
+  })
+})
+
+describe('고쳐서 승인 창의 처음 값 (12/26: 폰과 맥이 같은 창)', () => {
+  const ask = (endCondition: string[]) => proposalDraft({ ...task('a'), proposal: { endCondition } as Task['proposal'] }).endCondition
+  it('제안한 완료 조건이 하나면 그대로, 여럿이면 번호를 붙여 한 줄씩', () => {
+    expect(ask(['표를 채운다'])).toBe('표를 채운다')
+    expect(ask(['표를 채운다', '식을 맞춘다'])).toBe('1) 표를 채운다\n2) 식을 맞춘다')
   })
 })

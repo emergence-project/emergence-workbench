@@ -12,30 +12,43 @@ import { qk } from './queries'
 import { go } from './router'
 import { StatusDot } from './parts/StatusDot'
 import { secondsName } from './WorkLog'
+import { ToolName } from './ToolName'
 import { asksMe, fixesMe, inBackground, shownState } from './agentSeen'
 import { openChangeFile } from './AgentChanges'
 import { InlineEdits } from './InlineEdits'
 import { useAgentEdits } from './projectQueries'
 import { LIBRARY_SCOPE } from './SuggestionReview'
 import { ReviewButton, ReviewCard } from './AgentReview'
+import { MovedNote } from './AgentMoved'
+import { ScreenCard } from './AgentScreenCard'
 import { CentralBoardButton } from './CentralChat'
 import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
-import { DebateEnd, DebateLine, DebateMember } from './Debate'
+import { useCloudLift } from './CloudChat'
+import { DebateBrought, DebateEnd, DebateLine, DebateMember } from './Debate'
 import { TRUST_NAME, type Fill } from './ChatComposer'
-import { AttachChip } from './appFiles'
+import { SentAttach } from './appFiles'
 import { contextName, tokensName } from './agentTokens'
 import { UsageCard } from './AgentUsageCard'
 import { ChatBasic } from './AgentChatInfo'
 import { FreshDialog, freshBlocked, freshTip } from './CentralFresh'
-import { ARCHIVE_LATER, errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
+import { CommentSaidHead } from './CommentSaid'
+import { commentKey } from './commentSpot'
+import { copyChatLink } from './copyChatLink'
+import { ARCHIVE_LATER, CommentTag, errorOf, isLive, STATE_NAME, stateName, waitLine, ChatStateMark, Delta, costName, CopyButton, TitleInput, useChatActions, useProjects } from './AgentChatParts'
 import { ChatMark } from './PlaceMark'
 import { ConfirmCard, ConfirmCardSpot, confirmCardPending } from './AgentConfirmCard'
+import { AcceptCard, AcceptCardSpot, acceptCardPending } from './AgentAcceptCard'
+import { ProposeCard, ProposeCardSpot, proposeCardPending } from './AgentProposeCard'
+import { AccountCard, AccountCardSpot, accountCardPending } from './AgentAccountCard'
 import { EnvCard, EnvCardSpot, envCardPending } from './AgentEnvCard'
 import { InfoCard, InfoCardSpot, infoCardPending } from './AgentInfoCard'
 import { FeedbackCard,FeedbackCardSpot, feedbackCardPending } from './AgentFeedbackCard'
+import { GuideCard, GuideCardSpot, guideCardPending } from './AgentGuideCard'
 import { ProjectCard, ProjectCardSpot, projectCardPending } from './AgentProjectCard'
 import { SendCard, SendCardSpot, sendCardPending } from './AgentSendCard'
 import { TalkHead, TalkNote, TurnsCard, TurnsCardSpot, turnsCardPending } from './AgentTalk'
+import { TaskCard, TaskCardSpot, taskCardPending } from './AgentTaskCard'
+import { CanonCard, CanonCardSpot, canonCardPending } from './AgentCanonCard'
 import { TopicCard, TopicCardSpot, topicCardPending } from './AgentTopicCard'
 import { Tag } from './parts/Tag'
 import { WorkLink } from './specLink'
@@ -119,11 +132,11 @@ function SmallEditLine(p: Parameters<typeof EditLine>[0]) {
   return held?.some((s) => s.chat === p.chat.id && s.target.kind === 'note' && s.target.file === p.it.file) ? <EditLine {...p} /> : null
 }
 
-function AttachChips({ attach, images, names }: { attach?: Attach[]; images?: number; names?: string[] }) { // 그림은 파일 이름으로 (11/20: 「그림 1」이 이름처럼 읽혔다), 이름 없던 지시는 장수로
+function AttachChips({ chat, attach, images, names }: { chat: string; attach?: Attach[]; images?: number; names?: string[] }) { // 그림은 파일 이름으로 (11/20: 「그림 1」이 이름처럼 읽혔다), 이름 없던 지시는 장수로
   if (!attach?.length && !images) return null
   return (
     <div className="ac-chips">
-      {attach?.map((a, i) => <AttachChip key={i} a={a} />)}
+      {attach?.map((a, i) => <SentAttach key={i} a={a} chat={chat} />)}
       {names?.length ? names.map((n, i) => <Tag key={`i${i}`} title={n}>{t('그림', 'Image')} · {n || i + 1}</Tag>) : !!images && <Tag>{t(`그림 ${images}장`, `${images} image${images > 1 ? 's' : ''}`)}</Tag>}
     </div>
   )
@@ -132,8 +145,17 @@ function AttachChips({ attach, images, names }: { attach?: Attach[]; images?: nu
 type ResultItem = Extract<ChatItem, { kind: 'result' }>
 /** 차례 끝 줄의 툴팁: 컨텍스트 · 처리한 토큰 · 비용 */
 export const resultTip = (it: ResultItem) => [it.context && t('지금 에이전트가 들고 있는 앞 내용의 크기 / 압축 창 (끝의 버퍼에 닿으면 앞 내용을 압축합니다)', 'Earlier conversation the agent holds / the compaction window (earlier turns are compacted when it reaches the buffer at the end)'), it.tokens && t(`이번 차례에 처리한 토큰 ${tokensName(it.tokens.in + it.tokens.out)} (요청마다 앞 내용을 다시 읽은 몫까지 더한 값)`, `Tokens processed this turn ${tokensName(it.tokens.in + it.tokens.out)} (counts the earlier conversation re-read on every request)`), it.spent !== undefined ? costName(it.spent) : it.cost && costName(it.cost)].filter(Boolean).join('\n') || undefined
-/** 차례 끝 줄의 글: ✓ 이번 차례 끝 · 시간 · 컨텍스트. bare = 답 말풍선 아래 줄이라 ✓ 없이 (12/2 시안 E) */
-export const resultLine = (it: ResultItem, bare = false) => `${it.ok ? `${bare ? '' : '✓ '}${t('이번 차례 끝', 'Turn done')}` : t('이번 차례 실패', 'Turn failed')}${it.seconds !== undefined ? ` · ${secondsName(it.seconds)}` : ''}${it.context ? ` · ${t('컨텍스트', 'Context')} ${contextName(it.context, it.breakdown)}` : it.tokens ? ` · ${t('토큰', 'Tokens')} ${tokensName(it.tokens.in + it.tokens.out)}` : ''}`
+/** 차례 끝 줄의 글: ✓ 이번 차례 끝 · 시간 · 컨텍스트. bare = 답 말풍선 아래 정보 줄이라 잘 끝난 차례는 시간 · 컨텍스트만 (12/28) */
+export const resultLine = (it: ResultItem, bare = false) => {
+  const facts = [it.seconds !== undefined && secondsName(it.seconds), it.context ? `${t('컨텍스트', 'Context')} ${contextName(it.context, it.breakdown)}` : it.tokens && `${t('토큰', 'Tokens')} ${tokensName(it.tokens.in + it.tokens.out)}`]
+  const end = !it.ok ? t('이번 차례 실패', 'Turn failed') : !bare && `✓ ${t('이번 차례 끝', 'Turn done')}`
+  return [end, ...facts].filter(Boolean).join(' · ')
+}
+
+/** 끊긴 명령 한 줄의 글: 대화 줄과 끊긴 차례의 안내 말풍선(AgentStopped.tsx)이 함께 쓴다 */
+export function CutCommand({ it }: { it: Extract<ChatItem, { kind: 'interrupted' }> }) {
+  return <><ToolName tool={it.tool} /><span>{t('앱이 다시 켜지며 이 명령이 끊겼습니다 · 결과 모름', 'This command was cut off when the app restarted · result unknown')} · <code>{it.command}</code></span></>
+}
 
 export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, onPass }: { chat: Chat; it: Exclude<ChatItem, { kind: 'step' | 'think' }>; who?: ReturnType<typeof hostWhoAt>; docked?: boolean; onError(m: string): void; onChanges?(): void; onRewind?(point: string): void; onPass?(text: string): void }) {
   const when = new Date(it.at).toLocaleString()
@@ -143,17 +165,26 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
       // 중앙이 전한 말 (11/30 사용자 결정 시안 C-B-B 1절): 내 말풍선과 같은 부품을 왼쪽에, 머리 「중앙이 전함 · 시각」. 되돌리기는 없다
       <li className="ac-relayed" data-ui={it.from ? '다른 대화가 전함' : '중앙이 전함'} title={when}>
         <div className="ac-relay-head">{it.from ? <TalkHead from={it.from} at={it.at} /> : <>{t('중앙이 전함', 'Relayed by Central')} · {hm(it.at)}</>}</div>
-        <div className="ac-me relayed"><MemoText text={it.text} /><AttachChips attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></div>
+        <div className="ac-me relayed"><MemoText text={it.text} /><AttachChips chat={chat.id} attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></div>
       </li>
-    ) : (
-      <li className="ac-me" data-ui="내 지시" title={when}>
+    ) : (() => {
+      const said = <>
         <MemoText text={it.text} />
-        <AttachChips attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} />
+        <AttachChips chat={chat.id} attach={it.attach} images={it.images} names={it.imageNames} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} />
         {it.point && onRewind && !isLive(chat.state) && (
           <IconButton sm muted className="ac-rewind" data-ui="여기로 되돌리기" data-tip={t('여기로 되돌리기', 'Rewind to here')} aria-label={t('여기로 되돌리기', 'Rewind to here')} onClick={() => onRewind(it.point!)}>{Icon.revert}</IconButton>
         )}
-      </li>
-    )
+      </>
+      // 「수정 검토」의 댓글로 온 말 (12/28 시안 comment-receiver-3): 말풍선 위에 어느 노트의 댓글인지와 돌아가는 링크, 안에 그 문단
+      return it.comment ? <li className="ac-said" data-ui="댓글로 온 말" data-comment={commentKey(it.comment)} title={when}>
+        <CommentSaidHead mark={it.comment} at={it.at} />
+        <div className="ac-me">{it.comment.quote && <div className="kcard-quote"><MemoText text={it.comment.quote} /></div>}{said}</div>
+      </li> : it.record ? <li className="ac-said" data-ui="기록에서 온 말" title={when}>
+        {/* 기록 카드에서 쓴 말 (12/28): 답이 그 기록에도 달린다. 대화에 바로 쓴 말의 답은 달리지 않아 갈라 보인다 */}
+        <div className="ac-relay-head"><span className="ico" aria-hidden>{Icon.comment}</span><span>{t('기록에서', 'From a record')} · {hm(it.at)}</span></div>
+        <div className="ac-me">{said}</div>
+      </li> : <><li className="ac-me" data-ui="내 지시" title={when}>{said}</li><DebateBrought chat={chat} it={it} /></>
+    })()
     case 'text': return <li className={`ac-text${it.sub ? ' sub' : ''}`} data-ui="에이전트 글" data-at={it.sub ? undefined : it.at} title={when}>{who && <HostWho votes={who} />}{it.sub && <span className="muted ac-hint">{t('하위 에이전트', 'Subagent')}</span>}<MemoText text={it.text} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></li>
     // 답할 카드는 입력란 위(AgentAskDock.tsx)에서 답하고, 이 자리에는 한 줄만 (11/30 시안 2절 안 A)
     case 'ask': return docked && askPending(it) ? <AskSpot it={it} /> : it.questions ? <QuestionCard chat={chat} it={it} onError={onError} /> : it.mockup ? <MockupCard chat={chat} it={it} onError={onError} /> : it.plan !== undefined ? <PlanCard chat={chat} it={it} onError={onError} /> : <AskCard chat={chat} it={it} onError={onError} />
@@ -165,16 +196,26 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'turns': return docked && turnsCardPending(it) ? <TurnsCardSpot it={it} /> : <TurnsCard chat={chat} it={it} onError={onError} />
     case 'confirm': return docked && confirmCardPending(it) ? <ConfirmCardSpot it={it} /> : <ConfirmCard chat={chat} it={it} onError={onError} />
     case 'env': return docked && envCardPending(it) ? <EnvCardSpot it={it} /> : <EnvCard chat={chat} it={it} />
+    case 'propose': return docked && proposeCardPending(it) ? <ProposeCardSpot it={it} /> : <ProposeCard chat={chat} it={it} />
+    case 'account': return docked && accountCardPending(it) ? <AccountCardSpot it={it} /> : <AccountCard chat={chat} it={it} />
+    case 'accept': return docked && acceptCardPending(it) ? <AcceptCardSpot it={it} /> : <AcceptCard chat={chat} it={it} />
     case 'info': return docked && infoCardPending(it) ? <InfoCardSpot it={it} /> : <InfoCard chat={chat} it={it} onError={onError} />
+    case 'guide': return docked && guideCardPending(it) ? <GuideCardSpot rid={chat.rid} it={it} /> : <GuideCard chat={chat} it={it} onError={onError} />
     case 'topic': return docked && topicCardPending(it) ? <TopicCardSpot it={it} /> : <TopicCard chat={chat} it={it} onError={onError} />
+    case 'canon': return docked && canonCardPending(it) ? <CanonCardSpot it={it} /> : <CanonCard chat={chat.id} it={it} />
+    case 'newtask': return docked && taskCardPending(it) ? <TaskCardSpot it={it} /> : <TaskCard chat={chat} it={it} />
+    case 'screen': return <li className="ac-text" data-ui="조립한 카드 줄" title={when}><ScreenCard chat={chat.id} it={it} /></li>
+    case 'moved': return <MovedNote chat={chat} it={it} onError={onError} />
     case 'todos': return null
     case 'edit': return it.small ? <SmallEditLine chat={chat} it={it} onChanges={onChanges} /> : <EditLine chat={chat} it={it} onChanges={onChanges} />
-    case 'blocked': return <li className="ac-note" data-ui="막은 일"><span className="ac-tool mono">{it.tool}</span><span>{t('막음', 'Blocked')} · {it.reason}</span></li>
-    case 'bypass': return <li className="ac-note" data-ui="우회 실행" title={when}><span className="ac-tool mono">Bash</span><span>{it.how === 'once' ? t('허락으로 우회 (한 번)', 'Bypassed with permission (once)') : t('허락으로 우회 (이 대화에서 늘)', 'Bypassed with permission (always in this conversation)')} · <code>{it.command}</code></span></li>
+    case 'blocked': return <li className="ac-note" data-ui="막은 일"><ToolName tool={it.tool} /><span>{t('막음', 'Blocked')} · {it.reason}</span></li>
+    case 'bypass': return <li className="ac-note" data-ui="우회 실행" title={when}><ToolName tool="Bash" /><span>{it.how === 'once' ? t('허락으로 우회 (한 번)', 'Bypassed with permission (once)') : t('허락으로 우회 (이 대화에서 늘)', 'Bypassed with permission (always in this conversation)')} · <code>{it.command}</code></span></li>
     case 'result': return <li className="ac-note muted" data-ui="차례 끝" title={resultTip(it)}>{resultLine(it)}</li>
     case 'error': return <li className="ac-note error-text" data-ui="대화 오류">! {it.text}</li>
+    // 에이전트 프로그램의 알림 (12/28): 답변과 따로 옅은 한 줄
+    case 'notice': return <li className="ac-note muted" data-ui="에이전트 프로그램 알림" title={when}><span className="ac-note-lines">{it.warn ? `${t('경고', 'Warning')} · ` : ''}{it.text}</span></li>
     // 앱이 다시 켜지며 결과 없이 끊긴 명령: 오류가 아니라 옅은 앱 줄 (11/30, 서버 agentInterrupted.ts)
-    case 'interrupted': return <li className="ac-note muted" data-ui="끊긴 명령" title={when}><span className="ac-tool mono">{it.tool}</span><span>{t('앱이 다시 켜지며 이 명령이 끊겼습니다 · 결과 모름', 'This command was cut off when the app restarted · result unknown')} · <code>{it.command}</code></span></li>
+    case 'interrupted': return <li className="ac-note muted" data-ui="끊긴 명령" title={when}><CutCommand it={it} /></li>
     case 'side': return (
       <li className="ac-sideq" data-ui="곁 질문" title={when}>
         <div className="muted ac-hint">{t('곁 질문', 'Side question')} · {it.q}</div>
@@ -183,7 +224,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     )
     case 'usage': return <UsageCard it={it} title={when} />
     case 'review': return <ReviewCard chat={chat} it={it} onPass={onPass} onError={onError} />
-    case 'member': return it.stage ? <DebateMember it={it} /> : <MemberItem it={it} />; case 'room': return <RoomItem it={it} />; case 'debate': return <DebateLine it={it} />
+    case 'member': return it.stage ? <DebateMember it={it} /> : <MemberItem it={it} />; case 'room': return <RoomItem it={it} />; case 'debate': return <DebateLine it={it} onPass={onPass} />
     // 설정을 좁혀 이 대화의 권한도 좁힘 (12/1, 서버 agentTrustNarrow.ts): 옅은 한 줄
     case 'narrowed': return (
       <li className="ac-note muted" data-ui="권한 좁힘" title={when}>
@@ -264,6 +305,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
           {!compact && <ChatMark rid={chat.rid} projects={projects} />}
           {renaming ? <TitleInput value={chat.title} onDone={(v) => { setRenaming(false); if (v !== null) void actions.rename(v) }} />
             : <div className="ac-title" title={chat.title}>{chat.title}</div>}
+          {chat.comment && !renaming && <CommentTag />}
           {/* 맡은 명세, 없으면 PR (명세 133). 좁은 패널에서는 ⓘ의 기본정보에 */}
           {!compact && !renaming && <WorkLink c={chat} className="ac-title-link" />}
         </div>
@@ -281,7 +323,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
       {chat.rid === CENTRAL_RID && !compact && <CentralBoardButton narrowOnly={!!pane} />}{!compact && !chat.machine && <DebateEnd chat={chat} onError={onError} />}
       {!chat.machine && !onPane && <ReviewButton chat={chat} onError={onError} />}{tools}
       {compact && <IconButton sm on={info} data-ui="대화 기본정보 단추" data-tip={t('이 대화의 기본정보', 'Basic info of this conversation')} aria-label={t('기본정보', 'Basic info')} aria-pressed={info} onClick={() => setInfo(!info)}>{Icon.info}</IconButton>}
-      {!chat.machine && <HeadMore chat={chat} live={live} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onArchiveLater={(on) => void archiveLater(on)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} />}
+      {!chat.machine && <HeadMore chat={chat} live={live} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onArchiveLater={(on) => void archiveLater(on)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} onError={onError} />}
     </div>
     {fresh && <FreshDialog chat={chat} onClose={() => setFresh(false)} />}
     {compact && info && <div className="ac-head-info" data-ui="대화 기본정보 펼침"><ChatBasic chat={chat} /></div>}
@@ -292,11 +334,14 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
  * 대화 머리줄 ⋯. 중앙(central)은 보관 대신 「새로 시작」(12/1 사용자 결정 「중앙은 보관을 빼고 새로 시작 하나만」), 보관함의 옛 중앙은 꺼내지 않고 읽기 · 지우기만.
  * 프로젝트의 주 대화와 물러난 옛 주 대화도 같다 (12/15 사용자 「중앙 대화와 동일하게」)
  */
-function HeadMore({ chat, live, onRename, onArchive, onArchiveLater, onFresh, onRemove, onRecord }: { chat: Chat; live: boolean; onRename(): void; onArchive(v: boolean): void; onArchiveLater(on: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void }) {
+function HeadMore({ chat, live, onRename, onArchive, onArchiveLater, onFresh, onRemove, onRecord, onError }: { chat: Chat; live: boolean; onRename(): void; onArchive(v: boolean): void; onArchiveLater(on: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void; onError(m: string): void }) {
+  const lift = useCloudLift(chat, onError)
   const archived = !!chat.archived, main = !!chat.main, central = chat.rid === CENTRAL_RID || main || !!chat.oldMain, blocked = freshBlocked(chat)
   return <MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={[
     { label: t('제목 바꾸기', 'Rename'), ui: '대화 제목 바꾸기', onClick: onRename },
+    { label: t('링크 복사', 'Copy link'), ui: '대화 링크 복사', onClick: () => void copyChatLink(chat) },
     ...onRecord ? [{ label: t('기록으로 남기기', 'Keep as a record'), ui: '기록으로 남기기', onClick: onRecord }] : [],
+    ...lift,
     ...central
       ? archived ? [] : [{ label: t('새로 시작', 'Start fresh'), ui: main ? '주 대화 새로 시작 메뉴' : '중앙 새로 시작 메뉴', disabled: !!blocked, tip: blocked ?? freshTip(chat), onClick: onFresh }]
       // 일하는 중이면 끝난 뒤에 보관하게 표시한다 (할 일 101)

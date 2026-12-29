@@ -13,7 +13,7 @@ const post = (base, url, payload) => call(base, url, { method: 'POST', headers: 
  * 본문 문단 하나에 한 문장을 덧붙이고, 그 뒤에 새 문단 하나를 넣고, 다른 절 문단에 낱말 하나를 더한다. 확인된 노트(해결)가 있으면 쓰기 시도 하나.
  * chat을 주면 그 대화의 차례로 쓰고, 이어서 대화 밖의 고침 하나를 더 넣는다 (묶음 둘, 12/23)
  */
-export async function seedAgentEdits(base, rid, lang, chat) {
+export async function seedAgentEdits(base, rid, lang, chat, { heading: withHeading = false } = {}) {
   const part = await call(base, `api/researches/${encodeURIComponent(rid)}/manuscript/part?file=${encodeURIComponent(FILE)}`)
   if (part.status !== 200) return `읽지 못함 ${part.status}`
   const { content, hash } = part.body
@@ -27,6 +27,9 @@ export async function seedAgentEdits(base, rid, lang, chat) {
   // 첫 고침에는 이유 한 줄 (10/14: 후 칸 아래에 옅게 보인다)
   const reason = lang === 'en' ? 'The swap step was too terse to follow.' : '바꾸는 단계가 짧아 따라가기 어려워 풀어 썼습니다.'
   const edits = [{ old: para, new: `${para}${add}\n\n${extra}`, reason }, ...(content.split(word).length === 2 ? [{ old: word, new: worded }] : [])]
+  // heading(그림을 찍을 때): 마지막 절의 제목을 바꾼다. 떼어 보인 제목에 노트와 다른 번호(1)가 붙지 않는지 보인다 (12/28)
+  const heading = withHeading && content.split('\n').filter((l) => /^## /.test(l)).at(-1)
+  if (heading && content.split(heading).length === 2) edits.push({ old: heading, new: lang === 'en' ? '## Next steps' : '## 앞으로 할 일' })
   const w = await post(base, 'api/agent-edits/write', { target: { kind: 'note', rid, file: FILE }, baseHash: hash, edits, agent: 'claude-code', ...(chat && { chat }), summary: lang === 'en' ? 'Clarify the swap and note an open question' : '바꾸기를 풀어 쓰고 남은 질문을 적음' })
   if (w.status !== 200) return `쓰지 못함 ${w.status}`
   if (chat) {
@@ -43,6 +46,21 @@ export async function seedAgentEdits(base, rid, lang, chat) {
     if (old) await post(base, 'api/agent-edits/write', { target: { kind: 'note', rid, file: solved.file }, baseHash: r.body.hash, edits: [{ old, new: `${old} ` }], agent: 'claude-code', summary: lang === 'en' ? 'Fix a typo in the proof' : '증명의 오타 고치기' })
   }
   return null
+}
+
+/** 긴 문단 하나를 통째로 다시 쓴다 (12/28 피드백): 「수정 검토」 칸에서 이전 글과 새 글이 끝까지 보이는지 본다. 새 글은 LONG_END로 끝난다 */
+export const LONG_END = { ko: '여기까지가 이 노트의 범위다.', en: 'This is where the scope of the note ends.' }
+export async function seedLongEdit(base, rid, lang) {
+  const part = await call(base, `api/researches/${encodeURIComponent(rid)}/manuscript/part?file=${encodeURIComponent(FILE)}`)
+  if (part.status !== 200) return `읽지 못함 ${part.status}`
+  const { content, hash } = part.body
+  const old = content.split(/\n\s*\n/).map((p) => p.trim()).find((p) => /^[^#$!<*|\-\d]/.test(p) && p.length > 20)
+  if (!old) return '고칠 문단 없음'
+  const text = lang === 'en'
+    ? `**Definition.** A *Kempe chain* is a connected component of the subgraph spanned by two colors. Swapping the two colors on one chain gives another proper coloring, because no edge leaves the chain toward either color. **Scope.** We use this only at a vertex $v$ of degree five in a planar triangulation, where the five neighbors already carry a coloring of $G - v$. Two chains that start at $v_1$ and $v_2$ cannot cross in the plane, so at least one swap frees a color for $v$. The case of four colors needs two swaps at once, and the chains may tangle; that case is left open here. **Sources.** The argument follows the textbook proof, and the figure and the counting of charges were added in this note. ${LONG_END.en}`
+    : `**정의.** *Kempe 사슬*은 두 색만 남긴 부분그래프의 연결 성분이다. 사슬 하나에서 두 색을 맞바꾸어도 여전히 올바른 색칠이다. 사슬 밖으로 나가는 변의 끝에는 그 두 색이 없기 때문이다. **범위.** 이 노트는 평면 삼각분할에서 차수 5인 꼭짓점 $v$에만 이것을 쓴다. 이웃 다섯은 이미 $G - v$의 색칠을 갖고 있다. $v_1$과 $v_2$에서 나온 두 사슬은 평면에서 서로 가로지를 수 없으므로, 적어도 한 번의 바꾸기로 $v$에 쓸 색이 하나 남는다. 네 색의 경우는 바꾸기 둘을 함께 해야 하고 두 사슬이 엉킬 수 있어 여기서는 다루지 않는다. **출처.** 논증은 교과서의 증명을 따랐고, 그림과 전하의 셈은 이 노트에서 더했다. ${LONG_END.ko}`
+  const w = await post(base, 'api/agent-edits/write', { target: { kind: 'note', rid, file: FILE }, baseHash: hash, edits: [{ old, new: text, reason: lang === 'en' ? 'Put the definition and the scope first.' : '정의와 범위를 앞에 두었습니다.' }], agent: 'claude-code', summary: lang === 'en' ? 'Rewrite the goal' : '목표를 다시 씀' })
+  return w.status === 200 ? null : `쓰지 못함 ${w.status}`
 }
 
 /** 바뀐 곳에서 묻기 (10/14): 첫 바뀐 곳에 질문 하나와 에이전트의 답을 넣는다. 답은 기록 파일에 직접 덧붙인다 (앱이 Claude를 부르지 않게) */
@@ -64,8 +82,35 @@ export async function seedEditTalk(base, rid, lang) {
   return null
 }
 
+/** 개념노트에 이미 들어간 고침과 거기서 주고받은 말 (12/28): 문단 하나를 고치고 질문과 답을 그 개념노트의 기록에 넣는다.
+ * 예제 노트는 「확인 뒤 고침」이라 에이전트의 고침이 제안이 된다(명세 156). 고치는 동안만 확인을 떼어, 확인하기 전에 들어간 고침으로 만든다 */
+const CONCEPT_TALK = 'api/researches/_library/comments/concept-graph-coloring'
+let conceptTalk = null
+export async function seedConceptTalk(base, lang, sandbox) {
+  const en = lang === 'en', id = 'graph-coloring'
+  const file = path.join(sandbox, 'shared-library', 'concepts', `${id}.md`), text = fs.readFileSync(file, 'utf8')
+  const checked = /^checked:\n(?: {2}.*\n)+/m.exec(text)?.[0] ?? ''
+  fs.writeFileSync(file, text.replace(checked, ''))
+  const hash = (await call(base, `api/concepts/${id}`)).body?.hash
+  const w = await post(base, 'api/agent-edits/write', { target: { kind: 'concept', id }, baseHash: hash, agent: 'claude-code', edits: [{ old: 'Counting with the', new: 'Counting edges with the', reason: en ? 'Says what is counted' : '무엇을 세는지 적음' }] })
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('\n---\n', () => `\n${checked}---\n`))
+  if (w.status !== 200) return `개념노트를 고치지 못함 ${w.status}`
+  const v = (await call(base, `api/agent-edits/review?key=concept:${id}`)).body?.review, h = v?.hunks[0]
+  if (!v?.record || !h) return '개념노트의 고침 검토가 없음'
+  const q = await post(base, CONCEPT_TALK, { kind: '질문', title: v.record.title, source: v.record.source, quote: h.current, edit: '수정', editBase: h.base.slice(0, 200), text: en ? 'Why edges, and not faces?' : '면이 아니라 변을 세는 까닭은?' })
+  if (q.status !== 200) return `개념노트에 묻지 못함 ${q.status}`
+  conceptTalk = (await call(base, CONCEPT_TALK)).body.comments.at(-1).id
+  const a = await post(base, `${CONCEPT_TALK}/${conceptTalk}/answers`, { by: 'claude-code', body: en ? 'The bound on $\\chi$ comes from $|E| \\le 3|V| - 6$, so the edges are what the formula has to count.' : '$\\chi$의 상한은 $|E| \\le 3|V| - 6$에서 나오므로, 공식으로 세는 것은 변입니다.' })
+  return a.status === 200 ? null : `개념노트의 답을 넣지 못함 ${a.status}`
+}
+
 /** 넣은 고침을 모두 되돌리고 쓰기 시도를 지운다 */
 export async function clearAgentEdits(base) {
+  if (conceptTalk) {
+    const { hash } = (await call(base, CONCEPT_TALK)).body ?? {}
+    await call(base, `${CONCEPT_TALK}/${conceptTalk}?baseHash=${hash}`, { method: 'DELETE' })
+    conceptTalk = null
+  }
   if (talkFile) {
     if (talkFile.before === null) fs.rmSync(talkFile.file, { force: true })
     else fs.writeFileSync(talkFile.file, talkFile.before)

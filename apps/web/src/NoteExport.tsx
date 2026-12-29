@@ -11,6 +11,8 @@ import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
 import { Button, IconButton, TextButton } from './parts/Button'
+import { PickChip } from './parts/PickChip'
+import { Tag } from './parts/Tag'
 import { TexAsk } from './texStatus'
 
 /** 목록에서 at번째를 by칸 옮긴 새 목록 */
@@ -47,10 +49,11 @@ function useExportAuthors(rid: string, on: boolean) {
     if (!on || pool) return
     networkApi.list().then(({ people }) => {
       setPool(people)
-      const names = new Set(people.map((p) => p.name))
+      // 프로필을 합쳐 다른 이름이 된 이름은 그 사람의 대표 이름으로 읽는다 (12/27): 고른 저자가 말없이 빠지지 않게
+      const nameOf = (n: string) => (people.find((p) => p.name === n) ?? people.find((p) => p.aliases.includes(n)))?.name
       // 기억이 없으면 저자 목록 차례 그대로
       const saved = readAuthors(rid)
-      setOrderState(saved ? saved.filter((n) => names.has(n)) : people.filter((p) => p.author).map((p) => p.name))
+      setOrderState(saved ? [...new Set(saved.map(nameOf).filter((n): n is string => !!n))] :people.filter((p) => p.author).map((p) => p.name))
     }).catch(() => setPool([]))
   }, [on, rid, pool])
   const setOrder = (next: string[]) => {
@@ -380,7 +383,7 @@ export function ExportPicker({ rid, manuscripts, onClose }: { rid: string; manus
                 return (
                   <tr key={k}>
                     <td className="ex-n">{at + 1}</td>
-                    <td className="ex-kind"><span className="nk-tag">{NOTE_KIND_LABEL[m.kind]}</span></td>
+                    <td className="ex-kind"><Tag line>{NOTE_KIND_LABEL[m.kind]}</Tag></td>
                     <td>{m.name} <span className="muted ex-path">{m.main}</span></td>
                     <RowTools at={at} count={picked.length} what={t('문서 배치 순서', 'document order')} onMove={(by) => setPicked(moved(picked, at, by))} onRemove={() => setPicked(picked.filter((x) => x !== k))} />
                   </tr>
@@ -391,7 +394,7 @@ export function ExportPicker({ rid, manuscripts, onClose }: { rid: string; manus
         ) : <p className="muted ex-note">{t('아래에서 내보낼 노트를 더하세요. 더한 순서대로 한 문서(main.tex)에 배치됩니다.', 'Add notes to export below. They are placed in one document (main.tex) in the order you add them.')}</p>}
         {rest.length > 0 && (
           <div className="ex-group">
-            {rest.map((m) => <button key={m.key} className="chip ex-chip" title={t('추가 — 문서 배치 순서 끝에 둡니다', 'Add to the end of the document order')} onClick={() => setPicked([...picked, m.key])}>＋ {m.name}</button>)}
+            {rest.map((m) => <PickChip key={m.key} title={t('추가 — 문서 배치 순서 끝에 둡니다', 'Add to the end of the document order')} onClick={() => setPicked([...picked, m.key])}>＋ {m.name}</PickChip>)}
             {rest.length > 1 && <TextButton onClick={() => setPicked([...picked, ...rest.map((m) => m.key)])}>{t('모두 추가', 'Add all')}</TextButton>}
           </div>
         )}

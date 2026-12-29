@@ -126,13 +126,22 @@ describe('중앙에 청하기와 중앙 보관 빼기', () => {
     chats.stopAll()
   })
 
+  it('업데이트를 기다리느라 줄 선 하위 대화는 작업 현황에도 그 까닭을 보인다 (12/28)', async () => {
+    const { chats } = make()
+    const c = chats.talk('시작')
+    await idle(chats, c.id)
+    holding.on = true
+    const kid = await chats.openKid({ role: 'project', project: 'chiral', title: '2절', task: '다듬어' })
+    expect(chats.get(kid.id).state).toBe('queued')
+    expect(chats.board(c.id).kids.find((k) => k.id === kid.id)?.now).toBe('업데이트 기다림이 끝나면 시작합니다')
+  })
+
   it('대화마다 미처리 요청은 하나이고 같은 요청은 합친다. 중앙은 열지 않은 대화에도 답하고, 사용자가 말하면 다시 청할 수 있다 (명세 111 C6)', async () => {
     const { chats } = make()
     const c = chats.talk('시작')
     await idle(chats, c.id)
     const other = chats.create({ rid: 'chiral', text: '혼자 하는 일' })
     await idle(chats, other.id)
-    expect(() => chats.sendKid(other.id, '먼저')).toThrow(/하위 대화|sub-conversation/) // 청하지 않은 대화에는 보내지 못한다
     chats.help(other.id, '3절도 고쳐야 함')
     chats.help(other.id, '3절도 고쳐야 함')
     await vi.waitFor(() => expect(centralPrompts().some((x) => x.includes('chat_send reaches it'))).toBe(true))

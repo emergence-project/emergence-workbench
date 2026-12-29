@@ -245,7 +245,7 @@ describe('답에 든 고침을 노트에 적용하기', () => {
   })
 })
 
-describe('에이전트가 쓴 답 덧붙이기 (MCP answer_record)', () => {
+describe('에이전트가 쓴 답 덧붙이기 (MCP record_answer)', () => {
   it('질문 아래에 에이전트 이름으로 답을 붙이고 질문을 답함으로 둔다', async () => {
     const q = (await app.inject({ method: 'POST', url: `${R}/comments/project`, payload: { kind: '질문', title: '프로젝트', text: '이 점은 어디서 왔나?' } })).json().entry.id
     const memo = (await app.inject({ method: 'POST', url: `${R}/comments/project`, payload: { kind: '메모', title: '프로젝트', text: '메모' } })).json().entry.id

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium, request } from 'playwright-core'
+import { caseBrowser } from './boxed.mjs'
 
 // Browser regressions; every write from the page is intercepted. Only the conversation cases (changes draft, say box) create sandbox conversations through the API.
 // pnpm test:browser (browser-check.mjs) builds, starts a fresh sandbox and runs this; CI runs it on every PR.
@@ -22,7 +23,7 @@ const tasksPath = `/api/researches/${encodeURIComponent(rid)}/tasks`
 const source = await (await api.get(tasksPath)).json()
 const original = source.tasks.find((t) => t.id === taskId)
 assert(original && original.asks.length >= 2, 'Requires the two-question sandbox task')
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await caseBrowser(chromium)
 const checks = []
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 function deferred() { let resolve = /** @type {(value?: unknown) => void} */ (() => {}); const promise = new Promise((r) => { resolve = r }); return { promise, resolve } }
@@ -140,6 +141,7 @@ async function appStatus(page) {
 }
 async function searchPage(page, handler) {
   await page.route(`${base.origin}/api/search/catalog`, (route) => route.fulfill({ json: { items: [], library: true } }))
+  await page.route(`${base.origin}/api/search/papers?*`, (route) => route.fulfill({ json: { items: [], total: 0 } }))
   await page.route(`${base.origin}/api/concepts/list?*`, handler)
   await page.goto(base.href)
   await page.locator('[data-ui="검색 버튼"]').click()
@@ -346,6 +348,24 @@ try {
       assert.equal(await page.locator('[data-ui="기록 더 보기"]').count(), 0)
     } finally { gate.resolve() }
   })
+  // 전체 검색에서 논문을 고르면 논문 라이브러리의 그 논문이 열린다. bib를 읽지 못하면 까닭을 보이고 다른 묶음은 그대로다 (12/26)
+  await caseOf('search-paper-opens-in-library', async (page) => {
+    await page.goto(base.href)
+    await page.locator('[data-ui="검색 버튼"]').click()
+    const input = page.getByRole('combobox', { name: '찾을 말', exact: true })
+    await input.fill('example.2004.001')
+    await page.getByRole('option', { name: /Structure of Planar Graphs/ }).waitFor()
+    assert.equal(await page.getByRole('option', { name: /Structure of Planar Graphs/ }).count(), 1, 'One paper took two rows')
+    await input.press('Enter')
+    await page.locator('[data-ui="논문 열기"]').waitFor()
+    assert.equal(new URL(page.url()).hash, '#/papers/open/doeStructurePlanar2004')
+    await page.route(`${base.origin}/api/search/papers?*`, (route) => route.fulfill({ json: { items: [{ id: 'only-note', title: '설정을 읽은 노트', authors: ['Roe'], noteOnly: true }], total: 1, error: 'references.bib를 읽지 못했습니다' } }))
+    await page.locator('[data-ui="검색 버튼"]').click()
+    await input.fill('설정')
+    await page.getByRole('option', { name: /설정을 읽은 노트.*문헌노트/ }).waitFor()
+    await page.getByText('논문은 문헌노트에서만 찾았습니다. references.bib를 읽지 못했습니다', { exact: true }).waitFor()
+    assert(await page.locator('.sr-head', { hasText: '화면' }).count() === 1, 'A broken paper list hid the other groups')
+  })
   // 변경사항 칸의 코멘트 초안은 그 대화에만 남는다. 이 사례만 예제에 대화 둘을 만든다(화면이 아니라 여기서 API로)
   await caseOf('changes-draft-stays-in-its-chat', async (page) => {
     const edited = async (text) => {
@@ -361,16 +381,17 @@ try {
     const first = await edited('켐페 확인 계산을 차수 5까지 돌려 줘'), second = await edited('켐페 확인 계산을 차수 6까지 돌려 줘')
     const open = async (id) => { await page.goto(`${base.href}#/agent/${encodeURIComponent(id)}`); await page.locator('[data-ui="바뀐 곳"]').waitFor() }
     await page.goto(base.href)
-    await page.evaluate(() => { localStorage.setItem('rw-agent-pane', 'true'); localStorage.setItem('rw-agent-pane-tab', '"changes"') })
+    await page.evaluate(() => { localStorage.setItem('rw-right-side', '{"chat":{"open":true,"mode":"info"}}'); localStorage.setItem('rw-agent-pane-tab', '"changes"') })
+    await page.goto('about:blank') // 열림은 앱을 열 때 읽으므로 새로 연다
     // 둘째 대화를 먼저 열어 받아 둔다: 받아 둔 대화로 옮길 때 칸이 그대로 이어져 초안이 넘어갔다
     await open(second)
     await open(first)
     await page.locator('[data-ui="바뀐 파일 펼치기"]').first().click()
     await page.locator('[data-ui="바뀐 곳 코멘트"]').first().click()
-    await page.locator('.ac-diff-input').fill('첫 대화에 쓴 코멘트 초안')
+    await page.locator('.ac-diff [data-ui="코멘트 입력란"] textarea').fill('첫 대화에 쓴 코멘트 초안')
     await open(second)
     await delay(200)
-    assert.equal(await page.locator('.ac-diff-input, .ac-diff-note').count(), 0, 'The comment draft followed into another conversation')
+    assert.equal(await page.locator('.ac-diff [data-ui="코멘트 입력란"], .ac-diff-note').count(), 0, 'The comment draft followed into another conversation')
     assert.equal(await page.locator('[data-ui="코멘트 보내기"]').isDisabled(), true)
     assert.equal(await page.locator('[data-ui="에이전트"] .ac-chat').count(), 1, 'The previous conversation stayed on screen')
   })
@@ -408,7 +429,7 @@ try {
   // 한글을 친 직후 ⌘↵: 조합 중이라고 키를 버리면 보내지지 않는다. 조합이 끝난 글까지 넣어 보낸다
   await caseOf('central-talk-sends-after-korean-composition', async (page) => {
     const sent = await catchWrites(page)
-    await page.goto(`${base.href}#/settings`)
+    await page.goto(`${base.href}#/settings/update`)
     await page.locator('[data-ui="맥락 칸 켜고 끄기"]').click()
     const box = page.locator('[data-ui="중앙에게 말하기"] textarea')
     await box.click()
@@ -420,7 +441,7 @@ try {
   // 작은 입력란도 큰 입력란과 같은 둥근 ↑ 보내기 (11/29): 비었으면 눌리지 않고, 적으면 그 글을 보낸다
   await caseOf('central-talk-round-send-button', async (page) => {
     const sent = await catchWrites(page)
-    await page.goto(`${base.href}#/settings`)
+    await page.goto(`${base.href}#/settings/update`)
     await page.locator('[data-ui="맥락 칸 켜고 끄기"]').click()
     const talk = page.locator('[data-ui="중앙에게 말하기"]')
     const send = talk.getByRole('button', { name: '보내기', exact: true })
@@ -433,7 +454,7 @@ try {
   // 작은 입력란도 큰 입력란처럼 목록을 잇는다 (11/30 피드백 「대화 입력란」): Enter 다음 항목 · 번호 하나 늘림, Tab 들여쓰기, 빈 항목 Enter로 끝
   await caseOf('central-talk-continues-lists', async (page) => {
     const sent = await catchWrites(page)
-    await page.goto(`${base.href}#/settings`)
+    await page.goto(`${base.href}#/settings/update`)
     await page.locator('[data-ui="맥락 칸 켜고 끄기"]').click()
     const box = page.locator('[data-ui="중앙에게 말하기"] textarea')
     await box.click()
@@ -539,13 +560,50 @@ try {
     assert.equal(sent[1].body.verdict, sent[0].body.verdict, 'A comment on a mockup must go as a discussion')
     assert.match(sent[1].body.note, /왼쪽을 비워\n\n- .+ ①: point at x 25%, y 50%/, 'The sent comment did not carry its place')
   })
+  // 긴 시안 html을 스크롤하고 표시하면 위치는 쪽 전체 기준이고 그곳의 글이 함께 간다. 다시 스크롤하면 표시도 따라 움직인다 (12/27 피드백)
+  await caseOf('mockup-mark-follows-scroll', async (page) => {
+    const sent = await catchWrites(page)
+    await page.route(/\/api\/feedback\/picture\?.*card-delete\.html/, async (route) => {
+      const res = await route.fetch()
+      await route.fulfill({ response: res, body: `${await res.text()}<style>body{margin:0}div{position:absolute;left:100px;width:600px;height:40px}</style><div style="top:200px">위쪽 제목</div><div id="low" style="top:2400px">아래쪽 제목</div><div style="top:3960px">끝</div>` })
+    })
+    await page.goto(new URL('#/feedback', base).href)
+    await page.locator('[data-ui="피드백 줄"][data-ui-item^="2026-10-04 14:30"]').first().click()
+    await page.locator('[data-ui="피드백 시안"] .ac-mockup-pic').first().click()
+    const inside = page.frameLocator('[data-ui="시안 html"] iframe')
+    // 틀은 줄여 그린다. Chrome이 틀을 다른 프로세스에 두면 boundingBox가 그 축척을 빼먹을 수 있어, 화면의 자리는 틀의 크기로 셈한다
+    const scrollTo = async (top) => {
+      await eventually(() => inside.locator('#low').evaluate((_, y) => { window.scrollTo(0, y); return document.readyState === 'complete' && scrollY === y }, top), `The mockup did not scroll to ${top}`)
+      const f = await page.locator('[data-ui="시안 html"] iframe').boundingBox(), k = f.width / 1440
+      return { x: f.x + 100 * k, y: f.y + (2400 - top) * k, width: 600 * k, height: 40 * k }
+    }
+    const low = await scrollTo(2200)
+    await page.locator('[data-ui="그림 크게 보기"] [data-ui="댓글"]').click()
+    await page.mouse.move(low.x - 5, low.y - 5)
+    await page.mouse.down()
+    await page.mouse.move(low.x + low.width + 5, low.y + low.height + 5, { steps: 4 })
+    await page.mouse.up()
+    const mark = page.locator('[data-ui="찍은 위치"] .pc-mark.area')
+    await page.locator('[data-ui="댓글 칸"] textarea').fill('여기를 줄여')
+    const drawn = await mark.boundingBox()
+    assert(Math.abs(drawn.y - (low.y - 5)) < 3, `The mark is not where it was drawn: ${drawn.y} vs ${low.y - 5}`)
+    await page.screenshot({ path: `${out}/mockup-mark-follows-scroll.png` })
+    await page.locator('[data-ui="댓글 모으기"]').click()
+    const moved = await scrollTo(2100)
+    await eventually(async () => Math.abs((await mark.boundingBox()).y - (moved.y - 5)) < 3, 'The mark did not follow the scrolled page')
+    await page.locator('button[data-ui="시안 논의"]').click()
+    await eventually(() => sent.length > 0, 'Sending the discussion did not write')
+    const got = /box x .* y (\d+)-(\d+)% from the top left \(px (\d+)-(\d+), (\d+)-(\d+) of 1440x4000\) of the whole html page .*text there: "아래쪽 제목"/.exec(sent[0].body.note)
+    assert(got, `The position is not of the whole page: ${sent[0].body.note}`)
+    assert(Math.abs(Number(got[5]) - 2392) < 12 && Math.abs(Number(got[6]) - 2448) < 12, `Wrong place on the page: ${sent[0].body.note}`)
+  })
   // 자동 처리를 켜면 의견 대신 맡은 대화 (12/23 피드백): 종류 고르기가 없고, 의견 보내기는 쓸 수 없고, 이대로 진행은 남는다. 크게 본 창도 같은 대화.
   // 예제에서 정말 켜면 다른 항목까지 저절로 맡기므로 설정의 답만 켠 것으로 바꾸고, 앱 고치기 대화 하나를 그 항목의 대화로 보인다
   await caseOf('feedback-auto-talks-in-conversation', async (page) => {
     const sent = await catchWrites(page)
     const id = (await (await api.post('/api/agent-chats', { data: { rid: '_app', text: '카드 지우기 시안을 만들어 줘', mode: 'edit' } })).json()).chat.id
     await eventually(async () => (await (await api.get(`/api/agent-chats/${id}`)).json()).chat.state === 'idle', 'The sandbox app conversation did not finish')
-    let linked = false
+    let linked = false, working = false
     const patch = (url, change) => page.route(url, async (route) => {
       if (route.request().method() !== 'GET') return route.fallback()
       const res = await route.fetch()
@@ -553,7 +611,7 @@ try {
       return route.fulfill({ response: res, json: change(body) })
     })
     await patch(/\/api\/settings\/agents$/, (b) => ({ ...b, feedback: 'instant' }))
-    await patch(/\/api\/agent-chats(\?|$)/, (b) => ({ ...b, chats: b.chats.map((c) => (linked && c.id === id ? { ...c, feedback: '2026-10-04 14:30 홈 › 프로젝트 카드' } : c)) }))
+    await patch(/\/api\/agent-chats(\?|$)/, (b) => ({ ...b, chats: b.chats.map((c) => (linked && c.id === id ? { ...c, feedback: '2026-10-04 14:30 홈 › 프로젝트 카드', ...(working && { state: 'running' }) } : c)) }))
     const open = async () => {
       await page.goto('about:blank')
       await page.goto(new URL('#/feedback', base).href)
@@ -601,6 +659,16 @@ try {
     assert.equal(await page.locator('[data-ui="코멘트 입력란"]').count(), 0, 'The reply box showed beside the conversation')
     await page.locator('.fbp-foot').evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await page.screenshot({ path: `${out}/feedback-auto-talk.png` })
+    // 맡은 대화가 일하는 동안에는 이대로 진행만 누를 수 없고, 마치면 새로 고치지 않아도 다시 눌린다 (12/26 피드백 21:49)
+    const goButton = page.locator('.fbp-foot [data-ui="이대로 진행"]')
+    const relist = (/** @type {string} */ title) => api.post(`/api/agent-chats/${id}/title`, { data: { title } })
+    working = true
+    await relist('카드 지우기 시안 고치는 중')
+    await eventually(() => goButton.isDisabled(), 'Go ahead stayed enabled while the conversation worked')
+    assert.equal(await talk.locator('textarea').isEnabled(), true, 'The message box was blocked while the conversation worked')
+    working = false
+    await relist('카드 지우기 시안')
+    await eventually(() => goButton.isEnabled(), 'Go ahead stayed blocked after the conversation finished')
     // 크게 본 시안: 같은 대화가 옆에, 이대로 진행은 그림 쪽 위 줄에. 누르면 보던 시안의 이름이 적힌다
     await page.locator('[data-ui="피드백 시안"] .ac-mockup-pic').first().click()
     const box = page.locator('[data-ui="그림 크게 보기"]')
@@ -651,7 +719,7 @@ try {
       await text.fill('고친 글')
       await page.locator('[data-ui="피드백 카드"]').getByRole('radio', { name: '질문', exact: true }).click()
       // 다른 화면에 가 있는 동안: 서버가 새 버전으로 다시 켜져도 이 창은 고치던 글 때문에 저절로 새로 고치지 않는다
-      await page.goto(new URL('#/settings', base).href)
+      await page.goto(new URL('#/settings/update', base).href)
       await page.locator('[data-ui="앱 업데이트"]').waitFor()
       await app.hide()
       await app.restart('eeeeeee5')
@@ -699,7 +767,7 @@ try {
       return { id, ask }
     }
     /** kids = 작업 현황에 올릴 하위 대화, rename = 그 대화의 물음 id를 바꿔 보이기, summary = 물은 명령 바꿔 보이기, own = 중앙 자신의 답할 카드 */
-    const view = { kids: /** @type {{ id: string, ask: string, title: string }[]} */ ([]), rename: /** @type {Record<string, string>} */ ({}), summary: /** @type {Record<string, string>} */ ({}), own: /** @type {object | null} */ (null) }
+    const view = { kids: /** @type {{ id: string, ask: string, title: string, run?: boolean }[]} */ ([]), rename: /** @type {Record<string, string>} */ ({}), summary: /** @type {Record<string, string>} */ ({}), own: /** @type {object | null} */ (null) }
     const askOf = (k) => view.rename[k.id] ?? k.ask
     await page.addInitScript(() => {
       const Native = window.WebSocket
@@ -712,7 +780,7 @@ try {
       const got = await fetched(route)
       if (!got) return
       const { res, body } = got
-      const kids = view.kids.map((k) => ({ id: k.id, rid, title: k.title, state: 'waiting', wait: 'ask', ask: { id: askOf(k), critical: '외부로 내보내기' }, turn: true, archived: false, updated: new Date().toISOString() }))
+      const kids = view.kids.map((k) => ({ id: k.id, rid, title: k.title, ...(k.run ? { state: 'running', turn: false } : { state: 'waiting', wait: 'ask', ask: { id: askOf(k), critical: '외부로 내보내기' }, turn: true }), archived: false, updated: new Date().toISOString() }))
       return route.fulfill({ response: res, json: { ...body, kids: [...body.kids, ...kids] } })
     })
     await page.route(new RegExp(`/api/agent-chats/[^/]+$`), async (route) => {
@@ -742,8 +810,8 @@ try {
     const sent = await catchWrites(page)
     const answers = () => sent.filter((w) => w.path.endsWith('/answer'))
     await page.goto(new URL(`#/agent/${b.central}`, base).href)
-    const pane = page.locator('[data-ui="작업 현황 칸 버튼"]')
-    if (await pane.getAttribute('aria-pressed') !== 'true') await pane.click()
+    // 오른쪽 사이드바는 어느 화면에서나 닫힌 채 시작한다 (12/27): 레일의 단추로 작업 현황을 연다
+    await page.locator('[data-ui="작업 현황 칸 버튼"]').click()
     await page.locator('[data-ui="작업 현황"]').first().waitFor()
     const cards = page.locator('[data-ui="작업 현황 허락 답하기"]')
     const keys = async (...ks) => { for (const k of ks) await page.keyboard.press(k); await delay(200) }
@@ -788,7 +856,7 @@ try {
     await keys('Enter', '1')
     assert.equal(answers().length, 1, 'A key answered the re-asked permission')
     await cards.locator('[data-ui="다르게 말하기"]').click()
-    await cards.locator('.ac-say-box textarea').fill('푸시는 내일')
+    await cards.locator('[data-ui="코멘트 입력란"] textarea').fill('푸시는 내일')
     await cards.locator('[data-ui="다르게 말하기 보내기"]').click()
     await eventually(() => answers().length === 2, 'Declining on the board did not send an answer')
     assert.deepEqual(answers()[1], { path: `/api/agent-chats/${k1.id}/answer`, body: { ask: 'renamed-ask', answer: 'deny', note: '푸시는 내일' } })
@@ -805,8 +873,11 @@ try {
     // 줄 제목을 누르면 전처럼 그 대화로 간다
     await page.locator('[data-ui="작업 현황 줄 열기"]').filter({ hasText: k1.title }).click()
     await eventually(() => page.url().includes(`#/agent/${encodeURIComponent(k1.id)}`) || page.url().includes(`#/agent/${k1.id}`), 'The row title did not open the conversation')
-    // 물어보기는 그 대화를 열고 입력란에 그 작업을 붙인다 (12/23, 명세 127)
+    // 진행 중인 줄을 펼쳐 누르는 물어보기는 그 대화를 열고 입력란에 그 작업을 붙인다 (12/23, 명세 127. 12/26부터 펼친 줄에)
+    b.view.kids = [{ ...k1, run: true }]
     await page.goBack()
+    await b.notify(k1.id)
+    await page.locator('[data-ui="작업 설명 줄 펼치기"]').filter({ hasText: k1.title }).click()
     await page.locator('[data-ui="작업 현황 물어보기"]').first().click()
     await eventually(() => page.url().includes(k1.id), 'Ask did not open the conversation')
     await page.getByText(`작업 · ${k1.title}`).first().waitFor()
@@ -831,7 +902,7 @@ try {
     // 팝오버 바깥 누르기 (다른 단추를 건드리지 않게 문서에 바로 보낸다)
     const outside = () => page.evaluate(() => { document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })) })
     await card.locator('[data-ui="다르게 말하기"]').click()
-    const note = card.locator('.ac-say-box textarea')
+    const note = card.locator('[data-ui="코멘트 입력란"] textarea')
     await note.fill('푸시는 내일 아침에')
     await page.screenshot({ path: `${out}/central-board-popover.png` })
     await outside()
@@ -850,7 +921,7 @@ try {
     const sent = await catchWrites(page)
     await page.goto(`${base.href}#/agent/${encodeURIComponent(id)}`)
     await page.locator('[data-ui="다르게 말하기"]').click()
-    await page.locator('.ac-say-box textarea').click()
+    await page.locator('[data-ui="코멘트 입력란"] textarea').click()
     await page.keyboard.type('다르게 ')
     await sendKeyWhileComposing(page, '해')
     await eventually(() => sent.some((w) => w.path.endsWith('/answer')), '⌘↵ right after Korean composition did not send the answer')
@@ -1081,20 +1152,81 @@ try {
     assert.equal(await box.inputValue(), '', 'The last syllable came back into the emptied memo box')
     assert.deepEqual(posts.map((w) => w.body.text), ['조합 뒤 끝'], 'The memo was not sent exactly once with the whole text')
   })
-  // 기록 카드의 답하기 (11/28 기록 칸): 답 입력란은 ↩를 눌러야 열리고, 적던 답이 있으면 다른 화면을 보고 와도 열린 채로 그 글이 남는다
+  // 기록 카드의 답하기 (12/26): 카드를 펼치면 댓글 끝에 입력란이 있고, 적던 답이 있는 카드는 다른 화면을 보고 와도 펼쳐진 채로 그 글이 남는다
   await caseOf('record-reply-draft-reopens-its-box', async (page) => {
     await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}/log`)
     const list = page.locator('[data-ui="기록 화면"]')
-    const open = list.locator('[data-ui="답하기"]').first()
+    const open = list.locator('[data-ui="기록 펼치기"]').first()
     await open.waitFor()
-    assert.equal(await list.locator('[data-ui="이어 쓰기"]').count(), 0, 'A reply box was open before the reply button was pressed')
+    assert.equal(await list.locator('[data-ui="이어 쓰기"]').count(), 0, 'A reply box was open before a card was opened')
     await open.click()
     const box = list.locator('[data-ui="이어 쓰기"] textarea')
     await box.fill('적다 만 답')
-    await page.goto(`${base.href}#/settings`)
+    await page.goto(`${base.href}#/settings/update`)
     await page.locator('[data-ui="기록 화면"]').waitFor({ state: 'detached' })
     await page.goBack()
     await eventually(async () => (await box.count()) === 1 && (await box.inputValue()) === '적다 만 답', 'The typed reply was not kept open after visiting another screen')
+  })
+  // 답이 칸보다 길어도 댓글 입력란이 보인다 (12/28 피드백: 입력란이 답 끝에 있어 화면 밖으로 밀렸다). 「ㄴ」의 가로선은 말풍선에 닿는다
+  await caseOf('record-reply-stays-in-view-under-long-answer', async (page) => {
+    const id = 'c-20261014-1010'
+    await page.route(`${base.origin}/api/researches/${encodeURIComponent(rid)}/comments/project`, async (route) => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      const res = await route.fetch(), body = await res.json()
+      body.comments.find((c) => c.id === id).answers = [{ by: 'claude', at: '2026-10-14 10:40', body: Array.from({ length: 60 }, (_, i) => `- 긴 답의 ${i + 1}번째 줄`).join('\n') }]
+      return route.fulfill({ response: res, json: body })
+    })
+    await page.route(`${base.origin}/api/researches/${encodeURIComponent(rid)}/records`, async (route) => {
+      const res = await route.fetch(), body = await res.json()
+      for (const f of body.files) for (const c of f.comments) if (c.id === id) c.answers = [{ by: 'claude', at: '2026-10-14 10:40', body: Array.from({ length: 60 }, (_, i) => `- 긴 답의 ${i + 1}번째 줄`).join('\n') }]
+      return route.fulfill({ response: res, json: body })
+    })
+    await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}`)
+    const list = page.locator('[data-ui="적기 목록"]')
+    if (!await list.isVisible()) await page.locator('[data-ui="오른쪽 레일"] button[data-mode="records"]').click()
+    await list.locator(`[data-ui="작은 기록 카드"][data-ui-item="${id}"] [data-ui="기록 펼치기"]`).click()
+    const reply = list.locator('[data-ui="이어 쓰기"]')
+    await reply.waitFor()
+    await list.evaluate((el) => { el.scrollTop = 0 })
+    const at = await list.evaluate((el) => {
+      const box = (/** @type {string} */ s) => { const e = el.querySelector(s); if (!e) throw new Error(`No ${s}`); return e.getBoundingClientRect() }
+      const say = el.querySelector('.kcard-thread-say'), l = getComputedStyle(say ?? el, '::before'), seen = el.getBoundingClientRect()
+      return { answer: box('.kcard-thread-say').bottom, top: box('[data-ui="이어 쓰기"]').top, bottom: box('[data-ui="이어 쓰기"]').bottom, listTop: seen.top, listBottom: seen.bottom, gap: -(parseFloat(l.left) + parseFloat(l.width)) }
+    })
+    assert(at.answer > at.listBottom, `The answer is not longer than the list, so this case checks nothing: ${JSON.stringify(at)}`)
+    assert(at.top >= at.listTop && at.bottom <= at.listBottom, `The reply box is out of view under a long answer: ${JSON.stringify(at)}`)
+    assert(Math.abs(at.gap) <= 0.5, `The thread line does not reach the bubble: ${JSON.stringify(at)}`)
+    await page.screenshot({ path: `${out}/record-reply-stays-in-view.png` })
+  })
+  // 보낸 댓글이 기록에 남고 화면에 보인다 (12/28): 차례가 바뀌어 카드가 아래로 옮겨 가면 방금 쓴 댓글이 화면 밖에 남았다. 이 사례만 예제에 질문 하나를 만들고 지운다
+  await caseOf('record-reply-shows-the-sent-comment', async (page) => {
+    const comments = `/api/researches/${encodeURIComponent(rid)}/comments/project`
+    const id = (await (await api.post(comments, { data: { kind: '질문', title: '예제', text: '긴 답을 받을 질문' } })).json()).entry.id
+    const saved = async () => (await (await api.get(comments)).json()).comments.find((c) => c.id === id)
+    try {
+      await api.post(`${comments}/${id}/answers`, { data: { by: 'claude', body: Array.from({ length: 60 }, (_, i) => `- 긴 답의 ${i + 1}번째 줄`).join('\n') } })
+      await page.route(`${base.origin}${comments}/${id}/reply`, (route) => route.continue())
+      await page.goto(`${base.href}#/r/${encodeURIComponent(rid)}`)
+      const list = page.locator('[data-ui="적기 목록"]')
+      if (!await list.isVisible()) await page.locator('[data-ui="오른쪽 레일"] button[data-mode="records"]').click()
+      await list.locator(`[data-ui="작은 기록 카드"][data-ui-item="${id}"] [data-ui="기록 펼치기"]`).click()
+      const reply = list.locator('[data-ui="이어 쓰기"] textarea')
+      await reply.fill('이어서 묻는 댓글')
+      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter')
+      await eventually(async () => (await saved()).answers.some((a) => a.by === '사용자' && a.body === '이어서 묻는 댓글'), 'The comment was not saved under the question')
+      const mine = list.locator('[data-ui="사용자 글"]').filter({ hasText: '이어서 묻는 댓글' })
+      const seen = async () => {
+        const m = await mine.boundingBox(), l = await list.boundingBox(), r = await list.locator('[data-ui="이어 쓰기"]').boundingBox().catch(() => null)
+        return !!m && !!l && m.y >= l.y && m.y + m.height <= (r ? r.y : l.y + l.height)
+      }
+      await mine.waitFor()
+      await eventually(seen, 'The comment that was just sent is out of view')
+      await page.screenshot({ path: `${out}/record-reply-shows-the-sent-comment.png` })
+    } finally {
+      const { hash } = await (await api.get(comments)).json()
+      const gone = await api.delete(`${comments}/${id}?baseHash=${encodeURIComponent(hash)}&answers=true`)
+      assert(gone.ok(), 'The question of this case was not removed')
+    }
   })
   // 홈 달력 아래 메모 (12/1): 입력란은 「메모 적기」를 눌러야 열리고, 적던 메모는 다른 화면을 보고 와도 열린 채로 남으며
   // 그동안 서버가 새 버전으로 다시 켜져도 창이 저절로 새로 고치지 않는다. 저장이 실패하면 글이 그대로 남는다
@@ -1109,7 +1241,7 @@ try {
     assert.equal(await box.count(), 0, 'The memo box was open before 메모 적기 was pressed')
     await memos.locator('[data-ui="메모 적기"]').click()
     await box.fill('적다 만 메모')
-    await page.goto(`${base.href}#/settings`)
+    await page.goto(`${base.href}#/settings/update`)
     await page.locator('[data-ui="앱 업데이트"]').waitFor()
     await app.hide()
     await app.restart('fffffff6')
@@ -1124,6 +1256,27 @@ try {
     assert.deepEqual(sent.find((w) => w.path === '/api/memos').body, { text: '적다 만 메모' })
     await delay(200)
     assert.equal(await box.inputValue(), '적다 만 메모', 'The memo text was lost when saving failed')
+  })
+  // 메모 페이지 (12/26): 홈의 메모를 누르면 그 메모가 열리고, 고치던 글은 다른 화면을 보고 와도 남으며, 저장이 실패해도 남는다
+  await caseOf('memo-page-edit-survives-leaving', async (page) => {
+    await page.goto(`${base.href}#/`)
+    await page.locator('[data-ui="달력 메모"] [data-ui="메모 열기"]').first().click()
+    const body = page.locator('[data-ui="메모 본문"]')
+    await body.locator('[data-ui="메모 수정"]').click()
+    assert.match(page.url(), /#\/memos\/m-/, 'Clicking a home memo did not open its page')
+    const url = page.url()
+    const box = body.locator('textarea')
+    await box.fill('고치다 만 메모')
+    await page.goto(`${base.href}#/settings/update`)
+    await body.waitFor({ state: 'detached' })
+    await page.goto(url)
+    await eventually(async () => (await box.count()) === 1 && (await box.inputValue()) === '고치다 만 메모', 'The edited memo was not kept after visiting another screen')
+    const sent = await catchWrites(page)
+    await body.getByRole('button', { name: '저장', exact: true }).click()
+    await eventually(() => sent.some((w) => w.path.startsWith('/api/memos/m-')), 'Saving the memo did not call the memo route')
+    assert.equal(sent.find((w) => w.path.startsWith('/api/memos/m-')).body.text, '고치다 만 메모')
+    await delay(200)
+    assert.equal(await box.inputValue(), '고치다 만 메모', 'The memo text was lost when saving failed')
   })
   // 카드 고치기 창(주제 · 프로젝트)은 조합 중인 키를 모두 버려, 한글을 친 직후의 ⌘↵가 저장되지 않았다 (11/26)
   await caseOf('card-dialog-saves-after-korean-composition', async (page) => {
@@ -1163,7 +1316,7 @@ try {
     const box = page.locator('[data-ui="에이전트 입력란"] textarea')
     await box.fill('다른 화면에 가 있는 동안의 초안')
     // 입력란이 화면에서 내려가도 초안은 대화마다 남는다: 그 글도 지키는지
-    await page.goto(`${base.href}#/settings`)
+    await page.goto(`${base.href}#/settings/update`)
     await page.locator('[data-ui="앱 업데이트"]').waitFor()
     await app.hide()
     await app.restart('ccccccc3')
@@ -1512,7 +1665,7 @@ try {
     await eventually(() => left.length > 0, 'Did not go back once the draft was empty')
   })
 
-  // 제안의 의견 (12/1 「카드 통일」 › 제안, 「의견 보내기 → 다시 제안」): 본문의 「제안 n」 태그로 연 오른쪽 레일 「수정 검토」 칸에서 적다 만 의견이 다른 칸에 다녀와도 남고,
+  // 제안의 의견 (12/1 「카드 통일」 › 제안, 「의견 보내기 → 다시 제안」): 오른쪽 레일 「수정 검토」 칸에서 적다 만 의견이 다른 칸에 다녀와도 남고,
   // 보내면 서버가 그 제안을 만든 대화에 의견을 넘긴다(12/1 「다시 제안은 그 제안을 만든 에이전트 대화로」). 쓰는 동안 「다시 제안 중…」과 그 대화로 가는 「대화 보기 ›」가 보이고 승인이 막히며, 새 글이 오면 그 제안의 id로 승인이 간다
   await caseOf('suggestion-comment-draft-survives-closing-the-view', async (page) => {
     const sample = JSON.parse(await fs.readFile(new URL('../../fixtures/knowledge/agent-suggestions.json', import.meta.url), 'utf8'))
@@ -1527,11 +1680,25 @@ try {
     })
     await page.route(/\/api\/agent-edits\/suggestions$/, (route) => { decided.push(route.request().postDataJSON()); return route.fulfill({ json: { ok: true } }) })
     await page.goto(`${base.href}#/library/t/graphcoloring`)
-    const tag = page.locator('[data-ui="제안 표시"]').filter({ visible: true }).first()
+    const tags = page.locator('[data-ui="제안 표시"]').filter({ visible: true }), tag = tags.first()
+    const rail = page.locator('[data-ui="오른쪽 레일"]'), review = rail.locator('button[data-mode="review"]')
+    // 칸이 닫혀 있으면 본문은 지금 파일의 글뿐이다 (12/27)
+    await review.locator('.rail-count').waitFor()
+    assert.equal(await tags.count(), 0, 'The note shows suggestions while the edit review panel is closed')
+    await review.click()
+    await tag.waitFor()
+    // 접힌 제안은 본문에 태그만 있다 (12/28). 태그를 누르면 그 제안의 글이 펼쳐지고 줄이 생긴다. 바꾸는 제안의 새 글은 이전 글 바로 뒤에 있다
+    assert.equal(await tags.count(), list.length, 'Not every suggestion has a tag in the note')
+    const old = page.locator('p:has(> .rv-del[data-ns-id="sample-1"])')
+    assert.equal(await old.count(), 0, 'A folded suggestion shows its text in the note')
+    await tags.nth(1).click()
+    await old.locator('[data-ns-id="sample-1"].on').waitFor()
+    assert.equal(await old.locator('xpath=following-sibling::p[1]').locator('[data-ns-id="sample-1"]').count() > 0, true, 'The new text does not follow the text that it replaces')
+    await tags.nth(2).click()
+    await page.locator('.rv-foreign[data-ns-id="sample-3"].on').first().waitFor()
     await tag.click()
-    const rail = page.locator('[data-ui="오른쪽 레일"]')
-    assert.equal(await rail.locator('button[data-mode="review"]').getAttribute('aria-pressed'), 'true', 'The suggestion tag did not open the edit review pane of the right rail')
-    assert.equal((await rail.locator('button[data-mode="review"] .rail-count').innerText()).trim(), String(list.length), 'The rail does not count the waiting suggestions of this document')
+    assert.equal(await review.getAttribute('aria-pressed'), 'true', 'The suggestion tag closed the edit review pane of the right rail')
+    assert.equal((await review.locator('.rail-count').innerText()).trim(), String(list.length), 'The rail does not count the waiting suggestions of this document')
     const pane = page.locator('[data-ui="제안 검토 칸"]')
     const card = pane.locator('[data-ui="제안"]').first()
     await card.locator('[data-ui="제안 의견"]').click()
@@ -1539,19 +1706,38 @@ try {
     await card.locator('[data-ui="제안 의견 칸"] textarea').fill(draft)
     await rail.locator('button[data-mode="info"]').click()
     await pane.waitFor({ state: 'hidden' })
+    await review.click()
     await tag.click()
     assert.equal(await card.locator('[data-ui="제안 의견 칸"] textarea').inputValue(), draft, 'The comment draft was lost when another pane was shown')
     await card.locator('[data-ui="제안 의견 칸"] button[aria-label="보내기"]').click()
     await eventually(() => sent.length === 1, 'The comment was not sent to the agent')
-    assert.deepEqual(sent[0], { id: 'sample-2', text: draft }, 'The comment did not go to the first suggestion in the note')
+    // 만든 대화를 모르고 주 대화를 아직 열지 않았으므로 새 대화가 받는다 (12/28)
+    const { to, ...comment } = sent[0]
+    assert.deepEqual(comment, { id: 'sample-2', text: draft, n: 1 }, 'The comment did not go to the first suggestion in the note')
+    assert.deepEqual(Object.keys(to), ['new'], 'The comment does not go to a new conversation')
     await card.locator('[data-ui="제안 다시 쓰는 중"]').waitFor()
     assert.equal(await card.locator('[data-ui="제안 다시 쓰는 중"] [data-ui="대화 보기"]').getAttribute('href'), '#/agent/chat-made-it', 'The card does not link to the conversation that made the suggestion')
     await card.locator('[data-ui="제안 의견 칸"]').waitFor({ state: 'detached' })
     assert(await card.locator('[data-ui="제안 받기"]').isDisabled(), 'Approve stayed open while the agent rewrites the suggestion')
     assert.equal(decided.length, 0, 'Sending a comment decided the suggestion')
+    // 답을 쓰는 동안에도 직접 고친 글은 저장할 수 있다 (12/28). 고치기 전에는 막는다
+    await card.locator('[data-ui="고치기 버튼"]').click()
+    const body = page.locator('[data-ui="본문에서 수정"]'), save = body.getByRole('button', { name: '저장하고 승인' })
+    await body.locator('[data-ui="답 쓰는 중 저장 안내"]').waitFor()
+    assert(await save.isDisabled(), 'Unedited text can be saved while the agent answers')
+    await body.locator('.cm-content').click()
+    await page.keyboard.type('내가 고침 ')
+    await eventually(() => save.isEnabled(), 'Edited text cannot be saved while the agent answers')
+    await save.click()
+    await eventually(() => decided.length === 1, 'The edited text was not saved')
+    const mine = decided.pop()
+    assert.equal(mine.id, 'sample-2')
+    assert(mine.take && mine.text.includes('내가 고침'), 'The saved text is not the edited text')
     // 에이전트가 새 글로 바꿨다: 같은 제안이 새 글로 보이고 승인할 수 있다
     list = list.map(({ revising, reviseChat, ...s }) => (s.id === 'sample-2' ? { ...s, after: 'It is monotone and bounded by six for planar graphs.', at: '2026-12-01T09:30:00.000Z' } : s))
     await page.reload()
+    await review.waitFor()
+    if (await review.getAttribute('aria-pressed') !== 'true') await review.click()
     await tag.click()
     await card.getByText('bounded by six for planar graphs').waitFor()
     await card.locator('[data-ui="제안 다시 쓰는 중"]').waitFor({ state: 'detached' })
@@ -1560,13 +1746,13 @@ try {
     assert.deepEqual(decided[0], { id: 'sample-2', take: true })
   })
 
-  // 새 대화 입력란: 「명령 고르기」가 적던 글을 지우지 않고, 붙인 것도 글처럼 다른 화면을 보고 와도 남는다 (12/26)
+  // 새 대화 입력란: 「명령 · 스킬 고르기」가 적던 글을 지우지 않고, 붙인 것도 글처럼 다른 화면을 보고 와도 남는다 (12/26)
   await caseOf('chat-composer-keeps-text-and-attachments', async (page) => {
     await page.goto(`${base.href}#/agent`)
     const composer = page.locator('[data-ui="에이전트 입력란"]'), box = composer.locator('textarea')
     await box.fill('적던 지시')
     await composer.locator('[data-ui="붙이기 버튼"]').click()
-    await page.getByRole('menuitem', { name: '명령 고르기' }).click()
+    await page.getByRole('menuitem', { name: '명령 · 스킬 고르기' }).click()
     await page.locator('[data-ui="명령 메뉴"] [role="option"]').first().click()
     const text = await box.inputValue()
     assert(text.endsWith('\n\n적던 지시') && !text.startsWith('/'), `Picking a command dropped the text: ${text}`)
@@ -1595,13 +1781,164 @@ try {
     await composer.locator('[data-ui="붙이기 버튼"]').click()
     await page.getByRole('menuitem', { name: '지금 화면 추가' }).click()
     await composer.locator('[data-ui="붙이기 버튼"]').click()
-    await page.getByRole('menuitem', { name: '명령 고르기' }).click()
+    await page.getByRole('menuitem', { name: '명령 · 스킬 고르기' }).click()
     await page.locator('[data-ui="명령 메뉴"] [role="option"]', { hasText: '/compact' }).click()
     await eventually(async () => await box.inputValue() === '이 화면을 봐 줘', 'The text after the command was lost')
     assert.equal(sent.length, 1)
     assert.equal(sent[0].text, '/compact')
     assert.equal(sent[0].attach, undefined, 'The attachment went with the command')
     assert.equal(await composer.locator('.ac-tiles > *').count(), 1, 'The attachment was lost while its text stayed')
+  })
+
+  // 작업 제안 카드 (12/26 피드백 19:15): 물음을 누르면 「수정」 창이 그 칸에서 열리고, 취소하면 카드와 적던 답이 남고, 만들지 못하면 까닭이 보인다
+  await caseOf('task-card-question-opens-its-field', async (page) => {
+    const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '작업 카드', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+    const url = `${base.origin}/api/agent-chats/${encodeURIComponent(id)}`
+    const card = {
+      kind: 'newtask', at: '2026-12-26T19:15:00', id: 'browser-task', rid, project: '예제',
+      draft: { title: '초기 색칠을 바꿔 보기', task: '처음 색칠을 바꾼다.\n\n- 무작위', why: '더 큰 지도에 쓸지 정한다.' }, asks: [{ field: 'end', q: '언제 그만둘까요?' }],
+    }
+    let shown = /** @type {Record<string, unknown>} */ (card), fail = true
+    const sent = []
+    const body = async () => { const b = await (await api.get(`/api/agent-chats/${encodeURIComponent(id)}`)).json(); return { ...b, chat: { ...b.chat, items: [...b.chat.items, shown] } } }
+    await page.route(url, async (route) => route.fulfill({ json: await body() }))
+    await page.route(`${url}/task-card`, async (route) => {
+      sent.push(route.request().postDataJSON())
+      if (fail) return route.fulfill({ status: 500, json: { error: '폴더에 쓰지 못함' } })
+      shown = { ...card, answer: 'created', task: taskId, edited: true }
+      await route.fulfill({ json: await body() })
+    })
+    await page.goto(`${base.href}#/agent/${encodeURIComponent(id)}`)
+    const ask = page.locator('[data-ui="작업 물음에 답하기"]'), dialog = page.locator('[data-ui="작업 고쳐서 만들기 창"]')
+    await ask.waitFor()
+    const names = await page.locator('[data-ui="제안한 작업"] .ac-task-f > .muted').allInnerTexts()
+    await ask.click()
+    await dialog.waitFor()
+    assert.deepEqual(names, ['제목', '내용', '이유', '완료 조건'], 'The card shows other fields')
+    assert.deepEqual((await dialog.locator('.field').evaluateAll((els) => els.map((x) => x.getAttribute('data-field')))), ['title', 'task', 'why', 'end', 'refs'])
+    const focused = () => page.evaluate(() => document.activeElement?.closest('[data-field]')?.getAttribute('data-field'))
+    await eventually(async () => await focused() === 'end', 'The cursor is not in the field of the question')
+    await page.keyboard.type('둘 다 안 되면 그만둔다')
+    await dialog.getByRole('button', { name: '취소' }).click()
+    await dialog.waitFor({ state: 'detached' })
+    await page.locator('[data-ui="작업 고치기 버튼"]').click()
+    await eventually(async () => await focused() === 'title', 'Edit does not start in the title')
+    assert.equal(await dialog.locator('[data-field="end"] textarea').inputValue(), '둘 다 안 되면 그만둔다', 'The typed answer was lost on cancel')
+    // 접어 둔 칸을 더하면 커서가 그 칸으로 간다
+    await dialog.getByRole('button', { name: '＋ 남길 결과' }).click()
+    await eventually(async () => await focused() === 'output', 'The added field did not take the cursor')
+    await page.keyboard.type('표 하나')
+    // 제목과 내용만 있으면 만들 수 있다
+    const create = dialog.locator('[data-ui="고친 작업 만들기"]'), why = dialog.locator('[data-field="why"] textarea'), title = dialog.locator('[data-field="title"] input')
+    await title.fill(' ')
+    assert(await create.isDisabled(), 'A task without a title can be created')
+    await title.fill('색칠 비교')
+    await why.fill('')
+    await create.click()
+    await dialog.getByText('폴더에 쓰지 못함').waitFor()
+    assert.equal(await dialog.locator('[data-field="output"] textarea').inputValue(), '표 하나', 'A failed creation lost the text')
+    fail = false
+    await create.click()
+    await dialog.waitFor({ state: 'detached' })
+    const draft = { title: '색칠 비교', task: card.draft.task, end: '둘 다 안 되면 그만둔다', output: '표 하나' }
+    assert.deepEqual(sent, [1, 2].map(() => ({ card: card.id, answer: 'create', draft })))
+    await page.getByText('고쳐서 작업을 만듦').waitFor()
+    assert.match(await page.locator('[data-ui="만든 작업 보기"]').getAttribute('href') ?? '', new RegExp(taskId))
+  })
+
+  // 사용자가 고친 글을 잃지 않는다 (PR 1754 검토): 닫은 뒤의 「만들기」, 적는 동안과 닫은 뒤에 같은 제목의 새 카드가 대신할 때
+  // long: 긴 대화에서는 거둔 카드가 바로 잘려 화면에 오지 않는다 (서버 MAX_ITEMS)
+  for (const long of [false, true]) await caseOf(`task-card-keeps-edited-text${long ? '-long' : ''}`, async (page) => {
+    const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '작업 카드 잇기', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+    const url = `${base.origin}/api/agent-chats/${encodeURIComponent(id)}`
+    const card = (/** @type {string} */ n, /** @type {Record<string, unknown>} */ more, title = '색칠 바꾸기') => ({ kind: 'newtask', at: '2026-12-26T19:15:00', id: n, rid, project: '예제', draft: { title, task: '처음 내용', why: '처음 이유', ...more } })
+    const other = card('other', {}, '그림 다시 그리기'), first = card('first', {})
+    let items = /** @type {Record<string, unknown>[]} */ ([first, other])
+    const sent = []
+    const body = async () => { const b = await (await api.get(`/api/agent-chats/${encodeURIComponent(id)}`)).json(); return { ...b, chat: { ...b.chat, items: [...b.chat.items, ...items] } } }
+    await page.route(url, async (route) => route.fulfill({ json: await body() }))
+    await page.route(`${url}/task-card`, async (route) => {
+      sent.push(route.request().postDataJSON())
+      items = items.map((x) => x.id === sent.at(-1).card ? { ...x, answer: 'created', task: taskId, edited: true } : x)
+      await route.fulfill({ json: await body() })
+    })
+    // 에이전트가 새 카드를 냄: 서버처럼 옛 카드를 거두고 끝에 더한 뒤, 이름을 바꿔 화면이 대화를 다시 읽게 한다
+    const replace = async (/** @type {ReturnType<typeof card>} */ next) => {
+      items = [...items.map((x) => x.answer || x.id === 'other' ? x : { ...x, answer: 'withdrawn' }), { ...next, root: 'first' }].filter((x) => !long || !('answer' in x) || x.answer !== 'withdrawn')
+      const read = page.waitForResponse(url)
+      await api.post(`/api/agent-chats/${encodeURIComponent(id)}/title`, { data: { title: `잇기 ${next.id}` } })
+      await read
+    }
+    await page.goto(`${base.href}#/agent/${encodeURIComponent(id)}`)
+    const dialog = page.locator('[data-ui="작업 고쳐서 만들기 창"]'), make = page.locator('[data-ui="작업 만들기 버튼"]'), well = page.locator('[data-ui="제안한 작업"]')
+    const text = (/** @type {string} */ f) => dialog.locator(`[data-field="${f}"] :is(textarea, input)`).first()
+    const cancel = async () => { await dialog.getByRole('button', { name: '취소' }).click(); await dialog.waitFor({ state: 'detached' }) }
+    await page.locator('[data-ui="작업 고치기 버튼"]').click()
+    await text('why').fill('내가 고친 이유')
+    await cancel()
+    await make.click()
+    await dialog.waitFor()
+    assert.equal(await text('why').inputValue(), '내가 고친 이유', 'Create on the card dropped the edited text')
+    assert.deepEqual(sent, [], 'Create on the card made the task without the edited text')
+    // 적는 동안: 창과 커서가 그대로이고, 고친 칸은 남고 손대지 않은 칸은 새 글이다. 새로 생긴 칸도 보인다
+    await text('why').click()
+    await replace(card('second', { task: '둘째 내용', why: '둘째 이유', output: '둘째 결과' }))
+    await eventually(async () => await text('task').inputValue() === '둘째 내용', 'The window did not follow the new card')
+    assert.equal(await text('why').inputValue(), '내가 고친 이유', 'A new card dropped the text being typed')
+    assert.equal(await text('output').inputValue(), '둘째 결과', 'A field of the new card is hidden')
+    assert.equal(await page.evaluate(() => document.activeElement?.closest('[data-field]')?.getAttribute('data-field')), 'why', 'The cursor moved')
+    await cancel()
+    // 닫은 뒤에도 같다
+    await replace(card('third', { task: '셋째 내용', why: '셋째 이유' }))
+    await well.getByText('셋째 내용').waitFor()
+    await make.click()
+    await dialog.waitFor()
+    assert.equal(await text('why').inputValue(), '내가 고친 이유', 'A new card dropped the text of a closed window')
+    await dialog.locator('[data-ui="고친 작업 만들기"]').click()
+    await dialog.waitFor({ state: 'detached' })
+    assert.deepEqual(sent, [{ card: 'third', answer: 'create', draft: { title: '색칠 바꾸기', task: '셋째 내용', why: '내가 고친 이유' } }])
+    // 고치지 않은 카드는 바로 만든다
+    await well.getByText('그림 다시 그리기').waitFor()
+    await make.click()
+    await eventually(async () => sent.length === 2, 'An untouched card did not create the task')
+    assert.deepEqual(sent[1], { card: 'other', answer: 'create' })
+  })
+
+  // 다른 창 · 기기에서 답한 카드의 고침은 같은 제목의 다음 카드로 이어지지 않는다 (PR 1754 재검토): 이 대화를 보는 동안, 다른 화면을 보는 동안
+  for (const away of [false, true]) await caseOf(`task-card-answered-elsewhere-${away ? 'away' : 'here'}`, async (page) => {
+    const id = (await (await api.post('/api/agent-chats', { data: { rid, text: '다른 곳에서 답한 카드', scope: { kind: 'project' }, mode: 'edit' } })).json()).chat.id
+    const url = `${base.origin}/api/agent-chats/${encodeURIComponent(id)}`
+    const card = (/** @type {string} */ n) => ({ kind: 'newtask', at: '2026-12-26T19:15:00', id: n, rid, project: '예제', draft: { title: '색칠 바꾸기', task: `${n} 내용`, why: `${n} 이유` } })
+    let items = /** @type {Record<string, unknown>[]} */ ([card('first')])
+    const sent = []
+    const body = async () => { const b = await (await api.get(`/api/agent-chats/${encodeURIComponent(id)}`)).json(); return { ...b, chat: { ...b.chat, items: [...b.chat.items, ...items] } } }
+    await page.route(url, async (route) => route.fulfill({ json: await body() }))
+    await page.route(`${url}/task-card`, async (route) => {
+      sent.push(route.request().postDataJSON())
+      items = items.map((x) => x.answer ? x : { ...x, answer: 'created', task: taskId })
+      await route.fulfill({ json: await body() })
+    })
+    const touch = (/** @type {string} */ title) => api.post(`/api/agent-chats/${encodeURIComponent(id)}/title`, { data: { title } })
+    const at = `#/agent/${encodeURIComponent(id)}`, go = (/** @type {string} */ hash) => page.evaluate((h) => { location.hash = h }, hash)
+    await page.goto(`${base.href}${at}`)
+    const dialog = page.locator('[data-ui="작업 고쳐서 만들기 창"]'), make = page.locator('[data-ui="작업 만들기 버튼"]'), well = page.locator('[data-ui="제안한 작업"]')
+    await page.locator('[data-ui="작업 고치기 버튼"]').click()
+    await dialog.locator('[data-field="why"] textarea').fill('끝난 카드의 옛 고침')
+    await dialog.getByRole('button', { name: '취소' }).click()
+    await dialog.waitFor({ state: 'detached' })
+    if (away) { await go('#/'); await well.waitFor({ state: 'detached' }) }
+    // 다른 기기가 first를 거절하고(보는 동안) 또는 새 카드가 대신한 second를 만든 뒤(보지 않는 동안) 같은 제목의 새 카드가 온다
+    items = away ? [{ ...card('first'), answer: 'withdrawn' }, { ...card('second'), root: 'first', answer: 'created', task: taskId }] : [{ ...card('first'), answer: 'dropped' }]
+    await touch('다른 기기가 답함')
+    if (!away) await well.waitFor({ state: 'detached' })
+    items = [...items, card('last')]
+    await touch('새 카드')
+    if (away) await go(at)
+    await well.getByText('last 내용').waitFor()
+    await make.click()
+    await eventually(async () => sent.length === 1 || await dialog.count() > 0, 'Create did nothing')
+    assert.equal(await dialog.count(), 0, 'Create opened the old text of an answered card')
+    assert.deepEqual(sent, [{ card: 'last', answer: 'create' }])
   })
 } finally { await browser.close(); await api.dispose() }
 await fs.writeFile(`${out}/results.json`, JSON.stringify({ base: base.href, checks }, null, 2))

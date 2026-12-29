@@ -16,10 +16,10 @@ import { DECISION_FILE, DECISIONS_DIR, folderMap, RULE_FILE, RULES_DIR, STANDARD
 
 export interface WorkbenchDiagnostic { level: 'error' | 'warning'; file: string; line: number; message: string }
 export interface WorkbenchCheck { files: number; diagnostics: WorkbenchDiagnostic[] }
-const RESEARCH_KEYS = new Set(['title', 'question', 'started', 'agent-status', 'latex-macros', 'latex-template', 'image', 'concepts', 'topics', 'sources', 'folders', 'task-format'])
+const RESEARCH_KEYS = new Set(['title', 'question', 'started', 'agent-status', 'latex-macros', 'latex-template', 'image', 'concepts', 'topics', 'sources', 'folders', 'task-format', 'output-formats'])
 /** 결정·규칙의 status (검토 문서와 같은 말, core/review-status.ts). 옛 이름은 awaitsUserReview가 받는다 */
 const DOC_STATUSES = ['draft', 'in-progress', 'in-review', 'accepted', 'closed', 'superseded']
-const NOTE_KEYS = new Set(['name', 'from', 'description', 'state', 'resume', 'topics', 'concepts', 'kind', 'star'])
+const NOTE_KEYS = new Set(['name', 'from', 'description', 'state', 'resume', 'topics', 'concepts', 'kind', 'star', 'task'])
 /** 주제 칸 (research.yaml topics: 안 모양, 주제 폴더의 topic.yaml) */
 const TOPIC_KEYS = new Set(['id', 'title', 'star', 'description', 'preview', 'parts', 'blocks', 'done', 'manuscript'])
 const TOPIC_ID = /^[a-z0-9][a-z0-9-]*$/
@@ -226,7 +226,7 @@ export function checkWorkbench(wb: Workbench): WorkbenchCheck {
     for (const c of [...parsed.comments, ...parsed.highlights]) {
       if (!c.noAuthor) continue
       const at = lines.findIndex((l) => l.startsWith(`## ${c.id} · `))
-      issue('error', rel(abs), at + 1, `기록 ${c.id}에 쓴 이가 없습니다. 기록은 MCP add_record(by)나 앱으로 쓰세요. 직접 썼다면 정보 줄에 "by": "<에이전트 이름>"을 적으세요.`, `Record ${c.id} has no author. Write records with MCP add_record (by) or the app. If you wrote it by hand, put "by": "<agent name>" in its info line.`)
+      issue('error', rel(abs), at + 1, `기록 ${c.id}에 쓴 이가 없습니다. 기록은 MCP record_add(by)나 앱으로 쓰세요. 직접 썼다면 정보 줄에 "by": "<에이전트 이름>"을 적으세요.`, `Record ${c.id} has no author. Write records with MCP record_add (by) or the app. If you wrote it by hand, put "by": "<agent name>" in its info line.`)
     }
   }
   return { files: files.size, diagnostics }

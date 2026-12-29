@@ -112,7 +112,7 @@ export async function findRepoCommits(root: string, asked: string[]): Promise<{ 
   } catch { return none }
 }
 
-const MAX_TEXT = 1024 * 1024
+export const MAX_TEXT = 1024 * 1024
 
 /** 글 파일의 내용 (지운 파일은 지우기 전 판). 1MB를 넘으면 앞부분만 */
 export async function readRepoText(root: string, found: RepoFileFound): Promise<{ text: string; truncated: boolean } | null> {

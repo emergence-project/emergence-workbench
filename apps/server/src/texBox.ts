@@ -113,3 +113,6 @@ export function bibOutside(job: string, cwd: string, work: string[], on = boxed(
   return [...new Set(names)].filter((n) => n && calls.includes(n.replace(/\.bib$/, '')) && outside(n, cwd, work))
     .map((n) => `${t(`참고문헌 파일 \`${n}'을 읽지 못했습니다.`, `Could not read the bibliography file \`${n}'.`)} ${why()}`)
 }
+
+/** 프로젝트와 라이브러리 밖이라 이름 상자로 둔 그림의 오류 글 (figureEmbeds.ts의 outside) */
+export const leftOut = (figures: string[] = []): string[] => figures.map((f) => `${t(`그림 파일 \`${f}'을 넣지 않았습니다.`, `The figure file \`${f}' was left out.`)} ${why()}`)

@@ -40,9 +40,9 @@ export function userZoneChanges(before: string | undefined, after: string): stri
   const was = old?.fm.format === 2 ? old : undefined
   const out: string[] = []
   const s1 = readSections(now.body).sections; const s0 = was ? readSections(was.body).sections : undefined
-  // 1절: 계획이 없던 작업(plan-by: none)에 에이전트가 한 번 제안하는 것만 MCP의 꼴이다. 새 파일의 1절은 만들 때 적는 글이다
+  // 1절: 사용자가 확인하지 않은 작업(plan-by: none · agent)에 에이전트가 제안하거나 고쳐 내는 것만 MCP의 꼴이다. 새 파일의 1절은 만들 때 적는 글이다
   const planBy0 = was ? (typeof was.fm['plan-by'] === 'string' ? was.fm['plan-by'] : 'user') : undefined
-  if (was && (s1?.plan ?? '') !== (s0?.plan ?? '') && !(planBy0 === 'none' && now.fm['plan-by'] === 'agent')) out.push('1절')
+  if (was && (s1?.plan ?? '') !== (s0?.plan ?? '') && !((planBy0 === 'none' || planBy0 === 'agent') && now.fm['plan-by'] === 'agent')) out.push('1절')
   if ((s1?.opinion ?? '') !== (s0?.opinion ?? '')) out.push('5절')
   if (was && !same(now.fm['plan-by'], was.fm['plan-by']) && !(planBy0 === 'none' && now.fm['plan-by'] === 'agent')) out.push('plan-by')
   const kept = !was && old?.fm.state === 'paused' && isRec(now.fm.closed) && now.fm.closed.kind === 'pause'

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { firstHeading, isProtected, protectedPaths, readSpecDoc, specFrontMatter, SPEC_STATES } from '@rw/core'
+import { briefShown, changedAfterApproval, firstHeading, isProtected, protectedPaths, readSpecDoc, REPORT_PARTS, specFrontMatter, specSection, SPEC_STATES, splitFront } from '@rw/core'
 import type { AboutIndex } from '@rw/core/contract/aboutIndex'
 import { aboutAreas } from '@rw/core/contract/aboutIndex'
 import type { AppDocs, AppDraft } from '../api'
@@ -10,14 +10,14 @@ import { ABOUT_INDEX } from '../about/pages'
 import { ABOUT_PARTS } from '../aboutContent'
 import { ABOUT_MD, GUIDE_OF } from '../about/md'
 import { aboutPlaceOf } from '../about/places'
-import { guidePageOf, guideRoute, guideSubs } from '../agentGuideNames'
+import { guidePageOf, guideRoute, guideShown, guideSubs } from '../agentGuideNames'
 import { href, parseRoute } from '../router'
 import { renderObsidian } from '../ObsidianMarkdown'
 import { conditionItem } from './DocView'
 import { placeOfRoute } from './DocsSide'
 import { CALM, COMPARED, OWN, PLAIN } from './sample.fixture'
 import { aboutPath, attachments, dateless, docsModel, matches, notesByMonth, sortSpecs, splitSpecs, type DocsModel, type ItemCard, type SpecRow } from './model'
-import { charCount, docText, linkedPath, readVision, splitDecisions, splitOwn, withoutRepeats } from './text'
+import { addPiece, addQuestion, docPieces, docText, firstLine, hasLine, linkedPath, piecesOf, putPiece, readVision, specPieces, specReport, splitDecisions, spotOf, withoutRepeats } from './text'
 
 // 이 저장소의 실제 글로 본다 (서버 appDocs.ts와 같은 규칙으로 읽는다). 영역의 이름과 글의 수는 적지 않는다: 글을 더해도 이 시험은 그대로다
 const ROOT = path.resolve(import.meta.dirname, '../../../..')
@@ -25,11 +25,13 @@ const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { c
 const read = (p: string) => fs.readFileSync(path.join(ROOT, p), 'utf8')
 const locks = protectedPaths(read('.agents/rules/development.md'))
 const isSpec = (p: string) => /^\.agents\/(goals|specs)\//.test(p) && !p.endsWith('/README.md')
+/** 머리말에 적힌 제목 (말 하나나 ko): 서버 appDocs.ts headOf가 읽는 것과 같다 */
+const titleIn = (text: string) => /^title:[ \t]*(?:\{ *ko: *([^,}]+).*|\n[ \t]+ko:[ \t]*(.+)|(.+))$/m.exec(splitFront(text).front)?.slice(1).find(Boolean)?.trim().replace(/^(['"])(.*)\1$/, '$2')
 const list: AppDocs = {
   source: 'main', admin: true, commit: 'c', fetchedAt: '2026-12-24T00:00:00Z', locks, drafts: [], prs: { at: null, error: null }, todo: { mine: [], asks: [] }, ...CALM,
   docs: files.filter((f) => f.endsWith('.md') && (f === 'AGENTS.md' || /^(\.agents|docs|apps\/web\/src\/about)\//.test(f))).map((p) => {
-    const text = read(p), spec = isSpec(p) ? readSpecDoc(text, { file: p, comparedText: text }) : null, { fields, body } = specFrontMatter(text)
-    return { path: p, title: { ko: spec?.title ?? fields.title ?? firstHeading(body) ?? p }, summary: null, updated: null, locked: isProtected(p, locks), spec, course: null, highRisk: false, risk: [], chars: text.length }
+    const text = read(p), spec = isSpec(p) ? readSpecDoc(text, { file: p, comparedText: text }) : null, { body } = specFrontMatter(text)
+    return { path: p, title: { ko: spec?.title ?? titleIn(text) ?? firstHeading(body) ?? p }, summary: null, updated: null, locked: isProtected(p, locks), spec, course: null, highRisk: false, risk: [], chars: text.length }
   }),
 }
 const model = docsModel({ list, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko', moved: GUIDE_OF })
@@ -104,9 +106,11 @@ describe('앱 문서의 탭과 상자 (명세 133 PR 2a)', () => {
       expect(placeOfRoute(model, model.routeOf(p)!), p).toMatchObject({ tab: 'guides', row: 'forms' })
     }
   })
-  it('C3 관리자 앱이 아니면 앱 소개만 보인다', () => {
+  it('C3 관리자 앱이 아니면 앱 소개와, 앱을 쓰는 대화의 지침만 보인다 (12/28)', () => {
     const m = docsModel({ list: { ...list, source: 'bundle', admin: false, locks: null, docs: [] }, index: ABOUT_INDEX, about: ABOUT_PARTS, lang: 'ko', moved: GUIDE_OF })
-    expect(m.tabs.map((x) => x.id)).toEqual(['about'])
+    expect(m.tabs.map((x) => [x.id, x.locked])).toEqual([['guides', false], ['about', false]])
+    expect(m.groups('guides')).toEqual([])
+    for (const id of ['central', 'project', 'app', 'outside', 'forms', 'rules', 'skills', 'manage', 'locks']) expect(guideShown(guidePageOf(id)!, false), id).toBe(id === 'central' || id === 'project')
     // 그때는 다른 탭이 맡던 소개의 글도 앱 소개에 남는다
     const shown = m.aboutGroups.flatMap((g) => g.pages).flatMap((p) => p.docs.map((d) => d.card.path))
     const lead = new Set(m.tabPages('about').map((x) => x.part.id))
@@ -132,6 +136,26 @@ describe('앱 문서의 탭과 상자 (명세 133 PR 2a)', () => {
     const doc = list.docs.find((d) => d.path.startsWith('.agents/notes/'))!
     expect(withDocs({ docs: list.docs.map((d) => (d === doc ? { ...d, title: { ko: '바꾼 제목' } } : d)) }).card(doc.path)?.title).toBe('바꾼 제목')
   })
+  it('C20 모든 탭에서 상자의 제목이 그 글의 제목이다', () => {
+    // 글의 제목은 글에서만 읽는다: 소개의 글은 그 글의 머리말, 나머지는 서버가 글에서 읽어 준 제목 (목차에 제목을 적은 글은 그 목차)
+    const titleOf = (p: string) => ABOUT_INDEX.docs?.[p]?.title?.ko ?? list.docs.find((d) => d.path === p)?.title.ko
+    const boxes = model.tabs.flatMap(({ id }) => [
+      ...model.groups(id).flatMap((g) => g.items).flatMap((it) => (it.kind === 'doc' ? [it] : it.docs)), ...model.rows(id),
+      ...(id === 'about' ? model.aboutGroups.flatMap((g) => g.pages.flatMap((p) => p.docs.map((d) => d.card))) : []),
+      ...(model.raw(id)?.folder ? model.inFolder(model.raw(id)!.folder!) : []),
+    ])
+    for (const b of boxes) expect(b.title, b.path).toBe(titleOf(b.path))
+    expect(new Set(boxes.map((b) => b.path)).size).toBeGreaterThan(200)
+  })
+  it('C20 화면 코드에 글의 제목을 따로 적은 곳이 없다', () => {
+    // 에이전트 지침 화면의 파일은 AgentEnvironments.test.tsx가 본다.
+    // 한 낱말 제목(양식 「명세」)과 소개의 기능 글(「라이브러리 관리」), 할 일 파일은 화면이나 갈래의 이름과 같은 말이라 글의 이름을 적은 것인지 가릴 수 없다
+    const named = (p: string, ko: string) => ko.includes(' ') && p !== '.agents/todo.md' && !p.startsWith('docs/about/')
+    const code = files.filter((f) => /^apps\/web\/src\/(appdocs\/[^/]+|AboutPage)\.tsx?$/.test(f) && !/\.(test|fixture)\./.test(f)).map((f) => [f, read(f)] as const)
+    expect(code.length).toBeGreaterThan(10)
+    const written = list.docs.filter((d) => named(d.path, d.title.ko)).flatMap(({ path: p, title: { ko } }) => code.filter(([, c]) => [`'${ko}'`, `"${ko}"`, `\`${ko}\``, `>${ko}<`].some((x) => c.includes(x))).map(([f]) => `${f}: ${ko} (${p})`))
+    expect(written).toEqual([])
+  })
   it('C21 묶음의 수는 그 폴더의 글 수다', () => {
     let n = 0
     for (const tab of ABOUT_INDEX.tabs) for (const g of tab.groups ?? []) for (const it of g.items) {
@@ -153,7 +177,7 @@ describe('앱 문서의 탭과 상자 (명세 133 PR 2a)', () => {
     expect(model.tabs.filter((x) => x.locked).map((x) => x.id)).toEqual(['goals', 'decisions', 'guides'])
     expect(withDocs({ locks: [] }).tabs.some((x) => x.locked)).toBe(false)
     // 목록을 읽지 못하면 모두 잠긴 것으로 보인다
-    expect(withDocs({ locks: null }).tabs.filter((x) => !x.locked).map((x) => x.id)).toEqual(['home', 'status', 'about'])
+    expect(withDocs({ locks: null }).tabs.filter((x) => !x.locked).map((x) => x.id)).toEqual(['home', 'status', 'history', 'about'])
   })
   it('C19 작업 기록의 글과 딸린 파일을 더하면 폴더의 파일과 같다', () => {
     const notes = notesByMonth(model.inFolder('.agents/notes')).flatMap((m) => m.notes.map((l) => l.card.path)), rest = attachments(files, '.agents/notes')
@@ -230,19 +254,125 @@ describe('글 한 장', () => {
     expect(text).toContain('# 코드 속\n상태: 초안.')
     expect(body).not.toContain('숨은 말')
   })
-  it('「내가 읽을 것」과 나머지로 나누고 글을 잃지 않는다. 그 칸이 없으면 글 전체', () => {
-    const { own, rest } = splitOwn('앞 글\n\n**내가 읽을 것.**\n- **변경.** 하나\n- **위험.** 둘\n\n**목표.** 셋\n\n끝')
-    expect(own).toContain('**변경.** 하나')
-    expect(rest).toBe('앞 글\n\n**목표.** 셋\n\n끝')
-    expect(splitOwn('## 내가 읽을 것\n- 하나\n\n## 에이전트가 읽을 것\n둘')).toEqual({ own: '- 하나', rest: '둘' })
-    expect(splitOwn('**목표.** 셋')).toEqual({ own: null, rest: '**목표.** 셋' })
-    // 실제 명세: 두 쪽을 더하면 모든 줄이 있다
-    for (const p of under('.agents/specs')) {
-      const { body } = docText(read(p)), cut = splitOwn(body)
-      const words = (s: string) => s.split('\n').map((l) => l.trim()).filter(Boolean)
-      const kept = new Set([...words(cut.own ?? ''), ...words(cut.rest)])
-      expect(words(body).filter((l) => !kept.has(l) && !/^(\*\*|#+ )(내가|에이전트가) 읽을 것/.test(l)), p).toEqual([])
+  it('숨은 주석 속의 제목에서 칸을 나누지 않고, 두 주석 사이의 글과 코드 상자 속의 주석은 남긴다', () => {
+    const t = (v: string) => `## 1. 목표\n\n가\n\n## 3. 변경\n\n앞\n\n${v}\n\n뒤\n\n## 5. 위험\n\n없음`
+    for (const v of ['<!--\n## 11. 참고\n-->', '<!--\n## 11. 참고\n--> 끝']) {
+      const parts = specReport(docText(t(v)).body).parts
+      expect(parts[2]!.text, v).toContain('뒤')
+      expect(parts[10]!.text, v).toBeNull()
+      expect(specPieces(t(v)).map((p) => p.n), v).toEqual([1, 3, 5])
     }
+    expect(docText(t('<!-- 가 --> 보이는 글\n\n<!-- 나 -->')).body).toContain('보이는 글')
+    expect(docText(t('```\n<!-- 예 -->\n```')).body).toContain('<!-- 예 -->')
+  })
+  it('명세를 열두 칸으로: 옛 이름은 새 자리로, 정한 이름이 아닌 칸은 「참고」로', () => {
+    const at = (r: ReturnType<typeof specReport>) => Object.fromEntries(r.parts.map((p) => [p.name, p.text]))
+    const old = specReport('앞 글\n\n**내가 읽을 것.**\n- **변경.** 하나\n  - 딸린 것\n- **정할 것.** 없음.\n- **위험.** 둘\n- **확인할 것.** 셋\n\n**목표.** 넷\n\n**배경.** 까닭\n\n**바꿀 것.**\n- PR 1: 가\n\n**견준 방식.** 표\n\n**완료 조건 (12/24).**\n- C1. 된다 (시험)\n\n```\n**목표.** 코드 속\n```\n\n**승인.** 승인 전.\n견줌: x')
+    expect(old.parts.map((p) => p.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    expect(at(old)).toMatchObject({ 목표: '넷', 배경: '까닭', 변경: '하나\n\n- 딸린 것', '정할 것': '없음.', 위험: '둘', '확인할 것': '셋', '작업 계획': '- PR 1: 가', '하지 않을 것': null, 참고: '앞 글\n\n### 견준 방식\n\n표', 승인: '승인 전.\n견줌: x' })
+    expect(at(old)['완료 조건']).toContain('(12/24)')
+    expect(at(old)['완료 조건'], '코드 속의 이름은 칸이 아니다').toContain('**목표.** 코드 속')
+    expect(old.extra).toEqual(['견준 방식'])
+    // 「내가 읽을 것」이 없는 옛 명세: 바꿀 것이 변경이고 배경은 비어 있다
+    expect(at(specReport('**목표.** 가\n\n## 바꿀 것\n나\n\n**굵은 말.** 다\n\n**하지 않을 것.** 라'))).toMatchObject({ 목표: '가', 배경: null, 변경: '나\n\n**굵은 말.** 다', '작업 계획': null, '하지 않을 것': '라' })
+    // 새 양식은 ##에서만 나눈다
+    const now = specReport('## 1. 목표\n가\n\n## 2. 배경\n나\n\n## 3. 변경\n**목표.** 굵은 글\n\n## 7. 작업 계획\n- PR 1: 다\n\n## 11. 참고\n### 견준 방식\n라')
+    expect(at(now)).toMatchObject({ 목표: '가', 배경: '나', 변경: '**목표.** 굵은 글', '작업 계획': '- PR 1: 다', 참고: '### 견준 방식\n라' })
+  })
+  it('새 양식의 「내가 읽을 것」은 「참고」로 가고, 1–6번 칸은 승인 판정이 보는 글과 같다', () => {
+    const own = '- **변경.** 숨긴 변경\n- **정할 것.** 없음.\n- **위험.** 숨긴 위험\n- **확인할 것.** 숨긴 그림'
+    const brief = ['목표', '배경', '변경', '정할 것', '위험', '확인할 것'], fresh = `# 200 보기\n\n${REPORT_PARTS.map((n, i) => `## ${i + 1}. ${n}\n\n${n}의 글 하나.\n\n- ${n}의 글 둘.`).join('\n\n')}`
+    const at = (t: string) => { const r = specReport(docText(t).body); return { ...Object.fromEntries(r.parts.map((p) => [p.name, p.text ?? ''])), extra: r.extra } as Record<string, string> & { extra: string[] } }
+    const put = (t: string, more: string) => t.replace('\n\n## 12. 승인', `\n\n${more}\n\n## 12. 승인`)
+    // 제목이면 참고의 작은 제목으로, 굵은 글씨면 참고의 글 그대로
+    const headed = put(fresh, `## 내가 읽을 것\n\n${own}`), bold = put(fresh, `**내가 읽을 것.**\n${own}`)
+    expect(at(headed).extra).toEqual(['내가 읽을 것'])
+    expect(at(headed)['참고']).toContain(`### 내가 읽을 것\n\n${own}`)
+    expect(at(bold)['참고']).toContain(`**내가 읽을 것.**\n${own}`)
+    // 같은 칸을 두 번 적어도 화면과 승인 판정(core)이 같은 글을 본다
+    const twice = put(fresh, '## 5. 위험\n\n더한 위험')
+    for (const t of [fresh, headed, bold, twice, read('.agents/specs/146-spec-report-form.md')]) for (const n of brief) expect(at(t)[n], n).toBe(specSection(specFrontMatter(t).body, n))
+    expect(at(twice)['위험']).toContain('더한 위험')
+    for (const t of [fresh, headed, bold]) {
+      for (const n of brief) { const next = t.replace(`${n}의 글 하나.`, '바뀐 글.'); expect(at(next)[n], n).toContain('바뀐 글.'); expect(changedAfterApproval(t, next), n).toEqual([n === '목표' ? '목표' : '승인할 내용']) }
+      expect(changedAfterApproval(t, t.replace('참고의 글 하나.', '바뀐 글.'))).toEqual([])
+    }
+    // 옛 양식은 전과 같이 네 칸으로 나눈다
+    for (const head of ['**내가 읽을 것.**', '## 내가 읽을 것']) expect(at(`${head}\n${own}\n\n**목표.** 가`)).toMatchObject({ 목표: '가', 변경: '숨긴 변경', '정할 것': '없음.', 위험: '숨긴 위험', '확인할 것': '숨긴 그림', 참고: '', extra: [] })
+  })
+  it('실제 명세는 칸으로 나눠도 낱말을 잃지 않고, 옛 양식의 넷은 앞의 여섯 칸에 있다', () => {
+    const words = (s: string) => s.replace(/[*#`.()\s-]+/g, ' ').split(' ').filter(Boolean).sort()
+    // 자리가 말해 주는 칸 이름과 번호만 빠질 수 있다
+    const names = new Set(words(`${REPORT_PARTS.join(' ')} 바꿀 것 내가 에이전트가 읽을`))
+    for (const p of under('.agents/specs')) {
+      const { body } = docText(read(p)), r = specReport(body), left = new Map<string, number>()
+      for (const w of words(r.parts.map((x) => x.text ?? '').join('\n'))) left.set(w, (left.get(w) ?? 0) + 1)
+      const lost = words(body).filter((w) => { const n = left.get(w) ?? 0; left.set(w, n - 1); return n <= 0 })
+      expect(lost.filter((w) => !names.has(w) && !/^\d+$/.test(w)), p).toEqual([])
+      if (/^(?:\*\*|## )내가 읽을 것/m.test(body)) expect(r.parts.slice(2, 6).every((x) => x.text), p).toBe(true)
+    }
+  })
+  it('칸마다 고치기: 실제 명세의 어느 칸을 고쳐도 읽는 화면의 그 칸만 바뀌고, 그대로 두면 파일이 그대로다', () => {
+    const at = (body: string) => specReport(docText(body).body).parts.map((p) => p.text ?? '')
+    for (const p of under('.agents/specs')) {
+      const { body } = splitFront(read(p)), pieces = specPieces(body), before = at(body)
+      expect([...new Set(pieces.filter((x) => x.text.trim()).map((x) => x.n))], p).toEqual(before.flatMap((x, i) => (x ? [i + 1] : [])))
+      for (const x of pieces) {
+        expect(putPiece(body, x, x.text), p).toBe(body)
+        const after = at(putPiece(body, x, `${x.text}\n\n더한 글 하나`))
+        expect(after.flatMap((t, i) => (t === before[i] ? [] : [i + 1])), `${p} ${x.n}`).toEqual([x.n])
+        expect(after[x.n - 1]).toContain('더한 글 하나')
+      }
+      // 적혀 있지 않던 칸은 제 이름으로 생기고 다른 칸은 그대로다
+      before.forEach((x, i) => { if (!x && i !== 2 && i !== 6) expect(at(addPiece(body, i + 1, '새 글\n- 줄')).flatMap((t, k) => (t === before[k] ? [] : [k + 1])), `${p} +${i + 1}`).toEqual([i + 1]) })
+    }
+  })
+  it('명세가 아닌 글은 제목마다 나누고, 고친 절만 바뀐다: 실제 글 모두', () => {
+    for (const p of [...under('.agents/rules'), ...under('.agents/goals'), '.agents/decisions.md', 'AGENTS.md']) {
+      const { body } = splitFront(read(p)), pieces = docPieces(body)
+      expect(pieces.map((x) => x.text).join('').replace(/\s/g, ''), p).toBe(body.replace(/\s/g, ''))
+      for (const x of pieces) { expect(putPiece(body, x, x.text), p).toBe(body); expect(putPiece(body, x, `${x.text}\n더한 줄`).split('\n').length, p).toBe(body.split('\n').length + 1) }
+    }
+  })
+  it('고른 줄이 든 절을 연다: 같은 줄이 여러 절에 있으면 앞의 제목으로, 같은 이름의 제목은 몇째인지로 가른다', () => {
+    const body = '# 글\n\n앞.\n\n## 가\n\n- **같은** 줄\n\n## 나\n\n- 같은 줄\n\n```\n## 울타리\n```\n\n## 가\n\n끝.\n', open = (line: string, text?: string, nth = 0) => piecesOf(body, 0)[spotOf(body, 0, line, text ? { text, nth } : undefined).i]!.text
+    expect(open('같은 줄', '나')).toMatch(/^## 나[^]*울타리/)
+    expect(open('같은 줄', '가')).toBe('## 가\n\n- **같은** 줄')
+    expect(open('끝.', '가', 1)).toBe('## 가\n\n끝.')
+    expect(open('같은 줄')).toBe('## 가\n\n- **같은** 줄')
+    expect(open('없는 줄')).toBe('# 글\n\n앞.')
+    expect([hasLine(body, '같은 줄'), hasLine(body, '없는 줄'), hasLine(body, ' ')]).toEqual([true, false, false])
+  })
+  it('빈 물음 더하기: 「없음.」은 바꾸고, 있던 물음 뒤에는 다음 번호로 붙는다', () => {
+    const first = addQuestion('없음.')
+    expect(first.text.split('\n')).toEqual(['- Q1. ', '  - 배경: ', '  - 선택:  — ', '  - 선택:  — '])
+    expect(first.text.slice(0, first.at)).toBe('- Q1. ')
+    expect(addQuestion('', '- Q1. 무엇?').text).toMatch(/^- Q2\. /)
+    expect(addQuestion('- Q3. 무엇?\n  - 배경: 가\n').text).toMatch(/^- Q3\. 무엇\?\n {2}- 배경: 가\n- Q4\. \n/)
+  })
+  it('승인할 내용의 줄 수는 앱이 승인할 때 세는 것과 같다: 스무 줄까지고, 물음 아래의 줄은 세지 않는다', () => {
+    const form = (n: number) => `# 1 명세\n\n${['목표', '배경', '변경', '정할 것', '위험', '확인할 것'].map((x, i) => `## ${i + 1}. ${x}\n\n${x === '변경' ? Array.from({ length: n }, (_, k) => `- 줄 ${k}`).join('\n') : x === '정할 것' ? '- Q1. 무엇?\n  - 배경: 가\n  - 선택: 나 — 다' : '가.'}\n`).join('\n')}\n## 8. 완료 조건\n\n- C1. 하나\n`
+    for (const [n, long] of [[15, false], [16, true]] as const) {
+      expect(briefShown(form(n))).toEqual({ empty: [], lines: n + 5 })
+      expect(readSpecDoc(form(n), { file: '.agents/specs/1-x.md' }).gaps.includes('long')).toBe(long)
+    }
+    expect(briefShown('# 1\n\n**내가 읽을 것.**\n- **변경.** 가\n')).toBeNull()
+  })
+  it('칸마다 고치기: 이름과 들여쓰기는 앱이 붙이고, 바뀌지 않은 줄은 그대로 둔다', () => {
+    const old = '# 제목\n\n**내가 읽을 것.**\n- **변경.** 하나\n  - 딸린 것\n- **위험.** 둘\n\n**목표.** 넷\n\n**승인.** 승인 전.\n', of = (body: string, n: number) => specPieces(body).find((p) => p.n === n)!
+    expect(of(old, 3).text).toBe('하나\n- 딸린 것')
+    expect(putPiece(old, of(old, 3), '앞줄\n하나\n- 딸린 것\n- 또')).toBe(old.replace('- **변경.** 하나\n  - 딸린 것', '- **변경.** 앞줄\n  하나\n  - 딸린 것\n  - 또'))
+    expect(putPiece(old, of(old, 3), '- 딸린 것')).toBe(old.replace('- **변경.** 하나\n  - 딸린 것', '- **변경.** - 딸린 것'))
+    expect(addPiece(old, 4, '물음')).toBe(old.replace('- **위험.**', '- **정할 것.** 물음\n- **위험.**'))
+    expect(addPiece(old, 6, '볼 것')).toBe(old.replace('둘\n', '둘\n- **확인할 것.** 볼 것\n'))
+    expect(addPiece(old, 2, '까닭')).toBe(old.replace('**승인.**', '**배경.** 까닭\n\n**승인.**'))
+    const now = '## 1. 목표\n가\n\n## 3. 변경\n\n## 12. 승인\n승인 전.\n'
+    expect(putPiece(now, of(now, 3), '나')).toBe(now.replace('## 3. 변경\n', '## 3. 변경\n\n나\n'))
+    expect(addPiece(now, 2, '까닭')).toBe(now.replace('## 3.', '## 2. 배경\n\n까닭\n\n## 3.'))
+  })
+  it('접힌 줄에는 표시를 뗀 첫 줄이 보인다', () => {
+    expect(firstLine('### 제목\n\n- [x] **가.** [나](a.md)와 `다`\n- 라')).toBe('가. 나와 다')
+    expect(firstLine('| 표 |')).toBe('')
   })
   it('결정 기록은 결정이 먼저이고 적는 법은 따로다', () => {
     const { how, decisions } = splitDecisions(docText(read('.agents/decisions.md')).body)
@@ -280,5 +410,4 @@ describe('글 한 장', () => {
     expect(dateless('가나 (명세 43, 2026-12-10)')).toBe('가나 (명세 43)')
     expect(dateless('가나 (다)')).toBe('가나 (다)')
   })
-  it('글자 수는 짧게', () => { expect([830, 9480, 12000].map((n) => charCount(n, 'ko'))).toEqual(['830자', '9.5천 자', '1.2만 자']) })
 })

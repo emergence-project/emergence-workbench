@@ -48,9 +48,10 @@ body.feedback-on .toast { bottom: 76px; }
 /* 차례 칩 「● 내 차례 4 ▾」: 내 차례의 수만 주황 */
 .fbp-chip-n { font-weight: var(--fw-strong); color: var(--text); font-variant-numeric: tabular-nums; }
 .fbp-chip-n.mine { color: var(--s-blocked); }
-/* 차례 메뉴 이름 앞의 점: 에이전트 차례 파랑, 끝남 회색 고리 (내 차례는 .turn-dot) */
+/* 차례 메뉴 이름 앞의 점: 에이전트 차례 파랑, 기다림 회색, 끝남 회색 고리 (내 차례는 .turn-dot) */
 .fbp-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; }
 .fbp-dot.agent { background: var(--s-progress); }
+.fbp-dot.wait { background: var(--text-3); }
 .fbp-dot.done { border: 1.5px solid var(--s-stopped); }
 @media (max-width: 1100px) {
   .fbp-toolbar { display: flex; flex-wrap: wrap; column-gap: var(--sp-4); row-gap: var(--sp-2); padding-block: var(--sp-1); }
@@ -93,18 +94,19 @@ body.feedback-on .toast { bottom: 76px; }
 /* 부품 예외: 이동할 곳이 없으면 같은 클래스의 span이 된다 */
 .fbp-spot { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); text-align: left; }
 /* 부품 예외: 고친 곳 이름은 늘 옅은 밑줄 */
-button.fbp-spot { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--line-strong); }
+button.fbp-spot, a.fbp-spot { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--line-strong); }
 /* 부품 예외: 위의 늘 밑줄 링크 */
-button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor; }
+button.fbp-spot:hover, a.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor; }
 .fbp-empty { padding: var(--sp-6) 0; text-align: center; color: var(--text-3); font-size: var(--fs-sm); }
 .fbp-table .fbp-empty-row > td { border-bottom: 0; }
-/* 좁은 폭: 피드백 열이 한 글자씩 끊기지 않게 덜 중요한 열부터 접는다 (펼치면 다 보인다). 폭 0으로 접어 펼친 줄(colspan 7)이 빈 열에 폭을 나눠 주지 않게 */
-@container (max-width: 760px) { .fbp-table col.c-spot { width: 0; } }
-@container (max-width: 600px) { .fbp-table col.c-who, .fbp-table col.c-kind, :lang(en) .fbp-table col.c-kind { width: 0; } .fbp-table col.c-state { width: 100px; } }
+/* 좁은 폭: 피드백 열이 한 글자씩 끊기지 않게 덜 중요한 열부터 접는다 (펼치면 다 보인다). 폭 0으로 접어 펼친 줄(colspan)이 빈 열에 폭을 나눠 주지 않게.
+   접을 열은 표마다 col · th · td에 fbp-fold-mid(760px) · fbp-fold-narrow(600px)로 적는다: 몇째 칸인지로 고르면 열이 다른 표에서 엉뚱한 칸이 숨는다 (12/26). .fbp-table을 두 번 적은 것은 위의 영어 폭을 이기려고 */
+@container (max-width: 760px) { .fbp-table.fbp-table col.fbp-fold-mid { width: 0; } }
+@container (max-width: 600px) { .fbp-table.fbp-table col.fbp-fold-narrow { width: 0; } .fbp-table col.c-state { width: 100px; } }
 @container (max-width: 420px) { .fbp-table col.c-when { width: 84px; } .fbp-table col.c-state { width: 92px; } .fbp-table col.c-open { width: 32px; } .fbp-st-x { display: none; } }
 /* 접은 열의 칸: 글이 폭 0 칸에서 세로로 쌓여 줄 높이를 늘리지 않게 내용을 숨긴다 */
-@container (max-width: 760px) { .fbp-table tr:not(.fbp-row-open) > :nth-child(6) { padding: 0; border-bottom-width: 0; font-size: 0; visibility: hidden; } .fbp-table tr:not(.fbp-row-open) > :nth-child(6) > * { display: none; } }
-@container (max-width: 600px) { .fbp-table tr:not(.fbp-row-open) > :is(:nth-child(2), :nth-child(4)) { padding: 0; border-bottom-width: 0; font-size: 0; visibility: hidden; } .fbp-table tr:not(.fbp-row-open) > :is(:nth-child(2), :nth-child(4)) > * { display: none; } }
+@container (max-width: 760px) { .fbp-table :is(th, td).fbp-fold-mid { padding: 0; border-bottom-width: 0; font-size: 0; visibility: hidden; } .fbp-table :is(th, td).fbp-fold-mid > * { display: none; } }
+@container (max-width: 600px) { .fbp-table :is(th, td).fbp-fold-narrow { padding: 0; border-bottom-width: 0; font-size: 0; visibility: hidden; } .fbp-table :is(th, td).fbp-fold-narrow > * { display: none; } }
 /* 펼친 줄은 표 바탕과 같은 --bg (말풍선 .ac-me가 --bg-sunken이라 움푹한 바탕 위에서는 보이지 않는다) */
 .fbp-row-open > td { padding: var(--sp-2) 0 var(--sp-4); background: var(--bg); }
 
@@ -121,6 +123,8 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-foldback { flex: none; }
 /* 단계 줄: 지난 단계 ✓, 지금 굵게, 지금이 사용자 차례면 주황 ●, 두 승인 자리는 점선 밑줄 */
 .fbp-stages { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) 6px; margin: 0; padding: 0; list-style: none; font-size: var(--fs-xs); color: var(--text-3); }
+/* 단계 이름은 칸 안에서 꺾지 않는다: 맥 앱에서 폭이 글보다 조금 좁게 잡히면 마지막 낱말이 꺾여 그 단계만 반 줄 위로 떴다 (12/26 피드백 20:00). 좁으면 단계째 다음 줄로 */
+.fbp-stages li { white-space: nowrap; }
 .fbp-stages li + li::before { content: "›"; display: inline-block; margin-right: 6px; color: var(--line-strong); text-decoration: none; }
 .fbp-stages li.st-done { color: var(--text-2); }
 .fbp-stages li.st-done::after { content: " ✓"; color: var(--s-solved); }
@@ -158,6 +162,11 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-foot { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-1); }
 .fbp-foot .sp { flex: 1; }
 .fbp-foot-hint { font-size: var(--fs-xs); min-width: 0; }
+/* 기다리는 PR (명세 145): 제목 줄 아래 흐린 한 줄에 맡은 대화 · 검사 · 허락 */
+.fbp-wait-pr { display: block; }
+.fbp-wait-pr b { font-weight: var(--fw-strong); }
+.fbp-wait-facts { display: block; margin-top: 2px; color: var(--text-3); }
+.fbp-wait-facts .fbp-spot { white-space: normal; }
 /* 이전 판 */
 .fbp-earlier { padding-top: var(--sp-2); border-top: 1px solid var(--line); font-size: var(--fs-xs); color: var(--text-3); }
 .fbp-earlier > summary { cursor: pointer; }
@@ -191,7 +200,7 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbp-newver { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-xs); color: var(--text-2); background: var(--bg-side); border-radius: var(--r-sm); padding: var(--sp-1) var(--sp-3); }
 .fbp-rep-foot { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--line); }
 .fbp-rep-foot .fbp-earlier { padding-top: 0; border-top: 0; flex: 1 1 auto; }
-.fbp-rep-foot:not(:has(> *)) { display: none; }
+.fbp-rep-foot:empty { display: none; }
 .fbp-chat-now { font-size: var(--fs-xs); margin-left: auto; }
 /* 고치기: 상자 없이 같은 표에서. 고칠 칸은 옅은 밑줄, 누른 칸은 옅은 바탕 + 진한 밑줄. 흐린 칸 · 그림 · 행동 줄은 고칠 수 없다 */
 .fbp-ed { display: block; width: 100%; margin: 0; padding: 0 2px; resize: none; overflow: hidden; font: inherit; color: inherit; line-height: inherit; background: transparent; border: 0; border-radius: var(--r-xs); box-shadow: inset 0 -1px 0 var(--line-strong); outline: none; }
@@ -238,7 +247,6 @@ button.fbp-spot:hover { color: var(--text); text-decoration-color: currentColor;
 .fbt-item .kcard-thread { margin-top: 0; }
 .fbt-item.me .kcard-thread { align-self: flex-end; }
 .fbt-older { align-self: center; font-size: var(--fs-xs); margin-bottom: var(--sp-1); }
-.fbt-wait { font-size: var(--fs-xs); }
 .fbt-edit { align-self: stretch; }
 @container (max-width: 540px) { .fbt-bub { max-width: 90%; } }
 
@@ -265,6 +273,14 @@ body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); 
 .fbp-picture { position: relative; display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 /* 답 입력란 (Conversation.tsx ComposeBox): 상자는 에이전트 대화의 작은 입력란 .ac-composer.ac-composer-sm (11/30 사용자 결정 안 A).
    여기는 글칸이 글에 맞춰 늘어나는 높이 한도와 아래 줄(종류 고르기 · 오류 · 둥근 ↑) 배치만 */
+.ac-composer.fbp-compose { padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-2); }
+.fbp-compose-line > .icon-btn, .fbp-compose-line > .ac-send { align-self: flex-end; }
+.fbp-compose-line > .icon-btn { margin-bottom: 2px; }
+.fbp-compose:focus-within { border-color: var(--link); }
+.fbp-compose-line { display: flex; align-items: flex-end; gap: var(--sp-1); }
+.fbp-compose-line > .ac-input { flex: 1; min-width: 0; }
+.fbp-compose-line > .ac-input textarea { display: block; }
+.fbp-compose .ac-send { width: 26px; height: 26px; }
 .fbp-compose .ac-input textarea { resize: none; max-height: 50vh; overflow-y: auto; }
 .fbp-compose > .muted { padding: 2px; font-size: var(--fs-sm); }
 .fbp-compose-wrap { display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -295,9 +311,6 @@ body:has(.overlay, .quick) .fb-toggle:not(.on, :hover) { background: var(--bg); 
 .fbp-opinion { align-self: flex-start; }
 /* 피드백 시안 (11/19 FeedbackMockups.tsx): 보고서 · 대화 글 아래 작은 그림. 크게 본 채로 「이 시안으로 진행」 · 「논의」 */
 .fbp-mockup-decide { display: flex; flex-direction: column; gap: var(--sp-1); }
-.fbp-mockup-decide-row { display: flex; align-items: center; justify-content: flex-end; gap: var(--sp-2); }
-/* 12/18 그림 + 대화: 글칸 아래 줄은 오른쪽 ↑. 그 아래 「이 시안으로 진행」은 칸 폭 */
-.fbp-mockup-decide-row > .ac-send { margin-left: auto; }
 .fbp-mockup-decide > [data-ui="시안으로 진행"] { justify-content: center; }
 /* 크게 본 시안 오른쪽 칸의 주고받은 대화 (11/23 피드백: 크게 보기가 아래 대화를 덮어 논의할 때 이력이 안 보였다) */
 .fbp-mockup-thread { display: flex; flex-direction: column; gap: var(--sp-1); min-height: 0; overflow: auto; margin-bottom: var(--sp-2); }

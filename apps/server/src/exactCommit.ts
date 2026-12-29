@@ -30,13 +30,16 @@ async function inRepo(top: string, writes: FileWrite[]): Promise<Own[]> {
   return out
 }
 
+let stamp = 0
 function put(dir: string, rel: string, s: FileSnap): void {
   const file = path.join(dir, rel)
   fs.mkdirSync(path.dirname(file), { recursive: true })
   if (s.kind === 'link') { fs.symlinkSync(s.data.toString(), file); return }
   fs.writeFileSync(file, s.data, { mode: s.kind === 'exec' ? 0o755 : 0o644 })
-  // 진짜 파일의 시각과 겹치지 않게: 겹치면 git이 내용을 견주지 않고 그대로라고 볼 수 있다
-  fs.utimesSync(file, 1, 1)
+  // 진짜 파일의 시각과도, 앞 커밋이 index에 적은 시각과도 겹치지 않게: 겹치면 git이 내용을 견주지 않고 그대로라고 볼 수 있다
+  // (글자 수가 같은 고침을 1초 안에 잇달아 커밋하면 뒤의 것이 「바뀐 것 없음」이 되던 일, 12/29)
+  stamp++
+  fs.utimesSync(file, stamp, stamp)
 }
 
 const nul = (s: string) => s.split('\0').filter(Boolean)

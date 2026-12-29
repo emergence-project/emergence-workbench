@@ -1,6 +1,6 @@
 import { t } from './i18n'
 import { describe, expect, it } from 'vitest'
-import { findSubject, subjectTree } from './knowledgeSubjects'
+import { findSubject, subjectNames, subjectTree } from './knowledgeSubjects'
 import { fieldOptions } from './fields'
 import { matchesSubject, type SubjectCount } from './api/subjects'
 
@@ -28,5 +28,13 @@ describe('ID classification display and filters', () => {
   it('retains legacy aggregation and names when no ID rows exist', () => {
     const nodes = subjectTree([{ subject: 'Mathematics', count: 1 }, { subject: 'Mathematics › GT', count: 2 }])
     expect(nodes).toEqual([{ path: 'Mathematics', name: 'Mathematics', count: 3, kids: [{ path: 'Mathematics › GT', name: 'GT', count: 2, kids: [] }] }])
+  })
+  it('names the top subject and the last one of each subject, once each', () => {
+    const item = (id: string, name: string, parent: string | null) => ({ id, name, parent, notes: 0, figures: 0, papers: 0 })
+    const tree = { enabled: true, hash: '', suggestions: [], items: [item('math', 'Mathematics', null), item('math/graph', 'Graph Theory', 'math'), item('math/graph/coloring', 'Coloring', 'math/graph')] }
+    expect(subjectNames({ subject: '', subjects: ['math/graph/coloring', 'math/graph'] }, tree)).toEqual(['Mathematics', 'Coloring', 'Graph Theory'])
+    expect(subjectNames({ subject: '', subjects: ['math'] }, tree)).toEqual(['Mathematics'])
+    expect(subjectNames({ subject: 'Mathematics › Graph Theory › Coloring' }, null)).toEqual(['Mathematics', 'Coloring'])
+    expect(subjectNames({ subject: '' }, null)).toEqual([])
   })
 })

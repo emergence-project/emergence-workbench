@@ -15,5 +15,7 @@ export const COMPARED_FROM: string
 export function sha256(s: string): string
 export function sectionsSum(text: string): string
 export function savedLine(p: string, text: string): string
+export function approvedLine(p: string, sum: string): string
+export function pressedApproval(git: ApprovalGit, file: string): Promise<boolean>
 export function approvedTexts(git: ApprovalGit): Of<string | null>
 export function seenTexts(git: ApprovalGit): Of<{ approvedText: string | null; comparedText: string | null }>

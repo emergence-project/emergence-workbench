@@ -24,6 +24,10 @@ const ROUTES: Route[] = [
   { page: 'settings', part: 'agents', sub: 'tools' },
   { page: 'settings', part: 'agents', sub: 'rules' },
   { page: 'about', part: 'symbols', anchor: 'tags' },
+  { page: 'memos' },
+  { page: 'memos', id: 'm-20261201-091005-ab12cd' },
+  { page: 'memos', calendar: true },
+  { page: 'memos', calendar: true, id: 'm-20261201-091005-ab12cd' },
   { page: 'network' },
   { page: 'network', person: 'Ada Example' },
   { page: 'feedback' },
@@ -74,6 +78,11 @@ describe('router', () => {
     expect(parseRoute(h)).toEqual(r)
   })
 
+  it('에이전트가 받는 작업 주소와 같다 (apps/server/src/mcpTasks.ts · agentPrompts.ts · researchBrief.ts)', () => {
+    expect(href({ page: 'tasks', rid: 'alpha' })).toBe('#/r/alpha/tasks')
+    expect(href({ page: 'task', rid: 'alpha', task: '2026-12-22-fit' })).toBe('#/r/alpha/k/2026-12-22-fit')
+  })
+
   it('#/register?…는 칸을 채운 등록 창이다 (12/14 피드백 14:44). 빈 값은 빼고 길이를 자른다', () => {
     const r = { page: 'home', register: { title: 'Neural Quantum State', parent: '~/GitHub/a b', goal: '바닥 상태 에너지?' } } as const
     expect(parseRoute(href(r))).toEqual(r)
@@ -99,8 +108,8 @@ describe('router', () => {
     expect(parseRoute('#/r/alpha/tree')).toEqual({ page: 'map', rid: 'alpha' })
     expect(parseRoute('#/latex')).toEqual({ page: 'settings', part: 'latex' })
     expect(parseRoute('#/repos')).toEqual({ page: 'settings', part: 'repos' })
-    // 설정 › 에이전트는 하위 쪽 넷 (12/1): 하위가 없는 옛 주소 · 모르는 하위는 계정으로
-    expect(parseRoute('#/settings/agents')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
+    // 설정 › 에이전트의 하위 쪽 (12/1): 모르는 하위는 계정으로. 하위가 없는 주소는 맥에서는 계정을, 폰에서는 하위 목록을 연다 (12/26)
+    expect(parseRoute('#/settings/agents')).toEqual({ page: 'settings', part: 'agents' })
     expect(parseRoute('#/settings/rules')).toEqual({ page: 'settings', part: 'agents', sub: 'rules' })
     expect(parseRoute('#/settings/agents/nope')).toEqual({ page: 'settings', part: 'agents', sub: 'accounts' })
     // 환경의 목록과 환경 하나 (명세 138). 모르는 이름은 목록으로
@@ -115,6 +124,10 @@ describe('router', () => {
     expect(parseRoute('#/library/map/modular-flow')).toEqual({ page: 'kmap', topic: 'modular-flow' })
     expect(href({ page: 'library', view: 'map', topic: 'x' })).toBe(href({ page: 'kmap', topic: 'x' }))
     expect(parseRoute('#/library/learn')).toEqual({ page: 'library' })
+    // 라이브러리는 프로젝트가 아니다: 에이전트가 적은 옛 꼴은 라이브러리의 화면으로 (12/28)
+    expect(parseRoute('#/r/_library/c/planar-graph')).toEqual({ page: 'library', topic: 'planar-graph' })
+    expect(parseRoute('#/r/_library/c/topology%2FLie%20group#Main%20idea')).toEqual({ page: 'library', topic: 'topology/Lie group', section: 'Main idea' })
+    for (const rest of ['', '/records', '/tasks', '/k/2026-12-01-x', '/c']) expect(parseRoute(`#/r/_library${rest}`)).toEqual({ page: 'library' })
     // 작업 탭은 기록 화면으로 합쳤다 (10/21)
     expect(parseRoute('#/r/alpha/todo')).toEqual({ page: 'records', rid: 'alpha' })
   })
@@ -124,6 +137,10 @@ describe('router', () => {
     expect(isListRoute(parseRoute('#/figures/open/a%2Fb.pdf'))).toBe(false)
     for (const hash of ['#/library', '#/library/learn', '#/library/t/list', '#/library/map', '#/papers', '#/papers/open/list', '#/figures']) expect(isListRoute(parseRoute(hash))).toBe(false)
     expect(parseRoute('#/library/list?issue=unknown&check=unknown')).toEqual({ page: 'library', list: true })
+    // 프로젝트 공통지식만 모은 「프로젝트」 탭 (명세 165)
+    expect(parseRoute('#/library/list?scope=shared')).toEqual({ page: 'library', list: true, scope: 'shared' })
+    expect(href({ page: 'library', list: true, scope: 'shared' })).toBe('#/library/list?scope=shared')
+    expect(parseRoute('#/library/list?scope=unknown')).toEqual({ page: 'library', list: true })
   })
 
   it('모르는 주소는 홈, 모르는 프로젝트 하위 주소는 프로젝트 첫 화면', () => {
@@ -312,4 +329,12 @@ it('첫 화면을 그리는 사이에 바뀐 주소도 듣기 시작할 때 따�
     followRoute('', onRoute)()
     expect(onRoute).toHaveBeenCalledExactlyOnceWith({ page: 'feedback' })
   } finally { vi.unstubAllGlobals() }
+})
+
+it('폰 프로젝트의 네 칸은 저마다 주소가 있다 (12/26: 대화 칸을 더함)', () => {
+  for (const view of ['records', 'tasks', 'chats'] as const) {
+    expect(parseRoute(`#/projects/p/${view}`)).toEqual({ page: 'projects', project: 'p', view })
+    expect(href({ page: 'projects', project: 'p', view })).toBe(`#/projects/p/${view}`)
+  }
+  expect(parseRoute('#/projects/p')).toEqual({ page: 'projects', project: 'p' })
 })

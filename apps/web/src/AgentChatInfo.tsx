@@ -4,16 +4,24 @@ import { costOf, LIBRARY_RID } from '@rw/core'
 import { agentChatsApi, api, APP_RID, CENTRAL_RID, DEBATE_RID, type Chat, type ChatItem } from './api'
 import { relativeTime } from './format'
 import { go } from './router'
-import { inBackground } from './agentSeen'
+import { inBackground, inCloud } from './agentSeen'
+import { cloudLine, cloudName } from './cloudName'
 import { useChatAccount } from './ClaudeAccountsSettings'
-import { chatGroupName, costName, stateName, useChat, useProjects } from './AgentChatParts'
+import { chatKindName, ChatOpenedFrom } from './ChatOrigin'
+import { hasRecords, useChatRecords } from './ChatRecords'
+import { hasLinks } from './RelatedLinks'
+import { costName, stateName, useChat, useProjects } from './AgentChatParts'
 import { PlaceMark, placeName } from './PlaceMark'
 import { onWindows, revealLabel, t } from './i18n'
+import { chatHash, copyChatLink } from './copyChatLink'
 import { flash } from './flash'
 import { useTerminalAvailable } from './TerminalPane'
 import { Icon } from './icons'
 import { qk } from './queries'
-import { RightSideTabs, useTakeSection, type PaneTab, type SideTab, type useSideColumn } from './WorkAside'
+import { PANE_NAME, useTakeSection, type PaneTab, type useSideColumn } from './WorkAside'
+import { ChatRail } from './chatRail'
+import type { RailItem } from './railButtons'
+import { toggleRight } from './rightSide'
 import { CONTEXT_SECTION } from './CentralFresh'
 import { ChatContext } from './AgentChatContext'
 import { ChatCi } from './AgentChatCi'
@@ -22,7 +30,7 @@ import { otherAppName, scopeName } from './AgentProjectPick'
 import { AgentChip, effortsOf, familyName, familyOf, useModels } from './AgentPick'
 import { envName, guideRoute } from './agentGuideNames'
 import { isClaude } from './agentKind'
-import { paneTabIn, paneTabsFor } from './agentPaneTab'
+import { isExtTab, paneTabIn, paneTabsFor } from './agentPaneTab'
 import { useRoom } from './CentralRoom'
 import { EFFORT_NAME, effortLabel } from './ModelPick'
 import { SpendBar } from './ConsoleSpend'
@@ -32,12 +40,12 @@ import { IconButton, TextButton } from './parts/Button'
 
 /**
  * 「이 대화」 칸 맨 위 「기본정보」 (11/30 시안 chat-screen 1절 안 C: 대화 머리의 둘째 줄을 여기로, 문서 정보 칸과 같은 양식):
- * 담당 영역(12/1 피드백: 에이전트가 고칠 수 있는 곳과 읽기만 하는 곳) · 종류(직접 연 대화 · 기록의 질문 · 지시 · 중앙, 중앙의 하위 대화면 「중앙의 하위 대화 ›」) · 상태 · PR · CI(12/23, AgentChatCi.tsx) · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더
+ * 담당 영역(12/1 피드백: 에이전트가 고칠 수 있는 곳과 읽기만 하는 곳) · 종류 · 연 곳(12/28, ChatOrigin.tsx) · 상태 · PR · CI(12/23, AgentChatCi.tsx) · 컴퓨터 · 계정 · 시작과 마지막 · 작업 폴더 · 링크(12/28, copyChatLink.ts)
  */
 export function ChatBasic({ chat }: { chat: Chat }) {
   const projects = useProjects()
   const topics = useQuery({ queryKey: qk.topics(chat.rid), queryFn: () => api.research(chat.rid).topics(), enabled: chat.scope.kind === 'topic' }).data
-  const account = useChatAccount(chat)
+  const own = useChatAccount(chat), cloud = cloudLine(chat) !== null ? chat.cloud : undefined, account = cloud ? undefined : own
   const env = chat.rid === CENTRAL_RID ? 'central' : chat.rid === APP_RID ? 'app' : 'project'
   // 바깥 단추(Finder · 터미널)는 이 컴퓨터에서 연 화면 · 이 컴퓨터의 대화만 (터미널 칸과 같은 가림)
   const here = useTerminalAvailable() && !chat.machine
@@ -46,22 +54,25 @@ export function ChatBasic({ chat }: { chat: Chat }) {
       <h3>{t('기본정보', 'Basic info')}</h3>
       <dl className="ac-info-list">
         <ChatArea chat={chat} projects={projects} topics={topics} />
-        <dt>{t('종류', 'Kind')}</dt><dd>{chat.rid === CENTRAL_RID ? t('중앙', 'Central') : chatGroupName(chat)}
-          {chat.parent && <> · <TextButton data-ui="중앙 작업 현황으로" data-tip={t('중앙의 작업 현황에서 다른 작업과 함께 보기', 'See it with the other handed-off work in Central')} onClick={() => go({ page: 'agent', id: chat.parent })}>{t('중앙의 하위 대화 ›', 'Central sub-conversation ›')}</TextButton></>}</dd>
-        <dt>{t('상태', 'State')}</dt><dd>{stateName(chat)} · {relativeTime(Date.parse(chat.updated))}{inBackground(chat) && <span data-ui="대화 백그라운드 명령"> · {t(`백그라운드 명령 ${chat.tasks}개`, `${chat.tasks} background command${chat.tasks! > 1 ? 's' : ''}`)}</span>}{chat.archived && <span className="muted"> · {t('보관함', 'Archived')}</span>}{chat.handedTo && <> · <TextButton data-ui="넘겨받은 대화로" onClick={() => go({ page: 'agent', id: chat.handedTo })}>{t('이어서 하는 대화 ›', 'Conversation that continues ›')}</TextButton></>}</dd>
+        <dt>{t('종류', 'Kind')}</dt><dd data-ui="대화 종류">{chatKindName(chat)}</dd>
+        <ChatOpenedFrom chat={chat} />
+        <dt>{t('상태', 'State')}</dt><dd>{cloud ? cloud.state === 'tidy' ? t('클라우드로 올리려고 정리하는 중', 'Getting ready to move to the cloud') : cloud.state === 'enter' ? t('터미널에서 Enter를 기다리는 중', 'Waiting for Enter in the terminal') : inCloud(chat) ? t('클라우드에서 일하는 중', 'Working in the cloud') : t('결과 확인 전', 'Result not checked yet') : stateName(chat)} · {relativeTime(Date.parse(chat.updated))}{inBackground(chat) && <span data-ui="대화 백그라운드 명령"> · {t(`백그라운드 명령 ${chat.tasks}개`, `${chat.tasks} background command${chat.tasks! > 1 ? 's' : ''}`)}</span>}{chat.archived && <span className="muted"> · {t('보관함', 'Archived')}</span>}{chat.handedTo && <> · <TextButton data-ui="넘겨받은 대화로" onClick={() => go({ page: 'agent', id: chat.handedTo })}>{t('이어서 하는 대화 ›', 'Conversation that continues ›')}</TextButton></>}</dd>
         {chat.spec && <><dt>{t('맡은 명세', 'Spec')}</dt><dd><SpecLink path={chat.spec} sm={false} /></dd></>}
         {chat.pr && <><dt>PR</dt><dd className="ac-info-out"><TextButton data-ui="대화 PR" href={chat.pr.url} target="_blank" rel="noreferrer">#{chat.pr.number}</TextButton>
           <IconButton sm muted data-ui="PR GitHub에서 열기" data-tip={t('GitHub에서 열기', 'Open on GitHub')} aria-label={t(`GitHub에서 열기 — PR #${chat.pr.number}`, `Open PR #${chat.pr.number} on GitHub`)} href={chat.pr.url} target="_blank" rel="noreferrer">{Icon.external}</IconButton></dd></>}
         {chat.checks && <ChatCi checks={chat.checks} />}
         {chat.rid !== DEBATE_RID && <><dt>{t('받는 지침', 'Guidance')}</dt><dd><TextButton data-ui="대화가 받는 지침" data-tip={t('이 대화가 받는 규칙 · 스킬 · 훅', 'Rules, skills and hooks this conversation receives')} onClick={() => go(guideRoute({ kind: 'env', id: env }))}>{envName(env)} ›</TextButton></dd></>}
-        <dt>{t('컴퓨터', 'Computer')}</dt><dd>{chat.machine ?? t('이 컴퓨터', 'This computer')}</dd>
-        {chat.isolated !== undefined && <><dt>{t('격리', 'Isolation')}</dt><dd data-ui="대화 격리" data-tip={chat.isolated ? t('명령은 이 환경의 폴더 안에서 묻지 않고 돕니다. 밖은 막습니다', 'Commands run in the folders of this environment without asking. Anything outside is blocked') : t('이 대화의 명령은 격리되지 않아 권한에 따라 묻습니다', 'Commands of this conversation are not isolated and ask as its permissions say')}>{chat.isolated ? t('격리됨', 'Isolated') : t('격리 없음', 'Not isolated')}{!chat.isolated && chat.unboxed && <span className="muted" data-ui="격리하지 못한 이유"> · {unboxedText(chat.unboxed)}</span>}</dd></>}
+        <dt>{t('컴퓨터', 'Computer')}</dt><dd data-ui="대화 컴퓨터">{cloud ? cloudName(cloud.kind) : chat.machine ?? t('이 컴퓨터', 'This computer')}</dd>
+        {cloud && <><dt>{t('격리', 'Isolation')}</dt><dd>{t('클라우드의 별도 컴퓨터', 'A separate computer in the cloud')}</dd></>}
+        {!cloud && chat.isolated !== undefined && <><dt>{t('격리', 'Isolation')}</dt><dd data-ui="대화 격리" data-tip={chat.isolated ? t('명령은 이 환경의 폴더 안에서 묻지 않고 돕니다. 밖은 막습니다', 'Commands run in the folders of this environment without asking. Anything outside is blocked') : t('이 대화의 명령은 격리되지 않아 권한에 따라 묻습니다', 'Commands of this conversation are not isolated and ask as its permissions say')}>{chat.isolated ? t('격리됨', 'Isolated') : t('격리 없음', 'Not isolated')}{!chat.isolated && chat.unboxed && <span className="muted" data-ui="격리하지 못한 이유"> · {unboxedText(chat.unboxed)}</span>}</dd></>}
         {account && <><dt>{t('계정', 'Account')}</dt><dd data-ui="대화 계정" title={[account.email, account.plan].filter(Boolean).join(' · ') || undefined}>{account.name}{account.spend && <span className="muted"> · {t('API 사용량 청구', 'API usage billing')}</span>}</dd></>}
         {account?.spend && <><dt>{t('콘솔 지출', 'Console spend')}</dt><dd><SpendBar s={account.spend} /></dd></>}
         <dt>{t('시작', 'Started')}</dt><dd>{when(chat.created)} <span className="muted">· {t('마지막', 'last')} {when(chat.updated)}</span></dd>
         {chat.branch && <><dt>{t('작업 폴더', 'Work folder')}</dt><dd className="ac-info-out"><span className="mono ac-file" title={chat.branch}>{chat.branch}</span>{here && <>
           <IconButton sm muted data-ui="작업 폴더 Finder에서 보기" data-tip={revealLabel()} aria-label={revealLabel()} onClick={() => outside(() => agentChatsApi.reveal(chat.id))}>{Icon.reveal}</IconButton>
           {onMac && <IconButton sm muted data-ui="터미널에서 이어 하기" data-tip={t('터미널에서 이어 하기', 'Continue in Terminal')} aria-label={t('터미널에서 이어 하기 (claude --resume)', 'Continue in Terminal (claude --resume)')} onClick={() => outside(() => agentChatsApi.terminal(chat.id))}>{Icon.terminal}</IconButton>}</>}</dd></>}
+        <dt>{t('링크', 'Link')}</dt><dd className="ac-info-out"><span className="mono ac-file" title={chatHash(chat.id)}>{chatHash(chat.id)}</span>
+          <IconButton sm muted data-ui="대화 링크 복사" data-tip={t('링크 복사', 'Copy link')} aria-label={t('링크 복사', 'Copy link')} onClick={() => void copyChatLink(chat)}>{Icon.copy}</IconButton></dd>
       </dl>
     </section>
   )
@@ -85,7 +96,7 @@ function ChatArea({ chat, projects, topics }: { chat: Chat; projects?: { id: str
     : chat.rid === LIBRARY_RID ? t('개념노트를 고칩니다 · 연구 프로젝트는 읽기만', 'Edits concept notes · research projects are read-only')
       : s.kind === 'all' ? t('이 프로젝트 밖은 고칠 때마다 묻습니다', 'Asks each time before changing outside this project')
         : s.kind === 'project' ? t('다른 프로젝트와 개념노트는 읽기만', 'Other projects and concept notes are read-only')
-          : t('이 범위 밖은 읽기만 (다른 프로젝트 · 개념노트 포함)', 'Read-only outside this scope (other projects and concept notes too)')
+          : t('노트는 이 범위만, 코드는 이 프로젝트 안에서 · 다른 프로젝트와 개념노트는 읽기만', 'Notes only in this scope, code inside this project · other projects and concept notes are read-only')
   return <><dt>{t('담당 영역', 'Works in')}</dt><dd data-ui="대화 담당 영역"><span className="ac-info-area">{where}</span><span className="muted ac-info-sub">{rest}</span></dd></>
 }
 
@@ -136,33 +147,41 @@ export function ChatUsage({ chat }: { chat: Chat }) {
   )
 }
 
-/** 이 대화의 오른쪽 사이드바 칸과 지금 보일 칸. 머리줄(ChatSideTabs)과 본문(WorkColumn)이 같은 값을 쓴다:
- *  기억한 칸은 모든 대화가 함께 쓰는 한 키라, 이 대화에 없거나 흐린 칸(토론 대화의 변경사항 등)이면 「이 대화」로 */
+/** 이 대화의 오른쪽 사이드바 칸과 지금 보일 칸. 레일(ChatViewRail)과 본문(WorkColumn)이 같은 값을 쓴다:
+ *  기억한 칸은 모든 대화가 함께 쓰는 한 키라, 이 대화에 없는 칸(토론 대화의 변경사항 등)이면 「이 대화」로 */
 export function usePaneTab(chat: Chat | undefined, want: PaneTab | null) {
-  // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) 서버가 중앙 상태에 방을 보내지 않는다: 토론 기록 칸도 없다
+  // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) 서버가 중앙 상태에 방을 보내지 않는다: 토론 · 토론 기록 칸도 없다
   const room = !!useRoom()
-  const tabs = paneTabsFor({ central: chat?.rid === CENTRAL_RID, debate: !!chat?.debate, room })
+  const tabs = paneTabsFor({ central: chat?.rid === CENTRAL_RID, debate: !!chat?.debate, room, links: hasLinks(chat?.rid), records: hasRecords(chat?.rid) })
   return { tabs, tab: chat ? paneTabIn(want, tabs) : want }
 }
 
-/** 오른쪽 사이드바 머리줄의 보기 단추 (11/30 사용자 결정, 시안 chat-screen 3절 안 C 「구조 통일」): 모든 대화가 같은 셋
- *  이 대화(ⓘ) · 작업 현황(클립보드) · 변경사항(둥근 네모 안 ±, 고친 곳이 있으면 초록 점, +n −n은 툴팁), 넷째부터 ⋯(중앙의 토론 기록 · 터미널).
- *  칸 안의 내용만 대화 종류(보통 · 중앙 · 토론)에 맞게 채운다. 검토(Codex · Gemini)는 변경사항 칸 안 */
-export function ChatSideTabs({ id, col }: { id: string; col: ReturnType<typeof useSideColumn> }) {
-  const chat = useChat(id).data
+/** 오른쪽 레일의 단추 (12/27 사용자 승인 시안 chat-rail-v2. 그 전에는 사이드바 머리줄): 모든 대화가 같다
+ *  구분선 위는 다른 화면과 같은 에이전트와 이 대화(ⓘ, 정보 자리), 아래는 링크 · 기록(12/28, 노트의 레일과 같은 기호. 기록의 주황 수는 이 대화의 기록 가운데 내 차례) · 작업 현황(클립보드) · 변경사항(둥근 네모 안 ±, 고친 곳이 있으면 초록 점, +n −n은 툴팁. 토론에는 없다) · 터미널, 그 아래 구분선 밑은 확장 「토론」(토론 대화의 토론, 중앙의 토론 기록. 12/29 사용자 결정).
+ *  켜진 단추를 다시 누르면 사이드바가 닫힌다. 칸 안의 내용만 대화 종류(보통 · 중앙 · 토론)에 맞게 채운다. 검토(Codex · Gemini)는 변경사항 칸 안.
+ *  대화를 받는 동안에도 단추는 그대로 두어 대화를 옮길 때 깜박이지 않는다 */
+export function ChatViewRail({ chat, col }: { chat: Chat | undefined; col: ReturnType<typeof useSideColumn> }) {
   const { tabs, tab: at } = usePaneTab(chat, col.tab)
-  if (!chat) return null
-  const [added, removed] = chat.items.reduce(([a, r], i) => (i.kind === 'edit' ? [a + i.added, r + i.removed] : [a, r]), [0, 0])
-  const central = chat.rid === CENTRAL_RID
-  const tab = (key: PaneTab, ui: string, icon: ReactNode, label: string, tip: string): SideTab => ({ key, ui, icon, label, tip, on: at === key, disabled: tabs.off.includes(key), onClick: () => col.show(key) })
-  const all: Record<PaneTab, SideTab> = {
-    info: tab('info', '이 대화 칸 버튼', Icon.info, t('이 대화', 'This conversation'), t('이 대화 (기본정보 · 참가와 권한 · 사용 중인 파일 · 모델 · 컨텍스트)', 'This conversation (basics, members and permissions, claimed files, model, context)')),
-    work: tab('work', '작업 현황 칸 버튼', Icon.task, t('작업 현황', 'Work status'), central ? t('작업 현황 (맡긴 하위 대화 · 피드백의 단계)', 'Work status (stages of handed-off conversations and feedback)')
-      : chat.debate ? t('작업 현황 (토론의 답과 판정)', 'Work status (debate answers and verdicts)') : t('작업 현황 (계획 · 할 일 단계 · 뒤에서 도는 명령)', 'Work status (plan, to-do steps, background commands)')),
-    changes: tab('changes', '변경사항 칸 버튼', <>{Icon.diff}{(added > 0 || removed > 0) && <i className="ac-side-dot" />}</>, t('변경사항', 'Changes'),
-      chat.debate ? t('변경사항 (토론은 고치지 않습니다)', 'Changes (a debate edits nothing)') : central ? t('변경사항 (하위 대화가 바꾼 것)', 'Changes (what sub-conversations changed)')
-        : added || removed ? t(`변경사항 +${added} −${removed} · 검토`, `Changes +${added} −${removed} · review`) : t('변경사항 (아직 없음) · 검토', 'Changes (none yet) · review')),
-    log: tab('log', '토론 기록 칸 버튼', Icon.history, t('토론 기록', 'Debate log'), t('토론 기록', 'Debate log')),
+  const [added, removed] = (chat?.items ?? []).reduce(([a, r], i) => (i.kind === 'edit' ? [a + i.added, r + i.removed] : [a, r]), [0, 0])
+  const central = chat?.rid === CENTRAL_RID
+  const turns = useChatRecords(chat)?.turns ?? 0
+  const tab =(key: PaneTab, ui: string | undefined, icon: ReactNode, tip: string): RailItem => {
+    const on = col.work && at === key
+    return { key, ui, icon, label: PANE_NAME[key], tip, on, onClick: on ? toggleRight : () => col.show(key) }
   }
-  return <RightSideTabs tabs={tabs.main.map((k) => all[k])} more={[...tabs.more.map((k) => all[k]), ...(col.termTab ? [col.termTab] : [])]} />
+  const all: Record<PaneTab, RailItem> = {
+    agent: tab('agent', undefined, Icon.spark, t('에이전트 대화 (중앙 · 최근 대화)', 'Agent chat (Central, recent conversations)')),
+    info: tab('info', '이 대화 칸 버튼', Icon.info, t('이 대화 (기본정보 · 참가와 권한 · 사용 중인 파일 · 모델 · 컨텍스트)', 'This conversation (basics, members and permissions, claimed files, model, context)')),
+    links: tab('links', '링크 칸 버튼', Icon.link, chat?.rid === APP_RID ? t('링크 (관련 피드백)', 'Links (related feedback)') : t('링크 (맡은 작업 · 고친 노트 · 건넨 작업물)', 'Links (tasks, changed notes, outputs)')),
+    records: { ...tab('records', '기록 칸 버튼', Icon.comment, t('기록 (이 대화가 남긴 기록 · 맡은 기록)', 'Records (written or handled by this conversation)')), count: turns, countLabel: t(`내 차례 ${turns}`, `Your turn: ${turns}`) },
+    work: tab('work','작업 현황 칸 버튼', Icon.task, central ? t('작업 현황 (맡긴 하위 대화 · 피드백의 단계)', 'Work status (stages of handed-off conversations and feedback)')
+      : chat?.debate ? t('작업 현황 (토론의 답과 판정)', 'Work status (debate answers and verdicts)') : t('작업 현황 (계획 · 할 일 단계 · 뒤에서 도는 명령)', 'Work status (plan, to-do steps, background commands)')),
+    changes: tab('changes', '변경사항 칸 버튼', <>{Icon.diff}{(added > 0 || removed > 0) && <i className="ac-side-dot" />}</>,
+      central ? t('변경사항 (하위 대화가 바꾼 것)', 'Changes (what sub-conversations changed)')
+        : added || removed ? t(`변경사항 +${added} −${removed} · 검토`, `Changes +${added} −${removed} · review`) : t('변경사항 (아직 없음) · 검토', 'Changes (none yet) · review')),
+    debate: tab('debate', '토론 칸 버튼', Icon.debate, t('토론 (참가자 · 사회자 · 묻는 차례)', 'Debate (participants, moderator, turns)')),
+    log: tab('log', '토론 기록 칸 버튼', Icon.debate, PANE_NAME.log),
+  }
+  return <ChatRail common={[all.agent, all.info]} own={[...tabs.filter((k) => k !== 'info' && !isExtTab(k)).map((k) => all[k]), ...(col.termTab ? [col.termTab] : [])]}
+    exts={tabs.filter(isExtTab).map((k) => all[k])} />
 }

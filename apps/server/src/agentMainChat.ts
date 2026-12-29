@@ -6,7 +6,7 @@
 import { LIBRARY_RID } from '@rw/core'
 import { APP_RID, CENTRAL_RID, type CentralFreshDraft, type Chat, type NewChatBody } from '@rw/core/contract/agentChats'
 import type { ProjectState } from '@rw/core/contract/research'
-import { LIVE, wireOf, type Stored } from './agentChatsBase.js'
+import { closeAccountCards, LIVE, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
 import { mainDraft } from './mainFresh.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -41,7 +41,8 @@ const MAIN_TEXT = '이 프로젝트의 주 대화입니다. 프로젝트 기본 
 const MAIN_ROLE = 'You are this project\'s main conversation: responsible for managing this project, as the central conversation manages the app (setup, basic upkeep, checking how the other conversations of this project are doing).'
 const MAIN_RULES = [
   'Keep durable facts in the project files (records, to-dos, decisions), not only in this conversation: archiving this conversation must lose nothing.',
-  'You do not open, answer for, or change other conversations. Do not decide research directions or topic value; the user does.',
+  'The user asks you about any task of this project. Do short work yourself: task_read, then task_report and task_run_add with its taskId when no conversation holds the task. For longer work, open a sub-conversation with chat_open; for an existing task that no conversation holds, pass its taskId and do not copy what the task file says. When the user wants tasks written down but not started, use task_propose if you have it, one card per task: it lists what a good task says, and creating a task starts nothing.',
+  'You do not answer for or change other conversations. Do not decide research directions or topic value; the user does.',
 ]
 export const MAIN_TASK = [
   MAIN_ROLE,
@@ -53,7 +54,7 @@ export const MAIN_TASK = [
 ].join('\n')
 /**
  * 지식 라이브러리의 주 대화 (12/25 사용자 결정 「지식 주 대화 하나가 문헌도 맡는다, 필요하면 다시 본다」): 개념노트와 논문(문헌)을 함께 맡는다.
- * 논문에는 따로 대화가 속할 곳이 없고, 라이브러리 대화가 search_library · read_paper_text로 논문을 읽는다
+ * 논문에는 따로 대화가 속할 곳이 없고, 라이브러리 대화가 library_search · paper_read로 논문을 읽는다
  */
 const LIBRARY_TEXT = '지식 라이브러리(개념노트 · 문헌)의 주 대화입니다. 기본 점검부터 해 주세요.'
 const LIBRARY_ROLE = 'You are the knowledge library\'s main conversation: responsible for managing the shared library of concept notes and papers (literature), as a project\'s main conversation manages that project (basic upkeep, checking how the other library conversations are doing).'
@@ -61,7 +62,7 @@ export const LIBRARY_TASK = [
   LIBRARY_ROLE,
   'First run a basic check of the library and report it in Korean:',
   '1. Check the concept notes with library_check and summarize each list it returns.',
-  '2. Look over the papers with search_library (kind: paper): note papers without a PDF, a year or authors, and papers that no concept note or project uses, as far as the tools show.',
+  '2. Look over the papers with library_search (kind: paper): note papers without a PDF, a year or authors, and papers that no concept note or project uses, as far as the tools show.',
   '3. Propose fixes, most useful first. Make only the fixes the user approves.',
   ...MAIN_RULES,
 ].join('\n')
@@ -80,13 +81,13 @@ export function setMain(h: MainHost, id: string, main: boolean): Chat {
     for (const o of [...h.chats.values()]) {
       if (o.id === c.id || o.rid !== c.rid || !o.main) continue
       if (o.unopened && !o.items.length) { h.remove(o.id); continue } // 열어 보지도 않은 옛 주 대화는 빈 대화로 남기지 않는다
-      delete o.main; h.touch(o)
+      delete o.main; delete o.unopened; h.touch(o) // 보통 대화가 되면 기본 점검을 기다리지 않는다
     }
     c.main = true
     c.seen = stateOf(h, c.rid) // 지금 상태를 기준으로: 완료한 프로젝트의 대화를 정해도 곧바로 보관하지 않는다
     const title = h.title(c.rid)
     if (title) { c.title = title.slice(0, 60); delete c.titleBy }
-  } else delete c.main
+  } else { delete c.main; delete c.unopened }
   h.touch(c)
   return wireOf(c)
 }
@@ -129,6 +130,7 @@ export function freshMainDraft(h: MainHost, id: string): CentralFreshDraft {
  */
 export function freshMain(h: MainHost, id: string, text: string): Chat {
   const c = freshable(h, id)
+  closeAccountCards(c) // 보관하면 원문을 압축하므로 그 앞에서
   h.archive(id, true)
   const old = h.must(id)
   delete old.main
@@ -147,6 +149,7 @@ export function yieldMain(h: MainHost, c: Stored): boolean {
   if (!c.main || c.archived) return false
   if (![...h.chats.values()].some((o) => o.id !== c.id && o.rid === c.rid && o.main && !o.archived && !o.machine)) return false
   delete c.main
+  delete c.unopened
   return true
 }
 
@@ -157,6 +160,17 @@ export function openMain(h: MainHost, id: string): Chat {
   delete c.unopened
   return c.rid === LIBRARY_RID ? h.send(id, LIBRARY_TEXT, LIBRARY_TASK) : h.send(id, MAIN_TEXT, MAIN_TASK)
 }
+
+/**
+ * 열어 보지 않은 주 대화에 온 이 말이 기본 점검을 시작시키나 (12/28 피드백): 사용자의 말만. 중앙이 전한 말(relayed)은 그 말만 전하고
+ * 점검은 사용자가 처음 열 때로 남긴다. 중앙의 말로 이미 일한 뒤에는 앱이 저절로 보내는 말(다시 켠 뒤 이어 가기 등)도 점검을 시작시키지 않는다
+ */
+export const opensMain = (c: Stored, m: SendBody): boolean => !!c.unopened && !m.relayed && (!c.items.length || (!!m.typed && !m.app))
+
+/** 열지 않은 주 대화가 중앙의 말을 처음 받을 때 앞에 붙이는 역할 안내 (기본 점검 지시 없이) */
+export const relayedMain = (rid: string): string => [roleOf(rid),
+  'The user has not opened this conversation yet. Do only what the message below asks. Do not run the basic check now: the app starts it when the user first opens this conversation.',
+  ...MAIN_RULES].join('\n')
 
 /** 대화 파일에만 두는 표시 (화면 줄에는 없다): shelved = 앱이 프로젝트 완료 때 보관함, seen = 마지막으로 따른 프로젝트 상태 */
 type Followed = Stored & { shelved?: boolean; seen?: ProjectState }

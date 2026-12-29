@@ -1,6 +1,7 @@
 // 작업 현황의 줄 (11/19 피드백 "뭐가 남아있고, 뭐가 정체되어 있는지", 12/23 명세 127):
-// 내 차례(사용자를 기다리는 것만) → 관리하는 대화(멈춤 → 진행 중 → 검사 중 → 시작 전) → 오늘 완료. 서버가 준 것(BoardKid)을 단계로 옮기기만 한다
-import type { Attach, BoardKid, ChatBoard } from './api'
+// 서버가 준 대화(BoardKid) 하나하나를 단계로 옮긴다. 작업마다의 상태는 이 단계를 모아 workLines.ts가 정한다 (12/27)
+import { chatEnded } from '@rw/core'
+import { APP_RID, type Attach, type BoardKid, type ChatBoard } from './api'
 import { t } from './i18n'
 import { qk } from './queries'
 
@@ -14,6 +15,8 @@ export type BoardRow = {
   key: string
   /** 대화 id (자리 기다림은 없음) */
   id?: string
+  /** 그 대화의 대상: 줄 앞의 상자 표지 (12/26 사용자 결정, PlaceMark.tsx ChatMark) */
+  rid: string
   title: string
   /** 요청 요약과 지금 하는 일 */
   brief?: string
@@ -21,7 +24,7 @@ export type BoardRow = {
   stage: string
   mark: BoardMark
   group: BoardGroup
-  /** 관리하는 대화의 차례: 0 멈춤 · 1 진행 중 · 2 검사 중 · 3 시작 전 */
+  /** 맡긴 대화의 급한 차례: 0 멈춤 · 1 진행 중 · 2 검사 중 · 3 시작 전 */
   rank: number
   /** 마지막으로 움직인 때 (ISO) */
   at?: string
@@ -42,19 +45,21 @@ export const STALL_MIN = { run: 20, ci: 30, ready: 10, ask: 10 } as const
 
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 
-function kidRow(k: BoardKid, now: number): BoardRow | undefined {
+/** 대화 하나의 단계. 작업 목록 · 내 차례 · 관련 대화가 모두 이 계산 하나를 쓴다 (12/27) */
+export function kidRow(k: BoardKid, now: number): BoardRow {
   const base = {
-    key: k.id, id: k.id, title: k.title, at: k.updated, ...(k.brief && { brief: k.brief }), ...(k.now && { now: k.now }), ...(k.noReport && { noReport: true }),
+    key: k.id, id: k.id, rid: k.rid, title: k.title, at: k.updated, ...(k.brief && { brief: k.brief }), ...(k.now && { now: k.now }), ...(k.noReport && { noReport: true }),
     ...(k.pr && { pr: k.pr }), ...(k.feedback && { feedback: k.feedback }), ...(k.task && { task: { rid: k.rid, id: k.task } }),
   }
   const row = (rank: number, mark: BoardMark, stage: string): BoardRow => ({ ...base, group: 'kids', rank, mark, stage })
-  const done = (stage: string, mark: BoardMark): BoardRow | undefined => (sameDay(new Date(k.updated), new Date(now)) ? { ...base, group: 'done', rank: 0, mark, stage } : undefined)
+  const done = (stage: string, mark: BoardMark): BoardRow => ({ ...base, group: 'done', rank: 0, mark, stage })
   /** 오래 그대로면 멈춤 맨 위로 (11/19) */
   const moving = (r: BoardRow, min: number): BoardRow => {
     const m = Math.floor((now - Date.parse(k.updated)) / 60_000)
     return m >= min ? { ...r, rank: 0, mark: 'error', stage: t('정체', 'Stalled'), stalled: m } : r
   }
-  if (k.archived || k.merged) return done(k.merged ? t('합쳐짐', 'Merged') : t('닫음', 'Closed'), k.merged ? 'merged' : 'idle')
+  // 합쳐졌거나 닫았어도 다시 일하면 끝난 것이 아니다
+  if (chatEnded(k)) return done(k.merged ? t('합쳐짐', 'Merged') : t('닫음', 'Closed'), k.merged ? 'merged' : 'idle')
   // 사용자의 답을 기다림. 허락은 줄 아래에서 바로 답하고, 나머지는 그 대화에서 그림 · 계획 · 물음을 보고 답한다
   if (k.turn) return {
     ...base, group: 'turn', rank: 0, mark: 'user',
@@ -71,6 +76,8 @@ function kidRow(k: BoardKid, now: number): BoardRow | undefined {
   if (k.state === 'running') return moving(row(1, 'run', t('진행 중', 'Working')), STALL_MIN.run)
   if (k.state === 'queued') return row(3, 'held', t('시작 전', 'Not started'))
   if (k.state === 'stopped') return row(0, 'error', t('멈춤', 'Stopped'))
+  // 다시 깨어날 것이 정해져 있다 (확인 예약 · 부탁의 답 · 다시 맡긴 대화): 오래 걸려도 정체가 아니다
+  if (k.goes) return row(1, 'run', t('진행 중', 'Working'))
   if (k.ci === 'failed') return moving(row(2, 'ci', t('검사 실패', 'Checks failed')), STALL_MIN.ask)
   if (k.ci === 'passed') return moving(row(2, 'ci', t('합칠 준비', 'Ready to merge')), STALL_MIN.ready)
   if (k.pr) return moving(row(2, 'ci', t('검사 중', 'In checks')), STALL_MIN.ci)
@@ -80,18 +87,23 @@ function kidRow(k: BoardKid, now: number): BoardRow | undefined {
 
 const GROUPS: BoardGroup[] = ['turn', 'kids', 'done']
 
-/** 작업 현황의 줄. 한 대화는 한 줄이다: 내 차례에 보인 것은 아래에 다시 적지 않는다 */
+/** 끝난 대화는 오늘 것만 보인다 */
+export const today = (r: Pick<BoardRow, 'group' | 'at'>, now: number): boolean => r.group !== 'done' || !!r.at && sameDay(new Date(r.at), new Date(now))
+
+/** 자리를 기다리는 맡긴 일 하나 (i = 여는 순서, 0부터) */
+export const heldRow = (h: NonNullable<ChatBoard['held']>[number], i: number): BoardRow => ({
+  key: `held:${i}`, rid: APP_RID, title: h.title, ...(h.brief && { brief: h.brief }), now: t(`자리가 나면 시작합니다 (순서 ${i + 1})`, `Starts when there is room (#${i + 1} in line)`),
+  stage: t('시작 전', 'Not started'), mark: 'held', group: 'kids', rank: 3, ...(h.at && { at: h.at }),
+})
+
+/** 이 대화가 맡긴 대화의 줄: 내 차례와 수를 센다. 한 대화는 한 줄이다. 사용자가 직접 연 대화(area)는 세지 않는다 */
 export function boardRows(b: ChatBoard, now = Date.now()): BoardRow[] {
-  const rows = b.kids.map((k) => kidRow(k, now)).filter((r): r is BoardRow => !!r)
-  ;(b.held ?? []).forEach((h, i) => rows.push({
-    key: `held:${i}`, title: h.title, ...(h.brief && { brief: h.brief }), now: t(`자리가 나면 시작합니다 (순서 ${i + 1})`, `Starts when there is room (#${i + 1} in line)`),
-    stage: t('시작 전', 'Not started'), mark: 'held', group: 'kids', rank: 3, ...(h.at && { at: h.at }),
-  }))
-  // 내 차례와 관리하는 대화는 오래된 것이 위, 끝난 것은 최근 것이 위
+  const rows = [...b.kids.filter((k) => !k.area).map((k) => kidRow(k, now)).filter((r) => today(r, now)), ...(b.held ?? []).map(heldRow)]
+  // 내 차례와 맡긴 대화는 오래된 것이 위, 끝난 것은 최근 것이 위
   return rows.sort((x, y) => GROUPS.indexOf(x.group) - GROUPS.indexOf(y.group) || x.rank - y.rank || (x.group === 'done' ? (y.at ?? '').localeCompare(x.at ?? '') : (x.at ?? '').localeCompare(y.at ?? '')))
 }
 
-/** 「중앙」 줄과 작업 현황 버튼의 수: 결정 = 관리하는 대화 중 내 차례인 줄 수(작업 현황 「내 차례」 배지는 여기에 이 대화 자신의 답할 카드 한 줄을 더한다: WorkBoard.tsx TurnSection), 멈춤 = 관리하는 대화 중 멈춘 것, 남음 = 끝나지 않은 것 */
+/** 「중앙」 줄과 작업 현황 버튼의 수: 결정 = 맡긴 대화 중 내 차례인 줄 수(작업 현황 「내 차례」 배지는 여기에 이 대화 자신의 답할 카드 한 줄을 더한다: WorkBoard.tsx TurnSection), 멈춤 = 맡긴 대화 중 멈춘 것, 남음 = 끝나지 않은 것 */
 export function boardCounts(rows: readonly BoardRow[]) {
   const turn = rows.filter((r) => r.group === 'turn').length
   return { turn, stopped: rows.filter((r) => r.group === 'kids' && r.rank === 0).length, left: rows.filter((r) => r.group !== 'done').length }

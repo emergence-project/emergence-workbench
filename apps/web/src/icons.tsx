@@ -2,12 +2,17 @@
 export const Icon = {
   manuscript: <svg viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="1.5" /><path d="M8 3.5v17M11 8h5M11 12h5M11 16h3" /></svg>,
   home: <svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7" /><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5" /></svg>,
+  folder: <svg viewBox="0 0 24 24"><path d="M3.5 18.5v-12h6l2 2.5h9v9.5z" /></svg>,
   back: <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>,
   forward: <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>,
   block: <svg viewBox="0 0 24 24"><path d="M7 4h7l4 4v12H7z" /><path d="M14 4v4h4M10 12h5M10 16h5" /></svg>,
   tree: <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2" /><circle cx="6" cy="19" r="2" /><circle cx="18" cy="19" r="2" /><path d="M12 7v4M12 11c-6 0-6 3-6 6M12 11c6 0 6 3 6 6" /></svg>,
   /** 연구(프로젝트): 플라스크 (10/16 아이콘 검토). Git 갈래 `branch`와 따로 둔다 */
   research: <svg viewBox="0 0 24 24"><path d="M14 3v5.5l5.6 9.8A1.8 1.8 0 0 1 18 21H6a1.8 1.8 0 0 1-1.6-2.7L10 8.5V3" /><path d="M6.8 15h10.4M8.5 3h7" /></svg>,
+  /** 공부 (학사모) · 일정 · 개발 현황 (12/26 폰) */
+  study: <svg viewBox="0 0 24 24"><path d="M12 5L2.5 9.5 12 14l9.5-4.5zM6.5 11.5V16c1.5 1.5 3.5 2.2 5.5 2.2s4-.7 5.5-2.2v-4.5M21.5 9.5V15" /></svg>,
+  calendar: <svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></svg>,
+  bars: <svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6" /></svg>,
   library: <svg viewBox="0 0 24 24"><path d="M5 4.5h4v15H5zM10 4.5h4v15h-4z" /><path d="M15.5 5.2l3.6-1 3.4 14.5-3.6 1z" transform="translate(-2 0.5)" /></svg>,
   search: <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></svg>,
   /** 돋보기 안 체크: 다른 에이전트의 검토 (11/23 시안 side-icons-review-changes 안 가) */
@@ -29,6 +34,8 @@ export const Icon = {
   history: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></svg>,
   eye: <svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></svg>,
   info: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5M12 7.6v.1" /></svg>,
+  /** 오류: 비정상으로 끝난 차례의 안내 말풍선 (12/27) */
+  alert: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V13M12 16.4v.1" /></svg>,
   link: <svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2" /></svg>,
   trash: <svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13" /><path d="M10.5 11v5M13.5 11v5" /></svg>,
   // 순서 바꾸기·빼기·더하기 (내보내기 표, 10/4 18:58 "화살표 굵기를 키워줘")
@@ -46,10 +53,14 @@ export const Icon = {
   pencil: <svg viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3z" /><path d="M13.5 7.5l3 3" /></svg>,
   highlight: <svg viewBox="0 0 24 24"><path d="M14.5 4.5l5 5-8 8H6.5v-5z" /><path d="M4 20.5h9" /></svg>,
   comment: <svg viewBox="0 0 24 24"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17h-8l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z" /><path d="M8 10h8M8 13.2h5" /></svg>,
+  /** 겹친 말풍선 둘: 확장 「토론」 (12/29) */
+  debate: <svg viewBox="0 0 24 24"><path d="M4.5 4h9A1.5 1.5 0 0 1 15 5.5v5a1.5 1.5 0 0 1-1.5 1.5H8l-3 2.8V12h-.5A1.5 1.5 0 0 1 3 10.5v-5A1.5 1.5 0 0 1 4.5 4z" /><path d="M18 9h1.5a1.5 1.5 0 0 1 1.5 1.5v5a1.5 1.5 0 0 1-1.5 1.5H19v2.8L16 17h-4.5a1.5 1.5 0 0 1-1.5-1.5" /></svg>,
   // 칸 여닫기 (10/5 시안 "칸 여닫기 아이콘"): 여닫는 쪽을 채운 네모. 두 칸은 떨어진 네모 둘
   panelLeft: <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M5.5 5H9v14H5.5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="currentColor" /></svg>,
   panelRight: <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M18.5 5H15v14h3.5a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z" fill="currentColor" /></svg>,
   split: <svg viewBox="0 0 24 24"><rect x="3" y="5" width="8" height="14" rx="1.6" /><rect x="13" y="5" width="8" height="14" rx="1.6" /></svg>,
+  /** 배치 고치기: 크기가 다른 네모 넷 (오른쪽 레일 맨 아래, 12/26) */
+  layout: <svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="9" rx="1.5" /><rect x="13" y="4" width="7" height="5" rx="1.5" /><rect x="4" y="15" width="7" height="5" rx="1.5" /><rect x="13" y="11" width="7" height="9" rx="1.5" /></svg>,
   /** 메모: 접힌 귀퉁이 종이 (연필은 고치기만) */
   memo: <svg viewBox="0 0 24 24"><path d="M5 4.5h14v9.5l-5.5 5.5H5z" /><path d="M13.5 19.5V14H19M8.5 9h7M8.5 12h4" /></svg>,
   /** 가리키기: 점선 네모와 화살표 (화면 부위 고르기, 10/16). 핀은 피드백만 */
@@ -79,9 +90,9 @@ export const Icon = {
   /** 진술: ⊢ (수학의 주장 기호, 10/16) */
   statement: <svg viewBox="0 0 24 24"><path d="M7 4.5v15M7 12h11" /></svg>,
   // 피드백 처리 확인 (10/4 19:06 "승인/반려 아이콘으로"): 승인 = 체크, 반려(10/7부터 화면 이름 "수정 요청") = 되돌려 보내는 꺾인 화살표 (× ·휴지통과 겹치지 않게). 10/7부터 둘 다 동그라미로 감싼다
-  /** 업데이트 필요 (홈의 표시 기호: GitHub에 받을 새 커밋이 있음) */
+  /** 동기화하기 (저장소 표의 받기 · 올리기) */
   sync: <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3L20 9" /><path d="M20 4v5h-5" /><path d="M20 12a8 8 0 0 1-14 5.3L4 15" /><path d="M4 20v-5h5" /></svg>,
-  /** 다시 열기: 가운데 점이 든 동그라미 + 화살표 (GitHub의 다시 연 이슈와 같은 그림, 10/16). 도는 화살표 둘 `sync`는 업데이트 필요만 */
+  /** 다시 열기: 가운데 점이 든 동그라미 + 화살표 (GitHub의 다시 연 이슈와 같은 그림, 10/16). 도는 화살표 둘 `sync`는 동기화하기만 */
   reopen: <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9" /><path d="M20 4v4h-4" /><circle cx="12" cy="12" r="1.6" /></svg>,
   fold: <svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg>,
   /** 고르기 메뉴를 여는 ▾ (검토 카드의 받을 대화 고르기, 12/1) */
@@ -160,7 +171,7 @@ export const Icon = {
   /** 기계 검증 (명세 123): 체크가 든 방패 */
   verify: <svg viewBox="0 0 24 24"><path d="M12 3l7.5 2.8v5.4c0 4.6-3.1 8-7.5 9.8-4.4-1.8-7.5-5.2-7.5-9.8V5.8z" /><path d="M8.6 12l2.4 2.4 4.4-4.6" /></svg>,
   archive: <svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="4" rx="1" /><path d="M5 8.5v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-10M10 12.5h4" /></svg>,
-  /** 대화 입력란 ＋ 메뉴 (12/2): 명령 고르기(네모 안 /) · 지금 화면 추가(창) · 고른 글 추가(따옴표) */
+  /** 대화 입력란 ＋ 메뉴 (12/2): 명령 · 스킬 고르기(네모 안 /) · 지금 화면 추가(창). 따옴표는 고른 글 첨부 */
   command: <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M14 8l-4 8" /></svg>,
   screen: <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M3.5 9h17M6.5 7h.01M8.5 7h.01" /></svg>,
   quote: <svg viewBox="0 0 24 24"><path d="M10 7.5c-2.5.8-4 2.8-4 5.5v3.5h4V13H7.5M18 7.5c-2.5.8-4 2.8-4 5.5v3.5h4V13h-2.5" /></svg>,

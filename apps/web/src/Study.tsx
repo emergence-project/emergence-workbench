@@ -3,22 +3,26 @@ import { conceptsApi, libraryCalls, papersApi, studyApi, STUDY_KINDS, STUDY_STAT
 import type { StudyCheckBody } from '@rw/core/contract/study'
 import { Dialog } from './parts/Dialog'
 import { Icon } from './icons'
+import { SideTabs } from './SectionToc'
 import { go } from './router'
+import { usePhone } from './phoneLayout'
+import { useScreenBar } from './phone/screen'
 import { pushRecent } from './conceptRecent'
 import { shown, t } from './i18n'
 import { forgetKept, useKept } from './keptEdit'
 import { Empty } from './parts/Empty'
 import { Segmented } from './parts/Segmented'
 import { Select } from './parts/Select'
-import { Tag, TagButton } from './parts/Tag'
+import { LinkChip } from './parts/LinkChip'
 import { Button, IconButton, TextButton } from './parts/Button'
 import { Banner } from './parts/Banner'
+import { SideRow } from './parts/SideRow'
 
 /**
  * 공부 (11/10 사용자 결정 "공부는 지식 라이브러리에", 시안 N7ik 4절 안 A).
  * 책 · 강의 하나가 라이브러리 study/<id>.yaml 하나이고, 장(회차)마다 상태 · 학습 목표와 체크리스트 셋(읽을 것 · 개념노트 · 할 일)을 둔다(11/11 시안 5절).
  * 정리는 개념노트에 쌓이고(11/4 "지식이 흩어지지 않게"), 여기는 차례와 진도만 본다.
- * 왼쪽 사이드바: 지식 사이드바의 「공부」 묶음(ConceptSide). 본문: 책 하나 또는 책 목록.
+ * 왼쪽 사이드바: 책 · 강의의 줄(StudySide, 12/29부터 레일의 「공부」가 연다). 본문: 책 하나 또는 책 목록.
  */
 
 export const STUDY_CHANGED = 'rw-study-changed'
@@ -45,6 +49,25 @@ function Bar({ value }: { value: number }) {
   return <span className="st-bar" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></span>
 }
 
+/** 공부의 왼쪽 사이드바 (12/29): 맨 위 전체 보기 줄, 그 아래 책 · 강의마다 끝낸 장 / 전체 */
+export function StudySide({ book }: { book?: string }) {
+  const { books } = useStudyBooks()
+  return (
+    <div className="cn-side" data-ui="공부 목록">
+      <SideTabs label={t('공부', 'Study')}>
+      <div className="side-quick" data-ui="빠른 이동">
+        <SideRow on={!book} icon={Icon.study} label={t('모든 책 · 강의', 'All books and lectures')} data-ui="공부 줄" onClick={() => go({ page: 'study' })}>
+          {!!books?.length && <span className="n">{books.length}</span>}</SideRow>
+        {books?.map((b) => (
+          <SideRow key={b.id} className="cn-book" on={book === b.id} label={b.title} data-ui="공부 책 줄" data-ui-item={b.title} title={b.title} onClick={() => go({ page: 'study', book: b.id })}>
+            <span className="n">{b.done}/{b.chapters}</span></SideRow>
+        ))}
+      </div>
+      </SideTabs>
+    </div>
+  )
+}
+
 export function StudyPage({ book, onSaved }: { book?: string; onSaved(msg: string): void }) {
   const [adding, setAdding] = useState(false)
   return (
@@ -58,10 +81,11 @@ export function StudyPage({ book, onSaved }: { book?: string; onSaved(msg: strin
 }
 
 function BookList({ onAdd }: { onAdd(): void }) {
-  const { books, enabled } = useStudyBooks()
+  const { books, enabled } = useStudyBooks(), phone = usePhone()
   return (
     <section className="st-sec" data-ui="책 · 강의 목록">
-      <h2 className="st-h">{t('공부', 'Study')}<span className="sp" />
+      {/* 폰은 화면 이름이 머리줄에 있다 */}
+      <h2 className="st-h">{!phone && t('공부', 'Study')}<span className="sp" />
         {enabled && <Button data-ui="책 · 강의 더하기" onClick={onAdd}>＋ {t('책 · 강의', 'Book or lecture')}</Button>}</h2>
       <p className="st-hint">{t('책 · 강의마다 장의 진도와 그 장에서 정리한 개념노트를 봅니다. 정리는 개념노트에 쌓입니다.', 'See the progress of each chapter of a book or lecture and the concept notes written from it. What you write goes into concept notes.')}</p>
       {!enabled && <Empty>{t('지식 라이브러리를 정하면 쓸 수 있습니다.', 'Available once a knowledge library is set.')}</Empty>}
@@ -80,6 +104,7 @@ function BookList({ onAdd }: { onAdd(): void }) {
 
 function BookView({ id, onSaved }: { id: string; onSaved(msg: string): void }) {
   const [book, setBook] = useState<StudyBook | null>(null)
+  useScreenBar(usePhone() && book ? { title: book.title } : null)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -165,10 +190,10 @@ function Session({ no, c, busy, onCheck, onMake }: {
         <div className="st-list" data-ui="장 개념노트"><span className="st-cap">{t('개념노트', 'Concept notes')}</span>
           {c.concepts.length === 0 ? <span className="st-none">—</span> : c.concepts.map((n, i) => (
             <div key={n.id} className={`st-check${n.done ? ' on' : ''}`}>{box('concepts', i, n.id, n.done, n.title)}
-              <TagButton label line={n.missing} dim={n.missing} className="st-tag" data-ui-item={n.title}
+              <LinkChip kind="concept" missing={n.missing} className="st-tag" data-ui-item={n.title}
                 title={n.missing ? t(`아직 없는 노트: 누르면 만듭니다 (${n.id})`, `Not written yet: click to create (${n.id})`) : n.checked === 'ok' ? t('확인함', 'Checked') : undefined}
                 onClick={() => (n.missing ? onMake(n.id) : (pushRecent(n.id), go({ page: 'library', topic: n.id })))}>
-                {n.checked === 'ok' && <span className="st-ok" aria-hidden>{Icon.check}</span>}{n.title}</TagButton>
+                {n.checked === 'ok' && <span className="st-ok" aria-hidden>{Icon.check}</span>}{n.title}</LinkChip>
             </div>
           ))}</div>
         <div className="st-list" data-ui="할 일"><span className="st-cap">{t('할 일', 'To do')}</span>
@@ -306,9 +331,8 @@ function BookDialog({ book, onClose, onDone }: { book?: StudyBook; onClose(): vo
                   <h4 className="st-cap">{t('개념노트', 'Concept notes')}</h4>
                   <div className="st-chips">
                     {r.concepts.map((n) => (
-                      <Tag key={n.id} label line={!ids.some((c) => c.id === n.id)} dim={!ids.some((c) => c.id === n.id)} className="st-chip">{titleOf(n.id)}
-                        <button title={t('제거', 'Remove')} aria-label={t(`제거: ${titleOf(n.id)}`, `Remove: ${titleOf(n.id)}`)} onClick={() => set(i, { concepts: r.concepts.filter((x) => x.id !== n.id) })}>×</button>
-                      </Tag>
+                      <LinkChip key={n.id} kind="concept" missing={!ids.some((c) => c.id === n.id)} removeName={titleOf(n.id)}
+                        onRemove={() => set(i, { concepts: r.concepts.filter((x) => x.id !== n.id) })}>{titleOf(n.id)}</LinkChip>
                     ))}
                   </div>
                   <div className="st-adds">

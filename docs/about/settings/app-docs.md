@@ -11,25 +11,33 @@ goal:
   ko: 사용자는 앱의 목표 · 명세 · 지침 · 기준 · 소개 · 작업 기록을 한 화면에서 찾아 읽고, 어떤 글이 자기 승인을 기다리는지 알고, 그 자리에서 고치고 승인하고 답한다.
   en: The user finds and reads the app's goals, specs, guides, standards, About and work notes on one screen, knows which of them wait for approval, and edits, approves and answers there.
 summary:
-  ko: 앱을 만드는 글을 레일의 「앱 문서」 한 화면에서 봅니다. 글은 GitHub의 main에서 받은 것이고, 아직 합치지 않은 명세 · 목표의 초안도 함께 보입니다. 사용자가 고치거나 승인하거나 답하면 앱이 PR로 올립니다. 관리자 앱이 아니면 앱 소개만 보입니다.
-  en: Shows the documents the app is built from on one screen, App docs on the rail. The documents come from main on GitHub, together with drafts of specs and goals that are not merged yet. When the user edits, approves or answers, the app opens a pull request. An app that is not the admin app shows only the About.
+  ko: 앱을 만드는 글을 레일의 「앱 문서」 한 화면에서 봅니다. 글은 GitHub의 main에서 받은 것이고, 아직 합치지 않은 명세 · 목표의 초안도 함께 보입니다. 사용자가 고치거나 승인하거나 답하면 앱이 PR로 올립니다. 관리자 앱이 아니면 앱 소개와, 앱을 쓰는 대화의 지침만 보입니다.
+  en: Shows the documents the app is built from on one screen, App docs on the rail. The documents come from main on GitHub, together with drafts of specs and goals that are not merged yet. When the user edits, approves or answers, the app opens a pull request. An app that is not the admin app shows only the About and the guides of the conversations that use the app.
 code:
   - apps/web/src/appdocs/*.ts
   - apps/web/src/appdocs/*.tsx
   - apps/web/src/parts/PathMenu.tsx
   - apps/web/src/styles/app-docs.css
   - apps/server/src/appDocs.ts
+  - apps/server/src/appDocsDid.ts
   - apps/server/src/appDocsWrite.ts
   - apps/server/src/appDocsJob.ts
   - apps/server/src/appDocsApproval.ts
+  - apps/server/src/appDocsBundle.ts
+  - apps/server/src/entrustGoal.ts
   - apps/server/src/appDocsCheck.ts
   - apps/server/src/appDocsMarks.ts
   - apps/server/src/appDocsDone.ts
+  - apps/server/src/oneComputer.ts
   - packages/core/src/doc-check.ts
+  - packages/core/src/goal-parts.mjs
   - apps/server/src/routes/appDocs.ts
   - packages/core/src/contract/appDocs.ts
   - packages/core/src/spec-doc.mjs
+  - packages/core/src/spec-lines.mjs
   - packages/core/src/spec-progress.mjs
+  - packages/core/src/spec-revisit.mjs
+  - packages/core/src/spec-words.mjs
   - packages/core/src/doc-edit.ts
   - packages/core/src/dev-status.mjs
   - packages/core/src/contract/devStatus.ts
@@ -43,15 +51,20 @@ code:
   - packages/core/src/contract/entrust.ts
 ---
 <!-- ko -->
-- 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 설정으로 들어갑니다.
+- 앱 문서는 레일 아래의 「앱 문서」와 설정 › 앱 기본정보의 「앱 문서」 줄에서 엽니다. 폰에서는 홈의 ⚙ 관리나 설정으로 들어갑니다.
 - **왼쪽 목록**은 문서 홈 · 개발 현황과 두 묶음입니다: 「잠긴 글」(목표 · 결정 기록 · 에이전트 지침)과 「에이전트가 고치는 글」(명세 · 기준 · 앱 소개 · 작업 기록). 글이 늘어도 줄은 늘지 않습니다. 머리줄의 단추로 「모든 파일」을 고르면 main의 파일 전체가 나무로 보입니다. 아직 합치지 않은 변경이 있는 글과 폴더에는 점이 붙고, 그동안 글 머리에는 파일의 경로가 보입니다.
+  - 문서 홈 바로 아래의 「피드백」 줄은 레일의 「피드백」과 같은 [피드백 화면](#/about/feedback/overview)을 이 목록과 함께 엽니다. 줄의 수는 레일의 피드백 수와 같고, 문서 홈과 레일 「앱 문서」의 수에는 더하지 않습니다. 관리자 앱이 아니어도 이 줄이 있습니다.
+  - 「에이전트 지침」을 열면 「환경」 다음에 「라이브러리」 묶음이 있습니다(12/28에 맨 아래에서 옮김). 공유 라이브러리의 지침이고, [라이브러리 설정](#/about/settings/library-admin)와 같은 목록입니다. 에이전트 지침은 「잠긴 글」이지만 이 문서들은 잠겨 있지 않아, 묶음 이름 옆에 「바로 수정」이라고 적습니다. 이 글의 정본은 GitHub의 main이 아니라 라이브러리의 파일입니다. 연필로 고치면 PR 없이 그 파일이 바뀝니다(12/28).
   - 소개 글의 「확인 전」 수는 사용자의 차례가 아니어서 왼쪽 목록에 적지 않고, 「앱 소개」 화면의 머리줄과 상자에만 보입니다.
-- **문서 홈**은 사용자의 차례를 「승인할 글」 · 「막힌 PR」 · 「정할 것」 · 「확인할 것」 · 「내가 할 일」로 나눠 모읍니다. 레일 · 왼쪽 목록 · 알림 종 · 폰의 「차례」는 같은 목록(`docTurns`)에서 셉니다. 레일의 수는 문서 홈의 수와 같습니다. 내 차례가 없으면 레일에는 수가 없습니다. 결정을 기다리는 규칙과 실험은 왼쪽 「앱 소개」 줄과 알림 종에서 셉니다.
-  - 「정할 것」은 물음마다 한 줄이고, 누르면 배경과 선택지를 한 장으로 보입니다. 선택지를 고르거나 다르게 적으면 물음 아래에 답이 적히고, 그 일을 맡은 대화에 한 번 전해집니다. 맡은 대화가 없으면 새 대화를 엽니다. 앱 밖 에이전트가 맡았으면 새 대화를 열지 않습니다.
+- **문서 홈**은 사용자의 차례를 「승인할 글」 · 「막힌 PR」 · 「정할 것」 · 「확인할 것」 · 「다시 볼 명세」 · 「내가 할 일」로 나눠 모읍니다. 레일 · 왼쪽 목록 · 알림 종 · 폰의 관리 › 「앱 문서」 줄은 같은 목록(`docTurns`)에서 셉니다. 레일의 수는 문서 홈의 수와 같습니다. 내 차례가 없으면 레일에는 수가 없습니다. 결정을 기다리는 규칙과 실험은 왼쪽 「앱 소개」 줄과 알림 종에서 셉니다.
+  - 「정할 것」은 물음마다 한 줄이고, 누르면 그 글의 물음을 모두 한 화면에 보이며 누른 물음을 펼칩니다. 물음마다 카드 하나이고, 한 번에 하나만 펼칩니다. 선택지는 한 줄씩 놓이고, 고른 것만 장점 · 단점 · 영향을 폅니다. 여럿을 고르는 물음은 네모로 고르고, 고른 수와 이름이 「저장」 옆에 보입니다. 선택지가 여섯부터는 이름과 설명을 한 줄에 적습니다. 열셋부터는 찾기를 두고 여덟만 먼저 보이며, 추천과 고른 것은 접지 않습니다.
+  - 선택지를 누르면 골라지기만 하고 저장되지 않습니다. 「직접 쓰기」로 다르게 답할 수도 있습니다. 카드 아래의 「저장」이 그때까지 고른 답을 한 번에 물음 아래에 적고, 그 일을 맡은 대화에 한 번 전합니다. 저장한 물음은 답 한 줄로 접히고, 승인하기 전의 명세에서는 「바꾸기」로 다시 고릅니다. 일부만 골라 저장할 수 있습니다. 맡은 대화가 없으면 새 대화를 엽니다. 앱 밖 에이전트가 맡았으면 새 대화를 열지 않습니다.
+  - 물음의 「의견 · 질문」은 글 안에서는 그 물음 아래에 의견으로 남고, 하단 띠에서 함께 보냅니다. 물음만 모은 화면과 맡은 브랜치의 물음에서는 그 글을 맡은 대화에 바로 보냅니다. 맡은 대화가 없으면 새 대화의 입력란에 적어 두고, 보내는 것은 사용자입니다. 질문은 답으로 적히지 않습니다. 앱 고치기 대화를 열 수 없는 앱에는 이 단추가 없습니다.
   - 앱 밖 에이전트가 연 PR의 초안에 있는 물음에 답하면, 답은 그 PR의 댓글로 한 번 남습니다. 이 컴퓨터의 계정이 이 저장소의 브랜치에서 연 PR만 그렇습니다. GitHub에 닿지 않으면 두었다가 한 번 보냅니다. 달지 못하면 글 위의 알림에 그렇다고 보이고, 다시 보내는 사이를 1분에서 한 시간까지 벌립니다. 같은 물음에 같은 답은 다시 해도 댓글이 한 번만 달립니다. 댓글에는 이 컴퓨터의 경로와 대화의 링크를 넣지 않습니다. 그 에이전트가 글에 답을 적으면 앱의 기록도 없어집니다. PR이 답을 넣지 않고 닫히면 답한 글을 글 위의 알림으로 돌려줍니다. 열린 PR 목록을 읽지 못한 동안에는 닫힌 것으로 보지 않고 둡니다. 그 에이전트가 PR의 글을 고친 뒤에도 다른 물음에 이어서 답할 수 있습니다.
-  - 앱 고치기 대화가 묻고 기다리는 물음도 「정할 것」의 맨 위에 한 줄로 보이고, 누르면 그 대화가 열립니다. 알림 종과 폰의 「차례」는 그 물음을 대화의 것으로 한 번만 셉니다.
+  - 앱 고치기 대화가 묻고 기다리는 물음도 「정할 것」의 맨 위에 한 줄로 보이고, 누르면 그 대화가 열립니다. 알림 종은 그 물음을 대화의 것으로 한 번만 셉니다.
   - 「확인할 것」은 명세마다 한 줄이고 수는 항목을 셉니다.
-  - 「내가 할 일」은 「했음」을 누르면 할 일 파일에서 빠집니다.
+  - 「다시 볼 명세」는 「하려는 것 · 이유 · 다시 볼 때」 세 줄만 적어 남긴 명세 가운데 때가 된 것입니다. 「다시 볼 때」가 날짜로 시작하면 그 날부터, PR 번호(`#1234 합친 뒤`)로 시작하면 그 PR이 합쳐진 뒤부터 보입니다. 말로만 적은 때는 앱이 판단하지 않고, 개발 현황의 「나중에 볼 명세」에만 보입니다. 명세에 칸을 더해 일을 시작하거나 「다시 볼 때」를 미루면 없어집니다.
+  - 「내가 할 일」은 「했음」을 누르면 할 일 파일에서 빠집니다. 줄을 누르면 할 일 화면에서 그 일 하나가 펴집니다. 할 일 화면에는 따로 모아 두지 않습니다.
   - 저장하지 않고 나간 글은 「고치다 만 글」에 보이고, 차례의 수에는 넣지 않습니다.
   - 옆에는 최근 바뀐 글이, 위에는 찾기 칸이 있습니다. 찾기는 제목 · 파일 이름 · 본문을 봅니다.
   - 제목 아래 설명 줄에 글을 GitHub에서 받은 때를 적습니다. 왼쪽 목록에는 적지 않습니다.
@@ -72,47 +85,75 @@ code:
   - 화면의 줄과 에이전트가 받는 글(`pnpm agent:dev-status`, 앱 고치기 대화의 도구 `dev_status`)의 줄은 같습니다. 만드는 함수가 하나입니다(`buildDevStatus`). 맨 아래에서 그 글을 그대로 볼 수 있습니다.
   - 「PR 없는 일」은 이 컴퓨터의 작업 폴더와 GitHub에 올린 브랜치에서 저절로 찾습니다. 커밋하지 않은 파일도 셉니다. main에 이미 들어간 일은 브랜치 이름이 아니라 내용으로 가려 뺍니다. 사흘 고치지 않은 일은 「멈춘 일」에 모읍니다. 다른 컴퓨터의 일은 브랜치를 올렸을 때부터 보입니다.
   - 「겹치는 파일」은 하는 일끼리, 그리고 main과 합쳐 보아 정말 부딪히는 것입니다. 같은 파일을 고쳐도 합쳐지면 보이지 않습니다. 나중에 시작한 쪽이 맞춥니다. 받지 못한 커밋이나 아직 만들지 않은 명세처럼 합쳐 볼 수 없는 것은 고칠 파일이 같으면 그렇다고 적습니다.
+  - 두 갈래는 끝까지 합쳐 본 결과만 보입니다(12/27). 3.5초 안에 끝나지 않으면 앞서 끝까지 모은 것을 모은 때와 함께 보이고, 그런 것이 없으면 「모름」이라고 합니다. 모으기는 뒤에서 60초까지 이어집니다. 그래도 다 견주지 못하면 멈췄다고 알리고, 1분 뒤에 물으면 견준 데서 이어서 모읍니다. 앱이 꺼져 있으면 `pnpm agent:dev-status`가 스스로 모으고, 시간 안에 다 견주지 못하면 「모름」과 그 까닭을 적습니다. 덜 본 결과에는 이미 합친 일이 섞이기 때문입니다.
+  - 파일을 주면(`pnpm agent:dev-status <파일…>`, 도구 `dev_status`의 `files`) 그 파일을 고치는 다른 일만 알립니다(12/27): 열린 PR, PR 없는 작업 폴더, 올린 브랜치. 자기 일은 빼고, 사흘 넘게 멈춘 일과 다른 계정의 PR은 수만 적습니다. 막지는 않습니다.
   - main과 부딪히는데 맡은 대화가 없는 PR은 「멈춘 PR」에 까닭과 함께 보입니다.
   - `pnpm agent:dev-status <명세 번호>`는 그 명세의 「건드릴 영역」이 하는 일과 겹치는지 알립니다. 시작을 막지는 않습니다. 승인한 뒤 바뀐 칸과, 대화에서 승인받은 때 승인 줄에 적을 커밋과 해시도 알립니다.
   - 열린 PR을 받지 못하면 승인한 명세와 이어받을 명세를 시작할 수 있는 일로 보이지 않고 「모름」과 까닭을 적습니다. 누가 맡았는지 모르기 때문입니다.
   - 앱이 꺼져 있으면 에이전트가 받는 글에서 대화에 관한 줄만 빠지고, 맨 위에 그렇게 적힙니다.
+- **앱 이력**은 앱이 이 컴퓨터에서 만난 오류의 표입니다. [앱 이력](#/about/settings/app-history)에 적혀 있습니다.
 - **할 일**은 개발 현황에서 엽니다. 명세가 없는 일만 `.agents/todo.md`에 손으로 적습니다. 앞의 일이나 답을 기다리는 할 일은 시작할 수 있는 일에 나오지 않습니다. 같은 번호의 명세가 생기면 그 할 일은 보이지 않습니다. 화면에서 할 일을 더하고, 에이전트에게 맡길 수 있습니다. 정한 갈래 밖에 적어 읽지 못한 줄은 개발 현황과 할 일 화면의 맨 위에 알립니다.
 - **명세와 목표**는 글마다 상자 하나이고, 상태 · 영역으로 거르고 차례를 바꿉니다. 영역은 글마다 하나에서 셋이고, 하나라도 맞으면 나옵니다. 영역의 이름과 뜻은 `docs/about/index.yaml`에 적습니다. 명세 상자에는 맡은 에이전트와 최근 PR의 링크도 있습니다.
   - 정렬에서 「맡은 에이전트」를 고르면 에이전트마다 한 묶음으로 보이고, 맡은 이가 없는 명세는 끝에 모입니다.
   - 상태는 글에 적힌 승인과 완료 조건에서 셉니다. 근거와 확인이 적힌 조건만 끝난 것으로 셉니다. main의 글에서는 근거가 진짜여야 합니다: 적은 PR이 모두 이 저장소의 main에 합쳐졌고(제목 끝의 「(#번호)」), 적은 그림과 파일이 모두 저장소에 있어야 합니다. PR의 주소는 이 저장소의 `/pull/번호`일 때만 셉니다. 다른 저장소의 주소와 폴더만 적은 것은 근거로 세지 않습니다. GitHub가 아니라 받아 둔 main에서 읽으므로, 연결이 없어도 완료가 되돌아가지 않습니다. 아직 합치지 않은 초안은 근거의 꼴만 봅니다. `pnpm agent:dev-status`와 같은 함수(`readSpecDoc`)를 씁니다.
-  - 합치지 않은 초안은 열린 PR과 이 컴퓨터의 작업 폴더에서 찾습니다. 다른 계정이 연 PR은 제목만 보입니다.
-- **글 한 장**은 「내가 읽을 것」과 「에이전트가 읽을 것」으로 나눠 접고 폅니다. 비전 글에서는 사용자의 말 원문을 접어 두고 「내 말 원문 보기」로 폅니다. 정보 패널은 상태 · 영역 · 상위 목표 · 맡은 에이전트와 파일 · 고친 때를 보입니다.
-  - 글 머리줄은 왼쪽에 위치와 제목, 오른쪽에 행동(연필 · 「승인」 등)을 둡니다. 「승인」의 툴팁은 「승인 = 이대로 만들어도 됨」입니다. 따로 「묻기」 단추를 두지 않고, 글에 묻는 일은 오른쪽 레일의 에이전트 칸이 합니다(연 글이 붙습니다).
+  - 합치지 않은 초안은 열린 PR과 이 컴퓨터의 작업 폴더에서 찾습니다. 다른 계정이 연 PR은 제목만 보입니다. 대화의 「맡은 명세」처럼 경로만 적힌 링크로 열어도, main에 없는 글이면 그 초안이 「아직 합치지 않은 초안입니다」와 함께 열립니다. 다른 계정의 초안은 이렇게 열지 않습니다.
+- **명세 한 장**은 보고서처럼 열두 칸으로 보입니다. 번호와 이름은 모든 명세에서 같습니다. 제목 아래에 한 줄 설명이 있습니다. 승인하기 전과 뒤에 펼쳐 두는 칸이 다릅니다.
+  - 승인하기 전에는 「승인할 내용」을 펼쳐 보입니다: 1 목표 · 2 배경 · 3 변경 · 4 정할 것 · 5 위험 · 6 확인할 것. 적지 않은 칸은 「적혀 있지 않음」이라고 보입니다.
+  - 「자세한 내용」은 칸마다 한 줄이고 누르면 펼칩니다: 7 작업 계획 · 8 완료 조건 · 9 하지 않을 것 · 10 건드릴 영역 · 11 참고 · 12 승인. 없는 칸은 보이지 않습니다.
+  - 옛 이름으로 쓴 명세도 파일을 고치지 않고 같은 칸으로 보입니다. 「내가 읽을 것」의 네 칸은 3–6번이고, 자세한 「변경」과 「바꿀 것」은 7번입니다. 정한 이름이 아닌 칸은 11번에 제목 그대로 모입니다.
+- **글 한 장**도 같은 틀에서 봅니다. 비전 글에서는 사용자의 말 원문을 접어 두고 「내 말 원문 보기」로 폅니다. 정보 패널은 상태 · 영역 · 상위 목표 · 맡은 에이전트와 파일 · 고친 때를 보입니다.
+  - 글 머리줄은 왼쪽에 위치와 제목, 오른쪽에 연필을 둡니다. 글 전체의 결정은 늘 보이는 하단 띠에 있습니다. 띠의 왼쪽은 남은 것과 누르면 일어날 일이고, 오른쪽은 「의견」과 결정 단추입니다. 적은 의견이 있으면 「의견」 대신 「의견 n개 보내기」입니다. 답하지 않은 「정할 것」이 있으면 승인 대신 「정할 것 보기」가 그 자리로 갑니다. 결정할 것이 없는 글에는 띠가 없고, 적은 의견이 있을 때만 나옵니다. 명세의 단추는 「진행 승인」이고, 툴팁이 「이대로 만들어도 됨」과 만든 뒤에 누를 「확인함」을 알립니다. 목표의 단추는 「승인」입니다. 따로 「묻기」 단추를 두지 않고, 글에 묻는 일은 오른쪽 레일의 에이전트 칸이 합니다(연 글이 붙습니다).
   - 상태가 있는 글(명세 · 목표)은 머리줄 바로 아래 한 줄 띠에 왼쪽에 지금 상태, 오른쪽에 완료 조건이 있으면 「완료 조건 n/m」을 보입니다. 단위(PR)의 진행 수와 설명 글은 띠에 두지 않고, 닫지 않습니다. 상태가 없는 글에는 띠가 없습니다.
-- **승인한 명세**는 제목 아래, 「내가 읽을 것」 위에 구현의 진행을 보입니다.
-  - 「진행」은 단위(PR)마다 기다림 · 구현 중 · 내 답을 기다림 · 합침을 보이고, 제목 옆에 `1/6`처럼 합친 수를 적습니다. 수는 PR에서 세고 글에 적지 않습니다. 명세 목록과 문서 홈에는 보이지 않습니다.
-  - 맡은 브랜치가 승인한 칸이나 이미 있던 물음 · 판단을 바꾸면, 합치기 전에도 「진행」 옆에 PR 번호와 바뀐 칸의 이름을 보입니다. 브랜치가 갈라진 때의 글을 읽지 못하면 「견주지 못함」으로 보입니다.
+- **목표 한 장**은 왜 정했는지와 무엇이 되면 이룬 것인지를 보입니다.
+  - 「배경과 이유」는 배경 · 이유 · 고르지 않은 방향 · 다시 볼 때입니다. 2026-12-29부터 정하는 목표는 이 네 칸이 비면 승인할 수 없고, 빈 칸이 화면에 보입니다. 앞의 목표는 그대로 두고, 앱이나 에이전트가 배경을 지어내지 않습니다.
+  - 「이룬 것으로 볼 조건」은 조건마다 채우는 명세와 확인하는 방법을 보입니다. 명세가 머리말 `meets`에 적은 조건입니다. 없으면 「채우는 명세 없음」입니다. 번호 없이 적은 줄도 그 아래에 그대로 보입니다. 다른 계정의 초안은 세지 않습니다.
+  - 조건 아래에 할 명세가 한 줄씩 있고(조각 수 · 영역 · 고위험 파일), 누르면 그 자리에서 「승인할 내용」 여섯 칸을 폅니다. 명세의 물음도 거기서 답합니다. 조건마다 채우는 명세가 있으면 하단 띠에서 목표와 명세를 한 번에 승인합니다. 아직 할 수 없으면 띠가 까닭을 글로 보입니다.
+  - 그때 이 글들을 쓰지 않은 에이전트가 빠진 조건, 서로 어긋나는 명세, 지난 목표와 닮은 것을 찾아 같은 화면에 보입니다. 다 본 뒤에만 승인할 수 있습니다. 찾은 것이 있어도 승인할지는 사용자가 정합니다.
+  - 「승인하고 시작」은 목표와 남은 명세를 PR 하나로 승인하고, 명세들을 「맡긴 명세」에 넣어 시작합니다. 첫 조각은 승인이 main에 합쳐진 뒤에 엽니다. 화면을 연 뒤 글이 하나라도 바뀌었으면 아무것도 승인하지 않습니다.
+  - 명세를 모두 하면 이 일을 하지 않은 에이전트가 목표의 조건을 하나씩 봅니다. 결과는 채워짐 · 모자람 · 확인 못 함이고, 근거를 붙입니다. 결과는 앱이 연 그 대화의 답에서만 읽습니다. 만든 대화가 적는 길은 없습니다. 답을 읽지 못하면 한 번 더 묻고, 두 시간 안에 끝나지 않으면 「확인 전」으로 남깁니다.
+  - 목표의 쪽 맨 위에 마지막 「목표의 보고」가 남습니다. 조건마다의 결과와 근거를 보이고, 조건에 없어 하지 않은 생각은 「다음에 할 것」에 적습니다. 「확인할 차례」인 조건은 사용자가 봅니다.
+  - 조건을 적은 목표를 승인한 뒤 배경 · 이유 · 조건을 바꾸면, 목표는 다시 승인을 기다리고 그 조건을 채우는 명세만 멈춥니다. 목표의 승인을 취소하거나 목표를 끝내도 멈춥니다.
+  - 바꾸거나 그만둔 목표는 바꾼 이유 · 배운 것 · 다시 하지 않을 것을 먼저 보이고, 처음의 배경과 이유를 그 아래에 보입니다. 이 칸이 비면 검사가 막습니다.
+  - 배경도 조건도 적지 않은 옛 목표는 글 그대로 보입니다.
+- **승인한 명세**는 어디까지 됐는지를 먼저 보입니다. 맨 위 「지금 어디까지」에 7 작업 계획 · 8 완료 조건 · 6 확인할 것을 펼치고, 나머지 칸은 그 아래 「승인한 내용」에 승인한 날짜와 함께 한 줄씩 접습니다. 승인한 뒤 승인받은 칸이 바뀌었거나 「앱에서 승인」이 남은 명세는 다시 읽고 승인하도록 승인하기 전의 모양으로 보이고, 진행은 「승인할 내용」 위에 둡니다.
+  - 「완료 조건」은 조건마다 한 줄이고, 오른쪽에 확인하는 방법과 근거의 수를 보입니다. `[x]`는 있지만 앱이 읽을 근거가 없으면 「체크만 있음」, 둘 다 없으면 「아직 근거 없음」입니다. 앱이 줄로 보인 두 칸(7 · 8)은 「명세에 적은 글 보기」로 원문과 근거의 링크를 폅니다.
+  - 「작업 계획」(다시 승인할 명세에서는 「진행」)은 단위(PR)마다 기다림 · 구현 중 · 내 답을 기다림 · 합침을 보이고, 제목 줄에 `PR 1/6 합침`처럼 합친 수를 적습니다. 수는 PR에서 세고 글에 적지 않습니다. 명세 목록과 문서 홈에는 보이지 않습니다.
+  - 「진행」의 줄을 누르면 그 PR이 한 일을 세 줄까지 보입니다. 앱이 PR 설명의 「변경」에서 읽고, 요약을 새로 만들지 않습니다. 아직 PR이 없는 줄은 명세가 그 단위에 적은 할 일을 보이고, 적은 것이 없으면 그렇다고 말합니다.
+  - 펼친 줄에서 물을 수 있습니다. 그 PR을 만든 대화가 있으면 그 대화를 열고, 없으면 PR의 주소와 한 일을 붙인 앱 개발 대화를 오른쪽 사이드바에서 새로 엽니다. 폰에서는 아래에서 올라오는 시트로 엽니다. 보내기 전까지 아무것도 보내지 않습니다.
+  - 맡은 브랜치가 승인받은 칸을 바꾸면, 합치기 전에도 「진행」 옆에 「PR #41이 완료 조건을 바꿈」처럼 보입니다. 새 물음이나 판단만 더한 것은 보이지 않습니다. 새 양식에서 이미 있던 물음을 바꾸면 「승인할 내용」을 바꾼 것으로 보입니다. 브랜치가 갈라진 때의 글을 읽지 못하면 「PR #41이 바꾼 칸을 확인하지 못함」으로 보입니다.
   - 합친 PR은 제목이 그 명세를 말하거나, 그 명세 파일을 고쳤거나, 명세의 단위 줄에 번호가 적혀 있을 때 셉니다. 커밋의 본문만으로는 세지 않고, 제목과 본문이 다른 명세를 말하면 제목을 따릅니다. 그 명세를 말하지 않고 다른 명세를 새로 더한 합친 PR도 세지 않습니다.
   - 열린 PR이나 합친 PR이 단위를 적지 않았거나 명세에 없는 단위를 적었으면 어느 단위인지 짐작하지 않고 그렇다고 알립니다.
   - 구현 중인 단위의 것이 아닌 물음에 답하지 않았으면 「내 답을 기다림」을 「진행」 제목 옆에 한 번만 보입니다.
   - 명세가 다른 글과 부딪히면 에이전트가 앱 문서를 근거로 정하고 그 명세의 「판단」 칸에 적습니다. 화면은 「에이전트가 정한 것」으로 부딪힌 것 · 판단 · 근거 글의 링크를 보입니다. 링크가 없으면 없다고 적습니다.
   - 「다르게 정하기」로 바꾸면 사용자의 말이 그 판단 아래에 적히고, 맡은 대화가 한 번 받습니다. 맡은 앱 안 대화가 없으면 알림은 가지 않습니다. 아직 합치지 않은 판단은 그 대화에서 말합니다. 화면에서 정한 기록이 없는 「바꿈」 줄은 사용자의 말로 보이지 않고 기록이 없다고 적습니다. 기록은 사용자가 화면에서 저장하거나 되돌린 때만 만듭니다. 사용자가 거둔 말을 에이전트가 똑같이 다시 적어도 사용자의 말로 보이지 않습니다. 에이전트가 낸 글이 「바꿈」 줄을 더하거나 옮기거나 지우면 승인되지 않습니다. 앱에서 정한 말이 나중에 글에서 빠지면 어느 판단인지 알립니다.
-  - 에이전트가 정하지 못한 것은 「정할 것」으로 제목 바로 아래에 보이고, 그 자리에서 선택지를 골라 답합니다. 맡은 대화가 아직 합치지 않은 물음도 문서 홈과 개발 현황에 한 번 보입니다.
-- **고치기**는 글 머리의 연필로 합니다. 글마다 길이 셋 가운데 하나이고, 정보의 「내가 고칠 때」에 보입니다.
-  - 직접: 목표와 결정 기록입니다. 노트와 같은 편집기가 읽던 자리에서 열립니다.
-  - 말로 먼저: 명세 · 기준 · 에이전트 지침과 만 자가 넘는 글입니다. 바꿀 것을 말로 적으면 에이전트가 파일을 바꾸지 않고 고친 글과 여파를 보이고, 사용자가 「승인」을 눌러야 들어갑니다. 직접 고칠 수도 있습니다. 지침에 관한 소개 글 넷도 이 길입니다. 바꿀 것을 적는 화면에는 그 글을 받는 에이전트의 환경이 이름으로 보입니다. 그 글을 가리키는 파일도 이름으로 보이고(30개까지, 넘으면 수), 누르면 그 파일이 열립니다.
-  - 읽기만: 완료한 명세 · 앱 소개 · 작업 기록과 앱이 모아 만드는 글입니다. 연필이 없습니다.
-  - 잠긴 글을 직접 고치면 저장하기 전에 「여파 물어보기」를 권합니다. 묻지 않고도 저장됩니다.
-  - 폰에서는 원문을 고치지 않고 모두 말로 맡깁니다.
+  - 에이전트가 정하지 못한 것은 「정할 것」으로 제목 바로 아래에 보입니다. 그 자리에서 문서 홈의 「정할 것」과 같은 방법으로 고르고 저장합니다. 승인하기 전의 명세에서는 「4 정할 것」 안에서 같은 방법으로 답합니다. 맡은 대화가 아직 합치지 않은 물음도 문서 홈과 개발 현황에 한 번 보입니다.
+- **고치기와 묻기**는 고칠 수 있는 글이면 모두 같습니다.
+  - 한 곳만: 글을 고르면 바로 아래에 메뉴가 나옵니다. 「수정」은 그 자리를 편집기로 열고, 「대화에 첨부」는 고른 글을 대화에 붙입니다. 빈 칸은 「쓰기」로 엽니다. 고친 글은 파일의 그 자리에만 들어갑니다. 「승인」 칸은 단추가 적는 기록이라 한 곳만 고칠 수 없습니다.
+  - 전체: 연필은 글 전체의 편집기를 열고, 사이드바의 「에이전트 대화」는 글 전체를 두고 묻거나 요청합니다. 고치는 중이면 아직 저장하지 않은 줄이 대화에 붙습니다. 승인하기 전의 명세에는 빈 칸과 줄 수가 보입니다.
+  - 내가 고친 것은 「저장」하면 들어갑니다. 그 전에는 사이드바 「수정 검토」에 보입니다. 에이전트가 고친 것은 「승인」해야 들어갑니다.
+  - 글만 바꿔 달라고 하면 에이전트는 그 대화에 「제안」 카드를 엽니다(`guide_propose`). 카드에서 바뀐 줄을 보고 「승인」하면 저장과 같은 길로 들어갑니다. 「거절」하거나 그새 글이 바뀌었으면 아무것도 바뀌지 않습니다. 카드에서 글을 고쳐 승인하거나 의견을 보낼 수 있습니다(12/28, [규칙](#/about/project)과 같음). 명세의 「승인」 칸은 카드로 바꾸지 못합니다. 코드와 함께 바뀌는 글은 카드 없이 그 PR에 들어갑니다.
+  - 완료한 명세 · 앱 소개 · 작업 기록과 앱이 모아 만드는 글은 고치지 않고 묻기만 합니다. 까닭은 「잠금」 스위치의 툴팁에 있습니다. 지침에 관한 소개 글 넷은 고칠 수 있습니다.
+  - 글을 고르면 메뉴의 「의견」이 그 문단 바로 아래에 입력란을 엽니다. 적은 의견은 보내기 전까지 이 컴퓨터에만 글마다 남고, 다른 화면을 보고 와도 그 자리에 있습니다. 글이 바뀌어 자리를 찾지 못하면 고른 글과 함께 글 끝에 보입니다.
+  - 「의견 n개 보내기」는 한 글의 의견을 자리와 함께 한 번에 보냅니다. 에이전트가 고친 글을 만들어 보이고, 질문에는 답합니다. 보내지 않은 의견이 있을 때 승인을 누르면 먼저 보낼지, 삭제하고 승인할지 묻습니다.
+  - 폰에서는 직접 고치지 않고 묻거나 요청합니다. 바꿀 것을 말로 적으면 에이전트가 파일을 바꾸지 않고 고친 글과 여파를 보입니다. 그 글을 받는 에이전트의 환경과 그 글을 가리키는 파일도 이름으로 보입니다.
 - **저장**하면 앱이 그 글만 바꾼 PR을 엽니다. 검사가 통과하면 저절로 합칩니다. 고위험 영역의 글은 저절로 합치지 않고 「합치기 전 브리핑」으로 사용자의 차례가 됩니다. 「잠금」 스위치로 잠그는 PR만 예외입니다.
   - 그새 main의 글이 바뀌었으면 PR을 열지 않습니다. 새 글 위에 내가 바꾼 곳을 얹어 보입니다.
   - 검사가 떨어지거나 다른 PR과 부딪히면 「막힌 PR」로 보이고, 에이전트에게 맡기거나 다시 시도하거나 버립니다. 합치기 전에는 어느 때나 「버리기」가 있고, 버리면 쓴 글을 돌려줍니다. 속성까지 고친 글은 편집기 대신 「변경사항」으로 보입니다. 앱은 이레까지 PR을 살피고, 그래도 끝나지 않으면 그만 보고 알립니다.
+  - 「다시 시도」는 떨어진 검사를 GitHub에서 다시 돌립니다(12/28). 앱 고치기 대화와 중앙도 `doc_pr_retry`로 막힌 PR을 다시 시도합니다. 글과 합치는 조건은 바뀌지 않습니다. 승인 · 버리기 · 맡기기와 잠금을 바꾸는 PR의 다시 시도는 사용자만 합니다.
   - 그 글을 고치고 있는 대화가 있으면 PR을 따로 열지 않고 그 대화에 전합니다. 대화가 글에 넣지 않으면 쓴 글을 돌려줍니다.
   - 앞에 저장한 것이 바뀐 main에 맞지 않으면 새로 누른 것을 적지 않고, 앞의 글을 돌려줍니다. 얹지 못한 줄은 고치다 만 글에 남습니다.
   - 합친 뒤 7일 동안 「되돌리기」가 있습니다. 되돌리면 앞의 글과 같아집니다. 잠긴 글을 합치면 알림 종에 소식이 하나 옵니다.
   - GitHub에 닿지 못하면 이 컴퓨터에 두었다가 연결된 뒤 한 번만 보냅니다.
-- **승인**은 「내가 읽을 것」의 네 칸이 모두 있는 글에서 단추로 합니다. 명세는 쓰지 않은 에이전트가 자세한 글과 견준 뒤에만 단추가 나옵니다. 앱은 건드리는 고위험 · 잠긴 파일을 그 자리에 적습니다.
+- **승인**은 「승인할 내용」의 여섯 칸이 모두 있고 스무 줄 안인 글에서 단추로 합니다(옛 양식의 명세는 변경 · 정할 것 · 위험 · 확인할 것의 네 칸과 열 줄). 화면에 보이는 글이 없는 칸(숨은 주석만 있는 칸)은 빈 칸입니다. 코드 상자의 글은 보이는 글로 세고, 숨은 주석 속의 제목은 칸으로 읽지 않습니다. 새 양식에서는 제목의 괄호 말도 승인한 글이고, 「승인」 칸 아래에 더한 다른 칸도 견준 글입니다. 「정할 것」의 물음과 그 아래의 배경 · 선택도 승인한 글이라, 승인한 뒤 바뀌면 다시 승인을 기다립니다. 물음 아래의 `답:` 줄, 새 번호로 더한 물음, 완료 조건의 [x] · 근거 · 확인은 승인을 풀지 않습니다. 명세는 쓰지 않은 에이전트가 완료 조건 · 하지 않을 것을 비롯한 자세한 글과 견준 뒤에만 단추가 나옵니다. 승인하면 머리말의 `status`를 지우고, 승인을 취소하면 다시 적습니다. 앱은 건드리는 고위험 · 잠긴 파일을 그 자리에 적습니다.
   - 견줌이 실패하면 앱이 쉬었다가 두 번까지 다시 하고, 그 뒤에는 「다시 시도」로 합니다. 결과가 글에 들어가지 못했으면 다시 묻지 않고 적기만 다시 합니다. 견준 뒤 글이 바뀌었거나 견준 글을 알 수 없으면 다시 견줍니다.
+  - 초안을 쓰는 대화에는 견준 결과를 넣어 달라고 전합니다. 같은 줄이 그 대화의 글이나 main에 이미 있으면 전하지 않습니다. 대화가 일을 멈춘 동안에는 다시 전하지 않고, 줄을 넣지 않은 채 차례를 마쳤으면 쉬었다가 두 번까지 다시 전합니다.
   - 바뀌는 곳은 원문 그대로 보입니다. 링크의 주소 · 들여쓰기 · 빈 줄이 바뀐 것도 보입니다.
-  - 승인한 뒤 다섯 칸(내가 읽을 것 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역)이 바뀌면 다시 「승인 기다림」이 되고 바뀐 곳을 보입니다. 사용자가 화면에서 고친 것은 승인으로 적습니다. 앱이 연 PR을 합친 기록이 있을 때만 그렇게 세고, 에이전트가 적은 `고침:` 줄은 세지 않습니다.
-  - 이미 바뀐 칸이 있거나 저장한 글에 다른 사람의 고침이 섞이면, 저장은 들어가지만 승인이 아닙니다. 「승인」을 따로 누릅니다.
+  - 승인한 뒤 다섯 칸(승인할 내용 · 목표 · 완료 조건 · 하지 않을 것 · 건드릴 영역)이 바뀌면 다시 「승인 기다림」이 되고 바뀐 곳을 보입니다. 사용자가 화면에서 고친 것은 승인으로 적습니다. 앱이 연 PR을 합친 기록이 있을 때만 그렇게 세고, 에이전트가 적은 `고침:` 줄은 세지 않습니다.
+  - 이미 바뀐 칸이 있거나 저장한 글에 다른 사람의 고침이 섞이면, 저장은 들어가지만 승인이 아닙니다. 「진행 승인」을 따로 누릅니다.
   - 대화에서 말로 한 승인은 2026-12-25부터 그 승인 줄이 main에 들어온 글과 견줍니다. 그 앞의 승인은 견주지 않습니다.
   - 맡은 대화에는 승인이 main에 들어간 뒤에 알립니다. 대화에서 말로 한 승인도 그 승인 줄이 main에 들어오면, 그 명세를 맡아 기다리던 대화에 한 번 알립니다.
+  - 사용자가 「승인」을 누른 것은 앱이 연 PR에 칸의 해시와 함께 기록합니다. 대화의 초안에 한 승인은 그 대화의 PR이 합쳐진 뒤, 누른 때와 칸이 같으면 앱이 PR을 따로 열어 기록합니다. [카드 없이 합치기](#/about/agents/central-rules)는 이 기록만 봅니다.
+  - 대화에서 말로 승인한 명세가 고위험 파일을 적었고 견준 결과가 「맞음」이면 「앱에서 승인」이 보입니다. 누르면 앱이 PR을 열어 위의 기록을 남깁니다. 처음 승인한 날은 그대로입니다. 컴퓨터에서는 정보의 「승인」 줄에, 폰에서는 하단바 바로 위에 있습니다.
   - 「승인 취소」는 정보의 속성에 있습니다. 취소한 명세의 PR은 앱이 합치지 않습니다.
   - 앱 밖 에이전트가 낸 초안은 단추로 승인하지 않고 그 에이전트에게 말합니다.
 - **완료의 확인**은 명세의 맨 위 「확인할 것」에서 합니다. 「사용자 확인」을 붙인 조건이 여기와 내 차례에 함께 나옵니다.
@@ -125,17 +166,21 @@ code:
   - 실제 기기, 실제 계정, 사람의 눈이 있어야 확인할 수 있는 조건에는 그 에이전트가 「확인 못 함」과 이유를 답합니다. 이유가 없으면 받지 않습니다. 이 조건은 「사용자 확인」 조건과 같은 자리에 이유와 함께 나오고, 사용자가 「확인함」을 눌러야 채워집니다. 「아님」을 누르면 고친 뒤 다시 확인합니다.
   - 「확인 못 함」은 앱이 연 PR의 커밋에도 기록합니다. 에이전트가 글에 「맞음」을 적거나 조건의 글이나 번호를 바꿔도 사용자의 확인을 거칩니다. 그 조건을 글에서 지우면 확인할 것에 「글에서 없어짐」으로 남고, 없애도 되면 「확인함」을 누릅니다. 앱이 연 확인이 바로 그 글의 조건에 새로 맞음이나 어긋남을 답하면 기록을 지웁니다. 같은 번호에 다른 조건을 적어 확인받아도 앞의 기록은 남습니다. 명세 파일의 이름을 바꿔도 기록이 따라갑니다. 조건의 글을 바꿔 다른 명세로 옮기고 원래 명세를 지우면 따라가지 않습니다. 앱이 이 기록을 읽지 못한 동안에는 어떤 명세도 「완료」로 보지 않고, 확인하는 대화도 열지 않습니다.
   - 확인하는 대화나 승인 전에 견주는 대화의 계정이 돈을 낼 수 있거나 확인되지 않으면 앱이 스스로 열지 않고 이유를 알립니다. 추가 사용량을 모르면 10분까지 새로 읽습니다. 그래도 몰라 열지 않은 확인은, 나중에 읽게 되면 같은 글에 한 번만 더 봅니다. 열지 않은 견줌은 10분씩 쉬며 두 번까지 다시 봅니다. 사용자가 누르면 엽니다.
+  - 앱이 스스로 여는 확인과 승인 전 견줌은 한 컴퓨터만 합니다. 먼저 개인 저장소에 맡는다고 적고, 1분쯤 뒤에도 그 컴퓨터가 맡고 있을 때만 엽니다. 확인은 실패하면 바로 풉니다. 견줌은 두 번 다시 한 뒤에도 실패하면 풉니다. 꺼지면 3시간 안에 풀립니다. 풀리면 다른 컴퓨터가 이어받습니다. 개인 저장소에 닿지 않으면 10분 뒤 다시 봅니다. 개인 저장소가 없으면 맡지 않고 바로 엽니다. 사용자가 누른 확인은 어느 컴퓨터에서나 바로 엽니다.
+  - 결과를 올리기 직전에 main과 열린 PR을 다시 봅니다. 다른 컴퓨터가 같은 글로 연 결과 PR이 있으면 이 컴퓨터의 결과를 들고 기다립니다. 그 PR이 닫히거나 연 지 한 시간이 지나도 열려 있으면 이 컴퓨터의 결과를 올립니다. 그 PR이 합쳐지면 두 결과를 견주어 나쁜 쪽을 남깁니다. 「맞음」이 먼저 합쳐졌어도 이 컴퓨터가 찾은 「어긋남」이나 「빠짐」을 그 위에 적습니다. 그사이 명세를 완료해 옮겨 적지 못하면 「막힌 PR」로 알립니다.
   - 확인하는 대화가 사용량 한도에 걸리면 실패로 세지 않고, 한도가 풀리면 이어 갑니다. 앱이 다시 켜져도 이어 갑니다. 진척 없이 3번 되풀이하면 이유와 함께 실패로 남깁니다.
   - 그 확인이 실패하면 다시 열지 않고 내 차례의 「막힌 PR」 갈래에 한 번 알립니다. 명세에서 「다시 확인」을 누릅니다.
   - 모든 조건이 확인을 지나고 열린 PR이 없으면 앱이 「완료」로 보입니다. 완료한 명세의 「다시 열기」에서 모자란 조건을 고르면 그 확인을 지우고 「진행 중」으로 돌아옵니다. `archive/`에 있는 글은 꺼냅니다.
   - 근거 줄의 PR 번호와 파일은 링크입니다.
-- **에이전트 지침**은 환경 넷마다 에이전트가 실제로 받는 글과, 규칙 · 스킬 · 디자인 원칙 · 배포와 관리, 지침을 다루는 법을 보입니다([지침이 전달되는 길](#/about/agents/agent-guides)). 화면마다 주소가 하나입니다(`#/docs/guides/<환경 · 묶음 · locks>`).
+- **에이전트 지침**은 환경 다섯마다 에이전트가 실제로 받는 글과, 규칙 · 스킬 · 디자인 원칙 · 배포와 관리, 지침을 다루는 법을 보입니다([지침이 전달되는 길](#/about/agents/agent-guides)). 화면마다 주소가 하나입니다(`#/docs/guides/<환경 · 묶음 · locks>`).
+  - 첫 화면의 「내 규칙」은 사용자가 바로 고치는 공통 규칙과 프로젝트 규칙이고, 그 아래에 라이브러리의 문서가 있습니다(12/28). 누르면 고치는 화면이 열립니다. 환경 화면에서도 사용자의 글에는 줄에 「수정」이 있습니다. 중앙 · 프로젝트 · 라이브러리의 환경 화면에서는 앱에 든 글도 내 글로 바꿉니다([지침이 전달되는 길](#/about/agents/agent-guides)).
+  - 관리자 앱이 아니면 환경 셋(중앙 · 프로젝트 · 라이브러리)과 「내 규칙」 · 「라이브러리」만 보입니다. 앱의 코드에 있는 글은 읽기만 합니다. 앱 개발의 글(앱 개발 환경 둘 · 양식 · 규칙 · 스킬 등)은 보이지 않고, 그 주소는 지침을 설명하는 소개의 글을 엽니다.
   - 소개에 같은 글이 있던 규칙과 스킬(머리말 `source:`)은 지침 글 하나로만 보입니다. 그 소개 글의 결정은 지침 글의 끝에 잇고, 옛 소개 주소는 그 글로 엽니다. 이 글들은 승인해야 바뀌므로 「확인 전」으로 세지 않습니다.
 - **맡은 에이전트**는 열린 PR 설명의 `명세:` 줄에서 읽습니다. 앱 안 대화는 이름으로 보이고 누르면 그 대화가 열립니다. 앱 밖 에이전트는 「앱 밖」으로 보입니다. 바뀐 파일이 없는 초안 PR도 「진행 중」으로 셉니다.
   - 맡은 이가 없는 승인한 명세에는 「에이전트에게 맡기기」가 있고, 사흘 멈춘 명세에만 「이어받기」가 있습니다. 명세에 조각이 적혀 있으면 PR이 없는 조각을 맡기고, 그런 조각이 둘 이상이면 고릅니다(처음 것이 기본). 다른 조각에 열린 PR이 있어도 남은 조각은 맡길 수 있습니다. 조각을 적지 않은 PR이 있으면 명세 전체를 맡은 것으로 봅니다. 누가 맡았는지 모르면(GitHub에 닿지 않을 때) 둘 다 보이지 않습니다.
   - 글 옆의 「에이전트 대화」는 맡은 대화를 엽니다. 맡은 대화가 없으면 이 글을 붙인 새 대화의 입력란을 엽니다. 앱 밖이 맡았으면 그렇다고 알리고 PR로 잇습니다. 폰에서는 글 머리의 「대화」가 같은 일을 합니다.
 - **자물쇠**는 에이전트가 사용자의 승인을 받아야 고칠 수 있는 글입니다. 잠긴 글 목록(`.agents/rules/development.md`)에서 읽고, 목록을 읽지 못하면 모두 잠긴 것으로 보입니다.
-- **「잠금」 스위치**는 글의 「정보」에 있고, 글 하나를 잠그거나 풉니다. 앱 소개의 글에도 있습니다.
+- **「잠금」 스위치**는 글의 「정보」에 있고, 글 하나를 잠그거나 풉니다. 앱 소개의 글에도 있습니다. 앱 문서에서는 스위치에 마우스를 올리면 에이전트가 승인을 받고 고치는지, 묻지 않고 고치는지 보입니다.
   - 누르면 앱이 잠긴 글 목록에 그 글을 넣거나 빼는 PR을 엽니다. 목록은 한 줄만 바뀝니다. 목록에서 만드는 Claude Code 설정(`.claude/settings.json`)도 함께 맞춥니다.
   - 잠그는 PR은 검사가 통과하면 자동으로 합쳐집니다. 푸는 PR은 앱이 합치지 않습니다. 사용자가 GitHub에서 직접 합칩니다.
   - 합쳐질 때까지 스위치는 그대로이고 「바뀌는 중」이 보입니다. 풀기가 GitHub의 합치기를 기다리는 동안에는 글을 열 때마다 그 PR을 한 번 봅니다. 막히면 이유와 「다시 시도」가 보입니다. 다시 시도하면 앞의 PR을 닫고 지금의 목록에서 새로 엽니다.
@@ -161,16 +206,36 @@ code:
 ### 지킬 것
 - 글의 정본은 GitHub의 main입니다. 작업 폴더의 고치는 중인 글은 초안으로만 보입니다.
 - 왼쪽 목록 · 영역 · 묶음은 `docs/about/index.yaml` 한 곳에서 읽습니다. 화면 코드에 이름을 적지 않습니다.
-- 관리자 앱이 아니면 앱 소개만 보입니다.
+- 관리자 앱이 아니면 앱 문서의 글은 앱 소개와, 앱을 쓰는 대화(중앙 · 프로젝트 · 라이브러리)의 지침만 보입니다. 앱 개발의 글은 보이지 않습니다.
 - 다른 계정의 PR에서 온 글은 본문을 보이지 않고 세지 않습니다.
 - 저장 · 승인 · 답 · 확인 · 다시 열기 · 되돌리기는 화면의 사용자만 합니다. 에이전트의 요청은 거절합니다.
 - PR 하나는 고친 글만 바꿉니다. 고치지 않은 줄과 머리말은 그대로 둡니다.
 - 저장소에 대화의 링크와 이 컴퓨터의 경로를 적지 않습니다.
 ### 결정
+- **항목 하나의 판단은 그 항목의 바로 아래에, 글 전체의 결정은 늘 보이는 하단 띠에 둔다. 「정할 것」은 한 화면에 모으고, 고르기와 저장을 나누고, 카드 아래의 「저장」이 고른 답을 한 번에 보낸다.** (2026-12-29)
+  - 까닭: 결정 단추의 자리가 글마다 달랐다. 다 읽은 뒤 단추를 찾으러 올라가지 않는다. 선택지를 누른 것이 바로 답으로 저장되면 자세히 보려고 누를 수 없고, 물음마다 저장하면 맡은 대화가 답을 나눠 받는다(12/27).
+  - 다시 볼 때: 띠가 글을 가려 읽기 불편하거나, 고르고 저장을 잊는 일이 되풀이될 때.
+  - 출처: 사용자 결정 「이 모양으로 만들고 결정 저장을 저장으로 적자」(명세 177), 피드백 2026-12-27 14:08
+- **명세는 목표와 배경부터 시작하는 열두 칸의 보고서로 보인다. 앞의 여섯을 읽고 승인한다.** (2026-12-26)
+  - 까닭: 「내가 읽을 것」과 「에이전트가 읽을 것」은 무엇이 있는지 말하지 않았고, 칸의 이름과 차례가 명세마다 달랐다. 승인한 글을 고치면 다시 승인받아야 하므로 옛 파일은 두고 화면이 맞춘다.
+  - 다시 볼 때: 접힌 「자세한 내용」을 거의 늘 펼쳐 보게 될 때.
+  - 출처: 피드백 2026-12-26 19:23(시안 spec-sections)
+- **피드백을 앱 문서 안으로 조금씩 옮긴다. 첫 단계로 왼쪽 목록에 「피드백」 줄을 두고, 레일의 피드백 단추는 남긴다(명세 142).** (2026-12-26)
+  - 까닭: 앱을 고치는 글과 피드백을 한곳에서 보아 구조를 단순하게 한다. 한꺼번에 옮기지 않고 써 보며 정한다.
+  - 다시 볼 때: 피드백 줄을 레일 단추보다 자주 쓰게 될 때.
+  - 출처: 사용자 결정(시안 spec142-list)
+- **「진행」의 줄을 펼쳐 한 일을 읽고 거기서 묻는다. 「정보」에는 「잠금」만 두고, 누가 어떻게 고치는지는 툴팁으로 옮긴다. 승인받은 칸이 바뀔 때만 경고한다.** (2026-12-26)
+  - 까닭: PR을 열지 않으면 무엇을 했는지 알 수 없었다. 「정보」의 설명 줄 셋은 늘 볼 필요가 없다. 물음과 판단은 화면의 다른 자리에 이미 보인다. 명세 133의 「정보」 줄과 다르고, 이 결정이 앞선다.
+  - 다시 볼 때: 사용자가 「잠금」의 툴팁을 찾지 못하거나, 한 일 세 줄로 모자랄 때
+  - 출처: 사용자 결정
 - **글 머리줄에 「묻기」 단추를 더하지 않고, 상태와 완료 조건은 그 아래 한 줄 띠에 지금 값만 보인다. 「승인」의 뜻은 툴팁에 둔다.** (2026-12-25)
   - 까닭: 상태와 완료 조건이 오른쪽 정보 칸에만 있어 칸을 닫으면 보이지 않았다. 머리줄에 「묻기」 단추를 더하는 대신 오른쪽 레일의 에이전트 칸을 쓴다.
   - 다시 볼 때: 띠가 다른 알림 줄과 겹쳐 글 위가 붐빌 때.
   - 출처: 사용자 결정(시안 docs-head 안 B)
+- **명세의 승인 단추는 「진행 승인」이다. 상태 이름 · 「확인함」 · 목표의 단추 · 명세 파일에 적는 말은 그대로다.** (2026-12-26)
+  - 까닭: 「승인」이라고만 적으면 만든 뒤에 확인했다는 뜻으로 읽혔다. 피드백 화면은 만들기 전을 이미 「진행 승인」이라고 부른다.
+  - 다시 볼 때: 목표의 단추도 같은 이름으로 부르기로 할 때.
+  - 출처: 피드백 2026-12-25 13:33
 - **글마다 「잠금」 스위치를 둔다. 잠그는 PR은 앱이 자동으로 합치고, 푸는 PR은 사용자가 GitHub에서 합친다(명세 133).** (2026-12-25)
   - 까닭: 글 하나를 잠그거나 풀려면 목록 화면에서 경로를 적어야 했다. 잠그기는 보호를 늘리기만 해 자동으로 합쳐도 되고, 풀기는 화면을 흉내 낸 스크립트가 보호를 풀지 못하게 사용자가 직접 합친다.
   - 다시 볼 때: 잠그는 PR이 자주 막히거나, 누르지 않은 잠금이 합쳐질 때.
@@ -183,25 +248,26 @@ code:
   - 까닭: 글 하나를 고치거나 승인하려면 대화를 열어 말로 해야 했다. 파일을 바로 바꾸면 검사와 기록을 건너뛴다.
   - 다시 볼 때: 막힌 PR이 자주 생겨 사용자가 손봐야 할 때.
   - 출처: 명세 133, 사용자 승인
-- **앱의 글을 레일의 「앱 문서」 한 화면에 모으고, 앱 소개를 그 안의 한 자리로 둔다(명세 133).** (2026-12-24)
-  - 까닭: 목표 · 명세 · 지침 · 소개가 따로 있어 사용자가 앱이 어디로 가는지 한눈에 볼 수 없었다.
-  - 다시 볼 때: 사용자가 이 화면 대신 파일을 바로 여는 일이 더 많을 때.
-  - 출처: 명세 133, 사용자 승인
 - **개발 현황은 앱이 채우고, 손으로 적는 것은 할 일 파일 하나로 둔다. 저장소의 `STATUS.md`와 소개의 「앞으로」를 없앤다(명세 133).** (2026-12-24)
   - 까닭: 손으로 적은 `STATUS.md`에는 끝난 일과 이미 풀린 물음이 남아 있었다. 명세와 PR에 있는 것을 다시 적으면 낡는다.
   - 다시 볼 때: 앱이 모은 것이 실제와 어긋나는 일이 되풀이될 때.
   - 출처: 명세 133, 사용자 승인
 
 <!-- en -->
-- App docs opens from App docs low on the rail and from the App docs row in Settings › About the app. On the phone it opens through Settings.
+- App docs opens from App docs low on the rail and from the App docs row in Settings › About the app. On the phone it opens from Manage behind ⚙ on Home, or through Settings.
 - **The left list** holds Docs home, Development status and two groups: Locked (Goals, Decisions, Agent guides) and Agents edit (Specs, Standards, About this app, Work notes). More documents do not add rows. The header button All files shows every file of main as a tree. Files and folders with a change that is not merged yet have a dot, and meanwhile the document header shows the file path.
+  - The Feedback row right under Docs home opens the same [Feedback screen](#/about/feedback/overview) as Feedback on the rail, together with this list. Its number equals the feedback number on the rail and is not added to Docs home or to App docs on the rail. An app that is not the admin app has this row too.
+  - Opening Agent guides shows a Library group after Environments (moved from the bottom of the list on 12/28). It holds the guidance of the shared library and is the same list as in [Library settings](#/about/settings/library-admin). Agent guides is under Locked, but these documents are not locked, so the group name has "Edit directly" beside it. The source of truth of these documents is the file in the library, not main on GitHub. Editing with the pencil changes that file without a pull request (12/28).
   - The number of About texts not reviewed is not the user's turn, so the left list does not show it. It shows only in the header and the boxes of About this app.
-- **Docs home** gathers what waits for the user in five groups: To approve, Stuck pull requests, To decide, To check and My to-dos. The rail, the left list, the notice bell and Your turn on the phone count from the same list (`docTurns`). The number on the rail equals the number on Docs home. With nothing waiting, the rail shows no number. Rules and experiments that wait for a decision are counted on the About row on the left and in the notice bell.
-  - To decide has one row per question. A click shows its background and options on one page. The user picks an option or writes another answer. The answer is written under the question and goes once to the conversation that holds the work. With none, a new conversation opens. When an agent outside the app holds the work, no new conversation opens.
+- **Docs home** gathers what waits for the user in six groups: To approve, Stuck pull requests, To decide, To check, Specs to look at again and My to-dos. The rail, the left list, the notice bell and the App docs row in Manage on the phone count from the same list (`docTurns`). The number on the rail equals the number on Docs home. With nothing waiting, the rail shows no number. Rules and experiments that wait for a decision are counted on the About row on the left and in the notice bell.
+  - To decide has one row per question. A click shows all questions of that document on one page, with the clicked one open. Each question is a card and only one is open at a time. Options sit one per row, and only the picked ones show their pros, cons and effect. A question that takes several answers uses square boxes, and the number and names picked show beside Save. From six options on, the name and description share a line. From thirteen on, there is a search box and only eight show at first; recommended and picked options are never folded.
+  - Pressing an option only marks it; nothing is saved. "Write my own" takes another answer. Save at the foot of a card writes all answers chosen so far under their questions at once and sends them once to the conversation that holds the work. A saved question folds into one line with its answer, and in a spec that is not approved yet Change opens it again. The user can save only some of them. With no such conversation, a new one opens. When an agent outside the app holds the work, no new conversation opens.
+  - Inside a document, "Comment or question" on a question keeps your words under that question, and the bar at the bottom sends them with your other comments. On the screen that gathers questions, and for a question on a branch, it goes straight to the conversation that holds the document. With none, the question is put into the box of a new conversation and the user sends it. A question is never saved as an answer. An app that cannot open app repair chats does not have this button.
   - When the user answers a question in the draft of a pull request opened by an agent outside the app, the answer is left once as a comment on that pull request. This applies only to pull requests that this computer's account opened from a branch of this repository. When GitHub cannot be reached, the answer is kept and sent once later. If the comment cannot be posted, the notice above the doc says so, and the app waits longer between tries, from one minute up to one hour. The same answer to the same question is posted only once, even if it is given again. The comment has no path of this computer and no link to a conversation. When that agent writes the answer into the doc, the app's record goes away. If the pull request closes without the answer, the answered text comes back in the notice above the doc. While the list of open pull requests cannot be read, the app does not treat the pull request as closed and keeps the record. After that agent edits the text of the pull request, the user can still answer the other questions.
-  - A question that an app repair chat asked and waits on also shows as one row at the top of To decide, and a click opens that chat. The notice bell and Your turn on the phone count that question once, as the chat's.
+  - A question that an app repair chat asked and waits on also shows as one row at the top of To decide, and a click opens that chat. The notice bell counts that question once, as the chat's.
   - To check has one row per spec, and the number counts the items.
-  - Done on My to-dos removes the row from the to-do file.
+  - Specs to look at again shows specs kept for later whose time has come. Such a spec has only three lines: what to do, why, and when to look again. When the last line starts with a date, the row shows from that day. When it starts with a PR number (`#1234 merged`), the row shows after that PR is merged. The app does not judge a time written only in words; such a spec shows only under Specs kept for later in Development status. The row goes away when parts are added to the spec to start the work, or when the time is moved later.
+  - Done on My to-dos removes the row from the to-do file. Pressing a row opens that one to-do on the To-dos screen, which does not list them.
   - A document left without saving shows under Unfinished edits and is not counted in the user's turn.
   - Recently changed documents are beside it, and the search box is above. The search looks at titles, file names and text.
   - The line under the title tells when the documents were received from GitHub. The left list does not show it.
@@ -222,47 +288,73 @@ code:
   - The rows on the screen and in the text agents receive (`pnpm agent:dev-status`, and the tool `dev_status` in app repair conversations) are the same. One function makes them (`buildDevStatus`). The bottom of the screen shows that text as it is.
   - Work without a PR is found by itself in the work folders of this computer and the branches on GitHub. Files not yet committed count too. Work already in main is left out by its content, not by its branch name. Work unchanged for three days goes to Stalled work. Work on another computer shows once its branch is pushed.
   - Overlapping files are real conflicts, found by test-merging the pieces of work with each other and with main. Two edits of one file that merge do not show. The work that started later adapts. What cannot be test-merged, such as a commit not received or a spec not built yet, is listed as the same file.
+  - Both groups show only results merged to the end (12/27). When that takes longer than 3.5 seconds, the last complete result shows with its time, or "not known" when there is none. The collecting goes on in the background for up to 60 seconds. If that is still not enough, the app says that it stopped, and a question a minute later goes on from there. With the app closed, `pnpm agent:dev-status` collects by itself, and when it cannot compare everything in time it says "not known" with the reason, because a partial result mixes in work that is already merged.
+  - Given files (`pnpm agent:dev-status <files…>`, or `files` of the tool `dev_status`), it names only the other work that changes them (12/27): open pull requests, work folders without one, and pushed branches. Your own work is left out, and work stalled for over three days and pull requests from other accounts are only counted. It does not block.
   - A PR that conflicts with main and has no conversation shows under Stalled PRs with the reason.
   - `pnpm agent:dev-status <spec number>` tells whether the areas a spec will touch overlap with work in progress. It does not stop the start. It also tells which sections changed after the approval, and the commit and hash to write in the approval line when the approval was given in a conversation.
   - When open pull requests could not be received, approved specs and specs to take over are not listed as ready to start. The group says "not known" and why, because the app does not know who holds them.
   - When the app is off, only the lines about conversations are missing from the text agents receive, and the top of the text says so.
+- **App history** is the table of errors the app met on this computer. See [App history](#/about/settings/app-history).
 - **To-dos** opens from Development status. Only work without a spec is written by hand, in `.agents/todo.md`. A to-do that waits for other work or for an answer is not listed as ready to start. When a spec with the same number appears, the to-do no longer shows. The user adds a to-do on the screen and can give one to an agent. Lines outside the known sections could not be read, and the top of Development status and To-dos says so.
 - **Specs and goals** have one box per document. The user filters them by status and area and changes the order. A document has one to three areas and shows when any of them matches. The names and meanings of the areas are written in `docs/about/index.yaml`. A spec box also links the agent in charge and the latest pull request.
   - Sorting by agent shows one group per agent, with the specs nobody holds at the end.
   - The status is counted from the approval and the done conditions written in the document. Only a condition with evidence and a check counts as done. In a doc on main the evidence must be real: every pull request it cites is merged into main of this repository (the "(#number)" at the end of the title), and every picture and file it cites is in the repository. The address of a pull request counts only when it is a `/pull/number` of this repository. An address of another repository and a folder alone do not count as evidence. This is read from the fetched main, not from GitHub, so a finished spec does not go back when there is no connection. A draft that is not merged yet is checked by the form of its evidence only. The same function (`readSpecDoc`) serves `pnpm agent:dev-status`.
   - Unmerged drafts come from open PRs and the work folders on this computer. A PR opened by another account shows its title only.
-- **One document** splits into "For me to read" and "For agents to read", each of which folds. In the vision document the user's own words are folded, and Show my words opens them. The info panel shows status, areas, goal, agent, file and last change.
-  - The document header holds the place and title on the left and the actions (the pencil, Approve and so on) on the right. Approve's tooltip reads "Approve = OK to build as written". There is no separate Ask button: asking about the document is done in the agent pane on the right rail, which attaches the open document.
+- **A spec** reads like a report with twelve parts. The numbers and the names are the same in every spec. A one-line summary stands under the title. Which parts are open differs before and after approval.
+  - Before approval, "What you approve" is open: 1 goal, 2 background, 3 change, 4 to decide, 5 risk, 6 to check. A part that was not written says so.
+  - "Details" shows one line per part, and a click opens it: 7 work plan, 8 done when, 9 not doing, 10 areas touched, 11 notes, 12 approval. Missing parts are left out.
+  - Specs written with the old names show the same parts, and their files do not change. Parts with other names gather in 11 under their own titles.
+- **Any document.** In the vision document the user's own words are folded, and Show my words opens them. The info panel shows status, areas, goal, agent, file and last change.
+  - The document header holds the place and title on the left and the pencil on the right. The decision on the whole document is in a bar that always shows at the bottom. Its left side says what is left and what pressing does, and its right side has Comment and the decision button. With comments written, Comment becomes Send n comments. While a question under To decide has no answer, the bar shows "Show what to decide" instead of approval. A document with nothing to decide has no bar, unless you have written comments. On a spec the button is Approve to build; its tooltip says that it means "OK to build as written" and that Checked comes after it is built. On a goal the button is Approve. There is no separate Ask button: asking about the document is done in the agent pane on the right rail, which attaches the open document.
   - A document with a status (specs and goals) shows a one-line band right under the header: the current status on the left and, when it has conditions, "Conditions n/m" on the right. The band holds no progress count of the parts (pull requests) and no explanation, and it cannot be closed. A document without a status has no band.
-- **An approved spec** shows how its work is going under the title, above "For me to read".
-  - Progress shows each unit (pull request) as waiting, in progress, waiting for your answer or merged, with the merged count beside the heading, such as `1/6`. The count comes from pull requests and is not written in the document. The spec list and Docs home do not show it.
-  - When the branch working on the spec changes an approved section, or a question or decision that was already there, the pull request number and the section names show beside Progress before it is merged. When the text the branch started from cannot be read, it shows as not compared.
+- **A goal** shows why it was set and what must be true for it to be reached.
+  - "Background and reason" holds the background, the reason, the directions not taken and when to look again. A goal set from 2026-12-29 on cannot be approved while one of these four is empty, and the screen shows the empty ones. Earlier goals stay as they are, and neither the app nor an agent makes up a background.
+  - "Reached when" shows, for each condition, the specs that fill it and how to check it. These are the conditions a spec lists under `meets` at its top. If there are none, it says "No spec fills it". Lines written without a number are shown below as they are. Drafts of other accounts are not counted.
+  - Under the conditions, each spec to build has one line (number of parts, areas, high-risk files), and a click opens the six parts of "What you approve" in place. The questions of that spec are answered there too. When every condition has a spec that fills it, the bar at the bottom approves the goal and its specs at once. When it cannot yet, the bar says why in words.
+  - An agent that did not write these texts then looks for missing conditions, specs that conflict and anything like a past goal, and the same screen shows what it found. You can approve only after it is done. Whether to approve with findings is up to you.
+  - "Approve and start" approves the goal and the remaining specs in one pull request, adds the specs to "Entrusted specs" and starts them. The first part opens after the approval is merged into main. If any of the texts changed after the screen was opened, nothing is approved.
+  - When all the specs are done, an agent that did not do the work looks at the conditions of the goal one by one. The result is met, not met or could not be checked, with the evidence. The app reads the result only from the answer of the conversation it opened. The conversations that did the work have no way to write it. If the answer cannot be read, the app asks once more. If it does not finish within two hours, the condition stays "Not checked".
+  - The last "Report on the goal" stays at the top of the page of the goal. It shows the result and the evidence of each condition, and lists ideas outside the conditions, which were not done, under "For later". You look at the conditions that are yours to check.
+  - When the background, the reason or a condition changes after a goal with conditions was approved, the goal waits for approval again and only the specs that fill its conditions stop. They also stop when the approval of the goal is cancelled or the goal ends.
+  - A changed or stopped goal shows first why it changed, what was learned and what not to try again. The first background and reason come below. A check fails while one of these is empty.
+  - An older goal with neither a background nor conditions is shown as written.
+- **An approved spec** shows first how far the work is. "Where it stands" at the top opens 7 work plan, 8 done when and 6 to check. The other parts are folded to one line each under "What you approved", with the date of approval. When an approved part changed after approval, or the spec can still be approved in the app, the spec looks as it did before approval, so that the user reads and approves it again, and the progress stands above "What you approve".
+  - Done when shows one line per condition, with how it is checked and the number of evidence items on the right. A condition with `[x]` but no evidence the app can read says Only ticked, and one with neither says No evidence yet. For the two parts the app shows as lines (7 and 8), Show the written text opens the original text and the evidence links.
+  - Work plan (Progress, on a spec to approve again) shows each unit (pull request) as waiting, in progress, waiting for your answer or merged, with the merged count on the heading line, such as `1/6 PRs merged`. The count comes from pull requests and is not written in the document. The spec list and Docs home do not show it.
+  - Clicking a Progress row shows up to three lines of what that pull request did. The app reads them from the "변경" part of the pull request text and does not write a new summary. A row with no pull request yet shows the work the spec lists for that unit, or says that the spec has nothing more.
+  - The user can ask from an opened row. If a conversation made the pull request, the app opens it. If not, the app opens a new app development conversation with the address of the pull request and what it did attached. Nothing is sent until the user sends it.
+  - When the branch working on the spec changes an approved section, Progress says so before it is merged, such as "PR #41 changes 완료 조건". A new question or a decision alone is not shown. In the new form, a change to a question that was already there is shown as a change to "What you approve". When the text the branch started from cannot be read, it says that the change could not be checked.
   - A merged pull request counts when its title names the spec, it changed the spec file, or a unit line in the spec has its number. The commit body alone does not count, and when the title and the body name different specs the title decides. A merged pull request that adds another spec without naming this one does not count either.
   - When an open or merged pull request names no unit, or a unit that is not in the spec, the app does not guess and says so.
   - When a question that belongs to no unit in progress has no answer yet, Waiting for your answer shows once, beside the Progress heading.
   - When a spec conflicts with another document, an agent decides from the app documents and writes it in the 판단 section of that spec. The screen shows what conflicted, the decision and links to the documents it rests on under Decided by agents. A missing link is shown as missing.
   - Decide differently writes the user's words under that decision, and the conversation in charge gets them once. With no conversation in the app in charge, no one is told. A decision that is not merged yet is changed in its conversation. A 바꿈 line with no record from this screen is not shown as the user's words; the screen says there is no record. A record is made only when the user saves or undoes on the screen. Words the user took back are not shown as the user's when an agent writes them again. Text from an agent that adds, moves or removes a 바꿈 line cannot be approved. When words decided in the app later go missing from the document, the screen names the decision.
-  - What agents could not decide shows as To decide right under the title, and the user answers there by picking an option. A question a conversation has not merged yet also shows once on Docs home and in Development status.
-- **Editing** starts from the pencil in the document header. Each document has one of three ways, shown in the info panel.
-  - Direct: goals and decisions. The same editor as notes opens where the user was reading.
-  - Words first: specs, standards, agent guides and documents over ten thousand characters. The user writes what to change, and an agent shows the rewritten text and its impact without changing files. It goes in only when the user presses Approve. Direct editing is also possible. The four About documents on the guides use this way too. The screen for writing the change names the agent environments that receive the document. It also names the files that mention the document (up to 30, then a number), and a click opens the file.
-  - Read only: finished specs, the About, work notes and texts the app gathers. They have no pencil.
-  - When the user edits a locked document directly, the app suggests Ask about impact before saving. Saving without asking also works.
-  - On the phone the raw text is not edited. Every change is given in words.
+  - What agents could not decide shows as To decide right under the title. The user chooses and saves there in the same way as To decide on Docs home. In a spec that is not approved yet, the user answers the same way inside "4 To decide". A question a conversation has not merged yet also shows once on Docs home and in Development status.
+- **Editing and asking** work the same for every document that can be edited.
+  - One place: select text and a menu opens right below it. Edit opens that place in an editor, and Attach to a conversation attaches the selected text to a conversation. An empty part opens with Write. The change goes only into that place of the file. The Approval part is a record written by the buttons, so it cannot be edited as one place.
+  - The whole document: the pencil opens an editor for the whole text, and Agent chat in the sidebar is for asking about it or requesting a change. While the user is editing, the lines not saved yet are attached to the conversation. A spec that is not approved yet shows its empty parts and its line count.
+  - What the user edits goes in with Save. Until then it shows in Edit review in the sidebar. What an agent edits goes in only when the user presses Approve.
+  - When the user asks to change only the text, the agent opens a Proposal card in that conversation (`guide_propose`). The card shows the changed lines, and Approve puts them in the same way as Save. Nothing changes when the user declines or when the document changed in the meantime. The user can edit the text on the card before approving it, or send a comment (12/28, the same as in [Rules](#/about/project)). The card cannot change the Approval part of a spec. Text that changes together with code goes in with that pull request, without a card.
+  - Finished specs, the About, work notes and texts the app gathers are only for asking, not for editing. The tooltip of the Lock switch says why. The four About documents on the guides can be edited.
+  - Select text and choose Comment in the menu to open a box right below that paragraph. Written comments stay on this computer, one set for each document, until they are sent, and they are still in place after a visit to another screen. When the text changed and the place is gone, the comment shows at the end of the document with the text it was about.
+  - Send n comments sends the comments of one document at once, each with its place. An agent drafts the changed text and answers questions. Pressing approve with unsent comments first asks whether to send them or to delete them and approve.
+  - On the phone the user asks or requests and does not edit directly. The user writes what to change, and an agent shows the rewritten text and its impact without changing files. The screen also names the agent environments that receive the document and the files that mention it.
 - **Saving** opens a pull request that changes only that document. It is merged by itself when the checks pass. A document in a high-risk area is not merged by itself. It becomes the user's turn as a briefing before merging. Only a pull request that locks with the Lock switch is an exception.
   - When the text on main changed meanwhile, no pull request opens. The user's changes are shown on top of the new text.
   - When a check fails or another pull request conflicts, it shows as a stuck pull request. The user gives it to an agent, tries again or discards it. Until it is merged, Discard is always there, and it gives the text back. A change that includes properties is shown as Changes instead of opening the editor. The app watches a pull request for up to seven days, then stops and says so.
+  - Try again runs the failed checks again on GitHub (12/28). App-fix conversations and Central can also retry a stuck pull request with `doc_pr_retry`. The text and the merge conditions stay the same. Only the user approves, discards, hands over, or retries a pull request that changes a lock.
   - When a conversation is already editing the document, the app opens no other pull request and passes the change to that conversation. If the conversation does not put it in, the user gets the text back.
   - When an earlier save no longer fits the changed main, the app does not write the new action and gives the earlier text back. Lines that could not be placed stay in the unfinished edit.
   - Undo is there for 7 days after merging and makes the text the same as before. Merging a locked document leaves one news item on the notice bell.
   - When GitHub cannot be reached, the change stays on this computer and is sent once after the connection returns.
-- **Approving** is a button on a document that has all four parts of "For me to read". For a spec, the button appears only after an agent that did not write it has compared it with the detailed text. The app lists the high-risk and locked files it touches there.
+- **Approving** is a button on a document that has all six parts of "What you approve" within twenty lines (a spec in the older form: the change, the decisions, the risk and what to check, within ten). A part with nothing visible in it (only a hidden comment) counts as empty. Text in a code block counts as visible, and a heading inside a hidden comment does not start a part. In the new form, words in brackets in a heading are part of what you approve, and a part added below "Approval" is part of what was compared. A question under "To decide", with its background and choices, is also part of what you approve: when it changes after the approval, the spec waits for approval again. The `답:` line under a question, a question added with a new number, and the [x], evidence and check lines of the conditions do not undo the approval. For a spec, the button appears only after an agent that did not write it has compared it with the detailed text, including the conditions and what is not done. Approving removes `status` from the front matter, and cancelling the approval writes it again. The app lists the high-risk and locked files it touches there.
   - When a comparison fails, the app waits and tries again up to twice. After that the user presses Try again. When the result did not get into the document, the app writes it again without asking again. A document that changed after the comparison, or whose compared text is unknown, is compared again.
   - Changes are shown as raw text, so a changed link address, indentation or empty line is visible.
-  - When one of the five sections ("For me to read", goal, done conditions, exclusions, areas touched) changes after approval, the document waits for approval again and shows what changed. A change the user made on the screen is recorded as approved. It counts only when the merge of the pull request the app opened shows it. A `고침:` line written by an agent does not count.
-  - When a section had already changed, or someone else's change is mixed into the saved text, the save goes in but is not an approval. The user presses Approve separately.
+  - When one of the five sections ("What you approve", goal, done conditions, exclusions, areas touched) changes after approval, the document waits for approval again and shows what changed. A change the user made on the screen is recorded as approved. It counts only when the merge of the pull request the app opened shows it. A `고침:` line written by an agent does not count.
+  - When a section had already changed, or someone else's change is mixed into the saved text, the save goes in but is not an approval. The user presses Approve to build separately.
   - From 2026-12-25 an approval given in a conversation is compared with the text at the main commit that brought in the approval line. Earlier approvals are not compared.
   - The conversation in charge is told after the approval is on main. An approval given in a conversation is also told once to the conversation that holds the spec and waits, when its approval line reaches main.
+  - A press of Approve is recorded, with a hash of the sections, in the pull request the app opens. For an approval of a draft in a conversation, the app opens a pull request for the record after that conversation's pull request is merged, if the sections are the same as at the press. [Merging without a card](#/about/agents/central-rules) reads only this record.
   - Cancel approval is in the properties of the info panel. The app does not merge pull requests of a cancelled spec.
   - A draft from an agent outside the app is not approved by button. The user tells that agent.
 - **Checking completion** is done under To check at the top of a spec. Conditions marked 「사용자 확인」 (user check) appear there and in the user's turn.
@@ -275,17 +367,21 @@ code:
   - When a condition can be checked only with a real device, a real account or a person's eyes, that agent answers "Could not check" with the reason. An answer without a reason is not accepted. The condition then shows in the same place as the conditions marked for the user, with the reason, and only the user's Checked button fulfills it. After Not right, it is fixed and checked again.
   - The app also records "Could not check" in the commit of the pull request it opens. The condition still needs the user's check when an agent writes that it holds, or changes its text or number. When the condition is removed from the text, it stays under To check as gone, and the user presses Checked if it may go. The record is removed when a new check opened by the app answers that this same text of the condition holds or does not hold. When another condition takes the same number and holds, the earlier record stays. The record follows the document when its file is renamed. It does not follow a condition that is reworded and moved to another spec when the first spec is deleted. While the app cannot read these records, no spec counts as done and no checking conversation opens.
   - When the account of the checking conversation, or of the conversation that compares a spec before approval, may be billed, or this is not known, the app does not open the check by itself and says why. When the extra usage is not known, the app reads it again for up to 10 minutes. A check that was not opened because it was still not known gets one more try for the same text once it can be read. A comparison that was not opened is tried again up to two times, 10 minutes apart. Both open when the user presses the button.
+  - Only one computer does the checks, and the comparisons before approval, that the app opens by itself. It first writes a claim in the personal repository, and opens the conversation only if it still holds the claim about a minute later. A failed check frees the claim at once. A failed comparison frees it only after two more tries also failed. When the computer is off, the claim ends within 3 hours. Another computer then takes over. When the personal repository cannot be reached, the app looks again after 10 minutes. Without a personal repository, the app opens the conversation at once with no claim. A check that the user starts opens at once on any computer.
+  - Just before it sends a result, the app looks at main and the open pull requests again. When another computer has an open pull request with a result for the same text, the app keeps its own result and waits. When that pull request is closed, or is still open an hour after it was opened, the app sends its own result. When it is merged, the app compares the two results and the worse one stays: a problem that this computer found is written over a pass that was merged first. When the spec was finished and moved meanwhile, so the problem cannot be written, it shows under Blocked pull requests.
   - When the checking conversation hits a usage limit, it does not count as failed. It continues when the limit resets, also after the app restarts. After 3 tries without progress it is left as failed, with the reason.
   - When that check fails, it is not opened again. It shows once in the user's turn, in the Blocked pull requests group. The user presses Check again in the spec.
   - When every condition has passed and no pull request is open, the app shows the spec as Done. Open again on a finished spec asks which conditions fall short, removes their checks and returns it to In progress. A document in `archive/` is taken out.
   - Pull request numbers and files on evidence lines are links.
-- **Agent guides** shows the texts agents really receive in each of four environments, then the rules, skills, design principles, release and administration, and how the guides are handled ([How guidance reaches agents](#/about/agents/agent-guides)). Each screen has one address (`#/docs/guides/<environment, bundle or locks>`).
+- **Agent guides** shows the texts agents really receive in each of five environments, then the rules, skills, design principles, release and administration, and how the guides are handled ([How guidance reaches agents](#/about/agents/agent-guides)). Each screen has one address (`#/docs/guides/<environment, bundle or locks>`).
+  - My rules on the first screen holds the common rules and the project rules, which the user edits directly, and the library documents follow below it (12/28). A click opens the screen that edits them. On an environment screen, the user's own texts also have Edit on their row.
+  - An app that is not the admin app shows only three environments (Central, Projects, Library), My rules and Library. Texts in the app code are read only. In these three environments you can replace the text files of the app with your own ([How guidance reaches agents](#/about/agents/agent-guides)). The texts for app development (its two environments, forms, rules, skills and so on) are not shown, and their addresses open the About section that explains the guidance.
   - A rule or skill that the About also carried (front matter `source:`) shows once, as the guide. The decisions of that About section follow at the end of the guide, and its old About address opens the guide. These texts change only with approval, so they are not counted as not reviewed.
 - **The agent in charge** is read from the `명세:` line in the description of an open PR. A conversation in the app shows by name, and a click opens it. An agent outside the app shows as "Outside the app". A draft PR with no changed files also counts as In progress.
   - An approved spec that nobody holds has "Give to an agent". Only a spec stalled for three days has "Take over". When the spec lists parts, the button gives a part that has no pull request, and the user picks when two or more are left (the first is the default). Parts that are left can be given while another part has an open pull request. A pull request that names no part counts as holding the whole spec. When the app does not know who holds it (GitHub cannot be reached), neither shows.
   - "Agent conversation" beside a document opens the conversation that holds it. With none, it opens the input of a new conversation with the document attached. When an agent outside the app holds it, the panel says so and links to the PR. On the phone, Chat in the document header does the same.
 - **A lock** marks a document an agent may edit only with the user's approval. It is read from the locked list (`.agents/rules/development.md`). If the list cannot be read, everything shows as locked.
-- **The Lock switch** is in the Info of a document and locks or unlocks that one document. Documents of About this app have it too.
+- **The Lock switch** is in the Info of a document and locks or unlocks that one document. Documents of About this app have it too. In App docs, hovering over the switch shows whether agents need approval to edit the document.
   - Pressing it opens a pull request that adds the document to the locked list or removes it. One line of the list changes. The Claude Code settings made from the list (`.claude/settings.json`) are updated with it.
   - A pull request that locks is merged by itself when the checks pass. The app does not merge a pull request that unlocks. The user merges it on GitHub.
   - Until the merge the switch stays as it is and shows Changing. While an unlock waits for the merge on GitHub, opening the document checks the pull request once. When it is blocked, the reason and Try again are shown. Try again closes the earlier pull request and opens a new one from the list as it is now.
@@ -311,16 +407,36 @@ code:
 ### Keep
 - The source of truth is main on GitHub. Text being edited in a work folder shows only as a draft.
 - The left list, areas and bundles are read from one place, `docs/about/index.yaml`. Screen code holds no names.
-- An app that is not the admin app shows only the About.
+- Of the documents, an app that is not the admin app shows only the About and the guides of the conversations that use the app (Central, projects and the library). It does not show the texts for app development.
 - Text from another account's PR is not shown and not counted.
 - Only the user on the screen saves, approves, answers, checks, opens again and undoes. Requests from agents are refused.
 - One pull request changes only the edited document. Other lines and the front matter stay as they are.
 - Conversation links and paths of this computer are not written to the repository.
 ### Decisions
+- **The judgment on one item sits right under that item, and the decision on the whole document sits in a bar that always shows at the bottom. The questions under To decide are on one page, choosing and saving are separate, and Save at the foot of a card sends all chosen answers at once.** (2026-12-29)
+  - Why: the decision buttons were in a different place in each document. After reading to the end, the user does not have to go up to find the button. If a press saved the answer, the user could not press an option to read more, and saving each question alone would send the answers one by one (12/27).
+  - Revisit when: the bar covers the text and makes reading uncomfortable, or the user often chooses and forgets to save.
+  - Source: user decision "build it in this shape and write Save instead of Save decisions" (spec 177), feedback 2026-12-27 14:08
+- **A spec reads as a report of twelve parts that starts with the goal and the background. The user approves on the first six.** (2026-12-26)
+  - Why: "For me to read" and "For agents to read" did not say what was inside, and names and order differed between specs. Changing an approved file needs approval again, so old files stay and the screen lines them up.
+  - Revisit when: Details is opened nearly every time.
+  - Source: feedback 2026-12-26 19:23 (mockup spec-sections)
+- **Feedback moves into App docs step by step. As the first step the left list has a Feedback row, and the Feedback button on the rail stays (spec 142).** (2026-12-26)
+  - Why: seeing feedback and the documents that change the app in one place makes the structure simpler. It moves in steps, decided by using it, not all at once.
+  - Revisit when: the Feedback row is used more often than the rail button.
+  - Source: user decision (mockup spec142-list)
+- **A Progress row opens to show what was done, and the user asks from there. Info keeps only Lock, and who edits how moves to tooltips. A warning shows only when an approved section changes.** (2026-12-26)
+  - Why: the user could not tell what a pull request did without opening it. Three lines of explanation in Info are not needed all the time. Questions and decisions already show elsewhere on the screen. This differs from the Info lines of spec 133, and this decision comes first.
+  - Revisit when: the user does not find the tooltip of Lock, or three lines are not enough
+  - Source: decided by the user
 - **The document header gets no Ask button; status and conditions show as current values in a one-line band under it. What Approve means goes in its tooltip.** (2026-12-25)
   - Why: status and conditions were only in the info panel on the right, so closing the panel hid them. Instead of an Ask button in the header, the agent pane on the right rail is used.
   - Revisit when: the band crowds the top of the document together with other notice lines.
   - Source: mockup docs-head option B, decided by the user
+- **The approval button of a spec is Approve to build. The status names, Checked, the button of a goal and the words written in the spec file stay the same.** (2026-12-26)
+  - Why: Approve alone read as "checked after it was built". The feedback screen already calls the step before building "Approve to build".
+  - Revisit when: the button of a goal should get the same name.
+  - Source: feedback 2026-12-25 13:33
 - **Each document has a Lock switch. The app merges a pull request that locks by itself, and the user merges one that unlocks on GitHub (spec 133).** (2026-12-25)
   - Why: to lock or unlock one document, the user had to type its path on the list screen. Locking only adds protection, so it can merge by itself. The user merges an unlock so that a script that imitates the screen cannot remove protection.
   - Revisit when: pull requests that lock are often blocked, or a lock the user did not press is merged.
@@ -332,10 +448,6 @@ code:
 - **The app turns what the user edits, approves and answers on the screen into a pull request and merges it when the checks pass. Documents in high-risk areas are not merged by themselves (spec 133).** (2026-12-24)
   - Why: editing or approving one document meant opening a conversation. Changing the file directly would skip the checks and the record.
   - Revisit when: stuck pull requests come up often and the user has to fix them.
-  - Source: spec 133, approved by the user
-- **Gather the app's documents on one screen, App docs on the rail, with the About as one place in it (spec 133).** (2026-12-24)
-  - Why: goals, specs, guides and the About were apart, so the user could not see at a glance where the app was going.
-  - Revisit when: the user opens the files directly more often than this screen.
   - Source: spec 133, approved by the user
 - **The app fills the development status, and one to-do file is the only thing written by hand. `STATUS.md` of the repository and Ahead in the About are removed (spec 133).** (2026-12-24)
   - Why: the hand-written `STATUS.md` still held finished work and settled questions. Writing again what specs and PRs already hold goes stale.

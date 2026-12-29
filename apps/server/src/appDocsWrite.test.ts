@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { docHunks, specApproval } from '@rw/core'
+import { docHunks, specApproval, specFrontMatter } from '@rw/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildApp } from './app.js'
 import { docsRound, guardDocs, safeFile, tellSpoken } from './appDocsJob.js'
@@ -176,7 +176,10 @@ describe('승인', () => {
     const text = f.onMain(SPEC)
     expect(specApproval(text)).toMatchObject({ approved: true, date: DAY })
     expect(text).toContain(`${DAY} 앱에서 「승인」 단추를 누름 · 글 \`${commit.slice(0, 12)}\` · 칸 \`${sectionsSum(before).slice(0, 12)}\`.`)
-    expect(docHunks(before, text)).toHaveLength(1)
+    // 승인한 글에 status가 남으면 명세 파일 시험(specFiles.test.ts)이 앱의 PR을 떨어뜨린다
+    expect(specFrontMatter(before).fields.status).toBe('승인 기다림')
+    expect(specFrontMatter(text).fields).not.toHaveProperty('status')
+    expect(docHunks(before, text)).toHaveLength(2)
     expect(f.sent.map((s) => s.id)).toEqual(['holder'])
     await settle(); expect(f.sent).toHaveLength(1)
     // 대화의 말로 한 승인도 같은 칸에서 읽는다
@@ -283,7 +286,7 @@ describe('승인', () => {
     expect(f.sent.at(-1)!.text).toContain('승인을 취소했습니다')
     expect(f.stopped).toEqual([7])
     const merge = vi.fn(async () => ({ number: 7, sha: 'x' }))
-    const work = { ...f.work, merge, openPrs: async () => [{ number: 7, title: '', url: '', branch: 'claude/x', draft: true, updated: DAY, files: [], link: { spec: SPEC } }, { number: 8, title: '', url: '', branch: 'claude/y', draft: true, updated: DAY, files: [] }] }
+    const work = { ...f.work, merge, openPrs: async () => [{ number: 7, title: '', url: '', branch: 'claude/x', draft: true, created: DAY, updated: DAY, files: [], link: { spec: SPEC } }, { number: 8, title: '', url: '', branch: 'claude/y', draft: true, created: DAY, updated: DAY, files: [] }] }
     Object.assign(f.work, { openPrs: work.openPrs })
     const held = guardDocs(work, a.writer.held, a.writer.keep)
     const list = vi.spyOn(a.docs, 'list'), one = vi.spyOn(a.docs, 'now')
@@ -301,6 +304,14 @@ describe('승인', () => {
 })
 
 describe('답과 할 일', () => {
+  it('새 양식에서 「정할 것」이 두 번 나오면 그 칸에 답을 적고, 번호가 겹치면 까닭을 말하고 적지 않는다 (명세 146 PR 2)', async () => {
+    const two = (id: string) => `---\narea: 가\n---\n# 200 보기\n\n## 1. 목표\n\n글.\n\n## 4. 정할 것\n\n- Q1. 하나?\n\n## 11. 참고\n\n글\n\n## 4. 정할 것\n\n- ${id}. 둘?\n`
+    f.mainChanged(SPEC, two('Q1')); f.g(f.root, 'fetch', '-q', 'origin')
+    await expect(a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' })).rejects.toThrow('같은 번호의 물음이 둘')
+    f.mainChanged(SPEC, two('Q2')); f.g(f.root, 'fetch', '-q', 'origin')
+    await a.writer.do({ op: 'answer', path: SPEC, id: 'Q2', words: '나' }); await settle(); await settle()
+    expect(f.onMain(SPEC)).toMatch(/- Q2\. 둘\?\n {2}- 답: 2026-12-25 · 나/)
+  })
   it('명세의 물음에 답하면 답 줄이 한 번 적히고, 새 대화 하나에 한 번 전해진다', async () => {
     const asks = async () => (await a.docs.now(SPEC))!.doc!.spec!.questions.filter((q) => !q.answer).length
     expect(await asks()).toBe(1)
@@ -312,6 +323,24 @@ describe('답과 할 일', () => {
     expect(f.made).toHaveLength(1)
     expect(f.made[0]).toMatchObject({ rid: '_app', source: { spec: SPEC }, text: expect.stringContaining('가로 합니다') })
     expect(f.onMain(SPEC)).not.toContain('made-1')
+  })
+  it('여럿에 한 번에 답하면 모두 적히고 한 번만 전해진다. 하나라도 적지 못하면 하나도 적지 않는다', async () => {
+    f.mainChanged(SPEC, `---\narea: 가\n---\n# 200 보기\n\n## 1. 목표\n\n글.\n\n## 4. 정할 것\n\n- Q1. 하나?\n  - 선택: 가\n    - 장점: 빠르다\n- Q2. 둘?\n  - 고르기: 여럿\n  - 선택: 나\n- Q3. 셋?\n`); f.g(f.root, 'fetch', '-q', 'origin')
+    await expect(a.writer.do({ op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: '가' }, { id: 'Q9', words: '나' }] })).rejects.toThrow('그새 바뀌어')
+    expect((await a.docs.now(SPEC))!.doc!.spec!.questions.every((q) => !q.answer)).toBe(true)
+    await a.writer.do({ op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: '가' }, { id: 'Q2', words: '나 · 다' }] })
+    await settle(); await settle()
+    expect(f.onMain(SPEC)).toMatch(/장점: 빠르다\n {2}- 답: 2026-12-25 · 가\n- Q2\. 둘\?\n[\s\S]*- 답: 2026-12-25 · 나 · 다\n- Q3/)
+    expect(f.made).toHaveLength(1)
+    const text = f.made[0]!.text
+    for (const s of ['물음 2개에 답했습니다', '물음: 하나?\n답: 가', '물음: 둘?\n답: 나 · 다', '아직 답하지 않은 물음: 1']) expect(text).toContain(s)
+  })
+  it('승인하기 전에는 적힌 답을 바꾼다. 읽은 답이 그새 달라졌으면 적지 않는다 (명세 177)', async () => {
+    await a.writer.do({ op: 'answer', path: SPEC, id: 'Q1', words: '가' }); await settle(); await settle()
+    const was = (await a.docs.now(SPEC))!.doc!.spec!.questions[0]!.answer!
+    await a.writer.do({ op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: '나', was }] }); await settle(); await settle()
+    expect(f.onMain(SPEC).match(/- 답: .*/g)).toEqual(['- 답: 2026-12-25 · 나'])
+    await expect(a.writer.do({ op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: '다', was }] })).rejects.toThrow('그새 바뀌어')
   })
   it('답한 물음은 앱 밖에서 부른 개발 현황에서도 빠진다 (C39)', async () => {
     // 앱 없이 도는 스크립트를 그대로 부른다. gh는 실패하는 가짜다: GitHub에 닿지 않는다
@@ -356,6 +385,18 @@ describe('답과 할 일', () => {
     prsOn.mockRestore()
     f.mainChanged(SPEC, await f.text(a.docs, SPEC)); f.g(f.root, 'fetch', '-q', 'origin'); await settle()
     expect((await a.docs.list()).writes).toEqual([])
+  })
+  it('할 일 하나의 물음 여럿에 한 번에 답하면 그 할 일에만 모두 적히고 한 번만 전해진다', async () => {
+    f.mainChanged(TODO, '# 할 일\n\n## 다음\n\n- **2 표를 고친다.** 글\n  - Q1. 어느 표인가요?\n  - Q2. 언제 할까요?\n  - Q3. 누가 하나요?\n- **3 이름을 바꾼다.**\n  - Q1. 무슨 이름인가요?\n'); f.g(f.root, 'fetch', '-q', 'origin')
+    const todo = (await a.docs.list()).todo.asks[0]!.id.split('#')[0]!
+    await expect(a.writer.do({ op: 'answers', path: TODO, todo, answers: [{ id: 'Q1', words: '첫 표' }, { id: 'Q9', words: '없음' }] })).rejects.toThrow('그새 바뀌어')
+    await a.writer.do({ op: 'answers', path: TODO, todo, answers: [{ id: 'Q1', words: '첫 표' }, { id: 'Q2', words: '내일' }] })
+    expect((await a.docs.list()).todo.asks.map((x) => x.id.split('#')[1])).toEqual(['Q3', 'Q1'])
+    await settle(); await settle()
+    expect(f.onMain(TODO)).toMatch(/Q1\. 어느 표인가요\?\n +- 답: 2026-12-25 · 첫 표\n +- Q2\. 언제 할까요\?\n +- 답: 2026-12-25 · 내일\n +- Q3\. 누가 하나요\?\n- \*\*3 /)
+    expect(f.onMain(TODO).match(/- 답: /g)).toHaveLength(2)
+    expect(opened()).toBe(1); expect(f.made).toHaveLength(1)
+    for (const s of ['물음 2개에 답했습니다', '물음: 어느 표인가요?\n답: 첫 표', '물음: 언제 할까요?\n답: 내일', '아직 답하지 않은 물음: 1']) expect(f.made[0]!.text).toContain(s)
   })
   it('할 일을 더하는 같은 요청이 두 번 와도 한 줄이다', async () => {
     await Promise.all([a.writer.do({ op: 'add', words: '새 일.' }), a.writer.do({ op: 'add', words: '새 일.' })]); await settle(); await settle()
@@ -552,7 +593,7 @@ describe('화면의 사용자만', () => {
       const hash = await f.hash(a.docs, GOAL), text = await f.text(a.docs, GOAL)
       const all = [
         ...[{ op: 'save', path: GOAL, hash, body: 'x' }, { op: 'front', path: GOAL, hash, fields: {} }, { op: 'approve', path: SPEC, hash }, { op: 'cancel', path: SPEC, hash }, { op: 'idea', path: GOAL, title: '빠르게', line: '1. **빠르게.** 하나' },
-          { op: 'answer', path: SPEC, id: 'Q1', words: '가' }, { op: 'done', todo: '1' }, { op: 'add', words: '가' }, { op: 'words', id: 'x' }, { op: 'undo', id: 'x' },
+          { op: 'answer', path: SPEC, id: 'Q1', words: '가' }, { op: 'answers', path: SPEC, answers: [{ id: 'Q1', words: '가' }] }, { op: 'done', todo: '1' }, { op: 'add', words: '가' }, { op: 'words', id: 'x' }, { op: 'undo', id: 'x' },
           ...['confirm', 'repick'].map((op) => ({ op, path: SPEC, id: 'C1', sum: 'a'.repeat(14) })), { op: 'reject', path: SPEC, id: 'C1', sum: 'a'.repeat(14), words: '가' }, { op: 'reopen', path: SPEC, picks: [{ id: 'C1', sum: 'a'.repeat(14) }] }, { op: 'lock', path: 'AGENTS.md', on: false }, { op: 'lock', path: GOAL, on: true }].map((payload) => ['/api/app-docs/write', payload] as const),
         ...['hand', 'drop', 'retry'].map((act) => ['/api/app-docs/write/act', { id: 'x', act }] as const),
         ['/api/app-docs/check', { kind: 'words', path: SPEC, words: '가' }] as const, ['/api/app-docs/check', { kind: 'done', path: SPEC }] as const, ['/api/app-docs/todo/take', { todo: '1' }] as const,
@@ -563,6 +604,10 @@ describe('화면의 사용자만', () => {
       }
       expect((await app.inject({ method: 'DELETE', url: '/api/app-docs/check?id=x', headers: { 'x-rw-agent': 'claude' } })).statusCode).toBe(403)
       expect((await app.inject('/api/app-docs')).json()).toMatchObject({ editable: true, writes: [], checks: [] })
+      // 에이전트의 다시 시도는 대화의 길로만 온다: 앱 문서의 길에는 없고, 없는 대화와 없는 중앙은 거절하고, 번호 말고 다른 칸은 받지 않는다
+      const retry = (url: string, payload: object = { number: 1 }) => app.inject({ method: 'POST', url, headers: { 'x-rw-agent': 'claude' }, payload }).then((r) => r.statusCode)
+      expect(await retry('/api/app-docs/retry')).toBe(404); expect(await retry('/api/agent-chats/none/doc-pr-retry')).toBe(404); expect(await retry('/api/agent-central/doc-pr-retry')).toBe(409)
+      expect(await retry('/api/agent-chats/none/doc-pr-retry', { number: 1, act: 'drop' })).toBe(400)
       // 이유가 없는 「아님」은 보내지지 않는다 (명세 133 C25)
       for (const more of [{}, { words: '' }, { words: '  ' }]) expect((await app.inject({ method: 'POST', url: '/api/app-docs/write', headers: { 'x-rw-screen': '1' }, payload: { op: 'reject', path: SPEC, id: 'C1', sum: 'a'.repeat(14), ...more } })).statusCode).toBe(400)
       const ok = await app.inject({ method: 'POST', url: '/api/app-docs/write', headers: { 'x-rw-screen': '1' }, payload: { op: 'save', path: GOAL, hash, body: text.replace('첫 글', '새 글') } })

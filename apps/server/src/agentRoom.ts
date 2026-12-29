@@ -7,20 +7,22 @@
  * - 방 사람은 대화 세션을 열지 않는다: 부를 때마다 최근 방 대화와 물음을 한 번 읽고 답한다(읽기만). 방장은 아직 못 본 답을 다음 차례 앞에 받는다.
  * - 1단계: 방장은 Claude(중앙 대화)로 고정이다. 수정을 다른 에이전트에게 넘기기와 그때 하위 대화 마무리(§7-5)는 미룬다(11/20 "판정 · 검증에만 씀").
  * - 2단계(11/20, 시안 https://claude.ai/artifact/R88teWLKuf7DgokaYQA61n): 판정을 물으면 방 사람은 첫 줄을 「판정: 맞음 | 틀림 | 모름 — 근거」로 답하고 앱이 읽어 칩으로 보인다.
- *   방장 정리는 세 줄까지, 여럿을 부른 차례의 판정은 토론 기록(agent-room-log.json)에 남아 사용자가 「뒤집힘」을 표시한다. 서로 비판하는 토론은 따로 연 토론 대화가 맡는다(agentDebate.ts).
+ *   방장 정리는 세 줄까지, 여럿을 부른 차례의 판정은 토론 기록(agent-room-log.json)에 남아 사용자가 「뒤집힘」을 표시한다. 서로의 답을 따지는 토론은 따로 연 토론 대화가 맡는다(agentDebate.ts).
  * 방 상태는 설정 폴더 agent-room.json (대화 파일 폴더 agent-chats/ 옆).
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { CENTRAL_RID, DEBATE_DEFAULT, ROOM_MAX, RoomState as RoomStateSchema, VerdictEntry as VerdictEntrySchema, type AgentKind, type VerdictEntry, type Chat, type ChatItem, type ChatMessageBody, type CentralState, type DebateSeat, type RoomMember, type RoomPerm, type RoomRules, type RoomState } from '@rw/core/contract/agentChats'
 import { clip, LIVE, type AgentChatsDeps, type Stored } from './agentChats.js'
-import { readOnlyAsk } from './agentReviewers.js'
+import { ANSWER_MS, boundedAsk, readOnlyAsk } from './agentReviewers.js'
+import { askedText } from './roomAttach.js'
+import type { OnModel } from './agentRun.js'
 import type { CentralChats } from './agentCentral.js'
 import { openFeedbackCard } from './agentFeedbackCard.js'
 import { FeedbackCardChats } from './agentFeedbackCardChats.js'
 import { SUGGEST_GUIDE, suggestionsOf } from './roomSuggest.js'
 import type { CentralMemoDeps } from './agentTidy.js'
-import { roomName, routeOf, verdictOf } from '@rw/core'
+import { roomName, routeOf, verdictOf, withoutCalls } from '@rw/core'
 import { z } from 'zod'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
@@ -33,6 +35,7 @@ type Member = Extract<ChatItem, { kind: 'member' }>
 const SAVED = RoomStateSchema.omit({ asking: true, log: true })
 type Saved = Omit<RoomState, 'asking' | 'log'>
 const LOG = z.array(VerdictEntrySchema)
+const NEWS = z.array(z.string())
 /** 판정 기록에 남기는 수 (오래된 것부터 버림) */
 const LOG_MAX = 500
 
@@ -45,6 +48,8 @@ export const ROOM_DEFAULT: Saved = {
 
 export { mentionsOf, routeOf } from '@rw/core'
 
+/** 빈 답은 답이 아니라 오류다 (12/29): 토론 · 방장의 정리가 빈 글을 답으로 읽지 않게 */
+export const EMPTY = () => t('답이 비었습니다', 'The answer was empty')
 const nameOf = (a: AgentKind) => roomName(a)
 const PERM_EN: Record<RoomPerm, string> = { read: 'summary', talk: 'answer and suggest', edit: 'edit (host)' }
 
@@ -80,12 +85,19 @@ export class RoomChats extends FeedbackCardChats {
   private hostCalls = 0
   /** 이번 차례에 방장에게 덧붙일 말 (@모두: 마지막에 정리) */
   private hostLine = ''
-  /** 방장이 아직 못 본 토론 결과 (다음 차례 앞에 붙인다) */
-  protected readonly news: string[] = []
+  /** 방장이 아직 못 본 토론 결과 (다음 차례 앞에 붙인다). 앱이 다시 켜져도 남게 파일에 둔다 (12/29) */
+  private readonly news: string[]
+  /** 지금 보내는 말에 붙인 토론 결과의 수: 보내기에 성공해야 지운다 */
+  private newsSent = 0
+  /** 방에서 답하는 중인 물음을 멈추는 손잡이 (토론의 것은 agentDebate.ts) */
+  private readonly askStops = new Map<AgentKind, Set<AbortController>>()
+  /** 방 사람 · 토론 참가자의 답 하나를 기다리는 동안 (12/29). 전에는 Codex만 한도가 있어, 답하지 않는 에이전트가 방과 토론을 붙잡았다 */
+  protected answerMs = ANSWER_MS
 
   constructor(deps: AgentChatsDeps, memoDeps?: CentralMemoDeps) {
     super(deps, memoDeps)
     this.saved = this.load()
+    this.news = this.loadNews()
   }
 
   private file(): string { return path.join(path.dirname(this.deps.dir), 'agent-room.json') }
@@ -99,6 +111,12 @@ export class RoomChats extends FeedbackCardChats {
     } catch { /* 처음이거나 못 읽으면 기본 방 */ }
     return structuredClone(ROOM_DEFAULT)
   }
+  private newsFile(): string { return path.join(path.dirname(this.deps.dir), 'agent-room-news.json') }
+  private loadNews(): string[] {
+    try { const s = NEWS.safeParse(JSON.parse(fs.readFileSync(this.newsFile(), 'utf8'))); if (s.success) return s.data } catch { /* 없거나 못 읽으면 소식 없음 */ }
+    return []
+  }
+  protected addNews(line: string): void { this.news.push(line); writeAtomic(this.newsFile(), `${JSON.stringify(this.news, null, 2)}\n`) }
   protected save(): void { writeAtomic(this.file(), `${JSON.stringify(this.saved, null, 2)}\n`) }
 
   roomState(): RoomState {
@@ -147,6 +165,18 @@ export class RoomChats extends FeedbackCardChats {
     return this.changed({ act: 'perm', agent, perm, prev, by: 'user' })
   }
 
+  /** 참가자의 모델 · 노력 (사용자만, 12/26): 다음에 부를 때부터 쓴다. 방 소식은 남기지 않는다. 방장의 모델은 중앙 대화의 설정 하나만 정본이라 여기 두지 않는다 */
+  setModel(agent: AgentKind, pick: Pick<RoomMember, 'model' | 'effort'>): RoomState {
+    const m = this.member(agent)
+    if (agent === this.saved.host) throw new WorkbenchError(409, t('방장의 모델은 중앙 대화의 모델 설정에서 바꿉니다', "The host's model is set in the central conversation"))
+    Object.assign(m, pick)
+    if (m.model === 'default') delete m.model
+    this.save()
+    const c = this.central()
+    if (c) this.touch(c)
+    return this.roomState()
+  }
+
   /** 내보내기 (사용자: 방장 말고 누구나, 방장: 자기가 초대한 사람만) */
   removeMember(agent: AgentKind, by: 'user' | 'host'): RoomState {
     const m = this.member(agent)
@@ -176,22 +206,27 @@ export class RoomChats extends FeedbackCardChats {
     } finally { this.hostCalls-- }
   }
 
-  /** 방 사람 하나에게 묻고 답을 방에 남긴다 */
-  protected async ask(c: Stored, m: RoomMember, q: string, from: 'user' | 'host', seen: Pick<Stored, 'items'> = c): Promise<Member> {
-    const it: Member = { kind: 'member', at: now(), by: m.agent, ...(from === 'host' && { q: clip(q, 2000), from: 'host' }), ...(m.perm === 'read' && { fold: true }) }
+  /** 방 사람 하나에게 묻고 답을 방에 남긴다. asked = 붙인 것까지 담은 물음 (roomAttach.ts) */
+  protected async ask(c: Stored, m: RoomMember, q: string, from: 'user' | 'host', seen: Pick<Stored, 'items'> = c, asked: string | Promise<string> = q): Promise<Member> {
+    const set = { model: m.model ?? 'default', ...(m.effort && { effort: m.effort }) }
+    const it: Member = { kind: 'member', at: now(), by: m.agent, ...(from === 'host' && { q: clip(q, 2000), from: 'host' }), ...(m.perm === 'read' && { fold: true }), set }
     c.items.push(it)
     this.asking.set(m.agent, (this.asking.get(m.agent) ?? 0) + 1)
     this.touch(c)
-    const t0 = Date.now()
+    const t0 = Date.now(), stop = new AbortController(), stops = this.askStops.get(m.agent) ?? new Set<AbortController>()
+    this.askStops.set(m.agent, stops.add(stop))
     try {
-      const answer = (await this.oneShot(m.agent, memberPrompt(seen, m, this.saved.host, q, from, this.maySuggest(m)))).trim()
+      const answer = (await this.oneShot(m.agent, memberPrompt(seen, m, this.saved.host, await asked, from, this.maySuggest(m)), set, (used) => { it.used = used }, stop.signal)).trim()
       // 답하는 사이 사용자가 권한을 낮췄으면 카드를 열지 않는다: 지금 권한으로 다시 본다
-      it.text = clip((this.maySuggest(m) ? this.suggest(c, m.agent, answer) : answer) || t('(답이 비었습니다)', '(empty answer)'), 8000)
+      const text = this.maySuggest(m) ? this.suggest(c, m.agent, answer) : answer
+      if (!text) throw new Error(EMPTY())
+      it.text = clip(text, 8000)
       const v = verdictOf(it.text)
       if (v) it.verdict = v
     } catch (e) {
       it.error = clip(e instanceof Error ? e.message : String(e), 500)
     } finally {
+      stops.delete(stop)
       const n = (this.asking.get(m.agent) ?? 1) - 1
       if (n > 0) this.asking.set(m.agent, n)
       else this.asking.delete(m.agent)
@@ -199,6 +234,16 @@ export class RoomChats extends FeedbackCardChats {
       this.touch(c)
     }
     return it
+  }
+
+  /** 방에서 답하는 중인 사람을 멈춘다 (사용자, 12/29). 그 답은 「멈췄습니다」로 남고, 다른 사람의 답과 방장의 차례는 이어진다 */
+  stopAsk(agent: AgentKind): RoomState {
+    for (const a of this.askStops.get(agent) ?? []) a.abort()
+    return this.roomState()
+  }
+  override stopAll(): void {
+    for (const x of this.askStops.values()) for (const a of x) a.abort()
+    super.stopAll()
   }
 
   /** 앱 개선을 제안할 수 있나: 「답변 · 제안」 참가자이고 피드백 폴더가 있을 때 (방에서 나갔으면 아니다) */
@@ -214,16 +259,21 @@ export class RoomChats extends FeedbackCardChats {
     return lines.join('\n\n') || (found.length ? t('앱 개선을 카드로 제안했습니다', 'Suggested an app improvement as a card') : '')
   }
 
-  /** 한 번 묻고 답 글을 받는다: Codex는 읽기만 하는 codex exec(검토와 같은 것), Gemini는 그 실행기를 읽기만으로. 예제 · 시험은 곁 질문 실행기 */
-  protected async oneShot(agent: AgentKind, prompt: string, seat?: Omit<DebateSeat, 'agent'>): Promise<string> {
-    const cwd = this.deps.project(CENTRAL_RID).repo, pick = { ...(seat?.model && seat.model !== 'default' && { model: seat.model }), ...(seat?.effort && { effort: seat.effort }) }
-    if (agent === 'codex' && this.deps.review) return this.deps.review({ prompt, cwd, ...pick })
-    const run = this.otherRunner(agent)
-    if (run) return readOnlyAsk(run, prompt, cwd, { ...(seat?.model && { model: seat.model }), ...(seat?.effort && { effort: seat.effort }) })
-    const side = this.deps.runner.side
-    if (!side) throw new WorkbenchError(404, t(`여기서는 ${nameOf(agent)}에게 물을 수 없습니다`, `${nameOf(agent)} cannot be asked here`))
-    // 토론 자리(seat)의 「기본 모델」은 그 에이전트의 기본 모델: 모델을 빼면 곁 질문의 작은 모델(haiku)로 돌아 정리가 haiku로 됐다 (11/28)
-    return side({ prompt, cwd, ...(seat && { model: seat.model ?? 'default' }), ...pick })
+  /**
+   * 한 번 묻고 답 글을 받는다: Codex는 읽기만 하는 codex exec(검토와 같은 것), Gemini는 그 실행기를 읽기만으로. 예제 · 시험은 곁 질문 실행기. onModel = 실행 프로그램이 알린 모델.
+   * cwd = 읽기만 할 작업 폴더 (없으면 중앙의 폴더). stop을 누르거나 answerMs가 지나면 그 실행을 끝내고 오류로 답한다
+   */
+  protected async oneShot(agent: AgentKind, prompt: string, seat?: Omit<DebateSeat, 'agent'>, onModel?: OnModel, stop?: AbortSignal, cwd = this.deps.project(CENTRAL_RID).repo): Promise<string> {
+    return boundedAsk(nameOf(agent), this.answerMs, stop, async (signal) => {
+      const pick = { signal, ...(seat?.model && seat.model !== 'default' && { model: seat.model }), ...(seat?.effort && { effort: seat.effort }), ...(onModel && { onModel }) }
+      if (agent === 'codex' && this.deps.review) return this.deps.review({ prompt, cwd, ...pick })
+      const run = this.otherRunner(agent)
+      if (run) return readOnlyAsk(run, prompt, cwd, { ...pick, whole: true })
+      const side = this.deps.runner.side
+      if (!side) throw new WorkbenchError(404, t(`여기서는 ${nameOf(agent)}에게 물을 수 없습니다`, `${nameOf(agent)} cannot be asked here`))
+      // 토론 자리(seat)의 「기본 모델」은 그 에이전트의 기본 모델: 모델을 빼면 곁 질문의 작은 모델(haiku)로 돌아 정리가 haiku로 됐다 (11/28)
+      return side({ prompt, cwd, ...(seat && { model: seat.model ?? 'default' }), ...pick })
+    })
   }
 
   /**
@@ -252,35 +302,54 @@ export class RoomChats extends FeedbackCardChats {
     const r = this.saved
     const roster = `[Room members: ${r.members.map((m) => `${nameOf(m.agent)} ${PERM_EN[m.perm]}${m.agent === r.host ? ', you' : ''}`).join(' · ')}. Rules: you ${r.rules.hostInvite ? 'may invite (room_invite perm read = summary, talk = answer and suggest, with a reason)' : 'may not invite'}, ask at most ${r.rules.callMax} at once. When the user calls several, they answer independently, without seeing each other.]`
     const head = first || lines.some((l) => l.startsWith('[Room:')) ? [roster] : []
-    const line = this.hostLine, news = this.news.splice(0)
+    const line = this.hostLine, news = [...this.news]
     this.hostLine = ''
+    this.newsSent = news.length
     return [...head, ...lines, ...news, ...(line ? [line] : [])].join('\n')
+  }
+
+  /** 방장에게 보낸다. 넘긴 토론 결과와 답은 보내기에 성공해야 넘긴 것으로 친다 (12/29) */
+  private toHost(id: string, m: ChatMessageBody, prompt?: string): Chat {
+    const fed = this.fed.get(id)
+    this.newsSent = 0
+    try {
+      const c = super.send(id, m, prompt)
+      if (this.newsSent) { this.news.splice(0, this.newsSent); writeAtomic(this.newsFile(), `${JSON.stringify(this.news, null, 2)}\n`) }
+      return c
+    } catch (e) {
+      if (fed === undefined) this.fed.delete(id)
+      else this.fed.set(id, fed)
+      throw e
+    } finally { this.newsSent = 0 }
   }
 
   /** 받는 이 (그냥 → 방장, @이름 → 그 사람, @모두 → 모두, 방장은 마지막) */
   override send(id: string, m: ChatMessageBody, prompt?: string): Chat {
     const c = this.must(id)
     // 단체방이 꺼져 있으면 @이름도 방장(중앙)에게 그대로 간다
-    if (c.rid !== CENTRAL_RID || prompt !== undefined || !this.groupRoom()) return super.send(id, m, prompt)
+    if (c.rid !== CENTRAL_RID || prompt !== undefined || !this.groupRoom()) return this.toHost(id, m, prompt)
     const r = routeOf(m.text, this.saved)
-    if (!r.others.length) return super.send(id, m)
+    if (!r.others.length) return this.toHost(id, m)
+    // 올린 파일을 이 대화의 것으로 옮겨, 부른 사람도 읽을 수 있는 경로로 바꾼다
+    if (this.deps.uploads) ({ m } = this.deps.uploads.take(id, m))
     // 사용자의 말을 먼저 남기고, 부른 사람이 차례로 답한 뒤 방장에게 (방장의 차례가 그 말을 다시 남기면 이 자리로 옮긴다)
     const mine: ChatItem = { kind: 'user', at: now(), text: m.text, ...(m.attach?.length && { attach: m.attach.map((a) => ({ ...a, ...(a.text && { text: clip(a.text, 600) }) })) }) }
     c.items.push(mine)
     this.touch(c)
     const members = r.others.map((a) => this.member(a))
     // 독립(11/20 "독립적인 답"): 모두 이 말까지의 같은 대화만 보고 서로의 답을 가린 채 동시에, 방장만 다 나온 뒤 모두의 답을 본다.
-    // 서로 비판하는 일은 토론 대화가 맡는다 (/토론, agentDebate.ts)
+    // 서로의 답을 따지는 일은 토론 대화가 맡는다 (/토론, agentDebate.ts)
     const seen = { items: c.items.slice() }
     void (async () => {
-      const got = await Promise.all(members.map((x) => this.ask(c, x, m.text, 'user', seen)))
+      const asked = askedText(m.text, m)
+      const got = await Promise.all(members.map((x) => this.ask(c, x, m.text, 'user', seen, asked)))
       this.record(mine.at, m.text, got)
-      if (!r.host || this.chats.get(id) !== c) return
+      if (!r.host || this.closing || this.chats.get(id) !== c) return
       // 답하지 못한 사람(연결 안 됨 등)을 "answered above"에 넣으면 방장이 없는 답을 있는 것처럼 정리한다
       const ok = got.filter((x) => x.text).map((x) => nameOf(x.by)), failed = got.filter((x) => !x.text).map((x) => nameOf(x.by))
       const who = `${ok.length ? `${ok.join(', ')} answered above, each on its own without seeing the others.` : 'Nobody else could answer.'}${failed.length ? ` ${failed.join(', ')} could not answer (error): say so, and do not guess what they would have said.` : ''}`
       if (r.all) this.hostLine = `[The user called everyone (@모두). ${who} Answer last and sum up in at most three short lines: who said what and where they differ; your own judgment; what to do. If it is a costly judgment and they disagree, suggest a debate (/토론).]`
-      super.send(id, m)
+      this.toHost(id, m)
       const at = c.items.lastIndexOf(mine), last = c.items.map((x) => x.kind).lastIndexOf('user')
       if (at >= 0 && last > at) { const [u] = c.items.splice(last, 1); c.items[at] = u!; this.touch(c) }
     })().catch(() => undefined)
@@ -302,7 +371,7 @@ export class RoomChats extends FeedbackCardChats {
   private record(at: string, text: string, got: Member[]): void {
     const votes = got.flatMap((x) => (x.verdict ? [{ agent: x.by, v: x.verdict }] : []))
     if (got.length < 2 || !votes.length) return
-    this.addLog({ at, q: clip(text.replace(/(^|\s)@\S+/g, ' ').replace(/\s+/g, ' ').trim(), 200), mode: 'independent', votes, flipped: false })
+    this.addLog({ at, q: clip(withoutCalls(text, got.map((x) => x.by)).replace(/\s+/g, ' '), 200), mode: 'independent', votes, flipped: false })
   }
   /** 사용자가 판정 기록 한 줄에 「뒤집힘」을 표시하거나 지운다 */
   flip(at: string, flipped: boolean): RoomState {

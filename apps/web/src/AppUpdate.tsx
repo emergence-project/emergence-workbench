@@ -52,6 +52,8 @@ let state: State = { enabled: null, status: null, phase: 'idle', message: null, 
 const listeners = new Set<() => void>()
 const set = (patch: Partial<State>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()) }
 let lastCheck = 0
+/** 마지막 입력(키 · 누르기 · 휠)과, 가려졌던 화면이 마지막으로 다시 보인 때 */
+let lastInput = 0, shownAt = 0
 /** 이 창이 읽은 화면의 커밋 (처음 받은 상태의 running). 서버가 화면만 바꿔 끼우면 running이 이것과 달라진다 */
 let loaded: string | null = null
 /** 이 창이 화면을 읽을 때의 서버 (started) */
@@ -59,6 +61,10 @@ let loadedStart: string | null = null
 
 /** 서버 프로세스가 켜질 때의 커밋 (옛 서버는 started가 없어 running) */
 const startedOf = (s: AppStatus) => s.started ?? s.running
+/** 끝나지 않았던 설치 · 빌드가 같은 커밋에서 끝났는지 (12/26). 커밋이 그대로라 started · running으로는 알 수 없다 */
+export const finishedSince = (old: AppStatus, now: AppStatus) => !!old.unfinished && !now.unfinished && now.head === now.running && now.running === old.running
+/** 그 사이에 새 버전이 반영됐는지: 서버가 새 커밋으로 다시 켜졌거나, 끝나지 않았던 것이 끝났다 */
+const appliedSince = (old: AppStatus, now: AppStatus) => startedOf(now) !== startedOf(old) || finishedSince(old, now)
 /** 서버가 다시 켜지지 않은 채 화면만 새 버전으로 바뀌었는지: 새로 고치면 보인다 */
 export const newScreen = (s: AppStatus | null) => !!s && loaded !== null && s.running !== loaded
 /** 이 창을 읽은 뒤 서버가 다시 켜졌는지 (적던 글이 있어 새로 고침을 미룬 창) */
@@ -69,7 +75,10 @@ const holdsWork = () => anyPending() || anyUnsent()
 interface AppAnswer { enabled?: boolean; status?: AppStatus; bundled?: unknown; release?: NewRelease | null }
 /** 받은 상태를 적는다. 다른 창(또는 쉴 때)이 앱을 다시 시작했으면 새 코드로 화면을 다시 읽는다. 잃을 것이 있으면 미루고, 그 창은 「새 화면 · 새로 고침」으로 남는다 */
 function applyStatus(b: AppAnswer): boolean {
-  if (state.status && b.status && startedOf(b.status) !== startedOf(state.status) && !holdsWork()) { location.reload(); return false }
+  if (state.status && b.status && appliedSince(state.status, b.status)) {
+    if (!holdsWork()) { location.reload(); return false }
+    if (finishedSince(state.status, b.status)) loaded = '' // 커밋은 그대로라 저절로 달라 보이지 않는다: 미룬 창에 「새 화면 · 새로 고침」을 남긴다
+  }
   if (b.status && loaded === null) { loaded = b.status.running; loadedStart = startedOf(b.status) }
   set({ enabled: !!b.enabled, status: b.status ?? null, bundled: !!b.bundled, release: b.release ?? null })
   if (newScreen(state.status) && document.visibilityState === 'hidden') reloadScreen()
@@ -102,6 +111,16 @@ async function refreshAppStatus(onlyWaiting = false): Promise<void> {
   try { applyStatus(await req('/api/app/status').then(json<AppAnswer>)) } catch { /* 다음 확인에서 */ }
 }
 
+/**
+ * 가려졌던 화면으로 돌아왔거나 끊긴 연결이 다시 붙었다 (12/29): 그 사이 온 알림(app)은 놓쳤으므로 상태를 바로 읽는다.
+ * 폰은 가려지면 멈춰, 「창이 가려지면 새로 고침」이 돌지 않는다. 그래서 돌아온 때 상태를 읽고, 돌아온 뒤 누른 것이 없으면 새 화면을 읽는다
+ */
+export async function catchUpApp(): Promise<void> {
+  if (state.phase !== 'idle' && state.phase !== 'checking' || !state.enabled) return
+  try { if (!applyStatus(await req('/api/app/status').then(json<AppAnswer>))) return } catch { return /* 다음 확인에서 */ }
+  if (newScreen(state.status) && lastInput < shownAt) reloadScreen()
+}
+
 /** 다시 켜지기를 기다리는 시간. 컴퓨터가 바쁘면 서버가 다시 켜지는 데 몇 분이 걸린다 (12/13 맥미니: 다른 시험이 도는 동안 4분, 2분에서 「켜지지 않았습니다」가 먼저 떴다) */
 const RESTART_WAIT_S = 600
 const RESTART_TIMEOUT = t('10분 안에 다시 켜지지 않았습니다. 터미널에서 pnpm service:logs로 확인해 주세요', 'The app did not come back within 10 minutes. Check pnpm service:logs in a terminal')
@@ -112,7 +131,7 @@ async function waitForRestart(old: AppStatus): Promise<boolean> {
     await new Promise((r) => setTimeout(r, 1000))
     try {
       const s = await (await req('/api/app/status')).json()
-      if (s.status && startedOf(s.status) !== startedOf(old)) { if (anyUnsent()) { set({ phase: 'idle', message: null }); applyStatus(s) } else location.reload(); return true }
+      if (s.status && appliedSince(old, s.status)) { if (anyUnsent()) { set({ phase: 'idle', message: null }); applyStatus(s) } else location.reload(); return true }
     } catch { /* 다시 시작하는 중 */ }
   }
   return false
@@ -155,7 +174,7 @@ export async function runAppUpdate(): Promise<void> {
     set({ message: b.message })
     // 화면만 바뀐 새 버전: 서버는 그대로 돌고, 이 창만 새로 읽으면 된다
     if (b.swapped) { set({ phase: 'idle' }); applyStatus({ enabled: true, status: b.status }); reloadScreen(); return }
-    if (!b.restarting) { set({ status: b.status, phase: 'idle', failed: b.status && b.status.head !== b.status.running ? b.message : null }); return }
+    if (!b.restarting) { set({ status: b.status, phase: 'idle', failed: b.status && hasNew(b.status) ? b.message : null }); return }
     set({ phase: 'restarting' })
     if (!(await waitForRestart(status))) await fail(RESTART_TIMEOUT)
   } catch (e) {
@@ -199,7 +218,7 @@ export interface PendingRestart {
 }
 const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 export function pendingRestart(s: AppStatus | null, phase: Phase = 'idle', now = Date.now()): PendingRestart | null {
-  if (!s || s.behind > 0 || s.head === s.running || !s.prepared) return null
+  if (!s || !notApplied(s) || !s.prepared) return null
   const prs = [...new Set(s.incoming.flatMap((c) => { const m = /\(#(\d+)\)\s*$/.exec(c); return m ? [Number(m[1])] : [] }))]
   const r: PendingRestart = { head: s.head, prs, busy: phase !== 'idle' }
   const n = s.waitingAgents
@@ -240,9 +259,11 @@ export async function restartFromNotice(): Promise<void> {
   if (state.failed) flash(state.failed, { label: t('설정에서 보기', 'Open Settings'), run: () => go({ page: 'settings', part: 'update' }) }, { error: true })
 }
 
-/** 받을 새 버전이 있거나, 받았지만 아직 다시 시작하지 않은 상태 */
-const hasNew = (s: AppStatus | null) => !!s && (s.behind > 0 || s.head !== s.running)
-const canUpdate = (s: AppStatus | null) => !!s && !s.blocked && !s.fetchError && hasNew(s)
+/** 받았지만 아직 반영되지 않았다: 다시 시작하지 않았거나, 설치 · 빌드가 끝나지 않은 채 다시 켜졌다 */
+const notApplied = (s: AppStatus) => s.behind === 0 && (s.head !== s.running || !!s.unfinished)
+/** 받을 새 버전이 있거나, 받았지만 아직 반영되지 않은 상태 */
+const hasNew = (s: AppStatus | null) => !!s && (s.behind > 0 || notApplied(s))
+export const canUpdate= (s: AppStatus | null) => !!s && !s.blocked && !s.fetchError && hasNew(s)
 
 /**
  * 왼쪽 띠의 설정 버튼에 붙는 표시: 새 버전이 있을 때 (10/4 18:16 피드백 "다른 요소들도 확인할 변동이 있다면 알림을").
@@ -253,6 +274,14 @@ const canUpdate = (s: AppStatus | null) => !!s && !s.blocked && !s.fetchError &&
  * 레일 아래 받기 버튼(data-ui 「새 버전 버튼」): 새 버전이 있을 때만 보인다. 누르면 받아서 빌드하고 앱을 다시 시작한 뒤 화면을 새로 읽는다.
  * 받을 수 없는 상태(맥에서 코드를 고쳐 둔 경우 등)면 설정 › 앱 기본정보로 보내 이유를 보여 준다.
  */
+const NEW_SCREEN = t('새 화면 · 새로 고침', 'New screens · Reload')
+/** 폰의 머리줄에 보이는 새로 고침 (12/29): 폰에는 레일이 없고, 홈 화면에 설치한 앱에는 브라우저의 새로 고침도 없다. 새 화면이 있을 때만 */
+export function PhoneNewScreen() {
+  const s = useAppUpdateState()
+  if (!newScreen(s.status)) return null
+  return <Button sm data-ui="새 화면 읽기" aria-label={NEW_SCREEN} onClick={() => location.reload()}>{t('새로 고침', 'Reload')}</Button>
+}
+
 /** 새 버전이 있을 때만 레일 아래(피드백 · 소개 · 설정 위)에 받기 버튼 (10/21 피드백: 상단바 버튼과 설정의 점을 대신함) */
 export function AppUpdateRail() {
   const s = useAppUpdateState()
@@ -267,13 +296,19 @@ export function AppUpdateRail() {
     }
     const timer = setInterval(() => void checkAppUpdate(), POLL_MS)
     const onFocus = () => { if (document.visibilityState === 'visible' && Date.now() - lastCheck > FOCUS_MIN_MS) void checkAppUpdate() }
-    window.addEventListener('focus', onFocus)
-    document.addEventListener('visibilitychange', onFocus)
     // 쉬는지: 마지막 입력(키 · 누르기 · 휠)에서 IDLE_RESTART_MS가 지났는지
-    let lastInput = Date.now()
+    lastInput = Date.now()
     const onInput = () => { lastInput = Date.now() }
     const inputs = ['keydown', 'pointerdown', 'wheel'] as const
     for (const e of inputs) window.addEventListener(e, onInput, { passive: true, capture: true })
+    const onShow = () => {
+      if (document.visibilityState !== 'visible') return
+      shownAt = Date.now()
+      void catchUpApp()
+      onFocus()
+    }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onShow)
     const idle = setInterval(() => {
       // 새 화면 읽기를 미룬 창(적던 글이 있음)도 쉴 때의 다시 시작은 건다: 미룬 동안 받아 둔 새 버전이 기다리지 않게
       if (newScreen(state.status) && Date.now() - lastInput >= SCREEN_IDLE_MS && !holdsWork()) reloadScreen()
@@ -282,7 +317,7 @@ export function AppUpdateRail() {
     return () => {
       clearInterval(timer); clearInterval(idle)
       if (first !== undefined) { clearTimeout(first); lastCheck = 0 }
-      window.removeEventListener('focus', onFocus); document.removeEventListener('visibilitychange', onFocus)
+      window.removeEventListener('focus', onFocus); document.removeEventListener('visibilitychange', onShow)
       for (const e of inputs) window.removeEventListener(e, onInput, { capture: true })
     }
   }, [])
@@ -303,7 +338,7 @@ export function AppUpdateRail() {
   const st = s.status
   // 화면만 바꿔 끼운 새 버전 (11/19): 누르면 새로 고친다. 쉬거나 창을 가리면 저절로 새로 고친다. 적던 글이 있어 미룬 창(11/26)도 여기에 남는다
   if (!busy && newScreen(st) && !hasNew(st)) {
-    const label = t('새 화면 · 새로 고침', 'New screens · Reload')
+    const label = NEW_SCREEN
     const why = restartedSince(st) ? t('앱이 새 버전으로 다시 켜졌습니다', 'the app restarted into a new version') : t('서버는 다시 켜지 않았습니다', 'the server did not restart')
     return (
       <button className="rail-btn rail-update tip-right ready" data-ui="새 버전 버튼" data-tip={t(`${label}: ${why}. 눌러서 새 화면 읽기 (적던 글이 있으면 자동으로 새로 고치지 않습니다)`, `${label}: ${why}. Click to load the new screens (it does not reload by itself while you have unsent text)`)} aria-label={label} onClick={() => location.reload()}>
@@ -327,7 +362,7 @@ export function AppUpdateRail() {
 
   return (
     <button className={`rail-btn rail-update tip-right${ok && !s.error && !s.failed ? ' ready' : ''}${busy ? ' busy' : ''}`} data-ui="새 버전 버튼" data-tip={tip} aria-label={label} disabled={busy}
-      onClick={() => { if (ok && !s.error && !s.failed && st?.waitingAgents === undefined) void runAppUpdate(); else go({ page: 'settings' }) }}>
+      onClick={() => { if (ok && !s.error && !s.failed && st?.waitingAgents === undefined) void runAppUpdate(); else go({ page: 'settings', part: 'update' }) }}>
       {Icon.update}
       {!busy && <span className="turn-dot rail-update-dot" aria-hidden />}
     </button>
@@ -352,7 +387,7 @@ export function AppUpdate() {
   if (enabled === false && bundled && release) return <p className="set-desc" data-ui="앱 업데이트 안내"><b>{t(`새 버전 v${release.version}${josa(release.version, '이')} 있습니다. `, `Version v${release.version} is available. `)}</b><TextButton href={release.download ?? release.url} target="_blank" rel="noreferrer">{t('설치 파일 받기', 'Download the installer')}</TextButton>{t(' → 받은 파일을 실행하면 바뀝니다(설정과 프로젝트는 그대로).', ' → run it to update (settings and projects stay).')}</p>
   if (enabled === false && bundled) return <p className="set-desc" data-ui="앱 업데이트 안내">{t('새 버전이 나오면 레일에 알림이 뜹니다. ', 'A notice appears in the left rail when a new version is out. ')}{t('설치 파일로 깐 앱은 스스로 업데이트하지 않습니다. 새 버전은 ', 'An app installed from an installer does not update itself. Download the new version from ')}<TextButton href={RELEASES} target="_blank" rel="noreferrer">{t('릴리스 쪽', 'the releases page')}</TextButton>{t('에서 설치 파일을 받아 다시 설치합니다(설정과 프로젝트는 그대로).', ' and install it again (settings and projects stay).')}</p>
   if (enabled === false) return <p className="set-desc" data-ui="앱 업데이트 안내">{t('개발용 예제 모드에서는 앱 업데이트를 쓰지 않습니다.', 'App updates are off in sample mode for development.')}</p>
-  const pending = status && status.behind === 0 && status.head !== status.running
+  const pending = status && notApplied(status)
   const busy = phase !== 'idle'
   const since = status?.blocked ? stuckSinceLine(status) : null
   const by = status?.blockedBy

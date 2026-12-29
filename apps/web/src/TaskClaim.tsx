@@ -139,8 +139,8 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
         </Row>}
         {c.verdict === 'send-back' && <Row name={t('의견', 'Comment')} ui="보낸 의견">
           {c.reason} <span className="muted">{s === 'rereport' ? t(`· 전달 ${shortStamp(c.sentAt)} · 에이전트가 다시 보고하면 판정 대기로 돌아옵니다.`, `· Delivered ${shortStamp(c.sentAt)} · Comes back for your verdict when the agent reports again.`)
-            : s === 'sending' ? t('· 저장했습니다. 의견을 모아 맡은 대화에 보내는 중입니다.', '· Saved. Comments are being gathered and sent to the conversation.')
-              : delivery === 'no-chat' ? t('· 저장만 하고 전달하지 못했습니다(받을 대화 없음).', '· Saved but not delivered (no conversation to receive it).') : delivery === 'stopped' ? t('· 저장만 했습니다(맡은 대화를 멈춰 둠).', '· Saved but not sent (you stopped the conversation).') : t('· 저장만 하고 전달하지 못했습니다.', '· Saved but not delivered.')}</span>
+            : s === 'sending' ? t('· 저장했습니다. 의견을 모아 대화에 보내는 중입니다.', '· Saved. Comments are being gathered and sent to the conversation.')
+              : delivery === 'no-chat' ? t('· 저장만 하고 전달하지 못했습니다(받을 대화 없음).', '· Saved but not delivered (no conversation to receive it).') : delivery === 'stopped' ? t('· 저장만 했습니다(대화를 멈춰 둠).', '· Saved but not sent (you stopped the conversation).') : t('· 저장만 하고 전달하지 못했습니다.', '· Saved but not delivered.')}</span>
         </Row>}
         {noteRow}
         {c.verdict === 'approve' && <MarkRow marks={marks} />}

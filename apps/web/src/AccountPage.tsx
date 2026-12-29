@@ -1,4 +1,3 @@
-import type { UiSettings } from '@rw/core'
 import { useQuery } from '@tanstack/react-query'
 import { accountApi } from './api'
 import { useAgentKinds } from './AgentPick'
@@ -9,26 +8,25 @@ import { qk } from './queries'
 import { href } from './router'
 import { useMe, usePeople } from './network/people'
 import { SideTabs } from './SectionToc'
-import { Row, SetupAccounts } from './SetupChecklist'
+import { SetupRow as Row } from './parts/SetupRow'
+import { SetupAccounts } from './SetupChecklist'
 import { TextButton } from './parts/Button'
 
 /**
  * 계정 (11/19 01:01 피드백 「왼쪽 띠 아래 계정 아이콘」, 09:17 진행 "설정 톱니 위에 두고, 계정 페이지는 유일한 페이지로"):
- * GitHub 로그인 · 계정 동기화 · 내 이름 · 구글처럼 내 작업 정보를 다루는 것만 이 한 페이지에서 본다.
+ * 내 이름 · 로그인 · 캘린더처럼 「나」에 관한 것만 이 한 페이지에서 본다 (명세 161).
  * 에이전트 계정(Claude · Codex 계정, 질문 답변용 키)은 설정 › 에이전트 › 계정에서 더하고 고른다 (12/1 사용자 결정 「계정에서 깃허브나 구글처럼 사용자 작업 정보 관리하는 것을 두고,
- * 에이전트 계정은 설정에서 에이전트 탭」. 11/20 「계정 추가는 계정 화면에서, 고르기는 설정에서」를 바꿈). 여기에는 그리로 가는 「에이전트 계정」 줄 하나만 연결 절 맨 아래에 둔다.
+ * 에이전트 계정은 설정에서 에이전트 탭」. 11/20 「계정 추가는 계정 화면에서, 고르기는 설정에서」를 바꿈). 여기에는 그리로 가는 「에이전트 계정」 줄 하나만 로그인 절 맨 아래에 둔다.
  * 옛 주소 #/settings/google은 여기로 연다 (router.ts).
  */
-export function AccountPage({ onUi, onSaved }: { onUi(patch: Partial<UiSettings>): void; onSaved(message: string): void }) {
+export function AccountPage({ onSaved }: { onSaved(message: string): void }) {
   return (
     <main className="stage full set-page" data-ui="계정">
       <section className="pane">
         <div className="scroll">
           <div className="page-body">
-            <section data-ui="구글 계정 묶음">
-              <h1 className="sr-only">{t('계정', 'Account')}</h1>
-              <SetupAccounts onSaved={onSaved} onUiRestored={onUi} last={<AgentAccountsRow />} />
-            </section>
+            <h1 className="sr-only">{t('계정', 'Account')}</h1>
+            <SetupAccounts onSaved={onSaved} last={<AgentAccountsRow />} />
           </div>
         </div>
       </section>
@@ -37,7 +35,7 @@ export function AccountPage({ onUi, onSaved }: { onUi(patch: Partial<UiSettings>
 }
 
 /**
- * 계정의 왼쪽 사이드바 (12/1, 11/30 규칙 「왼쪽 사이드바는 어느 화면이든 목록 · 목차 두 단추」): 머리줄 「계정」과 목차(시작 준비 · 다른 컴퓨터의 프로젝트 · 연결).
+ * 계정의 왼쪽 사이드바 (12/1, 11/30 규칙 「왼쪽 사이드바는 어느 화면이든 목록 · 목차 두 단추」): 머리줄 「계정」과 목차(시작 준비가 남았으면 그것 · 내 정보 · 로그인 · 캘린더).
  * 한 장이라 목록이 없어 목록 단추는 흐리다. 목차는 다른 화면처럼 가운데 화면의 제목(pageToc.tsx)
  */
 export function AccountSide() {
@@ -58,7 +56,7 @@ function useAgentAccountAlert() {
 }
 
 /**
- * 연결 절 맨 아래의 「에이전트 계정」 줄 (12/1): 계정 수 요약과 설정 › 에이전트 › 계정으로 가는 링크.
+ * 로그인 절 맨 아래의 「에이전트 계정」 줄 (12/1): 계정 수 요약과 설정 › 에이전트 › 계정으로 가는 링크.
  * 레일 계정 단추에 점이 뜨는 까닭이 에이전트 계정이면 같은 점(빨강 로그인 풀림 · 회색 콘솔 한도 80%)과 그 말을 이 줄에 보여 설정으로 이어지게 한다
  */
 function AgentAccountsRow() {
@@ -68,7 +66,7 @@ function AgentAccountsRow() {
   const signedIn = [claude, codex].some((k) => k?.accounts.some((a) => a.login))
   return (
     <Row ok={signedIn} optional name={t('에이전트 계정', 'Agent accounts')} ui="에이전트 계정 줄"
-      action={<TextButton className="solo nowrap" data-ui="에이전트 계정 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('설정 › 에이전트에서 관리 ›', 'Manage in Settings › Agents ›')}</TextButton>}>
+      action={<TextButton className="solo nowrap" data-ui="에이전트 계정 관리" href={href({ page: 'settings', part: 'agents', sub: 'accounts' })}>{t('관리 ›', 'Manage ›')}</TextButton>}>
       {loaded ? count : t('읽는 중…', 'Reading…')}
       {broken ? <span className="acct-alert"><span className="acct-dot" data-ui="계정 끊김 점" aria-hidden />{t('로그인이 풀린 계정이 있습니다', 'An account is signed out')}</span>
         : spendy && <span className="acct-alert"><span className="acct-dot spend" data-ui="콘솔 한도 점" aria-hidden />{t('월 한도의 80%를 넘은 콘솔 계정이 있습니다', 'A Console account is past 80% of its monthly limit')}</span>}

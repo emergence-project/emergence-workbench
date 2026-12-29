@@ -1,5 +1,6 @@
 import type { LibraryKind, LibraryNote } from '@rw/core/contract/library'
 import fs from 'node:fs'
+import { detex } from './bibText.js'
 import { fileCache } from './readCache.js'
 import path from 'node:path'
 import { conceptFileNameOf, conceptIdOfFile, parseBlock, stripFrontMatter } from '@rw/core'
@@ -156,7 +157,7 @@ export const PAPER_TEMPLATE = ['## 요약', '', '## 핵심 주장', '', '## 방�
 export function createPaper(lib: string | undefined, e: { key: string; title?: string; author?: string; year?: string; eprint?: string }): { id: string; created: boolean } {
   const file = libraryNoteFile(lib, 'paper', e.key)
   if (fs.existsSync(file)) return { id: e.key, created: false }
-  const title = (e.title ?? e.key).replace(/[{}]/g, '').replace(/\s+/g, ' ').trim()
+  const title = detex(e.title ?? e.key)
   const fields = { title, status: 'draft', ...(e.author && { authors: e.author.replace(/\s+/g, ' ') }), ...(e.year && { year: e.year }), ...(e.eprint && { eprint: e.eprint }), created: localDate() }
   fs.mkdirSync(path.dirname(file), { recursive: true })
   writeAtomic(file, `---\n${YAML.stringify(fields).trimEnd()}\n---\n# ${title}\n\n${PAPER_TEMPLATE}`)

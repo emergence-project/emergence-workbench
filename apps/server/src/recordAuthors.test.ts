@@ -4,8 +4,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { addComment, isUserTurnRecord, parseComments, pendingQuestions, readComments, userTurnRecords } from './comments.js'
-import { replyToRecord } from './ask.js'
+import { agentAnswer, replyToRecord } from './ask.js'
 import { app, R, useSampleApp } from './testkit.js'
+import { SCREEN } from './testPassword.js'
 
 useSampleApp()
 
@@ -64,7 +65,19 @@ describe('이어 쓰기', () => {
     expect(userTurnRecords(root)).toBe(0)
   })
 
-  it('메모에는 이어 쓰지 않고, 빈 글은 받지 않는다', () => {
+  it('에이전트가 남긴 메모에 달면 글만 덧붙고 상태 줄은 적지 않는다. 답은 내가 글을 단 뒤에만 (12/28)', () => {
+    const { entry } = addComment(root, 'project', { kind: '메모', title: '프로젝트', text: '확인함', by: 'claude', chat: '2026-10-15-abc' }, at)
+    expect(file('project')).toContain('"chat":"2026-10-15-abc"')
+    expect(() => agentAnswer(root, 'project', entry.id, 'claude', '덧붙임')).toThrow()
+    replyToRecord(root, 'project', entry.id, '왜?')
+    const m = agentAnswer(root, 'project', entry.id, 'claude', '이래서').comments[0]!
+    expect(m).toMatchObject({ kind: '메모', chat: '2026-10-15-abc', answers: [{ by: '사용자' }, { by: 'claude' }] })
+    expect(m.state).toBeNull()
+    expect(file('project')).not.toMatch(/^- 상태:/m)
+    expect(userTurnRecords(root)).toBe(1)
+  })
+
+  it('내 메모에는 이어 쓰지 않고, 빈 글은 받지 않는다', () => {
     const memo = addComment(root, 'project', { kind: '메모', title: '프로젝트', text: '메모' }, at).entry
     expect(() => replyToRecord(root, 'project', memo.id, '더')).toThrow(/질문이나 지시가 없음|No such question/)
     const q = addComment(root, 'project', { kind: '지시', title: '프로젝트', text: '그림 그려 줘' }, at).entry
@@ -85,13 +98,25 @@ describe('기록 API: by와 이어 쓰기 (계약 검사 포함)', () => {
   it('이어 쓰기 뒤 에이전트가 다시 답하면 대화가 차례로 쌓이고 답함이 된다', async () => {
     const id = (await app.inject({ method: 'POST', url: `${R}/comments/project`, payload: { kind: '질문', title: '프로젝트', text: '처음 물음' } })).json().entry.id as string
     await app.inject({ method: 'POST', url: `${R}/comments/project/${id}/answers`, payload: { by: 'claude-code', body: '첫 답' } })
-    const replied = await app.inject({ method: 'POST', url: `${R}/comments/project/${id}/reply`, payload: { text: '이어 물음' } })
+    const replied = await app.inject({ method: 'POST', url: `${R}/comments/project/${id}/reply`, headers: SCREEN, payload: { text: '이어 물음' } })
     expect(replied.statusCode).toBe(200)
     expect(replied.json().comments.find((c: { id: string }) => c.id === id)).toMatchObject({ state: '대기', answers: [{ by: 'claude-code' }, { by: '사용자', body: '이어 물음' }] })
     const again = await app.inject({ method: 'POST', url: `${R}/comments/project/${id}/answers`, payload: { by: 'claude-code', body: '둘째 답' } })
     expect(again.json().comments.find((c: { id: string }) => c.id === id)).toMatchObject({ state: '답함', answers: [{ body: '첫 답' }, { body: '이어 물음' }, { body: '둘째 답' }] })
-    expect((await app.inject({ method: 'POST', url: `${R}/comments/project/${id}/reply`, payload: {} })).statusCode).toBe(400)
-    expect((await app.inject({ method: 'POST', url: `${R}/comments/project/c-nope/reply`, payload: { text: 'x' } })).statusCode).toBe(404)
+    expect((await app.inject({ method: 'POST', url: `${R}/comments/project/${id}/reply`, headers: SCREEN, payload: {} })).statusCode).toBe(400)
+    expect((await app.inject({ method: 'POST', url: `${R}/comments/project/c-nope/reply`, headers: SCREEN, payload: { text: 'x' } })).statusCode).toBe(404)
+  })
+
+  it('이어 쓰기는 화면의 사용자만: 에이전트 도구와 표시 없는 요청은 거절하고 기록을 그대로 둔다 (12/29)', async () => {
+    const { entry } = (await app.inject({ method: 'POST', url: `${R}/comments/project`, payload: { kind: '질문', title: '프로젝트', text: '확인해 주세요', by: 'claude' } })).json()
+    const hash = async (): Promise<unknown> => (await app.inject({ method: 'GET', url: `${R}/comments/project` })).json().hash
+    const before = await hash()
+    expect(before).toEqual(expect.any(String))
+    for (const headers of [{}, { 'x-rw-agent': 'claude-code' }, { ...SCREEN, 'x-rw-agent': 'claude-code' }]) {
+      const r = await app.inject({ method: 'POST', url: `${R}/comments/project/${entry.id}/reply`, headers, payload: { text: '사용자인 척' } })
+      expect(r.statusCode).toBe(403)
+    }
+    expect(await hash()).toBe(before)
   })
 
   it('에이전트가 물은 질문은 왼쪽 띠의 수(research-issues)에 들고, 답하면 빠진다', async () => {
@@ -101,7 +126,7 @@ describe('기록 API: by와 이어 쓰기 (계약 검사 포함)', () => {
     const asked = (await app.inject({ method: 'GET', url: '/api/research-issues' })).json()
     expect(asked.records[rid]).toBe((before.records[rid] ?? 0) + 1)
     expect(asked.counts[rid]).toBe((before.counts[rid] ?? 0) + 1)
-    await app.inject({ method: 'POST', url: `${R}/comments/project/${id}/reply`, payload: { text: '확인했어요' } })
+    await app.inject({ method: 'POST', url: `${R}/comments/project/${id}/reply`, headers: SCREEN, payload: { text: '확인했어요' } })
     expect((await app.inject({ method: 'GET', url: '/api/research-issues' })).json().records[rid]).toBe(before.records[rid] ?? 0)
   })
 })

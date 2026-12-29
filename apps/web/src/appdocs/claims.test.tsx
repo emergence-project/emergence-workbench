@@ -48,6 +48,12 @@ describe('앱 문서의 내 차례 (C7)', () => {
     expect(docTurns({ ...list, drafts: [theirs] })).toHaveLength(5)
     expect(docTurns({ ...list, admin: false })).toEqual([])
   })
+  it('다시 볼 때가 된 명세만 한 줄로 세고, 누르면 그 명세가 열린다 (명세 142 C3)', () => {
+    const base = docs({ [S(5)]: text(5, { status: '작성 중' }), [S(6)]: text(6, { status: '작성 중' }) })
+    const later = { ...base, docs: base.docs.map((d) => ({ ...d, revisit: { when: '2027-01-15', due: d.path === S(5) } })) }
+    expect(docTurns(later)).toMatchObject([{ kind: 'revisit', path: S(5), why: '2027-01-15', n: 1, to: { page: 'docs', view: 'doc', id: S(5) } }])
+    expect(docTurns({ ...later, admin: false })).toEqual([])
+  })
   it('레일 · 왼쪽 목록 · 알림 종 · 폰의 「차례」의 수가 같고, 누르면 그 글이 열린다', () => {
     client.setQueryData(qk.appDocs, list); queryClient.setQueryData(qk.appDocs, list)
     const n = turnCount(docTurns(list))
@@ -125,7 +131,7 @@ describe('맡은 에이전트 (C38)', () => {
     for (const c of [undefined, { ...claims(), at: null }, { ...claims(), error: 'x' }]) expect(takeOf(ok, c)).toBeNull()
   })
   it('조각이 남았으면 다른 조각에 열린 PR이 있어도 맡기고, 둘 이상이면 고른다. 조각을 적지 않은 PR은 명세 전체를 맡은 것이다', () => {
-    const ok = row(text(1, { ok: true })), course = { units: [{ units: ['1'], name: '앞', title: null, pr: 7, state: 'open' as const }, { units: ['2a'], name: '가운데', title: null, pr: null, state: 'wait' as const }, { units: ['3'], name: null, title: null, pr: null, state: 'wait' as const }] } // 서버가 주는 조각 id는 「2a」 꼴이고, PR의 `명세:` 줄과 맡은 일은 「PR 2a」 꼴이다
+    const ok = row(text(1, { ok: true })), course = { units: [{ units: ['1'], name: '앞', title: null, pr: 7, did: [], state: 'open' as const }, { units: ['2a'], name: '가운데', title: null, pr: null, did: [], state: 'wait' as const }, { units: ['3'], name: null, title: null, pr: null, did: [], state: 'wait' as const }] } // 서버가 주는 조각 id는 「2a」 꼴이고, PR의 `명세:` 줄과 맡은 일은 「PR 2a」 꼴이다
     const free = freeUnits(course)
     expect(free.map((u) => u.id)).toEqual(['PR 2a', 'PR 3'])
     expect(takeOf(ok, claims(claim({ unit: 'PR 1' })), free)).toEqual({ kind: 'take', units: free })
@@ -146,9 +152,15 @@ describe('맡은 에이전트 (C38)', () => {
     const side = draw(<AgentSide />)
     expect(side).toContain('data-ui="앱 밖 묶음"')
     expect(side).toMatch(/멈춤/)
-    expect(draw(<ChatLine c={chat({ spec: S(1) })} on={false} actions onOpen={() => undefined} />)).toContain('명세 1 ›')
+    // 줄 오른쪽의 링크와, 버튼 안에서 그 폭만큼 자리를 비우는 보이지 않는 같은 글 (12/27 피드백: 이름이 길면 겹쳤다)
+    const both = (html: string, name: string) => {
+      const words = `<span class="ac-link-name">${name}</span> ›`
+      expect(html).toContain(`<span class="ac-line-room" aria-hidden="true">${words}</span>`)
+      expect(html).toMatch(new RegExp(`class="[^"]*ac-line-link[^"]*"[^>]*>${words}`))
+    }
+    both(draw(<ChatLine c={chat({ spec: S(1) })} on={false} actions onOpen={() => undefined} />), '명세 1')
     const pr = { number: 5, url: 'https://github.com/a/b/pull/5' }
-    expect(draw(<ChatLine c={chat({ pr })} on={false} actions onOpen={() => undefined} />)).toContain('PR #5 ›')
+    both(draw(<ChatLine c={chat({ pr })} on={false} actions onOpen={() => undefined} />), 'PR #5')
     expect(draw(<ChatLine c={chat({ spec: S(1), pr })} on={false} onOpen={() => undefined} />)).toContain('명세 1 · ')
   })
 })

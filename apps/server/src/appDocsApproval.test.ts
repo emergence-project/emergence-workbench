@@ -145,7 +145,7 @@ describe('다섯 칸', () => {
   beforeEach(approve)
   const add = (line: string) => (t: string) => t.replace('C1. 하나 (시험)', `C1. 하나 (시험)\n${line}`)
   it('칸 하나하나가 바뀌면 그 칸의 이름으로 승인을 기다린다', async () => {
-    const was = f.onMain(SPEC), cases: [string, (t: string) => string][] = [['내가 읽을 것', (t) => t.replace('**위험.** 없음.', '**위험.** 있음.')], ['목표', (t) => t.replace('첫 문장', '다른 문장')], ['완료 조건', harder],
+    const was = f.onMain(SPEC), cases: [string, (t: string) => string][] = [['승인할 내용', (t) => t.replace('**위험.** 없음.', '**위험.** 있음.')], ['목표', (t) => t.replace('첫 문장', '다른 문장')], ['완료 조건', harder],
       ['하지 않을 것', (t) => t.replace('**방법.**', '**하지 않을 것.** 새 것.\n\n**방법.**')], ['건드릴 영역', (t) => t.replace('`AGENTS.md`, ', '')]]
     expect(cases.map(([n]) => n)).toEqual(APPROVED_SECTIONS)
     for (const [name, change] of cases) { agent(change); expect(await spec(), name).toMatchObject({ state: '승인 기다림', changedSections: [name] }); f.mainChanged(SPEC, was); expect((await spec()).changedSections).toEqual([]) }

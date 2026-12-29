@@ -4,7 +4,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { envOf } from '@rw/core'
-import { bansOf, MORE, chatFoldersOf, checkFolder, foldersLost, gitFiles, hooksOf, foldersAt, holdsWall, refusal, sameAccess, scanCopies, tooWide, toolFolders, wallBrief, wallFor, wallForRun, walls, type ChatFolders } from './envFolders.js'
+import { bansOf, MORE, chatFoldersOf, checkFolder, foldersLost, gitFiles, hooksOf, foldersAt, holdsWall, ownTemp, ownTempPath, refusal, sameAccess, scanCopies, tooWide, toolFolders, wallBrief, wallFor, wallForRun, walls, type ChatFolders } from './envFolders.js'
 import type { AddedFolder } from './envFolderParts.js'
 import { KEEP } from './agentCache.js'
 import { setAppBox } from './appBox.js'
@@ -370,6 +370,16 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     expect(plan.filesystem.allowRead!.filter((d) => plan.filesystem.denyRead.includes(d))).toEqual([])
   })
 
+  it('대화의 임시 폴더는 대화마다 다르고, 다시 열어도 같고, Claude Code가 $TMPDIR로 받는 길이다 (12/26 피드백: 길면 함께 쓰는 폴더로 돌아가 서로 덮어썼다)', () => {
+    const a = '11111111-1111-4111-8111-111111111111', b = '22222222-2222-4222-8222-222222222222'
+    expect(ownTempPath(a)).toBe(ownTempPath(a)); expect(ownTempPath(a)).not.toBe(ownTempPath(b))
+    // 44 = Claude Code가 자식 명령의 $TMPDIR로 넘기는 가장 긴 <폴더>/claude-<번호> (바이트)
+    for (const n of [501, 1001]) for (const s of [a, 'codex-c-20261226-140000-abcdef']) expect(Buffer.byteLength(`${ownTempPath(s, n)}/claude-${n}`), `${n} ${s}`).toBeLessThanOrEqual(44)
+    // 폴더를 만드는 쪽도 그 자리를 쓴다 (디스크에는 만들지 않는다: 격리 안에서는 그 자리에 쓰지 못한다)
+    const at = Object.assign(fs.lstatSync(tmp), { uid: process.getuid?.() }), made = vi.spyOn(fs, 'mkdirSync').mockReturnValue(undefined), seen = vi.spyOn(fs, 'lstatSync').mockReturnValue(at)
+    try { expect(ownTemp(a)).toBe(ownTempPath(a)); expect(made.mock.calls.map(([d]) => d)).toEqual([path.dirname(ownTempPath(a)), ownTempPath(a)]) } finally { made.mockRestore(); seen.mockRestore() }
+  })
+
   it.runIf(process.platform === 'darwin')('이 대화의 임시 폴더를 만들지 못하면 벽을 넓히지 않고 까닭과 함께 열지 않는다', async () => {
     vi.stubEnv('RW_CLAUDE_BIN', ''); if (!walls(proj, false)) return
     const made = vi.spyOn(fs, 'mkdirSync').mockImplementation(() => { throw new Error('no') })
@@ -401,6 +411,34 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     expect(GIT_WRAPPER.every((p) => fs.statSync(p).isFile())).toBe(true)
   })
 
+  // 12/27 피드백
+  it('작업 폴더 밖의 git 폴더는 그 기록이 이 폴더를 되가리킬 때만 읽게 연다', () => {
+    const root = mk(home, 'forged'), id = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid'], git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, stdio: 'ignore' })
+    const opened = (cwd: string) => wallFor({ cwd, configDir: cfg, home, env: {}, folders: { read: [], write: [], files: [] }, tools: [], readOnly: false, platform: 'darwin', uid })!.opened.filter((d) => d.startsWith(`${root}/`) && d !== cwd)
+    const mine = (name: string, to: (cwd: string) => string) => { const cwd = mk(root, name); fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${to(cwd)}\n`); return cwd }
+    const top = mk(root, 'top'), lib = mk(root, 'lib'), tree = path.join(root, 'tree'), g = path.join(top, '.git'), priv = mk(root, 'private')
+    for (const d of [top, lib]) { git(d, 'init', '-q'); git(d, ...id, 'commit', '-q', '--allow-empty', '-m', 'a') }
+    git(top, 'worktree', 'add', '-q', tree); git(top, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'sub')
+    // 꾸민 것: 아무 폴더, 다른 저장소, 제 안의 폴더를 거쳐 다른 저장소, 다른 worktree와 하위 저장소의 자리, 링크
+    expect(opened(mine('plain', () => priv))).toEqual([])
+    expect(opened(mine('repo', () => g))).toEqual([])
+    expect(opened(mine('common', (c) => { const f = mk(c, 'fake'); fs.writeFileSync(path.join(f, 'commondir'), g); fs.writeFileSync(path.join(f, 'gitdir'), path.join(c, '.git')); return f }))).toEqual([])
+    expect(opened(mine('stolen', () => path.join(g, 'worktrees/tree')))).toEqual([])
+    expect(opened(mine('module', () => path.join(g, 'modules/sub')))).toEqual([])
+    expect(opened(mine('through', (c) => { fs.symlinkSync(priv, path.join(c, 'l')); return 'l' }))).toEqual([])
+    const link = mk(root, 'link'); fs.symlinkSync(g, path.join(link, '.git')); expect(opened(link)).toEqual([])
+    // 진짜 worktree와 하위 저장소는 전처럼 연다
+    expect(opened(tree)).toEqual([path.join(g, 'worktrees/tree'), g])
+    expect(opened(path.join(top, 'sub'))).toEqual([path.join(g, 'modules/sub')])
+    // 따로 둔 git 폴더: git은 되가리킴을 적지 않는다. 적으면 연다
+    const apart = path.join(root, 'apart'), body = path.join(root, 'body'); git(root, 'init', '-q', `--separate-git-dir=${body}`, apart)
+    expect(opened(apart)).toEqual([])
+    git(apart, 'config', 'core.worktree', apart); expect(opened(apart)).toEqual([body])
+    // .git이 그 폴더로 건 링크여도 같다. 같은 폴더로 건 다른 작업 폴더의 링크와, 다른 worktree · 하위 저장소의 .git으로 건 링크는 열지 않는다
+    fs.rmSync(path.join(apart, '.git')); fs.symlinkSync(body, path.join(apart, '.git')); expect(opened(apart)).toEqual([body])
+    for (const [i, to] of [body, path.join(tree, '.git'), path.join(top, 'sub/.git')].entries()) { const c = mk(root, `l${i}`); fs.symlinkSync(to, path.join(c, '.git')); expect(opened(c), to).toEqual([]) }
+  })
+
   it('격리를 띄우지 못하거나 맥이 아니면 벽이 없고,격리 설정과 판정이 전과 같다 (C8)', () => {
     const base = { cwd: proj, configDir: cfg, home, env: {}, folders: { read: [lib], write: [other], files: [] }, tools: [], readOnly: false, uid }
     expect(wallFor({ ...base, platform: 'linux' })).toBeUndefined()
@@ -422,5 +460,13 @@ describe.skipIf(process.platform === 'win32')('환경의 폴더 (명세 138)', (
     fs.writeFileSync(path.join(h, '.cargo/credentials.toml'), '')
     const got = await toolFolders({ home: h, env: { PATH: ['.elan/bin', '.cargo/bin', 'venv/bin', 'repo/bin', 'none/bin', 'run/app/bin'].map((p) => path.join(h, p)).join(':') }, configDir: cfg, appRoots: [run], texRoot: async () => tex })
     expect(got.sort()).toEqual(['.cargo/bin', '.elan', '.gem/ruby', 'Library/TinyTeX', 'repo/bin', 'venv'].map((p) => path.join(h, p)).sort())
+  })
+
+  it('Corepack이 받은 pnpm의 폴더는 읽기로만 열고, 곁의 다른 캐시는 열지 않는다 (12/27 pnpm이 EPERM으로 시작하지 못함)', async () => {
+    const h = mk(tmp, 'home4'), pnpm = mk(h, '.cache/node/corepack'); mk(pnpm, 'v1/pnpm/12.13.0'); mk(h, '.cache/node/other'); mk(h, '.cache/huggingface')
+    const tools = await toolFolders({ home: h, env: { PATH: '' }, configDir: cfg, texRoot: async () => undefined })
+    expect(tools).toEqual([pnpm])
+    const wall = wallFor({ cwd: proj, configDir: cfg, home: h, env: {}, folders: { read: [], write: [], files: [] }, tools, readOnly: false, uid, platform: 'darwin' })!
+    expect(wall.opened).toContain(pnpm); expect(wall.denyWrite).toContain(pnpm); expect(wall.allowWrite).not.toContain(pnpm)
   })
 })

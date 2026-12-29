@@ -6,11 +6,12 @@ import { replies } from '../contract.js'
 import { writeStatusFor } from '../agentStatus.js'
 import { autoPull, fastForward, mergeDiverged, offDefaultBranch, repoInfo, repoSync, switchToDefault, SyncError, syncNow } from '../gitsync.js'
 import { WorkbenchError } from '../workbench.js'
-import { ensureWorkbenchIgnore, PathSyncError, publishPaths } from '../pathsync.js'
+import { PathSyncError, publishPaths } from '../pathsync.js'
+import { ensureWorkbenchIgnore } from '../workbenchIgnore.js'
 import { t } from '../i18n.js'
 import type { RouteContext } from './context.js'
 import { SYNC_RECHECK_MS, syncDelayMs } from '../syncTiming.js'
-import { repeat } from '../scheduler.js'
+import { errorLog, repeat } from '../scheduler.js'
 import { gitUsable } from '../git.js'
 
 /** workbench/를 올릴 때 빼는 것: 컴파일 폴더와 앱이 저절로 쓰는 요약 (Workbench.scaffold와 같은 줄) */
@@ -73,6 +74,9 @@ export function registerSync(app: FastifyInstance, ctx: RouteContext): void {
   const every = opts.researchAutoPullMs
   if (every) {
     let running = false
+    // 이어지는 같은 실패는 한 번만 적는다
+    const logs = new Map<string, ReturnType<typeof errorLog>>()
+    const logOf = (label: string) => logs.get(label) ?? logs.set(label, errorLog(label)).get(label)!
     const tick = async () => {
       if (running) return
       // git을 쓸 수 없는 컴퓨터(맥의 명령줄 도구 없음)에서는 저절로 git을 부르지 않는다: /usr/bin/git이 설치 창을 띄운다 (12/1, git.ts gitUsable).
@@ -82,18 +86,21 @@ export function registerSync(app: FastifyInstance, ctx: RouteContext): void {
         if (!await gitUsable()) return
         // 진행 중인 프로젝트만 (10/20 사용자 결정: 저절로 도는 일은 멈춤 · 완료 프로젝트에 손대지 않는다). 받기 버튼은 그대로 된다
         for (const r of registry.list().filter((x) => x.state === 'active')) {
+          const log = logOf(`research auto pull ${r.id}`)
           try {
-            if (!await autoPull(r.path)) continue
+            if (!await autoPull(r.path)) { log.ok(); continue }
             await refreshStatus(r.id)
             ctx.ensureWatch(r.id)
             ctx.broadcast({ type: 'research', research: r.id })
-          } catch (e) { console.error(`research auto pull ${r.id}: ${(e as Error).message}`) }
+            log.ok()
+          } catch (e) { log.fail(e) }
         }
         // 지식 라이브러리도 같은 간격으로 받는다 (10/18 "지식 라이브러리도 같은 장치로"). 받은 파일은 라이브러리 감시가 화면에 알린다
         // 동기화 폴더가 맞추는 라이브러리는 받지 않는다 (librarySync: folder, 명세 91)
         const lib = registry.librarySync === 'folder' ? undefined : registry.libraryPath
         if (lib) {
-          try { await autoPull(lib) } catch (e) { console.error(`library auto pull: ${(e as Error).message}`) }
+          const log = logOf('library auto pull')
+          try { await autoPull(lib); log.ok() } catch (e) { log.fail(e) }
         }
       } finally { running = false }
     }

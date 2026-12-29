@@ -61,6 +61,18 @@ describe('지침 파일', () => {
     expect((await put('lock', { file: RULE, locked: false, baseHash: d.hash }, agent)).statusCode).toBe(403)
   })
 
+  it('노트 도구의 길은 지침 파일을 거절하며 제안하는 길을 알리고, 다른 파일의 거절은 그대로다', async () => {
+    const note = async (file: string) => app.inject({ method: 'GET', url: `${R}/manuscript/part?file=${encodeURIComponent(file)}` })
+    const edit = async (file: string) => app.inject({ method: 'POST', url: '/api/agent-edits/write', headers: { 'x-rw-agent': 'claude-code' }, payload: { target: { kind: 'note', rid: R.split('/').pop(), file }, agent: 'claude-code', baseHash: 'h', edits: [{ old: 'a', new: 'b', reason: 'r' }] } })
+    for (const file of ['AGENTS.md', RULE]) for (const r of [await note(file), await edit(file)]) {
+      expect([400, 404], r.body).toContain(r.statusCode)
+      expect(r.json().error).toContain('guide_propose')
+    }
+    const other = await note('workbench/research.yaml')
+    expect(other.statusCode).toBe(400)
+    expect(other.json().error).toBe('원고에 속한 파일이 아님: workbench/research.yaml')
+  })
+
   it('지침이 아닌 파일과 저장소 밖을 가리키는 링크는 열지 않는다', async () => {
     fs.writeFileSync(path.join(tmp, 'outside-guide.md'), 'secret\n')
     fs.symlinkSync(path.join(tmp, 'outside-guide.md'), at('CLAUDE.md'))

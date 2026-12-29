@@ -15,11 +15,11 @@ export const SOURCE_HEAD = '[App note on where this work started, not from the u
 /** work_note 도구의 설명과 칸 설명 (mcpWork.ts) */
 export const WORK_TOOL = {
   title: 'Keep the work list',
-  description: 'Keep the list of work this conversation does itself. The user reads it in the work status (작업 현황 › 작업 목록) next to their own words. items adds a work item (no id: title and stage) or updates one (id: only the fields you send change, an empty string clears one). from links the messages an item came from; skip marks messages that are not work; unchanged true confirms that the list is still right. When you hand an item to another conversation, set its stage to handed: it leaves this list and shows under the managed conversations. When an item has a spec file, task note, feedback item or pull request, pass it in links and keep only the summary here: the source holds the detail. The order of the items is the user\'s; you cannot change it. Write in the user\'s language.',
+  description: 'Keep the list of work this conversation does itself or handed over. The user reads it in the work status (작업 현황 › 작업 목록) next to their own words. items adds a work item (no id: title and stage) or updates one (id: only the fields you send change, an empty string clears one). When another conversation does an item, link it in chats (chat_open does it with work): the app shows its real state, and you set done once nothing is left. When an item has a spec file, task note, feedback item or pull request, pass it in links and keep only the summary here. The order of the items is the user\'s; you cannot change it. Write in the user\'s language.',
   items: 'Work items to add or update',
   itemTitle: 'Short title',
   id: 'Id of the item to update (w1, w2 …). Leave out to add one',
-  stage: 'todo = not started, doing = in progress, done = finished, handed = handed to another conversation',
+  stage: 'todo = not started, doing = in progress or handed over (with chats), done = finished. handed is old: do not use it',
   brief: 'The request in one or two sentences, as you understood it',
   now: 'What you are doing on it now, one line',
   change: 'What will change',
@@ -28,6 +28,8 @@ export const WORK_TOOL = {
   place: 'Where the work is: branch, folder',
   from: 'Messages it came from: "new" = every message not yet in an item, or the m-… marks the app gave you',
   links: 'Its source, when there is one: spec = file path in this conversation\'s folder, task = task note id of this project, feedback = feedback key, pr = pull request number, todo = the to-do line it came from',
+  chats: 'Ids of all conversations that do it (replaces the list)',
   skip: 'Messages that are not work: "new" or m-… marks',
   unchanged: 'true = nothing in the list changed in this turn',
+  asks: 'true = you end this turn waiting for the user\'s answer to a question in your text (no card)',
 } as const

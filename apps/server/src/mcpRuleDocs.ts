@@ -28,19 +28,19 @@ export const tasksDoc = (): string => read('agent-delegated-work.md', '(delegate
  */
 export const proofreadDoc = (): string => read(currentLang() === 'ko' ? 'note-proofread.ko.md' : 'note-proofread.md', '(note proofreading guide not found)')
 
-/** 양식 (.agents/forms/): 답 · 물음은 대화가 늘 받고, 나머지는 그 글을 쓸 때 이 part로 읽는다 (명세 133 C36) */
-export const formsDoc = (): string => formsText() || '(forms document not found)'
+/** 양식 (.agents/forms/): 답 · 물음은 대화가 늘 받고, 나머지는 그 글을 쓸 때 이 part로 읽는다 (명세 133 C36). mine = 사용자가 바꾼 양식을 받는 대화의 글 (명세 157) */
+export const formsDoc = (mine?: () => string): string => mine?.() || formsText() || '(forms document not found)'
 
 /** 연결할 때의 안내(INSTRUCTIONS)에 드는 한 줄 */
 export const PROOFREAD_INSTRUCTION = 'Proofread a note or concept note when the user asks (/proofread · /교정): rules with part: "proofread" (once) and follow it: '
-  + 'fixes through edit_note / edit_concept with a reason each, things to judge as add_record questions.'
+  + 'fixes through note_edit / concept_edit with a reason each, things to judge as record_add questions.'
 
 /** rules 끝의 목록: 긴 규칙은 이름과 크기만 (각 수 KB) */
-export function moreRules(concepts: string): string {
+export function moreRules(concepts: string, forms?: () => string): string {
   const size = (s: string) => `${(Buffer.byteLength(s) / 1024).toFixed(1)}KB`
   return ['# More rules (read only when your work touches them)', '',
     `- part: "tasks" · delegated tasks (workbench/tasks/*.md: done condition, result format, approval) · ${size(tasksDoc())}`,
     `- part: "concepts" · concept notes in the shared library (sources, format, what not to invent) · ${size(concepts)}`,
-    `- part: "proofread" · proofreading a note or concept note when the user asks (what to look for, edits as suggestions, questions as records, the closing report) · ${size(proofreadDoc())}`,
-    `- part: "forms" · the fields of a report to the user or the central conversation, a pull request, a spec, a research report · ${size(formsDoc())}`].join('\n')
+    `- part: "proofread" · proofreading a note or concept note when the user asks (what to look for, checking cited sentences against the papers, edits as suggestions, questions as records, the closing report) · ${size(proofreadDoc())}`,
+    `- part: "forms" · the fields of a report to the user or the central conversation, a pull request, a spec, a research report · ${size(formsDoc(forms))}`].join('\n')
 }

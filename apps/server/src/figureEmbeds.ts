@@ -4,6 +4,7 @@ import { hashOf, isOutside, isInside } from './fsutil.js'
 import { escapeLatexText, markdownToLatex } from '@rw/core'
 import { FIGURES_META, LIBRARY_SCOPE, TIKZ_LIBS, figureFile, listFigureSources, resolveFigure, type FigureKind } from './figures.js'
 import type { Registry } from './registry.js'
+import { realAt } from './envFolderParts.js'
 import { t } from './i18n.js'
 import { svgToPdf } from './svgPdf.js'
 
@@ -16,21 +17,37 @@ export interface FigureEmbeds {
   /** PDF로 바꾸지 못해 이름 상자로 둔 svg (명세 73) */
   svg: string[]
   excluded: string[]
+  /** 프로젝트와 라이브러리 밖의 파일이라 이름 상자로 둔 그림 */
+  outside: string[]
   inputs: string[]
 }
 
 export type FigureEmbedResolver = (text: string, dirs: string[], allowParent?: boolean, graphicsExtensions?: boolean) => FigureEmbeds
 
+/** 그림은 프로젝트(와 라이브러리) 안의 파일만 쓴다. 링크는 따라가서 본다 (TeX가 읽는 폴더를 정하는 texBox.ts와 같은 기준) */
+export const figureInside = (abs: string, roots: string[]): boolean => { const real = realAt(abs); return roots.some((r) => isInside(realAt(r), real)) }
+
 /** 기존 Markdown 첨부 파일을 먼저 쓴다. 컴파일 때는 graphicx가 찾는 확장자도 살핀다. */
-function localFile(name: string, dirs: string[], allowParent: boolean, graphicsExtensions: boolean): string | undefined {
+function localFile(name: string, dirs: string[], roots: string[], allowParent: boolean, graphicsExtensions: boolean): string | undefined {
   const rel = path.normalize(name)
   if (path.isAbsolute(rel) || (!allowParent && isOutside(rel))) return undefined
   const variants = [rel, ...(graphicsExtensions && !path.extname(rel) ? ['.pdf', '.png', '.jpg', '.jpeg'].map((ext) => `${rel}${ext}`) : [])]
   for (const dir of dirs) for (const file of variants) {
     const abs = path.resolve(dir, file)
-    try { if (fs.statSync(abs).isFile()) return abs } catch { /* 다음 기존 경로를 살핀다. */ }
+    try { if (fs.statSync(abs).isFile() && figureInside(abs, roots)) return abs } catch { /* 다음 기존 경로를 살핀다. */ }
   }
   return undefined
+}
+
+/** 확장자가 이것이면 그 파일만, 아니면 graphicx가 붙여 볼 확장자까지 본다 */
+const GRAPHIC = /\.(?:pdf|png|jpe?g|eps|bmp|svg)$/i
+const TRIED = ['', '.pdf', '.png', '.jpg', '.jpeg', '.eps', '.bmp', '.PDF', '.PNG', '.JPG', '.JPEG', '.EPS', '.BMP']
+/** 있는 파일이지만 프로젝트와 라이브러리 밖인 그림. TeX가 직접 읽지 않게 이름 상자로 둔다. 없는 파일은 거짓 */
+function refusedFile(name: string, dirs: string[], roots: string[]): boolean {
+  return dirs.some((dir) => (GRAPHIC.test(name) ? [''] : TRIED).some((ext) => {
+    const abs = path.resolve(dir, name + ext)
+    try { return fs.statSync(abs).isFile() && !figureInside(abs, roots) } catch { return false }
+  }))
 }
 
 /** svg를 바꾼 PDF를 두는 빌드 · 내보내기 폴더. 원본 자리(figure-library/)와 나눠 같은 이름의 pdf 원본과 겹치지 않게 한다 */
@@ -46,6 +63,7 @@ const box = (name: string): Draw => Object.assign(() => placeholder(name), { box
 /** 원본은 읽기만 하고, 생성 본문에서 쓸 경로·원본 바이트를 함께 돌려준다. */
 export function figureEmbedResolver(registry: Registry, rid?: string): FigureEmbedResolver {
   return (text, dirs, allowParent = false, graphicsExtensions = false) => {
+    const roots = [...(rid ? [registry.get(rid).repo] : []), ...(registry.libraryPath ? [registry.libraryPath] : [])]
     // 변환기가 실제로 그리는 그림만 모은다 (코드·수식·숨긴 메모는 제외).
     // ![[이름]]은 라이브러리 그림, ![캡션](대상)은 노트 폴더에 없을 때만 라이브러리 그림.
     const names = new Set<string>(), targets = new Set<string>()
@@ -55,7 +73,7 @@ export function figureEmbedResolver(registry: Registry, rid?: string): FigureEmb
     })
     const draws = new Map<string, Draw>()
     const files = new Map<string, FigureEmbeds['files'][number]>()
-    const svg = new Set<string>(), excluded = new Set<string>(), inputs = new Set<string>()
+    const svg = new Set<string>(), excluded = new Set<string>(), outside = new Set<string>(), inputs = new Set<string>()
     let tikz = false
     const figures = names.size || targets.size ? listFigureSources(registry, [LIBRARY_SCOPE, ...(rid ? [rid] : [])]) : []
     const library = (name: string): Draw | undefined => {
@@ -66,6 +84,8 @@ export function figureEmbedResolver(registry: Registry, rid?: string): FigureEmb
         const root = fs.realpathSync(folder.dir)
         const real = fs.realpathSync(abs)
         if (!isInside(root, real) || !fs.statSync(real).isFile()) return undefined
+        // 그림 폴더가 통째로 밖을 가리키는 링크
+        if (!figureInside(real, [folder.repo])) { outside.add(name); return box(name) }
         const data = fs.readFileSync(real)
         const output = `figure-library/${fig.scope}/${file}`
         inputs.add(abs)
@@ -104,9 +124,12 @@ export function figureEmbedResolver(registry: Registry, rid?: string): FigureEmb
         return (width) => `\\includegraphics[width=${width}]{${pdf}}`
       } catch { svg.add(name); return box(name) }
     }
+    /** 밖의 그림: 같은 이름의 라이브러리 그림이 없으면 이름 상자 */
+    const refused = (name: string): Draw => library(name) ?? (outside.add(name), box(name))
     const snippets = new Map<string, string>()
     for (const name of names) {
-      const local = localFile(name, dirs, allowParent, graphicsExtensions)
+      const out = refusedFile(name, dirs, roots)
+      const local = out ? undefined : localFile(name, dirs, roots, allowParent, graphicsExtensions)
       const drawn = local && localSvg(name, local)
       if (drawn) { snippets.set(name, drawn.box ? drawn('') : centered(drawn('0.8\\linewidth'))); continue }
       if (local) {
@@ -116,13 +139,14 @@ export function figureEmbedResolver(registry: Registry, rid?: string): FigureEmb
         }
         continue
       }
-      const draw = library(name)
+      const draw = out ? refused(name) : library(name)
       if (draw) snippets.set(name, draw.box ? draw('') : centered(draw('0.8\\linewidth')))
     }
     for (const target of targets) {
       // 노트 폴더의 파일이 먼저다 (같은 이름의 라이브러리 그림이 있어도).
-      const local = localFile(target, dirs, allowParent, graphicsExtensions)
-      const draw = local ? localSvg(target, local) : library(target)
+      const out = refusedFile(target, dirs, roots)
+      const local = out ? undefined : localFile(target, dirs, roots, allowParent, graphicsExtensions)
+      const draw = out ? refused(target) : local ? localSvg(target, local) : library(target)
       if (draw) draws.set(target, draw)
     }
     return {
@@ -130,7 +154,7 @@ export function figureEmbedResolver(registry: Registry, rid?: string): FigureEmb
       image: (target, width) => draws.get(target)?.(width),
       files: [...files.values()],
       preamble: tikz ? `\\usepackage{tikz}\n\\usetikzlibrary{${TIKZ_LIBS}}` : '',
-      svg: [...svg], excluded: [...excluded], inputs: [...inputs],
+      svg: [...svg], excluded: [...excluded], outside: [...outside], inputs: [...inputs],
     }
   }
 }

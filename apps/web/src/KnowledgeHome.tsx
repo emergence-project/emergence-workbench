@@ -23,7 +23,9 @@ import { libraryDefs } from './libraryLayouts'
 import { inPeriod, ListWidget, periodNote, StatWidget, useFit, type StatRow } from './LibraryWidgets'
 import { subjectTree } from './knowledgeSubjects'
 import { Banner } from './parts/Banner'
+import { WidgetBox } from './parts/WidgetBox'
 import { LibraryAgent } from './LibraryAgent'
+import { editNotes } from './turnCounts'
 
 /**
  * 지식 첫 화면 (라이브러리 L1, 설계 결정 2026-10-06 "라이브러리 첫 화면" · "지식 점검 기준"). 12/6부터 위젯 격자(parts/WidgetGrid.tsx, 배치는 설정 ui.layouts.knowledge).
@@ -39,8 +41,9 @@ export function KnowledgeHome({ info, rightOpen = true, layout, onLayout, onChan
   const [opened, setOpened] = useState<ConceptRow[]>([])
   // 에이전트 고침 (10/8): 검토할 개념노트 · 확인된 개념노트 고치기 요청. 점검에 한 줄씩
   const editList = useAgentEdits('library').data
-  // 수정 검토 줄은 에이전트가 고친 개념노트와 내 문단에 대한 제안(승인 · 거절을 기다리는 것, 12/1)을 함께 센다: 둘 다 같은 화면에서 정한다
-  const edits = { reviews: (editList?.reviews.length ?? 0) + (editList?.suggestions.length ?? 0), attempts: editList?.attempts.length ?? 0 }
+  // 수정 검토 줄은 검토할 개념노트마다 하나로 센다 (12/28). 옛 요청만 있는 노트는 아래 줄에서 세어, 두 줄의 합이 레일의 수(editReviewCount)와 같다
+  const editRows = editNotes(editList), toReview = editRows.filter((n) => n.changes + n.suggestions > 0).length
+  const edits = { reviews: toReview, attempts: editRows.length - toReview }
   const load = useCallback(() => {
     conceptsApi.brief(RECENT_MAX).then((b) => { setBrief(b); setError(null) }).catch((e: Error) => setError(e.message))
     const ids = readOpened().map((x) => x.id)
@@ -93,8 +96,7 @@ function RecentNotes({ brief, opened, period, amount, view, onChanged, onSaved, 
   const fit = useFit(recent.length, `${view}|${recent.map((r) => r.id).join(' ')}`, 1)
   const when = (r: (typeof recent)[number]) => t(`${r.at ? `${dayOf(r.at)} ` : ''}${r.kind === 'opened' ? '열었음' : '고침'}`, `${r.kind === 'opened' ? 'Opened' : 'Edited'}${r.at ? ` ${dayOf(r.at).toLowerCase()}` : ''}`)
   return (
-    <section className="kh-sec" data-ui="최근 노트">
-      <h2 className="kh-h"><TextButton inherit className="lh-h-link" onClick={() => showKnowledgeList({}, { recent: true })}>{t('최근 노트', 'Recent notes')}</TextButton>{periodNote(period) && <span className="kh-h-n">{periodNote(period)}</span>}<span className="sp" />{fit.toggle}</h2>
+    <WidgetBox ui="최근 노트" title={t('최근 노트', 'Recent notes')} note={periodNote(period)} onOpen={() => showKnowledgeList({}, { recent: true })} openTip={t('목록에서 최근 순으로 보기', 'View the list newest first')} more={fit.toggle}>
       {/* 최근 노트는 문서 카드 (11/30 피드백 「노트/문서/논문 카드 디자인 통일」 안 A): 위 원문 앞부분을 옅게, 아래 제목 · 분류 · 시각 */}
       {view === 'cards' ? (
         <div ref={fit.ref} className={`doc-cards kh-cards ${fit.cls}`}>
@@ -119,7 +121,7 @@ function RecentNotes({ brief, opened, period, amount, view, onChanged, onSaved, 
       {brief && recent.length === 0 && <Empty className="kh-empty">{all.length
         ? t('이 기간에 연 노트 · 고친 노트가 없습니다.', 'No notes opened or edited in this period.')
         : t('아직 개념노트가 없습니다. 위 "개념노트 만들기"로 더합니다.', 'No concept notes yet. Add one with "New concept note" above.')}</Empty>}
-    </section>
+    </WidgetBox>
   )
 }
 
@@ -128,7 +130,7 @@ function SubjectsWidget({ info }: { info: LibraryInfo }) {
   const [subjects, setSubjects] = useState<SubjectCount[] | null>(null)
   useEffect(() => { let live = true; conceptsApi.subjects({}).then((s) => { if (live) setSubjects(s) }).catch(() => { if (live) setSubjects([]) }); return () => { live = false } }, [info])
   const roots = subjects ? subjectTree(subjects).filter((s) => s.path).sort((a, b) => b.count - a.count) : null
-  return <ListWidget ui="분류" rowUi="분류 줄" allUi="분류 모두 보기" title={t('분류', 'Subjects')} note={roots ? String(roots.length) : undefined} onAll={() => showKnowledgeList()}
+  return <ListWidget ui="분류" rowUi="분류 줄" title={t('분류', 'Subjects')} note={roots ? String(roots.length) : undefined} onAll={() => showKnowledgeList()}
     empty={t('분류가 없습니다.', 'No subjects yet.')}
     rows={roots && roots.map((s) => ({ key: s.path, title: s.name, item: s.name, end: s.count, tip: s.path, go: () => showKnowledgeList({ subjectPrefix: s.path }, { fresh: true }) }))} />
 }
@@ -139,7 +141,7 @@ function MapWidget({ info }: { info: LibraryInfo }) {
   const topics = data?.topics.filter((k) => k.concept) ?? null
   const links = topics?.reduce((n, k) => n + k.links.length, 0) ?? 0
   const top = topics && [...topics].sort((a, b) => b.links.length + b.linkedBy.length - (a.links.length + a.linkedBy.length)).filter((k) => k.links.length + k.linkedBy.length > 0)
-  return <ListWidget ui="지도 미리 보기" rowUi="지도 미리 보기 줄" allUi="지도 열기" title={t('지도', 'Map')} onAll={() => go({ page: 'kmap' })}
+  return <ListWidget ui="지도 미리 보기" rowUi="지도 미리 보기 줄" title={t('지도', 'Map')} onAll={() => go({ page: 'kmap' })}
     note={topics ? t(`노트 ${topics.length} · 링크 ${links}`, `Notes ${topics.length} · Links ${links}`) : undefined}
     empty={t('링크로 이어진 노트가 없습니다.', 'No linked notes yet.')}
     rows={top && top.map((k) => ({ key: k.key, title: k.title, item: k.title, sub: k.subject ? lastSubject(k.subject) : undefined, end: k.links.length + k.linkedBy.length,
@@ -204,10 +206,11 @@ function openConcept(id: string) {
 }
 
 /**
- * "＋ 개념노트 만들기" (첫 화면 최근 노트의 맨 앞 점선 카드 · 지식 목록의 맨 위 줄): 팝업 메뉴 직접 쓰기 / 에이전트에게 초안 맡기기.
+ * "＋ 개념노트 만들기" (첫 화면 최근 노트의 맨 앞 점선 카드 · 지식 목록의 머리줄 단추): 팝업 메뉴 직접 쓰기 / 에이전트에게 초안 맡기기.
+ * look 'button'은 목록 머리줄의 단추. shared면 처음부터 프로젝트 공통지식으로 만들고(명세 165), 직접 쓰기뿐이라 메뉴 없이 바로 제목을 묻는다.
  * 맡기기는 모르는 말 · 막힌 점 한 줄을 공부할 것(to-learn.yaml)에 남기고 맥의 Claude에게 초안을 부탁한다(기존 learn API).
  */
-export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { look?: 'row' | 'card'; onChanged(): void; onSaved(msg: string): void; onDrafted(): void }) {
+export function MakeConcept({ look = 'row', shared, onChanged, onSaved, onDrafted }: { look?: 'row' | 'card' | 'button'; shared?: boolean; onChanged(): void; onSaved(msg: string): void; onDrafted(): void }) {
   const [open, setOpen] = useState<null | 'menu' | 'agent'>(null)
   const [term, setTerm] = useState('')
   const [note, setNote] = useState('')
@@ -216,10 +219,10 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
 
   const write = async () => {
     setOpen(null)
-    const title = await askText({ title: t('새 개념노트', 'New concept note'), label: t('제목', 'Title'), placeholder: t('예: Euler characteristic', 'e.g. Euler characteristic'), hint: t('교과서 수준으로, 어느 연구에서나 같은 내용만 적습니다.', 'Write at textbook level: only what is the same in every project.'), ok: t('만들기', 'Create') })
+    const title = await askText({ title: shared ? t('새 프로젝트 공통지식', 'New shared project knowledge') : t('새 개념노트', 'New concept note'), label: t('제목', 'Title'), placeholder: t('예: Euler characteristic', 'e.g. Euler characteristic'), hint: shared ? t('맞는 조건을 본문 맨 앞에 적습니다. 프로젝트 이름은 적지 않습니다.', 'Start the body with the conditions it holds under. Do not name projects.') : t('교과서 수준으로, 어느 연구에서나 같은 내용만 적습니다.', 'Write at textbook level: only what is the same in every project.'), ok: t('만들기', 'Create') })
     if (!title?.trim()) return
     try {
-      const { id, existed } = await api.createConcept({ title: title.trim() })
+      const { id, existed } = await api.createConcept({ title: title.trim(), ...(shared && { shared }) })
       if (existed) onSaved(t(`"${title.trim()}"${josa(title.trim(), '은')} 이미 있는 개념노트라 그 노트를 열었습니다`, `"${title.trim()}" already exists, so its concept note was opened`))
       else onChanged()
       openConcept(id)
@@ -243,10 +246,12 @@ export function MakeConcept({ look = 'row', onChanged, onSaved, onDrafted }: { l
 
   return (
     <>
-      <AddRow ref={anchor} card={look === 'card'} className="make-concept" ui="개념노트 만들기" aria-haspopup="menu" aria-expanded={!!open} onClick={() => setOpen((v) => (v ? null : 'menu'))}
-        label={t('개념노트 만들기', 'New concept note')} />
+      {look === 'button' ? <Button ref={anchor} sm on={!!open} data-ui="개념노트 만들기" aria-haspopup={shared ? 'dialog' : 'menu'} aria-expanded={shared ? undefined : !!open}
+        onClick={() => (shared ? void write() : setOpen((v) => (v ? null : 'menu')))}>{t('+ 만들기', '+ New')}</Button>
+      : <AddRow ref={anchor} card={look === 'card'} className="make-concept" ui="개념노트 만들기" aria-haspopup="menu" aria-expanded={!!open} onClick={() => setOpen((v) => (v ? null : 'menu'))}
+        label={t('개념노트 만들기', 'New concept note')} />}
       {open && (
-        <Popover anchor={anchor} onClose={() => setOpen(null)} align="start" follow className={`kh-pop${open === 'agent' ? ' form' : ''}`} role={open === 'menu' ? 'menu' : 'dialog'} data-ui="개념노트 만들기 메뉴">
+        <Popover anchor={anchor} onClose={() => setOpen(null)} align={look === 'button' ? 'end' : 'start'} follow className={`kh-pop${open === 'agent' ? ' form' : ''}`} role={open === 'menu' ? 'menu' : 'dialog'} data-ui="개념노트 만들기 메뉴">
           {open === 'menu' ? <>
             <button role="menuitem" data-ui="직접 쓰기" onClick={() => void write()}>{Icon.plus}<span>{t('직접 쓰기', 'Write it yourself')}</span></button>
             <button role="menuitem" data-ui="에이전트에게 초안 맡기기" onClick={() => setOpen('agent')}>{Icon.spark}<span>{t('에이전트에게 초안 맡기기', 'Delegate a draft to an agent')}<span className="kh-hint">{t(' · 모르는 말 적기', ' · enter an unfamiliar term')}</span></span></button>

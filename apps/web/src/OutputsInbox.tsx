@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { outputsInboxApi, type OutputInbox, type OutputRow } from './api'
-import { InfoOrAgent } from './AgentSide'
+import { GlobalAgentPanel, InfoOrAgent } from './AgentSide'
 import { OutputCard } from './OutputsPage'
 import { OutputInfo } from './OutputInfo'
 import { OutputGroupHead } from './OutputGroup'
@@ -21,6 +21,7 @@ import { go } from './router'
 import { CardGrid } from './parts/CardGrid'
 import { Empty, EmptyBox } from './parts/Empty'
 import { Button, TextButton } from './parts/Button'
+import { SideRow } from './parts/SideRow'
 
 /** 에이전트 화면의 받은편지함 주소: #/agent/outputs (중앙 'central'처럼 대화 id 자리에 둔다) */
 export const OUTPUTS_PAGE = 'outputs'
@@ -29,17 +30,15 @@ export function useOutputInbox() {
   return useQuery({ queryKey: qk.outputsInbox, queryFn: () => outputsInboxApi.list() })
 }
 
-/** 대화 목록 「중앙」 바로 아래 줄: 이름 오른쪽에 주황 「기다림 n」(0이면 숨김), 아래 줄은 늘 설명글 (중앙 줄과 같은 모양) */
+/** 대화 목록 「중앙」 바로 아래 줄: 이름 오른쪽에 주황 「기다림 n」(0이면 숨김). 설명글은 툴팁에 (중앙 줄과 같은 모양) */
 export function OutputsLine({ on }: { on: boolean }) {
   const n = useOutputInbox().data?.waiting.length ?? 0
   return (
-    <button className={`nav ac-line ac-central ac-outputs-line${on ? ' on' : ''}`} data-ui="작업물 받은편지함 줄" aria-current={on ? 'page' : undefined} onClick={() => go({ page: 'agent', id: OUTPUTS_PAGE })}>
-      <span className="ac-line-top">
-        <span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.outputs}</span><span className="label">{t('작업물', 'Outputs')}</span>
-        {n > 0 && <span className="ac-central-need" data-ui="작업물 기다림 수" title={t(`모든 프로젝트에서 아직 보지 않은 작업물 ${n}개`, `${plural(n, 'output')} not looked at yet across all projects`)}>{t(`기다림 ${n}`, `Waiting ${n}`)}</span>}
-      </span>
-      <span className="ac-line-meta">{t('대화가 건넨 파일 · 관리는 프로젝트마다', 'Files handed over by conversations, managed per project')}</span>
-    </button>
+    <SideRow on={on} data-ui="작업물 받은편지함 줄" title={t('대화가 건넨 파일 · 관리는 프로젝트마다', 'Files handed over by conversations, managed per project')} label={t('작업물', 'Outputs')} onClick={() => go({ page: 'agent', id: OUTPUTS_PAGE })}
+      mark={<span className="ac-line-mark ac-outputs-mark" aria-hidden>{Icon.outputs}</span>}>
+      {n > 0 && <span className="ac-central-need" data-ui="작업물 기다림 수" title={t(`모든 프로젝트에서 아직 보지 않은 작업물 ${n}개`, `${plural(n, 'output')} not looked at yet across all projects`)}>{t(`기다림 ${n}`, `Waiting ${n}`)}</span>}
+    </SideRow>
+
   )
 }
 
@@ -115,7 +114,7 @@ export function OutputsInbox({ rightOpen, onSaved }: { rightOpen: boolean; onSav
               </>}
         </div>
       </section>
-      {rightOpen && <InfoOrAgent ui="작업물 정보 사이드바" onSaved={onSaved}>
+      {rightOpen && <InfoOrAgent ui="작업물 정보 사이드바" onSaved={onSaved} agent={<GlobalAgentPanel seen={picked ? { k: 'output', ...picked } : undefined} onSaved={onSaved} />}>
         <div className="rs-scroll">{picked ? <OutputInfo key={`${picked.rid}/${picked.id}`} rid={picked.rid} place={titleOf(picked.rid)} />
           : <EmptyBox className="out-info" data-ui="작업물 정보"><p className="muted">{infoHint(phone)}</p></EmptyBox>}</div>
       </InfoOrAgent>}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inTemp, neverBypass, neverBypassBoxed, writesFiles } from './chat-bypass.js'
+import { inTemp, neverBypass, neverBypassBoxed, treeGits, writesFiles } from './chat-bypass.js'
 import { withRealTemp } from './chat-shell.js'
 
 describe('중앙 대화의 우회: 허락해도 돌리지 않는 명령', () => {
@@ -203,9 +203,12 @@ describe('임시 폴더 안의 workbench/', () => {
   it('사본을 만드는 명령은 막지 않는다', () => {
     for (const c of [
       `mkdir -p ${T}/workbench/tasks`, `cp workbench/tasks/a.md ${T}/workbench/tasks/a.md`, `cp -R workbench ${T}/workbench`,
-      `echo x > ${T}/workbench/tasks/a.md`, `git show main:workbench/tasks/a.md > ${T}/workbench/tasks/a.md`, `rm -rf ${T}/workbench`, `echo x | tee ${T}/workbench/a.md`,
+      `echo x > ${T}/workbench/tasks/a.md`, `git show main:workbench/tasks/a.md > ${T}/workbench/tasks/a.md`, `rm -rf ${T}/workbench`, `echo x | tee ${T}/workbench/a.md`, `> ${T}/workbench/a.md`,
       `mkdir -p ${T}/workbench/tasks && cp workbench/tasks/a.md ${T}/workbench/tasks/ && pnpm agent:check-tasks ${T}/workbench`,
       `mkdir -p ${T}/workbench; cp -R workbench/tasks ${T}/workbench/`,
+      // 폴더째 베낀 뒤 읽기만 하는 줄: 사본으로 형식 검사를 돌린다 (C3)
+      `cp -R workbench ${T}/workbench && pnpm agent:check-tasks ${T}/workbench`, `mkdir -p ${T} && cp -R workbench ${T}/workbench && ls ${T}/workbench/tasks 2>/dev/null; pnpm agent:check-tasks ${T}/workbench 2>&1`,
+      `git show main:workbench/tasks/a.md > ${T}/workbench/tasks/a.md && pnpm agent:check-tasks ${T}/workbench`,
     ]) { expect(neverBypass(c), c).toBeUndefined(); expect(neverBypassBoxed(c), c).toBeUndefined() }
   })
   it('저장소 · 상대 경로 · 어디인지 모르는 경로는 전처럼 막는다', () => {
@@ -226,6 +229,14 @@ describe('임시 폴더 안의 workbench/', () => {
       `touch ${T}/l/workbench/a <(ln -s /repo ${T}/l)`, `for i in 1 2; do touch ${T}/l/workbench/a; ln -s /repo ${T}/l; done`,
     ]) { expect(neverBypass(c), c).toBe('workbench-write'); expect(neverBypassBoxed(c), c).toBe('workbench-write') }
   })
+  it('폴더째 베낀 뒤에 쓰거나 다른 프로그램을 돌리면 막는다', () => {
+    const copy = `cp -R /repo/l ${T}/workbench`
+    for (const c of [
+      `${copy} && touch ${T}/workbench/l/a`, `${copy} && echo x > ${T}/workbench/l/a`, `${copy} && > ${T}/workbench/l/a`, `${copy} && pnpm agent:check-tasks ${T}/workbench > ${T}/workbench/l/a`, `${copy} && ls && mkdir ${T}/workbench/l/a`,
+      `${copy} && pnpm agent:check-tasks ${T}/workbench && cp a ${T}/workbench/l/a`, `${copy} && pnpm exec touch ${T}/workbench/l/a`, `${copy} && pnpm -C ${T}/workbench agent:check-tasks`, `${copy} && node mk.js`, `${copy} | tee ${T}/workbench/l/a`,
+      `${copy} && rm -rf ${T}/workbench/l/a`, `${copy} && cd ${T}/workbench/l && pnpm agent:check-tasks .`, `${copy} && cp -R /repo/m ${T}/workbench/l`,
+    ]) { expect(neverBypass(c), c).toBe('workbench-write'); expect(neverBypassBoxed(c), c).toBe('workbench-write') }
+  })
   it('주석 속 따옴표 · 뒤에서 돌리기 · 파이프 · git 설정의 프로그램으로 링크가 먼저 생길 수 있으면 막는다 (독립 검토)', () => {
     for (const c of [
       `echo # '\nln -s /repo ${T}/l\ntouch ${T}/l/workbench/a # '`, `true # it's\nln -s /repo ${T}/l\ntouch ${T}/l/workbench/a # '`,
@@ -236,5 +247,28 @@ describe('임시 폴더 안의 workbench/', () => {
   it('임시 폴더에 있는 링크가 밖을 가리키면 막는다', () => {
     expect(withRealTemp((p) => !p.includes('/l/'), () => neverBypass(`touch ${T}/l/workbench/a`))).toBe('workbench-write')
     expect(withRealTemp((p) => !p.includes('/l/'), () => neverBypass(`touch ${T}/d/workbench/a`))).toBeUndefined()
+  })
+})
+
+describe('감싸 돌리는 명령이 여러 겹인 줄 (안정성 검토 #15)', () => {
+  const nests: [string, (inner: string) => string][] = [
+    ['xargs', (x) => `${'xargs --max-args xargs '.repeat(30)}${x}`], ['find', (x) => `find /tmp/a ${'-exec find /tmp/a '.repeat(30)}-exec ${x} \\;`],
+    ['mixed', (x) => `${'xargs --max-args find /tmp/a -exec '.repeat(30)}${x}`], ['sudo', (x) => `${'sudo xargs --max-args env '.repeat(15)}${x}`],
+  ]
+  it('같은 안쪽을 두 번 판정하지 않고, 안쪽의 금지 꼴과 쓰기를 그대로 찾는다', () => {
+    const t0 = Date.now()
+    for (const [name, nest] of nests) {
+      expect(neverBypass(nest('ls a')), name).toBeUndefined()
+      expect(neverBypass(nest('git push --force')), name).toBe('force-push')
+      expect(neverBypass(nest('touch workbench/a')), name).toBe('workbench-write')
+      expect(writesFiles(nest('ls /tmp/a')), name).toBe(false)
+      expect(writesFiles(nest('touch src/a.ts')), name).toBe(true)
+      expect(treeGits(nest('git checkout main')).gits.map((g) => g.sub), name).toEqual(['checkout'])
+    }
+    expect(Date.now() - t0).toBeLessThan(3000)
+  })
+  it('같은 명령이 되풀이돼도, 적는 한도가 차면 폴더를 모른다고 본다', () => {
+    expect(treeGits('cd /a; cd /b; cd /c; git pull; git pull').lost).toBe(false)
+    expect(treeGits('cd /a; cd /b; cd /c; cd /d; cd /a; git pull').lost).toBe(true)
   })
 })

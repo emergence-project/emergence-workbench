@@ -1,55 +1,63 @@
-/* 에이전트 고침 검토 (AgentEditsPage, 10/8 첫 판 · 10/13 시안): 문단 하나씩 전 · 후 · 검토 세 칸의 표, 절 헤더로 묶음 */
-.ae-page { padding: var(--sp-4) var(--sp-5); display: flex; flex-direction: column; gap: var(--sp-5); }
-.ae-sec { display: flex; flex-direction: column; gap: var(--sp-2); max-width: 1100px; }
-.ae-h { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-md); font-weight: var(--fw-strong); margin: 0; }
-.ae-hint { font-size: var(--fs-sm); margin: 0; }
+/* 왼쪽 「수정 검토」 화면 (AgentEditsPage.tsx · ReviewNote.tsx, 12/28 사용자가 고른 시안): 노트마다 한 줄 머리, 펼치면 바뀐 문단이 왼쪽에, 이유 · 댓글 · 단추가 오른쪽에.
+   제안 줄(.rvp-*)과 바뀐 글의 칠(.rv-*)은 오른쪽 「수정 검토」 칸과 같다 (note-suggestions.css). 여기에는 넓은 화면의 자리만 둔다 */
+.ae-page { container-type: inline-size; padding: var(--sp-5) var(--sp-5) var(--sp-6); }
+.ae-body { width: 100%; max-width: 1080px; margin-inline: auto; }
+.ae-sum { margin: 0 0 var(--sp-2); color: var(--text-3); font-size: var(--fs-sm); }
+.rvn { margin-bottom: var(--sp-5); scroll-margin-top: var(--sp-3); }
+.rvn-head { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; padding: var(--sp-1) 0; border-bottom: 1px solid var(--line-strong); font-size: var(--fs-sm); }
+.rvn-head h2 { min-width: 0; margin: 0; overflow: hidden; font-size: var(--fs-md); font-weight: var(--fw-strong); text-overflow: ellipsis; white-space: nowrap; }
+.rvn-head .sp { flex: 1; }
+.rvn-topic { min-width: 0; overflow: hidden; color: var(--text-3); text-overflow: ellipsis; white-space: nowrap; }
+.rvn-n { flex: none; color: var(--text-3); white-space: nowrap; }
+/* 접은 노트: 옅은 선 하나로 나눈 한 줄 */
+.rvn.is-closed { margin: 0; }
+.rvn.is-closed .rvn-head, .ae-asks .rvn-head { padding: var(--sp-2) 0; border: 0; border-top: 1px solid var(--line); }
+.rvn.is-closed .rvn-head { cursor: pointer; }
+.rvn-wait { margin: var(--sp-2) 0; font-size: var(--fs-sm); }
+/* 제안 하나: 문단과 이유 두 칸. 좁으면 이유와 단추가 문단 아래로 */
+.rvn-item { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--sp-5); padding: var(--sp-3) var(--sp-2); }
+.rvn-text, .rvn-side { min-width: 0; }
+.rvn-sec { display: flex; align-items: center; gap: var(--sp-1); min-height: 24px; margin-bottom: var(--sp-1); color: var(--text-2); font-size: var(--fs-xs); }
+.rvn-item .ob-md { overflow-wrap: anywhere; }
+.rvn-item .ob-md > * { margin-block: 0 var(--sp-1); }
+.rvn-item .is-raw { white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.55; }
+.rvn-item .rvp-top > .kcard-thread-head { flex-wrap: nowrap; min-width: 0; color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; }
+.rvn-item .rvp-say { margin-top: 0; }
+/* 바뀌지 않은 글은 노트 본문과 같은 글씨다. 오른쪽 칸만큼 비워 바뀐 문단과 줄의 끝을 맞춘다 (명세 156 PR 4) */
+.rvn-plain { box-sizing: border-box; min-width: 0; padding: var(--sp-2) calc(300px + var(--sp-5) + var(--sp-2)) var(--sp-2) var(--sp-2); overflow-wrap: anywhere; }
+.rvn-plain > .is-raw { margin: 0; white-space: pre-wrap; font-size: var(--fs-sm); line-height: 1.55; }
+.rvn-plain + .rvp-item, .rvp-item + .rvn-plain { border-top: 1px solid var(--line); }
+.ae-canon { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-2) 0 var(--sp-3); }
+.rvn-edit { padding-left: var(--sp-3); cursor: text; } /* 고치는 문단을 알리는 왼쪽 줄의 자리 */
+@container (max-width: 860px) { .rvn-item { grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); } .rvn-plain { padding-right: var(--sp-2); } }
+@container (max-width: 480px) { .rvn-item .rvp-top > .kcard-thread-head { font-size: var(--fs-xs); } }
+
+/* 확인된 노트를 고치려던 요청: 맨 아래 접은 한 줄 */
+.ae-asks { color: var(--text-2); }
+.ae-hint { margin: 0; font-size: var(--fs-sm); }
 .ae-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .ae-row { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) 0; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); min-width: 0; }
 .ae-title { white-space: nowrap; }
 .ae-where, .ae-when { color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; }
 .ae-row .ae-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ae-row .ae-when, .ae-row .icon-btn { flex: none; }
-.ae-sum { flex: 1; min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ae-what { flex: 1; min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ae-row .ae-when { margin-left: auto; }
 
-/* 노트 고르는 탭과 보기 · 원문 */
-.ae-review { display: flex; flex-direction: column; gap: var(--sp-2); }
-/* 묶음 머리 (12/23, EditBundles.tsx): 펼치기 · 대화 제목 · 행동, 둘째 줄에 차례 · 수 · 고친 까닭. 좁은 칸(.small)도 같은 틀 */
-.eb-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-2) 5px; font-size: var(--fs-sm); }
-.eb-head.small { gap: 0 var(--sp-1); padding: var(--sp-2); }
+/* 묶음 머리 (12/23, EditBundles.tsx: 기록 · 대화 안의 작은 검토): 펼치기 · 대화 제목 · 행동, 둘째 줄에 차례 · 수 · 고친 까닭 */
+.eb-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 var(--sp-1); padding: var(--sp-2); font-size: var(--fs-sm); }
 .eb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eb-acts { display: flex; align-items: center; gap: var(--sp-1); }
 .eb-acts .btn { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; }
 .eb-acts .btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.eb-meta { grid-column: 2; display: flex; flex-direction: column; font-size: var(--fs-xs); overflow-wrap: anywhere; }
-.eb-head.small .eb-meta { grid-column: 2 / -1; }
+.eb-meta { grid-column: 2 / -1; display: flex; flex-direction: column; font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .eb-meta > .eb-cut { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 표: 묶음마다 바깥 테두리 하나, 묶음 머리, 머리 줄, 절 헤더, 바뀐 곳 사이 가는 선 */
-.ae-table { border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); }
-.ae-head, .ae-hunk, .ae-ctx { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) 112px; }
-.ae-head { background: var(--bg-sunken); border: solid var(--line-strong); border-width: 1px 0; font-size: var(--fs-xs); font-weight: var(--fw-strong); color: var(--text-2); }
-.ae-head > span { padding: var(--sp-1) var(--sp-3); text-align: center; }
-.ae-head > span + span, .ae-tg + .ae-cell, .ae-cell + .ae-cell { border-left: 1px solid var(--line); }
-.ae-head > span:last-child, .ae-hunk > .ae-acts { border-left-color: var(--line-strong); }
-.ae-sec-head { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3); background: var(--bg-side); border-bottom: 1px solid var(--line-strong); font-size: var(--fs-sm); }
-.ae-hunk + .ae-sec-head, .ae-ctx + .ae-sec-head { border-top: 1px solid var(--line-strong); margin-top: -1px; }
-.ae-crumbs { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ae-crumbs b { font-weight: var(--fw-strong); }
-.ae-up { color: var(--text-3); }
-.ae-count { margin-left: auto; color: var(--text-3); font-size: var(--fs-xs); }
-.ae-hunk { position: relative; border-bottom: 1px solid var(--line); cursor: pointer; }
-.ae-rows-table > :last-child { border-bottom: 0; border-radius: 0 0 var(--r-md) var(--r-md); }
-.ae-hunk:hover, .ae-hunk.picked { background: var(--bg-side); }
-.ae-hunk:focus-visible { outline: 2px solid var(--text-2); outline-offset: -2px; }
-.ae-cell { min-width: 0; padding: var(--sp-2) var(--sp-3); }
-.ae-cell.base { color: var(--text-2); }
-.ae-acts { display: flex; align-items: flex-start; justify-content: flex-end; gap: 2px; padding: var(--sp-1) var(--sp-2); cursor: default; }
 .ae-text { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: var(--fs-sm); line-height: 1.55; }
 .ae-md { white-space: normal; }
 .ae-md .ob-md { font-size: var(--fs-sm); line-height: 1.55; color: inherit; }
 .ae-md .ob-md > :first-child { margin-top: 0; }
 .ae-md .ob-md > :last-child { margin-bottom: 0; }
-.ae-left { flex: none; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
+.ae-left { flex: none; margin-bottom: var(--sp-3); border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; }
 .ae-left .banner { flex-wrap: wrap; }
 .ae-left .ae-text { padding: var(--sp-2) var(--sp-4); }
 .ae-none { margin: 0; color: var(--text-3); font-size: var(--fs-sm); font-style: italic; }
@@ -65,6 +73,7 @@
 .ci-edit { display: flex; flex-direction: column; gap: var(--sp-2); font-size: var(--fs-sm); }
 .ci-edit p { margin: 0; font-size: var(--fs-xs); }
 .ae-edit { width: 100%; font-family: inherit; font-size: var(--fs-sm); line-height: 1.55; resize: vertical; cursor: text; }
+@media (max-width: 767px) { .ae-edit { field-sizing: content; min-height: 5lh; max-height: 60vh; } }
 
 /* 바뀐 낱말: 후에 들어간 글은 초록, 전에서 빠진 글은 분홍 (하이라이트 색 그대로). 그림은 같은 색 테두리 */
 .ae-ins, .ae-del { border-radius: var(--r-xs); }
@@ -73,71 +82,5 @@
 img.ae-ins, canvas.ae-ins { background: none; outline: 3px solid var(--paint-green); }
 img.ae-del, canvas.ae-del { background: none; outline: 3px solid var(--paint-pink); }
 
-/* 앞뒤 펼치기 (시안 ④): 줄 맨 앞 칸(전 왼쪽)의 단추. 줄마다 늘 보이고 줄을 눌러도 펼친다, 펼칠 문단이 없으면 흐리게.
-   펼친 문단은 전 · 후 두 칸 폭에 옅게, 아래 점선 */
-.ae-tg { padding: 5px 0 0 5px; cursor: default; }
-.ae-expand { position: relative; } /* 크기는 .icon-btn.sm (11/30 시안 H-4: 화면 파일에서 크기를 따로 정하지 않음) */
-.ae-expand:focus-visible { outline: 2px solid var(--text-2); }
-.ae-expand[aria-disabled="true"] { opacity: .3; cursor: default; }
-/* 부품 예외: aria-disabled는 disabled가 아니라 가리킬 때의 모양을 여기서 지운다 */
-.ae-expand[aria-disabled="true"]:hover { color: var(--text-2); background: none; }
-.ae-ctx { border-bottom: 1px dashed var(--line-strong); color: var(--text-3); }
-.ae-ctx > div { grid-column: 2 / 4; padding: var(--sp-1) var(--sp-3); border-left: 1px solid var(--line); }
-.ae-ctx .ae-text, .ae-ctx .ae-md .ob-md { font-size: var(--fs-xs); }
-
-/* 바뀐 곳에서 묻기 (10/14 시안): 검토 칸은 묻기 · ⋯ · 승인, 고치기 · 되돌리기는 ⋯ 메뉴. 이유 한 줄은 후 칸 아래에 옅게.
-   누르면 줄 아래에 대화(피드백과 같은 부품 Conversation.tsx)가 표 폭 그대로 열린다 */
-.ae-reason { grid-column: 2 / -1; margin: 0; padding: var(--sp-1) var(--sp-3); border-top: 1px dashed var(--line); border-left: 1px solid var(--line); color: var(--text-3); font-size: var(--fs-xs); line-height: 1.45; }
-.ae-talk-btn { position: relative; }
-.ae-talk-n { position: absolute; top: -2px; right: -3px; }
-/* 에이전트 차례는 회색 알약, 사용자 차례는 .rail-count 주황 알약 */
-.ae-talk-n:not(.rail-count) { min-width: 14px; height: 14px; padding: 0 3px; border-radius: var(--r-pill); background: var(--bg-sunken); color: var(--text-2); font-size: var(--fs-2xs); line-height: 14px; text-align: center; }
-.ae-talk { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-3) calc(34px + var(--sp-3)); border-bottom: 1px solid var(--line); background: var(--bg); cursor: default; } /* 흰 바탕: 내 말풍선 .ac-me(--bg-sunken)가 보이게 (11/30, 전 --bg-side) */
-
-/* 폰 폭: 전을 위, 후를 아래로 쌓아 글과 고치는 칸이 폭을 다 쓴다. 머리 줄 대신 칸마다 「전」 · 「후」 이름, 펼치기와 검토 단추는 맨 아래 한 줄 */
-@media (max-width: 767px) {
-  .ae-head { display: none; }
-  .ae-head + .ae-sec-head { border-top: 1px solid var(--line-strong); }
-  .ae-hunk { grid-template-columns: auto minmax(0, 1fr); border-bottom-color: var(--line-strong); }
-  .ae-ctx { grid-template-columns: minmax(0, 1fr); }
-  .ae-hunk > .ae-cell[data-label], .ae-hunk > .ae-reason, .ae-ctx > div { grid-column: 1 / -1; border-left: 0; }
-  .ae-cell[data-label]::before { content: attr(data-label); display: block; color: var(--text-3); font-size: var(--fs-xs); }
-  .ae-cell[data-label] + .ae-cell[data-label] { border-top: 1px solid var(--line); }
-  .ae-hunk > .ae-reason { order: 1; }
-  .ae-hunk > .ae-tg, .ae-hunk > .ae-acts { order: 2; align-items: center; border-left: 0; }
-  .ae-hunk > .ae-tg { display: flex; padding: 0 0 0 var(--sp-2); }
-  .ae-talk { padding-left: var(--sp-3); }
-  .ae-edit { field-sizing: content; min-height: 5lh; max-height: 60vh; }
-}
-/* 위 표: 검토할 노트 (10/19 결정 "수정 검토 두 표") */
-.ae-notes-wrap { container-type: inline-size; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
-.ae-notes-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
-.ae-notes-table th { text-align: left; font-weight: var(--fw-medium); font-size: var(--fs-xs); color: var(--text-3); background: var(--bg-side); padding: var(--sp-1) var(--sp-3); border-bottom: 1px solid var(--line); white-space: nowrap; }
-.ae-notes-table td { padding: var(--sp-1) var(--sp-3); border-bottom: 1px solid var(--line); color: var(--text-2); white-space: nowrap; }
-.ae-notes-table tr:last-child td { border-bottom: 0; }
-.ae-notes-table tbody tr { cursor: pointer; }
-.ae-notes-table tbody tr:hover td { background: var(--bg-side); }
-.ae-notes-table tbody tr.on td { background: var(--bg-hover); color: var(--text); }
-.ae-notes-table tbody tr:focus-visible { outline: 2px solid var(--focus-line); outline-offset: -2px; }
-.ae-notes-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-/* 노트 이름 칸이 남는 폭을 쓰고, 좁으면 한 줄에서 …로 줄인다(한 글자씩 세로로 끊기지 않게) */
-.ae-notes-table td.ae-note-cell { width: 100%; max-width: 0; min-width: 9em; }
-/* 출처 (명세 109): 작업 제목은 길어 이 칸에서 줄인다. 전부는 툴팁에 */
-.ae-notes-table td.ae-col-source { max-width: 18em; overflow: hidden; text-overflow: ellipsis; }
-/* 좁은 칸에서는 주제 · 고친 때를 빼고 이름에 폭을 준다 (고친 때는 아래 머리 줄에도 있다) */
-@container (max-width: 520px) { .ae-notes-table .ae-col-topic, .ae-notes-table .ae-col-when { display: none; } }
-.ae-note-name { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; color: var(--text); font-weight: var(--fw-strong); }
-.ae-note-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 노트 이름이 곧 노트 열기 (11/30): 이름 글 모양 그대로, 가리키면 밑줄 */
-/* 아래 표의 머리: 고른 노트 이름 · 수 · 보기 | 원문 */
-.ae-review-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); }
-.ae-review-head .sp { flex: 1; }
-.ae-review-head .muted { font-size: var(--fs-xs); }
 /* 노트에서 이 자리로: 찾은 문단에 잠깐 테두리 */
 .ae-flash { scroll-margin-top: var(--sp-6); outline: 2px solid var(--focus-line); outline-offset: 3px; border-radius: var(--r-xs); transition: outline-color .6s; }
-
-/* 이 노트를 고친 대화 (10/28): 어디서 왔는지 · 오른쪽 기록 보기 · 대화 보기 */
-.ae-sources { display: flex; flex-direction: column; gap: 2px; margin: var(--sp-1) 0 var(--sp-2); font-size: var(--fs-xs); }
-.ae-source { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
-.ae-source .sp { flex: 1; }
-.ae-source-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

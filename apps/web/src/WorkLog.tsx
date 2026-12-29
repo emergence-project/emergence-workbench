@@ -3,8 +3,10 @@
 // 대화에는 그 자리에 작은 「과정 n」 한 줄만 남고, 누르면 로그의 그 줄로 간다(세부 패널이 없는 좁은 자리에서는 그 자리에서 펼친다).
 // 로그 줄의 번호를 누르면 대화의 그 자리로 돌아간다
 import { useState } from 'react'
+import { isReadTool, toolCode } from '@rw/core'
 import type { ChatItem } from './api'
 import { t } from './i18n'
+import { ToolName } from './ToolName'
 import { MemoText } from './memo'
 import { Tag } from './parts/Tag'
 import { TextButton } from './parts/Button'
@@ -18,10 +20,23 @@ export type ResultItem = Extract<ChatItem, { kind: 'result' }>
  * notes = 그 줄 뒤에 온 중간 보고 (끝난 차례에서 마지막 도구 앞의 에이전트 글, 12/2 시안 E 「말풍선 하나」)
  */
 export type LogEntry = { n: number; at: string; notes?: TextItem[] } & ({ kind: 'steps'; items: Step[]; until?: string } | { kind: 'think'; item: Think } | { kind: 'note' })
-/** 대화 본문의 줄: 과정(로그 from..to 번), 끝난 차례의 답 말풍선(마지막 도구 뒤의 글 모두 + 차례 끝 줄), 그 밖의 한 줄 */
+/** 부품으로 조립한 카드 (명세 176): 끝난 차례에서는 그 차례의 답 말풍선 안에 든다 */
+export type ScreenItem = Extract<ChatItem, { kind: 'screen' }>
+export type EditItem = Extract<ChatItem, { kind: 'edit' }>
+/** 한 차례에 고친 파일 하나 (여러 번 고쳤으면 합친 것) */
+export type TurnEdit = { file: string; added: number; removed: number }
+/** 한 차례에 고친 노트 하나 (12/28 피드백 「ㄴ 노트 n」). rid가 없으면 그 대화의 프로젝트 */
+export type TurnNote = { kind: 'note'; file: string; rid?: string } | { kind: 'concept'; id: string }
+/** 한 차례가 고친 것: 앱 고치기 대화는 파일(edits), 그 밖의 대화는 노트(notes) */
+type TurnWork = { edits?: TurnEdit[]; notes?: TurnNote[] }
+/** 대화 본문의 줄: 과정(로그 from..to 번), 끝난 차례의 답 말풍선(마지막 도구 뒤의 글 모두 + 차례 끝 줄 + 고친 것), 답 없이 끝난 차례의 고친 것, 끊긴 차례의 안내 말풍선(stopped: 끊기기 전 과정 + 안내 + 고친 파일), 그 밖의 한 줄 */
 export type Block = { kind: 'proc'; from: number; to: number }
-  | { kind: 'answer'; item: TextItem; texts: TextItem[]; result?: ResultItem }
+  | { kind: 'answer'; item: TextItem; texts: TextItem[]; screens?: ScreenItem[]; result?: ResultItem } & TurnWork
+  | { kind: 'edits' } & TurnWork
+  | { kind: 'stopped'; notices: Notice[]; proc?: { from: number; to: number }; edits?: TurnEdit[] }
   | { kind: 'one'; item: Exclude<ChatItem, { kind: 'step' | 'think' }> }
+/** 차례를 끊은 안내: 멈춤 · 재시작 · 오류의 글과, 그때 끊긴 명령 */
+export type Notice = Extract<ChatItem, { kind: 'error' | 'interrupted' }>
 
 /**
  * 끝난 차례(차례 끝 줄 result로 닫힌 차례)의 에이전트 글을 나눈다 (12/2 사용자 결정 시안 E 안 A):
@@ -47,15 +62,105 @@ function textRoles(items: ChatItem[]): Map<ChatItem, 'note' | 'answer'> {
   return roles
 }
 
-/** 대화 줄을 본문(blocks)과 작업 로그(log)로 나눈다. 할 일 줄 · 기다리는 지시는 입력란 위에 따로 보이므로 둘 다에서 뺀다 */
-export function chatLog(items: ChatItem[]): { blocks: Block[]; log: LogEntry[] } {
+/** 고친 줄을 파일마다 하나로 (처음 고친 차례대로, +n −n은 합) */
+function byFile(edits: EditItem[]): TurnEdit[] {
+  const files = new Map<string, TurnEdit>()
+  for (const e of edits) {
+    const f = files.get(e.file)
+    if (f) { f.added += e.added; f.removed += e.removed } else files.set(e.file, { file: e.file, added: e.added, removed: e.removed })
+  }
+  return [...files.values()]
+}
+
+/** 대화 줄로 남길 고침: 작은 실수(명세 136)와 명령으로 고친 파일은 모으지 않는다 */
+const isNoteEdit = (it: ChatItem): it is EditItem => it.kind === 'edit' && !it.small && !it.via
+
+/**
+ * 한 차례에 고친 노트를 하나씩 (처음 고친 차례대로). 개념노트의 고침은 고친 줄이 없어 도구 줄(concept_edit)에서 찾고,
+ * 다른 프로젝트의 노트는 도구 줄의 「<프로젝트> · <파일>」에서 프로젝트를 찾는다 (서버 agentPolicy.ts의 describeStep)
+ */
+function notesOf(turn: ChatItem[], refused: ReadonlySet<string>): TurnNote[] {
+  const out = new Map<string, TurnNote>()
+  const homes = new Map<string, string>()
+  for (const it of turn) {
+    if (it.kind !== 'step' || toolCode(it.tool) !== 'note_edit') continue
+    const at = it.summary.indexOf(' · ')
+    if (at > 0 && !it.summary.slice(0, at).includes('/')) homes.set(it.summary.slice(at + 3), it.summary.slice(0, at))
+  }
+  for (const it of turn) {
+    if (isNoteEdit(it)) { const rid = homes.get(it.file); out.set(`n:${it.file}`, { kind: 'note', file: it.file, ...(rid && { rid }) }) }
+    else if (it.kind === 'step' && toolCode(it.tool) === 'concept_edit' && it.summary && !(it.call && refused.has(it.call))) out.set(`c:${it.summary}`, { kind: 'concept', id: it.summary })
+  }
+  return [...out.values()]
+}
+
+/**
+ * 차례 끝 줄(result) 없이 끊긴 차례의 끝 자리(그 바로 뒤 줄의 번호)와 끊은 안내 (12/27 피드백: 끊긴 차례의 고침이 다음 차례의 답에 붙었다).
+ * 끊겼다고 보는 때: 다음 차례의 말 바로 앞에 안내가 있거나, 그 말이 차례를 연 말(point)일 때, 그리고 쉬는 대화(live 아님)의 끝.
+ * 줄 섰던 말은 읽힌 뒤 표시 없이 앞 차례 가운데에 남는다: 사용자 말만 보고 차례를 나누지 않는다
+ */
+function stoppedTurns(items: ChatItem[], live: boolean): Map<number, Notice[]> {
+  const stops = new Map<number, Notice[]>()
+  let start = 0
+  for (let end = 0; end <= items.length; end++) {
+    const it = items[end]
+    if (it?.kind === 'result') { start = end + 1; continue }
+    if (it ? it.kind !== 'user' || it.queued || it.mid : live) continue
+    const turn = items.slice(start, end).filter((x) => x.kind !== 'todos' && x.kind !== 'edit' && !(x.kind === 'user' && x.queued))
+    const notices: Notice[] = []
+    for (let x = turn.pop(); x?.kind === 'error' || x?.kind === 'interrupted'; x = turn.pop()) notices.unshift(x)
+    if (it?.kind === 'user' && !it.point && !notices.length) continue
+    // 끝난 차례 뒤에 홀로 온 오류 줄은 끊긴 차례가 아니다
+    if (items.slice(start, end).some((x) => x.kind !== 'error' && x.kind !== 'interrupted' && x.kind !== 'todos')) stops.set(end, notices)
+    start = end
+  }
+  return stops
+}
+
+/**
+ * 대화 줄을 본문(blocks)과 작업 로그(log)로 나눈다. 할 일 줄 · 기다리는 지시는 입력란 위에 따로 보이므로 둘 다에서 뺀다.
+ * foldEdits(앱 고치기 대화, 12/26 사용자 결정): 끝난 차례의 고친 파일 줄을 본문에서 빼어 그 차례의 답 아래 「ㄴ 변경사항 n」 하나로 모은다.
+ * 끊긴 차례는 끊기기 전 과정 · 안내 · 고친 파일을 안내 말풍선 하나로 묶는다 (12/27 사용자 결정).
+ * 그 밖의 대화는 끝난 차례의 노트 고침 줄을 그 차례의 답 아래 「ㄴ 노트 n」 하나로 모은다 (12/28 피드백, 검토는 노트에서).
+ * 도는 차례(live)의 줄은 그대로 둔다
+ */
+export function chatLog(items: ChatItem[], foldEdits = false, live = true): { blocks: Block[]; log: LogEntry[] } {
   const blocks: Block[] = []
   const log: LogEntry[] = []
   const roles = textRoles(items)
+  // 끊긴 차례를 말풍선 하나로 묶는 것은 앱 고치기 대화만. 그 밖의 대화는 안내를 줄로 두고 고친 노트만 모은다
+  const stops = new Map([...stoppedTurns(items, live)].map(([end, notices]) => [end, foldEdits ? notices : []] as const))
+  const cut = new Set<ChatItem>([...stops.values()].flat())
+  const lastEnd = Math.max(items.map((x) => x.kind).lastIndexOf('result'), ...stops.keys())
+  const refused = new Set(items.flatMap((x) => (x.kind === 'blocked' && x.call ? [x.call] : [])))
+  let edits: EditItem[] = []
+  let from = 0
+  /** items[from, end)의 차례가 고친 것을 꺼낸다 */
+  const take = (end: number): TurnWork | undefined => {
+    const files = byFile(edits), notes = foldEdits ? [] : notesOf(items.slice(from, end), refused)
+    edits = []; from = end
+    return files.length ? { edits: files } : notes.length ? { notes } : undefined
+  }
   let answer: Extract<Block, { kind: 'answer' }> | null = null
+  // 답 앞에 놓인 카드는 답이 나올 때까지 제자리에 두었다가, 답이 나오면 그 말풍선으로 옮긴다
+  let screens: Extract<Block, { kind: 'one' }>[] = []
   const close = (at: string) => { const last = log[log.length - 1]; if (last?.kind === 'steps' && !last.until) last.until = at }
-  for (const it of items) {
-    if (it.kind === 'todos' || (it.kind === 'user' && it.queued)) continue
+  const stop = (end: number) => {
+    const notices = stops.get(end)
+    if (!notices) return
+    const work = take(end)
+    if (notices[0]) {
+      close(notices[0].at)
+      const last = blocks[blocks.length - 1]
+      if (last?.kind === 'proc') blocks.pop()
+      blocks.push({ kind: 'stopped', notices, ...(last?.kind === 'proc' && { proc: { from: last.from, to: last.to } }), ...(work?.edits && { edits: work.edits }) })
+    } else if (work) blocks.push({ kind: 'edits', ...work })
+  }
+  for (const [i, it] of items.entries()) {
+    stop(i)
+    if (it.kind === 'todos' || cut.has(it) || (it.kind === 'user' && it.queued)) continue
+    if (it.kind === 'edit' && i < lastEnd && foldEdits) { edits.push(it); continue }
+    if (isNoteEdit(it) && i < lastEnd) continue
     const lastBlock = blocks[blocks.length - 1], lastLog = log[log.length - 1]
     const role = roles.get(it)
     if (it.kind === 'step' || it.kind === 'think' || role === 'note') {
@@ -75,22 +180,49 @@ export function chatLog(items: ChatItem[]): { blocks: Block[]; log: LogEntry[] }
     close(it.at)
     if (it.kind === 'text' && role === 'answer') {
       if (answer) answer.texts.push(it)
-      else { answer = { kind: 'answer', item: it, texts: [it] }; blocks.push(answer) }
+      else {
+        const inside = screens.flatMap((b) => (b.item.kind === 'screen' ? [b.item] : []))
+        for (const b of screens) blocks.splice(blocks.indexOf(b), 1)
+        screens = []
+        answer = { kind: 'answer', item: it, texts: [it], ...(inside.length && { screens: inside }) }
+        blocks.push(answer)
+      }
       continue
     }
     // 차례 끝 줄은 그 차례의 답 말풍선 아래 한 줄로 합친다 (답이 없는 차례는 지금처럼 따로)
-    if (it.kind === 'result' && answer) { answer.result = it; answer = null; continue }
-    if (it.kind === 'result' || (it.kind === 'user' && !it.auto)) answer = null
-    blocks.push({ kind: 'one', item: it })
+    const work = it.kind === 'result' ? take(i) : undefined
+    if (it.kind === 'result' && answer) { answer.result = it; Object.assign(answer, work); answer = null; continue }
+    if (it.kind === 'result' || (it.kind === 'user' && !it.auto)) { answer = null; screens = [] }
+    if (it.kind === 'screen' && answer) { (answer.screens ??= []).push(it); continue }
+    const one: Extract<Block, { kind: 'one' }> = { kind: 'one', item: it }
+    if (it.kind === 'screen') screens.push(one)
+    blocks.push(one)
+    if (work) blocks.push({ kind: 'edits', ...work })
   }
+  stop(items.length)
   return { blocks, log }
+}
+
+/**
+ * 줄마다 바뀌지 않는 이름(React key). 순서 번호를 쓰면 앞줄이 잘리거나 묶일 때 요소가 다른 줄의 글로 바뀌어, 보던 줄을 지키지 못한다 (12/28, chatPlace.ts)
+ */
+export function blockKeys(blocks: Block[], log: LogEntry[]): string[] {
+  const used = new Map<string, number>()
+  let last = ''
+  return blocks.map((b) => {
+    const at = b.kind === 'proc' ? log[b.from - 1]?.at : b.kind === 'stopped' ? b.notices[0]?.at : b.kind === 'edits' ? last : b.item.at
+    const name = `${b.kind === 'one' ? b.item.kind : b.kind} ${at ?? ''}`
+    const n = used.get(name) ?? 0
+    used.set(name, n + 1)
+    return (last = n ? `${name} ${n}` : name)
+  })
 }
 
 /** 답 말풍선의 원문 Markdown (복사 단추가 옮기는 글) */
 export const answerText = (b: Extract<Block, { kind: 'answer' }>) => b.texts.map((x) => x.text.trim()).join('\n\n')
 
 export const isAgentStep = (s: Step) => s.tool === 'Task' || s.tool === 'Agent'
-export const isReadStep = (s: Step) => /^(Read|Grep|Glob|LS|NotebookRead)$|^(read|list|search|get)_/.test(s.tool)
+const isReadStep = (s: Step) => isReadTool(s.tool)
 
 export const secondsName = (s: number) => (s < 60 ? t(`${s}초`, `${s}s`) : t(`${Math.round(s / 60)}분`, `${Math.round(s / 60)} min`))
 
@@ -126,13 +258,12 @@ export function procSummary(entries: LogEntry[]): string {
 export const procName = (from: number, to: number) => t(`과정 ${from}${to > from ? `–${to}` : ''}`, `Steps ${from}${to > from ? `–${to}` : ''}`)
 
 function StepLine({ s }: { s: Step }) {
-  const agent = isAgentStep(s)
   const [open, setOpen] = useState(false)
   // 격리 안에서 묻지 않고 돈 명령: 전체 글과 결과 (명세 134)
   const log = [s.command, s.output].filter(Boolean).join('\n\n')
   const line = (
     <div className={`ac-step${s.sub ? ' sub' : ''}`} data-ui="도구 줄">
-      <span className="ac-tool mono">{agent ? t('하위 에이전트', 'Subagent') : s.tool}</span>
+      <ToolName tool={s.tool} />
       <span className="ac-sum" title={s.summary}>{s.summary}</span>
       {s.outside && <Tag data-ui="범위 밖 태그" title={t('이 대화의 범위 밖을 읽었습니다', 'Read outside this conversation\'s scope')}>{t('범위 밖', 'Outside scope')}</Tag>}
       {log && <TextButton sm className="ac-step-more" data-ui="명령 기록 펼치기" aria-expanded={open} onClick={() => setOpen(!open)}>{s.failed ? t('실패', 'Failed') : t('결과', 'Result')} {open ? '▾' : '›'}</TextButton>}
@@ -168,7 +299,7 @@ export function LogLine({ e, open, onToggle, hit, onBack }: { e: LogEntry; open:
           ? <TextButton sm className="ac-steps-toggle" data-ui="도구 줄 펼치기" aria-expanded={open} onClick={onToggle}>{stepsSummary(e.items, e.until) || t('도구', 'Tools')} {open ? '▾' : '›'}</TextButton>
           : e.kind === 'think' ? <TextButton sm className="ac-steps-toggle" data-ui="에이전트 생각" aria-expanded={open} onClick={onToggle}>{t('생각', 'Thinking')} {open ? '▾' : '›'}</TextButton> : null}
       </div>
-      {!open && last && <div className="ac-log-hint"><span className="ac-tool mono">{isAgentStep(last) ? t('하위 에이전트', 'Subagent') : last.tool}</span><span className="ac-sum" title={last.summary}>{last.summary}</span></div>}
+      {!open && last && <div className="ac-log-hint"><ToolName tool={last.tool} /><span className="ac-sum" title={last.summary}>{last.summary}</span></div>}
       {!open && e.kind === 'think' && <div className="ac-log-hint"><span className="ac-sum">{firstLine(e.item.text)}</span></div>}
       {open && (e.kind === 'steps' ? <div className="ac-log-body">{e.items.map((s, i) => <StepLine key={i} s={s} />)}</div> : e.kind === 'think' ? <div className="ac-think ac-log-body"><MemoText text={e.item.text} /></div> : null)}
       {e.notes?.map((x, i) => <NoteLine key={i} it={x} />)}
@@ -182,16 +313,21 @@ export function LogLine({ e, open, onToggle, hit, onBack }: { e: LogEntry; open:
  * 대화 본문의 「과정 n–m · 요약 ›」 한 줄. 누르면 그 자리에서 로그 줄을 펼친다 (11/20 16:05 진행: 세부 패널의 작업 로그를 없애고
  * 보통 에이전트처럼 대화 안에 접어 둔다). 지금 쓰는 도구는 입력란 위의 「작업 중」 줄이 보인다 (ChatWorking.tsx)
  */
-export function ProcLine({ from, to, log }: { from: number; to: number; log: LogEntry[] }) {
+export function ProcLine(p: { from: number; to: number; log: LogEntry[] }) {
+  return <li className="ac-proc" data-from={p.from} data-to={p.to}><ProcSteps {...p} /></li>
+}
+
+/** 과정 줄의 속: 대화 본문의 줄과 끊긴 차례의 안내 말풍선(AgentStopped.tsx)이 함께 쓴다 */
+export function ProcSteps({ from, to, log }: { from: number; to: number; log: LogEntry[] }) {
   const [inline, setInline] = useState(false)
   const [open, setOpen] = useState<ReadonlySet<number>>(new Set())
   const entries = log.slice(from - 1, to)
   return (
-    <li className="ac-proc" data-from={from} data-to={to}>
+    <>
       <TextButton sm muted className="ac-proc-toggle" data-ui="과정 표시" aria-expanded={inline} onClick={() => setInline(!inline)}>
         {procName(from, to)} · {procSummary(entries)} {inline ? '▾' : '›'}
       </TextButton>
       {inline && <ol className="ac-log-list inline">{entries.map((e) => <LogLine key={e.n} e={e} open={open.has(e.n)} onToggle={() => setOpen((o) => { const s = new Set(o); if (s.has(e.n)) s.delete(e.n); else s.add(e.n); return s })} />)}</ol>}
-    </li>
+    </>
   )
 }

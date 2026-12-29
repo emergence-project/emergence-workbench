@@ -4,6 +4,7 @@ import { researchApi } from '../../api'
 import type { VerificationBlock } from '../../api/verification'
 import { paintHistory } from '../../historyPaint'
 import { t } from '../../i18n'
+import { useNoteLinks } from '../../noteLinks'
 import { NoteMarkdown } from '../../NoteMarkdown'
 import { followLink, useNoteRender } from '../../noteReading'
 import { renderNote } from '../../noteRender'
@@ -18,7 +19,8 @@ export function BlockText({ rid, b, blocks, old, pick }: { rid: string; b: Verif
   const rapi = useMemo(() => researchApi(rid), [rid])
   const before = old?.body
   const base = useNoteRender(before === undefined ? b.body : `${b.body}\n${before}`, rapi, rid)
-  const options = useMemo(() => ({ ...base, block: (ref: string) => { const to = findBlock(blocks, ref, b.doc); return to && { ...to, from: 0, to: 0 } } }), [base, blocks, b.doc])
+  const link = useNoteLinks(rid, b.doc)
+  const options = useMemo(() => ({ ...base, href: link, block: (ref: string) => { const to = findBlock(blocks, ref, b.doc); return to && { ...to, from: 0, to: 0 } } }), [base, link, blocks, b.doc])
   const asset = useMemo(() => (name: string) => rapi.noteAssetUrl(b.doc, name), [rapi, b.doc])
   const [view, setView] = useState<View>('diff')
   return <>

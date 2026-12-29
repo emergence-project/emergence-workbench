@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ListArea } from './parts/ListArea'
+import { ComposeBox } from './parts/Conversation'
 import { api, type FeedbackItem } from './api'
+import { feedbackWhen, whenOf } from './feedbackFormat'
 import { REPLY } from './feedbackTags'
 import { feedbackConversation } from './feedbackThread'
 import { eulReul, josa, t } from './i18n'
@@ -69,7 +70,6 @@ export const threadCount = (e: FeedbackItem) => 1 + feedbackConversation(e).filt
  */
 export function MockupThread({ e }: { e: FeedbackItem }) {
   const steps = feedbackConversation(e).filter((s) => s.kind !== '대기')
-  const when = (at?: string) => (at ? at.replace('T', ' ').slice(5, 16) : '')
   const box = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const el = box.current, last = el?.querySelector('ol > li:last-child')
@@ -79,14 +79,14 @@ export function MockupThread({ e }: { e: FeedbackItem }) {
     <div ref={box} className="fbp-mockup-thread" data-ui="시안 옆 대화">
       <div className="muted fbp-mockup-thread-cap">{t('주고받은 대화', 'Conversation')}</div>
       <ol>
-        <li className="ac-me"><div className="fbp-mockup-thread-head"><b>{t('원문', 'Original')}</b><span className="muted">{`${e.date.slice(5)} ${e.time}`}</span></div><MemoText text={e.text} /></li>
+        <li className="ac-me"><div className="fbp-mockup-thread-head"><b>{t('원문', 'Original')}</b><span className="muted">{feedbackWhen(e.date, e.time)}</span></div><MemoText text={e.text} /></li>
         {steps.map((s, i) => {
           const me = s.who === '나'
           const head = (
             <div className="fbp-mockup-thread-head">
               <b>{me ? t('사용자', 'User') : t('관리자', 'Maintainer')}</b>
               <Tag>{me ? (REPLY[s.kind] ?? s.kind) : s.kind === '답' ? t('답', 'Reply') : s.kind === '다시 처리' ? t('다시 처리', 'Reworked') : t('처리', 'Handled')}</Tag>
-              <span className="muted">{when('at' in s ? s.at : undefined)}</span>
+              <span className="muted">{'at' in s && s.at && whenOf(s.at)}</span>
             </div>
           )
           const note = 'note' in s && s.note ? <MemoText text={s.note} /> : null
@@ -122,18 +122,8 @@ export function Decide({ e, name, marks }: { e: FeedbackItem; name: string; mark
   if (sent) return <div className="fbp-mockup-decide muted" role="status">{t(`시안 ${name}에 「${REPLY[sent]}」${eulReul(REPLY[sent] ?? '')} 보냈습니다`, `Sent "${REPLY[sent]}" on mockup ${name}`)}</div>
   return (
     <div className="fbp-mockup-decide" data-ui="시안 결정">
-      {/* 논의 글칸은 에이전트 대화의 작은 입력란과 같은 상자, 보내기는 상자 안 둥근 ↑ (11/30 사용자 결정 안 A) */}
-      <div className="ac-composer ac-composer-sm">
-        <MarkChips kit={marks} />
-        <div className="ac-input">
-          <ListArea rows={2} value={text} placeholder={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')} aria-label={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')}
-            onText={setText} onSend={() => send('논의')} />
-        </div>
-        <div className="fbp-mockup-decide-row">
-          {error && <span className="error-text">{error}</span>}
-          <button type="button" className="ac-send" data-ui="시안 논의" disabled={busy || (!text.trim() && !marked)} data-tip={t('논의 보내기 (⌘↵)', 'Send discussion (⌘↵)')} aria-label={t('논의 보내기', 'Send discussion')} onClick={() => send('논의')}>{Icon.up}</button>
-        </div>
-      </div>
+      <ComposeBox value={text} onChange={setText} placeholder={t('이 시안에서 이야기할 것', 'What to talk over in this mockup')} error={error} chips={<MarkChips kit={marks} />}
+        send={{ onSend: () => send('논의'), disabled: busy || (!text.trim() && !marked), tip: t('논의 보내기 (⌘↵)', 'Send discussion (⌘↵)'), ui: '시안 논의' }} />
       <Button type="button" primary data-ui="시안으로 진행" disabled={busy} title={t('이 시안대로 만들게 합니다', 'Have it built as this mockup shows')} onClick={() => send('진행')}>{t('이 시안으로 진행', 'Go ahead with this mockup')}</Button>
     </div>
   )

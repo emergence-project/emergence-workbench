@@ -2,7 +2,7 @@
 // 대화는 서버에서 돌아 서버의 시작 권한 · 자동 허용 · 하는 일(12/1부터 화면은 자동 검토의 검토자) · 자동 검토를 쓴다. 이 맥 값이 서버와 다르면 한 번 묻고(서버 값으로 맞추기 · 이 맥 값을 서버에 · 따로 두기),
 // 맞춘 뒤에는 화면이 서버 값을 보이고 고치면 서버에 적힌다. 따로 두어도 「서버와 맞춤」 스위치로 언제든 맞춘다.
 // 묻는 줄과 스위치는 대화 기본 설정 › 계정 · 모델 · 노력 맨 위의 서버 띠에, 권한과 자동화 범위에는 누구의 값인지 한 줄만 (12/1 시안 「에이전트 설정 탭 넷」)
-import { AGENT_PREF_KINDS, KIND_ROWS, type AgentPrefKind } from '@rw/core'
+import { AGENT_PREF_KINDS, sharedBody, sharedDiff, type SharedSettings, type SyncedKey } from '@rw/core'
 import type { AgentSettings, AgentSettingsBody } from '@rw/core/contract/settings'
 import type { ReactNode } from 'react'
 import { agentName } from './AgentPick'
@@ -13,22 +13,22 @@ import { Button, TextButton } from './parts/Button'
 
 type Theirs = NonNullable<NonNullable<AgentSettings['place']>['theirs']>
 
-/** 이 맥 값과 서버 값이 다른 칸의 이름 (자동 검토 · 에이전트 이름 · 대화 기본 설정) */
-export function differences(s: Pick<AgentSettings, 'per' | 'review' | 'kinds' | 'start'>, theirs: Theirs): string[] {
-  const same = (k: AgentPrefKind) => JSON.stringify(s.per[k]) === JSON.stringify(theirs.per[k])
-  const kinds = !!theirs.kinds && (JSON.stringify(s.kinds) !== JSON.stringify(theirs.kinds) || s.start !== theirs.start)
-  return [...(s.review !== theirs.review ? [t('자동 검토', 'Automatic review')] : []), ...AGENT_PREF_KINDS.filter((k) => theirs.per[k] && !same(k)).map((k) => agentName(k)), ...(kinds ? [t('대화 기본 설정', 'Conversation defaults')] : [])]
+/** 이 맥 값과 서버 값이 다른 칸의 이름 (자동 검토 · 에이전트 이름 · 대화 기본 설정 · 앱이 정하는 값). 맞추는 칸이 늘면 names에 이름이 없어 형식 검사가 실패한다 */
+export function differences(s: SharedSettings, theirs: Theirs): string[] {
+  const defaults = t('대화 기본 설정', 'Conversation defaults')
+  const names: Record<SyncedKey, () => string[]> = {
+    review: () => [t('자동 검토', 'Automatic review')], reviewBy: () => [t('자동 검토', 'Automatic review')],
+    per: () => AGENT_PREF_KINDS.filter((k) => JSON.stringify(s.per[k]) !== JSON.stringify(theirs.per[k])).map((k) => agentName(k)),
+    kinds: () => [defaults], free: () => [defaults], start: () => [defaults],
+    limits: () => [t('앱이 정하는 값', 'Values the app sets')],
+  }
+  // 옛 서버라 kinds가 없으면 견주지 않는다
+  const diff = sharedDiff(s, { ...theirs, kinds: theirs.kinds ?? s.kinds })
+  return [...new Set(diff.flatMap((k) => names[k]()))]
 }
 
-/** 「이 맥 값을 서버에」: 서버가 이 맥 값으로 모두 바뀌게 칸마다 보낸다 (자동 허용이 없으면 null = 권한 이름의 기본값) */
-export const pushBody = (s: AgentSettings): AgentSettingsBody => ({
-  sync: 'on', review: s.review,
-  // 새 설치의 시작 권한 표식도 이 맥과 같게 (없으면 null로 지운다)
-  start: s.start ?? null,
-  // 새 대화의 값: 이 맥에 없는 칸은 null로 보내 서버에서도 지운다 (서버가 이 맥 값과 같아지게)
-  kinds: Object.fromEntries(KIND_ROWS.map((r) => [r, { trust: s.kinds[r].trust ?? null, model: s.kinds[r].model ?? null, effort: s.kinds[r].effort ?? null }])),
-  per: Object.fromEntries(AGENT_PREF_KINDS.map((k) => [k, { trust: s.per[k].trust, role: s.per[k].role, auto: s.per[k].auto ?? null }])),
-})
+/** 「이 맥 값을 서버에」: 서버가 이 맥 값으로 모두 바뀌게 맞추는 칸을 모두 보낸다 (core sharedBody) */
+export const pushBody = (s: AgentSettings): AgentSettingsBody => ({ sync: 'on', ...sharedBody(s) })
 
 /** 지금 보이는 값이 누구의 것인지 한 줄 (서버로 정한 컴퓨터가 없으면 아무것도 없다). children = 끝에 붙는 링크 */
 export function ServerSyncLine({ s, children }: { s: AgentSettings; children?: ReactNode }) {

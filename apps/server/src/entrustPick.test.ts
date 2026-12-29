@@ -6,11 +6,11 @@ import { entrustRows, unitKey, type PickInput } from './entrustPick.js'
 
 type Unit = AppDoc['course'] extends infer C | null ? (C extends { units: (infer U)[] } ? U : never) : never
 const P = (n: number) => `.agents/specs/${n}-s.md`
-const u = (id: string | null, state: Unit['state'], pr: number | null = null): Unit => ({ units: id ? [id] : [], name: id && `조각 ${id}`, title: null, pr, state })
+const u = (id: string | null, state: Unit['state'], pr: number | null = null): Unit => ({ units: id ? [id] : [], name: id && `조각 ${id}`, title: null, did: [], pr, state })
 interface O { units?: Unit[]; approved?: boolean; changed?: string[]; state?: string; paths?: string[]; asks?: string[]; branchAsks?: string[]; risk?: string[]; archived?: boolean }
 const doc = (n: number, o: O = {}): AppDoc => ({
   path: P(n), title: { ko: `${n} 명세` }, risk: o.risk ?? [],
-  spec: { file: P(n), kind: 'spec', approved: o.approved ?? true, archived: o.archived ?? false, design: false, changedSections: o.changed ?? [], state: o.state ?? '진행 중', paths: o.paths ?? [`src/${n}/`], questions: (o.asks ?? []).map((text) => ({ id: 'Q1', text, answer: null, background: null, options: [] })) },
+  spec: { file: P(n), kind: 'spec', meets: [], approved: o.approved ?? true, archived: o.archived ?? false, design: false, changedSections: o.changed ?? [], state: o.state ?? '진행 중', paths: o.paths ?? [`src/${n}/`], questions: (o.asks ?? []).map((text) => ({ id: 'Q1', text, answer: null, background: null, options: [] })) },
   course: { units: o.units ?? [u('1', 'wait'), u('2', 'wait')], judgments: [], lost: [], branches: o.branchAsks ? [{ source: {}, pr: 9, questions: o.branchAsks.map((text) => ({ id: 'Q9', text, answer: null })), judgments: [], changed: [] }] : [] },
 } as unknown as AppDoc)
 const rows = (docs: AppDoc[], o: Partial<PickInput> & { queue?: string[] } = {}) => entrustRows(o.queue ?? docs.map((d) => d.path), { docs, past: o.past ?? new Map(), overlaps: o.overlaps ?? (() => ({ mine: [], rows: [] })) })

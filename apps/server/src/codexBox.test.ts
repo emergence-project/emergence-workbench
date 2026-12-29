@@ -8,13 +8,19 @@ import { PassThrough } from 'node:stream'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MCP_NAME } from './agentPolicy.js'
 import { sandboxFor } from './agentSandbox.js'
-import { CODEX_PROFILE, codexBoxArgs, codexBoxBrief, codexBoxed, codexBoxFor, MCP_LEFT, ownConfig, PROBE, probeHeld, remoteLogin, UNBOXED, unboxedWhy } from './codexBox.js'
+import { AppHistory, setAppHistory } from './appHistory.js'
+import { CODEX_PROFILE, CODEX_TESTED, codexBoxArgs, codexBoxBrief, codexBoxed, codexBoxFor, MCP_LEFT, NODE_FLAGS, ownConfig, PROBE, probeHeld, remoteLogin, UNBOXED, unboxedWhy } from './codexBox.js'
+import { CLOSED_TOP } from './agentResearchWrite.js'
 import { accessAt, codexProfile, toml, type CodexProfile } from './codexProfile.js'
 import { commitable, commitInBox } from './codexCommit.js'
 import { wallBrief, wallFor } from './envFolders.js'
 import type { OpenNet } from './envNet.js'
 import { eachLine } from '../codexbox/lines.mjs'
 import { gitProfile } from './gitBox.js'
+
+/** 정하면 검사가 「밖의 자리」로 쓸 폴더다: 앱의 임시 폴더(/private/tmp)를 만들 수 없는 곳(리눅스 CI · 격리 안)에서도 검사가 끝까지 돌게 한다 */
+const probeTemp = vi.hoisted((): { at?: string } => ({}))
+vi.mock('./envFolders.js', async (real) => { const m = await real<typeof import('./envFolders.js')>(); return { ...m, ownTemp: (s: string) => probeTemp.at ?? m.ownTemp(s) } })
 
 const shim: { UNBOXED: string; MCP_LEFT: string; APP_MCP: string; APPROVAL: unknown; otherMcp(m: object): string[] | undefined; strayMcp(m: object): boolean; toCodex(m: object, name: string, here?: string, off?: string[]): { send?: { params?: Record<string, unknown> }; refuse?: boolean; opens?: boolean }; refusalOf(method: string): unknown; profiled(m: object, name: string): boolean } = await import(new URL('../codexbox/shim.mjs', import.meta.url).href)
 
@@ -55,6 +61,18 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
     expect(accessAt(profileOf({ app: true }).filesystem, path.join(proj, 'workbench/x'))).toBe('write')
     const had = mk(home, 'had'); mk(had, 'WorkBench'); execFileSync('git', ['init', '-q'], { cwd: had })
     expect(profileOf({ cwd: had }).filesystem[path.join(had, 'WorkBench')]).toBe('read') // 있으면 디스크에 적힌 이름 그대로 읽기만
+  })
+  it('Claude의 쓰기 도구에 닫힌 폴더는 Codex도 읽기만 하고, 없으면 만들지 못한다', () => {
+    const at = mk(home, 'closed'); execFileSync('git', ['init', '-q'], { cwd: at })
+    const access = (o: { app?: boolean; write?: string[] } = {}) => { const f = profileOf({ cwd: at, ...o }).filesystem; return CLOSED_TOP.map((d) => accessAt(f, path.join(at, d, 'x'))) }
+    const missing = profileOf({ cwd: at }).filesystem
+    for (const d of CLOSED_TOP) expect(missing[`${at}/${d.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase()}]`)}/**`], d).toBe('deny')
+    for (const d of CLOSED_TOP) mk(at, d)
+    expect(access()).toEqual(CLOSED_TOP.map(() => 'read'))
+    expect(accessAt(profileOf({ cwd: at }).filesystem, path.join(at, 'code/sources/x'))).toBe('write') // 맨 위의 폴더만
+    expect(access({ app: true })).toEqual(CLOSED_TOP.map(() => 'write'))
+    // 추가한 「읽기와 수정」 폴더는 workbench/만 (Claude의 쓰기 도구는 거기를 아예 고치지 않는다)
+    mk(side, 'sources'); expect(accessAt(profileOf({ cwd: at, write: [side] }).filesystem, path.join(side, 'sources/x'))).toBe('write')
   })
   it('홈 밖에 둔 Codex 폴더도 닫는다', () => {
     const away = mk(tmp, 'away')
@@ -116,10 +134,12 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
   it('명령 줄의 값', () => {
     expect(toml({ 'a b': ['x"y', true, 3] })).toBe('{ "a b" = ["x\\"y", true, 3] }')
     expect(codexBoxArgs({}, ['TOKEN'], { TMPDIR: '/t' }, true).filter((x) => x !== '-c')).toEqual([`default_permissions="${CODEX_PROFILE}"`, `permissions={ "${CODEX_PROFILE}" = {  } }`, 'features.network_proxy=true', 'features.plugins=false', 'features.apps=false', expect.stringMatching(/^shell_environment_policy=\{ "inherit" = "all", "exclude" = \["TOKEN", .*"SSH_AUTH_SOCK".*\], "set" = \{ "TMPDIR" = "\/t" \} \}$/)])
-    expect(codexBoxBrief({ app: false, readOnly: false, pinned: false, net: { sites: [], search: false }, ask: true, folders: '' })).toContain('commit_files')
+    expect(codexBoxBrief({ app: false, readOnly: false, pinned: false, net: { sites: [], search: false }, ask: true, folders: '' })).toContain('file_commit')
     // 폴더 옮기기 · 지우기가 막히는 한계를 미리 알린다. 읽기만 하는 대화에는 쓸 폴더가 없어 적지 않는다
     const told = (pinned: boolean, readOnly = false) => codexBoxBrief({ app: false, readOnly, pinned, net: { sites: [], search: false }, ask: true, folders: '' })
     expect([told(true).includes('Folders there cannot be renamed or deleted'), told(false).includes('other folders can'), told(false).includes('Folders there cannot'), told(true, true).includes('renamed')]).toEqual([true, true, false, false])
+    // Node 스크립트 파일은 옵션을 붙여야 시작한다. 임시 폴더에서 돌릴 수 있으니 읽기만 하는 대화에도 알린다. 환경으로 모두에 넘기지는 않는다 (npm이 멈춘다)
+    for (const readOnly of [false, true]) expect(told(false, readOnly)).toContain(`run node ${NODE_FLAGS} <file>`)
     const say = (net: OpenNet, ask = true, app = false) => codexBoxBrief({ app, readOnly: false, pinned: app, net, ask, folders: '' })
     expect(say({ sites: '*', search: true })).toContain('public sites')
     expect(say({ sites: ['example.org'], search: false })).toMatch(/only these sites: example\.org\. For another site: call env_request.*Web search is off/)
@@ -165,6 +185,14 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
       expect(await check(out('ran', 'did cwd', 'did temp', 'did work', 'did shut', 'end'), true)).toBe(false)
       expect(await check(out('ran', 'did cwd', 'did temp', 'did work', 'did shut'))).toBe(false)
     })
+    it('격리가 아니면 검사가 낸 것 · 끝난 꼴 · stderr를 까닭으로 알린다. 명령 줄은 넣지 않는다', async () => {
+      const why: unknown[] = [], temp = mk(home, 'temp')
+      probeTemp.at = mk(home, 'outside')
+      try {
+        expect(await codexBoxed({ bin: fake('dies', 'echo ran; echo "bad profile" >&2; exit 71'), args: ['-c', 'secret-profile'], env: process.env, cwd: proj, readOnly: false, app: false, wall: { temp }, configDir: cfg, fail: (x) => why.push(x) })).toBe(false)
+      } finally { delete probeTemp.at }
+      expect(why).toEqual(['the probe said "ran", 0 connections came through, ended with 71\nstderr: bad profile'])
+    })
     it('고른 사이트만 여는 대화는 문이 거절한 것(403)을 보아야 격리다', () => {
       const bin = mk(tmp, 'curls'), said = (code: string, listed: string) => {
         fs.writeFileSync(path.join(bin, 'curl'), `#!/bin/sh\ncase "$*" in *http_code*) printf ${code};; *-sSv*) echo 'Operation not permitted'; exit 7;; esac\n`, { mode: 0o755 })
@@ -194,10 +222,23 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
     })
     it.runIf(process.platform === 'darwin')('시험하지 않은 버전 · 폴더를 모르는 대화는 전의 길로 연다', async () => {
       const bin = fake('old', 'exit 0'), input = { cwd: proj, extraDirs: [], write: 'notes' as const, mode: 'ask' as const, chat: 'c', folders: { read: [], write: [], files: [] } }
-      expect(await codexBoxFor(input, cfg, bin, { ...process.env, FAKE_VERSION: 'codex-cli 0.171.0' })).toEqual({ why: 'version' })
+      for (const v of ['0.171.0', '0.181.0', '0.18.0']) expect(await codexBoxFor(input, cfg, bin, { ...process.env, FAKE_VERSION: `codex-cli ${v}` })).toEqual({ why: 'version' })
+      expect(await codexBoxFor(input, cfg, bin, { ...process.env, FAKE_VERSION: 'codex-cli 0.180.0-alpha.5.1' })).toEqual({ why: 'check' }) // 시험한 버전도 실제로 막히는지 보기 전에는 격리가 아니다
+      // 목록은 실행 중에 바뀌지 않는다. 시험 스크립트가 버전을 넘긴 그 부름만 버전 문을 지나고, 다음 부름에는 남지 않는다
+      expect(() => (CODEX_TESTED as string[]).push('0.181.')).toThrow(TypeError)
+      const next = { ...process.env, FAKE_VERSION: 'codex-cli 0.181.0' }
+      expect(await codexBoxFor(input, cfg, bin, next, undefined, '0.181.')).toEqual({ why: 'check' })
+      for (const trying of [undefined, '', '0.182.']) expect(await codexBoxFor(input, cfg, bin, next, undefined, trying)).toEqual({ why: 'version' })
       expect(await codexBoxFor({ ...input, folders: undefined }, cfg, bin, process.env)).toEqual({})
       expect(await codexBoxFor(input, cfg, bin, process.env)).toEqual({ why: 'check' })
       expect(await codexBoxFor({ ...input, folders: { ...input.folders, kept: null } }, cfg, bin, process.env)).toEqual({ why: 'check' }) // 보호 목록을 읽지 못함
+      // 까닭은 모두 check여도 어느 단계에서 왜인지는 앱 이력에 남는다. 이유가 이미 화면에 나오는 것(시험하지 않은 버전)은 적지 않는다
+      const h = new AppHistory(mk(home, 'history')); setAppHistory(h)
+      const noted = async (o: object, b = bin, env: NodeJS.ProcessEnv = process.env) => { const had = h.errors().length, got = await codexBoxFor({ ...input, ...o }, cfg, b, env); return { why: got.why, new: h.errors().length - had, last: h.errors().map((g) => g.hits.at(-1)!).sort((x, y) => y.at.localeCompare(x.at))[0]?.text } }
+      expect(await noted({}, bin, { ...process.env, FAKE_VERSION: 'codex-cli 0.171.0' })).toEqual({ why: 'version', new: 0, last: undefined })
+      expect(await noted({ folders: { ...input.folders, kept: null } })).toMatchObject({ why: 'check', new: 1, last: expect.stringContaining('Codex isolation, wall: the list of protected paths') })
+      await new Promise((ok) => setTimeout(ok, 5))
+      expect(await noted({}, path.join(tmp, 'no-codex'))).toMatchObject({ why: 'version', new: 1, last: expect.stringContaining('ended with ENOENT') })
       expect([unboxedWhy(`x ${UNBOXED}`), unboxedWhy(`${UNBOXED}${MCP_LEFT} y`), unboxedWhy('else')]).toEqual(['check', 'mcp', undefined])
     })
   })
@@ -205,9 +246,9 @@ describe.skipIf(process.platform === 'win32')('Codex 대화의 격리 (명세 13
   describe('이음쇠', () => {
     it('연결부가 싣는 옛 샌드박스 값을 빼고 묶음의 이름을 싣는다', () => {
       const got = shim.toCodex({ id: 1, method: 'thread/start', params: { cwd: '/w', environments: [], unknown: 1, sandbox: 'danger-full-access', approvalPolicy: 'never', config: { skills: { config: [] }, mcp_servers: { a: {}, workbench: { url: 'u' } }, projects: { '/r': { trust_level: 'trusted' } }, features: { x: true, cwd_relative_turn_diffs: false }, hooks: {}, sandbox_mode: 'x', 'permissions.a': 1, default_permissions: 'b' } } }, 'n', '/here', ['user.one'])
-      expect(got).toEqual({ opens: true, send: { id: 1, method: 'thread/start', params: { cwd: '/w', config: { skills: { config: [] }, mcp_servers: { 'user.one': { enabled: false }, workbench: { url: 'u' } }, features: { cwd_relative_turn_diffs: false }, projects: { '/w': { trust_level: 'untrusted' }, '/r': { trust_level: 'untrusted' }, '/here': { trust_level: 'untrusted' } } }, permissions: 'n', approvalPolicy: shim.APPROVAL, approvalsReviewer: 'user' } } })
+      expect(got).toEqual({ opens: true, send: { id: 1, method: 'thread/start', params: { cwd: '/w', config: { skills: { config: [] }, mcp_servers: { 'user.one': { enabled: false }, workbench: { url: 'u' } }, 'features.cwd_relative_turn_diffs': false, projects: { '/w': { trust_level: 'untrusted' }, '/r': { trust_level: 'untrusted' }, '/here': { trust_level: 'untrusted' } } }, permissions: 'n', approvalPolicy: shim.APPROVAL, approvalsReviewer: 'user' } } })
       expect(shim.toCodex({ id: 2, method: 'turn/start', params: { threadId: 't', sandboxPolicy: { type: 'dangerFullAccess' }, runtimeWorkspaceRoots: ['/'] } }, 'n').send!.params).toEqual({ threadId: 't', permissions: 'n', approvalPolicy: shim.APPROVAL, approvalsReviewer: 'user' })
-      for (const method of ['model/list', 'initialized', 'thread/compact/start']) expect(shim.toCodex({ id: 3, method }, 'n'), method).toEqual({})
+      for (const method of ['model/list', 'permissionProfile/list', 'initialized', 'thread/compact/start']) expect(shim.toCodex({ id: 3, method }, 'n'), method).toEqual({})
       expect(shim.toCodex({ id: 3, result: {} }, 'n')).toEqual({})
     })
     it('묶음을 거치지 않는 요청은 넘기지 않고, 격리 밖으로 나가는 허락은 거절한다. MCP의 허락은 그대로 넘긴다', () => {
@@ -276,9 +317,25 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
         expect(await end).toBe(1)
       } finally { p.kill() }
     })
+    it('대화를 연 답을 넘긴 뒤에 다른 MCP 서버가 떠도 끝내고, 앱이 까닭을 가를 글을 남긴다', async () => {
+      const codex = path.join(tmp, 'late.mjs')
+      fs.writeFileSync(codex, `#!${process.execPath}
+import readline from 'node:readline'
+readline.createInterface({ input: process.stdin }).on('line', (l) => { const m = JSON.parse(l); if (m.method === 'config/read') return console.log(JSON.stringify({ id: m.id, result: { config: {} } })); console.log(JSON.stringify({ id: m.id, result: { activePermissionProfile: { id: m.params.permissions } } })); console.log(JSON.stringify({ method: 'mcpServer/startupStatus/updated', params: { name: 'other\\nlogin required', status: 'starting' } })) })
+`, { mode: 0o755 })
+      const p = spawn(new URL('../codexbox/codex', import.meta.url).pathname, ['app-server'], { env: { ...process.env, RW_CODEX_NODE: process.execPath, RW_CODEX_BOX: JSON.stringify({ bin: codex, name: 'n', args: [] }) }, stdio: ['pipe', 'pipe', 'pipe'] })
+      let out = '', err = ''
+      p.stdout.on('data', (d) => { out += d }); p.stderr.on('data', (d) => { err += d })
+      const end = new Promise((ok) => p.on('close', ok))
+      p.stdin.write(`${JSON.stringify({ id: 1, method: 'thread/start', params: { cwd: '/w' } })}\n`)
+      expect(await end).toBe(1)
+      expect(JSON.parse(out)).toMatchObject({ id: 1, result: { activePermissionProfile: { id: 'n' } } })
+      expect(unboxedWhy(err)).toBe('mcp')
+      expect(err).toContain('"other_login_required"') // 이름의 줄바꿈 · 띄어쓰기는 앱이 오류의 까닭을 가르는 글에 섞이지 않는다
+    })
   })
 
-  describe('commit_files', () => {
+  describe('file_commit', () => {
     const named = (repo: string) => { for (const [k, v] of [['user.name', 't'], ['user.email', 't@example.com']]) execFileSync('git', ['-C', repo, 'config', k!, v!]) } // 커밋하는 사람이 정해지지 않은 컴퓨터(CI)에서도 돈다
     const canBox = process.platform !== 'darwin' || process.env.SANDBOX_RUNTIME === '1' || (() => { try { execFileSync('/usr/bin/sandbox-exec', ['-p', '(version 1)(allow default)', '/usr/bin/true'], { stdio: 'ignore' }); return true } catch { return false } })()
     it('저장소 안의 경로만 받고 .git · workbench/는 거절한다', async () => {
@@ -316,6 +373,58 @@ readline.createInterface({ input: process.stdin }).on('line', (l) => { const m =
       expect(g('show', '--name-only', '--format=%s', commit).split('\n').filter(Boolean)).toEqual(['one', '*'])
       expect(g('status', '--porcelain')).toBe('?? a\n?? b')
       await expect(commitInBox(repo, cfg, ['*'], 'two', open)).rejects.toThrow()
+    })
+    // 12/27 피드백
+    it.runIf(canBox)('꾸민 .git 파일이 가리키는 다른 저장소에는 커밋하지 않고, 진짜 worktree와 하위 저장소에는 커밋한다', async () => {
+      const g = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+      const top = mk(home, 'commit4/top'), lib = mk(home, 'commit4/lib'), tree = path.join(home, 'commit4/tree')
+      for (const d of [top, lib]) { g(d, 'init', '-q'); named(d); g(d, 'commit', '-q', '--allow-empty', '-m', 'zero') }
+      g(top, 'worktree', 'add', '-q', '-b', 'side', tree); g(top, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', lib, 'sub'); named(path.join(top, 'sub')); g(top, 'config', 'rerere.enabled', 'true')
+      const dot = path.join(top, '.git'), was = g(top, 'for-each-ref')
+      const forged = (name: string, to: (cwd: string) => string) => { const cwd = mk(home, 'commit4', name); fs.writeFileSync(path.join(cwd, '.git'), `gitdir: ${to(cwd)}\n`); fs.writeFileSync(path.join(cwd, 'a'), 'a'); return cwd }
+      const inside = forged('inside', (c) => { const f = mk(c, 'fake'); fs.writeFileSync(path.join(f, 'commondir'), dot); fs.copyFileSync(path.join(dot, 'HEAD'), path.join(f, 'HEAD')); return f })
+      for (const cwd of [inside, forged('direct', () => dot), forged('stolen', () => path.join(dot, 'worktrees/tree'))]) await expect(commitInBox(cwd, cfg, ['a'], 'bad', open), cwd).rejects.toMatchObject({ status: 409, message: expect.stringContaining('git worktree repair') })
+      expect(g(top, 'for-each-ref')).toBe(was)
+      for (const cwd of [tree, path.join(top, 'sub')]) { fs.writeFileSync(path.join(cwd, 'a'), 'a'); await commitInBox(cwd, cfg, ['a'], 'good', open); expect(g(cwd, 'log', '-1', '--format=%s')).toBe('good') }
+      expect(fs.existsSync(path.join(dot, 'rr-cache'))).toBe(false)
+    })
+    it.runIf(canBox)('worktree에서 되돌리던 중에 커밋하면 되돌리는 중이라는 표시가 남지 않고, 링크인 .git도 되가리키면 커밋한다', async () => {
+      const g = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+      const top = mk(home, 'commit5/top'), tree = path.join(home, 'commit5/tree'), own = path.join(top, '.git/worktrees/tree'), put = (d: string, s: string) => fs.writeFileSync(path.join(d, 'a'), s)
+      g(top, 'init', '-q'); named(top)
+      for (const s of ['1', '2', '3', '4']) { put(top, `${s}\n`); g(top, 'add', 'a'); g(top, 'commit', '-q', '-m', s) }
+      g(top, 'worktree', 'add', '-q', '-b', 'side', tree)
+      const marks = () => ['REVERT_HEAD', 'MERGE_MSG', 'AUTO_MERGE', 'sequencer'].filter((n) => fs.existsSync(path.join(own, n)))
+      // 하나를 되돌리다 부딪힌 것
+      expect(() => g(tree, 'revert', '--no-edit', 'HEAD~1')).toThrow(); expect(marks()).toContain('REVERT_HEAD')
+      put(tree, 'one\n'); await commitInBox(tree, cfg, ['a'], 'one', open); expect(marks()).toEqual([])
+      // 여럿을 되돌리다 마지막 것에서 부딪힌 것: 차례를 적은 폴더도 지운다
+      put(tree, 'two\n'); await commitInBox(tree, cfg, ['a'], 'two', open)
+      expect(() => g(tree, 'revert', '--no-edit', 'HEAD', 'HEAD~3')).toThrow(); expect(marks()).toEqual(expect.arrayContaining(['REVERT_HEAD', 'sequencer']))
+      put(tree, 'three\n'); await commitInBox(tree, cfg, ['a'], 'three', open); expect(marks()).toEqual([])
+
+      const apart = path.join(home, 'commit5/apart'), body = path.join(home, 'commit5/body')
+      g(home, 'init', '-q', `--separate-git-dir=${body}`, apart); named(apart); fs.rmSync(path.join(apart, '.git')); fs.symlinkSync(body, path.join(apart, '.git')); put(apart, 'a')
+      await expect(commitInBox(apart, cfg, ['a'], 'no', open)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('core.worktree') })
+      g(apart, 'config', 'core.worktree', apart); await commitInBox(apart, cfg, ['a'], 'yes', open); expect(g(apart, 'log', '-1', '--format=%s')).toBe('yes')
+    })
+    it('작업 폴더 밖의 본체에는 커밋이 쓰는 자리만 쓴다: 본체로 꾸민 폴더 안의 다른 저장소, 훅 · 설정에는 쓰지 못한다', () => {
+      const own = '/r/top/.git/worktrees/w', common = '/r/top/.git'
+      const writes = (body: { gitDir: string; commonDir: string }) => {
+        const rules = gitProfile(proj, cfg, { body }).split('\n').filter((l) => /^\((allow|deny) file-write\*/.test(l))
+        // 격리처럼 뒤의 줄이 이긴다
+        return (p: string) => rules.reduce((on, l) => {
+          const hit = l === '(deny file-write*)' || [...l.matchAll(/\(subpath "([^"]+)"\)/g)].some((m) => p === m[1] || p.startsWith(`${m[1]}/`)) || [...l.matchAll(/\(regex #"([^"]+)"\)/g)].some((m) => new RegExp(m[1]!).test(p))
+          return hit ? l.startsWith('(allow') : on
+        }, true)
+      }
+      const tree = writes({ gitDir: own, commonDir: common })
+      for (const p of [`${common}/objects/ab/c`, `${common}/refs/heads/w.lock`, `${common}/logs/refs/heads/w`, `${common}/packed-refs.lock`, `${own}/index.lock`, `${own}/next-index-1.lock`, `${own}/HEAD`, `${own}/COMMIT_EDITMSG`, `${own}/logs/HEAD`, `${own}/REVERT_HEAD`, `${own}/REVERT_HEAD.lock`, `${own}/AUTO_MERGE.lock`, `${own}/MERGE_MSG`, `${own}/sequencer/todo`, `${own}/sequencer`]) expect(tree(p), p).toBe(true)
+      for (const p of [`${common}/HEAD`, `${common}/index`, `${common}/REVERT_HEAD`, `${common}/sequencer/todo`, `${common}/config`, `${common}/Hooks/pre-commit`, `${common}/worktrees/x/HEAD`, `${own}/commondir`, `${own}/gitdir`, `${own}/config.worktree`, '/r/top/a']) expect(tree(p), p).toBe(false)
+      const sub = writes({ gitDir: '/r/top/.git/modules/s', commonDir: '/r/top/.git/modules/s' })
+      expect([sub('/r/top/.git/modules/s/index.lock'), sub('/r/top/.git/modules/s/objects/a'), sub('/r/top/.git/modules/s/config'), sub('/r/top/.git/index')]).toEqual([true, true, false, false])
+      const fake = writes({ gitDir: '/r/side/in', commonDir: '/r/side/in' })
+      for (const p of ['/r/side/in/theirs/.git/refs/heads/main', '/r/side/in/logs/theirs/.git/HEAD', '/r/side/in/objects/x/.GIT/index', '/r/side/in/theirs/a', '/r/side/in/AGENTS.md']) expect(fake(p), p).toBe(false)
     })
     it.runIf(canBox)('커밋이 실패하면 앱이 올린 것만 되돌리고, 전부터 올라 있던 것은 그대로 둔다', async () => {
       const repo = mk(home, 'commit3'), g = (...a: string[]) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8' }).trim(), put = (f: string, s: string) => fs.writeFileSync(path.join(repo, f), s)

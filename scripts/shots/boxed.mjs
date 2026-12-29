@@ -1,7 +1,8 @@
 // What pnpm shots does differently inside a shell sandbox (macOS Seatbelt · bubblewrap, spec 58).
 //   The sandbox blocks the unix socket of the tsx launcher, the system file watcher, and Chrome's helper processes.
 //   So the server starts with `node --import tsx` everywhere, and inside the sandbox it polls files and the browser is the headless shell in one process.
-//   One process cannot open a second browser context: shots.mjs starts the browser again for each group of screens.
+//   One process cannot open a second browser context: shots.mjs starts the browser again for each group of screens,
+//   and the checks of pnpm test:browser start one for each case (caseBrowser).
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import os from 'node:os'
@@ -16,6 +17,14 @@ export function serverArgs(root) {
   const tsx = createRequire(path.join(root, 'apps/server/package.json')).resolve('tsx')
   return ['--import', pathToFileURL(tsx).href, 'apps/server/src/server.ts']
 }
+
+/**
+ * The module path the tsx launcher sets. Without it the server does not find the Claude Code of the Agent SDK
+ * and shows Claude as not installed, so the model menu has no Claude models.
+ */
+export const launcherEnv = (root, env = process.env) => ({
+  NODE_PATH: [path.join(root, 'node_modules/.pnpm/node_modules'), env.NODE_PATH].filter(Boolean).join(path.delimiter),
+})
 
 /** Environment the server needs inside the sandbox */
 export const boxedServerEnv = (boxed) => (boxed ? { CHOKIDAR_USEPOLLING: '1' } : {})
@@ -47,4 +56,25 @@ export function chromiumLaunch(args, { boxed = isBoxed(), env = process.env, fin
   const executablePath = given ?? find({ env })
   if (!executablePath) throw new Error('격리 안에서는 크롬 헤드리스 셸로 찍습니다. 격리 밖의 터미널에서 한 번 받으세요: pnpm exec playwright-core install chromium-headless-shell')
   return { executablePath, args: [...args, '--single-process', '--no-zygote', '--no-sandbox'] }
+}
+
+/**
+ * The browser of a check that opens one context per case. Outside the sandbox it is one shared browser.
+ * Inside, where a browser holds only one context, each newContext starts a browser that closes with its context.
+ * @param {Pick<import('playwright-core').BrowserType, 'launch'>} chromium
+ * @returns {Promise<Pick<import('playwright-core').Browser, 'newContext' | 'close'>>}
+ */
+export async function caseBrowser(chromium, { boxed = isBoxed(), options = chromiumLaunch([], { boxed }) } = {}) {
+  if (!boxed) return chromium.launch(options)
+  const open = new Set()
+  return {
+    newContext: async (contextOptions) => {
+      const browser = await chromium.launch(options)
+      open.add(browser)
+      const context = await browser.newContext(contextOptions)
+      context.once('close', () => { open.delete(browser); void browser.close().catch(() => {}) })
+      return context
+    },
+    close: async () => { await Promise.all([...open].map((browser) => browser.close())) },
+  }
 }

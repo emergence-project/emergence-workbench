@@ -12,7 +12,7 @@
  * code: [apps/web/src/AgentEditsPage.tsx, apps/server/src/agentEdits*.ts]   # 구현 파일 glob (기능 절은 필수)
  * kind: norm                       # 절 종류 (11/27 Fable 안): feature 기능(기본, 파일 · 도구로 찾음) · norm 규범(어느 파일에나 걸림,
  *                                  #   앱 고치기 대화가 처음 파일을 다룰 때 한 번 건넴) · reference 참조(용어 · 기호, 키로 찾음)
- * mcp: [edit_note]                 # 이 기능을 쓰는 MCP 도구
+ * mcp: [note_edit]                 # 이 기능을 쓰는 MCP 도구
  * figure: ScreenLayoutFigure       # aboutFigures.tsx의 그림 이름 (여럿이면 [A, B])
  * prs: [103, 137]                  # 옛 PR 번호 (새 번호는 about/prs/<번호>.json 조각)
  * was: [principles/status-and-turns]  # 이 절로 합치거나 이름을 바꾼 옛 절 키: 옛 PR 조각 · 절 찾기가 이 절로 풀린다

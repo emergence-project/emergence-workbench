@@ -43,7 +43,6 @@ groups:
           - ext/flow
           - ext/proposals
           - ext/verification
-          - ext/study
           - ext/group-room
   - name: { ko: 기능, en: Features }
     pages:
@@ -65,7 +64,9 @@ groups:
           - knowledge/suggestions
           - knowledge/records
           - knowledge/missing-notes
+          - knowledge/moving-notes
           - knowledge/map
+          - knowledge/study
           - reading/paper-library
           - reading/paper-search
           - reading/paper-recommend
@@ -197,6 +198,7 @@ groups:
           - settings/account-sync
           - settings/app-info
           - settings/app-docs
+          - settings/app-history
           - settings/display
           - settings/part-look
           - settings/plugins
@@ -210,6 +212,7 @@ groups:
           - settings/common-rules
           - settings/library-admin
           - settings/latex
+          - settings/output-formats
           - settings/sync
           - settings/backup
           - settings/storage
@@ -222,8 +225,8 @@ groups:
       - id: f-ext
         name: { ko: 확장 기능, en: Extension features }
         summary:
-          ko: 피드백 · 공부 · 기계 검증 · 단체방처럼 골라 쓰는 기능입니다.
-          en: "Features you choose to use: feedback, study, machine verification and group rooms."
+          ko: 피드백 · 기계 검증 · 단체방처럼 골라 쓰는 기능입니다.
+          en: "Features you choose to use: feedback, machine verification and group rooms."
         folders: [ ext-features, feedback, research ]
         sections:
           - feedback/leaving-feedback
@@ -241,7 +244,6 @@ groups:
           - ext-features/flow-exceptions
           - feedback/proposals
           - ext-features/verification
-          - ext-features/study
           - ext-features/group-room
           - ext-features/debate
           - research/experiments
@@ -393,6 +395,11 @@ tabs:
     summary:
       ko: "에이전트가 앱 개발을 시작할 때 읽는 글입니다. 앱이 명세 · PR · 대화 · 할 일에서 모아 채웁니다."
       en: "The text agents read before they start app work. The app gathers it from specs, pull requests, conversations and to-dos."
+  - id: history
+    name: { ko: 앱 이력, en: App history }
+    summary:
+      ko: "에이전트가 앱의 문제를 고칠 때 읽는 기록입니다. 앱이 적습니다."
+      en: "What agents read when they fix a problem in the app. The app writes it."
   - id: goals
     name: { ko: 목표, en: Goals }
     summary:

@@ -18,7 +18,7 @@ describe('에이전트 지침의 첫 화면', () => {
   const html = renderToStaticMarkup(<AgentGuideHome data={data} onOpen={() => undefined} />)
   it('왼쪽 하위 줄은 첫 화면의 처음 상자들과 이름 · 차례가 같다 (C28)', () => {
     const subs = guideSubs(data).map((s) => s.name)
-    expect(subs).toHaveLength(6)
+    expect(subs).toHaveLength(7)
     expect(subs.slice(0, 2)).toEqual(['AGENTS-TITLE', bundleName('forms')])
     expect(titles(html).slice(0, subs.length)).toEqual(subs)
   })
@@ -37,8 +37,18 @@ describe('에이전트 지침의 첫 화면', () => {
     const cards = page.split('<li').slice(1)
     expect(cards.map((c) => c.includes('data-ui="잠김"'))).toEqual([false, false, true, false])
   })
+  it('관리자 앱이 아니면 앱을 쓰는 환경 셋과 내 글만 보인다 (12/28)', () => {
+    const mine = { projects: [{ id: 'p', title: 'PROJECT' }], library: [{ file: 'README.md', title: 'LIBRARY' }] }
+    const home = titles(renderToStaticMarkup(<AgentGuideHome data={data} admin={false} mine={mine} onOpen={() => undefined} />))
+    expect(home).toEqual([...guideSubs(data, false).map((s) => s.name), '공통 규칙', '프로젝트 규칙', 'README.md'])
+    expect(guideSubs(data, false).map((s) => s.key)).toEqual(['central', 'project', 'library'])
+    // 관리자 앱에도 내 글은 있고, 라이브러리가 없으면 그 절이 없다
+    const admin = titles(renderToStaticMarkup(<AgentGuideHome data={data} mine={{ ...mine, library: [] }} onOpen={() => undefined} />))
+    expect(admin).toEqual(expect.arrayContaining(['AGENTS-TITLE', '공통 규칙', 'DESIGN-TITLE']))
+    expect(admin).not.toContain('README.md')
+  })
   it('앱 밖 개발은 길이를 적지 않는다', () => {
-    expect(html.match(/늘 받는 길이/g)).toHaveLength(3)
+    expect(html.match(/늘 받는 길이/g)).toHaveLength(4)
     expect([shortLength(23_100), shortLength(7_431), shortLength(80)]).toEqual(['2.3만 자', '7.4천 자', '80자'])
   })
 })

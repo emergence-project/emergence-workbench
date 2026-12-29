@@ -10,7 +10,8 @@ import { publishPageToc } from './noteScreen'
  */
 export function headingTitle(h: Element, drop?: string): string {
   const c = h.cloneNode(true) as Element
-  c.querySelectorAll(drop ? `.katex-mathml, ${drop}` : '.katex-mathml').forEach((m) => m.remove())
+  // .rv-foreign: 수정 검토가 제목 안에 끼워 보인 글 (diffWeave.ts)
+  c.querySelectorAll(['.katex-mathml', '.rv-foreign', ...(drop ? [drop] : [])].join(', ')).forEach((m) => m.remove())
   return (c.textContent ?? '').replace(/[\u200b-\u200d\ufeff]/g, '').replace(/\s+/g, ' ').trim()
 }
 
@@ -21,7 +22,7 @@ const LEAD = '[data-toc-lead] li > b:first-child'
 const HEADS = `h2, h3.set-h3, [data-toc], ${LEAD}`
 const SKIP = 'aside, dialog, [role="dialog"], [role="log"], .menu, [data-toc-off]'
 /** 제목 옆에 붙은 수 · 덧붙임 글 · 태그 · 점은 목차 이름에서 뺀다 (「통계 5개」 → 「통계」) */
-const EXTRA = '.count, .kh-h-n, .muted, .tag, .rail-count, .turn-dot, [data-toc-skip]'
+const EXTRA = '.count, .wg-go, .muted, .tag, .rail-count, .turn-dot, [data-toc-skip]'
 /** 항목 이름은 항목 글의 맨 앞일 때만 (글 중간의 굵은 말은 아님) */
 const isLead = (h: HTMLElement) => h.matches(LEAD)
 const leadOk = (h: HTMLElement) => !isLead(h) || h.parentElement?.firstChild === h

@@ -30,7 +30,7 @@ mcp: [problems, problem_brief, problem_read]
 was: [project/flow]
 ---
 <!-- ko -->
-- **읽기만 합니다**(12/23): 새 질문은 「작업」에서 시작합니다. 화면에는 쓰는 단추가 없고, 서버는 흐름을 쓰는 요청을 거절하며, 에이전트 도구는 읽기 넷만 남았습니다. 흐름은 내 차례에 들지 않습니다. `workbench/problems/`의 파일은 그대로 둡니다. 앱 서버 없이 쓰는 명령 `pnpm agent:problem`은 아직 쓸 수 있습니다.
+- **읽기만 합니다**(12/23): 새 질문은 「작업」에서 시작합니다. 화면에는 쓰는 단추가 없고, 서버는 흐름을 쓰는 요청을 거절하며, 에이전트 도구는 읽기 넷만 남았습니다. 흐름은 내 차례에 들지 않습니다. `workbench/problems/`의 파일은 그대로 둡니다. 앱 서버 없이 쓰던 명령 `pnpm agent:problem`도 껐습니다(12/26). 치면 대신 쓸 것을 한 줄로 알립니다.
 - **보류 중**(11/27): 흐름은 실제 연구에서 아직 쓰이지 않아 연구 단계 기능으로 멈춰 두었습니다. 아래는 흐름을 쓰던 때의 규칙이고, 남은 흐름을 읽을 때의 뜻입니다. 켜고 끄는 것은 [흐름 확장](#/about/ext/flow)에 있습니다.
 - 흐름 하나는 예 · 아니오로 답할 수 있는 질문 하나에서 시작하고, 그 아래에 판단할 수 있는 주장이 나무로 달리며, 주장마다 해 본 방법인 시도가 근거로 붙어 판정과 방향 결정까지 이어집니다(11/13). 흐름 하나가 폴더 하나(`workbench/problems/<흐름>/`), 주장 하나와 시도 하나가 각각 파일 하나입니다.
   - 긴 이름은 프로젝트 성격을 따라 「연구 흐름」 또는 「업무 흐름」입니다.
@@ -103,7 +103,7 @@ was: [project/flow]
   - 출처: #779
 
 <!-- en -->
-- **Read-only** (12/23): new questions start in "Tasks". The screen has no buttons that write, the server refuses requests that write a flow, and agents keep only the four read tools. Flows are not part of Your turn. The files in `workbench/problems/` stay as they are. The command `pnpm agent:problem`, which works without the app server, can still write.
+- **Read-only** (12/23): new questions start in "Tasks". The screen has no buttons that write, the server refuses requests that write a flow, and agents keep only the four read tools. Flows are not part of Your turn. The files in `workbench/problems/` stay as they are. The command `pnpm agent:problem`, which wrote without the app server, is off too (12/26). Running it prints one line that says what to use instead.
 - **On hold** (11/27): Flow has not been used in real research yet, so it is paused as a research-stage feature. What follows are the rules from when flows were written; they tell how to read the flows that remain. Turning it on and off is in the [Flow extension](#/about/ext/flow).
 - One flow starts from one question with a yes or no answer; claims that can be judged hang under it as a tree, and each claim carries the attempts (methods tried) as its grounds, leading to verdicts and a decision on direction (11/13). One flow is one folder (`workbench/problems/<flow>/`); each claim and each attempt is one file.
   - The long name follows the kind of project: "Research flow" or "Workflow".
