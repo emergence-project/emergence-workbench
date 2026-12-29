@@ -16,6 +16,7 @@ import { legacyJournalTodos, openTodos } from './todos.js'
 import { RULES_DOC, statusSection } from './tasks.js'
 import { installedPlugins } from './plugins/index.js'
 import { commonRules, type RuleFile } from './agentRules.js'
+import { operatingSection } from './operatingDocs.js'
 import { DECISIONS_DIR, folderMap, listDecisions, listRules, RULES_DIR, usesStandardLayout } from './projectFolders.js'
 import type { ProjectSources, Workbench } from './workbench.js'
 import type { ProjectProfile, Registry } from './registry.js'
@@ -192,6 +193,8 @@ export async function generateStatus(wb: Workbench, now = new Date(), edits?: Ed
     for (const r of rules) p(`- \`${r.file}\` · ${r.title}${r.status ? ` · ${r.status}` : ''}`)
     p('')
   }
+
+  p(...operatingSection(wb))
 
   // ---------- 할 일 ----------
   // 정본은 기록 파일의 할 일 기록 (2026-10-16). 대상마다 묶어 한 줄씩, 주소는 기록 도구(record_read 등)에 그대로 쓴다
