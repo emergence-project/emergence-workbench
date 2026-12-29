@@ -5,6 +5,7 @@
 import { z } from 'zod'
 import type { JournalEntry as JournalEntryType } from '../journal.js'
 import type { PdfBox as PdfBoxType } from '../synctex.js'
+import { FileLastChange } from './history.js'
 import { MADE_FORMATS } from '../output-formats.js'
 
 // ---------- 다른 갈래도 쓰는 것 ----------
@@ -337,6 +338,23 @@ export const MainNoteCandidates = z.object({ candidates: z.array(MainNoteCandida
 export const CreatedNote = z.object({ path: z.string(), name: z.string(), kind: z.enum(['note', 'calc']), copied: z.number(), skipped: z.array(z.string()), /** 딸린 작업의 id */ task: z.string().optional() }).strict()
 /** 운영 문서 (명세 158): folder = workbench/operations/ 바로 아래 폴더의 이름, 맨 위면 null */
 export const OperatingDoc = z.object({ file: z.string(), title: z.string(), folder: z.string().nullable() }).strict()
+/** 화면의 운영 문서 줄. last: 마지막에 고친 이와 때, mtime: 파일을 고친 때(ISO), waiting: 기다리는 수정안의 수 */
+export const OperatingDocRow = OperatingDoc.extend({ last: FileLastChange, mtime: z.string(), waiting: z.number(), locked: z.boolean() }).strict()
+/** GET /operating-docs. deeper: 두 겹 이상 깊은 폴더에 있어 보이지 않는 글의 수 */
+export const OperatingDocList = z.object({ docs: z.array(OperatingDocRow), deeper: z.number() }).strict()
+/** 「규칙과 운영」의 자리 (명세 158): rules = workbench/rules/, operations = workbench/operations/ */
+export const DocSide = z.enum(['rules', 'operations'])
+const DocTitle = z.string().trim().min(1).max(120)
+/** POST /project-docs. newFolder = 폴더도 새로 만든다 (같은 이름이 있으면 거절) */
+export const CreateProjectDocBody = z.object({ side: DocSide, title: DocTitle, folder: z.string().nullable(), newFolder: z.boolean().optional() }).strict()
+/** POST /project-docs/move. folder = null이면 그 자리의 맨 위 */
+export const MoveProjectDocBody = z.object({ file: z.string(), side: DocSide, folder: z.string().nullable() }).strict()
+/** POST /project-docs/title */
+export const RenameProjectDocBody = z.object({ file: z.string(), title: DocTitle }).strict()
+/** POST /project-docs/folder: 이름 바꾸기와 다른 쪽으로 옮기기 */
+export const MoveDocFolderBody = z.object({ side: DocSide, name: z.string(), to: z.object({ side: DocSide, name: z.string() }).strict() }).strict()
+/** 옮긴 폴더의 글 (새 자리) */
+export const MovedDocFolder = z.object({ docs: z.array(OperatingDoc) }).strict()
 /** POST /operating-docs. file = 파일 이름(영문 소문자 · 숫자 · 하이픈.md). 없으면 제목으로 짓는다 */
 export const CreateOperatingDocBody = z.object({ title: z.string().trim().min(1).max(120), folder: z.string().nullable().optional(), file: z.string().optional() }).strict()
 /** POST /manuscript/body-only. template: research.yaml에 새로 적은 서식 */
@@ -493,6 +511,11 @@ export type PartDoc = z.infer<typeof PartDoc>
 export type MainNoteCandidate = z.infer<typeof MainNoteCandidate>
 export type MainNoteCandidates = z.infer<typeof MainNoteCandidates>
 export type OperatingDoc = z.infer<typeof OperatingDoc>
+export type OperatingDocRow = z.infer<typeof OperatingDocRow>
+export type OperatingDocList = z.infer<typeof OperatingDocList>
+export type CreateProjectDocBody = z.infer<typeof CreateProjectDocBody>
+export type DocSide = z.infer<typeof DocSide>
+export type MovedDocFolder = z.infer<typeof MovedDocFolder>
 export type CreatedNote = z.infer<typeof CreatedNote>
 export type BodyOnlyResult = z.infer<typeof BodyOnlyResult>
 export type AllBodyOnlyResult = z.infer<typeof AllBodyOnlyResult>

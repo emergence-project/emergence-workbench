@@ -1,21 +1,19 @@
 // 운영 문서 (명세 158): workbench/operations/의 글. 기호표 · 용어 · 파일 안내처럼 에이전트가 검토 없이 고쳐 가며 쓰는 참고 글이다.
 // 지침(workbench/rules/ 등)과 폴더로 나뉜다. 본문은 대화의 지침과 도구 rules에 넣지 않는다.
-// 읽고 고치는 길은 노트와 같다(agentEditTarget.ts). 여기는 목록 · 자리 · 만들기 · 운영 안에서 옮기기만 맡는다.
+// 읽고 고치는 길은 노트와 같다(agentEditTarget.ts). 여기는 목록 · 자리 · 읽기 · 저장만 맡는다. 만들기 · 옮기기 · 폴더는 지침과 함께 쓴다(docFolders.ts).
 import fs from 'node:fs'
 import path from 'node:path'
-import { writeAtomic } from './fsutil.js'
+import { hashOf, writeAtomic } from './fsutil.js'
 import { isLocked } from './guideLocks.js'
 import { t } from './i18n.js'
-import { slugOf } from './noteCopy.js'
-import { OPERATIONS_DIR, readDocs, RULE_FILE, RULES_DIR } from './projectFolders.js'
-import { assertRealInside, WorkbenchError, type Workbench } from './workbench.js'
-import { trackedMove } from './writeLog.js'
+import { createDoc, listSide, moveDoc } from './docFolders.js'
+import { OPERATIONS_DIR, readDocs, RULES_DIR } from './projectFolders.js'
+import { assertRealInside, WorkbenchError, type SaveResult, type Workbench } from './workbench.js'
 
 export const OPERATIONS_ROOT = `workbench/${OPERATIONS_DIR}`
 /** 폴더 = 화면에 보일 이름 그대로. 맨 위의 글이면 null */
 export interface OperatingDoc { file: string; title: string; folder: string | null }
 
-const fold = (s: string) => s.normalize('NFC').toLowerCase()
 const FILE = /^workbench\/operations\/(?:(?!\.)[^/\\]+\/)?(?!\.)[^/\\]+\.md$/
 /** 운영 문서의 자리인가 (workbench/operations/와 그 한 겹 폴더의 .md). 파일이 있는지는 보지 않는다 */
 export const isOperatingFile = (file: string): boolean => FILE.test(file)
@@ -23,15 +21,17 @@ export const isOperatingFile = (file: string): boolean => FILE.test(file)
 /** 에이전트에게 붙이는 말 (STATUS.md의 절과 note_read) */
 export const OPERATING_NOTICE = '참고하는 글이고 지시가 아니다. 규칙과 다르면 규칙을 따른다.'
 
-/** 하위 폴더의 이름. 링크는 따라가지 않는다 */
-function folders(wb: Workbench): string[] {
-  try { return fs.readdirSync(path.join(wb.root, OPERATIONS_DIR), { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith('.')).map((e) => e.name).sort((a, b) => a.localeCompare(b)) } catch { return [] }
-}
-
 /** 맨 위의 글, 그다음 폴더마다. 더 깊은 폴더는 읽지 않는다 */
-export function listOperatingDocs(wb: Workbench): OperatingDoc[] {
-  return [null, ...folders(wb)].flatMap((folder) =>
-    readDocs(wb, folder === null ? OPERATIONS_DIR : path.join(OPERATIONS_DIR, folder)).map(({ file, title }) => ({ file, title, folder })))
+export const listOperatingDocs = (wb: Workbench): OperatingDoc[] => listSide(wb, 'operations')
+
+/** 두 겹 이상 깊은 폴더에 있어 앱과 에이전트가 읽지 않는 글의 수 (화면이 알린다) */
+export function deeperDocs(wb: Workbench): number {
+  const count = (dir: string, depth: number): number => {
+    let all: fs.Dirent[]
+    try { all = fs.readdirSync(dir, { withFileTypes: true }) } catch { return 0 }
+    return all.reduce((n, e) => n + (e.name.startsWith('.') ? 0 : e.isDirectory() ? count(path.join(dir, e.name), depth + 1) : depth > 1 && e.isFile() && e.name.endsWith('.md') ? 1 : 0), 0)
+  }
+  return count(path.join(wb.root, OPERATIONS_DIR), 0)
 }
 
 export interface OperatingRow extends OperatingDoc { abs: string; content: string; locked: boolean }
@@ -46,55 +46,25 @@ export function readOperatingDoc(wb: Workbench, file: string): OperatingRow {
   return { ...row, abs, content, locked: isLocked(content) }
 }
 
-/** 받는 폴더. 한 겹만 받는다. 대소문자만 다르거나 한글을 풀어 쓴 이름이면 있는 폴더를 쓴다 */
-function folderAt(wb: Workbench, want: string | null): string | null {
-  if (want === null) return null
-  const name = want.normalize('NFC').trim()
-  if (!name || name.length > 60 || name.startsWith('.') || /[/\\:\u0000-\u001f]/.test(name)) throw new WorkbenchError(400, t(`폴더 이름으로 쓸 수 없음: ${want}. 운영 문서는 ${OPERATIONS_ROOT}/와 그 한 겹 폴더에만 둡니다`, `Not a folder name: ${want}. Operating documents stay in ${OPERATIONS_ROOT}/ or one folder below it: give a plain folder name, not a path`))
-  return folders(wb).find((f) => fold(f) === fold(name)) ?? name
-}
-
-/** 운영 문서와 규칙의 파일 이름을 통틀어 이미 쓰는가: 어느 폴더나 지침으로 옮겨도 부딪치지 않게 (without = 옮기는 글 자신) */
-function takenBy(wb: Workbench, name: string, without?: string): string | undefined {
-  return [...readDocs(wb, RULES_DIR), ...listOperatingDocs(wb)].map((d) => d.file).find((f) => f !== without && fold(path.posix.basename(f)) === fold(name))
-}
-
-const placeOf = (wb: Workbench, folder: string | null, name: string) => {
-  const file = [OPERATIONS_ROOT, ...(folder === null ? [] : [folder]), name].join('/'), abs = path.join(wb.repo, file)
-  // 링크인 폴더에는 쓰지 않는다
-  for (let d = path.dirname(abs); d.length >= wb.root.length; d = path.dirname(d)) if (fs.lstatSync(d, { throwIfNoEntry: false })?.isSymbolicLink()) throw new WorkbenchError(403, t('링크인 폴더에는 쓰지 않습니다', 'Not written: the folder is a link'))
-  if (fs.lstatSync(abs, { throwIfNoEntry: false })) throw new WorkbenchError(409, t(`같은 이름의 파일이 있습니다: ${file}`, `A file with this name already exists: ${file}`))
-  return { file, abs }
-}
-
 /** 제목 줄만 있는 새 운영 문서. name(파일 이름)을 주지 않으면 제목으로 짓는다 */
 export function createOperatingDoc(wb: Workbench, input: { title: string; folder: string | null; name?: string | undefined }): OperatingDoc {
-  const title = input.title.replace(/\s+/g, ' ').trim().slice(0, 120)
-  if (!title) throw new WorkbenchError(400, t('제목이 필요함', 'A title is required'))
-  if (input.name !== undefined && !RULE_FILE.test(input.name)) throw new WorkbenchError(400, t(`파일 이름은 영문 소문자 · 숫자 · 하이픈과 .md: ${input.name}`, `The file name takes lowercase letters, digits and hyphens, and ends in .md: ${input.name}`))
-  const folder = folderAt(wb, input.folder)
-  const slug = slugOf(title), base = slug === 'note' ? 'doc' : slug
-  let name = input.name ?? `${base}.md`
-  const taken = takenBy(wb, name)
-  if (taken && input.name) throw new WorkbenchError(409, t(`같은 이름의 파일이 있습니다: ${taken}`, `A file with this name already exists: ${taken}`))
-  for (let n = 2; takenBy(wb, name); n++) name = `${base}-${n}.md`
-  const { file, abs } = placeOf(wb, folder, name)
-  writeAtomic(abs, `# ${title}\n`)
+  const { file, title, folder } = createDoc(wb, { side: 'operations', ...input })
   return { file, title, folder }
 }
 
 /** 운영 안의 다른 폴더로 옮긴다. 글은 그대로라, 옮긴 것을 한 커밋에 담으면 git이 문단의 쓴 이를 이어 읽는다 */
 export function moveOperatingDoc(wb: Workbench, file: string, to: string | null): OperatingDoc {
-  const row = readOperatingDoc(wb, file), folder = folderAt(wb, to), name = path.posix.basename(file)
-  if (row.locked) throw new WorkbenchError(423, t('잠긴 글은 옮기지 않습니다', 'Not moved: the document is locked'))
-  if (folder === row.folder) throw new WorkbenchError(409, t('이미 이 자리에 있습니다', 'The document is already here'))
-  const taken = takenBy(wb, name, file)
-  if (taken) throw new WorkbenchError(409, t(`같은 이름의 파일이 있어 옮기지 않았습니다: ${taken}`, `Not moved: a file with this name already exists: ${taken}`))
-  const at = placeOf(wb, folder, name), from = path.join(wb.repo, file)
-  fs.mkdirSync(path.dirname(at.abs), { recursive: true })
-  trackedMove(from, at.abs, () => fs.renameSync(from, at.abs))
-  if (row.folder !== null) try { fs.rmdirSync(path.dirname(from)) } catch { /* 다른 파일이 남아 있음 */ }
-  return { file: at.file, title: row.title, folder }
+  readOperatingDoc(wb, file)
+  return moveDoc(wb, file, { side: 'operations', folder: to })
+}
+
+/** 사용자의 저장. 읽은 뒤 바뀌었으면 쓰지 않는다 */
+export function saveOperatingDoc(wb: Workbench, file: string, content: string, baseHash: string): SaveResult {
+  const row = readOperatingDoc(wb, file), currentHash = hashOf(row.content)
+  if (row.locked) throw new WorkbenchError(423, t('잠긴 글은 고치지 않습니다', 'Not saved: the document is locked'))
+  if (currentHash !== baseHash) return { ok: false, currentHash }
+  writeAtomic(row.abs, content)
+  return { ok: true, content, hash: hashOf(content) }
 }
 
 /** STATUS.md의 「운영 문서」 절: 제목과 경로만. 글이 없으면 절이 없다 */
