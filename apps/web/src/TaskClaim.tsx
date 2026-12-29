@@ -29,7 +29,7 @@ const opinions = draftMap<string>()
 
 const VERDICT_NAME: Record<Verdict, string> = { approve: t('승인', 'Approved'), 'send-back': t('의견 보내기', 'Comment sent'), pause: t('멈춤으로 두기', 'Paused'), discard: t('폐기', 'Dropped') }
 const ENDED_BY = { rereport: t('다시 보고함', 'reported again'), replaced: t('새 주장으로 바꿈', 'replaced by a new claim'), rejudge: t('판정을 바꿈', 'verdict changed') }
-const endedBy = (h: Claim['history'][number]) => (h.edited ? t('문장을 고침', 'statement edited') : ENDED_BY[h.by])
+const endedBy = (h: Claim['history'][number]) => (h.edited ? t('문장을 수정', 'statement edited') : ENDED_BY[h.by])
 
 export function ClaimStateTag({ s }: { s: ClaimState }) {
   const f = CLAIM_STATE[s]
@@ -122,7 +122,7 @@ export function ClaimCard({ taskId, claim: c, marks, marksFailed, runs, delivery
       </>}>
       <ClaimPeek statement={editing ? <ZoneEditor caret="end" rid={edit.rid} zone={zone} now={c.statement} label={t(`주장 ${c.id}의 문장`, `Statement of claim ${c.id}`)} hint={t('주장의 문장', 'Statement of the claim')} onSaved={() => {}}
         note={c.verdict && c.verdict !== 'send-back' ? t('저장하면 앞의 판정은 이력에 남고, 다시 판정합니다.', 'Saving moves your verdict to the history, and you judge the claim again.') : t('에이전트가 근거가 맞는지 다시 봅니다.', 'The agent checks again that the evidence fits.')} /> : <ClaimText text={c.statement} />}>
-        {c.editedAt && <Row name={t('고침', 'Edited')} ui="문장 고침">{t(`${shortStamp(c.editedAt)}에 내가 문장을 고쳤습니다. 에이전트가 근거를 다시 확인하기 전입니다.`, `You edited the statement on ${shortStamp(c.editedAt)}. The agent has not checked the evidence again yet.`)}</Row>}
+        {c.editedAt && <Row name={t('수정', 'Edited')} ui="문장 고침">{t(`${shortStamp(c.editedAt)}에 내가 문장을 고쳤습니다. 에이전트가 근거를 다시 확인하기 전입니다.`, `You edited the statement on ${shortStamp(c.editedAt)}. The agent has not checked the evidence again yet.`)}</Row>}
         <dt>{t('조건', 'Condition')}</dt><dd>{c.condition ? <ClaimText text={c.condition} /> : <span className="muted">{t('(에이전트가 채울 것)', '(the agent fills this in)')}</span>}</dd>
         {groups.length ? groups.map((g) => <Row key={g.kind} name={EVIDENCE_NAME[g.kind]}>
           <EvidenceList data-ui="근거 줄">{g.rows.map((r, i) => <Evidence key={i} r={r} onRun={onRun} onProcess={onProcess} act={r.run && runAct?.(r.run)} />)}</EvidenceList>
