@@ -34,7 +34,7 @@ export function CentralLine({ row, on, onOpen }: { row?: ChatRow; on: boolean; o
     counts.stopped > 0 && t(`멈춤 ${counts.stopped}`, `${counts.stopped} stopped`),
   ].filter(Boolean).join(' · ') : ''
   return (
-    <SideRow on={on} data-ui="중앙 대화 줄" title={t('질문 · 앱 고치기 · 프로젝트 작성을 한곳에서', 'Questions, app fixes and project writing in one place')}
+    <SideRow on={on} data-ui="중앙 대화 줄" title={t('질문 · 앱 수정 · 프로젝트 작성을 한곳에서', 'Questions, app fixes and project writing in one place')}
       // 앱 아이콘 표지, 상태 점은 그 모서리 (12/2 안 b). 내 차례(묻고 기다림 · 끝났는데 열어 보지 않음)는 다른 대화 줄과 같은 점 (11/26)
       mark={<ChatLineMark rid={CENTRAL_RID} dot={row && <ChatLineDot c={row} />} />}
       label={!row && onOpen ? <>{t('중앙', 'Central')} <span className="muted">· {t('아래 입력란에 말하면 열립니다', 'type below to start')}</span></> : t('중앙', 'Central')}

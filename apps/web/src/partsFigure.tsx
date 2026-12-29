@@ -104,7 +104,7 @@ export function PartsFigure() {
             t('여러 장을 한 자리에서 하나씩: 답할 카드 묶음 · 질문이 여럿인 질문 카드', 'Several pages in one place, one at a time: stacked answer cards and question cards with several questions'))}
           {row(t('왼쪽 목록', 'Left list'), 'SideRow · SideLabel', <div className="parts-side">
             <SideRow icon={Icon.list} label={t('목록', 'List')} on><span className="n">12</span></SideRow>
-            <SideLabel act={<IconButton sm aria-label={t('더하기', 'Add')}>{Icon.plus}</IconButton>}>{t('묶음 이름', 'Group name')}</SideLabel>
+            <SideLabel act={<IconButton sm aria-label={t('추가', 'Add')}>{Icon.plus}</IconButton>}>{t('묶음 이름', 'Group name')}</SideLabel>
             <SideRow label={t('이름만 둔 줄', 'A row with only a name')} title={t('설명은 툴팁에', 'Details go in the tooltip')}><span className="n">3</span></SideRow>
             <SideRow label={t('펼치는 줄', 'A row that expands')} open={false} />
           </div>, t('왼쪽 사이드바의 줄과 묶음 이름. 이름만 두고 설명은 툴팁에, 고른 줄만 굵게', 'Rows and group names of a left sidebar. Name only, details in the tooltip; only the selected row is bold'))}
