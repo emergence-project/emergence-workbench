@@ -42,7 +42,7 @@ async function open(more: { agent?: 'claude-code' | 'codex'; rid?: string; room?
   const idle = (id = c.id) => vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
   await idle()
   const cards = () => chats.get(c.id).items.filter((x: ChatItem): x is ProposeCard => x.kind === 'propose')
-  const say = async (text: string) => { const m = { text, typed: true }; chats.send(c.id, m); await idle() }
+  const say = async (text: string) => { const m = { text, typed: true as const }; chats.send(c.id, m); await idle() }
   const propose = (b: Partial<ProposeAskBody> = {}) => chats.proposeAsk(c.id, { what: 'review', why: '경우를 새로 나누었습니다', ...b })
   const answer = (a: 'start' | 'refuse') => chats.proposeAnswer(c.id, { card: cards().at(-1)!.id, answer: a })
   const of = <K extends ChatItem['kind']>(kind: K) => chats.get(c.id).items.filter((x): x is Extract<ChatItem, { kind: K }> => x.kind === kind)
@@ -89,6 +89,7 @@ describe('검토 · 토론 제안 카드', () => {
     expect(o.propose({ why: '다른 까닭' })).toEqual({ say: expect.stringMatching(/^Not proposed: the user already answered/) })
     await o.say('계속')
     expect(o.turns.at(-1)).toContain('chose not to run the review you proposed')
+    expect(o.propose({ what: 'debate', question: '맞나?', by: ['codex', 'gemini'] }).card).toBeTruthy() // 사용자가 말한 뒤에는 다른 종류를 물을 수 있다
     expect(o.propose().card).toBeUndefined() // 새 말만으로는 새 일이 아니다: 고친 곳이 그대로다
     await o.say('더')
     expect(o.turns.at(-1)).not.toContain('chose not to run')
@@ -103,6 +104,31 @@ describe('검토 · 토론 제안 카드', () => {
     expect(o.propose({ what: 'debate', question: '다른 물음?', by: ['codex', 'gemini'] }).card).toBeTruthy()
   })
 
+  it('C8 검토를 거절한 일을 바로 토론으로 바꾸어 묻지 못한다. 앱이나 다른 대화가 전한 말은 사용자의 새 말이 아니다', async () => {
+    const o = await open(), debate = () => o.propose({ what: 'debate', question: '맞나?', by: ['codex', 'gemini'] })
+    o.propose()
+    o.answer('refuse')
+    expect(debate().card).toBeUndefined()
+    for (const more of [{ relayed: true }, { app: true, typed: true }] as const) {
+      const m = { text: '이어서', ...more }
+      o.chats.send(o.id, m)
+      await o.idle()
+      expect([o.propose().card, debate().card]).toEqual([undefined, undefined])
+    }
+    await o.say('다른 것도 봐 줘')
+    expect(o.propose().card).toBeTruthy()
+  })
+
+  it('시작한 검토는 새로 고친 곳이나 사용자의 새 말이 있으면 다시 제안한다', async () => {
+    const o = await open()
+    await o.say('fix a')
+    o.propose({ by: ['codex'] })
+    o.answer('start')
+    expect(o.propose().card).toBeUndefined()
+    await o.say('새 판정')
+    expect(o.propose().card).toBeTruthy()
+  })
+
   it('답을 기다리는 카드는 하나다. 새 제안이 앞 카드를 닫는다', async () => {
     const o = await open()
     o.propose(); o.propose({ why: '둘째' })
@@ -114,6 +140,7 @@ describe('검토 · 토론 제안 카드', () => {
     const o = await open({ room: false })
     expect(o.propose({ what: 'debate', question: '맞나?' }).say).toContain('debates are off')
     expect(o.propose({ by: ['없는이'] }).say).toContain('there is no agent')
+    expect(o.propose({ by: ['Antigravity'] }).say).toContain('there is no agent') // 더하지 않은 에이전트를 Gemini로 바꾸어 부르지 않는다
     expect(o.propose({ by: ['claude'] }).card).toBeUndefined()
     expect(o.propose().card).toBeTruthy()
     o.chats.archive(o.id, true)

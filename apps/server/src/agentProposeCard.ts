@@ -2,14 +2,14 @@
  * 검토나 토론을 제안하는 카드 (명세 168 Q1 「사용자가 부르고, 에이전트는 제안만」): review_propose는 카드만 연다. 사용자가 화면에서 누를 때 비로소 부른다 (routes/agentCentral.ts).
  * - 검토는 입력란의 검토와 같은 review, 토론은 /토론과 같은 openDebate로 연다.
  * - 대화마다 답을 기다리는 카드는 하나다: 새 제안이 열려 있던 카드를 대신한다.
- * - 답한 뒤에는 같은 일로 다시 제안하지 못한다(sameWork): 검토는 새로 고친 곳이 있어야, 토론은 사용자의 새 말과 다른 물음이 있어야 한다.
+ * - 답한 뒤에는 같은 일로 다시 제안하지 못한다(sameWork).
  * - 「하지 않기」는 에이전트를 깨우지 않는다. 다음 말 앞에 한 번 붙여 전한다 (agentInfoCard.ts answered).
  */
 import crypto from 'node:crypto'
 import { AgentId, CENTRAL_RID, type AgentKind, type Chat, type Reviewer } from '@rw/core/contract/agentChats'
 import { PROPOSE_Q_MAX, PROPOSE_WHY_MAX, type ProposeAnswerBody, type ProposeAskBody, type ProposeAsked, type ProposeCard } from '@rw/core/contract/proposeCard'
 import { roomName } from '@rw/core'
-import { now, wireOf, type Stored } from './agentChatsBase.js'
+import { now, wireOf, type SendBody, type Stored } from './agentChatsBase.js'
 import { DebateChats, LABELS } from './agentDebate.js'
 import type { Answered } from './agentInfoCard.js'
 import { clip } from './agentPolicy.js'
@@ -22,17 +22,27 @@ const cardsOf = (c: Stored): ProposeCard[] => c.packed ? [] : c.items.filter((x)
 /** 한 줄로 잇는다. 보이지 않는 글자(방향 바꾸기 등)는 뺀다 */
 const plainLine = (s: string) => s.replace(/\p{C}+/gu, ' ').replace(/\s+/g, ' ').trim()
 const same = (a = '', b = '') => a.toLowerCase().replace(/[\s\p{P}]+/gu, '') === b.toLowerCase().replace(/[\s\p{P}]+/gu, '')
-const NAMES: Record<string, AgentKind> = { claude: 'claude-code', antigravity: 'gemini' }
+const NAMES: Record<string, AgentKind> = { claude: 'claude-code' }
 
 const refusedNote = (it: ProposeCard) => `The user chose not to run the ${it.what} you proposed${it.q ? ` ("${it.q}")` : ''}. Do not propose it again for the same work.`
 
-/** 앞에서 답한 카드와 같은 일인가 */
+/**
+ * 앞에서 답한 카드와 같은 일인가. 사용자의 새 말은 입력란에서 쓴 것만 센다(spoke): 앱이나 다른 대화가 전한 말로는 다시 묻지 않는다.
+ * - 거절한 뒤에는 고친 곳이 새로 있어야 한다. 고친 곳이 없던 대화면 사용자의 새 말이 있어야 한다. 검토를 거절한 일을 토론으로 바꾸어 묻는 것도 같다
+ * - 토론은 앞에서 답한 물음을 다시 묻지 않고, 사용자의 새 말이 있어야 한다
+ * - 시작한 검토는 새로 고친 곳이나 사용자의 새 말이 있으면 다시 제안한다
+ */
 function sameWork(c: Stored, b: Pick<ProposeCard, 'what' | 'q'>): ProposeCard | undefined {
-  const last = cardsOf(c).filter((x) => x.what === b.what && (x.answer === 'refused' || x.answer === 'started')).at(-1)
-  if (!last) return undefined
-  const after = c.items.slice(c.items.indexOf(last) + 1), said = after.some((x) => x.kind === 'user' && !x.nudge && !x.auto && !x.resumed)
-  if (b.what === 'debate') return said && !cardsOf(c).some((x) => x.what === 'debate' && !!x.answer && x.answer !== 'withdrawn' && same(x.q, b.q)) ? undefined : last
-  return after.some((x) => x.kind === 'edit') || (said && !c.items.some((x) => x.kind === 'edit')) ? undefined : last
+  const done = cardsOf(c).filter((x) => x.answer === 'refused' || x.answer === 'started'), last = done.at(-1), kind = done.filter((x) => x.what === b.what).at(-1)
+  const edited = (x: ProposeCard) => c.items.slice(c.items.indexOf(x) + 1).some((i) => i.kind === 'edit'), edits = c.items.some((i) => i.kind === 'edit')
+  if (b.what === 'debate') {
+    const asked = done.find((x) => x.what === 'debate' && same(x.q, b.q))
+    if (asked) return asked
+    if (kind && !kind.spoke) return kind
+  }
+  if (last?.answer === 'refused' && last.what !== b.what && !edited(last) && !last.spoke) return last
+  if (b.what === 'debate' || !kind) return undefined
+  return edited(kind) || (kind.spoke && (kind.answer === 'started' || !edits)) ? undefined : kind
 }
 
 export class ProposeCardChats extends DebateChats {
@@ -41,7 +51,7 @@ export class ProposeCardChats extends DebateChats {
     const c = this.must(id)
     if (c.archived || c.handedTo || c.asked || c.retired || c.debate) throw new WorkbenchError(409, t('이 대화에서는 검토나 토론을 제안할 수 없습니다', 'A review or a debate cannot be proposed from this conversation'))
     if (b.what === 'debate' && !this.groupRoom()) return { say: 'Not proposed: debates are off in this app. Propose a review instead if one would help.' }
-    const why = clip(plainLine(b.why), PROPOSE_WHY_MAX), q = b.what === 'debate' ? clip((b.question ?? '').trim(), PROPOSE_Q_MAX) : ''
+    const why = clip(plainLine(b.why), PROPOSE_WHY_MAX), q = b.what === 'debate' ? clip(plainLine(b.question ?? ''), PROPOSE_Q_MAX) : ''
     if (!why) return { say: 'Not proposed: why has no readable text. Say in one sentence why another agent should look.' }
     if (b.what === 'debate' && !q) return { say: 'Not proposed: a debate needs question, the one question the participants answer.' }
     const again = sameWork(c, { what: b.what, q })
@@ -99,6 +109,14 @@ export class ProposeCardChats extends DebateChats {
     it.answeredAt = now()
     this.touch(c)
     return wireOf(c)
+  }
+
+  /** 사용자가 입력란에서 말하면 앞에서 답한 카드에 적는다 (sameWork). 다른 대화 · 앱이 전한 말은 세지 않는다 */
+  override send(id: string, m: SendBody, prompt?: string): Chat {
+    const done = m.typed && !m.app && !m.relayed ? cardsOf(this.must(id)).filter((x) => x.answer && !x.spoke) : []
+    const r = super.send(id, m, prompt)
+    for (const x of done) x.spoke = true
+    return r
   }
 
   protected override answered(c: Stored): Answered[] { return [...super.answered(c), ...cardsOf(c).filter((x) => x.answer === 'refused').map((card) => ({ card, note: () => refusedNote(card) }))] }
