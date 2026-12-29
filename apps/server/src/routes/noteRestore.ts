@@ -54,8 +54,10 @@ export function registerNoteRestore(app: FastifyInstance, ctx: RouteContext): vo
     const file = repoRelative(root, b.path), target: EditTarget = { kind: 'note', rid, file }
     const { commits } = await fileHistory(root, file), at = commits.findIndex((x) => x.hash === b.commit || x.short === b.commit), c = commits[at]
     if (!c) throw new WorkbenchError(404, t('이 노트의 버전 기록에 없는 커밋입니다', 'That commit is not in the version history of this note'))
-    // 커밋하지 않은 고침은 버전 기록에 없어, 덮으면 되찾지 못한다
-    if ((await lastChange(root, file)).uncommitted) throw new WorkbenchError(409, t('아직 올리지 않은 고침이 있어 되돌리지 않았습니다. 먼저 올려 주세요', 'Not restored: this note has changes that are not published yet. Publish them first'))
+    // 커밋하지 않은 고침은 버전 기록에 없어, 덮으면 되찾지 못한다. 글을 먼저 읽고 커밋을 본다: 쓰기 직전의 글이 이 글과 같아야 커밋된 글이다
+    const seen = readTarget(io, target).hash
+    const unpublished = () => new WorkbenchError(409, t('아직 올리지 않은 고침이 있어 되돌리지 않았습니다. 먼저 올려 주세요', 'Not restored: this note has changes that are not published yet. Publish them first'))
+    if ((await lastChange(root, file)).uncommitted) throw unpublished()
     const text = await textAt(root, c.hash, c.path), abs = targetFile(io, target)
     if (!text) throw new WorkbenchError(404, t('그때의 글을 읽지 못해 되돌리지 않았습니다', 'Not restored: could not read the text of that version'))
     const top = opts.agentCommits === false ? null : await repoTopOf(abs, wbOf(rid).root)
@@ -64,6 +66,8 @@ export function registerNoteRestore(app: FastifyInstance, ctx: RouteContext): vo
     // 여기부터 기다림이 없다: 읽은 글과 쓰는 글 사이에 다른 쓰기가 끼지 않는다
     const { result, writes } = collectWrites(() => {
       const now = readTarget(io, target)
+      // 위에서 기다리는 사이에 저장된 글
+      if (now.hash !== seen) throw unpublished()
       if (!now.task) throw new WorkbenchError(409, t('작업 노트와 운영 문서만 앞의 글로 되돌립니다', 'Only a task note or an operating document is restored to an earlier version'))
       if (now.text === text) throw new WorkbenchError(409, t('지금 글과 같습니다', 'The note already has this text'))
       const hash = writeTarget(io, target, text, now.hash)
