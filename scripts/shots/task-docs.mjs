@@ -23,7 +23,8 @@ export async function openMain(base, rid) {
   return id
 }
 
-/** 정본 후보 카드를 실제로 연다 (명세 156 PR 3). 정본이 하나도 없으면 주제 노트 하나를 확인함으로 바꾸어 「같은 내용의 정본」으로 든다 */
+/** 정본 후보 카드를 실제로 연다 (명세 156 PR 3). 정본이 하나도 없으면 주제 노트 하나를 확인함으로 바꾸어 「같은 내용의 정본」으로 든다
+ * @param {string} base @param {string} rid @param {{ chat?: string, note?: string }} docs */
 export async function openCanonCard(base, rid, { chat, note }) {
   const call = async (method, url, body, agent) => {
     const res = await fetch(`${base}api${url}`, { method, headers: { 'content-type': 'application/json', ...(agent && { 'x-rw-agent': agent }) }, ...(body && { body: JSON.stringify(body) }) }), got = await res.json()
