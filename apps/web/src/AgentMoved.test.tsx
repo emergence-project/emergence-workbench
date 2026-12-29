@@ -38,6 +38,15 @@ it('어디서 어디로 갔는지와 바뀐 노트의 수를 보이고, 누르�
   expect(row(line({ links: [], breaks: [] }))).not.toContain(MORE)
 })
 
+it('제목을 바꾼 줄은 자리 대신 옛 제목과 새 제목을 보이고, 되돌리면 옛 제목으로 보인다', () => {
+  const at = { rid: 'p', doc: 'workbench/notes/kempe/note.md', place: '네 색 문제 › 주제 없음' }, renamed = (more: Partial<MovedLine> = {}) => row(line({ was: '사슬 논법', from: at, to: at, ...more }))
+  for (const x of ['노트 제목 바꿈', '<span>사슬 논법</span>', '<b>켐피 사슬</b>', '링크를 고친 노트 1', '되돌리기']) expect(renamed()).toContain(x)
+  expect(renamed()).not.toContain(at.place)
+  const undone = renamed({ answer: 'undone' })
+  for (const x of ['제목 바꾼 것을 되돌림', '사슬 논법', at.place]) expect(undone).toContain(x)
+  expect(undone).not.toContain('켐피 사슬')
+})
+
 it('되돌렸거나 되돌릴 수 없으면 단추가 없다', () => {
   const undone = row(line({ answer: 'undone' }))
   expect(undone).toContain('옮긴 것을 되돌림')

@@ -7,7 +7,7 @@ import type { Chat } from '@rw/core/contract/agentChats'
 import type { MovedLine } from '@rw/core/contract/agentMove'
 import { now, wireOf, type Stored } from './agentChatsBase.js'
 import type { Answered } from './agentInfoCard.js'
-import { NOTE_MOVE } from './agentNoteMove.js'
+import { NOTE_MOVE, NOTE_RENAME } from './agentNoteMove.js'
 import { judge, MCP } from './agentPolicy.js'
 import { TopicCardChats } from './agentTopicCard.js'
 import { undoChanges } from './fileChanges.js'
@@ -19,18 +19,19 @@ const linesOf = (c: Stored): MovedLine[] => c.packed ? [] : c.items.filter((x): 
 /** 대화가 잡은 파일의 이름: 다른 프로젝트의 것은 `프로젝트:파일` (agentChatsBase.ts claimedBy) */
 const heldAs = (c: Stored, at: MovedLine['to']): string => (at.rid === c.rid ? at.doc : `${at.rid}:${at.doc}`)
 
-const undoneNote =(it: MovedLine): string =>
-  `The user undid your move of the note "${it.title}": it is back at ${it.from.doc} (project ${it.from.rid}). Do not move it again unless the user asks.`
+const undoneNote = (it: MovedLine): string => it.was !== undefined
+  ? `The user undid your rename of the note at ${it.to.doc} (project ${it.to.rid}): its title is "${it.was}" again, not "${it.title}". Do not rename it again unless the user asks.`
+  : `The user undid your move of the note "${it.title}": it is back at ${it.from.doc} (project ${it.from.rid}). Do not move it again unless the user asks.`
 
 export abstract class MoveLineChats extends TopicCardChats {
   /**
    * 이 대화가 옮겨도 되는지 옮기기 전에 서버가 한 번 더 본다: 도구를 거치지 않고 부른 길도 대화의 권한을 넘지 못하게 (읽기 전용 · 계획 승인 전 · 범위 · 다른 대화가 잡은 노트).
    * 묻는 판정은 도구를 부를 때 이미 카드로 답을 받았다 (agentChatsRun.ts). 줄을 남길 수 없는 대화면 옮기지 않는다: 되돌릴 줄이 없는 일이 없게
    */
-  assertMayMove(id: string, input: { project: string; file: string; to_project: string; to_group: string | null }): void {
-    const c = this.must(id)
-    if (c.machine) throw new WorkbenchError(409, t('이 대화에는 옮긴 줄을 남길 수 없어 옮기지 않았습니다', 'Not moved: this conversation cannot show the move'))
-    const v = judge({ rid: c.rid, write: c.write, mode: c.mode, planOk: !!c.planOk, scope: c.scope, repo: '', readable: [], claimedBy: (f, r) => this.claimedBy(id, f, r ?? c.rid) }, `${MCP}${NOTE_MOVE}`, input)
+  assertMayMove(id: string, input: { project: string; file: string } & ({ to_project: string; to_group: string | null } | { title: string })): void {
+    const c = this.must(id), tool = 'title' in input ? NOTE_RENAME : NOTE_MOVE
+    if (c.machine) throw new WorkbenchError(409, t('이 대화에는 바꾼 줄을 남길 수 없어 바꾸지 않았습니다', 'Nothing was changed: this conversation cannot show the change'))
+    const v = judge({ rid: c.rid, write: c.write, mode: c.mode, planOk: !!c.planOk, scope: c.scope, repo: '', readable: [], claimedBy: (f, r) => this.claimedBy(id, f, r ?? c.rid) }, `${MCP}${tool}`, input)
     if (v.kind === 'deny') throw new WorkbenchError(403, v.message)
   }
 
@@ -46,10 +47,12 @@ export abstract class MoveLineChats extends TopicCardChats {
     const c = this.must(id), it = linesOf(c).find((x) => x.id === line)
     if (!it || it.answer || c.machine) throw new WorkbenchError(409, t('이미 되돌렸거나 없는 줄입니다', 'This move was already undone or does not exist'))
     const { skipped } = undoChanges(it.undo)
-    // 되돌려 없어진 자리는 잡지 않고 고친 곳에도 두지 않는다
+    // 되돌려 없어진 자리는 잡지 않고 고친 곳에도 두지 않는다. 제목만 바꾼 노트는 자리가 그대로라 둔다
     const gone = heldAs(c, it.to)
-    c.claims = c.claims.filter((f) => f !== gone)
-    c.changed = c.changed.filter((f) => f !== gone)
+    if (gone !== heldAs(c, it.from)) {
+      c.claims = c.claims.filter((f) => f !== gone)
+      c.changed = c.changed.filter((f) => f !== gone)
+    }
     it.answer = 'undone'
     it.answeredAt = now()
     this.touch(c)

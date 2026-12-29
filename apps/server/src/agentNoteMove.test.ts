@@ -74,3 +74,35 @@ describe('note_move의 허락 판정', () => {
     expect(move({ scope: also, claimedBy: (f, r) => (f === file && r === 'two' ? '다른 일' : undefined) }, { project: 'two', to_project: 'proj' }).kind).toBe('deny')
   })
 })
+
+describe('note_rename의 허락 판정', () => {
+  const rename = (o: Partial<PolicyCtx>, input: Record<string, unknown> = {}): Verdict => judge(ctx(o), 'mcp__workbench__note_rename', { project: 'proj', file, title: '새 제목', ...input })
+  const topic: ChatScope = { kind: 'topic', target: 'gauge' }
+
+  it('이 대화가 고치는 노트는 묻지 않고 바꾸고 잡는다. 주제로 좁힌 대화도 제 노트는 바꾼다', () => {
+    expect(rename({})).toEqual({ kind: 'allow', claim: file })
+    expect(rename({ scope: topic })).toEqual({ kind: 'allow', claim: file })
+    expect(rename({ scope: { kind: 'note', target: file } }).kind).toBe('allow')
+    expect(rename({ scope: also }, { project: 'two' })).toEqual({ kind: 'allow', claim: `two:${file}` })
+    // 옮길 곳을 적어 보내도 보지 않는다
+    expect(rename({ scope: topic }, { to_project: 'other', to_group: 'other' }).kind).toBe('allow')
+  })
+
+  it('읽기 전용 · 계획 승인 전 · 앱 고치기 대화 · 범위 밖 · 다른 프로젝트 · 라이브러리 · 다른 대화가 잡은 노트는 막는다', () => {
+    const cases: [Partial<PolicyCtx>, Record<string, unknown>?][] = [
+      [{ write: 'read' }], [{ mode: 'plan' }], [{ scope: { kind: 'app' } }], [{ scope: topic }, { file: 'workbench/notes/x/note.md' }],
+      [{}, { project: 'other' }], [{ scope: also }, { project: 'other' }], [{}, { project: '_library', file: 'concepts/x' }], [{}, { project: undefined }], [{ claimedBy: () => '다른 일' }],
+    ]
+    for (const [o, input] of cases) expect(rename(o, input).kind, JSON.stringify([o, input])).toBe('deny')
+  })
+
+  it('묻는 카드는 새 제목을 보이고, 중앙이 대신 답하지 않는다', () => {
+    for (const v of [rename({ mode: 'ask' }), rename({ scope: all }, { project: 'other' })]) {
+      if (v.kind !== 'ask') throw new Error(`묻지 않음: ${v.kind}`)
+      expect(v).toMatchObject({ once: true })
+      expect(v.summary).toContain('노트 제목 바꾸기')
+      expect(v.summary).toContain('「새 제목」')
+      expect(criticalOf({ kind: 'ask', at: '', id: 'k', tool: 'note_rename', summary: v.summary, does: v.does }, { rid: 'proj' })?.key).toBe('notes')
+    }
+  })
+})

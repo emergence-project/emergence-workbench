@@ -1,5 +1,5 @@
 /**
- * 에이전트가 옮긴 노트의 줄 (12/28, 서버 agentMoveLine.ts): 어디서 어디로 갔는지, 링크를 고친 노트, 「되돌리기」.
+ * 에이전트가 옮기거나 제목을 바꾼 노트의 줄 (12/28, 서버 agentMoveLine.ts): 어디서 어디로 갔는지나 옛 제목과 새 제목, 링크를 고친 노트, 「되돌리기」.
  * 카드로 묻지 않고 옮기므로, 사용자는 이 줄에서 확인하고 되돌린다.
  */
 import { useState } from 'react'
@@ -35,15 +35,19 @@ export function MovedNote({ chat, it, onError }: { chat: Chat; it: MovedLine; on
 export function MovedRow({ it, here, busy, open, onToggle, onUndo }: { it: MovedLine; here: boolean; busy: boolean; open: boolean; onToggle(): void; onUndo(): void }) {
   const undone = it.answer === 'undone', at = undone ? it.from : it.to
   const more = it.links.length + it.breaks.length
+  const renamed = it.was !== undefined, title = undone ? it.was ?? it.title : it.title
+  const what = renamed
+    ? undone ? t('제목 바꾼 것을 되돌림', 'Rename undone') : t('노트 제목 바꿈', 'Renamed note')
+    : undone ? t('옮긴 것을 되돌림', 'Move undone') : t('노트 옮김', 'Moved note')
   return (
     <li className="ac-moved" data-ui="옮긴 노트" title={new Date(it.at).toLocaleString()}>
       <div className="ac-moved-top">
-        <span className="ac-moved-what">{undone ? t('옮긴 것을 되돌림', 'Move undone') : t('노트 옮김', 'Moved note')}</span>
-        <LinkChip kind={kindOf(at.rid)} title={it.title} onClick={() => openDoc(at.rid, at.doc)}>{it.title}</LinkChip>
+        <span className="ac-moved-what">{what}</span>
+        <LinkChip kind={kindOf(at.rid)} title={title} onClick={() => openDoc(at.rid, at.doc)}>{title}</LinkChip>
         {!undone && here && it.stale && <span className="muted">{t('되돌릴 기록이 남아 있지 않음', 'Can no longer be undone')}</span>}
         {!undone && here && !it.stale && <Button sm className="ac-moved-undo" data-ui="옮긴 노트 되돌리기" disabled={busy} onClick={onUndo}>{busy ? t('되돌리는 중…', 'Undoing…') : t('되돌리기', 'Undo')}</Button>}
       </div>
-      <div className="ac-moved-route">{undone ? it.from.place : <><span>{it.from.place}</span><span aria-label={t('에서', 'to')}>→</span><b>{it.to.place}</b></>}</div>
+      <div className="ac-moved-route">{undone ? it.from.place : <><span>{it.was ?? it.from.place}</span><span aria-label={t('에서', 'to')}>→</span><b>{renamed ? it.title : it.to.place}</b></>}</div>
       {!undone && more > 0 && <TextButton sm data-ui="옮기며 바뀐 노트" aria-expanded={open} onClick={onToggle}>
         {[it.links.length && t(`링크를 고친 노트 ${it.links.length}`, `Links changed in ${plural(it.links.length, 'note')}`), it.breaks.length && t(`끊긴 링크 ${it.breaks.length}`, plural(it.breaks.length, 'broken link'))].filter(Boolean).join(' · ')} {open ? '⌄' : '›'}
       </TextButton>}
