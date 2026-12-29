@@ -76,7 +76,7 @@ export function GoalBundle({ model, path, opts, onClose, onWords }: { model: Doc
   const ready = !b.why.length && b.seen.state === 'done' && entrust.isSuccess
   return <div className="ad-goal ad-bundle" data-ui="묶어서 승인하는 화면">
     <h2>{t('묶어서 승인하기', 'Approve together')}</h2>
-    <p className="h-sub">{t('한 번 승인하면 명세를 모두 합칠 때까지 묻지 않고 합니다.', 'After one approval, agents work without asking until every spec is merged.')}</p>
+    <p className="h-sub">{t('한 번 승인하면 명세를 모두 하고 조건을 확인할 때까지 묻지 않고 합니다.', 'After one approval, agents build every spec and check the conditions without asking.')}</p>
     {b.why.length > 0 && <p className="ad-turn" data-ui="승인할 수 없는 까닭">{t('아직 승인할 수 없습니다', 'You cannot approve yet')}: {b.why.join(' · ')}</p>}
     <Sec ui="배경과 이유" name={t('배경과 이유', 'Background and reason')}><Rows words>{b.reasons.filter((x) => x.text).map((x) => <Row key={x.name} ui={x.name} title={GOAL_NAMES[x.name]} sub={md(oneLine(x.text))} />)}</Rows></Sec>
     <Sec ui="조건" name={t('조건', 'Conditions')} n={b.conditions.length}><Rows>{b.conditions.map((c) => <Row key={c.id} ui="목표의 조건" title={md(`${c.id} ${c.text}`)} sub={joined(c.by.map((s) => s.title).join(' · ') || t('채우는 명세 없음', 'No spec fills it'), !!c.how && `${t('확인하는 방법', 'How to check')}: ${c.how}`)} />)}</Rows></Sec>

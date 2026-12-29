@@ -84,7 +84,7 @@ const forms = async (...args: Parameters<Make>): Promise<string> => {
 }
 
 /** 글마다 그것을 받는 대화 */
-const GETS: Record<MyGuideId, string[]> = { 'working-principles': [CENTRAL_RID], 'core-principles': [CENTRAL_RID], research: [RID, LIBRARY_RID], forms: [CENTRAL_RID, RID, LIBRARY_RID] }
+const GETS: Record<MyGuideId, string[]> = { 'working-principles': [CENTRAL_RID], 'core-principles': [CENTRAL_RID], research: [RID], library: [LIBRARY_RID], forms: [CENTRAL_RID, RID, LIBRARY_RID] }
 
 describe('내 글이 대화에 닿는다', () => {
   it('C1 · C6: 바꾼 글은 그 글을 받는 새 대화에만 가고, 앱 개발 대화는 앱의 글을 받는다', async () => {
@@ -99,7 +99,7 @@ describe('내 글이 대화에 닿는다', () => {
       for (const id of MY_GUIDE_IDS) expect(text.includes(`MINE-${id}`), `${rid} ${id}`).toBe(GETS[id].includes(rid))
     }
     // 환경 화면도 같은 글을 보인다
-    for (const [id, rid] of [['central', CENTRAL_RID], ['project', RID]] as const) {
+    for (const [id, rid] of [['central', CENTRAL_RID], ['project', RID], ['library', LIBRARY_RID]] as const) {
       const e = await env(id)
       for (const g of MY_GUIDE_IDS.filter((x) => GETS[x].includes(rid))) {
         const f = e.files.find((x) => x.path === MY_GUIDE_FILES[g] && (x.layer === 'app' || x.layer === 'forms'))!
@@ -142,6 +142,12 @@ describe('내 글이 대화에 닿는다', () => {
     expect(await brief(CENTRAL_RID)).toContain('MINE')
     await put('core-principles', { body: 'MINE', baseHash: now.hash, appHash: now.appHash })
     expect((await guide('core-principles')).mine).toMatchObject({ using: 'mine', changed: false })
+    // 띠를 닫으면 지금 본 앱의 글을 적고, 내 글은 그대로다
+    const old = await guide('core-principles')
+    await put('core-principles', { body: 'MINE', baseHash: old.hash, appHash: guideHash('옛 앱의 글') })
+    const again = await guide('core-principles')
+    const closed = await use('core-principles', { use: 'mine', baseHash: again.hash, appHash: again.appHash })
+    expect(closed.json().guide.mine).toMatchObject({ using: 'mine', changed: false, body: 'MINE' })
   })
 
   it('내 글이 비었거나 읽지 못하면 앱의 글을 보내고 까닭을 알린다', async () => {

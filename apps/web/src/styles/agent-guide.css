@@ -34,3 +34,17 @@ li.info-row > .info-row-title { flex: 1 0 auto; }
   li.info-row > .info-row-title { flex-basis: 100%; }
   .ag-fact { text-align: left; }
 }
+/* 내 글로 바꾸는 글 (MyGuides.tsx, 명세 157) */
+.mg-open { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+.mg-text { max-width: 72ch; }
+.mg-problem { margin: var(--sp-2) 0 0; }
+.mg-foot > .sp { flex: 1; }
+.mg-intro { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.mg-intro .ag-note, .mg-side-body > .ag-note { margin: 0; }
+.mg-side-body > section { margin-top: var(--sp-4); }
+.mg-foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: var(--sp-2); padding: var(--sp-3) 0 0; background: var(--card-bg); }
+.mg-banner { flex-wrap: wrap; margin-bottom: var(--sp-3); }
+.mg-banner > span:first-child { flex: 1 1 300px; }
+.mg-banner > .sp { display: none; }
+/* 오른쪽 패널에 연 기본 설정 (MyGuides.tsx DefaultsPane). 패널의 모양은 앱의 분할 보기 것이다 */
+.mg-side-body { padding: var(--sp-4) var(--sp-5); }
