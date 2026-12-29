@@ -119,7 +119,7 @@ describe('STATUS.md 폴더와 편집 규칙 · 프로젝트 규칙', () => {
   it('규칙·결정 파일이 바뀌면 작업 탭이 다시 읽게 알린다', () => {
     expect(classify('/r/workbench', '/r/workbench/rules/style.md')).toEqual({ type: 'sources' })
     expect(classify('/r/workbench', '/r/workbench/decisions/2026-10-13-a.md')).toEqual({ type: 'sources' })
-    expect(classify('/r/workbench', '/r/workbench/rules/old/style.md')).toBeNull()
+    expect(classify('/r/workbench', '/r/workbench/rules/old/deep/style.md')).toBeNull()
     expect(classify('/r/workbench', '/r/workbench/rules/style.txt')).toBeNull()
   })
 })

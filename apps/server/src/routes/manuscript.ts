@@ -10,7 +10,7 @@ import { recordScopeOf } from '../pdfRecords.js'
 import { mainNoteCandidates, setMainNote, unsetMainNote } from '../mainNote.js'
 import { createNote, makeAllBodyOnly, makeBodyOnly } from '../noteCopy.js'
 import { hashOf } from '../fsutil.js'
-import { isOperatingFile, readOperatingDoc } from '../operatingDocs.js'
+import { isOperatingFile, readOperatingDoc, saveOperatingDoc } from '../operatingDocs.js'
 import { writeNoteMeta } from '../noteMeta.js'
 import { noteTaskOf } from '../taskReport2.js'
 import { exportNotes } from '../noteExport.js'
@@ -57,6 +57,11 @@ export function registerManuscript(app: FastifyInstance, ctx: RouteContext): voi
   })
   app.put<{ Params: { rid: string } }>('/api/researches/:rid/manuscript/part', replies(C.Saved), async (req, reply) => {
     const { file, content, baseHash } = parseBody(C.PartSaveBody, req.body)
+    if (isOperatingFile(file)) {
+      const saved = saveOperatingDoc(wbOf(req.params.rid), file, content, baseHash)
+      if (!saved.ok) throw new ConflictError(t('다른 곳에서 파일이 바뀌어 저장하지 않았음', 'Not saved: the file was changed elsewhere'), saved.currentHash)
+      return { hash: saved.hash }
+    }
     // 잠긴 노트는 원고 편집기에서도 저장하지 않는다 (명세 70)
     assertUnlocked({ locked: noteFileLocked(wbOf(req.params.rid), file) })
     const r = writePart(wbOf(req.params.rid), file, content, baseHash)

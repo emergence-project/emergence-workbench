@@ -14,6 +14,7 @@ import { partNumber } from './partNumber'
 import { TitleText } from './parts/cardParts'
 import { FileTree } from './FileTree'
 import { isGuideRoute } from './GuideFile'
+import { isOperatingDoc } from './operatingDocs'
 import { openRight, useRepoCurrent, wantRepoFile } from './noteScreen'
 import { routeOfNote } from './RightSidebar'
 import { useChatList, useProjectAnswerCount } from './AgentChatParts'
@@ -140,8 +141,8 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
     )
   }
   // 프로젝트 정보의 하위 줄: 처음은 언제나 접힘 (12/8). 하위 화면(현황 · 변경사항 · 규칙)을 다른 곳에서 열면 펼쳐 그 줄이 보이게 (명세 59)
-  // 지침 파일 탭도 규칙에 속한다 (명세 126): 파일은 규칙 쪽의 목록에서 고르고, 왼쪽은 「규칙」 한 줄만 켠다
-  const guideOn = route.page === 'agents' || isGuideRoute(route)
+  // 지침 파일과 운영 문서의 탭도 「규칙과 운영」에 속한다 (명세 126 · 158): 글은 그 쪽에서 고르고, 왼쪽은 한 줄만 켠다
+  const guideOn = route.page === 'agents' || isGuideRoute(route) || (route.page === 'part' && isOperatingDoc(route.file))
   const infoSub = route.page === 'status' || route.page === 'changes' || guideOn
   const [infoOpen, setInfoOpen] = useState(infoSub)
   useEffect(() => { if (infoSub) setInfoOpen(true) }, [infoSub])
@@ -170,7 +171,7 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
         {/* 목차 (12/8 시안 「프로젝트 목차」 안 3): 프로젝트 정보 · 에이전트 · 작업 · 기록 | 문서(수정 검토 · 원고 · 주제) | 자료(참고 자료 · 작업물) | 확장.
             프로젝트 정보의 하위 줄은 언제나 접어 두고 그 줄을 누를 때 펼친다 (12/8 「하위탭은 언제나 접어 두자」) */}
         <div className="side-quick" data-ui="빠른 이동">
-          <button className={`nav side-row${route.page === 'info' ? ' on' : ''}`} aria-current={route.page === 'info' ? 'page' : undefined} aria-expanded={infoOpen} data-ui="프로젝트 정보 블록" title={t('개요: 설명 · 시작일 · 성격과 분야 · 들어 있는 것. 현황 · 변경사항 · 규칙을 아래에 펼칩니다', 'Overview: description, start date, kind and fields, contents. Shows Status, Changes and Rules below')} onClick={() => { go({ page: 'info', rid }); setInfoOpen((v) => route.page !== 'info' || !v) }}>
+          <button className={`nav side-row${route.page === 'info' ? ' on' : ''}`} aria-current={route.page === 'info' ? 'page' : undefined} aria-expanded={infoOpen} data-ui="프로젝트 정보 블록" title={t('개요: 설명 · 시작일 · 성격과 분야 · 들어 있는 것. 현황 · 변경사항 · 규칙과 운영을 아래에 펼칩니다', 'Overview: description, start date, kind and fields, contents. Shows Status, Changes, and Rules and operations below')} onClick={() => { go({ page: 'info', rid }); setInfoOpen((v) => route.page !== 'info' || !v) }}>
             <span className="q-ico" aria-hidden>{Icon.projectInfo}</span><span className="label">{t('프로젝트 정보', 'Project info')}</span><span className="tree-chev" aria-hidden><span>›</span></span></button>
           {infoOpen && <>
           <div className="tree-notes side-sub">
@@ -178,8 +179,8 @@ export function ResearchNav({ rid, route, materials, askCount = 0, taskCount = 0
               <span className="label">{t('현황', 'Status')}</span></button>
             <button className={`nav tree-note${route.page === 'changes' ? ' on' : ''}`} aria-current={route.page === 'changes' ? 'page' : undefined} data-ui="변경사항 블록" title={t('내가 마지막으로 본 뒤 바뀐 노트 · 흐름 · 작업 · 기록 · 파일, 에이전트가 본 것', 'Notes, flows, tasks, records and files changed since you last looked, and what agents have seen')} onClick={() => go({ page: 'changes', rid })}>
               <span className="label">{t('변경사항', 'Changes')}</span></button>
-            <button className={`nav tree-note${guideOn ? ' on' : ''}`} aria-current={route.page === 'agents' ? 'page' : undefined} data-ui="AGENTS.md 블록" title={t('에이전트가 이 저장소에서 먼저 읽는 규칙과 그 근거가 된 결정', 'Rules agents read first in this repository, and the decisions behind them')} onClick={() => go({ page: 'agents', rid })}>
-              <span className="label">{t('규칙', 'Rules')}</span></button>
+            <button className={`nav tree-note${guideOn ? ' on' : ''}`} aria-current={route.page === 'agents' ? 'page' : undefined} data-ui="AGENTS.md 블록" title={t('승인해야 바뀌는 글(지침 · 규칙 · 결정)과 에이전트가 바로 고치는 글(운영 문서)', 'Texts that change only with your approval (guidance, rules, decisions) and texts agents edit directly (operating documents)')} onClick={() => go({ page: 'agents', rid })}>
+              <span className="label">{t('규칙과 운영', 'Rules and operations')}</span></button>
           </div>
           </>}
           {/* 이 프로젝트의 에이전트 화면 (명세 114). 오른쪽 에이전트 칸은 오른쪽 레일의 아이콘으로 여닫는다 (12/8에는 이 줄이 그 칸을 열었다) */}
