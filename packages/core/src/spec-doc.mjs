@@ -485,12 +485,17 @@ function approvedLines(body, n) {
   }
   return [...own, ...also.filter(Boolean).map((l) => `보임 ${l}`)].map((l) => l.trim())
 }
+/** 조건을 적은 목표에서 승인한 글: 첫머리의 글, 정한 까닭의 칸, 이룬 것으로 볼 조건 (명세 143). 조건을 적지 않은 옛 목표와 명세는 앞의 읽는 법 그대로다: 승인을 잃지 않게 */
+function goalLines(body) {
+  const { parts, before } = goalParts(body)
+  return GOAL_CONDITIONS in parts ? [before, ...[...GOAL_WHY, GOAL_CONDITIONS].map((n) => `[${n}]\n${parts[n] ?? ''}`)] : []
+}
 /** 다섯 칸의 글 (APPROVED_SECTIONS의 차례). 옛 명세의 첫 칸은 「내가 읽을 것」이고, 새 양식의 첫 칸은 목표 말고 1–6번이다. 이 글의 해시가 승인 줄에 적혀 있다: 읽는 법을 바꾸면 승인한 명세가 승인을 잃는다.
  * 새 양식의 첫 칸은 빈칸으로 시작한다: 글의 줄은 앞 빈칸을 떼므로 옛 양식으로 바꿔 쓴 글과 같을 수 없다. 옛 글에 정한 번호의 1–6번 제목이 섞였으면 화면에 보이는 그 칸도 넣는다 */
 export function approvedParts(text) {
   const { body } = specFrontMatter(text), lines = seenLines(body), mixed = lines.some((l) => partNumber(l) && partNumber(l) <= BRIEF_COUNT)
   if (isReport(lines)) return APPROVED_SECTIONS.map((n, i) => (i ? approvedLines(body, n) : [' 열두 칸', ...REPORT_PARTS.slice(1, BRIEF_COUNT).flatMap((x) => [`[${x}]`, ...approvedLines(body, x)])]).join('\n'))
-  const first = [specSection(body, '내가 읽을 것') ?? '', ...(mixed ? reportRanges(lines, REPORT_PARTS.slice(0, BRIEF_COUNT)).map(([a, b]) => lines.slice(a, b).join('\n')) : [])].join('\n')
+  const first = [specSection(body, '내가 읽을 것') ?? '', ...(mixed ? reportRanges(lines, REPORT_PARTS.slice(0, BRIEF_COUNT)).map(([a, b]) => lines.slice(a, b).join('\n')) : []), ...goalLines(body)].join('\n')
   return APPROVED_SECTIONS.map((n, i) => (i ? specSection(body, n) ?? '' : first).split('\n').filter((l) => !MARK.test(l)).map((l) => unticked(l).trim()).filter(Boolean).join('\n'))
 }
 

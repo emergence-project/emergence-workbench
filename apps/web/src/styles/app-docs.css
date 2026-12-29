@@ -94,6 +94,7 @@
 .ad-goal .ad-line-title, .ad-goal .ad-line-sub { display: block; }
 .ad-goal .info-sec { margin: var(--sp-6) 0; }
 .ad-goal .now-text .ob-md { font-size: inherit; line-height: inherit; color: inherit; }
+.ad-bundle-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-2); }
 .ad-goal .now-text .ob-md > :first-child { margin-top: 0; }
 .ad-goal .now-text .ob-md > :last-child { margin-bottom: 0; }
 .ad-goal .now-text .ob-md > p { font-size: inherit; line-height: inherit; color: inherit; }
