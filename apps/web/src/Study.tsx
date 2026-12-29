@@ -53,7 +53,7 @@ function Bar({ value }: { value: number }) {
   return <span className="st-bar" role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${value}%` }} /></span>
 }
 
-/** 공부의 왼쪽 사이드바 (12/29): 맨 위 공부 현황 줄, 그 아래 주제마다 책 · 강의. 주제를 적지 않은 책은 맨 아래 */
+/** 공부의 왼쪽 사이드바 (12/29): 맨 위 「공부」 줄, 그 아래 주제마다 책 · 강의. 주제를 적지 않은 책은 맨 아래이고, 주제가 하나도 없으면 「목록」으로 묶는다 (12/29 사용자 「공부로 두고 목록을 아래에 두자」) */
 export function StudySide({ book, topic }: { book?: string; topic?: string }) {
   const { books } = useStudyBooks()
   const subjects = subjectsOf(books), loose = (books ?? []).filter((b) => !b.subject)
@@ -62,9 +62,9 @@ export function StudySide({ book, topic }: { book?: string; topic?: string }) {
     <div className="cn-side" data-ui="공부 목록">
       <SideTabs label={t('공부', 'Study')}>
       <div className="side-quick" data-ui="빠른 이동">
-        <SideRow on={!book && !topic} icon={Icon.study} label={t('공부 현황', 'Study overview')} data-ui="공부 줄" onClick={() => go({ page: 'study' })} />
+        <SideRow on={!book && !topic} icon={Icon.study} label={t('공부', 'Study')} data-ui="공부 줄" onClick={() => go({ page: 'study' })} />
         {subjects.map((s) => <Fragment key={s}><SideLabel>{s}</SideLabel>{books!.filter((b) => b.subject === s).map(row)}</Fragment>)}
-        {loose.length > 0 && <>{subjects.length > 0 && <SideLabel>{t('주제 없음', 'No topic')}</SideLabel>}{loose.map(row)}</>}
+        {loose.length > 0 && <><SideLabel>{subjects.length ? t('주제 없음', 'No topic') : t('목록', 'List')}</SideLabel>{loose.map(row)}</>}
       </div>
       </SideTabs>
     </div>
