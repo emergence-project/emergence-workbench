@@ -20,7 +20,7 @@ const HOLDS: Record<string, string> = {
 }
 
 /** 여러 기기로 쓰기를 켰을 때만 그 쪽에 있는 것 */
-const DEVICES_ON = t('서버 · 기기 목록 · 폰에서 보기 · 다른 컴퓨터의 프로젝트', 'Server, device list, On your phone, and projects on your other computers')
+const DEVICES_ON = t('서버 · 기기 목록 · 폰에서 보기 · 잠자지 않기 · 다른 컴퓨터의 프로젝트', 'Server, device list, On your phone, staying awake, and projects on your other computers')
 
 export function settingsScreens(multi: boolean, admin: boolean): { key: string; title: string; where: string; to: Route }[] {
   const settings = t('설정', 'Settings')

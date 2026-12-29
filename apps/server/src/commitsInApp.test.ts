@@ -41,4 +41,26 @@ describe('반영 커밋이 앱에 들어 있는가', () => {
     expect(await prChecker(path.join(dir, 'none'), head)(500)).toBeUndefined()
     fs.rmSync(dir, { recursive: true, force: true })
   })
+
+  it('GitHub의 「Merge pull request」로 합친 PR도 찾고, 그것을 되돌리면 false (12/29 피드백)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-prmerge-'))
+    const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }
+    const g = (...args: string[]) => execFileSync('git', args, { cwd: dir, env }).toString().trim()
+    const merge = (pr: number) => {
+      g('checkout', '-q', '-b', `b${pr}`); g('commit', '-q', '--allow-empty', '-m', `고침 ${pr}`); g('checkout', '-q', 'main')
+      g('merge', '-q', '--no-ff', '-m', `Merge pull request #${pr} from me/b${pr}`, '-m', '목차 고침', `b${pr}`)
+    }
+    g('init', '-q', '-b', 'main')
+    g('commit', '-q', '--allow-empty', '-m', 'a')
+    merge(600); merge(601)
+    g('commit', '-q', '--allow-empty', '-m', 'Revert "Merge pull request #601 from me/b601" (#602)'); const head = g('rev-parse', 'HEAD')
+    merge(603)
+    const check = prChecker(dir, head)
+    expect(await check(600)).toBe(true)
+    expect(await check(60)).toBe(false)
+    expect(await check(601)).toBe(false)
+    expect(await check(602)).toBe(true)
+    expect(await check(603)).toBe(false)
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
 })

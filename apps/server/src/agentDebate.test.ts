@@ -7,7 +7,7 @@ import type { AgentRunner, RunEvent, RunInput } from './agentChats.js'
 import { DebateChats, pickLine } from './agentDebate.js'
 import type { OtherRunners } from './agentOthers.js'
 
-type Ask = { prompt: string; model?: string; effort?: string }
+type Ask = { prompt: string; model?: string; effort?: string; signal?: AbortSignal }
 
 describe('토론', () => {
   const dirs: string[] = []
@@ -145,14 +145,15 @@ describe('토론', () => {
     expect(chats.get(id).items.find((x) => x.kind === 'member' && x.by === 'x-Antigravity')).toMatchObject({ text: '방장 답' })
   })
 
-  it('참가자가 하나면 열지 않는다 (기본은 방장 말고 방 사람)', async () => {
-    const { chats } = make(() => '', () => '')
+  it('부르지 않으면 방장 말고 방 사람 모두, 한 사람뿐이면 방장도 참가한다. 하나만 부르면 열지 않는다', async () => {
+    const { chats } = make(() => '판정: 맞음 — 됨', (p) => (stageOf(p) === 'sum' ? SUM : '판정: 맞음 — 그렇다'))
     const c = chats.talk('시작')
     await vi.waitFor(() => expect(chats.get(c.id).state).toBe('idle'))
-    expect(() => chats.send(c.id, { text: '/토론 맞아?' })).toThrow(/둘 이상/)
+    expect(() => chats.send(c.id, { text: '/토론 맞아? @codex' })).toThrow(/둘 이상/)
     expect(() => chats.send(c.id, { text: '/토론 @codex @gemini' })).toThrow(/물음/)
     // 열지 못한 말은 중앙에 남지 않는다 (입력란에 그대로 있어 다시 보내면 두 번 남았다)
     expect(chats.get(c.id).items.filter((x) => x.kind === 'user').map((x) => x.kind === 'user' && x.text)).toEqual(['시작'])
+    expect(chats.openDebate('맞아?', 'host').debate?.seats.map((s) => s.agent)).toEqual(['codex', 'claude-code'])
     chats.invite('gemini', 'user', 'talk')
     expect(chats.openDebate('맞아?', 'host').debate?.seats.map((s) => s.agent)).toEqual(['codex', 'gemini'])
   })
@@ -179,6 +180,115 @@ describe('토론', () => {
     await vi.waitFor(() => expect(chats.get(line.chat).state).toBe('idle'))
     expect(asked.filter((a) => stageOf(a.o.prompt) === 'sum')).toHaveLength(1)
     expect(chats.get(line.chat).items.filter((x) => x.kind === 'member' && x.stage === 'sum')).toHaveLength(1)
+  })
+
+  describe('물음과 결론의 짝 · 첨부 · 멈추기 · 결론 보존 (12/29)', () => {
+    const idle = (chats: DebateChats, id: string) => vi.waitFor(() => expect(chats.get(id).state).toBe('idle'))
+    const lineOf = (chats: DebateChats, central: string) => chats.get(central).items.find((x) => x.kind === 'debate')
+    /** 물음마다 다른 결론 */
+    const two = () => {
+      const second = (p: string) => p.includes('둘째는?')
+      return make((p) => (second(p) ? '판정: 틀림 — 아님' : '판정: 맞음 — 됨'), (p) => (stageOf(p) === 'sum' ? (second(p) ? '고른 안: 둘째 결론' : '고른 안: 첫 결론') : second(p) ? '판정: 틀림 — 아니다' : '판정: 맞음 — 그렇다'))
+    }
+
+    it('더 묻고 끝내면 뒤 물음과 뒤 결론을, 뒤 물음을 멈추고 끝내면 앞 물음과 앞 결론을 함께 남긴다', async () => {
+      const { chats } = two(), { central, id } = await open(chats, '/토론 첫째는? @codex @gemini')
+      chats.send(id, { text: '둘째는?' })
+      expect(lineOf(chats, central)).toMatchObject({ q: '둘째는?', state: 'running' })
+      await idle(chats, id)
+      chats.endDebate(id)
+      expect(chats.roomState().log.recent[0]).toMatchObject({ q: '둘째는?', line: '둘째 결론', votes: [{ agent: 'codex', v: 'no' }, { agent: 'gemini', v: 'no' }] })
+      expect(lineOf(chats, central)).toMatchObject({ q: '둘째는?', line: '둘째 결론', votes: ['no', 'no'] })
+
+      turns.length = 0
+      const { chats: late } = two(), b = await open(late, '/토론 첫째는? @codex @gemini')
+      late.send(b.id, { text: '둘째는?' })
+      late.stop(b.id)
+      late.endDebate(b.id)
+      expect(late.roomState().log.recent[0]).toMatchObject({ q: '첫째는?', line: '첫 결론', votes: [{ agent: 'codex', v: 'yes' }, { agent: 'gemini', v: 'yes' }] })
+      expect(lineOf(late, b.central)).toMatchObject({ q: '첫째는?', line: '첫 결론' })
+      late.send(b.central, { text: '계속' })
+      await vi.waitFor(() => expect(turns).toHaveLength(2))
+      expect(turns[1]).toContain('[Debate ended: "첫째는?" (Codex, Gemini) — agree — 첫 결론')
+      expect(turns[1]).toContain('A later question had no summary: "둘째는?"')
+    })
+
+    it('정리 없이 끝낸 토론은 판정 기록에 남기지 않고, 방장에게 결론이 없다고 알린다', async () => {
+      const { chats } = two()
+      const c = chats.talk('시작')
+      await idle(chats, c.id)
+      const d = chats.openDebate('첫째는?', 'user', ['codex', 'gemini'])
+      chats.stop(d.id)
+      chats.endDebate(d.id)
+      expect(chats.roomState().log.total).toBe(0)
+      chats.send(c.id, { text: '계속' })
+      await vi.waitFor(() => expect(turns).toHaveLength(2))
+      expect(turns[1]).toContain('[Debate ended without a summary: "첫째는?"')
+    })
+
+    it('붙인 것은 각자 답 · 비판 · 고친 답에 모두 가고, 더 물을 때도 다시 간다', async () => {
+      const { chats, asked } = make((p) => (stageOf(p) === 'critique' ? '→ 답 B: 틀림' : '판정: 틀림 — 아님'), (p) => (stageOf(p) === 'sum' ? SUM : stageOf(p) === 'critique' ? '→ 답 A: 틀림' : '판정: 맞음 — 됨'))
+      const c = chats.talk('시작')
+      await idle(chats, c.id)
+      chats.send(c.id, { text: '/토론 맞아? @codex @gemini', attach: [{ kind: 'selection', ref: 'notes/a.md', label: '고른 글', text: `E = kT ${'가'.repeat(1500)} 끝표시` }] })
+      const line = lineOf(chats, c.id)
+      if (line?.kind !== 'debate') throw new Error('토론 줄이 없다')
+      await idle(chats, line.chat)
+      expect(asked.filter((a) => stageOf(a.o.prompt) !== 'sum')).toHaveLength(6)
+      for (const a of asked) expect(a.o.prompt.includes('> E = kT'), stageOf(a.o.prompt)).toBe(stageOf(a.o.prompt) !== 'sum')
+      asked.length = 0
+      chats.send(line.chat, { text: '다시' })
+      await idle(chats, line.chat)
+      expect(asked[0]!.o.prompt).toContain('> E = kT')
+      expect(asked[0]!.o.prompt).toContain('끝표시')
+    })
+
+    it('토론을 멈추면 묻고 있던 실행도 끝난다', async () => {
+      const { chats, asked } = make(() => '', () => '', () => new Promise(() => {}))
+      const d = chats.openDebate('맞아?', 'user', ['codex', 'gemini'])
+      await vi.waitFor(() => expect(asked).toHaveLength(2))
+      chats.stop(d.id)
+      expect(asked.map((a) => a.o.signal?.aborted)).toEqual([true, true])
+      await vi.waitFor(() => expect(chats.get(d.id).items.flatMap((x) => (x.kind === 'member' ? [x.error] : []))).toEqual(['멈췄습니다', '멈췄습니다']))
+      expect(chats.roomState().asking).toEqual([])
+    })
+
+    it('앱이 닫히며 끊긴 토론은 오류나 정리로 넘어가지 않고, 다시 켜면 멈춘 토론이다', async () => {
+      const { chats, asked } = make(() => '', () => '', () => new Promise(() => {}))
+      const d = chats.openDebate('맞아?', 'user', ['codex', 'gemini'])
+      await vi.waitFor(() => expect(asked).toHaveLength(2))
+      chats.stopAll()
+      await new Promise((r) => setTimeout(r, 20))
+      expect(chats.get(d.id).state).toBe('running')
+      expect(chats.get(d.id).items.some((x) => x.kind === 'error')).toBe(false)
+    })
+
+    it('빈 답을 한 참가자는 비판과 정리에 들지 않는다', async () => {
+      const { chats, asked } = make(() => '', (p) => (stageOf(p) === 'sum' ? SUM : '판정: 맞음 — 됨'))
+      const { id } = await open(chats, '/토론 맞아? @codex @gemini')
+      expect(chats.get(id).items.find((x) => x.kind === 'member' && x.by === 'codex')).toMatchObject({ error: '답이 비었습니다' })
+      expect(asked.at(-1)!.o.prompt).not.toContain('답 A:')
+    })
+
+    it('물음 속의 @단어는 그대로 둔다', async () => {
+      const { chats } = two(), { id } = await open(chats, '/토론 @property가 맞아? @Codex랑 @Gemini')
+      expect(chats.get(id).debate?.q).toBe('@property가 맞아?')
+    })
+
+    it('방장이 받지 못한 결론은 앱이 다시 켜져도 남고, 한 번만 간다', async () => {
+      const { chats, dir } = two(), { central, id } = await open(chats, '/토론 첫째는? @codex @gemini')
+      chats.endDebate(id)
+      chats.stopAll()
+      const again = new DebateChats({ dir: path.join(dir, 'chats'), runner: fake, limit: 4, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {} })
+      again.send(central, { text: '계속' })
+      await vi.waitFor(() => expect(turns).toHaveLength(2))
+      expect(turns[1]).toContain('첫 결론')
+      await idle(again, central)
+      again.send(central, { text: '또' })
+      await vi.waitFor(() => expect(turns).toHaveLength(3))
+      expect(turns[2]).not.toContain('Debate ended')
+      expect(JSON.parse(fs.readFileSync(path.join(dir, 'agent-room-news.json'), 'utf8'))).toEqual([])
+    })
   })
 
   it('정리의 고른 안 줄을 뽑는다', () => {

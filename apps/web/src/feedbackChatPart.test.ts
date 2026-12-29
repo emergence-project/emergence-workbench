@@ -91,14 +91,14 @@ describe('sinceReport', () => {
   })
 
   it('does not count the notices the app sends (CI failed, conflict) as the user speaking', () => {
-    const src = fs.readFileSync(new URL('../../server/src/agentFeedbackTick.ts', import.meta.url), 'utf8')
+    const src = ['agentFeedbackTick', 'prClashChats'].map((f) => fs.readFileSync(new URL(`../../server/src/${f}.ts`, import.meta.url), 'utf8')).join('\n')
     const sends = src.split('\n').filter((l) => l.includes('this.send('))
     const notices = sends.flatMap((l) => {
-      const m = /text: t\((['`])((?:(?!\1).)*)\1(?:\.trim\(\))?, (['`])((?:(?!\3).)*)\3/.exec(l)
+      const m = /text: t\((['`])((?:\\.|(?!\1).)*)\1(?:\.trim\(\))?, (['`])((?:\\.|(?!\3).)*)\3/.exec(l)
       return m ? [m[2]!, m[4]!] : []
-    }).map((s) => s.replace('${c.ciRetries}', '1').replace("${ck.log ?? ''}", 'log'))
-    // 알림 둘(한국어 · 영어)과 이어 맡기는 지시문 하나: 보내는 곳이 늘면 그 글도 사용자의 말에서 빼야 한다
-    expect(notices).toHaveLength(4)
+    }).map((s) => s.replace('${c.ciRetries}', '1').replace("${ck.log ?? ''}", 'log').replaceAll('${pr}', '7').replaceAll('\\`', '`'))
+    // 알림 셋(한국어 · 영어)과 이어 맡기는 지시문 하나: 보내는 곳이 늘면 그 글도 사용자의 말에서 빼야 한다
+    expect(notices).toHaveLength(6)
     expect(sends.filter((l) => !l.includes('text: t(')).map((l) => /text: (\w+)\(/.exec(l)?.[1])).toEqual(['feedbackAgainPrompt'])
     for (const notice of notices) {
       expect(sinceReport([user('맡김'), answer(A), text('맺음말'), user(notice), at(text('고치는 중입니다'), '2026-12-23T02:00:00Z')], A), notice).toBeUndefined()

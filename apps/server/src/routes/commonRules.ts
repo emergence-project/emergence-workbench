@@ -15,6 +15,7 @@ import { hashOf, isInside, localDate, writeAtomic } from '../fsutil.js'
 import { pendingPaths, publishPaths } from '../pathsync.js'
 import { pullPersonal } from '../personalRepo.js'
 import { ConflictError, WorkbenchError } from '../workbench.js'
+import { fromScreen } from './claudeAccounts.js'
 import type { RouteContext } from './context.js'
 import { t } from '../i18n.js'
 
@@ -95,6 +96,8 @@ export function registerCommonRules(app: FastifyInstance, ctx: RouteContext): vo
   const store = commonRulesStore(ctx)
   app.get('/api/settings/common-rules', replies(C.CommonRulesView), async (): Promise<C.CommonRulesView> => store.view())
   app.put('/api/settings/common-rules', replies(C.CommonRulesSaved), async (req): Promise<C.CommonRulesSaved> => {
+    // 저장이 곧 사용자의 확인이라 화면의 사용자만. 에이전트는 지침 제안 카드로 낸다 (agentCentral.ts)
+    if (!fromScreen(req)) throw new WorkbenchError(403, t('공통 규칙은 사용자가 설정 화면에서만 고칩니다', 'Only you can edit the common rules, in Settings'))
     const { body, baseHash } = parseBody(C.CommonRulesBody, req.body)
     return store.save(body, baseHash)
   })

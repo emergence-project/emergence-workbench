@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { parseSubject } from './appupdate.js'
 import { git, GIT_TIMEOUT } from './git.js'
 import { withRepoLock } from './repoLock.js'
 import type { RepoGh } from './repoStatus.js'
@@ -51,7 +52,8 @@ export function commitChecker(root: string, running: string | (() => string), tt
 
 /**
  * PR 번호의 합친 커밋이 지금 돌고 있는 앱에 들어 있는가 (12/2 사용자 결정 「바깥에서도 ✓」): 앱 밖 에이전트의 처리는 commit이 "#n"뿐이라
- * 도는 커밋의 조상 가운데 제목이 「(#n)」으로 끝나는 커밋(squash 합치기의 제목)을 찾는다. 네트워크를 쓰지 않는다.
+ * 도는 커밋의 조상 가운데 제목이 「(#n)」으로 끝나는 커밋(squash 합치기)과 「Merge pull request #n …」인 커밋(GitHub에서 손으로 합친 것, 12/29)을
+ * 찾는다. 제목은 업데이트 이력과 같은 parseSubject로 읽는다. 네트워크를 쓰지 않는다.
  * - true: 들어 있다 · false: 없다 (아직 합치지 않았거나 앱이 더 옛것이거나 되돌림) · undefined: git을 읽지 못했다
  */
 export function prChecker(root: string, running: string | (() => string), ttlMs = 60_000) {
@@ -62,9 +64,9 @@ export function prChecker(root: string, running: string | (() => string), ttlMs 
       const head = now()
       if (!cached || cached.head !== head || Date.now() - cached.at >= ttlMs) {
         const subjects = (await git(root, ['log', '--format=%s', head])).split('\n')
-        const prs = new Set(subjects.flatMap((s) => { const m = /\(#(\d+)\)\s*$/.exec(s); return m ? [Number(m[1])] : [] }))
-        // 되돌린 PR(제목 「Revert "… (#n)"」)은 들어 있지 않은 것으로 본다 (12/2 검토)
-        for (const s of subjects) { const m = /^Revert ".*\(#(\d+)\)"/.exec(s); if (m) prs.delete(Number(m[1])) }
+        const prs = new Set(subjects.flatMap((s) => parseSubject(s).pr ?? []))
+        // 되돌린 PR(제목 「Revert "… (#n)"」 · 「Revert "Merge pull request #n …"」)은 들어 있지 않은 것으로 본다 (12/2 검토)
+        for (const s of subjects) { const pr = parseSubject(/^Revert "(.*)"/.exec(s)?.[1] ?? '').pr; if (pr) prs.delete(pr) }
         cached = { at: Date.now(), head, prs }
       }
       return cached.prs.has(pr)

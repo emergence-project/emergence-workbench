@@ -38,22 +38,31 @@ summary: "다른 대화의 PR을 기다리는 피드백을 「#n을 기다림」
 
 - [x] C1. 열려 있지 않은 PR 번호를 `waits_pr`로 보내면 거절하고 처리 기록이 바뀌지 않는다. (시험)
   - 근거: #1779 · `apps/server/src/feedbackWaits.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C2. PR이 열려 있는 동안 표와 보고서에 「#n을 기다림」이 보이고 「이대로 진행」은 보이지 않는다. (시험 · 그림)
   - 근거: #1779 · `apps/server/src/feedbackWaits.test.ts` · `apps/web/src/feedbackRowState.test.ts` · 2026-12-29에 main에서 `pnpm shots`의 그림 `feedback-wait`를 찍어 보았다. 표와 보고서에 「#234을 기다림」이 있고 「이대로 진행」은 없다.
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C3. 보고서에 그 PR의 제목, 맡은 대화, 검사 결과, 내 허락이 필요한지가 보인다. (그림)
   - 근거: #1779 · 2026-12-29에 main에서 `pnpm shots`의 그림 `feedback-wait`를 찍어 보았다. 「기다리는 PR」 줄에 제목, 맡은 대화, 검사 통과, 내 허락이 필요하다는 말이 있다.
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C4. 맡은 대화의 이름을 누르면 그 대화가 열린다. 앱의 대화가 만들지 않은 PR이면 PR의 주소가 열리고 「합치기 요청」은 없다. (시험)
   - 근거: #1779 · `apps/server/src/feedbackWaits.test.ts` · `apps/web/src/FeedbackWait.test.tsx`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C5. 「합치기 요청」을 두 번 눌러도 글은 한 번만 간다. 앱을 다시 켠 뒤에도 같다. 누른 뒤에는 「요청했습니다.」가 보인다. (시험 · 그림)
   - 근거: #1779 (요청한 뒤의 화면을 찍어 본 기록) · `apps/server/src/feedbackWaits.test.ts` · `apps/web/src/FeedbackWait.test.tsx`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C6. 「합치기 요청」은 합치기를 부르지 않는다. 고위험 PR은 전처럼 허락 카드에서 사용자가 허락해야 합쳐지고, 고위험이 아닌 PR은 전처럼 합치기 설정을 따른다. (시험)
   - 근거: #1779 · `apps/server/src/feedbackWaits.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C7. PR이 합쳐지거나 닫히면 기다리던 대화가 한 번만 깨어난다. PR을 읽지 못한 동안에는 깨어나지 않는다. (시험)
   - 근거: #1779 · `apps/server/src/feedbackWaits.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C8. 사용자가 기다리는 피드백에 코멘트를 보내면 에이전트 차례가 된다. (시험)
   - 근거: #1779 · `apps/server/src/feedbackWaits.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - [x] C9. `waits_pr`이 없는 기록의 차례는 전과 같다. `docs/feedback/cases.json`이 모두 통과한다. (시험)
   - 근거: #1779 · `docs/feedback/cases.json` · `packages/core/src/feedback-cases.test.ts`
+  - 확인: 2026-12-29 · 맞음 · 앱이 연 확인 대화
 - C10. 실제로 기다리는 피드백에서 「합치기 요청」이 맡은 대화를 깨운다. (사용자 확인)
   - 해 보기: 다른 PR을 기다리는 피드백을 열고 「합치기 요청」을 누르면 맡은 대화가 이어서 일한다 · 화면 #/feedback
 

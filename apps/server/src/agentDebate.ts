@@ -5,17 +5,20 @@
  *   중앙에는 「토론 · 물음 · 결과 · 열기」 한 줄(kind debate)만 남고, 끝내면 그 줄에 결론이 적히며 방장은 다음 차례 앞에 결론을 받는다.
  * - 사회는 앱이 한다(정해진 차례, 에이전트가 진행하지 않는다): ① 각자 답 — 서로 못 보고 동시에 ② 서로 비판 — 이름을 가리고 「답 A · 답 B」로
  *   ③ 고친 답 — 입장을 바꾸려면 「새 근거:」 한 줄 ④ 정리 — 정리 모델(기본 Claude)이 투표하지 않고 이름을 가린 마지막 답으로 세 줄.
+ * - 붙인 것(파일 · 고른 글)은 정리 말고 모든 단계의 물음에 담는다 (12/29, roomAttach.ts). 단계마다 새로 묻는 실행이라 앞 단계에서 본 것을 기억하지 못한다.
  * - 모두 같은 판정이면 비판을 건너뛴다(skip). 비판은 rounds 차례(0 · 1 · 2, 기본 1).
  * - 「토론 끝내기」: 토론 기록에 한 줄, 중앙 줄에 결론, 대화는 보관함(지우지 않음). 더 물으면 1단계부터 다시 돈다(보관함에 있으면 꺼낸다).
  * 참가자 · 정리의 모델 · 생각 수준은 토론마다 고르고, 고른 값은 다음 토론의 기본이 된다(방 상태의 debate).
  */
-import { CENTRAL_RID, DEBATE_RID, type AgentKind, type Chat, type ChatItem, type ChatMessageBody, type Debate, type DebateSeat, type DebateSettingsBody, type RoomVerdict } from '@rw/core/contract/agentChats'
-import { mentionsOf, roomName, tallyOf, verdictOf } from '@rw/core'
+import { CENTRAL_RID, DEBATE_RID, type AgentKind, type Attach, type Chat, type ChatItem, type ChatMessageBody, type Debate, type DebateSeat, type DebateSettingsBody, type RoomVerdict } from '@rw/core/contract/agentChats'
+import { mentionsOf, roomName, tallyOf, verdictOf, withoutCalls } from '@rw/core'
 import { clip, type Stored } from './agentChats.js'
 import { CloudChats } from './agentCloud.js'
 import { t } from './i18n.js'
 import { WorkbenchError } from './workbench.js'
 import { relayTag } from './agentRelay.js'
+import { EMPTY } from './agentRoom.js'
+import { askedText } from './roomAttach.js'
 
 type Member = Extract<ChatItem, { kind: 'member' }>
 type DStored = Stored & { debate: Debate }
@@ -85,6 +88,8 @@ const unanimous = (xs: Member[]): boolean => {
 export class DebateChats extends CloudChats {
   /** 토론마다 지금 도는 차례의 번호. 멈추거나 다시 돌리면 올려서, 앞 차례는 다음 단계로 가지 않는다 (멈춘 바로 뒤 더 물으면 앞 차례가 되살아나 두 차례가 함께 돌았다) */
   private readonly runs = new Map<string, number>()
+  /** 토론마다 지금 도는 차례를 멈추는 손잡이: 묻고 있는 실행도 함께 끝낸다 (12/29) */
+  private readonly cuts = new Map<string, AbortController>()
 
   constructor(...a: ConstructorParameters<typeof CloudChats>) {
     super(...a)
@@ -114,10 +119,11 @@ export class DebateChats extends CloudChats {
     return super.create(...a)
   }
 
-  /** 토론 열기: agents가 없으면 방장 말고 방 사람 모두. 둘 이상이어야 서로 비판한다 */
-  openDebate(q: string, by: 'user' | 'host', agents?: AgentKind[], attach?: ChatMessageBody['attach']): Chat {
+  /** 토론 열기: agents가 없으면 방장 말고 방 사람 모두, 그것이 한 사람뿐이면 방장도 (12/29). 둘 이상이어야 서로 비판한다 */
+  openDebate(q: string, by: 'user' | 'host', agents?: AgentKind[], m: Pick<ChatMessageBody, 'attach' | 'images'> = {}): Chat {
     if (!this.groupRoom()) throw new WorkbenchError(404, t('단체방 · 토론이 꺼져 있습니다', 'Group room and debate are off'))
-    const who = [...new Set(agents?.length ? agents : this.saved.members.filter((m) => m.agent !== this.saved.host).map((m) => m.agent))]
+    const others = this.saved.members.map((x) => x.agent).filter((a) => a !== this.saved.host)
+    const who = [...new Set(agents?.length ? agents : others.length === 1 ? [...others, this.saved.host] : others)]
     if (who.length < 2) throw new WorkbenchError(400, t('토론에는 참가자가 둘 이상 필요합니다. @Codex @Gemini처럼 부르거나 방에 초대하세요', 'A debate needs at least two participants. Call them like @Codex @Gemini or invite them to the room'))
     if (who.length > LABELS.length) throw new WorkbenchError(400, t(`토론에는 ${LABELS.length}명까지 둡니다`, `A debate holds at most ${LABELS.length}`))
     const at = now(), d = this.saved.debate, central = this.central()
@@ -125,27 +131,30 @@ export class DebateChats extends CloudChats {
       id: this.newChatId(new Date(at)), rid: DEBATE_RID,
       title: clip(q.split('\n')[0]!.trim(), 60), agent: d.judge.agent, scope: { kind: 'all' }, write: 'read', state: 'running', mode: 'edit',
       model: d.judge.model ?? 'default', effort: d.judge.effort ?? 'medium', claims: [], changed: [], todos: [], created: at, updated: at,
-      items: [{ kind: 'user', at, text: q, ...(attach?.length && { attach: attach.map((a) => ({ ...a, ...(a.text && { text: clip(a.text, 600) }) })) }) }],
+      items: [{ kind: 'user', at, text: q, ...shown(m.attach) }],
       debate: { q, seats: who.map((a) => this.seatOf(a)), judge: { ...d.judge }, rounds: d.rounds, skip: d.skip, step: 'answer', round: 0, by, ...(central && { central: central.id }) },
     }
     this.chats.set(c.id, c)
     if (central) { central.items.push({ kind: 'debate', at, chat: c.id, q: clip(q, 300), by, state: 'running' }); this.touch(central) }
     this.touch(c)
-    this.go(c, q)
+    this.go(c, q, askedText(q, m))
     return this.get(c.id)
   }
 
   /** 네 단계를 돌린다. 도중에 실패하면(대화 파일을 못 씀 등) 「도는 중」으로 남기지 않고 오류로 멈춘다 */
-  private go(c: DStored, q: string): void {
+  private go(c: DStored, q: string, asked: Promise<string>): void {
     const run = (this.runs.get(c.id) ?? 0) + 1
     this.runs.set(c.id, run)
+    this.cuts.get(c.id)?.abort()
+    const cut = new AbortController()
+    this.cuts.set(c.id, cut)
     const live = () => this.runs.get(c.id) === run && this.chats.get(c.id) === c
-    void this.runDebate(c, q, live).catch((e: unknown) => {
+    void asked.then((full) => (live() ? this.runDebate(c, q, full, live, cut.signal) : undefined)).catch((e: unknown) => {
       if (!live()) return
       c.state = 'error'; c.debate.step = 'done'
       c.items.push({ kind: 'error', at: now(), text: clip(e instanceof Error ? e.message : String(e), 500) })
       try { this.line(c, { state: 'done' }); this.touch(c) } catch { /* 쓰지 못해도 상태는 고쳤다 */ }
-    })
+    }).finally(() => { if (this.cuts.get(c.id) === cut) this.cuts.delete(c.id) })
   }
 
   /** 받는 이: 중앙의 /토론은 토론을 열고, 토론 대화의 말은 1단계부터 다시 돈다 */
@@ -154,14 +163,18 @@ export class DebateChats extends CloudChats {
     if (isDebate(c)) return this.more(c, m)
     // 단체방 · 토론이 꺼져 있으면(12/2 새 설치) /토론은 보통 말로 중앙에게 간다
     if (c.rid === CENTRAL_RID && prompt === undefined && this.groupRoom() && OPEN.test(m.text)) {
-      const q = m.text.replace(OPEN, '').replace(/(^|\s)@\S+/g, ' ').replace(/[ \t]+/g, ' ').trim()
-      if (!q) throw new WorkbenchError(400, t('/토론 뒤에 물음을 적어 주세요', 'Write the question after /debate'))
       // 더한 에이전트도 Codex · Gemini처럼 방에 없어도 @이름으로 참가자가 된다
-      const agents = mentionsOf(m.text, [...this.saved.members.map((x) => x.agent), ...(this.deps.customIds?.() ?? [])]).filter((a): a is AgentKind => a !== 'all')
+      const known = [...this.saved.members.map((x) => x.agent), ...(this.deps.customIds?.() ?? [])]
+      const q = withoutCalls(m.text.replace(OPEN, ''), known)
+      if (!q) throw new WorkbenchError(400, t('/토론 뒤에 물음을 적어 주세요', 'Write the question after /debate'))
+      const agents = mentionsOf(m.text, known).filter((a): a is AgentKind => a !== 'all')
       const mine: ChatItem = { kind: 'user', at: now(), text: m.text }
       c.items.push(mine)
       // 열지 못하면(참가자가 모자람 등) 보낸 말을 남기지 않는다: 입력란에 그대로 있어 다시 보내면 두 번 남았다
-      try { this.openDebate(q, 'user', agents.length ? agents : undefined, m.attach) } catch (e) { c.items.splice(c.items.lastIndexOf(mine), 1); throw e }
+      try {
+        // 올린 파일은 보낸 곳인 중앙 대화의 것이 되고, 토론은 그 경로를 읽는다
+        this.openDebate(q, 'user', agents.length ? agents : undefined, this.deps.uploads ? this.deps.uploads.take(id, m).m : m)
+      } catch (e) { c.items.splice(c.items.lastIndexOf(mine), 1); throw e }
       return this.get(id)
     }
     return super.send(id, m, prompt)
@@ -170,28 +183,56 @@ export class DebateChats extends CloudChats {
   /** 토론에서 더 묻기: 앞 정리를 맥락으로 1단계부터 */
   private more(c: DStored, m: ChatMessageBody): Chat {
     if (c.state === 'running') throw new WorkbenchError(409, t('토론이 도는 중입니다. 정리가 끝난 뒤 더 물어 주세요', 'The debate is running. Ask more after the summary'))
+    if (this.deps.uploads) ({ m } = this.deps.uploads.take(c.id, m))
+    // 앞에서 붙인 것도 다시 담는다: 참가자는 앞 차례를 기억하지 못한다. 그사이 없어진 파일은 뺀다
+    const attach = [...(m.attach ?? []), ...this.earlier(c)]
     if (c.archived) c.archived = false
     delete c.debate.ended
-    c.items.push({ kind: 'user', at: now(), text: m.text, ...(m.attach?.length && { attach: m.attach.map((a) => ({ ...a, ...(a.text && { text: clip(a.text, 600) }) })) }) })
+    c.items.push({ kind: 'user', at: now(), text: m.text, ...shown(m.attach) })
     c.state = 'running'
-    this.line(c, { state: 'running' })
+    // 중앙 줄은 지금 도는 물음을 보인다 (12/29, 전에는 첫 물음 옆에 뒤 물음의 결론이 붙었다)
+    this.line(c, { state: 'running', q: clip(m.text, 300) })
     this.touch(c)
-    this.go(c, m.text)
+    this.go(c, m.text, askedText(m.text, { ...m, attach }))
     return this.get(c.id)
+  }
+
+  /** 이 토론에 앞서 붙인 것 (화면이 저절로 붙인 문서는 빼고, 같은 것은 한 번) */
+  private earlier(c: DStored): Attach[] {
+    const out = new Map<string, Attach>()
+    for (const it of c.items) {
+      if (it.kind !== 'user') continue
+      for (const a of it.attach ?? []) {
+        if (a.onScreen) continue
+        const got = a.kind === 'upload' ? this.again(c, a) : a
+        if (got) out.set(`${got.kind} ${got.ref} ${got.text ?? ''}`, got)
+      }
+    }
+    return [...out.values()]
+  }
+  /** 앞서 올린 파일을 다시 읽을 수 있는 경로로 (토론 대화의 것이거나, /토론을 보낸 중앙 대화의 것). 없으면 undefined */
+  private again(c: DStored, a: Attach): Attach | undefined {
+    for (const id of [c.id, c.debate.central]) {
+      if (!id || !this.deps.uploads) continue
+      try { return this.deps.uploads.take(id, { attach: [a] }).m.attach?.[0] } catch { /* 그 대화의 것이 아니다 */ }
+    }
+    return undefined
   }
 
   /** 앞 정리와 앞 물음 (더 묻기의 맥락) */
   private context(c: Stored): string { return debateContext(c) }
 
   /** 한 자리에게 묻고 답을 대화에 남긴다 */
-  private async say(c: Stored, seat: DebateSeat, stage: Member['stage'], round: number, label: string | undefined, prompt: string): Promise<Member> {
+  private async say(c: Stored, seat: DebateSeat, stage: Member['stage'], round: number, label: string | undefined, prompt: string, cut: AbortSignal): Promise<Member> {
     const it: Member = { kind: 'member', at: now(), by: seat.agent, stage, ...(round && { round }), ...(label && { label }) }
     c.items.push(it)
     this.asking.set(seat.agent, (this.asking.get(seat.agent) ?? 0) + 1)
     this.touch(c)
     const t0 = Date.now()
     try {
-      it.text = clip((await this.oneShot(seat.agent, prompt, seat)).trim() || t('(답이 비었습니다)', '(empty answer)'), 8000)
+      const answer = (await this.oneShot(seat.agent, prompt, seat, undefined, cut)).trim()
+      if (!answer) throw new Error(EMPTY())
+      it.text = clip(answer, 8000)
       const v = stage === 'sum' ? undefined : verdictOf(it.text)
       if (v) it.verdict = v
     } catch (e) {
@@ -206,13 +247,13 @@ export class DebateChats extends CloudChats {
     return it
   }
 
-  /** 네 단계 (사회 = 앱) */
-  private async runDebate(c: DStored, q: string, live: () => boolean): Promise<void> {
+  /** 네 단계 (사회 = 앱). asked = 붙인 것까지 담은 물음 */
+  private async runDebate(c: DStored, q: string, asked: string, live: () => boolean, cut: AbortSignal): Promise<void> {
     const d = c.debate, seats = d.seats.map((s) => ({ ...s })), labels = seats.map((_, i) => LABELS[i]!)
     const ctx = this.context(c)
     const step = (s: typeof d.step, round = d.round) => { d.step = s; d.round = round; this.touch(c) }
     step('answer', 0)
-    let now_ = await Promise.all(seats.map((s, i) => this.say(c, s, 'answer', 0, labels[i], answerPrompt(q, ctx, s.agent))))
+    let now_ = await Promise.all(seats.map((s, i) => this.say(c, s, 'answer', 0, labels[i], answerPrompt(asked, ctx, s.agent), cut)))
     const changed = new Set<number>()
     let rounds = 0
     for (let r = 1; r <= d.rounds && live(); r++) {
@@ -221,11 +262,11 @@ export class DebateChats extends CloudChats {
       if (ok.length < 2) break
       rounds = r
       step('critique', r)
-      const crit = await Promise.all(ok.map((x) => this.say(c, seats[x.i]!, 'critique', r, labels[x.i], critiquePrompt(q, { label: labels[x.i]!, text: x.text }, ok.filter((o) => o.i !== x.i).map((o) => ({ label: labels[o.i]!, text: o.text }))))))
+      const crit = await Promise.all(ok.map((x) => this.say(c, seats[x.i]!, 'critique', r, labels[x.i], critiquePrompt(asked, { label: labels[x.i]!, text: x.text }, ok.filter((o) => o.i !== x.i).map((o) => ({ label: labels[o.i]!, text: o.text }))), cut)))
       if (!live()) break
       step('revise', r)
-      const got = await Promise.all(ok.map((x, k) => this.say(c, seats[x.i]!, 'revise', r, labels[x.i], revisePrompt(q, { label: labels[x.i]!, text: x.text },
-        crit.flatMap((cr, j) => (j !== k && cr.text ? [{ label: labels[ok[j]!.i]!, text: cr.text }] : []))))))
+      const got = await Promise.all(ok.map((x, k) => this.say(c, seats[x.i]!, 'revise', r, labels[x.i], revisePrompt(asked, { label: labels[x.i]!, text: x.text },
+        crit.flatMap((cr, j) => (j !== k && cr.text ? [{ label: labels[ok[j]!.i]!, text: cr.text }] : []))), cut)))
       const next = now_.slice()
       got.forEach((g, k) => {
         const i = ok[k]!.i, before = now_[i]!
@@ -241,7 +282,7 @@ export class DebateChats extends CloudChats {
     const finals = now_.flatMap((x, i) => (x.text ? [{ label: labels[i]!, text: x.text, changed: changed.has(i) }] : []))
     // 아무도 답하지 못했으면(연결 안 됨 등) 정리하지 않는다: 답 없이 물으면 정리 모델이 없는 답을 지어 「고른 안」을 적는다
     if (!finals.length) throw new WorkbenchError(502, t('참가자가 모두 답하지 못해 정리하지 않았습니다. 위 오류를 확인하고 다시 물어 주세요', 'No participant could answer, so there is no summary. Check the errors above and ask again'))
-    const sum = await this.say(c, d.judge, 'sum', rounds, undefined, sumPrompt(q, finals, rounds > 0))
+    const sum = await this.say(c, d.judge, 'sum', rounds, undefined, sumPrompt(q, finals, rounds > 0), cut)
     sum.votes = votes
     if (changed.size) sum.changed = changed.size
     if (!live()) return
@@ -282,16 +323,21 @@ export class DebateChats extends CloudChats {
   endDebate(id: string): Chat {
     const c = this.debateOf(id), d = c.debate
     if (c.state === 'running') throw new WorkbenchError(409, t('토론이 도는 중입니다. 멈추거나 정리를 기다려 주세요', 'The debate is running. Stop it or wait for the summary'))
-    const sum = c.items.slice().reverse().find((x): x is Member => x.kind === 'member' && x.stage === 'sum')
-    const votes = sum?.votes ?? [], finals = new Map<AgentKind, RoomVerdict>()
-    for (const it of c.items) if (it.kind === 'member' && it.verdict && (it.stage === 'answer' || it.stage === 'revise')) finals.set(it.by, it.verdict)
-    const line = sum?.text ? pickLine(sum.text) : undefined
+    const got = conclusionOf(c.items)
     d.ended = now()
     d.step = 'done'
-    this.addLog({ at: d.ended, q: clip(d.q.replace(/\s+/g, ' ').trim(), 200), mode: 'debate', votes: [...finals].map(([agent, v]) => ({ agent, v })), flipped: false, chat: c.id, rounds: sum?.round ?? 0, ...(sum?.changed && { changed: sum.changed }), ...(line && { line }) })
-    this.line(c, { state: 'ended', ...(votes.length && { votes }), ...(line && { line }) })
-    const tally = tallyOf(votes)
-    this.news.push(`[Debate ended: "${clip(d.q, 200)}" (${d.seats.map((s) => roomName(s.agent)).join(', ')})${tally ? ` — ${tally.agree ? 'agree' : 'split'}` : ''}${line ? ` — ${line}` : ''}. The user may ask you to act on it.]`)
+    const who = d.seats.map((x) => roomName(x.agent)).join(', '), last = c.items.slice().reverse().find((x) => x.kind === 'user' && !x.nudge)
+    if (got) {
+      const { sum, finals } = got, q = got.q ?? d.q, votes = sum.votes ?? [], line = pickLine(sum.text), tally = tallyOf(votes)
+      this.addLog({ at: d.ended, q: clip(q.replace(/\s+/g, ' ').trim(), 200), mode: 'debate', votes: finals, flipped: false, chat: c.id, rounds: sum.round ?? 0, ...(sum.changed && { changed: sum.changed }), ...(line && { line }) })
+      this.line(c, { state: 'ended', q: clip(q, 300), ...(votes.length && { votes }), ...(sum.changed && { changed: sum.changed }), ...(line && { line }) })
+      const later = got.later && last?.kind === 'user' ? ` A later question had no summary: "${clip(last.text, 200)}".` : ''
+      this.addNews(`[Debate ended: "${clip(q, 200)}" (${who})${tally ? ` — ${tally.agree ? 'agree' : 'split'}` : ''}${line ? ` — ${line}` : ''}.${later} The user may ask you to act on it.]`)
+    } else {
+      // 정리가 없으면 결론도 없다: 판정 기록에 남기지 않는다
+      this.line(c, { state: 'ended' })
+      this.addNews(`[Debate ended without a summary: "${clip(last?.kind === 'user' ? last.text : d.q, 200)}" (${who}). There is no conclusion.]`)
+    }
     c.archived = true
     this.touch(c)
     return this.get(id)
@@ -302,6 +348,7 @@ export class DebateChats extends CloudChats {
     if (!isDebate(c)) return super.stop(id, by)
     if (c.state === 'running') {
       this.runs.set(id, (this.runs.get(id) ?? 0) + 1)
+      this.cuts.get(id)?.abort()
       c.state = 'stopped'
       c.debate.step = 'done'
       c.items.push({ kind: 'error', at: now(), text: t('토론을 멈췄습니다. 더 물으면 1단계부터 다시 돕니다', 'Stopped the debate. Ask more to start again from step 1') })
@@ -310,6 +357,32 @@ export class DebateChats extends CloudChats {
     }
     return this.get(id)
   }
+
+  override stopAll(): void {
+    // 끊긴 답을 보고 다음 단계나 오류로 넘어가지 않게 한다: 도는 중으로 남아, 다시 켤 때 멈춘 것으로 맞춘다
+    for (const id of this.cuts.keys()) this.runs.set(id, (this.runs.get(id) ?? 0) + 1)
+    for (const x of this.cuts.values()) x.abort()
+    super.stopAll()
+  }
+}
+
+const lastAt = (xs: ChatItem[], f: (x: ChatItem) => boolean): number => xs.map(f).lastIndexOf(true)
+/** 붙인 것은 줄이지 않고 남긴다: 더 물을 때 이것을 다시 보낸다 (earlier) */
+const shown = (attach?: Attach[]) => (attach?.length ? { attach } : {})
+
+/**
+ * 토론의 결론 (12/29): 정리까지 끝난 마지막 물음과 그 정리, 그 물음에서 참가자마다 마지막 판정.
+ * 물음 · 정리 · 판정을 한 물음에서만 모은다. later = 그 뒤에 정리 없이 멈춘 물음이 있다. 정리가 하나도 없으면 undefined
+ */
+export function conclusionOf(items: ChatItem[]): { q?: string; sum: Member & { text: string }; finals: { agent: AgentKind; v: RoomVerdict }[]; later: boolean } | undefined {
+  const summed = (x: ChatItem): x is Member & { text: string } => x.kind === 'member' && x.stage === 'sum' && !!x.text
+  const asks = (x: ChatItem) => x.kind === 'user' && !x.nudge
+  const at = lastAt(items, summed), sum = items[at]
+  if (!sum || !summed(sum)) return undefined
+  const from = lastAt(items.slice(0, at), asks), ask = items[from]
+  const finals = new Map<AgentKind, RoomVerdict>()
+  for (const it of items.slice(from + 1, at)) if (it.kind === 'member' && it.verdict && (it.stage === 'answer' || it.stage === 'revise')) finals.set(it.by, it.verdict)
+  return { ...(ask?.kind === 'user' && { q: ask.text }), sum, finals: [...finals].map(([agent, v]) => ({ agent, v })), later: items.slice(at + 1).some(asks) }
 }
 
 /** 정리의 「고른 안」 줄 (없으면 첫 줄) */

@@ -99,7 +99,7 @@ describe.skipIf(process.platform === 'win32')('프로젝트 대화의 파일 쓰
     })
 
     it('안내가 판정과 같은 말을 한다: 노트는 그 범위만, 코드와 자료는 저장소 어디나. 읽기 전용이면 그 말이 없다', () => {
-      const o = { rid: 'p', title: 'P', write: 'notes' as const, others: [], boxed: true }, open = 'code and data may be changed anywhere in this repository'
+      const o = { rid: 'p', title: 'P', write: 'notes' as const, others: [], boxed: true }, open = 'code and data anywhere in this repository'
       for (const scope of narrow) {
         const b = briefFor({ ...o, scope })
         expect(b).toContain(open)

@@ -328,7 +328,7 @@ describe('ACP 실행기 (가짜 에이전트)', () => {
     expect((await go({ model: 'm1', sessionId: 's-warn', prompt: 'hi' })).notices).toEqual(ok.notices)
     // 적용하지 못했다: 그 까닭과 경고를 그대로
     const bad = await go({ model: 'gone' })
-    expect(bad.notices).toEqual([{ type: 'notice', warn: true, text: '고른 모델을 적용하지 못했습니다: gone (Unknown model gone)' }, { type: 'notice', warn: true, text: WARN }])
+    expect(bad.notices).toEqual([{ type: 'notice', warn: true, model: true, text: '고른 모델을 적용하지 못했습니다: gone (Unknown model gone)' }, { type: 'notice', warn: true, text: WARN }])
     // 기본 모델: 앱이 바꾸지 않았으니 경고가 맞다
     expect((await go({})).notices).toEqual([{ type: 'notice', warn: true, text: WARN }])
   })

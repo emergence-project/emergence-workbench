@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { reportScreenError } from './api/appHistory'
 import { t } from './i18n'
 import { EmptyBox } from './parts/Empty'
 import { Button } from './parts/Button'
@@ -14,7 +15,7 @@ export class CrashScreen extends Component<{ children: ReactNode; inside?: boole
   state: { error: Error | null } = { error: null }
   static getDerivedStateFromError(error: Error) { return { error } }
   componentDidUpdate(prev: { resetKey?: string }) { if (this.state.error && prev.resetKey !== this.props.resetKey) this.setState({ error: null }) }
-  componentDidCatch(error: Error, info: ErrorInfo) { console.error('screen crashed', error, info.componentStack) }
+  componentDidCatch(error: Error, info: ErrorInfo) { console.error('screen crashed', error, info.componentStack); reportScreenError(error, info.componentStack) }
   render() {
     const { error } = this.state
     if (!error) return this.props.children

@@ -16,7 +16,7 @@ export const devicesApi = {
   setOpenServer: (on: boolean) => req('/api/chat-place/open', send('PUT', { on })).then((r) => json<ChatPlace>(r)),
   /** 설정 › 고급 › 「여러 기기로 쓰기」 (12/2): 꺼져 있으면 여러 기기 칸을 감춘다 (multiDevice.ts) */
   multiDevice: () => req('/api/multi-device').then((r) => json<MultiDevice>(r)),
-  setMultiDevice: (on: boolean) => req('/api/multi-device', send('PUT', { on })).then((r) => json<MultiDevice>(r)),
+  setMultiDevice: (v: { on?: boolean; awake?: boolean }) => req('/api/multi-device', send('PUT', v)).then((r) => json<MultiDevice>(r)),
   logout: (name: string, password: string) => req(`/api/devices/${enc(name)}/logout`, sendSecured('POST', {}, password)).then((r) => json<Devices>(r)),
   /** 다른 기기에 「지금 업데이트」 (11/29): 그 컴퓨터가 다음에 서버에 알릴 때 받아, 대화를 기다리지 않고 새 버전으로 다시 시작한다 */
   update: (name: string) => req(`/api/devices/${enc(name)}/update`, send('POST', {})).then((r) => json<Devices>(r)),

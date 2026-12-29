@@ -92,7 +92,7 @@ export type RunEvent =
   /** 요약하는 중 */
   | { type: 'status'; compacting: boolean }
   /** 에이전트 프로그램의 알림 (답변이 아니다, agentAcp.ts) */
-  | { type: 'notice'; text: string; warn?: true }
+  | { type: 'notice'; text: string; warn?: true; /** 고른 모델을 적용하지 못했다 (방 · 토론은 이때 답을 받지 않는다, agentReviewers.ts) */ model?: true }
   /** 뒤에서 도는 명령 수가 바뀜 */
   | { type: 'tasks'; count: number }
   /** 백그라운드 일(하위 에이전트 · 뒤에서 도는 명령 · 모니터) 하나가 시작 · 바뀜 · 끝남 (agentJobs.ts) */
@@ -113,6 +113,6 @@ export type Turn = { prompt: string; images?: ImageIn[]; apart?: true }
  * usage = 계정 하나(env의 계정 폴더)의 5시간 · 주간 한도를 Claude Code에게 묻는다 (/usage, 토큰을 쓰지 않음)
  */
 export type AgentRunner = ((input: RunInput) => AsyncIterable<RunEvent>) & { models?: () => Promise<ModelChoice[]>; side?: (o: OneShot) => Promise<string>; review?: (o: OneShot) => Promise<string>; usage?: (env: Record<string, string>) => Promise<Limits | undefined> }
-/** 한 번 묻기: model · effort = 토론 자리의 모델 · 생각 수준 (없으면 실행기의 기본) */ export type OneShot = { prompt: string; cwd: string; model?: string; effort?: ChatEffort; onModel?: OnModel }
+/** 한 번 묻기: model · effort = 토론 자리의 모델 · 생각 수준 (없으면 실행기의 기본) */ export type OneShot = { prompt: string; cwd: string; model?: string; effort?: ChatEffort; onModel?: OnModel; /** 멈추면 그 실행의 프로세스도 끝낸다 (12/29) */ signal?: AbortSignal }
 /** 실행 프로그램이 그 답에 쓴 모델을 알린다 (12/26). 고른 값을 되돌려 보내지 않는다: 프로그램이 알리지 않으면 부르지 않는다 */
 export type OnModel = (used: { model: string; effort?: string }) => void
