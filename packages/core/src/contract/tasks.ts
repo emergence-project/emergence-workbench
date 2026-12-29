@@ -226,6 +226,8 @@ export const NewTaskBody = z.object({
   start: TaskStart.optional(),
   /** 이 질문 · 지시 기록에서 전환한다: 원문을 1절에 인용하고 기록에 작업 경로를 적는다 (형식 2, 사용자만) */
   record: z.object({ target: z.string().min(1), id: z.string().min(1) }).strict().optional(),
+  /** 이 제안을 작업으로 만든다 (명세 164, 사용자만): 작업의 참고 자료에 제안의 파일을, 제안에 작업의 id를 적는다. 대화는 열지 않는다 */
+  proposal: z.object({ id: z.string().min(1), baseHash }).strict().optional(),
 })
 /** POST claims-from-chat: 대화의 답에서 고른 문장을 주장으로. at = 그 답의 시각 */
 export const KeepClaimBody = z.object({ chat: z.string().min(1), at: z.string().min(1), statement: z.string().min(1).max(4000) }).strict()

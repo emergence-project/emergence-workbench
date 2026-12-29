@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import YAML from 'yaml'
-import { CLAIM_ID } from '@rw/core/contract/tasks'
+import { CLAIM_ID, type Task } from '@rw/core/contract/tasks'
 import * as C from '@rw/core/contract/projectProposals'
 import { frontMatter, proposalState, stamp } from '@rw/core'
 import { hashOf, isBackupCopy, localDate, writeAtomic } from './fsutil.js'
@@ -14,7 +14,7 @@ import { t } from './i18n.js'
 import { bibKeys } from './libraryBib.js'
 import { langFileCache } from './readCache.js'
 import { datedId } from './taskId.js'
-import { taskExists, readTask } from './tasks.js'
+import { createTask, readTask, scanTasks, taskExists, type NewTask } from './tasks.js'
 import { readRuns } from './taskRuns.js'
 import { assertRealInside, ConflictError, WorkbenchError, type Workbench } from './workbench.js'
 
@@ -164,4 +164,21 @@ export function answerProposal(wb: Workbench, id: string, body: C.ProposalAnswer
   })
   writeAtomic(file, text)
   return readProposal(wb, id)
+}
+
+/**
+ * 작업으로 만들기 (C4): 작업은 하나만 만들고 대화는 열지 않는다. 작업은 참고 자료로 제안의 파일을, 제안은 답으로 작업의 id를 가리킨다.
+ * 이미 만든 작업이 있으면 그 작업을 돌려준다. 작업만 남고 답을 적지 못한 때에도 참고 자료로 찾아 잇는다. 부르는 곳이 에이전트의 요청을 먼저 거절한다
+ */
+export function taskFromProposal(wb: Workbench, { id, baseHash }: NonNullable<NewTask['proposal']>, input: NewTask, now = new Date()): Task {
+  if (input.start || input.record) throw bad('제안에서 만드는 작업은 대화를 열지 않습니다', 'A task made from a proposal does not open a conversation')
+  const p = readProposal(wb, id)
+  const linked = p.answers.at(-1)?.task
+  if (p.state === 'task' && linked && taskExists(wb, linked)) return readTask(wb, linked)
+  if (p.hash !== baseHash) throw new ConflictError(t('그새 제안이 바뀌었습니다. 다시 읽은 뒤 답하세요', 'The proposal changed in the meantime. Read it again, then answer'), p.hash)
+  const made = scanTasks(wb).tasks.find((x) => x.references[0] === p.file)
+    ?? createTask(wb, { ...input, references: [p.file, ...(input.references ?? []).filter((r) => r.trim() !== p.file)] }, now)
+  const { file, text } = appended(wb, p, 'answers', { answer: 'task', at: stamp('space', now), task: made.id })
+  writeAtomic(file, text)
+  return made
 }

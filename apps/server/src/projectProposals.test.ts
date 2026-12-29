@@ -172,6 +172,40 @@ describe('C8 · 켠 프로젝트에서만', () => {
   })
 })
 
+describe('C4 · 작업으로 만들기', () => {
+  const make = (p: Proposal, more: Record<string, unknown> = {}, headers = {}) => inject('POST', `${R}/tasks`, { title: '경계 항 확인', task: 'n = 2에서 계산한다', slug: 'boundary-task', references: ['workbench/research.yaml'], proposal: { id: p.id, baseHash: p.hash }, ...more }, headers)
+  const tasks = async () => (await app.inject({ url: `${R}/tasks` })).json().tasks.length as number
+  const chats = async () => (await app.inject({ url: '/api/agent-chats' })).json().chats.length as number
+
+  it('작업은 하나만 생기고 대화는 열리지 않는다. 둘이 서로를 가리킨다', async () => {
+    const p = await made(), had = await tasks(), open = await chats()
+    const [a, b] = await Promise.all([make(p), make(p)])
+    expect(a.statusCode, a.body).toBe(200); expect(b.statusCode, b.body).toBe(200)
+    const task = a.json().task
+    expect(b.json().task.id).toBe(task.id)
+    expect(await tasks()).toBe(had + 1); expect(await chats()).toBe(open)
+    expect(task.references).toEqual([p.file, 'workbench/research.yaml'])
+    expect(await now(p.id)).toMatchObject({ state: 'task', answers: [{ answer: 'task', task: task.id }] })
+  })
+  it('답을 적지 못하고 작업만 남았으면 다시 눌러도 그 작업에 잇는다', async () => {
+    const p = await made(), file = path.join(dir(), `${p.id}.md`), before = fs.readFileSync(file, 'utf8')
+    const first = (await make(p)).json().task.id, had = await tasks()
+    fs.writeFileSync(file, before)
+    const again = await make(await now(p.id))
+    expect(again.json().task.id).toBe(first); expect(await tasks()).toBe(had)
+    expect((await now(p.id)).state).toBe('task')
+  })
+  it('에이전트의 요청 · 바뀐 제안 · 대화를 여는 요청 · 꺼진 프로젝트에서는 만들지 않는다', async () => {
+    const p = await made(), had = await tasks()
+    expect((await make(p, {}, AGENT)).statusCode).toBe(403)
+    expect((await make(p, { proposal: { id: p.id, baseHash: 'old' } })).statusCode).toBe(409)
+    expect((await make(p, { start: {} })).statusCode).toBe(400)
+    await turn(false)
+    expect((await make(p)).statusCode).toBe(403)
+    expect(await tasks()).toBe(had)
+  })
+})
+
 it('독립 검산의 사본에는 제안이 없다: 제안의 근거에 원래 대화의 결과가 적힐 수 있다', async () => {
   await made()
   const git = (...a: string[]) => execFileSync('git', ['-c', 'user.name=T', '-c', 'user.email=t@example.com', ...a], { cwd: repo, stdio: 'pipe' }).toString().trim()
