@@ -1,5 +1,5 @@
 // 주제 화면의 노트 고르기 · 순서 (순수 함수, Topics.tsx TopicPage)
-import type { BlockStatus } from '@rw/core'
+import { isTaskNote, type BlockStatus } from '@rw/core'
 import type { NoteRow } from './api'
 import { LOOSE_TOPIC_ID } from './noteKinds'
 import { t } from './i18n'
@@ -19,9 +19,9 @@ export function sortNotes(list: NoteRow[], sort: NoteSort): NoteRow[] {
   return [...list].sort((a, b) => Number(b.star) - Number(a.star) || by(a, b))
 }
 
-/** 이 주제의 노트 (여러 주제에 든 노트는 든 모든 주제에). "노트들"이면 주제 없는 노트 */
+/** 이 주제의 노트 (여러 주제에 든 노트는 든 모든 주제에). "노트들"이면 주제 없는 노트. 작업 노트는 어느 쪽에도 없다 (명세 156) */
 export function notesOfTopic(tid: string, notes: NoteRow[], topicIds: string[]): NoteRow[] {
-  if (tid === LOOSE_TOPIC_ID) return notes.filter((n) => !n.topics.some((t) => topicIds.includes(t)))
+  if (tid === LOOSE_TOPIC_ID) return notes.filter((n) => !isTaskNote(n) && !n.topics.some((t) => topicIds.includes(t)))
   return notes.filter((n) => n.topics.includes(tid))
 }
 

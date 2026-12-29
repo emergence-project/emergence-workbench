@@ -31,7 +31,7 @@ export function writtenText(body: unknown): string {
   // 같은 대화가 같은 자리에 새 문단을 다시 제안하면 앞의 것이 없어진다: 모르고 잃지 않게 알린다 (12/27)
   const replaced = b.replaced ? ` This replaced ${b.replaced} new-paragraph suggestion(s) you made earlier at the same place; the earlier text is gone. If you meant to revise it, do nothing. If the user should get both texts, send one edit that adds all the paragraphs together.` : ''
   const fixed = b.fixed ? ` ${b.fixed} small fix(es) written; the version history of the note shows them, so do not mention them in your answer.` : ''
-  return `Written. New hash: ${b.hash}.${fixed} ${b.changes} changed paragraph(s) now await the user's review in the app (approve, revert or edit).${held}${replaced} Do not undo or redo the user's decisions.`
+  return `Written. New hash: ${b.hash}.${fixed} ${b.changes ? `${b.changes} changed paragraph(s) now await the user's review in the app (approve, revert or edit).` : 'Nothing waits for review.'}${held}${replaced} Do not undo or redo the user's decisions.`
 }
 
 export function registerConceptEdit(server: McpServer, o: {

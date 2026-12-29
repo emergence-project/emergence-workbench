@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { buildDevStatus, devStatusText, openTodos, readTodo, TODO_FILE, todoAsks } from '../../packages/core/src/dev-status.mjs'
 import { comparedSum, okKey, readSpecDoc } from '../../packages/core/src/spec-doc.mjs'
+import { GOAL_CONDITIONS, GOAL_WHY, goalConditions, goalParts } from '../../packages/core/src/goal-parts.mjs'
 import { joinJudged, judgedIn, specJudgments, specProgress } from '../../packages/core/src/spec-progress.mjs'
 import { revisitOf } from '../../packages/core/src/spec-revisit.mjs'
 import { LIST_FILE, protectedPaths } from '../ci/protected.mjs'
@@ -189,6 +190,19 @@ export function appDocsReply(url, { en = false, admin = true, screen = '' } = {}
   const at = url.pathname.replace(/^\/api\/app-docs\/?/, '')
   if (at === 'tree') return admin ? { json: { commit: 'a'.repeat(40), files: [...paths, ...others].sort() } } : { status: 404, json: { error: 'none' } }
   if (at === 'reach') return { json: { agents: 5, files: 7, names: ['.agents/rules/development.md', '.agents/rules/management.md', '.agents/specs/README.md', 'CLAUDE.md', 'docs/about/agents/agent-guides.md', 'docs/about/settings/app-docs.md', 'README.md'] } }
+  if (at === 'bundle') {
+    const p = url.searchParams.get('path') ?? '', { parts } = goalParts(files[p] ?? ''), { list } = goalConditions(parts[GOAL_CONDITIONS]), w = (/** @type {string} */ ko, /** @type {string} */ e) => (en ? e : ko)
+    if (!list.length) return { status: 404, json: { error: 'none' } }
+    // 이름에 -bundle이 들면 마지막 조건도 채워 승인할 수 있는 화면이다
+    const full = screen.includes('-bundle'), open = ['.agents/specs/12-split-list.md', '.agents/specs/14-list-export.md', ...(full ? ['.agents/specs/15-list-keys.md'] : [])], specs = open.map((path) => ({ path, spec: readSpecDoc(files[path], { file: path }) }))
+    return { json: {
+      path: p, key: sha(files[p]), approved: false, why: full ? [] : [w('채우는 명세가 없는 조건: G3', 'Conditions with no spec: G3')], reasons: GOAL_WHY.map((name) => ({ name, text: parts[name] ?? '' })),
+      conditions: list.map((c, i) => ({ ...c, by: specs.slice(i, i + 1).map((s) => ({ path: s.path, title: s.spec.title })) })),
+      specs: specs.map((s, i) => ({ path: s.path, title: s.spec.title, units: i ? 1 : 2, left: true, area: s.spec.area, files: s.spec.paths.length, risk: i ? [] : ['apps/server/src/gitsync.ts'] })),
+      not: [{ text: w('목록의 모양을 새로 바꾸지 않는다.', 'Do not change how lists look.'), from: p }],
+      seen: { state: 'done', chat: 'sample-chat', error: null, missing: [], conflict: [], similar: [{ path: '.agents/goals/archive/2026-11-10-note-folders.md', text: w('「노트를 폴더로 나눈다」는 11월에 바꾸었다. 그때의 이유: 폴더 하나가 다시 커졌다. 이번 명세는 나누지 않는다.', '"Split notes into folders" was changed in November because one folder grew large again. These specs do not split notes.') }] },
+    } }
+  }
   if (at === 'file') {
     const p = url.searchParams.get('path'), text = p === draft && !url.searchParams.get('from') ? null : files[p] ?? (others.includes(p) ? '{\n  "sample": true\n}\n' : null)
     if (text === null) return { status: 404, json: { error: en ? 'No such doc' : '글을 찾지 못했습니다' } }

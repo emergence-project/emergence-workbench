@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { EditTarget } from '@rw/core/contract/agentEdits'
 import { changedFields, infoText, parseInfo, splitInfo, type ConceptInfo } from '@rw/core/contract/conceptInfo'
-import { sameNoteFile } from '@rw/core'
+import { isTaskNote, sameNoteFile } from '@rw/core'
 import { cleanInfo } from './agentEditsInfo.js'
 import { infoOf, noteFile, patchFrontmatter, readConceptMd, setReview, writeConceptWithInfo } from './conceptNotes.js'
 import { assertUnlocked } from './docs.js'
@@ -24,6 +24,8 @@ export interface TargetState {
   /** 지금 글이 사용자가 확인한 글 그대로다 (✓) */
   checked: boolean
   locked: boolean
+  /** 작업 노트 (명세 156 Q2): 에이전트가 쓴 문단의 고침을 수정 검토에 올리지 않는다. confirmed · locked가 먼저다 */
+  task?: boolean
 }
 
 export interface TargetIo {
@@ -54,7 +56,7 @@ function readNote(io: TargetIo, t0: Extract<EditTarget, { kind: 'note' }>, fresh
   if (!locked) assertUnlocked(row)
   const wb = io.wbOf(t0.rid)
   const { content, hash } = readNoteFile(wb, row.file)
-  return { title: row.title || row.file, text: content, hash, confirmed: row.status === 'solved' || !!row.review, checked: row.review === 'ok', locked: row.locked === true }
+  return { title: row.title || row.file, text: content, hash, confirmed: row.status === 'solved' || !!row.review, checked: row.review === 'ok', locked: row.locked === true, ...(isTaskNote(row) && { task: true }) }
 }
 
 // 연구노트 · 계산 노트 본문 파일 (file은 노트 목록이 준 저장소 기준 경로)

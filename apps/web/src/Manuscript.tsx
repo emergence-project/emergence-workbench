@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { usePhone } from './phoneLayout'
-import { ConflictError, notesApi, type NoteRow, type LibraryInfo, type ManuscriptInfo, type ManuscriptPart, type ResearchApi, type ResearchSummary } from './api'
-import { frontMatterEnd, type BlockStatus } from '@rw/core'
+import { ConflictError, notesApi, restoreVersion, type NoteRow, type LibraryInfo, type ManuscriptInfo, type ManuscriptPart, type ResearchApi, type ResearchSummary } from './api'
+import { frontMatterEnd, isTaskNote, type BlockStatus } from '@rw/core'
 import type { FlashAction } from './App'
 import { statusLabel } from './format'
 import { NOTE_STATE, NoteStatus } from './NoteStatus'
@@ -22,6 +22,7 @@ import { NOT_DELETED, reloadMenuItem, useDocTools } from './docTools'
 import { ReviewMark } from './noteInfoParts'
 import { CompileSettings, ExportLink, groupOf, savedLatexChoice } from './NoteExport'
 import { MarkdownNoteBody } from './MarkdownNote'
+import { TaskNoteLine } from './TaskNotes'
 import { linesOf } from './suggestionText'
 import { sameReviewTarget, takeSpot, useReviewTargetOwner, useSuggestionReview } from './suggestionView'
 import { BLOCK_CHANGED } from './BlockMenu'
@@ -251,7 +252,7 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
   }
   const problems = ms.result?.problems ?? []
   const title = row?.title ?? info?.name ?? file
-  const conflict = save === 'conflict'
+  const conflict = save === 'conflict', ofTask = !!row && row.file === file && isTaskNote(row)
   // 본문 찾기로 연 줄 (명세 87 PR 3): 막 연 것만 (다시 이 노트를 열 때 그 자리로 또 내려가지 않게)
   const found = useMemo(() => freshReveal(ms.reveal, file), [ms.reveal, file])
   return (
@@ -281,7 +282,8 @@ function MarkdownPartTab({ rid, file, info, rapi, onSaved, library, onLibraryCha
         )}
         {text !== null && <MarkdownNoteBody rid={rid} text={text} rapi={rapi} kind="note" file={file} target={noteTarget(file, info?.name)} editing={editing}
           view={view} onDraft={onDraft} onBlock={tools.doc && !tools.doc.locked && !conflict && !phone ? onBlock : undefined} tocOwner={tocOwner} found={found} reading={reading} at={at} replace={replace}
-          head={!editing && <NoteHead title={title} editing={false} />}
+          head={!editing && <><NoteHead title={title} editing={false} />{ofTask && row && <TaskNoteLine rid={rid} row={row} />}</>}
+          onRestore={ofTask && tools.doc && !tools.doc.locked && !conflict && !phone ? async (c) => { await restoreVersion(rid, { path: file, commit: c.hash }); await load() } : undefined}
           cites={(root, active) => <NoteCitedPapers rid={rid} rapi={rapi} text={text} library={library} onSaved={onSaved} onLibraryChanged={onLibraryChanged} root={root} active={active} />}
           onSave={(t) => { onDraft(t); void saveNow() }} onCancel={() => void finish()} />}
     </NoteScreen>

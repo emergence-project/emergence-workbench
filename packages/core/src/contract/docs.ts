@@ -108,12 +108,18 @@ export const DocSearch = z.object({ items: z.array(DocSearchHit) }).strict()
 // ---------- 노트 옮기기 (2026-12-28, 서버 noteMove.ts) ----------
 
 /** 받는 곳: 프로젝트와 그 주제(null = 주제 없음), 또는 지식 라이브러리(LIBRARY_RID)와 그 분류(null = 분류 없음) */
-export const DocMoveTo = z.object({ rid: z.string().min(1), group: z.string().min(1).nullable() }).strict()
+export const DocMoveTo = z.object({
+  rid: z.string().min(1), group: z.string().min(1).nullable(),
+  /** 받는 곳이 이 프로젝트의 작업일 때 그 id (명세 156): 노트가 그 작업에 딸리고 주제에서 빠진다. group은 null이다 */
+  task: z.string().min(1).optional(),
+}).strict()
 const MoveGroup = z.object({ id: z.string(), title: z.string(), /** 위 분류 (주제에는 없다) */ parent: z.string().optional(), notes: z.number() }).strict()
 /** GET /researches/:rid/docs/move?doc=: 고를 수 있는 곳과 지금 자리 */
 export const DocMovePlaces = z.object({
   here: DocMoveTo,
   projects: z.array(z.object({ rid: z.string(), title: z.string(), notes: z.number(), /** 주제 없는 노트 수 */ loose: z.number(), topics: z.array(MoveGroup) }).strict()),
+  /** 노트가 있는 프로젝트의 작업 (최근 것부터). notes = 딸린 노트 수. 라이브러리의 노트면 비어 있다 */
+  tasks: z.array(z.object({ id: z.string(), title: z.string(), notes: z.number(), closed: z.literal(true).optional() }).strict()),
   /** 라이브러리가 없으면 null. enabled = 분류 나무가 있음 */
   library: z.object({ enabled: z.boolean(), notes: z.number(), loose: z.number(), subjects: z.array(MoveGroup) }).strict().nullable(),
 }).strict()

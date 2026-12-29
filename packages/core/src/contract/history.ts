@@ -47,6 +47,8 @@ export const FileHistory = z.object({ commits: z.array(FileCommit) }).strict()
 
 /** POST /researches/:rid/history/revert: 작은 고침 하나 되돌리기 (사용자만) */
 export const FixRevertBody = z.object({ path: z.string(), commit: z.string().regex(/^[0-9a-f]{7,40}$/i) }).strict()
+/** POST /researches/:rid/history/restore: 작업 노트를 그 커밋 때의 글로 되돌린다 (명세 156, 사용자만) */
+export const VersionRestoreBody = FixRevertBody
 export const FixReverted = z.object({ ok: z.literal(true), hash: z.string() }).strict()
 
 export const FileVersions = z.object({

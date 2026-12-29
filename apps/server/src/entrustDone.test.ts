@@ -165,7 +165,7 @@ describe('완료 조건의 확인', () => {
 
   it('결과를 적는 PR이 합쳐지기 전에는 고치는 조각을 열지 않는다', async () => {
     await begin(); await land(); answer(['C1', '다름'])
-    writes = [{ path: SPEC, files: [SPEC], state: 'waiting' } as unknown as AppDocWrite]; await minutes(20)
+    writes = [{ path: SPEC, files: [SPEC], did: ['review'], state: 'waiting' } as unknown as AppDocWrite]; await minutes(20)
     expect(opened()).toEqual(['PR 1'])
     expect((await run())!.hold).toContain('결과를 적는 PR')
     writes = []; await minutes(20)
