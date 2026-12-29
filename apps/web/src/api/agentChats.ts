@@ -44,7 +44,7 @@ export const agentChatsApi = {
   /** 글에 그 말이 든 대화와 그 줄 (보관함까지) */
   find: (q: string, signal?: AbortSignal) => req(`${base}/find?q=${enc(q)}`, { signal }).then((r) => json<ChatFound>(r)).then((x) => x.hits),
   /** 고를 수 있는 모델 (맥의 Claude Code가 아는 것, 못 물으면 빈 목록) */
-  extras: (rid?: string) => req(`${base}/extras${rid ? `?rid=${encodeURIComponent(rid)}` : ''}`).then((r) => json<ChatExtras>(r)),
+  extras: (rid: string, agent: string) => req(`${base}/extras?rid=${enc(rid)}&agent=${enc(agent)}`).then((r) => json<ChatExtras>(r)),
   /** 그 에이전트가 고를 수 있게 하는 모델 (agent가 없으면 Claude) */
   models: (agent?: string) => req(`${base}/models${agent && agent !== 'claude-code' ? `?agent=${enc(agent)}` : ''}`).then((r) => json<ChatModels>(r)).then((x) => x.models),
   /** 대화를 맡길 수 있는 에이전트 (Claude · Codex · Gemini): 깔렸는지 · 로그인 · 깔 명령 */
@@ -116,6 +116,7 @@ export const agentChatsApi = {
   /** 프로젝트 정보 제안 카드에 답한다 (12/23). changed = 화면이 저장을 마친 뒤, edited = 수정 창에서 제안과 다르게 저장 */
   envCard: (id: string, card: string, answer: 'chat' | 'always' | 'denied') => req(`${base}/${enc(id)}/env-card`, send('POST', { card, answer })).then(one),
   /** 돈이 드는 계정 카드에 답한다 (명세 140). note = 거절 이유, account = 제안과 다른 계정 */
+  proposeCard: (id: string, card: string, answer: 'start' | 'refuse') => req(`${base}/${enc(id)}/review-card`, send('POST', { card, answer })).then(one),
   accountCard: (id: string, card: string, answer: 'switch' | 'refuse' | 'cancel', more: { note?: string; account?: string } = {}) => req(`${base}/${enc(id)}/account-card`, send('POST', { card, answer, ...more })).then(one),
   /** 검수 대화의 받기 카드에 답한다 (12/27) */
   acceptCard: (id: string, b: AcceptAnswerBody) => req(`${base}/${enc(id)}/accept-card`, send('POST', b)).then(one),

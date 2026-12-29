@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ConflictError, fileLastChange, notesApi, type NoteCategory, type NoteHeadPatch, type NoteLinks, type NoteRow, type ProjectKind, type Statement, type Topic } from './api'
-import { BasicInfo, InfoEditButton, InfoFacts, infoEditTip, lastChangeText, useLastChange } from './DocInfo'
+import { BasicInfo, InfoEditButton, InfoFacts, infoEditTip, lastChangeText, useLastChange, writersText } from './DocInfo'
 import { Icon } from './icons'
 import { shortLabel } from './notes'
 import { LOOSE_NOTES_LABEL, NO_KIND_LABEL, NOTE_KIND_LABEL, noteKindChoices } from './noteKinds'
@@ -14,6 +14,7 @@ import { conceptLink, projectNoteLink, taskLink } from './noteLinkState'
 import { usePhone } from './phoneLayout'
 import { RELATED_CHATS, RelatedChats, useChatsOfNote } from './RelatedLinks'
 import { go, type Route } from './router'
+import { TaskOfNote } from './TaskNotes'
 import { StatusDot } from './parts/StatusDot'
 import { useReviewCount } from './reviewData'
 import { SuggestionReviewPane } from './ReviewPane'
@@ -193,11 +194,12 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
       <BasicInfo
         kind={`${t('노트', 'Note')} · ${row.format === 'tex' ? 'LaTeX' : 'Markdown'}`}
         state={md && tools.doc
-          ? <ReviewState review={tools.doc.review} locked={tools.doc.locked} busy={tools.busy} onReview={(c) => void tools.setReview(c)} onLock={(on) => void tools.setLocked(on)} before={progress} />
+          ? <ReviewState review={tools.doc.review} at={row.reviewedAt} locked={tools.doc.locked} busy={tools.busy} onReview={(c) => void tools.setReview(c)} onLock={(on) => void tools.setLocked(on)} before={progress} />
           : progress}
         summary={sum.field}
         wide={[...(editing && md ? ['state' as const] : []), ...(sum.open ? ['summary' as const] : [])]}
         file={<code title={row.file}>{row.file.split('/').filter(Boolean).pop() ?? row.file}</code>}
+        writers={writersText(last)}
         changed={md ? changedLink(last) : lastChangeText(last)}
         act={md ? <InfoEditButton /> : undefined}
       />
@@ -205,6 +207,7 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
       <InfoFacts label={t('노트', 'Note')} ui="노트 절" wide={editing ? ['성격', '주제'] : []} rows={[
         ['성격', t('성격', 'Kind'), (editing || row.kind) && kindField],
         ['주제', t('주제', 'Topics'), (editing || row.topics.length > 0) && topicsField],
+        ['나온 작업', t('나온 작업', 'From task'), row.task && <TaskOfNote rid={rid} id={row.task} />],
       ]} />
       {/* Markdown 노트의 링크는 「링크」 칸으로. .tex 노트는 칸을 나누지 않는다 */}
       {!md && !!links?.bodyConcepts.length && <InfoSection label={t('본문에 쓴 개념노트', 'Concept notes used')} count={links.bodyConcepts.length} hint={usedHint} ui="쓰는 개념노트">{usedList}</InfoSection>}

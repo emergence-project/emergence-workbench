@@ -45,7 +45,7 @@ import { isReviewCommand, ReviewPane, useReviewers } from './AgentReview'
 import { CENTRAL_PAGE, CentralStart } from './CentralChat'
 import { SideChatList } from './SideChatList'
 import type { Seen } from './sideChats'
-import { hostWhoAt, RoomManage, RoomStrip, useComposerRoom, VerdictLog } from './CentralRoom'
+import { hostWhoAt, RoomManage, RoomStrip, useComposerDebate, useComposerRoom, VerdictLog } from './CentralRoom'
 import { DebatePanel, DebateStrip, debateComposer } from './Debate'
 import { APP_HINT, ChatQuoteMenu, Composer, CUSTOM_NAME, sideQuestion, TRUST_NAME, type Fill, type Settings } from './ChatComposer'
 import { useKeepClaim } from './ChatQuote'
@@ -131,7 +131,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   const { items, past, togglePast, pastError } = usePastItems(id, chat)
   useEffect(() => { setOver({}); setUnfolded(false) }, [id])
   useEffect(() => { if (fillIn) setFill(fillIn) }, [fillIn?.n]) // eslint-disable-line react-hooks/exhaustive-deps
-  const room = useComposerRoom(chat?.rid === CENTRAL_RID)
+  const central = useComposerRoom(chat?.rid === CENTRAL_RID), debate = useComposerDebate(!!chat && chat.rid !== CENTRAL_RID && !chat.debate && !chat.archived), room = central ?? debate
   // 줄들은 대화 내용이 바뀔 때만 다시 그린다. 쓰는 중인 글(agent-draft)은 몇 번이고 오는데, 그때마다 긴 대화의 모든 줄(마크다운 · 수식)을 다시 그리면 화면이 무거워진다
   const act = useRef<{ rewind(point: string): void; changes?(): void }>({ rewind: () => undefined })
   const view = useMemo(() => {
@@ -149,7 +149,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   // 열면 마지막으로 보던 자리에서 (chatPlace.ts). at이 있으면 그 그림 링크가 있던 줄을, 「수정 검토」의 댓글에서 왔으면 그 댓글 줄을 가운데에
   const said = useCommentSpot(id)
   const { behind, onScroll, toEnd } = useChatPlace(listRef, { id, lines: view, changed, again: said?.n, aim: said ? (el) => commentLine(el, said.comment) : at ? (el) => [...el.querySelectorAll<HTMLElement>('[data-pic]')].filter((x) => x.dataset.pic === at).pop()?.closest('li') : undefined })
-  if (!chat) return <EmptyBox center>{error ? (error as Error).message : t('불러오는 중…', 'Loading…')}</EmptyBox>
+  if (!chat) return <EmptyBox center>{error ? error.message : t('불러오는 중…', 'Loading…')}</EmptyBox>
   const live = isLive(chat.state)
   const settings: Settings = { ...(chatIsolated(chat, prefs) && { isolated: true }), trust: trustOf(chat), model: chat.model, effort: chat.effort, agent: chat.agent, account: chat.account ?? 'default', accountBy: chat.accountBy ?? (chat.account ? 'pick' : 'kind'), accountRole: accountRoleOf(chat), ...(chat.rid !== APP_RID && autoCustom(chat) && !over.trust && { custom: true }), ...over }
   const change = (s: Partial<Settings>) => {
@@ -202,7 +202,7 @@ export function ChatView({ id, auto, head = true, fold, pane, onPane, onChanges,
   // 다시 켠 뒤 남은 허락 · 계획 카드가 있으면 그 카드에 답해서 잇는다 (11/28)
   const canResume = (chat.state === 'error' || chat.state === 'stopped') && !chat.wait
   const cloud = cloudLine(chat) !== null ? chat.cloud : undefined // 클라우드에 있는 대화 (명세 154): 쓴 말은 클라우드로 간다
-  const placeholder = cloud?.state === 'enter' ? t('클라우드 대화가 열리면 이어서 말할 수 있습니다', 'You can continue once the cloud conversation is open') : cloud ? t(`${cloudName(cloud.kind)}에 이어서 말하기`, `Continue in ${cloudName(cloud.kind)}`) : chat.state === 'waiting' ? t('위 카드에 답하거나 이어서 쓰기', 'Answer the card above, or keep writing')
+  const placeholder = cloud?.state === 'tidy' || cloud?.state === 'enter' ? t('클라우드 대화가 열리면 이어서 말할 수 있습니다', 'You can continue once the cloud conversation is open') : cloud ? t(`${cloudName(cloud.kind)}에 이어서 말하기`, `Continue in ${cloudName(cloud.kind)}`) : chat.state === 'waiting' ? t('위 카드에 답하거나 이어서 쓰기', 'Answer the card above, or keep writing')
     : chat.state === 'queued' ? (holding ? t('업데이트 기다림이 끝나면 시작합니다 · 이어서 쓰기', 'Starts once the update wait is over · keep writing') : queuedHint(chat.queueWhy))
       : live ? t('보내면 다음 차례에 읽습니다', 'Sent now, read next turn')
         : chat.rid === APP_RID ? t('이어서 쓰기 · 파일 붙여넣기', 'Continue · paste files') : t('이어서 쓰기 · / 명령 · @ 붙이기', 'Continue · / commands · @ attach')
@@ -303,7 +303,7 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   const setPerm = (v: boolean) => { setPermOpen(v); store.set(PERM_OPEN_KEY, v) }
   const chat = useChat(id).data
   const links = useChatLinks(chat, tab === 'links'), feedback = useChatFeedback(chat, tab === 'links'), records = useChatRecords(tab === 'records' ? chat : undefined)
-  const reviewers = useReviewers()
+  const reviewers = useReviewers(chat?.agent)
   const work = useQuery({ queryKey: qk.agentWork, queryFn: () => agentChatsApi.work() }).data
   if (!chat) return null
   const others = (work?.chats ?? []).filter((c) => c.id !== chat.id && c.rid === chat.rid && c.claims.length)
@@ -313,7 +313,7 @@ export function WorkColumn({ id, onSaved, tab = 'info' }: { id: string; onSaved(
   const hasEdits = chat.items.some((i) => i.kind === 'edit')
   // 모든 대화가 같은 세 칸 (11/30 「구조 통일」, agentPaneTab.ts): 칸 안의 내용만 대화 종류에 맞게
   const central = chat.rid === CENTRAL_RID, debate = !!chat.debate
-  const canReview = isClaude(chat.agent) && !chat.machine && reviewers.length > 0
+  const canReview = !chat.machine && reviewers.length > 0
   return (
     <WorkAside>
       <SideName name={<>{PANE_NAME[tab]}{(links ?? feedback ?? records) && <span className="rs-name-n">{(links ?? feedback ?? records)!.count}</span>}</>} />

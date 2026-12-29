@@ -12,6 +12,7 @@ import { renderNote } from './noteRender'
 import { dropNoteTitle } from './noteNumbers'
 import { openRight } from './noteScreen'
 import { t } from './i18n'
+import { flash } from './flash'
 import { store } from './store'
 import { Icon } from './icons'
 import { Button, IconButton, TextButton } from './parts/Button'
@@ -83,7 +84,9 @@ function Who({ c }: { c: FileCommit }) {
   return <span className="nh-who">{c.authors.map((a) => <span key={a.name} className={`nh-author${a.agent ? ' ag' : ''}`}>{a.agent ? <AgentTag by={a.name} /> : <UserTag />}</span>)}</span>
 }
 
-const useCommits = (rid: string, file: string, block?: BlockMark) => useQuery({ queryKey: ['file-history', rid, file, ...(block ? [block] : [])], queryFn: () => fileHistory(rid, file, block), staleTime: 30_000 })
+/** 노트의 커밋을 다시 받는다 (되돌린 뒤 · 노트가 바뀐 뒤) */
+export const historyKey = (rid: string, file: string) => ['file-history', rid, file]
+export const useCommits = (rid: string, file: string, block?: BlockMark) => useQuery({ queryKey: ['file-history', rid, file, ...(block ? [block] : [])], queryFn: () => fileHistory(rid, file, block), staleTime: 30_000 })
 
 /** 커밋 제목 끝의 PR 번호 「(#12)」를 뗀다: 제목은 상단줄에, 번호는 하단줄 번호의 툴팁에 */
 export function commitTitle(subject: string): { title: string; pr?: number } {
@@ -188,12 +191,16 @@ export function versionBody(text: string, ownTitle?: string): string {
   return once !== body ? once : dropNoteTitle(body, ownTitle)
 }
 
-export function NoteHistoryBody({ rid, file, options, asset, head, ownTitle }: {
+export function NoteHistoryBody({ rid, file, options, asset, head, ownTitle, onRestore }: {
   rid: string; file: string; options: RenderOptions; asset?(name: string): string; head?: React.ReactNode
   /** 개념노트: 본문 첫 줄 "# 제목"은 읽기처럼 빼고 그린다 (그 판의 머리말 제목이나 지금 제목과 같을 때) */
   ownTitle?: string
+  /** 있으면 고른 커밋 때의 글로 돌리는 「되돌리기」를 둔다 (작업 노트, 명세 156 Q17). 되돌리지 못하면 던진다 */
+  onRestore?(c: FileCommit): Promise<unknown>
 }) {
   const h = useNoteHistory()
+  const client = useQueryClient()
+  const [restoring, setRestoring] = useState(false)
   const key = `${rid}/${file}`
   const picked = pickedFor(h, key)
   const block = blockFor(h, key)
@@ -221,6 +228,18 @@ export function NoteHistoryBody({ rid, file, options, asset, head, ownTitle }: {
     afterRef.current.querySelector(block ? `.nb[data-n="${blockAt(v.data.after, block)}"]` : '.nh-ins, .nh-del')?.scrollIntoView({ block: 'center' })
   }, [afterHtml, beforeHtml, agentOnly, v.data, block])
   if (!newer) return null
+  // 커밋 하나를 고르고 지금 글이 아닐 때만. 블록만 보는 중에는 두지 않는다: 되돌리는 것은 노트 전체다
+  const canRestore = !!onRestore && !block && newer === older && (idx[0] ?? 0) > 0
+  const restore = async () => {
+    if (!onRestore || restoring) return
+    setRestoring(true)
+    try {
+      await onRestore(newer)
+      pick(key, [])
+      flash(t(`${when(newer.at)}의 글로 되돌렸습니다. 버전 기록에서 다시 되돌릴 수 있습니다`, `Restored the text of ${when(newer.at)}. You can go back from the version history`))
+      void client.invalidateQueries({ queryKey: historyKey(rid, file) })
+    } catch (e) { flash(e instanceof Error ? e.message : String(e), undefined, { error: true }) } finally { setRestoring(false) }
+  }
   const step = (d: number) => { const i = (idx[0] ?? 0) + d; const c = commits[i]; if (c) pick(key, [c.hash]) }
   return (
     <div className="scroll md-note-read nh-body" data-ui="이력 본문">
@@ -230,6 +249,7 @@ export function NoteHistoryBody({ rid, file, options, asset, head, ownTitle }: {
           {older && older !== newer && <span className="muted">{t(`· 커밋 ${idx[idx.length - 1]! - idx[0]! + 1}개`, `· ${idx[idx.length - 1]! - idx[0]! + 1} commits`)}</span>}
         </span>
         <span className="sp" />
+        {canRestore && <Button data-ui="이 버전으로 되돌리기" title={t('노트 전체를 이 커밋 때의 글로 되돌립니다', 'Put the whole note back to the text of this commit')} disabled={restoring || !v.data?.found} onClick={() => void restore()}>{t('되돌리기', 'Restore')}</Button>}
         <Button disabled={(idx[idx.length - 1] ?? 0) >= commits.length - 1} onClick={() => step(1)}>{t('← 이전', '← Earlier')}</Button>
         <Button disabled={(idx[0] ?? 0) <= 0} onClick={() => step(-1)}>{t('다음 →', 'Later →')}</Button>
       </div>

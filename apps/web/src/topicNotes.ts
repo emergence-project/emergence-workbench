@@ -1,5 +1,5 @@
 // 주제 화면의 노트 고르기 · 순서 (순수 함수, Topics.tsx TopicPage)
-import type { BlockStatus } from '@rw/core'
+import { isTaskNote, type BlockStatus } from '@rw/core'
 import type { NoteRow } from './api'
 import { LOOSE_TOPIC_ID } from './noteKinds'
 import { t } from './i18n'
@@ -8,7 +8,8 @@ import { t } from './i18n'
 export type NoteSort = 'recent' | 'status' | 'name'
 export const SORTS: { id: NoteSort; label: string }[] = [{ id: 'recent', label: t('최근 작업', 'Recent') }, { id: 'status', label: t('상태', 'Status') }, { id: 'name', label: t('이름', 'Name') }]
 export const STATUS_ORDER: BlockStatus[] = ['in-progress', 'blocked', 'solved', 'stopped']
-export const isClosed = (s: BlockStatus) => s === 'solved' || s === 'stopped'
+/** 주제 화면에서 접는 노트: 해결 · 폐기. 확인한 노트(정본)는 해결이어도 접지 않는다 (명세 156) */
+export const isClosed = (n: Pick<NoteRow, 'status' | 'review'>) => n.status === 'stopped' || (n.status === 'solved' && n.review !== 'ok')
 
 /** 노트 카드 순서: ★ 먼저, 그다음 고른 정렬 */
 export function sortNotes(list: NoteRow[], sort: NoteSort): NoteRow[] {
@@ -18,10 +19,20 @@ export function sortNotes(list: NoteRow[], sort: NoteSort): NoteRow[] {
   return [...list].sort((a, b) => Number(b.star) - Number(a.star) || by(a, b))
 }
 
-/** 이 주제의 노트 (여러 주제에 든 노트는 든 모든 주제에). "노트들"이면 주제 없는 노트 */
+/** 이 주제의 노트 (여러 주제에 든 노트는 든 모든 주제에). "노트들"이면 주제 없는 노트. 작업 노트는 어느 쪽에도 없다 (명세 156) */
 export function notesOfTopic(tid: string, notes: NoteRow[], topicIds: string[]): NoteRow[] {
-  if (tid === LOOSE_TOPIC_ID) return notes.filter((n) => !n.topics.some((t) => topicIds.includes(t)))
+  if (tid === LOOSE_TOPIC_ID) return notes.filter((n) => !isTaskNote(n) && !n.topics.some((t) => topicIds.includes(t)))
   return notes.filter((n) => n.topics.includes(tid))
+}
+
+/**
+ * 목차에서 노트를 from 줄에서 to로 끌어 옮긴 뒤의 주제 (명세 156): 끌어온 자리의 주제만 바꾸고 다른 주제는 그대로 둔다.
+ * 「주제 없는 노트」로 옮기면 모든 주제에서 뺀다: 그래야 놓은 자리에 보인다
+ */
+export function topicsAfterMove(topics: string[], from: string, to: string): string[] {
+  if (to === LOOSE_TOPIC_ID) return []
+  if (!topics.includes(from)) return [to, ...topics.filter((x) => x !== to)]
+  return [...new Set(topics.map((x) => (x === from ? to : x)))]
 }
 
 /** 첫 화면 주제 카드 정렬 (10/5 시안 "주제 카드"): 최근 작업 · 상태 · 이름. ★는 어느 정렬에서도 앞 */

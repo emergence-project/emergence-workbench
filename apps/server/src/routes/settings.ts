@@ -7,6 +7,7 @@ import { appInfo, appStatus, updateApp, UpdateError, type AppStatus } from '../a
 import { trackStuck } from '../appUpdateStuck.js'
 import { WorkbenchError } from '../workbench.js'
 import type { RouteContext } from './context.js'
+import { madeNote } from '../madeNote.js'
 import { appActivity } from '../appActivity.js'
 import { aiKeyView, readAiKeys, removeAiKey, saveAiKey, useAi } from '../aiKey.js'
 import { installCodexAcp } from '../codexAcp.js'
@@ -27,6 +28,10 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
   const { registry, opts } = ctx
   app.get('/api/settings', replies(C.SettingsView), async (): Promise<C.SettingsView> => ({ ui: registry.ui }))
   app.put('/api/settings', replies(C.SettingsView), async (req): Promise<C.SettingsView> => ({ ui: registry.setUi(parseBody(C.SettingsBody, req.body).ui) }))
+  /** 앱 밖 에이전트 입구의 도구 설명에 넣는 문장 (명세 163): 앱의 값과, 앱과 다르게 고른 프로젝트들 */
+  app.get('/api/settings/made-note', replies(C.MadeNoteView), async (): Promise<C.MadeNoteView> => ({
+    note: madeNote(registry.ui, [{ id: '' }, ...registry.list().map((r) => { try { return { id: r.id, formats: ctx.wbOf(r.id).readResearch().outputFormats } } catch { return { id: r.id } } }).filter((p) => p.formats)]),
+  }))
   // 설정 › 에이전트: 지시를 맥의 Claude가 언제 하는지 (routes/comments.ts가 읽는다)
   // 설정 › 동기화 (10/19 결정 "동기화 주기"): 기록 · 피드백 올리기, 연구 저장소 · 라이브러리 받기, 앱 업데이트 확인
   const syncBase: Record<SyncKind, number | undefined> = {
@@ -126,7 +131,7 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
       // 대화 종류별 값은 서버의 것만 (옛 서버라 칸이 없으면 그 서버의 에이전트 값에서 옮긴 값: 이 맥 값을 서버 값처럼 보이지 않게). 격리도 대화가 도는 서버의 것
       // per · review도 이 맥 값을 바탕으로 깔지 않고 서버의 것만 (서버가 비운 자동 허용에 이 맥 값이 끼지 않게)
       const fresh = normalizeAgentSettings(raw)
-      const theirs = { per: fresh.per, review: fresh.review, kinds: fresh.kinds, ...(fresh.free && { free: fresh.free }), ...(fresh.start && { start: fresh.start }), ...(fresh.limits && { limits: fresh.limits }) }
+      const theirs = { per: fresh.per, review: fresh.review, ...(fresh.reviewBy && { reviewBy: fresh.reviewBy }), kinds: fresh.kinds, ...(fresh.free && { free: fresh.free }), ...(fresh.start && { start: fresh.start }), ...(fresh.limits && { limits: fresh.limits }) }
       const isolation = isolationFrom(raw) ?? isolationHere()
       // 앱이 정한 동시 실행 수도 대화가 도는 쪽의 것: 맞춘 맥은 서버의 값 (옛 서버라 없으면 이 맥 값)
       const cap = local.sync === 'on' ? capFrom(raw) ?? capHere() : capHere()
@@ -147,8 +152,8 @@ export function registerSettings(app: FastifyInstance, ctx: RouteContext): void 
     req.headers[DEVICE_KEY_HEADER] !== undefined ? { ...registry.agents, ...capHere(), isolation: isolationHere() } : fromServer(langOf(req.headers['x-rw-lang'])))
   app.put('/api/settings/agents', replies(C.AgentSettings), async (req): Promise<C.AgentSettings> => {
     const body = parseBody(C.AgentSettingsBody, req.body)
-    // 에이전트가 자기 시작 권한을 넓히지 못하게 (12/1 검토): MCP 입구가 붙이는 x-rw-agent가 있으면 권한 칸(per · kinds)은 바꾸지 않는다
-    if (req.headers['x-rw-agent'] !== undefined && (body.per !== undefined || body.kinds !== undefined || body.free !== undefined || body.start !== undefined)) throw new WorkbenchError(403, t('시작 권한 · 에이전트 권한은 사용자가 설정 화면에서 바꿉니다. 에이전트 도구로는 바꾸지 못합니다', 'Starting and agent permissions are changed by the user in Settings. An agent tool cannot change them'))
+    // 에이전트가 자기 시작 권한을 넓히지 못하게 (12/1 검토): MCP 입구가 붙이는 x-rw-agent가 있으면 권한 칸(per · kinds)과 검토자(reviewBy)는 바꾸지 않는다
+    if (req.headers['x-rw-agent'] !== undefined && (body.per !== undefined || body.kinds !== undefined || body.free !== undefined || body.start !== undefined || body.reviewBy !== undefined)) throw new WorkbenchError(403, t('시작 권한 · 에이전트 권한은 사용자가 설정 화면에서 바꿉니다. 에이전트 도구로는 바꾸지 못합니다', 'Starting and agent permissions are changed by the user in Settings. An agent tool cannot change them'))
     // 개발 기간 보고 규칙(12/12)도 사용자가 설정 › 관리자 · 개발자에서만 켜고 끈다: 에이전트가 자기가 받는 지침을 끄지 못하게
     // 터미널 읽기(12/14)도: 에이전트가 사용자가 끈 터미널 읽기를 스스로 켜지 못하게
     if (req.headers['x-rw-agent'] !== undefined && (body.terminalRead !== undefined || body.terminalOff !== undefined)) throw new WorkbenchError(403, t('터미널 출력 읽기는 사용자가 설정 › 에이전트 › 환경에서 켜고 끕니다. 에이전트 도구로는 바꾸지 못합니다', 'Reading the terminal is turned on or off by the user in Settings › Agents › Environments. An agent tool cannot change it'))

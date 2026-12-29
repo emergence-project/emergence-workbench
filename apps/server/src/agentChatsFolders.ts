@@ -1,11 +1,12 @@
 // 대화와 환경의 폴더 (명세 138): 대화가 읽고 쓰는 폴더를 정하고, 폴더가 바뀌면 열어 둔 에이전트를 다시 연다. 벽은 envFolders.ts가 세운다
 import { autoOf, hasPath } from '@rw/core'
-import { CENTRAL_RID, type CommitFilesBody, type FilesCommitted, type Unboxed } from '@rw/core/contract/agentChats'
+import { CENTRAL_RID, type ChatItem, type CommitFilesBody, type FilesCommitted, type Unboxed } from '@rw/core/contract/agentChats'
 import path from 'node:path'
 import { pathOf, posix } from './agentPolicy.js'
 import { t } from './i18n.js'
 import { AgentChatsBase, now, ownLabels, type Session, type Stored } from './agentChatsBase.js'
 import { within } from './agentPlaces.js'
+import { ANSWER_MS } from './agentReviewers.js'
 import { defaultConfigDir } from './appKey.js'
 import { personalReadable } from './appWorktree.js'
 import { envOf, type ChatEnv } from '@rw/core'
@@ -30,6 +31,11 @@ export function codexEdited(repo: string, tool: string, input: Record<string, un
 }
 
 export abstract class AgentChatsFolders extends AgentChatsBase {
+  /** 검토 하나의 답을 기다리는 때 (시험은 줄인다). agentChatsRun.ts의 review가 쓴다 */
+  reviewMs = ANSWER_MS
+  /** 한 번에 부른 검토가 모두 끝남 (주 대화에 한 줄, agentTalk.ts) */
+  protected reviewsDone(_c: Stored, _reviews: readonly Extract<ChatItem, { kind: 'review' }>[]): void { /* 위 층이 채운다 */ }
+
   /** 이 대화의 환경이 정한 폴더 (명세 138). 앱 개발 대화가 피드백을 맡았으면 그 그림과 개인 저장소의 공개용 자리도 파일 도구로 읽는다 (셸은 닫힌 채). 바깥 자리를 고칠 수 있는지(lent)도 함께 */
   protected foldersOf(c: Stored): (ChatFolders & { lent: boolean }) | undefined {
     const f = this.deps.folders?.(c, { mine: this.ownFolders([c]), all: this.ownFolders() }), app = this.workOf(c), s = this.sessions.get(c.id)

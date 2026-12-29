@@ -34,6 +34,8 @@ import { useApplyTask, useTaskMarks, useTaskRuns, useZone, type Zone } from './t
 import { CLOSED_FACE, claimState } from './taskFacts'
 import { approvedNotice, endConfirmed, TaskHead, type TaskMoves } from './TaskHead'
 import { usePlanSeen } from './taskPlanSeen'
+import { splitPlan } from './taskPlan'
+import { TaskReading } from './TaskNotes'
 import { TaskTitle } from './TaskTitle'
 import { TaskRunTable } from './TaskRunTable'
 import { shortStamp } from './taskView'
@@ -188,6 +190,8 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
 
             {s && <PlanSection rid={rid} plan={s.plan} v2={v2} zone={planZone} canWrite={canWrite && !closed} changed={planSeen.changed} reported={!!t.resultAt} canStart={canStart} onSaved={() => onSaved(tr('1절을 저장했습니다', 'Section 1 saved'))} />}
 
+            <TaskReading rid={rid} task={t.id} />
+
             <section className="td-sec" data-ui="결론">
               <Head n={2} title={tr('결론', 'Conclusion')} who={tr('에이전트가 쓰고, 사용자가 주장마다 판정', 'Written by the agent; you judge each claim')} />
               {s?.summary && <ObsidianMarkdown text={s.summary} />}
@@ -276,8 +280,8 @@ function ChatMark({ rid, id }: { rid: string; id: string | undefined }) {
 function PlanSection({ rid, plan, v2, zone, canWrite, changed, reported, canStart, onSaved }: { plan: string; v2: TaskV2; zone: Zone; canWrite: boolean; changed: boolean; reported: boolean; canStart: boolean; onSaved(): void; rid: string }) {
   const editing = canWrite && zone.open
   return (
-    <section className="td-sec" data-ui="목표 · 끝낼 조건 · 계획">
-      <Head n={1} title={tr('목표 · 완료 조건 · 계획', 'Goal · done condition · plan')} who={tr('사용자 구역 · 에이전트는 덮어쓰지 않음', 'Your section · the agent does not overwrite it')}>
+    <section className="td-sec" data-ui="요청">
+      <Head n={1} title={tr('요청', 'Request')} who={tr('사용자 구역 · 에이전트는 덮어쓰지 않음', 'Your section · the agent does not overwrite it')}>
         <span className="td-acts">
           {v2.planBy === 'agent' ? <Tag caution data-ui="1절 미확인">{changed ? tr('계획이 바뀜 · 승인 전', 'Plan changed · not approved') : tr('에이전트 제안 · 승인 전', 'Proposed by the agent · not approved')}</Tag> : v2.planBy === 'none' ? <Tag line>{tr('승인 전', 'Not approved')}</Tag> : <span className="muted">{tr(`사용자 승인 ${shortStamp(v2.planConfirmedAt)}`, `Approved by you ${shortStamp(v2.planConfirmedAt)}`)}</span>}
           {canWrite && !editing && <TextButton muted type="button" onClick={zone.start}>{tr('수정', 'Edit')}</TextButton>}
@@ -286,11 +290,20 @@ function PlanSection({ rid, plan, v2, zone, canWrite, changed, reported, canStar
       {canWrite && !editing && v2.planBy !== 'user' && plan.trim() && <p className="muted td-next" data-ui="승인하면">{tr('승인하면 에이전트가 이 절을 더 고치지 못합니다.', 'Once you approve, the agent can no longer change this section.')}{!reported && ` ${canStart ? tr('「승인하고 시작」을 누르면 대화가 바로 일을 시작합니다.', '"Approve and start" also starts the work in the conversation.') : tr('자동으로 시작하지는 않으니, 오른쪽 에이전트 칸에서 시작하라고 말해 주세요.', 'It does not start by itself: ask for the start in the agent panel on the right.')}`}</p>}
       {editing ? <ZoneArea zone={zone} rows={8} now={plan} label={tr('목표 · 완료 조건 · 계획 (Markdown)', 'Goal · done condition · plan (Markdown)')} onSaved={onSaved}
         hint={tr('저장하면 1절은 사용자가 승인한 것으로 잠깁니다. 에이전트는 다음에 작업을 읽거나 보고할 때 변경사항을 받습니다(따로 깨우지 않음).', 'Saving locks section 1 as approved by you. The agent gets the change the next time it reads the task or reports (it is not woken).')} />
-        : plan.trim() ? <ObsidianMarkdown text={plan} />
+        : plan.trim() ? <PlanText text={plan} pending={v2.planBy !== 'user'} />
           : <Empty>{tr('목표 · 완료 조건 · 계획이 아직 비어 있습니다. 에이전트가 제안으로 채울 수 있고, 사용자가 바로 적어도 됩니다.', 'Goal, done condition and plan are still empty. The agent may fill them in as a proposal, or you can write them now.')}</Empty>}
       {!editing && <PlanSource rid={rid} chat={v2.chat} plan={plan} />}
     </section>
   )
+}
+
+/** 목표와 완료 조건은 보이고 계획은 접는다 (명세 156). 승인 전이면 접힌 줄이 그렇다고 말한다 */
+function PlanText({ text, pending }: { text: string; pending: boolean }) {
+  const { ask, plan } = splitPlan(text)
+  return <>
+    {ask && <ObsidianMarkdown text={ask} />}
+    {!!plan && <details className="td-plan" data-ui="계획"><summary className="muted">{tr('계획', 'Plan')}{pending && ` · ${tr('승인 전', 'not approved')}`}</summary><ObsidianMarkdown text={plan} /></details>}
+  </>
 }
 
 /** 사용자 구역의 글 상자. blur: 칸을 떠날 때 저장 (5절). 그사이 바뀌었으면 지금 글을 보이고, 덮어쓸지는 사용자가 고른다 */

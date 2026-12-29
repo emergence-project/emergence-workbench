@@ -22,7 +22,8 @@ import { ReviewButton, ReviewCard } from './AgentReview'
 import { MovedNote } from './AgentMoved'
 import { CentralBoardButton } from './CentralChat'
 import { HostWho, hostWhoAt, MemberItem, RoomItem } from './CentralRoom'
-import { DebateEnd, DebateLine, DebateMember } from './Debate'
+import { useCloudLift } from './CloudChat'
+import { DebateBrought, DebateEnd, DebateLine, DebateMember } from './Debate'
 import { TRUST_NAME, type Fill } from './ChatComposer'
 import { SentAttach } from './appFiles'
 import { contextName, tokensName } from './agentTokens'
@@ -36,6 +37,7 @@ import { ARCHIVE_LATER, CommentTag, errorOf, isLive, STATE_NAME, stateName, wait
 import { ChatMark } from './PlaceMark'
 import { ConfirmCard, ConfirmCardSpot, confirmCardPending } from './AgentConfirmCard'
 import { AcceptCard, AcceptCardSpot, acceptCardPending } from './AgentAcceptCard'
+import { ProposeCard, ProposeCardSpot, proposeCardPending } from './AgentProposeCard'
 import { AccountCard, AccountCardSpot, accountCardPending } from './AgentAccountCard'
 import { EnvCard, EnvCardSpot, envCardPending } from './AgentEnvCard'
 import { InfoCard, InfoCardSpot, infoCardPending } from './AgentInfoCard'
@@ -45,6 +47,7 @@ import { ProjectCard, ProjectCardSpot, projectCardPending } from './AgentProject
 import { SendCard, SendCardSpot, sendCardPending } from './AgentSendCard'
 import { TalkHead, TalkNote, TurnsCard, TurnsCardSpot, turnsCardPending } from './AgentTalk'
 import { TaskCard, TaskCardSpot, taskCardPending } from './AgentTaskCard'
+import { CanonCard, CanonCardSpot, canonCardPending } from './AgentCanonCard'
 import { TopicCard, TopicCardSpot, topicCardPending } from './AgentTopicCard'
 import { Tag } from './parts/Tag'
 import { WorkLink } from './specLink'
@@ -179,7 +182,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
         {/* 기록 카드에서 쓴 말 (12/28): 답이 그 기록에도 달린다. 대화에 바로 쓴 말의 답은 달리지 않아 갈라 보인다 */}
         <div className="ac-relay-head"><span className="ico" aria-hidden>{Icon.comment}</span><span>{t('기록에서', 'From a record')} · {hm(it.at)}</span></div>
         <div className="ac-me">{said}</div>
-      </li> : <li className="ac-me" data-ui="내 지시" title={when}>{said}</li>
+      </li> : <><li className="ac-me" data-ui="내 지시" title={when}>{said}</li><DebateBrought chat={chat} it={it} /></>
     })()
     case 'text': return <li className={`ac-text${it.sub ? ' sub' : ''}`} data-ui="에이전트 글" data-at={it.sub ? undefined : it.at} title={when}>{who && <HostWho votes={who} />}{it.sub && <span className="muted ac-hint">{t('하위 에이전트', 'Subagent')}</span>}<MemoText text={it.text} /><Mockups text={it.text} chat={chat.id} /><CopyButton text={it.text} /></li>
     // 답할 카드는 입력란 위(AgentAskDock.tsx)에서 답하고, 이 자리에는 한 줄만 (11/30 시안 2절 안 A)
@@ -192,11 +195,13 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     case 'turns': return docked && turnsCardPending(it) ? <TurnsCardSpot it={it} /> : <TurnsCard chat={chat} it={it} onError={onError} />
     case 'confirm': return docked && confirmCardPending(it) ? <ConfirmCardSpot it={it} /> : <ConfirmCard chat={chat} it={it} onError={onError} />
     case 'env': return docked && envCardPending(it) ? <EnvCardSpot it={it} /> : <EnvCard chat={chat} it={it} />
+    case 'propose': return docked && proposeCardPending(it) ? <ProposeCardSpot it={it} /> : <ProposeCard chat={chat} it={it} />
     case 'account': return docked && accountCardPending(it) ? <AccountCardSpot it={it} /> : <AccountCard chat={chat} it={it} />
     case 'accept': return docked && acceptCardPending(it) ? <AcceptCardSpot it={it} /> : <AcceptCard chat={chat} it={it} />
     case 'info': return docked && infoCardPending(it) ? <InfoCardSpot it={it} /> : <InfoCard chat={chat} it={it} onError={onError} />
     case 'guide': return docked && guideCardPending(it) ? <GuideCardSpot rid={chat.rid} it={it} /> : <GuideCard chat={chat} it={it} onError={onError} />
     case 'topic': return docked && topicCardPending(it) ? <TopicCardSpot it={it} /> : <TopicCard chat={chat} it={it} onError={onError} />
+    case 'canon': return docked && canonCardPending(it) ? <CanonCardSpot it={it} /> : <CanonCard chat={chat.id} it={it} />
     case 'newtask': return docked && taskCardPending(it) ? <TaskCardSpot it={it} /> : <TaskCard chat={chat} it={it} />
     case 'moved': return <MovedNote chat={chat} it={it} onError={onError} />
     case 'todos': return null
@@ -217,7 +222,7 @@ export function ItemView({ chat, it, who, docked, onError, onChanges, onRewind, 
     )
     case 'usage': return <UsageCard it={it} title={when} />
     case 'review': return <ReviewCard chat={chat} it={it} onPass={onPass} onError={onError} />
-    case 'member': return it.stage ? <DebateMember it={it} /> : <MemberItem it={it} />; case 'room': return <RoomItem it={it} />; case 'debate': return <DebateLine it={it} />
+    case 'member': return it.stage ? <DebateMember it={it} /> : <MemberItem it={it} />; case 'room': return <RoomItem it={it} />; case 'debate': return <DebateLine it={it} onPass={onPass} />
     // 설정을 좁혀 이 대화의 권한도 좁힘 (12/1, 서버 agentTrustNarrow.ts): 옅은 한 줄
     case 'narrowed': return (
       <li className="ac-note muted" data-ui="권한 좁힘" title={when}>
@@ -316,7 +321,7 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
       {chat.rid === CENTRAL_RID && !compact && <CentralBoardButton narrowOnly={!!pane} />}{!compact && !chat.machine && <DebateEnd chat={chat} onError={onError} />}
       {!chat.machine && !onPane && <ReviewButton chat={chat} onError={onError} />}{tools}
       {compact && <IconButton sm on={info} data-ui="대화 기본정보 단추" data-tip={t('이 대화의 기본정보', 'Basic info of this conversation')} aria-label={t('기본정보', 'Basic info')} aria-pressed={info} onClick={() => setInfo(!info)}>{Icon.info}</IconButton>}
-      {!chat.machine && <HeadMore chat={chat} live={live} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onArchiveLater={(on) => void archiveLater(on)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} />}
+      {!chat.machine && <HeadMore chat={chat} live={live} onRename={() => setRenaming(true)} onArchive={(v) => void archive(v)} onArchiveLater={(on) => void archiveLater(on)} onFresh={() => setFresh(true)} onRemove={() => void remove()} onRecord={onRecord} onError={onError} />}
     </div>
     {fresh && <FreshDialog chat={chat} onClose={() => setFresh(false)} />}
     {compact && info && <div className="ac-head-info" data-ui="대화 기본정보 펼침"><ChatBasic chat={chat} /></div>}
@@ -327,12 +332,14 @@ export function ChatHead({ chat, onBack, pane, onPane, onDeleted, onSaved, onErr
  * 대화 머리줄 ⋯. 중앙(central)은 보관 대신 「새로 시작」(12/1 사용자 결정 「중앙은 보관을 빼고 새로 시작 하나만」), 보관함의 옛 중앙은 꺼내지 않고 읽기 · 지우기만.
  * 프로젝트의 주 대화와 물러난 옛 주 대화도 같다 (12/15 사용자 「중앙 대화와 동일하게」)
  */
-function HeadMore({ chat, live, onRename, onArchive, onArchiveLater, onFresh, onRemove, onRecord }: { chat: Chat; live: boolean; onRename(): void; onArchive(v: boolean): void; onArchiveLater(on: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void }) {
+function HeadMore({ chat, live, onRename, onArchive, onArchiveLater, onFresh, onRemove, onRecord, onError }: { chat: Chat; live: boolean; onRename(): void; onArchive(v: boolean): void; onArchiveLater(on: boolean): void; onFresh(): void; onRemove(): void; onRecord?(): void; onError(m: string): void }) {
+  const lift = useCloudLift(chat, onError)
   const archived = !!chat.archived, main = !!chat.main, central = chat.rid === CENTRAL_RID || main || !!chat.oldMain, blocked = freshBlocked(chat)
   return <MoreMenu small ui="대화 더 보기" menuUi="대화 더 보기 항목" items={[
     { label: t('제목 바꾸기', 'Rename'), ui: '대화 제목 바꾸기', onClick: onRename },
     { label: t('링크 복사', 'Copy link'), ui: '대화 링크 복사', onClick: () => void copyChatLink(chat) },
     ...onRecord ? [{ label: t('기록으로 남기기', 'Keep as a record'), ui: '기록으로 남기기', onClick: onRecord }] : [],
+    ...lift,
     ...central
       ? archived ? [] : [{ label: t('새로 시작', 'Start fresh'), ui: main ? '주 대화 새로 시작 메뉴' : '중앙 새로 시작 메뉴', disabled: !!blocked, tip: blocked ?? freshTip(chat), onClick: onFresh }]
       // 일하는 중이면 끝난 뒤에 보관하게 표시한다 (할 일 101)

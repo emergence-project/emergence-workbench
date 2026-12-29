@@ -39,8 +39,8 @@ img.rv-del, canvas.rv-del { outline-color: var(--paint-pink); }
 .rvp-head { display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2) var(--sp-1) 0; font-size: var(--fs-sm); }
 .rvp-head > b, .rvp-head > .tag, .rvp-head > .btn { flex: none; white-space: nowrap; }
 .rvp-head .sp, .rvp-top .sp { flex: 1; }
-.rvp-head .btn { display: inline-flex; align-items: center; gap: var(--sp-1); }
-.rvp-head .btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+:is(.rvp-head, .rvn-head) .btn { display: inline-flex; align-items: center; gap: var(--sp-1); }
+:is(.rvp-head, .rvn-head) .btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .rvp-item { padding: var(--sp-2) var(--sp-2) var(--sp-3); border-top: 1px solid var(--line); font-size: var(--fs-sm); cursor: pointer; scroll-margin: var(--sp-2); }
 .rvp-group:first-of-type > .rvp-item:first-child { border-top-color: transparent; }
 .rvp-item.is-on { background: var(--bg-sunken); border-radius: var(--r-md); border-top-color: transparent; }

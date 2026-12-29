@@ -47,6 +47,9 @@ export function taskOfChat(wb: Workbench, chat: string): Task | undefined {
   return scanTasks(wb).tasks.find((t) => t.format === 2 && t.v2?.chat === chat)
 }
 
+/** 이 대화가 만드는 노트가 딸릴 작업 (명세 156): 맡은 작업. 닫은 작업에는 더하지 않는다 */
+export const noteTaskOf = (wb: Workbench, chat: string | undefined): string | undefined => { const task = chat ? taskOfChat(wb, chat) : undefined; return task?.v2?.closed ? undefined : task?.id }
+
 export const cleanTitle = (raw: string | undefined, empty = tl('작업을 새로 만들려면 title이 필요합니다(제목이 한국어면 slug도).', 'title is required to create the task (and slug when the title is Korean).')): string => {
   const title = (raw ?? '').replace(/\s+/g, ' ').trim()
   if (!title) throw new WorkbenchError(400, empty)

@@ -2,6 +2,7 @@
  * 피드백 카드를 여는 · 답하는 길 (12/1, 카드의 일 자체는 agentFeedbackCard.ts). 중앙 대화(agentCentral.ts)와 방(agentRoom.ts) 사이의 한 겹이다:
  * agentCentral.ts가 줄 수 한도에 닿아 있어 MockupChats처럼 따로 둔다
  */
+import { myGuideOfFile } from '@rw/core'
 import { APP_RID, CENTRAL_RID } from '@rw/core/contract/agentChats'
 import type { GuideCard, GuideCardAnswerBody, GuideCardAskBody } from '@rw/core/contract/agentGuideCard'
 import type { CentralFreshDraft, Chat, ChatMessageBody, FeedbackCardAnswerBody, FeedbackCardAsked, FeedbackCardReviseBody, FeedbackCardText, ProjectCardAnswerBody, ProjectCardAskBody, SendCardAnswerBody, SendCardAskBody, SendToProjectBody, SendToProjectDone } from '@rw/core/contract/agentChats'
@@ -16,6 +17,14 @@ import { LIVE, promptOf } from './agentChats.js'
 import { CC_COMMAND } from './agentPrompts.js'
 import { t } from './i18n.js'
 import { ConflictError, WorkbenchError } from './workbench.js'
+
+/** 고침을 넣어 본다. 앱 지침은 대화를 연 뒤 바뀌었을 수 있고 에이전트가 읽을 파일이 없으므로, 맞지 않으면 지금 글을 함께 준다 (명세 157) */
+function guideEdits(raw: string, b: GuideCardAskBody): ReturnType<typeof applyGuideEdits> {
+  try { return applyGuideEdits(raw, b.edits) } catch (e) {
+    if (!(e instanceof WorkbenchError) || !myGuideOfFile(b.file)) throw e
+    throw new WorkbenchError(e.status, `${e.message}\n\n${t('지금 글', 'The text now')}:\n\n${raw}`)
+  }
+}
 
 export class FeedbackCardChats extends CentralChats {
   // 부모 생성자가 요약을 만들 수 있어 필드 초기값 대신 처음 쓸 때 만든다
@@ -133,9 +142,10 @@ export class FeedbackCardChats extends CentralChats {
     if (!c) throw new WorkbenchError(409, t('중앙 대화가 없습니다', 'There is no central conversation'))
     guideScope(c.rid, b.file, !!c.scope.app)
     const doc = await door.read(c.rid, b.file)
-    await door.check?.(c.rid, b.file, applyGuideEdits(doc.body, b.edits).body, doc.hash)
+    const { body } = guideEdits(doc.body, b)
+    await door.check?.(c.rid, b.file, body, doc.hash)
     if (b.replaces && doc.fresh !== 'decision') throw new WorkbenchError(400, t('replaces는 새 결정을 낼 때만 씁니다', 'replaces is only for a new decision'))
-    const { card, opened } = openGuideCard(c, b, doc, b.replaces ? await door.replaced?.(c.rid, b.replaces) : undefined)
+    const { card, opened } = openGuideCard(c, b, doc, b.replaces ? await door.replaced?.(c.rid, b.replaces) : undefined, door.safety?.(b.file, body))
     if (opened) this.touch(c)
     return { card: card.id, chat: c.id }
   }
@@ -160,6 +170,9 @@ export class FeedbackCardChats extends CentralChats {
           if (doc.hash !== hash) card.answer = 'stale'
           else {
             const { body, parts } = applyGuideEdits(doc.body, edits, b.texts)
+            // 사용자가 카드에서 고친 글이 카드에 보이지 않은 안전 규칙을 더 빼면 넣지 않고 알린다 (명세 157)
+            const lost = b.texts ? door.safety?.(file, body).filter((l) => !card.guide.safety?.includes(l)) ?? [] : []
+            if (lost.length) throw new WorkbenchError(400, t(`고친 글에 안전 규칙이 그대로 없습니다. 그 줄을 남기거나, 앱 문서의 에이전트 지침에서 수정하세요: ${lost.join(' / ')}`, `Your edit leaves out a safety rule. Keep the line, or edit the guide in App docs › Agent guidance: ${lost.join(' / ')}`))
             const { unpushed } = await door.write(c.rid, file, body, hash, replaces)
             card.answer = 'applied'
             if (unpushed) card.unpushed = true

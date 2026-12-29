@@ -68,7 +68,7 @@ export interface HandFields {
 /** 작업 폴더 안의 고치기를 묻지 않는 권한 */
 const AUTO_MODES: ReadonlySet<ChatMode> = new Set(['edit', 'auto'])
 /** 일과 함께 옮기는 칸 */
-const WORK = ['worktree', 'branch', 'pr', 'ci', 'ciSince', 'ciFailed', 'ciPassed', 'ciSeen', 'ciRetries', 'merged', 'shipped', 'feedback', 'bundle', 'handed', 'taken', 'entrust', 'diffSeen', 'branchFiles', 'snap', 'work', 'stuck', 'boxed'] as const
+const WORK = ['worktree', 'branch', 'pr', 'ci', 'ciSince', 'ciFailed', 'ciPassed', 'ciSeen', 'ciRetries', 'clashTold', 'merged', 'shipped', 'feedback', 'bundle', 'handed', 'taken', 'entrust', 'diffSeen', 'branchFiles', 'snap', 'work', 'stuck', 'boxed'] as const
 const LEFT_MAX = 20
 const FILES_MAX = 60
 const LAST_MAX = 4000
@@ -182,7 +182,7 @@ export abstract class HandChats extends NextChats {
     if (alarm) { from.jobs = from.jobs!.filter((j) => j !== alarm); to.jobs = putAlarm(to.jobs, alarm) }
     to.handedFrom = from.id; delete to.handedTo
     // 답하지 않은 폴더 · 사이트 카드와 계정 카드는 닫는다: 이은 대화가 필요하면 다시 청한다
-    from.items = from.items.map((it) => (it.kind === 'env' || it.kind === 'account') && !it.answer ? { ...it, answer: 'withdrawn', answeredAt: now() } : it)
+    from.items = from.items.map((it) => (it.kind === 'env' || it.kind === 'account' || it.kind === 'propose') && !it.answer ? { ...it, answer: 'withdrawn', answeredAt: now() } : it)
     if (from.refused) to.refused = [...(to.refused ?? []), ...from.refused] // 거절한 폴더 · 사이트를 이은 대화가 다시 청하지 않게 (agentEnvAsk.ts)
     this.repoint(from.id, to)
     from.handedTo = { id: to.id, agent: agentOf(to), at: now(), ...(folder && { folder }) }; delete from.handedFrom

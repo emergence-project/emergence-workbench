@@ -4,9 +4,9 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import type { Attach, Chat, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
+import type { Attach, Chat, ChatAsked, ChatItem, ChatMode, ChatScope, ChatWrite, ImageIn } from '@rw/core/contract/agentChats'
 import { APP_RID, CENTRAL_RID, CHAT_IMAGES_MAX, DEBATE_RID } from '@rw/core/contract/agentChats'
-import { alwaysAskBrief, LIBRARY_RID } from '@rw/core'
+import { alwaysAskBrief, LIBRARY_RID, roomName, type FormField } from '@rw/core'
 import { APP_CHECKS, APP_MERGE, APP_SUBMIT, APP_SYNC, clip, EXPLORE_AGENT, FEEDBACK_ANSWER, HELP_TOOL, PLAN_TOOL, scopeDir } from './agentPolicy.js'
 import type { FeedbackListItem } from './feedback.js'
 import { researchLines } from './researchBrief.js'
@@ -27,16 +27,18 @@ import { briefText, lines as L, linesWhen, type BriefLine } from './briefLines.j
  * 받는 지침과 말 (12/4 D1): guide = 그 대화 종류가 받는 지침(agentGuide.ts)으로 안내 끝에 붙인다.
  * lang = 사용자에게 쓸 말(설정 › 대화 언어). 없으면 한국어 (예전 값)
  */
-export interface Guided { guide?: string; lang?: 'ko' | 'en' }
+/** report = 「중앙에 보고」의 칸. 앱을 쓰는 대화는 사용자가 바꾼 양식에서 읽은 것을 받는다 (명세 157). 없으면 앱의 양식 */
+export interface Guided { guide?: string; lang?: 'ko' | 'en'; report?: FormField[] }
 export const GUIDE_AT_END = 'Your standing guidance (app principles from About, the user\'s principles, and the repository rules where they apply) is at the end of these instructions; follow it'
 const writeIn = (lang?: 'ko' | 'en') => `Write to the user in ${lang === 'en' ? 'English' : 'Korean'}`
 const inLang = (lang?: 'ko' | 'en') => (lang === 'en' ? 'English' : 'Korean')
 /** 줄들 뒤에 받는 지침을 붙인 글 (환경 화면 agentEnvironments.ts도 이것으로 같은 글을 만든다) */
 export const withGuide = (all: readonly BriefLine[], guide?: string) => (guide ? `${briefText(all)}\n\n${guide.trim()}` : briefText(all))
 
+export const REPORT_FORM = '중앙에 보고'
 /** 보고의 칸은 양식 「중앙에 보고」가 정한다 (.agents/forms/, 명세 133 C36). 그 글을 읽지 못하면 짧은 기본 줄 하나 */
-const reportFields = (root?: string) => {
-  const fields = formFields('중앙에 보고', root)
+const reportFields = (root?: string, given?: FormField[]) => {
+  const fields = given?.length ? given : formFields(REPORT_FORM, root)
   return fields.length ? fields : [{ name: '결론', what: '한 일의 결과와, 확인하지 못했거나 남은 것을 적는다.' }]
 }
 
@@ -45,15 +47,15 @@ const reportFields = (root?: string) => {
  * 앱이 마지막 글의 「## 보고」 절을 읽어 중앙의 깨우기 · chat_list에 그대로 싣는다(agentCentralDigest.ts kidReport, KID_REPORT_MAX자까지).
  * 「불편했던 점」 줄 (12/2 피드백 「에이전트 대화 › 보고」): 일을 마칠 때 되돌아보게. 「마주치면 보고」만으로는 허락 오판정을 여러 번 겪어도 보고가 나오지 않았다
  */
-export const reportBrief = (root?: string): string => `End every turn with a report for the central conversation: a last section headed exactly "## 보고", in Korean, with only the lines that apply: ${reportFields(root).map((f) => `"- ${f.name}:" ${f.what}`).join(' ')} Keep it under 1500 characters; the app hands it to the central conversation as it is.`
+export const reportBrief = (root?: string, given?: FormField[]): string => `End every turn with a report for the central conversation: a last section headed exactly "## 보고", in Korean, with only the lines that apply: ${reportFields(root, given).map((f) => `"- ${f.name}:" ${f.what}`).join(' ')} Keep it under 1500 characters; the app hands it to the central conversation as it is.`
 
 /**
  * 보고 없이 쉬며 끝난 하위 대화에 앱이 한 번 보내는 부탁 (11/30 사용자 피드백: 보고가 없으면 중앙은 마지막 줄만 본다).
  * 앱이 알아보는 모양(core chat-asks.ts REPORT_HEAD) 그대로 쓰게 틀을 준다. 일을 다시 하지 말고 보고만
  */
-export const reportNudge = (root?: string): string => ['[Automatic message from the app, not from the user or the central conversation.] Your turn ended without the report section, so the central conversation saw only your last line.',
+export const reportNudge = (root?: string, given?: FormField[]): string => ['[Automatic message from the app, not from the user or the central conversation.] Your turn ended without the report section, so the central conversation saw only your last line.',
   'Do not redo or continue the work. Reply now with only the report, in Korean, in this form (the heading line alone, then the lines that apply):',
-  '## 보고', ...reportFields(root).map((f) => `- ${f.name}: …`)].join('\n')
+  '## 보고', ...reportFields(root, given).map((f) => `- ${f.name}: …`)].join('\n')
 
 /**
  * 하위 대화가 도는 자리 (11/30 피드백 「하위 대화」: 서버 주소 · 작업 폴더 · 계정을 몰라 찾느라 차례를 썼다).
@@ -195,13 +197,13 @@ function contextLines(o: { rid: string; scope: ChatScope }): string[] {
 }
 
 /** boxed = 이 컴퓨터가 OS 격리를 띄울 수 있다(agentIsolation sandboxReady): Claude 연구 · 지식 대화의 명령은 격리 안에서 묻지 않고 돈다 (12/2, agentSandbox boxedBash) */
-export type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean; /** 읽는 폴더의 안내 (envFolders.ts wallBrief). 벽이 서지 않으면 빈 글 */ folders?: string; /** 앱이 한 가지만 시켜 연 대화: 노트 쓰기를 켤 수 없다 */ asked?: boolean; /** 작업 폴더가 Lean 프로젝트 (agentCache.ts isLeanProject) */ lean?: boolean; /** 파이썬을 쓰는 프로젝트 (agentCache.ts isPythonProject) */ python?: boolean } & Guided
+export type Brief = { rid: string; title: string; scope: ChatScope; write: ChatWrite; mode?: ChatMode; others: { title: string; claims: string[] }[]; agent?: string; parent?: boolean; place?: ChatPlace; boxed?: boolean; /** 읽는 폴더의 안내 (envFolders.ts wallBrief). 벽이 서지 않으면 빈 글 */ folders?: string; /** 앱이 한 가지만 시켜 연 대화: 그 일의 도구만 받는다 (agentAskedTools.ts) */ asked?: ChatAsked['kind']; /** 작업 폴더가 Lean 프로젝트 (agentCache.ts isLeanProject) */ lean?: boolean; /** 파이썬을 쓰는 프로젝트 (agentCache.ts isPythonProject) */ python?: boolean } & Guided
 export const briefFor = (o: Brief): string => withGuide(briefLines(o), o.guide)
 
 /** 중앙 · 토론 · 프로젝트 · 라이브러리 대화의 안내 줄 (받는 지침은 withGuide가 뒤에 붙인다) */
 export const briefLines = (o: Brief): BriefLine[] => [...kindLines(o), ...(o.folders ? L('scope', o.folders) : [])]
 const kindLines = (o: Brief): BriefLine[] => (o.rid === CENTRAL_RID || o.rid === DEBATE_RID ? hubLines(o) : researchLines(o, {
-  claude: claudeOf(o), scope: scopeOf(o), helpTool: HELP_TOOL, writeIn: writeIn(o.lang), ownOutput: OWN_OUTPUT_BRIEF, noSandbox: SANDBOX_BRIEF,
+  claude: claudeOf(o), scope: scopeOf(o), helpTool: HELP_TOOL, writeIn: writeIn(o.lang), ownOutput: OWN_OUTPUT_BRIEF,
   proposals: proposalsOn(), context: contextLines(o), plan: planLines(o), parent: parentLines(o), busy: busyLines(o),
 }))
 
@@ -212,7 +214,7 @@ function scopeOf(o: Brief): string {
 }
 /** 어떤 때만 붙는 줄 (모든 대화가 같다) */
 const planLines = (o: Brief) => (claudeOf(o) && o.mode === 'plan' && o.write !== 'read' ? linesWhen('plan', 'work', `Plan first: read what you need, then call ${PLAN_TOOL} with a short numbered plan. Change nothing until the user approves it.`) : [])
-const parentLines = (o: Brief) => (o.parent ? linesWhen('parent', 'parent', 'The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', reportBrief(), RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : [])) : [])
+const parentLines = (o: Brief) => (o.parent ? linesWhen('parent', 'parent', 'The central conversation opened this one and is woken by the app when your turn ends. Finish the work in this turn.', reportBrief(undefined, o.report), RELAY_BRIEF, ...(o.place ? [placeBrief(o.place)] : [])) : [])
 function busyLines(o: Brief): BriefLine[] {
   const busy = o.others.filter((c) => c.claims.length)
   return busy.length ? linesWhen('others', 'scope', `Other conversations are changing these files now; do not change them: ${busy.map((c) => `${c.title}: ${c.claims.join(', ')}`).join('; ')}.`) : []
@@ -401,31 +403,18 @@ export function sidePrompt(c: Pick<Chat, 'title' | 'scope' | 'items' | 'todos' |
   ].join('\n')
 }
 
-/**
- * Codex 검토에 줄 글 (11/9 "Claude가 쓰고 Codex가 검토", 시안 3절): 사용자의 첫 요청과 마지막 요청, 지난 검토 뒤 고친 곳, 에이전트의 마지막 답.
- * 대화 전체는 넘기지 않는다. 검토하는 쪽은 읽기 전용이고, 필요하면 파일을 직접 읽는다. 답은 한 줄에 하나: "고칠 것: … (위치)" · "볼 것: …" 또는 "고칠 것 없음"
- */
-export function reviewPrompt(c: Pick<Chat, 'title' | 'items'>): { prompt: string; edits: number } {
-  const last = c.items.map((it) => it.kind).lastIndexOf('review')
+/** 한 대화의 일을 다른 에이전트에게 보일 글 (검토 · 토론, 명세 168): 첫 요청과 마지막 요청, 고친 곳, 마지막 답. 대화 전체는 넘기지 않는다. none = 고친 곳이 없을 때의 줄 */
+function workLines(c: Pick<Chat, 'title' | 'items' | 'agent'>, edits: Extract<ChatItem, { kind: 'edit' }>[], none: string, who = roomName(c.agent ?? 'claude-code')): string[] {
   const users = c.items.filter((it): it is Extract<ChatItem, { kind: 'user' }> => it.kind === 'user' && !it.nudge) // 앱의 보고 부탁은 요청이 아니다
-  const since = c.items.slice(last + 1).filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit')
-  const edits = since.length ? since : last >= 0 ? [] : c.items.filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit')
   const answer = [...c.items].reverse().find((it): it is Extract<ChatItem, { kind: 'text' }> => it.kind === 'text' && !it.sub)?.text ?? ''
   const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s)
   const lines = [
-    'You are reviewing work another coding agent (Claude) did in Emergence Workbench, a research workspace. You only read: do not edit files or run commands that change anything.',
-    'Check the changes below against the request. Open the files to read more context when you need it. Look for real errors: wrong math or physics, wrong signs or indices, contradictions with the rest of the note, broken code, missed parts of the request. Do not rewrite style.',
-    'Answer in the language of the request, plain text, one finding per line, at most eight lines, no preamble:',
-    '  고칠 것: <what is wrong and why> (<file:line or section>)   — for errors that should be fixed',
-    '  볼 것: <what to double-check> (<file:line or section>)       — for doubts that need a human or a source',
-    'If nothing needs fixing, answer exactly one line: 고칠 것 없음',
-    '',
     `Conversation: ${c.title}`,
     // 중앙이 전한 말은 그 머리를 붙여 (사용자의 말이 아니다, 11/30 agentRelay.ts)
     `First request: ${users[0] ? relayTag(users[0]) : ''}${cut(users[0]?.text ?? '', 1500)}`,
     ...(users.length > 1 ? [`Latest request: ${relayTag(users[users.length - 1]!)}${cut(users[users.length - 1]!.text, 1500)}`] : []),
     '',
-    edits.length ? 'Changes (old → new excerpts):' : 'No file changes since the last review; review the latest answer.',
+    edits.length ? 'Changes (old → new excerpts):' : none,
   ]
   let room = 12_000
   for (const e of edits) {
@@ -436,7 +425,34 @@ export function reviewPrompt(c: Pick<Chat, 'title' | 'items'>): { prompt: string
       room -= block.length
     }
   }
-  lines.push('', `Claude's latest answer: ${cut(answer, 3000)}`)
+  return [...lines, '', `${who}'s latest answer: ${cut(answer, 3000)}`]
+}
+
+/** 토론을 부른 대화에서 가져가는 글 (명세 168). 그 대화의 에이전트가 참가할 수 있어 이름은 적지 않는다. 고친 곳은 모두 센다. 아직 아무 말도 없는 대화면 빈 글 */
+export function broughtFrom(c: Pick<Chat, 'title' | 'items' | 'agent'>): string {
+  if (!c.items.some((it) => it.kind === 'user' || it.kind === 'text')) return ''
+  return workLines(c, c.items.filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit'), 'No file changes in this conversation.', 'The agent').join('\n')
+}
+
+/**
+ * 검토자에게 줄 글 (11/9 "Claude가 쓰고 Codex가 검토", 시안 3절): 사용자의 첫 요청과 마지막 요청, 지난 검토 뒤 고친 곳, 에이전트의 마지막 답.
+ * 대화 전체는 넘기지 않는다. 검토하는 쪽은 읽기 전용이고, 필요하면 파일을 직접 읽는다 (files가 false면 도구가 없어 이 글만 본다). 답은 한 줄에 하나: "고칠 것: … (위치)" · "볼 것: …" 또는 "고칠 것 없음"
+ */
+export function reviewPrompt(c: Pick<Chat, 'title' | 'items' | 'agent'>, { files = true, by }: { files?: boolean; by?: string } = {}): { prompt: string; edits: number } {
+  // 그 검토자의 답이 온 검토까지만 센다: 다른 검토자가 본 곳이나 오류로 끝난 검토의 고친 곳을 이 검토자는 보지 못했다 (명세 168)
+  const last = c.items.map((it) => it.kind === 'review' && it.text !== undefined && (!by || it.by === by)).lastIndexOf(true), worker = roomName(c.agent ?? 'claude-code')
+  const since = c.items.slice(last + 1).filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit')
+  const edits = since.length ? since : last >= 0 ? [] : c.items.filter((it): it is Extract<ChatItem, { kind: 'edit' }> => it.kind === 'edit')
+  const lines = [
+    `You are reviewing work another agent (${worker}) did in Emergence Workbench, a research workspace. ${files ? 'You only read: do not edit files or run commands that change anything.' : 'You have no tools: judge from the text below only.'}`,
+    `Check the changes below against the request. ${files ? 'Open the files to read more context when you need it.' : 'You cannot open files: when something depends on a part you were not given, say so in a 볼 것 line instead of guessing.'} Look for real errors: wrong math or physics, wrong signs or indices, contradictions with the rest of the note, broken code, missed parts of the request. Do not rewrite style.`,
+    'Answer in the language of the request, plain text, one finding per line, at most eight lines, no preamble:',
+    '  고칠 것: <what is wrong and why> (<file:line or section>)   — for errors that should be fixed',
+    '  볼 것: <what to double-check> (<file:line or section>)       — for doubts that need a human or a source',
+    'If nothing needs fixing, answer exactly one line: 고칠 것 없음',
+    '',
+    ...workLines(c, edits, 'No file changes since the last review; review the latest answer.'),
+  ]
   return { prompt: lines.join('\n'), edits: edits.length }
 }
 

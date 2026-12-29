@@ -36,9 +36,11 @@ function hideTools(server: McpServer, names: readonly string[]): void {
  * - project_info_propose: 프로젝트 정보 제안 카드를 열 뿐이다 (12/23, agentInfoCard.ts). 사용자가 카드에서 바꾸기를 눌러야 저장된다
  * - guide_propose: 지침을 바꿀 글을 카드로 낸다 (명세 126, agentGuideCard.ts). 파일은 사용자가 카드에서 승인해야 바뀐다
  * - topic_propose: 주제 제안 카드를 열 뿐이다 (12/26, agentTopicCard.ts). 사용자가 카드에서 바꾸기를 눌러야 저장된다
+ * - canon_propose: 정본 후보 카드를 열 뿐이다 (명세 156, agentCanonCard.ts). 사용자가 카드에서 눌러야 노트가 옮겨진다
  * - task_propose: 작업 제안 카드를 열 뿐이다 (12/26, agentTaskCard.ts). 사용자가 카드에서 만들기를 눌러야 작업 파일이 생긴다
  * - env_request: 폴더 · 사이트를 청하는 카드를 열 뿐이다 (명세 138, agentEnvAsk.ts). 사용자가 답해야 열린다
  * - account_propose: 돈이 드는 계정으로 바꾸자는 카드를 열 뿐이다 (명세 140, agentAccountCard.ts). 사용자가 화면에서 답해야 바뀐다
+ * - review_propose: 검토나 토론을 제안하는 카드를 열 뿐이다 (명세 168, agentProposeCard.ts). 사용자가 눌러야 다른 에이전트를 부른다
  * - pr_close: 앱 저장소의 PR을 닫는다 (12/27, prClose.ts). 어느 권한에서나 판정이 카드로 묻는다 (agentPolicy.ts judgeClose)
  * - doc_pr_retry: 앱 문서의 막힌 PR을 다시 시도한다 (12/28, appDocsWrite.ts retryPr). 글은 바꾸지 않는다
  * - day_memo_add · day_memo_edit: 어느 프로젝트에도 속하지 않는 달력 메모를 적고 고친다 (12/28 사용자 결정, mcpMemos.ts). 연구 파일을 고치지 않고, 고치기 전 글이 남아 사용자가 되돌린다
@@ -49,7 +51,7 @@ export const NOT_RESEARCH_WRITES: ReadonlySet<string> = new Set([
   'chat_open', 'chat_send', 'memo_write', 'chat_answer', 'chat_close', 'chat_archive', 'chat_unarchive', 'chat_priority', 'chat_move', 'chat_review',
   'room_ask', 'room_invite', 'room_remove', 'debate_open', 'pr_hold', 'decision_add', 'central_help', 'feedback_add', 'project_propose', 'project_send', 'feedback_revise',
   'repo_tidy', 'repo_pull', 'feedback_report', 'feedback_screen', 'feedback_accept', 'chat_title', 'feedback_release', 'chat_message', 'request_close',
-  'wake_later', 'confirm_ask', 'project_info_propose', 'guide_propose', 'topic_propose', 'task_propose', 'work_note', 'env_request', 'account_propose', 'pr_close', 'doc_pr_retry',
+  'wake_later', 'confirm_ask', 'project_info_propose', 'guide_propose', 'topic_propose', 'canon_propose', 'task_propose', 'work_note', 'env_request', 'account_propose', 'review_propose', 'pr_close', 'doc_pr_retry',
   'day_memo_add', 'day_memo_edit',
 ])
 

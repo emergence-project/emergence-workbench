@@ -35,7 +35,7 @@ mcp: [project_status, overview]
 - 현황판은 열린 탭이 없을 때 보이는 기본 화면입니다. 따로 된 탭이 아닙니다.
 - 현황판은 칸 크기가 고정된 위젯 격자입니다(12/5). 위젯 크기는 칸 × 줄입니다.
   - 본문이 넓으면(카드 다섯 장이 들어가는 폭) 칸을 늘리지 않고 5칸으로 폅니다. 사이드바를 접어도 카드 크기가 비슷하게 남습니다. 5칸으로 펴는 화면은 프로젝트 현황판뿐입니다.
-  - 본문이 좁으면 2칸으로 접고, 폰 폭이면 배치 차례대로 한 줄에 하나씩 쌓습니다. 접은 화면에서 위젯 높이는 내용 높이이되 제 줄 수를 넘지 않습니다(12/6).
+  - 본문이 좁으면 2칸으로 접고, 폰 폭이면 배치 차례대로 한 줄에 하나씩 쌓습니다. 어느 폭에서나 위젯은 내용 높이만 쓰고, 배치에서 정한 높이를 넘지 않습니다(12/6 접은 화면, 12/29 모든 폭).
 - 사용자는 오른쪽 레일 맨 아래의 「배치 고치기」로 위젯을 옮기고 크기를 바꿉니다. 고치는 동안 위젯 위에 「배치 고치는 중」 띠가 있고, 화면을 내려도 위에 남습니다. 위젯은 칸에 맞춰 붙고, 겹치면 아래 위젯을 밀어 내린 뒤 위로 끌어올려 빈 줄을 남기지 않습니다. 최소 크기보다 작게는 줄지 않습니다. 키보드로도 옮기고 크기를 바꿉니다. 띠의 「기본 배치로」는 코드의 기본 배치로 돌리고, 「+ 위젯 추가」는 숨긴 위젯을 맨 아래에 더합니다. 바꿀 때마다 저장합니다.
   - 폰 폭에서는 배치를 고치지 않습니다. 2칸으로 접힌 화면에서는 고치는 동안만 4칸으로 펼칩니다. 5칸 화면에서는 5칸 배치를 고칩니다.
 - 배치는 이 컴퓨터의 설정 `config.yaml`의 `ui.layouts`에 화면 종류마다 하나 남습니다. 프로젝트 현황판은 `project`, 그 5칸 배치는 `projectWide`입니다(12/6). 12/6부터 지식 · 논문 · 작업물 라이브러리 첫 화면(`knowledge` · `papers` · `figures`)과 앱 홈(`home`)도 같은 곳에 남습니다.
@@ -94,7 +94,7 @@ mcp: [project_status, overview]
 - The dashboard is the default screen shown when no tab is open. It is not a separate tab.
 - The dashboard is a widget grid with a fixed cell size (12/5). A widget's size is columns × rows.
   - When the body is wide (wide enough for five cards), the grid opens to 5 columns instead of widening its cells. Cards keep about the same size when the user closes a sidebar. Only the project dashboard opens to 5 columns.
-  - When the body is narrow, the grid folds to 2 columns, and at phone width widgets stack one per row in layout order. On a folded screen each widget is as tall as its content but no taller than its rows (12/6).
+  - When the body is narrow, the grid folds to 2 columns, and at phone width widgets stack one per row in layout order. At any width a widget is as tall as its content and no taller than the height set in the layout (folded screens 12/6, every width 12/29).
 - With "Edit layout" at the bottom of the right rail the user moves and resizes widgets. While editing, an "Editing layout" bar sits above the widgets and stays at the top when the user scrolls. Widgets snap to cells; an overlapped widget is pushed down and then everything moves up, so no empty rows are left. A widget does not get smaller than its minimum size. The user can also move and resize with the keyboard. On the bar, "Default layout" goes back to the built-in layout, and "+ Add widget" adds a hidden widget at the bottom. Every change is saved.
   - At phone width the user cannot edit the layout. On a screen folded to 2 columns, the grid shows 4 columns while the user edits. On a 5-column screen the user edits the 5-column layout.
 - The layout is kept per screen kind in `ui.layouts` of this computer's `config.yaml`. The project dashboard is `project`, and its 5-column layout is `projectWide` (12/6). From 12/6 the Knowledge, Papers and Outputs library homes (`knowledge` · `papers` · `figures`) and the app Home (`home`) are kept in the same place.

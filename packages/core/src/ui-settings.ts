@@ -1,4 +1,5 @@
 import { normalizeKnown, normalizeLayouts, patchKnown, patchLayouts, type LayoutKnown, type LayoutPatch, type ScreenLayouts } from './home-layout.js'
+import { MADE_FORMATS, type MadeFormats } from './output-formats.js'
 
 /**
  * 화면 설정 (설정 화면에서 바꾸는 것). 앱 설정 파일(config.yaml)의 `ui:`에 저장한다.
@@ -23,11 +24,13 @@ export const UI_OPTIONS = {
   partOn: ['fill', 'line', 'accent'],
   linkWeight: ['normal', 'medium', 'bold'],
   linkUnderline: ['hover', 'always'],
+  // 에이전트가 만드는 형식 (명세 163, output-formats.ts)
+  ...MADE_FORMATS,
 } as const
 
 type Opt<K extends keyof typeof UI_OPTIONS> = (typeof UI_OPTIONS)[K][number]
 
-export interface UiSettings {
+export interface UiSettings extends MadeFormats {
   language: Opt<'language'>
   theme: Opt<'theme'>
   fontSize: Opt<'fontSize'>
@@ -63,6 +66,10 @@ export const DEFAULT_UI: UiSettings = {
   partOn: 'fill',
   linkWeight: 'medium',
   linkUnderline: 'hover',
+  makeReport: 'auto',
+  makeTable: 'auto',
+  makeFigure: 'auto',
+  makeSlides: 'auto',
 }
 
 /**

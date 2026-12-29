@@ -94,8 +94,9 @@ export function alwaysAskGroups(lang: 'ko' | 'en'): { name: string; ex: string }
   })
 }
 
-/** 에이전트 안내문에 붙이는 한 줄 (영어) */
-export function alwaysAskBrief(): string {
-  const asks = AGENT_ALWAYS_ASK.filter((r) => r.kind === 'ask').map((r) => `${r.en.toLowerCase()} (${r.exEn})`)
+/** 에이전트 안내문에 붙이는 한 줄 (영어). short = 이름만 (연구 대화의 글은 5,000자를 넘지 않는다, 명세 136 C2) */
+export function alwaysAskBrief(short = false): string {
+  const asks = AGENT_ALWAYS_ASK.filter((r) => r.kind === 'ask').map((r) => (short ? r.en.toLowerCase() : `${r.en.toLowerCase()} (${r.exEn})`))
+  if (short) return `At every permission the app asks before: ${asks.join('; ')}. Do not look for a way around it.`
   return `Even at the widest permission (auto) the app asks the user before: ${asks.join('; ')}. Expect the question instead of trying another way around it.`
 }

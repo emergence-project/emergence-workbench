@@ -107,7 +107,7 @@ function checkCopyTargets(targets: CopyTarget[], dest: string): void {
   }
 }
 
-export function createNote(wb: Workbench, input: { kind?: unknown; name?: unknown; from?: unknown }, _latex: { setup: LatexSetup; authors: Author[] }, templates: LatexTemplate[] = []): CreatedNote {
+export function createNote(wb: Workbench, input: { kind?: unknown; name?: unknown; from?: unknown }, _latex: { setup: LatexSetup; authors: Author[] }, templates: LatexTemplate[] = [], /** 이 노트를 만든 대화가 맡은 작업 (명세 156) */ task?: string): CreatedNote {
   const kind = input.kind === 'calc' ? 'calc' : input.kind === 'note' ? 'note' : null
   if (!kind) throw new WorkbenchError(400, t('kind는 note 또는 calc', 'kind must be note or calc'))
   const name = typeof input.name === 'string' ? input.name.replace(/\s+/g, ' ').trim().slice(0, 120) : ''
@@ -174,15 +174,15 @@ export function createNote(wb: Workbench, input: { kind?: unknown; name?: unknow
       copied++
     }
     for (const f of bibs) { tracked(path.join(dest, f), () => fs.copyFileSync(path.join(baseDir, f), path.join(dest, f))); copied++ }
-    writeYaml(path.join(dest, 'note.yaml'), { name, from: src.main, ...kindLine })
+    writeYaml(path.join(dest, 'note.yaml'), { name, from: src.main, ...kindLine, ...(task && { task }) })
   } else {
     // 빈 노트는 Markdown + KaTeX (10/4 결정: 연구노트·계산 노트는 개념노트와 같은 형식, PDF는 내보낼 때 프로젝트 서식으로)
     fs.mkdirSync(dest, { recursive: true })
     writeAtomic(path.join(dest, NOTE_MD), noteTemplate(kind))
-    writeYaml(path.join(dest, 'note.yaml'), { name, ...kindLine })
-    return { path: path.relative(repo, path.join(dest, NOTE_MD)), name, kind: dirKind, copied: 1, skipped }
+    writeYaml(path.join(dest, 'note.yaml'), { name, ...kindLine, ...(task && { task }) })
+    return { path: path.relative(repo, path.join(dest, NOTE_MD)), name, kind: dirKind, copied: 1, skipped, ...(task && { task }) }
   }
-  return { path: path.relative(repo, path.join(dest, 'main.tex')), name, kind: dirKind, copied, skipped }
+  return { path: path.relative(repo, path.join(dest, 'main.tex')), name, kind: dirKind, copied, skipped, ...(task && { task }) }
 }
 
 /** 프로젝트 기호 파일: research.yaml의 latex-macros:, 없으면 workbench/macros.tex */

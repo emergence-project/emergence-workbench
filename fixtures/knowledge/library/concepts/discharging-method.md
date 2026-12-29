@@ -2,6 +2,7 @@
 title: Discharging method
 subject: Mathematics › Combinatorics
 study: Concept-Space/Mathematics/Combinatorics/Discharging method.md
+scope: shared
 ---
 # Discharging method
 

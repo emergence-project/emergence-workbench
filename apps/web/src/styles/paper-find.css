@@ -12,8 +12,8 @@ button.pf-row:hover { background: var(--bg-hover); }
 .pf-more { display: block; padding: var(--sp-1) var(--sp-3); }
 .pf-wait, .pf-none { margin: 0; padding: var(--sp-1) var(--sp-3) var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); }
 .pf-err { margin: var(--sp-1) var(--sp-2); }
-/* 첫 화면: 찾기 칸을 가운데에 (자리는 library-home.css .lh-pmain) */
-.lh-find { display: flex; justify-content: center; }
+/* 라이브러리 첫 화면: 찾기 칸은 위젯과 같은 폭 (12/29, 세 라이브러리 같게) */
+:is(.lh-find, .kh-find) .pf { max-width: none; }
 /* 인터넷 결과 줄: 누르면 넣기 전에 읽기 (11/5) */
 .pf-open { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; min-width: 0; text-align: left; border-radius: var(--r-sm); }
 .pf-open:hover .pf-title { text-decoration: underline; }

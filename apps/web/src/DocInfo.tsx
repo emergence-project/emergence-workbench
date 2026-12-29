@@ -19,12 +19,14 @@ export interface BasicInfoFields {
   state?: ReactNode
   summary?: ReactNode
   file?: ReactNode
+  /** 쓴 이 (노트와 개념노트, writersText) */
+  writers?: ReactNode
   /** 마지막으로 고친 때와 누가 (소개 절은 마지막 업데이트 #번호와 날짜, 그 밖은 lastChangeText) */
   changed?: ReactNode
 }
 
 /** 기본정보 칸의 data-ui 이름 (BasicInfo의 wide에 쓴다) */
-const BASIC_UI: Record<keyof BasicInfoFields, string> = { name: '이름', kind: '종류', state: '상태', summary: '요약', file: '파일', changed: '고친 때' }
+const BASIC_UI: Record<keyof BasicInfoFields, string> = { name: '이름', kind: '종류', state: '상태', summary: '요약', file: '파일', writers: '쓴 이', changed: '고친 때' }
 
 export function BasicInfo({ wide = [], act, more = [], ...f }: BasicInfoFields & {
   /** 공통 칸 아래에 더하는 줄: 문서가 아닌 앱 화면의 「소개」 (ScreenInfo.tsx). 문서만의 값은 아래 InfoFacts에 둔다 */
@@ -41,6 +43,7 @@ export function BasicInfo({ wide = [], act, more = [], ...f }: BasicInfoFields &
       ['상태', t('상태', 'Status'), f.state],
       ['요약', t('요약', 'Summary'), f.summary],
       ['파일', t('파일', 'File'), f.file],
+      ['쓴 이', t('쓴 이', 'Written by'), f.writers],
       ['고친 때', t('고친 때', 'Last changed'), f.changed],
       ...more,
     ]} />
@@ -101,6 +104,11 @@ export function lastChangeText(last: FileLastChange | null | undefined): ReactNo
     <span title={fullDate(last.commit.at)}>{monthDay(last.commit.at)}</span>{who && ` · ${who}`}
     {pending && <> · {pending}</>}
   </>
+}
+
+/** 「쓴 이」의 값 (명세 156): 이 파일을 고친 모두, 먼저 쓴 이부터. 에이전트는 이름, 사람은 「나」. 기록이 없으면 undefined라 칸이 숨는다 */
+export function writersText(last: FileLastChange | null | undefined): string | undefined {
+  return [...new Set((last?.writers ?? []).map((a) => (a.agent ? a.name : t('나', 'Me'))))].join(', ') || undefined
 }
 
 /**

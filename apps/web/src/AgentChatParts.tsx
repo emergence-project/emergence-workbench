@@ -26,6 +26,8 @@ import { UPDATE_HOLD_REASON, useUpdateHolding } from './AppUpdate'
 import { Tag } from './parts/Tag'
 import { LineMeta, WorkLink, workName } from './specLink'
 import { IconButton, TextButton } from './parts/Button'
+import { SideRow } from './parts/SideRow'
+import { cx } from './parts/cx'
 
 /** 잡은 오류의 글 (단언 없이) */
 export const errorOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -128,8 +130,7 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task, 
   // 맡은 명세(없으면 PR): 고칠 수 있는 목록에서는 줄 오른쪽의 링크, 누르는 자리가 하나뿐인 목록에서는 글자로 (명세 133)
   const linked = actions && !pick && !task && !!(c.spec ?? c.pr), said = linked ? null : workName(c)
   const line = (
-    <button className={`nav ac-line${on && !pick ? ' on' : ''}${pick?.on ? ' picked' : ''}`} data-ui="대화 줄" data-ui-item={c.title} title={pick?.disabled ?? (held ? `${c.title}\n${UPDATE_HOLD_REASON()}` : c.title)}
-      disabled={!!pick?.disabled} aria-pressed={pick ? pick.on : undefined} onClick={pick ? pick.toggle : onOpen}>
+    <SideRow className={cx('ac-line', pick?.on && 'picked')} on={on && !pick} data-ui="대화 줄" data-ui-item={c.title} title={pick?.disabled ?? (held ? `${c.title}\n${UPDATE_HOLD_REASON()}` : c.title)} disabled={!!pick?.disabled} aria-pressed={pick ? pick.on : undefined} onClick={pick ? pick.toggle : onOpen}>
       <span className="ac-line-top">{pick && <span className={`ac-pick${pick.on ? ' on' : ''}`} aria-hidden />}<ChatLineMark rid={c.rid} projects={projects} dot={<ChatLineDot c={c} />} />
         <span className={`label${editing ? ' hide' : ''}`}>{c.title}</span></span>
       <LineMeta link={linked ? workName(c) : null}>
@@ -141,7 +142,7 @@ export function ChatLine({ c, on, onOpen, actions = false, pick, withRid, task, 
       </LineMeta>{hit ?<span className="ac-line-sum" data-ui="찾은 줄">{hit}</span> : c.archived && c.summary && <span className="ac-line-sum" data-ui="결과 요약">{c.summary.split('\n')[0]}</span>}
       {/* 사용자 차례면 기다리는 카드의 첫 줄 (11/30 화면 결정 5 C): 위 줄 이름은 「사용자 대기」 하나, 무엇을 해야 하는지는 이 줄의 머리(허락 · 계획 · 질문) */}
       {c.waiting && !c.archived && <span className="ac-line-wait" data-ui="기다리는 것">{waitLine(c.waiting)}</span>}
-    </button>
+    </SideRow>
   )
   if (!actions || pick) return line
   // 목록 줄의 고치기 (10/28 피드백 21:19, 시안 5절): 줄에 마우스를 올리면 오른쪽 위에 연필.

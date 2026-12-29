@@ -24,7 +24,7 @@ export async function seedChatRecords(base, rid, en) {
   if (!chat) throw new Error('기록의 대화가 없음')
   for (const text of en ? ['And with two chains crossing?', 'Please give one example.'] : ['사슬 둘이 만나면 어떤가요?', '예를 하나 들어 주세요.']) {
     const before = await answers()
-    await call('POST', `${url}/${asked}/reply`, { text })
+    await call('POST', `${url}/${asked}/reply`, { text }, { 'x-rw-screen': '1' })
     for (let i = 0; i < 80 && await answers() < before + 2; i++) await new Promise((r) => setTimeout(r, 100))
   }
   const by = { by: 'claude', chat }

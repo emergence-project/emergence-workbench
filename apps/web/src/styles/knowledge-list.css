@@ -10,6 +10,12 @@
 .kl-scroll { flex: 1; min-height: 0; }
 .kl-table .kl-date .lt-sort { padding-inline: var(--sp-1); }
 .kl-table .lt-tr:not(.lt-th) { cursor: pointer; }
+/* 분류 태그: 한 줄, 칸을 넘으면 글을 줄인다 (폰의 줄에서는 다음 줄로) */
+.kl-subjects { display: flex; align-items: center; gap: var(--sp-1); overflow: hidden; }
+.kl-subjects .tag { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.kl-subjects .tag > span { overflow: hidden; text-overflow: ellipsis; }
+.lt-stack .kl-subjects { flex-wrap: wrap; }
+.kl-issues ul { margin: 0; padding: var(--sp-2) var(--sp-3); list-style: none; font-size: var(--fs-sm); }
 /* 카드 보기 (CardGrid · 문서 카드, 12/5) */
 .kl-cards { padding: var(--sp-4); }
 .kl-scroll .more-bar { margin: var(--sp-4); }
@@ -18,5 +24,4 @@
 .kl-subject-title { margin: 0; font-size: var(--fs-lg); font-weight: var(--fw-title); overflow-wrap: anywhere; }
 .kl-subject-path { margin: 0; color: var(--text-3); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 .kl-subject-name { text-align: left; color: inherit; font: inherit; }
-.cn-subj > summary.on { background: var(--bg-hover); }
 .kl-no-chevron { visibility: hidden; }

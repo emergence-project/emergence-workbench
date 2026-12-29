@@ -68,7 +68,7 @@ function keepOnScreen(): { filter(n: Node): boolean; boxes: Map<Element, DOMRect
  * 스크롤을 0으로 바꿔 맞췄는데, 빠진 요소만큼 두 번 올라가고 대화 목록처럼 스크롤에 반응하는 화면은 비어 찍혔다. 그래서 실제 화면은
  * 건드리지 않고, 복제를 보이지 않는 틀(iframe)에 펼쳐 자리를 재고 어긋난 만큼 translate로 옮긴다
  */
-function alignClone(orig: Element, clone: HTMLElement, boxes: Map<Element, DOMRect>): boolean {
+function alignClone(orig: Element, clone: HTMLElement, boxes: Map<Element, DOMRect>, pairs: Map<Element, HTMLElement>, lifted: Element[]): boolean {
   const moves: [HTMLElement, number, number][] = []
   const walk = (o: Element, c: HTMLElement, ax: number, ay: number) => {
     // canvas · video · iframe은 다른 요소로 복제된다
@@ -81,9 +81,8 @@ function alignClone(orig: Element, clone: HTMLElement, boxes: Map<Element, DOMRe
     // 크기를 바꾸거나 돌린 요소 안에서는 화면의 거리와 translate의 거리가 다르다
     if (!same || o instanceof SVGElement || !/^(none|matrix\(1, 0, 0, 1,.*)$/.test(cs.transform)) return
     if (/auto|scroll/.test(cs.overflow)) c.style.overflow = 'hidden' // 스크롤 막대는 맨 위 자리로 그려진다
-    // html-to-image는 자식을 차례대로 붙인다. 덧붙이는 style(글꼴 · 가짜 요소)만 건너뛴다
-    const kids = [...o.children].filter((k) => boxes.has(k)), copies = c.querySelectorAll<HTMLElement>(':scope > :not(style)')
-    kids.forEach((k, i) => { const d = copies[i]; if (d) walk(k, d, ax, ay) })
+    const kids = [...o.children].filter((k) => !lifted.includes(k))
+    for (const k of o === orig ? [...kids, ...lifted] : kids) { const d = pairs.get(k); if (d) walk(k, d, ax, ay) }
   }
   walk(orig, clone, 0, 0)
   for (const [el, dx, dy] of moves) {
@@ -91,6 +90,58 @@ function alignClone(orig: Element, clone: HTMLElement, boxes: Map<Element, DOMRe
     el.style.translate = `calc(${x} + ${dx}px) calc(${y} + ${dy}px)`
   }
   return moves.length > 0
+}
+
+/** 요소와 그 복제의 짝. html-to-image는 자식을 차례대로 붙인다. 덧붙이는 style(글꼴 · 가짜 요소)만 건너뛴다 */
+function pairClone(orig: Element, clone: HTMLElement, boxes: Map<Element, DOMRect>): Map<Element, HTMLElement> {
+  const pairs = new Map<Element, HTMLElement>()
+  const walk = (o: Element, c: HTMLElement) => {
+    pairs.set(o, c)
+    if (o.localName !== c.localName || o instanceof SVGElement) return
+    const copies = c.querySelectorAll<HTMLElement>(':scope > :not(style)')
+    ;[...o.children].filter((k) => boxes.has(k)).forEach((k, i) => { const d = copies[i]; if (d) walk(k, d) })
+  }
+  walk(orig, clone)
+  return pairs
+}
+
+/** 안의 position: fixed 요소가 화면 대신 이 요소를 기준으로 놓인다: 화면에서도 이 요소에 잘린다 */
+const holdsFixed = (cs: CSSStyleDeclaration) => [cs.transform, cs.translate, cs.filter, cs.backdropFilter].some((v) => v && v !== 'none') || /paint|layout|strict|content/.test(cs.contain)
+
+/**
+ * 스크롤 칸 안에 그린 fixed 창(대화 줄 안의 크게 보기 창)은 화면에서는 칸 밖까지 보인다. 복제에서는 줄을 translate로 옮겨 그 줄이 창의 기준이
+ * 되므로 칸에 잘리고 뒤의 막도 사라졌다 (12/29 피드백). 그런 창은 복제의 맨 바깥으로 꺼낸다. 창 안의 fixed 요소는 창과 함께 간다
+ */
+function liftFixed(orig: Element, clone: HTMLElement, pairs: Map<Element, HTMLElement>): Element[] {
+  const lifted: Element[] = []
+  const walk = (o: Element, clipped: boolean) => {
+    const cs = getComputedStyle(o)
+    if (cs.position === 'fixed') { if (clipped) lifted.push(o); return }
+    if (holdsFixed(cs)) return
+    const clips = clipped || (o !== orig && cs.overflow !== 'visible')
+    for (const k of o.children) if (pairs.has(k)) walk(k, clips)
+  }
+  walk(orig, false)
+  for (const o of lifted) clone.append(pairs.get(o)!)
+  return lifted
+}
+
+/**
+ * 시안 html의 틀(iframe)은 출처가 없어 안을 읽을 수 없고 빈 칸으로 찍혔다 (12/29 피드백). 같은 시안의 그림(data-still)을
+ * 틀 폭에 맞춰, 스크롤한 만큼(data-top) 올려 대신 그린다. 그림을 읽지 못하면 빈 칸 그대로 둔다
+ */
+async function fillFrames(clone: HTMLElement): Promise<void> {
+  await Promise.all([...clone.querySelectorAll<HTMLIFrameElement>('iframe[data-still]')].map(async (f) => {
+    try {
+      const res = await fetch(f.dataset.still!), blob = await res.blob()
+      if (!res.ok || !blob.type.startsWith('image/')) return
+      const url = await new Promise<string>((done, fail) => { const r = new FileReader(); r.onload = () => done(String(r.result)); r.onerror = fail; r.readAsDataURL(blob) })
+      const div = f.ownerDocument.createElement('div')
+      div.style.cssText = f.style.cssText
+      div.style.background = `${f.style.backgroundColor} url("${url}") 0 ${-Number(f.dataset.top ?? 0)}px / 100% auto no-repeat`
+      f.replaceWith(div)
+    } catch { /* 빈 칸 그대로 */ }
+  }))
 }
 
 /** html-to-image가 만든 SVG 그림을 펼쳐 자리를 맞춘 뒤 다시 SVG 그림으로 */
@@ -111,8 +162,10 @@ async function alignSvg(url: string, boxes: Map<Element, DOMRect>): Promise<stri
     // 표 줄의 높이는 줄(tr)에만 남긴다. 칸에도 적혀 있으면 WebKit은 글줄(baseline)을 맞추려고 칸을 내린 만큼을 그 높이에 더해,
     // 여백 없이 접힌 칸이 있는 표의 줄이 37px에서 55px로 늘고 줄 끝의 단추와 어긋났다 (12/27)
     for (const cell of clone.querySelectorAll<HTMLElement>('td, th')) if (cell.style.display === 'table-cell' && cell.parentElement?.style.display === 'table-row') cell.style.height = 'auto'
+    const pairs = pairClone(document.body, clone, boxes), lifted = liftFixed(document.body, clone, pairs)
     // 옮긴 요소가 안의 fixed 요소의 기준이 되기도 해, 더 옮길 것이 없을 때까지 (많아야 세 번)
-    for (let i = 0; i < 3 && alignClone(document.body, clone, boxes); i++);
+    for (let i = 0; i < 3 && alignClone(document.body, clone, boxes, pairs, lifted); i++);
+    await fillFrames(clone) // 짝을 다 쓴 뒤에 바꾼다
     place.append(svg.ownerDocument.adoptNode(clone))
   } finally { frame.remove() }
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(svg))}`
@@ -175,6 +228,11 @@ export const loadCapture = () => import('html-to-image')
 /** 글꼴을 그림에 넣는 CSS(수백 KB)는 한 번만 만든다 */
 let fontCss: Promise<string> | null = null
 
+/** 맥 앱과 Safari의 엔진. 크롬도 이름에 AppleWebKit이 있다 */
+const WEBKIT = typeof navigator !== 'undefined' && /AppleWebKit/.test(navigator.userAgent) && !/Chrom/.test(navigator.userAgent)
+/** SVG 안의 그림이 풀리기를 기다리는 시간(ms) */
+const WEBKIT_WAIT = 300
+
 /** onStart: 화면을 복사하기 바로 앞에 부른다 (고른 부위의 자리를 그때 다시 잰다) */
 export async function captureScreen(onStart?: () => void): Promise<string | null> {
   let restore: (() => void) | null = null
@@ -198,6 +256,8 @@ export async function captureScreen(onStart?: () => void): Promise<string | null
     const img = new Image()
     img.src = await alignSvg(svg, boxes)
     await img.decode()
+    // WebKit은 SVG 안에 든 그림이 풀리기 전에 다 읽었다고 알려, 바로 그리면 그 그림이 빈다
+    if (WEBKIT && [...boxes.keys()].some((el) => el.matches('img, iframe[data-still]'))) await new Promise((r) => setTimeout(r, WEBKIT_WAIT))
     const canvas = document.createElement('canvas')
     canvas.width = width; canvas.height = height
     canvas.getContext('2d')?.drawImage(img, 0, 0, width, height)

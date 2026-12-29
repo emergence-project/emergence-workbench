@@ -81,12 +81,12 @@ export function PaperCards({ rows, papers, tree, filter, grouped, ctx, picked, o
   )
 }
 
-/** 분야 칩: 고른 분야는 칠한 칩과 ×(전체 문헌으로), 그 옆에 하위 분야. 고르지 않았으면 가장 위 분야 */
+/** 분야 칩: 고른 분야는 칠한 칩과 ×(목록으로), 그 옆에 하위 분야. 고르지 않았으면 가장 위 분야 */
 export function FieldChips({ chips, chosen }: { chips: FieldChip[]; chosen?: string }) {
   if (!chips.length && chosen === undefined) return null
   return (
     <div className="pl-fields" data-ui="분야 칩">
-      {chosen !== undefined && <Tag label>{chosen}<button type="button" data-tip={t('전체 문헌으로', 'Back to all literature')} aria-label={t(`${chosen} 필터 제거`, `Clear ${chosen}`)} onClick={() => go({ page: 'shelf', list: true })}>×</button></Tag>}
+      {chosen !== undefined && <Tag label>{chosen}<button type="button" data-tip={t('목록으로', 'Back to the list')} aria-label={t(`${chosen} 필터 제거`, `Clear ${chosen}`)} onClick={() => go({ page: 'shelf', list: true })}>×</button></Tag>}
       {chips.map((c) => <TagButton key={c.id} type="button" label line title={c.id || undefined} onClick={() => openField(c.id)}>{c.name} {c.n}</TagButton>)}
     </div>
   )

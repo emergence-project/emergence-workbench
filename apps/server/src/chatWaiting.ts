@@ -1,6 +1,6 @@
 // 사용자 차례인 대화가 무엇을 기다리는지 한 줄 (11/30 화면 결정 5 C): 대화 목록 줄 아래 옅은 한 줄에 기다리는 카드의 첫 줄을 그대로 보인다.
 // 상태 이름은 「사용자 대기」 하나이고(11/30 사용자 결정), 무엇을 기다리는지는 이 줄(화면이 「허락: · 계획: · 질문:」 머리를 붙임)이 보인다
-import { askedText } from '@rw/core'
+import { askedText, MY_GUIDE_NAMES, myGuideOfFile } from '@rw/core'
 import { APP_RID, type ChatItem, type ChatRow } from '@rw/core/contract/agentChats'
 import { COMMON_GUIDE } from '@rw/core/contract/agentGuideCard'
 
@@ -9,6 +9,7 @@ export const WAITING_MAX = 160
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim()
 const cut = (s: string) => (s.length > WAITING_MAX ? `${s.slice(0, WAITING_MAX - 1)}…` : s)
+const guideName = (file: string) => { const id = myGuideOfFile(file); return id ? MY_GUIDE_NAMES[id].ko : file === COMMON_GUIDE ? '공통 규칙' : file }
 /** 빈 줄 · 마크다운 머리 기호(#, -, *, 1.)를 빼고 처음 글이 있는 줄 */
 const firstLine = (s: string) => s.split('\n').map((l) => l.replace(/^\s*(#{1,6}\s+|[-*]\s+|\d+[.)]\s+)/, '').trim()).find(Boolean) ?? ''
 
@@ -51,11 +52,13 @@ export function feedbackCardWaiting(items: readonly ChatItem[], rid?: string): C
     if (it.kind === 'confirm' && !it.answer) return { kind: 'question', text: cut(oneLine(`확정할까요? · ${it.repo.name} · ${it.branch}`)) }
     if (it.kind === 'info' && !it.answer) return { kind: 'question', text: cut(oneLine(`프로젝트 정보를 바꿀까요? · ${it.project} · ${it.why}`)) }
     if (it.kind === 'topic' && !it.answer) return { kind: 'question', text: cut(oneLine(`주제를 바꿀까요? · ${it.project} › ${it.now.title} · ${it.why}`)) }
+    if (it.kind === 'canon' && !it.answer) return { kind: 'question', text: cut(oneLine(`정본으로 옮길까요? · ${it.project} › ${it.title}`)) }
     if (it.kind === 'newtask' && !it.answer) return { kind: 'question', text: cut(oneLine(`작업을 만들까요? · ${it.project} › ${it.draft.title}`)) }
     if (it.kind === 'env' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.want === 'site' ? '이 사이트에 접속해도 될까요?' : it.want === 'read' ? '이 폴더를 읽어도 될까요?' : '이 폴더를 읽고 수정해도 될까요?'} · ${it.place} · ${it.why}`)) }
     if (it.kind === 'account' && !it.answer && !it.later) return { kind: 'question', text: cut(oneLine(`이 대화를 돈 드는 계정으로 바꿀까요? · ${it.to.name} · ${it.why}`)) }
+    if (it.kind === 'propose' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.what === 'review' ? '검토할까요?' : '토론할까요?'} · ${it.q ?? it.why}`)) }
     if (it.kind === 'send' && !it.answer) return { kind: 'question', text: cut(oneLine(`프로젝트로 보낼까요? · ${it.send.title} · ${firstLine(it.send.text)}`)) }
-    if (it.kind === 'guide' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.guide.fresh === 'decision' ? '새 결정을 남길까요?' : it.guide.fresh ? '새 규칙을 만들까요?' : rid === APP_RID ? '앱 문서를 바꿀까요?' : '지침을 바꿀까요?'} · ${it.guide.file === COMMON_GUIDE ? '공통 규칙' : it.guide.file}`)) }
+    if (it.kind === 'guide' && !it.answer) return { kind: 'question', text: cut(oneLine(`${it.guide.fresh === 'decision' ? '새 결정을 남길까요?' : it.guide.fresh ? '새 규칙을 만들까요?' : rid === APP_RID ? '앱 문서를 바꿀까요?' : '지침을 바꿀까요?'} · ${guideName(it.guide.file)}`)) }
     if (it.kind === 'accept' && !it.answer) return { kind: 'question', text: cut(oneLine(`피드백으로 받을까요? · 보고 ${it.reports.length}건 · ${it.reports[0]?.what ?? ''}`)) }
     if (it.kind !== 'feedback' || it.answer) continue
     return { kind: 'question', text: cut(oneLine(`피드백으로 올릴까요? · ${it.fb.target} · ${firstLine(it.fb.text)}`)) }

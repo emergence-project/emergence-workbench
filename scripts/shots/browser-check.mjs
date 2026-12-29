@@ -7,7 +7,7 @@
 //   - chat-drop.mjs: 에이전트 입력란에 그림 파일을 끌어 놓으면 놓을 곳이 보이고 그림 칩이 붙는지, 대화 칸 밖에 놓으면 아무 일이 없는지 (12/2). 피드백 모드의 「열린 대화에 붙이기」가 프로젝트 밖 화면에서도 열린 입력란에 붙는지 (12/2)
 //   - chat-scroll.mjs: 대화를 열면 마지막으로 보던 자리(처음이면 맨 아래)에서 시작하는지. 늦게 뜬 그림 · 숨은 칸 · 새로 고침에서도 (12/26). 「최신으로」가 글자 폭으로 가운데에 있는지 (12/26)
 //   - pick-box.mjs: 노트에서 고른 글을 대화에 첨부하면 적은 말과 한 덩어리로 붙고, 기록은 @codex가 알약이 되며 열린 대화를 바꾸지 않고 남는지. 인용 번호까지 고르거나 문단을 세 번 눌러도 메뉴가 뜨는지 (12/26)
-//   - pick-capture.mjs: 화면을 내려 둔 채 화면 고르기로 누르거나 끌어 붙인 그림이 고른 자리를 담는지 (대화 · 노트 · 피드백, 12/26). 피드백 그림에 단추의 말풍선이 찍히지 않는지 (12/26), 표의 줄이 제 높이로 찍히는지 (12/27)
+//   - pick-capture.mjs: 화면을 내려 둔 채 화면 고르기로 누르거나 끌어 붙인 그림이 고른 자리를 담는지 (대화 · 노트 · 피드백, 12/26). 피드백 그림에 단추의 말풍선이 찍히지 않는지 (12/26), 표의 줄이 제 높이로 찍히는지 (12/27), 대화에서 크게 연 시안이 창째로 찍히는지 (12/29)
 //   - question-card.mjs:질문 카드의 긴 묻는 말이 카드 안에서 줄을 바꾸고, 긴 선택지의 번호가 이름과 같은 줄에 남고, 선택지 사이에 선이 있는지 (12/22). 보내기 · 건너뛰기가 다음 질문으로 넘기고 답한 것만 보내는지, 머리줄의 ×가 닫는지 (12/23)
 //   - guide-card.mjs: 지침 제안 카드에서 수정해도 글의 자리가 그대로이고, 고치던 글과 의견이 다른 화면을 보고 와도 남고, 답에 함께 가는지 (12/28)
 //   - ask-board.mjs: 앱 문서의 「정할 것」에서 고르기만 하면 저장되지 않고, 질문은 맡은 대화로만 가고, 결정 저장은 고른 답을 한 요청에 모으는지 (12/27)
@@ -16,10 +16,11 @@
 //   - chat-rail.mjs: 대화 화면의 오른쪽 레일이 패널을 여닫고, 상단바 단추와 ⌥⌘\가 같은 사이드바를 여닫고, 좁은 폭에서는 시트가 열리는지, 모든 화면의 레일이 같은 방식인지 (12/27)
 //   - late-figure.mjs: 개념노트의 그림 파일이 아직 없으면 까닭이 보이고, 파일이 오면 노트를 다시 열지 않아도 그림이 보이는지 (12/27)
 //   - note-links.mjs: 노트 본문의 상대 경로 링크를 누르면 그 노트 · 작업 · 파일이 열리는지 (12/28)
+//   - topic-tree.mjs: 왼쪽 목차에서 주제를 만들고 이름을 고치고 노트를 끌어 옮기는지, 확인한 노트에만 ✓가 붙는지 (명세 156, 12/29)
 //   - chat-links.mjs: 대화 답 속의 앱 안 링크가 화면을 열고, 답 아래 「노트 n」의 링크가 노트를 열며 오른쪽 대화를 남기는지 (12/23, 12/28)
 //   - chat-copy.mjs: 대화에서 고른 글이 대화 줄 안에 머물고(끌기 · ⌘A), 복사하면 목록 · 굵게 · 코드 · 수식 · 표가 마크다운으로 남는지. 입력란의 목록 · ⌘B · ⌘E · 감싸기가 ⌘Z로 되돌아가는지 (12/29)
 //   - first-run.mjs: 시작하기의 세 단계(로그인 · 폴더 · 첫 질문)를 실제 화면으로 따라가 「준비됐습니다」까지 가는지, 건너뛰기 · 다시 보기 (12/2)
-//   - edit-groups.mjs: 수정 검토가 대화의 차례마다 묶음으로 보이고, 사이드바에서 승인한 묶음이 수정 검토 화면에서도 사라지며, 되돌리기가 그 묶음만 돌리는지 (12/23)
+//   - edit-groups.mjs: 수정 검토가 대화의 차례마다 묶음으로 보이고, 사이드바에서 승인한 묶음이 수정 검토 화면에서도 사라지며, 되돌리기가 그 묶음만 돌리는지 (12/23). 왼쪽 화면이 노트 전체를 보이고 「모두 승인」이 화면에 보인 제안만 승인하는지 (명세 156, 12/29)
 //   - concept-parts.mjs: 개념노트의 새 글이 성질마다 제안 하나로 남고, 하나만 펼쳐지며, 어떤 차례로 승인해도 쓴 차례로 놓이는지 (12/28)
 //   - comment-chat.mjs: 수정 검토의 댓글을 고른 대화가 받아 답하고, 기다리는 댓글을 새 대화로 바꾸며, 댓글과 대화가 서로 오가는지 (12/28)
 //   - viewer-edit.mjs: 크게 보기 창에서 작업물을 고쳐 새 판으로 저장하고, 저장하지 않았으면 닫기 전에 묻는지, 코드와 수정 칸이 창 가장자리에 닿는지 (12/27), 막대가 이름 줄에 있고 좁으면 선으로 나뉜 둘째 줄로 가는지 (12/28)
@@ -88,7 +89,7 @@ async function check(sample, env, names) {
 }
 
 // edit-groups는 승인한 글을 노트에 남기므로, 같은 고침을 넣는 comment-chat을 그 앞에 둔다
-const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'chat-links', 'chat-copy', 'first-run', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'task-doc-check', 'verification-check'])
+const main = await check('browser', { RW_SUBJECTS_FIXTURE: '' }, ['input-drafts', 'autosave-close', 'autosave-leave', 'notice-banners', 'chat-drop', 'chat-scroll', 'pick-box', 'pick-capture', 'question-card', 'guide-card', 'ask-board', 'model-menu', 'room-members', 'chat-rail', 'late-figure', 'note-links', 'topic-tree', 'chat-links', 'chat-copy', 'first-run', 'comment-chat', 'edit-groups', 'concept-parts', 'viewer-edit', 'figure-source', 'output-edits', 'app-box', 'doc-edits', 'side-chats', 'task-doc-check', 'verification-check'])
 // 분류가 있는 라이브러리의 예제: 기본 예제에는 분류가 없다
 const subjects = await check('browser-subjects', { RW_SUBJECTS_FIXTURE: '1' }, ['paper-cards'])
 // 폰의 이름으로 들어온 요청을 받는 예제
