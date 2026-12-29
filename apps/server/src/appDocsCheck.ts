@@ -51,6 +51,7 @@ ${said}
 -----
 Read the document, the files that point to it and .agents/decisions.md. Then answer with the change as text: the app applies it after the user approves it.
 ${RULES('')}
+If the user asks a question, answer it after the line "ANSWER:", before the line "IMPACT:". When there are only questions and nothing should change, write no change block.
 For each place that changes, write exactly this form (first the path line, then the block). The SEARCH part is copied exactly from the file, is as short as possible and occurs once in the file. Include other documents (.md) only when they would become wrong. Do not touch the front matter approval or the 승인 section.
 FILE: <path>
 <<<<<<< SEARCH
@@ -441,10 +442,13 @@ export function appDocsChecker(d: CheckDeps) {
       r.impact = `${m[1]}${m[2]!.replace(/[*`"]+\s*$/, '')}`.trim()
       return record(r)
     }
+    // 질문에 한 답은 여파 앞에 둔다. 답이 있으면 바꿀 곳이 없어도 끝난 일이다 (명세 177)
+    const told = r.kind === 'words' ? /^[ \t*#]*ANSWER:[ \t*]*([\s\S]*?)(?=^FILE: |^[ \t*#]*IMPACT:|(?![\s\S]))/m.exec(answer)?.[1]?.trim() ?? '' : ''
     const impact = answer.split(/^[ \t*#]*IMPACT:[ \t*]*/m).slice(1).join('\n').trim()
-    r.impact = impact || t('적지 않음', 'Not stated')
+    r.impact = [told, impact].filter(Boolean).join('\n\n') || t('적지 않음', 'Not stated')
     if (r.kind === 'words') {
       const patches = readPatches(answer)
+      if (!patches.length && told) { r.state = 'done'; return save() }
       if (!patches.length) return fail(r, impact || t('바꿀 곳을 내지 않았습니다', 'The agent proposed no change'))
       const files: Row['files'] = []
       for (const p of [...new Set([r.path, ...patches.map((x) => x.path)])]) {

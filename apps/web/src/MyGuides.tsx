@@ -197,7 +197,7 @@ function Editor({ g: first, onSaved, onClose }: { g: MyGuideView; onSaved: Say; 
     if (now) { setBase(now); setDraft(now.mine?.body || now.app.trim()); setStale(false) }
   }
   return <div className="mg-open" data-ui="지침 고치기">
-    <p className="ag-note">{t('내 글로 저장합니다. 앱에 든 기본 설정은 바뀌지 않습니다.', 'This saves your own text. The default in the app does not change.')}</p>
+    <p className="ag-note">{t('내 글로 저장합니다. 앱에 든 기본 설정은 바뀌지 않습니다.', 'This saves your own text. The default in the app does not change.')}{g.id === 'forms' && ` ${t('맨 앞의 규칙과 「답」 · 「물음」은 대화가 늘 받고, 나머지는 그 글을 쓸 때 읽습니다.', 'Conversations always receive the rules at the top and the forms 「답」 and 「물음」; they read the rest when they write that text.')}`}</p>
     {stale && <p className="cr-stale">{t('그새 내 글이 바뀌었습니다. 다시 읽으면 여기서 수정한 내용은 없어집니다. ', 'Your text changed in the meantime. Reloading discards what you edited here. ')}<TextButton onClick={() => void reload()}>{t('다시 읽기', 'Reload')}</TextButton></p>}
     <textarea className="tex-code cr-edit" data-ui="지침 원문" aria-label={myGuideName(g.id)} rows={Math.min(28, Math.max(12, draft.split('\n').length + 1))} value={draft} spellCheck={false} autoFocus onChange={(e) => setDraft(e.target.value)} />
     <div className="mg-foot">
