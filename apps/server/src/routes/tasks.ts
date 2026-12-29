@@ -13,10 +13,12 @@ import { readRuns, recordReview, recordRun } from '../taskRuns.js'
 import { taskFromProposal } from '../projectProposals.js'
 import { convertInChat, convertsMany, startConvert } from '../taskConvert.js'
 import { startReview, withOld } from '../proofReview.js'
+import { AgentEditStore } from '../agentEditsStore.js'
+import { guardOf, keepReport, taskTarget, type Held, type OwnGuard } from '../taskOwn.js'
 import { TaskOpinions } from '../taskOpinions.js'
 import { holderOf, mainOf } from '../taskHolder.js'
 import { keepClaim, startTask } from '../taskStart.js'
-import { cancelEnd, closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan, saveTitle } from '../taskVerdict.js'
+import { cancelEnd, closeTask, confirmEnd, judgeClaim, readMarks, reopenTask, saveOpinion, savePlan, saveSection, saveStatement, saveTitle } from '../taskVerdict.js'
 import { checkedBody, lostCommits, material, startRunCheck } from '../runCheck.js'
 import { LIBRARY_RID, proposalsOn } from '@rw/core'
 import { t } from '../i18n.js'
@@ -27,6 +29,7 @@ import type { RouteContext } from './context.js'
 export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   const { taskWbOf: wbOf } = ctx // 라이브러리의 작업도 다룬다
   type P = { rid: string; id: string }
+  const editsOf = () => new AgentEditStore(AgentEditStore.fileFor(ctx.registry.configDir, ctx.registry.libraryPath))
   /** 그 대화에 정해 둔 모델. 앱이 모르면(앱 밖 에이전트 · 없는 대화 · 모델을 고르지 않은 대화) 비운다: 실행 기록의 model 칸 */
   const modelOfChat = (chat: string | undefined): string | undefined => {
     if (!chat || !ctx.agentChats) return undefined
@@ -43,7 +46,7 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   const agentOf = (req: { headers: Record<string, unknown> }): string | undefined => { const v = req.headers['x-rw-agent']; return typeof v === 'string' && v.trim() ? v.trim() : undefined }
   /** 사용자만 하는 것: 에이전트 이름표(x-rw-agent)가 붙은 요청은 거절한다 (옛 형식의 판단 · 답 · 다음 지시, 형식 2의 판정 · 1절 · 5절 · 확인 · 닫기) */
   const userOnly = (req: { headers: Record<string, unknown> }) => {
-    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('판정 · 확인 요청의 답 · 다음 지시 · 1절 · 5절 · 확인 · 닫기는 사용자가 앱에서 직접 합니다. 에이전트 도구로는 하지 못합니다', 'Only the user judges, answers review requests, starts next instructions, edits sections 1 and 5, confirms and closes a task, in the app. Agent tools cannot'))
+    if (req.headers['x-rw-agent'] !== undefined) throw new WorkbenchError(403, t('판정 · 확인 요청의 답 · 다음 지시 · 작업의 글 고치기 · 확인 · 닫기는 사용자가 앱에서 직접 합니다. 에이전트 도구로는 하지 못합니다', 'Only the user judges, answers review requests, starts next instructions, edits the text of a task, confirms and closes a task, in the app. Agent tools cannot'))
   }
   /** 맡긴 일 전부 (최근에 맡긴 것부터). 보고서 본문(body)도 함께. rules = 규칙 문서 경로 (에이전트에게 줄 말에 넣는다) */
   app.get<{ Params: { rid: string } }>('/api/researches/:rid/tasks', replies(C.TaskScan), async (req): Promise<C.TaskScan> => {
@@ -69,7 +72,10 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
       return { task, rules: RULES_DOC }
     }
     startOk(req, ctx.agentChats, rid, body.start)
-    return { ...(byAgent ? { task: createTask(wbOf(rid), body, new Date(), true) } : startTask(wbOf(rid), rid, body, ctx.agentChats)), rules: RULES_DOC }
+    if (!byAgent) return { ...startTask(wbOf(rid), rid, body, ctx.agentChats), rules: RULES_DOC }
+    const wb = wbOf(rid), task = createTask(wb, body, new Date(), true)
+    if (task.format === 2) keepReport(editsOf(), taskTarget(rid, wb, task.id), '', task, [], {})
+    return { task, rules: RULES_DOC }
   })
   /** 주장으로 남기기 (명세 108 C7): 대화의 답에서 고른 문장을 그 대화의 작업에 */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/claims-from-chat', replies(C.ClaimKept), async (req): Promise<C.ClaimKept> => {
@@ -117,7 +123,13 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
   {
     const { rid } = req.params, body = parseBody(C.Report2Body, req.body), { chat } = body
     if (chat && ctx.agentChats?.askedOf(chat)) throw new WorkbenchError(403, t('앱이 검산이나 점검을 시켜 연 대화는 작업 보고를 쓰지 않습니다.', 'A conversation that the app opened for a check does not write task reports: report with the tool for its job.'))
-    return withBranch(rid, reportTask2(wbOf(rid), body, agentOf(req), new Date(), convertsMany(rid, body.taskId, chat, ctx.agentChats), standsIn(rid, body.taskId, chat)))
+    const wb = wbOf(rid), agent = agentOf(req), edits = editsOf()
+    // 사용자가 쓴 문단을 git 기록에서 먼저 읽는다 (명세 156 C13). 그 뒤의 보고는 동기다. 읽는 사이 파일이 바뀌었으면 다시 읽는다
+    const now = () => (body.taskId ? readTask(wb, body.taskId) : chat ? taskOfChat(wb, chat) : undefined)
+    let guard: OwnGuard | undefined
+    for (let task = now(), n = 0; task?.format === 2 && guard?.hash !== task.hash && n < 5; task = now(), n++) guard = await guardOf(edits, wb, rid, task, !!ctx.opts.sandbox)
+    const done = (was: string, t2: C.Task, held: Held[]) => { keepReport(edits, taskTarget(rid, wb, t2.id), was, t2, held, { agent, chat }); if (held.length) ctx.broadcast({ type: 'research', research: rid }) }
+    return withBranch(rid, reportTask2(wb, body, agent, new Date(), convertsMany(rid, body.taskId, chat, ctx.agentChats), standsIn(rid, body.taskId, chat), { guard, done }))
   })
   /** 실행 기록 하나 덧붙이기 (MCP task_run_add) */
   app.post<{ Params: { rid: string } }>('/api/researches/:rid/task-runs', replies(C.RunReply), async (req): Promise<C.RunReply> =>
@@ -224,6 +236,16 @@ export function registerTasks(app: FastifyInstance, ctx: RouteContext): void {
     const { rid, id } = req.params, body = parseBody(C.PlanBody, req.body)
     const save = () => savePlan(wbOf(rid), id, body)
     return body.start ? opinions.startPlan(rid, id, save) : { task: save() }
+  })
+  /** 2–4절 저장 (명세 156 PR 5) */
+  app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/section', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    return { task: saveSection(wbOf(req.params.rid), req.params.id, parseBody(C.SectionBody, req.body)) }
+  })
+  /** 주장의 문장 고치기 */
+  app.put<{ Params: P & { cid: string } }>('/api/researches/:rid/tasks/:id/claims/:cid/statement', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
+    userOnly(req)
+    return { task: saveStatement(wbOf(req.params.rid), req.params.id, req.params.cid, parseBody(C.StatementBody, req.body)) }
   })
   /** 5절 저장 */
   app.put<{ Params: P }>('/api/researches/:rid/tasks/:id/opinion', replies(C.TaskOne), async (req): Promise<C.TaskOne> => {
