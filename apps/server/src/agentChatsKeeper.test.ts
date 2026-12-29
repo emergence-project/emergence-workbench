@@ -157,6 +157,24 @@ describe.skipIf(process.platform === 'win32')('앱이 다시 켜져도 도는 �
     expect(kinds(b, id, 'interrupted')).toEqual([])
   }, 60_000)
 
+  it('다시 켜진 앱에서도 도는 차례에 말을 보내고, 도는 명령을 「멈춤」으로 끊고, 새 지시로 이어 간다', async () => {
+    const p = place(), a = boot(p), id = await start(a, 'SLOW')
+    await pause(300)
+    a.stopAll()
+    const b = boot(p)
+    b.reattach()
+    await wait(() => (b as unknown as { sessions: Map<string, { keeper?: object }> }).sessions.get(id)?.keeper)
+    b.send(id, { text: 'hello while running' })
+    expect(kinds(b, id, 'user')).toHaveLength(2)
+    b.stop(id, 'user')
+    await wait(() => b.get(id).state === 'stopped')
+    await pause(3500)
+    expect(has(path.join(p.repo, 'ran.txt'))).toBe(false) // 끊긴 명령은 더 돌지 않는다
+    b.send(id, { text: 'hello after stop' })
+    await wait(() => b.get(id).state === 'idle')
+    expect(kinds(b, id, 'error')).toEqual([])
+  }, 60_000)
+
   it('명령 둘을 함께 부른 채 벽이 좁아졌으면, 도는 명령만 기다리고 허락을 기다리는 명령은 기다리지 않는다', async () => {
     const p = place(), a = boot(p), id = await start(a, 'PAIR')
     await pause(300)

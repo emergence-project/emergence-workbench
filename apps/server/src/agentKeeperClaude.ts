@@ -92,9 +92,9 @@ export function claudeLink(o: { root: string; attach?: { keeper: Keeper; from: n
       })
     })().catch((e: unknown) => { stdout.end(); events.emit('error', e instanceof Error ? e : new Error(String(e))) })
     cmd.signal.addEventListener('abort', () => { state.killed = true; later(() => keeper!.kill('SIGTERM')) }, { once: true })
-    // Object.assign은 getter를 그때의 값으로 베낀다: SDK가 이미 꺼진 것을 모르고 exit을 끝없이 기다린다
-    Object.defineProperties(events, { killed: { get: () => state.killed }, exitCode: { get: () => state.exitCode }, signalCode: { get: () => state.signalCode } })
-    return Object.assign(events, { stdin, stdout, kill(signal: NodeJS.Signals) { state.killed = true; later(() => keeper!.kill(signal)); return true } }) as SpawnedProcess
+    const proc = Object.assign(events, { stdin, stdout, ...state, kill(signal: NodeJS.Signals) { state.killed = true; later(() => keeper!.kill(signal)); return true } })
+    // Object.assign은 그때의 값으로 베낀다: SDK가 이미 꺼진 것을 모르고 exit을 끝없이 기다리지 않게 지금 값을 읽게 바꾼다
+    return Object.defineProperties(proc, { killed: { get: () => state.killed }, exitCode: { get: () => state.exitCode }, signalCode: { get: () => state.signalCode } })
   }
   return { spawn, keeper: () => keeper, close: () => { closed = true; (keeper ?? o.attach?.keeper)?.close() }, numberOf: (u) => { const n = numbers.get(u); if (n !== undefined) for (const [k, v] of numbers) { if (v > n) break; numbers.delete(k) } return n } }
 }
