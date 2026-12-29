@@ -6,6 +6,7 @@ import path from 'node:path'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentRunner } from './agentRun.js'
+import { LOW_PRIORITY } from './threadShare.js'
 
 vi.mock('./agentSandbox.js', () => ({ readRules: () => [], sandboxForRun: async () => undefined }))
 vi.mock('./agentExtras.js', () => ({ userConnectors: () => ({}), skillsPluginDir: () => null }))
@@ -15,7 +16,7 @@ const { acpAgentRunner } = await import('./agentAcp.js')
 const { ACP_AGENTS } = await import('./agentKinds.js')
 
 describe.skipIf(process.platform === 'win32')('앱 고치기 대화의 CPU 순위 (12/29)', () => {
-  const usual = os.getPriority(), low = Math.max(usual, os.constants.priority.PRIORITY_BELOW_NORMAL)
+  const usual = os.getPriority(), low = Math.max(usual, LOW_PRIORITY)
   let dir = ''
   beforeAll(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'priority-'))
