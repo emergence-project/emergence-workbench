@@ -150,7 +150,7 @@ const ps = (args: string[]): string => { try { return execFileSync('ps', args, {
 /** 지킴이 폴더 하나를 치운다: 지킴이와 에이전트, 그 아래의 프로세스를 강제로 끄고 폴더를 지운다. 번호가 다른 프로그램에 다시 쓰였으면 건드리지 않는다 */
 function reap(dir: string): void {
   let at: { keeper?: number; agent?: number; born?: string } = {}
-  try { at = JSON.parse(fs.readFileSync(path.join(dir, 'keeper.json'), 'utf8')) as typeof at } catch { /* 뜨다 만 것 */ }
+  try { at = JSON.parse(fs.readFileSync(path.join(dir, 'keeper.json'), 'utf8')) } catch { /* 뜨다 만 것 */ }
   const hit = (pid: number) => { try { process.kill(pid, 'SIGKILL') } catch { /* 이미 끝남 */ } }
   // 지킴이의 명령에는 keeper.mjs가 있다
   const keeper = at.keeper && ps(['-o', 'args=', '-p', String(at.keeper)]).includes('keeper.mjs') ? at.keeper : undefined
