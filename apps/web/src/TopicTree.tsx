@@ -20,7 +20,7 @@ export function useTopicTree(rid: string, onChanged: () => void, onSaved: (m: st
   const client = useQueryClient()
   const data = useTopicsOverview(rid).data
   const done = (m: string) => { void client.invalidateQueries({ queryKey: qk.topicsOverview(rid) }); onChanged(); onSaved(m) }
-  const fail = (e: unknown) => onSaved(e instanceof ConflictError ? t('다른 곳에서 파일이 바뀌어 고치지 않았습니다. 다시 해 보세요.', 'The file changed elsewhere, so nothing was changed. Try again.') : (e as Error).message)
+  const fail = (e: unknown) => onSaved(e instanceof ConflictError ? t('다른 곳에서 파일이 바뀌어 고치지 않았습니다. 다시 해 보세요.', 'The file changed elsewhere, so nothing was changed. Try again.') : e instanceof Error ? e.message : String(e))
 
   const create = async () => {
     if (!data) return
