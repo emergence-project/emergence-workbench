@@ -146,6 +146,38 @@ await caseOf('clone-fails', async (page) => {
   await api.delete(`/api/researches/${encodeURIComponent(made.id)}`)
 })
 
+// 받는 사이 창을 닫았다 다시 열어 눌러도 한 번만 받고, 받을 자리에 폴더가 있으면 연결이 아니라 그 까닭을 보인다
+await caseOf('clone-once', async (page) => {
+  const name = `once-${process.pid}`, dir = path.join(root, name); await fs.mkdir(dir)
+  await github(page)
+  let tries = 0, free = () => {}
+  const wait = new Promise((r) => { free = () => r(undefined) })
+  await page.route('**/api/researches/clone', async (r) => {
+    if (!tries++) return r.fulfill({ status: 409, json: { error: 'exists' } })
+    await wait; await r.fulfill({ json: { path: dir } })
+  })
+  let d = await dialogOf(page)
+  await pickRepo(page, d, 'trade-records')
+  await title(d).fill(name)
+  await button(d, '다음').click()
+  await button(d, '바로 만들기').click()
+  await d.locator('[data-ui="받지 못함 안내"]', { hasText: '폴더가 이미 있어' }).waitFor()
+  await page.screenshot({ path: `${out}/clone-taken.png` })
+  await button(d, '바로 만들기').click()
+  await d.locator('[data-ui="받는 중 안내"]').waitFor()
+  await page.locator('.np-dialog > .td-head button').last().click()
+  await d.waitFor({ state: 'detached' })
+  d = await dialogOf(page)
+  await button(d, '다음').click()
+  await button(d, '바로 만들기').click()
+  await d.locator('[data-ui="받는 중 안내"]').waitFor()
+  free()
+  await page.waitForURL((u) => u.hash.startsWith('#/r/'))
+  const made = (await projects()).filter((r) => r.title === name)
+  assert(made.length === 1 && tries === 2, 'One clone and one project')
+  await api.delete(`/api/researches/${encodeURIComponent(made[0].id)}`)
+})
+
 await caseOf('reopen', async (page) => {
   let d = await dialogOf(page)
   await title(d).fill('닫아도 남는 제목')

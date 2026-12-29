@@ -5,6 +5,7 @@
 import { z } from 'zod'
 import type { JournalEntry as JournalEntryType } from '../journal.js'
 import type { PdfBox as PdfBoxType } from '../synctex.js'
+import { AgentId } from './agentIds.js'
 import { FileLastChange } from './history.js'
 import { MADE_FORMATS } from '../output-formats.js'
 
@@ -89,7 +90,7 @@ export const ProjectKindBody = z.discriminatedUnion('op', [
  * model · effort는 agent(없으면 Claude)의 것이다
  */
 export const ProjectChatStart = z.object({
-  agent: z.enum(['claude-code', 'codex', 'gemini']).optional(),
+  agent: AgentId.optional(),
   model: z.string().max(200).optional(),
   effort: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).optional(),
   trust: z.enum(['auto', 'ask', 'plan', 'read']).optional(),

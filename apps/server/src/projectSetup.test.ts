@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { DEFAULT_AGENT_SETTINGS } from '@rw/core'
+import { ProjectChatStart } from '@rw/core/contract/research'
 import { withProjectStart } from './agentStartTrust.js'
 import { writeStatusFor } from './agentStatus.js'
 import { buildApp } from './app.js'
@@ -117,6 +118,11 @@ describe('이 프로젝트의 새 대화가 시작하는 값', () => {
     expect(withProjectStart({ ...b, model: 'opus', mode: 'ask' }, 'project', start)).toEqual({ ...b, model: 'opus', effort: 'high', mode: 'ask' })
     expect(withProjectStart({ ...b, agent: 'codex' }, 'project', start)).toEqual({ ...b, agent: 'codex', write: 'notes', mode: 'ask' })
     expect(withProjectStart(b, 'sub', start)).toBe(b)
+  })
+  it('더한 에이전트(x-이름)도 고를 수 있다', () => {
+    const start = ProjectChatStart.parse({ agent: 'x-Grok', model: 'default' })
+    expect(withProjectStart(b, 'project', start, { own: true })).toEqual({ ...b, agent: 'x-Grok', model: 'default' })
+    expect(ProjectChatStart.safeParse({ agent: 'Grok' }).success).toBe(false)
   })
   it('Codex는 격리가 없는 대화의 권한보다 넓게 시작하지 않고, 주 대화만 프로젝트의 에이전트로 연다', () => {
     const start = { agent: 'codex' as const, trust: 'auto' as const }

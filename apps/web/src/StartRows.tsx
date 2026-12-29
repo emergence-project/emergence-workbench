@@ -12,7 +12,6 @@ import { SetRow } from './parts/SetRow'
 import { TRUST_NAME, TrustMenu } from './TrustMenu'
 
 const TRUST = (v: AgentTrust): ProjectChatStart['trust'] => (v === 'edit' ? undefined : v)
-const AGENT = (v: string): ProjectChatStart['agent'] => (v === 'claude-code' || v === 'codex' || v === 'gemini' ? v : undefined)
 
 /**
  * 이 프로젝트의 새 대화가 시작하는 값 두 줄 (명세 171 고급 설정): 에이전트 · 모델 · 노력과 대화 권한. 메뉴는 대화 입력란의 것과 같다(ModelMenu · TrustMenu).
@@ -20,7 +19,7 @@ const AGENT = (v: string): ProjectChatStart['agent'] => (v === 'claude-code' || 
  */
 export function ProjectStartRows({ value, disabled, onChange }: { value: ProjectChatStart; disabled?: boolean; onChange(next: ProjectChatStart): void }) {
   const start = useStartKinds(), mine = useAgentPrefs()
-  const agent = value.agent ?? AGENT(mine?.agent ?? '') ?? 'claude-code', claude = isClaude(agent)
+  const agent = value.agent ?? agentOf(mine?.agent), claude = isClaude(agent)
   const models = useModels(agent)
   const app = start && kindStart(start, 'project', agent, undefined, kindIsolated(mine?.isolation, 'project'))
   const isolated = startIsolated(mine, 'project', agent, false)
@@ -38,7 +37,7 @@ export function ProjectStartRows({ value, disabled, onChange }: { value: Project
   const change = (s: Partial<Settings>) => {
     const { trust } = value
     // 에이전트를 바꾸면 그 에이전트가 하지 못하는 권한은 함께 푼다
-    if (s.agent && s.agent !== agent) return onChange({ agent: AGENT(agentOf(s.agent)), ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }), ...(trust === 'read' && { trust }) })
+    if (s.agent && s.agent !== agent) return onChange({ agent: agentOf(s.agent), ...(s.model && { model: s.model }), ...(s.effort && { effort: s.effort }), ...(trust === 'read' && { trust }) })
     onChange({ ...value, agent, model: s.model ?? value.model ?? settings.model, effort: s.effort ?? value.effort ?? settings.effort })
   }
   const label = picked ? what : t(`앱 기본 (${what})`, `App default (${what})`)

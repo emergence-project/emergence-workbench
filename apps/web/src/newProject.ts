@@ -1,7 +1,7 @@
 // 새 프로젝트 창(RegisterDialog.tsx, 명세 171)이 쥐는 값과, 그 값으로 프로젝트를 만드는 일
 import { charCount, descriptionCount, parseCardFigureRef, PROJECT_DESCRIPTION_MAX, type ProjectFormats } from '@rw/core'
 import { PROJECT_SUMMARY_MAX, type ProjectChatStart } from '@rw/core/contract/research'
-import { api, figuresApi, LIMITS, newProject, papersApi, registerProject, req, type FoundProject, type Inspection, type ProjectColor } from './api'
+import { api, cloneRepo, figuresApi, LIMITS, newProject, papersApi, registerProject, req, type FoundProject, type Inspection, type ProjectColor } from './api'
 import { t } from './i18n'
 import { PAPERS_CHANGED } from './papersChanged'
 import { builtInKind } from './projectProfile'
@@ -113,8 +113,24 @@ export async function fillProject(rid: string, d: Draft): Promise<string[]> {
 
 export const failedText = (failed: string[]): string => t(`프로젝트는 만들었지만 넣지 못한 것이 있습니다: ${failed.join(', ')}`, `The project was created, but these were not added: ${failed.join(', ')}`)
 
-/** GitHub 저장소 주소에서 주인과 이름 (https://github.com/이름/저장소, git@github.com:…, 이름/저장소) */
+/** 받고 있는 저장소. 받는 사이 창을 닫았다 다시 열어 눌러도 또 받지 않고 그것을 기다린다 */
+const cloning = new Map<string, Promise<{ path: string }>>()
+const cloneKey = (url: string, parent: string) => `${url}\n${parent}`
+export function cloneOnce(url: string, parent: string): Promise<{ path: string }> {
+  const key = cloneKey(url, parent), at = cloning.get(key)
+  if (at) return at
+  const got = cloneRepo(url, parent)
+  cloning.set(key, got)
+  got.catch(() => cloning.delete(key))
+  return got
+}
+/** 받은 폴더를 창이 넘겨받았다: 다음에 고르면 새로 받는다 */
+export const cloneTaken = (url: string, parent: string): void => { cloning.delete(cloneKey(url, parent)) }
+
+/** GitHub 저장소 주소에서 주인과 이름 (https://github.com/이름/저장소와 그 안의 쪽, git@github.com:…, 이름/저장소) */
 export function repoAddress(text: string): { owner: string; name: string } | null {
-  const m = /^(?:(?:https:\/\/)?github\.com\/|git@github\.com:)?([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?$/.exec(text.trim().replace(/\/+$/, ''))
+  const s = text.trim()
+  const m = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?(?:[/?#].*)?$/.exec(s)
+    ?? /^(?:git@github\.com:)?([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?\/*$/.exec(s)
   return m ? { owner: m[1]!, name: m[2]! } : null
 }

@@ -12,7 +12,13 @@ export const pickFolder = async (start?: string): Promise<PickedFolder> => json(
 export const newProject = async (body: NewProjectBody): Promise<ResearchListItem> => json(await req('/api/researches/new', send('POST', body)))
 /** 고른 저장소에 이 앱의 프로젝트가 이미 있는지 받기 전에 묻는다. asked: false면 묻지 못한 것이라 받은 뒤 inspectFolder로 다시 본다 */
 export const githubProject = async (url: string): Promise<GitHubProject> => json(await req('/api/researches/github-project', send('POST', { url })))
-export const cloneRepo = async (url: string, parent: string): Promise<Cloned> => json(await req('/api/researches/clone', send('POST', { url, parent })))
+/** 받을 자리에 같은 이름의 폴더가 이미 있다 */
+export class FolderTaken extends Error {}
+export const cloneRepo = async (url: string, parent: string): Promise<Cloned> => {
+  const res = await req('/api/researches/clone', send('POST', { url, parent }))
+  if (res.status === 409) throw new FolderTaken()
+  return json(res)
+}
 export const inspectFolder = async (path: string): Promise<Inspection> => json(await req('/api/researches/inspect', send('POST', { path })))
 export const registerProject = async (body: RegisterBody): Promise<ResearchListItem> => json(await req('/api/researches', send('POST', body)))
 /** 유형 목록: 모든 프로젝트가 함께 쓴다 (이 컴퓨터의 설정) */

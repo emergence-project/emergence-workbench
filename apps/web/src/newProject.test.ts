@@ -1,17 +1,31 @@
-import { describe, expect, it } from 'vitest'
-import type { Inspection } from './api'
+import { describe, expect, it, vi } from 'vitest'
+import { FolderTaken, type Inspection } from './api'
 import { projectStart } from './AgentPick'
 import { projectColorChoices, projectColor, setProjectColors, PROJECT_COLOR_HEX } from './format'
-import { draftValid, folderErrors, foundIn, freshDraft, repoAddress, touched } from './newProject'
+import { cloneOnce, cloneTaken, draftValid, folderErrors, foundIn, freshDraft, repoAddress, touched } from './newProject'
 import { hiddenCount } from './ProjectFields'
 
 const folder = (x: Partial<Inspection> = {}): Inspection => ({ path: '/w/notes', exists: true, isDirectory: true, isGitRepo: true, hasWorkbench: false, repoPreambles: [], repoPreambleDetails: {}, alreadyRegistered: null, suggestedTitle: 'notes', warnings: [], errors: [], ...x })
 
 describe('새 프로젝트 창 (명세 171)', () => {
   it('GitHub 저장소의 주소를 읽는다', () => {
-    for (const s of ['https://github.com/sample/notes', 'https://github.com/sample/notes.git', 'github.com/sample/notes/', 'git@github.com:sample/notes.git', ' sample/notes '])
+    for (const s of ['https://github.com/sample/notes', 'https://github.com/sample/notes.git', 'github.com/sample/notes/', 'git@github.com:sample/notes.git', ' sample/notes ', 'http://www.github.com/sample/notes', 'https://github.com/sample/notes/tree/main/docs', 'https://github.com/sample/notes?tab=readme-ov-file#top'])
       expect(repoAddress(s)).toEqual({ owner: 'sample', name: 'notes' })
     for (const s of ['', 'notes', 'https://example.com/sample/notes', 'https://github.com/sample', '../a/b']) expect(repoAddress(s)).toBeNull()
+  })
+  it('받는 중인 저장소는 또 받지 않고, 실패했거나 넘겨받은 뒤에는 새로 받는다', async () => {
+    let n = 0
+    const answers = [() => Response.json({ path: '/w/a' }), () => Response.json({ error: '이미 있음' }, { status: 409 }), () => Response.json({ path: '/w/a' })]
+    vi.stubGlobal('fetch', async () => answers[n++]!())
+    try {
+      const [a, b] = [cloneOnce('u', '/w'), cloneOnce('u', '/w')]
+      expect(await a).toEqual(await b)
+      expect(n).toBe(1)
+      cloneTaken('u', '/w')
+      await expect(cloneOnce('u', '/w')).rejects.toBeInstanceOf(FolderTaken)
+      await cloneOnce('u', '/w')
+      expect(n).toBe(3)
+    } finally { cloneTaken('u', '/w'); vi.unstubAllGlobals() }
   })
   it('제목만 있으면 만들 수 있다', () => {
     const d = freshDraft()

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { charCount } from '@rw/core'
 import { PROJECT_SUMMARY_MAX } from '@rw/core/contract/research'
-import { api, cloneRepo, githubRepos, inspectFolder, LIMITS, pickFolder, type ProjectColor, type ResearchListItem } from './api'
+import { api, FolderTaken, githubRepos, inspectFolder, LIMITS, pickFolder, type ProjectColor, type ResearchListItem } from './api'
 import { CardImageField, CardImagePicker } from './CardImagePicker'
 import { homeShort } from './EnvNetwork'
 import { FolderIcon } from './fileIcons'
@@ -11,7 +11,7 @@ import { projectColorChoices, PROJECT_COLOR_HEX, PROJECT_COLOR_LABEL } from './f
 import { ProjectCard } from './HomeProjectCard'
 import { t } from './i18n'
 import { KindPick, useKinds } from './KindPick'
-import { createProject, draftKey, draftValid, failedText, fillProject, folderErrors, foundIn, freshDraft, newDrafts, openFound, touched, type Draft, type Source } from './newProject'
+import { cloneOnce, cloneTaken, createProject, draftKey, draftValid, failedText, fillProject, folderErrors, foundIn, freshDraft, newDrafts, openFound, touched, type Draft, type Source } from './newProject'
 import { NewProjectAdvanced } from './NewProjectAdvanced'
 import { NewProjectStart } from './NewProjectStart'
 import { AddRow } from './parts/AddRow'
@@ -66,6 +66,8 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
   /** wait = 저장소를 받는 중, fail = 받지 못함, make = 만드는 중 */
   const [run, setRun] = useState<'wait' | 'fail' | 'make'>()
   const [error, setError] = useState('')
+  /** 받지 못한 까닭의 원문 (안내에 가리키면 보인다) */
+  const [why, setWhy] = useState('')
   const [choosing, setChoosing] = useState(false)
   const [over, setOver] = useState<'repo' | 'image' | 'removed'>()
   /** 경로 적기: 폰이거나 폴더 고르기 창을 띄우지 못하는 컴퓨터에서만 */
@@ -128,14 +130,15 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
       const { url, repo, parent: into } = now.source
       setRun('wait')
       try {
-        const source: Source = { kind: 'folder', ins: await inspectFolder((await cloneRepo(url, into)).path), repo }
+        const source: Source = { kind: 'folder', ins: await inspectFolder((await cloneOnce(url, into)).path), repo }
         now = { ...now, source }
       } catch (e) {
-        if (live.current) { setRun('fail'); setError(messageOf(e)) }
+        if (live.current) { setRun('fail'); setError(e instanceof FolderTaken ? t(`${short(into)}/${nameOf(repo)} 폴더가 이미 있어 받지 않았습니다. 그 폴더를 고르거나 받을 폴더를 바꿔 주세요`, `${short(into)}/${nameOf(repo)} already exists, so nothing was cloned. Pick that folder or change where to clone`) : t(`${repo} 저장소를 받지 못했습니다. 인터넷 연결과 저장소 권한을 확인해 주세요`, `Could not clone ${repo}. Check the internet connection and your access to the repository`)); setWhy(messageOf(e)) }
         return
       }
       // 받는 사이 창을 닫았으면 여기서 멈춘다. 받은 폴더는 적던 것에 이어, 다시 열면 또 받지 않는다
       if (!live.current) { newDrafts.set(key, now); return }
+      cloneTaken(url, into)
       set({ source: now.source })
       // 받기 전에 GitHub에 묻지 못한 저장소: 받아 보니 프로젝트가 있으면 만들지 않고 그 내용을 보인다
       if (!found && foundIn(now.source)) { set({ step: 1 }); return setRun(undefined) }
@@ -222,7 +225,7 @@ export function RegisterDialog({ sandbox, onClose, onRegistered, tutorial, singl
   const repoName = src.kind === 'new' ? '' : src.repo ?? ''
   const notice: ReactNode = run === 'wait'
     ? <div className="notes np-run" role="status" data-ui="받는 중 안내"><span>{t(`${repoName} 저장소를 받는 중입니다. 다 받으면 프로젝트가 열립니다`, `Cloning ${repoName}. The project opens when it is done`)}</span></div>
-    : run === 'fail' && <div className="notes err np-run" role="alert" data-ui="받지 못함 안내"><span title={error}>{t(`${repoName} 저장소를 받지 못했습니다. 인터넷 연결과 저장소 권한을 확인해 주세요`, `Could not clone ${repoName}. Check the internet connection and your access to the repository`)}</span>
+    : run === 'fail' && <div className="notes err np-run" role="alert" data-ui="받지 못함 안내"><span title={why || undefined}>{error}</span>
       {step !== 1 && <Button sm onClick={() => { setRun(undefined); setError(''); set({ step: 1 }) }}>{t('폴더 바꾸기', 'Change folder')}</Button>}</div>
   const wait = run === 'wait' ? t('받는 중…', 'Cloning…') : run === 'make' ? (found ? t('여는 중…', 'Opening…') : t('만드는 중…', 'Creating…')) : null
   const cancel = <Button disabled={run === 'make'} onClick={close}>{t('취소', 'Cancel')}</Button>
