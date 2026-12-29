@@ -8,6 +8,8 @@ import { agentChatsApi, ConflictError, tasksApi, type Task, type TaskNext, type 
 import { askConfirm } from './askText'
 import type { FlashAction } from './flash'
 import { josa, t as tr } from './i18n'
+import { scopeTags } from './TaskGroupCard'
+import { scopeOf } from './taskScopeMock'
 import { useNoteSections } from './MarkdownNote'
 import { followLink, followPath } from './noteReading'
 import { ObsidianMarkdown } from './ObsidianMarkdown'
@@ -189,7 +191,9 @@ export function TaskDoc({ rid, task: t, v2, canWrite, topics, onSaved, tocOwner 
           <div className="page-body cn-body td-body">
             <header className="td-top" data-ui="작업 머리">
               <TextButton muted type="button" data-ui="작업 목록으로" onClick={() => go({ page: 'tasks', rid })}>← {tr('작업', 'Tasks')}</TextButton>
-              <TaskTitle title={t.title} canEdit={canWrite && !closed} save={saveTitle}>
+              <TaskTitle title={scopeOf(t.title).title} canEdit={canWrite && !closed} save={saveTitle}>
+                {scopeOf(t.title).line && <p className="tg-line">{scopeOf(t.title).line}</p>}
+                {scopeOf(t.title).scope.length > 0 && <div className="td-line tg-scope"><span className="muted">{tr('범위', 'Scope')}</span>{scopeTags(scopeOf(t.title)).map((x) => <span key={x.key} className={x.cls}>{x.label}</span>)}<TextButton muted type="button">＋</TextButton></div>}
                 <div className="td-line muted"><span className="mono">{t.id}</span>{topic && <>· <TextButton type="button" onClick={() => { if (t.topic) go({ page: 'topic', rid, tid: t.topic }) }}>{topic}</TextButton></>}· <AgentTag by={t.agent} /> · <span>{shortStamp(t.resultAt ?? t.created)}</span></div>
               </TaskTitle>
               {marksError && <Card data-ui="지문 실패"><Line end={<Button sm onClick={() => void refetch()}>{tr('다시 확인', 'Check again')}</Button>}><span className="error-text">{tr(`근거를 판정 때와 견주지 못했습니다: ${marksError}`, `Could not compare the evidence with the verdicts: ${marksError}`)}</span></Line></Card>}
@@ -327,10 +331,7 @@ function PlanSection({ rid, plan, v2, zone, canWrite, changed, reported, canStar
 function PlanText({ text, pending }: { text: string; pending: boolean }) {
   const { ask, plan } = splitPlan(text)
   const cut = ask.search(/^#{1,6}\s+(?:완료 조건|끝낼 조건)/m)
-  if (!pending && cut > 0) return <>
-    <ObsidianMarkdown text={ask.slice(0, cut).replace(/^#{1,6}\s+목표\s*$/m, '').trim()} />
-    <details className="td-plan" data-ui="계획"><summary className="muted">{tr('완료 조건 · 계획', 'Done condition · plan')}</summary><ObsidianMarkdown text={`${ask.slice(cut)}\n\n${plan ?? ''}`} /></details>
-  </>
+  if (!pending && cut > 0) return <details className="td-plan" data-ui="계획"><summary className="muted">{tr('목표 · 완료 조건 · 계획', 'Goal · done condition · plan')}</summary><ObsidianMarkdown text={`${ask}\n\n${plan ?? ''}`} /></details>
   return <>
     {ask && <ObsidianMarkdown text={ask} />}
     {!!plan && <details className="td-plan" data-ui="계획"><summary className="muted">{tr('계획', 'Plan')}{pending && ` · ${tr('승인 전', 'not approved')}`}</summary><ObsidianMarkdown text={plan} /></details>}

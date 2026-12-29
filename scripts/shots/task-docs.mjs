@@ -77,7 +77,7 @@ export async function seedTaskDocs(base, rid, repo) {
   const checker = await open('다섯 색 확인을 다시 돌려 줘')
 
   // ① 판정 대기: 계산(다시 돌림 · 커밋 안 한 코드) · 형식 검증 · 문헌 · 추론 근거, 주제 후보
-  const judgeId = (await report({ title: '꼭짓점 12개까지의 다섯 색 확인', slug: 'five-color-12', chat, plan: plan('꼭짓점 12개 이하의 평면 그래프를 모두 다섯 색으로 칠할 수 있는지 확인한다.', '그래프 수와 실패 수를 표로 낸다', '다른 방법으로 한 번 더 센다'),
+  const judgeId = (await report({ title: '작은 그래프의 다섯 색', slug: 'five-color-12', chat, plan: plan('꼭짓점 12개 이하의 평면 그래프를 모두 다섯 색으로 칠할 수 있는지 확인한다.', '그래프 수와 실패 수를 표로 낸다', '다른 방법으로 한 번 더 센다'),
     summary: '꼭짓점 12개 이하의 평면 그래프에서 다섯 색이 모자란 예를 찾지 못했습니다.', process: '### 1) 그래프 만들기\n\n`plantri`로 꼭짓점 수마다 그래프를 만들었습니다.\n\n### 2) 색칠\n\n차수가 작은 꼭짓점부터 칠하고, 막히면 [Kempe 사슬](../notes/kempe-recoloring/note.md)을 바꿨습니다.\n\n### 3) 막힌 길: 차수 차례만으로 칠하기\n\n사슬을 바꾸지 않으면 11개에서 실패가 나와 버렸습니다.',
     issues: '- 연결되지 않은 그래프는 세지 않았습니다.' })).taskId
   await run(judgeId, { chat, cmd: 'python scripts/five_color.py --max 12 --seed 1', result: '그래프 7,595개 · 실패 0개', compare: { atol: 0 } })

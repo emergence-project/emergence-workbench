@@ -91,9 +91,14 @@
 .tg-card { overflow: hidden; grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .tg-card > .kcard-body { display: flex; flex-direction: column; gap: var(--card-gap); }
 .tg-card .kc-desc { font-size: var(--fs-sm); color: var(--text-2); }
-.kc-pv.tg-face { height: 104px; align-items: stretch; justify-content: center; padding: var(--sp-3) var(--card-pad-x, var(--sp-3)); }
+.kc-pv.tg-face { height: 96px; align-items: stretch; justify-content: flex-start; gap: var(--sp-1); padding: var(--sp-3) var(--card-pad-x, var(--sp-3)); }
 .tg-list { display: flex; flex-direction: column; gap: var(--sp-1); margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
 .tg-list > li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tg-reports .kcard-top > .doc-card-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
 .task-list-cards .tg-card.kcard > .kcard-bot > .kcard-fill { flex: 1 1 auto; }
 .tg-reports > .kcard.ocard { aspect-ratio: auto; min-height: 184px; }
+.tg-has { color: var(--text-2); font-size: var(--fs-xs); }
+.tg-line { margin: 0; font-size: var(--fs-md); color: var(--text-2); }
+.tg-scope > .tag { margin: 0; }
+.tg-chips { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: auto; }
+.tg-chips > .tag { margin: 0; }
