@@ -3,10 +3,11 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ErrorsReply } from '@rw/core/contract/appHistory'
+import { CentralChats } from './agentCentral.js'
 import { buildApp } from './app.js'
-import { AppHistory, compact, crashErrorId, errorId, errorTitle, noteCrash, noteUnboxed, setAppHistory } from './appHistory.js'
+import { AppHistory, compact, crashErrorId, errorId, errorTitle, noteCrash, noteFailedTurn, noteUnboxed, setAppHistory } from './appHistory.js'
 import { gitFixes, LIST_LINES, readErrors, sameError, type Fixes } from './appHistoryRead.js'
 import { errorLog, loop } from './scheduler.js'
 
@@ -60,6 +61,23 @@ describe('적지 않는 것', () => {
     noteCrash('콘솔 크레딧이 다 되어 이 대화를 멈췄습니다. 콘솔(platform.claude.com)의 …', 'c-1')
     noteCrash('Claude Code process exited with code 1', 'c-1')
     expect(h.errors().map((g) => g.title)).toEqual(['Claude Code process exited with code 1'])
+  })
+  it('오류로 끝난 차례는 적고, 로그인 · 한도로 끝난 것은 적지 않는다', () => {
+    const h = fresh()
+    setAppHistory(h)
+    for (const e of ["You've hit your 5-hour limit · resets 1:20pm (Asia/Seoul)", 'Not logged in · Please run /login', 'Your credit balance is too low to access the Anthropic API']) noteFailedTurn(e, 'c-1')
+    expect(h.errors()).toEqual([])
+    for (const id of ['req_011CSHoEeqs5C35K2UUqR7Fy', 'req_011CSHoEeqs5C35K2UUqR8Gz']) noteFailedTurn(`API Error: 500 internal server error (${id})`, 'c-1')
+    expect(h.errors()).toMatchObject([{ kind: 'chat', count: 2 }])
+  })
+  it('대화의 차례가 오류로 끝나면 비정상 종료가 아니어도 한 번 적힌다', async () => {
+    const h = fresh(), dir = path.join(tmp, 'turn')
+    setAppHistory(h)
+    const chats = new CentralChats({ dir, runner: async function* () { yield { type: 'session', id: 's' }; yield { type: 'result', ok: false, error: 'API Error: 500 internal server error' } }, limit: 5, project: (rid) => ({ repo: dir, title: rid }), readable: () => [], extraDirs: () => [], notify: () => {} })
+    const c = chats.create({ rid: 'x', text: 'a' })
+    await vi.waitFor(() => expect(chats.get(c.id).state).toBe('error'))
+    expect(h.errors()).toMatchObject([{ kind: 'chat', title: 'API Error: 500 internal server error', count: 1, hits: [{ chat: c.id }] }])
+    chats.stopAll()
   })
   it('Codex 격리의 실패는 단계와 오류를 적고, 오류 안에 든 JSON 글의 열쇠도 가린다', () => {
     const h = fresh()
@@ -205,6 +223,19 @@ describe('앱', () => {
       const r = ErrorsReply.parse((await app.inject('/api/app-history/errors')).json())
       expect(r.rows).toMatchObject([{ kind: 'server', title: '500 GET /api/boom/:id: 터짐', count: 1, state: 'open' }])
       expect(JSON.stringify(r)).not.toContain('secret-project')
+    } finally { await app.close() }
+  })
+  it('화면이 그리다 낸 오류는 화면만 적는다', async () => {
+    const app = buildApp({ configDir: path.join(tmp, 'screen') })
+    const send = (headers: Record<string, string>, payload: object) => app.inject({ method: 'POST', url: '/api/app-history/screen', headers, payload })
+    try {
+      const body = { message: 'Cannot read properties of null', stack: 'TypeError: x\n    at Foo' }
+      expect((await send({}, body)).statusCode).toBe(403)
+      expect((await send({ 'x-rw-screen': '1', 'x-rw-agent': '1' }, body)).statusCode).toBe(403)
+      expect((await send({ 'x-rw-screen': '1' }, body)).statusCode).toBe(200)
+      expect((await send({ 'x-rw-screen': '1' }, { ...body, at: 'flow/info' })).statusCode).toBe(200)
+      const r = ErrorsReply.parse((await app.inject('/api/app-history/errors')).json())
+      expect(r.rows.map((x) => `${x.kind} ${x.title}`).sort()).toEqual(['screen Cannot read properties of null', 'screen flow/info: Cannot read properties of null'])
     } finally { await app.close() }
   })
 })

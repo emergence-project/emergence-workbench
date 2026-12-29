@@ -34,7 +34,7 @@ export { AUTO_SEND_MAX, CENTRAL_BRIEF, CRITICAL, type Critical } from './central
 import { digestOf, kidReport, kidSig } from './agentCentralDigest.js'
 import { RECHECK_MS } from './agentCi.js'
 import { lastCrash } from './agentCrash.js'
-import { noteCrash } from './appHistory.js'
+import { noteCrash, noteFailedTurn } from './appHistory.js'
 import { clip } from './agentPolicy.js'
 import { answerHead, type ReviewDoubt } from './agentCentralReview.js'
 import { unseenNames } from './specMerge.js'
@@ -248,8 +248,10 @@ export class CentralChats extends TalkChats {
     if (c.reportLater && !this.closing) this.reports().changed(c) // 앱이 닫히는 중이면 파일에 남긴다 (resumeRestarted)
     if (was === undefined || was === c.state) return
     const ended = LIVE.has(was) && !LIVE.has(c.state)
-    const crash = ended && c.state === 'error' && !c.archived ? lastCrash(c.items) : undefined
-    if (crash) noteCrash(crash.text, c.id) // 앱 이력에는 중앙이 없어도, 중앙 자신의 것도 적는다
+    const broke = ended && c.state === 'error' && !c.archived, crash = broke ? lastCrash(c.items) : undefined
+    // 앱 이력에는 중앙이 없어도, 중앙 자신의 것도 적는다
+    if (crash) noteCrash(crash.text, c.id)
+    else if (broke) { const why = lastError(c.items); if (why) noteFailedTurn(why, c.id) }
     const central = this.central()
     if (!central) return
     if (c.id === central.id) {

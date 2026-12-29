@@ -54,7 +54,7 @@ async function rowOf(g: ErrorGroup, fixes: Fixes): Promise<ErrorRow & { again: n
   return { id: g.id, kind: g.kind, title: g.title, count: g.count, first: g.first, last: g.last, state, ...(fix && { pr: fix.pr }), again }
 }
 
-const KIND: Record<ErrorKind, string> = { chat: '대화', server: '서버', job: '자동 작업', process: '앱 프로세스' }
+const KIND: Record<ErrorKind, string> = { chat: '대화', server: '서버', job: '자동 작업', process: '앱 프로세스', screen: '화면' }
 const pad = (n: number) => String(n).padStart(2, '0')
 export const when = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}` }
 const stateText = (r: ErrorRow & { again: number }): string => ({

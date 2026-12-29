@@ -11,6 +11,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { ErrorKind } from '@rw/core/contract/appHistory'
+import { apiLimitKind } from './agentApiLimit.js'
+import { limitOf } from './agentBoard.js'
+import { needsLogin } from './agentLastError.js'
 import { writeAtomic } from './fsutil.js'
 import { maskSecrets } from './mcpCentralRead.js'
 
@@ -195,6 +198,15 @@ export const crashErrorId = (text: string): string => errorId('chat', errorTitle
 /** 에이전트 대화의 비정상 종료 (agentCrash.ts가 알아본 것). 콘솔 지출 한도 안내(agentApiLimit.ts)는 앱의 오류가 아니다 */
 export function noteCrash(text: string, chat: string): void {
   if (!text.includes('platform.claude.com')) noteError({ kind: 'chat', title: crashTitle(text), text, chat })
+}
+
+/**
+ * 에이전트가 오류로 끝낸 차례 (12/29): 프로세스는 살아 있어 비정상 종료가 아니지만, 대화에만 남아 되풀이되는지 알 수 없었다.
+ * 사용자가 로그인하거나 한도가 풀리기를 기다리면 되는 것은 앱의 오류가 아니다
+ */
+export function noteFailedTurn(text: string, chat: string): void {
+  if (needsLogin(text) || limitOf(text) || apiLimitKind(text) || text.includes('platform.claude.com')) return
+  noteError({ kind: 'chat', title: text, text, chat })
 }
 
 /** Codex 대화를 격리하지 못한 것 (12/28 피드백, codexBox.ts · agentAcp.ts): 화면의 까닭은 「확인하지 못함」 하나라서, 실패한 단계와 오류의 글을 여기에 남긴다. 적기만 하고 던지지 않는다 */
