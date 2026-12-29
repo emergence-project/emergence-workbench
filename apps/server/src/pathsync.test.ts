@@ -280,6 +280,103 @@ describe('정한 경로만 GitHub에 올리기', () => {
     expect(fs.readFileSync(path.join(mac, a), 'utf8')).toBe(now)
   })
 
+  it('UTF-8이 아닌 파일은 바이트 그대로 합쳐 올리고, 글로만 합칠 수 있으면 고치지 않고 멈춘다', async () => {
+    const { remote, mac, cloud } = setup('euc-kr')
+    const a = 'workbench/comments/old.txt', log = 'workbench/log/2026-01-02.md', paths = [...PATHS, 'workbench/log']
+    const ga = Buffer.from([0xb0, 0xa1, 0x0a]) // EUC-KR 「가」와 줄 끝
+    const file = (...parts: (string | Buffer)[]) => Buffer.concat(parts.map((p) => Buffer.from(p)))
+    const put = (dir: string, f: string, b: Buffer) => { fs.mkdirSync(path.dirname(path.join(dir, f)), { recursive: true }); fs.writeFileSync(path.join(dir, f), b) }
+    const there = (f: string, b: Buffer) => { g(cloud, 'pull', '-q'); put(cloud, f, b); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q') }
+    const onGitHub = (f: string) => execFileSync('git', ['-C', remote, 'cat-file', 'blob', `main:${f}`])
+    const send = (mergeText?: () => () => string) => publishPaths(mac, paths, { ...opts, adopt: true, merge: true, mergeText })
+    put(mac, a, file('1\n', ga, '2\n', ga, '3\n')); put(mac, log, file('# log\n', ga))
+    g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'old'); g(mac, 'push', '-q')
+
+    there(a, file('1\n', ga, '2\n', ga, '3 cloud\n'))
+    put(mac, a, file('1 mac\n', ga, '2\n', ga, '3\n'))
+    expect(await send()).toMatchObject({ pushed: true, merged: [a] })
+    const both = file('1 mac\n', ga, '2\n', ga, '3 cloud\n')
+    expect(onGitHub(a).equals(both)).toBe(true)
+    expect(fs.readFileSync(path.join(mac, a)).equals(both)).toBe(true)
+
+    // 따로 준 합치기와 일지의 항목 단위 합치기는 글로만 합친다
+    const theirs = file('1 mac\n', ga, '2\n', ga, '3 cloud 2\n'), mine = file('1 mac 2\n', ga, '2\n', ga, '3 cloud\n')
+    there(a, theirs); put(mac, a, mine)
+    await expect(send(() => () => 'x')).rejects.toThrow('GitHub에서도 같은 파일이 바뀌어')
+    expect(onGitHub(a).equals(theirs)).toBe(true)
+    expect(fs.readFileSync(path.join(mac, a)).equals(mine)).toBe(true)
+    await send()
+    const logTheirs = file('# log\n', ga, '\n## 10:00 cloud\n\nc\n'), logMine = file('# log\n', ga, '\n## 11:00 mac\n\nm\n')
+    there(log, logTheirs); put(mac, log, logMine)
+    await expect(send()).rejects.toThrow('GitHub에서도 같은 파일이 바뀌어')
+    expect(onGitHub(log).equals(logTheirs)).toBe(true)
+    expect(fs.readFileSync(path.join(mac, log)).equals(logMine)).toBe(true)
+  })
+
+  it('git이 꺼낼 때 인코딩이나 줄 끝을 바꾸는 파일도, 합친 뒤 이 컴퓨터의 파일은 바뀐 꼴 그대로다', async () => {
+    const { remote, mac, cloud } = setup('converted')
+    const enc = 'workbench/comments/enc.txt', crlf = 'workbench/comments/crlf.md'
+    const euc = (text: string) => Buffer.concat([...text].map((c) => (c === '가' ? Buffer.from([0xb0, 0xa1]) : Buffer.from(c))))
+    const put = (dir: string, one: string, last: string) => {
+      fs.writeFileSync(path.join(dir, enc), euc(`${one}\n가\n2\n가\n${last}\n`))
+      fs.writeFileSync(path.join(dir, crlf), `${one}\r\n가\r\n2\r\n가\r\n${last}\r\n`)
+    }
+    write(mac, '.gitattributes', 'enc.txt working-tree-encoding=EUC-KR\ncrlf.md text eol=crlf\n')
+    put(mac, '1', '3'); g(mac, 'add', '.'); g(mac, 'commit', '-qm', 'files'); g(mac, 'push', '-q'); g(cloud, 'pull', '-q')
+    put(cloud, '1', '3 cloud'); g(cloud, 'commit', '-qam', 'cloud'); g(cloud, 'push', '-q')
+    put(mac, '1 mac', '3')
+    const r = await publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true })
+    expect([...r.merged ?? []].sort()).toEqual([crlf, enc])
+    const both = '1 mac\n가\n2\n가\n3 cloud'
+    for (const f of [enc, crlf]) expect(g(remote, 'show', `main:${f}`)).toBe(both)
+    expect(fs.readFileSync(path.join(mac, enc)).equals(euc(`${both}\n`))).toBe(true)
+    expect(fs.readFileSync(path.join(mac, crlf), 'utf8')).toBe(`${both}\n`.replaceAll('\n', '\r\n'))
+    expect(g(mac, 'status', '--porcelain')).toBe('')
+  })
+
+  describe('이 컴퓨터의 파일이 git 안의 바이트와 같을 때의 변환', () => {
+    const f = 'workbench/comments/x.txt', euc = (text: string) => Buffer.concat([...text].map((c) => (c === '가' ? Buffer.from([0xb0, 0xa1]) : Buffer.from(c))))
+    /** 두 곳에서 고친 파일 하나. config는 이 컴퓨터의 git 설정, 속성은 두 곳에 같다 */
+    const both = (name: string, attr: string, base: string, theirs: Buffer, ours: string, config: string[] = []) => {
+      const s = setup(name)
+      if (attr) write(s.mac, '.gitattributes', `x.txt ${attr}\n`)
+      write(s.mac, f, base); g(s.mac, 'add', '.'); g(s.mac, 'commit', '-qm', 'file'); g(s.mac, 'push', '-q'); g(s.cloud, 'pull', '-q')
+      fs.writeFileSync(path.join(s.cloud, f), theirs); g(s.cloud, 'commit', '-qam', 'cloud'); g(s.cloud, 'push', '-q')
+      if (config.length) g(s.mac, 'config', ...config)
+      write(s.mac, f, ours)
+      return { ...s, disk: () => fs.readFileSync(path.join(s.mac, f)), onGitHub: () => execFileSync('git', ['-C', s.remote, 'cat-file', 'blob', `main:${f}`]).toString() }
+    }
+    const send = (mac: string, mergeText?: () => () => string) => publishPaths(mac, PATHS, { ...opts, adopt: true, merge: true, mergeText })
+
+    it('지금은 ASCII뿐인 EUC-KR 파일에 GitHub에서 한글이 더해져도 EUC-KR로 쓴다', async () => {
+      const s = both('ascii-now', 'working-tree-encoding=EUC-KR', '1\n2\n3\n', euc('1\n2\n3 가\n'), '1 mac\n2\n3\n')
+      expect(await send(s.mac)).toMatchObject({ pushed: true, merged: [f] })
+      expect(s.disk().equals(euc('1 mac\n2\n3 가\n'))).toBe(true)
+      expect(s.onGitHub()).toBe('1 mac\n2\n3 가\n')
+    })
+
+    it('지금은 줄바꿈이 없는 eol=crlf 파일에 줄이 더해지면 CRLF로 쓴다', async () => {
+      const s = both('no-newline', 'text eol=crlf', 'a', Buffer.from('a\r\nb\r\n'), 'a mac')
+      expect(await send(s.mac, () => () => 'a mac\nb\n')).toMatchObject({ pushed: true, merged: [f] })
+      expect(s.disk().toString()).toBe('a mac\r\nb\r\n')
+      expect(s.onGitHub()).toBe('a mac\nb\n')
+    })
+
+    it('autocrlf를 켰어도 LF로 둔 파일은 LF 그대로 둔다', async () => {
+      const s = both('lf-kept', '', '1\n2\n3\n', Buffer.from('1\n2\n3 cloud\n'), '1 mac\n2\n3\n', ['core.autocrlf', 'true'])
+      expect(await send(s.mac)).toMatchObject({ pushed: true, merged: [f] })
+      expect(s.disk().toString()).toBe('1 mac\n2\n3 cloud\n')
+      expect(s.onGitHub()).toBe('1 mac\n2\n3 cloud\n')
+    })
+
+    it('이 컴퓨터의 인코딩으로 쓸 수 없는 글자가 더해지면 아무것도 바꾸지 않고 멈춘다', async () => {
+      const s = both('no-char', 'working-tree-encoding=EUC-KR', '1\n2\n3\n', Buffer.from('1\n2\n3 cloud\n'), '1 mac\n2\n3\n')
+      await expect(send(s.mac, () => () => '1 mac\n2\n3 😀\n')).rejects.toThrow('GitHub에서도 같은 파일이 바뀌어')
+      expect(s.disk().toString()).toBe('1 mac\n2\n3\n')
+      expect(s.onGitHub()).toBe('1\n2\n3 cloud\n')
+    })
+  })
+
   it('다른 곳에서 옮긴 파일의 새 이름이 이 컴퓨터의 무시하는 파일과 같으면, 브랜치를 옮기지 않고 그 파일을 덮지 않는다', async () => {
     const { remote, mac, cloud } = setup('moved-ignored')
     g(cloud, 'mv', 'manuscript.tex', 'local.tex'); g(cloud, 'commit', '-qm', 'move'); g(cloud, 'push', '-q')

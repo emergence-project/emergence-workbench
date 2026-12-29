@@ -1,3 +1,4 @@
+import { isUtf8 } from 'node:buffer'
 import fs from 'node:fs'
 import { mergeJournalText } from '@rw/core'
 import os from 'node:os'
@@ -271,8 +272,11 @@ const inPaths = (paths: string[], f: string) => paths.some((p) => f === p || f.s
 /** 일지 파일(workbench/log/YYYY-MM-DD.md): 줄 단위로 부딪히면 항목 단위로 다시 합쳐 본다 */
 const JOURNAL_FILE = /(^|\/)log\/\d{4}-\d{2}-\d{2}\.md$/
 
-/** 세 갈래 합치기: 합친 글, 부딪히면 null. 한쪽에서 지운 파일은 합치지 않는다 */
-async function mergeFile(root: string, tmp: string, file: string, base: string | null, ours: string | null, theirs: string | null, custom?: PathPublishOptions['mergeText']): Promise<string | null> {
+/**
+ * 세 갈래 합치기: 합친 파일의 바이트, 부딪히면 null. 한쪽에서 지운 파일은 합치지 않는다.
+ * 글로 읽었다 쓰면 UTF-8이 아닌 파일(EUC-KR 등)은 고치지 않은 줄까지 깨진다: git의 출력은 바이트로 받고, 글로 합치는 것은 셋 다 UTF-8일 때만 한다
+ */
+async function mergeFile(root: string, tmp: string, file: string, base: string | null, ours: string | null, theirs: string | null, custom?: PathPublishOptions['mergeText']): Promise<Buffer | null> {
   if (!ours || !theirs) return null
   const write = async (name: string, blob: string | null) => {
     const file = path.join(tmp, name)
@@ -280,18 +284,38 @@ async function mergeFile(root: string, tmp: string, file: string, base: string |
     return file
   }
   const [o, b, th] = [await write('ours', ours), await write('base', base), await write('theirs', theirs)]
+  const asText = (merge: (base: string, ours: string, theirs: string) => string | null): Buffer | null => {
+    const [bb, ob, tb] = [fs.readFileSync(b), fs.readFileSync(o), fs.readFileSync(th)]
+    const text = [bb, ob, tb].every((x) => isUtf8(x)) ? merge(bb.toString('utf8'), ob.toString('utf8'), tb.toString('utf8')) : null
+    return text === null ? null : Buffer.from(text)
+  }
   const merger = custom?.(file)
-  if (merger) {
-    const read = (f: string) => fs.readFileSync(f, 'utf8')
-    return merger(read(b), read(o), read(th))
-  }
+  if (merger) return asText(merger)
   try {
-    return await gitRun(['merge-file', '-p', o, b, th])
+    return await gitBuffer(tmp, ['merge-file', '-p', o, b, th])
   } catch { // 0보다 큰 끝 값 = 부딪힌 곳 수, 음수 = 오류
-    if (!JOURNAL_FILE.test(file)) return null
-    const read = (f: string) => fs.readFileSync(f, 'utf8')
-    return mergeJournalText(read(b), read(o), read(th))
+    return JOURNAL_FILE.test(file) ? asText(mergeJournalText) : null
   }
+}
+
+/**
+ * 합친 blob의 바이트를 이 컴퓨터의 파일에 쓸 바이트로. git이 꺼낼 때 바꾸는 파일(working-tree-encoding · 줄 끝)은 git으로 똑같이 바꾼다:
+ * 그대로 쓰면 고치지 않은 줄까지 git 안의 꼴(UTF-8 · LF)이 된다. 바꾸지 않는 것은 지금 글(ours)을 바꾼 꼴이 디스크와 다르고 디스크가 blob 그대로일 때뿐이다
+ * (autocrlf를 켰지만 LF로 둔 파일). 디스크가 blob과 같은 것만으로는 모른다: 지금 ASCII뿐이거나 줄바꿈이 없는 파일도 같다.
+ * 쓸 바이트를 git에 다시 넣어 합친 blob이 되지 않으면 null (git은 그 인코딩에 없는 글자를 오류 없이 바꾸지 않은 채 내놓는다)
+ */
+async function forDisk(root: string, tmp: string, file: string, merged: Buffer, ours: { blob: string; bytes: Buffer; disk: Buffer }): Promise<Buffer | null> {
+  const at = path.join(tmp, 'merged')
+  const checkout = (blob: string) => gitBuffer(root, ['cat-file', '--filters', `--path=${file}`, blob])
+  try {
+    fs.writeFileSync(at, merged)
+    const blob = await git(root, ['hash-object', '-w', '--no-filters', '--', at])
+    const asIs = ours.disk.equals(ours.bytes) && !ours.disk.equals(await checkout(ours.blob))
+    const next = asIs ? merged : await checkout(blob)
+    fs.writeFileSync(at, next)
+    // -w: 없으면 git이 바꾸지 못한 글자를 오류로 알리지 않고 그대로 센다
+    return await git(root, ['hash-object', '-w', `--path=${file}`, '--', at]) === blob ? next : null
+  } catch { return null }
 }
 
 /** base 뒤의 이 컴퓨터 커밋이 하나하나 모두 정한 경로 안만 바꿨는지 (병합 커밋이 있으면 false). 처음과 끝만 견주면 넣었다 지운 파일이 안 보인다 */
@@ -408,22 +432,24 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
     // 3-합치기. 작업 트리 글이 HEAD와 같을 때만 (그사이 새로 쓴 것을 덮지 않게)
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rw-pathmerge-'))
     try {
-      const out = new Map<string, string>()
+      const out = new Map<string, Buffer>()
       const bytes = new Map<string, Buffer>()
       for (const f of conflicts) {
         const ours = await blobOf(root, 'HEAD', f)
         const from = await ancestorOf(root, base, up, f)
-        const text = from === undefined ? null : await mergeFile(root, tmp, f, from, ours, await blobOf(root, up, f), opts.mergeText)
+        const both = from === undefined ? null : await mergeFile(root, tmp, f, from, ours, await blobOf(root, up, f), opts.mergeText)
         const disk = path.join(root, f)
         // 견주기 전에 읽어 둔다: 견준 뒤에 읽으면 견주는 사이에 저장한 글을 「견준 글」로 안다
-        if (text !== null && fs.existsSync(disk)) bytes.set(f, fs.readFileSync(disk))
+        if (both && fs.existsSync(disk)) bytes.set(f, fs.readFileSync(disk))
         // 합친 글이 이 컴퓨터의 글 그대로면 GitHub의 고침이 하나도 남지 않는다: 일부러 뺐는지 옛 글로 덮어 저장했는지 가릴 수 없다
-        const wipes = undone.clash.has(f) && text === bytes.get(f)?.toString('utf8')
-        if (text === null || !bytes.has(f) || wipes || await git(root, ['hash-object', '--', f]) !== ours) {
+        const mine = bytes.get(f), blob = both && ours ? await gitBuffer(root, ['cat-file', 'blob', ours]) : null
+        const wipes = undone.clash.has(f) && !!blob && !!both?.equals(blob)
+        const next = both && ours && mine && blob ? await forDisk(root, tmp, f, both, { blob: ours, bytes: blob, disk: mine }) : null
+        if (!next || wipes || await git(root, ['hash-object', '--', f]) !== ours) {
           if (undone.clash.has(f)) { left.add(f); continue }
           out.clear(); break
         }
-        out.set(f, text)
+        out.set(f, next)
       }
       const want = conflicts.filter((f) => !left.has(f)).length
       // 합친 글을 쓰기 바로 전에, 기다리는 사이(git 호출) 누가 그 파일을 고치지 않았는지 다시 본다.
@@ -431,7 +457,7 @@ async function publishPathsNow(root: string, paths: string[], opts: PathPublishO
       // (바이트를 그대로 견준다: 줄 끝 변환 · 필터가 있는 저장소에서도 hash-object와 어긋나지 않게)
       if ([...out.keys()].some((f) => !sameBytes(path.join(root, f), bytes.get(f)))) out.clear()
       if (out.size && out.size === want) {
-        for (const [f, text] of out) writeAtomic(path.join(root, f), text)
+        for (const [f, next] of out) writeAtomic(path.join(root, f), next)
         await git(root, ['add', '--', ...out.keys()])
         await git(root, ['commit', '--only', '-m', `${opts.message} (merged with GitHub)`, '--', ...out.keys()], who)
         commit = await git(root, ['rev-parse', '--short', 'HEAD'])
