@@ -13,6 +13,12 @@ summary:
   ko: 작업(옛 이름 「맡긴 일」 · 「완료 조건이 있는 지시」)은 파일 하나가 보고서입니다. 에이전트가 앱 밖에서 일하며 「지금」 줄을 덮어쓰고, 사용자는 작업 목록에서 작업을 열어 승인 · 의견 보내기 · 멈춤 · 폐기를 고릅니다.
   en: A task (formerly a "delegated task" or an "instruction with a done condition") is one file, and that file is its report. The agent works outside the app and overwrites the "Now" line, and the user opens it from the list of tasks and chooses approve, send comment, blocked or drop.
 code:
+  - apps/web/src/CanonDialog.tsx
+  - apps/web/src/AgentCanonCard.tsx
+  - apps/server/src/canon.ts
+  - apps/server/src/agentCanonCard.ts
+  - apps/server/src/routes/canon.ts
+  - packages/core/src/contract/canon.ts
   - apps/web/src/TaskNotes.tsx
   - apps/web/src/taskPlan.ts
   - packages/core/src/note-task.ts
@@ -72,7 +78,7 @@ code:
   - apps/web/src/AgentTaskCard.tsx
   - apps/web/src/AgentTaskEdit.tsx
   - apps/web/src/taskCardFields.ts
-mcp: [task_list, task_read, task_add, task_propose, task_report, task_run_add, task_checkpoint]
+mcp: [task_list, task_read, task_add, task_propose, canon_propose, task_report, task_run_add, task_checkpoint]
 figure: TaskFlowFigure
 was: [project/instructions]
 ---
@@ -110,6 +116,9 @@ was: [project/instructions]
 - 작업 문서(형식 2 작업의 화면): 한 쪽에 다섯 절과 부록 「실행 · 검증 기록」을 보입니다. 1절과 5절은 사용자가 거기서 고칩니다. 에이전트가 제안한 1절에는 사용자가 「계획 승인」을 누르거나 저장할 때까지 주의 태그 「에이전트 제안 · 승인 전」이 붙고, 이 기기에서 지난번에 본 계획과 다르면 「계획이 바뀜 · 승인 전」이 됩니다. 보는 사이 계획이 바뀌었으면 승인하기 전에 한 번 묻습니다. 아직 보고가 없고 시작할 대화가 이 컴퓨터에 있으면 「계획 승인」 옆에 「승인하고 시작」이 있고, 누르면 그 대화가 바로 일을 시작합니다. 「계획 승인」만 누르면 에이전트가 저절로 시작하지는 않으므로, 알림이 오른쪽 에이전트 칸에서 시작을 말하라고 알립니다. 2절에는 주장마다 카드가 하나 있어 조건 · 종류별 근거 · 판정할 것을 보이고, 사용자는 승인 · 의견 보내기 · 멈춤 · 폐기를 한 줄 이유와 함께 고릅니다. 근거의 사실(다시 돌렸는지 · 커밋하지 않은 코드 · 허용 공리 밖 · 초록만)은 실행 기록과 근거 칸에서 계산하고, 앱이 등급을 매기지 않습니다. 실행이 적어 둔 파일이 그 뒤에 바뀌었으면 그 실행의 줄에 「실행 뒤 …이 바뀜」이 주의로 보입니다. 그대로 승인할지는 사용자가 정합니다. 승인한 주장에서 달라진 항목은 그 이름이 재확인 사유로 보입니다. 견주지 못한 것과 닫은 작업의 근거 변경은 주의 태그로만 보이고 내 차례가 아닙니다. 주장이 없는 작업은 「완료 조건 확인」으로 해결되고, 결론이 비어 있으면 누르기 전에 한 번 묻습니다. 적는 사이 글이 바뀌었으면 적은 글을 남기고 지금 글을 옆에 보입니다.
   - 1절의 화면 이름은 「요청」입니다(12/29, 명세 156). 목표와 완료 조건은 보이고, 「계획」 제목부터는 접혀 있습니다. 계획이 승인 전이면 접힌 줄이 그렇다고 알립니다. 「계획」 제목이 없으면 접지 않습니다. 작업 파일은 바뀌지 않습니다.
   - 작업 노트는 작업에 딸리고 주제가 없는 노트입니다. 「요청」 아래의 「읽을 글」에 모이고, 최근에 고친 것이 위입니다. 작업 노트가 없으면 「읽을 글」도 없습니다. 작업 노트는 주제 화면과 「주제 없는 노트」에 나오지 않습니다.
+  - 「읽을 글」의 줄마다 「정본으로 옮기기」가 있습니다(명세 156). 받을 주제를 고르고 「옮기고 확인함」을 누르면 노트가 그 주제의 ✓ 노트가 됩니다. 정본으로 옮긴 보고 노트(성격 「요약」)는 「읽을 글」 맨 위에 ✓와 함께 남습니다.
+  - 옮길 노트가 둘 이상이면 「읽을 글」 머리에 「골라서 정본으로 옮기기…」가 보입니다. 처음에는 고른 노트가 없습니다. 창을 연 뒤 본문이 바뀐 노트는 옮기지 않고 까닭을 보입니다. LaTeX 노트는 「확인함」이 없어 고르지 못합니다.
+  - 에이전트는 정본이 될 만한 작업 노트를 도구 `canon_propose`로 제안합니다. 그 대화와 노트 위에 「정본으로 옮길까요?」 카드가 열립니다. 카드에는 근거 넷(잘 안 바뀜 · 빈틈 없음 · 혼자 읽힘 · 같은 내용의 정본)이 있습니다. 사용자는 「옮기고 확인함」 · 「있는 정본에 합치기」 · 「옮기지 않기」로 답하고, 에이전트는 답하지 못합니다.
   - 에이전트가 작업을 맡은 대화에서 새 노트를 만들면 그 작업에 딸립니다. 닫은 작업에는 딸리지 않습니다. 이미 있는 노트는 사용자가 [노트 옮기기](#/about/knowledge/moving-notes)에서 작업을 골라 딸리게 합니다. 앱은 작업 번호를 노트 정보 파일(`note.yaml`)의 `task`에 적습니다.
   - 문서의 머리줄은 글을 내려도 그대로 있습니다. 왼쪽은 상태이고, 오른쪽은 지금 할 일 하나(「계획 승인」과 「승인하고 시작」 · 「완료 조건 확인」 · 「확인 취소」 · 「다시 열기」)입니다. 판정할 주장이 있으면 오른쪽이 비고, 판정은 주장 카드에서 합니다. 상태 이름을 누르면 노트와 같은 진행 · 멈춤 · 폐기 · 해결에서 고릅니다. 판정 대기처럼 앱이 계산한 상태는 고르지 않고, 주장을 모두 판정해 해결된 작업은 판정을 바꿔야 진행으로 돌아갑니다.
   - 제목이나 그 옆의 연필을 누르면 제목을 그 자리에서 고칩니다(Enter 저장 · Esc 취소). 파일 이름 · 작업 번호 · 주소는 그대로이고, 에이전트의 다음 보고는 제목을 되돌리지 않습니다. 적는 사이 제목이 바뀌었으면 저장하지 않고, 바뀐 제목을 둘지 내 제목으로 덮어쓸지 묻습니다.
@@ -228,6 +237,9 @@ was: [project/instructions]
 - The task document (the screen of a format 2 task): one page shows the five sections and the appendix "Runs and checks". You edit sections 1 and 5 there; section 1 that the agent proposed carries the caution tag "Proposed by the agent · not approved" until you press "Approve the plan" or save it, and "Plan changed · not approved" when it differs from the plan you last saw on this device. If the plan changed while you were viewing it, the app asks once before approving. When there is no report yet and a conversation on this computer can start, "Approve and start" is next to "Approve the plan", and that conversation starts the work at once. "Approve the plan" alone does not start the agent, so the notice tells you to ask for the start in the agent panel on the right. Section 2 has one card per claim with its condition, evidence by kind and what to judge, and you approve it, send a comment, pause it or drop it, with a one-line reason. The facts of the evidence (rerun or not, uncommitted code, axioms outside the allowed ones, abstract only) come from the run log and the evidence fields; the app gives no grade. When a file a run recorded has changed since that run, the run's line shows the caution "… changed after the run", and you decide whether to approve anyway. A changed item of an approved claim shows by name as the reason to recheck. What could not be compared, and changed evidence of a closed task, is a caution tag and not your turn. A task without claims is solved when you press "Confirm the done condition"; if the conclusion is empty, the app asks once first. If the text changed while you were writing, your draft stays and the current text is shown next to it.
   - On the screen, section 1 is called "Request" (12/29, spec 156). The goal and the done condition show, and everything from the "Plan" heading on is folded. When the plan is not approved, the folded line says so. Without a "Plan" heading nothing is folded. The task file does not change.
   - A task note is a note that belongs to a task and has no topic. Task notes gather in "Reading" under the request, last edited first. Without task notes there is no "Reading". Task notes do not show on topic screens or in "Notes without a topic".
+  - Each row in "Reading" has "Move to canon" (spec 156). Pick a topic and press "Move and mark reviewed", and the note becomes a ✓ note of that topic. A report note (kind "Summary") moved to the canon stays at the top of "Reading" with ✓.
+  - With two or more notes to move, the head of "Reading" shows "Pick notes for the canon…". Nothing is picked at first. A note whose text changed after the dialog opened is not moved, and the dialog says why. LaTeX notes cannot be picked because they have no "Reviewed" mark.
+  - An agent proposes a task note that could be canonical with the tool `canon_propose`. A "Move to canon?" card opens in that conversation and above the note. The card gives four reasons: stable, no gaps, reads alone, and a canonical note with the same content. The user answers "Move and mark reviewed", "Merge into that note" or "Do not move"; an agent cannot answer.
   - A new note that an agent makes in the conversation that holds a task belongs to that task. A closed task gets no new notes. For an existing note, the user picks the task in [Moving notes](#/about/knowledge/moving-notes). The app writes the task id to `task` in the note's info file (`note.yaml`).
   - Beside the document, the Agent pane first opens the conversation that holds the task. The back button at the far left of its header shows the project's conversations and the new conversation box. A message there has this task document attached, and you can remove it. Asking another conversation does not change which conversation holds the task.
   - When no conversation holds the task, or it is not on this computer or is archived, the project's main conversation opens first (12/26). If you have never opened the main conversation, the conversation list shows instead: opening it for the first time starts the basic check, so you decide when.

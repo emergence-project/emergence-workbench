@@ -92,6 +92,7 @@ function itemLine(i: ChatItem, last: boolean, { flat, cut } = SHORT): string | u
     case 'confirm': return `confirm card ${i.id} (user only) ${i.answer ?? 'WAITING'}${i.state ? ` ${i.state}` : ''}: ${i.repo.slug} ${i.branch} → ${i.base}${i.pr ? ` · PR #${i.pr.number}` : ''}${i.why ? ` · ${flat(i.why, 200)}` : ''}`
     case 'info': return `project info card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
     case 'topic': return `topic card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.now.title, 80)} (${i.topic}) · ${Object.keys(i.next).join(', ')} · ${flat(i.why, 200)}`
+    case 'canon': return `canon card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.title, 80)} (${i.file})${i.to ? ` → ${flat(i.to, 80)}` : ''}`
     case 'moved': return i.was !== undefined ? `renamed note "${flat(i.was, 80)}" → "${flat(i.title, 80)}", links changed in ${i.links.length}${i.answer ? ' (undone by the user)' : ''}` : `moved note "${flat(i.title, 80)}": ${flat(i.from.place, 80)} → ${flat(i.to.place, 80)}, links changed in ${i.links.length}${i.answer ? ' (undone by the user)' : ''}`
     case 'newtask': return `task card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.project} › ${flat(i.title ?? i.draft.title, 80)}${i.task ? ` (${i.task})` : ''} · ${flat(i.draft.task, 200)}`
     case 'env': return `folder or site request card ${i.id} (user only) ${i.answer ?? 'WAITING'}: ${i.want} ${flat(i.place, 200)} · ${flat(i.why, 200)}`
