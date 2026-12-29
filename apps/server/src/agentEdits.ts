@@ -1,24 +1,18 @@
 // 에이전트 고침과 검토 (2026-10-08 사용자 결정, requirements "에이전트 고침 검토"):
 // - 작업 중인 노트: 에이전트가 바로 고친다. 고치기 전 글을 기준판으로 앱 설정 폴더에 두고(연구 저장소·git에 쓰지 않음),
 //   사용자가 기준판과 지금 글을 문단 단위로 비교해 바뀐 곳마다 승인 · 되돌리기 · 직접 고치기를 고른다.
-// - 확인된 노트(개념노트 확인함, 노트 상태 해결)와 잠긴 노트: 파일을 바꾸지 않고 모두 제안으로 둔다 (명세 136 5. 그 전에는 첫 쓰기를 거절하고 시도를 남겼다).
+// - 확인된 노트(확인함 · 확인 뒤 고침, 노트 상태 해결. 명세 156)와 잠긴 노트: 파일을 바꾸지 않고 모두 제안으로 둔다 (명세 136 5. 그 전에는 첫 쓰기를 거절하고 시도를 남겼다).
 // - 작은 실수의 고침은 agentSmallFix.ts가 먼저 쓴다. 원고는 고치지 않는다.
 import type { BundleBody, DecideBody, EditAttempt, EditBundle, EditReviewRow, EditTarget } from '@rw/core/contract/agentEdits'
 import { addTurn, bundlesOf, followUser,type EditSource, type EditTurn } from './agentEditBundles.js'
-import fs from 'node:fs'
-import path from 'node:path'
-import { infoOf, noteFile, readConceptMd, writeConceptWithInfo } from './conceptNotes.js'
 import { carryInfo, cleanInfo, holdInfo, planInfo, withInfoOf } from './agentEditsInfo.js'
 import { changedFields, infoText, isInfo, parseInfo, splitInfo, type ConceptInfo, type InfoField } from '@rw/core/contract/conceptInfo'
-import { hashOf, localDate, localTime, writeAtomic } from './fsutil.js'
-import { guideNotNote } from './guideLocks.js'
+import { hashOf, localDate, localTime } from './fsutil.js'
 import { t } from './i18n.js'
-import { listNotes, type NoteRow } from './noteList.js'
-import { ConflictError, WorkbenchError, type Workbench } from './workbench.js'
-import { canonicalNoteFile, claimLinks, conceptFileOf, conceptRecordTarget, CONCEPT_TEMPLATE, LIBRARY_RID, noteRecordTarget, refKey, sameNoteFile } from '@rw/core'
+import { ConflictError, WorkbenchError } from './workbench.js'
+import { canonicalNoteFile, claimLinks, conceptFileOf, conceptRecordTarget, CONCEPT_TEMPLATE, LIBRARY_RID, noteRecordTarget, refKey } from '@rw/core'
 import { addsOnly, holdHumanEdits, replaces, talkOn, type Suggestion } from './agentSuggest.js'
 import { addParts, inWrittenOrder, relocate, splitNewParts } from './agentSuggestParts.js'
-import { assertUnlocked } from './docs.js'
 export { splitBlocks, type Hunk, sectionAt, withSections, similarity, pairBlocks, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
 import { validateSubjects } from './subjects.js'
 import { fillBlank, infoSection, splitBlocks, type Hunk, withSections, withContext, diffBlocks, joinBlocks } from './agentEditsDiff.js'
@@ -30,94 +24,12 @@ export type { EditTarget, EditAttempt } from '@rw/core/contract/agentEdits'
 import { AgentEditStore, type PendingEdit, type StoreData } from './agentEditsStore.js'
 export { AgentEditStore, type PendingEdit } from './agentEditsStore.js'
 
+// 대상 노트를 읽고 쓰는 것은 agentEditTarget.ts에 있다
+import { noteRow, readTarget, writeTarget, type TargetIo, type TargetState } from './agentEditTarget.js'
+export { keepChecked, readTarget, targetFile, writeTarget, type TargetIo, type TargetState } from './agentEditTarget.js'
+
 /** 노트는 주제 폴더 사이를 옮겨도 같은 key (notes/<노트>/의 경로) */
 export const targetKey = (t: EditTarget): string => (t.kind === 'concept' ? `concept:${t.id}` : `note:${t.rid}:${canonicalNoteFile(t.file)}`)
-
-export interface TargetState {
-  title: string
-  /** 비교하는 글 (개념노트는 정보 조각과 본문, 노트는 파일 전체) */
-  text: string
-  /** 파일 hash (다른 쓰기와 같은 baseHash) */
-  hash: string
-  confirmed: boolean
-  locked: boolean
-}
-
-export interface TargetIo {
-  lib: string | undefined
-  wbOf(rid: string): Workbench
-  /** 요청 하나 안에서 읽은 노트 목록 (decide · decideBundle이 둔다, withRows). 노트 파일을 쓰면 그 프로젝트의 것을 비운다 */
-  rows?: Map<string, NoteRow[]>
-}
-
-/**
- * fresh = false면 노트 목록을 캐시(noteList.ts, 파일의 변경 도장으로 확인)에서 읽는다: 읽기만 하는 목록에 쓴다. 본문은 늘 파일에서 읽는다.
- * 캐시의 줄로 읽지 못하면(방금 생기거나 옮긴 노트) 새로 읽는다. 쓰기 직전 확인은 늘 새로 읽는다.
- * 잠긴 노트는 423. locked = true면 읽어서 제안을 만들 수 있게 준다 (쓰기는 writeTarget이 막는다)
- */
-export function readTarget(io: TargetIo, t0: EditTarget, fresh = true, locked = false): TargetState {
-  if (t0.kind === 'concept') {
-    const c = readConceptMd(io.lib, t0.id)
-    // 잠금 판정은 두 노트가 하나 (명세 70 3번)
-    if (!locked) assertUnlocked({ locked: c.meta.locked })
-    return { locked: c.meta.locked === true, title: c.meta.title || t0.id, text: `${infoText(infoOf(c.meta))}\n\n${c.body}`, hash: c.hash, confirmed: c.checked === 'ok' }
-  }
-  if (!fresh) { try { return readNote(io, t0, false, locked) } catch { /* 아래에서 새로 읽는다 */ } }
-  return readNote(io, t0, true, locked)
-}
-
-function readNote(io: TargetIo, t0: Extract<EditTarget, { kind: 'note' }>, fresh: boolean, locked: boolean): TargetState {
-  const row = noteRow(io, t0, fresh)
-  if (!locked) assertUnlocked(row)
-  const wb = io.wbOf(t0.rid)
-  const { content, hash } = readNoteFile(wb, row.file)
-  return { title: row.title || row.file, text: content, hash, confirmed: row.status === 'solved', locked: row.locked === true }
-}
-
-// 연구노트 · 계산 노트 본문 파일 (file은 노트 목록이 준 저장소 기준 경로)
-const noteAbs = (wb: Workbench, file: string) => path.join(wb.repo, file)
-function readNoteFile(wb: Workbench, file: string): { content: string; hash: string } {
-  const content = fs.readFileSync(noteAbs(wb, file), 'utf8')
-  return { content, hash: hashOf(content) }
-}
-
-/** 고칠 파일의 절대 경로 (에이전트 저장 커밋) */
-export function targetFile(io: TargetIo, t0: EditTarget): string {
-  return t0.kind === 'concept' ? noteFile(io.lib, t0.id) : noteAbs(io.wbOf(t0.rid), noteRow(io, t0).file)
-}
-
-function noteRow(io: TargetIo, t0: Extract<EditTarget, { kind: 'note' }>, fresh = true) {
-  let rows = fresh ? io.rows?.get(t0.rid) : listNotes(io.wbOf(t0.rid))
-  if (!rows) { rows = listNotes(io.wbOf(t0.rid), true); io.rows?.set(t0.rid, rows) }
-  // 주인 주제를 바꿔 옮겨 간 노트의 옛 경로도 같은 노트
-  const row = rows.find((r) => r.file === t0.file) ?? rows.find((r) => sameNoteFile(r.file, t0.file))
-  if (!row) throw new WorkbenchError(404, `${t(`노트가 아님: ${t0.file} (원고 · 노트가 아닌 파일은 고치지 않음)`, `Not a note: ${t0.file} (manuscripts and other files are not changed)`)}${guideNotNote(t0.file)}`)
-  return row
-}
-
-/** 쓰고 새 hash를 돌려준다. baseHash가 지금 파일과 다르면 409 */
-export function writeTarget(io: TargetIo, t0: EditTarget, text: string, baseHash: string): string {
-  if (t0.kind === 'concept') {
-    const { head, body } = splitInfo(text)
-    const info = parseInfo(head)
-    // 검토에서 직접 고친 글이 정보의 꼴이 아니면 쓰지 않는다
-    if (!info) throw new WorkbenchError(400, t('정보의 꼴이 깨져 쓰지 않았습니다', 'Not written: the info block is malformed'))
-    // 바뀐 칸만 다듬는다: 그대로인 칸은 파일의 값 그대로 넘겨, 사용자가 적은 긴 값 · 여러 줄 값 · 되풀이 값이 있어도 본문 쓰기가 막히거나 머리말이 다시 쓰이지 않는다
-    const now = infoOf(readConceptMd(io.lib, t0.id).meta)
-    const changed: Partial<ConceptInfo> = {}
-    for (const f of changedFields(now, info)) changed[f] = info[f]
-    return writeConceptWithInfo(io.lib, t0.id, { ...now, ...cleanInfo(changed, now) }, body, baseHash).hash
-  }
-  const row = noteRow(io, t0)
-  assertUnlocked(row)
-  const wb = io.wbOf(t0.rid)
-  const conflict = (current: string) => new ConflictError(t('다른 곳에서 파일이 바뀌어 쓰지 않았음. 다시 읽어 주세요', 'Not written: the file was changed elsewhere. Read it again'), current)
-  const current = readNoteFile(wb, row.file).hash
-  if (current !== baseHash) throw conflict(current)
-  writeAtomic(noteAbs(wb, row.file), text)
-  io.rows?.delete(t0.rid)
-  return hashOf(text)
-}
 
 // ── 에이전트 쓰기 ──────────────────────────────────────────────────
 

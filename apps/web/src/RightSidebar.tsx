@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ConflictError, fileLastChange, notesApi, type NoteCategory, type NoteHeadPatch, type NoteLinks, type NoteRow, type ProjectKind, type Statement, type Topic } from './api'
-import { BasicInfo, InfoEditButton, InfoFacts, infoEditTip, lastChangeText, useLastChange } from './DocInfo'
+import { BasicInfo, InfoEditButton, InfoFacts, infoEditTip, lastChangeText, useLastChange, writersText } from './DocInfo'
 import { Icon } from './icons'
 import { shortLabel } from './notes'
 import { LOOSE_NOTES_LABEL, NO_KIND_LABEL, NOTE_KIND_LABEL, noteKindChoices } from './noteKinds'
@@ -193,11 +193,12 @@ function NoteInfoBody({ rid, row, topics, proves = [], projectKind, version, onC
       <BasicInfo
         kind={`${t('노트', 'Note')} · ${row.format === 'tex' ? 'LaTeX' : 'Markdown'}`}
         state={md && tools.doc
-          ? <ReviewState review={tools.doc.review} locked={tools.doc.locked} busy={tools.busy} onReview={(c) => void tools.setReview(c)} onLock={(on) => void tools.setLocked(on)} before={progress} />
+          ? <ReviewState review={tools.doc.review} at={row.reviewedAt} locked={tools.doc.locked} busy={tools.busy} onReview={(c) => void tools.setReview(c)} onLock={(on) => void tools.setLocked(on)} before={progress} />
           : progress}
         summary={sum.field}
         wide={[...(editing && md ? ['state' as const] : []), ...(sum.open ? ['summary' as const] : [])]}
         file={<code title={row.file}>{row.file.split('/').filter(Boolean).pop() ?? row.file}</code>}
+        writers={writersText(last)}
         changed={md ? changedLink(last) : lastChangeText(last)}
         act={md ? <InfoEditButton /> : undefined}
       />

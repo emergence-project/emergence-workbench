@@ -105,8 +105,16 @@ button.note-status-control:hover { background: var(--bg-hover); }
 .tree-name { flex: 1; min-width: 0; text-align: left; padding: var(--sp-1) 0; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tree-head.open .tree-name, .tree-head.on .tree-name { font-weight: var(--fw-strong); }
 .tree-head .n { flex: none; padding-right: var(--sp-2); font-size: var(--fs-xs); color: var(--text-3); font-variant-numeric: tabular-nums; }
+/* 주제 이름 고치기 연필: 가리키면 수 자리에. 노트를 끌어온 주제는 옅은 바탕 (명세 156) */
+.tree-head { position: relative; }
+.tree-actions { position: absolute; right: 2px; display: flex; }
+.tree-head:is(:hover, :focus-within) .tree-actions { opacity: 1; }
+.tree-head:has(.tree-actions):is(:hover, :focus-within) .n { visibility: hidden; }
+@media (hover: none) { .tree-head:has(.tree-actions) .n { padding-right: calc(var(--sp-5) + var(--sp-2)); } }
+.tree-topic.drop { border-radius: var(--r-sm); background: color-mix(in srgb, var(--primary) 10%, transparent); }
 .tree-notes { margin: 1px 0 var(--sp-1) 10px; padding-left: var(--sp-2); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 1px; }
 .nav.tree-note { gap: var(--sp-2); padding: var(--sp-1) var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); }
+.nav.tree-note > .mark-ico { flex: none; margin-left: auto; color: var(--text-3); }
 .nav.tree-note.on { color: var(--text); }
 /* 두 번째 주제 아래에 한 번 더 보이는 노트: 흐리게 (주 주제 아래가 원래 자리, 10/27) */
 /* 다른 주제에 걸친 노트: 이름만 옅게, 상태 점은 늘 상태 색 그대로 (11/29 사용자 결정, 디자인 문서 4절) */

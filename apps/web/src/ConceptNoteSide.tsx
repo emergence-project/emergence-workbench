@@ -4,7 +4,7 @@ import { NoteCites, citeLines, revealCite, type CiteItem } from './NoteCites'
 import { api, conceptsApi, type ConceptMd, type ConceptRow, type ConceptSources, type ConceptUse, type LibraryInfo } from './api'
 import { go } from './router'
 import { setInfoEditing, setRightSlot, useInfoEditing, useInfoToolsOwner } from './noteScreen'
-import { BasicInfo, InfoEditButton, InfoFacts, useLastChange } from './DocInfo'
+import { BasicInfo, InfoEditButton, InfoFacts, useLastChange, writersText } from './DocInfo'
 import { InfoViews } from './InfoViews'
 import { LinkPane, linkPaneCount, type NoteLink, type ProjectUse } from './LinkPane'
 import { conceptLink } from './noteLinkState'
@@ -64,6 +64,7 @@ export function ConceptDocInfo({ id, doc }: { id: string; doc: DocState }) {
         summary={sum.field}
         wide={[...(editing ? ['state' as const] : []), ...(sum.open ? ['summary' as const] : [])]}
         file={<code title={`shared-library/concepts/${id}.md`}>{id.split('/').pop()}.md</code>}
+        writers={writersText(last)}
         changed={changedLink(last)}
       />
       {/* 개념노트만의 한 줄 값 (접지 않음, 8d). 분류는 연필을 켜면 고르기 (11/30: 늘 바로 고치던 분류도 연필 뒤로) */}

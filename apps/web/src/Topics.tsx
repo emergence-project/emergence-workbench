@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { ConflictError, notesApi, type NoteRow, type ManuscriptInfo, type ManuscriptPart, type ResearchApi, type Topic, type TrashedNote } from './api'
-import type { BlockStatus } from '@rw/core'
 import { statusLabel } from './format'
 import { descriptionLines, MathText } from './parts/cardParts'
 import { useConceptMacros } from './conceptMacros'
@@ -147,13 +146,12 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
   /** 주제를 옮기면 함께 가는 노트: 이 주제가 주 주제(있는 주제 가운데 첫째)인 것 */
   const own = mine.filter((n) => n.topics.find((id) => titleOf(id) !== undefined) === tid)
   const all = sortNotes(mine, sort)
-  const grid = sort === 'status' ? all : all.filter((n) => !isClosed(n.status))
-  const closed = sort === 'status' ? [] : all.filter((n) => isClosed(n.status))
-  const count = (s: BlockStatus) => mine.filter((n) => n.status === s).length
+  const grid = sort === 'status' ? all : all.filter((n) => !isClosed(n))
+  const closed = sort === 'status' ? [] : all.filter(isClosed)
   // 접힌 묶음 머리처럼 무엇이 들었는지 읽혀야 하는 곳은 상태 이름도 함께 (문서 4절: 자리가 있으면 이름과 함께)
-  const statusCounts = (states: BlockStatus[], labeled = false) => <span className="kc-counts">
-    {states.filter((s) => count(s) > 0).map((s) => (
-      <span key={s} className="kc-count" title={`${statusLabel(s)} ${count(s)}`}><StatusDot s={s} label={labeled} />{count(s)}</span>
+  const statusCounts = (list: NoteRow[], labeled = false) => <span className="kc-counts">
+    {STATUS_ORDER.map((s) => ({ s, n: list.filter((x) => x.status === s).length })).filter((x) => x.n > 0).map(({ s, n }) => (
+      <span key={s} className="kc-count" title={`${statusLabel(s)} ${n}`}><StatusDot s={s} label={labeled} />{n}</span>
     ))}
   </span>
 
@@ -194,7 +192,7 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
     </header>}
 
     <div className="ts-bar">
-      <span className="ts-sum" title={loose ? tr('주제가 없는 노트 · 오른쪽 사이드바에서 주제를 고릅니다', 'Notes without a topic · Pick a topic in the right sidebar') : undefined}>{notesError && !notes.length ? <span className="error-text">{tr(`노트 목록을 읽지 못했습니다: ${notesError.message}`, `Could not read the notes: ${notesError.message}`)}</span> : <span>{tr('노트', 'Notes')} {mine.length}</span>}{statusCounts(STATUS_ORDER)}</span>
+      <span className="ts-sum" title={loose ? tr('주제가 없는 노트 · 오른쪽 사이드바에서 주제를 고릅니다', 'Notes without a topic · Pick a topic in the right sidebar') : undefined}>{notesError && !notes.length ? <span className="error-text">{tr(`노트 목록을 읽지 못했습니다: ${notesError.message}`, `Could not read the notes: ${notesError.message}`)}</span> : <span>{tr('노트', 'Notes')} {mine.length}</span>}{statusCounts(mine)}</span>
       <span className="sp" />
       <div className="ts-sort">
         <span className="ts-sort-l">{tr('정렬', 'Sort')}</span>
@@ -220,7 +218,7 @@ export function TopicPage({ rid, rapi, tid, notes, manuscripts, project, pc, ver
     {closed.length > 0 && (
       <section className="ts-fold" data-ui="해결·폐기 노트">
         <button className="ts-fold-h" aria-expanded={foldOpen} onClick={() => setFoldOpen((v) => !v)}>
-          <span className={`ts-chev${foldOpen ? ' open' : ''}`} aria-hidden>›</span>{statusCounts(['solved', 'stopped'], true)}
+          <span className={`ts-chev${foldOpen ? ' open' : ''}`} aria-hidden>›</span>{statusCounts(closed, true)}
         </button>
         {foldOpen && <div className="kc-grid">{closed.map(card)}</div>}
       </section>

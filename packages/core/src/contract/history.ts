@@ -68,6 +68,8 @@ export const FileLastChange = z.object({
   }).strict().nullable(),
   /** 커밋하지 않은 고침(새 파일 포함)이 있는지 */
   uncommitted: z.boolean(),
+  /** 쓴 이 (명세 156, 노트와 개념노트만): 이 파일을 고친 모두, 먼저 쓴 이가 앞. git 기록이 없으면 없음 */
+  writers: FileCommit.shape.authors.optional(),
 }).strict()
 
 export type FileChange = z.infer<typeof FileChange>
